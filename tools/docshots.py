@@ -21,9 +21,14 @@ RAW = IMG / 'raw'                # the screens as captured
 CAS = ROOT / 'build'            # (plain names; cassettes/ has the version in them)
 SHARE = Path('//TRUENAS/Media/games/ATARI800')
 
-OS800 = 'Atari 400-800 OS rev B NTSC - CRC 0E86D61D.rom'
-OSXL = 'Atari XL-XE OS rev 2 - 800XL 65XE 130XE - 1983-05-10 - CRC 1F9CD270.rom'
-BASIC = 'BASIC - Revision A.rom'
+OS800 = '0E86D61D'               # the ROMs by the CRC32 their names end with:
+OSXL = '1F9CD270'                # 400/800 OS rev B NTSC, XL/XE OS rev 2,
+BASIC = '4BEC4DE2'               # BASIC rev A
+
+
+def sysrom(sysroms, crc):
+    """The ROM in sysroms named '... - CRC <crc>.rom'."""
+    return next(iter(sorted(sysroms.glob(f'* - CRC {crc}.rom'))), sysroms / f'(no ROM with CRC {crc})')
 
 # name: (tape, simulator arguments, [(screen text, delay s, picture)]). The
 # one-load 16k and 32k+ tapes run from FAST builds (build_one16/build_one32
@@ -176,12 +181,12 @@ COLORS = [
 def run(name, sysroms, palette):
     tape, args, shots = RUNS[name]
     osrom = OSXL if '--xl' in args or '--xe' in args else OS800
-    args = [str(sysroms / BASIC) if x == '@BASIC' else x.replace('@RAW', str(RAW))
+    args = [str(sysrom(sysroms, BASIC)) if x == '@BASIC' else x.replace('@RAW', str(RAW))
             for x in args]
     cas = (CAS / tape if tape.endswith(('.car', '.atr')) else
            ROOT / f'{tape}.cas' if '/' in tape else CAS / f'{tape}.cas')
     cmd = [sys.executable, str(ROOT / 'tools' / 'sim.py'), str(cas),
-           '--osrom', str(sysroms / osrom), '--palette', str(palette),
+           '--osrom', str(sysrom(sysroms, osrom)), '--palette', str(palette),
            '--seconds', '999', *args]
     for text, delay, pic in shots:
         cmd += ['--shoton', f'{text}@{delay}@{RAW / (pic + ".png")}']

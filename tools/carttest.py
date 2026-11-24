@@ -18,9 +18,16 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 ROMS = Path('//TRUENAS/Media/games/ATARI800/_sysroms')
-OS800 = ROMS / 'Atari 400-800 OS rev B NTSC - CRC 0E86D61D.rom'
-OSXL = ROMS / 'Atari XL-XE OS rev 2 - 800XL 65XE 130XE - 1983-05-10 - CRC 1F9CD270.rom'
-BASIC = ROMS / 'BASIC - Revision A.rom'
+
+
+def sysrom(crc):
+    """The ROM in ROMS by the CRC32 its name ends with ('... - CRC 0E86D61D.rom')."""
+    return next(iter(sorted(ROMS.glob(f'* - CRC {crc}.rom'))), ROMS / f'(no ROM with CRC {crc})')
+
+
+OS800 = sysrom('0E86D61D')      # 400/800 OS rev B NTSC
+OSXL = sysrom('1F9CD270')       # XL/XE OS rev 2
+BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 LINES_PER_S = 15700
 STEP = 2
 CART_T = 30                     # s: the 8k RAM tape's results are up by then (13 s)

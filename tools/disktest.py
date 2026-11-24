@@ -15,7 +15,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASIC = '//TRUENAS/Media/games/ATARI800/_sysroms/BASIC - Revision A.rom'
+ROMS = Path('//TRUENAS/Media/games/ATARI800/_sysroms')
+BASIC = str(next(iter(sorted(ROMS.glob('* - CRC 4BEC4DE2.rom'))),   # BASIC rev A, by its CRC32
+                 ROMS / '(no ROM with CRC 4BEC4DE2)'))
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 sys.path.insert(0, str(TOOLS))
