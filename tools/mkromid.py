@@ -21,7 +21,10 @@ git, only these numbers and names), so the build never needs the dumps:
                             only, for any bank): its lines' numbers, the
                             floating values, the 400/800 candidate counts
   src/deadtest/romid.asm    and its tables: the two CRC-8 tables, each
-                            candidate's CRC-8s per region
+                            candidate's CRC-8s per region; each table
+                            under its own guard (RID_NEED_<label>), so a
+                            read bank (tools/mkrread.py) gets only those
+                            its code names
   src/deadtest/romtext.txt  the ROM phase's lines (tools/mkdtext.py's format)
 
 SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
@@ -452,6 +455,12 @@ def romidsym_asm(roms):
     return '\n'.join(L) + '\n'
 
 
+def guarded(label, rows):
+    """A table of romid.asm: its label and rows, assembled only where
+    RID_NEED_<LABEL> is defined."""
+    return [f'\t.ifdef RID_NEED_{label.upper()}', label] + rows + ['\t.endif']
+
+
 def romid_asm(roms):
     xl = xl_candidates(roms)
     socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
@@ -460,12 +469,14 @@ def romid_asm(roms):
     L = [f'; {HEAD}',
          "; The 8 Mbit's no-RAM ROM phase's tables (its symbols: romidsym.asm):",
          '; p1 = CRC-8 polynomial $07, p2 = $1D (init 0, crc = table[crc EOR',
-         "; byte]), each region in the ROM's own byte order.",
+         "; byte]), each region in the ROM's own byte order. Each table is",
+         '; assembled only where RID_NEED_<its label> is defined before this file',
+         "; is included (romid/logic.asm's RIDNEED): a read bank (tools/mkrread.py)",
+         '; gets the tables its code names, and no others.',
          '',
-         '; the CRC-8 tables: p1 (rid_t1), p2 (rid_t2)', 'rid_t1']
-    L += dtarows(T1)
-    L.append('rid_t2')
-    L += dtarows(T2)
+         '; the CRC-8 tables: p1 (rid_t1), p2 (rid_t2)']
+    L += guarded('rid_t1', dtarows(T1))
+    L += guarded('rid_t2', dtarows(T2))
     L += ['', '; XL/XE: rx_<region>_<p>: entry y = candidate (y AND $1F)\'s CRC-8 (Y =',
           '; bad<<7 | turn<<5 | k; $00 past the last). The candidates k:']
     for k, c in enumerate(xl):
@@ -474,15 +485,14 @@ def romid_asm(roms):
     for r in REGIONS:
         for p, t in ((1, T1), (2, T2)):
             vals = [crc8(region(c.rom, r), t) for c in xl]
-            L.append(f'rx_{r}_{p}')
-            L += dtarows([vals[y & 0x1F] if (y & 0x1F) < len(vals) else 0 for y in range(256)])
+            L += guarded(f'rx_{r}_{p}', dtarows([vals[y & 0x1F] if (y & 0x1F) < len(vals) else 0
+                                                 for y in range(256)]))
     L += ['', "; 400/800: r8_<socket>_<p>: each candidate's CRC-8 of its chip, k = 0 first",
           '; (R8_<socket>_N of them: romidsym.asm)']
     for r, cs in socks.items():
         for p, t in ((1, T1), (2, T2)):
-            L.append(f'r8_{r}_{p}')
-            L += [f'\tdta ${crc8(c.data, t):02X}\t; {k} {c.rom.screen} ${c.crc32:08X}'
-                  for k, c in enumerate(cs)]
+            L += guarded(f'r8_{r}_{p}', [f'\tdta ${crc8(c.data, t):02X}\t; {k} {c.rom.screen}'
+                                         f' ${c.crc32:08X}' for k, c in enumerate(cs)])
     return '\n'.join(L) + '\n'
 
 
