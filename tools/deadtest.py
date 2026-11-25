@@ -170,6 +170,20 @@ CHECKS = {
     'self-ok': ('diag-cart-8mbit.car', [], [(80, 'DIAG CART  SELF-CHECK OK')]),
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
                   [(80, 'DIAG CART  self-check#failed')]),
+
+    # the simulator's ROM faults, and checks naming their own OS ROM (v0.15's
+    # ROM check is the oracle)
+    'sim-osrom-apal': ('diag-cart-8mbit.car', ['--osrom', '@72B3FED4'], [(4, 'OS $E000   REV A PAL')]),
+    'sim-romstuck': ('diag-cart-8mbit.car', ['--ram', '0', '--romstuck', 'E000-F000:4:0'],
+                     [(14, 'OS $E000   UNKNOWN')]),
+    'sim-romfill': ('diag-cart-8mbit.car', ['--ram', '0', '--romfill', 'F000-10000:FF'],
+                    [(14, 'OS $F000   UNKNOWN')]),
+    'sim-romflaky': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3'], [(4, 'OS $E000   unknown')]),
+    'sim-romalias': ('diag-cart-8mbit.car', ['--romalias', 'E000-F000:11'], [(4, 'OS $E000   unknown')]),
+    'sim-swap': ('diag-cart-8mbit.car', ['--swapchips'],
+                 [(4, 'OS $E000   unknown'), (4, 'OS $F000   unknown')]),
+    'sim-romchip': ('diag-cart-8mbit.car', ['--romchip', 'E000=@C1B3BB02'],
+                    [(4, 'OS $E000   REV A NTSC'), (4, 'OS $F000   REV B NTSC')]),
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'

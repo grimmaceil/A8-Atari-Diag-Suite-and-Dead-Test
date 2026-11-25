@@ -9,6 +9,7 @@ screen every 2 s, as disktest.py does: each text must have been seen by its
 time ('!text': never seen by then). Event checks count the writes of a value
 to a register (the simulator's --events log) between two times.
 """
+import re
 import subprocess
 import sys
 import tempfile
@@ -121,8 +122,11 @@ def sim(image, args, end, step=STEP):
     with tempfile.TemporaryDirectory() as tmp:
         ev = Path(tmp) / 'ev.txt'
         cmd = [sys.executable, str(TOOLS / 'sim.py'), str(BUILD / image),
-               *[str(BASIC) if x == '@BASIC' else x for x in args],
-               '--osrom', str(OSXL if xl else OS800), '--events', str(ev),
+               *[str(BASIC) if x == '@BASIC'
+                 else re.sub(r'@([0-9A-Fa-f]{8})$', lambda m: str(sysrom(m.group(1).upper())), x)
+                 for x in args],
+               *([] if '--osrom' in args else ['--osrom', str(OSXL if xl else OS800)]),
+               '--events', str(ev),
                '--snap', ','.join(str(round(step * i, 2)) for i in range(1, int(end / step) + 1)),
                '--until', str(end + 0.5), '--seconds', '9999']
         out = subprocess.run(cmd, capture_output=True, text=True).stdout

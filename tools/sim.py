@@ -30,6 +30,14 @@ collision register reads 0 after a HITCLR write; a player's playfield
 collisions (P0PF-P3PF) read $0F once that player's GRAFPn is written nonzero
 while ANTIC's DMA is on.
   --rompoke ADDR=VAL,...   OS ROM bytes changed (a bad chip)
+  --romstuck LO-HI:BIT:LEVEL  an OS ROM data line stuck (BIT 1-based, 4 = D3)
+  --romfill LO-HI:VAL      OS ROM bytes there all read VAL (hex)
+  --romflaky LO-HI:BIT     that bit (1-based) reads inverted, half the reads
+  --romalias LO-HI:LINE    address line A<LINE> (decimal) reads 0 in the range
+  --swapchips              400/800: $E000-$EFFF reads the $F000 chip, and back
+  --romchip ADDR=FILE      400/800: the chip at D800, E000 or F000 comes from
+                           another 10K OS image (a mixed set)
+  (the --rom* faults apply to OS ROM bytes, after --nochip)
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over (a jump to the OS's reset
 entry) or at the end, the dead: line gives its results as the PIA and the
@@ -88,6 +96,13 @@ class Atari:
                                  # last few frames (a display list chosen row by row)
         self.holes = []          # --hole: (lo, hi), no RAM there
         self.nochip = []         # --nochip: (lo, hi), a 400/800 OS chip pulled
+        self.romstuck = []       # --romstuck: (lo, hi, andmask, ormask)
+        self.romfill = []        # --romfill: (lo, hi, value)
+        self.romflaky = []       # --romflaky: (lo, hi, mask)
+        self.romalias = []       # --romalias: (lo, hi, address mask)
+        self.swapchips = False   # --swapchips
+        self.romchip = {}        # --romchip: chip address -> 10K image
+        self.romrand = random.Random(5)
         self.pfcoll = [0, 0, 0, 0]   # P0PF-P3PF (see the docstring)
         self.busnoise = False    # an idle bus reads back anything (a real 800)
         self.vtop = None         # --vcounttop: VCOUNT stops there (a bad ANTIC)
@@ -151,6 +166,38 @@ class Atari:
         if self.mirror and 0x8000 <= a < 0xC000:
             return a - 0x4000
         return a
+
+
+    def rom_byte(self, a):
+        """An OS ROM byte: the image or stand-in, then the --rom* faults."""
+        for lo, hi, m in self.romalias:
+            if lo <= a < hi:
+                a &= ~m
+        if self.swapchips and 0xE000 <= a < 0x10000:
+            if a < 0xF000:
+                a += 0x1000
+            else:
+                a -= 0x1000
+        if a in self.romover:
+            v = self.romover[a]
+        else:
+            chip = next((img for c, img in self.romchip.items()
+                         if c <= a < c + (0x800 if c == 0xD800 else 0x1000)), None)
+            src = chip if chip is not None else self.osrom
+            if src is not None:
+                v = src[a - (0xC000 if len(src) == 0x4000 else 0xD800)]
+            else:
+                v = ((a * 31) ^ (a >> 3)) & 0xFF    # stand-in ROM bytes
+        for lo, hi, v2 in self.romfill:
+            if lo <= a < hi:
+                v = v2
+        for lo, hi, am, om in self.romstuck:
+            if lo <= a < hi:
+                v = (v & am) | om
+        for lo, hi, m in self.romflaky:
+            if lo <= a < hi and self.romrand.random() < 0.5:
+                v ^= m
+        return v
 
     def __getitem__(self, a):
         if isinstance(a, slice):
@@ -237,11 +284,7 @@ class Atari:
             if self.xl or a >= 0xD800:
                 if any(lo <= a < hi for lo, hi in self.nochip):
                     return a >> 8    # --nochip: the chip pulled, a floating bus
-                if a in self.romover:
-                    return self.romover[a]
-                if self.osrom is not None:
-                    return self.osrom[a - (0xC000 if len(self.osrom) == 0x4000 else 0xD800)]
-                return ((a * 31) ^ (a >> 3)) & 0xFF    # stand-in ROM bytes
+                return self.rom_byte(a)
             if self.ramc000 and a < 0xD000:
                 return self.ram[a]   # --ramc000: an upgrade's RAM there
             if self.busnoise:
@@ -894,6 +937,12 @@ def main():
                     help='D800 or E000: that 400/800 OS chip pulled (reads float)')
     ap.add_argument('--rompoke', default='',
                     help='ADDR=VAL,... (hex): OS ROM bytes changed (a bad chip)')
+    ap.add_argument('--romstuck', action='append', default=[], help='LO-HI:BIT:LEVEL (hex range, BIT 1-based)')
+    ap.add_argument('--romfill', action='append', default=[], help='LO-HI:VAL (hex)')
+    ap.add_argument('--romflaky', action='append', default=[], help='LO-HI:BIT (1-based), inverted half the reads')
+    ap.add_argument('--romalias', action='append', default=[], help='LO-HI:LINE, address line A<LINE> reads 0')
+    ap.add_argument('--swapchips', action='store_true', help='400/800: the $E000 and $F000 chips swapped')
+    ap.add_argument('--romchip', action='append', default=[], help='ADDR=FILE: that 400/800 chip from another 10K image')
     ap.add_argument('--carpoke', default='',
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
     ap.add_argument('--vcounttop', type=int, default=None,
@@ -1013,6 +1062,25 @@ def main():
     for kv in (x for x in a.rompoke.split(',') if x):
         k, v = kv.split('=')
         hw.romover[int(k, 16)] = int(v, 16)
+    rng = lambda w: tuple(int(x, 16) for x in w.split('-'))
+    for spec in a.romstuck:
+        w, bit, lvl = spec.split(':')
+        m = 1 << (int(bit) - 1)
+        hw.romstuck.append((*rng(w), 0xFF if int(lvl) else 0xFF ^ m, m if int(lvl) else 0))
+    for spec in a.romfill:
+        w, val = spec.split(':')
+        hw.romfill.append((*rng(w), int(val, 16)))
+    for spec in a.romflaky:
+        w, bit = spec.split(':')
+        hw.romflaky.append((*rng(w), 1 << (int(bit) - 1)))
+    for spec in a.romalias:
+        w, line = spec.split(':')
+        hw.romalias.append((*rng(w), 1 << int(line)))
+    hw.swapchips = a.swapchips
+    for spec in a.romchip:
+        k, f = spec.split('=', 1)
+        hw.romchip[int(k, 16)] = Path(f).read_bytes()
+        assert len(hw.romchip[int(k, 16)]) == 0x2800, '--romchip: a 10K 400/800 image'
     hw.dmabus = a.dmabus
     if car is not None:
         hw.skctl = 0x03                    # no SIO before a cartridge: the OS's 3
