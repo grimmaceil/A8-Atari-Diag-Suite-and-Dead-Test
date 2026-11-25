@@ -6,8 +6,9 @@
 ; Name numbers: the Atari OS ROMs, then BASIC, then the replacements
 ; (from ROM_REPL: never a pass; their names inverse). RN_<CRC32>: the
 ; name number of the list's line with that CRC32. NOXLREPL (a build
-; with no room for them: the 8K ROM tape) leaves out the XL/XE
-; replacements: such a chip reads as unknown there, as any other.
+; with no room for them: the 8K ROM tape and the boot disk's ROM
+; piece) leaves out the XL/XE replacements: such a chip reads as
+; unknown there, as any other.
 RN_6A5D766E	= 0	; REV A/B, ANY
 RN_C1B3BB02	= 1	; REV A NTSC
 RN_72B3FED4	= 2	; REV A PAL

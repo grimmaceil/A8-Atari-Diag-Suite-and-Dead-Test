@@ -100,6 +100,13 @@ CHECKS = {
     '32k-cartres': ('diag-32k-xl-xe.cas', ['--xl', '--basic', '@BASIC', '--slot', '--auto',
                                            '--walk', '8'],
                     [(20, 60, '0 RAM, BANKS      CART IN WAY')]),
+    # test 1 names a replacement OS (inverse) and still shows its OS line;
+    # on the 32k+ tape (the full list: the 8K ROM tape leaves out the
+    # XL/XE replacements, NOXLREPL); a 400/800 Rev B PAL is on the 8K tape
+    'rom-replxl': ('diag-32k-xl-xe.cas', ['--xl', '--osrom', '@BFA09B66', '--auto'],
+                   [(38, 'OS XL/XE   omnimon#xl')]),
+    'rom-bpal': ('diag-8k-02-rom.cas', ['--osrom', '@0C913DFC', '--auto'],
+                 [(38, 'OS $E000   REV B PAL')]),
     # nothing hidden: no warning, and the RAM passes
     'ram8k-32kcart': ('diag-8k-01-ram.cas', ['--ram', '0x8000', '--basic', '@BASIC'],
                       [('ev', 0, CART_T, 0xD01A, 0x0E, 'max', 0),

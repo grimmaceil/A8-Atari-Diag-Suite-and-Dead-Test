@@ -86,8 +86,8 @@ m800	CALL crcnew
 	lda #0			; any chip unknown or not there: a fault
 	sta R_ROMBAD
 	ldx #2
-mb_lp	lda R_IDS,x
-	cmp #$FE
+mb_lp	lda R_IDS,x		; unknown, not there or a replacement
+	cmp #ROM_REPL
 	bcc mb_n
 	lda #1
 	sta R_ROMBAD
@@ -163,8 +163,10 @@ mxl	CALL crcnew
 	lda #0			; a fault: the image unknown and a half unknown
 	sta R_ROMBAD		; (test 1: two known halves are a known pair)
 	lda R_IDS
+	cmp #ROM_REPL		; a replacement: a fault too
+	bcc mx_k
 	cmp #$FF
-	bne mx_k
+	bne mx_b
 	lda R_IDS+1
 	cmp #$FF
 	beq mx_b

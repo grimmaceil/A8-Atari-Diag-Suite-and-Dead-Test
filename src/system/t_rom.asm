@@ -178,8 +178,9 @@ scr_re	lda SCRON
 sr_x	rts
 	.endif
 
-; osids: name each OSCRC. C set if any OS ROM is unknown (on the XL/XE:
-; the whole image, unless both halves are known).
+; osids: name each OSCRC. C set if any OS ROM is unknown or a replacement
+; (name number from ROM_REPL: named, but never a pass; on the XL/XE: the
+; whole image, unless both halves are known).
 osids	lda MACHINE
 	bne oi_xl
 	ldx #0
@@ -198,9 +199,9 @@ osids	lda MACHINE
 	jsr crcid
 	sta OSID+2
 	ldx #2
-oi_any	lda OSID,x		; any unknown?
-	cmp #$FF
-	beq oi_unk
+oi_any	lda OSID,x		; any unknown or a replacement?
+	cmp #ROM_REPL
+	bcs oi_unk
 	dex
 	bpl oi_any
 	clc
@@ -216,9 +217,10 @@ oi_xl	ldx #0
 	sta OSID+1
 	sta OSID+2
 	lda OSID
+	cmp #ROM_REPL
+	bcc oi_x		; a known image: the halves don't matter
 	cmp #$FF
-	clc
-	bne oi_x		; a known image: the halves don't matter
+	bne oi_unk		; a replacement: named, not a pass
 	lda #4			; unknown: show the halves (the 1200XL's chips)
 	ora ROMHAVE
 	sta ROMHAVE
@@ -245,11 +247,11 @@ oi_x	rts
 ; 400/800's $E000 and $F000 chips, or an XL/XE image made of two known
 ; halves: two chips on a 1200XL, a damaged or patched image otherwise).
 mixed	ldx OSID+1
-	cpx #$FF
-	beq mx_x
+	cpx #ROM_REPL		; (unknown or a replacement: item 3 has it)
+	bcs mx_x
 	ldy OSID+2
-	cpy #$FF
-	beq mx_x
+	cpy #ROM_REPL
+	bcs mx_x
 	cpx OSID+2
 	beq mx_x
 	lda #16
@@ -646,7 +648,7 @@ romline	stx MTMP
 	lda #<s_unk		; unknown: a fault (inverse)
 	ldy #>s_unk
 	bne rl_p
-rl_k	cmp #18			; an OS or BASIC rev (0-17): "REV " first
+rl_k	cmp #ROM_REPL		; an OS or BASIC rev (below the replacements): "REV " first
 	bcs rl_nr
 	pha
 	lda #<s_rev

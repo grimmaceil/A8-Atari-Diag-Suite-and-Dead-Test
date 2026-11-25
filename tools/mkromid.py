@@ -264,6 +264,8 @@ def turns(roms):
     xl = xl_candidates(roms)
     assert len(xl) <= 32, 'k is 5 bits in Y (bad<<7 | turn<<5 | k)'
     socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    atari = {r: [c.rom.screen for c in socks[r] if c.rom.kind == 'atari'] for r in ('E0', 'F0')}
+    assert atari['E0'] == atari['F0'], 'WRONG SET lines: E0 and F0 list the Atari sets alike'
     out = [(t, *rom_turn(r, xl)) for t, r in XL_TURNS]
     for t, r in O_TURNS:
         other = (OTHER[r], socks[OTHER[r]]) if r in OTHER else None
@@ -295,8 +297,9 @@ def romtab_asm(roms):
          '; Name numbers: the Atari OS ROMs, then BASIC, then the replacements',
          '; (from ROM_REPL: never a pass; their names inverse). RN_<CRC32>: the',
          "; name number of the list's line with that CRC32. NOXLREPL (a build",
-         '; with no room for them: the 8K ROM tape) leaves out the XL/XE',
-         '; replacements: such a chip reads as unknown there, as any other.']
+         "; with no room for them: the 8K ROM tape and the boot disk's ROM",
+         '; piece) leaves out the XL/XE replacements: such a chip reads as',
+         '; unknown there, as any other.']
     for i, r in enumerate(roms):
         L.append(f'RN_{r.crc32:08X}\t= {i}\t; {r.screen}')
     L.append(f'ROM_REPL\t= {repl}\t; the first replacement')
@@ -427,6 +430,8 @@ def crc32tab_asm():
 def romid_asm(roms):
     xl = xl_candidates(roms)
     socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    atari = {r: [c.rom.screen for c in socks[r] if c.rom.kind == 'atari'] for r in ('E0', 'F0')}
+    assert atari['E0'] == atari['F0'], 'WRONG SET lines: E0 and F0 list the Atari sets alike'
     L = [f'; {HEAD}',
          "; The 8 Mbit's no-RAM ROM phase: p1 = CRC-8 polynomial $07, p2 = $1D",
          "; (init 0, crc = table[crc EOR byte]), each region in the ROM's own",
@@ -515,6 +520,8 @@ def check(sysroms):
     xl = [pair(region(c.rom, 'C0')) for c in xl_candidates(roms)]
     say(f'XL/XE: (p1, p2) of $C000 of {len(xl)} candidates all differ', len(set(xl)) == len(xl))
     socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    atari = {r: [c.rom.screen for c in socks[r] if c.rom.kind == 'atari'] for r in ('E0', 'F0')}
+    assert atari['E0'] == atari['F0'], 'WRONG SET lines: E0 and F0 list the Atari sets alike'
     o8 = [pair(c.data) for cs in socks.values() for c in cs]
     say("400/800: (p1, p2) of every chip differs across all three sockets' lists",
         len(set(o8)) == len(o8))

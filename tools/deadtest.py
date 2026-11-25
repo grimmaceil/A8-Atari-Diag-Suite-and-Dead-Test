@@ -179,6 +179,14 @@ CHECKS = {
 
     # the simulator's ROM faults, and checks naming their own OS ROM (v0.15's
     # ROM check is the oracle)
+    # a replacement OS is named (its name inverse) and is a fault: item 3
+    'a-repl800': ('diag-cart-8mbit.car', ['--osrom', '@6B787243'],
+                  [(4, 'OS $E000   newell#osn#6.01'), (4, 'DEAD TEST -- FAULT')]),
+    'a-replxl': ('diag-cart-8mbit.car', ['--xl', '--osrom', '@BFA09B66'],
+                 [(4, 'OS XL/XE   omnimon#xl'), (4, 'DEAD TEST -- FAULT')]),
+    'a-bpal': ('diag-cart-8mbit.car', ['--osrom', '@0C913DFC'],
+               [(4, 'OS $E000   REV B PAL'), (4, 'DEAD TEST -- PASS')]),
+    'a-bfix': ('diag-cart-8mbit.car', ['--osrom', '@F28BC97D'], [(4, 'OS $E000   unknown')]),
     'sim-osrom-apal': ('diag-cart-8mbit.car', ['--osrom', '@72B3FED4'], [(4, 'OS $E000   REV A PAL')]),
     'sim-romstuck': ('diag-cart-8mbit.car', ['--ram', '0', '--romstuck', 'E000-F000:4:0'],
                      [(14, 'OS $E000   UNKNOWN')]),

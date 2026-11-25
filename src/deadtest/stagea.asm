@@ -65,7 +65,8 @@
 .endm
 
 ; LINE k, label: line k as test 1 shows an OS chip: the label, the name at
-; column 11 (REV and the name, UNKNOWN inverse, or NOT THERE), the CRC32
+; column 11 (REV and the name; a replacement's name alone, inverse;
+; UNKNOWN inverse, or NOT THERE), the CRC32
 ; at column 29 ($ then 8 digits; none when the chip isn't there).
 .macro LINE
 	BLANKLINE :1
@@ -80,19 +81,21 @@
 	lda #<s_nt
 	ldy #>s_nt
 	CALL puts
-	jmp @+3
+	jmp @+4
 @	cmp #$FF
 	bne @+
 	lda #<s_unk
 	ldy #>s_unk
 	CALL puts
-	jmp @+1
+	jmp @+2
 @	sta R_N
+	cmp #ROM_REPL		; a replacement: no REV
+	bcs @+
 	lda #<s_rev
 	ldy #>s_rev
 	CALL puts
 	DEST R_LINES+40*:1+15
-	lda R_N
+@	lda R_N
 	asl
 	tax
 	lda romnames,x
