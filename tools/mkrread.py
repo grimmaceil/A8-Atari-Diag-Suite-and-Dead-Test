@@ -12,13 +12,20 @@ A turn's steps, in order:
                is scratch; Y is the turn's to keep (never touched). Up to
                CAP bytes to a bank; a bank ends ldx #<next bank> / jmp
                XBANK (A kept).
-  'MACRO args' an end step: a macro of src/deadtest/romid/logic.asm, run
-               after the bank's reads (a step with no reads before it gets
-               a bank of its own: a turn's first bank). Its last argument
-               is added here: the bank after it (RIDB_<turn>_<i+1>), 0 after
-               the turn's last. It ends in a display bank or in that bank.
-A U step after an end step starts a new bank; so does a change of
-polynomial. A turn's last step is an end step.
+  End(macro, room)
+               an end step: macro ('MACRO args') of
+               src/deadtest/romid/logic.asm, run after the bank's reads (a
+               step with no reads before it gets a bank of its own: a turn's
+               first bank). Its last argument is added here: the bank after
+               it (RIDB_<turn>_<i+1>), 0 after the turn's last. It ends in a
+               display bank or in that bank. room: the bytes its code and
+               the tables it names take (an upper bound), so the bank's
+               reads leave it room (fits); an end step after reads must
+               give it.
+A U step after an end step starts a new bank. A turn's last step is an
+end step, and an end step comes between two polynomials (A holds the CRC:
+the next one starts from $00 only in an end step's next bank); a change
+of polynomial with no end step between stops the build.
 
 Each bank is entered only at $A003 (by XBANK, from another bank). It
 includes src/deadtest/romid.asm, whose every table is under its own guard:
@@ -38,8 +45,8 @@ from mkcar import CODEMAX   # noqa: E402  (a dead bank's code: $A000-$BEFF)
 
 CAP = 1090          # ROM bytes per bank: a 7-byte header, 7 per byte, a
                     # 256-byte table and a 5-byte exit fit CODEMAX (7898 of 7936)
-ENDROOM = 64        # ROM bytes left out of a bank that ends with an end step,
-                    # for the step and the tables it names (448 bytes)
+HEAD = 7            # a bank's header: jmp *, jmp rr_go, rts
+TABSIZE = 256       # the chain's CRC-8 table (rid_t1 or rid_t2)
 
 
 class U1(NamedTuple):
@@ -52,22 +59,36 @@ class U2(NamedTuple):
     hi: int
 
 
-Step = Union[U1, U2, str]
+class End(NamedTuple):
+    macro: str                  # 'MACRO args' (logic.asm); the next bank is added
+    room: Union[int, None] = None   # bytes: its code and the tables it names
+
+
+Step = Union[U1, U2, End]
 TABLE = {U1: 'rid_t1', U2: 'rid_t2'}
 
 
-Bank = tuple[list[tuple[type, int, int]], Union[str, None]]
+Bank = tuple[list[tuple[type, int, int]], Union[End, None]]
+
+
+def fits(room: int) -> int:
+    """The most ROM bytes a bank holds before an end step of room bytes:
+    its header, 7 a byte, the chain's table and the step within CODEMAX."""
+    return min(CAP, (CODEMAX - HEAD - TABSIZE - room) // 7)
 
 
 def split(turn: str, steps: list[Step]) -> list[Bank]:
     """Turn's steps as banks: [(reads, end)], reads [(U1 or U2, lo, hi)] in
     order (one polynomial), end an end step or None (on to the next bank)."""
-    if not steps or not isinstance(steps[-1], str):
+    if not steps or not isinstance(steps[-1], End):
         sys.exit(f'mkrread: turn {turn} must end with an end step')
+    bad = [s for s in steps if not isinstance(s, (U1, U2, End))]
+    if bad:
+        sys.exit(f'mkrread: turn {turn}: {bad[0]!r} is not U1, U2 or End')
     banks = []
     i = 0
     while i < len(steps):
-        if isinstance(steps[i], str):           # an end step with no reads
+        if isinstance(steps[i], End):           # an end step with no reads
             banks.append(([], steps[i]))
             i += 1
             continue
@@ -79,10 +100,18 @@ def split(turn: str, steps: list[Step]) -> list[Bank]:
                 sys.exit(f'mkrread: turn {turn}: {s} is not a range of the OS ROM')
             run.append(s)
             i += 1
-        end = steps[i] if i < len(steps) and isinstance(steps[i], str) else None
-        i += end is not None
+        if i < len(steps) and not isinstance(steps[i], End):
+            sys.exit(f'mkrread: turn {turn}: {steps[i]} follows {run[-1]} with no end step '
+                     'between (A would carry the one CRC into the other)')
+        end = steps[i]
+        i += 1
         total = sum(s.hi - s.lo for s in run)
-        room = CAP - ENDROOM if end else CAP    # the last bank's share
+        if end.room is None:
+            sys.exit(f'mkrread: turn {turn}: end step {end.macro!r} follows reads: give its room')
+        room = fits(end.room)                   # the last bank's share
+        if room < 1:
+            sys.exit(f'mkrread: turn {turn}: end step {end.macro!r}: room {end.room} bytes '
+                     'leaves no room for a read in its bank')
         sizes = []                              # whole banks first, then
         while total > room:                     # the last bank its share
             take = CAP if total > CAP else total - room
@@ -111,7 +140,7 @@ def source(turn: str, i: int, count: int, reads, end, nxt: str) -> str:
     for k, lo, hi in reads:
         what.append(f'p{1 if k is U1 else 2} of ${lo:04X}-${hi - 1:04X}')
     if end:
-        what.append(end.split()[0])
+        what.append(end.macro.split()[0])
     if not end:
         what.append(f'on to {turn}_{i + 1}')
     L = ['; made by tools/mkrread.py (build.py: RIDREAD): do not edit',
@@ -135,7 +164,8 @@ def source(turn: str, i: int, count: int, reads, end, nxt: str) -> str:
         for a in range(lo, hi):
             L += [f'\teor ${a:04X}', '\ttax', f'\tlda {TABLE[k]},x']
     if end:
-        L.append(f'\t{end}{"," if " " in end.strip() else " "}{nxt}')
+        m = end.macro
+        L.append(f'\t{m}{"," if " " in m.strip() else " "}{nxt}')
     else:
         L += [f'\tldx #{nxt}', '\tjmp XBANK']
     L += ["\ticl 'romid.asm'\t\t; (only the tables named above: RIDNEED)",
@@ -159,31 +189,53 @@ def chains(turns: dict[str, list[Step]]) -> list[tuple[str, str]]:
 
 def check():
     """The splitting rules: every byte read once, in order; no bank over CAP,
-    none ending with an end step over CAP - ENDROOM; one polynomial a bank."""
+    none ending with an end step over fits(its room), each bank's code
+    within CODEMAX; one polynomial a bank. And what must stop the build: a
+    change of polynomial with no end step between, an end step after reads
+    with no room, a room that leaves no read."""
+    R = 448                                     # (an end step's room, bytes)
     cases = {
-        'A': ['GO', U2(0xE000, 0xF000), 'KEY', U1(0xF000, 0x10000), 'SET'],
-        'B': ['GO', U2(0xD800, 0xE000), 'KEY'],
-        'C': [U1(0xC000, 0xC000 + 3 * CAP - ENDROOM), 'END'],    # (exactly fits)
-        'D': [U1(0xC000, 0xC000 + 3 * CAP - ENDROOM + 1), 'END'],
-        'E': [U1(0xD800, 0xE000), U1(0xE000, 0xE010), U2(0xF000, 0xF010), 'END'],
+        'A': [End('GO'), U2(0xE000, 0xF000), End('KEY', 128), U1(0xF000, 0x10000),
+              End('SET', 32)],
+        'B': [End('GO'), U2(0xD800, 0xE000), End('KEY', 64)],
+        'C': [U1(0xC000, 0xC000 + 2 * CAP + fits(R)), End('END', R)],      # (exactly fits)
+        'D': [U1(0xC000, 0xC000 + 2 * CAP + fits(R) + 1), End('END', R)],
+        # an XL key step naming two 256-byte tables: its own, bigger room
+        'F': [U2(0xC000, 0xC000 + 3 * CAP + fits(1024) + 1), End('KEY', 1024)],
+    }
+    rejected = {
+        # p1 into p2 with no end step: A would carry p1's CRC into p2's
+        'E': [U1(0xD800, 0xE000), U1(0xE000, 0xE010), U2(0xF000, 0xF010), End('END', R)],
+        'G': [U1(0xD800, 0xE000), End('END')],              # after reads, no room
+        'H': [U1(0xD800, 0xE000), End('END', CODEMAX)],     # a room that leaves no read
     }
     bad = 0
     for turn, steps in cases.items():
         banks = split(turn, steps)
-        want = [(type(s), a) for s in steps if not isinstance(s, str) for a in range(s.lo, s.hi)]
+        want = [(type(s), a) for s in steps if not isinstance(s, End) for a in range(s.lo, s.hi)]
         got = [(k, a) for reads, _ in banks for k, lo, hi in reads for a in range(lo, hi)]
         ends = [e for _, e in banks if e]
-        ok = (got == want and ends == [s for s in steps if isinstance(s, str)]
-              and all(sum(hi - lo for _, lo, hi in r) <= (CAP - ENDROOM if e else CAP)
-                      for r, e in banks)
+        n = [sum(hi - lo for _, lo, hi in r) for r, _ in banks]
+        ok = (got == want and ends == [s for s in steps if isinstance(s, End)]
+              and all(m <= (fits(e.room) if e and m else CAP) for m, (_, e) in zip(n, banks))
+              and all(HEAD + TABSIZE + 7 * m + (e.room if e else 5) <= CODEMAX
+                      for m, (_, e) in zip(n, banks) if m)
               and all(len({k for k, _, _ in r}) <= 1 for r, _ in banks))
         print(f'{turn}: {len(banks)} banks, '
-              + ' '.join(f'{sum(hi - lo for _, lo, hi in r)}{"+" + e if e else ""}'
-                         for r, e in banks) + f': {"PASS" if ok else "FAIL"}')
+              + ' '.join(f'{m}{"+" + e.macro if e else ""}' for m, (_, e) in zip(n, banks))
+              + f': {"PASS" if ok else "FAIL"}')
         bad += not ok
+    for turn, steps in rejected.items():
+        try:
+            split(turn, steps)
+            why = None
+        except SystemExit as e:
+            why = str(e.code)
+        print(f'{turn}: stops the build ({why or "it did not"}): {"PASS" if why else "FAIL"}')
+        bad += not why
     names = [n for n, _ in chains({'A': cases['A']})]
-    ok = names == [f'A_{i}' for i in range(9)] and 7 + 256 + 7 * CAP + 5 <= CODEMAX
-    print(f'a full bank: {7 + 256 + 7 * CAP + 5} of {CODEMAX} bytes; turn A: banks '
+    ok = names == [f'A_{i}' for i in range(9)] and HEAD + TABSIZE + 7 * CAP + 5 <= CODEMAX
+    print(f'a full bank: {HEAD + TABSIZE + 7 * CAP + 5} of {CODEMAX} bytes; turn A: banks '
           f'{names[0]}-{names[-1]}: {"PASS" if ok else "FAIL"}')
     return bad + (not ok)
 

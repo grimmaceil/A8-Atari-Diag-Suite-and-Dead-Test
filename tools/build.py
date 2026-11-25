@@ -24,7 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import mkrread                      # noqa: E402
-from mkrread import U1, U2          # noqa: E402
+from mkrread import U1, U2, End     # noqa: E402
+from mkromid import REGIONS         # noqa: E402  (the ROM phase's regions)
 MADS = ROOT / 'tools' / 'bin' / 'mads.exe'
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
@@ -346,15 +347,32 @@ DEADN = 5                       # the dead test's banks: start + stage B, the sh
 # XL turn's number is kept in two bits); a turn's lines are romtext.txt's
 # R<T>. RIDCHIPS: the chip turns (their first bank is their display bank).
 # RIDREAD: the ROM turns' reads (tools/mkrread.py's steps; the macros are
-# src/deadtest/romid/logic.asm's), in banks of their own.
+# src/deadtest/romid/logic.asm's), in banks of their own. Each region's
+# address and length is mkromid.py's REGIONS (rgo, reads); an end step
+# after reads gives its room in bytes (its code and the tables it names,
+# measured, with margin: a bank that overflows still stops the build).
 RIDTURNS = ['XC0', 'XD8', 'XE0', 'XF0', 'OD8', 'OE0', 'OF0', 'ANT', 'GTI', 'POK', 'PIA']
 RIDCHIPS = ['ANT', 'GTI', 'POK', 'PIA']
+
+
+def rgo(macro, t, r):
+    """Turn t's first bank on region r: End('MACRO t,r,$address,pages')."""
+    lo, n = REGIONS[r]
+    return End(f'{macro} {t},{r},${lo:04X},{n // 256}')
+
+
+def reads(u, r):
+    """U1 or U2 of region r, all of it."""
+    lo, n = REGIONS[r]
+    return u(lo, lo + n)
+
+
 RIDREAD = {
-    'OD8': ['R8GO OD8,D8,$D800,8', U2(0xD800, 0xE000), 'R8KEY1 OD8,D8'],
-    'OE0': ['R8GO OE0,E0,$E000,16', U2(0xE000, 0xF000), 'R8KEY2 OE0,E0,F0',
-            U1(0xF000, 0x10000), 'R8WSET OE0,F0'],
-    'OF0': ['R8GO OF0,F0,$F000,16', U2(0xF000, 0x10000), 'R8KEY2 OF0,F0,E0',
-            U1(0xE000, 0xF000), 'R8WSET OF0,E0'],
+    'OD8': [rgo('R8GO', 'OD8', 'D8'), reads(U2, 'D8'), End('R8KEY1 OD8,D8', 64)],   # (40)
+    'OE0': [rgo('R8GO', 'OE0', 'E0'), reads(U2, 'E0'), End('R8KEY2 OE0,E0,F0', 128),  # (99)
+            reads(U1, 'F0'), End('R8WSET OE0,F0', 32)],                             # (21)
+    'OF0': [rgo('R8GO', 'OF0', 'F0'), reads(U2, 'F0'), End('R8KEY2 OF0,F0,E0', 128),
+            reads(U1, 'E0'), End('R8WSET OF0,E0', 32)],
 }
 
 
