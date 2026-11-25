@@ -1,0 +1,67 @@
+# The ROM list: every OS ROM (and BASIC) the diag names, one line each.
+# tools/mkromid.py makes every table from it (run by hand with the ROM dumps,
+# its outputs committed: the build never needs the dumps):
+#   src/common/romtab.asm     test 1's and stage A's CRC32 tables and names
+#   src/deadtest/romcrc8.asm  the 128K's no-RAM chip phase (v0.15), Atari only
+#   src/deadtest/crc32tab.asm stage A's CRC32 table
+#   src/deadtest/romid.asm    the 8 Mbit's no-RAM ROM phase: its CRC-8 tables
+#   src/deadtest/romtext.txt  and its screen lines
+#
+#   CRC32 KIND FIT SCREEN-NAME | ROMTAB-NAME
+#
+# CRC32: of the ROM file's bytes, the CRC its name ends with in the dumps
+# (//TRUENAS/Media/games/ATARI800/_sysroms, '... - CRC 0E86D61D.rom').
+# KIND: atari (a production ROM: PASS) or repl (a replacement: named, NOT
+# ATARI, never a pass). FIT: 800 (10K, $D800-$FFFF: the FP chip, the $E000
+# and $F000 chips), fp (2K, $D800-$DFFF), xl (16K, $C000-$FFFF), basic (8K).
+# SCREEN-NAME: the ROM phase's name (up to 15 characters, the font's 64).
+# ROMTAB-NAME: as test 1 shows it: after "REV " for an Atari ROM, the whole
+# name for a replacement (inverse, as UNKNOWN is). Name numbers go in this
+# order: Atari OS, then BASIC, then the replacements. Prototypes are never
+# in the list (Mike: "skip prototypes").
+
+# Atari production, 400/800. The FP chip is the same in every set: it has
+# no file of its own (it is each set's $D800 chip), and its own name.
+6A5D766E atari fp    REV A/B, ANY    | A/B, ANY
+C1B3BB02 atari 800   REV A NTSC      | A NTSC
+72B3FED4 atari 800   REV A PAL       | A PAL
+0E86D61D atari 800   REV B NTSC      | B NTSC
+0C913DFC atari 800   REV B PAL       | B PAL
+
+# Atari production, XL/XE (one 16K chip; the 1200XL's two 8K chips as one)
+643BCC98 atari xl    REV 1           | 1
+1F9CD270 atari xl    REV 2           | 2
+29F133F7 atari xl    REV 3           | 3
+1EAF4002 atari xl    REV 4           | 4
+C5C11546 atari xl    1200XL REV 10   | 10 1200XL
+1A1D7B1B atari xl    1200XL REV 11   | 11 1200XL
+45F47988 atari xl    REV 59          | 59
+F0A236D3 atari xl    REV 59A         | 59A
+
+# Atari BASIC (test 1 only: not part of the no-RAM ROM phase)
+4BEC4DE2 atari basic BASIC REV A     | A
+F0202FB3 atari basic BASIC REV B     | B
+7D684184 atari basic BASIC REV C     | C
+
+# Replacements, 400/800 (Newell OSN 6.01's FP chip is the FastChip)
+D54388A0 repl  fp    FASTCHIP        | FASTCHIP
+6B787243 repl  800   NEWELL OSN 6.01 | NEWELL OSN 6.01
+306064D2 repl  800   ALTIRRAOS 3.44  | ALTIRRAOS 3.44
+
+# Replacements, XL/XE: the top 16
+BFA09B66 repl  xl    OMNIMON XL      | OMNIMON XL
+64B77137 repl  xl    RAMROD XL       | RAMROD XL
+E4BF5B98 repl  xl    OMNIVIEW XE 5   | OMNIVIEW XE 5
+8CD48719 repl  xl    QMEG-OS 3.2     | QMEG-OS 3.2
+BE2242DA repl  xl    QMEG-OS 4.3     | QMEG-OS 4.3
+820C9819 repl  xl    APE WARP+ OS    | APE WARP+ OS
+BBBCD15C repl  xl    HIAS HISPEED    | HIAS HISPEED
+5B1EADF3 repl  xl    ARGS OS 3.0     | ARGS OS 3.0
+A991769B repl  xl    SPEEDER+ 1.33N  | SPEEDER+ 1.33N
+5CBDC47B repl  xl    ULTRA SPEED OS  | ULTRA SPEED OS
+41BB4047 repl  xl    HIGH CHIP XL    | HIGH CHIP XL
+A01830AD repl  xl    BIBOMON         | BIBOMON
+138EEE5E repl  xl    XL FIX          | XL FIX
+10ABFD80 repl  xl    OLDRUNNER       | OLDRUNNER
+2E2C0630 repl  xl    MYIDE 4.3E      | MYIDE 4.3E
+2EEE705F repl  xl    ALTIRRAOS 3.44  | ALTIRRAOS 3.44

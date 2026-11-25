@@ -1,4 +1,4 @@
-; made by tools/mkcrc8.py: do not edit
+; made by tools/mkromid.py: do not edit
 ; The CRC32 table (reflected, polynomial $EDB88320), one column per byte
 ; of each entry: crc = (crc >> 8) EOR table[(crc EOR byte) AND $FF].
 crc32t0

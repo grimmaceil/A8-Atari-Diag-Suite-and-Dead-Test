@@ -823,9 +823,9 @@ class Auto:
                 self.seen.add(sig)
                 self.hw.press(ln + 4000, 'CON', 1)
             return
-        for p in self.PROMPTS:
-            if p not in text:
-                continue
+        for p in self.PROMPTS:          # at a row's start (test 7's page 2: column
+            if f'|{p}' not in text and f'| {p}' not in text:   # 1), not inside the
+                continue                # page test's jumble of the program's bytes
             lines = text.splitlines()         # the header names the test; a
             sig = p + '|' + lines[0] + '|' + '|'.join(  # result line is no new prompt
                 l for l in lines if 'VOICE' in l)

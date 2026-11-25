@@ -129,6 +129,12 @@ CHECKS = {
                 [(14, 'OS $D800   OK'), (14, 'OS $E000   OK'), (14, 'OS $F000   OK')]),
     'a-noram-nochip': ('diag-cart-8mbit.car', ['--ram', '0', '--nochip', 'D800'],
                        [(14, 'OS $D800   NOT THERE'), (14, 'OS $E000   OK')]),
+    # the 128K keeps v0.15's chip phase (romcrc8.asm: Atari production
+    # chips only, from src/common/roms.txt): a replacement is UNKNOWN
+    'a-noram-128k': ('diag-cart.car', ['--ram', '0'],
+                     [(14, 'OS $D800   OK'), (14, 'OS $E000   OK'), (14, 'OS $F000   OK')]),
+    'a-noram-128k-repl': ('diag-cart.car', ['--ram', '0', '--osrom', '@6B787243'],
+                          [(14, 'OS $E000   UNKNOWN')]),
     # an 800 with RAM at $C000 (a 64K upgrade) is no XL/XE: the RAM takes a
     # write, ROM doesn't
     'a-ramc000': ('diag-cart-8mbit.car', ['--ramc000'],

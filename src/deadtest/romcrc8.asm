@@ -1,20 +1,32 @@
-; made by tools/mkcrc8.py from the OS ROM dumps: do not edit
-; The dead test's CRC-8 of each known OS chip (see mkcrc8.py), a
-; count then the CRC-8s; and of a floating bus (the chip not there).
+; made by tools/mkromid.py from src/common/roms.txt: do not edit
+; v0.15's no-RAM chip phase (show.asm's rphase, which the 128K keeps):
+; the CRC-8 (polynomial $07, init 0, crc = table[crc EOR byte]) of each
+; Atari production OS chip in the order rphase reads with no RAM: one X loop
+; of 256, the chip's pages inside it (byte X of every page, then X+1);
+; the XL/XE image without $D000-$D7FF (the self-test ROM). A count then
+; the CRC-8s; and of a floating bus (every byte its own page number:
+; the chip not there).
 c8_d8	dta 1
-	dta $E0		; CRC32 $6A5D766E: Atari 400-800 OS rev A PAL - CRC 72B3FED4.rom
-c8_e0	dta 2
-	dta $AD		; CRC32 $8E547F56: Atari 400-800 OS rev A PAL - CRC 72B3FED4.rom
-	dta $42		; CRC32 $D818F3E8: Atari 400-800 OS rev B NTSC - CRC 0E86D61D.rom
-c8_f0	dta 2
-	dta $A9		; CRC32 $BE55B413: Atari 400-800 OS rev A PAL - CRC 72B3FED4.rom
-	dta $A1		; CRC32 $C1690A9B: Atari 400-800 OS rev B NTSC - CRC 0E86D61D.rom
-c8_xl	dta 5
-	dta $C5		; CRC32 $C5C11546: Atari 1200XL OS rev 10 - 1982-10-26 - CRC C5C11546.rom
-	dta $2E		; CRC32 $29F133F7: Atari XE OS rev 3 - 800XE - 1985-03-01 - CRC 29F133F7.rom
-	dta $86		; CRC32 $1EAF4002: Atari XEGS OS rev 4 - XE Game System - 1987-05-07 - CRC 1EAF4002.rom
-	dta $5C		; CRC32 $643BCC98: Atari XL OS rev 1 - 600XL - 1983-03-11 - CRC 643BCC98.rom
-	dta $E2		; CRC32 $1F9CD270: Atari XL-XE OS rev 2 - 800XL 65XE 130XE - 1983-05-10 - CRC 1F9CD270.rom
+	dta $E0		; CRC32 $6A5D766E: REV A/B, ANY
+c8_e0	dta 4
+	dta $76		; CRC32 $29F64E17: REV A NTSC
+	dta $AD		; CRC32 $8E547F56: REV A PAL
+	dta $42		; CRC32 $D818F3E8: REV B NTSC
+	dta $AE		; CRC32 $6D4BED8D: REV B PAL
+c8_f0	dta 4
+	dta $70		; CRC32 $BC533F0C: REV A NTSC
+	dta $A9		; CRC32 $BE55B413: REV A PAL
+	dta $A1		; CRC32 $C1690A9B: REV B NTSC
+	dta $80		; CRC32 $24F8DFAD: REV B PAL
+c8_xl	dta 8
+	dta $5C		; CRC32 $643BCC98: REV 1
+	dta $E2		; CRC32 $1F9CD270: REV 2
+	dta $2E		; CRC32 $29F133F7: REV 3
+	dta $86		; CRC32 $1EAF4002: REV 4
+	dta $C5		; CRC32 $C5C11546: 1200XL REV 10
+	dta $28		; CRC32 $1A1D7B1B: 1200XL REV 11
+	dta $8A		; CRC32 $45F47988: REV 59
+	dta $10		; CRC32 $F0A236D3: REV 59A
 C8FL_D8	= $17	; a floating bus
 C8FL_E0	= $3A	; a floating bus
 C8FL_F0	= $72	; a floating bus

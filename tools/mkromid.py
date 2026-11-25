@@ -1,0 +1,553 @@
+#!/usr/bin/env python3
+"""The ROM list (src/common/roms.txt) into every table made from it. Run by
+hand with the ROM dumps; its outputs are committed (no ROM image goes in
+git, only these numbers and names), so the build never needs the dumps:
+
+  python tools/mkromid.py [SYSROMS]           write them
+  python tools/mkromid.py --check [SYSROMS]   check the list and the tables
+
+  src/common/romtab.asm     test 1's and stage A's CRC32 tables: a count,
+                            then entries of the CRC32 (low byte first) and a
+                            name number; the names (romnames). Name numbers
+                            RN_<CRC32>: the Atari OS ROMs, then BASIC, then
+                            the replacements from ROM_REPL (inverse names)
+  src/deadtest/romcrc8.asm  the 128K's no-RAM chip phase (v0.15's rphase in
+                            show.asm): the CRC-8 of each Atari production
+                            chip in the order rphase reads, a floating
+                            bus's, and the CRC-8 table
+  src/deadtest/crc32tab.asm the CRC32 table (reflected, $EDB88320) as four
+                            256-byte columns, for stage A
+  src/deadtest/romid.asm    the 8 Mbit's no-RAM ROM phase: the two CRC-8
+                            tables, each candidate's CRC-8s per region, the
+                            floating values, its lines' numbers
+  src/deadtest/romtext.txt  the ROM phase's lines (tools/mkdtext.py's format)
+
+SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
+CRC32 (default //TRUENAS/Media/games/ATARI800/_sysroms, Mike's _sysroms).
+
+The ROM phase's CRC-8s read each region in the ROM's own byte order: p1 =
+CRC-8/SMBUS (polynomial $07, init 0, check $F4), p2 = polynomial $1D (init
+0, check $37); crc = table[crc EOR byte]. Its turns: XL/XE XC0, XD8, XE0,
+XF0 (one 16K chip, regions $C000, $D800, $E000, $F000), 400/800 OD8, OE0,
+OF0 (three chips), then ANT, GTI, POK, PIA (the other chips). Turn T's lines
+r = 0, 1, ...: a ROM turn's candidates k (Atari first), then UNKNOWN, NOT
+THERE, UNSTABLE, BAD BIT 0-7, and on OE0 and OF0 WRONG SET per Atari set and
+SWAP per candidate of the other socket.
+"""
+import sys
+import zlib
+from pathlib import Path
+from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mkdtext   # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+LIST = ROOT / 'src' / 'common' / 'roms.txt'
+SYSROMS = Path('//TRUENAS/Media/games/ATARI800/_sysroms')
+OUT = {
+    'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
+    'romcrc8': ROOT / 'src' / 'deadtest' / 'romcrc8.asm',
+    'crc32tab': ROOT / 'src' / 'deadtest' / 'crc32tab.asm',
+    'romid': ROOT / 'src' / 'deadtest' / 'romid.asm',
+    'romtext': ROOT / 'src' / 'deadtest' / 'romtext.txt',
+}
+HEAD = 'made by tools/mkromid.py from src/common/roms.txt: do not edit'
+
+FITS = {'800': (0xD800, 0x2800), 'fp': (0xD800, 0x800),     # where it sits,
+        'xl': (0xC000, 0x4000), 'basic': (0xA000, 0x2000)}  # how long
+REGIONS = {'C0': (0xC000, 0x1000), 'D8': (0xD800, 0x800),   # the ROM phase's
+           'E0': (0xE000, 0x1000), 'F0': (0xF000, 0x1000)}  # (no $D000 self-test)
+PROTOTYPES = ('0D477AA1', 'D425A9CF', '0E000B99')   # 1450XLD rev 3, rev 3 ver 4, rev 5
+# The XL/XE images whose 8K halves test 1 names when the whole image is
+# unknown: the 1200XL's two chips (MAME) and revs 1-4 (the scope doc,
+# section 10a). The design keeps these tables as they were.
+HALVES = ('C5C11546', '1A1D7B1B', '643BCC98', '1F9CD270', '29F133F7', '1EAF4002')
+
+XL_TURNS = (('XC0', 'C0'), ('XD8', 'D8'), ('XE0', 'E0'), ('XF0', 'F0'))
+O_TURNS = (('OD8', 'D8'), ('OE0', 'E0'), ('OF0', 'F0'))
+OTHER = {'E0': 'F0', 'F0': 'E0'}            # the socket a SWAP chip belongs in
+CHIP_TURNS = (('ANT', 'ANTIC', ('OK', 'BAD')), ('GTI', 'GTIA', ('OK', 'BAD', '--')),
+              ('POK', 'POKEY', ('OK', 'BAD')), ('PIA', 'PIA', ('OK', 'BAD')))
+CHIP_SYM = {'OK': 'OK', 'BAD': 'BAD', '--': 'SKIP'}   # '--': GTIA when ANTIC is bad
+
+
+class Rom(NamedTuple):
+    crc32: int          # of the ROM file's bytes (an fp chip with no file: of its 2K)
+    kind: str           # 'atari' (a pass) or 'repl' (named, NOT ATARI)
+    fit: str            # '800', 'fp', 'xl', 'basic' (FITS)
+    screen: str         # the ROM phase's name
+    tabname: str        # test 1's (after "REV " for Atari)
+    data: bytes
+
+
+class Chip(NamedTuple):
+    crc32: int          # of the chip's bytes
+    rom: Rom            # the first ROM in the list it comes from: its name
+    data: bytes
+
+
+def line(label: str, name: str, status: str = '') -> str:
+    """'OS $C000   REV 2           PASS': label, 3 spaces, name padded to 16, status."""
+    return f'{label}   {name:<16}{status}'.rstrip()
+
+
+def chipline(chip: str, result: str) -> str:
+    """'ANTIC      OK': chip padded to 11, then OK, BAD or --."""
+    return f'{chip:<11}{result}'
+
+
+def swapline(label: str, other: str, name: str) -> str:
+    """'OS $E000   SWAP: $F000 CHIP REV B NTSC': the chip of socket other (a
+    region, 'F0'); without CHIP where a long name wouldn't fit 40 columns."""
+    s = f'{label}   SWAP: ${other}00 CHIP {name}'
+    return s if len(s) <= 40 else f'{label}   SWAP: ${other}00 {name}'
+
+
+def label(region: str) -> str:
+    return f'OS ${region}00'
+
+
+def crc8table(poly):
+    t = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = (c << 1 ^ poly if c & 0x80 else c << 1) & 0xFF
+        t.append(c)
+    return t
+
+
+T1, T2 = crc8table(0x07), crc8table(0x1D)
+
+
+def crc8(data, t=T1):
+    c = 0
+    for b in data:
+        c = t[c ^ b]
+    return c
+
+
+def pair(data):
+    """(p1, p2) of the bytes."""
+    return crc8(data, T1), crc8(data, T2)
+
+
+def floating(region):
+    """A region with no chip: each byte reads its address's high byte."""
+    lo, n = REGIONS[region]
+    return bytes((lo + i) >> 8 for i in range(n))
+
+
+def entries():
+    """roms.txt: (crc32, kind, fit, screen, tabname) per line, in name-number
+    order: the list's order within Atari OS, BASIC, the 400/800 replacements,
+    the XL/XE replacements (last: a build with NOXLREPL leaves them out)."""
+    out = []
+    for n, ln in enumerate(LIST.read_text(encoding='utf-8').splitlines(), 1):
+        if not ln.strip() or ln.lstrip().startswith('#'):
+            continue
+        try:
+            crc, kind, fit, rest = ln.split(None, 3)
+            screen, tab = (s.strip() for s in rest.split('|'))
+            c = int(crc, 16)
+        except ValueError:
+            sys.exit(f'roms.txt line {n}: not "CRC32 KIND FIT SCREEN-NAME | ROMTAB-NAME"')
+        bad = (len(crc) != 8 and 'CRC32: 8 hex digits'
+               or kind not in ('atari', 'repl') and 'KIND: atari or repl'
+               or fit not in FITS and f'FIT: one of {", ".join(FITS)}'
+               or crc.upper() in PROTOTYPES and 'a prototype: never in the list'
+               or len(screen) > 15 and 'SCREEN-NAME: up to 15 characters'
+               or len(tab) > (14 if kind == 'atari' else 18)
+               and 'ROMTAB-NAME: test 1 has 18 columns, "REV " and up to 14 for Atari'
+               or any(not 0x20 <= ord(ch) < 0x60 or ch == "'" for ch in screen + tab)
+               and "names: the font's 64 characters (no ')")
+        if bad:
+            sys.exit(f'roms.txt line {n}: {bad}')
+        if any(e[0] == c for e in out):
+            sys.exit(f'roms.txt line {n}: {crc} twice')
+        out.append((c, kind, fit, screen, tab))
+    group = lambda e: (2 + (e[2] == 'xl') if e[1] == 'repl' else 1 if e[2] == 'basic' else 0)
+    return sorted(out, key=group)
+
+
+def sysrom(sysroms, crc):
+    """The dump whose name ends with this CRC32, or None."""
+    return next(iter(sorted(Path(sysroms).glob(f'* - CRC {crc:08X}.rom'))), None)
+
+
+def resolve(sysroms):
+    """(the Roms, the problems): each line's bytes are the dump with its CRC32
+    (whose bytes must give that CRC32 and fit its FIT); an fp line with no
+    dump of its own is the $D800 chip of a 400/800 image in the list."""
+    es, roms, problems = entries(), [], []
+    data = {}
+    for crc, kind, fit, screen, tab in es:
+        f = sysrom(sysroms, crc)
+        if f:
+            d = data[crc] = f.read_bytes()
+            if zlib.crc32(d) != crc or len(d) != FITS[fit][1]:
+                problems.append(f'{f.name}: CRC32 ${zlib.crc32(d):08X}, {len(d)} bytes')
+    for crc, kind, fit, screen, tab in es:
+        d = data.get(crc)
+        if d is None and fit == 'fp':
+            d = next((data[c][:0x800] for c, _, f, *_ in es
+                      if f == '800' and c in data and zlib.crc32(data[c][:0x800]) == crc), None)
+        if d is None:
+            problems.append(f'{crc:08X} ({screen}): not in {sysroms}')
+            continue
+        roms.append(Rom(crc, kind, fit, screen, tab, d))
+    return roms, problems
+
+
+def load(sysroms: Path = SYSROMS) -> list[Rom]:
+    """The list with each ROM's bytes, one Rom per line in name-number order:
+    the ROM files, and the Atari FP chip (no file of its own: the $D800 chip
+    of each Atari 400/800 set)."""
+    roms, problems = resolve(sysroms)
+    if problems:
+        sys.exit('mkromid: ' + '; '.join(problems))
+    return roms
+
+
+def region(rom, r):
+    """A Rom's bytes in region r (REGIONS) of the address space."""
+    base, size = FITS[rom.fit]
+    lo, n = REGIONS[r]
+    assert base <= lo and lo + n <= base + size, (rom.screen, r)
+    return rom.data[lo - base:lo - base + n]
+
+
+def xl_candidates(roms):
+    """The XL/XE turns' candidates k = 0, 1, ...: the 16K images, Atari first."""
+    return [Chip(r.crc32, r, r.data) for r in roms if r.fit == 'xl']
+
+
+def socket(roms, r):
+    """The 400/800 socket r's candidates k = 0, 1, ... (D8, E0, F0): each chip
+    once, named by the first line it comes from, Atari first."""
+    fits = ('fp', '800') if r == 'D8' else ('800',)
+    out = []
+    for rom in roms:
+        if rom.fit in fits:
+            d = region(rom, r)
+            c = zlib.crc32(d)
+            if all(ch.crc32 != c for ch in out):
+                out.append(Chip(c, rom, d))
+    return out
+
+
+def rom_turn(r, cands, other=None):
+    """A ROM turn's lines and their numbers ({'UNK': ..., 'N': ...})."""
+    lab = label(r)
+    kinds = [c.rom.kind for c in cands]
+    assert kinds == sorted(kinds), 'Atari candidates first'
+    lines = [line(lab, c.rom.screen, 'PASS' if c.rom.kind == 'atari' else 'NOT ATARI')
+             for c in cands]
+    syms = {}
+    for sym, texts in (('UNK', ['UNKNOWN']), ('NONE', ['NOT THERE']), ('UNST', ['UNSTABLE']),
+                       ('BIT0', [f'BAD BIT {n}' for n in range(8)])):
+        syms[sym] = len(lines)
+        lines += [line(lab, t) for t in texts]
+    if other:
+        o, ocands = other
+        syms['WSET0'] = len(lines)
+        lines += [line(lab, c.rom.screen, 'WRONG SET') for c in cands if c.rom.kind == 'atari']
+        syms['SWAP0'] = len(lines)
+        lines += [swapline(lab, o, c.rom.screen) for c in ocands]
+    syms['N'] = len(lines)
+    return lines, syms
+
+
+def turns(roms):
+    """[(T, lines, {symbol suffix: line number})] for every turn."""
+    xl = xl_candidates(roms)
+    assert len(xl) <= 32, 'k is 5 bits in Y (bad<<7 | turn<<5 | k)'
+    socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    out = [(t, *rom_turn(r, xl)) for t, r in XL_TURNS]
+    for t, r in O_TURNS:
+        other = (OTHER[r], socks[OTHER[r]]) if r in OTHER else None
+        out.append((t, *rom_turn(r, socks[r], other)))
+    for t, chip, results in CHIP_TURNS:
+        syms = {CHIP_SYM[res]: k for k, res in enumerate(results)}
+        syms['N'] = len(results)
+        out.append((t, [chipline(chip, res) for res in results], syms))
+    return out
+
+
+def dtarows(vals, width=16):
+    return ['\tdta ' + ','.join(f'${v:02X}' for v in vals[i:i + width])
+            for i in range(0, len(vals), width)]
+
+
+def xlrepl(rom):
+    """An XL/XE replacement: left out of romtab by NOXLREPL."""
+    return rom.kind == 'repl' and rom.fit == 'xl'
+
+
+def romtab_asm(roms):
+    repl = next(i for i, r in enumerate(roms) if r.kind == 'repl')
+    L = [f'; {HEAD}',
+         '; romtab: the known ROMs, by CRC32, and their names: test 1',
+         "; (src/system/t_rom.asm) and the dead test's stage A",
+         '; (src/deadtest/stagea.asm) both include it. Each table: a count, then',
+         '; entries of the CRC32 (low byte first) and a name number (romnames).',
+         '; Name numbers: the Atari OS ROMs, then BASIC, then the replacements',
+         '; (from ROM_REPL: never a pass; their names inverse). RN_<CRC32>: the',
+         "; name number of the list's line with that CRC32. NOXLREPL (a build",
+         '; with no room for them: the 8K ROM tape) leaves out the XL/XE',
+         '; replacements: such a chip reads as unknown there, as any other.']
+    for i, r in enumerate(roms):
+        L.append(f'RN_{r.crc32:08X}\t= {i}\t; {r.screen}')
+    L.append(f'ROM_REPL\t= {repl}\t; the first replacement')
+
+    def table(name, ents, note=''):
+        opt = [e for e in ents if xlrepl(e[1])]
+        if opt:
+            L.extend(['\t.ifdef NOXLREPL', f'{name}\t.byte {len(ents) - len(opt)}{note}',
+                      '\t.else', f'{name}\t.byte {len(ents)}', '\t.endif'])
+        else:
+            L.append(f'{name}\t.byte {len(ents)}{note}')
+        for c, rom in ents:
+            if opt and (c, rom) == opt[0]:
+                L.append('\t.ifndef NOXLREPL')
+            L.extend([f'\t.dword ${c:08X}', f'\t.byte RN_{rom.crc32:08X}'])
+        if opt:
+            assert ents[-len(opt):] == opt, 'the XL/XE replacements last'
+            L.append('\t.endif')
+
+    L.append('; 400/800: each chip on its own ($D800-$DFFF, $E000-$EFFF, $F000-$FFFF)')
+    for r in ('D8', 'E0', 'F0'):
+        table(f'tab_{r.lower()}', [(c.crc32, c.rom) for c in socket(roms, r)])
+    L.append('; XL/XE: the 16K image')
+    table('tab_xl', [(r.crc32, r) for r in roms if r.fit == 'xl'])
+    halves = [r for r in roms if f'{r.crc32:08X}' in HALVES]
+    L.append("; The halves: the 1200XL's two chips (MAME), and revs 1-4 split from")
+    L.append('; the images above (section 10a).')
+    table('tab_c0h', [(zlib.crc32(r.data[:0x2000]), r) for r in halves])
+    table('tab_e0h', [(zlib.crc32(r.data[0x2000:]), r) for r in halves])
+    table('tab_bas', [(r.crc32, r) for r in roms if r.fit == 'basic'],
+          "\t\t; BASIC (the XL/XE's built-in ROM is B or C)")
+
+    labels, strings = [], {}        # (strings: the first line with that name)
+    for r in roms:
+        key = (r.tabname, r.kind)
+        if key not in strings:
+            strings[key] = (f'nm_{r.crc32:08X}', xlrepl(r))
+        labels.append(strings[key][0])
+    nx = next((i for i, r in enumerate(roms) if xlrepl(r)), len(roms))
+    assert not any(xlrepl(r) for r in roms[:nx]) and all(map(xlrepl, roms[nx:]))
+    L.append('')
+    for part, lbls in ((0, labels[:nx]), (1, labels[nx:])):
+        if part and lbls:
+            L.append('\t.ifndef NOXLREPL')
+        for i in range(0, len(lbls), 6):
+            L.append(('romnames .word ' if i == 0 and not part else '\t.word ')
+                     + ', '.join(lbls[i:i + 6]))
+        if part and lbls:
+            L.append('\t.endif')
+    for part in (False, True):
+        names = [(t, k, lab) for (t, k), (lab, opt) in strings.items() if opt == part]
+        if part and names:
+            L.append('\t.ifndef NOXLREPL')
+        L += [f"{lab}\tdta d'{t}'{'*' if k == 'repl' else ''},$FF" for t, k, lab in names]
+        if part and names:
+            L.append('\t.endif')
+    return '\n'.join(L) + '\n'
+
+
+C8PAGES = {                     # v0.15's rphase: pages, in the order it reads them
+    'D8': list(range(0xD8, 0xE0)),
+    'E0': list(range(0xE0, 0xF0)),
+    'F0': list(range(0xF0, 0x100)),
+    'XL': list(range(0xC0, 0xD0)) + list(range(0xD8, 0x100)),
+    'C0': [0xC0],               # an XL/XE has ROM here; a 400/800 nothing
+}
+
+
+def crc8_v015(read, pages):
+    """rphase's CRC-8: one X loop of 256, the chip's pages inside it (byte X
+    of every page, then X+1)."""
+    c = 0
+    for x in range(256):
+        for p in pages:
+            c = T1[c ^ read(p * 256 + x)]
+    return c
+
+
+def romcrc8_asm(roms):
+    found = {k: [] for k in ('D8', 'E0', 'F0', 'XL')}
+    for r in ('D8', 'E0', 'F0'):
+        lo = REGIONS[r][0]
+        for c in socket(roms, r):
+            if c.rom.kind == 'atari':
+                found[r].append((crc8_v015(lambda a, d=c.data: d[a - lo], C8PAGES[r]), c.crc32, c.rom))
+    for rom in roms:
+        if rom.fit == 'xl' and rom.kind == 'atari':
+            found['XL'].append((crc8_v015(lambda a, d=rom.data: d[a - 0xC000], C8PAGES['XL']),
+                                rom.crc32, rom))
+    L = [f'; {HEAD}',
+         "; v0.15's no-RAM chip phase (show.asm's rphase, which the 128K keeps):",
+         '; the CRC-8 (polynomial $07, init 0, crc = table[crc EOR byte]) of each',
+         '; Atari production OS chip in the order rphase reads with no RAM: one X loop',
+         "; of 256, the chip's pages inside it (byte X of every page, then X+1);",
+         '; the XL/XE image without $D000-$D7FF (the self-test ROM). A count then',
+         '; the CRC-8s; and of a floating bus (every byte its own page number:',
+         '; the chip not there).']
+    for k, lst in found.items():
+        uniq = {}
+        for c8, c32, rom in lst:
+            uniq.setdefault(c8, (c32, rom))
+        L.append(f'c8_{k.lower()}\tdta {len(uniq)}')
+        for c8, (c32, rom) in uniq.items():
+            L.append(f'\tdta ${c8:02X}\t\t; CRC32 ${c32:08X}: {rom.screen}')
+    for k, pages in C8PAGES.items():
+        L.append(f'C8FL_{k}\t= ${crc8_v015(lambda a: a >> 8, pages):02X}\t; a floating bus')
+    L.append('crc8t\t\t\t; the CRC-8 table')
+    L += dtarows(T1)
+    return '\n'.join(L) + '\n'
+
+
+def crc32tab_asm():
+    t32 = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = c >> 1 ^ 0xEDB88320 if c & 1 else c >> 1
+        t32.append(c)
+    L = ['; made by tools/mkromid.py: do not edit',
+         '; The CRC32 table (reflected, polynomial $EDB88320), one column per byte',
+         '; of each entry: crc = (crc >> 8) EOR table[(crc EOR byte) AND $FF].']
+    for b in range(4):
+        L.append(f'crc32t{b}')
+        L += dtarows([v >> 8 * b & 0xFF for v in t32])
+    return '\n'.join(L) + '\n'
+
+
+def romid_asm(roms):
+    xl = xl_candidates(roms)
+    socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    L = [f'; {HEAD}',
+         "; The 8 Mbit's no-RAM ROM phase: p1 = CRC-8 polynomial $07, p2 = $1D",
+         "; (init 0, crc = table[crc EOR byte]), each region in the ROM's own",
+         '; byte order.',
+         '',
+         "; Turn T's lines (romtext.txt R<T> L<r>, tools/mkdtext.py's DT_R<T>_L<r>):",
+         "; a ROM turn's candidates k = 0, 1, ... (Atari first: PASS, else NOT",
+         '; ATARI), then RT_<T>_UNK UNKNOWN, _NONE NOT THERE, _UNST UNSTABLE,',
+         '; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set',
+         "; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:",
+         "; _OK, _BAD, and GTIA's _SKIP (--: ANTIC bad). RT_<T>_N: the count."]
+    for t, lines, syms in turns(roms):
+        L += [f'RT_{t}_{s}\t= {v}' for s, v in syms.items()]
+    L += ['', '; p1 of each region with no chip there (a floating bus: each byte its',
+          "; address's high byte): NOT THERE"]
+    L += [f'RFL_{r}\t= ${crc8(floating(r)):02X}' for r in REGIONS]
+    L += ['', "; the 400/800 sockets' candidate counts (r8_<socket>_<p> below)"]
+    L += [f'R8_{r}_N\t= {len(cs)}' for r, cs in socks.items()]
+    L += ['', '; the CRC-8 tables: p1 (rid_t1), p2 (rid_t2)', 'rid_t1']
+    L += dtarows(T1)
+    L.append('rid_t2')
+    L += dtarows(T2)
+    L += ['', '; XL/XE: rx_<region>_<p>: entry y = candidate (y AND $1F)\'s CRC-8 (Y =',
+          '; bad<<7 | turn<<5 | k; $00 past the last). The candidates k:']
+    for k, c in enumerate(xl):
+        L.append(f';  {k:2d} {c.rom.screen:<16}${c.crc32:08X}  $C000 p1 ${crc8(region(c.rom, "C0")):02X}'
+                 f' p2 ${crc8(region(c.rom, "C0"), T2):02X}')
+    for r in REGIONS:
+        for p, t in ((1, T1), (2, T2)):
+            vals = [crc8(region(c.rom, r), t) for c in xl]
+            L.append(f'rx_{r}_{p}')
+            L += dtarows([vals[y & 0x1F] if (y & 0x1F) < len(vals) else 0 for y in range(256)])
+    L += ['', "; 400/800: r8_<socket>_<p>: each candidate's CRC-8 of its chip, k = 0 first"]
+    for r, cs in socks.items():
+        for p, t in ((1, T1), (2, T2)):
+            L.append(f'r8_{r}_{p}')
+            L += [f'\tdta ${crc8(c.data, t):02X}\t; {k} {c.rom.screen} ${c.crc32:08X}'
+                  for k, c in enumerate(cs)]
+    return '\n'.join(L) + '\n'
+
+
+def romtext(roms):
+    L = [f'# {HEAD}',
+         "# The 8 Mbit's no-RAM ROM phase: one line at a time in row 9. NAME R<T>",
+         "# (the turn), VARIANT L<r> (the line): src/deadtest/romid.asm numbers",
+         '# them (RT_<T>_*).']
+    for t, lines, syms in turns(roms):
+        L += [f'R{t} L{r:02d} {s}' for r, s in enumerate(lines)]
+    text = '\n'.join(L) + '\n'
+    mkdtext.lines(text)         # (40 columns, the font's 64 characters: or it stops)
+    return text
+
+
+def generate(roms):
+    """{path: text} of every file made from the list."""
+    return {OUT['romtab']: romtab_asm(roms), OUT['romcrc8']: romcrc8_asm(roms),
+            OUT['crc32tab']: crc32tab_asm(), OUT['romid']: romid_asm(roms),
+            OUT['romtext']: romtext(roms)}
+
+
+def check(sysroms):
+    """The list's rules and the tables up to date; False on any FAIL."""
+    fails = 0
+
+    def say(msg, ok):
+        nonlocal fails
+        print(f'{msg}: {"PASS" if ok else "FAIL"}')
+        fails += not ok
+
+    es = entries()
+    roms, problems = resolve(sysroms)
+    files = [e for e in es if sysrom(sysroms, e[0])]
+    for p in problems:
+        print(f'  {p}')
+    say(f'list: {len(files)} ROMs ({sum(e[1] == "atari" for e in files)} Atari OS and BASIC, '
+        f'{sum(e[1] == "repl" for e in files)} replacements), each CRC32 in _sysroms', not problems)
+    if problems:
+        return False
+    fp = [r for r in roms if r.kind == 'atari' and r.fit == 'fp']
+    sets = [r for r in roms if r.kind == 'atari' and r.fit == '800']
+    say(f'the Atari FP chip {" ".join(f"{r.crc32:08X}" for r in fp)}: the $D800 chip of all'
+        f' {len(sets)} Atari 400/800 sets',
+        len(fp) == 1 and all(zlib.crc32(region(s, 'D8')) == fp[0].crc32 for s in sets))
+    say('CRC-8: $07 check $F4, $1D check $37',
+        crc8(b'123456789', T1) == 0xF4 and crc8(b'123456789', T2) == 0x37)
+    xl = [pair(region(c.rom, 'C0')) for c in xl_candidates(roms)]
+    say(f'XL/XE: (p1, p2) of $C000 of {len(xl)} candidates all differ', len(set(xl)) == len(xl))
+    socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    o8 = [pair(c.data) for cs in socks.values() for c in cs]
+    say("400/800: (p1, p2) of every chip differs across all three sockets' lists",
+        len(set(o8)) == len(o8))
+    ok = True                   # p1 alone says NOT THERE: no candidate may share it
+    for r, (lo, n) in REGIONS.items():
+        cands = [region(c.rom, r) for c in xl_candidates(roms)]
+        cands += [c.data for cs in socks.values() for c in cs if len(c.data) == n]
+        p1s, pairs = {crc8(d) for d in cands}, {pair(d) for d in cands}
+        fl = floating(r)
+        ok &= crc8(fl) not in p1s and pair(fl) not in pairs
+        ok &= all(pair(bytes([v]) * n) not in pairs for v in (0x00, 0xFF))
+    say('floating and blank ($00, $FF) regions match no candidate', ok)
+    gen = generate(roms)
+    say(f'no prototype CRC32 ({", ".join(PROTOTYPES)}) in the generated files',
+        not any(p in text.upper() for text in gen.values() for p in PROTOTYPES))
+    stale = [p.name for p, text in gen.items()
+             if not p.exists() or p.read_text(encoding='latin-1') != text]
+    say('generated files up to date' + (f' ({", ".join(stale)} differ)' if stale else ''),
+        not stale)
+    return not fails
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != '--check']
+    sysroms = Path(args[0]) if args else SYSROMS
+    if '--check' in sys.argv:
+        sys.exit(0 if check(sysroms) else 1)
+    roms = load(sysroms)
+    for path, text in generate(roms).items():
+        with open(path, 'w', encoding='latin-1', newline='\n') as f:
+            f.write(text)
+        print(f'{path.relative_to(ROOT)}')
+
+
+if __name__ == '__main__':
+    main()

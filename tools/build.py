@@ -54,7 +54,8 @@ S8 = {'SETNO': 0}
 # The 8k set needs 8K, which every Atari has, so it has no check.
 N16 = {'NEEDPG': '$40'}
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),  # (FOUND: main RAM)
-         ('system', 'diag-8k-02-rom', ['main.asm'], dict(S8, TAPENO=2, WANT_ROM=1)),
+         ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
+          dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1)),  # XL/XE replacements' names)
          ('system', 'diag-8k-03-input', ['main.asm'],
           dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1)),
          ('system', 'diag-8k-04-ports', ['main.asm'],
@@ -436,7 +437,8 @@ def build_disk(fast, out=None):
         return {'RAM8': BUILD / 'disk-ram8.bin',
                 'RAM16': build_one16('disk-ram16', dict(f, DISK=1), '', disk=True),
                 'MENU': system('MENU', MENUPC=1),
-                'ROM': system('ROM', WANT_ROM=1),
+                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1),   # (8K: no room for the
+                                                                # XL/XE replacements' names)
                 'INPUT': system('INPUT', WANT_KB=1, WANT_CON=1),
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),
