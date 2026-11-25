@@ -23,6 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
+import mkrread                      # noqa: E402
+from mkrread import U1, U2          # noqa: E402
 MADS = ROOT / 'tools' / 'bin' / 'mads.exe'
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
@@ -343,21 +345,42 @@ DEADN = 5                       # the dead test's banks: start + stage B, the sh
 # The turn numbers, T_<T>, are their places here (XC0-XF0 must be 0-3: an
 # XL turn's number is kept in two bits); a turn's lines are romtext.txt's
 # R<T>. RIDCHIPS: the chip turns (their first bank is their display bank).
+# RIDREAD: the ROM turns' reads (tools/mkrread.py's steps; the macros are
+# src/deadtest/romid/logic.asm's), in banks of their own.
 RIDTURNS = ['XC0', 'XD8', 'XE0', 'XF0', 'OD8', 'OE0', 'OF0', 'ANT', 'GTI', 'POK', 'PIA']
 RIDCHIPS = ['ANT', 'GTI', 'POK', 'PIA']
+RIDREAD = {
+    'OD8': ['R8GO OD8,D8,$D800,8', U2(0xD800, 0xE000), 'R8KEY1 OD8,D8'],
+    'OE0': ['R8GO OE0,E0,$E000,16', U2(0xE000, 0xF000), 'R8KEY2 OE0,E0,F0',
+            U1(0xF000, 0x10000), 'R8WSET OE0,F0'],
+    'OF0': ['R8GO OF0,F0,$F000,16', U2(0xF000, 0x10000), 'R8KEY2 OF0,F0,E0',
+            U1(0xE000, 0xF000), 'R8WSET OF0,E0'],
+}
 
 
 def rid_layout(deadbk):
     """The ROM phase's banks, from deadbk + DEADN (after the dead test's
     program banks, before the word banks): each built turn's display bank,
-    in turn order, as [(bank, turn)]; and the build symbols (RIDBK the
-    first bank, RIDN their count, RIDTN the number of turns, RIDFB_<T>
-    turn T's first bank, RIDTB_<T> its display bank)."""
+    in turn order, then the read banks (mkrread.chains(RIDREAD)), as
+    [(bank, turn, None)] and [(bank, read bank name, its source)] in one
+    list; and the build symbols (RIDBK the first bank, RIDN their count,
+    RIDRB the first read bank, RIDTN the number of turns, RIDFB_<T> turn T's
+    first bank, RIDTB_<T> its display bank, RIDB_<name> each read bank)."""
     ridbk = deadbk + DEADN
-    banks = [(ridbk + i, t) for i, t in enumerate(t for t in RIDTURNS if t in RIDCHIPS)]
-    syms = {'RIDBK': ridbk, 'RIDN': len(banks), 'RIDTN': len(RIDTURNS)}
-    for n, t in banks:
-        syms[f'RIDTB_{t}'] = syms[f'RIDFB_{t}'] = n
+    shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
+    banks = [(ridbk + i, t, None) for i, t in enumerate(shown)]
+    rb = ridbk + len(banks)
+    banks += [(rb + i, name, src) for i, (name, src) in enumerate(mkrread.chains(RIDREAD))]
+    syms = {'RIDBK': ridbk, 'RIDN': len(banks), 'RIDRB': rb, 'RIDTN': len(RIDTURNS)}
+    for n, t, src in banks:
+        if src is None:
+            syms[f'RIDTB_{t}'] = n
+            if t in RIDCHIPS:
+                syms[f'RIDFB_{t}'] = n
+        else:
+            syms[f'RIDB_{t}'] = n
+    for t in RIDREAD:
+        syms[f'RIDFB_{t}'] = syms[f'RIDB_{t}_0']
     return banks, syms
 
 
@@ -426,7 +449,9 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     The font first (tools/mkfont.py). With romid (the 8 Mbit), every bank
     gets ROMID and build/ridbanks.asm, and the ROM phase's banks follow the
     program banks (rid_layout): a turn's display bank with RIDTURN = its
-    number and build/rtext.asm its lines (rid_texts). With speech (the 8
+    number and build/rtext.asm its lines (rid_texts), then the read banks,
+    each from its own source (build/rread-<name>.asm, tools/mkrread.py),
+    which must fit a dead bank (mkcar.py's CODEMAX). With speech (the 8
     Mbit), the word banks follow (src/deadtest/words/, a word a bank) and
     the show bank speaks (SPEECH, build/speech.asm)."""
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
@@ -461,11 +486,20 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
         out = BUILD / f'dead{n}'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
         outs.append(Path(f'{out}.bin'))
-    for n, t in rbanks:                # the ROM phase's display banks
-        (BUILD / 'rtext.asm').write_text(rid_texts(t), encoding='latin-1')
-        out = BUILD / f'dead{n}'
-        mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
-                                                 RIDTURN=RIDTURNS.index(t)))
+    for n, t, src in rbanks:           # the ROM phase's display banks, then
+        out = BUILD / f'dead{n}'       # its read banks
+        if src is None:
+            (BUILD / 'rtext.asm').write_text(rid_texts(t), encoding='latin-1')
+            mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
+                                                     RIDTURN=RIDTURNS.index(t)))
+        else:
+            asm = BUILD / f'rread-{t}.asm'
+            asm.write_text(src, encoding='latin-1')
+            mads('deadtest', f'../../build/{asm.name}', out, dict(f, DTBANK=n, DEADBK=deadbk))
+            size = Path(f'{out}.bin').stat().st_size
+            if size > mkrread.CODEMAX:
+                sys.exit(f'read bank {t} (bank {n}): {size} bytes, a dead bank holds '
+                         f'{mkrread.CODEMAX}')
         outs.append(Path(f'{out}.bin'))
     for name, n in wb.items():         # the word banks
         data = (words / f'{name}.bin').read_bytes()

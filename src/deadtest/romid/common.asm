@@ -1,23 +1,29 @@
 ; The ROM phase (the 8 Mbit cartridge only: build flag ROMID): with no RAM
-; anywhere (DDRA, DDRB and S all $FF), in v0.15's rphase's place, a list of
-; turns, each one region of the OS ROM or one chip, shown one at a time in
-; row 9 for about 1.5 s; after the last, the tune again. Nothing is kept
-; between turns: each turn reads what it needs again. PACTL bit 1 = 1 says
-; "in the ROM phase"; S, DDRA, DDRB and PACTL/PBCTL bit 0 keep the RAM
+; anywhere (DDRA, DDRB and S all nonzero), in v0.15's rphase's place, a
+; list of turns, each one region of the OS ROM or one chip, shown one at a
+; time in row 9 for about 1.5 s; after the last, the tune again. Nothing is
+; kept between turns: each turn reads what it needs again. PACTL bit 1 = 1
+; says "in the ROM phase"; S, DDRA, DDRB and PACTL/PBCTL bit 0 keep the RAM
 ; test's results throughout (the PIA's check gives them back).
-; main.asm includes this file in every ROMID bank (symbols and macros only).
+; main.asm includes this file in every ROMID bank, and so does every read
+; bank's source (tools/mkrread.py): symbols and macros only.
 ;
 ; The turns (build.py's RIDTURNS: build/ridbanks.asm numbers them T_<T>):
 ;   XL/XE     XC0 XD8 XE0 XF0, then ANT GTI POK PIA
 ;   400/800   OD8 OE0 OF0, then ANT GTI POK PIA
-; (Only the chip turns are built so far: both machines start at ANT.)
+; (The XL/XE's region turns are not built yet: an XL/XE starts at ANT.)
 ;
 ; The banks (build.py, build/ridbanks.asm): RIDBK the first ROM-phase bank
 ; (DEADBK+DEADN: after the dead test's program banks, before the word
 ; banks) and RIDN their count; for each turn built, RIDFB_<T> its first
-; bank and RIDTB_<T> its display bank. Every ROM-phase bank is entered only
-; at its $A003 (main.asm's phase), by XBANK:
-;   a turn's first bank      with Y = 0: it works out the result r;
+; bank and RIDTB_<T> its display bank. The display banks come first, then
+; from RIDRB the ROM turns' read banks (tools/mkrread.py, romid/logic.asm;
+; RIDB_<T>_<i>, i = 0 the turn's first bank). Every ROM-phase bank is
+; entered only at its $A003 (main.asm's phase, or a read bank's own), by
+; XBANK:
+;   a turn's first bank      with Y = 0: it works out the result r (a ROM
+;                            turn's in its read banks, ending in its display
+;                            bank);
 ;   a turn's display bank    with Y = r, the line it shows (romtext.txt's
 ;                            R<T> L<r>, romidsym.asm's RT_<T>_*), and Y stays
 ;                            r while it shows it;
@@ -39,16 +45,16 @@
 
 ; the first turn
 RID1XL	= RIDFB_ANT		; XL/XE (XC0 when its banks are built)
-RID1800	= RIDFB_ANT		; 400/800 (OD8 when its banks are built)
+RID1800	= RIDFB_OD8		; 400/800
 
 ; RIDNX_<T>: after turn T, the next turn's first bank (0: the last turn)
 RIDNX_XC0 = 0			; (not built yet)
 RIDNX_XD8 = 0
 RIDNX_XE0 = 0
 RIDNX_XF0 = 0
-RIDNX_OD8 = 0
-RIDNX_OE0 = 0
-RIDNX_OF0 = 0
+RIDNX_OD8 = RIDFB_OE0
+RIDNX_OE0 = RIDFB_OF0
+RIDNX_OF0 = RIDFB_ANT
 RIDNX_ANT = RIDFB_GTI
 RIDNX_GTI = RIDFB_POK
 RIDNX_POK = RIDFB_PIA

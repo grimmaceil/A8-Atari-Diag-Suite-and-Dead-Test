@@ -7,10 +7,11 @@ cartridge bank. build.py lists the steps (RIDREAD), numbers the banks
 A turn's steps, in order:
   U1(lo, hi)   the CRC-8 with polynomial $07 (p1) of the ROM at lo..hi-1,
   U2(lo, hi)   or with $1D (p2), unrolled: per ROM byte, in the ROM's own
-               order, EOR $hhll / TAX / LDA table,X (7 bytes; table: romid.asm's
-               rid_t1 or rid_t2). A runs the CRC from $00; X is scratch; Y
-               is the turn's to keep (it is never touched). Up to CAP bytes
-               to a bank; a bank ends ldx #<next bank> / jmp XBANK (A kept).
+               order, EOR $hhll / TAX / LDA table,X (7 bytes; the table
+               romid.asm's rid_t1 or rid_t2). A runs the CRC from $00; X
+               is scratch; Y is the turn's to keep (never touched). Up to
+               CAP bytes to a bank; a bank ends ldx #<next bank> / jmp
+               XBANK (A kept).
   'MACRO args' an end step: a macro of src/deadtest/romid/logic.asm, run
                after the bank's reads (a step with no reads before it gets
                a bank of its own: a turn's first bank). Its last argument
@@ -55,7 +56,10 @@ Step = Union[U1, U2, str]
 TABLE = {U1: 'rid_t1', U2: 'rid_t2'}
 
 
-def split(turn: str, steps: list[Step]) -> list[tuple[list[tuple[type, int, int]], str | None]]:
+Bank = tuple[list[tuple[type, int, int]], Union[str, None]]
+
+
+def split(turn: str, steps: list[Step]) -> list[Bank]:
     """Turn's steps as banks: [(reads, end)], reads [(U1 or U2, lo, hi)] in
     order (one polynomial), end an end step or None (on to the next bank)."""
     if not steps or not isinstance(steps[-1], str):
