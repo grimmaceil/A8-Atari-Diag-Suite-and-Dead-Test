@@ -21,9 +21,9 @@ Mike's rules:
   name it (still not a pass).
 - No RAM, no zero page, no stack. Long, repeating, straight-line code is
   expected; the cartridge's banks are free to use.
-- With no RAM, **halt** after the ROM check (show it round and round), and
-  **go on to the diag tests on any key**. With RAM that tests good, go on
-  exactly as v0.15 does.
+- **RAM pass → on to the diag tests** (as v0.15; with enough good RAM the
+  ROMs are checked there by CRC32). **RAM fail → the CRC-8 ROM check, and
+  always halt on it** (Mike: "the diag cannot run without ram").
 - The CRC32 checks that run with RAM (the dead test's stage A, the suite's
   test 1) use **the same ROM list**.
 - BASIC is not part of this step. Prototypes are never in the list.
@@ -32,22 +32,31 @@ Mike's rules:
 
 ```
 power on -> stage B: the RAM test with no RAM (as v0.15)
-  a good RAM page -> stage A (CRC32, the updated list) -> the suite   (as v0.15)
-  no RAM anywhere -> the fault round: RAM results shown, beeped, spoken (as v0.15)
-                  -> the NEW ROM check, one region at a time, shown and
-                     spoken, round and round (replaces rphase)
-                  -> ANY KEY -> on to the diag tests (v0.15's hand-over)
+  RAM pass (bank 1, zero page, stack good)
+       -> stage A (CRC32, the updated list) -> the diag tests     (as v0.15)
+  some RAM, but not enough for the diag (e.g. bank 1 bad, bank 2 good)
+       -> stage A in the good page (CRC32 ROM check, as v0.15)
+       -> HALT on its results (v0.15 handed over here: no more)
+  no RAM anywhere
+       -> the fault round: RAM results shown, beeped, spoken (as v0.15)
+       -> the NEW CRC-8 ROM check, one region at a time, shown and
+          spoken, round and round: HALT, no key goes on (replaces rphase)
 ```
 
 The new check takes the place of v0.15's chip phase (`rphase` and its
 `C8PAGES`/`C8RES` in `show.asm`, the tables in `romcrc8.asm`). It is
 started the same way (the fault round's pause, when DDRA, DDRB and S all
-show a fault). It stays on the ROM regions until the user presses **any
-key** (Mike): a keyboard key, START, SELECT, OPTION or a joystick button.
-Then it hands over to the diag tests as v0.15 does for START (`handover`).
-A key already held when the loop starts doesn't count until it has been
-released (as v0.15's START-released bit), so a stuck key or button can't
-skip the results.
+show a fault) and never hands over: the diag tests can't run without RAM,
+so v0.15's START/fire hand-over from this state goes.
+
+**Going on.** The RAM result stays in DDRA, DDRB, S and PACTL/PBCTL bit 0
+the whole time (v0.15), so the decision needs no new storage: the
+hand-over happens only when bank 1, zero page and the stack passed.
+Where the RAM-pass path waits to go on (a chip fault: v0.15's 30 s), **any
+key** goes on (Mike): a keyboard key, START, SELECT, OPTION or a joystick
+button. A key held from before doesn't count until released (as v0.15's
+START-released bit), so a stuck key can't skip a result. The timings stay
+v0.15's (3 s on a pass, 30 s on a chip fault, a RAM fault halts).
 
 ## Goals
 
@@ -248,8 +257,10 @@ In the simulator (`tools/deadtest.py`, no RAM), with each ROM from
 - no chip (floating bus): NOT THERE;
 - 400/800 EPROMs swapped ($E000 <-> $F000): SWAP; a mixed set (rev A
   $E000 + rev B $F000): not PASS;
-- any key (keyboard, START, SELECT, OPTION, fire) goes on to the diag
-  tests; a key held from before the loop does nothing until released;
+- no RAM anywhere: no key leaves the ROM check; bank 1 bad but bank 2
+  good: stage A's results stay (no hand-over); RAM pass with a chip fault:
+  any key (keyboard, START, SELECT, OPTION, fire) goes on, a key held from
+  before does nothing until released;
 - `deadtest.py --static` extended over the new code: no RAM or stack
   instruction;
 - the existing checks (`deadtest.py`, `carttest.py`, `disktest.py`) still
