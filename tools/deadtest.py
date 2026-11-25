@@ -25,6 +25,9 @@ BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
 
 FOUND48 = 'FOUND: 400/800  RAM 48K'
+# no write of PACTL ($D302) with bit 1 set, 0-58 s (see go-noram)
+NOBIT1 = [('ev', 0, 58, 0xD302, v, 'max', 0) for v in range(0x40) if v & 2]
+
 CHECKS = {
     # the diag start: every bank's tail leads to the dead test, which hands
     # over to the suite (its RAM test's FOUND line), on each cartridge
@@ -78,10 +81,12 @@ CHECKS = {
                    ('ev', 2, 6, 0xD00D, 0x10, 'min', 1), (30, '!FOUND:')]),
     'show-b2d4-start': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--con', 'START:10'],
                         [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
+    # PACTL bit 1 (the ROM phase's flag when the RAM failed) is never written set
+    # while the fault waits, START or not: no PACTL value with bit 1 set, 0-58 s
     'go-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:10'],
-                 [(4, 'NO RAM  SELECT=TONES  OPTION=FLASH'), (60, '!FOUND:')]),
+                 [(4, 'NO RAM  SELECT=TONES  OPTION=FLASH'), (60, '!FOUND:')] + NOBIT1),
     'go-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000', '--con', 'START:10'],
-                 [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!FOUND:')]),
+                 [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!FOUND:')] + NOBIT1),
     'go-b2d4-key': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:10'],
                     [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
     'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],
