@@ -249,8 +249,10 @@ BAD", ...; the words antic, G T I A, pokey, P I A, pass, bad exist).
 constraints are"). Estimate: about 45 banks for the reads (the unrolled
 ones: XL ~24K of ROM bytes, 400/800 ~20K, at 7 bytes each, plus the loops
 and tables), about 40 for new words, a few for the show code and the chip
-checks: about 90 of the 96 free. If it outgrows the 8 Mbit cartridge, the
-cartridge grows (the 20 November design: "we can increase the cart size").
+checks: about 90 of the 96 free. It must fit the 1 MB cartridge (Mike: "we
+have 1MB on the cart"); the build checks it.
+
+Approved by Mike, 2026-11-24 ("Design is correct").
 
 ## Screen and speech
 
