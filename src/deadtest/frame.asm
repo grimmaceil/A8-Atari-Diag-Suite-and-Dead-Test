@@ -1,10 +1,25 @@
-; The frame kernel, shared by the dead test's display banks. The including bank
-; includes framemac.asm first (the row macros), and defines:
-;   ROW9   a macro: sets DLISTL/DLISTH for row 9 (the show bank's: stage A's
-;          OS line, or the ROM phase's by Y) and jumps to fr_o9 when it has;
-;   rdisp  a label: where the frame ends (the show bank's tick).
+; The frame kernel, shared by the dead test's display banks: one frame of the
+; results screen (frame .. djvb), ending in a jump to rdisp. It uses A and X
+; only; Y is passed through to rdisp (the including bank's state, and ROW9 may
+; read it).
 ;
-; Moved out of show.asm unchanged.
+; Include order: icl 'framemac.asm' before any macro use, and icl 'frame.asm'
+; where the kernel goes in the bank.
+;
+; The including bank defines:
+;   rdisp   a label: where the frame ends (the show bank's tick).
+;   ROW9    a macro, needed only when STANDALONE is not defined: sets
+;           DLISTL/DLISTH for row 9 and ends by jumping to fr_o9 (row 9's
+;           line is set) or to fr_n9 (a blank row 9).
+;   C_NONE  the colour of a bank with no RAM (C_GREEN and C_RED come from
+;           the common defs).
+;   scr     the title row's screen memory (dtop points at it).
+;   DT_*    the text fragments: DT_BLANK, DT_ZP_OK/BAD, DT_STACK_OK/BAD,
+;           DT_B1_OK/BAD/NONE/OK8, DT_B2_*, DT_B3_*, DT_VERDICT_PASS/FAULT,
+;           DT_KEYS, DT_KEYS_NORAM and (not STANDALONE) DT_NEEDRAM.
+; It reads the RAM test's results (DDRA, DDRB and the stack pointer as S) and,
+; when STANDALONE is not defined, stage A's lines in the work page at $0400,
+; $4000 or $8000 (OSROW).
 
 ; OSROW off, done: rows 9-11 with a good page: the line stage A left at
 ; B+off (B: the first good bank's); with none, on past it.
