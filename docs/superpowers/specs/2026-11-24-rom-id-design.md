@@ -39,8 +39,10 @@ power on -> stage B: the RAM test with no RAM (as v0.15)
        -> HALT on its results (v0.15 handed over here: no more)
   no RAM anywhere
        -> the fault round: RAM results shown, beeped, spoken (as v0.15)
-       -> the NEW CRC-8 ROM check, one region at a time, shown and
-          spoken, round and round: HALT, no key goes on (replaces rphase)
+       -> the NEW CRC-8 ROM check, one region at a time, then ANTIC,
+          GTIA, POKEY and the PIA, each shown and spoken, round and
+          round: HALT, no key goes on (replaces rphase and v0.15's
+          "OTHER CHIPS NEED RAM")
 ```
 
 The new check takes the place of v0.15's chip phase (`rphase` and its
@@ -68,6 +70,7 @@ v0.15's (3 s on a pass, 30 s on a chip fault, a RAM fault halts).
    | **the name** + NOT ATARI | one of the replacement chips in the list (not a pass) |
    | **SWAP** + which chip | (400/800) the chip that belongs in another socket |
    | **BAD BIT n** | a data bit that never changes in the region (stuck) |
+| **UNSTABLE** | a byte read twice in a row gave two values |
    | **UNKNOWN** | reads the same every time but matches nothing in the list |
    | **NOT THERE** | the floating bus (no chip), as v0.15 |
 
@@ -179,6 +182,11 @@ plain CRCs of the files' bytes.
    is BAD BIT n (a stuck data line or a blank chip), whatever the CRCs say.
 4. **The floating bus** gives its own CRC-8 (as v0.15's `C8FL_*`): NOT
    THERE.
+5. **The double read:** each byte read twice in a row (`LDA addr,Y / CMP
+   addr,Y / BNE`): two values = UNSTABLE (a failing chip or a bad contact).
+   It runs first in each turn, when nothing has to be kept yet, so it is a
+   small loop. (A floating data line reads the same twice; the CRCs and the
+   OR/AND reads catch that.)
 
 **Identifying:**
 
@@ -200,6 +208,26 @@ Each turn of the loop reads everything it needs again (about 0.25 s per
 turn: the ROM doesn't change, so nothing is stored between regions), then
 shows its one region.
 
+## The other chips with no RAM
+
+v0.15 checks ANTIC, GTIA, POKEY and the PIA in stage A, keeping its
+working values in the good RAM page (`chips.asm`); with no RAM it only says
+"OTHER CHIPS NEED RAM". In the new loop every turn starts from nothing and
+keeps what it needs in A, X and Y, so the same checks run with no RAM, as
+turns after the ROM regions (stage A's, with RAM, stay as they are):
+
+| Chip | Check (as `chips.asm`, in registers) |
+|---|---|
+| **ANTIC** | VCOUNT reaches 130 (NTSC) or 155 (PAL) and wraps, up to three tries |
+| **GTIA** | its PAL flag agrees with ANTIC's frame; player 0 over a text row sets its playfield collision and HITCLR clears it; "--" when ANTIC is bad |
+| **POKEY** | RANDOM gives more than one value in 16 reads; timer 1 runs out (IRQST polled, interrupts off) |
+| **PIA** | DDRA and DDRB read back $55 and $AA: their RAM results go to X (DDRA) and Y (DDRB) first and are written back after; S keeps bank 3's; the result is carried by which code runs |
+
+Writing DDRB is safe on an XL/XE: ORB is $FF (v0.15), so a bit turned to
+an output keeps the OS ROM on and BASIC and the self-test off, as stage B
+already relies on. The lines and words are v0.15's ("ANTIC OK", "POKEY
+BAD", ...; the words antic, G T I A, pokey, P I A, pass, bad exist).
+
 ## Code shape (approach A)
 
 - During a read: **A** = the CRC (or the OR/AND), **X** = the table index;
@@ -217,10 +245,12 @@ shows its one region.
 - The scope's "stream the area, compute its CRC-8, compare with its table,
   then with the other areas' tables" is this, per region.
 
-**Space (estimate; the builder measures):** about 45 banks for the reads
-(the unrolled ones: XL ~24K of ROM bytes, 400/800 ~20K, at 7 bytes each,
-plus the loops and tables), about 40 for new words, a few for the show code:
-about 90 of the 96 free.
+**Space:** not a constraint (Mike: "space is not an issue, stack and RAM
+constraints are"). Estimate: about 45 banks for the reads (the unrolled
+ones: XL ~24K of ROM bytes, 400/800 ~20K, at 7 bytes each, plus the loops
+and tables), about 40 for new words, a few for the show code and the chip
+checks: about 90 of the 96 free. If it outgrows the 8 Mbit cartridge, the
+cartridge grows (the 20 November design: "we can increase the cart size").
 
 ## Screen and speech
 
@@ -262,6 +292,9 @@ In the simulator (`tools/deadtest.py`, no RAM), with each ROM from
   good: stage A's results stay (no hand-over); RAM pass with a chip fault:
   any key (keyboard, START, SELECT, OPTION, fire) goes on, a key held from
   before does nothing until released;
+- with no RAM: ANTIC, GTIA, POKEY and the PIA lines (OK, and each made to
+  fail in the simulator as `deadtest.py` does for stage A); the RAM results
+  in DDRA, DDRB and S are the same after the PIA check as before it;
 - `deadtest.py --static` extended over the new code: no RAM or stack
   instruction;
 - the existing checks (`deadtest.py`, `carttest.py`, `disktest.py`) still
@@ -302,7 +335,9 @@ uses the banks he said are free).
 4. A replacement chip counts as "unknown" (not a pass) in test 1 and stage
    A, but shows its name.
 5. The self-test region is left out of the no-RAM check.
-6. The double read of each byte (LDA/CMP) is dropped: the second CRC
-   catches an unstable chip, and space is short.
-7. Replacement names are spoken; if the words don't fit, they are shown and
-   only "not atari" is spoken.
+6. The double read of each byte runs as a loop at the start of each turn
+   (UNSTABLE).
+7. Replacement names are spoken.
+8. ANTIC, GTIA, POKEY and the PIA are checked with no RAM too, as turns
+   after the ROM regions, with v0.15's checks; the PIA's RAM results wait
+   in X and Y while it is checked.
