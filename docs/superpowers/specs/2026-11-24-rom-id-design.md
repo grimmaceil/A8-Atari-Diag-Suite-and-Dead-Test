@@ -21,8 +21,9 @@ Mike's rules:
   name it (still not a pass).
 - No RAM, no zero page, no stack. Long, repeating, straight-line code is
   expected; the cartridge's banks are free to use.
-- With no RAM, **halt** after the ROM check (show it forever). With RAM that
-  tests good, go on exactly as v0.15 does.
+- With no RAM, **halt** after the ROM check (show it round and round), and
+  **go on to the diag tests on any key**. With RAM that tests good, go on
+  exactly as v0.15 does.
 - The CRC32 checks that run with RAM (the dead test's stage A, the suite's
   test 1) use **the same ROM list**.
 - BASIC is not part of this step. Prototypes are never in the list.
@@ -34,13 +35,19 @@ power on -> stage B: the RAM test with no RAM (as v0.15)
   a good RAM page -> stage A (CRC32, the updated list) -> the suite   (as v0.15)
   no RAM anywhere -> the fault round: RAM results shown, beeped, spoken (as v0.15)
                   -> the NEW ROM check, one region at a time, shown and
-                     spoken, round and round forever (replaces rphase)
+                     spoken, round and round (replaces rphase)
+                  -> ANY KEY -> on to the diag tests (v0.15's hand-over)
 ```
 
 The new check takes the place of v0.15's chip phase (`rphase` and its
 `C8PAGES`/`C8RES` in `show.asm`, the tables in `romcrc8.asm`). It is
 started the same way (the fault round's pause, when DDRA, DDRB and S all
-show a fault) and ends the same way (no hand-over; the machine stays on it).
+show a fault). It stays on the ROM regions until the user presses **any
+key** (Mike): a keyboard key, START, SELECT, OPTION or a joystick button.
+Then it hands over to the diag tests as v0.15 does for START (`handover`).
+A key already held when the loop starts doesn't count until it has been
+released (as v0.15's START-released bit), so a stuck key or button can't
+skip the results.
 
 ## Goals
 
@@ -241,6 +248,8 @@ In the simulator (`tools/deadtest.py`, no RAM), with each ROM from
 - no chip (floating bus): NOT THERE;
 - 400/800 EPROMs swapped ($E000 <-> $F000): SWAP; a mixed set (rev A
   $E000 + rev B $F000): not PASS;
+- any key (keyboard, START, SELECT, OPTION, fire) goes on to the diag
+  tests; a key held from before the loop does nothing until released;
 - `deadtest.py --static` extended over the new code: no RAM or stack
   instruction;
 - the existing checks (`deadtest.py`, `carttest.py`, `disktest.py`) still
