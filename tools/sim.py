@@ -814,7 +814,7 @@ class Auto:
                 else:                         # START: the highlighted line (the
                     self.hw.press(when, 'CON', 1)            # next test, then the results)
             return
-        if ('START = GO ON' in text or 'START=GO ON' in text or 'ANY OTHER KEY=GO ON' in text
+        if ('START = GO ON' in text or 'START=GO ON' in text or 'ANY KEY=GO ON' in text or 'ANY OTHER KEY=GO ON' in text
                 or 'ANY OTHER KEY=MENU' in text):   # a result that waits: one
             ln = self.hw.line        # press, as a person would (a tap during a tone
             lines = text.splitlines()  # counts, and a second could leak into the next test)

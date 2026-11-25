@@ -122,6 +122,42 @@ PMCOL	= 30			; the bit digits' first column (76543210)
 @
 .endm
 
+; RAMOK target: to target (a jmp away) when the RAM passed: bank 1 good,
+; zero page and the stack good (DDRA 0, PACTL bit 0 and PBCTL bit 0 clear).
+; Uses A.
+.macro RAMOK
+	.ifdef STANDALONE	; (it never goes on, and has no room: always "ok")
+	jmp :1
+	.else
+	lda DDRA
+	bne @+
+	lda PACTL
+	and #1
+	bne @+
+	lda PBCTL
+	and #1
+	bne @+
+	jmp :1
+@
+	.endif
+.endm
+
+; ANYKEY target: to target (a jmp away) when a key is down: a keyboard key,
+; START or a joystick button. SELECT and OPTION are not (they have their
+; own jobs). Uses A.
+.macro ANYKEY
+	lda SKSTAT
+	and #4
+	beq @+
+	lda CONSOL
+	and #1
+	beq @+
+	lda TRIG0
+	bne @+1
+@	jmp :1
+@
+.endm
+
 ; The tones (report.asm's tt_* tables, copied: kinds T_ALONG 0 to T_DM3
 ; 10) and a silent one (T_PAUSE, ~1 s); lengths in POKEY timer counts at
 ; 64 kHz with voices 3 and 4 joined: report.asm's units (256 scan lines,
@@ -235,7 +271,7 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 ; a pass plays the charge and hands over; a fault plays its code (the
 ; suite's tones: doom, a long beep per the first bad bank's number, short
 ; beeps for its lowest bad bit's number + 1, the end tone, 3 s quiet)
-; round after round, until START or fire (after a release) goes on.
+; round after round, until any key (after a release; with the RAM passed) goes on.
 ; SELECT or down plays the code again from the start; OPTION or up turns
 ; the screen off while held, so the whole screen is the border's flashes.
 ;
@@ -263,12 +299,10 @@ show	lda #>FONTAT
 ; tick: after each frame.
 tick	ISFAULT tk_f
 	jmp snd			; (a pass: no keys)
-tk_f	lda CONSOL		; START or fire: on, once released
-	and #1
-	beq tk_sd
-	lda TRIG0
-	beq tk_sd
-	tya
+tk_f	ANYKEY tk_sd		; any key: on, once released (noted only with the
+	RAMOK tk_rl		; RAM passed, so a failed RAM never goes on)
+	jmp tk_o
+tk_rl	tya
 	ora #$80
 	tay
 	jmp tk_o
@@ -566,8 +600,8 @@ spkf	lda PACTL
 	sta PACTL
 	tya
 	bpl sf_0
-	lda PACTL
-	ora #2
+	lda PACTL		; (bit 7 is only set with the RAM passed: with it
+	ora #2			; failed, bit 1 stays clear: the ROM phase's flag)
 	sta PACTL
 sf_0	lda DDRA		; bank 1: no RAM, zero page, the stack, a bit
 	beq sf_2
@@ -1043,7 +1077,14 @@ fr_v	WAITROW 20		; row 20: the verdict
 	ISFAULT fr_kf
 	SETDL DT_BLANK
 	jmp fr_k
-fr_kf	SETDL DT_KEYS
+fr_kf
+	.ifndef STANDALONE
+	RAMOK fr_ko
+	SETDL DT_KEYS_NORAM
+	jmp fr_k
+fr_ko
+	.endif
+	SETDL DT_KEYS
 fr_k	PLAIN 22,DT_BLANK
 	PLAIN 23,djvb		; then the jump back to the top
 	jmp rdisp

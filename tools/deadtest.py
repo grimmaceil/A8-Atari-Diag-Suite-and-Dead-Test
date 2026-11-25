@@ -74,10 +74,18 @@ CHECKS = {
                    (4, 'DEAD TEST -- PASS'), (40, FOUND48)]),
     'show-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
                   [(4, 'BANK 2 $4000-$7FFF  BAD'), (4, 'DEAD TEST -- FAULT'),
-                   (4, 'START=GO ON  SELECT=TONES  OPTION=FLASH'),
+                   (4, 'ANY KEY=GO ON SELECT=TONES OPTION=FLASH'),
                    ('ev', 2, 6, 0xD00D, 0x10, 'min', 1), (30, '!FOUND:')]),
     'show-b2d4-start': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--con', 'START:10'],
                         [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
+    'go-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:10'],
+                 [(4, 'NO RAM  SELECT=TONES  OPTION=FLASH'), (60, '!FOUND:')]),
+    'go-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000', '--con', 'START:10'],
+                 [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!FOUND:')]),
+    'go-b2d4-key': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:10'],
+                    [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
+    'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],
+                     [(45, '!FOUND:')]),
     'show-16k': ('diag-cart-8mbit.car', ['--ram', '0x4000'],
                  [(4, 'BANK 2 $4000-$7FFF  NO RAM'), (4, 'BANK 3 $8000-$9FFF  NO RAM'),
                   (4, 'DEAD TEST -- PASS')]),
@@ -158,7 +166,7 @@ CHECKS = {
     'c-vcount': ('diag-cart-8mbit.car', [], [(4, 'VCOUNT TOP 130  GTIA FLAG NTSC  TRIES 1')]),
     'c-vcount-pal': ('diag-cart-8mbit.car', ['--pal'],
                      [(4, 'VCOUNT TOP 155  GTIA FLAG PAL   TRIES 1')]),
-    'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:5:3'],
+    'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (held: a key goes on once released)
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only

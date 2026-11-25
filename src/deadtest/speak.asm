@@ -4,9 +4,9 @@
 ; 4) puts each sample's level straight out, one every two scan lines
 ; (WSYNC, 7.85 kHz), the screen off (ANTIC's DMA would make the samples
 ; come unevenly). Without a pointer every page needs its own loop. The show
-; bank sends Y (the phrase's next node) and gets it back. START or fire
-; stops the word at once: PBCTL bit 1 says so, and the phrase ends (Y = 1),
-; so a press while the fault is spoken still goes on.
+; bank sends Y (the phrase's next node) and gets it back. Any key (keyboard,
+; START or fire) stops the word at once: PBCTL bit 1 says so, and the
+; phrase ends (Y = 1), so a press while the fault is spoken still goes on.
 WDATA	= $A800			; the word: up to $BC00 (20 pages)
 
 	.if WDATA+WORDPG*$100>FONTAT
@@ -35,6 +35,10 @@ play	lda #0
 	sta WSYNC
 	sta WSYNC
 	sta AUDC1
+	lda SKSTAT
+	and #4
+	bne *+5
+	jmp sp_key
 	lda CONSOL
 	and #1
 	bne *+5
@@ -49,7 +53,7 @@ sp_back	lda #0
 	sta AUDC1
 	ldx #DEADBK+1		; back to the show bank, Y as it came
 	jmp XBANK
-sp_key	lda PBCTL		; START or fire: stop, say so, end the phrase
+sp_key	lda PBCTL		; any key: stop, say so, end the phrase
 	ora #2
 	sta PBCTL
 	ldy #1

@@ -48,11 +48,11 @@ def asm(entries):
 
 def main():
     """--std: without the no-RAM OS lines (OS*: the standalone has no ROM
-    phase)."""
+    phase) and the no-RAM keys line (it never goes on)."""
     args = [a for a in sys.argv[1:] if a != '--std']
     entries = lines(Path(args[0]).read_text(encoding='utf-8'))
     if '--std' in sys.argv:
-        entries = [e for e in entries if not e[0].startswith('DT_OS')]
+        entries = [e for e in entries if not e[0].startswith('DT_OS') and e[0] != 'DT_KEYS_NORAM']
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 
 
