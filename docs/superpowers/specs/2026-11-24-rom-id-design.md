@@ -99,7 +99,8 @@ v0.15's (3 s on a pass, 30 s on a chip fault, a RAM fault halts).
 - Any instruction that touches RAM, zero page or the stack in the new code
   (no JSR/RTS/PHA/PLA/PHP/PLP/RTI, no zero-page or RAM operand).
 - Changing what v0.15 does when RAM works, or its screens, beeps, speech,
-  banking and hand-over, beyond the updated list.
+  banking and hand-over, beyond the updated list and the going-on rules
+  above (no hand-over without enough RAM; any key where it waits).
 - Byte-shaving tested code (Mike's standing rule).
 
 ## Constraints
