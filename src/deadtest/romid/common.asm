@@ -11,16 +11,18 @@
 ; The turns (build.py's RIDTURNS: build/ridbanks.asm numbers them T_<T>):
 ;   XL/XE     XC0 XD8 XE0 XF0, then ANT GTI POK PIA
 ;   400/800   OD8 OE0 OF0, then ANT GTI POK PIA
-; (The XL/XE's region turns are not built yet: an XL/XE starts at ANT.)
+; (XC0-XF0 must be turns 0-3: an XL/XE turn's number goes in two bits of
+; Y, turn<<5, in its shared read banks: romid/logic.asm.)
 ;
 ; The banks (build.py, build/ridbanks.asm): RIDBK the first ROM-phase bank
 ; (DEADBK+DEADN: after the dead test's program banks, before the word
 ; banks) and RIDN their count; for each turn built, RIDFB_<T> its first
 ; bank and RIDTB_<T> its display bank. The display banks come first, then
 ; from RIDRB the ROM turns' read banks (tools/mkrread.py, romid/logic.asm;
-; RIDB_<T>_<i>, i = 0 the turn's first bank). Every ROM-phase bank is
-; entered only at its $A003 (main.asm's phase, or a read bank's own), by
-; XBANK:
+; RIDB_<T>_<i>, i = 0 the turn's first bank; the XL/XE turns' shared
+; chains, no turn of their own, RIDB_XSH_<i> from RIDFB_XSH). Every
+; ROM-phase bank is entered only at its $A003 (main.asm's phase, or a
+; read bank's own), by XBANK:
 ;   a turn's first bank      with Y = 0: it works out the result r (a ROM
 ;                            turn's in its read banks, ending in its display
 ;                            bank);
@@ -44,14 +46,14 @@
 ; goes on as RIDNEXT does.)
 
 ; the first turn
-RID1XL	= RIDFB_ANT		; XL/XE (XC0 when its banks are built)
+RID1XL	= RIDFB_XC0		; XL/XE
 RID1800	= RIDFB_OD8		; 400/800
 
 ; RIDNX_<T>: after turn T, the next turn's first bank (0: the last turn)
-RIDNX_XC0 = 0			; (not built yet)
-RIDNX_XD8 = 0
-RIDNX_XE0 = 0
-RIDNX_XF0 = 0
+RIDNX_XC0 = RIDFB_XD8
+RIDNX_XD8 = RIDFB_XE0
+RIDNX_XE0 = RIDFB_XF0
+RIDNX_XF0 = RIDFB_ANT
 RIDNX_OD8 = RIDFB_OE0
 RIDNX_OE0 = RIDFB_OF0
 RIDNX_OF0 = RIDFB_ANT

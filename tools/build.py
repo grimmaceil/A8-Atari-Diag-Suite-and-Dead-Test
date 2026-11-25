@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import mkrread                      # noqa: E402
 from mkrread import U1, U2, End     # noqa: E402
-from mkromid import REGIONS         # noqa: E402  (the ROM phase's regions)
+from mkromid import REGIONS, XL_TURNS   # noqa: E402  (the ROM phase's regions)
 MADS = ROOT / 'tools' / 'bin' / 'mads.exe'
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
@@ -347,7 +347,8 @@ DEADN = 5                       # the dead test's banks: start + stage B, the sh
 # XL turn's number is kept in two bits); a turn's lines are romtext.txt's
 # R<T>. RIDCHIPS: the chip turns (their first bank is their display bank).
 # RIDREAD: the ROM turns' reads (tools/mkrread.py's steps; the macros are
-# src/deadtest/romid/logic.asm's), in banks of their own. Each region's
+# src/deadtest/romid/logic.asm's), in banks of their own, and XSH, the XL/XE
+# turns' shared chains (no turn: no display bank, no T_). Each region's
 # address and length is mkromid.py's REGIONS (rgo, reads); an end step
 # after reads gives its room in bytes (its code and the tables it names,
 # measured, with margin: a bank that overflows still stops the build).
@@ -367,7 +368,32 @@ def reads(u, r):
     return u(lo, lo + n)
 
 
+def xgo(t, r):
+    """XL/XE turn t's first bank on region r, then p1 of the key region:
+    End('RXGO t,r,$address,pages,$key,pages')."""
+    klo, kn = REGIONS[XKEY]
+    return End(f'{rgo("RXGO", t, r).macro},${klo:04X},{kn // 256}')
+
+
+def xsh():
+    """The XL/XE turns' shared chains: p1 and p2 of every region but the
+    key, each against candidate k's (RXCMP), the last ending the turn
+    (RXEND)."""
+    steps = []
+    for r in [r for r in REGIONS if r != XKEY]:
+        for u, p in ((U1, 1), (U2, 2)):
+            steps += [reads(u, r), End(f'RXCMP rx_{r}_{p}', 288)]   # (272)
+    steps[-1] = End(steps[-1].macro.replace('RXCMP', 'RXEND'), 352)      # (324)
+    return steps
+
+
+# The XL/XE: the key region, whose (p1, p2) names the chip (k), and each
+# turn's region (mkromid.py's XL_TURNS); RXKEY's room: two 256-byte tables
+# and up to 32 candidates at 15 bytes (24: 886)
+XKEY = 'C0'
 RIDREAD = {
+    **{t: [xgo(t, r), reads(U2, XKEY), End(f'RXKEY {t},{XKEY}', 1024)] for t, r in XL_TURNS},
+    'XSH': xsh(),
     'OD8': [rgo('R8GO', 'OD8', 'D8'), reads(U2, 'D8'), End('R8KEY1 OD8,D8', 64)],   # (40)
     'OE0': [rgo('R8GO', 'OE0', 'E0'), reads(U2, 'E0'), End('R8KEY2 OE0,E0,F0', 128),  # (99)
             reads(U1, 'F0'), End('R8WSET OE0,F0', 32)],                             # (21)
@@ -383,7 +409,8 @@ def rid_layout(deadbk):
     [(bank, turn, None)] and [(bank, read bank name, its source)] in one
     list; and the build symbols (RIDBK the first bank, RIDN their count,
     RIDRB the first read bank, RIDTN the number of turns, RIDFB_<T> turn T's
-    first bank, RIDTB_<T> its display bank, RIDB_<name> each read bank)."""
+    first bank (and XSH's), RIDTB_<T> its display bank, RIDB_<name> each
+    read bank)."""
     ridbk = deadbk + DEADN
     shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
     banks = [(ridbk + i, t, None) for i, t in enumerate(shown)]

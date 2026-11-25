@@ -19,6 +19,22 @@
 ;   the p1 chain of the other socket, ending in
 ;   R8WSET     the other socket holds set k's chip: PASS (line k); else
 ;              WRONG SET (set k).
+;
+; An XL/XE ROM turn T (XC0, XD8, XE0, XF0, turns 0-3; region R: C0, D8,
+; E0, F0 of the one 16K chip), its banks:
+;   RXGO       its first bank: R's own reads as R8GO's (RGCHK: NOT THERE,
+;              UNSTABLE, BAD BIT n), then p1 of the key region, $C000;
+;              on with Y = that p1, A = 0, to
+;   the p2 chain of $C000, the turn's own (Y holds a CRC: the bank, not Y,
+;              says which turn), ending in
+;   RXKEY      (p1, p2) of $C000 names candidate k (romid.asm's rx_C0_*,
+;              Atari first): on with Y = turn<<5 | k, A = 0, to the shared
+;              chains (XSH, the four turns'); else UNKNOWN
+;   XSH        p1 and p2 of $D800, $E000 and $F000, each ending in RXCMP:
+;              not candidate k's (rx_<R>_<p>, entry Y), Y bit 7 set (bad);
+;              the last, RXEND: the display bank of Y's turn, line k, or
+;              UNKNOWN if bit 7 is set: a chip any region of which
+;              disagrees is UNKNOWN on every region, never PASS.
 ; Each macro's last argument is the bank after it (mkrread adds it).
 
 ; RIDNEED table: this bank uses romid.asm's table (its label): define its
@@ -29,9 +45,12 @@
 	.endif
 .endm
 
-; R8GO T, R, address, pages, next: turn T's first bank (R its socket, at
-; address, pages long).
-.macro R8GO
+; RGCHK T, R, address, pages: region R's own reads (at address, pages
+; long; turn T's lines): p1 a floating bus's NOT THERE, UNSTABLE, BAD BIT
+; n. Falls through with X = p1 of R; a result goes on with Y = its line to
+; rg_sh, or to rg_un (UNSTABLE): both are the using macro's, rg_sh within
+; a branch of the end.
+.macro RGCHK
 	RIDNEED rid_t1
 	lda #0			; the screen off: the display list is in the display
 	sta DMACTL		; bank; ANTIC would show this bank's code as one
@@ -84,6 +103,12 @@ rg_a	lsr
 	iny
 	cpy #RT_:1_BIT0+8
 	bne rg_a
+.endm
+
+; R8GO T, R, address, pages, next: turn T's first bank (R its socket, at
+; address, pages long).
+.macro R8GO
+	RGCHK :1, :2, :3, :4
 	txa			; on to the p2 chain: Y = p1, A = 0
 	tay
 	lda #0
@@ -160,5 +185,121 @@ rk_sh	ldx #RIDTB_:1
 	adc #RT_:1_WSET0
 	tay
 rw_sh	ldx #RIDTB_:1
+	jmp XBANK
+.endm
+
+; RXGO T, R, address, pages, key, kpages, next: XL/XE turn T's first bank
+; (R its region, at address, pages long): RGCHK on R, then p1 of the key
+; region (at key, kpages long: $C000, whose CRC-8s name the chip; R's own
+; p1 if R is it), and on with Y = that p1, A = 0, to the key region's p2
+; chain (RXKEY at its end).
+.macro RXGO
+	RGCHK :1, :2, :3, :4
+	jmp rx_k
+rg_un	ldy #RT_:1_UNST
+rg_sh	ldx #RIDTB_:1		; line Y
+	jmp XBANK
+rx_k
+	.if :3=:5
+	txa			; (R is the key region: its p1 is in X)
+	.else
+	lda #0			; p1 of the key region (Y the byte index)
+	ldy #0
+	.rept :6
+	eor :5+.r*$100,y
+	tax
+	lda rid_t1,x
+	iny
+	bne *-8			; (eor 3, tax 1, lda 3, iny 1)
+	.endr
+	.endif
+	tay			; on to the key region's p2 chain: Y = p1, A = 0
+	lda #0
+	ldx #:7
+	jmp XBANK
+.endm
+
+; RXKEY T, K, next: the end of XL/XE turn T's p2 chain of the key region K
+; (A = its p2, Y = its p1): candidate k that has both (romid.asm's rx_K_2
+; and rx_K_1, entry k; k = 0 to RT_T_UNK-1, the turn's lines before
+; UNKNOWN, Atari first): on to the shared chains (RIDFB_XSH) with Y =
+; T_T*32 + k, A = 0; no candidate: line UNKNOWN. (next: 0, the turn's last
+; bank.)
+.macro RXKEY
+	RIDNEED rx_:2_1
+	RIDNEED rx_:2_2
+	.if [T_:1>3] .or [RT_:1_UNK>32]
+	.error "RXKEY: Y = turn*32 + k needs turns 0-3 and up to 32 candidates"
+	.endif
+	.rept RT_:1_UNK
+	cmp rx_:2_2+.r		; p2 of candidate .r
+	bne *+12		; (cpy 3, bne 2, ldy 2, jmp 3: the next candidate)
+	cpy rx_:2_1+.r		; and its p1
+	bne *+7			; (ldy 2, jmp 3)
+	ldy #T_:1*32+.r
+	jmp rk_go
+	.endr
+	ldy #RT_:1_UNK		; no candidate's: UNKNOWN
+	ldx #RIDTB_:1
+	jmp XBANK
+rk_go	lda #0
+	ldx #RIDFB_XSH
+	jmp XBANK
+.endm
+
+; RXCMP tab, next: the end of a shared chain (A = a region's CRC-8, Y =
+; bad<<7 | turn<<5 | k): not candidate k's (tab, romid.asm's rx_<R>_<p>:
+; entry y is candidate (y AND $1F)'s), bad: Y bit 7 set; on to next, A = 0.
+.macro RXCMP
+	RIDNEED :1
+	cmp :1,y
+	beq rc_on
+	tya
+	ora #$80
+	tay
+rc_on	lda #0
+	ldx #:2
+	jmp XBANK
+.endm
+
+; RXEND tab, next: the last shared chain's end: RXCMP's compare, then the
+; display bank of Y's turn (bits 5-6) with line k (bits 0-4: PASS or NOT
+; ATARI), or UNKNOWN if a region disagreed (bit 7). (next: 0.)
+.macro RXEND
+	RIDNEED :1
+	.if [T_XC0<>0] .or [T_XD8<>1] .or [T_XE0<>2] .or [T_XF0<>3]
+	.error "RXEND: the XL/XE turns must be turns 0-3 (build.py's RIDTURNS)"
+	.endif
+	cmp :1,y
+	beq re_t
+	tya
+	ora #$80
+	tay
+re_t	tya			; the turn
+	and #$60
+	beq re_0
+	cmp #T_XD8*32
+	beq re_1
+	cmp #T_XE0*32
+	beq re_2
+	RXSH XF0
+re_0
+	RXSH XC0
+re_1
+	RXSH XD8
+re_2
+	RXSH XE0
+re_k	and #$1F		; line k
+	tay
+	jmp XBANK
+.endm
+
+; RXSH T: (RXEND) turn T's display bank in X; Y bit 7 set: line UNKNOWN,
+; else on to re_k with A = Y.
+.macro RXSH
+	ldx #RIDTB_:1
+	tya
+	bpl re_k
+	ldy #RT_:1_UNK
 	jmp XBANK
 .endm

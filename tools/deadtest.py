@@ -11,6 +11,12 @@ rest of the cartridge.
                                       page, indirect or RAM use
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit and 128K images,
                                       and the 1 Mbit .bin is the .car's 128K
+  python tools/deadtest.py --all-roms [all-<CRC32> ...]
+                                      the 8 Mbit's ROM phase over every 10K
+                                      and 16K OS ROM in _sysroms, listed
+                                      in roms.txt or not (all_roms: needs
+                                      the dumps; long, so not in the
+                                      default run; 8 at a time)
 
 Checks run images in build/ with the real OS ROM, as carttest.py does
 (the same check format, carttest.run). build/scratch/old42.car is the 8
@@ -221,10 +227,12 @@ CHECKS = {
     # one that reads differently twice UNSTABLE. (rid8-nochip, -ramc000,
     # -stuck and -blank are the 8 Mbit's no-RAM OS-chip checks, as the 128K's
     # a-noram-nochip, a-noram-ramc000, sim-romstuck and sim-romfill.)
+    # (a 400/800, MACHINE: never an XL/XE turn, so never an OS $C000 line)
     'rid8-bntsc': ('diag-cart-8mbit.car', ['--ram', '0'],
                    [(10, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                     (10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
-                    (10, 45, line('OS $F000', 'REV B NTSC', 'PASS'))]),
+                    (10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                    (45, '!OS $C000')]),
     'rid8-apal': ('diag-cart-8mbit.car', ['--ram', '0', '--osrom', '@72B3FED4'],
                   [(10, 45, line('OS $E000', 'REV A PAL', 'PASS'))]),
     'rid8-osn': ('diag-cart-8mbit.car', ['--ram', '0', '--osrom', '@6B787243'],
@@ -237,6 +245,9 @@ CHECKS = {
                    (10, 45, 'OS $F000   SWAP: $E000 CHIP REV B NTSC')]),
     'rid8-stuck': ('diag-cart-8mbit.car', ['--ram', '0', '--romstuck', 'E000-F000:4:0'],
                    [(10, 45, line('OS $E000', 'BAD BIT 3'))]),
+    # (a bit stuck at 1: the AND's lowest bit never 0, past bit 0)
+    'rid8-stuck1': ('diag-cart-8mbit.car', ['--ram', '0', '--romstuck', 'E000-F000:5:1'],
+                    [(10, 45, line('OS $E000', 'BAD BIT 4'))]),
     'rid8-blank': ('diag-cart-8mbit.car', ['--ram', '0', '--romfill', 'F000-10000:FF'],
                    [(10, 45, line('OS $F000', 'BAD BIT 0'))]),
     'rid8-flaky': ('diag-cart-8mbit.car', ['--ram', '0', '--romflaky', 'E000-F000:3'],
@@ -251,10 +262,43 @@ CHECKS = {
     'rid8-wset': ('diag-cart-8mbit.car', ['--ram', '0', '--romchip', 'E000=@C1B3BB02'],
                   [(10, 45, line('OS $E000', 'REV A NTSC', 'WRONG SET')),
                    (10, 45, line('OS $F000', 'REV B NTSC', 'WRONG SET'))]),
-    # an XL/XE (MACHINE: ROM at $C000) has no 400/800 turns: straight to ANTIC's
-    'rid8-xl': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
-                [(10, 45, chipline('ANTIC', 'OK')), (0, 45, '!OS $D800'), (0, 45, '!OS $E000'),
-                 (0, 45, '!OS $F000')]),
+
+    # the XL/XE's OS ROM, one 16K chip (MACHINE: ROM at $C000), a turn per
+    # region (XC0, XD8, XE0, XF0) before the other chips': $C000's two
+    # CRC-8s name the chip, every region's must agree (shared chains), and a
+    # chip with any region that disagrees is UNKNOWN on every region
+    # (ridx-e0bad: never PASS). ridx-rev2 also tells the machine (an XL/XE
+    # runs the XL/XE turns; rid8-bntsc: a 400/800 never does); ridx-chips:
+    # after XF0, the other chips' turns.
+    'ridx-rev2': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
+                  [(10, 45, line(f'OS ${r}', 'REV 2', 'PASS')) for r in ('C000', 'D800', 'E000', 'F000')]),
+    'ridx-1200': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@1A1D7B1B'],
+                  [(10, 45, line('OS $C000', '1200XL REV 11', 'PASS'))]),
+    'ridx-59a': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@F0A236D3'],
+                 [(10, 45, line('OS $F000', 'REV 59A', 'PASS'))]),
+    'ridx-xegs': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@1EAF4002'],
+                  [(10, 45, line('OS $F000', 'REV 4', 'PASS'))]),
+    'ridx-omni': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@BFA09B66'],
+                  [(10, 45, line('OS $C000', 'OMNIMON XL', 'NOT ATARI'))]),
+    'ridx-ramrod': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@64B77137'],
+                    [(10, 45, line('OS $F000', 'RAMROD XL', 'NOT ATARI'))]),
+    'ridx-other': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@0E5F9DC5'],
+                   [(10, 45, line('OS $C000', 'UNKNOWN'))]),
+    # (81FF9D49, the 32-in-1's Omnimon XL: RAMROD XL's $D800-$FFFF, another
+    # $C000; 527E72BE, its Omnimon XL Reverse BASIC: RAMROD XL's
+    # $C000-$EFFF, another $F000: UNKNOWN on every region, never RAMROD XL)
+    'ridx-variant': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@81FF9D49'],
+                     [(45, '!' + line('OS $C000', 'RAMROD XL', 'NOT ATARI'))]),
+    'ridx-c0same': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@527E72BE'],
+                    [(10, 45, line('OS $C000', 'UNKNOWN')), (10, 45, line('OS $F000', 'UNKNOWN')),
+                     (45, '!RAMROD XL')]),
+    'ridx-e0bad': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--rompoke', 'E123=00'],
+                   [(10, 45, line('OS $E000', 'UNKNOWN')), (10, 45, line('OS $C000', 'UNKNOWN')),
+                    (45, '!' + line('OS $C000', 'REV 2', 'PASS'))]),
+    'ridx-stuck': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romstuck', 'C000-10000:8:1'],
+                   [(10, 45, line('OS $C000', 'BAD BIT 7'))]),
+    'ridx-chips': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
+                   [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('PIA', 'OK'))]),
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only
     # mode; the middle level, AUDC1 = $18, comes back again and again while
@@ -268,10 +312,10 @@ CHECKS = {
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too: a byte changed in bank 9 (~1.6 s a
-    # bank, the ROM phase's included: its line at 105.5 s)
-    'self-ok': ('diag-cart-8mbit.car', [], [(116, 'DIAG CART  SELF-CHECK OK')]),
+    # bank, the ROM phase's included: its line at 176.5 s)
+    'self-ok': ('diag-cart-8mbit.car', [], [(187, 'DIAG CART  SELF-CHECK OK')]),
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
-                  [(116, 'DIAG CART  self-check#failed')]),
+                  [(187, 'DIAG CART  self-check#failed')]),
 
     # the simulator's ROM faults, and checks naming their own OS ROM (v0.15's
     # ROM check is the oracle)
@@ -489,6 +533,121 @@ def static_rid(table):
     return len(bad)
 
 
+def all_roms():
+    """--all-roms: the ROM phase (8 Mbit, no RAM) over every OS ROM: a
+    check per 10K or 16K ROM of src/common/roms.txt (mkromid.load; its 2K
+    FP chips are the 10K sets' $D800 chips) and per other 10K or 16K file in
+    _sysroms (mkromid.SYSROMS, read as data, run as the OS ROM). A 16K file
+    is an XL/XE's one chip (--xl): a listed ROM's name on every region,
+    PASS for Atari, else NOT ATARI; any other file UNKNOWN on every region.
+    A 10K file is a 400/800's three chips (no --xl), each its own: a socket
+    holding a listed chip shows it (PASS or NOT ATARI; an Atari set whose
+    other socket holds another set's WRONG SET; the other socket's chip
+    SWAP), any other socket UNKNOWN. A region's own reads come first: the
+    bytes of a floating bus NOT THERE, a bit never 1 (else never 0) BAD BIT
+    n. Every other line of the region's turn: never, 0-45 s.
+    {name: check}, name all-<CRC32>; and {name: the file's name}."""
+    import re
+    import zlib
+    from functools import reduce
+    import mkromid as M
+    roms = M.load()
+    listed = {r.crc32: r for r in roms if r.fit in ('800', 'xl')}
+    files = {}
+    for f in sorted(M.SYSROMS.glob('* - CRC *.rom')):
+        m = re.search(r' - CRC ([0-9A-F]{8})\.rom$', f.name)
+        d = f.read_bytes()
+        if m and len(d) in (0x2800, 0x4000):
+            if zlib.crc32(d) != int(m.group(1), 16):
+                sys.exit(f'--all-roms: {f.name}: its bytes CRC32 ${zlib.crc32(d):08X}')
+            files[int(m.group(1), 16)] = (f.name, d)
+    gone = [f'{c:08X}' for c in listed if c not in files]
+    if gone:
+        sys.exit(f'--all-roms: not in {M.SYSROMS}: {", ".join(gone)}')
+    lines = {t: ls for t, ls, _ in M.turns(roms)}
+    socks = {r: M.socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    xl = {t: r for t, r in M.XL_TURNS}
+    o8 = {t: r for t, r in M.O_TURNS}
+
+    def own(r, b):
+        if b == M.floating(r):
+            return 'NOT THERE'
+        o, a = reduce(int.__or__, b), reduce(int.__and__, b)
+        n = next((n for n in range(8) if not o >> n & 1), None)
+        n = n if n is not None else next((n for n in range(8) if a >> n & 1), None)
+        return None if n is None else f'BAD BIT {n}'
+
+    def chip(r, b):
+        return next((c for c in socks[r] if c.data == b), None)
+
+    checks, names = {}, {}
+    for crc, (fname, d) in files.items():
+        base = 0xC000 if len(d) == 0x4000 else 0xD800
+        part = {r: d[lo - base:lo - base + n] for r, (lo, n) in M.REGIONS.items() if lo >= base}
+        want = {}
+        if base == 0xC000:
+            rom = listed.get(crc)
+            for t, r in xl.items():
+                lab, o = M.label(r), own(r, part[r])
+                want[t] = (M.line(lab, o) if o else M.line(lab, 'UNKNOWN') if rom is None
+                           else M.line(lab, rom.screen, 'PASS' if rom.kind == 'atari' else 'NOT ATARI'))
+        else:
+            for t, r in o8.items():
+                lab, o, c = M.label(r), own(r, part[r]), chip(r, part[r])
+                other = M.OTHER.get(r)
+                swap = chip(other, part[r]) if other else None
+                if o:
+                    want[t] = M.line(lab, o)
+                elif c and other and c.rom.kind == 'atari':     # an Atari set: the other socket's
+                    k = socks[r].index(c)
+                    same = socks[other][k].data == part[other]
+                    want[t] = M.line(lab, c.rom.screen, 'PASS' if same else 'WRONG SET')
+                elif c:
+                    want[t] = M.line(lab, c.rom.screen, 'PASS' if c.rom.kind == 'atari' else 'NOT ATARI')
+                elif swap:
+                    want[t] = M.swapline(lab, other, swap.rom.screen)
+                else:
+                    want[t] = M.line(lab, 'UNKNOWN')
+        name = f'all-{crc:08X}'
+        checks[name] = ('diag-cart-8mbit.car',
+                        ['--ram', '0', *(['--xl'] if base == 0xC000 else []), '--osrom', f'@{crc:08X}'],
+                        [(10, 45, w) for w in want.values()]
+                        + [(45, '!' + x) for t, w in want.items() for x in lines[t] if x != w])
+        names[name] = f'{"listed" if crc in listed else "other"}, {fname}'
+    return checks, names
+
+
+def _one(item):
+    """(a process of run_parallel) one check, its output captured."""
+    import contextlib
+    import io
+    name, check = item
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        bad = carttest.run({name: check}, [name], step=0.5)
+    return name, bad, buf.getvalue()
+
+
+def run_parallel(checks, names, about=None, workers=8):
+    """carttest.run's checks, several at once (each its own simulator): the
+    misses, counted; a line per check, PASS or FAIL (and about[name])."""
+    from concurrent.futures import ProcessPoolExecutor
+    names = names or list(checks)
+    bad, fails = 0, []
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        for name, b, out in ex.map(_one, [(n, checks[n]) for n in names]):
+            head, _, rest = out.partition('\n')
+            print(head + (f'   ({about[name]})' if about else ''))
+            if b:
+                print(rest, end='')
+                fails.append(name)
+            bad += b
+            sys.stdout.flush()
+    print(f'{len(names) - len(fails)} PASS, {len(fails)} FAIL'
+          + (': ' + ' '.join(fails) if fails else ''))
+    return bad
+
+
 def old42():
     """build/scratch/old42.car: the 8 Mbit .car (type 75) as type 42."""
     src = BUILD / 'diag-cart-8mbit.car'
@@ -506,6 +665,10 @@ def main():
         sys.exit(1 if words() else 0)
     if '--static' in args:
         sys.exit(1 if static() else 0)
+    if '--all-roms' in args:
+        checks, about = all_roms()
+        sys.exit(1 if run_parallel(checks, [a for a in args if a != '--all-roms'], about)
+                 else 0)
     if '--layout' in args:
         n = layout((BUILD / 'diag-cart-8mbit.bin').read_bytes(), 'diag-cart-8mbit.bin')
         car = (BUILD / 'diag-cart.car').read_bytes()
