@@ -5,7 +5,9 @@ rest of the cartridge.
   python tools/deadtest.py            every check
   python tools/deadtest.py b-good     only these
   python tools/deadtest.py --static   stage B's code: no stack, zero page
-                                      or indirect use, no OS ROM reads
+                                      or indirect use, no OS ROM reads; the
+                                      8 Mbit's ROM-phase banks: no stack,
+                                      zero page, indirect or RAM use
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit and 128K images,
                                       and the 1 Mbit .bin is the .car's 128K
 
@@ -20,13 +22,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carttest   # noqa: E402
+from mkromid import chipline   # noqa: E402
 
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
 
 FOUND48 = 'FOUND: 400/800  RAM 48K'
-# no write of PACTL ($D302) with bit 1 set, 0-58 s (see go-noram)
-NOBIT1 = [('ev', 0, 58, 0xD302, v, 'max', 0) for v in range(0x40) if v & 2]
+
+
+def nobit1(t0, t1):
+    """No write of PACTL ($D302) with bit 1 set from t0 to t1 s (see go-noram)."""
+    return [('ev', t0, t1, 0xD302, v, 'max', 0) for v in range(0x40) if v & 2]
+
 
 CHECKS = {
     # the diag start: every bank's tail leads to the dead test, which hands
@@ -82,11 +89,14 @@ CHECKS = {
     'show-b2d4-start': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--con', 'START:10'],
                         [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
     # PACTL bit 1 (the ROM phase's flag when the RAM failed) is never written set
-    # while the fault waits, START or not: no PACTL value with bit 1 set, 0-58 s
-    'go-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:10'],
-                 [(4, 'NO RAM  SELECT=TONES  OPTION=FLASH'), (60, '!FOUND:')] + NOBIT1),
+    # while the fault waits, START or not: no PACTL value with bit 1 set, 0-58 s;
+    # with no RAM anywhere, until the ROM phase sets it (7.5 s). START at 4 s
+    # (the show bank waits: before the fault is spoken) and at 10 s (in the
+    # ROM phase): never goes on
+    'go-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:4,START:10'],
+                 [(4, 'NO RAM  SELECT=TONES  OPTION=FLASH'), (60, '!FOUND:')] + nobit1(0, 7)),
     'go-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000', '--con', 'START:10'],
-                 [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!FOUND:')] + NOBIT1),
+                 [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!FOUND:')] + nobit1(0, 58)),
     'go-b2d4-key': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:10'],
                     [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
     'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],
@@ -122,7 +132,8 @@ CHECKS = {
 
     # stage A and the OS ROM chips. With a good page (anywhere): each chip's
     # CRC32 named as test 1 names it (label, name at column 11, $CRC at 29);
-    # with none: each chip in turn, by its CRC-8, in the fault round's pause
+    # with none, on the 128K: each chip in turn, by its CRC-8, in the fault
+    # round's pause (the 8 Mbit has the ROM phase instead: rid-*)
     'a-800': ('diag-cart-8mbit.car', [],
               [(4, 'OS $D800   REV A/B, ANY      $6A5D766E'),
                (4, 'OS $E000   REV B NTSC'), (4, 'OS $F000   REV B NTSC')]),
@@ -138,9 +149,7 @@ CHECKS = {
                   (4, 'DEAD TEST -- FAULT')]),
     'a-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000'],
                 [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (4, 'OS $E000   REV B NTSC')]),
-    'a-noram': ('diag-cart-8mbit.car', ['--ram', '0'],
-                [(14, 'OS $D800   OK'), (14, 'OS $E000   OK'), (14, 'OS $F000   OK')]),
-    'a-noram-nochip': ('diag-cart-8mbit.car', ['--ram', '0', '--nochip', 'D800'],
+    'a-noram-nochip': ('diag-cart.car', ['--ram', '0', '--nochip', 'D800'],
                        [(14, 'OS $D800   NOT THERE'), (14, 'OS $E000   OK')]),
     # the 128K keeps v0.15's chip phase (romcrc8.asm: Atari production
     # chips only, from src/common/roms.txt): a replacement is UNKNOWN
@@ -152,16 +161,18 @@ CHECKS = {
     # write, ROM doesn't
     'a-ramc000': ('diag-cart-8mbit.car', ['--ramc000'],
                   [(4, 'OS $E000   REV B NTSC'), (4, 'DEAD TEST -- PASS')]),
-    'a-noram-ramc000': ('diag-cart-8mbit.car', ['--ram', '0', '--ramc000'],
+    'a-noram-ramc000': ('diag-cart.car', ['--ram', '0', '--ramc000'],
                         [(14, 'OS $D800   OK'), (14, 'OS $F000   OK')]),
     'a-xl': ('diag-cart-8mbit.car', ['--xl'],
              [(4, 'OS XL/XE   REV 2')]),
 
     # the other chips, with a good page (row 12), and the live input row
-    # (row 13) while a fault waits; with no RAM, row 12 says they need it
+    # (row 13) while a fault waits; with no RAM, the 128K's row 12 says they
+    # need it, the 8 Mbit's is blank (the ROM phase gives each its own turn)
     'c-800': ('diag-cart-8mbit.car', [], [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK')]),
     'c-pal': ('diag-cart-8mbit.car', ['--pal'], [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK')]),
-    'c-noram': ('diag-cart-8mbit.car', ['--ram', '0'], [(4, 'OTHER CHIPS NEED RAM')]),
+    'c-noram': ('diag-cart-8mbit.car', ['--ram', '0'], [(45, '!OTHER CHIPS NEED RAM')]),
+    'c-noram-128k': ('diag-cart.car', ['--ram', '0'], [(4, 'OTHER CHIPS NEED RAM')]),
     # ANTIC bad (VCOUNT's top wrong): GTIA can't be judged without it ('--'),
     # not called bad
     'c-antic': ('diag-cart-8mbit.car', ['--vcounttop', '128'],
@@ -173,6 +184,30 @@ CHECKS = {
                      [(4, 'VCOUNT TOP 155  GTIA FLAG PAL   TRIES 1')]),
     'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (held: a key goes on once released)
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
+
+    # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
+    # at a time in row 9, ~1.5 s each, then the tune again. The chips' turns
+    # in registers only: the PIA check gives DDRA and DDRB back (the dead:
+    # line at the end); ANTIC bad leaves GTIA unjudged (--); SELECT during
+    # the ROM phase starts the tune again (bank 1's long beep, 72: at 22.3 s;
+    # without SELECT, at 27.7 s)
+    'rid-chips': ('diag-cart-8mbit.car', ['--ram', '0'],
+                  [(10, 45, 'ANTIC      OK'), (10, 45, 'GTIA       OK'), (10, 45, 'POKEY      OK'),
+                   (10, 45, 'PIA        OK'), ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]),
+    'rid-antic': ('diag-cart-8mbit.car', ['--ram', '0', '--vcounttop', '128'],
+                  [(10, 45, 'ANTIC      BAD'), (10, 45, 'GTIA       --')]),
+    'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:20'],
+                   [('ev', 20, 26, 0xD200, 72, 'min', 1)]),
+    # each chip dead (sim.py's --gtiadead, --pokeydead, --piadead): its BAD
+    # line, and the next turn still runs (after the PIA, the next round's
+    # first turn); the PIA's check gives DDRA and DDRB back on its BAD path too
+    'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
+                 [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
+    'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
+                  [(10, 45, chipline('POKEY', 'BAD')), (10, 45, chipline('PIA', 'OK'))]),
+    'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
+                [(10, 45, chipline('PIA', 'BAD')), (10, 45, chipline('ANTIC', 'OK')),
+                 ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]),
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only
     # mode; the middle level, AUDC1 = $18, comes back again and again while
@@ -201,9 +236,9 @@ CHECKS = {
                [(4, 'OS $E000   REV B PAL'), (4, 'DEAD TEST -- PASS')]),
     'a-bfix': ('diag-cart-8mbit.car', ['--osrom', '@F28BC97D'], [(4, 'OS $E000   unknown')]),
     'sim-osrom-apal': ('diag-cart-8mbit.car', ['--osrom', '@72B3FED4'], [(4, 'OS $E000   REV A PAL')]),
-    'sim-romstuck': ('diag-cart-8mbit.car', ['--ram', '0', '--romstuck', 'E000-F000:4:0'],
+    'sim-romstuck': ('diag-cart.car', ['--ram', '0', '--romstuck', 'E000-F000:4:0'],
                      [(14, 'OS $E000   UNKNOWN')]),
-    'sim-romfill': ('diag-cart-8mbit.car', ['--ram', '0', '--romfill', 'F000-10000:FF'],
+    'sim-romfill': ('diag-cart.car', ['--ram', '0', '--romfill', 'F000-10000:FF'],
                     [(14, 'OS $F000   UNKNOWN')]),
     'sim-romflaky': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3'], [(4, 'OS $E000   unknown')]),
     'sim-romalias': ('diag-cart-8mbit.car', ['--romalias', 'E000-F000:11'], [(4, 'OS $E000   unknown')]),
@@ -297,6 +332,79 @@ def static():
         n += 1
         pc += size
     print(f'stage B: {n} instructions, ${lab["SBBEG"]:04X}-${lab["SBEND"] - 1:04X}: '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad) + static_rid(table)
+
+
+XBANK = 0xBFF0                    # the tail's bank switch (main.asm)
+
+
+def static_rid(table):
+    """The 8 Mbit's ROM-phase banks (RIDBK on, RIDN of them: build.py's
+    build/ridbanks.asm) run with no RAM at all: every instruction reachable
+    from the bank's entries ($A000 cold, $A003 phase; branches and jumps
+    followed, a path ending at a jump to XBANK or to itself) uses no stack
+    (nor TXS: S holds bank 3's result), no zero-page or indirect addressing,
+    no unknown opcode, no RAM operand (below $A000) and writes nothing to
+    the cartridge ($A000-$BFFF); its jumps stay in the bank's code
+    ($A000-$BBFF). (The OS ROM at $C000-$FFFF and the chips may be read: the
+    ROM phase reads the ROM.) The ROM phase runs only with no RAM anywhere:
+    DDRA, DDRB and S are $FF, so a BNE or BEQ right after LDA DDRA, LDA DDRB
+    or TSX, TXA goes one way along that path (the frame kernel's RAM-passed
+    rows, shared with the show bank, are not reached)."""
+    syms = {}
+    for line in open(BUILD / 'ridbanks.asm', encoding='latin-1'):
+        p = line.split()
+        if len(p) == 3 and p[1] == '=':
+            syms[p[0]] = int(p[2])
+    first, count = syms['RIDBK'], syms['RIDN']
+    n, bad = 0, []
+    for bank in range(first, first + count):
+        code = (BUILD / f'dead{bank}.bin').read_bytes()
+        # a path's state: 'ff' (Z from DDRA, DDRB or S: $FF, nonzero),
+        # 'x' (X = S, from TSX) or None
+        todo, seen = [(0xA000, None), (0xA003, None)], set()
+        while todo:
+            pc, st = todo.pop()
+            if (pc, st) in seen:
+                continue
+            seen.add((pc, st))
+            if not 0xA000 <= pc < 0xBC00:
+                bad.append(f'bank {bank} ${pc:04X}: outside the code')
+                continue
+            op = code[pc - 0xA000]
+            mnem, mode = table[op]
+            size = SIZES[mode]
+            arg = int.from_bytes(code[pc - 0xA000 + 1:pc - 0xA000 + size], 'little')
+            n += 1
+            why = (STACKOPS.get(op) or ('an unknown opcode' if mnem == '???' else None)
+                   or ('TXS' if mnem == 'TXS' else None)
+                   or (f'{mode} addressing' if mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
+                       else None)
+                   or ('a RAM operand' if mode in ('abs', 'abx', 'aby') and arg < 0xA000
+                       else None)
+                   or ('a write to the cartridge' if mnem in ('STA', 'STX', 'STY')
+                       and 0xA000 <= arg < 0xC000 else None))
+            if why:
+                bad.append(f'bank {bank} ${pc:04X} {mnem} ${arg:04X}: {why}')
+                continue
+            nst = ('ff' if (mnem == 'LDA' and mode == 'abs' and arg in (0xD300, 0xD301)
+                            or mnem == 'TXA' and st == 'x')
+                   else 'x' if mnem == 'TSX' else None)
+            if mnem == 'JMP':
+                if arg not in (XBANK, pc):
+                    todo.append((arg, None))
+            elif mode == 'rel':
+                to = (pc + 2 + (arg ^ 0x80) - 0x80) & 0xFFFF
+                if st == 'ff' and mnem in ('BNE', 'BEQ'):
+                    todo.append((to if mnem == 'BNE' else pc + 2, None))   # (nonzero)
+                else:
+                    todo += [(pc + 2, None), (to, None)]
+            else:
+                todo.append((pc + size, nst))
+    print(f'ROM phase, banks {first}-{first + count - 1}: {n} instructions: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)

@@ -1,0 +1,132 @@
+; The ROM phase (the 8 Mbit cartridge only: build flag ROMID): with no RAM
+; anywhere (DDRA, DDRB and S all $FF), in v0.15's rphase's place, a list of
+; turns, each one region of the OS ROM or one chip, shown one at a time in
+; row 9 for about 1.5 s; after the last, the tune again. Nothing is kept
+; between turns: each turn reads what it needs again. PACTL bit 1 = 1 says
+; "in the ROM phase"; S, DDRA, DDRB and PACTL/PBCTL bit 0 keep the RAM
+; test's results throughout (the PIA's check gives them back).
+; main.asm includes this file in every ROMID bank (symbols and macros only).
+;
+; The turns (build.py's RIDTURNS: build/ridbanks.asm numbers them T_<T>):
+;   XL/XE     XC0 XD8 XE0 XF0, then ANT GTI POK PIA
+;   400/800   OD8 OE0 OF0, then ANT GTI POK PIA
+; (Only the chip turns are built so far: both machines start at ANT.)
+;
+; The banks (build.py, build/ridbanks.asm): RIDBK the first ROM-phase bank
+; (DEADBK+DEADN: after the dead test's program banks, before the word
+; banks) and RIDN their count; for each turn built, RIDFB_<T> its first
+; bank and RIDTB_<T> its display bank. Every ROM-phase bank is entered only
+; at its $A003 (main.asm's phase), by XBANK:
+;   a turn's first bank      with Y = 0: it works out the result r;
+;   a turn's display bank    with Y = r, the line it shows (romtext.txt's
+;                            R<T> L<r>, romidsym.asm's RT_<T>_*), and Y stays
+;                            r while it shows it;
+;   a chip turn              its first bank is its display bank: entered
+;                            with Y = 0, it checks the chip (romid/chips.asm)
+;                            and then shows line r.
+;
+; The turn list lives here: RID1XL and RID1800 (the first turn's first bank
+; on each machine) and RIDNX_<T> for every turn number (the next turn's
+; first bank; 0: the last turn, the tune again). To put turns in front of
+; ANT, point RID1XL / RID1800 at the new first turn and chain the new
+; turns' RIDNX_<T> on to RIDFB_ANT.
+;
+; How a turn says "next": its display bank, when its time is up (Y = r),
+; runs RIDNEXT: on to the next turn's first bank with Y = 0, or after the
+; last, RIDEND. (A spoken phrase for the turn goes between the two: the
+; display ends at turn.asm's rd_n with Y = r, and the phrase's last step
+; goes on as RIDNEXT does.)
+
+; the first turn
+RID1XL	= RIDFB_ANT		; XL/XE (XC0 when its banks are built)
+RID1800	= RIDFB_ANT		; 400/800 (OD8 when its banks are built)
+
+; RIDNX_<T>: after turn T, the next turn's first bank (0: the last turn)
+RIDNX_XC0 = 0			; (not built yet)
+RIDNX_XD8 = 0
+RIDNX_XE0 = 0
+RIDNX_XF0 = 0
+RIDNX_OD8 = 0
+RIDNX_OE0 = 0
+RIDNX_OF0 = 0
+RIDNX_ANT = RIDFB_GTI
+RIDNX_GTI = RIDFB_POK
+RIDNX_POK = RIDFB_PIA
+RIDNX_PIA = 0			; the last
+
+; rid_nx RIDNXT: the turn list as a table, by turn number: the next turn's
+; first bank, 0 after the last (the label on the macro's line names it).
+.macro RIDNXT
+nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
+	dta RIDNX_OD8,RIDNX_OE0,RIDNX_OF0
+	dta RIDNX_ANT,RIDNX_GTI,RIDNX_POK,RIDNX_PIA
+	.if *-nx_0<>RIDTN
+	.error "RIDNXT: one entry for each turn number"
+	.endif
+.endm
+
+; MACHINE xltarget, o800target: to xltarget on an XL/XE (ROM at
+; $C000-$CFFF), to o800target on a 400/800: RAM at $C000 (a 64K upgrade: it
+; takes a write) or page $C0 floating (its CRC-8 that of a floating bus).
+; v0.15's rp_m test (show.asm); needs crc8t and C8FL_C0 (romcrc8.asm). Uses
+; A, X and Y.
+.macro MACHINE
+	lda $C000
+	tax
+	eor #$FF
+	sta $C000
+	cmp $C000
+	stx $C000
+	bne @+
+	jmp :2			; RAM: a 400/800
+@	ldy #0
+	ldx #0
+@	tya
+	eor.w $C000,x
+	tay
+	lda crc8t,y
+	tay
+	inx
+	bne @-
+	cpy #C8FL_C0
+	bne @+
+	jmp :2			; floating: a 400/800
+@	jmp :1			; ROM: an XL/XE
+.endm
+
+; RIDGO: the ROM phase from its first turn: PACTL bit 1 set (in the ROM
+; phase), the machine's first turn's first bank, Y = 0.
+.macro RIDGO
+	lda PACTL
+	ora #2
+	sta PACTL
+	MACHINE rg_xl, rg_8
+rg_xl	ldx #RID1XL
+	ldy #0
+	jmp XBANK
+rg_8	ldx #RID1800
+	ldy #0
+	jmp XBANK
+.endm
+
+; RIDEND: out of the ROM phase: PACTL bit 1 clear, the show bank's phase 0
+; (the tune from the start, as v0.15's rn_e).
+.macro RIDEND
+	lda PACTL
+	and #$FD
+	sta PACTL
+	ldx #DEADBK+1
+	ldy #0
+	jmp XBANK
+.endm
+
+; RIDNEXT: a display bank's turn (RIDTURN) is over: on to the next turn's
+; first bank with Y = 0, or after the last, RIDEND. Needs rid_nx (RIDNXT)
+; in the bank.
+.macro RIDNEXT
+	ldx rid_nx+RIDTURN
+	beq rn_end
+	ldy #0
+	jmp XBANK
+rn_end	RIDEND
+.endm

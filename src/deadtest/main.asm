@@ -8,6 +8,9 @@
 ;   DEADBK      the first dead bank (the tail's stub selects it)
 ;   STANDALONE  the plain 8K cartridge: one bank, no bank switching, no
 ;               suite to hand over to
+;   ROMID       the 8 Mbit: with no RAM anywhere the ROM phase
+;               (romid/common.asm), in banks RIDBK on (build/ridbanks.asm)
+;   RIDTURN     a ROM-phase turn's display bank (romid/turn.asm), T_<T>
 ; Every dead bank starts with the same three entries:
 ;   $A000  cold start (the tail's stub, from whichever bank the cartridge
 ;          powered up in)
@@ -27,6 +30,12 @@ DDRB	= $D301			; stage B's results (stageb.asm)
 GRAFP0	= $D00D			; player 0, written directly (no P/M DMA)
 HITCLR	= $D01E			; clears the collision registers
 P0PF	= $D004			; player 0's playfield collisions
+
+	.ifdef ROMID		; the ROM phase (symbols and macros, no bytes):
+	icl '../../build/ridbanks.asm'	; its turns and banks,
+	icl 'romidsym.asm'		; its lines' numbers (RT_<T>_*),
+	icl 'romid/common.asm'		; its turn list and macros
+	.endif
 
 	opt h-f+
 	org $A000
@@ -125,7 +134,11 @@ sb_n	ldx #DEADBK+1		; none: straight to the results
 	.endif
 	.if DTBANK=DEADBK+1
 	icl 'show.asm'
+	.ifdef ROMID		; (no rphase lines, no NEEDRAM: build.py)
+	icl '../../build/dtextrid.asm'
+	.else
 	icl '../../build/dtext.asm'
+	.endif
 	icl 'romcrc8.asm'
 	.ifdef SPEECH
 	icl '../../build/speech.asm'
@@ -139,8 +152,14 @@ sb_n	ldx #DEADBK+1		; none: straight to the results
 SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 	icl 'stagea.asm'
 	.endif
+	.ifdef RIDTURN		; a ROM-phase turn's display bank: its lines
+	icl 'romid/turn.asm'	; (build.py: build/rtext.asm, this turn's)
+	icl '../../build/dtextrid.asm'
+	icl '../../build/rtext.asm'
+	.endif
 
-; phase: Y says which: 0 the results (the show bank), 1 stage A.
+; phase: Y says which: 0 the results (the show bank), 1 stage A; in a
+; ROM-phase bank, its turn (Y: romid/common.asm).
 phase
 	.if DTBANK=DEADBK+1 .or .def STANDALONE
 	cpy #0
@@ -158,12 +177,16 @@ phase
 	bne *+5
 	jmp stagea
 	.endif
+	.ifdef RIDTURN
+	jmp rid_in		; a turn's display bank
+	.endif
 	jmp *			; (no other phase)
 
 ; handover: the suite starts as it does without the dead test: this dead
 ; bank (an ordinary header) stays in, the OS's cold start runs it. $033D-
-; $033F first: the XL/XE OS takes them for its warm-start magic.
-	.ifndef STANDALONE
+; $033F first: the XL/XE OS takes them for its warm-start magic. (Not in a
+; ROM-phase bank: it never hands over, and uses no RAM.)
+	.if [.not .def STANDALONE] .and [.not .def RIDTURN]
 handover lda #0
 	sta $033D
 	sta $033E
@@ -173,6 +196,14 @@ handover lda #0
 
 	.ifndef STANDALONE
 	icl 'screen0.asm'
+	.endif
+	.ifdef RIDTURN		; ANTIC's counters wrap: the display list's within
+	.if [dtop^[djvb+2]]&$FC00	; 1K, the screen's within 4K
+	.error "the kernel's display list crosses a 1K boundary"
+	.endif
+	.if [scr^[scr+39]]&$F000
+	.error "the title row crosses a 4K boundary"
+	.endif
 	.endif
 
 	.ifdef WORDPG

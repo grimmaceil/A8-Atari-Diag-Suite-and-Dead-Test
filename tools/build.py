@@ -311,10 +311,11 @@ def build_car(fast, big=False):
     hellopg = len(hello.read_bytes()) // 256
     hellobk = CARMEMBK + -(-mempg // CARDATAPG)                  # after the memory test
     deadbk = hellobk + 1                  # the dead test: after the "hello"
+    ridn = len(rid_layout(deadbk)[0]) if big else 0    # (the 8 Mbit's ROM phase)
     common = dict(f, **c8, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
                   DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
-                  DEADBK=deadbk, DEADCODE=DEADN)   # and the dead test's program banks)
+                  DEADBK=deadbk, DEADCODE=DEADN + ridn)   # and the dead test's program banks)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa',
          dict(common, WANT_ROM=1, WANT_KB=1, WANT_CON=1, OTHER=2))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
@@ -325,7 +326,8 @@ def build_car(fast, big=False):
                     *[x for b in ('ram', 'sysa', 'sysb')
                       for x in ('--bank', str(BUILD / f'{pre}-{b}.bin'))],
                     '--mem', *map(str, me), '--data', str(hello), '--data-at', str(hellobk),
-                    *[x for d in build_dead(fast, deadbk, speech=big) for x in ('--deadbank', str(d))],
+                    *[x for d in build_dead(fast, deadbk, speech=big, romid=big)
+                      for x in ('--deadbank', str(d))],
                     '--dead-at', str(deadbk),
                     *(['--raw8m', str(raw)] if big else [])],
                    check=True)
@@ -336,6 +338,53 @@ def build_car(fast, big=False):
 
 DEADN = 5                       # the dead test's banks: start + stage B, the show,
                                 # stage A (three: one per good page)
+# The ROM phase (the 8 Mbit: ROMID, src/deadtest/romid/common.asm): with no
+# RAM anywhere, a turn at a time, each a region of the OS ROM or a chip.
+# The turn numbers, T_<T>, are their places here (XC0-XF0 must be 0-3: an
+# XL turn's number is kept in two bits); a turn's lines are romtext.txt's
+# R<T>. RIDCHIPS: the chip turns (their first bank is their display bank).
+RIDTURNS = ['XC0', 'XD8', 'XE0', 'XF0', 'OD8', 'OE0', 'OF0', 'ANT', 'GTI', 'POK', 'PIA']
+RIDCHIPS = ['ANT', 'GTI', 'POK', 'PIA']
+
+
+def rid_layout(deadbk):
+    """The ROM phase's banks, from deadbk + DEADN (after the dead test's
+    program banks, before the word banks): each built turn's display bank,
+    in turn order, as [(bank, turn)]; and the build symbols (RIDBK the
+    first bank, RIDN their count, RIDTN the number of turns, RIDFB_<T>
+    turn T's first bank, RIDTB_<T> its display bank)."""
+    ridbk = deadbk + DEADN
+    banks = [(ridbk + i, t) for i, t in enumerate(t for t in RIDTURNS if t in RIDCHIPS)]
+    syms = {'RIDBK': ridbk, 'RIDN': len(banks), 'RIDTN': len(RIDTURNS)}
+    for n, t in banks:
+        syms[f'RIDTB_{t}'] = syms[f'RIDFB_{t}'] = n
+    return banks, syms
+
+
+def rid_texts(turn=None):
+    """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
+    no turn, the show bank's lines (src/deadtest/text.txt) without rphase's
+    (OS*) and without NEEDRAM (with ROMID, row 12 is blank); with a turn,
+    its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's order) and the
+    tables of their fragments by r, rtfl and rtfh (row 9: romid/turn.asm)."""
+    import mkdtext
+    src = ROOT / 'src' / 'deadtest'
+    if turn is None:
+        e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
+             if not x[0].startswith('DT_OS') and x[0] != 'DT_NEEDRAM']
+        return mkdtext.asm(e)
+    pre = f'DT_R{turn}_L'
+    e = sorted((x for x in mkdtext.lines((src / 'romtext.txt').read_text(encoding='utf-8'))
+                if x[0].startswith(pre)), key=lambda x: int(x[0][len(pre):]))
+    if not e or [int(x[0][len(pre):]) for x in e] != list(range(len(e))):
+        sys.exit(f"romtext.txt: turn {turn}'s lines are not L00 on, one each")
+    out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
+           mkdtext.asm(e).split('\n', 1)[1]]
+    for name, part in (('rtfl', '<'), ('rtfh', '>')):     # (8 to a line: MADS's line length)
+        refs = [f'{part}{label}' for label, _ in e]
+        out += [(name if i == 0 else '') + '\tdta ' + ','.join(refs[i:i + 8])
+                for i in range(0, len(refs), 8)]
+    return '\n'.join(out) + '\n'
 
 
 def speech_asm(wb):
@@ -371,12 +420,15 @@ def speech_asm(wb):
     return '\n'.join(out) + '\n'
 
 
-def build_dead(fast, deadbk=5, std=False, speech=False):
+def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     """The dead test (src/deadtest/main.asm), once per bank: build/dead<N>.bin
     for banks deadbk on, or with std the standalone 8K (build/deadstd.bin).
-    The font first (tools/mkfont.py). With speech (the 8 Mbit), the word
-    banks follow (src/deadtest/words/, a word a bank) and the show bank
-    speaks (SPEECH, build/speech.asm)."""
+    The font first (tools/mkfont.py). With romid (the 8 Mbit), every bank
+    gets ROMID and build/ridbanks.asm, and the ROM phase's banks follow the
+    program banks (rid_layout): a turn's display bank with RIDTURN = its
+    number and build/rtext.asm its lines (rid_texts). With speech (the 8
+    Mbit), the word banks follow (src/deadtest/words/, a word a bank) and
+    the show bank speaks (SPEECH, build/speech.asm)."""
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
                     str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin')],
                    check=True)
@@ -392,7 +444,15 @@ def build_dead(fast, deadbk=5, std=False, speech=False):
     words = ROOT / 'src' / 'deadtest' / 'words'
     names = [ln.split(':')[0].strip() for ln in (words / 'words.txt').read_text().splitlines()
              if ln.strip() and not ln.startswith('#')] if speech else []
-    wb = {name: deadbk + DEADN + i for i, name in enumerate(names)}
+    rbanks, syms = rid_layout(deadbk) if romid else ([], {})
+    if romid:
+        f['ROMID'] = 1
+        (BUILD / 'ridbanks.asm').write_text(
+            "; made by build.py (rid_layout): the ROM phase's turns and banks; do not edit\n"
+            + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))
+            + ''.join(f'{k}\t= {v}\n' for k, v in syms.items()), encoding='latin-1')
+        (BUILD / 'dtextrid.asm').write_text(rid_texts(), encoding='latin-1')
+    wb = {name: deadbk + DEADN + len(rbanks) + i for i, name in enumerate(names)}
     if speech:
         f['SPEECH'] = 1
         (BUILD / 'speech.asm').write_text(speech_asm(wb), encoding='latin-1')
@@ -400,6 +460,12 @@ def build_dead(fast, deadbk=5, std=False, speech=False):
     for n in range(deadbk, deadbk + DEADN):
         out = BUILD / f'dead{n}'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
+        outs.append(Path(f'{out}.bin'))
+    for n, t in rbanks:                # the ROM phase's display banks
+        (BUILD / 'rtext.asm').write_text(rid_texts(t), encoding='latin-1')
+        out = BUILD / f'dead{n}'
+        mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
+                                                 RIDTURN=RIDTURNS.index(t)))
         outs.append(Path(f'{out}.bin'))
     for name, n in wb.items():         # the word banks
         data = (words / f'{name}.bin').read_bytes()
