@@ -1,6 +1,6 @@
 # made by tools/mkromid.py from src/common/roms.txt: do not edit
 # The 8 Mbit's no-RAM ROM phase: one line at a time in row 9. NAME R<T>
-# (the turn), VARIANT L<r> (the line): src/deadtest/romid.asm numbers
+# (the turn), VARIANT L<r> (the line): src/deadtest/romidsym.asm numbers
 # them (RT_<T>_*).
 RXC0 L00 OS $C000   REV 1           PASS
 RXC0 L01 OS $C000   REV 2           PASS

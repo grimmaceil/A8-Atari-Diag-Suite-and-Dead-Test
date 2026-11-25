@@ -4,7 +4,8 @@
 #   src/common/romtab.asm     test 1's and stage A's CRC32 tables and names
 #   src/deadtest/romcrc8.asm  the 128K's no-RAM chip phase (v0.15), Atari only
 #   src/deadtest/crc32tab.asm stage A's CRC32 table
-#   src/deadtest/romid.asm    the 8 Mbit's no-RAM ROM phase: its CRC-8 tables
+#   src/deadtest/romidsym.asm the 8 Mbit's no-RAM ROM phase: its symbols,
+#   src/deadtest/romid.asm    its CRC-8 tables
 #   src/deadtest/romtext.txt  and its screen lines
 #
 #   CRC32 KIND FIT SCREEN-NAME | ROMTAB-NAME

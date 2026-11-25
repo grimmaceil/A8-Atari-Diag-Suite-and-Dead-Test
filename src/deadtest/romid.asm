@@ -1,78 +1,7 @@
 ; made by tools/mkromid.py from src/common/roms.txt: do not edit
-; The 8 Mbit's no-RAM ROM phase: p1 = CRC-8 polynomial $07, p2 = $1D
-; (init 0, crc = table[crc EOR byte]), each region in the ROM's own
-; byte order.
-
-; Turn T's lines (romtext.txt R<T> L<r>, tools/mkdtext.py's DT_R<T>_L<r>):
-; a ROM turn's candidates k = 0, 1, ... (Atari first: PASS, else NOT
-; ATARI), then RT_<T>_UNK UNKNOWN, _NONE NOT THERE, _UNST UNSTABLE,
-; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set
-; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:
-; _OK, _BAD, and GTIA's _SKIP (--: ANTIC bad). RT_<T>_N: the count.
-RT_XC0_UNK	= 24
-RT_XC0_NONE	= 25
-RT_XC0_UNST	= 26
-RT_XC0_BIT0	= 27
-RT_XC0_N	= 35
-RT_XD8_UNK	= 24
-RT_XD8_NONE	= 25
-RT_XD8_UNST	= 26
-RT_XD8_BIT0	= 27
-RT_XD8_N	= 35
-RT_XE0_UNK	= 24
-RT_XE0_NONE	= 25
-RT_XE0_UNST	= 26
-RT_XE0_BIT0	= 27
-RT_XE0_N	= 35
-RT_XF0_UNK	= 24
-RT_XF0_NONE	= 25
-RT_XF0_UNST	= 26
-RT_XF0_BIT0	= 27
-RT_XF0_N	= 35
-RT_OD8_UNK	= 3
-RT_OD8_NONE	= 4
-RT_OD8_UNST	= 5
-RT_OD8_BIT0	= 6
-RT_OD8_N	= 14
-RT_OE0_UNK	= 6
-RT_OE0_NONE	= 7
-RT_OE0_UNST	= 8
-RT_OE0_BIT0	= 9
-RT_OE0_WSET0	= 17
-RT_OE0_SWAP0	= 21
-RT_OE0_N	= 27
-RT_OF0_UNK	= 6
-RT_OF0_NONE	= 7
-RT_OF0_UNST	= 8
-RT_OF0_BIT0	= 9
-RT_OF0_WSET0	= 17
-RT_OF0_SWAP0	= 21
-RT_OF0_N	= 27
-RT_ANT_OK	= 0
-RT_ANT_BAD	= 1
-RT_ANT_N	= 2
-RT_GTI_OK	= 0
-RT_GTI_BAD	= 1
-RT_GTI_SKIP	= 2
-RT_GTI_N	= 3
-RT_POK_OK	= 0
-RT_POK_BAD	= 1
-RT_POK_N	= 2
-RT_PIA_OK	= 0
-RT_PIA_BAD	= 1
-RT_PIA_N	= 2
-
-; p1 of each region with no chip there (a floating bus: each byte its
-; address's high byte): NOT THERE
-RFL_C0	= $B7
-RFL_D8	= $EB
-RFL_E0	= $27
-RFL_F0	= $6F
-
-; the 400/800 sockets' candidate counts (r8_<socket>_<p> below)
-R8_D8_N	= 3
-R8_E0_N	= 6
-R8_F0_N	= 6
+; The 8 Mbit's no-RAM ROM phase's tables (its symbols: romidsym.asm):
+; p1 = CRC-8 polynomial $07, p2 = $1D (init 0, crc = table[crc EOR
+; byte]), each region in the ROM's own byte order.
 
 ; the CRC-8 tables: p1 (rid_t1), p2 (rid_t2)
 rid_t1
@@ -274,6 +203,7 @@ rx_F0_2
 	dta $88,$D3,$C7,$E4,$90,$E4,$F3,$25,$00,$00,$00,$00,$00,$00,$00,$00
 
 ; 400/800: r8_<socket>_<p>: each candidate's CRC-8 of its chip, k = 0 first
+; (R8_<socket>_N of them: romidsym.asm)
 r8_D8_1
 	dta $FB	; 0 REV A/B, ANY $6A5D766E
 	dta $7A	; 1 FASTCHIP $D54388A0

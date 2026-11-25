@@ -17,9 +17,11 @@ git, only these numbers and names), so the build never needs the dumps:
                             bus's, and the CRC-8 table
   src/deadtest/crc32tab.asm the CRC32 table (reflected, $EDB88320) as four
                             256-byte columns, for stage A
-  src/deadtest/romid.asm    the 8 Mbit's no-RAM ROM phase: the two CRC-8
-                            tables, each candidate's CRC-8s per region, the
-                            floating values, its lines' numbers
+  src/deadtest/romidsym.asm the 8 Mbit's no-RAM ROM phase's symbols (equates
+                            only, for any bank): its lines' numbers, the
+                            floating values, the 400/800 candidate counts
+  src/deadtest/romid.asm    and its tables: the two CRC-8 tables, each
+                            candidate's CRC-8s per region
   src/deadtest/romtext.txt  the ROM phase's lines (tools/mkdtext.py's format)
 
 SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
@@ -49,6 +51,7 @@ OUT = {
     'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
     'romcrc8': ROOT / 'src' / 'deadtest' / 'romcrc8.asm',
     'crc32tab': ROOT / 'src' / 'deadtest' / 'crc32tab.asm',
+    'romidsym': ROOT / 'src' / 'deadtest' / 'romidsym.asm',
     'romid': ROOT / 'src' / 'deadtest' / 'romid.asm',
     'romtext': ROOT / 'src' / 'deadtest' / 'romtext.txt',
 }
@@ -427,15 +430,11 @@ def crc32tab_asm():
     return '\n'.join(L) + '\n'
 
 
-def romid_asm(roms):
-    xl = xl_candidates(roms)
+def romidsym_asm(roms):
     socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
-    atari = {r: [c.rom.screen for c in socks[r] if c.rom.kind == 'atari'] for r in ('E0', 'F0')}
-    assert atari['E0'] == atari['F0'], 'WRONG SET lines: E0 and F0 list the Atari sets alike'
     L = [f'; {HEAD}',
-         "; The 8 Mbit's no-RAM ROM phase: p1 = CRC-8 polynomial $07, p2 = $1D",
-         "; (init 0, crc = table[crc EOR byte]), each region in the ROM's own",
-         '; byte order.',
+         "; The 8 Mbit's no-RAM ROM phase's symbols, equates only (no bytes: any",
+         '; bank may include it); its tables are in romid.asm.',
          '',
          "; Turn T's lines (romtext.txt R<T> L<r>, tools/mkdtext.py's DT_R<T>_L<r>):",
          "; a ROM turn's candidates k = 0, 1, ... (Atari first: PASS, else NOT",
@@ -448,9 +447,22 @@ def romid_asm(roms):
     L += ['', '; p1 of each region with no chip there (a floating bus: each byte its',
           "; address's high byte): NOT THERE"]
     L += [f'RFL_{r}\t= ${crc8(floating(r)):02X}' for r in REGIONS]
-    L += ['', "; the 400/800 sockets' candidate counts (r8_<socket>_<p> below)"]
+    L += ['', "; the 400/800 sockets' candidate counts (romid.asm's r8_<socket>_<p>)"]
     L += [f'R8_{r}_N\t= {len(cs)}' for r, cs in socks.items()]
-    L += ['', '; the CRC-8 tables: p1 (rid_t1), p2 (rid_t2)', 'rid_t1']
+    return '\n'.join(L) + '\n'
+
+
+def romid_asm(roms):
+    xl = xl_candidates(roms)
+    socks = {r: socket(roms, r) for r in ('D8', 'E0', 'F0')}
+    atari = {r: [c.rom.screen for c in socks[r] if c.rom.kind == 'atari'] for r in ('E0', 'F0')}
+    assert atari['E0'] == atari['F0'], 'WRONG SET lines: E0 and F0 list the Atari sets alike'
+    L = [f'; {HEAD}',
+         "; The 8 Mbit's no-RAM ROM phase's tables (its symbols: romidsym.asm):",
+         '; p1 = CRC-8 polynomial $07, p2 = $1D (init 0, crc = table[crc EOR',
+         "; byte]), each region in the ROM's own byte order.",
+         '',
+         '; the CRC-8 tables: p1 (rid_t1), p2 (rid_t2)', 'rid_t1']
     L += dtarows(T1)
     L.append('rid_t2')
     L += dtarows(T2)
@@ -464,7 +476,8 @@ def romid_asm(roms):
             vals = [crc8(region(c.rom, r), t) for c in xl]
             L.append(f'rx_{r}_{p}')
             L += dtarows([vals[y & 0x1F] if (y & 0x1F) < len(vals) else 0 for y in range(256)])
-    L += ['', "; 400/800: r8_<socket>_<p>: each candidate's CRC-8 of its chip, k = 0 first"]
+    L += ['', "; 400/800: r8_<socket>_<p>: each candidate's CRC-8 of its chip, k = 0 first",
+          '; (R8_<socket>_N of them: romidsym.asm)']
     for r, cs in socks.items():
         for p, t in ((1, T1), (2, T2)):
             L.append(f'r8_{r}_{p}')
@@ -476,7 +489,7 @@ def romid_asm(roms):
 def romtext(roms):
     L = [f'# {HEAD}',
          "# The 8 Mbit's no-RAM ROM phase: one line at a time in row 9. NAME R<T>",
-         "# (the turn), VARIANT L<r> (the line): src/deadtest/romid.asm numbers",
+         "# (the turn), VARIANT L<r> (the line): src/deadtest/romidsym.asm numbers",
          '# them (RT_<T>_*).']
     for t, lines, syms in turns(roms):
         L += [f'R{t} L{r:02d} {s}' for r, s in enumerate(lines)]
@@ -488,7 +501,8 @@ def romtext(roms):
 def generate(roms):
     """{path: text} of every file made from the list."""
     return {OUT['romtab']: romtab_asm(roms), OUT['romcrc8']: romcrc8_asm(roms),
-            OUT['crc32tab']: crc32tab_asm(), OUT['romid']: romid_asm(roms),
+            OUT['crc32tab']: crc32tab_asm(), OUT['romidsym']: romidsym_asm(roms),
+            OUT['romid']: romid_asm(roms),
             OUT['romtext']: romtext(roms)}
 
 

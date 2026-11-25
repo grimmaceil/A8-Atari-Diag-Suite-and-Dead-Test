@@ -38,6 +38,14 @@ while ANTIC's DMA is on.
   --romchip ADDR=FILE      400/800: the chip at D800, E000 or F000 comes from
                            another 10K OS image (a mixed set)
   (the --rom* faults apply to OS ROM bytes, after --nochip)
+The other chips' faults (the dead test's chip checks):
+  --gtiadead               GTIA's collision logic dead: P0PF-P3PF always read 0
+  --pokeydead              POKEY's polynomial counter stopped (RANDOM always
+                           reads $FF) and timer 1 dead (IRQST bit 0 never set);
+                           timers 3 and 4 (the dead test's clock) still count
+  --piadead                the PIA's direction registers dead: DDRA and DDRB
+                           (PACTL/PBCTL bit 2 = 0) read $FF whatever is
+                           written (the ports and control registers work)
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over (a jump to the OS's reset
 entry) or at the end, the dead: line gives its results as the PIA and the
@@ -106,6 +114,9 @@ class Atari:
         self.pfcoll = [0, 0, 0, 0]   # P0PF-P3PF (see the docstring)
         self.busnoise = False    # an idle bus reads back anything (a real 800)
         self.vtop = None         # --vcounttop: VCOUNT stops there (a bad ANTIC)
+        self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
+        self.pokeydead = False
+        self.piadead = False
         self.ramc000 = False     # --ramc000: a 400/800 with RAM at $C000-$CFFF
         self.slot = False        # --slot: --basic is a cartridge in the slot (XL/XE too)
         self.dmabus = False      # --dmabus: $A000-$BFFF's empty bus reads $00 with DMA on
@@ -204,7 +215,7 @@ class Atari:
             return [self[i] for i in range(*a.indices(0x10000))]
         if 0xD000 <= a < 0xD800:
             if 0xD004 <= a < 0xD008:     # P0PF-P3PF
-                return self.pfcoll[a - 0xD004]
+                return 0 if self.gtiadead else self.pfcoll[a - 0xD004]
             if 0xD000 <= a < 0xD004 or 0xD008 <= a < 0xD010:
                 return 0         # the other collision registers
             if a == 0xD01F:      # console keys, 0 = pressed
@@ -219,7 +230,7 @@ class Atari:
                     self.kbcode = max(last)[3]
                 return self.kbcode
             if a == 0xD20A:
-                return random.randrange(256)
+                return 0xFF if self.pokeydead else random.randrange(256)
             if a == 0xD40B:
                 v = (self.line % self.frame_lines) // 2
                 return v if self.vtop is None else min(v, self.vtop)
@@ -231,7 +242,7 @@ class Atari:
                 return 1         # not pressed
             if a == 0xD300:      # PORTA: sticks 1 and 2, 0 = pressed (--joy)
                 if not self.regs.get(0xD302, 0x3C) & 4:
-                    return self.ddra     # PACTL bit 2 = 0: the direction register
+                    return 0xFF if self.piadead else self.ddra   # PACTL bit 2 = 0: DDRA
                 v = 0xFF
                 for bit in self.active('JOY'):
                     v &= ~bit
@@ -243,7 +254,7 @@ class Atari:
                 return self.regs.get(a, 0x3C) & 0x3F   # IRQ flags, 6-7: none)
             if a == 0xD301:
                 if not self.regs.get(0xD303, 0x3C) & 4:
-                    return self.ddrb     # PBCTL bit 2 = 0: the direction register
+                    return 0xFF if self.piadead else self.ddrb   # PBCTL bit 2 = 0: DDRB
                 if not self.xl:
                     return 0xFF          # 400/800: joystick ports 3 and 4, nothing in
                 return self.regs.get(a, 0xFF)
@@ -260,7 +271,8 @@ class Atari:
                 if self.irqen & 0x80 and any(self.irqen_line <= e[0] <= ln
                                              for e in self.presses if e[2] == 'BREAK'):
                     v &= ~0x80
-                if self.irqen & 1 and self.stimer is not None and ln - self.stimer > 63:
+                if (self.irqen & 1 and self.stimer is not None and ln - self.stimer > 63
+                        and not self.pokeydead):
                     v &= ~1
                 if (self.irqen & 4 and self.stimer is not None
                         and ln - max(self.stimer, self.irqen_line) > self._t4lines()):
@@ -947,6 +959,10 @@ def main():
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
     ap.add_argument('--vcounttop', type=int, default=None,
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
+    ap.add_argument('--gtiadead', action='store_true', help="GTIA's collisions never report")
+    ap.add_argument('--pokeydead', action='store_true',
+                    help='RANDOM reads $FF, timer 1 never runs out')
+    ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
     ap.add_argument('--ramc000', action='store_true',
                     help='400/800: RAM at $C000-$CFFF (a 64K upgrade)')
     ap.add_argument('--hole', action='append', default=[],
@@ -1052,6 +1068,7 @@ def main():
     hw = Atari(a.ram, stuck, a.mirror, a.xl or a.xe, a.pal, keys, a.xe, xstuck)
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
+    hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
     hw.ramc000 = a.ramc000
     if a.ramc000:                    # its power-on contents: anything
         hw.ram[0xC000:0xD000] = bytes((i * 7 + 3) & 0xFF for i in range(0x1000))
