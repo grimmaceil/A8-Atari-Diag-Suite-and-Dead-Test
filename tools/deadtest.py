@@ -374,25 +374,65 @@ CHECKS = {
                    said(line('OS $F000', 'REV B NTSC', 'WRONG SET'), ['f', 'wrong_set'])]),
 
     # the 400/800's ROM board (sim.py's --sockets, the service manual's Fig
-    # 4-10): every socket gets A11 on pin 18 and A12 on pin 21, and each
-    # chip's mask decides what they mean. Each chip in its own socket
-    # (board-home) reads as ever. Mike's 800 (the FP and $E000 chips
-    # swapped): no chip answers at $D800-$DFFF nor at $E000-$EFFF (the
-    # empty read: --emptyread), the $F000 chip alone at $F000-$F7FF, and
-    # the $F000 and FP chips both at $F800-$FFFF (a fight: --fight).
+    # 4-10, corrected by Mike's 800): every socket gets A11 on pin 18 and
+    # A12 on pin 21, and each chip's mask decides what they mean; the math
+    # socket (D) is selected at $C000-$DFFF, the OS sockets at $E000-$FFFF.
+    # Each chip in its own socket (board-home, the simulator's default
+    # reads) is as ever: $C000-$CFFF reads the address, a 400/800.
     'board-home': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=FP,E=E,F=F'],
                    [(10, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                     (10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
                     (10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
                     (45, '!OS $C000')]),
+    # Mike's 800, the math and $E000 chips swapped (D=E, E=FP): the $E000
+    # chip answers at $C000-$CFFF, so MACHINE (page $C0 not a floating
+    # bus's) takes this 800 for an XL/XE and runs the XL/XE turns: an OS
+    # $C000 line, and the chip there (stable, no 16K image's) UNKNOWN. No
+    # chip answers at $D800-$DFFF nor at $E000-$EFFF, the $F000 chip is
+    # alone at $F000-$F7FF and fights the math chip at $F800-$FFFF.
+    # board-mike-real: as a real 800 reads an empty socket and a fight
+    # (every bit varying: --emptyread noise --fight flaky), the four lines
+    # UNKNOWN, UNSTABLE, UNSTABLE, UNSTABLE. (Mike's dead test showed
+    # UNKNOWN, UNSTABLE, UNSTABLE; whether it had a $C000 line isn't known.
+    # The simulator's part: a byte random per read. A real bus may vary
+    # less, but UNSTABLE needs only one byte read differently twice.)
+    'board-mike-real': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
+                                                '--emptyread', 'noise', '--fight', 'flaky'],
+                        [(5, 45, line('OS $C000', 'UNKNOWN')),
+                         (5, 45, line('OS $D800', 'UNSTABLE')),
+                         (5, 45, line('OS $E000', 'UNSTABLE')),
+                         (5, 45, line('OS $F000', 'UNSTABLE')),
+                         never(r'OS \$.... .*(PASS|NOT THERE)')]),
+    # the same board with the simulator's default reads (no real 800 reads
+    # so): an empty read the address, NOT THERE; the fight the AND of the
+    # two chips' bytes, stable and no chip's, UNKNOWN (board-mike), or with
+    # its bits flaky UNSTABLE (board-mike-flaky)
     'board-mike': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
                                            '--emptyread', 'addr'],
-                   [(10, 45, line('OS $D800', 'NOT THERE')),
-                    (10, 45, line('OS $E000', 'NOT THERE')),
-                    never(r'OS \$F000 .*PASS')]),
+                   [(5, 45, line('OS $C000', 'UNKNOWN')),
+                    (5, 45, line('OS $D800', 'NOT THERE')),
+                    (5, 45, line('OS $E000', 'NOT THERE')),
+                    (5, 45, line('OS $F000', 'UNKNOWN')),
+                    never(r'OS \$.... .*PASS')]),
     'board-mike-flaky': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
                                                  '--emptyread', 'addr', '--fight', 'flaky'],
-                         [(10, 45, line('OS $F000', 'UNSTABLE'))]),
+                         [(5, 45, line('OS $C000', 'UNKNOWN')),
+                          (5, 45, line('OS $F000', 'UNSTABLE'))]),
+    # every chip at home on a 400/800 whose empty reads vary (--emptyread
+    # noise; Mike's 800 read $C000-$CFFF so in the ROM map): page $C0 is no
+    # floating bus's to MACHINE either, so this dead test takes a good 800
+    # with no RAM for an XL/XE too: OS $C000 UNSTABLE, and each good chip
+    # UNKNOWN (no 16K image's). Simulator-only so far: the dead test with
+    # no RAM on a real 800 with its chips at home hasn't been read. The
+    # tree design (docs/superpowers/specs/2026-11-26-deadtest-tree-design.md)
+    # replaces this machine test; this check pins what today's does.
+    'board-home-real': ('diag-cart-8mbit.car', ['--ram', '0', '--emptyread', 'noise',
+                                                '--fight', 'flaky'],
+                        [(5, 45, line('OS $C000', 'UNSTABLE')),
+                         (5, 45, line('OS $D800', 'UNKNOWN')),
+                         (5, 45, line('OS $E000', 'UNKNOWN')),
+                         (5, 45, line('OS $F000', 'UNKNOWN')),
+                         never(r'OS \$.... .*PASS')]),
 
     # the XL/XE's OS ROM, one 16K chip (MACHINE: ROM at $C000), a turn per
     # region (XC0, XD8, XE0, XF0) before the other chips': $C000's two

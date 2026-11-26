@@ -1150,33 +1150,72 @@ the picture stays still. Then it shows a line for each run of pages with
 the same result. A normal 800:
 
 ```
-$C000-$CFFF  THE ADDRESS
+$C000-$CFFF  BITS VARY 0-7
 $D800-$DFFF  D800 CHIP REV A/B, ANY
 $E000-$EFFF  E000 CHIP REV B NTSC
 $F000-$FFFF  F000 CHIP REV B NTSC
 ```
 
+The first line is not a fault. A 400/800 has no ROM at $C000-$CFFF, and
+where no chip answers, its data bus floats: each read gives something
+else.
+
 | Result | Means |
 |---|---|
 | a chip | the pages are a known ROM's, in order. A 400/800 chip is named by its own socket and set (`E000 CHIP REV B NTSC`: the $E000 chip of OS rev B NTSC), an XL/XE OS by its name (`REV 2`). `+$300` after it: the line starts that far into the chip. Two pages at least: one page alone could match by chance |
-| `THE ADDRESS` | every byte reads its page's own address (the high byte): nothing answers there, and the bus keeps what was last on it |
-| `ALL $FF` | every byte reads the same value ($FF here) |
-| `BITS VARY 0-7` | the 8 reads differ, in these bits (`2 5`: bits 2 and 5). A bit seen to vary once stays in the list |
-| `UNKNOWN` | the same every time, but none of the above: a damaged chip, a chip that isn't in the list, or two chips answering at once |
+| `BITS VARY 0-7` | the 8 reads differ, in these bits (`2 5`: bits 2 and 5). A bit seen to vary once stays in the list. On a 400/800, all eight bits (`0-7`) is what an empty socket reads, and what two chips answering at once read. So it is normal at $C000-$CFFF. Anywhere else it points at no chip there, or two |
+| `ALL $FF` | every byte reads the same value ($FF here). On an XL, $FF is what reads where no chip answers |
+| `THE ADDRESS` | every byte reads its page's own address (the high byte): the bus keeps what was last on it. The real 800 never read this |
+| `UNKNOWN` | the same every time, but none of the above: a damaged chip, or a chip that isn't in the list |
 
 Row 1 counts the passes (one every 4 seconds or so); the lines are drawn
 again after each. More lines than the screen holds go on a second screen
 (`SCREEN 1 OF 2`): SELECT shows the next. No other key does anything. It
 runs until you switch off.
 
-On a 400/800 each OS chip decides by itself which addresses it answers,
-so a chip in the wrong socket may answer somewhere else, or nowhere. With
-the math chip ($D800) and the $E000 chip swapped, for example, nothing
-answers at $D800-$EFFF, and the math chip and the $F000 chip both answer
-at $F800-$FFFF. What a real 400/800 reads where nothing answers isn't
-known yet: its data bus floats there (an XL/XE's has pull-ups, and reads
-$FF), so it may read the address, or change from read to read. The ROM
-map is how we find out.
+On a 400/800 each OS chip decides by itself which addresses it answers.
+Each socket is switched on for a range of addresses: the math socket for
+$C000-$DFFF, the two OS sockets for $E000-$FFFF. So a chip in the wrong
+socket may answer somewhere else, or nowhere:
+
+| Chip | In the math socket | In an OS socket |
+|---|---|---|
+| math ($D800) | $D800-$DFFF | $F800-$FFFF |
+| $E000 | $C000-$CFFF | $E000-$EFFF |
+| $F000 | $D800-$DFFF (its upper half) | $F000-$FFFF |
+
+A chip named at an address that isn't its own is a good chip in the
+wrong socket. This is a real 800 with the math chip and the $E000 chip
+swapped:
+
+```
+$C000-$CFFF  E000 CHIP REV B NTSC
+$D800-$EFFF  BITS VARY 0-7
+$F000-$F7FF  F000 CHIP REV B NTSC
+$F800-$FFFF  BITS VARY 0-7
+```
+
+The $E000 chip is good, and it sits in the math socket. No chip answers
+at $D800-$EFFF. At $F800-$FFFF two chips answer at once: the math chip
+and the $F000 chip.
+
+The same 800 with the $E000 chip back in its own socket and the math
+socket empty:
+
+```
+$C000-$CFFF  BITS VARY 0-7
+$D800-$DFFF  BITS VARY 0-7
+$E000-$EFFF  E000 CHIP REV B NTSC
+$F000-$FFFF  F000 CHIP REV B NTSC
+```
+
+Both OS chips read right. Only the math chip is missing.
+
+Where no chip answers, a 400/800's data bus floats, and so does an XE's.
+An XL's has pull-ups, and reads $FF (the emulator Altirra's help says
+so). On the real 800 an empty socket and two chips at once read the same:
+`BITS VARY 0-7`. The map can't tell them apart, but the lines around them
+can: a chip that is named somewhere is not missing.
 
 ## Other ways to run it
 

@@ -890,44 +890,68 @@ GTIA's collisions, and logs each bank switch (`cartridge:`).
 
 **The 400/800's ROM board** (the service manual's Fig 4-10; not with
 `--xl` or `--xe`, which keep their one 16K chip). Every socket gets
-A0-A10, A11 on pin 18 and A12 on pin 21; pin 20 is S6 ($D000-$DFFF) on
-socket D and S7 ($E000-$FFFF) on sockets E and F. Each Atari mask ROM
+A0-A10, A11 on pin 18 and A12 on pin 21; pin 20 is S6 ($C000-$DFFF) on
+socket D and S7 ($E000-$FFFF) on sockets E and F. (S6 was first taken as
+$D000-$DFFF. Mike's 800 read the $E000 chip at $C000-$CFFF from socket D,
+which only $C000-$DFFF explains.) Each Atari mask ROM
 decides in its mask what pins 18 and 21 mean: the math chip (FP,
 C012399) answers with both high (its 2K at a & $7FF), the $E000 chip (E,
 C012499) with pin 21 low (A11 on pin 18; its 4K at a & $FFF), the $F000
-chip (F, C014599) with pin 21 high (its 4K at a & $FFF). `board()` makes
-from the sockets, for each 2K of $D800-$FFFF, the chips that answer
-there; $D000-$D7FF stays the I/O chips'. The options:
+chip (F, C014599) with pin 21 high (its 4K at a & $FFF). So in socket D
+the FP answers at $D800-$DFFF, the E chip at $C000-$CFFF, and the F chip
+at $D800-$DFFF with its upper 2K. `board()` makes from the sockets, for
+each 2K of $C000-$CFFF and $D800-$FFFF, the chips that answer there;
+$D000-$D7FF stays the I/O chips' (the F chip in socket D would answer
+there too: not modelled). With each chip at home no chip answers at
+$C000-$CFFF: an empty read. The options:
 
 - `--sockets D=C,E=C,F=C`: which chip sits in which socket, C being `FP`,
   `E`, `F` or `-` (none); a socket not named holds its own chip, and the
   default, each in its own, reads exactly as the OS image. Mike's 800
   with the math and $E000 chips swapped is `--sockets D=E,E=FP,F=F`:
-  nothing answers at $D800-$EFFF, the F chip alone at $F000-$F7FF, the F
-  and FP chips both at $F800-$FFFF.
+  the E chip at $C000-$CFFF, nothing answers at $D800-$EFFF, the F chip
+  alone at $F000-$F7FF, the F and FP chips both at $F800-$FFFF.
 - `--fight and|flaky`: two chips answering at once read as the AND of
   their bytes (`and`, the default), or the AND with each bit they differ
   in random per read (`flaky`).
 - `--emptyread addr|ff|noise`: a selected socket where no chip answers
-  (and `--nochip`'s range) reads the address high byte (`addr`, the
-  floating bus, the default), $FF, or a random byte each read (`noise`).
-  The emulator Altirra's notes say a real 400/800's bus floats there
-  (reads vary) while an XL/XE's pull-ups give $FF; which a real 800
-  gives is what the ROM map is for.
+  (and `--nochip`'s range, and $C000-$CFFF) reads the address high byte
+  (`addr`, the default), $FF, or a random byte each read (`noise`).
+
+A real 800 is `--emptyread noise --fight flaky`: Mike's 800 read an empty
+socket and two chips at once the same in the ROM map, `BITS VARY 0-7`.
+The emulator Altirra's help agrees: a 400/800's and an XE's data bus
+floats, an XL's has pull-ups and reads $FF. The defaults stay `addr` and
+`and`, which the dead test's older checks were written with. The ROM
+map's checks of a real machine (`map-800`, `map-mike-0` to `map-mike-3`:
+Mike's four readings) pass the two options. With them the dead test's
+machine test reads no floating bus at $C000 and takes a 400/800 with no
+RAM for an XL/XE (`board-mike-real`, `board-home-real`); the dead-test
+tree design replaces that test.
 
 `--romalias` acts on the address before the board; `--swapchips` swaps
 the E and F chips' bytes (data only) wherever they sit; `--romchip`,
 `--rompoke` and the other `--rom*` faults go with each chip's bytes, at
 its image's addresses. `deadtest.py`'s `board-*` checks run the dead test
-on it (`board-home` the same lines as `rid8-bntsc`; `board-mike` `NOT
-THERE` at $D800 and $E000, never a $F000 PASS; `board-mike-flaky`
-`UNSTABLE`).
+on it. `board-home` gives the same lines as `rid8-bntsc`. On Mike's
+swapped board the $E000 chip at $C000-$CFFF makes the machine test take
+the 800 for an XL/XE, so there is an `OS $C000` line, `UNKNOWN`:
+`board-mike-real` (noise and flaky, as a real 800 reads) then shows
+`UNSTABLE` at $D800, $E000 and $F000; `board-mike` (the defaults) `NOT
+THERE` at $D800 and $E000 and `UNKNOWN` at $F000; `board-mike-flaky`
+`UNSTABLE` at $F000. `board-home-real` is a good 800 whose empty reads
+vary: `OS $C000   UNSTABLE` and every chip `UNKNOWN` (simulator-only so
+far; the tree design's machine test is to mend it).
 
 `tools/rommaptest.py` runs the ROM map's checks (carttest's `run`, a look
 every 0.37 s: the map's reads turn the screen off below its last row, a
 third of each frame, and a step of no whole number of frames keeps the
-looks from all landing there): a normal 800 (NTSC and PAL), an XL/XE, Mike's 800
-(`--emptyread addr`, `noise`, `--fight flaky`), an empty socket reading
+looks from all landing there): a normal 800 (NTSC and PAL), an XL/XE,
+Mike's 800 as he read it in four steps (`map-mike-0` to `map-mike-3`,
+with `--emptyread noise --fight flaky`; the $E000 chip named at
+$C000-$CFFF) and with the simulator's other reads (`map-mike-addr`,
+`-flaky`, `-noise`), the $F000 chip in the math socket (`map-f-in-d`,
+from the model only), an empty socket reading
 $FF on 8K of RAM, a changed byte and an address line (a chip's line
 broken where its offsets break), more lines than a screen (SELECT), and
 no RAM. The 8 Mbit image: `map-8mbit-layout` checks every bank is the

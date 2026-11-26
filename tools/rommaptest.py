@@ -29,8 +29,25 @@ import carttest   # noqa: E402
 IMG = 'diag-rommap.car'
 OLD42 = 'scratch/rommap-old42.car'
 T = 12                  # s: two passes and more
-MIKE = ['--sockets', 'D=E,E=FP,F=F', '--emptyread', 'addr']    # Mike's 800: the FP and
-                                                                # $E000 chips swapped
+# a real 400/800 (as Mike's 800 reads, 2026-11-26): no chip answering and
+# two chips at once both read data that varies in every bit. sim.py's own
+# defaults (--emptyread addr, --fight and) are the dead test's checks'.
+REAL = ['--emptyread', 'noise', '--fight', 'flaky']
+# Mike's 800 with one RAM board, as he read it with this cartridge, step by
+# step: the chip in the math socket (D) and in the two OS sockets (E, F)
+STEP0 = ['--ram', '0x4000', '--sockets', 'D=E,E=FP,F=F']   # the math and $E000 chips swapped
+STEP1 = ['--ram', '0x4000', '--sockets', 'D=E,E=-,F=F']    # the math chip out
+STEP2 = ['--ram', '0x4000', '--sockets', 'D=-,E=E,F=F']    # the $E000 chip home, D empty
+STEP3 = ['--ram', '0x4000', '--sockets', 'D=FP,E=E,F=F']   # all home
+
+
+def ln(pages, result):
+    """A map line, whole: from the row's start to its end (no '+$300' nor
+    anything else after it)."""
+    return f'|{pages}  {result}\n'
+
+
+E_CHIP, F_CHIP, VARY = 'E000 CHIP REV B NTSC', 'F000 CHIP REV B NTSC', 'BITS VARY 0-7'
 # 20 pages ($E000-$F3FF) each all one value, 1 to 20: 23 runs, more than a
 # screen's 16 rows
 FILLS = [x for n in range(20)
@@ -38,13 +55,20 @@ FILLS = [x for n in range(20)
 
 CHECKS = {
     # a normal 400/800 (48K): each chip in its own socket, named by its
-    # socket and set; nothing at $C000-$CFFF (a floating bus: the address)
-    'map-800': (IMG, ['--ram', '0xC000'],
-                [(T, '$C000-$CFFF  THE ADDRESS'),
-                 (T, '$D800-$DFFF  D800 CHIP REV A/B, ANY'),
-                 (T, '$E000-$EFFF  E000 CHIP REV B NTSC'),
-                 (T, '$F000-$FFFF  F000 CHIP REV B NTSC'),
+    # socket and set. The math socket is selected at $C000-$DFFF and its
+    # chip answers only at $D800-$DFFF: $C000-$CFFF reads as an empty
+    # socket does, on a real 400/800 every bit varying
+    'map-800': (IMG, ['--ram', '0xC000', *REAL],
+                [(T, ln('$C000-$CFFF', VARY)),
+                 (T, ln('$D800-$DFFF', 'D800 CHIP REV A/B, ANY')),
+                 (T, ln('$E000-$EFFF', E_CHIP)),
+                 (T, ln('$F000-$FFFF', F_CHIP)),
                  (T, 'PASS 2')]),
+    # the same with the simulator's defaults (no real machine: an empty
+    # read gives the address's high byte)
+    'map-800-addr': (IMG, ['--ram', '0xC000'],
+                     [(T, ln('$C000-$CFFF', 'THE ADDRESS')),
+                      (T, ln('$D800-$DFFF', 'D800 CHIP REV A/B, ANY'))]),
     # the same on PAL (more reads a frame: the vertical blank is longer)
     'map-pal': (IMG, ['--ram', '0xC000', '--pal'],
                 [(T, '$D800-$DFFF  D800 CHIP REV A/B, ANY'),
@@ -54,22 +78,51 @@ CHECKS = {
     # screen name; the $D800 run starts $1800 into it
     'map-xl': (IMG, ['--xl'],
                [(T, '$C000-$CFFF  REV 2'), (T, '$D800-$FFFF  REV 2 +$1800')]),
-    # Mike's 800 with one RAM board: no chip answers at $D800-$EFFF (the E
-    # chip in socket D, the FP chip in socket E: their selects never
-    # match), the F chip alone at $F000-$F7FF, the F and FP chips both at
-    # $F800-$FFFF: the AND of their bytes, neither chip
-    'map-mike': (IMG, ['--ram', '0x4000', *MIKE],
-                 [(T, '$C000-$CFFF  THE ADDRESS'), (T, '$D800-$EFFF  THE ADDRESS'),
-                  (T, '$F000-$F7FF  F000 CHIP REV B NTSC'), (T, '$F800-$FFFF  UNKNOWN'),
-                  (T, '!$F000-$FFFF'), (T, '!$F800-$FFFF  F000')]),
-    # the fight with bits that differ random per read
-    'map-mike-flaky': (IMG, ['--ram', '0x4000', *MIKE, '--fight', 'flaky'],
-                       [(T, '$F000-$F7FF  F000 CHIP REV B NTSC'),
-                        (T, '$F800-$FFFF  BITS VARY 0-7')]),
-    # Mike's 800 where no chip answering reads a random byte each time: the
-    # bits that vary, every one
-    'map-mike-noise': (IMG, ['--ram', '0x4000', '--sockets', 'D=E,E=FP,F=F', '--emptyread', 'noise'],
-                       [(T, '$C000-$CFFF  THE ADDRESS'), (T, '$D800-$EFFF  BITS VARY 0-7')]),
+    # Mike's 800, step 0 (the math and $E000 chips swapped). The math
+    # socket's select covers $C000-$DFFF: the $E000 chip in it answers where
+    # A12 is low, $C000-$CFFF, a chip named away from its home address.
+    # Nothing answers at $D800-$EFFF (the $E000 chip not with A12 high, the
+    # math chip in socket E only with A11 and A12 high); the $F000 chip is
+    # alone at $F000-$F7FF and fights the math chip at $F800-$FFFF
+    'map-mike-0': (IMG, [*STEP0, *REAL],
+                   [(T, ln('$C000-$CFFF', E_CHIP)), (T, ln('$D800-$EFFF', VARY)),
+                    (T, ln('$F000-$F7FF', F_CHIP)), (T, ln('$F800-$FFFF', VARY)),
+                    (T, '!$F000-$FFFF'), (T, '!THE ADDRESS'), (T, '!UNKNOWN')]),
+    # step 1 (the math chip out, socket E empty): the same below $F000 (he
+    # reported those two lines); the $F000 chip now alone in all its 4K
+    'map-mike-1': (IMG, [*STEP1, *REAL],
+                   [(T, ln('$C000-$CFFF', E_CHIP)), (T, ln('$D800-$EFFF', VARY)),
+                    (T, ln('$F000-$FFFF', F_CHIP)), (T, '!$F800-$FFFF')]),
+    # step 2 (the $E000 chip home, the math socket empty): both of the math
+    # socket's ranges vary, the OS chips read right
+    'map-mike-2': (IMG, [*STEP2, *REAL],
+                   [(T, ln('$C000-$CFFF', VARY)), (T, ln('$D800-$DFFF', VARY)),
+                    (T, ln('$E000-$EFFF', E_CHIP)), (T, ln('$F000-$FFFF', F_CHIP))]),
+    # step 3 (all home): a normal 800 with one RAM board
+    'map-mike-3': (IMG, [*STEP3, *REAL],
+                   [(T, ln('$C000-$CFFF', VARY)),
+                    (T, ln('$D800-$DFFF', 'D800 CHIP REV A/B, ANY')),
+                    (T, ln('$E000-$EFFF', E_CHIP)), (T, ln('$F000-$FFFF', F_CHIP))]),
+    # the simulator's other reads on the step-0 board (no real 800 reads so):
+    # the default (an empty read the address, a fight the AND of the two
+    # bytes: neither chip, UNKNOWN), the fight alone flaky, the empty read
+    # alone noise. The $E000 chip at $C000-$CFFF is named in all three
+    'map-mike-addr': (IMG, STEP0,
+                      [(T, ln('$C000-$CFFF', E_CHIP)), (T, ln('$D800-$EFFF', 'THE ADDRESS')),
+                       (T, ln('$F000-$F7FF', F_CHIP)), (T, ln('$F800-$FFFF', 'UNKNOWN')),
+                       (T, '!$F000-$FFFF')]),
+    'map-mike-flaky': (IMG, [*STEP0, '--fight', 'flaky'],
+                       [(T, ln('$C000-$CFFF', E_CHIP)), (T, ln('$D800-$EFFF', 'THE ADDRESS')),
+                        (T, ln('$F000-$F7FF', F_CHIP)), (T, ln('$F800-$FFFF', VARY))]),
+    'map-mike-noise': (IMG, [*STEP0, '--emptyread', 'noise'],
+                       [(T, ln('$C000-$CFFF', E_CHIP)), (T, ln('$D800-$EFFF', VARY)),
+                        (T, ln('$F800-$FFFF', 'UNKNOWN'))]),
+    # the $F000 chip in the math socket (from the model, not read on a real
+    # 800): it answers where A12 is high, $D800-$DFFF with its upper 2K
+    # ($D000-$D7FF stays the I/O chips'), and nowhere in $C000-$CFFF
+    'map-f-in-d': (IMG, ['--ram', '0x4000', '--sockets', 'D=F,F=-', *REAL],
+                   [(T, ln('$C000-$CFFF', VARY)), (T, ln('$D800-$DFFF', F_CHIP + ' +$800')),
+                    (T, ln('$E000-$EFFF', E_CHIP)), (T, ln('$F000-$FFFF', VARY))]),
     # an empty socket whose reads give $FF; 8K of RAM is enough
     'map-ff': (IMG, ['--ram', '0x2000', '--sockets', 'E=-', '--emptyread', 'ff'],
                [(T, '$E000-$EFFF  ALL $FF'), (T, '$F000-$FFFF  F000 CHIP REV B NTSC')]),

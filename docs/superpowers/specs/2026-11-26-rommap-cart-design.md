@@ -79,6 +79,39 @@ Checks:
 - **The current dead test:** on the same model, it gives lines that agree
   with what Mike saw, for at least one choice of empty-read model.
 
+## As found on Mike's 800
+
+Mike ran the cartridge on his real 800 (one RAM board; math chip
+C012399B, $E000 chip C012499B-01, $F000 chip C014599B). Its readings
+bind over the model above and over the checks listed there.
+
+| Step | Math socket | OS sockets | The map |
+|---|---|---|---|
+| 0 | $E000 chip | math chip, $F000 chip | `$C000-$CFFF  E000 CHIP REV B NTSC`, `$D800-$EFFF  BITS VARY 0-7`, `$F000-$F7FF  F000 CHIP REV B NTSC`, `$F800-$FFFF  BITS VARY 0-7` |
+| 1 | $E000 chip | empty, $F000 chip | `$C000-$CFFF  E000 CHIP REV B NTSC`, `$D800-$EFFF  BITS VARY 0-7` ($F000-$FFFF not reported) |
+| 2 | empty | $E000 chip, $F000 chip | `$C000-$CFFF  BITS VARY 0-7`, `$D800-$DFFF  BITS VARY 0-7`, `$E000-$EFFF  E000 CHIP REV B NTSC`, `$F000-$FFFF  F000 CHIP REV B NTSC` |
+| 3 | math chip | $E000 chip, $F000 chip | `$C000-$CFFF  BITS VARY 0-7`, `$D800-$DFFF  D800 CHIP REV A/B, ANY`, `$E000-$EFFF  E000 CHIP REV B NTSC`, `$F000-$FFFF  F000 CHIP REV B NTSC` |
+
+What they prove:
+
+- **The math socket's select (S6) covers $C000-$DFFF,** not $D000-$DFFF
+  as first taken from Fig 4-10. The $E000 chip answers where A12 is low,
+  so from the math socket it shows at $C000-$CFFF. In that socket the
+  math chip answers at $D800-$DFFF. The $F000 chip would answer at
+  $D800-$DFFF with its upper 2K, and at $D000-$D7FF on top of the I/O
+  chips (not read on the 800, not modelled).
+- **An empty socket and two chips at once read the same on a real 800:**
+  data that varies in every bit (`BITS VARY 0-7`), not the address and
+  not a steady AND. The emulator Altirra's help agrees: a 400/800's and
+  an XE's data bus floats; an XL's has pull-ups and reads $FF.
+- **A normal 800 reads `BITS VARY 0-7` at $C000-$CFFF:** the math socket
+  is selected there and its chip doesn't answer.
+
+The simulator follows: `board()` selects socket D at $C000-$DFFF. Its
+defaults stay `--emptyread addr --fight and` (the dead test's older
+checks); a real 800 is `--emptyread noise --fight flaky`, which
+`rommaptest.py`'s `map-800` and `map-mike-0` to `map-mike-3` pass.
+
 ## Builds
 
 - A standard 8K cartridge (`diag-rommap.car`, and raw `.rom`).

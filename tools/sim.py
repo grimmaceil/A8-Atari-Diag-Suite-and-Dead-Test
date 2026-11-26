@@ -45,19 +45,25 @@ The 400/800's ROM board (the service manual's Fig 4-10; not with --xl):
                            a socket not named holds its own chip, and the
                            default, each in its own, reads as the OS image.
                            Every socket gets A0-A10, A11 on pin 18 and A12 on
-                           pin 21; pin 20 is S6 ($D000-$DFFF) on socket D, S7
+                           pin 21; pin 20 is S6 ($C000-$DFFF, as Mike's 800
+                           reads: not $D000-$DFFF) on socket D, S7
                            ($E000-$FFFF) on sockets E and F. FP answers with
                            pins 18 and 21 high (its 2K at a & $7FF), E with
                            pin 21 low (A11 on pin 18; its 4K at a & $FFF), F
-                           with pin 21 high (its 4K at a & $FFF). ($D000-$D7FF
-                           stays the I/O chips': a ROM there isn't modelled.)
+                           with pin 21 high (its 4K at a & $FFF). So in
+                           socket D: FP at $D800-$DFFF, E at $C000-$CFFF, F
+                           at $D800-$DFFF (its upper 2K), and where none
+                           answers, $C000-$CFFF with FP at home too, an
+                           empty read. ($D000-$D7FF stays the I/O chips': a
+                           ROM there, F in socket D, isn't modelled.)
   --fight and|flaky        two chips answering at once read as the AND of
                            their bytes (and), or the AND with each bit they
                            differ in random per read (flaky)
   --emptyread addr|ff|noise  a selected socket where no chip answers (and
-                           --nochip's range) reads the address high byte (addr:
-                           a floating bus, the default), $FF, or a random byte
-                           per read (noise)
+                           --nochip's range) reads the address high byte (addr,
+                           the default), $FF, or a random byte per read (noise)
+  (a real 800 reads varying data in every bit for both, an empty read and a
+  fight: --emptyread noise --fight flaky. The defaults stay addr and and.)
   (--romalias acts on the address before the board; --swapchips swaps the E
   and F chips' bytes, data only, wherever they sit; --romchip, --rompoke and
   the other --rom* faults go with each chip's bytes, at its image's addresses)
@@ -96,11 +102,13 @@ HOME = {'D': 'FP', 'E': 'E', 'F': 'F'}      # each chip in its own socket
 
 def board(sockets):
     """{socket: chip or '-'} as {a >> 11: [(home, mask), ...]} for
-    $D800-$FFFF: the chips that answer in each 2K. S6 selects socket D
-    ($D000-$DFFF; its $D000-$D7FF is the I/O chips'), S7 sockets E and F."""
+    $C000-$CFFF and $D800-$FFFF: the chips that answer in each 2K. S6
+    selects socket D ($C000-$DFFF, as Mike's 800 reads with the E chip in
+    it; its $D000-$D7FF is the I/O chips', not in the table), S7 sockets E
+    and F."""
     return {k: [CHIPS[c][:2] for s, c in sockets.items()
-                if c != '-' and (s == 'D') == (k == 0xD800 >> 11) and k & 3 in CHIPS[c][2]]
-            for k in range(0xD800 >> 11, 0x10000 >> 11)}
+                if c != '-' and (s == 'D') == (k < 0xE000 >> 11) and k & 3 in CHIPS[c][2]]
+            for k in range(0xC000 >> 11, 0x10000 >> 11) if k != 0xD000 >> 11}
 
 
 class Atari:
@@ -240,12 +248,12 @@ class Atari:
         for lo, hi, m in self.romalias:
             if lo <= a < hi:
                 a &= ~m
-        if self.xl or a < 0xD800:    # XL/XE: one chip (and an alias below $D800)
+        if self.xl or a < 0xD800 <= bus:   # XL/XE: one chip (and an alias below $D800)
             if self.swapchips and a >= 0xE000:
                 a ^= 0x1000
             return self.chip_byte(a)
         vals = []
-        for home, mask in self.board[a >> 11]:
+        for home, mask in self.board.get(a >> 11, ()):
             if self.swapchips and home >= 0xE000:
                 home ^= 0x1000
             vals.append(self.chip_byte(home | a & mask))
@@ -371,9 +379,11 @@ class Atari:
                 return self.rom_byte(a)
             if self.ramc000 and a < 0xD000:
                 return self.ram[a]   # --ramc000: an upgrade's RAM there
+            if self.board[a >> 11]:
+                return self.rom_byte(a)   # a chip in socket D that answers there
             if self.busnoise:
                 return random.randrange(256)
-            return a >> 8        # 400/800: nothing at $C000-$CFFF
+            return self.empty(a)   # 400/800: socket D selected, no chip answering
         pb = self.regs.get(0xD301, 0xFF)
         if (self.xl and self.osrom is not None and len(self.osrom) == 0x4000
                 and 0x5000 <= a < 0x5800 and pb & 0x81 == 0x01):
@@ -1033,8 +1043,8 @@ def main():
                     help='400/800: two chips answering at once: the AND of their bytes, '
                     'or with the bits they differ in random per read')
     ap.add_argument('--emptyread', choices=('addr', 'ff', 'noise'), default='addr',
-                    help='400/800: no chip answering reads the address high byte, $FF '
-                    'or a random byte')
+                    help='400/800: no chip answering ($C000-$CFFF too) reads the address '
+                    'high byte, $FF or a random byte')
     ap.add_argument('--carpoke', default='',
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
     ap.add_argument('--vcounttop', type=int, default=None,
