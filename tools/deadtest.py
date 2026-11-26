@@ -284,11 +284,14 @@ CHECKS = {
                     [(10, 45, line('OS $F000', 'RAMROD XL', 'NOT ATARI'))]),
     'ridx-other': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@0E5F9DC5'],
                    [(10, 45, line('OS $C000', 'UNKNOWN'))]),
-    # (81FF9D49, the 32-in-1's Omnimon XL: RAMROD XL's $D800-$FFFF, another
-    # $C000; 527E72BE, its Omnimon XL Reverse BASIC: RAMROD XL's
-    # $C000-$EFFF, another $F000: UNKNOWN on every region, never RAMROD XL)
+    # (ridx-variant: 81FF9D49, the 32-in-1's Omnimon XL, has RAMROD XL's
+    # (and OMNIMON XL's) $D800-$FFFF and another $C000: UNKNOWN on every
+    # region, never RAMROD XL nor OMNIMON XL on any line. ridx-c0same:
+    # 527E72BE, its Omnimon XL Reverse BASIC, has RAMROD XL's $C000-$EFFF
+    # and another $F000: UNKNOWN on $C000 and $F000, never RAMROD XL.)
     'ridx-variant': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@81FF9D49'],
-                     [(45, '!' + line('OS $C000', 'RAMROD XL', 'NOT ATARI'))]),
+                     [(10, 45, line(f'OS ${r}', 'UNKNOWN')) for r in ('C000', 'D800', 'E000', 'F000')]
+                     + [(45, '!RAMROD XL'), (45, '!OMNIMON XL')]),
     'ridx-c0same': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@527E72BE'],
                     [(10, 45, line('OS $C000', 'UNKNOWN')), (10, 45, line('OS $F000', 'UNKNOWN')),
                      (45, '!RAMROD XL')]),
