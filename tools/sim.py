@@ -24,7 +24,8 @@ Cartridges and the empty bus:
                            while it is off
   --hole LO-HI             no RAM there (a pulled board): reads float, writes
                            are lost; more than one --hole may be given
-  --nochip D800|E000       a 400/800 OS chip pulled: its range floats
+  --nochip D800|E000       a 400/800 OS chip pulled: its range reads as an
+                           empty socket (--emptyread: a floating bus)
 GTIA's collisions are an approximation (the dead test's GTIA check): every
 collision register reads 0 after a HITCLR write; a player's playfield
 collisions (P0PF-P3PF) read $0F once that player's GRAFPn is written nonzero
@@ -38,6 +39,28 @@ while ANTIC's DMA is on.
   --romchip ADDR=FILE      400/800: the chip at D800, E000 or F000 comes from
                            another 10K OS image (a mixed set)
   (the --rom* faults apply to OS ROM bytes, after --nochip)
+The 400/800's ROM board (the service manual's Fig 4-10; not with --xl):
+  --sockets D=C,E=C,F=C    which chip sits in which socket: C is FP (the math
+                           chip, C012399), E (C012499), F (C014599) or - (none);
+                           a socket not named holds its own chip, and the
+                           default, each in its own, reads as the OS image.
+                           Every socket gets A0-A10, A11 on pin 18 and A12 on
+                           pin 21; pin 20 is S6 ($D000-$DFFF) on socket D, S7
+                           ($E000-$FFFF) on sockets E and F. FP answers with
+                           pins 18 and 21 high (its 2K at a & $7FF), E with
+                           pin 21 low (A11 on pin 18; its 4K at a & $FFF), F
+                           with pin 21 high (its 4K at a & $FFF). ($D000-$D7FF
+                           stays the I/O chips': a ROM there isn't modelled.)
+  --fight and|flaky        two chips answering at once read as the AND of
+                           their bytes (and), or the AND with each bit they
+                           differ in random per read (flaky)
+  --emptyread addr|ff|noise  a selected socket where no chip answers (and
+                           --nochip's range) reads the address high byte (addr:
+                           a floating bus, the default), $FF, or a random byte
+                           per read (noise)
+  (--romalias acts on the address before the board; --swapchips swaps the E
+  and F chips' bytes, data only, wherever they sit; --romchip, --rompoke and
+  the other --rom* faults go with each chip's bytes, at its image's addresses)
 The other chips' faults (the dead test's chip checks):
   --gtiadead               GTIA's collision logic dead: P0PF-P3PF always read 0
   --pokeydead              POKEY's polynomial counter stopped (RANDOM always
@@ -61,6 +84,23 @@ import sys
 from py65.devices.mpu6502 import MPU
 
 LINES_PER_MS = 15.7
+
+# The 400/800's ROM board (--sockets): each chip's image home and address
+# mask, and the (pin 21, pin 18) = (A12, A11) values (a >> 11 & 3) its mask
+# answers to
+CHIPS = {'FP': (0xD800, 0x7FF, (3,)),       # C012399: pins 18 and 21 high
+         'E': (0xE000, 0xFFF, (0, 1)),      # C012499: pin 21 low, A11 on pin 18
+         'F': (0xF000, 0xFFF, (2, 3))}      # C014599: pin 21 high
+HOME = {'D': 'FP', 'E': 'E', 'F': 'F'}      # each chip in its own socket
+
+
+def board(sockets):
+    """{socket: chip or '-'} as {a >> 11: [(home, mask), ...]} for
+    $D800-$FFFF: the chips that answer in each 2K. S6 selects socket D
+    ($D000-$DFFF; its $D000-$D7FF is the I/O chips'), S7 sockets E and F."""
+    return {k: [CHIPS[c][:2] for s, c in sockets.items()
+                if c != '-' and (s == 'D') == (k == 0xD800 >> 11) and k & 3 in CHIPS[c][2]]
+            for k in range(0xD800 >> 11, 0x10000 >> 11)}
 
 
 class Atari:
@@ -111,6 +151,10 @@ class Atari:
         self.swapchips = False   # --swapchips
         self.romchip = {}        # --romchip: chip address -> 10K image
         self.romrand = random.Random(5)
+        self.board = board(HOME)   # --sockets: {a >> 11: [(home, mask)]}, a 400/800's
+        self.fight = 'and'       # --fight: two chips answering at once
+        self.emptyread = 'addr'  # --emptyread: no chip answering
+        self.boardrand = random.Random(9)   # --fight flaky's bits, --emptyread noise
         self.pfcoll = [0, 0, 0, 0]   # P0PF-P3PF (see the docstring)
         self.busnoise = False    # an idle bus reads back anything (a real 800)
         self.vtop = None         # --vcounttop: VCOUNT stops there (a bad ANTIC)
@@ -179,16 +223,44 @@ class Atari:
         return a
 
 
+    def empty(self, a):
+        """A selected socket where no chip answers (--emptyread)."""
+        if self.emptyread == 'ff':
+            return 0xFF
+        if self.emptyread == 'noise':
+            return self.boardrand.randrange(256)
+        return a >> 8            # addr: a floating bus
+
     def rom_byte(self, a):
-        """An OS ROM byte: the image or stand-in, then the --rom* faults."""
+        """An OS ROM byte as the CPU reads it at a: --romalias's address, then
+        on a 400/800 the ROM board (board()): each chip that answers gives
+        its byte (chip_byte; --swapchips: the E and F chips' bytes swapped),
+        two at once fight (--fight), none is an empty read (--emptyread)."""
+        bus = a
         for lo, hi, m in self.romalias:
             if lo <= a < hi:
                 a &= ~m
-        if self.swapchips and 0xE000 <= a < 0x10000:
-            if a < 0xF000:
-                a += 0x1000
-            else:
-                a -= 0x1000
+        if self.xl or a < 0xD800:    # XL/XE: one chip (and an alias below $D800)
+            if self.swapchips and a >= 0xE000:
+                a ^= 0x1000
+            return self.chip_byte(a)
+        vals = []
+        for home, mask in self.board[a >> 11]:
+            if self.swapchips and home >= 0xE000:
+                home ^= 0x1000
+            vals.append(self.chip_byte(home | a & mask))
+        if not vals:
+            return self.empty(bus)
+        lo = hi = vals[0]
+        for v in vals[1:]:
+            lo, hi = lo & v, hi | v
+        if self.fight == 'flaky' and lo != hi:
+            lo |= self.boardrand.getrandbits(8) & (hi ^ lo)
+        return lo
+
+    def chip_byte(self, a):
+        """The OS image's byte at a (--forge/--rompoke, --romchip, --osrom or
+        the stand-in), then the --rom* data faults there."""
         if a in self.romover:
             v = self.romover[a]
         else:
@@ -295,7 +367,7 @@ class Atari:
         elif a >= 0xC000:
             if self.xl or a >= 0xD800:
                 if any(lo <= a < hi for lo, hi in self.nochip):
-                    return a >> 8    # --nochip: the chip pulled, a floating bus
+                    return self.empty(a)   # --nochip: the chip pulled, an empty socket
                 return self.rom_byte(a)
             if self.ramc000 and a < 0xD000:
                 return self.ram[a]   # --ramc000: an upgrade's RAM there
@@ -955,6 +1027,14 @@ def main():
     ap.add_argument('--romalias', action='append', default=[], help='LO-HI:LINE, address line A<LINE> reads 0')
     ap.add_argument('--swapchips', action='store_true', help='400/800: the $E000 and $F000 chips swapped')
     ap.add_argument('--romchip', action='append', default=[], help='ADDR=FILE: that 400/800 chip from another 10K image')
+    ap.add_argument('--sockets', default='D=FP,E=E,F=F',
+                    help='400/800: SOCKET=CHIP,... which chip (FP, E, F or -) sits in socket D, E, F')
+    ap.add_argument('--fight', choices=('and', 'flaky'), default='and',
+                    help='400/800: two chips answering at once: the AND of their bytes, '
+                    'or with the bits they differ in random per read')
+    ap.add_argument('--emptyread', choices=('addr', 'ff', 'noise'), default='addr',
+                    help='400/800: no chip answering reads the address high byte, $FF '
+                    'or a random byte')
     ap.add_argument('--carpoke', default='',
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
     ap.add_argument('--vcounttop', type=int, default=None,
@@ -1098,6 +1178,15 @@ def main():
         k, f = spec.split('=', 1)
         hw.romchip[int(k, 16)] = Path(f).read_bytes()
         assert len(hw.romchip[int(k, 16)]) == 0x2800, '--romchip: a 10K 400/800 image'
+    socks = dict(HOME)
+    for kv in (x for x in a.sockets.split(',') if x):
+        s, _, c = kv.upper().partition('=')
+        if s not in HOME or c not in (*CHIPS, '-'):
+            sys.exit(f'--sockets {a.sockets}: SOCKET=CHIP,... (socket D, E or F; chip FP, E, F or -)')
+        socks[s] = c
+    if hw.xl and (socks != HOME or a.fight != 'and' or a.emptyread != 'addr'):
+        sys.exit('--sockets, --fight and --emptyread: a 400/800 only (no --xl or --xe)')
+    hw.board, hw.fight, hw.emptyread = board(socks), a.fight, a.emptyread
     hw.dmabus = a.dmabus
     if car is not None:
         hw.skctl = 0x03                    # no SIO before a cartridge: the OS's 3

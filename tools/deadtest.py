@@ -81,6 +81,18 @@ def _said(text, words, t1, screens, events, out):
     return []
 
 
+def never(pattern, t1=45):
+    """('fn', ...): no screen up to t1 s has a line matching pattern (a
+    regex), e.g. any OS $F000 line that ends in PASS."""
+    return ('fn', t1, functools.partial(_never, pattern, t1))
+
+
+def _never(pattern, t1, screens, events, out):
+    hit = next((m.group(0) for t, sc in sorted(screens.items()) if t <= t1
+                for m in [re.search(pattern, sc, re.M)] if m), None)
+    return [f'by {t1} s: seen {hit!r}'] if hit else []
+
+
 def nobit1(t0, t1):
     """No write of PACTL ($D302) with bit 1 set from t0 to t1 s (see go-noram)."""
     return [('ev', t0, t1, 0xD302, v, 'max', 0) for v in range(0x40) if v & 2]
@@ -360,6 +372,27 @@ CHECKS = {
                   [(10, 45, line('OS $E000', 'REV A NTSC', 'WRONG SET')),
                    (10, 45, line('OS $F000', 'REV B NTSC', 'WRONG SET')),
                    said(line('OS $F000', 'REV B NTSC', 'WRONG SET'), ['f', 'wrong_set'])]),
+
+    # the 400/800's ROM board (sim.py's --sockets, the service manual's Fig
+    # 4-10): every socket gets A11 on pin 18 and A12 on pin 21, and each
+    # chip's mask decides what they mean. Each chip in its own socket
+    # (board-home) reads as ever. Mike's 800 (the FP and $E000 chips
+    # swapped): no chip answers at $D800-$DFFF nor at $E000-$EFFF (the
+    # empty read: --emptyread), the $F000 chip alone at $F000-$F7FF, and
+    # the $F000 and FP chips both at $F800-$FFFF (a fight: --fight).
+    'board-home': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=FP,E=E,F=F'],
+                   [(10, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                    (10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
+                    (10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                    (45, '!OS $C000')]),
+    'board-mike': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
+                                           '--emptyread', 'addr'],
+                   [(10, 45, line('OS $D800', 'NOT THERE')),
+                    (10, 45, line('OS $E000', 'NOT THERE')),
+                    never(r'OS \$F000 .*PASS')]),
+    'board-mike-flaky': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
+                                                 '--emptyread', 'addr', '--fight', 'flaky'],
+                         [(10, 45, line('OS $F000', 'UNSTABLE'))]),
 
     # the XL/XE's OS ROM, one 16K chip (MACHINE: ROM at $C000), a turn per
     # region (XC0, XD8, XE0, XF0) before the other chips': $C000's two
