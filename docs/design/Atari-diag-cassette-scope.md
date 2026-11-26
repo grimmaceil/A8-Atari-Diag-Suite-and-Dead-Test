@@ -274,8 +274,17 @@ before anything runs from it, the keyboard before a question.
 The ROM test identifies ROMs by CRC32 against this table. It must not rely
 on the sums from one MiSTer's ROM files: a repaired machine can have mismatched
 chips, and nobody can simulate every variant. A ROM that matches no entry is
-reported as UNKNOWN; that covers patched, replacement (e.g. Altirra OS),
-failing and mis-socketed chips alike.
+reported as UNKNOWN; that covers patched, failing and mis-socketed chips
+alike.
+
+Since the ROM identification work (2026-11-24,
+`docs/superpowers/specs/2026-11-24-rom-id-design.md`) the programs' list is
+`src/common/roms.txt`, and every table is made from it (DEVELOPMENT.md, "The
+ROM list"). It differs from the tables below: the 1450XLD prototypes (3A,
+3B, 5) are left out (Mike: "skip prototypes"; they show `UNKNOWN`), rev B
+PAL (whole image 0C913DFC) is in, rev 59 is named "59", and the best-known
+replacement OS ROMs are named (3 for the 400/800, 16 for the XL/XE: never a
+pass, still item 3). The tables below stay as the record of the sources.
 
 Sources: atari800 emulator `src/sysrom.c` (whole images) and MAME
 `src/mame/atari/atari400.cpp` (per chip), both read 2026-11-07. The two are

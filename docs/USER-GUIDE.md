@@ -180,7 +180,10 @@ are explained under [From the boot disk](#from-the-boot-disk)):
 - **The ROM test's `DIAG CART` line** is the cartridge checking each of
   its program banks (the tests' three and the dead test's five) against
   the CRC32 stored in it. On an XL/XE it also checks the built-in BASIC,
-  switching itself off for the moment it takes to read it.
+  switching itself off for the moment it takes to read it. The 8 Mbit
+  cartridge checks the dead test's no-RAM banks too (78 dead-test banks
+  in all, about 1.5 s each), so there the line comes about two minutes
+  later: about three minutes after switching on.
 
 #### On an 8 Mbit MaxFlash
 
@@ -203,7 +206,8 @@ Cycle Complete`. Things to know, from a 2.64 Studio:
 The 8 Mbit cartridge switches itself off at a different address from the
 128K one, which is why it has its own file; the tests and screens are
 the same, `DIAG-CART` in the title bar included. Only the 8 Mbit one has
-room for the dead test's spoken results.
+room for the dead test's spoken results, and for its naming of the OS ROM
+with no RAM at all (see [With no RAM at all](#with-no-ram-at-all)).
 
 ### The dead test
 
@@ -234,7 +238,9 @@ It tests, in about three seconds:
 - **The OS ROM chips:** with any good RAM page (anywhere: zero page may be
   the bad one), each chip's CRC32 and its name, as the ROM test shows
   them; a chip that reads as an empty socket is `NOT THERE`. An unknown or
-  missing chip is a fault.
+  missing chip is a fault, and so is a known replacement OS: its name
+  shows in inverse, as `UNKNOWN` does. With no good RAM at all, see
+  [With no RAM at all](#with-no-ram-at-all).
 - **ANTIC, GTIA, POKEY and the PIA:** the frame and its line count, the
   PAL/NTSC flag against it, a player's collision with the text, POKEY's
   random numbers and a timer, the PIA's registers. `BAD` beside a chip is
@@ -270,16 +276,104 @@ words tell them apart. Each round starts with the fail tune and ends with
 the low end tone. The
 8 Mbit cartridge then says it: "bank two bit four bad", "bank one no
 RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "antic
-bad", "G T I A bad", "pokey bad", "P I A bad". The keys, as everywhere:
-**START** or fire goes on to the RAM test anyway (a press counts after a
-release; it also stops the speech), **SELECT** or down plays the code
-again, **OPTION** or up turns the screen off while held (the whole screen
-is the border's flashes).
+bad", "G T I A bad", "pokey bad", "P I A bad".
 
-With no good RAM anywhere, the OS chips' rows show one at a time in the
-round's pause, each by a shorter checksum: `OK` (a known chip),
-`UNKNOWN` or `NOT THERE`; the other chips' row says `OTHER CHIPS NEED
-RAM` (their results need somewhere to stay).
+**The keys on a fault.** Whether a key can go on depends on the RAM:
+
+- **Bank 1, zero page and the stack good** (the fault is in bank 2 or 3,
+  or a chip): the tests can still run, so **any key** goes on to the RAM
+  test: a keyboard key, START or fire. The keys row says `ANY KEY=GO ON`.
+  A key that was already down when the fault came up counts only once it
+  has been let go, so a stuck key can't skip a result.
+- **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
+  can't run without them. The keys row says `NO RAM`.
+
+Either way, **SELECT** or down plays the code again from the start, and
+**OPTION** or up turns the screen off while held (the whole screen is the
+border's flashes). Neither ever goes on. On the 8 Mbit cartridge a key
+(a keyboard key, START or fire) also stops the spoken fault at once: with
+the RAM good a new press then goes on, with it bad the round carries on
+as if the words had ended. A key held down stops each word as it starts,
+so all you hear is a click.
+
+#### With no RAM at all
+
+With no good RAM page anywhere, the dead test has nowhere to keep a
+result. It checks the rest of the machine with the chips' own registers
+instead, a line at a time in row 9, in the pause after each round of the
+code (on the 8 Mbit cartridge, after the spoken fault).
+
+**The 8 Mbit cartridge** names the OS ROM a part at a time, then checks
+ANTIC, GTIA, POKEY and the PIA, one line each:
+
+- on an XL/XE: `OS $C000`, `OS $D800`, `OS $E000`, `OS $F000` (the four
+  parts of its one OS chip; the self-test at $D000-$D7FF isn't read),
+  then the four chips;
+- on a 400/800: `OS $D800`, `OS $E000`, `OS $F000` (its three OS chips),
+  then the four chips.
+
+![The dead test with no RAM: the $E000 chip](img/dead-03-noram.png)
+
+1. Zero page, the stack and the banks: no RAM. 2. One line at a time: here
+the 400/800's $E000 chip. 3. The keys: nothing goes on.
+
+Each line stays about 1.5 s, then it is spoken, and the next comes. After
+the last, the round starts again: the tune, the code, the spoken fault,
+the lines. A round takes about 25 s (about 28 s on an XL/XE).
+
+| An OS line | Means |
+|---|---|
+| `REV B NTSC      PASS` | a genuine Atari chip of that revision, and the rest agrees: on an XL/XE every part of the chip; on a 400/800 the $E000 and $F000 chips are from the same set. The only pass |
+| `OMNIMON XL      NOT ATARI` | a well-known replacement OS (16 for the XL/XE, 3 for the 400/800), named. It may work well, but it isn't Atari's: never a pass |
+| `REV A NTSC      WRONG SET` | (400/800, $E000 or $F000) an Atari chip, but the other one is from another set: a mixed board |
+| `SWAP: $F000 CHIP REV B NTSC` | (400/800) this chip belongs in the other socket: $E000 and $F000 swapped. That is for copies on EPROMs: Atari's own chips answer only at their own address, so swapped they read `UNKNOWN` or `NOT THERE` |
+| `UNKNOWN` | reads the same every time, but matches nothing in the list: another OS, a damaged chip, or (XL/XE) another part of the chip that doesn't agree |
+| `NOT THERE` | nothing answers: an empty socket, or a chip not making contact. A chip with code in it is never taken for one |
+| `UNSTABLE` | a byte read twice in a row gave two values: a failing chip or a bad contact |
+| `BAD BIT n` | data bit n never changes in that part: a stuck data line, or a blank chip |
+
+- **Only a genuine Atari production ROM passes.** A replacement, however
+  good, and any other OS are not a pass.
+- **An XL/XE's OS is one chip, judged whole.** Its $C000 part names the
+  chip, and every other part must agree. If any part doesn't, every line
+  says `UNKNOWN`, never `PASS` and never a name, except a part whose own
+  reading says more (`NOT THERE`, `UNSTABLE`, `BAD BIT n`).
+- **A 400/800's OS is three chips,** each on its own line: the OS is good
+  when all three say `PASS`.
+
+The other chips' lines say `OK` or `BAD`, by the same checks as with RAM
+(ANTIC's frame, GTIA's PAL flag and a collision, POKEY's random numbers
+and a timer, the PIA's registers, which hold the RAM results and get them
+back after). With ANTIC bad, GTIA shows `--`: not checked.
+
+Each line is spoken as the part's letter (C, D, E or F) and its result,
+or the chip and its result: "C pass", "E not atari", "F wrong set", "E
+swapped", "D unknown", "E not there", "E unstable", "D bad bit three",
+"antic pass", "pokey bad", "G T I A not checked". The names (a
+revision, a replacement's name) are on the screen only. The screen goes
+dark while the words play, about 1 to 2 s a line, and between the OS
+lines for a moment more (up to about 0.3 s) while the next part is read.
+
+**The keys with no RAM.** Nothing goes on to the RAM test: the tests
+can't run without RAM.
+
+- A keyboard key, START or fire **while a line is being spoken** stops
+  the word and starts the lines again from the first (one during the
+  spoken fault stops it and goes straight to the first line). While a
+  line is on the screen, these keys do nothing: they work for about 1 s
+  of each line's 2.5 s.
+- One **already held down** when a line would be spoken leaves that line
+  unspoken, and the lines go on: a stuck key can't hold them up. They
+  still show, one by one, and the tune still plays between rounds; the
+  spoken fault is just a click.
+- **SELECT** or down, while a line is on the screen or the tune plays,
+  starts the round again from the tune. **OPTION** or up turns the
+  screen off while held.
+
+**The 128K cartridge** has no room for all that: the OS chips show one at
+a time in the round's pause, each by a shorter checksum, `OK` (a known
+Atari chip), `UNKNOWN` or `NOT THERE`, and the other chips' row says
+`OTHER CHIPS NEED RAM` (their results need somewhere to stay).
 
 **On an 800 with its boards out:** pull the RAM boards and switch on:
 with the first slot's board out, bank 1 reads `NO RAM` (a fault) and
@@ -297,7 +391,7 @@ fires before the dead test can stop it.
 cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
 the dead test on its own for any 8K cartridge: the RAM test with no RAM,
 its screen and its beeps. It has no suite to go on to: it stays on its
-result.
+result, and no key goes on.
 
 ### A stuck joystick
 
@@ -442,7 +536,7 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 | Test | Items |
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
-| 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no known revision; 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge) |
+| 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge) |
 | 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed |
 | 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard |
 | 4 Joysticks | the port, 1-4: a line was already active at the start (stuck) |
@@ -560,7 +654,8 @@ up in a table of Atari's own ROMs (published tables, see
 
 1. The 400/800's three OS chips, each named on its own, with its CRC32. A
    repaired board can have chips from different revisions; the test spots
-   that (item 5).
+   that (item 5). A known replacement chip (Newell's FastChip and OSN
+   6.01, AltirraOS) shows its name in inverse, and counts as item 3.
 2. The program checking itself against a CRC32 the build stored in it:
    the tape (or the boot disk's test) as it sits in RAM, or the
    cartridge's program banks. `SELF-CHECK FAILED` (item 6) means the copy
@@ -578,8 +673,12 @@ On an XL/XE the OS is one 16K chip, named as a whole:
 
 ![ROMs on an XL](img/rom-02-xl.png)
 
-1. The OS. `UNKNOWN` (in inverse) means it matches no Atari ROM in the
-   table: a patched, replacement, failing or badly seated chip.
+1. The OS. `UNKNOWN` (in inverse) means it matches no ROM in the table:
+   a patched, failing or badly seated chip, or another OS. A well-known
+   replacement OS (Omnimon XL, QMEG-OS, AltirraOS and others) shows its
+   name instead, also in inverse: it isn't Atari's, so it counts as item
+   3 too. `diag-8k-02-rom` (tape and disk) and the boot disk have no room
+   for the XL/XE replacements' names: there they show `UNKNOWN`.
 2. The self-check, as above.
 3. BASIC, built into the XL/XE (or a cartridge in its slot), and its
    revision (A, B or C). `UNKNOWN` is a fault (item 2): the built-in ROM
@@ -1245,5 +1344,6 @@ with its first RAM board out (the fault, round after round, with no zero
 page or stack) and in a real 800XL. Every format has also run on the
 author's development set-up, the MiSTer's Atari800 core, as a 400/800
 and as an XL/XE (64K and a 128K 130XE). Not tried yet: a physical disk
-drive, the 128K AtariMax cartridge on a real machine, and the cassettes
-on a real machine.
+drive, the 128K AtariMax cartridge on a real machine, the cassettes on a
+real machine, and the dead test's naming of the OS ROM with no RAM at all
+(so far only in the simulator, with every ROM file the author has).

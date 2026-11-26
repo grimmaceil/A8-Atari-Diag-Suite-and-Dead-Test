@@ -206,8 +206,10 @@ header, for Maxflash Cartridge Studio (its Load Cartridge Image takes
 8Mbit); `build_car(big=True)` assembles the three code banks again with
 `CART8M`, which sets `CARTOFF` (`romsum.asm`) to $D580 for the three
 writes that switch the cartridge off (`undercart`, `ldmem`, `t_rom`'s
-`bw_src`), and `mkcar.py --raw8m` fills banks 16-127 with the tail alone
-(a `.car` of type 75 stays in `build/` for the simulator). The tests run
+`bw_src`), and `mkcar.py --raw8m` gives all 128 banks the tail (the dead
+test's banks run on past the 128K's 16, to bank 114; banks 115-127 hold
+the tail alone; a `.car` of type 75 stays in `build/` for the
+simulator). The tests run
 from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code banks with `ROM=1` and
 `tools/mkcar.py` packs them (`src/cart/romsum.asm` has the layout):
 
@@ -258,7 +260,22 @@ the font (`font.txt`, `tools/mkfont.py`: characters 0-63, our own) at
 | 5 | start, stage B (`stageb.asm`): the RAM test with no RAM |
 | 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases on the 8 Mbit (`build/speech.asm`) |
 | 7, 8, 9 | stage A (`stagea.asm`, `ramcode.asm`, `chips.asm`), one per good page: $0400, $4000, $8000 |
-| 10-31 (8 Mbit) | the words (`speak.asm`, `words/`), one a bank |
+| 10-15 (128K) | the tail alone |
+
+The 8 Mbit cartridge (`ROMID`) adds the ROM phase and the words
+(`build/ridbanks.asm` numbers them; `deadtest.py --layout` checks every
+tail):
+
+| Banks (8 Mbit) | What |
+|---|---|
+| 0-2 | the suite's code |
+| 3-4 | the long memory test's image, and the "hello" |
+| 5-9 | the dead test (above) |
+| 10-20 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
+| 21-81 | its read banks (`tools/mkrread.py`, `RIDB_<name>`) |
+| 82 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
+| 83-114 | the 32 words (`speak.asm`, `words/`), one a bank (`RIDW_<name>`) |
+| 115-127 | free (13) |
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -279,7 +296,8 @@ for B+$500 with MADS's `org r:`) there and runs it, with no zero page and no
 stack (calls through `R_RET`, pointers as self-modified operands). It
 leaves in B: the OS rows' lines (B+$000), their display-list fragments
 (B+$3C0), its results (B+$400: `R_ROMBAD` at +$413 is the verdict's: bit 0
-an OS chip, 1-4 ANTIC, GTIA, POKEY, the PIA). On an XL/XE it reads the
+an OS chip unknown, not there or a replacement (`ROM_REPL` on: named,
+never a pass), 1-4 ANTIC, GTIA, POKEY, the PIA). On an XL/XE it reads the
 self-test ROM for $D000-$D7FF as test 1 does (PORTB bit 7 low needs DDRB
 an output: bank 2's result waits in B).
 
@@ -287,18 +305,138 @@ an output: bank 2's result waits in B).
 (`DLISTL`/`DLISTH`) while the row before is drawn: the lines are
 `text.txt` (`tools/mkdtext.py`: 40 columns and a 4-byte fragment each,
 none crossing 4K or 1K); with a good page, rows 9-13 come from B. The
-frame kernel uses A and X; Y carries the state between frames (bit 7
-START released, bit 6 the tune or the ROM phase, the position). Notes are
-timed by POKEY's voices 3+4 joined, polled in IRQST. With no RAM at all,
-the fault round's pause shows each OS chip by a CRC-8 (`romcrc8.asm`,
-`tools/mkcrc8.py`: numbers only, from ROM dumps; `crc32tab.asm` too).
+frame kernel (`frame.asm`, its row macros in `framemac.asm`: shared with
+the ROM phase's display banks, which include both) uses A and X; Y
+carries the state between frames (bit 7 the go-on keys seen up, bit 6
+set the tune, clear the 128K's chip phase or the quiet wait after the
+spoken fault, the position). Notes are timed by POKEY's voices 3+4
+joined, polled in IRQST. With no RAM at all, the fault round's pause
+(after the spoken fault on the 8 Mbit) goes on to the 128K's chip phase
+(`rphase`: each OS chip by a CRC-8, `romcrc8.asm`, Atari's chips only) or
+the 8 Mbit's ROM phase (`rid_go`, below).
+
+**The keys** (Mike's going-on rules, every dead test): on a fault, `ANYKEY`
+(`framemac.asm`: a keyboard key, SKSTAT bit 2; START, CONSOL bit 0; fire,
+TRIG0) goes on, `handover`, only when `RAMOK` (bank 1, zero page and the
+stack good: DDRA 0, PACTL and PBCTL bit 0 clear) and only once every one
+of them was seen up since the fault began (Y bit 7). SELECT/down and
+OPTION/up keep their jobs (the tune again; the screen off while held) and
+never go on. The keys row (`frame.asm`) shows `DT_KEYS` (`ANY KEY=GO ON`)
+with `RAMOK`, else `DT_KEYS_NORAM`. The standalone has no hand-over.
 
 **The words** (`tools/mkwords.py`, espeak-ng 1.52.0, the settings in
 `words/words.txt`; a `<name>.wav` there replaces a word) are 4-bit levels
 at 7.85 kHz, two to a byte; each word bank's player (`speak.asm`) runs
-with no RAM and the screen off, and stops on START or fire. A phrase is a
-chain of nodes (`build.py`'s `speech_asm`): Y holds the node from bank to
-bank.
+with no RAM and the screen off, and stops on a keyboard key, START or
+fire (SKSTAT bit 2, CONSOL bit 0, TRIG0: `ANYKEY`'s inputs), setting PBCTL
+bit 1 and ending the phrase (Y = 1). A phrase is a chain of nodes
+(`build.py`'s `speech_asm`): Y holds the node from bank to bank. 32 words:
+v0.15's 22 and the ROM phase's 10 (the letters C-F, "not atari",
+"unknown", "unstable", "swapped", "wrong set", "not checked").
+
+#### The ROM phase (8 Mbit, no RAM)
+
+Design: `docs/superpowers/specs/2026-11-24-rom-id-design.md` (and its "As
+built" note); plan: `docs/superpowers/plans/2026-11-24-rom-id.md`. With
+no RAM anywhere (DDRA, DDRB and S all nonzero) the show bank, after the
+spoken fault, goes to `rid_go` instead of the 128K's `rphase`. The ROM
+phase is a list of turns, each one region of the OS ROM or one chip: its
+line in row 9 for ~1.5 s, then spoken; after the last turn, the tune
+again (the show bank's phase 0). Nothing is kept between turns: each reads
+all it needs again.
+
+- **Its state.** PACTL bit 1 set marks it (`RIDGO` sets it, `RIDEND`
+  clears it): `spk_n` sends a word's node to the speech bank when it and
+  DDRA, DDRB and S all say so. The RAM results stay in S, DDRA, DDRB and
+  the PACTL/PBCTL bit 0s throughout (the PIA's check puts DDRA and DDRB
+  back). A, X and Y are the working storage; which bank runs, and which
+  copy of the code, carries the rest. PBCTL bit 1 is the word player's
+  "a key stopped it".
+- **Banks.** A turn goes bank to bank through the tail's XBANK ($BFF0:
+  `sta $D500,x` / `jmp $A003`; A and Y kept), always entering a bank at
+  its $A003. `romid/common.asm` (in every ROMID bank: symbols and macros
+  only) has the turn list (`RID1XL`, `RID1800`, `RIDNX_<T>`), `MACHINE`
+  (v0.15's `rp_m` test: RAM, or a floating bus, at $C000 = a 400/800),
+  `RIDGO` and `RIDEND`.
+- **The turns** (`build.py`'s `RIDTURNS`; `T_<T>` their numbers): XL/XE
+  `XC0 XD8 XE0 XF0` (turns 0-3: a turn's number goes in two bits of Y),
+  400/800 `OD8 OE0 OF0`, then on both `ANT GTI POK PIA`.
+- **Each turn's table.** Turn T's lines r = 0, 1, ... are
+  `romtext.txt`'s `R<T> L<r>` (`mkromid.py`; `romidsym.asm` numbers them,
+  `RT_<T>_*`): a ROM turn's candidates k, Atari first (`PASS`, then
+  `NOT ATARI`), then `UNKNOWN`, `NOT THERE`, `UNSTABLE`, `BAD BIT 0`-`7`,
+  and on OE0/OF0 `WRONG SET` per Atari set and `SWAP` per candidate of
+  the other socket; a chip turn's `OK`, `BAD` (GTIA also `--`). Each
+  display bank holds its own turn's lines, `rtfl`/`rtfh` (row 9's
+  fragment by r) and its phrases' start (`build/rtext.asm`).
+- **A ROM turn's reads** (`romid/logic.asm`'s macros; p1 = the CRC-8 with
+  polynomial $07, p2 with $1D, `crc = table[crc EOR byte]` in the ROM's
+  own byte order). Its first bank (`R8GO`, `RXGO`, both through `RGCHK`)
+  reads its own region with small loops (Y the byte index): p1 a floating
+  bus's, and the region not full (OR not $FF, or AND not $00: real code
+  always is), `NOT THERE`; each byte read twice, `UNSTABLE` if they
+  differ; the OR and the AND, `BAD BIT n` (the lowest bit never 1, else
+  never 0). Then unrolled chains (`EOR $hhll / TAX / LDA table,X` a
+  byte, Y kept) in banks of their own:
+  - 400/800: p2 of the socket (Y = p1), then `R8KEY1`/`R8KEY2`: (p1, p2)
+    names candidate k of the socket's list, or (OE0/OF0) of the other
+    socket's (`SWAP`), else `UNKNOWN`; an Atari set k goes on to p1 of the
+    other socket (Y = k), `R8WSET`: set k's chip there, `PASS`; else
+    `WRONG SET`. The FP chip ($D800) is judged on its own.
+  - XL/XE: p1 and p2 of $C000, the key region (both CRCs of $C000 alone
+    tell the 24 candidates apart: `mkromid.py --check`), the turn's own;
+    `RXKEY`: they name candidate k, and Y = turn<<5 | k goes on to the
+    shared chains, `XSH` (the four turns'): p1 and p2 of $D800, $E000 and
+    $F000, each ending in `RXCMP` (not candidate k's: Y bit 7 set); the
+    last, `RXEND`, sends Y's turn's display bank line k, or `UNKNOWN` if
+    bit 7 is set. So a chip with any region that disagrees is `UNKNOWN`
+    on every region whose own reads say nothing more; no candidate:
+    `UNKNOWN`.
+- **A display bank** (`romid/turn.asm`, one per turn, `RIDTURN`) is
+  entered with Y = r (a chip turn's with Y = 0: it runs its check first,
+  `romid/chips.asm`, v0.15's `chips.asm` in registers) and runs the frame
+  kernel with line r in row 9 for ~1.5 s (POKEY's timer, as `rphase`).
+  Meanwhile OPTION or up turns the screen off while held, SELECT or down
+  goes to `RIDEND` (the tune); no key goes on. Then `rd_n`: ANTIC on the
+  title row alone (`SETDL dtop`: the next display bank's first frame
+  shows nothing stray), and the turn's phrase.
+- **The speech bank** (`romid/rspeak.asm`, `RIDSP`; the phrases are
+  `build.py`'s `rid_speech_asm`, `build/rspeech.asm`): one node space for
+  both machines. `rd_n` starts the phrase itself: its first word (`ldx
+  #RIDW1`, the region's letter or the chip's name) with Y = `rtsp[r]`,
+  the node after it; or, with an input already held (`ANYKEY`: the word
+  player's own stops), none: Y = `RIDTD`, the turn's end node, so a stuck
+  key can't hold the turns on one turn. A word bank hands Y back to the
+  show bank, whose `spk_n` sends it on to the speech bank. There node Y
+  from `RIDN0` (13) is a word: its bank (`rsw`), Y the next node (`rsn`);
+  `RIDD0` + T (2 + T) ends turn T's phrase: the next turn's first bank,
+  Y = 0 (`rid_nx`), or `RIDEND` after the last; node 1, a key that
+  stopped the word: PBCTL bit 1 cleared and `RIDGO`, the turns from the
+  first. A phrase is the first word, then `pass`, `not_atari`,
+  `wrong_set`, `swap`, `unknown`, `not_there`, `unstable` or `bad bit
+  d<n>` (a chip: `pass`, `bad`, `skipped`); the names are on screen only.
+  Phrases that end alike share nodes; the build stops if the space
+  overflows (243 nodes, 216 used), if a line has no phrase or a word is
+  missing.
+- **Test 1's self-check** covers the dead banks 5-82 (`DEADCODE` = 5 +
+  `RIDN`: the ROM phase's banks too; the words are data, as the "hello"
+  is), so on the 8 Mbit its line comes at ~178 s from power-on in the
+  simulator.
+
+`tools/mkrread.py` makes the read banks from `build.py`'s `RIDREAD`
+(each ROM turn's steps, and `XSH`, the XL/XE turns' shared chains, which
+have no turn of their own): `U1(lo, hi)` and `U2(lo, hi)`, p1 or p2 of the
+ROM bytes lo..hi-1, unrolled; `End(macro, room)`, a `logic.asm` macro run
+after the bank's reads, room its bytes (its code and the tables it
+names). One MADS source per bank, `build/rread-<name>.asm`: up to `CAP`
+(1090) ROM bytes a bank, fewer before an end step; a bank ends `ldx
+#<next> / jmp XBANK` with A, the CRC, kept. A change of polynomial needs
+an end step between (A starts from $00 only after one); a bank must fit
+$A000-$BEFF (`CODEMAX`, the self-check's range), or the build stops. Each
+bank includes `romid.asm`, whose tables are each under a guard
+(`RID_NEED_<label>`, set by `RIDNEED` in the macros), so it holds only
+the tables its code names. `python tools/mkrread.py --check` tests the
+splitting rules on made-up turns.
 
 **The standalone** (`STANDALONE`, `carts/diag-deadtest.car`/`.rom`, CAR
 type 1): banks 5 and 6 in one, no stage A, no speech, no bank switching,
@@ -381,9 +519,42 @@ in the code. On the cartridge `mkcar.py` stores each code bank's CRC32 of
 $A000-$BEFF at $BFF6 (a code bank's code must stay below $BF00), and the
 ROM test switches each bank in from a routine in low RAM to compare.
 
-The ROM names come from section 10 of the
-[design document](design/Atari-diag-cassette-scope.md): published CRC32s, never
-the values of one machine.
+The ROM names come from the ROM list (below): published CRC32s (section
+10 of the [design document](design/Atari-diag-cassette-scope.md) has the
+sources), never the values of one machine.
+
+### The ROM list
+
+`src/common/roms.txt` is every ROM the programs name, a line each: its
+CRC32, its kind (`atari`, a production ROM: a pass; `repl`, a
+replacement: named, never a pass), where it fits (`800`, `fp`, `xl`,
+`basic`), its name in the dead test's ROM phase and its name in test 1.
+Atari's production OS ROMs (the 400/800's four sets and the FP chip, the
+XL/XE's eight), BASIC A-C, and the replacements: 3 for the 400/800 and
+the top 16 for the XL/XE. No prototypes (Mike: "skip prototypes").
+`tools/mkromid.py` makes every table from it, run by hand with the ROM
+dumps (`//TRUENAS/Media/games/ATARI800/_sysroms`, each file named by its
+CRC32); its outputs are committed, so the build never needs the dumps:
+
+| Output | What |
+|---|---|
+| `src/common/romtab.asm` | test 1's and stage A's CRC32 tables and names; the replacements' name numbers from `ROM_REPL` (inverse, no `REV`; item 3, never item 5) |
+| `src/deadtest/romcrc8.asm` | the 128K's no-RAM chip phase (`rphase`, v0.15's): the Atari chips' CRC-8s in its byte order |
+| `src/deadtest/crc32tab.asm` | stage A's CRC32 table |
+| `src/deadtest/romidsym.asm` | the 8 Mbit's ROM phase: its lines' numbers (`RT_<T>_*`), the floating bus's CRC-8s, the 400/800 candidate counts (equates only) |
+| `src/deadtest/romid.asm` | its CRC-8 tables (p1, p2) and each candidate's CRC-8s per region, each table under its own `RID_NEED_<label>` guard |
+| `src/deadtest/romtext.txt` | its screen lines (`mkdtext.py`'s format) |
+
+`python tools/mkromid.py --check` checks the list against the dumps
+(every CRC32 there; the FP chip in every Atari set; the XL/XE candidates
+told apart by $C000's (p1, p2) alone, the 400/800 chips by their own
+across all three sockets; no candidate taken for a floating or blank
+region; no prototype) and that the committed files are up to date. Its
+`line()` and `chipline()` make every ROM-phase line, and `deadtest.py`'s
+checks use them too. `NOXLREPL` leaves the 16 XL/XE replacements out of a
+romtab: the 8K ROM tape (`diag-8k-02-rom`, and its disk) and the boot
+disk's ROM piece, which have no room for them; there an XL/XE
+replacement shows `UNKNOWN` (still not a pass).
 
 BASIC (`basread`): a cartridge if one is in, else an XL/XE's built-in
 ROM. The OS boots a tape (START held) or a disk with a cartridge in, and
@@ -517,11 +688,13 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `stagea.asm`, `ramcode.asm`, `chips.asm`, `speak.asm`, `font.txt`, `text.txt`, `romcrc8.asm`, `crc32tab.asm`, `words/` |
-| `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test) |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `speak.asm`, `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `MACHINE`, `RIDGO`, `RIDEND`), `logic.asm` (the read steps), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
+| `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
+| `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `mkfont.py`, `mkdtext.py`, `mkcrc8.py`, `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -598,17 +771,50 @@ and the long test's two review fixes (`mem-xe-scr7c` takes minutes).
 `run`, a look every 0.5 s): the diag start on each cartridge (an older 8
 Mbit as `.car` type 42 starts in bank 127), stage B's results on the
 simulator's `dead:` line (no RAM, a hole, a stuck bit, zero page, the
-stack, a mirror, a 130XE), the rows and verdicts, the beep codes, the OS
-chips (`--rompoke`, `--nochip`, no RAM), the other chips, the speech, test
-1's self-check (`--carpoke`). `--static` scans stage B's code, `--layout`
-every bank's tail, `--words` the words. The simulator's options for it:
-`--hole LO-HI` (no RAM there), `--nochip D800|E000`, `--rompoke`,
-`--carpoke BANK:ADDR=VAL`, `--vcounttop N` (VCOUNT stops there: a bad
-ANTIC), `--ramc000` (a 400/800 with RAM at $C000-$CFFF, holding power-on
-junk); it starts a diag cartridge at ($BFFE), takes a
-jump to the OS's reset entry as a cold start, draws display lists the CPU
-rewrites mid-frame (text and pictures) and fonts in the cartridge, and
-approximates GTIA's collisions.
+stack, a mirror, a 130XE), the rows and verdicts, the beep codes, the keys
+(any key goes on only with the RAM good, a held one only once released;
+never with no RAM), the OS chips (`--rompoke`, `--nochip`, a replacement),
+the other chips, the speech, test 1's self-check (`--carpoke`), and the 8
+Mbit's ROM phase (`rid-*`, `rid8-*` the 400/800, `ridx-*` the XL/XE):
+every line kind on each machine, the whole-chip rule, a floating bus's
+CRC-8 by chance on a full region (`ridx-p1float`), each chip made to fail,
+SELECT, a key during a word restarting the turns (`rid-keyword`, with
+`rid-keyword-0` its twin without the key), and an input held from before
+skipping the phrases (`rid-held-key`, `-fire`, `-start`: the turns go on,
+no word plays). `said(text, words)` checks which words a line is spoken
+with, in order: the word banks the simulator's cartridge log enters after
+the line shows (their numbers from `build/ridbanks.asm`); every result's
+word and every first word is checked somewhere. The other modes:
+
+- `--static`: stage B's code, and everything the ROM phase can reach
+  (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
+  stack, no zero-page or indirect use, no RAM operand, no write where RAM
+  may be but `MACHINE`'s own test.
+- `--layout`: every bank's tail in the 8 Mbit and 128K images, the dead
+  banks a run from bank 5 (5-114 on the 8 Mbit), and the 1 Mbit `.bin` the
+  `.car`'s 128K.
+- `--words`: every word whole pages, starting and ending at silence.
+- `--all-roms [all-<CRC32> ...]`: the ROM phase over every 10K and 16K
+  OS ROM in `_sysroms`, listed or not, 8 at a time (long, so not in the
+  default run): a listed ROM's lines, any other file `UNKNOWN` (each
+  400/800 socket on its own), never another line. A file equal to a listed
+  XL/XE ROM everywhere but $D000-$D7FF (the self-test, not read with no
+  RAM) reads as that ROM: a `NOTE` line names it every run.
+
+The simulator's options for it: `--hole LO-HI` (no RAM there), `--nochip
+D800|E000`, `--rompoke`, `--carpoke BANK:ADDR=VAL`, `--vcounttop N`
+(VCOUNT stops there: a bad ANTIC), `--ramc000` (a 400/800 with RAM at
+$C000-$CFFF, holding power-on junk); for the ROM phase `--romstuck
+LO-HI:BIT:LEVEL` (a data line stuck; BIT from 1, 4 = D3), `--romfill
+LO-HI:VAL`, `--romflaky LO-HI:BIT` (a bit inverted half the reads),
+`--romalias LO-HI:LINE` (address line A<LINE> reads 0), `--swapchips`
+(the 400/800's $E000 and $F000 chips), `--romchip ADDR=FILE` (one
+400/800 chip from another image), `--gtiadead`, `--pokeydead`,
+`--piadead`; and in carttest's and deadtest's checks, `@<CRC32>` names a
+ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), takes a jump to the
+OS's reset entry as a cold start, draws display lists the CPU rewrites
+mid-frame (text and pictures) and fonts in the cartridge, approximates
+GTIA's collisions, and logs each bank switch (`cartridge:`).
 
 ## Documentation pictures
 
@@ -635,7 +841,9 @@ line (no players or missiles). The 16k menu pictures walk tests 1-6 by
 their keys and then open line 8, the results (`--walk 1234568`); test 7
 shows there as not run. (The simulator's 32k+
 menu doesn't take the number keys, so it has no results picture of its
-own: the page is the same.)
+own: the page is the same.) The dead test's pictures run the 8 Mbit
+image: a pass, a fault (bank 2, D4), and with no RAM at all the ROM
+phase's $E000 line (`dead-noram`).
 
 ## Lessons learned
 
@@ -716,6 +924,21 @@ Notes from the sessions, for whoever works on this next.
   timer check that needs a frame takes `FRAMES 2`.
 - A test RAM image of all zeros can hide a bug (a 256-byte count wrapped
   to 0): the simulator's extra RAM holds power-on junk.
+- A CRC-8 is 1 in 256: an unlisted chip's region matched a floating
+  bus's (a Supermon variant in `_sysroms`). The ROM phase calls a region
+  `NOT THERE` only when it is also not full (some bit never 0 or never
+  1): real code always is full, a floating bus never is.
+- A press that restarts a loop must not trap it when held: a key, fire or
+  START stuck down stopped every word at once and restarted the turns
+  forever. The ROM phase now skips a turn's phrase when an input is
+  already down (`rd_n`), and the turns go on.
+- Before the screen goes off between banks, point ANTIC at a short list
+  of the bank's own (`SETDL dtop`, the title row): the next display
+  bank's first frame otherwise drew the old pointer's target in the new
+  bank (every line of it, for one frame).
+- A new check must fail on the build before the change, or on one broken
+  on purpose; one that passes there proves nothing. Several did at first
+  (the ROM phase's speech count, the key restart, the whole-chip rule).
 
 ## Contributing
 

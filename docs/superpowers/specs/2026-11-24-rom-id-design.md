@@ -343,3 +343,54 @@ uses the banks he said are free).
 8. ANTIC, GTIA, POKEY and the PIA are checked with no RAM too, as turns
    after the ROM regions, with v0.15's checks; the PIA's RAM results wait
    in X and Y while it is checked.
+
+## As built (2026-11-26)
+
+Built on branch `rom-id` (the plan:
+`docs/superpowers/plans/2026-11-24-rom-id.md`); the user guide and
+DEVELOPMENT.md describe it. Where it differs from the design above:
+
+- **Speech: the letter and the result.** Each region is spoken as its
+  letter and its result ("C pass", "E not atari", "D bad bit three", "E
+  swapped", "F wrong set"), a chip as its name and its result ("antic
+  pass", "pokey bad", "G T I A not checked"), not as the example above
+  ("C zero zero zero, rev two, pass"). **Names are not spoken**: the rev
+  and a replacement's name are on screen only (Mike's OK on the plan), so
+  no "eight", "rev", "N T S C", "pal", "ten", "eleven", "fifty nine" or
+  name words: 10 new words, 32 in all.
+- **SELECT and OPTION keep their jobs** (the code or the tune again; the
+  screen off while held) and never go on, with RAM or without; "any key"
+  is a keyboard key, START or fire. In the no-RAM loop nothing goes on.
+- **XL/XE identified by (p1, p2) of $C000**, not by the ($C000, $F000)
+  pair: both CRC-8s of $C000 alone tell all 24 candidates apart, so the
+  reads after it are shared by the four XL/XE turns (`XSH`), and every
+  region gets both CRCs. Any region that disagrees: `UNKNOWN` on every
+  region whose own reads (NOT THERE, UNSTABLE, BAD BIT n) say nothing more.
+- **NOT THERE needs a region that is not full** (OR not $FF or AND not
+  $00) as well as the floating bus's CRC-8: an unlisted chip in
+  `_sysroms` matched the floating bus's CRC-8 by chance. A full region
+  with that CRC goes on as any chip.
+- **One node space for the turns' phrases**, for both machines: each
+  display bank starts its own turn's phrase (its first word, then the
+  speech bank), so the speech bank never has to tell the machine again.
+- **A press during a word restarts the turns** from the first (no RAM:
+  nothing goes on); **an input already held when a turn would speak skips
+  that turn's phrase**, so a stuck key, fire button or START can't hold
+  the turns on one turn. With one held, the turns run silent (the fault's
+  phrase before them is a click).
+- **The screen is dark** while each turn's words play (about 0.9-2.1 s a
+  turn) and, between region turns, while the next region is read (about
+  0.15-0.3 s: a read bank has no display list, and there is no RAM to
+  hold one).
+- **Test 1's self-check covers the ROM phase's banks** (78 dead banks on
+  the 8 Mbit), so on the 8 Mbit its line comes at about 178 s from
+  power-on in the simulator.
+- **The 8K ROM tape and the boot disk's ROM piece** leave the 16 XL/XE
+  replacements out of their CRC32 table (`NOXLREPL`: no room); there an
+  XL/XE replacement shows `UNKNOWN`, still not a pass.
+- **A 400/800 line is its own chip's**: the $E000 and $F000 chips need
+  each other's set for PASS (else WRONG SET); the FP chip at $D800 is
+  judged on its own line (it is the same in every set).
+- **Banks** (8 Mbit): 10-20 the display banks (one per turn), 21-81 the
+  read banks, 82 the speech bank, 83-114 the 32 words, 115-127 free (13):
+  83 of the 96 banks that were free, where the design estimated about 90.
