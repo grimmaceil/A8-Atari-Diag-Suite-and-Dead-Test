@@ -556,7 +556,7 @@ def rid_speech_asm(wb):
     -> its bank. Returns build/rspeech.asm (the speech bank's RIDD0, RIDN0
     and its tables by node: rsw the word's bank, rsn the next node) and
     {turn: its display bank's part (RIDW1, its first word's bank; rtsp, by
-    r, the node after it)}."""
+    r, the node after it; RIDTD, its own end node)}."""
     n0 = RIDD0 + len(RIDTURNS)
     nodes, ids = [], {}
 
@@ -588,7 +588,8 @@ def rid_speech_asm(wb):
         first = rid_first(t)
         turns[t] = '\n'.join(
             [f"; made by build.py (rid_speech_asm): turn {t}'s phrases",
-             f'RIDW1\t= {bank(first)}\t\t; the first word, {first}: its bank']
+             f'RIDW1\t= {bank(first)}\t\t; the first word, {first}: its bank',
+             f"RIDTD\t= {RIDD0 + RIDTURNS.index(t)}\t\t; the turn's end node (no phrase)"]
             + rows('rtsp', starts)) + '\n'
     if n0 + len(nodes) > 256:
         sys.exit(f'rid_speech_asm: {len(nodes)} word nodes, the space holds {256 - n0}')
@@ -612,8 +613,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     (RIDSPEECH, its phrases build/rspeech.asm), each of these two kinds
     within a dead bank (mkcar.py's CODEMAX). With speech (the 8 Mbit), the
     word banks follow (src/deadtest/words/, a word a bank: RIDWB on, RIDWN
-    of them) and the show bank speaks (SPEECH, build/speech.asm); romid
-    needs speech (its turns speak)."""
+    of them, RIDW_<name> each word's) and the show bank speaks (SPEECH,
+    build/speech.asm); romid needs speech (its turns speak)."""
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
                     str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin')],
                    check=True)
@@ -635,7 +636,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
         if not speech:
             sys.exit('build_dead: the ROM phase (romid) speaks: it needs speech')
         f['ROMID'] = 1
-        syms = dict(syms, RIDWB=deadbk + DEADN + len(rbanks), RIDWN=len(wb))
+        syms = dict(syms, RIDWB=deadbk + DEADN + len(rbanks), RIDWN=len(wb),
+                    **{f'RIDW_{name}': n for name, n in wb.items()})
         (BUILD / 'ridbanks.asm').write_text(
             "; made by build.py (rid_layout): the ROM phase's turns and banks; do not edit\n"
             + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))

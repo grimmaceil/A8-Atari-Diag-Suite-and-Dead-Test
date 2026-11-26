@@ -25,6 +25,8 @@ Checks run images in build/ with the real OS ROM, as carttest.py does
 Mbit image as an older 8 Mbit cartridge (.car type 42: it powers up in
 bank 127), made before the checks run.
 """
+import functools
+import re
 import struct
 import sys
 from pathlib import Path
@@ -37,6 +39,46 @@ BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
 
 FOUND48 = 'FOUND: 400/800  RAM 48K'
+
+
+def ridsyms():
+    """build/ridbanks.asm's symbols (build.py's rid_layout and word banks)."""
+    syms = {}
+    for ln in open(BUILD / 'ridbanks.asm', encoding='latin-1'):
+        p = ln.split()
+        if len(p) == 3 and p[1] == '=':
+            syms[p[0]] = int(p[2])
+    return syms
+
+
+def said(text, words, t1=45):
+    """('fn', ...): the 8 Mbit's ROM phase speaks line text with these words
+    (src/deadtest/words/ names), in order: once text is on screen (first by
+    t1 s), the word banks the simulator's cartridge log enters next, up to
+    where the speech bank goes on to anything but a word bank (the phrase
+    over). Each word's bank is the build's (build/ridbanks.asm's
+    RIDW_<name>; RIDSP the speech bank)."""
+    return ('fn', t1, functools.partial(_said, text, list(words), t1))
+
+
+def _said(text, words, t1, screens, events, out):
+    syms = ridsyms()
+    wbank = {v: k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
+    at = min((t for t, sc in screens.items() if t <= t1 and text in sc), default=None)
+    if at is None:
+        return [f'by {t1} s: never {text!r}, so not heard']
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    after = [int(b) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m.group(1) if m else '')
+             if float(t) >= at]
+    got, i = [], next((k for k, b in enumerate(after) if b in wbank), len(after))
+    for k in range(i, len(after)):
+        if after[k] in wbank:
+            got.append(wbank[after[k]])
+        elif after[k] == syms['RIDSP'] and (k + 1 == len(after) or after[k + 1] not in wbank):
+            break
+    if got != words:
+        return [f'{text!r} spoken: {" ".join(got) or "nothing"}, not {" ".join(words)}']
+    return []
 
 
 def nobit1(t0, t1):
@@ -206,9 +248,13 @@ CHECKS = {
     'rid-chips': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('GTIA', 'OK')),
                    (10, 45, chipline('POKEY', 'OK')), (10, 45, chipline('PIA', 'OK')),
-                   ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]),
+                   ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]
+                  + [said(chipline(c, 'OK'), [c.lower(), 'pass'])
+                     for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]),
     'rid-antic': ('diag-cart-8mbit.car', ['--ram', '0', '--vcounttop', '128'],
-                  [(10, 45, chipline('ANTIC', 'BAD')), (10, 45, chipline('GTIA', '--'))]),
+                  [(10, 45, chipline('ANTIC', 'BAD')), (10, 45, chipline('GTIA', '--')),
+                   said(chipline('ANTIC', 'BAD'), ['antic', 'bad']),
+                   said(chipline('GTIA', '--'), ['gtia', 'skipped'])]),
     'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:13'],
                    [('ev', 13, 19, 0xD200, 72, 'min', 1)]),
     # each chip dead (sim.py's --gtiadead, --pokeydead, --piadead): its BAD
@@ -223,7 +269,8 @@ CHECKS = {
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
                 [(10, 45, chipline('PIA', 'BAD')),
                  (26, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                 ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]),
+                 ('out', 'ddra=$FF ddrb=$FF s=$FF', 60),
+                 said(chipline('PIA', 'BAD'), ['pia', 'bad'])]),
     # each turn's line spoken after it (romid/rspeak.asm: its region's
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
@@ -231,12 +278,35 @@ CHECKS = {
     # (14-60 s: 18780 writes measured, the count half that; 9283799, with
     # the fault phrase alone, 4641). START during a word (25.3 s: the PIA's,
     # the last turn's) starts the turns again from the first (OD8 at once,
-    # not after the tune: 32.2 s) and never goes on
+    # not after the tune: 32.2 s) and never goes on; without it, no OD8 line
+    # then (rid-keyword-0: 9283799's shorter round put one there). Which
+    # words a line is spoken with, in order: said() on the rid-*, rid8-* and
+    # ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [('ev', 14, 60, 0xD201, 0x18, 'min', 9390)]),
     'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:25.3'],
                     [(25.3, 28, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                      (30, 80, line('OS $D800', 'REV A/B, ANY', 'PASS')), (80, '!FOUND:')]),
+    'rid-keyword-0': ('diag-cart-8mbit.car', ['--ram', '0'],
+                      [(25.3, 28, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS'))]),
+    # a key, fire or START held from 9 s (OD8's line ends at 9.04 s): every
+    # phrase skipped (rd_n: no word, which it would stop, and the turns not
+    # started again), so the turns go on: the chips' lines in the first
+    # round (12.4-18.6 s), the second round's first line (22.7 s), and no
+    # word but the fault phrase's first, cut at once (one AUDC1 = $18 write
+    # by 25 s; held, fc01e2d's ROM phase stayed on OD8)
+    'rid-held-key': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:9:999'],
+                     [(9, 19, chipline(c, 'OK')) for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]
+                     + [(19, 25, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                        ('ev', 9.1, 25, 0xD201, 0x18, 'max', 1)]),
+    'rid-held-fire': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'FIRE:9:999'],
+                      [(9, 19, chipline(c, 'OK')) for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]
+                      + [(19, 25, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                         ('ev', 9.1, 25, 0xD201, 0x18, 'max', 1)]),
+    'rid-held-start': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:9:999'],
+                       [(9, 19, chipline(c, 'OK')) for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]
+                       + [(19, 25, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                          ('ev', 9.1, 25, 0xD201, 0x18, 'max', 1)]),
 
     # the 400/800's OS chips, a turn each before the other chips' (OD8, OE0,
     # OF0: romid/logic.asm, tools/mkrread.py): each chip named by its two
@@ -251,36 +321,45 @@ CHECKS = {
                    [(10, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                     (10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
                     (10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
-                    (45, '!OS $C000')]),
+                    (45, '!OS $C000'),
+                    said(line('OS $D800', 'REV A/B, ANY', 'PASS'), ['d', 'pass']),
+                    said(line('OS $E000', 'REV B NTSC', 'PASS'), ['e', 'pass']),
+                    said(line('OS $F000', 'REV B NTSC', 'PASS'), ['f', 'pass'])]),
     'rid8-apal': ('diag-cart-8mbit.car', ['--ram', '0', '--osrom', '@72B3FED4'],
                   [(10, 45, line('OS $E000', 'REV A PAL', 'PASS'))]),
     'rid8-osn': ('diag-cart-8mbit.car', ['--ram', '0', '--osrom', '@6B787243'],
                  [(10, 45, line('OS $D800', 'FASTCHIP', 'NOT ATARI')),
-                  (10, 45, line('OS $E000', 'NEWELL OSN 6.01', 'NOT ATARI'))]),
+                  (10, 45, line('OS $E000', 'NEWELL OSN 6.01', 'NOT ATARI')),
+                  said(line('OS $D800', 'FASTCHIP', 'NOT ATARI'), ['d', 'not_atari'])]),
     'rid8-bfix': ('diag-cart-8mbit.car', ['--ram', '0', '--osrom', '@F28BC97D'],
                   [(10, 45, line('OS $E000', 'UNKNOWN')), (10, 45, line('OS $F000', 'UNKNOWN'))]),
     'rid8-swap': ('diag-cart-8mbit.car', ['--ram', '0', '--swapchips'],
                   [(10, 45, 'OS $E000   SWAP: $F000 CHIP REV B NTSC'),
-                   (10, 45, 'OS $F000   SWAP: $E000 CHIP REV B NTSC')]),
+                   (10, 45, 'OS $F000   SWAP: $E000 CHIP REV B NTSC'),
+                   said('OS $E000   SWAP: $F000 CHIP REV B NTSC', ['e', 'swap'])]),
     'rid8-stuck': ('diag-cart-8mbit.car', ['--ram', '0', '--romstuck', 'E000-F000:4:0'],
-                   [(10, 45, line('OS $E000', 'BAD BIT 3'))]),
+                   [(10, 45, line('OS $E000', 'BAD BIT 3')),
+                    said(line('OS $E000', 'BAD BIT 3'), ['e', 'bad', 'bit', 'd3'])]),
     # (a bit stuck at 1: the AND's lowest bit never 0, past bit 0)
     'rid8-stuck1': ('diag-cart-8mbit.car', ['--ram', '0', '--romstuck', 'E000-F000:5:1'],
                     [(10, 45, line('OS $E000', 'BAD BIT 4'))]),
     'rid8-blank': ('diag-cart-8mbit.car', ['--ram', '0', '--romfill', 'F000-10000:FF'],
                    [(10, 45, line('OS $F000', 'BAD BIT 0'))]),
     'rid8-flaky': ('diag-cart-8mbit.car', ['--ram', '0', '--romflaky', 'E000-F000:3'],
-                   [(10, 45, line('OS $E000', 'UNSTABLE'))]),
+                   [(10, 45, line('OS $E000', 'UNSTABLE')),
+                    said(line('OS $E000', 'UNSTABLE'), ['e', 'unstable'])]),
     'rid8-alias': ('diag-cart-8mbit.car', ['--ram', '0', '--romalias', 'E000-F000:11'],
                    [(10, 45, line('OS $E000', 'UNKNOWN')),
                     (10, 45, '!' + line('OS $E000', 'REV B NTSC', 'PASS'))]),
     'rid8-nochip': ('diag-cart-8mbit.car', ['--ram', '0', '--nochip', 'E000'],
-                    [(10, 45, line('OS $E000', 'NOT THERE'))]),
+                    [(10, 45, line('OS $E000', 'NOT THERE')),
+                     said(line('OS $E000', 'NOT THERE'), ['e', 'not_there'])]),
     'rid8-ramc000': ('diag-cart-8mbit.car', ['--ram', '0', '--ramc000'],
                      [(10, 45, line('OS $E000', 'REV B NTSC', 'PASS'))]),
     'rid8-wset': ('diag-cart-8mbit.car', ['--ram', '0', '--romchip', 'E000=@C1B3BB02'],
                   [(10, 45, line('OS $E000', 'REV A NTSC', 'WRONG SET')),
-                   (10, 45, line('OS $F000', 'REV B NTSC', 'WRONG SET'))]),
+                   (10, 45, line('OS $F000', 'REV B NTSC', 'WRONG SET')),
+                   said(line('OS $F000', 'REV B NTSC', 'WRONG SET'), ['f', 'wrong_set'])]),
 
     # the XL/XE's OS ROM, one 16K chip (MACHINE: ROM at $C000), a turn per
     # region (XC0, XD8, XE0, XF0) before the other chips': $C000's two
@@ -290,7 +369,9 @@ CHECKS = {
     # runs the XL/XE turns; rid8-bntsc: a 400/800 never does); ridx-chips:
     # after XF0, the other chips' turns.
     'ridx-rev2': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
-                  [(10, 45, line(f'OS ${r}', 'REV 2', 'PASS')) for r in ('C000', 'D800', 'E000', 'F000')]),
+                  [(10, 45, line(f'OS ${r}', 'REV 2', 'PASS')) for r in ('C000', 'D800', 'E000', 'F000')]
+                  + [said(line(f'OS ${r}', 'REV 2', 'PASS'), [r[0].lower(), 'pass'])
+                     for r in ('C000', 'D800', 'E000', 'F000')]),
     'ridx-1200': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@1A1D7B1B'],
                   [(10, 45, line('OS $C000', '1200XL REV 11', 'PASS'))]),
     'ridx-59a': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@F0A236D3'],
@@ -298,11 +379,13 @@ CHECKS = {
     'ridx-xegs': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@1EAF4002'],
                   [(10, 45, line('OS $F000', 'REV 4', 'PASS'))]),
     'ridx-omni': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@BFA09B66'],
-                  [(10, 45, line('OS $C000', 'OMNIMON XL', 'NOT ATARI'))]),
+                  [(10, 45, line('OS $C000', 'OMNIMON XL', 'NOT ATARI')),
+                  said(line('OS $C000', 'OMNIMON XL', 'NOT ATARI'), ['c', 'not_atari'])]),
     'ridx-ramrod': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@64B77137'],
                     [(10, 45, line('OS $F000', 'RAMROD XL', 'NOT ATARI'))]),
     'ridx-other': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@0E5F9DC5'],
-                   [(10, 45, line('OS $C000', 'UNKNOWN'))]),
+                   [(10, 45, line('OS $C000', 'UNKNOWN')),
+                    said(line('OS $C000', 'UNKNOWN'), ['c', 'unknown'])]),
     # (ridx-variant: 81FF9D49, the 32-in-1's Omnimon XL, has RAMROD XL's
     # (and OMNIMON XL's) $D800-$FFFF and another $C000: UNKNOWN on every
     # region, never RAMROD XL nor OMNIMON XL on any line. ridx-c0same:
@@ -323,7 +406,8 @@ CHECKS = {
                    [(10, 45, line('OS $E000', 'UNKNOWN')), (10, 45, line('OS $C000', 'UNKNOWN')),
                     (45, '!' + line('OS $C000', 'REV 2', 'PASS'))]),
     'ridx-stuck': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romstuck', 'C000-10000:8:1'],
-                   [(10, 45, line('OS $C000', 'BAD BIT 7'))]),
+                   [(10, 45, line('OS $C000', 'BAD BIT 7')),
+                    said(line('OS $C000', 'BAD BIT 7'), ['c', 'bad', 'bit', 'd7'])]),
     'ridx-chips': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
                    [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('PIA', 'OK'))]),
 
@@ -491,11 +575,7 @@ def static_rid(table):
     nonzero, so a BNE or BEQ right after LDA DDRA, LDA DDRB or TSX, TXA goes
     one way along that path (the frame kernel's RAM-passed rows, shared
     with the show bank, are not reached)."""
-    syms = {}
-    for line in open(BUILD / 'ridbanks.asm', encoding='latin-1'):
-        p = line.split()
-        if len(p) == 3 and p[1] == '=':
-            syms[p[0]] = int(p[2])
+    syms = ridsyms()
     first, count, rb = syms['RIDBK'], syms['RIDN'], syms['RIDRB']
     lab = {}
     for line in open(BUILD / f'dead{SHOWBK}.lab', encoding='latin-1'):

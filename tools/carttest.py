@@ -155,15 +155,17 @@ def run(checks, names, step=STEP):
     A check: (image in build/, simulator options, [(time s, text) | (after
     s, time s, text) | ('ev', from s, to s, register, value, 'min'|'max',
     count) | ('out', text[, time s]): text in the simulator's own output by
-    then (5 s if no time), '!text': not in it])."""
+    then (5 s if no time), '!text': not in it | ('fn', time s, f): f(screens,
+    events, output) of the run to that time, its misses (strings)])."""
     names = names or list(checks)
     bad = 0
     for name in names:
         image, args, want = checks[name]
-        texts = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('ev', 'out')]
+        texts = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('ev', 'out', 'fn')]
         evs = [w for w in want if w[0] == 'ev']
         outs = [w[1] for w in want if w[0] == 'out']
-        end = max([t for _, t, _ in texts] + [w[2] for w in evs] + [STEP]
+        fns = [w for w in want if w[0] == 'fn']
+        end = max([t for _, t, _ in texts] + [w[2] for w in evs] + [STEP] + [w[1] for w in fns]
                   + [w[2] if len(w) > 2 else 5 for w in want if w[0] == 'out'])
         screens, events, out = sim(image, args, end, step)
         seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
@@ -180,6 +182,8 @@ def run(checks, names, step=STEP):
                  if not o.startswith('!') and o not in out]
         miss += [f'in the output: {o[1:]!r}' for o in outs
                  if o.startswith('!') and o[1:] in out]
+        for _, _, f in fns:
+            miss += f(screens, events, out)
         print(f'{name}: {"PASS" if not miss else "FAIL"}')
         for m in miss:
             bad += 1

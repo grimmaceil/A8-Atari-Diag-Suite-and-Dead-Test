@@ -47,7 +47,9 @@
 ; bank, romid/rspeak.asm, RIDSP, the rest), and the phrase's end, node
 ; RIDD0 + T, sends the speech bank on to the next turn's first bank with
 ; Y = 0 (rid_nx), or after the last, RIDEND. A key that stops a word starts
-; the turns again from the first (RIDGO). The word banks (RIDWB on, RIDWN of
+; the turns again from the first (RIDGO); one held already when the phrase
+; would start skips it (rd_n: straight to the turn's end node, RIDTD), so a
+; stuck key can't hold the turns back. The word banks (RIDWB on, RIDWN of
 ; them) play a word each with no RAM (speak.asm), and hand Y back to the
 ; show bank, whose spk_n sends it to the speech bank in the ROM phase.
 

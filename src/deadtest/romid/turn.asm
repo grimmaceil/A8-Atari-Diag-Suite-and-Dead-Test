@@ -5,10 +5,10 @@
 ; turn's with Y = 0, and it checks its chip first (romid/chips.asm). The
 ; screen is the show bank's (the frame kernel, frame.asm, from this bank's
 ; own copy of the lines) with line r in row 9, for ~1.5 s (POKEY's timer,
-; as v0.15's rp_show); then line r is spoken (rd_n), and the speech bank
-; goes on to the next turn. Meanwhile OPTION or up turns the screen off
-; while held, and SELECT or down goes back to the tune (RIDEND); no key goes
-; on (no RAM).
+; as v0.15's rp_show); then line r is spoken (rd_n; not while a key, START
+; or fire is held), and the speech bank goes on to the next turn.
+; Meanwhile OPTION or up turns the screen off while held, and SELECT or
+; down goes back to the tune (RIDEND); no key goes on (no RAM).
 ; Y = r throughout: the kernel passes it through, and ROW9 reads it.
 C_NONE	= $04			; a bank with no RAM (show.asm's)
 PMCOL	= 30			; the bit digits' first column (show.asm's)
@@ -104,10 +104,14 @@ rd_n	lda #0			; the time is up (the timer quiet)
 				; dtop is at the same place in every display bank)
 				; while the words play with the screen off, so the
 				; next display bank's first frame shows nothing stray
+	ANYKEY rd_h		; a key, START or fire held already: no phrase
 	lda rtsp,y		; line r's phrase: its first word (RIDW1: the
 	tay			; region's letter or the chip's name), Y the node
 	ldx #RIDW1		; after it (build/rtext.asm); the speech bank
 	jmp XBANK		; (romid/rspeak.asm) plays the rest, then the next turn
+rd_h	ldy #RIDTD		; (the word player stops on what ANYKEY tests, and
+	ldx #RIDSP		; a stopped word starts the turns again: held, it
+	jmp XBANK		; would never let them on): the turn's end node
 
 	.if [RIDTURN=T_ANT] .or [RIDTURN=T_GTI]	; ANTIC's check: A against Y
 rid_id					; (romid/chips.asm)
