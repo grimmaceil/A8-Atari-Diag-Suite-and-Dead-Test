@@ -7,8 +7,10 @@
 ;
 ; A 400/800 ROM turn T (OD8, OE0, OF0; socket R: D8, E0, F0), its banks:
 ;   R8GO       its first bank: p1 (CRC-8, polynomial $07) of the socket in
-;              the ROM's own byte order: a floating bus's (RFL_R) is NOT
-;              THERE; every byte read twice: UNSTABLE if they differ; the OR
+;              the ROM's own byte order: a floating bus's (RFL_R), with the
+;              socket not full (OR $FF and AND $00: never a floating bus's,
+;              always a chip's), is NOT THERE (RGCHK); every byte read
+;              twice: UNSTABLE if they differ; the OR
 ;              and the AND of the socket: BAD BIT n (the lowest bit never 1,
 ;              else the lowest never 0); then on with Y = p1, A = 0
 ;   the p2 chain  (mkrread: polynomial $1D, A the CRC, Y kept), ending in
@@ -45,11 +47,31 @@
 	.endif
 .endm
 
+; RGOR address, pages: A = A OR every byte of the region; RGAND: AND.
+; (Y the byte index, 0 at the end.)
+.macro RGOR
+	ldy #0
+	.rept :2
+	ora :1+.r*$100,y
+	iny
+	bne *-4			; (ora 3, iny 1)
+	.endr
+.endm
+.macro RGAND
+	ldy #0
+	.rept :2
+	and :1+.r*$100,y
+	iny
+	bne *-4
+	.endr
+.endm
+
 ; RGCHK T, R, address, pages: region R's own reads (at address, pages
-; long; turn T's lines): p1 a floating bus's NOT THERE, UNSTABLE, BAD BIT
-; n. Falls through with X = p1 of R; a result goes on with Y = its line to
-; rg_sh, or to rg_un (UNSTABLE): both are the using macro's, rg_sh within
-; a branch of the end.
+; long; turn T's lines): NOT THERE (p1 a floating bus's, and the region
+; not full: a floating bus never has every bit both 0 and 1, a chip's code
+; always has), UNSTABLE, BAD BIT n. Falls through with X = p1 of R; a
+; result goes on with Y = its line to rg_sh, or to rg_un (UNSTABLE): both
+; are the using macro's, rg_sh within a branch of the end.
 .macro RGCHK
 	RIDNEED rid_t1
 	lda #0			; the screen off: the display list is in the display
@@ -62,9 +84,19 @@
 	iny
 	bne *-8
 	.endr
-	cmp #RFL_:2		; a floating bus's: NOT THERE
-	bne rg_p1
-	ldy #RT_:1_NONE
+	cmp #RFL_:2		; a floating bus's p1: NOT THERE, unless the region
+	beq rg_fl		; is full (OR $FF, AND $00): then a chip whose p1
+	jmp rg_p1		; is the floating bus's by chance, on as any chip
+rg_fl	lda #0
+	RGOR :3, :4
+	cmp #$FF
+	bne rg_nt
+	RGAND :3, :4
+	cmp #0
+	bne rg_nt
+	lda #RFL_:2		; (full: A = its p1 again)
+	jmp rg_p1
+rg_nt	ldy #RT_:1_NONE
 	jmp rg_sh
 rg_p1	tax			; X = p1 from here on
 	ldy #0			; every byte twice: UNSTABLE if they differ
@@ -77,12 +109,7 @@ rg_p1	tax			; X = p1 from here on
 	bne *-12
 	.endr
 	lda #0			; the OR: BAD BIT n, n the lowest bit never 1
-	ldy #0
-	.rept :4
-	ora :3+.r*$100,y
-	iny
-	bne *-4
-	.endr
+	RGOR :3, :4
 	ldy #RT_:1_BIT0
 rg_o	lsr
 	bcs rg_o1
@@ -91,12 +118,7 @@ rg_o1	iny
 	cpy #RT_:1_BIT0+8
 	bne rg_o
 	lda #$FF		; the AND: BAD BIT n, n the lowest bit never 0
-	ldy #0
-	.rept :4
-	and :3+.r*$100,y
-	iny
-	bne *-4
-	.endr
+	RGAND :3, :4
 	ldy #RT_:1_BIT0
 rg_a	lsr
 	bcs rg_sh

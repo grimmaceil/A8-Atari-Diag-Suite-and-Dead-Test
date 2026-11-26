@@ -292,6 +292,11 @@ CHECKS = {
     'ridx-c0same': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@527E72BE'],
                     [(10, 45, line('OS $C000', 'UNKNOWN')), (10, 45, line('OS $F000', 'UNKNOWN')),
                      (45, '!RAMROD XL')]),
+    # (A702A480, a Supermon variant: p1 of its $C000 is a floating bus's by
+    # chance, but its bytes are full, every bit both 0 and 1: a chip, not
+    # NOT THERE; rid8-nochip: a pulled chip still is)
+    'ridx-p1float': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@A702A480'],
+                     [(10, 45, line('OS $C000', 'UNKNOWN')), (45, '!' + line('OS $C000', 'NOT THERE'))]),
     'ridx-e0bad': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--rompoke', 'E123=00'],
                    [(10, 45, line('OS $E000', 'UNKNOWN')), (10, 45, line('OS $C000', 'UNKNOWN')),
                     (45, '!' + line('OS $C000', 'REV 2', 'PASS'))]),
@@ -539,14 +544,18 @@ def all_roms():
     FP chips are the 10K sets' $D800 chips) and per other 10K or 16K file in
     _sysroms (mkromid.SYSROMS, read as data, run as the OS ROM). A 16K file
     is an XL/XE's one chip (--xl): a listed ROM's name on every region,
-    PASS for Atari, else NOT ATARI; any other file UNKNOWN on every region.
+    PASS for Atari, else NOT ATARI; any other file UNKNOWN on every region,
+    but one equal to a listed XL/XE ROM everywhere except $D000-$D7FF (the
+    self-test area, not read with no RAM: the design's result) reads as
+    that ROM, and a NOTE names it every run.
     A 10K file is a 400/800's three chips (no --xl), each its own: a socket
     holding a listed chip shows it (PASS or NOT ATARI; an Atari set whose
     other socket holds another set's WRONG SET; the other socket's chip
     SWAP), any other socket UNKNOWN. A region's own reads come first: the
     bytes of a floating bus NOT THERE, a bit never 1 (else never 0) BAD BIT
     n. Every other line of the region's turn: never, 0-45 s.
-    {name: check}, name all-<CRC32>; and {name: the file's name}."""
+    {name: check}, name all-<CRC32>; {name: the file's name}; and {name:
+    its NOTE}."""
     import re
     import zlib
     from functools import reduce
@@ -580,13 +589,22 @@ def all_roms():
     def chip(r, b):
         return next((c for c in socks[r] if c.data == b), None)
 
-    checks, names = {}, {}
+    xlroms = [r for r in roms if r.fit == 'xl']
+    checks, names, notes = {}, {}, {}
     for crc, (fname, d) in files.items():
         base = 0xC000 if len(d) == 0x4000 else 0xD800
         part = {r: d[lo - base:lo - base + n] for r, (lo, n) in M.REGIONS.items() if lo >= base}
         want = {}
         if base == 0xC000:
             rom = listed.get(crc)
+            if rom is None:             # a listed ROM's every byte the ROM phase reads
+                rom = next((x for x in xlroms
+                            if all(M.region(x, r) == part[r] for r in xl.values())), None)
+                if rom:
+                    notes[f'all-{crc:08X}'] = (
+                        f'NOTE: {crc:08X} {fname} reads as {rom.screen.strip()} '
+                        f'(${rom.crc32:08X}): differs only in $D000-$D7FF, the self-test '
+                        'area, not read with no RAM')
             for t, r in xl.items():
                 lab, o = M.label(r), own(r, part[r])
                 want[t] = (M.line(lab, o) if o else M.line(lab, 'UNKNOWN') if rom is None
@@ -614,7 +632,7 @@ def all_roms():
                         [(10, 45, w) for w in want.values()]
                         + [(45, '!' + x) for t, w in want.items() for x in lines[t] if x != w])
         names[name] = f'{"listed" if crc in listed else "other"}, {fname}'
-    return checks, names
+    return checks, names, notes
 
 
 def _one(item):
@@ -666,9 +684,12 @@ def main():
     if '--static' in args:
         sys.exit(1 if static() else 0)
     if '--all-roms' in args:
-        checks, about = all_roms()
-        sys.exit(1 if run_parallel(checks, [a for a in args if a != '--all-roms'], about)
-                 else 0)
+        checks, about, notes = all_roms()
+        names = [a for a in args if a != '--all-roms'] or list(checks)
+        for n in names:
+            if n in notes:
+                print(notes[n])
+        sys.exit(1 if run_parallel(checks, names, about) else 0)
     if '--layout' in args:
         n = layout((BUILD / 'diag-cart-8mbit.bin').read_bytes(), 'diag-cart-8mbit.bin')
         car = (BUILD / 'diag-cart.car').read_bytes()
