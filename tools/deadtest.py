@@ -6,9 +6,11 @@ rest of the cartridge.
   python tools/deadtest.py b-good     only these
   python tools/deadtest.py --static   stage B's code: no stack, zero page
                                       or indirect use, no OS ROM reads; the
-                                      8 Mbit's ROM phase (its banks and the
-                                      show bank's rid_go): no stack, zero
-                                      page, indirect or RAM use
+                                      8 Mbit's ROM phase (its banks, the
+                                      word banks, the show bank's rid_go
+                                      and spk_n's way to the speech bank):
+                                      no stack, zero page, indirect or RAM
+                                      use
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit and 128K images,
                                       and the 1 Mbit .bin is the .car's 128K
   python tools/deadtest.py --all-roms [all-<CRC32> ...]
@@ -193,11 +195,14 @@ CHECKS = {
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
-    # at a time in row 9, ~1.5 s each, then the tune again. The chips' turns
-    # in registers only: the PIA check gives DDRA and DDRB back (the dead:
-    # line at the end); ANTIC bad leaves GTIA unjudged (--); SELECT during
-    # the ROM phase (at 13 s: ANTIC's turn) starts the tune again (bank 1's
-    # long beep, 72: at 15.3 s; without SELECT, at 20.6 s)
+    # at a time in row 9, ~1.5 s each and then spoken, then the tune again
+    # (a round: 24.7 s on a 400/800, 27.9 s on an XL/XE, 31.6 s with every
+    # XL/XE region BAD BIT, ridx-stuck: within 0-45 s a whole round, and
+    # every line after 10 s, the first turn's in the second round, by 40.7
+    # s). The chips' turns in registers only: the PIA check gives DDRA and
+    # DDRB back (the dead: line at the end); ANTIC bad leaves GTIA unjudged
+    # (--); SELECT during the ROM phase (at 13 s: OF0's turn) starts the tune
+    # again (bank 1's long beep, 72: at 15.3 s; without SELECT, at 28.3 s)
     'rid-chips': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('GTIA', 'OK')),
                    (10, 45, chipline('POKEY', 'OK')), (10, 45, chipline('PIA', 'OK')),
@@ -208,16 +213,30 @@ CHECKS = {
                    [('ev', 13, 19, 0xD200, 72, 'min', 1)]),
     # each chip dead (sim.py's --gtiadead, --pokeydead, --piadead): its BAD
     # line, and the next turn still runs (after the PIA, the next round's
-    # first turn, OD8: the PIA's turn ends at 18.6 s, the next OD8 shows from
-    # 24.5 s); the PIA's check gives DDRA and DDRB back on its BAD path too
+    # first turn, OD8: the PIA's turn and its phrase end at 26.3 s, the next
+    # OD8 shows from 32.2 s); the PIA's check gives DDRA and DDRB back on its
+    # BAD path too
     'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
                   [(10, 45, chipline('POKEY', 'BAD')), (10, 45, chipline('PIA', 'OK'))]),
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
                 [(10, 45, chipline('PIA', 'BAD')),
-                 (19, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                 (26, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                  ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]),
+    # each turn's line spoken after it (romid/rspeak.asm: its region's
+    # letter or its chip, then its result; the screen off meanwhile, as for
+    # every word): the word player's middle level (AUDC1 = $18, only a word
+    # bank writes it) through the turns, not only in v0.15's fault phrase
+    # (14-60 s: 18780 writes measured, the count half that; 9283799, with
+    # the fault phrase alone, 4641). START during a word (25.3 s: the PIA's,
+    # the last turn's) starts the turns again from the first (OD8 at once,
+    # not after the tune: 32.2 s) and never goes on
+    'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
+                  [('ev', 14, 60, 0xD201, 0x18, 'min', 9390)]),
+    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:25.3'],
+                    [(25.3, 28, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                     (30, 80, line('OS $D800', 'REV A/B, ANY', 'PASS')), (80, '!FOUND:')]),
 
     # the 400/800's OS chips, a turn each before the other chips' (OD8, OE0,
     # OF0: romid/logic.asm, tools/mkrread.py): each chip named by its two
@@ -320,7 +339,7 @@ CHECKS = {
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too: a byte changed in bank 9 (~1.6 s a
-    # bank, the ROM phase's included: its line at 176.5 s)
+    # bank, the ROM phase's included: its line at 178.0 s)
     'self-ok': ('diag-cart-8mbit.car', [], [(187, 'DIAG CART  SELF-CHECK OK')]),
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
                   [(187, 'DIAG CART  self-check#failed')]),
@@ -439,6 +458,7 @@ def static():
 
 
 XBANK = 0xBFF0                    # the tail's bank switch (main.asm)
+WDATA = 0xA800                    # a word bank's word (speak.asm): its code below
 SHOWBK = 6                        # the show bank (DEADBK + 1): its rid_go
 # common.asm's MACHINE: its write test at $C000 (RAM there: a 400/800), the
 # byte read back and put back: lda $C000 / tax / eor #$FF / sta $C000 /
@@ -451,18 +471,22 @@ WRITES = ('STA', 'STX', 'STY', 'INC', 'DEC', 'ASL', 'LSR', 'ROL', 'ROR')
 
 def static_rid(table):
     """The 8 Mbit's ROM phase runs with no RAM at all: its banks (RIDBK on,
-    RIDN of them: build.py's build/ridbanks.asm) from their entries ($A000
-    cold, $A003 phase), and the show bank's way in (rid_go: RIDGO and
-    MACHINE). Every instruction reachable (branches and jumps followed, a
-    path ending at a jump to XBANK or to itself) uses no stack (nor TXS: S
-    holds bank 3's result), no zero-page or indirect addressing, no unknown
-    opcode, no RAM operand (below $A000), writes nothing to the cartridge
-    ($A000-$BFFF) nor to $C000-$CFFF or $D800-$FFFF (RAM on a 400/800 with
-    RAM at $C000, or on an XL/XE with the OS switched out), but MACHINE's
-    write test (MACHINE_TEST, which puts the byte back); the chips at
-    $D000-$D7FF may be written. Its jumps stay in the bank's code: up to the
-    font ($A000-$BBFF), or in a read bank (RIDRB on: no font) up to $BEFF.
-    (The OS ROM at $C000-$FFFF may be read: the ROM phase reads the ROM.)
+    RIDN of them: build.py's build/ridbanks.asm; the speech bank, RIDSP, the
+    last) and the word banks it plays (RIDWB on, RIDWN of them) from their
+    entries ($A000 cold, $A003 phase), and the show bank's ways in (rid_go:
+    RIDGO and MACHINE; spk_n's way to the speech bank, up to sp_v, where
+    v0.15's word path goes on). Every instruction reachable (branches and
+    jumps followed, a path ending at a jump to XBANK or to itself, or at a
+    stop) uses no stack (nor TXS: S holds bank 3's result), no zero-page or
+    indirect addressing, no unknown opcode, no RAM operand (below $A000),
+    writes nothing to the cartridge ($A000-$BFFF) nor to $C000-$CFFF or
+    $D800-$FFFF (RAM on a 400/800 with RAM at $C000, or on an XL/XE with
+    the OS switched out), but MACHINE's write test (MACHINE_TEST, which puts
+    the byte back); the chips at $D000-$D7FF may be written. Its jumps stay
+    in the bank's code: up to the font ($A000-$BBFF), in a read bank or the
+    speech bank (RIDRB on: no font) up to $BEFF, in a word bank up to its
+    word ($A000-$A7FF). (The OS ROM at $C000-$FFFF may be read: the ROM
+    phase reads the ROM.)
     The ROM phase runs only with no RAM anywhere: DDRA, DDRB and S are
     nonzero, so a BNE or BEQ right after LDA DDRA, LDA DDRB or TSX, TXA goes
     one way along that path (the frame kernel's RAM-passed rows, shared
@@ -478,11 +502,13 @@ def static_rid(table):
         p = line.split()
         if len(p) == 3:
             lab[p[2].upper()] = int(p[1], 16)
-    walks = [(SHOWBK, [lab['RID_GO']], 0xBC00)]
-    walks += [(bank, [0xA000, 0xA003], 0xBF00 if bank >= rb else 0xBC00)
+    walks = [(SHOWBK, [lab['RID_GO'], lab['SPK_N']], 0xBC00, {lab['SP_V']})]
+    walks += [(bank, [0xA000, 0xA003], 0xBF00 if bank >= rb else 0xBC00, set())
               for bank in range(first, first + count)]
+    walks += [(bank, [0xA000, 0xA003], WDATA, set())
+              for bank in range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN'])]
     n, bad = 0, []
-    for bank, entries, top in walks:
+    for bank, entries, top, stops in walks:
         code = (BUILD / f'dead{bank}.bin').read_bytes()
 
         def machine(at):
@@ -496,6 +522,8 @@ def static_rid(table):
             if (pc, st) in seen:
                 continue
             seen.add((pc, st))
+            if pc in stops:
+                continue
             if not 0xA000 <= pc < top:
                 bad.append(f'bank {bank} ${pc:04X}: outside the code')
                 continue
@@ -534,8 +562,10 @@ def static_rid(table):
                     todo += [(pc + 2, None), (to, None)]
             else:
                 todo.append((pc + size, nst))
-    print(f'ROM phase, banks {first}-{first + count - 1} (read banks from {rb}) and the '
-          f"show bank's rid_go: {n} instructions: {'PASS' if not bad else 'FAIL'}")
+    print(f'ROM phase, banks {first}-{first + count - 1} (read banks from {rb}, the speech '
+          f"bank {syms['RIDSP']}), its word banks {syms['RIDWB']}-"
+          f"{syms['RIDWB'] + syms['RIDWN'] - 1} and the show bank's rid_go and spk_n: "
+          f"{n} instructions: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad)

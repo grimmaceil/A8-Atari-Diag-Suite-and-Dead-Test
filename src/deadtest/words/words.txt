@@ -25,3 +25,14 @@ d4: four
 d5: five
 d6: six
 d7: seven
+# the ROM phase's (no RAM: each region's letter, then its result)
+c: C
+d: D
+e: E
+f: F
+not_atari: not atari
+unknown: unknown
+unstable: unstable
+swap: swapped
+wrong_set: wrong set
+skipped: not checked

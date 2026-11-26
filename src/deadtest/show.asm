@@ -469,8 +469,26 @@ sf_p	lsr
 	jmp spk_n
 sf_i	ldy #ST_PIA
 
-; spk_n: node Y's word, or (node 1) the phrase is over.
-spk_n	cpy #1
+; spk_n: node Y's word, or (node 1) the phrase is over. In the ROM phase
+; (ROMID: PACTL bit 1 set, no RAM anywhere) node Y is of its turns'
+; phrases: to the speech bank (romid/rspeak.asm), Y as it came.
+spk_n
+	.ifdef ROMID		; (deadtest.py --static walks this, up to sp_v)
+	lda PACTL
+	and #2
+	beq sp_v
+	lda DDRA
+	beq sp_v
+	lda DDRB
+	beq sp_v
+	tsx
+	txa
+	beq sp_v
+	ldx #RIDSP
+	jmp XBANK
+sp_v
+	.endif
+	cpy #1
 	beq spdone
 	lda nword,y
 	tax

@@ -20,9 +20,10 @@
 ; bank and RIDTB_<T> its display bank. The display banks come first, then
 ; from RIDRB the ROM turns' read banks (tools/mkrread.py, romid/logic.asm;
 ; RIDB_<T>_<i>, i = 0 the turn's first bank; the XL/XE turns' shared
-; chains, no turn of their own, RIDB_XSH_<i> from RIDFB_XSH). Every
-; ROM-phase bank is entered only at its $A003 (main.asm's phase, or a
-; read bank's own), by XBANK:
+; chains, no turn of their own, RIDB_XSH_<i> from RIDFB_XSH), and last
+; the speech bank, RIDSP (romid/rspeak.asm). Every ROM-phase bank is
+; entered only at its $A003 (main.asm's phase, or a read bank's or the
+; speech bank's own), by XBANK:
 ;   a turn's first bank      with Y = 0: it works out the result r (a ROM
 ;                            turn's in its read banks, ending in its display
 ;                            bank);
@@ -31,7 +32,9 @@
 ;                            r while it shows it;
 ;   a chip turn              its first bank is its display bank: entered
 ;                            with Y = 0, it checks the chip (romid/chips.asm)
-;                            and then shows line r.
+;                            and then shows line r;
+;   the speech bank          with Y = a node of the turns' phrases
+;                            (romid/rspeak.asm).
 ;
 ; The turn list lives here: RID1XL and RID1800 (the first turn's first bank
 ; on each machine) and RIDNX_<T> for every turn number (the next turn's
@@ -40,10 +43,13 @@
 ; turns' RIDNX_<T> on to RIDFB_ANT.
 ;
 ; How a turn says "next": its display bank, when its time is up (Y = r),
-; runs RIDNEXT: on to the next turn's first bank with Y = 0, or after the
-; last, RIDEND. (A spoken phrase for the turn goes between the two: the
-; display ends at turn.asm's rd_n with Y = r, and the phrase's last step
-; goes on as RIDNEXT does.)
+; speaks line r (turn.asm's rd_n: the phrase's first word, then the speech
+; bank, romid/rspeak.asm, RIDSP, the rest), and the phrase's end, node
+; RIDD0 + T, sends the speech bank on to the next turn's first bank with
+; Y = 0 (rid_nx), or after the last, RIDEND. A key that stops a word starts
+; the turns again from the first (RIDGO). The word banks (RIDWB on, RIDWN of
+; them) play a word each with no RAM (speak.asm), and hand Y back to the
+; show bank, whose spk_n sends it to the speech bank in the ROM phase.
 
 ; the first turn
 RID1XL	= RIDFB_XC0		; XL/XE
@@ -63,7 +69,8 @@ RIDNX_POK = RIDFB_PIA
 RIDNX_PIA = 0			; the last
 
 ; rid_nx RIDNXT: the turn list as a table, by turn number: the next turn's
-; first bank, 0 after the last (the label on the macro's line names it).
+; first bank, 0 after the last (the label on the macro's line names it;
+; the speech bank's, after each turn's phrase).
 .macro RIDNXT
 nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 	dta RIDNX_OD8,RIDNX_OE0,RIDNX_OF0
@@ -126,15 +133,4 @@ rg_8	ldx #RID1800
 	ldx #DEADBK+1
 	ldy #0
 	jmp XBANK
-.endm
-
-; RIDNEXT: a display bank's turn (RIDTURN) is over: on to the next turn's
-; first bank with Y = 0, or after the last, RIDEND. Needs rid_nx (RIDNXT)
-; in the bank.
-.macro RIDNEXT
-	ldx rid_nx+RIDTURN
-	beq rn_end
-	ldy #0
-	jmp XBANK
-rn_end	RIDEND
 .endm
