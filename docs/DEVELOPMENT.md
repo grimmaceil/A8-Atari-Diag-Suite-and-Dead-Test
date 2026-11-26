@@ -90,6 +90,9 @@ Every build copies the release files that changed to the share (`SHARE`
 in `tools/build.py`: the author's MiSTer `_diag` folder; change it for
 yours), so a new build can be tried at once. A copy that fails prints `NOT
 deployed` and the build goes on. FAST and fault builds are never copied.
+The ROM map (`build/diag-rommap.car`, `.rom`, `-8mbit.bin`: [The ROM
+map](#the-rom-map)) is built and copied too, named as a release file
+(`diag-rommap-v0.15.car`), but isn't one yet: it stays out of `carts/`.
 
 ## The programs
 
@@ -442,6 +445,74 @@ splitting rules on made-up turns.
 type 1): banks 5 and 6 in one, no stage A, no speech, no bank switching,
 no hand-over (`mkcar.py --std8k`).
 
+### The ROM map
+
+`src/rommap/main.asm` (design
+`docs/superpowers/specs/2026-11-26-rommap-cart-design.md`, plan
+`docs/superpowers/plans/2026-11-26-rommap-cart.md`) is a cartridge of its
+own, not part of the suite: it shows what every page from $C000 to $FFFF
+reads ($D000-$D7FF, the I/O chips', left out: 56 pages), to measure a
+400/800's ROM board as it stands. `build_rommap` makes
+`build/diag-rommap.rom` (the 8K, its diag header at $BFFA), `.car` (type
+1) and `diag-rommap-8mbit.bin` (the 8 Mbit MaxFlash's raw 1 MB: the 8K in
+all 128 banks, as the program never switches banks, so it starts whether
+the cartridge powers up in bank 0 or, as older ones do, in bank 127). They are deployed with the release files, named as
+those are (`diag-rommap-v0.15.car`), but not copied to `carts/`: that
+waits for a release.
+
+- **Start:** the diag flag ($BFFD = $80, init at `cold`), as the dead
+  test. `cold` sets every chip, then checks $0000-$1FFF (zero page by
+  `sta $00,x`, the rest through a zero-page pointer) before it uses RAM;
+  without it a display list, line and font from ROM say `NEEDS RAM AT
+  $0000-$1FFF`. No OS routine, font or vector after that; interrupts stay
+  off. The display list, the screen and the font (the dead test's,
+  `build/dtfont.bin`) are copied to RAM: display list $0200, title and
+  pass rows $0240, per-page results $0300-$0437, the 8 copies $0800-$0FFF,
+  font $1000, the lines $1400-$1DFF (4 screens of 16 rows).
+- **Reads:** each page 8 times with DMACTL = 0, only where it doesn't
+  show: the last row ends at line 183, so a read (`readcp`: a copy to RAM
+  by `lda (src),y`, ~16 VCOUNT steps) may start from VCOUNT 92 up to
+  `RLIMN` 114 (NTSC; `RLIMP` 139 PAL), and `dmaon` turns DMA back on, the
+  display list pointer written again, in the vertical blank (VCOUNT 124 on,
+  or 0-3). That is 2 reads a frame on NTSC, 3 on PAL; a pass takes ~3.9 s
+  NTSC, ~3.5 s PAL. Between the windows, with the screen on, `chunk` looks
+  at a copy: the first gets its CRC-16 and "all one value", each other is
+  compared with it (the bits that differ, `vpass`). A piece of work starts
+  only if it ends before the next window (`WORKVC`). The bits seen to vary
+  are kept from pass to pass (`PVARY`).
+- **Results** (`endpass`, after the last page; `clsfy` per page): `BITS
+  VARY` with the bits; else, for a page not all one value, a chip (`best`):
+  every `etab` entry with the page's CRC-16, each scored by the pages of
+  its 4K that are that chip's in place (`extend`'s hits: the 4Ks are the
+  400/800 sockets', so an XL/XE image that holds a 400/800 chip's pages,
+  as XL FIX holds rev B's, never wins over the chip; and rev A and rev B,
+  which share the $E000 chip's first pages, are told apart by the rest),
+  on a tie the chip of the line before, else the first in the table; then
+  followed on as far as its pages go in order (to $CFFF or $FFFF: an XL/XE
+  image's $D800-$FFFF is one line). Fewer than 2 pages in a row is no
+  chip: one page alone could be the CRC-16 matching by chance (about 1 in
+  100 for any unknown page: 614 different CRC-16s in the table). A page
+  all one value is `THE ADDRESS` (its own high byte) or `ALL $nn`, never
+  the first page of a chip's line, but goes on one. Else `UNKNOWN`. Pages
+  in a row with the same result (and key) are one line, never across
+  $D000; `line` writes `$SSSS-$EEEE  result`, a chip as `E000 CHIP REV B
+  NTSC +$300` (CHIP left out where it wouldn't fit 40 columns with an
+  offset: a name over 11 characters) or an XL/XE image's own name.
+- **Screens:** 16 lines a screen; SELECT (`keys`: a press after 3 frames
+  up; during `endpass` only noted, `flipreq`) shows the next by the
+  display list's LMS (`setlms`). Row 1: `PASS n` (BCD) and `SCREEN s OF
+  n  SELECT=NEXT`.
+- **Tables:** `src/rommap/pagetab.asm`, made by `build.py`'s `rommap_tab`
+  from `mkromid.load()`: every chip that can be read at $C000-$FFFF, each
+  400/800 socket's (`mkromid.socket`, the Atari chips first) then each
+  XL/XE image (all 64 pages), 39 chips; for each its socket's high byte (0
+  for an XL/XE image), pages, where they start in `etab` and its name;
+  `etab` holds each page's CRC-16 (CRC-16/CCITT-FALSE: polynomial $1021,
+  from $FFFF, `build.py`'s `crc16`), 1752 entries; and the CRC-16 table.
+  Committed, as `mkromid.py`'s tables are: a build makes it again when the
+  dumps are there (and writes it only if it changed), else uses it as it
+  is.
+
 ### BASCRC
 
 `src/basic/bascrc.bas` is the author's BASIC program that checks a BASIC
@@ -690,11 +761,12 @@ These came from the author's direction over the sessions:
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
 | `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `speak.asm`, `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `MACHINE`, `RIDGO`, `RIDEND`), `logic.asm` (the read steps), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
+| `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -815,6 +887,54 @@ ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), 
 OS's reset entry as a cold start, draws display lists the CPU rewrites
 mid-frame (text and pictures) and fonts in the cartridge, approximates
 GTIA's collisions, and logs each bank switch (`cartridge:`).
+
+**The 400/800's ROM board** (the service manual's Fig 4-10; not with
+`--xl` or `--xe`, which keep their one 16K chip). Every socket gets
+A0-A10, A11 on pin 18 and A12 on pin 21; pin 20 is S6 ($D000-$DFFF) on
+socket D and S7 ($E000-$FFFF) on sockets E and F. Each Atari mask ROM
+decides in its mask what pins 18 and 21 mean: the math chip (FP,
+C012399) answers with both high (its 2K at a & $7FF), the $E000 chip (E,
+C012499) with pin 21 low (A11 on pin 18; its 4K at a & $FFF), the $F000
+chip (F, C014599) with pin 21 high (its 4K at a & $FFF). `board()` makes
+from the sockets, for each 2K of $D800-$FFFF, the chips that answer
+there; $D000-$D7FF stays the I/O chips'. The options:
+
+- `--sockets D=C,E=C,F=C`: which chip sits in which socket, C being `FP`,
+  `E`, `F` or `-` (none); a socket not named holds its own chip, and the
+  default, each in its own, reads exactly as the OS image. Mike's 800
+  with the math and $E000 chips swapped is `--sockets D=E,E=FP,F=F`:
+  nothing answers at $D800-$EFFF, the F chip alone at $F000-$F7FF, the F
+  and FP chips both at $F800-$FFFF.
+- `--fight and|flaky`: two chips answering at once read as the AND of
+  their bytes (`and`, the default), or the AND with each bit they differ
+  in random per read (`flaky`).
+- `--emptyread addr|ff|noise`: a selected socket where no chip answers
+  (and `--nochip`'s range) reads the address high byte (`addr`, the
+  floating bus, the default), $FF, or a random byte each read (`noise`).
+  The emulator Altirra's notes say a real 400/800's bus floats there
+  (reads vary) while an XL/XE's pull-ups give $FF; which a real 800
+  gives is what the ROM map is for.
+
+`--romalias` acts on the address before the board; `--swapchips` swaps
+the E and F chips' bytes (data only) wherever they sit; `--romchip`,
+`--rompoke` and the other `--rom*` faults go with each chip's bytes, at
+its image's addresses. `deadtest.py`'s `board-*` checks run the dead test
+on it (`board-home` the same lines as `rid8-bntsc`; `board-mike` `NOT
+THERE` at $D800 and $E000, never a $F000 PASS; `board-mike-flaky`
+`UNSTABLE`).
+
+`tools/rommaptest.py` runs the ROM map's checks (carttest's `run`, a look
+every 0.37 s: the map's reads turn the screen off below its last row, a
+third of each frame, and a step of no whole number of frames keeps the
+looks from all landing there): a normal 800 (NTSC and PAL), an XL/XE, Mike's 800
+(`--emptyread addr`, `noise`, `--fight flaky`), an empty socket reading
+$FF on 8K of RAM, a changed byte and an address line (a chip's line
+broken where its offsets break), more lines than a screen (SELECT), and
+no RAM. The 8 Mbit image: `map-8mbit-layout` checks every bank is the
+`.rom` (bank 127's header and vectors bank 0's), and `map-old8m` runs it
+from bank 127 as an older 8 Mbit MaxFlash does (`.car` type 42, made
+before the checks). Its own file, so the dead test's suite stays as it
+was.
 
 ## Documentation pictures
 

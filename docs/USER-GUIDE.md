@@ -40,7 +40,7 @@ still reads a cartridge left in (see [BASIC cartridges](#basic-cartridges)).
 3. [Every test, and where to find it](#every-test-and-where-to-find-it)
 4. [Reading the results: the screen, colours, beeps, items](#reading-the-results)
 5. [The tests, screen by screen](#the-tests-screen-by-screen)
-6. [When something fails](#when-something-fails)
+6. [When something fails, and the ROM map](#when-something-fails)
 7. [Other ways to run it: the disk set and cassettes](#other-ways-to-run-it)
 8. [Questions](#questions)
 
@@ -1125,6 +1125,58 @@ blaming a chip.
   it again (one failed load means nothing). If it fails every time, it
   points at the first part of RAM, or the cassette, disk or SIO
   connection.
+- **An OS chip `UNKNOWN`, `NOT THERE` or `UNSTABLE`:** the ROM map
+  (below) shows what the machine really reads there.
+
+### The ROM map
+
+The ROM map is a tool of its own, not part of the suite:
+`diag-rommap.car` (a standard 8K cartridge), `diag-rommap.rom` (the raw
+8K, for an EPROM) and `diag-rommap-8mbit.bin` (the 8 Mbit MaxFlash). It
+shows what every ROM page from $C000 to $FFFF reads, as the machine
+stands. Use it when the dead test or the ROM test can't name an OS chip:
+it tells you which chip answers where, what an empty socket reads, and
+what two chips answering at once read. No chip needs to come out.
+
+It starts like the dead test, in the OS's diagnostic mode, and uses
+nothing of the OS after that: it works with the OS chips missing or in
+the wrong sockets. It needs RAM at $0000-$1FFF. On a 400/800, put one RAM
+board in the first slot. Without it, the screen says `NEEDS RAM AT
+$0000-$1FFF: ONE RAM BOARD`.
+
+It reads each page 8 times ($C000-$CFFF and $D800-$FFFF: $D000-$D7FF is
+the other chips'), with the screen switched off below its last line, so
+the picture stays still. Then it shows a line for each run of pages with
+the same result. A normal 800:
+
+```
+$C000-$CFFF  THE ADDRESS
+$D800-$DFFF  D800 CHIP REV A/B, ANY
+$E000-$EFFF  E000 CHIP REV B NTSC
+$F000-$FFFF  F000 CHIP REV B NTSC
+```
+
+| Result | Means |
+|---|---|
+| a chip | the pages are a known ROM's, in order. A 400/800 chip is named by its own socket and set (`E000 CHIP REV B NTSC`: the $E000 chip of OS rev B NTSC), an XL/XE OS by its name (`REV 2`). `+$300` after it: the line starts that far into the chip. Two pages at least: one page alone could match by chance |
+| `THE ADDRESS` | every byte reads its page's own address (the high byte): nothing answers there, and the bus keeps what was last on it |
+| `ALL $FF` | every byte reads the same value ($FF here) |
+| `BITS VARY 0-7` | the 8 reads differ, in these bits (`2 5`: bits 2 and 5). A bit seen to vary once stays in the list |
+| `UNKNOWN` | the same every time, but none of the above: a damaged chip, a chip that isn't in the list, or two chips answering at once |
+
+Row 1 counts the passes (one every 4 seconds or so); the lines are drawn
+again after each. More lines than the screen holds go on a second screen
+(`SCREEN 1 OF 2`): SELECT shows the next. No other key does anything. It
+runs until you switch off.
+
+On a 400/800 each OS chip decides by itself which addresses it answers,
+so a chip in the wrong socket may answer somewhere else, or nowhere. With
+the math chip ($D800) and the $E000 chip swapped, for example, nothing
+answers at $D800-$EFFF, and the math chip and the $F000 chip both answer
+at $F800-$FFFF. What a real 400/800 reads where nothing answers isn't
+known yet: its data bus floats there (an XL/XE's has pull-ups, and reads
+$FF), so it may read the address, or change from read to read. The ROM
+map is how we find out.
 
 ## Other ways to run it
 

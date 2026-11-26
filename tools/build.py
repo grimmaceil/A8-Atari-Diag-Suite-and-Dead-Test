@@ -2,6 +2,8 @@
 """Build the diag tapes, the disks and the cartridge: assemble with MADS,
 wrap as .cas (mkcas.py), .atr (mkatr.py: build_disk, build_diskset, and
 build_bascrc for BASCRC's) and .car (mkcar.py, CAR), optionally deploy.
+Also the ROM map, a cartridge of its own (build_rommap): built and
+deployed, not a release file yet.
 
   python tools/build.py                 normal tapes into build/
   python tools/build.py --fault 2,5     also tapes with an injected fault
@@ -88,6 +90,10 @@ CAR8M = 'diag-cart-8mbit'       # the same on the 8 Mbit MaxFlash: a raw 1 MB .b
 CAR1M = 'diag-cart-1mbit'       # the 128K .car raw, for Maxflash Studio (it loads .BIN)
 CARMEMBK = 3                    # the memory test's image: from this bank on
 CARDATAPG = 0x1F                # (mkcar.DATAPG)
+# The ROM map (src/rommap/, build_rommap): a cartridge of its own, built and
+# deployed, but not a release file (not in carts/).
+ROMMAP = 'diag-rommap'
+PAGETAB = ROOT / 'src' / 'rommap' / 'pagetab.asm'     # its tables (rommap_tab)
 
 
 def hello_pak():
@@ -690,6 +696,129 @@ def build_deadstd(fast):
     return [car, rom]
 
 
+def crc16_table():
+    t = []
+    for i in range(256):
+        c = i << 8
+        for _ in range(8):
+            c = (c << 1 ^ 0x1021 if c & 0x8000 else c << 1) & 0xFFFF
+        t.append(c)
+    return t
+
+
+CRC16 = crc16_table()
+
+
+def crc16(data):
+    """CRC-16/CCITT-FALSE (polynomial $1021, from $FFFF, not reflected; check
+    $29B1): the ROM map's checksum of a page (src/rommap/main.asm's chunk:
+    crc = crc << 8 EOR table[crc >> 8 EOR byte])."""
+    c = 0xFFFF
+    for b in data:
+        c = (c << 8 & 0xFFFF) ^ CRC16[c >> 8 ^ b]
+    return c
+
+
+assert crc16(b'123456789') == 0x29B1
+
+
+def rommap_tab():
+    """src/rommap/pagetab.asm, the ROM map's tables, from mkromid.load()'s
+    ROMs (src/common/roms.txt, with the dumps): every chip that can be read
+    at $C000-$FFFF, each 400/800 socket's (mkromid.socket: D8, E0, F0, the
+    Atari chips first), then each XL/XE image (one 16K chip, all 64 pages),
+    in that order (on a tie the map takes the first); per chip its socket's
+    high byte (0: an XL/XE image), its pages, where they start in etab and
+    its name (mkromid's screen name); etab: every chip's pages in order, a
+    page's CRC-16 (crc16) each, low byte first; and the CRC-16 table.
+    BASIC isn't read there: not in it. Committed, as mkromid's tables are,
+    so a build needs the dumps only to make it again: without them (the
+    share offline) the committed file is used."""
+    import mkromid
+    if not mkromid.SYSROMS.is_dir():
+        print(f'rommap_tab: no {mkromid.SYSROMS}: {PAGETAB.name} as committed')
+        return
+    roms = mkromid.load()
+    chips = [(int(s, 16), c.rom.screen, c.data) for s in ('D8', 'E0', 'F0')
+             for c in mkromid.socket(roms, s)]
+    chips += [(0, r.screen, r.data) for r in roms if r.fit == 'xl']
+    rows = lambda vals: [f'\tdta {",".join(vals[i:i + 16])}' for i in range(0, len(vals), 16)]
+    hexs = lambda vals: [f'${v:02X}' for v in vals]
+    L = ["; made by tools/build.py (rommap_tab) from mkromid.load()'s ROMs: do not edit",
+         '; The ROM map\'s tables (src/rommap/main.asm includes them), from',
+         '; src/common/roms.txt: every chip that can be read at $C000-$FFFF, each',
+         "; 400/800 socket's (the Atari chips first), then each XL/XE image (one",
+         '; 16K chip), in the order the map prefers them on a tie.',
+         ';   t16l, t16h  the CRC-16 table (polynomial $1021), low and high bytes',
+         ";   etab        every chip's pages in order: a page's CRC-16 (from $FFFF)",
+         ';               each, low byte first; etabend after the last',
+         ";   c_sock      each chip's socket's high byte ($D8, $E0, $F0; 0: an XL/XE image)",
+         ';   c_n         its pages',
+         ';   c_ptrl/h    where they start in etab',
+         ';   c_naml/h    its name: a length, then the characters (internal codes)',
+         f'NCHIP\t= {len(chips)}',
+         '\t.align $100',
+         't16l']
+    L += rows(hexs([v & 0xFF for v in CRC16]))
+    L.append('t16h')
+    L += rows(hexs([v >> 8 for v in CRC16]))
+    L.append('etab')
+    base = []
+    for k, (sock, name, data) in enumerate(chips):
+        base.append(sum(len(d) // 256 for _, _, d in chips[:k]))
+        L.append(f'; {k}: {f"${sock:02X}00 chip " if sock else "XL/XE "}{name}, '
+                 f'{len(data) // 256} pages')
+        crcs = [crc16(data[p:p + 256]) for p in range(0, len(data), 256)]
+        L += rows([f'${c & 0xFF:02X},${c >> 8:02X}' for c in crcs])
+    L.append('etabend')
+    names = list(dict.fromkeys(name for _, name, _ in chips))
+    L += ['c_sock'] + rows(hexs([s for s, _, _ in chips]))
+    L += ['c_n'] + rows([str(len(d) // 256) for _, _, d in chips])
+    L += ['c_ptrl'] + rows([f'<[etab+{2 * b}]' for b in base])
+    L += ['c_ptrh'] + rows([f'>[etab+{2 * b}]' for b in base])
+    L += ['c_naml'] + rows([f'<rn_{names.index(n)}' for _, n, _ in chips])
+    L += ['c_namh'] + rows([f'>rn_{names.index(n)}' for _, n, _ in chips])
+    for i, n in enumerate(names):
+        L.append(f'rn_{i}\tdta {len(n)},' + ','.join(f'${ord(ch) - 0x20:02X}' for ch in n)
+                 + f'\t; {n}')
+    text = '\n'.join(L) + '\n'
+    new = text.encode()                 # (LF, as git keeps it)
+    if not PAGETAB.exists() or PAGETAB.read_bytes().replace(b'\r\n', b'\n') != new:
+        PAGETAB.write_bytes(new)
+        print(f'rommap_tab: {PAGETAB} written ({len(chips)} chips)')
+
+
+def build_rommap():
+    """The ROM map (src/rommap/main.asm, its tables rommap_tab's, the dead
+    test's font): build/diag-rommap.rom, the 8K as it is ($A000-$BFFF, its
+    diag header at $BFFA), build/diag-rommap.car (type 1, standard 8K) and
+    build/diag-rommap-8mbit.bin (the 8 Mbit MaxFlash's raw 1 MB: the 8K in
+    every one of its 128 banks, so it starts whether the cartridge powers
+    up in bank 0 or, as older ones do, in bank 127; it never switches
+    banks)."""
+    rommap_tab()
+    subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
+                    str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin')],
+                   check=True)
+    out = BUILD / 'rommap'
+    mads('rommap', 'main.asm', out, {})
+    rom = Path(f'{out}.bin').read_bytes()
+    if len(rom) != 0x2000:
+        sys.exit(f'build_rommap: {len(rom)} bytes, not 8K')
+    paths = [BUILD / f'{ROMMAP}.car', BUILD / f'{ROMMAP}.rom', BUILD / f'{ROMMAP}-8mbit.bin']
+    paths[0].write_bytes(b'CART' + (1).to_bytes(4, 'big') + (sum(rom) & 0xFFFFFFFF).to_bytes(4, 'big')
+                         + bytes(4) + rom)
+    paths[1].write_bytes(rom)
+    paths[2].write_bytes(rom * 128)
+    raw = paths[2].read_bytes()
+    assert raw[0xFE000 + 0x1FFA:] == raw[0x1FFA:0x2000] == rom[0x1FFA:], \
+        'build_rommap: bank 127 must start as bank 0 does (its header and vectors)'
+    lab = labels(f'{out}.lab')
+    print(f'{paths[0]}: the ROM map, code and tables $A000-${lab["ROMEND"] - 1:04X}, '
+          f'the font at ${lab["FONTROM"]:04X}')
+    return paths
+
+
 def build_disk(fast, out=None):
     """The boot disk (Atari-diag-boot-disk-scope.md): every piece built, laid
     out (build/disktab.asm, which every piece includes: its size is fixed,
@@ -843,6 +972,7 @@ def main():
     car = build_car(a.fast)
     car8m = build_car(a.fast, big=True)
     dstd = build_deadstd(a.fast)        # the standalone dead test (.car, .rom)
+    rmap = build_rommap()               # the ROM map (.car, .rom, 8 Mbit .bin): build/ only
     atr = build_disk(a.fast)            # the boot disk (Atari-diag-boot-disk-scope.md)
     dset, memdisk = build_diskset(a.fast)     # the 8k tapes as disks, and the 16k memtest's
     # BASCRC, the BASIC cartridge check: the BASIC program as a tape for
@@ -870,15 +1000,18 @@ def main():
             rel.append(dst)
     if a.nodeploy:
         return
-    for c in rel:                   # the release files to the share, for testing
-        dst = SHARE / c.name
+    # the release files to the share, for testing; and the ROM map from
+    # build/, named as a release file is (not in carts/ until a release)
+    dep = [(c, c.name) for c in rel] + [(f, f'{f.stem}-v{VERSION}{f.suffix}') for f in rmap]
+    for c, name in dep:
+        dst = SHARE / name
         try:
             if dst.exists() and dst.read_bytes() == c.read_bytes():
                 continue
             shutil.copy2(c, dst)
             print('deployed', dst)
         except OSError as e:        # share offline, or the file in use
-            print(f'NOT deployed {c.name}: {e}')
+            print(f'NOT deployed {name}: {e}')
 
 
 if __name__ == '__main__':
