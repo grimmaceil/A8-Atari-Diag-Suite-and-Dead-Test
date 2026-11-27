@@ -152,9 +152,10 @@ cartridge itself, not from RAM, so it works on any Atari, an 8K 400
 included, and on a machine whose RAM is too sick to load a program.
 Switch on with it in:
 
-1. The dead test runs first, a few seconds, with no RAM needed (see [The
+1. The dead test runs first, with no RAM needed (see [The
    dead test](#the-dead-test)). On a good machine it shows `DEAD TEST --
-   PASS` and goes on by itself; on a fault it stays and says what is wrong.
+   PASS`, keeps its results on the screen for 6 s and goes on by itself
+   (about 9 s from power-on); on a fault it stays and says what is wrong.
 2. The RAM test starts (green border and a chirp, then yellow while it
    tests) and ends on the RAM summary, which plays its code three times
    and then goes on by itself, as on the boot disk.
@@ -258,8 +259,11 @@ the name and the CRC32, as the ROM test shows them. 4. The other chips;
 the live input row; what ANTIC and GTIA measured. 5. The verdict. 6. The
 keys, on a fault.
 
-On a pass it shows `DEAD TEST -- PASS`, plays the charge (the 8 Mbit
-cartridge says "dead test pass") and goes on to the RAM test. On a fault
+On a pass it shows `DEAD TEST -- PASS` and plays the charge. The 8 Mbit
+cartridge then says "dead test pass" (the screen is dark for that second),
+shows the results again for 5 s more, so they are on the screen 6 s in
+all, and goes on to the RAM test by itself; no key is needed, and none
+shortens it. On a fault
 it stays, red, and plays its code round after round:
 
 | The fault | Long beeps | Short beeps |

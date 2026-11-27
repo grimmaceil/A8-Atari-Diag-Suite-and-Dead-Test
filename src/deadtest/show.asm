@@ -68,7 +68,8 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 .endm
 
 ; show (phase 0): stage B's results, from the PIA and S, with their sound:
-; a pass plays the charge and hands over; a fault plays its code (the
+; a pass plays the charge, holds its results (spdone) and hands over; a
+; fault plays its code (the
 ; suite's tones: doom, a long beep per the first bad bank's number, short
 ; beeps for its lowest bad bit's number + 1, the end tone, 3 s quiet)
 ; round after round, until any key (after a release; with the RAM passed) goes on.
@@ -366,8 +367,30 @@ sdone	ISFAULT sd_f
 	sta IRQEN		; (the timer never fires again)
 	jmp frame
 	.elseif .def SPEECH
-	ldy #ST_PASS		; "dead test pass", then the suite
+	tya			; the pass's hold (spdone: position 16 on)?
+	and #$20
+	bne ph_n
+	ldy #ST_PASS		; "dead test pass", then the hold, then the suite
 	jmp spk_n
+ph_n	tya			; a half of the hold is over: the other (position
+	and #2			; 17), or on to the suite
+	beq ph_2
+	jmp handover
+ph_2	ldy #$62
+ph_t	lda #$09		; POKEY's voices 3 and 4 joined at 15 kHz (TIMERX's
+	sta AUDCTL		; 64 kHz counts 1 s at most), polled as the notes
+	lda #<T_PASSH		; are (snd: the kernel's frames meanwhile)
+	sta AUDF1+4
+	lda #>T_PASSH
+	sta AUDF1+6
+	lda #0
+	sta AUDC1+4
+	sta AUDC1+6
+	sta IRQEN
+	lda #4
+	sta IRQEN
+	sta STIMER
+	jmp frame
 	.else
 	jmp handover
 	.endif
@@ -512,13 +535,22 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	iny			; the next node
 	jmp XBANK
 
-; spdone: the screen back; a pass goes on to the suite; a fault, with no
-; RAM anywhere, goes to the ROM phase (rid_go), else waits ~2 s quiet (rsnd's
-; tick: then the code again).
+; spdone: the screen back; a pass holds its results on it, then goes on to
+; the suite; a fault, with no RAM anywhere, goes to the ROM phase (rid_go),
+; else waits ~2 s quiet (rsnd's tick: then the code again).
+; The pass's hold (Mike, 2026-11-27: "dead test pass should pause on
+; results screen for 6 seconds"): the results are on the screen 6 s in
+; all. They show for 1.0 s while the charge plays, the screen is off
+; while "dead test pass" is spoken (1.3 s, not counted), and then they
+; stay 5.0 s more: two halves of T_PASSH, Y's position 16 and 17 (bit 5:
+; past any note's; sdone tells them from the tune's end). No key ends it:
+; a pass reads none (tick).
+T_PASSH	= 39249			; a half of the hold: 2.5 s at 15.7 kHz
 spdone	lda #$22
 	sta DMACTL
 	ISFAULT sd_ff
-	jmp handover
+	ldy #$60
+	jmp ph_t
 sd_ff	lda PBCTL		; START or fire pressed while it spoke: on, if
 	and #2			; START was released before (PACTL bit 1)
 	beq sd_f0
