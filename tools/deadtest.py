@@ -446,21 +446,21 @@ CHECKS = {
     # WAITFR 2, whose tries are paced by WSYNC: given up, it has still
     # taken about two frames), on to the PIA's. A frame takes ~1,600
     # lines then and row 9's line is up for ~25 of them, so a 0.5 s look
-    # catches it now and then (measured 2026-11-27: ANTIC BAD first at
-    # 29.0 s, POKEY OK 39.0, PIA OK once, 48.0); each line's words
-    # (spoken()) say the same whatever the screen. With RAM, the results
-    # screen as c-antic's.
+    # catches a line only now and then (measured 2026-11-27: ANTIC BAD at
+    # 29.0, 73.5 and 78.0 s; POKEY OK 39.0, 40.5, 88.0; PIA OK once,
+    # 48.0): the round going on is proved by each line's words
+    # (spoken()), whatever the screen, and the screen is checked only
+    # where it has margin, ANTIC BAD (ruling R8). With RAM, the results
+    # screen as c-antic's, by 10 s (its chip line at 3.0, 4.5, 8.0, 9.5 s).
     'wait-vc0-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0'],
-                       [(60, chipline('ANTIC', 'BAD')), (90, chipline('POKEY', 'OK')),
-                        (90, chipline('PIA', 'OK')), spoken(['antic', 'bad'], 60),
+                       [(60, chipline('ANTIC', 'BAD')), spoken(['antic', 'bad'], 60),
                         spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc200-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '200'],
-                         [(60, chipline('ANTIC', 'BAD')), (90, chipline('POKEY', 'OK')),
-                          (90, chipline('PIA', 'OK')), spoken(['antic', 'bad'], 60),
+                         [(60, chipline('ANTIC', 'BAD')), spoken(['antic', 'bad'], 60),
                           spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc0-ram': ('diag-cart-8mbit.car', ['--vcountstuck', '0'],
-                     [(4, 'ANTIC BAD GTIA --  POKEY OK  PIA OK'), (4, 'TRIES 3'),
-                      (4, 'DEAD TEST -- FAULT')]),
+                     [(10, 'ANTIC BAD GTIA --  POKEY OK  PIA OK'), (10, 'TRIES 3'),
+                      (10, 'DEAD TEST -- FAULT')]),
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
