@@ -14,6 +14,12 @@
 ; A ROM that matches is read once: a bad read would not match. One that
 ; doesn't is read again, to tell flaky from merely unknown.
 ;
+; The CRC32 is the reflected one, polynomial $EDB88320. A tape or a disk
+; takes it a bit at a time (crcpg: no room for a 1K table in 8K). The
+; cartridge (ROM) has 86 banks to check on the 8 Mbit, so it takes it a byte
+; at a time from a table it makes in low RAM first (crctab, CRCT0-CRCT3):
+; the same CRC32s, about seven times as fast.
+;
 ; The 400/800 OS is three chips: $D800-$DFFF, $E000-$EFFF, $F000-$FFFF. The
 ; XL/XE OS is one 16K image, $C000-$CFFF, then $D000-$D7FF (the self-test,
 ; which the CPU sees at $5000-$57FF with PORTB bit 7 = 0), then $D800-$FFFF;
@@ -29,8 +35,28 @@ BASICCRC	= T3D+$0F		; 4
 OSID	= T3D+$13		; 3: name number of each OSCRC ($FF: unknown)
 BASID	= T3D+$16
 ROMHAVE	= T3D+$17		; bit 1: BASIC read, bit 2: halves read
-BWAT	= $0600			; the cartridge: its BASIC and bank readers, in
+BWAT	= $0100			; the cartridge: its BASIC and bank readers, in
 BWHAVE	= $8B			; low RAM; nonzero: BASIC was there / a bank failed
+				; (the bottom of the stack page, which is the
+				; program's own once low RAM has passed: the
+				; stack starts at $01FF and is a few calls deep,
+				; and the readers end below BWTOP)
+BWTOP	= $01C0
+	.ifdef ROM
+; The cartridge's CRC32 table: entry n's four bytes, low byte first, at
+; CRCT0+n, CRCT1+n, CRCT2+n, CRCT3+n. $0400-$07FF: low RAM, which the boot
+; tested before anything ran, and the 1K test 7 has its players and its
+; display list in (t_gtia.asm, t_gtia2.asm); nothing keeps anything there
+; from one test to the next (undercart, ldmem and the hello's player copy
+; themselves to $0600 each time they run), and none of it is the OS's own
+; (its variables are pages 0, 2 and 3). CRCT0 is the one at $0700, so
+; $07FE/$07FF never read $5A, $A5 (tape1/main.asm: back from the long test).
+CRCT3	= $0400
+CRCT2	= $0500
+CRCT1	= $0600
+CRCT0	= $0700
+SKN	= TSCR+$13		; selfchk: banks checked so far (the counter)
+	.endif
 CRCSV	= TSCR+$00		; 16: the first read, for the re-read to match
 PGLEFT	= $8A			; crcpg: pages to go (zero page: see osread)
 RTAB	= TSCR+$11		; crcid: the table's entries left
@@ -41,6 +67,9 @@ t_rom	lda #1
 	lda #<s_t1
 	ldy #>s_t1
 	jsr tpage
+	.ifdef ROM
+	jsr crctab		; the CRC32 table, for every read below
+	.endif
 tr_rd	lda #0
 	sta ROMHAVE
 
@@ -295,12 +324,16 @@ bc_lp	lda bw_src,x
 
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
-; which switches the bank in. C set: one fails.
+; which switches the bank in. C set: one fails. Row 5 counts the banks
+; meanwhile (sk_show): the 8 Mbit has 86, about 20 s of them.
 selfchk	jsr bwcopy
 	lda #0
 	sta BWHAVE
+	sta SKN
 	ldx #CODEBK-1
 sk_bk	stx MTMP
+	jsr sk_show
+	ldx MTMP
 	jsr BWAT+bk_src-bw_src
 	ldx MTMP
 	dex
@@ -308,14 +341,86 @@ sk_bk	stx MTMP
 	.ifdef DEADBK
 	ldx #DEADBK+DEADCODE-1	; the dead test's program banks too (its word
 sk_db	stx MTMP		; banks are data, as the hello's bank)
+	jsr sk_show
+	ldx MTMP
 	jsr BWAT+bk_src-bw_src
 	ldx MTMP
 	dex
 	cpx #DEADBK-1
 	bne sk_db
+SKBANKS	= CODEBK+DEADCODE
+	.else
+SKBANKS	= CODEBK
 	.endif
 	lda BWHAVE
 	cmp #1
+	rts
+
+; sk_show: the next bank on the counter, row 5 (t_rom clears the row before
+; the ROM lines go there): CHECKING CARTRIDGE: BANK n OF m. Without a
+; picture, nothing.
+sk_show	inc SKN
+	lda DISPOK
+	beq ss_x
+	lda #5
+	ldx #0
+	jsr at
+	lda #<s_skrun
+	ldy #>s_skrun
+	jsr puts
+	lda SKN
+	jsr ss_dec
+	lda #<s_skof
+	ldy #>s_skof
+	jsr puts
+	lda #SKBANKS
+ss_dec	sta DVAL
+	lda #0
+	sta DVAL+1
+	jmp putdec
+ss_x	rts
+s_skrun	dta d'CHECKING CARTRIDGE: BANK ',$FF
+s_skof	dta d' OF ',$FF
+
+; crctab: the CRC32 table into CRCT0-CRCT3: entry n is n shifted right 8
+; times, the polynomial in at each 1 shifted out (crcpg's step on the
+; tapes). A twentieth of a second.
+crctab	ldx #0
+ct_ent	stx CRC
+	lda #0
+	sta CRC+1
+	sta CRC+2
+	sta CRC+3
+	ldy #8
+ct_bit	lsr CRC+3
+	ror CRC+2
+	ror CRC+1
+	ror CRC
+	bcc ct_n
+	lda CRC+3
+	eor #$ED
+	sta CRC+3
+	lda CRC+2
+	eor #$B8
+	sta CRC+2
+	lda CRC+1
+	eor #$83
+	sta CRC+1
+	lda CRC
+	eor #$20
+	sta CRC
+ct_n	dey
+	bne ct_bit
+	lda CRC
+	sta CRCT0,x
+	lda CRC+1
+	sta CRCT1,x
+	lda CRC+2
+	sta CRCT2,x
+	lda CRC+3
+	sta CRCT3,x
+	inx
+	bne ct_ent
 	rts
 	.else
 ; selfchk: this program's own copy in RAM, by CRC32. The build puts the CRC
@@ -430,6 +535,9 @@ cu_lp	lda CRC,x
 	.if crcend-bw_src>255
 	.error "the low-RAM readers are too long for bwcopy"
 	.endif
+	.if BWAT+crcend-bw_src>BWTOP
+	.error "the low-RAM readers reach the stack's part of its page"
+	.endif
 ; bw_src: runs at BWAT, with crcpg right behind it (copied along).
 bw_src	sta CARTOFF		; the cartridge off
 	lda PORTB
@@ -478,6 +586,37 @@ bk_bad	inc BWHAVE
 	bne bk_back		; (always)
 	.endif
 
+	.ifdef ROM
+; crcpg, on the cartridge: add X pages from page A to the CRC, a byte at a
+; time from crctab's table: 52 cycles a byte, so 0.23 s for a bank and half
+; a second for an XL/XE OS. It runs here and, copied behind the readers, in
+; low RAM (nothing in it but the table has an address).
+crcpg	sta PTR+1
+	stx PGLEFT
+	lda #0
+	sta PTR
+	tay
+cp_lp	lda (PTR),y
+	eor CRC
+	tax
+	lda CRC+1
+	eor CRCT0,x
+	sta CRC
+	lda CRC+2
+	eor CRCT1,x
+	sta CRC+1
+	lda CRC+3
+	eor CRCT2,x
+	sta CRC+2
+	lda CRCT3,x
+	sta CRC+3
+	iny
+	bne cp_lp
+	inc PTR+1
+	dec PGLEFT
+	bne cp_lp
+	rts
+	.else
 ; crcpg: add X pages from page A to the CRC. Reflected CRC32, polynomial
 ; $EDB88320, a bit at a time (no room for a 1K table in 8K): about 280
 ; cycles a byte, so 2.5 s for an XL/XE OS.
@@ -515,6 +654,7 @@ cb_n	dex
 	dec PGLEFT
 	bne cp_lp
 	rts
+	.endif
 crcend
 
 	.ifdef CHAIN

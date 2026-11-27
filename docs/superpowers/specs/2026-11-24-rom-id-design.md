@@ -420,8 +420,11 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   0.15-0.3 s: a read bank has no display list, and there is no RAM to
   hold one).
 - **Test 1's self-check covers the ROM phase's banks** (83 dead banks on
-  the 8 Mbit), so on the 8 Mbit its line comes at about 186 s from
-  power-on in the simulator.
+  the 8 Mbit, 86 with the suite's three). A bit at a time that took 139 s
+  (its line at about 186 s from power-on in the simulator; about 178 s
+  before the machine test's five banks). Since 2026-11-27 the cartridge
+  takes its CRC32s from a table in low RAM and counts the banks on the
+  screen as it goes: 20 s, its line at 65 s.
 - **The 8K ROM tape and the boot disk's ROM piece** leave the 16 XL/XE
   replacements out of their CRC32 table (`NOXLREPL`: no room); there an
   XL/XE replacement shows `UNKNOWN`, still not a pass.

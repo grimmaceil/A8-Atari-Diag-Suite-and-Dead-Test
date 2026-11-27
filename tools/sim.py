@@ -1477,8 +1477,9 @@ def main():
           0x2C5, 0x2C6, 0x2C8, 0x2F3, 0x2F4, 0x4D, 0x222, 0x223} | set(range(0x500, 0x700))
     if xex is not None:                  # the loader's RUNAD/INITAD; the mover's COLDST
         sio |= {0x2E0, 0x2E1, 0x2E2, 0x2E3, 0x244}
-    if car is not None:                  # the cartridge's COLDST, GINTLK, message line, trampoline
-        sio |= {0x244, 0x3FA} | set(range(0x600, 0x700))
+    if car is not None:                  # the cartridge's COLDST, GINTLK, message line, trampoline;
+        sio |= {0x244, 0x3FA} | set(range(0x600, 0x700))   # test 1's CRC32 table, $0400-$07FF
+        sio |= set(range(0x400, 0x800))                    # (t_rom.asm's crctab)
     keep = [i for i in range(0x800) if not (0x80 <= i < 0x100 or 0x100 <= i < 0x200
                                             or i in sio)]
     changed = [i for i in keep if hw.ram[i] != lowram_before[i]]

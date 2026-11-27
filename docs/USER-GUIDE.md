@@ -181,9 +181,10 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   its program banks (the tests' three and the dead test's five) against
   the CRC32 stored in it. On an XL/XE it also checks the built-in BASIC,
   switching itself off for the moment it takes to read it. The 8 Mbit
-  cartridge checks the dead test's no-RAM banks too (83 dead-test banks
-  in all, about 1.5 s each), so there the line comes about two minutes
-  later: about three minutes after switching on.
+  cartridge checks the dead test's no-RAM banks too (86 banks in all).
+  While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
+  OF 86` (`OF 8` on the 128K one). That takes about 20 s on the 8 Mbit
+  and 2 s on the 128K; then the ROM lines take the counter's place.
 
 #### On an 8 Mbit MaxFlash
 

@@ -506,8 +506,10 @@ simulator (24.7 and 27.9 s before the hold).
   more than four pages, if a line has no phrase or a word is missing.
 - **Test 1's self-check** covers the dead banks 5-87 (`DEADCODE` = 5 +
   `RIDN`: the ROM phase's banks too; the words are data, as the "hello"
-  is), so on the 8 Mbit its line comes at ~186 s from power-on in the
-  simulator.
+  is): 86 banks with the suite's three, 20 s of them on the 8 Mbit (its
+  line at 65.0 s from power-on in the simulator), with the cartridge's
+  table CRC32 and its bank counter (see
+  [The ROM test's self-check](#the-rom-tests-self-check)).
 
 `tools/mkrread.py` makes the read banks from `build.py`'s `RIDREAD`
 (each ROM turn's steps, and `XSH`, the XL/XE turns' shared chains, and
@@ -672,6 +674,35 @@ residue, $DEBB20E3, whatever the program: there is no per-build constant
 in the code. On the cartridge `mkcar.py` stores each code bank's CRC32 of
 $A000-$BEFF at $BFF6 (a code bank's code must stay below $BF00), and the
 ROM test switches each bank in from a routine in low RAM to compare.
+
+**The CRC32** is the reflected one, polynomial $EDB88320, everywhere. A
+tape or a disk piece takes it a bit at a time (`crcpg`: no room for a
+table in 8K). The cartridge (`.ifdef ROM`) has 86
+banks to check on the 8 Mbit, so it takes it a byte at a time from a 1K
+table: 52 cycles a byte, 0.23 s a bank where it was 1.62 s, for the OS
+and BASIC reads too. The CRC32s are the same ones.
+
+- **The table** is made at the start of test 1, every time (`crctab`,
+  from the polynomial, a twentieth of a second), at $0400-$07FF: four
+  pages, entry n's bytes at `CRCT0`+n ($0700) down to `CRCT3`+n ($0400).
+  That 1K is low RAM, so the boot has tested it before anything runs and
+  a bad RAM test further up can't spoil it; it is the block test 7 has
+  its players and display list in, nothing keeps anything there from one
+  test to the next (`undercart`, `ldmem` and the hello's player copy
+  themselves to $0600 each time they run), and none of it is the OS's
+  own (its variables are in pages 0, 2 and 3). `CRCT0` is the page at
+  $0700 so that $07FE/$07FF never read $5A, $A5, the mark for "back from
+  the long test".
+- **The readers** (`bw_src`, `bk_src` and a copy of `crcpg`, 144 bytes)
+  go to `BWAT` = $0100, the bottom of the stack page, since the table
+  has $0600: the stack starts at $01FF and is a few calls deep, and the
+  build stops if the readers reach $01C0 (`BWTOP`).
+- **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
+  m` before each bank is read (m = `CODEBK` + `DEADCODE`), and `t_rom`
+  clears the row for the ROM lines. Without a picture, nothing.
+
+The simulator's `low RAM preserved` line leaves $0400-$07FF out for a
+cartridge.
 
 The ROM names come from the ROM list (below): published CRC32s (section
 10 of the [design document](design/Atari-diag-cassette-scope.md) has the
@@ -997,7 +1028,8 @@ simulator's `dead:` line (no RAM, a hole, a stuck bit, zero page, the
 stack, a mirror, a 130XE), the rows and verdicts, the beep codes, the keys
 (any key goes on only with the RAM good, a held one only once released;
 never with no RAM), the OS chips (`--rompoke`, `--nochip`, a replacement),
-the other chips, the speech, test 1's self-check (`--carpoke`), and the 8
+the other chips, the speech, test 1's self-check (`--carpoke`; its time
+and its bank counter, `self-*`), and the 8
 Mbit's ROM phase (`rid-*`, `rid8-*` the 400/800, `ridx-*` the XL/XE):
 every line kind on each machine, the whole-chip rule, a floating bus's
 CRC-8 by chance on a full region (`ridx-p1float`), each chip made to fail,
