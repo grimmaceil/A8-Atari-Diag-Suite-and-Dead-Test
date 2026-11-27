@@ -71,7 +71,7 @@ RUNS = {
         ('DEAD TEST -- PASS', 0.3, 'dead-01-pass')]),
     'dead-fault': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--until', '8'], [
         ('DEAD TEST -- FAULT', 0.3, 'dead-02-fault')]),
-    'dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--until', '14'], [
+    'dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--until', '16'], [
         ('OS $E000   REV B NTSC      PASS', 0.5, 'dead-03-noram')]),
     'cart': ('diag-cart.car', ['--ram', '0x4000', '--con', 'START:8:0.4,START:22:0.4',
                                '--until', '32'], [   # (no --auto: it would run ALL)

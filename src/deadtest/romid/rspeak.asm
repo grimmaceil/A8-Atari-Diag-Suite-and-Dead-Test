@@ -4,21 +4,42 @@
 ; word, Y the node after it); each word bank (speak.asm) hands Y back to the
 ; show bank, whose spk_n sends it on to here in the ROM phase (PACTL bit 1
 ; set, no RAM anywhere). Node Y (build.py's rid_speech_asm: build/
-; rspeech.asm, one node space for both machines):
-;   RIDN0 on          a word: to its bank (rsw), Y the next node (rsn)
-;   RIDD0 + T         turn T's phrase is over: on to the next turn's first
-;                     bank with Y = 0 (rid_nx), after the last RIDEND (the
-;                     tune again)
+; rspeech.asm):
+;   RIDN0 on          the page's (below): to bank rsw with Y = rsn. A word:
+;                     its bank, and the next node. A line's last node
+;                     (turn T, line r): T's display bank, and $80 + r: the
+;                     hold (turn.asm's rid_hd), the line on the screen again
+;   RIDD0 + T         turn T is over (its hold's end, from its display
+;                     bank): on to the next turn's first bank with Y = 0
+;                     (rid_nx), after the last RIDEND (the tune again)
 ;   1                 a key (keyboard, START or fire) stopped the word: PBCTL
-;                     bit 1 (speak.asm's "a key stopped it") cleared, and the
-;                     ROM phase from its first turn (RIDGO), as nothing goes
-;                     on with no RAM
+;                     bit 1 (speak.asm's "a key stopped it") cleared, the
+;                     page out of the PIA, and the ROM phase from its first
+;                     turn (RIDGO), as nothing goes on with no RAM
 ; (0 is never sent: the show bank's phase 0.) Entered only at $A003, by
 ; XBANK, as every ROM-phase bank; assembled from src/deadtest on its own.
+;
+; The pages. A phrase's last node must say which turn and which line, so
+; every line has nodes of its own: more than Y holds. They are in up to
+; four pages of nodes RIDN0-255, a turn's all in one, and the page of the
+; phrase now playing is in the PIA (common.asm's RIDPGSET, set by the
+; turn's display bank): bit 0 = PACTL bit 4 clear, bit 1 = PBCTL bit 4
+; clear. A node the page hasn't (rsw 0: never sent) ends the ROM phase
+; (RIDEND) rather than go to bank 0.
 	icl '../common/hw.asm'
 XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 	icl '../../build/ridbanks.asm'
 	icl 'romid/common.asm'
+
+; RVPAGE p: node Y of page p: to its bank (a word's, or the line's display
+; bank for its hold), Y its rsn.
+.macro RVPAGE
+	ldx rsw:1,y
+	beq rv_e		; (no such node)
+	lda rsn:1,y
+	tay
+	jmp XBANK
+.endm
 
 	opt h-f+
 	org $A000
@@ -28,16 +49,28 @@ XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 
 rv_go	cpy #RIDN0
 	bcc rv_end
-	lda rsw,y		; a word: its bank, Y the next node
-	tax
-	lda rsn,y
-	tay
-	jmp XBANK
+	lda PBCTL		; the page: PBCTL bit 4 clear, pages 2 and 3
+	and #$10
+	beq rv_23
+	lda PACTL		; PACTL bit 4 clear: page 1
+	and #$10
+	beq rv_1
+	RVPAGE 0
+rv_1	RVPAGE 1
+rv_23	lda PACTL
+	and #$10
+	beq rv_3
+	RVPAGE 2
+rv_3	RVPAGE 3
 rv_end	cpy #1
 	bne rv_t
 	lda PBCTL		; a key stopped the word: the flag cleared (bit 0,
-	and #$FD		; the stack's result, kept), the turns again
+	and #$FD		; the stack's result, kept) and the page out of
+	ora #$10		; the PIA (as RIDPG0), the turns again
 	sta PBCTL
+	lda PACTL
+	ora #$10
+	sta PACTL
 	RIDGO
 rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
 	beq rv_e
@@ -46,7 +79,7 @@ rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
 rv_e	RIDEND			; (after the last)
 
 rid_nx	RIDNXT			; the turn list
-	icl '../../build/rspeech.asm'	; the phrases' nodes: rsw, rsn
+	icl '../../build/rspeech.asm'	; the phrases' nodes: rsw<p>, rsn<p>
 
 	.if RIDN0<>RIDD0+RIDTN
 	.error "rspeak.asm: a turn's end node for each turn, then the words"

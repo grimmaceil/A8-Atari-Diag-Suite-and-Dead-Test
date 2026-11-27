@@ -344,9 +344,11 @@ built" note); plan: `docs/superpowers/plans/2026-11-24-rom-id.md`. With
 no RAM anywhere (DDRA, DDRB and S all nonzero) the show bank, after the
 spoken fault, goes to `rid_go` instead of the 128K's `rphase`. The ROM
 phase is a list of turns, each one region of the OS ROM or one chip: its
-line in row 9 for ~1.5 s, then spoken; after the last turn, the tune
-again (the show bank's phase 0). Nothing is kept between turns: each reads
-all it needs again.
+line in row 9 for ~1.5 s, then spoken (the screen off), then the line
+again for ~3 s (the hold); after the last turn, the tune again (the show
+bank's phase 0). Nothing is kept between turns: each reads all it needs
+again. A round takes 45.8 s on a 400/800 and 52.0 s on an XL/XE in the
+simulator (24.7 and 27.9 s before the hold).
 
 - **Its state.** PACTL bit 1 set marks it (`RIDGO` sets it, `RIDEND`
   clears it): `spk_n` sends a word's node to the speech bank when it and
@@ -374,9 +376,14 @@ all it needs again.
        read);
      - unsteady in all eight bits, a real 800's floating bus (Mike's:
        the ROM map's `BITS VARY 0-7`). With no RAM there is nowhere to
-       gather the bits, so `RMBIT` asks one bit at a time, eight copies
-       of a loop: some byte of the 4K must read differently twice in
-       that bit;
+       gather the bits, so `RMBIT` asks one question at a time, nine
+       copies of a loop: first, does any byte of the 4K read differently
+       twice at all (no: steady data, on to the next test); then for
+       each bit, some byte must read differently twice in that bit. A
+       bit that never does, after a difference was seen, is an XL/XE at
+       once (unsteady in only some bits): such data never reaches the
+       next test's CRC-8s, which read each byte once and would take it
+       for a listed chip's about 6 times in 65536;
      - a listed $E000 chip's 4K (p1 and p2 by shifts in A, against
        `r8_E0_*`), and this only when $F000-$F7FF is a listed 400/800
        $F000 chip's lower half (`rm_8_*`): that chip in the math socket,
@@ -442,29 +449,51 @@ all it needs again.
 - **A display bank** (`romid/turn.asm`, one per turn, `RIDTURN`) is
   entered with Y = r (a chip turn's with Y = 0: it runs its check first,
   `romid/chips.asm`, v0.15's `chips.asm` in registers) and runs the frame
-  kernel with line r in row 9 for ~1.5 s (POKEY's timer, as `rphase`).
-  Meanwhile OPTION or up turns the screen off while held, SELECT or down
-  goes to `RIDEND` (the tune); no key goes on. Then `rd_n`: ANTIC on the
-  title row alone (`SETDL dtop`: the next display bank's first frame
-  shows nothing stray), and the turn's phrase.
+  kernel with line r in row 9 for ~1.5 s (`rid_sh`; POKEY's timer, as
+  `rphase`: voices 3+4 joined, `T_SHOW`). Then `rd_n`: ANTIC on the title
+  row alone (`SETDL dtop`: the hold's first frame shows nothing stray),
+  and the turn's phrase. The phrase's end brings the bank back in with
+  Y = $80 + r: **the hold** (`rid_hd`), the same screen with line r for
+  ~3 s (`T_HOLD`), then the turn's end node, `RIDTD`, to the speech bank:
+  the next turn. Bit 7 of Y is all that tells the hold from the first
+  showing (`ROW9` reads the line's tables at Y or at Y - $80; the timer's
+  end, `rd_u`, goes by it). In both, OPTION or up turns the screen off
+  while held, SELECT or down goes to `RIDEND` (the tune); no key goes on.
+  With an input already held when the phrase would start (`ANYKEY`: the
+  word player's own stops) there is no phrase: `rd_h` goes straight to
+  the hold, the line still up (4.5 s in all, as a spoken line's), so a
+  stuck key can't hold the turns on one turn.
 - **The speech bank** (`romid/rspeak.asm`, `RIDSP`; the phrases are
-  `build.py`'s `rid_speech_asm`, `build/rspeech.asm`): one node space for
-  both machines. `rd_n` starts the phrase itself: its first word (`ldx
-  #RIDW1`, the region's letter or the chip's name) with Y = `rtsp[r]`,
-  the node after it; or, with an input already held (`ANYKEY`: the word
-  player's own stops), none: Y = `RIDTD`, the turn's end node, so a stuck
-  key can't hold the turns on one turn. A word bank hands Y back to the
-  show bank, whose `spk_n` sends it on to the speech bank. There node Y
-  from `RIDN0` (13) is a word: its bank (`rsw`), Y the next node (`rsn`);
-  `RIDD0` + T (2 + T) ends turn T's phrase: the next turn's first bank,
-  Y = 0 (`rid_nx`), or `RIDEND` after the last; node 1, a key that
-  stopped the word: PBCTL bit 1 cleared and `RIDGO`, the turns from the
-  first. A phrase is the first word, then `pass`, `not_atari`,
-  `wrong_set`, `swap`, `unknown`, `not_there`, `unstable` or `bad bit
-  d<n>` (a chip: `pass`, `bad`, `skipped`); the names are on screen only.
-  Phrases that end alike share nodes; the build stops if the space
-  overflows (243 nodes, 216 used), if a line has no phrase or a word is
-  missing.
+  `build.py`'s `rid_speech_asm`, `build/rspeech.asm`). `rd_n` starts the
+  phrase itself: its first word (`ldx #RIDW1`, the region's letter or the
+  chip's name) with Y = `rtsp[r]`, the node after it. A word bank hands Y
+  back to the show bank, whose `spk_n` sends it on to the speech bank.
+  There node Y from `RIDN0` (13) goes to bank `rsw[Y]` with Y = `rsn[Y]`:
+  a word (its bank, the next node), or a line's last node: its turn's
+  display bank and $80 + r, the hold. `RIDD0` + T (2 + T) ends turn T
+  (from its hold): the next turn's first bank, Y = 0 (`rid_nx`), or
+  `RIDEND` after the last; node 1, a key that stopped the word: PBCTL
+  bit 1 cleared and `RIDGO`, the turns from the first. A phrase is the
+  first word, then `pass`, `not_atari`, `wrong_set`, `swap`, `unknown`,
+  `not_there`, `unstable` or `bad bit d<n>` (a chip: `pass`, `bad`,
+  `skipped`); the names are on screen only.
+- **The node pages.** A word leaves only Y (the word player uses A and
+  X), and the phrase must end knowing its turn and its line, so no two
+  lines share a node: 546 nodes, more than Y holds. They are in pages of
+  nodes 13-255 (`rsw0`/`rsn0` to `rsw3`/`rsn3`; three used: 172, 216 and
+  158 nodes), a turn's phrases all in one (`RIDPG`, in the display
+  bank's `build/rtext.asm`), the turns filling a page in order. While a
+  phrase plays, its page is in the PIA: PACTL bit 4 clear for page bit
+  0, PBCTL bit 4 clear for bit 1 (`RIDPGSET`, in `rd_n`); the hold's
+  start and node 1 set both again (`RIDPG0`). With bits 5 and 3 set, as
+  stage B leaves them ($38: CA2 and CB2 outputs held high, the cassette
+  motor off and the SIO command line idle), a clear bit 4 makes the line
+  a strobe: it stays high, and goes low for one cycle only after a read
+  of port A (CA2) or a write to port B (CB2). Nothing does either while
+  a phrase plays; `rdisp` reads port A, so the hold sets the bits first.
+  A node its page hasn't (`rsw` 0: never sent) ends the ROM phase
+  (`RIDEND`). The build stops if a turn doesn't fit a page, if there are
+  more than four pages, if a line has no phrase or a word is missing.
 - **Test 1's self-check** covers the dead banks 5-87 (`DEADCODE` = 5 +
   `RIDN`: the ROM phase's banks too; the words are data, as the "hello"
   is), so on the 8 Mbit its line comes at ~186 s from power-on in the
@@ -965,7 +994,15 @@ CRC-8 by chance on a full region (`ridx-p1float`), each chip made to fail,
 SELECT, a key during a word restarting the turns (`rid-keyword`, with
 `rid-keyword-0` its twin without the key), and an input held from before
 skipping the phrases (`rid-held-key`, `-fire`, `-start`: the turns go on,
-no word plays). `said(text, words)` checks which words a line is spoken
+no word plays, each line up 4.5 s), the hold (`rid-hold`, `ridx-hold`:
+the line again after its words, then the next; `rid-hold-select` and
+`rid-hold-option`: the keys in it), and the machine test's rules
+(`mach-*`; `mach-tr-c0e0-settle1` and `-settle3` pin "a difference seen,
+not in all eight bits: an XL/XE" with a bit that reads wrong once and
+then right, on `build/scratch/tr-e0c0.rom`, which `deadtest.py` makes).
+The windows are the measured times of each line (the comment above the
+`rid-*` checks lists a round's), so a change to the round's timing shows
+as failures: measure again, and move them. `said(text, words)` checks which words a line is spoken
 with, in order: the word banks the simulator's cartridge log enters after
 the line shows (their numbers from `build/ridbanks.asm`); every result's
 word and every first word is checked somewhere. The other modes:
@@ -990,7 +1027,8 @@ D800|E000`, `--rompoke`, `--carpoke BANK:ADDR=VAL`, `--vcounttop N`
 (VCOUNT stops there: a bad ANTIC), `--ramc000` (a 400/800 with RAM at
 $C000-$CFFF, holding power-on junk); for the ROM phase `--romstuck
 LO-HI:BIT:LEVEL` (a data line stuck; BIT from 1, 4 = D3), `--romfill
-LO-HI:VAL`, `--romflaky LO-HI:BIT` (a bit inverted half the reads),
+LO-HI:VAL`, `--romflaky LO-HI:BIT` (a bit inverted half the reads; `LO-HI:BIT:N`: on
+the first N reads there, then right),
 `--romalias LO-HI:LINE` (address line A<LINE> reads 0), `--swapchips`
 (the 400/800's $E000 and $F000 chips), `--romchip ADDR=FILE` (one
 400/800 chip from another image), `--gtiadead`, `--pokeydead`,
@@ -1194,7 +1232,15 @@ Notes from the sessions, for whoever works on this next.
 - A press that restarts a loop must not trap it when held: a key, fire or
   START stuck down stopped every word at once and restarted the turns
   forever. The ROM phase now skips a turn's phrase when an input is
-  already down (`rd_n`), and the turns go on.
+  already down (`rd_h`), and the turns go on.
+- With no RAM, what must outlast a word has to fit Y or a chip's
+  register. The hold needs the turn and the line after the words: the
+  phrase's nodes say both, in pages chosen by two PIA control bits that
+  change no pin (PACTL and PBCTL bit 4 with bits 5 and 3 set).
+- Reading twice to see a bit change proves nothing once the bit is
+  seen: a later single read may get either value. The machine test
+  sends $C000 data with any difference seen, but not in all eight bits,
+  straight to "XL/XE", and never on to a CRC of single reads.
 - Before the screen goes off between banks, point ANTIC at a short list
   of the bank's own (`SETDL dtop`, the title row): the next display
   bank's first frame otherwise drew the old pointer's target in the new

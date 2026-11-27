@@ -389,11 +389,11 @@ rm_x	ldx #RID1XL		; an XL/XE
 	.endr
 .endm
 
-; RMBIT mask, no: does the bit of mask read differently twice somewhere in
-; $C000-$CFFF? Every byte is read twice and the two EORed; a difference in
-; that bit goes on below (X = 0); none in the whole 4K: to no. A and X
-; only: which bit is being asked is which copy of this code runs (eight
-; of them, RMC0), so nothing has to be kept; Y stays.
+; RMBIT mask, no: does the bit of mask (any of its bits) read differently
+; twice somewhere in $C000-$CFFF? Every byte is read twice and the two
+; EORed; a difference in that bit goes on below (X = 0); none in the whole
+; 4K: to no. A and X only: which bit is being asked is which copy of this
+; code runs (nine of them, RMC0), so nothing has to be kept; Y stays.
 .macro RMBIT
 	.rept 16
 	lda $C000+.r*$100,x
@@ -420,10 +420,14 @@ rb_y	ldx #0
 ;      last byte put on it, the instruction's own (the simulator's default
 ;      empty read).
 ;   c. unsteady in all eight bits: a real 800's floating bus, as Mike's
-;      800 reads where nothing answers (the ROM map's BITS VARY 0-7). For
-;      each bit in turn (RMBIT, eight copies), some byte of the 4K must
-;      read differently twice in that bit. One bit that never does: not
-;      this.
+;      800 reads where nothing answers (the ROM map's BITS VARY 0-7).
+;      First any bit (RMBIT $FF): no byte of the 4K reads differently
+;      twice: steady data, on to d. Else for each bit in turn (RMBIT,
+;      eight more copies), some byte of the 4K must read differently
+;      twice in that bit. One bit that never does: unsteady in only some
+;      bits, an XL/XE at once, never d: d's CRC-8s read each byte once,
+;      and unsteady data would pass for a listed chip's about 6 times in
+;      65536.
 ;   d. with Y = 1 only: p1 and p2 of $C000-$CFFF (by shifts in A, Y
 ;      holding p1) a listed $E000 chip's (romid.asm's r8_E0_*): that chip
 ;      in the math socket, which is selected at $C000-$DFFF (of Atari's
@@ -459,15 +463,16 @@ rm_a	ldx #0			; b: every byte its address's high byte?
 	bne *-11		; (lda 3, cmp 2, beq 2, jmp 3, inx 1)
 	.endr
 	jmp rm_8		; the address: a 400/800
-rm_v	ldx #0			; c: unsteady in all eight bits?
-	RMBIT $01, rm_e
-	RMBIT $02, rm_e
-	RMBIT $04, rm_e
-	RMBIT $08, rm_e
-	RMBIT $10, rm_e
-	RMBIT $20, rm_e
-	RMBIT $40, rm_e
-	RMBIT $80, rm_e
+rm_v	ldx #0			; c: unsteady at all? (any bit)
+	RMBIT $FF, rm_e		; no: steady data, on to d
+	RMBIT $01, rm_x		; yes: in all eight bits? (a bit that never is:
+	RMBIT $02, rm_x		; unsteady in only some bits, an XL/XE)
+	RMBIT $04, rm_x
+	RMBIT $08, rm_x
+	RMBIT $10, rm_x
+	RMBIT $20, rm_x
+	RMBIT $40, rm_x
+	RMBIT $80, rm_x
 	jmp rm_8		; every bit: a real 800's floating bus
 rm_e	cpy #1			; d: the $F000 chip a listed 400/800's?
 	beq rm_k

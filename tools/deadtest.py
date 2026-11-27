@@ -41,6 +41,7 @@ from mkromid import chipline, line   # noqa: E402
 
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
+TRC0 = SCRATCH / 'tr-e0c0.rom'    # (trc0(): mach-tr-c0e0-settle's OS ROM)
 
 FOUND48 = 'FOUND: 400/800  RAM 48K'
 
@@ -99,6 +100,16 @@ def _never(pattern, t1, screens, events, out):
 
 # no OS line says PASS (a machine taken for the other kind must not)
 NOPASS = never(r'OS \$.... .*PASS')
+
+
+# the rid-held-* checks' wants (their comment, in CHECKS)
+HELD = [(10.4, 12, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+        (24.4, 25.5, chipline('ANTIC', 'OK')),
+        (26.1, 27.5, chipline('GTIA', 'OK')),
+        (33.6, 35, chipline('POKEY', 'OK')),
+        (38.1, 39.5, chipline('PIA', 'OK')),
+        (46.4, 48, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+        ('ev', 9.1, 48.5, 0xD201, 0x18, 'max', 1)]
 
 
 def nobit1(t0, t1):
@@ -257,14 +268,24 @@ CHECKS = {
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
-    # at a time in row 9, ~1.5 s each and then spoken, then the tune again
-    # (a round: 24.7 s on a 400/800, 27.9 s on an XL/XE, 31.6 s with every
-    # XL/XE region BAD BIT, ridx-stuck: within 0-45 s a whole round, and
-    # every line after 10 s, the first turn's in the second round, by 40.7
-    # s). The chips' turns in registers only: the PIA check gives DDRA and
+    # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
+    # then the line again ~3 s (the hold); after the last, the tune again
+    # (a round: 45.8 s on a 400/800, 52.0 s on an XL/XE, 55.8 s with every
+    # XL/XE region BAD BIT, ridx-stuck; before the hold 24.7, 27.9 and 31.6
+    # s). The first round's lines, a 400/800's: OD8 7.6-9.0 s and, the hold,
+    # 10.1-13.0; OE0 13.3 and 15.7-18.6; OF0 18.8 and 21.3-24.1; ANTIC 24.3
+    # and 26.9-29.8; GTIA 30.0 and 33.0-35.9; POKEY 36.1 and 38.7-41.6; PIA
+    # 41.7-43.1 and 44.4-47.3; the tune's long beep at 49.4, OD8 again at
+    # 53.4. An XL/XE's: XC0 7.8 and 10.3-13.2, XD8 13.6, XE0 19.3, XF0 25.0
+    # and 27.4-30.3, ANTIC 30.5, GTIA 36.2, POKEY 42.2, PIA 47.9-49.2 and
+    # 50.6-53.5. So within 10-45 s: every OS line of the first round (each
+    # turn's hold comes after 10 s) and a 400/800's chips; an XL/XE's PIA
+    # comes after (ridx-chips).
+    # The chips' turns in registers only: the PIA check gives DDRA and
     # DDRB back (the dead: line at the end); ANTIC bad leaves GTIA unjudged
-    # (--); SELECT during the ROM phase (at 13 s: OF0's turn) starts the tune
-    # again (bank 1's long beep, 72: at 15.3 s; without SELECT, at 28.3 s)
+    # (--); SELECT while a line is up (at 19.5 s: OF0's turn; rid-hold-select,
+    # at 22.5 s: OF0's hold) starts the tune again (bank 1's long beep, 72:
+    # at 21.8 s, 24.8 s; without SELECT, at 49.4 s)
     'rid-chips': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('GTIA', 'OK')),
                    (10, 45, chipline('POKEY', 'OK')), (10, 45, chipline('PIA', 'OK')),
@@ -275,58 +296,81 @@ CHECKS = {
                   [(10, 45, chipline('ANTIC', 'BAD')), (10, 45, chipline('GTIA', '--')),
                    said(chipline('ANTIC', 'BAD'), ['antic', 'bad']),
                    said(chipline('GTIA', '--'), ['gtia', 'skipped'])]),
-    'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:13'],
-                   [('ev', 13, 19, 0xD200, 72, 'min', 1)]),
+    'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:19.5'],
+                   [('ev', 19.5, 23, 0xD200, 72, 'min', 1)]),
+    # the hold: after a turn's words its line is on the screen again, ~3 s,
+    # then the next turn (OD8's: 10.1-13.0 s, the next line, OE0's, from
+    # 13.3; the last turn's, the PIA's, 44.4-47.3, then the tune: 49.4;
+    # an XL/XE's first, XC0's, 10.3-13.2). In the hold, as while the line
+    # waits to be spoken: SELECT starts the tune again (at 22.5 s, OF0's
+    # hold: the long beep at 24.8), OPTION turns the screen off while held
+    # (22-23.2 s) and the hold still ends at its time (24.1). (Before the
+    # hold: OE0's line at 10.2-11.6 s, the tune at 28.4.)
+    'rid-hold': ('diag-cart-8mbit.car', ['--ram', '0'],
+                 [(10.4, 11.5, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (12, 12.5, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (13.4, 15, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (13.4, 14.5, line('OS $E000', 'REV B NTSC', 'PASS')),
+                  (44.9, 47, chipline('PIA', 'OK')),
+                  ('ev', 47.3, 51, 0xD200, 72, 'min', 1)]),
+    'ridx-hold': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
+                  [(10.4, 13, line('OS $C000', 'REV 2', 'PASS')),
+                   (13.5, 15, line('OS $D800', 'REV 2', 'PASS'))]),
+    'rid-hold-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:22.5'],
+                        [('ev', 22.5, 26, 0xD200, 72, 'min', 1)]),
+    'rid-hold-option': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'OPTION:22:1.2'],
+                        [(21.4, 22, line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (22.4, 23, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (23.4, 24, line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (24.4, 25.5, chipline('ANTIC', 'OK'))]),
     # each chip dead (sim.py's --gtiadead, --pokeydead, --piadead): its BAD
     # line, and the next turn still runs (after the PIA, the next round's
-    # first turn, OD8: the PIA's turn and its phrase end at 26.3 s, the next
-    # OD8 shows from 32.2 s); the PIA's check gives DDRA and DDRB back on its
-    # BAD path too
+    # first turn, OD8: the PIA's hold ends at 47.3 s, the next OD8 shows
+    # from 53.4 s); the PIA's check gives DDRA and DDRB back on its BAD path
+    # too
     'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
                   [(10, 45, chipline('POKEY', 'BAD')), (10, 45, chipline('PIA', 'OK'))]),
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
                 [(10, 45, chipline('PIA', 'BAD')),
-                 (26, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                 (47.4, 55, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                  ('out', 'ddra=$FF ddrb=$FF s=$FF', 60),
                  said(chipline('PIA', 'BAD'), ['pia', 'bad'])]),
     # each turn's line spoken after it (romid/rspeak.asm: its region's
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
     # bank writes it) through the turns, not only in v0.15's fault phrase
-    # (14-60 s: 18780 writes measured, the count half that; 9283799, with
-    # the fault phrase alone, 4641). START during a word (25.3 s: the PIA's,
-    # the last turn's) starts the turns again from the first (OD8 at once,
-    # not after the tune: 32.2 s) and never goes on; without it, no OD8 line
-    # then (rid-keyword-0: 9283799's shorter round put one there). Which
-    # words a line is spoken with, in order: said() on the rid-*, rid8-* and
-    # ridx-* checks (every result's word and every first word)
+    # (14-60 s: 9835 writes measured: the first round's from OE0's words on
+    # and the second round's fault phrase, OD8's and OE0's; before the hold,
+    # two rounds' and 18780; 9283799, with the fault phrase alone, 4641).
+    # START during a word (43.5 s: the PIA's, the last turn's, 43.1-43.8)
+    # starts the turns again from the first (OD8 at once, 43.7-45.1 s, not
+    # after the tune: 53.4 s; then the round goes on: OE0 at 49.3) and never
+    # goes on; without it, no OD8 line then (rid-keyword-0; before the hold
+    # 43.5 s was in GTIA's line, where START does nothing: no OD8 either).
+    # Which words a line is spoken with, in order: said() on the rid-*,
+    # rid8-* and ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [('ev', 14, 60, 0xD201, 0x18, 'min', 9390)]),
-    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:25.3'],
-                    [(25.3, 28, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                     (30, 80, line('OS $D800', 'REV A/B, ANY', 'PASS')), (80, '!FOUND:')]),
+    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:43.5'],
+                    [(43.5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                     (49.4, 50.5, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:')]),
     'rid-keyword-0': ('diag-cart-8mbit.car', ['--ram', '0'],
-                      [(25.3, 28, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS'))]),
+                      [(43.5, 45, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS'))]),
     # a key, fire or START held from 9 s (OD8's line ends at 9.04 s): every
-    # phrase skipped (rd_n: no word, which it would stop, and the turns not
-    # started again), so the turns go on: the chips' lines in the first
-    # round (12.4-18.6 s), the second round's first line (22.7 s), and no
-    # word but the fault phrase's first, cut at once (one AUDC1 = $18 write
-    # by 25 s; held, fc01e2d's ROM phase stayed on OD8)
-    'rid-held-key': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:9:999'],
-                     [(9, 19, chipline(c, 'OK')) for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]
-                     + [(19, 25, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                        ('ev', 9.1, 25, 0xD201, 0x18, 'max', 1)]),
-    'rid-held-fire': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'FIRE:9:999'],
-                      [(9, 19, chipline(c, 'OK')) for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]
-                      + [(19, 25, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                         ('ev', 9.1, 25, 0xD201, 0x18, 'max', 1)]),
-    'rid-held-start': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:9:999'],
-                       [(9, 19, chipline(c, 'OK')) for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]
-                       + [(19, 25, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                          ('ev', 9.1, 25, 0xD201, 0x18, 'max', 1)]),
+    # phrase skipped (rd_h: no word, which it would stop, and the turns not
+    # started again), each line just staying for the hold's 3 s (4.5 s in
+    # all: OD8 7.6-12.0 s, OE0 12.3-16.7, OF0 17.0-21.4, ANTIC 21.5-25.9,
+    # GTIA 26.1-30.5, POKEY 30.7-35.1, PIA 35.2-39.6), so the turns go on:
+    # each line still up in its last second and a half (HELD: where, before
+    # the hold, with every line 1.5 s, another line or the tune was), the
+    # second round's first line (43.9-48.3 s), and no word but the fault
+    # phrase's first, cut at once (one AUDC1 = $18 write by 48.5 s; held,
+    # fc01e2d's ROM phase stayed on OD8)
+    'rid-held-key': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:9:999'], HELD),
+    'rid-held-fire': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'FIRE:9:999'], HELD),
+    'rid-held-start': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:9:999'], HELD),
 
     # the 400/800's OS chips, a turn each before the other chips' (OD8, OE0,
     # OF0: romid/logic.asm, tools/mkrread.py): each chip named by its two
@@ -473,6 +517,21 @@ CHECKS = {
     #                   chip in the math socket (steady at $C000, no
     #                   listed chip's): taken for an XL/XE
     #   mach-fb-steady  Mike's board with the $F000 chip changed: the same
+    #   mach-tr-c0e0-settle1, -settle3  the translator ROM 537B7D48 with
+    #                   the $E000 chip's 4K at $C000-$CFFF too (trc0():
+    #                   steady, it is that chip in the math socket, a
+    #                   400/800: mach-tr-c0e0), and bit 0 (-settle1; bit 2:
+    #                   -settle3) of $C123 inverted on its first read only
+    #                   (sim.py's --romflaky ...:1): unsteady in one bit,
+    #                   so an XL/XE at once (RMC0's step c: a
+    #                   difference seen, and not in all eight bits),
+    #                   though every later read is the listed chip's. The
+    #                   first round's
+    #                   lines (0-45 s) are the XL/XE's, none PASS. (Up to
+    #                   fccf8c2 a bit seen unsteady still went on to the
+    #                   CRC-8s, which read each byte once more: the
+    #                   400/800's three PASS lines. From the second round
+    #                   the bit is steady, and the data says 400/800.)
     # (The simulator has no empty address on an XL/XE with its chip in:
     # --emptyread is the 400/800 board's, so the XL/XE's $C000 is set by
     # --romfill and --romflaky. An unlisted $F000 chip: a byte of
@@ -500,6 +559,14 @@ CHECKS = {
        for c in ('537B7D48', 'FEFAF2C8')
        for k, opt in (('own', []), ('ff', ['--romfill', 'C000-D000:FF']),
                       ('flaky', ['--romflaky', 'C000-D000:1']))},
+    **{f'mach-tr-c0e0-settle{b}': ('diag-cart-8mbit.car',
+                                   ['--ram', '0', '--xl', '--osrom', str(TRC0),
+                                    '--romflaky', f'C123-C124:{b}:1'],
+                                   [(5, 45, line('OS $C000', 'UNKNOWN')), NOPASS])
+       for b in (1, 3)},
+    # (the same ROM with every bit steady: a 400/800, as the rule says)
+    'mach-tr-c0e0': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', str(TRC0)],
+                     [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')), never(r'OS \$C000')]),
     'mach-c0-unlisted': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
                                                  '--rompoke', 'E123=00',
                                                  '--emptyread', 'noise', '--fight', 'flaky'],
@@ -571,8 +638,11 @@ CHECKS = {
     'ridx-stuck': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romstuck', 'C000-10000:8:1'],
                    [(10, 45, line('OS $C000', 'BAD BIT 7')),
                     said(line('OS $C000', 'BAD BIT 7'), ['c', 'bad', 'bit', 'd7'])]),
+    # (ANTIC's line 30.5-31.9 s and 33.1-36.0, the PIA's 47.9-49.2 and
+    # 50.6-53.5; before the hold ANTIC's was at 19.6-20.9 s and the PIA's at
+    # 27.9-29.3 and 54.8)
     'ridx-chips': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
-                   [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('PIA', 'OK'))]),
+                   [(30.4, 36, chipline('ANTIC', 'OK')), (47.4, 53.5, chipline('PIA', 'OK'))]),
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only
     # mode; the middle level, AUDC1 = $18, comes back again and again while
@@ -945,6 +1015,19 @@ def old42():
     (SCRATCH / 'old42.car').write_bytes(raw)
 
 
+def trc0():
+    """build/scratch/tr-e0c0.rom (TRC0): the translator ROM 537B7D48 (a
+    400/800 OS in an XL/XE's 16K chip) with its $E000-$EFFF, a listed $E000
+    chip's 4K, at $C000-$CFFF too."""
+    src = carttest.sysrom('537B7D48')
+    if not src.exists():
+        return
+    d = bytearray(src.read_bytes())
+    d[:0x1000] = d[0x2000:0x3000]
+    SCRATCH.mkdir(exist_ok=True)
+    TRC0.write_bytes(d)
+
+
 def main():
     jobs, args = suitepool.jobs_arg(sys.argv[1:])
     if '--words' in args:
@@ -970,6 +1053,7 @@ def main():
         n += not ok
         sys.exit(1 if n else 0)
     old42()
+    trc0()
     sys.exit(1 if carttest.run(CHECKS, args, step=0.5, jobs=jobs) else 0)
 
 

@@ -322,9 +322,11 @@ wrong, a 400/800 gets the XL/XE's four lines, and none of them says
 1. Zero page, the stack and the banks: no RAM. 2. One line at a time: here
 the 400/800's $E000 chip. 3. The keys: nothing goes on.
 
-Each line stays about 1.5 s, then it is spoken, and the next comes. After
+Each line stays about 1.5 s, then it is spoken, then it comes back for
+about 3 s more so there is time to read it, and the next comes. After
 the last, the round starts again: the tune, the code, the spoken fault,
-the lines. A round takes about 25 s (about 28 s on an XL/XE).
+the lines. A line takes about 5.5 to 6.5 s in all, a round about 46 s
+(about 52 s on an XL/XE).
 
 | An OS line | Means |
 |---|---|
@@ -356,8 +358,9 @@ or the chip and its result: "C pass", "E not atari", "F wrong set", "E
 swapped", "D unknown", "E not there", "E unstable", "D bad bit three",
 "antic pass", "pokey bad", "G T I A not checked". The names (a
 revision, a replacement's name) are on the screen only. The screen goes
-dark while the words play, about 1 to 2 s a line, and between the OS
-lines for a moment more (up to about 0.3 s) while the next part is read.
+dark while the words play, about 1 to 2 s a line, then the line is back
+for its 3 s. Between the OS lines the screen is dark for a moment more
+(up to about 0.3 s) while the next part is read.
 
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
@@ -365,15 +368,15 @@ can't run without RAM.
 - A keyboard key, START or fire **while a line is being spoken** stops
   the word and starts the lines again from the first (one during the
   spoken fault stops it and goes straight to the first line). While a
-  line is on the screen, these keys do nothing: they work for about 1 s
-  of each line's 2.5 s.
+  line is on the screen, before its words or after them, these keys do
+  nothing: they work for the 1 to 2 s the words take.
 - One **already held down** when a line would be spoken leaves that line
   unspoken, and the lines go on: a stuck key can't hold them up. They
-  still show, one by one, and the tune still plays between rounds; the
-  spoken fault is just a click.
-- **SELECT** or down, while a line is on the screen or the tune plays,
-  starts the round again from the tune. **OPTION** or up turns the
-  screen off while held.
+  still show, one by one, each for the same 4.5 s, and the tune still
+  plays between rounds; the spoken fault is just a click.
+- **SELECT** or down, while a line is on the screen (before its words or
+  after them) or the tune plays, starts the round again from the tune.
+  **OPTION** or up turns the screen off while held.
 
 **The 128K cartridge** has no room for all that: the OS chips show one at
 a time in the round's pause, each by a shorter checksum, `OK` (a known

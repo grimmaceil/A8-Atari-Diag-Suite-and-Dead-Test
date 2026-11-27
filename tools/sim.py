@@ -34,6 +34,8 @@ while ANTIC's DMA is on.
   --romstuck LO-HI:BIT:LEVEL  an OS ROM data line stuck (BIT 1-based, 4 = D3)
   --romfill LO-HI:VAL      OS ROM bytes there all read VAL (hex)
   --romflaky LO-HI:BIT     that bit (1-based) reads inverted, half the reads
+  --romflaky LO-HI:BIT:N   that bit reads inverted on the first N reads there,
+                           then right (a bit that settles: no chance in it)
   --romalias LO-HI:LINE    address line A<LINE> (decimal) reads 0 in the range
   --swapchips              400/800: $E000-$EFFF reads the $F000 chip, and back
   --romchip ADDR=FILE      400/800: the chip at D800, E000 or F000 comes from
@@ -155,6 +157,7 @@ class Atari:
         self.romstuck = []       # --romstuck: (lo, hi, andmask, ormask)
         self.romfill = []        # --romfill: (lo, hi, value)
         self.romflaky = []       # --romflaky: (lo, hi, mask)
+        self.romsettle = []      # --romflaky ...:N: [lo, hi, mask, reads left]
         self.romalias = []       # --romalias: (lo, hi, address mask)
         self.swapchips = False   # --swapchips
         self.romchip = {}        # --romchip: chip address -> 10K image
@@ -285,6 +288,10 @@ class Atari:
         for lo, hi, am, om in self.romstuck:
             if lo <= a < hi:
                 v = (v & am) | om
+        for f in self.romsettle:
+            if f[0] <= a < f[1] and f[3]:
+                f[3] -= 1
+                v ^= f[2]
         for lo, hi, m in self.romflaky:
             if lo <= a < hi and self.romrand.random() < 0.5:
                 v ^= m
@@ -1033,7 +1040,9 @@ def main():
                     help='ADDR=VAL,... (hex): OS ROM bytes changed (a bad chip)')
     ap.add_argument('--romstuck', action='append', default=[], help='LO-HI:BIT:LEVEL (hex range, BIT 1-based)')
     ap.add_argument('--romfill', action='append', default=[], help='LO-HI:VAL (hex)')
-    ap.add_argument('--romflaky', action='append', default=[], help='LO-HI:BIT (1-based), inverted half the reads')
+    ap.add_argument('--romflaky', action='append', default=[],
+                    help='LO-HI:BIT (1-based), inverted half the reads; LO-HI:BIT:N, '
+                    'inverted on the first N reads there, then right')
     ap.add_argument('--romalias', action='append', default=[], help='LO-HI:LINE, address line A<LINE> reads 0')
     ap.add_argument('--swapchips', action='store_true', help='400/800: the $E000 and $F000 chips swapped')
     ap.add_argument('--romchip', action='append', default=[], help='ADDR=FILE: that 400/800 chip from another 10K image')
@@ -1178,8 +1187,11 @@ def main():
         w, val = spec.split(':')
         hw.romfill.append((*rng(w), int(val, 16)))
     for spec in a.romflaky:
-        w, bit = spec.split(':')
-        hw.romflaky.append((*rng(w), 1 << (int(bit) - 1)))
+        w, bit, *n = spec.split(':')
+        if n:
+            hw.romsettle.append([*rng(w), 1 << (int(bit) - 1), int(n[0])])
+        else:
+            hw.romflaky.append((*rng(w), 1 << (int(bit) - 1)))
     for spec in a.romalias:
         w, line = spec.split(':')
         hw.romalias.append((*rng(w), 1 << int(line)))

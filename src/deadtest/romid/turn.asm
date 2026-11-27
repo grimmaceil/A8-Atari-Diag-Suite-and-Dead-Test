@@ -5,22 +5,41 @@
 ; turn's with Y = 0, and it checks its chip first (romid/chips.asm). The
 ; screen is the show bank's (the frame kernel, frame.asm, from this bank's
 ; own copy of the lines) with line r in row 9, for ~1.5 s (POKEY's timer,
-; as v0.15's rp_show); then line r is spoken (rd_n; not while a key, START
-; or fire is held), and the speech bank goes on to the next turn.
-; Meanwhile OPTION or up turns the screen off while held, and SELECT or
+; as v0.15's rp_show); then line r is spoken (rd_n; the screen is off while
+; the words play), and the speech bank comes back here with Y = $80 + r
+; (the phrase's end node: rspeak.asm): the hold, line r on the screen again
+; for ~3 s (rid_hd), and then the next turn (the speech bank's node RIDTD).
+; A key, START or fire held when the phrase would start: no phrase, the
+; line just stays for the hold's ~3 s (so every line is on the screen ~4.5
+; s, spoken or not).
+; In both, OPTION or up turns the screen off while held, and SELECT or
 ; down goes back to the tune (RIDEND); no key goes on (no RAM).
-; Y = r throughout: the kernel passes it through, and ROW9 reads it.
+; Y = r while the line waits to be spoken, $80 + r in the hold (bit 7 is
+; all that tells them apart: no RAM); the kernel passes Y through, and ROW9
+; reads it.
+; While its phrase plays, the turn's node page (RIDPG, build/rtext.asm:
+; rspeak.asm's "The pages") is in PACTL bit 4 and PBCTL bit 4 (RIDPGSET);
+; the hold puts both back (RIDPG0), before anything reads port A.
 C_NONE	= $04			; a bank with no RAM (show.asm's)
 PMCOL	= 30			; the bit digits' first column (show.asm's)
 DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
+T_SHOW	= 23549			; a line before its words: ~1.5 s at 15.7 kHz
+T_HOLD	= 47099			; and after them, the hold: ~3 s
 
 	icl 'framemac.asm'
 
-; ROW9 (frame.asm): row 9's line, r, by Y.
+; ROW9 (frame.asm): row 9's line, r, by Y: r, or in the hold $80 + r.
 .macro ROW9
+	tya
+	bmi r9_h
 	lda rtfl,y
 	sta DLISTL
 	lda rtfh,y
+	sta DLISTH
+	jmp fr_o9
+r9_h	lda rtfl-$80,y
+	sta DLISTL
+	lda rtfh-$80,y
 	sta DLISTH
 	jmp fr_o9
 .endm
@@ -30,14 +49,24 @@ DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 ; 1K boundary: main.asm checks).
 	icl 'frame.asm'
 
-rid_in
+rid_in	tya			; Y = $80 + r: the phrase is over, the hold
+	bpl ri_t
+	jmp rid_hd
+ri_t
 	.if RIDTURN>=T_ANT
 	icl 'romid/chips.asm'
+	.else
+	jmp rid_sh
 	.endif
 
-; rid_sh: line r (Y) on the screen, ~1.5 s: the display as the show bank
-; sets it (show.asm's show), then POKEY's voices 3 and 4 joined at 15 kHz
-; count it (IRQST bit 2, polled), as v0.15's rp_show.
+; rid_hd: the hold (Y = $80 + r): the phrase's page out of the PIA (before
+; rdisp reads port A: PACTL bit 4 clear makes CA2 a read strobe), then line
+; r as rid_sh shows it, ~3 s.
+rid_hd	RIDPG0
+
+; rid_sh: line r (Y: r, ~1.5 s; $80 + r, the hold, ~3 s) on the screen: the
+; display as the show bank sets it (show.asm's show), then POKEY's voices 3
+; and 4 joined at 15 kHz count it (IRQST bit 2, polled), as v0.15's rp_show.
 rid_sh	lda #>FONTAT
 	sta CHBASE
 	lda #0
@@ -55,10 +84,16 @@ rid_sh	lda #>FONTAT
 	sta DMACTL
 	lda #$09
 	sta AUDCTL
-	lda #<23549
+	tya
+	bmi rs_h
+	lda #<T_SHOW
 	sta AUDF1+4
-	lda #>23549
-	sta AUDF1+6
+	lda #>T_SHOW
+	bne rs_t
+rs_h	lda #<T_HOLD
+	sta AUDF1+4
+	lda #>T_HOLD
+rs_t	sta AUDF1+6
 	lda #0
 	sta AUDC1+4
 	sta AUDC1+6
@@ -96,22 +131,32 @@ rd_od	sta DMACTL
 rd_s	RIDEND
 rd_t	lda IRQST		; the time not up yet: another frame
 	and #4
-	beq rd_n
+	beq rd_u
 	jmp frame
-rd_n	lda #0			; the time is up (the timer quiet)
+rd_u	lda #0			; the time is up (the timer quiet)
 	sta IRQEN
-	SETDL dtop		; ANTIC on the title row alone (chips.asm's HOME:
+	tya
+	bmi rd_x		; the hold's: the next turn
+	ANYKEY rd_h		; a key, START or fire held already: no phrase
+rd_n	SETDL dtop		; ANTIC on the title row alone (chips.asm's HOME:
 				; dtop is at the same place in every display bank)
 				; while the words play with the screen off, so the
-				; next display bank's first frame shows nothing stray
-	ANYKEY rd_h		; a key, START or fire held already: no phrase
+				; hold's first frame shows nothing stray
+	RIDPGSET		; the phrase's node page, in the PIA
 	lda rtsp,y		; line r's phrase: its first word (RIDW1: the
 	tay			; region's letter or the chip's name), Y the node
 	ldx #RIDW1		; after it (build/rtext.asm); the speech bank
-	jmp XBANK		; (romid/rspeak.asm) plays the rest, then the next turn
-rd_h	ldy #RIDTD		; (the word player stops on what ANYKEY tests, and
-	ldx #RIDSP		; a stopped word starts the turns again: held, it
-	jmp XBANK		; would never let them on): the turn's end node
+	jmp XBANK		; (romid/rspeak.asm) plays the rest, then the hold
+rd_h	tya			; (the word player stops on what ANYKEY tests, and
+	ora #$80		; a stopped word starts the turns again: held, it
+	tay			; would never let them on): straight to the hold,
+	jmp rid_sh		; the line still on the screen
+rd_x	lda #0			; the hold is over: the screen off, as a word leaves
+	sta DMACTL		; it (the next turn's first bank may be a read bank:
+	SETDL dtop		; no display list there), and the turn's end node:
+	ldy #RIDTD		; the speech bank goes on to the next turn
+	ldx #RIDSP
+	jmp XBANK
 
 	.if [RIDTURN=T_ANT] .or [RIDTURN=T_GTI]	; ANTIC's check: A against Y
 rid_id					; (romid/chips.asm)

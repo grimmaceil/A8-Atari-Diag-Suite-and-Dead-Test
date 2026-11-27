@@ -518,7 +518,7 @@ def speech_asm(wb):
     return '\n'.join(out) + '\n'
 
 
-RIDD0 = 2               # the ROM phase's node RIDD0 + T: turn T's phrase is over
+RIDD0 = 2               # the ROM phase's node RIDD0 + T: turn T is over
 
 
 def rid_phrase(turn, text):
@@ -555,61 +555,75 @@ def rid_first(turn):
     return reg[0].lower() if reg else next(c for t, c, _ in CHIP_TURNS if t == turn).lower()
 
 
-def rid_speech_asm(wb):
+RIDPAGES = 4            # the ROM phase's node pages (romid/rspeak.asm: two PIA bits)
+
+
+def rid_speech_asm(wb, tb):
     """The ROM phase's spoken phrases (romid/rspeak.asm plays them, a turn's
     display bank starts its own: romid/turn.asm). Turn T's line r: its first
     word (rid_first), then rid_phrase's, each of those a node: its word's
-    bank and the next node, the last word's next RIDD0 + T (turn T's phrase
-    is over). Phrases that end alike share their nodes. One node space for
-    both machines (a display bank belongs to one machine's turns, or alike
-    to both: the chip turns), nodes 2-255: the turns' ends, then from RIDN0
-    the words (node 1: a key stopped the word, speak.asm; 0: the show
-    bank's phase 0); a space that overflows stops the build. wb: word name
-    -> its bank. Returns build/rspeech.asm (the speech bank's RIDD0, RIDN0
-    and its tables by node: rsw the word's bank, rsn the next node) and
-    {turn: its display bank's part (RIDW1, its first word's bank; rtsp, by
-    r, the node after it; RIDTD, its own end node)}."""
+    bank and the next node; and after the last word a node of line r's own:
+    T's display bank and $80 + r (the hold: the line on the screen again).
+    So no two lines share a node, and they don't all fit Y: the nodes are in
+    pages (RIDPAGES at most; romid/common.asm's RIDPGSET says which is
+    playing), nodes RIDN0-255 each, a turn's phrases all in one page, the
+    turns filling a page in RIDTURNS' order before the next is begun. Below
+    RIDN0, in every page alike: node RIDD0 + T, turn T is over (0: the show
+    bank's phase 0; 1: a key stopped the word, speak.asm). Pages that
+    overflow stop the build. wb: word name -> its bank; tb: turn -> its
+    display bank. Returns build/rspeech.asm (the speech bank's RIDD0, RIDN0
+    and each page p's tables by node: rsw<p> the bank, rsn<p> the Y sent
+    with it) and {turn: its display bank's part (RIDW1, its first word's
+    bank; RIDPG, its page; rtsp, by r, the node after the first word;
+    RIDTD, its own end node)}."""
     n0 = RIDD0 + len(RIDTURNS)
-    nodes, ids = [], {}
 
     def bank(word):
         if word not in wb:
             sys.exit(f'rid_speech_asm: no word {word!r} in src/deadtest/words/words.txt')
         return wb[word]
 
-    def node(word, nxt):
-        if (word, nxt) not in ids:
-            ids[word, nxt] = n0 + len(nodes)
-            nodes.append((bank(word), nxt))
-        return ids[word, nxt]
-
     def rows(name, vals):              # (16 to a line: MADS's line length)
         return [name] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
                          for i in range(0, len(vals), 16)]
-    turns = {}
+    pages, turns = [[]], {}
     for t in RIDTURNS:
-        starts = []
-        for dt, text in rid_lines(t):
+        mine = []                      # this turn's nodes: (bank, Y), Y a node
+        starts = []                    # of mine (its index) or ('hold', r)
+        for r, (dt, text) in enumerate(rid_lines(t)):
             words = rid_phrase(t, text)
             if not words:
                 sys.exit(f'rid_speech_asm: {dt} {text!r}: no phrase for it')
-            nxt = RIDD0 + RIDTURNS.index(t)
-            for w in reversed(words):
-                nxt = node(w, nxt)
-            starts.append(nxt)
+            if r >= 0x80:
+                sys.exit(f'rid_speech_asm: {dt}: line {r}, the hold has 128 (Y = $80 + r)')
+            starts.append(len(mine))
+            for w in words:
+                mine.append((bank(w), len(mine) + 1))
+            mine.append((tb[t], ('hold', r)))
+        if n0 + len(pages[-1]) + len(mine) > 256:
+            pages.append([])
+        if n0 + len(mine) > 256:
+            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {256 - n0}")
+        at = n0 + len(pages[-1])
+        pages[-1] += [(w, 0x80 + y[1] if isinstance(y, tuple) else at + y) for w, y in mine]
         first = rid_first(t)
         turns[t] = '\n'.join(
             [f"; made by build.py (rid_speech_asm): turn {t}'s phrases",
              f'RIDW1\t= {bank(first)}\t\t; the first word, {first}: its bank',
-             f"RIDTD\t= {RIDD0 + RIDTURNS.index(t)}\t\t; the turn's end node (no phrase)"]
-            + rows('rtsp', starts)) + '\n'
-    if n0 + len(nodes) > 256:
-        sys.exit(f'rid_speech_asm: {len(nodes)} word nodes, the space holds {256 - n0}')
+             f"RIDPG\t= {len(pages) - 1}\t\t; its phrases' node page",
+             f"RIDTD\t= {RIDD0 + RIDTURNS.index(t)}\t\t; the turn's end node (after the hold)"]
+            + rows('rtsp', [at + i for i in starts])) + '\n'
+    if len(pages) > RIDPAGES:
+        sys.exit(f'rid_speech_asm: {len(pages)} node pages, the PIA says which of {RIDPAGES}')
+    pages += [[] for _ in range(RIDPAGES - len(pages))]
     out = ["; made by build.py (rid_speech_asm): the ROM phase's spoken phrases; do not edit",
-           f"RIDD0\t= {RIDD0}\t\t; node RIDD0 + T: turn T's phrase is over",
-           f"RIDN0\t= {n0}\t\t; from here, a word's node ({len(nodes)} of them)"]
-    out += rows('rsw', [0] * n0 + [w for w, _ in nodes])
-    out += rows('rsn', [0] * n0 + [n for _, n in nodes])
+           f"RIDD0\t= {RIDD0}\t\t; node RIDD0 + T: turn T is over",
+           f"RIDN0\t= {n0}\t\t; from here, a page's nodes "
+           f"({', '.join(str(len(pg)) for pg in pages)} of them)"]
+    for i, pg in enumerate(pages):     # (0: no such node)
+        pad = [0] * (256 - n0 - len(pg))
+        out += rows(f'rsw{i}', [0] * n0 + [w for w, _ in pg] + pad)
+        out += rows(f'rsn{i}', [0] * n0 + [y for _, y in pg] + pad)
     return '\n'.join(out) + '\n', turns
 
 
@@ -655,7 +669,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
             + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))
             + ''.join(f'{k}\t= {v}\n' for k, v in syms.items()), encoding='latin-1')
         (BUILD / 'dtextrid.asm').write_text(rid_texts(), encoding='latin-1')
-        rspeech, rphrases = rid_speech_asm(wb)
+        rspeech, rphrases = rid_speech_asm(
+            wb, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')})
         (BUILD / 'rspeech.asm').write_text(rspeech, encoding='latin-1')
     if speech:
         f['SPEECH'] = 1

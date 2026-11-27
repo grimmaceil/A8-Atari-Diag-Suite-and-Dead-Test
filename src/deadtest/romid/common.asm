@@ -1,10 +1,12 @@
 ; The ROM phase (the 8 Mbit cartridge only: build flag ROMID): with no RAM
 ; anywhere (DDRA, DDRB and S all nonzero), in v0.15's rphase's place, a
 ; list of turns, each one region of the OS ROM or one chip, shown one at a
-; time in row 9 for about 1.5 s; after the last, the tune again. Nothing is
+; time in row 9: about 1.5 s, then its words (the screen off), then about
+; 3 s more (the hold); after the last, the tune again. Nothing is
 ; kept between turns: each turn reads what it needs again. PACTL bit 1 = 1
 ; says "in the ROM phase"; S, DDRA, DDRB and PACTL/PBCTL bit 0 keep the RAM
-; test's results throughout (the PIA's check gives them back).
+; test's results throughout (the PIA's check gives them back). PACTL bit 4
+; and PBCTL bit 4 hold a phrase's node page while it plays (RIDPGSET).
 ; main.asm includes this file in every ROMID bank, and so does every read
 ; bank's source (tools/mkrread.py): symbols and macros only.
 ;
@@ -30,10 +32,12 @@
 ;                            bank);
 ;   a turn's display bank    with Y = r, the line it shows (romtext.txt's
 ;                            R<T> L<r>, romidsym.asm's RT_<T>_*), and Y stays
-;                            r while it shows it;
+;                            r while it shows it; or with Y = $80 + r, its
+;                            phrase over: the hold (line r again, ~3 s);
 ;   a chip turn              its first bank is its display bank: entered
 ;                            with Y = 0, it checks the chip (romid/chips.asm)
-;                            and then shows line r;
+;                            and then shows line r (Y = $80 + r: its hold,
+;                            no check);
 ;   the speech bank          with Y = a node of the turns' phrases
 ;                            (romid/rspeak.asm).
 ;
@@ -83,14 +87,30 @@
 ;
 ; How a turn says "next": its display bank, when its time is up (Y = r),
 ; speaks line r (turn.asm's rd_n: the phrase's first word, then the speech
-; bank, romid/rspeak.asm, RIDSP, the rest), and the phrase's end, node
-; RIDD0 + T, sends the speech bank on to the next turn's first bank with
-; Y = 0 (rid_nx), or after the last, RIDEND. A key that stops a word starts
-; the turns again from the first (RIDGO); one held already when the phrase
-; would start skips it (rd_n: straight to the turn's end node, RIDTD), so a
+; bank, romid/rspeak.asm, RIDSP, the rest). The phrase's last node is line
+; r's own: it sends the speech bank back to the display bank with Y = $80
+; + r, the hold: line r on the screen again for ~3 s (turn.asm's rid_hd).
+; When that is up, the display bank sends the turn's end node, RIDD0 + T
+; (RIDTD), to the speech bank, which goes on to the next turn's first bank
+; with Y = 0 (rid_nx), or after the last, RIDEND. A key that stops a word
+; starts the turns again from the first (RIDGO); one held already when the
+; phrase would start skips it (rd_h: straight to the hold, no words), so a
 ; stuck key can't hold the turns back. The word banks (RIDWB on, RIDWN of
 ; them) play a word each with no RAM (speak.asm), and hand Y back to the
 ; show bank, whose spk_n sends it to the speech bank in the ROM phase.
+;
+; A word leaves only Y (the word player uses A and X), and a phrase must
+; end knowing its turn and its line, so no two lines share a node: more
+; nodes than Y holds. So the nodes are in pages (build.py's
+; rid_speech_asm), a turn's phrases all in one, RIDPG, and while a phrase
+; plays its page is in the PIA: PACTL bit 4 clear for RIDPG bit 0, PBCTL
+; bit 4 clear for bit 1 (RIDPGSET, by turn.asm's rd_n; RIDPG0 puts both
+; back: the hold's start, and the speech bank's node 1). With bits 5 and 3
+; set as stage B leaves them ($38: CA2 and CB2 outputs, high: the motor
+; off, the command line high), bit 4 clear makes the line a strobe: still
+; high, low for one cycle only after a read of port A (CA2) or a write to
+; port B (CB2). Nothing reads port A or writes port B while a phrase plays
+; (rdisp reads port A: the hold puts the bits back first).
 
 ; the first turn
 RID1XL	= RIDFB_XC0		; XL/XE
@@ -119,6 +139,26 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 	.if *-nx_0<>RIDTN
 	.error "RIDNXT: one entry for each turn number"
 	.endif
+.endm
+
+; RIDPGSET: this display bank's node page (RIDPG, build/rtext.asm) into
+; the PIA, for its phrase; RIDPG0: out again (both bits set, as stage B
+; left them). Bits 0-3 and 5 stay.
+.macro RIDPGSET
+	lda PACTL
+	and #$FF-[RIDPG&1]*$10
+	sta PACTL
+	lda PBCTL
+	and #$FF-[RIDPG&2]*8
+	sta PBCTL
+.endm
+.macro RIDPG0
+	lda PACTL
+	ora #$10
+	sta PACTL
+	lda PBCTL
+	ora #$10
+	sta PBCTL
 .endm
 
 ; RIDGO: the ROM phase from its first turn: PACTL bit 1 set (in the ROM

@@ -380,17 +380,36 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   with $F000-$F7FF a listed 400/800 $F000 chip's lower half (that chip
   in the math socket). Anything else is an XL/XE: steady $FF (an XL/XE's
   read where nothing answers), other steady data, data unsteady in some
-  bits. So an XL/XE whose chip holds a 400/800 OS (a translator ROM) is
-  an XL/XE, and every wrong guess lands on the XL/XE's lines, which
+  bits (any difference between two reads that isn't in all eight bits
+  goes straight to XL/XE: such data never reaches the $E000 chip's
+  CRC-8s, which read each byte once: closed 2026-11-27, with the hold).
+  So an XL/XE whose chip holds a 400/800 OS (a translator ROM) is an
+  XL/XE, and every wrong guess lands on the XL/XE's lines, which
   can't say PASS for it. The 128K keeps v0.15's test.
-- **One node space for the turns' phrases**, for both machines: each
-  display bank starts its own turn's phrase (its first word, then the
-  speech bank), so the speech bank never has to tell the machine again.
+- **Each display bank starts its own turn's phrase** (its first word,
+  then the speech bank), so the speech bank never has to tell the
+  machine again.
+- **The hold (Mike, 2026-11-26): after its words, each turn's line is on
+  the screen again for about 3 s**, then the next turn: 1.5 s, the words
+  (dark), 3 s. A round is 45.8 s on a 400/800 and 52.0 s on an XL/XE in
+  the simulator (24.7 and 27.9 s before). To come back to the line, the
+  phrase must end knowing its turn and its line, and a word leaves only
+  Y. So every line has its own nodes, the last one sending the speech
+  bank to the turn's display bank with Y = $80 + r; the 546 nodes are in
+  pages of 243, a turn's all in one, and while a phrase plays its page
+  is in two PIA control bits, PACTL bit 4 and PBCTL bit 4. With bits 5
+  and 3 set (stage B's $38) a clear bit 4 leaves CA2 and CB2 high (the
+  cassette motor off, the SIO command line idle): a strobe that would
+  go low only on a read of port A or a write to port B, and neither
+  happens while words play. The hold sets both bits again before it
+  reads the sticks. SELECT or down and OPTION or up work in the hold as
+  before the words.
 - **A press during a word restarts the turns** from the first (no RAM:
   nothing goes on); **an input already held when a turn would speak skips
   that turn's phrase**, so a stuck key, fire button or START can't hold
   the turns on one turn. With one held, the turns run silent (the fault's
-  phrase before them is a click).
+  phrase before them is a click), each line staying the same 4.5 s on
+  the screen: its 1.5 s and then the hold's 3 s, with no dark gap.
 - **The screen is dark** while each turn's words play (about 0.9-2.1 s a
   turn) and, between region turns, while the next region is read (about
   0.15-0.3 s: a read bank has no display list, and there is no RAM to
