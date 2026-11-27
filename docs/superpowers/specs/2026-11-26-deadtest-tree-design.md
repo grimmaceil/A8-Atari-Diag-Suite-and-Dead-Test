@@ -33,6 +33,9 @@ hardware claim that is not yet measured or read from a schematic is marked
 | 5 | "I don't think the cart can work, the jump off vector is in that rom" | Verified (below). The rules cover only the arrangements that can start |
 | 6 | The cartridge is 8 Mbit only | The 128K (1 Mbit) build is dropped. A separate task removes it |
 | 7 | The standalone becomes a 16K standard cartridge, with the no-RAM ROM check and chip checks, on screen, no speech: "more accessible" | See "The 16K standalone" |
+| 8 | "A double check even crc8 can check the 2k or at least 256 bytes twice for stability and still diagnose. I would prefer the full 2k or whole chip though." | Every 2K chunk is read twice more, page by page, every round: steady or not. See "The stability check" |
+| 9 | Sockets are named by the labels printed on the board. One screen lists every machine's socket labels | On the 800: A402 is ROM D (the math chip), A403 ROM E, A401 ROM F. See "The sockets screen" |
+| 10 | A generic 16K cartridge can't switch itself off | The 16K does not test $8000-$9FFF; the 8 Mbit does |
 
 ## The design in one page
 
@@ -345,13 +348,84 @@ It fits, with nothing to spare at three of the 400/800's ends. If the plan finds
 it does not fit, the fallback is a second set of chains for the tree walk
 (see the bank budget).
 
-### What a line does when nothing matches
+### The stability check
 
-A chunk that matches nothing is NONE. Which kind of NONE (`UNSTABLE`,
-`EMPTY`, `BAD BIT n`, `UNKNOWN`) is found afterwards by small loops in the
-line's own bank, on the line's own chunks: each byte read twice in a row,
-the OR and the AND. By then the verdict is already in which code is
-running, so the loops may use every register.
+Mike asked for a double check: every 2K chunk read twice, the whole of
+it, every round. It is separate from the CRC-16 naming.
+
+**The check, a page at a time:**
+
+```
+        lda #0
+        ldy #0
+p1      cmp #$80  /  rol  /  eor page,y  /  iny  /  bne p1     ; first read
+p2      cmp #$80  /  rol  /  eor page,y  /  iny  /  bne p2     ; second read
+        bne unstable         ; A = 0: the two reads agree
+```
+
+- Each byte is XORed into A after A is turned one bit to the left (`cmp
+  #$80` puts bit 7 in the carry, `rol` brings it round).
+- After 256 bytes A has gone round 32 whole times. So running the same
+  page a second time, without starting again, leaves **the XOR of the two
+  reads' checks**: zero when they agree. Nothing has to be kept and
+  compared, so no `cpx` is needed.
+- **A** = the check, **Y** = the byte. **X is free, and so are the
+  overflow and decimal flags.**
+- No RAM, no stack, no zero page: `lda #`, `ldy #`, `cmp #`, `rol` (A),
+  `eor abs,y`, `iny`, `bne`.
+- The whole 2K is read twice: 8 pages, each compared. One page that
+  differs makes the chunk **not steady**.
+
+**Why this check and not a CRC-8 (my call).** The job is only to see
+whether two reads of a page differ.
+
+| | Turn-and-XOR | Bit-by-bit CRC-8 |
+|---|---|---|
+| one changed bit | always caught | always caught |
+| random changes | missed 1 time in 256 a page | the same |
+| needs X to hold the first read | no | yes |
+| code | about 20 bytes a page | about 95 |
+| time | about 13 cycles a byte | about 53 |
+
+Its one weakness: the same bit flipped in two bytes 8 apart cancels. On a
+bus that varies in every bit (Mike's 800) that is the 1 in 256 above. All
+8 pages of an empty chunk reading "steady" by chance: about 1 in 256 to
+the 8th.
+
+**Where it runs, and the state count.** The flags were already full at
+three of the 400/800's chunk ends, so the steady bit is **not** carried
+through a chain. It is used at once:
+
+1. The chains run first and give the line's verdict. It arrives in the
+   line's bank as the line number.
+2. The line number goes to X. The stability check runs on the chunks that
+   verdict rests on, with X kept. A line has fewer than 64 results, so
+   X's top two bits take the two chunks' answers.
+3. A small table turns the line number and the two bits into the line
+   that is shown.
+
+So the chains' state count is unchanged: 8 at the three tight ends, less
+elsewhere.
+
+The tree walk does the same after its chains: its chains pick a finding,
+then the check on the chunks behind it picks between "an unknown chip
+answers" and "nothing answers". The walk also checks all seven chunks
+every round, so each is double-read whether a line needed it or not.
+
+**The cost:**
+
+| | |
+|---|---|
+| time, one chunk (2K read twice) | about 30 ms |
+| time, a round | about 0.2 s in the walk (all seven chunks), and 0.03 to 0.12 s in each ROM line: under 0.5 s in all, with the screen dark |
+| code, one chunk | about 160 bytes |
+| code, the 8 Mbit | about 4K in all, spread over the line banks and the walk's bank, which have the room |
+
+### After the stability check
+
+A steady chunk that matched nothing gets the OR and the AND of its
+bytes: a bit that is never 1 or never 0 is `BAD BIT n`; every byte the
+same is `EMPTY`. These loops run in the line's own bank too.
 
 ## The 2K chunks (internal)
 
@@ -371,38 +445,35 @@ it needs and shows one result.
 
 ### A chunk's class
 
-| Class | Reading |
-|---|---|
-| **HOME** | its CRC-16 is a listed half's, in its own place |
-| **MOVED** | its CRC-16 is a listed half's that belongs somewhere else (and which) |
-| **NONE** | anything else |
+| Class | Reading | Means |
+|---|---|---|
+| **HOME** | steady; its CRC-16 is a listed half's, in its own place | the chip that belongs here |
+| **MOVED** | steady; its CRC-16 is a listed half's that belongs somewhere else (and which) | a chip in the wrong place |
+| **ODD** | steady; in no table | an unlisted or damaged chip answers here |
+| **NOTHING** | not steady | nothing usable here: an empty socket, or two chips at once |
 
-**The rules use only HOME and MOVED.** NONE is "no listed chip's data
-here", whatever it looks like. Mike's 800 shows `BITS VARY 0-7` wherever
-no chip answers; an XL should show $FF (Altirra's help). Neither matters
-to a rule.
+ODD and NOTHING were one class before the stability check. They get
+different advice: ODD has a chip to look at; NOTHING has a socket to look
+at.
 
-A chunk that varies cannot match a 16-bit table except by chance (27 in
-65,536), so no "steady" test is needed before the table. A chip that
-reads right in one round and wrong in the next shows as a line that
-changes from round to round. The user guide says so.
+A listed chip that is not steady is NOTHING, not HOME: a chip that reads
+right only some of the time never passes.
+
+Mike's 800 shows `BITS VARY 0-7` wherever no chip answers: NOTHING. An XL
+should show $FF there (Altirra's help), which is steady: ODD, shown as
+`EMPTY`.
 
 ### What replaces NOT THERE
 
-`NOT THERE` claimed to know why nothing was read. A ROM line now says
-**`NOT ANSWERING`** when none of the chip's data is recognised anywhere.
-That is what was read, not why. The guide's section lists the reasons,
-cheapest first: not there, not pressed home, the wrong way round, in the
-wrong socket, dead.
+`NOT THERE` claimed to know why nothing was read. Now:
 
-Where a line has nothing better to say it shows the kind of NONE:
-
-| Kind | Reading | On Mike's 800 |
+| A chip's own place reads | The line says | |
 |---|---|---|
-| `UNSTABLE` | a byte read twice in a row gave two values | every address no chip answers: bits 0-7 vary |
-| `EMPTY` | every byte the same value | (an XL's $FF) |
-| `BAD BIT n` | a bit never 1, or never 0 | |
-| `UNKNOWN` | steady, every bit both ways, in no table | |
+| NOTHING, and the chip is seen nowhere else | `NOT ANSWERING` | no chip, not pressed home, the wrong way round, dead |
+| ODD | `UNKNOWN CHIP HERE` | a chip answers, but it is in no list or is damaged |
+| ODD, every byte the same | `EMPTY` | (an XL's $FF) |
+| ODD, a bit never changes | `BAD BIT n` | |
+| a listed chip, not steady | `UNSTABLE` | a chip that reads differently each time |
 
 ### The machine test
 
@@ -412,7 +483,7 @@ is being read, and nothing else answers there.
 
 - **The round's start:** the $F000 chunk's CRC-16 is a listed 400/800
   $F000 chip's lower half: a 400/800. A listed XL/XE image's: an XL/XE.
-  Neither: RAM at $C000, or the $C000 chunk NONE or a 400/800 chip's
+  Neither: RAM at $C000, or the $C000 chunk NOTHING or a 400/800 chip's
   half, is a 400/800; anything else an XL/XE. (Checked: no 400/800 $F000
   half has the CRC-16 of any XL/XE chunk.)
 - **At a chunk's end,** where only X is free: a few bytes of
@@ -478,7 +549,8 @@ needs a whole chip, or two, right.
 **A real fight is not a clean AND.** Mike's 800 starts with the reset
 vector inside the fight ($F800-$FFFF, the math chip on top of the $F000
 chip); a plain AND there would give $D100, not $F125. So no "two chips at
-once" entries go in the tables: a fight is NONE.
+once" entries go in the tables. A fight that varies is NOTHING; one that
+happened to read steady would be ODD.
 
 ## The board: 400/800
 
@@ -488,8 +560,11 @@ From the service manual's Fig 4-10 and the ROM map's reading:
 
 | Socket | Selected at | |
 |---|---|---|
-| math (D) | **$C000-$DFFF** | corrected: it was taken as $D000-$DFFF |
-| OS (E) and OS (F) | $E000-$FFFF | wired alike |
+| A402, ROM D (the math chip's) | **$C000-$DFFF** | corrected: it was taken as $D000-$DFFF |
+| A403, ROM E, and A401, ROM F | $E000-$FFFF | wired alike |
+
+Below, "the math socket" is A402 (ROM D) and "an OS socket" is A403 (ROM E)
+or A401 (ROM F), as printed on the 800's board.
 
 | Chip | Answers, in a selected socket, where | So in the math socket | In an OS socket |
 |---|---|---|---|
@@ -550,9 +625,9 @@ chunks where its chip could show.
 
 | Line | Reads | Results |
 |---|---|---|
-| `OS $D800` (the math chip) | $D800; $F800 | `PASS`, `NOT ATARI`; `LIKELY IN AN OS SOCKET`; `NOT ANSWERING`; a NONE kind |
+| `OS $D800` (the math chip) | $D800; $F800 | `PASS`, `NOT ATARI`; `LIKELY IN AN OS SOCKET`; `NOT ANSWERING`; `UNKNOWN CHIP HERE` |
 | `OS $E000` | $E000, $E800; $C000, $C800; $F000 for the set | `PASS`, `NOT ATARI`, `WRONG SET`; `IN THE MATH SOCKET`; `NOT ANSWERING`; `HALF OF IT BAD`; a NONE kind |
-| `OS $F000` | $F000, $F800; $E000 for the set | `PASS`, `NOT ATARI`, `WRONG SET`; `UPPER HALF DISTURBED`; `HALF OF IT BAD`; a NONE kind |
+| `OS $F000` | $F000, $F800; $E000 for the set | `PASS`, `NOT ATARI`, `WRONG SET`; `UPPER HALF DISTURBED`; `HALF OF IT BAD`; `UNKNOWN CHIP HERE` |
 
 The rules for each line, in order:
 
@@ -562,8 +637,9 @@ The rules for each line, in order:
 |---|---|---|
 | 1 | $D800 HOME | name + `PASS` or `NOT ATARI` |
 | 2 | $D800 MOVED | `IS <which chip's half>` |
-| 3 | $D800 NONE, and $F000 HOME but $F800 NONE | `LIKELY IN AN OS SOCKET` |
-| 4 | $D800 NONE otherwise | `NOT ANSWERING`, or the NONE kind if it is `BAD BIT n` |
+| 3 | $D800 NOTHING, and $F000 HOME but $F800 NOTHING | `LIKELY IN AN OS SOCKET` |
+| 4 | $D800 NOTHING otherwise | `NOT ANSWERING` |
+| 5 | $D800 ODD | `UNKNOWN CHIP HERE` (or `EMPTY`, `BAD BIT n`) |
 
 **`OS $E000`**
 
@@ -573,8 +649,9 @@ The rules for each line, in order:
 | 2 | $E000 and $E800 HOME, another set | name + `WRONG SET` |
 | 3 | $C000 is an $E000 chip's lower half and $C800 its upper | `IN THE MATH SOCKET` |
 | 4 | $E000 or $E800 MOVED | `IS <which chip's half>` |
-| 5 | one of $E000, $E800 HOME, the other NONE | `HALF OF IT BAD` |
-| 6 | both NONE, nothing of it at $C000 | `NOT ANSWERING` |
+| 5 | one of $E000, $E800 HOME, the other not | `HALF OF IT BAD` |
+| 6 | both NOTHING, nothing of it at $C000 | `NOT ANSWERING` |
+| 7 | either ODD | `UNKNOWN CHIP HERE` (or `EMPTY`, `BAD BIT n`) |
 
 **`OS $F000`**
 
@@ -583,9 +660,9 @@ The rules for each line, in order:
 | 1 | $F000 and $F800 HOME, same set as the $E000 chip (or that chip not read) | name + `PASS` or `NOT ATARI` |
 | 2 | both HOME, another set | name + `WRONG SET` |
 | 3 | $F000 or $F800 MOVED | `IS <which chip's half>` |
-| 4 | $F000 HOME, $F800 NONE, and $D800 NONE | `UPPER HALF DISTURBED` |
-| 5 | $F000 HOME, $F800 NONE, and $D800 HOME | `HALF OF IT BAD` |
-| 6 | anything else | the NONE kind |
+| 4 | $F000 HOME, $F800 NOTHING, and $D800 NOTHING | `UPPER HALF DISTURBED` |
+| 5 | $F000 HOME, $F800 ODD, or $F800 NOTHING with $D800 HOME | `HALF OF IT BAD` |
+| 6 | anything else | `UNKNOWN CHIP HERE`, `UNSTABLE`, `EMPTY` or `BAD BIT n` |
 
 `PASS` keeps Mike's rule: only a genuine Atari production chip, and for
 the $E000 and $F000 chips the same set. `IS <half>` covers copies on
@@ -623,6 +700,14 @@ Examples (row 9, 40 columns):
 | `LIKELY IN AN OS SOCKET` | the math chip is not read at $D800, and something spoils the $F000 chip's upper half | it is inferred, not read. The other case: the math chip is out and the $F000 chip's upper half is failing |
 | the two OS chips in each other's sockets | nothing is wrong: they read the same | nothing to say |
 
+**What the stability check changes in the advice:**
+
+| At a chip's place | Before | Now |
+|---|---|---|
+| steady, in no table | "not answering" | `UNKNOWN CHIP HERE`, finding R9: a chip is there and answers. Read its number: is it an OS chip at all, an EPROM copy, a chip from another machine? |
+| not steady | "not answering" | `NOT ANSWERING`: nothing usable. Look at the socket: empty, not pressed home, the wrong way round |
+| $F800 with $D800 not read | "upper half disturbed" either way | not steady: two chips at once, so the math chip is likely in an OS socket. Steady but wrong: the $F000 chip itself is damaged (`HALF OF IT BAD`) |
+
 Wording rules:
 
 - A line states the reading. "LIKELY" marks the one inference.
@@ -654,14 +739,14 @@ value, so that one state serves all four lines.)
 | 4 | the same bit stuck in every chunk | `DATA LINE D3` |
 | 5 | this line's chunk not the image's, the rest right | `BAD HERE` (with `$E800-$EFFF` when one 2K of a 4K line) |
 | 6 | this line's chunks right, another line's not | name + `OK HERE` |
-| 7 | $C000, $C800 and $D800 NONE, $E000 up right | `NOT ANSWERING` on the first two lines |
+| 7 | $C000, $C800 and $D800 NOTHING or `EMPTY`, $E000 up right | `NOT ANSWERING` on the first two lines |
 | 8 | $C000 names nothing | `UNKNOWN` (with `LIKE REV 2` if the second key names one) |
 
 `PASS` is still the whole chip's: a line shows it only when every chunk
 agrees. `OK HERE` is new: this part is the named ROM's, but the chip is
 not a pass.
 
-A stuck address line **inside** a chunk (A0-A10) makes every chunk NONE.
+A stuck address line **inside** a chunk (A0-A10) makes every chunk ODD.
 Phase 3 can add generated tables of what each Atari image reads with each
 of those lines stuck, to name the line.
 
@@ -726,11 +811,13 @@ section in the user guide.
 | R6 | 400/800 | ONLY THE $F000 CHIP ANSWERS | "math chip, E chip, not answering" |
 | R7 | 400/800 | A CHIP'S DATA IS IN THE WRONG PLACE | "ROM, wrong socket" |
 | R8 | 400/800 | HALF OF A CHIP IS NOT READ | "ROM, half bad" |
+| R9 | 400/800 | AN UNKNOWN CHIP ANSWERS AT $xxxx | "ROM, unknown" |
 | X1 | XL/XE | OS CHIP: ADDRESS LINE A11, A12 or A13 | "ROM, address line, twelve" |
 | X2 | XL/XE | OS CHIP: DATA LINE Dn | "ROM, data line, three" |
 | X3 | XL/XE | OS CHIP: LOW 8K NOT ANSWERING | "C, D, not answering" |
 | X4 | XL/XE | OS CHIP: BAD IN ONE PART | "ROM, half bad" |
-| X5 | XL/XE | OS CHIP: NOT READ RIGHT | "ROM, unknown" |
+| X5 | XL/XE | OS CHIP: UNKNOWN, OR DAMAGED ALL OVER | "ROM, unknown" |
+| X6 | XL/XE | OS CHIP: READS DIFFERENTLY EACH TIME | "ROM, unstable" |
 | I1 | all | PIA BAD. THE RAM ROWS CAN'T BE TRUSTED | "P I A, bad" |
 | M1 | 400/800 | NO RAM BOARD ANSWERS | "no RAM" |
 | M2 | all | BANK 1, ZERO PAGE OR STACK BAD | as now: "bank one bit four bad", "zero page bad" |
@@ -787,7 +874,7 @@ section for each code above, and one more that the cartridge cannot name:
 | Section | For |
 |---|---|
 | **N0: nothing happens at power-on** | the cartridge never starts: no picture and no sound from the dead test |
-| C1 ... W1 | each finding in the table above (24 sections) |
+| C1 ... W1 | each finding in the table above (26 sections) |
 
 Every section has the same shape:
 
@@ -818,7 +905,7 @@ Every section has the same shape:
 | 3 | LOOK | The cartridge pushed home; its contacts clean |
 | 4 | LOOK | The video cable; the TV's input and channel. The dead test speaks and beeps: is there sound? |
 | 5 | LOOK | Without the cartridge: does the machine start by itself? |
-| 6 | OPEN | 400/800: the ROM board. The $F000 chip (C014599 †) must be in one of the two OS sockets, pressed home, the right way round. The cartridge cannot start without it |
+| 6 | OPEN | 400/800: the ROM board. The $F000 chip (C014599 †) must be in A401 or A403 (ROM F or ROM E), pressed home, the right way round. The cartridge cannot start without it |
 | 7 | OPEN | Rev A: the $E000 chip too |
 | 8 | OPEN | XL/XE: the OS chip, if socketed, pressed home |
 | 9 | METER | 5 V at the OS chip and the CPU |
@@ -826,6 +913,31 @@ Every section has the same shape:
 
 Hardware details marked † must be checked against the service manual
 before the text is final.
+
+### The sockets screen
+
+Mike: sockets are named by the labels printed on the board, and one
+screen lists every machine's, instead of a page for each machine.
+
+- One ready-made page, the same in both cartridges. It follows the page
+  of any ROM finding.
+- Its lines come from `docs/design/atari-rom-sockets.md`, which is being
+  collected from the service manuals. Known now:
+
+```
+ ROM SOCKETS, AS PRINTED ON THE BOARD
+
+ 800   A402 ROM D  MATH   C012399
+       A403 ROM E  $E000  C012499
+       A401 ROM F  $F000  C014599
+ 400   ...
+ XL/XE ...
+```
+
+- A finding's page and its guide section name a socket the same way:
+  "A402 (ROM D)". The 400's and the XL/XE's lines wait for that document.
+- One page for all machines costs about 0.5K once, in place of a version
+  of every ROM finding for every machine.
 
 ### Three sections, written out
 
@@ -841,7 +953,7 @@ socket.
 |---|---|---|
 | 1 | OPEN | Power off. Lift the lid. Find the ROM board |
 | 2 | OPEN | Read the number on each chip: C012399 is the math chip, C012499 the $E000 chip, C014599 the $F000 chip † |
-| 3 | OPEN | The math chip goes in the math socket. The other two go in the two OS sockets, either way round |
+| 3 | OPEN | The math chip goes in A402 (ROM D). The other two go in A403 (ROM E) and A401 (ROM F); they read the same either way round |
 | 4 | OPEN | Each notch the same way as the others. Press each chip home. No bent pins |
 
 No meter step and no part step: placement alone explains this reading.
@@ -942,8 +1054,9 @@ has not said is **(my call)**.
 - **No speech. No hand-over:** it has no suite to go on to, so no key
   goes on. SELECT starts the round again; OPTION turns the screen off
   while held.
-- **Bank 3 ($8000-$9FFF) is not tested:** the cartridge sits there. Its
-  row says `CARTRIDGE HERE`. The 8 Mbit tests it.
+- **Bank 3 ($8000-$9FFF) is not tested** (Mike): a generic 16K cartridge
+  cannot switch itself off, and it sits there. Its row says `CARTRIDGE
+  HERE`. The 8 Mbit MaxFlash can switch off, and tests it.
 
 ### Its reader
 
@@ -1007,24 +1120,48 @@ what the 8 Mbit's is, without the words:
 The finding and `RTFM` with the section code are enough: the steps are
 in the guide for both cartridges. The same `tree.txt` makes both.
 
+### Its stability check
+
+The same check as the 8 Mbit's: every chunk, the whole 2K read twice,
+page by page. X is free in it, as in the 16K's reader, so the 16K's state
+in X is not disturbed.
+
+- Time: about 30 ms a chunk, 0.2 s for the seven.
+- Code: about 160 bytes a chunk, 1.1K for the seven, once.
+- **If the room is short, the fallback is one page read twice in each
+  chunk (my call):** about 0.15K. It still tells an empty socket that
+  varies from a chip, but 1 time in 256, not 1 in 256 to the 8th, and it
+  misses a chip that is flaky in another page. The full check is cut
+  last, after the items below.
+
 ### Its room
 
 | Piece | About |
 |---|---|
 | today's standalone (the RAM test, its screen, the beeps, the font) | 7.8K |
 | the looped reader | 3.0K |
+| the stability check, full | 1.1K |
 | the CRC-8 tables | 0.5K |
 | the ROM lines' rows | 2.5K |
 | the chip checks (in registers, as the 8 Mbit's) | 1.5K |
 | the rules and the walk | 1.0K |
-| the findings' pages (24, two lines each) | 2.0K |
-| **total** | **18.3K of 16K** |
+| the findings' pages (26, two lines each) | 2.1K |
+| the sockets screen | 0.5K |
+| **total** | **20.0K of 16K** |
 
-That is about 2K over before any work. Where it comes back from, in
-order: the findings' second lines (1K), the replacements' names (0.6K),
-the RAM screen's rows for bank 3 (it is not tested). The plan measures
-first. If it still does not fit, the 16K keeps the Atari chips' names
-and shows every replacement as `NOT ATARI`.
+That is about 4K over before any work. Where it comes back from, in the
+order Mike agreed:
+
+| Cut | Saves |
+|---|---|
+| the findings' second lines | 1.0K |
+| the replacements' names (every replacement shows as `NOT ATARI`) | 0.6K |
+| bank 3's rows and its part of the RAM test (it is not tested) | to be measured |
+| the one sockets screen in place of per-machine wording in the findings | already counted |
+| the stability check down to one page a chunk | 0.95K |
+
+The plan measures today's standalone and each piece first; these figures
+are estimates.
 
 ## State and bits
 
@@ -1104,7 +1241,10 @@ Kept: `--sockets`, `--fight and|flaky`, `--emptyread addr|ff|noise`,
 | Mike's 800 as placed | `LIKELY IN AN OS SOCKET`, `IN THE MATH SOCKET`, `UPPER HALF DISTURBED`, R4 |
 | EPROM-style chips, each swap | `IS <half>`, R7 |
 | each made-up XL/XE fault: A11, A12, A13 stuck each way; one data bit stuck; one chunk filled; the low 8K gone | its line and finding |
-| a chunk that varies (`--emptyread noise`, `--romflaky`) | NONE, and `UNSTABLE` on its line |
+| an empty socket that varies (`--emptyread noise`) | NOTHING: `NOT ANSWERING` |
+| an empty socket that reads steady (`--emptyread ff`, `addr`) | ODD: `EMPTY` or `UNKNOWN CHIP HERE` |
+| a listed chip with one bit flaky in one page (`--romflaky`), each page of each chunk in turn | `UNSTABLE`, never `PASS`: all 8 pages are compared |
+| an unlisted dump in a socket | `UNKNOWN CHIP HERE`, finding R9 |
 | each chip made to fail; all four at once; the PIA dead | its finding; Z1; the round still goes round |
 | RAM faults: each bank, one bit in all banks, none | M1-M4 |
 | the keys: a fresh press in each part of the round, RAM good and bad; each input held from before | goes on only when it should |
@@ -1118,7 +1258,7 @@ Kept: `--sockets`, `--fight and|flaky`, `--emptyread addr|ff|noise`,
 | Reading | Status | Decides |
 |---|---|---|
 | the $E000 chip in the math socket reads at $C000-$CFFF | **shown** | the math socket's range; `IN THE MATH SOCKET` |
-| an address no chip answers: `BITS VARY 0-7` | **shown** | NONE's kind on a 400/800 is `UNSTABLE` |
+| an address no chip answers: `BITS VARY 0-7` | **shown** | an empty socket on a 400/800 is NOTHING |
 | an empty $C000-$CFFF varies too | **shown** | the machine test cannot rest on $C000 |
 | the machine starts with the vector in a fight | **shown** | a fight is not a clean AND |
 | what $F800-$FFFF reads with the math chip in an OS socket: does it differ from an empty address? | open | whether `LIKELY IN AN OS SOCKET` can become certain |
@@ -1150,6 +1290,8 @@ is trusted:
 | the RAM-good test inverted | the go-on checks, both ways |
 | a `pha` put in a line bank | the static check |
 | the PIA check not putting DDRA back | the storage check |
+| the stability check's second read left out | the flaky-chip checks, and the empty socket that varies |
+| the stability check stopped after the first page | the flaky-chip check for pages 2 to 8 |
 | the machine test resting on $C000 alone | an 800 with $C000 varying, and one with a chip's data there |
 
 The list of broken builds and what each failed is kept with the plan's
@@ -1196,38 +1338,35 @@ R4.
 1. The RAM test runs again every round.
 2. State across a chunk rides in the CRC and in the carry, overflow and
    decimal flags; one set of chains.
-3. The machine is told again at a chunk's end from a few bytes of
+3. The stability check is turn-and-XOR, not a CRC-8; it runs after the
+   chains, in the line's own bank, and its answer is used at once.
+4. A listed chip that is not steady does not pass: `UNSTABLE`.
+5. The machine is told again at a chunk's end from a few bytes of
    $F000-$F7FF, and for a ROM in no list the same bytes decide at the
    round's start.
-4. The XL/XE's lines are today's four; the self-test area joins later.
-5. A ROM line's `PASS` is as now; `OK HERE` is new for a good part of a
+6. The XL/XE's lines are today's four; the self-test area joins later.
+7. A ROM line's `PASS` is as now; `OK HERE` is new for a good part of a
    bad XL/XE chip.
-6. `NOT THERE` becomes `NOT ANSWERING`; every unrecognised reading is one
-   class in the rules; its kind is found after, by loops.
-7. No "two chips at once" entries in the tables.
-8. One walk a round; one finding, the first in dependency order; "R T F
-   M" once a round.
-9. The spine's order, with the cartridge's own check first.
-10. A finding's page is the finding and `RTFM` with the code; no steps,
-    no stepping; dark blue, the pass page green.
-11. The finding codes, the tree's source format and its build checks.
-12. The 16K: one CRC-8 a chunk with chips recognised whole; lines as
-    three rows; bank 3 not tested; no key goes on; what is cut first if
-    it does not fit.
-13. The life sign is optional.
+8. `NOT THERE` becomes `NOT ANSWERING` (not steady) or `UNKNOWN CHIP
+   HERE` (steady, unlisted).
+9. No "two chips at once" entries in the tables.
+10. One walk a round; one finding, the first in dependency order; "R T F
+    M" once a round.
+11. The spine's order, with the cartridge's own check first.
+12. A finding's page is the finding and `RTFM` with the code; no steps,
+    no stepping; dark blue, the pass page green. The sockets screen
+    follows a ROM finding.
+13. The finding codes, the tree's source format and its build checks.
+14. The 16K: one CRC-8 a chunk with chips recognised whole; lines as
+    three rows; no key goes on; the stability check falls back to one
+    page a chunk only if nothing else frees the room.
+15. The life sign is optional.
 
 ## Questions for Mike
 
-1. **How does a user tell the 800's three ROM sockets apart, and what is
-   printed on your three chips?** The pages and the guide have to say
-   "this number goes in that socket" in words that match the board: a
-   printed label, or left, middle, right seen from the front. And is a
-   400's ROM area laid out the same way?
+Nothing blocks the plan. One point to confirm:
 
-2. **The 16K standalone sits at $8000-$BFFF, so it cannot test bank 3's
-   RAM ($8000-$9FFF). Is that acceptable?** Its row would say `CARTRIDGE
-   HERE`. The 8 Mbit still tests it.
-
-3. **If the 16K runs out of room, what goes first?** My order: the
-   second line of each finding, then the replacement OS names (every
-   replacement shows as `NOT ATARI`). The checks themselves stay.
+1. **A listed chip that fails the double read shows `UNSTABLE` and does
+   not pass, even though its CRC-16 matched.** That is how I read "a
+   double check". Say if a matched chip should still pass, with the
+   instability only noted.
