@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** six small changes to today's dead test and test 1, each right whatever comes after:
+**Goal:** small changes to today's dead test, test 1 and the hand-over, each right whatever comes after:
 - every wait counted;
 - the PIA's register-select check;
 - GTIA's speaker when POKEY is out;
@@ -293,6 +293,45 @@
   - **`docs/USER-GUIDE.md`:** a new section, "Logging the dead test on a PC (SIO2PC)". PuTTY: Serial, the adapter's COM port, 19200 (or 19040: the FT232R then runs at about 19,048), 8 data bits, no parity, 1 stop bit, no flow control. Close the disk-emulation program first. Session > Logging > "All session output" for a file. Say that the dead test on the cartridge only sends it, and why, in Mike's words.
   - **`docs/DEVELOPMENT.md`:** `console.asm`, the ASCII copies, the sim's `serial:` lines.
 - [ ] **Step 8:** Restore the release files, then commit: `0.16: the dead test's serial console: every line as text out of the SIO port`.
+
+### Task 8: The hand-over with no OS ROM routine (Mike: "don't use the roms use your own routines")
+
+Mike's real 800, the $E000 chip out, RAM in: a key after the dead test gives a black screen and a halt. Spec section "The hand-over with no OS ROM routine".
+
+**Files:**
+- Modify: `src/deadtest/main.asm` (`handover`)
+- Modify: `src/common/boot.asm` (`entry`: the PIA set by the suite itself)
+- Modify: `src/common/display.asm` (`detect`: the machine told by ROM content)
+- Modify: `src/common/screen.asm` (`scr_on`: CHBASE at the suite's own font)
+- Modify: `src/system/t_gtia.asm` (the ATARI letters from the own font)
+- Modify: `src/common/xlram.asm` (the font copy from the own font)
+- Modify: `src/tape2/main.asm` (the long memory test's clock, polled)
+- Modify: `tools/build.py`, `tools/mkcar.py`, `tools/mkfont.py`, `src/deadtest/font.txt` as needed (the font in the suite's banks)
+- Modify: `tools/sim.py` (`--romtrap`; the hand-over seen without `jmp ($FFFC)`)
+- Test: `tools/carttest.py`, `tools/deadtest.py`
+
+**Interfaces:**
+- **`handover`:** no `jmp ($FFFC)`. It jumps to its own bank's tail at `$BFE0`, which switches to bank 0 and jumps to `$A000` (`jmp entry`): the same entry the OS's start reaches today. It still zeroes `$033D-$033F`, as today.
+- **`entry`** (`boot.asm`): after its chip set-up, it tells the machine by ROM content. $C000 reads the same twice, isn't just its page number, and doesn't take a write: that's an XL/XE (`deadtest/ramcode.asm`'s test). Then it sets the PIA: PACTL and PBCTL $3C; DDRA 0; on an XL/XE DDRB $FF and PORTB $FF, on a 400/800 DDRB 0. `detect` gives the same answers as today on every machine the suites run (400/800, XL, XE, XEGS, 1200XL).
+- **The suite's font:** the dead test's own (`tools/mkfont.py`, `src/deadtest/font.txt`), extended to every character the suite's screens use (its own design, never a copy of the OS's). It sits in ROM, 1K-aligned, in every bank that shows text where it fits; else it's copied once to RAM at `entry`. The build prints which. The `CHAR ROM $xxxx` line still sums $E000-$E3FF as data.
+- **The long memory test's clock:** polled. VCOUNT's wrap is counted at the march's safe points, at least once a frame, and no NMI is enabled. This applies on every format it runs on if it fits, else on the cartridge only. The build prints which.
+- **`sim.py --romtrap`:** after the dead test's hand-over, any instruction fetched from $C000-$FFFF is printed as `romtrap: $xxxx` (the first 8, then a count). That covers an interrupt taken through the ROM's vectors. Keep the sim's `dead:` line working at the new hand-over.
+
+- [ ] **Step 1: Add `--romtrap` to `sim.py`,** and keep the hand-over detection. Self-check: today's build, with `--romtrap`, prints fetches at the hand-over (`jmp ($FFFC)` lands at $F125).
+- [ ] **Step 2: Write the failing checks** (carttest or deadtest, wherever the cart's go-on checks live):
+  - `'go-noE000'`: `['--nochip','E000','--emptyread','noise','--romtrap']` plus the key the existing go-on checks press. Expected: the full diag's first screen with readable text (`FOUND: 400/800`), and test 1's lines by 100 s, including `OS $E000` with its fault. `('out','!romtrap:')`.
+  - `'go-noD800'`: the same with `D800`.
+  - `'go-xl-romtrap'`: `['--xl','--romtrap']`, a good XL. The menu reached, `!romtrap:`.
+  - `'memtest-romtrap'`: the long memory test from the cart's menu (the existing memtest check's args plus `--romtrap`). Its clock runs (its time line advances) and `!romtrap:`.
+  - **Keep green:** every carttest, deadtest and disktest check, `FOUND:` lines included.
+- [ ] **Step 3: Run them.** Expected: FAIL (`romtrap:` lines; text unreadable with E000 out).
+- [ ] **Step 4: Implement the hand-over, `entry`'s PIA set-up and `detect`.** Run the checks: the hand-over ones pass `!romtrap:` except the memtest.
+- [ ] **Step 5: Implement the font, and the memory test's polled clock.** Run all four checks. Expected: PASS.
+- [ ] **Step 6: Run `carttest`, `deadtest` (all), `--static`, `--layout`, and `disktest` alone.** Expected: all PASS.
+- [ ] **Step 7:**
+  - **Guide:** going on with a ROM chip out works. On a 400/800, RESET with a chip out may not recover: switch off and on.
+  - **`DEVELOPMENT.md`:** the hand-over; the suite's own font; the polled clock; `--romtrap`.
+  - Restore the release files, then commit: `0.16: the dead test hands over with no OS ROM routine; the suite's own font and clock`.
 
 ### Task 7: Phase 0 done: all suites, deploy, Mike's hardware check
 

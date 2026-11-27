@@ -1441,6 +1441,39 @@ can say.
   HOME, and the `OS $F000` line honestly says `UNKNOWN CHIP HERE`. A
   reading is used only if Mike happens to make one.
 
+## The hand-over with no OS ROM routine (Mike, 2026-11-27)
+
+Mike's 800, one ROM chip out, RAM in: "v0.16 dead test with one non
+critical rom removed does not continue after any key. The screen turns
+black and halts." Then: "don't use the roms use your own routines".
+
+**Why it halts.** `handover` is `jmp ($FFFC)` (`src/deadtest/main.asm`): the
+OS's whole cold start runs, then starts the cartridge. On a rev B 400/800
+that start needs the $E000 chip: its vectors, handlers, character set and
+interrupt handlers. With the chip out the start dies. `sim.py` skips the
+OS's start at the hand-over, so no check ever saw it.
+
+**What the full diag needs from the OS (audit, 2026-11-27):** no OS
+routine is called, and no shadow register is used: the suite writes the
+chips itself and polls with interrupts masked. Four things remain:
+
+| Dependency | Where | Replaced by |
+|---|---|---|
+| the OS cold start as the way in | `deadtest/main.asm` `handover` | the dead test's own bank tail: `jmp $BFE0` switches to bank 0 and runs `$A000` (`jmp entry`), the same entry the OS's start reaches today |
+| the PIA as the OS leaves it (DDRA, DDRB, PACTL, PBCTL, PORTB) | `common/display.asm` `detect` (an XL/XE seen by DDRB = $FF, set by the OS); every PORTB switch | `entry` sets the PIA itself. The machine is told by ROM content, not by the OS's PIA: ROM at $C000 that reads the same twice and does not take a write (stage A's test, `deadtest/ramcode.asm`). Then an XL/XE gets DDRB $FF, PORTB $FF; a 400/800 DDRB 0 |
+| the OS ROM's font at $E000 | `common/screen.asm` `scr_on` (CHBASE $E0); `system/t_gtia.asm` (the ATARI letters); `common/xlram.asm` (the font copied while the OS is out) | the suite's own 1K font (the dead test's, `tools/mkfont.py`), in ROM in every bank that shows text where it fits, else copied once to RAM at `entry` (**my call**: ROM first, since a RAM copy rests on RAM not yet tested). The `CHAR ROM` line still sums $E000-$E3FF as data: that is a test of the OS chip, kept |
+| the long memory test's clock: the OS's NMI handler, `VVBLKI` and `XITVBV $E462` | `src/tape2/main.asm` (`vbios`, `nmiraw`) | a clock polled from VCOUNT at the march's safe points, every frame counted, on every format it runs on if it fits (else the cartridge's) **(my call)**. No NMI is enabled |
+
+**What still needs the OS, and can't be helped:**
+- **Power-on.** The 6502's vectors are in the $F000 chip. The rev B OS starts a diagnostic cartridge from $F125 with only that chip's lower 2K.
+- **RESET.** On a 400/800 the RESET key is an NMI through the ROM's own vector. With a chip out, RESET may not recover: switch off and on. The guide says so. On an XL/XE, RESET is the CPU's reset, through the OS too.
+- `cart/ldmem.asm` keeps setting `COLDST` and `GINTLK`, so RESET after the long memory test cold-starts as now.
+
+**Proof (simulator).**
+- A new `sim.py --romtrap` reports any instruction fetched from $C000-$FFFF after the dead test's hand-over, with its address. That covers an NMI or IRQ taken through the ROM's vectors.
+- A check runs the cart with each OS chip out (`--nochip D800`, `E000`; a varying bus) and RAM in. A key goes on, and the full diag reaches its menu with readable text.
+- `--romtrap` reports nothing, on a 400/800 and an XL/XE.
+
 ## Implementation phases
 
 Every phase ends with a build deployed to `_diag` before it is called
