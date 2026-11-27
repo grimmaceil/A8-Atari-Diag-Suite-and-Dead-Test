@@ -10,10 +10,13 @@ rest of the cartridge.
                                       word banks, the show bank's rid_go
                                       and spk_n's way to the speech bank):
                                       no stack, zero page, indirect or RAM
-                                      use; and sim.py's --vcountstuck model
+                                      use; sim.py's --vcountstuck model;
+                                      and the hand-over: JMP $BFE0 (its
+                                      bank's tail), no OS ROM routine
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
                                       and its .car is type 75, the .bin
-                                      after a header
+                                      after a header; the suite's font in
+                                      bank 0 and the dead program banks
   python tools/deadtest.py --all-roms [all-<CRC32> ...]
                                       the 8 Mbit's ROM phase over every 10K
                                       and 16K OS ROM in _sysroms, listed
@@ -272,6 +275,14 @@ GAMET = 87                  # (TEST 1 PASS first at the 86.5 s look, not yet at 
                             # 74 before the pass's hold, 79 with its 6 s)
 
 
+# memtest-romtrap's and memtest-noE000's looks (measured below)
+MEMT = 160
+MEMT8 = 200
+# the suite's own font (build.py's fonts()): sim.py's --font checks every
+# character on the screen by it, where the screen's font isn't the OS's
+SFONT = ['--font', str(BUILD / 'sfont.bin')]
+
+
 # no OS line says PASS (a machine taken for the other kind must not)
 NOPASS = never(r'OS \$.... .*PASS')
 
@@ -284,6 +295,41 @@ HELD = [(10.4, 12, line('OS $D800', 'REV A/B, ANY', 'PASS')),
         (38.1, 39.5, chipline('PIA', 'OK')),
         (46.4, 48, line('OS $D800', 'REV A/B, ANY', 'PASS')),
         nolevel(9.1, 48.5)]
+
+
+def ever(pattern, t1):
+    """('fn', ...): some screen up to t1 s has a line matching pattern (a
+    regex)."""
+    return ('fn', t1, functools.partial(_ever, pattern, t1))
+
+
+def _ever(pattern, t1, screens, events, out):
+    return [] if any(re.search(pattern, sc, re.M) for t, sc in screens.items() if t <= t1) \
+        else [f'by {t1} s: never a line matching {pattern!r}']
+
+
+def clock(t1, slack=0.1):
+    """('fn', ...): the long memory test's clock keeps time: its row 5,
+    "PASSES n   TIME h:mm:ss" (written as each pass starts), shows by t1 s
+    a pass after the first, whose time is the time since the memory test
+    began (its first PASSES 0 look, 2 s more or less) within slack, a
+    tenth, and 3 s."""
+    return ('fn', t1, functools.partial(_clock, t1, slack))
+
+
+def _clock(t1, slack, screens, events, out):
+    looks = [(t, re.search(r'PASSES (\d+)   TIME (\d+):(\d\d):(\d\d)', sc))
+             for t, sc in sorted(screens.items()) if t <= t1]
+    looks = [(t, int(m[1]), (int(m[2]) * 60 + int(m[3])) * 60 + int(m[4])) for t, m in looks if m]
+    t0 = next((t for t, n, _ in looks if n == 0), None)
+    later = [(t, n, s) for t, n, s in looks if n > 0]
+    if t0 is None or not later:
+        return [f'by {t1} s: no memory test pass after the first ({looks[-3:]})']
+    t, n, s = later[0]
+    want = t - t0
+    if abs(s - want) > want * slack + 3:
+        return [f'{t} s: PASSES {n}, TIME {s} s, but {want:.0f} s since PASSES 0 at {t0} s']
+    return []
 
 
 def nobit1(t0, t1):
@@ -365,6 +411,44 @@ CHECKS = {
                     [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
     'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],
                      [(45, '!FOUND:')]),
+    # the hand-over with no OS ROM routine (Mike, 2026-11-27: with the $E000
+    # chip out a key after the dead test gave a black screen and a halt;
+    # "don't use the roms use your own routines"): an OS chip out, a real
+    # 800's varying bus where it was, RAM in, and a key goes on from the
+    # dead test's fault to the full diag: its first screen readable (its own
+    # font: sim.py shows a font in an empty socket as '?'), and test 1's
+    # line for the chip, unknown (read twice, differently); and after the
+    # hand-over no instruction fetched from ROM (sim.py's --romtrap: the
+    # OS's cold start at $F125 was one). A good XL/XE: the menu reached
+    # (the tests answered, --auto), no romtrap: either. The long memory
+    # test from the cartridge's menu (9, as disktest.py's mem), on an XL/XE
+    # and on a 400/800 with the $E000 chip out (its first VBI went through
+    # the OS's NMI handler, in that chip): its clock keeps time, polled
+    # from VCOUNT (clock()), no NMI through the ROM. Every text character
+    # on the screen is the suite's font's (sim.py's --font, build/sfont.bin:
+    # no font: line). Measured 2026-11-27: the hand-over at 17.4 s (a pass,
+    # its 15 s hold), the memory test from about 62 s (test 1, then the
+    # menu), a pass about 45 s on the XL/XE
+    'go-noE000': ('diag-cart-8mbit.car', ['--nochip', 'E000', '--emptyread', 'noise',
+                                          '--romtrap', '--kb', '3F:10', *SFONT],
+                  [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800  RAM 48K'),
+                   ever(r'^ \d\|OS \$E000   unknown', 100), ('out', '!romtrap:', 100),
+                   ('out', '!font:', 100)]),
+    'go-noD800': ('diag-cart-8mbit.car', ['--nochip', 'D800', '--emptyread', 'noise',
+                                          '--romtrap', '--kb', '3F:10', *SFONT],
+                  [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800  RAM 48K'),
+                   ever(r'^ \d\|OS \$D800   unknown', 100), ('out', '!romtrap:', 100),
+                   ('out', '!font:', 100)]),
+    'go-xl-romtrap': ('diag-cart-8mbit.car', ['--xl', '--romtrap', '--auto', *SFONT],
+                      [(40, 'FOUND: XL/XE  RAM 64K'), (140, 'START=RUN  SELECT=DOWN'),
+                       ('out', '!romtrap:', 140), ('out', '!font:', 140)]),
+    'memtest-romtrap': ('diag-cart-8mbit.car', ['--xl', '--auto', '--walk', '9', '--romtrap',
+                                                *SFONT],
+                        [clock(MEMT), ('out', '!romtrap:', MEMT), ('out', '!font:', MEMT)]),
+    'memtest-noE000': ('diag-cart-8mbit.car', ['--nochip', 'E000', '--emptyread', 'noise',
+                                               '--kb', '3F:10', '--auto', '--walk', '9',
+                                               '--romtrap', *SFONT],
+                       [clock(MEMT8), ('out', '!romtrap:', MEMT8), ('out', '!font:', MEMT8)]),
     'show-16k': ('diag-cart-8mbit.car', ['--ram', '0x4000'],
                  [(4, 'BANK 2 $4000-$7FFF  NO RAM'), (4, 'BANK 3 $8000-$9FFF  NO RAM'),
                   (4, 'DEAD TEST -- PASS')]),
@@ -1185,6 +1269,24 @@ def layout(raw, name):
           f'{dead[-1] if dead else "-"}: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
+    return len(bad) + font_layout(banks, dead)
+
+
+def font_layout(banks, dead):
+    """The suite's own font where its screens take it from (build.py's
+    fonts(), build/sfont.bin): bank 0's at $BC00 (characters 0-63), and
+    after it at $BE00 the keyboard test's arrows ($5C-$5F) and bar ($7C) for
+    the system banks' copy in RAM; every dead program bank's at $BC00."""
+    sfont = (BUILD / 'sfont.bin').read_bytes()
+    want = [(0, 0x1C00, sfont[:0x200], 'characters 0-63'),
+            (0, 0x1E00, sfont[0x2E0:0x300] + sfont[0x3E0:0x3E8], 'the arrows and the bar')]
+    want += [(b, 0x1C00, sfont[:0x200], 'characters 0-63') for b in dead[:5]]
+    bad = [f'bank {b} ${0xA000 + at:04X}: not the font ({what})'
+           for b, at, data, what in want if banks[b][at:at + len(data)] != data]
+    print(f"the suite's font in bank 0 and the dead test's program banks: "
+          f"{'PASS' if not bad else 'FAIL'}")
+    for m in bad:
+        print(' ', m)
     return len(bad)
 
 
@@ -1226,7 +1328,49 @@ def static():
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
-    return len(bad) + static_rid(table) + static_vstuck()
+    return len(bad) + static_rid(table) + static_vstuck() + static_handover(table)
+
+
+def static_handover(table):
+    """The hand-over (handover, in the dead test's program banks) runs no OS
+    ROM routine: from HANDOVER to its first jump, no stack, zero-page or
+    indirect use and no read of $C000-$FFFF but the chips, and that jump is
+    JMP $BFE0, the bank's own tail (Mike, 2026-11-27: "don't use the roms
+    use your own routines")."""
+    bad, n = [], 0
+    for path in [BUILD / f'dead{b}.lab' for b in range(5, ridsyms()['RIDBK'])]:   # (the
+        lab = {}                                     # program banks, DEADBK 5 on)
+        for line in open(path, encoding='latin-1'):
+            p = line.split()
+            if len(p) == 3:
+                lab[p[2].upper()] = int(p[1], 16)
+        if 'HANDOVER' not in lab:
+            continue
+        n += 1
+        code = path.with_suffix('.bin').read_bytes()
+        pc = lab['HANDOVER']
+        while True:
+            op = code[pc - 0xA000]
+            mnem, mode = table[op]
+            size = SIZES[mode]
+            arg = int.from_bytes(code[pc - 0xA000 + 1:pc - 0xA000 + size], 'little')
+            if mnem == 'JMP':
+                if mode != 'abs' or arg != 0xBFE0:
+                    bad.append(f'{path.stem} ${pc:04X}: JMP {"(" if mode == "ind" else ""}'
+                               f'${arg:04X}{")" if mode == "ind" else ""}, not JMP $BFE0')
+                break
+            if (op in STACKOPS or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
+                    or mode in ('abs', 'abx', 'aby') and arg >= 0xC000
+                    and not 0xD000 <= arg < 0xD800 and mnem not in ('STA', 'STX', 'STY')):
+                bad.append(f'{path.stem} ${pc:04X} {mnem} ${arg:04X}')
+            pc += size
+    if not n:
+        bad.append('no dead bank has HANDOVER')
+    print(f'the hand-over in {n} dead banks: JMP $BFE0, no OS ROM routine: '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
 
 
 def static_vstuck():

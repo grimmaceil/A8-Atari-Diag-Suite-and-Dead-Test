@@ -99,9 +99,42 @@ The other chips' faults (the dead test's chip checks):
   --nopia                  no PIA at all: $D300-$D3FF read the floating bus
                            (the address's high byte, $D3) and keep nothing
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
-($BFFE) with nothing set up; at its hand-over (a jump to the OS's reset
-entry) or at the end, the dead: line gives its results as the PIA and the
-stack pointer hold them, and every value written to PORTB until then.
+($BFFE) with nothing set up; at its hand-over or at the end, the dead: line
+gives its results as the PIA and the stack pointer hold them, and every
+value written to PORTB until then. The hand-over is a dead bank's (its
+$BFFD bit 7 clear) tail run at $BFE0, which switches to bank 0 and jumps
+to its $A000: no OS routine runs, and nothing is set up for the suite; the
+simulator does no more than the hardware would. (Up to 0.16's first
+build it was a jump to the OS's reset entry, ($FFFC): with a real
+--osrom the simulator skipped the OS's cold start there, clearing the
+chips' registers, setting the PIA as the OS does and filling low RAM, then
+ran the cartridge at ($BFFA). That path is kept for older images.)
+"low RAM preserved" compares low RAM with what the suite found there: at
+the hand-over, or at the start.
+  --romtrap                after the hand-over, every instruction fetched
+                           from ROM at $C000-$FFFF (not RAM there: an
+                           XL/XE's OS switched out, --ramc000) is a
+                           romtrap: line, the first 8 as they come with
+                           their address, then a count at the end. An NMI
+                           with the OS in counts too, at the address its
+                           vector ($FFFA) names: the CPU takes it through
+                           the ROM, though the simulator only models the
+                           OS's handler (a jump to VVBLKI)
+A font in an empty socket: a screen whose font (CHBASE) is in a 400/800 OS
+chip that isn't there (--nochip, or no chip answering on --sockets) or
+under an XL/XE's OS switched out with no RAM there is unreadable: the
+text screen shows every character as '?'.
+  --font FILE              the suite's own font (1K, tools/mkfont.py's
+                           build/sfont.bin): where the screen's font isn't
+                           the OS ROM's (CHBASE below $C0, or the OS out),
+                           every character shown on a text line (ANTIC
+                           mode 2; not test 7's bitmaps) whose glyph there
+                           differs from FILE's is a font: line (once a
+                           code): a font copy gone wrong, or a character
+                           the font doesn't have. With the cartridge off
+                           (its long memory test: its font is characters
+                           0-63, and its sweep shows inverted bytes) only
+                           characters 0-63
 """
 import argparse
 import struct
@@ -206,6 +239,76 @@ class Atari:
         self.skctl = 0x13        # SKCTL as an OS load leaves it (main: 3 for a .car)
         self.mute34 = []         # (line, AUDC, value): voice 3 or 4 turned on while
                                  # SKCTL bit 4 (async receive) holds it silent
+        self.handed = False      # the dead test has handed over to the suite
+        self.romtraps = None     # --romtrap: [the count]
+        self.ownfont = None      # --font: the suite's own font (1K), to check the screens by
+        self.fontbad = set()     # (the codes check_font has reported)
+
+    def trap(self, a):
+        """--romtrap: an instruction fetched from ROM at a after the hand-over
+        (the first 8 printed as they come, the rest counted)."""
+        if self.romtraps is None or not self.handed:
+            return
+        self.romtraps[0] += 1
+        if self.romtraps[0] <= 8:
+            print(f'romtrap: ${a:04X} at {self.line / LINES_PER_MS / 1000:.2f} s')
+
+    def is_rom(self, a):
+        """a, $C000-$FFFF, as the CPU sees it now is ROM (or an empty socket,
+        or I/O), not RAM: an XL/XE's OS switched out with RAM there, or a
+        400/800's --ramc000, is RAM."""
+        if a < 0xC000:
+            return False
+        if self.os_out():
+            return not (self.ramtop >= 0xC000 and not 0xD000 <= a < 0xD800)
+        return not (self.ramc000 and not self.xl and a < 0xD000)
+
+    def font_empty(self):
+        """The text font (CHBASE, chars 0-63) reads an empty socket: a
+        400/800 OS chip not there (--nochip, or no chip on --sockets), or
+        an XL/XE's OS switched out with no RAM under it."""
+        chb = self.regs.get(0xD409, 0xE0) & 0xFC
+        if chb < 0xC0:
+            return False
+        if self.os_out():
+            return self.ramtop < 0xC000
+        if self.xl:
+            return False
+        for a in range(chb << 8, (chb << 8) + 0x200, 0x100):
+            if any(lo <= a < hi for lo, hi in self.nochip):
+                return True
+            if a >= 0xD800 and not self.board.get(a >> 11):
+                return True
+            if a < 0xD000 and not (self.ramc000 or self.board.get(a >> 11)):
+                return True
+        return False
+
+    def check_font(self, codes):
+        """--font: each character shown (internal codes, inverse bit off)
+        whose glyph, as ANTIC reads it at CHBASE, isn't the suite's font's,
+        a font: line (once a code). Not for the OS ROM's font (CHBASE $C0
+        and up with the OS in): a tape's or disk's, or the cartridge's before
+        0.16."""
+        chb = self.regs.get(0xD409, 0xE0) & 0xFC
+        if self.ownfont is None or chb >= 0xC0 and not self.os_out():
+            return
+        if not self.caron:              # (the cartridge off: its long memory test, whose
+            codes = {c for c in codes if c < 64}   # font is 0-63 and whose sweep inverts rows)
+        for c in sorted(codes - self.fontbad):
+            g = bytes(self.peek((chb << 8) + c * 8 + r) for r in range(8))
+            if g != self.ownfont[c * 8:c * 8 + 8]:
+                self.fontbad.add(c)
+                print(f'font: ${c:02X} at CHBASE ${chb:02X} at {self.line / LINES_PER_MS / 1000:.1f} s '
+                      f"isn't the suite's font's ({g.hex()})")
+
+    def font_bytes(self, osfont):
+        """The 1K font ANTIC reads at CHBASE: the cartridge's or RAM's below
+        $C000, RAM under an XL/XE's OS switched out, else osfont (the OS
+        ROM's, from --osrom)."""
+        chb = self.regs.get(0xD409, 0xE0) & 0xFC
+        if chb < 0xC0 or self.os_out():
+            return bytes(self.peek((chb << 8) + i) for i in range(0x400))
+        return osfont
 
     def _carsel(self, a, v=None):
         """AtariMax 128K: an access to $D500-$D50F selects bank n, $D510-$D51F
@@ -590,9 +693,7 @@ class Atari:
         img = Image.new('RGB', (W, H))
         px = img.load()
         rows = {}                                  # scan line -> (text address, row in char)
-        chb = self.regs.get(0xD409, 0xE0)
-        if 0xA0 <= chb < 0xC0:                     # a font in the cartridge (the dead test's)
-            font = bytes(self.peek((chb << 8) + i) for i in range(0x400))
+        font = self.font_bytes(font)               # a font in the cartridge or in RAM
         if rewritten:                              # (the dead test's rows)
             for scan, addr in self._rows_rewritten(f0):
                 for r in range(8):
@@ -670,6 +771,8 @@ class Atari:
         if any(f0 + 8 < ln < f0 + fl for ln, _, _ in self.dlw):
             return self._screen_rewritten(f0)
         rows, addr, scan = [], 0, 8
+        unreadable = self.font_empty()          # (the docstring: a font in an empty socket)
+        codes = set()                           # (--font: the characters shown)
         # SIM_PMKEEP=1: show the mask even after P/M is switched off (the auto
         # responder finishes the keyboard test before most snapshot times)
         pmb = self.pm.get(0xD407, 0) << 8 if self.pm.get(0xD01D, 0) == 3 or os.environ.get('SIM_PMKEEP') and 0xD407 in self.pm else None
@@ -688,9 +791,11 @@ class Atari:
                 dl += 1
             row = ''
             for c in [self.peek(addr + i) for i in range(40)]:
+                if op & 0x0F == 2:              # (--font: text lines only, not bitmaps)
+                    codes.add(c & 0x7F)
                 ch = c & 0x7F
                 ch = chr(ch + 32) if ch < 64 else '^v[]'[ch - 0x5C] if 0x5C <= ch < 0x60 else '~'
-                row += ch.lower() if c & 0x80 and ch.isalpha() else (
+                row += '?' if unreadable else ch.lower() if c & 0x80 and ch.isalpha() else (
                     '#' if c & 0x80 and ch == ' ' else ch)
             row = row.rstrip()
             if pmb is not None:     # double-line P/M: columns with color behind them
@@ -704,6 +809,7 @@ class Atari:
             rows.append(row)
             addr += 40
             scan += 8
+        self.check_font(codes)
         return '\n'.join(f'{i:2d}|{r}' for i, r in enumerate(rows))
 
 
@@ -752,13 +858,18 @@ def _rows_rewritten(self, f0):
 def _screen_rewritten(self, f0):
     """_rows_rewritten's rows as text."""
     rows = []
+    unreadable = self.font_empty()
+    codes = set()
     for _, addr in _rows_rewritten(self, f0):
         row = ''
         for c in [self.peek(addr + i) for i in range(40)]:
+            codes.add(c & 0x7F)
             ch = c & 0x7F
             ch = chr(ch + 32) if ch < 64 else '^v[]'[ch - 0x5C] if 0x5C <= ch < 0x60 else '~'
-            row += ch.lower() if c & 0x80 and ch.isalpha() else ('#' if c & 0x80 and ch == ' ' else ch)
+            row += '?' if unreadable else ch.lower() if c & 0x80 and ch.isalpha() else (
+                '#' if c & 0x80 and ch == ' ' else ch)
         rows.append(row.rstrip())
+    self.check_font(codes)
     return '\n'.join(f'{i:2d}|{r}' for i, r in enumerate(rows))
 
 
@@ -818,6 +929,7 @@ def vbi(mpu, hw):
         vec = hw.ram[0xFFFA] | hw.ram[0xFFFB] << 8
         regs = ()
     else:
+        hw.trap(hw[0xFFFA] | hw[0xFFFB] << 8)   # (--romtrap: through the ROM's handler)
         vec = hw.ram[0x222] | hw.ram[0x223] << 8
         regs = (mpu.a, mpu.x, mpu.y)
         if vec >= 0xC000:
@@ -1148,6 +1260,12 @@ def main():
     ap.add_argument('--bss', type=lambda x: int(x, 0),
                     help='where the program keeps its BSS page, for the end report (the 32k+ image: its BSS label)')
     ap.add_argument('--events', help='write every logged register write (line, register, value) to this file')
+    ap.add_argument('--font', help="the suite's own font (1K, tools/mkfont.py's build/sfont.bin): "
+                    'a font: line for every character shown whose glyph differs from it '
+                    "(where the screen's font isn't the OS ROM's)")
+    ap.add_argument('--romtrap', action='store_true',
+                    help="after the dead test's hand-over: every instruction fetched from ROM at "
+                    '$C000-$FFFF (an NMI through the ROM too) as a romtrap: line')
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
 
@@ -1265,6 +1383,11 @@ def main():
     hw.board, hw.fight, hw.emptyread = board(socks), a.fight, a.emptyread
     hw.dmabus = a.dmabus
     hw.floatnoise = a.floatnoise
+    if a.romtrap:
+        hw.romtraps = [0]
+    if a.font:
+        hw.ownfont = Path(a.font).read_bytes()
+        assert len(hw.ownfont) == 0x400, '--font: a 1K font (tools/mkfont.py)'
     if car is not None:
         hw.skctl = 0x03                    # no SIO before a cartridge: the OS's 3
     for k in (x for x in a.kb.split(',') if x):
@@ -1422,6 +1545,18 @@ def main():
             frame = f
             if hw.regs.get(0xD40E, 0) & 0x40:
                 vbi(mpu, hw)
+        # The dead test's hand-over (the docstring): a dead bank's tail at
+        # $BFE0, or (older images) the jump to the OS's reset entry
+        if car is not None and not hw.handed and hw.caron and (
+                mpu.pc == reset_pc or mpu.pc == 0xBFE0 and car[0x1FFD] & 0x80
+                and not car[hw.carbank * 0x2000 + 0x1FFD] & 0x80):
+            hw.handed = True
+            dead.append(dead_line())
+            if mpu.pc != reset_pc:           # (the OS's cold start fills low RAM again)
+                lowram_before = bytes(hw.ram[:0x800])
+                print(f'hand-over at {hw.line / LINES_PER_MS / 1000:.2f} s, bank {hw.carbank}')
+        if hw.romtraps is not None and hw.handed and hw.is_rom(mpu.pc):
+            hw.trap(mpu.pc)
         if mpu.pc == XITVBV:
             xitvbv(mpu, hw)
             continue
@@ -1508,6 +1643,8 @@ def main():
             print(f'{t[0]:9.0f} ms {t[1]:5.0f} ms audf {t[2]:3d} colbk ${t[3]:02X}')
     if car is not None:
         print(dead[0] if dead else dead_line())
+    if hw.romtraps is not None and hw.romtraps[0]:
+        print(f'romtrap: {hw.romtraps[0]} instructions fetched from ROM after the hand-over')
     if car is not None:                  # the image the menu copied to $0800
         print('cartridge:', ', '.join(f'{ln / LINES_PER_MS / 1000:.2f} s {w}' for ln, w in hw.carlog))
         # (each bank a write switched in, and the byte written: XBANK's A, a

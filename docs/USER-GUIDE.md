@@ -295,6 +295,12 @@ bad", "G T I A bad", "pokey bad", "P I A bad".
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
   can't run without them. The keys row says `NO RAM`.
 
+Going on works with an OS ROM chip missing or failing too (a row such as
+`OS $E000   NOT THERE`): from the dead test the cartridge starts its tests
+itself, with no routine from the OS ROM, in its own font (the dead
+test's) and with its own clock, so the screens stay readable and the
+tests run; test 1 then names the chip's fault again.
+
 Either way, **SELECT** or down plays the code again from the start, and
 **OPTION** or up turns the screen off while held (the whole screen is the
 border's flashes). Neither ever goes on. On the 8 Mbit cartridge a key
@@ -401,7 +407,9 @@ confirmed the result names the bank and the bit.
 
 **Start from power-on.** The RESET key goes through the dead test too,
 but with bad RAM a program that was running may leave an interrupt on that
-fires before the dead test can stop it.
+fires before the dead test can stop it. On a 400/800 the RESET key works
+through the OS ROM itself: with an OS chip missing or failing it may not
+recover at all. Switch off and on instead.
 
 **The standalone dead test**, `carts/diag-deadtest.car` (a standard 8K
 cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
@@ -564,8 +572,10 @@ The pictures come from the project's simulator, with the MiSTer Atari800
 core's NTSC palette and a real Atari OS font; a real TV or monitor may
 differ a little. Most are from the tapes: the boot disk, the cartridge and
 the tapes show the same test screens, only the name in the title bar
-changes. The RAM test is where they differ most: the boot disk on 16K or
-more runs the 16k tape's one-load test (on less, see
+changes, and the cartridge shows them in its own font (the dead test's,
+so it needs nothing from the OS ROM), not the OS's. The RAM test is where
+they differ most: the boot disk on 16K or more runs the 16k tape's
+one-load test (on less, see
 [From the boot disk](#from-the-boot-disk)), and the boot disk and the
 cartridge end it on a summary like the 32k+ tape's, which goes on to the
 ROM test by itself (see [The 32k+ tape](#the-32k-tape-diag-32k-xl-xe)).
@@ -1050,7 +1060,10 @@ doesn't.
 
 The memory test (a burn-in) repeats the RAM tests until you press a key:
 leave it running for an hour or a day to catch faults that only show when
-the machine is warm. It keeps a clock, counts passes, and logs every bad
+the machine is warm. It keeps a clock (`diag-16k-memtest`, the
+cartridge's and the boot disk's count the screen's frames themselves, with
+no interrupt and nothing from the OS ROM, so the cartridge's runs with an
+OS chip missing too), counts passes, and logs every bad
 bit: in which pass it first failed, and in how many passes since. A bit
 that failed every time is **solid**; one that only fails sometimes is
 **intermittent**.
@@ -1058,9 +1071,8 @@ that failed every time is **solid**; one that only fails sometimes is
 What each one covers:
 - **`diag-16k-memtest`** (16K or more; also line 9 of the cartridge and
   the boot disk): all the RAM, that is main RAM, the RAM under an XL/XE's
-  OS and a 130XE's extra RAM, except the last page under the OS,
-  $FF00-$FFFF, which holds the test's own interrupt vectors while the OS
-  is switched out (the RAM tapes test that page).
+  OS (all of it: up to 0.15 the last page, $FF00-$FFFF, held the test's
+  own interrupt vectors and was left out) and a 130XE's extra RAM.
 - **`diag-8k-memtest`** (8K or more): main RAM only, which is all the RAM
   a 400/800 has. It can't reach an XL/XE's extra RAM, so on an XL/XE it
   stops at once rather than run an incomplete test. With no room to spare

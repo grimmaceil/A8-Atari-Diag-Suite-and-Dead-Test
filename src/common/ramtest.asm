@@ -1,6 +1,8 @@
 ; RAM test engine: March C- and address-in-address over a range list,
 ; with errors charged per bank (see vars.asm for the result arrays).
-; Needs the stack and zero page (PTR).
+; Needs the stack and zero page (PTR). POLLCLK (tape 2, the long test, but
+; the 8k tape's): its clock is polled (clkpoll, keeps X and Y) at every page
+; and every error, so at least once a frame.
 
 ; pagebank: A = page -> A = bank 1-4.
 pagebank rol
@@ -217,6 +219,9 @@ mu_nx	iny
 	.ifdef SKIPKEY
 	jsr skipchk
 	.endif
+	.ifdef POLLCLK
+	jsr clkpoll
+	.endif
 	lda PTR+1
 	cmp MEND
 	bne mu_by
@@ -230,6 +235,9 @@ m_dn	lda #0
 md_pg	dec PTR+1
 	.ifdef SKIPKEY
 	jsr skipchk
+	.endif
+	.ifdef POLLCLK
+	jsr clkpoll
 	.endif
 	ldy #$FF
 md_by	bit MFLAGS
@@ -296,6 +304,9 @@ aw_by	jsr aia_val
 	iny
 	bne aw_by
 	inc PTR+1
+	.ifdef POLLCLK
+	jsr clkpoll
+	.endif
 	lda PTR+1
 	cmp MEND
 	bne aw_by
@@ -322,6 +333,9 @@ ac_by	jsr aia_val
 ac_ok	iny
 	bne ac_by
 	inc PTR+1
+	.ifdef POLLCLK
+	jsr clkpoll
+	.endif
 	lda PTR+1
 	cmp MEND
 	bne ac_pg
@@ -337,6 +351,10 @@ av_hi	lda PTR+1
 ; merr: A = value read, MREAD = expected, at (PTR),Y. Charge it to CURBANK,
 ; to MBAD or AIABAD depending on which test is running. Keeps Y.
 merr	sta MTMP
+	.ifdef POLLCLK
+	jsr clkpoll
+	lda MTMP
+	.endif
 	eor MREAD
 	sta LXOR
 	ldx CURBANK

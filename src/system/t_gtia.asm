@@ -2,7 +2,8 @@
 ;   item 1 (page 1): something looks wrong:
 ;     eight luminance steps and sixteen hues, drawn by changing COLPF2 down
 ;     the screen with WSYNC (no interrupts);
-;     the sprites: the word ATARI from the ROM font, players 0-3 as A T A R
+;     the sprites: the word ATARI from the screen's font (the OS ROM's; the
+;     cartridge's own, screen.asm), players 0-3 as A T A R
 ;     and the four missiles side by side as the I (PRIOR bit 4: they take
 ;     COLPF3's color), all double width, scrolling right to left one color
 ;     clock a frame (DEC of the horizontal positions) under the ramps, a
@@ -186,7 +187,7 @@ gs_off	sta HPOSP0,x
 
 	icl 't_gtia2.asm'	; page 2
 
-; gletters: the five letters, from the ROM font, each at its point on the
+; gletters: the five letters, from the screen's font, each at its point on the
 ; wave (gwave of GPH less 8 a letter: 0-8 bytes into the zone, their top
 ; at row 18 to row 20), the rest of the zone clear.
 gletters ldx #4
@@ -222,8 +223,13 @@ gl_clr	sta (SPTR),y
 	asl
 	rol PTR+1
 	sta PTR
-	lda PTR+1
+	.ifdef SFONTRAM		; the cartridge: the suite's font, bank 0's copy
+	jsr fontpg		; in RAM (screen.asm)
+	ora PTR+1
+	.else
+	lda PTR+1		; the OS ROM's
 	ora #$E0
+	.endif
 	sta PTR+1
 	ldy #7
 gl_cp	lda (PTR),y

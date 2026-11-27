@@ -9,7 +9,9 @@
 ; tools/mkcar.py writes the same tail into every bank (all 128 of the
 ; 8 Mbit MaxFlash: whichever bank the cartridge powers up in leads to bank 0):
 ;   $BFE0  ldx #0 / sta $D500,x / jmp $A000   the OS's run address: bank
-;                                             0's cold start
+;                                             0's cold start; also the dead
+;                                             test's hand-over (no OS start:
+;                                             deadtest/main.asm's handover)
 ;   $BFE8  rts                                the OS's init address
 ;   $BFEE  the bank's sum (16 bits: every byte of the bank but these two)
 ;   $BFF0  sta $D500,x / jmp $A003            XBANK: on to bank X, warm

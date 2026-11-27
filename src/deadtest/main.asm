@@ -15,8 +15,9 @@
 ;   $A000  cold start (the tail's stub, from whichever bank the cartridge
 ;          powered up in)
 ;   $A003  a phase, Y saying which (from another dead bank, by XBANK)
-;   $A006  rts: the dead banks' init address (the OS's cold start calls it
-;          after the hand-over)
+;   $A006  rts: the dead banks' init address (their ordinary header's: an
+;          OS start with a dead bank in calls it; the hand-over runs no OS
+;          start, it jumps to the bank's tail at $BFE0: handover)
 ; The font (tools/mkfont.py: characters 0-63, our own) sits at FONTAT in
 ; every bank that shows text; code and data stay below $BF00 (the code
 ; banks' CRC32 covers $A000-$BEFF) and below the font.
@@ -175,16 +176,26 @@ phase
 	.endif
 	jmp *			; (no other phase)
 
-; handover: the suite starts as it does without the dead test: this dead
-; bank (an ordinary header) stays in, the OS's cold start runs it. $033D-
-; $033F first: the XL/XE OS takes them for its warm-start magic. (Not in a
-; ROM-phase bank: it never hands over, and uses no RAM.)
+; handover: on to the suite with no OS ROM routine (Mike, 2026-11-27: "don't
+; use the roms use your own routines"; the OS's cold start, ($FFFC), needs
+; the very chips this may have found missing): this bank's own tail at
+; $BFE0 switches to bank 0 and runs its $A000, the suite's entry, which
+; sets the chips and the PIA itself (common/boot.asm). GTIA is cleared here
+; as the OS's start cleared it (player 0 drew the bit boxes); POKEY and
+; ANTIC are the entry's. $033D-$033F: the XL/XE OS takes them for its
+; warm-start magic (a RESET later must start cold). (Not in a ROM-phase
+; bank: it never hands over, and uses no RAM.)
 	.if [.not .def STANDALONE] .and [.not .def RIDTURN]
 handover lda #0
+	sta DMACTL		; (the screen off while the suite starts)
 	sta $033D
 	sta $033E
 	sta $033F
-	jmp ($FFFC)
+	ldx #$1F		; GTIA: every register 0
+ho_gt	sta $D000,x
+	dex
+	bpl ho_gt
+	jmp $BFE0		; the tail: bank 0, its $A000
 	.endif
 
 	.ifndef STANDALONE

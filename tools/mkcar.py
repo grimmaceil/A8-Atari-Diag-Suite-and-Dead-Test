@@ -55,8 +55,10 @@ def tail(deadbk, dead):
     """The tail with the dead test (the plan's table): $BFE8 selects the
     dead test's first bank and jumps to its cold start, which the OS's diag
     jump reaches from every bank but the dead ones; those carry an ordinary
-    header whose init is the rts at $A006, so the OS's cold start after
-    the hand-over runs bank 0 as it always has."""
+    header whose init is the rts at $A006. The hand-over runs no OS start:
+    it jumps to its dead bank's $BFE0, which switches to bank 0 and runs
+    its $A000, as the OS's run address would (deadtest/main.asm's
+    handover)."""
     t = bytearray(TAIL)
     t[0x08:0x0E] = bytes([0x8D, deadbk, 0xD5, 0x4C, 0x00, 0xA0])   # sta $D500+n, jmp $A000
     t[0x1D:0x20] = bytes([0x04, 0x06, 0xA0]) if dead else bytes([0x80, 0xE8, 0xBF])

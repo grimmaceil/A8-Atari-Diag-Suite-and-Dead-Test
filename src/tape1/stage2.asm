@@ -344,7 +344,45 @@ tm_kp	lda STASH-1,x		; (KEEP stays set: trun goes to the menu)
 	bne tm_kp
 tm_nk	lda #0			; (XREQ 0: trun)
 	sta XREQ
-	ldx #SYSA
+; The suite's font for the system banks (screen.asm's fontpg: no room for
+; it in theirs, and test 1 reads other banks with the screen on): this
+; bank's (SFONT, characters 0-63, and at SFONTX the keyboard test's arrows
+; and bar) copied once to RAM, the 1K block next to the screen block (the
+; RAM test has just tested it, unless S skipped it). The screen shows it
+; at once, so the summary stays readable across the switch. (No screen
+; block: no screen, nothing to copy.)
+	lda SCRPG
+	beq tm_go
+	jsr fontpg
+	sta PTR+1
+	ldy #0
+	sty PTR
+tm_f0	lda SFONT,y		; characters 0-63
+	sta (PTR),y
+	iny
+	bne tm_f0
+	inc PTR+1
+tm_f1	lda SFONT+$100,y
+	sta (PTR),y
+	iny
+	bne tm_f1
+	inc PTR+1		; the arrows, $5C-$5F: +$2E0
+	lda #$E0
+	sta PTR
+	ldy #$1F
+tm_fa	lda SFONTX,y
+	sta (PTR),y
+	dey
+	bpl tm_fa
+	inc PTR+1		; the bar, $7C: +$3E0
+	ldy #7
+tm_fb	lda SFONTX+$20,y
+	sta (PTR),y
+	dey
+	bpl tm_fb
+	jsr fontpg
+	sta CHBASE
+tm_go	ldx #SYSA
 	jmp XBANK
 	.endif
 

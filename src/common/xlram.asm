@@ -1,29 +1,29 @@
 ; XL/XE extra RAM: the RAM under the OS ROM (bank 4) and the 130XE extended
 ; banks (5-8). Needs FONT (a free 1K block for the ROM font copy) and two
 ; progress hooks from the stage: osprog, xeprog (called with the screen
-; readable). BURNIN: the VBI clock runs throughout (see tape 2), so page $FF
-; under the OS is left out and holds the NMI vector.
+; readable). No interrupt is on while the OS is out: the long test's clock
+; is polled (tape 2's clkpoll), so all of the RAM under it is tested, page
+; $FF too. Where the screen's font isn't the OS ROM's (the cartridge: its
+; bank 0's, ROM; its long test's, in its image: OWNFONT) nothing is copied:
+; that font stays in view with the OS out.
 
-	.if .def BURNIN
-UOEND	= $FF
-	.else
 UOEND	= $00			; MEND $00 = up to $FFFF
-	.endif
 
 ; ---------------------------------------------------------------------------
 	.ifdef XSWEEP
 ; osout: the long test (tape 2, BOUNCE) marches the RAM under an XL/XE's OS
 ; in the same sweep as banks 1-3 (the same 64K chips), so the OS is switched
 ; out for the whole march (PORTB bit 0 = 0). OSRAM: 0 not an XL/XE, 1 no RAM
-; under the OS (the OS back in at once), 2 there: the OS out until osin, the
-; ROM font copied to FONT (the 1K after the screen block, left out of the
-; march with it: XBLK 8; the other copy tests it), the clock's NMI vector in
-; page $FF, which is left out ($FF00-$FFFF: UOEND).
+; under the OS (the OS back in at once), 2 there: the OS out until osin;
+; the OS ROM's font copied to FONT first (the 1K after the screen block,
+; left out of the march with it: XBLK 8; the other copy tests it), unless
+; the font is the long test's own (OWNFONT).
 osout	lda #0
 	sta OSRAM
 	lda MACHINE
 	beq oo_x
 	inc OSRAM		; an XL/XE
+	.ifndef OWNFONT
 	ldy #0			; copy the font while the ROM is still in
 	sty PTR
 	sty SPTR
@@ -42,39 +42,32 @@ oo_cp	lda (PTR),y
 	bne oo_cp
 	lda #>FONT
 	sta CHBASE
-	lda #0			; no NMI while the vector is switched
-	sta NMIEN
+	.endif
 	lda PORTB
 	sta PBSAVE
 	and #$FE
 	sta PORTB
-	lda #<nmiraw		; the clock keeps running: its NMI vector now comes
-	sta $FFFA		; from RAM, in page $FF
-	lda #>nmiraw
-	sta $FFFB
-	lda #$C0		; anything there? (a 600XL with 16K has nothing:
-	jsr ramat		; no NMI until the vector is known to be in RAM)
+	lda #$C0		; anything there? (a 600XL with 16K has nothing)
+	jsr ramat
 	bcs osin
 	lda #$E0
 	jsr ramat
 	bcs osin
-	lda #$40
-	sta NMIEN
 	inc OSRAM		; 2: there, the OS out
 	inc NBANKS
+	.ifndef OWNFONT
 	lda #8			; the font's block left out with the screen's
 	sta XBLK
+	.endif
 oo_x	rts
 
 ; osin: the OS back in, and its font.
-osin	lda #0
-	sta NMIEN
-	lda PBSAVE
+osin	lda PBSAVE
 	sta PORTB
-	lda #$40
-	sta NMIEN
+	.ifndef OWNFONT
 	lda #$E0
 	sta CHBASE
+	.endif
 	rts
 	.else
 
@@ -84,8 +77,10 @@ osin	lda #0
 ;     test (stage 2 already runs with SEI and NMIEN = 0; the XL RESET key is
 ;     a real reset, which brings the OS back);
 ;   - ANTIC would draw its characters from the test patterns at $E000, so
-;     the ROM font is copied to FONT first and CHBASE points there.
+;     the ROM font is copied to FONT first and CHBASE points there (not on
+;     the cartridge: its bank 0's own font, in ROM, stays in view).
 underos	inc OSRAM		; an XL/XE
+	.ifndef ROM
 	ldy #0			; copy the font while the ROM is still in
 	sty PTR
 	sty SPTR
@@ -104,24 +99,13 @@ uo_cp	lda (PTR),y
 	bne uo_cp
 	lda #>FONT
 	sta CHBASE
+	.endif
 	jsr osprog		; the stage's progress line
 
-	.if .def BURNIN
-	lda #0			; no NMI while the vector is switched
-	sta NMIEN
-	.endif
 	lda PORTB
 	sta PBSAVE
 	and #$FE
 	sta PORTB
-	.if .def BURNIN
-	lda #<nmiraw		; the clock keeps running: its NMI vector now comes
-	sta $FFFA		; from RAM, in page $FF, which is left untested
-	lda #>nmiraw
-	sta $FFFB
-	lda #$40
-	sta NMIEN
-	.endif
 	lda #$C0		; anything there? (a 600XL with 16K has nothing)
 	jsr ramat
 	bcs uo_back
@@ -154,18 +138,12 @@ uo_cp	lda (PTR),y
 	dec INAIA
 	lda #0
 	sta BANKOVR
-uo_back	.if .def BURNIN
-	lda #0
-	sta NMIEN
-	.endif
-	lda PBSAVE		; the OS back in, and its font
+uo_back	lda PBSAVE		; the OS back in, and its font
 	sta PORTB
-	.if .def BURNIN
-	lda #$40
-	sta NMIEN
-	.endif
+	.ifndef ROM
 	lda #$E0
 	sta CHBASE
+	.endif
 	rts
 	.endif
 
@@ -270,6 +248,10 @@ xw_by	jsr xe_val
 	iny
 	bne xw_by
 	inc PTR+1
+	.ifdef POLLCLK		; (the long test's clock, polled)
+	jsr clkpoll
+	lda PTR+1
+	.endif
 	bpl xw_by		; up to $7FFF
 	inc XEBANK
 	lda XEBANK
@@ -304,6 +286,10 @@ xc_by	jsr xe_val
 xc_ok	iny
 	bne xc_by
 	inc PTR+1
+	.ifdef POLLCLK
+	jsr clkpoll
+	lda PTR+1
+	.endif
 	bpl xc_by
 	inc XEBANK
 	lda XEBANK

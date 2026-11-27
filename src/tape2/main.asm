@@ -20,7 +20,7 @@
 ;     every burn-in build. These tests
 ;     run from copies in low RAM ($0400-$04FF), written with branches and
 ;     (zp),y only so they run from anywhere and never test themselves; the
-;     VBI and ANTIC are off. Faults go in the log as bank 9 ("B9", this
+;     clock isn't looked at and ANTIC is off. Faults go in the log as bank 9 ("B9", this
 ;     tape's RAM), and beep as bank 1.
 ;   NOXL (diag-8k-burnin): no RAM under the OS, no 130XE banks (an 8K
 ;     machine is never an XL), which leaves the room for OWNTEST.
@@ -57,13 +57,24 @@
 ; then the summary, and the beep code for every bank with a bad bit (steady
 ; yellow between repeats when all of them were intermittent).
 ;
-; A VBI handler keeps the clock and watches for the stop press. It is off
-; during the low RAM test (the stack is under test); that part is added to
-; the clock as a fixed allowance, so the time is approximate.
+; The clock (POLLCLK: every BOUNCE build, the cartridge's, the boot
+; disk's and the 16k tape's) is polled (clkpoll): no interrupt and no OS
+; routine, so the cartridge's copy runs with an OS chip out. A frame is
+; VCOUNT's wrap, seen at the march's safe points (every page, every
+; error: ramtest.asm; the 130XE banks' loops, xlram.asm), at least once a
+; frame; each tick also looks for the stop press. The 8k tape has no room
+; for it: there the OS's VBI calls the clock (vbios), off during the low RAM
+; test (the stack is under test). The parts with no look in them (the low
+; RAM test, the copy to the other copy, the own-RAM test) are added to the
+; clock as fixed allowances, so the time is approximate.
+; OWNFONT (the cartridge's copy): the screen's font is its own, the dead
+; test's (tools/mkfont.py), in this image 1K-aligned (MFONT: it moves with
+; the copy), not the OS ROM's.
 
 	.ifdef BOUNCE		; the long test: one march over all the RAM it
 XSWEEP	= 1			; reaches, the RAM under an XL/XE's OS too
-	.endif			; (ramtest.asm, xlram.asm, vars.asm)
+POLLCLK	= 1			; (ramtest.asm, xlram.asm, vars.asm); its clock
+	.endif			; polled (no room in the 8k tape)
 	icl '../common/hw.asm'
 	icl '../common/vars.asm'
 	icl '../common/faults.asm'
@@ -101,8 +112,8 @@ REFOK	= BSS+$F3		; nonzero: REFSUM is set
 
 ; Tape 2 variables, in the BSS page above the shared ones.
 PASSNO	= BSS+$E0		; 2: passes done (up by one as each one ends)
-STOPREQ	= BSS+$E2		; a stop press was seen (set by the VBI)
-TARM	= BSS+$E3		; VBI: controls seen released
+STOPREQ	= BSS+$E2		; a stop press was seen (set by tick)
+TARM	= BSS+$E3		; tick: controls seen released
 TFRM	= BSS+$E4		; clock: frames left in this second
 TSEC	= BSS+$E5		; clock: seconds, minutes, hours
 TMIN	= BSS+$E6
@@ -116,6 +127,13 @@ LOGROW	= BSS+$ED		; log printing: row
 NSOLID	= BSS+$EE		; summary: solid and intermittent log entries
 NINT	= BSS+$EF
 LOGIX	= BSS+$F0		; log printing: entry index
+	.ifdef POLLCLK
+CLKVC	= BSS+$D6		; clkpoll: VCOUNT at the last look (S2LEFT's place:
+				; tape 1's stage 2 loader, not here)
+	.else
+VVBLKI	= $0222			; OS immediate VBI vector
+XITVBV	= $E462			; OS VBI exit: restores the registers, RTI
+	.endif
 
 ; The error log, one entry per bank (1-9) and bit: index (bank-1)*8 + bit.
 ; In pages 5-6 of low RAM: free while this tape runs (no DOS, no OS floating
@@ -126,10 +144,6 @@ FIRSTHI	= FIRSTLO+LOGN
 CNTLO	= FIRSTHI+LOGN		; passes failed in
 CNTHI	= CNTLO+LOGN
 EVER	= CNTHI+LOGN		; 16: every bad bit seen, per bank
-
-VVBLKI	= $0222			; OS immediate VBI vector
-XITVBV	= $E462			; OS VBI exit: restores the registers, RTI
-NMIRES	= $D40F
 
 	opt h-
 	.ifdef BOUNCE
@@ -200,12 +214,17 @@ bi_8k
 	.endif
 	lda #$40		; keyboard interrupt on in POKEY (the CPU still
 	sta IRQEN		; masks it): IRQST bit 6 latches a keypress
+	.ifdef POLLCLK
+	lda VCOUNT		; start the clock
+	sta CLKVC
+	.else
 	lda #<vbios		; start the clock
 	sta VVBLKI
 	lda #>vbios
 	sta VVBLKI+1
 	lda #$40
 	sta NMIEN
+	.endif
 
 ; ---------------------------------------------------------------------------
 ; One pass.
@@ -236,11 +255,13 @@ ps_nf
 	.endif
 	jsr showpass
 
-ps_half	lda #<s_low		; low RAM, with the VBI off
-	ldy #>s_low
+ps_half	lda #<s_low		; low RAM (no look at the clock meanwhile; the
+	ldy #>s_low		; VBI off)
 	jsr step
+	.ifndef POLLCLK
 	lda #0
 	sta NMIEN
+	.endif
 	jsr lowram
 	ldx #34			; the time it took, about 0.57 s
 	lda ISPAL
@@ -253,8 +274,10 @@ ps_lr	jsr tick
 	jsr owntest
 	jsr sweep
 	.endif
+	.ifndef POLLCLK
 	lda #$40
 	sta NMIEN
+	.endif
 
 	.ifdef BOUNCE
 ; One march (March C-) over all the RAM this copy reaches, as one sweep:
@@ -404,7 +427,7 @@ ep_st	lda STOPREQ
 	.endif
 
 ; ---------------------------------------------------------------------------
-; Stop: clock off, summary, then the code for every bank with a bad bit.
+; Stop: the clock off, summary, then the code for every bank with a bad bit.
 stop	lda #0
 	sta NMIEN
 	sta IRQEN
@@ -491,25 +514,28 @@ backcart lda #$5A
 	.endif
 
 ; ---------------------------------------------------------------------------
-; The clock. vbios is the OS immediate VBI (VVBLKI); nmiraw is the NMI
-; vector itself while the OS is switched out (xlram.asm). tick uses A, X
-; and Y (inputs): the OS saves them for vbios, nmiraw saves them itself.
-vbios	jsr tick
-	jmp XITVBV
-	.ifndef NOXL		; (only xlram.asm switches the OS out)
-nmiraw	pha
+; The clock. clkpoll (POLLCLK): a frame since the last look if VCOUNT is
+; below what it was then (it wrapped: a look at least once a frame sees
+; every wrap), then tick. Keeps X and Y (tick uses them: inputs). vbios
+; (the 8k tape): the OS's immediate VBI (VVBLKI), which saves them.
+	.ifdef POLLCLK
+clkpoll	lda VCOUNT
+	cmp CLKVC
+	sta CLKVC
+	bcs cp_x
 	txa
 	pha
 	tya
 	pha
-	sta NMIRES
 	jsr tick
 	pla
 	tay
 	pla
 	tax
-	pla
-	rti
+cp_x	rts
+	.else
+vbios	jsr tick
+	jmp XITVBV
 	.endif
 
 ; tick: one frame. Also latches a stop press (after a release, so a stuck
@@ -534,7 +560,7 @@ tick	dec TFRM
 tk_in	lda STOPREQ
 	bne tk_x
 	lda IRQST		; a keypress POKEY latched: also seen when it fell
-	and #$40		; in the low RAM test, with the VBI off
+	and #$40		; in the low RAM test, when the clock isn't kept
 	bne tk_ni
 	inc STOPREQ
 	rts
@@ -578,7 +604,6 @@ rwait	lda #<s_ref
 	ldy #>s_ref
 	jsr step
 	lda #0
-	sta NMIEN
 	sta DMACTL
 	ldy #RWSECS
 rw_s	ldx FPSV
@@ -603,8 +628,8 @@ rw_n	dex
 	bne rw_s
 	lda SCRON		; the screen back ($22; 0 if it was off)
 	sta DMACTL
-	lda #$40
-	sta NMIEN
+	lda VCOUNT		; (the frames counted here: the clock's look from now)
+	sta CLKVC
 	ldx #RWSECS		; the clock, a second at a time (tick uses X)
 rw_t	txa
 	pha
@@ -988,9 +1013,9 @@ broom	lda #SCR1+4
 	rts
 
 ; bounce: write the other copy and go on there. Copy A goes up to B if the
-; RAM reaches B's screen block; B always comes back down. The VBI is off
-; while the image and the BSS page (clock included) are copied and read
-; back; the clock gets the time back as an allowance.
+; RAM reaches B's screen block; B always comes back down. The clock isn't
+; looked at while the image and the BSS page (clock included) are copied
+; and read back; it gets the time back as an allowance.
 bounce	lda #>LOAD
 	cmp #$08
 	bne bo_dn
@@ -1002,8 +1027,6 @@ bo_dn	lda #0
 	sec
 	sbc XOFF
 bo_go	sta BDIR
-	lda #0
-	sta NMIEN
 	ldx #24			; the time the copy takes, about 0.4 s, first:
 bo_t	jsr tick		; the clock goes across with the BSS page
 	dex
@@ -1014,18 +1037,10 @@ bo_t	jsr tick		; the clock goes across with the BSS page
 	jsr bcopy
 	inc BVER
 	jsr bcopy
-	lda BFAIL
-	beq bo_sw
-	lda #$40		; the copy didn't read back: stay here (the next
-	sta NMIEN		; pass's march finds that RAM)
+	lda BFAIL		; the copy didn't read back: stay here (the next
+	beq bo_sw		; pass's march finds that RAM)
 bo_x	rts
-bo_sw	lda #<vbios		; the VBI and the code: the other copy's
-	sta VVBLKI
-	lda #>vbios
-	clc
-	adc BDIR
-	sta VVBLKI+1
-	lda #<resume
+bo_sw	lda #<resume		; on in the other copy
 	sta PTR
 	lda #>resume
 	clc
@@ -1037,15 +1052,15 @@ bo_sw	lda #<vbios		; the VBI and the code: the other copy's
 resume	ldx #$FF
 	txs
 	lda DISPOK
-	beq rs_vbi
+	beq rs_go
 	lda #SCR1
 	sta SCRPG
 	jsr scr_on
 	jsr bscreen
 	jsr showpass
 	jsr showlog
-rs_vbi	lda #$40
-	sta NMIEN
+rs_go	lda VCOUNT		; (the copy's time is in the allowance)
+	sta CLKVC
 	jmp pass1
 
 ; bcopy: BVER 0: write this copy's image BDIR pages away, plus BDIR on
@@ -1125,7 +1140,7 @@ bc_i3	dec BLEFT
 	.endif
 
 	.ifdef OWNTEST
-; owntest: this stage's own RAM (called with the VBI off). The image sum
+; owntest: this stage's own RAM (the clock not kept meanwhile). The image sum
 ; first, then the page test over $0800 up to TSTART (the NOT test without a
 ; display), then the NOT test over the screen block, with ANTIC off (the
 ; display list is in that block; the screen is redrawn after). The clock
@@ -1212,8 +1227,8 @@ ot_t	jsr tick
 ; Row by row: the row saved in ROWBUF, inverted (read back), held inverted
 ; two frames, read again (bits that didn't hold), put back (read back): an
 ; inverse bar runs down the screen. Then the display list, NOT-tested in
-; the vertical blank, while ANTIC isn't reading it. Called with the VBI off:
-; it counts its own frames on the clock.
+; the vertical blank, while ANTIC isn't reading it. It counts its own
+; frames on the clock.
 ROWBUF	= PICBASE+$C8		; 40 bytes, after the page and NOT tests
 sweep	lda DISPOK
 	beq sw_no
@@ -1287,13 +1302,16 @@ sw_dl	lda (NTPTR),y
 	ora BADMASK+LDRIDX
 	sta BADMASK+LDRIDX
 sw_x	rts
-; swframe: wait for the next frame, and count it (the VBI is off).
+; swframe: wait for the next frame, and count it.
 swframe	lda VCOUNT
 	cmp #124
 	bcc swframe
 sf_2	lda VCOUNT
 	cmp #124
 	bcs sf_2
+	.ifdef POLLCLK
+	sta CLKVC		; (counted here: not again by clkpoll)
+	.endif
 	jmp tick
 
 	icl '../common/pagetest.asm'
@@ -1403,6 +1421,15 @@ s_toggle2 dta d'R=RETEST  ANY OTHER KEY=TONES',$FF
 ; The relocation bitmap: one bit per image byte before BMAP, LSB first; set
 ; for the bytes that hold this copy's own page numbers (build.py).
 BMAP	ins '../../build/bounce.bmap'
+	.endif
+
+	.ifdef OWNFONT
+; The screen's font (screen.asm's scr_on), the suite's own (tools/mkfont.py:
+; characters 0-63, all this program shows): 1K-aligned for CHBASE, in the
+; image, so it needs no RAM of its own and moves with the copy (the copies
+; are whole 1K blocks apart: BOFF, BOFFXL). After the bitmap: not moved.
+	.align $400,0		; (the fill written: it is in the image)
+MFONT	ins '../../build/dtfont.bin'
 	.endif
 
 ; Pad to a whole page; the last two bytes hold the image sum (mkcas.py).

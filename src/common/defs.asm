@@ -59,3 +59,10 @@ T_RSHORT = 12		; so the two can be told apart by ear
 C_TEXTBG = $00		; text area background (COLPF2); the border keeps the status color
 C_TEXTLUM = $0C		; text luminance (COLPF1)
 SCRDL	= $3C0		; display list offset in the 1K screen block
+
+; The suite's own font on the cartridge (tools/mkfont.py; screen.asm): in
+; bank 0 at SFONT, characters 0-63, 1K-aligned for CHBASE; there too, at
+; SFONTX, its other characters (the keyboard test's arrows, $5C-$5F, then
+; its bar, $7C) for the copy in RAM the system banks show (tomenu, fontpg).
+SFONT	= $BC00
+SFONTX	= SFONT+$200

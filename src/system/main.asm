@@ -74,6 +74,9 @@ SKIPKEY	= 1
 CARTSYS	= 1			; code partial. (The diag cartridge tests the RAM
 	.endif			; under itself.)
 	.endif
+	.ifdef ROM		; screen.asm: the suite's own font, the copy in RAM
+SFONTRAM = 1			; bank 0 makes (tomenu): no room for it here, and
+	.endif			; test 1 reads other banks with the screen on
 	.ifdef ROM		; common.asm: the long memory test on the menu (9):
 LONGT	= 1			; the cartridge and the boot disk (the .xex is a
 	.elseif .def DISK	; file of its own: it can't come back)

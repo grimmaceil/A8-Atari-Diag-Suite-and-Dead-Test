@@ -3,11 +3,14 @@
 
 ; ---------------------------------------------------------------------------
 ; Machine and video standard. The PIA's port B is the memory control port
-; on the XL/XE, and its OS makes all eight lines outputs; on the 400/800 it
-; is joystick ports 3 and 4, and its OS makes them inputs. So the port's
-; direction register says which machine this is. (Not by what $C000 reads:
-; nothing answers there on a 400/800, and an idle bus reads back anything:
-; a real 800 was taken for an XL/XE that way.)
+; on the XL/XE, all eight lines outputs; on the 400/800 it is joystick ports
+; 3 and 4, inputs. So the port's direction register says which machine
+; this is. On a tape or disk the OS set it, from its own knowledge. On the
+; cartridge no OS start runs (the dead test hands over to boot.asm's entry
+; directly), so entry sets it from the ROM content: ROM at $C000 that reads
+; the same twice, isn't just its page number and takes no write. (Not by a
+; plain look at $C000: nothing answers there on a 400/800, and an idle bus
+; reads back anything: a real 800 was taken for an XL/XE that way.)
 detect	lda #0
 	sta MACHINE
 	ldx PBCTL

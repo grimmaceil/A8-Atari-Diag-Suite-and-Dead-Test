@@ -1484,6 +1484,42 @@ chips itself and polls with interrupts masked. Four things remain:
 - A check runs the cart with each OS chip out (`--nochip D800`, `E000`; a varying bus) and RAM in. A key goes on, and the full diag reaches its menu with readable text.
 - `--romtrap` reports nothing, on a 400/800 and an XL/XE.
 
+**As built (Phase 0, Task 8).**
+- `handover`: the screen off, $033D-$033F cleared, GTIA cleared (the
+  OS's start used to; player 0 drew the bit boxes), `jmp $BFE0`.
+- `entry` (`boot.asm`, the cartridge only: tapes and disks are loaded by
+  the OS, which sets the PIA): port B's latch $FF first (an XL/XE's OS
+  ROM in before $C000 is read), then stage A's machine test, then DDRB
+  ($FF or 0), DDRA 0, PACTL and PBCTL $3C. `detect` reads DDRB as before.
+- **The font (my call):** bank 0 has 1K free (about 1.7K): its font is in
+  ROM at $BC00, characters 0-63, all its screens use. Banks 1 and 2 have
+  362 and 787 bytes free, and test 1 reads other banks and BASIC with the
+  screen on, which a ROM font in the bank couldn't survive: their font is
+  a RAM copy. Not made at `entry`: the RAM test that follows would write
+  over it. Bank 0 makes it once in `tomenu`, its one way on to the system
+  banks, after the RAM test, in the 1K block next to the screen block (in
+  its 16K bank, so on RAM just tested). The keyboard test's arrows ($5C-$5F)
+  and bar ($7C) are new characters of the font, our own design. The long
+  memory test (the cartridge's only, `OWNFONT`) has the font in its image,
+  1K-aligned: it moves with the copy and is tested with the image.
+- **The clock (my call):** polled (`POLLCLK`) wherever it fits: the 16k
+  tape, the boot disk's and the cartridge's (every `BOUNCE` build). The
+  8k tape has 7 bytes free and the polled clock needs about 22 more, so it
+  keeps the OS's VBI: it is loaded by the OS anyway. The looks at every
+  page and every error keep one at least once a frame. No NMI: the RAM
+  under an XL/XE's OS is now tested to $FFFF.
+- **Proof:** `deadtest.py`'s `go-noE000`, `go-noD800` (a 400/800, the
+  chip out, a varying bus: `FOUND: 400/800` readable, test 1's line for
+  the chip `UNKNOWN`), `go-xl-romtrap` (the menu), `memtest-romtrap` and
+  `memtest-noE000` (the long memory test from the menu on an XL/XE, and
+  on a 400/800 with the $E000 chip out: the clock within a tenth of the
+  simulated time): no `romtrap:` and no `font:` line (`sim.py --font`:
+  every text character on the screen checked against the suite's font).
+  `sim.py` shows a font in an empty socket as `?`: before this task,
+  `go-noE000`'s screens were all `?`, and every check's `romtrap:` named
+  the OS's reset entry ($F125 on a 400/800, $C2AA on an XL/XE).
+  `--static` checks that the hand-over ends in `JMP $BFE0`.
+
 ## Implementation phases
 
 Every phase ends with a build deployed to `_diag` before it is called

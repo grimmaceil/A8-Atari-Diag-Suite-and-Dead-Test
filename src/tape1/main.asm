@@ -22,7 +22,9 @@
 ;   ROM=1 (with ONE16)                the cartridge's bank 0: runs from ROM
 ;                                     at $A000 (cart/romsum.asm), BSS at
 ;                                     $0800; START at the summary goes to
-;                                     the menu's bank
+;                                     the menu's bank. Its screens' font is
+;                                     the suite's own, in this bank (SFONT,
+;                                     screen.asm)
 ;   DISK=1                            a boot disk's RAM piece (src/disk):
 ;                                     at $0900, BSS at $0800 (the results
 ;                                     page every piece shares); with ONE16
@@ -43,6 +45,9 @@ SKIPKEY	= 1			; disk and the 32k+ tape (ramtest.asm
 SKIPKEY	= 1
 	.elseif .def DISK
 SKIPKEY	= 1
+	.endif
+	.ifdef ROM		; the suite's own font, in this bank (screen.asm)
+SFONTIN	= 1
 	.endif
 	.ifdef ROM		; the long test's way back: no RAM test, the menu
 BACKMK	= 1
@@ -77,7 +82,11 @@ RESLAST	= LDRIDX		; (RAM8: its own RAM too)
 	.ifndef RESLAST
 RESLAST	= 4
 	.endif
+	.ifdef ROM		; (the font at SFONT: the gap before it filled)
+	opt h-f+
+	.else
 	opt h-
+	.endif
 	.ifdef ROM
 LOAD	= $A000
 	org LOAD
@@ -679,8 +688,20 @@ PAYAT	ins '../../build/payload16.bin'
 	.endif
 
 	.ifdef ROM
-	.if *>$BFE0
-	.error "the cartridge's RAM bank is over 8K (the tail starts at $BFE0)"
+; The suite's own font (tools/mkfont.py's build/sfont.bin): characters 0-63
+; at SFONT, 1K-aligned, for this bank's screens; then at SFONTX the others
+; the system banks' screens use (the keyboard test's arrows, then its bar),
+; which tomenu (stage2.asm) copies to RAM with the rest for those banks.
+CODEEND				; (build.py: the room left before the font)
+	.if *>SFONT
+	.error "the cartridge's RAM bank runs into its font (SFONT)"
+	.endif
+	org SFONT
+	ins '../../build/sfont.bin',0,$200
+	ins '../../build/sfont.bin',+$2E0,$20
+	ins '../../build/sfont.bin',+$3E0,8
+	.if *>$BF00
+	.error "the cartridge's RAM bank is over $BEFF (its CRC32's end)"
 	.endif
 IMGEND
 BSS	= $0800			; in RAM: the page above low RAM

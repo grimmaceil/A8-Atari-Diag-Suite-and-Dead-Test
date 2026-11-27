@@ -36,6 +36,53 @@ entry	sei
 	lda #$08
 	sta CONSOL
 
+	.ifdef ROM
+; The PIA as the OS would leave it, set here: the cartridge comes from the
+; dead test, whose hand-over runs no OS start (deadtest/main.asm), with the
+; PIA holding its RAM results. Port B's output latch first: on an XL/XE
+; the OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off (a
+; 400/800's port B is joystick ports 3 and 4, inputs: unused). Then the
+; machine by ROM content, as stage A tells it (deadtest/ramcode.asm): an
+; XL/XE has ROM at $C000 that reads the same twice, isn't just its page
+; number (an idle bus) and takes no write (a 400/800's 64K upgrade is RAM
+; there). Its port B all outputs (DDRB $FF), a 400/800's all inputs (0);
+; port A all inputs. detect (display.asm) reads DDRB. No RAM yet: A, X, Y.
+	lda #$3C		; the ports
+	sta PBCTL
+	lda #$FF
+	sta PORTB
+	lda #$38		; the direction registers
+	sta PACTL
+	sta PBCTL
+	ldx #0
+	stx PORTA		; DDRA: inputs
+	ldy #0			; Y 1: a byte seen that isn't its page number
+en_mc	lda $C000,x
+	cmp $C000,x
+	bne en_8		; (a moving bus: nothing there)
+	cmp #$C0
+	beq en_mn
+	ldy #1
+en_mn	inx
+	bne en_mc
+	tya
+	beq en_8		; every byte $C0: an idle bus
+	ldx $C000		; does it take a write? (put back)
+	txa
+	eor #$FF
+	sta $C000
+	cmp $C000
+	stx $C000
+	beq en_8		; RAM: a 400/800
+	lda #$FF		; an XL/XE
+	bne en_db
+en_8	lda #0
+en_db	sta PORTB		; DDRB
+	lda #$3C
+	sta PACTL
+	sta PBCTL
+	.endif
+
 	.ifdef NEEDPG
 ; Too little RAM for this tape (NEEDPG pages; build.py): the OS loaded part
 ; of the image into RAM that isn't there, so nothing past this point can

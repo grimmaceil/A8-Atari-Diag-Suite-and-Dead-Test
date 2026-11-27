@@ -219,13 +219,17 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
 
 - **Bank 0, the RAM test:** `tape1/main.asm` with `stage2.asm` in the same
   image, as the one-load 16k tape. `boot.asm`'s ROM variant doesn't change
-  its own code. It also looks for RAM under the cartridge at every start
+  its own code, and sets the PIA itself (see the dead test's hand-over).
+  It also looks for RAM under the cartridge at every start
   and tests it (`src/cart/undercart.asm`: the cartridge switches itself
-  off from a routine in low RAM).
+  off from a routine in low RAM). Its screens' font is the suite's own,
+  in this bank at $BC00.
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with tests
   1-3 and 4-7. Both have the menu and list all seven; a test in the other
-  bank is a thunk that sets `XREQ` and switches (`OTHER`).
-- **From bank 3:** the long memory test's image (`CARMEMBK`), which
+  bank is a thunk that sets `XREQ` and switches (`OTHER`). Their font is
+  the copy in RAM bank 0 makes as it goes on to them (`tomenu`).
+- **From bank 3:** the long memory test's image (`CARMEMBK`, built with
+  `OWNFONT`: its font in the image), which
   `src/cart/ldmem.asm` copies to $0800 before switching the cartridge off;
   at its end it switches bank 0 back in and the cartridge skips straight
   to the menu (two marker bytes at $07FE). After it: the "hello" sample in
@@ -249,9 +253,64 @@ tail carries the OS's diagnostic flag ($BFFD = $80) and an init address
 ordinary header (init: the `rts` at $A006). So at power-on, in whichever
 bank the cartridge starts, the OS jumps to the dead test before it reads
 RAM or sets a chip (checked in all seven OS ROMs: rev B's $F125 path writes
-one zero-page byte and two stack bytes, reads none), and the hand-over
-(`handover`: $033D-$033F cleared for the XL/XE's warm-start magic, then
-`jmp ($FFFC)` with a dead bank in) cold-starts the suite as before.
+one zero-page byte and two stack bytes, reads none).
+
+**The hand-over runs no OS ROM routine** (0.16; Mike, 2026-11-27: with the
+$E000 chip out, a key after the dead test gave a black screen and a halt;
+"don't use the roms use your own routines"). Up to 0.16's first build it
+was `jmp ($FFFC)`, the OS's cold start, which on a rev B 400/800 needs the
+$E000 chip (its vectors, handlers and font). Now `handover` turns the
+screen off, clears $033D-$033F (the XL/XE OS's warm-start magic, for a
+RESET later), clears GTIA (player 0 drew the bit boxes; the OS's start
+used to) and jumps to its own bank's tail at $BFE0, which switches to bank
+0 and runs its $A000, `jmp entry`: the entry the OS's start reached. What
+the OS used to set, the suite sets itself:
+
+- **The PIA** (`boot.asm`'s `entry`, `ROM` only: tapes and disks are
+  loaded by the OS, which sets it): port B's output latch $FF (an XL/XE's
+  OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off), then
+  the machine by ROM content, as stage A tells it (`ramcode.asm`'s
+  `rstart`): $C000 that reads the same twice, isn't just its page number
+  and takes no write is an XL/XE's ROM; DDRB $FF there, 0 on a 400/800;
+  DDRA 0; PACTL and PBCTL $3C. `detect` (`display.asm`) reads DDRB as it
+  always has, so it gives the same answers on every machine.
+- **The font**: the suite's own, the dead test's (`font.txt`, with the
+  keyboard test's arrows and bar added as `= $5C`-`= $5F` and `= $7C`;
+  `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and
+  `build/sfont.bin`, all 128). Bank 0 has it in ROM at `SFONT` ($BC00,
+  1K-aligned; `defs.asm`), and after it at `SFONTX` the arrows and bar.
+  Banks 1 and 2 have no 1K free (348 and 772 bytes), and test 1 reads
+  other banks and BASIC with the screen on, so their font is a copy in
+  RAM: `tomenu` (`stage2.asm`, bank 0's one way on to them) copies it,
+  once, after the RAM test, to the 1K block next to the screen block
+  (`screen.asm`'s `fontpg`: above it for $0C00, else below it, so in the
+  same 16K bank, whose RAM the screen block's march passed). The long
+  memory test (`OWNFONT`, the cartridge's only) has it in its image,
+  1K-aligned (`MFONT`, after the bitmap): it moves with the copy, so it
+  needs no RAM of its own and is tested with the image. `scr_on` sets
+  CHBASE by these (`SFONTIN`, `SFONTRAM`, `OWNFONT`; tapes and disks keep
+  the OS's, $E0), `t_gtia.asm`'s letters come from the same font, and
+  `xlram.asm` copies no font while the OS is out where the font isn't the
+  OS's. The `CHAR ROM` line still sums $E000-$E3FF, as data: a test of
+  the OS chip. `build.py` prints where the font is (`font_report`).
+- **The long memory test's clock** (`src/tape2`, `POLLCLK`: every `BOUNCE`
+  build, the cartridge's, the boot disk's and the 16k tape's): polled
+  (`clkpoll`): a frame is VCOUNT's wrap, looked for at every page of the
+  march and the address test, at every error (`ramtest.asm`), and at every
+  page of the 130XE banks' loops (`xlram.asm`), so at least once a frame;
+  each frame is `tick`, which also looks for the stop press. No NMI is
+  ever enabled, so the RAM under an XL/XE's OS is tested to $FFFF (page
+  $FF held the NMI vector before). `diag-8k-memtest` has 7 bytes free and
+  the polled clock needs about 22 more, so it keeps the OS's VBI (`vbios`):
+  it is loaded by the OS anyway. `build.py` prints which builds poll
+  (`clock_report`).
+
+What can't be helped: the 6502's vectors are in the OS ROM ($F000 chip on
+a 400/800), so power-on needs it (rev B starts a diagnostic cartridge from
+$F125 with that chip's lower 2K), and so does RESET, which on a 400/800 is
+an NMI through the ROM: with a chip out it may not recover. `ldmem.asm`
+still sets `COLDST` and `GINTLK`, so RESET after the long memory test
+cold-starts.
 
 `main.asm` is assembled once per dead bank (`build.py`'s `build_dead`,
 `DTBANK`): every bank has the entries `$A000` cold, `$A003` a phase (Y says
@@ -926,7 +985,8 @@ and OPTION too, and `rpkey` keeps a press it doesn't act on (one seen
 after a tone) in `SLATCH` for the next pause: a stick's press is only seen
 once. The menu, `yesno`, `gans` (test 7), the "hello"'s answer and the
 keyboard and console key tests call `joyc` directly. `inputs` now uses Y,
-so the memory test's raw NMI (`nmiraw`, OS switched out) saves X and Y.
+so the memory test's clock look (`clkpoll`, from inside the march) saves X
+and Y.
 The boot disk's loader (`dl_in`) takes fire and START as a new press the
 same way. `FIREONLY` (`diag-8k-memtest`, no room for `joyc`): `inputs`
 takes fire only, also as a new press.
@@ -1243,11 +1303,39 @@ the first N reads there, then right),
 400/800 chip from another image), `--gtiadead`, `--pokeydead`,
 `--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read $D3 and keep
 nothing); and in carttest's and deadtest's checks, `@<CRC32>` names a
-ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), takes a jump to the
-OS's reset entry as a cold start, draws display lists the CPU rewrites
-mid-frame (text and pictures) and fonts in the cartridge, approximates
-GTIA's collisions, and logs each bank switch (`cartridge:`; `cartridge A:`
-the banks switched in by a write, with the byte written: XBANK's A).
+ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), draws display lists the CPU rewrites
+mid-frame (text and pictures) and fonts in the cartridge or RAM,
+approximates GTIA's collisions, and logs each bank switch (`cartridge:`;
+`cartridge A:` the banks switched in by a write, with the byte written:
+XBANK's A).
+
+**The dead test's hand-over** is a dead bank's tail run at $BFE0 (`hand-over
+at` in the output; the `dead:` line is taken there): the simulator does
+nothing for the suite, as the hardware wouldn't, and `low RAM preserved`
+compares with what the suite found there. (A jump to the OS's reset entry,
+the hand-over up to 0.16's first build, still runs as a cold start with
+the chips cleared and the PIA set as the OS sets them.) Three proofs that
+the suite needs nothing from the OS ROM after it:
+- `--romtrap`: every instruction fetched from ROM at $C000-$FFFF after the
+  hand-over is a `romtrap:` line (the first 8, then a count), RAM there
+  (an XL/XE's OS switched out, `--ramc000`) not counted; so is an NMI with
+  the OS in, at the address its vector names (the simulator models the
+  OS's handler as a jump to VVBLKI). 0.16's first build's hand-over gave
+  `romtrap: $F125`, the rev B OS's reset entry.
+- A font in an empty socket (CHBASE in a 400/800 OS chip that isn't there,
+  `--nochip` or `--sockets`, or under an XL/XE's OS switched out with no
+  RAM there) makes the text screen all `?`: unreadable.
+- `--font FILE` (`build/sfont.bin`): where the screen's font isn't the OS
+  ROM's, each character shown on a text line (ANTIC mode 2) whose glyph
+  differs from the suite's font is a `font:` line; with the cartridge off
+  (its long memory test, whose font is characters 0-63 and whose sweep
+  shows inverted bytes) characters 0-63 only.
+`deadtest.py`'s `go-noE000`, `go-noD800`, `go-xl-romtrap`,
+`memtest-romtrap` and `memtest-noE000` use all three (the last two also
+check the long memory test's clock against the simulated time:
+`clock()`), `--static` checks that the hand-over's code ends in `JMP
+$BFE0` with no OS ROM read, and `--layout` that the font is where the
+screens take it from (bank 0, the dead program banks).
 
 **The 400/800's ROM board** (the service manual's Fig 4-10; not with
 `--xl` or `--xe`, which keep their one 16K chip). Every socket gets

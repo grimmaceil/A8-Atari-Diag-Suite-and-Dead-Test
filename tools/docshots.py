@@ -73,11 +73,12 @@ RUNS = {
         ('DEAD TEST -- FAULT', 0.3, 'dead-02-fault')]),
     'dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--until', '16'], [
         ('OS $E000   REV B NTSC      PASS', 0.5, 'dead-03-noram')]),
-    # the cartridge's menu: the dead test, the RAM test (its summary from
-    # 10.8 s: START at 12 s goes on), test 1 (its result from 33.0 s, after
-    # the self-check's 20 s: START at 36 s), the menu from 36.6 s
-    'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--con', 'START:12:0.4,START:36:0.4',
-                                     '--until', '42'], [   # (no --auto: it would run ALL)
+    # the cartridge's menu, in its own font (0.16): the dead test (its pass
+    # held 15 s: the hand-over at 17.0 s), the RAM test (its summary from
+    # about 23.5 s: START at 26 s goes on), test 1 (its result about 21 s
+    # later, after the self-check's 20 s: START at 50 s), the menu
+    'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--con', 'START:26:0.4,START:50:0.4',
+                                     '--until', '56'], [   # (no --auto: it would run ALL)
         ('^START=RUN', 1, 'cart-01-menu')]),
     # the boot disk's menu (--walk 8: --auto's first press at the menu is a
     # second after it shows, and runs line 8, not ALL)

@@ -113,6 +113,16 @@ def hello_pak():
     return out
 
 
+def fonts():
+    """The suite's own font (tools/mkfont.py, src/deadtest/font.txt):
+    build/dtfont.bin, characters 0-63 (the dead test's banks, the ROM map,
+    the cartridge's long memory test), and build/sfont.bin, all 128 (the
+    cartridge's bank 0 holds 0-63 and the others its system banks show)."""
+    subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
+                    str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin'),
+                    str(BUILD / 'sfont.bin')], check=True)
+
+
 def mads(src, asm, out, defines):
     args = [str(MADS), asm, f'-o:{out}.bin', f'-l:{out}.lst', f'-t:{out}.lab']
     args += [f'-d:{k}={v}' for k, v in dict(VDEFS, **defines).items()]
@@ -294,10 +304,16 @@ def build_car(fast):
     Bank 0, the RAM test: tape 1's stage 1 with stage 2 in the same image,
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
     system tests, three and four of them, each with the menu. mkcar.py
-    stops the build if the banks don't fit."""
+    stops the build if the banks don't fit.
+    The screens' font is the suite's own (fonts(); no OS ROM routine or
+    font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
+    bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM
+    (the system banks); the long memory test's in its image (OWNFONT).
+    Printed (font_report)."""
     f = {'FAST': 1} if fast else {}
     pre = 'cart8m'                  # (the code banks' names in build/)
-    me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, **f), '', img=True)
+    fonts()
+    me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, OWNFONT=1, **f), '', img=True)
     mempg = -(-len(me[0].read_bytes()) // 256)
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
@@ -341,7 +357,23 @@ def build_car(fast):
                       for x in ('--deadbank', str(d))],
                     '--dead-at', str(deadbk), '--raw8m', str(raw)],
                    check=True)
+    font_report(pre, me[1])
     return raw
+
+
+def font_report(pre, memlab):
+    """build_car's font, printed: bank 0's in its ROM (the room left before
+    it), the system banks' copy in RAM (their room: no 1K), the long memory
+    test's in its image."""
+    import mkcar
+    lab = labels(BUILD / f'{pre}-ram.lab')
+    free = {b: mkcar.CODEMAX - (BUILD / f'{pre}-{b}.bin').stat().st_size for b in ('sysa', 'sysb')}
+    mem = labels(memlab)
+    print(f"the suite's font: bank 0 in ROM at ${lab['SFONT']:04X} "
+          f"({lab['SFONT'] - lab['CODEEND']} bytes to spare before it); banks 1-2 (the system "
+          f"tests) the copy in RAM bank 0 makes at tomenu (they have {free['sysa']} and "
+          f"{free['sysb']} bytes free: no 1K); the long memory test in its image at "
+          f"${mem['MFONT']:04X} (copy A)")
 
 
 DEADN = 5                       # the dead test's banks: start + stage B, the show,
@@ -715,9 +747,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     RIDWN of them, RIDW_<name> the bank each word starts in and
     RIDWI_<name> its entry there) and the show bank speaks (SPEECH,
     build/speech.asm); romid needs speech (its turns speak)."""
-    subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
-                    str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin')],
-                   check=True)
+    fonts()
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkdtext.py'), '--std',
                     str(ROOT / 'src' / 'deadtest' / 'text.txt'),      # the standalone's lines
                     str(BUILD / 'dtextstd.asm')], check=True)   # (the cartridge's: rid_texts)
@@ -903,9 +933,7 @@ def build_rommap():
     up in bank 0 or, as older ones do, in bank 127; it never switches
     banks)."""
     rommap_tab()
-    subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
-                    str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin')],
-                   check=True)
+    fonts()
     out = BUILD / 'rommap'
     mads('rommap', 'main.asm', out, {})
     rom = Path(f'{out}.bin').read_bytes()
@@ -1031,6 +1059,18 @@ def build_bascrc(lst):
     return out
 
 
+def clock_report():
+    """Which builds of the long memory test (src/tape2) keep their clock
+    by polling VCOUNT (clkpoll: no NMI, no OS routine; the cartridge's must,
+    as it runs with an OS chip out), printed: every one it fits in."""
+    builds = {'diag-8k-memtest': 'the 8k tape', 'diag-16k-memtest': 'the 16k tape',
+              'disk-mem': "the boot disk's", 'diag-memtest-cart': "the cartridge's"}
+    polled = [w for n, w in builds.items() if 'CLKPOLL' in labels(BUILD / f'{n}.lab')]
+    other = [w for n, w in builds.items() if w not in polled]
+    print("the long memory test's clock, polled from VCOUNT (no NMI): " + ', '.join(polled)
+          + (f'; by the OS\'s VBI: {", ".join(other)}' if other else ''))
+
+
 def wrap(out, label, img=False):
     """The boot image as a tape; img: just the image (.bin, .lab), for
     mkcar.py and the boot disk."""
@@ -1088,6 +1128,7 @@ def main():
                     str(ROOT / 'src' / 'basic' / 'bascrc.bas'), str(lst), str(bas)], check=True)
     cas.append(bas)
     bdisk = build_bascrc(lst)
+    clock_report()
     if a.fast:                      # FAST builds skip test patterns: not for use,
         return                      # so they stay in build/
     rel = []                        # the release files, named with the version

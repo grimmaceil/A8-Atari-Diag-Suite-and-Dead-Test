@@ -1,7 +1,12 @@
 ; Text screen: 40x24 GRAPHICS 0 in one 1K block starting at page SCRPG.
 ; Screen memory is $000-$3BF of the block and the display list sits at $3C0,
-; so the block holds both and nothing crosses a 1K or 4K boundary. The font
-; is the OS ROM's ($E000). Needs the stack and zero page.
+; so the block holds both and nothing crosses a 1K or 4K boundary. Needs
+; the stack and zero page. The font: a tape's or disk's is the OS ROM's
+; ($E000: the OS loaded it, so it is there). The cartridge's is the suite's
+; own (tools/mkfont.py, the dead test's; Mike, 2026-11-27: "don't use the
+; roms use your own routines"): bank 0's in its ROM (SFONTIN, at SFONT),
+; the system banks' a copy in RAM that bank 0 makes (SFONTRAM, fontpg),
+; the long memory test's in its image (OWNFONT, MFONT).
 
 ; (C_TEXTBG, C_TEXTLUM, SCRDL and the PRINT macro: defs.asm.)
 
@@ -62,7 +67,15 @@ so_dl	sta (CUR),y
 	sta DLISTL
 	lda CUR+1
 	sta DLISTH
-	lda #$E0
+	.if .def SFONTIN
+	lda #>SFONT		; the suite's font, in this bank
+	.elseif .def SFONTRAM
+	jsr fontpg		; bank 0's copy of it, in RAM
+	.elseif .def OWNFONT
+	lda #>MFONT		; in this image
+	.else
+	lda #$E0		; the OS ROM's
+	.endif
 	sta CHBASE
 	lda #2
 	sta CHACTL
@@ -76,6 +89,22 @@ so_dl	sta (CUR),y
 	lda VIDEOOK		; (report.asm)
 	sta QUIET
 	rts
+
+	.ifdef ROM
+; fontpg: A = the page of the cartridge system banks' font, the copy in RAM
+; bank 0 makes as it goes on to them (tape1/stage2.asm's tomenu): the 1K
+; block next to the screen block, in its 16K bank (the screen block passed
+; its march there, and a bad bank's screen block is in another bank):
+; above it for the first candidate (below that is the BSS page), else below
+; it. Uses A only.
+fontpg	lda SCRPG
+	cmp #$10
+	bcs fg_dn
+	adc #4			; (C clear)
+	rts
+fg_dn	sbc #4			; (C set)
+	rts
+	.endif
 
 ; scr_off: back to abstract mode (border color only).
 scr_off	lda #0
