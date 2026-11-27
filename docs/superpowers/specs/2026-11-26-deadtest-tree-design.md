@@ -1,7 +1,8 @@
 # The dead test as a diagnostic tree: design
 
-Design, 2026-11-26, revised the same day with Mike's answers and the
-ROM map's readings of his 800. For the 8 Mbit cartridge and the 16K
+Design, 2026-11-26, revised through 2026-11-27 with Mike's answers, the
+ROM map's readings of his 800 and what has been built since. **Ready to
+plan from: see "Implementation phases".** For the 8 Mbit cartridge and the 16K
 standalone, on branch `rom-id`. It builds on the ROM identification with no RAM
 (`2026-11-24-rom-id-design.md`, as built) and on the ROM map cartridge
 (`2026-11-26-rommap-cart-design.md`).
@@ -34,35 +35,56 @@ hardware claim that is not yet measured or read from a schematic is marked
 | 6 | The cartridge is 8 Mbit only | The 128K (1 Mbit) build is dropped. A separate task removes it |
 | 7 | The standalone becomes a 16K standard cartridge, with the no-RAM ROM check and chip checks, on screen, no speech: "more accessible" | See "The 16K standalone" |
 | 8 | "A double check even crc8 can check the 2k or at least 256 bytes twice for stability and still diagnose. I would prefer the full 2k or whole chip though." And: "That's why I suggested crc8." | Every 2K chunk a chip belongs in is read twice more, page by page, every round, with a CRC-8: steady or not. See "The stability check" |
+| 12 | "after each spoken test leave the results on the screen for 3 seconds longer" (built) | Every line comes back for 3 s after its words. The tree build keeps it |
+| 13 | "dead test pass should pause on results screen for 6 seconds" | The pass page, and a passing RAM screen, stay 6 s in every round |
+| 14 | "keep urls for citing... reference the site list in the diagnostic explanation where applicable" | Each guide section has "Where to read more", from the guide's sources list |
+| 15 | "If 16k can do the 2k then do it" | The 16K reads the full 2K twice; one page only as the last resort |
 | 11 | "Unstable could mean a few things but generally we should assume some of the address space bus is stable for our cart code to execute. Could be bad or swapped roms." | `UNSTABLE` points at the ROM chips in that range, not at the bus: placement and seating first, then the chip. A listed chip that reads unstable never passes |
 | 9 | Sockets are named by the labels printed on the board. One screen lists every machine's socket labels | On the 800: A402 is ROM D (the math chip), A403 ROM E, A401 ROM F. See "The sockets screen" |
 | 10 | A generic 16K cartridge can't switch itself off | The 16K does not test $8000-$9FFF; the 8 Mbit does |
+
+## What is built now (the base the tree build starts from)
+
+On branch `rom-id`, with every suite green (`tools/allsuites.py` runs them
+all at once):
+
+| Built | Commit | For the tree build |
+|---|---|---|
+| The machine test: $F000-$F7FF first, then $C000. A 400/800 needs RAM at $C000, the address pattern, all 8 bits unsteady, or a listed $E000 chip there; anything else is an XL/XE | fccf8c2 | kept as it is. **Confirmed on Mike's 800 with no RAM:** the three chips PASS, and ANTIC, GTIA, POKEY and the PIA pass. His 800XL reads as XL OS rev 2 |
+| The 3 s hold after each line's words | 61f5850, d7e6f0b | kept; how it is done changes (see "State and bits") |
+| The simulator's `--nopia`, `--sockets`, `--fight`, `--emptyread`, `--floatnoise` | | used by the checks below |
+| Test 1: a table CRC32 (139 s to 20 s), a bank counter, the XEGS's game | 389fb5d, 9aecdd3, e2cac50, 8696da9 | fewer read banks shorten it again |
+| The cartridge is 8 Mbit only: the `.car` (type 75) and the raw `.bin` | 47e4cac, 4affa4a | nothing keeps v0.15's 128K |
+| The 130XE's bank 5 | 9288e21 | none |
+| The words packed several to a bank, 15.7 kHz, no clicks; the pass screen 6 s | in progress as this is written | the bank budget below starts from it |
+
+The ROM lines today are the 4K regions read by CRC-8 chains (66 read
+banks). The tree build replaces them.
 
 ## The design in one page
 
 - **One path for every machine.** After the RAM test, every other check
   runs in registers only, whether the RAM passed or not.
 - **A round** is: the RAM test, the RAM screen with its tune or beep code,
-  the ROM lines (three on a 400/800, four on an XL/XE), the four chip
-  lines, then one **finding**: the first thing to check, with its section
-  in the user guide. Then the round starts again. Nothing times out.
+  the ROM lines, the four chip lines, then one **finding**: the first
+  thing to check, with its section in the user guide. Then the round
+  starts again. Nothing times out.
 - **Going on:** with bank 1, zero page and the stack good, a fresh press of
   a keyboard key, START or a fire button goes on to the full diag, at any
   point in the round. With them bad, nothing goes on, as now.
-- **The ROM is read in 2K chunks by unrolled CRC-16 chains:** A holds the
-  CRC's high byte, Y its low byte, X is the table index. All three
-  registers are in use, so what must be remembered across a chunk rides
-  in the CRC itself and in three CPU flags the chain never touches.
-- **The board rules use only what is recognised.** A chunk is "this chip's
-  half, at home", "this chip's half, somewhere else", or "no listed
-  chip's data".
+- **Each 2K chunk is first read twice with a CRC-8** (steady or not), and
+  the steady ones are then named by **unrolled CRC-16 chains**.
+- **UNSTABLE is a chip fault:** the cartridge is running, so the bus
+  works; look at the ROM chips in that range first.
+- **The board rules use only what is recognised.**
 - **The tree** is a text file, turned by a build tool into tables in ROM:
   a fixed list of checks in dependency order, and a **finding** for each
   way a check can fail. The first check that fails picks the finding.
-- **A finding** is a short code, a page on the screen that ends `RTFM`
-  and the code, and a spoken phrase: a few keywords, then "R T F M". The
-  user guide has a section with the same code, with every step, easiest
-  first.
+- **A finding** is a short code, a page that ends `RTFM` and the code,
+  and a spoken phrase: a few keywords, then "R T F M". The user guide has
+  a section with the same code, with every step, easiest first.
+- **No flow state in a chip under test.** Where the loop is, and what it
+  is saying, never rests on the PIA, POKEY, GTIA or ANTIC.
 - **Two cartridges:** the 8 Mbit (all of this, with speech) and a 16K
   standard cartridge (the same checks and findings on screen, no speech,
   with a small looped reader of its own).
@@ -120,7 +142,16 @@ hardware claim that is not yet measured or read from a schematic is marked
 - **All tables in ROM.**
 - **The 8 Mbit cartridge:** 128 banks of 8K. **The 16K standalone:**
   $8000-$BFFF, no banking.
-- **A dead PIA must not trap the loop.**
+- **No flow state in a chip under test** (the rule from the 3 s hold's
+  review). The PIA, POKEY, GTIA and ANTIC may hold nothing that decides
+  where the loop goes or what it says next. Such state rides in which
+  code is running, in a register, in a CPU flag, or is worked out again.
+  The RAM results stay in the PIA (they are data, and the PIA line says
+  when they cannot be trusted), but no jump may be taken on them without
+  the PIA check passing first (see "Going on").
+- **Every path with no PIA must hold against a bus that varies.** A real
+  800's empty address reads differently each time (measured), not a
+  fixed $D3. The checks run `--nopia` with a varying bus.
 - Interrupts stay off. Every bank keeps its tail; a bank that shows a
   screen keeps the font.
 - Local commits only; never push. The docs are updated with the change.
@@ -165,14 +196,14 @@ power on (or RESET)
   v
 1 RAM test, with no RAM (as now)            about 1 s, screen dark
 2 RAM screen: zero page, stack, banks 1-3
-    pass:  the charge, "RAM pass"
+    pass:  the charge, "RAM pass", the screen 6 s
     fault: the beep code, the spoken fault (as now)
-3 the ROM lines                             each read, shown, spoken
-    400/800: $D800, $E000, $F000 (the three chips)
+3 the ROM lines                             each: read, shown, spoken,
+    400/800: $D800, $E000, $F000              then shown 3 s more
     XL/XE:   $C000, $D800, $E000, $F000
-4 ANTIC, GTIA, POKEY, PIA                   one line each, shown and spoken
-5 the tree walk                             under 1 s, screen dark
-6 the finding's page, or the pass page      shown, then spoken
+4 ANTIC, GTIA, POKEY, PIA                   each: shown, spoken, 3 s more
+5 the tree walk                             about 1 s, screen dark
+6 the finding's page, or the pass page      shown 6 s, spoken, 3 s more
   |
   +--> back to 1
 ```
@@ -180,17 +211,21 @@ power on (or RESET)
 - **Each round runs the RAM test again (my call).** It costs about a
   second, it catches RAM that fails only sometimes, and the RAM results
   are fresh in every round.
+- **The 3 s hold** (Mike, built): after a line's words the line is on the
+  screen for 3 s more. In the tree build the line is **worked out again**
+  for the hold (the reads take well under a second), so nothing has to
+  remember it while the words play.
+- **The 6 s pass** (Mike): a passing RAM screen and the pass page each
+  stay at least 6 s.
 - **The finding comes once a round, for the first fault in dependency
-  order.** A tree gives one next thing to do. The other faults are still
-  shown and spoken on their own lines.
+  order.** The other faults are still shown and spoken on their own
+  lines.
 
-Rough round times (to be measured in the simulator):
-
-| Machine state | A round |
-|---|---|
-| all good, 400/800 | about 25 s |
-| all good, XL/XE | about 28 s |
-| a fault | about 35 s |
+Round times: today's built rounds are 45.8 s (400/800) and 52.0 s
+(XL/XE) with no RAM. The tree build adds the RAM screen's 6 s on a pass,
+about 1.5 s of double reads, and the finding or pass page (about 12 s):
+about a minute a round. A fresh press ends it at any point on a good
+machine.
 
 ### Going on to the full diag
 
@@ -207,8 +242,17 @@ Rough round times (to be measured in the simulator):
   as now. With one held, the round runs silent and nothing goes on.
 - **With the RAM bad,** a press during a word restarts the lines from the
   first ROM line, as now.
-- **SELECT or stick down** starts the round again. **OPTION or stick up**
-  turns the screen off while held. Neither goes on. As now.
+- **SELECT or stick down** starts the round again, **as a fresh press
+  too:** it counts only after it was seen up during the same line or
+  page. Today a stuck SELECT or a stick held down sends every line to the
+  tune and no result is ever shown; this ends that. **OPTION or stick
+  up** turns the screen off while held. Neither goes on.
+- **The PIA must pass before anything goes on.** The RAM results are in
+  the PIA. With no PIA, today's code can read "RAM good, key seen" off a
+  floating bus and hand over. In the tree build a press runs the PIA
+  check there and then (it takes a few instructions and puts the results
+  back); if it fails, nothing goes on, and the finding is I1 **(my
+  call)**.
 - **No timer goes on.** A good machine loops until a press. This replaces
   the 3 s pass and hand-over on the 8 Mbit.
 - **Going on with a faulty OS ROM** is allowed, as now, when the RAM is
@@ -226,7 +270,7 @@ Rough round times (to be measured in the simulator):
 | Pass: 3 s, then on | gone: loops until a press | Mike's words |
 | Chip fault: waits for any key | the same rule, now for every case | |
 | RAM fault: halts, round after round | the same | |
-| The XL/XE self-test ROM read | moves into the loop (phase 3) | X is free in the new reader, so DDRB can wait in it |
+| The XL/XE self-test ROM read | moves into the loop (phase 6) | X is free in the new reader, so DDRB can wait in it |
 
 ### The other builds
 
@@ -298,57 +342,51 @@ no      dex  /  bpl next
 
 ### Remembering across a chunk
 
-Inside a chain no register is free. Two things carry what must be kept
-**(my call; the alternatives are under "Approaches")**:
+Inside a chain no register is free. This is the part of the design with
+the least room, so it is stated as rules, and **proved by a model before
+any assembly is written** (see "Implementation phases", phase 3)
+**(my call)**.
 
-**1. The CRC itself.** When the next chunk is read without starting the
-CRC again, the result is the CRC of both chunks together. So the tables
-hold the CRCs of the combinations that matter, and one match proves all
-of it and names all of it:
+1. **Steady first.** The CRC-8 double read (below) runs before any chain.
+   It uses loops, so its answers ride in which code runs and in two
+   flags. **Only steady chunks are ever chained.**
+2. **A chained chunk either matches a table or ends the reading there.**
+   A steady chunk in no table is ODD: the line says `UNKNOWN CHIP HERE`,
+   or the walk gives finding R9, for that chunk, at once. So nothing
+   found before a miss is ever needed after it.
+3. **What has been found so far rides in the CRC.** The next chunk is
+   read without starting the CRC again, so one match proves and names
+   everything read so far. Which chunks were unsteady rides there too:
+   the chains start from a start value that stands for that pattern.
+   The tables hold the CRCs of the combinations:
 
-| Read, without starting again | The table holds | A match says |
-|---|---|---|
-| $E000 then $E800 | each listed $E000 chip (4K) | that chip, both halves |
-| $E000, $E800, $F000, $F800 | each $E000 chip with each $F000 chip (36) | both chips, and whether they are one set |
-| $F000, $F800, $E000, $E800 | the same, the other way round (36) | the same, for the `OS $F000` line |
-| $C000 then $C800 (400/800) | each listed $E000 chip | that chip is in the math socket |
-| $C000 up to any chunk (XL/XE) | each image's CRC up to there (24 for each of 7 stops) | the image, good that far |
-| $C000 then one other chunk (XL/XE) | each image's (24 for each chunk) | the image, and that chunk is its own |
-| $C000 then a chunk, against the image's other chunks | 24 x 6 for each place | the wrong 2K was given: an address line |
+   | Read, without starting again | The table holds | A match says |
+   |---|---|---|
+   | $E000 then $E800 | each listed $E000 chip (4K) | that chip, both halves |
+   | $E000, $E800, $F000, $F800 | each $E000 chip with each $F000 chip (36) | both chips, and whether they are one set |
+   | $F000, $F800, $E000, $E800 | the same, the other way round (36) | the same, for the `OS $F000` line |
+   | $C000 then $C800 (400/800) | each listed $E000 chip | that chip is in the math socket |
+   | $C000 up to any chunk (XL/XE) | each image's CRC up to there (24 for each of 7 stops) | the image, good that far |
+   | $C000 then a chunk, against the image's other chunks | 24 x 6 for each place | the wrong 2K was given: an address line |
 
-A chain can go from the end of any chunk to the start of any other with A
-and Y kept.
+4. **The flags carry only who is asking.** The chain's five instructions
+   and XBANK never change the carry, overflow or decimal flags: 8
+   values. A miss needs to know only which line or walk to go back to:
 
-**2. Three flags.** The chain's five instructions and XBANK never change
-the carry, overflow or decimal flags. They are set before a chunk (`sec`,
-`clc`, `clv`, `bit` on a ROM byte with bit 6 set, `sed`, `cld`) and read
-at its end: overflow and carry by branches, the decimal flag by a small
-sum with the CRC's high byte parked in X for a moment. That is **8
-states** at each chunk's end. A state says which line or which step of
-the tree walk is asking, and what it has found so far.
+   | Asker | |
+   |---|---|
+   | 400/800: the `OS $D800`, `OS $E000`, `OS $F000` lines, the walk | 4 |
+   | XL/XE: the ROM lines, the walk | 2 |
 
-The decimal flag is always cleared on the way out of the chains.
+   Six of eight. The asker also says which machine, so the machine is
+   never worked out again inside a chain. The XL/XE's four lines are one
+   asker: see "The XL/XE lines".
+5. The decimal flag is always cleared on the way out of the chains, and
+   the static check proves no `adc` or `sbc` runs while it is set.
 
-**The machine** is not one of the 8 states. A chunk's end tells it again
-with X alone (see "The machine test"), so each machine has its own 8.
-
-How many states each chunk's end needs, worked through for the rules
-below **(my call; the plan refines it)**:
-
-| Chunk's end | 400/800 | XL/XE |
-|---|---|---|
-| $C000 | 2 | 6 |
-| $C800 | 2 | 6 |
-| $D800 | 8 | 6 |
-| $E000 | 5 | 6 |
-| $E800 | 6 | 6 |
-| $F000 | 7 | 6 |
-| $F800 | 7 | 6 |
-
-It fits, with nothing to spare at $D800 on a 400/800. (These counts
-include the stability check's effect: see below.) If the plan finds
-it does not fit, the fallback is a second set of chains for the tree walk
-(see the bank budget).
+**The fallback,** if the model shows a case these rules cannot carry: a
+second set of chains (one for the lines, one for the walk). It costs 21
+to 28 banks; the budget below has them.
 
 ### The stability check
 
@@ -387,45 +425,21 @@ reader uses, so the 16K has one constant.
 
 **Where it runs: before the chains, and its answer picks where the
 chains start.** During a page all three registers are in use (the CRC,
-the byte, the first read), so nothing else can be held then, and nothing
-needs to be:
+the byte, the first read), so nothing else is held then:
 
 1. A ROM line's turn starts with nothing to remember. It first checks
-   its own chunks. Between two chunks, the first one's answer waits in
-   the overflow flag, which the check never touches (`asl`, `eor` and
-   `cmp` leave it alone); a third answer waits in the decimal flag.
-2. Then it enters the chains **at the place that fits the answer**:
+   its own chunks. Between chunks an answer waits in the overflow flag,
+   which the check never touches, the next in the decimal flag; past two
+   answers, in which copy of the check runs.
+2. Then it enters the chains at the place, and with the start value,
+   that fits the answers. An unsteady chunk is never chained.
+3. The steady bit is **never carried through a chain** in a register or
+   a chip.
 
-   | The line's chunks | The chains |
-   |---|---|
-   | all steady | the line's full reading. A chunk that then matches nothing is steady and unlisted: ODD |
-   | one of two not steady | the steady one alone: it can still be named (`HALF OF IT BAD`) |
-   | none steady | none of them. For `OS $E000`: check $C000 and $C800 instead, and read them if they are steady |
-
-3. So an unsteady chunk is never read by a chain, and the steady bit is
-   **never carried through a chain**. It does not ride in X's top bits
-   or anywhere else.
-
-**The state count** (see the table above) changes a little, and still
-fits:
-
-| Chunk's end, 400/800 | Before | Now | Why |
-|---|---|---|---|
-| $E000 | 4 | 5 | "the lower half alone" is a new way in |
-| $F000 | 8 | 7 | `OS $D800` no longer reads the $F000 chip: whether $F800 is steady answers its question |
-| $F800 | 8 | 7 | the same |
-| $D800 | 8 | 8 | unchanged |
-
-**The tree walk** has no room for seven answers. It does this:
-
-- Its chains run first, as before. If the ROM passes, it then checks
-  every chunk a chip belongs in, one after another, and stops at the
-  first that is not steady: finding R10 or X6.
-- If the chains end in a finding that says "nothing is read here" (R1,
-  R2, R5, R6), which finding it is waits in the overflow and decimal
-  flags (four values) while the check runs on the chunks behind it. A
-  steady chunk among them turns the finding into R9: an unknown chip
-  answers there.
+**The tree walk** does the same for the chunks its rules need ($D800,
+$E000, $E800, $F800, and $C000 with $C800 when the $E000 chip's place is
+unsteady; all seven on an XL/XE): the double reads first, then the
+chains from the entry that fits.
 
 **The cost:**
 
@@ -457,7 +471,7 @@ same is `EMPTY`. These loops run in the line's own bank too.
 |---|---|---|
 | 400/800 | $C000, $C800, $D800, $E000, $E800, $F000, $F800 | 7 |
 | XL/XE | the same | 7 |
-| XL/XE, phase 3 | the self-test ROM (read at $5000 with PORTB bit 7 low) | +1 |
+| XL/XE, phase 6 | the self-test ROM (read at $5000 with PORTB bit 7 low) | +1 |
 
 The 400/800 reads $C000 and $C800 because a chip in the math socket can
 answer there (see "The board").
@@ -503,23 +517,22 @@ should show $FF there (Altirra's help), which is steady: ODD, shown as
 
 ### The machine test
 
-Decided on the $F000-$F7FF chunk first, then $C000, as the fix now being
-made to the present code does. The dead test is running, so $F000-$F7FF
-is being read, and nothing else answers there.
+As built and confirmed on Mike's 800 (fccf8c2), kept:
 
-- **The round's start:** the $F000 chunk's CRC-16 is a listed 400/800
-  $F000 chip's lower half: a 400/800. A listed XL/XE image's: an XL/XE.
-  Neither: RAM at $C000, or the $C000 chunk UNSTABLE or a 400/800 chip's
-  half, is a 400/800; anything else an XL/XE. (Checked: no 400/800 $F000
-  half has the CRC-16 of any XL/XE chunk.)
-- **At a chunk's end,** where only X is free: a few bytes of
-  $F000-$F7FF, picked by the build, read with `ldx` and `cpx`. The build
-  proves they give the list's machine for every listed ROM. (No single
-  byte does it: computed. Two or three do.)
-- **For a ROM in no list** the two could differ. So for such a ROM the
-  round's start uses the same few bytes, not $C000 **(my call)**: the two
-  tests must never disagree, and a ROM in no list never passes either
-  way.
+1. **$F000-$F7FF decides first.** A listed 400/800 $F000 chip's lower
+   half: on to step 2 as a likely 400/800. A listed XL/XE image's: an
+   XL/XE.
+2. **Then $C000-$CFFF.** A 400/800 only on a sure sign there: RAM (it
+   takes a write), the address pattern, all 8 bits unsteady (a real
+   800's empty bus), or a listed $E000 chip (one in the math socket).
+   **Anything else is an XL/XE:** steady $FF or other steady data, or
+   unsteady in only some bits.
+3. Every wrong guess lands on `UNKNOWN`, never on `PASS`.
+
+In the tree build the first step compares the chunk's CRC-16, and the
+test runs once at the start of the ROM lines and once at the start of
+the walk. Its answer picks which lines and which askers run, so it never
+has to be worked out inside a chain.
 
 ## The tables
 
@@ -747,15 +760,25 @@ The 400 is taken to be wired like the 800 **(unverified)**.
 
 Four lines, as now: `OS $C000`, `OS $D800`, `OS $E000`, `OS $F000` **(my
 call: these are the standard divisions; the self-test area joins them in
-phase 3)**. One 16K chip (two 8K chips in a 1200XL). The chunks do not
+phase 6)**. One 16K chip (two 8K chips in a 1200XL). The chunks do not
 find a chip's place; they find where in the chip the fault is.
 
-Each line first reads all seven chunks as one CRC, checked against the
-image's CRC at every stop: a match at the end names the image and proves
-the whole chip. If that fails, it reads the $C000 chunk and then its own
-chunks, which names the image and judges this line's part alone. (At the
-$C000 chunk's end the line that is asking rides in the CRC's starting
-value, so that one state serves all four lines.)
+**One reading, four rows (my call).** An XL/XE's OS is one chip (two in
+a 1200XL, one 32K chip in an XEGS), so its four lines come from one
+reading and are shown together, on four rows of one screen, then spoken
+one after another. That is one asker in the chains instead of four.
+
+The reading takes all seven chunks as one CRC, checked against the
+image's CRC at every stop. A match at the end names the image and proves
+the whole chip. A miss at a stop places the fault in that chunk; the
+rows before it are `OK HERE`, and the address-line table is tried on the
+chunk that missed.
+
+Each row names its socket as the sockets screen does: `U5` on an 800XL
+or XE, `U3` on a 600XL, `U12` (the $C000 and $D800 rows) and `U13` (the
+$E000 and $F000 rows) on a 1200XL, `U7` on an XEGS. The cartridge cannot
+tell these machines apart, so the rows say `OS $C000` and the sockets
+screen says which chip that is on each machine.
 
 | # | Reading | The line |
 |---|---|---|
@@ -949,30 +972,44 @@ Every section has the same shape:
 Hardware details marked † must be checked against the service manual
 before the text is final.
 
-### The sockets screen
+### The sockets screen (one for every machine)
 
 Mike: sockets are named by the labels printed on the board, and one
 screen lists every machine's, instead of a page for each machine.
 
 - One ready-made page, the same in both cartridges. It follows the page
   of any ROM finding.
-- Its lines come from `docs/design/atari-rom-sockets.md`, which is being
-  collected from the service manuals. Known now:
+- Its lines come from `docs/design/atari-rom-sockets.md`, now complete:
 
 ```
  ROM SOCKETS, AS PRINTED ON THE BOARD
 
- 800   A402 ROM D  MATH   C012399
-       A403 ROM E  $E000  C012499
-       A401 ROM F  $F000  C014599
- 400   ...
- XL/XE ...
+ 400    A105 MATH  A104 $E000  A103 $F000
+ 800    A402 MATH  A403 $E000  A401 $F000
+ 600XL  U3   OS
+ 800XL  U5   OS            XE     U5  OS
+ 1200XL U12  $C000,$D800   U13 $E000-$FFFF
+ XEGS   U7   OS, BASIC AND GAME IN ONE
 ```
 
 - A finding's page and its guide section name a socket the same way:
-  "A402 (ROM D)". The 400's and the XL/XE's lines wait for that document.
-- One page for all machines costs about 0.5K once, in place of a version
-  of every ROM finding for every machine.
+  "A402 (ROM D)".
+- `mktree.py` reads the labels from one table in `tree.txt`; a build
+  check compares that table with the document's.
+
+### Where to read more
+
+Mike: every guide section cites its sources, from a sources list that is
+kept current.
+
+- The user guide gets a **sources list**: every URL in
+  `docs/design/atari-rom-sockets.md`'s "Sources" (the service manuals,
+  schematics, parts lists), each with a short name.
+- Each section ends with "Where to read more": the manual or schematic
+  that backs a step, with its figure or page, by that short name.
+- A section cites only where a source really helps the step.
+- `mktree.py` stops the build when a section cites a name that is not in
+  the list, and when a pin or part number in a section has no citation.
 
 ### What every UNSTABLE section says, in this order
 
@@ -1069,26 +1106,34 @@ with its own space.
 
 ### The bank budget (8 Mbit)
 
+Re-based on the cartridge as it stands with the words packed (the
+working tree as this is written; to be read again from
+`build/ridbanks.asm` when the plan is made).
+
 A 2K chunk is 22.5K of chain: 3 banks if 683 ROM bytes fit a bank with
 the two 256-byte tables, else 4. Today's layout holds about 672, so the
-budget takes 4 **(to be settled by the plan)**. Each chunk starts at a
-bank's start, because a bank has one entry.
+budget takes 4. Each chunk starts at a bank's start, because a bank has
+one entry.
 
-| Banks | Today | Planned |
+| Banks | Now | Tree build |
 |---|---|---|
 | the suite | 5 | 5 |
 | the dead test's own | 5 | 5 |
-| line, page and speech banks | 12 | about 16 (7 ROM lines, 4 chips, the walk, the pages, 2 speech) |
-| read banks | 61 (CRC-8 chains) | 28 (CRC-16 chains: 7 chunks x 4; 21 if 3 fit) |
-| words | 32 | 50 |
-| stability check banks | 0 | 2 to 3 |
-| free | 13 | about 21 |
+| line, page and speech banks | 12 | about 16 |
+| read banks | 66 (CRC-8 chains, with the machine test's 5) | 28 (CRC-16 chains: 7 chunks x 4; 21 if 3 fit) |
+| the double reads | 0 | 3 to 4 |
+| words, one voice (32 now, 50 then) | 26 | about 40 |
+| free | 14 | about 30 |
 
-A second set of chains, if the flags run short, is another 21 to 28: it
-fits only at 3 banks a chunk.
-
-Test 1's self-check of the dead banks covers about 49 code banks instead
-of 78.
+- **A second set of chains** (the fallback for the state rules) takes 21
+  to 28 of the free 30.
+- **Two-voice words** (one byte a sample) are about twice the word bytes:
+  about 80 banks for 50 words. With the chains that does not fit: 5 + 5 +
+  16 + 28 + 4 + 80 = 138. It fits only if the chains come to 3 banks a
+  chunk **and** the new words are kept short, and then with nothing
+  free. See "Questions for Mike".
+- Test 1's self-check of the dead banks covers about 53 code banks
+  instead of 83.
 
 ## The 16K standalone
 
@@ -1228,15 +1273,29 @@ are estimates.
 
 ## State and bits
 
-- Which line is on the screen: Y, as now.
-- "The inputs were seen up": Y bit 7 inside a line or page bank. Not kept
-  between lines; the fresh-press rule does not need it to be.
-- "A key stopped the word": PBCTL bit 1, set by the player and used at
-  once, as now.
-- "In the lines, not the RAM screen": PACTL bit 1, as now.
-- **A dead PIA must not trap the loop:** every place that tests one of
-  these two bits must still move on if the bit reads wrong. The
-  simulator's dead-PIA fault proves the round still goes round.
+No flow state in a chip under test. What today's build keeps in the PIA,
+and where it goes:
+
+| State | Today | Tree build |
+|---|---|---|
+| which line is on the screen | Y | Y, as now |
+| "the inputs were seen up" | PACTL bit 1 while words play; Y bit 7 on the RAM screen | Y bit 7, inside one line or page only. A phrase never starts with an input held, so a press that stops a word is fresh by itself |
+| "a key stopped the word" | PBCTL bit 1, set by the player | the player hands back node 1, as it already does. The bit goes |
+| "in the lines, not the RAM screen" | PACTL bit 1 | gone: every phrase, the RAM screen's too, goes through the one speech bank |
+| the phrase's node page (which 256 nodes) | PACTL bit 4 and PBCTL bit 4 | **the overflow and decimal flags**, set before the first word. The word player must not touch them: it uses no `bit`, `adc`, `sbc`, `clv`, `sed` or `cld`, and the static check proves it |
+| the line to show again for the 3 s hold | the node page and the turn's end node | **worked out again:** the turn's bank is entered a second time, marked "hold" in Y; it reads, shows the line 3 s, and does not speak |
+| the RAM results | DDRA, DDRB, the two bit 0s, S | the same. They are data. Nothing jumps on them unless the PIA check has just passed |
+
+- PACTL and PBCTL are only ever written with bits 5, 4 and 3 set (the
+  cassette motor off, the SIO command line idle). Bit 4 is never cleared
+  again, so the hold no longer rests on it.
+- **With no PIA at all** (`--nopia`, the bus varying): every line still
+  shows and is spoken, because nothing about the words is in the PIA any
+  more. The RAM rows cannot be trusted and the PIA line says `BAD`;
+  nothing goes on; the finding is I1.
+- A PIA whose bit 4 is stuck at 0 strobes its CA2 line (the cassette
+  motor) when port A is read. Software cannot stop that. It is not a
+  fault of the loop; I1's guide section mentions the click.
 
 ## Later turns (not in this design's build)
 
@@ -1365,75 +1424,223 @@ ledger.
 Then Mike, on hardware. His 800 as it stands is the first real test of
 R4.
 
-## Phasing
+## Held items from earlier reviews
 
-### Phase 1: now
+**Absorbed by the tree build** (each has a check in its phase):
 
-1. The CRC-16 generator shared with the ROM map; `mkromid.py`'s tables
-   and the distinctness checks.
-2. The chains, proved against the tables on every listed ROM, and the
-   static check over them.
-3. The loop for every case: the round, the going-on rules, the RAM test
-   every round, no RAM-based stage.
-4. The machine test, both forms.
-5. The ROM lines for both machines, with the states worked through.
-6. The tree's machinery: `tree.txt`, `mktree.py`, the pages, the walk,
-   the phrases with "R T F M".
-7. The user guide's chapter: N0 and every section.
-8. The other docs: DEVELOPMENT.md; this document's "As built".
+| Held item | Where it is settled |
+|---|---|
+| A stuck SELECT or stick-down sends the no-RAM loop to the tune every turn (`turn.asm` `rd_s`) | "Going on": SELECT is a fresh press. Phase 1 |
+| No PIA with good RAM: `sd_ff` reads PBCTL/PACTL bit 1 set on a floating bus and hands over | "Going on": the PIA must pass before anything goes on; the two bits go. Phase 1 |
+| The no-PIA paths rest on the bus reading a fixed $D3 | the constraint, and `--nopia` with a varying bus in every phase's checks |
+| A PIA with bit 4 stuck at 0 strobes CA2 on the port A read | "State and bits": bit 4 is never cleared again; the rest cannot be helped in software. Phase 1 |
+| Dead bytes: the `romcrc8` table in the 8 Mbit show bank | removed with the old ROM phase. Phase 3 |
+| Dead bytes: the `NEEDRAM` line in the standalone | removed when the standalone is rebuilt. Phase 5 |
+| The standalone's keys row says `ANY KEY=GO ON` though no key goes on | the 16K's keys row. Phase 5 |
 
-### Phase 2: the 16K standalone
+**Out of scope here** (they stay on the ledger for the final review):
 
-1. Measure today's standalone and each new piece.
-2. The looped reader and its CRC-8 tables.
-3. The lines as three rows; the findings' pages.
-4. The same simulator checks as the 8 Mbit, less speech and going on.
+- `boot.asm`'s extended-RAM probe reading "extended" when $4000 does not
+  hold a byte; the tapes' `gameread`/`basread` writing over `PBSAVE`.
+- Test 1's XEGS game check: the eight looks are not a steadiness test;
+  the results page's corner with an unknown OS.
+- The suites' timing-tight checks (`rid-held-*`, `rid-select`): the tree
+  build re-measures every window it moves, and replaces these checks
+  with its own.
+- The user guide's small wording items from the ROM identification's
+  review; the release's README and CHANGELOG entries.
+- The RAM chip map.
 
-### Phase 3: after Mike has run phases 1 and 2 on hardware
+## Implementation phases
 
-1. `LIKELY IN AN OS SOCKET`: certain or not, from a reading of a fight.
-2. The sockets' and chips' names as the user sees them, in the pages and
-   sections.
-3. The self-test ROM as an XL/XE line.
-4. A0-A10 tables for the XL/XE OS chip.
-5. The inputs turn; the life sign.
+A plan can be written straight from this. Every phase ends with a build
+that is deployed to `_diag` **before** it is called done, because Mike
+tests each one on his 800 and 800XL. Every check is in the suites' style
+(`tools/deadtest.py`: an image, the simulator's options, what must be on
+the screen or heard and when), is shown RED on the build before the
+phase, and all suites run at once (`tools/allsuites.py`). The static
+check covers every new bank in every phase. The docs change in the same
+phase as the behaviour.
+
+### Phase 1: the loop for every case (today's lines)
+
+**Goal.** The flow, with nothing new read: every machine goes round the
+RAM screen, today's ROM lines and the four chip lines; a good machine
+loops until a fresh press; no flow state in the PIA. Mike can test it on
+his 800 the same day: RAM boards in, it must loop and speak, and a key
+must go on to the tests.
+
+| | |
+|---|---|
+| Files | `src/deadtest/show.asm`, `stageb.asm`, `main.asm`, `framemac.asm`, `romid/turn.asm`, `romid/rspeak.asm`, `romid/common.asm`, `speak.asm` (and the packed word player), `tools/build.py`, `tools/deadtest.py`, `tools/sim.py` (the varying bus with `--nopia`), `docs/USER-GUIDE.md`, `docs/DEVELOPMENT.md` |
+| Depends on | the word packing and the 6 s pass being in |
+| Not run any more | the RAM-based second stage (`stagea.asm`, `ramcode.asm`, `chips.asm` stay in the tree until phase 3 removes their banks) |
+
+Checks:
+
+| Check | Proves |
+|---|---|
+| good RAM, good ROM, no key, 150 s | the round comes round at least twice; never hands over |
+| good RAM: a key, START, fire, each pressed in the RAM screen, in a line, during a word, in the hold | hands over each time |
+| good RAM: each of those held from power-on | never hands over; every line still shows |
+| SELECT held from power-on; stick down held | every line still shows (RED today) |
+| no RAM: every press | never hands over |
+| bank 1 good, bank 2 bad | loops, and a key goes on |
+| `--nopia` with good RAM, the bus varying | never hands over (RED today); every line shows and is spoken; `PIA BAD` |
+| `--nopia` with no RAM, the bus varying | the same, and no XL/XE line on a 400/800 |
+| a pass | the RAM screen at least 6 s; each line 3 s after its words |
+| PACTL and PBCTL, every write in the run | bits 5, 4 and 3 set |
+| S, DDRA, DDRB and the two bit 0s at the end of every line | as the RAM test left them |
+| the word player's code | no instruction that changes the overflow or decimal flag |
+
+Deploys: `diag-cart-8mbit` (`.bin` and `.car`).
+
+### Phase 2: the CRC-8 double read
+
+**Goal.** Every 2K chunk a chip belongs in is read twice, on today's
+lines: a region that is not steady says `UNSTABLE` and never `PASS`.
+Mike can test it with a chip out: its line says `UNSTABLE`.
+
+| | |
+|---|---|
+| Files | new `src/deadtest/romid/steady.asm`, `romid/logic.asm`, `romid/turn.asm`, `src/deadtest/romtext.txt` (through `tools/mkromid.py`), `tools/build.py`, `tools/deadtest.py`, the docs |
+| Depends on | phase 1 |
+
+Checks:
+
+| Check | Proves |
+|---|---|
+| every listed ROM | still `PASS` or its name; the round's time, measured |
+| `--emptyread noise` on each socket | `UNSTABLE` |
+| `--romflaky` on one bit in each of the 8 pages of each chunk, in turn | `UNSTABLE`, never `PASS` |
+| the second read left out (a broken build) | the two above fail |
+| the dark time of each line | measured, and in the user guide |
+
+Deploys: `diag-cart-8mbit`.
+
+### Phase 3: CRC-16 chains and the new ROM lines
+
+**Goal.** The 2K chunks named by CRC-16; the 400/800's three chip lines
+with the board rules; the XL/XE's four rows; the old CRC-8 chains and the
+second stage's banks gone. Mike can test it on his 800 as it stands and,
+when the chips are that way round again for his own reasons, on the math
+chip in an OS socket.
+
+Step one is on paper and in Python, before any assembly: **a model of
+the state rules** (`tools/treemodel.py`): every placement of the three
+chips, every unsteady pattern and every listed ROM, run through the
+askers, the start values and the tables; it must give each line and
+finding of this document, and it reports the most flag values any chunk
+end needs. If it needs more than 8, the fallback (a second set of
+chains) is taken then, not later.
+
+| | |
+|---|---|
+| Files | `tools/mkromid.py` (the CRC-16 tables; `crc16` shared with `tools/build.py`), `tools/mkrread.py` (the chain generator, 11 bytes a ROM byte, chunks at bank starts), new `tools/treemodel.py`, `src/deadtest/romid/logic.asm` (the chunk ends), `romid/turn.asm`, `romid/common.asm`, `romtext.txt`, `src/common/roms.txt` (read only), `tools/build.py` (the bank list; `stagea.asm`, `ramcode.asm`, `chips.asm`, `romcrc8.asm` leave the 8 Mbit), `tools/deadtest.py`, the docs |
+| Depends on | phase 2 |
+
+Checks: those under "Testing" for the lines: every listed ROM; every
+other dump never `PASS`; the 14 placements that can start, under every
+empty model and both fight models; the 20 that cannot; EPROM-style
+swaps; each made-up XL/XE fault; an unlisted dump in a socket; the
+machine test with a chip's data at $C000; `mkromid.py --check`'s
+distinctness rows; the model's lines against the built cartridge's for
+every case; the decimal flag clear at every exit.
+
+Deploys: `diag-cart-8mbit`.
+
+### Phase 4: the tree
+
+**Goal.** The walk, the findings' pages ending `RTFM` and the code, the
+sockets screen, the spoken keywords and "R T F M", the pass page, and
+the user guide's chapter with its sources list.
+
+| | |
+|---|---|
+| Files | new `src/deadtest/tree.txt`, new `tools/mktree.py`, new `src/deadtest/romid/walk.asm` and `page.asm`, `romid/rspeak.asm`, `src/deadtest/words/words.txt` (18 new words), `tools/mkwords.py`, `tools/build.py`, `tools/deadtest.py`, `docs/USER-GUIDE.md` (the chapter "What the dead test found", N0, 27 sections, the sources list), `docs/DEVELOPMENT.md` |
+| Depends on | phase 3; `docs/design/atari-rom-sockets.md` |
+
+Checks: each finding reached by its fault and by no other (the table
+under "The findings"); its page's lines, ending `RTFM` and its code; its
+keywords heard, then "R T F M"; the sockets screen after a ROM finding
+and not after another; the combinations (all four chips, one bit in
+every bank, no RAM board, the PIA); the pass page 6 s, "dead test pass,
+press a key"; `mktree.py`'s own stops (a finding with no section, a
+section out of level order, a banned word, a citation not in the sources
+list), each shown stopping the build.
+
+Deploys: `diag-cart-8mbit`.
+
+### Phase 5: the 16K standalone
+
+**Goal.** The same round and findings on a standard 16K cartridge, on
+screen, no speech, with the looped CRC-8 reader and the full 2K double
+read.
+
+| | |
+|---|---|
+| Files | `src/deadtest/main.asm` and `show.asm` (the `STANDALONE` build, now 16K), new `src/deadtest/romid/loopread.asm`, `tools/mkromid.py` (its CRC-8 tables), `tools/mktree.py` (its pages), `tools/mkcar.py` (a 16K `.car` and `.rom`), `tools/sim.py` (a 16K cartridge at $8000-$BFFF), `tools/build.py`, `tools/deadtest.py`, the docs |
+| Depends on | phase 4 |
+
+Checks: the 8 Mbit's line and finding checks, on the 16K image, less
+speech and going on; bank 3's row says `CARTRIDGE HERE`; no key goes on;
+the image is 16,384 bytes with its room measured and printed by the
+build; if the double read had to drop to one page, the build says so in
+its output and the guide says so.
+
+Deploys: `diag-deadtest` (`.car` and `.rom`).
+
+### Phase 6: later turns
+
+Each is its own small phase, after Mike has run the others on hardware:
+the XL/XE self-test ROM as a fifth row; the A0-A10 tables; the inputs
+turn; the life sign; two-voice words if the banks allow.
 
 ## Calls I made (Mike to check)
 
 1. The RAM test runs again every round.
-2. State across a chunk rides in the CRC and in the carry, overflow and
-   decimal flags; one set of chains.
-3. The stability check's polynomial is $07. It runs before the chains,
-   and its answer picks where the chains start; between chunks an answer
-   waits in the overflow or decimal flag.
-4. On a 400/800, $C000 and $C800 are checked only when the `OS $E000`
-   line needs them.
-5. The machine is told again at a chunk's end from a few bytes of
-   $F000-$F7FF, and for a ROM in no list the same bytes decide at the
-   round's start.
-6. The XL/XE's lines are today's four; the self-test area joins later.
-7. A ROM line's `PASS` is as now; `OK HERE` is new for a good part of a
+2. The state rules: steady first, a miss ends the reading, the CRC
+   carries what was found, the flags carry who is asking; a model proves
+   it before assembly; a second set of chains is the fallback.
+3. The stability check's polynomial is $07.
+4. On a 400/800, $C000 and $C800 are double-read only when the `OS
+   $E000` line needs them.
+5. An XL/XE's four lines come from one reading and show as four rows of
+   one screen.
+6. A ROM line's `PASS` is as now; `OK HERE` is new for a good part of a
    bad XL/XE chip.
-8. `NOT THERE` becomes `UNSTABLE` (not steady) or `UNKNOWN CHIP HERE`
+7. `NOT THERE` becomes `UNSTABLE` (not steady) or `UNKNOWN CHIP HERE`
    (steady, unlisted).
-9. No "two chips at once" entries in the tables.
-10. One walk a round; one finding, the first in dependency order; "R T F
-    M" once a round.
-11. The spine's order, with the cartridge's own check first.
-12. A finding's page is the finding and `RTFM` with the code; no steps,
-    no stepping; dark blue, the pass page green. The sockets screen
-    follows a ROM finding.
-13. The finding codes, the tree's source format and its build checks.
-14. The 16K: one CRC-8 a chunk with chips recognised whole; lines as
-    three rows; no key goes on; the stability check on one page a chunk.
-15. The life sign is optional.
+8. No "two chips at once" entries in the tables.
+9. One walk a round; one finding, the first in dependency order; "R T F
+   M" once a round.
+10. The spine's order, with the cartridge's own check first.
+11. A finding's page is the finding and `RTFM` with the code; no steps,
+    no stepping; dark blue, the pass page green.
+12. The finding codes, the tree's source format and its build checks.
+13. No flow state in the PIA: the node page in two CPU flags, the hold's
+    line worked out again, the key bits gone.
+14. A press goes on only if the PIA check passes at that moment.
+15. SELECT and stick-down count only as fresh presses.
+16. The 16K: one CRC-8 a chunk with chips recognised whole; lines as
+    three rows; no key goes on.
+17. The life sign is optional.
 
 ## Questions for Mike
 
-Nothing blocks the plan. One point to confirm:
+1. **Two-voice words do not fit beside the CRC-16 chains.** 50 words in
+   two voices are about 80 banks; with the chains the cartridge would
+   need about 138 of its 128. One voice (about 40 banks) fits with about
+   30 to spare. Is one voice acceptable for the tree build, with two
+   voices only if the chains come to 3 banks a chunk and room is left?
 
-1. **The 16K's stability check is one page read twice in each chunk, not
-   the whole 2K.** The full check is 5.6K of code and the 16K is already
-   nearly 4K over. The 8 Mbit does the whole 2K. Say if the 16K should
-   give up something else to get the full check (the plan will also try
-   to get it for nothing from the 16K's own reader).
+2. **With a dead PIA, should a key still go on to the tests?** The RAM
+   results are kept in the PIA, so with it dead the dead test cannot
+   know the RAM is good. I designed: nothing goes on, and the finding
+   says the PIA. The other way: go on anyway when the PIA is the only
+   fault, at the user's risk.
+
+3. **An XL/XE's four ROM lines on one screen, four rows at once, spoken
+   one after another.** It is one chip, and one reading. The other way
+   is four turns as now, each reading again (about 6 s more a round, and
+   it needs the second set of chains). Is one screen acceptable?
