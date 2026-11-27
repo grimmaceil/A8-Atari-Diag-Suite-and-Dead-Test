@@ -98,6 +98,61 @@ def _never(pattern, t1, screens, events, out):
     return [f'by {t1} s: seen {hit!r}'] if hit else []
 
 
+def counter(n, t1):
+    """('fn', ...): test 1's bank counter (t_rom.asm's sk_show) in the looks
+    up to t1 s: every count OF n, never falling, several different ones (3
+    of 8 banks; 30 of more: a look every 0.5 s, a bank every 0.23 s), the
+    highest n - 2 or more (the last look before the end is within 0.5 s of
+    it: at most two banks to go), and none once the SELF-CHECK line is up,
+    which it is by t1."""
+    return ('fn', t1, functools.partial(_counter, n, t1))
+
+
+def _counter(n, t1, screens, events, out):
+    got, miss, done = [], [], False
+    for t, sc in sorted(screens.items()):
+        if t > t1:
+            break
+        m = re.search(r'CHECKING CARTRIDGE: BANK (\d+) OF (\d+)', sc)
+        done = done or 'self-check' in sc.lower()
+        if m and done:
+            miss.append(f'{t} s: the counter with the SELF-CHECK line up')
+        elif m:
+            if int(m.group(2)) != n:
+                miss.append(f'{t} s: {m.group(0)!r}, not OF {n}')
+            got.append(int(m.group(1)))
+    need = 3 if n <= 8 else 30
+    if not done:
+        miss.append(f'by {t1} s: no SELF-CHECK line')
+    if got != sorted(got):
+        miss.append(f'the counts fall: {got}')
+    if len(set(got)) < need:
+        miss.append(f'by {t1} s: {len(set(got))} different counts ({got}), not {need} or more')
+    elif max(got) < n - 2 or max(got) > n:
+        miss.append(f'the highest count {max(got)}, not {n - 2} to {n}')
+    return miss
+
+
+# self-xl: its lines' look (the last reader ends at 73.39 s), and the lowest
+# S it allows while test 1's readers are in page 1 ($0100-$018F; the build
+# stops them at $01C0): 9 bytes down from $FF
+SELFXL = 74
+S_LOW = 0xF6
+
+
+def stack_low(t1):
+    """('fn', ...): the simulator's line for test 1's readers in page 1 is
+    there, its lowest S S_LOW or above."""
+    return ('fn', t1, _stack_low)
+
+
+def _stack_low(screens, events, out):
+    m = re.search(r'^test 1: the readers ran in page 1, the lowest S \$(..)$', out, re.M)
+    if not m:
+        return ["no line for test 1's readers in page 1"]
+    return [] if int(m.group(1), 16) >= S_LOW else [f'the lowest S ${m.group(1)}, below ${S_LOW:02X}']
+
+
 # no OS line says PASS (a machine taken for the other kind must not)
 NOPASS = never(r'OS \$.... .*PASS')
 
@@ -685,28 +740,31 @@ CHECKS = {
     # the dead test's program banks too, the ROM phase's included: 86 banks
     # on the 8 Mbit (0-2, 5-87), 8 on the 128K (0-2, 5-9). The cartridge
     # takes the CRC32 from a table in low RAM (t_rom.asm's crctab): 0.23 s a
-    # bank, 44.99 s to 65.01 s on the 8 Mbit and its line at the 65.5 s
-    # look (a bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its
-    # line by 186.0 s); 43.62 s to 45.48 s on the 128K, its line at the
-    # 45.5 s look (it was 45.36 s to 58.31 s).
+    # bank, 44.99 s to 65.01 s on the 8 Mbit, its line there at the 65.1 s
+    # look of a run with ten looks a second: the 65.5 s look, 0.4 s on (a
+    # bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line by
+    # 186.0 s); 43.62 s to 45.48 s on the 128K, its line at 45.49 s: the
+    # 46.0 s look, 0.5 s on (it was 45.36 s to 58.31 s).
     'self-ok': ('diag-cart-8mbit.car', [], [(65.5, 'DIAG CART  SELF-CHECK OK')]),
-    'self-ok-128k': ('diag-cart.car', [], [(45.5, 'DIAG CART  SELF-CHECK OK')]),
+    'self-ok-128k': ('diag-cart.car', [], [(46, 'DIAG CART  SELF-CHECK OK')]),
     # a byte changed in bank 9 (stage A), and in bank 87, the ROM phase's
     # last (the first one checked after the suite's own)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
                   [(65.5, 'DIAG CART  self-check#failed')]),
     'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '87:A000=00'],
                       [(65.5, 'DIAG CART  self-check#failed')]),
-    # the bank counter on row 5 while it runs, from the first bank to the
-    # last, and gone when the ROM lines come (the 128K: bank 2 at the 44 s
-    # look; bank 1 is 43.62 s to 43.85 s, between two looks)
-    'self-count': ('diag-cart-8mbit.car', [],
-                   [(44.5, 45.5, 'CHECKING CARTRIDGE: BANK 1 OF 86'),
-                    (64.5, 65, 'CHECKING CARTRIDGE: BANK 86 OF 86'),
-                    (65, 68, '!CHECKING CARTRIDGE')]),
-    'self-count-128k': ('diag-cart.car', [],
-                        [(43.5, 44, 'CHECKING CARTRIDGE: BANK 2 OF 8'),
-                         (45, 48, '!CHECKING CARTRIDGE')]),
+    # the bank counter on row 5 while it runs (counter(): whichever looks
+    # catch it, so a frame's change before test 1 changes nothing here)
+    'self-count': ('diag-cart-8mbit.car', [], [counter(86, 68)]),
+    'self-count-128k': ('diag-cart.car', [], [counter(8, 48)]),
+    # the cartridge's test 1 on an XL/XE with its BASIC, read with the
+    # cartridge off: the same names and CRC32s as from a tape (rom-builtin),
+    # the lines at the SELFXL s look; and the stack while the readers are in
+    # the bottom of its page (S_LOW)
+    'self-xl': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC'],
+                [(SELFXL, 'OS XL/XE   REV 2             $1F9CD270'),
+                 (SELFXL, 'BASIC      REV A             $4BEC4DE2'),
+                 (SELFXL, 'DIAG CART  SELF-CHECK OK'), stack_low(SELFXL)]),
 
     # the simulator's ROM faults, and checks naming their own OS ROM (v0.15's
     # ROM check is the oracle)

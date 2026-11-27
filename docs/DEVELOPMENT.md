@@ -689,20 +689,23 @@ and BASIC reads too. The CRC32s are the same ones.
   a bad RAM test further up can't spoil it; it is the block test 7 has
   its players and display list in, nothing keeps anything there from one
   test to the next (`undercart`, `ldmem` and the hello's player copy
-  themselves to $0600 each time they run), and none of it is the OS's
-  own (its variables are in pages 0, 2 and 3). `CRCT0` is the page at
+  themselves to $0600 each time they run), and it is nothing the
+  cartridge uses of the OS's ($0400-$047F is the tail of its cassette
+  buffer; its variables are in pages 0, 2 and 3). `CRCT0` is the page at
   $0700 so that $07FE/$07FF never read $5A, $A5, the mark for "back from
   the long test".
 - **The readers** (`bw_src`, `bk_src` and a copy of `crcpg`, 144 bytes)
   go to `BWAT` = $0100, the bottom of the stack page, since the table
-  has $0600: the stack starts at $01FF and is a few calls deep, and the
+  has $0600: the stack starts at $01FF and, with interrupts off, is at
+  most 7 bytes deep while a reader runs and 9 in the counter (the
+  simulator prints the lowest S, and `self-xl` checks it), and the
   build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
   m` before each bank is read (m = `CODEBK` + `DEADCODE`), and `t_rom`
   clears the row for the ROM lines. Without a picture, nothing.
 
-The simulator's `low RAM preserved` line leaves $0400-$07FF out for a
-cartridge.
+The simulator's `low RAM preserved` line leaves $0400-$07FF out once the
+cartridge's test 1 has run (its readers ran in page 1).
 
 The ROM names come from the ROM list (below): published CRC32s (section
 10 of the [design document](design/Atari-diag-cassette-scope.md) has the

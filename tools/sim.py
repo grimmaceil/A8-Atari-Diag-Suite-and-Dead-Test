@@ -1343,6 +1343,7 @@ def main():
     entered = set()
     insert_at = to_line(a.insert[0]) if a.insert else None
     frame = 0
+    p1_s = p1_cur = None                   # the lowest S while test 1's readers were in page 1
     auto = Auto(hw, [d for d in a.deny.split(',') if d], a.skip, a.menuwalk,
                 [0x32 if c == '0' else 0x35 if c == '8' else 0x30 if c == '9' else WALK[int(c) - 1]
                  for c in a.walk] if a.walk else None,
@@ -1382,6 +1383,15 @@ def main():
             print(f'stage 2 entered at {hw.line / LINES_PER_MS / 1000:.1f} s')
         mpu.step()
         steps += 1
+        if car is not None:
+            # The cartridge's test 1 runs its bank readers in the bottom of
+            # the stack page (t_rom.asm's BWAT): the lowest S from the first
+            # instruction run there to the last (the counter's lines between
+            # the banks included).
+            if 0x100 <= mpu.pc < 0x200:
+                p1_s = p1_cur = min(mpu.sp, p1_cur if p1_cur is not None else 0xFF)
+            elif p1_cur is not None and mpu.sp < p1_cur:
+                p1_cur = mpu.sp
         if shots and hw.line >= shots[0][0]:
             hw.render(shots.pop(0)[1], palette, font)
         if when and hw.line >= next_look:
@@ -1477,9 +1487,11 @@ def main():
           0x2C5, 0x2C6, 0x2C8, 0x2F3, 0x2F4, 0x4D, 0x222, 0x223} | set(range(0x500, 0x700))
     if xex is not None:                  # the loader's RUNAD/INITAD; the mover's COLDST
         sio |= {0x2E0, 0x2E1, 0x2E2, 0x2E3, 0x244}
-    if car is not None:                  # the cartridge's COLDST, GINTLK, message line, trampoline;
-        sio |= {0x244, 0x3FA} | set(range(0x600, 0x700))   # test 1's CRC32 table, $0400-$07FF
-        sio |= set(range(0x400, 0x800))                    # (t_rom.asm's crctab)
+    if car is not None:                  # the cartridge's COLDST, GINTLK, message line, trampoline
+        sio |= {0x244, 0x3FA} | set(range(0x600, 0x700))
+    if p1_s is not None:                 # its test 1 ran (its readers did): the CRC32 table,
+        sio |= set(range(0x400, 0x800))  # $0400-$07FF (t_rom.asm's crctab)
+        print(f'test 1: the readers ran in page 1, the lowest S ${p1_s:02X}')
     keep = [i for i in range(0x800) if not (0x80 <= i < 0x100 or 0x100 <= i < 0x200
                                             or i in sio)]
     changed = [i for i in keep if hw.ram[i] != lowram_before[i]]

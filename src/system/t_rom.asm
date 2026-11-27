@@ -39,8 +39,10 @@ BWAT	= $0100			; the cartridge: its BASIC and bank readers, in
 BWHAVE	= $8B			; low RAM; nonzero: BASIC was there / a bank failed
 				; (the bottom of the stack page, which is the
 				; program's own once low RAM has passed: the
-				; stack starts at $01FF and is a few calls deep,
-				; and the readers end below BWTOP)
+				; stack starts at $01FF and, with interrupts
+				; off, is at most 7 bytes deep while a reader
+				; runs and 9 in the counter (deadtest.py's
+				; self-xl checks it); the readers end below BWTOP)
 BWTOP	= $01C0
 	.ifdef ROM
 ; The cartridge's CRC32 table: entry n's four bytes, low byte first, at
@@ -48,8 +50,9 @@ BWTOP	= $01C0
 ; tested before anything ran, and the 1K test 7 has its players and its
 ; display list in (t_gtia.asm, t_gtia2.asm); nothing keeps anything there
 ; from one test to the next (undercart, ldmem and the hello's player copy
-; themselves to $0600 each time they run), and none of it is the OS's own
-; (its variables are pages 0, 2 and 3). CRCT0 is the one at $0700, so
+; themselves to $0600 each time they run), and it is nothing the cartridge
+; uses of the OS's ($0400-$047F is the tail of its cassette buffer; its
+; variables are pages 0, 2 and 3). CRCT0 is the one at $0700, so
 ; $07FE/$07FF never read $5A, $A5 (tape1/main.asm: back from the long test).
 CRCT3	= $0400
 CRCT2	= $0500
@@ -160,8 +163,9 @@ or_xl	jsr crcnew		; XL/XE: the whole 16K image
 				; tapes' screens are all below $5000.)
 ; While the self-test ROM is in, the RAM at $5000-$57FF is out of reach: on
 ; the 32k+ tape that can be the work page (BSS) as well as the screen. So
-; this stretch uses only the stack and zero page (crcpg does too), and the
-; code itself must be outside the window (checked below).
+; this stretch uses only the stack and zero page (the tapes' crcpg does
+; too; the cartridge's has its table at $0400), and the code itself must
+; be outside the window (checked below).
 	lda PORTB		; the self-test ROM in, for $D000-$D7FF
 	pha
 	and #$7F
