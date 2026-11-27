@@ -23,7 +23,7 @@ and goes on by itself, so a machine left alone runs on to the ROM test.
 All of them show the same tests, screens, colours and beeps. **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an
-AtariMax flash cartridge (the 128K one or the 8 Mbit MaxFlash), which you
+8 Mbit MaxFlash flash cartridge (Atarimax), which you
 may have already. The disks and the cassettes are the free ways, and the
 way in when the cartridge port itself is bad: **the boot disk** is the
 most convenient of them; the disk set has one test to a disk, for a
@@ -32,7 +32,7 @@ at all.
 
 | | File | Needs | What it is |
 |---|---|---|---|
-| **Cartridge** | `carts/diag-cart.car` (AtariMax 128K), `carts/diag-cart-1mbit.bin` (the same, raw, for the 1 Mbit MaxFlash), `carts/diag-cart-8mbit.bin` (8 Mbit MaxFlash, a raw 1 MB image) | any Atari (8K); an AtariMax flash cartridge | the best test: a dead test first that needs no RAM at all, then every test on one menu, run from its own ROM: no loading, and it works when the RAM is too sick to load a program into |
+| **Cartridge** | `carts/diag-cart-8mbit.bin` (8 Mbit MaxFlash, a raw 1 MB image) | any Atari (8K); an 8 Mbit MaxFlash cartridge | the best test: a dead test first that needs no RAM at all, then every test on one menu, run from its own ROM: no loading, and it works when the RAM is too sick to load a program into |
 | **Dead test on its own** | `carts/diag-deadtest.car` (standard 8K), `carts/diag-deadtest.rom` (raw 8K, for an EPROM) | any Atari; any 8K cartridge | the dead test alone: the RAM tested with no RAM, its screen and beeps |
 | **Boot disk** | `disks/diag-disk.atr` | any Atari (8K) with a disk drive or an SIO adapter (SIO2PC, SIO2SD, FujiNet) | the most convenient free way: the cartridge's menu from a disk you boot: no DOS; each test loads as you pick it; the long test and the "hello" with 16K |
 | **Disk set** | `disk-set/diag-8k-01-ram.atr` to `diag-8k-06-video.atr`, `diag-8k-memtest.atr` | any Atari (8K) with a disk drive or an SIO adapter | the 8k tapes as disks, the same programs: one test to a disk, no menu, no DOS. With 16K or more the RAM disk tests the rest by itself, the sound disk adds the "hello", and the memtest disk runs `diag-16k-memtest` |
@@ -102,7 +102,7 @@ in that 800 (with its first RAM board out too: the fault, round after
 round) and in a real 800XL. Every format has also
 run on the author's development set-up, the MiSTer's Atari800 core, as a
 400/800 and as an XL/XE (64K, and a 128K 130XE). Not tried yet: a
-physical disk drive, the 128K AtariMax cartridge on a real machine, and
+physical disk drive, and
 the cassettes on a real machine. Reports from other machines are
 welcome.
 

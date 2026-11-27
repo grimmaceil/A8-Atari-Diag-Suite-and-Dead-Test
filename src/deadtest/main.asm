@@ -134,12 +134,8 @@ sb_n	ldx #DEADBK+1		; none: straight to the results
 	.endif
 	.if DTBANK=DEADBK+1
 	icl 'show.asm'
-	.ifdef ROMID		; (no rphase lines, no NEEDRAM: build.py)
-	icl '../../build/dtextrid.asm'
-	.else
-	icl '../../build/dtext.asm'
-	.endif
-	icl 'romcrc8.asm'
+	icl '../../build/dtextrid.asm'	; (text.txt without NEEDRAM: build.py)
+	icl 'romcrc8.asm'	; (v0.15's chip phase's table: no longer read)
 	.ifdef SPEECH
 	icl '../../build/speech.asm'
 	.endif

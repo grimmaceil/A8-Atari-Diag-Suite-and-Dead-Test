@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The dead test's screen lines (src/deadtest/text.txt) as MADS source:
 
-  python tools/mkdtext.py src/deadtest/text.txt build/dtext.asm
+  python tools/mkdtext.py --std src/deadtest/text.txt build/dtextstd.asm
 
 For each line: 40 bytes of screen codes (dta d'...', padded with blanks)
 and a display-list fragment, DT_<NAME>_<VARIANT> (or DT_<NAME> for the
@@ -47,12 +47,13 @@ def asm(entries):
 
 
 def main():
-    """--std: without the no-RAM OS lines (OS*: the standalone has no ROM
-    phase) and the no-RAM keys line (it never goes on)."""
+    """--std (the standalone): without the no-RAM keys line (it never goes
+    on). The cartridge's lines are build.py's rid_texts, from lines() and
+    asm() here."""
     args = [a for a in sys.argv[1:] if a != '--std']
     entries = lines(Path(args[0]).read_text(encoding='utf-8'))
     if '--std' in sys.argv:
-        entries = [e for e in entries if not e[0].startswith('DT_OS') and e[0] != 'DT_KEYS_NORAM']
+        entries = [e for e in entries if e[0] != 'DT_KEYS_NORAM']
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 
 

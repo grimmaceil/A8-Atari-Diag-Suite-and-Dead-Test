@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Build the cartridge: an AtariMax 128K (.car type 41), 16 banks of 8K at
-$A000-$BFFF; or with --raw8m, the same programs on the 8 Mbit MaxFlash
-(128 banks: the code banks built with CART8M, romsum.asm), as the raw 1 MB
-image its flasher writes (Maxflash Cartridge Studio: Cartridge, Program)
-and a .car of type 75 for the simulator. The tests run from ROM
-(src/cart/romsum.asm has the layout):
+"""Build the cartridge: the 8 Mbit MaxFlash, 128 banks of 8K at
+$A000-$BFFF, as the raw 1 MB image its flasher writes (--raw8m; Maxflash
+Cartridge Studio: Cartridge, Program) and a .car of type 75 for the
+simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
 
   the code banks    one program each, assembled at $A000 (build.py):
                     0 the RAM test, 1 and 2 the system tests and the menu
@@ -15,8 +13,8 @@ and a .car of type 75 for the simulator. The tests run from ROM
                     while that bank is switched in (src/cart/hello.asm)
   then              the dead test's banks (--deadbank, from --dead-at:
                     src/deadtest/main.asm), each a whole program at $A000
-  every bank        the same 32-byte tail at $BFE0 (all 128 on the 8 Mbit:
-                    it powers up in bank 0, or bank 127 on older ones): the
+  every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
+                    powers up in bank 0, or bank 127 on older ones): the
                     power-on jump to bank 0, the bank's sum, the bank
                     switch (XBANK), a code bank's CRC32 ($A000-$BEFF, for
                     the ROM test's self-check) and the cartridge header
@@ -31,12 +29,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mkcas import patch_boot   # noqa: E402
 
 BANK = 0x2000
-NBANKS = 16
 TAILAT = 0x1FE0                # $BFE0
 CODEMAX = 0x1F00               # a code bank's code: $A000-$BEFF, which its
 CRCAT = 0x1FF6                 # CRC32 at $BFF6 covers (t_rom.asm's selfchk)
 DATAPG = 0x1F                  # image pages in a data bank ($A000-$BEFF)
-CARTYPE = 41                   # AtariMax 128K
 CARTYPE8M = 75                 # AtariMax 1 MB (the 8 Mbit MaxFlash), new
 NBANKS8M = 128
 TAIL = bytes([0xA2, 0x00,              # $BFE0  ldx #0
@@ -90,8 +86,8 @@ def main():
     ap.add_argument('--data', action='append', default=[], metavar='BIN',
                     help='a data bank, after the memory test')
     ap.add_argument('--data-at', type=int, help='the bank the first --data must land in')
-    ap.add_argument('--raw8m', metavar='BIN', help='the 8 Mbit MaxFlash: 128 banks, this raw '
-                    'image too (the .car is then type 75)')
+    ap.add_argument('--raw8m', metavar='BIN', help="the raw 1 MB image (the .car's 128 banks "
+                    'without its header)')
     ap.add_argument('--deadbank', action='append', default=[], metavar='BIN',
                     help="a dead test bank, assembled at $A000 (in bank order)")
     ap.add_argument('--dead-at', type=int, help='the bank the first --deadbank must land in')
@@ -101,9 +97,9 @@ def main():
     if a.std8k:
         std8k(a.car, a.std8k, a.deadbank[0])
         return
-    if not a.bank or not a.mem:
-        sys.exit('--bank and --mem are needed')
-    nbanks = NBANKS8M if a.raw8m else NBANKS
+    if not a.bank or not a.mem or not a.raw8m:
+        sys.exit('--bank, --mem and --raw8m are needed')
+    nbanks = NBANKS8M
 
     banks = []
     for path in a.bank:
@@ -148,13 +144,10 @@ def main():
         b[0x1FEE:0x1FF0] = struct.pack('<H', sm)
 
     rom = b''.join(bytes(b) for b in banks)
-    head = b'CART' + struct.pack('>II', CARTYPE8M if a.raw8m else CARTYPE,
-                                 sum(rom) & 0xFFFFFFFF) + bytes(4)
+    head = b'CART' + struct.pack('>II', CARTYPE8M, sum(rom) & 0xFFFFFFFF) + bytes(4)
     open(a.car, 'wb').write(head + rom)
-    if a.raw8m:
-        open(a.raw8m, 'wb').write(rom)
-    kind = '8 Mbit MaxFlash (1 MB raw)' if a.raw8m else 'AtariMax 128K'
-    print(f'{a.raw8m or a.car}: {kind}, code banks 0-{membk - 1} ('
+    open(a.raw8m, 'wb').write(rom)
+    print(f'{a.raw8m}: 8 Mbit MaxFlash (1 MB raw), code banks 0-{membk - 1} ('
           + ', '.join(f'{len(Path(p).read_bytes())} bytes' for p in a.bank)
           + f' of {CODEMAX}), memtest {len(img) // 256} pages from bank {membk}'
           + ''.join(f', {Path(p).name} in bank {membk + -(-len(img) // 256 // DATAPG) + i}'

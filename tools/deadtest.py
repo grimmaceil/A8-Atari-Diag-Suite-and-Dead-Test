@@ -11,8 +11,8 @@ rest of the cartridge.
                                       and spk_n's way to the speech bank):
                                       no stack, zero page, indirect or RAM
                                       use
-  python tools/deadtest.py --layout   every bank's tail in the 8 Mbit and 128K images,
-                                      and the 1 Mbit .bin is the .car's 128K
+  python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
+                                      and its .car is the .bin after a header
   python tools/deadtest.py --all-roms [all-<CRC32> ...]
                                       the 8 Mbit's ROM phase over every 10K
                                       and 16K OS ROM in _sysroms, listed
@@ -101,9 +101,8 @@ def _never(pattern, t1, screens, events, out):
 
 def counter(n, t1):
     """('fn', ...): test 1's bank counter (t_rom.asm's sk_show) in the looks
-    up to t1 s: every count OF n, never falling, several different ones (3
-    of 8 banks; 30 of more: a look every 0.5 s, a bank every 0.23 s), the
-    highest n - 2 or more (the last look before the end is within 0.5 s of
+    up to t1 s: every count OF n, never falling, 30 different ones or more
+    (a look every 0.5 s, a bank every 0.23 s), the highest n - 2 or more (the last look before the end is within 0.5 s of
     it: at most two banks to go), and none once the SELF-CHECK line is up,
     which it is by t1."""
     return ('fn', t1, functools.partial(_counter, n, t1))
@@ -122,7 +121,7 @@ def _counter(n, t1, screens, events, out):
             if int(m.group(2)) != n:
                 miss.append(f'{t} s: {m.group(0)!r}, not OF {n}')
             got.append(int(m.group(1)))
-    need = 3 if n <= 8 else 30
+    need = 30
     if not done:
         miss.append(f'by {t1} s: no SELF-CHECK line')
     if got != sorted(got):
@@ -157,7 +156,6 @@ def _stack_low(screens, events, out):
 # the game-* checks: an XEGS by its 32K chip, and their looks
 XEGS = ['--xegs', '--osrom', '@D50260D1']
 GAMET = 74
-GAMET128 = 54.5
 
 
 # no OS line says PASS (a machine taken for the other kind must not)
@@ -184,7 +182,6 @@ CHECKS = {
     # over to the suite (its RAM test's FOUND line), on each cartridge
     'skel-8m': ('diag-cart-8mbit.car', [], [(1, '#dead#test'), (40, FOUND48)]),
     'skel-old8m': ('scratch/old42.car', [], [(1, '#dead#test'), (40, FOUND48)]),
-    'skel-128k': ('diag-cart.car', [], [(1, '#dead#test'), (40, FOUND48)]),
     # the standalone 8K: no suite to hand over to
     'skel-std': ('diag-deadtest.car', ['--ram', '0'], [(1, '#dead#test'), (20, '!FOUND:')]),
 
@@ -276,8 +273,7 @@ CHECKS = {
 
     # stage A and the OS ROM chips. With a good page (anywhere): each chip's
     # CRC32 named as test 1 names it (label, name at column 11, $CRC at 29);
-    # with none, on the 128K: each chip in turn, by its CRC-8, in the fault
-    # round's pause (the 8 Mbit has the ROM phase instead: rid-*)
+    # with none, the ROM phase (rid-*, rid8-*, ridx-*)
     'a-800': ('diag-cart-8mbit.car', [],
               [(4, 'OS $D800   REV A/B, ANY      $6A5D766E'),
                (4, 'OS $E000   REV B NTSC'), (4, 'OS $F000   REV B NTSC')]),
@@ -293,30 +289,19 @@ CHECKS = {
                   (4, 'DEAD TEST -- FAULT')]),
     'a-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000'],
                 [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (4, 'OS $E000   REV B NTSC')]),
-    'a-noram-nochip': ('diag-cart.car', ['--ram', '0', '--nochip', 'D800'],
-                       [(14, 'OS $D800   NOT THERE'), (14, 'OS $E000   OK')]),
-    # the 128K keeps v0.15's chip phase (romcrc8.asm: Atari production
-    # chips only, from src/common/roms.txt): a replacement is UNKNOWN
-    'a-noram-128k': ('diag-cart.car', ['--ram', '0'],
-                     [(14, 'OS $D800   OK'), (14, 'OS $E000   OK'), (14, 'OS $F000   OK')]),
-    'a-noram-128k-repl': ('diag-cart.car', ['--ram', '0', '--osrom', '@6B787243'],
-                          [(14, 'OS $E000   UNKNOWN')]),
     # an 800 with RAM at $C000 (a 64K upgrade) is no XL/XE: the RAM takes a
     # write, ROM doesn't
     'a-ramc000': ('diag-cart-8mbit.car', ['--ramc000'],
                   [(4, 'OS $E000   REV B NTSC'), (4, 'DEAD TEST -- PASS')]),
-    'a-noram-ramc000': ('diag-cart.car', ['--ram', '0', '--ramc000'],
-                        [(14, 'OS $D800   OK'), (14, 'OS $F000   OK')]),
     'a-xl': ('diag-cart-8mbit.car', ['--xl'],
              [(4, 'OS XL/XE   REV 2')]),
 
     # the other chips, with a good page (row 12), and the live input row
-    # (row 13) while a fault waits; with no RAM, the 128K's row 12 says they
-    # need it, the 8 Mbit's is blank (the ROM phase gives each its own turn)
+    # (row 13) while a fault waits; with no RAM, row 12 is blank (the ROM
+    # phase gives each its own turn)
     'c-800': ('diag-cart-8mbit.car', [], [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK')]),
     'c-pal': ('diag-cart-8mbit.car', ['--pal'], [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK')]),
     'c-noram': ('diag-cart-8mbit.car', ['--ram', '0'], [(45, '!OTHER CHIPS NEED RAM')]),
-    'c-noram-128k': ('diag-cart.car', ['--ram', '0'], [(4, 'OTHER CHIPS NEED RAM')]),
     # ANTIC bad (VCOUNT's top wrong): GTIA can't be judged without it ('--'),
     # not called bad
     'c-antic': ('diag-cart-8mbit.car', ['--vcounttop', '128'],
@@ -466,9 +451,7 @@ CHECKS = {
     # CRC-8s; a replacement NOT ATARI; a chip of the other socket SWAP; an
     # Atari chip whose other socket holds another set's WRONG SET; a damaged
     # one UNKNOWN; a pulled one NOT THERE; a bit that never changes BAD BIT n;
-    # one that reads differently twice UNSTABLE. (rid8-nochip, -ramc000,
-    # -stuck and -blank are the 8 Mbit's no-RAM OS-chip checks, as the 128K's
-    # a-noram-nochip, a-noram-ramc000, sim-romstuck and sim-romfill.)
+    # one that reads differently twice UNSTABLE.
     # (a 400/800 by the machine test: never an XL/XE turn, so never an OS
     # $C000 line)
     'rid8-bntsc': ('diag-cart-8mbit.car', ['--ram', '0'],
@@ -508,8 +491,18 @@ CHECKS = {
     'rid8-nochip': ('diag-cart-8mbit.car', ['--ram', '0', '--nochip', 'E000'],
                     [(10, 45, line('OS $E000', 'NOT THERE')),
                      said(line('OS $E000', 'NOT THERE'), ['e', 'not_there'])]),
+    # the math chip pulled: its own line, and the $E000 chip still named
+    # (the first round: OD8's hold 10.4-13.3 s, OE0's line 13.6-18.9 s)
+    'rid8-nochip-d8': ('diag-cart-8mbit.car', ['--ram', '0', '--nochip', 'D800'],
+                       [(10, 45, line('OS $D800', 'NOT THERE')),
+                        (10, 45, line('OS $E000', 'REV B NTSC', 'PASS'))]),
+    # an 800 with RAM at $C000 and none below: still a 400/800, all three
+    # chips named (OD8's hold 9.9-12.9 s, OE0 13.2-18.5 s, OF0 18.8-24.1 s)
     'rid8-ramc000': ('diag-cart-8mbit.car', ['--ram', '0', '--ramc000'],
-                     [(10, 45, line('OS $E000', 'REV B NTSC', 'PASS'))]),
+                     [(10, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                      (10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
+                      (10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                      (45, '!OS $C000')]),
     'rid8-wset': ('diag-cart-8mbit.car', ['--ram', '0', '--romchip', 'E000=@C1B3BB02'],
                   [(10, 45, line('OS $E000', 'REV A NTSC', 'WRONG SET')),
                    (10, 45, line('OS $F000', 'REV B NTSC', 'WRONG SET')),
@@ -738,25 +731,20 @@ CHECKS = {
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only
     # mode; the middle level, AUDC1 = $18, comes back again and again while
-    # one plays. After the first round of beeps (~8 s); the 128K has none.
+    # one plays. After the first round of beeps (~8 s).
     'speak-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
                    [('ev', 7, 14, 0xD201, 0x18, 'min', 200)]),
-    'speak-128k': ('diag-cart.car', ['--stuck', '2:5:0'],
-                   [('ev', 2, 14, 0xD201, 0x18, 'max', 0)]),
     'speak-pass': ('diag-cart-8mbit.car', [],
                    [('ev', 2, 6, 0xD201, 0x18, 'min', 100), (40, FOUND48)]),
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too, the ROM phase's included: 86 banks
-    # on the 8 Mbit (0-2, 5-87), 8 on the 128K (0-2, 5-9). The cartridge
-    # takes the CRC32 from a table in low RAM (t_rom.asm's crctab): 0.23 s a
-    # bank, 44.99 s to 65.01 s on the 8 Mbit, its line there at the 65.1 s
-    # look of a run with ten looks a second: the 65.5 s look, 0.4 s on (a
-    # bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line by
-    # 186.0 s); 43.62 s to 45.48 s on the 128K, its line at 45.49 s: the
-    # 46.0 s look, 0.5 s on (it was 45.36 s to 58.31 s).
+    # (0-2, 5-87). The cartridge takes the CRC32 from a table in low RAM
+    # (t_rom.asm's crctab): 0.23 s a bank, 44.99 s to 65.01 s, its line
+    # there at the 65.1 s look of a run with ten looks a second: the 65.5 s
+    # look, 0.4 s on (a bit at a time it was 1.62 s a bank, 46.73 s to
+    # 185.96 s, its line by 186.0 s).
     'self-ok': ('diag-cart-8mbit.car', [], [(65.5, 'DIAG CART  SELF-CHECK OK')]),
-    'self-ok-128k': ('diag-cart.car', [], [(46, 'DIAG CART  SELF-CHECK OK')]),
     # a byte changed in bank 9 (stage A), and in bank 87, the ROM phase's
     # last (the first one checked after the suite's own)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
@@ -766,7 +754,6 @@ CHECKS = {
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
     'self-count': ('diag-cart-8mbit.car', [], [counter(86, 68)]),
-    'self-count-128k': ('diag-cart.car', [], [counter(8, 48)]),
     # the cartridge's test 1 on an XL/XE with its BASIC, read with the
     # cartridge off: the same names and CRC32s as from a tape (rom-builtin),
     # the lines at the SELFXL s look; and the stack while the readers are in
@@ -780,17 +767,13 @@ CHECKS = {
     # test 1 on an XE Game System (sim.py's --xegs: its one 32K chip, the
     # game at $A000 with PORTB bit 6 = 0 and BASIC out): the game is read
     # after BASIC, the cartridge off, and named by its CRC32; the stack as
-    # in self-xl. The lines at the GAMET s look. The 128K the same.
+    # in self-xl. The lines at the GAMET s look.
     'game-xegs': ('diag-cart-8mbit.car', XEGS,
                   [(GAMET, 'OS XL/XE   REV 4             $1EAF4002'),
                    (GAMET, 'DIAG CART  SELF-CHECK OK'),
                    (GAMET, 'BASIC      REV C             $7D684184'),
                    (GAMET, 'GAME       MISSILE COMMAND   $BDCA01FB'),
                    (GAMET, 'TEST 1 PASS'), stack_low(GAMET)]),
-    'game-xegs-128k': ('diag-cart.car', XEGS,
-                       [(GAMET128, 'BASIC      REV C             $7D684184'),
-                        (GAMET128, 'GAME       MISSILE COMMAND   $BDCA01FB'),
-                        (GAMET128, 'TEST 1 PASS'), stack_low(GAMET128)]),
     # the same machine from its parts (--osrom the 16K, --basic, --game)
     'game-parts': ('diag-cart-8mbit.car',
                    ['--xegs', '--osrom', '@1EAF4002', '--basic', '@7D684184', '--game', str(XGAME)],
@@ -831,10 +814,6 @@ CHECKS = {
                [(4, 'OS $E000   REV B PAL'), (4, 'DEAD TEST -- PASS')]),
     'a-bfix': ('diag-cart-8mbit.car', ['--osrom', '@F28BC97D'], [(4, 'OS $E000   unknown')]),
     'sim-osrom-apal': ('diag-cart-8mbit.car', ['--osrom', '@72B3FED4'], [(4, 'OS $E000   REV A PAL')]),
-    'sim-romstuck': ('diag-cart.car', ['--ram', '0', '--romstuck', 'E000-F000:4:0'],
-                     [(14, 'OS $E000   UNKNOWN')]),
-    'sim-romfill': ('diag-cart.car', ['--ram', '0', '--romfill', 'F000-10000:FF'],
-                    [(14, 'OS $F000   UNKNOWN')]),
     'sim-romflaky': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3'], [(4, 'OS $E000   unknown')]),
     'sim-romalias': ('diag-cart-8mbit.car', ['--romalias', 'E000-F000:11'], [(4, 'OS $E000   unknown')]),
     'sim-swap': ('diag-cart-8mbit.car', ['--swapchips'],
@@ -1211,14 +1190,13 @@ def main():
                 print(notes[n])
         sys.exit(1 if run_parallel(checks, names, about, jobs) else 0)
     if '--layout' in args:
-        n = layout((BUILD / 'diag-cart-8mbit.bin').read_bytes(), 'diag-cart-8mbit.bin')
-        car = (BUILD / 'diag-cart.car').read_bytes()
-        n += layout(car[16:], 'diag-cart.car')
-        # the 1 Mbit MaxFlash's raw image (Maxflash Studio loads .BIN, not
-        # .car): the .car's 128K without its 16-byte header
-        one = BUILD / 'diag-cart-1mbit.bin'
-        ok = one.exists() and one.read_bytes() == car[16:] and len(car) == 16 + 0x20000
-        print(f"diag-cart-1mbit.bin: the .car's 128K, raw: {'PASS' if ok else 'FAIL'}")
+        raw = (BUILD / 'diag-cart-8mbit.bin').read_bytes()
+        n = layout(raw, 'diag-cart-8mbit.bin')
+        # the simulator's .car (type 75): the raw 1 MB image after a 16-byte
+        # header, so the checks run the bytes the flasher writes
+        car = BUILD / 'diag-cart-8mbit.car'
+        ok = len(raw) == 0x100000 and car.exists() and car.read_bytes()[16:] == raw
+        print(f"diag-cart-8mbit.car: the .bin's 1 MB after its header: {'PASS' if ok else 'FAIL'}")
         n += not ok
         sys.exit(1 if n else 0)
     old42()

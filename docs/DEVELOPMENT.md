@@ -198,21 +198,20 @@ machine itself (`common/boot.asm`: POKEY, ANTIC, the motor).
 
 ### The cartridge
 
-`carts/diag-cart.car` is an AtariMax 128K (`.car` type 41: 16 banks of 8K
-at $A000-$BFFF; a write to $D500+n selects bank n, $D510 switches the
-cartridge off); `carts/diag-cart-1mbit.bin` is its 128K without the
-header, for Maxflash Cartridge Studio (its Load Cartridge Image takes
-`.BIN` and `.ATR` only; `deadtest.py --layout` checks the two match).
-`carts/diag-cart-8mbit.bin` is the same cartridge for the
-8 Mbit MaxFlash (128 banks: $D500-$D57F select, $D580-$D5FF off), the raw
+`carts/diag-cart-8mbit.bin` is the cartridge: an 8 Mbit MaxFlash (128
+banks of 8K at $A000-$BFFF; a write to $D500+n selects bank n,
+$D500-$D57F, and $D580-$D5FF switch the cartridge off), as the raw
 1 MB image Maxflash Cartridge Studio writes (Cartridge, Program, Maxflash
-8Mbit); `build_car(big=True)` assembles the three code banks again with
-`CART8M`, which sets `CARTOFF` (`romsum.asm`) to $D580 for the three
-writes that switch the cartridge off (`undercart`, `ldmem`, `t_rom`'s
-`bw_src`), and `mkcar.py --raw8m` gives all 128 banks the tail (the dead
-test's banks run on past the 128K's 16, to bank 119; banks 120-127 hold
-the tail alone; a `.car` of type 75 stays in `build/` for the
-simulator). The tests run
+8Mbit; its Load Cartridge Image takes `.BIN` and `.ATR` only). It is the
+only cartridge the build makes: the 128K one (`diag-cart.car`,
+`diag-cart-1mbit.bin`, v0.15's) was dropped on 2026-11-26, when the tests
+outgrew it. `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
+the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
+`bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
+test's banks run to bank 119; banks 120-127 hold
+the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+1 MB after a 16-byte header, which stays in `build/` for the
+simulator (`deadtest.py --layout` checks the two match). The tests run
 from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code banks with `ROM=1` and
 `tools/mkcar.py` packs them (`src/cart/romsum.asm` has the layout):
 
@@ -232,7 +231,7 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
 
 BSS is one page of RAM at $0800 shared by all the banks, so results travel
 with a bank switch. Every bank ends with the same 32 bytes (mkcar's
-`TAIL`; on the 8 Mbit all 128, as it powers up in bank 0, or bank 127 on
+`TAIL`; all 128, as the cartridge powers up in bank 0, or bank 127 on
 older ones): the power-on jump to bank 0, the bank's sum at $BFEE, the switch
 at $BFF0 (`sta $D500,x` / `jmp $A003`: the instruction after the write
 comes from the new bank, which holds the same bytes), each code bank's
@@ -261,11 +260,11 @@ the font (`font.txt`, `tools/mkfont.py`: characters 0-63, our own) at
 | Bank | What |
 |---|---|
 | 5 | start, stage B (`stageb.asm`): the RAM test with no RAM |
-| 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases on the 8 Mbit (`build/speech.asm`) |
+| 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`) |
 | 7, 8, 9 | stage A (`stagea.asm`, `ramcode.asm`, `chips.asm`), one per good page: $0400, $4000, $8000 |
-| 10-15 (128K) | the tail alone |
 
-The 8 Mbit cartridge (`ROMID`) adds the ROM phase and the words
+After them come the ROM phase and the words (`ROMID`, `SPEECH`: every
+dead bank of the cartridge is built with both; the standalone with neither)
 (`build/ridbanks.asm` numbers them; `deadtest.py --layout` checks every
 tail):
 
@@ -311,12 +310,15 @@ none crossing 4K or 1K); with a good page, rows 9-13 come from B. The
 frame kernel (`frame.asm`, its row macros in `framemac.asm`: shared with
 the ROM phase's display banks, which include both) uses A and X; Y
 carries the state between frames (bit 7 the go-on keys seen up, bit 6
-set the tune, clear the 128K's chip phase or the quiet wait after the
+set the tune, clear the quiet wait after the
 spoken fault, the position). Notes are timed by POKEY's voices 3+4
 joined, polled in IRQST. With no RAM at all, the fault round's pause
-(after the spoken fault on the 8 Mbit) goes on to the 128K's chip phase
-(`rphase`: each OS chip by a CRC-8, `romcrc8.asm`, Atari's chips only) or
-the 8 Mbit's ROM phase (`rid_go`, below).
+(after the spoken fault) goes on to the ROM phase (`rid_go`, below).
+v0.15's chip phase in its place (`rphase`: each OS chip by a CRC-8,
+Atari's chips only) went with the 128K cartridge, the only build that
+still had it; its table (`romcrc8.asm`) is still in the show bank,
+unread, and `text.txt`'s `NEEDRAM` line in the standalone's image: taking
+either out moves that image's bytes.
 
 **The keys** (Mike's going-on rules, every dead test): on a fault, `ANYKEY`
 (`framemac.asm`: a keyboard key, SKSTAT bit 2; START, CONSOL bit 0; fire,
@@ -342,7 +344,7 @@ v0.15's 22 and the ROM phase's 10 (the letters C-F, "not atari",
 Design: `docs/superpowers/specs/2026-11-24-rom-id-design.md` (and its "As
 built" note); plan: `docs/superpowers/plans/2026-11-24-rom-id.md`. With
 no RAM anywhere (DDRA, DDRB and S all nonzero) the show bank, after the
-spoken fault, goes to `rid_go` instead of the 128K's `rphase`. The ROM
+spoken fault, goes to `rid_go`. The ROM
 phase is a list of turns, each one region of the OS ROM or one chip: its
 line in row 9 for ~1.5 s, then spoken (the screen off), then the line
 again for ~3 s (the hold); after the last turn, the tune again (the show
@@ -406,12 +408,12 @@ simulator (24.7 and 27.9 s before the hold).
   socket, a bus that reads steady $FF) shows the XL/XE's four lines,
   `UNKNOWN` or the region's own fault.
 
-  $C000 alone (v0.15's `rp_m` test, which the 128K keeps: RAM, or page
+  $C000 alone (v0.15's `rp_m` test: RAM, or page
   $C0 its own number, = a 400/800) is wrong on a real 800: Mike's reads
   varying data at $C000-$CFFF with every chip at home, and the $E000
-  chip's ROM there with that chip in the math socket. So the 128K's
-  no-RAM chip phase takes a real 800 for an XL/XE (one `OS XL/XE` line,
-  `UNKNOWN`); in the simulator's default reads it does not show.
+  chip's ROM there with that chip in the math socket. So v0.15's
+  no-RAM chip phase took a real 800 for an XL/XE (one `OS XL/XE` line,
+  `UNKNOWN`); in the simulator's default reads it did not show.
 - **The turns** (`build.py`'s `RIDTURNS`; `T_<T>` their numbers): XL/XE
   `XC0 XD8 XE0 XF0` (turns 0-3: a turn's number goes in two bits of Y),
   400/800 `OD8 OE0 OF0`, then on both `ANT GTI POK PIA`.
@@ -450,7 +452,7 @@ simulator (24.7 and 27.9 s before the hold).
   entered with Y = r (a chip turn's with Y = 0: it runs its check first,
   `romid/chips.asm`, v0.15's `chips.asm` in registers) and runs the frame
   kernel with line r in row 9 for ~1.5 s (`rid_sh`; POKEY's timer, as
-  `rphase`: voices 3+4 joined, `T_SHOW`). Then `rd_n`: ANTIC on the title
+  the tune's: voices 3+4 joined, `T_SHOW`). Then `rd_n`: ANTIC on the title
   row alone (`SETDL dtop`: the hold's first frame shows nothing stray),
   and the turn's phrase. The phrase's end brings the bank back in with
   Y = $80 + r: **the hold** (`rid_hd`), the same screen with line r for
@@ -729,7 +731,7 @@ CRC32); its outputs are committed, so the build never needs the dumps:
 | Output | What |
 |---|---|
 | `src/common/romtab.asm` | test 1's and stage A's CRC32 tables and names; the replacements' name numbers from `ROM_REPL` (inverse, no `REV`; item 3, never item 5); the game's table (`tab_game`), name and number, the last one, only where `ROMGAME` is defined |
-| `src/deadtest/romcrc8.asm` | the 128K's no-RAM chip phase (`rphase`, v0.15's): the Atari chips' CRC-8s in its byte order |
+| `src/deadtest/romcrc8.asm` | v0.15's no-RAM chip phase (`rphase`, no longer built): the Atari chips' CRC-8s in its byte order. The show bank still holds the table, unread |
 | `src/deadtest/crc32tab.asm` | stage A's CRC32 table |
 | `src/deadtest/romidsym.asm` | the 8 Mbit's ROM phase: its lines' numbers (`RT_<T>_*`), the floating bus's CRC-8s, the 400/800 candidate counts, the machine test's counts (equates only) |
 | `src/deadtest/romid.asm` | its CRC-8 tables (p1, p2), each candidate's CRC-8s per region and the machine test's two lists (`rm_8_*`, `rm_x_*`: $F000-$F7FF of each 400/800 $F000 chip and of each XL/XE image), each table under its own `RID_NEED_<label>` guard |
@@ -794,7 +796,7 @@ of the 192 below `BWTOP`), the cartridge off meanwhile.
 
 | Program | The game |
 |---|---|
-| the cartridge (128K and 8 Mbit) | read |
+| the cartridge | read |
 | `diag-16k-02-system`, `diag-32k-xl-xe` | read (not with a cartridge in the slot: it covers the game) |
 | `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (100 and 47 bytes free; it takes about 200) |
 
@@ -952,8 +954,9 @@ These came from the author's direction over the sessions:
 `tools/sim.py` runs a program on a cycle-timed 6502 (py65), with 114
 cycles a scan line and a floating bus. It models:
 - the cassette boot, and later stages read through a stand-in for SIOV;
-  a `.xex` loaded as DOS loads it (`--memlo`); a `.car` (AtariMax 128K,
-  or 1 MB: type 75 starts in bank 0, type 42 in bank 127), with the bank
+  a `.xex` loaded as DOS loads it (`--memlo`); a `.car` (AtariMax 1 MB:
+  type 75 starts in bank 0, type 42 in bank 127; and the 128K of v0.15's
+  cartridge, type 41, which the build no longer makes), with the bank
   switches and the cartridge switching itself off; an `.atr`
   (the OS's disk boot, disk reads through SIOV at an 810's pace, a sector
   that fails with `--diskerr SECTOR[:TIMES]`, and the OS's own VBI doing
@@ -997,7 +1000,7 @@ screens are slowest).
 ```
 python tools/sim.py build/diag-8k-03-input.cas --auto --until 90
 python tools/sim.py build/diag-8k-01-ram.cas --stuck 2:5:1 --until 200
-python tools/sim.py build/diag-cart.car --ram 0xC000 --kb 3E:1 --snap 14 --until 14
+python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --kb 3E:1 --snap 14 --until 14
 python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
 ```
 
@@ -1077,7 +1080,13 @@ and stick up on a result (`stickup`). A check can ask for text between
 two times (`(after, by, text)`), and any run where the simulator reports
 a POKEY voice 3 or 4 turned on while SKCTL's serial mode holds it silent
 fails. The `cart*` checks put a cartridge in the slot: line 0 `CART IN WAY`
-on the menu and the results page, and S still `SKIPPED`. One by one
+on the menu and the results page, and S still `SKIPPED`. The `xe*`
+checks run a 130XE (`--xe`): found as 128K and its four extended banks
+tested and passed (`xe`, with `--xejunk`), and a stuck bit in an extended
+bank (`--stuck xN:BIT:LEVEL`; `xe-bank7`, `xe-bank6`): line 8 fails with
+that bank, the detail names the bank and the bit, main RAM's bank 2 still
+passes, and the menu's line 0 says `fail 7`. (A stuck bit in the first
+extended bank, bank 5, is not caught: see [Lessons learned](#lessons-learned).) One by one
 they take about an hour, one per core about 13 minutes.
 
 `tools/carttest.py` runs the same kind of checks on the tapes and the
@@ -1085,7 +1094,8 @@ cartridge, with the real OS ROMs: test 1's slot read (`--dmabus`, a BASIC
 cartridge on a 400/800 and in an XL/XE's slot, built-in BASIC), the RAM
 test with a cartridge over RAM (the warning counted in the `--events`
 log, `CART IN WAY`, never the green charge; a fault still fails; R warns
-again; no warning where nothing is hidden, nor on the diag cartridge),
+again; no warning where nothing is hidden, nor on the diag cartridge,
+`diagcart`: the 8 Mbit image, its bank 3 whole and `ALL PASSED`),
 and the long test's two review fixes (`mem-xe-scr7c` takes minutes).
 
 `tools/deadtest.py` runs the dead test's checks the same way (carttest's
@@ -1122,9 +1132,9 @@ word and every first word is checked somewhere. The other modes:
   (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
   may be but the machine test's own (`RMC0`'s write test at $C000).
-- `--layout`: every bank's tail in the 8 Mbit and 128K images, the dead
-  banks a run from bank 5 (5-119 on the 8 Mbit), and the 1 Mbit `.bin` the
-  `.car`'s 128K.
+- `--layout`: every bank's tail in the 8 Mbit image, the dead
+  banks a run from bank 5 (5-119), and the simulator's `.car` the `.bin`'s
+  1 MB after its header.
 - `--words`: every word whole pages, starting and ending at silence.
 - `--all-roms [all-<CRC32> ...]`: the ROM phase over every 10K and 16K
   OS ROM in `_sysroms`, listed or not (long, so not in the default
@@ -1188,7 +1198,7 @@ floats, an XL's has pull-ups and reads $FF. The defaults stay `addr` and
 map's checks of a real machine (`map-800`, `map-mike-0` to `map-mike-3`:
 Mike's four readings) pass the two options. The 8 Mbit dead test's
 machine test reads the $F000 chip first, so it is right with them too
-(`board-mike-real`, `board-home-real`); the 128K's, $C000 alone, is not.
+(`board-mike-real`, `board-home-real`); v0.15's, $C000 alone, was not.
 
 `--romalias` acts on the address before the board; `--swapchips` swaps
 the E and F chips' bytes (data only) wherever they sit; `--romchip`,
@@ -1216,6 +1226,8 @@ decides (`mach-fb-noise`, `-addr`, `-ram`: a 400/800; `mach-fb-ff`,
 every 0.37 s: the map's reads turn the screen off below its last row, a
 third of each frame, and a step of no whole number of frames keeps the
 looks from all landing there): a normal 800 (NTSC and PAL), an XL/XE,
+a 130XE (`map-xe`: `--xe --xejunk`, the XL OS at $C000-$CFFF and
+$D800-$FFFF, both lines whole and nothing else named),
 Mike's 800 as he read it in four steps (`map-mike-0` to `map-mike-3`,
 with `--emptyread noise --fight flaky`; the $E000 chip named at
 $C000-$CFFF) and with the simulator's other reads (`map-mike-addr`,
@@ -1276,8 +1288,8 @@ Notes from the sessions, for whoever works on this next.
   display list generator that got this wrong scrolled the whole page.
 - A cartridge in a 400/800 disables the RAM under it in hardware: no
   program can see it (a 48K 800 with BASIC shows 40K). An AtariMax can
-  switch itself off ($D510 on the 128K, $D580 on the 8 Mbit, where $D510
-  selects bank 16) and back on (a bank select), which is how the diag
+  switch itself off ($D580 on the 8 Mbit; $D510, the 128K one's, selects
+  bank 16 there) and back on (a bank select), which is how the diag
   cartridge counts and tests that RAM. Every other RAM test can only
   say so: `CARTIN` (BADMASK's entry 15), set by tape 1's `cartchk`, read
   by stage 1's results, stage 2's summary and the menu's line 0.
@@ -1364,6 +1376,17 @@ Notes from the sessions, for whoever works on this next.
 - A new check must fail on the build before the change, or on one broken
   on purpose; one that passes there proves nothing. Several did at first
   (the ROM phase's speech count, the key restart, the whole-chip rule).
+- **Open, found 2026-11-27 by the boot disk's first 130XE checks:** a
+  130XE whose first extended bank (bank 5) has a stuck bit at $4000 is
+  not tested there at all. `xebanks` (`xlram.asm`) takes the extended RAM
+  as present only if that bank reads back the $B0 it wrote; with a bit
+  stuck it takes the machine for one without, skips banks 5-8 and the
+  summary says `ALL PASSED` under `FOUND: ... RAM 128K` (`boot.asm`'s own
+  probe, an inverted byte, still counts it). In the simulator:
+  `sim.py build/diag-disk-fast.atr --xe --stuck x0:8:0` (or `x0:3:1`).
+  Banks 6-8 are caught (`xe-bank6`, `xe-bank7`). Every RAM test that
+  includes `xlram.asm` has it; the fix changes the tapes' and the disk's
+  bytes, so it waits for Mike's word.
 
 ## Contributing
 

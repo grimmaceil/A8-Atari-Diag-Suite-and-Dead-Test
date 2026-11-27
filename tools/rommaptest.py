@@ -81,6 +81,13 @@ CHECKS = {
     # screen name; the $D800 run starts $1800 into it
     'map-xl': (IMG, ['--xl'],
                [(T, '$C000-$CFFF  REV 2'), (T, '$D800-$FFFF  REV 2 +$1800')]),
+    # a 130XE (its extended RAM full of random bytes, as at power-on): the
+    # same one chip, both lines whole, and nothing else named: the map is
+    # those two runs (first drawn at 4.4 s, PASS 2 from 8.5 s)
+    'map-xe': (IMG, ['--xe', '--xejunk'],
+               [(T, ln('$C000-$CFFF', 'REV 2')), (T, ln('$D800-$FFFF', 'REV 2 +$1800')),
+                (T, 'PASS 2'), (T, '!UNKNOWN'), (T, '!BITS VARY'), (T, '!THE ADDRESS'),
+                (T, '!CHIP')]),
     # Mike's 800, step 0 (the math and $E000 chips swapped). The math
     # socket's select covers $C000-$DFFF: the $E000 chip in it answers where
     # A12 is low, $C000-$CFFF, a chip named away from its home address.

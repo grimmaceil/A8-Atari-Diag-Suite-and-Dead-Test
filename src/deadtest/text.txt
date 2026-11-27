@@ -22,18 +22,7 @@ VERDICT PASS  DEAD TEST -- PASS
 VERDICT FAULT DEAD TEST -- FAULT
 KEYS   -      ANY KEY=GO ON SELECT=TONES OPTION=FLASH
 KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
-# the OS chips with no RAM at all (the CRC-8, one chip at a time, row 9)
-OSD8   OK     OS $D800   OK
-OSD8   UNK    OS $D800   UNKNOWN
-OSD8   NONE   OS $D800   NOT THERE
-OSE0   OK     OS $E000   OK
-OSE0   UNK    OS $E000   UNKNOWN
-OSE0   NONE   OS $E000   NOT THERE
-OSF0   OK     OS $F000   OK
-OSF0   UNK    OS $F000   UNKNOWN
-OSF0   NONE   OS $F000   NOT THERE
-OSXL   OK     OS XL/XE   OK
-OSXL   UNK    OS XL/XE   UNKNOWN
-OSXL   NONE   OS XL/XE   NOT THERE
-# the other chips with no RAM (row 12)
+# v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
+# is blank there: the ROM phase), but the standalone's image still holds the
+# line: taking it out moves its bytes
 NEEDRAM -     OTHER CHIPS NEED RAM

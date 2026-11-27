@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the diag tapes, the disks and the cartridge: assemble with MADS,
 wrap as .cas (mkcas.py), .atr (mkatr.py: build_disk, build_diskset, and
-build_bascrc for BASCRC's) and .car (mkcar.py, CAR), optionally deploy.
+build_bascrc for BASCRC's) and .car (mkcar.py, CAR8M), optionally deploy.
 Also the ROM map, a cartridge of its own (build_rommap): built and
 deployed, not a release file yet.
 
@@ -85,9 +85,7 @@ MEMDEFS = dict(BOUNCE=1, BIGSTAGE=1, OWNTEST=1)
 # The cartridge (mkcar.py, src/cart/romsum.asm): the tests run from ROM,
 # one program to an 8K bank (build_car), and need 8K of RAM. Only the long
 # memory test is copied to RAM, as it tests the RAM under the cartridge too.
-CAR = 'diag-cart'
-CAR8M = 'diag-cart-8mbit'       # the same on the 8 Mbit MaxFlash: a raw 1 MB .bin
-CAR1M = 'diag-cart-1mbit'       # the 128K .car raw, for Maxflash Studio (it loads .BIN)
+CAR8M = 'diag-cart-8mbit'       # the 8 Mbit MaxFlash: a raw 1 MB .bin (and a .car)
 CARMEMBK = 3                    # the memory test's image: from this bank on
 CARDATAPG = 0x1F                # (mkcar.DATAPG)
 # The ROM map (src/rommap/, build_rommap): a cartridge of its own, built and
@@ -285,23 +283,24 @@ def build_one32(name, defines, label):
     return wrap(out, label)
 
 
-def build_car(fast, big=False):
-    """The cartridge's three code banks and the memory test's image.
+def build_car(fast):
+    """The cartridge, the 8 Mbit MaxFlash (128 banks of 8K; its off switch
+    is $D580, romsum.asm's CARTOFF): its three code banks, the memory
+    test's image, the "hello", the dead test's banks (build_dead: with the
+    ROM phase and the words), as the raw 1 MB image its flasher writes
+    (returned); the .car (type 75, for the simulator) stays in build/.
     Bank 0, the RAM test: tape 1's stage 1 with stage 2 in the same image,
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
-    system tests, three and four of them, each with the menu.
-    big: the 8 Mbit MaxFlash (CART8M: its off switch is $D580), as the raw
-    1 MB image its flasher writes; the .car (type 75) stays in build/."""
+    system tests, three and four of them, each with the menu. mkcar.py
+    stops the build if the banks don't fit."""
     f = {'FAST': 1} if fast else {}
-    pre, c8 = ('cart8m', {'CART8M': 1}) if big else ('cart', {})
+    pre = 'cart8m'                  # (the code banks' names in build/)
     me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, **f), '', img=True)
     mempg = -(-len(me[0].read_bytes()) // 256)
-    if CARMEMBK + -(-mempg // CARDATAPG) > 16:
-        sys.exit('build_car: the memory test does not fit')
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
-    d1 = dict(f, ONE16=1, ROM=1, SYSA=1, **c8)
+    d1 = dict(f, ONE16=1, ROM=1, SYSA=1)
     mads('tape1', 'main.asm', out, d1)
     s1 = labels(f'{out}.lab')
     for _ in range(4):
@@ -321,8 +320,8 @@ def build_car(fast, big=False):
     hellopg = len(hello.read_bytes()) // 256
     hellobk = CARMEMBK + -(-mempg // CARDATAPG)                  # after the memory test
     deadbk = hellobk + 1                  # the dead test: after the "hello"
-    ridn = len(rid_layout(deadbk)[0]) if big else 0    # (the 8 Mbit's ROM phase)
-    common = dict(f, **c8, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
+    ridn = len(rid_layout(deadbk)[0])     # (the ROM phase's banks)
+    common = dict(f, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
                   DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk, DEADCODE=DEADN + ridn)   # and the dead test's program banks)
@@ -330,20 +329,17 @@ def build_car(fast, big=False):
          dict(common, WANT_ROM=1, WANT_KB=1, WANT_CON=1, OTHER=2))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
          dict(common, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1, HASLDR=1))
-    car = BUILD / (f'{CAR8M}.car' if big else f'{CAR}.car')
+    car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcar.py'), str(car),
                     *[x for b in ('ram', 'sysa', 'sysb')
                       for x in ('--bank', str(BUILD / f'{pre}-{b}.bin'))],
                     '--mem', *map(str, me), '--data', str(hello), '--data-at', str(hellobk),
-                    *[x for d in build_dead(fast, deadbk, speech=big, romid=big)
+                    *[x for d in build_dead(fast, deadbk, speech=True, romid=True)
                       for x in ('--deadbank', str(d))],
-                    '--dead-at', str(deadbk),
-                    *(['--raw8m', str(raw)] if big else [])],
+                    '--dead-at', str(deadbk), '--raw8m', str(raw)],
                    check=True)
-    if not big:                     # the 1 Mbit MaxFlash's raw image: the .car's
-        (BUILD / f'{CAR1M}.bin').write_bytes(car.read_bytes()[16:])   # 128K, no header
-    return raw if big else car
+    return raw
 
 
 DEADN = 5                       # the dead test's banks: start + stage B, the show,
@@ -465,15 +461,15 @@ def rid_lines(turn):
 
 def rid_texts(turn=None):
     """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
-    no turn, the show bank's lines (src/deadtest/text.txt) without rphase's
-    (OS*) and without NEEDRAM (with ROMID, row 12 is blank); with a turn,
+    no turn, the show bank's lines (src/deadtest/text.txt) without NEEDRAM
+    (with ROMID, row 12 is blank); with a turn,
     its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's order) and the
     tables of their fragments by r, rtfl and rtfh (row 9: romid/turn.asm)."""
     import mkdtext
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
-             if not x[0].startswith('DT_OS') and x[0] != 'DT_NEEDRAM']
+             if x[0] != 'DT_NEEDRAM']
         return mkdtext.asm(e)
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
@@ -644,10 +640,9 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
                     str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin')],
                    check=True)
-    for opt in ([], ['--std']):         # the lines, and the standalone's
-        subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkdtext.py'), *opt,
-                        str(ROOT / 'src' / 'deadtest' / 'text.txt'),
-                        str(BUILD / ('dtextstd.asm' if opt else 'dtext.asm'))], check=True)
+    subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkdtext.py'), '--std',
+                    str(ROOT / 'src' / 'deadtest' / 'text.txt'),      # the standalone's lines
+                    str(BUILD / 'dtextstd.asm')], check=True)   # (the cartridge's: rid_texts)
     f = {'FAST': 1} if fast else {}
     if std:
         out = BUILD / 'deadstd'
@@ -990,8 +985,7 @@ def main():
                 tag += f'-e{every[0]}'
             cas += build(src, f'{name}-FAULT-{tag}', stages, fd,
                          f'A8 {name.upper()} FAULT {tag}')
-    car = build_car(a.fast)
-    car8m = build_car(a.fast, big=True)
+    car8m = build_car(a.fast)           # the cartridge (the 8 Mbit MaxFlash's raw 1 MB)
     dstd = build_deadstd(a.fast)        # the standalone dead test (.car, .rom)
     rmap = build_rommap()               # the ROM map (.car, .rom, 8 Mbit .bin): build/ only
     atr = build_disk(a.fast)            # the boot disk (Atari-diag-boot-disk-scope.md)
@@ -1008,7 +1002,7 @@ def main():
         return                      # so they stay in build/
     rel = []                        # the release files, named with the version
     for folder, files in ((CASSETTES, cas), (DISKS, [atr, memdisk, bdisk]), (DISKSET, dset),
-                          (CARTS, [car, BUILD / f'{CAR1M}.bin', car8m, *dstd])):
+                          (CARTS, [car8m, *dstd])):
         folder.mkdir(exist_ok=True)
         for f in files:
             if 'FAULT' in f.name:   # fault-injection builds stay in build/

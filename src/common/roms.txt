@@ -2,7 +2,7 @@
 # tools/mkromid.py makes every table from it (run by hand with the ROM dumps,
 # its outputs committed: the build never needs the dumps):
 #   src/common/romtab.asm     test 1's and stage A's CRC32 tables and names
-#   src/deadtest/romcrc8.asm  the 128K's no-RAM chip phase (v0.15), Atari only
+#   src/deadtest/romcrc8.asm  v0.15's no-RAM chip phase's table (no longer read)
 #   src/deadtest/crc32tab.asm stage A's CRC32 table
 #   src/deadtest/romidsym.asm the 8 Mbit's no-RAM ROM phase: its symbols,
 #   src/deadtest/romid.asm    its CRC-8 tables

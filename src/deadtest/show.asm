@@ -15,6 +15,9 @@ C_NONE	= $04			; a bank with no RAM (not a fault above bank 1)
 PMCOL	= 30			; the bit digits' first column (76543210)
 
 	icl 'framemac.asm'
+	.if [.not .def STANDALONE] .and [.not .def ROMID]
+	.error "the show bank is the cartridge's (ROMID: the ROM phase) or the standalone's (STANDALONE)"
+	.endif
 
 ; The tones (report.asm's tt_* tables, copied: kinds T_ALONG 0 to T_DM3
 ; 10) and a silent one (T_PAUSE, ~1 s); lengths in POKEY timer counts at
@@ -325,18 +328,14 @@ sk_pa
 sk_p0
 	.endif
 	.ifndef STANDALONE
-	lda DDRA		; a pause: with no RAM anywhere the OS chips
-	beq sk_p2		; are shown in its place (rphase; the 8 Mbit:
-	lda DDRB		; the ROM phase, rid_go)
+	lda DDRA		; a pause: with no RAM anywhere the ROM phase
+	beq sk_p2		; in its place (rid_go)
+	lda DDRB
 	beq sk_p2
 	tsx
 	txa
 	beq sk_p2
-	.ifdef ROMID
 	jmp rid_go
-	.else
-	jmp rphase
-	.endif
 	.endif
 sk_p2	ldx #T_PAUSE
 skret	tya
@@ -512,9 +511,8 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	jmp XBANK
 
 ; spdone: the screen back; a pass goes on to the suite; a fault, with no
-; RAM anywhere, shows the OS chips (rphase; with ROMID the ROM phase,
-; rid_go), else waits ~2 s quiet (the ROM phase's tick with its last chip:
-; then the code again).
+; RAM anywhere, goes to the ROM phase (rid_go), else waits ~2 s quiet (rsnd's
+; tick: then the code again).
 spdone	lda #$22
 	sta DMACTL
 	ISFAULT sd_ff
@@ -541,11 +539,7 @@ sd_f1	lda DDRA
 	tsx
 	txa
 	beq sd_w
-	.ifdef ROMID
 	jmp rid_go
-	.else
-	jmp rphase
-	.endif
 sd_w	tya
 	ora #$0C
 	tay
@@ -570,131 +564,8 @@ sd_w	tya
 rdisp	jmp tick
 
 	.ifndef STANDALONE	; (the standalone has no room for it)
-	.ifndef ROMID		; (the 8 Mbit has the ROM phase instead: rid_go)
-; rphase: with no RAM anywhere, in the fault round's pause: each OS chip in
-; turn, ~1.5 s each, in row 9 by its CRC-8 (romcrc8.asm: known, unknown, or
-; a floating bus: not there). While Y holds a CRC-8, the START-released bit
-; waits in PACTL bit 1; then Y = that bit, bit 6 clear, the chip (bits
-; 2-3: 0 $D800, 1 $E000, 2 $F000, 3 the XL/XE image) and its result (bits
-; 0-1: 0 known, 1 unknown, 2 not there), which row 9's fragment comes from.
-rphase	lda PACTL
-	and #$FD
-	sta PACTL
-	tya
-	bpl rp_m
-	lda PACTL
-	ora #2
-	sta PACTL
-rp_m	lda $C000		; the machine: RAM at $C000 (it takes a write)
-	tax			; or page $C0 floating = a 400/800
-	eor #$FF
-	sta $C000
-	cmp $C000
-	stx $C000
-	bne rp_mf
-	jmp rpch0
-rp_mf	ldy #0
-	ldx #0
-rp_c0	tya
-	eor.w $C000,x
-	tay
-	lda crc8t,y
-	tay
-	inx
-	bne rp_c0
-	cpy #C8FL_C0
-	beq rpch0
-	jmp rpchx
-
-; C8PAGES lo, hi: byte X of pages lo to hi-1 into the CRC-8 in Y.
-.macro C8PAGES
-	.rept :2-:1
-	tya
-	eor.w $100*[:1+.r],x
-	tay
-	lda crc8t,y
-	tay
-	.endr
-.endm
-
-; C8RES list, floating, chip: A = the result for the CRC-8 in Y (0 known,
-; 1 unknown, 2 not there), with the chip number, to rp_show.
-.macro C8RES
-	ldx :1
-@	tya
-	cmp :1,x
-	beq @+1
-	dex
-	bne @-
-	cpy #:2
-	bne @+
-	lda #2
-	jmp @+2
-@	lda #1
-	jmp @+1
-@	lda #0
-@	ora #4*:3
-	jmp rp_show
-.endm
-
-rpch0	ldy #0
-	ldx #0
-rp0	C8PAGES $D8,$E0
-	inx
-	beq *+5
-	jmp rp0
-	C8RES c8_d8,C8FL_D8,0
-rpch1	ldy #0
-	ldx #0
-rp1	C8PAGES $E0,$F0
-	inx
-	beq *+5
-	jmp rp1
-	C8RES c8_e0,C8FL_E0,1
-rpch2	ldy #0
-	ldx #0
-rp2	C8PAGES $F0,$100
-	inx
-	beq *+5
-	jmp rp2
-	C8RES c8_f0,C8FL_F0,2
-rpchx	ldy #0
-	ldx #0
-rpx	C8PAGES $C0,$D0
-	C8PAGES $D8,$100
-	inx
-	beq *+5
-	jmp rpx
-	C8RES c8_xl,C8FL_XL,3
-
-; rp_show: A = the chip and result: into Y with the START-released bit,
-; then ~1.5 s of frames (POKEY's 15 kHz clock: voices 3 and 4 joined).
-rp_show	tay
-	lda PACTL
-	and #2
-	beq rs_t
-	tya
-	ora #$80
-	tay
-rs_t	lda #$09
-	sta AUDCTL
-	lda #<23549
-	sta AUDF1+4
-	lda #>23549
-	sta AUDF1+6
-	lda #0
-	sta AUDC1+4
-	sta AUDC1+6
-	sta IRQEN
-	lda #4
-	sta IRQEN
-	sta STIMER
-	jmp frame
-	.endif
-
-; rsnd: the ROM phase after a frame (and the keys): the next chip when the
-; time is up; after the last, the code from the start. (With ROMID only
-; spdone's ~2 s wait comes here: Y bits 2-3 its last chip's.)
+; rsnd: spdone's ~2 s wait after a frame (and the keys): when the time is
+; up, the code from the start.
 rsnd	lda IRQST
 	and #4
 	beq rn_n
@@ -708,49 +579,12 @@ rn_n	lda PACTL		; the START-released bit to PACTL bit 1 again
 	ora #2
 	sta PACTL
 rn_c
-	.ifndef ROMID
-	tya
-	and #$0C
-	bne rn_1
-	jmp rpch1
-rn_1	cmp #4
-	bne rn_e
-	jmp rpch2
-	.endif
 rn_e	tya			; done: the code again
 	and #$80
 	ora #$40
 	tay
 	jmp skind
 
-	.ifndef ROMID
-; rpfrag: row 9's fragment in the ROM phase, by Y bits 0-3.
-rpfl	dta <DT_OSD8_OK,<DT_OSD8_UNK,<DT_OSD8_NONE,<DT_BLANK
-	dta <DT_OSE0_OK,<DT_OSE0_UNK,<DT_OSE0_NONE,<DT_BLANK
-	dta <DT_OSF0_OK,<DT_OSF0_UNK,<DT_OSF0_NONE,<DT_BLANK
-	dta <DT_OSXL_OK,<DT_OSXL_UNK,<DT_OSXL_NONE,<DT_BLANK
-rpfh	dta >DT_OSD8_OK,>DT_OSD8_UNK,>DT_OSD8_NONE,>DT_BLANK
-	dta >DT_OSE0_OK,>DT_OSE0_UNK,>DT_OSE0_NONE,>DT_BLANK
-	dta >DT_OSF0_OK,>DT_OSF0_UNK,>DT_OSF0_NONE,>DT_BLANK
-	dta >DT_OSXL_OK,>DT_OSXL_UNK,>DT_OSXL_NONE,>DT_BLANK
-
-; ROW9: row 9's fragment (frame.asm): stage A's OS line, else the ROM phase's
-.macro ROW9
-	OSROW $3C0,fr_o9
-	tya			; no RAM: the ROM phase's line, or blank
-	and #$40
-	bne fr_n9
-	tya
-	and #$0F
-	tax
-	lda rpfl,x
-	sta DLISTL
-	lda rpfh,x
-	sta DLISTH
-	jmp fr_o9
-.endm
-
-	.else
 ; rid_go: with no RAM anywhere, in the fault round's pause, the ROM phase
 ; (romid/common.asm): the regions and the chips, a turn at a time, each in
 ; its own banks; it comes back to phase 0 (the code again).
@@ -763,7 +597,6 @@ DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 .macro ROW9
 	OSROW $3C0,fr_o9
 .endm
-	.endif
 
 	.endif
 	icl 'frame.asm'

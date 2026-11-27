@@ -13,10 +13,11 @@ git, only these numbers and names), so the build never needs the dumps:
                             the replacements from ROM_REPL (inverse names),
                             then the XEGS's game (tab_game, its name and
                             its number: only where ROMGAME is defined)
-  src/deadtest/romcrc8.asm  the 128K's no-RAM chip phase (v0.15's rphase in
-                            show.asm): the CRC-8 of each Atari production
-                            chip in the order rphase reads, a floating
-                            bus's, and the CRC-8 table
+  src/deadtest/romcrc8.asm  v0.15's no-RAM chip phase (rphase, no longer
+                            built; the 8 Mbit's show bank still holds the
+                            table, unread): the CRC-8 of each Atari
+                            production chip in the order rphase read, a
+                            floating bus's, and the CRC-8 table
   src/deadtest/crc32tab.asm the CRC32 table (reflected, $EDB88320) as four
                             256-byte columns, for stage A
   src/deadtest/romidsym.asm the 8 Mbit's no-RAM ROM phase's symbols (equates
@@ -460,7 +461,8 @@ def romcrc8_asm(roms):
             found['XL'].append((crc8_v015(lambda a, d=rom.data: d[a - 0xC000], C8PAGES['XL']),
                                 rom.crc32, rom))
     L = [f'; {HEAD}',
-         "; v0.15's no-RAM chip phase (show.asm's rphase, which the 128K keeps):",
+         "; v0.15's no-RAM chip phase (rphase, no longer built: the ROM phase took",
+         '; its place). The show bank still holds this table, unread:',
          '; the CRC-8 (polynomial $07, init 0, crc = table[crc EOR byte]) of each',
          '; Atari production OS chip in the order rphase reads with no RAM: one X loop',
          "; of 256, the chip's pages inside it (byte X of every page, then X+1);",

@@ -15,14 +15,14 @@ beeps first, and with text once the screen itself has been checked, so
 they still help when the picture is bad. No programming is needed. There
 are four ways to run them, all with the same screens, colours and beeps.
 **The cartridge is the best test:** it runs from its own ROM, so it needs
-the least RAM and nothing loads: plug it in and go. It takes an AtariMax
-flash cartridge (the 128K one, or the 8 Mbit MaxFlash), which you may
+the least RAM and nothing loads: plug it in and go. It takes an 8 Mbit
+MaxFlash flash cartridge (Atarimax), which you may
 have already. The disks and the cassettes are the free ways (and the way
 in when the cartridge port is bad); of those, start with the boot disk:
 
 | Way | File | Needs | What it is |
 |---|---|---|---|
-| **The cartridge** | `carts/diag-cart.car` (AtariMax 128K; `carts/diag-cart-1mbit.bin` the same for Maxflash Studio) or `carts/diag-cart-8mbit.bin` (8 Mbit MaxFlash) | 8K; an AtariMax flash cartridge | the best test: every test on one menu, run from its own ROM: nothing to load, so it works when the RAM is too sick to load a program. See [From the cartridge](#from-the-cartridge) |
+| **The cartridge** | `carts/diag-cart-8mbit.bin` (8 Mbit MaxFlash) | 8K; an 8 Mbit MaxFlash cartridge | the best test: every test on one menu, run from its own ROM: nothing to load, so it works when the RAM is too sick to load a program. See [From the cartridge](#from-the-cartridge) |
 | **The boot disk** | `disks/diag-disk.atr` | 8K; a disk drive or an SIO adapter (SIO2PC, SIO2SD, FujiNet); no DOS | the most convenient free way: every test on one menu, each loaded from the disk as you pick it. See [From the boot disk](#from-the-boot-disk) |
 | **The disk set** | `disk-set/diag-8k-*.atr` | 8K; a disk drive or an SIO adapter | the 8k tapes as disks, one test to a disk, no menu: for a machine the boot disk can't get far on. See [The disk set](#the-disk-set) |
 | **Cassettes** | `cassettes/*.cas` | a cassette recorder, or a PC playing the tape | no disk drive needed: a tape still loads where a disk won't boot. See [Cassettes](#cassettes) |
@@ -139,15 +139,11 @@ DISK`.
 
 ### From the cartridge
 
-`carts/diag-cart.car` is an AtariMax 128K cartridge image (`.car` type
-41): write it to an AtariMax 128K flash cartridge (the 1 Mbit MaxFlash)
-with its own flasher. Maxflash Cartridge Studio loads raw images, not
-`.car`: for it use `carts/diag-cart-1mbit.bin`, the same 128K without the
-`.car`'s header (**Cartridge, Program, Maxflash 1Mbit Flash Cartridge**;
-as on the 8 Mbit below, not in a workbook). For the 8 Mbit MaxFlash (1
-MB) use `carts/diag-cart-8mbit.bin` instead,
-the same cartridge laid out for that one (see [On an 8 Mbit
-MaxFlash](#on-an-8-mbit-maxflash)). Either way the cartridge holds only
+`carts/diag-cart-8mbit.bin` is the cartridge: a raw 1 MB image for an
+8 Mbit MaxFlash flash cartridge (see [On an 8 Mbit
+MaxFlash](#on-an-8-mbit-maxflash) for writing it). The smaller
+1 Mbit (128K) MaxFlash isn't made for any more: the tests have outgrown
+it. The cartridge holds only
 the diag tests, with no Maxflash menu in front. The tests run from the
 cartridge itself, not from RAM, so it works on any Atari, an 8K 400
 included, and on a machine whose RAM is too sick to load a program.
@@ -180,11 +176,11 @@ are explained under [From the boot disk](#from-the-boot-disk)):
 - **The ROM test's `DIAG CART` line** is the cartridge checking each of
   its program banks (the tests' three and the dead test's five) against
   the CRC32 stored in it. On an XL/XE it also checks the built-in BASIC,
-  switching itself off for the moment it takes to read it. The 8 Mbit
-  cartridge checks the dead test's no-RAM banks too (86 banks in all).
+  switching itself off for the moment it takes to read it. It
+  checks the dead test's no-RAM banks too (86 banks in all).
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 86` (`OF 8` on the 128K one). That takes about 20 s on the 8 Mbit
-  and 2 s on the 128K; then the ROM lines take the counter's place.
+  OF 86`. That takes about 20 s; then the ROM lines take the counter's
+  place.
 
 #### On an 8 Mbit MaxFlash
 
@@ -204,10 +200,8 @@ Cycle Complete`. Things to know, from a 2.64 Studio:
   the cartridge back (Dump) right after programming set this off; the
   real check is the Atari itself: switch on, and the RAM test starts.
 
-The 8 Mbit cartridge switches itself off at a different address from the
-128K one, which is why it has its own file; the tests and screens are
-the same, `DIAG-CART` in the title bar included. Only the 8 Mbit one has
-room for the dead test's spoken results, and for its naming of the OS ROM
+The title bar says `DIAG-CART`. The cartridge's 1 MB has room for the
+dead test's spoken results, and for its naming of the OS ROM
 with no RAM at all (see [With no RAM at all](#with-no-ram-at-all)).
 
 ### The dead test
@@ -384,11 +378,6 @@ can't run without RAM.
   after them) or the tune plays, starts the round again from the tune.
   **OPTION** or up turns the screen off while held.
 
-**The 128K cartridge** has no room for all that: the OS chips show one at
-a time in the round's pause, each by a shorter checksum, `OK` (a known
-Atari chip), `UNKNOWN` or `NOT THERE`, and the other chips' row says
-`OTHER CHIPS NEED RAM` (their results need somewhere to stay).
-
 **On an 800 with its boards out:** pull the RAM boards and switch on:
 with the first slot's board out, bank 1 reads `NO RAM` (a fault) and
 zero page and the stack `BAD`; a board that is in but answers nothing
@@ -428,9 +417,7 @@ tape, the disks and the cartridge have it.
 
 ## Every test, and where to find it
 
-The boot disk and the cartridge have every test on their menu (above);
-`diag-cart.car` below stands for `diag-cart-1mbit.bin` and the 8 Mbit
-`diag-cart-8mbit.bin` too.
+The boot disk and the cartridge have every test on their menu (above).
 The tapes and the disk set have each one too. The columns are the RAM a
 file needs, and each cell lists the cartridge, then the disks, then the
 tapes. A machine can use everything in its own column and in the columns
@@ -438,16 +425,16 @@ to the left of it:
 
 | Line | Test | 8K+ | 16K+ | 32K+ |
 |---|---|---|---|---|
-| 0 | RAM | `diag-cart.car`, `diag-disk.atr`, `diag-8k-01-ram.atr`, `diag-8k-01-ram.cas` | `diag-16k-01-ram.cas` | `diag-32k-xl-xe.cas` |
-| 1 | ROMs (OS, BASIC, an XEGS's game, the program's self-check) | `diag-cart.car`, `diag-disk.atr`, `diag-8k-02-rom.atr`, `diag-8k-02-rom.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
-| 2 | keyboard | `diag-cart.car`, `diag-disk.atr`, `diag-8k-03-input.atr`, `diag-8k-03-input.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
-| 3 | console keys | `diag-cart.car`, `diag-disk.atr`, `diag-8k-03-input.atr`, `diag-8k-03-input.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
-| 4 | joysticks | `diag-cart.car`, `diag-disk.atr`, `diag-8k-04-ports.atr`, `diag-8k-04-ports.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
-| 5 | paddles | `diag-cart.car`, `diag-disk.atr`, `diag-8k-04-ports.atr`, `diag-8k-04-ports.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
-| 6 | POKEY (sound) | `diag-cart.car`\*, `diag-disk.atr` and `diag-8k-05-sound.atr` (\* with 16K), `diag-8k-05-sound.cas` | `diag-16k-02-system.cas`, `diag-16k-03-hello.cas`\* | `diag-32k-xl-xe.cas` |
-| 7 | GTIA/ANTIC (video) | `diag-cart.car`, `diag-disk.atr`, `diag-8k-06-video.atr`, `diag-8k-06-video.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
-| 8 | results and the final code | `diag-cart.car`, `diag-disk.atr` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
-| 9 | memory test | `diag-8k-memtest.atr` (on 16K: the 16k one), `diag-8k-memtest.cas` (400/800 only) | `diag-cart.car`, `diag-disk.atr` (line 9 needs 16K), `diag-16k-memtest.atr`, `diag-16k-memtest.cas` | |
+| 0 | RAM | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-01-ram.atr`, `diag-8k-01-ram.cas` | `diag-16k-01-ram.cas` | `diag-32k-xl-xe.cas` |
+| 1 | ROMs (OS, BASIC, an XEGS's game, the program's self-check) | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-02-rom.atr`, `diag-8k-02-rom.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
+| 2 | keyboard | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-03-input.atr`, `diag-8k-03-input.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
+| 3 | console keys | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-03-input.atr`, `diag-8k-03-input.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
+| 4 | joysticks | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-04-ports.atr`, `diag-8k-04-ports.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
+| 5 | paddles | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-04-ports.atr`, `diag-8k-04-ports.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
+| 6 | POKEY (sound) | `diag-cart-8mbit.bin`\*, `diag-disk.atr` and `diag-8k-05-sound.atr` (\* with 16K), `diag-8k-05-sound.cas` | `diag-16k-02-system.cas`, `diag-16k-03-hello.cas`\* | `diag-32k-xl-xe.cas` |
+| 7 | GTIA/ANTIC (video) | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-06-video.atr`, `diag-8k-06-video.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
+| 8 | results and the final code | `diag-cart-8mbit.bin`, `diag-disk.atr` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
+| 9 | memory test | `diag-8k-memtest.atr` (on 16K: the 16k one), `diag-8k-memtest.cas` (400/800 only) | `diag-cart-8mbit.bin`, `diag-disk.atr` (line 9 needs 16K), `diag-16k-memtest.atr`, `diag-16k-memtest.cas` | |
 
 \* with the sampled "hello" (POKEY item 7); the others play every other
 sound but that one.
@@ -1480,6 +1467,6 @@ with its first RAM board out (the fault, round after round, with no zero
 page or stack) and in a real 800XL. Every format has also run on the
 author's development set-up, the MiSTer's Atari800 core, as a 400/800
 and as an XL/XE (64K and a 128K 130XE). Not tried yet: a physical disk
-drive, the 128K AtariMax cartridge on a real machine, the cassettes on a
+drive, the cassettes on a
 real machine, and the dead test's naming of the OS ROM with no RAM at all
 (so far only in the simulator, with every ROM file the author has).

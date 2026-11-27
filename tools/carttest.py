@@ -40,6 +40,7 @@ XEGS32K = 60                    # s: rom-xegs' and rom-xegs-bad's look (the line
 NOISE16K = 30                   # s: rom-600xl-noise's (first there at that look)
 SLOT32K = 46                    # s: rom-rev4-slot's (the same)
 XEGS16K = 32                    # s: rom-xegs-16k's
+DIAGCART_T = 26                 # s: diagcart's (its summary is up from 24.7 s)
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
 #        [(time s, text) | (after s, time s, text) |
@@ -163,10 +164,14 @@ CHECKS = {
     'ram8k-builtin': ('diag-8k-01-ram.cas', ['--xl', '--basic', '@BASIC'],
                       [('ev', 0, CART_T, 0xD01A, 0x0E, 'max', 0),
                        (CART_T, 'ALL RAM PASSED')]),
-    # the diag cartridge (TRIG3 = 1 while it is in): no warning
-    'diagcart': ('diag-cart.car', ['--xl'],
-                 [('ev', 0, CART_T, 0xD01A, 0x0E, 'max', 0),
-                  (CART_T, '!CART IN WAY')]),
+    # the diag cartridge (TRIG3 = 1 while it is in): no warning, and the
+    # RAM under it tested: bank 3 whole, ALL PASSED (the dead test first,
+    # the RAM test from 7.6 s, its summary at the DIAGCART_T s look)
+    'diagcart': ('diag-cart-8mbit.car', ['--xl'],
+                 [('ev', 0, DIAGCART_T, 0xD01A, 0x0E, 'max', 0),
+                  (DIAGCART_T, '!CART IN WAY'),
+                  (DIAGCART_T, '5 BANK 3 $8000-$BFFF      PASS'),
+                  (DIAGCART_T, 'ALL PASSED')]),
 }
 
 

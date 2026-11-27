@@ -128,6 +128,29 @@ CHECKS = {
                 [(40, 70, '0 RAM, BANKS      CART IN WAY')]),
     'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:2:8'],
                  [(110, ' 0 RAM              SKIPPED')]),
+    # a 130XE (--xe; --xejunk: its extended RAM full of random bytes, as at
+    # power-on): found as 128K, the four extended banks tested (line 8 of
+    # the summary, up from 38.2 s: the 40 s look) and passed; then the
+    # menu, its line 0 PASS (from 62.5 s: the 64 s look)
+    'xe': (real_disk, ['--xe', '--xejunk', '--auto'],
+           [(40, 'FOUND: XL/XE  RAM 128K'), (40, '7 BANK 4 $C000-$FFFF      PASS'),
+            (40, '8 130XE BANKS 5-8         PASS'), (40, 'ALL PASSED'),
+            (64, ' 0 RAM              PASS'), (64, '|START=RUN')]),
+    # a stuck bit in an extended bank (--stuck xN: bank N + 5): line 8
+    # fails with that bank, the detail names it and the bit, and main RAM's
+    # bank 2, whose addresses the extended banks share, still passes (bank
+    # 7's summary is up from 41.5 s, bank 6's from 40.0 s: the 42 s look).
+    # xe-bank7: D2 stuck high in extended bank 2; then the menu's line 0
+    # (from 66.5 s: the 68 s look). xe-bank6: D7 stuck low in bank 1
+    'xe-bank7': (real_disk, ['--xe', '--stuck', 'x2:3:1', '--auto'],
+                 [(42, '4 BANK 2 $4000-$7FFF      PASS'),
+                  (42, '8 130XE BANKS 5-8         fail 7'), (42, 'DETAIL: XE BANK 7'),
+                  (42, 'BITS D2'), (42, 'FIX THIS FIRST'), (42, '!ALL PASSED'),
+                  (68, ' 0 RAM              fail 7')]),
+    'xe-bank6': (real_disk, ['--xe', '--stuck', 'x1:8:0'],
+                 [(42, '4 BANK 2 $4000-$7FFF      PASS'),
+                  (42, '8 130XE BANKS 5-8         fail 6'), (42, 'DETAIL: XE BANK 6'),
+                  (42, 'BITS D7'), (42, 'FIX THIS FIRST'), (42, '!ALL PASSED')]),
 }
 
 
