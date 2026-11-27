@@ -909,6 +909,14 @@ Every section has the same shape:
 2. The steps, in level order. The build's check on the source keeps the
    order.
 3. What to expect on the next run.
+4. **Where to read more** (Mike, 2026-11-26: "keep urls for citing, also
+   useful for diagnostic so reference the site list in the diagnostic
+   explanation where applicable"): the manual, schematic or page that
+   backs a step, with its figure or page, from the guide's sources list.
+   That list keeps every URL of docs/design/atari-rom-sockets.md's
+   "Sources" (the service manuals, schematics and parts lists). A section
+   cites only where a source really helps the step; it never cites for
+   the sake of it.
 
 | Level | Name | What the user needs | Examples |
 |---|---|---|---|
