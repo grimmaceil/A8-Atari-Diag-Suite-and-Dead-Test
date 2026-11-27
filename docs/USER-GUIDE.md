@@ -439,7 +439,7 @@ to the left of it:
 | Line | Test | 8K+ | 16K+ | 32K+ |
 |---|---|---|---|---|
 | 0 | RAM | `diag-cart.car`, `diag-disk.atr`, `diag-8k-01-ram.atr`, `diag-8k-01-ram.cas` | `diag-16k-01-ram.cas` | `diag-32k-xl-xe.cas` |
-| 1 | ROMs (OS, BASIC, the program's self-check) | `diag-cart.car`, `diag-disk.atr`, `diag-8k-02-rom.atr`, `diag-8k-02-rom.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
+| 1 | ROMs (OS, BASIC, an XEGS's game, the program's self-check) | `diag-cart.car`, `diag-disk.atr`, `diag-8k-02-rom.atr`, `diag-8k-02-rom.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
 | 2 | keyboard | `diag-cart.car`, `diag-disk.atr`, `diag-8k-03-input.atr`, `diag-8k-03-input.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
 | 3 | console keys | `diag-cart.car`, `diag-disk.atr`, `diag-8k-03-input.atr`, `diag-8k-03-input.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
 | 4 | joysticks | `diag-cart.car`, `diag-disk.atr`, `diag-8k-04-ports.atr`, `diag-8k-04-ports.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
@@ -550,7 +550,7 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 | Test | Items |
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
-| 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge) |
+| 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one |
 | 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed |
 | 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard |
 | 4 Joysticks | the port, 1-4: a line was already active at the start (stuck) |
@@ -699,6 +699,34 @@ On an XL/XE the OS is one 16K chip, named as a whole:
    is always one of them. `NONE` on a 1200XL with no cartridge in.
 4. The character set's checksum.
 5. The result.
+
+#### On an XE Game System
+
+The XEGS has one 32K ROM chip (U7) with three things in it: the OS (rev
+4), BASIC (rev C) and its built-in game, Missile Command. The test reads
+all three, so the whole chip is checked:
+
+```
+OS XL/XE   REV 4             $1EAF4002
+DIAG CART  SELF-CHECK OK
+BASIC      REV C             $7D684184
+GAME       MISSILE COMMAND   $BDCA01FB
+```
+
+`GAME UNKNOWN` (in inverse) is a fault, item 7: that part of the chip
+reads wrong. The OS and BASIC are in the same chip, so look at their
+lines too.
+
+- The cartridge reads the game, and so do `diag-16k-02-system` and
+  `diag-32k-xl-xe`. The boot disk and `diag-8k-02-rom` (tape and disk)
+  have no room for it: on an XEGS they show the OS and BASIC only. Use
+  the cartridge for the whole chip.
+- From a tape, take any cartridge out first: one in the slot covers the
+  game (and BASIC).
+- No other machine has a game ROM, so no other machine shows the line.
+  The one exception: an XL/XE fitted with the XEGS's OS (rev 4) shows
+  `GAME NONE`, which is not a fault there. On a real XEGS, `GAME NONE`
+  means the chip gave no game when the test switched it in.
 
 ### BASIC cartridges
 

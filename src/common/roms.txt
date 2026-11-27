@@ -14,12 +14,14 @@
 # (//TRUENAS/Media/games/ATARI800/_sysroms, '... - CRC 0E86D61D.rom').
 # KIND: atari (a production ROM: PASS) or repl (a replacement: named, NOT
 # ATARI, never a pass). FIT: 800 (10K, $D800-$FFFF: the FP chip, the $E000
-# and $F000 chips), fp (2K, $D800-$DFFF), xl (16K, $C000-$FFFF), basic (8K).
+# and $F000 chips), fp (2K, $D800-$DFFF), xl (16K, $C000-$FFFF), basic (8K),
+# game (8K: the XEGS's built-in game, $A000-$BFFF with PORTB bit 6 = 0).
 # SCREEN-NAME: the ROM phase's name (up to 15 characters, the font's 64).
 # ROMTAB-NAME: as test 1 shows it: after "REV " for an Atari ROM, the whole
-# name for a replacement (inverse, as UNKNOWN is). Name numbers go in this
-# order: Atari OS, then BASIC, then the replacements. Prototypes are never
-# in the list (Mike: "skip prototypes").
+# name for a replacement (inverse, as UNKNOWN is), and for a game (plain).
+# Name numbers go in this order: Atari OS, then BASIC, then the
+# replacements, then the game. Prototypes are never in the list (Mike:
+# "skip prototypes").
 
 # Atari production, 400/800. The FP chip is the same in every set: it has
 # no file of its own (it is each set's $D800 chip), and its own name.
@@ -43,6 +45,11 @@ F0A236D3 atari xl    REV 59A         | 59A
 4BEC4DE2 atari basic BASIC REV A     | A
 F0202FB3 atari basic BASIC REV B     | B
 7D684184 atari basic BASIC REV C     | C
+
+# The XEGS's built-in game (test 1 only, as BASIC). No file of its own: the
+# first 8K of the XEGS's one 32K chip (C101687, CRC32 D50260D1: Missile
+# Command, BASIC rev C, OS rev 4, in that order)
+BDCA01FB atari game  MISSILE COMMAND | MISSILE COMMAND
 
 # Replacements, 400/800 (Newell OSN 6.01's FP chip is the FastChip)
 D54388A0 repl  fp    FASTCHIP        | FASTCHIP

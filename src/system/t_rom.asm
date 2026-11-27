@@ -11,6 +11,7 @@
 ;   item 5: OS chips from different revisions
 ;   item 6: this program's own copy fails its CRC32 (selfchk): the tape or
 ;           boot disk's piece as it sits in RAM, or the cartridge's code banks
+;   item 7: an XE Game System's built-in game matches no known one (ROMGAME)
 ; A ROM that matches is read once: a bad read would not match. One that
 ; doesn't is read again, to tell flaky from merely unknown.
 ;
@@ -27,21 +28,46 @@
 ; cartridge there (a BASIC cartridge: the OS boots a tape or a disk with it
 ; in, and never starts it), or else the XL/XE's built-in ROM (PORTB bit 1
 ; = 0). On the diag cartridge a 400/800 has none: it has the slot.
+;
+; The XE Game System has one 32K chip: Missile Command, BASIC rev C and the
+; OS (rev 4), in that order. Its game comes in at $A000-$BFFF with PORTB bit
+; 6 = 0, below BASIC (bit 1 = 0 hides it) and below a cartridge (the Altirra
+; Hardware Reference Manual, 2.6; MAME's xegs_state::portb_cb). ROMGAME:
+; test 1 reads it too (gameread), after BASIC, on any XL/XE where a ROM
+; answers there with bit 6 = 0 and BASIC out: its line, GAME, and item 7
+; if it matches no known one. No such ROM: no line, but under the XEGS's own
+; OS (rev 4), where the line says NONE (a rev 4 chip in another XL/XE; not
+; a fault). The cartridge has it, and the tapes with the room: the 16k
+; system tape and the 32k+ tape. The 8K ROM tape and the boot disk's ROM
+; piece (NOXLREPL: the builds with no room) leave it out.
+	.ifndef NOXLREPL
+ROMGAME	= 1
+	.endif
 
 CRC	= $86			; 4: CRC32 being built (zero page: the inner loop)
 OSCRC	= T3D+$03		; 3 x 4: 400/800 chips $D800, $E000, $F000;
 				; XL/XE whole, $C000 half, $E000 half
 BASICCRC	= T3D+$0F		; 4
+	.ifdef ROMGAME		; (romline's slots: slot n's CRC32 at OSCRC+4n,
+GAMECRC	= T3D+$13		; 4   its name number at OSID+n; the game is
+OSID	= T3D+$17		; 3   slot 4, so the numbers sit after its CRC32)
+BASID	= T3D+$1A
+GAMEID	= T3D+$1B
+ROMHAVE	= T3D+$1C		; bit 1: BASIC read, bit 2: halves read, bit 3:
+				; the game read, bit 4: no game under OS rev 4
+GAMETAIL	= $BFF0			; 16: gameread's bytes, to tell a game ROM by
+	.else
 OSID	= T3D+$13		; 3: name number of each OSCRC ($FF: unknown)
 BASID	= T3D+$16
 ROMHAVE	= T3D+$17		; bit 1: BASIC read, bit 2: halves read
+	.endif
 BWAT	= $0100			; the cartridge: its BASIC and bank readers, in
 BWHAVE	= $8B			; low RAM; nonzero: BASIC was there / a bank failed
 				; (the bottom of the stack page, which is the
 				; program's own once low RAM has passed: the
 				; stack starts at $01FF and, with interrupts
 				; off, is at most 7 bytes deep while a reader
-				; runs and 9 in the counter (deadtest.py's
+				; runs and 8 in the counter (deadtest.py's
 				; self-xl checks it); the readers end below BWTOP)
 BWTOP	= $01C0
 	.ifdef ROM
@@ -105,16 +131,42 @@ tr_osok	jsr mixed
 	sta BADMASK+1
 tr_bas
 	jsr basread		; BASIC: a cartridge, or built in
-	bcc tr_font
+	bcc tr_game
 	lda #2
 	ora ROMHAVE
 	sta ROMHAVE
 	jsr basname
 	cmp #$FF		; not revision A, B or C: item 2 (any other
-	bne tr_font		; cartridge reads so too: the guide says so)
+	bne tr_game		; cartridge reads so too: the guide says so)
 	lda #2
 	ora BADMASK+1
 	sta BADMASK+1
+
+tr_game
+	.ifdef ROMGAME
+	jsr gameread		; the XEGS's game, where PORTB bit 6 has one
+	bcc tg_no
+	lda #8
+	ora ROMHAVE
+	sta ROMHAVE
+	ldx #GAMECRC-OSCRC	; crcid's X counts from OSCRC
+	lda #<tab_game
+	ldy #>tab_game
+	jsr crcid
+	sta GAMEID
+	cmp #$FF		; not a known game: item 7
+	bne tr_font
+	lda #64
+	ora BADMASK+1
+	sta BADMASK+1
+	bne tr_font		; (always)
+tg_no	lda OSID		; none: said so under the XEGS's own OS
+	cmp #RN_1EAF4002
+	bne tr_font
+	lda #16
+	ora ROMHAVE
+	sta ROMHAVE
+	.endif
 
 tr_font	lda CHSTAB		; the font, summed twice by dprereq
 	bne tr_show
@@ -326,6 +378,87 @@ bc_lp	lda bw_src,x
 	bne bc_lp
 	rts
 
+; gameread, on the cartridge: the XEGS's game into GAMECRC. C clear: none
+; (a 400/800; an XL/XE where no ROM comes in at $A000 with PORTB bit 6 =
+; 0). As basread: its reader in low RAM (xg_src, with crcpg behind it)
+; switches the cartridge off, the game in, takes the CRC and switches this
+; bank back in.
+gameread	lda MACHINE
+	bne gr_xl
+	clc
+	rts
+gr_xl	jsr xgcopy
+	jsr crcnew
+	jsr BWAT
+	lda BWHAVE
+	cmp #1			; C set: a game
+	bcc gr_x
+	ldx #3
+gr_put	lda CRC,x
+	eor #$FF
+	sta GAMECRC,x
+	dex
+	bpl gr_put
+gr_x	rts
+
+; xgcopy: the game's low-RAM reader (xg_src) to BWAT, and crcpg behind it.
+xgcopy	ldx #xg_end-xg_src-1
+gc_rd	lda xg_src,x
+	sta BWAT,x
+	dex
+	bpl gc_rd
+	ldx #crcend-crcpg-1
+gc_crc	lda crcpg,x
+	sta BWAT+xg_end-xg_src,x
+	dex
+	bpl gc_crc
+	rts
+
+	.if xg_end-xg_src>128
+	.error "the game's low-RAM reader is too long for xgcopy"
+	.endif
+	.if BWAT+xg_end-xg_src+crcend-crcpg>BWTOP
+	.error "the game's low-RAM reader reaches the stack's part of its page"
+	.endif
+; xg_src: runs at BWAT, a copy of crcpg right behind it (xgcopy). The 8K's
+; last 16 bytes ($BFF0-$BFFF, GAMETAIL) with BASIC and the game out (RAM, or
+; with none there the bus), then with the game in: the same both ways is no
+; game ROM (a write can't tell: an empty bus doesn't keep one either). The
+; last 16, a cartridge's tail: Missile Command's first 2K is all $00, as
+; RAM nothing has written to can be.
+xg_src	sta CARTOFF		; the cartridge off
+	lda PORTB
+	pha
+	ora #$42		; BASIC out, the game out
+	sta PORTB
+	ldx #15
+xg_sv	lda GAMETAIL,x
+	sta CRCSV,x
+	dex
+	bpl xg_sv
+	lda PORTB
+	and #$BF		; the game in
+	sta PORTB
+	lda #0
+	sta BWHAVE
+	ldx #15
+xg_cmp	lda GAMETAIL,x
+	cmp CRCSV,x
+	bne xg_rom
+	dex
+	bpl xg_cmp
+	bmi xg_out		; the same both ways: no game
+xg_rom	inc BWHAVE
+	lda #$A0
+	ldx #32
+	jsr BWAT+xg_end-xg_src
+xg_out	pla
+	sta PORTB
+	ldx #3-OTHER		; this bank back in
+	sta $D500,x
+	rts
+xg_end
+
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
@@ -505,6 +638,56 @@ br_put	lda CRC,x
 	bpl br_put
 	rts
 	icl '../common/slotrom.asm'
+	.ifdef ROMGAME
+; gameread: the XEGS's game into GAMECRC. C clear: none to see: a 400/800,
+; a cartridge in the slot (TRIG3: it covers the game), or no ROM coming in
+; at $A000 with PORTB bit 6 = 0: the 8K's last 16 bytes ($BFF0-$BFFF,
+; GAMETAIL) read the same with BASIC and the game out (RAM, or with none
+; there the bus) as with the game in. (The last 16, a cartridge's tail:
+; Missile Command's first 2K is all $00, as RAM nothing has written to
+; can be.)
+gameread	lda MACHINE
+	beq gr_no
+	lda $D013		; TRIG3: 1 = a cartridge in the slot
+	lsr
+	bcs gr_no
+	lda PORTB
+	sta PBSAVE
+	ora #$42		; BASIC out, the game out
+	sta PORTB
+	ldx #15
+gr_sv	lda GAMETAIL,x
+	sta CRCSV,x
+	dex
+	bpl gr_sv
+	lda PORTB
+	and #$BF		; the game in
+	sta PORTB
+	ldx #15
+gr_cmp	lda GAMETAIL,x
+	cmp CRCSV,x
+	bne gr_rom
+	dex
+	bpl gr_cmp
+	clc			; the same both ways: no game
+	bcc gr_out
+gr_rom	jsr crcnew
+	lda #$A0
+	ldx #32
+	jsr crcpg
+	ldx #3
+gr_put	lda CRC,x
+	eor #$FF
+	sta GAMECRC,x
+	dex
+	bpl gr_put
+	sec
+gr_out	lda PBSAVE		; (keeps C)
+	sta PORTB
+	rts
+gr_no	clc
+	rts
+	.endif
 	.endif
 
 ; basname: name BASICCRC into BASID (A too).
@@ -703,7 +886,8 @@ ci_no	lda CIENT
 	rts
 
 ; rominfo: the ROM lines from row A: each OS chip (or the XL/XE image, and
-; its halves if it is unknown), BASIC or the cartridge, the font.
+; its halves if it is unknown), BASIC or the cartridge, the XEGS's game
+; (ROMGAME), the font.
 rominfo	sta CNT
 	lda MACHINE
 	bne ri_xl
@@ -763,7 +947,29 @@ ri_have	ldx #3			; BASICCRC is OSCRC+12 and BASID is OSID+3: slot 3
 	lda #<s_rbas
 	ldy #>s_rbas
 	jsr romline
-ri_ch	lda CNT
+ri_ch
+	.ifdef ROMGAME
+	lda ROMHAVE		; the XEGS's game: read, or (under its OS) none
+	and #8
+	beq ri_gn
+	ldx #4			; GAMECRC is OSCRC+16 and GAMEID is OSID+4: slot 4
+	lda #<s_rgame
+	ldy #>s_rgame
+	jsr romline
+	jmp ri_gx
+ri_gn	lda ROMHAVE
+	and #16
+	beq ri_gx
+	lda #<s_rgame
+	ldy #>s_rgame
+	jsr ri_lbl
+	lda #<s_none
+	ldy #>s_none
+	jsr puts
+	inc CNT
+ri_gx
+	.endif
+	lda CNT
 	jmp chinfo
 
 ; ri_lbl: label A/Y at column 0 of row CNT, then the cursor at column 11.
@@ -782,7 +988,7 @@ ri_lbl	pha
 	jmp at
 
 ; romline: row CNT (then CNT+1): label A/Y, then the name of slot X (0-2:
-; the OS, 3: BASIC) and its CRC32.
+; the OS, 3: BASIC, 4: the game) and its CRC32.
 romline	stx MTMP
 	jsr ri_lbl
 	ldx MTMP
@@ -792,7 +998,8 @@ romline	stx MTMP
 	lda #<s_unk		; unknown: a fault (inverse)
 	ldy #>s_unk
 	bne rl_p
-rl_k	cmp #ROM_REPL		; an OS or BASIC rev (below the replacements): "REV " first
+rl_k	cmp #ROM_REPL		; an OS or BASIC rev (below the replacements and
+				; the game): "REV " first
 	bcs rl_nr
 	pha
 	lda #<s_rev
@@ -844,3 +1051,6 @@ s_rf0	dta d'OS $F000',$FF
 s_rc0	dta d'OS $C000',$FF
 s_rxl	dta d'OS XL/XE',$FF
 s_rbas	dta d'BASIC',$FF
+	.ifdef ROMGAME
+s_rgame	dta d'GAME',$FF
+	.endif

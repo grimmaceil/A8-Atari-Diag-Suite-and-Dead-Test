@@ -31,6 +31,52 @@ lists write a socket as `X` + the label (`XU4` is the socket for `U4`).
 | XEGS SECAM (board C100622) | **U5** | Same 32K chip | C101687 (drawn as "CO101607", a slip) | Not stated | Not determined |
 | 1450XLD | not researched | | | | The only schematic found is a .zip (see "Not downloaded") |
 
+### The XEGS's 32K chip: what is where
+
+One chip, C101687 (CRC32 D50260D1, 32,768 bytes). Its three parts, in the
+chip's own order:
+
+| In the chip | What | CRC32 of the part | Where the CPU sees it | Switched in by |
+|---|---|---|---|---|
+| $0000-$1FFF | Missile Command (the XEGS's version) | BDCA01FB | $A000-$BFFF | PORTB bit 6 = 0, with BASIC out (bit 1 = 1) and no cartridge |
+| $2000-$3FFF | BASIC rev C | 7D684184 | $A000-$BFFF | PORTB bit 1 = 0, with no cartridge |
+| $4000-$7FFF | OS rev 4 | 1EAF4002 | $C000-$CFFF, $D800-$FFFF; its $D000-$D7FF (the self-test) at $5000-$57FF | PORTB bit 0 = 1; the self-test with bit 7 = 0 too |
+
+How this was settled:
+
+- **The dump itself.** The file `... 32K XEGS - CRC D50260D1.rom` cut in
+  8K pieces gives CRC32 BDCA01FB, 7D684184 (the BASIC rev C dump's), and
+  for the last 16K 1EAF4002 (the OS rev 4 dump's). The first 8K ends in a
+  cartridge header (start $A800, init $B194). `tools/mkromid.py --check`
+  repeats this every run.
+- **Altirra Hardware Reference Manual**, appendix F (firmware database),
+  "Atari XEGS combined ROM": the chip holds Missile Command, BASIC rev C
+  and the XEGS's OS, "in that order", and the database lists the same
+  three CRC32s (the game as "Missile Command (XEGS)", BDCA01FB).
+- **MAME**, `atari400.cpp`: `ROM_LOAD("c101687.rom", 0x8000, 0x8000,
+  CRC(d50260d1))`, so the chip's first byte is at $8000 of its region and
+  the OS at $C000; its $A000 bank is entry 0 or 1 of 8K from $8000 (0 the
+  game, 1 BASIC).
+
+**The PORTB rule.** At $A000-$BFFF the first of these that applies is
+read: a cartridge (RD5); BASIC, if PORTB bit 1 = 0; the game, if PORTB bit
+6 = 0; RAM. So bit 6 alone does not show the game while BASIC is in.
+
+- Altirra Hardware Reference Manual, 2.6 (Bank switching): at
+  $A000-$BFFF the cartridge comes first, then the BASIC ROM, then RAM; on
+  the XEGS PORTB bit 6 = 0 enables the game ROM, which ranks below BASIC,
+  so BASIC hides it when bit 1 is 0 too.
+- MAME's `xegs_state::portb_cb` and `xegs_mem`: `game_rom = !BIT(data, 6)`,
+  `basic_rom = !BIT(data, 1)`; either one maps the ROM bank, and the bank
+  is BASIC whenever `basic_rom` is set; the cartridge's RD5 view sits
+  above both.
+- Altirra's help, "The XE Game System (XEGS)": the OS starts the game with
+  the keyboard detached or SELECT held. (How the OS decides; test 1 sets
+  the bits itself.)
+
+Not checked on a real XEGS: the sources above are two emulators' authors'
+accounts, which agree.
+
 ### Does the 400 use the 800's ROM board?
 
 No. The 400 has no personality board. Its three ROM chips sit in sockets
@@ -152,6 +198,15 @@ XEGS   U7 (OS, BASIC AND GAME IN ONE)
 | Sams Computerfacts, Atari 800XL | Parts list (U4 NCR2364 C060302, U5 C061598) | https://archive.org/details/atari800xlsamscomputerfactstechnicalservice |
 | Sams Computerfacts CC16, Atari 130XE (1986) | Semiconductors list (U4 C024947A, U5 C061598B); logic chart | https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams |
 | Atari XE Field Service Manual (compiled by Jerzy Sobola) | Figs 2-1 to 2-11 (130XE, 65XE, 800XE schematics: U5 "OS ROM", U4 "BASIC"); Fig 2-13 (XEGS C100417: U7); Fig 2-14 (XEGS board photo); Fig 2-15 (XEGS SECAM C100622: U5); p. 3-2 (C061598 and C300717) | https://jsobola.atari8.info/DEREATARI/literatdere/Atari%20XE%20Field%20Service%20Manual.pdf |
+
+### The XEGS's 32K chip (added 2026-11-27)
+
+| Document | Where in it | URL |
+|---|---|---|
+| Altirra Hardware Reference Manual, Avery Lee, 2026-01-02 edition | 2.6 Bank switching ("BASIC ROM overlap", "Game ROM (XEGS only)"); appendix F, firmware database ("Atari XEGS OS version 4", "Atari XEGS combined ROM", "Missile Command (XEGS)") | https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf |
+| MAME, `src/mame/atari/atari400.cpp` (copy read 2026-11-23) | `xegs_state::xegs_mem`, `xegs_state::machine_start`, `xegs_state::portb_cb`; `ROM_START( xegs )` | https://github.com/mamedev/mame/blob/master/src/mame/atari/atari400.cpp |
+| Altirra 4.40's help (`Altirra.chm`, installed with the emulator) | "The XE Game System (XEGS)" (`systems-xegs.html`) | https://www.virtualdub.org/altirra.html |
+| The chip's dump, `Atari XEGS ROM rev 4 - OS + BASIC C + Missile Command - 1987-05-07 - 32K XEGS - CRC D50260D1.rom` | Its three parts' CRC32s (`tools/mkromid.py --check`) | (Mike's `_sysroms`) |
 
 ### 1200XL schematic (added later)
 

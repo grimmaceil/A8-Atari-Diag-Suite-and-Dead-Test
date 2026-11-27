@@ -8,7 +8,10 @@
 ; name number of the list's line with that CRC32. NOXLREPL (a build
 ; with no room for them: the 8K ROM tape and the boot disk's ROM
 ; piece) leaves out the XL/XE replacements: such a chip reads as
-; unknown there, as any other.
+; unknown there, as any other. ROMGAME (test 1 where it reads the XEGS's
+; game, t_rom.asm): the game's table (tab_game) and its name, the last
+; name number (so never with NOXLREPL: the numbers before it are the
+; XL/XE replacements').
 RN_6A5D766E	= 0	; REV A/B, ANY
 RN_C1B3BB02	= 1	; REV A NTSC
 RN_72B3FED4	= 2	; REV A PAL
@@ -44,6 +47,7 @@ RN_138EEE5E	= 31	; XL FIX
 RN_10ABFD80	= 32	; OLDRUNNER
 RN_2E2C0630	= 33	; MYIDE 4.3E
 RN_2EEE705F	= 34	; ALTIRRAOS 3.44
+RN_BDCA01FB	= 35	; MISSILE COMMAND
 ROM_REPL	= 16	; the first replacement
 ; 400/800: each chip on its own ($D800-$DFFF, $E000-$EFFF, $F000-$FFFF)
 tab_d8	.byte 3
@@ -170,6 +174,14 @@ tab_bas	.byte 3		; BASIC (the XL/XE's built-in ROM is B or C)
 	.byte RN_F0202FB3
 	.dword $7D684184
 	.byte RN_7D684184
+	.ifdef ROMGAME
+	.ifdef NOXLREPL
+	.error "ROMGAME: not with NOXLREPL (the name numbers)"
+	.endif
+tab_game	.byte 1		; the XEGS's built-in game ($A000, PORTB bit 6 = 0)
+	.dword $BDCA01FB
+	.byte RN_BDCA01FB
+	.endif
 
 romnames .word nm_6A5D766E, nm_C1B3BB02, nm_72B3FED4, nm_0E86D61D, nm_0C913DFC, nm_643BCC98
 	.word nm_1F9CD270, nm_29F133F7, nm_1EAF4002, nm_C5C11546, nm_1A1D7B1B, nm_45F47988
@@ -179,6 +191,9 @@ romnames .word nm_6A5D766E, nm_C1B3BB02, nm_72B3FED4, nm_0E86D61D, nm_0C913DFC, 
 	.word nm_BFA09B66, nm_64B77137, nm_E4BF5B98, nm_8CD48719, nm_BE2242DA, nm_820C9819
 	.word nm_BBBCD15C, nm_5B1EADF3, nm_A991769B, nm_5CBDC47B, nm_41BB4047, nm_A01830AD
 	.word nm_138EEE5E, nm_10ABFD80, nm_2E2C0630, nm_306064D2
+	.endif
+	.ifdef ROMGAME
+	.word nm_BDCA01FB
 	.endif
 nm_6A5D766E	dta d'A/B, ANY',$FF
 nm_C1B3BB02	dta d'A NTSC',$FF
@@ -215,4 +230,7 @@ nm_A01830AD	dta d'BIBOMON'*,$FF
 nm_138EEE5E	dta d'XL FIX'*,$FF
 nm_10ABFD80	dta d'OLDRUNNER'*,$FF
 nm_2E2C0630	dta d'MYIDE 4.3E'*,$FF
+	.endif
+	.ifdef ROMGAME
+nm_BDCA01FB	dta d'MISSILE COMMAND',$FF
 	.endif

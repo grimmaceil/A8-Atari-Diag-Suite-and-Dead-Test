@@ -36,6 +36,8 @@ BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 LINES_PER_S = 15700
 STEP = 2
 CART_T = 30                     # s: the 8k RAM tape's results are up by then (13 s)
+XEGS32K = 60                    # s: rom-xegs' and rom-xegs-bad's look (the lines up by then)
+XEGS16K = 32                    # s: rom-xegs-16k's
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
 #        [(time s, text) | (after s, time s, text) |
@@ -108,7 +110,31 @@ CHECKS = {
     # on the 32k+ tape (the full list: the 8K ROM tape leaves out the
     # XL/XE replacements, NOXLREPL); a 400/800 Rev B PAL is on the 8K tape
     'rom-replxl': ('diag-32k-xl-xe.cas', ['--xl', '--osrom', '@BFA09B66', '--auto'],
-                   [(38, 'OS XL/XE   omnimon#xl')]),
+                   [(38, 'OS XL/XE   omnimon#xl'), (38, '!GAME  ')]),
+    # test 1 on an XE Game System (sim.py's --xegs): the tapes with room
+    # for it read the game too (PORTB bit 6 = 0, BASIC out): the 32k+ tape
+    # (after its RAM test, by itself: the lines at the XEGS32K s look) and
+    # the 16k system tape (START at its menu at 20 s: at the XEGS16K s
+    # look; nothing has written to its RAM at $A000, all $00 as the game's
+    # first 2K is). The 8K ROM tape has no room: no game line
+    'rom-xegs': ('diag-32k-xl-xe.cas', ['--xegs', '--osrom', '@D50260D1'],
+                 [(XEGS32K, 'OS XL/XE   REV 4             $1EAF4002'),
+                  (XEGS32K, 'BASIC      REV C             $7D684184'),
+                  (XEGS32K, 'GAME       MISSILE COMMAND   $BDCA01FB'),
+                  (XEGS32K, 'TEST 1 PASS')]),
+    'rom-xegs-16k': ('diag-16k-02-system.cas', ['--xegs', '--osrom', '@D50260D1',
+                                                '--con', 'START:20'],
+                     [(XEGS16K, 'BASIC      REV C             $7D684184'),
+                      (XEGS16K, 'GAME       MISSILE COMMAND   $BDCA01FB'),
+                      (XEGS16K, 'TEST 1 PASS')]),
+    'rom-xegs-bad': ('diag-32k-xl-xe.cas', ['--xegs', '--osrom', '@D50260D1',
+                                           '--gamepoke', 'B000=00'],
+                     [(XEGS32K, 'BASIC      REV C             $7D684184'),
+                      (XEGS32K, 'GAME       unknown'), (XEGS32K, '!GAME       MISSILE'),
+                      (XEGS32K, 'TEST 1 fail, ITEMS 7')]),
+    'rom-xegs-8k': ('diag-8k-02-rom.cas', ['--xegs', '--osrom', '@D50260D1', '--auto'],
+                    [(38, 'OS XL/XE   REV 4             $1EAF4002'),
+                     (38, 'BASIC      REV C             $7D684184'), (38, '!GAME  ')]),
     'rom-bpal': ('diag-8k-02-rom.cas', ['--osrom', '@0C913DFC', '--auto'],
                  [(38, 'OS $E000   REV B PAL')]),
     # nothing hidden: no warning, and the RAM passes

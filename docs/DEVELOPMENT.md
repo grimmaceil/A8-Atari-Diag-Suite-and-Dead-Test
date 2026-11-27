@@ -697,9 +697,9 @@ and BASIC reads too. The CRC32s are the same ones.
 - **The readers** (`bw_src`, `bk_src` and a copy of `crcpg`, 144 bytes)
   go to `BWAT` = $0100, the bottom of the stack page, since the table
   has $0600: the stack starts at $01FF and, with interrupts off, is at
-  most 7 bytes deep while a reader runs and 9 in the counter (the
-  simulator prints the lowest S, and `self-xl` checks it), and the
-  build stops if the readers reach $01C0 (`BWTOP`).
+  most 7 bytes deep while a reader runs and 8 in the counter (the
+  simulator prints the lowest S, and `self-xl` checks it: `S_LOW`,
+  $F7), and the build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
   m` before each bank is read (m = `CODEBK` + `DEADCODE`), and `t_rom`
   clears the row for the ROM lines. Without a picture, nothing.
@@ -716,17 +716,19 @@ sources), never the values of one machine.
 `src/common/roms.txt` is every ROM the programs name, a line each: its
 CRC32, its kind (`atari`, a production ROM: a pass; `repl`, a
 replacement: named, never a pass), where it fits (`800`, `fp`, `xl`,
-`basic`), its name in the dead test's ROM phase and its name in test 1.
-Atari's production OS ROMs (the 400/800's four sets and the FP chip, the
-XL/XE's eight), BASIC A-C, and the replacements: 3 for the 400/800 and
-the top 16 for the XL/XE. No prototypes (Mike: "skip prototypes").
+`basic`, `game`), its name in the dead test's ROM phase and its name in
+test 1. Atari's production OS ROMs (the 400/800's four sets and the FP
+chip, the XL/XE's eight), BASIC A-C, the XE Game System's built-in game
+(Missile Command, `game`: see [The XEGS's game](#the-xegss-game)), and
+the replacements: 3 for the 400/800 and the top 16 for the XL/XE. No
+prototypes (Mike: "skip prototypes").
 `tools/mkromid.py` makes every table from it, run by hand with the ROM
 dumps (`//TRUENAS/Media/games/ATARI800/_sysroms`, each file named by its
 CRC32); its outputs are committed, so the build never needs the dumps:
 
 | Output | What |
 |---|---|
-| `src/common/romtab.asm` | test 1's and stage A's CRC32 tables and names; the replacements' name numbers from `ROM_REPL` (inverse, no `REV`; item 3, never item 5) |
+| `src/common/romtab.asm` | test 1's and stage A's CRC32 tables and names; the replacements' name numbers from `ROM_REPL` (inverse, no `REV`; item 3, never item 5); the game's table (`tab_game`), name and number, the last one, only where `ROMGAME` is defined |
 | `src/deadtest/romcrc8.asm` | the 128K's no-RAM chip phase (`rphase`, v0.15's): the Atari chips' CRC-8s in its byte order |
 | `src/deadtest/crc32tab.asm` | stage A's CRC32 table |
 | `src/deadtest/romidsym.asm` | the 8 Mbit's ROM phase: its lines' numbers (`RT_<T>_*`), the floating bus's CRC-8s, the 400/800 candidate counts, the machine test's counts (equates only) |
@@ -734,7 +736,8 @@ CRC32); its outputs are committed, so the build never needs the dumps:
 | `src/deadtest/romtext.txt` | its screen lines (`mkdtext.py`'s format) |
 
 `python tools/mkromid.py --check` checks the list against the dumps
-(every CRC32 there; the FP chip in every Atari set; the XL/XE candidates
+(every CRC32 there; the XEGS's 32K chip is the game, BASIC rev C and OS
+rev 4 in that order, each in the list; the FP chip in every Atari set; the XL/XE candidates
 told apart by $C000's (p1, p2) alone, the 400/800 chips by their own
 across all three sockets; no candidate taken for a floating or blank
 region; the machine test's two lists share no pair, and none is a
@@ -744,6 +747,50 @@ checks use them too. `NOXLREPL` leaves the 16 XL/XE replacements out of a
 romtab: the 8K ROM tape (`diag-8k-02-rom`, and its disk) and the boot
 disk's ROM piece, which have no room for them; there an XL/XE
 replacement shows `UNKNOWN` (still not a pass).
+
+### The XEGS's game
+
+The XE Game System has one 32K ROM (C101687, CRC32 D50260D1), not an OS
+chip and a BASIC chip. Its layout, as `mkromid.py --check` reads it from
+the dump:
+
+| In the chip | What | CRC32 | The CPU sees it at |
+|---|---|---|---|
+| $0000-$1FFF | Missile Command | BDCA01FB | $A000-$BFFF, PORTB bit 6 = 0 (and BASIC out) |
+| $2000-$3FFF | BASIC rev C | 7D684184 | $A000-$BFFF, PORTB bit 1 = 0 |
+| $4000-$7FFF | OS rev 4 | 1EAF4002 | $C000-$FFFF (the self-test at $5000-$57FF with bit 7 = 0) |
+
+At $A000-$BFFF the first that applies is read: a cartridge, BASIC (bit 1
+= 0), the game (bit 6 = 0), RAM. So the game needs bit 6 = 0 and bit 1 =
+1, and no cartridge. The sources (the Altirra Hardware Reference Manual,
+2.6 and appendix F; MAME's `xegs_state::portb_cb`) are in
+[atari-rom-sockets.md](design/atari-rom-sockets.md).
+
+Test 1 reads it where `ROMGAME` is defined (`t_rom.asm` defines it unless
+`NOXLREPL` is: the same builds that have room for the replacements'
+names). `gameread`, after BASIC: on an XL/XE with no cartridge in, the
+8K's last 16 bytes ($BFF0-$BFFF, `GAMETAIL`) with BASIC and the game
+out, then with the game in. The same both ways (RAM, or on a 16K machine
+the empty bus): no game ROM. (The last 16, a cartridge's tail: Missile
+Command's first 2K is all $00, as RAM nothing has written to can be.) Otherwise the 8K's CRC32, looked up in `tab_game`: the line `GAME`
+(romline's slot 4) and, unknown, item 7. A write can't tell a ROM from
+an empty bus, so the game's reader compares; on the cartridge it runs in
+low RAM as BASIC's does (`xg_src` at `BWAT`, with a copy of `crcpg`
+behind it, copied by `xgcopy`: 117 bytes of the 192 below `BWTOP`), the
+cartridge off meanwhile. With no game ROM there is no line, but under
+the XEGS's own OS (rev 4) `GAME NONE`: a rev 4 chip in another XL/XE,
+not a fault (the test can't tell that machine from an XEGS whose chip
+gives no game).
+
+| Program | The game |
+|---|---|
+| the cartridge (128K and 8 Mbit) | read |
+| `diag-16k-02-system`, `diag-32k-xl-xe` | read (not with a cartridge in the slot: it covers the game) |
+| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (100 and 47 bytes free; it takes about 200) |
+
+In those last two the zero-page results keep their old places (`OSID`,
+`ROMHAVE`): with `ROMGAME` the game's CRC32 follows BASIC's, so that
+romline's slots stay 4 bytes apart, and the name numbers move up.
 
 BASIC (`basread`): a cartridge if one is in, else an XL/XE's built-in
 ROM. The OS boots a tape (START held) or a disk with a cartridge in, and
@@ -913,6 +960,11 @@ cycles a scan line and a floating bus. It models:
   paddles, POKEY's interrupt latches
 - real OS and BASIC ROMs (`--osrom`, `--basic`), or made-up ROM bytes
   without them; `--forge` gives the made-up 400/800 OS chips chosen CRC32s;
+  `--xegs` is an XE Game System, an XL/XE whose $A000-$BFFF reads a
+  cartridge, else BASIC (PORTB bit 1 = 0), else the game (bit 6 = 0),
+  else RAM: `--osrom` takes its 32K chip (`--xegs --osrom @D50260D1` in
+  the checks), or the 16K OS with `--basic` and `--game`, the parts;
+  `--gamepoke ADDR=VAL,...` changes game bytes;
   `--slot` puts `--basic` in an XL/XE's slot as a cartridge (TRIG3 = 1,
   PORTB can't switch it out); `--dmabus` makes the empty bus at
   $A000-$BFFF on a 400/800 read $00 while ANTIC's DMA is on

@@ -42,6 +42,7 @@ from mkromid import chipline, line   # noqa: E402
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
 TRC0 = SCRATCH / 'tr-e0c0.rom'    # (trc0(): mach-tr-c0e0-settle's OS ROM)
+XGAME = SCRATCH / 'xegs-game.rom'  # (xgame(): game-parts' game ROM)
 
 FOUND48 = 'FOUND: 400/800  RAM 48K'
 
@@ -135,9 +136,9 @@ def _counter(n, t1, screens, events, out):
 
 # self-xl: its lines' look (the last reader ends at 73.39 s), and the lowest
 # S it allows while test 1's readers are in page 1 ($0100-$018F; the build
-# stops them at $01C0): 9 bytes down from $FF
+# stops them at $01C0): 8 bytes down from $FF
 SELFXL = 74
-S_LOW = 0xF6
+S_LOW = 0xF7
 
 
 def stack_low(t1):
@@ -151,6 +152,12 @@ def _stack_low(screens, events, out):
     if not m:
         return ["no line for test 1's readers in page 1"]
     return [] if int(m.group(1), 16) >= S_LOW else [f'the lowest S ${m.group(1)}, below ${S_LOW:02X}']
+
+
+# the game-* checks: an XEGS by its 32K chip, and their looks
+XEGS = ['--xegs', '--osrom', '@D50260D1']
+GAMET = 74
+GAMET128 = 54.5
 
 
 # no OS line says PASS (a machine taken for the other kind must not)
@@ -690,6 +697,9 @@ CHECKS = {
                  [(10, 45, line('OS $F000', 'REV 59A', 'PASS'))]),
     'ridx-xegs': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@1EAF4002'],
                   [(10, 45, line('OS $F000', 'REV 4', 'PASS'))]),
+    # the same machine with its whole 32K chip (--xegs): nothing changes
+    'ridx-xegs32': ('diag-cart-8mbit.car', ['--ram', '0', '--xegs', '--osrom', '@D50260D1'],
+                    [(10, 45, line('OS $F000', 'REV 4', 'PASS'))]),
     'ridx-omni': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@BFA09B66'],
                   [(10, 45, line('OS $C000', 'OMNIMON XL', 'NOT ATARI')),
                   said(line('OS $C000', 'OMNIMON XL', 'NOT ATARI'), ['c', 'not_atari'])]),
@@ -764,7 +774,44 @@ CHECKS = {
     'self-xl': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC'],
                 [(SELFXL, 'OS XL/XE   REV 2             $1F9CD270'),
                  (SELFXL, 'BASIC      REV A             $4BEC4DE2'),
-                 (SELFXL, 'DIAG CART  SELF-CHECK OK'), stack_low(SELFXL)]),
+                 (SELFXL, 'DIAG CART  SELF-CHECK OK'), stack_low(SELFXL),
+                 (SELFXL, '!GAME  '), (SELFXL, 'TEST 1 PASS')]),
+
+    # test 1 on an XE Game System (sim.py's --xegs: its one 32K chip, the
+    # game at $A000 with PORTB bit 6 = 0 and BASIC out): the game is read
+    # after BASIC, the cartridge off, and named by its CRC32; the stack as
+    # in self-xl. The lines at the GAMET s look. The 128K the same.
+    'game-xegs': ('diag-cart-8mbit.car', XEGS,
+                  [(GAMET, 'OS XL/XE   REV 4             $1EAF4002'),
+                   (GAMET, 'DIAG CART  SELF-CHECK OK'),
+                   (GAMET, 'BASIC      REV C             $7D684184'),
+                   (GAMET, 'GAME       MISSILE COMMAND   $BDCA01FB'),
+                   (GAMET, 'TEST 1 PASS'), stack_low(GAMET)]),
+    'game-xegs-128k': ('diag-cart.car', XEGS,
+                       [(GAMET128, 'BASIC      REV C             $7D684184'),
+                        (GAMET128, 'GAME       MISSILE COMMAND   $BDCA01FB'),
+                        (GAMET128, 'TEST 1 PASS'), stack_low(GAMET128)]),
+    # the same machine from its parts (--osrom the 16K, --basic, --game)
+    'game-parts': ('diag-cart-8mbit.car',
+                   ['--xegs', '--osrom', '@1EAF4002', '--basic', '@7D684184', '--game', str(XGAME)],
+                   [(GAMET, 'GAME       MISSILE COMMAND   $BDCA01FB'), (GAMET, 'TEST 1 PASS')]),
+    # a byte of the game changed ($B000: $F4 in the chip): UNKNOWN, item 7;
+    # the OS and BASIC still named
+    'game-bad': ('diag-cart-8mbit.car', [*XEGS, '--gamepoke', 'B000=00'],
+                 [(GAMET, 'OS XL/XE   REV 4             $1EAF4002'),
+                  (GAMET, 'BASIC      REV C             $7D684184'),
+                  (GAMET, 'GAME       unknown'), (GAMET, '!GAME       MISSILE'),
+                  (GAMET, 'TEST 1 fail, ITEMS 7'), (GAMET, '!TEST 1 PASS')]),
+    # no game ROM: an XL/XE with the XEGS's OS (a rev 4 chip in an 800XL)
+    # says NONE, not a fault; a 16K 600XL (nothing at $A000 but the bus
+    # with BASIC out: no ROM switches in) has no line, as self-xl's 64K XL
+    'game-rev4-xl': ('diag-cart-8mbit.car',
+                     ['--xl', '--osrom', '@1EAF4002', '--basic', '@7D684184'],
+                     [(GAMET, 'OS XL/XE   REV 4             $1EAF4002'),
+                      (GAMET, 'GAME       NONE'), (GAMET, 'TEST 1 PASS')]),
+    'game-600xl': ('diag-cart-8mbit.car', ['--xl', '--ram', '0x4000', '--basic', '@BASIC'],
+                   [(GAMET, 'BASIC      REV A             $4BEC4DE2'),
+                    (GAMET, '!GAME  '), (GAMET, 'TEST 1 PASS')]),
 
     # the simulator's ROM faults, and checks naming their own OS ROM (v0.15's
     # ROM check is the oracle)
@@ -1133,6 +1180,16 @@ def trc0():
     TRC0.write_bytes(d)
 
 
+def xgame():
+    """build/scratch/xegs-game.rom (XGAME): the XEGS's game, the first 8K of
+    its 32K chip (D50260D1)."""
+    src = carttest.sysrom('D50260D1')
+    if not src.exists():
+        return
+    SCRATCH.mkdir(exist_ok=True)
+    XGAME.write_bytes(src.read_bytes()[:0x2000])
+
+
 def main():
     jobs, args = suitepool.jobs_arg(sys.argv[1:])
     if '--words' in args:
@@ -1159,6 +1216,7 @@ def main():
         sys.exit(1 if n else 0)
     old42()
     trc0()
+    xgame()
     sys.exit(1 if carttest.run(CHECKS, args, step=0.5, jobs=jobs) else 0)
 
 

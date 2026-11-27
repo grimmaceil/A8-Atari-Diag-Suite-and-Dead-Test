@@ -18,6 +18,15 @@ Cartridges and the empty bus:
   --basic FILE --slot      the 8K ROM is a cartridge in the slot on an XL/XE
                            too: TRIG3 reads 1 and PORTB bit 1 can't switch it
                            out (without --slot, an XL/XE's --basic is built in)
+  --xegs                   an XE Game System: an XL/XE (--xl) whose one 32K
+                           ROM (C101687) holds Missile Command, BASIC and the
+                           OS, in that order. $A000-$BFFF reads, first that
+                           applies: a cartridge (the .car while it is on,
+                           --slot); BASIC (PORTB bit 1 = 0); the game (PORTB
+                           bit 6 = 0); RAM. --osrom takes the 32K file, or
+                           the 16K OS with --basic and --game, the parts
+  --game FILE              --xegs: the 8K game ROM, when --osrom is a 16K OS
+  --gamepoke ADDR=VAL,...  --xegs: game ROM bytes changed (hex, $A000-$BFFF)
   --dmabus                 400/800: an empty address at $A000-$BFFF reads $00
                            while ANTIC's DMA is on (DMACTL nonzero: the last
                            byte it fetched, a blank screen's), its high byte
@@ -146,6 +155,7 @@ class Atari:
         self.romover = {}       # --forge: stand-in ROM bytes replaced
         self.osrom = None        # --osrom: a real OS image (10K or 16K)
         self.basic = None        # --basic: a real 8K BASIC (or cartridge)
+        self.game = None         # --xegs: the 8K game ROM (PORTB bit 6 = 0)
         self.pm = {}            # GRACTL, PMBASE: for the P/M color mask in screen()
         self.car = None          # .car: an AtariMax 128K (16 x 8K at $A000) or 1 MB (128)
         self.carbank, self.caron = 0, False
@@ -405,6 +415,8 @@ class Atari:
         if self.basic is not None and 0xA000 <= a < 0xC000 and (
                 not self.xl or self.slot or not pb & 0x02):
             return self.basic[a - 0xA000]   # BASIC (XL/XE: PORTB bit 1 = 0) or a cartridge
+        if self.game is not None and 0xA000 <= a < 0xC000 and not pb & 0x40 and not self.slot:
+            return self.game[a - 0xA000]    # the XEGS's game (PORTB bit 6 = 0): below BASIC
         if any(lo <= a < hi for lo, hi in self.holes):
             return a >> 8        # --hole: floating bus
         if self.ramtop <= a < 0xC000:
@@ -1037,7 +1049,13 @@ def main():
     ap.add_argument('--shot', default='', help='SECS:FILE.png,... : save the screen as a picture')
     ap.add_argument('--shoton', action='append', default=[],
                     help='TEXT@SECS@FILE.png : a picture SECS after TEXT first shows on screen (^TEXT: at a row start)')
-    ap.add_argument('--osrom', help='a real OS ROM file (10K 400/800 or 16K XL/XE) instead of the stand-in')
+    ap.add_argument('--osrom', help='a real OS ROM file (10K 400/800 or 16K XL/XE; --xegs: '
+                    "the XEGS's 32K too) instead of the stand-in")
+    ap.add_argument('--xegs', action='store_true',
+                    help='an XE Game System: --xl with the game ROM at $A000 (PORTB bit 6 = 0)')
+    ap.add_argument('--game', help="--xegs: the 8K game ROM (not with the 32K --osrom, which has it)")
+    ap.add_argument('--gamepoke', default='',
+                    help='--xegs: ADDR=VAL,... (hex, $A000-$BFFF): game ROM bytes changed')
     ap.add_argument('--basic', help='a real 8K BASIC ROM: XL/XE built in, or a 400/800 cartridge')
     ap.add_argument('--slot', action='store_true',
                     help='with --basic: a cartridge in the slot, on an XL/XE too (TRIG3 = 1)')
@@ -1173,7 +1191,7 @@ def main():
     to_line = lambda t: int(float(t) * 1000 * LINES_PER_MS)
     keys = [(to_line(t), to_line(t) + to_line(0.25)) for t in a.key.split(',') if t]
     snaps = sorted(to_line(t) for t in a.snap.split(',') if t)
-    hw = Atari(a.ram, stuck, a.mirror, a.xl or a.xe, a.pal, keys, a.xe, xstuck)
+    hw = Atari(a.ram, stuck, a.mirror, a.xl or a.xe or a.xegs, a.pal, keys, a.xe, xstuck)
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
@@ -1227,10 +1245,28 @@ def main():
         hw.press(to_line(t), 'KB', int(c, 16), float(h[0]) if h else 0.25)
     if a.osrom:
         hw.osrom = Path(a.osrom).read_bytes()
-        assert len(hw.osrom) in (0x2800, 0x4000), 'an OS ROM is 10K or 16K'
+        if len(hw.osrom) == 0x8000:        # the XEGS's one chip: the game, BASIC, the OS
+            if not a.xegs or a.basic or a.game:
+                sys.exit("a 32K --osrom is the XEGS's: with --xegs, without --basic and --game")
+            hw.game, hw.basic, hw.osrom = hw.osrom[:0x2000], hw.osrom[0x2000:0x4000], hw.osrom[0x4000:]
+        assert len(hw.osrom) in (0x2800, 0x4000), 'an OS ROM is 10K or 16K (--xegs: or 32K)'
     if a.basic:
         hw.basic = Path(a.basic).read_bytes()
         assert len(hw.basic) == 0x2000, 'a BASIC ROM is 8K'
+    if a.game:
+        if not a.xegs:
+            sys.exit("--game: the XEGS's (--xegs)")
+        hw.game = Path(a.game).read_bytes()
+        assert len(hw.game) == 0x2000, 'a game ROM is 8K'
+    if a.xegs and (hw.game is None or hw.basic is None or hw.osrom is None or len(hw.osrom) != 0x4000):
+        sys.exit('--xegs: --osrom with the 32K file, or the 16K OS with --basic and --game')
+    if a.gamepoke:
+        if hw.game is None:
+            sys.exit("--gamepoke: the XEGS's game ROM (--xegs)")
+        hw.game = bytearray(hw.game)
+        for kv in a.gamepoke.split(','):
+            k, v = kv.split('=')
+            hw.game[int(k, 16) - 0xA000] = int(v, 16)
     shots = sorted((to_line(t), f) for t, f in (x.split(':', 1) for x in a.shot.split(',') if x))
     if shots:
         palette = Path(a.palette).read_bytes()
@@ -1263,7 +1299,7 @@ def main():
         hw.ram[i] = (i * 7 + 3) & 0xFF
     # RAMTOP ($6A), as the OS sized it at power-on: the RAM, up to $C000,
     # and $A000 with BASIC or a cartridge in (the tapes' NEEDPG check)
-    hw.ram[0x6A] = min(a.ram, 0xC000, 0xA000 if a.basic or car else 0xC000) >> 8
+    hw.ram[0x6A] = min(a.ram, 0xC000, 0xA000 if hw.basic or car else 0xC000) >> 8
     lowram_before = bytes(hw.ram[:0x800])
     mpu = MPU(memory=hw, pc=load + 6)
     hw.mpu = mpu

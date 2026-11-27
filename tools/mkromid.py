@@ -10,7 +10,9 @@ git, only these numbers and names), so the build never needs the dumps:
                             then entries of the CRC32 (low byte first) and a
                             name number; the names (romnames). Name numbers
                             RN_<CRC32>: the Atari OS ROMs, then BASIC, then
-                            the replacements from ROM_REPL (inverse names)
+                            the replacements from ROM_REPL (inverse names),
+                            then the XEGS's game (tab_game, its name and
+                            its number: only where ROMGAME is defined)
   src/deadtest/romcrc8.asm  the 128K's no-RAM chip phase (v0.15's rphase in
                             show.asm): the CRC-8 of each Atari production
                             chip in the order rphase reads, a floating
@@ -31,6 +33,8 @@ git, only these numbers and names), so the build never needs the dumps:
 
 SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
 CRC32 (default //TRUENAS/Media/games/ATARI800/_sysroms, Mike's _sysroms).
+The XEGS's game has no dump of its own: it is the first 8K of the XEGS's
+32K chip (XEGS32: the game, BASIC, the OS, in that order; --check says so).
 
 The ROM phase's CRC-8s read each region in the ROM's own byte order: p1 =
 CRC-8/SMBUS (polynomial $07, init 0, check $F4), p2 = polynomial $1D (init
@@ -69,7 +73,13 @@ OUT = {
 HEAD = 'made by tools/mkromid.py from src/common/roms.txt: do not edit'
 
 FITS = {'800': (0xD800, 0x2800), 'fp': (0xD800, 0x800),     # where it sits,
-        'xl': (0xC000, 0x4000), 'basic': (0xA000, 0x2000)}  # how long
+        'xl': (0xC000, 0x4000), 'basic': (0xA000, 0x2000),  # how long
+        'game': (0xA000, 0x2000)}
+# The XEGS's one 32K chip (C101687), by its CRC32, and its parts in the
+# chip's order: (fit, offset, the part's CRC32)
+XEGS32 = 0xD50260D1
+XEGS32PARTS = (('game', 0x0000, 0xBDCA01FB), ('basic', 0x2000, 0x7D684184),
+               ('xl', 0x4000, 0x1EAF4002))
 REGIONS = {'C0': (0xC000, 0x1000), 'D8': (0xD800, 0x800),   # the ROM phase's
            'E0': (0xE000, 0x1000), 'F0': (0xF000, 0x1000)}  # (no $D000 self-test)
 PROTOTYPES = ('0D477AA1', 'D425A9CF', '0E000B99')   # 1450XLD rev 3, rev 3 ver 4, rev 5
@@ -157,7 +167,8 @@ def floating(region):
 def entries():
     """roms.txt: (crc32, kind, fit, screen, tabname) per line, in name-number
     order: the list's order within Atari OS, BASIC, the 400/800 replacements,
-    the XL/XE replacements (last: a build with NOXLREPL leaves them out)."""
+    the XL/XE replacements (a build with NOXLREPL leaves them out), the
+    XEGS's game (last: only a build with ROMGAME has it)."""
     out = []
     for n, ln in enumerate(LIST.read_text(encoding='utf-8').splitlines(), 1):
         if not ln.strip() or ln.lstrip().startswith('#'):
@@ -173,7 +184,8 @@ def entries():
                or fit not in FITS and f'FIT: one of {", ".join(FITS)}'
                or crc.upper() in PROTOTYPES and 'a prototype: never in the list'
                or len(screen) > 15 and 'SCREEN-NAME: up to 15 characters'
-               or len(tab) > (14 if kind == 'atari' else 18)
+               or (kind, fit) == ('repl', 'game') and 'a game: KIND atari'
+               or len(tab) > (14 if kind == 'atari' and fit != 'game' else 18)
                and 'ROMTAB-NAME: test 1 has 18 columns, "REV " and up to 14 for Atari'
                or any(not 0x20 <= ord(ch) < 0x60 or ch == "'" for ch in screen + tab)
                and "names: the font's 64 characters (no ')")
@@ -182,7 +194,8 @@ def entries():
         if any(e[0] == c for e in out):
             sys.exit(f'roms.txt line {n}: {crc} twice')
         out.append((c, kind, fit, screen, tab))
-    group = lambda e: (2 + (e[2] == 'xl') if e[1] == 'repl' else 1 if e[2] == 'basic' else 0)
+    group = lambda e: (4 if e[2] == 'game' else 2 + (e[2] == 'xl') if e[1] == 'repl'
+                       else 1 if e[2] == 'basic' else 0)
     return sorted(out, key=group)
 
 
@@ -194,7 +207,8 @@ def sysrom(sysroms, crc):
 def resolve(sysroms):
     """(the Roms, the problems): each line's bytes are the dump with its CRC32
     (whose bytes must give that CRC32 and fit its FIT); an fp line with no
-    dump of its own is the $D800 chip of a 400/800 image in the list."""
+    dump of its own is the $D800 chip of a 400/800 image in the list, a
+    game line with none the game's 8K of the XEGS's 32K chip (XEGS32)."""
     es, roms, problems = entries(), [], []
     data = {}
     for crc, kind, fit, screen, tab in es:
@@ -208,6 +222,11 @@ def resolve(sysroms):
         if d is None and fit == 'fp':
             d = next((data[c][:0x800] for c, _, f, *_ in es
                       if f == '800' and c in data and zlib.crc32(data[c][:0x800]) == crc), None)
+        if d is None and fit == 'game':
+            f, (_, at, _) = sysrom(sysroms, XEGS32), XEGS32PARTS[0]
+            d = f.read_bytes()[at:at + 0x2000] if f else None
+            if d is not None and zlib.crc32(d) != crc:
+                d = None
         if d is None:
             problems.append(f'{crc:08X} ({screen}): not in {sysroms}')
             continue
@@ -319,6 +338,15 @@ def xlrepl(rom):
     return rom.kind == 'repl' and rom.fit == 'xl'
 
 
+def part(rom):
+    """romtab's part a ROM's name is in: 0 every build's, 1 the XL/XE
+    replacements (not with NOXLREPL), 2 the XEGS's game (only with ROMGAME)."""
+    return 2 if rom.fit == 'game' else 1 if xlrepl(rom) else 0
+
+
+PARTIF = {1: '\t.ifndef NOXLREPL', 2: '\t.ifdef ROMGAME'}
+
+
 def romtab_asm(roms):
     repl = next(i for i, r in enumerate(roms) if r.kind == 'repl')
     L = [f'; {HEAD}',
@@ -331,7 +359,10 @@ def romtab_asm(roms):
          "; name number of the list's line with that CRC32. NOXLREPL (a build",
          "; with no room for them: the 8K ROM tape and the boot disk's ROM",
          '; piece) leaves out the XL/XE replacements: such a chip reads as',
-         '; unknown there, as any other.']
+         "; unknown there, as any other. ROMGAME (test 1 where it reads the XEGS's",
+         "; game, t_rom.asm): the game's table (tab_game) and its name, the last",
+         '; name number (so never with NOXLREPL: the numbers before it are the',
+         "; XL/XE replacements')."]
     for i, r in enumerate(roms):
         L.append(f'RN_{r.crc32:08X}\t= {i}\t; {r.screen}')
     L.append(f'ROM_REPL\t= {repl}\t; the first replacement')
@@ -363,30 +394,37 @@ def romtab_asm(roms):
     table('tab_e0h', [(zlib.crc32(r.data[0x2000:]), r) for r in halves])
     table('tab_bas', [(r.crc32, r) for r in roms if r.fit == 'basic'],
           "\t\t; BASIC (the XL/XE's built-in ROM is B or C)")
+    games = [(r.crc32, r) for r in roms if r.fit == 'game']
+    if games:
+        L += ['\t.ifdef ROMGAME', '\t.ifdef NOXLREPL',
+              '\t.error "ROMGAME: not with NOXLREPL (the name numbers)"', '\t.endif']
+        table('tab_game', games, "\t\t; the XEGS's built-in game ($A000, PORTB bit 6 = 0)")
+        L.append('\t.endif')
 
     labels, strings = [], {}        # (strings: the first line with that name)
     for r in roms:
         key = (r.tabname, r.kind)
         if key not in strings:
-            strings[key] = (f'nm_{r.crc32:08X}', xlrepl(r))
+            strings[key] = (f'nm_{r.crc32:08X}', part(r))
         labels.append(strings[key][0])
-    nx = next((i for i, r in enumerate(roms) if xlrepl(r)), len(roms))
-    assert not any(xlrepl(r) for r in roms[:nx]) and all(map(xlrepl, roms[nx:]))
+    parts = [part(r) for r in roms]
+    assert parts == sorted(parts), 'the XL/XE replacements, then the game, last'
     L.append('')
-    for part, lbls in ((0, labels[:nx]), (1, labels[nx:])):
-        if part and lbls:
-            L.append('\t.ifndef NOXLREPL')
+    for pt in (0, 1, 2):
+        lbls = [lab for lab, q in zip(labels, parts) if q == pt]
+        if pt and lbls:
+            L.append(PARTIF[pt])
         for i in range(0, len(lbls), 6):
-            L.append(('romnames .word ' if i == 0 and not part else '\t.word ')
+            L.append(('romnames .word ' if i == 0 and not pt else '\t.word ')
                      + ', '.join(lbls[i:i + 6]))
-        if part and lbls:
+        if pt and lbls:
             L.append('\t.endif')
-    for part in (False, True):
-        names = [(t, k, lab) for (t, k), (lab, opt) in strings.items() if opt == part]
-        if part and names:
-            L.append('\t.ifndef NOXLREPL')
+    for pt in (0, 1, 2):
+        names = [(t, k, lab) for (t, k), (lab, q) in strings.items() if q == pt]
+        if pt and names:
+            L.append(PARTIF[pt])
         L += [f"{lab}\tdta d'{t}'{'*' if k == 'repl' else ''},$FF" for t, k, lab in names]
-        if part and names:
+        if pt and names:
             L.append('\t.endif')
     return '\n'.join(L) + '\n'
 
@@ -567,6 +605,14 @@ def check(sysroms):
     files = [e for e in es if sysrom(sysroms, e[0])]
     for p in problems:
         print(f'  {p}')
+    x32 = sysrom(sysroms, XEGS32)
+    xd = x32.read_bytes() if x32 else b''
+    say(f"the XEGS's 32K chip {XEGS32:08X}: "
+        + ', '.join(f'{fit} {c:08X} at ${at:04X}' for fit, at, c in XEGS32PARTS)
+        + ', each in the list',
+        len(xd) == 0x8000 and zlib.crc32(xd) == XEGS32
+        and all(zlib.crc32(xd[at:at + FITS[fit][1]]) == c
+                and any(e[0] == c and e[2] == fit for e in es) for fit, at, c in XEGS32PARTS))
     say(f'list: {len(files)} ROMs ({sum(e[1] == "atari" for e in files)} Atari OS and BASIC, '
         f'{sum(e[1] == "repl" for e in files)} replacements), each CRC32 in _sysroms', not problems)
     if problems:
