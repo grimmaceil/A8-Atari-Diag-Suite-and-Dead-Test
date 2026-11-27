@@ -19,8 +19,8 @@ lists write a socket as `X` + the label (`XU4` is the socket for `U4`).
 | 800 | **A401** (ROM "F") | OS $F000-$FFFF, 4K | C014599 (A / B); PAL as the 400 | Yes, 24-pin (sockets A401-403) | 10K ROM personality board (module CA014090-01, board CA014803), in the slot closest to the keyboard. On the board: A401, A403, A402 in a row, A401 at the end away from the small chips |
 | 800 | **A403** (ROM "E") | OS $E000-$EFFF, 4K | C012499 (A / B) | Yes | Middle of the three |
 | 800 | **A402** (ROM "D") | Math chip $D800-$DFFF, 2K | C012399 (B) | Yes | Beside Z401 / Z403 |
-| 1200XL | **U12** | "OS ROM A", 8K | C060617 (A = rev 10, B = rev 11) | Yes, 24-pin (XU12,13; board also takes 28-pin EPROMs with jumpers W11-W13) | Near the cartridge slot; white lettering |
-| 1200XL | **U13** | "OS ROM B", 8K | C060616 (A = rev 10, B = rev 11) | Yes | Beside U12 |
+| 1200XL | **U12** | OS low half, 8K: $C000-$CFFF and $D800-$DFFF (and the self test at $5000-$57FF). Manual: "OS ROM A" | C060617 per the manual (A = rev 10, B = rev 11); see the note below | Yes, 24-pin (XU12,13; board also takes 28-pin EPROMs with jumpers W11-W13) | Near the cartridge slot; white lettering |
+| 1200XL | **U13** | OS high half, 8K: $E000-$FFFF. Manual: "OS ROM B" | C060616 per the manual (A = rev 10, B = rev 11); see the note below | Yes | Beside U12 |
 | 600XL | **U3** | OS $C000-$FFFF, 16K (27128 pinout) | C061598 (rev 2 is C061598B); rev 1 C062024 (unconfirmed, not in the manual) | Yes, 28-pin (sockets U3,4) | Right of centre, between the cartridge slot and POKEY (U20) |
 | 600XL | **U4** | BASIC $A000-$BFFF, 8K | C060302 (rev B is C060302A) | Yes | Next to U3, on the cartridge-slot side |
 | 800XL | **U5** | OS $C000-$FFFF, 16K, 28-pin | C061598 (Sams: marked C061598B-22) | Yes (parts list: XU4,5; listed as 24-pin, though U5 is a 28-pin part) | Right rear, in front of the expansion edge connector; U5 is the one further from the rear |
@@ -55,29 +55,36 @@ different labels:
 - **600XL is the reverse of the 800XL**: U3 = OS, U4 = BASIC (parts list and
   schematic agree: U3 has A13, U4 has the 2764 jumpers).
 
-### 1200XL: which socket is which half (unconfirmed)
+### 1200XL: U12 is the low half, U13 is the high half
 
-The labels and part numbers are solid: the parts list, the chip drawing and
-Tech Tips 18 / 18A all say U12 = C060617, U13 = C060616. Which one is the
-$C000 half was not settled, because the scanned manual has no schematic:
+Settled from Jerzy Sobola's 1200XL schematic (10 sheets, drawn 2002):
 
-- Our ROM list (and MAME's file names) put C060616 at $C000-$DFFF and
-  C060617 at $E000-$FFFF. With the manual's labels, that makes
-  **U13 = $C000 half, U12 = $E000 half**.
-- The Atari Museum's 1200XL OS modification page says the opposite by
-  implication: it puts the 400/800 math chip (C012399B, $D800) in U12 and an
-  800XL OS in U13 after an MMU swap, which fits **U12 = lower select,
-  U13 = upper select**.
+- Sheet 2 draws **U12 as "OS LOW"**, its chip select on U14 (MMU) pin 13,
+  and **U13 as "OS HIGH"**, its chip select on U14 pin 15.
+- Sheet 1's "ROM/EPROM selection" jumper table says the same a second time:
+  "U14 pin 13" goes to U12, "U14 pin 15" goes to U13.
+- Atari's own documents give the two pins their ranges (manual Figure E;
+  test spec C061217, 5.3.4 and 5.3.5): pin 13 is the lower select,
+  $C000-$CFFF and $D800-$DFFF (and $5000-$57FF for the self test); pin 15
+  is the upper select, $E000-$FFFF.
+- The Atari Museum's OS modification page agrees: it puts the 400/800 math
+  chip (C012399B, $D800) in U12.
 
-The MMU itself is clear (manual Figure E; test spec C061217): pin 13 is the
-lower select ($C000-$CFFF, $D800-$DFFF, and $5000-$57FF for the self test),
-pin 15 is the upper select ($E000-$FFFF). What is missing is which socket
-each pin goes to. A 1200XL schematic, or a look at a board, settles it.
-Until then the cartridge should name both sockets together.
+So: **U12 = $C000-$CFFF + $D800-$DFFF, U13 = $E000-$FFFF.**
+
+One conflict is left, and it is about part numbers, not sockets. The
+field service manual says U12 = C060617 and U13 = C060616 (parts list, chip
+drawing, Tech Tips 18 and 18A, all the same). That would make C060617 the
+$C000 half. Our ROM list, following MAME's file names, has C060616 as the
+$C000 half. One of the two is the wrong way round, and nothing read here
+says which. The cartridge names the socket by address, so it is not
+affected; the guide should not print a 1200XL part number per half until
+someone reads the labels on a real board.
 
 ## Draft of the "all machines" screen
 
 40 columns, 12 rows. Board labels only; part numbers stay in the guide.
+The 1200XL has no BASIC chip; its "$C000" chip also holds $D800-$DFFF.
 
 ```
 ROM SOCKETS, AS PRINTED ON THE BOARD
@@ -89,7 +96,7 @@ ROM SOCKETS, AS PRINTED ON THE BOARD
 800XL   U5    U4
 65XE 130XE 800XE
         U5    U4
-1200XL  U12 + U13 (8K EACH, NO BASIC)
+1200XL  $C000: U12   $E000: U13
 XEGS    U7 (OS, BASIC AND GAME)
 400/800: BASIC IS A CARTRIDGE
 ```
@@ -104,7 +111,7 @@ ROM SOCKETS, AS PRINTED ON THE BOARD
        OS    BASIC
 600XL  U3    U4
 800XL, 65XE, 130XE, 800XE:  U5    U4
-1200XL U12 + U13 (TWO 8K), NO BASIC
+1200XL $C000: U12  $E000: U13
 XEGS   U7 (OS, BASIC AND GAME IN ONE)
 ```
 
@@ -112,7 +119,9 @@ XEGS   U7 (OS, BASIC AND GAME IN ONE)
 
 ## Unconfirmed
 
-- 1200XL: which of U12 / U13 holds $C000-$DFFF (see above).
+- 1200XL: which part number (C060616 or C060617) is the $C000 half. The
+  sockets are settled (see above); the manual and our ROM list disagree on
+  the part numbers.
 - 400/800 PAL: which of C015199 / C015299 is the $E000 chip. The manuals
   seen list only the NTSC numbers; the pairing above follows the order in
   our ROM list.
@@ -144,9 +153,16 @@ XEGS   U7 (OS, BASIC AND GAME IN ONE)
 | Sams Computerfacts CC16, Atari 130XE (1986) | Semiconductors list (U4 C024947A, U5 C061598B); logic chart | https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams |
 | Atari XE Field Service Manual (compiled by Jerzy Sobola) | Figs 2-1 to 2-11 (130XE, 65XE, 800XE schematics: U5 "OS ROM", U4 "BASIC"); Fig 2-13 (XEGS C100417: U7); Fig 2-14 (XEGS board photo); Fig 2-15 (XEGS SECAM C100622: U5); p. 3-2 (C061598 and C300717) | https://jsobola.atari8.info/DEREATARI/literatdere/Atari%20XE%20Field%20Service%20Manual.pdf |
 
+### 1200XL schematic (added later)
+
+| Document | Where in it | URL |
+|---|---|---|
+| Atari 1200XL schematic, redrawn by Jerzy Sobola, 31 Oct 2002, 10 GIF sheets (`1200xl.zip`, 184,429 bytes) | Sheet 1 (ROM/EPROM selection jumpers); sheet 2 (U12 "OS LOW", U13 "OS HIGH", MMU U14 C060609) | https://jsobola.atari8.info/DEREATARI/atarisch/1200xl.zip |
+
+It is a redraw, not Atari's drawing C060586, which was not found. It did not
+help with the PAL chip order, the XL rev 1 part number or XE socketing.
+
 ### Not downloaded
 
-Jerzy Sobola's schematic page (https://jsobola.atari8.info/DEREATARI/schematy.htm)
-has `1200xl.zip` and `1400xl.zip`. They are archives, not a PDF or an image,
-so they were left alone. `1200xl.zip` would most likely settle the U12 / U13
-question.
+`1400xl.zip` on the same page (https://jsobola.atari8.info/DEREATARI/schematy.htm)
+was not needed and was left alone. The 1450XLD stays unresearched.
