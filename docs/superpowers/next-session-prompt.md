@@ -9,7 +9,7 @@ Continue the Atari diag project on branch `rom-id` (local only; never push unles
 Read first, in this order:
 1. Your memory index, then the `next-session` memory (the handoff, 2026-11-27).
 2. `docs/ROADMAP.md`: what's built, what's in flight, what's next.
-3. The tail of `.superpowers/sdd/2026-11-24-rom-id/progress.md` (the ledger). Check that the last task (packed 15.7 kHz click-free words, and the dead-test pass screen shown 6 s) finished and was reviewed. If it didn't, finish it the same way: Fable implementer, Fable review, fix loop.
+3. The tail of `.superpowers/sdd/2026-11-24-rom-id/progress.md` (the ledger). Check that the last tasks (packed 15.7 kHz click-free words, and the dead-test pass held 15 s in all, commit f433798) finished and were reviewed. If anything is open, finish it the same way: Fable implementer, Fable review, fix loop.
 4. `docs/superpowers/specs/2026-11-26-deadtest-tree-design.md`, the diagnostic-tree design, including its "Implementation phases" and "Questions for Mike".
 
 Then:

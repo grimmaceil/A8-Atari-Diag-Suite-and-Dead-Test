@@ -30,10 +30,9 @@ The first two are also confirmed on Mike's real hardware.
 | Every Atari 8-bit's ROM sockets as printed on the board, with sources. | `docs/design/atari-rom-sockets.md` |
 
 | The spoken words at 15.7 kHz (one voice), with no clicks: each word ramps in and out from silence. They're packed into 26 banks (was 32), and 14 banks are free. A preview is in `build/words-preview.wav`. | `src/deadtest/speak.asm`, `wordbank.asm`, `tools/mkwords.py` |
-| The dead test's pass results are visible for 6 s (1 s, then dark while the words play, then 5 s), and the suite starts at about 9 s. | `src/deadtest/show.asm` |
+| The dead test's pass is held for 15 s in all, from the results first showing to the hand-over, with the dark time while the words play counted in (about 13.7 s visible). A good machine reaches the RAM test about 17 s after power-on. | `src/deadtest/show.asm` (`T_PASSH`) |
 
-**At the break (2026-11-27):** everything above is built and reviewed, and the image on `_diag` (09:36) is the final one. Mike should check on the 800:
-- that the 6 s pass is what he meant: 6 s visible in all, or 6 s unbroken after the words (one constant, `T_PASSH`);
+**At the break (2026-11-27):** everything above is built and reviewed, and the image on `_diag` (10:35) is the final one. Mike should check on the 800:
 - for any tick at the 25 places where a word crosses from one bank to the next (none is expected: the timing was measured even);
 - the 8 Mbit `.car` on the MiSTer (type 75).
 
@@ -56,10 +55,11 @@ Design: `docs/superpowers/specs/2026-11-26-deadtest-tree-design.md`.
 5. The 16K standalone: the same findings on screen, no speech, the full 2K double read.
 6. Later turns: the self-test row, address-line tables, an inputs turn, a life sign, and two-voice words if there's room.
 
-**Open questions for Mike** (from the design):
-1. Two-voice words don't fit beside the CRC-16 chains (about 138 banks needed of 128). Is one voice acceptable, with two voices only if room is left?
-2. With a dead PIA, nothing goes on to the tests (the RAM results live in the PIA). Or should it go on at the user's risk?
-3. An XL/XE's four ROM lines on one screen, read once. Or four turns as now?
+**Mike's answers (2026-11-27), now in the design, which has no open questions:**
+1. The words stay one voice, 4-bit, at 15.7 kHz.
+2. A dead PIA doesn't block anything. A fresh key still goes on to the tests as far as they can run, and the tree reports the PIA ("go on as much as possible, use the tree").
+3. An XL/XE's four ROM lines are on one screen, read once.
+4. The pass is held 15 s in all. In the tree build that holds for the pass page every round, and a fresh press still goes on at once.
 
 **Then:**
 - **The held final whole-branch review,** which triages `.superpowers/sdd/final-review-triage.md`.
