@@ -263,8 +263,9 @@ On a pass it shows `DEAD TEST -- PASS` and plays the charge. The 8 Mbit
 cartridge then says "dead test pass" (the screen is dark for that second)
 and shows the results again, until 15 s after they first came up: time
 to read them (they are on the screen for nearly 14 s of it). Then it
-goes on to the RAM test by itself; no key is needed, and none shortens
-it. On a fault
+goes on to the RAM test by itself; no key is needed. A key pressed while
+"dead test pass" is spoken only cuts the words short (so it goes on up to
+about a second sooner); a key at any other time changes nothing. On a fault
 it stays, red, and plays its code round after round:
 
 | The fault | Long beeps | Short beeps |

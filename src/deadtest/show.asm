@@ -543,8 +543,9 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 ; plays, the screen is off while "dead test pass" is spoken (1.3 s), and
 ; then they stay 12.7 s more: PASSN parts of T_PASSH each (the timer
 ; counts 4.17 s at most), Y's positions 16 to 16 + PASSN - 1 (bit 5: past
-; any note's; sdone tells them from the tune's end). No key ends it: a
-; pass reads none (tick).
+; any note's; sdone tells them from the tune's end). No key ends the
+; hold: a pass reads none (tick). A key while the words play only cuts
+; them short (speak.asm), so the total can come up to 1.3 s under 15 s.
 PASSN	= 4			; the hold's parts (positions 16-31 at most)
 T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
 				; frame (measured: 12.70 s in all)

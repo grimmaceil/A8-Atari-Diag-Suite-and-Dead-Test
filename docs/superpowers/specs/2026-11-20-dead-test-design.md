@@ -459,6 +459,9 @@ plan's execution; DEVELOPMENT.md's "The dead test" describes it as built):
   30-37.
 - **Speech:** a word to a bank, 4-bit levels at 7.85 kHz; phrases are node
   chains in ROM (Y the node); START or fire stops a word and goes on.
+  (2026-11-27, on branch rom-id: the words are now 15.7 kHz, one voice,
+  ramped in and out with no clicks, and packed several to a bank; see
+  docs/DEVELOPMENT.md.)
 - **The standalone** has no stage A and no CRC-8 phase (no room); its
   start-up screen sits after the font.
 - **From the final review:** bank 1's upper 8K is checked on its own (with
