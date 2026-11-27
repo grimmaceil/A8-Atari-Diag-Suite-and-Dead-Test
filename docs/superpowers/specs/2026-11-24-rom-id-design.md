@@ -402,7 +402,12 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   cassette motor off, the SIO command line idle): a strobe that would
   go low only on a read of port A or a write to port B, and neither
   happens while words play. The hold sets both bits again before it
-  reads the sticks. SELECT or down and OPTION or up work in the hold as
+  reads the sticks, and so does every other way out of a phrase. The
+  display bank reads the page back from the PIA before it starts a
+  phrase: with no PIA (the floating bus) or a bit that doesn't hold,
+  there is no phrase and the line just holds, so such a machine still
+  gets every line and its `PIA BAD`, silently (the fault phrase is left
+  out there too: the ROM phase's flag, PACTL bit 1, can't be cleared). SELECT or down and OPTION or up work in the hold as
   before the words.
 - **A press during a word restarts the turns** from the first (no RAM:
   nothing goes on); **an input already held when a turn would speak skips

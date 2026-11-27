@@ -288,7 +288,7 @@ CHECKS = {
     # at 21.8 s, 24.8 s; without SELECT, at 49.4 s)
     'rid-chips': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('GTIA', 'OK')),
-                   (10, 45, chipline('POKEY', 'OK')), (10, 45, chipline('PIA', 'OK')),
+                   (10, 45, chipline('POKEY', 'OK')), (41.4, 47, chipline('PIA', 'OK')),
                    ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]
                   + [said(chipline(c, 'OK'), [c.lower(), 'pass'])
                      for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]),
@@ -327,13 +327,40 @@ CHECKS = {
     # line, and the next turn still runs (after the PIA, the next round's
     # first turn, OD8: the PIA's hold ends at 47.3 s, the next OD8 shows
     # from 53.4 s); the PIA's check gives DDRA and DDRB back on its BAD path
-    # too
+    # too. The PIA's line has its own window, 41.4-47 s (it shows at
+    # 41.7-43.1 s and 44.4-47.3; before the hold at 23.7-25.0 and 48.4).
+    # With no PIA at all (sim.py's --nopia: $D300-$D3FF read the floating
+    # bus, $D3, and keep nothing; so PACTL bit 1, the ROM phase's flag,
+    # always reads set, and the node page's bits never read clear): still
+    # every turn's line, from the first, and PIA BAD; no XL/XE line on a
+    # 400/800. The fault's phrase is left out (show.asm's spkf: spk_n would
+    # take its nodes for the ROM phase's) and so is every turn's whose page
+    # doesn't read back (turn.asm's rd_n: no words, the line stays its 4.5
+    # s): on a 400/800 all of them (OD8 5.8-10.2 s, OE0 10.5-14.9, OF0
+    # 15.2-19.6, the PIA 33.4-37.8, OD8 again 42.0); on an XL/XE the first
+    # two turns' page is the one the bus reads as, so XC0 and XD8 are
+    # spoken (XF0 22.3-26.7 s, the PIA 40.5-44.9). (61f5850, without the
+    # read-back: a 400/800's turns looked up in the XL/XE's page: OS $D800
+    # SPEEDER+ 1.33N, OS $C000 UNKNOWN, and never the chips' turns.)
+    'rid-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--nopia'],
+                  [(5.9, 10, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                   (10.9, 14.5, line('OS $E000', 'REV B NTSC', 'PASS')),
+                   (15.4, 19.5, line('OS $F000', 'REV B NTSC', 'PASS')),
+                   (19.9, 24, chipline('ANTIC', 'OK')),
+                   (33.9, 37.5, chipline('PIA', 'BAD')),
+                   (42.4, 46, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                   (46, '!OS $C000')]),
+    'ridx-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--nopia'],
+                   [(6, 11, line('OS $C000', 'REV 2', 'PASS')),
+                    (22.4, 26.5, line('OS $F000', 'REV 2', 'PASS')),
+                    (40.9, 44.5, chipline('PIA', 'BAD')),
+                    said(line('OS $C000', 'REV 2', 'PASS'), ['c', 'pass'])]),
     'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
-                  [(10, 45, chipline('POKEY', 'BAD')), (10, 45, chipline('PIA', 'OK'))]),
+                  [(10, 45, chipline('POKEY', 'BAD')), (41.4, 47, chipline('PIA', 'OK'))]),
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
-                [(10, 45, chipline('PIA', 'BAD')),
+                [(41.4, 47, chipline('PIA', 'BAD')),
                  (47.4, 55, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                  ('out', 'ddra=$FF ddrb=$FF s=$FF', 60),
                  said(chipline('PIA', 'BAD'), ['pia', 'bad'])]),
@@ -341,9 +368,9 @@ CHECKS = {
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
     # bank writes it) through the turns, not only in v0.15's fault phrase
-    # (14-60 s: 9835 writes measured: the first round's from OE0's words on
-    # and the second round's fault phrase, OD8's and OE0's; before the hold,
-    # two rounds' and 18780; 9283799, with the fault phrase alone, 4641).
+    # (14-47 s, the first round from OE0's words to the PIA's: 7341 writes
+    # measured, the count nine tenths of that; 9283799, with the fault
+    # phrase alone, 3094 there).
     # START during a word (43.5 s: the PIA's, the last turn's, 43.1-43.8)
     # starts the turns again from the first (OD8 at once, 43.7-45.1 s, not
     # after the tune: 53.4 s; then the round goes on: OE0 at 49.3) and never
@@ -352,7 +379,7 @@ CHECKS = {
     # Which words a line is spoken with, in order: said() on the rid-*,
     # rid8-* and ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
-                  [('ev', 14, 60, 0xD201, 0x18, 'min', 9390)]),
+                  [('ev', 14, 47, 0xD201, 0x18, 'min', 6600)]),
     'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:43.5'],
                     [(43.5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                      (49.4, 50.5, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:')]),

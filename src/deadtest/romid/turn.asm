@@ -11,7 +11,8 @@
 ; for ~3 s (rid_hd), and then the next turn (the speech bank's node RIDTD).
 ; A key, START or fire held when the phrase would start: no phrase, the
 ; line just stays for the hold's ~3 s (so every line is on the screen ~4.5
-; s, spoken or not).
+; s, spoken or not). The same when the page (below) doesn't read back
+; from the PIA: no phrase, so a machine with no PIA still gets every line.
 ; In both, OPTION or up turns the screen off while held, and SELECT or
 ; down goes back to the tune (RIDEND); no key goes on (no RAM).
 ; Y = r while the line waits to be spoken, $80 + r in the hold (bit 7 is
@@ -138,15 +139,24 @@ rd_u	lda #0			; the time is up (the timer quiet)
 	tya
 	bmi rd_x		; the hold's: the next turn
 	ANYKEY rd_h		; a key, START or fire held already: no phrase
-rd_n	SETDL dtop		; ANTIC on the title row alone (chips.asm's HOME:
+rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
+	lda PACTL		; and if either bit isn't the page's (no PIA: the
+	and #$10		; floating bus; a bit stuck) the speech bank would
+	cmp #$10-[RIDPG&1]*$10	; take the nodes for another page's: no phrase
+	bne rd_b		; then, as with a key held
+	lda PBCTL
+	and #$10
+	cmp #$10-[RIDPG&2]*8
+	bne rd_b
+	SETDL dtop		; ANTIC on the title row alone (chips.asm's HOME:
 				; dtop is at the same place in every display bank)
 				; while the words play with the screen off, so the
 				; hold's first frame shows nothing stray
-	RIDPGSET		; the phrase's node page, in the PIA
 	lda rtsp,y		; line r's phrase: its first word (RIDW1: the
 	tay			; region's letter or the chip's name), Y the node
 	ldx #RIDW1		; after it (build/rtext.asm); the speech bank
 	jmp XBANK		; (romid/rspeak.asm) plays the rest, then the hold
+rd_b	RIDPG0			; (the page out again, if it went in at all)
 rd_h	tya			; (the word player stops on what ANYKEY tests, and
 	ora #$80		; a stopped word starts the turns again: held, it
 	tay			; would never let them on): straight to the hold,

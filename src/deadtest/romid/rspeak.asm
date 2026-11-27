@@ -25,7 +25,10 @@
 ; phrase now playing is in the PIA (common.asm's RIDPGSET, set by the
 ; turn's display bank): bit 0 = PACTL bit 4 clear, bit 1 = PBCTL bit 4
 ; clear. A node the page hasn't (rsw 0: never sent) ends the ROM phase
-; (RIDEND) rather than go to bank 0.
+; (RIDEND, the page out of the PIA first) rather than go to bank 0. The
+; display bank reads the page back before it starts a phrase (turn.asm's
+; rd_n), so a PIA that isn't there or doesn't keep the bits gets no
+; phrase, not another page's.
 	icl '../common/hw.asm'
 XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 	icl '../../build/ridbanks.asm'
@@ -76,7 +79,8 @@ rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
 	beq rv_e
 	ldy #0
 	jmp XBANK
-rv_e	RIDEND			; (after the last)
+rv_e	RIDPG0			; (after the last; or no such node: the page out
+	RIDEND			; of the PIA first, as the show bank reads port A)
 
 rid_nx	RIDNXT			; the turn list
 	icl '../../build/rspeech.asm'	; the phrases' nodes: rsw<p>, rsn<p>

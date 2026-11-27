@@ -110,7 +110,12 @@
 ; off, the command line high), bit 4 clear makes the line a strobe: still
 ; high, low for one cycle only after a read of port A (CA2) or a write to
 ; port B (CB2). Nothing reads port A or writes port B while a phrase plays
-; (rdisp reads port A: the hold puts the bits back first).
+; (rdisp reads port A: the hold puts the bits back first; so does every
+; other way out of a phrase: the speech bank's node 1 and its RIDEND, and
+; the show bank's sp_v). rd_n reads the page back from the PIA before it
+; starts the phrase: if the bits don't hold it (no PIA: $D302 and $D303
+; read the floating bus; a stuck bit), no phrase, as with a key held:
+; straight to the hold, and the turns go on.
 
 ; the first turn
 RID1XL	= RIDFB_XC0		; XL/XE

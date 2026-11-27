@@ -77,6 +77,8 @@ The other chips' faults (the dead test's chip checks):
   --piadead                the PIA's direction registers dead: DDRA and DDRB
                            (PACTL/PBCTL bit 2 = 0) read $FF whatever is
                            written (the ports and control registers work)
+  --nopia                  no PIA at all: $D300-$D3FF read the floating bus
+                           (the address's high byte, $D3) and keep nothing
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over (a jump to the OS's reset
 entry) or at the end, the dead: line gives its results as the PIA and the
@@ -172,6 +174,7 @@ class Atari:
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
         self.piadead = False
+        self.nopia = False       # --nopia
         self.ramc000 = False     # --ramc000: a 400/800 with RAM at $C000-$CFFF
         self.slot = False        # --slot: --basic is a cartridge in the slot (XL/XE too)
         self.dmabus = False      # --dmabus: $A000-$BFFF's empty bus reads $00 with DMA on
@@ -300,6 +303,8 @@ class Atari:
     def __getitem__(self, a):
         if isinstance(a, slice):
             return [self[i] for i in range(*a.indices(0x10000))]
+        if self.nopia and 0xD300 <= a < 0xD400:
+            return 0xD3          # --nopia: the floating bus
         if 0xD000 <= a < 0xD800:
             if 0xD004 <= a < 0xD008:     # P0PF-P3PF
                 return 0 if self.gtiadead else self.pfcoll[a - 0xD004]
@@ -423,6 +428,8 @@ class Atari:
         return v
 
     def __setitem__(self, a, v):
+        if self.nopia and 0xD300 <= a < 0xD400:
+            return               # --nopia: nothing there to keep it
         if 0xD000 <= a < 0xD800:
             if a == 0xD20E:
                 self.irqen, self.irqen_line = v, self.line
@@ -1062,6 +1069,8 @@ def main():
     ap.add_argument('--pokeydead', action='store_true',
                     help='RANDOM reads $FF, timer 1 never runs out')
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
+    ap.add_argument('--nopia', action='store_true',
+                    help='no PIA: $D300-$D3FF read $D3 and keep nothing')
     ap.add_argument('--ramc000', action='store_true',
                     help='400/800: RAM at $C000-$CFFF (a 64K upgrade)')
     ap.add_argument('--hole', action='append', default=[],
@@ -1168,6 +1177,7 @@ def main():
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
+    hw.nopia = a.nopia
     hw.ramc000 = a.ramc000
     if a.ramc000:                    # its power-on contents: anything
         hw.ram[0xC000:0xD000] = bytes((i * 7 + 3) & 0xFF for i in range(0x1000))

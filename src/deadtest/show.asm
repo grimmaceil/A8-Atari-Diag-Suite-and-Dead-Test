@@ -399,6 +399,21 @@ sd_f	tya
 spkf	lda PACTL
 	and #$FD
 	sta PACTL
+	.ifdef ROMID		; the flag won't clear (no PIA: PACTL reads the
+	lda PACTL		; floating bus) and there is no RAM anywhere: spk_n
+	and #2			; would take this phrase's nodes for the ROM
+	beq sf_c		; phase's. No phrase then: node 1, which there
+	lda DDRA		; starts the ROM phase from its first turn
+	beq sf_c
+	lda DDRB
+	beq sf_c
+	tsx
+	txa
+	beq sf_c
+	ldy #1
+	jmp spk_n
+sf_c
+	.endif
 	tya
 	bpl sf_0
 	lda PACTL		; (bit 7 is only set with the RAM passed: with it
@@ -486,8 +501,8 @@ spk_n
 	beq sp_v
 	ldx #RIDSP
 	jmp XBANK
-sp_v
-	.endif
+sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
+	.endif			; romid/common.asm, never left in the PIA)
 	cpy #1
 	beq spdone
 	lda nword,y

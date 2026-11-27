@@ -362,6 +362,11 @@ dark while the words play, about 1 to 2 s a line, then the line is back
 for its 3 s. Between the OS lines the screen is dark for a moment more
 (up to about 0.3 s) while the next part is read.
 
+The words need the PIA to keep their place. With the PIA missing, or
+one that doesn't hold what is written to it, the lines still show, each
+for 4.5 s, but are not spoken (nor is the fault), and the PIA's own line
+says `BAD`.
+
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
 

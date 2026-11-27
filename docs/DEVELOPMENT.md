@@ -491,6 +491,16 @@ simulator (24.7 and 27.9 s before the hold).
   a strobe: it stays high, and goes low for one cycle only after a read
   of port A (CA2) or a write to port B (CB2). Nothing does either while
   a phrase plays; `rdisp` reads port A, so the hold sets the bits first.
+  Every other way out of a phrase sets them too (the speech bank's
+  `RIDEND`, the show bank's `sp_v`). `rd_n` reads the page back from the
+  PIA before it starts the phrase: if the two bits aren't the page's (no
+  PIA: $D302 and $D303 read the floating bus; a stuck bit), there is no
+  phrase, as with a key held, and the turns go on with every line shown.
+  With no PIA the ROM phase's flag (PACTL bit 1) reads set from the
+  start too, so `spk_n` would take the fault phrase's nodes for the ROM
+  phase's: `spkf` reads the flag back after clearing it, and with it
+  still set and no RAM anywhere sends node 1 instead of the phrase (the
+  ROM phase from its first turn).
   A node its page hasn't (`rsw` 0: never sent) ends the ROM phase
   (`RIDEND`). The build stops if a turn doesn't fit a page, if there are
   more than four pages, if a line has no phrase or a word is missing.
@@ -996,7 +1006,9 @@ SELECT, a key during a word restarting the turns (`rid-keyword`, with
 skipping the phrases (`rid-held-key`, `-fire`, `-start`: the turns go on,
 no word plays, each line up 4.5 s), the hold (`rid-hold`, `ridx-hold`:
 the line again after its words, then the next; `rid-hold-select` and
-`rid-hold-option`: the keys in it), and the machine test's rules
+`rid-hold-option`: the keys in it), a machine with no PIA (`rid-nopia`,
+`ridx-nopia`: `--nopia`; every line and `PIA BAD`, unspoken where the
+node page doesn't read back), and the machine test's rules
 (`mach-*`; `mach-tr-c0e0-settle1` and `-settle3` pin "a difference seen,
 not in all eight bits: an XL/XE" with a bit that reads wrong once and
 then right, on `build/scratch/tr-e0c0.rom`, which `deadtest.py` makes).
@@ -1032,7 +1044,8 @@ the first N reads there, then right),
 `--romalias LO-HI:LINE` (address line A<LINE> reads 0), `--swapchips`
 (the 400/800's $E000 and $F000 chips), `--romchip ADDR=FILE` (one
 400/800 chip from another image), `--gtiadead`, `--pokeydead`,
-`--piadead`; and in carttest's and deadtest's checks, `@<CRC32>` names a
+`--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read $D3 and keep
+nothing); and in carttest's and deadtest's checks, `@<CRC32>` names a
 ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), takes a jump to the
 OS's reset entry as a cold start, draws display lists the CPU rewrites
 mid-frame (text and pictures) and fonts in the cartridge, approximates
@@ -1237,6 +1250,10 @@ Notes from the sessions, for whoever works on this next.
   register. The hold needs the turn and the line after the words: the
   phrase's nodes say both, in pages chosen by two PIA control bits that
   change no pin (PACTL and PBCTL bit 4 with bits 5 and 3 set).
+- State kept in a chip is only there if the chip is: read it back before
+  trusting it. With no PIA, $D302 reads the floating bus ($D3): the node
+  page read as page 0 and a 400/800's turns spoke the XL/XE's nodes, and
+  never reached `PIA BAD`. `--nopia` in the simulator is that machine.
 - Reading twice to see a bit change proves nothing once the bit is
   seen: a later single read may get either value. The machine test
   sends $C000 data with any difference seen, but not in all eight bits,
