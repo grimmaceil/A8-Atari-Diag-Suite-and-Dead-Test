@@ -1087,8 +1087,9 @@ checks run a 130XE (`--xe`): found as 128K and its four extended banks
 tested and passed (`xe`, with `--xejunk`), and a stuck bit in an extended
 bank (`--stuck xN:BIT:LEVEL`; `xe-bank6`, `xe-bank7`, `xe-bank8`): line 8 fails with
 that bank, the detail names the bank and the bit, main RAM's bank 2 still
-passes, and the menu's line 0 says `fail 7`. (A stuck bit in the first
-extended bank, bank 5, is not caught: see [Lessons learned](#lessons-learned).) One by one
+passes, and the menu's line 0 says `fail 7`. `xe-bank5` and `xe-bank5-hi`
+are the first extended bank, a bit stuck each way (see [Lessons
+learned](#lessons-learned)). One by one
 they take about an hour, one per core about 13 minutes.
 
 `tools/carttest.py` runs the same kind of checks on the tapes and the
@@ -1378,17 +1379,20 @@ Notes from the sessions, for whoever works on this next.
 - A new check must fail on the build before the change, or on one broken
   on purpose; one that passes there proves nothing. Several did at first
   (the ROM phase's speech count, the key restart, the whole-chip rule).
-- **Open, found 2026-11-27 by the boot disk's first 130XE checks:** a
-  130XE whose first extended bank (bank 5) has a stuck bit at $4000 is
-  not tested there at all. `xebanks` (`xlram.asm`) takes the extended RAM
-  as present only if that bank reads back the $B0 it wrote; with a bit
-  stuck it takes the machine for one without, skips banks 5-8 and the
-  summary says `ALL PASSED` under `FOUND: ... RAM 128K` (`boot.asm`'s own
-  probe, an inverted byte, still counts it). In the simulator:
-  `sim.py build/diag-disk-fast.atr --xe --stuck x0:8:0` (or `x0:3:1`).
-  Banks 6-8 are caught (`xe-bank6`, `xe-bank7`). Every RAM test that
-  includes `xlram.asm` has it; the fix changes the tapes' and the disk's
-  bytes, so it waits for Mike's word.
+- A probe for RAM must not ask the RAM it is looking for to be good.
+  `xebanks` (`xlram.asm`) found a 130XE's extended RAM by writing $5A to
+  main RAM's $4000, $B0 with extended bank 0 in, and wanting both back.
+  With a bit of bank 0's $4000 stuck opposite to $B0 (D7, D5 or D4 low;
+  D6 or D3-D0 high) the $B0 came back wrong, the machine was taken for
+  one with no extended RAM, banks 5-8 were skipped without a word, and
+  the summary said `ALL PASSED` under `FOUND: ... RAM 128K` (`boot.asm`'s
+  probe, an inverted byte seen not to land in main RAM, still counted
+  it). Any other stuck bit there was caught, as bank 5. Found 2026-11-27
+  by the boot disk's first 130XE checks; fixed the same day: main RAM's
+  $5A surviving the write is the proof of banking, and what bank 0 reads
+  back is `march2`'s to report (`xe-bank5`, `xe-bank5-hi`). Every RAM
+  test with `xlram.asm` had it: the RAM tapes, the 32k+ tape, the 16k
+  memory test, the boot disk and the cartridge.
 
 ## Contributing
 

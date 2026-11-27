@@ -208,22 +208,17 @@ xebanks	lda PORTB
 	sta PBSAVE
 	lda $4000		; (main RAM's byte: put back at the end. It can
 	pha			; be part of the program)
-	lda #$5A		; extended RAM exists if bank 0 and main RAM differ
-	sta $4000
-	ldx #0
-	jsr xesel
-	lda #$B0
+	lda #$5A		; extended RAM exists if a write with bank 0 in
+	sta $4000		; leaves main RAM's byte alone: the banking is
+	ldx #0			; proven then, whatever bank 0 itself reads back
+	jsr xesel		; (a stuck bit there is march2's to report, as
+	lda #$B0		; bank 5: it must not hide the four banks)
 	sta $4000
 	jsr xemain
 	lda $4000
 	cmp #$5A
-	bne xe_back		; bank 0 is main RAM: no extended RAM
-	ldx #0
-	jsr xesel
-	lda $4000
-	cmp #$B0
 	beq xe_have
-xe_back	lda #0
+xe_back	lda #0			; bank 0 is main RAM: no extended RAM
 	sta BANKOVR
 	jsr xemain
 	pla

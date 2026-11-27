@@ -152,6 +152,21 @@ CHECKS = {
                  [(42, '4 BANK 2 $4000-$7FFF      PASS'),
                   (42, '8 130XE BANKS 5-8         fail 6'), (42, 'DETAIL: XE BANK 6'),
                   (42, 'BITS D7'), (42, 'FIX THIS FIRST'), (42, '!ALL PASSED')]),
+    # the first extended bank, bank 5, the one xebanks finds the extended
+    # RAM by (it wrote $B0 there and wanted it back: a bit stuck opposite
+    # to $B0 hid all four banks, ALL PASSED at 21 s). Both ways: xe-bank5,
+    # D7 stuck low ($B0 has it set; its summary from 40.0 s, the menu's
+    # line 0 from 65.0 s: the 66 s look); xe-bank5-hi, D2 stuck high ($B0
+    # has it clear; its summary from 41.5 s)
+    'xe-bank5': (real_disk, ['--xe', '--stuck', 'x0:8:0', '--auto'],
+                 [(42, '4 BANK 2 $4000-$7FFF      PASS'),
+                  (42, '8 130XE BANKS 5-8         fail 5'), (42, 'DETAIL: XE BANK 5'),
+                  (42, 'BITS D7'), (42, 'FIX THIS FIRST'), (42, '!ALL PASSED'),
+                  (66, ' 0 RAM              fail 5')]),
+    'xe-bank5-hi': (real_disk, ['--xe', '--stuck', 'x0:3:1'],
+                    [(42, '4 BANK 2 $4000-$7FFF      PASS'),
+                     (42, '8 130XE BANKS 5-8         fail 5'), (42, 'DETAIL: XE BANK 5'),
+                     (42, 'BITS D2'), (42, 'FIX THIS FIRST'), (42, '!ALL PASSED')]),
     'xe-bank8': (real_disk, ['--xe', '--stuck', 'x3:1:1'],
                  [(42, '4 BANK 2 $4000-$7FFF      PASS'),
                   (42, '8 130XE BANKS 5-8         fail 8'), (42, 'DETAIL: XE BANK 8'),
