@@ -1181,16 +1181,22 @@ in X is not disturbed.
 - Time: about 0.12 s a chunk.
 - Code: about 0.8K a chunk, 5.6K for the seven. **That does not fit the
   16K** (see "Its room").
-- **So the 16K reads one page twice in each chunk (my call):** the
-  chunk's first page, about 100 bytes a chunk, 0.7K for the seven, about
-  15 ms a chunk. It still tells an empty socket that varies from a chip,
-  1 time in 256 wrong for a varying page, and it misses a chip that is
-  flaky only in another page.
-- **A fuller check for nothing, if the plan can do it:** the 16K's reader
-  already takes a CRC-8 of each whole chunk. Running that same code twice
-  and comparing would check the whole 2K at no cost in code, but X holds
-  the 16K's state there. The plan looks at whether the state can wait in
-  the flags meanwhile. If it can, the 16K gets Mike's full check too.
+- **Mike (2026-11-27): "If 16k can do the 2k then do it, if space is that
+  tight we might need to have fable review to tighten it and keep it
+  running ram free."** So the 16K gets the full 2K read twice. The order
+  of attack:
+  1. **The fuller check for nothing:** the 16K's reader already takes a
+     CRC-8 of each whole chunk. Running that same code twice and
+     comparing checks the whole 2K at no cost in code; X holds the 16K's
+     state there, so the plan must find where the state waits meanwhile
+     (the flags, or a code path per state).
+  2. **If it still doesn't fit:** a Fable review pass whose only job is to
+     tighten the 16K's new code (shared routines, tables, text) while
+     keeping it RAM-free and passing `--static`. This is new code, so
+     tightening it is allowed; v0.15's tested code is still not
+     byte-shaved.
+  3. **Only if both fail:** one page read twice per chunk (about 0.7K for
+     the seven, 15 ms a chunk), the earlier fallback, and Mike is told.
 
 ### Its room
 
