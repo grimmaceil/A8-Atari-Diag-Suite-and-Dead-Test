@@ -3,6 +3,8 @@
 
   python tools/carttest.py            every check
   python tools/carttest.py rom-dmabus only these
+  python tools/carttest.py --jobs N   N checks at once (suitepool.py; without
+                                      it, one per core)
 
 Each check runs a built image (build/) with the real OS ROM and looks at the
 screen every 2 s, as disktest.py does: each text must have been seen by its
@@ -18,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
+sys.path.insert(0, str(TOOLS))
+import suitepool   # noqa: E402
 ROMS = Path('//TRUENAS/Media/games/ATARI800/_sysroms')
 
 
@@ -150,52 +154,78 @@ def sim(image, args, end, step=STEP):
     return screens, events, out
 
 
-def run(checks, names, step=STEP):
-    """Run the named checks (all of them if none): the misses, counted.
+def one(name, check, step=STEP):
+    """Run one check and print its block (its line, PASS or FAIL; its
+    misses; the last screen): the misses, counted.
     A check: (image in build/, simulator options, [(time s, text) | (after
     s, time s, text) | ('ev', from s, to s, register, value, 'min'|'max',
     count) | ('out', text[, time s]): text in the simulator's own output by
     then (5 s if no time), '!text': not in it | ('fn', time s, f): f(screens,
     events, output) of the run to that time, its misses (strings)])."""
+    image, args, want = check
+    bad = 0
+    texts = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('ev', 'out', 'fn')]
+    evs = [w for w in want if w[0] == 'ev']
+    outs = [w[1] for w in want if w[0] == 'out']
+    fns = [w for w in want if w[0] == 'fn']
+    end = max([t for _, t, _ in texts] + [w[2] for w in evs] + [STEP] + [w[1] for w in fns]
+              + [w[2] if len(w) > 2 else 5 for w in want if w[0] == 'out'])
+    screens, events, out = sim(image, args, end, step)
+    seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
+    miss = [f'by {t} s: {"seen" if text.startswith("!") else "never"} {text!r}'
+            for t0, t, text in texts
+            if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
+    for _, t0, t1, reg, val, op, n in evs:
+        c = sum(1 for ln, r, v in events
+                if r == reg and v == val and t0 * LINES_PER_S <= ln < t1 * LINES_PER_S)
+        if (c < n) if op == 'min' else (c > n):
+            miss.append(f'{t0}-{t1} s: ${reg:04X} = ${val:02X} written {c} times '
+                        f'({op} {n})')
+    miss += [f'not in the output: {o!r}' for o in outs
+             if not o.startswith('!') and o not in out]
+    miss += [f'in the output: {o[1:]!r}' for o in outs
+             if o.startswith('!') and o[1:] in out]
+    for _, _, f in fns:
+        miss += f(screens, events, out)
+    print(f'{name}: {"PASS" if not miss else "FAIL"}')
+    for m in miss:
+        bad += 1
+        print(' ', m)
+    if miss:
+        last = max(screens, default=None)
+        print(screens.get(last) or out[-2000:])
+    return bad
+
+
+def captured(item):
+    """(a process of suitepool.each) one check, (name, check, step): (name,
+    its misses counted, its block as text)."""
+    import contextlib
+    import io
+    name, check, step = item
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        bad = one(name, check, step)
+    return name, bad, buf.getvalue()
+
+
+def run(checks, names, step=STEP, jobs=None):
+    """Run the named checks (all of them if none; one()'s format), jobs at
+    once (None: one per core), each its own simulator: the misses, counted.
+    The blocks are printed in the checks' order, each when it and those
+    before it are done."""
     names = names or list(checks)
     bad = 0
-    for name in names:
-        image, args, want = checks[name]
-        texts = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('ev', 'out', 'fn')]
-        evs = [w for w in want if w[0] == 'ev']
-        outs = [w[1] for w in want if w[0] == 'out']
-        fns = [w for w in want if w[0] == 'fn']
-        end = max([t for _, t, _ in texts] + [w[2] for w in evs] + [STEP] + [w[1] for w in fns]
-                  + [w[2] if len(w) > 2 else 5 for w in want if w[0] == 'out'])
-        screens, events, out = sim(image, args, end, step)
-        seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
-        miss = [f'by {t} s: {"seen" if text.startswith("!") else "never"} {text!r}'
-                for t0, t, text in texts
-                if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
-        for _, t0, t1, reg, val, op, n in evs:
-            c = sum(1 for ln, r, v in events
-                    if r == reg and v == val and t0 * LINES_PER_S <= ln < t1 * LINES_PER_S)
-            if (c < n) if op == 'min' else (c > n):
-                miss.append(f'{t0}-{t1} s: ${reg:04X} = ${val:02X} written {c} times '
-                            f'({op} {n})')
-        miss += [f'not in the output: {o!r}' for o in outs
-                 if not o.startswith('!') and o not in out]
-        miss += [f'in the output: {o[1:]!r}' for o in outs
-                 if o.startswith('!') and o[1:] in out]
-        for _, _, f in fns:
-            miss += f(screens, events, out)
-        print(f'{name}: {"PASS" if not miss else "FAIL"}')
-        for m in miss:
-            bad += 1
-            print(' ', m)
-        if miss:
-            last = max(screens, default=None)
-            print(screens.get(last) or out[-2000:])
+    for _, b, out in suitepool.each(captured, [(n, checks[n], step) for n in names], jobs):
+        print(out, end='')
+        sys.stdout.flush()
+        bad += b
     return bad
 
 
 def main():
-    sys.exit(1 if run(CHECKS, sys.argv[1:]) else 0)
+    jobs, names = suitepool.jobs_arg(sys.argv[1:])
+    sys.exit(1 if run(CHECKS, names, jobs=jobs) else 0)
 
 
 if __name__ == '__main__':

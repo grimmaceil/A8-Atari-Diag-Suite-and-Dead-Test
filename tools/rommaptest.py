@@ -5,6 +5,8 @@ file, so the dead test's suite stays as it is.
 
   python tools/rommaptest.py            every check
   python tools/rommaptest.py map-800    only these
+  python tools/rommaptest.py --jobs N   N checks at once (suitepool.py;
+                                        without it, one per core)
 
 Each check runs build/diag-rommap.car with the real OS ROM (carttest.run:
 the same check format) and looks for the map's lines: a run of pages,
@@ -25,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carttest   # noqa: E402
+import suitepool   # noqa: E402
 
 IMG = 'diag-rommap.car'
 OLD42 = 'scratch/rommap-old42.car'
@@ -190,12 +193,13 @@ def old42():
 
 
 def main():
-    names = sys.argv[1:]
-    bad = layout() if not names or 'map-8mbit-layout' in names else 0
-    names = [n for n in names if n != 'map-8mbit-layout']
-    if names or not sys.argv[1:]:
+    jobs, args = suitepool.jobs_arg(sys.argv[1:])
+    bad = layout() if not args or 'map-8mbit-layout' in args else 0
+    names = [n for n in args if n != 'map-8mbit-layout']
+    if names or not args:
         old42()
-        bad += carttest.run(CHECKS, names, step=STEP)
+        sys.stdout.flush()
+        bad += carttest.run(CHECKS, names, step=STEP, jobs=jobs)
     sys.exit(1 if bad else 0)
 
 

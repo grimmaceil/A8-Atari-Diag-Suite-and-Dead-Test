@@ -3,12 +3,23 @@
 
   python tools/disktest.py            every check
   python tools/disktest.py stub err   only these
+  python tools/disktest.py --jobs N   N checks at once (suitepool.py; without
+                                      it, one per core)
+  python tools/disktest.py --images   only make the images (every check's)
+  python tools/disktest.py --noimages the checks on the images as they are
+                                      in build/ (allsuites.py: --images
+                                      first, by itself)
 
 Each check boots a disk image with some simulator options and looks at the
 screen (and the border colour) every 2 s: each text must have been seen by
 its time ('!text': never seen by then). A failed check prints the last
 screen before that time. The plumbing checks use a stand-in
 piece (tools/disktest/stub.asm); the others the real disk from build/.
+
+The images are made first, each once, one after the other (IMAGES:
+build/disktest-stub.atr and build/diag-disk-fast.atr; they write build/ as
+build.py does, so nothing else may build then); then the checks run, each
+its own simulator.
 """
 import subprocess
 import sys
@@ -21,6 +32,7 @@ BASIC = str(next(iter(sorted(ROMS.glob('* - CRC 4BEC4DE2.rom'))),   # BASIC rev 
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 sys.path.insert(0, str(TOOLS))
+import suitepool   # noqa: E402
 
 
 def stub_disk():
@@ -120,31 +132,68 @@ CHECKS = {
 
 
 STEP = 2
+# each maker's image (what it returns)
+IMAGES = {stub_disk: BUILD / 'disktest-stub.atr', real_disk: BUILD / 'diag-disk-fast.atr'}
+
+
+def one(name, image, args, want):
+    """Run one check on its image and print its block: the misses, counted."""
+    bad = 0
+    want = [w if len(w) == 3 else (0, *w) for w in want]   # (after, by, text)
+    end = max(t for _, t, _ in want)
+    screens, out = sim(image, args, list(range(STEP, end + 1, STEP)))
+    seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
+    miss = [(t, text) for t0, t, text in want
+            if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
+    mute = [ln for ln in out.splitlines() if ln.startswith('POKEY: voice')]
+    print(f'{name}: {"PASS" if not miss and not mute else "FAIL"}')
+    for ln in mute:                  # a voice the hardware would keep silent
+        bad += 1
+        print(' ', ln)
+    for t, text in miss:
+        bad += 1
+        last = max((at for at in screens if at <= t), default=None)
+        print(f'  by {t} s: {"seen" if text.startswith("!") else "never"} {text!r}; '
+              f'the screen at {last} s:')
+        print(screens.get(last) or out[-2000:])
+    return bad
+
+
+def captured(item):
+    """(a process of suitepool.each) one check, (name, image, options,
+    texts): (its misses counted, its block as text)."""
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        bad = one(*item)
+    return bad, buf.getvalue()
 
 
 def main():
-    names = sys.argv[1:] or list(CHECKS)
+    jobs, args = suitepool.jobs_arg(sys.argv[1:])
+    build = '--noimages' not in args
+    only = '--images' in args
+    names = [a for a in args if a not in ('--images', '--noimages')] or list(CHECKS)
+    image = {}
+    for name in names:                  # each image once, before any check
+        make = CHECKS[name][0]
+        if make not in image:
+            image[make] = make() if build else IMAGES[make]
+            if Path(image[make]) != IMAGES[make]:
+                sys.exit(f'{make.__name__}: made {image[make]}, not {IMAGES[make]}')
+            if not IMAGES[make].exists():
+                sys.exit(f'--noimages: no {IMAGES[make]} (disktest.py --images makes it)')
+    sys.stdout.flush()
+    if only:
+        print('images:', ', '.join(sorted(p.name for p in image.values())))
+        sys.exit(0)
     bad = 0
-    for name in names:
-        make, args, want = CHECKS[name]
-        want = [w if len(w) == 3 else (0, *w) for w in want]   # (after, by, text)
-        image = make()
-        end = max(t for _, t, _ in want)
-        screens, out = sim(image, args, list(range(STEP, end + 1, STEP)))
-        seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
-        miss = [(t, text) for t0, t, text in want
-                if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
-        mute = [ln for ln in out.splitlines() if ln.startswith('POKEY: voice')]
-        print(f'{name}: {"PASS" if not miss and not mute else "FAIL"}')
-        for ln in mute:                  # a voice the hardware would keep silent
-            bad += 1
-            print(' ', ln)
-        for t, text in miss:
-            bad += 1
-            last = max((at for at in screens if at <= t), default=None)
-            print(f'  by {t} s: {"seen" if text.startswith("!") else "never"} {text!r}; '
-                  f'the screen at {last} s:')
-            print(screens.get(last) or out[-2000:])
+    items = [(n, str(image[CHECKS[n][0]]), CHECKS[n][1], CHECKS[n][2]) for n in names]
+    for b, out in suitepool.each(captured, items, jobs):
+        print(out, end='')
+        sys.stdout.flush()
+        bad += b
     sys.exit(1 if bad else 0)
 
 

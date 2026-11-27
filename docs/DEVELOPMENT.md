@@ -811,7 +811,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -864,6 +864,73 @@ python tools/sim.py build/diag-cart.car --ram 0xC000 --kb 3E:1 --snap 14 --until
 python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
 ```
 
+### Running the suites
+
+```
+python tools/allsuites.py                      # every suite at once, on build/ as it is
+python tools/allsuites.py --build --nodeploy   # tools/build.py first (--nodeploy: its own option)
+python tools/deadtest.py                       # one suite: every check, one per core at once
+python tools/deadtest.py --jobs 4 b-good       # 4 checks at once; only the named checks
+```
+
+Four suites run built images in the simulator: `disktest.py`,
+`carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.
+Each runs its checks several at once (`tools/suitepool.py`: a pool of
+processes, each check its own simulator), one per core unless `--jobs N`
+says how many (`--jobs 1`: one by one, in the suite's own process). The
+simulator counts time in CPU cycles, not by the clock, so a check's result
+is the same however many run beside it. The output is as it was one by
+one: a block per check (its `PASS` or `FAIL` line, a failed check's misses
+and last screen), in the suite's order, each printed once it and those
+before it are done; exit 1 if any check failed. On Windows each process of
+a pool is a new Python that imports the suite again, so a function the
+pool runs is at its module's top level, a check holds nothing a pickle
+can't (`functools.partial` of a top-level function, as `said` and `never`
+are, not a lambda), and the entry point is under `if __name__ ==
+'__main__'`.
+
+Which suite writes `build/`:
+
+- **`disktest.py` builds images**: `build/disktest-stub.atr` and
+  `build/diag-disk-fast.atr` (a FAST boot disk: `build.py`'s own
+  `build_disk`, so the boot disk's pieces in `build/`, `disk-*.bin`,
+  `hello-pak.bin`, `payload16.bin`, `shlib.asm` and `disktab.asm`, are
+  written again, as FAST ones). It makes them first, each once, one after
+  the other, and only then starts its checks. `--images` only makes them;
+  `--noimages` runs the checks on the ones in `build/`. Nothing else may
+  build while it does, and it must not run while `build.py` does. After
+  it, `build/`'s `disk-*.bin` are the FAST disk's, not `diag-disk.atr`'s
+  (the `.atr` itself is not touched).
+- `deadtest.py` and `rommaptest.py` write only `build/scratch/old42.car`
+  and `build/scratch/rommap-old42.car` (the 8 Mbit images as `.car` type
+  42), before their checks.
+- `carttest.py`, `deadtest.py --all-roms`, `--static`, `--layout`,
+  `--words`, `mkromid.py --check` and `mkrread.py --check` write nothing
+  there.
+
+No suite may run while `build.py` does: every image is written in place.
+
+`tools/allsuites.py` is the one command for all of it: `build.py` if asked
+(`--build`; `--nodeploy` goes to it), then `disktest.py --images` by
+itself, then ten suites started together, each its own process:
+`deadtest.py`, `deadtest.py --all-roms`, `--static`, `--layout`,
+`--words`, `rommaptest.py`, `carttest.py`, `disktest.py --noimages`,
+`mkromid.py --check` and `mkrread.py --check`. Each suite's output goes to
+`build/suites/<name>.txt`; a line per suite is printed as it ends (`PASS`
+or `FAIL` by its exit code, its `PASS` and `FAIL` lines counted, its
+time), then the totals; exit 1 if any suite failed. The cores are shared
+out among the five that run the simulator by their simulated time in all
+(`SUITES` in `allsuites.py`), each given its part as its own `--jobs`, so
+about one simulator per core runs in all: of 24, `deadtest.py` 8,
+`--all-roms` 9, `disktest.py` 5, `carttest.py` 2, `rommaptest.py` 1.
+`--jobs N` sets the number shared out. On the author's 24 cores all ten take about
+19 minutes; one by one the five simulator suites took about two and a
+half hours (`deadtest.py` 56 minutes, `disktest.py` 55, `carttest.py` 21,
+`--all-roms` 11 at 8 at once, `rommaptest.py` 8). A suite by itself, one
+check per core: `deadtest.py` 11 minutes, `disktest.py` 13 (its longest
+checks run 400 simulated seconds), `carttest.py` 7, `--all-roms` 6,
+`rommaptest.py` 1.
+
 `tools/disktest.py` runs the boot disk's checks (a fast build of it, in
 the simulator): the boot on 8K and 64K, a disk error, both RAM pieces and
 a fault in RAM8's own RAM, the menu, each test from it, the results
@@ -873,8 +940,8 @@ and stick up on a result (`stickup`). A check can ask for text between
 two times (`(after, by, text)`), and any run where the simulator reports
 a POKEY voice 3 or 4 turned on while SKCTL's serial mode holds it silent
 fails. The `cart*` checks put a cartridge in the slot: line 0 `CART IN WAY`
-on the menu and the results page, and S still `SKIPPED`. All of them take
-about an hour.
+on the menu and the results page, and S still `SKIPPED`. One by one
+they take about an hour, one per core about 13 minutes.
 
 `tools/carttest.py` runs the same kind of checks on the tapes and the
 cartridge, with the real OS ROMs: test 1's slot read (`--dmabus`, a BASIC
@@ -912,8 +979,8 @@ word and every first word is checked somewhere. The other modes:
   `.car`'s 128K.
 - `--words`: every word whole pages, starting and ending at silence.
 - `--all-roms [all-<CRC32> ...]`: the ROM phase over every 10K and 16K
-  OS ROM in `_sysroms`, listed or not, 8 at a time (long, so not in the
-  default run): a listed ROM's lines, any other file `UNKNOWN` (each
+  OS ROM in `_sysroms`, listed or not (long, so not in the default
+  run): a listed ROM's lines, any other file `UNKNOWN` (each
   400/800 socket on its own), never another line. A file equal to a listed
   XL/XE ROM everywhere but $D000-$D7FF (the self-test, not read with no
   RAM) reads as that ROM: a `NOTE` line names it every run.

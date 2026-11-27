@@ -18,7 +18,10 @@ rest of the cartridge.
                                       and 16K OS ROM in _sysroms, listed
                                       in roms.txt or not (all_roms: needs
                                       the dumps; long, so not in the
-                                      default run; 8 at a time)
+                                      default run)
+  python tools/deadtest.py --jobs N   N checks at once (the default run, the
+                                      named checks, --all-roms; suitepool.py;
+                                      without it, one per core)
 
 Checks run images in build/ with the real OS ROM, as carttest.py does
 (the same check format, carttest.run). build/scratch/old42.car is the 8
@@ -33,6 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carttest   # noqa: E402
+import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
 
 BUILD = carttest.BUILD
@@ -910,32 +914,21 @@ def all_roms():
     return checks, names, notes
 
 
-def _one(item):
-    """(a process of run_parallel) one check, its output captured."""
-    import contextlib
-    import io
-    name, check = item
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        bad = carttest.run({name: check}, [name], step=0.5)
-    return name, bad, buf.getvalue()
-
-
-def run_parallel(checks, names, about=None, workers=8):
-    """carttest.run's checks, several at once (each its own simulator): the
-    misses, counted; a line per check, PASS or FAIL (and about[name])."""
-    from concurrent.futures import ProcessPoolExecutor
+def run_parallel(checks, names, about=None, jobs=None):
+    """carttest.run's checks, jobs at once (None: one per core; each its own
+    simulator): the misses, counted; a line per check, PASS or FAIL (and
+    about[name]), a failed check's block, and the totals."""
     names = names or list(checks)
     bad, fails = 0, []
-    with ProcessPoolExecutor(max_workers=workers) as ex:
-        for name, b, out in ex.map(_one, [(n, checks[n]) for n in names]):
-            head, _, rest = out.partition('\n')
-            print(head + (f'   ({about[name]})' if about else ''))
-            if b:
-                print(rest, end='')
-                fails.append(name)
-            bad += b
-            sys.stdout.flush()
+    for name, b, out in suitepool.each(carttest.captured,
+                                       [(n, checks[n], 0.5) for n in names], jobs):
+        head, _, rest = out.partition('\n')
+        print(head + (f'   ({about[name]})' if about else ''))
+        if b:
+            print(rest, end='')
+            fails.append(name)
+        bad += b
+        sys.stdout.flush()
     print(f'{len(names) - len(fails)} PASS, {len(fails)} FAIL'
           + (': ' + ' '.join(fails) if fails else ''))
     return bad
@@ -953,7 +946,7 @@ def old42():
 
 
 def main():
-    args = sys.argv[1:]
+    jobs, args = suitepool.jobs_arg(sys.argv[1:])
     if '--words' in args:
         sys.exit(1 if words() else 0)
     if '--static' in args:
@@ -964,7 +957,7 @@ def main():
         for n in names:
             if n in notes:
                 print(notes[n])
-        sys.exit(1 if run_parallel(checks, names, about) else 0)
+        sys.exit(1 if run_parallel(checks, names, about, jobs) else 0)
     if '--layout' in args:
         n = layout((BUILD / 'diag-cart-8mbit.bin').read_bytes(), 'diag-cart-8mbit.bin')
         car = (BUILD / 'diag-cart.car').read_bytes()
@@ -977,7 +970,7 @@ def main():
         n += not ok
         sys.exit(1 if n else 0)
     old42()
-    sys.exit(1 if carttest.run(CHECKS, args, step=0.5) else 0)
+    sys.exit(1 if carttest.run(CHECKS, args, step=0.5, jobs=jobs) else 0)
 
 
 if __name__ == '__main__':
