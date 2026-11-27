@@ -48,29 +48,32 @@
 ; at $C000-$DFFF (the $E000 chip there puts its ROM at $C000-$CFFF): both
 ; measured on Mike's 800. So it reads the $F000 chip first:
 ;   1. p1 and p2 (the two CRC-8s) of $F000-$F7FF are a listed XL/XE
-;      image's (romid.asm's rm_x): an XL/XE.
-;   2. They are a listed 400/800 $F000 chip's lower half (rm_8): a
-;      400/800, whatever $C000-$CFFF reads but one thing: steady ROM data
-;      there that is no listed $E000 chip's. That is an XL/XE whose 16K
-;      chip holds a 400/800 OS (a "translator" ROM); on a 400/800 only a
-;      chip in the math socket answers there, and of Atari's three only
-;      the $E000 chip does.
-;      This half is the one a 400/800's start runs in (rev B from $F125
-;      with only $F000-$F7FF and the vector; rev A also reads
-;      $E477-$E479), so a 400/800 that started the cartridge reads it
-;      right, and it is the clean half when a chip of the math socket
-;      fights the $F000 chip ($F800-$FFFF). No pair is in both lists
-;      (mkromid.py --check).
-;   3. Neither (a $F000 chip that isn't in the list): $C000-$CFFF alone.
-;      RAM there (it takes a write: a 64K upgrade), every byte its
-;      address's high byte (a floating bus that holds the last byte put on
-;      it), a byte that reads differently twice (a real 800's floating
-;      bus) or every byte $FF (nothing drives the bus and it reads high):
-;      a 400/800. Anything else is steady data, ROM: an XL/XE. This is a
-;      guess where the $F000 chip has no answer: a 400/800 with an unlisted
-;      $F000 chip and a chip's data at $C000 is taken for an XL/XE (four
-;      lines, UNKNOWN: nothing called PASS).
-; (RMC0, logic.asm, has the $C000-$CFFF tests and their order.)
+;      image's (romid.asm's rm_x): an XL/XE, whatever $C000 reads.
+;   2. Else it is a 400/800 only when $C000-$CFFF reads one of:
+;      - RAM (it takes a write: a 64K upgrade);
+;      - every byte its address's high byte (a floating bus that holds
+;        the last byte put on it: the simulator's default);
+;      - unsteady in all eight bits (a real 800's floating bus: Mike's);
+;      - a listed $E000 chip's 4K, and this only when $F000-$F7FF is a
+;        listed 400/800 $F000 chip's lower half (rm_8): that chip in the
+;        math socket.
+;   3. Anything else is an XL/XE: steady $FF (an XL/XE's bus has pull-ups:
+;      it reads $FF where nothing answers), steady $00, other steady data
+;      (an XL/XE's $C000 is its own chip's), or data unsteady in only some
+;      bits. This holds whatever $F000-$F7FF is: an XL/XE whose 16K chip
+;      holds a 400/800 OS (a "translator" ROM) has a 400/800 chip's bytes
+;      there.
+; $F000-$F7FF is the half a 400/800's start runs in (rev B from $F125 with
+; only $F000-$F7FF and the vector; rev A also reads $E477-$E479), so a
+; 400/800 that started the cartridge reads it right, and it is the clean
+; half when a chip of the math socket fights the $F000 chip ($F800-$FFFF).
+; No pair is in both lists (mkromid.py --check).
+; Every wrong guess lands on the XL/XE side, where a machine that is not
+; that listed XL/XE chip can't get a PASS: a 400/800 board whose $C000
+; reads none of step 2's (an unlisted chip in the math socket, a bus that
+; reads steady $FF) shows four lines, UNKNOWN or the region's own fault.
+; (RMC0, logic.asm, has the $C000-$CFFF tests, how each is done with no
+; RAM, and their order.)
 ;
 ; The turn list lives here: RID1XL and RID1800 (the first turn's first bank
 ; on each machine) and RIDNX_<T> for every turn number (the next turn's

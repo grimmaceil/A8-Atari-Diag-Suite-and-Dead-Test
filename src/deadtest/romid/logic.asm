@@ -389,34 +389,57 @@ rm_x	ldx #RID1XL		; an XL/XE
 	.endr
 .endm
 
+; RMBIT mask, no: does the bit of mask read differently twice somewhere in
+; $C000-$CFFF? Every byte is read twice and the two EORed; a difference in
+; that bit goes on below (X = 0); none in the whole 4K: to no. A and X
+; only: which bit is being asked is which copy of this code runs (eight
+; of them, RMC0), so nothing has to be kept; Y stays.
+.macro RMBIT
+	.rept 16
+	lda $C000+.r*$100,x
+	eor $C000+.r*$100,x
+	and #:1
+	beq *+5
+	jmp rb_y		; this bit varies
+	inx
+	bne *-14		; (lda 3, eor 3, and 2, beq 2, jmp 3, inx 1)
+	.endr
+	jmp :2			; never: not a bus floating in every bit
+rb_y	ldx #0
+.endm
+
 ; RMC0 next: the machine test's last bank (Y = 1: $F000-$F7FF is a listed
 ; 400/800 $F000 chip's lower half; Y = 0: no listed chip's): the machine by
 ; $C000-$CFFF, and on to its first turn's first bank (RID1800 or RID1XL)
-; with Y = 0. (next: 0, the chain's last bank.) In this order:
+; with Y = 0. (next: 0, the chain's last bank.) A 400/800 only when
+; $C000-$CFFF reads one of these, asked in this order:
 ;   a. RAM (the byte at $C000 takes a write; it is put back): a 400/800
-;      with a 64K upgrade. ROM takes no write.
-;   b. every byte its address's high byte: a 400/800 (a floating bus that
-;      holds the last byte put on it: the instruction's own).
-;   c. a byte that reads differently twice: a 400/800 (a real 800's
-;      floating bus: nothing answers at $C000-$CFFF with the math chip at
-;      home; Mike's 800 reads so).
-;   d. every byte $FF: a 400/800 (the bus undriven and high).
-;   e. anything else is steady data that is not RAM: ROM.
-;      Y = 0: an XL/XE. A guess: a 400/800 with an unlisted $F000 chip and
-;      a chip's data at $C000 lands here; its cost is four lines that say
-;      UNKNOWN, never a PASS.
-;      Y = 1: on a 400/800 only a chip in the math socket answers at
-;      $C000-$CFFF (the socket is selected at $C000-$DFFF), and of Atari's
-;      three only the $E000 chip does (it answers with A12 low; Mike's
-;      800). So p1 and p2 of $C000-$CFFF a listed $E000 chip's (romid.asm's
-;      r8_E0_*): a 400/800. Anything else: an XL/XE whose 16K chip holds a
-;      400/800 OS at $D800-$FFFF (a "translator" ROM: two such in
-;      _sysroms): its four lines, UNKNOWN, where the 400/800's three would
-;      say PASS for a chip that isn't Atari's.
-; a to d need no table and are sure signs of a 400/800, so they come
-; before any guess; b before c so that the simulator's default reads (the
-; address) take one pass, not two. The CRC-8s of e run only where the
-; $F000 chip says 400/800 and $C000 reads as ROM.
+;      with a 64K upgrade. ROM takes no write, and an XL/XE has its ROM
+;      here.
+;   b. every byte its address's high byte: a floating bus that holds the
+;      last byte put on it, the instruction's own (the simulator's default
+;      empty read).
+;   c. unsteady in all eight bits: a real 800's floating bus, as Mike's
+;      800 reads where nothing answers (the ROM map's BITS VARY 0-7). For
+;      each bit in turn (RMBIT, eight copies), some byte of the 4K must
+;      read differently twice in that bit. One bit that never does: not
+;      this.
+;   d. with Y = 1 only: p1 and p2 of $C000-$CFFF (by shifts in A, Y
+;      holding p1) a listed $E000 chip's (romid.asm's r8_E0_*): that chip
+;      in the math socket, which is selected at $C000-$DFFF (of Atari's
+;      three only the $E000 chip answers there, with A12 low; Mike's 800).
+; Anything else is an XL/XE: steady $FF (an XL/XE reads $FF where nothing
+; answers: its bus has pull-ups), steady $00, any other steady data (an
+; XL/XE's $C000 is its own chip's), or data unsteady in only some bits (a
+; bad chip). So an XL/XE whose 16K chip holds a 400/800 OS at $D800-$FFFF
+; (a "translator" ROM: two such in _sysroms) is an XL/XE whatever its
+; $C000-$CFFF reads but a to d, and a 400/800 board that reads none of a
+; to d is taken for an XL/XE: every wrong guess lands on the XL/XE's
+; lines, which can only say UNKNOWN (or a region's own UNSTABLE, BAD BIT)
+; for it, never PASS.
+; b comes before c so that the simulator's default reads take one pass;
+; the CRC-8s of d run only where the $F000 chip says 400/800 and a to c
+; say nothing.
 .macro RMC0
 	lda $C000		; a: RAM at $C000?
 	tax
@@ -436,34 +459,27 @@ rm_a	ldx #0			; b: every byte its address's high byte?
 	bne *-11		; (lda 3, cmp 2, beq 2, jmp 3, inx 1)
 	.endr
 	jmp rm_8		; the address: a 400/800
-rm_v	ldx #0			; c: every byte twice
-	.rept 16
-	lda $C000+.r*$100,x
-	cmp $C000+.r*$100,x
-	beq *+5
-	jmp rm_8		; varying: a 400/800
-	inx
-	bne *-12		; (lda 3, cmp 3, beq 2, jmp 3, inx 1)
-	.endr
-	lda #$FF		; d: the AND of every byte $FF: every byte $FF (X = 0)
-	.rept 16
-	and $C000+.r*$100,x
-	inx
-	bne *-4			; (and 3, inx 1)
-	.endr
-	cmp #$FF
-	bne rm_e
-	jmp rm_8		; $FF: a 400/800
-rm_e	cpy #1			; e: steady data, not RAM
+rm_v	ldx #0			; c: unsteady in all eight bits?
+	RMBIT $01, rm_e
+	RMBIT $02, rm_e
+	RMBIT $04, rm_e
+	RMBIT $08, rm_e
+	RMBIT $10, rm_e
+	RMBIT $20, rm_e
+	RMBIT $40, rm_e
+	RMBIT $80, rm_e
+	jmp rm_8		; every bit: a real 800's floating bus
+rm_e	cpy #1			; d: the $F000 chip a listed 400/800's?
 	beq rm_k
-	jmp rm_x		; the $F000 chip unlisted: an XL/XE
-rm_k	lda #0			; a listed 400/800 $F000 chip: is this a listed
-	RMCRC $C000, 16, $07	; $E000 chip (in the math socket)? p1 (X = 0)
+	jmp rm_x		; no: an XL/XE
+rm_k	ldx #0			; is this a listed $E000 chip (in the math
+	lda #0			; socket)? p1
+	RMCRC $C000, 16, $07
 	tay
 	lda #0
 	RMCRC $C000, 16, $1D	; p2 (Y = p1 kept)
 	R8FIND r8_E0_1, r8_E0_2, R8_E0_N, rm_8
-	jmp rm_x		; no: an XL/XE with a 400/800 OS in its chip
+	jmp rm_x		; no: an XL/XE
 rm_8	ldx #RID1800		; a 400/800
 	ldy #0
 	jmp XBANK

@@ -93,6 +93,10 @@ def _never(pattern, t1, screens, events, out):
     return [f'by {t1} s: seen {hit!r}'] if hit else []
 
 
+# no OS line says PASS (a machine taken for the other kind must not)
+NOPASS = never(r'OS \$.... .*PASS')
+
+
 def nobit1(t0, t1):
     """No write of PACTL ($D302) with bit 1 set from t0 to t1 s (see go-noram)."""
     return [('ev', t0, t1, 0xD302, v, 'max', 0) for v in range(0x40) if v & 2]
@@ -438,50 +442,68 @@ CHECKS = {
 
     # the machine test (the MCH chain: romid/logic.asm's RMP1, RMKEY and
     # RMC0). First $F000-$F7FF: a listed XL/XE image's is an XL/XE whatever
-    # $C000 reads; a listed 400/800 $F000 chip's lower half a 400/800,
-    # unless $C000-$CFFF is steady ROM data that is no listed $E000 chip's:
-    #   mach-xl-ff      an XL/XE whose $C000-$CFFF reads $FF (an XL's read
-    #                   of an address nothing answers: the fallback's
-    #                   400/800): still an XL/XE, its OS $C000 line
-    #   mach-xl-noise   or reads differently twice (the fallback's 400/800)
-    #   mach-800-ff     a 400/800 with $FF at $C000-$CFFF
-    #   mach-xl-800os   an XL/XE whose 16K chip holds the 400/800 OS (537B7D48,
-    #                   OLD800, rev B for the XL; not in the list): $F000
-    #                   is rev B's, $C000-$CFFF steady and no $E000
-    #                   chip's: an XL/XE, UNKNOWN, and no 400/800 PASS
+    # $C000 reads (mach-xl-ff: $FF there; mach-xl-noise: a bit that reads
+    # differently twice). Else a 400/800 only when $C000-$CFFF reads one of:
+    #   RAM (it takes a write: a 64K upgrade)          mach-fb-ram, rid8-ramc000
+    #   every byte its address's high byte (the        mach-fb-addr, and every
+    #     simulator's default empty read)                400/800 check
+    #   unsteady in all eight bits (a real 800's       board-home-real,
+    #     floating bus)                                  mach-fb-noise
+    #   a listed $E000 chip's 4K, and $F000-$F7FF a    board-mike, -real,
+    #     listed 400/800 $F000 chip's lower half         -flaky
+    # Anything else is an XL/XE, whose lines never say PASS here: every
+    # wrong guess lands on UNKNOWN.
+    #   mach-800-ff, mach-fb-ff   steady $FF (an XL's read where nothing
+    #                   answers), on a 400/800 board: taken for an XL/XE,
+    #                   with the $F000 chip listed or not
+    #   mach-fb-xl, mach-fb-xl-ff  an XL/XE with an unlisted chip, $C000
+    #                   its own data or $FF
+    #   mach-tr-*       an XL/XE whose 16K chip holds the 400/800 OS (a
+    #                   translator ROM: 537B7D48 OLD800 rev B, FEFAF2C8
+    #                   OS-A PAL; neither in the list): $F000-$F7FF is a
+    #                   400/800 chip's, but $C000-$CFFF is the chip's own
+    #                   data (mach-tr-*-own), $FF (-ff) or has one bit
+    #                   that reads differently twice (-flaky): an XL/XE,
+    #                   never the 400/800's PASS lines
     #   mach-c0-unlisted  a 400/800, the $F000 chip at home, a damaged $E000
     #                   chip in the math socket (steady at $C000, no
-    #                   listed chip's): taken for an XL/XE (the rule's cost)
+    #                   listed chip's): taken for an XL/XE
+    #   mach-fb-steady  Mike's board with the $F000 chip changed: the same
     # (The simulator has no empty address on an XL/XE with its chip in:
     # --emptyread is the 400/800 board's, so the XL/XE's $C000 is set by
-    # --romfill and --romflaky.)
-    # Neither (the $F000 chip no listed one's: here a byte of $F000-$F7FF
-    # changed): $C000-$CFFF decides. RAM (mach-fb-ram), varying data
-    # (mach-fb-noise), the address (mach-fb-addr) or $FF (mach-fb-ff) is a
-    # 400/800: its lines, $F000 UNKNOWN, never OS $C000. Steady data that
-    # is none of these is ROM, an XL/XE: an unlisted 16K chip
-    # (mach-fb-xl; ridx-other too), and so too a 400/800 whose $F000 chip is
-    # unknown with a chip's data at $C000 (mach-fb-steady: Mike's board
-    # with the $F000 chip changed; the fallback can't know better).
+    # --romfill and --romflaky. An unlisted $F000 chip: a byte of
+    # $F000-$F7FF changed.)
     'mach-xl-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romfill', 'C000-D000:FF'],
                    [(5, 45, line('OS $C000', 'BAD BIT 0')),
                     (5, 45, line('OS $F000', 'UNKNOWN'))]),
     'mach-xl-noise': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romflaky', 'C000-D000:1'],
                       [(5, 45, line('OS $C000', 'UNSTABLE')),
                        (5, 45, line('OS $F000', 'UNKNOWN'))]),
-    'mach-xl-800os': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@537B7D48'],
-                      [(5, 45, line(f'OS ${r}', 'UNKNOWN'))
-                       for r in ('C000', 'D800', 'E000', 'F000')]
-                      + [never(r'OS \$.... .*PASS')]),
+    'mach-800-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--emptyread', 'ff'],
+                    [(5, 45, line('OS $C000', 'BAD BIT 0')), NOPASS]),
+    'mach-fb-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00',
+                                           '--emptyread', 'ff'],
+                   [(5, 45, line('OS $C000', 'BAD BIT 0')), NOPASS]),
+    'mach-fb-xl': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--rompoke', 'F123=00'],
+                   [(5, 45, line(f'OS ${r}', 'UNKNOWN'))
+                    for r in ('C000', 'D800', 'E000', 'F000')] + [NOPASS]),
+    'mach-fb-xl-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--rompoke', 'F123=00',
+                                              '--romfill', 'C000-D000:FF'],
+                      [(5, 45, line('OS $C000', 'BAD BIT 0')), NOPASS]),
+    **{f'mach-tr-{c[:4].lower()}-{k}': ('diag-cart-8mbit.car',
+                                        ['--ram', '0', '--xl', '--osrom', f'@{c}', *opt],
+                                        [(5, 45, 'OS $C000'), NOPASS])
+       for c in ('537B7D48', 'FEFAF2C8')
+       for k, opt in (('own', []), ('ff', ['--romfill', 'C000-D000:FF']),
+                      ('flaky', ['--romflaky', 'C000-D000:1']))},
     'mach-c0-unlisted': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
                                                  '--rompoke', 'E123=00',
                                                  '--emptyread', 'noise', '--fight', 'flaky'],
-                         [(5, 45, line('OS $C000', 'UNKNOWN')),
-                          never(r'OS \$.... .*PASS')]),
-    'mach-800-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--emptyread', 'ff'],
-                    [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                     (5, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
-                     never(r'OS \$C000')]),
+                         [(5, 45, line('OS $C000', 'UNKNOWN')), NOPASS]),
+    'mach-fb-steady': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
+                                               '--rompoke', 'F123=00',
+                                               '--emptyread', 'noise', '--fight', 'flaky'],
+                       [(5, 45, line('OS $C000', 'UNKNOWN')), NOPASS]),
     'mach-fb-noise': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00',
                                               '--emptyread', 'noise', '--fight', 'flaky'],
                       [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
@@ -492,22 +514,10 @@ CHECKS = {
                      [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                       (5, 45, line('OS $F000', 'UNKNOWN')),
                       never(r'OS \$C000')]),
-    'mach-fb-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00',
-                                           '--emptyread', 'ff'],
-                   [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                    (5, 45, line('OS $F000', 'UNKNOWN')),
-                    never(r'OS \$C000')]),
     'mach-fb-ram': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00', '--ramc000'],
                     [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                      (5, 45, line('OS $F000', 'UNKNOWN')),
                      never(r'OS \$C000')]),
-    'mach-fb-xl': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--rompoke', 'F123=00'],
-                   [(5, 45, line(f'OS ${r}', 'UNKNOWN'))
-                    for r in ('C000', 'D800', 'E000', 'F000')]),
-    'mach-fb-steady': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
-                                               '--rompoke', 'F123=00',
-                                               '--emptyread', 'noise', '--fight', 'flaky'],
-                       [(5, 45, line('OS $C000', 'UNKNOWN'))]),
 
     # the XL/XE's OS ROM, one 16K chip (the machine test: $F000-$F7FF a
     # listed XL/XE image's, or steady data at $C000), a turn per

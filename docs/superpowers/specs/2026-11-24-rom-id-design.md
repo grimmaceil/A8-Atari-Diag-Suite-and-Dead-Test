@@ -374,13 +374,15 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   ($C000 alone): a real 800 reads varying data at $C000-$CFFF, and a chip
   in the math socket answers there. Before the first turn, every round,
   the `MCH` chain takes p1 and p2 of $F000-$F7FF (the half a 400/800's
-  start runs in): a listed 400/800 $F000 chip's lower half is a 400/800,
-  a listed XL/XE image's an XL/XE. Neither: $C000-$CFFF decides (RAM,
-  varying data, the address or $FF a 400/800; other steady data an
-  XL/XE). One exception to the 400/800: steady ROM data at $C000-$CFFF
-  that is no listed $E000 chip's is an XL/XE whose chip holds a 400/800
-  OS (a translator ROM), so its lines never say PASS. The 128K keeps
-  v0.15's test.
+  start runs in): a listed XL/XE image's is an XL/XE. Else a 400/800
+  only when $C000-$CFFF reads RAM, the address, data unsteady in all
+  eight bits (a real 800's floating bus), or a listed $E000 chip's 4K
+  with $F000-$F7FF a listed 400/800 $F000 chip's lower half (that chip
+  in the math socket). Anything else is an XL/XE: steady $FF (an XL/XE's
+  read where nothing answers), other steady data, data unsteady in some
+  bits. So an XL/XE whose chip holds a 400/800 OS (a translator ROM) is
+  an XL/XE, and every wrong guess lands on the XL/XE's lines, which
+  can't say PASS for it. The 128K keeps v0.15's test.
 - **One node space for the turns' phrases**, for both machines: each
   display bank starts its own turn's phrase (its first word, then the
   speech bank), so the speech bank never has to tell the machine again.

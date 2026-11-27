@@ -366,28 +366,38 @@ all it needs again.
   (the $F000 chip) and `RMC0` ($C000-$CFFF, a bank of its own), which
   goes on to the machine's first turn. It decides in this order:
   1. p1 and p2 of $F000-$F7FF are a listed XL/XE image's (`romid.asm`'s
-     `rm_x_*`): an XL/XE.
-  2. They are a listed 400/800 $F000 chip's lower half (`rm_8_*`): a
-     400/800, whatever $C000-$CFFF reads but one thing: steady ROM data
-     there that is no listed $E000 chip's (p1 and p2 of $C000-$CFFF, by
-     shifts in A, against `r8_E0_*`). That is an XL/XE whose 16K chip
-     holds a 400/800 OS (a "translator" ROM: `_sysroms` has two, 537B7D48
-     and FEFAF2C8, neither in the list); as a 400/800 its three lines
-     would say PASS. On a 400/800 only a chip in the math socket answers
-     at $C000-$CFFF, and of Atari's three only the $E000 chip does.
-     $F000-$F7FF is the half a 400/800's start runs in (rev B starts at
-     $F125 using only $F000-$F7FF and the vector; rev A also reads
-     $E477-$E479), so a 400/800 that started the cartridge reads it
-     right, and it is the clean half when a chip in the math socket
-     fights the $F000 chip at $F800-$FFFF. No pair is in both lists
-     (`mkromid.py --check`).
-  3. Neither (a $F000 chip that isn't listed): $C000-$CFFF alone. RAM
-     there (the byte at $C000 takes a write and is put back: a 64K
-     upgrade), every byte its address's high byte, a byte that reads
-     differently twice, or every byte $FF: a 400/800. Anything else is
-     steady data that is not RAM, ROM: an XL/XE. This is a guess: a
-     400/800 with an unlisted $F000 chip and a chip's data at $C000 is
-     taken for an XL/XE, and shows four `UNKNOWN` lines, never a PASS.
+     `rm_x_*`): an XL/XE, whatever $C000 reads.
+  2. Else it is a 400/800 only when $C000-$CFFF reads one of:
+     - RAM (the byte at $C000 takes a write and is put back: a 64K
+       upgrade);
+     - every byte its address's high byte (the simulator's default empty
+       read);
+     - unsteady in all eight bits, a real 800's floating bus (Mike's:
+       the ROM map's `BITS VARY 0-7`). With no RAM there is nowhere to
+       gather the bits, so `RMBIT` asks one bit at a time, eight copies
+       of a loop: some byte of the 4K must read differently twice in
+       that bit;
+     - a listed $E000 chip's 4K (p1 and p2 by shifts in A, against
+       `r8_E0_*`), and this only when $F000-$F7FF is a listed 400/800
+       $F000 chip's lower half (`rm_8_*`): that chip in the math socket,
+       the only one of Atari's three that answers at $C000-$CFFF.
+  3. Anything else is an XL/XE: steady $FF (an XL/XE reads $FF where
+     nothing answers), steady $00, other steady data, or data unsteady
+     in only some bits. This holds whatever $F000-$F7FF is: an XL/XE
+     whose 16K chip holds a 400/800 OS (a "translator" ROM: `_sysroms`
+     has two, 537B7D48 and FEFAF2C8, neither in the list) has a 400/800
+     chip's bytes there, and as a 400/800 its three lines would say PASS.
+
+  $F000-$F7FF is the half a 400/800's start runs in (rev B starts at
+  $F125 using only $F000-$F7FF and the vector; rev A also reads
+  $E477-$E479), so a 400/800 that started the cartridge reads it right,
+  and it is the clean half when a chip in the math socket fights the
+  $F000 chip at $F800-$FFFF. No pair is in both lists (`mkromid.py
+  --check`). Every wrong guess lands on the XL/XE side, where a machine
+  that is not that listed XL/XE chip can't get a PASS: a 400/800 board
+  whose $C000 reads none of step 2's (an unlisted chip in the math
+  socket, a bus that reads steady $FF) shows the XL/XE's four lines,
+  `UNKNOWN` or the region's own fault.
 
   $C000 alone (v0.15's `rp_m` test, which the 128K keeps: RAM, or page
   $C0 its own number, = a 400/800) is wrong on a real 800: Mike's reads
@@ -976,12 +986,14 @@ defaults) `NOT THERE` at $D800 and $E000 and `UNKNOWN` at $F000;
 `board-mike-flaky` `UNSTABLE` at $F000. `board-home-real` is a good 800
 whose empty reads vary: its three lines, all `PASS`. The `mach-*` checks
 are the machine test's own: an XL/XE whose $C000-$CFFF reads $FF or
-varies is still an XL/XE (`mach-xl-ff`, `mach-xl-noise`), and so is one
-whose chip holds the 400/800 OS (`mach-xl-800os`); a 400/800 with an
-unlisted chip's steady data at $C000 is taken for an XL/XE
-(`mach-c0-unlisted`: the rule's cost); and with the $F000 chip made
-unknown the fallback goes both ways (`mach-fb-noise`, `-addr`, `-ff`,
-`-ram`: a 400/800; `mach-fb-xl`, `mach-fb-steady`: an XL/XE).
+has a bit that varies is still an XL/XE (`mach-xl-ff`, `mach-xl-noise`),
+and so is one whose chip holds the 400/800 OS, with $C000 its own data,
+$FF or one unsteady bit (`mach-tr-*`, both translator ROMs: never a
+PASS); a 400/800 board that reads steady $FF or an unlisted chip's data
+at $C000 is taken for an XL/XE (`mach-800-ff`, `mach-c0-unlisted`: the
+rule's cost, no PASS); and with the $F000 chip made unknown $C000 alone
+decides (`mach-fb-noise`, `-addr`, `-ram`: a 400/800; `mach-fb-ff`,
+`-xl`, `-xl-ff`, `-steady`: an XL/XE).
 
 `tools/rommaptest.py` runs the ROM map's checks (carttest's `run`, a look
 every 0.37 s: the map's reads turn the screen off below its last row, a
