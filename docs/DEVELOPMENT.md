@@ -268,12 +268,21 @@ the OS used to set, the suite sets itself:
 
 - **The PIA** (`boot.asm`'s `entry`, `ROM` only: tapes and disks are
   loaded by the OS, which sets it): port B's output latch $FF (an XL/XE's
-  OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off), then
-  the machine by ROM content, as stage A tells it (`ramcode.asm`'s
-  `rstart`): $C000 that reads the same twice, isn't just its page number
-  and takes no write is an XL/XE's ROM; DDRB $FF there, 0 on a 400/800;
-  DDRA 0; PACTL and PBCTL $3C. `detect` (`display.asm`) reads DDRB as it
-  always has, so it gives the same answers on every machine.
+  OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off),
+  DDRA 0, then the machine (`common/machtest.asm`'s `MACHTEST`, which
+  stage A's `rstart` uses too, so the two agree; the coordinator's ruling
+  R11): with DDRB $FF, PB0 = 0, and an XL/XE is a machine where that
+  switches the OS ROM out: 16 bytes at $F000 (ROM in every listed OS, none
+  all $FF there) each read back $55 and $AA as written (RAM under the OS),
+  or each reads $FF twice (an XL's pull-ups, nothing under the OS: a 16K
+  600XL) while with PB0 = 1 not all do. Anything else is a 400/800, whose
+  PB0 switches no memory. PB0 goes back to 1 at once. DDRB stays $FF on an
+  XL/XE, 0 on a 400/800; PACTL and PBCTL $3C. `detect` (`display.asm`)
+  reads DDRB as it always has. Not by $C000: Mike's 800 with the $E000
+  chip in the math socket reads steady ROM there and was taken for an
+  XL/XE (port B then drove joystick ports 3 and 4), and an 800XL with a
+  flaky OS bit there for a 400/800 (`go-board-mike`, `go-xl-flaky`;
+  `go-600xl` the 16K 600XL).
 - **The font**: the suite's own, the dead test's (`font.txt`, with the
   keyboard test's arrows and bar added as `= $5C`-`= $5F` and `= $7C`;
   `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and
@@ -1370,7 +1379,10 @@ $C000-$CFFF: an empty read. The options:
 A real 800 is `--emptyread noise --fight flaky`: Mike's 800 read an empty
 socket and two chips at once the same in the ROM map, `BITS VARY 0-7`.
 The emulator Altirra's help agrees: a 400/800's and an XE's data bus
-floats, an XL's has pull-ups and reads $FF. The defaults stay `addr` and
+floats, an XL's has pull-ups and reads $FF (so the simulator's XL/XE with
+its OS switched out and no RAM under it, a 16K 600XL, `--xl --ram 0x4000`,
+reads $FF there: the address's high byte before 0.16's Task 8 fix
+round). The defaults stay `addr` and
 `and`, which the dead test's older checks were written with. The ROM
 map's checks of a real machine (`map-800`, `map-mike-0` to `map-mike-3`:
 Mike's four readings) pass the two options. The 8 Mbit dead test's

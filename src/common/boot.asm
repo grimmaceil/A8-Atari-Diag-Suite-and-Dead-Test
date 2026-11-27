@@ -39,14 +39,14 @@ entry	sei
 	.ifdef ROM
 ; The PIA as the OS would leave it, set here: the cartridge comes from the
 ; dead test, whose hand-over runs no OS start (deadtest/main.asm), with the
-; PIA holding its RAM results. Port B's output latch first: on an XL/XE
-; the OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off (a
-; 400/800's port B is joystick ports 3 and 4, inputs: unused). Then the
-; machine by ROM content, as stage A tells it (deadtest/ramcode.asm): an
-; XL/XE has ROM at $C000 that reads the same twice, isn't just its page
-; number (an idle bus) and takes no write (a 400/800's 64K upgrade is RAM
-; there). Its port B all outputs (DDRB $FF), a 400/800's all inputs (0);
-; port A all inputs. detect (display.asm) reads DDRB. No RAM yet: A, X, Y.
+; PIA holding its RAM results. Port B's output latch $FF first: on an
+; XL/XE the OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights
+; off (a 400/800's port B is joystick ports 3 and 4). Port A all inputs.
+; Then the machine (machtest.asm, as stage A tells it): port B all outputs
+; for the test, PB0 switching the OS ROM out is an XL/XE. Its port B stays
+; all outputs (DDRB $FF), a 400/800's all inputs (0). detect (display.asm)
+; reads DDRB. No RAM yet: A, X, Y.
+	icl '../common/machtest.asm'
 	lda #$3C		; the ports
 	sta PBCTL
 	lda #$FF
@@ -54,33 +54,19 @@ entry	sei
 	lda #$38		; the direction registers
 	sta PACTL
 	sta PBCTL
-	ldx #0
-	stx PORTA		; DDRA: inputs
-	ldy #0			; Y 1: a byte seen that isn't its page number
-en_mc	lda $C000,x
-	cmp $C000,x
-	bne en_8		; (a moving bus: nothing there)
-	cmp #$C0
-	beq en_mn
-	ldy #1
-en_mn	inx
-	bne en_mc
-	tya
-	beq en_8		; every byte $C0: an idle bus
-	ldx $C000		; does it take a write? (put back)
-	txa
-	eor #$FF
-	sta $C000
-	cmp $C000
-	stx $C000
-	beq en_8		; RAM: a 400/800
-	lda #$FF		; an XL/XE
-	bne en_db
-en_8	lda #0
-en_db	sta PORTB		; DDRB
+	lda #0
+	sta PORTA		; DDRA: inputs
+	lda #$FF
+	sta PORTB		; DDRB: outputs, for the test
 	lda #$3C
 	sta PACTL
 	sta PBCTL
+	MACHTEST		; A: $FF an XL/XE, 0 a 400/800
+	ldx #$38
+	stx PBCTL
+	sta PORTB		; DDRB
+	ldx #$3C
+	stx PBCTL
 	.endif
 
 	.ifdef NEEDPG

@@ -372,10 +372,11 @@ CHECKS = {
     'b-hole2': ('diag-cart-8mbit.car', ['--hole', '2000-4000'],
                 [('out', 'ddra=$FF ddrb=$00 s=$00 pactl=$38 pbctl=$38')]),
     'b-mirror': ('diag-cart-8mbit.car', ['--mirror'], [('out', 'dead: '), ('out', '!s=$00 ')]),
-    # (PORTB: $FF, and $7F while stage A reads the self-test ROM as test 1
-    # does: bit 4 always 1, so never a 130XE bank; bit 0 1, the OS in)
+    # (PORTB: $FF; $FE while stage A's machine test (common/machtest.asm)
+    # switches the OS out; $7F while it reads the self-test ROM as test 1
+    # does: bit 4 always 1, so never a 130XE bank)
     'b-xe': ('diag-cart-8mbit.car', ['--xe', '--xejunk'],
-             [('out', 'ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38 portb=7F,FF')]),
+             [('out', 'ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38 portb=7F,FE,FF')]),
     'b-std': ('diag-deadtest.car', ['--stuck', '2:5:0'],
               [('out', 'ddra=$00 ddrb=$10 s=$00 pactl=$38 pbctl=$38')]),
 
@@ -432,23 +433,62 @@ CHECKS = {
     'go-noE000': ('diag-cart-8mbit.car', ['--nochip', 'E000', '--emptyread', 'noise',
                                           '--romtrap', '--kb', '3F:10', *SFONT],
                   [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800  RAM 48K'),
-                   ever(r'^ \d\|OS \$E000   unknown', 100), ('out', '!romtrap:', 100),
-                   ('out', '!font:', 100)]),
+                   ever(r'^ \d\|OS \$E000   unknown', 100), ('out', 'hand-over at', 12),
+                   ('out', '!romtrap:', 100), ('out', '!font:', 100)]),
     'go-noD800': ('diag-cart-8mbit.car', ['--nochip', 'D800', '--emptyread', 'noise',
                                           '--romtrap', '--kb', '3F:10', *SFONT],
                   [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800  RAM 48K'),
-                   ever(r'^ \d\|OS \$D800   unknown', 100), ('out', '!romtrap:', 100),
-                   ('out', '!font:', 100)]),
+                   ever(r'^ \d\|OS \$D800   unknown', 100), ('out', 'hand-over at', 12),
+                   ('out', '!romtrap:', 100), ('out', '!font:', 100)]),
     'go-xl-romtrap': ('diag-cart-8mbit.car', ['--xl', '--romtrap', '--auto', *SFONT],
                       [(40, 'FOUND: XL/XE  RAM 64K'), (140, 'START=RUN  SELECT=DOWN'),
-                       ('out', '!romtrap:', 140), ('out', '!font:', 140)]),
+                       ('out', 'hand-over at', 19), ('out', '!romtrap:', 140),
+                       ('out', '!font:', 140)]),
     'memtest-romtrap': ('diag-cart-8mbit.car', ['--xl', '--auto', '--walk', '9', '--romtrap',
                                                 *SFONT],
-                        [clock(MEMT), ('out', '!romtrap:', MEMT), ('out', '!font:', MEMT)]),
+                        [clock(MEMT), ('out', 'hand-over at', 19), ('out', '!romtrap:', MEMT),
+                         ('out', '!font:', MEMT)]),
     'memtest-noE000': ('diag-cart-8mbit.car', ['--nochip', 'E000', '--emptyread', 'noise',
                                                '--kb', '3F:10', '--auto', '--walk', '9',
                                                '--romtrap', *SFONT],
-                       [clock(MEMT8), ('out', '!romtrap:', MEMT8), ('out', '!font:', MEMT8)]),
+                       [clock(MEMT8), ('out', 'hand-over at', 12), ('out', '!romtrap:', MEMT8),
+                        ('out', '!font:', MEMT8)]),
+    # the machine, the suite's (boot.asm's entry) and stage A's alike, by
+    # what an XL/XE is: PB0 switches its OS ROM out (common/machtest.asm,
+    # the coordinator's ruling R11), not by what $C000 reads. Mike's 800
+    # with the $E000 chip in the math socket (steady ROM at $C000) is a
+    # 400/800: stage A's three chip lines, FOUND: 400/800, and port B never
+    # switched as an XL/XE's after the hand-over (underos's $FE, xesel's
+    # $E3, test 1's self-test $7F: the joystick ports driven otherwise).
+    # An 800XL with a flaky OS bit at $C000 (its ROM unsteady there) is an
+    # XL/XE: stage A's one line and FOUND: XL/XE. A 16K 600XL (nothing
+    # under the OS: sim.py reads $FF there, the pull-ups) is one too. Each
+    # with the hand-over seen and no romtrap:, and stage A's other lines
+    # right (it puts DDRB back with the direction registers selected, as
+    # stage B left them). (d652eba's $C000 test took the first for an
+    # XL/XE, the second for a 400/800.)
+    'go-board-mike': ('diag-cart-8mbit.car', ['--sockets', 'D=E,E=FP,F=F', '--emptyread', 'noise',
+                                              '--fight', 'flaky', '--kb', '3F:10,3F:21',
+                                              '--romtrap', *SFONT],
+                      [(4, 'DEAD TEST -- FAULT'), (4, 'OS $F000'), (4, '!OS XL/XE'),
+                       (4, 'BANK 2 $4000-$7FFF  OK'), (4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'),
+                       (45, 'FOUND: 400/800  RAM 48K'), (45, '!FOUND: XL/XE'),
+                       ('ev', 12, 60, 0xD301, 0xFE, 'max', 0),
+                       ('ev', 12, 60, 0xD301, 0xE3, 'max', 0),
+                       ('ev', 12, 60, 0xD301, 0x7F, 'max', 0),
+                       ('out', 'hand-over at', 12), ('out', '!romtrap:', 60),
+                       ('out', '!font:', 60)]),
+    'go-xl-flaky': ('diag-cart-8mbit.car', ['--xl', '--romflaky', 'C000-C0FF:1',
+                                            '--kb', '3F:10,3F:21', '--romtrap', *SFONT],
+                    [(4, 'OS XL/XE'), (4, '!OS $F000'), (4, 'BANK 2 $4000-$7FFF  OK'),
+                     (4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (45, 'FOUND: XL/XE  RAM 64K'),
+                     (45, '!FOUND: 400/800'), ('out', 'hand-over at', 12),
+                     ('out', '!romtrap:', 45), ('out', '!font:', 45)]),
+    'go-600xl': ('diag-cart-8mbit.car', ['--xl', '--ram', '0x4000', '--romtrap', *SFONT],
+                 [(4, 'OS XL/XE   REV 2'), (4, 'DEAD TEST -- PASS'),
+                  (4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (40, 'FOUND: XL/XE  RAM 16K'),
+                  (40, '!FOUND: 400/800'), ('out', 'hand-over at', 19),
+                  ('out', '!romtrap:', 40), ('out', '!font:', 40)]),
     'show-16k': ('diag-cart-8mbit.car', ['--ram', '0x4000'],
                  [(4, 'BANK 2 $4000-$7FFF  NO RAM'), (4, 'BANK 3 $8000-$9FFF  NO RAM'),
                   (4, 'DEAD TEST -- PASS')]),
@@ -535,7 +575,10 @@ CHECKS = {
     # 48.0): the round going on is proved by each line's words
     # (spoken()), whatever the screen, and the screen is checked only
     # where it has margin, ANTIC BAD (ruling R8). With RAM, the results
-    # screen as c-antic's, by 10 s (its chip line at 3.0, 4.5, 8.0, 9.5 s).
+    # screen as c-antic's, its verdict by 10 s, and the fault spoken
+    # ("antic bad") by 25 s; its chip line, caught only now and then, by
+    # 25 s (at 3.0, 4.5, 8.0, 9.5 s before Task 8's fix round; at 11.0,
+    # 15.5, 22.0 s after it, whose machine test moved stage A's timing).
     'wait-vc0-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0'],
                        [(60, chipline('ANTIC', 'BAD')), spoken(['antic', 'bad'], 60),
                         spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
@@ -543,8 +586,8 @@ CHECKS = {
                          [(60, chipline('ANTIC', 'BAD')), spoken(['antic', 'bad'], 60),
                           spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc0-ram': ('diag-cart-8mbit.car', ['--vcountstuck', '0'],
-                     [(10, 'ANTIC BAD GTIA --  POKEY OK  PIA OK'), (10, 'TRIES 3'),
-                      (10, 'DEAD TEST -- FAULT')]),
+                     [(25, 'ANTIC BAD GTIA --  POKEY OK  PIA OK'), (25, 'TRIES 3'),
+                      (10, 'DEAD TEST -- FAULT'), spoken(['antic', 'bad'], 25)]),
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),

@@ -120,6 +120,10 @@ the hand-over, or at the start.
                            vector ($FFFA) names: the CPU takes it through
                            the ROM, though the simulator only models the
                            OS's handler (a jump to VVBLKI)
+An XL/XE with its OS switched out (PORTB bit 0 = 0) and no RAM under it
+(--ram below $C000: a 16K 600XL) reads $FF there, as an XL's data bus,
+with its pull-ups, does where nothing answers (up to 0.16's Task 8 fix:
+the address's high byte); writes there are lost.
 A font in an empty socket: a screen whose font (CHBASE) is in a 400/800 OS
 chip that isn't there (--nochip, or no chip answering on --sockets) or
 under an XL/XE's OS switched out with no RAM there is unreadable: the
@@ -515,7 +519,8 @@ class Atari:
             return 0xFF
         if a >= 0xC000 and self.os_out():
             if self.ramtop < 0xC000:
-                return a >> 8    # e.g. a 16K 600XL: nothing under the OS
+                return 0xFF      # e.g. a 16K 600XL: nothing under the OS, and an
+                                 # XL's data bus has pull-ups (the docstring)
         elif a >= 0xC000:
             if self.xl or a >= 0xD800:
                 if any(lo <= a < hi for lo, hi in self.nochip):

@@ -8,6 +8,8 @@
 ; left in B for the show bank (rows 9-11). Then on to the show bank.
 ; ramcode.asm's macros and strings are here; its labels are local (ra).
 
+	icl '../common/machtest.asm'	; MACHTEST: the machine (rstart)
+
 ; CALL target: a call with no stack: the return address to R_RET, A, X
 ; and Y kept (A through R_A); the target ends with jmp (R_RET).
 .macro CALL

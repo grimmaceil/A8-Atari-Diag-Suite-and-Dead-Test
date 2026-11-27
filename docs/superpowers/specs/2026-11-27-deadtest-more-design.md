@@ -1488,9 +1488,16 @@ chips itself and polls with interrupts masked. Four things remain:
 - `handover`: the screen off, $033D-$033F cleared, GTIA cleared (the
   OS's start used to; player 0 drew the bit boxes), `jmp $BFE0`.
 - `entry` (`boot.asm`, the cartridge only: tapes and disks are loaded by
-  the OS, which sets the PIA): port B's latch $FF first (an XL/XE's OS
-  ROM in before $C000 is read), then stage A's machine test, then DDRB
-  ($FF or 0), DDRA 0, PACTL and PBCTL $3C. `detect` reads DDRB as before.
+  the OS, which sets the PIA): port B's latch $FF first, DDRA 0, then the
+  machine by ruling R11 (fix round 1; stage A's $C000 test, as first
+  built, took Mike's 800 with the $E000 chip in the math socket for an
+  XL/XE and an 800XL with a flaky OS bit for a 400/800): with DDRB $FF,
+  PB0 = 0; 16 bytes at $F000 that read back $55 and $AA (RAM under the
+  OS), or read $FF twice with PB0 = 0 and not all $FF with PB0 = 1 (a 16K
+  600XL), are an XL/XE; else a 400/800. PB0 back to 1 at once. One macro,
+  `common/machtest.asm`'s `MACHTEST`, in `entry` and stage A's `rstart`.
+  Then DDRB ($FF or 0), PACTL and PBCTL $3C. `detect` reads DDRB as
+  before.
 - **The font (my call):** bank 0 has 1K free (about 1.7K): its font is in
   ROM at $BC00, characters 0-63, all its screens use. Banks 1 and 2 have
   362 and 787 bytes free, and test 1 reads other banks and BASIC with the

@@ -27,25 +27,24 @@ R_CRCS	= RB+$414		; 3 CRC32s, low byte first
 
 tmpl
 	org r:RB+$500
-rstart	ldx #0			; the machine: an XL/XE has ROM at $C000 (read
-	stx R_FLT		; the same twice, not just its page number), not
-ms_lp	lda $C000,x		; RAM (a 400/800's 64K upgrade takes a write)
-	cmp $C000,x
-	bne m800		; (a moving bus: nothing there)
-	cmp #$C0
-	beq ms_n
-	lda #1
-	sta R_FLT
-ms_n	inx
-	bne ms_lp
-	lda R_FLT
-	beq m800
-	lda $C000
-	tax
-	eor #$FF
-	sta $C000
-	cmp $C000
-	stx $C000		; (put back)
+rstart	lda PBCTL		; the machine (common/machtest.asm, as the suite's
+	and #$FB		; entry tells it): PB0 switching the OS ROM out is
+	sta PBCTL		; an XL/XE. Port B all outputs meanwhile (its latch
+	lda DDRB		; is $FF: stage B), DDRB (bank 2's result) kept
+	sta R_SAVB		; here
+	lda #$FF
+	sta DDRB
+	lda PBCTL
+	ora #4
+	sta PBCTL
+	MACHTEST
+	tax			; (X: $FF an XL/XE, 0 a 400/800)
+	lda PBCTL		; the direction registers selected again, as
+	and #$FB		; stage B leaves them (they hold its results)
+	sta PBCTL
+	lda R_SAVB
+	sta DDRB
+	txa
 	beq m800
 	jmp mxl
 

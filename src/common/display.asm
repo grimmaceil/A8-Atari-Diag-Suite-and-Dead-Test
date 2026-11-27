@@ -7,10 +7,10 @@
 ; 3 and 4, inputs. So the port's direction register says which machine
 ; this is. On a tape or disk the OS set it, from its own knowledge. On the
 ; cartridge no OS start runs (the dead test hands over to boot.asm's entry
-; directly), so entry sets it from the ROM content: ROM at $C000 that reads
-; the same twice, isn't just its page number and takes no write. (Not by a
-; plain look at $C000: nothing answers there on a 400/800, and an idle bus
-; reads back anything: a real 800 was taken for an XL/XE that way.)
+; directly), so entry sets it by what an XL/XE is: PB0 switches its OS ROM
+; out (machtest.asm). (Not by what $C000 reads: nothing answers there on a
+; 400/800, an idle bus reads back anything, and a chip in its math socket
+; answers there: real 800s were taken for an XL/XE that way.)
 detect	lda #0
 	sta MACHINE
 	ldx PBCTL
