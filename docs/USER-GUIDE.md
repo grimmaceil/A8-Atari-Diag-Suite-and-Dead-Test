@@ -154,8 +154,8 @@ Switch on with it in:
 
 1. The dead test runs first, with no RAM needed (see [The
    dead test](#the-dead-test)). On a good machine it shows `DEAD TEST --
-   PASS`, keeps its results on the screen for 6 s and goes on by itself
-   (about 9 s from power-on); on a fault it stays and says what is wrong.
+   PASS`, holds its results for 15 s and goes on by itself (about 17 s
+   from power-on); on a fault it stays and says what is wrong.
 2. The RAM test starts (green border and a chirp, then yellow while it
    tests) and ends on the RAM summary, which plays its code three times
    and then goes on by itself, as on the boot disk.
@@ -260,10 +260,11 @@ the live input row; what ANTIC and GTIA measured. 5. The verdict. 6. The
 keys, on a fault.
 
 On a pass it shows `DEAD TEST -- PASS` and plays the charge. The 8 Mbit
-cartridge then says "dead test pass" (the screen is dark for that second),
-shows the results again for 5 s more, so they are on the screen 6 s in
-all, and goes on to the RAM test by itself; no key is needed, and none
-shortens it. On a fault
+cartridge then says "dead test pass" (the screen is dark for that second)
+and shows the results again, until 15 s after they first came up: time
+to read them (they are on the screen for nearly 14 s of it). Then it
+goes on to the RAM test by itself; no key is needed, and none shortens
+it. On a fault
 it stays, red, and plays its code round after round:
 
 | The fault | Long beeps | Short beeps |

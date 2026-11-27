@@ -40,8 +40,10 @@ XEGS32K = 60                    # s: rom-xegs' and rom-xegs-bad's look (the line
 NOISE16K = 30                   # s: rom-600xl-noise's (first there at that look)
 SLOT32K = 46                    # s: rom-rev4-slot's (the same)
 XEGS16K = 32                    # s: rom-xegs-16k's
-DIAGCART_T = 30                 # s: diagcart's (its summary is up from 29.7 s: the dead
-                                # test's pass holds its results 6 s; 24.7 s before that)
+DIAGCART_T = 40                 # s: diagcart's (its summary is up from 37.4 s, first at
+                                # the 38 s look: this one is the next, and not yet at
+                                # 36 s; the dead test's pass holds 15 s: 29.7 s with its
+                                # 6 s hold, 24.7 s with none)
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
 #        [(time s, text) | (after s, time s, text) |
@@ -167,13 +169,13 @@ CHECKS = {
                        (CART_T, 'ALL RAM PASSED')]),
     # the diag cartridge (TRIG3 = 1 while it is in): no warning, and the
     # RAM under it tested: bank 3 whole, ALL PASSED (the dead test first,
-    # the RAM test from 12.6 s, its summary at the DIAGCART_T s look, not
-    # yet at the look before)
+    # the RAM test from 20.3 s, its summary at the DIAGCART_T s look, not
+    # yet two looks before)
     'diagcart': ('diag-cart-8mbit.car', ['--xl'],
                  [('ev', 0, DIAGCART_T, 0xD01A, 0x0E, 'max', 0),
                   (DIAGCART_T, '!CART IN WAY'),
                   (DIAGCART_T, '5 BANK 3 $8000-$BFFF      PASS'),
-                  (DIAGCART_T, 'ALL PASSED'), (DIAGCART_T - 2, '!ALL PASSED')]),
+                  (DIAGCART_T, 'ALL PASSED'), (DIAGCART_T - 4, '!ALL PASSED')]),
 }
 
 

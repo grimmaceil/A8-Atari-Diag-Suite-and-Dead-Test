@@ -372,11 +372,10 @@ sdone	ISFAULT sd_f
 	bne ph_n
 	ldy #ST_PASS		; "dead test pass", then the hold, then the suite
 	jmp spk_n
-ph_n	tya			; a half of the hold is over: the other (position
-	and #2			; 17), or on to the suite
-	beq ph_2
-	jmp handover
-ph_2	ldy #$62
+ph_n	cpy #$61+2*[PASSN-1]	; a part of the hold is over (Y odd: its
+	bne ph_2		; position's gap): the next part's position, or
+	jmp handover		; after the last on to the suite
+ph_2	iny
 ph_t	lda #$09		; POKEY's voices 3 and 4 joined at 15 kHz (TIMERX's
 	sta AUDCTL		; 64 kHz counts 1 s at most), polled as the notes
 	lda #<T_PASSH		; are (snd: the kernel's frames meanwhile)
@@ -538,14 +537,20 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 ; spdone: the screen back; a pass holds its results on it, then goes on to
 ; the suite; a fault, with no RAM anywhere, goes to the ROM phase (rid_go),
 ; else waits ~2 s quiet (rsnd's tick: then the code again).
-; The pass's hold (Mike, 2026-11-27: "dead test pass should pause on
-; results screen for 6 seconds"): the results are on the screen 6 s in
-; all. They show for 1.0 s while the charge plays, the screen is off
-; while "dead test pass" is spoken (1.3 s, not counted), and then they
-; stay 5.0 s more: two halves of T_PASSH, Y's position 16 and 17 (bit 5:
-; past any note's; sdone tells them from the tune's end). No key ends it:
-; a pass reads none (tick).
-T_PASSH	= 39249			; a half of the hold: 2.5 s at 15.7 kHz
+; The pass's hold (Mike, 2026-11-27: "hold the dead test pass 15s total";
+; 6 s on the screen before that, v0.15 none): 15 s from the results'
+; first frame to the hand-over. They show for 1.0 s while the charge
+; plays, the screen is off while "dead test pass" is spoken (1.3 s), and
+; then they stay 12.7 s more: PASSN parts of T_PASSH each (the timer
+; counts 4.17 s at most), Y's positions 16 to 16 + PASSN - 1 (bit 5: past
+; any note's; sdone tells them from the tune's end). No key ends it: a
+; pass reads none (tick).
+PASSN	= 4			; the hold's parts (positions 16-31 at most)
+T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
+				; frame (measured: 12.70 s in all)
+	.if PASSN>16
+	.error "the pass's hold: 16 parts at most (Y's positions 16-31)"
+	.endif
 spdone	lda #$22
 	sta DMACTL
 	ISFAULT sd_ff

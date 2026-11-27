@@ -132,16 +132,17 @@ def _quiet(t0, t1, screens, events, out):
     return miss[:6]
 
 
-def shown(lo, hi, t1=12):
+def shown(lo, hi, span, t1=18):
     """('fn', ...): a pass's results are on the screen lo to hi s in all
     before the suite starts: from the show bank's first switch in to the
     switch to bank 0 after it (the simulator's cartridge: line), the time
     with the playfield on (DMACTL, $D400, bits 0-1; the words play with it
-    off, which doesn't count)."""
-    return ('fn', t1, functools.partial(_shown, lo, hi))
+    off, which doesn't count); and that whole time, the dark part too, is
+    span s, 0.02 s more or less."""
+    return ('fn', t1, functools.partial(_shown, lo, hi, span))
 
 
-def _shown(lo, hi, screens, events, out):
+def _shown(lo, hi, span, screens, events, out):
     m = re.search(r'^cartridge: (.*)$', out, re.M)
     log = [(float(t), b) for t, b in re.findall(r'([\d.]+) s (bank \d+|off)', m.group(1) if m else '')]
     t6 = next((t for t, b in log if b == f'bank {SHOWBK}'), None)
@@ -155,9 +156,9 @@ def _shown(lo, hi, screens, events, out):
         if on:
             total += t - last
         on, last = bool(v & 3), t
-    return [] if lo <= total <= hi else [
-        f'the results on the screen {total:.2f} s (the show bank from {t6} s, the suite at '
-        f'{t0} s), not {lo}-{hi} s']
+    return [] if lo <= total <= hi and abs(t0 - t6 - span) <= 0.02 else [
+        f'the results on the screen {total:.2f} s of {t0 - t6:.2f} s (the show bank from '
+        f'{t6} s, the suite at {t0} s), not {lo}-{hi} s of {span} s']
 
 
 def nolevel(t0, t1):
@@ -221,12 +222,12 @@ def _counter(n, t1, screens, events, out):
     return miss
 
 
-# self-xl: its lines' look (the last reader ends at 78.39 s: TEST 1 PASS
-# first at the 78.5 s look, not yet at SELFXL - 1; 5.0 s earlier, at 73.39 s,
-# before the pass's hold, show.asm's spdone), and the lowest
+# self-xl: its lines' look (the last reader ends at 86.08 s: TEST 1 PASS
+# first at the 86.5 s look, not yet at SELFXL - 1; at 73.39 s before the
+# pass's hold, show.asm's spdone, 78.39 s with its 6 s), and the lowest
 # S it allows while test 1's readers are in page 1 ($0100-$018F; the build
 # stops them at $01C0): 8 bytes down from $FF
-SELFXL = 79
+SELFXL = 87
 S_LOW = 0xF7
 
 
@@ -245,7 +246,8 @@ def _stack_low(screens, events, out):
 
 # the game-* checks: an XEGS by its 32K chip, and their looks
 XEGS = ['--xegs', '--osrom', '@D50260D1']
-GAMET = 79                  # (TEST 1 PASS first at this look; 74 before the pass's hold)
+GAMET = 87                  # (TEST 1 PASS first at the 86.5 s look, not yet at GAMET - 1;
+                            # 74 before the pass's hold, 79 with its 6 s)
 
 
 # no OS line says PASS (a machine taken for the other kind must not)
@@ -312,15 +314,16 @@ CHECKS = {
     # the show bank: each row's line chosen by the display-list pointer,
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
     # START to go on from a fault
-    # (a pass: the results on the screen 6.00 s in all before the suite:
-    # 1.87-2.87 s with the charge, off while "dead test pass" is spoken,
-    # 4.17-9.18 s the hold, show.asm's spdone; before the hold 1.00 s, the
-    # suite at 4.17 s. shown() counts it)
+    # (a pass: 15.00 s from the results' first frame to the suite, 13.69 s
+    # of them on the screen: 1.87-2.87 s with the charge, off while "dead
+    # test pass" is spoken, 4.17-16.87 s the hold, show.asm's spdone; with
+    # the 6 s hold 7.31 s and 6.00 s, the suite at 9.18 s; with none 1.00 s
+    # on the screen, the suite at 4.17 s. shown() counts both)
     'show-pass': ('diag-cart-8mbit.car', [],
                   [(4, 'BANK 1 $0000-$3FFF  OK'), (4, 'BANK 2 $4000-$7FFF  OK'),
                    (4, 'BANK 3 $8000-$9FFF  OK'), (4, 'ZERO PAGE  OK'), (4, 'STACK      OK'),
                    (4, 'DEAD TEST -- PASS'), (40, FOUND48),
-                   (8, 9, 'DEAD TEST -- PASS'), shown(5.98, 6.02)]),
+                   (16, 16.5, 'DEAD TEST -- PASS'), shown(13.67, 13.72, 15.0)]),
     'show-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
                   [(4, 'BANK 2 $4000-$7FFF  BAD'), (4, 'DEAD TEST -- FAULT'),
                    (4, 'ANY KEY=GO ON SELECT=TONES OPTION=FLASH'),
@@ -846,22 +849,25 @@ CHECKS = {
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too, the ROM phase's included: 86 banks
     # (0-2, 5-87). The cartridge takes the CRC32 from a table in low RAM
-    # (t_rom.asm's crctab): 0.23 s a bank, 49.99 s to 70.01 s (5.0 s later
-    # than before the pass's results held 6 s on the screen, show.asm's
-    # spdone: 44.99 s to 65.01 s then), its line first there at the 70.0 s
-    # look: the 70.5 s look, and not yet at 69.5 s (a bit at a time it was
-    # 1.62 s a bank, 46.73 s to 185.96 s, its line by 186.0 s).
-    'self-ok': ('diag-cart-8mbit.car', [], [(70.5, 'DIAG CART  SELF-CHECK OK'),
-                                            (69.5, '!DIAG CART  SELF-CHECK OK')]),
+    # (t_rom.asm's crctab): 0.23 s a bank, 57.68 s to 77.70 s (the pass
+    # holds 15 s, show.asm's spdone: the suite starts at 16.87 s; with the
+    # 6 s hold 49.99 s to 70.01 s, with none 44.99 s to 65.01 s), its line
+    # first there at the 78.0 s look: the 78.5 s look, and not yet at 77.5 s
+    # (a bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line
+    # by 186.0 s).
+    'self-ok': ('diag-cart-8mbit.car', [], [(78.5, 'DIAG CART  SELF-CHECK OK'),
+                                            (77.5, '!DIAG CART  SELF-CHECK OK')]),
     # a byte changed in bank 9 (stage A), and in bank 87, the ROM phase's
     # last (the first one checked after the suite's own)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
-                  [(70.5, 'DIAG CART  self-check#failed')]),
+                  [(78.5, 'DIAG CART  self-check#failed'),
+                   (77.5, '!DIAG CART  self-check#failed')]),
     'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '87:A000=00'],
-                      [(70.5, 'DIAG CART  self-check#failed')]),
+                      [(78.5, 'DIAG CART  self-check#failed'),
+                   (77.5, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
-    'self-count': ('diag-cart-8mbit.car', [], [counter(86, 73)]),
+    'self-count': ('diag-cart-8mbit.car', [], [counter(86, 81)]),
     # the cartridge's test 1 on an XL/XE with its BASIC, read with the
     # cartridge off: the same names and CRC32s as from a tape (rom-builtin),
     # the lines at the SELFXL s look; and the stack while the readers are in

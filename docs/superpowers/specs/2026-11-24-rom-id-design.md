@@ -427,14 +427,16 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   (its line at about 186 s from power-on in the simulator; about 178 s
   before the machine test's five banks). Since 2026-11-27 the cartridge
   takes its CRC32s from a table in low RAM and counts the banks on the
-  screen as it goes: 20 s, its line at 65 s (70 s since the pass's
-  results hold, below).
-- **A pass holds its results 6 s** (Mike, 2026-11-27: "dead test pass
-  should pause on results screen for 6 seconds"; v0.15's pass went on
-  after about 3 s, the results on the screen for 1 s of them): 1 s while
-  the charge plays, dark while "dead test pass" is spoken, then 5 s
-  more, and on to the suite at 9.2 s from power-on. A fault's timing and
-  its keys are as they were.
+  screen as it goes: 20 s, its line at 65 s (78 s since the pass's
+  hold, below).
+- **A pass holds 15 s** (Mike, 2026-11-27: "dead test pass should pause
+  on results screen for 6 seconds", then "Also hold the dead test pass
+  15s total"; v0.15's pass went on after about 3 s, the results on the
+  screen for 1 s of them): 15.0 s from the results' first frame to the
+  suite: 1 s while the charge plays, 1.3 s dark while "dead test pass"
+  is spoken, then 12.7 s more (13.7 s on the screen in all), and on to
+  the suite at 16.9 s from power-on. A fault's timing and its keys are
+  as they were.
 - **The 8K ROM tape and the boot disk's ROM piece** leave the 16 XL/XE
   replacements out of their CRC32 table (`NOXLREPL`: no room); there an
   XL/XE replacement shows `UNKNOWN`, still not a pass.

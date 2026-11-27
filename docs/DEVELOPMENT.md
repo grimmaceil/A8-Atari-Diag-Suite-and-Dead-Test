@@ -324,14 +324,18 @@ either out moves that image's bytes.
 
 **A pass** (the cartridge): the charge with the results up (1.0 s),
 "dead test pass" spoken with the screen off (1.3 s), then the hold
-(`spdone`, `ph_t`): the results again for 5.0 s, so they are on the
-screen 6.0 s in all (Mike, 2026-11-27), and `handover` at 9.18 s from
-power-on in the simulator (4.17 s before the hold). The hold is two
-halves of `T_PASSH` on POKEY's voices 3+4 at 15 kHz, Y's positions 16
-and 17 (bit 5 set: `sdone` tells them from the tune's end); a pass reads
-no key. `deadtest.py`'s `shown()` (in `show-pass`) adds up the time the
-playfield is on from the show bank's start to the suite's; every time
-after the hand-over is 5.0 s later than before it. The standalone's pass
+(`spdone`, `ph_t`): the results again for 12.7 s, so the suite starts
+15.0 s after they first showed (Mike, 2026-11-27: "hold the dead test
+pass 15s total"; 13.7 s of it on the screen): `handover` at 16.87 s from
+power-on in the simulator (4.17 s with no hold, 9.18 s with the 6 s one
+of a commit before). The hold is `PASSN` (4) parts of `T_PASSH` on
+POKEY's voices 3+4 at 15 kHz (one count is 4.17 s at most), Y's
+positions 16 to 19 (bit 5 set: `sdone` tells them from the tune's end);
+each part ends with its frame, so `T_PASSH` is set by measuring. A pass
+reads no key. `deadtest.py`'s `shown()` (in `show-pass`) adds up the
+time the playfield is on from the show bank's start to the suite's, and
+checks the whole span; every time after the hand-over is 12.7 s later
+than with no hold. The standalone's pass
 stays on its screen for good (no hand-over, no hold).
 
 **The keys** (Mike's going-on rules, every dead test): on a fault, `ANYKEY`
@@ -560,7 +564,7 @@ simulator (24.7 and 27.9 s before the hold).
 - **Test 1's self-check** covers the dead banks 5-87 (`DEADCODE` = 5 +
   `RIDN`: the ROM phase's banks too; the words are data, as the "hello"
   is): 86 banks with the suite's three, 20 s of them on the 8 Mbit (its
-  line at 70.0 s from power-on in the simulator), with the cartridge's
+  line at 77.7 s from power-on in the simulator), with the cartridge's
   table CRC32 and its bank counter (see
   [The ROM test's self-check](#the-rom-tests-self-check)).
 
