@@ -328,7 +328,8 @@ CHECKS = {
     # one that reads differently twice UNSTABLE. (rid8-nochip, -ramc000,
     # -stuck and -blank are the 8 Mbit's no-RAM OS-chip checks, as the 128K's
     # a-noram-nochip, a-noram-ramc000, sim-romstuck and sim-romfill.)
-    # (a 400/800, MACHINE: never an XL/XE turn, so never an OS $C000 line)
+    # (a 400/800 by the machine test: never an XL/XE turn, so never an OS
+    # $C000 line)
     'rid8-bntsc': ('diag-cart-8mbit.car', ['--ram', '0'],
                    [(10, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                     (10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
@@ -378,63 +379,138 @@ CHECKS = {
     # A12 on pin 21, and each chip's mask decides what they mean; the math
     # socket (D) is selected at $C000-$DFFF, the OS sockets at $E000-$FFFF.
     # Each chip in its own socket (board-home, the simulator's default
-    # reads) is as ever: $C000-$CFFF reads the address, a 400/800.
+    # reads) is as ever: a 400/800 (its $F000 chip a listed one's).
     'board-home': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=FP,E=E,F=F'],
                    [(10, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                     (10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
                     (10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
                     (45, '!OS $C000')]),
     # Mike's 800, the math and $E000 chips swapped (D=E, E=FP): the $E000
-    # chip answers at $C000-$CFFF, so MACHINE (page $C0 not a floating
-    # bus's) takes this 800 for an XL/XE and runs the XL/XE turns: an OS
-    # $C000 line, and the chip there (stable, no 16K image's) UNKNOWN. No
-    # chip answers at $D800-$DFFF nor at $E000-$EFFF, the $F000 chip is
-    # alone at $F000-$F7FF and fights the math chip at $F800-$FFFF.
+    # chip answers at $C000-$CFFF, no chip at $D800-$DFFF nor at
+    # $E000-$EFFF, and the $F000 chip is alone at $F000-$F7FF and fights the
+    # math chip at $F800-$FFFF. The machine test (the MCH chain, logic.asm's
+    # RMKEY and RMC0) reads $F000-$F7FF first, the half every 400/800 start
+    # uses and the clean half of this fight: a listed 400/800 $F000 chip's,
+    # and the steady data at $C000-$CFFF is a listed $E000 chip's, so a
+    # 400/800 (d652eba's test, $C000 alone, took this 800 for an XL/XE: an
+    # OS $C000 line).
     # board-mike-real: as a real 800 reads an empty socket and a fight
-    # (every bit varying: --emptyread noise --fight flaky), the four lines
-    # UNKNOWN, UNSTABLE, UNSTABLE, UNSTABLE. (Mike's dead test showed
-    # UNKNOWN, UNSTABLE, UNSTABLE; whether it had a $C000 line isn't known.
-    # The simulator's part: a byte random per read. A real bus may vary
-    # less, but UNSTABLE needs only one byte read differently twice.)
+    # (every bit varying: --emptyread noise --fight flaky): the three
+    # 400/800 lines, each UNSTABLE, never an OS $C000 line, and no PASS for
+    # $D800 or $E000 (no chip answers there). (The simulator's part: a byte
+    # random per read. A real bus may vary less, but UNSTABLE needs only one
+    # byte read differently twice.)
     'board-mike-real': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
                                                 '--emptyread', 'noise', '--fight', 'flaky'],
-                        [(5, 45, line('OS $C000', 'UNKNOWN')),
-                         (5, 45, line('OS $D800', 'UNSTABLE')),
+                        [(5, 45, line('OS $D800', 'UNSTABLE')),
                          (5, 45, line('OS $E000', 'UNSTABLE')),
                          (5, 45, line('OS $F000', 'UNSTABLE')),
-                         never(r'OS \$.... .*(PASS|NOT THERE)')]),
+                         never(r'OS \$C000'),
+                         never(r'OS \$(D8|E0)00 .*PASS'),
+                         never(r'OS \$.... .*NOT THERE')]),
     # the same board with the simulator's default reads (no real 800 reads
     # so): an empty read the address, NOT THERE; the fight the AND of the
     # two chips' bytes, stable and no chip's, UNKNOWN (board-mike), or with
     # its bits flaky UNSTABLE (board-mike-flaky)
     'board-mike': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
                                            '--emptyread', 'addr'],
-                   [(5, 45, line('OS $C000', 'UNKNOWN')),
-                    (5, 45, line('OS $D800', 'NOT THERE')),
+                   [(5, 45, line('OS $D800', 'NOT THERE')),
                     (5, 45, line('OS $E000', 'NOT THERE')),
                     (5, 45, line('OS $F000', 'UNKNOWN')),
+                    never(r'OS \$C000'),
                     never(r'OS \$.... .*PASS')]),
     'board-mike-flaky': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
                                                  '--emptyread', 'addr', '--fight', 'flaky'],
-                         [(5, 45, line('OS $C000', 'UNKNOWN')),
-                          (5, 45, line('OS $F000', 'UNSTABLE'))]),
-    # every chip at home on a 400/800 whose empty reads vary (--emptyread
-    # noise; Mike's 800 read $C000-$CFFF so in the ROM map): page $C0 is no
-    # floating bus's to MACHINE either, so this dead test takes a good 800
-    # with no RAM for an XL/XE too: OS $C000 UNSTABLE, and each good chip
-    # UNKNOWN (no 16K image's). Simulator-only so far: the dead test with
-    # no RAM on a real 800 with its chips at home hasn't been read. The
-    # tree design (docs/superpowers/specs/2026-11-26-deadtest-tree-design.md)
-    # replaces this machine test; this check pins what today's does.
+                         [(5, 45, line('OS $D800', 'NOT THERE')),
+                          (5, 45, line('OS $F000', 'UNSTABLE')),
+                          never(r'OS \$C000')]),
+    # every chip at home on a 400/800 as a real one reads (--emptyread
+    # noise: Mike's 800 read $C000-$CFFF so in the ROM map): $F000-$F7FF is
+    # a listed 400/800 chip's, so a 400/800: its three lines, all PASS,
+    # never an OS $C000 line (d652eba's test took it for an XL/XE: OS $C000
+    # UNSTABLE and each good chip UNKNOWN).
     'board-home-real': ('diag-cart-8mbit.car', ['--ram', '0', '--emptyread', 'noise',
                                                 '--fight', 'flaky'],
-                        [(5, 45, line('OS $C000', 'UNSTABLE')),
-                         (5, 45, line('OS $D800', 'UNKNOWN')),
-                         (5, 45, line('OS $E000', 'UNKNOWN')),
-                         (5, 45, line('OS $F000', 'UNKNOWN')),
-                         never(r'OS \$.... .*PASS')]),
+                        [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                         (5, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
+                         (5, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                         never(r'OS \$C000')]),
 
-    # the XL/XE's OS ROM, one 16K chip (MACHINE: ROM at $C000), a turn per
+    # the machine test (the MCH chain: romid/logic.asm's RMP1, RMKEY and
+    # RMC0). First $F000-$F7FF: a listed XL/XE image's is an XL/XE whatever
+    # $C000 reads; a listed 400/800 $F000 chip's lower half a 400/800,
+    # unless $C000-$CFFF is steady ROM data that is no listed $E000 chip's:
+    #   mach-xl-ff      an XL/XE whose $C000-$CFFF reads $FF (an XL's read
+    #                   of an address nothing answers: the fallback's
+    #                   400/800): still an XL/XE, its OS $C000 line
+    #   mach-xl-noise   or reads differently twice (the fallback's 400/800)
+    #   mach-800-ff     a 400/800 with $FF at $C000-$CFFF
+    #   mach-xl-800os   an XL/XE whose 16K chip holds the 400/800 OS (537B7D48,
+    #                   OLD800, rev B for the XL; not in the list): $F000
+    #                   is rev B's, $C000-$CFFF steady and no $E000
+    #                   chip's: an XL/XE, UNKNOWN, and no 400/800 PASS
+    #   mach-c0-unlisted  a 400/800, the $F000 chip at home, a damaged $E000
+    #                   chip in the math socket (steady at $C000, no
+    #                   listed chip's): taken for an XL/XE (the rule's cost)
+    # (The simulator has no empty address on an XL/XE with its chip in:
+    # --emptyread is the 400/800 board's, so the XL/XE's $C000 is set by
+    # --romfill and --romflaky.)
+    # Neither (the $F000 chip no listed one's: here a byte of $F000-$F7FF
+    # changed): $C000-$CFFF decides. RAM (mach-fb-ram), varying data
+    # (mach-fb-noise), the address (mach-fb-addr) or $FF (mach-fb-ff) is a
+    # 400/800: its lines, $F000 UNKNOWN, never OS $C000. Steady data that
+    # is none of these is ROM, an XL/XE: an unlisted 16K chip
+    # (mach-fb-xl; ridx-other too), and so too a 400/800 whose $F000 chip is
+    # unknown with a chip's data at $C000 (mach-fb-steady: Mike's board
+    # with the $F000 chip changed; the fallback can't know better).
+    'mach-xl-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romfill', 'C000-D000:FF'],
+                   [(5, 45, line('OS $C000', 'BAD BIT 0')),
+                    (5, 45, line('OS $F000', 'UNKNOWN'))]),
+    'mach-xl-noise': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romflaky', 'C000-D000:1'],
+                      [(5, 45, line('OS $C000', 'UNSTABLE')),
+                       (5, 45, line('OS $F000', 'UNKNOWN'))]),
+    'mach-xl-800os': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--osrom', '@537B7D48'],
+                      [(5, 45, line(f'OS ${r}', 'UNKNOWN'))
+                       for r in ('C000', 'D800', 'E000', 'F000')]
+                      + [never(r'OS \$.... .*PASS')]),
+    'mach-c0-unlisted': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
+                                                 '--rompoke', 'E123=00',
+                                                 '--emptyread', 'noise', '--fight', 'flaky'],
+                         [(5, 45, line('OS $C000', 'UNKNOWN')),
+                          never(r'OS \$.... .*PASS')]),
+    'mach-800-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--emptyread', 'ff'],
+                    [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                     (5, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                     never(r'OS \$C000')]),
+    'mach-fb-noise': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00',
+                                              '--emptyread', 'noise', '--fight', 'flaky'],
+                      [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                       (5, 45, line('OS $F000', 'UNKNOWN')),
+                       never(r'OS \$C000')]),
+    'mach-fb-addr': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00',
+                                             '--emptyread', 'addr'],
+                     [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                      (5, 45, line('OS $F000', 'UNKNOWN')),
+                      never(r'OS \$C000')]),
+    'mach-fb-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00',
+                                           '--emptyread', 'ff'],
+                   [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                    (5, 45, line('OS $F000', 'UNKNOWN')),
+                    never(r'OS \$C000')]),
+    'mach-fb-ram': ('diag-cart-8mbit.car', ['--ram', '0', '--rompoke', 'F123=00', '--ramc000'],
+                    [(5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                     (5, 45, line('OS $F000', 'UNKNOWN')),
+                     never(r'OS \$C000')]),
+    'mach-fb-xl': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--rompoke', 'F123=00'],
+                   [(5, 45, line(f'OS ${r}', 'UNKNOWN'))
+                    for r in ('C000', 'D800', 'E000', 'F000')]),
+    'mach-fb-steady': ('diag-cart-8mbit.car', ['--ram', '0', '--sockets', 'D=E,E=FP,F=F',
+                                               '--rompoke', 'F123=00',
+                                               '--emptyread', 'noise', '--fight', 'flaky'],
+                       [(5, 45, line('OS $C000', 'UNKNOWN'))]),
+
+    # the XL/XE's OS ROM, one 16K chip (the machine test: $F000-$F7FF a
+    # listed XL/XE image's, or steady data at $C000), a turn per
     # region (XC0, XD8, XE0, XF0) before the other chips': $C000's two
     # CRC-8s name the chip, every region's must agree (shared chains), and a
     # chip with any region that disagrees is UNKNOWN on every region
@@ -496,10 +572,10 @@ CHECKS = {
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too: a byte changed in bank 9 (~1.6 s a
-    # bank, the ROM phase's included: its line at 178.0 s)
-    'self-ok': ('diag-cart-8mbit.car', [], [(187, 'DIAG CART  SELF-CHECK OK')]),
+    # bank, the ROM phase's included: 83 banks, its line by 186.0 s)
+    'self-ok': ('diag-cart-8mbit.car', [], [(195, 'DIAG CART  SELF-CHECK OK')]),
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
-                  [(187, 'DIAG CART  self-check#failed')]),
+                  [(195, 'DIAG CART  self-check#failed')]),
 
     # the simulator's ROM faults, and checks naming their own OS ROM (v0.15's
     # ROM check is the oracle)
@@ -617,7 +693,8 @@ def static():
 XBANK = 0xBFF0                    # the tail's bank switch (main.asm)
 WDATA = 0xA800                    # a word bank's word (speak.asm): its code below
 SHOWBK = 6                        # the show bank (DEADBK + 1): its rid_go
-# common.asm's MACHINE: its write test at $C000 (RAM there: a 400/800), the
+# logic.asm's RMC0 (the machine test's look at $C000-$CFFF): its write
+# test at $C000 (RAM there: a 400/800), the
 # byte read back and put back: lda $C000 / tax / eor #$FF / sta $C000 /
 # cmp $C000 / stx $C000. Its STA (offset 6) and STX (12) are the ROM phase's
 # only writes to where RAM may be.
@@ -631,14 +708,16 @@ def static_rid(table):
     RIDN of them: build.py's build/ridbanks.asm; the speech bank, RIDSP, the
     last) and the word banks it plays (RIDWB on, RIDWN of them) from their
     entries ($A000 cold, $A003 phase), and the show bank's ways in (rid_go:
-    RIDGO and MACHINE; spk_n's way to the speech bank, up to sp_v, where
+    RIDGO, on to the machine test's banks; spk_n's way to the speech bank,
+    up to sp_v, where
     v0.15's word path goes on). Every instruction reachable (branches and
     jumps followed, a path ending at a jump to XBANK or to itself, or at a
     stop) uses no stack (nor TXS: S holds bank 3's result), no zero-page or
     indirect addressing, no unknown opcode, no RAM operand (below $A000),
     writes nothing to the cartridge ($A000-$BFFF) nor to $C000-$CFFF or
     $D800-$FFFF (RAM on a 400/800 with RAM at $C000, or on an XL/XE with
-    the OS switched out), but MACHINE's write test (MACHINE_TEST, which puts
+    the OS switched out), but the machine test's write test (MACHINE_TEST,
+    which puts
     the byte back); the chips at $D000-$D7FF may be written. Its jumps stay
     in the bank's code: up to the font ($A000-$BBFF), in a read bank or the
     speech bank (RIDRB on: no font) up to $BEFF, in a word bank up to its

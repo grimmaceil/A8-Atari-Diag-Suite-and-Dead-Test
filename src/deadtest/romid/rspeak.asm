@@ -46,7 +46,6 @@ rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
 rv_e	RIDEND			; (after the last)
 
 rid_nx	RIDNXT			; the turn list
-	icl 'romcrc8.asm'	; (MACHINE's crc8t and C8FL_C0: RIDGO)
 	icl '../../build/rspeech.asm'	; the phrases' nodes: rsw, rsn
 
 	.if RIDN0<>RIDD0+RIDTN

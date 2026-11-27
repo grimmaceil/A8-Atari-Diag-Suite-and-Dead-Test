@@ -181,7 +181,7 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   its program banks (the tests' three and the dead test's five) against
   the CRC32 stored in it. On an XL/XE it also checks the built-in BASIC,
   switching itself off for the moment it takes to read it. The 8 Mbit
-  cartridge checks the dead test's no-RAM banks too (78 dead-test banks
+  cartridge checks the dead test's no-RAM banks too (83 dead-test banks
   in all, about 1.5 s each), so there the line comes about two minutes
   later: about three minutes after switching on.
 
@@ -311,6 +311,13 @@ ANTIC, GTIA, POKEY and the PIA, one line each:
   then the four chips;
 - on a 400/800: `OS $D800`, `OS $E000`, `OS $F000` (its three OS chips),
   then the four chips.
+
+It tells the two apart by the OS itself: the first half of the $F000 part
+($F000-$F7FF, which every 400/800 needs to start at all) is a 400/800
+chip's or an XL/XE chip's. Only when that is no chip it knows does it go
+by what $C000-$CFFF reads: steady ROM data means an XL/XE. (An XL/XE
+with a 400/800 OS in its chip, a "translator" ROM, is still an XL/XE:
+its four lines say `UNKNOWN`.)
 
 ![The dead test with no RAM: the $E000 chip](img/dead-03-noram.png)
 

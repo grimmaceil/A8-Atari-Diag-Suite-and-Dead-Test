@@ -210,7 +210,7 @@ header, for Maxflash Cartridge Studio (its Load Cartridge Image takes
 `CART8M`, which sets `CARTOFF` (`romsum.asm`) to $D580 for the three
 writes that switch the cartridge off (`undercart`, `ldmem`, `t_rom`'s
 `bw_src`), and `mkcar.py --raw8m` gives all 128 banks the tail (the dead
-test's banks run on past the 128K's 16, to bank 114; banks 115-127 hold
+test's banks run on past the 128K's 16, to bank 119; banks 120-127 hold
 the tail alone; a `.car` of type 75 stays in `build/` for the
 simulator). The tests run
 from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code banks with `ROM=1` and
@@ -275,10 +275,10 @@ tail):
 | 3-4 | the long memory test's image, and the "hello" |
 | 5-9 | the dead test (above) |
 | 10-20 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
-| 21-81 | its read banks (`tools/mkrread.py`, `RIDB_<name>`) |
-| 82 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
-| 83-114 | the 32 words (`speak.asm`, `words/`), one a bank (`RIDW_<name>`) |
-| 115-127 | free (13) |
+| 21-86 | its read banks (`tools/mkrread.py`, `RIDB_<name>`; the last five, 82-86, the machine test's, `RIDB_MCH_<i>`) |
+| 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
+| 88-119 | the 32 words (`speak.asm`, `words/`), one a bank (`RIDW_<name>`) |
+| 120-127 | free (8) |
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -358,9 +358,43 @@ all it needs again.
 - **Banks.** A turn goes bank to bank through the tail's XBANK ($BFF0:
   `sta $D500,x` / `jmp $A003`; A and Y kept), always entering a bank at
   its $A003. `romid/common.asm` (in every ROMID bank: symbols and macros
-  only) has the turn list (`RID1XL`, `RID1800`, `RIDNX_<T>`), `MACHINE`
-  (v0.15's `rp_m` test: RAM, or a floating bus, at $C000 = a 400/800),
-  `RIDGO` and `RIDEND`.
+  only) has the turn list (`RID1XL`, `RID1800`, `RIDNX_<T>`), `RIDGO`
+  and `RIDEND`.
+- **The machine test** runs before the first turn, every round: `RIDGO`
+  goes to the `MCH` chain (read banks with no turn of their own:
+  `RIDFB_MCH`): p1 and p2 of $F000-$F7FF, then `logic.asm`'s `RMKEY`
+  (the $F000 chip) and `RMC0` ($C000-$CFFF, a bank of its own), which
+  goes on to the machine's first turn. It decides in this order:
+  1. p1 and p2 of $F000-$F7FF are a listed XL/XE image's (`romid.asm`'s
+     `rm_x_*`): an XL/XE.
+  2. They are a listed 400/800 $F000 chip's lower half (`rm_8_*`): a
+     400/800, whatever $C000-$CFFF reads but one thing: steady ROM data
+     there that is no listed $E000 chip's (p1 and p2 of $C000-$CFFF, by
+     shifts in A, against `r8_E0_*`). That is an XL/XE whose 16K chip
+     holds a 400/800 OS (a "translator" ROM: `_sysroms` has two, 537B7D48
+     and FEFAF2C8, neither in the list); as a 400/800 its three lines
+     would say PASS. On a 400/800 only a chip in the math socket answers
+     at $C000-$CFFF, and of Atari's three only the $E000 chip does.
+     $F000-$F7FF is the half a 400/800's start runs in (rev B starts at
+     $F125 using only $F000-$F7FF and the vector; rev A also reads
+     $E477-$E479), so a 400/800 that started the cartridge reads it
+     right, and it is the clean half when a chip in the math socket
+     fights the $F000 chip at $F800-$FFFF. No pair is in both lists
+     (`mkromid.py --check`).
+  3. Neither (a $F000 chip that isn't listed): $C000-$CFFF alone. RAM
+     there (the byte at $C000 takes a write and is put back: a 64K
+     upgrade), every byte its address's high byte, a byte that reads
+     differently twice, or every byte $FF: a 400/800. Anything else is
+     steady data that is not RAM, ROM: an XL/XE. This is a guess: a
+     400/800 with an unlisted $F000 chip and a chip's data at $C000 is
+     taken for an XL/XE, and shows four `UNKNOWN` lines, never a PASS.
+
+  $C000 alone (v0.15's `rp_m` test, which the 128K keeps: RAM, or page
+  $C0 its own number, = a 400/800) is wrong on a real 800: Mike's reads
+  varying data at $C000-$CFFF with every chip at home, and the $E000
+  chip's ROM there with that chip in the math socket. So the 128K's
+  no-RAM chip phase takes a real 800 for an XL/XE (one `OS XL/XE` line,
+  `UNKNOWN`); in the simulator's default reads it does not show.
 - **The turns** (`build.py`'s `RIDTURNS`; `T_<T>` their numbers): XL/XE
   `XC0 XD8 XE0 XF0` (turns 0-3: a turn's number goes in two bits of Y),
   400/800 `OD8 OE0 OF0`, then on both `ANT GTI POK PIA`.
@@ -421,14 +455,14 @@ all it needs again.
   Phrases that end alike share nodes; the build stops if the space
   overflows (243 nodes, 216 used), if a line has no phrase or a word is
   missing.
-- **Test 1's self-check** covers the dead banks 5-82 (`DEADCODE` = 5 +
+- **Test 1's self-check** covers the dead banks 5-87 (`DEADCODE` = 5 +
   `RIDN`: the ROM phase's banks too; the words are data, as the "hello"
-  is), so on the 8 Mbit its line comes at ~178 s from power-on in the
+  is), so on the 8 Mbit its line comes at ~186 s from power-on in the
   simulator.
 
 `tools/mkrread.py` makes the read banks from `build.py`'s `RIDREAD`
-(each ROM turn's steps, and `XSH`, the XL/XE turns' shared chains, which
-have no turn of their own): `U1(lo, hi)` and `U2(lo, hi)`, p1 or p2 of the
+(each ROM turn's steps, and `XSH`, the XL/XE turns' shared chains, and
+`MCH`, the machine test, which have no turn of their own): `U1(lo, hi)` and `U2(lo, hi)`, p1 or p2 of the
 ROM bytes lo..hi-1, unrolled; `End(macro, room)`, a `logic.asm` macro run
 after the bank's reads, room its bytes (its code and the tables it
 names). One MADS source per bank, `build/rread-<name>.asm`: up to `CAP`
@@ -612,15 +646,16 @@ CRC32); its outputs are committed, so the build never needs the dumps:
 | `src/common/romtab.asm` | test 1's and stage A's CRC32 tables and names; the replacements' name numbers from `ROM_REPL` (inverse, no `REV`; item 3, never item 5) |
 | `src/deadtest/romcrc8.asm` | the 128K's no-RAM chip phase (`rphase`, v0.15's): the Atari chips' CRC-8s in its byte order |
 | `src/deadtest/crc32tab.asm` | stage A's CRC32 table |
-| `src/deadtest/romidsym.asm` | the 8 Mbit's ROM phase: its lines' numbers (`RT_<T>_*`), the floating bus's CRC-8s, the 400/800 candidate counts (equates only) |
-| `src/deadtest/romid.asm` | its CRC-8 tables (p1, p2) and each candidate's CRC-8s per region, each table under its own `RID_NEED_<label>` guard |
+| `src/deadtest/romidsym.asm` | the 8 Mbit's ROM phase: its lines' numbers (`RT_<T>_*`), the floating bus's CRC-8s, the 400/800 candidate counts, the machine test's counts (equates only) |
+| `src/deadtest/romid.asm` | its CRC-8 tables (p1, p2), each candidate's CRC-8s per region and the machine test's two lists (`rm_8_*`, `rm_x_*`: $F000-$F7FF of each 400/800 $F000 chip and of each XL/XE image), each table under its own `RID_NEED_<label>` guard |
 | `src/deadtest/romtext.txt` | its screen lines (`mkdtext.py`'s format) |
 
 `python tools/mkromid.py --check` checks the list against the dumps
 (every CRC32 there; the FP chip in every Atari set; the XL/XE candidates
 told apart by $C000's (p1, p2) alone, the 400/800 chips by their own
 across all three sockets; no candidate taken for a floating or blank
-region; no prototype) and that the committed files are up to date. Its
+region; the machine test's two lists share no pair, and none is a
+floating or blank 2K's; no prototype) and that the committed files are up to date. Its
 `line()` and `chipline()` make every ROM-phase line, and `deadtest.py`'s
 checks use them too. `NOXLREPL` leaves the 16 XL/XE replacements out of a
 romtab: the 8K ROM tape (`diag-8k-02-rom`, and its disk) and the boot
@@ -760,7 +795,7 @@ These came from the author's direction over the sessions:
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
 | `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `speak.asm`, `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
-| `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `MACHINE`, `RIDGO`, `RIDEND`), `logic.asm` (the read steps), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
+| `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
@@ -861,9 +896,9 @@ word and every first word is checked somewhere. The other modes:
 - `--static`: stage B's code, and everything the ROM phase can reach
   (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
-  may be but `MACHINE`'s own test.
+  may be but the machine test's own (`RMC0`'s write test at $C000).
 - `--layout`: every bank's tail in the 8 Mbit and 128K images, the dead
-  banks a run from bank 5 (5-114 on the 8 Mbit), and the 1 Mbit `.bin` the
+  banks a run from bank 5 (5-119 on the 8 Mbit), and the 1 Mbit `.bin` the
   `.car`'s 128K.
 - `--words`: every word whole pages, starting and ending at silence.
 - `--all-roms [all-<CRC32> ...]`: the ROM phase over every 10K and 16K
@@ -924,24 +959,29 @@ The emulator Altirra's help agrees: a 400/800's and an XE's data bus
 floats, an XL's has pull-ups and reads $FF. The defaults stay `addr` and
 `and`, which the dead test's older checks were written with. The ROM
 map's checks of a real machine (`map-800`, `map-mike-0` to `map-mike-3`:
-Mike's four readings) pass the two options. With them the dead test's
-machine test reads no floating bus at $C000 and takes a 400/800 with no
-RAM for an XL/XE (`board-mike-real`, `board-home-real`); the dead-test
-tree design replaces that test.
+Mike's four readings) pass the two options. The 8 Mbit dead test's
+machine test reads the $F000 chip first, so it is right with them too
+(`board-mike-real`, `board-home-real`); the 128K's, $C000 alone, is not.
 
 `--romalias` acts on the address before the board; `--swapchips` swaps
 the E and F chips' bytes (data only) wherever they sit; `--romchip`,
 `--rompoke` and the other `--rom*` faults go with each chip's bytes, at
 its image's addresses. `deadtest.py`'s `board-*` checks run the dead test
 on it. `board-home` gives the same lines as `rid8-bntsc`. On Mike's
-swapped board the $E000 chip at $C000-$CFFF makes the machine test take
-the 800 for an XL/XE, so there is an `OS $C000` line, `UNKNOWN`:
-`board-mike-real` (noise and flaky, as a real 800 reads) then shows
-`UNSTABLE` at $D800, $E000 and $F000; `board-mike` (the defaults) `NOT
-THERE` at $D800 and $E000 and `UNKNOWN` at $F000; `board-mike-flaky`
-`UNSTABLE` at $F000. `board-home-real` is a good 800 whose empty reads
-vary: `OS $C000   UNSTABLE` and every chip `UNKNOWN` (simulator-only so
-far; the tree design's machine test is to mend it).
+swapped board the $E000 chip answers at $C000-$CFFF, but $F000-$F7FF is
+the $F000 chip's alone and the data at $C000 a listed $E000 chip's, so
+the machine test says 400/800 and there is never an `OS $C000` line: `board-mike-real` (noise and flaky, as a real
+800 reads) shows `UNSTABLE` at $D800, $E000 and $F000; `board-mike` (the
+defaults) `NOT THERE` at $D800 and $E000 and `UNKNOWN` at $F000;
+`board-mike-flaky` `UNSTABLE` at $F000. `board-home-real` is a good 800
+whose empty reads vary: its three lines, all `PASS`. The `mach-*` checks
+are the machine test's own: an XL/XE whose $C000-$CFFF reads $FF or
+varies is still an XL/XE (`mach-xl-ff`, `mach-xl-noise`), and so is one
+whose chip holds the 400/800 OS (`mach-xl-800os`); a 400/800 with an
+unlisted chip's steady data at $C000 is taken for an XL/XE
+(`mach-c0-unlisted`: the rule's cost); and with the $F000 chip made
+unknown the fallback goes both ways (`mach-fb-noise`, `-addr`, `-ff`,
+`-ram`: a 400/800; `mach-fb-xl`, `mach-fb-steady`: an XL/XE).
 
 `tools/rommaptest.py` runs the ROM map's checks (carttest's `run`, a look
 every 0.37 s: the map's reads turn the screen off below its last row, a

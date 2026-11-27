@@ -19,9 +19,11 @@ git, only these numbers and names), so the build never needs the dumps:
                             256-byte columns, for stage A
   src/deadtest/romidsym.asm the 8 Mbit's no-RAM ROM phase's symbols (equates
                             only, for any bank): its lines' numbers, the
-                            floating values, the 400/800 candidate counts
+                            floating values, the 400/800 candidate counts,
+                            the machine test's counts
   src/deadtest/romid.asm    and its tables: the two CRC-8 tables, each
-                            candidate's CRC-8s per region; each table
+                            candidate's CRC-8s per region, the machine
+                            test's two lists (rm_8, rm_x); each table
                             under its own guard (RID_NEED_<label>), so a
                             read bank (tools/mkrread.py) gets only those
                             its code names
@@ -38,6 +40,12 @@ OF0 (three chips), then ANT, GTI, POK, PIA (the other chips). Turn T's lines
 r = 0, 1, ...: a ROM turn's candidates k (Atari first), then UNKNOWN, NOT
 THERE, UNSTABLE, BAD BIT 0-7, and on OE0 and OF0 WRONG SET per Atari set and
 SWAP per candidate of the other socket.
+
+The machine test (romid/logic.asm's RMKEY) reads $F000-$F7FF (MACH), the
+half of the $F000 chip every 400/800 start runs in: its (p1, p2) in rm_8,
+the lower half of each 400/800 $F000 chip in the list, is a 400/800; in
+rm_x, $F000-$F7FF of each XL/XE image, an XL/XE (machine_lists; --check:
+no pair in both, none a blank or floating 2K's).
 """
 import sys
 import zlib
@@ -73,6 +81,7 @@ HALVES = ('C5C11546', '1A1D7B1B', '643BCC98', '1F9CD270', '29F133F7', '1EAF4002'
 XL_TURNS = (('XC0', 'C0'), ('XD8', 'D8'), ('XE0', 'E0'), ('XF0', 'F0'))
 O_TURNS = (('OD8', 'D8'), ('OE0', 'E0'), ('OF0', 'F0'))
 OTHER = {'E0': 'F0', 'F0': 'E0'}            # the socket a SWAP chip belongs in
+MACH = (0xF000, 0x800)                      # the machine test's 2K: $F000-$F7FF
 CHIP_TURNS = (('ANT', 'ANTIC', ('OK', 'BAD')), ('GTI', 'GTIA', ('OK', 'BAD', '--')),
               ('POK', 'POKEY', ('OK', 'BAD')), ('PIA', 'PIA', ('OK', 'BAD')))
 CHIP_SYM = {'OK': 'OK', 'BAD': 'BAD', '--': 'SKIP'}   # '--': GTIA when ANTIC is bad
@@ -240,6 +249,23 @@ def socket(roms, r):
             c = zlib.crc32(d)
             if all(ch.crc32 != c for ch in out):
                 out.append(Chip(c, rom, d))
+    return out
+
+
+def machine_lists(roms):
+    """The machine test's two lists, {'8': ..., 'x': ...}: $F000-$F7FF (MACH)
+    of each 400/800 $F000 chip (socket F0's candidates: the chip's lower
+    half) and of each XL/XE image, as [((p1, p2), the first Rom with that
+    pair)], each pair once, in the list's order."""
+    lo, n = MACH
+    at = lo - REGIONS['F0'][0]
+    out = {}
+    for m, chips in (('8', [(c.rom, c.data) for c in socket(roms, 'F0')]),
+                     ('x', [(c.rom, region(c.rom, 'F0')) for c in xl_candidates(roms)])):
+        seen = {}
+        for rom, d in chips:
+            seen.setdefault(pair(d[at:at + n]), rom)
+        out[m] = list(seen.items())
     return out
 
 
@@ -452,6 +478,8 @@ def romidsym_asm(roms):
     L += [f'RFL_{r}\t= ${crc8(floating(r)):02X}' for r in REGIONS]
     L += ['', "; the 400/800 sockets' candidate counts (romid.asm's r8_<socket>_<p>)"]
     L += [f'R8_{r}_N\t= {len(cs)}' for r, cs in socks.items()]
+    L += ['', "; the machine test's candidate counts (romid.asm's rm_<machine>_<p>)"]
+    L += [f'RM_{m.upper()}_N\t= {len(ps)}' for m, ps in machine_lists(roms).items()]
     return '\n'.join(L) + '\n'
 
 
@@ -493,6 +521,15 @@ def romid_asm(roms):
         for p, t in ((1, T1), (2, T2)):
             L += guarded(f'r8_{r}_{p}', [f'\tdta ${crc8(c.data, t):02X}\t; {k} {c.rom.screen}'
                                          f' ${c.crc32:08X}' for k, c in enumerate(cs)])
+    lo, n = MACH
+    L += ['', f'; the machine test (romid/logic.asm\'s RMKEY): rm_<machine>_<p>: the CRC-8s of',
+          f'; ${lo:04X}-${lo + n - 1:04X} of each 400/800 $F000 chip (rm_8: its lower half) and of',
+          '; each XL/XE image (rm_x), each pair once (RM_<machine>_N of them:',
+          '; romidsym.asm)']
+    for m, ps in machine_lists(roms).items():
+        for p in (1, 2):
+            L += guarded(f'rm_{m}_{p}', [f'\tdta ${pr[p - 1]:02X}\t; {k} {rom.screen}'
+                                         for k, (pr, rom) in enumerate(ps)])
     return '\n'.join(L) + '\n'
 
 
@@ -558,6 +595,13 @@ def check(sysroms):
         ok &= crc8(fl) not in p1s and pair(fl) not in pairs
         ok &= all(pair(bytes([v]) * n) not in pairs for v in (0x00, 0xFF))
     say('floating and blank ($00, $FF) regions match no candidate', ok)
+    ml = machine_lists(roms)
+    m8, mx = ({pr for pr, _ in ml[m]} for m in ('8', 'x'))
+    lo, n = MACH
+    none = {pair(bytes((lo + i) >> 8 for i in range(n))), pair(bytes(n)), pair(b'\xFF' * n)}
+    say(f'the machine test: ${lo:04X}-${lo + n - 1:04X} of {len(m8)} 400/800 and {len(mx)} XL/XE'
+        ' chips: no (p1, p2) in both lists, none a floating or blank 2K\'s',
+        m8 and mx and not m8 & mx and not none & (m8 | mx))
     gen = generate(roms)
     say(f'no prototype CRC32 ({", ".join(PROTOTYPES)}) in the generated files',
         not any(p in text.upper() for text in gen.values() for p in PROTOTYPES))

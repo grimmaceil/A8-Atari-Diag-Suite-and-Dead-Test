@@ -72,3 +72,7 @@ RFL_F0	= $6F
 R8_D8_N	= 3
 R8_E0_N	= 6
 R8_F0_N	= 6
+
+; the machine test's candidate counts (romid.asm's rm_<machine>_<p>)
+RM_8_N	= 6
+RM_X_N	= 15

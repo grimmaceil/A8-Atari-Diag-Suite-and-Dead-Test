@@ -370,6 +370,17 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   $00) as well as the floating bus's CRC-8: an unlisted chip in
   `_sysroms` matched the floating bus's CRC-8 by chance. A full region
   with that CRC goes on as any chip.
+- **The machine is told by the $F000 chip first**, not as v0.15 does
+  ($C000 alone): a real 800 reads varying data at $C000-$CFFF, and a chip
+  in the math socket answers there. Before the first turn, every round,
+  the `MCH` chain takes p1 and p2 of $F000-$F7FF (the half a 400/800's
+  start runs in): a listed 400/800 $F000 chip's lower half is a 400/800,
+  a listed XL/XE image's an XL/XE. Neither: $C000-$CFFF decides (RAM,
+  varying data, the address or $FF a 400/800; other steady data an
+  XL/XE). One exception to the 400/800: steady ROM data at $C000-$CFFF
+  that is no listed $E000 chip's is an XL/XE whose chip holds a 400/800
+  OS (a translator ROM), so its lines never say PASS. The 128K keeps
+  v0.15's test.
 - **One node space for the turns' phrases**, for both machines: each
   display bank starts its own turn's phrase (its first word, then the
   speech bank), so the speech bank never has to tell the machine again.
@@ -382,8 +393,8 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   turn) and, between region turns, while the next region is read (about
   0.15-0.3 s: a read bank has no display list, and there is no RAM to
   hold one).
-- **Test 1's self-check covers the ROM phase's banks** (78 dead banks on
-  the 8 Mbit), so on the 8 Mbit its line comes at about 178 s from
+- **Test 1's self-check covers the ROM phase's banks** (83 dead banks on
+  the 8 Mbit), so on the 8 Mbit its line comes at about 186 s from
   power-on in the simulator.
 - **The 8K ROM tape and the boot disk's ROM piece** leave the 16 XL/XE
   replacements out of their CRC32 table (`NOXLREPL`: no room); there an
@@ -391,6 +402,7 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
 - **A 400/800 line is its own chip's**: the $E000 and $F000 chips need
   each other's set for PASS (else WRONG SET); the FP chip at $D800 is
   judged on its own line (it is the same in every set).
-- **Banks** (8 Mbit): 10-20 the display banks (one per turn), 21-81 the
-  read banks, 82 the speech bank, 83-114 the 32 words, 115-127 free (13):
-  83 of the 96 banks that were free, where the design estimated about 90.
+- **Banks** (8 Mbit): 10-20 the display banks (one per turn), 21-86 the
+  read banks (82-86 the machine test's), 87 the speech bank, 88-119 the
+  32 words, 120-127 free (8): 88 of the 96 banks that were free, where
+  the design estimated about 90.

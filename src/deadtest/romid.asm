@@ -275,3 +275,62 @@ r8_F0_2
 	dta $F0	; 4 NEWELL OSN 6.01 $36817393
 	dta $0C	; 5 ALTIRRAOS 3.44 $EC6C641A
 	.endif
+
+; the machine test (romid/logic.asm's RMKEY): rm_<machine>_<p>: the CRC-8s of
+; $F000-$F7FF of each 400/800 $F000 chip (rm_8: its lower half) and of
+; each XL/XE image (rm_x), each pair once (RM_<machine>_N of them:
+; romidsym.asm)
+	.ifdef RID_NEED_RM_8_1
+rm_8_1
+	dta $15	; 0 REV A NTSC
+	dta $B9	; 1 REV A PAL
+	dta $A5	; 2 REV B NTSC
+	dta $09	; 3 REV B PAL
+	dta $21	; 4 NEWELL OSN 6.01
+	dta $16	; 5 ALTIRRAOS 3.44
+	.endif
+	.ifdef RID_NEED_RM_8_2
+rm_8_2
+	dta $03	; 0 REV A NTSC
+	dta $98	; 1 REV A PAL
+	dta $46	; 2 REV B NTSC
+	dta $DD	; 3 REV B PAL
+	dta $FA	; 4 NEWELL OSN 6.01
+	dta $77	; 5 ALTIRRAOS 3.44
+	.endif
+	.ifdef RID_NEED_RM_X_1
+rm_x_1
+	dta $E2	; 0 REV 1
+	dta $80	; 1 REV 2
+	dta $65	; 2 1200XL REV 10
+	dta $80	; 3 1200XL REV 11
+	dta $5C	; 4 REV 59
+	dta $A2	; 5 REV 59A
+	dta $AF	; 6 OMNIMON XL
+	dta $BE	; 7 OMNIVIEW XE 5
+	dta $7B	; 8 QMEG-OS 3.2
+	dta $2E	; 9 ULTRA SPEED OS
+	dta $14	; 10 HIGH CHIP XL
+	dta $68	; 11 BIBOMON
+	dta $BC	; 12 XL FIX
+	dta $91	; 13 MYIDE 4.3E
+	dta $F6	; 14 ALTIRRAOS 3.44
+	.endif
+	.ifdef RID_NEED_RM_X_2
+rm_x_2
+	dta $86	; 0 REV 1
+	dta $A3	; 1 REV 2
+	dta $08	; 2 1200XL REV 10
+	dta $54	; 3 1200XL REV 11
+	dta $FD	; 4 REV 59
+	dta $D8	; 5 REV 59A
+	dta $A4	; 6 OMNIMON XL
+	dta $70	; 7 OMNIVIEW XE 5
+	dta $9F	; 8 QMEG-OS 3.2
+	dta $15	; 9 ULTRA SPEED OS
+	dta $17	; 10 HIGH CHIP XL
+	dta $DE	; 11 BIBOMON
+	dta $87	; 12 XL FIX
+	dta $8C	; 13 MYIDE 4.3E
+	dta $DF	; 14 ALTIRRAOS 3.44
+	.endif

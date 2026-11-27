@@ -20,7 +20,8 @@
 ; bank and RIDTB_<T> its display bank. The display banks come first, then
 ; from RIDRB the ROM turns' read banks (tools/mkrread.py, romid/logic.asm;
 ; RIDB_<T>_<i>, i = 0 the turn's first bank; the XL/XE turns' shared
-; chains, no turn of their own, RIDB_XSH_<i> from RIDFB_XSH), and last
+; chains, no turn of their own, RIDB_XSH_<i> from RIDFB_XSH; the machine
+; test's, RIDB_MCH_<i> from RIDFB_MCH), and last
 ; the speech bank, RIDSP (romid/rspeak.asm). Every ROM-phase bank is
 ; entered only at its $A003 (main.asm's phase, or a read bank's or the
 ; speech bank's own), by XBANK:
@@ -35,6 +36,41 @@
 ;                            and then shows line r;
 ;   the speech bank          with Y = a node of the turns' phrases
 ;                            (romid/rspeak.asm).
+;
+;   the machine test        its first bank (RIDFB_MCH) with A = 0 (RIDGO):
+;                            it ends in the machine's first turn's first
+;                            bank, with Y = 0.
+;
+; The machine test (the MCH chain: build.py's RIDREAD, logic.asm's RMP1,
+; RMKEY and RMC0) tells a 400/800 from an XL/XE before the first turn,
+; every round. $C000 alone can't: a real 800's floating bus reads varying
+; data there (not its own address), and a chip in the math socket answers
+; at $C000-$DFFF (the $E000 chip there puts its ROM at $C000-$CFFF): both
+; measured on Mike's 800. So it reads the $F000 chip first:
+;   1. p1 and p2 (the two CRC-8s) of $F000-$F7FF are a listed XL/XE
+;      image's (romid.asm's rm_x): an XL/XE.
+;   2. They are a listed 400/800 $F000 chip's lower half (rm_8): a
+;      400/800, whatever $C000-$CFFF reads but one thing: steady ROM data
+;      there that is no listed $E000 chip's. That is an XL/XE whose 16K
+;      chip holds a 400/800 OS (a "translator" ROM); on a 400/800 only a
+;      chip in the math socket answers there, and of Atari's three only
+;      the $E000 chip does.
+;      This half is the one a 400/800's start runs in (rev B from $F125
+;      with only $F000-$F7FF and the vector; rev A also reads
+;      $E477-$E479), so a 400/800 that started the cartridge reads it
+;      right, and it is the clean half when a chip of the math socket
+;      fights the $F000 chip ($F800-$FFFF). No pair is in both lists
+;      (mkromid.py --check).
+;   3. Neither (a $F000 chip that isn't in the list): $C000-$CFFF alone.
+;      RAM there (it takes a write: a 64K upgrade), every byte its
+;      address's high byte (a floating bus that holds the last byte put on
+;      it), a byte that reads differently twice (a real 800's floating
+;      bus) or every byte $FF (nothing drives the bus and it reads high):
+;      a 400/800. Anything else is steady data, ROM: an XL/XE. This is a
+;      guess where the $F000 chip has no answer: a 400/800 with an unlisted
+;      $F000 chip and a chip's data at $C000 is taken for an XL/XE (four
+;      lines, UNKNOWN: nothing called PASS).
+; (RMC0, logic.asm, has the $C000-$CFFF tests and their order.)
 ;
 ; The turn list lives here: RID1XL and RID1800 (the first turn's first bank
 ; on each machine) and RIDNX_<T> for every turn number (the next turn's
@@ -82,46 +118,18 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 	.endif
 .endm
 
-; MACHINE xltarget, o800target: to xltarget on an XL/XE (ROM at
-; $C000-$CFFF), to o800target on a 400/800: RAM at $C000 (a 64K upgrade: it
-; takes a write) or page $C0 floating (its CRC-8 that of a floating bus).
-; v0.15's rp_m test (show.asm); needs crc8t and C8FL_C0 (romcrc8.asm). Uses
-; A, X and Y.
-.macro MACHINE
-	lda $C000
-	tax
-	eor #$FF
-	sta $C000
-	cmp $C000
-	stx $C000
-	bne @+
-	jmp :2			; RAM: a 400/800
-@	ldy #0
-	ldx #0
-@	tya
-	eor.w $C000,x
-	tay
-	lda crc8t,y
-	tay
-	inx
-	bne @-
-	cpy #C8FL_C0
-	bne @+
-	jmp :2			; floating: a 400/800
-@	jmp :1			; ROM: an XL/XE
-.endm
-
 ; RIDGO: the ROM phase from its first turn: PACTL bit 1 set (in the ROM
-; phase), the machine's first turn's first bank, Y = 0.
+; phase), then the machine test's first bank (RIDFB_MCH: a read bank, so
+; the screen off first, as RGCHK does: its display list is not there),
+; with A = 0 (the chain's CRC from $00) and Y = 0. The machine test goes on
+; to the machine's first turn's first bank (logic.asm's RMKEY and RMC0).
 .macro RIDGO
 	lda PACTL
 	ora #2
 	sta PACTL
-	MACHINE rg_xl, rg_8
-rg_xl	ldx #RID1XL
-	ldy #0
-	jmp XBANK
-rg_8	ldx #RID1800
+	lda #0
+	sta DMACTL
+	ldx #RIDFB_MCH
 	ldy #0
 	jmp XBANK
 .endm

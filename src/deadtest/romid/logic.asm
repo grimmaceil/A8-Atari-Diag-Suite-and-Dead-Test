@@ -37,6 +37,18 @@
 ;              the last, RXEND: the display bank of Y's turn, line k, or
 ;              UNKNOWN if bit 7 is set: a chip any region of which
 ;              disagrees is UNKNOWN on every region, never PASS.
+;
+;
+; The machine test (MCH: no turn, RIDGO's way in; common.asm tells why and
+; in what order), its banks:
+;   the p1 chain of $F000-$F7FF (entered with A = 0), ending in
+;   RMP1       on with Y = p1, A = 0 to
+;   the p2 chain of $F000-$F7FF, ending in
+;   RMKEY      (p1, p2) a listed XL/XE image's: the XL/XE's first turn;
+;              else on with Y = 1 (a listed 400/800 $F000 chip's lower
+;              half) or Y = 0 (no listed chip's) to
+;   RMC0       a bank of its own: what $C000-$CFFF reads, and the machine's
+;              first turn.
 ; Each macro's last argument is the bank after it (mkrread adds it).
 
 ; RIDNEED table: this bank uses romid.asm's table (its label): define its
@@ -323,5 +335,139 @@ re_k	and #$1F		; line k
 	tya
 	bpl re_k
 	ldy #RT_:1_UNK
+	jmp XBANK
+.endm
+
+; RMP1 next: the end of the machine test's p1 chain (A = p1 of
+; $F000-$F7FF): on to its p2 chain with Y = p1, A = 0.
+.macro RMP1
+	tay
+	lda #0
+	ldx #:1
+	jmp XBANK
+.endm
+
+; RMKEY next: the end of the machine test's p2 chain (A = p2, Y = p1 of
+; $F000-$F7FF), the $F000 chip: the pair a listed XL/XE image's (romid.asm's
+; rm_x_*): an XL/XE, on to its first turn's first bank (RID1XL) with Y = 0.
+; Else on to next (RMC0) with Y = 1 if it is a listed 400/800 $F000 chip's
+; lower half (rm_8_*), Y = 0 if no listed chip's. (No pair is in both
+; lists: mkromid.py --check.)
+.macro RMKEY
+	R8FIND rm_x_1, rm_x_2, RM_X_N, rm_x
+	R8FIND rm_8_1, rm_8_2, RM_8_N, rm_l
+	ldy #0			; no listed chip's
+	jmp rm_c
+rm_l	ldy #1			; a listed 400/800 $F000 chip's
+rm_c	ldx #:1
+	jmp XBANK
+rm_x	ldx #RID1XL		; an XL/XE
+	ldy #0
+	jmp XBANK
+.endm
+
+; RMBITS poly: a CRC-8 step in A alone (no table: X and Y stay free), the
+; byte already EORed in: eight shifts, the polynomial in at each bit out.
+; The same CRC as the tables' (crc = table[crc EOR byte]: mkromid.py).
+.macro RMBITS
+	.rept 8
+	asl
+	bcc *+4			; (bcc 2, eor 2)
+	eor #:1
+	.endr
+.endm
+
+; RMCRC address, pages, poly: A = the CRC-8 (A the CRC so far, X = 0) of
+; the region, in the ROM's own byte order; X the byte index, 0 at the end;
+; Y kept.
+.macro RMCRC
+	.rept :2
+	eor :1+.r*$100,x
+	RMBITS :3
+	inx
+	bne *-44		; (eor 3, RMBITS 40, inx 1)
+	.endr
+.endm
+
+; RMC0 next: the machine test's last bank (Y = 1: $F000-$F7FF is a listed
+; 400/800 $F000 chip's lower half; Y = 0: no listed chip's): the machine by
+; $C000-$CFFF, and on to its first turn's first bank (RID1800 or RID1XL)
+; with Y = 0. (next: 0, the chain's last bank.) In this order:
+;   a. RAM (the byte at $C000 takes a write; it is put back): a 400/800
+;      with a 64K upgrade. ROM takes no write.
+;   b. every byte its address's high byte: a 400/800 (a floating bus that
+;      holds the last byte put on it: the instruction's own).
+;   c. a byte that reads differently twice: a 400/800 (a real 800's
+;      floating bus: nothing answers at $C000-$CFFF with the math chip at
+;      home; Mike's 800 reads so).
+;   d. every byte $FF: a 400/800 (the bus undriven and high).
+;   e. anything else is steady data that is not RAM: ROM.
+;      Y = 0: an XL/XE. A guess: a 400/800 with an unlisted $F000 chip and
+;      a chip's data at $C000 lands here; its cost is four lines that say
+;      UNKNOWN, never a PASS.
+;      Y = 1: on a 400/800 only a chip in the math socket answers at
+;      $C000-$CFFF (the socket is selected at $C000-$DFFF), and of Atari's
+;      three only the $E000 chip does (it answers with A12 low; Mike's
+;      800). So p1 and p2 of $C000-$CFFF a listed $E000 chip's (romid.asm's
+;      r8_E0_*): a 400/800. Anything else: an XL/XE whose 16K chip holds a
+;      400/800 OS at $D800-$FFFF (a "translator" ROM: two such in
+;      _sysroms): its four lines, UNKNOWN, where the 400/800's three would
+;      say PASS for a chip that isn't Atari's.
+; a to d need no table and are sure signs of a 400/800, so they come
+; before any guess; b before c so that the simulator's default reads (the
+; address) take one pass, not two. The CRC-8s of e run only where the
+; $F000 chip says 400/800 and $C000 reads as ROM.
+.macro RMC0
+	lda $C000		; a: RAM at $C000?
+	tax
+	eor #$FF
+	sta $C000
+	cmp $C000
+	stx $C000
+	bne rm_a
+	jmp rm_8		; RAM: a 400/800
+rm_a	ldx #0			; b: every byte its address's high byte?
+	.rept 16
+	lda $C000+.r*$100,x
+	cmp #$C0+.r
+	beq *+5
+	jmp rm_v		; no
+	inx
+	bne *-11		; (lda 3, cmp 2, beq 2, jmp 3, inx 1)
+	.endr
+	jmp rm_8		; the address: a 400/800
+rm_v	ldx #0			; c: every byte twice
+	.rept 16
+	lda $C000+.r*$100,x
+	cmp $C000+.r*$100,x
+	beq *+5
+	jmp rm_8		; varying: a 400/800
+	inx
+	bne *-12		; (lda 3, cmp 3, beq 2, jmp 3, inx 1)
+	.endr
+	lda #$FF		; d: the AND of every byte $FF: every byte $FF (X = 0)
+	.rept 16
+	and $C000+.r*$100,x
+	inx
+	bne *-4			; (and 3, inx 1)
+	.endr
+	cmp #$FF
+	bne rm_e
+	jmp rm_8		; $FF: a 400/800
+rm_e	cpy #1			; e: steady data, not RAM
+	beq rm_k
+	jmp rm_x		; the $F000 chip unlisted: an XL/XE
+rm_k	lda #0			; a listed 400/800 $F000 chip: is this a listed
+	RMCRC $C000, 16, $07	; $E000 chip (in the math socket)? p1 (X = 0)
+	tay
+	lda #0
+	RMCRC $C000, 16, $1D	; p2 (Y = p1 kept)
+	R8FIND r8_E0_1, r8_E0_2, R8_E0_N, rm_8
+	jmp rm_x		; no: an XL/XE with a 400/800 OS in its chip
+rm_8	ldx #RID1800		; a 400/800
+	ldy #0
+	jmp XBANK
+rm_x	ldx #RID1XL		; an XL/XE
+	ldy #0
 	jmp XBANK
 .endm

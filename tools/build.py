@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import mkrread                      # noqa: E402
 from mkrread import U1, U2, End     # noqa: E402
-from mkromid import REGIONS, XL_TURNS, O_TURNS, CHIP_TURNS   # noqa: E402  (the ROM phase's
+from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS, CHIP_TURNS   # noqa: E402  (the ROM phase's
 from mkromid import chipline, label, line                    # noqa: E402   turns and lines)
 MADS = ROOT / 'tools' / 'bin' / 'mads.exe'
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
@@ -355,7 +355,8 @@ DEADN = 5                       # the dead test's banks: start + stage B, the sh
 # R<T>. RIDCHIPS: the chip turns (their first bank is their display bank).
 # RIDREAD: the ROM turns' reads (tools/mkrread.py's steps; the macros are
 # src/deadtest/romid/logic.asm's), in banks of their own, and XSH, the XL/XE
-# turns' shared chains (no turn: no display bank, no T_). Each region's
+# turns' shared chains, and MCH, the machine test (no turn: no display
+# bank, no T_). Each region's
 # address and length is mkromid.py's REGIONS (rgo, reads); an end step
 # after reads gives its room in bytes (its code and the tables it names,
 # measured, with margin: a bank that overflows still stops the build).
@@ -410,6 +411,11 @@ RIDREAD = {
             reads(U1, 'F0'), End('R8WSET OE0,F0', 32)],                             # (21)
     'OF0': [rgo('R8GO', 'OF0', 'F0'), reads(U2, 'F0'), End('R8KEY2 OF0,F0,E0', 128),
             reads(U1, 'E0'), End('R8WSET OF0,E0', 32)],
+    # the machine test (no turn: RIDGO's way in, RIDFB_MCH): p1 and p2 of
+    # $F000-$F7FF (mkromid.py's MACH), RMKEY (the $F000 chip), then RMC0 in
+    # a bank of its own ($C000-$CFFF): the machine's first turn
+    'MCH': [U1(MACH[0], sum(MACH)), End('RMP1', 16),                               # (8)
+            U2(MACH[0], sum(MACH)), End('RMKEY', 128), End('RMC0')],               # (105)
 }
 
 
