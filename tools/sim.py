@@ -83,6 +83,12 @@ The 400/800's ROM board (the service manual's Fig 4-10; not with --xl):
   and F chips' bytes, data only, wherever they sit; --romchip, --rompoke and
   the other --rom* faults go with each chip's bytes, at its image's addresses)
 The other chips' faults (the dead test's chip checks):
+  --vcounttop N            ANTIC's VCOUNT stops counting at N: it reads the
+                           line / 2 up to N, then N (the frame goes on)
+  --vcountstuck N          ANTIC's VCOUNT always reads N, while the beam's own
+                           timing goes on (WSYNC still ends a line, the frames
+                           still come): a wait for a VCOUNT value that never
+                           comes must give up (the dead test's wait-vc checks)
   --gtiadead               GTIA's collision logic dead: P0PF-P3PF always read 0
   --pokeydead              POKEY's polynomial counter stopped (RANDOM always
                            reads $FF) and timer 1 dead (IRQST bit 0 never set);
@@ -187,6 +193,7 @@ class Atari:
         self.pfcoll = [0, 0, 0, 0]   # P0PF-P3PF (see the docstring)
         self.busnoise = False    # an idle bus reads back anything (a real 800)
         self.vtop = None         # --vcounttop: VCOUNT stops there (a bad ANTIC)
+        self.vstuck = None       # --vcountstuck: VCOUNT always reads this (a bad ANTIC)
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
         self.piadead = False
@@ -344,6 +351,8 @@ class Atari:
             if a == 0xD20A:
                 return 0xFF if self.pokeydead else random.randrange(256)
             if a == 0xD40B:
+                if self.vstuck is not None:
+                    return self.vstuck
                 v = (self.line % self.frame_lines) // 2
                 return v if self.vtop is None else min(v, self.vtop)
             if a == 0xD014:
@@ -1095,6 +1104,8 @@ def main():
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
     ap.add_argument('--vcounttop', type=int, default=None,
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
+    ap.add_argument('--vcountstuck', type=int, default=None,
+                    help='VCOUNT always reads this value (a bad ANTIC; WSYNC and the frames go on)')
     ap.add_argument('--gtiadead', action='store_true', help="GTIA's collisions never report")
     ap.add_argument('--pokeydead', action='store_true',
                     help='RANDOM reads $FF, timer 1 never runs out')
@@ -1208,6 +1219,7 @@ def main():
     hw = Atari(a.ram, stuck, a.mirror, a.xl or a.xe or a.xegs, a.pal, keys, a.xe, xstuck)
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
+    hw.vstuck = a.vcountstuck
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
     hw.nopia = a.nopia
     hw.ramc000 = a.ramc000

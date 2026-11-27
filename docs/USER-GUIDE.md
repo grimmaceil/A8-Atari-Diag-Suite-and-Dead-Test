@@ -247,7 +247,10 @@ It tests, in about three seconds:
   The row under it shows what ANTIC and GTIA measured: VCOUNT's
   top (130 on NTSC, 155 on PAL), GTIA's PAL/NTSC flag, and the tries ANTIC
   took (up to three, so a glitch right after a quick power off and on
-  isn't taken for a bad chip).
+  isn't taken for a bad chip). On the 8 Mbit cartridge, an ANTIC whose
+  line counter (VCOUNT) is stuck doesn't stop the dead test: the screen
+  is scrambled (rows out of place), the test goes on, and ANTIC's line
+  says `BAD`.
 - **The keys and sticks**, live, on the `INPUT` row while a fault waits:
   the last key (its code), the console keys, the sticks.
 
@@ -355,7 +358,8 @@ the lines. A line takes about 5.5 to 6.5 s in all, a round about 46 s
 The other chips' lines say `OK` or `BAD`, by the same checks as with RAM
 (ANTIC's frame, GTIA's PAL flag and a collision, POKEY's random numbers
 and a timer, the PIA's registers, which hold the RAM results and get them
-back after). With ANTIC bad, GTIA shows `--`: not checked.
+back after). With ANTIC bad, GTIA shows `--`: not checked. An ANTIC
+whose line counter is stuck scrambles the screen, but the turns go on.
 
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E

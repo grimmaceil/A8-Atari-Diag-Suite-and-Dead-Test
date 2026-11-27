@@ -10,7 +10,7 @@ rest of the cartridge.
                                       word banks, the show bank's rid_go
                                       and spk_n's way to the speech bank):
                                       no stack, zero page, indirect or RAM
-                                      use
+                                      use; and sim.py's --vcountstuck model
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
                                       and its .car is type 75, the .bin
                                       after a header
@@ -91,6 +91,25 @@ def _said(text, words, t1, screens, events, out):
     if got != words:
         return [f'{text!r} spoken: {" ".join(got) or "nothing"}, not {" ".join(words)}']
     return []
+
+
+def spoken(words, t1):
+    """('fn', ...): these words started one after another by t1 s (the
+    simulator's cartridge A: line, read as said() reads it), whatever the
+    screen showed: a phrase heard even where the screen is scrambled."""
+    return ('fn', t1, functools.partial(_spoken, list(words), t1))
+
+
+def _spoken(words, t1, screens, events, out):
+    syms = ridsyms()
+    word = {(v, syms[f'RIDWI_{k[5:]}']): k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
+    m = re.search(r'^cartridge A: (.*)$', out, re.M)
+    got = [word[int(b), int(a)] for t, b, a in
+           re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')
+           if float(t) <= t1 and (int(b), int(a)) in word]
+    if any(got[i:i + len(words)] == words for i in range(len(got))):
+        return []
+    return [f'by {t1} s: never spoken: {" ".join(words)}']
 
 
 AUDC1 = 0xD201
@@ -222,12 +241,15 @@ def _counter(n, t1, screens, events, out):
     return miss
 
 
-# self-xl: its lines' look (the last reader ends at 86.08 s: TEST 1 PASS
-# first at the 86.5 s look, not yet at SELFXL - 1; at 73.39 s before the
-# pass's hold, show.asm's spdone, 78.39 s with its 6 s), and the lowest
-# S it allows while test 1's readers are in page 1 ($0100-$018F; the build
-# stops them at $01C0): 8 bytes down from $FF
-SELFXL = 87
+# self-xl: its lines' look (the last reader ends at 85.98 s: TEST 1 PASS
+# first at the 86.0 s look, not yet at SELFXL - 1; 86.03 s and the 86.5 s
+# look before 0.16's counted waits, whose bigger stage A RAM code moved
+# the CRC32 tables after it in ROM: fewer page crossings, so stage A's
+# ROM CRC is 3 frames faster on an XL/XE, 1 on a 400/800; at 73.39 s
+# before the pass's hold, show.asm's spdone, 78.39 s with its 6 s), and
+# the lowest S it allows while test 1's readers are in page 1
+# ($0100-$018F; the build stops them at $01C0): 8 bytes down from $FF
+SELFXL = 86
 S_LOW = 0xF7
 
 
@@ -414,6 +436,31 @@ CHECKS = {
                      [(4, 'VCOUNT TOP 155  GTIA FLAG PAL   TRIES 1')]),
     'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (held: a key goes on once released)
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
+    # every wait counted (the frame kernel's: the frame's top and WAITROW;
+    # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
+    # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
+    # frame's top) never stops the round, though each frame is drawn wrong
+    # (the screen's rows out of place: a line shows where its row's
+    # pointer happens to be up). With no RAM the turns go on, on POKEY's
+    # timers: ANTIC BAD, and POKEY still OK (timer 1 is timed across
+    # WAITFR 2, whose tries are paced by WSYNC: given up, it has still
+    # taken about two frames), on to the PIA's. A frame takes ~1,600
+    # lines then and row 9's line is up for ~25 of them, so a 0.5 s look
+    # catches it now and then (measured 2026-11-27: ANTIC BAD first at
+    # 29.0 s, POKEY OK 39.0, PIA OK once, 48.0); each line's words
+    # (spoken()) say the same whatever the screen. With RAM, the results
+    # screen as c-antic's.
+    'wait-vc0-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0'],
+                       [(60, chipline('ANTIC', 'BAD')), (90, chipline('POKEY', 'OK')),
+                        (90, chipline('PIA', 'OK')), spoken(['antic', 'bad'], 60),
+                        spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
+    'wait-vc200-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '200'],
+                         [(60, chipline('ANTIC', 'BAD')), (90, chipline('POKEY', 'OK')),
+                          (90, chipline('PIA', 'OK')), spoken(['antic', 'bad'], 60),
+                          spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
+    'wait-vc0-ram': ('diag-cart-8mbit.car', ['--vcountstuck', '0'],
+                     [(4, 'ANTIC BAD GTIA --  POKEY OK  PIA OK'), (4, 'TRIES 3'),
+                      (4, 'DEAD TEST -- FAULT')]),
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
@@ -948,6 +995,7 @@ LINE = 100              # cycles between two samples at most (a scan line has 10
                         # for the CPU with the screen off)
 NODE = 0x5A             # (a node for the runs: the bank must hand it back)
 SKSTAT, CONSOL, TRIG0, PBCTL, WSYNC = 0xD20F, 0xD01F, 0xD010, 0xD303, 0xD40A
+VCOUNT = 0xD40B
 
 
 def levels(name):
@@ -1178,7 +1226,34 @@ def static():
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
-    return len(bad) + static_rid(table)
+    return len(bad) + static_rid(table) + static_vstuck()
+
+
+def static_vstuck():
+    """sim.py's --vcountstuck N, the model the wait-vc checks run on: over
+    two frames (NTSC and PAL), VCOUNT reads N on every line while each
+    WSYNC write still takes the CPU to the next line (the beam goes on);
+    without it, VCOUNT is the line / 2 (each value on two lines)."""
+    import sim
+    from py65.devices.mpu6502 import MPU
+    bad = []
+    for pal in (False, True):
+        for n in (None, 0, 200):
+            hw = sim.Atari(0, None, False, False, pal, [])
+            hw.vstuck = n
+            hw.mpu = MPU(memory=hw)
+            for ln in range(2 * hw.frame_lines):
+                want = (ln % hw.frame_lines) // 2 if n is None else n
+                if hw.line != ln or hw[VCOUNT] != want:
+                    bad.append(f'{"PAL" if pal else "NTSC"}, --vcountstuck {n}: line {hw.line} '
+                               f'(not {ln}), VCOUNT {hw[VCOUNT]} (not {want})')
+                    break
+                hw[WSYNC] = 0
+    print(f'sim.py --vcountstuck: VCOUNT reads N on every line, WSYNC goes on: '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
 
 
 XBANK = 0xBFF0                    # the tail's bank switch (main.asm)

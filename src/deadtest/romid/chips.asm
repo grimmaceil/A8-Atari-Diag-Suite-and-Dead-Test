@@ -5,16 +5,32 @@
 ; to show (romidsym.asm's RT_<T>_*). Meanwhile the screen is this bank's own:
 ; the title row alone (dtop), so a bank switch leaves nothing stray on it.
 
-; WAITFR n: n frames (VCOUNT through 0 n times), as stagea.asm's FRAMES. Uses
-; A and X.
+; WAITFR n: n frames (VCOUNT through 0 n times), as stagea.asm's FRAMES.
+; Every wait is counted: VCOUNT read at once, then every second line (each
+; value once, as VTRY reads it), at most 256 tries of two line syncs a
+; frame (512 lines: a PAL frame is 312). So a VCOUNT that never reads 0,
+; or never leaves it (a bad ANTIC), ends it all the same, in about the
+; time n frames take: POKEY's check times its timer across it. Uses A, X
+; and Y (free in both checks that wait: GTIA's and POKEY's).
 .macro WAITFR
 	ldx #:1
-@	lda VCOUNT
-	bne @-
-@	lda VCOUNT
-	beq @-
-	dex
-	bne @-1
+wf_f	ldy #0			; (Z set: the first read at once)
+	beq wf_0
+wf_1	sta WSYNC		; to VCOUNT 0
+	sta WSYNC
+wf_0	lda VCOUNT
+	beq wf_2
+	dey
+	bne wf_1
+	beq wf_e		; (the frame's tries over)
+wf_2	sta WSYNC		; on past 0
+	sta WSYNC
+	lda VCOUNT
+	bne wf_e
+	dey
+	bne wf_2
+wf_e	dex
+	bne wf_f
 .endm
 
 ; VTRY next: one try of the ANTIC check, to next when it fails, on with
@@ -87,12 +103,12 @@ cg_f	lda PAL
 	and #$0E
 	beq cg_p
 	cmp #$0E
-	bne cg_b
+	bne cg_x
 	cpy #130		; NTSC
 	beq cg_c
-	jmp cg_b
+cg_x	jmp cg_b		; (cg_b is past two WAITFRs: out of a branch's reach)
 cg_p	cpy #155		; PAL
-	bne cg_b
+	bne cg_x
 cg_c	lda #0			; player 0 written directly, normal width
 	sta GRACTL
 	sta SIZEP0

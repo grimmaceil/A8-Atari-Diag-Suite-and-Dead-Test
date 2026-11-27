@@ -110,15 +110,32 @@
 @
 .endm
 
-; FRAMES n: n frames (VCOUNT back to 0 n times). Uses A and X.
+; FRAMES n: n frames (VCOUNT back to 0 n times). Every wait is counted:
+; VCOUNT read at once, then every second line (each value once), at most
+; 256 tries of two line syncs a frame (512 lines: a PAL frame is 312). So
+; a VCOUNT that never reads 0, or never leaves it (a bad ANTIC), ends it
+; all the same, in about the time n frames take: the POKEY check times its
+; timer across it. Uses A, X and Y (free in the GTIA and POKEY checks,
+; chips.asm, that wait).
 .macro FRAMES
 	ldx #:1
+fm_f	ldy #0			; (Z set: the first read at once)
+	beq fm_0
+fm_1	sta WSYNC		; to VCOUNT 0
+	sta WSYNC
+fm_0	lda VCOUNT
+	beq fm_2
+	dey
+	bne fm_1
+	beq fm_e		; (the frame's tries over)
+fm_2	sta WSYNC		; on past 0
+	sta WSYNC
 	lda VCOUNT
-	bne *-3
-	lda VCOUNT
-	beq *-3
-	dex
-	bne *-11
+	bne fm_e
+	dey
+	bne fm_2
+fm_e	dex
+	bne fm_f
 .endm
 
 ; BADAT col: BAD over row 12's OK at col.

@@ -633,6 +633,16 @@ as that phase's last item.
 - A frame drawn after a wait ran out is wrong on the screen. ANTIC is the
   fault then, and its own line says so; the round goes on.
 - No RAM, no stack: `ldx #`, `dex`, `bne`, `cmp`, `beq`.
+- **As built (Phase 0, Task 1):** every counted VCOUNT wait paces its
+  tries so one that runs out takes about the time it would have (the
+  ledger's ruling R1). The frame's top (`WAITVC 124`) is followed by a
+  second counted wait to VCOUNT 8 (line 16): WAITROW's 256 tries cover
+  about 25 lines with the screen off, and from line 248 to row 0 is 44
+  (NTSC) or 94 (PAL). The verdict's colour waits in the V flag (no
+  register is free across row 20's wait). Stage A's `FRAMES` is counted
+  as WAITFR is. The 8K standalone keeps its uncounted waits: it has 10
+  bytes of room left and the count costs about 160; the 16K standalone
+  gets them (phase 5).
 
 ### 2. PIA register selects (fix)
 

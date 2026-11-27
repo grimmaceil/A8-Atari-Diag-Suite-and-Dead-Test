@@ -8,7 +8,8 @@
 ; box at each bad bit's digit (quadruple width: one bit a column), the digit
 ; still light on it, a gap in the BAD row's red.
 ;
-; The kernel uses A and X; Y says where it returns to (rdisp): no stack.
+; The kernel uses A and X (and the V flag); Y says where it returns to
+; (rdisp): no stack.
 ; Rows: 0 title, 2 zero page, 3 stack, 5-7 banks 1-3, 20 the verdict, 22
 ; the keys on a fault; the rest blank.
 C_NONE	= $04			; a bank with no RAM (not a fault above bank 1)

@@ -1,7 +1,7 @@
 ; The frame kernel, shared by the dead test's display banks: one frame of the
 ; results screen (frame .. djvb), ending in a jump to rdisp. It uses A and X
-; only; Y is passed through to rdisp (the including bank's state, and ROW9 may
-; read it).
+; (and the V flag: the verdict's colour across its wait) only; Y is passed
+; through to rdisp (the including bank's state, and ROW9 may read it).
 ;
 ; Include order: icl 'framemac.asm' before any macro use, and icl 'frame.asm'
 ; where the kernel goes in the bank.
@@ -41,16 +41,22 @@
 @
 .endm
 
-; frame: one frame of the results screen. From the vertical blank: the
-; top fragment (blank lines and the title), then each row.
-frame	lda #124
-	cmp VCOUNT
-	bne *-3
+; frame: one frame of the results screen. From the vertical blank (VCOUNT
+; 124, line 248): the top fragment (blank lines and the title), then each
+; row. Every wait is counted (framemac.asm). Row 0's WAITROW counts about
+; 25 lines of tries, and from line 248 to row 0 is 44 lines (NTSC) or 94
+; (PAL), so WAITVC takes it to line 16 first. A row whose colour goes in X
+; works it out after its wait (WAITLAST), in the row before's last line.
+frame	WAITVC 124
 	SETDL dtop
+	.ifndef STANDALONE
+	WAITVC 8
+	.endif
 	PLAIN 0,DT_BLANK
 	FLAG 1,PACTL,DT_ZP_OK,DT_ZP_BAD
-	FLAGCOL PACTL		; row 2: zero page
-	WAITROW 2
+	WAITLAST 2		; row 2: zero page
+	FLAGCOL PACTL
+	sta WSYNC
 	stx COLPF2
 	sta WSYNC
 	lda PBCTL
@@ -59,8 +65,9 @@ frame	lda #124
 	SETDL DT_STACK_OK
 	jmp @+1
 @	SETDL DT_STACK_BAD
-@	FLAGCOL PBCTL		; row 3: the stack page
-	WAITROW 3
+@	WAITLAST 3		; row 3: the stack page
+	FLAGCOL PBCTL
+	sta WSYNC
 	stx COLPF2
 	sta WSYNC
 	SETDL DT_BLANK
@@ -82,9 +89,10 @@ frame	lda #124
 fr_b1	PICK3 DT_B1_OK,DT_B1_BAD,DT_B1_NONE
 	jmp fr_b1x
 fr_b18	SETDL DT_B1_OK8
-fr_b1x	lda DDRA		; row 5: bank 1
+fr_b1x	WAITLAST 5		; row 5: bank 1
+	lda DDRA
 	MASKCOL C_RED
-	WAITROW 5
+	sta WSYNC
 	stx COLPF2
 	lda DDRA
 	cmp #$FF
@@ -94,9 +102,10 @@ fr_b1x	lda DDRA		; row 5: bank 1
 	sta WSYNC
 	lda DDRB
 	PICK3 DT_B2_OK,DT_B2_BAD,DT_B2_NONE
-	lda DDRB		; row 6: bank 2
+	WAITLAST 6		; row 6: bank 2
+	lda DDRB
 	MASKCOL C_NONE
-	WAITROW 6
+	sta WSYNC
 	stx COLPF2
 	lda DDRB
 	cmp #$FF
@@ -107,10 +116,11 @@ fr_b1x	lda DDRA		; row 5: bank 1
 	tsx
 	txa
 	PICK3 DT_B3_OK,DT_B3_BAD,DT_B3_NONE
-	tsx			; row 7: bank 3
+	WAITLAST 7		; row 7: bank 3
+	tsx
 	txa
 	MASKCOL C_NONE
-	WAITROW 7
+	sta WSYNC
 	stx COLPF2
 	tsx
 	txa
@@ -181,13 +191,17 @@ fr_o14	PLAIN 14,DT_BLANK
 	sta COLPF2
 	sta GRAFP0
 	sta WSYNC
-	ISFAULT fr_vf
-	SETDL DT_VERDICT_PASS
-	ldx #C_GREEN
-	jmp fr_v
+	ISFAULT fr_vf		; the verdict in V across the wait (its tries are
+	SETDL DT_VERDICT_PASS	; X's, and Y is the bank's): clear, a pass
+	clv
+	bvc fr_v
 fr_vf	SETDL DT_VERDICT_FAULT
+	bit dtop		; (set: dtop's first byte, $70, has bit 6 set)
+fr_v	WAITLAST 20		; row 20: the verdict
+	ldx #C_GREEN
+	bvc @+
 	ldx #C_RED
-fr_v	WAITROW 20		; row 20: the verdict
+@	sta WSYNC
 	stx COLPF2
 	sta WSYNC
 	SETDL DT_BLANK

@@ -310,11 +310,24 @@ an output: bank 2's result waits in B).
 `text.txt` (`tools/mkdtext.py`: 40 columns and a 4-byte fragment each,
 none crossing 4K or 1K); with a good page, rows 9-13 come from B. The
 frame kernel (`frame.asm`, its row macros in `framemac.asm`: shared with
-the ROM phase's display banks, which include both) uses A and X; Y
+the ROM phase's display banks, which include both) uses A and X (and the
+V flag); Y
 carries the state between frames (bit 7 the go-on keys seen up, bit 6
 set the tune, clear the quiet wait after the
 spoken fault, the position). Notes are timed by POKEY's voices 3+4
-joined, polled in IRQST. With no RAM at all, the fault round's pause
+joined, polled in IRQST. **Every wait is counted**, so a VCOUNT that never
+reads what a wait looks for (an ANTIC partly dead) never stops the round:
+the frame is drawn wrong, ANTIC's own line says why, and the round goes
+on. The frame's top (`WAITVC 124`, then `WAITVC 8`: row 0's own wait
+counts about 25 lines, and the blank before it is 44 NTSC, 94 PAL) reads
+VCOUNT every second line, 256 tries; each row's (`WAITROW`, `WAITLAST`)
+counts 256 tries in X, so a row whose colour goes in X works it out after
+the wait, in the row before's last line (the verdict's colour waits in
+the V flag). The chip checks' `WAITFR` (ROM phase) and `FRAMES` (stage A)
+count 256 tries a frame in Y, every second line, so one that gives up
+has still taken about its frames' time (POKEY's timer is timed across
+it). The 8K standalone keeps its uncounted waits: it has no room (five
+bytes a row). With no RAM at all, the fault round's pause
 (after the spoken fault) goes on to the ROM phase (`rid_go`, below).
 v0.15's chip phase in its place (`rphase`: each OS chip by a CRC-8,
 Atari's chips only) went with the 128K cartridge, the only build that
@@ -1183,7 +1196,11 @@ as failures: measure again, and move them. `said(text, words)` checks which word
 with, in order: the words started after the line shows, each a switch to
 its bank with A its entry (the simulator's `cartridge A:` line; the
 numbers from `build/ridbanks.asm`); every result's
-word and every first word is checked somewhere. `quiet(t0, t1)` checks
+word and every first word is checked somewhere. `spoken(words, t1)`
+checks that a phrase started by then, whatever the screen showed: the
+`wait-vc*` checks (VCOUNT stuck, `--vcountstuck` 0 or 200: the round
+goes on with each frame scrambled, so a 0.5 s look catches a line only
+now and then). `quiet(t0, t1)` checks
 that nothing clicks: every run of volume-only AUDC1 writes starts and
 ends at level 0, also where a key cuts a word (`rid-speak`,
 `rid-keyword`, `speak-*`); `nolevel` that no word is heard at all (the
@@ -1192,7 +1209,9 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
 - `--static`: stage B's code, and everything the ROM phase can reach
   (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
-  may be but the machine test's own (`RMC0`'s write test at $C000).
+  may be but the machine test's own (`RMC0`'s write test at $C000). And
+  the simulator's `--vcountstuck` model: VCOUNT reads N on every line of
+  two frames, NTSC and PAL, while each WSYNC still ends a line.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
   banks a run from bank 5 (5-113), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
@@ -1212,7 +1231,9 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
 
 The simulator's options for it: `--hole LO-HI` (no RAM there), `--nochip
 D800|E000`, `--rompoke`, `--carpoke BANK:ADDR=VAL`, `--vcounttop N`
-(VCOUNT stops there: a bad ANTIC), `--ramc000` (a 400/800 with RAM at
+(VCOUNT stops there: a bad ANTIC), `--vcountstuck N` (VCOUNT always reads
+N while WSYNC and the frames go on: every wait must give up; the
+`wait-vc*` checks, and `--static` checks the model), `--ramc000` (a 400/800 with RAM at
 $C000-$CFFF, holding power-on junk); for the ROM phase `--romstuck
 LO-HI:BIT:LEVEL` (a data line stuck; BIT from 1, 4 = D3), `--romfill
 LO-HI:VAL`, `--romflaky LO-HI:BIT` (a bit inverted half the reads; `LO-HI:BIT:N`: on
@@ -1415,6 +1436,13 @@ Notes from the sessions, for whoever works on this next.
 - Waiting on VCOUNT: `FRAMES n` (wait for 0, then not 0) is n-1 whole
   frames at least; begun as VCOUNT turns 0, its first is a line or two. A
   timer check that needs a frame takes `FRAMES 2`.
+- Every wait on a chip is counted: a VCOUNT stuck at one value (an ANTIC
+  partly dead) stopped the dead test's round at its first screen until
+  each wait gave up after 256 tries. A wait that paces its tries with two
+  WSYNCs reads VCOUNT every second line, each value once (read at once
+  first: a wait begun on its value's second line would miss it, a frame
+  lost), and one that gives up has still taken about the time it would
+  have, which a timer check across it needs.
 - A test RAM image of all zeros can hide a bug (a 256-byte count wrapped
   to 0): the simulator's extra RAM holds power-on junk.
 - A CRC-8 is 1 in 256: an unlisted chip's region matched a floating

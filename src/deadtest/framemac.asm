@@ -2,14 +2,61 @@
 ; is the kernel itself). A bank includes this file before any code that uses
 ; them, and frame.asm where the kernel goes.
 
-; WAITROW r: to the start of row r's first scan line: VCOUNT 15+4r is the
-; row before's last two lines; then two line syncs.
+; Every wait is counted: a VCOUNT that never reads what a wait looks for
+; (an ANTIC partly dead) never stops the frame, so the round goes on. The
+; frame is drawn wrong then, and ANTIC's own line says why. (The
+; standalone keeps its waits uncounted: its 8K has no room for the count,
+; five bytes a row.)
+
+; WAITROW r: to the start of row r's first scan line (WAITLAST r, then a
+; line sync). Uses A and X.
 .macro WAITROW
+	WAITLAST :1
+	sta WSYNC
+.endm
+
+; WAITLAST r: to the last scan line of the row before row r: VCOUNT 15+4r
+; is that row's last two lines, then a line sync. VCOUNT's tries are
+; counted in X: 256 (about 25 lines with the screen off, 40 with it on; a
+; row is 8), then on. A row whose colour goes in X works it out after
+; this, in that last line, then a line sync and stx COLPF2. Uses A and X.
+.macro WAITLAST
+	.ifdef STANDALONE
 	lda #15+4*:1
 	cmp VCOUNT
 	bne *-3
+	.else
+	ldx #0
+	lda #15+4*:1
+wl_t	cmp VCOUNT
+	beq wl_x
+	dex
+	bne wl_t
+wl_x
+	.endif
 	sta WSYNC
+.endm
+
+; WAITVC v: to VCOUNT v, from anywhere in the frame: read at once, then
+; every second line (each value once, as romid/chips.asm's VTRY reads it),
+; 256 tries (510 lines: a PAL frame is 312), then on. Uses A and X.
+.macro WAITVC
+	.ifdef STANDALONE
+	lda #:1
+	cmp VCOUNT
+	bne *-3
+	.else
+	lda #:1
+	ldx #0			; (Z set: the first read at once)
+	beq wv_r
+wv_t	sta WSYNC
 	sta WSYNC
+wv_r	cmp VCOUNT
+	beq wv_x
+	dex
+	bne wv_t
+wv_x
+	.endif
 .endm
 
 ; SETDL frag: ANTIC's next row from this fragment.
