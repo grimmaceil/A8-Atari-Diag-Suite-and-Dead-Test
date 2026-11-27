@@ -141,7 +141,8 @@ CHECKS = {
     # bank 2, whose addresses the extended banks share, still passes (bank
     # 7's summary is up from 41.5 s, bank 6's from 40.0 s: the 42 s look).
     # xe-bank7: D2 stuck high in extended bank 2; then the menu's line 0
-    # (from 66.5 s: the 68 s look). xe-bank6: D7 stuck low in bank 1
+    # (from 66.5 s: the 68 s look). xe-bank6: D7 stuck low in bank 1.
+    # xe-bank8: D0 stuck high in bank 3, the last (its summary from 41.5 s)
     'xe-bank7': (real_disk, ['--xe', '--stuck', 'x2:3:1', '--auto'],
                  [(42, '4 BANK 2 $4000-$7FFF      PASS'),
                   (42, '8 130XE BANKS 5-8         fail 7'), (42, 'DETAIL: XE BANK 7'),
@@ -151,6 +152,10 @@ CHECKS = {
                  [(42, '4 BANK 2 $4000-$7FFF      PASS'),
                   (42, '8 130XE BANKS 5-8         fail 6'), (42, 'DETAIL: XE BANK 6'),
                   (42, 'BITS D7'), (42, 'FIX THIS FIRST'), (42, '!ALL PASSED')]),
+    'xe-bank8': (real_disk, ['--xe', '--stuck', 'x3:1:1'],
+                 [(42, '4 BANK 2 $4000-$7FFF      PASS'),
+                  (42, '8 130XE BANKS 5-8         fail 8'), (42, 'DETAIL: XE BANK 8'),
+                  (42, 'BITS D0'), (42, 'FIX THIS FIRST'), (42, '!ALL PASSED')]),
 }
 
 

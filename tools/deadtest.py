@@ -12,7 +12,8 @@ rest of the cartridge.
                                       no stack, zero page, indirect or RAM
                                       use
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
-                                      and its .car is the .bin after a header
+                                      and its .car is type 75, the .bin
+                                      after a header
   python tools/deadtest.py --all-roms [all-<CRC32> ...]
                                       the 8 Mbit's ROM phase over every 10K
                                       and 16K OS ROM in _sysroms, listed
@@ -102,9 +103,9 @@ def _never(pattern, t1, screens, events, out):
 def counter(n, t1):
     """('fn', ...): test 1's bank counter (t_rom.asm's sk_show) in the looks
     up to t1 s: every count OF n, never falling, 30 different ones or more
-    (a look every 0.5 s, a bank every 0.23 s), the highest n - 2 or more (the last look before the end is within 0.5 s of
-    it: at most two banks to go), and none once the SELF-CHECK line is up,
-    which it is by t1."""
+    (a look every 0.5 s, a bank every 0.23 s), the highest n - 2 or more
+    (the last look before the end is within 0.5 s of it: at most two banks
+    to go), and none once the SELF-CHECK line is up, which it is by t1."""
     return ('fn', t1, functools.partial(_counter, n, t1))
 
 
@@ -183,7 +184,10 @@ CHECKS = {
     'skel-8m': ('diag-cart-8mbit.car', [], [(1, '#dead#test'), (40, FOUND48)]),
     'skel-old8m': ('scratch/old42.car', [], [(1, '#dead#test'), (40, FOUND48)]),
     # the standalone 8K: no suite to hand over to
-    'skel-std': ('diag-deadtest.car', ['--ram', '0'], [(1, '#dead#test'), (20, '!FOUND:')]),
+    # (and its row 12 with no RAM is blank: v0.15's line is in its image,
+    # never shown)
+    'skel-std': ('diag-deadtest.car', ['--ram', '0'],
+                 [(1, '#dead#test'), (20, '!FOUND:'), (20, '!OTHER CHIPS NEED RAM')]),
 
     # stage B, the RAM test with no RAM: its results as the simulator saw
     # them at the hand-over (sim.py's dead: line): DDRA bank 1, DDRB bank
@@ -1192,11 +1196,15 @@ def main():
     if '--layout' in args:
         raw = (BUILD / 'diag-cart-8mbit.bin').read_bytes()
         n = layout(raw, 'diag-cart-8mbit.bin')
-        # the simulator's .car (type 75): the raw 1 MB image after a 16-byte
-        # header, so the checks run the bytes the flasher writes
+        # the .car (a release file too: emulators, the MiSTer, the simulator):
+        # 'CART', type 75, the sum of its bytes, then the raw 1 MB image, so
+        # the checks run the bytes the flasher writes
         car = BUILD / 'diag-cart-8mbit.car'
-        ok = len(raw) == 0x100000 and car.exists() and car.read_bytes()[16:] == raw
-        print(f"diag-cart-8mbit.car: the .bin's 1 MB after its header: {'PASS' if ok else 'FAIL'}")
+        c = car.read_bytes() if car.exists() else b''
+        ok = (len(raw) == 0x100000 and c[16:] == raw and c[:4] == b'CART'
+              and c[4:16] == struct.pack('>II', 75, sum(raw) & 0xFFFFFFFF) + bytes(4))
+        print(f"diag-cart-8mbit.car: type 75, the .bin's 1 MB after its header: "
+              f"{'PASS' if ok else 'FAIL'}")
         n += not ok
         sys.exit(1 if n else 0)
     old42()

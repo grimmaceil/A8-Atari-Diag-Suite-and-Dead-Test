@@ -204,14 +204,16 @@ $D500-$D57F, and $D580-$D5FF switch the cartridge off), as the raw
 1 MB image Maxflash Cartridge Studio writes (Cartridge, Program, Maxflash
 8Mbit; its Load Cartridge Image takes `.BIN` and `.ATR` only). It is the
 only cartridge the build makes: the 128K one (`diag-cart.car`,
-`diag-cart-1mbit.bin`, v0.15's) was dropped on 2026-11-26, when the tests
-outgrew it. `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
+`diag-cart-1mbit.bin`, v0.15's) is no longer made: the cartridge is
+8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
 test's banks run to bank 119; banks 120-127 hold
 the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
-1 MB after a 16-byte header, which stays in `build/` for the
-simulator (`deadtest.py --layout` checks the two match). The tests run
+1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
+deployed with the `.bin`), for emulators and the MiSTer, and what the
+simulator runs (`deadtest.py --layout` checks its type and that the two
+match). The tests run
 from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code banks with `ROM=1` and
 `tools/mkcar.py` packs them (`src/cart/romsum.asm` has the layout):
 
@@ -1083,7 +1085,7 @@ fails. The `cart*` checks put a cartridge in the slot: line 0 `CART IN WAY`
 on the menu and the results page, and S still `SKIPPED`. The `xe*`
 checks run a 130XE (`--xe`): found as 128K and its four extended banks
 tested and passed (`xe`, with `--xejunk`), and a stuck bit in an extended
-bank (`--stuck xN:BIT:LEVEL`; `xe-bank7`, `xe-bank6`): line 8 fails with
+bank (`--stuck xN:BIT:LEVEL`; `xe-bank6`, `xe-bank7`, `xe-bank8`): line 8 fails with
 that bank, the detail names the bank and the bit, main RAM's bank 2 still
 passes, and the menu's line 0 says `fail 7`. (A stuck bit in the first
 extended bank, bank 5, is not caught: see [Lessons learned](#lessons-learned).) One by one
@@ -1133,7 +1135,7 @@ word and every first word is checked somewhere. The other modes:
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
   may be but the machine test's own (`RMC0`'s write test at $C000).
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
-  banks a run from bank 5 (5-119), and the simulator's `.car` the `.bin`'s
+  banks a run from bank 5 (5-119), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
 - `--words`: every word whole pages, starting and ending at silence.
 - `--all-roms [all-<CRC32> ...]`: the ROM phase over every 10K and 16K

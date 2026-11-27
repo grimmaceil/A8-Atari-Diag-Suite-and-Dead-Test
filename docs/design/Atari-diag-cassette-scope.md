@@ -51,7 +51,7 @@ Memory decoding:
 
 | Format | Needs | Strengths |
 |---|---|---|
-| Cartridge (`diag-cart-8mbit.bin`, 8 Mbit MaxFlash; the 128K one, `diag-cart.car`, was dropped after 0.15) | no RAM for the dead test, 8K for the rest; an 8 Mbit MaxFlash cartridge | The best test: a dead test first (diag mode, no RAM: docs/superpowers/specs/2026-11-20-dead-test-design.md), then no loading, every test on one menu, runs from ROM, tests the RAM under itself: for RAM too sick to load a program into |
+| Cartridge (`diag-cart-8mbit.bin`, 8 Mbit MaxFlash, and `diag-cart-8mbit.car`, the same for emulators and the MiSTer; the 128K one, `diag-cart.car`, is no longer made: Mike, 2026-11-26) | no RAM for the dead test, 8K for the rest; an 8 Mbit MaxFlash cartridge | The best test: a dead test first (diag mode, no RAM: docs/superpowers/specs/2026-11-20-dead-test-design.md), then no loading, every test on one menu, runs from ROM, tests the RAM under itself: for RAM too sick to load a program into |
 | Dead test (`diag-deadtest.car` / `.rom`, standard 8K) | no RAM | The dead test alone, for any 8K cartridge or an EPROM |
 | Boot disk (`diag-disk.atr`) | 8K of RAM, a disk drive or an SIO adapter; no DOS | The most convenient free way: the cartridge's menu, each test loaded as it is picked; the long test and the "hello" with 16K |
 | Disk set (`disk-set/`) | 8K, a disk drive or an SIO adapter | The 8k tapes as disks, one test to a disk, no menu: for when the boot disk can't get far |
@@ -202,7 +202,7 @@ or disk runs with BASIC in.
 | Set | Files |
 |---|---|
 | Boot disk | `diag-disk.atr`: everything on the cartridge's menu, each test loaded as picked; the long memory test on line 9 (16K) |
-| Cartridge | `diag-cart-8mbit.bin`: everything; the long memory test on menu line 9 (16K) |
+| Cartridge | `diag-cart-8mbit.bin` (or `.car`): everything; the long memory test on menu line 9 (16K) |
 | Other disks | `diag-16k-memtest.atr` (boots into the long memory test), `diag-bascrc.atr` (boots into BASCRC; also a DOS 2 disk with `BASCRC.XEX` and `BASCRC.LST`) |
 | Disk set | the 8k tapes as disks: `diag-8k-01-ram.atr` to `diag-8k-06-video.atr`, `diag-8k-memtest.atr`; on 16K the RAM disk loads its part 2 itself, the sound disk adds the "hello", the memtest disk runs `diag-16k-memtest` |
 | 8k set | `diag-8k-01-ram` (stage 2 on 16K and up: its own RAM, the XL/XE extras), `-02-rom`, `-03-input` (2, 3), `-04-ports` (4, 5), `-05-sound` (6), `-06-video` (7), `diag-8k-memtest` |

@@ -34,7 +34,7 @@ BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
 DISKS = ROOT / 'disks'          # the release disks (.atr, in git): the boot disk, the 16k memtest's, BASCRC's
 DISKSET = ROOT / 'disk-set'     # the disk set (.atr, in git): the 8k tapes as disks
-CARTS = ROOT / 'carts'          # the release cartridge (.car, in git)
+CARTS = ROOT / 'carts'          # the release cartridges (.bin, .car, .rom; in git)
 SHARE = Path('//TRUENAS/Media/games/ATARI800/_diag')   # the tapes, in the MiSTer Atari800 core's folder
 # The version: in every release file's name (diag-...-v0.8.cas) and at the
 # right of every screen's title bar, so a file and what it shows can be
@@ -288,7 +288,9 @@ def build_car(fast):
     is $D580, romsum.asm's CARTOFF): its three code banks, the memory
     test's image, the "hello", the dead test's banks (build_dead: with the
     ROM phase and the words), as the raw 1 MB image its flasher writes
-    (returned); the .car (type 75, for the simulator) stays in build/.
+    (returned), and beside it the .car (type 75: the same 1 MB after a
+    header), for emulators, the MiSTer and the simulator; both are release
+    files (R36).
     Bank 0, the RAM test: tape 1's stage 1 with stage 2 in the same image,
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
     system tests, three and four of them, each with the menu. mkcar.py
@@ -1002,7 +1004,7 @@ def main():
         return                      # so they stay in build/
     rel = []                        # the release files, named with the version
     for folder, files in ((CASSETTES, cas), (DISKS, [atr, memdisk, bdisk]), (DISKSET, dset),
-                          (CARTS, [car8m, *dstd])):
+                          (CARTS, [car8m, car8m.with_suffix('.car'), *dstd])):
         folder.mkdir(exist_ok=True)
         for f in files:
             if 'FAULT' in f.name:   # fault-injection builds stay in build/

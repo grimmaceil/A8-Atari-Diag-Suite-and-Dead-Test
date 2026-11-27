@@ -22,7 +22,7 @@ in when the cartridge port is bad); of those, start with the boot disk:
 
 | Way | File | Needs | What it is |
 |---|---|---|---|
-| **The cartridge** | `carts/diag-cart-8mbit.bin` (8 Mbit MaxFlash) | 8K; an 8 Mbit MaxFlash cartridge | the best test: every test on one menu, run from its own ROM: nothing to load, so it works when the RAM is too sick to load a program. See [From the cartridge](#from-the-cartridge) |
+| **The cartridge** | `carts/diag-cart-8mbit.bin` (for the 8 Mbit MaxFlash's flasher) and `carts/diag-cart-8mbit.car` (for emulators and the MiSTer) | 8K; an 8 Mbit MaxFlash cartridge | the best test: every test on one menu, run from its own ROM: nothing to load, so it works when the RAM is too sick to load a program. See [From the cartridge](#from-the-cartridge) |
 | **The boot disk** | `disks/diag-disk.atr` | 8K; a disk drive or an SIO adapter (SIO2PC, SIO2SD, FujiNet); no DOS | the most convenient free way: every test on one menu, each loaded from the disk as you pick it. See [From the boot disk](#from-the-boot-disk) |
 | **The disk set** | `disk-set/diag-8k-*.atr` | 8K; a disk drive or an SIO adapter | the 8k tapes as disks, one test to a disk, no menu: for a machine the boot disk can't get far on. See [The disk set](#the-disk-set) |
 | **Cassettes** | `cassettes/*.cas` | a cassette recorder, or a PC playing the tape | no disk drive needed: a tape still loads where a disk won't boot. See [Cassettes](#cassettes) |
@@ -141,9 +141,12 @@ DISK`.
 
 `carts/diag-cart-8mbit.bin` is the cartridge: a raw 1 MB image for an
 8 Mbit MaxFlash flash cartridge (see [On an 8 Mbit
-MaxFlash](#on-an-8-mbit-maxflash) for writing it). The smaller
-1 Mbit (128K) MaxFlash isn't made for any more: the tests have outgrown
-it. The cartridge holds only
+MaxFlash](#on-an-8-mbit-maxflash) for writing it).
+`carts/diag-cart-8mbit.car` is the same cartridge as a `.car` file (type
+75, the same 1 MB after a 16-byte header): the one to load in an emulator
+or on the MiSTer; the MaxFlash's flasher takes the `.bin`. The image for
+the smaller 1 Mbit (128K) MaxFlash is no longer made: the cartridge is
+8 Mbit only. The cartridge holds only
 the diag tests, with no Maxflash menu in front. The tests run from the
 cartridge itself, not from RAM, so it works on any Atari, an 8K 400
 included, and on a machine whose RAM is too sick to load a program.

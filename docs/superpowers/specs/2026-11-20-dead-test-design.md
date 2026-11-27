@@ -3,8 +3,8 @@
 Design, 2026-11-20, revised the same day with Mike's clarifications. For
 v0.15 (built locally; pushed only on Mike's word).
 
-Since (2026-11-27): the 128K cartridge is no longer built (Mike,
-2026-11-26: the cartridge is 8 Mbit only). What this design says of the
+Since 2026-11-26: the 128K cartridge is no longer built (Mike:
+the cartridge is 8 Mbit only). What this design says of the
 128K, `diag-cart.car` and its no-RAM chip phase is v0.15's, as built then.
 
 ## Intent

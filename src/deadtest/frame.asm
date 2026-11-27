@@ -16,7 +16,8 @@
 ;   scr     the title row's screen memory (dtop points at it).
 ;   DT_*    the text fragments: DT_BLANK, DT_ZP_OK/BAD, DT_STACK_OK/BAD,
 ;           DT_B1_OK/BAD/NONE/OK8, DT_B2_*, DT_B3_*, DT_VERDICT_PASS/FAULT,
-;           DT_KEYS, DT_KEYS_NORAM and (not STANDALONE) DT_NEEDRAM.
+;           DT_KEYS, DT_KEYS_NORAM and (not STANDALONE) DT_NEEDRAM, row
+;           12's with no RAM: show.asm and romid/turn.asm make it DT_BLANK.
 ; It reads the RAM test's results (DDRA, DDRB and the stack pointer as S) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
 ; $4000 or $8000 (OSROW).
@@ -150,7 +151,7 @@ fr_o11	WAITROW 11		; row 11, then the other chips' line (row 12)
 	sta WSYNC
 	.ifndef STANDALONE
 	OSROW $3CC,fr_o12
-	SETDL DT_NEEDRAM	; (no RAM: they need it)
+	SETDL DT_NEEDRAM	; (no RAM: blank, the ROM phase has their turns)
 	.else
 	SETDL DT_BLANK
 	.endif

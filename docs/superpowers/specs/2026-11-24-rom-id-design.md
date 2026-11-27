@@ -90,7 +90,7 @@ v0.15's (3 s on a pass, 30 s on a chip fault, a RAM fault halts).
 - BASIC (later). `tab_bas` stays as it is.
 - The 128K cartridge and the standalone 8K: no room. The 128K keeps v0.15's
   chip phase as it is; the standalone has none (as now). (Since
-  2026-11-27 the 128K is no longer built, and that chip phase went with
+  2026-11-26 the 128K is no longer built, and that chip phase went with
   it: the cartridge is 8 Mbit only.)
 - The XL/XE self-test ROM ($D000-$D7FF) in the no-RAM check: reading it
   needs PORTB bit 7 low, which needs DDRB as an output, and DDRB holds a RAM
@@ -388,7 +388,7 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   So an XL/XE whose chip holds a 400/800 OS (a translator ROM) is an
   XL/XE, and every wrong guess lands on the XL/XE's lines, which
   can't say PASS for it. The 128K kept v0.15's test (until it was
-  dropped, 2026-11-27).
+  dropped, 2026-11-26).
 - **Each display bank starts its own turn's phrase** (its first word,
   then the speech bank), so the speech bank never has to tell the
   machine again.
