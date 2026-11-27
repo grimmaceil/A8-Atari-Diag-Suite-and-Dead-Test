@@ -29,9 +29,13 @@ The first two are also confirmed on Mike's real hardware.
 | A 130XE's extended RAM test catches a bad bank 5. | `src/common/xlram.asm` |
 | Every Atari 8-bit's ROM sockets as printed on the board, with sources. | `docs/design/atari-rom-sockets.md` |
 
-**At the break (2026-11-27), to finish if the ledger shows them open:**
-- the spoken words packed several to a bank, at 15.7 kHz, without the clicks at each word's start and end;
-- the dead test's pass screen shown for 6 s.
+| The spoken words at 15.7 kHz (one voice), with no clicks: each word ramps in and out from silence. They're packed into 26 banks (was 32), and 14 banks are free. A preview is in `build/words-preview.wav`. | `src/deadtest/speak.asm`, `wordbank.asm`, `tools/mkwords.py` |
+| The dead test's pass results are visible for 6 s (1 s, then dark while the words play, then 5 s), and the suite starts at about 9 s. | `src/deadtest/show.asm` |
+
+**At the break (2026-11-27):** everything above is built and reviewed, and the image on `_diag` (09:36) is the final one. Mike should check on the 800:
+- that the 6 s pass is what he meant: 6 s visible in all, or 6 s unbroken after the words (one constant, `T_PASSH`);
+- for any tick at the 25 places where a word crosses from one bank to the next (none is expected: the timing was measured even);
+- the 8 Mbit `.car` on the MiSTer (type 75).
 
 ## Next: the dead test as a diagnostic tree
 
