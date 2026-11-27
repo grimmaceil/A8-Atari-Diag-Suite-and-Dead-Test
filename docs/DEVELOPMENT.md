@@ -78,10 +78,10 @@ python tools/build.py --fast       # skip the $55/$AA march pass (quicker simula
 ```
 
 The version is `VERSION` in `tools/build.py`. It goes into every release
-file's name (`cassettes/diag-...-v0.15.cas`; `build/` keeps the plain
+file's name (`cassettes/diag-...-v0.16.cas`; `build/` keeps the plain
 names, which the simulator examples below use) and onto every title bar
 (`screen.asm`'s header: one digit before the point, one or two after, in
-five columns). A patch level (`0.15.1`, `VPAT`) would take seven, and the
+five columns). A patch level (`0.16.1`, `VPAT`) would take seven, and the
 longest titles (test 3 and test 7's modes page on `diag-16k-02-system`)
 would then leave the version out. A
 build removes the release files of other versions.
@@ -92,7 +92,7 @@ yours), so a new build can be tried at once. A copy that fails prints `NOT
 deployed` and the build goes on. FAST and fault builds are never copied.
 The ROM map (`build/diag-rommap.car`, `.rom`, `-8mbit.bin`: [The ROM
 map](#the-rom-map)) is built and copied too, named as a release file
-(`diag-rommap-v0.15.car`), but isn't one yet: it stays out of `carts/`.
+(`diag-rommap-v0.16.car`), but isn't one yet: it stays out of `carts/`.
 
 ## The programs
 
@@ -599,7 +599,7 @@ reads ($D000-$D7FF, the I/O chips', left out: 56 pages), to measure a
 1) and `diag-rommap-8mbit.bin` (the 8 Mbit MaxFlash's raw 1 MB: the 8K in
 all 128 banks, as the program never switches banks, so it starts whether
 the cartridge powers up in bank 0 or, as older ones do, in bank 127). They are deployed with the release files, named as
-those are (`diag-rommap-v0.15.car`), but not copied to `carts/`: that
+those are (`diag-rommap-v0.16.car`), but not copied to `carts/`: that
 waits for a release.
 
 - **Start:** the diag flag ($BFFD = $80, init at `cold`), as the dead

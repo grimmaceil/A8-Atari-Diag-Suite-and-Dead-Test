@@ -10,6 +10,17 @@ Where the project stands, what is next, and what comes later. Updated
 cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 8K dead test, the boot disk, the disk set and the cassettes.
 
+## Version 0.16, in progress (branch `rom-id`, local)
+
+- **The version is 0.16 from 2026-11-27.** Builds are named `-v0.16` from then on, so a new
+  build can't overwrite the `-v0.15` images on `_diag` that Mike tested.
+- **The build Mike tested and called good** is tagged `known-good-2026-11-27` (b2a9b6c). Its
+  images on `_diag` are the `-v0.15` ones from 10:35. The first v0.16 build is the same
+  program with the new number.
+- **The abandoned 0.16 attempt** (2026-11-22/23) is the branch `attempt-0.16`. Two of its
+  files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
+  (128K, no longer made). Every other `-v0.16` file there matches the new build.
+
 ## Built on branch `rom-id` (local, not pushed)
 
 All of these are reviewed, deployed to `_diag`, and checked in the simulator.
