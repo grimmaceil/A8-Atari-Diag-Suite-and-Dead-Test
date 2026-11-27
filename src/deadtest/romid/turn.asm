@@ -152,10 +152,11 @@ rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 				; dtop is at the same place in every display bank)
 				; while the words play with the screen off, so the
 				; hold's first frame shows nothing stray
-	lda rtsp,y		; line r's phrase: its first word (RIDW1: the
-	tay			; region's letter or the chip's name), Y the node
-	ldx #RIDW1		; after it (build/rtext.asm); the speech bank
-	jmp XBANK		; (romid/rspeak.asm) plays the rest, then the hold
+	lda rtsp,y		; line r's phrase: its first word (bank RIDW1,
+	tay			; entry RIDW1I: the region's letter or the chip's
+	lda #RIDW1I		; name), Y the node after it (build/rtext.asm);
+	ldx #RIDW1		; the speech bank (romid/rspeak.asm) plays the
+	jmp XBANK		; rest, then the hold
 rd_b	RIDPG0			; (the page out again, if it went in at all)
 rd_h	tya			; (the word player stops on what ANYKEY tests, and
 	ora #$80		; a stopped word starts the turns again: held, it

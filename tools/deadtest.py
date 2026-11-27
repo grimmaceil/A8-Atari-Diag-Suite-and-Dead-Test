@@ -61,31 +61,90 @@ def ridsyms():
 def said(text, words, t1=45):
     """('fn', ...): the 8 Mbit's ROM phase speaks line text with these words
     (src/deadtest/words/ names), in order: once text is on screen (first by
-    t1 s), the word banks the simulator's cartridge log enters next, up to
-    where the speech bank goes on to anything but a word bank (the phrase
-    over). Each word's bank is the build's (build/ridbanks.asm's
-    RIDW_<name>; RIDSP the speech bank)."""
+    t1 s), the words started next, up to where the speech bank goes on to
+    anything but a word bank (the phrase over). A word is started by a
+    switch to its bank with A its entry there (the simulator's cartridge A:
+    line; the build's RIDW_<name> and RIDWI_<name>, build/ridbanks.asm;
+    RIDSP the speech bank); a word bank's other entries are a word going on
+    from the bank before, not counted."""
     return ('fn', t1, functools.partial(_said, text, list(words), t1))
 
 
 def _said(text, words, t1, screens, events, out):
     syms = ridsyms()
-    wbank = {v: k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
+    word = {(v, syms[f'RIDWI_{k[5:]}']): k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
+    wbanks = range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN'])
     at = min((t for t, sc in screens.items() if t <= t1 and text in sc), default=None)
     if at is None:
         return [f'by {t1} s: never {text!r}, so not heard']
-    m = re.search(r'^cartridge: (.*)$', out, re.M)
-    after = [int(b) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m.group(1) if m else '')
+    m = re.search(r'^cartridge A: (.*)$', out, re.M)
+    after = [(int(b), int(a)) for t, b, a in
+             re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')
              if float(t) >= at]
-    got, i = [], next((k for k, b in enumerate(after) if b in wbank), len(after))
+    got, i = [], next((k for k, e in enumerate(after) if e in word), len(after))
     for k in range(i, len(after)):
-        if after[k] in wbank:
-            got.append(wbank[after[k]])
-        elif after[k] == syms['RIDSP'] and (k + 1 == len(after) or after[k + 1] not in wbank):
+        if after[k] in word:
+            got.append(word[after[k]])
+        elif after[k][0] == syms['RIDSP'] and (k + 1 == len(after)
+                                               or after[k + 1][0] not in wbanks):
             break
     if got != words:
         return [f'{text!r} spoken: {" ".join(got) or "nothing"}, not {" ".join(words)}']
     return []
+
+
+AUDC1 = 0xD201
+EDGE = 1                # a word's level next to a voice that is off: 0 or this
+
+
+def quiet(t0, t1):
+    """('fn', ...): no click from t0 to t1 s. The words are AUDC1 in
+    volume-only mode ($10 + the level; the simulator logs a write that
+    changes the register). Each run of such writes (a phrase's words, up
+    to the next write that is not volume-only: the voice off, a tone)
+    starts and ends at level 0 ($10), the level of a voice that is off; so
+    does the step from and to a write that is not (the run's first and
+    last level at most EDGE); and no level is written above EDGE next to
+    another run's end. A word cut by a key ends the same way."""
+    return ('fn', t1, functools.partial(_quiet, t0, t1))
+
+
+def _quiet(t0, t1, screens, events, out):
+    ev = [(ln, v) for ln, r, v in events
+          if r == AUDC1 and t0 * carttest.LINES_PER_S <= ln < t1 * carttest.LINES_PER_S]
+    miss, runs, run = [], 0, []
+    for ln, v in ev + [(None, 0)]:
+        if v & 0xF0 == 0x10:
+            run.append((ln, v & 15))
+            continue
+        if run:
+            runs += 1
+            (l0, a), (l1, b) = run[0], run[-1]
+            if a > EDGE:
+                miss.append(f'{l0 / carttest.LINES_PER_S:.2f} s: the words start at level {a}, '
+                            f'a step from a voice that is off')
+            if b > EDGE and ln is not None:
+                miss.append(f'{l1 / carttest.LINES_PER_S:.2f} s: the words end at level {b}, '
+                            f'a step to AUDC1 = ${v:02X}')
+            run = []
+    if not runs:
+        miss.append(f'{t0}-{t1} s: no word (no volume-only AUDC1 write)')
+    return miss[:6]
+
+
+def nolevel(t0, t1):
+    """('fn', ...): from t0 to t1 s AUDC1 is never written a volume-only
+    level above EDGE: no word is heard (one that a key held stops at its
+    first samples stays at 0)."""
+    return ('fn', t1, functools.partial(_nolevel, t0, t1))
+
+
+def _nolevel(t0, t1, screens, events, out):
+    hit = [(ln, v) for ln, r, v in events
+           if r == AUDC1 and v & 0xF0 == 0x10 and v & 15 > EDGE
+           and t0 * carttest.LINES_PER_S <= ln < t1 * carttest.LINES_PER_S]
+    return [f'{t0}-{t1} s: AUDC1 = ${hit[0][1]:02X} at {hit[0][0] / carttest.LINES_PER_S:.2f} s '
+            f'({len(hit)} volume-only writes above level {EDGE})'] if hit else []
 
 
 def never(pattern, t1=45):
@@ -170,7 +229,7 @@ HELD = [(10.4, 12, line('OS $D800', 'REV A/B, ANY', 'PASS')),
         (33.6, 35, chipline('POKEY', 'OK')),
         (38.1, 39.5, chipline('PIA', 'OK')),
         (46.4, 48, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-        ('ev', 9.1, 48.5, 0xD201, 0x18, 'max', 1)]
+        nolevel(9.1, 48.5)]
 
 
 def nobit1(t0, t1):
@@ -321,15 +380,17 @@ CHECKS = {
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
     # then the line again ~3 s (the hold); after the last, the tune again
-    # (a round: 45.8 s on a 400/800, 52.0 s on an XL/XE, 55.8 s with every
-    # XL/XE region BAD BIT, ridx-stuck; before the hold 24.7, 27.9 and 31.6
-    # s). The first round's lines, a 400/800's: OD8 7.6-9.0 s and, the hold,
-    # 10.1-13.0; OE0 13.3 and 15.7-18.6; OF0 18.8 and 21.3-24.1; ANTIC 24.3
-    # and 26.9-29.8; GTIA 30.0 and 33.0-35.9; POKEY 36.1 and 38.7-41.6; PIA
-    # 41.7-43.1 and 44.4-47.3; the tune's long beep at 49.4, OD8 again at
-    # 53.4. An XL/XE's: XC0 7.8 and 10.3-13.2, XD8 13.6, XE0 19.3, XF0 25.0
-    # and 27.4-30.3, ANTIC 30.5, GTIA 36.2, POKEY 42.2, PIA 47.9-49.2 and
-    # 50.6-53.5. So within 10-45 s: every OS line of the first round (each
+    # (a round: 45.4 s on a 400/800, 51.6 s on an XL/XE, measured 2026-11-27
+    # with the words at 15.7 kHz in whole pages of 33 ms; with v0.15's
+    # pages of 65 ms the words were up to 0.4 s a round longer: 45.8 and
+    # 52.0 s, the times in the comments below, whose windows hold both).
+    # The first round's lines, a 400/800's: OD8 7.6-9.1 s and, the hold,
+    # 9.9-12.9; OE0 13.1 and 15.5-18.5; OF0 18.6 and 21.0-24.0; ANTIC 24.0
+    # and 26.6-29.6; GTIA 29.7 and 32.7-35.7; POKEY 35.7 and 38.3-41.3; PIA
+    # 41.3-42.8 and 44.0-47.0; the tune's long beep at 49.0, OD8 again at
+    # 53.0. An XL/XE's: XC0 7.7 and 10.2-13.2, XD8 13.4, XE0 19.1, XF0 24.8
+    # and 27.2-30.2, ANTIC 30.2, GTIA 35.8, POKEY 41.8, PIA 47.4-48.9 and
+    # 50.1-53.1. So within 10-45 s: every OS line of the first round (each
     # turn's hold comes after 10 s) and a 400/800's chips; an XL/XE's PIA
     # comes after (ridx-chips).
     # The chips' turns in registers only: the PIA check gives DDRA and
@@ -418,11 +479,14 @@ CHECKS = {
     # each turn's line spoken after it (romid/rspeak.asm: its region's
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
-    # bank writes it) through the turns, not only in v0.15's fault phrase
-    # (14-47 s, the first round from OE0's words to the PIA's: 7341 writes
-    # measured, the count nine tenths of that; 9283799, with the fault
-    # phrase alone, 3094 there).
-    # START during a word (43.5 s: the PIA's, the last turn's, 43.1-43.8)
+    # bank writes it; the simulator logs a write that changes the register)
+    # through the turns, not only in v0.15's fault phrase (14-47 s, the
+    # first round from OE0's words to the PIA's: 10811 writes measured at
+    # 15.7 kHz, the count nine tenths of that; at 7.85 kHz, 9288e21, 7341;
+    # 9283799, with the fault phrase alone, 3094 there). And no click
+    # (quiet(): 9288e21's player stepped from off to the middle and back
+    # at every word).
+    # START during a word (43.5 s: the PIA's, the last turn's, 42.8-44.0)
     # starts the turns again from the first (OD8 at once, 43.7-45.1 s, not
     # after the tune: 53.4 s; then the round goes on: OE0 at 49.3) and never
     # goes on; without it, no OD8 line then (rid-keyword-0; before the hold
@@ -430,10 +494,11 @@ CHECKS = {
     # Which words a line is spoken with, in order: said() on the rid-*,
     # rid8-* and ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
-                  [('ev', 14, 47, 0xD201, 0x18, 'min', 6600)]),
+                  [('ev', 14, 47, 0xD201, 0x18, 'min', 9700), quiet(2, 47)]),
     'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:43.5'],
                     [(43.5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                     (49.4, 50.5, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:')]),
+                     (49.4, 50.5, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:'),
+                     quiet(2, 50)]),
     'rid-keyword-0': ('diag-cart-8mbit.car', ['--ram', '0'],
                       [(43.5, 45, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS'))]),
     # a key, fire or START held from 9 s (OD8's line ends at 9.04 s): every
@@ -443,9 +508,11 @@ CHECKS = {
     # GTIA 26.1-30.5, POKEY 30.7-35.1, PIA 35.2-39.6), so the turns go on:
     # each line still up in its last second and a half (HELD: where, before
     # the hold, with every line 1.5 s, another line or the tune was), the
-    # second round's first line (43.9-48.3 s), and no word but the fault
-    # phrase's first, cut at once (one AUDC1 = $18 write by 48.5 s; held,
-    # fc01e2d's ROM phase stayed on OD8)
+    # second round's first line (43.9-48.3 s), and no word: the second
+    # round's fault phrase is cut at its first samples, still at level 0
+    # (nolevel(): no volume-only level above EDGE from 9.1 to 48.5 s;
+    # 9288e21's player wrote the middle, $18, once there; held, fc01e2d's
+    # ROM phase stayed on OD8)
     'rid-held-key': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:9:999'], HELD),
     'rid-held-fire': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'FIRE:9:999'], HELD),
     'rid-held-start': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:9:999'], HELD),
@@ -735,11 +802,11 @@ CHECKS = {
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only
     # mode; the middle level, AUDC1 = $18, comes back again and again while
-    # one plays. After the first round of beeps (~8 s).
+    # one plays. After the first round of beeps (~8 s). And no click (quiet()).
     'speak-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
-                   [('ev', 7, 14, 0xD201, 0x18, 'min', 200)]),
+                   [('ev', 7, 14, 0xD201, 0x18, 'min', 200), quiet(2, 14)]),
     'speak-pass': ('diag-cart-8mbit.car', [],
-                   [('ev', 2, 6, 0xD201, 0x18, 'min', 100), (40, FOUND48)]),
+                   [('ev', 2, 6, 0xD201, 0x18, 'min', 100), (40, FOUND48), quiet(1, 6)]),
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too, the ROM phase's included: 86 banks
@@ -829,16 +896,169 @@ CHECKS = {
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
 
 
+PAGE = 512              # a word's samples to a page (two to a byte)
+RAMP = 78               # its ramps: 5 ms of samples (tools/mkwords.py)
+STEP = 11               # the largest step between two samples in any word (measured)
+LINE = 100              # cycles between two samples at most (a scan line has 105
+                        # for the CPU with the screen off)
+NODE = 0x5A             # (a node for the runs: the bank must hand it back)
+SKSTAT, CONSOL, TRIG0, PBCTL, WSYNC = 0xD20F, 0xD01F, 0xD010, 0xD303, 0xD40A
+
+
+def levels(name):
+    """Word name's samples (src/deadtest/words/<name>.bin): its levels, 0-15."""
+    d = (WORDDIR / f'{name}.bin').read_bytes()
+    return [x for b in d for x in (b >> 4, b & 15)]
+
+
+class WordRun:
+    """The word banks as py65 runs them (the build's banks, build/dead<N>.bin):
+    a word from its bank's $A003 with A its entry, Y a node, as XBANK enters
+    it, to the bank switch that leaves the word banks. Reads: the cartridge,
+    and SKSTAT, CONSOL, TRIG0 (a key from the keyat-th sample on, if
+    given) and PBCTL; writes: WSYNC, AUDC1, DMACTL, AUDCTL, PBCTL; any other
+    is a miss. The bank switch itself ($BFF0: XBANK) is done here, as the
+    cartridge does it: bank X, then $A003."""
+
+    def __init__(self, syms):
+        self.syms = syms
+        self.wbanks = range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN'])
+        self.img = {b: (BUILD / f'dead{b}.bin').read_bytes() for b in self.wbanks}
+
+    def __getitem__(self, a):
+        if 0xA000 <= a < 0xC000:
+            d = self.img[self.bank]
+            return d[a - 0xA000] if a - 0xA000 < len(d) else 0xFF
+        if a in (SKSTAT, CONSOL, TRIG0):
+            self.keyreads += 1
+            key = self.keyat is not None and len(self.out) > self.keyat
+            return {SKSTAT: 0xFB if key else 0xFF, CONSOL: 6 if key else 7,
+                    TRIG0: 0 if key else 1}[a]
+        if a == PBCTL:
+            return self.pbctl
+        self.miss.add(f'a read of ${a:04X}')
+        return 0xFF
+
+    def __setitem__(self, a, v):
+        if a == WSYNC:
+            self.lines.append(self.mpu.processorCycles)
+        elif a == AUDC1:
+            self.out.append((len(self.lines), v))
+        elif a == PBCTL:
+            self.pbctl = v
+        elif a not in (0xD400, 0xD208):
+            self.miss.add(f'a write of ${a:04X}')
+
+    def run(self, bank, entry, keyat=None):
+        """(its misses, the AUDC1 writes [(the WSYNC writes before it, the
+        value)], the most cycles between two WSYNC writes, PBCTL at the
+        end ($3C at the start), the banks it went through)."""
+        from py65.devices.mpu6502 import MPU
+        self.bank, self.keyat, self.out, self.lines, self.miss = bank, keyat, [], [], set()
+        self.pbctl, self.keyreads, banks = 0x3C, 0, [bank]
+        m = self.mpu = MPU(memory=self, pc=0xA003)
+        m.a, m.x, m.y, m.sp = entry, bank, NODE, 0xFF
+        for _ in range(4_000_000):
+            if m.pc == XBANK:               # sta $D500,x / jmp $A003
+                if m.x not in self.wbanks:
+                    break
+                self.bank = m.x
+                banks.append(m.x)
+                m.pc = 0xA003
+                m.processorCycles += 8
+                continue
+            m.step()
+        else:
+            self.miss.add('never left the word banks')
+        if m.sp != 0xFF:
+            self.miss.add(f'S ${m.sp:02X}')
+        if m.x != SHOWBK:
+            self.miss.add(f'left for bank {m.x}, not the show bank')
+        gap = max((b - a for a, b in zip(self.lines, self.lines[1:])), default=0)
+        return sorted(self.miss), self.out, gap, self.pbctl, banks
+
+
 def words():
-    """Every word (src/deadtest/words/*.bin): whole pages, starting and
-    ending at the middle level (8: silence), so it starts and stops quietly."""
-    bad = []
-    for f in sorted(WORDDIR.glob('*.bin')):
-        d = f.read_bytes()
-        if len(d) % 256 or d[0] >> 4 != 8 or d[-1] & 15 != 8:
-            bad.append(f.name)
-    print(f'words: {len(list(WORDDIR.glob("*.bin")))}: {"PASS" if not bad else "FAIL " + ", ".join(bad)}')
-    return len(bad)
+    """--words: the words and the word banks.
+    Every word's file (src/deadtest/words/*.bin: the levels 0-15, two to a
+    byte): whole pages; its first and last level 0, a voice that is off;
+    the 5 ms after its first and before its last level 0 (its ramps) step
+    by 1 at most, and no two samples anywhere by more than STEP (the most
+    the words have: the speech's own).
+    Every word played from the build's banks (WordRun: the bank and entry
+    that build/ridbanks.asm gives it), with no key: AUDC1 first written
+    $10 (level 0), then exactly its file's levels and no other word's, one
+    WSYNC write before each (a sample a scan line), LINE cycles at most
+    between two (so none is late, where a word goes on in the next bank
+    too); nothing written at the end (the level stays 0), the node handed
+    back in Y to the show bank, PBCTL untouched. And with a key down from a
+    loud sample on (its first of level 12 or more, or its loudest): the
+    level comes down a step at a time to 0, PBCTL bit 1 says a key
+    stopped it, and Y = 1 goes back."""
+    bad, files = [], sorted(WORDDIR.glob('*.bin'))
+    lev = {f.stem: levels(f.stem) for f in files}
+    most = 0
+    for name, q in lev.items():
+        steps = [abs(b - a) for a, b in zip(q, q[1:])]
+        end = max(i for i, x in enumerate(q) if x) + 1
+        most = max(most, max(steps))
+        why = ('not whole pages' if len(q) % PAGE else
+               f'starts at level {q[0]}' if q[0] else f'ends at level {q[-1]}' if q[-1] else
+               'a ramp steps by more than 1' if max(steps[:RAMP] + steps[end - RAMP:end]) > 1 else
+               f'a step of {max(steps)}' if max(steps) > STEP else None)
+        if why:
+            bad.append(f'{name}.bin: {why}')
+    print(f'words: {len(files)} files, the largest step {most}: {"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    n = len(bad)
+    syms = ridsyms()
+    if 'RIDWI_' + files[0].stem not in syms:
+        print("word banks: FAIL\n  build/ridbanks.asm has no RIDWI_<name>: not this build's")
+        return n + 1
+    run, bad, cut, gaps, through = WordRun(syms), [], 0, 0, set()
+    for name, q in lev.items():
+        bank, entry = syms[f'RIDW_{name}'], syms[f'RIDWI_{name}']
+        miss, out, gap, pbctl, banks = run.run(bank, entry)
+        gaps = max(gaps, gap)
+        through.update(banks)
+        got = [v & 15 for _, v in out[1:]]
+        why = (miss[0] if miss else
+               f'AUDC1 first ${out[0][1]:02X}, not $10' if not out or out[0][1] != 0x10 else
+               'a write not volume-only' if any(v & 0xF0 != 0x10 for _, v in out) else
+               f'{len(got)} samples, the file has {len(q)}' if len(got) != len(q) else
+               "not its file's samples (sample "
+               f'{next(i for i, (a, b) in enumerate(zip(got, q)) if a != b)})' if got != q else
+               'not a WSYNC write before each sample'
+               if [k for k, _ in out[1:]] != list(range(1, len(q) + 1)) else
+               f'{gap} cycles between two samples' if gap > LINE else
+               f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
+               f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else
+               'no key read' if run.keyreads < len(q) // 2 * 3 else None)
+        if why:
+            bad.append(f'{name} (bank {bank}, entry {entry}): {why}')
+            continue
+        at = next((i for i, x in enumerate(q) if x >= 12), q.index(max(q))) | 1
+        miss, out, gap, pbctl, _ = run.run(bank, entry, at)
+        tail = out[at + 2:]                 # (the key is seen after the byte's two samples)
+        was = q[at]
+        why = (miss[0] if miss else
+               'played on with a key down' if [v & 15 for _, v in tail] != list(range(was - 1, -1, -1))
+               or [v & 15 for _, v in out[1:at + 2]] != q[:at + 1] else
+               'the way down: not volume-only' if any(v & 0xF0 != 0x10 for _, v in tail) else
+               f'Y ${run.mpu.y:02X}, not 1' if run.mpu.y != 1 else
+               f'PBCTL ${pbctl:02X}, not $3E' if pbctl != 0x3E else None)
+        cut += 1
+        if why:
+            bad.append(f'{name} (bank {bank}, entry {entry}), a key at sample {at}: {why}')
+    if through != set(run.wbanks):
+        bad.append(f'banks {sorted(set(run.wbanks) - through)}: no word')
+    print(f"word banks {run.wbanks[0]}-{run.wbanks[-1]}: {len(lev)} words played, each its own "
+          f"file's samples, {gaps} cycles at most between two; {cut} cut by a key: "
+          f"{'PASS' if not bad else 'FAIL'}")
+    for m in bad[:20]:
+        print(' ', m)
+    return n + len(bad)
 
 TAIL_RUN = bytes.fromhex('A2009D00D54C00A0')     # $BFE0: bank 0's cold start
 TAIL_DIAG = bytes.fromhex('8D05D54C00A0')        # $BFE8: sta $D505, jmp $A000
@@ -917,7 +1137,6 @@ def static():
 
 
 XBANK = 0xBFF0                    # the tail's bank switch (main.asm)
-WDATA = 0xA800                    # a word bank's word (speak.asm): its code below
 SHOWBK = 6                        # the show bank (DEADBK + 1): its rid_go
 # logic.asm's RMC0 (the machine test's look at $C000-$CFFF): its write
 # test at $C000 (RAM there: a 400/800), the
@@ -947,7 +1166,7 @@ def static_rid(table):
     the byte back); the chips at $D000-$D7FF may be written. Its jumps stay
     in the bank's code: up to the font ($A000-$BBFF), in a read bank or the
     speech bank (RIDRB on: no font) up to $BEFF, in a word bank up to its
-    word ($A000-$A7FF). (The OS ROM at $C000-$FFFF may be read: the ROM
+    words (its label WDATA: the samples follow the code). (The OS ROM at $C000-$FFFF may be read: the ROM
     phase reads the ROM.)
     The ROM phase runs only with no RAM anywhere: DDRA, DDRB and S are
     nonzero, so a BNE or BEQ right after LDA DDRA, LDA DDRB or TSX, TXA goes
@@ -963,8 +1182,10 @@ def static_rid(table):
     walks = [(SHOWBK, [lab['RID_GO'], lab['SPK_N']], 0xBC00, {lab['SP_V']})]
     walks += [(bank, [0xA000, 0xA003], 0xBF00 if bank >= rb else 0xBC00, set())
               for bank in range(first, first + count)]
-    walks += [(bank, [0xA000, 0xA003], WDATA, set())
-              for bank in range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN'])]
+    for bank in range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN']):
+        wdata = next(int(p[1], 16) for ln in open(BUILD / f'dead{bank}.lab', encoding='latin-1')
+                     for p in [ln.split()] if len(p) == 3 and p[2].upper() == 'WDATA')
+        walks.append((bank, [0xA000, 0xA003], wdata, set()))
     n, bad = 0, []
     for bank, entries, top, stops in walks:
         code = (BUILD / f'dead{bank}.bin').read_bytes()

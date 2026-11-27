@@ -483,17 +483,90 @@ def rid_texts(turn=None):
     return '\n'.join(out) + '\n'
 
 
+# A word bank's bytes (src/deadtest/wordbank.asm, speak.asm's macros): its
+# three entries, sp_key and sp_back, and the entries' last jump; an entry
+# (WENTRY); a word's start (WSTART); a page, its loop and its 256 bytes
+# (WPAGE); a part's end (WNEXT, the longer of the two). word_layout packs by
+# these; the bank's own check (wordbank.asm) and mkcar.py's stop a bank that
+# came out longer.
+W_FIXED, W_ENTRY, W_START, W_PAGE, W_END = 7 + 39 + 3, 7, 13, 60 + 256, 7
+WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
+
+
+def word_names():
+    """src/deadtest/words/words.txt's words, in its order."""
+    return [ln.split(':')[0].strip() for ln in (WORDDIR / 'words.txt').read_text().splitlines()
+            if ln.strip() and not ln.startswith('#')]
+
+
+def word_layout(first, top=None):
+    """The words (word_names; src/deadtest/words/<name>.bin, tools/mkwords.py:
+    whole pages) packed into the word banks, from bank first: one after
+    another in the list's order, whole pages, each bank filled (a word that
+    doesn't fit what is left of a bank goes on in the next, and in the one
+    after: a long word is more than a bank). top: a bank's bytes
+    (mkrread.CODEMAX). Returns the banks, each a list of parts in order, a
+    part (name, its first page, its pages, the bank it goes on in or None);
+    a part's entry is its place in the list (a word going on is its bank's
+    entry 0); and {name: (the bank its word starts in, its entry there)}."""
+    top = top or mkrread.CODEMAX
+    banks, wb, used = [[]], {}, W_FIXED
+    for name in word_names():
+        size = (WORDDIR / f'{name}.bin').stat().st_size
+        if size % 256 or not size:
+            sys.exit(f'word_layout: {name}.bin: {size} bytes, not whole pages (tools/mkwords.py)')
+        at, pages = 0, size // 256
+        while at < pages:
+            room = (top - used - W_ENTRY - (0 if at else W_START) - W_END) // W_PAGE
+            if room < 1:
+                if not banks[-1]:
+                    sys.exit(f'word_layout: no room for a page in a bank of {top} bytes')
+                banks.append([])
+                used = W_FIXED
+                continue
+            n = min(room, pages - at)
+            if not at:
+                wb[name] = (first + len(banks) - 1, len(banks[-1]))
+            more = at + n < pages
+            banks[-1].append((name, at, n, first + len(banks) if more else None))
+            used += W_ENTRY + (0 if at else W_START) + W_END + n * W_PAGE
+            at += n
+            if more:
+                banks.append([])
+                used = W_FIXED
+    return banks, wb
+
+
+def wbank_asm(n, parts):
+    """build/wbank.asm for word bank n (word_layout's parts): its entries
+    (speak.asm's macros), then from WDATA its pages."""
+    out = [f'; made by build.py (wbank_asm): word bank {n}; do not edit',
+           'wgo' + ''.join(f'\tWENTRY {i},we{i}\n' for i in range(len(parts)))
+           + '\tjmp sp_back\t\t; (no such entry)']
+    for i, (name, at, pages, more) in enumerate(parts):
+        out.append(f'; entry {i}: {name}' + (f', from its page {at}' if at else '')
+                   + (f'; it goes on in bank {more}' if more else ''))
+        out.append(f'we{i}' + ('' if at else '\tWSTART\n')
+                   + ''.join(f'\tWPAGE wd{i}+{p * 256}\n' for p in range(pages))
+                   + (f'\tWNEXT {more},0' if more else '\tWEND'))
+    out.append('WDATA')
+    out += [f"wd{i}\tins 'words/{name}.bin',+{at * 256},{pages * 256}"
+            for i, (name, at, pages, _) in enumerate(parts)]
+    return '\n'.join(out) + '\n'
+
+
 def speech_asm(wb):
-    """build/speech.asm: the spoken phrases as chains of nodes, a word each
-    (nword: the word's bank; nnext: the next node; node 1 ends a phrase),
-    and each phrase's first node: st_ram (bank b, bit d: (b-1)*8+d),
-    st_none (bank b, no RAM), ST_*. wb: word name -> its bank."""
+    """build/speech.asm: the spoken phrases as runs of nodes, a word each
+    (nword: the word's bank; nwidx: its entry there, word_layout; the next
+    node is the one after), ended by a node with no bank (nword 0); node 1
+    ends a phrase too (a key stopped the word); and each phrase's first
+    node: st_ram (bank b, bit d: (b-1)*8+d), st_none (bank b, no RAM),
+    ST_*. wb: word name -> its bank and entry."""
     nodes = []                         # node n = nodes[n - 2]
 
     def chain(words):
         start = len(nodes) + 2
-        for i, w in enumerate(words):
-            nodes.append((wb[w], start + i + 1 if i + 1 < len(words) else 1))
+        nodes.extend([wb[w] for w in words] + [(0, 0)])
         return start
     st_ram = [chain(['bank', f'd{b}', 'bit', f'd{d}', 'bad']) for b in (1, 2, 3) for d in range(8)]
     st_none = [chain(['bank', f'd{b}', 'no_ram']) for b in (1, 2, 3)]
@@ -512,7 +585,7 @@ def speech_asm(wb):
     out += [f'{k}\t= {v}' for k, v in eq.items()]
     out += rows('st_ram', st_ram) + rows('st_none', st_none)
     out += rows('nword', [0, 0] + [w for w, _ in nodes])
-    out += rows('nnext', [0, 0] + [n for _, n in nodes])
+    out += rows('nwidx', [0, 0] + [i for _, i in nodes])
     return '\n'.join(out) + '\n'
 
 
@@ -560,20 +633,22 @@ def rid_speech_asm(wb, tb):
     """The ROM phase's spoken phrases (romid/rspeak.asm plays them, a turn's
     display bank starts its own: romid/turn.asm). Turn T's line r: its first
     word (rid_first), then rid_phrase's, each of those a node: its word's
-    bank and the next node; and after the last word a node of line r's own:
-    T's display bank and $80 + r (the hold: the line on the screen again).
+    bank and its entry there (word_layout; the next node is the one after);
+    and after the last word a node of line r's own: T's display bank and
+    $80 + r (the hold: the line on the screen again).
     So no two lines share a node, and they don't all fit Y: the nodes are in
     pages (RIDPAGES at most; romid/common.asm's RIDPGSET says which is
     playing), nodes RIDN0-255 each, a turn's phrases all in one page, the
     turns filling a page in RIDTURNS' order before the next is begun. Below
     RIDN0, in every page alike: node RIDD0 + T, turn T is over (0: the show
     bank's phase 0; 1: a key stopped the word, speak.asm). Pages that
-    overflow stop the build. wb: word name -> its bank; tb: turn -> its
-    display bank. Returns build/rspeech.asm (the speech bank's RIDD0, RIDN0
-    and each page p's tables by node: rsw<p> the bank, rsn<p> the Y sent
-    with it) and {turn: its display bank's part (RIDW1, its first word's
-    bank; RIDPG, its page; rtsp, by r, the node after the first word;
-    RIDTD, its own end node)}."""
+    overflow stop the build. wb: word name -> its bank and entry; tb: turn
+    -> its display bank. Returns build/rspeech.asm (the speech bank's RIDD0,
+    RIDN0 and each page p's tables by node: rsw<p> the bank, rsn<p> a
+    word's entry, sent in A, or the hold's Y) and {turn: its display bank's
+    part (RIDW1 and RIDW1I, its first word's bank and entry; RIDPG, its
+    page; rtsp, by r, the node after the first word; RIDTD, its own end
+    node)}."""
     n0 = RIDD0 + len(RIDTURNS)
 
     def bank(word):
@@ -586,8 +661,8 @@ def rid_speech_asm(wb, tb):
                          for i in range(0, len(vals), 16)]
     pages, turns = [[]], {}
     for t in RIDTURNS:
-        mine = []                      # this turn's nodes: (bank, Y), Y a node
-        starts = []                    # of mine (its index) or ('hold', r)
+        mine = []                      # this turn's nodes: a word's (bank, entry),
+        starts = []                    # or the hold's (display bank, $80 + r)
         for r, (dt, text) in enumerate(rid_lines(t)):
             words = rid_phrase(t, text)
             if not words:
@@ -595,19 +670,18 @@ def rid_speech_asm(wb, tb):
             if r >= 0x80:
                 sys.exit(f'rid_speech_asm: {dt}: line {r}, the hold has 128 (Y = $80 + r)')
             starts.append(len(mine))
-            for w in words:
-                mine.append((bank(w), len(mine) + 1))
-            mine.append((tb[t], ('hold', r)))
+            mine += [bank(w) for w in words] + [(tb[t], 0x80 + r)]
         if n0 + len(pages[-1]) + len(mine) > 256:
             pages.append([])
         if n0 + len(mine) > 256:
             sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {256 - n0}")
         at = n0 + len(pages[-1])
-        pages[-1] += [(w, 0x80 + y[1] if isinstance(y, tuple) else at + y) for w, y in mine]
+        pages[-1] += mine
         first = rid_first(t)
         turns[t] = '\n'.join(
             [f"; made by build.py (rid_speech_asm): turn {t}'s phrases",
-             f'RIDW1\t= {bank(first)}\t\t; the first word, {first}: its bank',
+             f'RIDW1\t= {bank(first)[0]}\t\t; the first word, {first}: its bank',
+             f'RIDW1I\t= {bank(first)[1]}\t\t; and its entry there',
              f"RIDPG\t= {len(pages) - 1}\t\t; its phrases' node page",
              f"RIDTD\t= {RIDD0 + RIDTURNS.index(t)}\t\t; the turn's end node (after the hold)"]
             + rows('rtsp', [at + i for i in starts])) + '\n'
@@ -636,8 +710,10 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     (build/rread-<name>.asm, tools/mkrread.py), then the speech bank
     (RIDSPEECH, its phrases build/rspeech.asm), each of these two kinds
     within a dead bank (mkcar.py's CODEMAX). With speech (the 8 Mbit), the
-    word banks follow (src/deadtest/words/, a word a bank: RIDWB on, RIDWN
-    of them, RIDW_<name> each word's) and the show bank speaks (SPEECH,
+    word banks follow (src/deadtest/wordbank.asm, each with its
+    build/wbank.asm: src/deadtest/words/ packed by word_layout: RIDWB on,
+    RIDWN of them, RIDW_<name> the bank each word starts in and
+    RIDWI_<name> its entry there) and the show bank speaks (SPEECH,
     build/speech.asm); romid needs speech (its turns speak)."""
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkfont.py'),
                     str(ROOT / 'src' / 'deadtest' / 'font.txt'), str(BUILD / 'dtfont.bin')],
@@ -650,17 +726,16 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
         out = BUILD / 'deadstd'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=0, DEADBK=0, STANDALONE=1))
         return [Path(f'{out}.bin')]
-    words = ROOT / 'src' / 'deadtest' / 'words'
-    names = [ln.split(':')[0].strip() for ln in (words / 'words.txt').read_text().splitlines()
-             if ln.strip() and not ln.startswith('#')] if speech else []
     rbanks, syms = rid_layout(deadbk) if romid else ([], {})
-    wb = {name: deadbk + DEADN + len(rbanks) + i for i, name in enumerate(names)}
+    wordbk = deadbk + DEADN + len(rbanks)
+    wbanks, wb = word_layout(wordbk) if speech else ([], {})
     if romid:
         if not speech:
             sys.exit('build_dead: the ROM phase (romid) speaks: it needs speech')
         f['ROMID'] = 1
-        syms = dict(syms, RIDWB=deadbk + DEADN + len(rbanks), RIDWN=len(wb),
-                    **{f'RIDW_{name}': n for name, n in wb.items()})
+        syms = dict(syms, RIDWB=wordbk, RIDWN=len(wbanks),
+                    **{f'RIDW_{name}': n for name, (n, _) in wb.items()},
+                    **{f'RIDWI_{name}': i for name, (_, i) in wb.items()})
         (BUILD / 'ridbanks.asm').write_text(
             "; made by build.py (rid_layout): the ROM phase's turns and banks; do not edit\n"
             + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))
@@ -695,14 +770,27 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
                 sys.exit(f'ROM phase bank {t} (bank {n}): {size} bytes, a dead bank holds '
                          f'{mkrread.CODEMAX}')
         outs.append(Path(f'{out}.bin'))
-    for name, n in wb.items():         # the word banks
-        data = (words / f'{name}.bin').read_bytes()
-        (BUILD / 'word.bin').write_bytes(data)
+    for n, parts in enumerate(wbanks, wordbk):     # the word banks
+        (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
         out = BUILD / f'dead{n}'
-        mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
-                                                 WORDPG=len(data) // 256))
+        mads('deadtest', 'wordbank.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
         outs.append(Path(f'{out}.bin'))
+    if wbanks:
+        size = [Path(f'{BUILD}/dead{n}.bin').stat().st_size
+                for n in range(wordbk, wordbk + len(wbanks))]
+        pages = sum(p for parts in wbanks for _, _, p, _ in parts)
+        print(f'the words: {len(wb)} words, {pages} pages, in {len(wbanks)} banks '
+              f'({wordbk}-{wordbk + len(wbanks) - 1}; {sum(len(b) for b in wbanks) - len(wb)} '
+              f'bank changes inside words), {sum(size)} bytes of {len(size) * mkrread.CODEMAX}; '
+              f'after them {mkcar_banks() - wordbk - len(wbanks)} banks free')
     return outs
+
+
+def mkcar_banks():
+    """The 8 Mbit cartridge's banks (mkcar.py's NBANKS8M)."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import mkcar
+    return mkcar.NBANKS8M
 
 
 def build_deadstd(fast):

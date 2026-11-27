@@ -164,6 +164,8 @@ class Atari:
         self.car = None          # .car: an AtariMax 128K (16 x 8K at $A000) or 1 MB (128)
         self.carbank, self.caron = 0, False
         self.carlog = []         # (line, 'bank n' / 'off')
+        self.carwr = []          # (line, bank, the byte written): a bank switched in
+                                 # by a write (XBANK's sta $D500,x: the byte is A)
         self.ddrb = 0xFF if xl else 0x00   # PIA port B direction, as the OS sets it
         self.ddra = 0x00                   # PIA port A direction (the dead test's storage)
         self.dlw = []            # (line, register, value): DLISTL/DLISTH writes, the
@@ -198,7 +200,7 @@ class Atari:
         self.mute34 = []         # (line, AUDC, value): voice 3 or 4 turned on while
                                  # SKCTL bit 4 (async receive) holds it silent
 
-    def _carsel(self, a):
+    def _carsel(self, a, v=None):
         """AtariMax 128K: an access to $D500-$D50F selects bank n, $D510-$D51F
         switches the cartridge off. 1 MB (the 8 Mbit MaxFlash): $D500-$D57F
         bank n, $D580-$D5FF off."""
@@ -209,6 +211,8 @@ class Atari:
             on, bank = (not a & 0x80, a & 0x7F) if big else (not a & 0x10, a & 0x0F)
             if (on, bank) != (self.caron, self.carbank):
                 self.carlog.append((self.line, f'bank {bank}' if on else 'off'))
+                if on and v is not None:
+                    self.carwr.append((self.line, bank, v))
             self.caron = on
             if on:
                 self.carbank = bank
@@ -464,7 +468,7 @@ class Atari:
             if a in (0xD205, 0xD207) and v & 0x0F and self.skctl & 0x10:
                 self.mute34.append((self.line, a, v))
             if 0xD500 <= a < 0xD600:
-                self._carsel(a)
+                self._carsel(a, v)
             if a == 0xD301 and not self.regs.get(0xD303, 0x3C) & 4:
                 self.ddrb = v
                 return
@@ -1494,6 +1498,10 @@ def main():
         print(dead[0] if dead else dead_line())
     if car is not None:                  # the image the menu copied to $0800
         print('cartridge:', ', '.join(f'{ln / LINES_PER_MS / 1000:.2f} s {w}' for ln, w in hw.carlog))
+        # (each bank a write switched in, and the byte written: XBANK's A, a
+        # word bank's word: deadtest.py's said)
+        print('cartridge A:', ', '.join(f'{ln / LINES_PER_MS / 1000:.2f} s bank {b} A={v}'
+                                        for ln, b, v in hw.carwr))
         img = bytes(hw.ram[0x801] * 128)
         load = 0x0800
     bss = load + len(img)

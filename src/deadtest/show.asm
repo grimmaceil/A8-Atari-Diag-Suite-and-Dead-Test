@@ -378,10 +378,12 @@ sd_f	tya
 	jmp skind
 
 	.ifdef SPEECH
-; The spoken results (8 Mbit): a phrase is a chain of nodes (build.py's
-; build/speech.asm: nword = the word's bank, nnext = the next node; node 1
-; ends it). spk_n plays node Y's word: to its bank with Y = the next node,
-; which the word bank hands back (main.asm's phase). A fault's phrase is
+; The spoken results (8 Mbit): a phrase is a run of nodes (build.py's
+; build/speech.asm: nword = the word's bank, nwidx = its entry there; the
+; next node is the one after; a node with no bank, nword 0, ends it, and
+; so does node 1: a key stopped the word). spk_n plays node Y's word: to
+; its bank with A = its entry and Y = the next node, which the word bank
+; (wordbank.asm) hands back (main.asm's phase). A fault's phrase is
 ; picked once (spkf), from the results; the START-released bit waits in
 ; PACTL bit 1 meanwhile (the words take Y).
 
@@ -504,10 +506,10 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	.endif			; romid/common.asm, never left in the PIA)
 	cpy #1
 	beq spdone
-	lda nword,y
-	tax
-	lda nnext,y
-	tay
+	ldx nword,y		; the word's bank (0: the phrase is over)
+	beq spdone
+	lda nwidx,y		; its entry there (XBANK keeps A)
+	iny			; the next node
 	jmp XBANK
 
 ; spdone: the screen back; a pass goes on to the suite; a fault, with no

@@ -5,10 +5,12 @@
 ; show bank, whose spk_n sends it on to here in the ROM phase (PACTL bit 1
 ; set, no RAM anywhere). Node Y (build.py's rid_speech_asm: build/
 ; rspeech.asm):
-;   RIDN0 on          the page's (below): to bank rsw with Y = rsn. A word:
-;                     its bank, and the next node. A line's last node
-;                     (turn T, line r): T's display bank, and $80 + r: the
-;                     hold (turn.asm's rid_hd), the line on the screen again
+;   RIDN0 on          the page's (below): to bank rsw. A word (rsw a word
+;                     bank, RIDWB on): its bank, with A = rsn, its entry
+;                     there (wordbank.asm), and Y the next node, the one
+;                     after. A line's last node (turn T, line r): T's
+;                     display bank, with Y = rsn = $80 + r: the hold
+;                     (turn.asm's rid_hd), the line on the screen again
 ;   RIDD0 + T         turn T is over (its hold's end, from its display
 ;                     bank): on to the next turn's first bank with Y = 0
 ;                     (rid_nx), after the last RIDEND (the tune again)
@@ -34,12 +36,15 @@ XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 	icl '../../build/ridbanks.asm'
 	icl 'romid/common.asm'
 
-; RVPAGE p: node Y of page p: to its bank (a word's, or the line's display
-; bank for its hold), Y its rsn.
+; RVPAGE p: node Y of page p: to its bank: a word's (the last banks),
+; A its entry and Y the next node; or the line's display bank for its
+; hold, Y its rsn.
 .macro RVPAGE
 	ldx rsw:1,y
 	beq rv_e		; (no such node)
 	lda rsn:1,y
+	cpx #RIDWB
+	bcs rv_w
 	tay
 	jmp XBANK
 .endm
@@ -65,6 +70,8 @@ rv_23	lda PACTL
 	beq rv_3
 	RVPAGE 2
 rv_3	RVPAGE 3
+rv_w	iny			; a word: the node after it
+	jmp XBANK
 rv_end	cpy #1
 	bne rv_t
 	lda PBCTL		; a key stopped the word: the flag cleared (bit 0,

@@ -96,8 +96,9 @@
 ; starts the turns again from the first (RIDGO); one held already when the
 ; phrase would start skips it (rd_h: straight to the hold, no words), so a
 ; stuck key can't hold the turns back. The word banks (RIDWB on, RIDWN of
-; them) play a word each with no RAM (speak.asm), and hand Y back to the
-; show bank, whose spk_n sends it to the speech bank in the ROM phase.
+; them: wordbank.asm) play the words with no RAM (speak.asm: a word is
+; its bank and its entry there, sent in A), and hand Y back to the show
+; bank, whose spk_n sends it to the speech bank in the ROM phase.
 ;
 ; A word leaves only Y (the word player uses A and X), and a phrase must
 ; end knowing its turn and its line, so no two lines share a node: more

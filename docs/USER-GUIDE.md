@@ -292,7 +292,7 @@ border's flashes). Neither ever goes on. On the 8 Mbit cartridge a key
 (a keyboard key, START or fire) also stops the spoken fault at once: with
 the RAM good a new press then goes on, with it bad the round carries on
 as if the words had ended. A key held down stops each word as it starts,
-so all you hear is a click.
+so you hear nothing of it.
 
 #### With no RAM at all
 
@@ -376,7 +376,7 @@ can't run without RAM.
 - One **already held down** when a line would be spoken leaves that line
   unspoken, and the lines go on: a stuck key can't hold them up. They
   still show, one by one, each for the same 4.5 s, and the tune still
-  plays between rounds; the spoken fault is just a click.
+  plays between rounds; the spoken fault is not heard.
 - **SELECT** or down, while a line is on the screen (before its words or
   after them) or the tune plays, starts the round again from the tune.
   **OPTION** or up turns the screen off while held.

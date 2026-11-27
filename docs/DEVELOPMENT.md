@@ -278,8 +278,8 @@ tail):
 | 10-20 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
 | 21-86 | its read banks (`tools/mkrread.py`, `RIDB_<name>`; the last five, 82-86, the machine test's, `RIDB_MCH_<i>`) |
 | 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
-| 88-119 | the 32 words (`speak.asm`, `words/`), one a bank (`RIDW_<name>`) |
-| 120-127 | free (8) |
+| 88-113 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 32 words packed one after another, 609 pages in 26 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
+| 114-127 | free (14) |
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -333,13 +333,49 @@ with `RAMOK`, else `DT_KEYS_NORAM`. The standalone has no hand-over.
 
 **The words** (`tools/mkwords.py`, espeak-ng 1.52.0, the settings in
 `words/words.txt`; a `<name>.wav` there replaces a word) are 4-bit levels
-at 7.85 kHz, two to a byte; each word bank's player (`speak.asm`) runs
-with no RAM and the screen off, and stops on a keyboard key, START or
-fire (SKSTAT bit 2, CONSOL bit 0, TRIG0: `ANYKEY`'s inputs), setting PBCTL
-bit 1 and ending the phrase (Y = 1). A phrase is a chain of nodes
-(`build.py`'s `speech_asm`): Y holds the node from bank to bank. 32 words:
-v0.15's 22 and the ROM phase's 10 (the letters C-F, "not atari",
+at 15.7 kHz (a sample a scan line; low-passed at 0.45 x that), two to a
+byte, in whole pages of 256 bytes (512 samples, 33 ms). `mkwords.py` also
+writes `build/words-preview.wav`: every word as the Atari plays it. 32
+words: v0.15's 22 and the ROM phase's 10 (the letters C-F, "not atari",
 "unknown", "unstable", "swapped", "wrong set", "not checked").
+
+- **No clicks.** Every word's own samples start and end at level 0, the
+  level of a voice that is off, with a 5 ms ramp to and from the middle
+  (8), as the "hello" does. The player sets AUDC1 to $10 (volume-only,
+  level 0) before a word and leaves it there after: it never steps the
+  level itself. A key that stops a word brings the level down a step
+  every 10 scan lines from where it was (`sp_key`).
+- **The player** (`speak.asm`, in every word bank) runs with no RAM and
+  the screen off: without a pointer every page has its own loop (`WPAGE`,
+  60 bytes: X the index, a WSYNC before each sample, the keys after each
+  byte), so a page costs 316 bytes and a bank holds 24. It stops on a
+  keyboard key, START or fire (SKSTAT bit 2, CONSOL bit 0, TRIG0:
+  `ANYKEY`'s inputs), setting PBCTL bit 1 and ending the phrase (Y = 1).
+- **The packing** (`build.py`'s `word_layout`, which writes each bank's
+  `build/wbank.asm`): the words one after another in `words.txt`'s order,
+  every bank filled; a word that doesn't fit what is left of a bank goes
+  on in the next (a long word is more than a bank anyway: "zero page" is
+  30 pages). A bank's entries are numbered: a word's start (`WSTART`,
+  then its pages) or, entry 0, a word going on from the bank before. The
+  bank change inside a word is an ordinary XBANK to the next bank's $A003
+  (`WNEXT`), and the next sample still comes on the next scan line: 78
+  cycles from one WSYNC to the next at most, of a line's 105
+  (`deadtest.py --words` counts them).
+- **A node reaches its word** as a bank and an entry: XBANK
+  (`sta $D500,x` / `jmp $A003`) keeps A, so the sender loads X = the
+  bank, A = the entry, Y = the next node, and the word bank's `wgo`
+  compares A down its entries. A phrase is a run of nodes (`build.py`'s
+  `speech_asm`: `nword` the bank, `nwidx` the entry; the next node is the
+  one after; a node with no bank ends the phrase): Y holds the node from
+  bank to bank, and the word bank hands it back untouched.
+- **The format's budget** (measured 2026-11-27, 40 banks to be had: the
+  32 a word a bank used and the 8 free). This format (Mike's option 2):
+  155,904 bytes of samples, 26 banks. One byte a sample on two voices
+  (31 levels, as the "hello": his option 3) is twice that, 304,000 to
+  312,000 bytes (by how the pages are padded): 38.3 to 39.3 banks of
+  nothing but samples, and 48 to 50 with a 55-byte loop for each page
+  (25 pages to a bank). It didn't fit; it will when the tree build frees
+  its read banks.
 
 #### The ROM phase (8 Mbit, no RAM)
 
@@ -469,12 +505,13 @@ simulator (24.7 and 27.9 s before the hold).
   stuck key can't hold the turns on one turn.
 - **The speech bank** (`romid/rspeak.asm`, `RIDSP`; the phrases are
   `build.py`'s `rid_speech_asm`, `build/rspeech.asm`). `rd_n` starts the
-  phrase itself: its first word (`ldx #RIDW1`, the region's letter or the
-  chip's name) with Y = `rtsp[r]`, the node after it. A word bank hands Y
-  back to the show bank, whose `spk_n` sends it on to the speech bank.
-  There node Y from `RIDN0` (13) goes to bank `rsw[Y]` with Y = `rsn[Y]`:
-  a word (its bank, the next node), or a line's last node: its turn's
-  display bank and $80 + r, the hold. `RIDD0` + T (2 + T) ends turn T
+  phrase itself: its first word (bank `RIDW1`, entry `RIDW1I`: the
+  region's letter or the chip's name) with Y = `rtsp[r]`, the node after
+  it. A word bank hands Y back to the show bank, whose `spk_n` sends it on
+  to the speech bank. There node Y from `RIDN0` (13) goes to bank
+  `rsw[Y]`: a word (a word bank, `RIDWB` on: A = `rsn[Y]`, its entry
+  there, and Y the node after), or a line's last node: its turn's
+  display bank with Y = `rsn[Y]` = $80 + r, the hold. `RIDD0` + T (2 + T) ends turn T
   (from its hold): the next turn's first bank, Y = 0 (`rid_nx`), or
   `RIDEND` after the last; node 1, a key that stopped the word: PBCTL
   bit 1 cleared and `RIDGO`, the turns from the first. A phrase is the
@@ -938,7 +975,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `speak.asm`, `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -1127,18 +1164,29 @@ then right, on `build/scratch/tr-e0c0.rom`, which `deadtest.py` makes).
 The windows are the measured times of each line (the comment above the
 `rid-*` checks lists a round's), so a change to the round's timing shows
 as failures: measure again, and move them. `said(text, words)` checks which words a line is spoken
-with, in order: the word banks the simulator's cartridge log enters after
-the line shows (their numbers from `build/ridbanks.asm`); every result's
-word and every first word is checked somewhere. The other modes:
+with, in order: the words started after the line shows, each a switch to
+its bank with A its entry (the simulator's `cartridge A:` line; the
+numbers from `build/ridbanks.asm`); every result's
+word and every first word is checked somewhere. `quiet(t0, t1)` checks
+that nothing clicks: every run of volume-only AUDC1 writes starts and
+ends at level 0, also where a key cuts a word (`rid-speak`,
+`rid-keyword`, `speak-*`); `nolevel` that no word is heard at all (the
+`rid-held-*` checks). The other modes:
 
 - `--static`: stage B's code, and everything the ROM phase can reach
   (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
   may be but the machine test's own (`RMC0`'s write test at $C000).
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
-  banks a run from bank 5 (5-119), and the `.car` type 75 with the `.bin`'s
+  banks a run from bank 5 (5-113), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
-- `--words`: every word whole pages, starting and ending at silence.
+- `--words`: every word's file whole pages, its first and last level 0,
+  its ramps stepping by 1; and every word played from the build's banks
+  (py65, from its bank's $A003 with its entry in A, through the bank
+  changes inside it): AUDC1 first $10, then exactly its own file's
+  samples, a WSYNC before each, 100 cycles at most between two, the node
+  handed back in Y; and cut by a key: the level down a step at a time,
+  PBCTL bit 1, Y = 1.
 - `--all-roms [all-<CRC32> ...]`: the ROM phase over every 10K and 16K
   OS ROM in `_sysroms`, listed or not (long, so not in the default
   run): a listed ROM's lines, any other file `UNKNOWN` (each
@@ -1161,7 +1209,8 @@ nothing); and in carttest's and deadtest's checks, `@<CRC32>` names a
 ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), takes a jump to the
 OS's reset entry as a cold start, draws display lists the CPU rewrites
 mid-frame (text and pictures) and fonts in the cartridge, approximates
-GTIA's collisions, and logs each bank switch (`cartridge:`).
+GTIA's collisions, and logs each bank switch (`cartridge:`; `cartridge A:`
+the banks switched in by a write, with the byte written: XBANK's A).
 
 **The 400/800's ROM board** (the service manual's Fig 4-10; not with
 `--xl` or `--xe`, which keep their one 16K chip). Every socket gets

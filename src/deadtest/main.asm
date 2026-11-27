@@ -165,9 +165,6 @@ phase
 	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 	.endif
 	.endif
-	.ifdef WORDPG
-	jmp play		; a word bank: its word
-	.endif
 	.if DTBANK>=DEADBK+2 .and DTBANK<=DEADBK+4
 	cpy #1
 	bne *+5
@@ -202,9 +199,6 @@ handover lda #0
 	.endif
 	.endif
 
-	.ifdef WORDPG
-	icl 'speak.asm'
-	.endif
 	.if *>FONTAT
 	.error "the dead test's code runs into its font"
 	.endif

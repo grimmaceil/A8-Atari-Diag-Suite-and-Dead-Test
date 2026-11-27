@@ -416,7 +416,7 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   nothing goes on); **an input already held when a turn would speak skips
   that turn's phrase**, so a stuck key, fire button or START can't hold
   the turns on one turn. With one held, the turns run silent (the fault's
-  phrase before them is a click), each line staying the same 4.5 s on
+  phrase before them too), each line staying the same 4.5 s on
   the screen: its 1.5 s and then the hold's 3 s, with no dark gap.
 - **The screen is dark** while each turn's words play (about 0.9-2.1 s a
   turn) and, between region turns, while the next region is read (about
@@ -435,6 +435,17 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   each other's set for PASS (else WRONG SET); the FP chip at $D800 is
   judged on its own line (it is the same in every set).
 - **Banks** (8 Mbit): 10-20 the display banks (one per turn), 21-86 the
-  read banks (82-86 the machine test's), 87 the speech bank, 88-119 the
-  32 words, 120-127 free (8): 88 of the 96 banks that were free, where
-  the design estimated about 90.
+  read banks (82-86 the machine test's), 87 the speech bank, 88-113 the
+  word banks, 114-127 free (14).
+- **The words** (2026-11-27, Mike: "pack several words per bank", "the
+  audio is not as clear as the 'hello'", "audio is clicking at begining
+  and end of samples"): 15.7 kHz, a sample a scan line, 4 bits on one
+  voice (twice v0.15's rate); packed one after another into 26 banks
+  (they were 32, a word each), a word that doesn't fit a bank's rest
+  going on in the next; and every word starts and ends at level 0 with a
+  5 ms ramp, the player never stepping the level itself, so nothing
+  clicks. One byte a sample on two voices (31 levels, as the "hello")
+  needs 38 to 39 banks for the samples alone and 48 to 50 with the
+  player's loops,
+  of 40 to be had: it waits for the tree build's free banks
+  (DEVELOPMENT.md, "The words").
