@@ -36,7 +36,10 @@ hardware claim that is not yet measured or read from a schematic is marked
 | 7 | The standalone becomes a 16K standard cartridge, with the no-RAM ROM check and chip checks, on screen, no speech: "more accessible" | See "The 16K standalone" |
 | 8 | "A double check even crc8 can check the 2k or at least 256 bytes twice for stability and still diagnose. I would prefer the full 2k or whole chip though." And: "That's why I suggested crc8." | Every 2K chunk a chip belongs in is read twice more, page by page, every round, with a CRC-8: steady or not. See "The stability check" |
 | 12 | "after each spoken test leave the results on the screen for 3 seconds longer" (built) | Every line comes back for 3 s after its words. The tree build keeps it |
-| 13 | "dead test pass should pause on results screen for 6 seconds" | The pass page, and a passing RAM screen, stay 6 s in every round |
+| 13 | "dead test pass should pause on results screen for 6 seconds", then: "Also hold the dead test pass 15s total" | The pass is held 15 s in all, its words included. In the tree build that is the pass page, every round |
+| 16 | Words: "yes one voice 4 bit" | One voice, 4-bit, 15.7 kHz, as built (04e0a9f). Two voices leave the plan |
+| 17 | A dead PIA: "go on as much as possible, use the tree" | A fresh press still goes on with the PIA dead. The tree reports the PIA and says the RAM rows cannot be trusted |
+| 18 | An XL/XE's four ROM lines on one screen, read once: "yes" | As designed |
 | 14 | "keep urls for citing... reference the site list in the diagnostic explanation where applicable" | Each guide section has "Where to read more", from the guide's sources list |
 | 15 | "If 16k can do the 2k then do it" | The 16K reads the full 2K twice; one page only as the last resort |
 | 11 | "Unstable could mean a few things but generally we should assume some of the address space bus is stable for our cart code to execute. Could be bad or swapped roms." | `UNSTABLE` points at the ROM chips in that range, not at the bus: placement and seating first, then the chip. A listed chip that reads unstable never passes |
@@ -56,7 +59,7 @@ all at once):
 | Test 1: a table CRC32 (139 s to 20 s), a bank counter, the XEGS's game | 389fb5d, 9aecdd3, e2cac50, 8696da9 | fewer read banks shorten it again |
 | The cartridge is 8 Mbit only: the `.car` (type 75) and the raw `.bin` | 47e4cac, 4affa4a | nothing keeps v0.15's 128K |
 | The 130XE's bank 5 | 9288e21 | none |
-| The words packed several to a bank, 15.7 kHz, no clicks; the pass screen 6 s | in progress as this is written | the bank budget below starts from it |
+| The words packed several to a bank: one voice, 4-bit, 15.7 kHz, no clicks (26 banks for the 32 words, 14 free). The pass held 15 s (being built) | 04e0a9f | the bank budget below starts from it |
 
 The ROM lines today are the 4K regions read by CRC-8 chains (66 read
 banks). The tree build replaces them.
@@ -147,8 +150,8 @@ banks). The tree build replaces them.
   where the loop goes or what it says next. Such state rides in which
   code is running, in a register, in a CPU flag, or is worked out again.
   The RAM results stay in the PIA (they are data, and the PIA line says
-  when they cannot be trusted), but no jump may be taken on them without
-  the PIA check passing first (see "Going on").
+  when they cannot be trusted), but they are read for a decision only
+  after the PIA check has passed at that moment (see "Going on").
 - **Every path with no PIA must hold against a bus that varies.** A real
   800's empty address reads differently each time (measured), not a
   fixed $D3. The checks run `--nopia` with a varying bus.
@@ -196,14 +199,15 @@ power on (or RESET)
   v
 1 RAM test, with no RAM (as now)            about 1 s, screen dark
 2 RAM screen: zero page, stack, banks 1-3
-    pass:  the charge, "RAM pass", the screen 6 s
+    pass:  the charge, "RAM pass"
     fault: the beep code, the spoken fault (as now)
 3 the ROM lines                             each: read, shown, spoken,
     400/800: $D800, $E000, $F000              then shown 3 s more
     XL/XE:   $C000, $D800, $E000, $F000
 4 ANTIC, GTIA, POKEY, PIA                   each: shown, spoken, 3 s more
 5 the tree walk                             about 1 s, screen dark
-6 the finding's page, or the pass page      shown 6 s, spoken, 3 s more
+6 the finding's page (shown 6 s, spoken,   or the pass page (15 s in
+  3 s more)                                   all, its words included)
   |
   +--> back to 1
 ```
@@ -215,24 +219,29 @@ power on (or RESET)
   screen for 3 s more. In the tree build the line is **worked out again**
   for the hold (the reads take well under a second), so nothing has to
   remember it while the words play.
-- **The 6 s pass** (Mike): a passing RAM screen and the pass page each
-  stay at least 6 s.
+- **The pass held 15 s** (Mike: "hold the dead test pass 15s total").
+  Today that is 15 s from the pass results first showing to the
+  hand-over, the dark word time included. In the tree build nothing
+  hands over by itself, so it applies to the pass page **(my call)**:
+  from the pass page first showing to the next round's start is 15 s,
+  its words ("dead test pass, press a key") included, in every round. A
+  fresh press still goes on at once.
 - **The finding comes once a round, for the first fault in dependency
   order.** The other faults are still shown and spoken on their own
   lines.
 
 Round times: today's built rounds are 45.8 s (400/800) and 52.0 s
-(XL/XE) with no RAM. The tree build adds the RAM screen's 6 s on a pass,
-about 1.5 s of double reads, and the finding or pass page (about 12 s):
-about a minute a round. A fresh press ends it at any point on a good
+(XL/XE) with no RAM. The tree build adds about 1.5 s of double reads and the finding's page
+(about 12 s) or the pass page (15 s): about a minute a round. A fresh press ends it at any point on a good
 machine.
 
 ### Going on to the full diag
 
-| State | What goes on |
+| State, at the moment of the press | What goes on |
 |---|---|
-| Bank 1, zero page and the stack good | a fresh press of a keyboard key, START or fire, at any point of the round |
-| Any of them bad | nothing: the tests can't run |
+| The PIA holds what is written to it, and bank 1, zero page and the stack are good | a fresh press of a keyboard key, START or fire, at any point of the round |
+| The PIA holds, and any of them is bad | nothing: the tests can't run |
+| **The PIA does not hold** | **a fresh press goes on** (Mike: "go on as much as possible") |
 
 - **Fresh press.** While a line or a page is on the screen, a key counts
   only after all three inputs were seen up during that same line or page.
@@ -247,12 +256,31 @@ machine.
   page. Today a stuck SELECT or a stick held down sends every line to the
   tune and no result is ever shown; this ends that. **OPTION or stick
   up** turns the screen off while held. Neither goes on.
-- **The PIA must pass before anything goes on.** The RAM results are in
-  the PIA. With no PIA, today's code can read "RAM good, key seen" off a
-  floating bus and hand over. In the tree build a press runs the PIA
-  check there and then (it takes a few instructions and puts the results
-  back); if it fails, nothing goes on, and the finding is I1 **(my
-  call)**.
+- **A dead PIA does not block the tests** (Mike). How it works, with no
+  RAM:
+  - **How the dead test knows, at that moment.** A fresh press first runs
+    the PIA check there and then: DDRA and DDRB are parked in X and Y,
+    $55 and $AA are written and read back, and the results are put back.
+    A few instructions, registers only. It is the same check as the PIA
+    line's, and it is run again here because nothing remembers that
+    line's answer.
+  - **The PIA holds:** the RAM results in it are read, and the first two
+    rows of the table apply.
+  - **The PIA does not hold:** the RAM results are not read at all (they
+    would be whatever the bus floats to). The press hands over.
+  - **What "as much as possible" runs:** the hand-over is the same one:
+    the OS's own start, then the suite from its first test, the RAM
+    test, which tests the RAM again by itself and does not use the PIA.
+    The tests that need the PIA (the joysticks and paddles, and on an
+    XL/XE the memory switching behind the self-test ROM and BASIC) fail
+    or are skipped there, and say so. If the RAM is in fact bad too, the
+    suite does not start; switching off and on brings the dead test
+    back. Nothing is harmed either way.
+  - Without a press nothing changes: the round goes on, the PIA line
+    says `BAD`, the finding is I1.
+  - Today's code can read "RAM good, key seen" off a floating bus with
+    no press at all and hand over. That ends: only a fresh press, seen
+    on POKEY or GTIA, goes on.
 - **No timer goes on.** A good machine loops until a press. This replaces
   the 3 s pass and hand-over on the 8 Mbit.
 - **Going on with a faulty OS ROM** is allowed, as now, when the RAM is
@@ -763,7 +791,7 @@ call: these are the standard divisions; the self-test area joins them in
 phase 6)**. One 16K chip (two 8K chips in a 1200XL). The chunks do not
 find a chip's place; they find where in the chip the fault is.
 
-**One reading, four rows (my call).** An XL/XE's OS is one chip (two in
+**One reading, four rows (Mike: yes).** An XL/XE's OS is one chip (two in
 a 1200XL, one 32K chip in an XEGS), so its four lines come from one
 reading and are shown together, on four rows of one screen, then spoken
 one after another. That is one asker in the chains instead of four.
@@ -868,7 +896,7 @@ section in the user guide.
 | X4 | XL/XE | OS CHIP: BAD IN ONE PART | "ROM, half bad" |
 | X5 | XL/XE | OS CHIP: UNKNOWN, OR DAMAGED ALL OVER | "ROM, unknown" |
 | X6 | XL/XE | OS CHIP: READS DIFFERENTLY EACH TIME | "ROM, unstable" |
-| I1 | all | PIA BAD. THE RAM ROWS CAN'T BE TRUSTED | "P I A, bad" |
+| I1 | all | PIA BAD. THE RAM ROWS CAN'T BE TRUSTED / ANY KEY STILL RUNS THE TESTS | "P I A, bad" |
 | M1 | 400/800 | NO RAM BOARD ANSWERS | "no RAM" |
 | M2 | all | BANK 1, ZERO PAGE OR STACK BAD | as now: "bank one bit four bad", "zero page bad" |
 | M3 | all | THE SAME BIT BAD IN EVERY BANK | "RAM, data line, three" |
@@ -1011,6 +1039,26 @@ kept current.
 - `mktree.py` stops the build when a section cites a name that is not in
   the list, and when a pin or part number in a section has no citation.
 
+### I1: the PIA, written out
+
+What it read: DDRA and DDRB did not give back what was written to them.
+
+What that means: the dead test keeps the RAM test's results in the PIA.
+With the PIA bad, the zero page, stack and bank rows on the screen are
+not the RAM's results: ignore them. The RAM may be perfectly good.
+
+| # | Level | Step |
+|---|---|---|
+| 1 | LOOK | Press a key: the tests still run. The first is the RAM test, which does not use the PIA: its result is the one to trust for the RAM |
+| 2 | LOOK | Expect the joystick and paddle tests to fail, and on an XL/XE the self-test ROM and BASIC not to be found: those go through the PIA |
+| 3 | LOOK | Unplug everything from the joystick ports. Run again |
+| 4 | OPEN | Power off. Find the PIA (the sockets screen's source list names it for each machine †). If it is in a socket: notch, bent pins, press it home |
+| 5 | METER | 5 V at the PIA's supply pins † |
+| 6 | PART | Last: a known good PIA |
+
+A click from a cassette recorder while the dead test runs can come from
+a bad PIA too.
+
 ### What every UNSTABLE section says, in this order
 
 R1, R2, R5, R6, R10, X3 and X6 share their first steps (Mike's order):
@@ -1127,11 +1175,10 @@ one entry.
 
 - **A second set of chains** (the fallback for the state rules) takes 21
   to 28 of the free 30.
-- **Two-voice words** (one byte a sample) are about twice the word bytes:
-  about 80 banks for 50 words. With the chains that does not fit: 5 + 5 +
-  16 + 28 + 4 + 80 = 138. It fits only if the chains come to 3 banks a
-  chunk **and** the new words are kept short, and then with nothing
-  free. See "Questions for Mike".
+- **The words stay one voice, 4-bit, 15.7 kHz** (Mike), as built: 26
+  banks for today's 32 words, so about 40 for 50. Two voices would be
+  about 80 banks and do not fit beside the chains; they are noted under
+  "Later turns" only.
 - Test 1's self-check of the dead banks covers about 53 code banks
   instead of 83.
 
@@ -1284,7 +1331,7 @@ and where it goes:
 | "in the lines, not the RAM screen" | PACTL bit 1 | gone: every phrase, the RAM screen's too, goes through the one speech bank |
 | the phrase's node page (which 256 nodes) | PACTL bit 4 and PBCTL bit 4 | **the overflow and decimal flags**, set before the first word. The word player must not touch them: it uses no `bit`, `adc`, `sbc`, `clv`, `sed` or `cld`, and the static check proves it |
 | the line to show again for the 3 s hold | the node page and the turn's end node | **worked out again:** the turn's bank is entered a second time, marked "hold" in Y; it reads, shows the line 3 s, and does not speak |
-| the RAM results | DDRA, DDRB, the two bit 0s, S | the same. They are data. Nothing jumps on them unless the PIA check has just passed |
+| the RAM results | DDRA, DDRB, the two bit 0s, S | the same. They are data. They are read for a decision only when the PIA check has just passed; with the PIA dead they are not read, and a fresh press goes on |
 
 - PACTL and PBCTL are only ever written with bits 5, 4 and 3 set (the
   cassette motor off, the SIO command line idle). Bit 4 is never cleared
@@ -1292,7 +1339,7 @@ and where it goes:
 - **With no PIA at all** (`--nopia`, the bus varying): every line still
   shows and is spoken, because nothing about the words is in the PIA any
   more. The RAM rows cannot be trusted and the PIA line says `BAD`;
-  nothing goes on; the finding is I1.
+  the finding is I1; a fresh press still goes on to the tests.
 - A PIA whose bit 4 is stuck at 0 strobes its CA2 line (the cassette
   motor) when port A is read. Software cannot stop that. It is not a
   fault of the loop; I1's guide section mentions the click.
@@ -1431,7 +1478,7 @@ R4.
 | Held item | Where it is settled |
 |---|---|
 | A stuck SELECT or stick-down sends the no-RAM loop to the tune every turn (`turn.asm` `rd_s`) | "Going on": SELECT is a fresh press. Phase 1 |
-| No PIA with good RAM: `sd_ff` reads PBCTL/PACTL bit 1 set on a floating bus and hands over | "Going on": the PIA must pass before anything goes on; the two bits go. Phase 1 |
+| No PIA with good RAM: `sd_ff` reads PBCTL/PACTL bit 1 set on a floating bus and hands over | "Going on": only a fresh press, seen on POKEY or GTIA, goes on; the two bits go. Phase 1 |
 | The no-PIA paths rest on the bus reading a fixed $D3 | the constraint, and `--nopia` with a varying bus in every phase's checks |
 | A PIA with bit 4 stuck at 0 strobes CA2 on the port A read | "State and bits": bit 4 is never cleared again; the rest cannot be helped in software. Phase 1 |
 | Dead bytes: the `romcrc8` table in the 8 Mbit show bank | removed with the old ROM phase. Phase 3 |
@@ -1473,7 +1520,7 @@ must go on to the tests.
 | | |
 |---|---|
 | Files | `src/deadtest/show.asm`, `stageb.asm`, `main.asm`, `framemac.asm`, `romid/turn.asm`, `romid/rspeak.asm`, `romid/common.asm`, `speak.asm` (and the packed word player), `tools/build.py`, `tools/deadtest.py`, `tools/sim.py` (the varying bus with `--nopia`), `docs/USER-GUIDE.md`, `docs/DEVELOPMENT.md` |
-| Depends on | the word packing and the 6 s pass being in |
+| Depends on | the word packing (04e0a9f) and the 15 s pass being in |
 | Not run any more | the RAM-based second stage (`stagea.asm`, `ramcode.asm`, `chips.asm` stay in the tree until phase 3 removes their banks) |
 
 Checks:
@@ -1486,9 +1533,11 @@ Checks:
 | SELECT held from power-on; stick down held | every line still shows (RED today) |
 | no RAM: every press | never hands over |
 | bank 1 good, bank 2 bad | loops, and a key goes on |
-| `--nopia` with good RAM, the bus varying | never hands over (RED today); every line shows and is spoken; `PIA BAD` |
+| `--nopia` with good RAM, the bus varying, no key, 150 s | never hands over (RED today); every line shows and is spoken; `PIA BAD` |
+| `--nopia`, the bus varying, RAM good and RAM bad: a fresh key, START, fire | hands over each time; a key held from power-on does not |
+| the PIA holding, RAM bad: a fresh key | never hands over (the PIA check passed, so the RAM results count) |
 | `--nopia` with no RAM, the bus varying | the same, and no XL/XE line on a 400/800 |
-| a pass | the RAM screen at least 6 s; each line 3 s after its words |
+| a pass | each line 3 s after its words; the pass held 15 s in all, as built (it moves to the pass page in phase 4) |
 | PACTL and PBCTL, every write in the run | bits 5, 4 and 3 set |
 | S, DDRA, DDRB and the two bit 0s at the end of every line | as the RAM test left them |
 | the word player's code | no instruction that changes the overflow or decimal flag |
@@ -1564,7 +1613,7 @@ Checks: each finding reached by its fault and by no other (the table
 under "The findings"); its page's lines, ending `RTFM` and its code; its
 keywords heard, then "R T F M"; the sockets screen after a ROM finding
 and not after another; the combinations (all four chips, one bit in
-every bank, no RAM board, the PIA); the pass page 6 s, "dead test pass,
+every bank, no RAM board, the PIA); the pass page 15 s in all from first showing to the next round, "dead test pass,
 press a key"; `mktree.py`'s own stops (a finding with no section, a
 section out of level order, a banned word, a citation not in the sources
 list), each shown stopping the build.
@@ -1594,7 +1643,8 @@ Deploys: `diag-deadtest` (`.car` and `.rom`).
 
 Each is its own small phase, after Mike has run the others on hardware:
 the XL/XE self-test ROM as a fifth row; the A0-A10 tables; the inputs
-turn; the life sign; two-voice words if the banks allow.
+turn; the life sign. Two-voice words only if room ever appears (Mike
+chose one voice).
 
 ## Calls I made (Mike to check)
 
@@ -1605,8 +1655,7 @@ turn; the life sign; two-voice words if the banks allow.
 3. The stability check's polynomial is $07.
 4. On a 400/800, $C000 and $C800 are double-read only when the `OS
    $E000` line needs them.
-5. An XL/XE's four lines come from one reading and show as four rows of
-   one screen.
+5. The pass's 15 s applies to the pass page, every round.
 6. A ROM line's `PASS` is as now; `OK HERE` is new for a good part of a
    bad XL/XE chip.
 7. `NOT THERE` becomes `UNSTABLE` (not steady) or `UNKNOWN CHIP HERE`
@@ -1620,7 +1669,9 @@ turn; the life sign; two-voice words if the banks allow.
 12. The finding codes, the tree's source format and its build checks.
 13. No flow state in the PIA: the node page in two CPU flags, the hold's
     line worked out again, the key bits gone.
-14. A press goes on only if the PIA check passes at that moment.
+14. With the PIA dead, a fresh press hands over with no look at the RAM
+    results and no RAM probe of its own; the suite's RAM test is the
+    judge.
 15. SELECT and stick-down count only as fresh presses.
 16. The 16K: one CRC-8 a chunk with chips recognised whole; lines as
     three rows; no key goes on.
@@ -1628,19 +1679,6 @@ turn; the life sign; two-voice words if the banks allow.
 
 ## Questions for Mike
 
-1. **Two-voice words do not fit beside the CRC-16 chains.** 50 words in
-   two voices are about 80 banks; with the chains the cartridge would
-   need about 138 of its 128. One voice (about 40 banks) fits with about
-   30 to spare. Is one voice acceptable for the tree build, with two
-   voices only if the chains come to 3 banks a chunk and room is left?
-
-2. **With a dead PIA, should a key still go on to the tests?** The RAM
-   results are kept in the PIA, so with it dead the dead test cannot
-   know the RAM is good. I designed: nothing goes on, and the finding
-   says the PIA. The other way: go on anyway when the PIA is the only
-   fault, at the user's risk.
-
-3. **An XL/XE's four ROM lines on one screen, four rows at once, spoken
-   one after another.** It is one chip, and one reading. The other way
-   is four turns as now, each reading again (about 6 s more a round, and
-   it needs the second set of chains). Is one screen acceptable?
+None open. The last three were answered (one voice; a dead PIA does not
+block the tests; the XL/XE's four rows on one screen) and are in "What
+Mike has decided since".
