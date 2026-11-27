@@ -37,6 +37,8 @@ LINES_PER_S = 15700
 STEP = 2
 CART_T = 30                     # s: the 8k RAM tape's results are up by then (13 s)
 XEGS32K = 60                    # s: rom-xegs' and rom-xegs-bad's look (the lines up by then)
+NOISE16K = 30                   # s: rom-600xl-noise's (first there at that look)
+SLOT32K = 46                    # s: rom-rev4-slot's (the same)
 XEGS16K = 32                    # s: rom-xegs-16k's
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
@@ -132,6 +134,20 @@ CHECKS = {
                      [(XEGS32K, 'BASIC      REV C             $7D684184'),
                       (XEGS32K, 'GAME       unknown'), (XEGS32K, '!GAME       MISSILE'),
                       (XEGS32K, 'TEST 1 fail, ITEMS 7')]),
+    # a 16K XL/XE whose empty bus at $4000-$BFFF isn't steady (--floatnoise):
+    # no RAM at $A000, so no game line and no fault (R35)
+    'rom-600xl-noise': ('diag-16k-02-system.cas',
+                        ['--xl', '--ram', '0x4000', '--basic', '@BASIC', '--floatnoise',
+                         '--con', 'START:20'],
+                        [(NOISE16K, 'BASIC      REV A             $4BEC4DE2'),
+                         (NOISE16K, '!GAME  '), (NOISE16K, 'TEST 1 PASS')]),
+    # a cartridge in the slot covers the game: under the XEGS's own OS too,
+    # no GAME line (not NONE: it wasn't looked for)
+    'rom-rev4-slot': ('diag-32k-xl-xe.cas',
+                      ['--xl', '--osrom', '@1EAF4002', '--basic', '@7D684184', '--slot'],
+                      [(SLOT32K, 'OS XL/XE   REV 4             $1EAF4002'),
+                       (SLOT32K, 'BASIC      REV C             $7D684184'),
+                       (SLOT32K, '!GAME  ')]),
     'rom-xegs-8k': ('diag-8k-02-rom.cas', ['--xegs', '--osrom', '@D50260D1', '--auto'],
                     [(38, 'OS XL/XE   REV 4             $1EAF4002'),
                      (38, 'BASIC      REV C             $7D684184'), (38, '!GAME  ')]),

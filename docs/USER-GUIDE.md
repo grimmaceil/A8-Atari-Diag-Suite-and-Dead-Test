@@ -722,11 +722,14 @@ lines too.
   have no room for it: on an XEGS they show the OS and BASIC only. Use
   the cartridge for the whole chip.
 - From a tape, take any cartridge out first: one in the slot covers the
-  game (and BASIC).
+  game (and BASIC), and the test then shows no `GAME` line at all.
 - No other machine has a game ROM, so no other machine shows the line.
   The one exception: an XL/XE fitted with the XEGS's OS (rev 4) shows
   `GAME NONE`, which is not a fault there. On a real XEGS, `GAME NONE`
   means the chip gave no game when the test switched it in.
+- An upgrade such as the Ultimate 1MB can put a game ROM of its own on
+  the same switch (PORTB bit 6) in any XL/XE. The test reads it like the
+  XEGS's, and shows `GAME UNKNOWN` (item 7) unless it is Missile Command.
 
 ### BASIC cartridges
 

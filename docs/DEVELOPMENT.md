@@ -768,19 +768,29 @@ At $A000-$BFFF the first that applies is read: a cartridge, BASIC (bit 1
 
 Test 1 reads it where `ROMGAME` is defined (`t_rom.asm` defines it unless
 `NOXLREPL` is: the same builds that have room for the replacements'
-names). `gameread`, after BASIC: on an XL/XE with no cartridge in, the
-8K's last 16 bytes ($BFF0-$BFFF, `GAMETAIL`) with BASIC and the game
-out, then with the game in. The same both ways (RAM, or on a 16K machine
-the empty bus): no game ROM. (The last 16, a cartridge's tail: Missile
-Command's first 2K is all $00, as RAM nothing has written to can be.) Otherwise the 8K's CRC32, looked up in `tab_game`: the line `GAME`
-(romline's slot 4) and, unknown, item 7. A write can't tell a ROM from
-an empty bus, so the game's reader compares; on the cartridge it runs in
-low RAM as BASIC's does (`xg_src` at `BWAT`, with a copy of `crcpg`
-behind it, copied by `xgcopy`: 117 bytes of the 192 below `BWTOP`), the
-cartridge off meanwhile. With no game ROM there is no line, but under
-the XEGS's own OS (rev 4) `GAME NONE`: a rev 4 chip in another XL/XE,
-not a fault (the test can't tell that machine from an XEGS whose chip
-gives no game).
+names). `gameread`, after BASIC:
+
+- **It looks only where it can tell.** An XL/XE, with RAM at $A000-$BFFF
+  (`RAMK` of 48 or more, `GAMEK`: the RAM the program found, not RAMTOP,
+  which is $A0 with BASIC in), and on a tape no cartridge in the slot
+  (TRIG3: it covers the game). An XEGS has 64K, so a 16K 600XL has no
+  game; and its $A000 is an empty bus, which need not read the same
+  twice. Not looked for: no line at all.
+- **The compare, as `slotrom` reads.** ANTIC's DMA off; the 8K's last 16
+  bytes ($BFF0-$BFFF, `GAMETAIL`) with BASIC and the game out (the RAM),
+  then eight looks with the game in, each at another point of its scan
+  line. A game ROM only if every look differs from the RAM. (The last
+  16, a cartridge's tail: Missile Command's first 2K is all $00, as RAM
+  nothing has written to can be. A write can't tell a ROM.)
+- **A ROM:** the screen back on, the 8K's CRC32, looked up in
+  `tab_game`: the line `GAME` (romline's slot 4) and, unknown, item 7.
+- **No ROM:** no line, but under the XEGS's own OS (rev 4) `GAME NONE`:
+  a rev 4 chip in another XL/XE, not a fault (the test can't tell that
+  machine from an XEGS whose chip gives no game).
+
+On the cartridge the reader runs in low RAM as BASIC's does (`xg_src` at
+`BWAT`, with a copy of `crcpg` behind it, copied by `xgcopy`: 136 bytes
+of the 192 below `BWTOP`), the cartridge off meanwhile.
 
 | Program | The game |
 |---|---|
@@ -964,7 +974,9 @@ cycles a scan line and a floating bus. It models:
   cartridge, else BASIC (PORTB bit 1 = 0), else the game (bit 6 = 0),
   else RAM: `--osrom` takes its 32K chip (`--xegs --osrom @D50260D1` in
   the checks), or the 16K OS with `--basic` and `--game`, the parts;
-  `--gamepoke ADDR=VAL,...` changes game bytes;
+  `--gamepoke ADDR=VAL,...` changes game bytes; `--floatnoise` makes
+  the empty bus below $C000 (above `--ram`) read a random byte each
+  read;
   `--slot` puts `--basic` in an XL/XE's slot as a cartridge (TRIG3 = 1,
   PORTB can't switch it out); `--dmabus` makes the empty bus at
   $A000-$BFFF on a 400/800 read $00 while ANTIC's DMA is on

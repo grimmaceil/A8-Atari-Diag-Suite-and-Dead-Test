@@ -812,6 +812,13 @@ CHECKS = {
     'game-600xl': ('diag-cart-8mbit.car', ['--xl', '--ram', '0x4000', '--basic', '@BASIC'],
                    [(GAMET, 'BASIC      REV A             $4BEC4DE2'),
                     (GAMET, '!GAME  '), (GAMET, 'TEST 1 PASS')]),
+    # the same 16K machine with an empty bus that isn't steady (--floatnoise:
+    # every read of it another byte): still no line and no fault. No RAM at
+    # $A000-$BFFF is no XEGS, so the game isn't looked for (R35)
+    'game-600xl-noise': ('diag-cart-8mbit.car',
+                         ['--xl', '--ram', '0x4000', '--basic', '@BASIC', '--floatnoise'],
+                         [(GAMET, 'BASIC      REV A             $4BEC4DE2'),
+                          (GAMET, '!GAME  '), (GAMET, 'TEST 1 PASS')]),
 
     # the simulator's ROM faults, and checks naming their own OS ROM (v0.15's
     # ROM check is the oracle)

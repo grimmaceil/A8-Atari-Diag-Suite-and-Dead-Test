@@ -31,6 +31,10 @@ Cartridges and the empty bus:
                            while ANTIC's DMA is on (DMACTL nonzero: the last
                            byte it fetched, a blank screen's), its high byte
                            while it is off
+  --floatnoise             an address below $C000 with no RAM and no ROM (above
+                           --ram: a 16K machine's $4000-$BFFF) reads a random
+                           byte each read, not the address's high byte: an
+                           empty bus that isn't steady
   --hole LO-HI             no RAM there (a pulled board): reads float, writes
                            are lost; more than one --hole may be given
   --nochip D800|E000       a 400/800 OS chip pulled: its range reads as an
@@ -188,6 +192,8 @@ class Atari:
         self.ramc000 = False     # --ramc000: a 400/800 with RAM at $C000-$CFFF
         self.slot = False        # --slot: --basic is a cartridge in the slot (XL/XE too)
         self.dmabus = False      # --dmabus: $A000-$BFFF's empty bus reads $00 with DMA on
+        self.floatnoise = False  # --floatnoise: the empty bus below $C000 reads anything
+        self.floatrand = random.Random(11)
         self.skctl = 0x13        # SKCTL as an OS load leaves it (main: 3 for a .car)
         self.mute34 = []         # (line, AUDC, value): voice 3 or 4 turned on while
                                  # SKCTL bit 4 (async receive) holds it silent
@@ -422,6 +428,8 @@ class Atari:
         if self.ramtop <= a < 0xC000:
             if self.dmabus and a >= 0xA000 and self.regs.get(0xD400, 0):
                 return 0x00      # --dmabus: ANTIC's last fetch, with its DMA on
+            if self.floatnoise:
+                return self.floatrand.randrange(256)   # --floatnoise: not steady
             return a >> 8        # floating bus
         x = self._ext(a)
         if x is not None:
@@ -1089,6 +1097,8 @@ def main():
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
     ap.add_argument('--nopia', action='store_true',
                     help='no PIA: $D300-$D3FF read $D3 and keep nothing')
+    ap.add_argument('--floatnoise', action='store_true',
+                    help='no RAM and no ROM below $C000 reads a random byte each read')
     ap.add_argument('--ramc000', action='store_true',
                     help='400/800: RAM at $C000-$CFFF (a 64K upgrade)')
     ap.add_argument('--hole', action='append', default=[],
@@ -1238,6 +1248,7 @@ def main():
         sys.exit('--sockets, --fight and --emptyread: a 400/800 only (no --xl or --xe)')
     hw.board, hw.fight, hw.emptyread = board(socks), a.fight, a.emptyread
     hw.dmabus = a.dmabus
+    hw.floatnoise = a.floatnoise
     if car is not None:
         hw.skctl = 0x03                    # no SIO before a cartridge: the OS's 3
     for k in (x for x in a.kb.split(',') if x):

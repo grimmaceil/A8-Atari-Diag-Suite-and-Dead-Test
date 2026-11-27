@@ -37,7 +37,11 @@
 ; answers there with bit 6 = 0 and BASIC out: its line, GAME, and item 7
 ; if it matches no known one. No such ROM: no line, but under the XEGS's own
 ; OS (rev 4), where the line says NONE (a rev 4 chip in another XL/XE; not
-; a fault). The cartridge has it, and the tapes with the room: the 16k
+; a fault). It looks only where it can tell (GAMEK): an XEGS has 64K, so
+; with no RAM at $A000-$BFFF (a 16K 600XL: an empty bus there, which need
+; not read the same twice) there is no game and no line, and none with a
+; cartridge in the slot, which covers it (a tape; the diag cartridge
+; switches itself off). The cartridge has it, and the tapes with the room: the 16k
 ; system tape and the 32k+ tape. The 8K ROM tape and the boot disk's ROM
 ; piece (NOXLREPL: the builds with no room) leave it out.
 	.ifndef NOXLREPL
@@ -56,6 +60,9 @@ GAMEID	= T3D+$1B
 ROMHAVE	= T3D+$1C		; bit 1: BASIC read, bit 2: halves read, bit 3:
 				; the game read, bit 4: no game under OS rev 4
 GAMETAIL	= $BFF0			; 16: gameread's bytes, to tell a game ROM by
+GAMEK	= 48			; RAMK from here: RAM at $A000-$BFFF (the RAM the
+				; program found, boot.asm; not RAMTOP, which
+				; is $A0 with BASIC in)
 	.else
 OSID	= T3D+$13		; 3: name number of each OSCRC ($FF: unknown)
 BASID	= T3D+$16
@@ -160,7 +167,9 @@ tr_game
 	ora BADMASK+1
 	sta BADMASK+1
 	bne tr_font		; (always)
-tg_no	lda OSID		; none: said so under the XEGS's own OS
+tg_no	tya			; not looked for (no RAM there, a cartridge in
+	beq tr_font		; the slot): no line
+	lda OSID		; none: said so under the XEGS's own OS
 	cmp #RN_1EAF4002
 	bne tr_font
 	lda #16
@@ -378,18 +387,26 @@ bc_lp	lda bw_src,x
 	bne bc_lp
 	rts
 
-; gameread, on the cartridge: the XEGS's game into GAMECRC. C clear: none
-; (a 400/800; an XL/XE where no ROM comes in at $A000 with PORTB bit 6 =
-; 0). As basread: its reader in low RAM (xg_src, with crcpg behind it)
+; gameread, on the cartridge: the XEGS's game into GAMECRC. C clear: none,
+; Y = 0 if it wasn't looked for (a 400/800; an XL/XE with no RAM at
+; $A000-$BFFF, GAMEK), Y = 1 if no ROM comes in there with PORTB bit 6 = 0.
+; As basread: its reader in low RAM (xg_src, with crcpg behind it)
 ; switches the cartridge off, the game in, takes the CRC and switches this
-; bank back in.
-gameread	lda MACHINE
-	bne gr_xl
-	clc
-	rts
-gr_xl	jsr xgcopy
+; bank back in. ANTIC's DMA is off meanwhile, as for slotrom.
+gameread	ldy #0
+	lda MACHINE
+	beq gr_no
+	lda RAMK
+	cmp #GAMEK
+	bcc gr_x		; (C clear)
+	jsr xgcopy
 	jsr crcnew
+	lda #0
+	sta DMACTL
 	jsr BWAT
+	lda SCRON		; ANTIC back on if the screen was ($22), else off
+	sta DMACTL
+	ldy #1
 	lda BWHAVE
 	cmp #1			; C set: a game
 	bcc gr_x
@@ -400,6 +417,8 @@ gr_put	lda CRC,x
 	dex
 	bpl gr_put
 gr_x	rts
+gr_no	clc
+	rts
 
 ; xgcopy: the game's low-RAM reader (xg_src) to BWAT, and crcpg behind it.
 xgcopy	ldx #xg_end-xg_src-1
@@ -421,11 +440,13 @@ gc_crc	lda crcpg,x
 	.error "the game's low-RAM reader reaches the stack's part of its page"
 	.endif
 ; xg_src: runs at BWAT, a copy of crcpg right behind it (xgcopy). The 8K's
-; last 16 bytes ($BFF0-$BFFF, GAMETAIL) with BASIC and the game out (RAM, or
-; with none there the bus), then with the game in: the same both ways is no
-; game ROM (a write can't tell: an empty bus doesn't keep one either). The
-; last 16, a cartridge's tail: Missile Command's first 2K is all $00, as
-; RAM nothing has written to can be.
+; last 16 bytes ($BFF0-$BFFF, GAMETAIL) with BASIC and the game out (the
+; RAM: gameread has seen to it that there is some), then with the game in,
+; as slotrom reads: eight looks, each at another point of its scan line (a
+; WSYNC, then 5 cycles more for each look left), ANTIC's DMA off. A game
+; ROM only if every look differs from the RAM; one look the same is no
+; game. (A write can't tell a ROM. The last 16, a cartridge's tail: Missile
+; Command's first 2K is all $00, as RAM nothing has written to can be.)
 xg_src	sta CARTOFF		; the cartridge off
 	lda PORTB
 	pha
@@ -441,14 +462,24 @@ xg_sv	lda GAMETAIL,x
 	sta PORTB
 	lda #0
 	sta BWHAVE
+	ldy #8
+xg_rd	sta WSYNC
+	tya
+	tax
+xg_dl	dex
+	bne xg_dl
 	ldx #15
 xg_cmp	lda GAMETAIL,x
 	cmp CRCSV,x
-	bne xg_rom
+	bne xg_df
 	dex
 	bpl xg_cmp
-	bmi xg_out		; the same both ways: no game
+	bmi xg_out		; a look the same as the RAM: no game
+xg_df	dey
+	bne xg_rd
 xg_rom	inc BWHAVE
+	lda SCRON		; a ROM: the screen back on while it is read
+	sta DMACTL
 	lda #$A0
 	ldx #32
 	jsr BWAT+xg_end-xg_src
@@ -639,18 +670,26 @@ br_put	lda CRC,x
 	rts
 	icl '../common/slotrom.asm'
 	.ifdef ROMGAME
-; gameread: the XEGS's game into GAMECRC. C clear: none to see: a 400/800,
-; a cartridge in the slot (TRIG3: it covers the game), or no ROM coming in
-; at $A000 with PORTB bit 6 = 0: the 8K's last 16 bytes ($BFF0-$BFFF,
-; GAMETAIL) read the same with BASIC and the game out (RAM, or with none
-; there the bus) as with the game in. (The last 16, a cartridge's tail:
-; Missile Command's first 2K is all $00, as RAM nothing has written to
-; can be.)
-gameread	lda MACHINE
+; gameread: the XEGS's game into GAMECRC. C clear: none, Y = 0 if it wasn't
+; looked for (a 400/800; a cartridge in the slot, TRIG3: it covers the
+; game; no RAM at $A000-$BFFF, GAMEK), Y = 1 if no ROM comes in at $A000
+; with PORTB bit 6 = 0. The 8K's last 16 bytes ($BFF0-$BFFF, GAMETAIL) with
+; BASIC and the game out (the RAM), then with the game in, as slotrom
+; reads: eight looks, each at another point of its scan line, ANTIC's DMA
+; off. A game ROM only if every look differs from the RAM; one look the
+; same is no game. (The last 16, a cartridge's tail: Missile Command's
+; first 2K is all $00, as RAM nothing has written to can be.)
+gameread	ldy #0
+	lda MACHINE
 	beq gr_no
 	lda $D013		; TRIG3: 1 = a cartridge in the slot
 	lsr
 	bcs gr_no
+	lda RAMK
+	cmp #GAMEK
+	bcc gr_no
+	lda #0
+	sta DMACTL
 	lda PORTB
 	sta PBSAVE
 	ora #$42		; BASIC out, the game out
@@ -663,15 +702,25 @@ gr_sv	lda GAMETAIL,x
 	lda PORTB
 	and #$BF		; the game in
 	sta PORTB
+	ldy #8
+gr_rd	sta WSYNC
+	tya
+	tax
+gr_dl	dex
+	bne gr_dl
 	ldx #15
 gr_cmp	lda GAMETAIL,x
 	cmp CRCSV,x
-	bne gr_rom
+	bne gr_df
 	dex
 	bpl gr_cmp
-	clc			; the same both ways: no game
+	clc			; a look the same as the RAM: no game
 	bcc gr_out
-gr_rom	jsr crcnew
+gr_df	dey
+	bne gr_rd
+gr_rom	lda SCRON		; a ROM: the screen back on while it is read
+	sta DMACTL
+	jsr crcnew
 	lda #$A0
 	ldx #32
 	jsr crcpg
@@ -684,6 +733,9 @@ gr_put	lda CRC,x
 	sec
 gr_out	lda PBSAVE		; (keeps C)
 	sta PORTB
+	lda SCRON		; ANTIC back on if the screen was ($22), else off
+	sta DMACTL
+	ldy #1
 	rts
 gr_no	clc
 	rts
