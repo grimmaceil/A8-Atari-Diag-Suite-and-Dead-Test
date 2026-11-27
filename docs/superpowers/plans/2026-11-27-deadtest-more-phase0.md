@@ -34,7 +34,7 @@
 - Run nothing during `build.py`. `disktest.py` builds its own images and runs alone (`allsuites.py` handles that).
 - Each task ends with its own suite green. The phase ends with `python tools/allsuites.py`: all 10 suites PASS.
 - Local commits only. Never push. End every commit message with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (Claude Sonnet when a Sonnet agent commits).
-- Models: Sonnet for implementers and reviewers, Haiku for agents that only run suites. No Fable (Mike, 2026-11-27).
+- Models: Opus for implementers and reviewers (Mike, 2026-11-27: "Opus implimenters and reviewers"); Haiku for agents that only run suites. No Fable (Mike, 2026-11-27: credit).
 
 **Content:**
 - The console is the cartridge dead test's only (Mike: "serial output would be limited to the cart dead test which does not use the disk drive"). Tapes, disks and the full diag never send it.
