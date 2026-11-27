@@ -51,6 +51,16 @@ The first two are also confirmed on Mike's real hardware.
 
 Design: `docs/superpowers/specs/2026-11-26-deadtest-tree-design.md`.
 
+**Added 2026-11-27 (Mike's new scope):** `docs/superpowers/specs/2026-11-27-deadtest-more-design.md`,
+the tree design's companion, awaiting Mike's approval.
+- As much as possible is tested with no RAM on a very sick machine. Every failure is a branch: a
+  check that can't run says `NOT TESTED`, and every wait is counted.
+- 26 new checks from the schematics research.
+- Test 1 reads every ROM twice, and START or fire skips its cartridge count.
+- The serial console: every line as text out of the SIO port, read in PuTTY on a PC.
+- Phase 0 (six small changes to today's code) comes before the tree's phases. The new turns N1-N6
+  follow them, and the proving extras P1-P3 come last.
+
 **What it does:**
 - **One loop in every case:** the dead test runs the same no-RAM loop on every machine. A good machine loops until a fresh key goes on to the full diag.
 - **Reading the ROM:** read in 2K chunks with CRC-16 chains, and every chunk read twice for steadiness (CRC-8). UNSTABLE is a chip fault.
