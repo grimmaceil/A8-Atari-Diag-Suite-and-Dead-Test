@@ -15,7 +15,9 @@ rest of the cartridge.
                                       or RAM; sim.py's --vcountstuck model,
                                       its --piaa0/--piaa1/--piaaat
                                       one and its POKEY (RANDOM with
-                                      SKCTL 0, --nopokey, --seed); and
+                                      SKCTL 0, timer 4's IRQEN latch,
+                                      --nopokey, --seed, --pokeyt4dead,
+                                      --turbo); and
                                       the hand-over: JMP $BFE0 (its
                                       bank's tail), no OS ROM routine
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
@@ -805,25 +807,30 @@ CHECKS = {
                          [(15, SPKLINE),
                           beeps(0, 10.5, {262: 2, 185: 1, 438: 2, 888: 5, 220: 1})]),
     # a good POKEY never takes the speaker (no SPKLINE, CONSOL never
-    # written $08): P_POKEY0's first RANDOM read must come 9 cycles or more
-    # after SKCTL 0 (the AHRM, p 112: 1s come in a bit a cycle). v0.16's
-    # first build read it 6 cycles after: $FC on Altirra's 800, and the
-    # speaker on Mike's real 800 and 800XL, both with good POKEYs
+    # written $08): P_POKEY0's first RANDOM read must come 9 POKEY cycles
+    # or more after SKCTL 0 (the AHRM, p 112: 1s come in a bit a cycle).
+    # v0.16's first build read it 6 cycles after: $FC on Altirra's 800, and
+    # the speaker on Mike's real 800 and 800XL, both with good POKEYs. And
+    # P_TIMER must set IRQEN bit 2 only after STIMER (sim.py latches bit 2
+    # when it is set while timer 4 is on a 1-tick period, as it is from the
+    # dead test's start). With the MiSTer's turbo (--turbo 2, 4: the CPU
+    # that much faster, POKEY not) both waits must still be long enough
     **{f'spk-goodpokey{x}': ('diag-cart-8mbit.car', args,
                              [(12, '!' + SPKLINE), ('ev', 0, 12, 0xD01F, 8, 'max', 0)])
        for x, args in (('', []), ('-noram', ['--ram', '0']), ('-xl', ['--xl']),
-                       ('-xl-noram', ['--xl', '--ram', '0']))},
-    # a pass on the speaker: with RAM and a noisy bus, stage A's POKEY
-    # check can pass by chance (RANDOM varies; timer 1's bit read 0), and
-    # --seed 1 makes it (so do 4 and 5; 2, 3 and 6 don't: the ROM test's
-    # code, POKEY BAD). The charge (390, 524, 666, 780 Hz), three pauses,
-    # the charge again (at about 5.8 s), until a fresh START goes on. (If
-    # this fails with doom and long beeps, the noise reads came in another
-    # order: pick another seed that passes stage A's check.)
-    'spk-nopokey-pass': ('diag-cart-8mbit.car', ['--nopokey', '--emptyread', 'noise', '--seed', '1',
-                                                 '--con', 'START:8'],
-                         [(4, SPKLINE), beeps(0, 7.5, {390: 2, 524: 2, 666: 2, 780: 2}),
-                          handed(8, 8.5)]),
+                       ('-xl-noram', ['--xl', '--ram', '0']),
+                       ('-turbo2', ['--turbo', '2']), ('-turbo2-noram', ['--turbo', '2', '--ram', '0']),
+                       ('-turbo4', ['--turbo', '4']), ('-turbo4-noram', ['--turbo', '4', '--ram', '0']))},
+    # P_TIMER alone decides (sim.py's --pokeyt4dead: timer 4 never runs
+    # out, RANDOM and timer 1 work: stage A's POKEY check passes, and so
+    # does P_POKEY0). With RAM: a pass, so the charge (390, 524, 666, 780
+    # Hz), three pauses, the charge again (at about 5.8 s), until a fresh
+    # START goes on. With none: the speaker, round after round
+    'spk-t4dead-pass': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--con', 'START:8'],
+                        [(4, SPKLINE), beeps(0, 7.5, {390: 2, 524: 2, 666: 2, 780: 2}),
+                         handed(8, 8.5)]),
+    'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
+                         [(15, SPKLINE), toggles(2, 15, 200), never(r'OS \$', 30)]),
     # a dead POKEY on a real 800 reads a varying bus: never a pass by
     # chance, over five seeds of the noise
     **{f'spk-nopokey-noise-s{n}': ('diag-cart-8mbit.car',
@@ -1750,7 +1757,13 @@ def static_pokey():
     --seed and others for another; on an XL/XE $FF (its pull-ups). And
     nothing written there is kept: SKCTL 0 then a timer set going (IRQEN
     bit 2, STIMER) leaves RANDOM and IRQST reading as before, a frame on,
-    and nothing logged."""
+    and nothing logged. Timer 4 on a 1-tick period (power-on: AUDF 0) with
+    P_TIMER's count written: IRQEN bit 2 set before STIMER latches IRQST
+    bit 2 at once (the worst case of a race on the chip: AHRM p 109, 123),
+    set after it doesn't, and the count runs out on time; clearing IRQEN
+    releases it. --pokeyt4dead: timer 4 never runs out, timer 1 does,
+    RANDOM varies. --turbo 4: RANDOM's fill counts POKEY cycles (27 CPU
+    cycles are 6: $FC; 36 are 9: $FF), a line is 456 CPU cycles."""
     import random
     import sim
     from py65.devices.mpu6502 import MPU
@@ -1776,8 +1789,8 @@ def static_pokey():
                        f'SKCTL 0 on not $FF')
         if not dead:                        # timer 4 (64 kHz, 16 ticks) frozen in init
             hw[0xD208], hw[0xD206], hw[0xD204] = 0, 15, 0
-            hw[IRQEN] = 4
             hw[STIMER] = 0
+            hw[IRQEN] = 4
             hw.mpu.processorCycles += 100 * 114
             if not hw[IRQST] & 4:
                 bad.append('a good POKEY: timer 4 counted in init mode (SKCTL 0)')
@@ -1817,8 +1830,45 @@ def static_pokey():
         seq.setdefault(seed, r)
     if seq[9] == seq[1]:
         bad.append('--seed 9 and --seed 1: the same bytes')
+    for order in ('IRQEN first', 'STIMER first'):   # timer 4 latched by IRQEN on a 1-tick
+        hw = atari()                                 # period (from power-on: AUDF 0)
+        hw[0xD208], hw[0xD204], hw[0xD206] = 8, 63, 0    # (P_TIMER's: joined, 64 ticks)
+        for r in ((IRQEN, STIMER) if order == 'IRQEN first' else (STIMER, IRQEN)):
+            hw[r] = 4
+        early = not hw[IRQST] & 4
+        if early != (order == 'IRQEN first'):
+            bad.append(f'{order}: IRQST bit 2 {"latched" if early else "not latched"} at once')
+        hw[IRQEN] = 0
+        if not hw[IRQST] & 4:
+            bad.append(f'{order}: IRQST bit 2 still latched with IRQEN cleared')
+        if order == 'STIMER first':
+            hw[IRQEN] = 4
+            hw.mpu.processorCycles += 20 * 114
+            if hw[IRQST] & 4:
+                bad.append('STIMER first: timer 4 (64 ticks, 16 lines) not up 20 lines on')
+    hw = atari()                                     # --pokeyt4dead: timer 4 never, timer 1
+    hw.pokeyt4dead = True                            # and RANDOM alive
+    hw[0xD208], hw[0xD204], hw[0xD206], hw[0xD200] = 8, 63, 0, 10
+    hw[STIMER] = 0
+    hw[IRQEN] = 5
+    hw.mpu.processorCycles += 200 * 114
+    if hw[IRQST] & 5 != 4 or len({hw[RANDOM] for _ in range(16)}) == 1:
+        bad.append(f'--pokeyt4dead: IRQST ${hw[IRQST]:02X} (bit 2 up, bit 0 down wanted), '
+                   f'or RANDOM steady')
+    hw = atari()                                     # --turbo 4: RANDOM's fill counts POKEY
+    hw.turbo = 4                                     # cycles, a line 456 CPU cycles
+    hw[SKCTL] = 0
+    hw.mpu.processorCycles += 27                     # (6 POKEY cycles)
+    r6 = hw[RANDOM]
+    hw.mpu.processorCycles += 9
+    r9 = hw[RANDOM]
+    hw.mpu.processorCycles = 456 * 3
+    if (r6, r9, hw.line) != (0xFC, 0xFF, 3):
+        bad.append(f'--turbo 4: RANDOM ${r6:02X} 27 CPU cycles after SKCTL 0, ${r9:02X} after '
+                   f'36, line {hw.line} at 3 x 456: not $FC, $FF, 3')
     print(f'sim.py POKEY: RANDOM $FF with SKCTL 0; --nopokey reads the empty bus and keeps '
-          f'nothing; --seed: {"PASS" if not bad else "FAIL"}')
+          f'nothing; --seed; timer 4 latched by IRQEN before STIMER; --pokeyt4dead; --turbo: '
+          f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)

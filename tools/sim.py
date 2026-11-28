@@ -104,6 +104,15 @@ The other chips' faults (the dead test's chip checks):
                            timer runs
   --seed N                 the seed of --emptyread noise's and --fight flaky's
                            random bits (9 if not given)
+  --pokeyt4dead            POKEY's timer 4 never runs out (IRQST bit 2 never
+                           set), while RANDOM and timer 1 work: a real fault
+                           that passes stage A's POKEY check and fails the
+                           show bank's P_TIMER
+  --turbo N                the CPU N times as fast (2, 4 or 8: the MiSTer's
+                           turbo), ANTIC, GTIA and POKEY as they are: a scan
+                           line is 114 x N CPU cycles, WSYNC waits for its
+                           end, and RANDOM's init-mode fill counts POKEY
+                           cycles
   --piadead                the PIA's direction registers dead: DDRA and DDRB
                            (PACTL/PBCTL bit 2 = 0) read $FF whatever is
                            written (the ports and control registers work)
@@ -136,7 +145,13 @@ Reference Manual, p 103), but only from 9 CPU cycles after init mode is
 entered: 1s come in from the left a bit a cycle (p 112; the bits not yet
 reached read 0 here, the worst case); and a random byte otherwise. In init
 mode the 64 kHz and 15 kHz clocks are frozen, so timers using them don't
-count (p 103).
+count (p 103). Timer 4 with its AUDF 0 when last loaded (by STIMER; from
+power-on, and after the dead test's start clears every AUDF) underflows on
+every 64 kHz tick, and new AUDF values take only at its next reload
+(p 109), so IRQEN bit 2 set before STIMER may meet a tick and latch IRQST
+bit 2 at once: the model latches it every time (the worst case, while no
+STIMER has loaded a longer count since); clearing IRQEN bit 2 releases it,
+STIMER doesn't (p 123).
 GTIA's speaker (CONSOL bit 3, $D01F) is in the sound log: each write that
 changes CONSOL is an event (--events), and the speaker: line at the end
 gives the beeps it made (changes of bit 3 no more than 10 ms apart are one
@@ -277,6 +292,11 @@ class Atari:
         self.vstuck = None       # --vcountstuck: VCOUNT always reads this (a bad ANTIC)
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
+        self.pokeyt4dead = False # --pokeyt4dead: timer 4 never runs out
+        self.t4fast = True       # timer 4's counter on a 1-tick period (its AUDF 0
+                                 # at the last STIMER, or none since power-on)
+        self.t4latch = False     # IRQST bit 2 latched by IRQEN set while it was
+        self.turbo = 1           # --turbo: CPU cycles to a POKEY/ANTIC cycle
         self.nopokey = False     # --nopokey: no POKEY, $D200-$D2FF the empty bus
         self.piadead = False
         self.nopia = False       # --nopia
@@ -290,7 +310,9 @@ class Atari:
         self.floatrand = random.Random(11)
         self.skctl = 0x13        # SKCTL as an OS load leaves it (main: 3 for a .car)
         self.skinit = None       # the CPU cycle init mode (SKCTL bits 0-1 both 0) was entered
-        self.initspan = (None, None)   # its last spell, in lines (entered, left: None, not yet)
+        self.initspan = (None, None)   # its last spell, CPU cycles (entered, left: None, not yet)
+        self.stimer_cyc = 0      # the CPU cycle of the last STIMER, and of the last
+        self.irqen_cyc = 0       # IRQEN write (the timers' counts: _ran)
         self.mute34 = []         # (line, AUDC, value): voice 3 or 4 turned on while
                                  # SKCTL bit 4 (async receive) holds it silent
         self.handed = False      # the dead test has handed over to the suite
@@ -394,27 +416,31 @@ class Atari:
             if on:
                 self.carbank = bank
 
-    def _counted(self, start):
-        """Scan lines POKEY's 64 kHz and 15 kHz clocks ran from line start
-        to now: not while in init mode (SKCTL bits 0 and 1 both 0: the
-        clocks are frozen, so the timers using them don't count; the
-        Altirra Hardware Reference Manual, p 103). The last spell in it is
-        left out."""
-        ln = self.line
+    def _ran(self, start):
+        """POKEY cycles (CPU cycles / --turbo) its 64 kHz and 15 kHz clocks
+        ran from CPU cycle start to now: not while in init mode (SKCTL bits
+        0 and 1 both 0: the clocks are frozen, so the timers using them
+        don't count; the Altirra Hardware Reference Manual, p 103). The
+        last spell in it is left out."""
+        now = self.mpu.processorCycles
         a, b = self.initspan
-        if a is None:
-            return ln - start
-        return ln - start - max(0, min(ln if b is None else b, ln) - max(a, start))
+        t = now - start
+        if a is not None:
+            t -= max(0, min(now if b is None else b, now) - max(a, start))
+        return t // self.turbo
 
-    def _t4lines(self):
-        """Timer 4's period in scan lines: AUDF4, or AUDF4:AUDF3 with voices
-        3 and 4 joined (AUDCTL bit 3), at 64 kHz (15 kHz with AUDCTL bit 0)."""
+    def _t4cycles(self):
+        """Timer 4's period in POKEY cycles: AUDF4, or AUDF4:AUDF3 with
+        voices 3 and 4 joined (AUDCTL bit 3), + 1 ticks of the 64 kHz clock,
+        28 cycles a tick (the 15 kHz clock with AUDCTL bit 0: 114; the
+        AHRM, p 105). The model's count runs its whole period from the later
+        of STIMER and the IRQEN write (the clock's phase can make it up to a
+        tick shorter on the chip)."""
         ctl = self.regs.get(0xD208, 0)
         n = self.regs.get(0xD206, 0)
         if ctl & 8:
             n = n << 8 | self.regs.get(0xD204, 0)
-        clock = 15700 if ctl & 1 else 63921
-        return (n + 1) / clock * 1000 * LINES_PER_MS
+        return (n + 1) * (114 if ctl & 1 else 28)
 
     def peek(self, a):
         """What ANTIC sees: the cartridge ROM where it is mapped, else RAM."""
@@ -438,7 +464,7 @@ class Atari:
 
     @property
     def line(self):
-        return self.mpu.processorCycles // 114
+        return self.mpu.processorCycles // (114 * self.turbo)
 
     def _map(self, a):
         if self.mirror and 0x8000 <= a < 0xC000:
@@ -545,7 +571,8 @@ class Atari:
                     # other bits are the counter's old ones: read here as 0,
                     # the worst case, so a read too soon fails every time
                     # (on the chip, most times: Altirra reads $FC 6 cycles in)
-                    k = 99 if self.skinit is None else self.mpu.processorCycles - self.skinit
+                    k = (99 if self.skinit is None
+                         else (self.mpu.processorCycles - self.skinit) // self.turbo)
                     return 0xFF if k >= 9 else (0xFF00 >> min(k, 7)) & 0xFF
                 return random.randrange(256)
             if a == 0xD40B:
@@ -591,10 +618,11 @@ class Atari:
                                              for e in self.presses if e[2] == 'BREAK'):
                     v &= ~0x80
                 if (self.irqen & 1 and self.stimer is not None
-                        and self._counted(self.stimer) > 63 and not self.pokeydead):
+                        and self._ran(self.stimer_cyc) > 63 * 114 and not self.pokeydead):
                     v &= ~1
-                if (self.irqen & 4 and self.stimer is not None
-                        and self._counted(max(self.stimer, self.irqen_line)) > self._t4lines()):
+                if (self.irqen & 4 and not self.pokeyt4dead and (self.t4latch or (
+                        self.stimer is not None
+                        and self._ran(max(self.stimer_cyc, self.irqen_cyc)) >= self._t4cycles()))):
                     v &= ~4
                 return v
             if 0xD200 <= a < 0xD208:
@@ -669,17 +697,33 @@ class Atari:
                                                       or self.line >= self.aline):
                 a = a & ~self.amask | self.aset     # --piaa0/1: as the PIA decodes it
             if a == 0xD20E:
+                # IRQEN bit 2 set while timer 4 is still on a 1-tick period
+                # (its AUDF 0 when last loaded, no STIMER since its new AUDF
+                # writes: it underflows on every 64 kHz tick) latches IRQST
+                # bit 2 at once, the worst case of a race on the chip; only
+                # clearing IRQEN bit 2 lets it go (STIMER doesn't)
+                if v & 4 and not self.irqen & 4 and self.t4fast:
+                    self.t4latch = True
+                if not v & 4:
+                    self.t4latch = False
                 self.irqen, self.irqen_line = v, self.line
+                self.irqen_cyc = self.mpu.processorCycles
             if a == 0xD209:
                 self.stimer = self.line
+                self.stimer_cyc = self.mpu.processorCycles
+                ctl = self.regs.get(0xD208, 0)   # STIMER loads AUDF3/AUDF4
+                n = self.regs.get(0xD206, 0)
+                if ctl & 8:
+                    n = n << 8 | self.regs.get(0xD204, 0)
+                self.t4fast = n == 0
             if a in (0xD01D, 0xD407):
                 self.pm[a] = v
             if a == 0xD20F:
                 if not v & 3 and self.skctl & 3:      # init mode entered
                     self.skinit = self.mpu.processorCycles
-                    self.initspan = (self.line, None)
+                    self.initspan = (self.skinit, None)
                 elif v & 3 and not self.skctl & 3 and self.initspan[0] is not None:
-                    self.initspan = (self.initspan[0], self.line)   # and left
+                    self.initspan = (self.initspan[0], self.mpu.processorCycles)   # and left
                 self.skctl = v
             # POKEY's async receive mode (SKCTL bit 4, as SIO leaves it) holds
             # timers 3 and 4 until a start bit: those voices make no sound
@@ -707,7 +751,7 @@ class Atari:
                 if len(self.dlw) > 400:
                     self.dlw = [w for w in self.dlw if w[0] > self.line - 3 * self.frame_lines]
             if a == 0xD40A:
-                self.mpu.processorCycles = (self.line + 1) * 114
+                self.mpu.processorCycles = (self.line + 1) * 114 * self.turbo
             elif a in (0xD01A, 0xD200, 0xD201, 0xD01F, 0xD40E, 0xD400,
                        0xD402, 0xD403, 0xD302, 0xD301, 0xD017, 0xD018,
                        0xD012, 0xD013, 0xD014, 0xD015, 0xD401, 0xD409,
@@ -1356,6 +1400,10 @@ def main():
     ap.add_argument('--nopokey', action='store_true',
                     help='no POKEY: $D200-$D2FF read the empty bus ($D2, --emptyread noise: '
                     'anything; XL/XE: $FF) and keep nothing')
+    ap.add_argument('--pokeyt4dead', action='store_true',
+                    help='timer 4 never runs out (RANDOM and timer 1 alive)')
+    ap.add_argument('--turbo', type=int, default=1, choices=(1, 2, 4, 8),
+                    help="the CPU N times as fast (the MiSTer's turbo); the chips as they are")
     ap.add_argument('--seed', type=int, default=9,
                     help="the seed of --emptyread noise's and --fight flaky's random bits")
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
@@ -1485,6 +1533,8 @@ def main():
     hw.vstuck = a.vcountstuck
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
     hw.nopokey = a.nopokey
+    hw.pokeyt4dead = a.pokeyt4dead
+    hw.turbo = a.turbo
     hw.boardrand = random.Random(a.seed)
     hw.nopia = a.nopia
     hw.piaa(a.piaa0, a.piaa1, a.piaaat)

@@ -466,13 +466,18 @@ with `RAMOK`, else `DT_KEYS_NORAM`. The standalone has no hand-over.
 `show` starts with the probes (`probe.asm`: macros, registers only, a
 counted limit, a fail label; none touches S, DDRA, DDRB or PACTL/PBCTL
 bits 0, 1 and 4): `P_POKEY0` (SKCTL 0, then RANDOM must read $FF 8 reads
-running, the first 27 cycles after the write: the AHRM, p 103 and p 112:
+running, the first 87 cycles after the write: the AHRM, p 103 and p 112:
 in init mode 1s fill RANDOM from the left a bit a cycle, so $FF only
-from 9 cycles on; v0.16's first build read it after 6, and on Mike's real
-800 and 800XL, good POKEYs both, took the speaker; SKCTL back to 3) and `P_TIMER` (voices 3+4
-joined at 64 kHz, a count of 64 ticks, IRQEN bit 2, STIMER: IRQST bit 2
-must read 1 16 times, 0 inside 256 tries, 0 8 more times, and 1 8 times
-once IRQEN is cleared; IRQEN and AUDCTL back to 0). A steady bus fails
+from 9 POKEY cycles on, and 87 CPU cycles are 21.75 of them with the
+MiSTer's 4x turbo; v0.16's first build read it after 6, and on Mike's
+real 800 and 800XL, good POKEYs both, took the speaker; SKCTL back to 3)
+and `P_TIMER` (IRQEN 0, voices 3+4 joined at 64 kHz, a count of 64
+ticks, STIMER, and only then IRQEN bit 2: set before STIMER, it can meet
+the old count's underflow and latch at once, as the dead test's start
+leaves AUDF3/AUDF4 0, a 1-tick period: the AHRM, p 109, 123, ruling R18;
+then IRQST bit 2 must read 1 16 times, 0 inside 256 tries of 56 cycles
+(8 times the count; twice at 4x turbo: ruling R19), 0 8 more times, and
+1 8 times once IRQEN is cleared; IRQEN and AUDCTL back to 0). A steady bus fails
 one or the other ($D2 the first, $FF the second); a varying one passes
 both about 1 time in 2^96. Either fail goes to `spk_loop`: the title and
 `DT_SPK` (`POKEY BAD: BEEPS ON THE SPEAKER`, from `build/dtextshow.asm`:
@@ -494,8 +499,9 @@ and once a quarter unit. No RAM: round after round, never the ROM phase
 `sim.py --nopokey` (with `--emptyread noise` and `--seed`) and the `spk-*`
 checks test it; `deadtest.py --static` checks the model (a good POKEY's
 RANDOM reads $FC 6 cycles after SKCTL 0 and $FF from 9 on, its timers
-don't count in init mode, `--nopokey` reads the empty bus and keeps
-nothing; `spk-goodpokey*`: a good POKEY never takes the speaker); `sim.py`'s `speaker:` line gives the beeps.
+don't count in init mode, IRQEN bit 2 set while timer 4 is on a 1-tick
+period latches, `--nopokey` reads the empty bus and keeps nothing;
+`spk-goodpokey*`: a good POKEY never takes the speaker); `sim.py`'s `speaker:` line gives the beeps.
 
 **The words** (`tools/mkwords.py`, espeak-ng 1.52.0, the settings in
 `words/words.txt`; a `<name>.wav` there replaces a word) are 4-bit levels
@@ -1342,8 +1348,11 @@ at 0 and 1, A1 from 30 s on, `--piaaat`; `BAD: REGISTER SELECT`, spoken
 `toggles()`, its beeps by pitch by `beeps()`, a fresh START going on with
 RAM, `handed()`, never the ROM phase with none; the bus steady at $D2, at
 $FF on an XL/XE and with `--emptyread ff`, and varying over five
-`--seed`s; `-pass`: a seed whose noise passes stage A's POKEY check, so
-the charge plays on the speaker), and the machine test's rules
+`--seed`s; `spk-t4dead-pass` and `-noram`: `--pokeyt4dead`, timer 4
+dead, RANDOM and timer 1 working, so P_TIMER alone decides: with RAM
+stage A passes and the charge plays on the speaker; `spk-goodpokey*`: a
+good POKEY never takes the speaker, on an 800 and an XL, with RAM and
+without, and with `--turbo 2` and `4`), and the machine test's rules
 (`mach-*`; `mach-tr-c0e0-settle1` and `-settle3` pin "a difference seen,
 not in all eight bits: an XL/XE" with a bit that reads wrong once and
 then right, on `build/scratch/tr-e0c0.rom`, which `deadtest.py` makes).
@@ -1377,7 +1386,10 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   PIA decodes them with A0's or A1's pin at 0 or 1, from power-on or
   later; and its POKEY: a good one's RANDOM reads $FC 6 cycles after
   SKCTL 0 (1s coming in a bit a cycle) and $FF from 9 on, and varies with
-  SKCTL 3, timer 4 doesn't count in init mode, `--pokeydead`'s reads $FF both ways, `--nopokey`
+  SKCTL 3, timer 4 doesn't count in init mode, IRQEN bit 2 set before
+  STIMER with timer 4 on a 1-tick period latches at once and after it
+  doesn't, `--pokeyt4dead` stops timer 4 alone, `--turbo 4` counts the
+  fill in POKEY cycles, `--pokeydead`'s reads $FF both ways, `--nopokey`
   reads $D2 on a 400/800 and $FF on an XL/XE everywhere in $D200-$D2FF
   and keeps nothing written there, varies with `--emptyread noise`, the
   same for the same `--seed`.
@@ -1415,7 +1427,13 @@ an XL/XE, anything with `--emptyread noise`; nothing written there is
 kept or logged, no timer runs; a good POKEY's RANDOM reads $FF while
 SKCTL bits 0-1 are 0, from 9 cycles after they were cleared, the bits not
 yet filled reading 0 before that; its timers don't count meanwhile: the
-AHRM, p 103 and p 112), `--seed N` (the noise's seed, 9 if not given),
+AHRM, p 103 and p 112; timer 4 counts POKEY cycles, (N + 1) x 28 at 64
+kHz, p 105, from the later of STIMER and IRQEN; IRQEN bit 2 set while
+it is on a 1-tick period, AUDF 0 when STIMER last loaded it, as from
+power-on, latches at once, the worst case of a race, p 109, 123),
+`--pokeyt4dead` (timer 4 never runs out; RANDOM and timer 1 work),
+`--turbo N` (the CPU N times as fast as the chips, 2, 4 or 8: the
+MiSTer's turbo), `--seed N` (the noise's seed, 9 if not given),
 `--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read $D3 and keep
 nothing), `--piaa0 LEVEL` and `--piaa1 LEVEL` (A0 or A1 not reaching the
 PIA: its RS1 or RS0 pin at LEVEL, 0 or 1, whatever the address is:
