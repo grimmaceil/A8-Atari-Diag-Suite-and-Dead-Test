@@ -219,6 +219,7 @@ Task 4 found the boot disk's ROM piece (an 8K machine, limit $1BFF) with 47 byte
   - It counts only after both were seen up at least once since the count began.
   - The row under the counter says `START SKIPS THIS CHECK`. A skip shows `CARTRIDGE  SKIPPED AT BANK n` and makes the result "not every test ran".
   - After a skip the test waits until START and fire are both up before its result screen.
+  - **Superseded as built** (the spec's Task 5 As built has the rulings): the line is `DIAG CART  SKIPPED AT BANK n` (ruling R24); START, fire on stick 1 and fire on stick 2 (R29) are each armed on their own once seen up (R28), not "both"; after a skip the wait is for the key that skipped only (R30), counted (65,536 loops of a scan line or two: about 4 to 8 s at most).
 
 - [ ] **Step 1: Write the failing checks.**
   - **carttest** `'t1-unstable-os'`: `--romflaky E000-F000:3` on a 400/800. `OS $E000` shows `UNSTABLE`, and the other two chips are named.

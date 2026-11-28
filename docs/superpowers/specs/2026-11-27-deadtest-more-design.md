@@ -1297,12 +1297,16 @@ not contradicted that reading.
 - It is looked at between banks, every 0.23 s. Interrupts are off there,
   so CONSOL, TRIG0 and TRIG1 are read directly.
 - **Shown:** the row under the counter says `START SKIPS THIS CHECK`. The
-  result line says `CARTRIDGE  SKIPPED AT BANK n`.
+  result line says `CARTRIDGE  SKIPPED AT BANK n`. **(Superseded:** as
+  built it is `DIAG CART  SKIPPED AT BANK n`, the self-check line's own
+  label: ruling R24.)
 - **A skipped check is not a pass.** Test 1's result is then the suite's
   "not every test ran" (steady yellow, the start-up chirp), unless
   something failed.
 - After a skip the test waits for START to come up before its result
   screen, so the same press does not also leave that screen.
+  **(Superseded:** as built it waits for the key that skipped, that one
+  only, counted: rulings R28-R30, in the As built below.)
 - **The same rule for the dead test:** any cartridge read longer than 2 s
   must have this skip. The design has none: its one read is 0.5 s.
 
@@ -1331,8 +1335,10 @@ not contradicted that reading.
   1: rulings R28, R29; the first build armed START and fire together):
   sk_show's return dropped, `SKAT` (T3D+$1D) the banks checked,
   `ROMHAVE` bit 0 (`RH_SK`), then a counted wait for the key that
-  skipped to come up, that one only (R30; 65,536 lines, about 4.2 s at
-  most). Row 6 says `START SKIPS THIS
+  skipped to come up, that one only (R30; 65,536 loops of a scan line or
+  two each, the second where ANTIC's DMA takes enough of the first: about
+  4 to 8 s at most on hardware, 4.2 s in the simulator, which has no
+  DMA). Row 6 says `START SKIPS THIS
   CHECK`; the line `DIAG CART  SKIPPED AT BANK n` (ruling R24: the
   self-check line's own label, not `CARTRIDGE`), on the results page
   too; test 1's result and the final partial (ruling R26).

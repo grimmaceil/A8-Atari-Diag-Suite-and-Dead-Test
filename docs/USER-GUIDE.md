@@ -206,8 +206,8 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   since the count began, so one held from before, or stuck, never skips,
   and it doesn't keep the others from skipping (a stuck joystick button
   is common on a sick machine). After a skip the test waits for you to
-  let go of the key that skipped (4 s at most) before its result, so the
-  same press doesn't also leave it.
+  let go of the key that skipped (a few seconds at most) before its
+  result, so the same press doesn't also leave it.
 
 #### On an 8 Mbit MaxFlash
 

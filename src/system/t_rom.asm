@@ -724,9 +724,11 @@ sk_end	lda BWHAVE
 ; ss_sk: the count skipped (sk_show; A = the keys that skipped): the bank
 ; it ended at (SKAT, RH_SK), then a wait for those keys to come up, so the
 ; press that skipped doesn't also leave the result (ruling R30: only the
-; key that skipped; another key held or stuck costs nothing): 4 s at most
-; (65536 lines; a key stuck down then: the result's own hold waits for it
-; to be released).
+; key that skipped; another key held or stuck costs nothing): 65536 loops
+; at most, each a scan line or two (ss_w's 66 cycles after its WSYNC spill
+; into a second line where ANTIC's DMA takes enough of the first), so about
+; 4 to 8 s (a key stuck down then: the result's own hold waits for it to be
+; released).
 ss_sk	sta SKDN
 	pla			; (sk_show's return: this returns from selfchk)
 	pla

@@ -41,12 +41,13 @@ OS800 = sysrom('0E86D61D')      # 400/800 OS rev B NTSC
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 T1ST = 48                       # s: t1-stable's and t1-unstable's look (their result
-                                # from 45.0 s: test 1's page from 34.0 s, every ROM read
-                                # twice; t1-stable's was 40.0 s with one read)
+                                # from 39.2 s and 41.2 s since 0.16's Task 5b: test 1's
+                                # page from 34.0 s; 45.0 s with the CRC32 twice, Task 5;
+                                # t1-stable's was 40.0 s with one read)
 T1Q = 40                        # s: t1-quick's look (0.16's Task 5b: its result from
                                 # 45.0 s before, 41.6 s with the $E000 half only when shown)
-T1UO = 40                       # s: t1-unstable-os's look (its result from 35.5 s)
-T1UB = 52                       # s: t1-unstable-basic's (from 48.5 s)
+T1UO = 40                       # s: t1-unstable-os's look (its result from 33.8 s)
+T1UB = 52                       # s: t1-unstable-basic's (from 41.2 s)
 sys.path.insert(0, str(TOOLS))
 import suitepool   # noqa: E402
 
@@ -152,8 +153,9 @@ CHECKS = {
                      (52, 62, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
                      (56, 64, 'COLBK $34')]),
     # S in the RAM test (CTRL+S from 2 s): test 1 names the chip (its page
-    # from 15.9 s, its result from 26.9 s: 21.9 s before 0.16's Task 5,
-    # every ROM read twice), row 20 RAM NOT TESTED, yellow, never green;
+    # from 15.9 s, its result from 21.1 s since 0.16's Task 5b: 26.9 s
+    # with the CRC32 twice, 21.9 s with one read), row 20 RAM NOT TESTED,
+    # yellow, never green;
     # START at 30 the menu, 8 at 36 the results: line 0 SKIPPED and row 20
     # there too
     't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:2:8,35:36:0.3',
@@ -165,9 +167,9 @@ CHECKS = {
     # test 1 run again after the RAM test, run again from the menu through
     # the RAM piece (0: xram), found a fault: NOT JUDGED, and its earlier
     # run's PASS gone, on its line and the menu's (carttest.py's t1-rerun,
-    # the cartridge's). S at 2 s, test 1 judged (its result from 26.9 s:
-    # 5 s later than before 0.16's Task 5, so every press after it is 5 s
-    # later too); START at 29 the menu; 0 at 35 the RAM test again, bank 2
+    # the cartridge's). S at 2 s, test 1 judged (its result from 21.1 s
+    # since 0.16's Task 5b; the presses after it were set for Task 5's
+    # 26.9 s, which stays inside them); START at 29 the menu; 0 at 35 the RAM test again, bank 2
     # D4 (its summary by 59 s); START at 61 the menu; 1 at 71 test 1;
     # START at 85 the menu
     't1-rerun': (real_disk, ['--xl', '--osrom', OSXL, '--stuck', '2:5:0',

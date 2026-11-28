@@ -1196,7 +1196,10 @@ START or fire, on a stick in port 1 or 2.
   zero page, for the results page too) and `ROMHAVE` bit 0 (`RH_SK`) is
   set. Then it waits for the key that skipped (`SKDN`) to come up, only
   that one (ruling R30: another key held or stuck costs nothing),
-  counted: 65,536 scan lines (about 4.2 s) at most; the result's own hold
+  counted: 65,536 loops at most (`ss_w`), each a scan line or two (its
+  66 cycles after a WSYNC spill into a second line where ANTIC's DMA
+  takes enough of the first; the simulator has no DMA and counts one), so
+  about 4 to 8 s at most on hardware; the result's own hold
   waits for a release anyway (report.asm's `HARMED`), so a key stuck down
   after the skip only ends the wait.
 - **Shown:** the self-check's line says `DIAG CART  SKIPPED AT BANK n`

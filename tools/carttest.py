@@ -38,10 +38,11 @@ LINES_PER_S = 15700
 STEP = 2
 CART_T = 30                     # s: the 8k RAM tape's results are up by then (13 s)
 XEGS32K = 70                    # s: rom-xegs' and rom-xegs-bad's look (the lines up by then:
-                                # from 67.1 s since 0.16's Task 5, every ROM read twice)
-NOISE16K = 38                   # s: rom-600xl-noise's (from 35.9 s)
-SLOT32K = 54                    # s: rom-rev4-slot's (from 51.7 s)
-XEGS16K = 42                    # s: rom-xegs-16k's (from 39.3 s)
+                                # from 58.9 s since 0.16's Task 5b, the CRC-8 rider; 67.1 s
+                                # with the CRC32 twice, Task 5)
+NOISE16K = 38                   # s: rom-600xl-noise's (from 29.0 s; 35.9 s before Task 5b)
+SLOT32K = 54                    # s: rom-rev4-slot's (from 44.8 s; 51.7 s before Task 5b)
+XEGS16K = 42                    # s: rom-xegs-16k's (from 31.1 s; 39.3 s before Task 5b)
 DIAGCART_T = 40                 # s: diagcart's (its summary is up from 37.4 s, first at
                                 # the 38 s look: this one is the next, and not yet at
                                 # 36 s; the dead test's pass holds 15 s: 29.7 s with its
@@ -60,7 +61,7 @@ T1Q8 = 10                       # s: rom-8k-xl-quick's look (its result from 16.
                                 # 0.16's Task 5b, 12.7 s with the $E000 half only when
                                 # shown)
 T1U8X = 20                      # s: the 8K ROM tape's XL/XE checks' look
-T1C8 = 10                       # s: rom-8k-crc8's end (zero page then; its result from 6.9 s)
+T1C8 = 10                       # s: rom-8k-crc8's end (zero page then; its result from 5.5 s)
 
 
 def crc8(data, c=0xFF):
@@ -344,9 +345,10 @@ CHECKS = {
     # cycle is likely so ram pass state in ram won't work, just ignore"):
     # test 1 as before Task 4, no RAM NOT TESTED, and a good machine green
     # with the charge (AUDF1 81). The 8K ROM tape: its page and its end
-    # from 6.9 s (4.8 s before 0.16's Task 5: every ROM read twice). The
-    # 16k system tape: test 1 from its menu at 20 s, its result from
-    # 32.6 s; START at 38 the menu, 8 at 42 the results (yellow: tests 2-7
+    # from 5.5 s (6.9 s with the CRC32 twice, 0.16's Task 5; 4.8 s with
+    # one read). The 16k system tape: test 1 from its menu at 20 s, its
+    # result from 26.9 s (32.6 s before Task 5b); START at 38 the menu, 8
+    # at 42 the results (yellow: tests 2-7
     # not run), no note there either
     'rom-8k-norule': ('diag-8k-02-rom.cas', [],
                       [(8, 'TEST 1 PASS'), (2, 12, '!RAM NOT TESTED'), (5, 12, 'COLBK $C8'),
@@ -448,7 +450,7 @@ CHECKS = {
     # is only for the key that skipped. t1-skip-firestuck: fire held from
     # the RAM summary (as t1-skip-fire), START at T1SKS in the count: the
     # skip, its line by T1SKS + 3 (with a wait for fire too it would be
-    # 4.2 s later), yellow. t1-skip-startstuck: START down from 65.4 s
+    # 4.2 s later in the simulator, which has no DMA), yellow. t1-skip-startstuck: START down from 65.4 s
     # (as t1-skip-held), fire at T1SKT. t1-skip-fire2: fire on stick 2
     # (TRIG1, sim.py's FIRE2) in a 400/800's count, as t1-skip's START
     't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
