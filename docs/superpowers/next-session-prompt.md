@@ -14,8 +14,8 @@ Read first, in this order:
    - The fault core: `C:\Users\grimm\mister-atari800-faults\.superpowers\sdd\2026-11-27-atari800-faults\progress.md`.
 
 Then:
-- **Phase 0, in `atari-diag-cassettes`:** finish Task 5 (test 1's double read and the skip; test 3 has moved to cartridge bank 2), then 5b, 6 (the serial console at 9600) and 7 (all suites, the deploy, my hardware check). Work subagent-driven, as the ledger shows.
-- **The fault core, in `C:\Users\grimm\mister-atari800-faults`:** finish Task 6 (the Faults menu page), then Task 7 (builds compared with the baseline) and Task 8 (my hardware steps on the MiSTer). Its Quartus builds need `quartus_map.exe` back from COMODO's quarantine first; ask me if it isn't.
+- **Phase 0, in `atari-diag-cassettes`:** Task 5 is done (test 1's double read and the skip; not yet on my hardware). Next is 5b (with the carries in the ledger's "Resume here"), then 6 (the serial console at 9600) and 7 (all suites, the deploy, my hardware check). Work subagent-driven, as the ledger shows.
+- **The fault core, in `C:\Users\grimm\mister-atari800-faults`:** Tasks 0-6 are done. Next is the Quartus 17.0.2 update reinstall (COMODO took `quartus_map.exe`; I sign in to Altera and click the licence), then Task 7 (builds compared with the baseline) and Task 8 (my hardware steps on the MiSTer). Check that `quartus_map.exe` runs before any build.
 - **After Phase 0:** write the next plan (the tree design's phase 1) with superpowers:writing-plans.
 
 My rules (all in memory):

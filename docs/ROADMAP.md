@@ -26,7 +26,8 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 - **Design:** `docs/superpowers/specs/2026-11-27-deadtest-more-design.md`, the tree design's companion. Mike approved it. Its rule: as much as possible is tested with no RAM on a very sick machine, and every failure is a branch.
 - **Plan:** `docs/superpowers/plans/2026-11-27-deadtest-more-phase0.md`.
 - **Ledger** (rulings R0-R27, every review, every deferred minor): `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`, on disk, not in git.
-- **Checkpoint:** tag `good-2026-11-28` = ecd864d. Tasks 1, 8, 2, 3, 4 and 4b are done and reviewed.
+- **Checkpoint:** tag `good-2026-11-28` = ecd864d, the last build Mike called good (Tasks 1, 8, 2, 3, 4, 4b).
+- **Since then:** Task 5 is done and reviewed (04948ed); it is on `_diag` but not yet tested on hardware.
 
 | Task | What | State |
 |---|---|---|
@@ -36,13 +37,13 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 | 3 | GTIA's speaker when POKEY is out; POKEY probes a varying bus can't fool | done. **Good on Mike's 800 and 800XL** (the 21:53 build) |
 | 4 | test 1: CRC32 only on RAM the RAM test passed (the cartridge, the 32k+ tape) | done |
 | 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done |
-| 5 | test 1 reads every ROM twice (UNSTABLE per chip); START or fire skips the cartridge count; test 3 moves to cartridge bank 2 for room (R27) | **in progress** |
-| 5b | tapes and disks: a CRC-8 second read where it fits | next |
+| 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done; **not yet on hardware**. On an XL/XE tape or disk test 1 now takes about 14 s (was 7.7) |
+| 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed (should bring 14 s back to about 11) | **next** |
 | 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC) | next |
 | 7 | all suites, the deploy, Mike's hardware check | last |
 
 **What `_diag` holds now:**
-- The 8 Mbit cartridge is Task 5's work in progress (03:49).
+- The 8 Mbit cartridge is Task 5's finished build (04948ed).
 - The boot disk is Task 4b's.
 - To rebuild the checkpoint: `git checkout good-2026-11-28`, then `python tools/build.py`.
 
@@ -73,12 +74,11 @@ A separate repo: `C:/Users/grimm/mister-atari800-faults`, a fork of MiSTer-devel
 - **Plan:** `docs/superpowers/plans/2026-11-27-atari800-faults.md`.
 - **Ledger:** `.superpowers/sdd/2026-11-27-atari800-faults/progress.md` (rulings FR1-FR10).
 - **State:**
-  - **Done and reviewed, Tasks 0-5:** the toolchain and baseline build, the fault block, the read-source tags, the settings latch, the wiring.
-  - **Task 6:** the Faults menu page; the menu note becomes two short lines.
+  - **Done and reviewed, Tasks 0-6:** the toolchain and baseline build, the fault block, the read-source tags, the settings latch, the wiring, the Faults menu page (every option fits the 28-column OSD).
   - **Task 7:** builds, compared with the baseline.
   - **Task 8:** Mike's hardware steps.
 - **Toolchain:** Quartus Prime Lite 17.0.2 at `C:/intelFPGA_lite/17.0`; GHDL 6.0.0 at `C:/Users/grimm/tools/ghdl`.
-- **Blocker:** COMODO antivirus quarantined `quartus_map.exe` (2026-11-28 03:38). Mike restores it, and perhaps excludes the folder, before any Quartus build (Task 5's synthesis re-run, Task 7).
+- **Blocker:** COMODO antivirus quarantined `quartus_map.exe` (2026-11-28 03:38), so nothing new has been compiled yet. Mike chose to reinstall the 17.0.2 update: `QuartusSetup-17.0.2.602-windows.exe` (1.7 GB, sha1 `79a8938a940d09572b4e24d16e8904b45b5c911a`) from Altera's Quartus Prime Lite 17.0 Windows page, Updates tab. Mike signs in and accepts the licence. Keep COMODO off, or add the exclusion, before the first build.
 
 ## Built on branch `rom-id` (local, not pushed)
 
