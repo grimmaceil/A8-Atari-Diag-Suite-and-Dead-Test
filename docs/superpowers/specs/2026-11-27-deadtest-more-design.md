@@ -1492,9 +1492,11 @@ chips itself and polls with interrupts masked. Four things remain:
   machine by ruling R11 (fix round 1; stage A's $C000 test, as first
   built, took Mike's 800 with the $E000 chip in the math socket for an
   XL/XE and an 800XL with a flaky OS bit for a 400/800): with DDRB $FF,
-  PB0 = 0; 16 bytes at $F000 that read back $55 and $AA (RAM under the
-  OS), or read $FF twice with PB0 = 0 and not all $FF with PB0 = 1 (a 16K
-  600XL), are an XL/XE; else a 400/800. PB0 back to 1 at once. One macro,
+  PB0 = 0; 12 of 16 bytes there whose readings after $55 and after $AA
+  differ in 6 bits or more (RAM under the OS, a stuck bit or two
+  allowed: ruling R13, fix round 2), or 16 bytes at $F000 reading $FF
+  twice with PB0 = 0 and not all $FF with PB0 = 1 (a 16K 600XL), are an
+  XL/XE; else a 400/800. PB0 back to 1 at once. One macro,
   `common/machtest.asm`'s `MACHTEST`, in `entry` and stage A's `rstart`.
   Then DDRB ($FF or 0), PACTL and PBCTL $3C. `detect` reads DDRB as
   before.

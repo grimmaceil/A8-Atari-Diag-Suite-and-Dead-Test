@@ -271,18 +271,23 @@ the OS used to set, the suite sets itself:
   OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off),
   DDRA 0, then the machine (`common/machtest.asm`'s `MACHTEST`, which
   stage A's `rstart` uses too, so the two agree; the coordinator's ruling
-  R11): with DDRB $FF, PB0 = 0, and an XL/XE is a machine where that
-  switches the OS ROM out: 16 bytes at $F000 (ROM in every listed OS, none
-  all $FF there) each read back $55 and $AA as written (RAM under the OS),
-  or each reads $FF twice (an XL's pull-ups, nothing under the OS: a 16K
-  600XL) while with PB0 = 1 not all do. Anything else is a 400/800, whose
-  PB0 switches no memory. PB0 goes back to 1 at once. DDRB stays $FF on an
+  R11, R13): with DDRB $FF, PB0 = 0, and an XL/XE is a machine where that
+  switches the OS ROM out: of 16 bytes there (from $F000, ROM in every
+  listed OS), 12 or more like RAM, their readings after $55 and after $AA
+  differing in 6 bits or more (ROM differs in none, or a bit or two if
+  flaky; a dead RAM chip's stuck bit in every byte still leaves 7), or
+  16 bytes at $F000 (none all $FF in any listed OS) each reading $FF twice
+  (an XL's pull-ups, nothing under the OS: a 16K 600XL) while with PB0 = 1
+  not all do. Anything else is a 400/800, whose PB0 switches no memory.
+  PB0 goes back to 1 at once. DDRB stays $FF on an
   XL/XE, 0 on a 400/800; PACTL and PBCTL $3C. `detect` (`display.asm`)
   reads DDRB as it always has. Not by $C000: Mike's 800 with the $E000
   chip in the math socket reads steady ROM there and was taken for an
   XL/XE (port B then drove joystick ports 3 and 4), and an 800XL with a
   flaky OS bit there for a 400/800 (`go-board-mike`, `go-xl-flaky`;
-  `go-600xl` the 16K 600XL).
+  `go-600xl` the 16K 600XL; `go-xl-badram` an XL/XE with a bit stuck in
+  the RAM under its OS, which the first read-back, exact, took for a
+  400/800).
 - **The font**: the suite's own, the dead test's (`font.txt`, with the
   keyboard test's arrows and bar added as `= $5C`-`= $5F` and `= $7C`;
   `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and

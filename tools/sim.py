@@ -8,6 +8,8 @@ logged, WSYNC = one scanline. No ANTIC/GTIA/POKEY beyond that.
 
 Real hardware faults can be simulated, independent of the FAULT build flag:
   --stuck BANK:BIT:LEVEL   e.g. 2:5:0 = bank 2 ($4000-$7FFF), D4 stuck low
+                           (bank 4: $C000-$FFFF, the RAM under an XL/XE's
+                           OS, read with the OS switched out)
   --stuck LO-HI:BIT:LEVEL  e.g. 0200-0400:1:1 = D0 stuck high in $0200-$03FF
   --stuck xN:BIT:LEVEL     the same in 130XE extended bank N (0-3, --xe)
   --mirror                 bank 3 aliases bank 2 (a missing address line)
@@ -122,8 +124,9 @@ the hand-over, or at the start.
                            OS's handler (a jump to VVBLKI)
 An XL/XE with its OS switched out (PORTB bit 0 = 0) and no RAM under it
 (--ram below $C000: a 16K 600XL) reads $FF there, as an XL's data bus,
-with its pull-ups, does where nothing answers (up to 0.16's Task 8 fix:
-the address's high byte); writes there are lost.
+with its pull-ups, does where nothing answers (the project's record,
+from Altirra's help: DEVELOPMENT.md; up to 0.16's Task 8 fix: the
+address's high byte); writes there are lost.
 A font in an empty socket: a screen whose font (CHBASE) is in a 400/800 OS
 chip that isn't there (--nochip, or no chip answering on --sockets) or
 under an XL/XE's OS switched out with no RAM there is unreadable: the

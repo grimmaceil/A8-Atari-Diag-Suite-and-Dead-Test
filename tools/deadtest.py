@@ -489,6 +489,19 @@ CHECKS = {
                   (4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (40, 'FOUND: XL/XE  RAM 16K'),
                   (40, '!FOUND: 400/800'), ('out', 'hand-over at', 19),
                   ('out', '!romtrap:', 40), ('out', '!font:', 40)]),
+    # (ruling R13) an XL/XE with a RAM data bit stuck under its OS (bank 4,
+    # $C000-$FFFF: one bad chip of an XL's 64K puts it in every byte,
+    # $F000-$F00F too): still an XL/XE (MACHTEST's step 1 takes a byte
+    # whose $55 and $AA readings differ in 6 bits or more, 12 of 16), and
+    # the fault reported as ever, bank 4 failed on the RAM test's summary
+    # (the FOUND line's RAM says 48K, as before: boot.asm's size probe
+    # counts the RAM under the OS only when an inverted byte sticks)
+    'go-xl-badram': ('diag-cart-8mbit.car', ['--xl', '--stuck', '4:3:0', '--romtrap', *SFONT],
+                     [(4, 'OS XL/XE   REV 2'), (4, 'DEAD TEST -- PASS'),
+                      (40, 'FOUND: XL/XE'), (40, '!FOUND: 400/800'),
+                      ever(r'^\d\d\|7 BANK 4 \$C000-\$FFFF +fail', 60),
+                      ('out', 'hand-over at', 19), ('out', '!romtrap:', 60),
+                      ('out', '!font:', 60)]),
     'show-16k': ('diag-cart-8mbit.car', ['--ram', '0x4000'],
                  [(4, 'BANK 2 $4000-$7FFF  NO RAM'), (4, 'BANK 3 $8000-$9FFF  NO RAM'),
                   (4, 'DEAD TEST -- PASS')]),
