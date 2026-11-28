@@ -1607,7 +1607,7 @@ cartridge images, for the console.
 
 | Phase | The tree design's goal | Added here |
 |---|---|---|
-| 1 | the loop for every case | `probe.asm`; the plain show in every display bank; the kernel show's once-a-frame timer check (the full `P_POKEY` only where a line or phrase starts); the sound steps for the RAM code; the three groups, each fresh by itself, and the probe at a press; the life sign. Phase 0c's own loop goes: the plain show replaces it |
+| 1 | the loop for every case | `probe.asm`; the plain show in every display bank; the kernel show's once-a-frame timer check (the full `P_POKEY` only where a line or phrase starts); the sound steps for the RAM code; the three groups, each fresh by itself, and the probe at a press; the life sign; the PIA's select lines (A0, A1) checked before stage B, no results kept in a PIA that fails it, and no stick read with the PIA bad (rulings R14, R17: phase 0's limit for a select line broken from power-on); the check that the round goes on, with the RAM screen and its fault, on such a board. Phase 0c's own loop goes: the plain show replaces it |
 | 2 | the CRC-8 double read | nothing |
 | 3 | CRC-16 chains and the new ROM lines | rules RB1-RB5 in the model and the lines; the 1200XL images' halves as two chips; each XL/XE chunk with its own CRC-16 start and table. It waits for no reading of Mike's (see the open hardware question). Its model also settles whether the second set of chains is taken, and so the bank budget here |
 | 4 | the tree | the spine with rows 0 (twice) and the fixed 2; C2; `NOT TESTED` lines and "not checked"; the finding's beep code; the table "What each check needs" as a build check (rule B1) |
