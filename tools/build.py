@@ -1007,7 +1007,43 @@ def build_disk(fast, out=None):
             sys.exit(f'build_disk: {n} changed size with the real layout')
         if n != 'HELLO':
             mkatr.patch_piece(b, b.with_suffix('.lab'))
+    t1_same(BUILD / 'disk-rom.lab', BUILD / 'disk-results.lab')
     return make_disk(out, bins)
+
+
+# test 1's symbols the boot disk's ROM piece and its RESULTS piece share
+# (the ROM piece writes test 1's results in zero page, the RESULTS piece
+# shows them on the results page: t_rom.asm, in both)
+T1SHARED = ('OSCRC', 'OSID', 'BASID', 'ROMHAVE', 'ROM_REPL', 'RH_NJ', 'RH_NT', 'RH_SK', 'RN_UNST')
+
+
+def t1_same(rom, res):
+    """build_disk's guard: test 1's shared symbols (T1SHARED) are the same
+    in the ROM piece's labels as in the RESULTS piece's, so the two can't
+    drift apart (a stop, not a warning)."""
+    a, b = labels(rom), labels(res)
+    bad = [f'{k} ${a.get(k, -1):04X} / ${b.get(k, -1):04X}' for k in T1SHARED
+           if k not in a or a.get(k) != b.get(k)]
+    if bad:
+        sys.exit("build_disk: test 1's symbols differ in the ROM and RESULTS pieces: "
+                 + ', '.join(bad))
+
+
+def twice_report():
+    """Which way each image's test 1 reads every ROM twice, printed: its
+    CRC32 twice (t_rom.asm's C32TWICE) or, where it fits, a CRC-8 riding
+    the CRC32's pass and one more (C8RIDE, Task 5b)."""
+    imgs = {'cart8m-sysa': 'the cartridge', 'diag-8k-02-rom': 'diag-8k-02-rom (and its disk)',
+            'diag-16k-02-system': 'diag-16k-02-system', 'diag-32k-xl-xe.sys': 'diag-32k-xl-xe',
+            'disk-rom': "the boot disk's ROM piece"}
+    way = {}
+    for n, w in imgs.items():
+        lab = labels(BUILD / f'{n}.lab')
+        k = 'a CRC-8 riding the CRC32 (C8RIDE)' if 'C8RIDE' in lab else (
+            'the CRC32 twice' if 'C32TWICE' in lab else 'ONCE (no C32TWICE: check t_rom.asm)')
+        way.setdefault(k, []).append(w)
+    print("test 1 reads every ROM twice: " + '; '.join(f'{k}: {", ".join(v)}'
+                                                     for k, v in way.items()))
 
 
 def make_disk(out, bins):
@@ -1147,6 +1183,7 @@ def main():
     cas.append(bas)
     bdisk = build_bascrc(lst)
     clock_report()
+    twice_report()
     if a.fast:                      # FAST builds skip test patterns: not for use,
         return                      # so they stay in build/
     rel = []                        # the release files, named with the version

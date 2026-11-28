@@ -12,8 +12,26 @@
 ;   item 6: this program's own copy fails its CRC32 (selfchk): the tape or
 ;           boot disk's piece as it sits in RAM, or the cartridge's code banks
 ;   item 7: an XE Game System's built-in game matches no known one (ROMGAME)
-; A ROM that matches is read once: a bad read would not match. One that
-; doesn't is read again, to tell flaky from merely unknown.
+; Every ROM is read twice (Mike, 2026-11-27: "in crc32 it should also check
+; stability crc8 is sufficient but if it's faster do the crc32 twice"): the
+; OS chips, BASIC, the XEGS's game, each by this build's CRC32 reader, the
+; first read kept (CRC1) and the second named. Two CRC32s that differ name
+; the chip RN_UNST: its line says UNSTABLE (inverse) in place of a name,
+; even if one of the reads is a listed chip's, and its item is the one an
+; unknown chip gets (the OS 1, BASIC 2, the game 7). The same twice and
+; listed: its name; the same twice and not listed: UNKNOWN, as before. A
+; cartridge (BASIC's slot) or a game found by the first read and not by
+; the second is UNSTABLE too. (CRC32 twice on every build: the cartridge's
+; table reader is faster than a CRC-8 pass (52 cycles a byte against 53);
+; build.py prints the way each image reads, C32TWICE.)
+;
+; The cartridge's count of its banks (selfchk, about 20 s) can be skipped
+; (Mike: "the cart check takes a lot of time so it should have a skip"):
+; START or fire, looked at between banks, once both were seen up since the
+; count began (held from before, or stuck, it never skips). Row 6 says
+; START SKIPS THIS CHECK; the self-check's line says SKIPPED AT BANK n
+; (SKAT), and the result is "not every test ran" (tresult, final: partial),
+; unless something failed.
 ;
 ; Only on stable RAM (Mike, 2026-11-27: "rom should be tested for
 ; pass/unknown/unstable all without ram, crc32 only if ram is stable"). The
@@ -82,6 +100,10 @@ RAMRULE	= 1			; and tline too): above
 	.endif
 RH_NJ	= $80			; ROMHAVE bit 7: not judged, a RAM fault (RAMRULE)
 RH_NT	= $40			; bit 6: the RAM not tested
+RH_SK	= $01			; bit 0: the cartridge's count skipped (ROM: SKAT)
+RN_UNST	= $FE			; a name number: the two reads differ (UNSTABLE;
+				; $FF: unknown). Above every name (romtab.asm)
+C32TWICE = 1			; (build.py: test 1's second read is the CRC32's)
 
 CRC	= $86			; 4: CRC32 being built (zero page: the inner loop)
 OSCRC	= T3D+$03		; 3 x 4: 400/800 chips $D800, $E000, $F000;
@@ -94,7 +116,9 @@ BASID	= T3D+$1A
 GAMEID	= T3D+$1B
 ROMHAVE	= T3D+$1C		; bit 1: BASIC read, bit 2: halves read, bit 3:
 				; the game read, bit 4: no game under OS rev 4;
-				; bits 6 and 7: the RAM (RH_NT, RH_NJ)
+				; bits 6 and 7: the RAM (RH_NT, RH_NJ); bit 0: the
+				; count skipped (RH_SK)
+SKAT	= T3D+$1D		; the cartridge: the bank its count was skipped at
 GAMETAIL	= $BFF0			; 16: gameread's bytes, to tell a game ROM by
 GAMEK	= 48			; RAMK from here: RAM at $A000-$BFFF (the RAM the
 				; program found, boot.asm; not RAMTOP, which
@@ -128,8 +152,11 @@ CRCT2	= $0500
 CRCT1	= $0600
 CRCT0	= $0700
 SKN	= TSCR+$13		; selfchk: banks checked so far (the counter)
-	.endif
-CRCSV	= TSCR+$00		; 16: the first read, for the re-read to match
+SKUP	= TSCR+$10		; selfchk: nonzero once START and fire were both
+	.endif			; seen up (a press skips from then on)
+CRCSV	= TSCR+$00		; 16: basread's and gameread's looks at RAM
+CRC1	= TSCR+$14		; 20: each slot's first read (slot n at CRC1+4n, as
+				; at OSCRC+4n): crcid's other read
 PGLEFT	= $8A			; crcpg: pages to go (zero page: see osread)
 RTAB	= TSCR+$11		; crcid: the table's entries left
 CIENT	= TSCR+$12		; crcid: offset of the entry being compared
@@ -157,22 +184,21 @@ tr_ram
 	.ifdef ROM
 	jsr crctab		; the CRC32 table, for every read below
 	.endif
-tr_rd	jsr osread		; the OS
-	jsr osids
-	bcc tr_osok
-	ldx #11			; unknown: read it again
-tr_sv	lda OSCRC,x
-	sta CRCSV,x
+tr_rd	jsr osread		; the OS, twice: the first read kept (CRC1),
+	ldx #11			; the second named (crcid: RN_UNST where the two
+tr_sv	lda OSCRC,x		; differ)
+	sta CRC1,x
 	dex
 	bpl tr_sv
 	jsr osread
-	ldx #11
-tr_cmp	lda OSCRC,x
-	cmp CRCSV,x
-	bne tr_flk
+	jsr osids		; C set: one isn't a pass
+	ldx #2
+tr_un	lda OSID,x		; one unstable: item 1 (EOR keeps C)
+	eor #RN_UNST
+	beq tr_flk
 	dex
-	bpl tr_cmp
-	jsr osids
+	bpl tr_un
+	bcc tr_osok
 	lda #4			; the same twice: not a known revision
 	bne tr_osb
 tr_flk	lda #1
@@ -185,23 +211,39 @@ tr_osok	jsr mixed
 	ora BADMASK+1
 	sta BADMASK+1
 tr_bas
-	jsr basread		; BASIC: a cartridge, or built in
+	jsr basread		; BASIC: a cartridge, or built in; twice
 	bcc tr_game
-	lda #2
+	ldx #3
+tb_sv	lda BASICCRC,x
+	sta CRC1+BASICCRC-OSCRC,x
+	dex
+	bpl tb_sv
+	jsr basread
+	bcs tb_2
+	dec CRC1+BASICCRC-OSCRC	; gone the second time: unstable
+tb_2	lda #2
 	ora ROMHAVE
 	sta ROMHAVE
 	jsr basname
-	cmp #$FF		; not revision A, B or C: item 2 (any other
-	bne tr_game		; cartridge reads so too: the guide says so)
-	lda #2
+	cmp #RN_UNST		; not revision A, B or C, or unstable: item 2
+	bcc tr_game		; (any other cartridge reads so too: the guide
+	lda #2			; says so)
 	ora BADMASK+1
 	sta BADMASK+1
 
 tr_game
 	.ifdef ROMGAME
-	jsr gameread		; the XEGS's game, where PORTB bit 6 has one
-	bcc tg_no
-	lda #8
+	jsr gameread		; the XEGS's game, where PORTB bit 6 has one;
+	bcc tg_no		; twice
+	ldx #3
+tg_sv	lda GAMECRC,x
+	sta CRC1+GAMECRC-OSCRC,x
+	dex
+	bpl tg_sv
+	jsr gameread
+	bcs tg_2
+	dec CRC1+GAMECRC-OSCRC	; gone the second time: unstable
+tg_2	lda #8
 	ora ROMHAVE
 	sta ROMHAVE
 	ldx #GAMECRC-OSCRC	; crcid's X counts from OSCRC
@@ -209,8 +251,8 @@ tr_game
 	ldy #>tab_game
 	jsr crcid
 	sta GAMEID
-	cmp #$FF		; not a known game: item 7
-	bne tr_font
+	cmp #RN_UNST		; not a known game, or unstable: item 7
+	bcc tr_font
 	lda #64
 	ora BADMASK+1
 	sta BADMASK+1
@@ -235,6 +277,10 @@ tr_show
 	beq tr_end
 	lda #5
 	jsr clrrow
+	.ifdef ROM
+	lda #6			; (selfchk's START SKIPS THIS CHECK)
+	jsr clrrow
+	.endif
 	lda #5
 	jsr rominfo
 tr_end
@@ -398,9 +444,10 @@ oi_xl	ldx #0
 	lda OSID
 	cmp #ROM_REPL
 	bcc oi_x		; a known image: the halves don't matter
-	cmp #$FF
-	bne oi_unk		; a replacement: named, not a pass
-	lda #4			; unknown: show the halves (the 1200XL's chips)
+	cmp #RN_UNST
+	bcc oi_unk		; a replacement: named, not a pass
+	lda #4			; unknown or unstable: show the halves (the
+				; 1200XL's chips), each named or UNSTABLE
 	ora ROMHAVE
 	sta ROMHAVE
 	ldx #4
@@ -414,11 +461,11 @@ oi_xl	ldx #0
 	jsr crcid
 	sta OSID+2
 	lda OSID+1
-	cmp #$FF
-	beq oi_unk
+	cmp #RN_UNST		; (unknown or unstable)
+	bcs oi_unk
 	lda OSID+2
-	cmp #$FF
-	beq oi_unk
+	cmp #RN_UNST
+	bcs oi_unk
 	clc
 oi_x	rts
 
@@ -578,11 +625,15 @@ xg_end
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
-; meanwhile (sk_show): the 8 Mbit has 86, about 20 s of them.
+; meanwhile (sk_show): the 8 Mbit has 86, about 20 s of them. Row 6 says
+; START SKIPS THIS CHECK: START or fire between two banks ends it there
+; (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy
 	lda #0
 	sta BWHAVE
 	sta SKN
+	sta SKUP		; START and fire not seen up yet
+	PRINT 6, 0, s_skkey	; (putc writes nothing without a screen block)
 	ldx #CODEBK-1
 sk_bk	stx MTMP
 	jsr sk_show
@@ -605,14 +656,47 @@ SKBANKS	= CODEBK+DEADCODE
 	.else
 SKBANKS	= CODEBK
 	.endif
-	lda BWHAVE
+sk_end	lda BWHAVE
 	cmp #1
 	rts
+; ss_sk: the count skipped (sk_show): the bank it ended at (SKAT, RH_SK),
+; then a wait for START and fire both up, so the press that skipped
+; doesn't also leave the result: 4 s at most (65536 lines; a key stuck
+; down then: the result's own hold waits for it to be released).
+ss_sk	pla			; (sk_show's return: this returns from selfchk)
+	pla
+	lda SKN
+	sta SKAT
+	lda #RH_SK
+	ora ROMHAVE
+	sta ROMHAVE
+	ldy #0
+ss_w	sta WSYNC
+	lda CONSOL
+	and TRIG0
+	lsr
+	bcs sk_end
+	dex
+	bne ss_w
+	dey
+	bne ss_w
+	beq sk_end
 
-; sk_show: the next bank on the counter, row 5 (t_rom clears the row before
-; the ROM lines go there): CHECKING CARTRIDGE: BANK n OF m. Without a
-; picture, nothing.
-sk_show	inc SKN
+; sk_show: between two banks, START (CONSOL bit 0) and fire (TRIG0), both
+; read directly (interrupts are off): both up arms the skip (SKUP), and
+; then either down skips the rest (ss_sk); held from before the count, or
+; stuck, it never does. Then the next bank on the counter, row 5 (t_rom
+; clears rows 5 and 6 before the ROM lines go there): CHECKING CARTRIDGE:
+; BANK n OF m. Without a picture, no counter.
+sk_show	lda CONSOL		; 0 = pressed: bit 0 of both is 1 when both
+	and TRIG0		; are up
+	lsr
+	bcc ss_dn
+	inc SKUP		; seen up: a press skips from now on
+	bcs ss_ct		; (always: INC keeps C)
+ss_dn	lda SKUP
+	bne ss_sk
+ss_ct	inc SKN
 	lda DISPOK
 	beq ss_x
 	lda #5
@@ -634,6 +718,8 @@ ss_dec	sta DVAL
 ss_x	rts
 s_skrun	dta d'CHECKING CARTRIDGE: BANK ',$FF
 s_skof	dta d' OF ',$FF
+s_skkey	dta d'START SKIPS THIS CHECK',$FF
+s_skat	dta d'SKIPPED AT BANK ',$FF
 
 ; crctab: the CRC32 table into CRCT0-CRCT3: entry n is n shifted right 8
 ; times, the polynomial in at each 1 shifted out (crcpg's step on the
@@ -991,10 +1077,18 @@ crcend
 
 ; crcid: look up the CRC at OSCRC+X in the table at A/Y: a count, then
 ; entries of the CRC32 (low byte first) and a name number. A = the name
-; number, $FF if none matches.
+; number, $FF if none matches; RN_UNST if the first read (at CRC1+X)
+; differs, whatever either matches.
 crcid	sta PTR
 	sty PTR+1
 	stx MTMP
+	ldy #4
+ci_2	lda OSCRC,x		; the two reads
+	cmp CRC1,x
+	bne ci_un
+	inx
+	dey
+	bne ci_2
 	ldy #0
 	lda (PTR),y
 	sta RTAB
@@ -1020,6 +1114,8 @@ ci_no	lda CIENT
 	dec RTAB
 	bne ci_ent
 	lda #$FF
+	rts
+ci_un	lda #RN_UNST
 	rts
 	.endif
 
@@ -1062,7 +1158,11 @@ ri_bas	lda #<s_rself		; this program's own copy
 	jsr ri_lbl
 	.ifdef RAMRULE
 	bit ROMHAVE		; not judged (a RAM fault): not checked either
-	bmi ri_snj
+	bpl ri_jd
+	lda #<s_nj
+	ldy #>s_nj
+	bne ri_put
+ri_jd
 	.endif
 	lda BADMASK+1
 	and #32
@@ -1070,10 +1170,23 @@ ri_bas	lda #<s_rself		; this program's own copy
 	lda #<s_skbad
 	ldy #>s_skbad
 	bne ri_put
-ri_sk	lda #<s_skok
+ri_sk
+	.ifdef ROM
+	lda ROMHAVE		; the count skipped (RH_SK): where
+	lsr
+	bcc ri_ok
+	lda #<s_skat
+	ldy #>s_skat
+	jsr puts
+	lda SKAT
+	jsr ss_dec
+	jmp ri_dn
+ri_ok
+	.endif
+	lda #<s_skok
 	ldy #>s_skok
 ri_put	jsr puts
-	inc CNT
+ri_dn	inc CNT
 	lda ROMHAVE
 	and #2
 	bne ri_have
@@ -1123,9 +1236,6 @@ ri_gx
 	lda #<s_rnt		; RH_NT
 	ldy #>s_rnt
 	jmp puts
-ri_snj	lda #<s_nj		; the self-check's line
-	ldy #>s_nj
-	bne ri_put
 ri_dt	lda #<s_dtnr		; RH_NJ
 	ldy #>s_dtnr
 	jmp puts
@@ -1150,8 +1260,9 @@ ri_lbl	pha
 	jmp at
 
 ; romline: row CNT (then CNT+1): label A/Y, then the name of slot X (0-2:
-; the OS, 3: BASIC, 4: the game) and its CRC32. Not judged (RH_NJ): NOT
-; JUDGED: RAM FAULT, no name, no CRC.
+; the OS, 3: BASIC, 4: the game) and its CRC32 (the second read's): UNKNOWN
+; ($FF) or UNSTABLE (RN_UNST) in its place, inverse. Not judged (RH_NJ):
+; NOT JUDGED: RAM FAULT, no name, no CRC.
 romline	stx MTMP
 	jsr ri_lbl
 	.ifdef RAMRULE
@@ -1160,10 +1271,14 @@ romline	stx MTMP
 	.endif
 	ldx MTMP
 	lda OSID,x
-	cmp #$FF
-	bne rl_k
+	cmp #RN_UNST
+	bcc rl_k
+	beq rl_us
 	lda #<s_unk		; unknown: a fault (inverse)
 	ldy #>s_unk
+	bne rl_p
+rl_us	lda #<s_uns		; the two reads differ: a fault (inverse)
+	ldy #>s_uns
 	bne rl_p
 rl_k	cmp #ROM_REPL		; an OS or BASIC rev (below the replacements and
 				; the game): "REV " first
@@ -1218,6 +1333,7 @@ s_skok	dta d'SELF-CHECK OK',$FF
 s_skbad	dta d'SELF-CHECK FAILED'*,$FF
 s_rev	dta d'REV ',$FF
 s_unk	dta d'UNKNOWN'*,$FF
+s_uns	dta d'UNSTABLE'*,$FF
 s_none	dta d'NONE',$FF
 s_rd8	dta d'OS $D800',$FF
 s_re0	dta d'OS $E000',$FF

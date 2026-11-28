@@ -303,7 +303,7 @@ the OS used to set, the suite sets itself:
   `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and
   `build/sfont.bin`, all 128). Bank 0 has it in ROM at `SFONT` ($BC00,
   1K-aligned; `defs.asm`), and after it at `SFONTX` the arrows and bar.
-  Banks 1 and 2 have no 1K free (697 and 435 bytes), and test 1 reads
+  Banks 1 and 2 have no 1K free (499 and 435 bytes), and test 1 reads
   other banks and BASIC with the screen on, so their font is a copy in
   RAM: `tomenu` (`stage2.asm`, bank 0's one way on to them) copies it,
   once, after the RAM test, to the 1K block next to the screen block
@@ -932,8 +932,10 @@ and BASIC reads too. The CRC32s are the same ones.
   simulator prints the lowest S, and `self-xl` checks it: `S_LOW`,
   $F7), and the build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
-  m` before each bank is read (m = `CODEBK` + `DEADCODE`), and `t_rom`
-  clears the row for the ROM lines. Without a picture, nothing.
+  m` before each bank is read (m = `CODEBK` + `DEADCODE`), row 6 `START
+  SKIPS THIS CHECK` (see [The skip](#the-skip-the-cartridges-count)), and
+  `t_rom` clears both rows for the ROM lines. Without a picture, no
+  counter.
 
 The simulator's `low RAM preserved` line leaves $0400-$07FF out once the
 cartridge's test 1 has run (its readers ran in page 1).
@@ -1002,6 +1004,107 @@ over: the hand-over is a cold start.
 The ROM names come from the ROM list (below): published CRC32s (section
 10 of the [design document](design/Atari-diag-cassette-scope.md) has the
 sources), never the values of one machine.
+
+### Every ROM read twice
+
+Mike (2026-11-27): "in crc32 it should also check stability crc8 is
+sufficient but if it's faster do the crc32 twice instead to check
+stability since we have some ram." Test 1 reads every ROM it names twice:
+the OS (each 400/800 chip; the XL/XE image and its halves), BASIC (a
+cartridge or built in) and the XEGS's game. Before 0.16's Task 5 only an
+unknown OS was read again, and its line was named from the first read.
+
+- **The reads:** each reader runs twice (`osread`, `basread`,
+  `gameread`). The first read's CRC32s go to `CRC1` (TSCR+$14, 20 bytes:
+  slot n at `CRC1`+4n, as at `OSCRC`), the second stays at `OSCRC` and is
+  the one shown.
+- **The verdict is `crcid`'s:** before it looks a CRC32 up it compares
+  the slot's two reads; they differ: `RN_UNST` ($FE, above every name
+  number; $FF is unknown), whatever either read matches. So every line
+  (the OS chips, the XL/XE halves, BASIC, the game) gets it, and
+  `romline` prints `UNSTABLE` (inverse) in place of the name, with the
+  second read's CRC32. The results page (the boot disk's `RESULTS` piece
+  too) shows the same.
+- **The items** are the ones an unknown chip gets: the OS 1 (`tr_un`
+  looks for `RN_UNST` first; else `osids`'s carry is item 3 as before),
+  BASIC 2 and the game 7 (`cmp #RN_UNST; bcc`: a name number below it is
+  a name). The beep codes don't change.
+- **The XL/XE's halves** (ruling R25): `osids` shows them when the whole
+  image is unknown or unstable, each named or `UNSTABLE` (a 1200XL's two
+  chips, or the half the bad bit is in).
+- **Gone the second time:** a cartridge (BASIC's slot) or a game that the
+  first read found and the second didn't is `UNSTABLE` too (`CRC1`'s copy
+  is changed, so the two differ).
+- **Which way, per build:** CRC32 twice on every build for now
+  (`C32TWICE`; `build.py` prints it, `twice_report`). On the cartridge
+  that is the faster way (the table reader, 52 cycles a byte). The tapes'
+  and disks' bit-by-bit reader takes about 280; a CRC-8 riding the CRC32's
+  pass and one more CRC-8 pass would be faster there (Task 5b, where it
+  fits).
+- **Times** (the simulator, test 1's page to its result line, before
+  and after): the cartridge 20.4 -> 20.7 s on a 400/800, 21.1 -> 22.0 s
+  on an XL/XE with BASIC, 21.3 -> 22.5 s on an XEGS; `diag-8k-02-rom`
+  3.1 -> 5.2 s on a 400/800; on an XL/XE with BASIC 7.7 -> 14.4 s
+  (`diag-8k-02-rom`, its disk, the boot disk), 8.9 -> 15.6 s
+  (`diag-16k-02-system`), 9.3 -> 15.8 s (`diag-32k-xl-xe`). The XL/XE's
+  reader reads $E000-$FFFF twice in each pass (the whole image, then its
+  $E000 half), so a second CRC32 there is 24K at about 280 cycles a byte.
+- **Room** (bytes free, before / after): `diag-8k-02-rom` 100 / 55,
+  `diag-16k-02-system` 2363 / 2302, `diag-32k-xl-xe` 13847 / 13786, the
+  boot disk's ROM piece 234 / 189 and its RESULTS piece 681 / 664 (the
+  line's `UNSTABLE`), the cartridge's bank 1 697 / 499 (after test 3's
+  move to bank 2, which made the room: 149 before it; see [The
+  cartridge](#the-cartridge)); the double read is 45 bytes on the 8K ROM
+  tape and the disk's ROM piece, 61 with the game, 67 on the cartridge,
+  where the skip takes 131 more.
+- **The guard:** `build_disk` stops if test 1's shared symbols
+  (`T1SHARED`: `OSCRC`, `OSID`, `BASID`, `ROMHAVE`, `ROM_REPL`, the
+  `RH_` bits, `RN_UNST`) differ between the ROM piece and the RESULTS
+  piece: the ROM piece writes the results, the RESULTS piece shows them.
+- **The checks** (`carttest.py`): `t1-unstable-os`, `t1-unstable-basic`,
+  `rom-8k-unstable`, `rom-8k-settle` (the $D800 chip wrong on its first
+  read only, then right: `UNSTABLE`, never its name), `rom-32k-unstable`
+  (the halves), `rom-16k-unstable`; `disktest.py`'s `t1-unstable` (the
+  RESULTS piece's page too) and `t1-stable` (a good XL/XE: PASS, green,
+  no note).
+
+### The skip (the cartridge's count)
+
+Mike: "the cart check takes a lot of time so it should have a skip." The
+cartridge's count of its banks (`selfchk`, 86 banks, about 20 s) stops at
+START or fire.
+
+- **Where:** `sk_show`, before each bank (interrupts are off, so CONSOL
+  bit 0 and TRIG0 are read directly; `CONSOL AND TRIG0`, bit 0, is 1 only
+  when both are up). Row 6, under the counter, says `START SKIPS THIS
+  CHECK` (`selfchk` prints it once; `tr_show` clears row 6 for the ROM
+  lines).
+- **Fresh only:** both up at one look arms it (`SKUP`, cleared at the
+  count's start); from then on either down skips. START or fire held from
+  before the count, or stuck, never skips (a fire button stuck down keeps
+  START from skipping too: "both seen up").
+- **The skip** (`ss_sk`): sk_show's return is dropped, so `selfchk`
+  returns from there with its carry (a bank checked so far failed: item
+  6, the line FAILED). The bank count so far goes to `SKAT` (T3D+$1D,
+  zero page, for the results page too) and `ROMHAVE` bit 0 (`RH_SK`) is
+  set. Then it waits for START and fire both up, counted: 65,536 scan
+  lines (about 4.2 s) at most; the result's own hold waits for a release
+  anyway (report.asm's `HARMED`), so a key stuck down after the skip only
+  ends the wait.
+- **Shown:** the self-check's line says `DIAG CART  SKIPPED AT BANK n`
+  (ruling R24: the line's own label; n the banks checked), on test 1's
+  page and on the results page.
+- **Not a pass:** `tresult` gives test 1 `partial` (yellow, the start-up
+  chirp) for `RH_SK` as for `RH_NJ` and `RH_NT`, and `final` does too on
+  the cartridge (ruling R26), unless something failed. The menu's line
+  still says PASS (test 1 ran; its items are its own).
+- **The checks** (`carttest.py`): `t1-skip` (START in the count: the
+  line, the bank n against the counter's last look, the count stopped,
+  yellow and never the charge, the result still up 3 s after the press,
+  the results page's line), `t1-skip-held` (START down from inside the
+  OS's two reads, before the count: no skip, SELF-CHECK OK, green),
+  `t1-skip-fire` (fire held from the RAM summary on: the same) and
+  `t1-skip-key` (a keyboard key in the count: no skip).
 
 ### The ROM list
 
@@ -1088,7 +1191,7 @@ of the 192 below `BWTOP`), the cartridge off meanwhile.
 |---|---|
 | the cartridge | read |
 | `diag-16k-02-system`, `diag-32k-xl-xe` | read (not with a cartridge in the slot: it covers the game) |
-| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (100 and 234 bytes free; it takes about 200, and the XL/XE replacements' names with it: `ROMGAME` needs them, for the name numbers) |
+| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (55 and 189 bytes free; it takes about 200, and the XL/XE replacements' names with it: `ROMGAME` needs them, for the name numbers) |
 
 In those last two the zero-page results keep their old places (`OSID`,
 `ROMHAVE`): with `ROMGAME` the game's CRC32 follows BASIC's, so that
@@ -1496,7 +1599,8 @@ N while WSYNC and the frames go on: every wait must give up; the
 $C000-$CFFF, holding power-on junk); for the ROM phase `--romstuck
 LO-HI:BIT:LEVEL` (a data line stuck; BIT from 1, 4 = D3), `--romfill
 LO-HI:VAL`, `--romflaky LO-HI:BIT` (a bit inverted half the reads; `LO-HI:BIT:N`: on
-the first N reads there, then right),
+the first N reads there, then right), `--basicflaky LO-HI:BIT` (the same
+for the `--basic` ROM: test 1's `UNSTABLE` BASIC),
 `--romalias LO-HI:LINE` (address line A<LINE> reads 0), `--swapchips`
 (the 400/800's $E000 and $F000 chips), `--romchip ADDR=FILE` (one
 400/800 chip from another image), `--gtiadead`, `--pokeydead`,

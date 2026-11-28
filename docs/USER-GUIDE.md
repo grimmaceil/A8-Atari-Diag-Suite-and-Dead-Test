@@ -192,6 +192,17 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
   OF 86`. That takes about 20 s; then the ROM lines take the counter's
   place.
+- **START or fire skips that count** (Mike: "the cart check takes a lot
+  of time so it should have a skip"). The row under the counter says
+  `START SKIPS THIS CHECK`. The count stops after the bank it is on, and
+  the line says `DIAG CART  SKIPPED AT BANK 12` (the banks it checked).
+  A skipped check is not a pass: test 1's result, and the final one, are
+  steady yellow and the start-up chirp (not every test ran), unless
+  something failed. A press counts only once START and fire have both
+  been seen up since the count began: held from before, or stuck, it
+  never skips (and a fire button stuck down keeps START from skipping
+  too). After a skip the test waits for you to let go (4 s at most)
+  before its result, so the same press doesn't also leave it.
 
 #### On an 8 Mbit MaxFlash
 
@@ -662,7 +673,7 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 | Test | Items |
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
-| 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one |
+| 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
 | 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed |
 | 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard |
 | 4 Joysticks | the port, 1-4: a line was already active at the start (stuck) |
@@ -813,6 +824,47 @@ On an XL/XE the OS is one 16K chip, named as a whole:
    is always one of them. `NONE` on a 1200XL with no cartridge in.
 4. The character set's checksum.
 5. The result.
+
+#### Every chip read twice
+
+Mike: "in crc32 it should also check stability". The test reads every
+ROM twice: each OS chip, BASIC and an XEGS's game. Two reads that don't
+agree mean the chip doesn't give the same bytes twice in a row: a failing
+chip, a dirty or loose socket, or a bad data line.
+
+- That chip's line says `UNSTABLE` (in inverse) in place of its name,
+  even when one of the two reads matched a known ROM. The other chips keep
+  their names, for example on an 800: `OS $D800   REV A/B, ANY`, `OS
+  $E000   UNSTABLE`, `OS $F000   REV B NTSC`. The CRC32 shown is the
+  second read's.
+- The items are the ones an unknown chip gets: an OS chip item 1, BASIC
+  item 2, the game item 7. The beep codes don't change.
+- On an XL/XE an unstable OS shows its two halves as well (`OS $C000` and
+  `OS $E000`), each named or `UNSTABLE`: on a 1200XL they are its two
+  chips, on the others they show which half the bad bytes are in.
+- A cartridge that is there for the first read and gone for the second
+  is `UNSTABLE` too: push it home and clean its contacts.
+- A chip that reads the same twice but matches no ROM in the table is
+  `UNKNOWN`, as before.
+
+Reading twice takes longer, most on the tapes and disks, which work the
+checksum out a bit at a time:
+
+| Program, machine | Test 1 before (a known chip read once) | Test 1 now |
+|---|---|---|
+| the cartridge, a 400/800 | 20.4 s | 20.7 s |
+| the cartridge, an XL/XE with BASIC | 21.1 s | 22.0 s |
+| the cartridge, an XEGS (its game too) | 21.3 s | 22.5 s |
+| `diag-8k-02-rom` (tape or disk), a 400/800 | 3.1 s | 5.2 s |
+| `diag-8k-02-rom`, an XL/XE with BASIC | 7.7 s | 14.4 s |
+| `diag-16k-02-system`, an XL/XE with BASIC | 8.9 s | 15.6 s |
+| `diag-32k-xl-xe`, an XL/XE with BASIC | 9.3 s | 15.8 s |
+| the boot disk, an XL/XE with BASIC | 7.7 s | 14.4 s |
+
+(Measured in the simulator, from test 1's page to its result line; a
+tape's or disk's own load is not in them.)
+
+The cartridge's 20 s is its own count (above), which START or fire skips.
 
 #### Only on RAM that passed
 
@@ -1178,9 +1230,9 @@ One tape, one load, for any machine with 32K or more:
    long beep, then short × bank.
 4. The keys, joystick included, as on every menu (0-8 run a line).
 
-During the ROM test the screen goes blank for about a third of a second:
-the test is reading the XL/XE's self-test ROM, which sits where this tape
-keeps its screen.
+During the ROM test the screen goes blank twice, for about a third of a
+second each time: the test is reading the XL/XE's self-test ROM (every
+ROM is read twice), which sits where this tape keeps its screen.
 
 ### Controls only (`diag-controls`)
 

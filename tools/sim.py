@@ -28,6 +28,10 @@ Cartridges and the empty bus:
                            bit 6 = 0); RAM. --osrom takes the 32K file, or
                            the 16K OS with --basic and --game, the parts
   --game FILE              --xegs: the 8K game ROM, when --osrom is a 16K OS
+  --basicflaky LO-HI:BIT   a bit (1-based) of the --basic ROM (built in, a
+                           cartridge, or the XEGS's) reads inverted half the
+                           reads there ($A000-$BFFF addresses), as --romflaky
+                           does the OS's
   --gamepoke ADDR=VAL,...  --xegs: game ROM bytes changed (hex, $A000-$BFFF)
   --dmabus                 400/800: an empty address at $A000-$BFFF reads $00
                            while ANTIC's DMA is on (DMACTL nonzero: the last
@@ -277,6 +281,7 @@ class Atari:
         self.romstuck = []       # --romstuck: (lo, hi, andmask, ormask)
         self.romfill = []        # --romfill: (lo, hi, value)
         self.romflaky = []       # --romflaky: (lo, hi, mask)
+        self.basicflaky = []     # --basicflaky: (lo, hi, mask), the --basic ROM's
         self.romsettle = []      # --romflaky ...:N: [lo, hi, mask, reads left]
         self.romalias = []       # --romalias: (lo, hi, address mask)
         self.swapchips = False   # --swapchips
@@ -660,7 +665,11 @@ class Atari:
             return self.car[self.carbank * 0x2000 + a - 0xA000]
         if self.basic is not None and 0xA000 <= a < 0xC000 and (
                 not self.xl or self.slot or not pb & 0x02):
-            return self.basic[a - 0xA000]   # BASIC (XL/XE: PORTB bit 1 = 0) or a cartridge
+            v = self.basic[a - 0xA000]      # BASIC (XL/XE: PORTB bit 1 = 0) or a cartridge
+            for lo, hi, m in self.basicflaky:
+                if lo <= a < hi and self.romrand.random() < 0.5:
+                    v ^= m
+            return v
         if self.game is not None and 0xA000 <= a < 0xC000 and not pb & 0x40 and not self.slot:
             return self.game[a - 0xA000]    # the XEGS's game (PORTB bit 6 = 0): below BASIC
         if any(lo <= a < hi for lo, hi in self.holes):
@@ -1378,6 +1387,8 @@ def main():
                     help='LO-HI:BIT (1-based), inverted half the reads; LO-HI:BIT:N, '
                     'inverted on the first N reads there, then right')
     ap.add_argument('--romalias', action='append', default=[], help='LO-HI:LINE, address line A<LINE> reads 0')
+    ap.add_argument('--basicflaky', action='append', default=[],
+                    help='LO-HI:BIT (1-based): that bit of the --basic ROM inverted half the reads')
     ap.add_argument('--swapchips', action='store_true', help='400/800: the $E000 and $F000 chips swapped')
     ap.add_argument('--romchip', action='append', default=[], help='ADDR=FILE: that 400/800 chip from another 10K image')
     ap.add_argument('--sockets', default='D=FP,E=E,F=F',
@@ -1562,6 +1573,9 @@ def main():
             hw.romsettle.append([*rng(w), 1 << (int(bit) - 1), int(n[0])])
         else:
             hw.romflaky.append((*rng(w), 1 << (int(bit) - 1)))
+    for spec in a.basicflaky:
+        w, bit = spec.split(':')
+        hw.basicflaky.append((*rng(w), 1 << (int(bit) - 1)))
     for spec in a.romalias:
         w, line = spec.split(':')
         hw.romalias.append((*rng(w), 1 << int(line)))

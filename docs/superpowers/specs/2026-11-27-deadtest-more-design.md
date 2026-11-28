@@ -1230,8 +1230,8 @@ shows it too.
   game.
 - A chip whose two reads differ says `UNSTABLE` on its own line, in
   place of its name, even if one of the reads matched a listed chip.
-- Today only an unknown OS chip is read again (`tr_rd`, `tr_flk`); a
-  known one is read once.
+- Before Task 5 only an unknown OS chip was read again (`tr_rd`,
+  `tr_flk`); a known one was read once.
 
 ### Which way, per format
 
@@ -1300,6 +1300,65 @@ not contradicted that reading.
   screen, so the same press does not also leave that screen.
 - **The same rule for the dead test:** any cartridge read longer than 2 s
   must have this skip. The design has none: its one read is 0.5 s.
+
+**As built (Phase 0, Task 5).**
+
+- **Room first (ruling R27).** The cartridge's bank 1 (tests 1-3) had 149
+  bytes free and Task 5 takes 198 there (the double read 67, the skip
+  131): 49 over. Test 3 (the console keys) moved to bank 2, `yesno` with
+  it (bank 1 had no other test that asks), as its own commit: bank 1 697
+  free, bank 2 772 -> 435. Test 3 runs as before from either bank's menu
+  (its page 0.2 s later from bank 1's: bank 2's own sum first).
+- **The double read** is `crcid`'s: every reader runs twice, the first
+  read's CRC32s kept at `CRC1` (TSCR+$14, slot n at +4n), and `crcid`
+  compares a slot's two reads before it looks one up; they differ: the
+  name number `RN_UNST` ($FE). `romline` prints `UNSTABLE` (inverse) for
+  it, with the second read's CRC32; the items are those of an unknown
+  chip (the OS 1, BASIC 2, the game 7). The XL/XE's halves show when the
+  whole image is unknown or unstable, each named or `UNSTABLE` (ruling
+  R25). A cartridge or a game found by the first read and not the second
+  is `UNSTABLE` too.
+- **Which way:** CRC32 twice on every build (`C32TWICE`; `build.py`'s
+  `twice_report` prints it). Task 5b puts the CRC-8 rider where it fits.
+- **The skip:** in `sk_show`, before each bank: `CONSOL AND TRIG0` bit 0
+  is 1 when both are up; once seen (`SKUP`), either down skips
+  (`ss_sk`): sk_show's return dropped, `SKAT` (T3D+$1D) the banks
+  checked, `ROMHAVE` bit 0 (`RH_SK`), then a counted wait for both up
+  (65,536 lines, about 4.2 s at most). Row 6 says `START SKIPS THIS
+  CHECK`; the line `DIAG CART  SKIPPED AT BANK n` (ruling R24: the
+  self-check line's own label, not `CARTRIDGE`), on the results page
+  too; test 1's result and the final partial (ruling R26).
+- **Times, measured** (the simulator, test 1's page to its result line;
+  before and after): the cartridge 20.4 -> 20.7 s on a 400/800, 21.1 ->
+  22.0 s on an XL/XE with BASIC, 21.3 -> 22.5 s on an XEGS; the tapes
+  and disks, bit by bit, 3.1 -> 5.2 s on a 400/800 (`diag-8k-02-rom`)
+  and, on an XL/XE with BASIC, 7.7 -> 14.4 s (`diag-8k-02-rom`, its disk,
+  the boot disk), 8.9 -> 15.6 s (`diag-16k-02-system`), 9.3 -> 15.8 s
+  (`diag-32k-xl-xe`). The table above guessed 1.6 to 2.6 s more for a
+  second CRC32 on the tapes; an XL/XE with BASIC takes 6.7 s more (the
+  XL/XE reader reads $E000-$FFFF twice in each pass, for its halves):
+  Task 5b's CRC-8 rider is the way to win it back.
+- **Room** (bytes free, before Task 5 / after): `diag-8k-02-rom` 100 /
+  55, `diag-16k-02-system` 2363 / 2302, `diag-32k-xl-xe` 13847 / 13786,
+  the boot disk's ROM piece 234 / 189 and its RESULTS piece 681 / 664,
+  the cartridge's bank 1 149 / 697 after the move / 499, bank 2 772 /
+  435.
+- **The checks** (`carttest.py`): `t1-unstable-os` (the $E000 chip
+  flaky on a 400/800: `OS $E000 UNSTABLE`, the other two named, items 1
+  and 4), `t1-unstable-basic` (`--basicflaky`, new in `sim.py`: `BASIC
+  UNSTABLE`, item 2), `rom-8k-unstable`, `rom-8k-settle` (the $D800 chip
+  wrong on its first read only: `UNSTABLE`, never its name; before,
+  `UNKNOWN` with the right CRC32), `rom-32k-unstable` (the XL/XE's $C000
+  half: the image and that half `UNSTABLE`, the $E000 half `REV 2`),
+  `rom-16k-unstable`; `t1-skip` (START in the count: the line, yellow,
+  the count stopped, the result still up 3 s on, the results page's
+  line), `t1-skip-held` (START down from before the count) and
+  `t1-skip-fire` (fire held): no skip, SELF-CHECK OK, green; and
+  `t1-skip-key` (a keyboard key in the count: no skip). `disktest.py`:
+  `t1-stable` (a good XL/XE: PASS, green, no note) and `t1-unstable`
+  (the lines on test 1's page and on the RESULTS piece's page).
+  `deadtest.py`'s `go-noE000` and `go-noD800` (a chip out, the socket
+  read as noise) now expect `UNSTABLE`, as this design's table does.
 
 ## The round
 

@@ -299,9 +299,9 @@ tr_nl
 	lda #>tr_go
 	sta CONTVEC+1
 	.ifdef RAMRULE		; (t_rom.asm: the RAM test in this load)
-	bit ROMHAVE		; not judged, or the RAM not tested: at best
-	bmi tr_pt		; "not every test ran", yellow
-	bvs tr_pt
+	lda ROMHAVE		; not judged, the RAM not tested, or the
+	and #RH_NJ|RH_NT|RH_SK	; cartridge's count skipped: at best "not
+	bne tr_pt		; every test ran", yellow
 	.endif
 	jmp pass
 	.ifdef RAMRULE
@@ -487,7 +487,8 @@ redraw	= tshow			; scrtoggle's text screen
 ; final: past the last test: the results. A failed test: the doom, and a
 ; ROM or RAM fault's code; all passed: the charge, twice, and green; none
 ; failed but not all ran (left with X or S, or not run from the menu):
-; partial, yellow and one chirp. With a menu: the results page, a press
+; partial, yellow and one chirp (so too, on the cartridge, after test 1's
+; count of its banks was skipped). With a menu: the results page, a press
 ; back to the menu. Without: the tape's lines on the last test's screen,
 ; and it stays: nothing to press.
 final
@@ -537,6 +538,11 @@ fi_all
 	.ifdef CARTSYS
 	lda CARTIN		; (a cartridge hid 8K of the RAM: not all of it ran)
 	bne partial
+	.endif
+	.ifdef ROM
+	lda ROMHAVE		; (test 1's count of the cartridge's banks skipped:
+	lsr			; t_rom.asm's RH_SK)
+	bcs partial
 	.endif
 	jmp pass		; all passed: the charge, twice
 fi_bad	jmp report

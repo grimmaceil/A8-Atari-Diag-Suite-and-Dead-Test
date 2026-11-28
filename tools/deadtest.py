@@ -263,15 +263,17 @@ def _counter(n, t1, screens, events, out):
     return miss
 
 
-# self-xl: its lines' look (the last reader ends at 85.98 s: TEST 1 PASS
-# first at the 86.0 s look, not yet at SELFXL - 1; 86.03 s and the 86.5 s
-# look before 0.16's counted waits, whose bigger stage A RAM code moved
-# the CRC32 tables after it in ROM: fewer page crossings, so stage A's
-# ROM CRC is 3 frames faster on an XL/XE, 1 on a 400/800; at 73.39 s
-# before the pass's hold, show.asm's spdone, 78.39 s with its 6 s), and
-# the lowest S it allows while test 1's readers are in page 1
-# ($0100-$018F; the build stops them at $01C0): 8 bytes down from $FF
-SELFXL = 86
+# self-xl: its lines' look (TEST 1 PASS from 87.00 s since 0.16's Task 5,
+# every ROM read twice: the OS and BASIC 0.9 s more; the 87.5 s look, and
+# not yet at SELFXL - 1. Before: the last reader ended at 85.98 s, its
+# look 86.0; 86.03 s and the 86.5 s look before 0.16's counted waits,
+# whose bigger stage A RAM code moved the CRC32 tables after it in ROM:
+# fewer page crossings, so stage A's ROM CRC is 3 frames faster on an
+# XL/XE, 1 on a 400/800; at 73.39 s before the pass's hold, show.asm's
+# spdone, 78.39 s with its 6 s), and the lowest S it allows while test
+# 1's readers are in page 1 ($0100-$018F; the build stops them at
+# $01C0): 8 bytes down from $FF
+SELFXL = 87.5
 S_LOW = 0xF7
 
 
@@ -290,8 +292,10 @@ def _stack_low(screens, events, out):
 
 # the game-* checks: an XEGS by its 32K chip, and their looks
 XEGS = ['--xegs', '--osrom', '@D50260D1']
-GAMET = 87                  # (TEST 1 PASS first at the 86.5 s look, not yet at GAMET - 1;
-                            # 74 before the pass's hold, 79 with its 6 s)
+GAMET = 88                  # (TEST 1 PASS from 87.50 s, every ROM read twice since 0.16's
+                            # Task 5: the 88.0 s look, not yet at GAMET - 1; before, from
+                            # 86.30 s, the 86.5 s look; 74 before the pass's hold, 79 with
+                            # its 6 s)
 
 
 # memtest-romtrap's and memtest-noE000's looks (measured below)
@@ -490,7 +494,8 @@ CHECKS = {
     # 800's varying bus where it was, RAM in, and a key goes on from the
     # dead test's fault to the full diag: its first screen readable (its own
     # font: sim.py shows a font in an empty socket as '?'), and test 1's
-    # line for the chip, unknown (read twice, differently); and after the
+    # line for the chip, UNSTABLE (read twice, differently: 0.16's Task 5;
+    # UNKNOWN before, named from its first read); and after the
     # hand-over no instruction fetched from ROM (sim.py's --romtrap: the
     # OS's cold start at $F125 was one). A good XL/XE: the menu reached
     # (the tests answered, --auto), no romtrap: either. The long memory
@@ -505,12 +510,12 @@ CHECKS = {
     'go-noE000': ('diag-cart-8mbit.car', ['--nochip', 'E000', '--emptyread', 'noise',
                                           '--romtrap', '--kb', '3F:10', *SFONT],
                   [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800  RAM 48K'),
-                   ever(r'^ \d\|OS \$E000   unknown', 100), ('out', 'hand-over at', 12),
+                   ever(r'^ \d\|OS \$E000   unstable', 100), ('out', 'hand-over at', 12),
                    ('out', '!romtrap:', 100), ('out', '!font:', 100)]),
     'go-noD800': ('diag-cart-8mbit.car', ['--nochip', 'D800', '--emptyread', 'noise',
                                           '--romtrap', '--kb', '3F:10', *SFONT],
                   [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800  RAM 48K'),
-                   ever(r'^ \d\|OS \$D800   unknown', 100), ('out', 'hand-over at', 12),
+                   ever(r'^ \d\|OS \$D800   unstable', 100), ('out', 'hand-over at', 12),
                    ('out', '!romtrap:', 100), ('out', '!font:', 100)]),
     'go-xl-romtrap': ('diag-cart-8mbit.car', ['--xl', '--romtrap', '--auto', *SFONT],
                       [(40, 'FOUND: XL/XE  RAM 64K'), (140, 'START=RUN  SELECT=DOWN'),
@@ -1238,10 +1243,12 @@ CHECKS = {
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too, the ROM phase's included: 86 banks
     # (0-2, 5-87). The cartridge takes the CRC32 from a table in low RAM
-    # (t_rom.asm's crctab): 0.23 s a bank, 57.68 s to 77.70 s (the pass
-    # holds 15 s, show.asm's spdone: the suite starts at 16.87 s; with the
-    # 6 s hold 49.99 s to 70.01 s, with none 44.99 s to 65.01 s), its line
-    # first there at the 78.0 s look: the 78.5 s look, and not yet at 77.5 s
+    # (t_rom.asm's crctab): 0.23 s a bank, 57.98 s to 78.00 s (0.3 s later
+    # since 0.16's Task 5: the OS read twice first; 57.68 s to 77.70 s
+    # before; the pass holds 15 s, show.asm's spdone: the suite starts at
+    # 16.87 s; with the 6 s hold 49.99 s to 70.01 s, with none 44.99 s to
+    # 65.01 s), its line first there at the 78.0 s look: the 78.5 s look,
+    # and not yet at 77.5 s
     # (a bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line
     # by 186.0 s).
     'self-ok': ('diag-cart-8mbit.car', [], [(78.5, 'DIAG CART  SELF-CHECK OK'),

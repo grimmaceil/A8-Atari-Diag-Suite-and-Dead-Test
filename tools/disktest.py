@@ -39,6 +39,9 @@ BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 OSXL = sysrom('1F9CD270')       # XL/XE OS rev 2 (test 1 names it: the made-up ROMs fail)
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
+T1ST = 48                       # s: t1-stable's and t1-unstable's look (their result
+                                # from 45.0 s: test 1's page from 34.0 s, every ROM read
+                                # twice; t1-stable's was 40.0 s with one read)
 sys.path.insert(0, str(TOOLS))
 import suitepool   # noqa: E402
 
@@ -144,29 +147,53 @@ CHECKS = {
                      (52, 62, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
                      (56, 64, 'COLBK $34')]),
     # S in the RAM test (CTRL+S from 2 s): test 1 names the chip (its page
-    # from 16 s, its result by 22 s), row 20 RAM NOT TESTED, yellow, never
-    # green; START at 28 the menu, 8 at 34 the results: line 0 SKIPPED and
-    # row 20 there too
-    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:2:8,35:34:0.3',
-                               '--con', 'START:28'],
-                   [(24, 'OS XL/XE   REV 2             $1F9CD270'), (24, 'RAM NOT TESTED'),
-                    (22, 28, 'COLBK $1C'), (3, 34, '!COLBK $C8'),
-                    (34, 46, '0 RAM, BANKS      SKIPPED'), (34, 46, '|NUMBERS AFTER FAIL'),
-                    (36, 46, 'RAM NOT TESTED')]),
+    # from 15.9 s, its result from 26.9 s: 21.9 s before 0.16's Task 5,
+    # every ROM read twice), row 20 RAM NOT TESTED, yellow, never green;
+    # START at 30 the menu, 8 at 36 the results: line 0 SKIPPED and row 20
+    # there too
+    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:2:8,35:36:0.3',
+                               '--con', 'START:30'],
+                   [(28, 'OS XL/XE   REV 2             $1F9CD270'), (28, 'RAM NOT TESTED'),
+                    (27, 30, 'COLBK $1C'), (3, 36, '!COLBK $C8'),
+                    (36, 48, '0 RAM, BANKS      SKIPPED'), (36, 48, '|NUMBERS AFTER FAIL'),
+                    (38, 48, 'RAM NOT TESTED')]),
     # test 1 run again after the RAM test, run again from the menu through
     # the RAM piece (0: xram), found a fault: NOT JUDGED, and its earlier
     # run's PASS gone, on its line and the menu's (carttest.py's t1-rerun,
-    # the cartridge's). S at 2 s, test 1 judged (from 16 s); START at 24
-    # the menu; 0 at 30 the RAM test again, bank 2 D4 (its summary by
-    # 54 s); START at 56 the menu; 1 at 66 test 1; START at 80 the menu
+    # the cartridge's). S at 2 s, test 1 judged (its result from 26.9 s:
+    # 5 s later than before 0.16's Task 5, so every press after it is 5 s
+    # later too); START at 29 the menu; 0 at 35 the RAM test again, bank 2
+    # D4 (its summary by 59 s); START at 61 the menu; 1 at 71 test 1;
+    # START at 85 the menu
     't1-rerun': (real_disk, ['--xl', '--osrom', OSXL, '--stuck', '2:5:0',
-                             '--kb', 'BE:2:8,32:30:0.3,1F:66:0.3',
-                             '--con', 'START:24,START:56,START:80'],
-                 [(16, 24, 'TEST 1 PASS'), (24, 30, ' 1 ROMS             PASS'),
-                  (56, 66, ' 0 RAM              fail 2'),
-                  (78, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
-                  (78, 'TEST 1 NOT JUDGED: RAM FAULT'), (67, 80, '!TEST 1 PASS'),
-                  (80, 90, ' 1 ROMS             -'), (81, 90, '!1 ROMS             PASS')]),
+                             '--kb', 'BE:2:8,32:35:0.3,1F:71:0.3',
+                             '--con', 'START:29,START:61,START:85'],
+                 [(16, 29, 'TEST 1 PASS'), (29, 35, ' 1 ROMS             PASS'),
+                  (61, 71, ' 0 RAM              fail 2'),
+                  (83, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
+                  (83, 'TEST 1 NOT JUDGED: RAM FAULT'), (72, 85, '!TEST 1 PASS'),
+                  (85, 95, ' 1 ROMS             -'), (86, 95, '!1 ROMS             PASS')]),
+    # a good machine: test 1 judges and passes, green (the charge), with
+    # no note: an XL with OS rev 2, START at the RAM summary (up by 24 s)
+    # (the coordinator's review of Task 4b: no disk check proved a good
+    # machine's PASS)
+    't1-stable': (real_disk, ['--xl', '--osrom', OSXL, '--con', 'START:26'],
+                  [(T1ST, 'OS XL/XE   REV 2             $1F9CD270'), (T1ST, 'TEST 1 PASS'),
+                   (T1ST, T1ST + 8, 'COLBK $C8'), (26, T1ST + 8, '!RAM NOT TESTED'),
+                   (26, T1ST + 8, '!NOT JUDGED')]),
+    # every ROM read twice: the OS flaky in its $C000 half (the
+    # international font, which nothing else reads): the image and that
+    # half UNSTABLE, the other half named, item 1; START at the result the
+    # menu, 8 the results page (the RESULTS piece's copy of the lines)
+    't1-unstable': (real_disk, ['--xl', '--osrom', OSXL, '--romflaky', 'CC00-D000:1',
+                                '--con', f'START:26,START:{T1ST + 2}',
+                                '--kb', f'35:{T1ST + 8}:0.3'],
+                    [(T1ST, 'OS XL/XE   unstable'), (T1ST, 'OS $C000   unstable'),
+                     (T1ST, 'OS $E000   REV 2             $397BAA67'),
+                     (T1ST, 'TEST 1 fail, ITEMS 1'),
+                     (T1ST + 8, T1ST + 18, '1 ROMS            fail 1'),
+                     (T1ST + 8, T1ST + 18, 'OS XL/XE   unstable'),
+                     (T1ST + 8, T1ST + 18, 'OS $C000   unstable')]),
     # a joystick button stuck from power-on (a short): it holds nothing up,
     # the keys still go on from the ROM test's result to the menu
     'stuckfire': (real_disk, ['--xl', '--auto', '--joy', 'FIRE:0:9999'],

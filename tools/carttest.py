@@ -11,6 +11,7 @@ screen every 2 s, as disktest.py does: each text must have been seen by its
 time ('!text': never seen by then). Event checks count the writes of a value
 to a register (the simulator's --events log) between two times.
 """
+import functools
 import re
 import subprocess
 import sys
@@ -36,14 +37,42 @@ BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 LINES_PER_S = 15700
 STEP = 2
 CART_T = 30                     # s: the 8k RAM tape's results are up by then (13 s)
-XEGS32K = 60                    # s: rom-xegs' and rom-xegs-bad's look (the lines up by then)
-NOISE16K = 30                   # s: rom-600xl-noise's (first there at that look)
-SLOT32K = 46                    # s: rom-rev4-slot's (the same)
-XEGS16K = 32                    # s: rom-xegs-16k's
+XEGS32K = 70                    # s: rom-xegs' and rom-xegs-bad's look (the lines up by then:
+                                # from 67.1 s since 0.16's Task 5, every ROM read twice)
+NOISE16K = 38                   # s: rom-600xl-noise's (from 35.9 s)
+SLOT32K = 54                    # s: rom-rev4-slot's (from 51.7 s)
+XEGS16K = 42                    # s: rom-xegs-16k's (from 39.3 s)
 DIAGCART_T = 40                 # s: diagcart's (its summary is up from 37.4 s, first at
                                 # the 38 s look: this one is the next, and not yet at
                                 # 36 s; the dead test's pass holds 15 s: 29.7 s with its
                                 # 6 s hold, 24.7 s with none)
+T1U = 56                        # s: t1-unstable-os's look (measured below)
+T1UB = 68                       # s: t1-unstable-basic's
+T1U8 = 10                       # s: rom-8k-unstable's and rom-8k-settle's
+T1U32 = 40                      # s: rom-32k-unstable's
+T1U16 = 38                      # s: rom-16k-unstable's
+T1SK = 47                       # s: t1-skip's press, inside the count (40.8 s to 60.8 s)
+T1SKH = 90                      # s: t1-skip-held's look
+T1SKF = 68                      # s: t1-skip-fire's
+
+
+def _skipat(t, t1, screens, events, out):
+    """('fn', ...) t1-skip's bank: the n of SKIPPED AT BANK n (first seen
+    by t1 s) is the counter's last look before the press (t s) or a few
+    banks on, and below the last bank (86). (A top-level function, for
+    suitepool's processes: functools.partial(_skipat, t, t1).)"""
+    looks = sorted(screens.items())
+    before = [int(m.group(1)) for at, sc in looks if at <= t
+              for m in [re.search(r'CHECKING CARTRIDGE: BANK (\d+) OF 86', sc)] if m]
+    after = [int(m.group(1)) for at, sc in looks if t < at <= t1
+             for m in [re.search(r'DIAG CART  SKIPPED AT BANK (\d+)', sc)] if m]
+    if not before or not after:
+        return [f'no counter before {t} s ({before}) or no SKIPPED AT BANK n by {t1} s']
+    n = after[0]
+    if not before[-1] <= n <= min(before[-1] + 12, 85):
+        return [f'skipped at bank {n}; the counter was at {before[-1]} before the press']
+    return []
+
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
 #        [(time s, text) | (after s, time s, text) |
@@ -232,7 +261,8 @@ CHECKS = {
                     ('ev', 23, 50, 0xD200, 81, 'max', 0)]),
     # the 32k+ tape, whose RAM record its own start makes (system/main.asm,
     # CHAIN): bank 3 D4 (its summary up by 26 s; START at 27), and S in its
-    # RAM test (CTRL+S at 6 s: test 1's page from 16 s)
+    # RAM test (CTRL+S at 6 s: test 1's page from 16 s, its lines and its
+    # yellow from 19.5 s)
     't1-32k-ramfault': ('diag-32k-xl-xe.cas', ['--xl', '--stuck', '3:5:0', '--con', 'START:27'],
                         [(30, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
                          (30, 'DIAG TAPE  NOT JUDGED: RAM FAULT'),
@@ -240,9 +270,9 @@ CHECKS = {
                          (30, 'TEST 1 NOT JUDGED: RAM FAULT'), (27, 32, 'COLBK $1C'),
                          (27, 32, '!COLBK $C8'), ('ev', 27, 32, 0xD200, 81, 'max', 0)]),
     't1-32k-skipram': ('diag-32k-xl-xe.cas', ['--xl', '--kb', 'BE:6:1'],
-                       [(18, 'OS XL/XE   REV 2             $1F9CD270'),
-                        (18, 'RAM NOT TESTED'), (17, 22, 'COLBK $1C'), (7, 22, '!COLBK $C8'),
-                        ('ev', 7, 22, 0xD200, 81, 'max', 0)]),
+                       [(22, 'OS XL/XE   REV 2             $1F9CD270'),
+                        (22, 'RAM NOT TESTED'), (20, 24, 'COLBK $1C'), (7, 24, '!COLBK $C8'),
+                        ('ev', 7, 24, 0xD200, 81, 'max', 0)]),
     # test 1 run again after the RAM test, run again from the menu, found a
     # fault: NOT JUDGED, and its earlier run's PASS gone (MRUN's bit
     # cleared), not kept on its line, the menu or the results. The 32k+
@@ -273,18 +303,107 @@ CHECKS = {
     # cycle is likely so ram pass state in ram won't work, just ignore"):
     # test 1 as before Task 4, no RAM NOT TESTED, and a good machine green
     # with the charge (AUDF1 81). The 8K ROM tape: its page and its end
-    # from 4.8 s. The 16k system tape: test 1 from its menu at 20 s, its
-    # page from 28 s; START at 36 the menu, 8 at 40 the results (yellow:
-    # tests 2-7 not run), no note there either
+    # from 6.9 s (4.8 s before 0.16's Task 5: every ROM read twice). The
+    # 16k system tape: test 1 from its menu at 20 s, its result from
+    # 32.6 s; START at 38 the menu, 8 at 42 the results (yellow: tests 2-7
+    # not run), no note there either
     'rom-8k-norule': ('diag-8k-02-rom.cas', [],
                       [(8, 'TEST 1 PASS'), (2, 12, '!RAM NOT TESTED'), (5, 12, 'COLBK $C8'),
                        ('ev', 2, 12, 0xD200, 81, 'min', 1)]),
-    'rom-16k-norule': ('diag-16k-02-system.cas', ['--xl', '--con', 'START:20,START:36',
-                                                  '--kb', '35:40:0.3'],
-                       [(30, 'TEST 1 PASS'), (29, 34, 'COLBK $C8'),
-                        ('ev', 21, 34, 0xD200, 81, 'min', 1),
-                        (42, 46, '|NUMBERS AFTER FAIL'), (21, 46, '!RAM NOT TESTED')]),
+    'rom-16k-norule': ('diag-16k-02-system.cas', ['--xl', '--con', 'START:20,START:38',
+                                                  '--kb', '35:42:0.3'],
+                       [(34, 'TEST 1 PASS'), (33, 38, 'COLBK $C8'),
+                        ('ev', 21, 38, 0xD200, 81, 'min', 1),
+                        (44, 48, '|NUMBERS AFTER FAIL'), (21, 48, '!RAM NOT TESTED')]),
+
+    # test 1 reads every ROM twice (Mike: "in crc32 it should also check
+    # stability ... do the crc32 twice"): a chip whose two CRC32s differ
+    # says UNSTABLE (inverse) in place of its name, even when one of them
+    # is a listed chip's, and its item is set as before (the OS 1, BASIC
+    # 2); the other chips keep their names. The cartridge on a 400/800
+    # with a flaky bit in the $E000 chip (a key at 10 s goes on from the
+    # dead test's fault; START at its RAM summary, up from 26 s): the
+    # lines at the T1U s look. An XL/XE with a flaky bit in its built-in
+    # BASIC (sim.py's --basicflaky; START at the summary, up from 38 s)
+    't1-unstable-os': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3', '--kb', '3F:10',
+                                               '--con', 'START:30'],
+                       [(T1U, 'OS $D800   REV A/B, ANY      $6A5D766E'),
+                        (T1U, 'OS $E000   unstable'),
+                        (T1U, 'OS $F000   REV B NTSC        $C1690A9B'),
+                        (T1U, 'DIAG CART  SELF-CHECK OK'), (T1U, 'TEST 1 fail, ITEMS 1 4')]),
+    't1-unstable-basic': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--basicflaky',
+                                                  'A000-C000:1', '--con', 'START:42'],
+                          [(T1UB, 'OS XL/XE   REV 2             $1F9CD270'),
+                           (T1UB, 'BASIC      unstable'), (T1UB, '!BASIC      unknown'),
+                           (T1UB, 'TEST 1 fail, ITEMS 2')]),
+    # the tapes: the 8K ROM tape on a 400/800, the $E000 chip flaky (the
+    # font there too: item 4), and the $D800 chip wrong on its first read
+    # only, then right (--romflaky ...:1: the first read there is test
+    # 1's): UNSTABLE, never its name (before 0.16's Task 5 its name was
+    # looked up from the first read only: UNKNOWN); an XL/XE on the 32k+
+    # tape, its OS flaky in the $C000 half (the international font, which
+    # nothing else reads): the whole image and that half UNSTABLE, the
+    # other half named; the 16k system tape's BASIC
+    'rom-8k-unstable': ('diag-8k-02-rom.cas', ['--romflaky', 'E000-F000:3'],
+                        [(T1U8, 'OS $D800   REV A/B, ANY      $6A5D766E'),
+                         (T1U8, 'OS $E000   unstable'),
+                         (T1U8, 'OS $F000   REV B NTSC        $C1690A9B'),
+                         (T1U8, 'TEST 1 fail, ITEMS 1 4')]),
+    'rom-8k-settle': ('diag-8k-02-rom.cas', ['--romflaky', 'D800-E000:1:1'],
+                      [(T1U8, 'OS $D800   unstable'), (T1U8, '!OS $D800   REV'),
+                       (T1U8, 'OS $E000   REV B NTSC        $D818F3E8'),
+                       (T1U8, 'TEST 1 fail, ITEMS 1')]),
+    'rom-32k-unstable': ('diag-32k-xl-xe.cas', ['--xl', '--romflaky', 'CC00-D000:1',
+                                                '--con', 'START:22'],
+                         [(T1U32, 'OS XL/XE   unstable'), (T1U32, 'OS $C000   unstable'),
+                          (T1U32, 'OS $E000   REV 2             $397BAA67'),
+                          (T1U32, 'TEST 1 fail, ITEMS 1')]),
+    'rom-16k-unstable': ('diag-16k-02-system.cas', ['--xl', '--basic', '@BASIC', '--basicflaky',
+                                                    'A000-C000:1', '--con', 'START:20'],
+                         [(T1U16, 'OS XL/XE   REV 2             $1F9CD270'),
+                          (T1U16, 'BASIC      unstable'), (T1U16, 'TEST 1 fail, ITEMS 2')]),
+
+    # START or fire skips the cartridge's count of its banks (Mike: "the
+    # cart check takes a lot of time so it should have a skip"): the row
+    # under the counter says so; a skip stops the count at once, the
+    # self-check's line says where, and the result is "not every test
+    # ran" (yellow, never the charge). The press that skips doesn't also
+    # leave the result: still up 3 s later. A 400/800: START at the RAM
+    # summary (40 s) starts test 1, START at T1SK skips; START at
+    # T1SK + 7 the menu, 8 at T1SK + 11 the results page: the same line
+    't1-skip': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
+                                        '--kb', f'35:{T1SK + 11}:0.3'],
+                [(T1SK - 3, T1SK - 1, 'START SKIPS THIS CHECK'),
+                 (T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
+                 ('fn', T1SK + 3, functools.partial(_skipat, T1SK, T1SK + 3)),
+                 (T1SK + 1, T1SK + 5, '!CHECKING CARTRIDGE'),
+                 (T1SK, T1SK + 3, 'TEST 1 PASS'), (T1SK + 2, T1SK + 3, 'TEST 1 PASS'),
+                 (T1SK, T1SK + 7, '!START=RUN'), (T1SK, T1SK + 3, 'COLBK $1C'),
+                 (T1SK, T1SK + 7, '!COLBK $C8'), ('ev', T1SK, T1SK + 7, 0xD200, 81, 'max', 0),
+                 (T1SK + 11, T1SK + 15, '|NUMBERS AFTER FAIL'),
+                 (T1SK + 11, T1SK + 15, 'DIAG CART  SKIPPED AT BANK ')]),
+    # START held from before the count, or the joystick's fire: never a
+    # skip; the count runs to its end, SELF-CHECK OK, a pass (green). An
+    # XL/XE with BASIC (a longer OS read: the count from about 66.4 s).
+    # START: test 1 starts by itself at 65.0 s (the RAM summary's three
+    # codes; START held at the summary would wait there for its release);
+    # START down from 65.4 s, in the OS's two reads, for 30 s. Fire: fire
+    # at the RAM summary (up from 38 s) goes on at once (a stick counts as
+    # a new press) and stays down 40 s: the count from about 43.6 s
+    't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--con', 'START:65.4:30'],
+                     [(T1SKH, 'DIAG CART  SELF-CHECK OK'), (T1SKH, 'TEST 1 PASS'),
+                      (T1SKH, T1SKH + 4, 'COLBK $C8'), (T1SKH + 4, '!SKIPPED AT BANK')]),
+    't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40'],
+                     [(T1SKF, 'DIAG CART  SELF-CHECK OK'), (T1SKF, 'TEST 1 PASS'),
+                      (T1SKF, T1SKF + 4, 'COLBK $C8'), (T1SKF + 4, '!SKIPPED AT BANK')]),
+    # a keyboard key in the count (A at T1SK, as t1-skip presses START)
+    # isn't START: no skip (the digit just pressed at the menu, or a key
+    # that bounces, must not skip a check)
+    't1-skip-key': ('diag-cart-8mbit.car', ['--con', 'START:40', '--kb', f'3F:{T1SK}:0.3'],
+                    [(T1SK + 17, 'DIAG CART  SELF-CHECK OK'), (T1SK + 17, 'TEST 1 PASS'),
+                     (T1SK + 17, '!SKIPPED AT BANK')]),
 }
+
 
 
 def sim(image, args, end, step=STEP):
