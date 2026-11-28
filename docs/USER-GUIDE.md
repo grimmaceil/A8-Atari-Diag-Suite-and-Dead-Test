@@ -586,7 +586,7 @@ unreadable or the screen is switched off:
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
 | ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then one long flash per RAM bank or test that passed |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the start-up chirp: nothing failed, but not every test ran (or a cartridge hid some RAM). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the start-up chirp: nothing failed, but not every test ran (or a cartridge hid some RAM, or test 1 ran with the RAM not tested). The same at test 1's result when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
@@ -611,7 +611,7 @@ Every flash comes with a beep, so you can read the code by eye or by ear.
 |---|---|---|
 | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass |
 | impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone) | bright red | a fail; any beep code follows |
-| one rising chirp (the start-up one) | steady yellow | the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet |
+| one rising chirp (the start-up one) | steady yellow | the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM, or test 1 ran with the RAM not tested: no pass yet. Test 1's own result too, when the RAM wasn't tested or had a fault |
 | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | long beep (about 0.6 s, 440 Hz) | bright red | group A: **where**, counted. The RAM bank (1-4; the 130XE's extra banks are 5-8), or the test number |
 | short beep (about 0.2 s, 880 Hz) | bright red | group B: **what**, counted. For RAM, the data bit, D0 = 1 up to D7 = 8; for a test, the item |
@@ -630,7 +630,10 @@ no picture can still tell you about.
   a cartridge in the way and no fault: the typing, in white, instead.
 - **The ROM test** (test 1) plays its code once, lower than the RAM's: one
   long beep (330 Hz), then one short beep (660 Hz) per failed item, then
-  the low beep. T or SELECT plays it again.
+  the low beep. T or SELECT plays it again. With no fault but the RAM not
+  tested, or after a RAM fault, its result is steady yellow and the
+  start-up chirp, not the charge (see
+  [Only on RAM that passed](#only-on-ram-that-passed)).
 - **Every other test** only shows its result: a pass plays the charge, a
   fail the doom. Both wait for a key (green or red border).
 - **The final result** plays a code only for ROM and RAM faults: for the
@@ -791,7 +794,11 @@ up in a table of Atari's own ROMs (published tables, see
    on the diag cartridge, which takes the slot itself. Here one is in, so
    the `FOUND:` line says `RAM 40K`.
 4. The character set's checksum.
-5. The result. It waits for a key, so you can read the names; on
+5. `RAM NOT TESTED`: this tape loads with no RAM test in the same
+   power-on, so its result is never better than yellow (see
+   [Only on RAM that passed](#only-on-ram-that-passed)). After a RAM test
+   that passed (the cartridge, the 32k+ tape) the row is empty.
+6. The result. It waits for a key, so you can read the names; on
    `diag-8k-02-rom` it is the end of the tape (R runs it again).
 
 On an XL/XE the OS is one 16K chip, named as a whole:
@@ -809,7 +816,33 @@ On an XL/XE the OS is one 16K chip, named as a whole:
    revision (A, B or C). `UNKNOWN` is a fault (item 2): the built-in ROM
    is always one of them. `NONE` on a 1200XL with no cartridge in.
 4. The character set's checksum.
-5. The result.
+5. `RAM NOT TESTED`, as above.
+6. The result.
+
+#### Only on RAM that passed
+
+Mike's rule: "rom should be tested for pass/unknown/unstable all without
+ram, crc32 only if ram is stable." The checksum is worked out in RAM, so
+one made in RAM that failed its test proves nothing about the ROM. Test 1
+looks at what the RAM test (line 0) found in this power-on:
+
+| The RAM test | Test 1 |
+|---|---|
+| ran and passed | reads every ROM, as above |
+| found a fault, and you went on | reads no ROM at all. Every ROM line says `NOT JUDGED: RAM FAULT`, row 20 says `THE DEAD TEST JUDGES THE ROM WITH NO RAM`, and the result line `TEST 1 NOT JUDGED: RAM FAULT`. Steady yellow and the start-up chirp: not every test ran. The menu shows test 1 as not run (`-`), and the final result plays the RAM's code. Fix the RAM first; the cartridge's dead test reads the ROMs with no RAM at all |
+| skipped with S, or not run in this power-on | reads every ROM and names them, and row 20 says `RAM NOT TESTED`. Even when every ROM matches, its result (and the final one) is steady yellow and the chirp, not the charge |
+
+- **Not run in this power-on:** `diag-8k-02-rom` (the tape, and its disk
+  in the disk set) and `diag-16k-02-system` load with no RAM test; the
+  RAM tape before them ran in another power-on. Their test 1 always says
+  `RAM NOT TESTED`, and their final result is yellow at best. Run the RAM
+  tape first all the same, and fix any fault it finds before you trust
+  test 1.
+- **The cartridge and the 32k+ tape** run the RAM test themselves first,
+  and follow the table. The cartridge's check of its own banks (`SELF-CHECK`)
+  follows the same row: after a RAM fault it isn't run either.
+- **The boot disk** follows the table from the next change. Until then its
+  test 1 reads every ROM whatever the RAM test found.
 
 #### On an XE Game System
 
@@ -1112,6 +1145,10 @@ Running a test again replaces its old result.
    wasn't run, so the final result is yellow (nothing failed, but not
    everything was tested) with the start-up chirp.
 2. The ROMs (see [ROMs](#roms-test-1)).
+3. `RAM NOT TESTED`: this tape loads with no RAM test, so even with every
+   test run and passed its final result is yellow (see
+   [Only on RAM that passed](#only-on-ram-that-passed)). The 32k+ tape,
+   which tests the RAM first, leaves the row empty when its RAM passed.
 
 ### The 32k+ tape (`diag-32k-xl-xe`)
 

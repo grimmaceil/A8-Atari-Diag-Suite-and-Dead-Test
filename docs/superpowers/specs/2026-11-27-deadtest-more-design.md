@@ -1164,6 +1164,35 @@ reads the suite's own record: `BADMASK`'s RAM items and `SKIPRAM`.
   rule is the same; the RAM fault's own screen has already said so.
 - The 8K and 16K RAM tapes have no test 1 and are not touched.
 
+**As built (Phase 0, Task 4).** `t_rom.asm`'s `ramstate` (0 stable, 1 a
+fault, 2 not tested) reads `BADMASK+8` (BSS+$48, the RAM's items as
+`tomenu` and the 32k+ image's start make them; any bit is a fault, one
+found before S too) and then `SKIPRAM` (BSS+$FE). The state goes into
+`ROMHAVE` bits 7 (not judged) and 6 (not tested), so the results page
+shows it too.
+
+- **A fault:** no ROM read, no bank count; each ROM line (the OS chips or
+  the XL/XE image, the self-check, BASIC) `NOT JUDGED: RAM FAULT`; row 20
+  `THE DEAD TEST JUDGES THE ROM WITH NO RAM`; no item. The test ends at
+  `tendnr`, not counted as run, so its line is `TEST 1 NOT JUDGED: RAM
+  FAULT` (never PASS), the menu's and the results' `-`, its result
+  `partial` (yellow, the start-up chirp), and the final red for the RAM.
+- **Not tested:** the CRC32 runs, row 20 `RAM NOT TESTED`, and a pass is
+  `partial` at test 1's result and at the final.
+- **No RAM test in the load** (`diag-8k-02-rom`, its disk in the disk set,
+  `diag-16k-02-system`): "not tested" by build, no `ramstate` and no "not
+  judged" code there (each format carries only code it can run).
+- **Not yet the boot disk.** Its ROM piece ($0900-$1BFF, for an 8K
+  machine) had 47 bytes free and the rule takes 191 there (the cartridge's
+  bank 1: 348 free before, 157 after; the 8K ROM tape 100 before, 62
+  after). It is unchanged, byte for byte, until Task 4b (ruling R22) moves
+  the results page and `final` to a piece of their own.
+- **The checks** (`carttest.py`): `t1-ramfault`, a fault the dead test
+  passes and the suite's RAM test finds (bank 4, the RAM under an XL/XE's
+  OS: ruling R3); `t1-ramfault-dt`, bank 3 through the dead test's fault,
+  which a fresh START goes on from (R3's premise, that it halts, did not
+  hold); `t1-skipram`; `rom-8k-ramnt` and `rom-16k-ramnt`.
+
 ### The rule (Mike)
 
 - Every ROM test 1 names is read twice: the OS chips, BASIC, the XEGS

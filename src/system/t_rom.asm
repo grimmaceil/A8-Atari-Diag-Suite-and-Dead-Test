@@ -15,6 +15,34 @@
 ; A ROM that matches is read once: a bad read would not match. One that
 ; doesn't is read again, to tell flaky from merely unknown.
 ;
+; Only on stable RAM (Mike, 2026-11-27: "rom should be tested for
+; pass/unknown/unstable all without ram, crc32 only if ram is stable"). The
+; CRC32 is worked out in RAM (its sum, its pointers, the stack; on the
+; cartridge its table at $0400), so a verdict made in RAM that failed its
+; test is no verdict. The RAM as the suite's own RAM test left it in this
+; power-on (ramstate; the dead test's result is not carried over):
+;   stable: as above.
+;   a fault (any, the user went on past it): no ROM read at all, and no
+;     self-check (the cartridge's count of its banks, a tape's copy of
+;     itself). Every ROM line says NOT
+;     JUDGED: RAM FAULT, row 20 THE DEAD TEST JUDGES THE ROM WITH NO RAM
+;     (the cartridge's dead test reads the ROMs with no RAM), no item is
+;     set, and the test isn't counted as run (tend's tendnr): its result is
+;     "not every test ran" (partial: yellow, the start-up chirp), and so is
+;     the final's, unless something failed (the RAM's fault did: red).
+;   not tested (S skipped it; the long memory test's way back; or no RAM
+;     test in this load at all): the CRC32 runs and judges, row 20 says
+;     RAM NOT TESTED, and the result is at best "not every test ran".
+; RAM8 (the cartridge, the 32k+ tape, the boot disk): the RAM test is in
+; this load, its result kept as test 0's (ramstate reads it). The others
+; (diag-8k-02-rom, its disk in the disk set, diag-16k-02-system) are loaded
+; with no RAM test in this power-on: "not tested" is a fact of the build,
+; and they carry no ramstate and no "not judged" code, which can't happen
+; there.
+; RAMRULE: all of this. Not yet the boot disk's ROM piece (DISK): it must
+; fit an 8K machine ($0900-$1BFF), had 47 bytes free, and this takes 191
+; there; it reads every ROM as before until the piece has the room.
+;
 ; The CRC32 is the reflected one, polynomial $EDB88320. A tape or a disk
 ; takes it a bit at a time (crcpg: no room for a 1K table in 8K). The
 ; cartridge (ROM) has 86 banks to check on the 8 Mbit, so it takes it a byte
@@ -47,6 +75,14 @@
 	.ifndef NOXLREPL
 ROMGAME	= 1
 	.endif
+	.ifndef DISK		; (no room yet on the boot disk: above)
+RAMRULE	= 1
+	.ifdef RAM8		; a RAM fault can reach test 1 (common.asm's tline
+NJUDGE	= 1			; too)
+	.endif
+	.endif
+RH_NJ	= $80			; ROMHAVE bit 7: not judged, a RAM fault (NJUDGE)
+RH_NT	= $40			; bit 6: the RAM not tested
 
 CRC	= $86			; 4: CRC32 being built (zero page: the inner loop)
 OSCRC	= T3D+$03		; 3 x 4: 400/800 chips $D800, $E000, $F000;
@@ -58,7 +94,8 @@ OSID	= T3D+$17		; 3   slot 4, so the numbers sit after its CRC32)
 BASID	= T3D+$1A
 GAMEID	= T3D+$1B
 ROMHAVE	= T3D+$1C		; bit 1: BASIC read, bit 2: halves read, bit 3:
-				; the game read, bit 4: no game under OS rev 4
+				; the game read, bit 4: no game under OS rev 4;
+				; bits 6 and 7: the RAM (RH_NT, RH_NJ)
 GAMETAIL	= $BFF0			; 16: gameread's bytes, to tell a game ROM by
 GAMEK	= 48			; RAMK from here: RAM at $A000-$BFFF (the RAM the
 				; program found, boot.asm; not RAMTOP, which
@@ -66,8 +103,8 @@ GAMEK	= 48			; RAMK from here: RAM at $A000-$BFFF (the RAM the
 	.else
 OSID	= T3D+$13		; 3: name number of each OSCRC ($FF: unknown)
 BASID	= T3D+$16
-ROMHAVE	= T3D+$17		; bit 1: BASIC read, bit 2: halves read
-	.endif
+ROMHAVE	= T3D+$17		; bit 1: BASIC read, bit 2: halves read; bits 6
+	.endif				; and 7: the RAM (RH_NT, RH_NJ)
 BWAT	= $0100			; the cartridge: its BASIC and bank readers, in
 BWHAVE	= $8B			; low RAM; nonzero: BASIC was there / a bank failed
 				; (the bottom of the stack page, which is the
@@ -103,13 +140,25 @@ t_rom	lda #1
 	lda #<s_t1
 	ldy #>s_t1
 	jsr tpage
+	.ifdef NJUDGE
+	jsr ramstate		; the RAM as the suite's RAM test left it
+	tax
+	lda rs_have,x
+	.elseif .def RAMRULE
+	lda #RH_NT		; no RAM test in this load: not tested
+	.else
+	lda #0			; (the boot disk: as before, no RAMRULE yet)
+	.endif
+	sta ROMHAVE
+	.ifdef NJUDGE
+	bpl tr_ram		; a RAM fault (RH_NJ): no ROM read at all
+	jmp tr_show
+tr_ram
+	.endif
 	.ifdef ROM
 	jsr crctab		; the CRC32 table, for every read below
 	.endif
-tr_rd	lda #0
-	sta ROMHAVE
-
-	jsr osread		; the OS
+tr_rd	jsr osread		; the OS
 	jsr osids
 	bcc tr_osok
 	ldx #11			; unknown: read it again
@@ -189,7 +238,41 @@ tr_show
 	jsr clrrow
 	lda #5
 	jsr rominfo
-tr_end	jmp tend
+tr_end
+	.ifdef NJUDGE
+	bit ROMHAVE		; not judged: not counted as run (its result,
+	bpl tr_x		; and the final's: not every test ran)
+	jmp tendnr
+tr_x
+	.endif
+	jmp tend
+
+	.ifdef NJUDGE
+; ramstate: the RAM as the suite's own RAM test left it in this power-on,
+; from its record (test 0's, as the menu and the results show it): A = 0
+; stable, 1 a fault, 2 not tested.
+;   BADMASK+8 (BSS+$48): the RAM's items, one bit a bank (1-4 main, 5-8 a
+;     130XE's, the loader area in bank 1's), as tomenu (the cartridge) and
+;     the 32k+ image's start make it from the RAM test's entries (ramhand,
+;     the boot disk's, as well). Any bit: a fault, one found before S too. Low
+;     RAM ($0000-$07FF, the start's check) never gets here bad: its fault
+;     halts at the boot.
+;   SKIPRAM (BSS+$FE): S skipped the RAM test, or the long memory test's
+;     way back came in with none (BACKMK): not tested.
+; (STASH holds BADMASK 1-8 only while a failed test's code plays, and with
+; KEEP BADMASK 1-7 while the RAM test runs again; test 1 runs in neither,
+; and KEEP is cleared on the way to the menu.)
+ramstate lda BADMASK+8
+	bne rs_f
+	lda SKIPRAM
+	beq rs_x		; 0: stable
+	lda #2
+rs_x	rts
+rs_f	lda #1
+	rts
+; ROMHAVE for each: a fault: RH_NJ, and bit 1 so BASIC's line shows
+rs_have	.byte 0, RH_NJ|2, RH_NT
+	.endif
 
 ; osread: the OS CRCs into OSCRC.
 osread	lda MACHINE
@@ -974,6 +1057,10 @@ ri_xl	ldx #0
 ri_bas	lda #<s_rself		; this program's own copy
 	ldy #>s_rself
 	jsr ri_lbl
+	.ifdef NJUDGE
+	bit ROMHAVE		; not judged (a RAM fault): not checked either
+	bmi ri_snj
+	.endif
 	lda BADMASK+1
 	and #32
 	beq ri_sk
@@ -1022,7 +1109,31 @@ ri_gn	lda ROMHAVE
 ri_gx
 	.endif
 	lda CNT
+	.ifdef RAMRULE
+	jsr chinfo
+	lda #20			; row 20: the RAM, where it isn't stable (below
+	ldx #0			; every ROM line, here and on the results page,
+	jsr at			; where they end by row 19)
+	bit ROMHAVE
+	.ifdef NJUDGE
+	bmi ri_dt
+	.endif
+	bvc ri_x
+	lda #<s_rnt		; RH_NT
+	ldy #>s_rnt
+	jmp puts
+	.ifdef NJUDGE
+ri_snj	lda #<s_nj		; the self-check's line
+	ldy #>s_nj
+	bne ri_put
+ri_dt	lda #<s_dtnr		; RH_NJ
+	ldy #>s_dtnr
+	jmp puts
+	.endif
+ri_x	rts
+	.else
 	jmp chinfo
+	.endif
 
 ; ri_lbl: label A/Y at column 0 of row CNT, then the cursor at column 11.
 ri_lbl	pha
@@ -1040,9 +1151,14 @@ ri_lbl	pha
 	jmp at
 
 ; romline: row CNT (then CNT+1): label A/Y, then the name of slot X (0-2:
-; the OS, 3: BASIC, 4: the game) and its CRC32.
+; the OS, 3: BASIC, 4: the game) and its CRC32. Not judged (RH_NJ): NOT
+; JUDGED: RAM FAULT, no name, no CRC.
 romline	stx MTMP
 	jsr ri_lbl
+	.ifdef NJUDGE
+	bit ROMHAVE
+	bmi rl_nj
+	.endif
 	ldx MTMP
 	lda OSID,x
 	cmp #$FF
@@ -1083,6 +1199,13 @@ rl_hx	lda OSCRC,x
 	bne rl_hx
 	inc CNT
 	rts
+	.ifdef NJUDGE
+rl_nj	lda #<s_nj
+	ldy #>s_nj
+	jsr puts
+	inc CNT
+	rts
+	.endif
 
 	icl '../common/romtab.asm'
 	.ifdef ROM
@@ -1105,4 +1228,11 @@ s_rxl	dta d'OS XL/XE',$FF
 s_rbas	dta d'BASIC',$FF
 	.ifdef ROMGAME
 s_rgame	dta d'GAME',$FF
+	.endif
+	.ifdef RAMRULE
+s_rnt	dta d'RAM NOT TESTED',$FF
+	.endif
+	.ifdef NJUDGE
+s_nj	dta d'NOT JUDGED: RAM FAULT',$FF	; (common.asm's tline too)
+s_dtnr	dta d'THE DEAD TEST JUDGES THE ROM WITH NO RAM',$FF
 	.endif

@@ -114,8 +114,11 @@ CHECKS = {
                     [(20, 60, '0 RAM, BANKS      CART IN WAY')]),
     # test 1 names a replacement OS (inverse) and still shows its OS line;
     # on the 32k+ tape (the full list: the 8K ROM tape leaves out the
-    # XL/XE replacements, NOXLREPL); a 400/800 Rev B PAL is on the 8K tape
-    'rom-replxl': ('diag-32k-xl-xe.cas', ['--xl', '--osrom', '@BFA09B66', '--auto'],
+    # XL/XE replacements, NOXLREPL); a 400/800 Rev B PAL is on the 8K tape.
+    # START at the RAM summary (up by 21 s), not --auto: test 1's fault
+    # then waits for a key, its page up from 36 s (--auto pressed on at
+    # once, leaving the page about 1 s between two 2 s looks)
+    'rom-replxl': ('diag-32k-xl-xe.cas', ['--xl', '--osrom', '@BFA09B66', '--con', 'START:22'],
                    [(38, 'OS XL/XE   omnimon#xl'), (38, '!GAME  ')]),
     # test 1 on an XE Game System (sim.py's --xegs): the tapes with room
     # for it read the game too (PORTB bit 6 = 0, BASIC out): the 32k+ tape
@@ -176,6 +179,83 @@ CHECKS = {
                   (DIAGCART_T, '!CART IN WAY'),
                   (DIAGCART_T, '5 BANK 3 $8000-$BFFF      PASS'),
                   (DIAGCART_T, 'ALL PASSED'), (DIAGCART_T - 4, '!ALL PASSED')]),
+
+    # test 1's CRC32 only on RAM the RAM test passed (Mike: "rom should be
+    # tested for pass/unknown/unstable all without ram, crc32 only if ram is
+    # stable"; t_rom.asm's ramstate). The border by the screens' COLBK (2 s
+    # looks): yellow ($1C) is "not every test ran" (partial), green ($C8)
+    # a pass; the charge's first note is AUDF1 81 (the chirp's run from 80).
+    # t1-ramfault: a RAM fault the dead test passes and the suite's RAM test
+    # finds (the coordinator's ruling R3): bank 4, the RAM under an XL/XE's
+    # OS, which the dead test doesn't test (deadtest.py's go-xl-badram). Its
+    # summary is up from 42 s; START at 44: test 1 reads no ROM (no
+    # cartridge count), every line NOT JUDGED, row 20 the dead test's line,
+    # the result line not a pass, yellow, never the charge; START at 48: the
+    # menu, test 1 not run; 8 at 52: the results, the same lines, the RAM's
+    # fault, red
+    't1-ramfault': ('diag-cart-8mbit.car', ['--xl', '--stuck', '4:3:0',
+                                            '--con', 'START:44,START:48', '--kb', '35:52:0.3'],
+                    [(46, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
+                     (46, 'DIAG CART  NOT JUDGED: RAM FAULT'),
+                     (46, 'BASIC      NOT JUDGED: RAM FAULT'),
+                     (46, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
+                     (46, 'TEST 1 NOT JUDGED: RAM FAULT'), (44, 48, 'COLBK $1C'),
+                     (43, 58, '!TEST 1 PASS'), (43, 58, '!CHECKING CARTRIDGE'),
+                     (43, 58, '!COLBK $C8'), ('ev', 43, 58, 0xD200, 81, 'max', 0),
+                     (48, 52, ' 1 ROMS             -'),
+                     (52, 56, '0 RAM, BANKS      fail 4'), (52, 56, '1 ROMS            -'),
+                     (52, 56, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
+                     (52, 56, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
+                     (54, 58, 'COLBK $34')]),
+    # the same through the dead test's own fault (bank 3, D4: START at 10 s
+    # goes on from it, deadtest.py's show-b2d4-start), then the suite's RAM
+    # test's (its summary up from 28 s; START at 30): Review Focus 4
+    't1-ramfault-dt': ('diag-cart-8mbit.car', ['--stuck', '3:5:0', '--con', 'START:10,START:30'],
+                       [(32, 'OS $D800   NOT JUDGED: RAM FAULT'),
+                        (32, 'OS $E000   NOT JUDGED: RAM FAULT'),
+                        (32, 'OS $F000   NOT JUDGED: RAM FAULT'),
+                        (32, 'DIAG CART  NOT JUDGED: RAM FAULT'),
+                        (32, 'BASIC      NOT JUDGED: RAM FAULT'),
+                        (32, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
+                        (32, 'TEST 1 NOT JUDGED: RAM FAULT'), (30, 36, 'COLBK $1C'),
+                        (29, 36, '!TEST 1 PASS'), (29, 36, '!COLBK $C8'),
+                        ('ev', 29, 36, 0xD200, 81, 'max', 0)]),
+    # S in the suite's RAM test (CTRL+S at 22 s, as disktest.py's cartskip
+    # presses it; the dead test's pass holds to 17.4 s): test 1 runs and
+    # names the chips (its page from 44 s), row 20 RAM NOT TESTED, and its
+    # result is yellow, never the charge
+    't1-skipram': ('diag-cart-8mbit.car', ['--kb', 'BE:22:1'],
+                   [(46, 'OS $D800   REV A/B, ANY      $6A5D766E'),
+                    (46, 'OS $E000   REV B NTSC'), (46, 'OS $F000   REV B NTSC'),
+                    (46, 'DIAG CART  SELF-CHECK OK'), (46, 'RAM NOT TESTED'),
+                    (45, 50, 'COLBK $1C'), (23, 50, '!COLBK $C8'),
+                    ('ev', 23, 50, 0xD200, 81, 'max', 0)]),
+    # the 32k+ tape, whose RAM record its own start makes (system/main.asm,
+    # CHAIN): bank 3 D4 (its summary up by 26 s; START at 27), and S in its
+    # RAM test (CTRL+S at 6 s: test 1's page from 16 s)
+    't1-32k-ramfault': ('diag-32k-xl-xe.cas', ['--xl', '--stuck', '3:5:0', '--con', 'START:27'],
+                        [(30, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
+                         (30, 'DIAG TAPE  NOT JUDGED: RAM FAULT'),
+                         (30, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
+                         (30, 'TEST 1 NOT JUDGED: RAM FAULT'), (27, 32, 'COLBK $1C'),
+                         (27, 32, '!COLBK $C8'), ('ev', 27, 32, 0xD200, 81, 'max', 0)]),
+    't1-32k-skipram': ('diag-32k-xl-xe.cas', ['--xl', '--kb', 'BE:6:1'],
+                       [(18, 'OS XL/XE   REV 2             $1F9CD270'),
+                        (18, 'RAM NOT TESTED'), (17, 22, 'COLBK $1C'), (7, 22, '!COLBK $C8'),
+                        ('ev', 7, 22, 0xD200, 81, 'max', 0)]),
+    # no RAM test in this load (the RAM tape ran in another power-on): RAM
+    # NOT TESTED, and the result yellow, never the charge. The 8K ROM tape
+    # (its page and end from 4.8 s); the 16k system tape (test 1 from its
+    # menu at 20 s, its page from 28 s; START at 36 the menu, 8 at 40 the
+    # results: the final yellow too)
+    'rom-8k-ramnt': ('diag-8k-02-rom.cas', [],
+                     [(8, 'RAM NOT TESTED'), (8, 'TEST 1 PASS'), (5, 12, 'COLBK $1C'),
+                      (2, 12, '!COLBK $C8'), ('ev', 2, 12, 0xD200, 81, 'max', 0)]),
+    'rom-16k-ramnt': ('diag-16k-02-system.cas', ['--xl', '--con', 'START:20,START:36',
+                                                 '--kb', '35:40:0.3'],
+                      [(30, 'RAM NOT TESTED'), (29, 34, 'COLBK $1C'),
+                       (42, 46, 'RAM NOT TESTED'), (42, 46, 'COLBK $1C'),
+                       (21, 46, '!COLBK $C8'), ('ev', 21, 46, 0xD200, 81, 'max', 0)]),
 }
 
 

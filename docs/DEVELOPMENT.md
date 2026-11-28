@@ -293,7 +293,7 @@ the OS used to set, the suite sets itself:
   `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and
   `build/sfont.bin`, all 128). Bank 0 has it in ROM at `SFONT` ($BC00,
   1K-aligned; `defs.asm`), and after it at `SFONTX` the arrows and bar.
-  Banks 1 and 2 have no 1K free (348 and 772 bytes), and test 1 reads
+  Banks 1 and 2 have no 1K free (157 and 772 bytes), and test 1 reads
   other banks and BASIC with the screen on, so their font is a copy in
   RAM: `tomenu` (`stage2.asm`, bank 0's one way on to them) copies it,
   once, after the RAM test, to the 1K block next to the screen block
@@ -927,6 +927,55 @@ and BASIC reads too. The CRC32s are the same ones.
 
 The simulator's `low RAM preserved` line leaves $0400-$07FF out once the
 cartridge's test 1 has run (its readers ran in page 1).
+
+### Test 1 only on stable RAM
+
+Mike (2026-11-27): "rom should be tested for pass/unknown/unstable all
+without ram, crc32 only if ram is stable". The CRC32 is worked out in RAM
+(its sum, its pointers, the stack, and on the cartridge its table at
+$0400), so test 1 (`t_rom.asm`) first asks how the suite's own RAM test
+left the RAM in this power-on. The dead test's result is not carried
+over: the hand-over is a cold start.
+
+- **`ramstate`** (`NJUDGE` builds: `RAM8`, the RAM test in the same
+  load) returns 0 stable, 1 a fault, 2 not tested, from the record the
+  menu and the results show as test 0: `BADMASK+8` (BSS+$48), one bit a
+  bank as `tomenu` (`stage2.asm`, the cartridge) and the 32k+ image's
+  start make it from the RAM test's entries (any bit: a fault, one found
+  before S too), then `SKIPRAM` (BSS+$FE: S, or the long memory test's
+  way back). Low RAM, the start's own check, halts the boot when it
+  fails, so it never gets this far bad. `STASH` holds the results only
+  while a failed test's code plays or (with `KEEP`) while the RAM test
+  runs again from the menu, and test 1 runs in neither.
+- **The builds with no RAM test in their load** (`diag-8k-02-rom`, its
+  disk in the disk set, `diag-16k-02-system`: the RAM tape ran in another
+  power-on) are "not tested" by build: no `ramstate`, no "not judged"
+  code, which can't happen there.
+- **The state is kept in `ROMHAVE`** (test 1's results in zero page, for
+  the results page too): bit 7 `RH_NJ` not judged, bit 6 `RH_NT` the RAM
+  not tested.
+- **A fault:** no ROM is read at all, the cartridge's count of its banks
+  neither. `romline` and the self-check's line print `NOT JUDGED: RAM
+  FAULT` (BASIC's line too: `rs_have` sets its bit), row 20 `THE DEAD TEST
+  JUDGES THE ROM WITH NO RAM`, no item is set, and `t_rom` ends at
+  `common.asm`'s `tendnr`: the test isn't counted in `MRUN`. So `tline`
+  says `TEST 1 NOT JUDGED: RAM FAULT` (never PASS), the menu and the
+  results `-`, and the final is partial unless something failed (the
+  RAM's fault did: red, its code).
+- **Not tested:** the CRC32 runs and judges as ever, row 20 says `RAM NOT
+  TESTED`, and a pass is shown as `partial` (yellow, the start-up chirp),
+  not the charge: `tresult` for test 1, and `final` on the builds with no
+  RAM test (with `RAM8`, `SKIPRAM` already makes it partial).
+- **Row 20** is below every ROM line, on test 1's page and on the results
+  page (where the lines start at row 13 and end by row 19), and above the
+  result line (21).
+- **Room:** 191 bytes with `NJUDGE` (the cartridge's bank 1: 348 bytes
+  free before, 157 after; the 32k+ tape), 38 on the 8K ROM tape (100
+  free before, 62 after) and 45 on the 16k system tape.
+- **Not yet the boot disk** (`RAMRULE` is undefined with `DISK`): its ROM
+  piece must fit an 8K machine ($0900-$1BFF) and had 47 bytes free, so
+  it reads every ROM as before, byte for byte. The next change gives it
+  the room: the results page and `final` go to a piece of their own.
 
 The ROM names come from the ROM list (below): published CRC32s (section
 10 of the [design document](design/Atari-diag-cassette-scope.md) has the
