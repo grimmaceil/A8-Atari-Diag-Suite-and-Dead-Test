@@ -1,7 +1,7 @@
 # Roadmap
 
 Where the project stands, what is next, and what comes later. Updated
-2026-11-27. The decision log for the work in progress is the SDD ledger in
+2026-11-28. The decision log for the work in progress is the SDD ledger in
 `.superpowers/sdd/` (on disk, not in git).
 
 ## Released
@@ -20,6 +20,65 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 - **The abandoned 0.16 attempt** (2026-11-22/23) is the branch `attempt-0.16`. Two of its
   files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
   (128K, no longer made). Every other `-v0.16` file there matches the new build.
+
+## Now: Phase 0 of the dead test, more (2026-11-28)
+
+- **Design:** `docs/superpowers/specs/2026-11-27-deadtest-more-design.md`, the tree design's companion. Mike approved it. Its rule: as much as possible is tested with no RAM on a very sick machine, and every failure is a branch.
+- **Plan:** `docs/superpowers/plans/2026-11-27-deadtest-more-phase0.md`.
+- **Ledger** (rulings R0-R27, every review, every deferred minor): `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`, on disk, not in git.
+- **Checkpoint:** tag `good-2026-11-28` = ecd864d. Tasks 1, 8, 2, 3, 4 and 4b are done and reviewed.
+
+| Task | What | State |
+|---|---|---|
+| 1 | every wait in the dead test counted: a stuck VCOUNT no longer stops the round | done |
+| 8 | the hand-over with no OS ROM routine (Mike: "don't use the roms use your own routines"): the suite's own font, PIA set-up and polled clock; the machine told by whether PB0 switches the OS ROM | done. **On Mike's 800 with the $E000 chip out it now goes on** |
+| 2 | the PIA register-select check (A0 is the PIA's RS1, pin 35; A1 its RS0, pin 36) | done |
+| 3 | GTIA's speaker when POKEY is out; POKEY probes a varying bus can't fool | done. **Good on Mike's 800 and 800XL** (the 21:53 build) |
+| 4 | test 1: CRC32 only on RAM the RAM test passed (the cartridge, the 32k+ tape) | done |
+| 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done |
+| 5 | test 1 reads every ROM twice (UNSTABLE per chip); START or fire skips the cartridge count; test 3 moves to cartridge bank 2 for room (R27) | **in progress** |
+| 5b | tapes and disks: a CRC-8 second read where it fits | next |
+| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC) | next |
+| 7 | all suites, the deploy, Mike's hardware check | last |
+
+**What `_diag` holds now:**
+- The 8 Mbit cartridge is Task 5's work in progress (03:49).
+- The boot disk is Task 4b's.
+- To rebuild the checkpoint: `git checkout good-2026-11-28`, then `python tools/build.py`.
+
+**Mike's decisions this phase** (all in the design or the ledger):
+- **Separate-load formats:** the 8K/16K tape sets and the disk set ignore test 1's RAM rule ("Power cycle is likely ... just ignore").
+- **Skip key:** START or fire.
+- **After S:** CRC32 still runs, marked `RAM NOT TESTED`.
+- **Serial console:** 9600 baud.
+- **MiSTer:** run the cartridge with CPU turbo off. At 2x the dead test's row colours land a line low; that is the core's turbo, not a bug.
+- **Reviews:** Opus implementers and reviewers, no Fable.
+
+**After Phase 0:**
+- the tree design's phases 1-4, with the branching rule. Phase 1 also carries the PIA select-line check before stage B (R14, R17);
+- then the new turns N1-N6, the 16K standalone and the proving extras P1-P3.
+
+**For the held final review:** every deferred minor is in the ledger as `minor (deferred)`, as well as in `.superpowers/sdd/final-review-triage.md`.
+
+## Side project: the MiSTer fault core (2026-11-28)
+
+A separate repo: `C:/Users/grimm/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`, local only.
+
+- **What it is:** `Atari800_Faults.rbf`, a separately named core with a Faults menu. It injects the dead test's faults, so Mike can test them with no chip pulling:
+  - RAM stuck bits;
+  - OS chips out;
+  - POKEY, PIA, GTIA and ANTIC faults;
+  - a flaky cartridge byte.
+- **Design:** `docs/faults-design.md`, approved (Mike's answers in section 14).
+- **Plan:** `docs/superpowers/plans/2026-11-27-atari800-faults.md`.
+- **Ledger:** `.superpowers/sdd/2026-11-27-atari800-faults/progress.md` (rulings FR1-FR10).
+- **State:**
+  - **Done and reviewed, Tasks 0-5:** the toolchain and baseline build, the fault block, the read-source tags, the settings latch, the wiring.
+  - **Task 6:** the Faults menu page; the menu note becomes two short lines.
+  - **Task 7:** builds, compared with the baseline.
+  - **Task 8:** Mike's hardware steps.
+- **Toolchain:** Quartus Prime Lite 17.0.2 at `C:/intelFPGA_lite/17.0`; GHDL 6.0.0 at `C:/Users/grimm/tools/ghdl`.
+- **Blocker:** COMODO antivirus quarantined `quartus_map.exe` (2026-11-28 03:38). Mike restores it, and perhaps excludes the folder, before any Quartus build (Task 5's synthesis re-run, Task 7).
 
 ## Built on branch `rom-id` (local, not pushed)
 
