@@ -1150,6 +1150,17 @@ The dead test's result is not carried over: the hand-over is a cold
 start, and the suite's RAM test is the judge (the tree design). Test 1
 reads the suite's own record: `BADMASK`'s RAM items and `SKIPRAM`.
 
+**On the separate-load formats (Mike, 2026-11-28: "b").** The 8K and 16K
+tape sets and the disk set run the RAM test on one load and test 1 on
+another, so test 1 could never see a pass, and a good machine would never
+go green. So the RAM test's load leaves a pass marker: a signature plus
+the result, in memory that the next load keeps. Test 1's load reads it and
+counts that RAM as stable, or as faulty. With no marker, because the
+machine was switched off between loads or something cleared that memory,
+it is "not tested", as above (ruling R23). The builder first checks which
+memory survives the next load on each format, and says where the marker
+lives.
+
 | The RAM test | Test 1 |
 |---|---|
 | ran, no fault | CRC32, read twice, every line as designed below |
