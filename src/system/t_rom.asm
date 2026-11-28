@@ -14,16 +14,23 @@
 ;   item 7: an XE Game System's built-in game matches no known one (ROMGAME)
 ; Every ROM is read twice (Mike, 2026-11-27: "in crc32 it should also check
 ; stability crc8 is sufficient but if it's faster do the crc32 twice"): the
-; OS chips, BASIC, the XEGS's game, each by this build's CRC32 reader, the
-; first read kept (CRC1) and the second named. Two CRC32s that differ name
-; the chip RN_UNST: its line says UNSTABLE (inverse) in place of a name,
-; even if one of the reads is a listed chip's, and its item is the one an
-; unknown chip gets (the OS 1, BASIC 2, the game 7). The same twice and
-; listed: its name; the same twice and not listed: UNKNOWN, as before. A
-; cartridge (BASIC's slot) or a game found by the first read and not by
-; the second is UNSTABLE too. (CRC32 twice on every build: the cartridge's
-; table reader is faster than a CRC-8 pass (52 cycles a byte against 53);
-; build.py prints the way each image reads, C32TWICE.)
+; OS chips, BASIC, the XEGS's game. Two reads that differ name the chip
+; RN_UNST: its line says UNSTABLE (inverse) in place of a name, even if one
+; of the reads is a listed chip's, and its item is the one an unknown chip
+; gets (the OS 1, BASIC 2, the game 7). The same twice and listed: its
+; name; the same twice and not listed: UNKNOWN, as before. A cartridge
+; (BASIC's slot) or a game found by the first read and not by the second
+; is UNSTABLE too. Two ways, by build (build.py prints each image's):
+;   C32TWICE, the cartridge: the CRC32 twice, the first read's kept (CRC1)
+;     and the second named. Its table reader takes 52 cycles a byte, so a
+;     second CRC32 is quicker than two CRC-8 passes would be.
+;   C8RIDE, the tapes and disks with room (build.py's flag): their CRC32
+;     is bit by bit (crcpg, about 280 cycles a byte), so a CRC-8 rides it:
+;     the first read gives the CRC32 and, from the same bytes, a CRC-8; the
+;     second read is the CRC-8 alone (about 50 cycles a byte); crcid
+;     compares the two CRC-8s (CRC1+4n and CRC1+4n+1). The CRC32 named and
+;     shown is the first read's. (A CRC-8 misses no change of one bit, nor
+;     of any odd number of bits; Mike: "crc8 is sufficient".)
 ;
 ; The cartridge's count of its banks (selfchk, about 20 s) can be skipped
 ; (Mike: "the cart check takes a lot of time so it should have a skip"):
@@ -105,7 +112,16 @@ RH_NT	= $40			; bit 6: the RAM not tested
 RH_SK	= $01			; bit 0: the cartridge's count skipped (ROM: SKAT)
 RN_UNST	= $FE			; a name number: the two reads differ (UNSTABLE;
 				; $FF: unknown). Above every name (romtab.asm)
+	.ifdef C8RIDE		; (build.py's flag: a tape or a disk with room;
+CRC8	= TSCR+$2A		; its twice_report reads this label) the CRC-8
+				; (zero page, as CRC: the 32k+ tape's self-test
+				; window, osread)
+C8ONLY	= TSCR+$2B		; bit 7: the read under way is the second, the
+				; CRC-8 alone (crcpg, crcput); t_rom sets it
+				; (sec, ror) and clears it (lsr) around each
+	.else
 C32TWICE = 1			; (build.py: test 1's second read is the CRC32's)
+	.endif
 
 CRC	= $86			; 4: CRC32 being built (zero page: the inner loop)
 OSCRC	= T3D+$03		; 3 x 4: 400/800 chips $D800, $E000, $F000;
@@ -189,13 +205,23 @@ tr_ram
 	.ifdef ROM
 	jsr crctab		; the CRC32 table, for every read below
 	.endif
-tr_rd	jsr osread		; the OS, twice: the first read kept (CRC1),
+tr_rd
+	.ifdef C8RIDE		; the OS, twice: the CRC32 and a CRC-8 beside it,
+	lsr C8ONLY		; then the CRC-8 alone (crcid: RN_UNST where the
+	jsr osread		; two CRC-8s differ)
+	sec
+	ror C8ONLY
+	jsr osread
+	lsr C8ONLY		; (the CRC32 again: selfchk's, BASIC's first)
+	.else
+	jsr osread		; the OS, twice: the first read kept (CRC1),
 	ldx #11			; the second named (crcid: RN_UNST where the two
 tr_sv	lda OSCRC,x		; differ)
 	sta CRC1,x
 	dex
 	bpl tr_sv
 	jsr osread
+	.endif
 	jsr osids		; C set: one isn't a pass
 	ldx #2
 tr_un	lda OSID,x		; one unstable: item 1 (EOR keeps C)
@@ -218,6 +244,12 @@ tr_osok	jsr mixed
 tr_bas
 	jsr basread		; BASIC: a cartridge, or built in; twice
 	bcc tr_game
+	.ifdef C8RIDE
+	sec			; the CRC-8 alone (gone the second time: the
+	ror C8ONLY		; first read's crcput left its complement there,
+	jsr basread		; so the two differ: unstable)
+	lsr C8ONLY
+	.else
 	ldx #3
 tb_sv	lda BASICCRC,x
 	sta CRC1+BASICCRC-OSCRC,x
@@ -226,6 +258,7 @@ tb_sv	lda BASICCRC,x
 	jsr basread
 	bcs tb_2
 	dec CRC1+BASICCRC-OSCRC	; gone the second time: unstable
+	.endif
 tb_2	lda #2
 	ora ROMHAVE
 	sta ROMHAVE
@@ -240,6 +273,12 @@ tr_game
 	.ifdef ROMGAME
 	jsr gameread		; the XEGS's game, where PORTB bit 6 has one;
 	bcc tg_no		; twice
+	.ifdef C8RIDE
+	sec			; the CRC-8 alone (gone: as BASIC's)
+	ror C8ONLY
+	jsr gameread
+	lsr C8ONLY
+	.else
 	ldx #3
 tg_sv	lda GAMECRC,x
 	sta CRC1+GAMECRC-OSCRC,x
@@ -248,6 +287,7 @@ tg_sv	lda GAMECRC,x
 	jsr gameread
 	bcs tg_2
 	dec CRC1+GAMECRC-OSCRC	; gone the second time: unstable
+	.endif
 tg_2	lda #8
 	ora ROMHAVE
 	sta ROMHAVE
@@ -459,12 +499,19 @@ oi_xl	ldx #0
 	ora ROMHAVE
 	sta ROMHAVE
 	jsr or_e0		; the $E000 half, read twice here only (the
-	ldx #3			; $C000 half is the whole's CRC so far, in
-oi_sv	lda OSCRC+8,x		; each of osread's two reads): the first
-	sta CRC1+8,x		; read kept, as t_rom keeps osread's
+	.ifdef C8RIDE		; $C000 half is the whole's CRC so far, in
+	sec			; each of osread's two reads): the second the
+	ror C8ONLY		; CRC-8 alone, as t_rom reads osread's
+	jsr or_e0
+	lsr C8ONLY
+	.else
+	ldx #3			; the first read kept, as t_rom keeps
+oi_sv	lda OSCRC+8,x		; osread's
+	sta CRC1+8,x
 	dex
 	bpl oi_sv
 	jsr or_e0
+	.endif
 	ldx #4
 	lda #<tab_c0h
 	ldy #>tab_c0h
@@ -866,6 +913,10 @@ br_crc	jsr crcnew
 	lda #$A0
 	ldx #32
 	jsr crcpg
+	.ifdef C8RIDE
+	ldy #BASICCRC-OSCRC	; (crcput: the CRC-8 too)
+	jmp crcput
+	.else
 	ldx #3
 br_put	lda CRC,x
 	eor #$FF
@@ -873,6 +924,7 @@ br_put	lda CRC,x
 	dex
 	bpl br_put
 	rts
+	.endif
 	icl '../common/slotrom.asm'
 	.ifdef ROMGAME
 ; gameread: the XEGS's game into GAMECRC. C clear: none, Y = 0 if it wasn't
@@ -929,12 +981,17 @@ gr_rom	lda SCRON		; a ROM: the screen back on while it is read
 	lda #$A0
 	ldx #32
 	jsr crcpg
+	.ifdef C8RIDE
+	ldy #GAMECRC-OSCRC	; (crcput: the CRC-8 too)
+	jsr crcput
+	.else
 	ldx #3
 gr_put	lda CRC,x
 	eor #$FF
 	sta GAMECRC,x
 	dex
 	bpl gr_put
+	.endif
 	sec
 gr_out	lda PBSAVE		; (keeps C)
 	sta PORTB
@@ -955,17 +1012,34 @@ basname	ldx #BASICCRC-OSCRC	; crcid's X counts from OSCRC
 	sta BASID
 	rts
 
-; crcnew: start a CRC32 (all ones).
+; crcnew: start a CRC32 (all ones), and the CRC-8 (C8RIDE: from $FF too).
 crcnew	lda #$FF
 	sta CRC
 	sta CRC+1
 	sta CRC+2
 	sta CRC+3
+	.ifdef C8RIDE
+	sta CRC8
+	.endif
 	rts
 
 ; crcput: the CRC so far (inverted, as CRC32 ends) into OSCRC+Y. The CRC
-; itself carries on.
-crcput	ldx #0
+; itself carries on. C8RIDE: the CRC-8 so far too, into CRC1+Y (slot Y/4's
+; first read) with its complement at CRC1+Y+1, where the second read (the
+; CRC-8 alone, C8ONLY) puts its own and nothing else: the two differ until
+; it does, so a cartridge or a game gone by then is UNSTABLE (crcid).
+crcput
+	.ifdef C8RIDE
+	lda CRC8
+	bit C8ONLY
+	bpl cu_1
+	sta CRC1+1,y		; the second read's
+	rts
+cu_1	sta CRC1,y		; the first read's
+	eor #$FF
+	sta CRC1+1,y
+	.endif
+	ldx #0
 cu_lp	lda CRC,x
 	eor #$FF
 	sta OSCRC,y
@@ -1064,12 +1138,37 @@ cp_lp	lda (PTR),y
 ; crcpg: add X pages from page A to the CRC. Reflected CRC32, polynomial
 ; $EDB88320, a bit at a time (no room for a 1K table in 8K): about 280
 ; cycles a byte, so 2.5 s for an XL/XE OS.
+; C8RIDE: each byte, read once, goes to a CRC-8 as well (CRC8: polynomial
+; $07, the high bit first), a byte at a time with no table. With t the
+; CRC-8 EOR the byte, the new CRC-8 is t times x^8, mod x^8+x^2+x+1: t EOR
+; t<<1 EOR t<<2 in 8 bits, and for the two bits shifted past bit 7, t's
+; bit 7 EOR $09 and its bit 6 EOR $07 (x^8 = $07, x^9 = $0E). About 30
+; cycles. The second read (C8ONLY) stops there: the CRC-8 alone, about 50
+; cycles a byte in all.
 crcpg	sta PTR+1
 	stx PGLEFT
 	lda #0
 	sta PTR
 	tay
 cp_lp	lda (PTR),y
+	.ifdef C8RIDE
+	tax			; (the byte, for the CRC32 below)
+	eor CRC8		; t
+	sta CRC8
+	asl
+	eor CRC8		; t EOR t<<1
+	asl
+	eor CRC8		; t EOR t<<1 EOR t<<2
+	bit CRC8		; N: t's bit 7, V: its bit 6
+	bpl c8_7
+	eor #$09
+c8_7	bvc c8_6
+	eor #$07
+c8_6	sta CRC8
+	bit C8ONLY
+	bmi cb_x		; the second read: the CRC-8 alone
+	txa
+	.endif
 	eor CRC
 	sta CRC
 	ldx #8
@@ -1092,7 +1191,7 @@ cb_lp	lsr CRC+3		; CRC >> 1; the bit shifted out picks the XOR
 	sta CRC
 cb_n	dex
 	bne cb_lp
-	iny
+cb_x	iny
 	bne cp_lp
 	inc PTR+1
 	dec PGLEFT
@@ -1112,10 +1211,16 @@ crcend
 ; crcid: look up the CRC at OSCRC+X in the table at A/Y: a count, then
 ; entries of the CRC32 (low byte first) and a name number. A = the name
 ; number, $FF if none matches; RN_UNST if the first read (at CRC1+X)
-; differs, whatever either matches.
+; differs, whatever either matches (C8RIDE: the two reads' CRC-8s, at
+; CRC1+X and CRC1+X+1).
 crcid	sta PTR
 	sty PTR+1
 	stx MTMP
+	.ifdef C8RIDE
+	lda CRC1,x		; the two reads' CRC-8s
+	cmp CRC1+1,x
+	bne ci_un
+	.else
 	ldy #4
 ci_2	lda OSCRC,x		; the two reads
 	cmp CRC1,x
@@ -1123,6 +1228,7 @@ ci_2	lda OSCRC,x		; the two reads
 	inx
 	dey
 	bne ci_2
+	.endif
 	ldy #0
 	lda (PTR),y
 	sta RTAB
@@ -1294,9 +1400,10 @@ ri_lbl	pha
 	jmp at
 
 ; romline: row CNT (then CNT+1): label A/Y, then the name of slot X (0-2:
-; the OS, 3: BASIC, 4: the game) and its CRC32 (the second read's): UNKNOWN
-; ($FF) or UNSTABLE (RN_UNST) in its place, inverse. Not judged (RH_NJ):
-; NOT JUDGED: RAM FAULT, no name, no CRC.
+; the OS, 3: BASIC, 4: the game) and its CRC32 (C32TWICE: the second
+; read's; C8RIDE: the first's, the read with a CRC32): UNKNOWN ($FF) or
+; UNSTABLE (RN_UNST) in its place, inverse. Not judged (RH_NJ): NOT
+; JUDGED: RAM FAULT, no name, no CRC.
 romline	stx MTMP
 	jsr ri_lbl
 	.ifdef RAMRULE

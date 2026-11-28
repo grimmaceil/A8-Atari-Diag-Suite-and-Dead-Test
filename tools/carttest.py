@@ -56,9 +56,41 @@ T1SKH = 90                      # s: t1-skip-held's look
 T1SKF = 68                      # s: t1-skip-fire's
 T1SKS = 51                      # s: t1-skip-firestuck's START (its count about 43.6-63.6 s)
 T1SKT = 75                      # s: t1-skip-startstuck's fire (its count about 66.4-86.4 s)
-T1Q8 = 14                       # s: rom-8k-xl-quick's look (its result from 16.1 s before
-                                # 0.16's Task 5b)
+T1Q8 = 10                       # s: rom-8k-xl-quick's look (its result from 16.1 s before
+                                # 0.16's Task 5b, 12.7 s with the $E000 half only when
+                                # shown)
 T1U8X = 20                      # s: the 8K ROM tape's XL/XE checks' look
+T1C8 = 10                       # s: rom-8k-crc8's end (zero page then; its result from 6.9 s)
+
+
+def crc8(data, c=0xFF):
+    """The rider's CRC-8 (t_rom.asm's crcpg, C8RIDE): polynomial $07, the
+    high bit first, from $FF, nothing EORed at the end."""
+    for b in data:
+        c ^= b
+        for _ in range(8):
+            c = (c << 1 ^ 0x07 if c & 0x80 else c << 1) & 0xFF
+    return c
+
+
+def _crc8s(image, slots, screens, events, out):
+    """('fn', ...) the rider's CRC-8s, from zero page at the run's end
+    (--bss 0 --peek D4-E7: CRC1, TSCR+$14): slot n's first read at
+    CRC1+4n, its second at CRC1+4n+1, each the crc8 of the slot's bytes as
+    test 1 reads them. slots: [(n, file, offset, length)], the ROM files
+    (a function, for suitepool's processes: functools.partial)."""
+    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
+           open(BUILD / f'{image}.lab', encoding='latin-1')) if len(p) == 3}
+    m = re.search(r'BSS \$0000 \+D4: ([0-9A-F ]+)', out)
+    if lab.get('CRC1') != 0xD4 or not m:
+        return [f"no CRC1 at $D4 (the image's ${lab.get('CRC1', 0):04X}) or no peek in the output"]
+    z = [int(x, 16) for x in m.group(1).split()]
+    miss = []
+    for n, f, off, ln in slots:
+        want = crc8(Path(f).read_bytes()[off:off + ln])
+        if z[4 * n:4 * n + 2] != [want, want]:
+            miss.append(f'slot {n}: CRC1 {z[4 * n]:02X} {z[4 * n + 1]:02X}, the crc8 {want:02X}')
+    return miss
 
 
 def _skipat(t, t1, screens, events, out):
@@ -450,13 +482,32 @@ CHECKS = {
 
     # test 1 on the tapes and disks (0.16's Task 5b): the XL/XE's $E000
     # half is read (twice) only when its whole image is unknown or
-    # unstable. Same lines, same items, sooner. rom-8k-xl-quick: an XL/XE
-    # with BASIC on the 8K ROM tape, its result by T1Q8 s.
+    # unstable, and where it fits (C8RIDE: build.py's twice_report) a
+    # CRC-8 rides the CRC32's read and the second read is that CRC-8 alone;
+    # the two CRC-8s are compared. Same lines, same items, sooner.
+    # rom-8k-xl-quick: an XL/XE with BASIC on the 8K ROM tape, its result
+    # by T1Q8 s. rom-8k-crc8, rom-8k-crc8-xl: the CRC-8s left in CRC1 (zero
+    # page, slot n's two reads at +4n and +4n+1) are the real ones of the
+    # bytes each slot reads: a 400/800's three chips; an XL/XE's whole
+    # image ($C000-$FFFF in its file's order: the self-test at $5000 is
+    # $D000-$D7FF), its $C000 half (the CRC so far at $DFFF) and BASIC.
     'rom-8k-xl-quick': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC'],
                         [(T1Q8, 'TEST 1 PASS')]),
-    # the verdicts as before (with rom-8k-unstable, rom-8k-settle and
-    # rom-8k-steady): BASIC flaky on an XL/XE (t1-unstable-basic's case on
-    # the 8K ROM tape); an XL/XE image steady but unknown (a byte of its international
+    'rom-8k-crc8': ('diag-8k-02-rom.cas', ['--bss', '0', '--peek', 'D4-E7'],
+                    [(T1C8, 'TEST 1 PASS'),
+                     ('fn', T1C8, functools.partial(_crc8s, 'diag-8k-02-rom', [
+                         (0, OS800, 0, 0x800), (1, OS800, 0x800, 0x1000),
+                         (2, OS800, 0x1800, 0x1000)]))]),
+    'rom-8k-crc8-xl': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC',
+                                              '--bss', '0', '--peek', 'D4-E7'],
+                       [(T1U8X, 'TEST 1 PASS'),
+                        ('fn', T1U8X, functools.partial(_crc8s, 'diag-8k-02-rom', [
+                            (0, OSXL, 0, 0x4000), (1, OSXL, 0, 0x2000),
+                            (3, BASIC, 0, 0x2000)]))]),
+    # the verdicts as before on a tape the rider rides (the plan's Task 5b
+    # step 2, with rom-8k-unstable, rom-8k-settle and rom-8k-steady):
+    # BASIC flaky on an XL/XE (t1-unstable-basic's case on the 8K ROM
+    # tape); an XL/XE image steady but unknown (a byte of its international
     # font, which nothing else reads, changed): the halves, read twice in
     # osids's branch, the $C000 half UNKNOWN and the $E000 half named
     # (never UNSTABLE), item 3

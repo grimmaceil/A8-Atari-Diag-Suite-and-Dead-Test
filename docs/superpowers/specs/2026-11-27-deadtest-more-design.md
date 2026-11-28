@@ -1391,6 +1391,29 @@ not contradicted that reading.
   image's free bytes with its way (`t1_room`: a tape to its screen
   block's limit, a disk piece to $1BFF, the cartridge's bank to
   `CODEMAX`).
+- **The CRC-8 rider** (`C8RIDE`, `build.py`'s flag) on every tape and
+  disk image test 1 runs in: each had room (after the half read: 40,
+  2287, 13771 and 174 bytes free; after the rider 19, 2280, 13764 and
+  153). The cartridge keeps the CRC32 twice (`C32TWICE`). As designed
+  above: the first read gives the CRC32 and, from the same bytes (each
+  read once), a CRC-8, polynomial $07; the second read is the CRC-8
+  alone; `crcid` compares the two (`CRC1`+4n, +4n+1). Built a byte at a
+  time with no table (t EOR t<<1 EOR t<<2, then $09 for t's bit 7 and
+  $07 for its bit 6): about 30 cycles, so the second read is about 50 a
+  byte against the CRC32's 280 to 375; checked for every (CRC-8, byte)
+  pair against the bit-by-bit CRC-8. A cartridge or a game gone by the
+  second read leaves the first's complement in the second's place:
+  `UNSTABLE`. The CRC32 shown is the first read's. Bytes: 21 on the 8K
+  ROM tape and the disk's ROM piece, 7 with the game (the save loops and
+  the 4-byte compare go). Times (CRC32 twice / rider): on an XL/XE with
+  BASIC `diag-8k-02-rom` 11.0 / 7.5 s, `diag-16k-02-system` 12.3 / 8.7
+  s, `diag-32k-xl-xe` 12.4 / 8.8 s, the boot disk 11.1 / 7.3 s; a
+  400/800 on `diag-8k-02-rom` 5.2 / 3.8 s. Checks: `rom-8k-crc8` and
+  `rom-8k-crc8-xl` (the CRC-8s in zero page against Python's: RED
+  before), `rom-8k-xl-quick` and `t1-quick` tightened (RED before), and
+  the verdicts as before on the 8K ROM tape and the boot disk (the plan's
+  step 2: `rom-8k-unstable-basic`, the disk's `t1-unstable-os` and
+  `t1-unstable-basic` new; Task 5's checks kept).
 
 ## The round
 

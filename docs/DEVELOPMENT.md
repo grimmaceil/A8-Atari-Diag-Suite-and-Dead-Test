@@ -1015,15 +1015,17 @@ cartridge or built in) and the XEGS's game. Before 0.16's Task 5 only an
 unknown OS was read again, and its line was named from the first read.
 
 - **The reads:** each reader runs twice (`osread`, `basread`,
-  `gameread`). The first read's CRC32s go to `CRC1` (TSCR+$14, 20 bytes:
-  slot n at `CRC1`+4n, as at `OSCRC`), the second stays at `OSCRC` and is
-  the one shown.
+  `gameread`). On the cartridge (`C32TWICE`) the first read's CRC32s go
+  to `CRC1` (TSCR+$14, 20 bytes: slot n at `CRC1`+4n, as at `OSCRC`), the
+  second stays at `OSCRC` and is the one shown. The tapes and disks
+  compare two CRC-8s instead: [The CRC-8 rider](#the-crc-8-rider-task-5b).
 - **The verdict is `crcid`'s:** before it looks a CRC32 up it compares
   the slot's two reads; they differ: `RN_UNST` ($FE, above every name
   number; $FF is unknown), whatever either read matches. So every line
   (the OS chips, the XL/XE halves, BASIC, the game) gets it, and
   `romline` prints `UNSTABLE` (inverse) in place of the name, with the
-  second read's CRC32. The results page (the boot disk's `RESULTS` piece
+  CRC32 (the cartridge's second read's; a tape's or disk's first, its
+  only one). The results page (the boot disk's `RESULTS` piece
   too) shows the same.
 - **The items** are the ones an unknown chip gets: the OS 1 (`tr_un`
   looks for `RN_UNST` first; else `osids`'s carry is item 3 as before),
@@ -1034,13 +1036,13 @@ unknown OS was read again, and its line was named from the first read.
   chips, or the half the bad bit is in).
 - **Gone the second time:** a cartridge (BASIC's slot) or a game that the
   first read found and the second didn't is `UNSTABLE` too (`CRC1`'s copy
-  is changed, so the two differ).
-- **Which way, per build:** CRC32 twice on every build for now
-  (`C32TWICE`; `build.py` prints it, `twice_report`). On the cartridge
-  that is the faster way (the table reader, 52 cycles a byte). The tapes'
-  and disks' bit-by-bit reader takes about 280; a CRC-8 riding the CRC32's
-  pass and one more CRC-8 pass would be faster there (Task 5b, where it
-  fits).
+  is changed, so the two differ; with the rider the first read leaves its
+  CRC-8's complement where the second's goes).
+- **Which way, per build** (`build.py` prints each image's, with its
+  bytes free: `twice_report`): the cartridge reads the CRC32 twice
+  (`C32TWICE`), the faster way with its table reader (52 cycles a byte);
+  the tapes and disks, whose CRC32 is bit by bit (about 280), take the
+  CRC-8 rider (`C8RIDE`, Task 5b, below).
 - **Times** (Task 5's: the simulator, test 1's page to its result line,
   before and after): the cartridge 20.4 -> 20.7 s on a 400/800, 21.1 ->
   22.0 s on an XL/XE with BASIC, 21.3 -> 22.5 s on an XEGS;
@@ -1095,7 +1097,7 @@ is unknown or unstable.
 - **The checks:** `rom-8k-xl-quick` (`carttest.py`: an XL/XE with BASIC
   on the 8K ROM tape, its result by 14 s: from 16.1 s before) and
   `t1-quick` (`disktest.py`: `t1-stable`'s case, by 44 s: from 45.0 s
-  before) were RED before it. The halves' lines stay as they were:
+  before) were RED before it (both tightened for the rider, below). The halves' lines stay as they were:
   `rom-32k-unstable` and the disk's `t1-unstable` (the $C000 half flaky:
   the $E000 half named), and `rom-8k-xlsteady` (new: the image steady but
   unknown, a byte of its international font changed: the $C000 half
@@ -1105,6 +1107,69 @@ is unknown or unstable.
   `32k-cartres` reaches the results page by presses, not `--auto`
   (`--auto` left the page about a second after it showed, so its 2 s
   looks caught it only by where test 1's end happened to fall).
+
+### The CRC-8 rider (Task 5b)
+
+Mike: "crc8 is sufficient but if it's faster do the crc32 twice". On the
+cartridge a second CRC32 is the quicker way (its table reader, 52 cycles a
+byte). A tape or a disk has no room for the 1K table and works its CRC32
+out a bit at a time (`crcpg`, about 280 cycles a byte), so there a CRC-8
+rides it (`C8RIDE`, t_rom.asm):
+
+- **The first read** gives the CRC32 and, from the same bytes (each read
+  once, `tax`), a CRC-8: polynomial $07, the high bit first, from $FF.
+  `crcput` keeps the CRC-8 at `CRC1`+Y (slot Y/4's first read) and its
+  complement at `CRC1`+Y+1.
+- **The second read** (`C8ONLY` bit 7, set with `sec`/`ror` and cleared
+  with `lsr` around each second read in `t_rom` and `osids`) is the CRC-8
+  alone: `crcpg` skips the CRC32's bit loop, and `crcput` puts only the
+  CRC-8, at `CRC1`+Y+1.
+- **The verdict:** `crcid` compares `CRC1`+X with `CRC1`+X+1. A
+  cartridge or a game gone by the second read leaves the first's
+  complement there, so the two differ: `UNSTABLE` (the CRC32-twice
+  builds change `CRC1`'s copy instead).
+- **The CRC-8 a byte at a time, no table:** with t the CRC-8 EOR the
+  byte, the new CRC-8 is t x^8 mod x^8+x^2+x+1: t EOR t<<1 EOR t<<2 (8
+  bits), then $09 if t's bit 7 is set and $07 if its bit 6 is (x^8 = $07,
+  x^9 = $0E). About 30 cycles; the second read about 50 a byte in all.
+  Every (CRC-8, byte) pair was checked against the bit-by-bit CRC-8.
+- **What it catches:** a CRC-8 misses no change of one bit, nor of any
+  odd number of bits (x+1 divides the polynomial); a flaky bit's many
+  changes are missed once in 256.
+- **The CRC32 shown** is the first read's, the one read with a CRC32
+  (the cartridge shows its second's).
+- **Which images:** `build.py` gives `C8RIDE` to every tape and disk
+  image test 1 runs in: `diag-8k-02-rom` (and its disk in the set),
+  `diag-16k-02-system`, `diag-32k-xl-xe`'s system part and the boot
+  disk's ROM piece; `twice_report` prints each image's way and its bytes
+  free. The cartridge keeps `C32TWICE`.
+- **Bytes:** 21 on `diag-8k-02-rom` and the boot disk's ROM piece (19 and
+  153 left), 7 on `diag-16k-02-system` and `diag-32k-xl-xe` (the game's
+  put through `crcput` too). Its save loops and the 4-byte compare give
+  way to the pass flag and a 1-byte compare, so it costs less than the
+  CRC-8 code itself (about 50 bytes).
+- **Times** (the simulator, test 1's page to its result line, the CRC32
+  twice / the rider): `diag-8k-02-rom` (tape and disk) 5.2 / 3.8 s on a
+  400/800, and on an XL/XE with BASIC 11.0 / 7.5 s; `diag-16k-02-system`
+  12.3 / 8.7 s; `diag-32k-xl-xe` 12.4 / 8.8 s; the boot disk 11.1 / 7.3
+  s (no BASIC: 7.6 / 5.2 s). Before Task 5, with one read, these were
+  3.1, 7.7, 8.9, 9.3 and 7.7 s.
+- **The checks** (`carttest.py`): `rom-8k-crc8` (a 400/800's three
+  chips) and `rom-8k-crc8-xl` (an XL/XE's whole image, its $C000 half and
+  BASIC) read `CRC1` from zero page at the run's end (`sim.py --bss 0
+  --peek D4-E7`) and want each slot's two bytes to be the CRC-8 of its
+  bytes, worked out in Python: RED on the CRC32-twice build (`CRC1` held
+  CRC32s), GREEN with the rider. `rom-8k-xl-quick` (by 10 s now) and the
+  disk's `t1-quick` (by 40 s) were RED on the build before the rider.
+  The verdicts as before, on the images it rides (the plan's step 2):
+  `rom-8k-unstable`, `rom-8k-settle`, `rom-8k-steady`,
+  `rom-8k-unstable-basic`, `rom-8k-xlsteady`, `rom-16k-unstable`,
+  `rom-32k-unstable`, the `rom-xegs` checks; on the boot disk
+  `t1-unstable-os` (an 800's $E000 chip flaky in its font), `t1-unstable-basic`,
+  `t1-unstable`, `t1-stable`.
+- **Not checked:** a cartridge or a game gone by the second read (the
+  simulator can't take one out mid-test); by the code, its slot keeps the
+  first read's complement, so `UNSTABLE`.
 
 ### The skip (the cartridge's count)
 
@@ -1240,7 +1305,7 @@ of the 192 below `BWTOP`), the cartridge off meanwhile.
 |---|---|
 | the cartridge | read |
 | `diag-16k-02-system`, `diag-32k-xl-xe` | read (not with a cartridge in the slot: it covers the game) |
-| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (40 and 174 bytes free; it takes about 200, and the XL/XE replacements' names with it: `ROMGAME` needs them, for the name numbers) |
+| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (19 and 153 bytes free; it takes about 200, and the XL/XE replacements' names with it: `ROMGAME` needs them, for the name numbers) |
 
 In those last two the zero-page results keep their old places (`OSID`,
 `ROMHAVE`): with `ROMGAME` the game's CRC32 follows BASIC's, so that

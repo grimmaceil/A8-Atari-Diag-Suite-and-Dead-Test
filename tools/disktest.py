@@ -43,7 +43,8 @@ TOOLS = ROOT / 'tools'
 T1ST = 48                       # s: t1-stable's and t1-unstable's look (their result
                                 # from 45.0 s: test 1's page from 34.0 s, every ROM read
                                 # twice; t1-stable's was 40.0 s with one read)
-T1Q = 44                        # s: t1-quick's look (0.16's Task 5b)
+T1Q = 40                        # s: t1-quick's look (0.16's Task 5b: its result from
+                                # 45.0 s before, 41.6 s with the $E000 half only when shown)
 T1UO = 40                       # s: t1-unstable-os's look (its result from 35.5 s)
 T1UB = 52                       # s: t1-unstable-basic's (from 48.5 s)
 sys.path.insert(0, str(TOOLS))
@@ -199,8 +200,9 @@ CHECKS = {
                      (T1ST + 8, T1ST + 18, 'OS XL/XE   unstable'),
                      (T1ST + 8, T1ST + 18, 'OS $C000   unstable')]),
     # 0.16's Task 5b: the XL/XE's $E000 half read only when the whole
-    # image is unknown or unstable: t1-stable's case, its result by T1Q s
-    # (from 45.0 s before). The verdicts as before (the plan's step 2:
+    # image is unknown or unstable, and the CRC-8 rider (C8RIDE: the second
+    # read the CRC-8 alone): t1-stable's case, its result by T1Q s. The
+    # verdicts as before on a disk the rider rides (the plan's step 2:
     # carttest.py's t1-unstable-os and t1-unstable-basic on the boot disk):
     # an 800 whose $E000 chip is flaky in its font (the OS's disk code in
     # the rest of it must work), START at its RAM summary (up from 20 s):

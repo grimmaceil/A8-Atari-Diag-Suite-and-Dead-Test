@@ -59,9 +59,15 @@ S8 = {'SETNO': 0}
 # machine with at least that much RAM, the bigger and newer ones included.
 # The 8k set needs 8K, which every Atari has, so it has no check.
 N16 = {'NEEDPG': '$40'}
+# Test 1's second read of each ROM, on the tape and disk images it runs in:
+# a CRC-8 riding the CRC32's read, then the CRC-8 alone (t_rom.asm's C8RIDE,
+# 0.16's Task 5b), where it fits: each of them has room (twice_report
+# prints their bytes free). Not the cartridge: its table CRC32 is the
+# quicker way twice.
+C8 = {'C8RIDE': 1}
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),  # (FOUND: main RAM)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
-          dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1)),  # XL/XE replacements' names)
+          dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8)),  # XL/XE replacements' names)
          ('system', 'diag-8k-03-input', ['main.asm'],
           dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1)),
          ('system', 'diag-8k-04-ports', ['main.asm'],
@@ -70,7 +76,7 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),
          ('system', 'diag-8k-06-video', ['main.asm'], dict(S8, TAPENO=6, WANT_GTIA=1)),
          ('one16', 'diag-16k-01-ram', [], N16),
          ('system', 'diag-16k-02-system', ['main.asm'],
-          dict(ALL7, **N16, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
+          dict(ALL7, **N16, **C8, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
          ('system', 'diag-16k-03-hello', ['main.asm'],     # the sampled sound: too big
           dict(N16, SETNO=1, TAPENO=3, WANT_POK=1, HELLO16=1, BIGSTAGE=1)),   # for 8K
          ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80'}),
@@ -276,7 +282,7 @@ def build_one32(name, defines, label):
         d2['SYS32'] = f'${sysat:04X}'
         mads('tape1', 'stage2.asm', s2, d2)
         b2 = Path(f'{s2}.bin').read_bytes()
-        dsy = dict(ALL7, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
+        dsy = dict(ALL7, **C8, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
                    SHAREBSS=f"${s1['BSS']:04X}", RAMAGAIN=f"${s1['AGAIN']:04X}",
                    SELFAT=f"${s1['PAYAT']:04X}",       # the ROM test's self-check:
                    SELFPG=(s1['IMGEND'] - s1['PAYAT']) // 256,  # stage 1's CRCAT on
@@ -986,7 +992,7 @@ def build_disk(fast, out=None):
         return {'RAM8': BUILD / 'disk-ram8.bin',
                 'RAM16': build_one16('disk-ram16', dict(f, DISK=1), '', disk=True),
                 'MENU': system('MENU', MENUPC=1),
-                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1),   # (8K: no room for the
+                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8),   # (8K: no room for the
                                                                 # XL/XE replacements' names)
                 'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
                                                                 # numbers: the ROM piece's)

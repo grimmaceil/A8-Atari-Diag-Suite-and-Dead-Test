@@ -841,7 +841,8 @@ chip, a dirty or loose socket, or a bad data line.
   even when one of the two reads matched a known ROM. The other chips keep
   their names, for example on an 800: `OS $D800   REV A/B, ANY`, `OS
   $E000   UNSTABLE`, `OS $F000   REV B NTSC`. The CRC32 shown is the
-  second read's.
+  second read's on the cartridge, the first read's on a tape or a disk
+  (below).
 - The items are the ones an unknown chip gets: an OS chip item 1, BASIC
   item 2, the game item 7. The beep codes don't change.
 - On an XL/XE an unstable OS shows its two halves as well (`OS $C000` and
@@ -852,22 +853,34 @@ chip, a dirty or loose socket, or a bad data line.
 - A chip that reads the same twice but matches no ROM in the table is
   `UNKNOWN`, as before.
 
-Reading twice takes longer, most on the tapes and disks, which work the
-checksum out a bit at a time:
+How each program reads twice (the build prints it, with the bytes each
+has free):
+
+- **The cartridge reads the CRC32 twice.** Its table makes the CRC32
+  quick, so a second one is the faster way.
+- **The tapes and the disks** work the CRC32 out a bit at a time, which
+  is slow. There the first read also makes a CRC-8 of the same bytes,
+  and the second read makes only the CRC-8, in about a seventh of the
+  time; the two CRC-8s are compared (Mike: "crc8 is sufficient"). A
+  CRC-8 never misses one flaky bit, and misses a jumble of changes only
+  once in 256.
 
 | Program, machine | Test 1 before (a known chip read once) | Test 1 now |
 |---|---|---|
-| the cartridge, a 400/800 | 20.4 s | 20.7 s |
+| the cartridge (the CRC32 twice), a 400/800 | 20.4 s | 20.7 s |
 | the cartridge, an XL/XE with BASIC | 21.1 s | 21.6 s |
 | the cartridge, an XEGS (its game too) | 21.3 s | 22.0 s |
-| `diag-8k-02-rom` (tape or disk), a 400/800 | 3.1 s | 5.2 s |
-| `diag-8k-02-rom`, an XL/XE with BASIC | 7.7 s | 11.0 s |
-| `diag-16k-02-system`, an XL/XE with BASIC | 8.9 s | 12.3 s |
-| `diag-32k-xl-xe`, an XL/XE with BASIC | 9.3 s | 12.4 s |
-| the boot disk, an XL/XE with BASIC | 7.7 s | 11.1 s |
+| `diag-8k-02-rom` (tape or disk; a CRC-8 riding the CRC32), a 400/800 | 3.1 s | 3.8 s |
+| `diag-8k-02-rom`, an XL/XE with BASIC | 7.7 s | 7.5 s |
+| `diag-16k-02-system` (a CRC-8 riding the CRC32), an XL/XE with BASIC | 8.9 s | 8.7 s |
+| `diag-32k-xl-xe` (a CRC-8 riding the CRC32), an XL/XE with BASIC | 9.3 s | 8.8 s |
+| the boot disk (a CRC-8 riding the CRC32), an XL/XE with BASIC | 7.7 s | 7.3 s |
 
 (Measured in the simulator, from test 1's page to its result line; a
-tape's or disk's own load is not in them.)
+tape's or disk's own load is not in them. On an XL/XE the tapes and disks
+are now a little quicker than with one read: the OS's last 8K, which the
+test used to read twice in each read, is read only when the OS is unknown
+or unstable, to show its halves.)
 
 The cartridge's 20 s is its own count (above), which START or fire skips.
 
