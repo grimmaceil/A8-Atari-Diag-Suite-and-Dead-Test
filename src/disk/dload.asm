@@ -29,6 +29,7 @@ P_SOUND	= 6
 P_VIDEO	= 7
 P_HELLO	= 8
 P_MEM	= 9
+P_RESULTS = 10			; (the results page and the final: system/main.asm)
 XREQ	= BSS+$FC		; why a piece was loaded: 0 the menu, 1-7 that
 				; test, 8 the long test, 9 the results,
 XPWRON	= $80			; and the RAM piece's power-on hand-over

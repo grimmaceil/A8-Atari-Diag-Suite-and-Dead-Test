@@ -1194,15 +1194,21 @@ shows it too.
   the RAM.
 - **Not tested:** the CRC32 runs, row 20 `RAM NOT TESTED`, and a pass is
   `partial` at test 1's result and at the final (`SKIPRAM`).
-- **Where (`RAMRULE`):** the cartridge and the 32k+ tape, where the RAM
-  test runs in the same load. The separate-load builds (`diag-8k-02-rom`,
-  its disk in the disk set, `diag-16k-02-system`) ignore the rule (ruling
-  R23, above): their test 1 is as before Task 4, byte for byte.
-- **Not yet the boot disk.** Its ROM piece ($0900-$1BFF, for an 8K
-  machine) had 47 bytes free and the rule takes 199 there (the cartridge's
-  bank 1: 348 free before, 149 after). It is unchanged, byte for byte,
-  until Task 4b (ruling R22) moves the results page and `final` to a
-  piece of their own.
+- **Where (`RAMRULE`):** the cartridge, the 32k+ tape and the boot disk,
+  where the RAM test runs in the same load. The separate-load builds
+  (`diag-8k-02-rom`, its disk in the disk set, `diag-16k-02-system`)
+  ignore the rule (ruling R23, above): their test 1 is as before Task 4,
+  byte for byte.
+- **The boot disk (Task 4b, ruling R22).** Its ROM piece ($0900-$1BFF,
+  for an 8K machine) had 47 bytes free, and the rule takes 199 (the
+  cartridge's bank 1: 348 free before, 149 after). So the results page
+  and `final` moved to a piece of their own, `RESULTS` (`RESPC`: the
+  results page, `final`, and `t_rom.asm`'s ROM lines without its
+  readers); XREQ 9 loads it, and the other pieces' `final` is a thunk.
+  The move left the ROM piece 495 bytes free; the rule took 261 there
+  (the 199, and `partial` for test 1's own yellow, which went with
+  `final`): 234 free. `RESULTS`: 827 free, 681 with the rule. The disk
+  set and the separate-load tapes are unchanged, byte for byte.
 - **The checks** (`carttest.py`): `t1-ramfault`, a fault the dead test
   passes and the suite's RAM test finds (bank 4, the RAM under an XL/XE's
   OS: ruling R3); `t1-ramfault-dt`, bank 3 through the dead test's fault,
@@ -1211,7 +1217,12 @@ shows it too.
   makes, `t1-32k-ramfault` and `t1-32k-skipram`; test 1 run again after
   the RAM test run again found a fault, `t1-32k-rerun` and `t1-rerun`
   (the cartridge's path); and, for R23, `rom-8k-norule` and
-  `rom-16k-norule` (no note, a good machine green with the charge).
+  `rom-16k-norule` (no note, a good machine green with the charge). The
+  boot disk's (`disktest.py`, an XL with OS rev 2): `t1-ramfault` (bank
+  2 D4 straight away: the disk has no dead test; test 1's page, the
+  menu's `-`, the results page from the new piece, red), `t1-skipram`,
+  `t1-rerun` (the RAM test run again from the menu through the RAM
+  piece, `xram`) and `results8k` (the results piece on an 8K 400/800).
 
 ### The rule (Mike)
 

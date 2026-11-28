@@ -11,7 +11,9 @@ from a physical disk drive). The plan: docs/superpowers/plans/2026-11-16-boot-di
 Where the build settled a point differently from the text below: the boot
 is sectors 1-4 at $0600-$07FF (its loader already in place at $0700); the
 menu piece is 3.75K (30 sectors); the disk error has no status number and
-a steady tone (the page-7 loader must fit 254 bytes). The executables
+a steady tone (the page-7 loader must fit 254 bytes); and since 0.16 the
+results page and the final are a piece of their own, `RESULTS`, not the
+ROM piece's (room there for test 1's rule on stable RAM). The executables
 (`.xex`, up to 0.11; gone in 0.12) had their own design,
 `Atari-diag-disk-scope.md` at the tag `v0.11` (that file is now the disk
 set's design). This disk reversed two calls made there: it is a bootable
@@ -134,7 +136,8 @@ Every piece loads at $0900 and ends by $1BFF unless it says otherwise.
 | boot | sectors 1-2, at $0600: picks and loads the RAM piece | 8K | 256 bytes |
 | `RAM8` | RAM test, one part, 400/800 under 16K | 8K | 4.6K |
 | `RAM16` | RAM test, one part, everything else | 16K | 6.25K, to $21FF |
-| `ROM` | test 1, and the results page (it has the ROM names, as on the cartridge) | 8K | 4.5K |
+| `ROM` | test 1 (until 0.16 the results page too, as on the cartridge) | 8K | 4.5K |
+| `RESULTS` | the results page and the final code, with test 1's ROM lines (0.16) | 8K | 4.25K |
 | `MENU` | the menu | 8K | 2.5K |
 | `INPUT` | tests 2 and 3, keyboard and console keys | 8K | 4.5K |
 | `PORTS` | tests 4 and 5, joysticks and paddles | 8K | 3.5K |
@@ -143,7 +146,7 @@ Every piece loads at $0900 and ends by $1BFF unless it says otherwise.
 | `VIDEO` | test 7, GTIA/ANTIC | 8K | 4.5K |
 | `MEM` | the long RAM test (`diag-16k-memtest`'s program) | 16K | 7K |
 
-About 50K in all, of the disk's 90K.
+About 53K in all (0.16: 426 sectors), of the disk's 90K.
 
 ## 7. The disk
 
@@ -236,7 +239,9 @@ and the loader where the cartridge has `XBANK`.
    again from the menu without overwriting the results.
 4. The menu is its own piece: a short load after every test.
 5. Two RAM pieces, picked by RAM size, each one part.
-6. The results page lives in the ROM piece (it has the ROM names).
+6. The results page lives in the ROM piece (it has the ROM names). Since
+   0.16 it is a piece of its own, `RESULTS`, with the final: the ROM
+   piece needed the room for test 1's rule on stable RAM.
 7. The long test needs 16K and clears the other results, as on the
    cartridge.
 8. The `.xex` files stay as they are (since moved to `xex/`, then dropped

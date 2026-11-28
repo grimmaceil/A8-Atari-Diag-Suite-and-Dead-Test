@@ -42,7 +42,7 @@ SUITES = {
     'deadtest-words': (['deadtest.py', '--words'], 0),
     'rommaptest': (['rommaptest.py'], 2),
     'carttest': (['carttest.py'], 10),
-    'disktest': (['disktest.py', '--noimages'], 25),
+    'disktest': (['disktest.py', '--noimages'], 28),
     'mkromid-check': (['mkromid.py', '--check'], 0),
     'mkrread-check': (['mkrread.py', '--check'], 0),
 }

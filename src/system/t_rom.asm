@@ -35,10 +35,11 @@
 ;     CRC32 runs and judges, row 20 says RAM NOT TESTED, and the result is
 ;     at best "not every test ran".
 ; RAMRULE: all of this, where the RAM test runs in the same load as test 1
-; (RAM8): the cartridge and the 32k+ tape. Not yet the boot disk's ROM
-; piece (DISK): it must fit an 8K machine ($0900-$1BFF), had 47 bytes
-; free, and this takes 199 there; it reads every ROM as before until the
-; piece has the room. The separate-load builds (diag-8k-02-rom, its disk
+; (RAM8): the cartridge, the 32k+ tape and the boot disk. The boot disk's
+; ROM piece must fit an 8K machine ($0900-$1BFF): the results page and the
+; final are in a piece of their own there (system/main.asm's RESPC), which
+; has this file's ROM lines (rominfo and what it needs) but not its
+; readers (WANT_ROM). The separate-load builds (diag-8k-02-rom, its disk
 ; in the disk set, diag-16k-02-system) ignore the rule (ruling R23, Mike:
 ; "Power cycle is likely so ram pass state in ram won't work, just
 ; ignore"): the RAM test ran in another load, likely another power-on, so
@@ -77,9 +78,7 @@
 ROMGAME	= 1
 	.endif
 	.ifdef RAM8		; the RAM test in this load (common.asm's tresult
-	.ifndef DISK		; and tline too); not yet on the boot disk: above
-RAMRULE	= 1
-	.endif
+RAMRULE	= 1			; and tline too): above
 	.endif
 RH_NJ	= $80			; ROMHAVE bit 7: not judged, a RAM fault (RAMRULE)
 RH_NT	= $40			; bit 6: the RAM not tested
@@ -135,6 +134,8 @@ PGLEFT	= $8A			; crcpg: pages to go (zero page: see osread)
 RTAB	= TSCR+$11		; crcid: the table's entries left
 CIENT	= TSCR+$12		; crcid: offset of the entry being compared
 
+	.ifdef WANT_ROM		; the test and its readers (not the boot disk's
+				; results piece: only the ROM lines, below)
 t_rom	lda #1
 	sta TEST
 	lda #<s_t1
@@ -145,8 +146,8 @@ t_rom	lda #1
 	tax
 	lda rs_have,x
 	.else
-	lda #0			; (no RAMRULE: as before)
-	.endif
+	lda #0			; (no RAMRULE, the separate-load builds: as
+	.endif			; before, R23)
 	sta ROMHAVE
 	.ifdef RAMRULE
 	bpl tr_ram		; a RAM fault (RH_NJ): no ROM read at all
@@ -1020,6 +1021,7 @@ ci_no	lda CIENT
 	bne ci_ent
 	lda #$FF
 	rts
+	.endif
 
 ; rominfo: the ROM lines from row A: each OS chip (or the XL/XE image, and
 ; its halves if it is unknown), BASIC or the cartridge, the XEGS's game

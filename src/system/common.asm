@@ -540,7 +540,14 @@ fi_all
 	.endif
 	jmp pass		; all passed: the charge, twice
 fi_bad	jmp report
+	.endif
 
+	.ifndef XFINAL		; partial: final's, and test 1's own result's
+HASPART	= 1			; (tresult, RAMRULE), also where final is in
+	.elseif .def RAMRULE	; another piece (the boot disk's ROM piece)
+HASPART	= 1
+	.endif
+	.ifdef HASPART
 ; partial: none failed, but not every test ran: steady yellow and one chirp
 ; (the start-up one: boot.asm), then it waits (a press: CONTVEC).
 partial	jsr arm
@@ -1015,8 +1022,8 @@ rz_rf	pha
 	jsr putitems
 rz_rd	inc CNT
 	.endif
-	.ifdef WANT_ROM
-	lda CNT
+	.ifdef ROMLINES		; (the ROM test's, or the boot disk's results
+	lda CNT			; piece's copy of its lines: system/main.asm)
 	clc
 	adc #5
 	jsr rominfo
@@ -1151,7 +1158,7 @@ s_skipd	dta d'SKIPPED',$FF
 s_skipd	dta d'SKIPPED',$FF
 	.endif
 	.ifdef CARTSYS		; (the 32k+ tape: the library's, from tape 1;
-	.ifndef SHLIB		; the boot disk: the menu's and the ROM test's
+	.ifndef SHLIB		; the boot disk: the menu's and the results'
 	.ifdef MENUCODE		; pieces, which show line 0)
 s_cartway dta d'CART IN WAY',$FF
 	.elseif .def RESPAGE

@@ -129,7 +129,7 @@ rebuilt for a disk: the same programs as its banks, each a "piece" loaded
 from the disk when it is needed. Design and reasons:
 [Atari-diag-boot-disk-scope.md](design/Atari-diag-boot-disk-scope.md).
 
-| Piece | Built from | Load | Sectors (0.14) |
+| Piece | Built from | Load | Sectors (0.16) |
 |---|---|---|---|
 | boot | `src/disk/boot.asm`: the short check, then the RAM piece for this machine | $0600-$07FF | 1-4 |
 | RAM8 | tape 1's stage 1 with `DISK` (no ONE16): RAM above it, then its own RAM page by page (`ownram`) | $0900-$1BFF | 38 |
@@ -137,6 +137,7 @@ from the disk when it is needed. Design and reasons:
 | MENU, ROM, INPUT, PORTS, SOUND, VIDEO | `src/system/main.asm` with `DISK` and the `WANT_*` of each (the menu: `MENUPC`) | $0900, at most $1BFF | 30-38 |
 | HELLO | the recording packed (`build/hello-pak.bin`, `hello_pak`), data | $1C00-$2AFF | 30 |
 | MEM | tape 2 with `BOUNCE`, `CART` and `DISK` | $0800 | 60 |
+| RESULTS | `src/system/main.asm` with `DISK` and `RESPC`: the results page and the final, with test 1's ROM lines (`t_rom.asm`'s `rominfo`, not its readers; `NOXLREPL` as the ROM piece, for the same name numbers) | $0900, at most $1BFF | 34 |
 
 - Every piece but HELLO has the tape image's 6-byte header (mkatr reads
   its record count and load page) and is entered at LOAD+6 (a RAM piece's
@@ -166,7 +167,11 @@ from the disk when it is needed. Design and reasons:
   hand-over, `src/disk/ramhand.asm`). In `system/main.asm`, `SPLIT` makes
   the tests of other pieces thunks (`xgo`, `tpiece`); the menu screen and
   the power-on start are only in the menu's piece (`MENUCODE`,
-  `NEEDTRUN`), the results page only in the ROM test's (`RESPAGE`).
+  `NEEDTRUN`), the results page and the final only in the results' piece
+  (`RESPC`: `RESPAGE`, and `ROMLINES` for test 1's lines; the others'
+  `final` is a thunk, `XFINAL`). Up to 0.15 they were in the ROM test's
+  piece; 0.16 moved them out to make room there for test 1's RAM rule
+  (below): the ROM piece keeps `partial` for test 1's own yellow.
 - `build_disk` builds every piece twice: the layout table's size is
   fixed, so the second round, with the real table, settles it; then the
   sums (`mkatr.patch_piece`) and the image.
@@ -938,8 +943,8 @@ left the RAM in this power-on. The dead test's result is not carried
 over: the hand-over is a cold start.
 
 - **Where:** `RAMRULE` builds, where the RAM test runs in the same load
-  as test 1 (`RAM8`): the cartridge and the 32k+ tape; the boot disk
-  from the next change (below).
+  as test 1 (`RAM8`): the cartridge, the 32k+ tape and the boot disk
+  (its ROM piece and its results piece).
 - **`ramstate`** returns 0 stable, 1 a fault, 2 not tested, from the record the
   menu and the results show as test 0: `BADMASK+8` (BSS+$48), one bit a
   bank as `tomenu` (`stage2.asm`, the cartridge) and the 32k+ image's
@@ -977,11 +982,17 @@ over: the hand-over is a cold start.
   page (where the lines start at row 13 and end by row 19), and above the
   result line (21).
 - **Room:** 199 bytes (the cartridge's bank 1: 348 bytes free before,
-  149 after; the 32k+ tape). None on the separate-load builds.
-- **Not yet the boot disk** (`RAMRULE` is undefined with `DISK`): its ROM
-  piece must fit an 8K machine ($0900-$1BFF) and had 47 bytes free, so
-  it reads every ROM as before, byte for byte. The next change gives it
-  the room: the results page and `final` go to a piece of their own.
+  149 after; the 32k+ tape). On the boot disk 261 in the ROM piece (the
+  199, and `partial`, 62 bytes, for test 1's own yellow: the results
+  piece has the final's) and 146 in the results piece (the lines' NOT
+  JUDGED and row 20). None on the separate-load builds.
+- **The boot disk:** its ROM piece must fit an 8K machine ($0900-$1BFF)
+  and had 47 bytes free, so the results page and `final` went to a piece
+  of their own (`RESULTS`, `RESPC`; see [The boot disk](#the-boot-disk)).
+  The ROM piece: 47 bytes free before, 495 after the move, 234 with the
+  rule; the results piece 827, then 681. The results piece shows the
+  same lines from `ROMHAVE` (zero page, which the disk loader and the
+  OS's SIO leave alone).
 
 The ROM names come from the ROM list (below): published CRC32s (section
 10 of the [design document](design/Atari-diag-cassette-scope.md) has the
@@ -1072,7 +1083,7 @@ of the 192 below `BWTOP`), the cartridge off meanwhile.
 |---|---|
 | the cartridge | read |
 | `diag-16k-02-system`, `diag-32k-xl-xe` | read (not with a cartridge in the slot: it covers the game) |
-| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (100 and 47 bytes free; it takes about 200) |
+| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (100 and 234 bytes free; it takes about 200, and the XL/XE replacements' names with it: `ROMGAME` needs them, for the name numbers) |
 
 In those last two the zero-page results keep their old places (`OSID`,
 `ROMHAVE`): with `ROMGAME` the game's CRC32 follows BASIC's, so that
@@ -1349,9 +1360,16 @@ checks run 400 simulated seconds), `carttest.py` 7, `--all-roms` 6,
 `tools/disktest.py` runs the boot disk's checks (a fast build of it, in
 the simulator): the boot on 8K and 64K, a disk error, both RAM pieces and
 a fault in RAM8's own RAM, the menu, each test from it, the results
-page, the long test and back, 8K
+page (its own piece, on 64K and on 8K: `results`, `results8k`), the
+long test and back, 8K
 without the "hello", a joystick button stuck from power-on (`stuckfire`)
-and stick up on a result (`stickup`). A check can ask for text between
+and stick up on a result (`stickup`). The `t1-*` checks are test 1's
+rule on stable RAM, with the real XL/XE OS rev 2 (`--osrom`: the
+simulator's made-up ROMs fail test 1): a RAM fault straight away
+(`t1-ramfault`: every line NOT JUDGED, the menu's `-`, the results page,
+red), S (`t1-skipram`: `RAM NOT TESTED`, yellow, never green) and the RAM
+test run again from the menu finding a fault (`t1-rerun`: the earlier
+PASS gone). A check can ask for text between
 two times (`(after, by, text)`), and any run where the simulator reports
 a POKEY voice 3 or 4 turned on while SKCTL's serial mode holds it silent
 fails. The `cart*` checks put a cartridge in the slot: line 0 `CART IN WAY`

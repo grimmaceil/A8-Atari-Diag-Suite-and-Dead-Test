@@ -985,6 +985,8 @@ def build_disk(fast, out=None):
                 'MENU': system('MENU', MENUPC=1),
                 'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1),   # (8K: no room for the
                                                                 # XL/XE replacements' names)
+                'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
+                                                                # numbers: the ROM piece's)
                 'INPUT': system('INPUT', WANT_KB=1, WANT_CON=1),
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),

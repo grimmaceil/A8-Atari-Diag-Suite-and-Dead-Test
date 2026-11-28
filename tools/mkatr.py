@@ -21,7 +21,7 @@ from pathlib import Path
 import mkcas
 
 PIECES = ['RAM8', 'RAM16', 'MENU', 'ROM', 'INPUT', 'PORTS', 'SOUND', 'VIDEO',
-          'HELLO', 'MEM']
+          'HELLO', 'MEM', 'RESULTS']
 SECTORS = 720                    # single density
 FIRST = 5                        # after the boot's four
 HELLOPG = 0x1C                   # dload.asm's HELLOAT

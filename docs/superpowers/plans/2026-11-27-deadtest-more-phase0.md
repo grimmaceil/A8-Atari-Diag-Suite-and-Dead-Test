@@ -194,7 +194,7 @@
 
 ### Task 4b: the boot disk: its results page and final in their own piece, and test 1's RAM rule there (ruling R22)
 
-Task 4 found the boot disk's ROM piece (an 8K machine, limit $1BFF) with 47 bytes free; the rule costs 191 bytes there. Task 4 gated the rule off on DISK.
+Task 4 found the boot disk's ROM piece (an 8K machine, limit $1BFF) with 47 bytes free; the rule costs 199 bytes there (191 at first; 199 with fix round 1's MRUN clear). Task 4 gated the rule off on DISK.
 
 **Files:** `tools/build.py`, `tools/mkatr.py`, `src/system/main.asm` (tpiece), `src/system/common.asm` (RESPAGE, XFINAL), `src/system/t_rom.asm`, and `tools/disktest.py`.
 
