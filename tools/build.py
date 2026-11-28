@@ -303,8 +303,10 @@ def build_car(fast):
     files (R36).
     Bank 0, the RAM test: tape 1's stage 1 with stage 2 in the same image,
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
-    system tests, three and four of them, each with the menu. mkcar.py
-    stops the build if the banks don't fit.
+    system tests, each with the menu: tests 1 and 2 in bank 1, 3-7 in
+    bank 2 (test 3 moved there in 0.16 to make room for test 1's double
+    read and its skip: the coordinator's ruling R27). mkcar.py stops the
+    build if the banks don't fit.
     The screens' font is the suite's own (fonts(); no OS ROM routine or
     font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
     bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM
@@ -344,9 +346,10 @@ def build_car(fast):
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk, DEADCODE=DEADN + ridn)   # and the dead test's program banks)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa',
-         dict(common, WANT_ROM=1, WANT_KB=1, WANT_CON=1, OTHER=2))
+         dict(common, WANT_ROM=1, WANT_KB=1, OTHER=2))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
-         dict(common, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1, HASLDR=1))
+         dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1,
+              HASLDR=1))
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcar.py'), str(car),

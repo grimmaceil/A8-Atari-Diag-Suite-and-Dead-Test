@@ -230,9 +230,14 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   off from a routine in low RAM). Its screens' font is the suite's own,
   in this bank at $BC00.
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with tests
-  1-3 and 4-7. Both have the menu and list all seven; a test in the other
+  1-2 and 3-7. Both have the menu and list all seven; a test in the other
   bank is a thunk that sets `XREQ` and switches (`OTHER`). Their font is
-  the copy in RAM bank 0 makes as it goes on to them (`tomenu`).
+  the copy in RAM bank 0 makes as it goes on to them (`tomenu`). Test 3
+  (the console keys) was in bank 1 up to 0.16's Task 5: it moved to bank
+  2, `yesno` with it (test 3 was bank 1's only test that asks), to make
+  room in bank 1 for test 1's double read and its skip (the coordinator's
+  ruling R27; the cartridge's banks are free: a whole test moved, no
+  tested code trimmed).
 - **From bank 3:** the long memory test's image (`CARMEMBK`, built with
   `OWNFONT`: its font in the image), which
   `src/cart/ldmem.asm` copies to $0800 before switching the cartridge off;
@@ -298,7 +303,7 @@ the OS used to set, the suite sets itself:
   `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and
   `build/sfont.bin`, all 128). Bank 0 has it in ROM at `SFONT` ($BC00,
   1K-aligned; `defs.asm`), and after it at `SFONTX` the arrows and bar.
-  Banks 1 and 2 have no 1K free (149 and 772 bytes), and test 1 reads
+  Banks 1 and 2 have no 1K free (697 and 435 bytes), and test 1 reads
   other banks and BASIC with the screen on, so their font is a copy in
   RAM: `tomenu` (`stage2.asm`, bank 0's one way on to them) copies it,
   once, after the RAM test, to the 1K block next to the screen block
