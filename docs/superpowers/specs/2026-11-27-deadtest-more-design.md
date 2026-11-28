@@ -1125,6 +1125,57 @@ connect it here. That could potentially enable serial console out too."
   hardware test leaves a log. On today's code it covers the ROM lines
   and chip lines, with the RAM screen as one ready-made line.
 
+**As built (Phase 0, Task 6).**
+
+- **The code:** `src/deadtest/console.asm` (macros) and `conram.asm`
+  (the show bank's text). The sender is inline in each bank that sends:
+  the show bank and the 11 display banks of the ROM phase.
+- **The port,** each value checked against the AHRM's section 5.6 and
+  Altirra 4.40's `pokey.cpp`: SKCTL `$23` (the send clock is timer 4, the
+  mode SIO sends in: p 115), AUDCTL `$28`, AUDF3 86, AUDF4 0 (93 cycles
+  a run-out, p 105; a bit is two, p 115: 9,623 baud NTSC, 9,535 PAL),
+  AUDC3/AUDC4 `$A0`, then STIMER. The PIA isn't written: COMMAND stays
+  high.
+- **A byte:** SEROUT, then 240 turns of 9 cycles counted in A: 2,178 CPU
+  cycles a byte at least, against 1,860 on the wire and 2,046 at the
+  latest from the write to the stop bit's end (POKEY loads at its next
+  bit clock, up to 186 cycles on: p 119). IRQST is never read.
+- **After a line:** SKCTL back to 3, and timers 3 and 4 loaded with
+  their longest count, so the next IRQEN-before-STIMER set-up can't meet
+  the baud count running out (the deferred minor from Task 3's review,
+  not made worse). AUDCTL is the next set-up's own.
+- **The text:** ASCII copies without trailing blanks, each ended CR, LF
+  and a 0 (the loop's end, not sent). The display banks' copies are made
+  by `build.py`'s `rid_ascii`, in pages of 256 bytes at most, a compare
+  chain picking the page's loop: 7,290 bytes in all. The 8 Mbit only:
+  the standalone has no room.
+- **What is sent** (one change from the table above: the verdict):
+  - each round's start (`sh_rnd`): `DEAD TEST V0.16`; the RAM line
+    (`RAM PASS`, `NO RAM`, `RAM: ZERO PAGE BAD`, `RAM: STACK BAD` or
+    `RAM: BANK n BAD, BIT b`, picked as the beep code picks); and the
+    verdict, row 20's text, `DEAD TEST -- PASS` or `DEAD TEST -- FAULT`.
+    - Why the verdict: with the RAM good and a fault of stage A's (an OS
+      chip out, a chip bad), the first two lines alone would read as a
+      pass on a red screen.
+    - A fault with RAM sends the three lines again each round (about
+      every 12 s); with no RAM each round re-enters `show`.
+  - each ROM line and chip line of the ROM phase, when `rid_sh` first
+    shows it (not for its hold).
+  - **Not sent:** stage A's lines with RAM (rows 9-14: made in RAM, so
+    not ready-made text; the show bank has 169 bytes left). A later
+    phase can add them.
+- **Time:** 0.05 to 0.07 s at a round's start, 0.02 to 0.05 s a line,
+  the screen off meanwhile. A 400/800's no-RAM round is 0.3 s longer
+  (45.7 s). The pass's 15.00 s from the results' first frame stands.
+- **The simulator:** `serial port:`, `serial: <text>` per line, and the
+  flags `serial: OVERRUN`, `serial: BADCLOCK`, `serial: COMMAND LOW`
+  (`sim.py`'s docstring). Checks: `con-*` (19), `deadtest.py --static`'s
+  `static_serial`.
+- **`tools/siocon.py`** is not built: PuTTY reads the console (the
+  plan's call; `--drive1` waits for phase N3).
+- **Not yet on hardware:** only Mike's real 800 or 800XL through the
+  SIO2PC into PuTTY can show it (not the MiSTer).
+
 ## Test 1: every ROM read twice
 
 Test 1 is the full diag's ROM test (`src/system/t_rom.asm`), with RAM.
@@ -1580,7 +1631,7 @@ phase is planned.
 | For | Banks |
 |---|---|
 | the plain show's display lists and loop | 0 (in each display bank) |
-| the serial console's macro | 0 (about 60 bytes in each display bank) |
+| the serial console's macro | 0 (as built: 330 bytes and 186 of text in the show bank; in each display bank the sender and its lines' ASCII copies, 7,290 bytes of copies in all) |
 | the cartridge's own check | 1 |
 | inputs held, with the key names | 1 |
 | ANTIC's deeper check (its rows of data) | 1 |

@@ -1,0 +1,24 @@
+; The serial console's text in the show bank (console.asm's CONRAM sends
+; it): a round's first line (the title, with the build's version), the RAM
+; line, and the verdict (the screen's row 20). ASCII, each line ended CR,
+; LF and a 0 (not sent). A bank's bad bit is a digit CONRAM sends between
+; ca_b<n> and ca_nl. All within 256 bytes of ca (X indexes it).
+ca	dta c'DEAD TEST V',[VMAJ+$30],c'.'
+	.if VMIN>9
+	dta [VMIN/10+$30]
+	.endif
+	dta [VMIN-VMIN/10*10+$30],13,10,0
+ca_pass	dta c'RAM PASS',13,10,0
+ca_none	dta c'NO RAM',13,10,0
+ca_zp	dta c'RAM: ZERO PAGE BAD',13,10,0
+ca_st	dta c'RAM: STACK BAD',13,10,0
+ca_b1	dta c'RAM: BANK 1 BAD, BIT ',0
+ca_b2	dta c'RAM: BANK 2 BAD, BIT ',0
+ca_b3	dta c'RAM: BANK 3 BAD, BIT ',0
+ca_nl	dta 13,10,0
+ca_vp	dta c'DEAD TEST -- PASS',13,10
+ca_vpe	dta 0
+ca_vf	dta c'DEAD TEST -- FAULT',13,10,0
+	.if *-ca>256
+	.error "the console's RAM lines: more than a page"
+	.endif

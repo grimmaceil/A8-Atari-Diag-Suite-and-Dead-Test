@@ -526,6 +526,39 @@ def rid_texts(turn=None, show=False):
     return '\n'.join(out) + '\n'
 
 
+CONPAGE = 256                   # a page of the console's text: one X loop's reach
+
+
+def rid_ascii(turn):
+    """Turn turn's lines as the serial console sends them (src/deadtest/
+    console.asm's CONSEND), as MADS source and the number of pages: each
+    line's ASCII copy (the screen's text without trailing blanks; the
+    lines have no inverse video), then CR, LF and a 0 that ends it. The
+    copies sit in pages of CONPAGE bytes at most, asc<n>, a line never
+    split between two (the sender's X indexes within a page); asc_pg and
+    asc_off give line r's page and its place there."""
+    pages, where = [[]], []
+    for _, text in rid_lines(turn):
+        if not all(0x20 <= ord(c) < 0x60 for c in text):
+            sys.exit(f'rid_ascii: turn {turn}: {text!r} is not plain ASCII')
+        if sum(len(t) + 3 for t in pages[-1]) + len(text) + 3 > CONPAGE:
+            pages.append([])
+        where.append((len(pages) - 1, sum(len(t) + 3 for t in pages[-1])))
+        pages[-1].append(text)
+    out = [f"; made by build.py (rid_ascii): turn {turn}'s lines as the serial console "
+           f'sends them']
+    for name, col in (('asc_pg', 0), ('asc_off', 1)):
+        vals = [str(w[col]) for w in where]
+        out += [(name if i == 0 else '') + '\tdta ' + ','.join(vals[i:i + 16])
+                for i in range(0, len(vals), 16)]
+    for n, page in enumerate(pages):
+        for i, text in enumerate(page):
+            out.append((f'asc{n}' if i == 0 else '') + "\tdta c'"
+                       + text.replace("'", "''") + "',13,10,0")
+    size = sum(len(t) + 3 for page in pages for t in page) + 2 * len(where)
+    return '\n'.join(out) + '\n', len(pages), size
+
+
 # A word bank's bytes (src/deadtest/wordbank.asm, speak.asm's macros): its
 # three entries, sp_key and sp_back, and the entries' last jump; an entry
 # (WENTRY); a word's start (WSTART); a page, its loop and its 256 bytes
@@ -758,7 +791,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     The font first (tools/mkfont.py). With romid (the 8 Mbit), every bank
     gets ROMID and build/ridbanks.asm, and the ROM phase's banks follow the
     program banks (rid_layout): a turn's display bank with RIDTURN = its
-    number and build/rtext.asm its lines (rid_texts) and its phrases'
+    number, build/rtext.asm its lines (rid_texts), their ASCII copies for
+    the serial console (rid_ascii; CONNP their pages) and its phrases'
     start (rid_speech_asm), then the read banks, each from its own source
     (build/rread-<name>.asm, tools/mkrread.py), then the speech bank
     (RIDSPEECH, its phrases build/rspeech.asm), each of these two kinds
@@ -799,7 +833,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     if speech:
         f['SPEECH'] = 1
         (BUILD / 'speech.asm').write_text(speech_asm(wb), encoding='latin-1')
-    outs = []
+    outs, con = [], []
     for n in range(deadbk, deadbk + DEADN):
         out = BUILD / f'dead{n}'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
@@ -807,9 +841,12 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     for n, t, src in rbanks:           # the ROM phase's display banks, its
         out = BUILD / f'dead{n}'       # read banks, its speech bank
         if src is None:
-            (BUILD / 'rtext.asm').write_text(rid_texts(t) + rphrases[t], encoding='latin-1')
+            asc, pages, size = rid_ascii(t)
+            con.append((t, pages, size))
+            (BUILD / 'rtext.asm').write_text(rid_texts(t) + asc + rphrases[t],
+                                             encoding='latin-1')
             mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
-                                                     RIDTURN=RIDTURNS.index(t)))
+                                                     RIDTURN=RIDTURNS.index(t), CONNP=pages))
         else:
             if src == RIDSPEECH:
                 mads('deadtest', RIDSPEECH, out, dict(f, DTBANK=n, DEADBK=deadbk))
@@ -822,6 +859,14 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
                 sys.exit(f'ROM phase bank {t} (bank {n}): {size} bytes, a dead bank holds '
                          f'{mkrread.CODEMAX}')
         outs.append(Path(f'{out}.bin'))
+    if con:                            # the serial console's text (console.asm)
+        lab = labels(BUILD / f'dead{deadbk + 1}.lab')
+        print(f"the serial console: the display banks' ASCII copies "
+              f'{sum(size for _, _, size in con)} bytes in {len(con)} banks ('
+              + ', '.join(f'{t} {size} in {pages} page{"s" * (pages > 1)}'
+                          for t, pages, size in con)
+              + f"); the show bank's RAM lines {lab['CA_VF'] + 21 - lab['CA']} bytes, "
+              f"its code {lab['SH_RX'] - lab['SH_RND']} bytes")
     for n, parts in enumerate(wbanks, wordbk):     # the word banks
         (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
         out = BUILD / f'dead{n}'

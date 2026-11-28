@@ -547,6 +547,9 @@ def sim(image, args, end, step=STEP):
         if line.startswith('--- screen at '):
             cur = float(line.split()[3])
             screens[cur] = line + '\n'
+        elif line.startswith('serial'):
+            pass                 # (sim.py's serial: lines repeat the screen's text:
+                                 # not part of the last screen)
         elif cur is not None:
             screens[cur] += line + '\n'
     return screens, events, out

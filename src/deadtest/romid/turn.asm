@@ -21,6 +21,8 @@
 ; While its phrase plays, the turn's node page (RIDPG, build/rtext.asm:
 ; rspeak.asm's "The pages") is in PACTL bit 4 and PBCTL bit 4 (RIDPGSET);
 ; the hold puts both back (RIDPG0), before anything reads port A.
+; The serial console (console.asm): line r goes out of the SIO port as text
+; when it is first shown (rid_sh with Y = r), never again for its hold.
 C_NONE	= $04			; a bank with no RAM (show.asm's)
 PMCOL	= 30			; the bit digits' first column (show.asm's)
 DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
@@ -28,6 +30,7 @@ T_SHOW	= 23549			; a line before its words: ~1.5 s at 15.7 kHz
 T_HOLD	= 47099			; and after them, the hold: ~3 s
 
 	icl 'framemac.asm'
+	icl 'console.asm'
 
 ; ROW9 (frame.asm): row 9's line, r, by Y: r, or in the hold $80 + r.
 .macro ROW9
@@ -68,7 +71,16 @@ rid_hd	RIDPG0
 ; rid_sh: line r (Y: r, ~1.5 s; $80 + r, the hold, ~3 s) on the screen: the
 ; display as the show bank sets it (show.asm's show), then POKEY's voices 3
 ; and 4 joined at 15 kHz count it (IRQST bit 2, polled), as v0.15's rp_show.
-rid_sh	lda #>FONTAT
+; First, when the line is new (Y = r, not the hold's $80 + r), it goes out
+; on the serial console (console.asm's CONSEND: the screen off meanwhile,
+; 20 to 50 ms; timers 3 and 4 are the baud rate's until the line is out,
+; then this line's time's).
+rid_sh	tya
+	bpl rs_c
+	jmp rs_nc
+rs_c	CONSEND
+con_x	CONOFF
+rs_nc	lda #>FONTAT
 	sta CHBASE
 	lda #0
 	sta GRACTL		; players written directly, no DMA

@@ -39,12 +39,12 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 | 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done |
 | 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done; **not yet on hardware**. Task 5b brought XL/XE tapes and disks back to about 7.5 s |
 | 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed | done (b018445); **not yet on hardware**. Test 1 on an XL/XE with BASIC: 8K ROM tape 7.5 s, boot disk 7.3 s (were 14.4 and 14.1) |
-| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC) | **in progress** |
+| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, the verdict; with no RAM each ROM line and chip line too | done; **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
 | 7 | all suites, the deploy, Mike's hardware check | last |
 
 **What `_diag` holds now:**
-- The 8 Mbit cartridge is Task 5's finished build (04948ed).
-- The boot disk is Task 4b's.
+- The 8 Mbit cartridge is Task 6's build: Task 5b's with the serial console (deployed 2026-11-28 14:33).
+- The boot disk, the disk set and the tapes are Task 5b's (b018445): Task 6 changed none of them.
 - To rebuild the checkpoint: `git checkout good-2026-11-28`, then `python tools/build.py`.
 
 **Mike's decisions this phase** (all in the design or the ledger):

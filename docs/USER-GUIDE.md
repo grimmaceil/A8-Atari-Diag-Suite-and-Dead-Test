@@ -36,7 +36,7 @@ still reads a cartridge left in (see [BASIC cartridges](#basic-cartridges)).
 ## Contents
 
 1. [Keys](#keys)
-2. [Starting up: the boot disk, the cartridge and its dead test, a stuck joystick](#starting-up)
+2. [Starting up: the boot disk, the cartridge and its dead test, its log on a PC, a stuck joystick](#starting-up)
 3. [Every test, and where to find it](#every-test-and-where-to-find-it)
 4. [Reading the results: the screen, colours, beeps, items](#reading-the-results)
 5. [The tests, screen by screen](#the-tests-screen-by-screen)
@@ -288,6 +288,10 @@ the name and the CRC32, as the ROM test shows them. 4. The other chips;
 the live input row; what ANTIC and GTIA measured. 5. The verdict. 6. The
 keys, on a fault.
 
+The 8 Mbit cartridge also sends its results as text out of the SIO port,
+for a PC to show and save: see [Logging the dead test on a PC
+(SIO2PC)](#logging-the-dead-test-on-a-pc-sio2pc).
+
 On a pass it shows `DEAD TEST -- PASS` and plays the charge. The 8 Mbit
 cartridge then says "dead test pass" (the screen is dark for that second)
 and shows the results again, until 15 s after they first came up: time
@@ -533,6 +537,108 @@ from power-on is caught for A0, but not for A1:
   as up and down held. So if the banks read `BAD` where you expected
   `NO RAM`, or the screen stays dark with one steady note, check A1 at
   the PIA's pin 36 first.
+
+### Logging the dead test on a PC (SIO2PC)
+
+The 8 Mbit cartridge's dead test also sends its lines as plain text out
+of the SIO port (the one the disk drive plugs into), so a PC with an
+SIO2PC adapter can show and save them. You need nothing on the Atari,
+and the dead test runs the same with nothing plugged in. It helps most
+on a machine with no picture, and it leaves a log you can keep or send.
+
+Only the cartridge's dead test sends it: "serial output would be limited
+to the cart dead test which does not use the disk drive" (Mike). The
+boot disk and the disk set load through that port, so it isn't free
+there. The full tests after the dead test, the tapes and the standalone
+8K dead test never send it either.
+
+**Setting up PuTTY** (<https://www.chiark.greenend.org.uk/~sgtatham/putty/>),
+or any serial terminal:
+
+1. Close the disk-emulation program (AspeQt, RespeQt or another) first.
+   It holds the adapter's COM port, and only one program can.
+2. In PuTTY's Session page, set **Connection type: Serial**, **Serial
+   line** to the adapter's COM port (`COM3`, say: Windows Device Manager
+   lists it under Ports), and **Speed: 9600**.
+3. Under Connection > Serial: **Data bits 8**, **Stop bits 1**, **Parity
+   None**, **Flow control None**.
+4. To save a log: Session > Logging > **All session output**, and a file
+   name.
+5. Click Open, then switch the Atari on with the cartridge in.
+
+**What you get.** Each line ends with a carriage return and a line feed.
+Every round starts with three lines:
+
+```
+DEAD TEST V0.16
+RAM PASS
+DEAD TEST -- PASS
+```
+
+1. The title, with the version.
+2. The RAM result, one of:
+   - `RAM PASS`;
+   - `NO RAM` (nothing answers in bank 1);
+   - `RAM: ZERO PAGE BAD`;
+   - `RAM: STACK BAD`;
+   - `RAM: BANK 2 BAD, BIT 4`: the first bad bank (1 to 3) and its
+     lowest bad bit (0 to 7), the same one the beep code gives. The
+     beep code counts a bit as its number plus 1, so bit 4 is five
+     short beeps.
+3. The verdict, as row 20 of the screen has it: `DEAD TEST -- PASS` or
+   `DEAD TEST -- FAULT`.
+
+With RAM, that is all: the OS chips' lines and the chips' row are on the
+screen only, so `RAM PASS` with `DEAD TEST -- FAULT` means one of those
+is at fault. A fault with RAM sends its three lines again each round,
+about every 12 seconds. A pass sends them once.
+
+With no RAM at all, each line of [With no RAM at
+all](#with-no-ram-at-all) follows as its turn first shows it, exactly as
+on the screen:
+
+```
+DEAD TEST V0.16
+NO RAM
+DEAD TEST -- FAULT
+OS $D800   REV A/B, ANY    PASS
+OS $E000   REV B NTSC      PASS
+OS $F000   REV B NTSC      PASS
+ANTIC      OK
+GTIA       OK
+POKEY      OK
+PIA        OK
+```
+
+Then the next round starts with the title again, about every 46
+seconds on a 400/800.
+
+**Good to know:**
+
+- The screen goes dark while a line is sent: up to a twentieth of a
+  second a line, under a tenth at the start of a round.
+- The rate is 9,623 baud on an NTSC machine and 9,535 on a PAL one, both
+  close enough to 9600 for any PC.
+- It needs POKEY: POKEY sends it. With `POKEY BAD: BEEPS ON THE SPEAKER`
+  on the screen nothing is sent. A POKEY that works only in part may
+  send nothing or garbage, and the dead test goes on either way: it
+  never waits for the port.
+- A disk drive left plugged in ignores the text. A drive acts only on a
+  command sent with the port's COMMAND line low, and the dead test
+  leaves that line high.
+- It is for a real machine. On a MiSTer with the CPU turbo on, the
+  bytes come faster than POKEY can send them, and some are lost.
+- If you see nothing: check the COM port number, that the other program
+  is closed, and that the adapter's cable is the SIO2PC kind (the PC
+  receives on the Atari's DATA OUT, pin 5 of the SIO jack). If you see
+  garbage, check 9600, 8 data bits, no parity.
+
+(POKEY's serial port: the Altirra Hardware Reference Manual,
+<https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>,
+section 5.6: timers 3 and 4 joined on the 1.79 MHz clock run out every
+AUDF + 7 cycles, p 105; the send clock is timer 4, at half its rate, p
+115; a byte starts up to one bit's time after it is written, p 119; the
+drives and the COMMAND line, p 118.)
 
 ### A stuck joystick
 

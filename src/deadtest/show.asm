@@ -17,7 +17,8 @@ PMCOL	= 30			; the bit digits' first column (76543210)
 
 	icl 'framemac.asm'
 	.ifndef STANDALONE
-	icl 'probe.asm'		; (the standalone has no room for the speaker)
+	icl 'probe.asm'		; (the standalone has no room for the speaker
+	icl 'console.asm'	; or the serial console)
 	.endif
 	.if [.not .def STANDALONE] .and [.not .def ROMID]
 	.error "the show bank is the cartridge's (ROMID: the ROM phase) or the standalone's (STANDALONE)"
@@ -86,6 +87,12 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 ; First (the cartridge) the probes (probe.asm): with POKEY out (not there,
 ; or its timer not running) the tune, the words and the ROM phase's lines,
 ; all timed on POKEY, can't run: the speaker loop (spk_loop) instead.
+; Then (the cartridge) the round's first lines on the serial console
+; (sh_rnd, console.asm's CONRAM): the title, the RAM line and the verdict,
+; with the screen off, 0.05 to 0.07 s. Every round sends them: a fault with
+; RAM comes back to sh_rnd for its next round (sd_f, rn_e), a fault with
+; none comes back to show (RIDEND). The speaker loop never does: it has no
+; POKEY to send with.
 show
 	.ifndef STANDALONE
 	P_POKEY0 spk_loop
@@ -105,10 +112,26 @@ sh_tune				; (deadtest.py --static: the probes end here)
 	sta COLPM0
 	lda #1			; players in front: the digit keeps PF1's
 	sta PRIOR		; brightness over the box
+	.ifdef STANDALONE
 	lda #$22
 	sta DMACTL
 	ldy #$40		; the tune from the start
 	jmp skind
+	.else
+	ldy #$40		; the tune from the start
+; sh_rnd: a round's start (Y: the tune from the start, bit 7 as it is): the
+; console's lines, then the tune. A pass turns the screen on here (it reads
+; no key: tick); a fault's first frame stays dark, and tick turns the
+; screen on after it, or leaves it off while OPTION or up is held (so no
+; round's start flashes the screen in OPTION's flash mode).
+sh_rnd	CONRAM
+	cpx #ca_vpe-ca		; (the pass's verdict went out)
+	bne sh_rf
+	lda #$22
+	sta DMACTL
+sh_rf	jmp skind
+sh_rx				; (deadtest.py --static: sh_rnd ends here)
+	.endif
 
 ; tick: after each frame.
 tick	ISFAULT tk_f
@@ -433,7 +456,11 @@ sd_f	tya
 	and #$80
 	ora #$40
 	tay
+	.ifdef STANDALONE
 	jmp skind
+	.else
+	jmp sh_rnd		; (the next round: the console's lines again)
+	.endif
 
 	.ifdef SPEECH
 ; The spoken results (8 Mbit): a phrase is a run of nodes (build.py's
@@ -655,11 +682,11 @@ rn_n	lda PACTL		; the START-released bit to PACTL bit 1 again
 	ora #2
 	sta PACTL
 rn_c
-rn_e	tya			; done: the code again
+rn_e	tya			; done: the code again (the next round: sh_rnd)
 	and #$80
 	ora #$40
 	tay
-	jmp skind
+	jmp sh_rnd
 
 ; rid_go: with no RAM anywhere, in the fault round's pause, the ROM phase
 ; (romid/common.asm): the regions and the chips, a turn at a time, each in

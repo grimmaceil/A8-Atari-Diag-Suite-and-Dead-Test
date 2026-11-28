@@ -135,6 +135,7 @@ sb_n	ldx #DEADBK+1		; none: straight to the results
 	.endif
 	.if DTBANK=DEADBK+1
 	icl 'show.asm'
+	icl 'conram.asm'	; (the serial console's RAM lines: console.asm)
 	icl '../../build/dtextshow.asm'	; (text.txt without NEEDRAM, with SPK: build.py)
 	icl 'romcrc8.asm'	; (v0.15's chip phase's table: no longer read)
 	.ifdef SPEECH

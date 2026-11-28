@@ -160,6 +160,34 @@ GTIA's speaker (CONSOL bit 3, $D01F) is in the sound log: each write that
 changes CONSOL is an event (--events), and the speaker: line at the end
 gives the beeps it made (changes of bit 3 no more than 10 ms apart are one
 beep; its pitch from their count over its length).
+POKEY's serial output (SEROUT, $D20D) is a stream: every byte written
+there is kept, and at the end each line of it (ended CR LF) is printed as
+"serial: <text>", in the order sent, a byte that isn't printable ASCII (or
+is a backslash) as \\xNN; bytes after the last CR LF: "serial (cut):
+<text>". Before them, "serial port:" gives the rate the first byte went
+out at, the byte and line counts and each line's time; nothing is printed
+when nothing was sent. Three flags follow the lines, each once, with its
+first case:
+  serial: OVERRUN      two SEROUT writes under 1,860 POKEY cycles apart
+                       (a byte at 9600 baud: 10 bits of 186), or AUDCTL,
+                       AUDF3, AUDF4 or SKCTL changed under 1,860 cycles
+                       after one (the byte still going out)
+  serial: BADCLOCK     a byte written with the port not set to send at
+                       9600 baud within 2%: SKCTL bits 6-4 = 010 (the
+                       send clock is timer 4; the OS's SIO send value,
+                       $23) and bits 0-1 not both 0, AUDCTL bits 3 and 5
+                       (timers 3 and 4 joined, timer 3 on the 1.79 MHz
+                       clock), the rate the clock / (2 x (AUDF4:AUDF3 +
+                       7)): the Altirra Hardware Reference Manual's
+                       serial port chapter
+  serial: COMMAND LOW  a byte written with the SIO COMMAND line low (the
+                       PIA's CB2: PBCTL bits 5-3 = 110): a drive would
+                       take the bytes for a command frame
+No receiver is modelled, and --nopokey sends nothing. A byte written in
+init mode (SKCTL bits 0 and 1 both 0) is never sent: init mode resets the
+serial output's state, and leaving it drops a byte still waiting (so the
+0 the dead test's start writes to every POKEY register isn't in the
+stream).
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over or at the end, the dead: line
 gives its results as the PIA and the stack pointer hold them, and every
@@ -213,6 +241,8 @@ import sys
 from py65.devices.mpu6502 import MPU
 
 LINES_PER_MS = 15.7
+SER_BYTE = 1860                 # a byte at 9600 baud, POKEY cycles: 10 bits of 186
+SER_BAUD = 9600                 # the console's rate (BADCLOCK: 2% off it)
 
 # The 400/800's ROM board (--sockets): each chip's image home and address
 # mask, and the (pin 21, pin 18) = (A12, A11) values (a >> 11 & 3) its mask
@@ -320,6 +350,9 @@ class Atari:
         self.irqen_cyc = 0       # IRQEN write (the timers' counts: _ran)
         self.mute34 = []         # (line, AUDC, value): voice 3 or 4 turned on while
                                  # SKCTL bit 4 (async receive) holds it silent
+        self.ser = []            # the serial stream: (POKEY cycle, line, byte) per SEROUT write
+        self.ser_flags = {}      # OVERRUN, BADCLOCK, COMMAND LOW: the first case's text
+        self.ser_port = None     # the first byte's rate and registers (serial port:)
         self.handed = False      # the dead test has handed over to the suite
         self.romtraps = None     # --romtrap: [the count]
         self.ownfont = None      # --font: the suite's own font (1K), to check the screens by
@@ -446,6 +479,63 @@ class Atari:
         if ctl & 8:
             n = n << 8 | self.regs.get(0xD204, 0)
         return (n + 1) * (114 if ctl & 1 else 28)
+
+    def ser_baud(self):
+        """The rate a byte written to SEROUT now goes out at, or None when
+        the port isn't set to send from timer 4 with timers 3 and 4 joined
+        on the 1.79 MHz clock (the docstring's BADCLOCK)."""
+        ctl = self.regs.get(0xD208, 0)
+        if self.skctl & 0x70 != 0x20 or not self.skctl & 3 or ctl & 0x28 != 0x28:
+            return None
+        n = self.regs.get(0xD206, 0) << 8 | self.regs.get(0xD204, 0)
+        return (1773447 if self.pal else 1789790) / (2 * (n + 7))
+
+    def _serout(self, v):
+        """A byte written to SEROUT: into the stream, with the docstring's
+        flags. (Not one written in init mode: the docstring.)"""
+        if not self.skctl & 3:
+            return
+        cyc = self.mpu.processorCycles // self.turbo
+        at = f'at {self.line / LINES_PER_MS / 1000:.2f} s'
+        if self.ser and cyc - self.ser[-1][0] < SER_BYTE:
+            self.ser_flags.setdefault('OVERRUN', (
+                f'two bytes {cyc - self.ser[-1][0]} cycles apart {at}'))
+        baud = self.ser_baud()
+        rate = 'no send clock' if baud is None else f'{baud:.0f} baud'
+        regs = (f'AUDCTL ${self.regs.get(0xD208, 0):02X} AUDF3 ${self.regs.get(0xD204, 0):02X} '
+                f'AUDF4 ${self.regs.get(0xD206, 0):02X} SKCTL ${self.skctl:02X}')
+        if baud is None or abs(baud - SER_BAUD) > SER_BAUD * 0.02:
+            self.ser_flags.setdefault('BADCLOCK', f'{rate} ({regs}) {at}')
+        if self.regs.get(0xD303, 0x3C) & 0x38 == 0x30:
+            self.ser_flags.setdefault('COMMAND LOW', (
+                f'PBCTL ${self.regs.get(0xD303, 0x3C):02X} {at}'))
+        if self.ser_port is None:
+            self.ser_port = f'{rate}, 8N1 ({regs})'
+        self.ser.append((cyc, self.line, v))
+
+    def serial_lines(self):
+        """The serial stream as the lines to print (the docstring): the
+        serial port: line, a serial: line per CR LF-ended line sent, the
+        cut-off rest, the flags. Nothing sent: no lines."""
+        if not self.ser:
+            return []
+
+        def text(b):
+            return ''.join(chr(c) if 0x20 <= c < 0x7F and c != 0x5C else f'\\x{c:02X}'
+                           for c in b)
+        data = bytes(v for _, _, v in self.ser)
+        parts = data.split(b'\r\n')
+        starts, i = [], 0
+        for part in parts[:-1]:
+            starts.append(self.ser[i][1])
+            i += len(part) + 2
+        out = [f'serial port: {self.ser_port}, {len(data)} bytes, {len(parts) - 1} lines at '
+               + (' '.join(f'{ln / LINES_PER_MS / 1000:.2f}' for ln in starts) or '-') + ' s']
+        out += [f'serial: {text(part)}' for part in parts[:-1]]
+        if parts[-1]:
+            out.append(f'serial (cut): {text(parts[-1])}')
+        out += [f'serial: {k}: {why}' for k, why in self.ser_flags.items()]
+        return out
 
     def peek(self, a):
         """What ANTIC sees: the cartridge ROM where it is mapped, else RAM."""
@@ -707,6 +797,15 @@ class Atari:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
                                                       or self.line >= self.aline):
                 a = a & ~self.amask | self.aset     # --piaa0/1: as the PIA decodes it
+            if a == 0xD20D:
+                self._serout(v)
+            elif a in (0xD204, 0xD206, 0xD208, 0xD20F) and self.ser:
+                cur = self.skctl if a == 0xD20F else self.regs.get(a, 0)
+                gap = self.mpu.processorCycles // self.turbo - self.ser[-1][0]
+                if v != cur and gap < SER_BYTE:
+                    self.ser_flags.setdefault('OVERRUN', (
+                        f'${a:04X} changed ${cur:02X} to ${v:02X} {gap} cycles after a byte '
+                        f'at {self.line / LINES_PER_MS / 1000:.2f} s'))
             if a == 0xD20E:
                 # IRQEN bit 2 set while timer 4 is still on a 1-tick period
                 # (its AUDF 0 when last loaded, no STIMER since its new AUDF
@@ -1438,7 +1537,7 @@ def main():
                     help='LO-HI (hex): no RAM there; reads float, writes are lost')
     ap.add_argument('--dmabus', action='store_true',
                     help='400/800: $A000-$BFFF with nothing there reads $00 while DMACTL is on')
-    ap.add_argument('--palette', default='//TRUENAS/Media/games/ATARI800/ntsc.act',
+    ap.add_argument('--palette', default='//nas/share/ATARI800/ntsc.act',
                     help='768-byte RGB palette for --shot (the MiSTer core palette)')
     ap.add_argument('--flaky', help='BANK:BIT:P  a bit that reads wrong with chance P per read')
     ap.add_argument('--leak', help='LO-HI:SECS  a refresh fault: a page there reads $00 once '
@@ -1862,6 +1961,8 @@ def main():
     if sp:                               # GTIA's speaker (CONSOL bit 3): its beeps
         print(f'speaker: {len(sp)} beeps from {sp[0][0] / 1000:.2f} s:',
               ', '.join(f'{t / 1000:.2f} s {f:.0f} Hz {n:.0f} ms' for t, n, f in sp[:None if a.v else 12]))
+    for ln in hw.serial_lines():         # POKEY's serial output (the docstring)
+        print(ln)
     if car is not None:
         print(dead[0] if dead else dead_line())
     if hw.romtraps is not None and hw.romtraps[0]:
