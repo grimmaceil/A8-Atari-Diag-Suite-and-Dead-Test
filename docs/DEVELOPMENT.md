@@ -303,7 +303,7 @@ the OS used to set, the suite sets itself:
   `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and
   `build/sfont.bin`, all 128). Bank 0 has it in ROM at `SFONT` ($BC00,
   1K-aligned; `defs.asm`), and after it at `SFONTX` the arrows and bar.
-  Banks 1 and 2 have no 1K free (499 and 435 bytes), and test 1 reads
+  Banks 1 and 2 have no 1K free (461 and 435 bytes), and test 1 reads
   other banks and BASIC with the screen on, so their font is a copy in
   RAM: `tomenu` (`stage2.asm`, bank 0's one way on to them) copies it,
   once, after the RAM test, to the 1K block next to the screen block
@@ -1041,22 +1041,25 @@ unknown OS was read again, and its line was named from the first read.
   and disks' bit-by-bit reader takes about 280; a CRC-8 riding the CRC32's
   pass and one more CRC-8 pass would be faster there (Task 5b, where it
   fits).
-- **Times** (the simulator, test 1's page to its result line, before
-  and after): the cartridge 20.4 -> 20.7 s on a 400/800, 21.1 -> 22.0 s
-  on an XL/XE with BASIC, 21.3 -> 22.5 s on an XEGS; `diag-8k-02-rom`
-  3.1 -> 5.2 s on a 400/800; on an XL/XE with BASIC 7.7 -> 14.4 s
-  (`diag-8k-02-rom`, its disk, the boot disk), 8.9 -> 15.6 s
+- **Times** (Task 5's: the simulator, test 1's page to its result line,
+  before and after): the cartridge 20.4 -> 20.7 s on a 400/800, 21.1 ->
+  22.0 s on an XL/XE with BASIC, 21.3 -> 22.5 s on an XEGS;
+  `diag-8k-02-rom` 3.1 -> 5.2 s on a 400/800; on an XL/XE with BASIC 7.7
+  -> 14.4 s (`diag-8k-02-rom`, its disk, the boot disk), 8.9 -> 15.6 s
   (`diag-16k-02-system`), 9.3 -> 15.8 s (`diag-32k-xl-xe`). The XL/XE's
-  reader reads $E000-$FFFF twice in each pass (the whole image, then its
-  $E000 half), so a second CRC32 there is 24K at about 280 cycles a byte.
-- **Room** (bytes free, before / after): `diag-8k-02-rom` 100 / 55,
-  `diag-16k-02-system` 2363 / 2302, `diag-32k-xl-xe` 13847 / 13786, the
-  boot disk's ROM piece 234 / 189 and its RESULTS piece 681 / 664 (the
-  line's `UNSTABLE`), the cartridge's bank 1 697 / 499 (after test 3's
-  move to bank 2, which made the room: 149 before it; see [The
+  reader then read $E000-$FFFF twice in each pass (the whole image, then
+  its $E000 half), so a second CRC32 there was 24K at about 280 cycles a
+  byte. Task 5b won most of it back: [The $E000 half only when
+  shown](#the-e000-half-only-when-shown-task-5b).
+- **Room** (Task 5's, bytes free, before / after): `diag-8k-02-rom` 100 /
+  55, `diag-16k-02-system` 2363 / 2302, `diag-32k-xl-xe` 13847 / 13786,
+  the boot disk's ROM piece 234 / 189 and its RESULTS piece 681 / 664
+  (the line's `UNSTABLE`), the cartridge's bank 1 697 / 476 (after test
+  3's move to bank 2, which made the room: 149 before it; see [The
   cartridge](#the-cartridge)); the double read is 45 bytes on the 8K ROM
   tape and the disk's ROM piece, 61 with the game, 67 on the cartridge,
-  where the skip takes 131 more.
+  where the skip takes 154 more (131 at first, and 23 for each key on its
+  own, fix round 1).
 - **The guard:** `build_disk` stops if test 1's shared symbols
   (`T1SHARED`: `OSCRC`, `OSID`, `BASID`, `ROMHAVE`, `ROM_REPL`, the
   `RH_` bits, `RN_UNST`) differ between the ROM piece and the RESULTS
@@ -1064,9 +1067,44 @@ unknown OS was read again, and its line was named from the first read.
 - **The checks** (`carttest.py`): `t1-unstable-os`, `t1-unstable-basic`,
   `rom-8k-unstable`, `rom-8k-settle` (the $D800 chip wrong on its first
   read only, then right: `UNSTABLE`, never its name), `rom-32k-unstable`
-  (the halves), `rom-16k-unstable`; `disktest.py`'s `t1-unstable` (the
-  RESULTS piece's page too) and `t1-stable` (a good XL/XE: PASS, green,
-  no note).
+  (the halves), `rom-16k-unstable`; `rom-8k-steady` and `t1-steady` (the
+  8K ROM tape and the cartridge: a chip steady but unlisted, `--rompoke
+  E123=00`: `UNKNOWN`, item 3, never `UNSTABLE`); `disktest.py`'s
+  `t1-unstable` (the RESULTS piece's page too) and `t1-stable` (a good
+  XL/XE: PASS, green, no note).
+
+### The $E000 half only when shown (Task 5b)
+
+Task 5's review: `osread` went over $E000-$FFFF twice in each of its
+reads on an XL/XE, once for the whole image and once more for the $E000
+half on its own, though `osids` shows the halves only when the whole image
+is unknown or unstable.
+
+- **Now `osids` reads that half** (`or_e0`), twice, only in that
+  branch: the first read kept at `CRC1+8`, as `t_rom` keeps `osread`'s,
+  so `crcid` compares the two as for any slot. The $C000 half costs
+  nothing: it is the whole image's CRC so far at $DFFF, in each of
+  `osread`'s reads.
+- **Bytes:** 15 on every image test 1 runs in (the cartridge too).
+- **Times** (the simulator, test 1's page to its result line, before /
+  after): on an XL/XE with BASIC, `diag-8k-02-rom` (tape and disk) 14.4
+  / 11.0 s, `diag-16k-02-system` 15.6 / 12.3 s, `diag-32k-xl-xe` 15.8 /
+  12.4 s, the boot disk 14.1 / 11.1 s (7.6 s with no BASIC, from 11.0),
+  the cartridge 22.0 / 21.6 s (an XEGS 22.5 / 22.0 s). A 400/800 has no
+  halves: unchanged.
+- **The checks:** `rom-8k-xl-quick` (`carttest.py`: an XL/XE with BASIC
+  on the 8K ROM tape, its result by 14 s: from 16.1 s before) and
+  `t1-quick` (`disktest.py`: `t1-stable`'s case, by 44 s: from 45.0 s
+  before) were RED before it. The halves' lines stay as they were:
+  `rom-32k-unstable` and the disk's `t1-unstable` (the $C000 half flaky:
+  the $E000 half named), and `rom-8k-xlsteady` (new: the image steady but
+  unknown, a byte of its international font changed: the $C000 half
+  `UNKNOWN`, the $E000 half named, item 3).
+- **Retimed:** `deadtest.py`'s `SELFXL` (87.0) and `GAMET` (87.5), test
+  1's result on the cartridge now 0.4 s sooner; and `carttest.py`'s
+  `32k-cartres` reaches the results page by presses, not `--auto`
+  (`--auto` left the page about a second after it showed, so its 2 s
+  looks caught it only by where test 1's end happened to fall).
 
 ### The skip (the cartridge's count)
 
@@ -1129,7 +1167,7 @@ chip, the XL/XE's eight), BASIC A-C, the XE Game System's built-in game
 the replacements: 3 for the 400/800 and the top 16 for the XL/XE. No
 prototypes (Mike: "skip prototypes").
 `tools/mkromid.py` makes every table from it, run by hand with the ROM
-dumps (`//TRUENAS/Media/games/ATARI800/_sysroms`, each file named by its
+dumps (`//nas/share/ATARI800/_sysroms`, each file named by its
 CRC32); its outputs are committed, so the build never needs the dumps:
 
 | Output | What |
@@ -1202,7 +1240,7 @@ of the 192 below `BWTOP`), the cartridge off meanwhile.
 |---|---|
 | the cartridge | read |
 | `diag-16k-02-system`, `diag-32k-xl-xe` | read (not with a cartridge in the slot: it covers the game) |
-| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (55 and 189 bytes free; it takes about 200, and the XL/XE replacements' names with it: `ROMGAME` needs them, for the name numbers) |
+| `diag-8k-02-rom` (tape and disk), the boot disk's ROM piece | not read: no room (40 and 174 bytes free; it takes about 200, and the XL/XE replacements' names with it: `ROMGAME` needs them, for the name numbers) |
 
 In those last two the zero-page results keep their old places (`OSID`,
 `ROMHAVE`): with `ROMGAME` the game's CRC32 follows BASIC's, so that
@@ -1469,7 +1507,7 @@ out among the five that run the simulator by their simulated time in all
 (`SUITES` in `allsuites.py`), each given its part as its own `--jobs`, so
 about one simulator per core runs in all: of 24, `deadtest.py` 8,
 `--all-roms` 9, `disktest.py` 5, `carttest.py` 2, `rommaptest.py` 1.
-`--jobs N` sets the number shared out. On the author's 24 cores all ten take about
+`--jobs N` sets the number shared out. On the author's all the cores all ten take about
 19 minutes; one by one the five simulator suites took about two and a
 half hours (`deadtest.py` 56 minutes, `disktest.py` 55, `carttest.py` 21,
 `--all-roms` 11 at 8 at once, `rommaptest.py` 8). A suite by itself, one

@@ -475,6 +475,7 @@ IMGEND
 BSS	= $0800			; in RAM, shared by the banks
 TSTART	= [>BSS]+1
 	.elseif .def DISK
+CODEEND				; (build.py's t1_room: the room left)
 	.ifdef SELFCRC		; the sum (and CRCFIX), as a tape's, on a page end
 TAILN	= 6
 	.else
@@ -496,6 +497,7 @@ NREC	= [IMGEND-LOAD]/128
 BSS	= $0800			; the results page, shared by the pieces
 TSTART	= [>BSS]+1
 	.else
+CODEEND				; (build.py's t1_room: the room left)
 	.ifndef CHAIN		; (the one-load image: no pages of its own, so the
 				; 32k+ image needs no more than 32K)
 ; Pad to a whole page; the last two bytes hold the image sum (mkcas.py),

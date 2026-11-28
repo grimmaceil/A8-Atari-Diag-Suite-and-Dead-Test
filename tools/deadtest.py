@@ -263,17 +263,18 @@ def _counter(n, t1, screens, events, out):
     return miss
 
 
-# self-xl: its lines' look (TEST 1 PASS from 87.00 s since 0.16's Task 5,
-# every ROM read twice: the OS and BASIC 0.9 s more; the 87.5 s look, and
-# not yet at SELFXL - 1. Before: the last reader ended at 85.98 s, its
-# look 86.0; 86.03 s and the 86.5 s look before 0.16's counted waits,
-# whose bigger stage A RAM code moved the CRC32 tables after it in ROM:
+# self-xl: its lines' look (TEST 1 PASS from 86.6 s since 0.16's Task 5b,
+# the XL/XE's $E000 half read only when shown: 0.4 s less; the 87.0 s look,
+# and not yet at SELFXL - 1. From 87.00 s since Task 5, every ROM read
+# twice: the OS and BASIC 0.9 s more. Before: the last reader ended at
+# 85.98 s, its look 86.0; 86.03 s and the 86.5 s look before 0.16's
+# counted waits, whose bigger stage A RAM code moved the CRC32 tables after it in ROM:
 # fewer page crossings, so stage A's ROM CRC is 3 frames faster on an
 # XL/XE, 1 on a 400/800; at 73.39 s before the pass's hold, show.asm's
 # spdone, 78.39 s with its 6 s), and the lowest S it allows while test
 # 1's readers are in page 1 ($0100-$018F; the build stops them at
 # $01C0): 8 bytes down from $FF
-SELFXL = 87.5
+SELFXL = 87.0
 S_LOW = 0xF7
 
 
@@ -292,10 +293,11 @@ def _stack_low(screens, events, out):
 
 # the game-* checks: an XEGS by its 32K chip, and their looks
 XEGS = ['--xegs', '--osrom', '@D50260D1']
-GAMET = 88                  # (TEST 1 PASS from 87.50 s, every ROM read twice since 0.16's
-                            # Task 5: the 88.0 s look, not yet at GAMET - 1; before, from
-                            # 86.30 s, the 86.5 s look; 74 before the pass's hold, 79 with
-                            # its 6 s)
+GAMET = 87.5                # (TEST 1 PASS from 87.1 s since 0.16's Task 5b, the $E000
+                            # half read only when shown: the 87.5 s look, not yet at
+                            # GAMET - 1; from 87.50 s since Task 5, every ROM read twice;
+                            # before, from 86.30 s, the 86.5 s look; 74 before the pass's
+                            # hold, 79 with its 6 s)
 
 
 # memtest-romtrap's and memtest-noE000's looks (measured below)

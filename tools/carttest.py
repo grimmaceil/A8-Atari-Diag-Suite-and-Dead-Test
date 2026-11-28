@@ -23,7 +23,7 @@ BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 sys.path.insert(0, str(TOOLS))
 import suitepool   # noqa: E402
-ROMS = Path('//TRUENAS/Media/games/ATARI800/_sysroms')
+ROMS = Path('//nas/share/ATARI800/_sysroms')
 
 
 def sysrom(crc):
@@ -56,6 +56,9 @@ T1SKH = 90                      # s: t1-skip-held's look
 T1SKF = 68                      # s: t1-skip-fire's
 T1SKS = 51                      # s: t1-skip-firestuck's START (its count about 43.6-63.6 s)
 T1SKT = 75                      # s: t1-skip-startstuck's fire (its count about 66.4-86.4 s)
+T1Q8 = 14                       # s: rom-8k-xl-quick's look (its result from 16.1 s before
+                                # 0.16's Task 5b)
+T1U8X = 20                      # s: the 8K ROM tape's XL/XE checks' look
 
 
 def _skipat(t, t1, screens, events, out):
@@ -138,11 +141,15 @@ CHECKS = {
                       [(31, 40, 'ram#test'), ('ev', 31, 40, 0xD01A, 0x0E, 'min', 9),
                        (40, 70, 'CARTRIDGE IN: $A000-$BFFF NOT TESTED')]),
     # the 32k+ tape's results page (8 on its menu): line 0 CART IN WAY, the
-    # string from tape 1's library (from 20 s: at 31 s when the summary takes
-    # the responder's START, at 48 s when it goes on by itself after 3 codes)
-    '32k-cartres': ('diag-32k-xl-xe.cas', ['--xl', '--basic', '@BASIC', '--slot', '--auto',
-                                           '--walk', '8'],
-                    [(20, 60, '0 RAM, BANKS      CART IN WAY')]),
+    # string from tape 1's library. By presses, not --auto: --auto leaves the
+    # page about a second after it shows, so a 2 s look caught it or not by
+    # where test 1's end fell (0.16's Task 5b, test 1 sooner: not). START at
+    # the RAM summary (up by 19 s) starts test 1; START at 44 leaves its
+    # result (it waits: ANY OTHER KEY=MENU); 8 at 48: the page, up from 49 s
+    '32k-cartres': ('diag-32k-xl-xe.cas', ['--xl', '--basic', '@BASIC', '--slot',
+                                           '--con', 'START:22,START:44', '--kb', '35:48:0.3'],
+                    [(44, 48, ' 0 RAM              CART IN WAY'),
+                     (48, 56, '0 RAM, BANKS      CART IN WAY')]),
     # test 1 names a replacement OS (inverse) and still shows its OS line;
     # on the 32k+ tape (the full list: the 8K ROM tape leaves out the
     # XL/XE replacements, NOXLREPL); a 400/800 Rev B PAL is on the 8K tape.
@@ -440,6 +447,28 @@ CHECKS = {
                   [(T1U, 'OS $E000   unknown           $FB292F73'),
                    (T1U, '!OS $E000   unstable'), (T1U, 'OS $D800   REV A/B, ANY      $6A5D766E'),
                    (T1U, 'TEST 1 fail, ITEMS 3')]),
+
+    # test 1 on the tapes and disks (0.16's Task 5b): the XL/XE's $E000
+    # half is read (twice) only when its whole image is unknown or
+    # unstable. Same lines, same items, sooner. rom-8k-xl-quick: an XL/XE
+    # with BASIC on the 8K ROM tape, its result by T1Q8 s.
+    'rom-8k-xl-quick': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC'],
+                        [(T1Q8, 'TEST 1 PASS')]),
+    # the verdicts as before (with rom-8k-unstable, rom-8k-settle and
+    # rom-8k-steady): BASIC flaky on an XL/XE (t1-unstable-basic's case on
+    # the 8K ROM tape); an XL/XE image steady but unknown (a byte of its international
+    # font, which nothing else reads, changed): the halves, read twice in
+    # osids's branch, the $C000 half UNKNOWN and the $E000 half named
+    # (never UNSTABLE), item 3
+    'rom-8k-unstable-basic': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC',
+                                                     '--basicflaky', 'A000-C000:1'],
+                              [(T1U8X, 'OS XL/XE   REV 2             $1F9CD270'),
+                               (T1U8X, 'BASIC      unstable'), (T1U8X, '!BASIC      unknown'),
+                               (T1U8X, 'TEST 1 fail, ITEMS 2')]),
+    'rom-8k-xlsteady': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC', '--rompoke', 'CC11=00'],
+                        [(T1U8X, 'OS XL/XE   unknown'), (T1U8X, 'OS $C000   unknown'),
+                         (T1U8X, 'OS $E000   REV 2             $397BAA67'),
+                         (T1U8X, '!unstable'), (T1U8X, 'TEST 1 fail, ITEMS 3')]),
 }
 
 

@@ -384,8 +384,11 @@ or_xl	jsr crcnew		; XL/XE: the whole 16K image
 	ldx #32
 	jsr crcpg
 	ldy #0
-	jsr crcput
-	jsr crcnew		; the $E000 half on its own
+	jmp crcput
+; or_e0: the XL/XE's $E000 half on its own, into OSCRC+8: osids reads it
+; (twice) only when the whole image is unknown or unstable, as it shows
+; the halves only then.
+or_e0	jsr crcnew
 	lda #$E0
 	ldx #32
 	jsr crcpg
@@ -455,6 +458,13 @@ oi_xl	ldx #0
 				; 1200XL's chips), each named or UNSTABLE
 	ora ROMHAVE
 	sta ROMHAVE
+	jsr or_e0		; the $E000 half, read twice here only (the
+	ldx #3			; $C000 half is the whole's CRC so far, in
+oi_sv	lda OSCRC+8,x		; each of osread's two reads): the first
+	sta CRC1+8,x		; read kept, as t_rom keeps osread's
+	dex
+	bpl oi_sv
+	jsr or_e0
 	ldx #4
 	lda #<tab_c0h
 	ldy #>tab_c0h

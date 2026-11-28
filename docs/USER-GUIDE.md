@@ -858,13 +858,13 @@ checksum out a bit at a time:
 | Program, machine | Test 1 before (a known chip read once) | Test 1 now |
 |---|---|---|
 | the cartridge, a 400/800 | 20.4 s | 20.7 s |
-| the cartridge, an XL/XE with BASIC | 21.1 s | 22.0 s |
-| the cartridge, an XEGS (its game too) | 21.3 s | 22.5 s |
+| the cartridge, an XL/XE with BASIC | 21.1 s | 21.6 s |
+| the cartridge, an XEGS (its game too) | 21.3 s | 22.0 s |
 | `diag-8k-02-rom` (tape or disk), a 400/800 | 3.1 s | 5.2 s |
-| `diag-8k-02-rom`, an XL/XE with BASIC | 7.7 s | 14.4 s |
-| `diag-16k-02-system`, an XL/XE with BASIC | 8.9 s | 15.6 s |
-| `diag-32k-xl-xe`, an XL/XE with BASIC | 9.3 s | 15.8 s |
-| the boot disk, an XL/XE with BASIC | 7.7 s | 14.4 s |
+| `diag-8k-02-rom`, an XL/XE with BASIC | 7.7 s | 11.0 s |
+| `diag-16k-02-system`, an XL/XE with BASIC | 8.9 s | 12.3 s |
+| `diag-32k-xl-xe`, an XL/XE with BASIC | 9.3 s | 12.4 s |
+| the boot disk, an XL/XE with BASIC | 7.7 s | 11.1 s |
 
 (Measured in the simulator, from test 1's page to its result line; a
 tape's or disk's own load is not in them.)

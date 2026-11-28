@@ -35,7 +35,7 @@ CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
 DISKS = ROOT / 'disks'          # the release disks (.atr, in git): the boot disk, the 16k memtest's, BASCRC's
 DISKSET = ROOT / 'disk-set'     # the disk set (.atr, in git): the 8k tapes as disks
 CARTS = ROOT / 'carts'          # the release cartridges (.bin, .car, .rom; in git)
-SHARE = Path('//TRUENAS/Media/games/ATARI800/_diag')   # the tapes, in the MiSTer Atari800 core's folder
+SHARE = Path('//nas/share/ATARI800/_diag')   # the tapes, in the MiSTer Atari800 core's folder
 # The version: in every release file's name (diag-...-v0.8.cas) and at the
 # right of every screen's title bar, so a file and what it shows can be
 # matched. One digit before the point, one or two after, and a patch level
@@ -1029,21 +1029,47 @@ def t1_same(rom, res):
                  + ', '.join(bad))
 
 
+# Each image test 1 runs in (build/'s name: what twice_report calls it) and
+# the last IMGEND it may have, where it has one (the bytes past its code up
+# to there, less its tail, the sum and CRCFIX, are its room: t1_room). A
+# tape's screen block must fit above it (display.asm: SCR1, 4 pages, under
+# 8K, 16K, 32K), so its image ends by $1AFF on the 8K tape, $3AFF on the
+# 16k system tape and $7BFF on the 32k+ tape; a boot disk's piece by $1BFF
+# (system/main.asm's .error). The 32k+ tape's system tests (.sys) are the
+# end of tape 1's image (build_one32): their end is its code's. The
+# cartridge's bank has mkcar.py's CODEMAX.
+T1IMGS = {'cart8m-sysa': ('the cartridge', None),
+          'diag-8k-02-rom': ('diag-8k-02-rom (and its disk)', 0x1B00),
+          'diag-16k-02-system': ('diag-16k-02-system', 0x3B00),
+          'diag-32k-xl-xe.sys': ('diag-32k-xl-xe', 0x7C00),
+          'disk-rom': ("the boot disk's ROM piece", 0x1C00)}
+T1TAIL = {'diag-32k-xl-xe.sys': 'diag-32k-xl-xe'}   # (whose tail it is)
+
+
+def t1_room(n):
+    """The bytes free in test 1's image n (T1IMGS)."""
+    import mkcar
+    top = T1IMGS[n][1]
+    if top is None:
+        return mkcar.CODEMAX - (BUILD / f'{n}.bin').stat().st_size
+    tail = labels(BUILD / f'{T1TAIL.get(n, n)}.lab')
+    return top - (tail['IMGEND'] - tail['CKSUM']) - labels(BUILD / f'{n}.lab')['CODEEND']
+
+
 def twice_report():
-    """Which way each image's test 1 reads every ROM twice, printed: its
-    CRC32 twice (t_rom.asm's C32TWICE) or, where it fits, a CRC-8 riding
-    the CRC32's pass and one more (C8RIDE, Task 5b)."""
-    imgs = {'cart8m-sysa': 'the cartridge', 'diag-8k-02-rom': 'diag-8k-02-rom (and its disk)',
-            'diag-16k-02-system': 'diag-16k-02-system', 'diag-32k-xl-xe.sys': 'diag-32k-xl-xe',
-            'disk-rom': "the boot disk's ROM piece"}
+    """Which way each image's test 1 reads every ROM twice, printed, with
+    its bytes free (t1_room): its CRC32 twice (t_rom.asm's C32TWICE) or,
+    where it fits, a CRC-8 riding the CRC32's pass and one more pass of the
+    CRC-8 alone (C8RIDE, Task 5b: the images build.py gives it; CRC8 is
+    its label)."""
     way = {}
-    for n, w in imgs.items():
+    for n, (w, _) in T1IMGS.items():
         lab = labels(BUILD / f'{n}.lab')
-        k = 'a CRC-8 riding the CRC32 (C8RIDE)' if 'C8RIDE' in lab else (
+        k = 'a CRC-8 riding the CRC32 (C8RIDE)' if 'CRC8' in lab else (
             'the CRC32 twice' if 'C32TWICE' in lab else 'ONCE (no C32TWICE: check t_rom.asm)')
-        way.setdefault(k, []).append(w)
-    print("test 1 reads every ROM twice: " + '; '.join(f'{k}: {", ".join(v)}'
-                                                     for k, v in way.items()))
+        way.setdefault(k, []).append(f'{w} {t1_room(n)} free')
+    print("test 1 reads every ROM twice (bytes free): " + '; '.join(f'{k}: {", ".join(v)}'
+                                                                  for k, v in way.items()))
 
 
 def make_disk(out, bins):

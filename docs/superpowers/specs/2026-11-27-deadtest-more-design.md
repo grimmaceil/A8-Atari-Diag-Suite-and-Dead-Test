@@ -1345,12 +1345,12 @@ not contradicted that reading.
   (`diag-32k-xl-xe`). The table above guessed 1.6 to 2.6 s more for a
   second CRC32 on the tapes; an XL/XE with BASIC takes 6.7 s more (the
   XL/XE reader reads $E000-$FFFF twice in each pass, for its halves):
-  Task 5b's CRC-8 rider is the way to win it back.
+  Task 5b wins it back (below).
 - **Room** (bytes free, before Task 5 / after): `diag-8k-02-rom` 100 /
   55, `diag-16k-02-system` 2363 / 2302, `diag-32k-xl-xe` 13847 / 13786,
   the boot disk's ROM piece 234 / 189 and its RESULTS piece 681 / 664,
-  the cartridge's bank 1 149 / 697 after the move / 499, bank 2 772 /
-  435.
+  the cartridge's bank 1 149 / 697 after the move / 476 (499 before fix
+  round 1's keys each on their own), bank 2 772 / 435.
 - **The checks** (`carttest.py`): `t1-unstable-os` (the $E000 chip
   flaky on a 400/800: `OS $E000 UNSTABLE`, the other two named, items 1
   and 4), `t1-unstable-basic` (`--basicflaky`, new in `sim.py`: `BASIC
@@ -1370,6 +1370,27 @@ not contradicted that reading.
   (the lines on test 1's page and on the RESULTS piece's page).
   `deadtest.py`'s `go-noE000` and `go-noD800` (a chip out, the socket
   read as noise) now expect `UNSTABLE`, as this design's table does.
+
+**As built (Phase 0, Task 5b).**
+
+- **The $E000 half only when shown** (Task 5's review): `osread` went
+  over $E000-$FFFF twice in each read on an XL/XE, for the whole image
+  and again for the $E000 half, though the halves show only when the
+  whole is unknown or unstable. `osids` now reads that half (`or_e0`)
+  twice in that branch only, the first read kept at `CRC1+8`; the $C000
+  half is the whole's CRC so far. 15 bytes on every image. Test 1 on an
+  XL/XE with BASIC, before / after (the simulator): `diag-8k-02-rom` 14.4
+  / 11.0 s, `diag-16k-02-system` 15.6 / 12.3 s, `diag-32k-xl-xe` 15.8 /
+  12.4 s, the boot disk 14.1 / 11.1 s, the cartridge 22.0 / 21.6 s.
+  Checks: `rom-8k-xl-quick`, `t1-quick` (RED before), `rom-8k-xlsteady`;
+  retimed: `deadtest.py`'s `SELFXL` and `GAMET`, and `carttest.py`'s
+  `32k-cartres` (by presses now: `--auto` left the results page about a
+  second after it showed, between two 2 s looks once test 1 ended
+  sooner).
+- **Room, printed:** `build.py`'s `twice_report` gives each test-1
+  image's free bytes with its way (`t1_room`: a tape to its screen
+  block's limit, a disk piece to $1BFF, the cartridge's bank to
+  `CODEMAX`).
 
 ## The round
 

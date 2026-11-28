@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ROMS = Path('//TRUENAS/Media/games/ATARI800/_sysroms')
+ROMS = Path('//nas/share/ATARI800/_sysroms')
 
 
 def sysrom(crc):
@@ -37,11 +37,15 @@ def sysrom(crc):
 
 BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 OSXL = sysrom('1F9CD270')       # XL/XE OS rev 2 (test 1 names it: the made-up ROMs fail)
+OS800 = sysrom('0E86D61D')      # 400/800 OS rev B NTSC
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 T1ST = 48                       # s: t1-stable's and t1-unstable's look (their result
                                 # from 45.0 s: test 1's page from 34.0 s, every ROM read
                                 # twice; t1-stable's was 40.0 s with one read)
+T1Q = 44                        # s: t1-quick's look (0.16's Task 5b)
+T1UO = 40                       # s: t1-unstable-os's look (its result from 35.5 s)
+T1UB = 52                       # s: t1-unstable-basic's (from 48.5 s)
 sys.path.insert(0, str(TOOLS))
 import suitepool   # noqa: E402
 
@@ -194,6 +198,27 @@ CHECKS = {
                      (T1ST + 8, T1ST + 18, '1 ROMS            fail 1'),
                      (T1ST + 8, T1ST + 18, 'OS XL/XE   unstable'),
                      (T1ST + 8, T1ST + 18, 'OS $C000   unstable')]),
+    # 0.16's Task 5b: the XL/XE's $E000 half read only when the whole
+    # image is unknown or unstable: t1-stable's case, its result by T1Q s
+    # (from 45.0 s before). The verdicts as before (the plan's step 2:
+    # carttest.py's t1-unstable-os and t1-unstable-basic on the boot disk):
+    # an 800 whose $E000 chip is flaky in its font (the OS's disk code in
+    # the rest of it must work), START at its RAM summary (up from 20 s):
+    # UNSTABLE, the other two named, items 1 and 4; an XL/XE's built-in
+    # BASIC flaky
+    't1-quick': (real_disk, ['--xl', '--osrom', OSXL, '--con', 'START:26'],
+                 [(T1Q, 'TEST 1 PASS')]),
+    't1-unstable-os': (real_disk, ['--osrom', OS800, '--romflaky', 'E000-E400:3',
+                                   '--con', 'START:22'],
+                       [(T1UO, 'OS $D800   REV A/B, ANY      $6A5D766E'),
+                        (T1UO, 'OS $E000   unstable'),
+                        (T1UO, 'OS $F000   REV B NTSC        $C1690A9B'),
+                        (T1UO, 'TEST 1 fail, ITEMS 1 4')]),
+    't1-unstable-basic': (real_disk, ['--xl', '--osrom', OSXL, '--basic', BASIC,
+                                      '--basicflaky', 'A000-C000:1', '--con', 'START:26'],
+                          [(T1UB, 'OS XL/XE   REV 2             $1F9CD270'),
+                           (T1UB, 'BASIC      unstable'), (T1UB, '!BASIC      unknown'),
+                           (T1UB, 'TEST 1 fail, ITEMS 2')]),
     # a joystick button stuck from power-on (a short): it holds nothing up,
     # the keys still go on from the ROM test's result to the menu
     'stuckfire': (real_disk, ['--xl', '--auto', '--joy', 'FIRE:0:9999'],
