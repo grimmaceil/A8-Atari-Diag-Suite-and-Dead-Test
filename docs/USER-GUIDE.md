@@ -316,6 +316,42 @@ the RAM good a new press then goes on, with it bad the round carries on
 as if the words had ended. A key held down stops each word as it starts,
 so you hear nothing of it.
 
+**With POKEY out: beeps on the speaker.** The tune, the words and the
+timing of the screens are all POKEY's, the sound chip's. So before them
+the cartridge's dead test checks that POKEY is there (its random-number
+register held still reads $FF eight times running) and that its timer
+runs (its flag up, then down in time, then up again). If either fails,
+the screen shows only the title and one line, `POKEY BAD: BEEPS ON THE
+SPEAKER`, and the same code (the doom, the long and short beeps, the low
+end beep; the charge on a pass) plays on the console speaker instead,
+round after round, the border flashing with each beep as before:
+
+- **On a 400 or 800** that is the small speaker inside the machine (the
+  one the keys click on: the Atari 400/800 Service Manual, section 4.2):
+  no TV sound is needed.
+- **On an XL/XE** it is mixed into the TV's sound (GTIA's pin 15; on an
+  800XL GTIA is U17, as the keyboard click comes: the 800XL Field
+  Service Manual, section 1, and Sams Computerfacts for the 130XE, whose
+  sound check follows pin 15 through C23 and R5).
+
+With bank 1, zero page and the stack good, START or fire goes on to the
+tests, once let go first; with any of them bad it stays and never goes
+on. With no RAM it doesn't go on to the lines of [With no RAM at
+all](#with-no-ram-at-all) either: they are timed on POKEY. SELECT or
+down plays the code from the start, OPTION or up turns the screen off
+while held. The beeps come out a little lower and longer than the tune's
+(the speaker's are timed by counting, and the machine's own memory
+refresh slows the count). The standalone dead test has no room for this:
+with POKEY out it shows its screen with no sound, and its border's
+flashes, timed on POKEY too, come wrong. (The speaker is CONSOL bit
+3, toggled with bits 0-2 written 0: the Altirra Hardware Reference
+Manual, <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>,
+p 436; RANDOM reads $FF while SKCTL is 0: p 103, but only from nine
+cycles after SKCTL is written: p 112. The 800XL manual:
+<https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>;
+the 130XE's Sams:
+<https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams>.)
+
 #### With no RAM at all
 
 With no good RAM page anywhere, the dead test has nowhere to keep a

@@ -16,6 +16,9 @@ C_NONE	= $04			; a bank with no RAM (not a fault above bank 1)
 PMCOL	= 30			; the bit digits' first column (76543210)
 
 	icl 'framemac.asm'
+	.ifndef STANDALONE
+	icl 'probe.asm'		; (the standalone has no room for the speaker)
+	.endif
 	.if [.not .def STANDALONE] .and [.not .def ROMID]
 	.error "the show bank is the cartridge's (ROMID: the ROM phase) or the standalone's (STANDALONE)"
 	.endif
@@ -80,7 +83,16 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 ; Y carries the state from frame to frame: bit 6 set (rdisp: a sound
 ; tick), bit 7 START released since the fault began, bits 1-5 the position
 ; in the tune, bit 0 the note (0) or the gap after it (1).
-show	lda #>FONTAT
+; First (the cartridge) the probes (probe.asm): with POKEY out (not there,
+; or its timer not running) the tune, the words and the ROM phase's lines,
+; all timed on POKEY, can't run: the speaker loop (spk_loop) instead.
+show
+	.ifndef STANDALONE
+	P_POKEY0 spk_loop
+	P_TIMER spk_loop
+sh_tune				; (deadtest.py --static: the probes end here)
+	.endif
+	lda #>FONTAT
 	sta CHBASE
 	lda #0
 	sta GRACTL		; players written directly, no DMA
@@ -323,6 +335,13 @@ sk_sh	ldx #T_BSHORT
 sk_en	ldx #T_END
 	jmp skret
 sk_pa
+	.ifndef STANDALONE
+	tax			; (A: the pause, 1-3)
+	tya			; the speaker (Y bit 6 clear): a pause, no more (the
+	and #$40		; words and the ROM phase are timed on POKEY)
+	beq sk_p2
+	txa
+	.endif
 	.ifdef SPEECH
 	cmp #1			; the first pause: the fault, spoken
 	bne sk_p0
@@ -340,7 +359,15 @@ sk_p0
 	jmp rid_go
 	.endif
 sk_p2	ldx #T_PAUSE
-skret	tya
+skret
+	.ifndef STANDALONE
+	tya			; the speaker (Y bit 6 clear): kind X there
+	and #$40
+	bne sk_tn
+	jmp spk_note
+sk_tn
+	.endif
+	tya
 	and #1
 	bne sk_gap
 	lda sk_frq,x		; the note: tone, the border's flash colour
@@ -360,8 +387,16 @@ sk_gap	TIMERX sk_gpl,sk_gph
 	jmp frame
 
 ; sdone: past the tune's end. A pass goes on to the suite (the standalone
-; stays, quiet); a fault plays its code again.
-sdone	ISFAULT sd_f
+; stays, quiet); a fault plays its code again. (The speaker's: spk_end.)
+sdone
+	.ifndef STANDALONE
+	tya			; the speaker (Y bit 6 clear)
+	and #$40
+	bne sd_tn
+	jmp spk_end
+sd_tn
+	.endif
+	ISFAULT sd_f
 	.ifdef STANDALONE
 	ldy #$7E		; (a position past the end: quiet frames)
 	lda #0
@@ -638,6 +673,293 @@ DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 .macro ROW9
 	OSROW $3C0,fr_o9
 .endm
+
+; The speaker (POKEY out: show's probes failed; the design's check 3).
+; In the tune's place, with nothing of POKEY's: the title row and one
+; ready-made line (text.txt's SPK), from a display list ANTIC runs by
+; itself (sp_dl); the code on GTIA's speaker, CONSOL bit 3, bits 0-2
+; written 0 (the Altirra Hardware Reference Manual, p 436). On a 400/800
+; that is the speaker inside the case; on an XL/XE it is in the TV's sound.
+; Every beep and gap is a counted loop in A and X (no POKEY timer, no
+; VCOUNT, no WSYNC). Which beep: the tune's own position logic (skind),
+; with Y bit 6 clear (the tune's is set): skret plays kind X here
+; (spk_note), a pause position is a pause and no more (sk_pa: the words
+; and the ROM phase's lines are timed on POKEY), and past the end (sdone)
+; is spk_end. Y as the tune's: bit 7 START or fire seen up since the loop
+; began (with the RAM passed only), bits 1-5 the position, bit 0 the
+; note (0) or the gap after it (1). A fresh press (START or fire with bit 7
+; set) goes on (handover), looked at once a period of a tone and once a
+; quarter unit of quiet. Between beeps (spk_k): bit 7; SELECT or down
+; the code from the start; OPTION or up the screen off. With the RAM
+; bad it never goes on: round after round.
+; The tones: AUDF n's pitch, POKEY's 63921 / 2(n + 1) Hz, a half period of
+; 28 x (n + 1) CPU cycles; the lengths: the tune's, in its units (256 scan
+; lines, 16.3 ms), a long beep's 256 periods at most (0.58 s, not 0.6). (On
+; a real machine memory refresh and ANTIC's fetches take about one cycle
+; in ten: the beeps come out that much lower and longer than the tune's.)
+SPK_U	= 256*114		; a unit, in CPU cycles
+SPK_IT	= 19			; a delay loop's turn (7 nops, sbc, bne), cycles
+SPK_KEY	= 17			; the keys' look in a period, cycles
+SPK_QK	= 251			; a quarter unit (7296 cycles): turns of 29 (12 nops)
+
+; NOCROSS n: the next n bytes inside one page, with NOPs before them if
+; not (a branch taken to another page costs a cycle more: a counted
+; loop's time).
+.macro NOCROSS
+	.if [*&$FF]+:1>$100
+	:[$100-[*&$FF]] nop
+	.endif
+.endm
+
+spk_loop lda #0
+	sta DMACTL
+	sta GRACTL		; (no trigger latch: TRIG0 read as it is)
+	sta GRAFP0
+	sta COLPF2
+	sta CONSOL		; (the speaker at rest, the console lines let go)
+	SETDL sp_dl
+	lda #>FONTAT
+	sta CHBASE
+	lda #2			; inverse characters shown (the title)
+	sta CHACTL
+	lda #C_LUM
+	sta COLPF1
+	ISFAULT sq_lf		; the border: red on a fault, green on a pass
+	lda #C_GREEN
+	bne sq_lc
+sq_lf	lda #C_RED
+sq_lc	sta COLBK
+	lda #$22
+	sta DMACTL
+	ldy #0			; the code from the start (bit 6 clear: the speaker)
+	jmp skind
+
+; spk_end: past the tune's end (sdone, Y bit 6 clear). A fault: its code
+; again (its three pauses are in it). A pass (the charge): three pauses
+; (positions 4-6, kind T_PAUSE), then the charge again.
+spk_end	ISFAULT sq_rd
+	tya
+	lsr
+	and #$1F
+	cmp #4+3
+	bcs sq_rd
+	ldx #T_PAUSE
+	jmp spk_note
+sq_rd	tya
+	and #$80
+	tay
+	jmp skind
+
+; SPKK kind, units, audf, tone: kind's beep, units long at AUDF audf's
+; pitch: X its periods (0: 256), then the tone's loop.
+.macro SPKK
+	cpx #:1
+	bne sk_n
+	.if [:2*SPK_U+28*[:3+1]]/[56*[:3+1]]>=256
+	ldx #0
+	.else
+	ldx #[:2*SPK_U+28*[:3+1]]/[56*[:3+1]]
+	.endif
+	jmp :4
+sk_n
+.endm
+
+; spk_note: kind X at Y's position (skret, Y bit 6 clear): its note (Y bit
+; 0 clear: the border flashes its colour, as the tune's) or the gap after
+; it (set). The kinds and lengths are the tune's (sk_lnl, sk_gpl, sk_frq).
+spk_note tya
+	and #1
+	bne sq_gp
+	cpx #T_PAUSE
+	bne sq_nt
+	ldx #4*61		; a pause: as long as the tune's, quiet
+	jmp spk_sil
+sq_nt	lda sk_col,x
+	sta COLBK
+	SPKK T_ALONG,37,F_LONG,sq_t72
+	SPKK T_BSHORT,12,F_SHORT,sq_t35
+	SPKK T_END,37,F_END,sq_t144
+	SPKK T_J1,7,F_J0,sq_t81
+	SPKK T_J1+1,7,F_J1,sq_t60
+	SPKK T_J1+2,7,F_J2,sq_t47
+	SPKK T_J1+3,20,F_J3,sq_t40
+	SPKK T_DM1,15,F_D1,sq_t121
+	SPKK T_DM1+1,15,F_D1,sq_t121
+	SPKK T_DM1+2,55,F_D2,sq_t172
+	SPKK T_RLONG,37,F_RLONG,sq_t96
+	SPKK T_RSHORT,12,F_RSHORT,sq_t47
+	jmp spk_nd		; (no other kind comes)
+sq_gp	lda sp_gq,x		; the gap: its quarter units (0: none)
+	bne sq_g
+	jmp spk_k
+sq_g	tax
+	jmp spk_sil
+sp_gq	dta 4*12,4*12,4*12,4*2,4*2,4*2,4*12,4*12,4*6,4*6,4*25,0,4*12,4*12
+	.if *-sp_gq<>T_RSHORT+1
+	.error "sp_gq: one gap for each kind, as sk_gpl's"
+	.endif
+
+; spk_sil: X quarter units (64 scan lines' time, 4.1 ms) of quiet, a
+; counted loop in A; a fresh press goes on, looked at once a quarter.
+; Then spk_k. Uses A and X. (In one page: SPK_SILN bytes.)
+SPK_SILN = 40
+spk_sil	NOCROSS SPK_SILN
+sq_s0	sec			; (sbc #1 from 1 up never borrows: C stays set)
+sq_q	lda #SPK_QK
+sq_1	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	sbc #1
+	bne sq_1
+	tya
+	bpl sq_qn
+	lda CONSOL		; START (bit 0) or fire: 0 when down
+	and TRIG0
+	lsr
+	bcs sq_qn
+	jmp handover
+sq_qn	dex
+	bne sq_q
+	jmp spk_k
+	.if *-sq_s0<>SPK_SILN
+	.error "spk_sil: SPK_SILN is its size"
+	.endif
+
+; SPKTONE audf: the speaker's tone at AUDF audf's pitch, X periods (0:
+; 256): CONSOL bit 3 high, then low, each half a counted loop in A
+; (SPK_IT cycles a turn). After each period a fresh press goes on (the
+; keys' look takes SPK_KEY cycles of the low half). Then spk_nd. Uses A
+; and X. (In one page: SPK_TN bytes.)
+SPK_TN	= 56
+.macro SPKTONE
+	.if [28*[:1+1]-7]/SPK_IT>255 .or [28*[:1+1]-12-SPK_KEY]/SPK_IT<1
+	.error "SPKTONE: the pitch is out of the delay loop's range"
+	.endif
+	NOCROSS SPK_TN
+st_0	sec			; (sbc #1 from 1 up never borrows: C stays set)
+st_p	lda #8
+	sta CONSOL
+	lda #[28*[:1+1]-7]/SPK_IT
+st_1	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	sbc #1
+	bne st_1
+	sta CONSOL		; (A 0: low)
+	lda #[28*[:1+1]-12-SPK_KEY]/SPK_IT
+st_2	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	sbc #1
+	bne st_2
+	tya			; a fresh press: on
+	bpl st_n
+	lda CONSOL
+	and TRIG0
+	lsr
+	bcs st_n
+	jmp handover
+st_n	dex
+	bne st_p
+	jmp spk_nd
+	.if *-st_0<>SPK_TN
+	.error "SPKTONE: SPK_TN is its size"
+	.endif
+.endm
+sq_t72	SPKTONE F_LONG
+sq_t35	SPKTONE F_SHORT
+sq_t144	SPKTONE F_END
+sq_t81	SPKTONE F_J0
+sq_t60	SPKTONE F_J1
+sq_t47	SPKTONE F_J2
+sq_t40	SPKTONE F_J3
+sq_t121	SPKTONE F_D1
+sq_t172	SPKTONE F_D2
+sq_t96	SPKTONE F_RLONG
+	.if F_J2<>F_RSHORT
+	.error "sq_t47: F_RSHORT is F_J2's pitch"
+	.endif
+
+; spk_nd: a note over: the border back (red on a fault, green on a
+; pass), as the tune's; then spk_k.
+spk_nd	ISFAULT sq_nf
+	lda #C_GREEN
+	bne sq_nc
+sq_nf	lda #C_RED
+sq_nc	sta COLBK
+
+; spk_k: between beeps. START or fire down: with Y bit 7 set, on; none
+; down, with the RAM passed, bit 7 (a press from then on is a fresh one).
+; SELECT or down: the code again from the start; OPTION or up: the screen
+; off while held. Then the next position.
+spk_k	lda CONSOL
+	and TRIG0
+	lsr
+	bcs sq_up
+	tya
+	bpl sq_sl
+	jmp handover
+sq_up	RAMOK sq_rl
+	jmp sq_sl
+sq_rl	tya
+	ora #$80
+	tay
+sq_sl	lda PACTL		; the sticks (port A): up = OPTION, down = SELECT
+	ora #4
+	sta PACTL
+	ldx PORTA
+	lda PACTL
+	and #$FB
+	sta PACTL
+	txa
+	and #1
+	beq sq_off
+	lda CONSOL
+	and #4
+	beq sq_off
+	lda #$22
+	bne sq_dm
+sq_off	lda #0
+sq_dm	sta DMACTL
+	txa
+	and #2
+	beq sq_st
+	lda CONSOL
+	and #2
+	beq sq_st
+	iny
+	jmp skind
+sq_st	tya			; SELECT or down: from the start
+	and #$80
+	tay
+	jmp skind
+
+; sp_dl: the speaker's screen: the title row, a blank row, the line.
+; (ANTIC's display-list counter counts within 1K: kept inside one.)
+	.if [*&$3FF]>$3FF-11
+	.align $400
+	.endif
+sp_dl	dta $70,$70,$70,$42,a(scr),$70,$42,a(DT_SPK_L),$41,a(sp_dl)
+	.if [sp_dl^[*-1]]&$FC00
+	.error "sp_dl crosses a 1K boundary"
+	.endif
 
 	.endif
 	icl 'frame.asm'

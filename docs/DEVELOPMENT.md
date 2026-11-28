@@ -335,7 +335,7 @@ the font (`font.txt`, `tools/mkfont.py`: characters 0-63, our own) at
 | Bank | What |
 |---|---|
 | 5 | start, stage B (`stageb.asm`): the RAM test with no RAM |
-| 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`) |
+| 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`); the probes (`probe.asm`) and, with POKEY out, the speaker |
 | 7, 8, 9 | stage A (`stagea.asm`, `ramcode.asm`, `chips.asm`), one per good page: $0400, $4000, $8000 |
 
 After them come the ROM phase and the words (`ROMID`, `SPEECH`: every
@@ -461,6 +461,41 @@ of them was seen up since the fault began (Y bit 7). SELECT/down and
 OPTION/up keep their jobs (the tune again; the screen off while held) and
 never go on. The keys row (`frame.asm`) shows `DT_KEYS` (`ANY KEY=GO ON`)
 with `RAMOK`, else `DT_KEYS_NORAM`. The standalone has no hand-over.
+
+**POKEY out: the speaker** (the cartridge; the standalone has no room).
+`show` starts with the probes (`probe.asm`: macros, registers only, a
+counted limit, a fail label; none touches S, DDRA, DDRB or PACTL/PBCTL
+bits 0, 1 and 4): `P_POKEY0` (SKCTL 0, then RANDOM must read $FF 8 reads
+running, the first 27 cycles after the write: the AHRM, p 103 and p 112:
+in init mode 1s fill RANDOM from the left a bit a cycle, so $FF only
+from 9 cycles on; v0.16's first build read it after 6, and on Mike's real
+800 and 800XL, good POKEYs both, took the speaker; SKCTL back to 3) and `P_TIMER` (voices 3+4
+joined at 64 kHz, a count of 64 ticks, IRQEN bit 2, STIMER: IRQST bit 2
+must read 1 16 times, 0 inside 256 tries, 0 8 more times, and 1 8 times
+once IRQEN is cleared; IRQEN and AUDCTL back to 0). A steady bus fails
+one or the other ($D2 the first, $FF the second); a varying one passes
+both about 1 time in 2^96. Either fail goes to `spk_loop`: the title and
+`DT_SPK` (`POKEY BAD: BEEPS ON THE SPEAKER`, from `build/dtextshow.asm`:
+`text.txt`'s lines for the show bank only; the ROM phase's banks take
+`build/dtextrid.asm`, without it, and the standalone `mkdtext.py --std`'s)
+from a display list ANTIC runs alone (`sp_dl`), and the tune's code on
+GTIA's speaker, CONSOL bit 3 (bits 0-2 written 0: AHRM p 436). Which beep
+is the tune's own position logic, `skind`, run with Y bit 6 clear: its
+three ways out check that bit (`skret` plays kind X at `spk_note`, a
+pause position is only a pause, past the end is `spk_end`: the code
+again; a pass's charge with three pauses). The tones (`SPKTONE`, one per
+AUDF value: the tune's pitches, a half period of 28 x (AUDF + 1) cycles)
+and the quiet (`spk_sil`, quarter units) are counted loops in A and X,
+each kept inside one page (`NOCROSS`: a branch to another page costs a
+cycle); Y keeps the position. A fresh START or fire (Y bit 7, set between
+beeps when none is down and `RAMOK`) goes on, looked at once a period
+and once a quarter unit. No RAM: round after round, never the ROM phase
+(its lines are timed on POKEY until phase 1 gives them the plain show).
+`sim.py --nopokey` (with `--emptyread noise` and `--seed`) and the `spk-*`
+checks test it; `deadtest.py --static` checks the model (a good POKEY's
+RANDOM reads $FC 6 cycles after SKCTL 0 and $FF from 9 on, its timers
+don't count in init mode, `--nopokey` reads the empty bus and keeps
+nothing; `spk-goodpokey*`: a good POKEY never takes the speaker); `sim.py`'s `speaker:` line gives the beeps.
 
 **The words** (`tools/mkwords.py`, espeak-ng 1.52.0, the settings in
 `words/words.txt`; a `<name>.wav` there replaces a word) are 4-bit levels
@@ -1115,7 +1150,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -1302,7 +1337,13 @@ XL/XE's first two), the PIA's register selects (`rid-pia-a0`, `-a0h`,
 `ridx-pia-a0`, `rid-pia-a1`, `-a1h`: `--piaa0`, `--piaa1` with the pin
 at 0 and 1, A1 from 30 s on, `--piaaat`; `BAD: REGISTER SELECT`, spoken
 "pia bad"; with RAM `c-pia-a0`, row 12's `PIA BAD`, and `c-pia-a1`,
-`-a1h`: never a pass, its screen dark), and the machine test's rules
+`-a1h`: never a pass, its screen dark), POKEY out (`spk-nopokey-*`:
+`--nopokey`; the speaker's line, the speaker's changes counted by
+`toggles()`, its beeps by pitch by `beeps()`, a fresh START going on with
+RAM, `handed()`, never the ROM phase with none; the bus steady at $D2, at
+$FF on an XL/XE and with `--emptyread ff`, and varying over five
+`--seed`s; `-pass`: a seed whose noise passes stage A's POKEY check, so
+the charge plays on the speaker), and the machine test's rules
 (`mach-*`; `mach-tr-c0e0-settle1` and `-settle3` pin "a difference seen,
 not in all eight bits: an XL/XE" with a bit that reads wrong once and
 then right, on `build/scratch/tr-e0c0.rom`, which `deadtest.py` makes).
@@ -1325,12 +1366,21 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
 - `--static`: stage B's code, and everything the ROM phase can reach
   (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
-  may be but the machine test's own (`RMC0`'s write test at $C000). And
+  may be but the machine test's own (`RMC0`'s write test at $C000). The
+  show bank's probes and speaker loop (`show` to `sh_tune`, `spk_loop`
+  to `sp_gq`, `spk_sil` to `sp_dl`): no stack, no zero-page or indirect
+  use, no operand but the chips, the cartridge and ISFAULT's `LDA
+  $0813` (stage A's `R_ROMBAD`, read only with the RAM passed). And
   the simulator's `--vcountstuck` model: VCOUNT reads N on every line of
   two frames, NTSC and PAL, while each WSYNC still ends a line; and its
   `--piaa0`/`--piaa1`/`--piaaat` model: $D300-$D303 read back as the
   PIA decodes them with A0's or A1's pin at 0 or 1, from power-on or
-  later.
+  later; and its POKEY: a good one's RANDOM reads $FC 6 cycles after
+  SKCTL 0 (1s coming in a bit a cycle) and $FF from 9 on, and varies with
+  SKCTL 3, timer 4 doesn't count in init mode, `--pokeydead`'s reads $FF both ways, `--nopokey`
+  reads $D2 on a 400/800 and $FF on an XL/XE everywhere in $D200-$D2FF
+  and keeps nothing written there, varies with `--emptyread noise`, the
+  same for the same `--seed`.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
   banks a run from bank 5 (5-113), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
@@ -1360,6 +1410,12 @@ the first N reads there, then right),
 `--romalias LO-HI:LINE` (address line A<LINE> reads 0), `--swapchips`
 (the 400/800's $E000 and $F000 chips), `--romchip ADDR=FILE` (one
 400/800 chip from another image), `--gtiadead`, `--pokeydead`,
+`--nopokey` (no POKEY at all: $D200-$D2FF read the empty bus, $D2, $FF on
+an XL/XE, anything with `--emptyread noise`; nothing written there is
+kept or logged, no timer runs; a good POKEY's RANDOM reads $FF while
+SKCTL bits 0-1 are 0, from 9 cycles after they were cleared, the bits not
+yet filled reading 0 before that; its timers don't count meanwhile: the
+AHRM, p 103 and p 112), `--seed N` (the noise's seed, 9 if not given),
 `--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read $D3 and keep
 nothing), `--piaa0 LEVEL` and `--piaa1 LEVEL` (A0 or A1 not reaching the
 PIA: its RS1 or RS0 pin at LEVEL, 0 or 1, whatever the address is:
@@ -1372,7 +1428,8 @@ ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), 
 mid-frame (text and pictures) and fonts in the cartridge or RAM,
 approximates GTIA's collisions, and logs each bank switch (`cartridge:`;
 `cartridge A:` the banks switched in by a write, with the byte written:
-XBANK's A).
+XBANK's A), and gives GTIA's speaker's beeps (`speaker:`: CONSOL bit 3's
+changes, those under 10 ms apart one beep, its pitch from their count).
 
 **The dead test's hand-over** is a dead bank's tail run at $BFE0 (`hand-over
 at` in the output; the `dead:` line is taken there): the simulator does

@@ -10,9 +10,13 @@ rest of the cartridge.
                                       word banks, the show bank's rid_go
                                       and spk_n's way to the speech bank):
                                       no stack, zero page, indirect or RAM
-                                      use; sim.py's --vcountstuck model and
+                                      use; the show bank's probes and
+                                      speaker loop: no stack, zero page
+                                      or RAM; sim.py's --vcountstuck model,
                                       its --piaa0/--piaa1/--piaaat
-                                      one; and the hand-over: JMP $BFE0 (its
+                                      one and its POKEY (RANDOM with
+                                      SKCTL 0, --nopokey, --seed); and
+                                      the hand-over: JMP $BFE0 (its
                                       bank's tail), no OS ROM routine
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
                                       and its .car is type 75, the .bin
@@ -343,6 +347,59 @@ def _clock(t1, slack, screens, events, out):
     if abs(s - want) > want * slack + 3:
         return [f'{t} s: PASSES {n}, TIME {s} s, but {want:.0f} s since PASSES 0 at {t0} s']
     return []
+
+
+def toggles(t0, t1, n):
+    """('fn', ...): GTIA's speaker line (CONSOL bit 3, $D01F; the
+    simulator logs a write that changes CONSOL) changes n times or more
+    from t0 to t1 s: beeps on the speaker."""
+    return ('fn', t1, functools.partial(_toggles, t0, t1, n))
+
+
+def _toggles(t0, t1, n, screens, events, out):
+    bit, c = 0, 0
+    for ln, r, v in events:
+        if r == CONSOL and v & 8 != bit:
+            bit = v & 8
+            c += t0 * carttest.LINES_PER_S <= ln < t1 * carttest.LINES_PER_S
+    return [] if c >= n else [f'{t0}-{t1} s: the speaker (CONSOL bit 3) changed {c} times, '
+                              f'not {n} or more']
+
+
+def beeps(t0, t1, want):
+    """('fn', ...): the speaker's beeps that start from t0 to t1 s (sim.py's
+    speaker(): its pitch from its changes), counted by pitch: want is
+    {Hz: count}, each beep within 6% of one of them, exactly that many of
+    each, and none at any other pitch."""
+    return ('fn', t1, functools.partial(_beeps, t0, t1, dict(want)))
+
+
+def _beeps(t0, t1, want, screens, events, out):
+    import sim
+    got = [f for t, n, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    c = {hz: sum(1 for f in got if abs(f / hz - 1) <= 0.06) for hz in want}
+    other = [round(f) for f in got if all(abs(f / hz - 1) > 0.06 for hz in want)]
+    if c == want and not other:
+        return []
+    return [f'{t0}-{t1} s: the speaker beeped {c} (by Hz){f", and at {other} Hz" if other else ""}, '
+            f'not {want}']
+
+
+def handed(t0, t1):
+    """('fn', ...): the dead test hands over to the suite (sim.py's
+    hand-over line) from t0 to t1 s, and not before."""
+    return ('fn', t1, functools.partial(_handed, t0, t1))
+
+
+def _handed(t0, t1, screens, events, out):
+    m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
+    if m and t0 <= float(m.group(1)) <= t1:
+        return []
+    return [f'the hand-over {"at " + m.group(1) + " s" if m else "never"}, not {t0}-{t1} s']
+
+
+# the speaker's line (text.txt's SPK): POKEY out (show.asm's probes)
+SPKLINE = 'POKEY BAD: BEEPS ON THE SPEAKER'
 
 
 def nobit1(t0, t1):
@@ -716,6 +773,64 @@ CHECKS = {
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
                   [(10, 45, chipline('POKEY', 'BAD')), (41.4, 47, chipline('PIA', 'OK'))]),
+    # POKEY out (sim.py's --nopokey: $D200-$D2FF read the empty bus, $D2 on
+    # a 400/800, $FF on an XL/XE, anything with --emptyread noise; no sound,
+    # no timer): the show bank's probes at phase 0's start (probe.asm's
+    # P_POKEY0: RANDOM $FF 8 reads running with SKCTL 0; P_TIMER: timers 3
+    # and 4's IRQ bit up, down and up again) fail, and its speaker loop runs
+    # in the tune's place: the title row and SPKLINE, the code on GTIA's
+    # speaker (CONSOL bit 3) by counted loops. With the RAM good, a fresh
+    # START goes on (here stage A finds POKEY BAD: the ROM test's code);
+    # with none it stays, round after round, and never enters the ROM phase
+    # (its lines are timed on POKEY). --pokeydead (rid-pokey: RANDOM $FF,
+    # timers 3 and 4 alive) passes both probes: the tune and the words
+    'spk-nopokey-ram': ('diag-cart-8mbit.car', ['--nopokey', '--con', 'START:20'],
+                        [(15, SPKLINE), toggles(2, 15, 200), handed(20, 20.5),
+                         ('out', 'dead: ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38', 21)]),
+    'spk-nopokey-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--nopokey'],
+                          [(15, SPKLINE), toggles(2, 15, 200), toggles(45, 60, 200),
+                           never(r'OS \$', 60), ('out', '!hand-over', 60)]),
+    # a bus that reads $FF (an XL/XE's pull-ups; --emptyread ff on a
+    # 400/800): RANDOM's $FF passes P_POKEY0, and P_TIMER fails (IRQST bit 2
+    # never falls)
+    'spk-nopokey-xl': ('diag-cart-8mbit.car', ['--xl', '--ram', '0', '--nopokey'],
+                       [(15, SPKLINE), never(r'OS \$', 30)]),
+    'spk-nopokey-ff': ('diag-cart-8mbit.car', ['--ram', '0', '--nopokey', '--emptyread', 'ff'],
+                       [(15, SPKLINE), never(r'OS \$', 30)]),
+    # the RAM code on the speaker, at the tune's pitches (show.asm's
+    # SPKTONE: AUDF n's, 63921 / 2(n + 1) Hz): bank 2, D4: doom (262, 262,
+    # 185 Hz), two long (438), five short (888), the end (220), in the
+    # first round (the second's doom starts at about 10.9 s)
+    'spk-nopokey-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--nopokey'],
+                         [(15, SPKLINE),
+                          beeps(0, 10.5, {262: 2, 185: 1, 438: 2, 888: 5, 220: 1})]),
+    # a good POKEY never takes the speaker (no SPKLINE, CONSOL never
+    # written $08): P_POKEY0's first RANDOM read must come 9 cycles or more
+    # after SKCTL 0 (the AHRM, p 112: 1s come in a bit a cycle). v0.16's
+    # first build read it 6 cycles after: $FC on Altirra's 800, and the
+    # speaker on Mike's real 800 and 800XL, both with good POKEYs
+    **{f'spk-goodpokey{x}': ('diag-cart-8mbit.car', args,
+                             [(12, '!' + SPKLINE), ('ev', 0, 12, 0xD01F, 8, 'max', 0)])
+       for x, args in (('', []), ('-noram', ['--ram', '0']), ('-xl', ['--xl']),
+                       ('-xl-noram', ['--xl', '--ram', '0']))},
+    # a pass on the speaker: with RAM and a noisy bus, stage A's POKEY
+    # check can pass by chance (RANDOM varies; timer 1's bit read 0), and
+    # --seed 1 makes it (so do 4 and 5; 2, 3 and 6 don't: the ROM test's
+    # code, POKEY BAD). The charge (390, 524, 666, 780 Hz), three pauses,
+    # the charge again (at about 5.8 s), until a fresh START goes on. (If
+    # this fails with doom and long beeps, the noise reads came in another
+    # order: pick another seed that passes stage A's check.)
+    'spk-nopokey-pass': ('diag-cart-8mbit.car', ['--nopokey', '--emptyread', 'noise', '--seed', '1',
+                                                 '--con', 'START:8'],
+                         [(4, SPKLINE), beeps(0, 7.5, {390: 2, 524: 2, 666: 2, 780: 2}),
+                          handed(8, 8.5)]),
+    # a dead POKEY on a real 800 reads a varying bus: never a pass by
+    # chance, over five seeds of the noise
+    **{f'spk-nopokey-noise-s{n}': ('diag-cart-8mbit.car',
+                                   ['--ram', '0', '--nopokey', '--emptyread', 'noise',
+                                    '--seed', str(n)],
+                                   [(15, SPKLINE), never(r'OS \$', 30)])
+       for n in range(1, 6)},
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
                 [(41.4, 47, chipline('PIA', 'BAD')),
                  (47, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
@@ -1465,7 +1580,7 @@ def static():
     for m in bad[:20]:
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
-            + static_handover(table))
+            + static_pokey() + static_speaker(table) + static_handover(table))
 
 
 def static_handover(table):
@@ -1577,6 +1692,133 @@ def static_piaa():
                        f'not {fmt(reads, ddra, ddrb)}')
     print(f'sim.py --piaa0, --piaa1, --piaaat: the PIA decodes $D300-$D303 as its '
           f'select pins see them: {"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def static_speaker(table):
+    """The show bank's probes (show to sh_tune: probe.asm's P_POKEY0 and
+    P_TIMER) and its speaker loop (spk_loop to its gap table sp_gq, and
+    spk_sil to its display list sp_dl) run with no RAM: every instruction
+    in order, no stack, no zero-page or indirect use, and no operand but
+    the chips ($D000-$D7FF), the cartridge ($A000-$BFFF) and LDA $0813
+    (ISFAULT's look at stage A's R_ROMBAD, only with the RAM passed)."""
+    lab = {}
+    for line in open(BUILD / f'dead{SHOWBK}.lab', encoding='latin-1'):
+        p = line.split()
+        if len(p) == 3:
+            lab[p[2].upper()] = int(p[1], 16)
+    code = (BUILD / f'dead{SHOWBK}.bin').read_bytes()
+    bad, n = [], 0
+    for lo, hi in (('SHOW', 'SH_TUNE'), ('SPK_LOOP', 'SP_GQ'), ('SPK_SIL', 'SP_DL')):
+        pc = lab[lo]
+        while pc < lab[hi]:
+            op = code[pc - 0xA000]
+            mnem, mode = table[op]
+            size = SIZES[mode]
+            arg = int.from_bytes(code[pc - 0xA000 + 1:pc - 0xA000 + size], 'little')
+            if (op in STACKOPS or mnem == '???' or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
+                    or mode in ('abs', 'abx', 'aby') and not (
+                        0xD000 <= arg < 0xD800 or 0xA000 <= arg < 0xC000
+                        or arg == 0x0400 + 0x413 and mnem == 'LDA' and mode == 'abs')):
+                bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
+            n += 1
+            pc += size
+    print(f'the show bank\'s probes and speaker loop: {n} instructions, no RAM, stack or '
+          f'zero page: {"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+RANDOM, SKCTL, IRQEN, IRQST, STIMER = 0xD20A, 0xD20F, 0xD20E, 0xD20E, 0xD209
+
+
+def static_pokey():
+    """sim.py's POKEY, the model the speaker checks (show.asm's probes) run
+    on. A good POKEY's RANDOM with SKCTL 0 (init mode: its counters held in
+    reset, the Altirra Hardware Reference Manual, p 103) reads $FC 6 cycles
+    after the write (1s come in from the left a bit a cycle: Altirra reads
+    that for v0.16's first P_POKEY0) and $FF 16 times running from 9 cycles
+    on (p 112); with SKCTL 3 not; --pokeydead's reads $FF both ways; timer
+    4 doesn't count in init mode (p 103: its clock is frozen) and runs out
+    once it is left. --nopokey: on
+    a 400/800 every read of $D200-$D2FF is $D2 (the empty bus), with
+    --emptyread noise a random byte per read (16 reads of RANDOM not all
+    $FF, 64 of IRQST with bit 2 both ways), the same bytes for the same
+    --seed and others for another; on an XL/XE $FF (its pull-ups). And
+    nothing written there is kept: SKCTL 0 then a timer set going (IRQEN
+    bit 2, STIMER) leaves RANDOM and IRQST reading as before, a frame on,
+    and nothing logged."""
+    import random
+    import sim
+    from py65.devices.mpu6502 import MPU
+
+    def atari(xl=False, nopokey=False, dead=False, noise=False, seed=9):
+        hw = sim.Atari(0, None, False, xl, False, [])
+        hw.mpu = MPU(memory=hw)
+        hw.skctl, hw.nopokey, hw.pokeydead = 3, nopokey, dead
+        hw.emptyread = 'noise' if noise else 'addr'
+        hw.boardrand = random.Random(seed)
+        return hw
+    bad = []
+    for dead in (False, True):
+        hw = atari(dead=dead)
+        hw[SKCTL] = 0
+        hw.mpu.processorCycles += 6         # (as v0.16's first P_POKEY0 read it: Altirra $FC)
+        if not dead and hw[RANDOM] != 0xFC:
+            bad.append(f'a good POKEY: RANDOM 6 cycles after SKCTL 0 ${hw[RANDOM]:02X}, '
+                       f'not $FC (1s come in a bit a cycle)')
+        hw.mpu.processorCycles += 3
+        if [hw[RANDOM] for _ in range(16)] != [0xFF] * 16:
+            bad.append(f'{"--pokeydead" if dead else "a good POKEY"}: RANDOM 9 cycles after '
+                       f'SKCTL 0 on not $FF')
+        if not dead:                        # timer 4 (64 kHz, 16 ticks) frozen in init
+            hw[0xD208], hw[0xD206], hw[0xD204] = 0, 15, 0
+            hw[IRQEN] = 4
+            hw[STIMER] = 0
+            hw.mpu.processorCycles += 100 * 114
+            if not hw[IRQST] & 4:
+                bad.append('a good POKEY: timer 4 counted in init mode (SKCTL 0)')
+            hw[SKCTL] = 3
+            hw.mpu.processorCycles += 20 * 114
+            if hw[IRQST] & 4:
+                bad.append('a good POKEY: timer 4 not up 20 lines after init mode, '
+                           'its count 4 lines')
+        hw[SKCTL] = 3
+        if (len({hw[RANDOM] for _ in range(16)}) == 1) != dead:
+            bad.append(f'{"--pokeydead" if dead else "a good POKEY"}: RANDOM with SKCTL 3 '
+                       f'{"varies" if dead else "steady"}')
+    for xl in (False, True):
+        hw = atari(xl=xl, nopokey=True)
+        want = 0xFF if xl else 0xD2
+        got = {hw[a] for a in range(0xD200, 0xD300)}
+        hw[SKCTL] = 0
+        hw[IRQEN] = 4
+        hw[STIMER] = 0
+        hw.mpu.processorCycles += 300 * 114
+        got |= {hw[RANDOM], hw[IRQST]}
+        if got != {want}:
+            bad.append(f'--nopokey{" --xl" if xl else ""}: $D200-$D2FF read '
+                       f'{" ".join(f"${v:02X}" for v in sorted(got))}, not ${want:02X}')
+        if hw.events or any(0xD200 <= r < 0xD300 for r in hw.regs) or hw.stimer is not None:
+            bad.append(f'--nopokey{" --xl" if xl else ""}: a write to POKEY kept or logged')
+    seq = {}
+    for seed in (9, 9, 1):
+        hw = atari(nopokey=True, noise=True, seed=seed)
+        r = [hw[RANDOM] for _ in range(16)]
+        q = [hw[IRQST] & 4 for _ in range(64)]
+        if r == [0xFF] * 16 or len(set(q)) != 2:
+            bad.append(f'--nopokey --emptyread noise --seed {seed}: RANDOM {r[:4]}..., '
+                       f'IRQST bit 2 {sorted(set(q))}: not varying')
+        if seed in seq and seq[seed] != r:
+            bad.append(f'--seed {seed}: other bytes the second time')
+        seq.setdefault(seed, r)
+    if seq[9] == seq[1]:
+        bad.append('--seed 9 and --seed 1: the same bytes')
+    print(f'sim.py POKEY: RANDOM $FF with SKCTL 0; --nopokey reads the empty bus and keeps '
+          f'nothing; --seed: {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)

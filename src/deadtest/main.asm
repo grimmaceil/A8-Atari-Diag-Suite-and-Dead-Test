@@ -135,7 +135,7 @@ sb_n	ldx #DEADBK+1		; none: straight to the results
 	.endif
 	.if DTBANK=DEADBK+1
 	icl 'show.asm'
-	icl '../../build/dtextrid.asm'	; (text.txt without NEEDRAM: build.py)
+	icl '../../build/dtextshow.asm'	; (text.txt without NEEDRAM, with SPK: build.py)
 	icl 'romcrc8.asm'	; (v0.15's chip phase's table: no longer read)
 	.ifdef SPEECH
 	icl '../../build/speech.asm'
@@ -151,7 +151,7 @@ SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 	.endif
 	.ifdef RIDTURN		; a ROM-phase turn's display bank: its lines
 	icl 'romid/turn.asm'	; (build.py: build/rtext.asm, this turn's)
-	icl '../../build/dtextrid.asm'
+	icl '../../build/dtextrid.asm'	; (text.txt without NEEDRAM and SPK)
 	icl '../../build/rtext.asm'
 	.endif
 

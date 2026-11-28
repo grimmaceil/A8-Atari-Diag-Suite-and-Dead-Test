@@ -95,6 +95,15 @@ The other chips' faults (the dead test's chip checks):
   --pokeydead              POKEY's polynomial counter stopped (RANDOM always
                            reads $FF) and timer 1 dead (IRQST bit 0 never set);
                            timers 3 and 4 (the dead test's clock) still count
+  --nopokey                no POKEY at all: every read of $D200-$D2FF is the
+                           empty bus, on a 400/800 --emptyread's (the address's
+                           high byte, $D2, by default; a random byte per read
+                           with noise, $FF with ff), on an XL/XE $FF (its data
+                           bus's pull-ups); writes there are kept nowhere and
+                           logged nowhere (no sound comes of them), and no
+                           timer runs
+  --seed N                 the seed of --emptyread noise's and --fight flaky's
+                           random bits (9 if not given)
   --piadead                the PIA's direction registers dead: DDRA and DDRB
                            (PACTL/PBCTL bit 2 = 0) read $FF whatever is
                            written (the ports and control registers work)
@@ -121,6 +130,17 @@ The other chips' faults (the dead test's chip checks):
                            fault spoils stage B's results before any check
                            can see it; this lets the ROM phase's PIA turn
                            meet one
+A good POKEY's RANDOM reads $FF while SKCTL bits 0 and 1 are both 0 (init
+mode: its polynomial counters held in reset; the Altirra Hardware
+Reference Manual, p 103), but only from 9 CPU cycles after init mode is
+entered: 1s come in from the left a bit a cycle (p 112; the bits not yet
+reached read 0 here, the worst case); and a random byte otherwise. In init
+mode the 64 kHz and 15 kHz clocks are frozen, so timers using them don't
+count (p 103).
+GTIA's speaker (CONSOL bit 3, $D01F) is in the sound log: each write that
+changes CONSOL is an event (--events), and the speaker: line at the end
+gives the beeps it made (changes of bit 3 no more than 10 ms apart are one
+beep; its pitch from their count over its length).
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over or at the end, the dead: line
 gives its results as the PIA and the stack pointer hold them, and every
@@ -257,6 +277,7 @@ class Atari:
         self.vstuck = None       # --vcountstuck: VCOUNT always reads this (a bad ANTIC)
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
+        self.nopokey = False     # --nopokey: no POKEY, $D200-$D2FF the empty bus
         self.piadead = False
         self.nopia = False       # --nopia
         self.amask = 0           # --piaa0, --piaa1 (piaa()): the address bits
@@ -268,6 +289,8 @@ class Atari:
         self.floatnoise = False  # --floatnoise: the empty bus below $C000 reads anything
         self.floatrand = random.Random(11)
         self.skctl = 0x13        # SKCTL as an OS load leaves it (main: 3 for a .car)
+        self.skinit = None       # the CPU cycle init mode (SKCTL bits 0-1 both 0) was entered
+        self.initspan = (None, None)   # its last spell, in lines (entered, left: None, not yet)
         self.mute34 = []         # (line, AUDC, value): voice 3 or 4 turned on while
                                  # SKCTL bit 4 (async receive) holds it silent
         self.handed = False      # the dead test has handed over to the suite
@@ -370,6 +393,18 @@ class Atari:
             self.caron = on
             if on:
                 self.carbank = bank
+
+    def _counted(self, start):
+        """Scan lines POKEY's 64 kHz and 15 kHz clocks ran from line start
+        to now: not while in init mode (SKCTL bits 0 and 1 both 0: the
+        clocks are frozen, so the timers using them don't count; the
+        Altirra Hardware Reference Manual, p 103). The last spell in it is
+        left out."""
+        ln = self.line
+        a, b = self.initspan
+        if a is None:
+            return ln - start
+        return ln - start - max(0, min(ln if b is None else b, ln) - max(a, start))
 
     def _t4lines(self):
         """Timer 4's period in scan lines: AUDF4, or AUDF4:AUDF3 with voices
@@ -479,6 +514,8 @@ class Atari:
             return [self[i] for i in range(*a.indices(0x10000))]
         if self.nopia and 0xD300 <= a < 0xD400:
             return 0xD3          # --nopia: the floating bus
+        if self.nopokey and 0xD200 <= a < 0xD300:
+            return 0xFF if self.xl else self.empty(a)   # --nopokey: the empty bus
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
                                                       or self.line >= self.aline):
@@ -499,7 +536,18 @@ class Atari:
                     self.kbcode = max(last)[3]
                 return self.kbcode
             if a == 0xD20A:
-                return 0xFF if self.pokeydead else random.randrange(256)
+                if self.pokeydead:
+                    return 0xFF
+                if not self.skctl & 3:
+                    # init mode: RANDOM shifts right a bit a cycle, 1s coming
+                    # in from the left, so it reads $FF only from 9 cycles
+                    # after init mode was entered (the AHRM, p 112). Its
+                    # other bits are the counter's old ones: read here as 0,
+                    # the worst case, so a read too soon fails every time
+                    # (on the chip, most times: Altirra reads $FC 6 cycles in)
+                    k = 99 if self.skinit is None else self.mpu.processorCycles - self.skinit
+                    return 0xFF if k >= 9 else (0xFF00 >> min(k, 7)) & 0xFF
+                return random.randrange(256)
             if a == 0xD40B:
                 if self.vstuck is not None:
                     return self.vstuck
@@ -542,11 +590,11 @@ class Atari:
                 if self.irqen & 0x80 and any(self.irqen_line <= e[0] <= ln
                                              for e in self.presses if e[2] == 'BREAK'):
                     v &= ~0x80
-                if (self.irqen & 1 and self.stimer is not None and ln - self.stimer > 63
-                        and not self.pokeydead):
+                if (self.irqen & 1 and self.stimer is not None
+                        and self._counted(self.stimer) > 63 and not self.pokeydead):
                     v &= ~1
                 if (self.irqen & 4 and self.stimer is not None
-                        and ln - max(self.stimer, self.irqen_line) > self._t4lines()):
+                        and self._counted(max(self.stimer, self.irqen_line)) > self._t4lines()):
                     v &= ~4
                 return v
             if 0xD200 <= a < 0xD208:
@@ -614,6 +662,8 @@ class Atari:
     def __setitem__(self, a, v):
         if self.nopia and 0xD300 <= a < 0xD400:
             return               # --nopia: nothing there to keep it
+        if self.nopokey and 0xD200 <= a < 0xD300:
+            return               # --nopokey: nothing there to keep it (nor a sound)
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
                                                       or self.line >= self.aline):
@@ -625,6 +675,11 @@ class Atari:
             if a in (0xD01D, 0xD407):
                 self.pm[a] = v
             if a == 0xD20F:
+                if not v & 3 and self.skctl & 3:      # init mode entered
+                    self.skinit = self.mpu.processorCycles
+                    self.initspan = (self.line, None)
+                elif v & 3 and not self.skctl & 3 and self.initspan[0] is not None:
+                    self.initspan = (self.initspan[0], self.line)   # and left
                 self.skctl = v
             # POKEY's async receive mode (SKCTL bit 4, as SIO leaves it) holds
             # timers 3 and 4 until a start bit: those voices make no sound
@@ -1181,6 +1236,32 @@ def tones(events):
     return out
 
 
+SPK_GAP = 10            # ms: changes of the speaker's bit further apart are two beeps
+
+
+def speaker(events):
+    """GTIA's speaker line (CONSOL bit 3, $D01F; each write that changes
+    CONSOL is an event) -> its beeps, [(start_ms, len_ms, hz)]: changes of
+    bit 3 no more than SPK_GAP ms apart are one beep (four changes at
+    least: one or two are a click), its pitch its periods (changes / 2)
+    over its length."""
+    bit, edges = 0, []
+    for line, reg, v in events:
+        if reg == 0xD01F and v & 8 != bit:
+            bit = v & 8
+            edges.append(line)
+    out, run = [], []
+    for ln in edges + [None]:
+        if run and (ln is None or ln - run[-1] > SPK_GAP * LINES_PER_MS):
+            if len(run) >= 4:
+                n = (run[-1] - run[0]) / LINES_PER_MS
+                out.append((run[0] / LINES_PER_MS, n, (len(run) - 1) / 2 / n * 1000))
+            run = []
+        if ln is not None:
+            run.append(ln)
+    return out
+
+
 NAMES = {72: 'L', 35: 'S', 144: 'E', 60: 'J', 47: 'J', 40: 'J'}
 
 
@@ -1272,6 +1353,11 @@ def main():
     ap.add_argument('--gtiadead', action='store_true', help="GTIA's collisions never report")
     ap.add_argument('--pokeydead', action='store_true',
                     help='RANDOM reads $FF, timer 1 never runs out')
+    ap.add_argument('--nopokey', action='store_true',
+                    help='no POKEY: $D200-$D2FF read the empty bus ($D2, --emptyread noise: '
+                    'anything; XL/XE: $FF) and keep nothing')
+    ap.add_argument('--seed', type=int, default=9,
+                    help="the seed of --emptyread noise's and --fight flaky's random bits")
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
     ap.add_argument('--nopia', action='store_true',
                     help='no PIA: $D300-$D3FF read $D3 and keep nothing')
@@ -1398,6 +1484,8 @@ def main():
     hw.vtop = a.vcounttop
     hw.vstuck = a.vcountstuck
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
+    hw.nopokey = a.nopokey
+    hw.boardrand = random.Random(a.seed)
     hw.nopia = a.nopia
     hw.piaa(a.piaa0, a.piaa1, a.piaaat)
     hw.ramc000 = a.ramc000
@@ -1703,6 +1791,10 @@ def main():
     if a.v:
         for t in ts:
             print(f'{t[0]:9.0f} ms {t[1]:5.0f} ms audf {t[2]:3d} colbk ${t[3]:02X}')
+    sp = speaker(hw.events)
+    if sp:                               # GTIA's speaker (CONSOL bit 3): its beeps
+        print(f'speaker: {len(sp)} beeps from {sp[0][0] / 1000:.2f} s:',
+              ', '.join(f'{t / 1000:.2f} s {f:.0f} Hz {n:.0f} ms' for t, n, f in sp[:None if a.v else 12]))
     if car is not None:
         print(dead[0] if dead else dead_line())
     if hw.romtraps is not None and hw.romtraps[0]:

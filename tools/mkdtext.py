@@ -48,12 +48,13 @@ def asm(entries):
 
 def main():
     """--std (the standalone): without the no-RAM keys line (it never goes
-    on). The cartridge's lines are build.py's rid_texts, from lines() and
-    asm() here."""
+    on) and the speaker's (it has no room for the speaker: show.asm). The
+    cartridge's lines are build.py's rid_texts, from lines() and asm()
+    here."""
     args = [a for a in sys.argv[1:] if a != '--std']
     entries = lines(Path(args[0]).read_text(encoding='utf-8'))
     if '--std' in sys.argv:
-        entries = [e for e in entries if e[0] != 'DT_KEYS_NORAM']
+        entries = [e for e in entries if e[0] not in ('DT_KEYS_NORAM', 'DT_SPK')]
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 
 

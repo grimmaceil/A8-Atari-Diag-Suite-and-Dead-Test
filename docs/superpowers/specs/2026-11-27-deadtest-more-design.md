@@ -255,7 +255,7 @@ Each is run where a channel is about to be used. All are new macros in
 | `P_FRAME` | does ANTIC count lines and frames? | VCOUNT must change, pass 100 and come back under 8, inside a counted loop | counted in X and Y | under 1 frame when it passes; about 40 ms when it fails |
 | `P_LINE` | does WSYNC give the line clock? | read VCOUNT, two WSYNCs, VCOUNT must differ; four times running | 8 WSYNCs | 0.5 ms |
 | `P_TIMER` | does POKEY's timer run? | timers 3 and 4 joined, a short count, STIMER: IRQST bit 2 must read 1 at once, 0 inside a counted loop, and 1 again after IRQEN is cleared | counted in X | 2 ms |
-| `P_POKEY` | is POKEY there at all? | with SKCTL 0, RANDOM must read $FF 8 times in a row (AHRM p 103); then with SKCTL 3 it must change within 8 reads. SKCTL is put back to 3 | 8 + 8 reads | 0.2 ms |
+| `P_POKEY` | is POKEY there at all? | with SKCTL 0, RANDOM must read $FF 8 times in a row (AHRM p 103), read from 9 cycles after the write or later (p 112: 1s fill it a bit a cycle); then with SKCTL 3 it must change within 8 reads. SKCTL is put back to 3 | 8 + 8 reads | 0.2 ms |
 | `P_GTIA` | does GTIA's console port answer? | write 7 to CONSOL: bits 0-2 must read 0. Write 0 again (AHRM p 158, 436) | none needed | 0.1 ms |
 | `P_PIA` | does the PIA hold what is written? | the PIA check, with DDRA and DDRB parked in X and Y (the tree design's, with phase 0's fix) | none needed | 0.2 ms |
 | `P_XL` | is this an XL/XE? | the machine test, as built | as built | as built |
@@ -710,6 +710,39 @@ as that phase's last item.
 - **Parts:** GTIA pin 15 is the speaker line (XLFSM Fig 1-5). On a
   400/800 it drives the speaker inside the case (SM 4-1, lines
   1403-1405).
+- **As built (Phase 0, Task 3):** `src/deadtest/probe.asm` holds
+  `P_POKEY0` (`P_POKEY`'s first half: SKCTL 0, RANDOM $FF 8 reads
+  running, SKCTL back to 3; the second half is check 10's) and
+  `P_TIMER` (voices 3+4 joined at 64 kHz, 64 ticks, IRQEN bit 2, STIMER:
+  IRQST bit 2 reads 1 x 16, falls within 256 tries, 0 x 8, then 1 x 8
+  with IRQEN cleared; IRQEN and AUDCTL back to 0). `show` runs both
+  first. `P_POKEY0`'s first read waits 27 cycles: in init mode 1s fill
+  RANDOM from the left a bit a cycle, $FF only from 9 cycles after the
+  write (AHRM p 112). The first build read it after 6: good POKEYs on
+  Mike's real 800 and 800XL took the speaker (Altirra's 800 read $FC);
+  the simulator now models the fill. A bus that reads steady $FF (an XL/XE's pull-ups) passes
+  `P_POKEY0` and fails `P_TIMER`; one whose bit 2 varies at random passes
+  `P_TIMER` about 1 time in 2^32 (the plan said 2^40: its 16 + 8 + 8
+  reads are 32 bits), and a bus varying in every bit passes both about 1
+  time in 2^96. The speaker loop (`spk_loop`) shows the title and
+  `DT_SPK` from its own display list (`sp_dl`), and plays the tune's code
+  by the tune's own position logic: `skind` with Y bit 6 clear, its three
+  ways out (`skret`, the pauses, `sdone`) checking that bit, so there is
+  one copy of which beep comes when. A pass's charge repeats with three
+  pauses. Each AUDF value has its tone loop (`SPKTONE`: a half period 28 x
+  (AUDF + 1) cycles; a long beep's 256 periods at most, 0.58 s), the
+  quiet is quarter units (`spk_sil`), all in A and X and each in one page
+  (a branch to another page costs a cycle). A fresh START or fire is
+  looked at once a period and once a quarter unit; keys between beeps
+  as the tune's (SELECT or down, OPTION or up). The keyboard isn't read
+  (SKSTAT is POKEY's). Only the cartridge: the 8K standalone has no
+  room. The line is in the show bank only (`build/dtextshow.asm`); the
+  ROM phase's banks and the standalone are byte for byte as before.
+  `sim.py --nopokey` reads the empty bus there and keeps nothing; R2's
+  model (a good POKEY's RANDOM $FF with SKCTL 0, from 9 cycles after the
+  write; its timers frozen meanwhile, p 103) and `--seed` are in;
+  `--static` checks both, and `spk-goodpokey*` that a good POKEY never
+  takes the speaker.
 
 ### 4. The life sign
 
