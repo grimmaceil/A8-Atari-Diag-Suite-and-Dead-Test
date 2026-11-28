@@ -17,8 +17,7 @@ PMCOL	= 30			; the bit digits' first column (76543210)
 
 	icl 'framemac.asm'
 	.ifndef STANDALONE
-	icl 'probe.asm'		; (the standalone has no room for the speaker
-	icl 'console.asm'	; or the serial console)
+	icl 'probe.asm'		; (the standalone has no room for the speaker)
 	.endif
 	.if [.not .def STANDALONE] .and [.not .def ROMID]
 	.error "the show bank is the cartridge's (ROMID: the ROM phase) or the standalone's (STANDALONE)"
@@ -87,12 +86,9 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 ; First (the cartridge) the probes (probe.asm): with POKEY out (not there,
 ; or its timer not running) the tune, the words and the ROM phase's lines,
 ; all timed on POKEY, can't run: the speaker loop (spk_loop) instead.
-; Then (the cartridge) the round's first lines on the serial console
-; (sh_rnd, console.asm's CONRAM): the title, the RAM line and the verdict,
-; with the screen off, 0.05 to 0.07 s. Every round sends them: a fault with
-; RAM comes back to sh_rnd for its next round (sd_f, rn_e), a fault with
-; none comes back to show (RIDEND). The speaker loop never does: it has no
-; POKEY to send with.
+; (The serial console's lines are the console bank's, conbank.asm: every
+; way to this phase 0 goes through it, SHOW0, and a fault's phrase does,
+; spk_c.)
 show
 	.ifndef STANDALONE
 	P_POKEY0 spk_loop
@@ -112,26 +108,10 @@ sh_tune				; (deadtest.py --static: the probes end here)
 	sta COLPM0
 	lda #1			; players in front: the digit keeps PF1's
 	sta PRIOR		; brightness over the box
-	.ifdef STANDALONE
 	lda #$22
 	sta DMACTL
 	ldy #$40		; the tune from the start
 	jmp skind
-	.else
-	ldy #$40		; the tune from the start
-; sh_rnd: a round's start (Y: the tune from the start, bit 7 as it is): the
-; console's lines, then the tune. A pass turns the screen on here (it reads
-; no key: tick); a fault's first frame stays dark, and tick turns the
-; screen on after it, or leaves it off while OPTION or up is held (so no
-; round's start flashes the screen in OPTION's flash mode).
-sh_rnd	CONRAM
-	cpx #ca_vpe-ca		; (the pass's verdict went out)
-	bne sh_rf
-	lda #$22
-	sta DMACTL
-sh_rf	jmp skind
-sh_rx				; (deadtest.py --static: sh_rnd ends here)
-	.endif
 
 ; tick: after each frame.
 tick	ISFAULT tk_f
@@ -456,11 +436,7 @@ sd_f	tya
 	and #$80
 	ora #$40
 	tay
-	.ifdef STANDALONE
 	jmp skind
-	.else
-	jmp sh_rnd		; (the next round: the console's lines again)
-	.endif
 
 	.ifdef SPEECH
 ; The spoken results (8 Mbit): a phrase is a run of nodes (build.py's
@@ -497,7 +473,7 @@ spkf	lda PACTL
 	txa
 	beq sf_c
 	ldy #1
-	jmp spk_n
+	jmp spk_c
 sf_c
 	.endif
 	tya
@@ -510,28 +486,28 @@ sf_0	lda DDRA		; bank 1: no RAM, zero page, the stack, a bit
 	cmp #$FF
 	bne sf_1
 	ldy st_none
-	jmp spk_n
+	jmp spk_c
 sf_1	lda PACTL
 	and #1
 	beq sf_1s
 	ldy #ST_ZP
-	jmp spk_n
+	jmp spk_c
 sf_1s	lda PBCTL
 	and #1
 	beq sf_1b
 	ldy #ST_STACK
-	jmp spk_n
+	jmp spk_c
 sf_1b	lda DDRA
 	LOWBIT
 	ldy st_ram,x
-	jmp spk_n
+	jmp spk_c
 sf_2	lda DDRB		; bank 2's lowest bit
 	beq sf_3
 	cmp #$FF
 	beq sf_3
 	LOWBIT
 	ldy st_ram+8,x
-	jmp spk_n
+	jmp spk_c
 sf_3	tsx			; bank 3's
 	txa
 	beq sf_r
@@ -539,7 +515,7 @@ sf_3	tsx			; bank 3's
 	beq sf_r
 	LOWBIT
 	ldy st_ram+16,x
-	jmp spk_n
+	jmp spk_c
 sf_r	lda $0400+$413		; the RAM is fine: stage A's (R_ROMBAD)
 	lsr
 	bcc sf_a
@@ -553,22 +529,31 @@ sf_r	lda $0400+$413		; the RAM is fine: stage A's (R_ROMBAD)
 	cmp #$FE
 	beq sf_nt
 	ldy #ST_ROM
-	jmp spk_n
+	jmp spk_c
 sf_nt	ldy #ST_ROMNT
-	jmp spk_n
+	jmp spk_c
 sf_a	lsr
 	bcc sf_g
 	ldy #ST_ANTIC
-	jmp spk_n
+	jmp spk_c
 sf_g	lsr
 	bcc sf_p
 	ldy #ST_GTIA
-	jmp spk_n
+	jmp spk_c
 sf_p	lsr
 	bcc sf_i
 	ldy #ST_POKEY
-	jmp spk_n
+	jmp spk_c
 sf_i	ldy #ST_PIA
+
+; spk_c: a fault's phrase is picked (Y its first node): first, through the
+; console bank (conbank.asm): with a good RAM page it sends the round's
+; lines on the serial console (the screen off: the dark spell the words
+; make starts here, a third of a second sooner), with none it sends
+; nothing here; either way it comes back with Y as it is, to spk_n (this
+; bank's phase).
+spk_c	ldx #CONBK
+	jmp XBANK
 
 ; spk_n: node Y's word, or (node 1) the phrase is over. In the ROM phase
 ; (ROMID: PACTL bit 1 set, no RAM anywhere) node Y is of its turns'
@@ -682,11 +667,11 @@ rn_n	lda PACTL		; the START-released bit to PACTL bit 1 again
 	ora #2
 	sta PACTL
 rn_c
-rn_e	tya			; done: the code again (the next round: sh_rnd)
+rn_e	tya			; done: the code again
 	and #$80
 	ora #$40
 	tay
-	jmp sh_rnd
+	jmp skind
 
 ; rid_go: with no RAM anywhere, in the fault round's pause, the ROM phase
 ; (romid/common.asm): the regions and the chips, a turn at a time, each in

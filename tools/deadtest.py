@@ -10,9 +10,11 @@ rest of the cartridge.
                                       word banks, the show bank's rid_go
                                       and spk_n's way to the speech bank):
                                       no stack, zero page, indirect or RAM
-                                      use; the show bank's probes, its
-                                      console lines and its speaker loop:
-                                      no stack, zero page or RAM; sim.py's
+                                      use; the show bank's probes and its
+                                      speaker loop: no stack, zero page or
+                                      RAM; the console bank with RAM: no
+                                      stack or zero page, no RAM but stage
+                                      A's rows read and one byte; sim.py's
                                       --vcountstuck model, its
                                       --piaa0/--piaa1/--piaaat one, its
                                       POKEY (RANDOM with SKCTL 0, timer
@@ -329,6 +331,7 @@ HELD = [(10.4, 12, line('OS $D800', 'REV A/B, ANY', 'PASS')),
 # after one; the port not at 9600; COMMAND low) fails every console check.
 NOFLAGS = [('out', '!serial: OVERRUN'), ('out', '!serial: BADCLOCK'),
            ('out', '!serial: COMMAND LOW'), ('out', '!serial (cut)')]
+FLAGS3 = NOFLAGS[:3]    # (a run that may end inside a line: a cut-off line is no fault)
 # the round's first line: the version is build.py's (as the title row's)
 TITLE = 'DEAD TEST V' + re.search(r"^VERSION = '([\d.]+)'", (
     Path(__file__).resolve().parent / 'build.py').read_text(encoding='utf-8'), re.M).group(1)
@@ -371,6 +374,72 @@ def console_count(text, n, t1):
 def _console_count(text, n, t1, screens, events, out):
     c = len(re.findall(rf'^serial: {re.escape(text)}$', out, re.M))
     return [] if c >= n else [f'by {t1} s: {text!r} on the console {c} times, {n} wanted']
+
+
+def console_round(ram, verdict, at, t1, rounds=1):
+    """('fn', ...): with RAM, the console's lines in a run to t1 s start
+    with rounds rounds of: the title, the RAM line ram, rows 9-14 of the
+    screen at at s (stage A's lines, each one that isn't blank, without
+    trailing blanks and inverse video: the simulator's screen shows an
+    inverse letter in lower case and an inverse blank as #), and the
+    verdict."""
+    return ('fn', t1, functools.partial(_console_round, ram, verdict, at, t1, rounds))
+
+
+def _console_round(ram, verdict, at, t1, rounds, screens, events, out):
+    sc = screens.get(at, '')
+    rows = [m.group(1).upper().replace('#', ' ').rstrip()
+            for r in range(9, 15) for m in [re.search(rf'^{r:2d}\|(.*)$', sc, re.M)] if m]
+    rows = [r for r in rows if r]
+    if len(rows) < 3:
+        return [f'the screen at {at} s: {len(rows)} lines in rows 9-14, 3 or more wanted']
+    return _console_is([TITLE, ram, *rows, verdict] * rounds, t1, screens, events, out)
+
+
+def console_first(t0, t1):
+    """('fn', ...): the console's first line in a run to t1 s starts at t0
+    s or later (sim.py's serial port: line gives each line's time), and
+    there is one."""
+    return ('fn', t1, functools.partial(_console_first, t0, t1))
+
+
+def _console_first(t0, t1, screens, events, out):
+    m = re.search(r'^serial port: .* lines at ([\d.]+)', out, re.M)
+    if not m:
+        return [f'by {t1} s: nothing on the console']
+    return [] if float(m.group(1)) >= t0 else \
+        [f"the console's first line at {m.group(1)} s, not at {t0} s or later"]
+
+
+def dark_with_words(t0, t1, least=2):
+    """('fn', ...): every spell with the playfield off (DMACTL, $D400, bits
+    0-1 both 0) that starts from t0 to t1 s has a word in it (a switch to a
+    word bank, the simulator's cartridge: line): the screen goes dark for
+    the words and for nothing else; and there are least such spells or
+    more."""
+    return ('fn', t1, functools.partial(_dark_with_words, t0, t1, least))
+
+
+def _dark_with_words(t0, t1, least, screens, events, out):
+    syms = ridsyms()
+    wbanks = range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN'])
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    words = [float(t) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m.group(1) if m else '')
+             if int(b) in wbanks]
+    ev = sorted((ln / carttest.LINES_PER_S, v) for ln, r, v in events if r == 0xD400)
+    spells, start = [], None
+    for t, v in ev + [(t1 + 1, 3)]:
+        if not v & 3 and start is None:
+            start = t
+        elif v & 3 and start is not None:
+            spells.append((start, t))
+            start = None
+    mine = [(a, b) for a, b in spells if t0 <= a <= t1]
+    miss = [f'the screen off {a:.2f}-{b:.2f} s ({b - a:.2f} s) with no word in it'
+            for a, b in mine if not any(a - 0.01 <= w <= b + 0.01 for w in words)]
+    if len(mine) < least:
+        miss.append(f'{t0}-{t1} s: {len(mine)} spells with the screen off, {least} wanted')
+    return miss
 
 
 def console_is(lines, t1):
@@ -524,18 +593,19 @@ CHECKS = {
     # the show bank: each row's line chosen by the display-list pointer,
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
     # START to go on from a fault
-    # (a pass: 15.00 s from the results' first frame to the suite, 13.69 s
-    # of them on the screen: 1.92-2.92 s with the charge, off while "dead
-    # test pass" is spoken, 4.22-16.92 s the hold, show.asm's spdone; the
-    # show bank is in from 1.87 s, 0.05 s before the first frame: the
-    # serial console's three lines, the screen off, so 15.05 s there; with
+    # (a pass: 14.98 s from the results' first frame to the suite, 13.68 s
+    # of them on the screen: 2.22-3.20 s with the charge, off while "dead
+    # test pass" is spoken, 4.51-17.20 s the hold, show.asm's spdone; the
+    # console bank sends the pass's nine lines first, 1.87-2.22 s, the
+    # screen off (0.16's Task 6; before it the show bank was in at 1.87 s:
+    # 15.00 s and 13.69 s); with
     # the 6 s hold 7.31 s and 6.00 s, the suite at 9.18 s; with none 1.00 s
     # on the screen, the suite at 4.17 s. shown() counts both)
     'show-pass': ('diag-cart-8mbit.car', [],
                   [(4, 'BANK 1 $0000-$3FFF  OK'), (4, 'BANK 2 $4000-$7FFF  OK'),
                    (4, 'BANK 3 $8000-$9FFF  OK'), (4, 'ZERO PAGE  OK'), (4, 'STACK      OK'),
                    (4, 'DEAD TEST -- PASS'), (40, FOUND48),
-                   (16, 16.5, 'DEAD TEST -- PASS'), shown(13.67, 13.72, 15.05)]),
+                   (16, 16.5, 'DEAD TEST -- PASS'), shown(13.67, 13.72, 14.98)]),
     'show-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
                   [(4, 'BANK 2 $4000-$7FFF  BAD'), (4, 'DEAD TEST -- FAULT'),
                    (4, 'ANY KEY=GO ON SELECT=TONES OPTION=FLASH'),
@@ -1315,8 +1385,9 @@ CHECKS = {
                    [('ev', 2, 6, 0xD201, 0x18, 'min', 100), (40, FOUND48), quiet(1, 6)]),
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
-    # the dead test's program banks too, the ROM phase's included: 86 banks
-    # (0-2, 5-87). The cartridge takes the CRC32 from a table in low RAM
+    # the dead test's program banks too, the ROM phase's included: 87 banks
+    # (0-2, 5-88: 86 and 5-87 before 0.16's console bank, the last of
+    # them). The cartridge takes the CRC32 from a table in low RAM
     # (t_rom.asm's crctab): 0.23 s a bank, 57.98 s to 78.00 s (0.3 s later
     # since 0.16's Task 5: the OS read twice first; 57.68 s to 77.70 s
     # before; the pass holds 15 s, show.asm's spdone: the suite starts at
@@ -1332,12 +1403,12 @@ CHECKS = {
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
                   [(78.5, 'DIAG CART  self-check#failed'),
                    (77.5, '!DIAG CART  self-check#failed')]),
-    'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '87:A000=00'],
+    'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '88:A000=00'],
                       [(78.5, 'DIAG CART  self-check#failed'),
                    (77.5, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
-    'self-count': ('diag-cart-8mbit.car', [], [counter(86, 81)]),
+    'self-count': ('diag-cart-8mbit.car', [], [counter(87, 81)]),
     # the cartridge's test 1 on an XL/XE with its BASIC, read with the
     # cartridge off: the same names and CRC32s as from a tape (rom-builtin),
     # the lines at the SELFXL s look; and the stack while the readers are in
@@ -1400,11 +1471,13 @@ CHECKS = {
                [(4, 'OS $E000   REV B PAL'), (4, 'DEAD TEST -- PASS')]),
     'a-bfix': ('diag-cart-8mbit.car', ['--osrom', '@F28BC97D'], [(4, 'OS $E000   unknown')]),
     # The serial console (console.asm; sim.py's serial: lines): every line
-    # as text out of the SIO port at 9600 baud, each ended CR LF. Each
-    # round starts with the title, the RAM line (as the beep code picks it:
-    # the first bad bank, its lowest bad bit) and the verdict; then, with
-    # no RAM, each ROM line and chip line as its turn first shows it (not
-    # again for its hold). No flag: no two bytes under a byte's time apart,
+    # as text out of the SIO port at 9600 baud, each ended CR LF. A round's
+    # lines: the title, the RAM line (as the beep code picks it: the first
+    # bad bank, its lowest bad bit), with a good page stage A's rows 9-14
+    # as the screen has them, and the verdict (the console bank,
+    # conbank.asm). With no RAM they come at the round's start, and then
+    # each ROM line and chip line as its turn first shows it (not again
+    # for its hold). No flag: no two bytes under a byte's time apart,
     # the port's clock not touched under a byte's time after the last, 9600
     # baud, COMMAND high. (A 400/800's first round's lines are all up by
     # 47 s, an XL/XE's by 53; the second round's title comes at about 49.)
@@ -1420,38 +1493,59 @@ CHECKS = {
                    ('out', 'serial port: 9623 baud, 8N1 (AUDCTL $28 AUDF3 $56 AUDF4 $00 '
                     'SKCTL $23)', 60),
                    console_matches(60, 7)]),
-    # a good machine: one round, then the suite (nothing after the
-    # hand-over: the full diag never sends); the pass's 15 s hold stays
+    # a good machine: one round at the start, stage A's six rows in it
+    # (ruling R32), then the suite (nothing after the hand-over: the full
+    # diag never sends); the pass's 15 s hold stays
     'con-ram': ('diag-cart-8mbit.car', [],
-                [console_is([TITLE, 'RAM PASS', 'DEAD TEST -- PASS'], 40),
-                 ('out', '3 lines at ', 40), (40, FOUND48), handed(16.5, 17.5)] + NOFLAGS),
+                [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 40),
+                 console_count('OS $E000   REV B NTSC        $D818F3E8', 1, 40),
+                 console_count('ANTIC OK  GTIA OK  POKEY OK  PIA OK', 1, 40),
+                 ('out', '9 lines at ', 40), (40, FOUND48), handed(16.5, 18)] + NOFLAGS),
     'con-pal': ('diag-cart-8mbit.car', ['--pal'],
-                [console_is([TITLE, 'RAM PASS', 'DEAD TEST -- PASS'], 10),
+                [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 10),
                  ('out', 'serial port: 9535 baud', 10)] + NOFLAGS),
-    # the RAM faults, each its line, and each round sends it again (a
-    # fault with RAM stays in phase 0: a round is the code, the words and
-    # the wait); a fault of stage A's with the RAM good (here an OS chip
-    # out) is RAM PASS and the verdict FAULT
+    'con-xl-ram': ('diag-cart-8mbit.car', ['--xl'],
+                   [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 10)] + NOFLAGS),
+    # a fault with RAM (ruling R35): its lines go out inside the dark
+    # spell its words make, right before them, every round: nothing at the
+    # round's start (the first line comes with the first words, not
+    # before 5 s), each round's lines once, and the screen is never off
+    # but for the words (dark_with_words: 0.16's first console sent them
+    # at each round's start, a dark gap of its own). The RAM faults, each
+    # its line; a fault of stage A's with the RAM good (an OS chip out: its
+    # NOT THERE row; GTIA dead: the chips' row) is RAM PASS and the verdict
+    # FAULT. With bank 1 out (con-hole1) or the zero page bad the rows are
+    # those of the page stage A ran in, bank 2's.
     'con-bank3': ('diag-cart-8mbit.car', ['--stuck', '3:5:0'],
-                  [console_is([TITLE, 'RAM: BANK 3 BAD, BIT 4', 'DEAD TEST -- FAULT',
-                               TITLE, 'RAM: BANK 3 BAD, BIT 4', 'DEAD TEST -- FAULT'], 40)]
-                  + NOFLAGS),
+                  [console_round('RAM: BANK 3 BAD, BIT 4', 'DEAD TEST -- FAULT', 5, 40, 2),
+                   console_first(5, 40), dark_with_words(3, 40)] + NOFLAGS),
     'con-bank2': ('diag-cart-8mbit.car', ['--stuck', '2:8:1'],
-                  [console_is([TITLE, 'RAM: BANK 2 BAD, BIT 7', 'DEAD TEST -- FAULT'], 10)]
-                  + NOFLAGS),
+                  [console_round('RAM: BANK 2 BAD, BIT 7', 'DEAD TEST -- FAULT', 5, 16),
+                   console_first(5, 16)] + FLAGS3),
     'con-bank1': ('diag-cart-8mbit.car', ['--stuck', '0200-0400:1:1'],
-                  [console_is([TITLE, 'RAM: BANK 1 BAD, BIT 0', 'DEAD TEST -- FAULT'], 10)]
-                  + NOFLAGS),
+                  [console_round('RAM: BANK 1 BAD, BIT 0', 'DEAD TEST -- FAULT', 5, 16)]
+                  + FLAGS3),
     'con-zp': ('diag-cart-8mbit.car', ['--stuck', '0000-0100:4:1'],
-               [console_is([TITLE, 'RAM: ZERO PAGE BAD', 'DEAD TEST -- FAULT'], 10)] + NOFLAGS),
+               [console_round('RAM: ZERO PAGE BAD', 'DEAD TEST -- FAULT', 5, 16)] + FLAGS3),
     'con-stack': ('diag-cart-8mbit.car', ['--stuck', '0100-0200:1:0'],
-                  [console_is([TITLE, 'RAM: STACK BAD', 'DEAD TEST -- FAULT'], 10)] + NOFLAGS),
+                  [console_round('RAM: STACK BAD', 'DEAD TEST -- FAULT', 5, 16)] + FLAGS3),
     'con-16k': ('diag-cart-8mbit.car', ['--ram', '0x4000'],
-                [console_is([TITLE, 'RAM PASS', 'DEAD TEST -- PASS'], 10)] + NOFLAGS),
+                [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 10)] + NOFLAGS),
     'con-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000'],
-                  [console_is([TITLE, 'NO RAM', 'DEAD TEST -- FAULT'], 10)] + NOFLAGS),
+                  [console_round('NO RAM', 'DEAD TEST -- FAULT', 5, 16)] + FLAGS3),
     'con-romfault': ('diag-cart-8mbit.car', ['--nochip', 'E000'],
-                     [console_is([TITLE, 'RAM PASS', 'DEAD TEST -- FAULT'], 10)] + NOFLAGS),
+                     [console_round('RAM PASS', 'DEAD TEST -- FAULT', 5, 30, 2),
+                      console_count('OS $E000   NOT THERE', 2, 30), console_first(5, 30),
+                      dark_with_words(3, 30)] + NOFLAGS),
+    'con-chipfault': ('diag-cart-8mbit.car', ['--gtiadead'],
+                      [console_round('RAM PASS', 'DEAD TEST -- FAULT', 5, 20),
+                       console_count('ANTIC OK  GTIA BAD POKEY OK  PIA OK', 1, 20),
+                       console_first(5, 20)] + FLAGS3),
+    # START, pressed after the first round's lines, goes on to the suite:
+    # nothing more is sent
+    'con-fault-start': ('diag-cart-8mbit.car', ['--stuck', '3:5:0', '--con', 'START:14'],
+                        [console_round('RAM: BANK 3 BAD, BIT 4', 'DEAD TEST -- FAULT', 5, 40),
+                         ('out', '9 lines at ', 40), (40, 'FOUND: 400/800')] + NOFLAGS),
     # the XL/XE's lines, and a 400/800's fault lines (a chip out: NOT
     # THERE, and the lines after it)
     'con-xl': ('diag-cart-8mbit.car', ['--xl', '--ram', '0'],
@@ -1466,10 +1560,16 @@ CHECKS = {
     'con-antic': ('diag-cart-8mbit.car', ['--ram', '0', '--vcounttop', '128'],
                   [console_matches(60, 7), console_count(chipline('ANTIC', 'BAD'), 1, 60),
                    console_count(chipline('GTIA', '--'), 1, 60)]),
-    # a key held (no phrase: straight to the hold) and SELECT (the tune
-    # again): each line still once a turn
+    # a key held (START, 9 to 39 s: no phrase, each line straight to its
+    # hold): each line still once a turn, in order
     'con-held': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:9:30'],
-                 [console_matches(45, 7)]),
+                 [console_is([TITLE, 'NO RAM', 'DEAD TEST -- FAULT',
+                              line('OS $D800', 'REV A/B, ANY', 'PASS'),
+                              line('OS $E000', 'REV B NTSC', 'PASS'),
+                              line('OS $F000', 'REV B NTSC', 'PASS'),
+                              chipline('ANTIC', 'OK'), chipline('GTIA', 'OK'),
+                              chipline('POKEY', 'OK'), chipline('PIA', 'OK'), TITLE], 50),
+                  console_matches(45, 7)]),
     # POKEY out: the speaker loop, and nothing sent, round after round (a
     # dead POKEY's port can't send; no wait on it either)
     'con-nopokey': ('diag-cart-8mbit.car', ['--ram', '0', '--nopokey'],
@@ -1753,7 +1853,7 @@ def static():
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
             + static_pokey() + static_serial() + static_speaker(table)
-            + static_handover(table))
+            + static_conbank(table) + static_handover(table))
 
 
 def static_handover(table):
@@ -1876,9 +1976,7 @@ def static_speaker(table):
     spk_sil to its display list sp_dl) run with no RAM: every instruction
     in order, no stack, no zero-page or indirect use, and no operand but
     the chips ($D000-$D7FF), the cartridge ($A000-$BFFF) and LDA $0813
-    (ISFAULT's look at stage A's R_ROMBAD, only with the RAM passed). The
-    same for the serial console's lines at a round's start (sh_rnd to
-    sh_rx: console.asm's CONRAM), which run with no RAM too."""
+    (ISFAULT's look at stage A's R_ROMBAD, only with the RAM passed)."""
     lab = {}
     for line in open(BUILD / f'dead{SHOWBK}.lab', encoding='latin-1'):
         p = line.split()
@@ -1886,8 +1984,7 @@ def static_speaker(table):
             lab[p[2].upper()] = int(p[1], 16)
     code = (BUILD / f'dead{SHOWBK}.bin').read_bytes()
     bad, n = [], 0
-    for lo, hi in (('SHOW', 'SH_TUNE'), ('SH_RND', 'SH_RX'), ('SPK_LOOP', 'SP_GQ'),
-                   ('SPK_SIL', 'SP_DL')):
+    for lo, hi in (('SHOW', 'SH_TUNE'), ('SPK_LOOP', 'SP_GQ'), ('SPK_SIL', 'SP_DL')):
         pc = lab[lo]
         while pc < lab[hi]:
             op = code[pc - 0xA000]
@@ -1901,8 +1998,55 @@ def static_speaker(table):
                 bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
             n += 1
             pc += size
-    print(f'the show bank\'s probes, console lines and speaker loop: {n} instructions, no RAM, stack or '
+    print(f'the show bank\'s probes and speaker loop: {n} instructions, no RAM, stack or '
           f'zero page: {"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+def static_conbank(table):
+    """The console bank (conbank.asm, CONBK; static_rid walks it as the
+    machine with no RAM anywhere meets it: no RAM touched at all) as a
+    machine with a good RAM page meets it: every instruction from its
+    entry (cb_go) to its end (cb_end), in order: no stack, no zero-page or
+    indirect use, no unknown opcode, and no operand but the chips
+    ($D000-$D7FF), the cartridge ($A000-$BFFF) and, in RAM, only: a read
+    of stage A's rows (LDA base,X with base in base to base + 200, for
+    base $0400, $4000 or $8000: 240 bytes), the row's length at base +
+    $40F (STX and CPX), and ISFAULT's LDA $0813. Every JMP stays in the
+    code or is XBANK."""
+    bank = ridsyms()['CONBK']
+    lab = {}
+    for line in open(BUILD / f'dead{bank}.lab', encoding='latin-1'):
+        q = line.split()
+        if len(q) == 3:
+            lab[q[2].upper()] = int(q[1], 16)
+    code = (BUILD / f'dead{bank}.bin').read_bytes()
+    bad, n, pc, rows, lens = [], 0, lab['CB_GO'], 0, 0
+    while pc < lab['CB_END']:
+        op = code[pc - 0xA000]
+        mnem, mode = table[op]
+        size = SIZES[mode]
+        arg = int.from_bytes(code[pc - 0xA000 + 1:pc - 0xA000 + size], 'little')
+        base = arg & 0xC000 if arg >= 0x4000 else 0x0400
+        row = mnem == 'LDA' and mode == 'abx' and base in (0x0400, 0x4000, 0x8000) \
+            and arg - base in range(0, 240, 40)
+        length = mnem in ('STX', 'CPX') and mode == 'abs' and arg in (0x080F, 0x440F, 0x840F)
+        rows, lens = rows + row, lens + length
+        if (op in STACKOPS or mnem in ('???', 'TXS')
+                or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
+                or mode in ('abs', 'abx', 'aby') and not (
+                    0xD000 <= arg < 0xD800 or 0xA000 <= arg < 0xC000 or row or length
+                    or arg == 0x0400 + 0x413 and mnem == 'LDA' and mode == 'abs')
+                or mnem == 'JMP' and arg != XBANK and not lab['CB_GO'] <= arg < lab['CB_END']):
+            bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
+        n += 1
+        pc += size
+    if (rows, lens) != (2 * 18, 2 * 18):      # (6 rows of 3 pages: a scan and a send each)
+        bad.append(f'{rows} row reads and {lens} length uses, 36 and 36 wanted')
+    print(f'the console bank ({bank}) with RAM: {n} instructions, no stack or zero page, '
+          f"no RAM but stage A's rows and a length byte: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -2052,7 +2196,8 @@ def static_serial():
     that isn't printable is its hex escape, bytes after the last CR LF a serial
     (cut): line; 1,859 cycles between two bytes is OVERRUN and 1,860 isn't;
     AUDF3 changed 1,859 cycles after a byte is OVERRUN, the same value
-    written again isn't; AUDF3 87 is still 9600 within 2%, AUDF3 40 is
+    written again isn't; STIMER written 1,859 cycles after one is (it
+    starts the timers' count again, whatever is written); AUDF3 87 is still 9600 within 2%, AUDF3 40 is
     BADCLOCK, and so are SKCTL $03 (no send clock) and AUDCTL $08; PBCTL
     $34 (CB2 low) is COMMAND LOW; a byte written in init mode (SKCTL 0)
     isn't in the stream; --nopokey: nothing; --turbo 4: the gap counts
@@ -2102,6 +2247,9 @@ def static_serial():
              ['OVERRUN']),
             ('SKCTL changed 10 cycles after a byte', burst(hi, after=(10, SKCTL, 3)),
              ['OVERRUN']),
+            ('STIMER written 1,859 cycles after a byte', burst(hi, after=(1859, STIMER, 0)),
+             ['OVERRUN']),
+            ('STIMER written 1,860 cycles after a byte', burst(hi, after=(1860, STIMER, 0)), []),
             ('AUDF3 87 (9,521 baud)', burst(hi, audf3=87), []),
             ('AUDF3 40 (19,040 baud)', burst(hi, audf3=40), ['BADCLOCK']),
             ('SKCTL $03 (no send clock)', burst(hi, skctl=3), ['BADCLOCK']),

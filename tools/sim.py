@@ -170,8 +170,9 @@ when nothing was sent. Three flags follow the lines, each once, with its
 first case:
   serial: OVERRUN      two SEROUT writes under 1,860 POKEY cycles apart
                        (a byte at 9600 baud: 10 bits of 186), or AUDCTL,
-                       AUDF3, AUDF4 or SKCTL changed under 1,860 cycles
-                       after one (the byte still going out)
+                       AUDF3, AUDF4 or SKCTL changed, or STIMER written
+                       (it starts the timers' count again), under 1,860
+                       cycles after one (the byte still going out)
   serial: BADCLOCK     a byte written with the port not set to send at
                        9600 baud within 2%: SKCTL bits 6-4 = 010 (the
                        send clock is timer 4; the OS's SIO send value,
@@ -799,10 +800,14 @@ class Atari:
                 a = a & ~self.amask | self.aset     # --piaa0/1: as the PIA decodes it
             if a == 0xD20D:
                 self._serout(v)
-            elif a in (0xD204, 0xD206, 0xD208, 0xD20F) and self.ser:
+            elif a in (0xD204, 0xD206, 0xD208, 0xD209, 0xD20F) and self.ser:
                 cur = self.skctl if a == 0xD20F else self.regs.get(a, 0)
                 gap = self.mpu.processorCycles // self.turbo - self.ser[-1][0]
-                if v != cur and gap < SER_BYTE:
+                if a == 0xD209 and gap < SER_BYTE:     # STIMER: any write restarts the count
+                    self.ser_flags.setdefault('OVERRUN', (
+                        f'STIMER written {gap} cycles after a byte '
+                        f'at {self.line / LINES_PER_MS / 1000:.2f} s'))
+                elif a != 0xD209 and v != cur and gap < SER_BYTE:
                     self.ser_flags.setdefault('OVERRUN', (
                         f'${a:04X} changed ${cur:02X} to ${v:02X} {gap} cycles after a byte '
                         f'at {self.line / LINES_PER_MS / 1000:.2f} s'))

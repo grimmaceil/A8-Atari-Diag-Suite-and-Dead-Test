@@ -1,8 +1,9 @@
-; The serial console's text in the show bank (console.asm's CONRAM sends
-; it): a round's first line (the title, with the build's version), the RAM
-; line, and the verdict (the screen's row 20). ASCII, each line ended CR,
-; LF and a 0 (not sent). A bank's bad bit is a digit CONRAM sends between
-; ca_b<n> and ca_nl. All within 256 bytes of ca (X indexes it).
+; The serial console's text in the console bank (conbank.asm; console.asm's
+; CONRAM1 and CONRAM2 send it): a round's first line (the title, with the
+; build's version), the RAM line, and the verdict (the screen's row 20).
+; ASCII, each line ended CR, LF and a 0 (not sent). A bank's bad bit is a
+; digit CONRAM1 sends between ca_b<n> and ca_nl. All within 256 bytes of ca
+; (X indexes it).
 ca	dta c'DEAD TEST V',[VMAJ+$30],c'.'
 	.if VMIN>9
 	dta [VMIN/10+$30]

@@ -38,6 +38,15 @@ P0PF	= $D004			; player 0's playfield collisions
 	icl 'romid/common.asm'		; its turn list and macros
 	.endif
 
+; SHOW0: the bank a jump to the show bank's phase 0 (Y = 0) goes to: on the
+; 8 Mbit the console bank (conbank.asm), which sends the round's first
+; lines on the serial console and goes on to the show bank itself.
+	.ifdef ROMID
+SHOW0	= CONBK
+	.else
+SHOW0	= DEADBK+1
+	.endif
+
 	opt h-f+
 	org $A000
 dtcold	jmp cold
@@ -127,7 +136,12 @@ sb_8x
 	bne sb_n
 	ldx #DEADBK+4
 sb_a	jmp XBANK
-sb_n	ldx #DEADBK+1		; none: straight to the results
+sb_n
+	.ifdef ROMID
+	lda #0			; (the screen off: the console bank has no display
+	sta DMACTL		; list; the show bank turns it on again)
+	.endif
+	ldx #SHOW0		; none: straight to the results
 	ldy #0
 	jmp XBANK
 	.endif
@@ -135,7 +149,6 @@ sb_n	ldx #DEADBK+1		; none: straight to the results
 	.endif
 	.if DTBANK=DEADBK+1
 	icl 'show.asm'
-	icl 'conram.asm'	; (the serial console's RAM lines: console.asm)
 	icl '../../build/dtextshow.asm'	; (text.txt without NEEDRAM, with SPK: build.py)
 	icl 'romcrc8.asm'	; (v0.15's chip phase's table: no longer read)
 	.ifdef SPEECH

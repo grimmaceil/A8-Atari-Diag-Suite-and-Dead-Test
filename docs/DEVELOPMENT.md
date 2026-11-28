@@ -345,7 +345,7 @@ the font (`font.txt`, `tools/mkfont.py`: characters 0-63, our own) at
 | Bank | What |
 |---|---|
 | 5 | start, stage B (`stageb.asm`): the RAM test with no RAM |
-| 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`); the probes (`probe.asm`) and, with POKEY out, the speaker; a round's first lines on the serial console (`console.asm`, `conram.asm`) |
+| 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`); the probes (`probe.asm`) and, with POKEY out, the speaker |
 | 7, 8, 9 | stage A (`stagea.asm`, `ramcode.asm`, `chips.asm`), one per good page: $0400, $4000, $8000 |
 
 After them come the ROM phase and the words (`ROMID`, `SPEECH`: every
@@ -361,8 +361,9 @@ tail):
 | 10-20 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
 | 21-86 | its read banks (`tools/mkrread.py`, `RIDB_<name>`; the last five, 82-86, the machine test's, `RIDB_MCH_<i>`) |
 | 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
-| 88-113 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 32 words packed one after another, 609 pages in 26 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
-| 114-127 | free (14) |
+| 88 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last of the ROM phase's banks (`RIDN` counts it), so test 1's own CRC32 check covers it |
+| 89-114 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 32 words packed one after another, 609 pages in 26 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
+| 115-127 | free (13) |
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -451,8 +452,9 @@ either out moves that image's bytes.
 "dead test pass" spoken with the screen off (1.3 s), then the hold
 (`spdone`, `ph_t`): the results again for 12.7 s, so the suite starts
 15.0 s after they first showed (Mike, 2026-11-27: "hold the dead test
-pass 15s total"; 13.7 s of it on the screen): `handover` at 16.87 s from
-power-on in the simulator (4.17 s with no hold, 9.18 s with the 6 s one
+pass 15s total"; 13.7 s of it on the screen): `handover` at 17.20 s from
+power-on in the simulator (16.87 s before the serial console, whose nine
+lines go out first, 0.35 s; 4.17 s with no hold, 9.18 s with the 6 s one
 of a commit before). The hold is `PASSN` (4) parts of `T_PASSH` on
 POKEY's voices 3+4 at 15 kHz (one count is 4.17 s at most), Y's
 positions 16 to 19 (bit 5 set: `sdone` tells them from the tune's end);
@@ -515,10 +517,12 @@ period latches, `--nopokey` reads the empty bus and keeps nothing;
 
 **The serial console** (the cartridge; the design's check 26, Mike's
 idea: "serial output would be limited to the cart dead test which does
-not use the disk drive"). Every line the dead test's no-RAM code shows
-goes out of the SIO port's DATA OUT as text at 9600 baud, 8N1, each line
-ended CR LF, for PuTTY on an SIO2PC adapter. `console.asm` has the
-macros; A carries the byte, X indexes the text, Y is never touched.
+not use the disk drive"). Every line the dead test shows goes out of
+the SIO port's DATA OUT as text at 9600 baud, 8N1, each line ended CR
+LF, for PuTTY on an SIO2PC adapter. `console.asm` has the macros; A
+carries the byte, X indexes the text, Y is never touched. Two kinds of
+bank send: the console bank (`conbank.asm`, bank 88) a round's lines,
+and each display bank of the ROM phase its own line.
 
 - **The port** (`CONON`; each value checked against the AHRM's section
   5.6 and Altirra 4.40's `pokey.cpp`):
@@ -545,9 +549,9 @@ macros; A carries the byte, X indexes the text, Y is never touched.
   baud rate's count running out. AUDCTL is that set-up's own.
 - **The screen is off** while a line goes out (`CONON` writes DMACTL 0):
   the frame kernel isn't running, and a line takes up to three frames.
-- **The text** is ready-made ASCII in ROM, so there is no conversion
-  code: the screen line without trailing blanks, then CR, LF and a 0
-  that ends it (`CONLOOP` stops there; the 0 isn't sent).
+- **The text** is ready-made ASCII in ROM: the screen line without
+  trailing blanks, then CR, LF and a 0 that ends it (`CONLOOP` stops
+  there; the 0 isn't sent). Stage A's rows are the exception (below).
   - The display banks: `build.py`'s `rid_ascii` writes each turn's
     copies into `build/rtext.asm`, in pages of 256 bytes at most
     (`asc0` on; a line is never split), with `asc_pg` and `asc_off`
@@ -555,39 +559,73 @@ macros; A carries the byte, X indexes the text, Y is never touched.
     page's loop by a compare chain (`CONPG`; `CONNP` pages, a build
     define; 8 at most). The build prints the size: 7,290 bytes in the
     11 display banks, 5 pages in an XL/XE turn's bank.
-  - The show bank: `conram.asm`, 186 bytes, all within one page of
+  - The console bank: `conram.asm`, 186 bytes, all within one page of
     `ca`. A bank's line is `RAM: BANK n BAD, BIT `, then the bit's
     digit (`CONBIT`), then `ca_nl`.
-- **When:**
-  - `sh_rnd` (`show.asm`), a round's start: `CONRAM` sends the title
-    (the version from `VMAJ`/`VMIN`), the RAM line and the verdict (row
-    20's, by `ISFAULT`). The RAM line is picked as `skf` and `spkf`
-    pick the beeps and the words: bank 1 with no RAM, the zero page,
-    the stack, its lowest bad bit; else bank 2's; else bank 3's; else
-    `RAM PASS`, whatever stage A found. It comes after the probes, so
-    never without a POKEY whose timer runs. A fault with RAM comes back
-    to `sh_rnd` each round (`sd_f`, `rn_e`); with no RAM `RIDEND`
-    re-enters `show`. A pass turns the screen on right after
-    (`cpx #ca_vpe-ca`: X ends at the pass's verdict's 0); a fault's
-    first frame stays dark and `tick` turns it on, so OPTION's flash
-    mode never flashes the screen at a round's start.
-  - `rid_sh` (`romid/turn.asm`), when a line is new (Y = r): `CONSEND`,
-    then `con_x` (the label the chain's loops jump to) and `CONOFF`. The
-    hold (Y = `$80` + r) sends nothing.
-- **Not sent:** stage A's lines (rows 9-14 with RAM: they are made in
-  RAM, not ready-made), the speaker loop's line, anything after the
+- **A round's lines** (the console bank; rulings R32, R33, R35): the
+  title (the version from `VMAJ`/`VMIN`), the RAM line, stage A's rows
+  9-14 where a bank passed, and the verdict (row 20's, by `ISFAULT`).
+  - `CONRAM1` sends the title and the RAM line. The RAM line is picked
+    as `skf` and `spkf` pick the beeps and the words: bank 1 with no
+    RAM, the zero page, the stack, its lowest bad bit; else bank 2's;
+    else bank 3's; else `RAM PASS`, whatever stage A found.
+  - `CONROWS base` sends stage A's six rows from the good page: `base`
+    is `$0400` (DDRA 0), `$4000` (DDRB 0) or `$8000` (S 0), the page
+    stage A ran in, where `OSROW` shows them from. A row is 40 screen
+    codes at `base + 40k`; `CONROW` drops bits 7 and 6 (inverse video)
+    and adds `$20` (the font's characters 0-63 are ASCII `$20`-`$5F`),
+    leaves the trailing blanks out, and skips a blank row. The row's
+    length is kept in one byte of that page, `base + $40F` (stage A's
+    `R_A`, free once stage A is over): the only RAM the console writes,
+    and only on that bank's own good result (ruling R31's RAM path).
+  - `CONRAM2` sends the verdict, then `CONOFF`.
+- **When the console bank sends.** It is entered only by XBANK and
+  always goes on to the show bank's `$A003` with Y as it came:
+  - **Y = 0, a round's start.** Every jump to the show bank's phase 0
+    comes through it: `SHOW0` (`main.asm`: `sb_n`; `stagea.asm`'s
+    `sa_ret`) and `RIDEND` (`romid/common.asm`). It runs the probes
+    itself first (`P_POKEY0`, `P_TIMER`: the show bank runs them again
+    and takes the speaker if they fail), so nothing is sent without a
+    POKEY whose timer runs. Then:
+    - no good page (the ROM phase's machine): the title, the RAM line,
+      the verdict;
+    - a good page and no fault (a pass): all the lines, before the
+      results' first frame;
+    - a good page and a fault: nothing. Its lines go with its words.
+  - **Y > 0, a fault's phrase about to play.** `spkf`'s ways out go to
+    `spk_c` (`show.asm`), which goes to the console bank with Y the
+    phrase's first node. With a good page it sends all the lines; with
+    none, nothing. Back in the show bank, `phase` takes Y to `spk_n`
+    as it would have gone. The screen goes off in the console bank and
+    stays off through the words: one dark spell, 0.36 s longer than
+    the words' alone (2.74 s with bank 3's D4 stuck; 2.38 before). So
+    a fault with RAM has no dark moment of the console's own, and its
+    first lines come with its first words, 7 to 11 s after power-on.
+  - No return address is needed: the Y = 0 way in ends at `show`, as
+    the jump it replaced did, and the Y > 0 way ends at `spk_n`.
+  - With no display list of its own, the bank needs the screen off or a
+    display list in RAM: `RIDEND` and `sb_n` turn the screen off first,
+    and stage A leaves its own little screen (its display list is in
+    the good page), which stays up through the probes.
+- **A display bank's line:** `rid_sh` (`romid/turn.asm`), when a line
+  is new (Y = r): `CONSEND`, then `con_x` (the label the chain's loops
+  jump to) and `CONOFF`. The hold (Y = `$80` + r) sends nothing.
+- **Not sent:** the speaker loop's line (no POKEY), anything after the
   hand-over, and anything from the standalone, the tapes and the disks.
-- **Time:** a round's three lines take 0.05 to 0.07 s, a ROM line or a
-  chip line 0.02 to 0.05 s (2,178 cycles a byte, 43 bytes at most). A
-  400/800's no-RAM round is 0.3 s longer than before, 45.7 s. The pass
-  still holds 15.00 s from the results' first frame; the show bank is
-  in 0.05 s longer.
-- **Room:** the show bank has 169 bytes left below its font (613
-  before; 330 bytes of code and 186 of text went in, and the speaker
-  loop's `NOCROSS` padding came out 67 bytes shorter where it now
-  falls). In a display bank the sender is 62 bytes and 28 a page (202
-  with 5 pages); an XL/XE turn's display bank has 1,034 bytes left. No
-  new bank.
+- **Time:** 2,178 cycles a byte at least.
+  - A pass's nine lines: 282 bytes, 0.35 s, before the results show.
+    The hold is 14.98 s from the results' first frame (15.00 before:
+    its four parts end on frames) and 13.68 s on the screen.
+  - A fault with RAM: 0.36 s more of its words' dark spell, a round.
+  - No RAM: the round's three lines 0.05 s, a ROM line or a chip line
+    0.02 to 0.05 s (43 bytes at most). A 400/800's round is 0.3 s
+    longer than before the console, 45.7 s.
+- **Room:** the console bank holds 2,080 bytes of 7,936 (1,887 of code
+  after its three entries, 186 of text). The show bank is as before the
+  console but for `spk_c`'s 5 bytes: 613 bytes left below its font. In a
+  display bank the sender is 62 bytes and 28 a page (202 with 5 pages);
+  an XL/XE turn's display bank has 1,034 bytes left. One new bank, 88:
+  the word banks moved up one, and 13 banks are free.
 - **Checks:** `con-*` (below); `sim.py`'s `serial:` lines.
 
 **The words** (`tools/mkwords.py`, espeak-ng 1.52.0, the settings in
@@ -812,10 +850,11 @@ simulator (24.7 and 27.9 s before the hold).
   A node its page hasn't (`rsw` 0: never sent) ends the ROM phase
   (`RIDEND`). The build stops if a turn doesn't fit a page, if there are
   more than four pages, if a line has no phrase or a word is missing.
-- **Test 1's self-check** covers the dead banks 5-87 (`DEADCODE` = 5 +
-  `RIDN`: the ROM phase's banks too; the words are data, as the "hello"
-  is): 86 banks with the suite's three, 20 s of them on the 8 Mbit (its
-  line at 77.7 s from power-on in the simulator), with the cartridge's
+- **Test 1's self-check** covers the dead banks 5-88 (`DEADCODE` = 5 +
+  `RIDN`: the ROM phase's banks too, the console bank the last; the
+  words are data, as the "hello"
+  is): 87 banks with the suite's three, 20 s of them on the 8 Mbit (its
+  line at 78.6 s from power-on in the simulator), with the cartridge's
   table CRC32 and its bank counter (see
   [The ROM test's self-check](#the-rom-tests-self-check)).
 
@@ -1251,7 +1290,7 @@ rides it (`C8RIDE`, t_rom.asm):
 ### The skip (the cartridge's count)
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 86 banks, about 20 s) stops at
+cartridge's count of its banks (`selfchk`, 87 banks, about 20 s) stops at
 START or fire, on a stick in port 1 or 2.
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
@@ -1524,7 +1563,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`), `console.asm` and `conram.asm` (the serial console: its macros, the show bank's text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -1730,14 +1769,22 @@ stage A passes and the charge plays on the speaker; `spk-goodpokey*`: a
 good POKEY never takes the speaker, on an 800 and an XL, with RAM and
 without, and with `--turbo 2` and `4`), the serial console (`con-*`:
 `console_is()` checks the first lines of `sim.py`'s `serial:` output in
-order, `console_matches()` that every ROM line and chip line seen in row
-9 is there as the same text and no flag is; `con-noram` and `con-xl` a
-whole round and the next one's start, `con-ram` and `con-pal` a pass,
-`con-bank1`, `-bank2`, `-bank3`, `-zp`, `-stack`, `-hole1`, `-16k` and
-`-romfault` each RAM line and verdict, `con-nochip`, `-antic` and
-`-pokeydead` fault lines, `con-held` a key held, `con-nopokey`,
-`-nopokey-ram` and `con-std` that nothing at all is sent), and the
-machine test's rules
+order; `console_matches()` that every ROM line and chip line seen in row
+9 with no RAM is there as the same text and no flag is;
+`console_round()` that a round with RAM is the title, the RAM line,
+rows 9-14 as a screen has them and the verdict; `console_first()` that
+nothing is sent before a time; `dark_with_words()` that the screen is
+never off but for a spell with words in it. `con-noram` and `con-xl` a
+whole no-RAM round and the next one's start; `con-ram`, `con-pal`,
+`con-xl-ram` and `con-16k` a pass with its rows; `con-bank3` and
+`con-romfault` two rounds of a fault with RAM, no line before the
+words, no dark gap of the console's own; `con-bank1`, `-bank2`, `-zp`,
+`-stack` and `-hole1` each RAM line with the rows of the page stage A
+ran in; `con-chipfault` the chips' row with `GTIA BAD`;
+`con-fault-start` nothing more after START goes on; `con-nochip`,
+`-antic` and `-pokeydead` no-RAM fault lines; `con-held` a key held;
+`con-nopokey`, `-nopokey-ram` and `con-std` that nothing at all is
+sent), and the machine test's rules
 (`mach-*`; `mach-tr-c0e0-settle1` and `-settle3` pin "a difference seen,
 not in all eight bits: an XL/XE" with a bit that reads wrong once and
 then right, on `build/scratch/tr-e0c0.rom`, which `deadtest.py` makes).
@@ -1761,11 +1808,16 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
   may be but the machine test's own (`RMC0`'s write test at $C000). The
-  show bank's probes, console lines and speaker loop (`show` to
-  `sh_tune`, `sh_rnd` to `sh_rx`, `spk_loop` to `sp_gq`, `spk_sil` to
-  `sp_dl`): no stack, no zero-page or indirect
+  show bank's probes and speaker loop (`show` to `sh_tune`, `spk_loop`
+  to `sp_gq`, `spk_sil` to `sp_dl`): no stack, no zero-page or indirect
   use, no operand but the chips, the cartridge and ISFAULT's `LDA
-  $0813` (stage A's `R_ROMBAD`, read only with the RAM passed). And
+  $0813` (stage A's `R_ROMBAD`, read only with the RAM passed). The
+  console bank is walked twice: with the ROM phase's banks, as a machine
+  with no RAM anywhere meets it (no RAM operand reached), and on its
+  own, every instruction from `cb_go` to `cb_end` (`static_conbank`): no
+  stack, no zero-page or indirect use, and in RAM only the 36 row reads
+  (`LDA base+40k,X`), the 36 uses of the length byte (`STX` and `CPX
+  base+$40F`) and ISFAULT's `LDA $0813`. And
   the simulator's `--vcountstuck` model: VCOUNT reads N on every line of
   two frames, NTSC and PAL, while each WSYNC still ends a line; and its
   `--piaa0`/`--piaa1`/`--piaaat` model: $D300-$D303 read back as the
@@ -1780,7 +1832,7 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   and keeps nothing written there, varies with `--emptyread noise`, the
   same for the same `--seed`.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
-  banks a run from bank 5 (5-113), and the `.car` type 75 with the `.bin`'s
+  banks a run from bank 5 (5-114), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
 - `--words`: every word's file whole pages, its first and last level 0,
   its ramps stepping by 1; and every word played from the build's banks
@@ -1854,8 +1906,8 @@ serial: DEAD TEST -- FAULT
   the last CR LF are `serial (cut): <text>`.
 - Three flags follow the lines, each once with its first case:
   - `serial: OVERRUN`: two SEROUT writes under 1,860 POKEY cycles
-    apart, or AUDCTL, AUDF3, AUDF4 or SKCTL changed under 1,860 cycles
-    after one;
+    apart, or AUDCTL, AUDF3, AUDF4 or SKCTL changed, or STIMER written,
+    under 1,860 cycles after one;
   - `serial: BADCLOCK`: a byte written with the port not set to send at
     9600 baud within 2%;
   - `serial: COMMAND LOW`: a byte written with PBCTL holding CB2 low.

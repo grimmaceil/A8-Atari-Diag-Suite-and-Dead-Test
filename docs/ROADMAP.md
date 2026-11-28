@@ -39,11 +39,11 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 | 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done |
 | 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done; **not yet on hardware**. Task 5b brought XL/XE tapes and disks back to about 7.5 s |
 | 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed | done (b018445); **not yet on hardware**. Test 1 on an XL/XE with BASIC: 8K ROM tape 7.5 s, boot disk 7.3 s (were 14.4 and 14.1) |
-| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, the verdict; with no RAM each ROM line and chip line too | done; **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
+| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, rows 9-14 where there is good RAM, the verdict; with no RAM each ROM line and chip line too. A fault with RAM sends them as its words start (no dark gap of its own) | done; **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
 | 7 | all suites, the deploy, Mike's hardware check | last |
 
 **What `_diag` holds now:**
-- The 8 Mbit cartridge is Task 6's build: Task 5b's with the serial console (deployed 2026-11-28 14:33).
+- The 8 Mbit cartridge is Task 6's build after its first fix round: Task 5b's with the serial console (built and deployed 2026-11-28 15:52).
 - The boot disk, the disk set and the tapes are Task 5b's (b018445): Task 6 changed none of them.
 - To rebuild the checkpoint: `git checkout good-2026-11-28`, then `python tools/build.py`.
 
@@ -99,7 +99,7 @@ The first two are also confirmed on Mike's real hardware.
 | A 130XE's extended RAM test catches a bad bank 5. | `src/common/xlram.asm` |
 | Every Atari 8-bit's ROM sockets as printed on the board, with sources. | `docs/design/atari-rom-sockets.md` |
 
-| The spoken words at 15.7 kHz (one voice), with no clicks: each word ramps in and out from silence. They're packed into 26 banks (was 32), and 14 banks are free. A preview is in `build/words-preview.wav`. | `src/deadtest/speak.asm`, `wordbank.asm`, `tools/mkwords.py` |
+| The spoken words at 15.7 kHz (one voice), with no clicks: each word ramps in and out from silence. They're packed into 26 banks (was 32); 13 banks are free (the serial console's bank took one). A preview is in `build/words-preview.wav`. | `src/deadtest/speak.asm`, `wordbank.asm`, `tools/mkwords.py` |
 | The dead test's pass is held for 15 s in all, from the results first showing to the hand-over, with the dark time while the words play counted in (about 13.7 s visible). A good machine reaches the RAM test about 17 s after power-on. | `src/deadtest/show.asm` (`T_PASSH`) |
 
 **At the break (2026-11-27):** everything above is built and reviewed, and the image on `_diag` (10:35) is the final one. Mike should check on the 800:

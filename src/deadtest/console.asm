@@ -5,17 +5,27 @@
 ; bits, no parity, 1 stop bit, no flow control). With no RAM: A carries
 ; the byte, X indexes the text, Y is not touched; no stack, no zero page.
 ;
+; Who sends what:
+;   the console bank (conbank.asm)   a round's lines: the title, the RAM
+;                                    line, stage A's rows 9-14 where there
+;                                    is a good RAM page, the verdict
+;   a turn's display bank            its ROM line or chip line, when
+;   (romid/turn.asm's rid_sh)        it is first shown (no RAM)
+;
 ; The text is ready-made ASCII in ROM (the display banks' copies: build.py's
-; rid_ascii, build/rtext.asm; the show bank's: conram.asm): the
+; rid_ascii, build/rtext.asm; the console bank's: conram.asm): the
 ; screen line without its inverse video and trailing blanks, then CR, LF,
-; and a 0 that ends it (never sent).
+; and a 0 that ends it (never sent). Stage A's rows are the one exception:
+; they are screen codes in the good RAM page, sent from there (CONROW).
 ;
 ; POKEY's set-up (CONON), each value checked against the Altirra Hardware
 ; Reference Manual's POKEY chapter (serial port; timers) and Altirra
 ; 4.40's pokey.cpp:
-;   SKCTL  $23   bits 6-4 = 010: the send clock is timer 4, the receive
-;                clock asynchronous; bits 0-1: the keyboard scan stays on.
-;                The value the OS's SIO sends with.
+;   SKCTL  $23   bits 6-4 = 010: the send clock and the receive clock
+;                are both timer 4 (the manual's table 10: the mode SIO
+;                sends in); bit 4, asynchronous receive, is clear, so
+;                timers 3 and 4 run free; bits 0-1: the keyboard scan
+;                stays on. The value the OS's SIO sends with.
 ;   AUDCTL $28   timers 3 and 4 joined (bit 3), timer 3 on the 1.79 MHz
 ;                clock (bit 5)
 ;   AUDF3  86, AUDF4 0   the joined timer runs out every 86 + 7 = 93
@@ -148,7 +158,11 @@ CON_MAXPG = 8			; the pages CONSEND's chain can pick
 .endm
 
 ; CONBIT: A = a bank's mask (not 0): its lowest set bit's number as a
-; digit, '0' to '7', in A. Uses A and X.
+; digit, '0' to '7', in A. Uses A and X. (The caller reads the mask a
+; second time for this, after its test for 0. With no PIA, DDRA and DDRB
+; are the floating bus and may read differently the second time: a wrong
+; digit then, or with 0 read the loop runs X round to 0 and a NUL goes
+; out. The loop is counted by X either way: it can't hang.)
 .macro CONBIT
 	ldx #'0'
 cn_b	lsr
@@ -158,14 +172,57 @@ cn_b	lsr
 cn_x	txa
 .endm
 
-; CONRAM: a round's first lines out (the show bank's; their text is
-; conram.asm's, at ca): the title; the RAM
-; line, picked as the beep code and the words pick theirs (show.asm's skf
+; CONROW row, len: one of stage A's rows out, from the good RAM page: 40
+; screen codes at row, sent as ASCII (bits 7 and 6 dropped: inverse video;
+; then + $20: the font's characters 0-63 are ASCII $20-$5F) without its
+; trailing blanks, then CR LF; a blank row sends nothing. len is a byte of
+; that page for the row's length (the page passed the RAM test and stage A
+; ran in it: ruling R31's RAM path). Y is kept; uses A and X.
+.macro CONROW
+	ldx #39
+cw_s	lda :1,x
+	bne cw_f
+	dex
+	bpl cw_s
+	jmp cw_x		; (blank)
+cw_f	inx
+	stx :2
+	ldx #0
+cw_n	lda :1,x
+	and #$3F
+	clc
+	adc #$20
+	CONBYTE
+	inx
+	cpx :2
+	bne cw_n
+	lda #13
+	CONBYTE
+	lda #10
+	CONBYTE
+cw_x
+.endm
+
+; CONROWS base: stage A's six rows (the screen's rows 9-14: the OS chips'
+; lines, the chips' row, the live input row, what ANTIC and GTIA measured)
+; from the good page at base (ramcode.asm: R_LINES = base, 40 columns a
+; row; base+$40F is stage A's R_A, free once stage A is over: the length).
+.macro CONROWS
+	CONROW :1,:1+$40F
+	CONROW :1+40,:1+$40F
+	CONROW :1+80,:1+$40F
+	CONROW :1+120,:1+$40F
+	CONROW :1+160,:1+$40F
+	CONROW :1+200,:1+$40F
+.endm
+
+; CONRAM1: a round's first lines out (the console bank's; their text is
+; conram.asm's, at ca): the port on (CONON); the title; the RAM line,
+; picked as the beep code and the words pick theirs (show.asm's skf
 ; and spkf: bank 1 with no RAM, the zero page, the stack, its lowest bad
 ; bit; else bank 2's; else bank 3's; else RAM PASS, whatever stage A
-; found); and the verdict, the screen's row 20 (ISFAULT). X is left at the
-; verdict's end: ca_vpe-ca after a pass. Y is kept; uses A and X.
-.macro CONRAM
+; found). Y is kept; uses A and X.
+.macro CONRAM1
 	CONON
 	ldx #0
 	CONLOOP ca
@@ -212,6 +269,11 @@ cr_d	CONBIT
 	jmp cr_s
 cr_p	ldx #ca_pass-ca
 cr_s	CONLOOP ca
+.endm
+
+; CONRAM2: a round's last line out: the verdict, the screen's row 20
+; (ISFAULT); then the port off (CONOFF). Y is kept; uses A and X.
+.macro CONRAM2
 	ISFAULT cr_f
 	ldx #ca_vp-ca
 	jmp cr_v

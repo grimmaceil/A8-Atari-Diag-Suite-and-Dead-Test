@@ -405,6 +405,11 @@ RIDCHIPS = ['ANT', 'GTI', 'POK', 'PIA']
 # src/deadtest): the turns' spoken phrases (rid_speech_asm), after the read
 # banks, RIDSP.
 RIDSPEECH = 'romid/rspeak.asm'
+# The console bank (src/deadtest/conbank.asm, assembled from src/deadtest):
+# a round's lines on the serial console, the ROM phase's last bank, CONBK
+# (after the speech bank: a program bank, so inside the cartridge's own
+# CRC32 check, DEADCODE).
+RIDCON = 'conbank.asm'
 
 
 def rgo(macro, t, r):
@@ -462,18 +467,20 @@ def rid_layout(deadbk):
     """The ROM phase's banks, from deadbk + DEADN (after the dead test's
     program banks, before the word banks): each built turn's display bank,
     in turn order, then the read banks (mkrread.chains(RIDREAD)), then the
-    speech bank, as [(bank, turn, None)], [(bank, read bank name, its
-    source)] and [(bank, 'SP', RIDSPEECH)] in one list; and the build
+    speech bank, then the console bank, as [(bank, turn, None)], [(bank,
+    read bank name, its source)], [(bank, 'SP', RIDSPEECH)] and [(bank,
+    'CON', RIDCON)] in one list; and the build
     symbols (RIDBK the first bank, RIDN their count, RIDRB the first read
     bank, RIDTN the number of turns, RIDFB_<T> turn T's first bank (and
     XSH's), RIDTB_<T> its display bank, RIDB_<name> each read bank, RIDSP
-    the speech bank)."""
+    the speech bank, CONBK the console bank)."""
     ridbk = deadbk + DEADN
     shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
     banks = [(ridbk + i, t, None) for i, t in enumerate(shown)]
     rb = ridbk + len(banks)
     banks += [(rb + i, name, src) for i, (name, src) in enumerate(mkrread.chains(RIDREAD))]
     banks.append((ridbk + len(banks), 'SP', RIDSPEECH))
+    banks.append((ridbk + len(banks), 'CON', RIDCON))
     syms = {'RIDBK': ridbk, 'RIDN': len(banks), 'RIDRB': rb, 'RIDTN': len(RIDTURNS)}
     for n, t, src in banks:
         if src is None:
@@ -482,6 +489,8 @@ def rid_layout(deadbk):
                 syms[f'RIDFB_{t}'] = n
         elif src == RIDSPEECH:
             syms['RIDSP'] = n
+        elif src == RIDCON:
+            syms['CONBK'] = n
         else:
             syms[f'RIDB_{t}'] = n
     for t in RIDREAD:
@@ -795,8 +804,9 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     the serial console (rid_ascii; CONNP their pages) and its phrases'
     start (rid_speech_asm), then the read banks, each from its own source
     (build/rread-<name>.asm, tools/mkrread.py), then the speech bank
-    (RIDSPEECH, its phrases build/rspeech.asm), each of these two kinds
-    within a dead bank (mkcar.py's CODEMAX). With speech (the 8 Mbit), the
+    (RIDSPEECH, its phrases build/rspeech.asm) and the console bank
+    (RIDCON), each of these three kinds within a dead bank (mkcar.py's
+    CODEMAX). With speech (the 8 Mbit), the
     word banks follow (src/deadtest/wordbank.asm, each with its
     build/wbank.asm: src/deadtest/words/ packed by word_layout: RIDWB on,
     RIDWN of them, RIDW_<name> the bank each word starts in and
@@ -848,8 +858,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
             mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
                                                      RIDTURN=RIDTURNS.index(t), CONNP=pages))
         else:
-            if src == RIDSPEECH:
-                mads('deadtest', RIDSPEECH, out, dict(f, DTBANK=n, DEADBK=deadbk))
+            if src in (RIDSPEECH, RIDCON):
+                mads('deadtest', src, out, dict(f, DTBANK=n, DEADBK=deadbk))
             else:
                 asm = BUILD / f'rread-{t}.asm'
                 asm.write_text(src, encoding='latin-1')
@@ -860,13 +870,16 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
                          f'{mkrread.CODEMAX}')
         outs.append(Path(f'{out}.bin'))
     if con:                            # the serial console's text (console.asm)
-        lab = labels(BUILD / f'dead{deadbk + 1}.lab')
+        lab = labels(BUILD / f"dead{syms['CONBK']}.lab")
         print(f"the serial console: the display banks' ASCII copies "
               f'{sum(size for _, _, size in con)} bytes in {len(con)} banks ('
               + ', '.join(f'{t} {size} in {pages} page{"s" * (pages > 1)}'
                           for t, pages, size in con)
-              + f"); the show bank's RAM lines {lab['CA_VF'] + 21 - lab['CA']} bytes, "
-              f"its code {lab['SH_RX'] - lab['SH_RND']} bytes")
+              + f"); the console bank ({syms['CONBK']}): "
+              f"{lab['CB_END'] - 0xA000} bytes of code, its lines "
+              f"{lab['CA_VF'] + 21 - lab['CA']} bytes, "
+              f"{mkrread.CODEMAX - (BUILD / ('dead%d.bin' % syms['CONBK'])).stat().st_size} "
+              f'bytes free')
     for n, parts in enumerate(wbanks, wordbk):     # the word banks
         (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
         out = BUILD / f'dead{n}'

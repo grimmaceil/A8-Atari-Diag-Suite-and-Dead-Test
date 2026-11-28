@@ -184,12 +184,15 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 .endm
 
 ; RIDEND: out of the ROM phase: PACTL bit 1 clear, the show bank's phase 0
-; (the tune from the start, as v0.15's rn_e).
+; (the tune from the start, as v0.15's rn_e), through the console bank
+; (conbank.asm, CONBK: the next round's first lines on the serial console).
 .macro RIDEND
 	lda PACTL
 	and #$FD
 	sta PACTL
-	ldx #DEADBK+1
+	lda #0			; (the screen off: the console bank has no display
+	sta DMACTL		; list; the show bank turns it on again)
+	ldx #CONBK
 	ldy #0
 	jmp XBANK
 .endm

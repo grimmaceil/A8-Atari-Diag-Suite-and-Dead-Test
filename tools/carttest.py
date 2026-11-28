@@ -97,17 +97,17 @@ def _crc8s(image, slots, screens, events, out):
 def _skipat(t, t1, screens, events, out):
     """('fn', ...) t1-skip's bank: the n of SKIPPED AT BANK n (first seen
     by t1 s) is the counter's last look before the press (t s) or a few
-    banks on, and below the last bank (86). (A top-level function, for
+    banks on, and below the last bank (87). (A top-level function, for
     suitepool's processes: functools.partial(_skipat, t, t1).)"""
     looks = sorted(screens.items())
     before = [int(m.group(1)) for at, sc in looks if at <= t
-              for m in [re.search(r'CHECKING CARTRIDGE: BANK (\d+) OF 86', sc)] if m]
+              for m in [re.search(r'CHECKING CARTRIDGE: BANK (\d+) OF 87', sc)] if m]
     after = [int(m.group(1)) for at, sc in looks if t < at <= t1
              for m in [re.search(r'DIAG CART  SKIPPED AT BANK (\d+)', sc)] if m]
     if not before or not after:
         return [f'no counter before {t} s ({before}) or no SKIPPED AT BANK n by {t1} s']
     n = after[0]
-    if not before[-1] <= n <= min(before[-1] + 12, 85):
+    if not before[-1] <= n <= min(before[-1] + 12, 86):
         return [f'skipped at bank {n}; the counter was at {before[-1]} before the press']
     return []
 

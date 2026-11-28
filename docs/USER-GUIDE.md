@@ -191,9 +191,9 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   its program banks (the tests' three and the dead test's five) against
   the CRC32 stored in it. On an XL/XE it also checks the built-in BASIC,
   switching itself off for the moment it takes to read it. It
-  checks the dead test's no-RAM banks too (86 banks in all).
+  checks the dead test's no-RAM banks too (87 banks in all).
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 86`. That takes about 20 s; then the ROM lines take the counter's
+  OF 87`. That takes about 20 s; then the ROM lines take the counter's
   place.
 - **START or fire skips that count** (Mike: "the cart check takes a lot
   of time so it should have a skip"). The row under the counter says
@@ -567,11 +567,17 @@ or any serial terminal:
 5. Click Open, then switch the Atari on with the cartridge in.
 
 **What you get.** Each line ends with a carriage return and a line feed.
-Every round starts with three lines:
+A good machine sends this once, about two seconds after power-on:
 
 ```
 DEAD TEST V0.16
 RAM PASS
+OS $D800   REV A/B, ANY      $6A5D766E
+OS $E000   REV B NTSC        $D818F3E8
+OS $F000   REV B NTSC        $C1690A9B
+ANTIC OK  GTIA OK  POKEY OK  PIA OK
+INPUT  KEY $--  CONSOL -  STICKS $--
+VCOUNT TOP 130  GTIA FLAG NTSC  TRIES 1
 DEAD TEST -- PASS
 ```
 
@@ -585,17 +591,29 @@ DEAD TEST -- PASS
      lowest bad bit (0 to 7), the same one the beep code gives. The
      beep code counts a bit as its number plus 1, so bit 4 is five
      short beeps.
-3. The verdict, as row 20 of the screen has it: `DEAD TEST -- PASS` or
+3. Rows 9 to 14 of the screen, as they are there (a blank row is left
+   out; text shown in inverse comes as plain text): the OS chips' lines
+   with their CRC32s, the chips' row, the live input row, and what ANTIC
+   and GTIA measured. They need one good RAM bank, so with no RAM at
+   all they aren't sent.
+4. The verdict, as row 20 of the screen has it: `DEAD TEST -- PASS` or
    `DEAD TEST -- FAULT`.
 
-With RAM, that is all: the OS chips' lines and the chips' row are on the
-screen only, so `RAM PASS` with `DEAD TEST -- FAULT` means one of those
-is at fault. A fault with RAM sends its three lines again each round,
-about every 12 seconds. A pass sends them once.
+**When they come:**
 
-With no RAM at all, each line of [With no RAM at
-all](#with-no-ram-at-all) follows as its turn first shows it, exactly as
-on the screen:
+- **A pass:** once, before the results first show. The screen is dark
+  for a third of a second longer while they go out.
+- **A fault with RAM** (a bad bank with another one good, a missing OS
+  chip, a bad chip): every round, right before the fault is spoken. The
+  screen is dark while the words play anyway; the lines go out at the
+  start of that dark spell, which makes it a third of a second longer
+  (2.7 s, say, where it was 2.4). So the first lines come about 7 to 11
+  seconds after power-on, and again about every 8 to 13 seconds. The
+  screen never goes dark just for the console.
+- **No RAM at all:** the title, the RAM line and the verdict at the
+  start of every round, then each line of [With no RAM at
+  all](#with-no-ram-at-all) as its turn first shows it, exactly as on
+  the screen:
 
 ```
 DEAD TEST V0.16
@@ -615,8 +633,11 @@ seconds on a 400/800.
 
 **Good to know:**
 
-- The screen goes dark while a line is sent: up to a twentieth of a
-  second a line, under a tenth at the start of a round.
+- The screen is dark while lines go out, because the dead test can't
+  draw it and send at once. With RAM that is always a moment it is dark
+  anyway (before a pass's results; while a fault is spoken). With no
+  RAM it is up to a twentieth of a second before each line, in the dark
+  gap between two turns, and under a tenth at the start of a round.
 - The rate is 9,623 baud on an NTSC machine and 9,535 on a PAL one, both
   close enough to 9600 for any PC.
 - It needs POKEY: POKEY sends it. With `POKEY BAD: BEEPS ON THE SPEAKER`
