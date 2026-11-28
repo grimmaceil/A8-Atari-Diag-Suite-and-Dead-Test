@@ -70,6 +70,7 @@ the tree design's companion, awaiting Mike's approval.
 
 **Phases** (each deploys for Mike to test on hardware before the next):
 1. The loop for every case, on today's lines. A good machine loops until a fresh press. This phase also removes the PIA-held flow state, fixes stuck SELECT, and stops a machine with no PIA from handing over.
+   It also checks the PIA's select lines (A0 and A1) before stage B keeps anything in the PIA. Stage B doesn't store its results in a PIA that fails that check, and the sticks aren't read with the PIA bad. Phase 0 left this open: an A1 fault from power-on is never named. With no RAM it shows as RAM faults; with RAM, as a dark screen with one note (ruling R17).
 2. The CRC-8 double read on today's lines: a region that isn't steady says UNSTABLE, never PASS.
 3. CRC-16 chains and the new ROM lines. A Python model of the state plan comes first. Then the 400/800 chip lines with the board rules, and the XL/XE rows. The old chains are removed.
 4. The tree: findings, the sockets screen, the spoken keywords plus "R T F M", the pass page, and the guide chapter with its sources.

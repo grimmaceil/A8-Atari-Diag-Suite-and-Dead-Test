@@ -662,10 +662,11 @@ def rid_first(turn):
 
 RIDPAGES = 4            # the ROM phase's node pages (romid/rspeak.asm: two PIA bits)
 # The turns whose phrases go first, into page 0 (both PIA bits set): the
-# PIA's own, so its words survive the faults it finds. With RS0 (A0) open or
-# stuck, PACTL and PBCTL are one register and the page's two bits one bit:
-# only pages 0 and 3 read back; with no PIA the bus reads both bits set:
-# only page 0 does (romid/turn.asm's rd_n reads the page back).
+# PIA's own, so its words survive the faults it finds. With A0 not reaching
+# the PIA (its RS1, pin 35), PACTL and PBCTL are one register and the
+# page's two bits one bit: only pages 0 and 3 read back; with no PIA the bus
+# reads both bits set: only page 0 does (romid/turn.asm's rd_n reads the
+# page back).
 RIDPG0_TURNS = ['PIA']
 
 

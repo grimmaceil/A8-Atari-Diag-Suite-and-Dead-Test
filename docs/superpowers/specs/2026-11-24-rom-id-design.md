@@ -412,8 +412,8 @@ DEVELOPMENT.md describe it. Where it differs from the design above:
   gets every line and its `PIA BAD`, silently (the fault phrase is left
   out there too: the ROM phase's flag, PACTL bit 1, can't be cleared). SELECT or down and OPTION or up work in the hold as
   before the words. (0.16, the PIA's register selects: 548 nodes, and
-  the PIA's turn's phrases first, in page 0, which no PIA, or one with
-  RS0 open, still reads back: its line is spoken there. The
+  the PIA's turn's phrases first, in page 0, which no PIA, or one that
+  A0 doesn't reach, still reads back: its line is spoken there. The
   2026-11-27 deadtest-more design, check 2.)
 - **A press during a word restarts the turns** from the first (no RAM:
   nothing goes on); **an input already held when a turn would speak skips

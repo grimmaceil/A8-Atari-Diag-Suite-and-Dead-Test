@@ -8,8 +8,8 @@
 ; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set
 ; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:
 ; _OK, _BAD, GTIA's _SKIP (--: ANTIC bad) and the PIA's _RS (BAD:
-; REGISTER SELECT: RS0 or RS1, A0 or A1 at its pins). RT_<T>_N: the
-; count.
+; REGISTER SELECT: A0 or A1 not reaching it, its RS1 or RS0).
+; RT_<T>_N: the count.
 RT_XC0_UNK	= 24
 RT_XC0_NONE	= 25
 RT_XC0_UNST	= 26

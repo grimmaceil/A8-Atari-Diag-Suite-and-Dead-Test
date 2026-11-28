@@ -647,14 +647,16 @@ as that phase's last item.
 ### 2. PIA register selects (fix)
 
 - **The fault:** `romid/chips.asm` lines 157-182 write the same value to
-  DDRA and DDRB. With RS0 (A0) open or stuck the two registers are one,
+  DDRA and DDRB. With A0 not reaching the PIA (its RS1, pin 35, open or
+  stuck) the two registers are one,
   the check still passes, and the RAM results in DDRA (bank 1) and DDRB
   (bank 2) write over each other.
 - **The fix:** $55 in DDRA with $AA in DDRB, read both; then swapped.
   PACTL must still read $3C (with its bit 0 as it was) while DDRA is
-  written: that is RS1.
-- **Catches:** RS0 or RS1 open at A102 (400/800) or U23 (800XL, 130XE,
-  1200XL).
+  written: that is A1 (its RS0, pin 36).
+- **Catches:** A0 or A1 not reaching A102 (400/800) or U23 (800XL, 130XE,
+  1200XL): A0 goes to the PIA's RS1, pin 35, and A1 to its RS0, pin 36
+  (ruling R15; first named here by RS pin, swapped).
 - **Line:** `PIA  BAD: REGISTER SELECT`. **Finding:** I1, whose section
   gains the step "the address lines A0 and A1 at the PIA's pins" at the
   METER level.
@@ -665,20 +667,31 @@ as that phase's last item.
   DDRB $AA, both read back; then DDRB $55 (PBCTL the same), DDRA $AA, both
   read back. The ROM phase's line is `BAD: REGISTER SELECT` (`RT_PIA_RS`,
   spoken "pia bad") only for the two signatures: one direction register
-  reading the other's value (RS0), or a control register reading the
-  $55 (RS1, $04 under the mask); any other wrong read stays `BAD`, so no
+  reading the other's value (A0), or a control register reading the
+  $55 (A1, $04 under the mask); any other wrong read stays `BAD`, so no
   PIA at all (the bus's $D3) is `BAD`. Stage A's row 12 says `PIA BAD`.
   The PIA's turn speaks from node page 0 (`build.py`'s `RIDPG0_TURNS`):
-  RS0 makes PACTL and PBCTL one register, so only pages 0 and 3 read
-  back, and no PIA reads as page 0. Found while building it: an RS1
-  fault from power-on spoils stage B's results before any check runs
-  (the RAM looks bad, never "no RAM", so the ROM phase never comes), and
-  with RAM the fault's screen is dark with one note held (the sticks'
-  read, port A through PACTL bit 2, gets a direction or control register:
-  up and down held). `sim.py --piarsat` starts the fault after stage B so
-  the ROM phase's check is tested; the guide tells the user what both
-  look like. A check of the select lines before stage B, and sticks not
-  read with the PIA bad, are left for later.
+  an A0 fault makes PACTL and PBCTL one register, so only pages 0 and 3
+  read back, and no PIA reads as page 0. The pins are checked on the
+  schematics (FSM83 Figure 2-2A: A102's RS1, pin 35, traced to A0, RS0,
+  pin 36, to A1; the 800XL FSM's schematic, scan pages 35-36, and the XE
+  FSM's Figure 2-1: U23's pin 35 drawn as A0, pin 36 as A1; the 800's
+  motherboard schematic not on disk). The simulator's options go by
+  address line: `--piaa0`, `--piaa1` (a level, 0 or 1, required),
+  `--piaaat`.
+- **The Phase 0 limit (ruling R17):** a contact that lets go after the
+  start is caught (with no RAM the round checks the PIA again each time;
+  `sim.py --piaaat` starts the fault after stage B, so the ROM phase's
+  check is tested). An A0 fault from power-on is caught too. An A1 fault
+  from power-on is not: it spoils stage B's results before any check
+  runs, so with no RAM it shows as RAM faults (the RAM looks bad, never
+  "no RAM", and the ROM phase never comes), and with RAM as a dark
+  screen with one note held (stage A finds it, but the sticks' read,
+  port A through PACTL bit 2, gets a direction or control register: up
+  and down held, so the screen is off and the code begins again every
+  frame). The guide says so. Phase 1: a select-line check before stage
+  B; stage B not storing its results in a PIA that fails it; no stick
+  reads with the PIA bad (docs/ROADMAP.md).
 
 ### 3. The speaker when POKEY is bad (fix)
 
@@ -1398,7 +1411,7 @@ as it fits.
 | player to player collisions; player to playfield from the pixels really drawn; players by DMA from ROM | GTIA and ANTIC deeper; the players page |
 | NMIST and NMIRES; ANTIC's DMA stealing cycles, and a HALT that does nothing; an ANTIC address line stuck | ANTIC deeper |
 | a key, a console key, a stick direction or a trigger held from before power-on for the whole run; TRIG1-3 and stick 2 | inputs held; the keys |
-| the PIA with RS0 open (DDRA and DDRB one register); RS1 open; a port A pin stuck; port A reading its pins and port B its latch | fix 2; I2 |
+| the PIA with A0 not reaching it (its RS1: DDRA and DDRB one register); A1 not reaching it (its RS0); a port A pin stuck; port A reading its pins and port B its latch | fix 2; I2 |
 | PBCTL's CB2 as the SIO command line; PACTL's CA2 as the motor, logged | SIO; the motor |
 | SIO at POKEY's level: SKSTAT bit 4, SEROUT, SERIN, IRQST bits 3-5 with their timing; the data-in line held low; a drive that answers a status command, one that says NAK, one that is silent; every SEROUT byte written to a serial output stream (the console's). Today's `siov` works at the OS call | SIO; the serial console |
 | POT0-7 with a paddle plugged in; POTGO's scan time | paddles |
@@ -1425,7 +1438,7 @@ before its phase.
 | each group held from power-on; OPTION or SELECT held | the other groups go on; the `INPUT HELD` line names it; no words, the finding's beep code; OPTION's screen-off and SELECT's restart do not act |
 | each probe on a varying bus (`--emptyread noise`) and with `--nopia` | the probe fails, every time; a probe that passes there is RED |
 | VCOUNT stuck at each of several values; WSYNC returning at once | every screen is left inside its limit |
-| the PIA with RS0 open, with RS1 open | `PIA BAD: REGISTER SELECT`, I1 (passes today: RED) |
+| the PIA with A0 not reaching it, with A1 not reaching it | `PIA BAD: REGISTER SELECT`, I1 (passes today: RED) |
 | POKEY not there | the RAM code on the speaker's log, with the right counts (silent today: RED) |
 | S, DDRA, DDRB, the two bit 0s, PACTL, PBCTL, SKCTL and PORTB at the end of every line and page | as the RAM test left them (rule B8) |
 | every finding's beep code on tones and on the speaker | its long and short counts |
@@ -1571,8 +1584,8 @@ after.
 | 0e | test 1: START or fire skips the cartridge count | `src/system/t_rom.asm` |
 | 0f | the serial console, last (check 26) | `src/deadtest` (a macro in each display bank), `tools/build.py` (the ASCII copies), new optional `tools/siocon.py` |
 
-Also `tools/sim.py` (VCOUNT stuck, WSYNC at once, POKEY not there, RS0
-open, the speaker's log, the serial output stream), `tools/deadtest.py`,
+Also `tools/sim.py` (VCOUNT stuck, WSYNC at once, POKEY not there, A0
+not reaching the PIA, the speaker's log, the serial output stream), `tools/deadtest.py`,
 `docs/USER-GUIDE.md`, `docs/DEVELOPMENT.md` (pyserial, at build time).
 
 0f is last so every later phase's hardware test leaves a text log. On

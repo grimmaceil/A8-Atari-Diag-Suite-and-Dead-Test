@@ -153,11 +153,11 @@ ch_pk	lda #0
 
 ; The PIA, as the ROM phase's turn checks it (romid/chips.asm, which tells
 ; a select fault apart; row 12 has room for BAD only): DDRA and DDRB given
-; $55 and $AA at once, read back, then swapped (with RS0, A0, open or stuck
-; they are one register); after DDRA's $55 PACTL AND #$2C reads $28, bits
-; 2, 3 and 5 as stage B left them, and PBCTL after DDRB's (with RS1, A1,
-; the control register is the direction register). Their results kept
-; here meanwhile.
+; $55 and $AA at once, read back, then swapped (with A0 not reaching the
+; PIA, its RS1, they are one register); after DDRA's $55 PACTL AND #$2C
+; reads $28, bits 2, 3 and 5 as stage B left them, and PBCTL after DDRB's
+; (with A1 not reaching it, its RS0, the control register is the direction
+; register). Their results kept here meanwhile.
 	lda DDRA
 	sta R_SV1
 	lda DDRB

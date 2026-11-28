@@ -171,13 +171,14 @@ cp_b	lda #0
 
 	.elseif RIDTURN=T_PIA
 ; The PIA: DDRA and DDRB given different values at once, $55 and $AA, read
-; back, then swapped. With RS0 (A0, the PIA's pin 36) open or stuck the two
-; are one register: one reads the value the other was given. After DDRA's
-; $55, PACTL AND #$2C must read $28: bits 2, 3 and 5 as stage B left them
-; (SB_CTL; nothing after it changes 3 or 5; bits 0, 1 and 4 hold results
-; and flags, 6 and 7 are the IRQ flags); after DDRB's $55, PBCTL the same.
-; With RS1 (A1, pin 35) open or stuck the control register and the
-; direction register are one, and it reads the $55 there ($04). A select
+; back, then swapped. With address line A0 not reaching the PIA (its RS1,
+; pin 35, open or stuck) the two are one register: one reads the value the
+; other was given. After DDRA's $55, PACTL AND #$2C must read $28: bits 2,
+; 3 and 5 as stage B left them (SB_CTL; nothing after it changes 3 or 5;
+; bits 0, 1 and 4 hold results and flags, 6 and 7 are the IRQ flags);
+; after DDRB's $55, PBCTL the same. With A1 not reaching it (its RS0, pin
+; 36) the control register and the direction register are one, and it
+; reads the $55 there ($04). A select
 ; fault is RT_PIA_RS (BAD: REGISTER SELECT); any other wrong read is
 ; RT_PIA_BAD (no PIA at all reads neither signature). The RAM results wait
 ; in X (DDRA: bank 1's) and Y (DDRB: bank 2's) meanwhile and go back after
@@ -193,12 +194,12 @@ cp_b	lda #0
 	and #$2C
 	cmp #$28
 	beq ci_1
-	cmp #[$55&$2C]		; PACTL reads DDRA's $55: RS1
+	cmp #[$55&$2C]		; PACTL reads DDRA's $55: A1
 	beq ci_r
 	bne ci_b
 ci_1	lda #$AA
 	sta DDRB
-	cmp DDRA		; DDRA reads DDRB's $AA: RS0
+	cmp DDRA		; DDRA reads DDRB's $AA: A0
 	beq ci_r
 	cmp DDRB
 	bne ci_b
@@ -210,12 +211,12 @@ ci_1	lda #$AA
 	and #$2C
 	cmp #$28
 	beq ci_2
-	cmp #[$55&$2C]		; PBCTL reads DDRB's $55: RS1
+	cmp #[$55&$2C]		; PBCTL reads DDRB's $55: A1
 	beq ci_r
 	bne ci_b
 ci_2	lda #$AA
 	sta DDRA
-	cmp DDRB		; DDRB reads DDRA's $AA: RS0
+	cmp DDRB		; DDRB reads DDRA's $AA: A0
 	beq ci_r
 	cmp DDRA
 	bne ci_b

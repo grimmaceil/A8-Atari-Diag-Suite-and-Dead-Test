@@ -388,10 +388,10 @@ for its 3 s. Between the OS lines the screen is dark for a moment more
 
 The words need the PIA to keep their place. With the PIA missing, or
 one that doesn't hold what is written to it or takes one register for
-another, the lines still show, each for 4.5 s, but are not spoken (with
-no PIA, nor is the fault); the PIA's own line is still spoken, from the
-one place such a PIA still keeps, and says `BAD` or
-`BAD: REGISTER SELECT`.
+another, the lines still show, each for 4.5 s, but most are not spoken
+(on an XL/XE the C and D lines still are; with no PIA the fault isn't
+either). The PIA's own line is still spoken, from the one place such a
+PIA still keeps, and says `BAD` or `BAD: REGISTER SELECT`.
 
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
@@ -431,45 +431,53 @@ result, and no key goes on.
 
 #### The PIA's register selects
 
-The PIA picks each of its registers by two address lines, A0 and A1, at
-its pins 36 and 35 (its RS0 and RS1). If one of them doesn't reach it (a
-broken trace, a cracked joint, a socket contact), two registers read as
-one. The dead test gives two of them different values at once and checks
-that each keeps its own:
+The PIA picks each of its registers by two address lines: A0 goes to its
+pin 35 (the PIA's RS1) and A1 to its pin 36 (its RS0). If one of them
+doesn't reach it (a broken trace, a cracked joint, a socket contact), two
+registers read as one. The dead test gives two of them different values
+at once and checks that each keeps its own:
 
 - With RAM, the chips' row says `PIA BAD` and the dead test stops on a
   fault.
-- With no RAM, the PIA's line says `PIA        BAD: REGISTER SELECT`,
-  spoken "P I A bad". `PIA        BAD` alone is any other fault: a PIA
-  that doesn't keep what is written to it, or none there at all.
+- With no RAM, when the round gets to the PIA's line (an A1 fault from
+  power-on keeps it from getting there: below), the line says
+  `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
+  `PIA        BAD` alone is any other fault: a PIA that doesn't keep
+  what is written to it, or none there at all.
 
 What to check, with a meter and the power off: A0 from the CPU to the
-PIA's pin 36 and A1 to its pin 35. The PIA is A102 on a 400 or 800 (on
-the console motherboard), U23 on an 800XL or 130XE. (The Atari 400/800
-Field Service Manual, FD100001, section 1's motherboards:
-<https://archive.org/details/atari400800fieldservicemanualmay1983>; the
-800XL Field Service Manual, FD100740, Figure 1-7, the PIA's pins, and
-its parts list:
-<https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>;
-Sams Computerfacts CC16, the 130XE:
-<https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams>.
-The 400/800 Service Manual's Table 4-1, on page 4-9, gives what each
-pair of the two lines selects.)
+PIA's pin 35, and A1 to its pin 36. The PIA is A102 on a 400 or 800 (on
+the console motherboard), U23 on an 800XL or 130XE. Checked on the
+schematics: the 400's (the Atari 400/800 Field Service Manual, FD100001,
+Figure 2-2A, page 2-4: A102's pin 35, RS1, joins A0 and pin 36, RS0,
+joins A1:
+<https://archive.org/details/atari400800fieldservicemanualmay1983>), the
+800XL's (the 800XL Field Service Manual, FD100740, its schematic, scan
+pages 35 and 36: U23's pin 35 is drawn as A0, pin 36 as A1:
+<https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>)
+and the 130XE's (the Atari XE Field Service Manual, Figure 2-1: U23's
+pin 35 A0, pin 36 A1:
+<https://jsobola.atari8.info/DEREATARI/literatdere/Atari%20XE%20Field%20Service%20Manual.pdf>).
+The 800's own motherboard schematic wasn't checked; its PIA answers at
+the same addresses, which needs the same wiring.
 
 The dead test keeps its own results in the PIA, so such a fault can
-mislead it before it is found:
+mislead it. With no RAM, a contact that lets go after the start is
+caught by the PIA's next line (every round checks it again). One broken
+from power-on is caught for A0, but not for A1:
 
 - **A0 not reaching the PIA:** banks 1 and 2 share one result. With no
-  RAM, the OS lines show but are not spoken; the PIA's own line is.
-- **A1 not reaching the PIA:** the RAM test's results land in the PIA's
-  control registers. With no RAM, the screen then shows banks 1 and 2
-  (or all three) `BAD` instead of `NO RAM`, and the PIA's line never
-  comes. With RAM, the dead test stops on the PIA's fault, but its
-  screen goes dark but for a red border and one note sounds without
-  end: its look at the sticks reads the PIA's other registers, as up
-  and down held. So if the banks read `BAD` where you expected
+  RAM, every line shows, but only the PIA's own is spoken (and on an
+  XL/XE the C and D lines).
+- **A1 not reaching the PIA, from power-on:** the RAM test's results
+  land in the PIA's control registers, so the dead test never names
+  the PIA. With no RAM the screen shows RAM faults: banks 1 and 2 (or
+  all three) `BAD` instead of `NO RAM`, and the PIA's line never comes.
+  With RAM the screen goes dark, a red border only, and one note sounds
+  without end: its look at the sticks reads the PIA's other registers,
+  as up and down held. So if the banks read `BAD` where you expected
   `NO RAM`, or the screen stays dark with one steady note, check A1 at
-  the PIA first.
+  the PIA's pin 36 first.
 
 ### A stuck joystick
 

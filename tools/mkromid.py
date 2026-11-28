@@ -98,7 +98,7 @@ CHIP_TURNS = (('ANT', 'ANTIC', ('OK', 'BAD')), ('GTI', 'GTIA', ('OK', 'BAD', '--
               ('POK', 'POKEY', ('OK', 'BAD')),
               ('PIA', 'PIA', ('OK', 'BAD', 'BAD: REGISTER SELECT')))
 CHIP_SYM = {'OK': 'OK', 'BAD': 'BAD', '--': 'SKIP',   # '--': GTIA when ANTIC is bad
-            'BAD: REGISTER SELECT': 'RS'}            # the PIA's RS0 or RS1 (A0, A1)
+            'BAD: REGISTER SELECT': 'RS'}            # A0 or A1 not reaching the PIA
 
 
 class Rom(NamedTuple):
@@ -514,8 +514,8 @@ def romidsym_asm(roms):
          '; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set',
          "; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:",
          "; _OK, _BAD, GTIA's _SKIP (--: ANTIC bad) and the PIA's _RS (BAD:",
-         '; REGISTER SELECT: RS0 or RS1, A0 or A1 at its pins). RT_<T>_N: the',
-         '; count.']
+         '; REGISTER SELECT: A0 or A1 not reaching it, its RS1 or RS0).',
+         '; RT_<T>_N: the count.']
     for t, lines, syms in turns(roms):
         L += [f'RT_{t}_{s}\t= {v}' for s, v in syms.items()]
     L += ['', '; p1 of each region with no chip there (a floating bus: each byte its',
