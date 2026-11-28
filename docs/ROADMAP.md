@@ -37,9 +37,9 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 | 3 | GTIA's speaker when POKEY is out; POKEY probes a varying bus can't fool | done. **Good on Mike's 800 and 800XL** (the 21:53 build) |
 | 4 | test 1: CRC32 only on RAM the RAM test passed (the cartridge, the 32k+ tape) | done |
 | 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done |
-| 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done; **not yet on hardware**. On an XL/XE tape or disk test 1 now takes about 14 s (was 7.7) |
-| 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed (should bring 14 s back to about 11) | **next** |
-| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC) | next |
+| 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done; **not yet on hardware**. Task 5b brought XL/XE tapes and disks back to about 7.5 s |
+| 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed | done (b018445); **not yet on hardware**. Test 1 on an XL/XE with BASIC: 8K ROM tape 7.5 s, boot disk 7.3 s (were 14.4 and 14.1) |
+| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC) | **in progress** |
 | 7 | all suites, the deploy, Mike's hardware check | last |
 
 **What `_diag` holds now:**
@@ -63,7 +63,7 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 
 ## Side project: the MiSTer fault core (2026-11-28)
 
-A separate repo: `C:/Users/grimm/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`, local only.
+A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`, local only.
 
 - **What it is:** `Atari800_Faults.rbf`, a separately named core with a Faults menu. It injects the dead test's faults, so Mike can test them with no chip pulling:
   - RAM stuck bits;
@@ -77,7 +77,7 @@ A separate repo: `C:/Users/grimm/mister-atari800-faults`, a fork of MiSTer-devel
   - **Done and reviewed, Tasks 0-6:** the toolchain and baseline build, the fault block, the read-source tags, the settings latch, the wiring, the Faults menu page (every option fits the 28-column OSD).
   - **Task 7:** builds, compared with the baseline.
   - **Task 8:** Mike's hardware steps.
-- **Toolchain:** Quartus Prime Lite 17.0.2 at `C:/intelFPGA_lite/17.0`; GHDL 6.0.0 at `C:/Users/grimm/tools/ghdl`.
+- **Toolchain:** Quartus Prime Lite 17.0.2 at `C:/intelFPGA_lite/17.0`; GHDL 6.0.0 at `C:/Users/you/tools/ghdl`.
 - **Blocker:** COMODO antivirus quarantined `quartus_map.exe` (2026-11-28 03:38), so nothing new has been compiled yet. Mike chose to reinstall the 17.0.2 update: `QuartusSetup-17.0.2.602-windows.exe` (1.7 GB, sha1 `79a8938a940d09572b4e24d16e8904b45b5c911a`) from Altera's Quartus Prime Lite 17.0 Windows page, Updates tab. Mike signs in and accepts the licence. Keep COMODO off, or add the exclusion, before the first build.
 
 ## Built on branch `rom-id` (local, not pushed)
