@@ -253,14 +253,14 @@
 
 **Interfaces:**
 - **The wire format:** plain ASCII, inverse dropped (bit 7 cleared), each line ended with CR LF ($0D $0A).
-  - 19,040 baud (AUDF3 $28, AUDF4 $00, AUDCTL $28; spec check 26), 8N1, COMMAND left high.
+  - 9600 baud (Mike): AUDF3 86 ($56), AUDF4 $00, AUDCTL $28, giving 9,623 baud NTSC and 9,535 PAL (spec check 26); 8N1; COMMAND left high.
   - SKCTL takes the OS's SIO send value while sending, then goes back. AUDC3/AUDC4 are silent ($A0) while sending.
   - The implementer checks every constant against the Altirra Hardware Reference Manual: https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf.
 - **`CONSEND`:** sends the ASCII copy of line Y of this bank. Y is kept; A and X are used.
   - The copies sit in 256-byte pages, up to 6 lines a page, 42 bytes each.
   - `asc_off,y` gives a line's first byte within its page; `asc_pg,y` gives its page. A short compare chain on the page picks that page's loop.
-  - Each loop: `lda ascP,x` / `sta SEROUT`, then a delay counted in A (`lda #D` / `sec` / `sbc #1` / `bne`), then the next byte, ending after the LF's delay.
-  - **No IRQST poll, so nothing can hang.** D makes each byte at least 1,100 CPU cycles apart: one byte is 10 bits x 94 cycles = 940. After the LF, one more byte's time passes before anything touches POKEY's channels 3 and 4.
+  - Each loop: `lda ascP,x` / `sta SEROUT`, then a delay counted in A (a padded turn: `lda #D` / `nop`s / `sec` / `sbc #1` / `bne`), then the next byte, ending after the LF's delay.
+  - **No IRQST poll, so nothing can hang.** D and the turn's padding make each byte at least 2,000 CPU cycles apart: one byte at 9600 is 10 bits x 186 cycles = 1,860. After the LF, one more byte's time passes before anything touches POKEY's channels 3 and 4.
   - The implementer may pick another no-RAM dispatch, if it keeps Y, uses only A and X, and has no uncounted wait.
 - **What is sent, and when, in phase 0** (the screen is dark at each of these moments):
 
@@ -275,7 +275,7 @@
 - **`tools/siocon.py` waits for phase N3 (plan's call).** PuTTY reads the console. The tool's one job PuTTY can't do, `--drive1` (answering drive 1's status request), is needed only when the SIO probe is built.
 - **`sim.py`:**
   - Every SEROUT write goes to a serial stream. Each CR LF-ended line is printed as `serial: <text>`, with non-printables as `\xNN`.
-  - `serial: OVERRUN` is printed when two SEROUT writes are under 940 CPU cycles apart, or when AUDCTL, AUDF3, AUDF4 or SKCTL change under 940 cycles after the last SEROUT write.
+  - `serial: OVERRUN` is printed when two SEROUT writes are under 1,860 CPU cycles apart, or when AUDCTL, AUDF3, AUDF4 or SKCTL change under 1,860 cycles after the last SEROUT write (9600 baud).
 - **`deadtest.py`:** a `('fn', t, f)` helper `console_matches(t1)`. Every ROM and chip line that `chipline`/`line` sees on the screen by t1 is in the output as `serial: <same text>`, and `serial: OVERRUN` never appears.
 
 - [ ] **Step 1: Add the serial stream and the overrun flag to `sim.py`,** with a self-check: a hand-written SEROUT burst prints one `serial:` line.
@@ -290,7 +290,7 @@
 - [ ] **Step 5: Write `console.asm`** and call `CONSEND` from `rid_sh` (Y bit 7 clear only) and from `show.asm`.
 - [ ] **Step 6: Run the new checks, then `deadtest` (all), `--static`, `--layout`, `--words`, and `mkrread`/`mkromid --check`.** Expected: all PASS. The round's times on a good machine change by under 0.1 s per line.
 - [ ] **Step 7: Docs.**
-  - **`docs/USER-GUIDE.md`:** a new section, "Logging the dead test on a PC (SIO2PC)". PuTTY: Serial, the adapter's COM port, 19200 (or 19040: the FT232R then runs at about 19,048), 8 data bits, no parity, 1 stop bit, no flow control. Close the disk-emulation program first. Session > Logging > "All session output" for a file. Say that the dead test on the cartridge only sends it, and why, in Mike's words.
+  - **`docs/USER-GUIDE.md`:** a new section, "Logging the dead test on a PC (SIO2PC)". PuTTY: Serial, the adapter's COM port, 9600, 8 data bits, no parity, 1 stop bit, no flow control. Close the disk-emulation program first. Session > Logging > "All session output" for a file. Say that the dead test on the cartridge only sends it, and why, in Mike's words.
   - **`docs/DEVELOPMENT.md`:** `console.asm`, the ASCII copies, the sim's `serial:` lines.
 - [ ] **Step 8:** Restore the release files, then commit: `0.16: the dead test's serial console: every line as text out of the SIO port`.
 
@@ -340,5 +340,5 @@ Mike's real 800, the $E000 chip out, RAM in: a key after the dead test gives a b
 - [ ] **Step 3: `docs/ROADMAP.md`:** Phase 0 built, with what Mike should check on hardware, none of it pulling a chip.
   - the 800 and 800XL with everything in look and sound as before;
   - test 1 on the cartridge: START or fire skips the count;
-  - with the SIO2PC on COM3 and PuTTY at 19200, the dead test's lines arrive as text.
+  - with the SIO2PC on COM3 and PuTTY at 9600, the dead test's lines arrive as text.
 - [ ] **Step 4:** Update the memory notes `project-status` and `next-session`. Restore the release files, then commit: `docs: roadmap: phase 0 built; what Mike checks on hardware`.

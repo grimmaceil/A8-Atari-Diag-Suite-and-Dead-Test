@@ -713,14 +713,23 @@ as that phase's last item.
 - **As built (Phase 0, Task 3):** `src/deadtest/probe.asm` holds
   `P_POKEY0` (`P_POKEY`'s first half: SKCTL 0, RANDOM $FF 8 reads
   running, SKCTL back to 3; the second half is check 10's) and
-  `P_TIMER` (voices 3+4 joined at 64 kHz, 64 ticks, IRQEN bit 2, STIMER:
-  IRQST bit 2 reads 1 x 16, falls within 256 tries, 0 x 8, then 1 x 8
-  with IRQEN cleared; IRQEN and AUDCTL back to 0). `show` runs both
-  first. `P_POKEY0`'s first read waits 27 cycles: in init mode 1s fill
-  RANDOM from the left a bit a cycle, $FF only from 9 cycles after the
-  write (AHRM p 112). The first build read it after 6: good POKEYs on
-  Mike's real 800 and 800XL took the speaker (Altirra's 800 read $FC);
-  the simulator now models the fill. A bus that reads steady $FF (an XL/XE's pull-ups) passes
+  `P_TIMER` (IRQEN 0, voices 3+4 joined at 64 kHz, 64 ticks, STIMER, then
+  IRQEN bit 2: IRQST bit 2 reads 1 x 16, falls within 256 tries of 56
+  cycles, 0 x 8, then 1 x 8 with IRQEN cleared; IRQEN and AUDCTL back to
+  0). `show` runs both first. `P_POKEY0`'s first read waits 87 cycles: in
+  init mode 1s fill RANDOM from the left a bit a cycle, $FF only from 9
+  POKEY cycles after the write (AHRM p 112). The first build read it
+  after 6: good POKEYs on Mike's real 800 and 800XL took the speaker
+  (Altirra's 800 read $FC); the simulator now models the fill. Review
+  round 1: `P_TIMER` set IRQEN bit 2 before STIMER, and from the dead
+  test's start AUDF3/AUDF4 are 0, so timer 4 underflows every tick until
+  STIMER loads the count: one that fell between the two writes latched
+  bit 2 and failed step 1 (Altirra's 800, stage B straight to the show
+  bank: IRQST $F3 on the first read). Now STIMER first (ruling R18; the
+  simulator latches the worst case). The waits have room for the
+  MiSTer's turbo (ruling R19): step 2's 256 tries are 56 cycles each, 8
+  times the count at 1x, twice at 4x; `P_POKEY0`'s 87 cycles are 21.75
+  POKEY cycles at 4x. A bus that reads steady $FF (an XL/XE's pull-ups) passes
   `P_POKEY0` and fails `P_TIMER`; one whose bit 2 varies at random passes
   `P_TIMER` about 1 time in 2^32 (the plan said 2^40: its 16 + 8 + 8
   reads are 32 bits), and a bus varying in every bit passes both about 1
@@ -1030,8 +1039,10 @@ connect it here. That could potentially enable serial console out too."
 
 - **What:** every line the dead test shows is also sent as text out of
   the SIO port's DATA OUT: the ROM lines, the chip lines, the finding,
-  and the RAM results as ready-made text lines. 19200 baud, 8N1, COMMAND
-  left high (not asserted) **(my call)**.
+  and the RAM results as ready-made text lines. 9600 baud (Mike: "I was
+  already thinking 9600 is the next standard and plenty fast. 1200 or
+  2400 would be fine if they match closer"), 8N1, COMMAND left high (not
+  asserted).
   - SIO devices act only on a command frame sent with COMMAND low, so a
     drive ignores the text **(inferred; the builder confirms it with an
     SIO2PC and a real drive if Mike has one)**.
@@ -1060,19 +1071,26 @@ connect it here. That could potentially enable serial console out too."
     cleared). The sender sends that copy, so there is no conversion code
     on the Atari. Cartridge banks are free for the copies; the builder
     prints their size. X indexes, A carries.
-  - Write SEROUT and poll IRQST bit 4 (output ready) with a counted
-    limit. End each line with CR LF ($0D $0A).
+  - Write SEROUT, then a delay counted in A (no IRQST poll), so nothing
+    can hang. End each line with CR LF ($0D $0A).
   - POKEY setup: AUDCTL $28 (3+4 joined, channel 3 at 1.79 MHz), AUDF3
-    $28, AUDF4 $00, SKCTL for async output with key scanning kept. The
-    builder checks the constants against the Altirra Hardware Reference
-    Manual (AHRM).
-  - About 21 ms a line. AUDF3 $28 with the 1.79 MHz clock gives 1789790 /
-    (2 x 47) = 19,040 baud, the SIO's own rate. A PC set to 19200 reads
-    it: 0.8% apart, well inside a UART's tolerance.
+    86 ($56), AUDF4 $00, SKCTL for async output with key scanning kept.
+    The builder checks the constants against the Altirra Hardware
+    Reference Manual (AHRM).
+  - The rate is the clock / (2 x (AUDF + 7)): 1789790 / 186 = 9,623 baud
+    on an NTSC machine (+0.2%), 1773447 / 186 = 9,535 on a PAL one
+    (-0.7%). One value serves both, well inside a UART's tolerance.
+    19200 would have been 19,040 (-0.8%) and 18,866 (-1.7%). 2400 (AUDF
+    366) matches NTSC better (-0.03%), but PAL no better (-1.0%), at
+    175 ms a line.
+  - About 44 ms a line (42 bytes of 10 bits). A byte is 1,860 CPU
+    cycles. The sender's counted delay in A needs a padded turn (7
+    cycles x 256 = 1,792 is short), so that one byte takes at least
+    2,000 cycles.
   - AUDCTL and SKCTL are put back (rule B8).
 - **Its conflict, and when it sends (my call):** today's lines are timed
   on POKEY's timers 3+4 (`romid/turn.asm`, `rid_sh`), and the baud rate
-  uses channels 3+4 too. A line (21 ms) is longer than a frame (16.7
+  uses channels 3+4 too. A line (44 ms) is longer than a frame (16.7
   ms), so it is never sent while the kernel show runs. It is sent in the
   dark moment before its line is shown: between turns, where the screen
   is already black for 0.1-0.2 s (ruling R19). Then the timers are set
@@ -1084,7 +1102,7 @@ connect it here. That could potentially enable serial console out too."
   beside the picture, the words and the speaker.
 - **The user's part:** nothing on the Atari; a PC with an SIO2PC
   adapter, optional. PuTTY settings: Connection type Serial; the
-  adapter's COM port; speed 19200; 8 data bits, no parity, 1 stop bit;
+  adapter's COM port; speed 9600; 8 data bits, no parity, 1 stop bit;
   flow control None. Close the disk-emulation program first, since it
   holds the port. Session > Logging > "All session output" saves a log
   file.
@@ -1349,7 +1367,7 @@ and:
 | "When a chip is bad" | the table of "What still runs", in the user's words: which sound to listen for, what `NOT TESTED` means, which key still goes on |
 | "The beep codes" | the finding's long and short counts |
 | N0, added | the life sign; the RESET key; ticks and then nothing |
-| "Logging the dead test on a PC (SIO2PC)" | the serial console: the adapter, 19200 baud 8N1, PuTTY's settings and its log, optional `tools/siocon.py`, reading the log |
+| "Logging the dead test on a PC (SIO2PC)" | the serial console: the adapter, 9600 baud 8N1, PuTTY's settings and its log, optional `tools/siocon.py`, reading the log |
 
 - Every part number and pin above goes into its section with its source,
   under "Where to read more". The guide's sources list gains the 130XE
@@ -1756,7 +1774,7 @@ check.
     in two turns; the RAM cell probes; `sed` in one bank; a small kernel
     under the pages for the bars.
 28. The serial console (Mike's idea, limited by him to the cartridge dead
-    test): 19200 baud, 8N1, COMMAND left high; every
+    test): 9600 baud (Mike), 8N1, COMMAND left high; every
     line sent; built in phase 0 as its last item; plain ASCII with CR LF,
     read in PuTTY; the build stores the ASCII copies; `tools/siocon.py`
     optional.
