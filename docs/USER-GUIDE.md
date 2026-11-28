@@ -66,6 +66,9 @@ Elsewhere:
   it;
 - S skips the RAM test on the boot disk, the cartridge and the 32k+ tape:
   a tap any time from switching on (line 0 then shows `SKIPPED`);
+- START or fire (a stick in port 1 or 2) skips the cartridge's count of
+  its own banks in test 1 (`START SKIPS THIS CHECK`: see [From the
+  cartridge](#from-the-cartridge));
 - the memory test stops after its pass on any key.
 
 **A joystick** in port 1 or 2 works as the console keys on every screen,
@@ -198,11 +201,13 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   the line says `DIAG CART  SKIPPED AT BANK 12` (the banks it checked).
   A skipped check is not a pass: test 1's result, and the final one, are
   steady yellow and the start-up chirp (not every test ran), unless
-  something failed. A press counts only once START and fire have both
-  been seen up since the count began: held from before, or stuck, it
-  never skips (and a fire button stuck down keeps START from skipping
-  too). After a skip the test waits for you to let go (4 s at most)
-  before its result, so the same press doesn't also leave it.
+  something failed. START, fire on a stick in port 1 and fire on a stick
+  in port 2 each work on their own: a key counts once it has been seen up
+  since the count began, so one held from before, or stuck, never skips,
+  and it doesn't keep the others from skipping (a stuck joystick button
+  is common on a sick machine). After a skip the test waits for you to
+  let go of the key that skipped (4 s at most) before its result, so the
+  same press doesn't also leave it.
 
 #### On an 8 Mbit MaxFlash
 
@@ -597,7 +602,7 @@ unreadable or the screen is switched off:
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
 | ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then one long flash per RAM bank or test that passed |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the start-up chirp: nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the start-up chirp: nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), and on the cartridge when its count of its banks was skipped (START or fire), there and at the end. `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
@@ -622,7 +627,7 @@ Every flash comes with a beep, so you can read the code by eye or by ear.
 |---|---|---|
 | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass |
 | impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone) | bright red | a fail; any beep code follows |
-| one rising chirp (the start-up one) | steady yellow | the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault |
+| one rising chirp (the start-up one) | steady yellow | the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped |
 | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | long beep (about 0.6 s, 440 Hz) | bright red | group A: **where**, counted. The RAM bank (1-4; the 130XE's extra banks are 5-8), or the test number |
 | short beep (about 0.2 s, 880 Hz) | bright red | group B: **what**, counted. For RAM, the data bit, D0 = 1 up to D7 = 8; for a test, the item |

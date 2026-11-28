@@ -1072,25 +1072,30 @@ unknown OS was read again, and its line was named from the first read.
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
 cartridge's count of its banks (`selfchk`, 86 banks, about 20 s) stops at
-START or fire.
+START or fire, on a stick in port 1 or 2.
 
-- **Where:** `sk_show`, before each bank (interrupts are off, so CONSOL
-  bit 0 and TRIG0 are read directly; `CONSOL AND TRIG0`, bit 0, is 1 only
-  when both are up). Row 6, under the counter, says `START SKIPS THIS
-  CHECK` (`selfchk` prints it once; `tr_show` clears row 6 for the ROM
-  lines).
-- **Fresh only:** both up at one look arms it (`SKUP`, cleared at the
-  count's start); from then on either down skips. START or fire held from
-  before the count, or stuck, never skips (a fire button stuck down keeps
-  START from skipping too: "both seen up").
+- **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
+  directly (interrupts are off): bit 0 START (CONSOL bit 0), bit 1 fire on
+  stick 1 (TRIG0), bit 2 fire on stick 2 (TRIG1: USER-GUIDE's promise
+  that a stick in port 1 or 2 is the console keys on every screen, ruling
+  R29). Row 6, under the counter, says `START SKIPS THIS CHECK` (`selfchk`
+  prints it once; `tr_show` clears row 6 for the ROM lines).
+- **Fresh only, each key on its own** (ruling R28): a key seen up since
+  the count began is armed (`SKUP`, a bit a key, cleared at the count's
+  start); an armed key down skips. A key held from before the count, or
+  stuck, never skips, and it keeps no other key from skipping: a stuck
+  joystick button, common on a sick machine, leaves START working, and a
+  stuck START leaves fire. (Task 5's first build armed both together:
+  "both seen up"; a stuck fire then kept START from skipping.)
 - **The skip** (`ss_sk`): sk_show's return is dropped, so `selfchk`
   returns from there with its carry (a bank checked so far failed: item
   6, the line FAILED). The bank count so far goes to `SKAT` (T3D+$1D,
   zero page, for the results page too) and `ROMHAVE` bit 0 (`RH_SK`) is
-  set. Then it waits for START and fire both up, counted: 65,536 scan
-  lines (about 4.2 s) at most; the result's own hold waits for a release
-  anyway (report.asm's `HARMED`), so a key stuck down after the skip only
-  ends the wait.
+  set. Then it waits for the key that skipped (`SKDN`) to come up, only
+  that one (ruling R30: another key held or stuck costs nothing),
+  counted: 65,536 scan lines (about 4.2 s) at most; the result's own hold
+  waits for a release anyway (report.asm's `HARMED`), so a key stuck down
+  after the skip only ends the wait.
 - **Shown:** the self-check's line says `DIAG CART  SKIPPED AT BANK n`
   (ruling R24: the line's own label; n the banks checked), on test 1's
   page and on the results page.
@@ -1103,8 +1108,14 @@ START or fire.
   yellow and never the charge, the result still up 3 s after the press,
   the results page's line), `t1-skip-held` (START down from inside the
   OS's two reads, before the count: no skip, SELF-CHECK OK, green),
-  `t1-skip-fire` (fire held from the RAM summary on: the same) and
-  `t1-skip-key` (a keyboard key in the count: no skip).
+  `t1-skip-fire` (fire held from the RAM summary on: the same),
+  `t1-skip-key` (a keyboard key in the count: no skip),
+  `t1-skip-firestuck` (fire held from the summary, START in the count:
+  the skip, its line within 3 s, so no wait for fire),
+  `t1-skip-startstuck` (START held from before the count, fire in it:
+  the skip) and `t1-skip-fire2` (fire on stick 2: the skip). A broken
+  build that arms the keys together fails `t1-skip-firestuck` and
+  `t1-skip-startstuck`.
 
 ### The ROM list
 
@@ -1363,7 +1374,8 @@ cycles a scan line and a floating bus. It models:
   reads $00 once SECS pass with no CPU access to it; keep the screen
   block out, ANTIC's reads aren't modelled)
 - the VBI, the keyboard (`--key SECS`, `--kb CODE:SECS[:HOLD]`), console
-  keys (`--con KEY:SECS[:HOLD]`), joystick 1 (`--joy UP|DOWN|LEFT|RIGHT|FIRE:SECS[:HOLD]`),
+  keys (`--con KEY:SECS[:HOLD]`), joystick 1 (`--joy UP|DOWN|LEFT|RIGHT|FIRE:SECS[:HOLD]`;
+  `FIRE2`: stick 2's fire, TRIG1),
   paddles, POKEY's interrupt latches
 - real OS and BASIC ROMs (`--osrom`, `--basic`), or made-up ROM bytes
   without them; `--forge` gives the made-up 400/800 OS chips chosen CRC32s;

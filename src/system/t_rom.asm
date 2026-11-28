@@ -27,8 +27,10 @@
 ;
 ; The cartridge's count of its banks (selfchk, about 20 s) can be skipped
 ; (Mike: "the cart check takes a lot of time so it should have a skip"):
-; START or fire, looked at between banks, once both were seen up since the
-; count began (held from before, or stuck, it never skips). Row 6 says
+; START or fire (a stick in port 1 or 2), looked at between banks, each
+; key on its own once it was seen up since the count began (rulings R28,
+; R29: held from before, or stuck, a key never skips, and it keeps no
+; other key from skipping). Row 6 says
 ; START SKIPS THIS CHECK; the self-check's line says SKIPPED AT BANK n
 ; (SKAT), and the result is "not every test ran" (tresult, final: partial),
 ; unless something failed.
@@ -152,8 +154,11 @@ CRCT2	= $0500
 CRCT1	= $0600
 CRCT0	= $0700
 SKN	= TSCR+$13		; selfchk: banks checked so far (the counter)
-SKUP	= TSCR+$10		; selfchk: nonzero once START and fire were both
-	.endif			; seen up (a press skips from then on)
+SKUP	= TSCR+$10		; selfchk: the keys seen up since the count began
+				; (sk_keys' bits): each one, down, skips from then on
+SKDN	= TSCR+$28		; ss_sk: the keys that skipped (the wait is theirs)
+SKT	= TSCR+$29		; sk_keys: the bits as they come in
+	.endif
 CRCSV	= TSCR+$00		; 16: basread's and gameread's looks at RAM
 CRC1	= TSCR+$14		; 20: each slot's first read (slot n at CRC1+4n, as
 				; at OSCRC+4n): crcid's other read
@@ -626,13 +631,13 @@ xg_end
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
 ; meanwhile (sk_show): the 8 Mbit has 86, about 20 s of them. Row 6 says
-; START SKIPS THIS CHECK: START or fire between two banks ends it there
-; (sk_show, ss_sk; C set if a bank checked so far failed).
+; START SKIPS THIS CHECK: START or fire (either stick) between two banks
+; ends it there (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy
 	lda #0
 	sta BWHAVE
 	sta SKN
-	sta SKUP		; START and fire not seen up yet
+	sta SKUP		; no key seen up yet
 	PRINT 6, 0, s_skkey	; (putc writes nothing without a screen block)
 	ldx #CODEBK-1
 sk_bk	stx MTMP
@@ -659,11 +664,14 @@ SKBANKS	= CODEBK
 sk_end	lda BWHAVE
 	cmp #1
 	rts
-; ss_sk: the count skipped (sk_show): the bank it ended at (SKAT, RH_SK),
-; then a wait for START and fire both up, so the press that skipped
-; doesn't also leave the result: 4 s at most (65536 lines; a key stuck
-; down then: the result's own hold waits for it to be released).
-ss_sk	pla			; (sk_show's return: this returns from selfchk)
+; ss_sk: the count skipped (sk_show; A = the keys that skipped): the bank
+; it ended at (SKAT, RH_SK), then a wait for those keys to come up, so the
+; press that skipped doesn't also leave the result (ruling R30: only the
+; key that skipped; another key held or stuck costs nothing): 4 s at most
+; (65536 lines; a key stuck down then: the result's own hold waits for it
+; to be released).
+ss_sk	sta SKDN
+	pla			; (sk_show's return: this returns from selfchk)
 	pla
 	lda SKN
 	sta SKAT
@@ -672,31 +680,31 @@ ss_sk	pla			; (sk_show's return: this returns from selfchk)
 	sta ROMHAVE
 	ldy #0
 ss_w	sta WSYNC
-	lda CONSOL
-	and TRIG0
-	lsr
-	bcs sk_end
+	jsr sk_keys
+	eor #7			; the keys down
+	and SKDN		; of those that skipped
+	beq sk_end
 	dex
 	bne ss_w
 	dey
 	bne ss_w
 	beq sk_end
 
-; sk_show: between two banks, START (CONSOL bit 0) and fire (TRIG0), both
-; read directly (interrupts are off): both up arms the skip (SKUP), and
-; then either down skips the rest (ss_sk); held from before the count, or
-; stuck, it never does. Then the next bank on the counter, row 5 (t_rom
-; clears rows 5 and 6 before the ROM lines go there): CHECKING CARTRIDGE:
-; BANK n OF m. Without a picture, no counter.
-sk_show	lda CONSOL		; 0 = pressed: bit 0 of both is 1 when both
-	and TRIG0		; are up
-	lsr
-	bcc ss_dn
-	inc SKUP		; seen up: a press skips from now on
-	bcs ss_ct		; (always: INC keeps C)
-ss_dn	lda SKUP
+; sk_show: between two banks, the keys (sk_keys), each on its own (rulings
+; R28, R29): one seen up since the count began (SKUP) skips the rest when
+; it is down (ss_sk). Held from before the count, or stuck, a key never
+; skips, and it keeps no other key from skipping. Then the next bank on
+; the counter, row 5 (t_rom clears rows 5 and 6 before the ROM lines go
+; there): CHECKING CARTRIDGE: BANK n OF m. Without a picture, no counter.
+sk_show	jsr sk_keys		; A = the keys up
+	tay
+	ora SKUP		; seen up: armed
+	sta SKUP
+	tya
+	eor #7			; down
+	and SKUP		; and armed
 	bne ss_sk
-ss_ct	inc SKN
+	inc SKN
 	lda DISPOK
 	beq ss_x
 	lda #5
@@ -716,6 +724,22 @@ ss_dec	sta DVAL
 	sta DVAL+1
 	jmp putdec
 ss_x	rts
+; sk_keys: A = the keys up now, 1 = up: bit 0 START (CONSOL bit 0), bit 1
+; fire on stick 1 (TRIG0), bit 2 fire on stick 2 (TRIG1: a stick in port 1
+; or 2 is the console keys on every screen). Read directly: interrupts are
+; off. Keeps X and Y.
+sk_keys	lda TRIG1
+	lsr
+	rol SKT
+	lda TRIG0
+	lsr
+	rol SKT
+	lda CONSOL
+	lsr
+	rol SKT
+	lda SKT
+	and #7
+	rts
 s_skrun	dta d'CHECKING CARTRIDGE: BANK ',$FF
 s_skof	dta d' OF ',$FF
 s_skkey	dta d'START SKIPS THIS CHECK',$FF

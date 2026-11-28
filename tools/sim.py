@@ -601,6 +601,8 @@ class Atari:
                 return (v & ~self.ddra | ora & self.ddra) & 0xFF
             if a == 0xD010:      # TRIG0: fire on stick 1, 0 = pressed (--joy)
                 return 0 if self.active('FIRE') else 1
+            if a == 0xD011:      # TRIG1: fire on stick 2 (--joy FIRE2)
+                return 0 if self.active('FIRE2') else 1
             if a in (0xD302, 0xD303):   # PACTL/PBCTL: bits 0-5 as written (the
                 return self.regs.get(a, 0x3C) & 0x3F   # IRQ flags, 6-7: none)
             if a == 0xD301:
@@ -1458,7 +1460,8 @@ def main():
     ap.add_argument('--con', default='',
                     help='console keys pressed, e.g. START:52,SELECT:60 (seconds)')
     ap.add_argument('--joy', default='',
-                    help='joystick 1, e.g. DOWN:52,FIRE:60 (UP, DOWN, LEFT, RIGHT, FIRE; seconds[:hold])')
+                    help='joystick 1, e.g. DOWN:52,FIRE:60 (UP, DOWN, LEFT, RIGHT, FIRE; seconds[:hold]); '
+                    "FIRE2: stick 2's fire (TRIG1)")
     ap.add_argument('--diskerr', default='',
                     help='.atr: SECTOR[:TIMES],... sectors that fail to read (once, or TIMES times)')
     ap.add_argument('--bss', type=lambda x: int(x, 0),
@@ -1730,8 +1733,8 @@ def main():
     for kv in (x for x in a.joy.split(',') if x):
         key, at, *h = kv.split(':')        # KEY:SECS[:HOLD]
         key = key.upper()
-        hw.press(to_line(at), 'FIRE' if key == 'FIRE' else 'JOY',
-                 {'UP': 1, 'DOWN': 2, 'LEFT': 4, 'RIGHT': 8, 'FIRE': 1}[key],
+        hw.press(to_line(at), key if key in ('FIRE', 'FIRE2') else 'JOY',
+                 {'UP': 1, 'DOWN': 2, 'LEFT': 4, 'RIGHT': 8, 'FIRE': 1, 'FIRE2': 1}[key],
                  float(h[0]) if h else 0.25)
     diskerr = {}
     for kv in (x for x in a.diskerr.split(',') if x):

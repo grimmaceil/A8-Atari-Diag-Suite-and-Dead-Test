@@ -54,6 +54,8 @@ T1U16 = 38                      # s: rom-16k-unstable's
 T1SK = 47                       # s: t1-skip's press, inside the count (40.8 s to 60.8 s)
 T1SKH = 90                      # s: t1-skip-held's look
 T1SKF = 68                      # s: t1-skip-fire's
+T1SKS = 51                      # s: t1-skip-firestuck's START (its count about 43.6-63.6 s)
+T1SKT = 75                      # s: t1-skip-startstuck's fire (its count about 66.4-86.4 s)
 
 
 def _skipat(t, t1, screens, events, out):
@@ -402,6 +404,42 @@ CHECKS = {
     't1-skip-key': ('diag-cart-8mbit.car', ['--con', 'START:40', '--kb', f'3F:{T1SK}:0.3'],
                     [(T1SK + 17, 'DIAG CART  SELF-CHECK OK'), (T1SK + 17, 'TEST 1 PASS'),
                      (T1SK + 17, '!SKIPPED AT BANK')]),
+    # each key on its own (rulings R28-R30): one held or stuck from before
+    # the count keeps no other from skipping, and the wait after the skip
+    # is only for the key that skipped. t1-skip-firestuck: fire held from
+    # the RAM summary (as t1-skip-fire), START at T1SKS in the count: the
+    # skip, its line by T1SKS + 3 (with a wait for fire too it would be
+    # 4.2 s later), yellow. t1-skip-startstuck: START down from 65.4 s
+    # (as t1-skip-held), fire at T1SKT. t1-skip-fire2: fire on stick 2
+    # (TRIG1, sim.py's FIRE2) in a 400/800's count, as t1-skip's START
+    't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
+                                                  '--con', f'START:{T1SKS}'],
+                          [(T1SKS, T1SKS + 3, 'DIAG CART  SKIPPED AT BANK '),
+                           ('fn', T1SKS + 3, functools.partial(_skipat, T1SKS, T1SKS + 3)),
+                           (T1SKS, T1SKS + 3, 'COLBK $1C'), (T1SKS, T1SKS + 5, '!COLBK $C8')]),
+    't1-skip-startstuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
+                                                   '--con', 'START:65.4:30', '--joy', f'FIRE:{T1SKT}'],
+                           [(T1SKT, T1SKT + 3, 'DIAG CART  SKIPPED AT BANK '),
+                            ('fn', T1SKT + 3, functools.partial(_skipat, T1SKT, T1SKT + 3)),
+                            (T1SKT, T1SKT + 5, '!COLBK $C8')]),
+    't1-skip-fire2': ('diag-cart-8mbit.car', ['--con', 'START:40', '--joy', f'FIRE2:{T1SK}'],
+                      [(T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
+                       ('fn', T1SK + 3, functools.partial(_skipat, T1SK, T1SK + 3)),
+                       (T1SK, T1SK + 3, 'COLBK $1C')]),
+
+    # a chip that reads the same twice and matches no listed ROM: UNKNOWN
+    # (inverse), never UNSTABLE, item 3 (tr_un: no RN_UNST, then osids'
+    # carry). The $E000 chip with one byte changed ($E123 = $00: the
+    # reviewer's probe), on the 8K ROM tape and on the cartridge (a key at
+    # 10 s goes on from the dead test's fault, START at the RAM summary)
+    'rom-8k-steady': ('diag-8k-02-rom.cas', ['--rompoke', 'E123=00'],
+                      [(T1U8, 'OS $E000   unknown           $FB292F73'),
+                       (T1U8, '!OS $E000   unstable'), (T1U8, 'TEST 1 fail, ITEMS 3')]),
+    't1-steady': ('diag-cart-8mbit.car', ['--rompoke', 'E123=00', '--kb', '3F:10',
+                                          '--con', 'START:30'],
+                  [(T1U, 'OS $E000   unknown           $FB292F73'),
+                   (T1U, '!OS $E000   unstable'), (T1U, 'OS $D800   REV A/B, ANY      $6A5D766E'),
+                   (T1U, 'TEST 1 fail, ITEMS 3')]),
 }
 
 

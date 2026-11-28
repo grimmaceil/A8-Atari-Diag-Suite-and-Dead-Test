@@ -1289,8 +1289,13 @@ not contradicted that reading.
     key that bounces, must not skip a check.
 - **Fresh only.** START counts after it was seen up once since the count
   began. START held from before, or stuck, never skips.
+- **Each key on its own (rulings R28, R29).** START, fire on stick 1 and
+  fire on stick 2 (TRIG1: a stick in port 1 or 2 is the console keys on
+  every screen) are each armed once seen up; one held or stuck keeps no
+  other from skipping. After a skip the wait is for the key that skipped
+  only (ruling R30).
 - It is looked at between banks, every 0.23 s. Interrupts are off there,
-  so CONSOL and TRIG0 are read directly.
+  so CONSOL, TRIG0 and TRIG1 are read directly.
 - **Shown:** the row under the counter says `START SKIPS THIS CHECK`. The
   result line says `CARTRIDGE  SKIPPED AT BANK n`.
 - **A skipped check is not a pass.** Test 1's result is then the suite's
@@ -1320,11 +1325,14 @@ not contradicted that reading.
   is `UNSTABLE` too.
 - **Which way:** CRC32 twice on every build (`C32TWICE`; `build.py`'s
   `twice_report` prints it). Task 5b puts the CRC-8 rider where it fits.
-- **The skip:** in `sk_show`, before each bank: `CONSOL AND TRIG0` bit 0
-  is 1 when both are up; once seen (`SKUP`), either down skips
-  (`ss_sk`): sk_show's return dropped, `SKAT` (T3D+$1D) the banks
-  checked, `ROMHAVE` bit 0 (`RH_SK`), then a counted wait for both up
-  (65,536 lines, about 4.2 s at most). Row 6 says `START SKIPS THIS
+- **The skip:** in `sk_show`, before each bank: `sk_keys` gives START,
+  fire on stick 1 and fire on stick 2 a bit each (1 up); each key seen
+  up is armed (`SKUP`), and an armed key down skips (`ss_sk`, fix round
+  1: rulings R28, R29; the first build armed START and fire together):
+  sk_show's return dropped, `SKAT` (T3D+$1D) the banks checked,
+  `ROMHAVE` bit 0 (`RH_SK`), then a counted wait for the key that
+  skipped to come up, that one only (R30; 65,536 lines, about 4.2 s at
+  most). Row 6 says `START SKIPS THIS
   CHECK`; the line `DIAG CART  SKIPPED AT BANK n` (ruling R24: the
   self-check line's own label, not `CARTRIDGE`), on the results page
   too; test 1's result and the final partial (ruling R26).
@@ -1353,8 +1361,11 @@ not contradicted that reading.
   `rom-16k-unstable`; `t1-skip` (START in the count: the line, yellow,
   the count stopped, the result still up 3 s on, the results page's
   line), `t1-skip-held` (START down from before the count) and
-  `t1-skip-fire` (fire held): no skip, SELF-CHECK OK, green; and
-  `t1-skip-key` (a keyboard key in the count: no skip). `disktest.py`:
+  `t1-skip-fire` (fire held): no skip, SELF-CHECK OK, green;
+  `t1-skip-key` (a keyboard key in the count: no skip);
+  `t1-skip-firestuck`, `t1-skip-startstuck` and `t1-skip-fire2` (each
+  key on its own, stick 2's fire); `rom-8k-steady` and `t1-steady` (a
+  chip steady but unlisted: `UNKNOWN`, item 3, never `UNSTABLE`). `disktest.py`:
   `t1-stable` (a good XL/XE: PASS, green, no note) and `t1-unstable`
   (the lines on test 1's page and on the RESULTS piece's page).
   `deadtest.py`'s `go-noE000` and `go-noD800` (a chip out, the socket
