@@ -243,19 +243,47 @@ CHECKS = {
                        [(18, 'OS XL/XE   REV 2             $1F9CD270'),
                         (18, 'RAM NOT TESTED'), (17, 22, 'COLBK $1C'), (7, 22, '!COLBK $C8'),
                         ('ev', 7, 22, 0xD200, 81, 'max', 0)]),
-    # no RAM test in this load (the RAM tape ran in another power-on): RAM
-    # NOT TESTED, and the result yellow, never the charge. The 8K ROM tape
-    # (its page and end from 4.8 s); the 16k system tape (test 1 from its
-    # menu at 20 s, its page from 28 s; START at 36 the menu, 8 at 40 the
-    # results: the final yellow too)
-    'rom-8k-ramnt': ('diag-8k-02-rom.cas', [],
-                     [(8, 'RAM NOT TESTED'), (8, 'TEST 1 PASS'), (5, 12, 'COLBK $1C'),
-                      (2, 12, '!COLBK $C8'), ('ev', 2, 12, 0xD200, 81, 'max', 0)]),
-    'rom-16k-ramnt': ('diag-16k-02-system.cas', ['--xl', '--con', 'START:20,START:36',
-                                                 '--kb', '35:40:0.3'],
-                      [(30, 'RAM NOT TESTED'), (29, 34, 'COLBK $1C'),
-                       (42, 46, 'RAM NOT TESTED'), (42, 46, 'COLBK $1C'),
-                       (21, 46, '!COLBK $C8'), ('ev', 21, 46, 0xD200, 81, 'max', 0)]),
+    # test 1 run again after the RAM test, run again from the menu, found a
+    # fault: NOT JUDGED, and its earlier run's PASS gone (MRUN's bit
+    # cleared), not kept on its line, the menu or the results. The 32k+
+    # tape (the reviewer's case): S at 6 s, test 1 judged (PASS, from 16 s);
+    # START at 20 the menu; 0 at 24 the RAM test again, bank 3 D4 found
+    # (its summary by 50 s); START at 62 the menu; 1 at 68 test 1; START at
+    # 72 the menu, test 1 not run. The cartridge's own path (bank 0's RAM
+    # test again; tomenu with KEEP), an XL with bank 4 D2: S at 22 s, test 1
+    # judged (from 44 s); START at 46 the menu; 0 at 48, the summary by
+    # 74 s; START at 76 the menu; 1 at 80; START at 84 the menu
+    't1-32k-rerun': ('diag-32k-xl-xe.cas', ['--xl', '--stuck', '3:5:0',
+                                            '--kb', 'BE:6:1,32:24:0.3,1F:68:0.3',
+                                            '--con', 'START:20,START:62,START:72'],
+                     [(16, 20, 'TEST 1 PASS'), (20, 24, ' 1 ROMS             PASS'),
+                      (62, 66, ' 0 RAM              fail 3'),
+                      (70, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
+                      (70, 'TEST 1 NOT JUDGED: RAM FAULT'), (69, 74, '!TEST 1 PASS'),
+                      (73, 78, ' 1 ROMS             -'), (73, 78, '!1 ROMS             PASS')]),
+    't1-rerun': ('diag-cart-8mbit.car', ['--xl', '--stuck', '4:3:0',
+                                         '--kb', 'BE:22:1,32:48:0.3,1F:80:0.3',
+                                         '--con', 'START:46,START:76,START:84'],
+                 [(44, 46, 'TEST 1 PASS'), (46, 48, ' 1 ROMS             PASS'),
+                  (76, 80, ' 0 RAM              fail 4'),
+                  (82, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
+                  (82, 'TEST 1 NOT JUDGED: RAM FAULT'), (81, 84, '!TEST 1 PASS'),
+                  (85, 88, ' 1 ROMS             -'), (85, 88, '!1 ROMS             PASS')]),
+    # the separate-load builds ignore the rule (ruling R23, Mike: "Power
+    # cycle is likely so ram pass state in ram won't work, just ignore"):
+    # test 1 as before Task 4, no RAM NOT TESTED, and a good machine green
+    # with the charge (AUDF1 81). The 8K ROM tape: its page and its end
+    # from 4.8 s. The 16k system tape: test 1 from its menu at 20 s, its
+    # page from 28 s; START at 36 the menu, 8 at 40 the results (yellow:
+    # tests 2-7 not run), no note there either
+    'rom-8k-norule': ('diag-8k-02-rom.cas', [],
+                      [(8, 'TEST 1 PASS'), (2, 12, '!RAM NOT TESTED'), (5, 12, 'COLBK $C8'),
+                       ('ev', 2, 12, 0xD200, 81, 'min', 1)]),
+    'rom-16k-norule': ('diag-16k-02-system.cas', ['--xl', '--con', 'START:20,START:36',
+                                                  '--kb', '35:40:0.3'],
+                       [(30, 'TEST 1 PASS'), (29, 34, 'COLBK $C8'),
+                        ('ev', 21, 34, 0xD200, 81, 'min', 1),
+                        (42, 46, '|NUMBERS AFTER FAIL'), (21, 46, '!RAM NOT TESTED')]),
 }
 
 

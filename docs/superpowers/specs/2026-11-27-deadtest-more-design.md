@@ -1186,24 +1186,32 @@ shows it too.
 - **A fault:** no ROM read, no bank count; each ROM line (the OS chips or
   the XL/XE image, the self-check, BASIC) `NOT JUDGED: RAM FAULT`; row 20
   `THE DEAD TEST JUDGES THE ROM WITH NO RAM`; no item. The test ends at
-  `tendnr`, not counted as run, so its line is `TEST 1 NOT JUDGED: RAM
-  FAULT` (never PASS), the menu's and the results' `-`, its result
-  `partial` (yellow, the start-up chirp), and the final red for the RAM.
+  `tendnr`, not counted as run, and its `MRUN` bit cleared first (an
+  earlier run's PASS or FAIL goes too: the RAM test run again from the
+  menu can find a fault after test 1 passed). So its line is `TEST 1 NOT
+  JUDGED: RAM FAULT` (never PASS), the menu's and the results' `-`, its
+  result `partial` (yellow, the start-up chirp), and the final red for
+  the RAM.
 - **Not tested:** the CRC32 runs, row 20 `RAM NOT TESTED`, and a pass is
-  `partial` at test 1's result and at the final.
-- **No RAM test in the load** (`diag-8k-02-rom`, its disk in the disk set,
-  `diag-16k-02-system`): "not tested" by build, no `ramstate` and no "not
-  judged" code there (each format carries only code it can run).
+  `partial` at test 1's result and at the final (`SKIPRAM`).
+- **Where (`RAMRULE`):** the cartridge and the 32k+ tape, where the RAM
+  test runs in the same load. The separate-load builds (`diag-8k-02-rom`,
+  its disk in the disk set, `diag-16k-02-system`) ignore the rule (ruling
+  R23, above): their test 1 is as before Task 4, byte for byte.
 - **Not yet the boot disk.** Its ROM piece ($0900-$1BFF, for an 8K
-  machine) had 47 bytes free and the rule takes 191 there (the cartridge's
-  bank 1: 348 free before, 157 after; the 8K ROM tape 100 before, 62
-  after). It is unchanged, byte for byte, until Task 4b (ruling R22) moves
-  the results page and `final` to a piece of their own.
+  machine) had 47 bytes free and the rule takes 199 there (the cartridge's
+  bank 1: 348 free before, 149 after). It is unchanged, byte for byte,
+  until Task 4b (ruling R22) moves the results page and `final` to a
+  piece of their own.
 - **The checks** (`carttest.py`): `t1-ramfault`, a fault the dead test
   passes and the suite's RAM test finds (bank 4, the RAM under an XL/XE's
   OS: ruling R3); `t1-ramfault-dt`, bank 3 through the dead test's fault,
   which a fresh START goes on from (R3's premise, that it halts, did not
-  hold); `t1-skipram`; `rom-8k-ramnt` and `rom-16k-ramnt`.
+  hold); `t1-skipram`; on the 32k+ tape, whose RAM record its own start
+  makes, `t1-32k-ramfault` and `t1-32k-skipram`; test 1 run again after
+  the RAM test run again found a fault, `t1-32k-rerun` and `t1-rerun`
+  (the cartridge's path); and, for R23, `rom-8k-norule` and
+  `rom-16k-norule` (no note, a good machine green with the charge).
 
 ### The rule (Mike)
 

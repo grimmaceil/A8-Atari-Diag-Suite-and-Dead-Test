@@ -27,21 +27,22 @@
 ;     itself). Every ROM line says NOT
 ;     JUDGED: RAM FAULT, row 20 THE DEAD TEST JUDGES THE ROM WITH NO RAM
 ;     (the cartridge's dead test reads the ROMs with no RAM), no item is
-;     set, and the test isn't counted as run (tend's tendnr): its result is
-;     "not every test ran" (partial: yellow, the start-up chirp), and so is
-;     the final's, unless something failed (the RAM's fault did: red).
-;   not tested (S skipped it; the long memory test's way back; or no RAM
-;     test in this load at all): the CRC32 runs and judges, row 20 says
-;     RAM NOT TESTED, and the result is at best "not every test ran".
-; RAM8 (the cartridge, the 32k+ tape, the boot disk): the RAM test is in
-; this load, its result kept as test 0's (ramstate reads it). The others
-; (diag-8k-02-rom, its disk in the disk set, diag-16k-02-system) are loaded
-; with no RAM test in this power-on: "not tested" is a fact of the build,
-; and they carry no ramstate and no "not judged" code, which can't happen
-; there.
-; RAMRULE: all of this. Not yet the boot disk's ROM piece (DISK): it must
-; fit an 8K machine ($0900-$1BFF), had 47 bytes free, and this takes 191
-; there; it reads every ROM as before until the piece has the room.
+;     set, and the test isn't counted as run, an earlier run of it neither
+;     (tend's tendnr, MRUN's bit cleared): its result is "not every test
+;     ran" (partial: yellow, the start-up chirp), and so is the final's,
+;     unless something failed (the RAM's fault did: red).
+;   not tested (S skipped it, or the long memory test's way back): the
+;     CRC32 runs and judges, row 20 says RAM NOT TESTED, and the result is
+;     at best "not every test ran".
+; RAMRULE: all of this, where the RAM test runs in the same load as test 1
+; (RAM8): the cartridge and the 32k+ tape. Not yet the boot disk's ROM
+; piece (DISK): it must fit an 8K machine ($0900-$1BFF), had 47 bytes
+; free, and this takes 199 there; it reads every ROM as before until the
+; piece has the room. The separate-load builds (diag-8k-02-rom, its disk
+; in the disk set, diag-16k-02-system) ignore the rule (ruling R23, Mike:
+; "Power cycle is likely so ram pass state in ram won't work, just
+; ignore"): the RAM test ran in another load, likely another power-on, so
+; test 1 there reads every ROM as before.
 ;
 ; The CRC32 is the reflected one, polynomial $EDB88320. A tape or a disk
 ; takes it a bit at a time (crcpg: no room for a 1K table in 8K). The
@@ -75,13 +76,12 @@
 	.ifndef NOXLREPL
 ROMGAME	= 1
 	.endif
-	.ifndef DISK		; (no room yet on the boot disk: above)
+	.ifdef RAM8		; the RAM test in this load (common.asm's tresult
+	.ifndef DISK		; and tline too); not yet on the boot disk: above
 RAMRULE	= 1
-	.ifdef RAM8		; a RAM fault can reach test 1 (common.asm's tline
-NJUDGE	= 1			; too)
 	.endif
 	.endif
-RH_NJ	= $80			; ROMHAVE bit 7: not judged, a RAM fault (NJUDGE)
+RH_NJ	= $80			; ROMHAVE bit 7: not judged, a RAM fault (RAMRULE)
 RH_NT	= $40			; bit 6: the RAM not tested
 
 CRC	= $86			; 4: CRC32 being built (zero page: the inner loop)
@@ -140,17 +140,15 @@ t_rom	lda #1
 	lda #<s_t1
 	ldy #>s_t1
 	jsr tpage
-	.ifdef NJUDGE
+	.ifdef RAMRULE
 	jsr ramstate		; the RAM as the suite's RAM test left it
 	tax
 	lda rs_have,x
-	.elseif .def RAMRULE
-	lda #RH_NT		; no RAM test in this load: not tested
 	.else
-	lda #0			; (the boot disk: as before, no RAMRULE yet)
+	lda #0			; (no RAMRULE: as before)
 	.endif
 	sta ROMHAVE
-	.ifdef NJUDGE
+	.ifdef RAMRULE
 	bpl tr_ram		; a RAM fault (RH_NJ): no ROM read at all
 	jmp tr_show
 tr_ram
@@ -239,15 +237,18 @@ tr_show
 	lda #5
 	jsr rominfo
 tr_end
-	.ifdef NJUDGE
+	.ifdef RAMRULE
 	bit ROMHAVE		; not judged: not counted as run (its result,
-	bpl tr_x		; and the final's: not every test ran)
+	bpl tr_x		; and the final's: not every test ran), and an
+	lda MRUN		; earlier run of it neither, which a RAM test run
+	and #$FE		; again from the menu has made stale (MRUN bit 0:
+	sta MRUN		; test 1, bitn)
 	jmp tendnr
 tr_x
 	.endif
 	jmp tend
 
-	.ifdef NJUDGE
+	.ifdef RAMRULE
 ; ramstate: the RAM as the suite's own RAM test left it in this power-on,
 ; from its record (test 0's, as the menu and the results show it): A = 0
 ; stable, 1 a fault, 2 not tested.
@@ -1057,7 +1058,7 @@ ri_xl	ldx #0
 ri_bas	lda #<s_rself		; this program's own copy
 	ldy #>s_rself
 	jsr ri_lbl
-	.ifdef NJUDGE
+	.ifdef RAMRULE
 	bit ROMHAVE		; not judged (a RAM fault): not checked either
 	bmi ri_snj
 	.endif
@@ -1115,21 +1116,17 @@ ri_gx
 	ldx #0			; every ROM line, here and on the results page,
 	jsr at			; where they end by row 19)
 	bit ROMHAVE
-	.ifdef NJUDGE
 	bmi ri_dt
-	.endif
 	bvc ri_x
 	lda #<s_rnt		; RH_NT
 	ldy #>s_rnt
 	jmp puts
-	.ifdef NJUDGE
 ri_snj	lda #<s_nj		; the self-check's line
 	ldy #>s_nj
 	bne ri_put
 ri_dt	lda #<s_dtnr		; RH_NJ
 	ldy #>s_dtnr
 	jmp puts
-	.endif
 ri_x	rts
 	.else
 	jmp chinfo
@@ -1155,7 +1152,7 @@ ri_lbl	pha
 ; JUDGED: RAM FAULT, no name, no CRC.
 romline	stx MTMP
 	jsr ri_lbl
-	.ifdef NJUDGE
+	.ifdef RAMRULE
 	bit ROMHAVE
 	bmi rl_nj
 	.endif
@@ -1199,7 +1196,7 @@ rl_hx	lda OSCRC,x
 	bne rl_hx
 	inc CNT
 	rts
-	.ifdef NJUDGE
+	.ifdef RAMRULE
 rl_nj	lda #<s_nj
 	ldy #>s_nj
 	jsr puts
@@ -1231,8 +1228,6 @@ s_rgame	dta d'GAME',$FF
 	.endif
 	.ifdef RAMRULE
 s_rnt	dta d'RAM NOT TESTED',$FF
-	.endif
-	.ifdef NJUDGE
 s_nj	dta d'NOT JUDGED: RAM FAULT',$FF	; (common.asm's tline too)
 s_dtnr	dta d'THE DEAD TEST JUDGES THE ROM WITH NO RAM',$FF
 	.endif

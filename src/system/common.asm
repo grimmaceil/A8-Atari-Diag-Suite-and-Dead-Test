@@ -298,20 +298,14 @@ tr_nl
 	sta CONTVEC
 	lda #>tr_go
 	sta CONTVEC+1
-	.ifdef RAMRULE		; (t_rom.asm. Without a menu: the tape's end,
-	.ifdef MENU		; final, has it)
+	.ifdef RAMRULE		; (t_rom.asm: the RAM test in this load)
 	bit ROMHAVE		; not judged, or the RAM not tested: at best
-	.ifdef NJUDGE		; "not every test ran", yellow
-	bmi tr_pt
-	.endif
+	bmi tr_pt		; "not every test ran", yellow
 	bvs tr_pt
-	.endif
 	.endif
 	jmp pass
 	.ifdef RAMRULE
-	.ifdef MENU
 tr_pt	jmp partial
-	.endif
 	.endif
 tr_go	lda #0
 	sta ENDING
@@ -448,7 +442,7 @@ tline	pha
 	ldy #>s_skipd
 	jmp puts
 tl_ran
-	.elseif .def NJUDGE	; test 1 after a RAM fault, not counted as run
+	.elseif .def RAMRULE	; test 1 after a RAM fault, not counted as run
 	lda bitn-1,x		; (t_rom.asm): never PASS
 	and MRUN
 	bne tl_ran
@@ -543,12 +537,6 @@ fi_all
 	.ifdef CARTSYS
 	lda CARTIN		; (a cartridge hid 8K of the RAM: not all of it ran)
 	bne partial
-	.endif
-	.ifdef RAMRULE
-	.ifndef RAM8		; (test 1 with no RAM test in this load: the RAM
-	bit ROMHAVE		; not tested, t_rom.asm. RAM8: SKIPRAM says it)
-	bvs partial
-	.endif
 	.endif
 	jmp pass		; all passed: the charge, twice
 fi_bad	jmp report
