@@ -192,6 +192,17 @@
   - Guide: test 1's section gives the rule in Mike's words ("rom should be tested for pass/unknown/unstable all without ram, crc32 only if ram is stable") and the three cases.
   - Restore the release files, then commit: `0.16: test 1's CRC32 only on RAM the RAM test passed`.
 
+### Task 4b: the boot disk: its results page and final in their own piece, and test 1's RAM rule there (ruling R22)
+
+Task 4 found the boot disk's ROM piece (an 8K machine, limit $1BFF) with 47 bytes free; the rule costs 191 bytes there. Task 4 gated the rule off on DISK.
+
+**Files:** `tools/build.py`, `tools/mkatr.py`, `src/system/main.asm` (tpiece), `src/system/common.asm` (RESPAGE, XFINAL), `src/system/t_rom.asm`, and `tools/disktest.py`.
+
+- [ ] **Step 1: Write the failing checks.** In `disktest.py`, the boot disk's `t1-ramfault` (`--stuck` directly: the disk has no dead test) shows `NOT JUDGED: RAM FAULT`, and its `t1-skipram` shows `RAM NOT TESTED`. Run them: FAIL (the rule is gated off on DISK).
+- [ ] **Step 2: Split the pieces.** Move the results page and final into their own piece, loaded when they're needed, as the other pieces are. Show that every existing disktest check stays green, and give the free bytes before and after.
+- [ ] **Step 3: Remove the DISK gate.** Run the new checks, then `disktest` alone, then `carttest`. Expected: all PASS.
+- [ ] **Step 4:** Update the guide's boot-disk test 1 lines and DEVELOPMENT.md's piece table. Restore the release files, then commit: `0.16: the boot disk's results page in its own piece; test 1's RAM rule on the boot disk`.
+
 ### Task 5: Test 1: every ROM read twice; START or fire skips the cartridge count (fix 0d part 2, fix 0e)
 
 **Files:**
