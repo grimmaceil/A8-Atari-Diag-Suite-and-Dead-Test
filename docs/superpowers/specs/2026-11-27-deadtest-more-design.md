@@ -658,6 +658,27 @@ as that phase's last item.
 - **Line:** `PIA  BAD: REGISTER SELECT`. **Finding:** I1, whose section
   gains the step "the address lines A0 and A1 at the PIA's pins" at the
   METER level.
+- **As built (Phase 0, Task 2):** both checks (stage A's `chips.asm`, the
+  ROM phase's `romid/chips.asm`) write DDRA $55, then PACTL AND #$2C must
+  read $28 (bits 2, 3 and 5 as `SB_CTL` leaves them; nothing after stage
+  B changes 3 or 5; bits 0, 1, 4, 6 and 7 are in use or IRQ flags), then
+  DDRB $AA, both read back; then DDRB $55 (PBCTL the same), DDRA $AA, both
+  read back. The ROM phase's line is `BAD: REGISTER SELECT` (`RT_PIA_RS`,
+  spoken "pia bad") only for the two signatures: one direction register
+  reading the other's value (RS0), or a control register reading the
+  $55 (RS1, $04 under the mask); any other wrong read stays `BAD`, so no
+  PIA at all (the bus's $D3) is `BAD`. Stage A's row 12 says `PIA BAD`.
+  The PIA's turn speaks from node page 0 (`build.py`'s `RIDPG0_TURNS`):
+  RS0 makes PACTL and PBCTL one register, so only pages 0 and 3 read
+  back, and no PIA reads as page 0. Found while building it: an RS1
+  fault from power-on spoils stage B's results before any check runs
+  (the RAM looks bad, never "no RAM", so the ROM phase never comes), and
+  with RAM the fault's screen is dark with one note held (the sticks'
+  read, port A through PACTL bit 2, gets a direction or control register:
+  up and down held). `sim.py --piarsat` starts the fault after stage B so
+  the ROM phase's check is tested; the guide tells the user what both
+  look like. A check of the select lines before stage B, and sticks not
+  read with the PIA bad, are left for later.
 
 ### 3. The speaker when POKEY is bad (fix)
 

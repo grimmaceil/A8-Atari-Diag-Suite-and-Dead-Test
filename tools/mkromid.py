@@ -44,7 +44,8 @@ XF0 (one 16K chip, regions $C000, $D800, $E000, $F000), 400/800 OD8, OE0,
 OF0 (three chips), then ANT, GTI, POK, PIA (the other chips). Turn T's lines
 r = 0, 1, ...: a ROM turn's candidates k (Atari first), then UNKNOWN, NOT
 THERE, UNSTABLE, BAD BIT 0-7, and on OE0 and OF0 WRONG SET per Atari set and
-SWAP per candidate of the other socket.
+SWAP per candidate of the other socket; a chip turn's OK, BAD, then GTIA's --
+and the PIA's BAD: REGISTER SELECT (CHIP_TURNS).
 
 The machine test (romid/logic.asm's RMKEY) reads $F000-$F7FF (MACH), the
 half of the $F000 chip every 400/800 start runs in: its (p1, p2) in rm_8,
@@ -94,8 +95,10 @@ O_TURNS = (('OD8', 'D8'), ('OE0', 'E0'), ('OF0', 'F0'))
 OTHER = {'E0': 'F0', 'F0': 'E0'}            # the socket a SWAP chip belongs in
 MACH = (0xF000, 0x800)                      # the machine test's 2K: $F000-$F7FF
 CHIP_TURNS = (('ANT', 'ANTIC', ('OK', 'BAD')), ('GTI', 'GTIA', ('OK', 'BAD', '--')),
-              ('POK', 'POKEY', ('OK', 'BAD')), ('PIA', 'PIA', ('OK', 'BAD')))
-CHIP_SYM = {'OK': 'OK', 'BAD': 'BAD', '--': 'SKIP'}   # '--': GTIA when ANTIC is bad
+              ('POK', 'POKEY', ('OK', 'BAD')),
+              ('PIA', 'PIA', ('OK', 'BAD', 'BAD: REGISTER SELECT')))
+CHIP_SYM = {'OK': 'OK', 'BAD': 'BAD', '--': 'SKIP',   # '--': GTIA when ANTIC is bad
+            'BAD: REGISTER SELECT': 'RS'}            # the PIA's RS0 or RS1 (A0, A1)
 
 
 class Rom(NamedTuple):
@@ -510,7 +513,9 @@ def romidsym_asm(roms):
          '; ATARI), then RT_<T>_UNK UNKNOWN, _NONE NOT THERE, _UNST UNSTABLE,',
          '; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set',
          "; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:",
-         "; _OK, _BAD, and GTIA's _SKIP (--: ANTIC bad). RT_<T>_N: the count."]
+         "; _OK, _BAD, GTIA's _SKIP (--: ANTIC bad) and the PIA's _RS (BAD:",
+         '; REGISTER SELECT: RS0 or RS1, A0 or A1 at its pins). RT_<T>_N: the',
+         '; count.']
     for t, lines, syms in turns(roms):
         L += [f'RT_{t}_{s}\t= {v}' for s, v in syms.items()]
     L += ['', '; p1 of each region with no chip there (a floating bus: each byte its',

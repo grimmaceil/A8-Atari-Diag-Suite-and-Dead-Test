@@ -100,6 +100,26 @@ The other chips' faults (the dead test's chip checks):
                            written (the ports and control registers work)
   --nopia                  no PIA at all: $D300-$D3FF read the floating bus
                            (the address's high byte, $D3) and keep nothing
+  --piars0 [LEVEL]         the PIA's RS0 pin (A0, pin 36) open or stuck: it
+                           sees LEVEL (0, the default, or 1) whatever A0 is,
+                           so $D300 = $D301 and $D302 = $D303: port A's
+                           registers and port B's are one (the ports, the
+                           direction registers and the control registers)
+  --piars1 [LEVEL]         its RS1 pin (A1, pin 35): $D300 = $D302 and $D301 =
+                           $D303. LEVEL 0: the control registers can't be
+                           written; from power-on they stay as the PIA's
+                           reset leaves them, 0 (the direction registers
+                           selected), so $D300-$D303 are DDRA, DDRB, DDRA,
+                           DDRB. LEVEL 1: they
+                           are PACTL, PBCTL, PACTL, PBCTL (the direction and
+                           port registers can't be reached)
+  --piarsat SECS           --piars0/--piars1 from SECS seconds on, wired
+                           before (a contact that lets go after the start):
+                           the registers keep what was written, the control
+                           registers too (no reset). From power-on an RS1
+                           fault spoils stage B's results before any check
+                           can see it; this lets the ROM phase's PIA turn
+                           meet one
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over or at the end, the dead: line
 gives its results as the PIA and the stack pointer hold them, and every
@@ -238,6 +258,9 @@ class Atari:
         self.pokeydead = False
         self.piadead = False
         self.nopia = False       # --nopia
+        self.rsmask = 0          # --piars0, --piars1 (piars()): the address bits
+        self.rsset = 0           # the PIA ignores, and the levels its pins see,
+        self.rsline = 0          # from this line on (--piarsat)
         self.ramc000 = False     # --ramc000: a 400/800 with RAM at $C000-$CFFF
         self.slot = False        # --slot: --basic is a cartridge in the slot (XL/XE too)
         self.dmabus = False      # --dmabus: $A000-$BFFF's empty bus reads $00 with DMA on
@@ -250,6 +273,18 @@ class Atari:
         self.romtraps = None     # --romtrap: [the count]
         self.ownfont = None      # --font: the suite's own font (1K), to check the screens by
         self.fontbad = set()     # (the codes check_font has reported)
+
+    def piars(self, rs0, rs1, at=None):
+        """--piars0, --piars1: the PIA's RS0 (A0) or RS1 (A1) pin seen at
+        that level, 0 or 1 (None: wired), whatever the address is; from at
+        seconds on (--piarsat), or from power-on. From power-on with RS1 at
+        0 the control registers can't be written: they stay as the PIA's
+        reset leaves them, 0 (the direction registers selected)."""
+        self.rsmask = (rs0 is not None) | (rs1 is not None) << 1
+        self.rsset = (rs0 or 0) | (rs1 or 0) << 1
+        self.rsline = 0 if at is None else int(at * 1000 * LINES_PER_MS)
+        if rs1 == 0 and at is None:
+            self.regs[0xD302] = self.regs[0xD303] = 0
 
     def trap(self, a):
         """--romtrap: an instruction fetched from ROM at a after the hand-over
@@ -443,6 +478,9 @@ class Atari:
         if self.nopia and 0xD300 <= a < 0xD400:
             return 0xD3          # --nopia: the floating bus
         if 0xD000 <= a < 0xD800:
+            if self.rsmask and 0xD300 <= a < 0xD304 and (not self.rsline
+                                                       or self.line >= self.rsline):
+                a = a & ~self.rsmask | self.rsset   # --piars0/1: as the PIA decodes it
             if 0xD004 <= a < 0xD008:     # P0PF-P3PF
                 return 0 if self.gtiadead else self.pfcoll[a - 0xD004]
             if 0xD000 <= a < 0xD004 or 0xD008 <= a < 0xD010:
@@ -575,6 +613,9 @@ class Atari:
         if self.nopia and 0xD300 <= a < 0xD400:
             return               # --nopia: nothing there to keep it
         if 0xD000 <= a < 0xD800:
+            if self.rsmask and 0xD300 <= a < 0xD304 and (not self.rsline
+                                                       or self.line >= self.rsline):
+                a = a & ~self.rsmask | self.rsset   # --piars0/1: as the PIA decodes it
             if a == 0xD20E:
                 self.irqen, self.irqen_line = v, self.line
             if a == 0xD209:
@@ -1232,6 +1273,14 @@ def main():
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
     ap.add_argument('--nopia', action='store_true',
                     help='no PIA: $D300-$D3FF read $D3 and keep nothing')
+    ap.add_argument('--piars0', type=int, nargs='?', const=0, default=None, choices=(0, 1),
+                    metavar='LEVEL', help="the PIA's RS0 (A0) at LEVEL (0): $D300 = $D301, "
+                    '$D302 = $D303')
+    ap.add_argument('--piars1', type=int, nargs='?', const=0, default=None, choices=(0, 1),
+                    metavar='LEVEL', help="the PIA's RS1 (A1) at LEVEL (0): $D300 = $D302, "
+                    '$D301 = $D303')
+    ap.add_argument('--piarsat', type=float, default=None, metavar='SECS',
+                    help='--piars0/--piars1 from SECS seconds on (wired before)')
     ap.add_argument('--floatnoise', action='store_true',
                     help='no RAM and no ROM below $C000 reads a random byte each read')
     ap.add_argument('--ramc000', action='store_true',
@@ -1348,6 +1397,7 @@ def main():
     hw.vstuck = a.vcountstuck
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
     hw.nopia = a.nopia
+    hw.piars(a.piars0, a.piars1, a.piarsat)
     hw.ramc000 = a.ramc000
     if a.ramc000:                    # its power-on contents: anything
         hw.ram[0xC000:0xD000] = bytes((i * 7 + 3) & 0xFF for i in range(0x1000))
@@ -1484,6 +1534,8 @@ def main():
             mpu.pc = car[b + 0x1FFE] | car[b + 0x1FFF] << 8
             return
         hw.regs.clear()
+        if a.piarsat is None:              # (RS1 at 0 from power-on: the OS
+            hw.piars(a.piars0, a.piars1)   # can't set them either)
         hw.ddrb = 0xFF if hw.xl else 0x00
         hw.ddra = 0x00
         for i in range(0x800):

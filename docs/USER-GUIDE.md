@@ -246,8 +246,11 @@ It tests, in about three seconds:
   [With no RAM at all](#with-no-ram-at-all).
 - **ANTIC, GTIA, POKEY and the PIA:** the frame and its line count, the
   PAL/NTSC flag against it, a player's collision with the text, POKEY's
-  random numbers and a timer, the PIA's registers. `BAD` beside a chip is
-  a fault; with ANTIC bad, GTIA shows `--` (both its checks need ANTIC).
+  random numbers and a timer, the PIA's registers (two given different
+  values at once, so a PIA that takes one for the other is caught: see
+  [The PIA's register selects](#the-pias-register-selects)). `BAD` beside
+  a chip is a fault; with ANTIC bad, GTIA shows `--` (both its checks need
+  ANTIC).
   The row under it shows what ANTIC and GTIA measured: VCOUNT's
   top (130 on NTSC, 155 on PAL), GTIA's PAL/NTSC flag, and the tries ANTIC
   took (up to three, so a glitch right after a quick power off and on
@@ -368,22 +371,27 @@ the lines. A line takes about 5.5 to 6.5 s in all, a round about 46 s
 The other chips' lines say `OK` or `BAD`, by the same checks as with RAM
 (ANTIC's frame, GTIA's PAL flag and a collision, POKEY's random numbers
 and a timer, the PIA's registers, which hold the RAM results and get them
-back after). With ANTIC bad, GTIA shows `--`: not checked. An ANTIC
+back after). With ANTIC bad, GTIA shows `--`: not checked. The PIA's line
+can also say `BAD: REGISTER SELECT` (see
+[The PIA's register selects](#the-pias-register-selects)). An ANTIC
 whose line counter is stuck scrambles the screen, but the turns go on.
 
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E
 swapped", "D unknown", "E not there", "E unstable", "D bad bit three",
-"antic pass", "pokey bad", "G T I A not checked". The names (a
+"antic pass", "pokey bad", "G T I A not checked" (and "P I A bad" for
+`BAD: REGISTER SELECT` too). The names (a
 revision, a replacement's name) are on the screen only. The screen goes
 dark while the words play, about 1 to 2 s a line, then the line is back
 for its 3 s. Between the OS lines the screen is dark for a moment more
 (up to about 0.3 s) while the next part is read.
 
 The words need the PIA to keep their place. With the PIA missing, or
-one that doesn't hold what is written to it, the lines still show, each
-for 4.5 s, but are not spoken (nor is the fault), and the PIA's own line
-says `BAD`.
+one that doesn't hold what is written to it or takes one register for
+another, the lines still show, each for 4.5 s, but are not spoken (with
+no PIA, nor is the fault); the PIA's own line is still spoken, from the
+one place such a PIA still keeps, and says `BAD` or
+`BAD: REGISTER SELECT`.
 
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
@@ -420,6 +428,48 @@ cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
 the dead test on its own for any 8K cartridge: the RAM test with no RAM,
 its screen and its beeps. It has no suite to go on to: it stays on its
 result, and no key goes on.
+
+#### The PIA's register selects
+
+The PIA picks each of its registers by two address lines, A0 and A1, at
+its pins 36 and 35 (its RS0 and RS1). If one of them doesn't reach it (a
+broken trace, a cracked joint, a socket contact), two registers read as
+one. The dead test gives two of them different values at once and checks
+that each keeps its own:
+
+- With RAM, the chips' row says `PIA BAD` and the dead test stops on a
+  fault.
+- With no RAM, the PIA's line says `PIA        BAD: REGISTER SELECT`,
+  spoken "P I A bad". `PIA        BAD` alone is any other fault: a PIA
+  that doesn't keep what is written to it, or none there at all.
+
+What to check, with a meter and the power off: A0 from the CPU to the
+PIA's pin 36 and A1 to its pin 35. The PIA is A102 on a 400 or 800 (on
+the console motherboard), U23 on an 800XL or 130XE. (The Atari 400/800
+Field Service Manual, FD100001, section 1's motherboards:
+<https://archive.org/details/atari400800fieldservicemanualmay1983>; the
+800XL Field Service Manual, FD100740, Figure 1-7, the PIA's pins, and
+its parts list:
+<https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>;
+Sams Computerfacts CC16, the 130XE:
+<https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams>.
+The 400/800 Service Manual's Table 4-1, on page 4-9, gives what each
+pair of the two lines selects.)
+
+The dead test keeps its own results in the PIA, so such a fault can
+mislead it before it is found:
+
+- **A0 not reaching the PIA:** banks 1 and 2 share one result. With no
+  RAM, the OS lines show but are not spoken; the PIA's own line is.
+- **A1 not reaching the PIA:** the RAM test's results land in the PIA's
+  control registers. With no RAM, the screen then shows banks 1 and 2
+  (or all three) `BAD` instead of `NO RAM`, and the PIA's line never
+  comes. With RAM, the dead test stops on the PIA's fault, but its
+  screen goes dark but for a red border and one note sounds without
+  end: its look at the sticks reads the PIA's other registers, as up
+  and down held. So if the banks read `BAD` where you expected
+  `NO RAM`, or the screen stays dark with one steady note, check A1 at
+  the PIA first.
 
 ### A stuck joystick
 

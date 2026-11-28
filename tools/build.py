@@ -628,13 +628,15 @@ def rid_phrase(turn, text):
     """The words that follow the first (rid_first) for turn's line text: a
     ROM turn's PASS pass, NOT ATARI not_atari, WRONG SET wrong_set, SWAP
     swap, UNKNOWN unknown, NOT THERE not_there, UNSTABLE unstable, BAD BIT n
-    bad bit d<n>; a chip turn's OK pass, BAD bad, -- skipped. (Names are on
-    screen, not spoken.) None for any other line."""
+    bad bit d<n>; a chip turn's OK pass, BAD bad, -- skipped, the PIA's BAD:
+    REGISTER SELECT bad too. (Names are on screen, not spoken.) None for any
+    other line."""
     reg = dict(XL_TURNS + O_TURNS).get(turn)
     if reg is None:
         chip = next(c for t, c, _ in CHIP_TURNS if t == turn)
         return {chipline(chip, 'OK'): ['pass'], chipline(chip, 'BAD'): ['bad'],
-                chipline(chip, '--'): ['skipped']}.get(text)
+                chipline(chip, '--'): ['skipped'],
+                chipline(chip, 'BAD: REGISTER SELECT'): ['bad']}.get(text)
     lab = label(reg)
     exact = {line(lab, 'UNKNOWN'): ['unknown'], line(lab, 'NOT THERE'): ['not_there'],
              line(lab, 'UNSTABLE'): ['unstable'],
@@ -659,6 +661,12 @@ def rid_first(turn):
 
 
 RIDPAGES = 4            # the ROM phase's node pages (romid/rspeak.asm: two PIA bits)
+# The turns whose phrases go first, into page 0 (both PIA bits set): the
+# PIA's own, so its words survive the faults it finds. With RS0 (A0) open or
+# stuck, PACTL and PBCTL are one register and the page's two bits one bit:
+# only pages 0 and 3 read back; with no PIA the bus reads both bits set:
+# only page 0 does (romid/turn.asm's rd_n reads the page back).
+RIDPG0_TURNS = ['PIA']
 
 
 def rid_speech_asm(wb, tb):
@@ -671,7 +679,8 @@ def rid_speech_asm(wb, tb):
     So no two lines share a node, and they don't all fit Y: the nodes are in
     pages (RIDPAGES at most; romid/common.asm's RIDPGSET says which is
     playing), nodes RIDN0-255 each, a turn's phrases all in one page, the
-    turns filling a page in RIDTURNS' order before the next is begun. Below
+    turns filling a page before the next is begun: RIDPG0_TURNS first (page
+    0), then the others in RIDTURNS' order. Below
     RIDN0, in every page alike: node RIDD0 + T, turn T is over (0: the show
     bank's phase 0; 1: a key stopped the word, speak.asm). Pages that
     overflow stop the build. wb: word name -> its bank and entry; tb: turn
@@ -692,7 +701,7 @@ def rid_speech_asm(wb, tb):
         return [name] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
                          for i in range(0, len(vals), 16)]
     pages, turns = [[]], {}
-    for t in RIDTURNS:
+    for t in RIDPG0_TURNS + [t for t in RIDTURNS if t not in RIDPG0_TURNS]:
         mine = []                      # this turn's nodes: a word's (bank, entry),
         starts = []                    # or the hold's (display bank, $80 + r)
         for r, (dt, text) in enumerate(rid_lines(t)):

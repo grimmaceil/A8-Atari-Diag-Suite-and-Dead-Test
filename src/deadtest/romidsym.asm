@@ -7,7 +7,9 @@
 ; ATARI), then RT_<T>_UNK UNKNOWN, _NONE NOT THERE, _UNST UNSTABLE,
 ; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set
 ; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:
-; _OK, _BAD, and GTIA's _SKIP (--: ANTIC bad). RT_<T>_N: the count.
+; _OK, _BAD, GTIA's _SKIP (--: ANTIC bad) and the PIA's _RS (BAD:
+; REGISTER SELECT: RS0 or RS1, A0 or A1 at its pins). RT_<T>_N: the
+; count.
 RT_XC0_UNK	= 24
 RT_XC0_NONE	= 25
 RT_XC0_UNST	= 26
@@ -59,7 +61,8 @@ RT_POK_BAD	= 1
 RT_POK_N	= 2
 RT_PIA_OK	= 0
 RT_PIA_BAD	= 1
-RT_PIA_N	= 2
+RT_PIA_RS	= 2
+RT_PIA_N	= 3
 
 ; p1 of each region with no chip there (a floating bus: each byte its
 ; address's high byte): NOT THERE

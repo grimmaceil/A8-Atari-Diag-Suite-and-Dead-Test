@@ -378,6 +378,29 @@ never a pass), 1-4 ANTIC, GTIA, POKEY, the PIA). On an XL/XE it reads the
 self-test ROM for $D000-$D7FF as test 1 does (PORTB bit 7 low needs DDRB
 an output: bank 2's result waits in B).
 
+**The PIA's check** (stage A's `chips.asm`, and the ROM phase's PIA turn,
+`romid/chips.asm`, in the same order): the two RAM results saved (in B,
+or in X and Y), then DDRA $55, and PACTL AND #$2C must read $28 (bits 2,
+3 and 5 as stage B's `SB_CTL`, $38, leaves them; nothing after stage B
+changes bit 3 or 5, only bits 0, 1, 2 and 4, which are masked out with
+the IRQ flags, 6 and 7); DDRB $AA, and DDRA must read $55, DDRB $AA; then
+swapped: DDRB $55 (PBCTL the same test), DDRA $AA, read back. With RS0
+(A0 at the PIA, pin 36) open or stuck, DDRA and DDRB are one register,
+and one reads the value the other was given; with RS1 (A1, pin 35) a
+control register and a direction register are one, and PACTL reads the
+$55 ($04 under the mask). The ROM phase's line says `BAD: REGISTER
+SELECT` (`RT_PIA_RS`) for those two signatures and `BAD` for any other
+wrong read (no PIA at all reads neither); stage A's row 12 has room for
+`BAD` only. The results go back either way. (Up to 0.16's Task 2 both
+registers were given the same value, $55 then $AA: RS0 passed, and RS1
+at 0 too.) An RS1 fault from power-on spoils stage B's results before
+any check runs (PACTL is DDRA, or DDRA PACTL: the RAM looks bad, never
+"no RAM", so the ROM phase never comes). With RAM stage A sees it, but
+the fault's screen stays dark, the tune's first note held: the sticks'
+read (PACTL bit 2, then port A) gets DDRA or PACTL, whose bits 0 and 1
+read 0, up and down held (the screen off, the code begun again every
+frame).
+
 **The show bank** picks each row's line by pointing ANTIC at its fragment
 (`DLISTL`/`DLISTH`) while the row before is drawn: the lines are
 `text.txt` (`tools/mkdtext.py`: 40 columns and a 4-byte fragment each,
@@ -562,7 +585,8 @@ simulator (24.7 and 27.9 s before the hold).
   `RT_<T>_*`): a ROM turn's candidates k, Atari first (`PASS`, then
   `NOT ATARI`), then `UNKNOWN`, `NOT THERE`, `UNSTABLE`, `BAD BIT 0`-`7`,
   and on OE0/OF0 `WRONG SET` per Atari set and `SWAP` per candidate of
-  the other socket; a chip turn's `OK`, `BAD` (GTIA also `--`). Each
+  the other socket; a chip turn's `OK`, `BAD` (GTIA also `--`, the PIA
+  also `BAD: REGISTER SELECT`: see [The PIA's check](#the-dead-test)). Each
   display bank holds its own turn's lines, `rtfl`/`rtfh` (row 9's
   fragment by r) and its phrases' start (`build/rtext.asm`).
 - **A ROM turn's reads** (`romid/logic.asm`'s macros; p1 = the CRC-8 with
@@ -619,13 +643,18 @@ simulator (24.7 and 27.9 s before the hold).
   bit 1 cleared and `RIDGO`, the turns from the first. A phrase is the
   first word, then `pass`, `not_atari`, `wrong_set`, `swap`, `unknown`,
   `not_there`, `unstable` or `bad bit d<n>` (a chip: `pass`, `bad`,
-  `skipped`); the names are on screen only.
+  `skipped`; the PIA's `BAD: REGISTER SELECT`, `bad`); the names are on
+  screen only.
 - **The node pages.** A word leaves only Y (the word player uses A and
   X), and the phrase must end knowing its turn and its line, so no two
-  lines share a node: 546 nodes, more than Y holds. They are in pages of
-  nodes 13-255 (`rsw0`/`rsn0` to `rsw3`/`rsn3`; three used: 172, 216 and
-  158 nodes), a turn's phrases all in one (`RIDPG`, in the display
-  bank's `build/rtext.asm`), the turns filling a page in order. While a
+  lines share a node: 548 nodes, more than Y holds. They are in pages of
+  nodes 13-255 (`rsw0`/`rsn0` to `rsw3`/`rsn3`; three used: 178, 216 and
+  154 nodes), a turn's phrases all in one (`RIDPG`, in the display
+  bank's `build/rtext.asm`), the turns filling a page in order, the PIA's
+  first (`build.py`'s `RIDPG0_TURNS`): page 0, both bits set, is the one
+  that still reads back when the PIA's own faults spoil the bits (RS0
+  makes PACTL and PBCTL one register: only pages 0 and 3 read back; no
+  PIA reads both bits set), so the PIA's line is spoken then. While a
   phrase plays, its page is in the PIA: PACTL bit 4 clear for page bit
   0, PBCTL bit 4 clear for bit 1 (`RIDPGSET`, in `rd_n`); the hold's
   start and node 1 set both again (`RIDPG0`). With bits 5 and 3 set, as
@@ -637,8 +666,9 @@ simulator (24.7 and 27.9 s before the hold).
   Every other way out of a phrase sets them too (the speech bank's
   `RIDEND`, the show bank's `sp_v`). `rd_n` reads the page back from the
   PIA before it starts the phrase: if the two bits aren't the page's (no
-  PIA: $D302 and $D303 read the floating bus; a stuck bit), there is no
-  phrase, as with a key held, and the turns go on with every line shown.
+  PIA: $D302 and $D303 read the floating bus; a stuck bit; RS0), there is
+  no phrase, as with a key held, and the turns go on with every line
+  shown (page 0's, the PIA's turn's, still spoken).
   With no PIA the ROM phase's flag (PACTL bit 1) reads set from the
   start too, so `spk_n` would take the fault phrase's nodes for the ROM
   phase's: `spkf` reads the flag back after clearing it, and with it
@@ -1260,7 +1290,12 @@ no word plays, each line up 4.5 s), the hold (`rid-hold`, `ridx-hold`:
 the line again after its words, then the next; `rid-hold-select` and
 `rid-hold-option`: the keys in it), a machine with no PIA (`rid-nopia`,
 `ridx-nopia`: `--nopia`; every line and `PIA BAD`, unspoken where the
-node page doesn't read back), and the machine test's rules
+node page doesn't read back: all but page 0's, the PIA's own and an
+XL/XE's first two), the PIA's register selects (`rid-pia-rs0`, `-rs0h`,
+`-rs1`, `-rs1h`: `--piars0`, `--piars1` at 0 and 1, RS1 from 30 s on,
+`--piarsat`; `BAD: REGISTER SELECT`, spoken "pia bad"; with RAM
+`c-pia-rs0`, row 12's `PIA BAD`, and `c-pia-rs1`, `-rs1h`: never a pass,
+its screen dark), and the machine test's rules
 (`mach-*`; `mach-tr-c0e0-settle1` and `-settle3` pin "a difference seen,
 not in all eight bits: an XL/XE" with a bit that reads wrong once and
 then right, on `build/scratch/tr-e0c0.rom`, which `deadtest.py` makes).
@@ -1285,7 +1320,9 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
   may be but the machine test's own (`RMC0`'s write test at $C000). And
   the simulator's `--vcountstuck` model: VCOUNT reads N on every line of
-  two frames, NTSC and PAL, while each WSYNC still ends a line.
+  two frames, NTSC and PAL, while each WSYNC still ends a line; and its
+  `--piars0`/`--piars1`/`--piarsat` model: $D300-$D303 read back as the
+  PIA decodes them with RS0 or RS1 at 0 or 1, from power-on or later.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
   banks a run from bank 5 (5-113), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
@@ -1316,7 +1353,12 @@ the first N reads there, then right),
 (the 400/800's $E000 and $F000 chips), `--romchip ADDR=FILE` (one
 400/800 chip from another image), `--gtiadead`, `--pokeydead`,
 `--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read $D3 and keep
-nothing); and in carttest's and deadtest's checks, `@<CRC32>` names a
+nothing), `--piars0 [LEVEL]` and `--piars1 [LEVEL]` (the PIA's RS0 or
+RS1 pin at 0, the default, or 1 whatever A0 or A1 is: $D300 = $D301 and
+$D302 = $D303, or $D300 = $D302 and $D301 = $D303; RS1 at 0 from
+power-on leaves the control registers as the PIA's reset does, 0, so all
+four are DDRA and DDRB), `--piarsat SECS` (either from SECS on: a contact
+that lets go after the start, the registers kept); and in carttest's and deadtest's checks, `@<CRC32>` names a
 ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), draws display lists the CPU rewrites
 mid-frame (text and pictures) and fonts in the cartridge or RAM,
 approximates GTIA's collisions, and logs each bank switch (`cartridge:`;

@@ -10,8 +10,9 @@ rest of the cartridge.
                                       word banks, the show bank's rid_go
                                       and spk_n's way to the speech bank):
                                       no stack, zero page, indirect or RAM
-                                      use; sim.py's --vcountstuck model;
-                                      and the hand-over: JMP $BFE0 (its
+                                      use; sim.py's --vcountstuck model and
+                                      its --piars0/--piars1/--piarsat
+                                      one; and the hand-over: JMP $BFE0 (its
                                       bank's tail), no OS ROM routine
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
                                       and its .car is type 75, the .bin
@@ -113,6 +114,18 @@ def _spoken(words, t1, screens, events, out):
     if any(got[i:i + len(words)] == words for i in range(len(got))):
         return []
     return [f'by {t1} s: never spoken: {" ".join(words)}']
+
+
+def unspoken(words, t1):
+    """('fn', ...): these words never started one after another by t1 s
+    (read as spoken() reads them): a phrase not heard."""
+    return ('fn', t1, functools.partial(_unspoken, list(words), t1))
+
+
+def _unspoken(words, t1, screens, events, out):
+    if _spoken(words, t1, screens, events, out):
+        return []
+    return [f'by {t1} s: spoken: {" ".join(words)}']
 
 
 AUDC1 = 0xD201
@@ -673,34 +686,91 @@ CHECKS = {
     # 400/800. The fault's phrase is left out (show.asm's spkf: spk_n would
     # take its nodes for the ROM phase's) and so is every turn's whose page
     # doesn't read back (turn.asm's rd_n: no words, the line stays its 4.5
-    # s): on a 400/800 all of them (OD8 5.8-10.2 s, OE0 10.5-14.9, OF0
-    # 15.2-19.6, the PIA 33.4-37.8, OD8 again 42.0); on an XL/XE the first
-    # two turns' page is the one the bus reads as, so XC0 and XD8 are
-    # spoken (XF0 22.3-26.7 s, the PIA 40.5-44.9). (61f5850, without the
-    # read-back: a 400/800's turns looked up in the XL/XE's page: OS $D800
-    # SPEEDER+ 1.33N, OS $C000 UNKNOWN, and never the chips' turns.)
+    # s). The bus reads as page 0 (both bits set): the PIA's own turn's
+    # (build.py's RIDPG0_TURNS) and on an XL/XE its first two's. So on a
+    # 400/800 only the PIA's line is spoken, "pia bad" (OD8 5.8-10.2 s, OE0
+    # 10.5-14.9, OF0 15.2-19.6, the PIA 33.4, "pia bad" at 34.8, the hold
+    # 36.1-39.1, OD8 again 43.3; before the PIA's phrase was in page 0, OD8
+    # again at 42.0); on an XL/XE XC0, XD8 and the PIA's (XF0 22.2-26.7 s,
+    # the PIA 40.4, "pia bad" at 41.8). (61f5850, without the read-back: a
+    # 400/800's turns looked up in the XL/XE's page: OS $D800 SPEEDER+
+    # 1.33N, OS $C000 UNKNOWN, and never the chips' turns.)
     'rid-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--nopia'],
                   [(5.9, 10, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                    (10.9, 14.5, line('OS $E000', 'REV B NTSC', 'PASS')),
                    (15.4, 19.5, line('OS $F000', 'REV B NTSC', 'PASS')),
                    (19.9, 24, chipline('ANTIC', 'OK')),
                    (33.9, 37.5, chipline('PIA', 'BAD')),
+                   (46, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
+                   said(chipline('PIA', 'BAD'), ['pia', 'bad'], 37.5),
                    (42.4, 46, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                    (46, '!OS $C000')]),
     'ridx-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--nopia'],
                    [(6, 11, line('OS $C000', 'REV 2', 'PASS')),
                     (22.4, 26.5, line('OS $F000', 'REV 2', 'PASS')),
                     (40.9, 44.5, chipline('PIA', 'BAD')),
-                    said(line('OS $C000', 'REV 2', 'PASS'), ['c', 'pass'])]),
+                    (50, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
+                    said(line('OS $C000', 'REV 2', 'PASS'), ['c', 'pass']),
+                    said(chipline('PIA', 'BAD'), ['pia', 'bad'], 44.5)]),
     'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
                   [(10, 45, chipline('POKEY', 'BAD')), (41.4, 47, chipline('PIA', 'OK'))]),
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
                 [(41.4, 47, chipline('PIA', 'BAD')),
+                 (47, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
                  (47.4, 55, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                  ('out', 'ddra=$FF ddrb=$FF s=$FF', 60),
                  said(chipline('PIA', 'BAD'), ['pia', 'bad'])]),
+    # the PIA's register selects (sim.py's --piars0, --piars1: RS0 or RS1,
+    # A0 or A1 at its pins, open or stuck at either level): DDRA and DDRB
+    # given $55 and $AA at once, then swapped; after each $55 the control
+    # register still as stage B left it. Its own line, BAD: REGISTER
+    # SELECT, spoken "pia bad" (a dead PIA, rid-pia, or none at all,
+    # rid-nopia, stays BAD: never REGISTER SELECT).
+    # RS0: DDRA and DDRB one register, PACTL and PBCTL one too (so the node
+    # page's two bits are one: the PIA's turn speaks from page 0, both bits
+    # set, which still reads back; every other turn's page doesn't, and goes
+    # unspoken, as with no PIA). RS1 from power-on spoils stage B's results
+    # before any check can see it (PACTL is DDRA, or DDRA PACTL: the RAM
+    # looks bad, never "no RAM"), so the ROM phase never comes: the PIA's
+    # turn meets RS1 from 30 s on (--piarsat: a contact that lets go after
+    # the start; GTIA's turn), and with RAM stage A's check sees it from
+    # power-on (c-pia-rs1). Measured 2026-11-27: RS0, the PIA's line at
+    # 35.2-36.6 s, "pia bad" at 36.6, the hold 37.9-40.9 (every other
+    # turn's line 4.5 s, unspoken); RS1 from 30 s, the line at 41.4 s,
+    # "pia bad" at 42.8, the hold 44.1-47.1 (the round as without it)
+    'rid-pia-rs0': ('diag-cart-8mbit.car', ['--ram', '0', '--piars0'],
+                    [(34.5, 41, chipline('PIA', 'BAD: REGISTER SELECT')),
+                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 41)]),
+    'rid-pia-rs0h': ('diag-cart-8mbit.car', ['--ram', '0', '--piars0', '1'],
+                     [(34.5, 41, chipline('PIA', 'BAD: REGISTER SELECT')),
+                      said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 41)]),
+    'rid-pia-rs1': ('diag-cart-8mbit.car', ['--ram', '0', '--piars1', '--piarsat', '30'],
+                    [(40.9, 47, chipline('PIA', 'BAD: REGISTER SELECT')),
+                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 47)]),
+    'rid-pia-rs1h': ('diag-cart-8mbit.car', ['--ram', '0', '--piars1', '1', '--piarsat', '30'],
+                     [(40.9, 47, chipline('PIA', 'BAD: REGISTER SELECT')),
+                      said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 47)]),
+    # with RAM, stage A's check (src/deadtest/chips.asm): row 12's PIA BAD
+    # (no room there for more), a fault. With RS1 the fault's screen can't
+    # be read: the sticks' read (port A, PACTL bit 2) gets DDRA or PACTL,
+    # whose bits 0 and 1 read 0, up and down held: the screen off and the
+    # code begun again every frame (OPTION and SELECT). So the fault is
+    # proved by no pass: never DEAD TEST -- PASS, never "dead test pass",
+    # no hand-over (a pass hands over at about 17 s). Before the fix RS1 at
+    # 0 passed (DDRA and DDRB given one value at a time, each read back):
+    # PASS shown and spoken, then the screen dark. RS1 at 1 was a fault
+    # already (the old check's DDRA was PACTL: $55 read back as $15, its
+    # bits 0-5)
+    'c-pia-rs0': ('diag-cart-8mbit.car', ['--piars0'],
+                  [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'), (4, 'DEAD TEST -- FAULT')]),
+    'c-pia-rs1': ('diag-cart-8mbit.car', ['--piars1'],
+                  [(25, '!DEAD TEST -- PASS'), unspoken(['dead_test', 'pass'], 25),
+                   ('out', '!hand-over at', 25)]),
+    'c-pia-rs1h': ('diag-cart-8mbit.car', ['--piars1', '1'],
+                   [(25, '!DEAD TEST -- PASS'), unspoken(['dead_test', 'pass'], 25),
+                    ('out', '!hand-over at', 25)]),
     # each turn's line spoken after it (romid/rspeak.asm: its region's
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
@@ -1384,7 +1454,8 @@ def static():
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
-    return len(bad) + static_rid(table) + static_vstuck() + static_handover(table)
+    return (len(bad) + static_rid(table) + static_vstuck() + static_piars()
+            + static_handover(table))
 
 
 def static_handover(table):
@@ -1451,6 +1522,51 @@ def static_vstuck():
                 hw[WSYNC] = 0
     print(f'sim.py --vcountstuck: VCOUNT reads N on every line, WSYNC goes on: '
           f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def static_piars():
+    """sim.py's --piars0, --piars1 and --piarsat, the model the PIA's
+    register-select checks run on (a 400/800: DDRB starts at 0). PACTL and
+    PBCTL given $38 (the direction registers selected), then $D300 $11 and
+    $D301 $22, the four addresses read back as the PIA decodes them, and
+    DDRA and DDRB hold: wired, $11 $22 $38 $38 (DDRA $11, DDRB $22); RS0 at
+    0, $D300 = $D301 and $D302 = $D303: $22 $22 $38 $38 (DDRA took both,
+    DDRB nothing); RS0 at 1, the same in DDRB; RS1 at 0 from power-on, the
+    control registers never written (DDRA and DDRB took the $38s, then $11
+    and $22): $11 $22 $11 $22; RS1 at 1, the direction registers never
+    reached (the control registers took $11 and $22): $11 $22 $11 $22,
+    DDRA and DDRB as they started. And --piarsat: RS1 at 0 from 1 s, the
+    same writes wired at the start, then $D300 $33 at 1 s: the control
+    registers keep their $38 (no reset), so $D300 is still DDRA, and
+    $D302 reads it: $33 $22 $33 $22."""
+    import sim
+    from py65.devices.mpu6502 import MPU
+    want = {(None, None, None): ([0x11, 0x22, 0x38, 0x38], 0x11, 0x22),
+            (0, None, None): ([0x22, 0x22, 0x38, 0x38], 0x22, 0x00),
+            (1, None, None): ([0x22, 0x22, 0x38, 0x38], 0x00, 0x22),
+            (None, 0, None): ([0x11, 0x22, 0x11, 0x22], 0x11, 0x22),
+            (None, 1, None): ([0x11, 0x22, 0x11, 0x22], 0x00, 0x00),
+            (None, 0, 1.0): ([0x33, 0x22, 0x33, 0x22], 0x33, 0x22)}
+    bad = []
+    for (rs0, rs1, at), (reads, ddra, ddrb) in want.items():
+        hw = sim.Atari(0, None, False, False, False, [])
+        hw.mpu = MPU(memory=hw)
+        hw.piars(rs0, rs1, at)
+        for a, v in ((0xD302, 0x38), (0xD303, 0x38), (0xD300, 0x11), (0xD301, 0x22)):
+            hw[a] = v
+        if at is not None:
+            hw.mpu.processorCycles = hw.rsline * 114
+            hw[0xD300] = 0x33
+        got = ([hw[a] for a in range(0xD300, 0xD304)], hw.ddra, hw.ddrb)
+        if got != (reads, ddra, ddrb):
+            fmt = lambda r, x, y: f'{" ".join(f"${v:02X}" for v in r)} (DDRA ${x:02X}, DDRB ${y:02X})'
+            bad.append(f'--piars0 {rs0} --piars1 {rs1} --piarsat {at}: {fmt(*got)}, '
+                       f'not {fmt(reads, ddra, ddrb)}')
+    print(f'sim.py --piars0, --piars1, --piarsat: the PIA decodes $D300-$D303 as its '
+          f'select pins see them: {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)
