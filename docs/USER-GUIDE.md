@@ -144,7 +144,11 @@ DISK`.
 MaxFlash](#on-an-8-mbit-maxflash) for writing it).
 `carts/diag-cart-8mbit.car` is the same cartridge as a `.car` file (type
 75, the same 1 MB after a 16-byte header): the one to load in an emulator
-or on the MiSTer; the MaxFlash's flasher takes the `.bin`. The image for
+or on the MiSTer; the MaxFlash's flasher takes the `.bin`. On the
+MiSTer, run it with the core's CPU turbo off (1x). The dead test times
+each row's colour to the scan line, and at 2x the colours land one line
+below their text (seen on the Atari800 core as a 130XE, 2026-11-27). The
+image for
 the smaller 1 Mbit (128K) MaxFlash is no longer made: the cartridge is
 8 Mbit only. The cartridge holds only
 the diag tests, with no Maxflash menu in front. The tests run from the
