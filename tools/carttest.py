@@ -5,6 +5,9 @@
   python tools/carttest.py rom-dmabus only these
   python tools/carttest.py --jobs N   N checks at once (suitepool.py; without
                                       it, one per core)
+  python tools/carttest.py --seeds N  a seed sweep's checks (named ...-sK)
+                                      only up to seed N (without it, every
+                                      seed)
 
 Each check runs a built image (build/) with the real OS ROM and looks at the
 screen every 2 s, as disktest.py does: each text must have been seen by its
@@ -33,6 +36,14 @@ def sysrom(crc):
 
 OS800 = sysrom('0E86D61D')      # 400/800 OS rev B NTSC
 OSXL = sysrom('1F9CD270')       # XL/XE OS rev 2
+# The machines D3's checks run on (the plan's Check vocabulary): an XL/XE as
+# the MiSTer's saved settings had it (64K, XE OS rev 3, $FF on the empty
+# bus); the 130XE setting (a random empty bus); a real 400/800's empty bus
+# (anything, every read); and four presses of a key ($3F), 5 s apart from 20 s
+XL3 = ['--xl', '--osrom', '@29F133F7']
+XE3 = ['--xe', '--osrom', '@29F133F7']
+BUS800 = ['--emptyread', 'noise', '--floatnoise']
+KEYS4 = ['--kb', '3F:20:0.2,3F:25:0.2,3F:30:0.2,3F:35:0.2']
 BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 LINES_PER_S = 15700
 STEP = 2
@@ -645,12 +656,41 @@ def captured(item):
     return name, bad, buf.getvalue()
 
 
-def run(checks, names, step=STEP, jobs=None):
+SWEEP = re.compile(r'-s(\d+)$')     # a seed sweep's check: ...-sK, its seed K
+
+
+def sweep_seed(name):
+    """A seed sweep's check's seed K (its name ends -sK), else 0."""
+    m = SWEEP.search(name)
+    return int(m[1]) if m else 0
+
+
+def seeds_arg(args):
+    """(--seeds' N or None, args without it): run() skips a seed sweep's
+    check ...-sK with K above N (None: every seed)."""
+    args = list(args)
+    n = None
+    while '--seeds' in args:
+        i = args.index('--seeds')
+        if i + 1 >= len(args) or not args[i + 1].isdigit():
+            sys.exit("--seeds N: each seed sweep's checks up to seed N, 0 or more")
+        n = int(args[i + 1])
+        del args[i:i + 2]
+    return n, args
+
+
+def run(checks, names, step=STEP, jobs=None, seeds=None):
     """Run the named checks (all of them if none; one()'s format), jobs at
     once (None: one per core), each its own simulator: the misses, counted.
     The blocks are printed in the checks' order, each when it and those
-    before it are done."""
+    before it are done. seeds (seeds_arg): a seed sweep's checks past seed
+    seeds are skipped, and a line says how many."""
     names = names or list(checks)
+    if seeds is not None:
+        kept = [n for n in names if sweep_seed(n) <= seeds]
+        if len(kept) < len(names):
+            print(f'(--seeds {seeds}: {len(names) - len(kept)} checks of later seeds skipped)')
+        names = kept
     bad = 0
     for _, b, out in suitepool.each(captured, [(n, checks[n], step) for n in names], jobs):
         print(out, end='')
@@ -661,7 +701,8 @@ def run(checks, names, step=STEP, jobs=None):
 
 def main():
     jobs, names = suitepool.jobs_arg(sys.argv[1:])
-    sys.exit(1 if run(CHECKS, names, jobs=jobs) else 0)
+    seeds, names = seeds_arg(names)
+    sys.exit(1 if run(CHECKS, names, jobs=jobs, seeds=seeds) else 0)
 
 
 if __name__ == '__main__':

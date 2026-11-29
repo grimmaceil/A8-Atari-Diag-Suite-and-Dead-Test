@@ -19,8 +19,13 @@ rest of the cartridge.
                                       --piaa0/--piaa1/--piaaat one, its
                                       POKEY (RANDOM with SKCTL 0, timer
                                       4's IRQEN latch, --nopokey, --seed,
-                                      --pokeyt4dead, --turbo) and its
-                                      serial stream (the serial: lines,
+                                      --pokeyt4dead, --turbo), its chips
+                                      that aren't there (--nopia,
+                                      --nopokey, --nogtia: each machine's
+                                      empty bus), port B's pins by DDRB,
+                                      --pokeyt4until, --seed's reseeding
+                                      of --romflaky and --floatnoise, and
+                                      its serial stream (the serial: lines,
                                       OVERRUN, BADCLOCK, COMMAND LOW); and
                                       the hand-over: JMP $BFE0 (its
                                       bank's tail), no OS ROM routine
@@ -37,6 +42,10 @@ rest of the cartridge.
   python tools/deadtest.py --jobs N   N checks at once (the default run, the
                                       named checks, --all-roms; suitepool.py;
                                       without it, one per core)
+  python tools/deadtest.py --seeds N  a seed sweep's checks (named ...-sK)
+                                      only up to seed N (the default run and
+                                      the named checks; without it, every
+                                      seed: carttest.seeds_arg)
 
 Checks run images in build/ with the real OS ROM, as carttest.py does
 (the same check format, carttest.run). build/scratch/old42.car is the 8
@@ -53,6 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carttest   # noqa: E402
 import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
+from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
@@ -908,9 +918,11 @@ CHECKS = {
     # from 53.4 s); the PIA's check gives DDRA and DDRB back on its BAD path
     # too. The PIA's line has its own window, 41.4-47 s (it shows at
     # 41.7-43.1 s and 44.4-47.3; before the hold at 23.7-25.0 and 48.4).
-    # With no PIA at all (sim.py's --nopia: $D300-$D3FF read the floating
-    # bus, $D3, and keep nothing; so PACTL bit 1, the ROM phase's flag,
-    # always reads set, and the node page's bits never read clear): still
+    # With no PIA at all (sim.py's --nopia: $D300-$D3FF read the machine's
+    # empty bus, $D3 on a 400/800, $FF on an XL/XE since D3 Task 1, and
+    # keep nothing; so PACTL bit 1, the ROM phase's flag, always reads set,
+    # and the node page's bits never read clear; the XL/XE's RAM rows read
+    # NO RAM, not $D3's BAD, with the turns' times as they were): still
     # every turn's line, from the first, and PIA BAD; no XL/XE line on a
     # 400/800. The fault's phrase is left out (show.asm's spkf: spk_n would
     # take its nodes for the ROM phase's) and so is every turn's whose page
@@ -1920,7 +1932,7 @@ def static():
     for m in bad[:20]:
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
-            + static_pokey() + static_serial() + static_speaker(table)
+            + static_pokey() + static_bus() + static_serial() + static_speaker(table)
             + static_conbank(table) + static_handover(table))
 
 
@@ -2258,6 +2270,124 @@ def static_pokey():
                    f'36, line {hw.line} at 3 x 456: not $FC, $FF, 3')
     print(f'sim.py POKEY: RANDOM $FF with SKCTL 0; --nopokey reads the empty bus and keeps '
           f'nothing; --seed; timer 4 latched by IRQEN before STIMER; --pokeyt4dead; --turbo: '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def static_bus():
+    """sim.py's chips that aren't there, port B's pins, timer 4 dead for a
+    while and the seeds: the models D3's checks run on (the fault core's
+    fault_inject.vhd:782-815 and pia.vhdl:420-427). Each machine's own
+    empty bus: $D300 with --nopia, read 16 times, reads $D3 on a 400/800
+    (--emptyread's default, the address's high byte), not one value with
+    --emptyread noise, $FF every time on an XL/XE (its pull-ups) and not
+    one value on a 130XE (the core's random empty read there); --nopokey's
+    $D20A the same on an XL/XE and a 130XE. --nogtia: CONSOL ($D01F) reads
+    $D0 on a 400/800 and $FF on an XL/XE, and a write to COLBK ($D01A)
+    leaves GTIA's register as it was, logged nowhere. Port B on an XL/XE:
+    each pin the latch's bit where DDRB's is 1, else 1: DDRB $00 and the
+    latch $FE, the OS in; DDRB $FF, the latch $FE, out; DDRB $55, the
+    latch $FF, in; DDRB $0F, the latch $00, PORTB reads $F0; a 130XE's
+    DDRB $00 and latch $E3, main RAM at $4000 (bit 4 reads 1).
+    --pokeyt4dead --pokeyt4until 2: IRQST bit 2 never falls before 2 s
+    (timer 4 set going at the start, P_TIMER's count), and does after.
+    --seed: with --romflaky E000-F000:1 the first 64 reads of $E000, and
+    with --floatnoise of $4000, differ between seeds 1 and 2, and with no
+    seed are as they were before --seed reseeded them (5 and 11)."""
+    import random
+    import sim
+    from py65.devices.mpu6502 import MPU
+
+    def atari(xl=False, xe=False, noise=False, ram=0):
+        hw = sim.Atari(ram, None, False, xl or xe, False, [], xe)
+        hw.mpu = MPU(memory=hw)
+        hw.skctl = 3
+        hw.emptyread = 'noise' if noise else 'addr'
+        return hw
+    machines = {'a 400/800': {}, 'a 400/800 with --emptyread noise': {'noise': True},
+                'an XL/XE': {'xl': True}, 'a 130XE': {'xe': True}}
+    fmt = lambda r: ' '.join(f'${v:02X}' for v in r[:4]) + (' ...' if len(r) > 4 else '')
+    bad = []
+    for opt, addr, wants in (('--nopia', 0xD300, ('D3', 'vary', 'FF', 'vary')),
+                             ('--nopokey', RANDOM, (None, None, 'FF', 'vary'))):
+        for (name, kw), want in zip(machines.items(), wants):
+            if want is None:
+                continue
+            hw = atari(**kw)
+            setattr(hw, opt[2:], True)
+            r = [hw[addr] for _ in range(16)]
+            ok = len(set(r)) > 1 if want == 'vary' else r == [int(want, 16)] * 16
+            if not ok:
+                bad.append(f'{opt} on {name}: ${addr:04X} read {fmt(r)}, not '
+                           f'{"varying" if want == "vary" else "$" + want + " every time"}')
+    for name, kw, want in (('a 400/800', {}, 0xD0), ('an XL/XE', {'xl': True}, 0xFF)):
+        hw = atari(**kw)
+        hw[0xD01A] = 0x12
+        hw.nogtia = True
+        hw[0xD01A] = 0x34
+        if hw[0xD01F] != want:
+            bad.append(f'--nogtia on {name}: CONSOL ${hw[0xD01F]:02X}, not ${want:02X}')
+        if hw.regs.get(0xD01A) != 0x12 or len(hw.events) != 1:
+            bad.append(f'--nogtia on {name}: a write to COLBK kept or logged')
+    for xe, ddrb, latch, what in ((False, 0x00, 0xFE, 'in'), (False, 0xFF, 0xFE, 'out'),
+                                  (False, 0x55, 0xFF, 'in'), (False, 0x0F, 0x00, 0xF0),
+                                  (True, 0x00, 0xE3, 'main')):
+        hw = atari(xl=True, xe=xe, ram=0xC000)
+        hw.ram[0xC001], hw.ram[0x4000], hw.ext[0x0000] = 0xA5, 0x11, 0x22
+        for a, v in ((0xD303, 0x38), (0xD301, ddrb), (0xD303, 0x3C), (0xD301, latch)):
+            hw[a] = v
+        if what == 'in':
+            got, want = hw[0xC001] != 0xA5, 'the OS in'
+        elif what == 'out':
+            got, want = hw[0xC001] == 0xA5, 'the OS out'
+        elif what == 'main':
+            got, want = hw[0x4000] == 0x11, 'main RAM at $4000'
+        else:
+            got, want = hw[0xD301] == what, f'PORTB ${what:02X} (read ${hw[0xD301]:02X})'
+        if not got:
+            bad.append(f'port B on {"a 130XE" if xe else "an XL/XE"}: DDRB ${ddrb:02X}, '
+                       f'the latch ${latch:02X}: not {want}')
+    hw = atari()                                     # --pokeyt4until 2: timer 4 dead
+    hw.pokeyt4dead = True                            # to 2 s, then working
+    t2 = int(2 * 1000 * sim.LINES_PER_MS)
+    hw.t4until = t2
+    hw[0xD208], hw[0xD204], hw[0xD206] = 8, 63, 0    # (P_TIMER's: joined, 64 ticks)
+    hw[STIMER] = 0
+    hw[IRQEN] = 4
+    before = []
+    for ln in [*range(0, t2, 157), t2 - 1]:
+        hw.mpu.processorCycles = ln * 114
+        before.append(hw[IRQST] & 4)
+    after = []
+    for ln in (t2, t2 + 157, t2 + 1570):
+        hw.mpu.processorCycles = ln * 114
+        after.append(hw[IRQST] & 4)
+    if 0 in before or 4 in after:
+        bad.append(f'--pokeyt4dead --pokeyt4until 2: IRQST bit 2 '
+                   f'{"fell before 2 s" if 0 in before else "up after 2 s"}')
+    seq = {}
+    for opt, addr, home, n0 in (('--romflaky E000-F000:1', 0xE000, atari()[0xE000], 5),
+                                ('--floatnoise', 0x4000, None, 11)):
+        for seed in (1, 2, None):
+            hw = atari()
+            if addr == 0xE000:
+                hw.romflaky = [(0xE000, 0xF000, 1)]
+            else:
+                hw.floatnoise = True
+            hw.seed(seed)
+            seq[opt, seed] = [hw[addr] for _ in range(64)]
+        r = random.Random(n0)
+        old = ([home ^ (r.random() < 0.5) for _ in range(64)] if home is not None
+               else [r.randrange(256) for _ in range(64)])
+        if seq[opt, 1] == seq[opt, 2]:
+            bad.append(f'{opt}: the same reads with --seed 1 and --seed 2')
+        if seq[opt, None] != old:
+            bad.append(f'{opt} with no --seed: {fmt(seq[opt, None])}, not as before '
+                       f'({fmt(old)})')
+    print(f'sim.py --nopia, --nopokey, --nogtia: each machine\'s empty bus; port B\'s pins by '
+          f'DDRB; --pokeyt4until; --seed reseeds --romflaky and --floatnoise: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
@@ -2618,6 +2748,7 @@ def xgame():
 
 def main():
     jobs, args = suitepool.jobs_arg(sys.argv[1:])
+    seeds, args = carttest.seeds_arg(args)
     if '--words' in args:
         sys.exit(1 if words() else 0)
     if '--static' in args:
@@ -2646,7 +2777,7 @@ def main():
     old42()
     trc0()
     xgame()
-    sys.exit(1 if carttest.run(CHECKS, args, step=0.5, jobs=jobs) else 0)
+    sys.exit(1 if carttest.run(CHECKS, args, step=0.5, jobs=jobs, seeds=seeds) else 0)
 
 
 if __name__ == '__main__':

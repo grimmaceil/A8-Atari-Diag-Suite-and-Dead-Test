@@ -1644,6 +1644,30 @@ cycles a scan line and a floating bus. It models:
   `--slot` puts `--basic` in an XL/XE's slot as a cartridge (TRIG3 = 1,
   PORTB can't switch it out); `--dmabus` makes the empty bus at
   $A000-$BFFF on a 400/800 read $00 while ANTIC's DMA is on
+- the chips not there (`--nopia`, `--nopokey`, `--nogtia`; D3 Task 1):
+  each one's page reads the machine's own empty bus, as the fault core's
+  empty read does (`fault_inject.vhd:782-784`, `:809-815`): a 400/800's
+  `--emptyread` (by default the address's high byte, $D3, $D2 or $D0), an
+  XL/XE's $FF (its pull-ups), a 130XE's (`--xe`) a random byte each read,
+  the core's setting there (`fault_config.vhd:165-166`), from `--seed`.
+  Writes there are kept and logged nowhere. `--nogtia` takes CONSOL,
+  TRIG0-3, the collisions and the PAL flag, and the speaker is silent;
+  the text screen still draws here, though the core's goes blank
+- port B's pins on an XL/XE (`pins()`; the D3 plan's call P9): each pin
+  is the latch's bit where DDRB's is 1, else 1, as the core's PIA drives
+  them (`pia.vhdl:420-427`). The pins switch the OS ROM, BASIC, the
+  self-test ROM, a 130XE's bank and the XEGS's game, and a PORTB read
+  gives them, so a gate that switches the MMU with port B an input is
+  seen. Not modelled: a real 6520's reset. The core's PIA resets the
+  latch and DDRB to $FF (`pia.vhdl:146-153`), as here and as the OS
+  leaves them; a real 6520 resets both to 0, so on a real XL/XE with A1
+  at 0 from power-on stage B's DDRB results can drive 0 on port B's pins
+  (v0.16 already). Not checked on real hardware
+- a timer 4 that dies for a while (`--pokeyt4dead --pokeyt4until SECS`:
+  dead from power-on until SECS, then working), and `--seed N`, which,
+  given, also reseeds `--romflaky`'s and `--basicflaky`'s bits (5 +
+  104729 N) and `--floatnoise`'s bytes (11 + 7919 N); without it they
+  stay at 5 and 11, as before
 
 It prints the screen as text (`--snap`), decodes the beep code, and saves
 pictures (`--shot`, `--shoton`). `--auto` answers the prompts and presses
@@ -1672,7 +1696,14 @@ python tools/allsuites.py                      # every suite at once, on build/ 
 python tools/allsuites.py --build --nodeploy   # tools/build.py first (--nodeploy: its own option)
 python tools/deadtest.py                       # one suite: every check, one per core at once
 python tools/deadtest.py --jobs 4 b-good       # 4 checks at once; only the named checks
+python tools/deadtest.py --jobs 12 --seeds 3   # a seed sweep's checks (...-sK) only to seed 3
 ```
+
+A seed sweep is a set of checks named `...-s1`, `-s2` and on, one per
+`--seed`. `deadtest.py` and `carttest.py` take `--seeds N`: a sweep's
+check `...-sK` with K above N is skipped, and a line says how many
+(`carttest.seeds_arg`). Without it every seed runs, as `allsuites.py`
+runs them. A task's own runs use `--seeds 3`.
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.
@@ -1882,7 +1913,17 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   fill in POKEY cycles, `--pokeydead`'s reads $FF both ways, `--nopokey`
   reads $D2 on a 400/800 and $FF on an XL/XE everywhere in $D200-$D2FF
   and keeps nothing written there, varies with `--emptyread noise`, the
-  same for the same `--seed`.
+  same for the same `--seed`; and (`static_bus`) each machine's empty
+  bus for a chip not there: `--nopia`'s $D300 reads $D3 on a 400/800,
+  varies with `--emptyread noise`, reads $FF on an XL/XE and varies on a
+  130XE, `--nopokey`'s RANDOM the same on an XL/XE and a 130XE,
+  `--nogtia`'s CONSOL $D0 on a 400/800 and $FF on an XL/XE with a write
+  to COLBK kept and logged nowhere; port B's pins (DDRB $00, the latch
+  $FE: the OS in; DDRB $FF: out; DDRB $55, the latch $FF: in; DDRB $0F,
+  the latch $00: PORTB reads $F0; a 130XE's DDRB $00 with the latch $E3:
+  main RAM at $4000); `--pokeyt4until 2`: IRQST bit 2 never down before
+  2 s and down after; `--seed 1` and `2` giving `--romflaky` and
+  `--floatnoise` other reads, and no `--seed` the reads they gave before.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
   banks a run from bank 5 (5-114), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
@@ -1913,8 +1954,9 @@ for the `--basic` ROM: test 1's `UNSTABLE` BASIC),
 `--romalias LO-HI:LINE` (address line A<LINE> reads 0), `--swapchips`
 (the 400/800's $E000 and $F000 chips), `--romchip ADDR=FILE` (one
 400/800 chip from another image), `--gtiadead`, `--pokeydead`,
-`--nopokey` (no POKEY at all: $D200-$D2FF read the empty bus, $D2, $FF on
-an XL/XE, anything with `--emptyread noise`; nothing written there is
+`--nopokey` (no POKEY at all: $D200-$D2FF read the machine's empty bus,
+$D2 on a 400/800, anything with `--emptyread noise`, $FF on an XL/XE,
+anything on a 130XE; nothing written there is
 kept or logged, no timer runs; a good POKEY's RANDOM reads $FF while
 SKCTL bits 0-1 are 0, from 9 cycles after they were cleared, the bits not
 yet filled reading 0 before that; its timers don't count meanwhile: the
@@ -1923,10 +1965,14 @@ kHz, p 105, from the later of STIMER and IRQEN; IRQEN bit 2 set while
 it is on a 1-tick period, AUDF 0 when STIMER last loaded it, as from
 power-on, latches at once, the worst case of a race, p 109, 123),
 `--pokeyt4dead` (timer 4 never runs out; RANDOM and timer 1 work),
-`--turbo N` (the CPU N times as fast as the chips, 2, 4 or 8: the
-MiSTer's turbo), `--seed N` (the noise's seed, 9 if not given),
-`--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read $D3 and keep
-nothing), `--piaa0 LEVEL` and `--piaa1 LEVEL` (A0 or A1 not reaching the
+`--pokeyt4until SECS` (with `--pokeyt4dead`: dead only until SECS, then
+working), `--turbo N` (the CPU N times as fast as the chips, 2, 4 or 8: the
+MiSTer's turbo), `--seed N` (the noise's seed, 9 if not given; given, it
+reseeds `--romflaky`, `--basicflaky` and `--floatnoise` too),
+`--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read the machine's
+empty bus, as `--nopokey`'s, $D3 on a 400/800, and keep nothing),
+`--nogtia` (no GTIA at all: $D000-$D0FF the same, writes lost, the
+speaker silent; the screen still drawn), `--piaa0 LEVEL` and `--piaa1 LEVEL` (A0 or A1 not reaching the
 PIA: its RS1 or RS0 pin at LEVEL, 0 or 1, whatever the address is:
 $D300 = $D301 and $D302 = $D303, or $D300 = $D302 and $D301 = $D303;
 A1's pin at 0 from power-on leaves the control registers as the PIA's

@@ -101,7 +101,7 @@ Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test scr
   - **Then, in order:** the table data (the closer, the gaps, the pass beep, the notice); the codes, with the signals file and v0.16's sounds kept as named alternates (Mike: "preserve the jingles to put back maybe"); the part colours; `PASS` everywhere; the speech-on-the-speaker experiment build (both outputs).
 - **Waiting:** FX4 (display lists that never end) waits on whether a key came before VCOUNT's "freeze"; FX13 (the suite's low-RAM test keeps its state in the RAM it tests) is deferred, unreachable once FX2 is in.
 - **Already planned (phase 1):** the PIA proved before it is used as a store, the other chip tests looped after a fault, a good machine looping until a key.
-- **Simulator gaps:** each machine's own empty bus for "PIA out", "GTIA not there", ANTIC's fetches.
+- **Simulator gaps:** built in D3 Task 1: each machine's own empty bus for PIA, POKEY and GTIA out (`--nopia`, `--nopokey`, `--nogtia`), port B's pins by DDRB, a timer 4 dead for a while (`--pokeyt4until`), `--seed` reseeding `--romflaky` and `--floatnoise` too, and `--seeds N` for the sweeps. Still open: ANTIC not there (its fetches).
 - **Signals:** one grammar for beeps, tones, colours and words. Decided: the chip marker; groups of four; the notice for "not complete"; `PASS`; red, green and yellow as the status with one more colour per part (Mike: "a distinct additional color per chip"); pictures per fault in the fault core's doc, linked from the guide. Seven questions are still open, and eleven one-word approvals.
 
 ## Side project: the MiSTer fault core (2026-11-28)

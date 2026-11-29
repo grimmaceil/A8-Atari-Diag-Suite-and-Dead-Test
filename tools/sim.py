@@ -103,18 +103,24 @@ The other chips' faults (the dead test's chip checks):
                            reads $FF) and timer 1 dead (IRQST bit 0 never set);
                            timers 3 and 4 (the dead test's clock) still count
   --nopokey                no POKEY at all: every read of $D200-$D2FF is the
-                           empty bus, on a 400/800 --emptyread's (the address's
-                           high byte, $D2, by default; a random byte per read
-                           with noise, $FF with ff), on an XL/XE $FF (its data
-                           bus's pull-ups); writes there are kept nowhere and
-                           logged nowhere (no sound comes of them), and no
-                           timer runs
-  --seed N                 the seed of --emptyread noise's and --fight flaky's
-                           random bits (9 if not given)
+                           machine's own empty bus (below: a chip not
+                           there); writes there are kept nowhere and logged
+                           nowhere (no sound comes of them), and no timer
+                           runs
+  --seed N                 the seed of the random empty bus's bits
+                           (--emptyread noise, --fight flaky, a 130XE's chip
+                           not there; 9 if not given); given, it reseeds
+                           --romflaky's and --basicflaky's bits too (5 +
+                           104729 N) and --floatnoise's bytes (11 + 7919 N);
+                           not given, those stay at 5 and 11
   --pokeyt4dead            POKEY's timer 4 never runs out (IRQST bit 2 never
                            set), while RANDOM and timer 1 work: a real fault
                            that passes stage A's POKEY check and fails the
                            show bank's P_TIMER
+  --pokeyt4until SECS      with --pokeyt4dead: timer 4 dead from power-on
+                           only until SECS seconds, then working (a fault
+                           that clears: stage A's P_TIMER meets it, the
+                           show bank's doesn't)
   --turbo N                the CPU N times as fast (2, 4 or 8: the MiSTer's
                            turbo), ANTIC, GTIA and POKEY as they are: a scan
                            line is 114 x N CPU cycles, WSYNC waits for its
@@ -123,8 +129,13 @@ The other chips' faults (the dead test's chip checks):
   --piadead                the PIA's direction registers dead: DDRA and DDRB
                            (PACTL/PBCTL bit 2 = 0) read $FF whatever is
                            written (the ports and control registers work)
-  --nopia                  no PIA at all: $D300-$D3FF read the floating bus
-                           (the address's high byte, $D3) and keep nothing
+  --nopia                  no PIA at all: $D300-$D3FF read the machine's own
+                           empty bus (below) and keep nothing
+  --nogtia                 no GTIA at all: $D000-$D0FF read the machine's own
+                           empty bus (CONSOL, TRIG0-3, the collisions, PAL)
+                           and writes there are lost (no colour logged, the
+                           speaker silent). The text screen here still
+                           draws; the fault core's goes blank
   --piaa0 LEVEL            address line A0 doesn't reach the PIA (its RS1,
                            pin 35, open or stuck): the pin is at LEVEL, 0 or
                            1, whatever A0 is, so $D300 = $D301 and $D302 =
@@ -146,6 +157,19 @@ The other chips' faults (the dead test's chip checks):
                            fault spoils stage B's results before any check
                            can see it; this lets the ROM phase's PIA turn
                            meet one
+A chip not there (--nopia, --nopokey, --nogtia) reads the machine's own
+empty bus, as the fault core's empty read does (fault_inject.vhd:782-784,
+:809-815): on a 400/800 --emptyread's (the address's high byte, $D3, $D2
+or $D0, by default; $FF with ff; a random byte per read with noise), on an
+XL/XE $FF (its data bus's pull-ups), on a 130XE (--xe) a random byte per
+read (the core's setting there, fault_config.vhd:165-166; --seed's).
+Port B on an XL/XE: each pin is the latch's bit where DDRB's bit is 1, else
+1 (pia.vhdl:420-427 in the core); the pins switch the OS ROM (bit 0),
+BASIC (1), a 130XE's bank (2-4), the XEGS's game (6) and the self-test ROM
+(7), and a PORTB read (PBCTL bit 2 set) gives them: the latch where DDRB
+is 1, the pin elsewhere. The latch and DDRB start at $FF, as the core's
+PIA resets them (pia.vhdl:146-153) and as the OS leaves them; a real
+6520's reset puts both at 0, which isn't modelled.
 A good POKEY's RANDOM reads $FF while SKCTL bits 0 and 1 are both 0 (init
 mode: its polynomial counters held in reset; the Altirra Hardware
 Reference Manual, p 103), but only from 9 CPU cycles after init mode is
@@ -333,13 +357,15 @@ class Atari:
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
         self.pokeyt4dead = False # --pokeyt4dead: timer 4 never runs out
+        self.t4until = None      # --pokeyt4until: dead only until this line
         self.t4fast = True       # timer 4's counter on a 1-tick period (its AUDF 0
                                  # at the last STIMER, or none since power-on)
         self.t4latch = False     # IRQST bit 2 latched by IRQEN set while it was
         self.turbo = 1           # --turbo: CPU cycles to a POKEY/ANTIC cycle
         self.nopokey = False     # --nopokey: no POKEY, $D200-$D2FF the empty bus
         self.piadead = False
-        self.nopia = False       # --nopia
+        self.nopia = False       # --nopia, --nogtia: the chip not there (iobus())
+        self.nogtia = False
         self.amask = 0           # --piaa0, --piaa1 (piaa()): the address bits
         self.aset = 0            # the PIA doesn't see, and the levels its pins see
         self.aline = 0           # in their place, from this line on (--piaaat)
@@ -580,6 +606,38 @@ class Atari:
             return self.boardrand.randrange(256)
         return a >> 8            # addr: a floating bus
 
+    def iobus(self, a):
+        """A chip that isn't there (--nopia, --nopokey, --nogtia): its page
+        reads the machine's own empty bus, as the fault core's empty read
+        does (fault_inject.vhd:782-784, :809-815; random on the 130XE
+        setting, fault_config.vhd:165-166): a 400/800's --emptyread (the
+        address's high byte by default), an XL's $FF (its data bus's
+        pull-ups), a 130XE's (--xe) a random byte per read."""
+        if self.xe:
+            return self.boardrand.randrange(256)
+        if self.xl:
+            return 0xFF
+        return self.empty(a)
+
+    def pins(self):
+        """Port B's pins on an XL/XE (pia.vhdl:420-427 in the fault core):
+        the latch's bit where DDRB's is 1 (an output), else 1 (an input,
+        nothing driving it). They switch the OS ROM (bit 0), BASIC (1), a
+        130XE's bank (2-4), the XEGS's game (6) and the self-test ROM (7),
+        and a read of PORTB gives them."""
+        return (self.regs.get(0xD301, 0xFF) | ~self.ddrb) & 0xFF
+
+    def seed(self, n):
+        """--seed N: boardrand's seed (--emptyread noise, --fight flaky, a
+        130XE's empty bus), 9 if None; and given, --romflaky's and
+        --basicflaky's (romrand, 5 + 104729 N) and --floatnoise's
+        (floatrand, 11 + 7919 N) too, as the MiSTer findings' scratch
+        runs reseeded them. Not given, those stay at 5 and 11."""
+        self.boardrand = random.Random(9 if n is None else n)
+        if n is not None:
+            self.romrand = random.Random(5 + 104729 * n)
+            self.floatrand = random.Random(11 + 7919 * n)
+
     def rom_byte(self, a):
         """An OS ROM byte as the CPU reads it at a: --romalias's address, then
         on a 400/800 the ROM board (board()): each chip that answers gives
@@ -638,10 +696,9 @@ class Atari:
     def __getitem__(self, a):
         if isinstance(a, slice):
             return [self[i] for i in range(*a.indices(0x10000))]
-        if self.nopia and 0xD300 <= a < 0xD400:
-            return 0xD3          # --nopia: the floating bus
-        if self.nopokey and 0xD200 <= a < 0xD300:
-            return 0xFF if self.xl else self.empty(a)   # --nopokey: the empty bus
+        if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
+                or self.nogtia and 0xD000 <= a < 0xD100):
+            return self.iobus(a)     # the chip not there: the machine's empty bus
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
                                                       or self.line >= self.aline):
@@ -705,7 +762,7 @@ class Atari:
                     return 0xFF if self.piadead else self.ddrb   # PBCTL bit 2 = 0: DDRB
                 if not self.xl:
                     return 0xFF          # 400/800: joystick ports 3 and 4, nothing in
-                return self.regs.get(a, 0xFF)
+                return self.pins()       # the latch where DDRB is 1, the pins (1) elsewhere
             if 0xD500 <= a < 0xD600:
                 self._carsel(a)
                 return 0xFF
@@ -722,7 +779,8 @@ class Atari:
                 if (self.irqen & 1 and self.stimer is not None
                         and self._ran(self.stimer_cyc) > 63 * 114 and not self.pokeydead):
                     v &= ~1
-                if (self.irqen & 4 and not self.pokeyt4dead and (self.t4latch or (
+                t4dead = self.pokeyt4dead and (self.t4until is None or ln < self.t4until)
+                if (self.irqen & 4 and not t4dead and (self.t4latch or (
                         self.stimer is not None
                         and self._ran(max(self.stimer_cyc, self.irqen_cyc)) >= self._t4cycles()))):
                     v &= ~4
@@ -754,21 +812,21 @@ class Atari:
             if self.busnoise:
                 return random.randrange(256)
             return self.empty(a)   # 400/800: socket D selected, no chip answering
-        pb = self.regs.get(0xD301, 0xFF)
         if (self.xl and self.osrom is not None and len(self.osrom) == 0x4000
-                and 0x5000 <= a < 0x5800 and pb & 0x81 == 0x01):
+                and 0x5000 <= a < 0x5800 and self.pins() & 0x81 == 0x01):
             return self.osrom[a - 0x4000]   # the self-test ROM (PORTB bit 7 = 0)
-        if self.caron and 0xA000 <= a < 0xC000:
-            return self.car[self.carbank * 0x2000 + a - 0xA000]
-        if self.basic is not None and 0xA000 <= a < 0xC000 and (
-                not self.xl or self.slot or not pb & 0x02):
-            v = self.basic[a - 0xA000]      # BASIC (XL/XE: PORTB bit 1 = 0) or a cartridge
-            for lo, hi, m in self.basicflaky:
-                if lo <= a < hi and self.romrand.random() < 0.5:
-                    v ^= m
-            return v
-        if self.game is not None and 0xA000 <= a < 0xC000 and not pb & 0x40 and not self.slot:
-            return self.game[a - 0xA000]    # the XEGS's game (PORTB bit 6 = 0): below BASIC
+        if 0xA000 <= a < 0xC000:
+            if self.caron:
+                return self.car[self.carbank * 0x2000 + a - 0xA000]
+            pb = self.pins()
+            if self.basic is not None and (not self.xl or self.slot or not pb & 0x02):
+                v = self.basic[a - 0xA000]  # BASIC (XL/XE: PORTB bit 1 = 0) or a cartridge
+                for lo, hi, m in self.basicflaky:
+                    if lo <= a < hi and self.romrand.random() < 0.5:
+                        v ^= m
+                return v
+            if self.game is not None and not pb & 0x40 and not self.slot:
+                return self.game[a - 0xA000]   # the XEGS's game (PORTB bit 6 = 0): below BASIC
         if any(lo <= a < hi for lo, hi in self.holes):
             return a >> 8        # --hole: floating bus
         if self.ramtop <= a < 0xC000:
@@ -794,10 +852,9 @@ class Atari:
         return v
 
     def __setitem__(self, a, v):
-        if self.nopia and 0xD300 <= a < 0xD400:
-            return               # --nopia: nothing there to keep it
-        if self.nopokey and 0xD200 <= a < 0xD300:
-            return               # --nopokey: nothing there to keep it (nor a sound)
+        if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
+                or self.nogtia and 0xD000 <= a < 0xD100):
+            return               # the chip not there: nothing keeps it (nor logs it, nor a sound)
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
                                                       or self.line >= self.aline):
@@ -914,16 +971,19 @@ class Atari:
             self.ltouch[p] = ln
 
     def _ext(self, a):
-        pb = self.regs.get(0xD301, 0xFF)
-        if self.xe and 0x4000 <= a < 0x8000 and not pb & 0x10:
-            bank = (pb >> 2) & 3
-            if self.xealias and bank == 3:
-                bank = 2         # a stuck bank-select line
-            return bank * 0x4000 + a - 0x4000
+        """A 130XE's extended RAM offset for a, or None: port B's pins (bit 4
+        = 0: the CPU's $4000-$7FFF in bank bits 2-3)."""
+        if self.xe and 0x4000 <= a < 0x8000:
+            pb = self.pins()
+            if not pb & 0x10:
+                bank = (pb >> 2) & 3
+                if self.xealias and bank == 3:
+                    bank = 2     # a stuck bank-select line
+                return bank * 0x4000 + a - 0x4000
         return None
 
     def os_out(self):
-        return self.xl and not self.regs.get(0xD301, 0xFF) & 1
+        return self.xl and not self.pins() & 1
 
     def __len__(self):
         return 0x10000
@@ -1521,17 +1581,26 @@ def main():
     ap.add_argument('--pokeydead', action='store_true',
                     help='RANDOM reads $FF, timer 1 never runs out')
     ap.add_argument('--nopokey', action='store_true',
-                    help='no POKEY: $D200-$D2FF read the empty bus ($D2, --emptyread noise: '
-                    'anything; XL/XE: $FF) and keep nothing')
+                    help="no POKEY: $D200-$D2FF read the machine's empty bus (400/800: "
+                    '--emptyread, $D2 by default; XL/XE: $FF; 130XE: anything) and keep nothing')
     ap.add_argument('--pokeyt4dead', action='store_true',
                     help='timer 4 never runs out (RANDOM and timer 1 alive)')
+    ap.add_argument('--pokeyt4until', type=float, default=None, metavar='SECS',
+                    help='with --pokeyt4dead: timer 4 dead only until SECS seconds, then working')
     ap.add_argument('--turbo', type=int, default=1, choices=(1, 2, 4, 8),
                     help="the CPU N times as fast (the MiSTer's turbo); the chips as they are")
-    ap.add_argument('--seed', type=int, default=9,
-                    help="the seed of --emptyread noise's and --fight flaky's random bits")
+    ap.add_argument('--seed', type=int, default=None,
+                    help="the seed of --emptyread noise's, --fight flaky's and a 130XE's empty "
+                    "bus's random bits (9 if not given); given, --romflaky's, --basicflaky's "
+                    "and --floatnoise's too (5 and 11 if not)")
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
     ap.add_argument('--nopia', action='store_true',
-                    help='no PIA: $D300-$D3FF read $D3 and keep nothing')
+                    help="no PIA: $D300-$D3FF read the machine's empty bus (400/800: "
+                    '--emptyread, $D3 by default; XL/XE: $FF; 130XE: anything) and keep nothing')
+    ap.add_argument('--nogtia', action='store_true',
+                    help="no GTIA: $D000-$D0FF read the machine's empty bus (as --nopia) and "
+                    "writes there are lost (the speaker too; the screen still draws here, "
+                    "the core's goes blank)")
     ap.add_argument('--piaa0', type=int, default=None, choices=(0, 1), metavar='LEVEL',
                     help="A0 doesn't reach the PIA (its RS1, pin 35, at LEVEL 0 or 1): "
                     '$D300 = $D301, $D302 = $D303')
@@ -1658,9 +1727,13 @@ def main():
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
     hw.nopokey = a.nopokey
     hw.pokeyt4dead = a.pokeyt4dead
+    if a.pokeyt4until is not None:
+        if not a.pokeyt4dead:
+            ap.error('--pokeyt4until needs --pokeyt4dead')
+        hw.t4until = to_line(a.pokeyt4until)
     hw.turbo = a.turbo
-    hw.boardrand = random.Random(a.seed)
-    hw.nopia = a.nopia
+    hw.seed(a.seed)
+    hw.nopia, hw.nogtia = a.nopia, a.nogtia
     hw.piaa(a.piaa0, a.piaa1, a.piaaat)
     hw.ramc000 = a.ramc000
     if a.ramc000:                    # its power-on contents: anything

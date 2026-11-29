@@ -174,7 +174,7 @@ each does its part. "—" means no dependency beyond the plan's own order.
 | M0-15 | An XL with a stuck bit under the OS: the FOUND line still says RAM 48K (`boot.asm`'s size probe) | ledger Task 8 minor | diag | D3 | — |
 | M0-16 | DEVELOPMENT.md:274 and the more design's As built (about 1490-1500) give MACHTEST's 12-of-16 rule but not its reach to $F04F | ledger Task 8 minor | diag | D3 | — |
 | M0-17 | `deadtest.py:468` cites "d652eba's" $C000 test; check the hash | ledger Task 8 minor | diag | D3 | — |
-| M0-18 | `sim.py` `os_out()` (:665) takes PB0 from the latch whatever DDRB is; the sim's $FF also applies to `--xe` with `--ram` under $C000 | ledger Task 8 minor | diag | D2 (with FM-N13) | FM-N13 |
+| M0-18 | `sim.py` `os_out()` (:665) takes PB0 from the latch whatever DDRB is; the sim's $FF also applies to `--xe` with `--ram` under $C000 | ledger Task 8 minor | diag | the first half built in D3 Task 1 (SM-PBPINS); the second D2 (with FM-N13) | FM-N13 |
 | M0-19 | The free bytes for banks 1-2 disagree (DEVELOPMENT about line 296: 348/772; the more design: 362/787) | ledger Task 8 minor | diag | D3 | — |
 | M0-20 | `c-pia-rs1` and `-rs1h` prove only "no pass" (`deadtest.py:768-773`); add a positive signal | ledger Task 2 minor | diag | D3 | — |
 | M0-21 | No check that the round goes on after the select-fault line (`deadtest.py:743-754`) | ledger Task 2 minor | diag | D2 (rule T3, two rounds) | PA-4 |
@@ -336,7 +336,8 @@ each does its part. "—" means no dependency beyond the plan's own order.
 | SM-CB2 | CB2 as the SIO command line and CA2 as the motor, logged | more "Models `sim.py` lacks" | diag | D12 | — |
 | SM-SIO | SIO at POKEY's level: SKSTAT bit 4, SERIN, IRQST bits 3-5 with their timing; the data-in line held low; a drive that answers, one that NAKs, one that is silent | more "Models `sim.py` lacks" | diag | D12 | P0-6 |
 | SM-POT | POT0-7 with a paddle plugged in; POTGO's scan time | more "Models `sim.py` lacks" | diag | D12 | — |
-| SM-PORTB | An XL/XE with the OS ROM out by PB0 (RAM or nothing under it); PORTB driven only where DDRB says; bit 0 or 7 stuck later in the run | more "Models `sim.py` lacks"; fs "New fault models" | diag | D13 | M0-18 |
+| SM-PORTB | An XL/XE with the OS ROM out by PB0 (RAM or nothing under it); PORTB driven only where DDRB says (built: SM-PBPINS); bit 0 or 7 stuck later in the run | more "Models `sim.py` lacks"; fs "New fault models" | diag | D13 | M0-18 |
+| SM-PBPINS | Port B's pins by DDRB on an XL/XE: the latch's bit where DDRB's is 1, else 1 (`pia.vhdl:420-427` in the core), into the OS, BASIC, self-test, 130XE bank and XEGS game switches and the PORTB read; a real 6520's reset (latch and DDRB 0) not modelled, the core's $FF is | the D3 plan's call P9; ledger Task 8 minor (M0-18) | diag | built in D3 Task 1 (`sim.py` `pins()`) | — |
 | SM-PEN | PENH and PENV | more "Models `sim.py` lacks" | diag | D17 | — |
 | SM-EPROM | An EPROM-style chip that answers wherever its socket is selected | tree "Simulator: the models" | diag | D8 | — |
 | SM-XLPART | Part of an XL/XE OS chip not answering | tree "Simulator: the models"; fs "New fault models" | diag | D8 | — |
@@ -347,14 +348,14 @@ each does its part. "—" means no dependency beyond the plan's own order.
 | FM-N3 | A cartridge line open, or a byte varying | fs "New fault models" | both | D2 (sim); F3 (core) | — |
 | FM-N4 | The cartridge not seen (TRIG3 reads 0): documented only in the sim; the core's TRIG3 bit 0 reads 0 | fs "New fault models" | both | D2 (documented row); F3 (core) | — |
 | FM-N5 | PORTB bit 0 held low: documented only in the sim; the core's MMU sees PB0 = 0 | fs "New fault models" | both | D2 (documented row); F3 (core) | — |
-| FM-N6 | GTIA not there: every register empty, no picture, no speaker | fs "New fault models" | both | D2 (sim); F3 (core) | — |
+| FM-N6 | GTIA not there: every register empty, no picture, no speaker | fs "New fault models" | both | simulator: built in D3 Task 1 (`--nogtia`; its picture still drawn); F3 (core) | — |
 | FM-N7 | SEROUT dead (the serial text lost) | fs "New fault models" | both | D2 (sim); F3 (core) | P0-6 |
 | FM-N8 | The XL/XE sound path dead (an output switch) | fs "New fault models" | both | D2 (sim); F3 (core) | — |
 | FM-N9 | The video buffer dead (an output switch) | fs "New fault models" | both | D2 (sim); F3 (core) | — |
 | FM-N10 | A RAM fault that starts warm: `--flaky` with a start time | fs "New fault models" | both | D2 (sim); F3 (core) | — |
 | FM-N11 | Supply noise: rare random flips on every read | fs "New fault models" | both | D2 (sim); F3 (core) | — |
 | FM-N12 | RDY held after a WSYNC write (the CPU stops) | fs "New fault models" | both | D2 (sim); F3 (core) | — |
-| FM-N13 | Empty reads by machine: an XL's bus $FF, an XE's varying (today `--nopia` gives $D3 on an XL) | fs "New fault models"; `.superpowers/sdd/2026-11-28-fault-suite/pia-out-xlxe.md` | both | D2 (sim); F3 (core) | — |
+| FM-N13 | Empty reads by machine: an XL's bus $FF, an XE's varying (`--nopia` gave $D3 on an XL) | fs "New fault models"; `.superpowers/sdd/2026-11-28-fault-suite/pia-out-xlxe.md` | both | simulator: built in D3 Task 1 (`--nopia`, `--nopokey`, `--nogtia`: a 400/800's `--emptyread`, an XL/XE's $FF, a 130XE's random); F3 (core) | — |
 | FM-N14 | ANTIC not there: WSYNC returns at once, no DMA, no NMI, VCOUNT empty ("add now") | fs "New fault models"; fs §6 row 9 | both | D2 (sim); F3 (core, if Mike agrees: question 7) | — |
 | FS-0 | Mike approves the fault-suite design (commit 44b5e86, "draft for Mike's approval") | `git log`; fs | diag | D2 (a gate; F3 waits on it too) | — |
 | PA-1 | The catalogue: keyed by the 65 branches; each row has today's and the planned expectation with its phase, the machines, the sim options, the core fields, the outputs it takes away, and whether the dead test can see it. A catalogue file: not found today | fs Goals 1, 2; §2; §6 rows 6, 7 | diag | D2 | FS-0 |
