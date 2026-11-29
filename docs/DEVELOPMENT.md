@@ -388,7 +388,9 @@ passed the whole bank, and bank 1's $0900-$1FFF is all an 8K machine
 has. It starts with a `jmp rstart` and then the CRC routines (`crcnew`,
 `crcpg`, `crc8pg`), so that what runs while an XL/XE's self-test ROM
 covers $5000-$57FF (those and both of `mxl`'s switches) stays below
-$5000 in the bank-2 build (`.error`s at `rend`). It
+$5000 in the bank-2 build: an `.error` at `rend` for the CRC routines,
+and the switch is one macro, `stagea.asm`'s `STREAD routine`, whose own
+`.if` checks each use where it is (a new use needs no new label). It
 leaves in B: the OS rows' lines (B+$000), their display-list fragments
 (B+$3C0), its results (B+$400: `R_ROMBAD` at +$413 is the verdict's: bit 0
 an OS chip unknown, not there, unstable or a replacement (`ROM_REPL` on:
@@ -407,7 +409,7 @@ the two first: if they differ it returns `$FD`, unstable, before its
 as it does with no RAM (two CRC-8s of random data agree 1 time in 256:
 "almost always"). On a 400/800 each chip's second read follows its first;
 an XL/XE reads its 16K image again (the self-test ROM switched in again
-for $5000-$57FF, to `mx_s2`), and the halves' slots keep the image's
+for $5000-$57FF: `STREAD crc8pg`), and the halves' slots keep the image's
 first CRC-8 too: the chip is one, so its halves are unstable with it,
 and their rows stay blank then, as for a known image. A `$FD` row is the
 no-RAM line letter for letter (`LINE`'s `unst`: `s_unst`, no CRC32), a
@@ -423,7 +425,8 @@ are up to a whole pass apart (a quarter of a second on a 400/800's 4K
 chip, more than a second on an XL/XE's image), so a fault that changes slowly can get one
 name with RAM and another with none, until D7 reads every 2K twice. The
 cost: 4,114 bytes of RAM code (523 more; 1,774 under $1700), the
-bank-2 build's `crc8pg` ending at $459D and `mx_s2` at $4C69, each stage
+bank-2 build's `crc8pg` ending at $459D and the code the second
+`STREAD` runs with the self-test ROM in at $4C69, each stage
 A ROM bank 479 bytes free before its font (was 1,289: the template's
 523, the table's 256, two more copy pages and `s_unst`), and the
 hand-over 0.26 s later on a 400/800 (17.45 s), 0.50 s on an XL/XE

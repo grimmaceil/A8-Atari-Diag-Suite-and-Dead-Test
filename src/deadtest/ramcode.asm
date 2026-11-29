@@ -14,8 +14,9 @@
 ;           bank 2's $4500-$5BFF and bank 3's $8500-$9BFF are inside
 ;           what stage B tests). Its first bytes are the CRC routines,
 ;           behind a jmp: what runs while the XL's self-test ROM covers
-;           $5000-$57FF (crcpg, crc8pg, and mxl's two switches) stays
-;           below $5000 in the bank-2 build (the .error at rend).
+;           $5000-$57FF (crcpg, crc8pg, and mxl's two switches, the
+;           macro STREAD in stagea.asm) stays below $5000 in the bank-2
+;           build (the .error at rend; each STREAD checks its own).
 ; No two work labels overlap, here or in chips.asm (WORKSPAN, at rend).
 R_LINES	= RB
 R_FRAG	= RB+$3C0
@@ -220,29 +221,7 @@ mxl	CALL crcnew
 	lda #$C0
 	ldx #16
 	CALL crcpg
-	lda PBCTL		; the self-test ROM in: PORTB bit 7 low, which
-	and #$FB		; needs it an output: DDRB (bank 2's result)
-	sta PBCTL		; kept here meanwhile
-	lda DDRB
-	sta R_SAVB
-	lda #$FF
-	sta DDRB
-	lda PBCTL
-	ora #4
-	sta PBCTL
-	lda #$7F
-	sta PORTB
-	lda #$50
-	ldx #8
-	CALL crcpg
-	lda #$FF
-	sta PORTB
-mx_st				; (the self-test ROM out again)
-	lda PBCTL
-	and #$FB
-	sta PBCTL
-	lda R_SAVB
-	sta DDRB
+	STREAD crcpg		; (the image's $D000-$D7FF)
 	lda #$D8
 	ldx #8
 	CALL crcpg
@@ -268,29 +247,7 @@ mx_st				; (the self-test ROM out again)
 	lda #$C0
 	ldx #16
 	CALL crc8pg
-	lda PBCTL
-	and #$FB
-	sta PBCTL
-	lda DDRB
-	sta R_SAVB
-	lda #$FF
-	sta DDRB
-	lda PBCTL
-	ora #4
-	sta PBCTL
-	lda #$7F
-	sta PORTB
-	lda #$50
-	ldx #8
-	CALL crc8pg
-	lda #$FF
-	sta PORTB
-mx_s2				; (the self-test ROM out again)
-	lda PBCTL
-	and #$FB
-	sta PBCTL
-	lda R_SAVB
-	sta DDRB
+	STREAD crc8pg
 	lda #$D8
 	ldx #8
 	CALL crc8pg
@@ -461,9 +418,9 @@ rend
 	.if rend-rbeg>$1700
 	.error "stage A's RAM code is over $1700 bytes (the good page: B+$500-$1BFF)"
 	.endif
-	.if [RB=$4000] .and [[cp_end>$5000] .or [mx_st>$5000] .or [mx_s2>$5000]]
-	.error "code runs while the XL's self-test ROM covers $5000 (crcpg, crc8pg, mxl's two switches): keep it below"
-	.endif
+	.if [RB=$4000] .and [cp_end>$5000]
+	.error "code runs while the XL's self-test ROM covers $5000 (crcpg, crc8pg): keep it below"
+	.endif				; (each STREAD switch checks itself)
 ; The work bytes, in the page's order (this map and chips.asm's): each
 ; ends by the next one's start, the last by the code's. (The gap at RB+$42B
 ; is Task 17's R_PCOL.)

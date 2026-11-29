@@ -23,6 +23,41 @@
 	jmp :1
 .endm
 
+; STREAD routine: the XL's self-test ROM in, its $5000-$57FF (8 pages)
+; read by routine (crcpg or crc8pg: CALLed with A $50, X 8), and out again
+; (mxl reads the 16K image this way twice). The self-test ROM is PORTB bit
+; 7 low, which needs it an output: DDRB (bank 2's result) kept in R_SAVB
+; meanwhile, then put back. Every byte that runs while the ROM covers
+; $5000 must sit below it in the bank-2 build: the .if after the switch
+; back checks each use where it is.
+.macro STREAD
+	lda PBCTL		; the self-test ROM in: PORTB bit 7 low, which
+	and #$FB		; needs it an output: DDRB (bank 2's result)
+	sta PBCTL		; kept here meanwhile
+	lda DDRB
+	sta R_SAVB
+	lda #$FF
+	sta DDRB
+	lda PBCTL
+	ora #4
+	sta PBCTL
+	lda #$7F
+	sta PORTB
+	lda #$50
+	ldx #8
+	CALL :1
+	lda #$FF
+	sta PORTB
+	.if [RB=$4000] .and [*>$5000]
+	.error "code runs while the XL's self-test ROM covers $5000 (a STREAD switch): keep it below"
+	.endif
+	lda PBCTL		; (the self-test ROM out again)
+	and #$FB
+	sta PBCTL
+	lda R_SAVB
+	sta DDRB
+.endm
+
 ; DEST addr: puts writes there. HEXDEST addr: hex writes there.
 .macro DEST
 	lda #<[:1]
