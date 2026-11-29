@@ -602,23 +602,36 @@ def _handed(t0, t1, screens, events, out):
 
 def noclk(t1):
     """('fn', ...): the suite's NOCLK (src/common/vars.asm: vsync gave up
-    waiting for a frame) is 1 at the run's end. Read as rom-8k-crc8 reads
-    zero page: the check gives --bss 0x0800 --peek EC-EC (the cartridge's
-    BSS page and NOCLK's place in it), which the build's labels must name
-    (bank 1's, cart8m-sysa.lab: NOCLK at $08EC)."""
-    return ('fn', t1, _noclk)
+    waiting for a frame) is 1 at the run's end (suitebss(): the check gives
+    --bss 0x0800 --peek EC-EC, or a range that holds $EC)."""
+    return suitebss(t1, {'NOCLK': 1})
 
 
-def _noclk(screens, events, out):
+def suitebss(t1, want):
+    """('fn', ...): the cartridge suite's BSS bytes at the run's end, want
+    {label: value}, each label's place from the build's labels (bank 1's,
+    cart8m-sysa.lab: NOCLK $08EC, TEST $08E0). Read as rom-8k-crc8 reads
+    zero page: the check gives --bss 0x0800 (the cartridge's BSS page) and
+    a --peek LO-HI (offsets in it) that holds every label's byte."""
+    return ('fn', t1, functools.partial(_suitebss, dict(want)))
+
+
+def _suitebss(want, screens, events, out):
     lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
            open(BUILD / 'cart8m-sysa.lab', encoding='latin-1')) if len(p) == 3}
-    if lab.get('NOCLK') != 0x08EC:
-        return [f"NOCLK at ${lab.get('NOCLK', 0):04X} in cart8m-sysa.lab, not $08EC "
-                '(BSS $0800 + $EC): the peek reads another byte']
-    m = re.search(r'^BSS \$0800 \+EC: ([0-9A-F]{2})', out, re.M)
+    m = re.search(r'^BSS \$0800 \+([0-9A-F]{2}):((?: [0-9A-F]{2})+)', out, re.M)
     if not m:
-        return ['no peek of BSS $0800 +EC in the output (--bss 0x0800 --peek EC-EC)']
-    return [] if m[1] == '01' else [f'NOCLK ${m[1]} at the end, not $01']
+        return ['no peek of BSS $0800 in the output (--bss 0x0800 --peek LO-HI)']
+    lo, got = 0x0800 + int(m[1], 16), m[2].split()
+    miss = []
+    for name, v in want.items():
+        at = lab.get(name, 0)
+        if not lo <= at < lo + len(got):
+            miss.append(f'{name} at ${at:04X} in cart8m-sysa.lab, not in the peek '
+                        f'(${lo:04X}-${lo + len(got) - 1:04X}): it reads other bytes')
+        elif int(got[at - lo], 16) != v:
+            miss.append(f'{name} ${got[at - lo]} at the end, not ${v:02X}')
+    return miss
 
 
 def rombad(bit, t1):
@@ -1045,7 +1058,8 @@ CHECKS = {
     # 101.3 and 106.3 s, 111.4 and 116.4 s, 121.3 s: measured, the same on
     # both machines and at 0 and 200), the writes go on (about 2,700 every
     # 5 s: not stopped in a wait), and the flag NOCLK is 1 at the end.
-    # (The final result needs more presses: tests 5 and 6 wait too.)
+    # (The final result needs more presses, tests 5 and 6 waiting too:
+    # vc-stuck0-final, below.)
     # v0.16 sat in vsync from START at 100 s on, its last write at 95.8 s
     # ($B67D stuck at 0, $B681 at 200: no write, no beep after 100 s). On
     # the XL/XE too
@@ -1056,6 +1070,53 @@ CHECKS = {
                            [handed(25, 25.5), ('ev', 100, 125, 0xD200, 121, 'min', 1),
                             beeps(100, 125, {981: 15}), writes(110, 125, 1000), noclk(125)])
        for v in ('0', '200') for t, m in (('', []), ('-xl', XL3))},
+    # ... and on to the final result (FX3's review, fix round 1): VCOUNT
+    # stuck at 0, START every 5 s from 100 s, so tests 2, 3 and 4 fail in
+    # turn (doom at 101.28, 106.40, 111.28 s), and test 5 at 115 s (doom at
+    # 116.28: its first frame, pd_w's tframe). START at 120 s: test 6, its
+    # timer and RANDOM pass, then its four voices are asked (yesno: plain
+    # vsync, so each question waits for its answer with no frame clock,
+    # the border purple from 120.26 s), START at 122, 124, 126 and 128 s
+    # each a yes; then the "hello" plays its seven words (the fifth on the
+    # speaker, its one bit read as a beep of about 783 Hz at 131.42 s), and
+    # its answer's wait (hello.asm's hl_key, tframe at depth 2: t_pok, then
+    # hello) gives up: tnoclk puts S back to $FF and goes to tend, so test 6
+    # fails from inside hello (red at 133.81 s, doom at 134.81), no doom
+    # before it. START at 140 s: test 7, skipped with no picture, passes
+    # (green, the charge, then the pass's wait, no doom); START at 144 s:
+    # the final result, a fault (red at 144.39 s, the doom at 145.39 and
+    # 150.38: three beeps of 981 Hz each), the writes going on. At the end
+    # BADMASK is $80 (item 8 alone) for tests 2-6, nothing for 1 and 7, and
+    # TEST is 8 (final's) with NOCLK 1. Measured, the same on both machines
+    # to the hundredth of a second after 100 s. (VCOUNT stuck at 200 gives
+    # up on vsync's other side, the same NOCLK: vc-stuck200 has it.) RED on
+    # 985ba66's build (v0.16 before FX3): every part after the hand-over (it
+    # sat in vsync from START at 100 s on, TEST 2). Mutant, hl_key's tframe
+    # made plain vsync: no doom for test 6 (the press at 140 s answers the
+    # "hello", a pass), no final. tnoclk's stack reset itself isn't seen
+    # (with its ldx #$FF/txs made NOPs this passes: nothing after tnoclk
+    # returns past the test's top, and the 2-4 bytes a fail leaves don't
+    # fill page 1 in one walk): what is pinned is the exit from depth 2 to
+    # tend, test 7 and the final. On the XL/XE too
+    **{f'vc-stuck0-final{t}': ('diag-cart-8mbit.car',
+                               m + ['--vcountstuck', '0', '--kb', '3F:25:0.2',
+                                    '--con', 'START:100,START:105,START:110,START:115,START:120,'
+                                    'START:122,START:124,START:126,START:128,START:140,START:144',
+                                    '--bss', '0x0800', '--peek', 'E0-EC'],
+                               [handed(25, 25.5),
+                                ('ev', 100, 115, 0xD200, 121, 'min', 3),    # tests 2, 3, 4
+                                ('ev', 115, 120, 0xD200, 121, 'min', 1),    # test 5
+                                ('ev', 120, 134, 0xD200, 121, 'max', 0),    # 6 asks, plays
+                                beeps(128, 134, {783: 1}),                  # the hello's speaker
+                                ('ev', 134, 140, 0xD200, 121, 'min', 1),    # test 6 fails
+                                ('ev', 140, 144, 0xD200, 121, 'max', 0),    # test 7 passes
+                                ('ev', 140, 144, 0xD01A, 0xC8, 'min', 1),
+                                ('ev', 144, 152, 0xD200, 121, 'min', 1),    # the final: a fault
+                                ('ev', 144, 152, 0xD01A, 0x34, 'min', 1),
+                                beeps(144, 152, {981: 6}), writes(145, 152, 1000),
+                                ('out', 'BADMASK[1..9] $00 $80 $80 $80 $80 $80 $00 $00 $00', 152),
+                                suitebss(152, {'TEST': 8, 'NOCLK': 1})])
+       for t, m in (('', []), ('-xl', XL3))},
     # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
     # the dead test calls ANTIC bad (stage A's R_ROMBAD bit 1: on the XL/XE
     # its screen isn't caught whole by a look), a key at 25 s goes on, and

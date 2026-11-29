@@ -1209,9 +1209,13 @@ stack). What a missing clock means is the caller's:
   twins (VCOUNT stuck, a key at 25 s, START at 100, 110 and 120 s: tests
   2, 3 and 4 fail, the doom on POKEY and 15 beeps on the speaker from 100
   to 125 s, the writes going on, `carttest.writes`, and `NOCLK` 1 at the
-  end, `--peek`), `vc-top110` and `-xl` (`--vcounttop 110`: the picture
-  up, `TEST 2 fail, NO FRAME CLOCK`), and `--static`'s
-  `static_suite_vcount`.
+  end, `--peek`), `vc-stuck0-final` and `-xl` (presses on to the final
+  result: test 5's doom, test 6's four questions and its "hello", then
+  its fail from inside `hello`, `tnoclk` at depth 2; test 7 skipped with
+  no picture, a pass; the final a fault; at the end `BADMASK` $80 for
+  tests 2-6, `TEST` 8 and `NOCLK` 1, read by `suitebss()`), `vc-top110`
+  and `-xl` (`--vcounttop 110`: the picture up, `TEST 2 fail, NO FRAME
+  CLOCK`), and `--static`'s `static_suite_vcount`.
 
 ### The ROM test's self-check
 

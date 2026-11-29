@@ -137,8 +137,9 @@ name, and every screen shows it at the right of the title bar.
       short of the frame's end); with VCOUNT stuck there is none, so the
       sound is what you get. `diag-8k-03-input` and `diag-8k-memtest`
       have no room and keep the old waits (build.py prints it).
-      `vc-stuck0`, `vc-stuck200`, `-xl`, `vc-top110`, `-xl`, and a
-      `--static` rule: no loop reads VCOUNT without a counter.
+      `vc-stuck0`, `vc-stuck200`, `vc-stuck0-final` (on to the final
+      result), `-xl`, `vc-top110`, `-xl`, and a `--static` rule: no loop
+      reads VCOUNT without a counter.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no
