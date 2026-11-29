@@ -30,7 +30,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`, Revision 2.1 (Revision 2 with the plan reviews' changes).
 - Evidence (on disk, not in git) in `.superpowers/sdd/2026-11-30-mister-findings/`: `REPORT.md` with its Revision 2 section, `mike-answers.md`, `xl-mode.md`, `matrix-xl.md`, and `signals-research.md` (its "Sources" list).
-- The ledger is `.superpowers/sdd/2026-11-30-d3-signals/`.
+- The ledger is `.superpowers/sdd/2026-11-30-d3-fixes-and-signals/`.
 
 **Short names:**
 - **design** is the spec; **FXn** and **Gn** are its fixes and grammar rules; **row n** is a row of its "Every code, in one table".
@@ -109,7 +109,7 @@ The numbers are the design's "For Mike to approve" list.
 - A check that has no twin says why in its comment (e.g. the 32K tape's checks run on the XL/XE already; a 400/800-only part).
 
 **Process:**
-- **The release files:** the build writes the untracked `-v0.16` files (`tools/build.py:44`: `VERSION = '0.16'`); the tracked ones are `-v0.15` and don't change. The risk at a commit is staging the untracked files: stage only the files the task names (never `git add -A` or `git add .`), and leave the `-v0.16` release files and `Atarimax/` out.
+- **The release files:** the build writes the untracked `-v0.16` files (`tools/build.py:44`: `VERSION = '0.16'`); and it **deletes the tracked `-v0.15` files from the working tree** (seen at pre-flight). The risk at a commit is staging those deletions or the untracked files: stage only the files the task names (never `git add -A` or `git add .`), and leave the `-v0.16` release files and `Atarimax/` out.
 - **The build:**
   - `python tools/build.py` deploys to `_diag` (Mike's rule: deploy before testing). `--nodeploy` is only for experiment builds (Tasks 14b and 15's v16 builds).
   - Run nothing else during `build.py`.
@@ -308,7 +308,7 @@ The numbers are the design's "For Mike to approve" list.
   - Expected: all PASS.
   - `ridx-nopia` now reads $FF. If it moves, re-measure it against the design's FX6 row: the OS lines, then `PIA BAD` at about 40 s, only C, D and the PIA spoken. Record the old and new windows in the ledger.
   - Report any other check that moves to the coordinator; don't change it.
-  - **A cover check, `a-nogtia-noise-s1` .. `-s12`** (`BUS800 + ['--nogtia', '--seed', n]`, RAM good): row 12 says `GTIA BAD` every seed. It answers the design's "Not checked: whether stage A's GTIA check can pass by chance on a random bus" (FX10). A seed that passes is a finding for the coordinator, not a check to loosen.
+  - **A cover check, `a-nogtia-noise-s1` .. `-s12`** (`BUS800 + ['--nogtia', '--seed', n]`, RAM good): row 12 says `GTIA BAD` every seed. It answers the design's "Not checked: whether stage A's GTIA check can pass by chance on a random bus" (FX10). A seed that passes is a finding for the coordinator, not a check to loosen. **As built (R45):** row 12 can't be seen on v0.16 (the random START hands over at about 1.85 s), so the checks read stage A's `R_ROMBAD` from the sim's hand-over line: bit 2 set on all 12 seeds. The row-12 form comes with Task 7 (FX10).
   - Mutant: put `--nopia` back to $D3 on `--xl`; `static_bus()` must FAIL.
 - [ ] **Step 5: Docs.**
   - dev, "The simulator": the models, `--pokeyt4until`, `--seeds`, and what isn't modelled (P9's reset values).
@@ -835,7 +835,7 @@ Depends on Tasks 2, 4, 5, 8 and 10, and on every other D3 task built or dropped 
     - the design's phase 1 additions ("Loop the other chip tests after a fault", points 2 and 3): each no-RAM line gains its row 20-29 code and its part colour; G9 holds (with RAM, good lines shown and sent, not spoken);
     - the phase 1 checks the design names: `plain-nopokey-ram`, `round-two-chips`, `nopia-noise-round` (p1 has `plain-nopokey-noram` and `pia-a1-power` already).
   - The roadmap's gap table: new rows for the suite's counted waits (FX3, built), closed display lists (FX4, D4), the suite's chip probes (FX5, built), the suite's PIA check (FX9, built), the low-RAM test's state (FX13, deferred), ANTIC's fetches in the simulator, and the signals file.
-  - ledger0, after R40: "R39 is reversed by R41; FX2's interim rule is R42; FX8's is R43: see `.superpowers/sdd/2026-11-30-d3-signals/progress.md`".
+  - ledger0, after R40: "R39 is reversed by R41; FX2's interim rule is R42; FX8's is R43: see `.superpowers/sdd/2026-11-30-d3-fixes-and-signals/progress.md`".
   - README `:147`: drop `carts/` from the ROM map's path (R40).
   - The sources list: core's public repo, https://github.com/grimmaceil/A8-Mister-Fault-Test-Core, cited for the FX rows.
 - [ ] **Step 6: Grep.** Search the guide, the README, dev and the designs for "the charge on a pass", "rows out of place", "never comes" and "boot0.rom". Every hit is fixed or is history.
