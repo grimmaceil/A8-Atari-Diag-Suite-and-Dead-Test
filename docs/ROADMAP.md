@@ -87,7 +87,7 @@ The wording question is answered (ruling R38; Mike: 'say "skipped"'): a skipped 
 
 ## Side project: the MiSTer fault core (2026-11-28)
 
-A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`, local only.
+A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`. Public as the **A8 MiSTer Fault Test Core**, <https://github.com/grimmaceil/A8-Mister-Fault-Test-Core> (`faults` pushed as `main`, remote `public`; never push to `origin`, which is upstream), with the release `.rbf`, the nine sample `.flt` files and `docs/TEST-SCRIPT.txt`. The diag side's notes: `docs/DEVELOPMENT.md`, "The MiSTer fault core".
 
 - **What it is:** `Atari800_Faults.rbf`, a separately named core with a Faults menu. It injects the dead test's faults, so Mike can test them with no chip pulling:
   - RAM stuck bits;

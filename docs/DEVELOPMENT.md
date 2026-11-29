@@ -20,10 +20,11 @@ files (`carts/`, `disks/`, `disk-set/`, `cassettes/`) and the [user guide](USER-
 8. [The rules the code keeps](#the-rules-the-code-keeps)
 9. [Source layout](#source-layout)
 10. [The simulator](#the-simulator)
-11. [Documentation pictures](#documentation-pictures)
-12. [Lessons learned](#lessons-learned)
-13. [Contributing](#contributing)
-14. [Attributions](#attributions)
+11. [The MiSTer fault core](#the-mister-fault-core)
+12. [Documentation pictures](#documentation-pictures)
+13. [Lessons learned](#lessons-learned)
+14. [Contributing](#contributing)
+15. [Attributions](#attributions)
 
 ## Authorship and how the work is done
 
@@ -2089,6 +2090,37 @@ from bank 127 as an older 8 Mbit MaxFlash does (`.car` type 42, made
 before the checks). Its own file, so the dead test's suite stays as it
 was.
 
+## The MiSTer fault core
+
+The [A8 MiSTer Fault Test Core](https://github.com/grimmaceil/A8-Mister-Fault-Test-Core)
+(`Atari800_Faults.rbf`) is a fault-injection build of the MiSTer Atari800
+core, made to check the dead test on sick machines without pulling chips.
+It runs the cartridge on the core's own CPU, ANTIC, GTIA, POKEY and PIA,
+cycle by cycle: a second opinion beside `tools/sim.py`. Both are models;
+where they disagree, a real machine or the Altirra Hardware Reference
+Manual decides.
+
+- **The faults.** Its Faults page in the OSD takes one RAM fault and one
+  chip fault at a time: stuck RAM bits, a bank missing, OS chips out or
+  flaky, POKEY, PIA, GTIA and VCOUNT faults, a flaky cartridge byte. A
+  48-byte `.flt` faults file sets any number at once and adds more:
+  several RAM bits, bits stuck on OS, cartridge or all reads, GTIA or
+  ANTIC not there, PORTB bit 0 low, TRIG3 low, RDY held, supply noise. A
+  loaded file is remembered across core loads, and a "Faults file ACTIVE"
+  popup shows at each reset while it is in force.
+- **How the dead test is checked with it.** The core's
+  `docs/TEST-SCRIPT.txt` is the step-by-step run on a MiSTer with
+  `diag-cart-8mbit-v0.16.car`, genuine OS ROMs and CPU speed 1x. Each
+  step picks a fault on the Faults page or loads one of the nine sample
+  files in its `faults/`, presses F10, and says what the dead test should
+  show and say: "VCOUNT stuck at 0" gives `ANTIC BAD`, `pia-out.flt`
+  gives `PIA BAD`, `bad-version.flt` must be refused. To end a file's
+  faults: load `none.flt`, then F10. Its `sim/flt.py` writes new `.flt`
+  files.
+- **More:** its README (install, the Faults page, the build on Quartus
+  Prime Lite 25.1) and `docs/faults-design.md` (section 11: what the dead
+  test should show for each fault).
+
 ## Documentation pictures
 
 `python tools/docshots.py` runs the simulator on the release builds (the
@@ -2281,7 +2313,10 @@ everything, the same test numbers everywhere.
 - **Tools:** [MADS](https://github.com/tebe6502/Mad-Assembler) by Tomasz
   Biela (Tebe); [py65](https://github.com/mnaberez/py65) by Mike
   Naberezny; [Pillow](https://python-pillow.org/).
-- **Testing:** the [MiSTer Atari800 core](https://github.com/MiSTer-devel/Atari800_MiSTer);
+- **Testing:** the [MiSTer Atari800 core](https://github.com/MiSTer-devel/Atari800_MiSTer),
+  and its fault-injection build, the
+  [A8 MiSTer Fault Test Core](https://github.com/grimmaceil/A8-Mister-Fault-Test-Core)
+  ([The MiSTer fault core](#the-mister-fault-core));
   [AspeQt](https://sourceforge.net/projects/aspeqt/) (Fatih Aygün and
   contributors) for cassette playback over SIO2PC.
 - **References:** *Mapping the Atari* (Ian Chadwick), the *Altirra Hardware
