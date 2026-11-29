@@ -194,9 +194,9 @@ RAM that forgets (M7) has no branch. See design gap G3.
 
 | # | Branch | Driven by | Most helpful information | The suite asserts | Status |
 |---|---|---|---|---|---|
-| 4a | The PIA doesn't hold, or isn't there | I1 (`--piadead`, `--nopia`), B2 | `PIA BAD`; I1: the RAM rows can't be trusted, any key still runs the tests | today: `PIA BAD`, every line still shown. After phase 1: every line also spoken, and a fresh press goes on. **Interim until phase 1** (D3's FX2, ruling R42): with the PIA bad no press goes on (the hand-over's gate; row 22 `NO GO ON (PIA)`) | built (`rid-nopia`, `ridx-nopia`; the gate: `go-nopia-noise-*`, `go-overvolt-*`, `c-pia-*-key`, `go-xl-pia-*`). I1 and the rest: phases 1 and 4 |
+| 4a | The PIA doesn't hold, or isn't there | I1 (`--piadead`, `--nopia`), B2 | `PIA BAD`; I1: the RAM rows can't be trusted, any key still runs the tests (after phase 1; interim until then, below) | today: `PIA BAD`, every line still shown. After phase 1: every line also spoken, and a fresh press goes on. **Interim until phase 1** (D3's FX2, ruling R42): with the PIA bad no press goes on (the hand-over's gate; row 22 `NO GO ON (PIA)`) | built (`rid-nopia`, `ridx-nopia`; the gate: `go-nopia-noise-*`, `go-overvolt-*`, `c-pia-*-key` and `-xl`). I1 and the rest: phases 1 and 4 |
 | 4b | A0 doesn't reach the PIA | I2 (`--piaa0`) | `PIA  BAD: REGISTER SELECT`; next: A0 at pin 35 with a meter | the line, "P I A bad" | built (`rid-pia-a0`, `c-pia-a0`) |
-| 4c | A1 lets go after the start | I2 (`--piaa1 --piaaat`) | the same line; A1 at pin 36 | the line at the next PIA turn | built (`rid-pia-a1h`) |
+| 4c | A1 lets go after the start | I2 (`--piaa1 --piaaat`) | the same line; A1 at pin 36 | the line at the next PIA turn. **Interim until phase 1** (D3's FX2, ruling R50): with RAM, A0 letting go after stage A is named at the hand-over's gate (the pass's end or a press): row 12 `PIA BAD` on the screen and the serial console, row 22 `NO GO ON (PIA)`, and on a pass the PIA's fault, code and phrase. A1 letting go is not: the sticks' read gets DDRA or PACTL (up and down held), so the screen is off and the code begins again every frame, as with A1 from power-on (4d) | built (`rid-pia-a1h`; with RAM, A0 at 1 from 5 s: `go-pia-late-800`, `-xl`) |
 | 4d | A1 broken from power-on | I2 (`--piaa1`) | the PIA named, before the RAM test stores anything in it | the PIA line; no RAM row blamed | planned (1). Today the RAM rows read `BAD` and the PIA is never named (guide; ruling R17) |
 | 4e | A port A pin doesn't follow | I3 | I2, `PIA  BAD: PORT A PIN n`; next: unplug the sticks | the line; not when a stick is held | planned (N2) |
 
@@ -255,7 +255,7 @@ RAM that forgets (M7) has no branch. See design gap G3.
 
 | # | Branch | The suite asserts | Status |
 |---|---|---|---|
-| 8a | A pass goes on | today by itself, 15 s after the results show. After phase 1 only on a fresh press | built (`show-pass`); changed in phase 1 |
+| 8a | A pass goes on | today by itself, 15 s after the results show. After phase 1 only on a fresh press. **Interim until phase 1** (D3's FX2, rulings R42 and R50): only through the hand-over's PIA gate; with the PIA failing by then it never goes on, and the round turns to the PIA's fault (row 12 `PIA BAD`, its code and phrase) | built (`show-pass`; the gate: `go-pia-late-800`, `-xl`); changed in phase 1 |
 | 8b | A fault with bank 1, zero page and the stack good | a fresh key, START or fire goes on | built (`go-b2d4-key`) |
 | 8c | Bank 1, zero page or the stack bad | nothing ever goes on | built (`go-noram`, `go-hole1`) |
 | 8d | An OS chip missing or failing, RAM good | goes on with no OS routine; `romtrap:` never appears | built (`go-noE000`, `go-noD800`, `go-xl-romtrap`) |

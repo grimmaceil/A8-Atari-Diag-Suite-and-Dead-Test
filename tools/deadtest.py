@@ -32,12 +32,16 @@ rest of the cartridge.
                                       of --romflaky and --floatnoise, and
                                       its serial stream (the serial: lines,
                                       OVERRUN, BADCLOCK, COMMAND LOW); and
-                                      the hand-over: the PIA's gate first
-                                      (P_PIAX, no RAM; FX2), then JMP
-                                      $BFE0 (its bank's tail), no OS ROM
-                                      routine; only the show bank jumps
-                                      there, to the gate; no other JMP
-                                      $BFE0
+                                      the hand-over, in the show bank
+                                      alone (R52): the PIA's gate first
+                                      (P_PIAX, no RAM; FX2), its fail way
+                                      naming the PIA behind a RAMOK (R50),
+                                      then JMP $BFE0 (its bank's tail), no
+                                      OS ROM routine; every jump there at
+                                      the gate; no other JMP $BFE0; and
+                                      the show bank's writes below $A000,
+                                      each named (to stage A's results
+                                      only FX1's and R50's)
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
                                       and its .car is type 75, the .bin
                                       after a header; the suite's font in
@@ -1287,7 +1291,9 @@ CHECKS = {
     # registers' bits 2, 3 and 5 as stage B left them after each $55) a
     # random bus meets about 1 time in 2^38. 12 seeds each, START held 5-15
     # s and four keys (KEYS4), the RAM good, bad (bank 1's D4) or none:
-    # never a hand-over
+    # never a hand-over. (No XL3 twin, here or in go-nopia-pass and
+    # go-overvolt: on the XL/XE's $FF bus the RAM rows read NO RAM, so
+    # RAMOK never holds; ridx-nopia covers that machine)
     **{f'go-nopia-noise-{m}-{r}-s{n}': ('diag-cart-8mbit.car',
                                          bus + ['--nopia', '--seed', str(n),
                                                 '--con', 'START:5:10'] + KEYS4 + ram,
@@ -1296,8 +1302,11 @@ CHECKS = {
        for r, ram in (('good', []), ('bad', ['--stuck', '1:5:0']), ('none', ['--ram', '0']))
        for n in range(1, 13)},
     # no key, the RAM good: a pass read by chance holds its 15 s, and its
-    # hand-over meets the gate (back to the round), never on. (On v0.16
-    # seeds 1-3 never handed over in 60 s either: no chance pass came)
+    # hand-over meets the gate (back to the round), never on. Covers (ruling
+    # R51): they can't fail on any build, as a chance pass needs stage B's S
+    # to be 0 (about 1 seed in 256) and then four clean reads (on v0.16
+    # seeds 1-3 never handed over in 60 s either); go-pia-late-* is the pass
+    # path's discriminating check
     **{f'go-nopia-pass-{m}-s{n}': ('diag-cart-8mbit.car', bus + ['--nopia', '--seed', str(n)],
                                    [('out', '!hand-over at', 60)])
        for m, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
@@ -1309,12 +1318,6 @@ CHECKS = {
                                         '--romflaky', 'E000-F000:1', '--seed', str(n)],
                                  [('out', '!hand-over at', 120)])
        for m, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
-    # a select fault on the XL/XE (A0 or A1 at either level, from power-on)
-    # with the RAM good: a key at 12 s never goes on (v0.16: on at 12.01 s)
-    **{f'go-xl-pia-{x}': ('diag-cart-8mbit.car', XL3 + [opt, lv, '--kb', '3F:12:0.2'],
-                          [('out', '!hand-over at', 40)])
-       for x, opt, lv in (('a0', '--piaa0', '0'), ('a0h', '--piaa0', '1'),
-                          ('a1', '--piaa1', '0'), ('a1h', '--piaa1', '1'))},
     # the keys row (frame.asm, row 22) with the RAM passed and stage A's PIA
     # BAD (R_ROMBAD bit 4): NO GO ON (PIA), never ANY KEY=GO ON (call P6).
     # A0 at 0: the RAM test's results still read right (DDRA and DDRB one
@@ -1334,9 +1337,11 @@ CHECKS = {
                   [handed(20, 20.5), (45, FOUND48)]),
     'go-pia-ok-xl': ('diag-cart-8mbit.car', XL3 + ['--gtiadead', '--kb', '3F:20:0.2'],
                      [handed(20, 20.5), (45, 'FOUND: XL/XE'), (110, 'TEST 1 PASS')]),
-    # c-pia-*'s select faults (and A0 at 1) with a key at 12 s, on both
-    # machines: never on. (The -xl twins are go-xl-pia-*'s runs again, by
-    # the twin rule's names)
+    # c-pia-*'s select faults (A0 or A1 at either level, from power-on) with
+    # the RAM good and a key at 12 s, on both machines: never on (v0.16, on
+    # the XL/XE: on at 12.01 s). (The -xl twins were also D3 Task 5's
+    # go-xl-pia-a0, -a0h, -a1, -a1h, the same runs: those names dropped for
+    # the twin rule's)
     **{f'c-pia-{x}-key{t}': ('diag-cart-8mbit.car', m + [opt, lv, '--kb', '3F:12:0.2'],
                              [('out', '!hand-over at', 40)])
        for x, opt, lv in (('a0', '--piaa0', '0'), ('a0h', '--piaa0', '1'),
@@ -1352,6 +1357,31 @@ CHECKS = {
                             [(12.2, 40, 'NO GO ON (PIA)'), spoken(['pia', 'bad'], 60, 12.2),
                              ('out', '!hand-over at', 70)])
        for t, m in (('', XL3), ('-800', []))},
+    # a PIA that fails after stage A passed it (A0's pin at 1 from 5 s on:
+    # a contact that lets go; fs branch 4c) is named at the gate (ruling
+    # R50, interim until phase 1). The pass holds its 15 s; at its end the
+    # hand-over meets the gate (17.45 s on the 400/800, 18.20 s on the
+    # XL/XE: stagea-time's windows), whose ho_pia, the RAM passed, sets
+    # stage A's R_ROMBAD bit 4 and writes BAD over row 12's PIA OK, then
+    # the round from its start: a fault, row 22 NO GO ON (PIA), row 12 and
+    # the serial console's copy of it PIA BAD, the PIA's code in the first
+    # round (the chips' tones: four long, F_RLONG 96, one short, F_RSHORT
+    # 47; its words at 24.3 s and 25.0 s) and its phrase, never the charge
+    # again (AUDF1 81, 60, 40; its third, 47, is F_RSHORT too) and never
+    # on. The pass path's discriminating check (R51). (df531bf: the pass
+    # again every 15 s, charge and all, row 22 blank; v0.16 went on at the
+    # hold's end)
+    **{f'go-pia-late{t}': ('diag-cart-8mbit.car', m + ['--piaa0', '1', '--piaaat', '5'],
+                           [(4, 'DEAD TEST -- PASS'), (at, 60, 'DEAD TEST -- FAULT'),
+                            (at, 60, 'NO GO ON (PIA)'),
+                            (at, 60, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'),
+                            ('out', 'serial: ANTIC OK  GTIA OK  POKEY OK  PIA BAD', 60),
+                            spoken(['pia', 'bad'], 60, at)]
+                           + [('ev', at, at + 6.5, 0xD200, f, op, n)
+                              for f, n in ((96, 4), (47, 1)) for op in ('min', 'max')]
+                           + [('ev', at, 60, 0xD200, f, 'max', 0) for f in (81, 60, 40)]
+                           + [('out', '!hand-over at', 60)])
+       for t, m, at in (('-800', [], 17.4), ('-xl', XL3, 18.15))},
     # each turn's line spoken after it (romid/rspeak.asm: its region's
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
@@ -2174,7 +2204,7 @@ def static():
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
             + static_pokey() + static_bus() + static_serial() + static_speaker(table)
             + static_stagea_timer()
-            + static_conbank(table) + static_handover(table))
+            + static_conbank(table) + static_handover(table) + static_show_stores(table))
 
 
 LSTLINE = re.compile(r'^\s*\d+ ([0-9A-F]{4}) ((?:[0-9A-F]{2} )*[0-9A-F]{2})(?: \+)?\s+(.*)$')
@@ -2205,43 +2235,41 @@ def lst_jumps(path):
 
 
 def static_handover(table):
-    """The hand-over (handover, main.asm, in the dead test's program banks).
-    It opens with the PIA's gate (FX2, D3 Task 5): HANDOVER is P_PIAX's
-    first instruction, LDX DDRA, and the gate (HANDOVER to HO_GO) uses no
-    stack, zero page, indirect mode or RAM (no operand but the chips,
-    $D000-$D7FF, and its own jumps), and its three JMPs are its ways out
-    in order: on to HO_GO, a select fault and any other fault to HO_PIA
-    (in the show bank JMP SHOW, the round again: call P11; in any other
-    bank the switch to the show bank's phase 0, LDX #SHOW0, LDY #0, JMP
-    XBANK). From HO_GO it runs no OS ROM routine: to its first jump no
-    stack, zero-page or indirect use and no read of $C000-$FFFF but the
-    chips, and that jump is JMP $BFE0, the bank's own tail (Mike,
-    2026-11-27: "don't use the roms use your own routines"). And from the
-    banks' listings (lst_jumps): every jump or branch into handover
-    (HANDOVER to that JMP $BFE0) from outside it lands on HANDOVER, so
-    none skips the gate; only the show bank has any; and no dead bank has
-    a JMP $BFE0 but HO_GO's own."""
-    bad, n, ours = [], 0, set()
-    show0 = ridsyms()['CONBK']                       # (main.asm's SHOW0 with ROMID)
-    for b in range(5, ridsyms()['RIDBK']):           # (the program banks, DEADBK 5 on)
-        path = BUILD / f'dead{b}.lab'
-        lab = {}
-        for line in open(path, encoding='latin-1'):
-            p = line.split()
-            if len(p) == 3:
-                lab[p[2].upper()] = int(p[1], 16)
-        if 'HANDOVER' not in lab:
-            continue
-        n += 1
-        code = path.with_suffix('.bin').read_bytes()
-        at = lambda a, k: code[a - 0xA000:a - 0xA000 + k]
-        ho, go, pia = lab['HANDOVER'], lab.get('HO_GO'), lab.get('HO_PIA')
+    """The hand-over (handover, main.asm), in the show bank alone (ruling
+    R52: no other bank goes on, so no other carries it): of every dead
+    bank's labels (the program banks, the ROM phase's, the word banks and
+    the standalone) only the show bank's have HANDOVER. It opens with the
+    PIA's gate (FX2, D3 Task 5): HANDOVER is P_PIAX's first instruction,
+    LDX DDRA, and the gate (HANDOVER to HO_GO) uses no stack, zero page,
+    indirect mode or RAM (no operand but the chips, $D000-$D7FF, and its
+    own jumps), and its three JMPs are its ways out in order: on to HO_GO,
+    a select fault and any other fault to HO_PIA (show.asm), which is
+    ho_pia_bytes(): behind a RAMOK, stage A's R_ROMBAD bit 4 and BAD over
+    row 12's PIA OK (ruling R50), then JMP SHOW, the round again (call
+    P11); with no RAM passed JMP SHOW alone. From HO_GO it runs no OS ROM
+    routine: to its first jump no stack, zero-page or indirect use and no
+    read of $C000-$FFFF but the chips, and that jump is JMP $BFE0, the
+    bank's own tail (Mike, 2026-11-27: "don't use the roms use your own
+    routines"). And from the listings (lst_jumps): every jump or branch
+    into handover (HANDOVER to that JMP $BFE0) from outside it lands on
+    HANDOVER, so none skips the gate, and there is one at least; and no
+    dead bank has a JMP $BFE0 but HO_GO's own."""
+    bad, ours = [], set()
+    has = [stem for stem in dead_stems() if 'HANDOVER' in labels_of(BUILD / f'{stem}.lab')]
+    if has != [f'dead{SHOWBK}']:
+        bad.append(f'HANDOVER in {", ".join(has) or "no bank"}, '
+                   f"not the show bank's (dead{SHOWBK}) alone")
+    path = BUILD / f'dead{SHOWBK}.lab'
+    lab = labels_of(path)
+    code = path.with_suffix('.bin').read_bytes()
+    at = lambda a, k: code[a - 0xA000:a - 0xA000 + k]
+    ho, go, pia = lab.get('HANDOVER'), lab.get('HO_GO'), lab.get('HO_PIA')
+    if ho is None or go is None or pia is None or not ho < go:
+        bad.append(f'dead{SHOWBK}: no HANDOVER, no HO_GO after it, or no HO_PIA')
+    else:
         if at(ho, 3) != bytes.fromhex('AE00D3'):
-            bad.append(f'dead{b} ${ho:04X}: handover opens with {at(ho, 3).hex()}, '
+            bad.append(f'dead{SHOWBK} ${ho:04X}: handover opens with {at(ho, 3).hex()}, '
                        f"not P_PIAX's LDX $D300")
-        if go is None or pia is None or not ho < go:
-            bad.append(f'dead{b}: no HO_GO after HANDOVER, or no HO_PIA')
-            continue
         pc, jmps = ho, []                            # the gate
         while pc < go:
             op = at(pc, 1)[0]
@@ -2254,16 +2282,17 @@ def static_handover(table):
                     or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                     or mode in ('abs', 'abx', 'aby') and not 0xD000 <= arg < 0xD800
                     and not (mnem == 'JMP' and 0xA000 <= arg < 0xC000)):
-                bad.append(f'dead{b} ${pc:04X} {mnem} ${arg:04X} ({mode}): in the gate')
+                bad.append(f'dead{SHOWBK} ${pc:04X} {mnem} ${arg:04X} ({mode}): in the gate')
             pc += size
         if jmps != [go, pia, pia]:
-            bad.append(f'dead{b}: the gate jumps to {", ".join(f"${a:04X}" for a in jmps)}, '
+            bad.append(f'dead{SHOWBK}: the gate jumps to '
+                       f'{", ".join(f"${a:04X}" for a in jmps)}, '
                        f'not HO_GO ${go:04X}, then HO_PIA ${pia:04X} twice')
-        want = (bytes([0x4C, lab['SHOW'] & 0xFF, lab['SHOW'] >> 8]) if b == SHOWBK else
-                bytes([0xA2, show0, 0xA0, 0, 0x4C, XBANK & 0xFF, XBANK >> 8]))
+        want = ho_pia_bytes(pia, lab['SHOW'])
         if at(pia, len(want)) != want:
-            bad.append(f'dead{b} ${pia:04X}: ho_pia is {at(pia, len(want)).hex()}, not '
-                       f'{"JMP SHOW" if b == SHOWBK else f"LDX #{show0}, LDY #0, JMP XBANK"}')
+            bad.append(f'dead{SHOWBK} ${pia:04X}: ho_pia is {at(pia, len(want)).hex()}, not '
+                       f"{want.hex()} (RAMOK, JMP SHOW; R_ROMBAD bit 4, BAD over row 12's "
+                       f'PIA OK, JMP SHOW)')
         pc = go                                      # on: to the tail
         while True:
             op = at(pc, 1)[0]
@@ -2272,32 +2301,136 @@ def static_handover(table):
             arg = int.from_bytes(at(pc + 1, size - 1), 'little')
             if mnem == 'JMP':
                 if mode != 'abs' or arg != 0xBFE0:
-                    bad.append(f'dead{b} ${pc:04X}: JMP {"(" if mode == "ind" else ""}'
+                    bad.append(f'dead{SHOWBK} ${pc:04X}: JMP {"(" if mode == "ind" else ""}'
                                f'${arg:04X}{")" if mode == "ind" else ""}, not JMP $BFE0')
                 break
             if (op in STACKOPS or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                     or mode in ('abs', 'abx', 'aby') and arg >= 0xC000
                     and not 0xD000 <= arg < 0xD800 and mnem not in ('STA', 'STX', 'STY')):
-                bad.append(f'dead{b} ${pc:04X} {mnem} ${arg:04X}')
+                bad.append(f'dead{SHOWBK} ${pc:04X} {mnem} ${arg:04X}')
             pc += size
-        ours.add((b, pc))
+        ours.add((SHOWBK, pc))
         span = range(ho, pc + 3)
         into = [(f, m, t) for f, m, t in lst_jumps(path.with_suffix('.lst'))
                 if t in span and f not in span]
-        bad += [f'dead{b} ${f:04X}: {m} ${t:04X}, into handover past its gate (${ho:04X})'
+        bad += [f'dead{SHOWBK} ${f:04X}: {m} ${t:04X}, into handover past its gate (${ho:04X})'
                 for f, m, t in into if t != ho]
-        if (b == SHOWBK) != bool(into):
-            bad.append(f'dead{b}: {len(into)} jumps to handover'
-                       + (', none in the show bank' if b == SHOWBK else
-                          ': only the show bank goes on'))
-    for path in sorted(BUILD.glob('dead*.lst')):     # every dead bank and the standalone
-        b = path.stem[4:]
-        bad += [f'{path.stem} ${f:04X}: JMP $BFE0, not ho_go\'s' for f, m, t in lst_jumps(path)
+        if not into:
+            bad.append(f'dead{SHOWBK}: no jump to handover')
+    for stem in dead_stems():                        # every dead bank and the standalone
+        path, b = BUILD / f'{stem}.lst', stem[4:]
+        bad += [f"{path.stem} ${f:04X}: JMP $BFE0, not ho_go's" for f, m, t in lst_jumps(path)
                 if m == 'JMP' and t == 0xBFE0 and (int(b) if b.isdigit() else b, f) not in ours]
-    if not n:
-        bad.append('no dead bank has HANDOVER')
-    print(f'the hand-over in {n} dead banks: the PIA\'s gate first, then JMP $BFE0, no OS '
-          f'ROM routine; only the show bank goes there, at the gate; no other JMP $BFE0: '
+    print(f"the hand-over in the show bank alone: the PIA's gate first (ho_pia names the PIA "
+          f'behind a RAMOK), then JMP $BFE0, no OS ROM routine; every jump there at the '
+          f'gate; no other JMP $BFE0: {"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+def dead_stems():
+    """The dead test's banks as this build makes them (build.py's
+    build_dead: the program banks from 5, the ROM phase's, the word banks
+    to RIDWB + RIDWN - 1; and the standalone): their files' stems in
+    build/, dead5 to dead<N> and deadstd (not a bank number an older
+    layout left there)."""
+    syms = ridsyms()
+    return [f'dead{b}' for b in range(5, syms['RIDWB'] + syms['RIDWN'])] + ['deadstd']
+
+
+def labels_of(path):
+    """A bank's MADS label file (build.py's -t): {NAME: address}."""
+    lab = {}
+    for line in open(path, encoding='latin-1'):
+        p = line.split()
+        if len(p) == 3:
+            lab[p[2].upper()] = int(p[1], 16)
+    return lab
+
+
+def ho_pia_bytes(pia, show):
+    """show.asm's ho_pia at pia (ruling R50): RAMOK hp_pia (LDA DDRA, BNE;
+    LDA PACTL, AND #1, BNE; LDA PBCTL, AND #1, BNE: each to the JMP SHOW
+    after its JMP hp_pia), JMP SHOW; hp_pia: LDA $0813, ORA #$10, STA
+    $0813 (stage A's R_ROMBAD bit 4), LDA #$22, STA, LDA #$21, STA, LDA
+    #$24, STA ('BAD' over row 12's PIA OK, from R_PIAAT0), JMP SHOW."""
+    a = lambda op, v: bytes([op, v & 0xFF, v >> 8])
+    return (a(0xAD, 0xD300) + bytes([0xD0, 17]) + a(0xAD, 0xD302) + bytes([0x29, 1, 0xD0, 10])
+            + a(0xAD, 0xD303) + bytes([0x29, 1, 0xD0, 3]) + a(0x4C, pia + 25) + a(0x4C, show)
+            + a(0xAD, R_ROMBAD0) + bytes([0x09, 0x10]) + a(0x8D, R_ROMBAD0)
+            + b''.join(bytes([0xA9, c]) + a(0x8D, R_PIAAT0 + i)
+                       for i, c in enumerate((0x22, 0x21, 0x24)))
+            + a(0x4C, show))
+
+
+STORES = ('STA', 'STX', 'STY', 'INC', 'DEC', 'ASL', 'LSR', 'ROL', 'ROR')
+
+
+def lst_stores(path, table):
+    """A bank's writes to memory from its MADS listing (read as lst_jumps
+    reads it): [(pc, mnemonic, mode, operand)], one for each line whose
+    bytes are a STA, STX, STY, INC, DEC, ASL, LSR, ROL or ROR on memory
+    and whose source names that mnemonic."""
+    out = []
+    for ln in open(path, encoding='latin-1'):
+        m = LSTLINE.match(ln.rstrip('\n'))
+        if not m:
+            continue
+        b = bytes.fromhex(m[2].replace(' ', ''))
+        mnem, mode = table[b[0]]
+        words = [w.upper() for w in m[3].split(';')[0].split()[:2]]
+        if (mnem not in STORES or mode in ('acc', 'imp') or mnem not in words
+                or len(b) != SIZES[mode]):
+            continue
+        out.append((int(m[1], 16), mnem, mode, int.from_bytes(b[1:], 'little')))
+    return out
+
+
+def static_show_stores(table):
+    """The show bank's writes below $A000 (its listing: lst_stores), each
+    named, none other (the no-RAM rule's exceptions, which --static lists):
+    FX1's STA $0813 in spk_loop (call P1; static_spk_guard: behind a
+    RAMOK) and R50's four in ho_pia ($0813, R_ROMBAD bit 4, and BAD over
+    row 12's PIA OK; static_handover: behind a RAMOK), the only writes to
+    stage A's results; LIVE's numbers on the live input row (row 13, B+160
+    to B+199 in the first good bank's page, B $0400, $4000 or $8000:
+    framemac.asm); the 8K check's STA $3F00 (frame.asm); and ho_go's
+    $033D-$033F (the XL/XE OS's warm-start bytes, after the gate). No zero
+    page."""
+    path = BUILD / f'dead{SHOWBK}.lab'
+    lab = labels_of(path)
+    code = path.with_suffix('.bin').read_bytes()
+    go = lab['HO_GO']
+    tail = code.find(bytes([0x4C, 0xE0, 0xBF]), go - 0xA000) + 0xA000
+    live = {b + c for b in (0x0400, 0x4000, 0x8000) for c in range(160, 200)}
+    named = {'FX1': [], 'R50': [], 'LIVE': [], '8K': [], 'HO_GO': []}
+    bad = []
+    for pc, mnem, mode, arg in lst_stores(path.with_suffix('.lst'), table):
+        zp = mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny')
+        if not zp and arg >= 0xA000:
+            continue
+        sta = mnem == 'STA' and mode == 'abs'
+        if sta and arg == R_ROMBAD0 and lab['SPK_LOOP'] <= pc < lab['SP_GQ']:
+            named['FX1'].append(pc)
+        elif sta and arg in (R_ROMBAD0, R_PIAAT0, R_PIAAT0 + 1, R_PIAAT0 + 2) and (
+                lab['HO_PIA'] <= pc < lab['HO_PIA'] + len(ho_pia_bytes(0, 0))):
+            named['R50'].append(pc)
+        elif sta and arg in live:
+            named['LIVE'].append(pc)
+        elif sta and arg == 0x3F00:
+            named['8K'].append(pc)
+        elif sta and 0x033D <= arg <= 0x033F and go <= pc < tail:
+            named['HO_GO'].append(pc)
+        else:
+            bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
+    if len(named['FX1']) != 1:
+        bad.append(f"{len(named['FX1'])} STA ${R_ROMBAD0:04X} in spk_loop, not FX1's one")
+    if len(named['R50']) != 4:
+        bad.append(f"{len(named['R50'])} of R50's stores in ho_pia, not 4")
+    print(f"the show bank's writes below $A000: to stage A's results only FX1's in spk_loop "
+          f"and R50's in ho_pia, each behind a RAMOK; the others LIVE's {len(named['LIVE'])}, "
+          f"the 8K check's {len(named['8K'])} and ho_go's {len(named['HO_GO'])}; no other: "
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
@@ -2377,6 +2510,7 @@ def static_piaa():
 
 
 R_ROMBAD0 = 0x0400 + 0x413       # stage A's R_ROMBAD with its page at $0400 (ISFAULT's look)
+R_PIAAT0 = 0x0400 + 120 + 33      # row 12's PIA result there (chips.asm's BADAT 33): ho_pia's BAD
 
 
 def static_speaker(table):

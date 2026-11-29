@@ -113,9 +113,16 @@ name, and every screen shows it at the right of the title bar.
       back, so an XL/XE's memory switches don't move); with the PIA bad
       nothing goes on, even a select fault with good RAM, and the round
       starts again. With the RAM good and the PIA bad the keys row says
-      `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. `go-nopia-noise-*`,
-      `go-nopia-pass-*`, `go-overvolt-*`, `go-xl-pia-*`, `c-pia-*-key`,
-      `keys-pia-bad`, `ho-pia-names`, `go-pia-ok`.
+      `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. A PIA whose A0 line
+      lets go only after the dead test checked it is named there (R50):
+      the chips' row turns to `PIA BAD` on the screen and the serial
+      console, and a pass's end turns to the PIA's fault, its code and
+      "P I A bad" (before, the pass replayed for ever). The hand-over
+      is in the show bank alone (R52; stage A's banks have 504 bytes
+      free).
+      `go-nopia-noise-*`, `go-overvolt-*`, `c-pia-*-key` (both machines),
+      `keys-pia-bad`, `ho-pia-names`, `go-pia-late-800`, `-xl`,
+      `go-nopia-pass-*`, `go-pia-ok`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

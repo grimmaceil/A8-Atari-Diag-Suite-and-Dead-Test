@@ -254,14 +254,19 @@ rev A the $E000 and $F000 chips; on an XL/XE its one OS chip): the reset
 vector and the jump to the cartridge are in it.
 
 With no RAM to keep them in, the dead test keeps the RAM test's results
-in the PIA (the chip behind the joystick ports). So on a machine you know
-has RAM, all three banks `NO RAM` point at the PIA, not the RAM: a PIA
-that isn't there (or doesn't keep what is written to it) reads as no RAM
-on an XL/XE (zero page and the stack `BAD` too), and as anything at all
-on a 400/800. Until a later version
-names the PIA there (phase 1 on the roadmap), check the PIA first when
-that happens. With the PIA bad no key goes on (see **The keys on a
-fault**, below).
+in the PIA (the chip behind the joystick ports). What a PIA that isn't
+there (or doesn't keep what is written to it) makes of them depends on
+what the machine reads where nothing answers (its empty bus):
+
+- **Where that reads $FF** (an XL/XE at the MiSTer's 64K setting): all
+  three banks `NO RAM`, with zero page and the stack `BAD`. On a machine
+  you know has RAM, that points at the PIA, not the RAM.
+- **Where it varies** (a real 800, and the MiSTer fault core's 400/800
+  and 130XE settings): the RAM rows can read anything, even a pass.
+
+Until a later version names the PIA there (phase 1 on the roadmap),
+check the PIA first when that happens. With the PIA bad no key goes on
+(see **The keys on a fault**, below).
 
 ![The dead test: a pass](img/dead-01-pass.png)
 
@@ -368,10 +373,17 @@ the first one, and before "ROM not there"), "antic bad", "G T I A bad",
   So at every press, and at a pass's end, it checks the PIA again first
   (the same check as its row's); if the PIA still fails, it doesn't go
   on: the round starts again from the beginning. The keys row says
-  `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. Fix the PIA first (see
-  [The PIA's register selects](#the-pias-register-selects)). A later
-  version (phase 1 on the roadmap) keeps the results out of the PIA, and
-  then a press goes on again.
+  `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. A PIA whose A0 line lets
+  go only after the dead test checked it (a contact that lets go once
+  the machine is warm) is named there too: at the pass's end (or a
+  press) the chips' row turns to `PIA BAD`, on the screen and on the PC,
+  the keys row to `NO GO ON (PIA)`, and a pass to `DEAD TEST -- FAULT`
+  with the PIA's code (four long, one short) and "P I A bad". (Its A1
+  line letting go darkens the screen instead, as from power-on.) Fix the
+  PIA first (see [The PIA's register
+  selects](#the-pias-register-selects)). A later version (phase 1 on the
+  roadmap) keeps the results out of the PIA, and then a press goes on
+  again.
 
 Going on works with an OS ROM chip missing or failing too (a row such as
 `OS $E000   NOT THERE`): from the dead test the cartridge starts its tests
@@ -557,7 +569,9 @@ at once and checks that each keeps its own:
   fault. Until a later version (phase 1) no key goes on from it, even
   with the RAM good: at a press the dead test checks the PIA again in the
   same way, and while it fails the round starts again (the keys row says
-  `NO GO ON (PIA)`; see **The keys on a fault**).
+  `NO GO ON (PIA)`; see **The keys on a fault**). An A0 that lets go
+  after the start is named then: the row turns to `PIA BAD` at the
+  pass's end or at a press.
 - With no RAM, when the round gets to the PIA's line (an A1 fault from
   power-on keeps it from getting there: below), the line says
   `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
@@ -594,9 +608,10 @@ from power-on is caught for A0, but not for A1:
   all three) `BAD` instead of `NO RAM`, and the PIA's line never comes.
   With RAM the screen goes dark, a red border only, and one note sounds
   without end: its look at the sticks reads the PIA's other registers,
-  as up and down held. So if the banks read `BAD` where you expected
-  `NO RAM`, or the screen stays dark with one steady note, check A1 at
-  the PIA's pin 36 first.
+  as up and down held (an A1 contact that lets go after the start does
+  the same, by the pass's end at the latest). So if the banks read `BAD`
+  where you expected `NO RAM`, or the screen stays dark with one steady
+  note, check A1 at the PIA's pin 36 first.
 
 ### Logging the dead test on a PC (SIO2PC)
 

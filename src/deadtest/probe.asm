@@ -7,10 +7,10 @@
 ; anything): a fixed value read many times running, then a change.
 ; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0, 1 and 4 (the RAM test's
 ; results and the ROM phase's flags); P_PIAX writes DDRA and DDRB and puts
-; them back. The show bank, the console bank, stage A's banks (chips.asm's
-; POKEY check), the first dead bank (handover's gate: main.asm) and the PIA
-; turn's display bank (romid/chips.asm) include this file; every bank that
-; needs a probe will.
+; them back. The show bank (its probes, and the hand-over's gate in
+; main.asm: the show bank alone has it), the console bank, stage A's banks
+; (chips.asm's POKEY check) and the PIA turn's display bank
+; (romid/chips.asm) include this file; every bank that needs a probe will.
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
 ; reset, and RANDOM then reads $FF (the Altirra Hardware Reference Manual,
@@ -153,11 +153,14 @@ pt_ok
 ;   the two 3-bit ones), a bus that reads each address the same every
 ;   time never (DDRB must read $AA, then $55).
 ; - No control register is written: only DDRA and DDRB ($D300, $D301 with
-;   PACTL and PBCTL bit 2 at 0, as stage B leaves them). On an XL/XE port
-;   B is its MMU: a pin is the latch's bit where DDRB's is 1, else pulled
-;   up; the latch is $FF (the OS's reset and the fault core's leave it so:
-;   the OS ROM in, BASIC and the self-test out), so no DDRB value changes
-;   a pin; and DDRB goes back as it was.
+;   PACTL and PBCTL bit 2 at 0, as stage B leaves them). With A1 stuck at
+;   1 the DDRA store reaches PACTL ($55) instead, and the sel way out puts
+;   it back (X: what PACTL read). On an XL/XE port B is its MMU: a pin is
+;   the latch's bit where DDRB's is 1, else pulled up; the latch is $FF
+;   (stage B writes PORTB $FF, stageb.asm's start, and stage A's STREAD
+;   puts it back after the self-test switch, stagea.asm: the OS ROM in,
+;   BASIC and the self-test out), so no DDRB value changes a pin; and DDRB
+;   goes back as it was.
 ; - Uses A, X and Y. Each way out puts DDRA and DDRB back; with the
 ;   optional yok, ysel, ybad (the PIA turn's lines) it loads that value in
 ;   Y before the jump.

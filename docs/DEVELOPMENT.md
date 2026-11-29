@@ -472,10 +472,13 @@ its three ways out, each a jump (`ok`; `sel`, A0's or A1's signature;
 `bad`, any other wrong read), with the turn's line numbers loaded in Y
 first when given (`yok`, `ysel`, `ybad`). It writes no control register,
 only DDRA and DDRB (PACTL and PBCTL bit 2 at 0, as stage B and every
-stick read leave them); on an XL/XE port B is the MMU, but a pin is the
-latch's bit where DDRB's is 1 and pulled up elsewhere, and the latch is
-$FF, so no DDRB value moves a pin (the OS ROM, BASIC and the self-test
-stay as they were; `go-pia-ok-xl`). A random bus meets its rule about 1
+stick read leave them; with A1 stuck at 1 the DDRA store reaches PACTL
+instead, and the `sel` way out puts it back); on an XL/XE port B is the
+MMU, but a pin is the latch's bit where DDRB's is 1 and pulled up
+elsewhere, and the latch is $FF (stage B writes PORTB $FF,
+`stageb.asm`'s start, and stage A's `STREAD` puts it back after the
+self-test switch), so no DDRB value moves a pin (the OS ROM, BASIC and
+the self-test stay as they were; `go-pia-ok-xl`). A random bus meets its rule about 1
 time in 2^38: four exact reads ($AA, $55, $AA, $55) and two 3-bit ones.
 
 **The show bank** picks each row's line by pointing ANTIC at its fragment
@@ -545,15 +548,31 @@ GTIA out, RAM bit 3 stuck, $E000 flaky) went on to the suite with bad
 RAM. So `handover` opens with `P_PIAX ho_go, ho_pia, ho_pia`: with the
 PIA good, on to `ho_go` (the screen off, the warm-start bytes, GTIA,
 `JMP $BFE0`) with DDRA and DDRB as they were; with it bad (a select
-fault or any other) `ho_pia`, in the show bank `JMP show` (`show.asm`:
-the probes, then the round from its start, Y bit 7 clear so START's
-release is seen again; call P11). Not the ROM phase: with RAM its lines
-can't be spoken (`spk_n` sends a node to the speech bank only with
-DDRA, DDRB and S all nonzero) and its display banks show stage A's rows
-(`OSROW`) with DDRA 0. Every way on passes it: a press (`tick`, `spk_k`,
-`spk_sil`, `SPKTONE`, `sd_ff`) and a pass's end (`ph_n`). Every other
-bank assembles `ho_pia` as `LDX #SHOW0, LDY #0, JMP XBANK`, and none
-jumps to its `handover` (`deadtest.py --static`). Row 22 says why: with
+fault or any other) `ho_pia` (`show.asm`), then `JMP show`: the probes,
+then the round from its start, Y bit 7 clear so START's release is seen
+again (call P11). Not the ROM phase: with RAM its lines can't be spoken
+(`spk_n` sends a node to the speech bank only with DDRA, DDRB and S all
+nonzero) and its display banks show stage A's rows (`OSROW`) with DDRA
+0. Every way on passes it: a press (`tick`, `spk_k`, `spk_sil`,
+`SPKTONE`, `sd_ff`) and a pass's end (`ph_n`). Only the show bank goes
+on, so only the show bank assembles `handover` (ruling R52: no other
+bank carries code it can't run; `deadtest.py --static` proves that no
+other bank has it). With `RAMOK`, `ho_pia` first names the PIA in stage
+A's results as stage A's own check would (ruling R50): `R_ROMBAD` bit 4
+(`$0400+$413`) and `BAD` over row 12's `PIA OK` (`$0400+120+33`, where
+`chips.asm`'s `BADAT 33` writes), A only, straight-line. So a PIA whose
+A0 line lets go after stage A passed it (`--piaa0 --piaaat`) has the
+fault's verdict, row 12 and its serial console copy `PIA BAD` (the
+fault phrase's lines, `conbank.asm`), and, with no other fault, the
+PIA's code and phrase (`skr`: `R_ROMBAD`'s lowest set bit); before R50
+the round replayed the pass with a blank keys row for ever. (A1 letting
+go is not seen that way: the sticks' read already gets DDRA or PACTL,
+up and down held, so the screen is off and the code begins again every
+frame, as with A1 from power-on; at 0 the gate still sets bit 4, at 1
+the pass turns into that fault before the gate.) With no RAM
+passed it writes nothing (the no-RAM round has the PIA turn). These
+stores and FX1's in `spk_loop` are the show bank's only writes to stage
+A's results, each behind a `RAMOK` (`--static`). Row 22 says why: with
 `RAMOK` and stage A's PIA BAD (`$0400+$413` bit 4) it shows
 `DT_KEYS_PIA`, `NO GO ON (PIA) SELECT=TONES OPTION=FLASH` (a check in
 blank row 21 like the others; the show bank's line only: `build.py`'s
@@ -562,12 +581,15 @@ bank assembles none of it, `.ifndef RIDTURN`, so the turns' banks and
 the standalone keep their bytes). Until phase 1, with the PIA bad at the
 press nothing goes on, even a select fault with good RAM. The cost:
 `P_PIAX` is 115 bytes; bytes free before the font, the show bank 785 ->
-606, stage A's banks 479 -> 357, the first dead bank 2,673 -> 2,551;
-a good PIA's way through is 103 cycles (about 58 µs) before `ho_go`.
-Checked by `go-nopia-noise-*`, `go-nopia-pass-*` and
-`go-overvolt-*` (12 seeds each, `BUS800` and `XE3`), `go-xl-pia-*`,
-`c-pia-*-key` (both machines), `keys-pia-bad`, `ho-pia-names` and the
-covers `go-pia-ok`, `go-pia-ok-xl`.
+606 (Task 5; R50's 48 bytes came out of a `NOCROSS` page padding in the
+speaker's tones, so still 606), stage A's banks 479 -> 357 -> 504 and
+the first dead bank 2,673 -> 2,551 -> 2,698 (R52: no `handover` there,
+`ho_go`'s 25 bytes included); a good PIA's way through is 103 cycles
+(about 58 µs) before `ho_go`. Checked by `go-nopia-noise-*` and
+`go-overvolt-*` (12 seeds each, `BUS800` and `XE3`), `c-pia-*-key` (both
+machines), `keys-pia-bad`, `ho-pia-names`, `go-pia-late-800` and
+`-xl` (the pass's end: R50) and the covers `go-nopia-pass-*` (a chance
+pass is too rare to meet: R51), `go-pia-ok`, `go-pia-ok-xl`.
 
 **POKEY out: the speaker** (the cartridge; the standalone has no room).
 `show` starts with the probes (`probe.asm`: macros, registers only, a
@@ -2189,12 +2211,19 @@ Three proofs that the suite needs nothing from the OS ROM after it:
 `deadtest.py`'s `go-noE000`, `go-noD800`, `go-xl-romtrap`,
 `memtest-romtrap` and `memtest-noE000` use all three (the last two also
 check the long memory test's clock against the simulated time:
-`clock()`), `--static` checks that the hand-over opens with the PIA's
-gate (`P_PIAX`'s `LDX DDRA`; no stack, zero page or RAM in it; its ways
-out to `ho_go` and `ho_pia`) and its code from `ho_go` ends in `JMP
-$BFE0` with no OS ROM read; from each bank's listing (`build/dead<N>.lst`)
-that every jump into `handover` lands on the gate, that only the show
-bank has any, and that no dead bank has another `JMP $BFE0`; and
+`clock()`), `--static` checks that only the show bank has `handover`
+(every bank's labels, `build/dead<N>.lab`, the banks this build makes:
+R52), that it opens with the PIA's gate (`P_PIAX`'s `LDX DDRA`; no
+stack, zero page or RAM in it; its ways out to `ho_go` and `ho_pia`),
+that `ho_pia` is R50's bytes (a `RAMOK`, `JMP show`; `R_ROMBAD` bit 4,
+`BAD` over row 12's `PIA OK`, `JMP show`) and that its code from `ho_go`
+ends in `JMP $BFE0` with no OS ROM read; from the listings
+(`build/dead<N>.lst`) that every jump into `handover` lands on the gate,
+and that no dead bank has another `JMP $BFE0`; that every write below
+$A000 in the show bank's listing is a named one (to stage A's results
+only FX1's in `spk_loop` and R50's in `ho_pia`; the others the live
+input row's numbers, `LIVE`, the 8K check's `$3F00` and `ho_go`'s
+`$033D`-`$033F`); and
 `--layout` that the font is where the screens take it from (bank 0, the
 dead program banks).
 

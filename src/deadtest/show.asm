@@ -121,9 +121,31 @@ sh_tune				; (deadtest.py --static: the probes end here)
 ; (call P11), START's release to be seen again (Y bit 7 clear). Not the
 ; ROM phase: with RAM its lines can't be spoken (spk_n sends a node to the
 ; speech bank only with DDRA, DDRB and S all nonzero), and its display
-; banks show stage A's rows (OSROW) with DDRA 0. Row 22 says why
-; (frame.asm: DT_KEYS_PIA, with stage A's PIA BAD).
-ho_pia	jmp show
+; banks show stage A's rows (OSROW) with DDRA 0.
+; First, with the RAM passed (so stage A ran from $0400), the PIA is named
+; as stage A's own check would name it (ruling R50): R_ROMBAD bit 4 set and
+; BAD over row 12's PIA OK (chips.asm's BADAT 33: R_LINES+120+33, the page
+; at $0400). A PIA that failed after stage A passed it (a contact that lets
+; go: A0's; with A1's the sticks' read turns the screen off first, as from
+; power-on) then has the fault's verdict, row 22's DT_KEYS_PIA (frame.asm),
+; its code and phrase (skr: R_ROMBAD's lowest set bit), and row 12 on the
+; screen and on the serial console (the phrase's lines, conbank.asm). A
+; only, straight-line; each refusal writes the same. (These stores and
+; FX1's in spk_loop are the show bank's only writes to stage A's results:
+; deadtest.py --static.) With no RAM passed, none: the no-RAM round has
+; the ROM phase's PIA turn.
+ho_pia	RAMOK hp_pia
+	jmp show
+hp_pia	lda $0400+$413		; (R_ROMBAD)
+	ora #$10
+	sta $0400+$413
+	lda #$22		; ('BAD')
+	sta $0400+120+33
+	lda #$21
+	sta $0400+121+33
+	lda #$24
+	sta $0400+122+33
+	jmp show
 	.endif
 
 ; tick: after each frame.
