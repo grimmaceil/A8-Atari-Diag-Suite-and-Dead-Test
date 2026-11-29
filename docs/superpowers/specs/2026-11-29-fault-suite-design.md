@@ -434,6 +434,27 @@ Also scenarios for the existing models: RAM (stuck bit, bank missing, aliasing, 
 
 **Documented only** (silent by nature; T4 scenarios with no simulator run, written in the foreword): no clock (C1-C3), a dead CPU (C4), reset (C5), power (P1-P5), the cartridge not seen (N4) and the OS ROM out by PB0 (N5) in the simulator, ANTIC's or GTIA's clock stage (C2).
 
+## MMU faults and the 130XE's banking (added 2026-11-30)
+
+Mike: "We didn't do a faulty mmu on the 130xe".
+
+- **The gap.** The research's B1 (the MMU, C061618) and M8 (the 130XE's extra-bank select) are only covered through their effects, one at a time: a chip not answering, RAM missing, PB0 low (N5). A failing MMU on its own, and the 130XE's banking, have no model in the core. The simulator has `--xealias` and `--stuck xN` only.
+- **The MiSTer is the 130XE witness** (Mike's answer 2), so these belong in the core first.
+
+| Code | Fault (failing part) | What the CPU sees | What the dead test should give | Sim | Core |
+|---|---|---|---|---|---|
+| N15 | The MMU doesn't select the OS ROM ($C000-$FFFF minus I/O) | Empty reads where the OS should be; the reset vector is garbage | Silent (branch 0b), as `pb0.flt`, but by a different path | Documented only (no OS path) | OS-ROM reads become empty reads at the decoder's read source |
+| N16 | The MMU doesn't select the cartridge (S5) | $A000-$BFFF reads empty, so the OS sees no cartridge and boots BASIC or the self-test | Silent for the dead test (it never starts); the guide's N0 covers "the cartridge isn't seen" | Documented only | Cartridge reads become empty reads |
+| N17 | The MMU doesn't select I/O ($D000-$D7FF) | All four chips read empty; writes are lost | Z1, "ALL FOUR CHIPS READ BAD" (a planned branch); today, each chip's own line | `--nopokey --nopia` and the planned ANTIC/GTIA "not there" together | The four chips "not there" at once (N6, N14, plus POKEY and PIA out) as one option |
+| N18 | The MMU selects two things at once (a fight): OS ROM and RAM in $C000-$FFFF, or BASIC and RAM in $A000-$BFFF | The read is the AND of both drivers (TTL: low wins) | ROM lines UNKNOWN/UNSTABLE in the range; RAM rows BAD where RAM shows through | New: AND the two sources | Only if cheap: AND with the RAM byte at that address needs a second SDRAM read; otherwise documented only |
+| N19 | BASIC or the self-test ROM select stuck (PB1 or PB7 at the MMU) | BASIC always in or always out; the self-test ROM over RAM at $5000-$57FF | The RAM test's bank 2 BAD at $5000-$57FF (self-test in); BASIC's line in test 1 | New | Force PB1/PB7 at the MMU input, as N5 does PB0 |
+| N20 | 130XE: an extra-bank select bit stuck (PORTB bit 2 or 3 at the bank logic) | Two extra banks answer as one | Not the dead test ($0000-$9FFF only). The suite's memory test: M5, "TWO OF THE EXTRA BANKS ARE ONE" | `--xealias` | Force the bank bit at the decoder |
+| N21 | 130XE: the CPU or ANTIC access bit stuck (PORTB bit 4 or 5) | Extra RAM always or never in the CPU's window at $4000-$7FFF | The suite's memory test; the dead test's bank 2 if extra RAM is mapped in from power-on | New | Force PB4/PB5 at the decoder |
+| N22 | 130XE: a data bit stuck in one extra bank | One extra bank BAD in that bit | The suite's memory test | `--stuck xN` | Extend the RAM stuck-bit fault to the extra banks |
+
+- **Owner:** a fault-core "Part C" plan (MMU and 130XE banking), after Part B's hardware run (Task 9), with the simulator models in Part A.
+- **The MiSTer list:** gains a 130XE block (N20-N22, run with RAM XL = 128K), next to the existing 130XE configuration check.
+
 ## Part B: the fault core (repo `mister-atari800-faults`)
 
 **Timing** (my call): Part B's design and its simulation work start now. Its first Quartus build waits until Mike's basic check of the current fault core (fault-core plan Task 8, steps 1-7) passes, so Part B doesn't build on a core with an unknown fault.
