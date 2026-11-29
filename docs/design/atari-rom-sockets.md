@@ -188,7 +188,7 @@ XEGS   U7 (OS, BASIC AND GAME IN ONE)
 | Document | Where in it | URL |
 |---|---|---|
 | Atari 400/800 Home Computer Field Service Manual, FD100001 rev 02, May 1983 (2020 clean-up scan) | Fig 2-1 (400 main board silkscreen, p. 2-3); Fig 2-2A (400 schematic: ROM "F" A103, "E" A104, "D" A105); Fig 2-9 (800 personality board silkscreen, p. 2-14); Fig 2-10 (its schematic); parts lists p. 9-x (10K ROM module, sockets) | https://archive.org/details/atari400800fieldservicemanualmay1983 |
-| Atari 400/800 Service Manual (already in the scratchpad) | Fig 4-10, PDF page 67 | (downloaded earlier) |
+| ATARI 400/800 System Service Manual (title page April 1981; `400_800sm.pdf` in `.superpowers/refs/`) | Fig 4-10, PDF page 67; section 4.2.1, page 4-1 (the motherboard drives the console speaker from the key-press signal) | https://archive.org/details/Atari400800SystemServiceManual1981-04 |
 | Sams Computerfacts, Atari 400 | Parts list (A103-A105, C012399B) | https://archive.org/details/SamsComputerfactsAtari400B |
 | Atari 1200XL Home Computer Field Service Manual, FD100217 rev 01, Feb 1983 | Parts list p. 5-4 (U12, U13, XU12,13); chip drawing "OS ROM A (CO60617) / OS ROM B (CO60616)"; Figure E (MMU); Tech Tips 18 and 18A | https://archive.org/details/Atari1200XLHomeComputerFieldServiceManualRev01 |
 | 1200XL Test Specification, C061217 rev A, 23 Dec 1982 | 5.3.4 and 5.3.5 (MMU lower / upper ROM selects) | https://atarimuseum.ctrl-alt-rees.com/computers/8bits/1200xl/1200XL_Test_Spec-23DEC82.pdf |
@@ -198,6 +198,27 @@ XEGS   U7 (OS, BASIC AND GAME IN ONE)
 | Sams Computerfacts, Atari 800XL | Parts list (U4 NCR2364 C060302, U5 C061598) | https://archive.org/details/atari800xlsamscomputerfactstechnicalservice |
 | Sams Computerfacts CC16, Atari 130XE (1986) | Semiconductors list (U4 C024947A, U5 C061598B); logic chart | https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams |
 | Atari XE Field Service Manual (compiled by Jerzy Sobola) | Figs 2-1 to 2-11 (130XE, 65XE, 800XE schematics: U5 "OS ROM", U4 "BASIC"); Fig 2-13 (XEGS C100417: U7); Fig 2-14 (XEGS board photo); Fig 2-15 (XEGS SECAM C100622: U5); p. 3-2 (C061598 and C300717) | https://jsobola.atari8.info/DEREATARI/literatdere/Atari%20XE%20Field%20Service%20Manual.pdf |
+
+### The dead test, phase 0 (added 2026-11-28)
+
+What the dead test's PIA check, POKEY probes, speaker and serial console
+rest on. The guide and `docs/DEVELOPMENT.md` cite these where they use
+them.
+
+| Document | Where in it | URL |
+|---|---|---|
+| Atari 400/800 Home Computer Field Service Manual, FD100001 rev 02, May 1983 | Fig 2-2A, page 2-4 (the 400's schematic): the PIA, A102, pin 35 (RS1) joins A0 and pin 36 (RS0) joins A1. The 800's own motherboard schematic wasn't checked | https://archive.org/details/atari400800fieldservicemanualmay1983 |
+| Atari 800XL Computer Field Service Manual, FD100740 rev 01, Feb 1984 | The schematic, scan pages 35 and 36: the PIA, U23, pin 35 drawn as A0, pin 36 as A1. Section 1: the keyboard click comes through GTIA (U17, pin 15) to the TV's sound | https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984 |
+| Atari XE Field Service Manual (compiled by Jerzy Sobola) | Fig 2-1 (the 130XE's schematic): the PIA, U23, pin 35 A0, pin 36 A1 | https://jsobola.atari8.info/DEREATARI/literatdere/Atari%20XE%20Field%20Service%20Manual.pdf |
+| Sams Computerfacts CC16, Atari 130XE (1986) | The sound check: GTIA's pin 15 through C23 and R5 | https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams |
+| ATARI 400/800 System Service Manual (April 1981) | Section 4.2.1, page 4-1: the 400/800's console speaker, driven from the key-press signal | https://archive.org/details/Atari400800SystemServiceManual1981-04 |
+| Altirra Hardware Reference Manual, Avery Lee, 2026-01-02 edition | The speaker: p 436 (CONSOL bit 3, written with bits 0-2 at 0). The bus with no chip answering: p 32 (an 800 keeps the last byte; pull-ups on an XL and some XEs). POKEY held in reset, its init mode, SKCTL bits 0-1 at 0: p 103 (RANDOM locks at $FF; the 15 kHz and 64 kHz timers don't count; a byte waiting to be sent is dropped) and p 112 (RANDOM fills with 1s a bit a cycle, so $FF only from 9 cycles after SKCTL is written). The timers: p 105 (two joined on the 1.79 MHz clock run out every AUDF + 7 cycles), p 108-109 (STIMER reloads them and fires nothing), p 123 (IRQEN and IRQST: clearing a bit of IRQEN resets its status bit). The serial port, section 5.6: p 115 (the send clock is timer 4, at half its rate), p 118 (the drives and the COMMAND line), p 119 (a byte starts up to one bit's time after it is written) | https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf |
+| Altirra 4.40's source, `pokey.cpp` (the copy in `.superpowers/refs/altirra/`) | The serial port's values (SKCTL `$23`, AUDCTL `$28`) checked against its send path; RANDOM `$FC` 6 cycles after SKCTL 0 | https://www.virtualdub.org/altirra.html |
+| PuTTY (Simon Tatham) | The serial settings by their own labels: Serial line, Speed, Data bits, Stop bits, Parity, Flow control; Session > Logging | https://www.chiark.greenend.org.uk/~sgtatham/putty/ |
+
+Mike's own measurement is a source too: the first 0.16 build read RANDOM
+6 cycles after SKCTL 0 and took the speaker on his real 800 and 800XL,
+both with good POKEYs (2026-11-27).
 
 ### The XEGS's 32K chip (added 2026-11-27)
 

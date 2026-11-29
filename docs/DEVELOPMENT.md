@@ -303,7 +303,7 @@ the OS used to set, the suite sets itself:
   `tools/mkfont.py` writes `build/dtfont.bin`, characters 0-63, and
   `build/sfont.bin`, all 128). Bank 0 has it in ROM at `SFONT` ($BC00,
   1K-aligned; `defs.asm`), and after it at `SFONTX` the arrows and bar.
-  Banks 1 and 2 have no 1K free (461 and 435 bytes), and test 1 reads
+  Banks 1 and 2 have no 1K free (436 and 410 bytes), and test 1 reads
   other banks and BASIC with the screen on, so their font is a copy in
   RAM: `tomenu` (`stage2.asm`, bank 0's one way on to them) copies it,
   once, after the RAM test, to the 1K block next to the screen block
@@ -515,6 +515,20 @@ don't count in init mode, IRQEN bit 2 set while timer 4 is on a 1-tick
 period latches, `--nopokey` reads the empty bus and keeps nothing;
 `spk-goodpokey*`: a good POKEY never takes the speaker); `sim.py`'s `speaker:` line gives the beeps.
 
+**Stage A's POKEY check has the probe in front** (`chips.asm`; the final
+review's fix). With the RAM good the verdict, the border and the code
+come from stage A, not from the show bank's probes, and its two older
+checks (RANDOM changing within 16 reads; timer 1's IRQST bit 0 down
+after two frames) can be passed by a varying bus: the first always, the
+second one time in two. `sim.py --nopokey --emptyread noise` gave a
+green border and the charge on 6 of 12 seeds. So `P_POKEY0` runs first
+(`stagea.asm` includes `probe.asm` for the macro; it assembles at the
+RAM code's address like the rest), failing to `ch_pb`: row 12, the
+verdict, the code and the console now agree with the speaker's line.
+`P_TIMER` is not there: `spk-t4dead-pass` (timer 4 dead, the rest of
+POKEY good) is still a pass with the speaker's line, as that check was
+written. `spk-nopokey-noise-ram-s1` to `-s12` check it.
+
 **The serial console** (the cartridge; the design's check 26, Mike's
 idea: "serial output would be limited to the cart dead test which does
 not use the disk drive"). Every line the dead test shows goes out of
@@ -603,7 +617,8 @@ and each display bank of the ROM phase its own line.
     stays off through the words: one dark spell, 0.36 s longer than
     the words' alone (2.74 s with bank 3's D4 stuck; 2.38 before). So
     a fault with RAM has no dark moment of the console's own, and its
-    first lines come with its first words, 7 to 11 s after power-on.
+    first lines come with its first words, about 6.5 to 11 s after
+    power-on (6.74 s measured with every OS chip unknown).
   - No return address is needed: the Y = 0 way in ends at `show`, as
     the jump it replaced did, and the Y > 0 way ends at `spk_n`.
   - With no display list of its own, the bank needs the screen off or a
@@ -1027,7 +1042,7 @@ ROM test switches each bank in from a routine in low RAM to compare.
 
 **The CRC32** is the reflected one, polynomial $EDB88320, everywhere. A
 tape or a disk piece takes it a bit at a time (`crcpg`: no room for a
-table in 8K). The cartridge (`.ifdef ROM`) has 86
+table in 8K). The cartridge (`.ifdef ROM`) has 87
 banks to check on the 8 Mbit, so it takes it a byte at a time from a 1K
 table: 52 cycles a byte, 0.23 s a bank where it was 1.62 s, for the OS
 and BASIC reads too. The CRC32s are the same ones.
@@ -1326,12 +1341,26 @@ START or fire, on a stick in port 1 or 2.
   page and on the results page.
 - **Not a pass:** `tresult` gives test 1 `partial` (yellow, the start-up
   chirp) for `RH_SK` as for `RH_NJ` and `RH_NT`, and `final` does too on
-  the cartridge (ruling R26), unless something failed. The menu's line
-  still says PASS (test 1 ran; its items are its own).
+  the cartridge (ruling R26), unless something failed.
+- **Its word is SKIPPED** (ruling R38; Mike: 'say "skipped"'):
+  `common.asm`'s `putpass` (the cartridge only, `.ifdef ROM`) prints the
+  word for a test with nothing failed: `PASS`, or `SKIPPED` for test 1
+  with `RH_SK` set. `tline` (`TEST 1 SKIPPED`), the menu's line and the
+  results page's (`1 ROMS  SKIPPED`) all call it, so the three agree. A
+  failed item still says FAIL. `RAM NOT TESTED` (`RH_NT`) keeps its PASS
+  on yellow: the CRC32s all ran. Bank 2 has the menu and no `t_rom.asm`,
+  so `common.asm` gives it `ROMHAVE`'s address itself, and `build.py`
+  stops the build if the two banks' labels differ. The word isn't spoken
+  and isn't on the serial console: the suite has no word player and no
+  console (both are the dead test's). 14 bytes in each of banks 1 and 2
+  (with `mr_t`'s 11, below, they have 436 and 410 free).
 - **The checks** (`carttest.py`): `t1-skip` (START in the count: the
   line, the bank n against the counter's last look, the count stopped,
   yellow and never the charge, the result still up 3 s after the press,
-  the results page's line), `t1-skip-held` (START down from inside the
+  the results page's line, `TEST 1 SKIPPED` and never `TEST 1 PASS`),
+  `t1-skip-menu` (the same run: `1 ROMS  SKIPPED` on the menu and on the
+  results page, never PASS there, line 0 still PASS),
+  `t1-skip-held` (START down from inside the
   OS's two reads, before the count: no skip, SELF-CHECK OK, green),
   `t1-skip-fire` (fire held from the RAM summary on: the same),
   `t1-skip-key` (a keyboard key in the count: no skip),
@@ -1728,8 +1757,20 @@ are the first extended bank, a bit stuck each way (see [Lessons
 learned](#lessons-learned)). One by one
 they take about an hour, one per core about 13 minutes.
 
+**A simulator that dies fails its check.** `carttest.py`'s and
+`disktest.py`'s `sim()` hand back `suitepool.ended()`'s misses: the
+simulator's exit status not 0, or no `--- final screen` line in its
+output (with stderr's last line). Before the final review's fix a run
+that never started (no image, a bad option, the ROMs' share away, an
+exception) showed nothing, so a check that only asked for things not to
+be seen passed on it. The checks that asked only that (`spk-goodpokey*`,
+`c-pia-a1`, `c-pia-a1h`, `go-b2d4-held`, `c-noram`, `rid-keyword-0`) each
+have something that must be seen as well.
+
 `tools/carttest.py` runs the same kind of checks on the tapes and the
-cartridge, with the real OS ROMs: test 1's slot read (`--dmabus`, a BASIC
+cartridge, with the real OS ROMs: `t3-xskip` (test 3 failed, run again
+and left with X: its line is `-` on the menu and the results page, never
+PASS: `mr_t` clears the test's `MRUN` bit with its old result), test 1's slot read (`--dmabus`, a BASIC
 cartridge on a 400/800 and in an XL/XE's slot, built-in BASIC), the RAM
 test with a cartridge over RAM (the warning counted in the `--events`
 log, `CART IN WAY`, never the green charge; a fault still fails; R warns
@@ -1766,11 +1807,14 @@ at 0 and 1, A1 from 30 s on, `--piaaat`; `BAD: REGISTER SELECT`, spoken
 `toggles()`, its beeps by pitch by `beeps()`, a fresh START going on with
 RAM, `handed()`, never the ROM phase with none; the bus steady at $D2, at
 $FF on an XL/XE and with `--emptyread ff`, and varying over five
-`--seed`s; `spk-t4dead-pass` and `-noram`: `--pokeyt4dead`, timer 4
+`--seed`s with no RAM and twelve with the RAM good
+(`spk-nopokey-noise-ram-s*`: the speaker's line, never a green border,
+the fault's beeps and no other, no hand-over); `spk-t4dead-pass` and `-noram`: `--pokeyt4dead`, timer 4
 dead, RANDOM and timer 1 working, so P_TIMER alone decides: with RAM
 stage A passes and the charge plays on the speaker; `spk-goodpokey*`: a
 good POKEY never takes the speaker, on an 800 and an XL, with RAM and
-without, and with `--turbo 2` and `4`), the serial console (`con-*`:
+without, and with `--turbo 2` and `4`, and the console's title and
+verdict are sent, which only a POKEY that passed both probes sends), the serial console (`con-*`:
 `console_is()` checks the first lines of `sim.py`'s `serial:` output in
 order; `console_matches()` that every ROM line and chip line seen in row
 9 with no RAM is there as the same text and no flag is;

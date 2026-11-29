@@ -1177,7 +1177,8 @@ connect it here. That could potentially enable serial console out too."
     words make (the show bank's `spk_c`, before the phrase's first
     word), which grows by 0.36 s (2.74 s with bank 3's D4 stuck). No
     send at the round's start and no dark gap of the console's own; the
-    first lines come with the first words, 7 to 11 s after power-on.
+    first lines come with the first words, about 6.5 to 11 s after
+    power-on.
 - **How the console bank is reached with no return address:** every jump
   to the show bank's phase 0 goes through it with Y = 0 (`SHOW0`,
   `RIDEND`) and it goes on to the show bank's phase 0; `spk_c` goes
@@ -1865,6 +1866,35 @@ chips itself and polls with interrupts masked. Four things remain:
   `go-noE000`'s screens were all `?`, and every check's `romtrap:` named
   the OS's reset entry ($F125 on a 400/800, $C2AA on an XL/XE).
   `--static` checks that the hand-over ends in `JMP $BFE0`.
+
+## The final review's fixes
+
+**As built (Phase 0, the final whole-branch review, 2026-11-28).**
+- **Stage A's POKEY check** (`chips.asm`) starts with `P_POKEY0`. Its
+  older checks alone gave a dead POKEY on a varying bus a pass half the
+  time with the RAM good (6 of 12 `--seed`s: green, the charge). Checks
+  `spk-nopokey-noise-ram-s1` to `-s12`. `P_TIMER` is not added there:
+  `spk-t4dead-pass` stays a pass with the speaker's line.
+- **A test run again and left with X has no result** (`common.asm`'s
+  `mr_t` clears the test's `MRUN` bit with its `BADMASK`): a failed test
+  3, run again and skipped, read PASS on the menu and the results page
+  before. Check `t3-xskip`. In every MENU build (11 bytes each); no 8K
+  tape has `mr_t`.
+- **A skipped cartridge count reads SKIPPED** (ruling R38; Mike: 'say
+  "skipped"'), not PASS: `TEST 1 SKIPPED` on the result line, `1 ROMS
+  SKIPPED` on the menu and the results page (`putpass`, the cartridge's
+  banks 1 and 2, 14 bytes each: 436 and 410 free). Yellow and the chirp as before (R26).
+  `RAM NOT TESTED` keeps its yellow PASS: the CRC32 ran. Not spoken and
+  not on the serial console: the suite has neither (the words and the
+  console are the dead test's). Checks `t1-skip`, `t1-skip-menu`,
+  `t1-skip-firestuck`, `t1-skip-startstuck`, `t1-skip-fire2`.
+- **The suites:** a simulator run that doesn't end (exit status, no
+  `--- final screen` line) is a miss in `carttest.py` and `disktest.py`,
+  and the 13 checks that asked only for things not to be seen each ask
+  for something seen too.
+- **Left for later plans:** the simulator's PIA start state and
+  `os_out()` with DDRB (ruling R36: the first step of the tree's phase
+  1).
 
 ## Implementation phases
 

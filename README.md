@@ -49,9 +49,9 @@ RAM, so the tapes still load on a machine too sick to boot a disk. Tape is
 slow (about 3K a minute), so they come in sets by RAM size: the more RAM,
 the fewer tapes.
 
-Version 0.15. Every file has its version in its name
-(`diag-disk-v0.15.atr`) and every screen shows it at the right of the
-title bar (`V0.15`). The names here leave the `-v0.15` out.
+Version 0.16. Every file has its version in its name
+(`diag-disk-v0.16.atr`) and every screen shows it at the right of the
+title bar (`V0.16`). The names here leave the `-v0.16` out.
 
 ## Get started
 
@@ -72,7 +72,8 @@ title bar (`V0.15`). The names here leave the `-v0.15` out.
    say where (the RAM bank or the test), short beeps say what (the data
    bit or the item).
 
-Keys at every result, each with a console key and a keyboard key so one
+Keys at every result (the dead test's fault screen has its own: the
+guide's Keys section), each with a console key and a keyboard key so one
 dead key never traps you: **R** re-test (where there is no menu to pick
 the test from again), **T** or SELECT the tones again, **F** or OPTION
 full-screen flashes, any other key (START, a joystick button) goes on.
@@ -99,12 +100,55 @@ disk, and the executables (`.xex`) up to 0.11. The joystick and paddle
 ports get their real test there. The cartridge on an 8 Mbit MaxFlash in a
 real 48K 800: every test, straight from power-on; its dead test (0.15)
 in that 800 (with its first RAM board out too: the fault, round after
-round) and in a real 800XL. Every format has also
+round) and in a real 800XL. In 0.16 the dead test's naming of the OS
+chips, ANTIC, GTIA, POKEY and the PIA with no RAM at all has run in that
+800 with no RAM, and the speaker's part in the 800 and the 800XL; test
+1's skip and double read and the serial console aren't on a real machine
+yet. Every format has also
 run on the author's development set-up, the MiSTer's Atari800 core, as a
 400/800 and as an XL/XE (64K, and a 128K 130XE). Not tried yet: a
 physical disk drive, and
 the cassettes on a real machine. Reports from other machines are
 welcome.
+
+## New in 0.16 (in work, not yet released)
+
+The cartridge is now the 8 Mbit one only (`carts/diag-cart-8mbit.car`
+for emulators and the MiSTer, `.bin` for the MaxFlash); the 128K is no
+longer made.
+
+- **The dead test names every ROM and chip with no RAM at all** (the
+  cartridge): each OS chip by its region, then ANTIC, GTIA, POKEY and the
+  PIA, each on its own line, shown and spoken, round after round, on a
+  machine with no working RAM. The words are clearer (15.7 kHz, no
+  clicks). A pass is held 15 s so it can be read.
+- **It doesn't stop on a sick chip.** Every wait is counted: a stuck
+  ANTIC line counter scrambles the screen but the test goes on and says
+  `ANTIC BAD`. With POKEY out, the beep code plays on the console speaker
+  (`POKEY BAD: BEEPS ON THE SPEAKER`), and a floating bus can't pass for
+  a POKEY. A PIA whose address lines A0 or A1 don't reach it is caught.
+- **Going on with an OS chip missing:** from the dead test the cartridge
+  starts its tests with no routine from the OS ROM, in its own font.
+- **A serial console:** every dead-test line goes out of the SIO port as
+  text at 9600 baud, for PuTTY on a PC with an SIO2PC adapter. It helps
+  most on a machine with no picture, and it leaves a log.
+- **Test 1 (ROMs):**
+  - every ROM is read twice, and a chip that reads differently the second
+    time says `UNSTABLE`;
+  - where the RAM test runs in the same load (the cartridge, the boot
+    disk, the 32k+ tape), the checksum is only trusted on RAM that
+    passed: after a RAM fault the lines say `NOT JUDGED: RAM FAULT`;
+  - the cartridge's 20 s count of its own banks shows a counter, and
+    START or fire skips it. The result then reads `TEST 1 SKIPPED`, on
+    yellow: a skip is not a pass;
+  - the XE Game System's whole 32K chip is checked, Missile Command too.
+- **A test left with X has no result:** test 3 (console keys) failed,
+  run again and left with X used to read PASS; its line now shows `-`.
+- **The ROM map** (`carts/diag-rommap.car`): what every ROM page from
+  $C000 to $FFFF reads, for sorting out an 800's ROM board.
+- **A 130XE's bad extended bank 5** is caught by the RAM test.
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## New in 0.15 (2026-11-20)
 

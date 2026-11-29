@@ -3,6 +3,90 @@
 Every release, newest first. Each release file has its version in its
 name, and every screen shows it at the right of the title bar.
 
+- **0.16** (in work on branch `rom-id`; not yet released), against 0.15.
+  The first part is phase 0 of "the dead test, more"
+  (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
+  tasks; the second is what the branch built before it.
+  - **Every wait counted** (Task 1; the cartridge's dead test): no loop
+    waits on a chip's answer alone. `WAITVC`, `WAITFR`, `FRAMES` and the
+    frame kernel count their tries, paced by WSYNC. With ANTIC's VCOUNT
+    stuck the round goes on (the screen scrambled, `ANTIC BAD`). The 8K
+    standalone keeps its uncounted waits (no room): it still stops at
+    its first screen. `sim.py --vcountstuck`.
+  - **The hand-over with no OS ROM routine** (Task 8; Mike: "don't use
+    the roms use your own routines"): the dead test jumps to the suite
+    in bank 0 itself. The suite has its own font (bank 0 in ROM, banks 1
+    and 2 a copy in RAM), sets the PIA itself, and tells the machine by
+    whether PB0 switches the OS ROM (`MACHTEST`: 12 of 16 bytes, 6 bits
+    or more). The long memory test's clock is polled from VCOUNT, so no
+    NMI vector sits in RAM and page $FF under an XL/XE's OS is tested.
+    On Mike's 800 with the $E000 chip out it goes on. `sim.py --romtrap`,
+    `--font`.
+  - **The PIA's register selects** (Task 2): DDRA and DDRB are given
+    different values at once and swapped, the control registers checked
+    after each, so a PIA whose A0 (its RS1, pin 35) or A1 (RS0, pin 36)
+    doesn't reach it is `PIA BAD`, with no RAM `BAD: REGISTER SELECT`.
+    An A1 fault from power-on isn't named yet (phase 1). `sim.py
+    --piaa0`, `--piaa1`, `--piaaat`.
+  - **The speaker with POKEY out** (Task 3): the show bank's probes
+    (`probe.asm`: `P_POKEY0`, RANDOM $FF 8 reads running with SKCTL 0,
+    the first read 87 cycles after the write; `P_TIMER`, timers 3 and
+    4's IRQ bit up, down in time, up again) pick the tune or, on a miss,
+    the same code on GTIA's speaker (CONSOL bit 3) by counted loops, with
+    the line `POKEY BAD: BEEPS ON THE SPEAKER`. A steady or varying bus
+    can't pass both. Good on Mike's 800 and 800XL. `sim.py --nopokey`,
+    `--pokeyt4dead`, `--turbo`, `--seed`; its good POKEY's init mode as
+    the Altirra manual has it.
+  - **Test 1 only on RAM that passed** (Tasks 4 and 4b; Mike: "crc32
+    only if ram is stable"): on the cartridge, the 32k+ tape and the
+    boot disk, after a RAM fault no ROM is read and every line says `NOT
+    JUDGED: RAM FAULT` (yellow, not counted as run); with the RAM test
+    skipped (S), `RAM NOT TESTED` and yellow. The boot disk's results
+    page and final are their own piece (RESULTS, 34 sectors). The tape
+    sets and the disk set ignore the rule (a power cycle between loads).
+  - **Test 1 reads every ROM twice** (Tasks 5 and 5b): a chip whose two
+    reads differ is `UNSTABLE` (its item, as unknown). The cartridge
+    takes the CRC32 twice; the tapes and disks with room take a CRC-8
+    with the first read and the CRC-8 alone the second time (Mike: "crc8
+    is sufficient"), and an XL/XE's `$E000` half is read only when its
+    halves are shown, so an XL/XE with BASIC is back to about 7.5 s on
+    tape and disk.
+  - **The cartridge's count can be skipped** (Task 5; Mike: "the cart
+    check takes a lot of time so it should have a skip"): START, or fire
+    on a stick in port 1 or 2, each on its own once seen up since the
+    count began. `DIAG CART  SKIPPED AT BANK n`; the result is yellow and
+    reads `TEST 1 SKIPPED`, on the menu and the results page `1 ROMS
+    SKIPPED` (Mike: 'say "skipped"'). Test 3 moved to cartridge bank 2
+    for room. `sim.py --con KEY:time:hold`, `--joy FIRE2`.
+  - **The serial console** (Tasks 6 and 7; the cartridge's dead test
+    only): every line as text out of the SIO port's DATA OUT at 9600
+    baud, 8N1, CR LF (9,623 baud NTSC, 9,535 PAL), each byte 2,178
+    cycles after the last by a counted delay, COMMAND left high. A pass:
+    nine lines once. A fault with RAM: its lines every round, inside the
+    dark spell its words make. No RAM: the title, the RAM line, the
+    verdict, then each ROM line and chip line as its turn shows it. The
+    console bank is bank 88; the word banks are 89-114, 13 banks free.
+    A row's send ends at column 40 whatever its length byte reads.
+    `sim.py`'s `serial:` lines, `OVERRUN`, `BADCLOCK`, `--stuckat`.
+  - **The final review's fixes:** stage A's POKEY check starts with
+    `P_POKEY0` (with the RAM good a dead POKEY on a varying bus passed
+    half the time: green and the charge); a test run again and left with
+    X has no result (`mr_t` clears its `MRUN` bit: a failed test 3 read
+    PASS); a simulator run that dies fails its check, and 13 checks that
+    asked only for things not to be seen each ask for something seen.
+  - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
+    OS region and each chip its own turn, shown and spoken, two CRC-8s
+    of each region read with registers only; confirmed on a real 800 with no
+    RAM); each turn's line held 3 s after its words; the words at 15.7
+    kHz in one voice with ramps, no clicks, in 26 banks; the pass held
+    15 s in all; the ROM map cartridge (`diag-rommap`); the cartridge 8
+    Mbit only (`.car` type 75 and the raw `.bin`; the 128K and the 1
+    Mbit image no longer made); test 1 on the cartridge by a table CRC32
+    (139 s to 20 s) with a bank counter; the XEGS's whole 32K chip in
+    test 1 (Missile Command, CRC32 BDCA01FB); a 130XE's bad extended
+    bank 5 caught; the simulator's 800 ROM-board model (`--sockets`,
+    `--fight`, `--emptyread`); every suite at once
+    (`tools/allsuites.py`). `docs/ROADMAP.md` has each with its spec.
 - **0.15** (2026-11-20), against 0.14:
   - **The dead test** (the cartridge; `src/deadtest/`): every bank's header
     carries the OS's diagnostic flag, so at power-on the OS jumps to the

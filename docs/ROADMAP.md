@@ -23,13 +23,13 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 
 ## Now: Phase 0 of the dead test, more: built (2026-11-28)
 
-**Phase 0 is built.** Every task is done and reviewed, all ten suites pass, and the build is on `_diag`. What is left is Mike's hardware check (below), then the held final review.
+**Phase 0 is built.** Every task is done and reviewed, the final whole-branch review is done and its fix wave is in (below), all ten suites pass (457 checks, 0 failed, after the fix wave), and the build is on `_diag`. What is left is Mike's hardware check (below), then the tree's plans.
 
 - **Design:** `docs/superpowers/specs/2026-11-27-deadtest-more-design.md`, the tree design's companion. Mike approved it. Its rule: as much as possible is tested with no RAM on a very sick machine, and every failure is a branch.
 - **Plan:** `docs/superpowers/plans/2026-11-27-deadtest-more-phase0.md`.
-- **Ledger** (rulings R0-R35, every review, every deferred minor): `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`, on disk, not in git.
+- **Ledger** (rulings R0-R38, every review, every deferred minor): `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`, on disk, not in git.
 - **Checkpoint:** tag `good-2026-11-28` = ecd864d, the last build Mike called good (Tasks 1, 8, 2, 3, 4, 4b).
-- **Since then:** Tasks 5, 5b, 6 and 7 are done and reviewed; they are on `_diag` but not yet tested on hardware.
+- **Since then:** Tasks 5, 5b, 6 and 7 and the final review's fix wave are done; they are on `_diag` but not yet tested on hardware.
 
 | Task | What | State (commits) |
 |---|---|---|
@@ -42,22 +42,33 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 | 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done (c5d16c0, 3193bf2, 04948ed); **not yet on hardware**. Task 5b brought XL/XE tapes and disks back to about 7.5 s |
 | 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed | done (834550b, b70334a, b018445); **not yet on hardware**. Test 1 on an XL/XE with BASIC: 8K ROM tape 7.5 s, boot disk 7.3 s (were 14.4 and 14.1) |
 | 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, rows 9-14 where there is good RAM, the verdict; with no RAM each ROM line and chip line too. A fault with RAM sends them as its words start (no dark gap of its own) | done (70e0cc5, c3f7bec); **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
-| 7 | the review's last carries (a row's console send ends at column 40 whatever its length byte reads; the self-check's time window; stale bank numbers), all ten suites, the deploy, this page | done; **Mike's hardware check is open** |
+| 7 | the review's last carries (a row's console send ends at column 40 whatever its length byte reads; the self-check's time window; stale bank numbers), all ten suites, the deploy, this page | done (89b9dd5, e9f0bb2); **Mike's hardware check is open** |
+| final review | the whole branch, four reviewers (the no-RAM dead test, test 1 and the formats, the tools, the docs), then one fix wave | done (c369d6e, and the docs commit after it): see "The final review's fix wave" below |
 
 **What Mike checks on hardware.** Nothing here needs a chip pulled or swapped.
 
 1. **The 800 and the 800XL, the 8 Mbit cartridge:** everything looks and sounds as before: the dead test's screen and words, the pass held about 15 s, then the menu and the tests.
-2. **Test 1 on the cartridge:** while `CHECKING CARTRIDGE: BANK n OF 87` counts, START skips the count, and so does the fire button of a stick in port 1 or port 2. The line then reads `DIAG CART  SKIPPED AT BANK n`, and the result is yellow.
+2. **Test 1 on the cartridge:** while `CHECKING CARTRIDGE: BANK n OF 87` counts, START skips the count, and so does the fire button of a stick in port 1 or port 2. The line then reads `DIAG CART  SKIPPED AT BANK n`, the result line `TEST 1 SKIPPED`, and the result is yellow. The menu and the results page (line 8) show `1 ROMS  SKIPPED`. Hold the key for a moment: a very quick tap between two banks can be missed.
 3. **The serial console** (a real 800 or 800XL; not the MiSTer). The SIO2PC on COM3, AspeQt closed, PuTTY on COM3 at 9600 baud, 8 data bits, no parity, 1 stop bit, no flow control:
-   - **a good machine** prints `DEAD TEST V0.16`, the RAM line (`RAM PASS`), the OS rows and the chips' row (`ANTIC OK  GTIA OK  POKEY OK  PIA OK`), then `DEAD TEST -- PASS`, in the first seconds;
-   - **a fault with RAM** (any fault the machine already has, or the MiSTer fault core later) prints its lines 7 to 11 s after power-on, while the words play, and again every round.
+   - **a good machine** prints `DEAD TEST V0.16`, the RAM line (`RAM PASS`), the OS rows, the chips' row (`ANTIC OK  GTIA OK  POKEY OK  PIA OK`), the `INPUT  KEY $--  CONSOL -  STICKS $--` row and the `VCOUNT TOP 130  GTIA FLAG NTSC  TRIES 1` row (155 and PAL on a PAL machine), then `DEAD TEST -- PASS`, in the first seconds;
+   - **a fault with RAM** (any fault the machine already has, or the MiSTer fault core later) prints its lines about 6.5 to 11 s after power-on, while the words play, and again every round.
 4. **Test 1's time on an XL/XE with BASIC, tape or disk:** about 7.5 s (the 8K ROM tape 7.5 s, the boot disk 7.3 s; they were 14.4 and 14.1 s after Task 5).
 
-One wording question is open for Mike: after a skipped cartridge count the words still say `TEST 1 PASS` on a yellow screen (as after `RAM NOT TESTED`).
+5. **Test 3 on the cartridge** (the fix wave): let it fail (press no console key, any key to go on, N to the speaker's question), run it again from the menu and leave with X. The menu's line 3 then shows `-`, not PASS.
+
+The wording question is answered (ruling R38; Mike: 'say "skipped"'): a skipped cartridge count reads `TEST 1 SKIPPED`. After `RAM NOT TESTED` the line stays `TEST 1 PASS` on yellow: the CRC32s ran.
+
+**The final review's fix wave (2026-11-28).** The reports and the fix report are in the ledger's folder (`final-review-A.md` to `-D.md`, `final-fix-report.md`).
+- **A dead POKEY with good RAM no longer passes by chance.** Stage A's POKEY check starts with the show bank's own probe (`P_POKEY0`). Before, a real 800's varying bus passed it on half the power-ons (green, the charge). Twelve seeds of the simulator's noise now all give the fault.
+- **A test run again and left with X has no result,** where it read PASS (test 3 is the only test with X).
+- **`TEST 1 SKIPPED`** (R38), on the result line, the menu and the results page.
+- **The suites:** a simulator that dies fails its check, and 13 checks that asked only for things not to be seen each ask for something seen.
+- **The docs:** version 0.16 in the guide and the README, "New in 0.16", the CHANGELOG entry, the sources list's phase 0 rows.
+- **Not in this wave:** the simulator's PIA start state (ruling R36: the first step of the tree's phase 1), and every deferred minor the triage gives a later plan (`final-review-D.md`'s table: 77 items, each with its plan).
 
 **What `_diag` holds now:**
-- The 8 Mbit cartridge (`.car` and `.bin`) is Task 7's build, phase 0 complete: Task 6's serial console with the row bound (built and deployed 2026-11-28 17:41).
-- The boot disk, the disk set and the tapes are Task 5b's (b018445): Tasks 6 and 7 changed none of them.
+- The 8 Mbit cartridge (`.car` and `.bin`), the boot disk, the 16k system tape and the 32k+ tape are the fix wave's build (built and deployed 2026-11-28 19:51).
+- The disk set and the other tapes are Task 5b's (b018445): nothing since changed them.
 - To rebuild the checkpoint: `git checkout good-2026-11-28`, then `python tools/build.py`.
 
 **Mike's decisions this phase** (all in the design or the ledger):
@@ -68,11 +79,11 @@ One wording question is open for Mike: after a skipped cartridge count the words
 - **MiSTer:** run the cartridge with CPU turbo off. At 2x the dead test's row colours land a line low; that is the core's turbo, not a bug.
 - **Reviews:** Opus implementers and reviewers, no Fable (2026-11-27); Fable allowed again since (Mike: "you can start using fable again as needed").
 
-**After Phase 0** (after Mike's hardware check and the held final review):
+**After Phase 0** (after Mike's hardware check; the final review is done):
 - the tree design's phases 1-4, with the branching rule. Phase 1 also carries the PIA select-line check before stage B (R14, R17);
 - then the new turns N1-N6, the 16K standalone and the proving extras P1-P3.
 
-**For the held final review:** every deferred minor is in the ledger as `minor (deferred)`, as well as in `.superpowers/sdd/final-review-triage.md`.
+**The deferred minors:** all 100 (the ledger's `minor (deferred)` lines and `.superpowers/sdd/final-review-triage.md`) are triaged in `final-review-D.md`: 5 fixed in the fix wave, 18 need nothing, 77 go to a later plan of the gap roadmap (`docs/superpowers/plans/2026-11-29-gap-roadmap.md`), named there.
 
 ## Side project: the MiSTer fault core (2026-11-28)
 
@@ -85,13 +96,15 @@ A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/A
   - a flaky cartridge byte.
 - **Design:** `docs/faults-design.md`, approved (Mike's answers in section 14).
 - **Plan:** `docs/superpowers/plans/2026-11-27-atari800-faults.md`.
-- **Ledger:** `.superpowers/sdd/2026-11-27-atari800-faults/progress.md` (rulings FR1-FR10).
+- **Ledgers:** `.superpowers/sdd/2026-11-27-atari800-faults/progress.md` (rulings FR1-FR16) and, for Part B, `.superpowers/sdd/2026-11-29-faults-partB/progress.md` (rulings PB1-PB33).
 - **State:**
-  - **Done and reviewed, Tasks 0-6:** the toolchain and baseline build, the fault block, the read-source tags, the settings latch, the wiring, the Faults menu page (every option fits the 28-column OSD).
-  - **Task 7:** builds, compared with the baseline.
-  - **Task 8:** Mike's hardware steps.
-- **Toolchain:** Quartus Prime Lite 17.0.2 at `C:/intelFPGA_lite/17.0`; GHDL 6.0.0 at `C:/Users/you/tools/ghdl`.
-- **Blocker:** COMODO antivirus quarantined `quartus_map.exe` (2026-11-28 03:38), so nothing new has been compiled yet. Mike chose to reinstall the 17.0.2 update: `QuartusSetup-17.0.2.602-windows.exe` (1.7 GB, sha1 `79a8938a940d09572b4e24d16e8904b45b5c911a`) from Altera's Quartus Prime Lite 17.0 Windows page, Updates tab. Mike signs in and accepts the licence. Keep COMODO off, or add the exclusion, before the first build.
+  - **The first plan, Tasks 0-7, done and reviewed:** the toolchain and baseline build, the fault block, the read-source tags, the settings latch, the wiring, the Faults menu page, and the builds compared with the baseline (no negative slack; the same memory blocks and DSPs).
+  - **It built** on Quartus Prime Lite 25.1 (ruling FR14), not 17.0.2. The first core, `Atari800_Faults_20261128.rbf`, booted and ran the cartridge on Mike's MiSTer ("the core is passing the tests"); its menu was one row off, which Part B fixed.
+  - **Part B** (plan `docs/superpowers/plans/2026-11-29-faults-partB.md` in that repo): fault sets loaded from `.flt` files, 14 more faults, the menu fix. **Tasks 1-8 are done and reviewed.**
+  - **On Mike's MiSTer now:** `Atari800_Faults_20261128b.rbf` in `_faultcore` on the SD card, with nine test `.flt` files and `TEST-SCRIPT.txt`; copies on the NAS's `_faultcore`.
+  - **Open:** Part B's Task 9, Mike's hardware steps (the test script).
+- **Toolchain:** Quartus Prime Lite 25.1std at `C:/altera_lite/25.1std`, building from clean copies under `C:/Users/you/q25build` (that repo's design, section 10.1); GHDL 6.0.0 at `C:/Users/you/tools/ghdl`. Quartus 17.0.2 is no longer needed.
+- **No blocker.** COMODO antivirus quarantined Quartus 17.0.2's `quartus_map.exe` on 2026-11-28; the builds moved to Quartus 25.1, which was already installed, so the 17.0.2 reinstall was dropped.
 
 ## Built on branch `rom-id` (local, not pushed)
 
@@ -124,7 +137,7 @@ The first two are also confirmed on Mike's real hardware.
 Design: `docs/superpowers/specs/2026-11-26-deadtest-tree-design.md`.
 
 **Added 2026-11-27 (Mike's new scope):** `docs/superpowers/specs/2026-11-27-deadtest-more-design.md`,
-the tree design's companion, awaiting Mike's approval.
+the tree design's companion. Mike approved it, and it is in work: its phase 0 is built (above).
 - As much as possible is tested with no RAM on a very sick machine. Every failure is a branch: a
   check that can't run says `NOT TESTED`, and every wait is counted.
 - 26 new checks from the schematics research.
@@ -157,10 +170,10 @@ the tree design's companion, awaiting Mike's approval.
 4. The pass is held 15 s in all. In the tree build that holds for the pass page every round, and a fresh press still goes on at once.
 
 **Then:**
-- **The held final whole-branch review,** which triages `.superpowers/sdd/final-review-triage.md`.
+- **The final whole-branch review:** done for phase 0 (above), with the triage of `.superpowers/sdd/final-review-triage.md`.
 - **The release:**
-  - a version number;
-  - README "New in" and CHANGELOG;
+  - the version is 0.16; README "New in 0.16" and the CHANGELOG entry are written (the fix wave) and grow with each phase;
+  - the guide's pictures remade so all show `V0.16`;
   - `git rm` the two old 128K cart files, and `git add` the 8 Mbit `.car`;
   - the GitHub About text.
 

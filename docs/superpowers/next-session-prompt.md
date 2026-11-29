@@ -8,15 +8,14 @@ Continue the Atari diag project on branch `rom-id` (local only; never push unles
 
 Read first, in this order:
 1. **Memory.** Your memory index, then the `next-session` memory: the handoff from 2026-11-28.
-2. **`docs/ROADMAP.md`**, the section "Now: Phase 0 of the dead test, more". It has the state of each task, my decisions, and the fault-core side project.
+2. **`docs/ROADMAP.md`**, the section "Now: Phase 0 of the dead test, more". It has the state of each task, the final review's fix wave, my decisions, and the fault-core side project.
 3. **The two SDD ledgers,** each from its "Resume here" note at the end. Trust them and `git log` over memory.
    - Phase 0: `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`.
-   - The fault core: `C:\Users\you\mister-atari800-faults\.superpowers\sdd\2026-11-27-atari800-faults\progress.md`.
+   - The fault core: `C:\Users\you\mister-atari800-faults\.superpowers\sdd\2026-11-29-faults-partB\progress.md` (Part B; the first plan's ledger is `2026-11-27-atari800-faults` beside it).
 
 Then:
-- **Phase 0, in `atari-diag-cassettes`:** Task 5 is done (test 1's double read and the skip; not yet on my hardware). Next is 5b (with the carries in the ledger's "Resume here"), then 6 (the serial console at 9600) and 7 (all suites, the deploy, my hardware check). Work subagent-driven, as the ledger shows.
-- **The fault core, in `C:\Users\you\mister-atari800-faults`:** Tasks 0-6 are done. Next is the Quartus 17.0.2 update reinstall (COMODO took `quartus_map.exe`; I sign in to Altera and click the licence), then Task 7 (builds compared with the baseline) and Task 8 (my hardware steps on the MiSTer). Check that `quartus_map.exe` runs before any build.
-- **After Phase 0:** write the next plan (the tree design's phase 1) with superpowers:writing-plans.
+- **Phase 0, in `atari-diag-cassettes`:** phase 0 is built: every task (1, 8, 2, 3, 4, 4b, 5, 5b, 6, 7) is done and reviewed, the final whole-branch review is done, and its fix wave is in (`final-fix-report.md` in the ledger's folder). Next is the final review's close: the scoped re-review of the fix wave if the ledger shows it open, and my hardware check (the roadmap's list). Then the gap roadmap's plans D2 and D3 (`docs/superpowers/plans/2026-11-29-gap-roadmap.md`), and the tree's phase 1 plan (D4; the simulator's PIA start state is its first step, ruling R36). Work subagent-driven, as the ledger shows.
+- **The fault core, in `C:\Users\you\mister-atari800-faults`:** it builds on Quartus 25.1 (no 17.0.2 reinstall). The first plan and Part B's Tasks 1-8 are done; `Atari800_Faults_20261128b.rbf` is on my MiSTer with its test files. Open: Part B's Task 9, my hardware steps (`TEST-SCRIPT.txt` in `_faultcore`).
 
 My rules (all in memory):
 - **Models:** Opus implementers and reviewers by default; Fable as needed (final and hard reviews, design, research; my word 2026-11-29); Haiku only for agents that just run suites.

@@ -4,10 +4,12 @@ By **Michael Grimm**, written with Claude (Anthropic's AI). Free to use,
 copy, change and share under the [MIT license](../LICENSE); please keep
 the credit when you pass it on.
 
-Version 0.15. Every file has its version in its name
-(`diag-disk-v0.15.atr`), and every screen at the right of its title bar
-(`V0.15`). If the two don't match, or a screen shows none, the file is an
-older one. This guide leaves the `-v0.15` out of the names.
+Version 0.16. Every file has its version in its name
+(`diag-disk-v0.16.atr`), and every screen at the right of its title bar
+(`V0.16`). If the two don't match, or a screen shows none, the file is an
+older one. This guide leaves the `-v0.16` out of the names. (Most of the
+pictures here were made with 0.15 and show `V0.15`; those screens haven't
+changed.)
 
 These programs test any Atari 8-bit computer: the 400, 800, 1200XL, 600XL,
 800XL, 65XE, 800XE, 130XE and XE Game System. They report by colour and
@@ -48,7 +50,10 @@ still reads a cartridge left in (see [BASIC cartridges](#basic-cartridges)).
 
 Every result screen, and every pause in a beep code, takes these keys.
 Each action has a console key and a keyboard key, so one dead key never
-traps you:
+traps you. (The dead test's fault screen is the one exception: there T, F
+and R are keys like any other and go on to the RAM test; SELECT and
+OPTION, or the stick, are the tones and the flashes. See [The keys on a
+fault](#the-dead-test), under the dead test.)
 
 | Key | Does |
 |---|---|
@@ -199,9 +204,16 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   of time so it should have a skip"). The row under the counter says
   `START SKIPS THIS CHECK`. The count stops after the bank it is on, and
   the line says `DIAG CART  SKIPPED AT BANK 12` (the banks it checked).
-  A skipped check is not a pass: test 1's result, and the final one, are
-  steady yellow and the start-up chirp (not every test ran), unless
-  something failed. START, fire on a stick in port 1 and fire on a stick
+  Hold the key for a moment: the keys are looked at between two banks,
+  about four times a second, so a very quick tap can be missed.
+  A skipped check is not a pass, and it says so (Mike: 'say "skipped"'):
+  the result line reads `TEST 1 SKIPPED`, and the menu and the results
+  page show `1 ROMS  SKIPPED` where a pass shows `PASS`. Test 1's result,
+  and the final one, are steady yellow and the start-up chirp (not every
+  test ran). If something failed, the line says `FAIL` and its items as
+  ever, red. The word isn't spoken, and it isn't on the serial console:
+  only the dead test speaks and sends its lines, and the tests after it
+  show their results on the screen. START, fire on a stick in port 1 and fire on a stick
   in port 2 each work on their own: a key counts once it has been seen up
   since the count began, so one held from before, or stuck, never skips,
   and it doesn't keep the others from skipping (a stuck joystick button
@@ -350,7 +362,9 @@ end beep; the charge on a pass) plays on the console speaker instead,
 round after round, the border flashing with each beep as before:
 
 - **On a 400 or 800** that is the small speaker inside the machine (the
-  one the keys click on: the Atari 400/800 Service Manual, section 4.2):
+  one the keys click on: the Atari 400/800 System Service Manual of
+  April 1981, section 4.2.1,
+  <https://archive.org/details/Atari400800SystemServiceManual1981-04>):
   no TV sound is needed.
 - **On an XL/XE** it is mixed into the TV's sound (GTIA's pin 15; on an
   800XL GTIA is U17, as the keyboard click comes: the 800XL Field
@@ -486,7 +500,11 @@ recover at all. Switch off and on instead.
 cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
 the dead test on its own for any 8K cartridge: the RAM test with no RAM,
 its screen and its beeps. It has no suite to go on to: it stays on its
-result, and no key goes on.
+result, and no key goes on. Its waits on ANTIC's line counter (VCOUNT)
+aren't counted, as the 8 Mbit cartridge's are (it has no room): with
+VCOUNT stuck the standalone still stops at its first screen and shows no
+result. That is ANTIC's fault, or what feeds it, not a dead machine; the
+8 Mbit cartridge's dead test goes on and says `ANTIC BAD`.
 
 #### The PIA's register selects
 
@@ -607,9 +625,11 @@ DEAD TEST -- PASS
   chip, a bad chip): every round, right before the fault is spoken. The
   screen is dark while the words play anyway; the lines go out at the
   start of that dark spell, which makes it a third of a second longer
-  (2.7 s, say, where it was 2.4). So the first lines come about 7 to 11
-  seconds after power-on, and again about every 8 to 13 seconds. The
-  screen never goes dark just for the console.
+  (2.7 s, say, where it was 2.4). So the first lines come about 6.5 to
+  11 seconds after power-on, and again about every 8 to 13 seconds. The
+  screen never goes dark just for the console. No key is read while the
+  lines go out: a tap that begins and ends inside that third of a second
+  is missed, so press again.
 - **No RAM at all:** the title, the RAM line and the verdict at the
   start of every round, then each line of [With no RAM at
   all](#with-no-ram-at-all) as its turn first shows it, exactly as on
@@ -754,7 +774,7 @@ Every flash comes with a beep, so you can read the code by eye or by ear.
 |---|---|---|
 | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass |
 | impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone) | bright red | a fail; any beep code follows |
-| one rising chirp (the start-up one) | steady yellow | the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped |
+| one rising chirp (the start-up one) | steady yellow | the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped (test 1 then reads `SKIPPED`, not `PASS`) |
 | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | long beep (about 0.6 s, 440 Hz) | bright red | group A: **where**, counted. The RAM bank (1-4; the 130XE's extra banks are 5-8), or the test number |
 | short beep (about 0.2 s, 880 Hz) | bright red | group B: **what**, counted. For RAM, the data bit, D0 = 1 up to D7 = 8; for a test, the item |
@@ -777,6 +797,7 @@ no picture can still tell you about.
   cartridge and the 32k+ tape, with no fault but the RAM not tested, or
   after a RAM fault, its result is steady yellow and the start-up chirp,
   not the charge (see [Only on RAM that passed](#only-on-ram-that-passed)).
+  So is the cartridge's with its count skipped (`TEST 1 SKIPPED`).
 - **Every other test** only shows its result: a pass plays the charge, a
   fail the doom. Both wait for a key (green or red border).
 - **The final result** plays a code only for ROM and RAM faults: for the
@@ -987,7 +1008,7 @@ has free):
   quick, so a second one is the faster way.
 - **The tapes and the disks** work the CRC32 out a bit at a time, which
   is slow. There the first read also makes a CRC-8 of the same bytes,
-  and the second read makes only the CRC-8, in about a seventh of the
+  and the second read makes only the CRC-8, in about a sixth of the
   time; the two CRC-8s are compared (Mike: "crc8 is sufficient"). A
   CRC-8 never misses one flaky bit, and misses a jumble of changes only
   once in 256.
@@ -1009,7 +1030,8 @@ are now a little quicker than with one read: the OS's last 8K, which the
 test used to read twice in each read, is read only when the OS is unknown
 or unstable, to show its halves.)
 
-The cartridge's 20 s is its own count (above), which START or fire skips.
+The cartridge's 20 s is its own count (above), which START or fire skips
+(the result then reads `TEST 1 SKIPPED`).
 
 #### Only on RAM that passed
 
@@ -1023,7 +1045,7 @@ load (the boot disk, the cartridge and the 32k+ tape):
 |---|---|
 | ran and passed | reads every ROM, as above |
 | found a fault, and you went on | reads no ROM at all. Every ROM line says `NOT JUDGED: RAM FAULT`, row 20 says `THE DEAD TEST JUDGES THE ROM WITH NO RAM`, and the result line `TEST 1 NOT JUDGED: RAM FAULT`. Steady yellow and the start-up chirp: not every test ran. The menu shows test 1 as not run (`-`), and the final result plays the RAM's code. Fix the RAM first; the cartridge's dead test reads the ROMs with no RAM at all |
-| skipped with S | reads every ROM and names them, and row 20 says `RAM NOT TESTED`. Even when every ROM matches, its result (and the final one) is steady yellow and the chirp, not the charge |
+| skipped with S | reads every ROM and names them, and row 20 says `RAM NOT TESTED`. Even when every ROM matches, its result (and the final one) is steady yellow and the chirp, not the charge. The line still reads `TEST 1 PASS`: this isn't a skip of test 1, whose checksums all ran (`SKIPPED` is only for the cartridge's count cut short) |
 
 - **Run again:** test 1 run again from the menu after the RAM test, run
   again too (line 0), found a fault is NOT JUDGED as above, and its
@@ -1375,9 +1397,10 @@ One tape, one load, for any machine with 32K or more:
    long beep, then short × bank.
 4. The keys, joystick included, as on every menu (0-8 run a line).
 
-During the ROM test the screen goes blank twice, for about a third of a
-second each time: the test is reading the XL/XE's self-test ROM (every
-ROM is read twice), which sits where this tape keeps its screen.
+During the ROM test the screen goes blank for about a third of a
+second, then once more for a moment: the test is reading the XL/XE's
+self-test ROM (every ROM is read twice, the second time more quickly),
+which sits where this tape keeps its screen.
 
 ### Controls only (`diag-controls`)
 
@@ -1820,9 +1843,15 @@ their real test there. The cartridge, on an 8 Mbit MaxFlash (0.14), in a
 real 48K 800: every test, the results, the self-check, and the 8K under
 it (48K shown). The dead test (0.15), on the same cartridge: in that 800
 with its first RAM board out (the fault, round after round, with no zero
-page or stack) and in a real 800XL. Every format has also run on the
+page or stack) and in a real 800XL. Its naming of the OS chips and of
+ANTIC, GTIA, POKEY and the PIA with no RAM at all (0.16) has run in that
+800 with no RAM: the three OS chips and the four chips all pass. The
+speaker with POKEY's checks (0.16) is good in the 800 and the 800XL. Not
+yet on a real machine in 0.16: test 1's skip and double read, and the
+serial console. Every format has also run on the
 author's development set-up, the MiSTer's Atari800 core, as a 400/800
 and as an XL/XE (64K and a 128K 130XE). Not tried yet: a physical disk
 drive, the cassettes on a
-real machine, and the dead test's naming of the OS ROM with no RAM at all
-(so far only in the simulator, with every ROM file the author has).
+real machine. The dead test's naming of a faulty or wrong OS chip with
+no RAM is so far only in the simulator (with every ROM file the author
+has); a good set is confirmed on the 800, as above.
