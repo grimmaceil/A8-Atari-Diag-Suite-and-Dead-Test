@@ -85,6 +85,23 @@ The wording question is answered (ruling R38; Mike: 'say "skipped"'): a skipped 
 
 **The deferred minors:** all 100 (the ledger's `minor (deferred)` lines and `.superpowers/sdd/final-review-triage.md`) are triaged in `final-review-D.md`: 5 fixed in the fix wave, 18 need nothing, 77 go to a later plan of the gap roadmap (`docs/superpowers/plans/2026-11-29-gap-roadmap.md`), named there.
 
+## Next: Mike's MiSTer fault run (2026-11-30)
+
+Mike ran the fault core (Part B build) with the v0.16 cartridge. The findings were reproduced in the simulator and classified. The full report is on disk, not in git: `.superpowers/sdd/2026-11-30-mister-findings/REPORT.md`, with the findings, the signal inventory and the research beside it. The draft design is `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`, for Mike's approval.
+
+- **Bugs to fix before v0.16 ships** (into the fix-up plan, D3):
+  - **A dead timer 4 with good RAM:** it says POKEY BAD but plays the pass tune, because stage A doesn't test timer 4 (this reverses R39).
+  - **A hand-over with the PIA out:** with the PIA out and a random bus, a key can hand a bad-RAM machine to the suite (the overvoltage run).
+  - **The suite with VCOUNT stuck:** its frame wait never ends (a blank yellow screen).
+  - **A crash with VCOUNT stuck,** probably ANTIC running off the display list into the cartridge's bank-switch area. It waits on Mike's answer.
+  - **The suite after a dead-test chip fault:** it says ALL PASSED.
+  - **A check that pins the timer 4 bug as a pass.**
+- **Already planned:**
+  - phase 1 proves the PIA before using it as a store, loops the other chip tests after a fault, and keeps a good machine looping until a key. The two "undetected" PIA faults began after the hand-over;
+  - the with-RAM CRC-8 second pass (D4/D7, or now, if Mike prefers).
+- **Simulator gaps:** a random bus for "PIA out", "GTIA not there", and ANTIC's fetches.
+- **Signals:** a consolidated grammar for beeps, tones, colours and words, in the draft design. 14 questions for Mike.
+
 ## Side project: the MiSTer fault core (2026-11-28)
 
 A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`. Public as the **A8 MiSTer Fault Test Core**, <https://github.com/grimmaceil/A8-Mister-Fault-Test-Core> (`faults` pushed as `main`, remote `public`; never push to `origin`, which is upstream), with the release `.rbf`, the nine sample `.flt` files and `docs/TEST-SCRIPT.txt`. The diag side's notes: `docs/DEVELOPMENT.md`, "The MiSTer fault core".
