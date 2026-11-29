@@ -4,7 +4,8 @@
 ; neither zero page nor the stack is needed, so the work runs there even
 ; when zero page is bad. ramcode.asm, assembled for B, is copied to B+$500
 ; and run: each OS chip's CRC32, named from test 1's
-; table (romtab.asm), and the OS rows' lines and display-list fragments
+; table (romtab.asm), or UNSTABLE when a second read's CRC-8 isn't the
+; first's (FX7), and the OS rows' lines and display-list fragments
 ; left in B for the show bank (rows 9-11). Then on to the show bank.
 ; ramcode.asm's macros and strings are here; its labels are local (ra).
 
@@ -66,10 +67,11 @@
 	FRAG :1
 .endm
 
-; LINE k, label: line k as test 1 shows an OS chip: the label, the name at
-; column 11 (REV and the name; a replacement's name alone, inverse;
-; UNKNOWN inverse, or NOT THERE), the CRC32
-; at column 29 ($ then 8 digits; none when the chip isn't there).
+; LINE k, label, part: line k as test 1 shows an OS chip: the label, the
+; name at column 11 (REV and the name; a replacement's name alone, inverse;
+; UNKNOWN inverse, NOT THERE, or UNSTABLE as the no-RAM reader's row: unst,
+; given the chip's part, 0-3 for C, D, E, F), the CRC32 at column 29 ($
+; then 8 digits; none when the chip isn't there or is unstable).
 .macro LINE
 	BLANKLINE :1
 	DEST R_LINES+40*:1
@@ -78,7 +80,12 @@
 	CALL puts
 	DEST R_LINES+40*:1+11
 	lda R_IDS+:1
-	cmp #$FE
+	cmp #$FD		; unstable (FX7)
+	bne @+
+	lda #:3
+	CALL unst
+	jmp @+5
+@	cmp #$FE
 	bne @+
 	lda #<s_nt
 	ldy #>s_nt
@@ -110,6 +117,14 @@
 	sta R_SLOT
 	CALL hex
 @
+.endm
+
+; WORKSPAN label, n, next: the work bytes from label, n of them, end by
+; next (ramcode.asm's work map and chips.asm's: no two overlap).
+.macro WORKSPAN
+	.if [:1]+[:2]>[:3]
+	.error "stage A's work bytes overlap: one runs into the next (ramcode.asm's WORKSPAN lines)"
+	.endif
 .endm
 
 ; FRAMES n: n frames (VCOUNT back to 0 n times). Every wait is counted:
@@ -180,6 +195,7 @@ lbl_xl	dta d'OS XL/XE',$FF
 s_rev	dta d'REV ',$FF
 s_unk	dta d'UNKNOWN'*,$FF
 s_nt	dta d'NOT THERE',$FF
+s_unst	dta d'UNSTABLE',$FF
 s_chips	dta d'ANTIC OK  GTIA OK  POKEY OK  PIA OK'	; rows 12 and 13
 	:5 dta 0
 s_live	dta d'INPUT  KEY $--  CONSOL -  STICKS $--'
@@ -196,3 +212,5 @@ RB	= SABASE
 
 	icl '../common/romtab.asm'
 	icl 'crc32tab.asm'
+	.def RID_NEED_RID_T1 = 1	; the CRC-8's table (FX7: crcpg, crc8pg), the
+	icl 'romid.asm'			; no-RAM reader's, read from ROM (its only table here)

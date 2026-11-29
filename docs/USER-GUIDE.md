@@ -271,10 +271,23 @@ It tests, in about three seconds:
   `NO RAM`, red).
 - **The OS ROM chips:** with any good RAM page (anywhere: zero page may be
   the bad one), each chip's CRC32 and its name, as the ROM test shows
-  them; a chip that reads as an empty socket is `NOT THERE`. An unknown or
-  missing chip is a fault, and so is a known replacement OS: its name
-  shows in inverse, as `UNKNOWN` does. With no good RAM at all, see
-  [With no RAM at all](#with-no-ram-at-all).
+  them; a chip that reads as an empty socket is `NOT THERE`. Each chip is
+  read twice, and one whose two reads differ is `UNSTABLE`, with no
+  CRC32, letter for letter as with no RAM: `OS $E000   UNSTABLE`, and on
+  an XL/XE, whose OS is one chip, `OS XL/XE   UNSTABLE`. That is a failing
+  chip or a bad contact. A chip pulled from a real 800 almost always reads
+  `UNSTABLE` too, as its empty socket reads a different byte each time
+  (the two reads agree by chance about 1 time in 256, and then it is
+  `UNKNOWN`); a socket that reads the same both times is `NOT THERE`. An
+  unknown, unstable or missing chip is a fault, and so is a known
+  replacement OS: its name shows in inverse, as `UNKNOWN` does. The two
+  ways of finding `UNSTABLE` aren't the same yet: with no RAM each byte is
+  read twice in a row, with RAM the whole chip is read and then read
+  again, so a byte's two reads are up to a quarter of a second apart
+  (more than a second on an XL/XE). So a fault that comes and goes
+  slowly can read `UNSTABLE` one way and not the other, until a
+  later version reads every 2K twice in both (D7 on the roadmap). With no
+  good RAM at all, see [With no RAM at all](#with-no-ram-at-all).
 - **ANTIC, GTIA, POKEY and the PIA:** the frame and its line count, the
   PAL/NTSC flag against it, a player's collision with the text, POKEY's
   random numbers and a timer, the PIA's registers (two given different
@@ -324,8 +337,10 @@ zero page or stack page as bank 1 and its bad bit; the screen and the
 words tell them apart. Each round starts with the fail tune and ends with
 the low end tone. The
 8 Mbit cartridge then says it: "bank two bit four bad", "bank one no
-RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "antic
-bad", "G T I A bad", "pokey bad", "P I A bad".
+RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "E
+unstable" (an unstable OS chip, by its letter: D, E or F, C on an XL/XE;
+the first one, and before "ROM not there"), "antic bad", "G T I A bad",
+"pokey bad", "P I A bad".
 
 **The keys on a fault.** Whether a key can go on depends on the RAM:
 

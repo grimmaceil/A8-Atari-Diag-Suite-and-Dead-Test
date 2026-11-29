@@ -519,7 +519,11 @@ sf_3	tsx			; bank 3's
 sf_r	lda $0400+$413		; the RAM is fine: stage A's (R_ROMBAD)
 	lsr
 	bcc sf_a
-	lda $0400+$410		; an OS chip: not there, or bad
+	ldx $0400+$42C		; an OS chip unstable (FX7): its part's letter,
+	bmi sf_rn		; then "unstable" (stage A's R_UNST: 0-3 for C to
+	ldy st_unst,x		; F, $FF none)
+	jmp spk_c
+sf_rn	lda $0400+$410		; an OS chip: not there, or bad
 	cmp #$FE
 	beq sf_nt
 	lda $0400+$411

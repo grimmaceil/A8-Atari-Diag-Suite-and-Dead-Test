@@ -650,7 +650,9 @@ def speech_asm(wb):
     node is the one after), ended by a node with no bank (nword 0); node 1
     ends a phrase too (a key stopped the word); and each phrase's first
     node: st_ram (bank b, bit d: (b-1)*8+d), st_none (bank b, no RAM),
-    ST_*. wb: word name -> its bank and entry."""
+    st_unst (an OS chip unstable, by its part 0-3: its letter c-f, then
+    unstable; stage A's R_UNST, FX7), ST_*. wb: word name -> its bank and
+    entry."""
     nodes = []                         # node n = nodes[n - 2]
 
     def chain(words):
@@ -659,6 +661,7 @@ def speech_asm(wb):
         return start
     st_ram = [chain(['bank', f'd{b}', 'bit', f'd{d}', 'bad']) for b in (1, 2, 3) for d in range(8)]
     st_none = [chain(['bank', f'd{b}', 'no_ram']) for b in (1, 2, 3)]
+    st_unst = [chain([part, 'unstable']) for part in 'cdef']
     named = {'ST_ZP': ['zero_page', 'bad'], 'ST_STACK': ['stack', 'bad'],
              'ST_ROM': ['rom', 'bad'], 'ST_ROMNT': ['rom', 'not_there'],
              'ST_ANTIC': ['antic', 'bad'], 'ST_GTIA': ['gtia', 'bad'],
@@ -672,7 +675,7 @@ def speech_asm(wb):
                           for i in range(0, len(vals), 16)]
     out = ['; made by build.py (speech_asm): the spoken phrases; do not edit']
     out += [f'{k}\t= {v}' for k, v in eq.items()]
-    out += rows('st_ram', st_ram) + rows('st_none', st_none)
+    out += rows('st_ram', st_ram) + rows('st_none', st_none) + rows('st_unst', st_unst)
     out += rows('nword', [0, 0] + [w for w, _ in nodes])
     out += rows('nwidx', [0, 0] + [i for _, i in nodes])
     return '\n'.join(out) + '\n'

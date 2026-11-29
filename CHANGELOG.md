@@ -88,6 +88,21 @@ name, and every screen shows it at the right of the title bar.
       ($1700 bytes, was $F00), its CRC routines first, so what runs with
       an XL/XE's self-test ROM in stays below $5000. `sim.py
       --pokeyt4until`; `spk-t4dead-fault`, `a-t4early`, `a-pokeydead`.
+    - **`UNSTABLE` with RAM too** (FX7; Mike: "crc32 should also do a 2
+      pass crc8 to report unstable like the no ram"): stage A reads each
+      OS chip a second time, into a CRC-8 alone, and compares it with the
+      CRC-8 its first read made beside the CRC32. Two that differ give
+      the no-RAM reader's row letter for letter (`OS $E000   UNSTABLE`,
+      no CRC; on an XL/XE `OS XL/XE   UNSTABLE`), a fault, spoken as the
+      chip's letter and "unstable". It comes before `NOT THERE`, so a
+      chip out on a real 800's random bus reads `UNSTABLE` almost always
+      (1 time in 256 the reads agree: `UNKNOWN`); with the socket's bus
+      steady it is still `NOT THERE`. With RAM the chip is read whole
+      twice, with none each byte twice in a row, so the two can differ for
+      a slow fault until D7. A good machine hands over 0.26 s later on a
+      400/800 (17.45 s), 0.50 s on an XL/XE (18.20 s). `a-romflaky-e`,
+      `-d`, `a-xl-romflaky-c`, `a-nochip-e-noise-s1..12`,
+      `a-unstable-b2page`, `stagea-time`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

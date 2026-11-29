@@ -282,7 +282,9 @@ def _counter(n, t1, screens, events, out):
     return miss
 
 
-# self-xl: its lines' look (TEST 1 PASS from 86.6 s since 0.16's Task 5b,
+# self-xl: its lines' look (the 87.5 s look since D3's FX7, stage A's
+# second reads: the hand-over 0.50 s later on an XL/XE, the looks of the
+# checks moved by that; TEST 1 PASS from 86.6 s since 0.16's Task 5b,
 # the XL/XE's $E000 half read only when shown: 0.4 s less; the 87.0 s look,
 # and not yet at SELFXL - 1. From 87.00 s since Task 5, every ROM read
 # twice: the OS and BASIC 0.9 s more. Before: the last reader ended at
@@ -293,7 +295,7 @@ def _counter(n, t1, screens, events, out):
 # spdone, 78.39 s with its 6 s), and the lowest S it allows while test
 # 1's readers are in page 1 ($0100-$018F; the build stops them at
 # $01C0): 8 bytes down from $FF
-SELFXL = 87.0
+SELFXL = 87.5
 S_LOW = 0xF7
 
 
@@ -312,7 +314,8 @@ def _stack_low(screens, events, out):
 
 # the game-* checks: an XEGS by its 32K chip, and their looks
 XEGS = ['--xegs', '--osrom', '@D50260D1']
-GAMET = 87.5                # (TEST 1 PASS from 87.1 s since 0.16's Task 5b, the $E000
+GAMET = 88.0                # (the 88.0 s look since D3's FX7: stage A's second reads, the
+                            # hand-over 0.50 s later; TEST 1 PASS from 87.1 s since 0.16's Task 5b, the $E000
                             # half read only when shown: the 87.5 s look, not yet at
                             # GAMET - 1; from 87.50 s since Task 5, every ROM read twice;
                             # before, from 86.30 s, the 86.5 s look; 74 before the pass's
@@ -500,6 +503,13 @@ def _ever(pattern, t1, screens, events, out):
         else [f'by {t1} s: never a line matching {pattern!r}']
 
 
+def exact(text, t1):
+    """('fn', ...): some screen up to t1 s has a row that is text and
+    nothing after it (sim.py's ' 9|...' rows, trailing blanks cut): e.g. an
+    OS row with no CRC after its name."""
+    return ever(r'^ ?\d+\|' + re.escape(text) + '$', t1)
+
+
 def clock(t1, slack=0.1):
     """('fn', ...): the long memory test's clock keeps time: its row 5,
     "PASSES n   TIME h:mm:ss" (written as each pass starts), shows by t1 s
@@ -659,6 +669,15 @@ CHECKS = {
                    (4, 'BANK 3 $8000-$9FFF  OK'), (4, 'ZERO PAGE  OK'), (4, 'STACK      OK'),
                    (4, 'DEAD TEST -- PASS'), (40, FOUND48),
                    (16, 16.5, 'DEAD TEST -- PASS'), shown(13.67, 13.72, 14.98)]),
+    # a good machine hands over on time with stage A's second reads in (FX7,
+    # D3 Task 4; the plan's Review Focus 3): stage A's bank from 1.26 s to
+    # 2.12 s on the 48K 400/800, to 2.95 s on the XL/XE (2.47 s and 3.20 s
+    # the show bank's start; before FX7 1.85 s and 2.45 s), then the pass's
+    # 15 s: the hand-over measured at 17.45 s and 18.20 s (17.19 s and 17.70
+    # s before: +0.26 s and +0.50 s; the 16K 400/800's 17.39 s is 17.64 s)
+    'stagea-time': ('diag-cart-8mbit.car', [], [(4, 'DEAD TEST -- PASS'), handed(17.40, 17.50)]),
+    'stagea-time-xl': ('diag-cart-8mbit.car', XL3,
+                       [(4, 'DEAD TEST -- PASS'), handed(18.15, 18.25)]),
     'show-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
                   [(4, 'BANK 2 $4000-$7FFF  BAD'), (4, 'DEAD TEST -- FAULT'),
                    (4, 'ANY KEY=GO ON SELECT=TONES OPTION=FLASH'),
@@ -822,6 +841,55 @@ CHECKS = {
                   [(4, 'OS $E000   REV B NTSC'), (4, 'DEAD TEST -- PASS')]),
     'a-xl': ('diag-cart-8mbit.car', ['--xl'],
              [(4, 'OS XL/XE   REV 2')]),
+    # FX7 (D3 Task 4; Mike, A 3): a flaky OS chip with the RAM good is
+    # UNSTABLE, as with none. Stage A reads each chip a second time, into a
+    # CRC-8 only (ramcode.asm's crc8pg), and compares it with the CRC-8 the
+    # first read made beside the CRC32 (crcpg): two that differ are UNSTABLE
+    # (ident's $FD), found before NOT THERE. The row is the no-RAM reader's
+    # letter for letter (romtext.txt): no CRC after it (exact()). It is a
+    # fault (R_ROMBAD bit 0: the ROM test's code), spoken as the part's
+    # letter, then "unstable"; the other chips are named as ever. On an
+    # XL/XE the chip is one: OS XL/XE UNSTABLE, "c unstable" (the ROM's
+    # part 1). The $D800 and $E000 chips are a 400/800's: their XL/XE twin
+    # is a-xl-romflaky-c
+    'a-romflaky-e': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:1'],
+                     [(4, 'DEAD TEST -- FAULT'), exact('OS $E000   UNSTABLE', 4),
+                      (4, 'OS $D800   REV A/B, ANY'), (4, 'OS $F000   REV B NTSC'),
+                      rombad(0, 4), spoken(['e', 'unstable'], 25)]),
+    'a-romflaky-d': ('diag-cart-8mbit.car', ['--romflaky', 'D800-E000:1'],
+                     [(4, 'DEAD TEST -- FAULT'), exact('OS $D800   UNSTABLE', 4),
+                      (4, 'OS $E000   REV B NTSC'), (4, 'OS $F000   REV B NTSC'),
+                      rombad(0, 4), spoken(['d', 'unstable'], 25)]),
+    'a-xl-romflaky-c': ('diag-cart-8mbit.car', XL3 + ['--romflaky', 'C000-D000:1'],
+                        [(4, 'DEAD TEST -- FAULT'), exact('OS XL/XE   UNSTABLE', 4),
+                         rombad(0, 4), spoken(['c', 'unstable'], 25)]),
+    # A chip out on a 400/800's random bus reads UNSTABLE too, as with no
+    # RAM: its two reads differ. Two CRC-8s of random data agree 1 time in
+    # 256 (then the CRC32's verdict: unknown), so "almost always"; these 12
+    # seeds all differ. On the quiet bus (every byte its page number, read
+    # the same twice) it is still NOT THERE, and a steady bad byte still
+    # unknown (fs rule T5): two covers. (--nochip is a 400/800's socket:
+    # no XL/XE twin; an XL/XE's ROM is one chip, a-xl-romflaky-c)
+    **{f'a-nochip-e-noise-s{n}': ('diag-cart-8mbit.car',
+                                  ['--nochip', 'E000', '--emptyread', 'noise', '--seed', str(n)],
+                                  [(4, 'DEAD TEST -- FAULT'), exact('OS $E000   UNSTABLE', 4),
+                                   rombad(0, 4)])
+       for n in range(1, 13)},
+    'a-nochip-e-quiet': ('diag-cart-8mbit.car', ['--nochip', 'E000'],
+                         [(4, 'DEAD TEST -- FAULT'), exact('OS $E000   NOT THERE', 4)]),
+    'a-rompoke-e': ('diag-cart-8mbit.car', ['--rompoke', 'E123=00'],
+                    [(4, 'DEAD TEST -- FAULT'), (4, 'OS $E000   unknown')]),
+    # the second read stays in the page stage B passed (plan P10): bank 1
+    # bad, so stage A runs from bank 2's page, $4000, its code at $4500, and
+    # on an XL/XE the self-test window's reads (crcpg, crc8pg and both of
+    # mxl's switches) below $5000, where the self-test ROM goes in
+    'a-unstable-b2page': ('diag-cart-8mbit.car', ['--stuck', '1:1:0', '--romflaky', 'E000-F000:1'],
+                          [(4, 'DEAD TEST -- FAULT'), (4, 'BANK 1 $0000-$3FFF  BAD'),
+                           exact('OS $E000   UNSTABLE', 4)]),
+    'a-xl-unstable-b2page': ('diag-cart-8mbit.car',
+                             XL3 + ['--stuck', '1:1:0', '--romflaky', 'C000-D000:1'],
+                             [(4, 'DEAD TEST -- FAULT'), (4, 'BANK 1 $0000-$3FFF  BAD'),
+                              exact('OS XL/XE   UNSTABLE', 4)]),
 
     # the other chips, with a good page (row 12), and the live input row
     # (row 13) while a fault waits; with no RAM, row 12 is blank (the ROM
@@ -881,12 +949,15 @@ CHECKS = {
     # P_TIMER 1.819-1.827 s (2.420-2.428), the console bank's 1.828-1.837
     # (2.429-2.437), the show bank's 1.837-1.845 (2.438-2.446). T is that
     # window's middle (a probe whose timer starts running in its step 2
-    # passes). Stage A's timing moves T (Tasks 3 and 4 measure it again).
+    # passes): 1.836 s (2.437). With FX7's second reads (D3 Task 4), stage
+    # A's P_TIMER 2.086-2.095 s (2.921-2.929), the console bank's
+    # 2.096-2.104 (2.930-2.938), the show bank's 2.104-2.112 (2.938-2.946):
+    # T 2.103 s (2.938). Stage A's timing moves T (Task 3 measures it again).
     # (v0.16 has no P_TIMER in stage A: POKEY OK and the pass)
     **{f'a-t4early{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--pokeyt4until', t],
                          [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
                           never(r'COLBK \$C[8C]', 20)])
-       for x, m, t in (('', [], '1.836'), ('-xl', XL3, '2.437'))},
+       for x, m, t in (('', [], '2.103'), ('-xl', XL3, '2.938'))},
     # every wait counted (the frame kernel's: the frame's top and WAITROW;
     # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
     # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
@@ -1743,7 +1814,10 @@ CHECKS = {
     # the standalone 8K has no console (it has no room for it)
     'con-std': ('diag-deadtest.car', ['--ram', '0'], [(4, '#dead#test'), ('out', '!serial', 10)]),
     'sim-osrom-apal': ('diag-cart-8mbit.car', ['--osrom', '@72B3FED4'], [(4, 'OS $E000   REV A PAL')]),
-    'sim-romflaky': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3'], [(4, 'OS $E000   unknown')]),
+    # (--romflaky: stage A's two reads of the chip differ, so UNSTABLE since
+    # D3's FX7; unknown, from one read, before)
+    'sim-romflaky': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3'],
+                     [exact('OS $E000   UNSTABLE', 4)]),
     'sim-romalias': ('diag-cart-8mbit.car', ['--romalias', 'E000-F000:11'], [(4, 'OS $E000   unknown')]),
     'sim-swap': ('diag-cart-8mbit.car', ['--swapchips'],
                  [(4, 'OS $E000   unknown'), (4, 'OS $F000   unknown')]),

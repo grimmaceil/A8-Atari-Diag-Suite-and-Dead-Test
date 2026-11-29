@@ -14,8 +14,9 @@
 ;           bank 2's $4500-$5BFF and bank 3's $8500-$9BFF are inside
 ;           what stage B tests). Its first bytes are the CRC routines,
 ;           behind a jmp: what runs while the XL's self-test ROM covers
-;           $5000-$57FF (crcpg, and mxl's switch) stays below $5000 in
-;           the bank-2 build (the .error at rend).
+;           $5000-$57FF (crcpg, crc8pg, and mxl's two switches) stays
+;           below $5000 in the bank-2 build (the .error at rend).
+; No two work labels overlap, here or in chips.asm (WORKSPAN, at rend).
 R_LINES	= RB
 R_FRAG	= RB+$3C0
 R_SAVB	= RB+$400		; DDRB (a RAM result) while the self-test ROM is in
@@ -26,16 +27,25 @@ R_N	= RB+$40C		; pages or entries left
 R_SLOT	= RB+$40D		; a CRC's slot (0, 4, 8) in R_CRCS
 R_E	= RB+$40E		; an entry's start in a table
 R_A	= RB+$40F		; A, kept across CALL
-R_IDS	= RB+$410		; 3 name numbers: $FF unknown, $FE not there
-R_ROMBAD = RB+$413		; 1: a fault (test 1's item 3): a chip shown unknown
-				; or not there (the show bank's verdict reads it)
+R_IDS	= RB+$410		; 3 name numbers: $FF unknown, $FE not there, $FD
+				; unstable
+R_ROMBAD = RB+$413		; 1: a fault (test 1's item 3): a chip shown unknown,
+				; not there or unstable (the show bank's verdict
+				; reads it)
 R_CRCS	= RB+$414		; 3 CRC32s, low byte first
+R_C8	= RB+$420		; the CRC-8 being made (FX7: crcpg's, beside the
+				; CRC32; crc8pg's, the second read's)
+R_C8S	= RB+$421		; 3 CRC-8s of the first reads, by slot: R_C8S + X/4
+				; (X 0, 4, 8: R_CRCS's slot)
+				; (chips.asm: RB+$424-$42A; Task 17's R_PCOL RB+$42B)
+R_UNST	= RB+$42C		; the first unstable chip's part, 0-3 for C, D, E,
+				; F ($FF none): the show bank's words (unst)
 
 tmpl
 	org r:RB+$500
 rbeg	jmp rstart		; (the CRC routines first: see B+$500 above)
 
-; crcnew: a new CRC32, and no byte seen that isn't floating.
+; crcnew: a new CRC32 and CRC-8, and no byte seen that isn't floating.
 crcnew	lda #$FF
 	sta R_CRC
 	sta R_CRC+1
@@ -43,10 +53,13 @@ crcnew	lda #$FF
 	sta R_CRC+3
 	lda #0
 	sta R_FLT
+	sta R_C8
 	jmp (R_RET)
 
-; crcpg: X pages from page A into the CRC32 (table-driven: crc32tab.asm);
-; R_FLT set by any byte that isn't its own page number.
+; crcpg: X pages from page A into the CRC32 (table-driven: crc32tab.asm)
+; and, from the same reads, the CRC-8 R_C8 (FX7: polynomial $07, init 0,
+; crc = table[crc EOR byte], with the no-RAM reader's table, romid.asm's
+; rid_t1); R_FLT set by any byte that isn't its own page number.
 crcpg	sta rd+2
 	sta fl+1
 	stx R_N
@@ -57,7 +70,8 @@ fl	cpy #$FF
 	beq cp_f
 	lda #1
 	sta R_FLT
-cp_f	tya
+cp_f	sty cp_b+1		; (the byte, for the CRC-8 after the CRC32's)
+	tya
 	eor R_CRC
 	tay
 	lda R_CRC+1
@@ -71,6 +85,11 @@ cp_f	tya
 	sta R_CRC+2
 	lda crc32t3,y
 	sta R_CRC+3
+cp_b	lda #0			; (the byte: this operand)
+	eor R_C8
+	tay
+	lda rid_t1,y
+	sta R_C8
 	inx
 	bne rd
 	inc rd+2
@@ -78,9 +97,28 @@ cp_f	tya
 	dec R_N
 	bne cp_pg
 	jmp (R_RET)
-cp_end
 
-rstart	lda PBCTL		; the machine (common/machtest.asm, as the suite's
+; crc8pg: X pages from page A into the CRC-8 R_C8 only (as crcpg makes
+; it): a chip's second read (FX7), which ident compares with the first's.
+crc8pg	sta c8_rd+2
+	stx R_N
+c8_pg	ldx #0
+c8_rd	lda $FF00,x
+	eor R_C8
+	tay
+	lda rid_t1,y
+	sta R_C8
+	inx
+	bne c8_rd
+	inc c8_rd+2
+	dec R_N
+	bne c8_pg
+	jmp (R_RET)
+cp_end				; (the CRC routines' end: below $5000, the .error)
+
+rstart	lda #$FF		; no chip unstable yet (unst)
+	sta R_UNST
+	lda PBCTL		; the machine (common/machtest.asm, as the suite's
 	and #$FB		; entry tells it): PB0 switching the OS ROM out is
 	sta PBCTL		; an XL/XE. Port B all outputs meanwhile (its latch
 	lda DDRB		; is $FF: stage B), DDRB (bank 2's result) kept
@@ -101,13 +139,21 @@ rstart	lda PBCTL		; the machine (common/machtest.asm, as the suite's
 	beq m800
 	jmp mxl
 
-; The 400/800: each chip on its own.
+; The 400/800: each chip on its own, read twice (FX7): the CRC32 and a
+; CRC-8 from the first read, a CRC-8 alone from the second, then ident.
 m800	CALL crcnew
 	lda #$D8
 	ldx #8
 	CALL crcpg
 	ldy #0
 	CALL crcput
+	lda R_C8		; the first read's CRC-8 kept, the second read's
+	sta R_C8S		; made
+	lda #0
+	sta R_C8
+	lda #$D8
+	ldx #8
+	CALL crc8pg
 	ldx #0
 	lda #<tab_d8
 	ldy #>tab_d8
@@ -119,6 +165,13 @@ m800	CALL crcnew
 	CALL crcpg
 	ldy #4
 	CALL crcput
+	lda R_C8
+	sta R_C8S+1
+	lda #0
+	sta R_C8
+	lda #$E0
+	ldx #16
+	CALL crc8pg
 	ldx #4
 	lda #<tab_e0
 	ldy #>tab_e0
@@ -130,29 +183,39 @@ m800	CALL crcnew
 	CALL crcpg
 	ldy #8
 	CALL crcput
+	lda R_C8
+	sta R_C8S+2
+	lda #0
+	sta R_C8
+	lda #$F0
+	ldx #16
+	CALL crc8pg
 	ldx #8
 	lda #<tab_f0
 	ldy #>tab_f0
 	CALL ident
 	sta R_IDS+2
-	lda #0			; any chip unknown or not there: a fault
+	lda #0			; any chip unknown, not there or unstable: a fault
 	sta R_ROMBAD
 	ldx #2
-mb_lp	lda R_IDS,x		; unknown, not there or a replacement
+mb_lp	lda R_IDS,x		; unknown, not there, unstable or a replacement
 	cmp #ROM_REPL
 	bcc mb_n
 	lda #1
 	sta R_ROMBAD
 mb_n	dex
 	bpl mb_lp
-	LINE 0,lbl_d8
-	LINE 1,lbl_e0
-	LINE 2,lbl_f0
+	LINE 0,lbl_d8,1		; (parts: D, E, F)
+	LINE 1,lbl_e0,2
+	LINE 2,lbl_f0,3
 	jmp chips
 
 ; The XL/XE: the 16K image as test 1 reads it ($C000-$CFFF, the self-test
 ; ROM for $D000-$D7FF, $D800-$FFFF); the $C000 half (to $DFFF) and the
-; $E000 half on their own, shown when the image is unknown.
+; $E000 half on their own, shown when the image is unknown. Then the
+; image read again, by CRC-8 only (FX7): the chip is one, so the halves'
+; slots keep the image's first CRC-8 too, and ident calls all three
+; unstable or none.
 mxl	CALL crcnew
 	lda #$C0
 	ldx #16
@@ -190,12 +253,50 @@ mx_st				; (the self-test ROM out again)
 	CALL crcpg
 	ldy #0			; the image
 	CALL crcput
+	lda R_C8		; its first CRC-8, for every slot
+	sta R_C8S
+	sta R_C8S+1
+	sta R_C8S+2
 	CALL crcnew
 	lda #$E0
 	ldx #32
 	CALL crcpg
 	ldy #8			; the $E000 half
 	CALL crcput
+	lda #0			; the image's second read: as the first, the
+	sta R_C8		; self-test ROM in for $5000-$57FF
+	lda #$C0
+	ldx #16
+	CALL crc8pg
+	lda PBCTL
+	and #$FB
+	sta PBCTL
+	lda DDRB
+	sta R_SAVB
+	lda #$FF
+	sta DDRB
+	lda PBCTL
+	ora #4
+	sta PBCTL
+	lda #$7F
+	sta PORTB
+	lda #$50
+	ldx #8
+	CALL crc8pg
+	lda #$FF
+	sta PORTB
+mx_s2				; (the self-test ROM out again)
+	lda PBCTL
+	and #$FB
+	sta PBCTL
+	lda R_SAVB
+	sta DDRB
+	lda #$D8
+	ldx #8
+	CALL crc8pg
+	lda #$E0
+	ldx #32
+	CALL crc8pg
 	lda #1			; (an XL/XE's ROM is there: the reset ran in it)
 	sta R_FLT
 	ldx #0
@@ -216,7 +317,7 @@ mx_st				; (the self-test ROM out again)
 	lda #0			; a fault: the image unknown and a half unknown
 	sta R_ROMBAD		; (test 1: two known halves are a known pair)
 	lda R_IDS
-	cmp #ROM_REPL		; a replacement: a fault too
+	cmp #ROM_REPL		; a replacement or unstable: a fault too
 	bcc mx_k
 	cmp #$FF
 	bne mx_b
@@ -227,15 +328,15 @@ mx_st				; (the self-test ROM out again)
 	cmp #$FF
 	bne mx_k
 mx_b	inc R_ROMBAD
-mx_k	LINE 0,lbl_xl
-	lda R_IDS		; a known image: the halves' rows stay blank
-	cmp #$FF
+mx_k	LINE 0,lbl_xl,0		; (part C: the ROM is one chip)
+	lda R_IDS		; a known or unstable image: the halves' rows stay
+	cmp #$FF		; blank
 	beq mx_h
 	BLANKLINE 1
 	BLANKLINE 2
 	jmp chips
-mx_h	LINE 1,lbl_c0
-	LINE 2,lbl_e0
+mx_h	LINE 1,lbl_c0,0		; (parts: C, E)
+	LINE 2,lbl_e0,2
 	jmp chips
 
 ; crcput: the CRC32 (inverted, as CRC32 ends) to slot Y of R_CRCS.
@@ -250,9 +351,22 @@ cu_lp	lda R_CRC,x
 	jmp (R_RET)
 
 ; ident: A = the name number of slot X's CRC in the table at A/Y (romtab:
-; a count, then entries of 4 CRC bytes and a name number); $FF if none
-; matches, $FE if the chip read as a floating bus (R_FLT 0: not there).
+; a count, then entries of 4 CRC bytes and a name number); $FD if the
+; chip's two reads differ (FX7: its first CRC-8, R_C8S + X/4, isn't the
+; second's, R_C8: unstable), first, so a chip out on a random bus reads
+; UNSTABLE as it does with no RAM; $FF if none matches, $FE if the chip
+; read as a floating bus (R_FLT 0: not there).
 ident	stx R_SLOT
+	txa
+	lsr
+	lsr
+	tax
+	lda R_C8S,x
+	cmp R_C8
+	beq id_s
+	lda #$FD
+	jmp (R_RET)
+id_s	lda R_A			; (A as it came: CALL keeps it there)
 	ldx R_FLT
 	bne id_go
 	lda #$FE
@@ -305,6 +419,16 @@ ps_d	sta $FFFF,x
 	bne ps_s
 ps_x	jmp (R_RET)
 
+; unst: UNSTABLE (stagea.asm's s_unst: the no-RAM reader's row, so no
+; CRC after it) at puts's address (DEST: a LINE's name column); A = the
+; chip's part, 0-3 for C, D, E, F, kept in R_UNST if it is the first
+; unstable chip (the show bank speaks that one).
+unst	ldx R_UNST
+	bpl un_p
+	sta R_UNST
+un_p	lda #<s_unst
+	ldy #>s_unst
+	jmp puts		; (puts returns through R_RET: to the LINE)
 
 ; hex: slot R_SLOT's CRC32, high byte first, as 8 digits at the address
 ; HEXDEST set (both stores' operands).
@@ -337,7 +461,33 @@ rend
 	.if rend-rbeg>$1700
 	.error "stage A's RAM code is over $1700 bytes (the good page: B+$500-$1BFF)"
 	.endif
-	.if [RB=$4000] .and [[cp_end>$5000] .or [mx_st>$5000]]
-	.error "code runs while the XL's self-test ROM covers $5000 (crcpg, mxl's switch): keep it below"
+	.if [RB=$4000] .and [[cp_end>$5000] .or [mx_st>$5000] .or [mx_s2>$5000]]
+	.error "code runs while the XL's self-test ROM covers $5000 (crcpg, crc8pg, mxl's two switches): keep it below"
 	.endif
+; The work bytes, in the page's order (this map and chips.asm's): each
+; ends by the next one's start, the last by the code's. (The gap at RB+$42B
+; is Task 17's R_PCOL.)
+	WORKSPAN R_LINES,6*40,R_FRAG	; rows 9-14's lines
+	WORKSPAN R_FRAG,$29,R_SAVB	; their fragments; chips.asm's screen at +$20
+	WORKSPAN R_SAVB,1,R_CRC
+	WORKSPAN R_CRC,4,R_FLT
+	WORKSPAN R_FLT,1,R_RET
+	WORKSPAN R_RET,2,R_N
+	WORKSPAN R_N,1,R_SLOT
+	WORKSPAN R_SLOT,1,R_E
+	WORKSPAN R_E,1,R_A
+	WORKSPAN R_A,1,R_IDS
+	WORKSPAN R_IDS,3,R_ROMBAD
+	WORKSPAN R_ROMBAD,1,R_CRCS
+	WORKSPAN R_CRCS,12,R_C8
+	WORKSPAN R_C8,1,R_C8S
+	WORKSPAN R_C8S,3,R_VTOP
+	WORKSPAN R_VTOP,1,R_PREV
+	WORKSPAN R_PREV,1,R_WRAP
+	WORKSPAN R_WRAP,1,R_T
+	WORKSPAN R_T,1,R_SV1
+	WORKSPAN R_SV1,1,R_SV2
+	WORKSPAN R_SV2,1,R_TRY
+	WORKSPAN R_TRY,1,R_UNST
+	WORKSPAN R_UNST,1,rbeg
 	org tmpl+[rend-rbeg]

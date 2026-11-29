@@ -342,6 +342,10 @@ class Atari:
         self.ddra = 0x00                   # PIA port A direction (the dead test's storage)
         self.dlw = []            # (line, register, value): DLISTL/DLISTH writes, the
                                  # last few frames (a display list chosen row by row)
+        self.dmaw = []           # (line, value): DMACTL writes, the last few frames
+        self.dma0 = 0            # (DMACTL before the oldest of them): a row of such
+                                 # a frame drawn with the display list's DMA off is
+                                 # blank (_screen_rewritten), as --shot draws it
         self.holes = []          # --hole: (lo, hi), no RAM there
         self.nochip = []         # --nochip: (lo, hi), a 400/800 OS chip pulled
         self.romstuck = []       # --romstuck: (lo, hi, andmask, ormask)
@@ -936,6 +940,12 @@ class Atari:
                 self.dlw.append((self.line, a, v))
                 if len(self.dlw) > 400:
                     self.dlw = [w for w in self.dlw if w[0] > self.line - 3 * self.frame_lines]
+            if a == 0xD400:
+                self.dmaw.append((self.line, v))
+                if len(self.dmaw) > 400:
+                    old = self.line - 3 * self.frame_lines
+                    self.dma0 = next((x for ln, x in reversed(self.dmaw) if ln <= old), self.dma0)
+                    self.dmaw = [w for w in self.dmaw if w[0] > old]
             if a == 0xD40A:
                 self.mpu.processorCycles = (self.line + 1) * 114 * self.turbo
             elif a in (0xD01A, 0xD200, 0xD201, 0xD01F, 0xD40E, 0xD400,
@@ -1194,12 +1204,28 @@ def _rows_rewritten(self, f0):
     return out
 
 
+def _dma_at(hw, t):
+    """DMACTL as the CPU had last written it by line t."""
+    v = hw.dma0
+    for ln, x in hw.dmaw:
+        if ln > t:
+            break
+        v = x
+    return v
+
+
 def _screen_rewritten(self, f0):
-    """_rows_rewritten's rows as text."""
+    """_rows_rewritten's rows as text; a row whose first line came with the
+    display list's DMA off (DMACTL bit 5) blank, as --shot draws it: ANTIC
+    fetched nothing there (stage A's GTIA check turns its screen on in the
+    frame it writes the pointer, the pointer before that leading nowhere)."""
     rows = []
     unreadable = self.font_empty()
     codes = set()
-    for _, addr in _rows_rewritten(self, f0):
+    for scan, addr in _rows_rewritten(self, f0):
+        if not _dma_at(self, f0 + scan) & 0x20:
+            rows.append('')
+            continue
         row = ''
         for c in [self.peek(addr + i) for i in range(40)]:
             codes.add(c & 0x7F)

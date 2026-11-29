@@ -386,15 +386,50 @@ stack (calls through `R_RET`, pointers as self-modified operands). The
 code may run to B+$1BFF, $1700 bytes (call P10; it was $F00): stage B
 passed the whole bank, and bank 1's $0900-$1FFF is all an 8K machine
 has. It starts with a `jmp rstart` and then the CRC routines (`crcnew`,
-`crcpg`), so that what runs while an XL/XE's self-test ROM covers
-$5000-$57FF (`crcpg` and `mxl`'s switch) stays below $5000 in the
-bank-2 build (`.error`s at `rend`). It
+`crcpg`, `crc8pg`), so that what runs while an XL/XE's self-test ROM
+covers $5000-$57FF (those and both of `mxl`'s switches) stays below
+$5000 in the bank-2 build (`.error`s at `rend`). It
 leaves in B: the OS rows' lines (B+$000), their display-list fragments
 (B+$3C0), its results (B+$400: `R_ROMBAD` at +$413 is the verdict's: bit 0
-an OS chip unknown, not there or a replacement (`ROM_REPL` on: named,
-never a pass), 1-4 ANTIC, GTIA, POKEY, the PIA). On an XL/XE it reads the
+an OS chip unknown, not there, unstable or a replacement (`ROM_REPL` on:
+named, never a pass), 1-4 ANTIC, GTIA, POKEY, the PIA). On an XL/XE it reads the
 self-test ROM for $D000-$D7FF as test 1 does (PORTB bit 7 low needs DDRB
 an output: bank 2's result waits in B).
+
+Each chip is **read twice** (FX7, D3 Task 4, Mike's A 3): `crcpg` makes
+a CRC-8 (`R_C8`, B+$420: polynomial $07, init 0, crc = table[crc EOR
+byte], with the no-RAM reader's table, `romid.asm`'s `rid_t1`, which
+stage A's banks assemble by its `RID_NEED_RID_T1` guard) beside the
+CRC32, from the same reads; it is kept by slot in `R_C8S` (B+$421-$423),
+and `crc8pg` reads the chip again into a CRC-8 alone. `ident` compares
+the two first: if they differ it returns `$FD`, unstable, before its
+`R_FLT` "not there" test, so a chip out on a random bus reads `UNSTABLE`
+as it does with no RAM (two CRC-8s of random data agree 1 time in 256:
+"almost always"). On a 400/800 each chip's second read follows its first;
+an XL/XE reads its 16K image again (the self-test ROM switched in again
+for $5000-$57FF, to `mx_s2`), and the halves' slots keep the image's
+first CRC-8 too: the chip is one, so its halves are unstable with it,
+and their rows stay blank then, as for a known image. A `$FD` row is the
+no-RAM line letter for letter (`LINE`'s `unst`: `s_unst`, no CRC32), a
+fault (`R_ROMBAD` bit 0); `unst` keeps the first unstable chip's part
+(0-3 for C, D, E, F: `LINE`'s third argument) in `R_UNST` (B+$42C,
+$FF none, set by `rstart`), and the show bank's `spkf` speaks that
+part's letter and "unstable" (`st_unst`, `build.py`'s `speech_asm`)
+ahead of "ROM not there" and "ROM bad". This rests on RAM, so it lives
+one phase: Mike's rule 9 moves every dead-test ROM verdict to the
+no-RAM reader in phase 1. Its method isn't that reader's (each byte read
+twice in a row: `romid/logic.asm`'s `RGCHK`): here a byte's two reads
+are up to a whole pass apart (a quarter of a second on a 400/800's 4K
+chip, more than a second on an XL/XE's image), so a fault that changes slowly can get one
+name with RAM and another with none, until D7 reads every 2K twice. The
+cost: 4,114 bytes of RAM code (523 more; 1,774 under $1700), the
+bank-2 build's `crc8pg` ending at $459D and `mx_s2` at $4C69, each stage
+A ROM bank 479 bytes free before its font (was 1,289: the template's
+523, the table's 256, two more copy pages and `s_unst`), and the
+hand-over 0.26 s later on a 400/800 (17.45 s), 0.50 s on an XL/XE
+(18.20 s). The work map's bytes, here and in `chips.asm`, are checked in
+the page's order at `rend` (`WORKSPAN`: none runs into the next; the gap
+at B+$42B is Task 17's `R_PCOL`).
 
 **The PIA's check** (stage A's `chips.asm`, and the ROM phase's PIA turn,
 `romid/chips.asm`, in the same order): the two RAM results saved (in B,
@@ -459,8 +494,9 @@ either out moves that image's bytes.
 "dead test pass" spoken with the screen off (1.3 s), then the hold
 (`spdone`, `ph_t`): the results again for 12.7 s, so the suite starts
 15.0 s after they first showed (Mike, 2026-11-27: "hold the dead test
-pass 15s total"; 13.7 s of it on the screen): `handover` at 17.20 s from
-power-on in the simulator (16.87 s before the serial console, whose nine
+pass 15s total"; 13.7 s of it on the screen): `handover` at 17.45 s from
+power-on in the simulator, 18.20 s on an XL/XE (17.19 s and 17.70 s
+before stage A's second reads, FX7: `stagea-time`, `-xl`; 16.87 s before the serial console, whose nine
 lines go out first, 0.35 s; 4.17 s with no hold, 9.18 s with the 6 s one
 of a commit before). The hold is `PASSN` (4) parts of `T_PASSH` on
 POKEY's voices 3+4 at 15 kHz (one count is 4.17 s at most), Y's
@@ -1411,7 +1447,7 @@ CRC32); its outputs are committed, so the build never needs the dumps:
 | `src/deadtest/romcrc8.asm` | v0.15's no-RAM chip phase (`rphase`, no longer built): the Atari chips' CRC-8s in its byte order. The show bank still holds the table, unread |
 | `src/deadtest/crc32tab.asm` | stage A's CRC32 table |
 | `src/deadtest/romidsym.asm` | the 8 Mbit's ROM phase: its lines' numbers (`RT_<T>_*`), the floating bus's CRC-8s, the 400/800 candidate counts, the machine test's counts (equates only) |
-| `src/deadtest/romid.asm` | its CRC-8 tables (p1, p2), each candidate's CRC-8s per region and the machine test's two lists (`rm_8_*`, `rm_x_*`: $F000-$F7FF of each 400/800 $F000 chip and of each XL/XE image), each table under its own `RID_NEED_<label>` guard |
+| `src/deadtest/romid.asm` | its CRC-8 tables (p1, p2), each candidate's CRC-8s per region and the machine test's two lists (`rm_8_*`, `rm_x_*`: $F000-$F7FF of each 400/800 $F000 chip and of each XL/XE image), each table under its own `RID_NEED_<label>` guard (stage A's banks take p1, `rid_t1`, for its CRC-8: FX7) |
 | `src/deadtest/romtext.txt` | its screen lines (`mkdtext.py`'s format) |
 
 `python tools/mkromid.py --check` checks the list against the dumps
@@ -1692,7 +1728,13 @@ cycles a scan line and a floating bus. It models:
   stay at 5 and 11, as before
 
 It prints the screen as text (`--snap`), decodes the beep code, and saves
-pictures (`--shot`, `--shoton`). `--auto` answers the prompts and presses
+pictures (`--shot`, `--shoton`). A frame in which the display-list pointer
+was written (the dead test picks rows that way) is read row by row from
+the pointer as it was at each row; a row whose first line came with
+DMACTL's display-list DMA off is blank, as `--shot` draws it (D3 Task 4:
+stage A's GTIA check turns its screen on in the frame it sets the pointer,
+and the text, and `--font`'s look at it, read the old pointer's junk
+there). `--auto` answers the prompts and presses
 on at each result as a person would; `--menuwalk` runs the menu's tests one
 by one. For debugging, `SIM_IMGDIFF=1` lists the image bytes that changed
 in RAM, and `SIM_DUMP=LO-HI` dumps memory at the end.
@@ -1871,7 +1913,14 @@ pitches or a green border, and START still goes on; `a-t4early`, `-xl`
 (timer 4 dead in stage A only, `--pokeyt4until`): the kernel's screen,
 `POKEY BAD` and a fault; `a-pokeydead`, `-xl` (`--pokeydead` with the
 RAM good, a cover check): row 12, the verdict, six long beeps, "pokey
-bad" and the serial line; `spk-goodpokey*`: a
+bad" and the serial line; stage A's second reads (FX7: `a-romflaky-e`,
+`-d` and `a-xl-romflaky-c`, a flaky bit: the row `UNSTABLE` with nothing
+after it, `exact()`, `R_ROMBAD` bit 0, the letter and "unstable", the
+other chips named; `a-nochip-e-noise-s*`, the $E000 chip out on a random
+bus, twelve seeds; `a-nochip-e-quiet` and `a-rompoke-e`, covers: `NOT
+THERE` and `unknown` still; `a-unstable-b2page`, `a-xl-unstable-b2page`:
+the same from bank 2's page; `stagea-time`, `-xl`: a good machine's
+hand-over, `handed()`, in its measured window); `spk-goodpokey*`: a
 good POKEY never takes the speaker, on an 800 and an XL, with RAM and
 without, and with `--turbo 2` and `4`, and the console's title and
 verdict are sent, which only a POKEY that passed both probes sends), GTIA

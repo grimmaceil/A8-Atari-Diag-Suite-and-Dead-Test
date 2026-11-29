@@ -67,7 +67,7 @@ T1SK = 47                       # s: t1-skip's press, inside the count (40.8 s t
 T1SKH = 90                      # s: t1-skip-held's look
 T1SKF = 68                      # s: t1-skip-fire's
 T1SKS = 51                      # s: t1-skip-firestuck's START (its count about 43.6-63.6 s)
-T1SKT = 75                      # s: t1-skip-startstuck's fire (its count about 66.4-86.4 s)
+T1SKT = 75                      # s: t1-skip-startstuck's fire (its count about 66.9-86.9 s)
 T1Q8 = 10                       # s: rom-8k-xl-quick's look (its result from 16.1 s before
                                 # 0.16's Task 5b, 12.7 s with the $E000 half only when
                                 # shown)
@@ -451,13 +451,14 @@ CHECKS = {
                       (T1SK + 11, T1SK + 15, '0 RAM, BANKS      PASS')]),
     # START held from before the count, or the joystick's fire: never a
     # skip; the count runs to its end, SELF-CHECK OK, a pass (green). An
-    # XL/XE with BASIC (a longer OS read: the count from about 66.4 s).
-    # START: test 1 starts by itself at 65.0 s (the RAM summary's three
+    # XL/XE with BASIC (a longer OS read: the count from about 66.9 s).
+    # START: test 1 starts by itself at 65.5 s (65.0 s before D3's FX7,
+    # stage A's second reads: the hand-over 0.50 s later; the RAM summary's three
     # codes; START held at the summary would wait there for its release);
-    # START down from 65.4 s, in the OS's two reads, for 30 s. Fire: fire
+    # START down from 65.9 s (65.4 s before FX7), in the OS's two reads, for 30 s. Fire: fire
     # at the RAM summary (up from 38 s) goes on at once (a stick counts as
     # a new press) and stays down 40 s: the count from about 43.6 s
-    't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--con', 'START:65.4:30'],
+    't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--con', 'START:65.9:30'],
                      [(T1SKH, 'DIAG CART  SELF-CHECK OK'), (T1SKH, 'TEST 1 PASS'),
                       (T1SKH, T1SKH + 4, 'COLBK $C8'), (T1SKH + 4, '!SKIPPED AT BANK')]),
     't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40'],
@@ -489,7 +490,7 @@ CHECKS = {
     # is only for the key that skipped. t1-skip-firestuck: fire held from
     # the RAM summary (as t1-skip-fire), START at T1SKS in the count: the
     # skip, its line by T1SKS + 3 (with a wait for fire too it would be
-    # 4.2 s later in the simulator, which has no DMA), yellow. t1-skip-startstuck: START down from 65.4 s
+    # 4.2 s later in the simulator, which has no DMA), yellow. t1-skip-startstuck: START down from 65.9 s
     # (as t1-skip-held), fire at T1SKT. t1-skip-fire2: fire on stick 2
     # (TRIG1, sim.py's FIRE2) in a 400/800's count, as t1-skip's START
     't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
@@ -499,7 +500,7 @@ CHECKS = {
                            ('fn', T1SKS + 3, functools.partial(_skipat, T1SKS, T1SKS + 3)),
                            (T1SKS, T1SKS + 3, 'COLBK $1C'), (T1SKS, T1SKS + 5, '!COLBK $C8')]),
     't1-skip-startstuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
-                                                   '--con', 'START:65.4:30', '--joy', f'FIRE:{T1SKT}'],
+                                                   '--con', 'START:65.9:30', '--joy', f'FIRE:{T1SKT}'],
                            [(T1SKT, T1SKT + 3, 'DIAG CART  SKIPPED AT BANK '),
                             (T1SKT, T1SKT + 3, 'TEST 1 SKIPPED'),
                             ('fn', T1SKT + 3, functools.partial(_skipat, T1SKT, T1SKT + 3)),

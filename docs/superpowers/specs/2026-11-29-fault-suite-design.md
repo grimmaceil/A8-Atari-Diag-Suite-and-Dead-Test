@@ -122,7 +122,7 @@ The suite proves both: every check runs when it should, and the finding is the f
 Three places where today's order is not an elimination order. All three are already assigned to a phase, so they are known gaps, not new findings:
 
 1. **The store is used before it is proved.** Stage B writes its results into the PIA before any PIA check. An A1 fault from power-on shows as RAM faults and the PIA is never named (ruling R17; fixed in phase 1: more "Phases 1 to 4", row 1).
-2. **With RAM, the ROM verdicts rest on RAM** (stage A's CRC32). Mike's rule 9 (more "What Mike has decided") moves every dead-test ROM verdict to the no-RAM reader in phase 1.
+2. **With RAM, the ROM verdicts rest on RAM** (stage A's CRC32, and from D3 its CRC-8 second read, FX7's `UNSTABLE`). Mike's rule 9 (more "What Mike has decided") moves every dead-test ROM verdict to the no-RAM reader in phase 1, so FX7's code lives one phase (branch 5m).
 3. **A dead POKEY cuts the tree short when there is no RAM.** The round stays in the speaker loop and never reaches the ROM or chip lines (guide, "With POKEY out"; fixed by the plain show in phase 1).
 
 #### As the tree design intends (tree "A round", more "The round")
@@ -216,7 +216,7 @@ RAM that forgets (M7) has no branch. See design gap G3.
 | 5j | An address line at the OS chip | R4 (`--romalias`) | X1, `ADDRESS LINE A12`; next: the pin with a meter | the line number | planned (3). Today the line says `UNKNOWN` (`rid8-alias`) |
 | 5k | The XL/XE's low 8K gone | B1 in part; a new model (tree "Simulator: the models") | X3, `UNSTABLE` or `EMPTY` on the first two rows; the upper rows unchanged | the two rows | planned (3) |
 | 5l | The OS ROM doesn't switch; the self-test ROM doesn't come in | R5 later in the run, B1 | X7, X8: PORTB bit 0 or 7, or the MMU | the lines; the ROM back in every case | planned (N4) |
-| 5m | With RAM: the ROM rows by CRC32, in RAM | any ROM fault with a good bank | the chip's CRC32 and name on the full screen | the row per chip | built (`a-800`, `a-nochip`, `a-xl`). **Retired in phase 1** (Mike's rule 9) |
+| 5m | With RAM: the ROM rows by CRC32, in RAM, each chip read twice (D3's FX7: a CRC-8 of each read) | any ROM fault with a good bank | the chip's CRC32 and name on the full screen; `UNSTABLE`, no CRC32, when the two reads differ, as the no-RAM line has it (a chip out on a random bus almost always: 1 in 256 agree) | the row per chip | built (`a-800`, `a-nochip`, `a-xl`; FX7: `a-romflaky-e`, `-d`, `a-xl-romflaky-c`, `a-nochip-e-noise-s*`). **Retired in phase 1** (Mike's rule 9): FX7's second read lives one phase |
 
 #### Step 5: the chips
 
