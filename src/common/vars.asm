@@ -94,6 +94,12 @@ SKIPRAM	= BSS+$FE	; nonzero: CTRL+S skipped the first RAM test (SKIPKEY builds)
 SLATCH	= BSS+$FD	; START was seen down during a delay (a tap in mid-tone counts)
 QUIET	= BSS+$FB	; the picture is confirmed (VIDEOOK) and the text is on: the
 			; reporter keeps the border steady and doesn't repeat (screen.asm)
+NOCLK	= BSS+$EC	; 1: the frame clock is missing (the suite's vsync gave up
+			; waiting for VCOUNT: system/common.asm); cleared with the
+			; rest of BSS at the suite's entry (boot.asm). Among the
+			; system tests' bytes (common.asm's $E0-$F3, which the RAM
+			; test run again leaves alone); tape2's FAULTON shares the
+			; place, as that program never runs with the suite's BSS
 
 ; Per-bank results, 16 entries each, indexed by:
 ;   1-4  main RAM banks (16K each; 4 = under the XL/XE OS)

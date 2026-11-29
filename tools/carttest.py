@@ -123,6 +123,20 @@ def _skipat(t, t1, screens, events, out):
     return []
 
 
+def writes(t0, t1, n):
+    """('fn', ...): at least n logged register writes from t0 to t1 s (the
+    simulator's --events: a write that changes a register it logs, the
+    sound's, the colours', the display's): the program is going on, not
+    stopped in a loop that writes nothing (a wait that never ends).
+    (Shared: deadtest.py's checks use it too.)"""
+    return ('fn', t1, functools.partial(_writes, t0, t1, n))
+
+
+def _writes(t0, t1, n, screens, events, out):
+    c = sum(1 for ln, r, v in events if t0 * LINES_PER_S <= ln < t1 * LINES_PER_S)
+    return [] if c >= n else [f'{t0}-{t1} s: {c} register writes logged, not {n} or more']
+
+
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
 #        [(time s, text) | (after s, time s, text) |
 #         ('ev', from s, to s, register, value, 'min'|'max', count)])

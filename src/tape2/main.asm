@@ -599,7 +599,14 @@ rt_one	sta MWRITE
 ; press is still seen: START, SELECT, OPTION or fire after a release, as
 ; tick takes it; a key, POKEY latches. The clock gets the time after.
 ; Also the 130XE banks' (xlram.asm).
+; A frame is VCOUNT through 0, each side counted as the suite's vsync
+; (system/common.asm): read at once, then every second line, 256 tries,
+; then on, so a stuck VCOUNT can't hold the check for ever (each frame
+; then takes about two). The count is RWCNT, CLKVC's byte (set again
+; after): X and Y are the frames and the seconds. It is in the BSS page,
+; as TARM is: one more row kept fresh, as the loop's own code keeps its.
 RWSECS	= 5
+RWCNT	= CLKVC
 rwait	lda #<s_ref
 	ldy #>s_ref
 	jsr step
@@ -607,11 +614,23 @@ rwait	lda #<s_ref
 	sta DMACTL
 	ldy #RWSECS
 rw_s	ldx FPSV
-rw_f	lda VCOUNT		; a frame: VCOUNT through 0
-	bne rw_f
-rw_z	lda VCOUNT
+rw_f	lda #0			; to VCOUNT 0: 256 tries
+	sta RWCNT
+rw_0	lda VCOUNT		; a frame: VCOUNT through 0
 	beq rw_z
-	lda TARM
+	sta WSYNC
+	sta WSYNC
+	dec RWCNT
+	bne rw_0
+rw_z	lda #0			; and past it: 256 tries
+	sta RWCNT
+rw_1	lda VCOUNT
+	bne rw_k
+	sta WSYNC
+	sta WSYNC
+	dec RWCNT
+	bne rw_1
+rw_k	lda TARM
 	beq rw_n
 	lda TRIG0
 	and TRIG1
@@ -1274,9 +1293,22 @@ sw_bk	lda ROWBUF,y		; still inverted? then back, read back
 	inc NTPTR+1
 sw_nc	dex
 	bne sw_row
-sw_vb	lda VCOUNT		; the display list, $3C0-$3FF: in the blank
-	cmp #124
+	.ifdef BAREVC		; (the 8k tape: no room for the count: the old
+sw_vb	lda VCOUNT		; wait; build.py prints it)
+	cmp #124		; the display list, $3C0-$3FF: in the blank
 	bcc sw_vb
+	.else
+	ldx #0			; the display list, $3C0-$3FF: in the blank. A
+	ldy #0			; two-byte count around the poll (X and Y are free:
+sw_vb	lda VCOUNT		; 64K tries, about half a second, then on), so
+	cmp #124		; the blank is met as before, to the cycles, and a
+	bcs sw_vx		; stuck VCOUNT can't hold the sweep for ever
+	dex
+	bne sw_vb
+	dey
+	bne sw_vb
+sw_vx
+	.endif
 	lda #0			; (the rows left NTPTR at +$3C0)
 	sta NTPTR
 	lda SCRPG
@@ -1302,13 +1334,37 @@ sw_dl	lda (NTPTR),y
 	ora BADMASK+LDRIDX
 	sta BADMASK+LDRIDX
 sw_x	rts
-; swframe: wait for the next frame, and count it.
+; swframe: wait for the next frame, and count it. Each side counted as the
+; suite's vsync (system/common.asm): read at once, then every second line,
+; 256 tries (Y: sweep sets it again after, and tick uses it), then on, so
+; a stuck VCOUNT can't hold the sweep for ever. BAREVC (the 8k tape: no
+; room): the old wait, not counted.
+	.ifdef BAREVC
 swframe	lda VCOUNT
 	cmp #124
 	bcc swframe
 sf_2	lda VCOUNT
 	cmp #124
 	bcs sf_2
+	.else
+swframe	ldy #0			; to the bottom: 256 tries
+sf_1	lda VCOUNT
+	cmp #124
+	bcs sf_b
+	sta WSYNC
+	sta WSYNC
+	dey
+	bne sf_1
+sf_b	ldy #0			; back from it: 256 tries
+sf_2	lda VCOUNT
+	cmp #124
+	bcc sf_x
+	sta WSYNC
+	sta WSYNC
+	dey
+	bne sf_2
+sf_x
+	.endif
 	.ifdef POLLCLK
 	sta CLKVC		; (counted here: not again by clkpoll)
 	.endif

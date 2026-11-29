@@ -319,12 +319,20 @@ w_rd	jsr readcp
 	cmp rlim
 	bcc w_rd
 ; dmaon: in the vertical blank (or lines 0-7), the display list from its
-; start and DMA on
-dmaon	lda VCOUNT
+; start and DMA on. The wait counted, as the suite's vsync (src/system/
+; common.asm): read at once, then every second line, 256 tries (X: free
+; here), then on anyway: VCOUNT stuck from 4 to below VBLVC would hold the
+; map for ever (at 0 or 200 it went on)
+dmaon	ldx #0
+d_vc	lda VCOUNT
 	cmp #VBLVC
 	bcs d_on
 	cmp #4
-	bcs dmaon
+	bcc d_on
+	sta WSYNC
+	sta WSYNC
+	dex
+	bne d_vc
 d_on	lda #<DLRAM
 	sta DLISTL
 	lda #>DLRAM

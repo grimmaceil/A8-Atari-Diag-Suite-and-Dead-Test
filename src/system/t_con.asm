@@ -2,6 +2,8 @@
 ;   items 1-3: START, SELECT, OPTION not seen (it waits for all three, or for
 ;              a keyboard key or joystick fire when one of them is dead)
 ;   item 4: the speaker tone not heard (it repeats until the answer)
+;   item 8: no frame clock: the keys are looked at a frame at a time, so
+;           without one it fails at once (common.asm's tframe)
 CONSEEN	= TSCR+$00		; console keys seen (CONSOL bits, 1 = seen)
 
 t_con	lda #3
@@ -16,7 +18,7 @@ t_con	lda #3
 	sta CONSEEN
 	jsr waitrel
 	jsr joyc		; (a stick held now doesn't count)
-co_lp	jsr vsync
+co_lp	jsr tframe		; (no frame clock: a fail, out of here)
 	lda CONSOL		; seen = pressed at least once
 	eor #7
 	and #7

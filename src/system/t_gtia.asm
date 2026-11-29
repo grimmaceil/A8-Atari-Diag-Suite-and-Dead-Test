@@ -84,10 +84,23 @@ gs_sz	lda #1			; players double width
 	jsr waitrel
 	jsr joyc		; (a stick held now doesn't answer)
 
-gt_lp	lda VCOUNT		; luminance: 8 steps of 3 lines, rows 5-7. VCOUNT
+; The three waits below are raster-timed: an exact VCOUNT, then the bands
+; cut with WSYNC. So each keeps its bare poll, inside a two-byte count (X
+; and Y, which the code after the wait sets again): 64K tries, half a
+; second or so, then on (every wait is counted: an odd VCOUNT fault
+; mustn't hold the test for ever; with VCOUNT stuck there is no picture
+; and no test 7). The count moves the match by a few cycles; the WSYNC
+; after takes it up.
+gt_lp	ldx #0
+	ldy #0
+gt_vl	lda VCOUNT		; luminance: 8 steps of 3 lines, rows 5-7. VCOUNT
 	cmp #[32+GL_ROW*8]/2-1	; counts line pairs: start a pair early
-	bne gt_lp
-	ldx #0
+	beq gt_l0
+	dex
+	bne gt_vl
+	dey
+	bne gt_vl
+gt_l0	ldx #0
 gt_l	txa
 	asl
 	sta WSYNC
@@ -99,10 +112,16 @@ gt_l	txa
 	bne gt_l
 	lda #C_TEXTBG		; (in the horizontal blank after the last WSYNC)
 	sta COLPF2
+	ldx #0			; (counted, as gt_lp's)
+	ldy #0
 gt_w	lda VCOUNT		; hue: 16 steps of 4 lines, rows 9-16
 	cmp #[32+GH_ROW*8]/2-1
+	beq gt_h0
+	dex
 	bne gt_w
-	ldx #0
+	dey
+	bne gt_w
+gt_h0	ldx #0
 gt_h	txa
 	asl
 	asl
@@ -120,10 +139,16 @@ gt_h1	sta WSYNC
 	bne gt_h
 	lda #C_TEXTBG
 	sta COLPF2
+	ldx #0			; (counted, as gt_lp's)
+	ldy #0
 gt_z	lda VCOUNT		; the letters' zone, rows 18-21: a color a line,
 	cmp #[32+GROW*8]/2-1	; (row 17 between)
+	beq gt_r0
+	dex
 	bne gt_z
-	ldx GBASE
+	dey
+	bne gt_z
+gt_r0	ldx GBASE
 	ldy #32			; the hue the line number plus GBASE (worked out:
 gt_r	txa			; hue in the high nibble, luminance 8)
 	asl

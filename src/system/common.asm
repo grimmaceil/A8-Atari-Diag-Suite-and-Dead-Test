@@ -131,8 +131,12 @@ tnextv	ldx TIDX
 	stx TIDX
 	rts
 
+	.ifdef NEEDVS		; (main.asm: where something waits on frames)
+	.ifdef BAREVC
 ; vsync: wait for the start of the next frame (VCOUNT back from the bottom;
-; 124 is reached on NTSC (130) and PAL (155)).
+; 124 is reached on NTSC (130) and PAL (155)). BAREVC: the old wait, not
+; counted (no room in the image: build.py gives it and prints which), so
+; with VCOUNT stuck it never ends.
 vsync	lda VCOUNT
 	cmp #124
 	bcc vsync
@@ -140,6 +144,70 @@ vs_2	lda VCOUNT
 	cmp #124
 	bcs vs_2
 	rts
+	.else
+; vsync: wait for the start of the next frame: VCOUNT to the bottom (124
+; is reached on NTSC, 130, and PAL, 155), then back from it. Each side
+; counted, as the dead test's WAITVC (framemac.asm): read at once, then
+; every second line (each value once), 256 tries (510 lines: a PAL frame
+; is 312), then on, with NOCLK set: the frame clock is missing (ANTIC's
+; VCOUNT stuck, or never reaching 124), and the caller decides (tframe).
+; Uses A only (X kept on the stack).
+vsync	txa
+	pha
+	ldx #0			; to the bottom: 256 tries
+vs_1	lda VCOUNT
+	cmp #124
+	bcs vs_b
+	sta WSYNC
+	sta WSYNC
+	dex
+	bne vs_1
+	beq vs_nc
+vs_b	ldx #0			; back from it: 256 tries
+vs_2	lda VCOUNT
+	cmp #124
+	bcc vs_x
+	sta WSYNC
+	sta WSYNC
+	dex
+	bne vs_2
+vs_nc	lda #1			; a side ran out: no frame clock
+	sta NOCLK
+vs_x	pla
+	tax
+	rts
+	.endif
+	.endif
+
+	.ifdef NEEDNC
+	.ifdef CLKFAIL
+NCITEM	= $80			; a test's item 8: no frame clock
+; tframe: vsync for a test that times by frames (tests 2-5, test 6's
+; sampled "hello"): with no frame clock (NOCLK) the test can't go on, and
+; never waits for ever: it fails (tnoclk). Keeps X and Y.
+tframe	jsr vsync
+	lda NOCLK
+	bne tnoclk
+	rts
+; tnoclk: test TEST fails for want of a frame clock: item 8, its fault
+; sound (tresult), its result line NO FRAME CLOCK (tline). Out of the test
+; from any depth (tframe from a test's routine: potscan, hello): S is $FF
+; at a test's top (the boot, each bank's or piece's warm), so the stack
+; starts again there. The keyboard latches a test may have on go off
+; (t_kb's BREAK, hello's keys), as at its own end.
+tnoclk	ldx #$FF
+	txs
+	lda #0
+	sta IRQEN
+	ldx TEST
+	lda #NCITEM
+	ora BADMASK,x
+	sta BADMASK,x
+	jmp tend
+	.else
+tframe	= vsync			; (BAREVC: no room for the fail, nor the count)
+	.endif
+	.endif
 
 	.ifdef NEEDYN
 ; yesno: wait for the answer, as long as it takes. C set: Y or START. C
@@ -423,7 +491,9 @@ te_x	pla
 	.endif
 
 ; tline: on row A, "TEST n PASS" or "TEST n FAIL, ITEMS 1 3" for test TEST
-; (a tape without a menu: SKIPPED for one left with X).
+; (a tape without a menu: SKIPPED for one left with X). CLKFAIL: "TEST n
+; FAIL, NO FRAME CLOCK" for one that failed for want of it (tnoclk: item
+; 8, with NOCLK set), in place of its items.
 tline	pha
 	jsr clrrow
 	pla
@@ -470,6 +540,18 @@ tl_f	pha
 	lda #<s_fail
 	ldy #>s_fail
 	jsr puts
+	.ifdef CLKFAIL
+	pla			; item 8 (bit 7) with the frame clock missing:
+	pha			; the reason, not the numbers
+	bpl tl_it
+	lda NOCLK
+	beq tl_it
+	pla
+	lda #<s_noclk
+	ldy #>s_noclk
+	jmp puts
+tl_it
+	.endif
 	lda #<s_items
 	ldy #>s_items
 	jsr puts
@@ -1221,6 +1303,9 @@ s_test	dta d'TEST ',$FF
 s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
 s_items	dta d', ITEMS',$FF
+	.ifdef CLKFAIL
+s_noclk	dta d', NO FRAME CLOCK',$FF
+	.endif
 s_goon	dta d'T=TONES  ANY OTHER KEY=GO ON',$FF
 	.ifdef NEEDYN
 s_heard	dta d'HEARD IT? Y/START=YES, N/SELECT=NO',$FF

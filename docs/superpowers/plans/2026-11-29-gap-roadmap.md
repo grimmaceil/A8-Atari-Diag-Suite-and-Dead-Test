@@ -145,7 +145,7 @@ the gap table below.
 
 ## The gaps
 
-Every open gap, one row each: 232 rows. "Repo" is diag, fault core, or
+Every open gap, one row each: 234 rows. "Repo" is diag, fault core, or
 both. A "known gap" is one of fs §4's table. Where a row names two plans,
 each does its part. "—" means no dependency beyond the plan's own order.
 
@@ -162,7 +162,7 @@ each does its part. "—" means no dependency beyond the plan's own order.
 | M0-03 | No `wait-vc200-ram` check (stage A's `FRAMES` first-half run-out, `stagea.asm:120-138`) | ledger Task 1 minor | diag | D4 (closed with stage A) | T1-1 |
 | M0-04 | `WAITFR` and `FRAMES` are twins (`romid/chips.asm:15-40`, `stagea.asm:120-138`) | ledger Task 1 minor | diag | D4 (`FRAMES` stops running; its bank leaves in D8) | T1-1 |
 | M0-05 | `_spoken` repeats `_said`'s parsing (`deadtest.py:73-112`) | ledger Task 1 minor | diag | D2 (the record's words capture) | PA-2 |
-| M0-06 | The guide (about line 241) should say the 8K standalone still stops at its first screen with VCOUNT stuck (R7) | ledger Task 1 minor, R7 | diag | D3 | — |
+| M0-06 | The guide (about line 241) should say the 8K standalone still stops at its first screen with VCOUNT stuck (R7) | ledger Task 1 minor, R7 | diag | D3 (closed: Task 8, in the guide's VCOUNT paragraph) | — |
 | M0-07 | The `ANTIC BAD` screen check by 60 s rests on one look (`deadtest.py:451-453`; widen to 80 s); its comment's looks (`:449-450`) | ledger Task 1 minors | diag | D3 | — |
 | M0-08 | R7: the 8K standalone keeps its uncounted waits; the 16K replaces it with counted ones | ledger R7 | diag | D16 | T5-1 |
 | M0-09 | Ruling R1 must be revisited for an ANTIC whose WSYNC returns at once: paced waits then take about 45 lines, and the POKEY timer check could blame POKEY | ledger Task 1, "Note for a later phase" | diag | D4 | FM-N14 |
@@ -202,6 +202,7 @@ each does its part. "—" means no dependency beyond the plan's own order.
 | M0-43 | Test gaps: the game's UNSTABLE (no flaky game ROM in `sim.py`); "gone the second time" (`t_rom.asm:223`, `245`); a failed bank, then a skip | ledger Task 5 minor | diag | D3 | — |
 | M0-44 | Nothing stops the name numbers reaching RN_UNST ($FE); an assert in `mkromid.py` | ledger Task 5 minor | diag | D3 | — |
 | M0-45 | A START tap shorter than one bank look (0.23 s) can be missed; `t1-skip-fire2` and `-startstuck` don't check that the result stays up | ledger Task 5 minor | diag | D3 | — |
+| FX3 | The suite's frame waits counted (`vsync`, test 7's, tape2's, the ROM map's `dmaon`; a test that times by frames fails with no frame clock, `NO FRAME CLOCK` where there is a picture): built in D3 Task 8. Left open: `diag-8k-03-input` and `diag-8k-memtest` have no room (`BAREVC`: the old waits; with VCOUNT stuck the input tape stops at its first frame wait, and the memtest's waits run only with a picture, so a VCOUNT short of 124 holds them); test 7's bands with their counted waits on a good machine, on hardware (Mike's D3 list) | design FX3; MiSTer findings, answer 7 | diag | D3 (built: Task 8); the two 8K images: a plan that makes them room | — |
 | TR-01 | Stuck SELECT or stick down sends every turn to the tune (`turn.asm:90-94`, `rd_s`): no result is ever shown (Important-class) | triage "Important-class"; tree "Held items" | diag | D4 | B-6l |
 | TR-02 | The guide doesn't describe stuck SELECT or stick down (USER-GUIDE :369-370, :73-75) | triage Task 10 | diag | D4 | TR-01 |
 | TR-03 | No PIA with good RAM: `sd_ff` (`show.asm:596`) reads bit 1 set on a floating bus and hands over | triage "3 s hold"; tree "Held items" | diag | D4 | B-8e |

@@ -93,7 +93,7 @@ Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test scr
 - **D3, before v0.16 ships:**
   - **FX1, a dead timer 4 with good RAM:** POKEY BAD with the pass tune; stage A tests timer 4 (R39 reversed, decided).
   - **FX2, a hand-over with bad RAM when the PIA is out:** on a random bus a key, or GTIA out's random START, hands a bad-RAM machine to the suite, even with no RAM at all. One PIA check at `handover`; safe on an XL/XE. Until phase 1, a bad PIA means no key goes on (decided).
-  - **FX3, the suite with VCOUNT stuck:** its frame wait never ends. Confirmed on the XL/XE.
+  - **FX3, the suite with VCOUNT stuck:** its frame wait never ends. Confirmed on the XL/XE. Built (Task 8): every frame wait counted; a test that times by frames fails with its sound, `NO FRAME CLOCK` where there is a picture; `diag-8k-03-input` and `diag-8k-memtest` have no room and keep the old waits (gap row FX3).
   - **FX5, the suite after a dead-test chip fault:** it says ALL PASSED. Wider than first seen (POKEY out, timer 4, the PIA).
   - **FX6, the fault core's docs:** rows that promise what the default core doesn't do, per machine.
   - **FX7, the with-RAM CRC-8 second pass** (decided: now).

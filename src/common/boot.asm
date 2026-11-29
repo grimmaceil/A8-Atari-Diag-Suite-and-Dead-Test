@@ -107,8 +107,8 @@ rm_ok
 	.endif
 	.endif
 
-	ldx #0			; clear BSS (absolute,X: no zero page needed)
-	txa
+	ldx #0			; clear BSS (absolute,X: no zero page needed;
+	txa			; NOCLK too: the suite's frame clock not yet missed)
 clr	sta BSS,x
 	inx
 	bne clr

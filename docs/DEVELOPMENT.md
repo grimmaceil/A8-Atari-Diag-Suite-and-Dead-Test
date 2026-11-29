@@ -1053,7 +1053,9 @@ waits for a release.
   by `lda (src),y`, ~16 VCOUNT steps) may start from VCOUNT 92 up to
   `RLIMN` 114 (NTSC; `RLIMP` 139 PAL), and `dmaon` turns DMA back on, the
   display list pointer written again, in the vertical blank (VCOUNT 124 on,
-  or 0-3). That is 2 reads a frame on NTSC, 3 on PAL; a pass takes ~3.9 s
+  or 0-3; its wait counted since D3's FX3, as the suite's `vsync`: VCOUNT
+  stuck between 4 and 123 held the map there for good, and now it goes
+  on, a pass at a time). That is 2 reads a frame on NTSC, 3 on PAL; a pass takes ~3.9 s
   NTSC, ~3.5 s PAL. Between the windows, with the screen on, `chunk` looks
   at a copy: the first gets its CRC-16 and "all one value", each other is
   compared with it (the bits that differ, `vpass`). A piece of work starts
@@ -1155,6 +1157,61 @@ the branch labels inside routines (`xx_yy`), and those parts include it
 instead of the modules. What the parts do differently, the reporter
 decides at run time: `SYSMODE` (the system tests: a beep code only for the
 ROMs and the RAM) and `REDRAWV` (the screen OPTION brings back).
+
+### The frame waits (D3's FX3)
+
+Some tests time themselves by frames: `vsync` (`src/system/common.asm`)
+waits for VCOUNT to reach the bottom of the frame (124: NTSC's top is 130,
+PAL's 155) and come back. Before D3's FX3 it had no count, so with ANTIC's VCOUNT
+stuck (0 or 200 on the MiSTer's fault core) a key after the dead test's
+`ANTIC BAD` went on to a suite that sat in it for good, blind. Now each
+side is counted as the dead test's `WAITVC` is: read at once, then every
+second line (each value once), 256 tries, then on, with `NOCLK`
+(`vars.asm`, BSS+$EC, among the system tests' bytes; cleared with the BSS
+page at the suite's entry) set to 1. It still uses A only (X kept on the
+stack). What a missing clock means is the caller's:
+
+- `tframe`, the frame wait of tests 2-5 and of test 6's sampled "hello"
+  (its wait for the answer): `vsync`, then with `NOCLK` set `tnoclk`: the
+  stack back to $FF (S is $FF at every test's top: the boot, each bank's
+  or piece's warm), the keyboard latches off, item 8 (`NCITEM`, bit 7) in
+  the test's `BADMASK`, and `tend`. The test fails with its fault sound,
+  never waits for ever, and the final result is a fault. `tline` says
+  `FAIL, NO FRAME CLOCK` for item 8 with `NOCLK` set, in place of the
+  item numbers (test 5's item 8 on a 400/800 is paddle 8 too).
+- `yesno` and the menu keep `vsync` itself: they wait for a press anyway,
+  more slowly.
+- With VCOUNT stuck there is no picture (`display.asm` needs VCOUNT under
+  10 and up to 100), so the doom is what the user gets; the text shows
+  where VCOUNT counts but stops short of 124.
+- Test 7's waits are raster-timed (an exact VCOUNT, then the bands cut
+  with WSYNC), so each keeps its bare poll inside a two-byte count (X and
+  Y, set again after each wait): 64K tries, then on. The match moves by a
+  few cycles and the next WSYNC takes it up. Not run in the simulator
+  (test 7 is Mike's to try): its bands on a good machine are on his D3
+  list.
+- `src/tape2`: the refresh check's frames (`rwait`; the count `RWCNT` is
+  `CLKVC`'s byte, set again after) and the sweep's (`swframe`), counted
+  as `vsync`; the sweep's wait for the blank (`sw_vb`), a two-byte count
+  round the bare poll, so the blank is met to the cycle as before. The ROM
+  map's `dmaon`: counted as `vsync` (VCOUNT stuck from 4 to below 124 held
+  the map there for good).
+- `system/main.asm`: `NEEDVS`, `vsync` only where something waits on
+  frames (`NEEDNC`, tests 2-5 or the "hello"; a question; the menu);
+  `CLKFAIL`, `tframe`'s fail and the text, where there is `NEEDNC` and
+  room.
+- `BAREVC`: `diag-8k-03-input` (2 bytes free) and `diag-8k-memtest` (7)
+  have no room, so build.py gives them `BAREVC`, which keeps the old
+  waits there byte for byte (`tframe` is `vsync`); their disks in the
+  disk set are the same programs. `frame_report` prints them, and the
+  images whose tests say `NO FRAME CLOCK`.
+- The checks: `deadtest.py`'s `vc-stuck0`, `vc-stuck200` and their `-xl`
+  twins (VCOUNT stuck, a key at 25 s, START at 100, 110 and 120 s: tests
+  2, 3 and 4 fail, the doom on POKEY and 15 beeps on the speaker from 100
+  to 125 s, the writes going on, `carttest.writes`, and `NOCLK` 1 at the
+  end, `--peek`), `vc-top110` and `-xl` (`--vcounttop 110`: the picture
+  up, `TEST 2 fail, NO FRAME CLOCK`), and `--static`'s
+  `static_suite_vcount`.
 
 ### The ROM test's self-check
 
@@ -1683,7 +1740,8 @@ no room).
   that have made room: shorter strings, inlining a routine called once,
   tail calls (`jmp` for `jsr`/`rts`), and leaving out of a format what it
   can't use. `diag-8k-memtest` is the fullest: it builds with `FIREONLY`
-  and `NOSHORT`. The boot disk's RAM8 ($0900-$1BFF) and the page-7 loader
+  and `NOSHORT`. It and `diag-8k-03-input` build with `BAREVC` too: no
+  room for the counted frame waits (D3's FX3), so the old ones stay there. The boot disk's RAM8 ($0900-$1BFF) and the page-7 loader
   (250 of its 254 bytes) are close too.
 - **The 130XE window:** a 130XE switches its extra banks in at
   $4000-$7FFF, so the code and BSS that test them must be below $4000.
@@ -2079,6 +2137,13 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   main RAM at $4000); `--pokeyt4until 2`: IRQST bit 2 never down before
   2 s and down after; `--seed 1` and `2` giving `--romflaky` and
   `--floatnoise` other reads, and no `--seed` the reads they gave before.
+  And (`static_suite_vcount`, D3's FX3) every loop in `src/system`,
+  `src/common`, `src/tape2`, `src/cart` and `src/rommap` that reads
+  VCOUNT (a backward branch or JMP, read from the source as MADS
+  assembles it: a label defined in both halves of an `.ifdef` is each
+  half's own) decrements a counter in it (DEX, DEY or DEC); named, not
+  counted: the loops under `.ifdef BAREVC` (the images with no room) and
+  the ROM map's main loop and window (`VCWORK`: not waits).
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
   banks a run from bank 5 (5-114), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.
@@ -2100,7 +2165,9 @@ The simulator's options for it: `--hole LO-HI` (no RAM there), `--nochip
 D800|E000`, `--rompoke`, `--carpoke BANK:ADDR=VAL`, `--vcounttop N`
 (VCOUNT stops there: a bad ANTIC), `--vcountstuck N` (VCOUNT always reads
 N while WSYNC and the frames go on: every wait must give up; the
-`wait-vc*` checks, and `--static` checks the model), `--ramc000` (a 400/800 with RAM at
+`wait-vc*` checks, and `--static` checks the model; the suite's waits
+too, `vc-stuck*`, and with `--vcounttop 110` its picture with no frame
+clock, `vc-top110*`), `--ramc000` (a 400/800 with RAM at
 $C000-$CFFF, holding power-on junk); for the ROM phase `--romstuck
 LO-HI:BIT:LEVEL` (a data line stuck; BIT from 1, 4 = D3), `--romfill
 LO-HI:VAL`, `--romflaky LO-HI:BIT` (a bit inverted half the reads; `LO-HI:BIT:N`: on
@@ -2454,7 +2521,11 @@ Notes from the sessions, for whoever works on this next.
   WSYNCs reads VCOUNT every second line, each value once (read at once
   first: a wait begun on its value's second line would miss it, a frame
   lost), and one that gives up has still taken about the time it would
-  have, which a timer check across it needs.
+  have, which a timer check across it needs. The suite's own frame wait
+  (`vsync`) had no count until D3's FX3: a key after `ANTIC BAD` went on
+  to a suite that sat in it for good. The suite has RAM, so its counts
+  may use it; and a test that can't time its frames fails rather than
+  waits (`tframe`).
 - A test RAM image of all zeros can hide a bug (a 256-byte count wrapped
   to 0): the simulator's extra RAM holds power-on junk.
 - A CRC-8 is 1 in 256: an unlisted chip's region matched a floating

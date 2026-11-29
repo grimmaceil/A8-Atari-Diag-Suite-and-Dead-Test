@@ -113,10 +113,16 @@ gm_cl	lda gmcols,x
 	sta GPX
 	jsr waitrel
 	jsr joyc		; (a stick held now doesn't answer)
-gm_lp	lda VCOUNT		; GTIA 9, 10, 11: PRIOR and COLBK on the blank
+gm_lp	ldx #0			; (raster-timed: the bare poll in a two-byte count,
+	ldy #0			; as t_gtia.asm's gt_lp; X and Y are set after)
+gm_vl	lda VCOUNT		; GTIA 9, 10, 11: PRIOR and COLBK on the blank
 	cmp #GLINE/2-1		; line before each band, then off on the one
-	bne gm_lp		; after (VCOUNT counts line pairs: from the pair
-	sta WSYNC		; before, one WSYNC more)
+	beq gm_vx		; after (VCOUNT counts line pairs: from the pair
+	dex			; before, one WSYNC more)
+	bne gm_vl
+	dey
+	bne gm_vl
+gm_vx	sta WSYNC
 	ldx #0
 gm_pr	lda gmprior,x
 	ldy gmbk,x
@@ -130,10 +136,16 @@ gm_pw	sta WSYNC
 	inx
 	cpx #4
 	bne gm_pr
+	ldx #0			; (counted, as gm_lp's: X and Y are free after)
+	ldy #0
 gm_w	lda VCOUNT		; past the question: the scroll registers for the
 	cmp #GLAST/2		; next frame, along the wave
-	bcc gm_w
-	inc GPX
+	bcs gm_wx
+	dex
+	bne gm_w
+	dey
+	bne gm_w
+gm_wx	inc GPX
 	lda GPX
 	jsr gwave
 	sta HSCROL		; sideways, 0-8 color clocks

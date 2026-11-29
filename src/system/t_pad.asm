@@ -4,7 +4,10 @@
 ;   which proves the scan works. One that doesn't fails item = paddle.
 ;   live: value bar, min/max seen (a full turn reaches about 1 and 228),
 ;   jitter (spread over 16 frames: big with the knob still = dirty pot),
-;   the paddle trigger. START or a keyboard key ends it. (No fast scan,
+;   the paddle trigger. START or a keyboard key ends it.
+;   No frame clock: a scan is a frame, so it fails at once, item 8
+;   (common.asm's tframe; on a 400/800 paddle 8's item too: its result
+;   line says which, NO FRAME CLOCK). (No fast scan,
 ;   SKCTL bit 2: it can't read paddles. The counts come out 114 times too
 ;   high and it turns off the transistors that empty the capacitors:
 ;   Altirra Hardware Reference Manual, 5.9.)
@@ -26,7 +29,7 @@ t_pad	lda #5
 	PRINT 5, 0, s_pd1
 	PRINT 6, 0, s_pd2
 pd_s0	jsr waitrel
-pd_w	jsr vsync		; a key (START, fire): check, SELECT: skip it
+pd_w	jsr tframe		; a key (START, fire): check, SELECT: skip it
 	jsr inputs
 	lsr
 	bcs pd_chk
@@ -119,8 +122,9 @@ npots	lda NPORT
 	cpx MTMP
 	rts
 
-; potscan: wait a frame, read all eight, start the next scan.
-potscan	jsr vsync
+; potscan: wait a frame, read all eight, start the next scan. (No frame
+; clock: the test fails, from here: tframe.)
+potscan	jsr tframe
 	ldx #0
 ps_rd	lda POT0,x
 	sta PCUR,x

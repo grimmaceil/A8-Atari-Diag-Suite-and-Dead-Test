@@ -102,7 +102,8 @@ hl_off	sta AUDC1,x
 	lda SCRON		; the screen back ($22 if the text is on)
 	sta DMACTL
 	ldx #180		; the answer: about 3 s, then all of it again
-hl_key	jsr vsync
+hl_key	jsr tframe		; (timed by frames: with no frame clock, test 6
+				; fails here, item 8: common.asm's tframe)
 	jsr hl_ans
 	bne hl_got
 	dex

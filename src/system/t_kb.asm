@@ -3,7 +3,8 @@
 ; POKEY voice 1; SHIFT
 ; and CONTROL show with it, BREAK through its own interrupt latch. Any
 ; console key (START, SELECT, OPTION) ends the test; a key not pressed by then fails item 2. HELP and F1-F4
-; (XL) show but aren't required.
+; (XL) show but aren't required. It times by frames (the blink): with no
+; frame clock it fails at once, item 8 (common.asm's tframe).
 
 KBSEEN	= TSCR+$00		; 8: KBCODEs seen, one bit each
 KBX	= TSCR+$08		; bit 0 SHIFT, 1 CONTROL, 2 BREAK seen
@@ -87,7 +88,7 @@ kb_go	lda #$80		; BREAK: latched by POKEY's IRQ status (masked)
 	jsr waitrel
 	jsr joyc		; (a stick held now doesn't count)
 
-kb_lp	jsr vsync
+kb_lp	jsr tframe		; (no frame clock: a fail, out of here)
 	jsr showleft
 	jsr kbblink
 	lda SKSTAT		; a new key down?

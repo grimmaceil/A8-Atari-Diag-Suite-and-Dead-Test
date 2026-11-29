@@ -120,6 +120,29 @@ NEEDYN	= 1
 	.elseif .def WANT_POK
 NEEDYN	= 1
 	.endif
+	.ifdef WANT_KB		; common.asm's tframe: the tests that time by
+NEEDNC	= 1			; frames (2-5, and 6's sampled "hello"): with no
+	.elseif .def WANT_CON	; frame clock they fail (vsync's NOCLK)
+NEEDNC	= 1
+	.elseif .def WANT_JOY
+NEEDNC	= 1
+	.elseif .def WANT_PAD
+NEEDNC	= 1
+	.elseif .def SAMPLED
+NEEDNC	= 1
+	.endif
+	.ifdef NEEDNC		; common.asm's vsync: where something waits on
+NEEDVS	= 1			; frames (those tests, a question, the menu)
+	.elseif .def NEEDYN
+NEEDVS	= 1
+	.elseif .def MENUCODE
+NEEDVS	= 1
+	.endif
+	.ifdef NEEDNC		; and where the image has room for the counts (not
+	.ifndef BAREVC		; BAREVC, build.py's: diag-8k-03-input), the
+CLKFAIL	= 1			; fail and its NO FRAME CLOCK (tnoclk, tline)
+	.endif
+	.endif
 	.ifdef WANT_ROM		; the ROM test checks this program's own copy too
 	.ifndef ROM		; (t_rom.asm's selfchk): a tape or disk piece on its
 	.ifndef CHAIN		; own ends in CRCFIX (mkcas.py), from CRCAT = LOAD;

@@ -123,6 +123,22 @@ name, and every screen shows it at the right of the title bar.
       `go-nopia-noise-*`, `go-overvolt-*`, `c-pia-*-key` (both machines),
       `keys-pia-bad`, `ho-pia-names`, `go-pia-late-800`, `-xl`,
       `go-nopia-pass-*`, `go-pia-ok`.
+    - **The suite's frame waits counted** (FX3; Mike: with `ANTIC BAD` a
+      key still goes on): with VCOUNT stuck the suite's frame wait never
+      ended, so a key after `ANTIC BAD` went on to a blank screen that sat
+      there. Now every wait on VCOUNT in the suite is counted (256 tries
+      of two lines a side, then on): `vsync`, test 7's (its bare poll in
+      a two-byte count, to the cycle as before), the long memory test's
+      refresh check and sweep, and the ROM map's turn back to the screen.
+      A test that times by frames (2 to 5, and the "hello"'s wait in 6)
+      with no frame clock fails at once with its sound (item 8), and the
+      final result is a fault; keys are still answered. Its result line
+      says `NO FRAME CLOCK` where there is a picture (VCOUNT counting but
+      short of the frame's end); with VCOUNT stuck there is none, so the
+      sound is what you get. `diag-8k-03-input` and `diag-8k-memtest`
+      have no room and keep the old waits (build.py prints it).
+      `vc-stuck0`, `vc-stuck200`, `-xl`, `vc-top110`, `-xl`, and a
+      `--static` rule: no loop reads VCOUNT without a counter.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

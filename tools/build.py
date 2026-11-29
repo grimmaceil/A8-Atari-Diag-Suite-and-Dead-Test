@@ -65,11 +65,15 @@ N16 = {'NEEDPG': '$40'}
 # prints their bytes free). Not the cartridge: its table CRC32 is the
 # quicker way twice.
 C8 = {'C8RIDE': 1}
+# BAREVC: an image with no room for the counted frame waits (D3's FX3:
+# system/common.asm's vsync and a test's fail with no frame clock, tape2's
+# sweep) keeps the old ones, which never end with VCOUNT stuck; frame_report
+# prints which.
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),  # (FOUND: main RAM)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
           dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8)),  # XL/XE replacements' names)
-         ('system', 'diag-8k-03-input', ['main.asm'],
-          dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1)),
+         ('system', 'diag-8k-03-input', ['main.asm'],     # (8K: no room for the
+          dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1, BAREVC=1)),   # counted frame waits)
          ('system', 'diag-8k-04-ports', ['main.asm'],
           dict(S8, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
          ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, TAPENO=5, WANT_POK=1)),
@@ -83,7 +87,8 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),
          ('system', 'diag-controls', ['main.asm'],
           dict(N16, SETNO=3, WANT_KB=1, WANT_JOY=1, WANT_PAD=1, BIGSTAGE=1)),
          ('tape2', 'diag-8k-memtest', ['main.asm'], {'OWNTEST': 1, 'NOXL': 1, 'NORAMK': 1, 'NOFONT': 1,
-                                                  'FIREONLY': 1, 'NOSHORT': 1}),   # (8K: no room)
+                                                  'FIREONLY': 1, 'NOSHORT': 1,
+                                                  'BAREVC': 1}),   # (8K: no room)
          ('bounce', 'diag-16k-memtest', [], dict(N16, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
 # CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines.
@@ -1224,6 +1229,31 @@ def clock_report():
           + (f'; by the OS\'s VBI: {", ".join(other)}' if other else ''))
 
 
+# The images with a test that times by frames (2-5, and 6's sampled
+# "hello"): build/'s name, and what frame_report calls it
+FRAMEIMGS = {'diag-8k-03-input': 'diag-8k-03-input', 'diag-8k-04-ports': 'diag-8k-04-ports',
+             'diag-16k-02-system': 'diag-16k-02-system', 'diag-16k-03-hello': 'diag-16k-03-hello',
+             'diag-controls': 'diag-controls', 'diag-32k-xl-xe.sys': 'diag-32k-xl-xe',
+             'dset-sound16': "the disk set's sound disk (16K)",
+             'disk-input': "the boot disk's INPUT", 'disk-ports': 'PORTS', 'disk-sound': 'SOUND',
+             'cart8m-sysa': "the cartridge's bank 1", 'cart8m-sysb': 'bank 2'}
+
+
+def frame_report():
+    """D3's FX3, printed: the images given BAREVC (TAPES: no room) keep
+    the old frame waits (and the disk set's disks of them: the same
+    programs); every other counts them. And of FRAMEIMGS, those where a
+    test fails with no frame clock and says NO FRAME CLOCK on its result
+    line (tnoclk in its labels), and any that don't."""
+    bare = [n for _, n, _, d in TAPES if d.get('BAREVC')]
+    have = {n: 'TNOCLK' in labels(BUILD / f'{n}.lab') for n in FRAMEIMGS}
+    print("the frame waits counted (FX3): every image but " + ' and '.join(bare)
+          + " (and their disks in the disk set): no room, the old waits; a test with no frame "
+          'clock fails, NO FRAME CLOCK on its result line: '
+          + ', '.join(w for n, w in FRAMEIMGS.items() if have[n])
+          + ''.join(f'; not {w}' for n, w in FRAMEIMGS.items() if not have[n]))
+
+
 def wrap(out, label, img=False):
     """The boot image as a tape; img: just the image (.bin, .lab), for
     mkcar.py and the boot disk."""
@@ -1283,6 +1313,7 @@ def main():
     bdisk = build_bascrc(lst)
     clock_report()
     twice_report()
+    frame_report()
     if a.fast:                      # FAST builds skip test patterns: not for use,
         return                      # so they stay in build/
     rel = []                        # the release files, named with the version

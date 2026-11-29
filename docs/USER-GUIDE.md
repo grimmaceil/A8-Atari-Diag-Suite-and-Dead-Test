@@ -314,9 +314,21 @@ It tests, in about three seconds:
   top (130 on NTSC, 155 on PAL), GTIA's PAL/NTSC flag, and the tries ANTIC
   took (up to three, so a glitch right after a quick power off and on
   isn't taken for a bad chip). On the 8 Mbit cartridge, an ANTIC whose
-  line counter (VCOUNT) is stuck doesn't stop the dead test: the screen
-  is scrambled (rows out of place), the test goes on, and ANTIC's line
-  says `BAD`.
+  line counter (VCOUNT) is stuck doesn't stop the dead test: the picture
+  is scrambled (junk in mixed modes: on the MiSTer it flashes and rolls),
+  the test goes on, and ANTIC's line says `BAD`. A key still goes on with
+  the RAM good, but the tests after it run blind, with no picture (their
+  own display check needs VCOUNT to sweep the frame): each test that times
+  by frames (2 to 5, and the sampled "hello" in 6) fails with its sound,
+  the doom, and the final result is a fault. Keys are still answered:
+  START goes on from each. `NO FRAME CLOCK` on a test's result line shows
+  only where there is a picture (a VCOUNT that counts but stops short of
+  the frame's end). `diag-8k-03-input` (on tape and on its disk in the
+  disk set) has no room for this: with VCOUNT stuck it stops at its first
+  wait for a frame, as in version 0.15. (`diag-8k-memtest` keeps its old
+  waits too, for the same reason; they run only with a picture.) The 8K
+  standalone dead test still stops at its first screen: it has no room for
+  its own counts (see the standalone dead test, below).
 - **The keys and sticks**, live, on the `INPUT` row while a fault waits:
   the last key (its code), the console keys, the sticks.
 
@@ -498,7 +510,8 @@ and a timer, the PIA's registers, which hold the RAM results and get them
 back after). With ANTIC bad, GTIA shows `--`: not checked. The PIA's line
 can also say `BAD: REGISTER SELECT` (see
 [The PIA's register selects](#the-pias-register-selects)). An ANTIC
-whose line counter is stuck scrambles the screen, but the turns go on.
+whose line counter is stuck scrambles the screen (junk in mixed modes:
+on the MiSTer it flashes and rolls), but the turns go on.
 
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E
@@ -884,12 +897,19 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
 | 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
-| 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed |
-| 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard |
-| 4 Joysticks | the port, 1-4: a line was already active at the start (stuck) |
-| 5 Paddles | the paddle, 1-8: it didn't read as unplugged in the open-input check |
-| 6 POKEY | 1 timer interrupt; 2 random numbers; 3-6 voice 1-4 (scale and hiss); 7 the sampled "hello" (cartridge; with 16K the boot disk and the disk set's sound disk; `diag-16k-03-hello`) |
+| 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed; 8 no frame clock (below) |
+| 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard; 8 no frame clock |
+| 4 Joysticks | the port, 1-4: a line was already active at the start (stuck); 8 no frame clock |
+| 5 Paddles | the paddle, 1-8: it didn't read as unplugged in the open-input check; 8 also no frame clock (the result line says which) |
+| 6 POKEY | 1 timer interrupt; 2 random numbers; 3-6 voice 1-4 (scale and hiss); 7 the sampled "hello" (cartridge; with 16K the boot disk and the disk set's sound disk; `diag-16k-03-hello`); 8 no frame clock (the "hello"'s wait for the answer) |
 | 7 GTIA/ANTIC | 1 the ramps or the sprites look wrong; 2 the display modes look wrong |
+
+**Item 8, no frame clock** (tests 2 to 6): the test times itself by
+frames, counted by ANTIC's line counter (VCOUNT), and a frame never came
+round (ANTIC's fault, or what feeds it). The test fails at once with its
+sound rather than wait for ever, and its result line says `TEST n FAIL,
+NO FRAME CLOCK` where there is a picture. Not in `diag-8k-03-input`,
+which has no room: there such a test waits for ever, as in version 0.15.
 
 ## The tests, screen by screen
 

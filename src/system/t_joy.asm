@@ -1,6 +1,8 @@
 ; Test 4: joysticks and triggers, live: a direction or fire shows inverse
 ; while it is active. One already active at the start is stuck: item = port.
-; START ends it, or a keyboard key (in case START is dead).
+; START ends it, or a keyboard key (in case START is dead). Shown a frame at
+; a time: with no frame clock it fails at once, item 8 (common.asm's
+; tframe).
 JX	= TSCR+$00		; jshow: label being printed
 JBITS	= TSCR+$01		; jshow: the port's active bits
 
@@ -22,7 +24,7 @@ jy_sn	inx
 	cpx NPORT
 	bne jy_st
 	jsr waitrel
-jy_lp	jsr vsync
+jy_lp	jsr tframe		; (no frame clock: a fail, out of here)
 	ldx #0
 jy_port	stx CNT
 	jsr jread

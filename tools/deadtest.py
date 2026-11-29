@@ -41,7 +41,13 @@ rest of the cartridge.
                                       the gate; no other JMP $BFE0; and
                                       the show bank's writes below $A000,
                                       each named (to stage A's results
-                                      only FX1's and R50's)
+                                      only FX1's and R50's); and in the
+                                      suite's sources (src/system,
+                                      common, tape2, cart, rommap) every
+                                      loop that reads VCOUNT counts its
+                                      tries (FX3), those with no room
+                                      (BAREVC) and two that aren't waits
+                                      named
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
                                       and its .car is type 75, the .bin
                                       after a header; the suite's font in
@@ -76,6 +82,7 @@ import carttest   # noqa: E402
 import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
+from carttest import writes   # noqa: E402 (the shared helper)
 
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
@@ -593,6 +600,27 @@ def _handed(t0, t1, screens, events, out):
     return [f'the hand-over {"at " + m.group(1) + " s" if m else "never"}, not {t0}-{t1} s']
 
 
+def noclk(t1):
+    """('fn', ...): the suite's NOCLK (src/common/vars.asm: vsync gave up
+    waiting for a frame) is 1 at the run's end. Read as rom-8k-crc8 reads
+    zero page: the check gives --bss 0x0800 --peek EC-EC (the cartridge's
+    BSS page and NOCLK's place in it), which the build's labels must name
+    (bank 1's, cart8m-sysa.lab: NOCLK at $08EC)."""
+    return ('fn', t1, _noclk)
+
+
+def _noclk(screens, events, out):
+    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
+           open(BUILD / 'cart8m-sysa.lab', encoding='latin-1')) if len(p) == 3}
+    if lab.get('NOCLK') != 0x08EC:
+        return [f"NOCLK at ${lab.get('NOCLK', 0):04X} in cart8m-sysa.lab, not $08EC "
+                '(BSS $0800 + $EC): the peek reads another byte']
+    m = re.search(r'^BSS \$0800 \+EC: ([0-9A-F]{2})', out, re.M)
+    if not m:
+        return ['no peek of BSS $0800 +EC in the output (--bss 0x0800 --peek EC-EC)']
+    return [] if m[1] == '01' else [f'NOCLK ${m[1]} at the end, not $01']
+
+
 def rombad(bit, t1):
     """('fn', ...): stage A's R_ROMBAD on sim.py's dead: line (as it was at
     the hand-over, or at the end with none) has bit set: bit 0 an OS chip
@@ -1003,6 +1031,48 @@ CHECKS = {
     'wait-vc0-ram': ('diag-cart-8mbit.car', ['--vcountstuck', '0'],
                      [(25, 'ANTIC BAD GTIA --  POKEY OK  PIA OK'), (25, 'TRIES 3'),
                       (10, 'DEAD TEST -- FAULT'), spoken(['antic', 'bad'], 25)]),
+    # the suite's frame waits counted (D3's FX3; Mike's A 4: with ANTIC BAD
+    # a key still goes on). VCOUNT stuck at 0 or 200 with the RAM good: the
+    # dead test calls ANTIC bad and a key at 25 s goes on; the suite's
+    # display check fails (VCOUNT never under 10 and up to 100:
+    # display.asm), so it runs blind, no picture. Its RAM test and test 1
+    # pass (no frame waits there); test 1's pass waits for a key. START at
+    # 100 s: test 2, whose first frame (system/common.asm's tframe) gives
+    # up (vsync: 256 tries of two lines a side), so it fails at once: the
+    # doom on POKEY (AUDF1 F_D1, 121) and the speaker, red, waiting; START
+    # at 110 s test 3 the same, at 120 s test 4. So from 100 to 125 s the
+    # speaker's beeps are those tests' doom (three beeps of 981 Hz each, at
+    # 101.3 and 106.3 s, 111.4 and 116.4 s, 121.3 s: measured, the same on
+    # both machines and at 0 and 200), the writes go on (about 2,700 every
+    # 5 s: not stopped in a wait), and the flag NOCLK is 1 at the end.
+    # (The final result needs more presses: tests 5 and 6 wait too.)
+    # v0.16 sat in vsync from START at 100 s on, its last write at 95.8 s
+    # ($B67D stuck at 0, $B681 at 200: no write, no beep after 100 s). On
+    # the XL/XE too
+    **{f'vc-stuck{v}{t}': ('diag-cart-8mbit.car',
+                           m + ['--vcountstuck', v, '--kb', '3F:25:0.2',
+                                '--con', 'START:100,START:110,START:120',
+                                '--bss', '0x0800', '--peek', 'EC-EC'],
+                           [handed(25, 25.5), ('ev', 100, 125, 0xD200, 121, 'min', 1),
+                            beeps(100, 125, {981: 15}), writes(110, 125, 1000), noclk(125)])
+       for v in ('0', '200') for t, m in (('', []), ('-xl', XL3))},
+    # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
+    # the dead test calls ANTIC bad (stage A's R_ROMBAD bit 1: on the XL/XE
+    # its screen isn't caught whole by a look), a key at 25 s goes on, and
+    # the suite has its picture (VCOUNT under 10 and up to 100: DISPOK), but
+    # vsync's 124 never comes. Its RAM test and test 1 pass as on a good
+    # machine (TEST 1 PASS by 86.9 s on the 400/800, 94.4 s on the XL/XE,
+    # measured on v0.16); START at 98 s, the menu; START at 103 s, test 2
+    # (highlighted after test 1), which fails at its first frame: its
+    # result line says so (P12). v0.16 sat in the menu's vsync from 96 s
+    # on: the menu stayed, START at 103 s did nothing. On the XL/XE too
+    **{f'vc-top110{t}': ('diag-cart-8mbit.car',
+                         m + ['--vcounttop', '110', '--kb', '3F:25:0.2',
+                              '--con', 'START:98,START:103'],
+                         [rombad(1, 30), handed(25, 25.5),
+                          (60, found), (98, 'TEST 1 PASS'), (98, 103, '#menu#'),
+                          (103, 108, 'TEST 2 fail, NO FRAME CLOCK')])
+       for t, m, found in (('', [], FOUND48), ('-xl', XL3, 'FOUND: XL/XE  RAM 64K'))},
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
@@ -2204,7 +2274,8 @@ def static():
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
             + static_pokey() + static_bus() + static_serial() + static_speaker(table)
             + static_stagea_timer()
-            + static_conbank(table) + static_handover(table) + static_show_stores(table))
+            + static_conbank(table) + static_handover(table) + static_show_stores(table)
+            + static_suite_vcount())
 
 
 LSTLINE = re.compile(r'^\s*\d+ ([0-9A-F]{4}) ((?:[0-9A-F]{2} )*[0-9A-F]{2})(?: \+)?\s+(.*)$')
@@ -2459,6 +2530,83 @@ def static_vstuck():
                 hw[WSYNC] = 0
     print(f'sim.py --vcountstuck: VCOUNT reads N on every line, WSYNC goes on: '
           f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+SRC = BUILD.parent / 'src'
+VCDIRS = ('system', 'common', 'tape2', 'cart', 'rommap')   # the suite's and the ROM map's
+BRANCHOPS = {'BCC', 'BCS', 'BEQ', 'BNE', 'BMI', 'BPL', 'BVC', 'BVS', 'JMP'}
+# loops that read VCOUNT and are not waits (file, the loop's label): named
+VCWORK = {('rommap/main.asm', 'main'): "the ROM map's main loop: SELECT and the work "
+                                       'between reads go on whatever VCOUNT says',
+          ('rommap/main.asm', 'w_rd'): 'the window: it ends after the 8 reads (readcp '
+                                       'counts kread)'}
+ASMLINE = re.compile(r'^(?P<label>[A-Za-z_@?][\w@?]*)?\s*(?P<op>\.?\w+)?\s*(?P<arg>[^;]*)')
+
+
+def static_suite_vcount():
+    """Every wait is counted (D3's FX3): no backward branch or JMP in
+    src/system, src/common, src/tape2, src/cart or src/rommap closes a loop
+    that reads VCOUNT unless the loop (its label's line to the branch)
+    also decrements a counter (DEX, DEY or DEC). Each file's lines as
+    MADS assembles them: a branch goes to the nearest definition of its
+    label above it, so a label defined in both halves of an .ifdef is
+    each half's own. Not counted, and named: the loops under .ifdef
+    BAREVC (an image with no room for the counts keeps the old waits:
+    build.py gives BAREVC and prints which images) and VCWORK's loops,
+    which aren't waits."""
+    loops, bad, bare, work = 0, [], {}, {}
+    for d in VCDIRS:
+        for f in sorted((SRC / d).glob('*.asm')):
+            name = f'{d}/{f.name}'
+            rows, stack, defs = [], [], {}
+            for i, raw in enumerate(f.read_text(encoding='latin-1').splitlines()):
+                m = ASMLINE.match(raw)
+                lab, op = m['label'], (m['op'] or '').upper()
+                arg = m['arg'].strip()
+                if op in ('.IFDEF', '.IFNDEF'):
+                    stack.append([arg.split()[0] == 'BAREVC', op == '.IFDEF'])
+                elif op in ('.IF', '.MACRO'):
+                    stack.append([False, True])
+                elif op == '.ELSEIF':
+                    stack[-1][0] = False
+                elif op == '.ELSE':
+                    stack[-1][1] = not stack[-1][1]
+                elif op in ('.ENDIF', '.ENDM'):
+                    stack.pop()
+                fenced = any(b and pos for b, pos in stack)
+                if lab and op != '=' and not arg.startswith('='):
+                    defs.setdefault(lab.lower(), []).append(i)
+                rows.append((op, arg, fenced))
+            for i, (op, arg, fenced) in enumerate(rows):
+                if op not in BRANCHOPS or not arg:
+                    continue
+                at = [j for j in defs.get(arg.split()[0].lower(), []) if j <= i]
+                if not at:
+                    continue            # (forward, or not a label of this file)
+                body = rows[at[-1]:i + 1]
+                if not any(re.search(r'\bVCOUNT\b', a) for o, a, _ in body
+                           if o and not o.startswith('.')):
+                    continue
+                loops += 1
+                loop = (name, arg.split()[0])
+                if any(o in ('DEX', 'DEY', 'DEC') for o, _, _ in body):
+                    continue
+                if fenced:
+                    bare.setdefault(loop, []).append(i + 1)
+                elif loop in VCWORK:
+                    work.setdefault(loop, []).append(i + 1)
+                else:
+                    bad.append(f'{name} {loop[1]} (line {i + 1}): reads VCOUNT, no counter in the loop')
+    lines = lambda at: f'line{"s" if len(at) > 1 else ""} {", ".join(map(str, at))}'
+    print(f"the suite's VCOUNT loops ({', '.join('src/' + d for d in VCDIRS)}): {loops}, "
+          f'each with a counter: {"PASS" if not bad else "FAIL"}')
+    for (name, lab), at in bare.items():
+        print(f'  not counted, BAREVC (no room in an image): {name} {lab} ({lines(at)})')
+    for (name, lab), at in work.items():
+        print(f'  not a wait: {name} {lab} ({lines(at)}): {VCWORK[name, lab]}')
     for m in bad:
         print(' ', m)
     return len(bad)
