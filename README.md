@@ -205,6 +205,17 @@ to reach the author (email isn't checked). A report from real hardware is
 as useful as code: say which machine, OS and RAM, which file, and what the
 screen and the beeps said.
 
+## Disclaimer
+
+- **No warranty.** It is provided as is, with no warranty of any kind,
+  as the [MIT license](LICENSE) says.
+- **Use at your own risk.** The authors are not responsible for any
+  damage or loss: to a machine, its chips, a cartridge, disks, data or
+  anything else. A sick machine can get worse while it runs, and opening
+  one up or checking inside it is at your own risk too.
+- **Trademarks.** Atari is a trademark of its owners. This project is not
+  affiliated with or endorsed by them.
+
 ## Credits
 
 - **Michael Grimm:** the author. He directs the work, reviews it and tests
