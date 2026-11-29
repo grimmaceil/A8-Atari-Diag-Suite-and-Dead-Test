@@ -88,7 +88,8 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 ; all timed on POKEY, can't run: the speaker loop (spk_loop) instead.
 ; (The serial console's lines are the console bank's, conbank.asm: every
 ; way to this phase 0 goes through it, SHOW0, and a fault's phrase does,
-; spk_c.)
+; spk_c; the hand-over's gate comes back here straight, ho_pia: its round's
+; lines go with its phrase.)
 show
 	.ifndef STANDALONE
 	P_POKEY0 spk_loop
@@ -112,6 +113,18 @@ sh_tune				; (deadtest.py --static: the probes end here)
 	sta DMACTL
 	ldy #$40		; the tune from the start
 	jmp skind
+
+	.ifndef STANDALONE
+; ho_pia: the hand-over's gate (main.asm's handover, P_PIAX: FX2) found the
+; PIA bad at a press or at a pass's end. Nothing goes on (ruling R42, until
+; phase 1): back to show, the probes and then the round from its start
+; (call P11), START's release to be seen again (Y bit 7 clear). Not the
+; ROM phase: with RAM its lines can't be spoken (spk_n sends a node to the
+; speech bank only with DDRA, DDRB and S all nonzero), and its display
+; banks show stage A's rows (OSROW) with DDRA 0. Row 22 says why
+; (frame.asm: DT_KEYS_PIA, with stage A's PIA BAD).
+ho_pia	jmp show
+	.endif
 
 ; tick: after each frame.
 tick	ISFAULT tk_f

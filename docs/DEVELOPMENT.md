@@ -270,7 +270,8 @@ one zero-page byte and two stack bytes, reads none).
 $E000 chip out, a key after the dead test gave a black screen and a halt;
 "don't use the roms use your own routines"). Up to 0.16's first build it
 was `jmp ($FFFC)`, the OS's cold start, which on a rev B 400/800 needs the
-$E000 chip (its vectors, handlers and font). Now `handover` turns the
+$E000 chip (its vectors, handlers and font). Now `handover` first checks
+the PIA (the gate: see the dead test's keys), then (`ho_go`) turns the
 screen off, clears $033D-$033F (the XL/XE OS's warm-start magic, for a
 RESET later), clears GTIA (player 0 drew the bit boxes; the OS's start
 used to) and jumps to its own bank's tail at $BFE0, which switches to bank
@@ -434,11 +435,13 @@ hand-over 0.26 s later on a 400/800 (17.45 s), 0.50 s on an XL/XE
 the page's order at `rend` (`WORKSPAN`: none runs into the next; the gap
 at B+$42B is Task 17's `R_PCOL`).
 
-**The PIA's check** (stage A's `chips.asm`, and the ROM phase's PIA turn,
-`romid/chips.asm`, in the same order): the two RAM results saved (in B,
-or in X and Y), then DDRA $55, and PACTL AND #$2C must read $28 (bits 2,
-3 and 5 as stage B's `SB_CTL`, $38, leaves them; nothing after stage B
-changes bit 3 or 5, only bits 0, 1, 2 and 4, which are masked out with
+**The PIA's check** (stage A's `chips.asm`, and, in the same order,
+`probe.asm`'s macro `P_PIAX ok, sel, bad` that the ROM phase's PIA turn,
+`romid/chips.asm`, and the hand-over's gate, `main.asm`, run): the two
+RAM results saved (in B, or in X and Y), then DDRA $55, and PACTL AND
+#$2C must read $28 (bits 2, 3 and 5 as stage B's `SB_CTL`, $38, leaves
+them; nothing after stage B changes bit 3 or 5, only bits 0, 1, 2 and
+4, which are masked out with
 the IRQ flags, 6 and 7); DDRB $AA, and DDRA must read $55, DDRB $AA; then
 swapped: DDRB $55 (PBCTL the same test), DDRA $AA, read back. A0 goes
 to the PIA's RS1 (pin 35) and A1 to its RS0 (pin 36): on the Atari
@@ -462,6 +465,18 @@ fault's screen stays dark, the tune's first note held: the sticks' read
 A contact that lets go after the start is caught by the ROM phase's
 next PIA turn. Phase 1 checks the select lines before stage B (see
 [the roadmap](ROADMAP.md)).
+`P_PIAX` (0.16, D3's FX2) is the PIA turn's check made a macro, its
+bytes in the turn's bank unchanged (the bank's md5 as before): A, X and
+Y only, no RAM; DDRA and DDRB kept in X and Y and put back on each of
+its three ways out, each a jump (`ok`; `sel`, A0's or A1's signature;
+`bad`, any other wrong read), with the turn's line numbers loaded in Y
+first when given (`yok`, `ysel`, `ybad`). It writes no control register,
+only DDRA and DDRB (PACTL and PBCTL bit 2 at 0, as stage B and every
+stick read leave them); on an XL/XE port B is the MMU, but a pin is the
+latch's bit where DDRB's is 1 and pulled up elsewhere, and the latch is
+$FF, so no DDRB value moves a pin (the OS ROM, BASIC and the self-test
+stay as they were; `go-pia-ok-xl`). A random bus meets its rule about 1
+time in 2^38: four exact reads ($AA, $55, $AA, $55) and two 3-bit ones.
 
 **The show bank** picks each row's line by pointing ANTIC at its fragment
 (`DLISTL`/`DLISTH`) while the row before is drawn: the lines are
@@ -519,6 +534,40 @@ of them was seen up since the fault began (Y bit 7). SELECT/down and
 OPTION/up keep their jobs (the tune again; the screen off while held) and
 never go on. The keys row (`frame.asm`) shows `DT_KEYS` (`ANY KEY=GO ON`)
 with `RAMOK`, else `DT_KEYS_NORAM`. The standalone has no hand-over.
+
+**The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
+phase 1's `P_PIA` replaces it). The RAM test's results live in the PIA,
+so with the PIA bad `RAMOK`, `ISFAULT` and the round's code read
+whatever it gives: with it out on a random bus (a real 800's; the fault
+core's 400/800 and 130XE settings) "RAM passed" and, with GTIA out too,
+START read by chance, and Mike's MiSTer run (`overvolt.flt`: the PIA and
+GTIA out, RAM bit 3 stuck, $E000 flaky) went on to the suite with bad
+RAM. So `handover` opens with `P_PIAX ho_go, ho_pia, ho_pia`: with the
+PIA good, on to `ho_go` (the screen off, the warm-start bytes, GTIA,
+`JMP $BFE0`) with DDRA and DDRB as they were; with it bad (a select
+fault or any other) `ho_pia`, in the show bank `JMP show` (`show.asm`:
+the probes, then the round from its start, Y bit 7 clear so START's
+release is seen again; call P11). Not the ROM phase: with RAM its lines
+can't be spoken (`spk_n` sends a node to the speech bank only with
+DDRA, DDRB and S all nonzero) and its display banks show stage A's rows
+(`OSROW`) with DDRA 0. Every way on passes it: a press (`tick`, `spk_k`,
+`spk_sil`, `SPKTONE`, `sd_ff`) and a pass's end (`ph_n`). Every other
+bank assembles `ho_pia` as `LDX #SHOW0, LDY #0, JMP XBANK`, and none
+jumps to its `handover` (`deadtest.py --static`). Row 22 says why: with
+`RAMOK` and stage A's PIA BAD (`$0400+$413` bit 4) it shows
+`DT_KEYS_PIA`, `NO GO ON (PIA) SELECT=TONES OPTION=FLASH` (a check in
+blank row 21 like the others; the show bank's line only: `build.py`'s
+`rid_texts` and `mkdtext.py --std` leave it out, and a turn's display
+bank assembles none of it, `.ifndef RIDTURN`, so the turns' banks and
+the standalone keep their bytes). Until phase 1, with the PIA bad at the
+press nothing goes on, even a select fault with good RAM. The cost:
+`P_PIAX` is 115 bytes; bytes free before the font, the show bank 785 ->
+606, stage A's banks 479 -> 357, the first dead bank 2,673 -> 2,551;
+a good PIA's way through is 103 cycles (about 58 µs) before `ho_go`.
+Checked by `go-nopia-noise-*`, `go-nopia-pass-*` and
+`go-overvolt-*` (12 seeds each, `BUS800` and `XE3`), `go-xl-pia-*`,
+`c-pia-*-key` (both machines), `keys-pia-bad`, `ho-pia-names` and the
+covers `go-pia-ok`, `go-pia-ok-xl`.
 
 **POKEY out: the speaker** (the cartridge; the standalone has no room).
 `show` starts with the probes (`probe.asm`: macros, registers only, a
@@ -1653,7 +1702,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_PIAX`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -2140,9 +2189,14 @@ Three proofs that the suite needs nothing from the OS ROM after it:
 `deadtest.py`'s `go-noE000`, `go-noD800`, `go-xl-romtrap`,
 `memtest-romtrap` and `memtest-noE000` use all three (the last two also
 check the long memory test's clock against the simulated time:
-`clock()`), `--static` checks that the hand-over's code ends in `JMP
-$BFE0` with no OS ROM read, and `--layout` that the font is where the
-screens take it from (bank 0, the dead program banks).
+`clock()`), `--static` checks that the hand-over opens with the PIA's
+gate (`P_PIAX`'s `LDX DDRA`; no stack, zero page or RAM in it; its ways
+out to `ho_go` and `ho_pia`) and its code from `ho_go` ends in `JMP
+$BFE0` with no OS ROM read; from each bank's listing (`build/dead<N>.lst`)
+that every jump into `handover` lands on the gate, that only the show
+bank has any, and that no dead bank has another `JMP $BFE0`; and
+`--layout` that the font is where the screens take it from (bank 0, the
+dead program banks).
 
 **The 400/800's ROM board** (the service manual's Fig 4-10; not with
 `--xl` or `--xe`, which keep their one 16K chip). Every socket gets

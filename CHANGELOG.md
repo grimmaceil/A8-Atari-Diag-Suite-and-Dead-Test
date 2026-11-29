@@ -103,6 +103,19 @@ name, and every screen shows it at the right of the title bar.
       400/800 (17.45 s), 0.50 s on an XL/XE (18.20 s). `a-romflaky-e`,
       `-d`, `a-xl-romflaky-c`, `a-nochip-e-noise-s1..12`,
       `a-unstable-b2page`, `stagea-time`.
+    - **The hand-over checks the PIA first** (FX2; ruling R42, until
+      phase 1): with the PIA out on a random bus (a real 800's, the
+      fault core's 400/800 and 130XE settings) the dead test read "RAM
+      passed" and, with GTIA out too, START by chance, and went on to
+      the suite with bad RAM (Mike's overvoltage run). Now every way on,
+      a press or a pass's end, first runs the ROM phase's PIA check
+      (`P_PIAX`, no RAM; it writes only DDRA and DDRB and puts them
+      back, so an XL/XE's memory switches don't move); with the PIA bad
+      nothing goes on, even a select fault with good RAM, and the round
+      starts again. With the RAM good and the PIA bad the keys row says
+      `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. `go-nopia-noise-*`,
+      `go-nopia-pass-*`, `go-overvolt-*`, `go-xl-pia-*`, `c-pia-*-key`,
+      `keys-pia-bad`, `ho-pia-names`, `go-pia-ok`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

@@ -194,7 +194,7 @@ RAM that forgets (M7) has no branch. See design gap G3.
 
 | # | Branch | Driven by | Most helpful information | The suite asserts | Status |
 |---|---|---|---|---|---|
-| 4a | The PIA doesn't hold, or isn't there | I1 (`--piadead`, `--nopia`), B2 | `PIA BAD`; I1: the RAM rows can't be trusted, any key still runs the tests | today: `PIA BAD`, every line still shown. After phase 1: every line also spoken, and a fresh press goes on | built (`rid-nopia`, `ridx-nopia`). I1 and the rest: phases 1 and 4 |
+| 4a | The PIA doesn't hold, or isn't there | I1 (`--piadead`, `--nopia`), B2 | `PIA BAD`; I1: the RAM rows can't be trusted, any key still runs the tests | today: `PIA BAD`, every line still shown. After phase 1: every line also spoken, and a fresh press goes on. **Interim until phase 1** (D3's FX2, ruling R42): with the PIA bad no press goes on (the hand-over's gate; row 22 `NO GO ON (PIA)`) | built (`rid-nopia`, `ridx-nopia`; the gate: `go-nopia-noise-*`, `go-overvolt-*`, `c-pia-*-key`, `go-xl-pia-*`). I1 and the rest: phases 1 and 4 |
 | 4b | A0 doesn't reach the PIA | I2 (`--piaa0`) | `PIA  BAD: REGISTER SELECT`; next: A0 at pin 35 with a meter | the line, "P I A bad" | built (`rid-pia-a0`, `c-pia-a0`) |
 | 4c | A1 lets go after the start | I2 (`--piaa1 --piaaat`) | the same line; A1 at pin 36 | the line at the next PIA turn | built (`rid-pia-a1h`) |
 | 4d | A1 broken from power-on | I2 (`--piaa1`) | the PIA named, before the RAM test stores anything in it | the PIA line; no RAM row blamed | planned (1). Today the RAM rows read `BAD` and the PIA is never named (guide; ruling R17) |
@@ -259,7 +259,7 @@ RAM that forgets (M7) has no branch. See design gap G3.
 | 8b | A fault with bank 1, zero page and the stack good | a fresh key, START or fire goes on | built (`go-b2d4-key`) |
 | 8c | Bank 1, zero page or the stack bad | nothing ever goes on | built (`go-noram`, `go-hole1`) |
 | 8d | An OS chip missing or failing, RAM good | goes on with no OS routine; `romtrap:` never appears | built (`go-noE000`, `go-noD800`, `go-xl-romtrap`) |
-| 8e | The PIA dead | a fresh press goes on; with no press it never does | planned (1). Today a floating bus can hand over with no press (tree "Held items") |
+| 8e | The PIA dead | a fresh press goes on; with no press it never does. **Interim until phase 1** (D3's FX2, ruling R42): with the PIA bad no press goes on | planned (1). Interim built (D3 Task 5): the hand-over's PIA gate, so neither a floating bus nor a press goes on (`go-nopia-noise-*`, `go-nopia-pass-*`, `go-overvolt-*`) |
 | 8f | The press's chip is probed; stick left or right as the last resort | goes on exactly where more's "What still runs" says | planned (1) |
 | 8g | The diag after a RAM fault | test 1 says `NOT JUDGED: RAM FAULT` | built (Task 4) |
 
@@ -366,7 +366,7 @@ The four rules stay as the judge for every run, singles and combinations. They a
 | **T5, no blame on a neighbour** | "misled" under R1 | A line never says `BAD`, `UNKNOWN`, `WRONG SET` or `UNSTABLE` for another part's fault (more's anti-goal; rules B3, RB3). A blamed part outside the branch's list is a failure by itself, whatever else was named |
 | **T6, the order** | new | The finding is the first failed row of the spine among the active faults. With the PIA bad, the RAM rows are marked as not to be trusted |
 | **T7, the store is intact** | new | Where the PIA is good: S, DDRA, DDRB and the two bit 0s read at the end of every line as the RAM test left them (tree "Simulator: the checks"). No flow state sits in a chip under test |
-| **T8, going on** | new | A press goes on exactly where the branch table says: fresh only, never with bank 1, zero page or the stack bad |
+| **T8, going on** | new | A press goes on exactly where the branch table says: fresh only, never with bank 1, zero page or the stack bad. **Interim until phase 1** (D3's FX2, ruling R42): with the PIA bad no press goes on, even a select fault with good RAM |
 
 "A diagnosis" is now the branch's expected output: the line, the finding's code, and the outputs used. The guide section for that code must exist and start with its easiest check; `mktree.py`'s build checks own that part (tree "The source and the build"), and the suite checks only that the code on the outputs is the branch's.
 

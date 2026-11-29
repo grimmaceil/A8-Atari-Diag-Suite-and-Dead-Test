@@ -520,14 +520,16 @@ def rid_texts(turn=None, show=False):
     no turn, the frame kernel's lines (src/deadtest/text.txt) without
     NEEDRAM (with ROMID, row 12 is blank) for every display bank
     (build/dtextrid.asm), and with show the show bank's: those and SPK, the
-    speaker's line (POKEY out: show.asm; build/dtextshow.asm); with a turn,
+    speaker's line (POKEY out: show.asm), and KEYS_PIA, row 22 with the RAM
+    passed and the PIA bad (the hand-over's gate: FX2; a turn's bank never
+    has the RAM passed: frame.asm) (build/dtextshow.asm); with a turn,
     its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's order) and the
     tables of their fragments by r, rtfl and rtfh (row 9: romid/turn.asm)."""
     import mkdtext
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
-             if x[0] != 'DT_NEEDRAM' and (show or x[0] != 'DT_SPK')]
+             if x[0] != 'DT_NEEDRAM' and (show or x[0] not in ('DT_SPK', 'DT_KEYS_PIA'))]
         return mkdtext.asm(e)
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",

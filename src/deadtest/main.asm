@@ -199,8 +199,24 @@ phase
 ; ANTIC are the entry's. $033D-$033F: the XL/XE OS takes them for its
 ; warm-start magic (a RESET later must start cold). (Not in a ROM-phase
 ; bank: it never hands over, and uses no RAM.)
+; First the PIA's gate (FX2; ruling R42, until phase 1's P_PIA replaces
+; it): probe.asm's P_PIAX, the ROM phase's PIA turn's check, with no RAM.
+; The RAM test's results are in the PIA (DDRA, DDRB), so with the PIA bad
+; they can't be trusted: with it out on a random bus "RAM passed" and
+; START (GTIA out too) read by chance. With the PIA bad (a select fault,
+; or any other wrong read) nothing goes on, even a select fault with good
+; RAM: ho_pia, in the show bank the round again from its start (show: the
+; probes, then the tune; call P11), row 22 saying so with the PIA found
+; bad by stage A (frame.asm: DT_KEYS_PIA). Only the show bank jumps to
+; handover (deadtest.py --static); any other bank's ho_pia switches to
+; the show bank's phase 0. With it good, on (ho_go): DDRA and DDRB as they
+; were.
 	.if [.not .def STANDALONE] .and [.not .def RIDTURN]
-handover lda #0
+	.if DTBANK=DEADBK	; (P_PIAX: the show bank's show.asm and stage
+	icl 'probe.asm'		; A's stagea.asm include it already)
+	.endif
+handover P_PIAX ho_go,ho_pia,ho_pia
+ho_go	lda #0
 	sta DMACTL		; (the screen off while the suite starts)
 	sta $033D
 	sta $033E
@@ -210,6 +226,11 @@ ho_gt	sta $D000,x
 	dex
 	bpl ho_gt
 	jmp $BFE0		; the tail: bank 0, its $A000
+	.if DTBANK<>DEADBK+1	; (the show bank's ho_pia is show.asm's)
+ho_pia	ldx #SHOW0		; (never: no bank but the show bank comes here)
+	ldy #0
+	jmp XBANK
+	.endif
 	.endif
 
 	.ifndef STANDALONE

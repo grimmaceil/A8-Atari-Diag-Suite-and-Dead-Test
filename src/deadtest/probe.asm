@@ -6,9 +6,11 @@
 ; varying bus can't meet by chance (a dead chip's bus on a real 800 reads
 ; anything): a fixed value read many times running, then a change.
 ; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0, 1 and 4 (the RAM test's
-; results and the ROM phase's flags). The show bank, the console bank and
-; stage A's banks (chips.asm's POKEY check) include this file; every bank
-; that needs a probe will.
+; results and the ROM phase's flags); P_PIAX writes DDRA and DDRB and puts
+; them back. The show bank, the console bank, stage A's banks (chips.asm's
+; POKEY check), the first dead bank (handover's gate: main.asm) and the PIA
+; turn's display bank (romid/chips.asm) include this file; every bank that
+; needs a probe will.
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
 ; reset, and RANDOM then reads $FF (the Altirra Hardware Reference Manual,
@@ -128,4 +130,91 @@ pt_f	lda #0
 	sta AUDCTL
 	jmp :1
 pt_ok
+.endm
+
+; P_PIAX ok, sel, bad[, yok, ysel, ybad]: do the PIA's register selects
+; work? (The ROM phase's PIA turn, romid/chips.asm, and the hand-over's
+; gate, main.asm: FX2.) DDRA and DDRB given different values at once, $55
+; and $AA, read back, then swapped. With address line A0 not reaching the
+; PIA (its RS1, pin 35, open or stuck) the two are one register: one reads
+; the value the other was given. After DDRA's $55, PACTL AND #$2C must read
+; $28: bits 2, 3 and 5 as stage B left them (SB_CTL; nothing after it
+; changes 3 or 5; bits 0, 1 and 4 hold results and flags, 6 and 7 are the
+; IRQ flags); after DDRB's $55, PBCTL the same. With A1 not reaching it
+; (its RS0, pin 36) the control register and the direction register are
+; one, and it reads the $55 there ($04). DDRA and DDRB wait in X and Y
+; meanwhile and go back on every way out. Three ways out, each a jump: ok
+; (both read back, both control registers as stage B left them); sel (a
+; select fault: A0's or A1's signature); bad (any other wrong read: no PIA
+; at all reads neither signature).
+; - The rule: $55 and $AA read back in DDRA and DDRB and not the other's,
+;   twice, swapped, and the control registers' $28 twice: a bus that
+;   varies at random meets it about 1 time in 2^38 (the 4 exact reads and
+;   the two 3-bit ones), a bus that reads each address the same every
+;   time never (DDRB must read $AA, then $55).
+; - No control register is written: only DDRA and DDRB ($D300, $D301 with
+;   PACTL and PBCTL bit 2 at 0, as stage B leaves them). On an XL/XE port
+;   B is its MMU: a pin is the latch's bit where DDRB's is 1, else pulled
+;   up; the latch is $FF (the OS's reset and the fault core's leave it so:
+;   the OS ROM in, BASIC and the self-test out), so no DDRB value changes
+;   a pin; and DDRB goes back as it was.
+; - Uses A, X and Y. Each way out puts DDRA and DDRB back; with the
+;   optional yok, ysel, ybad (the PIA turn's lines) it loads that value in
+;   Y before the jump.
+.macro P_PIAX
+	ldx DDRA
+	ldy DDRB
+	lda #$55
+	sta DDRA
+	lda PACTL
+	and #$2C
+	cmp #$28
+	beq px_1
+	cmp #[$55&$2C]		; PACTL reads DDRA's $55: A1
+	beq px_r
+	bne px_b
+px_1	lda #$AA
+	sta DDRB
+	cmp DDRA		; DDRA reads DDRB's $AA: A0
+	beq px_r
+	cmp DDRB
+	bne px_b
+	lda #$55
+	cmp DDRA
+	bne px_b
+	sta DDRB		; swapped: DDRB $55 (its control register as
+	lda PBCTL		; PACTL was), then DDRA $AA
+	and #$2C
+	cmp #$28
+	beq px_2
+	cmp #[$55&$2C]		; PBCTL reads DDRB's $55: A1
+	beq px_r
+	bne px_b
+px_2	lda #$AA
+	sta DDRA
+	cmp DDRB		; DDRB reads DDRA's $AA: A0
+	beq px_r
+	cmp DDRA
+	bne px_b
+	lda #$55
+	cmp DDRB
+	bne px_b
+	stx DDRA		; ok
+	sty DDRB
+	.if :0>3
+	ldy #:4
+	.endif
+	jmp :1
+px_r	stx DDRA		; a select fault
+	sty DDRB
+	.if :0>3
+	ldy #:5
+	.endif
+	jmp :2
+px_b	stx DDRA		; any other
+	sty DDRB
+	.if :0>3
+	ldy #:6
+	.endif
+	jmp :3
 .endm

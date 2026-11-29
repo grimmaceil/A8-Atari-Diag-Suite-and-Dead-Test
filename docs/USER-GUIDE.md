@@ -253,6 +253,16 @@ the machine starts from (on a 400/800 with OS rev B the $F000 chip, with
 rev A the $E000 and $F000 chips; on an XL/XE its one OS chip): the reset
 vector and the jump to the cartridge are in it.
 
+With no RAM to keep them in, the dead test keeps the RAM test's results
+in the PIA (the chip behind the joystick ports). So on a machine you know
+has RAM, all three banks `NO RAM` point at the PIA, not the RAM: a PIA
+that isn't there (or doesn't keep what is written to it) reads as no RAM
+on an XL/XE (zero page and the stack `BAD` too), and as anything at all
+on a 400/800. Until a later version
+names the PIA there (phase 1 on the roadmap), check the PIA first when
+that happens. With the PIA bad no key goes on (see **The keys on a
+fault**, below).
+
 ![The dead test: a pass](img/dead-01-pass.png)
 
 It tests, in about three seconds:
@@ -351,6 +361,17 @@ the first one, and before "ROM not there"), "antic bad", "G T I A bad",
   has been let go, so a stuck key can't skip a result.
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
   can't run without them. The keys row says `NO RAM`.
+- **The PIA bad** (the chips' row says `PIA BAD`): for now nothing goes
+  on, even with the RAM good. The dead test keeps the RAM's results in
+  the PIA (the chip behind the joystick ports), so with the PIA bad they
+  can't be trusted: a PIA that isn't there can even read as good RAM.
+  So at every press, and at a pass's end, it checks the PIA again first
+  (the same check as its row's); if the PIA still fails, it doesn't go
+  on: the round starts again from the beginning. The keys row says
+  `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. Fix the PIA first (see
+  [The PIA's register selects](#the-pias-register-selects)). A later
+  version (phase 1 on the roadmap) keeps the results out of the PIA, and
+  then a press goes on again.
 
 Going on works with an OS ROM chip missing or failing too (a row such as
 `OS $E000   NOT THERE`): from the dead test the cartridge starts its tests
@@ -533,7 +554,10 @@ registers read as one. The dead test gives two of them different values
 at once and checks that each keeps its own:
 
 - With RAM, the chips' row says `PIA BAD` and the dead test stops on a
-  fault.
+  fault. Until a later version (phase 1) no key goes on from it, even
+  with the RAM good: at a press the dead test checks the PIA again in the
+  same way, and while it fails the round starts again (the keys row says
+  `NO GO ON (PIA)`; see **The keys on a fault**).
 - With no RAM, when the round gets to the PIA's line (an A1 fault from
   power-on keeps it from getting there: below), the line says
   `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".

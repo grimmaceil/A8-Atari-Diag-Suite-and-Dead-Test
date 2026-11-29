@@ -16,11 +16,13 @@
 ;   scr     the title row's screen memory (dtop points at it).
 ;   DT_*    the text fragments: DT_BLANK, DT_ZP_OK/BAD, DT_STACK_OK/BAD,
 ;           DT_B1_OK/BAD/NONE/OK8, DT_B2_*, DT_B3_*, DT_VERDICT_PASS/FAULT,
-;           DT_KEYS, DT_KEYS_NORAM and (not STANDALONE) DT_NEEDRAM, row
-;           12's with no RAM: show.asm and romid/turn.asm make it DT_BLANK.
+;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_NEEDRAM, row
+;           12's with no RAM: show.asm and romid/turn.asm make it DT_BLANK,
+;           and (the show bank's only) DT_KEYS_PIA.
 ; It reads the RAM test's results (DDRA, DDRB and the stack pointer as S) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
-; $4000 or $8000 (OSROW).
+; $4000 or $8000 (OSROW), and in the show bank its R_ROMBAD's PIA bit (row
+; 22, with the RAM passed).
 
 ; OSROW off, done: rows 9-11 with a good page: the line stage A left at
 ; B+off (B: the first good bank's); with none, on past it.
@@ -218,6 +220,14 @@ fr_kf
 	SETDL DT_KEYS_NORAM
 	jmp fr_k
 fr_ko
+	.ifndef RIDTURN		; (a turn's display bank: never the RAM passed)
+	lda $0400+$413		; stage A's PIA BAD (R_ROMBAD bit 4; the RAM
+	and #$10		; passed, so stage A ran from $0400): no key goes
+	beq fr_kk		; on (handover's gate, FX2: until phase 1)
+	SETDL DT_KEYS_PIA
+	jmp fr_k
+fr_kk
+	.endif
 	.endif
 	SETDL DT_KEYS
 fr_k	PLAIN 22,DT_BLANK
