@@ -87,20 +87,22 @@ The wording question is answered (ruling R38; Mike: 'say "skipped"'): a skipped 
 
 ## Next: Mike's MiSTer fault run (2026-11-30)
 
-Mike ran the fault core (Part B build) with the v0.16 cartridge. The findings were reproduced in the simulator and classified. The full report is on disk, not in git: `.superpowers/sdd/2026-11-30-mister-findings/REPORT.md`, with the findings, the signal inventory and the research beside it. The draft design is `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`, for Mike's approval.
+Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test script, and answered the 17 questions. The findings were reproduced in the simulator on both machines. The reports are on disk, not in git, in `.superpowers/sdd/2026-11-30-mister-findings/`: `REPORT.md` (with its "Revision 2" section), `mike-answers.md`, `xl-mode.md` and `matrix-xl.md` (every fault-core option, 225 runs). The design is `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`, **Revision 2**: Mike's answers recorded, the fixes FX1-FX13, the part colours. Mike: "yes 1-4 your picks, yes when findings land start building."
 
-- **Bugs to fix before v0.16 ships** (into the fix-up plan, D3):
-  - **A dead timer 4 with good RAM:** it says POKEY BAD but plays the pass tune, because stage A doesn't test timer 4 (this reverses R39).
-  - **A hand-over with the PIA out:** with the PIA out and a random bus, a key can hand a bad-RAM machine to the suite (the overvoltage run).
-  - **The suite with VCOUNT stuck:** its frame wait never ends (a blank yellow screen).
-  - **A crash with VCOUNT stuck,** probably ANTIC running off the display list into the cartridge's bank-switch area. It waits on Mike's answer.
-  - **The suite after a dead-test chip fault:** it says ALL PASSED.
-  - **A check that pins the timer 4 bug as a pass.**
-- **Already planned:**
-  - phase 1 proves the PIA before using it as a store, loops the other chip tests after a fault, and keeps a good machine looping until a key. The two "undetected" PIA faults began after the hand-over;
-  - the with-RAM CRC-8 second pass (D4/D7, or now, if Mike prefers).
-- **Simulator gaps:** a random bus for "PIA out", "GTIA not there", and ANTIC's fetches.
-- **Signals:** a consolidated grammar for beeps, tones, colours and words, in the draft design. 14 questions for Mike.
+- **Which machine:** not known per pick. The core's saved settings say 400/800, RAM 800 16K; the script switched to XL/XE (64K, XE OS rev 3). With a fault on, empty reads are random on a 400/800 and $FF on a 64K XL/XE, and several faults differ by machine. So every fix is checked on both.
+- **D3, before v0.16 ships:**
+  - **FX1, a dead timer 4 with good RAM:** POKEY BAD with the pass tune; stage A tests timer 4 (R39 reversed, decided).
+  - **FX2, a hand-over with bad RAM when the PIA is out:** on a random bus a key, or GTIA out's random START, hands a bad-RAM machine to the suite, even with no RAM at all. One PIA check at `handover`; safe on an XL/XE. Until phase 1, a bad PIA means no key goes on (decided).
+  - **FX3, the suite with VCOUNT stuck:** its frame wait never ends. Confirmed on the XL/XE.
+  - **FX5, the suite after a dead-test chip fault:** it says ALL PASSED. Wider than first seen (POKEY out, timer 4, the PIA).
+  - **FX6, the fault core's docs:** rows that promise what the default core doesn't do, per machine.
+  - **FX7, the with-RAM CRC-8 second pass** (decided: now).
+  - **New:** FX8, on an XL/XE a PIA select fault is reported as a bad OS ROM; FX9, the suite blames the machine and the OS for a PIA fault; FX10, with GTIA out the dead test goes on by itself (a scratch model's result: a MiSTer look first); FX11, a good OS chip called WRONG SET when its partner is out; FX12, PIA A1 with no RAM names the PIA once and stops (the docs now, the cure in phase 1).
+  - **Then, in order:** the table data (the closer, the gaps, the pass beep, the notice); the codes, with the signals file and v0.16's sounds kept as named alternates (Mike: "preserve the jingles to put back maybe"); the part colours; `PASS` everywhere; the speech-on-the-speaker experiment build (both outputs).
+- **Waiting:** FX4 (display lists that never end) waits on whether a key came before VCOUNT's "freeze"; FX13 (the suite's low-RAM test keeps its state in the RAM it tests) is deferred, unreachable once FX2 is in.
+- **Already planned (phase 1):** the PIA proved before it is used as a store, the other chip tests looped after a fault, a good machine looping until a key.
+- **Simulator gaps:** each machine's own empty bus for "PIA out", "GTIA not there", ANTIC's fetches.
+- **Signals:** one grammar for beeps, tones, colours and words. Decided: the chip marker; groups of four; the notice for "not complete"; `PASS`; red, green and yellow as the status with one more colour per part (Mike: "a distinct additional color per chip"); pictures per fault in the fault core's doc, linked from the guide. Seven questions are still open, and eleven one-word approvals.
 
 ## Side project: the MiSTer fault core (2026-11-28)
 

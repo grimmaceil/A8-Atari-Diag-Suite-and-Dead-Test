@@ -1,22 +1,95 @@
 # One signal grammar, and the fixes from the MiSTer fault run
 
-Design, 2026-11-30. **A draft for Mike's approval: nothing here is built.** Mike ran the fault core `Atari800_Faults_20261128b` against the v0.16 cartridge and reported what each fault did. He closed with: "The audible and color code system could be improved with long short rising and falling sounds and beep counts more distinct tones or combos. With a careful double check and consolidation. I guess the no ram good this good that is only necessary there like we decided before. All speaking should be console speaker and sound voice, colors and tones. do some research and make it more logical and be sure to carefull match the documentation."
+Design, 2026-11-30. **Revision 2: XL/XE mode and Mike's answers.** Nothing here is built. Mike ran the fault core `Atari800_Faults_20261128b` against the v0.16 cartridge and reported what each fault did. He closed with: "The audible and color code system could be improved with long short rising and falling sounds and beep counts more distinct tones or combos. With a careful double check and consolidation. I guess the no ram good this good that is only necessary there like we decided before. All speaking should be console speaker and sound voice, colors and tones. do some research and make it more logical and be sure to carefull match the documentation."
+
+**What Revision 2 changes.**
+- Mike's answers are recorded as decisions ("Mike's decisions"). The answered questions are closed; the open ones are at the end.
+- Every fault-core option was run again in the simulator, on an XL/XE as Mike's session had it and on a 400/800 (225 runs). The machine each pick was made on is not known ("Which machine Mike ran"), so every fix is checked on both.
+- FX1, FX2, FX5 and FX6 are corrected. Six new fixes, FX8-FX13. None is dropped.
+- New colours: one per part, beside the status colours (Mike's answer 12). The "no new colours" non-goal is gone.
+- `PASS` everywhere; v0.16's sounds kept as named alternates; the speech experiment is a go.
+
+**Revision 2.1 (2026-11-30): the plan reviews.** Two reviews of the plan (`docs/superpowers/plans/2026-11-30-d3-fixes-and-signals.md`, its calls P10-P15) checked this design against the code. What changed here, each checked against the code:
+- FX2: the fail path is the show round, not the ROM phase: the ROM phase can't speak with RAM present (FX2, "On a fail").
+- FX3: with VCOUNT stuck there is no picture, so `NO FRAME CLOCK` can't be read there; the user gets the sound (FX3, point 3).
+- FX5: the cartridge's bank 0 has no `vsync`; `chipchk` counts its own frames. Its PIA probe now also covers Mike's "two undetected faults" (codes 22 and 23).
+- FX6: the kit's README is a file on the SD card, not in the core repo.
+- FX7: the cost is about 570 bytes of stage A's RAM code, not 180; stage A's limit goes from $F00 to $1700 (FX7, point 6).
+- FX9: the check sits before `detect` in every format, reads the control registers before it writes them, and test 1 checks port B as a live port rather than reading back what it wrote (FX9, the fix).
+- FX10: SELECT and OPTION come from the sticks too; the words are still cut by the word player's own key test (FX10, the fix).
 
 The evidence is in `.superpowers/sdd/2026-11-30-mister-findings/` (on disk, not in git):
-- `REPORT.md`: one row per thing Mike reported (the coordinator saves it there; the synthesis step's tool refused to write a report file, so its text went back in that step's result);
-- `signals-inventory.md`: every sound, colour, word and serial line the code makes today, with file and line;
-- `signals-research.md`: what other machines' codes do and what the ear can tell apart, with its sources;
-- `mike-addendum.md`: his second message.
+- `REPORT.md`: one row per thing Mike reported, first reproduced on a 400/800. Its "Revision 2" section corrects its rows and carries the two deep dives below;
+- `mike-answers.md`: Mike's answers, verbatim, and how they are read;
+- `xl-mode.md`: which machine, OS ROM and empty-read setting the core had (from the MiSTer's saved settings);
+- `matrix-xl.md`: every Chip-menu option and the `.flt` files, XL/XE and 400/800, with and without RAM and a key;
+- the POKEY/GTIA and PIA deep dives on the XL/XE: their files (`findings-pokey-xl.md`, `findings-pia-xl.md`) **were not written** (the tool refused them). Their results came back as text and are summarised in `REPORT.md` Revision 2. Their scratch logs are in the session's scratchpad (`pokey-xl\`, `pia-xl\`);
+- `signals-inventory.md`, `signals-research.md`, `mike-addendum.md`, as before.
 
-Names used here: **D3** is the phase 0 fix-up plan, **D4** tree phase 1, **D7** tree phase 2, **D11** the deeper chip checks (N2), all from `docs/superpowers/plans/2026-11-29-gap-roadmap.md`. **fs** is the fault-suite design, **tree** the tree design, **more** the dead-test-more design. T1-T8 are fs's rules (fs section 5).
+Code citations from today's runs (the `matrix-xl.md` and deep-dive results) are carried from those results. The ones this revision leans on were read again: `src/deadtest/frame.asm:50`, `:142-144`, `:207-225`; `src/deadtest/show.asm:94-95`, `:292`, `:383-386`, `:519-547`, `:727-744`, `:790-791`, `:904-910`, `:972`; `src/deadtest/stagea.asm:183-189`; `src/deadtest/chips.asm:209-217`, `:259-277`; `src/deadtest/ramcode.asm:24-50`; `src/deadtest/romid/logic.asm:210-221`; `src/deadtest/romid/turn.asm:1-30`; `src/deadtest/framemac.asm:160-194`; `src/common/hw.asm:57-77`; `src/common/report.asm:40-90`; `src/common/boot.asm:53-68`, `:198-263`; `src/system/t_rom.asm:406-414`; `tools/build.py:406`; `tools/docshots.py:22`, `:208-215`; the fault core's `docs/faults-design.md:1180-1238`, `docs/TEST-SCRIPT.txt`, `docs/FAULTS-MENU.md:34-41`, `:345-355`.
+
+Names used here: **D3** is the phase 0 fix-up plan, **D4** tree phase 1, **D7** tree phase 2, **D11** the deeper chip checks (N2), all from `docs/superpowers/plans/2026-11-29-gap-roadmap.md`. **fs** is the fault-suite design, **tree** the tree design, **more** the dead-test-more design. T1-T8 are fs's rules (fs section 5). "Rev 3" is the XE OS rev 3, CRC 29F133F7 (`'--xl', '--osrom', '@29F133F7'` in a check table: without it `--xl` gets rev 2, `tools/carttest.py:35`, `:570`).
+
+## Mike's decisions (2026-11-30)
+
+The chat put 17 questions: A 1-4 (the D3 decisions), B 5-8 (his run), C 9-12 (ears and eyes), D 13-17 (choices).
+
+| # | Question | Mike, verbatim | Decided | Where |
+|---|---|---|---|---|
+| A 1-4 | R39; the hand-over gate in D3; the CRC-8 pass now; with `ANTIC BAD`, a key still goes on | "yes 1-4 your picks, yes when findings land start building." | all four as recommended: R39 reversed (timer 4 dead is a fault); FX2's gate in D3 (until phase 1, a bad PIA means no key goes on); FX7 built now; a key goes on from `ANTIC BAD`, made safe by FX3 and FX5 | FX1, FX2, FX7, FX3/FX5 |
+| 5 | which options | "that is those options in order the second with the keyword or a chip or function." | his ordinals are menu order (`Atari800.sv:213`). The evidence fits that for some picks and not others: "Which machine Mike ran" | FX1, FX2 |
+| 6 | PIA A1 | "0 red, ram pass, "rom bad", pia bad on screen not spoken; 1 "pia bad" rom and ram pass." | replaces the green screen and the boxes (REPORT C1). It is, word for word, what **PIA A0** at 0 and at 1 give on an XL/XE | FX8, FX9; open question 2 |
+| 7 | VCOUNT stuck | ""antic bad" 7 o, long, short high long low, screen flashing and rolling; 200 same as 0 slightly different roll in screen." | the dead test's round works as designed. Whether a key came before the earlier "freeze" is still open | FX3; FX4 waits |
+| 8 | overvoltage | "black screen with sound and buzzing. I shut it off seems bad. mister, tets on mister!" | after the chirp: black, sound and buzzing. The mode wasn't given | FX2, FX13 |
+| 9 | chip codes | "marker" | today's numbers (1, 4, 6, 7) with the two-blip chip marker | "Every code" |
+| 10 | listening | "it's good just scratchy, same sound almost, completely fine." | the speaker's sound is fine. The listening list proper waits for a build with the new codes | open question 8 |
+| 11 | words on the speaker | "that has been working more fun with a real console speaker." | go: the experiment build, both outputs at once | "Both outputs at once" |
+| 12 | colours | "red green yellow are good status indicators. other color could be special indicators. a distinct additional color per chip,  additional error code colors." | red, green, yellow stay the status (and the reds stay `$34`/`$38`); one more colour per part; the part's colour on its code | "The colours" |
+| 13 | PASS or OK | "pass, ok can go." | `PASS` everywhere; `OK` goes, the with-RAM chips' row too | "The words" |
+| 14 | the notice | "sure, yes." | long, short, long, level, for "not complete" | row 7 |
+| 15 | the changed sounds | "ok, preserve the jingles to put back maybe." | the new sounds, and v0.16's kept as named alternates a build switch puts back | "Keeping v0.16's sounds" |
+| 16 | finding codes | "same 4 is consistent." | phase 1's finding codes in groups of four | G5 |
+| 17 | pictures | "sounds good. ultracode" | a page of pictures, one per fault, in the fault core's doc, linked from the guide; "ultracode" taken as go | the doc changes |
+
+Also: "put damage disclaimer in readme, brief" (done, `f547612`), and "I just test scripted. You can do more extensive testing too": his run was the fault core's `docs/TEST-SCRIPT.txt`, and `matrix-xl.md` is the wider run.
+
+## Which machine Mike ran
+
+`mike-answers.md` read his mode as XL/XE (130XE), since the core's Machine option defaults to XL/XE (`Atari800.sv:120`). The MiSTer's own saved settings don't support that (`xl-mode.md` section 1):
+
+- The fault core's settings file (`config\ATARI800_v90.CFG`, saved six minutes after the test kit landed) says **400/800, RAM 800 16K**, NTSC, CPU 1x; RAM XL 64K.
+- The script starts on a 400/800 (`docs/TEST-SCRIPT.txt:19`, which asks for 48K), switches to XL/XE at step 11 (`:51`) and step 25 (`:98`), and never switches back. Mike's addendum: "screen rolls on xl/xe too".
+- His XL/XE was a 64K XL. The core counts only XL/XE with RAM XL 128K as the 130XE (`Atari800.sv:646`).
+- The OS ROMs were the OSD's remembered loads: XE OS rev 3 (29F133F7) and 400/800 rev B NTSC (0E86D61D). Not rev 2, as the kit's `FAULTS-MENU.md:38-41` assumes.
+
+The machine decides what an empty read gives with a fault on (`fault_inject.vhd:782-784`; `fault_config.vhd:165-166`): **random** on a 400/800 and on the 130XE setting, **$FF** on an XL/XE at 64K. Several faults behave quite differently on the two:
+
+| Fault | XL/XE 64K ($FF) | 400/800 or 130XE (random) |
+|---|---|---|
+| PIA out | calm: `ZERO PAGE BAD`, `STACK BAD`, banks `NO RAM`, `PIA BAD` at about 40 s; never goes on | "crazy": the rows flicker, the screen comes and goes, nothing spoken; a key goes on, even with no RAM |
+| `overvolt.flt` | calm; never goes on (60-120 s) | goes on by itself (GTIA out's random START is the key) |
+| `gtia-out.flt` (scratch model) | the round and the words, as the script expects | goes on by itself at about 2 s |
+| PIA A0 at 0 | the machine taken for a 400/800, "rom bad" | bank 1 `NO RAM` (16K), then `PIA BAD: REGISTER SELECT` |
+
+What fits Mike's reports:
+
+| Mike | Fits | Doesn't fit |
+|---|---|---|
+| "first pia": "crazy, kept restarting, stack and page flashing" | PIA out on a random bus | the DDR fault: calm on every machine; nothing in the RTL makes it crazy |
+| "second pia": "OK, OK but bank empty, eventually pia bad" | PIA DDRs read FF, either machine | PIA out on a 64K XL (`ZERO PAGE BAD`, `STACK BAD`) |
+| answer 6, "rom bad" with PIA BAD unspoken / "pia bad" | PIA A0 at 0 / at 1 on an XL/XE | PIA A1, either machine: a dark screen and one endless note |
+| "second bad pokey": "fail on screen but played happy song" | timer 4 dead (code 10), either machine; or code 9 **after a key** (the suite's `ALL PASSED`) | code 9 with no key: a plain fault on every machine |
+| overvoltage: the suite's chirp | a random bus; or booting the `.atr` that step 28 asks for (`docs/TEST-SCRIPT.txt:115`) | the dead test on a 64K XL |
+
+So by menu order (answer 5) his "first pia" is the DDR fault and "second" is PIA out, but by behaviour it is the other way round. One set-up fits all his reports: XL/XE with RAM XL 128K (the 130XE setting: random bus, XL OS). The saved file says 64K. **The rule for this design: every fix is checked on both machines** (XL/XE 64K with rev 3, and the 400/800 with rev B on the random bus), and on the 130XE setting where the bus decides. No fix depends on which reading is right. Open questions 1-5 ask Mike.
 
 ## Intent
 
 The fault run showed three kinds of trouble.
 
-1. **A few plain bugs.** The screen says `POKEY BAD` while the speaker plays the pass tune. A key can take a machine with bad RAM on to the tests when the PIA is out. A key with ANTIC's line counter stuck leads to a blank screen that never ends.
-2. **Known gaps, met in person.** The PIA is used as a store before it is proved, so a PIA that is out makes the dead test thrash. With POKEY out the round stops at one line. Phase 1 already owns these. This design adds nothing to them but two rules and the checks that match what Mike saw.
-3. **The signals have grown by accretion.** Two codes share a rhythm. A pass re-uses a fault's beep. One chirp has two meanings. ANTIC and GTIA share a code. On the suite's speaker every beep has one pitch. The guide is off in seven places.
+1. **Plain bugs.** The screen says `POKEY BAD` while the speaker plays the pass tune. A key, or GTIA out's random START, can take a machine with bad RAM on to the tests. A key with ANTIC's line counter stuck leads to a blank screen that never ends. On an XL/XE a PIA that can't reach port B is reported as a bad OS ROM. A good OS chip is called `WRONG SET` when its partner is out.
+2. **Known gaps, met in person.** The PIA is used as a store before it is proved, so a PIA that is out makes the dead test thrash. With POKEY out the round stops at one line. Phase 1 already owns these. This design adds rules and the checks that match what Mike saw.
+3. **The signals have grown by accretion.** Two codes share a rhythm. A pass re-uses a fault's beep. One chirp has two meanings. ANTIC and GTIA share a code. On the suite's speaker every beep has one pitch. The guide is off in places.
 
 So this design does two things: it fixes what must be fixed before v0.16 ships, and it sets **one grammar** for the four outputs (POKEY's sound, the console speaker, the colours, the serial text), with every code in one table that the code and the guide are both built from.
 
@@ -24,80 +97,124 @@ Mike: "do some research and make it more logical."
 
 ## Goals
 
-1. **Every bug in section "The bug fixes" is fixed, each with a check that fails first.**
+1. **Every bug in "The bug fixes" is fixed, each with a check that fails first** (or, where a fix is words only or a cover check, says so).
 2. **No signal contradicts another.** If any line on the screen says `BAD`, the border is red and the opener is doom, on every output (fs rule T2).
-3. **One grammar** (rules G1-G13) that every code follows: the dead test's, the suite's, the loaders'. The images with no room for all of it are named (see "Which images carry what").
+3. **One grammar** (rules G1-G14) that every code follows: the dead test's, the suite's, the loaders'. The images with no room for all of it are named ("Which images carry what").
 4. **Every code is readable by rhythm alone**, since the suite's speaker has one pitch and a colour-blind eye can't tell red from green by hue.
-5. **Both sound outputs carry every signal** where the code can do it: POKEY's voice and the console speaker. Mike: "All speaking should be console speaker and sound voice."
+5. **Both sound outputs carry every signal** where the code can do it, words included (the experiment build). Mike: "All speaking should be console speaker and sound voice."
 6. **Good-news words only with no RAM**, as decided before. With RAM the voice says the fault, or "dead test pass" once.
 7. **One source file for the signals.** The tone tables in the code, the tables in the guide and the checks' expectations are all made from it, and the build stops when they differ. Mike: "be sure to carefull match the documentation."
-8. **A flaky OS chip is called `UNSTABLE` with RAM too**, by a second pass with CRC-8. Mike asked for it, so it is built now unless he says "wait" (FX7, question 6).
+8. **A flaky OS chip is called `UNSTABLE` with RAM too**, by a second pass with CRC-8 (FX7, decided).
 9. **After a fault, the round still reports every other part it can.**
-10. **The no-RAM rules hold** for everything the dead test gains (see "The no-RAM rules").
+10. **The no-RAM rules hold** for everything the dead test gains.
+11. **Red, green and yellow are the status; one more colour names each part** (Mike's answer 12).
+12. **Every fix holds on an XL/XE and on a 400/800**, with each one's real OS and empty bus.
 
 ## Non-goals
 
-- **No new tests.** The deeper chip checks stay with D11; the suite's PIA test stays with D11 and the burn-in. (FX5 runs the dead test's own quick chip probes a second time, in the cartridge's suite. It adds no new probe.)
-- **No phase 1 work done early**, except one small gate (FX2) that closes a wrong hand-over. That gate is an interim rule and differs from fs branches 4a and 8e until phase 1: FX2 says how. FX4 (the display lists) is not in D3.
+- **No new tests.** The deeper chip checks stay with D11; the suite's PIA test stays with D11 and the burn-in. FX5 runs the dead test's own quick chip probes a second time, in the cartridge's suite; FX8 and FX9 run the dead test's existing PIA cross-check earlier. None adds a probe.
+- **No phase 1 work done early**, except FX2's gate and FX8's order (the PIA checked before the machine test in stage A). Both are interim and differ from fs branches 4a and 8e until phase 1. FX4 (the display lists) is not in D3.
 - **No change to the tree's elimination order:** the CPU, the bus and the cartridge, RAM, the store (the PIA), the ROMs, the chips, the outputs, going on (fs section 1).
-- **No new colours** and no change of a colour's meaning.
-- **No renumbering of the tests** (0 RAM, 1 ROMs, 4 PIA's family, 6 POKEY, 7 GTIA/ANTIC) unless Mike picks the alternative in "Approaches considered".
-- **No byte-shaving of tested code** to make room. Where a format has no room (the 8K tapes), it keeps what it has and the guide says so.
-- **No fault-core RTL change.** The core did what its menu says in every case examined.
+- **No change of a status colour's meaning.** Red, green and yellow keep theirs; the reds keep `$34` and `$38`. (The "no new colours" non-goal of Revision 1 is gone: Mike's answer 12.)
+- **No renumbering of the tests** (0 RAM, 1 ROMs, 4 PIA's family, 6 POKEY, 7 GTIA/ANTIC). Mike chose the marker (answer 9).
+- **No byte-shaving of tested code** to make room. Where a format has no room (the 8K tapes, the standalone 8K dead test), it keeps what it has and the guide says so.
+- **No fault-core RTL change.** The core did what its menu says in every case examined. Not checked: that the bitstream on Mike's MiSTer is built from the RTL read (open question 2).
 - **Never a step that asks the user to pull or swap a chip.**
 
 ## The bug fixes
 
-Each fix names the check that proves it. A check is written first and must fail on v0.16.
+Each fix names the check that proves it. A check is written first and must fail on v0.16. "`-xl`" after a check's name means its twin with `'--xl', '--osrom', '@29F133F7'`.
+
+| FX | What | Status (Revision 2) | Step | The check that fails first on v0.16 |
+|---|---|---|---|---|
+| FX1 | `POKEY BAD` with the pass tune (timer 4 dead) | changed: the proof's pitch; what the screen shows | D3 | `spk-t4dead-fault`, `-xl` |
+| FX2 | a hand-over with bad RAM when the PIA is out | changed: wider (no RAM at all; no key; XL/XE select faults; the keys row); safe on an XL/XE | D3 | `go-nopia-noise`, `go-overvolt`, `go-xl-pia-a0` |
+| FX3 | the suite hangs on a stuck VCOUNT | unchanged; XL/XE twins | D3 | `vc-stuck0`, `vc-stuck200`, `-xl` |
+| FX4 | display lists that never end | unchanged: waits on open question 6 | D4 Task 3, if at all | `wait-vc0-closed` (needs the simulator's ANTIC walk) |
+| FX5 | `ALL PASSED` after the dead test called a chip bad | changed: POKEY out, timer 4, the PIA, XL/XE twins | D3 | `ho-gtiadead`, `ho-vctop128`, `ho-pokeydead`, `ho-nopokey`, `ho-t4dead`, `ho-xl-piaa0h`, `-xl` |
+| FX6 | the fault core's doc rows | changed: the cited lines were wrong; rows per machine; more rows | D3 (the diag side); the roadmap's step F1 (the fault core's doc) | none (words); a grep |
+| FX7 | the with-RAM CRC-8 second pass | unchanged; decided (A 3) | D3 | `a-romflaky-e`, `a-romflaky-d`, `a-nochip-e-noise`, `a-xl-romflaky-c` |
+| FX8 | XL/XE: a PIA select fault reported as a bad OS ROM | **new** | D3 | `a-xl-pia-a0` |
+| FX9 | the suite blames the machine and the OS for a PIA fault | **new** | D3 | `t1-xl-pia-a1h-30` |
+| FX10 | GTIA out: the dead test goes on by itself | **new** (a scratch model's result) | D3, after a MiSTer look | `go-gtiaout-noise` |
+| FX11 | `WRONG SET` for a good chip whose partner is out or flaky | **new** | D3 | `rid8-nochip-f` |
+| FX12 | PIA A1 with no RAM: the PIA named once, then the round stops | **new** | the docs in D3; the cure in D4 Task 2b | phase 1's `rid-pia-a1-round` |
+| FX13 | the suite's low-RAM test keeps its own state in the RAM it tests | **new** | deferred (gap roadmap) | none while FX2 holds; a static rule |
 
 ### FX1. `POKEY BAD` with the pass tune (timer 4 dead)
 
-**Today.** With POKEY's timer 4 dead and good RAM, the screen shows `POKEY BAD: BEEPS ON THE SPEAKER` over a green border while the speaker plays the charge. The line comes from the show bank's probes (`src/deadtest/show.asm:94-95`). The tune and the border come from `ISFAULT` (`src/deadtest/framemac.asm:137-158`), which reads the RAM results and stage A's `R_ROMBAD` only. Stage A tests POKEY by its first probe, RANDOM and timer 1 (`src/deadtest/chips.asm:135-157`), never timer 4. Ruling R39 left `P_TIMER` out of stage A for v0.16 and sent timer 4 to N2 (the phase 0 ledger, `progress.md:268`; `final-rereview.md:33`). The behaviour is written down as accepted in `docs/DEVELOPMENT.md:529-531` and `:1812-1814`. The ruling's own text was not found in the ledger: R39 appears there once, in that one line. It breaks T2.
+**Which option Mike saw.** By his menu order (answer 5) his "second bad pokey" is code 9, "POKEY RANDOM+T1 dead". The two candidates behave the same on every machine tried (XL/XE rev 3, the 130XE setting, the 400/800 at 16K and 48K):
 
-**The fix.** Reverse R39 with a new ruling.
-1. Stage A runs `P_TIMER ch_pb` after `P_POKEY0 ch_pb` (`chips.asm:135`). The probe file is already in stage A (`stagea.asm:191`); stage A's RAM code has room (360 bytes free of $F00, `ramcode.asm:331-333`). The chips' row then says `POKEY BAD`, the verdict is `DEAD TEST -- FAULT`.
-2. A guard for a POKEY that dies after stage A: on the way into the speaker loop with the RAM passed, set `R_ROMBAD` bit 3. `R_ROMBAD` is in the page of RAM stage B passed, and is read only when the RAM passed, exactly as `ISFAULT` reads it today. So the speaker's screen can never be green or play the charge.
-3. The speaker's line and its code agree: doom, POKEY's code, the closer.
+| Option | What v0.16 does | Fits "said fail on screen but played happy song"? | Fixed by |
+|---|---|---|---|
+| 9, RANDOM+T1 dead | row 12 `POKEY BAD`, `DEAD TEST -- FAULT`, red, doom, six long, one short, "pokey bad", serial. No charge, ever, with no key. After a key: the suite's `FAILURES: 0`, `ALL PASSED` and the charge at 39.86 s | only after a key | FX5 |
+| 10, timer 4 dead | the title and `POKEY BAD: BEEPS ON THE SPEAKER` over a **green** border; the charge on the speaker from 2.49 s (XL/XE; 1.89 s on a 400/800), every 3.94 s; no words, no serial | yes, with no key | FX1 |
+
+The core's code 9 matches `sim.py --pokeydead` on everything the cartridge reads (RANDOM: `fault_inject.vhd:822` against `sim.py:664-665`; timer 1: `:920` against `sim.py:722-724`). So no model gap turns code 9 into the charge. Either way both are fixed: FX1 for code 10, FX5 for code 9 and a key. Which one he saw is open question 3. FX1 stays: code 10's contradiction is reproduced on both machines, and Mike decided R39's reversal.
+
+**Today.** With POKEY's timer 4 dead and good RAM, the screen shows `POKEY BAD: BEEPS ON THE SPEAKER` over a green border while the speaker plays the charge. The line comes from the show bank's probes (`src/deadtest/show.asm:94-95`). The tune and the border come from `ISFAULT` (`src/deadtest/framemac.asm:137-158`), which reads the RAM results and stage A's `R_ROMBAD` only. Stage A tests POKEY by its first probe, RANDOM and timer 1 (`src/deadtest/chips.asm:135-157`), never timer 4. Ruling R39 left `P_TIMER` out of stage A for v0.16 (the phase 0 ledger, `progress.md:268`; `final-rereview.md:33`; written down as accepted in `docs/DEVELOPMENT.md:529-531` and `:1812-1814`). It breaks T2.
+
+**The fix.** Reverse R39 with a new ruling (Mike: "yes 1-4 your picks").
+1. Stage A runs `P_TIMER ch_pb` after `P_POKEY0 ch_pb` (`chips.asm:135`). The probe file is already in stage A (`stagea.asm:191`); stage A's RAM code has room for its 108 bytes (360 bytes free of $F00, `ramcode.asm:331-333`; with FX7 and FX8 too it doesn't: see FX7, point 6).
+2. A guard for a POKEY that dies after stage A: on the way into the speaker loop with the RAM passed, set `R_ROMBAD` bit 3. `R_ROMBAD` is in the page of RAM stage B passed, and is read only when the RAM passed, as `ISFAULT` reads it today. So the speaker's screen can never be green or play the charge.
+3. **What the user sees then.** The show still takes the speaker's screen (`show.asm:94-95`), which is the title and one line (`show.asm:972`), and the speaker loop sends no serial. So the change is: the border red, and doom, POKEY's code and the closer on the speaker in place of the charge. (Revision 1 said the chips' row and `DEAD TEST -- FAULT` would show. They don't, until phase 1's plain show.)
 
 **Proof.**
-- `spk-t4dead-pass` (`tools/deadtest.py:1002-1009`) is rewritten as `spk-t4dead-fault`: red border, doom, POKEY's code on the speaker, no charge pitch at any time.
-- New static rule in `tools/deadtest.py --static`: no path from `spk_loop` reaches the charge's kinds.
-- New `a-pokeydead` (the real OS, RAM good, `--pokeydead`): the chips' row, `DEAD TEST -- FAULT`, the tone counts, the words "pokey", "bad", the serial line `POKEY BAD`. This closes the cover hole: `--pokeydead` is used only with `--ram 0` today (`tools/deadtest.py:946`, `:1650`).
+- `spk-t4dead-pass` (`tools/deadtest.py:1002-1009`) is rewritten as `spk-t4dead-fault`: a red border; doom and POKEY's code on the speaker; **the charge's other notes, 392, 527 and 786 Hz, never**, or its four-note sequence never. Not "no 659 Hz": POKEY's own code ends on 659 Hz, the charge's third note (`F_RSHORT` = `F_J2` = 47, `src/common/hw.asm:73`, `:77`; the speaker loop plays both with one routine, `sq_t47`, `show.asm:797`, `:803`, `:904`, and the build insists they match, `:910`). Revision 1's "no charge pitch at any time" would fail its own fixed build. Fails on v0.16. `spk-t4dead-fault-xl` the same.
+- A static rule in `tools/deadtest.py --static`: no path from `spk_loop` reaches the charge's kinds.
+- (Revision 2.1) Step 2's guard alone covers a timer 4 dead from power-on: the show's own `P_TIMER` sends it to the speaker loop. Step 1's stage A `P_TIMER` is seen only when timer 4 fails early and recovers by the show's probes; `a-t4early` proves it with a simulator timer 4 dead only until a set time (`--pokeyt4until`), and a static rule keeps `P_TIMER` after `P_POKEY0` in stage A.
+- `a-pokeydead` and `a-pokeydead-xl` (the real OS, RAM good, `--pokeydead`): the chips' row, `DEAD TEST -- FAULT`, the tone counts, the words "pokey", "bad", the serial line `POKEY BAD`. **These are cover checks: they pass on v0.16** in every mode tried. They close the hole that `--pokeydead` is used only with `--ram 0` today (`tools/deadtest.py:946`, `:1650`), and that no check runs `--pokeydead` or `--pokeyt4dead` with RAM on an XL/XE.
 
-**Docs.** `docs/DEVELOPMENT.md:529-531` and `:1812-1814`; the guide's "With POKEY out" (`docs/USER-GUIDE.md:359-362`: drop "the charge on a pass"); more `:1876-1877`; fs branch 6g; the new ruling in the ledger.
+**Docs.** `docs/DEVELOPMENT.md:529-531` and `:1812-1814`; the guide's "With POKEY out" (`docs/USER-GUIDE.md:359-362`: drop "the charge on a pass"); more `:1876-1877`; fs branch 6g; the new ruling in the ledger; `faults-design.md:1210`.
 
 ### FX2. A hand-over with bad RAM when the PIA is out
 
-**Today.** The gate "the RAM passed" reads its answer from the PIA: `RAMOK` reads DDRA and bit 0 of PACTL and PBCTL (`framemac.asm:163-178`); `sd_ff` reads PBCTL and PACTL bit 1 (`show.asm:609-618`). With the PIA out on a 400/800 every one of those reads is a random byte. A single simulator run (a scratch wrapper that gives `--nopia` the `--emptyread noise` bus; bank 1's bit 3 stuck at 0; OS $E000 flaky; a key held from 3 s; seed 3) handed over at 3.00 s, after the serial console had said `RAM: STACK BAD`. Seeds 1 and 2 stayed for 60 s. Mike's overvoltage file (PIA out, GTIA out, $E000 flaky, bit 3 stuck in every bank: fault core plan `2026-11-29-faults-partB.md:514`) "launched the validation suite". This is gap TR-03 (`gap-roadmap.md:207`) and it breaks T8: a press must never go on with bank 1, zero page or the stack bad.
+**Today.** The gate "the RAM passed" reads its answer from the PIA: `RAMOK` reads DDRA and bit 0 of PACTL and PBCTL (`framemac.asm:160-178`); `sd_ff` reads PBCTL and PACTL bit 1 (`show.asm:609-618`). Where empty reads are random, every one of those reads is a random byte. On an XL/XE at 64K they read $FF, which fails `RAMOK`, so nothing goes on.
 
-**The fix (small, for D3): one gate, at the `handover` label.** Seven places in the show bank jump to `handover`, not two: `show.asm:129` (a key on a fault), `:416` (the pass hold ends by itself), `:433`, `:618` (`sd_ff`), `:842`, `:891` and `:931` (the speaker loop). The pass's own hand-over at `:416` needs no key, and it too rests on PIA reads, through `ISFAULT` (`framemac.asm:137-158`). So the gate goes in once, as the first thing at the label itself (`src/deadtest/main.asm:203`), and every way in passes it.
+| Case | 400/800 or 130XE (random bus) | XL/XE 64K ($FF) |
+|---|---|---|
+| PIA out, RAM good, a key | goes on in 4 of 4 seeds; the suite then says `ALL PASSED` | never |
+| PIA out, **no RAM at all**, a key | goes on at 25.01 s; the suite wanders back into the show bank at 26.07 s | never |
+| `overvolt.flt`, **no key** | goes on in every random-bus run of the PIA dive (9 of 9, at 60-98 s); 2 of 3 within 90 s in the POKEY dive; at 6-10 s with the matrix's model. The three scratch GTIA-out models differ; all go on. GTIA out's random START and fire are the key (`framemac.asm:183-194`) | never (60-120 s) |
+| PIA A0 or A1 select fault, RAM good, a key | never on the 16K machine run (a 16K's missing bank 2 lands in the PIA's results and fails `RAMOK`); 48K not run | goes on at 12.01 s under all four; under A0 at 0 and A1 the suite then says `FOUND: 400/800  RAM 48K` and `ALL PASSED` (FX9) |
 
-- **The check is the no-RAM round's PIA turn, as it stands** (`src/deadtest/romid/chips.asm:172-236`): DDRA and DDRB are given $55 and $AA, read back, then swapped. The control registers are **read only** (`PACTL AND #$2C` must be `$28`, and PBCTL the same). Nothing is written to a control register, so the cassette motor, the SIO command line and the bits that hold the zero-page, stack and flow flags are not touched.
-- **Registers.** That check keeps DDRA and DDRB in X and Y and puts them back on every way out (`romid/chips.asm:189-190`, `:226-235`). At the press sites Y holds the frame state, with the "fresh press" bit (`show.asm:83-85`, `:122-129`), which is why the gate is not put there. At `handover` all three registers are free: the label loads A and X at once and never reads Y (`main.asm:203-212`). Stage A's version of the check is not the model: it keeps its values in RAM (`chips.asm:171-174`, `:203-206`).
+This is gap TR-03 (`gap-roadmap.md:207`), and it breaks T8: a press must never go on with bank 1, zero page or the stack bad. The select-fault row is a hand-over with the PIA bad and the RAM unproved.
+
+Mike's overvoltage report (answer 8): after the chirp, "black screen with sound and buzzing". Two readings. (a) The dead test went on by itself, which needs a random bus. After it the simulator's suite gives its three stuck-stick beeps and the start of its chirp, then sits silent at PC $A1DF in its low-RAM test (FX13); Mike heard sound and buzzing, which the simulator doesn't show. (b) Step 28 asked him to "boot an .atr, Load XEX, and load a cartridge" with the file active (`docs/TEST-SCRIPT.txt:115`), on the XL/XE of step 25. The boot disk is the suite, and it starts with the chirp. Not checked: what the boot disk does under `overvolt.flt` (the plan's Task 5 records a simulator run of it). FX2 stands either way: the simulator shows the hand-over on every random-bus machine.
+
+**The fix (small, for D3): one gate, at the `handover` label.** Seven places in the show bank jump to `handover`: `show.asm:129` (a key on a fault), `:416` (the pass hold ends by itself), `:433`, `:618` (`sd_ff`), `:842`, `:891` and `:931` (the speaker loop). The pass's own hand-over at `:416` needs no key, and it too rests on PIA reads, through `ISFAULT`. So the gate goes in once, as the first thing at the label (`src/deadtest/main.asm:203`), and every way in passes it.
+
+- **The check is the no-RAM round's PIA turn, as it stands** (`src/deadtest/romid/chips.asm:172-236`): DDRA and DDRB are given $55 and $AA, read back, then swapped. The control registers are **read only**. Nothing is written to a control register, so the cassette motor, the SIO command line and the bits that hold the zero-page, stack and flow flags are not touched.
+- **Registers.** That check keeps DDRA and DDRB in X and Y and puts them back on every way out (`romid/chips.asm:189-190`, `:226-235`). At `handover` A, X and Y are all free (`main.asm:203-212`).
 - **It keeps the no-RAM rules:** no RAM, no stack, straight-line code with no loop to count, and the store's two registers put back.
-- **On a fail: no hand-over.** The code goes to the no-RAM round (`rid_go`, `show.asm:677-680`), which already runs the PIA's turn and names the PIA on the screen, in words and on serial. The builder confirms that entering that round with RAM present is sound. If it is not, the fallback is to stay in the show round with the keys row saying the PIA is bad and no key goes on.
-- **The odds.** A random bus passes only if six reads all match: two of three bits and four of eight bits, about one in 2^38.
+- **On a fail: no hand-over, and back to the show round** (Revision 2.1; Revision 2 sent it to the no-RAM round, `rid_go`, with this as the fallback). The code settles it: with RAM present the ROM phase can't speak. A word bank hands Y back to the show bank's `spk_n` (`speak.asm:111-112`), which sends a node to the speech bank only with PACTL bit 1 set and DDRA, DDRB and S all non-zero; with the RAM good DDRA is 0, so the turn's node plays as one of the show bank's own phrases and the round goes back. The PIA's turn is the last of 7 or 8 (`romid/common.asm:126-136`), so it is never reached; and a turn's display bank shows stage A's rows whenever DDRA is 0 (`OSROW`, `frame.asm:27-42`). So the gate goes back to `show`: the probes, then the round from its start, with the keys row saying the PIA is bad. After FX8 the PIA is the round's first fault on an XL/XE select fault, so its code and phrase are the PIA's.
+- **The keys row.** Today, with RAM good and `PIA BAD`, row 22 says `ANY KEY=GO ON` (the XL/XE's A0 at 0). Under the gate no key goes on, so with `R_ROMBAD` bit 4 set the row says so (a new keys line, picked in blank row 21 as today's two are, `frame.asm:207-222`).
+- **Is it safe on an XL/XE, where port B is the MMU?** Yes. A port B pin is the output register where DDRB is 1, else 1 (`pia.vhdl:420-427`). The output register is $FF at the hand-over: stage B writes it (`stageb.asm:86-88`), and the machine test's $FE and the self-test's $7F are put back (`machtest.asm:74-79`, `ramcode.asm:117-123`). So DDRB's $55 and $AA change no pin, and the OS ROM, BASIC and the self-test ROM stay as they are. The read-backs are DDR or control reads with no side effect (`pia.vhdl:268-275`). A port of the core's PIA run through the gate from the hand-over state: port B's pins stayed $FF in every case. With A1 at 1 the gate's DDRA write lands in PACTL ($55: CA2 an input, CA1's interrupt enabled) and is put back; interrupts are off, and stage A's check does the same today. Not checked: a real 130XE's port B pull-ups (the gate and stage B both rely on inputs reading 1).
+- **Does it stop the overvoltage case?** Yes. On a random bus 0 of 200,000 seeds passed the gate; on the $FF bus it fails at its first read. It blocks every PIA fault in the menu: DDRs read FF (`romid/chips.asm:204-205`), PIA out (`:193-199`), A0 at 0 and 1 (`:202-203`), A1 at 0 and 1 (`:197-198`).
 
 **This is an interim rule, and it differs from the fault-suite design.**
 - fs branch 4a says "any key still runs the tests" and, after phase 1, "a fresh press goes on" (`2026-11-29-fault-suite-design.md:197`).
 - fs branch 8e, "The PIA dead", says "a fresh press goes on; with no press it never does" (`:262`).
 - fs rule T8 says a press goes on "exactly where the branch table says" (`:369`).
 
-FX2 says instead: with the PIA bad at the press, never go on, even for a select-line fault with good RAM. The reason: until phase 1 the RAM results live in the PIA, so with the PIA bad the RAM is not proved, and T8's other half ("never with bank 1, zero page or the stack bad") can be kept no other way. When phase 1 stops storing RAM results in the PIA (D4 Tasks 2a and 2b), the gate goes and 4a and 8e hold as written. Whether Mike accepts the interim rule is question 5.
+FX2 says instead: with the PIA bad at the press, never go on, even for a select-line fault with good RAM. Until phase 1 the RAM results live in the PIA, so with the PIA bad the RAM is not proved. When phase 1 stops storing them there (D4 Tasks 2a and 2b), the gate goes and 4a and 8e hold as written. Mike accepted the interim rule ("yes 1-4 your picks").
+
+**Proof.**
+- First the simulator: `--nopia` reads the machine's own empty bus: $FF with `--xl`, random with `--xe` and on a 400/800 with a fault on. Stock reads a fixed $D3 (`tools/sim.py:641-642`), and `--emptyread` is refused with `--xl`/`--xe` (`sim.py:1706-1707`). And a "GTIA not there" model: its page reads the empty bus and its writes are lost (`fault_inject.vhd:814`, `:926-930`); sim.py has none. Both are phase 1 Task 2a step 1 and D2 work, pulled forward (gaps M0-23, FM-N13, FM-N6).
+- `go-nopia-noise` (RAM good, RAM bad, and `--ram 0`; the 400/800's random bus and `--xe`; 12 seeds; a key held, and keys pressed fresh): no `hand-over at` line. Fails on v0.16.
+- `go-nopia-pass` (the same, no key, RAM good): the pass's own hand-over at `show.asm:416` doesn't happen.
+- `go-overvolt` (12 seeds; PIA out on a random bus, GTIA out, `--stuck 0000-10000:4:0`, `--romflaky E000-F000:1`, no key, 120 s; a 400/800 and `--xe`): no hand-over. Fails on v0.16 (every seed).
+- `go-xl-pia-a0`, `-a0h`, `-a1`, `-a1h` (`--xl --osrom @29F133F7`, the select flag, `--key 12`): no hand-over. Each fails on v0.16 (12.01 s).
+- `keys-pia-bad` (`-xl`, `--piaa0 0`): row 22 never says `ANY KEY=GO ON`. Fails on v0.16.
+- `go-pia-ok`: with a good PIA and a chip fault, a fresh key still goes on (the gate doesn't shut the working case).
+- `c-pia-a0`, `c-pia-a1`, `c-pia-a1h` (`tools/deadtest.py:1094-1102`), run again with a key, and their `-xl` twins (none exist today): none hands over. For A0 that is a change from fs 4a; the checks and the fs rows say "interim, until phase 1".
+- A static rule: every `jmp handover` lands on the gate, nothing jumps past it, and the dead test reaches `$BFE0` only through `handover`.
 
 This is the gate only. The whole cure is phase 1's: the PIA proved before the RAM test, and nothing stored in a PIA that fails. Phase 1's `P_PIA` replaces the gate.
 
-**Proof.**
-- First the simulator: `--nopia` reads the machine's empty bus, as `--nopokey` already does (`tools/sim.py:641-644`). This is phase 1 Task 2a step 1 (gaps M0-23, FM-N13), pulled forward.
-- New `go-nopia-noise` (RAM good and RAM bad; `--nopia --emptyread noise`; 12 seeds; a key held, and keys pressed fresh): no `hand-over at` line in any seed.
-- New `go-nopia-pass` (the same, no key, RAM good): the pass's own hand-over at `show.asm:416` doesn't happen either.
-- New `go-pia-ok` twin: with a good PIA and a chip fault, a fresh key still goes on (so the gate doesn't shut the working case).
-- The checks `c-pia-a0`, `c-pia-a1`, `c-pia-a1h`, run again with a key: under the interim rule none hands over. For the A0 case that is a change from fs 4a; the checks and the fs rows say "interim, until phase 1".
-- A static rule: every `jmp handover` lands on the gate, nothing jumps past it to the code behind it, and the dead test reaches `$BFE0` only through `handover`.
-
 ### FX3. The suite hangs on a stuck VCOUNT
 
-**Today.** With ANTIC's VCOUNT stuck and RAM good, any key goes on from the chip fault. The suite's frame wait has no count (`src/system/common.asm:134-142`):
+**Today.** With ANTIC's VCOUNT stuck and RAM good, any key goes on from the chip fault (Mike decided it still should: A 4). The suite's frame wait has no count (`src/system/common.asm:134-142`):
 
 ```
 vsync	lda VCOUNT
@@ -109,59 +226,155 @@ vs_2	lda VCOUNT
 	rts
 ```
 
-Stuck at 0 it never leaves the first loop, stuck at 200 never the second. The simulator ends at PC $B67F and $B684, inside it. Callers: `t_kb.asm:90`, `t_con.asm:19`, `t_joy.asm:25`, `t_pad.asm:29` and `:123`, `common.asm:172` and `:620`, `cart/hello.asm:105`. Other bare VCOUNT waits: `tape2/main.asm:610-613`, `:1277`, `:1306-1309`; `t_gtia.asm:87`, `:102`, `:123`; `t_gtia2.asm:116`, `:133`. The suite's own picture check fails too (`src/common/display.asm:38-50`, `:76-83`), so it runs with no picture: borders and beeps only.
+Stuck at 0 it never leaves the first loop, stuck at 200 never the second. Confirmed on the XL/XE: the hand-over at 25.18 s, the suite blind, then the end inside `vsync` at PC $B67D (stuck at 0) and $B684 (200); on a 400/800 $B67A and $B684. Callers: `t_kb.asm:90`, `t_con.asm:19`, `t_joy.asm:25`, `t_pad.asm:29` and `:123`, `common.asm:172` and `:620`, `cart/hello.asm:105`. Other bare VCOUNT waits: `tape2/main.asm:610-613`, `:1277`, `:1306-1309`; `t_gtia.asm:87`, `:102`, `:123`; `t_gtia2.asm:116`, `:133`. The suite's own picture check fails too (`src/common/display.asm:38-50`, `:76-83`), so it runs with no picture: borders and beeps only.
+
+Mike's answer 7 ("'antic bad' 7 o, long, short high long low, screen flashing and rolling") is the dead test's round working: nine rounds in 120 s, no freeze, on both machines.
 
 **The fix.**
 1. `vsync` gets a count, paced by WSYNC as the dead test's `WAITVC` is (`framemac.asm:43-60`): at most 256 tries of two lines on each side, then on, with a flag that says the frame clock is missing.
-2. The other bare waits get the same count. The GTIA/ANTIC test's waits are Mike's to try (test 7).
-3. With the flag set, a test that needs frames says so on its result line (`NO FRAME CLOCK`) and fails; it never waits for ever.
+2. The other bare waits get the same count (and the ROM map cartridge's `dmaon`, `src/rommap/main.asm:323-327`). The GTIA/ANTIC test's waits are raster-timed on one exact VCOUNT value (`t_gtia.asm:87-89`), so there the bare poll stays, inside a two-byte count with no WSYNC; test 7 is skipped with no picture (`t_gtia.asm:35-37`) and is Mike's to try.
+3. With the flag set, a test that needs frames fails with its sound; it never waits for ever. (Revision 2.1) **With VCOUNT stuck there is no picture**: the suite's display check needs VCOUNT under 10 and up to 100 or more (`display.asm:73-78`), so `DISPOK` is 0 and ANTIC stays off (`tape1/main.asm:144`, `system/common.asm:37`). The user gets each test's fault sound and a fault at the end. `NO FRAME CLOCK` on the result line is read only where the picture is up and the clock missing (VCOUNT topping out between 100 and 123), and goes in where the image has room.
 4. This is the suite, with RAM: a counter in RAM is fine. Each format carries the change only where it has the code and the room.
 
-**Proof.** New `carttest.py` checks `vc-stuck0` and `vc-stuck200` (`--vcountstuck 0` and `200`, keys at 25, 100, 110, 120 s): the suite reaches its end or a named stop, and the keys at 110 and 120 s are seen. A static rule: no loop in `src/system` or `src/common` reads VCOUNT without a counter in the loop.
+**Proof.** New checks `vc-stuck0` and `vc-stuck200` and their `-xl` twins (`--vcountstuck 0` and `200`, keys at 25, 100, 110, 120 s): the suite's sound after 100 s (doom on POKEY, the speaker's beeps), not a hang in `vsync`. All fail on v0.16 (it writes until about 95.8 s, then sits in `vsync`). `vc-top110` (`--vcounttop 110`): the picture is up and the result line says `NO FRAME CLOCK`. A static rule: no loop in `src/system`, `src/common`, `src/tape2`, `src/cart` or `src/rommap` reads VCOUNT without a counter in the loop.
 
-### FX4. Display lists that never end (waits on Mike's answer; not in D3)
+### FX4. Display lists that never end (waits; not in D3)
 
-**Today.** The frame kernel points ANTIC at a row fragment at each row. A fragment is four bytes (`$42 lo hi $00`), back to back, with no end of its own: ROM fragments at $B600-$B64F are followed by an unused table (`01 E0 04`, which ANTIC reads as "jump to $04E0"); stage A's RAM fragments at $07C0-$07D7 are followed by leftover bytes that send ANTIC to $2322 and from there into the OS font. With VCOUNT stuck the kernel re-points ANTIC only every 25 to 40 lines, so ANTIC runs off the end and reads RAM, the font and chip registers as a display list. Any ANTIC fetch in $D500-$D5FF sets the MaxFlash bank or switches the cartridge off under the CPU (`cart_logic.vhd:621-628`; the core's decoder treats ANTIC's address as the CPU's, `address_decoder.vhdl:710-714`).
+Unchanged from Revision 1, and still waiting: Mike's answer 7 doesn't say whether a key came before the earlier "freeze" (open question 6). No freeze with no key was seen in 46-120 s on either machine.
 
-**This is not a proved cause, and it is not the simplest reading of Mike's "crashes" and "freezes".**
-- **The simplest reading is FX3.** A key after "antic bad" hands over, and the suite's `vsync` never returns (`src/system/common.asm:134-142`). That is proved, at both stuck values. If Mike pressed a key before the freeze, his crash is FX3 and nothing here is needed to explain it (question 3).
-- **ANTIC itself is not broken by the fault.** The fault changes only what the CPU reads at $D40B (`fault_inject.vhd:799-800`, `:822-829`). So stray fetches need the kernel to be late, not ANTIC to be wrong.
-- The byte walk reached the PIA's and GTIA's pages within a few instructions but not $D5xx in 4,000 instructions with the rev B OS.
-- The simulator has no ANTIC fetches, so it can't show it either way.
+**Today.** The frame kernel points ANTIC at a row fragment at each row. A fragment is four bytes (`$42 lo hi $00`), back to back, with no end of its own: ROM fragments at $B600-$B64F are followed by an unused table (`01 E0 04`, which ANTIC reads as "jump to $04E0"); stage A's RAM fragments at $07C0-$07D7 are followed by leftover bytes that send ANTIC to $2322 and from there into the OS font. With VCOUNT stuck the kernel re-points ANTIC only every 25 to 40 lines, so ANTIC can run off the end and read RAM, the font and chip registers as a display list. Any ANTIC fetch in $D500-$D5FF sets the MaxFlash bank or switches the cartridge off under the CPU (`cart_logic.vhd:621-628`; `address_decoder.vhdl:710-714`).
 
-**The fix, if Mike's answer points here** (he pressed nothing and it still froze). It goes with D4 Task 3, where the frame probe drops to the plain show when ANTIC's clock is out. It is not a small gate: it changes every row fragment in ROM and in stage A's page, and it needs the simulator's ANTIC walk, which is D2 work.
+**Not a proved cause.** The simplest reading of "freezes" is FX3: a key after "antic bad" hands over and the suite's `vsync` never returns. The fault changes only what the CPU reads at $D40B (`fault_inject.vhd:799-800`, `:822-829`), a byte walk never reached $D5xx, and the simulator has no ANTIC fetches.
+
+**The fix, if the answer points here** (he pressed nothing and it still froze). With D4 Task 3, where the frame probe drops to the plain show when ANTIC's clock is out:
 1. Every row fragment, in ROM and in stage A's RAM rows, ends with a jump-and-wait to a blank list in ROM (six bytes a fragment, not four).
-2. The pointer's two bytes are written where a fetch between them is harmless (both values' mixed address is inside the same closed table).
+2. The pointer's two bytes are written where a fetch between them is harmless.
 3. The simulator walks ANTIC's display list each frame as bus reads: a fetch outside ROM and proved RAM is reported, and one in $D5xx switches the bank.
 
-**Proof.** A static check in `tools/deadtest.py`, **for a good PIA only**: from every pointer the dead test writes to DLISTL/DLISTH, every byte ANTIC can reach is a display-list byte in ROM or in stage A's proved page, and no address is in $D500-$D5FF. It can't be proved for a bad PIA: `OSROW` points ANTIC into RAM chosen by a PIA read (`frame.asm:28-41`), and with the PIA out that page may never have been filled. That case is FX2's and phase 1's (no row drawn from a page picked by an unproved PIA). New `wait-vc0-closed` and `wait-vc200-closed`: 110 s, the simulator's ANTIC walk reports no stray fetch. On the MiSTer: VCOUNT stuck at 0 and at 200, no key touched, 2 minutes each, the words still coming.
+**Proof.** A static check, **for a good PIA only**: from every pointer the dead test writes to DLISTL/DLISTH, every byte ANTIC can reach is a display-list byte in ROM or in stage A's proved page, and none is in $D500-$D5FF. (With a bad PIA, `OSROW` points ANTIC into a page chosen by a PIA read, `frame.asm:28-41`: FX2's and phase 1's.) New `wait-vc0-closed` and `wait-vc200-closed`: 110 s, no stray fetch. On the MiSTer: VCOUNT stuck at 0 and at 200, no key, two minutes each, the words still coming.
 
 ### FX5. `ALL PASSED` after the dead test said a chip is bad
 
-**Today.** After `GTIA BAD`, `ANTIC BAD` (VCOUNT tops at 128) or `POKEY BAD`, a key goes on and the suite's RAM summary says `FAILURES: 0`, `ALL PASSED`, with the charge. The suite's own picture check wants only a VCOUNT minimum under 10 and a maximum of 100 or more (`src/common/display.asm:76-83`).
+**Today.** After the dead test calls a chip bad, a key (or START, on the speaker's screen) goes on and the suite's RAM summary says `FAILURES: 0`, `ALL PASSED`, with the charge. Confirmed on the XL/XE after `GTIA BAD`, `ANTIC BAD` (VCOUNT tops at 128, and stuck), `POKEY BAD` (code 9), `PIA BAD` (A0 at 1), and after POKEY out and timer 4 dead with START (`ALL PASSED` and the charge at 39.86 s). After an OS fault test 1 names the chip later; after a chip fault nothing does. The suite's own picture check wants only a VCOUNT minimum under 10 and a maximum of 100 or more (`src/common/display.asm:76-83`).
 
-**The fix.** A chip the dead test called bad is a fault in the suite too: red, doom, the chip's code (G10, fs rule T2). An earlier draft showed `RAM PASSED  DEAD TEST: POKEY BAD` over a steady yellow border with the "not complete" notice. That broke G10 in the very fix meant to stop a false pass, so it is gone.
+**The fix.** A chip the dead test called bad is a fault in the suite too: red, doom, the chip's code (G10, fs rule T2).
 
-**How the suite knows.** Not by a carried byte. The bank's tail at $BFE0 loads X and uses A (`src/cart/romsum.asm:11`), and the suite's first act is its own RAM test, about 15 s under a yellow border (hand-over at 25.01 s, the charge at 40.2 s). Where a byte would live across that test was not confirmed. Instead **the cartridge's suite runs the dead test's four quick chip probes again**, after its RAM test and before its summary: GTIA's collision, VCOUNT's top, POKEY's RANDOM and timers, the PIA's cross-check. That is this design's own rule: answered by running the probe again, never by a remembered flag. Cartridge only: its banks are free; the RAM formats keep what they have and the guide says so.
+**How the suite knows.** Not by a carried byte (the bank's tail at $BFE0 loads X and uses A, `src/cart/romsum.asm:11`, and the suite's own RAM test runs first). **The cartridge's suite runs the dead test's quick chip probes again**, after its RAM test and before its summary: GTIA's collision; VCOUNT's top; POKEY's `P_POKEY0`, the RANDOM-change check, timer 1 and `P_TIMER`; the PIA's cross-check. Answered by running the probe again, never by a remembered flag. Cartridge only; the RAM formats keep what they have and the guide says so.
 
 With a probe failed:
 - the summary's last line reads `RAM PASSED  POKEY BAD` (the part's name), never `ALL PASSED`;
 - the border is red and the sound is doom, the chip's code (rows 26-29) and the closer; never the charge, never the notice;
 - the final result is a fault.
 
-**Proof.** `carttest.py`: `ho-gtiadead`, `ho-vctop128`, `ho-pokeydead` (a key at 25 s): the summary never contains `ALL PASSED`, the border is red, doom and the part's code play, the charge's rhythm never plays, the part is named. A twin with no fault: `ALL PASSED` and the charge, as today.
+The PIA probe names the PIA, but on an XL/XE with port B out of reach the suite's machine line is still wrong: that is FX9.
+
+(Revision 2.1) The probes run in the cartridge's bank 0, which has no `vsync` (it is in the system banks), so they count their own frames as stage A's `FRAMES` does; bank 0 has 837 bytes before its font, and a bank of its own if that is not enough. GTIA's collision probe is skipped with no picture or with ANTIC bad, as stage A skips it. The PIA probe is the suite's `piachk` (FX9), which reads the control registers before it writes them: with A1 at 0 a write meant for PBCTL would land in port B's latch, the XL/XE's MMU. It also answers Mike's "two faults went undetected", "PIA A1 at 0/1 from 30s" (codes 22 and 23): they start in the suite's RAM test, before its summary.
+
+**Proof.** A key or START at 20-25 s: `ho-gtiadead`, `ho-vctop128`, `ho-pokeydead`, `ho-nopokey`, `ho-t4dead`, `ho-xl-piaa0h` (`--xl --piaa0 1`), and `-xl` twins of the first five; `ho-nopokey` on the 130XE setting's random bus; `ho-pia-a1-30` and `ho-pia-a1h-30` (no key, both machines). The summary never contains `ALL PASSED`, the border is red, doom and the part's code play, the charge's rhythm never plays, the part is named. All fail on v0.16. A twin with no fault: `ALL PASSED` and the charge, as today. Not checked: whether a 16K 400/800's summary comes before 30 s.
 
 ### FX6. Doc rows that promise what the default core doesn't do
 
-Words only. In the fault core's `docs/faults-design.md` section 11.3 (the fault core's doc carry, which the gap roadmap calls step F1; this design's own fixes are FX1-FX7 so the two don't collide):
+Words only. In the fault core's `docs/faults-design.md` section 11.3 (the roadmap's step F1) and its test kit. Revision 1's line numbers were wrong (`:1204` is "OS $D800 chip out", not PIA out; there is no "from 30 s" row at `:1227`; VCOUNT is `:1216` and `:1237`). Corrected, with the rows the XL/XE runs add:
 
-| Row | Says today | Should say |
+| Where | Says today | Should say |
 |---|---|---|
-| PIA out (`:1204`) | "PIA BAD; the bank rows may be wrong" | on a 400/800 with "Empty reads: Like hardware": the zero page and stack rows flicker, the code restarts, nothing is named, until phase 1 |
-| OS $D800 / $E000 chip out | `NOT THERE`, "ROM not there" | that only with "Empty reads: Last bus byte"; with the default, `UNKNOWN`, "ROM bad" (with FX7 built: `UNSTABLE`) |
-| OS $F000 bit flaky, OS $D800 bit flaky | no row | a row each; $F000 is silent on the core, as "chip out" is |
-| PIA A1 at 0 / at 1 from 30 s (`:1227`) | the no-RAM result only | a with-RAM row: "the dead test passes and hands over at about 17 s, so nothing shows; set RAM fault: Bank missing, All to see it" |
-| VCOUNT stuck at 0 / at 200 (`:1208-1209`) | "rows out of place" | junk in mixed modes; after a key the suite has no picture |
+| 11.3's opening (`:1187-1190`) | the empty-read settings for a sim match | add: "Like hardware" gives a random byte on a 400/800 and on the 130XE setting, and $FF on an XL/XE at 64K (`fault_inject.vhd:782-784`; `fault_config.vhd:165-166`); several rows differ by machine |
+| OS $E000 / $D800 chip out, with RAM (`:1203-1204`) | `NOT THERE`, "ROM not there" | 400/800 only: no effect on an XL/XE (`fault_inject.vhd:811`). With "Like hardware", `UNKNOWN`, "ROM bad" (after FX7: `UNSTABLE`); `NOT THERE` only with "Last bus byte" |
+| the same, no RAM (`:1225-1226`) | `NOT THERE` | `UNSTABLE` on the random bus; and, until FX11, the good partner chip reads `WRONG SET` |
+| OS $D800 / $F000 bit flaky | no row | a row each: with RAM `unknown`, "rom bad" (FX7: `UNSTABLE`); no RAM `UNSTABLE`, the partner `WRONG SET` until FX11. $F000 needs the OS's own reset path to get through it, which the simulator doesn't run |
+| XL/XE, OS $C000 bit flaky (`:1207`, `:1228`) | the `OS XL/XE` line not a pass; no RAM: $C000 `UNSTABLE`, $F000 `UNKNOWN` | with RAM `OS XL/XE unknown` and `OS $C000 unknown`, "rom bad"; no RAM $C000 `UNSTABLE` and **$D800, $E000 and $F000** `UNKNOWN` (one chip, judged whole, `USER-GUIDE.md:437-441`) |
+| POKEY timer 4 dead (`:1210`) | "the pass's charge on the speaker; START goes on" | after FX1: a red border, doom and POKEY's code on the speaker |
+| PIA DDRs read FF (`:1211`) | `PIA BAD`, four long, one short, at the first look | `ZERO PAGE OK`, `STACK OK`, every bank `NO RAM`; the PIA named by the no-RAM round about 41 s (400/800) or 47-53 s (XL/XE) later; the same on every machine |
+| PIA out (`:1212`) | "`PIA BAD`; the bank rows may be wrong" | XL/XE 64K: calm, `ZERO PAGE BAD`, `STACK BAD`, banks `NO RAM`, `PIA BAD` at about 40 s, never goes on. 400/800 or 130XE: the rows flicker, the screen comes and goes, nothing is named, and a key goes on (until FX2) |
+| PIA A0 pin at 0 (`:1213`) | "banks 1 and 2 share one result" | XL/XE: the machine read as a 400/800 and its OS as three unknown chips, "rom bad", `PIA BAD` shown, never spoken (until FX8); a key goes on to `FOUND: 400/800  RAM 48K` (until FX2, FX9). 400/800 16K: bank 1 `NO RAM` (bank 2's absence lands in bank 1), then `PIA BAD: REGISTER SELECT` |
+| PIA A1 pin at 0 or 1 (`:1214`) | "no hand-over" | true with no key. On an XL/XE a key goes on from the dark screen (until FX2), and the suite says `FOUND: 400/800  RAM 48K`, `ALL PASSED` |
+| PIA A1 at 0 / at 1 from 30 s | no with-RAM row | the dead test passes and hands over at about 17 s (17.39 s on a 400/800, 17.72 s on an XL/XE), so it never meets the fault. On a 400/800 nothing shows. On an XL/XE "at 1" gives the suite's `7 BANK 4 $C000-$FFFF NOT FOUND`, then test 1 fails the OS (until FX9). To see it in the dead test: "RAM fault: Bank missing, All" as well |
+| VCOUNT stuck at 0 / 200 (`:1216`, `:1237`) | "the rows out of place" | junk in mixed modes; after a key the suite has no picture (until FX3: it hangs) |
+| PIA out, no RAM (`:1233`) | the OS lines, `ANTIC OK`, then `PIA BAD` | that only on the quiet bus. 400/800, random bus: the ROM phase never comes and the PIA is never named in 75 s. XL/XE 64K: the OS lines, then `PIA BAD` at about 40 s, only C, D and the PIA spoken |
+| PIA A1 pin at 0, no RAM (`:1235`) | "the PIA's line never comes" | it comes once (`PIA BAD: REGISTER SELECT`, "pia bad", 41 s on a 400/800, 47 s on an XL/XE); then the next round stops (FX12) |
+| `FAULTS-MENU.md:345-355`, `TEST-SCRIPT.txt:61-63` (gtia-out.flt, step 14) | "the words are still spoken" | true on an XL/XE at 64K. On a 400/800 or the 130XE setting the dead test goes on by itself at about 2 s, before any word (a scratch model's result: FX10, open question 5) |
+| `FAULTS-MENU.md:38-41`, the kit's README | the OS from `games/ATARI800/boot0.rom` (rev 2) and `boot2.rom` | the OS is the one loaded last in the OSD (Hardware & OS), remembered in `config\ATARI800.f4` and `.f6`; Mike's XL/XE ran XE OS rev 3 (29F133F7). Say how to check which. (Revision 2.1: the kit's README is `_faultcore\README.txt` on the SD card, `:5`, and not in the core repo. The corrected text goes into the core repo as a tracked file, and Mike copies it to the SD card and the NAS himself) |
+| `overvolt.flt` (no row) | - | per machine: calm, never goes on, on the 64K XL; goes on on the 400/800 and the 130XE setting (until FX2) (`matrix-xl.md:84`) |
+| PIA A0 pin at 1 (no row) | - | `PIA BAD`, "pia bad", the OS fine, on both (`matrix-xl.md:80`) |
+| `gtia-out.flt`, no RAM, random bus | - | one held note, nothing named (until D4: G12, fs 6f; `matrix-xl.md:354`) |
+
+### FX7. The with-RAM CRC-8 second pass
+
+Mike: "crc32 should also do a 2 pass crc8 to report unstable like the no ram, sounds, lines exist." **Decided: built now, in D3** ("yes 1-4 your picks"). Two things stay true and go in the ledger:
+1. **The code lives one phase.** It adds about 180 bytes of ROM-verdict code that rests on RAM, which his rule 9 removes in phase 1 (`2026-11-29-fault-suite-design.md:123-125`).
+2. **The method is not the no-RAM reader's.** That reader finds `UNSTABLE` by reading each byte twice in a row (`romid/logic.asm:113-121`). Two CRC passes are about a quarter of a second apart, so a fault that changes slowly could get one name with RAM and another with none, until phase 2 (D7) reads every 2K twice.
+
+**Today.** With RAM, stage A reads each OS chip once into a CRC32 (`src/deadtest/ramcode.asm:52-84`, the loop at `:199-229`). A chip whose CRC matches nothing is `UNKNOWN`; there is no "unstable" result (`:249-253`). Confirmed on the XL/XE: $C000, $D800 or $E000 flaky reads `OS XL/XE unknown`, "rom bad" with RAM; `UNSTABLE` with none; and test 1 says `OS XL/XE unstable` after a key (about 95 s).
+
+**The design.**
+1. On the first read of a chip, a CRC-8 is worked out beside the CRC32, from the same bytes.
+2. Then a second read of the same chip, by CRC-8 only.
+3. If the two CRC-8s differ, the chip's name number is a new one, `$FD`, **unstable**, and the CRC32 is not looked up or shown.
+4. `$FD` shows `OS $E000   UNSTABLE`, letter for letter the no-RAM line (`romtext.txt:150`, `:167`, `:194`); serial sends the row as shown (`conbank.asm:77-93`); the voice says the part's letter and "unstable" (`words.txt:35`); the code is row 25's. On an XL/XE the chip is one, so its `OS XL/XE` line says `UNSTABLE`.
+5. **Unstable is found before not there.** A chip out on a random bus then reads `UNSTABLE`, which matches the no-RAM line for the same fault.
+6. Cost: about +0.25 s on a 400/800 and +0.5 s on an XL/XE. (Revision 2.1) About 570 bytes of stage A's RAM code, not 180: a CRC-8 routine, a second pass for each chip and the XL's halves, and an `UNSTABLE` row in each of the six `LINE` expansions (`stagea.asm:73-113`). With FX1's `P_TIMER` (108 bytes) and FX8 (about 115) that is about 790, against 360 free under $F00. So stage A's limit goes to $1700: stage B passed the whole bank, and the code then ends by B+$1BFF ($1FFF in bank 1, all an 8K machine has; $5BFF and $9BFF in banks 2 and 3). The CRC-8 table (256 bytes) is read from the cartridge's ROM, out of each stage A bank's 1,411 free.
+7. All state is in the page stage B passed, in the four free work bytes RB+$420-$423 (`chips.asm:9-15` holds $424-$42A). In the bank-2 build every byte that runs with the self-test ROM in stays below $5000 (`ramcode.asm:231-233`): the CRC routines move to the front of the RAM code, and the `.error` covers them and `mxl`'s switch (`ramcode.asm:117-123`).
+8. Two CRC-8s of random data agree 1 time in 256, so a chip out on a random bus reads `UNSTABLE` almost always, not always.
+
+**Proof.** `a-romflaky-e` and `a-romflaky-d` (the real OS, RAM good, `--romflaky E000-F000:1` and `D800-E000:1`): the row says `UNSTABLE` with no CRC, the words are the letter and "unstable", the other chips are named right, the verdict is a fault. `a-xl-romflaky-c` (`--xl --osrom @29F133F7 --romflaky C000-D000:1`): `OS XL/XE` `UNSTABLE`. `a-nochip-e-noise` (12 seeds): `UNSTABLE` every seed; `go-noE000` (`tools/deadtest.py:667-670`) still hands over. `a-nochip-e-quiet`: `NOT THERE` still. A twin with a steady bad byte (`--rompoke`): still `UNKNOWN` (T5). A timing check on each machine.
+
+### FX8. XL/XE: a PIA select fault reported as a bad OS ROM (new)
+
+**Today.** On an XL/XE with the PIA's A0 pin at 0, $D301 is $D300, so port B is out of reach. Stage A's machine test (`rstart`, `src/deadtest/ramcode.asm:30-40`, calling `MACHTEST`) writes PB0 = 0 to switch the OS out (`src/common/machtest.asm:32-33`); the write lands on port A, no RAM shows under the OS, and the XL/XE is taken for a 400/800. Its 16K OS is then read as three 400/800 chips, all `unknown`, and `R_ROMBAD` bit 0 is set; the PIA check sets bit 4 later (`chips.asm:171-205`). The round speaks and beeps only the first set bit, the PIA last (`show.asm:292-312`, `:519-547`). So the user sees red, all RAM `OK`, three `unknown` OS rows, `PIA BAD` in row 12, and hears doom, one long, three short and "rom bad". The PIA is never spoken. A1 at either level does the same to the machine test, but the dark screen hides it. That is Mike's answer 6, word for word, at A0 at 0; at A0 at 1 (port A out of reach) the machine is told right and he hears "pia bad".
+
+A false ROM fault outranks the true PIA fault. No fix in Revision 1 named it.
+
+**The fix.** In stage A, the PIA check runs **before** the machine test. With the PIA bad, the OS is not judged: `MACHTEST` and the OS reads are skipped, `R_ROMBAD` bit 0 stays clear, and the OS rows say `OS        NOT CHECKED` (the voice's "not checked"), so the words and the code are the PIA's. The rule is the same on a 400/800, where the machine test happens to come out right: no OS verdict from a test that went through a failed PIA. Stage A's check keeps its values in RAM (`chips.asm:171-174`), which is fine there. D4 Task 2b writes the rule into the tree: PIA proved first.
+
+**Proof.** `a-xl-pia-a0` (`tools/deadtest.py`: `'--xl', '--osrom', '@29F133F7', '--piaa0', '0'`): no row with `unknown`, no serial `UNKNOWN`, the first word bank the PIA's (99), not the ROM's (95), the code four long, one short. Today: three `unknown` rows and bank 95, so it fails on v0.16. The twin `a-xl-pia-a0h` (`--piaa0 1`) passes before and after. `c-pia-a0`'s expectations gain the `NOT CHECKED` OS rows.
+
+**Docs.** The guide's "The PIA's register selects" (`USER-GUIDE.md:544-556`): on an XL/XE a select fault can show as an OS fault until FX8; `faults-design.md:1213`.
+
+### FX9. The suite blames the machine and the OS for a PIA fault (new)
+
+**Today.**
+- The suite's machine test (`src/common/boot.asm:53-68`, `MACHTEST` at `:64`) meets the same trap as FX8: with port B out of reach on an XL/XE it says `FOUND: 400/800  RAM 48K`. On the cartridge that follows a key under A0 at 0 or A1 (until FX2); the RAM formats start the suite from the OS, with no dead test before it.
+- "PIA A1 at 1 from 30 s" on an XL/XE: PORTB writes land on PBCTL, so the suite's summary lists `7 BANK 4 $C000-$FFFF NOT FOUND` under `FOUND: XL/XE  RAM 64K` with `ALL PASSED`, and test 1 can't switch the self-test ROM in (`src/system/t_rom.asm:406-414`) and fails the OS: `OS XL/XE unknown`, `TEST 1 fail, ITEMS 3`. On a 400/800 the same option stays silent, as Mike saw.
+
+**The fix.**
+1. The suite runs the dead test's PIA cross-check (DDRA and DDRB given different values, read back, swapped: `chips.asm:171-205`) before its machine line. Failed: the machine line names the PIA and says the machine isn't known, instead of calling it a 400/800; the RAM test sizes the RAM by what answers. (Revision 2.1) **Where:** just before `jsr detect` (`boot.asm:391`), in every format. Not before the cartridge's `MACHTEST` (`boot.asm:39-70`): that block is the cartridge's only, has no stack and runs before BSS is cleared (`:110-114`), and the tapes and disks have no `MACHTEST` (their machine is `detect`'s). **Reads first:** the check must select the direction registers, a control write; with A1 at 0 a write to PBCTL reaches port B's latch, the XL/XE's MMU. So it first reads PACTL and PBCTL and needs them to read as the suite left them ($3C, bits 0-5); a select fault reads a port there, and it fails with nothing written.
+2. Test 1 checks port B as a live port at each switch (`t_rom.asm:406-414` and the other PORTB writes, `:645-681`, `:887-910`, `:952-999`, `:1063-1082`): before it, the bits it changes read their known values (PORTB `AND #$81` = $81 before the self-test switch); after it, the changed bit reads its new value. A switch that fails either is the PIA's fault: the part behind it is "not checked (PIA)", never an OS fail. The RAM test's bank 4 likewise (`xlram.asm:46-49`, `:105-108`): its summary row says `NOT CHECKED`, never `NOT FOUND`. (Revision 2.1: a read-back of the value written misses the proof's own case, A1 at 1: `lda PORTB` reads PBCTL, $3C, `and #$7F` leaves $3C, and the write and the read-back both go to PBCTL. The before-check catches A1 at 1, the after-check A0 at 0.)
+3. Where the RAM formats have room for the cross-check (about 60-80 bytes); the signals file's image column says which.
+
+**Proof.** `t1-xl-pia-a1h-30` (`carttest.py`: `'--xl', '--osrom', '@29F133F7', '--piaa1', '1', '--piaaat', '30'`, 120 s): never `OS XL/XE unknown`, never `TEST 1 fail` for the OS, and never the bank 4 row's `NOT FOUND`; the PIA named. Fails on v0.16. A twin with no fault: `TEST 1 PASS` as today. `found-xl-pia-a0` and `found-800-pia-a0` (the 32K tape, or the boot disk if the tape can't load): `FOUND: ? (PIA BAD)`. Not checked: whether the tape or the boot disk loads with a PIA select fault.
+
+### FX10. GTIA out: the dead test goes on by itself (new)
+
+**Today.** With GTIA not there, its page reads the empty bus (`fault_inject.vhd:814`). Stage A calls `GTIA BAD`, and then `ANYKEY` reads CONSOL bit 0 and TRIG0 from that same GTIA (`framemac.asm:180-194`). On a random bus "START held" comes up about half the time, so one released frame and one pressed frame go on (`show.asm:117-129`). A scratch GTIA-out model went on with no key at 1.85-2.47 s in 7 of 7 runs (six 400/800 seeds, one 130XE), before any word, and the suite then ran blind on random console keys. On a 64K XL/XE ($FF) the round runs and the words come, as the script expects. The RAM is good here, so it is not FX2's danger; it is a hand-over nobody asked for. fs branch 6f ("START and fire are out") plans the cure for phase 1.
+
+This is a scratch model's result: GTIA out is not in sim.py, and the model doesn't blank the picture. So it is checked on the MiSTer first (open question 5: script step 14 on the 400/800).
+
+**The fix.** Once stage A has called GTIA bad (`R_ROMBAD` bit 2, read only when the RAM passed), the key test reads the keyboard only (SKSTAT), not CONSOL or TRIG0. The keys row says `KEY=GO ON` (a keyboard key) then. With no RAM nothing goes on anyway. (Revision 2.1) **And SELECT and OPTION come from the sticks only**, in the kernel show and the speaker loop. With GTIA out CONSOL reads the empty bus: a 400/800's $D0 says START is down for ever (so no release is seen and no key ever goes on), its bit 2 turns the screen off and its bit 1 restarts the code every frame (`tick`, `show.asm:117-162`; `spk_k`). A random bus does the same half the time. Without this the round never passes doom's first note.
+- **Still open:** the word player's own key test reads CONSOL bit 0 and TRIG0 on every sample (`speak.asm:64-71`), and a key ends the phrase. So on a 400/800 with GTIA out the words are cut at their first sample; the round, the screen and the beep code carry it. Whether the show bank should leave the words out when CONSOL doesn't answer as a GTIA (a new probe; not checked what a real GTIA's CONSOL bits 4-7 read) is for after Mike's look at step 14.
+
+**Proof.** With FX2's GTIA-out model: `go-gtiaout-noise` (400/800 and `--xe`, RAM good, no key, 12 seeds, 30 s): no `hand-over at`. Fails on v0.16 (if the MiSTer agrees). `go-gtiaout-key` (the 400/800's default bus): a keyboard key goes on; fails on v0.16 (START reads down for ever). `go-gtiaout-800-round`: the round plays GTIA's code and never hands over. (Revision 2.1) Whether stage A's GTIA check can pass by chance on a random bus: the plan's `a-nogtia-noise` runs it over 12 seeds.
+
+### FX11. `WRONG SET` for a good chip whose partner is out or flaky (new)
+
+**Today.** With no RAM on a 400/800, the $E000 and $F000 turns end in `R8WSET` (`src/deadtest/romid/logic.asm:210-221`): with this chip named as Atari set k, the other socket's CRC-8 is compared with set k's, and anything else is `WRONG SET`. With the $E000 chip out or flaky, the good $F000 chip reads `REV B NTSC      WRONG SET`, "f wrong set"; with $F000 flaky, the good $E000 chip does. On both buses. The guide's meaning is a mixed board, "the other one is from another set" (`USER-GUIDE.md:428`); here the board isn't mixed.
+
+**The fix.** On a mismatch, `R8WSET` looks the other socket's CRC-8 up in the other socket's list of Atari sets (the table it already reads). `WRONG SET` only if it matches another set's chip; otherwise line k, `PASS`, and the other socket's own turn names its fault. Registers only; the read banks are free on the 8 Mbit.
+
+**Proof.** `rid8-nochip-f` (`--ram 0 --nochip E000`): `OS $F000   REV B NTSC      PASS`. Fails on v0.16 (`WRONG SET`). `rid8-flaky-f` (`--ram 0 --romflaky E000-F000:1`): the same. `rid8-wset` (`tools/deadtest.py:1205-1208`, a real mixed board) still says `WRONG SET`.
+
+### FX12. PIA A1 with no RAM: the PIA named once, then the round stops (new)
+
+**Today.** With A1 broken (from power-on or from 30 s) and no RAM, v0.16 shows banks `BAD` and "zero page bad", the OS and chip lines, then `PIA BAD: REGISTER SELECT` and "pia bad" (41 s on a 400/800, 47 s on an XL/XE). The next round starts and stops for good: a static screen, the red flash colour, one doom note held, no words. The guide (`USER-GUIDE.md:549-556`), `tools/deadtest.py:1050-1058` and `faults-design.md:1235` say the PIA's line never comes.
+
+**The fix.** D3: the docs say what happens (the line comes once, then the round stops). The cure is phase 1's (D4 Task 2b): the PIA proved first and nothing stored in it, so the round goes on.
+
+**Proof.** D3: `rid-pia-a1-noram` (`--ram 0 --piaa1 0`): the PIA's line by 50 s and "pia bad". It passes on v0.16: it proves the new words, not a fix. Phase 1: `rid-pia-a1-round`, two rounds each naming the PIA; fails on v0.16.
+
+### FX13. The suite's low-RAM test keeps its own state in the RAM it tests (new; deferred)
+
+**Today** (read from the code and the end PC, not traced step by step). The suite's low-RAM test keeps `BADMASK+1` in the RAM under test (`src/common/boot.asm:203-205`, `:223`; `src/common/vars.asm:105`), so a bit stuck at 0 in all of low RAM reads back 0 there and hides itself; and `PTR+1` can never read 8 with D3 stuck (`boot.asm:260-263`; `vars.asm:119`). The simulator's suite sits silent at about PC $A1DF after the overvoltage hand-over.
+
+**Status: deferred** to the gap roadmap. It is reachable only through FX2's wrong hand-over (or RAM that goes bad after it), and on the RAM formats the OS can't load the suite on such a machine. **Proof:** no check can reach it on v0.16 without FX2's bug. A static rule when it is fixed: the low-RAM test keeps no state in the range it tests.
 
 ## The signal grammar
 
@@ -169,19 +382,20 @@ Words only. In the fault core's `docs/faults-design.md` section 11.3 (the fault 
 
 | # | Rule | Why |
 |---|---|---|
-| G1 | **Rhythm carries the message. Pitch and colour repeat it.** Every code can be read from counts and lengths alone | the suite's speaker has one pitch (`src/common/report.asm:63-83`); pitch register alone is the ear's weakest cue; hue alone fails a colour-blind eye |
+| G1 | **Rhythm carries the message. Pitch and colour repeat it.** Every code can be read from counts and lengths alone | the suite's speaker has one pitch (`src/common/report.asm:63-83`); pitch alone is the ear's weakest cue; hue alone fails a colour-blind eye |
 | G2 | **No two messages share a rhythm** | today "1 long 3 short" is bank 1 bit D2 and also "an OS chip" (`show.asm:209-225`, `:304-306`) |
 | G3 | **Rising is good. Falling is a fault. Level is a notice** (not complete; look at the screen). A fast downward glide, the pew, is an input held | the convention users know: this project's own charge and doom |
 | G4 | **One sentence for every code:** the opener (the verdict), **where** in long low beeps, **what** in short high beeps, the closer, a long silence, again | IBM's long and short; Apple's long gap |
-| G5 | **No count above 4 in one run.** A bigger number is played in fours with a gap: 7 is four, a gap, three | counting falls off past 4; today POKEY is six long beeps and ANTIC seven |
-| G6 | **Three lengths for the counted beeps, 1 : 3 : 6** (0.2 s short, 0.6 s long, 1.2 s closer) and **three gaps, 1 : 3 : 7** (0.2 s inside a group of four, 0.6 s between groups of four inside one number, 1.4 s between where and what, before the closer, and after doom). The tunes (the charge, doom, the notice, the chirp, the pew) have lengths of their own; the 1.4 s gap fences them off from the counts | Morse's spacing; a 1.2 s closer can't be taken for a "where" beep at one pitch; today doom's 0.9 s last note is 0.41 s from the first long beep, so at one pitch "doom, 1 long" can be counted as two longs |
-| G7 | **Every sound on both outputs at once, where the code can do it:** POKEY and the console speaker | Mike's words; today the dead test with POKEY good never touches the speaker (`show.asm:373-390`) |
-| G8 | **One word for one result** on the screen, in the voice and on serial | today the no-RAM screen says `OK` and the voice "pass" for the same chip line. With RAM the chips' row says `OK` too (`stagea.asm:183`); whether it changes with the rest is question 9 |
-| G9 | **Good-news words only with no RAM.** With RAM the voice says the faults, or "dead test pass" once. The chips' good results stay on the screen and silent | Mike: "only necessary there like we decided before"; it is what the code does today |
+| G5 | **No count above 4 in one run.** A bigger number is played in fours with a gap: 7 is four, a gap, three. Phase 1's finding codes too (Mike: "same 4 is consistent.") | counting falls off past 4; today POKEY is six long beeps and ANTIC seven |
+| G6 | **Three lengths for the counted beeps, 1 : 3 : 6** (0.2 s short, 0.6 s long, 1.2 s closer) and **three gaps, 1 : 3 : 7** (0.2 s inside a group of four, 0.6 s between groups of four inside one number, 1.4 s between where and what, before the closer, and after doom). The tunes have lengths of their own; the 1.4 s gap fences them off from the counts | Morse's spacing; a 1.2 s closer can't be taken for a "where" beep at one pitch |
+| G7 | **Every sound on both outputs at once, where the code can do it:** POKEY and the console speaker, words too (the experiment build) | Mike's words, and answer 11; today the dead test with POKEY good never touches the speaker (`show.asm:373-390`) |
+| G8 | **One word for one result** on the screen, in the voice and on serial: `PASS`, everywhere | Mike: "pass, ok can go." |
+| G9 | **Good-news words only with no RAM.** With RAM the voice says the faults, or "dead test pass" once. Good results stay on the screen and silent | Mike: "only necessary there like we decided before" |
 | G10 | **A fault is never green and never plays the charge.** A line that says `BAD` means a red border and doom, on every output | FX1; fs rule T2 |
 | G11 | **One file makes the code's tables, the guide's tables and the checks' expectations**, and the build stops when they differ | Mike: "carefully match the documentation" |
 | G12 | **Every failed part is signalled, not just the first** (see "Loop the other chip tests after a fault") | Mike: "report what it can"; fs rule T1 |
-| G13 | **Several faults: each is a whole item with its own closer.** Doom once, then for each item: marker (if any), where, what, the closer. The 0.6 s gap is used only inside one number. The suite plays at most four items a round; the screen has the rest | today the suite plays every bad bit and every bad bank 0.8 s apart (`report.asm:150-268`). With one gap for two jobs, bit D4 alone (4, gap, 1) would sound like bits D3 and D0 (4, gap, 1) |
+| G13 | **Several faults: each is a whole item with its own closer.** Doom once, then for each item: marker (if any), where, what, the closer. The 0.6 s gap is used only inside one number. The suite plays at most four items a round; the screen has the rest | today the suite plays every bad bit and every bad bank 0.8 s apart (`report.asm:150-268`) |
+| G14 | **Red, green and yellow are the status; every other colour names a part.** The steady border is always the status. A part's colour shows on its code's marker and "what" beeps and on its line, never as a verdict | Mike: "red green yellow are good status indicators. other color could be special indicators." |
 
 ### The alphabet
 
@@ -189,10 +403,10 @@ Words only. In the fault core's `docs/faults-design.md` section 11.3 (the fault 
 |---|---|---|---|---|
 | Short | 888 Hz (RAM), 666 Hz (chips) | a short beep | 0.2 s | "what", counted |
 | Long | 438 Hz (RAM), 330 Hz (chips) | a long beep | 0.6 s | "where", counted |
-| Closer | 220 Hz | a very long beep | **1.2 s** (today 0.6 s) | the end of a code |
+| Closer | 220 Hz | a very long beep | **1.2 s** (v0.16: 0.6 s) | the end of a code |
 | Blip | 780 Hz | a tick | **0.1 s** | the chip marker (two blips) |
 | The charge | 390, 524, 666, 780 Hz | four beeps, three short and one long | 0.11, 0.11, 0.11, 0.33 s | a pass |
-| Doom | 262, 262, 185 Hz | two medium beeps and a long one | 0.24, 0.24, 0.90 s, then **1.4 s of silence** (today 0.41 s) | a fault |
+| Doom | 262, 262, 185 Hz | two medium beeps and a long one | 0.24, 0.24, 0.90 s, then **1.4 s of silence** (v0.16: 0.41 s) | a fault |
 | The notice (dah-di-dah) | 524 Hz, level | long, short, long | 0.6, 0.2, 0.6 s | a notice: not complete |
 | The chirp | a rising sweep, 395 Hz to 1.45 kHz | three ticks | 0.15 s | alive |
 | The pew | a falling glide, 1.9 kHz to 250 Hz, three times | three falling buzzes | each quicker | an input held |
@@ -200,21 +414,23 @@ Words only. In the fault core's `docs/faults-design.md` section 11.3 (the fault 
 
 The dead test's own speaker loop keeps the tune's pitches (`show.asm:766-803`), so there pitch is a second cue on the speaker too. The suite's speaker stays at one pitch, about 980 Hz; G6's lengths make that enough.
 
+**One pitch, two meanings, on purpose.** The chips' short beep (659 Hz, `F_RSHORT`) is the charge's third note (`F_J2`): `hw.asm:73`, `:77`, and the build insists on it (`show.asm:910`). The rhythm tells them apart (G1): the charge is three quick notes rising and a long one; a chip's "what" is 0.2 s beeps after 1.4 s of silence. A check that looks for the charge looks for its other notes or its sequence, never for 659 Hz alone (FX1).
+
 ### Every code, in one table
 
-"Sp" is the console speaker. "Ser" is the serial text, the dead test's only (the suite has no console). A row's colour is the border.
+"Sp" is the console speaker. "Ser" is the serial text, the dead test's only (the suite has no console). A row's colour is the border's status; the part colours (G14) are in "The colours".
 
 **Fixed signals.**
 
 | # | Meaning | Sound (POKEY and Sp) | Colour | Words | Ser | Who | Change from v0.16 |
 |---|---|---|---|---|---|---|---|
-| 1 | Alive: the program runs | the chirp | green, then yellow | - | `DEAD TEST Vx.xx` (dead test) | suite and loaders. The dead test makes no sound at start (inventory 3a) and this design adds none: its first sound is its verdict | the speaker's three ticks added |
+| 1 | Alive: the program runs | the chirp | green, then yellow | - | `DEAD TEST Vx.xx` (dead test) | suite and loaders. The dead test makes no sound at start and this design adds none | the speaker's three ticks added |
 | 2 | Testing | silent | steady yellow | - | - | suite | none |
 | 3 | A pass | the charge (twice for the final pass) | green, bright flash per note | "dead test pass" once (dead test) | `DEAD TEST -- PASS` | all | none |
-| 4 | That many passed, after the charge | one **short high** beep per bank or test (780 Hz, 0.2 s) | bright green flash | - | - | suite | was a 438 Hz 0.6 s beep, the fault's "where" beep. The suite repeats these every 5 s with no charge (`report.asm:333-353`), so "two passed" is two short beeps: the notice (row 7) is long, short, long so the two can't be mixed up at one pitch |
+| 4 | That many passed, after the charge | one **short high** beep per bank or test (780 Hz, 0.2 s) | bright green flash | - | - | suite | was a 438 Hz 0.6 s beep, the fault's "where" beep. The notice (row 7) is long, short, long so the two can't be mixed up at one pitch |
 | 5 | A fault: a code follows | doom | red, bright flash per note | the fault's phrase after the code (dead test) | `DEAD TEST -- FAULT` | all | none |
 | 6 | The end of a code | the closer, 1.2 s | bright red flash | - | - | all | was 0.6 s |
-| 7 | Not complete: nothing failed, but not every test ran, or a count was skipped. Never used when a chip is bad (FX5) | the notice: long, short, long, level | steady yellow | - | - | suite | was the chirp, which meant "alive" too |
+| 7 | Not complete: nothing failed, but not every test ran, or a count was skipped. Never used when a chip is bad (FX5) | the notice: long, short, long, level | steady yellow | - | - | suite | was the chirp, which meant "alive" too (Mike: "sure, yes.") |
 | 8 | A cartridge in the way | the typing | white flash per click, steady white | - | - | suite | the speaker's clicks added |
 | 9 | An input held at start | three pews | orange flash, near black between | - | - | suite; the dead test in phase 1 | the speaker added in the dead test's |
 | 10 | Waiting for an answer | the sound being asked about, or none | purple; black after the answer | - | - | suite | none |
@@ -223,7 +439,7 @@ The dead test's own speaker loop keeps the tune's pitches (`show.asm:766-803`), 
 | 13 | The menu | silent | black | - | - | suite | none |
 | 14 | A memory-test pass finished | the charge's first note | green flash, then green, yellow (an intermittent error seen) or red (a solid one) | - | - | memory test | none |
 
-**Codes.** Each is: doom, 1.4 s, [marker], where, 1.4 s, what, 1.4 s, the closer. With several faults, each is an item with its own closer (G13). The dead test then speaks the phrase, waits, and plays the round again. "4+2" is four long beeps, 0.6 s, two more.
+**Codes.** Each is: doom, 1.4 s, [marker], where, 1.4 s, what, 1.4 s, the closer. With several faults, each is an item with its own closer (G13). The dead test then speaks the phrase, waits, and plays the round again. "4+2" is four long beeps, 0.6 s, two more. Mike chose the marker with today's numbers (answer 9: "marker").
 
 | # | Fault | Marker | Where (long) | What (short) | Phrase (dead test) | Screen line | Ser line | Change from v0.16 |
 |---|---|---|---|---|---|---|---|---|
@@ -231,48 +447,111 @@ The dead test's own speaker loop keeps the tune's pitches (`show.asm:766-803`), 
 | 21 | Bank 1, no RAM | none | 1 | **none**: the closer follows at once | "bank one no RAM" | `BANK 1 ... NO RAM` | `NO RAM` | was 1 long 1 short, the same as D0 bad. Shares its rhythm with rows 24 and 31 on purpose (below) |
 | 22 | Zero page bad | none | 1 | its bit + 1 | "zero page bad" | `ZERO PAGE  BAD` | `RAM: ZERO PAGE BAD` | the grouping only |
 | 23 | Stack page bad | none | 1 | its bit + 1 | "stack bad" | `STACK      BAD` | `RAM: STACK BAD` | the grouping only |
-| 24 | The loaded image failed its checksum | none | 1 | none | - | - | - | none (it already has no "what"). Shares its rhythm with row 21 on purpose (below) |
+| 24 | The loaded image failed its checksum | none | 1 | none | - | - | - | none. Shares its rhythm with row 21 on purpose |
 | 25 | An OS chip | blip-blip | 1 | **the part:** 1 $C000, 2 $D800, 3 $E000, 4 $F000 | with RAM: "ROM bad", "ROM not there", "E unstable"; no RAM: the part's letter and its result | `OS $E000   UNKNOWN`, `NOT THERE`, `UNSTABLE`, ... | the row as shown | was 1 long 3 short for any part |
 | 26 | The PIA | blip-blip | 4 | 1 | "P I A bad" | `PIA BAD` (no RAM: `PIA  BAD: REGISTER SELECT` where it applies) | the row | the marker |
 | 27 | POKEY | blip-blip | 4+2 | 1 | "pokey bad" | `POKEY BAD`; on the speaker's screen `POKEY BAD: BEEPS ON THE SPEAKER` | the row (none when POKEY can't send) | grouped; the marker |
 | 28 | ANTIC | blip-blip | 4+3 | **1** | "antic bad" | `ANTIC BAD` | the row | grouped; the marker |
 | 29 | GTIA | blip-blip | 4+3 | **2** | "G T I A bad" | `GTIA BAD` | the row | was the same code as ANTIC |
-| 30 | Test 1 (the suite's ROM test), item i | blip-blip | 1 | i, in fours | - | `TEST 1 FAIL, ITEMS ...` | - | the marker, so it differs from "bank 1 bit" by rhythm. Shares row 25's shape (below) |
-| 31 | The final result, RAM: bank n bad | none | **n** (above 4 as 4+n) | **none**: the closer follows at once | - | the results page | - | was one long, then each bad bank's number in shorts, so bank 3 bad was "1 long 3 short", the same as row 20's bank 1 bit D2. Now long says where, as everywhere else. One item per bad bank (G13) |
+| 30 | Test 1 (the suite's ROM test), item i | blip-blip | 1 | i, in fours | - | `TEST 1 FAIL, ITEMS ...` | - | the marker. Shares row 25's shape (below) |
+| 31 | The final result, RAM: bank n bad | none | **n** (above 4 as 4+n) | **none**: the closer follows at once | - | the results page | - | was one long, then each bad bank's number in shorts. One item per bad bank (G13) |
 | 32 | Tests 2-7 failed | - | doom only, no code | | - | the test's result | - | none |
 
-The marker is two blips, 0.1 s each, 0.1 s apart, 0.4 s before the first long beep. It says "a chip, not RAM". (An earlier draft had 0.07 s blips, under the research's own floor of 0.08 s, `signals-research.md` 2.5.) The marker is the only thing between the PIA's "4 long, 1 short" and the suite's "bank 4, bit D0", and between POKEY or ANTIC and banks 6 and 7. So it is on Mike's listening list (question 15). If he can't hear it every time, the renumbered set in "Approaches considered" needs no marker.
+The marker is two blips, 0.1 s each, 0.1 s apart, 0.4 s before the first long beep. It says "a chip, not RAM". It is the only thing between the PIA's "4 long, 1 short" and the suite's "bank 4, bit D0", and between POKEY or ANTIC and banks 6 and 7, so it is on Mike's listening list once the codes are built (open question 8). The part colour (G14) flashes on it too, as a second cue.
 
 **Rows that share a rhythm on purpose.** G2's check lists these as one message each and fails on any other match.
-- **Rows 21, 24 and 31 (for bank 1): "n long, no short, the closer"** means "all of n is bad, no bit named". Row 21 is the dead test's, row 24 a loader's, row 31 the suite's final result. They never play in the same program.
-- **Rows 25 and 30: marker, 1 long, n short** means "the ROM test, item n": the dead test's OS part and the suite's test 1. That holds only if the signals file gives both the same numbering. Whether test 1's item numbers match the parts 1 to 4 was not checked here. If they don't, row 30 needs a different "where" count and the check will say so.
+- **Rows 21, 24 and 31 (for bank 1): "n long, no short, the closer"** means "all of n is bad, no bit named". They never play in the same program.
+- **Rows 25 and 30: marker, 1 long, n short** means "the ROM test, item n". That holds only if the signals file gives both the same numbering. Whether test 1's item numbers match the parts 1 to 4 was not checked; if they don't, row 30 needs a different "where" count and the check will say so.
 
 **What G2's check must try,** besides every pair of rows: bit D4 alone against bits D3 and D0; every set of two bad banks; the PIA, POKEY and ANTIC against the suite's banks 4, 6 and 7 bit D0 with the marker taken out (it must then fail, which proves the marker is what tells them apart); "n passed" for n from 1 to 8 against the notice; doom and one long against two longs.
 
-**The phase 1 finding codes** (more "The sound": families up to 11; the phase 1 plan's 12 long and 1 short for the CPU, and "n long and 9 short" for RAM that forgets) follow G5 when they are built: twelve is three groups of four, nine is 4+4+1. Whether they should become two small digits instead is an open question.
+**The phase 1 finding codes** (more "The sound": families up to 11; the phase 1 plan's 12 long and 1 short for the CPU, and "n long and 9 short" for RAM that forgets) follow G5: twelve is three groups of four, nine is 4+4+1 (Mike, answer 16).
 
 ### The colours
 
-Every colour and its meaning stay. Two small changes, and one thing left alone.
+Mike: "red green yellow are good status indicators. other color could be special indicators. a distinct additional color per chip,  additional error code colors."
 
-| Change | Why |
+**The status colours: no change.** Red, green and yellow keep every meaning in the guide's table. The steady border is always the status. The reds stay `$34` steady and `$38` flash (Revision 1's question on the red flash is closed by this answer).
+
+**The part colours: new.** One colour per part. A part's colour says which part, never good or bad.
+
+| Part | Colour | Its flash (Atari value, RGB) | Brightness (0-14) | Its line's text (COLPF2; the text at `C_LUM`) |
+|---|---|---|---|---|
+| The OS ROM (every OS chip) | white | `$0E` `#F2EAF7` | 14 | `$00`: grey `#CBC3D0`, as today |
+| The PIA | cyan | `$AC` `#5DD8FF` | 12 | `$A0`: `#5DD8FF` |
+| POKEY | pink | `$4A` `#FD7FB6` | 10 | `$40`: `#FEA3DB` |
+| ANTIC | blue | `$86` `#3E5CD7` | 6 | `$80`: `#B2C1FF` |
+| GTIA | violet | `$68` `#B060DF` | 8 | `$60`: `#FDABFE` |
+| RAM | red: the status, as today | `$38` `#D15D57` | 8 | its rows keep their status colours (green, red, grey) |
+
+The RGB values are from the MiSTer's NTSC palette, `ntsc.act`, the file `tools/docshots.py` makes the guide's swatches from (`docshots.py:22`, `:208-215`). So they match the guide's existing RGB column.
+
+**What was decided, and why.**
+- **The OS as one part, not one colour per chip.** After red, green and yellow, and the colours that already mean something (orange `$28`, the stuck stick, `src/common/stuck.asm:19`; purple `$56`, waiting; white `$0E`, a cartridge in the way; grey `$04`, a bank with no RAM), the palette has about five hues that don't look like a status. In this palette the low steps of hues `$2x`-`$4x` look red and of `$Bx`-`$Fx` look green. Which OS chip is the code's "what" count and the line's address.
+- **RAM keeps red.** Its rows are the status rows already, its bank is the "where" count, and its bit is the box. One colour per bank (three in the dead test, eight in the suite) can't be told apart, and a sixth part brightness doesn't exist (below).
+- **Two clashes accepted.** The OS's white is the suite's "cartridge in the way" white, which comes with the typing sound; the dead test never shows that. GTIA's violet is near the suite's purple "waiting for you", which is a steady border, never a flash in a code.
+
+**Where they show.** The border keeps red, green and yellow as the status.
+1. **The border's flash during a code** (the "error code colours"). The marker's two blips and the "what" (short) beeps flash in the part's colour. Doom, the "where" (long) beeps and the closer flash red, and between notes the border is the status, red. So a chip's code reads, in colour: red (doom), the part (marker), red (where), the part (what), red (closer). RAM's codes stay red throughout. This is in the dead test with RAM, the suite's chip codes (FX5) and test 1's code, and in phase 1 every line's code in the round.
+2. **The part's line.** In the no-RAM round each turn's line (row 9) is drawn in its part's colour; in phase 1, with or without RAM, every part's line. The OS lines are grey, which is the OS's colour. With RAM before phase 1, row 12 holds all four chips in one row, and mode 2 gives one hue a row: it stays grey.
+3. **The speaker's screen** (POKEY out, or its timer dead) in POKEY's pink, title and line, until phase 1 removes it.
+4. **Not** on the steady border, the RAM rows or the verdict row: those are the status.
+
+**Brightness, for a black-and-white set.** The brightness steps already in use: black 0 (the suite's gaps between beeps: "its pause, black and silent", `src/common/report.asm:88-89`), steady red 4, the red flash 8, steady green 8, the green flash 12, yellow 12. The parts' flashes are 14, 12, 10, 6 and 8. Over a fault's steady red (4), the OS, the PIA, POKEY and ANTIC each flash at a brightness no other flash in a fault code has. GTIA shares the red flash's 8, so on a black-and-white set GTIA's code looks as every code looks today. Why not step 2: the suite's gaps are black, so a step-2 flash is lost there. With 0, 4 and 8 taken, five parts need five of 2, 6, 10, 12 and 14, and 2 doesn't work. GTIA takes the shared step because it is the chip that makes the colours: when it fails, its colour is the least to be trusted anyway. Its count (4+3, then 2 short) and its line name it. The line text is the same brightness for every part (`C_LUM`, `src/deadtest/main.asm:28`), as today: on a black-and-white set the words name the part.
+
+**When GTIA or ANTIC is the bad chip.**
+- **GTIA** makes every colour: the border, the rows and the boxes are its registers. With GTIA bad any colour can be wrong, the status colours included; with GTIA out the core blanks the picture and nothing shows. Nothing depends on a colour (G1): the sound and the words carry every code. "GTIA collisions dead" leaves the colours working, so its violet shows. The guide says: with `GTIA BAD`, trust no colour; listen and read.
+- **ANTIC** draws the rows. With its counter stuck the kernel is out of step (REPORT B5), so a line and its colour land together wherever ANTIC puts them. The border's flash doesn't depend on ANTIC's rows: it is written into GTIA at a note's start, between frames (`show.asm:383-386`), timed by POKEY. So with VCOUNT stuck the flashes stay right. With ANTIC not there there is no picture; the sound carries it.
+
+**The no-RAM rules.**
+- **A, X and Y only.** A colour is an immediate or a table read (`lda tbl,x`). Nothing is stored for it.
+- **No flag in a chip.** No colour or part number is kept in the PIA or POKEY.
+- **Where the part comes from.**
+  - The no-RAM round: each turn has its own display bank, assembled for that turn (`src/deadtest/romid/turn.asm:1-3`; the turns, `tools/build.py:406`). So its colour is an assemble-time constant, `ROW9COL`, put in row 9's existing `lda #0` (`frame.asm:143`), from the signals file. The show bank defines it as 0, so its row 9 is unchanged.
+  - The show bank with RAM: the part is the first set bit of `R_ROMBAD`, in the page stage B passed, the byte `skr` reads to pick the code (`show.asm:292`). Stage A leaves the part's flash colour beside it (one byte), so a chip note's start reads one byte. Chip notes are played only when the RAM passed.
+  - Phase 1's linear round: from a table by the round's position (the item's position in Y's bits 1-5), never stored.
+- **The frame kernel's row timing.** The line's colour is the row's existing COLPF2 write with a different immediate: the same two bytes and two cycles (`frame.asm:142-144`), no new write. The flash is written at a note's start, after the frame's last row (row 23, `frame.asm:224-225`) and before the next frame's `WAITVC 124` (`frame.asm:50`): about 40 lines of slack, not row-timed. The speaker loop's flash is the same (`show.asm:790-791`).
+- **The position limit** (Y's bits 1-5) is unchanged: colours add no position.
+
+**Which images carry them.**
+
+| Image | Part colours |
 |---|---|
-| The red flash stays `$38` and steady red `$34` (no change) | an earlier draft moved the flash to `$36`, so that no red shared a brightness with a green. That left the flash one brightness step above steady red, of 8 steps (`signals-research.md` 2.6): the hardest flash to see, just where a black-and-white or colour-blind viewer is told to read the flash. So the two-step flash stays. Steady green and the red flash still share brightness 8; that is accepted, since a flash is not taken for a steady colour. Mike looks at it on the 800. The other choice, if he wants the brightnesses apart: steady red `$32` with the flash at `$36` |
-| The speaker's screen follows G10 | FX1 |
-| The guide's colour table gains a brightness column and the line "on a black-and-white or mis-tuned screen, read the flash and the text, not the colour" | hue depends on the TV; brightness survives |
+| the 8 Mbit cartridge (the dead test, the no-RAM round, the suite) | all of them |
+| the standalone 8K dead test (`carts/diag-deadtest.car`) | none: it shows no OS or chip lines (`frame.asm`'s STANDALONE build) and has no room (`show.asm:19-21`; `framemac.asm:7-9`). It keeps v0.16's colours |
+| the 8K tapes and the 8K disk set | none: no room. They keep v0.16's |
+| the boot disk, the 16K and 32K tapes | test 1's code in the OS's white, where the image still fits with no tested code shaved (a five-byte table and a lookup). The signals file's column says which |
 
-The dead test's rows already carry a word (`OK`, `BAD`, `NO RAM`) and a shape (the bit boxes), so none depends on colour alone.
+**The guide's colour table** (`docs/USER-GUIDE.md:743-767`) is made from the signals file (G11). Every row gets a brightness column. Under the status rows, a group "Part colours", one row each: the swatch (`tools/docshots.py`'s swatches, extended), the name, the RGB, the brightness, and "flashes on the marker and the short beeps of this part's code; this part's lines are in this colour". Its lines: "Red, green and yellow say how it went. The other colours say which part. On a black-and-white or mistuned set, read the brightness, the words and the beeps." And: "With `GTIA BAD`, trust no colour."
 
 ### The words
 
-| Result | Screen today | Voice today | Proposed, all outputs |
-|---|---|---|---|
-| A chip line passed (no RAM) | `OK` | "pass" | `PASS` on the screen and serial too. The ROM lines already say `PASS`; no new word file |
-| A chip not checked | `--` | "not checked" | `NOT CHECKED` if the row has room, else `--` stays and the guide says what it means |
-| A fault with RAM | as now | as now | none |
-| Good results with RAM | on the screen | silent | none (G9) |
+Mike: "pass, ok can go." `PASS` is the one word for a good result, on the screen, in the voice and on serial.
 
-With RAM the chips' row says `OK` (`stagea.asm:183`). If `PASS` is the one word, that row changes too, if it fits: `ANTIC PASS GTIA PASS POKEY PASS PIA PASS` is 40 characters with single spaces, the whole width of the screen, so it is tight and the builder checks the real row. If Mike would rather keep `OK` there, then `OK` is the one word on every screen and the voice's "pass" is its spoken form. Question 9.
+| Result | Screen today | Voice today | All outputs |
+|---|---|---|---|
+| A chip line passed (no RAM) | `OK` (`romtext.txt:213-220`) | "pass" | `PASS`. No new word file |
+| The with-RAM chips' row | `OK` (`stagea.asm:183`) | silent (G9) | `PASS` (layout below) |
+| A RAM row passed | `OK` (`text.txt:7-20`: zero page, stack, banks) | silent | `PASS`: `ZERO PAGE  PASS`; `BANK 1 $0000-$3FFF  PASS      76543210` (the digits stay in columns 30-37, under the boxes) |
+| A chip not checked | `--` | "not checked" (`words.txt`, the word `skipped`) | `NOT CHECKED` on the no-RAM line (`GTIA       NOT CHECKED`); `--` stays in the with-RAM row, which has no room; the guide says `--` is "not checked" |
+| A fault | as now | as now | none |
+
+**The with-RAM chips' row, in 40 columns.** Today (`stagea.asm:183`, copied to the row by `chips.asm:209-217`, 40 bytes):
+
+```
+column   0         1         2         3
+         0123456789012345678901234567890123456789
+today    ANTIC OK  GTIA OK  POKEY OK  PIA OK
+PASS     ANTIC PASS GTIA PASS POKEY PASS PIA PASS
+faults   ANTIC BAD  GTIA --   POKEY BAD  PIA PASS
+```
+
+- Today: 35 characters and five blanks. `BAD` goes at columns 6, 15, 25 and 33 (`BADAT`, `chips.asm:259`, `:263`, `:273`, `:277`); `--` at 15-16 (`chips.asm:268-269`).
+- With `PASS`: exactly 40 characters, single spaces; the five padding blanks go. The results sit at 6-9, 16-19, 27-30 and 36-39.
+- `BADAT` goes to columns 6, 16, 27 and 36, and writes four characters, `BAD` and a blank, so no `S` is left behind. `--` goes to 16-17, with 18-19 blank.
+- Column 39 is used for the first time on this screen (row 14's tries sit at column 38, `chips.asm`'s `R_LINES+200+38`). Column 0 is in use today, so a TV that cuts the edges cuts both alike.
+- Serial sends the row as shown (`conbank.asm:77-93`), so it reads the same. With RAM good results are not spoken (G9).
+- The suite's own result screens: not checked here; the builder greps them for `OK` as a result word.
 
 The tree design's goal 1 says "Every result is shown and spoken, every round, on every machine" (`2026-11-26-deadtest-tree-design.md:97`). It gains a line: "with RAM, good results are shown, not spoken."
 
@@ -280,89 +559,79 @@ The tree design's goal 1 says "Every result is shown and spoken, every round, on
 
 | What | How | Cost and risk |
 |---|---|---|
-| The suite's beeps | already on both | none. Optional later: three speaker pitches from the tone table; not needed with G6 |
-| The dead test's beeps, POKEY good | in phase 1's plain show the CPU is free during a note: the counted tone loop the speaker loop has today sets POKEY's tone and flips the speaker at the same pitch. In the kernel show the flip can come only at row syncs: a rough buzz, good for counting | changes phase 1's sound steps from a fallback chain (words, then tones, then the speaker: gap T1-5) to "always both". The plan is edited before it is built |
+| The suite's beeps | already on both | none |
+| The dead test's beeps, POKEY good | in phase 1's plain show the CPU is free during a note: the counted tone loop the speaker loop has today sets POKEY's tone and flips the speaker at the same pitch. In the kernel show the flip can come only at row syncs: a rough buzz, good for counting | phase 1's sound steps change from a fallback chain (words, then tones, then the speaker: gap T1-5) to "always both" |
 | The dead test's words | in the word player's page loop, after each sample goes to AUDC1, its top bit goes to CONSOL: two instructions a sample, A only | about 10 bytes a page loop, about 6 KB over the 26 word banks; each bank's free room is checked by the build |
-| Quiet between syllables | the word files are made with near-middle samples pinned to 7, so the top bit doesn't chatter in a silence | a tool change (`tools/mkwords.py`) and new word files; no code |
-| Words when POKEY is out | the word player is timed by ANTIC's line sync (`speak.asm:49-78`), not by POKEY. So the plain show can speak on the speaker alone; its key check reads SKSTAT, which is skipped when POKEY failed its probe | phase 1's plain show |
-| On an XL/XE | the speaker is mixed into the TV sound with POKEY, so the one-bit copy will roughen the voice | to be heard on the 800XL first. If worse: both only on a 400/800, or only when POKEY's probe fails |
+| Quiet between syllables | the word files are made with near-middle samples pinned to 7, so the top bit doesn't chatter in a silence | a tool change (`tools/mkwords.py`) and new word files |
+| Words when POKEY is out | the word player is timed by ANTIC's line sync (`speak.asm:49-78`), not by POKEY. So the plain show can speak on the speaker alone | phase 1's plain show |
+| On an XL/XE | both outputs at once, as on a 400/800 (Mike's pick). The speaker is mixed into the TV sound with POKEY there, so the one-bit copy roughens the voice | if it is worse in the listening, a build switch makes it the 400/800 only, or only when POKEY's probe fails |
 
-**Is speech on a one-bit speaker realistic?** Probably understandable, certainly ugly. For it: speech cut to two levels kept 50 to 90% of its words in the classic tests; this is a closed list of 32 words printed in the guide; and the suite's fifth "hello" in test 6 already plays this way (`src/cart/hello.asm:184-195`). Against it: the 400/800's small speaker, and short words that differ mostly in consonants ("C", "D", "E", "bit", "bad"). The steps, cheapest first:
-1. Mike listens to the fifth "hello" in test 6 on the 800 and the 800XL. No build.
-2. One experiment build with the top-bit write and the pinned word files (the gap roadmap's D20, pulled forward).
-3. If the letters can't be told apart on the speaker: "charlie, delta, echo, fox" for C, D, E, F.
-
-**If Mike says no to speech on the speaker,** the beep code is the speaker's whole message. That is why every code above is complete by rhythm alone, down to which OS chip, and ANTIC against GTIA.
+**The speech experiment: a go.** Mike, on the speaker's sound: "it's good just scratchy, same sound almost, completely fine." On words there: "that has been working more fun with a real console speaker." The experiment build (the gap roadmap's D20, pulled forward): the top-bit write and the pinned word files, both outputs, every machine. Then Mike listens on the 800 and the 800XL. If the letters can't be told apart on the speaker ("C", "D", "E", "bit", "bad" differ mostly in consonants), the fallback is "charlie, delta, echo, fox" for C, D, E, F. If the speech is dropped later, the beep code is the speaker's whole message, which is why every code above is complete by rhythm alone.
 
 ### One file for the signals (G11)
 
-A new source, `src/common/signals.txt` (the name is the builder's), one row per signal and code: its id, meaning, element list, colour, phrase, screen text, serial text, and which images carry it. From it the build makes:
-- the tone tables (`tt_frq`, `tt_len` in `src/common/report.asm:44-60` and the dead test's copy, `src/deadtest/show.asm:38-53`);
+A new source, `src/common/signals.txt` (the name is the builder's), one row per signal and code: its id, meaning, element list, status colour, part colour, phrase, screen text, serial text, which images carry it, and its v0.16 alternate. From it the build makes:
+- the tone tables (`tt_frq`, `tt_col`, `tt_len`, `tt_gap` in `src/common/report.asm:44-60` and the dead test's copy, `src/deadtest/show.asm:38-53`), and the part colour table and `ROW9COL`s;
 - the guide's "Colours" and "The beep code" tables and the dead test's code table, between markers in `docs/USER-GUIDE.md`;
-- the expectations `tools/deadtest.py` and `tools/carttest.py` test the sounds against.
+- the expectations `tools/deadtest.py` and `tools/carttest.py` test the sounds and colours against.
 
-A build check fails when the guide's tables differ from what the file gives, and a static check proves G2: no two rows have the same rhythm, except the pairs named above as one message.
+A build check fails when the guide's tables differ from what the file gives, and a static check proves G2: no two rows have the same rhythm, except the pairs named above.
 
-**Which images carry what.** The standalone 8K dead test (`carts/diag-deadtest.car`) shares the tone logic but has no speaker and no words (`show.asm:19-21`), and no room even for counted waits (`framemac.asm:7-9`). The 8K tapes are as tight. The rule for them:
+### Keeping v0.16's sounds (Mike's answer 15)
+
+Mike: "ok, preserve the jingles to put back maybe." The new sounds are the default; v0.16's are kept in the signals file as **named alternates**, so any can be put back by a build switch.
+
+| Alternate | v0.16's sound | New default |
+|---|---|---|
+| `closer.v16` | the closer at 0.6 s | 1.2 s |
+| `doomgap.v16` | 0.41 s after doom | 1.4 s |
+| `passbeep.v16` | the per-bank pass beep: 438 Hz, 0.6 s | 780 Hz, 0.2 s |
+| `notcomplete.v16` | the start-up chirp | the notice: long, short, long |
+| `bank1noram.v16` | bank 1 no RAM: 1 long, 1 short | 1 long, no short |
+| `final.v16` | the final result: 1 long, then each bad bank's number in shorts | n long per bad bank |
+| `chipcodes.v16` | the OS: 1 long, 3 short for any part; the PIA, POKEY, ANTIC/GTIA: 4, 6, 7 long and 1 short, no marker, ANTIC and GTIA alike | the marker, the part, groups of four, GTIA's 2 short |
+| `grouping.v16` | counts played straight, no fours; one gap for every job | G5, G6, G13 |
+| `colours.v16` | every flash red or green; chip lines grey | the part colours |
+
+**How a switch works.**
+- `tools/build.py --signals v16` takes every alternate; `--signal closer=v16` (repeatable) takes one.
+- An alternate that is only table data (a length, a pitch, a colour) changes the generated tables and nothing else.
+- An alternate that changes a code's shape (the marker, the groups, the items' own closers) sets an assembler flag in the generated `build/signals.asm`, and the code keeps both paths under `.if`. Each path is in the cartridge's free banks; where an image has no room for both, the signals file's image column says which it carries.
+- The checks' expectations come from the same file with the same switch, so a v16 build is checked against v16's sounds.
+- So the alternates don't rot: the static check assembles the v16 tables and flags on every build (not a whole second build).
+
+### Which images carry what
+
+The standalone 8K dead test (`carts/diag-deadtest.car`) shares the tone logic but has no speaker and no words (`show.asm:19-21`), and no room even for counted waits (`framemac.asm:7-9`). The 8K tapes are as tight. The rule for them:
 - they take what is table data (the closer's length, the 1.4 s gaps, a code's counts) if the image still fits with no tested code shaved;
-- what needs new code (the marker, the groups of four, if the builder finds they do) they don't get, and they keep v0.16's code for that row.
+- what needs new code (the marker, the groups of four, the part colours) they don't get, and they keep v0.16's for that row.
 
-The signals file's "which images carry it" column says so per code. The guide prints a line from it ("on the standalone dead test and the 8K tapes: ..."), and `README.md:23` ("the same tests, screens, colours and beeps") is reworded if any image differs. "One grammar" then means one table with its exceptions named, not that every image plays every code.
-
-## FX7. The with-RAM CRC-8 second pass
-
-Mike: "crc32 should also do a 2 pass crc8 to report unstable like the no ram, sounds, lines exist."
-
-**Status: built now, in D3, unless Mike says "wait".** He asked for it in so many words. "Wait for D4 and D7" is his option (question 6), and the CRC investigation recommended it. Two things he should know before choosing:
-1. **The code lives one phase.** It adds about 180 bytes of ROM-verdict code that rests on RAM. fs lists exactly that as what his rule 9 removes in phase 1 (`2026-11-29-fault-suite-design.md:123-125`).
-2. **The method is not the no-RAM reader's.** That reader finds `UNSTABLE` by reading each byte twice in a row (`romid/logic.asm:113-121`). Two CRC passes are about a quarter of a second apart. So a fault that changes slowly could be `UNSTABLE` with RAM and a wrong-CRC name with no RAM, and one that flickers fast but rarely could go the other way. Phase 2's double read of every 2K ends the difference.
-
-**Today.** With RAM, stage A reads each OS chip once into a CRC32 (`src/deadtest/ramcode.asm:52-84`, the loop at `:199-229`). A chip whose CRC matches nothing is `UNKNOWN`; there is no "unstable" result (`:249-253`). So a flaky bit at $E000 is `UNKNOWN`, "ROM bad" with RAM; `UNSTABLE`, "E unstable" with no RAM (`romid/logic.asm:113-121`); and `UNSTABLE` in test 1 (`src/system/t_rom.asm:15-33`). A chip that is out, on the core's default random bus, is `UNKNOWN` too, where the fault core's doc promises `NOT THERE`.
-
-**The design.**
-1. On the first read of a chip, a CRC-8 is worked out beside the CRC32, from the same bytes.
-2. Then a second read of the same chip, by CRC-8 only.
-3. If the two CRC-8s differ, the chip's name number is a new one, `$FD`, **unstable**, and the CRC32 is not looked up or shown (it means nothing).
-4. `$FD` shows `OS $E000   UNSTABLE`, letter for letter the no-RAM line (`romtext.txt:150`, `:167`, `:194`); serial sends the row as shown (`conbank.asm:77-93`); the voice says the part's letter and "unstable" with words already in the word banks (`words.txt:35`); the code is row 25's.
-5. **Unstable is found before not there.** A chip out on a random bus then reads `UNSTABLE`, which is true of what the CPU sees and matches the no-RAM line for the same fault.
-6. Cost: about +0.25 s on a 400/800 and +0.5 s on an XL/XE; about 180 bytes of stage A's RAM code, of 360 free (`ramcode.asm:331-333`). The CRC-8 table is read from the cartridge's ROM, not built in RAM (whether the no-RAM reader's table can be shared in stage A's bank is left to the builder; if not, a table-free CRC-8 costs time, not RAM).
-7. All state is in the page stage B passed, as stage A's is today. In the bank-2 build the second read's loop stays below $5000 (`ramcode.asm:230-233`).
-
-**How it ends.** Phase 1 stops running stage A, and the no-RAM reader names the ROMs with RAM too; phase 2 (D7) reads every 2K twice by CRC-8. This design's check stays through both: it is written against the outputs, not against stage A.
-
-**Proof.**
-- `a-romflaky-e` and `a-romflaky-d` (the real OS, RAM good, `--romflaky E000-F000:1` and `D800-E000:1`): the row says `UNSTABLE` with no CRC, the words are the letter and "unstable", serial has the row, the other two chips are named right, the verdict is a fault.
-- `a-nochip-e-noise` (`--nochip E000 --emptyread noise`, 12 seeds): `UNSTABLE` every seed. `go-noE000` (`tools/deadtest.py:667-670`) still hands over.
-- `a-nochip-e-quiet` (the quiet bus): `NOT THERE` still.
-- A twin with a steady bad byte (`--rompoke`): still `UNKNOWN`, so a steady fault is never called unstable (T5).
-- A timing check: stage A's time on each machine is under the new limit.
+The signals file's "which images carry it" column says so per code. The guide prints a line from it ("on the standalone dead test and the 8K tapes: ..."), and `README.md:23` ("the same tests, screens, colours and beeps") is reworded if any image differs.
 
 ## Loop the other chip tests after a fault
 
 Mike: "It should loop the other chip tests to report what it can."
 
 **Today.**
-- **POKEY out or its timer dead:** the speaker's screen has two rows, the title and one line. With RAM good, stage A's results are in RAM but the screen doesn't point at them. With no RAM the OS and chip turns never start, because they are timed on POKEY (`show.asm:727-748`, `:972`, `:343-364`). The screen never even says `NO RAM`.
-- **POKEY good, RAM good:** the chips are checked once, at power-on, by stage A. Each round repeats one fault's code and phrase only, in this order: RAM bank 1, 2, 3, the ROMs, ANTIC or GTIA, POKEY, the PIA (`show.asm:209-312`, `:519-547`). A second bad chip is on the screen but never beeped or spoken.
+- **POKEY out or its timer dead:** the speaker's screen has two rows, the title and one line. With RAM good, stage A's results are in RAM but the screen doesn't point at them. With no RAM the OS and chip turns never start, because they are timed on POKEY (`show.asm:727-748`, `:972`, `:343-364`). Confirmed on the XL/XE.
+- **POKEY good, RAM good:** the chips are checked once, at power-on, by stage A. Each round repeats one fault's code and phrase only, in this order: RAM bank 1, 2, 3, the ROMs, ANTIC or GTIA, POKEY, the PIA (`show.asm:209-312`, `:519-547`). A second bad chip is on the screen but never beeped or spoken. (FX8 is the case where that order hides the true fault.)
 
-**The rule (G12).** Every round, every part the dead test can still reach is checked again, and **every** failed part gets its own line on every output that still works: its screen line, its serial line, its code and its phrase. A part that can't be checked because another failed says so (`GTIA  --`, "not checked"), and never `BAD` (T5). The order is the tree's.
+**The rule (G12).** Every round, every part the dead test can still reach is checked again, and **every** failed part gets its own line on every output that still works: its screen line in its part's colour, its serial line, its code and its phrase. A part that can't be checked because another failed says so (`NOT CHECKED`), and never `BAD` (T5). The order is the tree's.
 
 **Who builds it.** Phase 1 (D4), which already plans it:
 - Task 4, the plain show: `spk_loop` goes; with POKEY out the round reaches every OS and chip line, counted, with each line's code on the speaker (`2026-11-29-deadtest-tree-phase1.md:611-660`; gaps B-6g, B-7f, T1-5).
 - Stage A is not run any more, so with RAM good the chips are checked every round by the same turns the no-RAM round uses.
 
 **What this design adds to phase 1's plan:**
-1. **With RAM, the round plays one code and one phrase per failed part, in the tree's order,** not the first only. The position is where the code is in the linear round, as in the no-RAM round today: no counter, no flag in a chip.
-2. **Each line's code is row 20-29's**, so the no-RAM lines, which have no code today (more: "The lines have no beep code"), gain one on the speaker.
+1. **With RAM, the round plays one code and one phrase per failed part, in the tree's order,** not the first only. The position is where the code is in the linear round: no counter, no flag in a chip.
+2. **Each line's code is row 20-29's**, so the no-RAM lines, which have no code today, gain one, with its part colour on the flash.
 3. **G9 holds:** with RAM the good lines are shown and sent to serial but not spoken.
 
-**Before phase 1, only on Mike's word:** with RAM good, a second display list for the speaker's screen that also points at stage A's lines in RAM (`R_LINES`, `R_FRAG`, `ramcode.asm:13-14`), which ANTIC draws without POKEY. It is work on code phase 1 deletes, so it is not in D3 by default.
-
 **Proof (phase 1's checks, named here so they match what Mike saw).**
-- `plain-nopokey-ram` and `plain-nopokey-noram` (`--nopokey`, `--pokeyt4dead`; RAM good and `--ram 0`): every OS line and chip line shows each round; `NO RAM` shows when there is none; each line's code is on the speaker.
+- `plain-nopokey-ram` and `plain-nopokey-noram` (`--nopokey`, `--pokeyt4dead`; RAM good and `--ram 0`; and `-xl`): every OS line and chip line shows each round; `NO RAM` shows when there is none; each line's code is on the speaker.
 - `round-two-chips` (`--pokeydead --gtiadead`, RAM good): both codes and both phrases each round, in the tree's order.
-- `nopia-noise-round` (RAM good, `--nopia --emptyread noise`, several seeds): the PIA is named and the round goes on; the zero page and stack rows never flicker.
-- `pia-a1-power` (phase 1's own, for "PIA A1 pin at 0" from power-on): `RAM: SEE THE PIA LINE`, `PIA  BAD: REGISTER SELECT` shown and spoken.
+- `nopia-noise-round` (RAM good, PIA out on the machine's own bus, several seeds): the PIA is named and the round goes on; the zero page and stack rows never flicker.
+- `pia-a1-power` (phase 1's own): `RAM: SEE THE PIA LINE`, `PIA  BAD: REGISTER SELECT` shown and spoken; `rid-pia-a1-round` (FX12).
 
 ## The doc changes
 
@@ -370,129 +639,143 @@ So the guide matches the code exactly. "M" numbers are the inventory's mismatche
 
 | Doc | Where | Change |
 |---|---|---|
-| `docs/USER-GUIDE.md` | "Colours" (`:743-767`) and "The beep code" (`:769-817`) | both tables made from the signals file (G11). Until that is built, by hand: |
-| | `:779-781` (M1) | say the suite beeps on the console speaker too, at one pitch, so there the lengths are the code |
+| `docs/USER-GUIDE.md` | "Colours" (`:743-767`) and "The beep code" (`:769-817`) | both tables made from the signals file (G11); the part colours and a brightness column. Until that is built, by hand: |
+| | `:779-781` (M1) | the suite beeps on the console speaker too, at one pitch, so there the lengths are the code |
 | | `:794-795` (M2) | the ROM test's short beeps **count the failed item's number**, not "one per failed item" |
-| | `:804` (M3) | the final result: short beeps counting each bad bank's number, a group per bank |
+| | `:804` (M3) | the final result: as row 31 |
 | | `:751`, `:773-781` (M4) | the per-bank pass beep is listed, with its new sound (row 4) |
 | | `:812-815` (M5) | a bad image checksum is doom, one long, the closer |
 | | `:766`, `:771` (M6) | "every colour comes with a sound" is not true of yellow "testing", purple, or black: say which do |
-| | `:319-320` (M7) | the dead test's code table becomes rows 20-29; the lower tones are all the chips', not only the OS chip's |
+| | `:319-320` (M7) | the dead test's code table becomes rows 20-29 |
 | | new, after the code table (M8) | which faults are beeped and spoken in a round, and in what order (G12) |
 | | `:359-362` (M9) | "With POKEY out": drop "the charge on a pass" (FX1) |
-| | `:444`, `:455` (M10) | one word, `PASS`, for a chip line |
-| | `:288-291`, `:449-450` | VCOUNT stuck: the picture can be junk in other modes, not only rows out of place; after a key the suite has no picture (until FX3: it hangs) |
+| | `:444`, `:455` (M10) | one word, `PASS`, for a chip line; `NOT CHECKED` |
+| | `:288-291`, `:449-450` | VCOUNT stuck: the picture can be junk in other modes; after a key the suite has no picture (until FX3: it hangs) |
 | | `:373-376` | the speaker's screen and the lines, once phase 1 builds them |
-| | `:322` | "Bank 1 with no RAM beeps as bank 1, D0 (one long, one short)" becomes row 21: one long, no short |
-| | `:787-789` (M13) | the pass flashes: the first round comes 2 s after the charge, later ones every 5 s (`report.asm:324-340`); the guide says every 5 s |
-| | `:330-336` | the keys on a fault: what a key does with `ANTIC BAD` (Mike's answer); and, until phase 1, "with `PIA BAD` no key goes on" (FX2's interim rule) |
-| | "Where to read more" | the research's new sources, with their URLs (Brewster, ITU-R M.1677, Licklider and Pollack, and the rest of `signals-research.md` "Sources") |
+| | `:322` | "Bank 1 with no RAM beeps as bank 1, D0" becomes row 21: one long, no short |
+| | `:787-789` (M13) | the pass flashes: the first round comes 2 s after the charge, later ones every 5 s (`report.asm:324-340`) |
+| | `:330-336` | the keys on a fault: with `ANTIC BAD` a key still goes on (Mike's A 4); until phase 1, "with `PIA BAD` no key goes on" (FX2); with `GTIA BAD`, a keyboard key only (FX10) |
+| | `:428` | `WRONG SET` only when the other chip is known to be from another set (FX11) |
+| | `:544-556` (M11, the PIA's register selects) | Revision 1 left this for Mike's answer on the boxes; his answer 6 replaced the boxes. A0 on an XL/XE can show as an OS fault until FX8; A1 with no RAM names the PIA once, then the round stops (FX12); A1 with RAM, a dark screen and one note, as now |
 | | "The dead test", near `:251-254` | three `NO RAM` rows on a machine known to have RAM point at the PIA (until phase 1) |
-| | `:553-555` (M11) | left as it is until Mike's answer on the boxes |
+| | "Where to read more" | the research's new sources, with their URLs; a link to the fault core's picture page (Mike's answer 17) |
 | | the planned "Nothing at all?" foreword | the $F000 chip: with it out or flaky nothing can run, so nothing reports it (D2, then D9) |
 | `docs/DEVELOPMENT.md` | `:529-531`, `:1812-1814` | FX1: timer 4 dead is a fault |
-| | `:1476-1500` (M14) | the tone table from the signals file; say that `delay` drives the speaker at one pitch |
-| | the simulator's options | `--nopia` on the empty bus; ANTIC's fetches |
-| `src/common/hw.asm:81-82` (M12) | | the unused "siren" pitches go, or are used; no doc mentions them |
+| | `:1476-1500` (M14) | the tone table from the signals file; `delay` drives the speaker at one pitch; the v0.16 alternates and the switch |
+| | the simulator's options | `--nopia` on each machine's empty bus; GTIA out; ANTIC's fetches |
+| `src/common/hw.asm:81-82` (M12) | | the unused "siren" pitches go, or are used |
+| `tools/deadtest.py` | `:1050-1058` (the A1 comment) | the PIA's line comes once with no RAM (FX12) |
 | tree design | goal 1 (`:97`) | "with RAM, good results are shown, not spoken" |
 | more design | `:1876-1877`; "The sound" | FX1; the sound steps become "always both"; G5 for the families |
-| fs design | branches 4a, 4d, 6g, 6h, 8e; rules T2 and T8 | today's and the planned expectations; a with-RAM row for 6h; 4a and 8e marked "interim until phase 1: with the PIA bad no press goes on" (FX2) |
-| `README.md` | `:23`; `:71-72` | "the same ... colours and beeps": reworded if any image differs. "Long beeps say where, short beeps say what" stays true, and now of the final result too (row 31) |
-| `CHANGELOG.md` | 0.16 | the fixes, the new sounds, R39 reversed |
-| `docs/ROADMAP.md` | "Now" | FX1-FX7 and the signals work, each with its step |
-| the sources list | (its file was not looked for here) | the same new sources as the guide's "Where to read more" |
-| phase 1 plan | `:633-638`, Task 4 | no charge on the speaker under the speaker's line; one code per failed part |
-| the ledger | after R40 | a ruling that replaces R39 |
-| gap roadmap | the gap table | new rows: the suite's counted waits (FX3), closed display lists (FX4), the verdict carried (FX5), ANTIC's fetches in the simulator, the signals file |
-| fault core `docs/faults-design.md` | section 11.3 | FX6's five rows |
-| The pictures | `docs/img/` | the beep-code and colour pictures remade when the tables change; a page of `--shot` pictures per fault if Mike wants it |
+| fs design | branches 4a, 4d, 6f, 6g, 6h, 8e; rules T2 and T8 | today's and the planned expectations; 4a and 8e marked "interim until phase 1: with the PIA bad no press goes on" (FX2); 6f: FX10's interim |
+| `README.md` | `:23`; `:71-72` | "the same ... colours and beeps": reworded if any image differs; the part colours. "Long beeps say where, short beeps say what" stays true |
+| `CHANGELOG.md` | 0.16 | the fixes, the new sounds and colours, R39 reversed, `PASS` |
+| `docs/ROADMAP.md` | "Next: Mike's MiSTer fault run" | FX1-FX13 and the signals work, each with its step (done in this revision) |
+| the sources list | (its file was not looked for) | the same new sources as the guide's "Where to read more" |
+| phase 1 plan | `:633-638`, Task 4; Task 2b | no charge on the speaker under the speaker's line; one code per failed part; FX8's rule (PIA proved before the machine test); FX12's round |
+| the ledger | after R40 | a ruling that replaces R39; the rulings for FX2's interim rule and FX8 |
+| gap roadmap | the gap table | new rows: the suite's counted waits (FX3), closed display lists (FX4), the suite's chip probes (FX5), the suite's PIA check (FX9), the low-RAM test's state (FX13), ANTIC's fetches and GTIA out in the simulator, the signals file |
+| fault core `docs/faults-design.md`, `FAULTS-MENU.md`, `TEST-SCRIPT.txt`, the kit's README | section 11.3; as in FX6 | FX6's rows |
+| the pictures | the fault core's docs (Mike's answer 17), linked from the guide | a page of pictures, one per fault, from the simulator's `--shot` (or Altirra), each machine where they differ; the guide's colour swatches and beep-code pictures in `docs/img/` remade when the tables change |
 
-Before "done": grep the guide, README, DEVELOPMENT and the designs for "7 / 6 / 4", "1 long", "3 short", "the charge on a pass", "rows out of place" and "start-up chirp".
+Before "done": grep the guide, README, DEVELOPMENT and the designs for "7 / 6 / 4", "1 long", "3 short", "the charge on a pass", "rows out of place", "start-up chirp", " OK" as a result word, "never comes" and "boot0.rom".
 
 ## The no-RAM rules
 
 Everything the dead test gains keeps them.
 
-- **No RAM, no stack, no zero page.** The FX2 gate, the marker, the groups of four and the word player's speaker write use A, X and Y only. The CRC-8 pass and `R_ROMBAD` bit 3 are stage A's, which runs only in a page stage B passed.
+- **No RAM, no stack, no zero page.** The FX2 gate, the marker, the groups of four, the word player's speaker write, FX11's lookup and the part colours use A, X and Y only. FX1's guard, FX7's CRC-8 pass, FX8's order, FX10's key rule and the show bank's part byte are stage A's, or read stage A's page, which is used only when stage B passed it.
 - **Every wait counted.** Speaker tones and gaps are counted loops in A and X (`show.asm:815-898`). The suite's `vsync` gains the count the dead test's waits already have.
-- **No flow state in a chip under test.** No fix here adds a flag to the PIA or POKEY. "Which output" is answered by running the probe again, never by a remembered flag. (The flow flags that are in the PIA today come out in phase 1, T1-2.)
-- **The position limit.** The tune's position lives in Y's bits 1-5: 31 positions at most (`show.asm:83-85`). Today's longest code uses 18. The marker and the groups add positions; a 12-long family in fours adds more. The build fails if any code in the signals file needs more than 31.
+- **No flow state in a chip under test.** No fix here adds a flag to the PIA or POKEY. "Which output" and "which part" are answered by running the probe again, by the round's position or by the bank's own constant, never by a remembered flag. (The flow flags that are in the PIA today come out in phase 1, T1-2.)
+- **The position limit.** The tune's position lives in Y's bits 1-5: 31 positions at most (`show.asm:83-85`). Today's longest code uses 18. The marker and the groups add positions; a 12-long family in fours adds more; colours add none. The build fails if any code in the signals file needs more than 31.
+- **The frame kernel's rows.** No fix adds a write to a row: the part colour of row 9 replaces an immediate (`frame.asm:143`), and the keys line is picked in blank row 21, as today's are (`frame.asm:207-222`).
 - **The elimination order is unchanged.** The codes are numbered by what they name, not by the order they are found in.
 
 ## Order
 
-1. **D3, before v0.16 ships:** FX1, FX2 (with the simulator's `--nopia` on the empty bus), FX3, FX5, FX6, the guide's hand fixes M1-M8 and M13, and FX7 (the CRC-8 pass) unless Mike says "wait". FX4 is not here: it waits on question 3.
-2. **Table data, one small release step:** the closer at 1.2 s, the 1.4 s after doom, the per-bank pass beep, the notice for "not complete". Each changes what the `beep-*` and `spk-*` checks expect; the checks are rewritten first. The red values don't change.
-3. **The codes:** groups of four, items with their own closer (G13), bank 1 no RAM with no shorts, the final result's "n long", the marker, the OS part and ANTIC against GTIA. With the signals file (G11), so the guide moves with the code.
-4. **D4, phase 1:** G12, the plain show, both outputs at once for beeps; FX4 with Task 3 if question 3 points to it; FX2's gate comes out.
-5. **After Mike's listening test:** words on the speaker.
+1. **D3, before v0.16 ships** (Mike: "yes when findings land start building"): FX1, FX2 (with the simulator's `--nopia` on each machine's empty bus and a GTIA-out model), FX3, FX5, FX6, FX7, FX8, FX9, FX10 (after the MiSTer look), FX11, FX12's docs; the guide's hand fixes (M1-M8, M13, and the rows this revision adds). Every check on both machines. FX4 and FX13 are not here.
+2. **Table data, one small release step:** the closer at 1.2 s, the 1.4 s after doom, the per-bank pass beep, the notice for "not complete". Each changes what the `beep-*` and `spk-*` checks expect; the checks are rewritten first.
+3. **The codes, with the signals file (G11) and v0.16's sounds kept as named alternates:** groups of four, items with their own closer (G13), bank 1 no RAM with no shorts, the final result's "n long", the marker, the OS part and ANTIC against GTIA. Then Mike's listening list (open question 8).
+4. **The part colours:** the flash table, the show bank's part byte, the turns' `ROW9COL`, the speaker's screen, the suite's codes; the guide's colour table.
+5. **`PASS`:** the no-RAM lines, the with-RAM chips' row, the RAM rows, `NOT CHECKED`.
+6. **The speech experiment build:** both outputs; then Mike listens.
+7. **D4, phase 1:** G12, the plain show, both outputs at once for beeps, every line's code and colour in the round, FX8's rule made general (Task 2b), FX12's cure, FX2's gate comes out, FX10's interim gives way to fs 6f, FX4 with Task 3 if open question 6 points there.
 
 ## Approaches considered
 
-**The chip codes.**
+**The chip codes.** Mike chose the marker (answer 9).
 - **Keep the numbers, add a marker (chosen).** 1, 4, 6 and 7 stay the suite's test numbers; two blips say "a chip". The longest count is 4+3.
-- **Renumber, no marker.** Banks 1-3 as now; 4 long is an OS chip (short: the part); 4+1 long is a support chip (short: 1 PIA, 2 ANTIC, 3 GTIA, 4 POKEY). Shorter and no count above 5, but 4, 6 and 7 no longer match the test numbers. Mike's choice.
-- **Two small digits per code, Phoenix style.** Scales best to phase 1's findings, but throws away "long is where, short is what", which the suite, the guide and Mike's ear already have.
-- **A bare count per fault (AMI style).** Rejected: the numbers mean nothing and run past what can be counted.
+- **Renumber, no marker.** Shorter, but 4, 6 and 7 no longer match the test numbers.
+- **Two small digits per code, Phoenix style.** Throws away "long is where, short is what".
+- **A bare count per fault (AMI style).** Rejected: the numbers mean nothing.
+
+**The part colours.**
+- **One colour per part: the OS as one, RAM kept red, shown on the code's marker and "what" flashes and on the part's line (chosen).** Five hues the palette can keep apart, and four of them apart in brightness too.
+- **One colour per OS chip, and per RAM bank:** rejected. The palette has about five hues that don't look like a status, and three to eight more can't be told apart.
+- **The part's colour on the steady border:** rejected. The steady border is the status (Mike: "red green yellow are good status indicators").
+- **A band behind the part's line at a mid brightness:** rejected. Mode 2's text takes its hue from the band and its brightness from COLPF1, so a bright band hides the text on a black-and-white set. The chosen line colour keeps the band at step 0.
+- **GTIA's flash at step 2:** rejected. The suite's gaps are black, so it is lost there.
+
+**The with-RAM chips' row with `PASS`.**
+- **One row, 40 columns, single spaces (chosen).** Fits exactly.
+- **Two rows:** rejected. Row 13 is the live input row.
+- **`PASS` only with no RAM, `OK` with RAM:** rejected. Mike: "pass, ok can go."
+
+**Keeping v0.16's sounds.**
+- **Per-sound named alternates and a switch (chosen):** one can be put back without the rest.
+- **A whole v16 set only:** simpler, but all or nothing.
+
+**Words on the speaker on an XL/XE.**
+- **Both outputs everywhere (Mike's pick).**
+- **The speaker only when POKEY fails, or both only on a 400/800:** the fallback, a build switch, if the listening says so.
 
 **The speaker's pitch in the suite.**
 - **Lengths only (chosen).** No code; works on every format.
-- **Three pitches from the tone table.** A few bytes in every RAM image; the 8K tapes may have no room. Offered as a nicety.
+- **Three pitches from the tone table.** A few bytes in every RAM image; the 8K tapes may have no room.
 
-**"Not complete".**
-- **The notice: long, short, long, level (chosen):** level is "neither good nor bad", and its rhythm is no count.
-- **Da-da, two short level notes:** an earlier draft. Rejected: on the suite's one-pitch speaker it is the same as "two passed" (row 4).
-- **One very long level note:** rejected, it is the closer, and the "too little RAM" tone.
-- **Keep the chirp for both:** rejected, one sound with two meanings.
+**"Not complete".** The notice: long, short, long, level (chosen; Mike: "sure, yes."). Da-da is "two passed" at one pitch; one long note is the closer; the chirp has two meanings.
 
-**The final result's RAM code (row 31).**
-- **n long, no short, one item per bad bank (chosen):** long says where, as in every other code.
-- **Keep "1 long, then the bank's number in shorts" and add the marker:** what the research file proposed (`signals-research.md` 3.3). Rejected: the marker means "a chip, not RAM", and this is RAM.
+**The final result's RAM code (row 31).** n long, no short, one item per bad bank (chosen; Mike: "ok"). The research's "1 long, the bank's number in shorts, with the marker" is rejected: the marker means "a chip, not RAM".
 
-**The with-RAM unstable result.**
-- **Two passes by CRC-8 (the default, in D3):** Mike's words, and phase 2's method.
-- **Each byte read twice in a row:** the cheapest (+0.04 s) and the RAM code shrinks, but two reads a few cycles apart miss a fault that changes slowly.
-- **The CRC32 twice:** the slowest, and no better than CRC-8 at telling "same" from "different".
-- **Wait for D4 and D7 (Mike's option):** no code now, and none that phase 1 throws away; the with-RAM answer stays `UNKNOWN` until then.
+**The with-RAM unstable result.** Two passes by CRC-8 (decided). Each byte read twice in a row misses a slow fault; the CRC32 twice is slowest; waiting for D4 and D7 was Mike's option, and he chose now.
 
-**The wrong hand-over (FX2).**
-- **A PIA check at the `handover` label (chosen for D3):** one place for all seven jumps, and it closes the dangerous case now. Its price: until phase 1, a PIA fault with good RAM can't go on either (against fs 4a and 8e).
-- **A check at each press site:** rejected. Y is in use there, the pass's own hand-over has no press, and seven sites are seven chances to miss one.
-- **Wait for phase 1:** the right cure, but v0.16 would ship able to run the suite in RAM it has just called bad.
-- **Never go on when any PIA line failed in stage A:** not enough; with the PIA out and RAM bad, stage A never runs.
+**The wrong hand-over (FX2).** A PIA check at the `handover` label (decided). A check at each press site: Y is in use there and seven sites are seven chances to miss one. Waiting for phase 1: v0.16 would ship able to run the suite in RAM it has just called bad.
 
-**The suite after `ANTIC BAD`.**
-- **Go on, counted and blind, with the fault found again by the suite's own probes (chosen as the default, FX3 and FX5):** the user still gets the RAM test's beeps.
-- **Stay in the dead test with ANTIC bad:** simpler to explain, but hides what the suite can still say by ear. Mike's call.
+**A PIA select fault reported as the OS (FX8).**
+- **The PIA checked before the machine test, the OS not judged when it fails (chosen).** The true fault first, as the tree orders it.
+- **Run the machine test and the OS reads anyway, and only reorder the words:** rejected. The OS rows would still show three unknown 400/800 chips on an XL/XE.
 
-**The suite after a chip fault (FX5).**
-- **Run the quick probes again in the suite (chosen):** nothing to carry; the suite is right even if the fault came after the hand-over.
-- **Carry a byte from the dead test:** not shown to work: the tail uses A and X, and the suite's RAM test runs first.
-- **A yellow "not complete" with the chip named:** rejected, a line that says `BAD` under a border that isn't red breaks G10.
+**The suite after `ANTIC BAD`.** Go on, counted and blind, with the fault found again by the suite's own probes (decided: A 4).
 
-**The display lists (FX4).**
-- **Wait for Mike's answer, then close every fragment with D4 Task 3 (chosen):** the cause isn't proved, and FX3 may be all of it.
-- **Close every fragment in D3:** two more bytes a fragment and a static proof, but it touches every row of tested code and needs simulator work first, for a cause not shown.
+**The suite after a chip fault (FX5).** Run the quick probes again in the suite (chosen). A carried byte isn't shown to work; a yellow "not complete" breaks G10.
+
+**The display lists (FX4).** Wait for Mike's answer, then close every fragment with D4 Task 3 (chosen).
 
 ## Open questions for Mike
 
-1. **Which options did "second bad pokey", "first / second pia" and "second gtia" mean?** Your ordinals don't line up with the menu three times, and the menu has only one GTIA option (`Atari800.sv:213`). By behaviour: "POKEY timer 4 dead", then "PIA out" and "PIA DDRs read FF". Did you walk the list in order, or load .flt files? Was "Empty reads" at "Like hardware"? And for "PIA A0 pin at 0 / at 1": did the RAM rows say all `OK` with `PIA BAD` in the chips' row, or `NO RAM` first, as the second PIA fault did?
-2. **PIA A1 pin at 0 and at 1:** a screenshot of each, or the border's colour, which digits the boxes sit on (counted from the right), and whether anything was pressed. The simulator shows a dark red screen with no boxes; the guide's text for this fault waits for the answer.
-3. **VCOUNT stuck:** did you press anything before it froze? What stayed on the screen, and did sound go on? If you pressed a key, the freeze is FX3 (the suite's wait), which is proved. Only if you pressed nothing is FX4 worth building.
-4. **With `ANTIC BAD`, should a key go on to the suite at all?**
-5. **FX2 in D3,** or leave the hand-over gate whole to phase 1? With it, until phase 1: **PIA bad means no key goes on, even with good RAM** (a select-line fault). That differs from fs 4a and 8e, which let a fresh press go on. Is that acceptable for v0.16, given the RAM isn't proved while its results live in the PIA?
-6. **The CRC-8 second pass:** it is built now unless you say "wait". Against "now": the code is removed in phase 1 (your rule 9), and two CRC passes can name a slow fault differently from the no-RAM reader's byte-twice method.
-7. **The chip codes:** the marker with today's numbers, or the renumbered set with no marker?
-8. **Words on the console speaker:** first listen to the fifth "hello" in test 6 on the 800 and the 800XL. Clear enough to try the experiment build? On an XL/XE, both outputs at once, or the speaker only when POKEY is out?
-9. **`PASS` or `OK`** as the one word for a good chip line? And should the with-RAM chips' row (`OK` today) change with it?
-10. **The notice for "not complete"** (long, short, long, level): agreed, or another sound?
-11. **Phase 1's finding codes:** groups of four on the planned families, or two small digits?
-12. **The closer at 1.2 s, the short high pass beep, and the final result's RAM code as "n long" for bank n:** these change sounds you know from the suite. Agreed?
-13. **A page of pictures, one per fault** (the simulator's `--shot`, or Altirra): in the fault core's doc, the guide, or both?
-14. **Reversing R39** (timer 4 dead is a fault in v0.16): agreed?
-15. **A listening list, on the 800's speaker and the 800XL's TV sound.** Can you tell these apart by ear, with the sound of POKEY off?
-    - the PIA's code (blip-blip, 4 long, 1 short) from bank 4 bit D0 (4 long, 1 short);
-    - "two passed" (two short) from the notice (long, short, long);
-    - doom and one long from two longs, with the new 1.4 s after doom;
-    - bit D4 (four, a gap, one) from bits D3 and D0 as two items.
-16. **The red flash:** left at `$38` over steady `$34`. Look at it on the 800, in black and white if you can. Is the flash plain enough?
+Only these are open. The rest are answered ("Mike's decisions").
+
+1. **Which machine for which pick?** The saved settings say 400/800 with RAM 800 16K; the script asked for 48K and switched to XL/XE at steps 11 and 25. Were the Chip-menu picks (the PIA ones above all) on the 400/800 or the XL/XE? Was RAM XL 64K or 128K? (The suite's `FOUND:` line, or bank rows 2 and 3 `NO RAM` on a good 16K machine, tell.) Memory (2026-11-29) says the fault core is for the 130XE configuration, which is 128K. Asked at the plan's pre-flight: the MiSTer lists are written for the answer.
+2. **Answer 6 was "PIA A1". Was it the "PIA A0" rows?** Your words are exactly what A0 at 0 and at 1 give on an XL/XE. A1 gives a dark screen and one endless note on both machines, in the simulator and in a copy of the core's PIA. A MiSTer photo of "PIA A1 pin at 0" settles it (or the GHDL whole-core bench).
+3. **"Second bad pokey":** was the screen one line under the title (`POKEY BAD: BEEPS ON THE SPEAKER`, green border, no words), or the full results screen with `DEAD TEST -- FAULT` and "pokey bad"? Did you press a key before the happy song?
+4. **"First pia" (crazy) and "second pia" (OK, OK, bank empty):** in menu order the first is "PIA DDRs read FF", but nothing in the core makes that one crazy; "PIA out" on a 400/800 is crazy. Could the first have been "PIA out"?
+5. **`gtia-out.flt` at step 14, on the 400/800:** were the words spoken, or did it go straight on to the tests (a black screen, then the suite's chirp)? (And was this the "first gtia" before "second gtia bad was ok"?)
+6. **VCOUNT stuck, the earlier "freeze":** did you press a key, START or fire before it froze?
+7. **The overvoltage chirp:** did it come from the cartridge by itself, or from booting the `.atr` at step 28? And on which machine?
+8. **The listening list,** once the codes are built, on the 800's speaker and the 800XL's TV sound, with POKEY's sound off: the PIA's code (blip-blip, 4 long, 1 short) against bank 4 bit D0 (4 long, 1 short); "two passed" against the notice; doom and one long against two longs; bit D4 (four, a gap, one) against bits D3 and D0 as two items.
+
+## For Mike to approve
+
+Each in a word.
+
+1. The part colours: the OS white, the PIA cyan, POKEY pink, ANTIC blue, GTIA violet; RAM stays red?
+2. GTIA's flash shares the red flash's brightness on a black-and-white set?
+3. The OS's white shares the suite's "cartridge in the way" white (that one comes with typing)?
+4. `PASS` on the RAM rows too (`ZERO PAGE  PASS`, `BANK 1 ... PASS`)?
+5. The with-RAM chips' row uses all 40 columns?
+6. `NOT CHECKED` on the no-RAM line for a part that couldn't be checked?
+7. FX8-FX11 in D3?
+8. FX10 waits for your look at step 14 first?
+9. With a PIA select fault, the OS rows say `NOT CHECKED` (FX8)?
+10. v0.16's sounds kept as named alternates behind a build switch?
+11. The speech experiment on an XL/XE: both outputs?
