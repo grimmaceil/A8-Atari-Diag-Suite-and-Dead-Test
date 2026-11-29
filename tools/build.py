@@ -356,6 +356,10 @@ def build_car(fast):
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
          dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1,
               HASLDR=1))
+    have = {b: labels(BUILD / f'{pre}-{b}.lab').get('ROMHAVE') for b in ('sysa', 'sysb')}
+    if have['sysa'] is None or have['sysa'] != have['sysb']:
+        sys.exit(f"build_car: test 1's ROMHAVE (t_rom.asm) is at {have['sysa']} in bank 1 and "
+                 f"{have['sysb']} in bank 2 (common.asm's own equate, for putpass): make them agree")
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcar.py'), str(car),

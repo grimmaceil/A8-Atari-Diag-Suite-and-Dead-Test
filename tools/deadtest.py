@@ -644,7 +644,7 @@ CHECKS = {
     'go-b2d4-key': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:10'],
                     [(4, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
     'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],
-                     [(45, '!FOUND:')]),
+                     [(4, 'DEAD TEST -- FAULT'), (45, '!FOUND:')]),
     # the hand-over with no OS ROM routine (Mike, 2026-11-27: with the $E000
     # chip out a key after the dead test gave a black screen and a halt;
     # "don't use the roms use your own routines"): an OS chip out, a real
@@ -795,7 +795,8 @@ CHECKS = {
     # phase gives each its own turn)
     'c-800': ('diag-cart-8mbit.car', [], [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK')]),
     'c-pal': ('diag-cart-8mbit.car', ['--pal'], [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK')]),
-    'c-noram': ('diag-cart-8mbit.car', ['--ram', '0'], [(45, '!OTHER CHIPS NEED RAM')]),
+    'c-noram': ('diag-cart-8mbit.car', ['--ram', '0'],
+                [(4, 'NO RAM  SELECT=TONES  OPTION=FLASH'), (45, '!OTHER CHIPS NEED RAM')]),
     # ANTIC bad (VCOUNT's top wrong): GTIA can't be judged without it ('--'),
     # not called bad
     'c-antic': ('diag-cart-8mbit.car', ['--vcounttop', '128'],
@@ -983,9 +984,17 @@ CHECKS = {
     # P_TIMER must set IRQEN bit 2 only after STIMER (sim.py latches bit 2
     # when it is set while timer 4 is on a 1-tick period, as it is from the
     # dead test's start). With the MiSTer's turbo (--turbo 2, 4: the CPU
-    # that much faster, POKEY not) both waits must still be long enough
+    # that much faster, POKEY not) both waits must still be long enough.
+    # And what the round does with POKEY good is seen (a run that shows
+    # nothing proves nothing): the console's first line and its verdict,
+    # which only a POKEY that passed both probes sends (the console and
+    # not the screen: with --turbo the simulator's picture of a no-RAM
+    # screen, made line by line in step with ANTIC, is the title row alone)
     **{f'spk-goodpokey{x}': ('diag-cart-8mbit.car', args,
-                             [(12, '!' + SPKLINE), ('ev', 0, 12, 0xD01F, 8, 'max', 0)])
+                             [(12, '!' + SPKLINE), ('ev', 0, 12, 0xD01F, 8, 'max', 0),
+                              ('out', 'serial: ' + TITLE, 12),
+                              ('out', 'serial: DEAD TEST -- '
+                               + ('FAULT' if '--ram' in args else 'PASS'), 12)])
        for x, args in (('', []), ('-noram', ['--ram', '0']), ('-xl', ['--xl']),
                        ('-xl-noram', ['--xl', '--ram', '0']),
                        ('-turbo2', ['--turbo', '2']), ('-turbo2-noram', ['--turbo', '2', '--ram', '0']),
@@ -999,7 +1008,8 @@ CHECKS = {
                         [(4, SPKLINE), beeps(0, 7.5, {390: 2, 524: 2, 666: 2, 780: 2}),
                          handed(8, 8.5)]),
     'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
-                         [(15, SPKLINE), toggles(2, 15, 200), never(r'OS \$', 30)]),
+                         [(15, SPKLINE), toggles(2, 15, 200), never(r'OS \$', 30),
+                          ('out', '!serial: ', 30)]),
     # a dead POKEY on a real 800 reads a varying bus: never a pass by
     # chance, over five seeds of the noise
     **{f'spk-nopokey-noise-s{n}': ('diag-cart-8mbit.car',
@@ -1007,6 +1017,23 @@ CHECKS = {
                                     '--seed', str(n)],
                                    [(15, SPKLINE), never(r'OS \$', 30)])
        for n in range(1, 6)},
+    # the same bus with the RAM good, where stage A's own POKEY check
+    # (chips.asm) gives the verdict, the border and the code: P_POKEY0 is in
+    # front of it too, so the noise can't pass there either (the final
+    # review's finding: stage A's older check alone, RANDOM changing and
+    # IRQST bit 0 at 0 once, passed 6 of these 12 seeds: a green border and
+    # the charge on the speaker for a dead chip). Every seed: the speaker's
+    # line, never green (COLBK $C8, or $CC in its flash), and on the
+    # speaker the fault's code and nothing else in the first round: doom
+    # (263, 263, 185 Hz), test 6's six long (331), a short (669), the end
+    # (221); the charge's 392, 527 and 786 Hz would be beeps at another pitch
+    **{f'spk-nopokey-noise-ram-s{n}': ('diag-cart-8mbit.car',
+                                       ['--nopokey', '--emptyread', 'noise',
+                                        '--seed', str(n)],
+                                       [(15, SPKLINE), never(r'COLBK \$C[8C]', 30),
+                                        beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 221: 1}),
+                                        ('out', '!hand-over at', 30)])
+       for n in range(1, 13)},
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
                 [(41.4, 47, chipline('PIA', 'BAD')),
                  (47, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
@@ -1066,12 +1093,16 @@ CHECKS = {
     # bits 0-5)
     'c-pia-a0': ('diag-cart-8mbit.car', ['--piaa0', '0'],
                  [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'), (4, 'DEAD TEST -- FAULT')]),
+    # bits 0-5). What is seen (the run itself proved): the RAM test's
+    # first screen, then the fault's red border (COLBK $34 or $38)
     'c-pia-a1': ('diag-cart-8mbit.car', ['--piaa1', '0'],
                  [(25, '!DEAD TEST -- PASS'), unspoken(['dead_test', 'pass'], 25),
-                  ('out', '!hand-over at', 25)]),
+                  ('out', '!hand-over at', 25),
+                  (1, 'TESTING THE RAM'), ever(r'COLBK \$3[48]', 25)]),
     'c-pia-a1h': ('diag-cart-8mbit.car', ['--piaa1', '1'],
                   [(25, '!DEAD TEST -- PASS'), unspoken(['dead_test', 'pass'], 25),
-                   ('out', '!hand-over at', 25)]),
+                   ('out', '!hand-over at', 25),
+                   (1, 'TESTING THE RAM'), ever(r'COLBK \$3[48]', 25)]),
     # each turn's line spoken after it (romid/rspeak.asm: its region's
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
@@ -1096,7 +1127,8 @@ CHECKS = {
                      (49.4, 50.5, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:'),
                      quiet(2, 50)]),
     'rid-keyword-0': ('diag-cart-8mbit.car', ['--ram', '0'],
-                      [(43.5, 45, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS'))]),
+                      [(43.5, 45, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                       (40, 43, chipline('PIA', 'OK'))]),
     # a key, fire or START held from 9 s (OD8's line ends at 9.04 s): every
     # phrase skipped (rd_h: no word, which it would stop, and the turns not
     # started again), each line just staying for the hold's 3 s (4.5 s in
@@ -1523,7 +1555,7 @@ CHECKS = {
                 [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 40),
                  console_count('OS $E000   REV B NTSC        $D818F3E8', 1, 40),
                  console_count('ANTIC OK  GTIA OK  POKEY OK  PIA OK', 1, 40),
-                 ('out', '9 lines at ', 40), (40, FOUND48), handed(16.5, 18)] + NOFLAGS),
+                 ('out', ', 9 lines at ', 40), (40, FOUND48), handed(16.5, 18)] + NOFLAGS),
     # a row's send is counted on its own (ruling R1; CONROW's cpx #40): the
     # length byte of the good page ($080F) with D7 stuck high from 5 s on
     # (sim.py's --stuckat: after the RAM test and stage A, before the
@@ -1581,7 +1613,7 @@ CHECKS = {
     # nothing more is sent
     'con-fault-start': ('diag-cart-8mbit.car', ['--stuck', '3:5:0', '--con', 'START:14'],
                         [console_round('RAM: BANK 3 BAD, BIT 4', 'DEAD TEST -- FAULT', 5, 40),
-                         ('out', '9 lines at ', 40), (40, 'FOUND: 400/800')] + NOFLAGS),
+                         ('out', ', 9 lines at ', 40), (40, 'FOUND: 400/800')] + NOFLAGS),
     # the XL/XE's lines, and a 400/800's fault lines (a chip out: NOT
     # THERE, and the lines after it)
     'con-xl': ('diag-cart-8mbit.car', ['--xl', '--ram', '0'],

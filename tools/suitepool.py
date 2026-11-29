@@ -29,6 +29,24 @@ def jobs_arg(args):
     return n, args
 
 
+def ended(proc):
+    """[] if a simulator's run (a finished subprocess.run of sim.py, its
+    output captured as text) went to its end: exit status 0, and its
+    '--- final screen' line in the output. Else its misses (strings), with
+    the last line it wrote to stderr: a simulator that died (no image, a
+    bad option, an exception, the ROMs' share away) shows nothing, and a
+    check that only asks for things not to be seen would pass on it."""
+    miss = []
+    if proc.returncode:
+        miss.append(f'the simulator ended with exit status {proc.returncode}')
+    if '--- final screen' not in proc.stdout.splitlines():
+        miss.append("the simulator's run didn't reach its end (no '--- final screen' line)")
+    if miss:
+        err = (proc.stderr or '').strip().splitlines()
+        miss[-1] += f': {err[-1].strip()[:200]}' if err else ''
+    return miss
+
+
 def each(fn, items, jobs=None):
     """fn(item) for every item, jobs at once (None: one per core), its
     results in the items' order, each as soon as it and those before it are

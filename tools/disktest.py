@@ -68,11 +68,13 @@ def real_disk():
 
 
 def sim(image, args, snaps):
-    """Run the simulator; {time: screen text} for each snapshot time."""
-    out = subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(image), *args,
-                          '--snap', ','.join(str(t) for t in snaps),
-                          '--until', str(max(snaps) + 0.5), '--seconds', '9999'],
-                         capture_output=True, text=True).stdout
+    """Run the simulator: ({time: screen text} for each snapshot time, its
+    stdout, suitepool.ended()'s misses: none if the run went to its end)."""
+    proc = subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(image), *args,
+                           '--snap', ','.join(str(t) for t in snaps),
+                           '--until', str(max(snaps) + 0.5), '--seconds', '9999'],
+                          capture_output=True, text=True)
+    out = proc.stdout
     screens, cur = {}, None
     for line in out.splitlines():
         if line.startswith('--- screen at '):
@@ -80,7 +82,7 @@ def sim(image, args, snaps):
             screens[cur] = line + '\n'
         elif cur is not None:
             screens[cur] += line + '\n'
-    return screens, out
+    return screens, out, suitepool.ended(proc)
 
 
 # name: (image maker, simulator options, [(time s, text that must be on the
@@ -295,12 +297,15 @@ def one(name, image, args, want):
     bad = 0
     want = [w if len(w) == 3 else (0, *w) for w in want]   # (after, by, text)
     end = max(t for _, t, _ in want)
-    screens, out = sim(image, args, list(range(STEP, end + 1, STEP)))
+    screens, out, died = sim(image, args, list(range(STEP, end + 1, STEP)))
     seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
     miss = [(t, text) for t0, t, text in want
             if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
     mute = [ln for ln in out.splitlines() if ln.startswith('POKEY: voice')]
-    print(f'{name}: {"PASS" if not miss and not mute else "FAIL"}')
+    print(f'{name}: {"PASS" if not miss and not mute and not died else "FAIL"}')
+    for ln in died:                  # a run that didn't go to its end
+        bad += 1
+        print(' ', ln)
     for ln in mute:                  # a voice the hardware would keep silent
         bad += 1
         print(' ', ln)

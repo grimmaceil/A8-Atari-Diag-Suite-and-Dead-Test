@@ -188,6 +188,7 @@ s_vc	dta d'VCOUNT TOP ---  GTIA FLAG NTSC  TRIES -'	; row 14
 	:1 dta 0
 s_pal	dta d'PAL '
 
+	icl 'probe.asm'		; (macros: chips.asm's POKEY check uses P_POKEY0)
 	.local ra
 RB	= SABASE
 	icl 'ramcode.asm'

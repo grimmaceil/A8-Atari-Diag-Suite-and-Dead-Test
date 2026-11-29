@@ -121,8 +121,18 @@ ch_gk	lda #0
 	sta GRAFP0
 	sta DMACTL
 
-; POKEY: RANDOM gives more than one value in 16 reads, and timer 1 runs out
+; POKEY: first the show bank's own probe, P_POKEY0 (probe.asm: with SKCTL 0
+; RANDOM reads $FF, 8 reads running; SKCTL back to 3 either way), then
+; RANDOM gives more than one value in 16 reads, and timer 1 runs out
 ; (IRQST bit 0, polled: interrupts stay off).
+; The probe is here because the two older checks alone can be passed by
+; chance: with POKEY out, a real 800's bus reads a varying byte, so RANDOM
+; "changes", and IRQST bit 0 reads 0 one time in two. That gave a dead
+; POKEY a green border and the charge on half the power-ons (the final
+; review's finding, sim.py --nopokey --emptyread noise with the RAM good).
+; A varying bus gives the probe's 8 x $FF about 1 time in 2^64. The probe
+; keeps nothing in POKEY and uses A and X; its wait is counted.
+	P_POKEY0 ch_pb
 	lda RANDOM
 	sta R_T
 	ldx #16

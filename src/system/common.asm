@@ -19,6 +19,11 @@ T3D	= $A0			; 96 bytes of test data, in zero page ($A0-$FF:
 				; each instruction that uses it is a byte shorter):
 NPORT	= T3D+$02		; joystick ports on this machine (paddles: twice)
 				; $03-$1F: test 1's results (kept for the summary)
+	.ifdef ROM		; (the cartridge)
+	.ifndef ROMLINES	; its bank 2 has no t_rom.asm: test 1's ROMHAVE
+ROMHAVE	= T3D+$1C		; there, for putpass (RH_SK: the count skipped).
+	.endif			; build.py stops the build if the banks' differ
+	.endif
 TSCR	= T3D+$20		; $20-$5F: scratch, each test its own use
 
 	.ifdef NEEDTRUN		; (the boot disk: only in the menu's piece)
@@ -453,9 +458,14 @@ tl_ran
 	.endif
 	lda BADMASK,x
 	bne tl_f
+	.ifdef ROM		; (the cartridge: SKIPPED for test 1 with its
+	txa			; count skipped)
+	jmp putpass
+	.else
 	lda #<s_pass
 	ldy #>s_pass
 	jmp puts
+	.endif
 tl_f	pha
 	lda #<s_fail
 	ldy #>s_fail
@@ -710,9 +720,13 @@ mg_fin
 	.endif
 	jmp final
 mr_t	tax			; one test: its old result goes (a run after a
-	ldy ttests,x		; fail must be able to pass)
-	lda #0
-	sta BADMASK,y
+	ldy ttests,x		; fail must be able to pass), and its "ran" bit
+	lda #0			; with it: left with X (tskip, which sets
+	sta BADMASK,y		; neither) the test has no result, where the
+	lda bitn-1,y		; old bit and the cleared result read as PASS
+	eor #$FF		; on the menu and the results page (tend sets
+	and MRUN		; the bit again when the test ends)
+	sta MRUN
 	txa
 	asl
 	sta TIDX
@@ -790,9 +804,14 @@ md_inv	sta INV
 	jmp md_nx
 md_ran	lda BADMASK,y
 	bne md_f
+	.ifdef ROM
+	tya
+	jsr putpass
+	.else
 	lda #<s_pass
 	ldy #>s_pass
 	jsr puts
+	.endif
 	jmp md_nx
 md_f	pha
 	lda #<s_fail
@@ -973,9 +992,14 @@ rz_ran
 	.endif
 	lda BADMASK,y
 	bne rz_f
+	.ifdef ROM
+	tya
+	jsr putpass
+	.else
 	lda #<s_pass
 	ldy #>s_pass
 	jsr puts
+	.endif
 	jmp rz_n
 rz_f	pha
 	lda #<s_fail
@@ -1042,6 +1066,27 @@ s_hres	dta d'RESULTS',$FF
 	.endif
 
 bitn	.byte 1, 2, 4, 8, 16, 32, 64, 128
+
+	.ifdef ROM
+; putpass: the word for test A's result when nothing failed (tline, the
+; menu's line, the results page's): PASS, or SKIPPED for test 1 with the
+; cartridge's count of its banks skipped (t_rom.asm's ss_sk: ROMHAVE's
+; RH_SK, bit 0. Ruling R38; Mike: 'say "skipped"': the count didn't run to
+; its end, so the test isn't a pass). A failed item still says FAIL, and
+; the RAM not tested keeps its PASS on yellow with its own mark (the CRC32
+; ran). Only the cartridge has the skip.
+putpass	cmp #1
+	bne pp_p
+	lda ROMHAVE
+	lsr
+	bcc pp_p
+	lda #<s_skipd
+	ldy #>s_skipd
+	jmp puts
+pp_p	lda #<s_pass
+	ldy #>s_pass
+	jmp puts
+	.endif
 
 	.ifdef WANT_GTIA	; (test 7)
 ; gans: the answer: A = 1 yes (Y, START, fire), 2 no (N, SELECT, stick

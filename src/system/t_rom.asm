@@ -687,7 +687,7 @@ xg_end
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
-; meanwhile (sk_show): the 8 Mbit has 86, about 20 s of them. Row 6 says
+; meanwhile (sk_show): the 8 Mbit has 87, about 20 s of them. Row 6 says
 ; START SKIPS THIS CHECK: START or fire (either stick) between two banks
 ; ends it there (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy

@@ -413,18 +413,31 @@ CHECKS = {
     # ran" (yellow, never the charge). The press that skips doesn't also
     # leave the result: still up 3 s later. A 400/800: START at the RAM
     # summary (40 s) starts test 1, START at T1SK skips; START at
-    # T1SK + 7 the menu, 8 at T1SK + 11 the results page: the same line
+    # T1SK + 7 the menu, 8 at T1SK + 11 the results page: the same line.
+    # And the result's word is SKIPPED, never PASS (ruling R38; Mike: 'say
+    # "skipped"'): TEST 1 SKIPPED on the result line, 1 ROMS SKIPPED on the
+    # menu and on the results page (t1-skip, t1-skip-menu; the other skips
+    # check the result line)
     't1-skip': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
                                         '--kb', f'35:{T1SK + 11}:0.3'],
                 [(T1SK - 3, T1SK - 1, 'START SKIPS THIS CHECK'),
                  (T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
                  ('fn', T1SK + 3, functools.partial(_skipat, T1SK, T1SK + 3)),
                  (T1SK + 1, T1SK + 5, '!CHECKING CARTRIDGE'),
-                 (T1SK, T1SK + 3, 'TEST 1 PASS'), (T1SK + 2, T1SK + 3, 'TEST 1 PASS'),
+                 (T1SK, T1SK + 3, 'TEST 1 SKIPPED'), (T1SK + 2, T1SK + 3, 'TEST 1 SKIPPED'),
+                 (T1SK, T1SK + 7, '!TEST 1 PASS'),
                  (T1SK, T1SK + 7, '!START=RUN'), (T1SK, T1SK + 3, 'COLBK $1C'),
                  (T1SK, T1SK + 7, '!COLBK $C8'), ('ev', T1SK, T1SK + 7, 0xD200, 81, 'max', 0),
                  (T1SK + 11, T1SK + 15, '|NUMBERS AFTER FAIL'),
                  (T1SK + 11, T1SK + 15, 'DIAG CART  SKIPPED AT BANK ')]),
+    't1-skip-menu': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
+                                             '--kb', f'35:{T1SK + 11}:0.3'],
+                     [(T1SK + 7, T1SK + 11, ' 1 ROMS             SKIPPED'),
+                      (T1SK + 7, T1SK + 11, '! 1 ROMS             PASS'),
+                      (T1SK + 7, T1SK + 11, ' 0 RAM              PASS'),
+                      (T1SK + 11, T1SK + 15, '1 ROMS            SKIPPED'),
+                      (T1SK + 11, T1SK + 15, '!1 ROMS            PASS'),
+                      (T1SK + 11, T1SK + 15, '0 RAM, BANKS      PASS')]),
     # START held from before the count, or the joystick's fire: never a
     # skip; the count runs to its end, SELF-CHECK OK, a pass (green). An
     # XL/XE with BASIC (a longer OS read: the count from about 66.4 s).
@@ -445,6 +458,21 @@ CHECKS = {
     't1-skip-key': ('diag-cart-8mbit.car', ['--con', 'START:40', '--kb', f'3F:{T1SK}:0.3'],
                     [(T1SK + 17, 'DIAG CART  SELF-CHECK OK'), (T1SK + 17, 'TEST 1 PASS'),
                      (T1SK + 17, '!SKIPPED AT BANK')]),
+    # a failed test, run again and left with X, has no result: never PASS
+    # (the final review's finding: mr_t cleared the test's old result and
+    # not its "ran" bit, MRUN's, and tskip sets neither, so the menu and the
+    # results page said PASS for a test that had failed and then not run).
+    # Test 3 (the only test with X): no console key pressed, any key goes
+    # on (3F at 56 s), N to the speaker's question (23 at 59 s): fail,
+    # items 1 2 3 4, on the menu at 66 s. Then 3 again (1A at 67 s), X
+    # (16 at 70 s): the menu's line 3 says -, and so does the results page
+    # (8: 35 at 74 s)
+    't3-xskip': ('diag-cart-8mbit.car',
+                 ['--con', 'START:40,START:45,START:50',
+                  '--kb', '1A:53:0.3,3F:56:0.3,23:59:0.3,3F:64:0.3,1A:67:0.3,16:70:0.3,35:74:0.3'],
+                 [(64.5, 66.5, ' 3 CONSOLE KEYS     fail 1 2 3 4'),
+                  (70.5, 73.5, '#3#console#keys     -'), (70.5, 73.5, '!console#keys     pass'),
+                  (76, 80, '3 CONSOLE KEYS    -'), (76, 80, '!3 CONSOLE KEYS    PASS')]),
     # each key on its own (rulings R28-R30): one held or stuck from before
     # the count keeps no other from skipping, and the wait after the skip
     # is only for the key that skipped. t1-skip-firestuck: fire held from
@@ -456,15 +484,18 @@ CHECKS = {
     't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
                                                   '--con', f'START:{T1SKS}'],
                           [(T1SKS, T1SKS + 3, 'DIAG CART  SKIPPED AT BANK '),
+                           (T1SKS, T1SKS + 3, 'TEST 1 SKIPPED'),
                            ('fn', T1SKS + 3, functools.partial(_skipat, T1SKS, T1SKS + 3)),
                            (T1SKS, T1SKS + 3, 'COLBK $1C'), (T1SKS, T1SKS + 5, '!COLBK $C8')]),
     't1-skip-startstuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
                                                    '--con', 'START:65.4:30', '--joy', f'FIRE:{T1SKT}'],
                            [(T1SKT, T1SKT + 3, 'DIAG CART  SKIPPED AT BANK '),
+                            (T1SKT, T1SKT + 3, 'TEST 1 SKIPPED'),
                             ('fn', T1SKT + 3, functools.partial(_skipat, T1SKT, T1SKT + 3)),
                             (T1SKT, T1SKT + 5, '!COLBK $C8')]),
     't1-skip-fire2': ('diag-cart-8mbit.car', ['--con', 'START:40', '--joy', f'FIRE2:{T1SK}'],
                       [(T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
+                       (T1SK, T1SK + 3, 'TEST 1 SKIPPED'),
                        ('fn', T1SK + 3, functools.partial(_skipat, T1SK, T1SK + 3)),
                        (T1SK, T1SK + 3, 'COLBK $1C')]),
 
@@ -527,7 +558,8 @@ CHECKS = {
 
 
 def sim(image, args, end, step=STEP):
-    """Run the simulator: ({time: screen text}, [(line, reg, value)], stdout)."""
+    """Run the simulator: ({time: screen text}, [(line, reg, value)], stdout,
+    suitepool.ended()'s misses: none if the run went to its end)."""
     xl = '--xl' in args or '--xe' in args
     with tempfile.TemporaryDirectory() as tmp:
         ev = Path(tmp) / 'ev.txt'
@@ -539,7 +571,8 @@ def sim(image, args, end, step=STEP):
                '--events', str(ev),
                '--snap', ','.join(str(round(step * i, 2)) for i in range(1, int(end / step) + 1)),
                '--until', str(end + 0.5), '--seconds', '9999']
-        out = subprocess.run(cmd, capture_output=True, text=True).stdout
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        out, died = proc.stdout, suitepool.ended(proc)
         events = [tuple(int(x, 16) if i else int(x) for i, x in enumerate(ln.split()))
                   for ln in ev.read_text().splitlines()] if ev.exists() else []
     screens, cur = {}, None
@@ -552,7 +585,7 @@ def sim(image, args, end, step=STEP):
                                  # not part of the last screen)
         elif cur is not None:
             screens[cur] += line + '\n'
-    return screens, events, out
+    return screens, events, out, died
 
 
 def one(name, check, step=STEP):
@@ -562,7 +595,9 @@ def one(name, check, step=STEP):
     s, time s, text) | ('ev', from s, to s, register, value, 'min'|'max',
     count) | ('out', text[, time s]): text in the simulator's own output by
     then (5 s if no time), '!text': not in it | ('fn', time s, f): f(screens,
-    events, output) of the run to that time, its misses (strings)])."""
+    events, output) of the run to that time, its misses (strings)]).
+    A run that didn't go to its end is a miss whatever the check asks
+    (sim()'s last value)."""
     image, args, want = check
     bad = 0
     texts = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('ev', 'out', 'fn')]
@@ -571,11 +606,11 @@ def one(name, check, step=STEP):
     fns = [w for w in want if w[0] == 'fn']
     end = max([t for _, t, _ in texts] + [w[2] for w in evs] + [STEP] + [w[1] for w in fns]
               + [w[2] if len(w) > 2 else 5 for w in want if w[0] == 'out'])
-    screens, events, out = sim(image, args, end, step)
+    screens, events, out, died = sim(image, args, end, step)
     seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
-    miss = [f'by {t} s: {"seen" if text.startswith("!") else "never"} {text!r}'
-            for t0, t, text in texts
-            if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
+    miss = died + [f'by {t} s: {"seen" if text.startswith("!") else "never"} {text!r}'
+                   for t0, t, text in texts
+                   if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
     for _, t0, t1, reg, val, op, n in evs:
         c = sum(1 for ln, r, v in events
                 if r == reg and v == val and t0 * LINES_PER_S <= ln < t1 * LINES_PER_S)

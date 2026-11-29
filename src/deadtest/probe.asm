@@ -6,8 +6,9 @@
 ; varying bus can't meet by chance (a dead chip's bus on a real 800 reads
 ; anything): a fixed value read many times running, then a change.
 ; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0, 1 and 4 (the RAM test's
-; results and the ROM phase's flags). The show bank includes this file now;
-; every bank that needs a probe will.
+; results and the ROM phase's flags). The show bank, the console bank and
+; stage A's banks (chips.asm's POKEY check) include this file; every bank
+; that needs a probe will.
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
 ; reset, and RANDOM then reads $FF (the Altirra Hardware Reference Manual,

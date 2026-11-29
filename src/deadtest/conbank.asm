@@ -30,9 +30,10 @@
 ; (deadtest.py --static walks it both ways). No stack, no zero page.
 ; No font and no display list. On the Y = 0 way in, the screen is off
 ; already where the display list was in the cartridge (RIDEND; main.asm's
-; sb_n), and stage A's own little screen, whose display list is in RAM,
-; stays up through the probes: a fault with RAM gets no dark moment before
-; its results. The lines themselves go out with the screen off (CONON).
+; sb_n), and after stage A too: its own little screen, whose display list
+; is in RAM, is turned off at the end of its GTIA check (chips.asm), before
+; this bank is entered. The lines themselves go out with the screen off
+; (CONON).
 	icl '../common/hw.asm'
 XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 DDRA	= $D300			; PIA direction registers: stage B's results
