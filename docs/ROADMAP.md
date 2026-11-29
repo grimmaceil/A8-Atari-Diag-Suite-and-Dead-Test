@@ -21,30 +21,43 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
   (128K, no longer made). Every other `-v0.16` file there matches the new build.
 
-## Now: Phase 0 of the dead test, more (2026-11-28)
+## Now: Phase 0 of the dead test, more: built (2026-11-28)
+
+**Phase 0 is built.** Every task is done and reviewed, all ten suites pass, and the build is on `_diag`. What is left is Mike's hardware check (below), then the held final review.
 
 - **Design:** `docs/superpowers/specs/2026-11-27-deadtest-more-design.md`, the tree design's companion. Mike approved it. Its rule: as much as possible is tested with no RAM on a very sick machine, and every failure is a branch.
 - **Plan:** `docs/superpowers/plans/2026-11-27-deadtest-more-phase0.md`.
-- **Ledger** (rulings R0-R27, every review, every deferred minor): `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`, on disk, not in git.
+- **Ledger** (rulings R0-R35, every review, every deferred minor): `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`, on disk, not in git.
 - **Checkpoint:** tag `good-2026-11-28` = ecd864d, the last build Mike called good (Tasks 1, 8, 2, 3, 4, 4b).
-- **Since then:** Task 5 is done and reviewed (04948ed); it is on `_diag` but not yet tested on hardware.
+- **Since then:** Tasks 5, 5b, 6 and 7 are done and reviewed; they are on `_diag` but not yet tested on hardware.
 
-| Task | What | State |
+| Task | What | State (commits) |
 |---|---|---|
-| 1 | every wait in the dead test counted: a stuck VCOUNT no longer stops the round | done |
-| 8 | the hand-over with no OS ROM routine (Mike: "don't use the roms use your own routines"): the suite's own font, PIA set-up and polled clock; the machine told by whether PB0 switches the OS ROM | done. **On Mike's 800 with the $E000 chip out it now goes on** |
-| 2 | the PIA register-select check (A0 is the PIA's RS1, pin 35; A1 its RS0, pin 36) | done |
-| 3 | GTIA's speaker when POKEY is out; POKEY probes a varying bus can't fool | done. **Good on Mike's 800 and 800XL** (the 21:53 build) |
-| 4 | test 1: CRC32 only on RAM the RAM test passed (the cartridge, the 32k+ tape) | done |
-| 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done |
-| 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done; **not yet on hardware**. Task 5b brought XL/XE tapes and disks back to about 7.5 s |
-| 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed | done (b018445); **not yet on hardware**. Test 1 on an XL/XE with BASIC: 8K ROM tape 7.5 s, boot disk 7.3 s (were 14.4 and 14.1) |
-| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, rows 9-14 where there is good RAM, the verdict; with no RAM each ROM line and chip line too. A fault with RAM sends them as its words start (no dark gap of its own) | done; **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
-| 7 | all suites, the deploy, Mike's hardware check | last |
+| 1 | every wait in the dead test counted: a stuck VCOUNT no longer stops the round | done (e31cd17, a58fb2e) |
+| 8 | the hand-over with no OS ROM routine (Mike: "don't use the roms use your own routines"): the suite's own font, PIA set-up and polled clock; the machine told by whether PB0 switches the OS ROM | done (13d9229, 3e81f32, 788907c). **On Mike's 800 with the $E000 chip out it now goes on** |
+| 2 | the PIA register-select check (A0 is the PIA's RS1, pin 35; A1 its RS0, pin 36) | done (8e36b15, 3d89ebd) |
+| 3 | GTIA's speaker when POKEY is out; POKEY probes a varying bus can't fool | done (bde4e75, 75d8577). **Good on Mike's 800 and 800XL** (the 21:53 build) |
+| 4 | test 1: CRC32 only on RAM the RAM test passed (the cartridge, the 32k+ tape) | done (179f05a, eb47580) |
+| 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done (ecd864d) |
+| 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done (c5d16c0, 3193bf2, 04948ed); **not yet on hardware**. Task 5b brought XL/XE tapes and disks back to about 7.5 s |
+| 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed | done (834550b, b70334a, b018445); **not yet on hardware**. Test 1 on an XL/XE with BASIC: 8K ROM tape 7.5 s, boot disk 7.3 s (were 14.4 and 14.1) |
+| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, rows 9-14 where there is good RAM, the verdict; with no RAM each ROM line and chip line too. A fault with RAM sends them as its words start (no dark gap of its own) | done (70e0cc5, c3f7bec); **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
+| 7 | the review's last carries (a row's console send ends at column 40 whatever its length byte reads; the self-check's time window; stale bank numbers), all ten suites, the deploy, this page | done; **Mike's hardware check is open** |
+
+**What Mike checks on hardware.** Nothing here needs a chip pulled or swapped.
+
+1. **The 800 and the 800XL, the 8 Mbit cartridge:** everything looks and sounds as before: the dead test's screen and words, the pass held about 15 s, then the menu and the tests.
+2. **Test 1 on the cartridge:** while `CHECKING CARTRIDGE: BANK n OF 87` counts, START skips the count, and so does the fire button of a stick in port 1 or port 2. The line then reads `DIAG CART  SKIPPED AT BANK n`, and the result is yellow.
+3. **The serial console** (a real 800 or 800XL; not the MiSTer). The SIO2PC on COM3, AspeQt closed, PuTTY on COM3 at 9600 baud, 8 data bits, no parity, 1 stop bit, no flow control:
+   - **a good machine** prints `DEAD TEST V0.16`, the RAM line (`RAM PASS`), the OS rows and the chips' row (`ANTIC OK  GTIA OK  POKEY OK  PIA OK`), then `DEAD TEST -- PASS`, in the first seconds;
+   - **a fault with RAM** (any fault the machine already has, or the MiSTer fault core later) prints its lines 7 to 11 s after power-on, while the words play, and again every round.
+4. **Test 1's time on an XL/XE with BASIC, tape or disk:** about 7.5 s (the 8K ROM tape 7.5 s, the boot disk 7.3 s; they were 14.4 and 14.1 s after Task 5).
+
+One wording question is open for Mike: after a skipped cartridge count the words still say `TEST 1 PASS` on a yellow screen (as after `RAM NOT TESTED`).
 
 **What `_diag` holds now:**
-- The 8 Mbit cartridge is Task 6's build after its first fix round: Task 5b's with the serial console (built and deployed 2026-11-28 15:52).
-- The boot disk, the disk set and the tapes are Task 5b's (b018445): Task 6 changed none of them.
+- The 8 Mbit cartridge (`.car` and `.bin`) is Task 7's build, phase 0 complete: Task 6's serial console with the row bound (built and deployed 2026-11-28 17:41).
+- The boot disk, the disk set and the tapes are Task 5b's (b018445): Tasks 6 and 7 changed none of them.
 - To rebuild the checkpoint: `git checkout good-2026-11-28`, then `python tools/build.py`.
 
 **Mike's decisions this phase** (all in the design or the ledger):
@@ -53,9 +66,9 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 - **After S:** CRC32 still runs, marked `RAM NOT TESTED`.
 - **Serial console:** 9600 baud.
 - **MiSTer:** run the cartridge with CPU turbo off. At 2x the dead test's row colours land a line low; that is the core's turbo, not a bug.
-- **Reviews:** Opus implementers and reviewers, no Fable.
+- **Reviews:** Opus implementers and reviewers, no Fable (2026-11-27); Fable allowed again since (Mike: "you can start using fable again as needed").
 
-**After Phase 0:**
+**After Phase 0** (after Mike's hardware check and the held final review):
 - the tree design's phases 1-4, with the branching rule. Phase 1 also carries the PIA select-line check before stage B (R14, R17);
 - then the new turns N1-N6, the 16K standalone and the proving extras P1-P3.
 
