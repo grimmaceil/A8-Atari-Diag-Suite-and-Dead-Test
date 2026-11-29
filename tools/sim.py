@@ -158,11 +158,15 @@ The other chips' faults (the dead test's chip checks):
                            can see it; this lets the ROM phase's PIA turn
                            meet one
 A chip not there (--nopia, --nopokey, --nogtia) reads the machine's own
-empty bus, as the fault core's empty read does (fault_inject.vhd:782-784,
-:809-815): on a 400/800 --emptyread's (the address's high byte, $D3, $D2
+empty bus: on a 400/800 --emptyread's (the address's high byte, $D3, $D2
 or $D0, by default; $FF with ff; a random byte per read with noise), on an
 XL/XE $FF (its data bus's pull-ups), on a 130XE (--xe) a random byte per
-read (the core's setting there, fault_config.vhd:165-166; --seed's).
+read (--seed's). The fault core's empty read with a fault on
+(fault_inject.vhd:782-784, :809-815) is $FF on the 64K XL/XE, and random
+on the 130XE setting (fault_config.vhd:165-166) and on the 400/800 ("Like
+hardware": --emptyread noise, the checks' BUS800). The 400/800's default
+here, the address's high byte, is the simulator's own floating bus, kept
+from before.
 Port B on an XL/XE: each pin is the latch's bit where DDRB's bit is 1, else
 1 (pia.vhdl:420-427 in the core); the pins switch the OS ROM (bit 0),
 BASIC (1), a 130XE's bank (2-4), the XEGS's game (6) and the self-test ROM
@@ -219,7 +223,10 @@ stream).
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over or at the end, the dead: line
 gives its results as the PIA and the stack pointer hold them, and every
-value written to PORTB until then. The hand-over is a dead bank's (its
+value written to PORTB until then. Its last field, R_ROMBAD=$NN, is stage
+A's R_ROMBAD ($0400+$413 = $0813; bit 0 an OS chip, 1 ANTIC, 2 GTIA, 3
+POKEY, 4 PIA) when stage A ran from bank 1's page (its RAM code at $0900
+before the hand-over), else R_ROMBAD=-. The hand-over is a dead bank's (its
 $BFFD bit 7 clear) tail run at $BFE0, which switches to bank 0 and jumps
 to its $A000: no OS routine runs, and nothing is set up for the suite; the
 simulator does no more than the hardware would. (Up to 0.16's first
@@ -385,6 +392,7 @@ class Atari:
         self.ser_flags = {}      # OVERRUN, BADCLOCK, COMMAND LOW: the first case's text
         self.ser_port = None     # the first byte's rate and registers (serial port:)
         self.handed = False      # the dead test has handed over to the suite
+        self.stagea = False      # the dead test's stage A ran from $0400's page
         self.romtraps = None     # --romtrap: [the count]
         self.ownfont = None      # --font: the suite's own font (1K), to check the screens by
         self.fontbad = set()     # (the codes check_font has reported)
@@ -608,11 +616,13 @@ class Atari:
 
     def iobus(self, a):
         """A chip that isn't there (--nopia, --nopokey, --nogtia): its page
-        reads the machine's own empty bus, as the fault core's empty read
-        does (fault_inject.vhd:782-784, :809-815; random on the 130XE
-        setting, fault_config.vhd:165-166): a 400/800's --emptyread (the
-        address's high byte by default), an XL's $FF (its data bus's
-        pull-ups), a 130XE's (--xe) a random byte per read."""
+        reads the machine's own empty bus: a 400/800's --emptyread (the
+        address's high byte by default, the simulator's own floating bus),
+        an XL's $FF (its data bus's pull-ups), a 130XE's (--xe) a random
+        byte per read. The fault core's empty read with a fault on
+        (fault_inject.vhd:782-784, :809-815) is $FF on the 64K XL/XE, and
+        random on the 130XE setting (fault_config.vhd:165-166) and on the
+        400/800 ("Like hardware": --emptyread noise)."""
         if self.xe:
             return self.boardrand.randrange(256)
         if self.xl:
@@ -1525,7 +1535,9 @@ def main():
     ap.add_argument('--mirror', action='store_true')
     ap.add_argument('--seconds', type=float, default=40,
                     help='simulated time to run after the tests finish')
-    ap.add_argument('--xl', action='store_true', help='ROM at $C000 (XL/XE)')
+    ap.add_argument('--xl', action='store_true',
+                    help="ROM at $C000 (XL/XE); port B's latch and DDRB start at $FF, as "
+                    "the fault core's PIA resets them (a real 6520's reset, 0, isn't modelled)")
     ap.add_argument('--xe', action='store_true', help='130XE: --xl plus 64K extended RAM')
     ap.add_argument('--xealias', action='store_true', help='extended bank 3 is bank 2')
     ap.add_argument('--xejunk', action='store_true',
@@ -1863,9 +1875,10 @@ def main():
 
     def dead_line():
         portb = sorted({v for ln, r, v in hw.events if r == 0xD301})
+        rombad = f'${hw.ram[0x0400 + 0x413]:02X}' if hw.stagea else '-'
         return (f'dead: ddra=${hw.ddra:02X} ddrb=${hw.ddrb:02X} s=${mpu.sp:02X} '
                 f'pactl=${hw.regs.get(0xD302, 0x3C):02X} pbctl=${hw.regs.get(0xD303, 0x3C):02X} '
-                f'portb={",".join(f"{v:02X}" for v in portb) or "-"}')
+                f'portb={",".join(f"{v:02X}" for v in portb) or "-"} R_ROMBAD={rombad}')
 
     def car_cold():
         """The OS's cold start with the cartridge in, as far as it matters
@@ -1994,6 +2007,11 @@ def main():
                 p1_s = p1_cur = min(mpu.sp, p1_cur if p1_cur is not None else 0xFF)
             elif p1_cur is not None and mpu.sp < p1_cur:
                 p1_cur = mpu.sp
+            # The dead test's stage A from bank 1's page ($0400): its RAM
+            # code starts at $0400+$500 (stagea.asm's COPYRUN), before the
+            # hand-over (the dead: line's R_ROMBAD)
+            if not hw.handed and mpu.pc == 0x0900:
+                hw.stagea = True
         if shots and hw.line >= shots[0][0]:
             hw.render(shots.pop(0)[1], palette, font)
         if when and hw.line >= next_look:

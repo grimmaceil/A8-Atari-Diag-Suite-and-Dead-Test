@@ -1645,14 +1645,18 @@ cycles a scan line and a floating bus. It models:
   PORTB can't switch it out); `--dmabus` makes the empty bus at
   $A000-$BFFF on a 400/800 read $00 while ANTIC's DMA is on
 - the chips not there (`--nopia`, `--nopokey`, `--nogtia`; D3 Task 1):
-  each one's page reads the machine's own empty bus, as the fault core's
-  empty read does (`fault_inject.vhd:782-784`, `:809-815`): a 400/800's
+  each one's page reads the machine's own empty bus: a 400/800's
   `--emptyread` (by default the address's high byte, $D3, $D2 or $D0), an
   XL/XE's $FF (its pull-ups), a 130XE's (`--xe`) a random byte each read,
-  the core's setting there (`fault_config.vhd:165-166`), from `--seed`.
-  Writes there are kept and logged nowhere. `--nogtia` takes CONSOL,
-  TRIG0-3, the collisions and the PAL flag, and the speaker is silent;
-  the text screen still draws here, though the core's goes blank
+  from `--seed`. The fault core's empty read with a fault on
+  (`fault_inject.vhd:782-784`, `:809-815`) is $FF on the 64K XL/XE, and
+  random on the 130XE setting (`fault_config.vhd:165-166`) and on the
+  400/800 ("Like hardware": `--emptyread noise`, the checks' `BUS800`).
+  The 400/800's default here, the address's high byte, is the simulator's
+  own floating bus, kept from before. Writes there are kept and logged
+  nowhere. `--nogtia` takes CONSOL, TRIG0-3, the collisions and the PAL
+  flag, and the speaker is silent; the text screen still draws here,
+  though the core's goes blank
 - port B's pins on an XL/XE (`pins()`; the D3 plan's call P9): each pin
   is the latch's bit where DDRB's is 1, else 1, as the core's PIA drives
   them (`pia.vhdl:420-427`). The pins switch the OS ROM, BASIC, the
@@ -1846,7 +1850,11 @@ dead, RANDOM and timer 1 working, so P_TIMER alone decides: with RAM
 stage A passes and the charge plays on the speaker; `spk-goodpokey*`: a
 good POKEY never takes the speaker, on an 800 and an XL, with RAM and
 without, and with `--turbo 2` and `4`, and the console's title and
-verdict are sent, which only a POKEY that passed both probes sends), the serial console (`con-*`:
+verdict are sent, which only a POKEY that passed both probes sends), GTIA
+out on a 400/800's random bus (`a-nogtia-noise-s*`: `--nogtia` with
+`BUS800`, twelve seeds, a cover check: stage A's `R_ROMBAD` on the
+`dead:` line has GTIA's bit every seed, `rombad()`; row 12 can't be seen
+on v0.16, as the random START hands over first), the serial console (`con-*`:
 `console_is()` checks the first lines of `sim.py`'s `serial:` output in
 order; `console_matches()` that every ROM line and chip line seen in row
 9 with no RAM is there as the same text and no flag is;
@@ -2027,10 +2035,15 @@ keep `serial: ` plus the exact text.
 **The dead test's hand-over** is a dead bank's tail run at $BFE0 (`hand-over
 at` in the output; the `dead:` line is taken there): the simulator does
 nothing for the suite, as the hardware wouldn't, and `low RAM preserved`
-compares with what the suite found there. (A jump to the OS's reset entry,
-the hand-over up to 0.16's first build, still runs as a cold start with
-the chips cleared and the PIA set as the OS sets them.) Three proofs that
-the suite needs nothing from the OS ROM after it:
+compares with what the suite found there. The `dead:` line's last field,
+`R_ROMBAD=$NN`, is stage A's `R_ROMBAD` ($0400+$413 = $0813; bit 0 an OS
+chip, 1 ANTIC, 2 GTIA, 3 POKEY, 4 PIA) when stage A ran from bank 1's page
+(its RAM code at $0900 before the hand-over), else `R_ROMBAD=-`; with no
+hand-over it is read at the end, as the rest of the line is (D3's ruling
+R45: `deadtest.py`'s `rombad()`, for `a-nogtia-noise-s*`). (A jump to the
+OS's reset entry, the hand-over up to 0.16's first build, still runs as a
+cold start with the chips cleared and the PIA set as the OS sets them.)
+Three proofs that the suite needs nothing from the OS ROM after it:
 - `--romtrap`: every instruction fetched from ROM at $C000-$FFFF after the
   hand-over is a `romtrap:` line (the first 8, then a count), RAM there
   (an XL/XE's OS switched out, `--ramc000`) not counted; so is an NMI with

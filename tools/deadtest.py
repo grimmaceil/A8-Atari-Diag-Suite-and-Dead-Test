@@ -568,6 +568,23 @@ def _handed(t0, t1, screens, events, out):
     return [f'the hand-over {"at " + m.group(1) + " s" if m else "never"}, not {t0}-{t1} s']
 
 
+def rombad(bit, t1):
+    """('fn', ...): stage A's R_ROMBAD on sim.py's dead: line (as it was at
+    the hand-over, or at the end with none) has bit set: bit 0 an OS chip
+    (ramcode.asm), 1 ANTIC, 2 GTIA, 3 POKEY, 4 PIA (chips.asm)."""
+    return ('fn', t1, functools.partial(_rombad, bit))
+
+
+def _rombad(bit, screens, events, out):
+    m = re.search(r'^dead: .* R_ROMBAD=(\S+)', out, re.M)
+    if not m:
+        return ['no R_ROMBAD on the dead: line']
+    if m[1] == '-':
+        return ['R_ROMBAD=- on the dead: line: stage A never ran from $0400']
+    v = int(m[1][1:], 16)
+    return [] if v >> bit & 1 else [f"stage A's R_ROMBAD ${v:02X}: bit {bit} clear"]
+
+
 # the speaker's line (text.txt's SPK): POKEY out (show.asm's probes)
 SPKLINE = 'POKEY BAD: BEEPS ON THE SPEAKER'
 
@@ -592,6 +609,7 @@ CHECKS = {
     # them at the hand-over (sim.py's dead: line): DDRA bank 1, DDRB bank
     # 2, S bank 3 ($FF: no RAM); PACTL/PBCTL $38 with bit 0 set ($39) for a
     # bad zero page / stack page; portb: every value written to PORTB
+    # (and R_ROMBAD, stage A's, after stage B: rombad())
     'b-good': ('diag-cart-8mbit.car', [], [('out', 'ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38')]),
     'b-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
                [('out', 'ddra=$00 ddrb=$10 s=$00 pactl=$38 pbctl=$38')]),
@@ -818,6 +836,19 @@ CHECKS = {
                      [(4, 'VCOUNT TOP 155  GTIA FLAG PAL   TRIES 1')]),
     'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (held: a key goes on once released)
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
+    # GTIA out on a 400/800's random bus (sim.py's --nogtia with BUS800): a
+    # cover check (ruling R45). Stage A's GTIA check (chips.asm) passes a
+    # random bus only by chance: PAL's bits 1-3 must agree with ANTIC's
+    # frame (1 in 8), then P0PF must read nonzero with player 0 on and 0
+    # with it off (1 in 256). Every seed: stage A's R_ROMBAD has bit 2,
+    # GTIA's, set (rombad(): on sim.py's dead: line). Row 12 can't be looked
+    # at on v0.16: CONSOL reads the bus too, so START reads down, and the
+    # dead test hands over at about 1.85 s, before row 12 shows. The row-12
+    # form of this check (row 12 says GTIA BAD) comes with Task 7 (FX10),
+    # once a random START no longer hands over
+    **{f'a-nogtia-noise-s{n}': ('diag-cart-8mbit.car', BUS800 + ['--nogtia', '--seed', str(n)],
+                                [rombad(2, 4)])
+       for n in range(1, 13)},
     # every wait counted (the frame kernel's: the frame's top and WAITROW;
     # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
     # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
