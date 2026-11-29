@@ -91,7 +91,7 @@ The numbers are the design's "For Mike to approve" list.
 - **Exceptions:**
   - stage A's RAM code and its page;
   - code that reads stage A's page, `$0400+$413` (`R_ROMBAD`) and its neighbours, only after `RAMOK` or `ISFAULT` showed that stage B passed it;
-  - FX1's one store there (call P1).
+  - FX1's one store there (call P1), and R50's in `ho_pia` (`R_ROMBAD` bit 4 and row 12's PIA field), each behind `RAMOK`; the show bank's other stores below $A000 are v0.16's (`LIVE`'s rows, the 8K check, `ho_go`), all named by `--static`'s `static_show_stores`.
   - `deadtest.py --static` lists each exception.
 - Never keep flow state in a chip under test (ruling R34). Each fix answers "which output" or "which part" by running the probe again, by the round's position or by the bank's own constant.
 - **Every wait is counted.** No loop may wait on a chip's answer alone.
@@ -519,7 +519,7 @@ Decided (Mike, A 3); waits on no approval. Runs after Task 2, before or after Ta
   | `go-nopia-noise-xe-...` | the same with `XE3` in place of `BUS800` | the same |
   | `go-nopia-pass-800-s1` .. `-s12`, `go-nopia-pass-xe-...` | RAM good, no key | `('out', '!hand-over at', 60)` |
   | `go-overvolt-800-s1` .. `-s12`, `go-overvolt-xe-...` | `['--nopia', '--nogtia', '--stuck', '0000-10000:4:0', '--romflaky', 'E000-F000:1', '--seed', n]` with `BUS800` or `XE3`; no key | `('out', '!hand-over at', 120)` |
-  | `go-xl-pia-a0`, `-a0h`, `-a1`, `-a1h` | `XL3 + ['--piaa0' or '--piaa1', '0' or '1', '--kb', '3F:12:0.2']` | `('out', '!hand-over at', 40)` |
+  | `go-xl-pia-a0`, `-a0h`, `-a1`, `-a1h` (as built: dropped, the same runs as `c-pia-*-key-xl`; R50-R52 follow-up) | `XL3 + ['--piaa0' or '--piaa1', '0' or '1', '--kb', '3F:12:0.2']` | `('out', '!hand-over at', 40)` |
   | `keys-pia-bad` | `XL3 + ['--piaa0', '0']` | `never('ANY KEY=GO ON', 20)`; `ever('NO GO ON (PIA)', 20)` |
   | `go-pia-ok` | `['--gtiadead', '--kb', '3F:20:0.2']` | `handed(20, 20.5)`; `(45, FOUND48)` |
   | `go-pia-ok-xl` | `XL3` + the same | `handed`; `(45, 'FOUND: XL/XE')`; `(110, 'TEST 1 PASS')` |
