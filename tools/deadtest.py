@@ -12,7 +12,12 @@ rest of the cartridge.
                                       no stack, zero page, indirect or RAM
                                       use; the show bank's probes and its
                                       speaker loop: no stack, zero page or
-                                      RAM; the console bank with RAM: no
+                                      RAM but ISFAULT's look and FX1's one
+                                      store (R_ROMBAD bit 3, behind a
+                                      RAMOK, before its first ISFAULT), and
+                                      no SPKK for the charge's kinds;
+                                      stage A's P_TIMER straight after its
+                                      P_POKEY0; the console bank with RAM: no
                                       stack or zero page, no RAM but stage
                                       A's rows read and one byte; sim.py's
                                       --vcountstuck model, its
@@ -849,6 +854,39 @@ CHECKS = {
     **{f'a-nogtia-noise-s{n}': ('diag-cart-8mbit.car', BUS800 + ['--nogtia', '--seed', str(n)],
                                 [rombad(2, 4)])
        for n in range(1, 13)},
+    # POKEY's RANDOM and timer 1 dead with the RAM good (sim.py's
+    # --pokeydead: timers 3 and 4 alive, so the show's probes pass): stage
+    # A's check finds it, and the round is POKEY's code on POKEY: row 12,
+    # the verdict, six long beeps (F_RLONG 96) in the first round (1.84-9.2
+    # s; 2.44-9.8 s on the XL/XE; the second's doom at 13.4 and 13.9 s),
+    # "pokey bad", and the serial line. A cover check (FX1: it passes on
+    # v0.16): --pokeydead was run with no RAM only, and no check ran
+    # --pokeydead or --pokeyt4dead with RAM on an XL/XE
+    **{f'a-pokeydead{x}': ('diag-cart-8mbit.car', m + ['--pokeydead'],
+                           [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
+                            ('ev', 1, 13, 0xD200, 96, 'min', 6), ('ev', 1, 13, 0xD200, 96, 'max', 6),
+                            spoken(['pokey', 'bad'], 20),
+                            ('out', 'serial: ANTIC OK  GTIA OK  POKEY BAD PIA OK', 15)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # timer 4 dead in stage A only (--pokeyt4until T: dead until T s, then
+    # working; FX1): stage A's own P_TIMER (chips.asm, after P_POKEY0)
+    # fails, and by the show's probes timer 4 runs, so the show takes the
+    # kernel's screen: row 12 POKEY BAD, the verdict a fault, and no green
+    # flash (no charge). T is between the two (sim.py's cartridge: line and
+    # AUDCTL's writes, timer 4 dead throughout). On v0.16: stage A's POKEY
+    # check from 1.836 s (2.437 s on the XL/XE), the console bank's probes
+    # at 1.870 s (2.471), the show bank's at 1.879 s (2.479). With FX1, a
+    # frame earlier (the CRC tables' new place: fewer page crossings in
+    # crcpg's reads, ahead of the GTIA check's frame waits): stage A's
+    # P_TIMER 1.819-1.827 s (2.420-2.428), the console bank's 1.828-1.837
+    # (2.429-2.437), the show bank's 1.837-1.845 (2.438-2.446). T is that
+    # window's middle (a probe whose timer starts running in its step 2
+    # passes). Stage A's timing moves T (Tasks 3 and 4 measure it again).
+    # (v0.16 has no P_TIMER in stage A: POKEY OK and the pass)
+    **{f'a-t4early{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--pokeyt4until', t],
+                         [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
+                          never(r'COLBK \$C[8C]', 20)])
+       for x, m, t in (('', [], '1.836'), ('-xl', XL3, '2.437'))},
     # every wait counted (the frame kernel's: the frame's top and WAITROW;
     # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
     # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
@@ -1042,14 +1080,24 @@ CHECKS = {
                        ('-xl-noram', ['--xl', '--ram', '0']),
                        ('-turbo2', ['--turbo', '2']), ('-turbo2-noram', ['--turbo', '2', '--ram', '0']),
                        ('-turbo4', ['--turbo', '4']), ('-turbo4-noram', ['--turbo', '4', '--ram', '0']))},
-    # P_TIMER alone decides (sim.py's --pokeyt4dead: timer 4 never runs
-    # out, RANDOM and timer 1 work: stage A's POKEY check passes, and so
-    # does P_POKEY0). With RAM: a pass, so the charge (390, 524, 666, 780
-    # Hz), three pauses, the charge again (at about 5.8 s), until a fresh
-    # START goes on. With none: the speaker, round after round
-    'spk-t4dead-pass': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--con', 'START:8'],
-                        [(4, SPKLINE), beeps(0, 7.5, {390: 2, 524: 2, 666: 2, 780: 2}),
-                         handed(8, 8.5)]),
+    # P_TIMER decides (sim.py's --pokeyt4dead: timer 4 never runs out,
+    # RANDOM and timer 1 work, so P_POKEY0 passes). A dead timer 4 is a
+    # fault (FX1, ruling R41: R39 reversed): stage A's P_TIMER sets
+    # R_ROMBAD bit 3, and spk_loop sets it too with the RAM passed (call
+    # P1), so the speaker's screen is red and plays POKEY's code: doom (263,
+    # 263, 185 Hz), six long (331), one short (669: F_RSHORT, the charge's
+    # third note's pitch), the end (221), in the first round (the second's
+    # doom at 12.8 s; 13.4 s on the XL/XE). Never the charge: its
+    # 392, 527 and 786 Hz would be other pitches to beeps(); never a green
+    # border. A fresh START still goes on (the PIA is good). With no RAM:
+    # the speaker, round after round. (v0.16, R39: a green border and the
+    # charge, every 3.94 s)
+    **{f'spk-t4dead-fault{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--con', 'START:20'],
+                                [(4, SPKLINE), ever(r'COLBK \$3[48]', 8),
+                                 never(r'COLBK \$C[8C]', 20),
+                                 beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 221: 1}),
+                                 handed(20, 20.5)])
+       for x, m in (('', []), ('-xl', XL3))},
     'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
                          [(15, SPKLINE), toggles(2, 15, 200), never(r'OS \$', 30),
                           ('out', '!serial: ', 30)]),
@@ -1964,6 +2012,7 @@ def static():
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
             + static_pokey() + static_bus() + static_serial() + static_speaker(table)
+            + static_stagea_timer()
             + static_conbank(table) + static_handover(table))
 
 
@@ -2081,37 +2130,131 @@ def static_piaa():
     return len(bad)
 
 
+R_ROMBAD0 = 0x0400 + 0x413       # stage A's R_ROMBAD with its page at $0400 (ISFAULT's look)
+
+
 def static_speaker(table):
     """The show bank's probes (show to sh_tune: probe.asm's P_POKEY0 and
     P_TIMER) and its speaker loop (spk_loop to its gap table sp_gq, and
     spk_sil to its display list sp_dl) run with no RAM: every instruction
     in order, no stack, no zero-page or indirect use, and no operand but
-    the chips ($D000-$D7FF), the cartridge ($A000-$BFFF) and LDA $0813
-    (ISFAULT's look at stage A's R_ROMBAD, only with the RAM passed)."""
+    the chips ($D000-$D7FF), the cartridge ($A000-$BFFF), LDA $0813
+    (ISFAULT's look at stage A's R_ROMBAD, only with the RAM passed) and
+    one STA $0813 (FX1, call P1). That store is the speaker loop's only
+    write below $A000, and it is FX1's guard: R_ROMBAD's bit 3 set (LDA
+    $0813, ORA #$08, STA $0813), reached only through a RAMOK's pass (its
+    three BNEs and the jump after its JMP go round it), before the loop's
+    first ISFAULT (its LDA DDRA, BNE, LDA DDRB): so the speaker's screen
+    is never a pass. And spk_note (to its gap, sq_gp) has no SPKK for the
+    charge's kinds, T_J1 to T_J1+3 (no CPX # of them; call P2): such a
+    kind would fall to spk_nd, so the speaker can't sound the charge."""
     lab = {}
     for line in open(BUILD / f'dead{SHOWBK}.lab', encoding='latin-1'):
         p = line.split()
         if len(p) == 3:
             lab[p[2].upper()] = int(p[1], 16)
     code = (BUILD / f'dead{SHOWBK}.bin').read_bytes()
-    bad, n = [], 0
+    bad, n, walks = [], 0, {}
     for lo, hi in (('SHOW', 'SH_TUNE'), ('SPK_LOOP', 'SP_GQ'), ('SPK_SIL', 'SP_DL')):
-        pc = lab[lo]
+        pc, walks[lo] = lab[lo], []
         while pc < lab[hi]:
             op = code[pc - 0xA000]
             mnem, mode = table[op]
             size = SIZES[mode]
             arg = int.from_bytes(code[pc - 0xA000 + 1:pc - 0xA000 + size], 'little')
+            walks[lo].append((pc, mnem, mode, arg, size))
             if (op in STACKOPS or mnem == '???' or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                     or mode in ('abs', 'abx', 'aby') and not (
                         0xD000 <= arg < 0xD800 or 0xA000 <= arg < 0xC000
-                        or arg == 0x0400 + 0x413 and mnem == 'LDA' and mode == 'abs')):
+                        or arg == R_ROMBAD0 and mnem in ('LDA', 'STA') and mode == 'abs')):
                 bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
             n += 1
             pc += size
     print(f'the show bank\'s probes and speaker loop: {n} instructions, no RAM, stack or '
           f'zero page: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
+        print(' ', m)
+    return len(bad) + static_spk_guard(walks) + static_spk_charge(walks['SPK_LOOP'], lab)
+
+
+def static_spk_guard(walks):
+    """static_speaker's store rule (FX1, call P1): see its docstring.
+    walks: each range's instructions, (pc, mnem, mode, arg, size)."""
+    stores = [(lo, i) for lo, w in walks.items() for i, (_, mnem, _, arg, _) in enumerate(w)
+              if mnem == 'STA' and arg == R_ROMBAD0]
+    w = walks['SPK_LOOP']
+    isf = next((i for i in range(len(w) - 2)            # ISFAULT: LDA DDRA, BNE, LDA DDRB
+                if (w[i][1], w[i][3]) == ('LDA', 0xD300) and w[i + 1][1] == 'BNE'
+                and (w[i + 2][1], w[i + 2][3]) == ('LDA', 0xD301)), None)
+    bad = []
+    if len(stores) != 1 or stores[0][0] != 'SPK_LOOP':
+        bad.append(f'{len(stores)} STA ${R_ROMBAD0:04X} in the probes and the speaker loop '
+                   f'({", ".join(lo for lo, _ in stores) or "none"}), not one in spk_loop')
+    elif isf is None or stores[0][1] > isf:
+        bad.append(f'the STA ${R_ROMBAD0:04X} is not before spk_loop\'s first ISFAULT')
+    else:
+        i = stores[0][1]
+        ram = [('LDA', 'abs', 0xD300), ('BNE',), ('LDA', 'abs', 0xD302), ('AND', 'imm', 1), ('BNE',),
+               ('LDA', 'abs', 0xD303), ('AND', 'imm', 1), ('BNE',), ('JMP', 'abs'), ('JMP', 'abs'),
+               ('LDA', 'abs', R_ROMBAD0), ('ORA', 'imm', 8)]
+        seq = w[i - len(ram):i] if i >= len(ram) else []
+        after = w[i][0] + w[i][4]                 # the store's next instruction
+        same = len(seq) == len(ram) and all(
+            (m, md, a)[:len(r)] == r for (_, m, md, a, _), r in zip(seq, ram))
+        if not same:
+            bad.append(f'${w[i][0]:04X} STA ${R_ROMBAD0:04X}: not RAMOK, a jump round, '
+                       f'LDA ${R_ROMBAD0:04X}, ORA #$08 before it')
+        else:
+            jround = seq[9][0]                    # RAMOK's fail way: the jump round the store
+            tgt = lambda k: seq[k][0] + 2 + (seq[k][3] - 256 if seq[k][3] > 127 else seq[k][3])
+            if (any(tgt(k) != jround for k in (1, 4, 7)) or seq[8][3] != seq[10][0]
+                    or seq[9][3] != after):
+                bad.append(f'${w[i][0]:04X} STA ${R_ROMBAD0:04X}: RAMOK\'s BNEs not to '
+                           f'${jround:04X}, its JMP not to the LDA, or the jump round not past '
+                           f'the store')
+    print(f'the speaker loop\'s one store below $A000: R_ROMBAD bit 3 behind a RAMOK, before '
+          f'its first ISFAULT (FX1): {"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def static_spk_charge(walk, lab):
+    """static_speaker's charge rule (call P2): see its docstring."""
+    note = [(pc, a) for pc, m, md, a, _ in walk
+            if lab['SPK_NOTE'] <= pc < lab['SQ_GP'] and m == 'CPX' and md == 'imm']
+    kinds = {a for _, a in note}
+    charge = range(lab['T_J1'], lab['T_J1'] + 4)
+    bad = [f'${pc:04X} CPX #{a}: an SPKK for the charge\'s kind {a}' for pc, a in note
+           if a in charge]
+    if not {lab['T_DM1'], lab['T_RLONG'], lab['T_RSHORT']} <= kinds:
+        bad.append(f'spk_note\'s CPX # kinds {sorted(kinds)}: not doom\'s and the ROM test\'s '
+                   f'(the walk saw no SPKK)')
+    print(f'the speaker\'s spk_note: no SPKK for the charge\'s kinds {charge.start}-'
+          f'{charge.stop - 1} (P2): {"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def static_stagea_timer():
+    """Stage A's POKEY check runs P_TIMER (FX1, ruling R41): in chips.asm
+    the line after P_POKEY0 ch_pb (blank lines and comments aside) is
+    P_TIMER ch_pb, so a timer 4 that fails early sets R_ROMBAD bit 3."""
+    lines = [ln.split(';')[0].split() for ln in
+             (carttest.ROOT / 'src' / 'deadtest' / 'chips.asm').read_text(encoding='latin-1').splitlines()]
+    lines = [ln for ln in lines if ln]
+    i = next((k for k, ln in enumerate(lines) if ln == ['P_POKEY0', 'ch_pb']), None)
+    nxt = lines[i + 1] if i is not None and i + 1 < len(lines) else None
+    if i is None:
+        bad = ['chips.asm: no P_POKEY0 ch_pb']
+    elif nxt != ['P_TIMER', 'ch_pb']:
+        bad = [f'chips.asm: after P_POKEY0 ch_pb comes {" ".join(nxt) if nxt else "nothing"}']
+    else:
+        bad = []
+    print(f'stage A\'s POKEY check: P_TIMER ch_pb straight after P_POKEY0 ch_pb (FX1): '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
         print(' ', m)
     return len(bad)
 

@@ -164,7 +164,7 @@ fm_e	dex
 
 stagea	lda #0			; (no display list for ANTIC in this bank: the
 	sta DMACTL		; screen off for the half second this takes)
-	COPYRUN ra.tmpl,SABASE+$500,ra.rend-ra.rstart
+	COPYRUN ra.tmpl,SABASE+$500,ra.rend-ra.rbeg
 
 ; sa_ret: the RAM code's end: on to the show bank (SHOW0, main.asm: through
 ; the console bank on the 8 Mbit).

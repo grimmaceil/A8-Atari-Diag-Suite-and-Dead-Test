@@ -9,7 +9,13 @@
 ;   B+$000  the OS rows' lines, 40 columns each (rows 9, 10, 11)
 ;   B+$3C0  their display-list fragments, 4 bytes apart
 ;   B+$400  the work: below
-;   B+$500  this code (to B+$13FF at most: inside the bank either way)
+;   B+$500  this code, to B+$1BFF at most ($1700 bytes): stage B passed the
+;           whole bank (bank 1's $0900-$1FFF is all an 8K machine has;
+;           bank 2's $4500-$5BFF and bank 3's $8500-$9BFF are inside
+;           what stage B tests). Its first bytes are the CRC routines,
+;           behind a jmp: what runs while the XL's self-test ROM covers
+;           $5000-$57FF (crcpg, and mxl's switch) stays below $5000 in
+;           the bank-2 build (the .error at rend).
 R_LINES	= RB
 R_FRAG	= RB+$3C0
 R_SAVB	= RB+$400		; DDRB (a RAM result) while the self-test ROM is in
@@ -27,6 +33,53 @@ R_CRCS	= RB+$414		; 3 CRC32s, low byte first
 
 tmpl
 	org r:RB+$500
+rbeg	jmp rstart		; (the CRC routines first: see B+$500 above)
+
+; crcnew: a new CRC32, and no byte seen that isn't floating.
+crcnew	lda #$FF
+	sta R_CRC
+	sta R_CRC+1
+	sta R_CRC+2
+	sta R_CRC+3
+	lda #0
+	sta R_FLT
+	jmp (R_RET)
+
+; crcpg: X pages from page A into the CRC32 (table-driven: crc32tab.asm);
+; R_FLT set by any byte that isn't its own page number.
+crcpg	sta rd+2
+	sta fl+1
+	stx R_N
+cp_pg	ldx #0
+rd	lda $FF00,x
+	tay
+fl	cpy #$FF
+	beq cp_f
+	lda #1
+	sta R_FLT
+cp_f	tya
+	eor R_CRC
+	tay
+	lda R_CRC+1
+	eor crc32t0,y
+	sta R_CRC
+	lda R_CRC+2
+	eor crc32t1,y
+	sta R_CRC+1
+	lda R_CRC+3
+	eor crc32t2,y
+	sta R_CRC+2
+	lda crc32t3,y
+	sta R_CRC+3
+	inx
+	bne rd
+	inc rd+2
+	inc fl+1
+	dec R_N
+	bne cp_pg
+	jmp (R_RET)
+cp_end
+
 rstart	lda PBCTL		; the machine (common/machtest.asm, as the suite's
 	and #$FB		; entry tells it): PB0 switching the OS ROM out is
 	sta PBCTL		; an XL/XE. Port B all outputs meanwhile (its latch
@@ -121,6 +174,7 @@ mxl	CALL crcnew
 	CALL crcpg
 	lda #$FF
 	sta PORTB
+mx_st				; (the self-test ROM out again)
 	lda PBCTL
 	and #$FB
 	sta PBCTL
@@ -183,54 +237,6 @@ mx_k	LINE 0,lbl_xl
 mx_h	LINE 1,lbl_c0
 	LINE 2,lbl_e0
 	jmp chips
-
-; crcnew: a new CRC32, and no byte seen that isn't floating.
-crcnew	lda #$FF
-	sta R_CRC
-	sta R_CRC+1
-	sta R_CRC+2
-	sta R_CRC+3
-	lda #0
-	sta R_FLT
-	jmp (R_RET)
-
-; crcpg: X pages from page A into the CRC32 (table-driven: crc32tab.asm);
-; R_FLT set by any byte that isn't its own page number.
-crcpg	sta rd+2
-	sta fl+1
-	stx R_N
-cp_pg	ldx #0
-rd	lda $FF00,x
-	tay
-fl	cpy #$FF
-	beq cp_f
-	lda #1
-	sta R_FLT
-cp_f	tya
-	eor R_CRC
-	tay
-	lda R_CRC+1
-	eor crc32t0,y
-	sta R_CRC
-	lda R_CRC+2
-	eor crc32t1,y
-	sta R_CRC+1
-	lda R_CRC+3
-	eor crc32t2,y
-	sta R_CRC+2
-	lda crc32t3,y
-	sta R_CRC+3
-	inx
-	bne rd
-	inc rd+2
-	inc fl+1
-	dec R_N
-	bne cp_pg
-	jmp (R_RET)
-cp_end
-	.if [RB=$4000] .and [cp_end>$5000]
-	.error "crcpg runs while the XL's self-test ROM covers $5000: keep it below"
-	.endif
 
 ; crcput: the CRC32 (inverted, as CRC32 ends) to slot Y of R_CRCS.
 crcput	ldx #0
@@ -328,7 +334,10 @@ hx_e	sta $FFFF,y
 	jmp (R_RET)
 	icl 'chips.asm'
 rend
-	.if rend-rstart>$F00
-	.error "stage A's RAM code is over $F00 bytes (the good page: B+$500-$13FF)"
+	.if rend-rbeg>$1700
+	.error "stage A's RAM code is over $1700 bytes (the good page: B+$500-$1BFF)"
 	.endif
-	org tmpl+[rend-rstart]
+	.if [RB=$4000] .and [[cp_end>$5000] .or [mx_st>$5000]]
+	.error "code runs while the XL's self-test ROM covers $5000 (crcpg, mxl's switch): keep it below"
+	.endif
+	org tmpl+[rend-rbeg]

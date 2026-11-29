@@ -1870,7 +1870,12 @@ def main():
     mpu.sp = 0xF0
     # The OS's reset entry (a real --osrom only): a jump there with a
     # cartridge in (the dead test's hand-over) is the cold start again.
+    # Only an entry in the OS ROM: --swapchips's vector reads the other
+    # chip's bytes, $0DF0 on rev B NTSC, an address in stage A's RAM code,
+    # and an instruction that begins there is no cold start.
     reset_pc = hw[0xFFFC] | hw[0xFFFD] << 8 if a.osrom else None
+    if reset_pc is not None and not hw.is_rom(reset_pc):
+        reset_pc = None
     dead = []                              # the dead test's results at its hand-over
 
     def dead_line():

@@ -724,7 +724,19 @@ SPK_QK	= 251			; a quarter unit (7296 cycles): turns of 29 (12 nops)
 	.endif
 .endm
 
-spk_loop lda #0
+; POKEY out is a fault (FX1, ruling R41; call P1): with the RAM passed,
+; stage A ran from $0400, and its R_ROMBAD there gets bit 3, POKEY's, as
+; stage A's own check would set it, before any ISFAULT: so the speaker's
+; screen is red and plays POKEY's code (doom, six long, one short), never
+; the charge. (The speaker loop's one store to RAM: deadtest.py --static
+; checks it is this one, behind the RAMOK.) With the RAM bad its fault is
+; the RAM's.
+spk_loop RAMOK sq_pk
+	jmp sq_go
+sq_pk	lda $0400+$413		; (R_ROMBAD)
+	ora #8
+	sta $0400+$413
+sq_go	lda #0
 	sta DMACTL
 	sta GRACTL		; (no trigger latch: TRIG0 read as it is)
 	sta GRAFP0
@@ -737,8 +749,8 @@ spk_loop lda #0
 	sta CHACTL
 	lda #C_LUM
 	sta COLPF1
-	ISFAULT sq_lf		; the border: red on a fault, green on a pass
-	lda #C_GREEN
+	ISFAULT sq_lf		; the border: red on a fault (always, since FX1's
+	lda #C_GREEN		; guard)
 	bne sq_lc
 sq_lf	lda #C_RED
 sq_lc	sta COLBK
@@ -748,8 +760,9 @@ sq_lc	sta COLBK
 	jmp skind
 
 ; spk_end: past the tune's end (sdone, Y bit 6 clear). A fault: its code
-; again (its three pauses are in it). A pass (the charge): three pauses
-; (positions 4-6, kind T_PAUSE), then the charge again.
+; again (its three pauses are in it). A pass: three pauses (positions 4-6,
+; kind T_PAUSE), then the code again; since FX1's guard (spk_loop) the
+; speaker never has a pass, and it has no tones for the charge (spk_note).
 spk_end	ISFAULT sq_rd
 	tya
 	lsr
@@ -779,7 +792,10 @@ sk_n
 
 ; spk_note: kind X at Y's position (skret, Y bit 6 clear): its note (Y bit
 ; 0 clear: the border flashes its colour, as the tune's) or the gap after
-; it (set). The kinds and lengths are the tune's (sk_lnl, sk_gpl, sk_frq).
+; it (set). The kinds and lengths are the tune's (sk_lnl, sk_gpl, sk_frq),
+; but for the charge's, T_J1 to T_J1+3: the speaker never plays a pass
+; (FX1's guard, spk_loop), so they have no SPKK and no tone (call P2), and
+; one would fall to spk_nd, silent (deadtest.py --static checks it).
 spk_note tya
 	and #1
 	bne sq_gp
@@ -792,10 +808,6 @@ sq_nt	lda sk_col,x
 	SPKK T_ALONG,37,F_LONG,sq_t72
 	SPKK T_BSHORT,12,F_SHORT,sq_t35
 	SPKK T_END,37,F_END,sq_t144
-	SPKK T_J1,7,F_J0,sq_t81
-	SPKK T_J1+1,7,F_J1,sq_t60
-	SPKK T_J1+2,7,F_J2,sq_t47
-	SPKK T_J1+3,20,F_J3,sq_t40
 	SPKK T_DM1,15,F_D1,sq_t121
 	SPKK T_DM1+1,15,F_D1,sq_t121
 	SPKK T_DM1+2,55,F_D2,sq_t172
@@ -899,10 +911,7 @@ st_n	dex
 sq_t72	SPKTONE F_LONG
 sq_t35	SPKTONE F_SHORT
 sq_t144	SPKTONE F_END
-sq_t81	SPKTONE F_J0
-sq_t60	SPKTONE F_J1
-sq_t47	SPKTONE F_J2
-sq_t40	SPKTONE F_J3
+sq_t47	SPKTONE F_J2		; (T_RSHORT's)
 sq_t121	SPKTONE F_D1
 sq_t172	SPKTONE F_D2
 sq_t96	SPKTONE F_RLONG

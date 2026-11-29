@@ -1873,8 +1873,12 @@ chips itself and polls with interrupts masked. Four things remain:
 - **Stage A's POKEY check** (`chips.asm`) starts with `P_POKEY0`. Its
   older checks alone gave a dead POKEY on a varying bus a pass half the
   time with the RAM good (6 of 12 `--seed`s: green, the charge). Checks
-  `spk-nopokey-noise-ram-s1` to `-s12`. `P_TIMER` is not added there:
-  `spk-t4dead-pass` stays a pass with the speaker's line.
+  `spk-nopokey-noise-ram-s1` to `-s12`. `P_TIMER` was not added there
+  (ruling R39: `spk-t4dead-pass` stayed a pass with the speaker's line).
+  D3 reverses that (FX1, ruling R41, in
+  `2026-11-30-signals-and-mister-fixes-design.md`): `P_TIMER` follows
+  `P_POKEY0` in stage A, the speaker loop sets stage A's POKEY bit with
+  the RAM good, and a dead timer 4 is a fault (`spk-t4dead-fault`).
 - **A test run again and left with X has no result** (`common.asm`'s
   `mr_t` clears the test's `MRUN` bit with its `BADMASK`): a failed test
   3, run again and skipped, read PASS on the menu and the results page

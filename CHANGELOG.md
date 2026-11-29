@@ -74,6 +74,20 @@ name, and every screen shows it at the right of the title bar.
     X has no result (`mr_t` clears its `MRUN` bit: a failed test 3 read
     PASS); a simulator run that dies fails its check, and 13 checks that
     asked only for things not to be seen each ask for something seen.
+  - **Mike's MiSTer fault run (D3,
+    `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`):**
+    - **A dead timer 4 is a fault** (FX1; ruling R41 reverses R39): with
+      POKEY's timer 4 dead the speaker's screen said `POKEY BAD` over a
+      green border while the speaker played the charge. Now stage A's
+      POKEY check runs `P_TIMER` after `P_POKEY0` (row 12 `POKEY BAD`
+      for a timer 4 that fails there and runs again later), and the
+      speaker loop, with the RAM good, sets stage A's POKEY bit before it
+      starts: a red border and POKEY's code (doom, six long, one short,
+      the end), never the charge, whose tones the speaker no longer has.
+      START still goes on. Stage A's RAM code may now run to B+$1BFF
+      ($1700 bytes, was $F00), its CRC routines first, so what runs with
+      an XL/XE's self-test ROM in stays below $5000. `sim.py
+      --pokeyt4until`; `spk-t4dead-fault`, `a-t4early`, `a-pokeydead`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

@@ -357,9 +357,12 @@ the cartridge's dead test checks that POKEY is there (its random-number
 register held still reads $FF eight times running) and that its timer
 runs (its flag up, then down in time, then up again). If either fails,
 the screen shows only the title and one line, `POKEY BAD: BEEPS ON THE
-SPEAKER`, and the same code (the doom, the long and short beeps, the low
-end beep; the charge on a pass) plays on the console speaker instead,
-round after round, the border flashing with each beep as before:
+SPEAKER`, and the code plays on the console speaker instead, round after
+round, the border red and flashing with each beep as before. It is
+always a fault's code, never the charge: with the RAM good, POKEY's (the
+doom, six long beeps, one short, the low end beep; an OS chip, ANTIC or
+GTIA found bad as well comes first, as in the tune); with it bad, the
+RAM's. The console speaker is:
 
 - **On a 400 or 800** that is the small speaker inside the machine (the
   one the keys click on: the Atari 400/800 System Service Manual of

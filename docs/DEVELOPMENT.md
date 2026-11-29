@@ -382,7 +382,13 @@ by writing $3F00, and the show bank's row 5 makes the same test to show
 **Stage A** runs when some bank passed: stage B goes to the bank built for
 the first good bank's page B (`SABASE`); it copies `ramcode.asm` (assembled
 for B+$500 with MADS's `org r:`) there and runs it, with no zero page and no
-stack (calls through `R_RET`, pointers as self-modified operands). It
+stack (calls through `R_RET`, pointers as self-modified operands). The
+code may run to B+$1BFF, $1700 bytes (call P10; it was $F00): stage B
+passed the whole bank, and bank 1's $0900-$1FFF is all an 8K machine
+has. It starts with a `jmp rstart` and then the CRC routines (`crcnew`,
+`crcpg`), so that what runs while an XL/XE's self-test ROM covers
+$5000-$57FF (`crcpg` and `mxl`'s switch) stays below $5000 in the
+bank-2 build (`.error`s at `rend`). It
 leaves in B: the OS rows' lines (B+$000), their display-list fragments
 (B+$3C0), its results (B+$400: `R_ROMBAD` at +$413 is the verdict's: bit 0
 an OS chip unknown, not there or a replacement (`ROM_REPL` on: named,
@@ -501,7 +507,15 @@ GTIA's speaker, CONSOL bit 3 (bits 0-2 written 0: AHRM p 436). Which beep
 is the tune's own position logic, `skind`, run with Y bit 6 clear: its
 three ways out check that bit (`skret` plays kind X at `spk_note`, a
 pause position is only a pause, past the end is `spk_end`: the code
-again; a pass's charge with three pauses). The tones (`SPKTONE`, one per
+again). The speaker's screen is always a fault (FX1, ruling R41: R39
+reversed): with the RAM passed, `spk_loop` first sets `R_ROMBAD` bit 3,
+POKEY's, at $0813 (behind a `RAMOK`, before its first `ISFAULT`: the
+speaker loop's one store to RAM, call P1), so its border is red and it
+plays doom, POKEY's code (six long, one short; an OS chip, ANTIC or GTIA
+that stage A found bad comes first, as in the tune) and the end; with
+the RAM bad, the RAM's code. It has no tones for the charge (call P2: `spk_note`
+has no `SPKK` for kinds `T_J1` to `T_J1+3`; one would fall to `spk_nd`,
+silent). The tones (`SPKTONE`, one per
 AUDF value: the tune's pitches, a half period of 28 x (AUDF + 1) cycles)
 and the quiet (`spk_sil`, quarter units) are counted loops in A and X,
 each kept inside one page (`NOCROSS`: a branch to another page costs a
@@ -526,9 +540,13 @@ green border and the charge on 6 of 12 seeds. So `P_POKEY0` runs first
 (`stagea.asm` includes `probe.asm` for the macro; it assembles at the
 RAM code's address like the rest), failing to `ch_pb`: row 12, the
 verdict, the code and the console now agree with the speaker's line.
-`P_TIMER` is not there: `spk-t4dead-pass` (timer 4 dead, the rest of
-POKEY good) is still a pass with the speaker's line, as that check was
-written. `spk-nopokey-noise-ram-s1` to `-s12` check it.
+`P_TIMER` runs straight after it (FX1, ruling R41, which reverses R39:
+a dead timer 4 is a fault), also failing to `ch_pb`: for a timer 4 dead
+from power-on the speaker loop's guard (above) is enough, and stage A's
+`P_TIMER` keeps row 12 true for one that fails in stage A and runs again
+by the show's probes (`a-t4early`, `-xl`: `--pokeyt4until`).
+`spk-nopokey-noise-ram-s1` to `-s12` check the probe; `deadtest.py
+--static` that `P_TIMER ch_pb` follows `P_POKEY0 ch_pb` in `chips.asm`.
 
 **The serial console** (the cartridge; the design's check 26, Mike's
 idea: "serial output would be limited to the cart dead test which does
@@ -1845,9 +1863,15 @@ RAM, `handed()`, never the ROM phase with none; the bus steady at $D2, at
 $FF on an XL/XE and with `--emptyread ff`, and varying over five
 `--seed`s with no RAM and twelve with the RAM good
 (`spk-nopokey-noise-ram-s*`: the speaker's line, never a green border,
-the fault's beeps and no other, no hand-over); `spk-t4dead-pass` and `-noram`: `--pokeyt4dead`, timer 4
-dead, RANDOM and timer 1 working, so P_TIMER alone decides: with RAM
-stage A passes and the charge plays on the speaker; `spk-goodpokey*`: a
+the fault's beeps and no other, no hand-over); `spk-t4dead-fault`,
+`-xl` and `spk-t4dead-noram`: `--pokeyt4dead`, timer 4 dead, RANDOM and
+timer 1 working, so P_TIMER decides: with RAM a fault (FX1): a red
+border, doom, POKEY's code and the end on the speaker, never the charge's
+pitches or a green border, and START still goes on; `a-t4early`, `-xl`
+(timer 4 dead in stage A only, `--pokeyt4until`): the kernel's screen,
+`POKEY BAD` and a fault; `a-pokeydead`, `-xl` (`--pokeydead` with the
+RAM good, a cover check): row 12, the verdict, six long beeps, "pokey
+bad" and the serial line; `spk-goodpokey*`: a
 good POKEY never takes the speaker, on an 800 and an XL, with RAM and
 without, and with `--turbo 2` and `4`, and the console's title and
 verdict are sent, which only a POKEY that passed both probes sends), GTIA
@@ -2042,7 +2066,10 @@ chip, 1 ANTIC, 2 GTIA, 3 POKEY, 4 PIA) when stage A ran from bank 1's page
 hand-over it is read at the end, as the rest of the line is (D3's ruling
 R45: `deadtest.py`'s `rombad()`, for `a-nogtia-noise-s*`). (A jump to the
 OS's reset entry, the hand-over up to 0.16's first build, still runs as a
-cold start with the chips cleared and the PIA set as the OS sets them.)
+cold start with the chips cleared and the PIA set as the OS sets them;
+only an entry in the OS ROM counts: with `--swapchips` the reset vector
+reads the other chip, $0DF0 on rev B NTSC, inside stage A's RAM code,
+and since D3's Task 2 moved that code an instruction starts there.)
 Three proofs that the suite needs nothing from the OS ROM after it:
 - `--romtrap`: every instruction fetched from ROM at $C000-$FFFF after the
   hand-over is a `romtrap:` line (the first 8, then a count), RAM there
