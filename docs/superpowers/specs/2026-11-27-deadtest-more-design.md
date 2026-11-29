@@ -1189,7 +1189,8 @@ connect it here. That could potentially enable serial console out too."
   frames).
 - **The simulator:** `serial port:`, `serial: <text>` per line, and the
   flags `serial: OVERRUN`, `serial: BADCLOCK`, `serial: COMMAND LOW`
-  (`sim.py`'s docstring). Checks: `con-*` (22), `deadtest.py --static`'s
+  (`sim.py`'s docstring). Checks: `con-*` (23; `con-len-bound`: a row's send ends at
+  column 40 whatever its length byte reads, `cpx #40`), `deadtest.py --static`'s
   `static_serial` and `static_conbank`.
 - **`tools/siocon.py`** is not built: PuTTY reads the console (the
   plan's call; `--drive1` waits for phase N3).
@@ -1348,7 +1349,7 @@ bit, 53 for a bit-by-bit CRC-8), not yet measured.
 
 "One caution is that the cart check takes a lot of time so it should
 have a skip." Read as: the cartridge self-check (`selfchk`: `CHECKING
-CARTRIDGE: BANK n OF m`, 86 banks, about 20 s) can be skipped. Mike has
+CARTRIDGE: BANK n OF m`, 87 banks, about 20 s) can be skipped. Mike has
 not contradicted that reading.
 
 - **The key: START, or the fire button (my call).**
@@ -1651,7 +1652,7 @@ phase is planned.
 | For | Banks |
 |---|---|
 | the plain show's display lists and loop | 0 (in each display bank) |
-| the serial console's macro | 0 (as built: one new bank, the console bank, 2,080 bytes; 5 bytes in the show bank; in each display bank the sender and its lines' ASCII copies, 7,290 bytes of copies in all) |
+| the serial console's macro | 0 (as built: one new bank, the console bank, 2,152 bytes; 5 bytes in the show bank; in each display bank the sender and its lines' ASCII copies, 7,290 bytes of copies in all) |
 | the cartridge's own check | 1 |
 | inputs held, with the key names | 1 |
 | ANTIC's deeper check (its rows of data) | 1 |

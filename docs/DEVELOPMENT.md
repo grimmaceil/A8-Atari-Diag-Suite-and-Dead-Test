@@ -578,6 +578,9 @@ and each display bank of the ROM phase its own line.
     length is kept in one byte of that page, `base + $40F` (stage A's
     `R_A`, free once stage A is over): the only RAM the console writes,
     and only on that bank's own good result (ruling R31's RAM path).
+    The send is counted on its own as well (`cpx #40` after the
+    length's `cpx`): if that byte reads back wrong, the row still ends
+    at column 40 (ruling R1; `con-len-bound`).
   - `CONRAM2` sends the verdict, then `CONOFF`.
 - **When the console bank sends.** It is entered only by XBANK and
   always goes on to the show bank's `$A003` with Y as it came:
@@ -620,7 +623,7 @@ and each display bank of the ROM phase its own line.
   - No RAM: the round's three lines 0.05 s, a ROM line or a chip line
     0.02 to 0.05 s (43 bytes at most). A 400/800's round is 0.3 s
     longer than before the console, 45.7 s.
-- **Room:** the console bank holds 2,080 bytes of 7,936 (1,887 of code
+- **Room:** the console bank holds 2,152 bytes of 7,936 (1,959 of code
   after its three entries, 186 of text). The show bank is as before the
   console but for `spk_c`'s 5 bytes: 613 bytes left below its font. In a
   display bank the sender is 62 bytes and 28 a page (202 with 5 pages);
@@ -1780,7 +1783,10 @@ whole no-RAM round and the next one's start; `con-ram`, `con-pal`,
 `con-romfault` two rounds of a fault with RAM, no line before the
 words, no dark gap of the console's own; `con-bank1`, `-bank2`, `-zp`,
 `-stack` and `-hole1` each RAM line with the rows of the page stage A
-ran in; `con-chipfault` the chips' row with `GTIA BAD`;
+ran in; `con-len-bound` that a row ends at column 40 when its length
+byte reads back wrong (`--stuckat`: D7 of `$080F` stuck high from 5 s
+on; `console_width()`: no line longer than 40, and three exactly 40);
+`con-chipfault` the chips' row with `GTIA BAD`;
 `con-fault-start` nothing more after START goes on; `con-nochip`,
 `-antic` and `-pokeydead` no-RAM fault lines; `con-held` a key held;
 `con-nopokey`, `-nopokey-ram` and `con-std` that nothing at all is
@@ -1817,7 +1823,8 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   own, every instruction from `cb_go` to `cb_end` (`static_conbank`): no
   stack, no zero-page or indirect use, and in RAM only the 36 row reads
   (`LDA base+40k,X`), the 36 uses of the length byte (`STX` and `CPX
-  base+$40F`) and ISFAULT's `LDA $0813`. And
+  base+$40F`) and ISFAULT's `LDA $0813`, with each length `CPX`
+  followed by `BEQ`, `CPX #40`, `BNE` (the 18 hard bounds). And
   the simulator's `--vcountstuck` model: VCOUNT reads N on every line of
   two frames, NTSC and PAL, while each WSYNC still ends a line; and its
   `--piaa0`/`--piaa1`/`--piaaat` model: $D300-$D303 read back as the
@@ -1880,7 +1887,8 @@ $D300 = $D301 and $D302 = $D303, or $D300 = $D302 and $D301 = $D303;
 A1's pin at 0 from power-on leaves the control registers as the PIA's
 reset does, 0, so all four are DDRA and DDRB), `--piaaat SECS` (either
 from SECS on: a contact that lets go after the start, the registers
-kept); and in carttest's and deadtest's checks, `@<CRC32>` names a
+kept), `--stuckat SECS` (`--stuck`'s bit in main RAM sticks only from
+SECS on: a fault that comes after the RAM test passed); and in carttest's and deadtest's checks, `@<CRC32>` names a
 ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), draws display lists the CPU rewrites
 mid-frame (text and pictures) and fonts in the cartridge or RAM,
 approximates GTIA's collisions, and logs each bank switch (`cartridge:`;

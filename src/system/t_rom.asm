@@ -74,7 +74,7 @@
 ;
 ; The CRC32 is the reflected one, polynomial $EDB88320. A tape or a disk
 ; takes it a bit at a time (crcpg: no room for a 1K table in 8K). The
-; cartridge (ROM) has 86 banks to check on the 8 Mbit, so it takes it a byte
+; cartridge (ROM) has 87 banks to check on the 8 Mbit, so it takes it a byte
 ; at a time from a table it makes in low RAM first (crctab, CRCT0-CRCT3):
 ; the same CRC32s, about seven times as fast.
 ;

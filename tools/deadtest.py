@@ -396,6 +396,26 @@ def _console_round(ram, verdict, at, t1, rounds, screens, events, out):
     return _console_is([TITLE, ram, *rows, verdict] * rounds, t1, screens, events, out)
 
 
+def console_width(n, t1, least=9, wide=0):
+    """('fn', ...): no console line in a run to t1 s is longer than n
+    characters (sim.py's serial: lines), there are least of them or more,
+    and wide or more of them are exactly n long (a row sent to its last
+    column)."""
+    return ('fn', t1, functools.partial(_console_width, n, t1, least, wide))
+
+
+def _console_width(n, t1, least, wide, screens, events, out):
+    got = re.findall(r'^serial: (.*)$', out, re.M)
+    miss = [f'a console line of {len(g)} characters, {n} at most wanted: {g[:60]!r}...'
+            for g in got if len(g) > n][:3]
+    if len(got) < least:
+        miss.append(f'by {t1} s: {len(got)} console lines, {least} wanted')
+    full = sum(len(g) == n for g in got)
+    if full < wide:
+        miss.append(f'by {t1} s: {full} console lines {n} characters long, {wide} wanted')
+    return miss
+
+
 def console_first(t0, t1):
     """('fn', ...): the console's first line in a run to t1 s starts at t0
     s or later (sim.py's serial port: line gives each line's time), and
@@ -1388,24 +1408,27 @@ CHECKS = {
     # the dead test's program banks too, the ROM phase's included: 87 banks
     # (0-2, 5-88: 86 and 5-87 before 0.16's console bank, the last of
     # them). The cartridge takes the CRC32 from a table in low RAM
-    # (t_rom.asm's crctab): 0.23 s a bank, 57.98 s to 78.00 s (0.3 s later
-    # since 0.16's Task 5: the OS read twice first; 57.68 s to 77.70 s
-    # before; the pass holds 15 s, show.asm's spdone: the suite starts at
-    # 16.87 s; with the 6 s hold 49.99 s to 70.01 s, with none 44.99 s to
-    # 65.01 s), its line first there at the 78.0 s look: the 78.5 s look,
-    # and not yet at 77.5 s
+    # (t_rom.asm's crctab): 0.23 s a bank, from about 58.4 s to about
+    # 78.6 s (measured with looks 0.05 s apart: BANK 1 OF 87 first at
+    # 58.4 s, the result's line first at 78.6 s; the dead test's pass holds
+    # 15 s, show.asm's spdone, and with 0.16's console the suite is reached
+    # at 17.20 s, 16.87 s before it; 0.16's Task 5 reads the OS twice
+    # first, 0.3 s). The two looks stand 1.5 s to each side of that, so a
+    # frame's change can't pass or fail the check by luck: the line is
+    # there by the 80.0 s look and not yet at 77.0 s (six banks from the
+    # end: the check still takes its 20 s, a bank's time each)
     # (a bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line
     # by 186.0 s).
-    'self-ok': ('diag-cart-8mbit.car', [], [(78.5, 'DIAG CART  SELF-CHECK OK'),
-                                            (77.5, '!DIAG CART  SELF-CHECK OK')]),
-    # a byte changed in bank 9 (stage A), and in bank 87, the ROM phase's
-    # last (the first one checked after the suite's own)
+    'self-ok': ('diag-cart-8mbit.car', [], [(80.0, 'DIAG CART  SELF-CHECK OK'),
+                                            (77.0, '!DIAG CART  SELF-CHECK OK')]),
+    # a byte changed in bank 9 (stage A), and in bank 88 (the console
+    # bank, the last of the dead test's banks: the last one checked)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
-                  [(78.5, 'DIAG CART  self-check#failed'),
-                   (77.5, '!DIAG CART  self-check#failed')]),
+                  [(80.0, 'DIAG CART  self-check#failed'),
+                   (77.0, '!DIAG CART  self-check#failed')]),
     'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '88:A000=00'],
-                      [(78.5, 'DIAG CART  self-check#failed'),
-                   (77.5, '!DIAG CART  self-check#failed')]),
+                      [(80.0, 'DIAG CART  self-check#failed'),
+                       (77.0, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
     'self-count': ('diag-cart-8mbit.car', [], [counter(87, 81)]),
@@ -1501,6 +1524,19 @@ CHECKS = {
                  console_count('OS $E000   REV B NTSC        $D818F3E8', 1, 40),
                  console_count('ANTIC OK  GTIA OK  POKEY OK  PIA OK', 1, 40),
                  ('out', '9 lines at ', 40), (40, FOUND48), handed(16.5, 18)] + NOFLAGS),
+    # a row's send is counted on its own (ruling R1; CONROW's cpx #40): the
+    # length byte of the good page ($080F) with D7 stuck high from 5 s on
+    # (sim.py's --stuckat: after the RAM test and stage A, before the
+    # fault's lines at about 8.7 s) reads back 128 too long, and each row
+    # still ends at column 40: no line longer (without the bound a row
+    # ran on through the next ones and the RAM after them, 110 characters
+    # and more), and the rows sent 40 wide, their trailing blanks with
+    # them (console_width's wide: the fault did reach the length byte, so
+    # the check can't pass by missing it)
+    'con-len-bound': ('diag-cart-8mbit.car',
+                      ['--nochip', 'E000', '--stuck', '080F-0810:8:1', '--stuckat', '5'],
+                      [console_width(40, 12, wide=3),
+                       console_count('DEAD TEST -- FAULT', 1, 12)] + FLAGS3),
     'con-pal': ('diag-cart-8mbit.car', ['--pal'],
                 [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 10),
                  ('out', 'serial port: 9535 baud', 10)] + NOFLAGS),
@@ -2015,7 +2051,9 @@ def static_conbank(table):
     of stage A's rows (LDA base,X with base in base to base + 200, for
     base $0400, $4000 or $8000: 240 bytes), the row's length at base +
     $40F (STX and CPX), and ISFAULT's LDA $0813. Every JMP stays in the
-    code or is XBANK."""
+    code or is XBANK. And each row's send is counted on its own (ruling
+    R1): the length's CPX is followed by BEQ, CPX #40 and BNE, so a length
+    byte that reads back wrong ends the row at column 40."""
     bank = ridsyms()['CONBK']
     lab = {}
     for line in open(BUILD / f'dead{bank}.lab', encoding='latin-1'):
@@ -2023,7 +2061,7 @@ def static_conbank(table):
         if len(q) == 3:
             lab[q[2].upper()] = int(q[1], 16)
     code = (BUILD / f'dead{bank}.bin').read_bytes()
-    bad, n, pc, rows, lens = [], 0, lab['CB_GO'], 0, 0
+    bad, n, pc, rows, lens, bounds = [], 0, lab['CB_GO'], 0, 0, 0
     while pc < lab['CB_END']:
         op = code[pc - 0xA000]
         mnem, mode = table[op]
@@ -2034,6 +2072,9 @@ def static_conbank(table):
             and arg - base in range(0, 240, 40)
         length = mnem in ('STX', 'CPX') and mode == 'abs' and arg in (0x080F, 0x440F, 0x840F)
         rows, lens = rows + row, lens + length
+        if length and mnem == 'CPX':       # BEQ +4, CPX #40, BNE
+            nxt = code[pc - 0xA000 + size:pc - 0xA000 + size + 5]
+            bounds += nxt[:4] == bytes([0xF0, 0x04, 0xE0, 40]) and nxt[4] == 0xD0
         if (op in STACKOPS or mnem in ('???', 'TXS')
                 or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                 or mode in ('abs', 'abx', 'aby') and not (
@@ -2045,6 +2086,9 @@ def static_conbank(table):
         pc += size
     if (rows, lens) != (2 * 18, 2 * 18):      # (6 rows of 3 pages: a scan and a send each)
         bad.append(f'{rows} row reads and {lens} length uses, 36 and 36 wanted')
+    if bounds != 18:
+        bad.append(f"{bounds} row sends with the hard bound (CPX #40) after the length's "
+                   f'CPX, 18 wanted')
     print(f'the console bank ({bank}) with RAM: {n} instructions, no stack or zero page, '
           f"no RAM but stage A's rows and a length byte: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
@@ -2289,8 +2333,8 @@ WRITES = ('STA', 'STX', 'STY', 'INC', 'DEC', 'ASL', 'LSR', 'ROL', 'ROR')
 
 def static_rid(table):
     """The 8 Mbit's ROM phase runs with no RAM at all: its banks (RIDBK on,
-    RIDN of them: build.py's build/ridbanks.asm; the speech bank, RIDSP, the
-    last) and the word banks it plays (RIDWB on, RIDWN of them) from their
+    RIDN of them: build.py's build/ridbanks.asm; the speech bank, RIDSP,
+    then the console bank, CONBK, the last) and the word banks it plays (RIDWB on, RIDWN of them) from their
     entries ($A000 cold, $A003 phase), and the show bank's ways in (rid_go:
     RIDGO, on to the machine test's banks; spk_n's way to the speech bank,
     up to sp_v, where

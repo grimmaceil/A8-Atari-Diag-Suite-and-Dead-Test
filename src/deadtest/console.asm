@@ -177,7 +177,10 @@ cn_x	txa
 ; then + $20: the font's characters 0-63 are ASCII $20-$5F) without its
 ; trailing blanks, then CR LF; a blank row sends nothing. len is a byte of
 ; that page for the row's length (the page passed the RAM test and stage A
-; ran in it: ruling R31's RAM path). Y is kept; uses A and X.
+; ran in it: ruling R31's RAM path). The send is counted on its own too:
+; it ends at column 40 whatever the length byte reads back (a bit of it
+; gone bad since the RAM test: 40 bytes at most, never up to 256; ruling
+; R1). Y is kept; uses A and X.
 .macro CONROW
 	ldx #39
 cw_s	lda :1,x
@@ -195,8 +198,10 @@ cw_n	lda :1,x
 	CONBYTE
 	inx
 	cpx :2
+	beq cw_e
+	cpx #40			; (the hard bound: a row is 40 columns)
 	bne cw_n
-	lda #13
+cw_e	lda #13
 	CONBYTE
 	lda #10
 	CONBYTE

@@ -12,6 +12,9 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
                            OS, read with the OS switched out)
   --stuck LO-HI:BIT:LEVEL  e.g. 0200-0400:1:1 = D0 stuck high in $0200-$03FF
   --stuck xN:BIT:LEVEL     the same in 130XE extended bank N (0-3, --xe)
+  --stuckat SECS           --stuck's bit (main RAM, not xN) sticks only
+                           from SECS seconds on: a fault that comes after
+                           the RAM test passed
   --mirror                 bank 3 aliases bank 2 (a missing address line)
   --leak LO-HI:SECS        e.g. 8000-9000:3 = a refresh fault: a page there
                            forgets (reads $00) once SECS pass with no CPU
@@ -285,6 +288,7 @@ class Atari:
         self.kbcode = 0xFF
         self.ramtop = ramtop
         self.stuck = stuck       # (lo, hi, andmask, ormask) or None
+        self.stuckline = 0       # --stuckat: stuck from this line on
         self.mirror = mirror
         self.xl = xl
         self.pal = pal
@@ -783,7 +787,7 @@ class Atari:
         if self.leak:
             self._leak(a)
         v = self.ram[a]
-        if self.stuck and self.stuck[0] <= a < self.stuck[1]:
+        if self.stuck and self.stuck[0] <= a < self.stuck[1] and self.line >= self.stuckline:
             v = (v & self.stuck[2]) | self.stuck[3]
         if self.flaky and self.flaky[0] <= a < self.flaky[1] and random.random() < self.flaky[3]:
             v ^= self.flaky[2]
@@ -1456,6 +1460,8 @@ def main():
     ap.add_argument('--memlo', type=lambda x: int(x, 0), default=0x1CFC,
                     help='.xex: MEMLO as DOS leaves it (DOS 2.5: $1CFC)')
     ap.add_argument('--stuck')
+    ap.add_argument('--stuckat', type=float, default=None, metavar='SECS',
+                    help="--stuck's bit (main RAM) sticks only from SECS seconds on")
     ap.add_argument('--mirror', action='store_true')
     ap.add_argument('--seconds', type=float, default=40,
                     help='simulated time to run after the tests finish')
@@ -1760,6 +1766,10 @@ def main():
         random.seed(1)
         hw.flaky = ((int(bank) - 1) * 0x4000, int(bank) * 0x4000, 1 << (int(bit) - 1),
                     float(prob))
+    if a.stuckat is not None:
+        if not stuck:
+            ap.error('--stuckat needs --stuck BANK or LO-HI')
+        hw.stuckline = to_line(a.stuckat)
     if a.leak:
         where, secs = a.leak.split(':')
         lo, hi = (int(x, 16) for x in where.split('-'))
