@@ -26,8 +26,9 @@ name, and every screen shows it at the right of the title bar.
     different values at once and swapped, the control registers checked
     after each, so a PIA whose A0 (its RS1, pin 35) or A1 (RS0, pin 36)
     doesn't reach it is `PIA BAD`, with no RAM `BAD: REGISTER SELECT`.
-    An A1 fault from power-on isn't named yet (phase 1). `sim.py
-    --piaa0`, `--piaa1`, `--piaaat`.
+    An A1 fault from power-on is named once at most, with no RAM (D3's
+    FX12, below); phase 1 names it every round. `sim.py --piaa0`,
+    `--piaa1`, `--piaaat`.
   - **The speaker with POKEY out** (Task 3): the show bank's probes
     (`probe.asm`: `P_POKEY0`, RANDOM $FF 8 reads running with SKCTL 0,
     the first read 87 cycles after the write; `P_TIMER`, timers 3 and
@@ -236,6 +237,31 @@ name, and every screen shows it at the right of the title bar.
       `found-800-pia-a0`, `found-xl-good`, `found-800-good`, and a
       `--static` rule: in every image with it, `jsr piachk` just before
       `jsr detect`.
+    - **The words, as built** (D3 Task 11). The guide's beep code and
+      colours say what the build does: the suite plays its beeps on the
+      console speaker too, all at one pitch (about 980 Hz), so there the
+      lengths are the code; the ROM test's short beeps count each failed
+      item's number; the final result plays the doom, then the ROM
+      test's and the RAM's codes (each bad bank's number in short beeps),
+      and the doom alone for any other test; the pass's long green beep
+      per bank or test, 2 s after the charge and then every 5 s, is
+      listed; a bad image checksum is the doom, one long, the low beep;
+      which colours come with a sound. The dead test's code table gives
+      each code's tones, and a note says which one fault a round is
+      beeped and spoken, in what order. With POKEY out and the RAM good
+      the speaker plays one part's code: POKEY's, or an OS chip's,
+      ANTIC's or GTIA's in its place. **FX12:** with the PIA's A1 line
+      broken from power-on and no RAM, the docs said the PIA's line never
+      comes; it is named at most once: where the empty bus reads anything
+      (a random byte, or $FF) once, about 41 s after power-on on a
+      400/800 and 47 s on an XL/XE, and where it holds the last byte
+      read, never; then the round stops (a still screen, the red flash's
+      colour, one note held) until phase 1. `rid-pia-a1-noram`, `-xl`,
+      `-xe`, `rid-pia-a1-noram-quiet`, `-xl` (covers; `deadtest.py`'s
+      new `still()`). DEVELOPMENT.md's "The MiSTer fault core" says
+      what the D3 cartridge does there, by machine (FX6's diag side; the
+      core's own docs have the full table). The README's ROM map path
+      drops `carts/` (the ROM map stays out of `carts/`).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

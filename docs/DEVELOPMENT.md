@@ -484,8 +484,9 @@ bank-2 build's `crc8pg` ending at $459D and the code the second
 A ROM bank 479 bytes free before its font (was 1,289: the template's
 523, the table's 256, two more copy pages and `s_unst`), and the
 hand-over 0.26 s later on a 400/800 (17.45 s), 0.50 s on an XL/XE
-(18.20 s). The work map's bytes, here and in `chips.asm`, are checked in
-the page's order at `rend` (`WORKSPAN`: none runs into the next; the gap
+(18.20 s; FX8 then took a frame off: 17.44 s and 18.19 s). The work
+map's bytes, here and in `chips.asm`, are checked in the page's order
+at `rend` (`WORKSPAN`: none runs into the next; the gap
 at B+$42B is Task 17's `R_PCOL`).
 
 **The PIA's check** (stage A's `chips.asm`, `ch_pia`, run first: above; and, in the same order,
@@ -508,11 +509,32 @@ under the mask). The ROM phase's line says `BAD: REGISTER SELECT`
 read (no PIA at all reads neither); stage A's row 12 has room for `BAD`
 only. The results go back either way. (Up to 0.16's Task 2 both
 registers were given the same value, $55 then $AA: an A0 fault passed,
-and an A1 fault at 0 too.) **A Phase 0 limit:** an A1 fault from
-power-on spoils stage B's results before any check runs (PACTL is DDRA,
-or DDRA PACTL: the RAM looks bad, never "no RAM", so the ROM phase never
-comes and the PIA is never named). With RAM stage A sees it, but the
-fault's screen stays dark, the tune's first note held: the sticks' read
+and an A1 fault at 0 too.) **A Phase 0 limit** (D3's FX12, words only;
+phase 1's Task 2b cures it): an A1 fault from power-on spoils stage B's
+results before any check runs. PACTL is DDRA (A1 at 0: the control
+register's writes, the flow bits among them, land on the results) or
+DDRA PACTL (at 1): banks 1 and 2 look bad, never "no RAM" (bank 3, in
+S, reads `NO RAM` at 0 and `BAD` at 1). With no RAM, what stage B
+leaves in DDRA depends on what missing RAM reads. Where it reads
+anything (a random bus, `BUS800`; or $FF, the fault core's 64K XL/XE,
+which sim.py's `--floatnoise` stands in for: sim.py reads missing RAM as
+the address's
+high byte even with `--xl`), DDRA ends $F9: the round reaches the ROM
+phase, names the PIA once (`PIA        BAD: REGISTER SELECT`, "pia
+bad", from about 41 s on a 400/800 and 47 s on an XL/XE), and the next
+round stops at its first screen (its console bank at 46.94 s, 53.11
+s). Where it holds the last address byte (sim.py's default bus), DDRA
+ends $39 and the first round stops there (the console bank at 1.58 s,
+the show bank at 1.65 s, and no bank switch after): the PIA is never
+named. Either way the screen stays still from then on, the RAM rows,
+COLBK $38 (the red flash's) and AUDF1 121 (doom's first note) held, no
+word, only the kernel's row writes (`rid-pia-a1-noram` on `BUS800`,
+`-xl` and `-xe` with `--floatnoise`; `rid-pia-a1-noram-quiet` and `-xl`
+on the default bus; `deadtest.py`'s `still()`). A1 at 1 does the same.
+Before D3 this paragraph said the ROM phase never comes: true of the
+quiet bus only, as the MiSTer fault run found. With RAM stage A sees it,
+but the fault's screen stays dark, the tune's first note held: the
+sticks' read
 (PACTL bit 2, then port A) gets DDRA or PACTL, whose bits 0 and 1 read
 0, up and down held (the screen off, the code begun again every frame).
 A contact that lets go after the start is caught by the ROM phase's
@@ -675,12 +697,14 @@ again). The speaker's screen is always a fault (FX1, ruling R41: R39
 reversed): with the RAM passed, `spk_loop` first sets `R_ROMBAD` bit 3,
 POKEY's, at $0813 (behind a `RAMOK`, before its first `ISFAULT`: the
 speaker loop's one store to RAM, call P1), so its border is red and it
-plays doom, POKEY's code (six long, one short; an OS chip, ANTIC or GTIA
-that stage A found bad comes first, as in the tune) and the end; with
-the RAM bad, the RAM's code. It has no tones for the charge (call P2: `spk_note`
-has no `SPKK` for kinds `T_J1` to `T_J1+3`; one would fall to `spk_nd`,
-silent). The tones (`SPKTONE`, one per
-AUDF value: the tune's pitches, a half period of 28 x (AUDF + 1) cycles)
+plays doom, POKEY's code (six long, one short), or, if stage A also
+found an OS chip, ANTIC or GTIA bad, that part's code in its place (one
+part a round: `skr` plays `R_ROMBAD`'s lowest set bit's, so POKEY's
+never follows), and the end; with the RAM bad, the RAM's code. It has
+no tones for the charge (call P2: `spk_note` has no `SPKK` for kinds
+`T_J1` to `T_J1+3`; one would fall to `spk_nd`, silent). The tones
+(`SPKTONE`, one per AUDF value: the tune's pitches, a half period of 28
+x (AUDF + 1) cycles)
 and the quiet (`spk_sil`, quarter units) are counted loops in A and X,
 each kept inside one page (`NOCROSS`: a branch to another page costs a
 cycle); Y keeps the position. A fresh START or fire (Y bit 7, set between
@@ -2311,10 +2335,14 @@ node page doesn't read back: all but page 0's, the PIA's own and an
 XL/XE's first two), the PIA's register selects (`rid-pia-a0`, `-a0h`,
 `ridx-pia-a0`, `rid-pia-a1`, `-a1h`: `--piaa0`, `--piaa1` with the pin
 at 0 and 1, A1 from 30 s on, `--piaaat`; `BAD: REGISTER SELECT`, spoken
-"pia bad"; with RAM `c-pia-a0`, row 12's `PIA BAD` and the OS row
-`NOT CHECKED`, `a-xl-pia-a0` on an XL/XE: the OS row `NOT CHECKED`, no
-`unknown`, the PIA's code and words, never "rom bad" (FX8), `-a0h` a
-cover; and `c-pia-a1`,
+"pia bad"; A1 at 0 from power-on with no RAM, FX12's covers:
+`rid-pia-a1-noram`, `-xl`, `-xe` where missing RAM reads anything, the
+PIA named once, then `still()`, and `rid-pia-a1-noram-quiet`, `-xl` on
+the default bus, never named, the first screen still; with RAM
+`c-pia-a0`, row 12's `PIA BAD` and the OS row `NOT CHECKED`,
+`a-xl-pia-a0` on an XL/XE: the OS row `NOT CHECKED`, no `unknown`, the
+PIA's code and words, never "rom bad" (FX8), `-a0h` a cover; and
+`c-pia-a1`,
 `-a1h`: never a pass, its screen dark), POKEY out (`spk-nopokey-*`:
 `--nopokey`; the speaker's line, the speaker's changes counted by
 `toggles()`, its beeps by pitch by `beeps()`, a fresh START going on with
@@ -2697,6 +2725,64 @@ Manual decides.
   gives `PIA BAD`, `bad-version.flt` must be refused. To end a file's
   faults: load `none.flt`, then F10. Its `sim/flt.py` writes new `.flt`
   files.
+- **By machine (D3's FX6, the diag's side).** "Empty reads: Like
+  hardware", the default and every sample file's, reads a random byte on
+  a 400/800 and on the 130XE setting (RAM XL 128K), and $FF on an XL/XE
+  at 64K (`fault_inject.vhd:782-784`; `fault_config.vhd:165-166`); a
+  missing RAM bank reads the same. In the checks: `BUS800`, `XE3` (with
+  it `--nopia`, `--nopokey` and `--nogtia` read random) and `XL3`
+  (`carttest.py`). So several faults differ by machine. What the D3
+  cartridge does (the core's `docs/faults-design.md` 11.3 has every row,
+  as the MiSTer fault run's v0.16 did it, each marked "until FXn"):
+  - **OS $E000 or $D800 chip out, or a bit flaky:** the 400/800 only (an
+    XL/XE ignores a chip-out pick, `fault_inject.vhd:811`). Like
+    hardware gives `UNSTABLE` with RAM (FX7) and with none; `NOT THERE`
+    only with "Last bus byte". With no RAM the good partner chip says
+    `PASS` (FX11; v0.16 said `WRONG SET`).
+  - **XL/XE, a part of its OS flaky:** the chip judged whole: with RAM
+    `OS XL/XE   UNSTABLE` (FX7); with none the flaky part `UNSTABLE` and
+    the other three `UNKNOWN`.
+  - **POKEY timer 4 dead:** a red border, doom, POKEY's code and the end
+    on the speaker (FX1; v0.16 played the charge on a green border).
+  - **PIA DDRs read FF:** `ZERO PAGE OK`, `STACK OK`, every bank `NO
+    RAM`; the no-RAM round names the PIA about 41 s later on a 400/800,
+    47-53 s on an XL/XE. The same on every machine.
+  - **PIA out:** on the 64K XL/XE calm: `ZERO PAGE BAD`, `STACK BAD`,
+    every bank `NO RAM`, the no-RAM round's `PIA BAD` at about 40 s
+    (only C, D and the PIA spoken), never on. On the 400/800 and the
+    130XE setting the RAM rows flicker, one doom note is held and
+    nothing is named: with RAM a key no longer goes on (FX2's gate,
+    `go-nopia-noise-*`); with none the round never starts.
+  - **PIA A0 at 0 or 1:** `PIA BAD`, "pia bad", the OS `NOT CHECKED`
+    (FX8; v0.16 took an XL/XE with A0 at 0 for a 400/800 and its OS for
+    three unknown chips), and nothing goes on (FX2). A 16K 400/800: bank
+    1 `NO RAM` (bank 2's absence lands there), then the no-RAM round's
+    `PIA BAD: REGISTER SELECT`.
+  - **PIA A1 at 0 or 1 from power-on:** with RAM the dark screen, a red
+    border and one note, on every machine, and no key goes on (FX2;
+    v0.16's XL/XE went on to `FOUND: 400/800`, `ALL PASSED`). With no
+    RAM, on the core's buses (random, or $FF), the PIA is named once,
+    about 41 s on a 400/800 and 47 s on an XL/XE, then the next round
+    stops: a still screen, one note held (FX12, above; phase 1 cures it).
+  - **PIA A1 at 0 or 1 from 30 s, with RAM:** the dead test hands over
+    first (17.44 s on a 48K 400/800, 18.19 s on an XL/XE); the suite's
+    RAM summary then says `RAM PASSED  PIA BAD` (FX5), and on an XL/XE
+    "at 1" bank 4 and test 1's lines say `NOT CHECKED` (FX9; v0.16:
+    bank 4 `NOT FOUND`, `OS XL/XE unknown`).
+  - **VCOUNT stuck at 0 or 200:** junk in mixed modes (the MiSTer
+    flashes and rolls); after a key the suite runs with no picture, by
+    its sounds (FX3; v0.16 hung).
+  - **ANTIC, GTIA, POKEY or the PIA found bad, then a key:** the suite's
+    summary `RAM PASSED  <part> BAD`, the part's code, the final result
+    a fault (FX5; v0.16 said `ALL PASSED`).
+  - **`overvolt.flt`:** calm on the 64K XL, never on; on the 400/800 and
+    the 130XE setting one doom note held, and no longer on to the suite
+    with the RAM bad (FX2, `go-overvolt-*`).
+  - **`gtia-out.flt`:** the round in the dark on the 64K XL; on the
+    400/800 and the 130XE setting the dead test goes on by itself at
+    about 2 s, before any word (a scratch model; FX10 is not built: it
+    waits for Mike's look at `TEST-SCRIPT.txt` step 14). With no RAM on
+    a random bus: one held note, nothing named (until D4).
 - **More:** its README (install, the Faults page, the build on Quartus
   Prime Lite 25.1) and `docs/faults-design.md` (section 11: what the dead
   test should show for each fault).

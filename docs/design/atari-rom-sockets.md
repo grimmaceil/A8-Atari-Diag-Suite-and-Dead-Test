@@ -231,6 +231,19 @@ bit alone, and `tools/sim.py` reads it so.
 | Altirra 4.40's source, `gtia.cpp` (the copy in `.superpowers/refs/altirra/`) | `ATGTIAEmulator::SpriteState::Detect` with its `hires` argument: in a hi-res line a lit pixel under a player sets `PF2` (`if (*hires) detect |= PF2`); `UpdatePlayfield320`: the hi-res line's playfield is PF2 | https://www.virtualdub.org/altirra.html |
 | The MiSTer Atari800 core, `rtl/common/a8core/gtia.vhdl` (the fault core's copy, `C:/Users/you/mister-atari800-faults`) | Lines 974-984: in high-res mode `active_pf2_collision_live <= an(2) and (an(1) or an(0))`, PF0, PF1 and PF3 0; lines 1583-1586: P0PF's bits 3-0 are PF3, PF2, PF1, PF0 | https://github.com/MiSTer-devel/Atari800_MiSTer |
 
+### The MiSTer fault run's fixes (D3; added 2026-11-30)
+
+What the D3 fixes (FX1 to FX13 in
+`docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`)
+and their doc rows rest on: the fault core Mike ran them on. The FX rows
+in `docs/DEVELOPMENT.md` ("The MiSTer fault core") and the design cite
+its files (the guide keeps the MiSTer out); line numbers are its branch
+`faults` as the diag read it.
+
+| Document | Where in it | URL |
+|---|---|---|
+| A8 MiSTer Fault Test Core (the MiSTer Atari800 core with fault injection; its public repo) | `rtl/common/a8core/fault_inject.vhd` lines 782-784 (what an empty read gives: the last bus byte, random, or $FF; "Like hardware" random only in 400/800 mode), 809-815 (a chip that is out reads it), 811 (an OS chip-out pick is the 400/800's only); `rtl/fault_config.vhd` lines 165-166 (the XE setting's default empty read is random); `docs/faults-design.md` section 11.3 (what the dead test shows for each fault, by machine: FX6); `docs/TEST-SCRIPT.txt`, `docs/FAULTS-MENU.md` (the run Mike made) | https://github.com/grimmaceil/A8-Mister-Fault-Test-Core |
+
 ### The XEGS's 32K chip (added 2026-11-27)
 
 | Document | Where in it | URL |

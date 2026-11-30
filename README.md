@@ -153,7 +153,7 @@ longer made.
   - the XE Game System's whole 32K chip is checked, Missile Command too.
 - **A test left with X has no result:** test 3 (console keys) failed,
   run again and left with X used to read PASS; its line now shows `-`.
-- **The ROM map** (`carts/diag-rommap.car`): what every ROM page from
+- **The ROM map** (`diag-rommap.car`): what every ROM page from
   $C000 to $FFFF reads, for sorting out an 800's ROM board.
 - **A 130XE's bad extended bank 5** is caught by the RAM test.
 

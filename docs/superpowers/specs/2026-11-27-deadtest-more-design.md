@@ -44,7 +44,7 @@ may be in both.
 | 6 | "Everything sound excellent! All are good ideas." | Every candidate in the digest is in: see "The new checks". They are ordered by use on a very sick machine; the proving kind is last |
 | 7 | "One caution is that the cart check takes a lot of time so it should have a skip." | Test 1's cartridge self-check can be skipped; its line then says `SKIPPED`. The dead test's own cartridge check reads one bank and takes half a second |
 | 8 | The branching rule covers the ROM chips: "... and rom tests too" | A failed, unstable or missing ROM chip or region does not stop or spoil the judging of the others. Each chip is judged on its own reading. On his 800 with the $E000 chip out he expects `OS $D800 PASS`, `OS $E000 UNSTABLE`, `OS $F000 PASS`. See "The ROM chips are branches too" |
-| 9 | "rom should be tested for pass/unknown/unstable all without ram, crc32 only if ram is stable." | In the dead test every ROM verdict comes from the no-RAM reader, on every machine, with RAM or without. Test 1's CRC32 gives verdicts only when the RAM is proven stable. See "CRC32 only with stable RAM" |
+| 9 | "rom should be tested for pass/unknown/unstable all without ram, crc32 only if ram is stable." | In the dead test every ROM verdict comes from the no-RAM reader, on every machine, with RAM or without. Test 1's CRC32 gives verdicts only when the RAM is proven stable. See "CRC32 only with stable RAM". Until phase 1 retires stage A's CRC32 rows, D3's FX7 (built) gives them a CRC-8 second pass, `UNSTABLE` with RAM (`2026-11-30-signals-and-mister-fixes-design.md`): it lives one phase and is retired with them in D4 |
 | 10 | Earlier rulings | They stand as the tree design has them: one voice, 4-bit, 15.7 kHz; a dead PIA does not block going on; the XL/XE ROM lines on one screen; the pass page held 15 s in all; never chip swapping; easiest and visual first; "R T F M" and `RTFM <section>`; the guide cites the manuals; a stuck input is a friendly orange signal with pew beeps; each format carries only code it can run |
 | 11 | His answers to the coordinator's eight questions, 2026-11-27: "1 thru 8 look good" | See "Mike's answers (2026-11-27)". His SIO2PC remark adds the serial console, check 26 |
 
@@ -328,6 +328,15 @@ Each is run where a channel is about to be used. All are new macros in
 | 3 | the console speaker, CONSOL bit 3 toggled in a counted loop with bits 0-2 written 0 (AHRM p 436) | GTIA | the same two codes |
 | 4 | none | | the picture alone |
 
+- **Always both (D3's signals design,
+  `2026-11-30-signals-and-mister-fixes-design.md`, "Both outputs at
+  once", rule G7).** Steps 2 and 3 are no longer a chain, the speaker
+  only when POKEY fails (gap T1-5): every tone plays on POKEY and the
+  speaker at once, where the code can do it. In phase 1's plain show the
+  counted tone loop sets POKEY's tone and flips the speaker at the same
+  pitch. A step drops out only when its own chip is out: with POKEY out
+  the speaker carries the codes alone, with GTIA out POKEY does. The
+  words (step 1) go on both outputs too, in the speech experiment build.
 - On a 400/800 the speaker is inside the machine, so step 3 needs no TV
   (SM 4-1). On an XL/XE it is mixed into the TV's sound (XLFSM 1-7;
   XESAMS 1731-1736).
@@ -340,9 +349,15 @@ Each is run where a channel is about to be used. All are new macros in
   |---|---|---|---|---|---|---|---|---|---|---|---|---|
   | Long beeps | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | pews, no code |
 
-  So K1 with POKEY dead is seven long clicks and one short on the
-  speaker. The guide has the table. `tree.txt` holds each finding's two
-  counts; `mktree.py` makes them.
+  So K1 with POKEY dead is seven long clicks (four, a gap, three) and
+  one short on the speaker. The guide has the table. `tree.txt` holds
+  each finding's two counts; `mktree.py` makes them.
+- **Counted in fours (the signals design's G5; Mike's answer 16: "same
+  4 is consistent").** No run of beeps is longer than four: a bigger
+  count plays in fours, with the 0.6 s gap between the fours and the
+  0.2 s one inside them. So nine is four, four, one, twelve is three
+  fours, and the families from 5 to 11 long play that way; a finding's
+  short beeps the same.
 - **The lines have no beep code.** In steps 2 and 3 a line is shown and
   not heard; the RAM code and the finding's code are heard.
 - **The life sign (my call):** three soft ticks on the speaker at the
@@ -490,11 +505,15 @@ other chips.
 
 So Mike's 800 with the $E000 chip out reads `OS $D800 PASS`, `OS $E000
 UNSTABLE`, `OS $F000 PASS`, finding R2: the tree design's arrangement 5.
-Today's code gives `WRONG SET` there in the simulator and gave `UNKNOWN`
-on his 800. The first is this rule not yet built; the second is the open
-hardware question below, recorded and not waited for. If his 800 really
-reads the $F000 chip differently with the $E000 chip out, the `OS $F000`
-line honestly says `UNKNOWN CHIP HERE`.
+The code before D3 gave `WRONG SET` there in the simulator and gave
+`UNKNOWN` on his 800. The first was this rule not yet built: D3's FX11
+(built, `2026-11-30-signals-and-mister-fixes-design.md`) says `WRONG
+SET` only when the other socket reads as another Atari set's chip, so
+the $F000 line now says `PASS` there (`rid8-nochip-f`, `-noise`; finding
+R2 and rules RB1-RB5 stay phase 3's). The second is the open hardware
+question below, recorded and not waited for. If his 800 really reads
+the $F000 chip differently with the $E000 chip out, the `OS $F000` line
+honestly says `UNKNOWN CHIP HERE`.
 
 **XL/XE:** each row is judged on its own chunks. A row whose chunks are
 the image's is never `BAD HERE`, `UNKNOWN` or `UNSTABLE` because another
@@ -684,14 +703,18 @@ as that phase's last item.
   `sim.py --piaaat` starts the fault after stage B, so the ROM phase's
   check is tested). An A0 fault from power-on is caught too. An A1 fault
   from power-on is not: it spoils stage B's results before any check
-  runs, so with no RAM it shows as RAM faults (the RAM looks bad, never
-  "no RAM", and the ROM phase never comes), and with RAM as a dark
-  screen with one note held (stage A finds it, but the sticks' read,
-  port A through PACTL bit 2, gets a direction or control register: up
-  and down held, so the screen is off and the code begins again every
-  frame). The guide says so. Phase 1: a select-line check before stage
-  B; stage B not storing its results in a PIA that fails it; no stick
-  reads with the PIA bad (docs/ROADMAP.md).
+  runs, so with no RAM it shows as RAM faults (banks 1 and 2, or all
+  three, look bad, never "no RAM"), and the PIA is named once at most:
+  where missing RAM reads anything (random, or $FF) the round names it
+  once and the next round stops; where it reads the last address byte
+  the first round stops and the ROM phase never comes (D3's FX12,
+  ruling R64, in `2026-11-30-signals-and-mister-fixes-design.md`). With
+  RAM it shows as a dark screen with one note held (stage A finds it,
+  but the sticks' read, port A through PACTL bit 2, gets a direction or
+  control register: up and down held, so the screen is off and the code
+  begins again every frame). The guide says so. Phase 1: a select-line
+  check before stage B; stage B not storing its results in a PIA that
+  fails it; no stick reads with the PIA bad (docs/ROADMAP.md).
 
 ### 3. The speaker when POKEY is bad (fix)
 
@@ -1756,7 +1779,7 @@ before its phase.
 | the round's times | inside the three limits of "The time budget" |
 | `deadtest.py --static` over every new bank, with the list of allowed RAM writes, the one `sed` bank and the bit 3 writes | nothing else touches RAM, the decimal flag or the motor and command lines |
 | each 400/800 chip in turn pulled (`--sockets`), unsteady (`--romflaky`) and replaced by an unlisted dump; each XL/XE chunk in turn unsteady, filled and unlisted; a 1200XL image with each half gone | the other chips' lines are the same, letter for letter, as with every chip good; never `WRONG SET` or `UNKNOWN` for a neighbour's fault |
-| Mike's 800 with the $E000 chip out (`--sockets E=- --emptyread noise --fight flaky`) | `OS $D800 PASS`, `OS $E000 UNSTABLE`, `OS $F000 PASS`, R2 (`WRONG SET` today: RED) |
+| Mike's 800 with the $E000 chip out (`--sockets E=- --emptyread noise --fight flaky`) | `OS $D800 PASS`, `OS $E000 UNSTABLE`, `OS $F000 PASS`, R2 (`WRONG SET` before D3's FX11, RED then; since FX11 the $F000 line says `PASS`, R2 itself is phase 3's) |
 | test 1 after a RAM fault and a press to go on; after S | `NOT JUDGED: RAM FAULT` on every ROM line, yellow; after S the CRC32 lines with `RAM NOT TESTED` |
 | test 1, each format: a chip that reads differently the second time (`--romflaky`), known and unknown | `UNSTABLE` on that chip's line only; never its name |
 | test 1 on the cartridge: START fresh during the count; START held from the menu; a keyboard key | `SKIPPED AT BANK n` and a yellow result; no skip; no skip |
@@ -1776,7 +1799,10 @@ can say.
   $D800 PASS`, `OS $E000 UNSTABLE`, `OS $F000 UNKNOWN`. He expected
   PASS, UNSTABLE, PASS.
 - **What the simulator gives** with that board (`--sockets E=-
-  --emptyread noise --fight flaky`): `OS $F000 REV B NTSC WRONG SET`.
+  --emptyread noise --fight flaky`): `OS $F000 REV B NTSC WRONG SET`
+  before D3; since D3's FX11, `OS $F000 REV B NTSC PASS` (the
+  `WRONG SET` was the other socket's random reading taken for another
+  set: `2026-11-30-signals-and-mister-fixes-design.md`, FX11).
 - **What the code does:** it says `UNKNOWN` only when the $F000 chip's
   own 4K matches no list. So on his 800, pulling the $E000 chip changed
   what $F000-$FFFF reads. That is not explained.

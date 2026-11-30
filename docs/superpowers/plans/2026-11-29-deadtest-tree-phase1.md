@@ -476,6 +476,12 @@ With A1 broken from power-on, stage B's results go into a PIA that can't hold th
 - Produces: a PIA that dies after the RAM test turns the rows to the PIA line at the next frame, in the RAM screen and in a line.
 - Consumes: Task 2a's `P_PIA`, the store and `RAMOK`.
 
+**D3's additions** (the signals design, `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`; written in by D3's Task 11):
+- **FX8's rule made general.** D3's stage A checks the PIA before its machine test and, with the PIA bad, judges no OS: `OS        NOT CHECKED` (ruling R43). Here it is the tree's rule: `P_PIA` runs first, and nothing read through a PIA that failed it (the machine test, port B's switches, the RAM results) gets a verdict; such a line says it wasn't checked, never `BAD` (rule T5).
+- **`P_PIA` replaces FX2's gate.** D3's hand-over opens with `P_PIAX ho_go, ho_pia, ho_pia` (`main.asm`'s `handover`, ruling R42); its refusal names the PIA (`show.asm`'s `ho_pia`, R50); row 22 says `NO GO ON (PIA)` (`DT_KEYS_PIA`). With `P_PIA` proved before the RAM test and R31's gate these go: the gate, `ho_pia`, `DT_KEYS_PIA` and its `mkdtext.py --std` entry, and `--static`'s `static_handover` rules with them. The checks that pin the interim (`c-pia-*-key`, `keys-pia-bad`, `ho-pia-names`, `go-pia-late-*`, `go-nopia-noise-*`, `go-overvolt-*`) are rewritten to R31's expectations, and fs 4a, 8e and T8 lose their "interim until phase 1".
+- **FX12's round.** D3 only says what happens (ruling R64): with A1 broken from power-on and no RAM the PIA is named once at most, then the round stops: once where the empty bus reads anything (random or $FF), never where it holds the last address byte (covers `rid-pia-a1-noram`, `-xl`, `-xe`, `rid-pia-a1-noram-quiet`, `-xl`). Here the PIA is proved before stage B stores anything in it, so the round goes on. `rid-pia-a1-round` (with `--ram 0 --piaa1 0`; on `BUS800`, on `XL3` with `--floatnoise`, and on the default bus): two rounds, each naming the PIA (`PIA        BAD: REGISTER SELECT` and "pia bad" twice). It fails on the D3 build; D3's covers fail then too and are folded into it.
+- **`nopia-noise-round`** (the design's phase 1 checks): RAM good, the PIA out on the machine's own bus (`BUS800`, `XE3`, several seeds): the PIA named, the round goes on, the zero page and stack rows never flicker.
+
 - [ ] **Step 1: Write the failing checks.**
 
 ```python
@@ -633,7 +639,9 @@ Today, with POKEY out, the show bank runs `spk_loop` round after round and never
   | `P_PIA` failed before the RAM test (`sbns` ran) | no tune and no words: the PIA-see screen's quiet hold (Task 2b), in the kernel show or, with POKEY or the clock out, the plain show counted |
   | `P_POKEY0`, `P_LINE` and no input held all pass | the tune, then the words |
   | only POKEY passes | the tune alone; a counted tune in the plain show |
-  | POKEY fails | the code on the speaker |
+  | POKEY fails | the code on the speaker: a fault's code, never the charge under the speaker's line (D3's FX1, ruling R41: `spk_note` has no tones for the charge kinds; the plain show's sound loop keeps that, and `--static`'s `static_spk_charge` walks it) |
+
+  The POKEY rows play on the speaker too: the more design's "The sound", as D3 amended it, is "always both" (the signals design's G7).
 
 - Produces the RAM screen's heartbeat (call P4):
   - timer 2 alone, silent (AUDC2 0): AUDF2 = 255 at 64 kHz while a note or gap runs (`TIMERX`'s AUDCTL $08: 4.0 ms); AUDF2 = 159 at 15 kHz in the hold and the quiet (`ph_t`, `sd_w`: AUDCTL $09, 10.2 ms). Both are under a frame. Voice 1 keeps the tune's note;
@@ -642,6 +650,12 @@ Today, with POKEY out, the show bank runs `spk_loop` round after round and never
 - Produces: the plain show's beep lengths taken from `sk_lnl`/`sk_gpl`'s units by named constants. The assembler stops (`.error`) if one differs (gap M0-28).
 - Produces `T_POK` (call P9, rule T2): `P_POKEY0`, then `P_TIMER`; either fails: `POKEY BAD`. Then today's RANDOM and timer 1 checks, with Task 3's counted wait.
 - Consumes: Task 3's `P_FRAME`, `P_LINE`, `PSHOW` and `KBEAT` (with the RAM screen's timers, not `KTIMER`); Task 2b's PIA-see screen.
+
+**D3's additions** (the signals design's "Loop the other chip tests after a fault"; written in by D3's Task 11):
+- **One code per failed part** (its point 1, rule G12). With RAM the round plays one code and one phrase per failed part, in the tree's order, not the first only. The position is where the code sits in the linear round: no counter, no flag in a chip. (D3 plays the first only: `show.asm`'s `skr` takes `R_ROMBAD`'s lowest set bit.)
+- **Each no-RAM line gains a code** (point 2): its row 20-29 code (the design's "Every code, in one table"), with its part colour on the flash.
+- **G9 holds** (point 3): with RAM, the good lines are shown and sent to serial, not spoken.
+- **The checks the design names**, beside Step 1's: `plain-nopokey-ram` (`--nopokey`, and `--pokeyt4dead`, RAM good; with `-xl`): every OS line and chip line shows each round, each line's code on the speaker, never the charge; `round-two-chips` (`--pokeydead --gtiadead`, RAM good): both codes and both phrases each round, in the tree's order. (`plain-nopokey-noram` is in Step 1; `pia-a1-power` and `nopia-noise-round` are Task 2b's.)
 
 - [ ] **Step 1: Write the failing checks.**
 

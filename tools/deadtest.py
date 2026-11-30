@@ -704,6 +704,39 @@ def voice1(events):
     return out
 
 
+def still(t0, t1):
+    """('fn', ...): from t0 to t1 s nothing moves: every look shows the
+    screen of the first look from t0 (its rows and its COLBK), and AUDF1,
+    AUDC1 and COLBK are not changed (sim.py logs a write that changes a
+    register): a still screen, the border's colour and one note held."""
+    return ('fn', t1, functools.partial(_still, t0, t1))
+
+
+def _still(t0, t1, screens, events, out):
+    # (a look: its header after the time, COLBK, and the rows under it; the
+    # last look's text also holds the run's closing lines and final screen)
+    def look(sc):
+        lines = sc.splitlines()
+        rows = [re.sub(r'^--- screen at [\d.]+ s', '', lines[0])]
+        for ln in lines[1:]:
+            if not re.match(r' ?\d+\|', ln):
+                break
+            rows.append(ln)
+        return rows
+    looks = [(t, look(sc)) for t, sc in sorted(screens.items()) if t0 <= t <= t1]
+    if not looks:
+        return [f'{t0}-{t1} s: no look']
+    miss = [f'{t} s: the screen moved from the {looks[0][0]} s look'
+            for t, sc in looks[1:] if sc != looks[0][1]][:1]
+    moved = [(ln, r, v) for ln, r, v in events if r in (0xD200, AUDC1, 0xD01A)
+             and t0 * carttest.LINES_PER_S <= ln < t1 * carttest.LINES_PER_S]
+    if moved:
+        ln, r, v = moved[0]
+        miss.append(f'{t0}-{t1} s: {len(moved)} changes of AUDF1, AUDC1 or COLBK, the first '
+                    f'${r:04X} = ${v:02X} at {ln / carttest.LINES_PER_S:.2f} s')
+    return miss
+
+
 def notecount(t0, t1, audf, n):
     """('fn', ...): exactly n of voice 1's notes (voice1()) that start from
     t0 to t1 s are at AUDF1 audf."""
@@ -773,13 +806,16 @@ CHECKS = {
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
     # START to go on from a fault
     # (a pass: 14.98 s from the results' first frame to the suite, 13.68 s
-    # of them on the screen: 2.22-3.20 s with the charge, off while "dead
-    # test pass" is spoken, 4.51-17.20 s the hold, show.asm's spdone; the
-    # console bank sends the pass's nine lines first, 1.87-2.22 s, the
-    # screen off (0.16's Task 6; before it the show bank was in at 1.87 s:
-    # 15.00 s and 13.69 s); with
-    # the 6 s hold 7.31 s and 6.00 s, the suite at 9.18 s; with none 1.00 s
-    # on the screen, the suite at 4.17 s. shown() counts both)
+    # of them on the screen: 2.45-3.44 s with the charge, off while "dead
+    # test pass" is spoken, 4.74-17.44 s the hold, show.asm's spdone; the
+    # console bank sends the pass's nine lines first, 2.10-2.45 s, the
+    # screen off. On the XL/XE (XL3) the charge 3.19-4.19 s, the hold
+    # 5.49-18.19 s, the console 2.94-3.19 s. Measured on D3's build: stage A's second reads (FX7, Task 4) +0.26
+    # s on the 400/800 and +0.50 s on the XL/XE, then FX8 (Task 3) a frame
+    # less; before D3 2.22-3.20 s, 4.51-17.20 s, 1.87-2.22 s. Before 0.16's
+    # Task 6 the show bank was in at 1.87 s: 15.00 s and 13.69 s. Older
+    # builds: the 6 s hold 7.31 s and 6.00 s, the suite at 9.18 s; with
+    # none 1.00 s on the screen, the suite at 4.17 s. shown() counts both)
     'show-pass': ('diag-cart-8mbit.car', [],
                   [(4, 'BANK 1 $0000-$3FFF  OK'), (4, 'BANK 2 $4000-$7FFF  OK'),
                    (4, 'BANK 3 $8000-$9FFF  OK'), (4, 'ZERO PAGE  OK'), (4, 'STACK      OK'),
@@ -787,10 +823,11 @@ CHECKS = {
                    (16, 16.5, 'DEAD TEST -- PASS'), shown(13.67, 13.72, 14.98)]),
     # a good machine hands over on time with stage A's second reads in (FX7,
     # D3 Task 4; the plan's Review Focus 3): stage A's bank from 1.26 s to
-    # 2.12 s on the 48K 400/800, to 2.95 s on the XL/XE (2.47 s and 3.20 s
+    # 2.10 s on the 48K 400/800, to 2.94 s on the XL/XE (2.45 s and 3.19 s
     # the show bank's start; before FX7 1.85 s and 2.45 s), then the pass's
-    # 15 s: the hand-over measured at 17.45 s and 18.20 s (17.19 s and 17.70
-    # s before: +0.26 s and +0.50 s; the 16K 400/800's 17.39 s is 17.64 s)
+    # 15 s: the hand-over at 17.44 s and 18.19 s (FX7 made 17.19 s and
+    # 17.70 s 17.45 s and 18.20 s, +0.26 s and +0.50 s; FX8, Task 3, a
+    # frame less; the 16K 400/800's 17.39 s is 17.64 s)
     'stagea-time': ('diag-cart-8mbit.car', [], [(4, 'DEAD TEST -- PASS'), handed(17.40, 17.50)]),
     'stagea-time-xl': ('diag-cart-8mbit.car', XL3,
                        [(4, 'DEAD TEST -- PASS'), handed(18.15, 18.25)]),
@@ -1237,7 +1274,7 @@ CHECKS = {
     # or START at 20 s, the hand-over then, 35.21 s on the 400/800 and
     # 39.91 s on the XL/XE; the PIA's cases with no key (P4: with the PIA
     # bad nothing goes on at a press, FX2), the pass's own hand-over at
-    # 17.45 s and 18.20 s, so the fault from 20 s or 30 s: 32.69 s and
+    # 17.44 s and 18.19 s, so the fault from 20 s or 30 s: 32.69 s and
     # 38.14 s, and 33.45 s on the XL/XE with A1 at 1 from 30 s (underos's
     # PORTB switch then reaches PBCTL: no RAM found under the OS, bank 4
     # NOT FOUND, so 4.7 s sooner). The code in T to T + 12 s is the first
@@ -1400,7 +1437,7 @@ CHECKS = {
     # --nopokeyat; ruling R53): from power-on a random SKSTAT and KBCODE
     # read as S within a second of the suite's RAM test, which then skips
     # it and its summary (that flow is the roadmap's gap row, D4 with fs
-    # 6g). The pass hands over by itself (17.45 s, 18.20 s); chipchk at
+    # 6g). The pass hands over by itself (17.44 s, 18.19 s); chipchk at
     # 32.54 s on the 400/800 (48K) and 63.2 s on the 130XE (128K): POKEY
     # out at 32.5 s and 63.1 s, after the RAM test's last look for S (stage
     # 1's march: on the 130XE stage 2's skip2 before xebanks), and its
@@ -1659,13 +1696,30 @@ CHECKS = {
     # page's two bits are one: the PIA's turn speaks from page 0, both bits
     # set, which still reads back; so does an XL/XE's C and D turns', the
     # other turns' pages don't, and they go unspoken, as with no PIA). A1
-    # from power-on spoils stage B's results before any check can see it
-    # (PACTL is DDRA, or DDRA PACTL: the RAM looks bad, never "no RAM"), so
-    # the ROM phase never comes (a Phase 0 limit; the roadmap's Phase 1):
-    # the PIA's turn meets A1 from 30 s on (--piaaat: a contact that lets
-    # go after the start; GTIA's turn), and with RAM stage A's check sees
-    # it from power-on (c-pia-a1). Measured 2026-11-27: A0, the PIA's line
-    # at 35.2-36.6 s, "pia bad" at 36.6, the hold 37.9-40.9 (every other
+    # from power-on spoils stage B's results before any check can see it:
+    # PACTL's writes land in DDRA, so the RAM results and the flow bits
+    # share it (banks 1 and 2 BAD 76543210, never NO RAM; bank 3, in S, NO
+    # RAM; A1 at 1, DDRA's writes in PACTL, bank 3 BAD too), and what stage
+    # B leaves there depends on what missing RAM reads (FX12, D3 Task 11,
+    # ruling R64; a Phase 0 limit, cured by phase 1's Task 2b). Where it
+    # reads anything (a random bus, BUS800, the core's 400/800 and 130XE
+    # settings; or $FF, the core's 64K XL/XE), the round names the PIA once
+    # (rid-pia-a1-noram, -xl, -xe: dead: ddra=$F9; the line from 41.5 s on
+    # the 400/800, 47.5 s on the XL/XE, as the MiSTer findings' matrix
+    # measured, its O15 runs) and the next round stops at its first screen
+    # (the console at 46.94 s, 53.11 s). Where it holds the last address
+    # byte (sim.py's default bus, the address's high byte), the first round
+    # stops there (ddra=$39: the console bank at 1.58 s, the show bank at
+    # 1.65 s, and nothing more) and the PIA is never named
+    # (rid-pia-a1-noram-quiet, -xl). Either way the screen stays still: the
+    # RAM rows, DEAD TEST -- FAULT, NO RAM's keys row, the border the red
+    # flash's $38, AUDF1 121 (doom's first note) held, no word. A1 at 1 does
+    # the same. (Before D3 this comment said the ROM phase never comes: true
+    # of the quiet bus only.) The PIA's turn meets A1 from 30 s on
+    # (--piaaat: a contact that lets go after the start; GTIA's turn), and
+    # with RAM stage A's check sees it from power-on (c-pia-a1). Measured
+    # 2026-11-27: A0, the PIA's line at 35.2-36.6 s, "pia bad" at 36.6, the
+    # hold 37.9-40.9 (every other
     # turn's line 4.5 s, unspoken); on an XL/XE, C and D spoken (XC0 at 7.8
     # s, "c pass" at 9.2), the PIA's line at 42.2 s, "pia bad" at 43.6; A1
     # from 30 s, the line at 41.4 s, "pia bad" at 42.8, the hold 44.1-47.1
@@ -1688,6 +1742,38 @@ CHECKS = {
     'rid-pia-a1h': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa1', '1', '--piaaat', '30'],
                     [(40.9, 47, chipline('PIA', 'BAD: REGISTER SELECT')),
                      said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 47)]),
+    # FX12 (D3 Task 11, ruling R64; covers: they pin the docs' words, not a
+    # fix): A1 at 0 from power-on with no RAM (the comment above). Where
+    # missing RAM reads anything, the PIA named once, then the next round
+    # stopped: rid-pia-a1-noram on the 400/800's random bus (BUS800), the
+    # line by 50 s, still from 47.5 s; -xl on the XL/XE (XL3) and -xe on
+    # the 130XE setting (XE3), by 56 s, still from 53.5 s, each with
+    # --floatnoise, which stands in for the core's $FF (sim.py reads
+    # missing RAM as the address's high byte even with --xl or --xe; the
+    # matrix's O15-xl-c ran a scratch wrapper with $FF). Where it holds the
+    # last address byte (sim.py's default bus), never named:
+    # rid-pia-a1-noram-quiet and -xl, the first screen still from 2 s to 60
+    # s, its border $38 and AUDF1 121 written at 1.65 s and then held (no
+    # -xe twin: XE3 reads missing RAM so too, and the core's 130XE setting
+    # is random, -noram-xe's case). Each set fails on the other's bus (D3
+    # Task 11's report: the quiet ones see the line and the round move on
+    # BUS800; the named ones never see the line on the default bus)
+    'rid-pia-a1-noram': ('diag-cart-8mbit.car', BUS800 + ['--ram', '0', '--piaa1', '0'],
+                         [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 50),
+                          still(47.5, 60)]),
+    **{f'rid-pia-a1-noram-{t}': ('diag-cart-8mbit.car',
+                                 m + ['--floatnoise', '--ram', '0', '--piaa1', '0'],
+                                 [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 56),
+                                  still(53.5, 60)])
+       for t, m in (('xl', XL3), ('xe', XE3))},
+    **{f'rid-pia-a1-noram-quiet{t}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--piaa1', '0'],
+                                      [(2, 'DEAD TEST -- FAULT'),
+                                       (2, 'NO RAM  SELECT=TONES  OPTION=FLASH'),
+                                       (60, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
+                                       ('ev', 1, 2, 0xD200, 121, 'min', 1),
+                                       ('ev', 1, 2, 0xD01A, 0x38, 'min', 1),
+                                       still(2, 60)])
+       for t, m in (('', []), ('-xl', XL3))},
     # with RAM, stage A's check (src/deadtest/chips.asm): row 12's PIA BAD
     # (no room there for more), a fault. With A1 the fault's screen can't
     # be read: the sticks' read (port A, PACTL bit 2) gets DDRA or PACTL,
@@ -1825,7 +1911,7 @@ CHECKS = {
     # a PIA that fails after stage A passed it (A0's pin at 1 from 5 s on:
     # a contact that lets go; fs branch 4c) is named at the gate (ruling
     # R50, interim until phase 1). The pass holds its 15 s; at its end the
-    # hand-over meets the gate (17.45 s on the 400/800, 18.20 s on the
+    # hand-over meets the gate (17.44 s on the 400/800, 18.19 s on the
     # XL/XE: stagea-time's windows), whose ho_pia, the RAM passed, sets
     # stage A's R_ROMBAD bit 4 and writes BAD over row 12's PIA OK, then
     # the round from its start: a fault, row 22 NO GO ON (PIA), row 12 and

@@ -95,7 +95,11 @@ banks). The tree build replaces them.
 ## Goals
 
 1. Every result is shown and spoken, every round, on every machine, so a
-   user with no picture or no sound still gets it.
+   user with no picture or no sound still gets it. With RAM, good results
+   are shown, not spoken (the signals design's G9,
+   `2026-11-30-signals-and-mister-fixes-design.md`): the voice says the
+   faults, or "dead test pass" once; with no RAM every line is spoken,
+   a pass too.
 2. A 400/800 chip in the wrong socket is named, wherever the reading
    proves it.
 3. On an XL/XE, a fault in the one OS chip is placed: which part, or
