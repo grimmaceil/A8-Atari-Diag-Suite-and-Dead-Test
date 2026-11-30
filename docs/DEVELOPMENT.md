@@ -230,9 +230,9 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   and tests it (`src/cart/undercart.asm`: the cartridge switches itself
   off from a routine in low RAM). Its screens' font is the suite's own,
   in this bank at $BC00. After the RAM test's last bank it runs the
-  dead test's quick chip probes again (`chipchk`: see [The chips again
-  (D3's FX5)](#the-chips-again-d3s-fx5)); 107 bytes are left before the
-  font.
+  dead test's quick chip probes again, in the chips' bank (`chipchk`: see
+  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 602 bytes are
+  left before the font.
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with tests
   1-2 and 3-7. Both have the menu and list all seven; a test in the other
   bank is a thunk that sets `XREQ` and switches (`OTHER`). Their font is
@@ -248,6 +248,11 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   at its end it switches bank 0 back in and the cartridge skips straight
   to the menu (two marker bytes at $07FE). After it: the "hello" sample in
   a bank of its own (`HELLOBK`), played from low RAM.
+- **The chips' bank** (`src/cart/chipbank.asm`, `CHIPBK`: 115, the first
+  bank after the word banks, so no other bank's number moved): `chipchk`,
+  which bank 0's stage 2 calls after its RAM test through a stub in low
+  RAM (D3's FX5, ruling R58); 6,525 bytes are left before its copy of the
+  font.
 
 BSS is one page of RAM at $0800 shared by all the banks, so results travel
 with a bank switch. Every bank ends with the same 32 bytes (mkcar's
@@ -368,7 +373,8 @@ tail):
 | 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
 | 88 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last of the ROM phase's banks (`RIDN` counts it), so test 1's own CRC32 check covers it |
 | 89-114 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 32 words packed one after another, 609 pages in 26 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
-| 115-127 | free (13) |
+| 115 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words, so no other bank moved |
+| 116-127 | free (12) |
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -1003,8 +1009,9 @@ simulator (24.7 and 27.9 s before the hold).
 - **Test 1's self-check** covers the dead banks 5-88 (`DEADCODE` = 5 +
   `RIDN`: the ROM phase's banks too, the console bank the last; the
   words are data, as the "hello"
-  is): 87 banks with the suite's three, 20 s of them on the 8 Mbit (its
-  line at 78.6 s from power-on in the simulator), with the cartridge's
+  is): 88 banks with the suite's three and the chips' bank (115, the
+  last checked: D3's FX5), 20 s of them on the 8 Mbit (its line at about
+  78.8 s from power-on in the simulator), with the cartridge's
   table CRC32 and its bank counter (see
   [The ROM test's self-check](#the-rom-tests-self-check)).
 
@@ -1229,22 +1236,43 @@ charge. Nothing is carried over (the bank's tail at $BFE0 uses A, and
 the suite clears its BSS page). The cartridge's suite finds the chip again
 by running the probes, never by a remembered flag:
 
-- `src/common/chipchk.asm`, for the 8 Mbit's bank-0 RAM program only
-  (`stage2.asm` with `ROM`, which defines `CHIPCK`): after the RAM test's
-  last bank (after `xebanks`, with or without a picture), before the
-  summary. Stage A's checks (`deadtest/chips.asm`) with RAM and the
-  stack, its work bytes in zero page ($86-$8B, `CK*`): ANTIC (2):
-  VCOUNT's top over 12 x 256 reads, 130 or 155, and a wrap, up to three
-  tries; GTIA (4): player 0 (GRAFP0 written directly, at column 13, under
-  the title bar's inverse text) sets its playfield collision and HITCLR
-  clears it, each read two frames on (skipped, not `BAD`, with `DISPOK` 0
-  or ANTIC bad); POKEY (8): `probe.asm`'s `P_POKEY0` and `P_TIMER`, then
-  RANDOM changing in 16 reads, then timer 1 across two frames; the PIA
-  (16): `piachk`. A = the parts found bad, `R_ROMBAD`'s bits. Bank 0 has
-  no `vsync` (it is in the system banks), so its frames are counted by
-  `ck_frames`, as stage A's `FRAMES`. It puts IRQEN back to $40 (the
-  keyboard latch for S, `boot.asm`) and AUDCTL to 0: `P_TIMER` leaves
-  IRQEN 0, timer 1's check 1. Every probe and wait is counted.
+- `src/common/chipchk.asm`, in the chips' bank (`src/cart/chipbank.asm`,
+  bank 115, `CHIPBK`: ruling R58 moved it out of bank 0, which had 107
+  bytes left and gets FX9's boot changes; the cartridge's banks are free).
+  Bank 0's `stage2.asm` (with `ROM`, which defines `CHIPCK`) calls it
+  after the RAM test's last bank (after `xebanks`, with or without a
+  picture), before the summary, by `chips`: a 10-byte stub copied to low
+  RAM ($0600, where `undercart` runs from), which writes $D500+`CHIPBK`,
+  JSRs the bank's $A006 (`jmp chipchk`; its $A000 and $A003 lead to bank
+  0, as the tail does) and writes $D500 (A kept: a bank is picked by the
+  address written). The bank carries a copy of the suite's font,
+  characters 0-63, at $BC00 where bank 0's is: the RAM test's screen
+  stays up while it is in, and ANTIC fetches the title bar's characters
+  from there, which GTIA's collision probe needs lit (`--layout` checks
+  the copy). Test 1's self-check covers its CRC32, the last bank counted
+  (88). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
+  the work bytes in zero page ($86-$8B, `CK*`): ANTIC (2): VCOUNT's top
+  over 12 x 256 reads, 130 or 155, and a wrap, up to three tries; GTIA
+  (4): a rule a random bus can't meet (ruling R56: a GTIA that isn't there
+  reads a varying byte on a real 800 and on the fault core's 400/800 and
+  130XE settings): its PAL flag agrees with ANTIC's frame (stage A's rule,
+  `chips.asm`: PAL `AND #$0E` 0 with a top of 155, $0E with 130), then
+  player 0 (GRAFP0 written directly, at column 13, under the title bar's
+  inverse text) gives P0PF `AND #$0F` = 4, PF2's bit alone, on 8 reads
+  running (ANTIC mode 2 is hi-res, whose lit pixels GTIA reports as PF2:
+  Altirra's `gtia.cpp`, the fault core's `gtia.vhdl`), and with player 0
+  off and HITCLR, 0 on 8 reads running, each read two frames on (skipped,
+  not `BAD`, with `DISPOK` 0 or ANTIC bad). A random byte meets it about
+  1 time in 2^67; the one read each way before it, 1 in 256. POKEY (8):
+  `probe.asm`'s `P_POKEY0`, `P_TIMER` and `P_POKEY1` (RANDOM changing in
+  16 reads, then timer 1 across two frames); the PIA (16): `piachk`. A =
+  the parts found bad, `R_ROMBAD`'s bits. Its frames are counted by
+  `ck_frames`, `probe.asm`'s `FRAMESX` (stage A's `FRAMES` is LDX #n and
+  the same macro, and stage A's two older POKEY checks are `P_POKEY1`:
+  one copy of each, every dead-test image byte-identical). It puts IRQEN
+  back to $40 (the keyboard latch for S, `boot.asm`) and AUDCTL to 0:
+  `P_TIMER` leaves IRQEN 0, `P_POKEY1` 1. Every probe, read loop and wait
+  is counted.
 - `src/common/piachk.asm` (`jsr`; carry clear: the PIA answers as a PIA;
   uses A, X, Y), for FX9 too: first it only reads, PACTL and PBCTL `AND
   #$3F` must both be $3C (plan call P13: with A1 at 0 those addresses are
@@ -1264,7 +1292,9 @@ by running the probes, never by a remembered flag:
 - The summary (`stage2.asm`): `FAILURES` counts each bad part too; with
   the RAM passed, row 16 says `RAM PASSED ` and `putparts` (`info.asm`,
   `ROM` only: the parts in the tree's order, a blank before each, then
-  ` BAD`), never `ALL PASSED`; `fin` sends a part bad to `report`.
+  ` BAD`), never `ALL PASSED`; with the RAM failed too, row 15 (over the
+  RAM's detail) says `RAM FAILED ` and the parts (ruling R57: 36 columns at
+  most); `fin` sends a part bad to `report`.
 - The code (`report.asm`, `CHIPCK`: bank 0's library only): after bank 8,
   as a ninth bank (`RBANK` 9), the first bad part's code as the dead test
   plays it, at the ROM test's tones: `T_RLONG` 7 times for ANTIC or GTIA,
@@ -1272,9 +1302,14 @@ by running the probes, never by a remembered flag:
   banks' codes when the RAM failed too; the doom first, red, never the
   charge.
 - The system banks (`common.asm`, `ROM`): `final` takes `CHIPBAD` as a
-  fault (the doom, red); the results page's line 0 names the parts from
-  column 17 (`0 RAM, BANKS      GTIA BAD`). Test 1 is unchanged: its RAM
-  rule reads `BADMASK+8` only, so it still passes, with its own tune.
+  fault (the doom, red); the menu's line 0 says `FAIL` with only a part
+  bad, never `PASS` (ruling R57); the results page's line 0 names the
+  parts from column 17 (`0 RAM, BANKS      GTIA BAD`) with the RAM good,
+  and after its items with the RAM failed (`fail 2 GTIA BAD`) when the
+  line has room (`partcols`: the parts' columns, from their strings'
+  labels, against the 40), else on row 12 under test 7's,
+  `0 OTHER CHIPS` and the parts from column 17. Test 1 is unchanged: its
+  RAM rule reads `BADMASK+8` only, so it still passes, with its own tune.
 - The RAM formats keep what they have (no `ROM`: none of this is
   assembled there).
 - The checks (`deadtest.py`, call P3): `ho-gtiadead`, `ho-vctop128`,
@@ -1294,7 +1329,25 @@ by running the probes, never by a remembered flag:
   POKEY out on a random bus from just before `chipchk` (`sim.py
   --nopokeyat`, ruling R53: from power-on a random SKSTAT reads as S and
   the RAM test is skipped, the roadmap's gap row FX5-S), `CHIPBAD` 8 in
-  BSS. `ho-none` and `-xl` (covers): `ALL PASSED` and the charge.
+  BSS. `ho-nogtia-noise-s1..6` and `ho-nogtia-xe-s1..6` (ruling R56):
+  GTIA out from just before `chipchk` (`sim.py --nogtiaat`: from power-on
+  a random CONSOL presses START and the dead test hands over at once),
+  `CHIPBAD` 4; `ho-nogtia-noise-old` and `-xe-old`, seed 145, which the
+  one-read probe before R56 passed on both buses (a scan of the
+  simulator's draws found 13 such seeds in 1-3000, each one run). Every
+  chip check also wants no green border in the code's round (C_GREEN $C8,
+  C_GFLASH $CC). `ho-t4pia` and `-xl`: two parts, `RAM PASSED  POKEY PIA
+  BAD`, `FAILURES: 2` and POKEY's code. `ho-ramgtia` and `-xl` (R57): a
+  bank bad and GTIA dead, walked to the results page: `RAM FAILED  GTIA
+  BAD`, the RAM's code before the chip's, the menu's `fail 2`, the
+  results page's `fail 2 GTIA BAD`; `ho-ramchips-row12` and `-xl`: banks
+  2 and 3 bad with GTIA and POKEY, line 0 full (`fail 2 3`), so the parts
+  on row 12 (`0 OTHER CHIPS     GTIA POKEY BAD`). `ho-none` and `-xl` (covers): `ALL
+  PASSED` and the summary's own charge (T to T + 1.5 s). `self-poke-chip`:
+  a byte of the chips' bank's font copy changed, test 1's self-check
+  fails. The simulator's collisions read PF2 ($04), as both GTIA models
+  do over a text screen (`--static`'s `static_bus` checks it and
+  `--nogtiaat`).
 
 ### The ROM test's self-check
 
@@ -1335,7 +1388,8 @@ and BASIC reads too. The CRC32s are the same ones.
   simulator prints the lowest S, and `self-xl` checks it: `S_LOW`,
   $F7), and the build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
-  m` before each bank is read (m = `CODEBK` + `DEADCODE`), row 6 `START
+  m` before each bank is read (m = `SKBANKS`: `CODEBK` + `DEADCODE` + 1, the
+  chips' bank; the checks read it from the build's labels), row 6 `START
   SKIPS THIS CHECK` (see [The skip](#the-skip-the-cartridges-count)), and
   `t_rom` clears both rows for the ROM lines. Without a picture, no
   counter.
@@ -1577,7 +1631,7 @@ rides it (`C8RIDE`, t_rom.asm):
 ### The skip (the cartridge's count)
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 87 banks, about 20 s) stops at
+cartridge's count of its banks (`selfchk`, 88 banks, about 20 s) stops at
 START or fire, on a stick in port 1 or 2.
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
@@ -1860,12 +1914,12 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank: D3's FX5), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
-| `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_PIAX`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `chipbank.asm` (the chips' bank: `chipchk` after the RAM test, D3's FX5), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_PIAX`; and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -1925,7 +1979,16 @@ cycles a scan line and a floating bus. It models:
   own floating bus, kept from before. Writes there are kept and logged
   nowhere. `--nogtia` takes CONSOL, TRIG0-3, the collisions and the PAL
   flag, and the speaker is silent; the text screen still draws here,
-  though the core's goes blank
+  though the core's goes blank. `--nogtiaat SECS` (D3's FX5, ruling R56)
+  is the same from SECS on: GTIA out after the suite's RAM test, so a
+  random CONSOL can't press START first, as `--nopokeyat` for POKEY
+- GTIA's collisions: P0PF-P3PF read $04, PF2's bit, once that player's
+  GRAFPn is written nonzero with ANTIC's DMA on (every screen here is
+  ANTIC mode 2 text, which is hi-res: Altirra's `gtia.cpp`, its sprite
+  `Detect` with the hires mask, and the fault core's `gtia.vhdl`, its
+  high-res case's `active_pf2_collision_live`, both report a lit hi-res
+  pixel as PF2); 0 after HITCLR; `--gtiadead` 0 always. Before D3's R56
+  they read $0F (any nonzero did for the dead test's check)
 - port B's pins on an XL/XE (`pins()`; the D3 plan's call P9): each pin
   is the latch's bit where DDRB's is 1, else 1, as the core's PIA drives
   them (`pia.vhdl:420-427`). The pins switch the OS ROM, BASIC, the
@@ -2215,7 +2278,10 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   varies with `--emptyread noise`, reads $FF on an XL/XE and varies on a
   130XE, `--nopokey`'s RANDOM the same on an XL/XE and a 130XE,
   `--nogtia`'s CONSOL $D0 on a 400/800 and $FF on an XL/XE with a write
-  to COLBK kept and logged nowhere; port B's pins (DDRB $00, the latch
+  to COLBK kept and logged nowhere, `--nogtiaat` only from its line
+  (CONSOL $0F and a COLBK write kept and logged before it); GTIA's
+  collisions, PF2 ($04) with player 0 on, 0 after HITCLR, and
+  `--gtiadead`'s 0; port B's pins (DDRB $00, the latch
   $FE: the OS in; DDRB $FF: out; DDRB $55, the latch $FF: in; DDRB $0F,
   the latch $00: PORTB reads $F0; a 130XE's DDRB $00 with the latch $E3:
   main RAM at $4000); `--pokeyt4until 2`: IRQST bit 2 never down before
@@ -2280,7 +2346,8 @@ reseeds `--romflaky`, `--basicflaky` and `--floatnoise` too),
 `--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read the machine's
 empty bus, as `--nopokey`'s, $D3 on a 400/800, and keep nothing),
 `--nogtia` (no GTIA at all: $D000-$D0FF the same, writes lost, the
-speaker silent; the screen still drawn), `--piaa0 LEVEL` and `--piaa1 LEVEL` (A0 or A1 not reaching the
+speaker silent; the screen still drawn), `--nogtiaat SECS` (as `--nogtia`
+from SECS on; D3's FX5, ruling R56), `--piaa0 LEVEL` and `--piaa1 LEVEL` (A0 or A1 not reaching the
 PIA: its RS1 or RS0 pin at LEVEL, 0 or 1, whatever the address is:
 $D300 = $D301 and $D302 = $D303, or $D300 = $D302 and $D301 = $D303;
 A1's pin at 0 from power-on leaves the control registers as the PIA's

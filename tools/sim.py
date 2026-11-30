@@ -48,10 +48,14 @@ Cartridges and the empty bus:
                            are lost; more than one --hole may be given
   --nochip D800|E000       a 400/800 OS chip pulled: its range reads as an
                            empty socket (--emptyread: a floating bus)
-GTIA's collisions are an approximation (the dead test's GTIA check): every
-collision register reads 0 after a HITCLR write; a player's playfield
-collisions (P0PF-P3PF) read $0F once that player's GRAFPn is written nonzero
-while ANTIC's DMA is on.
+GTIA's collisions are an approximation (the dead test's GTIA check and the
+cartridge suite's chipchk): every collision register reads 0 after a
+HITCLR write; a player's playfield collisions (P0PF-P3PF) read $04, PF2,
+once that player's GRAFPn is written nonzero while ANTIC's DMA is on: over
+a text screen's lit pixels, as every screen here is (ANTIC mode 2 is
+hi-res, whose lit pixels GTIA reports as PF2: Altirra's gtia.cpp, the
+SpriteState Detect with its hires mask, and the fault core's gtia.vhdl,
+its high-res case's active_pf2_collision_live). Bits 4-7 read 0.
   --rompoke ADDR=VAL,...   OS ROM bytes changed (a bad chip)
   --romstuck LO-HI:BIT:LEVEL  an OS ROM data line stuck (BIT 1-based, 4 = D3)
   --romfill LO-HI:VAL      OS ROM bytes there all read VAL (hex)
@@ -140,6 +144,10 @@ The other chips' faults (the dead test's chip checks):
                            and writes there are lost (no colour logged, the
                            speaker silent). The text screen here still
                            draws; the fault core's goes blank
+  --nogtiaat SECS          as --nogtia, from SECS seconds on (GTIA answers
+                           before): a chip that goes out after the suite's
+                           RAM test, so a random CONSOL can't press START
+                           first (the cartridge's chip probes, FX5)
   --piaa0 LEVEL            address line A0 doesn't reach the PIA (its RS1,
                            pin 35, open or stuck): the pin is at LEVEL, 0 or
                            1, whatever A0 is, so $D300 = $D301 and $D302 =
@@ -379,6 +387,7 @@ class Atari:
         self.turbo = 1           # --turbo: CPU cycles to a POKEY/ANTIC cycle
         self.nopokey = False     # --nopokey: no POKEY, $D200-$D2FF the empty bus
         self.nopokeyline = 0     # --nopokeyat: from this line on (0: power-on)
+        self.nogtialine = 0      # --nogtiaat: the same for GTIA
         self.piadead = False
         self.nopia = False       # --nopia, --nogtia: the chip not there (iobus())
         self.nogtia = False
@@ -716,7 +725,8 @@ class Atari:
         if isinstance(a, slice):
             return [self[i] for i in range(*a.indices(0x10000))]
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
-                and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100):
+                and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
+                and self.line >= self.nogtialine):
             return self.iobus(a)     # the chip not there: the machine's empty bus
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
@@ -872,7 +882,8 @@ class Atari:
 
     def __setitem__(self, a, v):
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
-                and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100):
+                and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
+                and self.line >= self.nogtialine):
             return               # the chip not there: nothing keeps it (nor logs it, nor a sound)
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
@@ -940,7 +951,7 @@ class Atari:
             if a == 0xD01E:      # HITCLR
                 self.pfcoll = [0, 0, 0, 0]
             if 0xD00D <= a < 0xD011 and v and self.regs.get(0xD400, 0):
-                self.pfcoll[a - 0xD00D] = 0x0F
+                self.pfcoll[a - 0xD00D] = 0x04     # PF2: a text screen's lit pixels (hi-res)
             if a in (0xD402, 0xD403):
                 self.dlw.append((self.line, a, v))
                 if len(self.dlw) > 400:
@@ -1646,6 +1657,8 @@ def main():
                     help="no GTIA: $D000-$D0FF read the machine's empty bus (as --nopia) and "
                     "writes there are lost (the speaker too; the screen still draws here, "
                     "the core's goes blank)")
+    ap.add_argument('--nogtiaat', type=float, default=None, metavar='SECS',
+                    help='as --nogtia from SECS seconds on (GTIA answers before)')
     ap.add_argument('--piaa0', type=int, default=None, choices=(0, 1), metavar='LEVEL',
                     help="A0 doesn't reach the PIA (its RS1, pin 35, at LEVEL 0 or 1): "
                     '$D300 = $D301, $D302 = $D303')
@@ -1782,7 +1795,11 @@ def main():
         hw.t4until = to_line(a.pokeyt4until)
     hw.turbo = a.turbo
     hw.seed(a.seed)
-    hw.nopia, hw.nogtia = a.nopia, a.nogtia
+    hw.nopia, hw.nogtia = a.nopia, a.nogtia or a.nogtiaat is not None
+    if a.nogtiaat is not None:
+        if a.nogtia:
+            ap.error('--nogtiaat: GTIA out from SECS on; --nogtia is from power-on')
+        hw.nogtialine = to_line(a.nogtiaat)
     hw.piaa(a.piaa0, a.piaa1, a.piaaat)
     hw.ramc000 = a.ramc000
     if a.ramc000:                    # its power-on contents: anything

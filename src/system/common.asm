@@ -616,9 +616,9 @@ fi_lp	lda BADMASK,x		; ROMs and the RAM (report.asm)
 	bne fi_bad
 	dex
 	bne fi_lp
-	.ifdef ROM		; a chip the RAM test's own probes found bad (bank
-	lda CHIPBAD		; 0's chipchk: D3's FX5): a fault, never the charge
-	bne fi_bad
+	.ifdef ROM		; a chip the RAM test's own probes found bad
+	lda CHIPBAD		; (chipchk, the chips' bank: D3's FX5): a fault,
+	bne fi_bad		; never the charge
 	.endif
 	ldx #0			; none failed: did every one run?
 fi_rn	ldy ttests,x
@@ -983,6 +983,15 @@ md_gr
 	.endif
 	lda BADMASK+8
 	bne md_gf
+	.ifdef ROM		; the RAM passed, a chip didn't (the RAM test's
+	lda CHIPBAD		; probes, chipchk: D3's FX5): FAIL, never PASS
+	beq md_gp		; (ruling R57; the results page names the parts)
+	lda #<s_fail
+	ldy #>s_fail
+	jsr puts
+	jmp md_gx
+md_gp
+	.endif
 	.ifdef CARTSYS
 	lda CARTIN		; no fault, but a cartridge hid 8K: not a pass
 	beq md_ps
@@ -1033,8 +1042,10 @@ s_toggle3 dta d'T=TONES  ANY OTHER KEY=MENU',$FF
 
 	.ifdef RESPAGE
 ; results: every test on the tape, PASS or FAIL and its items, then the ROM
-; names if test 1 ran. (The cartridge: line 0 names the chips CHIPBAD holds,
-; when the RAM passed.)
+; names if test 1 ran. (The cartridge: line 0 names the chips CHIPBAD holds:
+; in place of PASS when the RAM passed; after the RAM's items when it
+; failed, or on row 12, 0 OTHER CHIPS, when the line has no room: ruling
+; R57.)
 	.ifdef RAM8		; the first test's row: under the RAM line (0)
 RZROW0	= 5
 	.else
@@ -1130,7 +1141,7 @@ rz_rr
 rz_ps
 	.endif
 	.ifdef ROM		; the RAM passed, a chip didn't (the RAM test's
-	lda CHIPBAD		; probes, bank 0's chipchk): the parts named
+	lda CHIPBAD		; probes, chipchk): the parts named
 	beq rz_cp		; (from column 17: putparts puts a blank first)
 	lda #4
 	ldx #17
@@ -1150,6 +1161,21 @@ rz_rf	pha
 	jsr puts
 	pla
 	jsr putitems
+	.ifdef ROM		; and a chip bad too (ruling R57): the parts after
+	lda CHIPBAD		; the RAM's items when the line has room for them,
+	beq rz_rd		; else on a row of their own (12, under the tests)
+	jsr partcols
+	clc			; (line 0 is row 4: CUR's low byte is 160 + the
+	adc CUR			; column, the screen block page-aligned)
+	cmp #160+41
+	bcc rz_pt
+	PRINT 12, 0, s_other
+	lda #12
+	ldx #17
+	jsr at
+rz_pt	lda CHIPBAD
+	jsr putparts
+	.endif
 rz_rd	inc CNT
 	.endif
 	.ifdef ROMLINES		; (the ROM test's, or the boot disk's results
@@ -1163,6 +1189,25 @@ rz_rd	inc CNT
 	rts
 s_items2 dta d'NUMBERS AFTER FAIL = FAILED ITEMS',$FF
 s_hres	dta d'RESULTS',$FF
+	.ifdef ROM
+s_other	dta d'0 OTHER CHIPS',$FF	; (row 12: the parts, when line 0 is full)
+; partcols: A = the columns putparts (info.asm) takes for the parts in A:
+; each name with its blank, then " BAD" (each string's length from its
+; labels). Uses A and X.
+partcols lsr			; (bit 0: none)
+	sta MTMP
+	lda #s_bdend-s_bad-1	; " BAD"
+	ldx #0
+pq_lp	lsr MTMP
+	bcc pq_nx
+	clc
+	adc pq_w,x
+pq_nx	inx
+	cpx #4
+	bne pq_lp
+	rts
+pq_w	.byte s_gtia-s_antic-1, s_pokey-s_gtia-1, s_pia-s_pokey-1, s_bad-s_pia-1
+	.endif
 	.endif
 
 bitn	.byte 1, 2, 4, 8, 16, 32, 64, 128

@@ -146,24 +146,42 @@ name, and every screen shows it at the right of the title bar.
       still goes on past a chip fault). After its RAM test's last bank
       the cartridge runs the dead test's quick chip probes again, its own
       result in its own RAM, never a remembered flag: ANTIC (VCOUNT's
-      top), GTIA (player 0's collision; skipped with no picture or ANTIC
-      bad), POKEY (the dead test's two probes, RANDOM changing, timer 1)
+      top), GTIA (its PAL flag agreeing with the frame, then player 0's
+      collision with the text, PF2 alone on eight reads running and none
+      on eight after HITCLR: a GTIA that isn't there, reading a random
+      byte, can't pass it, as the first build's one read each way could
+      about 1 time in 256; skipped with no picture or ANTIC bad), POKEY
+      (the dead test's two probes, RANDOM changing, timer 1)
       and the PIA (`piachk`: it reads PACTL and PBCTL before it writes
       either, so with A1 at 0 nothing lands in an XL/XE's memory
       switches). A part bad: the summary's line `RAM PASSED  POKEY BAD`
       (the parts in the tree's order), never `ALL PASSED`; red, the doom,
       the part's code as the dead test plays it (four long for the PIA,
       six for POKEY, seven for ANTIC or GTIA, one short, the low end
-      beep), never the charge; the results page's line 0 names the part
-      and the final result is a fault. It also catches the PIA's A1 line
-      letting go after the dead test (the fault core's "PIA A1 at 0/1
-      from 30s", which went undetected). The RAM formats keep what they
-      have. Bank 0 has 107 bytes left before its font (730 used).
+      beep), never the charge or a green border; the menu's line 0 says
+      `FAIL` and the results page's line 0 names the part, and the final
+      result is a fault. With the RAM failed too, every part is named as
+      well: the summary's `RAM FAILED  GTIA BAD` over the RAM's detail
+      (its code the RAM's first, then the chip's), and the results page's
+      line 0 after the bad banks (`FAIL 2 GTIA BAD`), or on a line of
+      their own, `0 OTHER CHIPS`, when the line is full. It also catches
+      the PIA's A1 line letting go after the dead test (the fault core's
+      "PIA A1 at 0/1 from 30s", which went undetected). The probes run
+      from a bank of their own, the chips' bank (115, after the words:
+      no other bank moved), with a copy of the suite's font for the
+      screen it runs under; test 1's self-check counts it (88 banks).
+      Bank 0 has 602 bytes left before its font. Stage A's frame wait and
+      its older POKEY checks are one copy with the suite's (`probe.asm`'s
+      `FRAMESX`, `P_POKEY1`), every dead-test image byte for byte as
+      before. The RAM formats keep what they have.
       `ho-gtiadead`, `ho-vctop128`, `ho-pokeydead`, `ho-nopokey`,
-      `ho-t4dead`, `ho-pia-a1-30`, `ho-pia-a1h-30` (each with `-xl`),
-      `ho-xl-piaa0h`, `ho-piaa0h-800`, `ho-gtiadead-final`, `-xl`,
-      `ho-nopokey-noise-s1..6`, `ho-nopokey-xe-s1..6` (`sim.py
-      --nopokeyat`), `ho-none`, `-xl`.
+      `ho-t4dead`, `ho-pia-a1-30`, `ho-pia-a1h-30`, `ho-t4pia` (each
+      with `-xl`), `ho-xl-piaa0h`, `ho-piaa0h-800`, `ho-gtiadead-final`,
+      `ho-ramgtia`, `ho-ramchips-row12` (each with `-xl`), `ho-nopokey-noise-s1..6`,
+      `ho-nopokey-xe-s1..6` (`sim.py --nopokeyat`), `ho-nogtia-noise-s1..6`,
+      `ho-nogtia-xe-s1..6`, `ho-nogtia-noise-old`, `-xe-old` (`sim.py
+      --nogtiaat`; the simulator's collisions PF2, as GTIA's), `ho-none`,
+      `-xl`, `self-poke-chip`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

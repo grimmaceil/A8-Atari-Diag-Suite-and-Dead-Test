@@ -8,7 +8,8 @@
 ;                   $D800-$FFFF; $D000-$D7FF is always I/O), as bank 4
 ;   130XE banks     the four extended 16K banks, as banks 5-8
 ;   the chips       the cartridge (ROM): the dead test's quick probes again
-;                   (common/chipchk.asm: D3's FX5), into CHIPBAD
+;                   (common/chipchk.asm, in the chips' bank: D3's FX5), into
+;                   CHIPBAD
 ;   summary         every test on the tape, with the first failure's detail
 ;
 ; Then the final code: the loader area counts as bank 1 for the beeps.
@@ -53,8 +54,8 @@ SHLIB	= 1			; one-load image: stage 1's library (lib.asm)
 	.endif
 SROW	= BSS+$DB		; summary: row of the item being printed
 	.ifdef ROM		; the cartridge: the dead test's quick chip probes
-CHIPCK	= 1			; again after the RAM test (chipchk.asm: D3's FX5),
-	.endif			; their result in CHIPBAD
+CHIPCK	= 1			; again after the RAM test (chipchk.asm, in the
+	.endif			; chips' bank CHIPBK: D3's FX5), into CHIPBAD
 	.ifdef ONE32		; START at the summary goes to the menu
 GOMENU	= 1
 	.elseif .def ROM	; (the cartridge: in another bank, cart/romsum.asm)
@@ -240,7 +241,7 @@ rl_go	lda #LDRIDX
 	jsr xebanks
 no_os
 	.ifdef CHIPCK		; the chips again, as the dead test probes them
-	jsr chipchk		; (Mike's A 4: a key still goes on past a chip
+	jsr chips		; (Mike's A 4: a key still goes on past a chip
 	sta CHIPBAD		; it called bad), with or without a picture
 	.endif
 	.ifdef GOMENU		; the ROM test (or the menu) follows: the code
@@ -601,6 +602,14 @@ su_ap
 	PRINT 16, 0, s_nextok
 	jmp su_end
 su_det	sta CURBANK
+	.ifdef CHIPCK
+	lda CHIPBAD		; the RAM failed and a chip too (ruling R57): both
+	beq su_dt		; named, on a row of their own (15, over the RAM's
+	PRINT 15, 0, s_ramfl	; detail): RAM FAILED  POKEY PIA BAD
+	lda CHIPBAD
+	jsr putparts
+su_dt
+	.endif
 	PRINT 16, 0, s_detail
 	lda CURBANK
 	cmp #LDRIDX
@@ -710,7 +719,24 @@ DLFETCH	= 1			; (the RAM pieces: the whole loader)
 	.endif
 	.endif
 	.ifdef CHIPCK
-	icl '../common/chipchk.asm'
+; chips: chipchk (common/chipchk.asm), in the chips' bank (CHIPBK:
+; cart/chipbank.asm, ruling R58), by a stub in low RAM (CKAT, as undercart
+; runs from there: this bank's code is gone while the other is in), which
+; switches that bank in, calls its $A006 and switches this one back. A =
+; the parts found bad (R_ROMBAD's bits), as chipchk returns it. Uses A, X
+; and Y.
+CKAT	= $0600			; low RAM (tested; undercart.asm's UCAT, done with)
+chips	ldx #ck_len-1
+ck_cp	lda ck_src,x
+	sta CKAT,x
+	dex
+	bpl ck_cp
+	jmp CKAT
+ck_src	sta $D500+CHIPBK	; the chips' bank in
+	jsr $A006		; its chipchk
+	sta $D500		; bank 0 back (A kept: a bank is picked by the
+	rts			; address written, not the value)
+ck_len	= *-ck_src
 	.endif
 
 	.ifdef ROM
@@ -740,6 +766,7 @@ s_nfail	dta d'FAILURES: ',$FF
 s_detail dta d'DETAIL:',$FF
 	.ifdef CHIPCK
 s_rampas dta d'RAM PASSED ',$FF	; (then putparts: ' POKEY PIA BAD')
+s_ramfl	dta d'RAM FAILED ',$FF
 	.endif
 	.ifdef GOMENU
 s_nextok dta d'ALL PASSED',$FF

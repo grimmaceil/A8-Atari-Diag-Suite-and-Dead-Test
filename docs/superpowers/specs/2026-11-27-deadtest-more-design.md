@@ -1350,7 +1350,7 @@ bit, 53 for a bit-by-bit CRC-8), not yet measured.
 
 "One caution is that the cart check takes a lot of time so it should
 have a skip." Read as: the cartridge self-check (`selfchk`: `CHECKING
-CARTRIDGE: BANK n OF m`, 87 banks, about 20 s) can be skipped. Mike has
+CARTRIDGE: BANK n OF m`, 87 banks then, 88 since D3's chips' bank, about 20 s) can be skipped. Mike has
 not contradicted that reading.
 
 - **The key: START, or the fire button (my call).**

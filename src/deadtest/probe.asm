@@ -9,8 +9,10 @@
 ; results and the ROM phase's flags); P_PIAX writes DDRA and DDRB and puts
 ; them back. The show bank (its probes, and the hand-over's gate in
 ; main.asm: the show bank alone has it), the console bank, stage A's banks
-; (chips.asm's POKEY check) and the PIA turn's display bank
-; (romid/chips.asm) include this file; every bank that needs a probe will.
+; (chips.asm's POKEY check), the PIA turn's display bank (romid/chips.asm)
+; and the cartridge suite's chips bank (common/chipchk.asm: D3's FX5)
+; include this file; every bank that needs a probe will. After the probes,
+; two pieces stage A and the suite's chipchk share (FRAMESX, P_POKEY1).
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
 ; reset, and RANDOM then reads $FF (the Altirra Hardware Reference Manual,
@@ -130,6 +132,75 @@ pt_f	lda #0
 	sta AUDCTL
 	jmp :1
 pt_ok
+.endm
+
+; FRAMESX: X frames (VCOUNT back to 0 X times). Every wait is counted:
+; VCOUNT read at once, then every second line (each value once), at most
+; 256 tries of two line syncs a side (512 lines: a PAL frame is 312), then
+; on. So a VCOUNT that never reads 0, or never leaves it (a bad ANTIC),
+; ends it all the same, in about the time X frames take: P_POKEY1 times
+; its timer across it. Uses A, X and Y. Stage A's FRAMES n (stagea.asm) is
+; LDX #n and this; the cartridge suite's chipchk (common/chipchk.asm, the
+; chips' bank) has it as a subroutine, ck_frames (D3's FX5: one copy of
+; the wait, ruling R56's follow-up).
+.macro FRAMESX
+fm_f	ldy #0			; (Z set: the first read at once)
+	beq fm_0
+fm_1	sta WSYNC		; to VCOUNT 0
+	sta WSYNC
+fm_0	lda VCOUNT
+	beq fm_2
+	dey
+	bne fm_1
+	beq fm_e		; (the frame's tries over)
+fm_2	sta WSYNC		; on past 0
+	sta WSYNC
+	lda VCOUNT
+	bne fm_e
+	dey
+	bne fm_2
+fm_e	dex
+	bne fm_f
+.endm
+
+; P_POKEY1 ok, tmp: the rest of stage A's POKEY check (chips.asm), after
+; P_POKEY0 and P_TIMER: RANDOM gives more than one value in 16 reads (the
+; first kept in tmp), then timer 1 (AUDF1 10 at 64 kHz, IRQEN bit 0 alone)
+; runs out (IRQST bit 0, polled: interrupts stay off) across two frames
+; (FRAMESX 2: a whole frame at least, as one frame begun as VCOUNT turns 0
+; is over in a line or two). Two ways out, the other way round from the
+; probes above, as stage A's code has them: a jump to ok (both answer), or
+; on through the macro's end (a miss). Not a probe by this file's rule: a
+; varying bus passes it (RANDOM "changes", and IRQST bit 0 reads 0 one
+; time in two: chips.asm's note), so it runs only after P_POKEY0 and
+; P_TIMER, which such a bus can't pass. It leaves AUDCTL 0, AUDC1 0, AUDF1
+; 10 and IRQEN 1: the caller puts IRQEN as it needs it. Uses A, X and Y.
+; Stage A and the cartridge suite's chipchk (D3's FX5) run it.
+.macro P_POKEY1
+	lda RANDOM
+	sta :2
+	ldx #16
+p1_r	lda RANDOM
+	cmp :2
+	bne p1_t
+	dex
+	bne p1_r
+	jmp p1_f
+p1_t	lda #0
+	sta AUDCTL
+	sta AUDC1
+	sta IRQEN
+	lda #10
+	sta AUDF1
+	lda #1
+	sta IRQEN
+	sta STIMER
+	ldx #2
+	FRAMESX
+	lda IRQST
+	and #1
+	beq :1
+p1_f
 .endm
 
 ; P_PIAX ok, sel, bad[, yok, ysel, ybad]: do the PIA's register selects

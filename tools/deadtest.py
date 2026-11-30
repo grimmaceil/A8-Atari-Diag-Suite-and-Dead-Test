@@ -270,11 +270,33 @@ def counter(n, t1):
     up to t1 s: every count OF n, never falling, 30 different ones or more
     (a look every 0.5 s, a bank every 0.23 s), the highest n - 2 or more
     (the last look before the end is within 0.5 s of it: at most two banks
-    to go), and none once the SELF-CHECK line is up, which it is by t1."""
+    to go), and none once the SELF-CHECK line is up, which it is by t1.
+    n None: the build's own count, bank 1's SKBANKS (skbanks())."""
     return ('fn', t1, functools.partial(_counter, n, t1))
 
 
+def skbanks():
+    """Test 1's count of the cartridge's banks (t_rom.asm's SKBANKS: the code
+    banks, the dead test's program banks and the chips' bank), from the
+    build's labels (bank 1's, cart8m-sysa.lab): the plan's bank-number rule,
+    so no count is written into a check by hand."""
+    return labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS']
+
+
+def chipbank():
+    """The chips' bank's number (src/cart/chipbank.asm's CHIPBANK, build.py's
+    CHIPBK: the first bank after the word banks), from the build's labels;
+    None with no build yet (a check that pokes it can't be made then). (Read
+    here, not by labels_of(): the checks' table calls it as it is made.)"""
+    path = BUILD / 'cart8m-chip.lab'
+    if not path.exists():
+        return None
+    return {p[2].upper(): int(p[1], 16) for p in (ln.split() for ln in
+            open(path, encoding='latin-1')) if len(p) == 3}.get('CHIPBANK')
+
+
 def _counter(n, t1, screens, events, out):
+    n = n if n is not None else skbanks()
     got, miss, done = [], [], False
     for t, sc in sorted(screens.items()):
         if t > t1:
@@ -1177,41 +1199,50 @@ CHECKS = {
     # (D3's FX5; Mike's fault run: the suite said ALL PASSED after the dead
     # test had called a chip bad; his A 4: a key still goes on past a chip
     # fault, so the suite finds the chip again by its own probes, never by
-    # a remembered flag). chipchk (src/common/chipchk.asm, bank 0) runs
-    # after the RAM test's last bank: with a part bad the summary's line is
+    # a remembered flag). chipchk (src/common/chipchk.asm, in the chips'
+    # bank since ruling R58: src/cart/chipbank.asm) runs after the RAM
+    # test's last bank: with a part bad the summary's line is
     # RAM PASSED  <part> BAD, never ALL PASSED; the border red (C_RED $34,
-    # report's); the doom, then the part's code as the dead test plays it,
-    # at the ROM test's tones: ANTIC and GTIA 7 long (AUDF1 96), POKEY 6,
-    # the PIA 4, then one short (47) and the closer (144); never the
-    # charge (its first note, AUDF1 81). The code counted by voice 1's
-    # notes (notecount(): AUDC1's on-writes, ruling R54), or with POKEY out
-    # by the speaker's beeps (981 Hz: the doom's three, the code's, its
-    # short and the closer, 11 for POKEY's). T, the summary's time, just
-    # before its red (measured): a key or START at 20 s, the hand-over then,
-    # 35.20-35.27 s on the 400/800 and 39.91-39.96 s on the XL/XE; the
-    # PIA's cases with no key (P4: with the PIA bad nothing goes on at a
-    # press, FX2), the pass's own hand-over at 17.45 s and 18.20 s, so the
-    # fault from 20 s or 30 s: 32.68 s and 38.14 s, and 33.45 s on the XL/XE
-    # with A1 at 1 from 30 s (underos's PORTB switch then reaches PBCTL:
-    # no RAM found under the OS, bank 4 NOT FOUND, so 4.7 s sooner). The
-    # code in T to T + 12 s is the first round's (the second round's longs
-    # come 12.8 s after T at the soonest: the PIA's 4 on the 400/800).
+    # report's) and never green (C_GREEN $C8, C_GFLASH $CC: G10) in the
+    # round of the code; the doom, then the part's code as the dead test
+    # plays it, at the ROM test's tones: ANTIC and GTIA 7 long (AUDF1 96),
+    # POKEY 6, the PIA 4, then one short (47) and the closer (144); never
+    # the charge (its first note, AUDF1 81). With POKEY out (ho-nopokey) the
+    # charge's 'max' 0 is vacuous (POKEY's writes are logged nowhere): there
+    # the speaker's beeps() holds the sound to 981 Hz, none at any other
+    # pitch. The code counted by voice 1's notes (notecount(): AUDC1's
+    # on-writes, ruling R54), or with POKEY out by the speaker's beeps (981
+    # Hz: the doom's three, the code's, its short and the closer, 11 for
+    # POKEY's). T, the summary's time, just before its red (measured): a key
+    # or START at 20 s, the hand-over then, 35.21 s on the 400/800 and
+    # 39.91 s on the XL/XE; the PIA's cases with no key (P4: with the PIA
+    # bad nothing goes on at a press, FX2), the pass's own hand-over at
+    # 17.45 s and 18.20 s, so the fault from 20 s or 30 s: 32.69 s and
+    # 38.14 s, and 33.45 s on the XL/XE with A1 at 1 from 30 s (underos's
+    # PORTB switch then reaches PBCTL: no RAM found under the OS, bank 4
+    # NOT FOUND, so 4.7 s sooner). The code in T to T + 12 s is the first
+    # round's (the second round's longs come 12.8 s after T at the soonest:
+    # the PIA's 4 on the 400/800).
     # A1 (the PIA's RS0) letting go at 30 s is the fault core's menu codes
     # 22 and 23, Mike's "two faults went undetected" (REPORT.md:90-101);
     # with it at 0 piachk's reads first (P13) find port A and port B where
     # PACTL and PBCTL should be and write nothing, so on the XL/XE port B,
-    # its MMU, stays as it was: the machine line still XL/XE and test 1
-    # still passes (ho-pia-a1-30-xl: the summary goes on by itself after
-    # three rounds of the code, test 1 passes by 125 s). (Not checked: when
-    # the summary comes on a 16K 400/800, maybe before 30 s.) RED on
-    # 546d886's build: ALL PASSED at T and the charge, in every case. The
-    # XL/XE's twins too
+    # its MMU, stays as it was: the machine line still XL/XE once piachk
+    # has run (looked for from T on) and test 1 still passes
+    # (ho-pia-a1-30-xl: the summary goes on by itself after three rounds of
+    # the code, test 1 passes by 125 s). A scratch build with piachk's reads
+    # first taken out fails it (R56-R58's report). (Not checked: when the
+    # summary comes on a 16K 400/800, maybe before 30 s.) RED on 546d886's
+    # build: ALL PASSED at T and the charge, in every case. The XL/XE's
+    # twins too
     **{f'ho-{c}{t}': ('diag-cart-8mbit.car', m + a,
                       [(70, '!ALL PASSED'), (70, f'RAM PASSED  {part} BAD'),
                        ('ev', at, 70, 0xD01A, 0x34, 'min', 1),
+                       ('ev', at, at + 12, 0xD01A, 0xC8, 'max', 0),
+                       ('ev', at, at + 12, 0xD01A, 0xCC, 'max', 0),
                        ('ev', at, 70, 0xD200, 81, 'max', 0),
                        beeps(at, at + 12, {981: n + 5}) if spk else notecount(at, at + 12, 96, n)]
-                      + ([(140, 'FOUND: XL/XE  RAM 64K'), (140, 'TEST 1 PASS')]
+                      + ([(at, 140, 'FOUND: XL/XE  RAM 64K'), (140, 'TEST 1 PASS')]
                          if c == 'pia-a1-30' and t else []))
        for c, a, part, n, spk, a800, axl in (
            ('gtiadead', ['--gtiadead', '--kb', '3F:20:0.2'], 'GTIA', 7, False, 35.1, 39.8),
@@ -1227,22 +1258,41 @@ CHECKS = {
     # is the plan's: the XL/XE's check first, P4)
     **{f'ho-{c}': ('diag-cart-8mbit.car', m + ['--piaa0', '1', '--piaaat', '20'],
                    [(70, '!ALL PASSED'), (70, 'RAM PASSED  PIA BAD'),
-                    ('ev', at, 70, 0xD01A, 0x34, 'min', 1), ('ev', at, 70, 0xD200, 81, 'max', 0),
+                    ('ev', at, 70, 0xD01A, 0x34, 'min', 1),
+                    ('ev', at, at + 12, 0xD01A, 0xC8, 'max', 0),
+                    ('ev', at, at + 12, 0xD01A, 0xCC, 'max', 0),
+                    ('ev', at, 70, 0xD200, 81, 'max', 0),
                     notecount(at, at + 12, 96, 4)])
        for c, m, at in (('xl-piaa0h', XL3, 38.0), ('piaa0h-800', [], 32.6))},
+    # two parts at once (the R56-R58 review's gap): timer 4 dead from power-on
+    # (the dead test calls POKEY bad, START at 20 s goes on) and A1 (the
+    # PIA's RS0) at 0 from 30 s: the summary names both in the tree's order
+    # and counts both (FAILURES: 2), and its code is the first part's,
+    # POKEY's 6 long, not the PIA's 4 (T 35.21 s and 39.91 s, measured).
+    # A cover: 1c88b5d's build named both already
+    **{f'ho-t4pia{t}': ('diag-cart-8mbit.car',
+                        m + ['--pokeyt4dead', '--piaa1', '0', '--piaaat', '30', '--con', 'START:20'],
+                        [(70, '!ALL PASSED'), (70, 'RAM PASSED  POKEY PIA BAD'),
+                         (70, 'FAILURES: 2'), ('ev', at, 70, 0xD01A, 0x34, 'min', 1),
+                         ('ev', at, at + 12, 0xD01A, 0xC8, 'max', 0),
+                         ('ev', at, at + 12, 0xD01A, 0xCC, 'max', 0),
+                         ('ev', at, 70, 0xD200, 81, 'max', 0), notecount(at, at + 12, 96, 6)])
+       for t, m, at in (('', [], 35.1), ('-xl', XL3, 39.8))},
     # ... and on to the final result (ruling R55: the suite's own result
     # holds the chip, CHIPBAD, BADMASK's entry 0, the RAM test's own, and
     # the final reads it): GTIA dead, a key at 20 s, the summary's fault
     # (T 35.2 s, 39.9 s), START at 38 s / 43 s goes on to test 1, which
-    # passes with its own pass tune (the charge, AUDF1 81, at 59.31 s /
-    # 65.11 s: test 1 passed); START at 62 s / 68 s, the menu; 8 at 65 s /
-    # 71 s, the results and the final code: the results page's line 0
-    # names the part (0 RAM, BANKS      GTIA BAD), and the final is a
-    # fault (red at 65.22 s / 71.22 s, the doom 1.0 s on), never the
-    # charge; at the end CHIPBAD is GTIA's bit and TEST 8 (the final's).
-    # Measured on both machines. (546d886: ALL PASSED and the charge at
-    # the summary; the final not every test ran, yellow and the chirp:
-    # never red, line 0 PASS)
+    # passes with its own pass tune (the charge, AUDF1 81, at 59.55 s /
+    # 65.35 s since the chips' bank joined test 1's count: test 1 passed);
+    # START at 62 s / 68 s, the menu, whose line 0 says FAIL, never PASS
+    # (ruling R57; 1c88b5d said PASS there); 8 at 65 s / 71 s, the results
+    # and the final code: the results page's line 0 names the part
+    # (0 RAM, BANKS      GTIA BAD), and the final is a fault (red at 65.22 s
+    # / 71.22 s, the doom 1.0 s on), never the charge or green; at the end
+    # CHIPBAD is GTIA's bit and TEST 8 (the final's). Measured on both
+    # machines. (546d886: ALL PASSED and the charge at the summary; the
+    # final not every test ran, yellow and the chirp: never red, line 0
+    # PASS)
     **{f'ho-gtiadead-final{t}': ('diag-cart-8mbit.car',
                                  m + ['--gtiadead', '--kb', f'3F:20:0.2,35:{k8}:0.2',
                                       '--con', f'START:{s1},START:{s2}',
@@ -1250,22 +1300,80 @@ CHECKS = {
                                  [handed(20, 20.5), (s1, 'RAM PASSED  GTIA BAD'),
                                   ('ev', at, t1p - 1, 0xD200, 81, 'max', 0),
                                   (s2, 'TEST 1 PASS'), ('ev', t1p - 1, s2, 0xD200, 81, 'min', 1),
+                                  (s2 + 0.5, k8, ' 0 RAM              fail'),
                                   (k8, k8 + 5, '0 RAM, BANKS      GTIA BAD'),
                                   ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1),
+                                  ('ev', k8, k8 + 7, 0xD01A, 0xC8, 'max', 0),
+                                  ('ev', k8, k8 + 7, 0xD01A, 0xCC, 'max', 0),
                                   ('ev', k8, k8 + 7, 0xD200, 121, 'min', 1),
                                   ('ev', k8, k8 + 7, 0xD200, 81, 'max', 0),
                                   suitebss(k8 + 7, {'CHIPBAD': 4, 'TEST': 8})])
        for t, m, at, s1, t1p, s2, k8 in (('', [], 35.1, 38, 59.3, 62, 65),
                                          ('-xl', XL3, 39.8, 43, 65.1, 68, 71))},
+    # the RAM bad and a chip bad at once (ruling R57): bank 2's D4 stuck at
+    # 0 from 19 s (after the dead test's RAM test; GTIA dead, a key at 20 s
+    # hands over), so the suite's RAM test fails bank 2 and chipchk finds
+    # GTIA. The summary names both, RAM FAILED  GTIA BAD on a row of its own
+    # (15, over the RAM's detail), and counts both (FAILURES: 2); its code
+    # plays the RAM's first (the doom, bank 2's two longs, D4's five shorts,
+    # the closer: no note at 96, T to T + 9.3 s), then the chip's (GTIA's
+    # 7 long at 96, T + 9.3 s to T + 18 s). START at 58 s / 63 s, after
+    # that round, goes on to test 1 (NOT JUDGED: RAM FAULT), START at 65 s
+    # / 70 s the menu (line 0: FAIL 2), 8 at 68 s / 73 s the results page:
+    # line 0 0 RAM, BANKS      FAIL 2 GTIA BAD (the parts after the RAM's
+    # items: the line has room), and the final a fault: red, never the
+    # charge or green. T, the summary's red, 39.94 s / 44.63 s (measured:
+    # the bad bank's errors slow the march). (1c88b5d: FAILURES: 2 but no
+    # part named on the summary or the results page)
+    **{f'ho-ramgtia{t}': ('diag-cart-8mbit.car',
+                          m + ['--gtiadead', '--stuck', '4000-8000:5:0', '--stuckat', '19',
+                               '--kb', f'3F:20:0.2,35:{k8}:0.2', '--con', f'START:{s1},START:{s2}'],
+                          [handed(20, 20.5), (s1, 'FAILURES: 2'), (s1, 'RAM FAILED  GTIA BAD'),
+                           (s1, 'DETAIL: BANK 2'), ('ev', at, s1, 0xD01A, 0x34, 'min', 1),
+                           notecount(at, at + 9.3, 96, 0), notecount(at + 9.3, at + 18, 96, 7),
+                           (s2 - 1, s2, 'TEST 1 NOT JUDGED: RAM FAULT'),
+                           (s2 + 0.5, k8, ' 0 RAM              fail 2'),
+                           (k8, k8 + 5, '0 RAM, BANKS      fail 2 GTIA BAD'),
+                           ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1),
+                           ('ev', at, k8 + 7, 0xD01A, 0xC8, 'max', 0),
+                           ('ev', at, k8 + 7, 0xD01A, 0xCC, 'max', 0),
+                           ('ev', at, k8 + 7, 0xD200, 81, 'max', 0)])
+       for t, m, at, s1, s2, k8 in (('', [], 39.9, 58, 65, 68), ('-xl', XL3, 44.6, 63, 70, 73))},
+    # ... and when the parts don't fit after the RAM's items (ruling R57's
+    # row of their own): banks 2 and 3's D4 stuck at 0 from 19 s, GTIA
+    # dead and timer 4 dead (the dead test calls both bad; START at 20 s
+    # goes on). The results page's line 0 is 0 RAM, BANKS      FAIL 2 3,
+    # where " GTIA POKEY BAD" would end at column 41, so the parts go on
+    # row 12, under test 7's: 0 OTHER CHIPS     GTIA POKEY BAD. The summary
+    # says RAM FAILED  GTIA POKEY BAD and FAILURES: 4, and its code is
+    # GTIA's (the first in the tree's order: 7 at 96), after the RAM's.
+    # T 42.07 s / 46.76 s (measured); START at 68 s / 73 s, after the
+    # summary's first round, goes on to test 1 (NOT JUDGED), START at 75 s
+    # / 80 s the menu (fail 2 3), 8 at 78 s / 83 s the results page.
+    # (1c88b5d: no part named on the summary or the results page)
+    **{f'ho-ramchips-row12{t}': ('diag-cart-8mbit.car',
+                                 m + ['--gtiadead', '--pokeyt4dead', '--stuck', '4000-C000:5:0',
+                                      '--stuckat', '19', '--kb', f'35:{k8}:0.2',
+                                      '--con', f'START:20,START:{s1},START:{s2}'],
+                                 [handed(20, 20.5), (s1, 'FAILURES: 4'),
+                                  (s1, 'RAM FAILED  GTIA POKEY BAD'), notecount(at, s1, 96, 7),
+                                  (s2 + 0.5, k8, ' 0 RAM              fail 2 3'),
+                                  (k8, k8 + 5, '0 OTHER CHIPS     GTIA POKEY BAD'),
+                                  (k8, k8 + 5, '0 RAM, BANKS      fail 2 3'),
+                                  (k8, k8 + 5, '!fail 2 3 GTIA'),
+                                  ('ev', at, k8 + 5, 0xD01A, 0xC8, 'max', 0),
+                                  ('ev', at, k8 + 5, 0xD01A, 0xCC, 'max', 0),
+                                  ('ev', at, k8 + 5, 0xD200, 81, 'max', 0)])
+       for t, m, at, s1, s2, k8 in (('', [], 42.0, 68, 75, 78), ('-xl', XL3, 46.7, 73, 80, 83))},
     # no fault: the pass hands over by itself, the chips answer, and the
-    # summary says ALL PASSED with the charge (at 32.68 s, 38.14 s; 546d886's
-    # 0.15 s sooner, with no probes), as before FX5. The charge looked for
-    # from 20 s, after the hand-over (the suite's start-up chirp's AUDF1
-    # runs 80 down to 21: never 81). Covers
+    # summary says ALL PASSED with its own charge (AUDF1 81 at 32.69 s and
+    # 38.14 s, measured with the chips' bank; 546d886's 0.15 s sooner, with
+    # no probes), as before FX5: looked for in T to T + 1.5 s, so test 1's
+    # own tune (from about 59 s) can't stand in for it. Covers
     **{f'ho-none{t}': ('diag-cart-8mbit.car', m,
                        [(70, 'ALL PASSED'), (70, '!RAM PASSED  '),
-                        ('ev', 20, 70, 0xD200, 81, 'min', 1)])
-       for t, m in (('', []), ('-xl', XL3))},
+                        ('ev', at, at + 1.5, 0xD200, 81, 'min', 1)])
+       for t, m, at in (('', [], 32.5), ('-xl', XL3, 37.9))},
     # a random bus never passes a suite probe (Review Focus 1): POKEY out
     # on the 400/800's random bus (BUS800) and on the 130XE setting's (XE3,
     # P15), six seeds each. Out from just before chipchk (sim.py's
@@ -1273,17 +1381,44 @@ CHECKS = {
     # read as S within a second of the suite's RAM test, which then skips
     # it and its summary (that flow is the roadmap's gap row, D4 with fs
     # 6g). The pass hands over by itself (17.45 s, 18.20 s); chipchk at
-    # 32.63 s on the 400/800 (48K) and 63.28 s on the 130XE (128K): POKEY
+    # 32.54 s on the 400/800 (48K) and 63.2 s on the 130XE (128K): POKEY
     # out at 32.5 s and 63.1 s, after the RAM test's last look for S (stage
     # 1's march: on the 130XE stage 2's skip2 before xebanks), and its
     # result read from the suite's BSS (CHIPBAD: POKEY's bit, 8, alone),
-    # not the screen, and the border red. (546d886: no CHIPBAD, and green)
+    # not the screen, and the border red, never green. (546d886: no
+    # CHIPBAD, and green)
     **{f'ho-nopokey-{b}-s{n}': ('diag-cart-8mbit.car',
                                 m + ['--nopokeyat', str(at), '--seed', str(n),
                                      '--bss', '0x0800', '--peek', '40-40'],
                                 [('ev', at, at + 3, 0xD01A, 0x34, 'min', 1),
+                                 ('ev', at, at + 3, 0xD01A, 0xC8, 'max', 0),
+                                 ('ev', at, at + 3, 0xD01A, 0xCC, 'max', 0),
                                  suitebss(at + 3, {'CHIPBAD': 8})])
        for b, m, at in (('noise', BUS800, 32.5), ('xe', XE3, 63.1)) for n in range(1, 7)},
+    # ... and GTIA out never passes the suite's GTIA probe (ruling R56): out
+    # from just before chipchk (sim.py's --nogtiaat, as R53's --nopokeyat:
+    # from power-on a random CONSOL presses START at once and the dead test
+    # hands over at about 1.85 s, a-nogtia-*), at 32.5 s on BUS800 and 63.1
+    # s on XE3, six seeds each, its result read from the suite's BSS
+    # (CHIPBAD: GTIA's bit, 4, alone: GTIA's writes are lost, so there is no
+    # border to look at). 1c88b5d's probe (one P0PF read each way: nonzero,
+    # then 0 after HITCLR) passed such a bus about 1 time in 256: on seed
+    # 145 of either bus (the first of 13 in seeds 1-3000 by a scan of the
+    # simulator's draws, 145, 335, 475 and 521 each confirmed by a run on
+    # both: R56-R58's report), the -old checks, whose RED is that build;
+    # the rule now (the PAL flag, then 8 reads of PF2 alone, then 8 of
+    # none) about 1 time in 2^67. On 1c88b5d the sweeps' seeds 1-6 called
+    # GTIA bad too (its probe failed 255 such runs in 256): covers there
+    **{f'ho-nogtia-{b}-s{n}': ('diag-cart-8mbit.car',
+                               m + ['--nogtiaat', str(at), '--seed', str(n),
+                                    '--bss', '0x0800', '--peek', '40-40'],
+                               [suitebss(at + 3, {'CHIPBAD': 4})])
+       for b, m, at in (('noise', BUS800, 32.5), ('xe', XE3, 63.1)) for n in range(1, 7)},
+    **{f'ho-nogtia-{b}-old': ('diag-cart-8mbit.car',
+                              m + ['--nogtiaat', str(at), '--seed', '145',
+                                   '--bss', '0x0800', '--peek', '40-40'],
+                              [suitebss(at + 3, {'CHIPBAD': 4})])
+       for b, m, at in (('noise', BUS800, 32.5), ('xe', XE3, 63.1))},
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
@@ -1997,15 +2132,18 @@ CHECKS = {
                    [('ev', 2, 6, 0xD201, 0x18, 'min', 100), (40, FOUND48), quiet(1, 6)]),
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
-    # the dead test's program banks too, the ROM phase's included: 87 banks
-    # (0-2, 5-88: 86 and 5-87 before 0.16's console bank, the last of
-    # them). The cartridge takes the CRC32 from a table in low RAM
-    # (t_rom.asm's crctab): 0.23 s a bank, from about 58.4 s to about
-    # 78.6 s (measured with looks 0.05 s apart: BANK 1 OF 87 first at
-    # 58.4 s, the result's line first at 78.6 s; the dead test's pass holds
+    # the dead test's program banks too, the ROM phase's included, and the
+    # chips' bank (D3's FX5, ruling R58: the last one checked): 88 banks
+    # (0-2, 5-88 and 115; 87 before the chips' bank, 86 and 5-87 before
+    # 0.16's console bank; the count read from the build, skbanks()). The
+    # cartridge takes the CRC32 from a table in low RAM (t_rom.asm's
+    # crctab): 0.23 s a bank, from about 58.4 s to about 78.6 s (measured
+    # with looks 0.05 s apart before the chips' bank: BANK 1 OF 87 first at
+    # 58.4 s, the result's line first at 78.6 s; the chips' bank adds its
+    # 0.23 s at the end; the dead test's pass holds
     # 15 s, show.asm's spdone, and with 0.16's console the suite is reached
     # at 17.20 s, 16.87 s before it; 0.16's Task 5 reads the OS twice
-    # first, 0.3 s). The two looks stand 1.5 s to each side of that, so a
+    # first, 0.3 s). The two looks stand 1.2-1.5 s to each side of that, so a
     # frame's change can't pass or fail the check by luck: the line is
     # there by the 80.0 s look and not yet at 77.0 s (six banks from the
     # end: the check still takes its 20 s, a bank's time each)
@@ -2014,16 +2152,24 @@ CHECKS = {
     'self-ok': ('diag-cart-8mbit.car', [], [(80.0, 'DIAG CART  SELF-CHECK OK'),
                                             (77.0, '!DIAG CART  SELF-CHECK OK')]),
     # a byte changed in bank 9 (stage A), and in bank 88 (the console
-    # bank, the last of the dead test's banks: the last one checked)
+    # bank, the last of the dead test's banks)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
                   [(80.0, 'DIAG CART  self-check#failed'),
                    (77.0, '!DIAG CART  self-check#failed')]),
     'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '88:A000=00'],
                       [(80.0, 'DIAG CART  self-check#failed'),
                        (77.0, '!DIAG CART  self-check#failed')]),
+    # ... and in the chips' bank (the last one checked; its number from the
+    # build, chipbank()): a byte of its font copy, $BC08 (character 1's top
+    # row: not on the title bar under the GTIA probe's player 0, columns
+    # 13-14, and no code), so only test 1's count can see it (1c88b5d had
+    # no chips' bank: its bank 115 was empty and not checked)
+    'self-poke-chip': ('diag-cart-8mbit.car', ['--carpoke', f'{chipbank()}:BC08=00'],
+                       [(80.0, 'DIAG CART  self-check#failed'),
+                        (77.0, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
-    'self-count': ('diag-cart-8mbit.car', [], [counter(87, 81)]),
+    'self-count': ('diag-cart-8mbit.car', [], [counter(None, 81)]),
     # the cartridge's test 1 on an XL/XE with its BASIC, read with the
     # cartridge off: the same names and CRC32s as from a tape (rom-builtin),
     # the lines at the SELFXL s look; and the stack while the readers are in
@@ -2401,10 +2547,16 @@ HEAD_DEAD = bytes.fromhex('E0BF000406A0')        # dead banks: ordinary, init $A
 def layout(raw, name):
     """Every bank's tail as the plan's table says; the dead banks (from bank
     5: jmp at $A000 and $A003, rts at $A006) carry the ordinary header and a
-    right CRC32, every other bank the diag header; every sum right."""
+    right CRC32, every other bank the diag header; every sum right; the code
+    banks (0-2) and the chips' bank (chipbank(), D3's FX5: its $A000 and
+    $A003 a JMP $BFE0, its $A006 a JMP) a right CRC32 too."""
     import zlib
     bad = []
     banks = [raw[i:i + 0x2000] for i in range(0, len(raw), 0x2000)]
+    chip = chipbank()
+    if chip is None or banks[chip][:7] != bytes.fromhex('4CE0BF4CE0BF4C'):
+        bad.append(f"the chips' bank {chip}: not chipbank.asm's entries (JMP $BFE0 twice, "
+                   f'then a JMP)')
     dead = [i for i, b in enumerate(banks)
             if i >= 5 and b[0] == 0x4C and b[3] == 0x4C and b[6] == 0x60]
     if not dead or dead != list(range(5, 5 + len(dead))):
@@ -2417,27 +2569,32 @@ def layout(raw, name):
                 bad.append(f'bank {i} ${0xA000 + at:04X}: {b[at:at + len(exp)].hex()} != {exp.hex()}')
         if (sum(b) - b[0x1FEE] - b[0x1FEF]) & 0xFFFF != b[0x1FEE] | b[0x1FEF] << 8:
             bad.append(f'bank {i}: sum wrong')
-        if (i < 3 or i in dead) and struct.unpack('<I', b[0x1FF6:0x1FFA])[0] != zlib.crc32(b[:0x1F00]):
+        if ((i < 3 or i in dead or i == chip)
+                and struct.unpack('<I', b[0x1FF6:0x1FFA])[0] != zlib.crc32(b[:0x1F00])):
             bad.append(f'bank {i}: CRC32 wrong')
     print(f'{name}: {len(banks)} banks, dead banks {dead[0] if dead else "-"}-'
-          f'{dead[-1] if dead else "-"}: {"PASS" if not bad else "FAIL"}')
+          f"{dead[-1] if dead else '-'}, the chips' bank {chip}: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
-    return len(bad) + font_layout(banks, dead)
+    return len(bad) + font_layout(banks, dead, chip)
 
 
-def font_layout(banks, dead):
+def font_layout(banks, dead, chip):
     """The suite's own font where its screens take it from (build.py's
     fonts(), build/sfont.bin): bank 0's at $BC00 (characters 0-63), and
     after it at $BE00 the keyboard test's arrows ($5C-$5F) and bar ($7C) for
-    the system banks' copy in RAM; every dead program bank's at $BC00."""
+    the system banks' copy in RAM; the chips' bank's at $BC00 (characters
+    0-63: the RAM test's screen while that bank is in, whose title bar
+    GTIA's collision probe needs lit; chipbank.asm); every dead program
+    bank's at $BC00."""
     sfont = (BUILD / 'sfont.bin').read_bytes()
     want = [(0, 0x1C00, sfont[:0x200], 'characters 0-63'),
             (0, 0x1E00, sfont[0x2E0:0x300] + sfont[0x3E0:0x3E8], 'the arrows and the bar')]
+    want += [(chip, 0x1C00, sfont[:0x200], 'characters 0-63')] if chip is not None else []
     want += [(b, 0x1C00, sfont[:0x200], 'characters 0-63') for b in dead[:5]]
     bad = [f'bank {b} ${0xA000 + at:04X}: not the font ({what})'
            for b, at, data, what in want if banks[b][at:at + len(data)] != data]
-    print(f"the suite's font in bank 0 and the dead test's program banks: "
+    print(f"the suite's font in bank 0, the chips' bank and the dead test's program banks: "
           f"{'PASS' if not bad else 'FAIL'}")
     for m in bad:
         print(' ', m)
@@ -3212,7 +3369,12 @@ def static_bus():
     one value on a 130XE (the core's random empty read there); --nopokey's
     $D20A the same on an XL/XE and a 130XE. --nogtia: CONSOL ($D01F) reads
     $D0 on a 400/800 and $FF on an XL/XE, and a write to COLBK ($D01A)
-    leaves GTIA's register as it was, logged nowhere. Port B on an XL/XE:
+    leaves GTIA's register as it was, logged nowhere. --nogtiaat (D3's FX5,
+    ruling R56): GTIA answers until its line (CONSOL $0F, a COLBK write kept
+    and logged), and from it on reads $D0 and keeps and logs nothing, as
+    --nogtia. GTIA's collisions: with ANTIC's DMA on, GRAFP0 nonzero gives
+    P0PF $04 (PF2: a hi-res text screen's lit pixels), HITCLR then 0, and
+    --gtiadead 0 either way. Port B on an XL/XE:
     each pin the latch's bit where DDRB's is 1, else 1: DDRB $00 and the
     latch $FE, the OS in; DDRB $FF, the latch $FE, out; DDRB $55, the
     latch $FF, in; DDRB $0F, the latch $00, PORTB reads $F0; a 130XE's
@@ -3257,6 +3419,30 @@ def static_bus():
             bad.append(f'--nogtia on {name}: CONSOL ${hw[0xD01F]:02X}, not ${want:02X}')
         if hw.regs.get(0xD01A) != 0x12 or len(hw.events) != 1:
             bad.append(f'--nogtia on {name}: a write to COLBK kept or logged')
+    hw = atari()                                     # --nogtiaat: out from line 100
+    hw.nogtia, hw.nogtialine = True, 100
+    hw[0xD01A] = 0x12
+    early = (hw[0xD01F], hw.regs.get(0xD01A), len(hw.events))
+    hw.mpu.processorCycles = 100 * 114
+    hw[0xD01A] = 0x34
+    late = (hw[0xD01F], hw.regs.get(0xD01A), len(hw.events))
+    if early != (0x0F, 0x12, 1) or late != (0xD0, 0x12, 1):
+        bad.append(f'--nogtiaat (line 100): before it CONSOL $0F, COLBK kept and logged '
+                   f'{early}; from it $D0, nothing kept or logged {late}')
+    got = []                                         # the collisions: PF2, HITCLR, --gtiadead
+    for dead in (False, True):
+        hw = atari()
+        hw.gtiadead = dead
+        hw[0xD400] = 0x22                            # (DMACTL: ANTIC's DMA on)
+        hw[0xD01E] = 0
+        hw[0xD00D] = 0xFF
+        got.append(hw[0xD004])
+        hw[0xD00D] = 0
+        hw[0xD01E] = 0
+        got.append(hw[0xD004])
+    if got != [0x04, 0, 0, 0]:
+        bad.append(f'P0PF with GRAFP0 on, then off and HITCLR, then the same with --gtiadead: '
+                   f'{" ".join(f"${v:02X}" for v in got)}, not $04 $00 $00 $00')
     for xe, ddrb, latch, what in ((False, 0x00, 0xFE, 'in'), (False, 0xFF, 0xFE, 'out'),
                                   (False, 0x55, 0xFF, 'in'), (False, 0x0F, 0x00, 0xF0),
                                   (True, 0x00, 0xE3, 'main')):
@@ -3312,7 +3498,8 @@ def static_bus():
         if seq[opt, None] != old:
             bad.append(f'{opt} with no --seed: {fmt(seq[opt, None])}, not as before '
                        f'({fmt(old)})')
-    print(f'sim.py --nopia, --nopokey, --nogtia: each machine\'s empty bus; port B\'s pins by '
+    print(f'sim.py --nopia, --nopokey, --nogtia: each machine\'s empty bus, --nogtiaat from its '
+          f'time; GTIA\'s collisions PF2; port B\'s pins by '
           f'DDRB; --pokeyt4until; --seed reseeds --romflaky and --floatnoise: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:

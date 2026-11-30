@@ -137,31 +137,12 @@ ch_gk	lda #0
 ; review's finding, sim.py --nopokey --emptyread noise with the RAM good).
 ; A varying bus gives the probe's 8 x $FF about 1 time in 2^64. The probes
 ; keep nothing in POKEY and use A and X; their waits are counted (P_TIMER's
-; under 9 ms).
+; under 9 ms). The two older checks are probe.asm's P_POKEY1 (on to ch_pk
+; when both answer; RANDOM's first read in R_T), which the suite's chipchk
+; runs too.
 	P_POKEY0 ch_pb
 	P_TIMER ch_pb
-	lda RANDOM
-	sta R_T
-	ldx #16
-ch_r	lda RANDOM
-	cmp R_T
-	bne ch_t
-	dex
-	bne ch_r
-	jmp ch_pb
-ch_t	lda #0
-	sta AUDCTL
-	sta AUDC1
-	sta IRQEN
-	lda #10
-	sta AUDF1
-	lda #1
-	sta IRQEN
-	sta STIMER
-	FRAMES 2		; (a whole frame at least: FRAMES 1 begun as
-	lda IRQST		; VCOUNT turns 0 is over in a line or two)
-	and #1
-	beq ch_pk
+	P_POKEY1 ch_pk, R_T
 ch_pb	lda R_ROMBAD
 	ora #8
 	sta R_ROMBAD

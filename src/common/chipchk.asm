@@ -1,32 +1,45 @@
 ; chipchk: the dead test's quick chip probes again, in the cartridge's suite
 ; (D3's FX5; Mike's A 4: with a chip the dead test called bad a key still
 ; goes on to the suite, so the suite finds the chip again by running the
-; probes, never by a remembered flag). The cartridge's bank-0 RAM program
-; only (tape1/stage2.asm, ROM): after the RAM test's last bank, before its
-; summary. Stage A's checks (deadtest/chips.asm), with RAM and the stack:
+; probes, never by a remembered flag). In the chips' bank (cart/chipbank.asm,
+; ruling R58), which bank 0's stage 2 (tape1/stage2.asm) calls after the RAM
+; test's last bank, before its summary. Stage A's checks (deadtest/chips.asm),
+; with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155
 ;     (PAL) and goes back down; up to three tries (one glitch isn't a bad
 ;     chip).
-;   GTIA (4): player 0 (no P/M DMA: GRAFP0 written directly) across the
-;     screen's text sets its playfield collision, which HITCLR clears, each
-;     looked at two frames on. It needs the picture and ANTIC's frames:
-;     with DISPOK 0 or ANTIC bad it is skipped, not BAD (stage A skips it
-;     with ANTIC bad).
+;   GTIA (4): a rule a random bus can't meet (ruling R56: a chip that isn't
+;     there reads a varying byte on a real 800 and on the fault core's
+;     400/800 and 130XE settings). Its PAL flag agrees with ANTIC's frame
+;     (stage A's rule: PAL's bits 1-3 0 and VCOUNT's top 155, or 7 and 130);
+;     then player 0 (no P/M DMA: GRAFP0 written directly) across the screen's
+;     text sets its playfield collision: P0PF AND #$0F is PF2's bit alone, 4,
+;     on 8 reads running (ANTIC mode 2 is hi-res, whose lit pixels GTIA
+;     reports as PF2: Altirra's gtia.cpp, the fault core's gtia.vhdl); then,
+;     player 0 off, HITCLR clears it: 0 on 8 reads running. Each looked at
+;     two frames on. A random byte meets the PAL flag 1 time in 8 and each
+;     read 1 in 16: about 1 time in 2^67 in all (the one read each way it
+;     replaces, 1 in 256: R56). It needs the picture and ANTIC's frames: with
+;     DISPOK 0 or ANTIC bad it is skipped, not BAD (stage A skips it with
+;     ANTIC bad). The screen's font is this bank's own copy at the same
+;     address as bank 0's (chipbank.asm), so the title bar's lit pixels are
+;     there while this bank is in.
 ;   POKEY (8): the dead test's probes (deadtest/probe.asm: P_POKEY0, then
-;     P_TIMER), then RANDOM gives more than one value in 16 reads, then
-;     timer 1 runs out (IRQST bit 0, polled: interrupts stay off) across
+;     P_TIMER), then P_POKEY1: RANDOM gives more than one value in 16 reads,
+;     then timer 1 runs out (IRQST bit 0, polled: interrupts stay off) across
 ;     two frames.
 ;   the PIA (16): piachk (piachk.asm: its reads first, then P_PIAX).
-; Every probe and every wait is counted: the frames by ck_frames (bank 0
-; has no vsync: as stage A's FRAMES), P_TIMER's under 9 ms. A = the parts
-; found bad, R_ROMBAD's bits (0: all four answer). IRQEN and AUDCTL go back
-; as the suite has them ($40, the keyboard latch for S, boot.asm; 0, the
-; tones' 64 kHz clock): P_TIMER leaves IRQEN 0, timer 1's check 1. Uses A,
-; X, Y and CK*: zero page the suite's library leaves alone (undercart.asm,
-; before the RAM test, uses $8A-$8B too).
+; Every probe and every wait is counted: the frames by ck_frames (probe.asm's
+; FRAMESX, stage A's own wait), P_TIMER's under 9 ms, each read loop by X. A
+; = the parts found bad, R_ROMBAD's bits (0: all four answer). IRQEN and
+; AUDCTL go back as the suite has them ($40, the keyboard latch for S,
+; boot.asm; 0, the tones' 64 kHz clock): P_TIMER leaves IRQEN 0, P_POKEY1 1.
+; Uses A, X, Y and CK*: zero page the suite's library leaves alone
+; (undercart.asm, before the RAM test, uses $8A-$8B too).
 GRAFP0	= $D00D			; player 0, written directly (no P/M DMA)
 HITCLR	= $D01E			; clears the collision registers
 P0PF	= $D004			; player 0's playfield collisions
+PF2BIT	= 4			; P0PF's bit for playfield 2 (hi-res text's pixels)
 CKBAD	= $86			; the parts found bad so far
 CKTOP	= $87			; VCOUNT's highest
 CKPREV	= $88			; VCOUNT the read before
@@ -34,7 +47,8 @@ CKWRAP	= $89			; times VCOUNT went back down (frames)
 CKTRY	= $8A			; ANTIC's tries
 CKRND	= $8B			; RANDOM's first read
 
-	icl '../deadtest/probe.asm'	; (macros: P_POKEY0, P_TIMER, P_PIAX)
+	icl '../deadtest/probe.asm'	; (macros: P_POKEY0, P_TIMER, P_POKEY1,
+					; FRAMESX, P_PIAX)
 
 chipchk	lda #0
 	sta CKBAD
@@ -76,7 +90,20 @@ ck_g	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
 	beq ck_p		; stage 2's scr_on: its text under player 0)
 	lda CKBAD		; and ANTIC good (its only bit so far)
 	bne ck_p
-	sta GRACTL		; (A 0)
+	lda PAL			; its PAL flag agrees with ANTIC's frame
+	and #$0E		; (CKTOP: the try that passed)
+	beq ck_gp		; (0: PAL)
+	cmp #$0E		; (7: NTSC; any other: neither)
+	bne ck_gb
+	lda CKTOP
+	cmp #130
+	beq ck_gc
+	bne ck_gb
+ck_gp	lda CKTOP
+	cmp #155
+	bne ck_gb
+ck_gc	lda #0
+	sta GRACTL
 	sta SIZEP0
 	lda #100		; columns 13-14 (the title bar, row 0, inverse:
 	sta HPOSP0		; lit there on every screen)
@@ -85,14 +112,23 @@ ck_g	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
 	sta GRAFP0
 	ldx #2
 	jsr ck_frames
-	lda P0PF
-	beq ck_gb
-	lda #0
-	sta GRAFP0
-	sta HITCLR
+	ldx #8			; PF2 alone, 8 reads running
+ck_g1	lda P0PF
+	and #$0F
+	cmp #PF2BIT
+	bne ck_gb
+	dex
+	bne ck_g1
+	stx GRAFP0		; (X 0) player 0 off, the collisions cleared
+	stx HITCLR
 	ldx #2
 	jsr ck_frames
-	lda P0PF
+	ldx #8			; none, 8 reads running
+ck_g2	lda P0PF
+	and #$0F
+	bne ck_gb
+	dex
+	bne ck_g2
 	beq ck_gk
 ck_gb	lda #4
 	sta CKBAD
@@ -101,29 +137,7 @@ ck_gk	lda #0
 
 ck_p	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
 	P_TIMER ck_pb
-	lda RANDOM
-	sta CKRND
-	ldx #16
-ck_r	lda RANDOM
-	cmp CKRND
-	bne ck_t
-	dex
-	bne ck_r
-	beq ck_pb
-ck_t	lda #0
-	sta AUDCTL
-	sta AUDC1
-	sta IRQEN
-	lda #10
-	sta AUDF1
-	lda #1
-	sta IRQEN
-	sta STIMER
-	ldx #2			; (a whole frame at least, as stage A)
-	jsr ck_frames
-	lda IRQST
-	and #1
-	beq ck_pk
+	P_POKEY1 ck_pk, CKRND
 ck_pb	lda CKBAD
 	ora #8
 	sta CKBAD
@@ -144,28 +158,10 @@ ck_pk	lda #$40		; IRQEN and AUDCTL as the suite has them
 ck_x	lda CKBAD
 	rts
 
-; ck_frames: X frames (VCOUNT back to 0 X times), each wait counted as stage
-; A's FRAMES (stagea.asm): VCOUNT read at once, then every second line
-; (each value once), at most 256 tries of two line syncs a side (512 lines:
-; a PAL frame is 312), then on. Uses A, X and Y.
+; ck_frames: X frames, each wait counted (probe.asm's FRAMESX: stage A's
+; FRAMES' own). Uses A, X and Y.
 ck_frames
-ck_f	ldy #0			; (Z set: the first read at once)
-	beq ck_f0
-ck_f1	sta WSYNC		; to VCOUNT 0
-	sta WSYNC
-ck_f0	lda VCOUNT
-	beq ck_f2
-	dey
-	bne ck_f1
-	beq ck_fe		; (the frame's tries over)
-ck_f2	sta WSYNC		; on past 0
-	sta WSYNC
-	lda VCOUNT
-	bne ck_fe
-	dey
-	bne ck_f2
-ck_fe	dex
-	bne ck_f
+	FRAMESX
 	rts
 
 	icl '../common/piachk.asm'

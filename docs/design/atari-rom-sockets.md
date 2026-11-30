@@ -220,6 +220,17 @@ Mike's own measurement is a source too: the first 0.16 build read RANDOM
 6 cycles after SKCTL 0 and took the speaker on his real 800 and 800XL,
 both with good POKEYs (2026-11-27).
 
+### The cartridge suite's GTIA probe (D3's FX5, ruling R56; added 2026-11-30)
+
+Which collision bit player 0 sets over a text screen: the suite's
+`chipchk` (`src/common/chipchk.asm`) wants P0PF `AND #$0F` to be PF2's
+bit alone, and `tools/sim.py` reads it so.
+
+| Document | Where in it | URL |
+|---|---|---|
+| Altirra 4.40's source, `gtia.cpp` (the copy in `.superpowers/refs/altirra/`) | `ATGTIAEmulator::SpriteState::Detect` with its `hires` argument: in a hi-res line a lit pixel under a player sets `PF2` (`if (*hires) detect |= PF2`); `UpdatePlayfield320`: the hi-res line's playfield is PF2 | https://www.virtualdub.org/altirra.html |
+| The MiSTer Atari800 core, `rtl/common/a8core/gtia.vhdl` (the fault core's copy, `C:/Users/you/mister-atari800-faults`) | Lines 974-984: in high-res mode `active_pf2_collision_live <= an(2) and (an(1) or an(0))`, PF0, PF1 and PF3 0; lines 1583-1586: P0PF's bits 3-0 are PF3, PF2, PF1, PF0 | https://github.com/MiSTer-devel/Atari800_MiSTer |
+
 ### The XEGS's 32K chip (added 2026-11-27)
 
 | Document | Where in it | URL |

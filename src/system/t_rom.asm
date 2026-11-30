@@ -687,7 +687,9 @@ xg_end
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
-; meanwhile (sk_show): the 8 Mbit has 87, about 20 s of them. Row 6 says
+; meanwhile (sk_show): the 8 Mbit has 88 (the code banks, the dead test's
+; program banks and, last, the chips' bank: CHIPBK, D3's FX5), about 20 s
+; of them. Row 6 says
 ; START SKIPS THIS CHECK: START or fire (either stick) between two banks
 ; ends it there (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy
@@ -714,7 +716,16 @@ sk_db	stx MTMP		; banks are data, as the hello's bank)
 	dex
 	cpx #DEADBK-1
 	bne sk_db
+	.ifdef CHIPBK		; and the chips' bank (cart/chipbank.asm: the
+	ldx #CHIPBK		; suite's chip probes after its RAM test)
+	stx MTMP
+	jsr sk_show
+	ldx MTMP
+	jsr BWAT+bk_src-bw_src
+SKBANKS	= CODEBK+DEADCODE+1
+	.else
 SKBANKS	= CODEBK+DEADCODE
+	.endif
 	.else
 SKBANKS	= CODEBK
 	.endif
