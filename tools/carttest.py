@@ -64,10 +64,12 @@ T1U8 = 10                       # s: rom-8k-unstable's and rom-8k-settle's
 T1U32 = 40                      # s: rom-32k-unstable's
 T1U16 = 38                      # s: rom-16k-unstable's
 T1SK = 47                       # s: t1-skip's press, inside the count (40.8 s to 60.8 s)
-T1SKH = 90                      # s: t1-skip-held's look
+T1SKH = 85                      # s: t1-skip-held's look (90 before the signals' Task 13: the
+                                # RAM summary's short pass beeps start test 1 4.9 s sooner)
 T1SKF = 68                      # s: t1-skip-fire's
 T1SKS = 51                      # s: t1-skip-firestuck's START (its count about 43.6-63.6 s)
-T1SKT = 75                      # s: t1-skip-startstuck's fire (its count about 66.9-86.9 s)
+T1SKT = 70                      # s: t1-skip-startstuck's fire (its count about 62.0-82.0 s;
+                                # 66.9-86.9 s and 75 s before the signals' Task 13)
 T1Q8 = 10                       # s: rom-8k-xl-quick's look (its result from 16.1 s before
                                 # 0.16's Task 5b, 12.7 s with the $E000 half only when
                                 # shown)
@@ -138,6 +140,85 @@ def writes(t0, t1, n):
 def _writes(t0, t1, n, screens, events, out):
     c = sum(1 for ln, r, v in events if t0 * LINES_PER_S <= ln < t1 * LINES_PER_S)
     return [] if c >= n else [f'{t0}-{t1} s: {c} register writes logged, not {n} or more']
+
+
+CLOCKS = (63921, 15700)         # Hz: POKEY's 64 kHz clock, and its 15 kHz one (AUDCTL bit 0)
+FRAME_S = 262 / LINES_PER_S     # s: a frame (NTSC's 262 lines)
+NOTE_RUN = 1.5                  # s: notes() runs on past its window, so a note that starts
+                                # in it (the closer: 1.2 s) ends inside the run
+# Notes as notes() wants them, (Hz, s), from the tone tables (report.asm's
+# tt_*, show.asm's sk_*; their unit U, 256 scan lines): the doom, the
+# charge, the notice ("not complete": the signals' Task 13)
+U = 256 / LINES_PER_S
+DOOM = [(262, 15 * U), (262, 15 * U), (185, 55 * U)]
+CHARGE = [(390, 7 * U), (524, 7 * U), (666, 7 * U), (780, 20 * U)]
+NOTICE = [(523, 37 * U), (523, 12 * U), (523, 37 * U)]
+
+
+def voice1_notes(events):
+    """POKEY voice 1's notes in the simulator's --events log: [(start s,
+    Hz, length s)]. A note goes on with a write of AUDC1 that gives voice
+    1 a volume (bits 0-3) as a tone (bit 4, volume only, clear: not the
+    words' samples) while it was off, and goes off with the next write of
+    AUDC1 that doesn't. Its pitch is AUDF1's at AUDCTL bit 0's clock (64
+    kHz, or 15 kHz), f = clock / 2(AUDF1 + 1), both as they are when it
+    goes on (sim.py logs a register write only when it changes the
+    register: each is its last logged value). A note still on at the
+    log's end has the length None. (deadtest.py's voice1, ruling R54's
+    count, is its first form.)"""
+    f, ctl, on, out = 0, 0, None, []
+    for ln, r, v in events:
+        if r == 0xD200:
+            f = v
+        elif r == 0xD208:
+            ctl = v
+        elif r == 0xD201:
+            tone = v & 0x0F and not v & 0x10
+            if tone and on is None:
+                on = (ln, CLOCKS[ctl & 1] / (2 * (f + 1)))
+            elif not tone and on is not None:
+                out.append((on[0] / LINES_PER_S, on[1], (ln - on[0]) / LINES_PER_S))
+                on = None
+    if on is not None:
+        out.append((on[0] / LINES_PER_S, on[1], None))
+    return out
+
+
+def notes(t0, t1, want):
+    """('fn', ...): voice 1's notes (voice1_notes) that start from t0 to t1
+    s are want's, [(Hz, s)], in order: as many, each within 5% of its Hz
+    and 2 frames of its length (the run goes on NOTE_RUN s past t1, so the
+    last one ends in it). (Shared: deadtest.py's checks use it too.)"""
+    return ('fn', t1 + NOTE_RUN, functools.partial(_notes, t0, t1, tuple(want)))
+
+
+def _fmtnotes(ns):
+    return ', '.join(f'({hz:.0f}, {"held" if n is None else f"{n:.2f}"})' for hz, n in ns) or 'none'
+
+
+def _notes(t0, t1, want, screens, events, out):
+    got = [(hz, n) for t, hz, n in voice1_notes(events) if t0 <= t < t1]
+    if len(got) == len(want) and all(abs(hz / wh - 1) <= 0.05 and n is not None
+                                     and abs(n - wn) <= 2 * FRAME_S
+                                     for (hz, n), (wh, wn) in zip(got, want)):
+        return []
+    return [f'{t0}-{t1} s: the notes {_fmtnotes(got)}, not {_fmtnotes(want)}']
+
+
+def notegap(t0, t1, i, secs):
+    """('fn', ...): the quiet from the end of voice 1's note i (of the
+    notes that start from t0 to t1 s, voice1_notes, counted from 0) to the
+    start of the next is secs, within 2 frames."""
+    return ('fn', t1 + NOTE_RUN, functools.partial(_notegap, t0, t1, i, secs))
+
+
+def _notegap(t0, t1, i, secs, screens, events, out):
+    got = [(t, n) for t, hz, n in voice1_notes(events) if t0 <= t < t1]
+    if len(got) < i + 2 or got[i][1] is None:
+        return [f'{t0}-{t1} s: {len(got)} notes, not a note {i} that ends and one after it']
+    q = got[i + 1][0] - got[i][0] - got[i][1]
+    return [] if abs(q - secs) <= 2 * FRAME_S else [
+        f'{t0}-{t1} s: {q:.3f} s of quiet after note {i}, not {secs:.3f} s']
 
 
 def membss(xl):
@@ -317,17 +398,20 @@ CHECKS = {
     # finds (the coordinator's ruling R3): bank 4, the RAM under an XL/XE's
     # OS, which the dead test doesn't test (deadtest.py's go-xl-badram). Its
     # summary is up from 42 s; START at 44: test 1 reads no ROM (no
-    # cartridge count), every line NOT JUDGED, row 20 the dead test's line,
+    # cartridge count; its page from 46.3 s since the signals' Task 13,
+    # 45.3 s before: the press is taken after the doom's tones, whose
+    # quiet is 1.4 s now: the 48 s look, was 46), every line NOT JUDGED,
+    # row 20 the dead test's line,
     # the result line not a pass, yellow, never the charge; START at 48: the
     # menu, test 1 not run; 8 at 52: the results, the same lines, the RAM's
     # fault, red
     't1-ramfault': ('diag-cart-8mbit.car', ['--xl', '--stuck', '4:3:0',
                                             '--con', 'START:44,START:48', '--kb', '35:52:0.3'],
-                    [(46, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
-                     (46, 'DIAG CART  NOT JUDGED: RAM FAULT'),
-                     (46, 'BASIC      NOT JUDGED: RAM FAULT'),
-                     (46, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
-                     (46, 'TEST 1 NOT JUDGED: RAM FAULT'), (44, 48, 'COLBK $1C'),
+                    [(48, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
+                     (48, 'DIAG CART  NOT JUDGED: RAM FAULT'),
+                     (48, 'BASIC      NOT JUDGED: RAM FAULT'),
+                     (48, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
+                     (48, 'TEST 1 NOT JUDGED: RAM FAULT'), (44, 48, 'COLBK $1C'),
                      (43, 58, '!TEST 1 PASS'), (43, 58, '!CHECKING CARTRIDGE'),
                      (43, 58, '!COLBK $C8'), ('ev', 43, 58, 0xD200, 81, 'max', 0),
                      (48, 52, ' 1 ROMS             -'),
@@ -500,14 +584,19 @@ CHECKS = {
                       (T1SK + 11, T1SK + 15, '0 RAM, BANKS      PASS')]),
     # START held from before the count, or the joystick's fire: never a
     # skip; the count runs to its end, SELF-CHECK OK, a pass (green). An
-    # XL/XE with BASIC (a longer OS read: the count from about 66.9 s).
-    # START: test 1 starts by itself at 65.5 s (65.0 s before D3's FX7,
+    # XL/XE with BASIC (a longer OS read: the count from about 62.0 s;
+    # 66.9 s before the signals' Task 13).
+    # START: test 1 starts by itself at 60.6 s (65.5 s before the signals'
+    # Task 13, whose pass beeps per bank are short: the RAM summary's three
+    # rounds on the XL/XE's four banks 4.9 s sooner; the count from 62.0 s,
+    # measured; 65.0 s before D3's FX7,
     # stage A's second reads: the hand-over 0.50 s later; the RAM summary's three
     # codes; START held at the summary would wait there for its release);
-    # START down from 65.9 s (65.4 s before FX7), in the OS's two reads, for 30 s. Fire: fire
+    # START down from 61.0 s (65.9 s before the signals' Task 13, 65.4 s
+    # before FX7), in the OS's two reads, for 30 s. Fire: fire
     # at the RAM summary (up from 38 s) goes on at once (a stick counts as
     # a new press) and stays down 40 s: the count from about 43.6 s
-    't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--con', 'START:65.9:30'],
+    't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--con', 'START:61.0:30'],
                      [(T1SKH, 'DIAG CART  SELF-CHECK OK'), (T1SKH, 'TEST 1 PASS'),
                       (T1SKH, T1SKH + 4, 'COLBK $C8'), (T1SKH + 4, '!SKIPPED AT BANK')]),
     't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40'],
@@ -539,7 +628,7 @@ CHECKS = {
     # is only for the key that skipped. t1-skip-firestuck: fire held from
     # the RAM summary (as t1-skip-fire), START at T1SKS in the count: the
     # skip, its line by T1SKS + 3 (with a wait for fire too it would be
-    # 4.2 s later in the simulator, which has no DMA), yellow. t1-skip-startstuck: START down from 65.9 s
+    # 4.2 s later in the simulator, which has no DMA), yellow. t1-skip-startstuck: START down from 61.0 s
     # (as t1-skip-held), fire at T1SKT. t1-skip-fire2: fire on stick 2
     # (TRIG1, sim.py's FIRE2) in a 400/800's count, as t1-skip's START
     't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
@@ -549,7 +638,7 @@ CHECKS = {
                            ('fn', T1SKS + 3, functools.partial(_skipat, T1SKS, T1SKS + 3)),
                            (T1SKS, T1SKS + 3, 'COLBK $1C'), (T1SKS, T1SKS + 5, '!COLBK $C8')]),
     't1-skip-startstuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
-                                                   '--con', 'START:65.9:30', '--joy', f'FIRE:{T1SKT}'],
+                                                   '--con', 'START:61.0:30', '--joy', f'FIRE:{T1SKT}'],
                            [(T1SKT, T1SKT + 3, 'DIAG CART  SKIPPED AT BANK '),
                             (T1SKT, T1SKT + 3, 'TEST 1 SKIPPED'),
                             ('fn', T1SKT + 3, functools.partial(_skipat, T1SKT, T1SKT + 3)),
@@ -649,21 +738,22 @@ CHECKS = {
     # summary's bank 4 row says NOT CHECKED, never NOT FOUND, and its result
     # is "not complete" (NOT CHECKED is not BAD, fs rule T5): never ALL
     # PASSED, the notice RAM PASSED  BANK 4 NOT CHECKED (PIA) in its place
-    # (from 15.4 s), steady yellow and one chirp (stage2.asm's notdone: the
-    # border stays the RAM test's yellow, so no COLBK write is logged; the
-    # looks show it; the chirp's first step, AUDF1 80, at 15.41 s, measured:
-    # a silent hold fails it, and test 1's own chirp, at 34.39 s, is outside
-    # the window), never red, green or the charge (AUDF1 81) from then
-    # on; it goes on by itself after three rounds, and test 1 reads its OS
-    # lines NOT CHECKED (PIA) (yellow, no charge: by 36 s). 0ca65d3: ALL
-    # PASSED, green and the charge under the NOT CHECKED row
+    # (from 15.4 s), steady yellow and the notice (stage2.asm's notdone,
+    # defs.asm's NOTICE, the signals' Task 13: long, short, long at 523 Hz
+    # from 15.41 s, measured; the looks show the yellow; a silent hold fails
+    # it, and test 1's own notice, from 37.44 s, is outside the window;
+    # never the start-up chirp, whose sweep's AUDF1 79 no code has), never
+    # red, green or the charge (AUDF1 81) from then on; it goes on by
+    # itself after three rounds, and test 1 reads its OS lines NOT CHECKED
+    # (PIA) (yellow, no charge: by 40 s). 0ca65d3: ALL PASSED, green and the
+    # charge under the NOT CHECKED row; 72d0227: one chirp, not the notice
     't1-32k-xl-pia-a1h-8': ('diag-32k-xl-xe.cas', XL3 + ['--piaa1', '1', '--piaaat', '8'],
                             [(90, '7 BANK 4 $C000-$FFFF      NOT CHECKED'),
                              (90, '!7 BANK 4 $C000-$FFFF      NOT FOUND'),
                              (90, '!ALL PASSED'),
                              (90, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'),
                              (15, 30, 'COLBK $1C'),
-                             ('ev', 15, 30, 0xD200, 80, 'min', 1),
+                             notes(15, 30, NOTICE), ('ev', 15, 30, 0xD200, 79, 'max', 0),
                              (90, 'OS XL/XE   NOT CHECKED (PIA)'), (90, '!TEST 1 fail'),
                              ('ev', 12, 90, 0xD01A, 0x34, 'max', 0),
                              ('ev', 12, 90, 0xD01A, 0xC8, 'max', 0),
@@ -714,6 +804,39 @@ CHECKS = {
        for c, m in (('xl', XL3), ('800', []))},
     'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'FOUND: XL/XE')]),
     'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, 'FOUND: 400/800')]),
+
+    # the signals' Task 13 (the design's G6 and rows 4, 6 and 7), by voice
+    # 1's notes (notes(): each one's Hz from AUDF1 at AUDCTL bit 0's clock,
+    # its length from AUDC1 on to off). rep-passbeep: the per-bank pass beep
+    # is short and high, G5 (780 Hz, the charge's last note's pitch) for
+    # 0.2 s, one per bank tested, 2 s after the charge (and every 5 s): the
+    # 32K tape's RAM summary on a good 48K 400/800 (three banks, the charge
+    # from 15.40 s) and on XL3 (four, from 20.11 s), measured; never a long
+    # beep at 438 Hz (AUDF1 72) in the pass, the fault's "where" beep, which
+    # v0.16's pass beep was (0.6 s). rep-closer: the RAM code there (bank 3,
+    # D4: the 32K tape's RAM-fault checks keep to bank 3) ends with the
+    # closer at 1.2 s (220 Hz), and doom has 1.4 s of quiet after it: the
+    # doom from 21.13 s (25.84 s), the closer from 30.07 s (34.78 s), the
+    # second round's doom from 35.3 s (40.0 s), measured. v0.16: the closer
+    # 0.6 s, 0.41 s after doom. rep-notice: "not complete" plays the
+    # notice, long, short, long at one level pitch (C5, 523 Hz, the
+    # charge's second note's), never the start-up chirp (which says
+    # "alive"; its sweep's AUDF1 79 no code has): t1-skip's run, test 1's
+    # result SKIPPED (partial) from 47.26 s, measured. Its XL/XE twin is
+    # t1-32k-xl-pia-a1h-8 (XL3: stage 2's notdone, the same NOTICE). v0.16:
+    # one chirp
+    **{f'rep-passbeep{x}': ('diag-32k-xl-xe.cas', m,
+                            [notes(t, t + 5, CHARGE + [(780, 12 * U)] * n),
+                             ('ev', t, t + 15, 0xD200, 72, 'max', 0)])
+       for x, m, t, n in (('', [], 15, 3), ('-xl', XL3, 20, 4))},
+    **{f'rep-closer{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '3:5:0'],
+                          [notes(t, t + 10, DOOM + [(438, 37 * U)] * 3 + [(888, 12 * U)] * 5
+                                 + [(220, 74 * U)]),
+                           notegap(t, t + 10, 2, 86 * U)])
+       for x, m, t in (('', [], 21), ('-xl', XL3, 25.5))},
+    'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
+                                           '--kb', f'35:{T1SK + 11}:0.3'],
+                   [notes(T1SK, T1SK + 4, NOTICE), ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0)]),
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape
     # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
     # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at

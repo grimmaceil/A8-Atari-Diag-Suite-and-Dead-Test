@@ -105,7 +105,8 @@ the OS found; the long test and the "hello" need 16K).
 ### Colours
 - Green: alive, a pass. Bright green flash: a pass beep.
 - Yellow: testing (a hang shows which test it stopped in). Memory test:
-  an intermittent fault seen. At the end with the start-up chirp: nothing
+  an intermittent fault seen. At the end with the notice (long, short,
+  long at one pitch: the start-up chirp before 0.16's signals): nothing
   failed, but not every test ran (or a cartridge hid some RAM).
 - White: a cartridge in the way (with the typing sound below).
 - Orange: a stuck joystick at switch-on (with a "pew").
@@ -115,9 +116,11 @@ the OS found; the long test and the "hello" need 16K).
 
 ### Sounds and the beep code
 - **Pass:** the charge, G4 C5 E5 G5 (twice for the final pass); then, while
-  it waits without text, one long green flash per 16K bank (RAM) every
-  5 s.
-- **Fail:** "impending doom", C4 C4 F#3, then the code if it has one.
+  it waits without text, one short high beep (G5, 0.2 s) and green flash
+  per 16K bank (RAM) every 5 s (a long one at 440 Hz before 0.16's
+  signals).
+- **Fail:** "impending doom", C4 C4 F#3, 1.4 s of quiet, then the code
+  if it has one.
 - **A cartridge in the way** (it switches the 8K of RAM under it off, and
   nothing switches it back on): nine clicks of noise, unevenly spaced like
   typing, the border white on each; at the start of the RAM test, and with
@@ -126,7 +129,8 @@ the OS found; the long test and the "hello" need 16K).
 - **The code:** group A, long beeps (~600 ms): where (the RAM bank 1-4,
   the 130XE's banks 5-8, or the test); group B, short beeps (~200 ms):
   what (the data bit counted 1-8, D0 = 1, or the item); one B group per
-  bad bit, then a low end tone. At most 8 counts per group.
+  bad bit, then the closer, a low tone twice a long one's length (~1.2 s;
+  ~600 ms before 0.16's signals). At most 8 counts per group.
 - **Only the RAM and the ROMs have a code:** they are what a machine with
   no picture can still tell you about. The ROM test's tones are lower than
   the RAM's, so the two can be told apart by ear. The other tests show

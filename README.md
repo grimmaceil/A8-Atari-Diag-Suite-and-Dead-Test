@@ -20,7 +20,9 @@ and goes on by itself, so a machine left alone runs on to the ROM test.
 
 ## Ways to run it
 
-All of them show the same tests, screens, colours and beeps. **The
+All of them show the same tests, screens, colours and beeps (two
+small ones, with no room for some newer sounds, keep the older ones:
+see the guide's [beep code](docs/USER-GUIDE.md#the-beep-code)). **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an
 8 Mbit MaxFlash flash cartridge (Atarimax), which you

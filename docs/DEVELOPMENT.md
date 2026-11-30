@@ -521,9 +521,10 @@ which sim.py's `--floatnoise` stands in for: sim.py reads missing RAM as
 the address's
 high byte even with `--xl`), DDRA ends $F9: the round reaches the ROM
 phase, names the PIA once (`PIA        BAD: REGISTER SELECT`, "pia
-bad", from about 41 s on a 400/800 and 47 s on an XL/XE), and the next
-round stops at its first screen (its console bank at 46.94 s, 53.11
-s). Where it holds the last address byte (sim.py's default bus), DDRA
+bad", from about 43 s on a 400/800 and 49 s on an XL/XE; 41 s and 47
+s before the signals' Task 13's longer code), and the next round stops
+at its first screen (its console bank at 48.54 s, 54.71 s; 46.94 s and
+53.11 s before). Where it holds the last address byte (sim.py's default bus), DDRA
 ends $39 and the first round stops there (the console bank at 1.58 s,
 the show bank at 1.65 s, and no bank switch after): the PIA is never
 named. Either way the screen stays still from then on, the RAM rows,
@@ -566,7 +567,20 @@ V flag); Y
 carries the state between frames (bit 7 the go-on keys seen up, bit 6
 set the tune, clear the quiet wait after the
 spoken fault, the position). Notes are timed by POKEY's voices 3+4
-joined, polled in IRQST. **Every wait is counted**, so a VCOUNT that never
+joined, polled in IRQST (the macro `TIMERX`, a table's count for kind
+X). The clock is the kind's (the signals' Task 13, plan call P5): the
+joined count runs out at 1.02 s at 64 kHz, too short for the closer's
+1.2 s and the 1.4 s of quiet after doom, so `sk_ctl` gives each note's
+AUDCTL, $08 (64 kHz) but the closer's $09 (15 kHz, every voice: its
+pitch is `F_ENDQ`, 35, 218 Hz there; its count 74 x 256 scan lines),
+and every gap is timed at 15 kHz (units x 256 lines; voice 1 is silent
+then). `skret` writes a note's AUDCTL before its AUDF1 and AUDC1, so a
+note after a 15 kHz gap starts at its own pitch (v0.16 wrote the
+tune's $08 after them: the doom's first note after the fault round's
+wait, `sd_w`, at 15 kHz, began at a quarter of its pitch for a few
+dozen cycles, which the checks' `notes()` read as 64 Hz). The standalone keeps v0.16's
+tables and `TIMERX` (64 kHz throughout, the closer 0.6 s, 0.41 s after
+doom: no room). **Every wait is counted**, so a VCOUNT that never
 reads what a wait looks for (an ANTIC partly dead) never stops the round:
 the frame is drawn wrong, ANTIC's own line says why, and the round goes
 on. The frame's top (`WAITVC 124`, then `WAITVC 8`: row 0's own wait
@@ -704,12 +718,14 @@ never follows), and the end; with the RAM bad, the RAM's code. It has
 no tones for the charge (call P2: `spk_note` has no `SPKK` for kinds
 `T_J1` to `T_J1+3`; one would fall to `spk_nd`, silent). The tones
 (`SPKTONE`, one per AUDF value: the tune's pitches, a half period of 28
-x (AUDF + 1) cycles)
-and the quiet (`spk_sil`, quarter units) are counted loops in A and X,
+x (AUDF + 1) cycles, 256 periods at most: so the closer, 1.2 s, is at
+`F_ENDS`, 149, 213 Hz, where its 256 periods are its length)
+and the quiet (`spk_sil`, half units: doom's 1.4 s is 172 of them, past
+a quarter count's 255) are counted loops in A and X,
 each kept inside one page (`NOCROSS`: a branch to another page costs a
 cycle); Y keeps the position. A fresh START or fire (Y bit 7, set between
 beeps when none is down and `RAMOK`) goes on, looked at once a period
-and once a quarter unit. No RAM: round after round, never the ROM phase
+and once a half unit. No RAM: round after round, never the ROM phase
 (its lines are timed on POKEY until phase 1 gives them the plain show).
 `sim.py --nopokey` (with `--emptyread noise` and `--seed`) and the `spk-*`
 checks test it (`spk-pokeylate-fault`, `-xl`: POKEY lost by
@@ -1526,7 +1542,8 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   `RAM PASSED  BANK 4 NOT CHECKED (PIA)` (and the next tape where
   `CARTIN`'s notice names it, the 16k tape: `su_nx`), never `ALL PASSED`,
   and `fin` goes to `notdone`: the system tests' `partial` (steady yellow,
-  one chirp), then rounds of `hold` in yellow, SELECT the chirp again, and
+  one chirp; since the signals' Task 13 both play `defs.asm`'s `NOTICE`),
+  then rounds of `hold` in yellow, SELECT the notice again, and
   with the menu next (`GOMENU`) on by itself after `AUTON`'s three rounds,
   as `pass` does; not `cartend`, whose white and typing mean a cartridge
   in the way. The system's `final` (`common.asm`, `PIACHK` without `ROM`)
@@ -1546,7 +1563,8 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   doom); `t1-32k-xl-pia-a1h-8` (the 32K tape, A1 at 1 from 8 s: bank 4
   `NOT CHECKED`, the notice, yellow, and notdone's chirp, AUDF1 80 at
   15.41 s, so a silent hold fails; never red, green or the charge, test
-  1 after it by itself). All RED on 0ca65d3's build.
+  1 after it by itself; since the signals' Task 13 its sound is the
+  notice, by `notes()`). All RED on 0ca65d3's build.
 - **The long memory test** (D3 Task 12b, ruling R72; G10): `tape2` with
   `PIACHK` (`diag-16k-memtest`, its disks, the boot disk's `disk-mem`;
   not the cartridge's, which has no `PIACHK`: R63). `PIABAD` makes its
@@ -1687,8 +1705,8 @@ over: the hand-over is a cold start.
   results `-`, and the final is partial unless something failed (the
   RAM's fault did: red, its code).
 - **Not tested:** the CRC32 runs and judges as ever, row 20 says `RAM NOT
-  TESTED`, and a pass is shown as `partial` (yellow, the start-up chirp),
-  not the charge: `tresult` for test 1 (the final is already partial:
+  TESTED`, and a pass is shown as `partial` (yellow, the notice; the
+  start-up chirp before the signals' Task 13), not the charge: `tresult` for test 1 (the final is already partial:
   `SKIPRAM`).
 - **Row 20** is below every ROM line, on test 1's page and on the results
   page (where the lines start at row 13 and end by row 19), and above the
@@ -1910,8 +1928,9 @@ START or fire, on a stick in port 1 or 2.
 - **Shown:** the self-check's line says `DIAG CART  SKIPPED AT BANK n`
   (ruling R24: the line's own label; n the banks checked), on test 1's
   page and on the results page.
-- **Not a pass:** `tresult` gives test 1 `partial` (yellow, the start-up
-  chirp) for `RH_SK` as for `RH_NJ` and `RH_NT`, and `final` does too on
+- **Not a pass:** `tresult` gives test 1 `partial` (yellow, the notice;
+  the start-up chirp before the signals' Task 13) for `RH_SK` as for
+  `RH_NJ` and `RH_NT`, and `final` does too on
   the cartridge (ruling R26), unless something failed.
 - **Its word is SKIPPED** (ruling R38; Mike: 'say "skipped"'):
   `common.asm`'s `putpass` (the cartridge only, `.ifdef ROM`) prints the
@@ -2045,13 +2064,32 @@ cartridge has the slot, so on a 400/800 it reports none.
 ## The reporter and the keys
 
 `src/common/report.asm` turns results into border colours and beeps. The
-tone table (`tt_frq`, `tt_col`, `tt_len`, `tt_gap`) holds every sound:
-the long, short and end tones of a code, the charge (G4 C5 E5 G5) for a
-pass, the long green flash per bank, "impending doom" (C4 C4 F#3) before a
-fail, and the ROM test's lower pair. `pass`, `report` (a fail) and
-`partial` (the final result when nothing failed but not every test ran:
-steady yellow and the start-up chirp) all end in `hold`, which waits, for
-as long as it takes, on `inputs`:
+tone table (`tt_frq`, `tt_col`, `tt_len`, `tt_gap`; lengths and gaps in
+units of 256 scan lines, 16.3 ms, timed by `delay`) holds every sound:
+the long and short tones of a code and its closer (`T_END`: 220 Hz, 74
+units, 1.2 s, twice a long tone), the charge (G4 C5 E5 G5) for a pass,
+the per-bank pass beep (`T_GBEEP`: G5, 780 Hz, 12 units, with a green
+flash), "impending doom" (C4 C4 F#3) before a fail, with 86 units (1.4
+s) of quiet after it, the ROM test's lower pair (`RPSYS`), and the
+notice (`RPNOTE`: `T_N1`-`T_N3`, C5 at 523 Hz for 37, 12 and 37 units,
+then 12, 12 and 86 of quiet; its flash is yellow itself). The signals'
+Task 13 set those lengths (v0.16: the closer 37 units, doom's quiet
+25, the pass beep a long tone at 440 Hz) and added the notice. `pass`,
+`report` (a fail), `cartend` (a cartridge in the way) and `partial` (the
+final result when nothing failed but not every test ran:
+`system/common.asm`) all end in `hold`, which waits, for as long as it
+takes, on `inputs`. "Not complete" is one signal in one place, the macro
+`NOTICE` (`defs.asm`): the controls armed, the border steady yellow and
+the notice; `partial` and stage 2's `notdone` (bank 4 `NOT CHECKED`,
+R66) each play it, then keep their own wait (`notdone` its `AUTON`
+rounds, `partial` its loop). `RPNOTE` is set where an image has either
+(`partial`: `system/common.asm`'s `HASPART`; `notdone`: stage 2's
+`RAMPIA`); a one-load image's parts play stage 1's table. An image with
+no room (`build.py`'s `NONOTE`: `diag-8k-03-input`) keeps v0.16's
+start-up chirp there, and the build prints which (`note_report`, which
+also stops the build if such a result has no notice in its table). The
+start-up chirp itself (`boot.asm`) says only "alive". `hold` waits on
+`inputs`:
 
 | Bit | Inputs | Does |
 |---|---|---|
@@ -2407,7 +2445,22 @@ and the long test's two review fixes (`mem-xe-scr7c` takes minutes).
 `run`, a look every 0.5 s): the diag start on each cartridge (an older 8
 Mbit as `.car` type 42 starts in bank 127), stage B's results on the
 simulator's `dead:` line (no RAM, a hole, a stuck bit, zero page, the
-stack, a mirror, a 130XE), the rows and verdicts, the beep codes, the keys
+stack, a mirror, a 130XE), the rows and verdicts, the beep codes (by
+`carttest.py`'s `notes()`: voice 1's notes from the `--events` log, each
+as its Hz, from AUDF1 at AUDCTL bit 0's clock, and its length, AUDC1 on
+to off, within 5% and 2 frames; `notegap()` the quiet between two: the
+signals' Task 13's `beep-closer` and `beep-doomgap`, `-xl`, and on the
+speaker `spk-closer`, `-xl`; the suite's `rep-closer`, `rep-passbeep` and
+`rep-notice` in `carttest.py`. The task's longer code and shorter pass
+beeps moved every later time, measured: with no RAM the ROM phase comes
+1.6 s later each round; the cartridge's test 1, on by itself from the
+RAM summary, 3.6 s sooner on a 48K 400/800 and 4.9 s on an XL/XE; a
+press in a code is taken 1.0 s later. The windows that broke, or whose
+press now landed elsewhere, moved by that: the `rid-*` turns' (and
+their presses), `self-*`, `SELFXL`, `GAMET`, `t1-skip-held`,
+`t1-skip-startstuck`, `t1-ramfault`, `vc-stuck0-final`, `beep-b2d4`;
+`wait-vc200-noram` lost its screen look, which no 0.5 s look catches
+by 130 s now: the console and the words prove its line), the keys
 (any key goes on only with the RAM good, a held one only once released;
 never with no RAM), the OS chips (`--rompoke`, `--nochip`, a replacement),
 the other chips, the speech, test 1's self-check (`--carpoke`; its time
@@ -2837,10 +2890,11 @@ Manual decides.
   - **POKEY timer 4 dead:** a red border, doom, POKEY's code and the end
     on the speaker (FX1; v0.16 played the charge on a green border).
   - **PIA DDRs read FF:** `ZERO PAGE OK`, `STACK OK`, every bank `NO
-    RAM`; the no-RAM round names the PIA about 41 s later on a 400/800,
-    47-53 s on an XL/XE. The same on every machine.
+    RAM`; the no-RAM round names the PIA about 43 s later on a 400/800,
+    49-55 s on an XL/XE (since the signals' Task 13: 1.6 s later). The
+    same on every machine.
   - **PIA out:** on the 64K XL/XE calm: `ZERO PAGE BAD`, `STACK BAD`,
-    every bank `NO RAM`, the no-RAM round's `PIA BAD` at about 40 s
+    every bank `NO RAM`, the no-RAM round's `PIA BAD` at about 42 s
     (only C, D and the PIA spoken), never on. On the 400/800 and the
     130XE setting the RAM rows flicker, one doom note is held and
     nothing is named: with RAM a key no longer goes on (FX2's gate,
@@ -2854,7 +2908,7 @@ Manual decides.
     border and one note, on every machine, and no key goes on (FX2;
     v0.16's XL/XE went on to `FOUND: 400/800`, `ALL PASSED`). With no
     RAM, on the core's buses (random, or $FF), the PIA is named once,
-    about 41 s on a 400/800 and 47 s on an XL/XE, then the next round
+    about 43 s on a 400/800 and 49 s on an XL/XE, then the next round
     stops: a still screen, one note held (FX12, above; phase 1 cures it).
   - **PIA A1 at 0 or 1 from 30 s, with RAM:** the dead test hands over
     first (17.44 s on a 48K 400/800, 18.19 s on an XL/XE); the suite's

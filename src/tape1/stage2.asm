@@ -329,33 +329,19 @@ fin_ps
 fin_bad	jmp report
 
 	.ifdef RAMPIA
-; notdone: none failed, but a part went unchecked (bank 4, OSRAM 3): the
-; system tests' "not every test ran" (system/common.asm's partial): steady
-; yellow and one chirp, then it waits (a press: CONTVEC; R: RETESTV;
-; SELECT or T: the chirp again). AUTON (the menu next): after that many
-; rounds it goes on by itself, as pass does.
-notdone	jsr arm
-	lda #C_YELLOW
-	sta COLBK
-	lda #AUD_ON
-	sta AUDC1
-	ldx #80
-nd_step	stx AUDF1
-	ldy #40
-nd_line	sta WSYNC
-	dey
-	bne nd_line
-	dex
-	cpx #20
-	bne nd_step
-	lda #AUD_OFF
-	sta AUDC1
+; notdone: none failed, but a part went unchecked (bank 4, OSRAM 3): "not
+; complete", as the system tests' "not every test ran" (system/common.asm's
+; partial): steady yellow and the notice (defs.asm's NOTICE: long, short,
+; long), then it waits (a press: CONTVEC; R: RETESTV; SELECT or T: the
+; notice again). AUTON (the menu next): after that many rounds it goes on
+; by itself, as pass does.
+notdone	NOTICE
 nd_top	lda #50
 	sta RCNT
 	lda #C_YELLOW
 	sta HOLDC
 	NCALL RET1, hold
-	lda HSEL		; T, SELECT (or a key at the end): the chirp
+	lda HSEL		; T, SELECT (or a key at the end): the notice
 	bne notdone		; again
 	.ifdef GOMENU
 	lda AUTON		; counting (the menu next): the third round goes

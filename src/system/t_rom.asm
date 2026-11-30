@@ -56,7 +56,7 @@
 ;     (the cartridge's dead test reads the ROMs with no RAM), no item is
 ;     set, and the test isn't counted as run, an earlier run of it neither
 ;     (tend's tendnr, MRUN's bit cleared): its result is "not every test
-;     ran" (partial: yellow, the start-up chirp), and so is the final's,
+;     ran" (partial: yellow, the notice), and so is the final's,
 ;     unless something failed (the RAM's fault did: red).
 ;   not tested (S skipped it, or the long memory test's way back): the
 ;     CRC32 runs and judges, row 20 says RAM NOT TESTED, and the result is

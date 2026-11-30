@@ -71,12 +71,18 @@ F_LONG	= 72		; ~440 Hz  group A (where)
 F_SHORT	= 35		; ~880 Hz  group B (which bit)
 F_RLONG	= 96		; ~330 Hz  the ROM test's code: group A
 F_RSHORT = 47		; ~659 Hz  and group B
-F_END	= 144		; ~220 Hz  end of list
+F_END	= 144		; ~220 Hz  end of list: the closer
 F_J0	= 81		; ~390 Hz  pass: the charge, G4 C5 E5 G5
-F_J1	= 60		; ~523 Hz
+F_J1	= 60		; ~523 Hz  (and the notice: not complete)
 F_J2	= 47		; ~659 Hz
-F_J3	= 40		; ~784 Hz
+F_J3	= 40		; ~784 Hz  (and the pass beep, one per bank)
 F_D1	= 121		; ~262 Hz  fail: impending doom, C4 C4 F#3 (the tritone)
 F_D2	= 172		; ~185 Hz
-F_SIRH	= 50		; ~627 Hz  siren
-F_SIRL	= 67		; ~470 Hz
+; The dead test's closer (src/deadtest/show.asm): 1.2 s, longer than POKEY's
+; joined count can time at 64 kHz (1.02 s), so it plays with AUDCTL bit 0 set:
+; every voice on the 15 kHz clock, f = 15700 / (2 * (N + 1)).
+F_ENDQ	= 35		; ~218 Hz  the closer at 15 kHz
+; The dead test's speaker (show.asm's SPKTONE: AUDF n's pitch, the 64 kHz
+; formula above): a tone is 256 periods at most, so the closer's 1.2 s
+; takes a lower pitch than F_END's.
+F_ENDS	= 149		; ~213 Hz  the speaker's closer: 256 periods = 1.2 s

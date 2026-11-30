@@ -212,8 +212,8 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   A skipped check is not a pass, and it says so (Mike: 'say "skipped"'):
   the result line reads `TEST 1 SKIPPED`, and the menu and the results
   page show `1 ROMS  SKIPPED` where a pass shows `PASS`. Test 1's result,
-  and the final one, are steady yellow and the start-up chirp (not every
-  test ran). If something failed, the line says `FAIL` and its items as
+  and the final one, are steady yellow and the notice (long, short, long:
+  not every test ran). If something failed, the line says `FAIL` and its items as
   ever, red. The word isn't spoken, and it isn't on the serial console:
   only the dead test speaks and sends its lines, and the tests after it
   show their results on the screen. START, fire on a stick in port 1 and fire on a stick
@@ -372,8 +372,11 @@ matches no Atari revision), and the numbers of the tests that look at
 the chip (7 the video, 6 POKEY, 4 the joysticks on the PIA's ports).
 Bank 1 with no RAM beeps as bank 1, D0 (one long, one short), and a bad
 zero page or stack page as bank 1 and its bad bit; the screen and the
-words tell them apart. Each round starts with the fail tune and ends with
-the low end tone.
+words tell them apart. Each round starts with the fail tune and 1.4 s of
+quiet, and ends with the closer: a low beep, twice a long one's length
+(1.2 s). (The 8K standalone dead test keeps the older lengths: the closer
+0.6 s, 0.4 s of quiet after the fail tune. It has no room for the longer
+ones.)
 
 The 8 Mbit cartridge then says it: "bank two bit four bad", "bank one no
 RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "E
@@ -449,7 +452,7 @@ the screen shows only the title and one line, `POKEY BAD: BEEPS ON THE
 SPEAKER`, and the code plays on the console speaker instead, round after
 round, the border red and flashing with each beep as before. It is
 always a fault's code, never the charge: with the RAM good, POKEY's (the
-doom, six long beeps, one short, the low end beep), or, if the dead test
+doom, six long beeps, one short, the closer), or, if the dead test
 also found an OS chip, ANTIC or GTIA bad, that part's code in its place
 (one part a round, as in the table above); with it bad, the RAM's. The
 console speaker is:
@@ -511,8 +514,8 @@ the 400/800's $E000 chip. 3. The keys: nothing goes on.
 Each line stays about 1.5 s, then it is spoken, then it comes back for
 about 3 s more so there is time to read it, and the next comes. After
 the last, the round starts again: the tune, the code, the spoken fault,
-the lines. A line takes about 5.5 to 6.5 s in all, a round about 46 s
-(about 52 s on an XL/XE).
+the lines. A line takes about 5.5 to 6.5 s in all, a round about 47.5 s
+(about 53 s on an XL/XE).
 
 | An OS line | Means |
 |---|---|
@@ -679,7 +682,7 @@ from power-on is caught for A0, and for A1 once at most:
   on what the machine reads where there is no RAM (its empty bus: see
   [The dead test](#the-dead-test)):
   - where that varies, or reads $FF, the round gets to the PIA's line
-    once, about 41 s after power-on on a 400/800 and 47 s on an XL/XE:
+    once, about 43 s after power-on on a 400/800 and 49 s on an XL/XE:
     `PIA        BAD: REGISTER SELECT`, "P I A bad"; the next round then
     stops at its first screen;
   - where it holds the last byte read, the first round stops at its
@@ -921,8 +924,8 @@ unreadable or the screen is switched off:
 | | Colour | RGB (MiSTer NTSC) | Meaning |
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
-| ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then, 2 s later, one long flash and beep per RAM bank or test that passed, again every 5 s |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the start-up chirp: nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed, again every 5 s |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
@@ -940,7 +943,7 @@ You never need colour to read a result: a result's colour comes with a
 sound, and on a working screen with text as well. Each flash comes with
 its sound (green and red a beep, white a click, orange a pew), steady
 red comes with the doom, steady green with the charge, and steady yellow at a
-result comes with the chirp. Silent are: yellow while a test runs,
+result comes with the notice. Silent are: yellow while a test runs,
 purple (unless the question is about a sound), black, and the dead
 test's row colours (each row says its result in words). From the ROM
 test on, with the picture confirmed, a code plays with the border
@@ -954,41 +957,51 @@ Every flash comes with a sound, so you can read the code by eye or by ear.
 | Sound | Flash | Meaning |
 |---|---|---|
 | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass |
-| impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone) | bright red | a fail; any beep code follows |
-| one rising chirp (the start-up one) | steady yellow | the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped (test 1 then reads `SKIPPED`, not `PASS`) |
+| impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone), then 1.4 s of quiet | bright red | a fail; any beep code follows |
+| the notice: long, short, long, all at one level pitch (about 0.6, 0.2 and 0.6 s, 523 Hz) | steady yellow | not complete: the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped (test 1 then reads `SKIPPED`, not `PASS`). The RAM summary with bank 4 `NOT CHECKED` too (see [RAM test](#ram-test-line-0)) |
 | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | long beep (about 0.6 s, 440 Hz) | bright red | group A: **where**, counted. The RAM bank (1-4; the 130XE's extra banks are 5-8), or the test number |
 | short beep (about 0.2 s, 880 Hz) | bright red | group B: **what**, counted. For RAM, the data bit, D0 = 1 up to D7 = 8; for a test, the item |
-| low beep (about 0.6 s, 220 Hz) | bright red | the end of the list |
-| long beep (about 0.6 s, 440 Hz) | bright green | after a pass, one per RAM bank or test that passed: 2 s after the charge, then again every 5 s. The same beep as a fault's "where"; only the flash differs |
+| the closer: a low, very long beep (about 1.2 s, 220 Hz) | bright red | the end of a code |
+| short high beep (about 0.2 s, 780 Hz: the charge's last note) | bright green | after a pass, one per RAM bank or test that passed: 2 s after the charge, then again every 5 s |
 
 The pitches are POKEY's, on the TV's sound. The suite also plays each of
-these beeps (the codes, the charge and the doom, not the chirp or the
-typing) on the console speaker, inside a 400 or 800 and mixed into the
-TV's sound on an XL/XE, all at one pitch, about 980 Hz: there the
-lengths are the code. A long beep and the low end beep sound the same
-there (both 0.6 s), so count the long beeps up to the first pause. (The
+these beeps (the codes, the charge, the doom and the notice, not the
+start-up chirp or the typing) on the console speaker, inside a 400 or
+800 and mixed into the TV's sound on an XL/XE, all at one pitch, about
+980 Hz: there the lengths are the code. The closer (1.2 s) is twice a
+long beep, so it can't be taken for one there. (The
 dead test uses the speaker only with POKEY out: see **With POKEY out**
 in [The dead test](#the-dead-test).)
 
-A fault plays as: long beeps (where), a pause, short beeps (what), and so
-on for each bad bit or item, then the low end beep. Example: **long, long,
-pause, short ×5, low** = bank 2, bit D4.
+A fault plays as: the doom and 1.4 s of quiet, long beeps (where), a
+pause, short beeps (what), and so on for each bad bit or item, then the
+closer. Example: **doom, long, long, pause, short ×5, closer** = bank
+2, bit D4.
+
+The start-up chirp (one rising sweep, green, as a program starts) says
+only that the program is running. Two images have no room for the
+newer sounds and keep the older ones (as in version 0.15): the 8K
+standalone dead test plays its closer 0.6 s long, with 0.4 s of quiet
+after the doom, and `diag-8k-03-input` (tape, and its disk in the disk
+set) plays the start-up chirp, not the notice, when not every test ran.
+Version 0.15 also played the pass's beeps per bank long and at 440 Hz,
+the fault's "where" beep.
 
 Only the RAM and the ROMs have a beep code: they are what a machine with
 no picture can still tell you about.
 - **The RAM test** runs first, before anyone has said they can see the
   screen. A fail flashes the border with every beep, holds red for 3 s and
   plays again, over and over, until you press a key. A pass plays the
-  charge, then, 2 s later, one long green flash and beep per bank, again
-  every 5 s, until a key. With
+  charge, then, 2 s later, one short high beep and green flash per bank,
+  again every 5 s, until a key. With
   a cartridge in the way and no fault: the typing, in white, instead.
 - **The ROM test** (test 1) plays its code once, lower than the RAM's: one
   long beep (330 Hz), then each failed item's number in short beeps (660
-  Hz: item 3 is three short), a pause after each item, then the low beep.
+  Hz: item 3 is three short), a pause after each item, then the closer.
   T or SELECT plays it again. On the boot disk, the
   cartridge and the 32k+ tape, with no fault but the RAM not tested, or
-  after a RAM fault, its result is steady yellow and the start-up chirp,
+  after a RAM fault, its result is steady yellow and the notice,
   not the charge (see [Only on RAM that passed](#only-on-ram-that-passed)).
   So is the cartridge's with its count skipped (`TEST 1 SKIPPED`).
 - **Every other test** only shows its result: a pass plays the charge, a
@@ -997,12 +1010,12 @@ no picture can still tell you about.
   check of the chips, after the RAM test, finds one bad: the doom, then
   the chip's code as the dead test plays it, at the ROM test's pitches
   (seven long beeps for ANTIC or GTIA, six for POKEY, four for the PIA,
-  then one short), then the low beep. Only the first bad chip's, in the
+  then one short), then the closer. Only the first bad chip's, in the
   order ANTIC, GTIA, POKEY, the PIA. When the RAM failed too, the RAM's
   codes come first (each bad bank's long beeps and its bits' short ones),
   then the chip's.
 - **The final result**, after any failed test, plays the doom, then a
-  code only for ROM and RAM faults, each ending with the low beep: for
+  code only for ROM and RAM faults, each ending with the closer: for
   the ROMs the ROM test's (one long beep at 330 Hz, then each failed
   item's number in short beeps), for the RAM one long beep at the RAM's
   pitch (440 Hz), then each bad bank's number in short beeps (bank 2 is
@@ -1016,10 +1029,10 @@ no picture can still tell you about.
   come back while the text is off.
 
 Two codes come straight after loading a tape, with no picture: the doom,
-one long beep, then the low beep means the tape didn't load into RAM
+one long beep, then the closer means the tape didn't load into RAM
 correctly (a bad image checksum; see [When something
 fails](#when-something-fails)),
-and only the low beep, on and off, means it needs more RAM than the
+and only a low beep (220 Hz), on and off, means it needs more RAM than the
 machine has.
 
 The test numbers are the same on every tape, disk and the cartridge: 0
@@ -1102,8 +1115,8 @@ says so instead of guessing that there is no RAM there:
 
 From a tape or a disk the summary is then not complete: its last line
 says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`, never `ALL PASSED`, and the
-result is steady yellow with one chirp (as when not every test ran), not
-red: the RAM isn't at fault.
+result is steady yellow with the notice, long, short, long (as when not
+every test ran), not red: the RAM isn't at fault.
 
 On the cartridge the chips' check after the last bank names the PIA
 (`RAM PASSED  PIA BAD`, below). (`diag-8k-01-ram` has no room for the
@@ -1189,7 +1202,7 @@ can't test all of it, and says so:
   still names the next tape below it), and the result plays the typing
   again, in white, instead of the charge.
 - On the menu, line 0 says `CART IN WAY`, and the final code is the
-  partial one (steady yellow and one chirp).
+  partial one (steady yellow and the notice).
 
 ![RAM summary with BASIC in](img/ram-06-cartway.png)
 
@@ -1310,8 +1323,8 @@ load (the boot disk, the cartridge and the 32k+ tape):
 | The RAM test | Test 1 |
 |---|---|
 | ran and passed | reads every ROM, as above |
-| found a fault, and you went on | reads no ROM at all. Every ROM line says `NOT JUDGED: RAM FAULT`, row 20 says `THE DEAD TEST JUDGES THE ROM WITH NO RAM`, and the result line `TEST 1 NOT JUDGED: RAM FAULT`. Steady yellow and the start-up chirp: not every test ran. The menu shows test 1 as not run (`-`), and the final result plays the RAM's code. Fix the RAM first; the cartridge's dead test reads the ROMs with no RAM at all |
-| skipped with S | reads every ROM and names them, and row 20 says `RAM NOT TESTED`. Even when every ROM matches, its result (and the final one) is steady yellow and the chirp, not the charge. The line still reads `TEST 1 PASS`: this isn't a skip of test 1, whose checksums all ran (`SKIPPED` is only for the cartridge's count cut short) |
+| found a fault, and you went on | reads no ROM at all. Every ROM line says `NOT JUDGED: RAM FAULT`, row 20 says `THE DEAD TEST JUDGES THE ROM WITH NO RAM`, and the result line `TEST 1 NOT JUDGED: RAM FAULT`. Steady yellow and the notice: not every test ran. The menu shows test 1 as not run (`-`), and the final result plays the RAM's code. Fix the RAM first; the cartridge's dead test reads the ROMs with no RAM at all |
+| skipped with S | reads every ROM and names them, and row 20 says `RAM NOT TESTED`. Even when every ROM matches, its result (and the final one) is steady yellow and the notice, not the charge. The line still reads `TEST 1 PASS`: this isn't a skip of test 1, whose checksums all ran (`SKIPPED` is only for the cartridge's count cut short) |
 
 - **Run again:** test 1 run again from the menu after the RAM test, run
   again too (line 0), found a fault is NOT JUDGED as above, and its
@@ -1349,7 +1362,7 @@ GAME       NOT CHECKED (PIA)
 ```
 
 That is the PIA's fault, not the ROM's: it adds no failed item, and the
-result is steady yellow and the start-up chirp (not every test ran; the
+result is steady yellow and the notice (not every test ran; the
 result line still reads `TEST 1 PASS`, as the RAM-not-tested case does),
 and so is the final result when nothing failed. With the PIA found bad before the machine
 line (`FOUND: ? (PIA BAD)`, above) test 1 doesn't read the OS at all and
@@ -1657,7 +1670,7 @@ Running a test again replaces its old result.
 
 1. Every test: PASS, FAIL and its items, or `-` if not run. Here test 7
    wasn't run, so the final result is yellow (nothing failed, but not
-   everything was tested) with the start-up chirp.
+   everything was tested) with the notice.
 2. The ROMs (see [ROMs](#roms-test-1)).
 
 ### The 32k+ tape (`diag-32k-xl-xe`)
@@ -1835,7 +1848,7 @@ blaming a chip.
   get through the boot disk or its own tapes. It only needs the first 8K
   of RAM. In particular:
   - no green chirp after loading: the RAM it loaded into is bad
-  - the doom, one long beep, then the low beep, with no picture: it
+  - the doom, one long beep, then the closer, with no picture: it
     didn't load into RAM correctly
   - a crash or a hang (the border stays yellow and silent) partway through
 - **Red border and the low tone on and off, right after loading:** not a

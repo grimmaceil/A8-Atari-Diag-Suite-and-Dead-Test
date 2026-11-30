@@ -299,6 +299,37 @@ name, and every screen shows it at the right of the title bar.
       twins, `mem-xl-retest`, `mem-800-retest`, the covers
       `mem-xl-good`, `mem-800-good`; and `t1-32k-xl-pia-a1h-8` now also
       wants bank 4's chirp.
+  - **The signals (the same design's "signal grammar"), the table data**
+    (its Task 13; Mike approved these sounds; v0.16's are to be kept as
+    named alternates, its Task 14b):
+    - **The closer is 1.2 s** (was 0.6 s), twice a long beep, so the end
+      of a code can't be taken for a "where" beep, on the speaker either.
+    - **1.4 s of quiet after the doom** (was 0.41 s) before a code's
+      first beep.
+    - **The pass beep per bank is short and high:** G5 (780 Hz, the
+      charge's last note) for 0.2 s with its green flash; it was the
+      fault's "where" beep, 440 Hz for 0.6 s.
+    - **"Not complete" has its own sound, the notice:** long, short,
+      long, all at C5 (523 Hz), the border steady yellow: the system
+      tests' "not every test ran" and the RAM summary's bank 4 `NOT
+      CHECKED`. It was the start-up chirp, which now only says the
+      program is running. One macro plays it for both (`NOTICE`).
+    - **In the dead test** the closer and every gap are timed on POKEY's
+      15 kHz clock (its 64 kHz count ends at 1.02 s): the closer at AUDF
+      35 there (218 Hz), each note's clock written before it starts (so
+      the doom's first note after the fault round's wait no longer
+      starts at a quarter of its pitch). On the speaker the closer is
+      213 Hz (256 periods are 1.2 s) and the quiet is counted in half
+      units. The unused "siren" pitches are gone from `hw.asm`.
+    - **No room, the older sounds:** the 8K standalone dead test keeps
+      its 0.6 s closer and 0.41 s after the doom (its image is
+      byte-identical), and `diag-8k-03-input` (tape and disk) the chirp
+      for "not complete" (`build.py`'s `NONOTE`; the build prints which).
+    - Checks: `notes()` and `notegap()` (`carttest.py`: voice 1's notes,
+      each one's pitch and length); `beep-closer`, `beep-doomgap`,
+      `spk-closer` (each with `-xl`); `rep-closer`, `rep-passbeep` (each
+      with `-xl`), `rep-notice`; `t1-32k-xl-pia-a1h-8` wants the notice;
+      the speaker checks' closer 213 Hz.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

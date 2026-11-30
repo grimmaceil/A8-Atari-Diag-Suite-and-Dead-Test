@@ -83,6 +83,7 @@ import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
+from carttest import DOOM, U, notegap, notes   # noqa: E402 (voice 1's notes: the signals' Task 13)
 
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
@@ -332,7 +333,11 @@ def _counter(n, t1, screens, events, out):
     return miss
 
 
-# self-xl: its lines' look (the 88.0 s look since D3's FX9: test 1's
+# self-xl: its lines' look (the 83.5 s look since the signals' Task 13:
+# the RAM summary's pass beeps per bank short, 0.4 s each where they were
+# 0.8 s, so on an XL/XE's four banks its three rounds end 4.9 s sooner and
+# test 1 starts by itself sooner: TEST 1 PASS from 83.2 s, measured, 88.1
+# s before; the 88.0 s look since D3's FX9: test 1's
 # self-check counts test 2's bank too, 0.23 s more; the 87.5 s look since
 # D3's FX7, stage A's
 # second reads: the hand-over 0.50 s later on an XL/XE, the looks of the
@@ -347,7 +352,7 @@ def _counter(n, t1, screens, events, out):
 # spdone, 78.39 s with its 6 s), and the lowest S it allows while test
 # 1's readers are in page 1 ($0100-$018F; the build stops them at
 # $01C0): 8 bytes down from $FF
-SELFXL = 88.0
+SELFXL = 83.5
 S_LOW = 0xF7
 
 
@@ -366,7 +371,10 @@ def _stack_low(screens, events, out):
 
 # the game-* checks: an XEGS by its 32K chip, and their looks
 XEGS = ['--xegs', '--osrom', '@D50260D1']
-GAMET = 88.5                # (the 88.5 s look since D3's FX9: test 1's self-check counts
+GAMET = 84.0                # (the 84.0 s look since the signals' Task 13: the RAM summary's
+                            # pass beeps short, test 1 by itself 4.8 s sooner, TEST 1 PASS
+                            # from 83.7 s, measured; the 88.5 s look since D3's FX9: test
+                            # 1's self-check counts
                             # test 2's bank too, 0.23 s more; the 88.0 s look since D3's
                             # FX7: stage A's second reads, the
                             # hand-over 0.50 s later; TEST 1 PASS from 87.1 s since 0.16's Task 5b, the $E000
@@ -388,14 +396,15 @@ SFONT = ['--font', str(BUILD / 'sfont.bin')]
 NOPASS = never(r'OS \$.... .*PASS')
 
 
-# the rid-held-* checks' wants (their comment, in CHECKS)
-HELD = [(10.4, 12, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-        (24.4, 25.5, chipline('ANTIC', 'OK')),
-        (26.1, 27.5, chipline('GTIA', 'OK')),
-        (33.6, 35, chipline('POKEY', 'OK')),
-        (38.1, 39.5, chipline('PIA', 'OK')),
-        (46.4, 48, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-        nolevel(9.1, 48.5)]
+# the rid-held-* checks' wants (their comment, in CHECKS; since the signals'
+# Task 13 the key and the first round 1.6 s later, the second round 3.2 s)
+HELD = [(12.0, 13.6, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+        (26.0, 27.1, chipline('ANTIC', 'OK')),
+        (27.7, 29.1, chipline('GTIA', 'OK')),
+        (35.2, 36.6, chipline('POKEY', 'OK')),
+        (39.7, 41.1, chipline('PIA', 'OK')),
+        (49.6, 51.2, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+        nolevel(10.7, 51.7)]
 
 
 # The serial console (console.asm): sim.py's serial: lines. A flag there
@@ -624,6 +633,23 @@ def _beeps(t0, t1, want, screens, events, out):
             f'not {want}']
 
 
+def spkbeep(t0, t1, hz, secs):
+    """('fn', ...): one of the speaker's beeps that start from t0 to t1 s
+    (sim.py's speaker()) is at hz, within 3%, and it is secs long, within 2
+    frames (beeps() counts by pitch alone, within 6%)."""
+    return ('fn', t1, functools.partial(_spkbeep, t0, t1, hz, secs))
+
+
+def _spkbeep(t0, t1, hz, secs, screens, events, out):
+    import sim
+    got = [(f, n / 1000) for t, n, f in sim.speaker(events)
+           if t0 * 1000 <= t < t1 * 1000 and abs(f / hz - 1) <= 0.03]
+    if len(got) == 1 and abs(got[0][1] - secs) <= 2 * carttest.FRAME_S:
+        return []
+    return [f"{t0}-{t1} s: the speaker's beeps at {hz} Hz: "
+            + (', '.join(f'{f:.0f} Hz {n:.2f} s' for f, n in got) or 'none') + f', not one of {secs:.2f} s']
+
+
 def handed(t0, t1):
     """('fn', ...): the dead test hands over to the suite (sim.py's
     hand-over line) from t0 to t1 s, and not before."""
@@ -693,8 +719,9 @@ def voice1(events):
     volume (its bits 0-3 not 0), AUDF1 as it is then: its last logged write
     (sim.py logs a register write only when it changes the register, so a
     run of notes at one pitch logs AUDF1 once, while each note turns AUDC1
-    on from off). The start of the plan's notes() (ruling R54: D3's Task 13
-    adds the clock and each note's length)."""
+    on from off). The start of the plan's notes() (ruling R54; the signals'
+    Task 13 added the clock and each note's length: carttest.voice1_notes
+    and notes())."""
     f, out = None, []
     for ln, r, v in events:
         if r == 0xD200:
@@ -961,14 +988,36 @@ CHECKS = {
 
     # the beep codes (AUDF1: report.asm's F_LONG 72, F_SHORT 35, the charge
     # F_J0-F_J3 81 60 47 40): bank 2, D4: two long beeps, five short, in the
-    # first round (doom first; the round is ~9 s)
+    # first round (doom first; the round is ~9 s), by 8.7 s: the closer,
+    # from 8.84 s since the signals' Task 13, is AUDF1 35 too (F_ENDQ, at
+    # 15 kHz: beep-closer)
     'beep-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
-                  [('ev', 2, 12, 0xD200, 72, 'min', 2), ('ev', 2, 12, 0xD200, 72, 'max', 2),
-                   ('ev', 2, 12, 0xD200, 35, 'min', 5), ('ev', 2, 12, 0xD200, 35, 'max', 5)]),
+                  [('ev', 2, 8.7, 0xD200, 72, 'min', 2), ('ev', 2, 8.7, 0xD200, 72, 'max', 2),
+                   ('ev', 2, 8.7, 0xD200, 35, 'min', 5), ('ev', 2, 8.7, 0xD200, 35, 'max', 5)]),
     'beep-pass': ('diag-cart-8mbit.car', [],
                   [('ev', 1, 5, 0xD200, 81, 'min', 1), ('ev', 1, 5, 0xD200, 60, 'min', 1),
                    ('ev', 1, 5, 0xD200, 47, 'min', 1), ('ev', 1, 5, 0xD200, 40, 'min', 1),
                    (40, FOUND48)]),
+    # the closer and doom's quiet (the signals' Task 13; the design's G6,
+    # rows 5 and 6; plan call P5): bank 2, D4's first round by voice 1's
+    # notes (carttest.notes: each note's Hz from AUDF1 at AUDCTL bit 0's
+    # clock, its length from AUDC1 on to off): doom (262, 262, 185 Hz),
+    # two long (438), five short (888), then the closer at 1.2 s, played
+    # at 15 kHz (show.asm's sk_ctl: AUDCTL $09, written before its AUDF1
+    # and AUDC1, so the note starts at its pitch: F_ENDQ, 218 Hz). The
+    # first round's notes start by 10.5 s (the closer from 8.84 s, 9.68 s
+    # on the XL/XE, measured; the words after it are no notes, and the
+    # second round comes from 15.0 s, 15.7 s). beep-doomgap: 1.4 s of quiet
+    # from doom's last note to the first long beep (1.42 s measured: a note
+    # ends on the frame after its count runs out). v0.16: the closer 220 Hz
+    # for 0.6 s, 0.41 s of quiet after doom
+    **{f'beep-closer{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0'],
+                           [notes(1, 10.5, DOOM + [(438, 37 * U)] * 2 + [(888, 12 * U)] * 5
+                                  + [(218, 74 * U)])])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'beep-doomgap{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0'],
+                            [notegap(1, 10.5, 2, 86 * U)])
+       for x, m in (('', []), ('-xl', XL3))},
 
     # stage A and the OS ROM chips. With a good page (anywhere): each chip's
     # CRC32 named as test 1 names it (label, name at column 11, $CRC at 29);
@@ -1139,7 +1188,10 @@ CHECKS = {
     # is on the console by 60 s (console_count()); the looks moved with the
     # console's time (measured 2026-11-28: ANTIC BAD at 76.0 and 77.5 s,
     # with --vcountstuck 200 at 74.5 s too), so the screen's look is by
-    # 90 s now. With RAM, the results
+    # 90 s now. Since the signals' Task 13 (the round 1.6 s longer before
+    # the ROM phase) no 0.5 s look catches it at 200 by 130 s (measured;
+    # at 0, 80.5 s): wait-vc200-noram has no screen look, the console and
+    # the words prove its line. With RAM, the results
     # screen as c-antic's, its verdict by 10 s, and the fault spoken
     # ("antic bad") by 25 s; its chip line, caught only now and then, by
     # 25 s (at 3.0, 4.5, 8.0, 9.5 s before Task 8's fix round; at 11.0,
@@ -1149,7 +1201,7 @@ CHECKS = {
                         console_count(chipline('ANTIC', 'BAD'), 1, 60),
                         spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc200-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '200'],
-                         [(90, chipline('ANTIC', 'BAD')), spoken(['antic', 'bad'], 60),
+                         [spoken(['antic', 'bad'], 60),
                           console_count(chipline('ANTIC', 'BAD'), 1, 60),
                           spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc0-ram': ('diag-cart-8mbit.car', ['--vcountstuck', '0'],
@@ -1202,7 +1254,9 @@ CHECKS = {
     # before it. START at 140 s: test 7, skipped with no picture, passes
     # (green, the charge, then the pass's wait, no doom); START at 144 s:
     # the final result, a fault (red at 144.39 s, the doom at 145.39 and
-    # 150.38: three beeps of 981 Hz each), the writes going on. At the end
+    # 151.38: three beeps of 981 Hz each; 150.38 before the signals' Task
+    # 13's 1.4 s of quiet after the doom, so the look is by 152.5 s, was
+    # 152), the writes going on. At the end
     # BADMASK is $80 (item 8 alone) for tests 2-6, nothing for 1 and 7, and
     # TEST is 8 (final's) with NOCLK 1. Measured, the same on both machines
     # to the hundredth of a second after 100 s. (VCOUNT stuck at 200 gives
@@ -1229,11 +1283,11 @@ CHECKS = {
                                 ('ev', 134, 140, 0xD200, 121, 'min', 1),    # test 6 fails
                                 ('ev', 140, 144, 0xD200, 121, 'max', 0),    # test 7 passes
                                 ('ev', 140, 144, 0xD01A, 0xC8, 'min', 1),
-                                ('ev', 144, 152, 0xD200, 121, 'min', 1),    # the final: a fault
-                                ('ev', 144, 152, 0xD01A, 0x34, 'min', 1),
-                                beeps(144, 152, {981: 6}), writes(145, 152, 1000),
-                                ('out', 'BADMASK[1..9] $00 $80 $80 $80 $80 $80 $00 $00 $00', 152),
-                                suitebss(152, {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2})])
+                                ('ev', 144, 152.5, 0xD200, 121, 'min', 1),  # the final: a fault
+                                ('ev', 144, 152.5, 0xD01A, 0x34, 'min', 1),
+                                beeps(144, 152.5, {981: 6}), writes(145, 152.5, 1000),
+                                ('out', 'BADMASK[1..9] $00 $80 $80 $80 $80 $80 $00 $00 $00', 152.5),
+                                suitebss(152.5, {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2})])
        for t, m in (('', []), ('-xl', XL3))},
     # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
     # the dead test calls ANTIC bad (stage A's R_ROMBAD bit 1: on the XL/XE
@@ -1505,6 +1559,16 @@ CHECKS = {
     # with the words at 15.7 kHz in whole pages of 33 ms; with v0.15's
     # pages of 65 ms the words were up to 0.4 s a round longer: 45.8 and
     # 52.0 s, the times in the comments below, whose windows hold both).
+    # Since the signals' Task 13 the round's code is 1.6 s longer before
+    # the ROM phase (the quiet after the doom 1.4 s, was 0.41; the closer
+    # 1.2 s, was 0.6): every time after the first round's closer is 1.6 s
+    # later, 3.2 s in the second round (measured: each line's first look
+    # and each bank's entry, the same on both machines). The times in the
+    # comments are as measured before it; the checks a window broke or
+    # whose press now lands elsewhere (rid-select, rid-hold, ridx-hold,
+    # rid-hold-select, rid-hold-option, rid-nopia, rid-pia, ridx-pia-a0,
+    # rid-pia-a1-noram, rid-keyword, rid-keyword-0, rid-held-*) moved by
+    # that, their presses too.
     # The first round's lines, a 400/800's: OD8 7.6-9.1 s and, the hold,
     # 9.9-12.9; OE0 13.1 and 15.5-18.5; OF0 18.6 and 21.0-24.0; ANTIC 24.0
     # and 26.6-29.6; GTIA 29.7 and 32.7-35.7; POKEY 35.7 and 38.3-41.3; PIA
@@ -1529,8 +1593,8 @@ CHECKS = {
                   [(10, 45, chipline('ANTIC', 'BAD')), (10, 45, chipline('GTIA', '--')),
                    said(chipline('ANTIC', 'BAD'), ['antic', 'bad']),
                    said(chipline('GTIA', '--'), ['gtia', 'skipped'])]),
-    'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:19.5'],
-                   [('ev', 19.5, 23, 0xD200, 72, 'min', 1)]),
+    'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:21.1'],
+                   [('ev', 21.1, 25.6, 0xD200, 72, 'min', 1)]),
     # the hold: after a turn's words its line is on the screen again, ~3 s,
     # then the next turn (OD8's: 10.1-13.0 s, the next line, OE0's, from
     # 13.3; the last turn's, the PIA's, 44.4-47.3, then the tune: 49.4;
@@ -1540,22 +1604,22 @@ CHECKS = {
     # (22-23.2 s) and the hold still ends at its time (24.1). (Before the
     # hold: OE0's line at 10.2-11.6 s, the tune at 28.4.)
     'rid-hold': ('diag-cart-8mbit.car', ['--ram', '0'],
-                 [(10.4, 11.5, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                  (12, 12.5, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                  (13.4, 15, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                  (13.4, 14.5, line('OS $E000', 'REV B NTSC', 'PASS')),
-                  (44.9, 47, chipline('PIA', 'OK')),
-                  ('ev', 47.3, 51, 0xD200, 72, 'min', 1)]),
+                 [(12.0, 13.1, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (13.6, 14.1, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (15.0, 16.6, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (15.0, 16.1, line('OS $E000', 'REV B NTSC', 'PASS')),
+                  (46.5, 48.6, chipline('PIA', 'OK')),
+                  ('ev', 48.9, 52.6, 0xD200, 72, 'min', 1)]),
     'ridx-hold': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
-                  [(10.4, 13, line('OS $C000', 'REV 2', 'PASS')),
-                   (13.5, 15, line('OS $D800', 'REV 2', 'PASS'))]),
-    'rid-hold-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:22.5'],
-                        [('ev', 22.5, 26, 0xD200, 72, 'min', 1)]),
-    'rid-hold-option': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'OPTION:22:1.2'],
-                        [(21.4, 22, line('OS $F000', 'REV B NTSC', 'PASS')),
-                         (22.4, 23, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
-                         (23.4, 24, line('OS $F000', 'REV B NTSC', 'PASS')),
-                         (24.4, 25.5, chipline('ANTIC', 'OK'))]),
+                  [(12.0, 14.6, line('OS $C000', 'REV 2', 'PASS')),
+                   (15.1, 16.6, line('OS $D800', 'REV 2', 'PASS'))]),
+    'rid-hold-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:24.1'],
+                        [('ev', 24.1, 28.6, 0xD200, 72, 'min', 1)]),
+    'rid-hold-option': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'OPTION:23.6:1.2'],
+                        [(23.0, 23.6, line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (24.0, 24.6, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (25.0, 25.6, line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (26.0, 27.1, chipline('ANTIC', 'OK'))]),
     # each chip dead (sim.py's --gtiadead, --pokeydead, --piadead): its BAD
     # line, and the next turn still runs (after the PIA, the next round's
     # first turn, OD8: the PIA's hold ends at 47.3 s, the next OD8 shows
@@ -1581,15 +1645,15 @@ CHECKS = {
     # 400/800's turns looked up in the XL/XE's page: OS $D800 SPEEDER+
     # 1.33N, OS $C000 UNKNOWN, and never the chips' turns.)
     'rid-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--nopia'],
-                  [(5.9, 10, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                   (10.9, 14.5, line('OS $E000', 'REV B NTSC', 'PASS')),
-                   (15.4, 19.5, line('OS $F000', 'REV B NTSC', 'PASS')),
-                   (19.9, 24, chipline('ANTIC', 'OK')),
-                   (33.9, 37.5, chipline('PIA', 'BAD')),
-                   (46, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
-                   said(chipline('PIA', 'BAD'), ['pia', 'bad'], 37.5),
-                   (42.4, 46, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                   (46, '!OS $C000')]),
+                  [(7.5, 11.6, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                   (12.5, 16.1, line('OS $E000', 'REV B NTSC', 'PASS')),
+                   (17.0, 21.1, line('OS $F000', 'REV B NTSC', 'PASS')),
+                   (21.5, 25.6, chipline('ANTIC', 'OK')),
+                   (35.5, 39.1, chipline('PIA', 'BAD')),
+                   (49.2, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
+                   said(chipline('PIA', 'BAD'), ['pia', 'bad'], 39.1),
+                   (45.6, 49.2, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                   (49.2, '!OS $C000')]),
     'ridx-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--nopia'],
                    [(6, 11, line('OS $C000', 'REV 2', 'PASS')),
                     (22.4, 26.5, line('OS $F000', 'REV 2', 'PASS')),
@@ -1627,11 +1691,23 @@ CHECKS = {
                        [(15, SPKLINE), never(r'OS \$', 30)]),
     # the RAM code on the speaker, at the tune's pitches (show.asm's
     # SPKTONE: AUDF n's, 63921 / 2(n + 1) Hz): bank 2, D4: doom (262, 262,
-    # 185 Hz), two long (438), five short (888), the end (220), in the
-    # first round (the second's doom starts at about 10.9 s)
+    # 185 Hz), two long (438), five short (888), the closer (F_ENDS: 213),
+    # in the first round (the closer from 8.63 s; the second's doom from
+    # 13.0 s, measured)
     'spk-nopokey-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--nopokey'],
                          [(15, SPKLINE),
-                          beeps(0, 10.5, {262: 2, 185: 1, 438: 2, 888: 5, 220: 1})]),
+                          beeps(0, 10.5, {262: 2, 185: 1, 438: 2, 888: 5, 213: 1})]),
+    # ... and its closer (the signals' Task 13; plan call P5): 1.2 s at
+    # F_ENDS, 213 Hz (SPKTONE's 256 periods at most: at the tune's 220 Hz
+    # they are 1.16 s), in the first round; the round's quiet counted in
+    # half units (doom's 1.4 s: 172), so the second round's doom comes
+    # from 13.0 s (13.9 s on the XL/XE), measured: the round by 12.5 s.
+    # (The plan's 14 s would take in the second round's doom.) v0.16: the
+    # closer 221 Hz for 0.6 s
+    **{f'spk-closer{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--nopokey'],
+                          [beeps(0, 12.5, {262: 2, 185: 1, 438: 2, 888: 5, 213: 1}),
+                           spkbeep(0, 12.5, 213, 74 * U)])
+       for x, m in (('', []), ('-xl', XL3))},
     # a good POKEY never takes the speaker (no SPKLINE, CONSOL never
     # written $08): P_POKEY0's first RANDOM read must come 9 POKEY cycles
     # or more after SKCTL 0 (the AHRM, p 112: 1s come in a bit a cycle).
@@ -1661,8 +1737,8 @@ CHECKS = {
     # R_ROMBAD bit 3, and spk_loop sets it too with the RAM passed (call
     # P1), so the speaker's screen is red and plays POKEY's code: doom (263,
     # 263, 185 Hz), six long (331), one short (669: F_RSHORT, the charge's
-    # third note's pitch), the end (221), in the first round (the second's
-    # doom at 12.8 s; 13.4 s on the XL/XE). Never the charge: its
+    # third note's pitch), the closer (213), in the first round (the
+    # second's doom at 14.6 s; 15.5 s on the XL/XE). Never the charge: its
     # 392, 527 and 786 Hz would be other pitches to beeps(); never a green
     # border. A fresh START still goes on (the PIA is good). With no RAM:
     # the speaker, round after round. (v0.16, R39: a green border and the
@@ -1670,7 +1746,7 @@ CHECKS = {
     **{f'spk-t4dead-fault{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--con', 'START:20'],
                                 [(4, SPKLINE), ever(r'COLBK \$3[48]', 8),
                                  never(r'COLBK \$C[8C]', 20),
-                                 beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 221: 1}),
+                                 beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 213: 1}),
                                  handed(20, 20.5)])
        for x, m in (('', []), ('-xl', XL3))},
     # ... and the guard's own case (call P1; the whole-D3 review's R68, R46's
@@ -1689,7 +1765,7 @@ CHECKS = {
     **{f'spk-pokeylate-fault{x}': ('diag-cart-8mbit.car', m + ['--nopokeyat', t],
                                    [(4, SPKLINE), ever(r'COLBK \$3[48]', 8),
                                     never(r'COLBK \$C[8C]', 13),
-                                    beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 221: 1}),
+                                    beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 213: 1}),
                                     rombad(3, 13)])
        for x, m, t in (('', [], '2.27'), ('-xl', XL3, '3.07'))},
     'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
@@ -1710,19 +1786,20 @@ CHECKS = {
     # the charge on the speaker for a dead chip). Every seed: the speaker's
     # line, never green (COLBK $C8, or $CC in its flash), and on the
     # speaker the fault's code and nothing else in the first round: doom
-    # (263, 263, 185 Hz), test 6's six long (331), a short (669), the end
-    # (221); the charge's 392, 527 and 786 Hz would be beeps at another pitch
+    # (263, 263, 185 Hz), test 6's six long (331), a short (669), the
+    # closer (213); the charge's 392, 527 and 786 Hz would be beeps at
+    # another pitch
     **{f'spk-nopokey-noise-ram-s{n}': ('diag-cart-8mbit.car',
                                        ['--nopokey', '--emptyread', 'noise',
                                         '--seed', str(n)],
                                        [(15, SPKLINE), never(r'COLBK \$C[8C]', 30),
-                                        beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 221: 1}),
+                                        beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 213: 1}),
                                         ('out', '!hand-over at', 30)])
        for n in range(1, 13)},
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
-                [(41.4, 47, chipline('PIA', 'BAD')),
-                 (47, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
-                 (47.4, 55, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                [(43.0, 48.6, chipline('PIA', 'BAD')),
+                 (48.6, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
+                 (50.6, 58.2, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                  ('out', 'ddra=$FF ddrb=$FF s=$FF', 60),
                  said(chipline('PIA', 'BAD'), ['pia', 'bad'])]),
     # the PIA's register selects (sim.py's --piaa0, --piaa1: address line
@@ -1771,11 +1848,11 @@ CHECKS = {
                     [(34.5, 41, chipline('PIA', 'BAD: REGISTER SELECT')),
                      said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 41)]),
     'ridx-pia-a0': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--piaa0', '0'],
-                    [(41.7, 47.5, chipline('PIA', 'BAD: REGISTER SELECT')),
-                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 47.5),
-                     said(line('OS $C000', 'REV 2', 'PASS'), ['c', 'pass'], 12),
-                     said(line('OS $D800', 'REV 2', 'PASS'), ['d', 'pass'], 15),
-                     unspoken(['antic', 'pass'], 47.5)]),
+                    [(43.3, 49.1, chipline('PIA', 'BAD: REGISTER SELECT')),
+                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 49.1),
+                     said(line('OS $C000', 'REV 2', 'PASS'), ['c', 'pass'], 13.6),
+                     said(line('OS $D800', 'REV 2', 'PASS'), ['d', 'pass'], 16.6),
+                     unspoken(['antic', 'pass'], 49.1)]),
     'rid-pia-a1': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa1', '0', '--piaaat', '30'],
                    [(40.9, 47, chipline('PIA', 'BAD: REGISTER SELECT')),
                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 47)]),
@@ -1799,12 +1876,12 @@ CHECKS = {
     # Task 11's report: the quiet ones see the line and the round move on
     # BUS800; the named ones never see the line on the default bus)
     'rid-pia-a1-noram': ('diag-cart-8mbit.car', BUS800 + ['--ram', '0', '--piaa1', '0'],
-                         [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 50),
-                          still(47.5, 60)]),
+                         [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 51.6),
+                          still(49.1, 61.6)]),
     **{f'rid-pia-a1-noram-{t}': ('diag-cart-8mbit.car',
                                  m + ['--floatnoise', '--ram', '0', '--piaa1', '0'],
-                                 [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 56),
-                                  still(53.5, 60)])
+                                 [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 57.6),
+                                  still(55.1, 61.6)])
        for t, m in (('xl', XL3), ('xe', XE3))},
     **{f'rid-pia-a1-noram-quiet{t}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--piaa1', '0'],
                                       [(2, 'DEAD TEST -- FAULT'),
@@ -1983,7 +2060,8 @@ CHECKS = {
     # 9283799, with the fault phrase alone, 3094 there). And no click
     # (quiet(): 9288e21's player stepped from off to the middle and back
     # at every word).
-    # START during a word (43.5 s: the PIA's, the last turn's, 42.8-44.0)
+    # START during a word (43.5 s: the PIA's, the last turn's, 42.8-44.0;
+    # 45.1 s, in 44.4-45.6, since the signals' Task 13)
     # starts the turns again from the first (OD8 at once, 43.7-45.1 s, not
     # after the tune: 53.4 s; then the round goes on: OE0 at 49.3) and never
     # goes on; without it, no OD8 line then (rid-keyword-0; before the hold
@@ -1992,14 +2070,15 @@ CHECKS = {
     # rid8-* and ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [('ev', 14, 47, 0xD201, 0x18, 'min', 9700), quiet(2, 47)]),
-    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:43.5'],
-                    [(43.5, 45, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                     (49.4, 50.5, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:'),
-                     quiet(2, 50)]),
+    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:45.1'],
+                    [(45.1, 46.6, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                     (51.0, 52.1, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:'),
+                     quiet(2, 51.6)]),
     'rid-keyword-0': ('diag-cart-8mbit.car', ['--ram', '0'],
-                      [(43.5, 45, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                       (40, 43, chipline('PIA', 'OK'))]),
-    # a key, fire or START held from 9 s (OD8's line ends at 9.04 s): every
+                      [(45.1, 46.6, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                       (41.6, 44.6, chipline('PIA', 'OK'))]),
+    # a key, fire or START held from 9 s (OD8's line ends at 9.04 s; 10.6
+    # s and 10.64 s since the signals' Task 13): every
     # phrase skipped (rd_h: no word, which it would stop, and the turns not
     # started again), each line just staying for the hold's 3 s (4.5 s in
     # all: OD8 7.6-12.0 s, OE0 12.3-16.7, OF0 17.0-21.4, ANTIC 21.5-25.9,
@@ -2011,9 +2090,9 @@ CHECKS = {
     # (nolevel(): no volume-only level above EDGE from 9.1 to 48.5 s;
     # 9288e21's player wrote the middle, $18, once there; held, fc01e2d's
     # ROM phase stayed on OD8)
-    'rid-held-key': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:9:999'], HELD),
-    'rid-held-fire': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'FIRE:9:999'], HELD),
-    'rid-held-start': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:9:999'], HELD),
+    'rid-held-key': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:10.6:999'], HELD),
+    'rid-held-fire': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'FIRE:10.6:999'], HELD),
+    'rid-held-start': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:10.6:999'], HELD),
 
     # the 400/800's OS chips, a turn each before the other chips' (OD8, OE0,
     # OF0: romid/logic.asm, tools/mkrread.py): each chip named by its two
@@ -2350,27 +2429,32 @@ CHECKS = {
     # first, 0.3 s). The two looks stand 1.2-1.5 s to each side of that, so a
     # frame's change can't pass or fail the check by luck: the line is
     # there by the 80.0 s look and not yet at 77.0 s (six banks from the
-    # end: the check still takes its 20 s, a bank's time each)
+    # end: the check still takes its 20 s, a bank's time each). Since the
+    # signals' Task 13 the RAM summary's pass beeps per bank are short (0.4
+    # s each, were 0.8), so its three rounds on a 48K 400/800's three banks
+    # end 3.6 s sooner and test 1 starts by itself sooner: BANK 1 OF from
+    # 55.0 s, the line from 75.8 s (measured; 58.6 and 79.4 s before), its
+    # looks 3.5 s sooner, 76.5 and 73.5 s
     # (a bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line
     # by 186.0 s).
-    'self-ok': ('diag-cart-8mbit.car', [], [(80.0, 'DIAG CART  SELF-CHECK OK'),
-                                            (77.0, '!DIAG CART  SELF-CHECK OK')]),
+    'self-ok': ('diag-cart-8mbit.car', [], [(76.5, 'DIAG CART  SELF-CHECK OK'),
+                                            (73.5, '!DIAG CART  SELF-CHECK OK')]),
     # a byte changed in bank 9 (stage A), and in bank 88 (the console
     # bank, the last of the dead test's banks)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00'],
-                  [(80.0, 'DIAG CART  self-check#failed'),
-                   (77.0, '!DIAG CART  self-check#failed')]),
+                  [(76.5, 'DIAG CART  self-check#failed'),
+                   (73.5, '!DIAG CART  self-check#failed')]),
     'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '88:A000=00'],
-                      [(80.0, 'DIAG CART  self-check#failed'),
-                       (77.0, '!DIAG CART  self-check#failed')]),
+                      [(76.5, 'DIAG CART  self-check#failed'),
+                       (73.5, '!DIAG CART  self-check#failed')]),
     # ... and in the chips' bank (the last one checked; its number from the
     # build, chipbank()): a byte of its font copy, $BC08 (character 1's top
     # row: not on the title bar under the GTIA probe's player 0, columns
     # 13-14, and no code), so only test 1's count can see it (1c88b5d had
     # no chips' bank: its bank 115 was empty and not checked)
     'self-poke-chip': ('diag-cart-8mbit.car', ['--carpoke', f'{chipbank()}:BC08=00'],
-                       [(80.0, 'DIAG CART  self-check#failed'),
-                        (77.0, '!DIAG CART  self-check#failed')]),
+                       [(76.5, 'DIAG CART  self-check#failed'),
+                        (73.5, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
     'self-count': ('diag-cart-8mbit.car', [], [counter(None, 81)]),

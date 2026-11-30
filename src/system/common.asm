@@ -588,7 +588,7 @@ redraw	= tshow			; scrtoggle's text screen
 ; PIACHK, the PIA its boot found bad, PIABAD); all passed: the charge,
 ; twice, and green; none
 ; failed but not all ran (left with X or S, or not run from the menu):
-; partial, yellow and one chirp (so too, on the cartridge, after test 1's
+; partial, yellow and the notice (so too, on the cartridge, after test 1's
 ; count of its banks was skipped). With a menu: the results page, a press
 ; back to the menu. Without: the tape's lines on the last test's screen,
 ; and it stays: nothing to press.
@@ -673,9 +673,20 @@ HASPART	= 1			; (tresult, RAMRULE), also where final is in
 HASPART	= 1
 	.endif
 	.ifdef HASPART
-; partial: none failed, but not every test ran: steady yellow and one chirp
-; (the start-up one: boot.asm), then it waits (a press: CONTVEC).
-partial	jsr arm
+; partial: none failed, but not every test ran: "not complete", steady
+; yellow and the notice (defs.asm's NOTICE: long, short, long), then it
+; waits (a press: CONTVEC). NONOTE (build.py: no room for the notice in
+; the tone table): v0.16's one chirp (the start-up one: boot.asm) instead.
+partial
+	.ifndef NONOTE
+	.ifndef SHLIB		; (a one-load image's table is its first part's:
+	.ifndef RPNOTE		; build.py's note_report checks it)
+	.error "partial: NOTICE needs the notice in the tone table (report.asm's RPNOTE)"
+	.endif
+	.endif
+	NOTICE
+	.else
+	jsr arm
 	lda #C_YELLOW
 	sta COLBK
 	lda #AUD_ON
@@ -691,6 +702,7 @@ pc_line	sta WSYNC
 	bne pc_step
 	lda #AUD_OFF
 	sta AUDC1
+	.endif
 pt_lp	lda #50
 	sta RCNT
 	lda #C_YELLOW

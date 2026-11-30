@@ -75,12 +75,19 @@ PIA = {'PIACHK': 1}
 # system/common.asm's vsync and a test's fail with no frame clock, tape2's
 # sweep) keeps the old ones, which never end with VCOUNT stuck; frame_report
 # prints which.
+# NONOTE: an image with no room for the notice, "not complete" (long,
+# short, long: defs.asm's NOTICE, its three kinds in report.asm's tone
+# table: the signals' Task 13) keeps v0.16's start-up chirp there;
+# note_report prints which. (The table's other new values, the closer's
+# 1.2 s, the 1.4 s after doom and the pass beep, take no room: every image
+# has them.)
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),  # (FOUND: main RAM;
                                                                              # no PIACHK: no room)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
           dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8)),  # XL/XE replacements' names, nor PIACHK)
          ('system', 'diag-8k-03-input', ['main.asm'],     # (8K: no room for the
-          dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1, BAREVC=1)),   # counted frame waits, nor PIACHK)
+          dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1, BAREVC=1,     # counted frame waits, nor
+               NONOTE=1)),                                        # PIACHK, nor the notice)
          ('system', 'diag-8k-04-ports', ['main.asm'],
           dict(S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
          ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1)),
@@ -1336,6 +1343,47 @@ def pia_report():
           + ', '.join(w for n, w in PIABOOT.items() if not have[n]))
 
 
+# The signals' Task 13: the images and pieces with a "not complete" result
+# (system/common.asm's HASPART: partial; stage 2's RAMPIA: notdone), by
+# build/'s name, and what note_report calls them. A one-load image's later
+# parts (.s2, .sys: SHLIB) take its first part's tone table.
+NOTEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-sound16': "the disk set's sound disk (16K)",
+            'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
+            'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
+            'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
+            'disk-menu': 'MENU', 'disk-input': 'INPUT', 'disk-ports': 'PORTS',
+            'disk-sound': 'SOUND', 'disk-video': 'VIDEO'}
+
+
+def note_report():
+    """The signals' Task 13, printed: the images whose "not complete"
+    results (partial, notdone) play the notice (NOTICE: long, short, long;
+    report.asm's RPNOTE puts its three kinds in the tone table), and those
+    given NONOTE (TAPES: no room), which keep v0.16's start-up chirp (and
+    their disks in the disk set: the same programs). Stops the build if an
+    image has such a result and its table has neither (NOTICE would play
+    past the table's end)."""
+    def lab(f):                 # its labels, and NONOTE (a .lab's second line is
+        return labels(f), ' -d:NONOTE=' in open(f, encoding='latin-1').read(4096)  # MADS's)
+    have, chirp, bad = [], [], []
+    for n, w in NOTEIMGS.items():
+        top = lab(BUILD / f'{n}.lab')
+        parts = [top] + [lab(f) for f in (BUILD / f'{n}.s2.lab', BUILD / f'{n}.sys.lab')
+                         if f.exists()]
+        for part in parts:
+            if 'HASPART' in part[0] or 'RAMPIA' in part[0]:
+                table, nonote = top if 'SHLIB' in part[0] else part
+                where = have if 'RPNOTE' in table else chirp if nonote else bad
+                if w not in where:
+                    where.append(w)
+    if bad:
+        sys.exit(f'note_report: a "not complete" result with no notice in its tone table and '
+                 f'no NONOTE: {", ".join(bad)}')
+    print('"not complete" plays the notice (long, short, long): ' + ', '.join(have)
+          + "; not (no room, v0.16's start-up chirp): " + ', '.join(chirp)
+          + ' (and its disk in the disk set)')
+
+
 def wrap(out, label, img=False):
     """The boot image as a tape; img: just the image (.bin, .lab), for
     mkcar.py and the boot disk."""
@@ -1397,6 +1445,7 @@ def main():
     twice_report()
     frame_report()
     pia_report()
+    note_report()
     if a.fast:                      # FAST builds skip test patterns: not for use,
         return                      # so they stay in build/
     rel = []                        # the release files, named with the version

@@ -38,25 +38,74 @@ RPAUTO	= 1			; themselves (AUTON)
 	.endif
 	.endif
 
+; RPNOTE: the notice ("not complete", defs.asm's NOTICE: T_N1-T_N3) is in
+; the tone table, for the image's not-complete results: the system tests'
+; partial (system/common.asm: final's, where final is in this image or
+; piece, and test 1's own, RAMRULE) and stage 2's notdone (RAMPIA: a tape's
+; or disk's RAM test with the boot's PIA check). NONOTE (build.py: an image
+; with no room for it) keeps v0.16's start-up chirp there, and the table
+; without them.
+	.ifndef NONOTE
+	.ifdef SHLIB		; (one copy for every part of the image)
+	.ifdef ONE32		; the 32k+ tape's system tests: partial
+RPNOTE	= 1
+	.elseif .def PIACHK	; stage 2's notdone (not the cartridge: its
+	.ifndef ROM		; chip probes name the PIA)
+RPNOTE	= 1
+	.endif
+	.endif
+	.elseif .def SYSCODES	; the system tests: partial, where it is in
+	.ifndef XFINAL		; this program (system/common.asm's HASPART)
+RPNOTE	= 1
+	.elseif .def RAMRULE
+RPNOTE	= 1
+	.endif
+	.endif
+	.elseif .def SHLIB
+	.error "NONOTE: not for a one-load image (its later parts' NOTICE needs the notice here)"
+	.endif
+	.ifdef RPNOTE
+	.ifndef RPSYS
+	.error "RPNOTE: the notice's kinds (T_N1-T_N3) follow RPSYS's"
+	.endif
+	.endif
+
 ; Tone table: frequency, flash color, length and the pause after it, both
 ; in units of 256 scan lines (16 ms). The numbers: defs.asm.
-;	A long  B short  END    the charge: G4 C5 E5 G5        GLONG   doom: C4 C4 F#3
-tt_frq	.byte F_LONG, F_SHORT, F_END, F_J0, F_J1, F_J2, F_J3, F_LONG, F_D1, F_D1, F_D2
+;	A long  B short  END    the charge: G4 C5 E5 G5        GBEEP   doom: C4 C4 F#3
+tt_frq	.byte F_LONG, F_SHORT, F_END, F_J0, F_J1, F_J2, F_J3, F_J3, F_D1, F_D1, F_D2
 	.ifdef RPSYS
 	.byte F_RLONG, F_RSHORT
+	.endif
+	.ifdef RPNOTE		; the notice: long, short, long, level
+	.byte F_J1, F_J1, F_J1
 	.endif
 tt_col	.byte C_FLASH, C_FLASH, C_FLASH, C_GFLASH, C_GFLASH, C_GFLASH, C_GFLASH
 	.byte C_GFLASH, C_FLASH, C_FLASH, C_FLASH
 	.ifdef RPSYS
 	.byte C_FLASH, C_FLASH
 	.endif
-tt_len	.byte 37, 12, 37, 7, 7, 7, 20, 37, 15, 15, 55	; (600 ms = 37)
+	.ifdef RPNOTE		; (the status colour: the notice doesn't flash
+	.byte C_YELLOW, C_YELLOW, C_YELLOW	; brighter, black between)
+	.endif
+tt_len	.byte 37, 12, 74, 7, 7, 7, 20, 12, 15, 15, 55	; (600 ms = 37)
 	.ifdef RPSYS
 	.byte 37, 12
 	.endif
-tt_gap	.byte 12, 12, 12, 2, 2, 2, 12, 12, 6, 6, 25	; (200 ms = 12)
+	.ifdef RPNOTE
+	.byte 37, 12, 37
+	.endif
+tt_gap	.byte 12, 12, 12, 2, 2, 2, 12, 12, 6, 6, 86	; (200 ms = 12, 1.4 s = 86)
 	.ifdef RPSYS
 	.byte 12, 12
+	.endif
+	.ifdef RPNOTE
+	.byte 12, 12, 86
+	.endif
+	.ifdef RPNOTE
+	.if tt_col-tt_frq<>T_N3+1
+	.error "tt_frq: the notice's kinds are T_N1 to T_N3 (defs.asm)"
+	.endif
 	.endif
 
 ; ---------------------------------------------------------------------------
@@ -324,8 +373,10 @@ rq_x	rts
 ; ---------------------------------------------------------------------------
 ; pass: the charge (G4 C5 E5 G5); twice at the end (no continue vector, or
 ; ENDING 2: the final results). Then it waits, with no time limit, so the
-; screen can be read: every ~5 s one long green flash per bank tested,
-; steady green between; quiet (see tone): steady green and silent. A key
+; screen can be read: every ~5 s one short high beep (G5, the charge's
+; last note's pitch) and green flash per bank tested, steady green between
+; (v0.16: a long beep at A's pitch, which a fault's "where" has too);
+; quiet (see tone): steady green and silent. A key
 ; goes on (the continue vector; at the end of a tape: the tones again).
 ; AUTON set (the RAM summary where the ROM test follows): after that many
 ; rounds it goes on by itself, as report does; a press first stops the count.
@@ -359,9 +410,9 @@ pa_top	lda QUIET
 	bne pa_hold
 	lda NBANKS
 	sta RCNT
-pa_long	BEEP T_GLONG
+pa_beep	BEEP T_GBEEP
 	dec RCNT
-	bne pa_long
+	bne pa_beep
 pa_hold	lda #50
 	sta RCNT
 	lda #C_GREEN

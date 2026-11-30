@@ -24,9 +24,9 @@ PMCOL	= 30			; the bit digits' first column (76543210)
 	.endif
 
 ; The tones (report.asm's tt_* tables, copied: kinds T_ALONG 0 to T_DM3
-; 10) and a silent one (T_PAUSE, ~1 s); lengths in POKEY timer counts at
-; 64 kHz with voices 3 and 4 joined: report.asm's units (256 scan lines,
-; 16.3 ms) x 1042.
+; 10) and a silent one (T_PAUSE, ~1 s); lengths in POKEY timer counts
+; with voices 3 and 4 joined: report.asm's units (256 scan lines, 16.3
+; ms) x 1042 at 64 kHz, or x 256 at 15 kHz (a scan line a count).
 T_ALONG	= 0			; (defs.asm's numbers: the table's order)
 T_BSHORT = 1
 T_END	= 2
@@ -35,6 +35,7 @@ T_DM1	= 8
 T_PAUSE	= 11
 T_RLONG	= 12			; the ROM test's code (test 1, item 3): lower
 T_RSHORT = 13			; tones, as report.asm's
+	.ifdef STANDALONE	; (v0.16's: no room for the longer closer's code)
 sk_frq	dta F_LONG, F_SHORT, F_END, F_J0, F_J1, F_J2, F_J3, F_LONG, F_D1, F_D1, F_D2, 0
 	dta F_RLONG, F_RSHORT
 sk_col	dta C_RED+4, C_RED+4, C_RED+4, C_GREEN+4, C_GREEN+4, C_GREEN+4, C_GREEN+4
@@ -70,6 +71,53 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 	sta IRQEN
 	sta STIMER
 .endm
+	.else
+; The closer is 1.2 s and doom's quiet after it 1.4 s (the signal grammar's
+; G6): longer than the joined count can time at 64 kHz (65536 counts:
+; 1.02 s). So a note's clock is its kind's (sk_ctl: AUDCTL $08, 64 kHz,
+; or $09, 15 kHz: the closer, its pitch F_ENDQ there), and every gap is
+; timed at 15 kHz (voice 1 is silent then, so its clock doesn't matter).
+; The ROM phase's lines and the pass's hold time theirs at 15 kHz too.
+sk_frq	dta F_LONG, F_SHORT, F_ENDQ, F_J0, F_J1, F_J2, F_J3, F_J3, F_D1, F_D1, F_D2, 0
+	dta F_RLONG, F_RSHORT
+sk_ctl	dta $08, $08, $09, $08, $08, $08, $08, $08, $08, $08, $08, $08, $08, $08
+sk_col	dta C_RED+4, C_RED+4, C_RED+4, C_GREEN+4, C_GREEN+4, C_GREEN+4, C_GREEN+4
+	dta C_GREEN+4, C_RED+4, C_RED+4, C_RED+4, C_RED, C_RED+4, C_RED+4
+sk_lnl	dta <[37*1042-1], <[12*1042-1], <[74*256-1], <[7*1042-1], <[7*1042-1]
+	dta <[7*1042-1], <[20*1042-1], <[12*1042-1], <[15*1042-1], <[15*1042-1]
+	dta <[55*1042-1], <[61*1042-1], <[37*1042-1], <[12*1042-1]
+sk_lnh	dta >[37*1042-1], >[12*1042-1], >[74*256-1], >[7*1042-1], >[7*1042-1]
+	dta >[7*1042-1], >[20*1042-1], >[12*1042-1], >[15*1042-1], >[15*1042-1]
+	dta >[55*1042-1], >[61*1042-1], >[37*1042-1], >[12*1042-1]
+sk_gpl	dta <[12*256-1], <[12*256-1], <[12*256-1], <[2*256-1], <[2*256-1]
+	dta <[2*256-1], <[12*256-1], <[12*256-1], <[6*256-1], <[6*256-1]
+	dta <[86*256-1], 0, <[12*256-1], <[12*256-1]
+sk_gph	dta >[12*256-1], >[12*256-1], >[12*256-1], >[2*256-1], >[2*256-1]
+	dta >[2*256-1], >[12*256-1], >[12*256-1], >[6*256-1], >[6*256-1]
+	dta >[86*256-1], 0, >[12*256-1], >[12*256-1]
+	.if sk_col-sk_ctl<>T_RSHORT+1
+	.error "sk_ctl: one AUDCTL for each kind, as sk_frq's"
+	.endif
+
+; TIMERX tlo, thi: POKEY's voices 3 and 4 joined, counting table entry X
+; (tlo,x and thi,x) at the clock AUDCTL already has (the caller's: a note's
+; sk_ctl, written before its AUDF1 and AUDC1, so the note starts at its
+; pitch; a gap's $09): IRQST bit 2 goes to 0 when it runs out (polled;
+; interrupts stay off).
+.macro TIMERX
+	lda :1,x
+	sta AUDF1+4
+	lda :2,x
+	sta AUDF1+6
+	lda #0
+	sta AUDC1+4
+	sta AUDC1+6
+	sta IRQEN
+	lda #4
+	sta IRQEN
+	sta STIMER
+.endm
+	.endif
 
 ; show (phase 0): stage B's results, from the PIA and S, with their sound:
 ; a pass plays the charge, holds its results (spdone) and hands over; a
@@ -408,6 +456,10 @@ sk_tn
 	tya
 	and #1
 	bne sk_gap
+	.ifndef STANDALONE
+	lda sk_ctl,x		; the note's clock, before its pitch and its
+	sta AUDCTL		; start: from its first cycle at its own pitch
+	.endif
 	lda sk_frq,x		; the note: tone, the border's flash colour
 	sta AUDF1
 	lda #AUD_ON
@@ -421,7 +473,12 @@ skr1	sta AUDC1
 	sta COLBK
 skr2	TIMERX sk_lnl,sk_lnh
 	jmp frame
-sk_gap	TIMERX sk_gpl,sk_gph
+sk_gap
+	.ifndef STANDALONE
+	lda #$09		; a gap: at 15 kHz (voice 1 silent)
+	sta AUDCTL
+	.endif
+	TIMERX sk_gpl,sk_gph
 	jmp frame
 
 ; sdone: past the tune's end. A pass goes on to the suite (the standalone
@@ -741,18 +798,21 @@ DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 ; began (with the RAM passed only), bits 1-5 the position, bit 0 the
 ; note (0) or the gap after it (1). A fresh press (START or fire with bit 7
 ; set) goes on (handover), looked at once a period of a tone and once a
-; quarter unit of quiet. Between beeps (spk_k): bit 7; SELECT or down
+; half unit of quiet. Between beeps (spk_k): bit 7; SELECT or down
 ; the code from the start; OPTION or up the screen off. With the RAM
 ; bad it never goes on: round after round.
 ; The tones: AUDF n's pitch, POKEY's 63921 / 2(n + 1) Hz, a half period of
 ; 28 x (n + 1) CPU cycles; the lengths: the tune's, in its units (256 scan
-; lines, 16.3 ms), a long beep's 256 periods at most (0.58 s, not 0.6). (On
-; a real machine memory refresh and ANTIC's fetches take about one cycle
-; in ten: the beeps come out that much lower and longer than the tune's.)
+; lines, 16.3 ms), a tone's 256 periods at most (a long beep's 0.58 s, not
+; 0.6; the closer's at F_ENDS, lower than the tune's, so that its 256
+; periods are its 1.2 s). The quiet: half units (1.4 s after doom is 172).
+; (On a real machine memory refresh and ANTIC's fetches take about one
+; cycle in ten: the beeps come out that much lower and longer than the
+; tune's.)
 SPK_U	= 256*114		; a unit, in CPU cycles
 SPK_IT	= 19			; a delay loop's turn (7 nops, sbc, bne), cycles
 SPK_KEY	= 17			; the keys' look in a period, cycles
-SPK_QK	= 251			; a quarter unit (7296 cycles): turns of 29 (12 nops)
+SPK_HK	= 247			; a half unit (14592 cycles): turns of 59 (27 nops)
 
 ; NOCROSS n: the next n bytes inside one page, with NOPs before them if
 ; not (a branch taken to another page costs a cycle more: a counted
@@ -831,57 +891,48 @@ sk_n
 
 ; spk_note: kind X at Y's position (skret, Y bit 6 clear): its note (Y bit
 ; 0 clear: the border flashes its colour, as the tune's) or the gap after
-; it (set). The kinds and lengths are the tune's (sk_lnl, sk_gpl, sk_frq),
-; but for the charge's, T_J1 to T_J1+3: the speaker never plays a pass
-; (FX1's guard, spk_loop), so they have no SPKK and no tone (call P2), and
-; one would fall to spk_nd, silent (deadtest.py --static checks it).
+; it (set). The kinds and lengths are the tune's (sk_lnl, sk_gpl, sk_frq;
+; the closer at F_ENDS, not the tune's 15 kHz F_ENDQ: SPKTONE takes AUDF
+; n's 64 kHz pitch), but for the charge's, T_J1 to T_J1+3: the speaker
+; never plays a pass (FX1's guard, spk_loop), so they have no SPKK and no
+; tone (call P2), and one would fall to spk_nd, silent (deadtest.py
+; --static checks it).
 spk_note tya
 	and #1
 	bne sq_gp
 	cpx #T_PAUSE
 	bne sq_nt
-	ldx #4*61		; a pause: as long as the tune's, quiet
+	ldx #2*61		; a pause: as long as the tune's, quiet
 	jmp spk_sil
 sq_nt	lda sk_col,x
 	sta COLBK
 	SPKK T_ALONG,37,F_LONG,sq_t72
 	SPKK T_BSHORT,12,F_SHORT,sq_t35
-	SPKK T_END,37,F_END,sq_t144
+	SPKK T_END,74,F_ENDS,sq_t149
 	SPKK T_DM1,15,F_D1,sq_t121
 	SPKK T_DM1+1,15,F_D1,sq_t121
 	SPKK T_DM1+2,55,F_D2,sq_t172
 	SPKK T_RLONG,37,F_RLONG,sq_t96
 	SPKK T_RSHORT,12,F_RSHORT,sq_t47
 	jmp spk_nd		; (no other kind comes)
-sq_gp	lda sp_gq,x		; the gap: its quarter units (0: none)
+sq_gp	lda sp_gq,x		; the gap: its half units (0: none)
 	bne sq_g
 	jmp spk_k
 sq_g	tax
 	jmp spk_sil
-sp_gq	dta 4*12,4*12,4*12,4*2,4*2,4*2,4*12,4*12,4*6,4*6,4*25,0,4*12,4*12
+sp_gq	dta 2*12,2*12,2*12,2*2,2*2,2*2,2*12,2*12,2*6,2*6,2*86,0,2*12,2*12
 	.if *-sp_gq<>T_RSHORT+1
 	.error "sp_gq: one gap for each kind, as sk_gpl's"
 	.endif
 
-; spk_sil: X quarter units (64 scan lines' time, 4.1 ms) of quiet, a
-; counted loop in A; a fresh press goes on, looked at once a quarter.
+; spk_sil: X half units (128 scan lines' time, 8.2 ms) of quiet, a
+; counted loop in A; a fresh press goes on, looked at once a half unit.
 ; Then spk_k. Uses A and X. (In one page: SPK_SILN bytes.)
-SPK_SILN = 40
+SPK_SILN = 55
 spk_sil	NOCROSS SPK_SILN
 sq_s0	sec			; (sbc #1 from 1 up never borrows: C stays set)
-sq_q	lda #SPK_QK
-sq_1	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
+sq_q	lda #SPK_HK
+sq_1	:27 nop
 	sbc #1
 	bne sq_1
 	tya
@@ -949,7 +1000,7 @@ st_n	dex
 .endm
 sq_t72	SPKTONE F_LONG
 sq_t35	SPKTONE F_SHORT
-sq_t144	SPKTONE F_END
+sq_t149	SPKTONE F_ENDS
 sq_t47	SPKTONE F_J2		; (T_RSHORT's)
 sq_t121	SPKTONE F_D1
 sq_t172	SPKTONE F_D2
