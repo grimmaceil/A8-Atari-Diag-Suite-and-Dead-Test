@@ -277,10 +277,21 @@ def counter(n, t1):
 
 def skbanks():
     """Test 1's count of the cartridge's banks (t_rom.asm's SKBANKS: the code
-    banks, the dead test's program banks and the chips' bank), from the
-    build's labels (bank 1's, cart8m-sysa.lab): the plan's bank-number rule,
-    so no count is written into a check by hand."""
+    banks, the dead test's program banks, the chips' bank and test 2's),
+    from the build's labels (bank 1's, cart8m-sysa.lab): the plan's
+    bank-number rule, so no count is written into a check by hand."""
     return labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS']
+
+
+def kbbank():
+    """Test 2's bank's number (build.py's KBBK, D3's FX9: the bank after the
+    chips'), from the build: the -d:KBBK of bank 1's assembly, on its label
+    file's command line; None with no build yet."""
+    path = BUILD / 'cart8m-sysa.lab'
+    if not path.exists():
+        return None
+    m = re.search(r' -d:KBBK=(\d+)', open(path, encoding='latin-1').read(4096))
+    return int(m[1]) if m else None
 
 
 def chipbank():
@@ -321,7 +332,9 @@ def _counter(n, t1, screens, events, out):
     return miss
 
 
-# self-xl: its lines' look (the 87.5 s look since D3's FX7, stage A's
+# self-xl: its lines' look (the 88.0 s look since D3's FX9: test 1's
+# self-check counts test 2's bank too, 0.23 s more; the 87.5 s look since
+# D3's FX7, stage A's
 # second reads: the hand-over 0.50 s later on an XL/XE, the looks of the
 # checks moved by that; TEST 1 PASS from 86.6 s since 0.16's Task 5b,
 # the XL/XE's $E000 half read only when shown: 0.4 s less; the 87.0 s look,
@@ -334,7 +347,7 @@ def _counter(n, t1, screens, events, out):
 # spdone, 78.39 s with its 6 s), and the lowest S it allows while test
 # 1's readers are in page 1 ($0100-$018F; the build stops them at
 # $01C0): 8 bytes down from $FF
-SELFXL = 87.5
+SELFXL = 88.0
 S_LOW = 0xF7
 
 
@@ -353,7 +366,9 @@ def _stack_low(screens, events, out):
 
 # the game-* checks: an XEGS by its 32K chip, and their looks
 XEGS = ['--xegs', '--osrom', '@D50260D1']
-GAMET = 88.0                # (the 88.0 s look since D3's FX7: stage A's second reads, the
+GAMET = 88.5                # (the 88.5 s look since D3's FX9: test 1's self-check counts
+                            # test 2's bank too, 0.23 s more; the 88.0 s look since D3's
+                            # FX7: stage A's second reads, the
                             # hand-over 0.50 s later; TEST 1 PASS from 87.1 s since 0.16's Task 5b, the $E000
                             # half read only when shown: the 87.5 s look, not yet at
                             # GAMET - 1; from 87.50 s since Task 5, every ROM read twice;
@@ -2195,14 +2210,15 @@ CHECKS = {
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too, the ROM phase's included, and the
-    # chips' bank (D3's FX5, ruling R58: the last one checked): 88 banks
-    # (0-2, 5-88 and 115; 87 before the chips' bank, 86 and 5-87 before
-    # 0.16's console bank; the count read from the build, skbanks()). The
+    # chips' bank (D3's FX5, ruling R58) and test 2's (D3's FX9: the last
+    # one checked): 89 banks (0-2, 5-88, 115 and 116; 88 before test 2's
+    # bank, 87 before the chips' bank, 86 and 5-87 before 0.16's console
+    # bank; the count read from the build, skbanks()). The
     # cartridge takes the CRC32 from a table in low RAM (t_rom.asm's
     # crctab): 0.23 s a bank, from about 58.4 s to about 78.6 s (measured
     # with looks 0.05 s apart before the chips' bank: BANK 1 OF 87 first at
-    # 58.4 s, the result's line first at 78.6 s; the chips' bank adds its
-    # 0.23 s at the end; the dead test's pass holds
+    # 58.4 s, the result's line first at 78.6 s; the chips' bank and test
+    # 2's add 0.23 s each at the end; the dead test's pass holds
     # 15 s, show.asm's spdone, and with 0.16's console the suite is reached
     # at 17.20 s, 16.87 s before it; 0.16's Task 5 reads the OS twice
     # first, 0.3 s). The two looks stand 1.2-1.5 s to each side of that, so a
@@ -2610,8 +2626,9 @@ def layout(raw, name):
     """Every bank's tail as the plan's table says; the dead banks (from bank
     5: jmp at $A000 and $A003, rts at $A006) carry the ordinary header and a
     right CRC32, every other bank the diag header; every sum right; the code
-    banks (0-2) and the chips' bank (chipbank(), D3's FX5: its $A000 and
-    $A003 a JMP $BFE0, its $A006 a JMP) a right CRC32 too."""
+    banks (0-2), the chips' bank (chipbank(), D3's FX5: its $A000 and $A003
+    a JMP $BFE0, its $A006 a JMP) and test 2's (kbbank(), D3's FX9: a
+    system bank's JMP $BFE0, then JMP warm) a right CRC32 too."""
     import zlib
     bad = []
     banks = [raw[i:i + 0x2000] for i in range(0, len(raw), 0x2000)]
@@ -2619,6 +2636,9 @@ def layout(raw, name):
     if chip is None or banks[chip][:7] != bytes.fromhex('4CE0BF4CE0BF4C'):
         bad.append(f"the chips' bank {chip}: not chipbank.asm's entries (JMP $BFE0 twice, "
                    f'then a JMP)')
+    kb = kbbank()
+    if kb is None or banks[kb][:4] != bytes.fromhex('4CE0BF4C'):
+        bad.append(f"test 2's bank {kb}: not a system bank's entries (JMP $BFE0, then a JMP)")
     dead = [i for i, b in enumerate(banks)
             if i >= 5 and b[0] == 0x4C and b[3] == 0x4C and b[6] == 0x60]
     if not dead or dead != list(range(5, 5 + len(dead))):
@@ -2631,11 +2651,12 @@ def layout(raw, name):
                 bad.append(f'bank {i} ${0xA000 + at:04X}: {b[at:at + len(exp)].hex()} != {exp.hex()}')
         if (sum(b) - b[0x1FEE] - b[0x1FEF]) & 0xFFFF != b[0x1FEE] | b[0x1FEF] << 8:
             bad.append(f'bank {i}: sum wrong')
-        if ((i < 3 or i in dead or i == chip)
+        if ((i < 3 or i in dead or i in (chip, kb))
                 and struct.unpack('<I', b[0x1FF6:0x1FFA])[0] != zlib.crc32(b[:0x1F00])):
             bad.append(f'bank {i}: CRC32 wrong')
     print(f'{name}: {len(banks)} banks, dead banks {dead[0] if dead else "-"}-'
-          f"{dead[-1] if dead else '-'}, the chips' bank {chip}: {'PASS' if not bad else 'FAIL'}")
+          f"{dead[-1] if dead else '-'}, the chips' bank {chip}, test 2's {kb}: "
+          f"{'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad) + font_layout(banks, dead, chip)
@@ -2705,7 +2726,7 @@ def static():
             + static_pokey() + static_bus() + static_serial() + static_speaker(table)
             + static_stagea_timer()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
-            + static_suite_vcount())
+            + static_suite_vcount() + static_suite_piachk())
 
 
 LSTLINE = re.compile(r'^\s*\d+ ([0-9A-F]{4}) ((?:[0-9A-F]{2} )*[0-9A-F]{2})(?: \+)?\s+(.*)$')
@@ -3037,6 +3058,76 @@ def static_suite_vcount():
         print(f'  not counted, BAREVC (no room in an image): {name} {lab} ({lines(at)})')
     for (name, lab), at in work.items():
         print(f'  not a wait: {name} {lab} ({lines(at)}): {VCWORK[name, lab]}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def lst_code(path):
+    """A listing's instructions in the order MADS assembled them (read as
+    lst_jumps reads it): [(pc, the source's mnemonic, its operand)], for
+    each line with bytes whose source starts with a 6502 mnemonic (no dta
+    or .byte line)."""
+    out = []
+    for ln in open(path, encoding='latin-1'):
+        m = LSTLINE.match(ln.rstrip('\n'))
+        if not m:
+            continue
+        words = m[3].split(';')[0].split()
+        if words and words[0].upper() not in MNEMS and len(words) > 1:
+            words = words[1:]           # (a label first)
+        if not words or words[0].upper() not in MNEMS:
+            continue
+        out.append((int(m[1], 16), words[0].upper(), words[1] if len(words) > 1 else ''))
+    return out
+
+
+MNEMS = {'ADC', 'AND', 'ASL', 'BCC', 'BCS', 'BEQ', 'BIT', 'BMI', 'BNE', 'BPL', 'BRK', 'BVC',
+         'BVS', 'CLC', 'CLD', 'CLI', 'CLV', 'CMP', 'CPX', 'CPY', 'DEC', 'DEX', 'DEY', 'EOR',
+         'INC', 'INX', 'INY', 'JMP', 'JSR', 'LDA', 'LDX', 'LDY', 'LSR', 'NOP', 'ORA', 'PHA',
+         'PHP', 'PLA', 'PLP', 'ROL', 'ROR', 'RTI', 'RTS', 'SBC', 'SEC', 'SED', 'SEI', 'STA',
+         'STX', 'STY', 'TAX', 'TAY', 'TSX', 'TXA', 'TXS', 'TYA'}
+
+
+def static_suite_piachk():
+    """D3's FX9, the call-site rule: in every image whose own boot draws the
+    machine line (build.py's PIABOOT), where build.py gives it PIACHK (all
+    but NOPIA's, no room), the suite's PIA check (common/piachk.asm) comes
+    just before the machine test: JSR PIACHK, then only its carry's store
+    (LDA #0, ROL, STA PIABAD), then JSR DETECT, each JSR to its label's
+    address; and in NOPIA's images no JSR PIACHK at all. Read from each
+    image's listing (build/<name>.lst, lst_code)."""
+    import build
+    bad, have = [], []
+    for n in build.PIABOOT:
+        lab = labels_of(BUILD / f'{n}.lab')
+        code = lst_code(BUILD / f'{n}.lst')
+        calls = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'PIACHK']
+        dets = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'DETECT']
+        if n in build.NOPIA:
+            if calls:
+                bad.append(f'{n}: JSR PIACHK at ${code[calls[0]][0]:04X}, but build.py has no '
+                           f'room for it there (NOPIA)')
+            continue
+        want = [('JSR', 'PIACHK'), ('LDA', '#0'), ('ROL', ''), ('STA', 'PIABAD'), ('JSR', 'DETECT')]
+        if len(calls) != 1 or len(dets) != 1:
+            bad.append(f'{n}: {len(calls)} JSR PIACHK and {len(dets)} JSR DETECT, not one each')
+            continue
+        got = [(m, a.upper()) for _, m, a in code[calls[0]:calls[0] + 5]]
+        if got != want or dets[0] != calls[0] + 4:
+            bad.append(f'{n}: after JSR PIACHK {got[1:]}, not {want[1:]}')
+            continue
+        img = (BUILD / f'{n}.bin').read_bytes()
+        base = lab['LOAD']
+        for i, name in ((calls[0], 'PIACHK'), (dets[0], 'DETECT')):
+            pc = code[i][0]
+            op = img[pc - base:pc - base + 3]
+            if op != bytes([0x20, lab[name] & 0xFF, lab[name] >> 8]):
+                bad.append(f'{n}: ${pc:04X} is {op.hex()}, not JSR {name} (${lab[name]:04X})')
+        have.append(n)
+    print(f"the suite's PIA check just before its machine test (FX9: JSR PIACHK, its carry to "
+          f"PIABAD, JSR DETECT): {len(have)} images, none in the {len(build.NOPIA)} without room: "
+          f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)

@@ -22,7 +22,8 @@ NPORT	= T3D+$02		; joystick ports on this machine (paddles: twice)
 	.ifdef ROM		; (the cartridge)
 	.ifndef ROMLINES	; its bank 2 has no t_rom.asm: test 1's ROMHAVE
 ROMHAVE	= T3D+$1C		; there, for putpass (RH_SK: the count skipped).
-	.endif			; build.py stops the build if the banks' differ
+RH_NP	= $20			; build.py stops the build if the banks' differ
+	.endif			; (and RH_NP, t_rom.asm's: final)
 	.endif
 TSCR	= T3D+$20		; $20-$5F: scratch, each test its own use
 
@@ -371,13 +372,13 @@ tr_nl
 	sta CONTVEC
 	lda #>tr_go
 	sta CONTVEC+1
-	.ifdef RAMRULE		; (t_rom.asm: the RAM test in this load)
-	lda ROMHAVE		; not judged, the RAM not tested, or the
-	and #RH_NJ|RH_NT|RH_SK	; cartridge's count skipped: at best "not
-	bne tr_pt		; every test ran", yellow
-	.endif
+	.ifdef T1PART		; (t_rom.asm: RAMRULE, the RAM test in this load;
+	lda ROMHAVE		; PIACHK, D3's FX9) not judged, the RAM not
+	and #RH_NJ|RH_NT|RH_SK|RH_NP	; tested, the cartridge's count
+	bne tr_pt		; skipped, or a part not checked (the PIA): at
+	.endif			; best "not every test ran", yellow
 	jmp pass
-	.ifdef RAMRULE
+	.ifdef T1PART
 tr_pt	jmp partial
 	.endif
 tr_go	lda #0
@@ -639,8 +640,19 @@ fi_all
 	.endif
 	.ifdef ROM
 	lda ROMHAVE		; (test 1's count of the cartridge's banks skipped:
-	lsr			; t_rom.asm's RH_SK)
+	.ifdef PIACHK		; t_rom.asm's RH_SK; or a part it didn't check,
+	and #RH_SK|RH_NP	; the PIA: RH_NP, D3's FX9)
+	bne partial
+	.else
+	lsr
 	bcs partial
+	.endif
+	.elseif .def PIACHK
+	.ifdef ROMLINES		; (a part test 1 didn't check, the PIA: RH_NP,
+	lda ROMHAVE		; D3's FX9)
+	and #RH_NP
+	bne partial
+	.endif
 	.endif
 	jmp pass		; all passed: the charge, twice
 fi_bad	jmp report

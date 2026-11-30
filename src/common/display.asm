@@ -11,8 +11,15 @@
 ; out (machtest.asm). (Not by what $C000 reads: nothing answers there on a
 ; 400/800, an idle bus reads back anything, and a chip in its math socket
 ; answers there: real 800s were taken for an XL/XE that way.)
+; PIACHK (D3's FX9): with the PIA bad (boot.asm's piachk: PIABAD) there is
+; no port B to read: no PBCTL write (plan call P13), MACHINE stays 0, and
+; the machine line names no machine (info.asm's machinfo).
 detect	lda #0
 	sta MACHINE
+	.ifdef PIACHK
+	lda PIABAD
+	bne dt_pal
+	.endif
 	ldx PBCTL
 	txa
 	and #$FB		; $D301 = the direction register
@@ -235,4 +242,9 @@ pagebank rol
 	clc
 	adc #1
 	rts
+	.endif
+
+	.ifdef PIACHK		; boot.asm's PIA check (D3's FX9): P_PIAX's macro
+	icl '../deadtest/probe.asm'	; (piachk.asm needs it first)
+	icl '../common/piachk.asm'
 	.endif

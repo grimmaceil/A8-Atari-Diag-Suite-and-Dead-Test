@@ -129,6 +129,14 @@ CHIPBAD	= BADMASK+0	; the cartridge: the chips its RAM test's probes found bad
 CARTIN	= BADMASK+$0F	; nonzero: a cartridge sits over RAM, the 8K under it
 			; untested (tape1's cartchk; BADMASK's entry 15, which
 			; nothing else uses or clears)
+PIABAD	= AIABAD+$0F	; 1: the suite's PIA check at its boot found the PIA
+			; bad (boot.asm's piachk, D3's FX9): no machine named
+			; (FOUND: ? (PIA BAD), info.asm), MACHINE 0 (detect:
+			; no port B read), so nothing writes PORTB; test 1's OS
+			; lines NOT CHECKED (PIA). AIABAD's entry 15, which only
+			; merr writes, by bank (1-9): cleared with BSS (the
+			; boot, again) and set again there. (Not a byte of its
+			; own: every other byte of the page is some program's)
 
 ; Zero page, used only after low RAM passes.
 PTR	= $80

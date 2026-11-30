@@ -109,7 +109,7 @@ def _skipat(t, t1, screens, events, out):
     """('fn', ...) t1-skip's bank: the n of SKIPPED AT BANK n (first seen
     by t1 s) is the counter's last look before the press (t s) or a few
     banks on, and below the last bank (test 1's count, SKBANKS in the
-    build's labels: 88 with the chips' bank). (A top-level function, for
+    build's labels: 89 with the chips' bank and test 2's). (A top-level function, for
     suitepool's processes: functools.partial(_skipat, t, t1).)"""
     last = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
             open(BUILD / 'cart8m-sysa.lab', encoding='latin-1')) if len(p) == 3}['SKBANKS']
@@ -346,7 +346,10 @@ CHECKS = {
     # test 1 run again after the RAM test, run again from the menu, found a
     # fault: NOT JUDGED, and its earlier run's PASS gone (MRUN's bit
     # cleared), not kept on its line, the menu or the results. The 32k+
-    # tape (the reviewer's case): S at 6 s, test 1 judged (PASS, from 16 s);
+    # tape (the reviewer's case): S at 5 s, in bank 2, before bank 3's
+    # march has found its D4 (since D3's FX9 the image is a page longer,
+    # so the RAM test reaches bank 3 at 5.3 s, 0.1 s sooner, and finds it
+    # before 6 s, v0.16's S), test 1 judged (PASS, from 12.8 s);
     # START at 20 the menu; 0 at 24 the RAM test again, bank 3 D4 found
     # (its summary by 50 s); START at 62 the menu; 1 at 68 test 1; START at
     # 72 the menu, test 1 not run. The cartridge's own path (bank 0's RAM
@@ -354,7 +357,7 @@ CHECKS = {
     # judged (from 44 s); START at 46 the menu; 0 at 48, the summary by
     # 74 s; START at 76 the menu; 1 at 80; START at 84 the menu
     't1-32k-rerun': ('diag-32k-xl-xe.cas', ['--xl', '--stuck', '3:5:0',
-                                            '--kb', 'BE:6:1,32:24:0.3,1F:68:0.3',
+                                            '--kb', 'BE:5:1,32:24:0.3,1F:68:0.3',
                                             '--con', 'START:20,START:62,START:72'],
                      [(16, 20, 'TEST 1 PASS'), (20, 24, ' 1 ROMS             PASS'),
                       (62, 66, ' 0 RAM              fail 3'),
@@ -582,6 +585,54 @@ CHECKS = {
                         [(T1U8X, 'OS XL/XE   unknown'), (T1U8X, 'OS $C000   unknown'),
                          (T1U8X, 'OS $E000   REV 2             $397BAA67'),
                          (T1U8X, '!unstable'), (T1U8X, 'TEST 1 fail, ITEMS 3')]),
+
+    # D3's FX9 (plan call P13): the suite checks the PIA before its machine
+    # line, and test 1 and the bank 4 test check port B as a live port.
+    # t1-xl-pia-a1h-30: A1 (the PIA's RS0) at 1 from 30 s, on the XL/XE as
+    # the MiSTer's settings had it (the fault core's "PIA A1 at 1 from
+    # 30s"): the dead test passes and hands over before it (18.2 s), so
+    # the suite's boot finds the PIA good; then every PORTB read is PBCTL
+    # ($3C). The bank 4 test's before-check (bit 0 = 1, the OS in) fails:
+    # the summary's row says NOT CHECKED, never NOT FOUND; test 1's
+    # self-test switch's before-check (PORTB AND #$81 = $81) fails: its OS
+    # line says NOT CHECKED (PIA), never unknown, and no OS item (never
+    # TEST 1 fail); BASIC's and the game's switches the same. Its result
+    # is "not every test ran" (yellow from 91.6 s, measured), never the
+    # charge (AUDF1 81). 57e307e: bank 4 NOT FOUND, OS XL/XE unknown, TEST
+    # 1 fail, ITEMS 3. (A 400/800 twin would show nothing: its suite makes
+    # no PORTB switch, and FX5's PIA BAD names it either way.)
+    # t1-xl-30-none: its twin with no fault (a cover): TEST 1 PASS, bank 4
+    # PASS
+    't1-xl-pia-a1h-30': ('diag-cart-8mbit.car', XL3 + ['--piaa1', '1', '--piaaat', '30'],
+                         [(120, '!OS XL/XE   unknown'), (120, '!TEST 1 fail'),
+                          (120, 'OS XL/XE   NOT CHECKED (PIA)'),
+                          (120, 'BASIC      NOT CHECKED (PIA)'),
+                          (120, 'GAME       NOT CHECKED (PIA)'),
+                          (120, '!7 BANK 4 $C000-$FFFF      NOT FOUND'),
+                          (120, '7 BANK 4 $C000-$FFFF      NOT CHECKED'),
+                          ('ev', 60, 120, 0xD01A, 0x1C, 'min', 1),
+                          ('ev', 60, 120, 0xD200, 81, 'max', 0)]),
+    't1-xl-30-none': ('diag-cart-8mbit.car', XL3,
+                      [(120, 'TEST 1 PASS'), (120, '7 BANK 4 $C000-$FFFF      PASS')]),
+    # the machine line with the PIA bad from power-on (A0, the PIA's RS1,
+    # at 0: port A's registers and port B's are one): the 32K tape (the
+    # OS's tape boot needs no port B, so it loads), whose boot runs piachk
+    # just before detect: FOUND: ? (PIA BAD), never a machine; on the XL/XE
+    # (XL3) and a 48K 400/800. And test 1 (on by itself from the summary,
+    # its page up by 60 s): its OS lines NOT CHECKED (PIA), no OS item
+    # (never TEST 1 fail). 57e307e: FOUND: 400/800  RAM 48K on both, and on
+    # the XL/XE test 1 failing the OS as three unknown chips (ITEMS 3).
+    # found-xl-good and found-800-good, the same with no fault (covers):
+    # the machine named as before. (One machine each: the 32K tape's
+    # checks name the machine they run on.)
+    'found-xl-pia-a0': ('diag-32k-xl-xe.cas', XL3 + ['--piaa0', '0'],
+                        [(60, 'FOUND: ? (PIA BAD)'), (60, '!FOUND: 400/800'),
+                         (60, 'OS $D800   NOT CHECKED (PIA)'), (60, '!TEST 1 fail')]),
+    'found-800-pia-a0': ('diag-32k-xl-xe.cas', ['--piaa0', '0'],
+                         [(60, 'FOUND: ? (PIA BAD)'), (60, 'OS $D800   NOT CHECKED (PIA)'),
+                          (60, '!TEST 1 fail')]),
+    'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'FOUND: XL/XE')]),
+    'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, 'FOUND: 400/800')]),
 }
 
 

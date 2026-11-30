@@ -169,7 +169,8 @@ name, and every screen shows it at the right of the title bar.
       "PIA A1 at 0/1 from 30s", which went undetected). The probes run
       from a bank of their own, the chips' bank (115, after the words:
       no other bank moved), with a copy of the suite's font for the
-      screen it runs under; test 1's self-check counts it (88 banks).
+      screen it runs under; test 1's self-check counts it (88 banks; 89
+      with test 2's bank, FX9 below).
       Bank 0 has 602 bytes left before its font. Stage A's frame wait and
       its older POKEY checks are one copy with the suite's (`probe.asm`'s
       `FRAMESX`, `P_POKEY1`), every dead-test image byte for byte as
@@ -207,6 +208,34 @@ name, and every screen shows it at the right of the title bar.
       for that round.) Read banks 72 and 81 only.
       `rid8-nochip-f`, `-noise`, `rid8-flaky-f`, `rid8-flaky-e`,
       `rid8-mix-repl`; `rid8-wset` as before.
+    - **The suite checks the PIA before its machine line, and test 1
+      checks port B as a live port** (FX9): on an XL/XE with a PIA select
+      fault the suite took the machine for a 400/800 (`FOUND: 400/800
+      RAM 48K`), and its tests then failed the OS; and with the PIA's A1
+      at 1 after the hand-over (the fault core's "PIA A1 at 1 from 30s")
+      the summary said `7 BANK 4 $C000-$FFFF  NOT FOUND` and test 1
+      `OS XL/XE unknown`, `TEST 1 fail, ITEMS 3`: the PIA's fault blamed
+      on the RAM and the OS ROM. Now every program's start runs the PIA
+      check (`piachk`: it reads the control registers before it writes
+      any) just before it reads the machine; with the PIA bad the line
+      reads `FOUND: ? (PIA BAD)  RAM 48K  NTSC`, nothing switches port B,
+      and test 1's OS lines say `NOT CHECKED (PIA)`. Each switch of port
+      B (test 1's self-test ROM, BASIC and the XEGS's game, the RAM test's
+      bank 4) reads the bits it changes before (what it knows is there)
+      and after (the new value), never the value it just wrote back: one
+      that fails leaves that part `NOT CHECKED (PIA)` (bank 4's row
+      `NOT CHECKED`), never an OS fault or `NOT FOUND`, and test 1's
+      result "not every test ran" (yellow). Too big for some images,
+      which keep the old way: `diag-8k-01-ram`, `-02-rom`, `-03-input`,
+      `-06-video`, `diag-8k-memtest` (and their disks), the boot disk's
+      RAM piece for 8K machines and the cartridge's long memory test
+      (build.py prints which). On the cartridge test 2 (the keyboard)
+      moved to a bank of its own (116, after the chips': no other bank
+      moved) to make room in bank 1; test 1's self-check counts 89 banks.
+      `t1-xl-pia-a1h-30`, `t1-xl-30-none`, `found-xl-pia-a0`,
+      `found-800-pia-a0`, `found-xl-good`, `found-800-good`, and a
+      `--static` rule: in every image with it, `jsr piachk` just before
+      `jsr detect`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

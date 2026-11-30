@@ -1,6 +1,7 @@
 ; piachk: does the PIA answer as a PIA? The suite's own check (D3: FX5's
 ; chip probes after the RAM test, chipchk.asm; FX9's check before the
-; machine line will call it too), with RAM and the stack: the dead test's
+; machine line, boot.asm, just before detect: display.asm includes this
+; file there, PIACHK), with RAM and the stack: the dead test's
 ; P_PIAX (deadtest/probe.asm, which the includer brings in first: its
 ; macros), run as the hand-over's gate runs it, between two reads and the
 ; writes that select the registers it needs.
@@ -26,21 +27,21 @@ DDRB	= $D301
 piachk	lda PACTL		; 1. reads first: both control registers as
 	and #$3F		; the suite left them
 	cmp #$3C
-	bne pk_no
+	bne pia_no
 	lda PBCTL
 	and #$3F
 	cmp #$3C
-	beq pk_rd
-pk_no	sec			; (a read wrong: nothing written)
+	beq pia_rd
+pia_no	sec			; (a read wrong: nothing written)
 	rts
-pk_rd	lda #$38		; 2. the direction registers
+pia_rd	lda #$38		; 2. the direction registers
 	sta PACTL
 	sta PBCTL
-	P_PIAX pk_ok, pk_bad, pk_bad
-pk_ok	clc
-	bcc pk_sel
-pk_bad	sec
-pk_sel	lda #$3C		; the ports again (C kept)
+	P_PIAX pia_ok, pia_bd, pia_bd
+pia_ok	clc
+	bcc pia_sl
+pia_bd	sec
+pia_sl	lda #$3C		; the ports again (C kept)
 	sta PACTL
 	sta PBCTL
 	rts

@@ -72,9 +72,24 @@
 ; ignore"): the RAM test ran in another load, likely another power-on, so
 ; test 1 there reads every ROM as before.
 ;
+; PIACHK (D3's FX9, plan call P13: build.py gives it where it fits, and
+; prints which): port B as a live port. Each switch of PORTB (the
+; self-test ROM in, BASIC in, the XEGS's game in) first reads the bits it
+; changes at their known values (PORTB AND #$81 = $81 before the
+; self-test's; bit 1 = 1, BASIC out, before BASIC's; bits 1 and 6 = 1
+; before the game's), then the changed bit at its new value. Never a
+; compare with the value just written: with the PIA's A1 at 1 a PORTB read
+; is PBCTL ($3C), and a write lands there and reads back. A switch that
+; fails either way (A1 at 1: the before-read; A0 at 0, port A's inputs:
+; the after-read) leaves the part behind it not checked (RN_PIA: its line
+; NOT CHECKED (PIA), no name, no CRC), never an item, and the result at
+; best "not every test ran" (RH_NP: tresult, final). With the PIA bad at
+; the boot (boot.asm's piachk: PIABAD; the machine line then names none)
+; the OS is not read at all: its lines NOT CHECKED (PIA).
+;
 ; The CRC32 is the reflected one, polynomial $EDB88320. A tape or a disk
 ; takes it a bit at a time (crcpg: no room for a 1K table in 8K). The
-; cartridge (ROM) has 87 banks to check on the 8 Mbit, so it takes it a byte
+; cartridge (ROM) has 89 banks to check on the 8 Mbit, so it takes it a byte
 ; at a time from a table it makes in low RAM first (crctab, CRCT0-CRCT3):
 ; the same CRC32s, about seven times as fast.
 ;
@@ -107,11 +122,21 @@ ROMGAME	= 1
 	.ifdef RAM8		; the RAM test in this load (common.asm's tresult
 RAMRULE	= 1			; and tline too): above
 	.endif
+	.ifdef RAMRULE		; common.asm's tresult: test 1's own result can
+T1PART	= 1			; be "not every test ran" (RH_NJ, RH_NT, RH_SK;
+	.elseif .def PIACHK	; RH_NP)
+T1PART	= 1
+	.endif
 RH_NJ	= $80			; ROMHAVE bit 7: not judged, a RAM fault (RAMRULE)
 RH_NT	= $40			; bit 6: the RAM not tested
 RH_SK	= $01			; bit 0: the cartridge's count skipped (ROM: SKAT)
+RH_NP	= $20			; bit 5: a part not checked, the PIA (PIACHK: a
+				; port B switch failed, or PIABAD)
 RN_UNST	= $FE			; a name number: the two reads differ (UNSTABLE;
 				; $FF: unknown). Above every name (romtab.asm)
+RN_PIA	= $FD			; a name number: not checked, port B didn't
+				; switch (PIACHK): NOT CHECKED (PIA). Above every
+				; name too
 	.ifdef C8RIDE		; (build.py's flag: a tape or a disk with room;
 CRC8	= TSCR+$2A		; its twice_report reads this label) the CRC-8
 				; (zero page, as CRC: the 32k+ tape's self-test
@@ -133,9 +158,10 @@ OSID	= T3D+$17		; 3   slot 4, so the numbers sit after its CRC32)
 BASID	= T3D+$1A
 GAMEID	= T3D+$1B
 ROMHAVE	= T3D+$1C		; bit 1: BASIC read, bit 2: halves read, bit 3:
-				; the game read, bit 4: no game under OS rev 4;
-				; bits 6 and 7: the RAM (RH_NT, RH_NJ); bit 0: the
-				; count skipped (RH_SK)
+				; the game read (bits 1 and 3: or not checked,
+				; RN_PIA), bit 4: no game under OS rev 4; bits 6
+				; and 7: the RAM (RH_NT, RH_NJ); bit 0: the
+				; count skipped (RH_SK); bit 5: RH_NP
 SKAT	= T3D+$1D		; the cartridge: the bank its count was skipped at
 GAMETAIL	= $BFF0			; 16: gameread's bytes, to tell a game ROM by
 GAMEK	= 48			; RAMK from here: RAM at $A000-$BFFF (the RAM the
@@ -145,7 +171,7 @@ GAMEK	= 48			; RAMK from here: RAM at $A000-$BFFF (the RAM the
 OSID	= T3D+$13		; 3: name number of each OSCRC ($FF: unknown)
 BASID	= T3D+$16
 ROMHAVE	= T3D+$17		; bit 1: BASIC read, bit 2: halves read; bits 6
-	.endif				; and 7: the RAM (RH_NT, RH_NJ)
+	.endif				; and 7: the RAM (RH_NT, RH_NJ); bit 5: RH_NP
 BWAT	= $0100			; the cartridge: its BASIC and bank readers, in
 BWHAVE	= $8B			; low RAM; nonzero: BASIC was there / a bank failed
 				; (the bottom of the stack page, which is the
@@ -205,6 +231,14 @@ tr_ram
 	.ifdef ROM
 	jsr crctab		; the CRC32 table, for every read below
 	.endif
+	.ifdef PIACHK		; the PIA bad at the boot (boot.asm's piachk:
+	lda PIABAD		; PIABAD): the OS not read, its lines NOT
+	beq tr_rd		; CHECKED (PIA), no item
+	lda #RH_NP
+	ora ROMHAVE
+	sta ROMHAVE
+	bne tr_np		; (always)
+	.endif
 tr_rd
 	.ifdef C8RIDE		; the OS, twice: the CRC32 and a CRC-8 beside it,
 	lsr C8ONLY		; then the CRC-8 alone (crcid: RN_UNST where the
@@ -222,6 +256,11 @@ tr_sv	lda OSCRC,x		; differ)
 	bpl tr_sv
 	jsr osread
 	.endif
+	.ifdef PIACHK		; the self-test's switch failed (osread: RH_NP):
+	lda ROMHAVE		; the OS not checked either
+	and #RH_NP
+	bne tr_np
+	.endif
 	jsr osids		; C set: one isn't a pass
 	ldx #2
 tr_un	lda OSID,x		; one unstable: item 1 (EOR keeps C)
@@ -235,6 +274,13 @@ tr_un	lda OSID,x		; one unstable: item 1 (EOR keeps C)
 tr_flk	lda #1
 tr_osb	ora BADMASK+1
 	sta BADMASK+1
+	.ifdef PIACHK
+	bne tr_osok		; (always)
+tr_np	lda #RN_PIA		; not checked (PIA): each OS line says so
+	sta OSID
+	sta OSID+1
+	sta OSID+2
+	.endif
 tr_osok	jsr mixed
 	jsr selfchk		; this program's own copy
 	bcc tr_bas
@@ -405,8 +451,19 @@ or_xl	jsr crcnew		; XL/XE: the whole 16K image
 ; be outside the window (checked below).
 	lda PORTB		; the self-test ROM in, for $D000-$D7FF
 	pha
+	.ifdef PIACHK		; port B as a live port (above): before, bits 7
+	and #$81		; and 0 = 1 (the self-test out, the OS in); not
+	cmp #$81		; so: nothing written
+	bne or_nw
+	pla
+	pha
+	.endif
 	and #$7F
 	sta PORTB
+	.ifdef PIACHK		; after: bit 7 = 0 (in); not so: put back
+	lda PORTB
+	bmi or_pb
+	.endif
 	lda #$50
 	ldx #8
 	jsr crcpg
@@ -425,6 +482,20 @@ or_xl	jsr crcnew		; XL/XE: the whole 16K image
 	jsr crcpg
 	ldy #0
 	jmp crcput
+	.ifdef PIACHK
+or_pb	pla			; (put back what it read)
+	pha
+	sta PORTB
+or_nw	pla
+	lda #RH_NP		; the OS not checked (t_rom: RN_PIA, no item)
+	ora ROMHAVE
+	sta ROMHAVE
+	.ifdef CHAIN
+	jmp scr_re
+	.else
+	rts
+	.endif
+	.endif
 ; or_e0: the XL/XE's $E000 half on its own, into OSCRC+8: osids reads it
 ; (twice) only when the whole image is unknown or unstable, as it shows
 ; the halves only then.
@@ -547,6 +618,28 @@ mixed	ldx OSID+1
 	sta BADMASK+1
 mx_x	rts
 
+	.ifdef PIACHK
+; bs_np, gm_np: BASIC's or the game's switch of port B failed (above): its
+; line says NOT CHECKED (PIA) (its name number RN_PIA, its ROMHAVE bit:
+; romline), no item, the result at best "not every test ran" (RH_NP). C
+; clear (no second read), Y 0 (gameread: no NONE line).
+bs_np	ldx #BASID-OSID
+	lda #2
+	.ifdef ROMGAME
+	bne pt_np
+gm_np	ldx #GAMEID-OSID
+	lda #8
+	.endif
+pt_np	ora #RH_NP
+	ora ROMHAVE
+	sta ROMHAVE
+	lda #RN_PIA
+	sta OSID,x
+	ldy #0
+	clc
+	rts
+	.endif
+
 	.ifdef ROM
 ; basread, on the cartridge: the XL/XE's built-in BASIC into BASICCRC. C
 ; clear: none (a 400/800, where this cartridge has the slot, or a 1200XL).
@@ -562,6 +655,9 @@ bx_xl	jsr bwcopy
 	jsr crcnew
 	jsr BWAT
 	lda BWHAVE
+	.ifdef PIACHK		; $FF: port B didn't switch BASIC in (bw_src):
+	bmi bs_np		; not checked
+	.endif
 	cmp #1			; C set: BASIC
 	bcc bx_x
 	ldx #3
@@ -602,6 +698,9 @@ gameread	ldy #0
 	sta DMACTL
 	ldy #1
 	lda BWHAVE
+	.ifdef PIACHK		; $FF: port B didn't switch the game in (xg_src):
+	bmi gm_np		; not checked
+	.endif
 	cmp #1			; C set: a game
 	bcc gr_x
 	ldx #3
@@ -642,8 +741,19 @@ gc_crc	lda crcpg,x
 ; game. (A write can't tell a ROM. The last 16, a cartridge's tail: Missile
 ; Command's first 2K is all $00, as RAM nothing has written to can be.)
 xg_src	sta CARTOFF		; the cartridge off
+	.ifdef PIACHK		; (BWHAVE $FF: port B didn't switch, gameread's
+	lda #$FF		; not checked)
+	sta BWHAVE
+	.endif
 	lda PORTB
 	pha
+	.ifdef PIACHK		; port B as a live port (above): before, BASIC
+	and #$42		; and the game out (bits 1 and 6 = 1); not so:
+	cmp #$42		; nothing written
+	bne xg_nw
+	pla
+	pha
+	.endif
 	ora #$42		; BASIC out, the game out
 	sta PORTB
 	ldx #15
@@ -654,6 +764,11 @@ xg_sv	lda GAMETAIL,x
 	lda PORTB
 	and #$BF		; the game in
 	sta PORTB
+	.ifdef PIACHK		; after: bit 6 = 0; not so: put back
+	lda PORTB
+	and #$40
+	bne xg_out
+	.endif
 	lda #0
 	sta BWHAVE
 	ldy #8
@@ -679,6 +794,10 @@ xg_rom	inc BWHAVE
 	jsr BWAT+xg_end-xg_src
 xg_out	pla
 	sta PORTB
+	.ifdef PIACHK
+	pha			; (xg_nw's PLA: the stack as it was)
+xg_nw	pla
+	.endif
 	ldx #3-OTHER		; this bank back in
 	sta $D500,x
 	rts
@@ -687,9 +806,9 @@ xg_end
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
-; meanwhile (sk_show): the 8 Mbit has 88 (the code banks, the dead test's
-; program banks and, last, the chips' bank: CHIPBK, D3's FX5), about 20 s
-; of them. Row 6 says
+; meanwhile (sk_show): the 8 Mbit has 89 (the code banks, the dead test's
+; program banks, the chips' bank, CHIPBK, D3's FX5, and last test 2's,
+; KBBK, D3's FX9: SKBANKS), about 20 s of them. Row 6 says
 ; START SKIPS THIS CHECK: START or fire (either stick) between two banks
 ; ends it there (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy
@@ -722,7 +841,16 @@ sk_db	stx MTMP		; banks are data, as the hello's bank)
 	jsr sk_show
 	ldx MTMP
 	jsr BWAT+bk_src-bw_src
+	.ifdef KBBK		; and test 2's (D3's FX9: build.py's build_car)
+	ldx #KBBK
+	stx MTMP
+	jsr sk_show
+	ldx MTMP
+	jsr BWAT+bk_src-bw_src
+SKBANKS	= CODEBK+DEADCODE+2
+	.else
 SKBANKS	= CODEBK+DEADCODE+1
+	.endif
 	.else
 SKBANKS	= CODEBK+DEADCODE
 	.endif
@@ -897,6 +1025,11 @@ br_xl	lda $D013		; TRIG3: 1 = a cartridge in the slot
 	bcs br_cart
 	lda PORTB
 	sta PBSAVE
+	.ifdef PIACHK		; port B as a live port (above): before, BASIC
+	and #2			; out (bit 1 = 1, boot.asm's lr_pass); not so:
+	beq bs_np		; nothing written, not checked
+	lda PBSAVE
+	.endif
 	ora #2			; BASIC out: RAM at $A000
 	sta PORTB
 	ldx #15			; the 1200XL has no BASIC: RAM is there either
@@ -907,6 +1040,11 @@ br_sv	lda $A000,x		; way, so $A000 reads the same with it in
 	lda PBSAVE
 	and #$FD
 	sta PORTB
+	.ifdef PIACHK		; after: bit 1 = 0 (BASIC in); not so: put back,
+	lda PORTB		; not checked
+	and #2
+	bne br_pb
+	.endif
 	ldx #15
 br_cmp	lda $A000,x
 	cmp CRCSV,x
@@ -920,6 +1058,11 @@ br_rom	jsr br_crc
 br_out	lda PBSAVE		; (keeps C)
 	sta PORTB
 	rts
+	.ifdef PIACHK
+br_pb	lda PBSAVE
+	sta PORTB
+	jmp bs_np
+	.endif
 br_no	clc
 	rts
 br_crc	jsr crcnew
@@ -949,6 +1092,8 @@ br_put	lda CRC,x
 ; off. A game ROM only if every look differs from the RAM; one look the
 ; same is no game. (The last 16, a cartridge's tail: Missile Command's
 ; first 2K is all $00, as RAM nothing has written to can be.)
+gr_no	clc			; (here: within reach of the branches below)
+	rts
 gameread	ldy #0
 	lda MACHINE
 	beq gr_no
@@ -962,6 +1107,12 @@ gameread	ldy #0
 	sta DMACTL
 	lda PORTB
 	sta PBSAVE
+	.ifdef PIACHK		; port B as a live port (above): before, BASIC
+	and #$42		; and the game out (bits 1 and 6 = 1); not so:
+	cmp #$42		; nothing written, not checked
+	bne gr_nc
+	lda PBSAVE
+	.endif
 	ora #$42		; BASIC out, the game out
 	sta PORTB
 	ldx #15
@@ -972,6 +1123,11 @@ gr_sv	lda GAMETAIL,x
 	lda PORTB
 	and #$BF		; the game in
 	sta PORTB
+	.ifdef PIACHK		; after: bit 6 = 0; not so: put back, not
+	lda PORTB		; checked
+	and #$40
+	bne gr_pb
+	.endif
 	ldy #8
 gr_rd	sta WSYNC
 	tya
@@ -1012,8 +1168,13 @@ gr_out	lda PBSAVE		; (keeps C)
 	sta DMACTL
 	ldy #1
 	rts
-gr_no	clc
-	rts
+	.ifdef PIACHK
+gr_pb	lda PBSAVE
+	sta PORTB
+gr_nc	lda SCRON		; (ANTIC as it was)
+	sta DMACTL
+	jmp gm_np
+	.endif
 	.endif
 	.endif
 
@@ -1071,10 +1232,25 @@ cu_lp	lda CRC,x
 	.endif
 ; bw_src: runs at BWAT, with crcpg right behind it (copied along).
 bw_src	sta CARTOFF		; the cartridge off
+	.ifdef PIACHK		; (BWHAVE $FF: port B didn't switch, bx_xl's
+	lda #$FF		; not checked)
+	sta BWHAVE
+	.endif
 	lda PORTB
 	pha
+	.ifdef PIACHK		; port B as a live port (above): before, BASIC
+	and #2			; out (bit 1 = 1, boot.asm's lr_pass); not so:
+	beq bw_nw		; nothing written
+	pla
+	pha
+	.endif
 	and #$FD		; BASIC in
 	sta PORTB
+	.ifdef PIACHK		; after: bit 1 = 0; not so: put back
+	lda PORTB
+	and #2
+	bne bw_out
+	.endif
 	lda #0
 	sta BWHAVE
 	lda $A000		; a ROM? A write doesn't change one
@@ -1091,6 +1267,10 @@ bw_rom	inc BWHAVE
 	jsr BWAT+crcpg-bw_src
 bw_out	pla
 	sta PORTB
+	.ifdef PIACHK
+	pha			; (bw_nw's PLA: the stack as it was)
+bw_nw	pla
+	.endif
 bk_back	ldx #3-OTHER		; this bank back in
 	sta $D500,x
 	rts
@@ -1425,6 +1605,10 @@ romline	stx MTMP
 	.endif
 	ldx MTMP
 	lda OSID,x
+	.ifdef PIACHK
+	cmp #RN_PIA		; not checked, the PIA: no name, no CRC
+	beq rl_np
+	.endif
 	cmp #RN_UNST
 	bcc rl_k
 	beq rl_us
@@ -1467,10 +1651,21 @@ rl_hx	lda OSCRC,x
 	bne rl_hx
 	inc CNT
 	rts
+	.ifdef PIACHK
+rl_np	lda #<s_npia
+	ldy #>s_npia
+	.ifdef RAMRULE
+	bne rl_pt
+	.else
+	jsr puts
+	inc CNT
+	rts
+	.endif
+	.endif
 	.ifdef RAMRULE
 rl_nj	lda #<s_nj
 	ldy #>s_nj
-	jsr puts
+rl_pt	jsr puts
 	inc CNT
 	rts
 	.endif
@@ -1489,6 +1684,9 @@ s_rev	dta d'REV ',$FF
 s_unk	dta d'UNKNOWN'*,$FF
 s_uns	dta d'UNSTABLE'*,$FF
 s_none	dta d'NONE',$FF
+	.ifdef PIACHK
+s_npia	dta d'NOT CHECKED (PIA)',$FF
+	.endif
 s_rd8	dta d'OS $D800',$FF
 s_re0	dta d'OS $E000',$FF
 s_rf0	dta d'OS $F000',$FF

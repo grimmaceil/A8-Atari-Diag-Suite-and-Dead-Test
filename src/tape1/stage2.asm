@@ -506,7 +506,11 @@ su_next	inc CURBANK
 	jsr bankstat
 	.endif
 	lda OSRAM
+	.ifdef PIACHK		; (0, not an XL/XE: no XE banks either, XERAM 0;
+	beq su_xe		; su_cnt is out of reach with PIACHK's lines)
+	.else
 	beq su_cnt
+	.endif
 	lda #11
 	sta SROW
 	PRINT 11, 0, s_i8
@@ -515,6 +519,12 @@ su_next	inc CURBANK
 	beq su_os
 	lda #<s_none
 	ldy #>s_none
+	.ifdef PIACHK		; 3: port B didn't switch the OS out (xlram.asm's
+	bcc su_nf		; osoff, D3's FX9): NOT CHECKED, never NOT FOUND
+	lda #<s_nchk		; (the PIA's fault: on the cartridge FX5's chip
+	ldy #>s_nchk		; probes name it, CHIPBAD)
+su_nf
+	.endif
 	jsr puts_st
 	jmp su_xe
 su_os	lda #4
@@ -760,6 +770,9 @@ s_ff	dta d'FF',$FF
 s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
 s_none	dta d'NOT FOUND',$FF
+	.ifdef PIACHK
+s_nchk	dta d'NOT CHECKED',$FF
+	.endif
 s_tos	dta d'TESTING RAM UNDER THE OS ROM',$FF
 s_txe	dta d'TESTING 130XE BANKS',$FF
 s_nfail	dta d'FAILURES: ',$FF

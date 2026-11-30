@@ -196,12 +196,12 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   menu. The earlier results are gone by then (the test used that RAM), and
   line 0 shows `SKIPPED`.
 - **The ROM test's `DIAG CART` line** is the cartridge checking each of
-  its program banks (the tests' three, the dead test's five and the chip
+  its program banks (the tests' four, the dead test's five and the chip
   check's one) against the CRC32 stored in it. On an XL/XE it also checks
   the built-in BASIC, switching itself off for the moment it takes to
-  read it. It checks the dead test's no-RAM banks too (88 banks in all).
+  read it. It checks the dead test's no-RAM banks too (89 banks in all).
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 88`. That takes about 20 s; then the ROM lines take the counter's
+  OF 89`. That takes about 20 s; then the ROM lines take the counter's
   place.
 - **START or fire skips that count** (Mike: "the cart check takes a lot
   of time so it should have a skip"). The row under the counter says
@@ -608,6 +608,13 @@ at once and checks that each keeps its own:
   `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
   `PIA        BAD` alone is any other fault: a PIA that doesn't keep
   what is written to it, or none there at all.
+- **The full diag** checks the PIA too: from a tape or disk, just before
+  its machine line, which then reads `FOUND: ? (PIA BAD)` (see [The top
+  of every screen](#the-top-of-every-screen)); on the cartridge again
+  after the RAM test (`RAM PASSED  PIA BAD`). An A1 or A0 that lets go
+  while the suite runs shows where it next switches port B: the RAM under
+  the OS reads `NOT CHECKED`, and test 1's lines `NOT CHECKED (PIA)`, never
+  an OS fault.
 
 What to check, with a meter and the power off: A0 from the CPU to the
 PIA's pin 35, and A1 to its pin 36. The PIA is A102 on a 400 or 800 (on
@@ -828,6 +835,30 @@ type (400/800 or XL/XE), all the RAM it found (an 800XL shows 64K, a
 130XE 128K), and PAL or NTSC. So the 32k+ tape on a 130XE shows
 `DIAG-32K-XL-XE` on top and `FOUND: XL/XE  RAM 128K  NTSC` below.
 
+The machine type is read through the PIA (an XL/XE's port B switches its
+memory; a 400/800's is two joystick ports), so the program checks the PIA
+first, just before it reads the machine, as the dead test does: two of
+its registers given different values must each keep their own. It reads
+the PIA's control registers before it writes any, so a PIA that has lost
+a select line can't switch an XL/XE's memory around. With the PIA bad the
+line names no machine, never a guess:
+
+```
+FOUND: ? (PIA BAD)  RAM 48K  NTSC
+```
+
+The RAM is what answers below $C000: with the PIA bad nothing switches
+the OS out or a 130XE's banks in, so the RAM under the OS and the extra
+banks aren't counted or tested, and test 1 doesn't read the OS (below).
+On an XL/XE that is where a PIA select fault shows when you start from a
+tape or a disk. (From the cartridge the dead test stops first: with the
+PIA bad no key goes on; see [The PIA's register selects](#the-pias-register-selects).)
+Every program and disk has the check but these, which have no room for it
+and name the machine as before: `diag-8k-01-ram`, `diag-8k-02-rom`,
+`diag-8k-03-input`, `diag-8k-06-video` and `diag-8k-memtest` (tape or
+disk), the boot disk on an 8K machine, and the cartridge's long memory
+test (line 9).
+
 ### Colours
 
 The border colour tells you what's happening, even when the picture is
@@ -837,7 +868,7 @@ unreadable or the screen is switched off:
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
 | ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then one long flash per RAM bank or test that passed |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the start-up chirp: nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), and on the cartridge when its count of its banks was skipped (START or fire), there and at the end. `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the start-up chirp: nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
@@ -978,6 +1009,20 @@ rest of the RAM test.
 2. One line per 16K bank: PASS, FAIL, or NOT FOUND (no RAM there).
 3. The overall result.
 4. The keys (see [Keys](#keys)).
+
+On an XL/XE the RAM under the OS is switched in through the PIA's port
+B. The test first reads the port: the OS must read as in (bit 0 at 1),
+and after the switch as out. If either isn't so, the port isn't
+working as a port (the PIA lost a select line), and the summary's line
+says so instead of guessing that there is no RAM there:
+
+```
+7 BANK 4 $C000-$FFFF      NOT CHECKED
+```
+
+On the cartridge the chips' check after the last bank names the PIA
+(`RAM PASSED  PIA BAD`, below). (`diag-8k-01-ram` has no room for the
+check: on its second part a switch that fails still reads `NOT FOUND`.)
 
 When a bank fails, its line shows the bad data bits:
 
@@ -1197,6 +1242,35 @@ load (the boot disk, the cartridge and the 32k+ tape):
 - **The boot disk** follows the table too: its RAM test runs at
   switch-on, in the same boot as test 1 (and again from the menu's line
   0). Its results page shows the same lines.
+
+#### When the PIA doesn't switch
+
+On an XL/XE test 1 switches ROMs in through the PIA's port B: the
+self-test ROM (part of the OS chip), the built-in BASIC, and an XEGS's
+game. Before each switch it reads the port and expects what it knows is
+there (the self-test and BASIC out, the OS in); after it, the switched
+bit must read its new value. It never just reads back what it wrote: a
+PIA that has lost a select line can hand back the value from another of
+its registers. If either read is wrong, the port isn't working as a port,
+and the line of the part behind that switch says so, with no name and no
+checksum:
+
+```
+OS XL/XE   NOT CHECKED (PIA)
+DIAG CART  SELF-CHECK OK
+BASIC      NOT CHECKED (PIA)
+GAME       NOT CHECKED (PIA)
+```
+
+That is the PIA's fault, not the ROM's: it adds no failed item, and the
+result is steady yellow and the start-up chirp (not every test ran; the
+result line still reads `TEST 1 PASS`, as the RAM-not-tested case does),
+and so is the final result when nothing failed. With the PIA found bad before the machine
+line (`FOUND: ? (PIA BAD)`, above) test 1 doesn't read the OS at all and
+its lines say `NOT CHECKED (PIA)`, on any machine. Check the PIA's select
+lines (see [The PIA's register selects](#the-pias-register-selects)).
+`diag-8k-02-rom` (tape or disk) has no room for this, and keeps the old
+way: a switch that fails reads as an `UNKNOWN` OS.
 
 #### On an XE Game System
 

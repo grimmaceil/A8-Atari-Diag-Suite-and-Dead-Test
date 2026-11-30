@@ -214,8 +214,8 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run to bank 119; banks 120-127 hold
-the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+test's banks run to bank 114, the chips' bank is 115 and test 2's 116;
+banks 117-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
 simulator runs (`deadtest.py --layout` checks its type and that the two
@@ -233,15 +233,21 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   dead test's quick chip probes again, in the chips' bank (`chipchk`: see
   [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 602 bytes are
   left before the font.
-- **Banks 1 and 2, the system tests:** `system/main.asm` twice, with tests
-  1-2 and 3-7. Both have the menu and list all seven; a test in the other
-  bank is a thunk that sets `XREQ` and switches (`OTHER`). Their font is
-  the copy in RAM bank 0 makes as it goes on to them (`tomenu`). Test 3
-  (the console keys) was in bank 1 up to 0.16's Task 5: it moved to bank
-  2, `yesno` with it (test 3 was bank 1's only test that asks), to make
-  room in bank 1 for test 1's double read and its skip (the coordinator's
-  ruling R27; the cartridge's banks are free: a whole test moved, no
-  tested code trimmed).
+- **Banks 1 and 2, the system tests:** `system/main.asm` twice, with test
+  1 and tests 3-7 (and test 2 in a bank of its own, below). Each has the
+  menu and lists all seven; a test in another bank is a thunk that sets
+  `XREQ` and switches to the bank `xgobk` names (`KBBK` for test 2; the
+  results, 9, are bank 1's, which has the ROM names; the long memory
+  test's loader, 8, bank 2's). Their font is the copy in RAM bank 0 makes
+  as it goes on to them (`tomenu`). Test 3 (the console keys) was in bank
+  1 up to 0.16's Task 5: it moved to bank 2, `yesno` with it (test 3 was
+  bank 1's only test that asks), to make room in bank 1 for test 1's
+  double read and its skip (the coordinator's ruling R27; the cartridge's
+  banks are free: a whole test moved, no tested code trimmed). Test 2
+  (the keyboard) moved out of bank 1 in D3's FX9, for the same reason:
+  test 1's live-port checks and the machine line's `FOUND: ? (PIA BAD)`
+  took 173 bytes, and bank 1 had 130 (see [The PIA before the machine
+  line (D3's FX9)](#the-pia-before-the-machine-line-d3s-fx9)).
 - **From bank 3:** the long memory test's image (`CARMEMBK`, built with
   `OWNFONT`: its font in the image), which
   `src/cart/ldmem.asm` copies to $0800 before switching the cartridge off;
@@ -253,6 +259,11 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   which bank 0's stage 2 calls after its RAM test through a stub in low
   RAM (D3's FX5, ruling R58); 6,525 bytes are left before its copy of the
   font.
+- **Test 2's bank** (`KBBK`: 116, the one after the chips', so again no
+  other number moved): `system/main.asm` a third time, with test 2 alone
+  (`WANT_KB`), the menu and everything a system bank has, as banks 1 and
+  2 (`mkcar.py --kbbank`). Test 1's self-check counts it, the last bank.
+  Bytes free: bank 1 1,143, bank 2 31, test 2's 2,994.
 
 BSS is one page of RAM at $0800 shared by all the banks, so results travel
 with a bank switch. Every bank ends with the same 32 bytes (mkcar's
@@ -374,7 +385,8 @@ tail):
 | 88 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last of the ROM phase's banks (`RIDN` counts it), so test 1's own CRC32 check covers it |
 | 89-114 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 32 words packed one after another, 609 pages in 26 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
 | 115 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words, so no other bank moved |
-| 116-127 | free (12) |
+| 116 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
+| 117-127 | free (11) |
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -1051,9 +1063,10 @@ simulator (24.7 and 27.9 s before the hold).
 - **Test 1's self-check** covers the dead banks 5-88 (`DEADCODE` = 5 +
   `RIDN`: the ROM phase's banks too, the console bank the last; the
   words are data, as the "hello"
-  is): 88 banks with the suite's three and the chips' bank (115, the
-  last checked: D3's FX5), 20 s of them on the 8 Mbit (its line at about
-  78.8 s from power-on in the simulator), with the cartridge's
+  is): 89 banks with the suite's three, the chips' bank (115: D3's FX5)
+  and test 2's (116, the last checked: D3's FX9), 20 s of them on the
+  8 Mbit (its line at about 79 s from power-on in the simulator), with
+  the cartridge's
   table CRC32 and its bank counter (see
   [The ROM test's self-check](#the-rom-tests-self-check)).
 
@@ -1182,10 +1195,12 @@ stops the build if a file doesn't come back the same.
    tone: the RAM it loaded into is suspect.
 3. **The low RAM test**, $0000-$07FF, non-destructive.
 4. **The RAM size** (one probe per 4K; a block with a few dead bits still
-   counts as RAM, an empty bus doesn't), the machine (400/800 or XL/XE by
-   the direction of the PIA's port B, which the OS sets: an idle bus at
-   $C000 can read back anything), the RAM under an XL/XE's OS and a 130XE's
-   extra banks.
+   counts as RAM, an empty bus doesn't), the PIA (`piachk`, where the
+   image has room: see [The PIA before the machine line (D3's
+   FX9)](#the-pia-before-the-machine-line-d3s-fx9)), the machine (400/800
+   or XL/XE by the direction of the PIA's port B, which the OS sets: an
+   idle bus at $C000 can read back anything), the RAM under an XL/XE's OS
+   and a 130XE's extra banks.
 5. **The display prerequisites** (`display.asm`): VCOUNT counts, the
    character set reads the same twice, and a 1K screen block that tests
    good. Only then does text appear; without them the program reports by
@@ -1291,8 +1306,8 @@ by running the probes, never by a remembered flag:
   characters 0-63, at $BC00 where bank 0's is: the RAM test's screen
   stays up while it is in, and ANTIC fetches the title bar's characters
   from there, which GTIA's collision probe needs lit (`--layout` checks
-  the copy). Test 1's self-check covers its CRC32, the last bank counted
-  (88). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
+  the copy). Test 1's self-check covers its CRC32 (and then test 2's
+  bank's, the last of 89: FX9). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
   the work bytes in zero page ($86-$8B, `CK*`): ANTIC (2): VCOUNT's top
   over 12 x 256 reads, 130 or 155, and a wrap, up to three tries; GTIA
   (4): a rule a random bus can't meet (ruling R56: a GTIA that isn't there
@@ -1316,7 +1331,9 @@ by running the probes, never by a remembered flag:
   `P_TIMER` leaves IRQEN 0, `P_POKEY1` 1. Every probe, read loop and wait
   is counted.
 - `src/common/piachk.asm` (`jsr`; carry clear: the PIA answers as a PIA;
-  uses A, X, Y), for FX9 too: first it only reads, PACTL and PBCTL `AND
+  uses A, X, Y), for FX9 too (`boot.asm`, just before `detect`: [The PIA
+  before the machine line (D3's FX9)](#the-pia-before-the-machine-line-d3s-fx9)):
+  first it only reads, PACTL and PBCTL `AND
   #$3F` must both be $3C (plan call P13: with A1 at 0 those addresses are
   port A and port B, and a write meant for PBCTL would land in port B's
   latch, an XL/XE's MMU), and with either wrong it writes nothing; then
@@ -1391,6 +1408,80 @@ by running the probes, never by a remembered flag:
   do over a text screen (`--static`'s `static_bus` checks it and
   `--nogtiaat`).
 
+### The PIA before the machine line (D3's FX9)
+
+The machine line is read through the PIA: `detect` (`display.asm`) reads
+port B's direction register through PBCTL, and a select fault (A0 or A1
+not reaching the PIA) turns that into a guess: an XL/XE read as a
+400/800, its OS then failed as three unknown chips. And test 1's switches
+of port B (the self-test ROM, BASIC, the XEGS's game) and the bank 4
+test's (the OS out) used to trust the port: with A1 at 1 a PORTB read is
+PBCTL ($3C), so the self-test never came in and the OS failed, and bank 4
+read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
+`pia_report` prints which images have it):
+
+- **At the boot** (`boot.asm`, every image's, before `jsr detect`): `jsr
+  piachk`, its carry to `PIABAD` (`vars.asm`: `AIABAD+$0F`, AIABAD's
+  entry 15, which only `merr` writes, by bank; cleared with BSS, the boot
+  and `again`, and set again there). The stack is proved there, BSS
+  cleared, and port B's latch is $FF, `piachk`'s precondition: on the
+  cartridge `entry` wrote it, on a tape or disk the XL OS's cold start
+  (rev 2 and rev 3 alike: LDA #$3C, STA PBCTL, LDA #$FF, STA PORTB at
+  $C4F3-$C4FC)
+  with bit 1 (BASIC) set again by `lr_pass`; the simulator, which runs no
+  OS cold start for a tape, starts it at $FF, and reads $FF there on both
+  revs, PACTL and PBCTL $3C (D3 Task 9's report). Not before the
+  cartridge's `MACHTEST`: no stack there, BSS not yet cleared, and FX2
+  already blocks every hand-over with the PIA bad.
+- **With `PIABAD`:** `detect` reads no port B (no PBCTL write: plan call
+  P13) and leaves `MACHINE` 0, so nothing after writes PORTB (the RAM size
+  probe's RAM under the OS and extended banks need `MACHINE`; so do
+  `underos`, `xebanks` and test 1's XL/XE reads); `machinfo` (`info.asm`)
+  prints `FOUND: ? (PIA BAD)` and the RAM main RAM answered with; test 1
+  reads no OS (its three lines `NOT CHECKED (PIA)`, `RN_PIA`).
+- **Test 1, port B as a live port** (`t_rom.asm`; P13: never a compare
+  with the value just written): before each switch the bits it changes
+  read their known values (PORTB `AND #$81` = $81 before the self-test's;
+  bit 1 = 1 before BASIC's; bits 1 and 6 = 1 before the game's), after it
+  the changed bit its new value. With A1 at 1 the before-read fails
+  ($3C), with A0 at 0 the after-read (port A's inputs). A failed switch
+  writes nothing (before) or puts PORTB back (after) and leaves the part
+  not checked: its name number `RN_PIA` ($FD, above every name, as
+  `RN_UNST`), so `romline` prints `NOT CHECKED (PIA)` with no CRC; no
+  item; `ROMHAVE`'s `RH_NP` (bit 5) makes the result partial (`tresult`,
+  through `T1PART`, and `final`). On the cartridge `bw_src` and `xg_src`
+  (in low RAM, the cartridge off) report it as `BWHAVE` $FF; `bs_np` and
+  `gm_np` set the line. The OS's: `osread` sets `RH_NP`, and `t_rom` then
+  names no OS (`tr_np`).
+- **The bank 4 test** (`xlram.asm`'s `osoff`, for `underos` and the long
+  test's `osout`): before, bit 0 = 1; after, bit 0 = 0. Failed: `OSRAM` 3,
+  the summary's row `7 BANK 4 $C000-$FFFF      NOT CHECKED` (`stage2.asm`),
+  never `NOT FOUND`. (`xebanks` is unchanged: it reads PORTB into
+  `PBSAVE` and switches as before.)
+- **Room:** about 190 bytes in a boot image (`piachk` 157, its call, the
+  machine line) and 170 in test 1's. `build.py` gives `PIACHK` to every
+  image but `diag-8k-01-ram` (and the disk set's copy), `diag-8k-02-rom`,
+  `diag-8k-03-input`, `diag-8k-06-video`, `diag-8k-memtest`, the boot
+  disk's RAM8 (each with under 150 bytes free) and the cartridge's long
+  memory test (its image would take a second bank, its font being
+  1K-aligned, and move every bank number after it); those keep v0.16's
+  way (`NOPIA`; `pia_report` stops the build if an image's defines and
+  `NOPIA` disagree). The cartridge's bank 1 had 130 bytes, so test 2 moved
+  to a bank of its own (`KBBK`, above). Bytes free after: the boot disk's
+  ROM piece 14, `diag-16k-02-system` 1,740, bank 0 354 before its font.
+- **The checks** (`carttest.py`): `t1-xl-pia-a1h-30` (the cartridge, `XL3`,
+  A1 at 1 from 30 s, after the hand-over: test 1's OS, BASIC and GAME
+  lines `NOT CHECKED (PIA)`, never `unknown` nor `TEST 1 fail`, yellow
+  and never the charge; bank 4 `NOT CHECKED`, never `NOT FOUND`) and its
+  twin with no fault, `t1-xl-30-none` (a cover); `found-xl-pia-a0` and
+  `found-800-pia-a0` (the 32k+ tape, A0 at 0 from power-on: the tape
+  loads, as the OS's cassette boot needs no port B: `FOUND: ? (PIA BAD)`,
+  test 1's `OS $D800   NOT CHECKED (PIA)`, never `TEST 1 fail`) and their
+  covers `found-xl-good` and `found-800-good`. `deadtest.py --static`'s
+  `static_suite_piachk`: in every image of `build.py`'s `PIABOOT` with
+  `PIACHK`, `JSR PIACHK`, `LDA #0`, `ROL`, `STA PIABAD`, `JSR DETECT` in a
+  row, each JSR to its label; none in `NOPIA`'s.
+
 ### The ROM test's self-check
 
 The ROM test also checks the program it is part of (`selfchk`, item 6).
@@ -1406,7 +1497,7 @@ ROM test switches each bank in from a routine in low RAM to compare.
 
 **The CRC32** is the reflected one, polynomial $EDB88320, everywhere. A
 tape or a disk piece takes it a bit at a time (`crcpg`: no room for a
-table in 8K). The cartridge (`.ifdef ROM`) has 87
+table in 8K). The cartridge (`.ifdef ROM`) has 89
 banks to check on the 8 Mbit, so it takes it a byte at a time from a 1K
 table: 52 cycles a byte, 0.23 s a bank where it was 1.62 s, for the OS
 and BASIC reads too. The CRC32s are the same ones.
@@ -1430,8 +1521,8 @@ and BASIC reads too. The CRC32s are the same ones.
   simulator prints the lowest S, and `self-xl` checks it: `S_LOW`,
   $F7), and the build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
-  m` before each bank is read (m = `SKBANKS`: `CODEBK` + `DEADCODE` + 1, the
-  chips' bank; the checks read it from the build's labels), row 6 `START
+  m` before each bank is read (m = `SKBANKS`: `CODEBK` + `DEADCODE` + 2, the
+  chips' bank and test 2's; the checks read it from the build's labels), row 6 `START
   SKIPS THIS CHECK` (see [The skip](#the-skip-the-cartridges-count)), and
   `t_rom` clears both rows for the ROM lines. Without a picture, no
   counter.
@@ -1673,7 +1764,7 @@ rides it (`C8RIDE`, t_rom.asm):
 ### The skip (the cartridge's count)
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 88 banks, about 20 s) stops at
+cartridge's count of its banks (`selfchk`, 89 banks, about 20 s) stops at
 START or fire, on a stick in port 1 or 2.
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
@@ -1921,7 +2012,10 @@ no room).
   can't use. `diag-8k-memtest` is the fullest: it builds with `FIREONLY`
   and `NOSHORT`. It and `diag-8k-03-input` build with `BAREVC` too: no
   room for the counted frame waits (D3's FX3), so the old ones stay there. The boot disk's RAM8 ($0900-$1BFF) and the page-7 loader
-  (250 of its 254 bytes) are close too.
+  (250 of its 254 bytes) are close too. Five 8K images and RAM8 have no
+  room for D3's FX9 (`PIACHK`, about 190 bytes: `build.py`'s `NOPIA`), nor
+  does the cartridge's long memory test (its one bank); the boot disk's
+  ROM piece has 14 bytes left with it.
 - **The 130XE window:** a 130XE switches its extra banks in at
   $4000-$7FFF, so the code and BSS that test them must be below $4000.
 - **The XL/XE self-test ROM** appears at $5000-$57FF when PORTB bit 7 is 0:
@@ -1956,7 +2050,7 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank: D3's FX5), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank: D3's FX5; `piachk` also before every boot's machine line: FX9), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |

@@ -6,6 +6,7 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
 
   the code banks    one program each, assembled at $A000 (build.py):
                     0 the RAM test, 1 and 2 the system tests and the menu
+                    (test 2 in a bank of its own: --kbbank, below)
   the next banks    the long memory test's boot image (the same kind
                     mkcas.py wraps as a tape), DATAPG pages to a bank; the
                     menu's loader copies it to RAM (src/cart/ldmem.asm)
@@ -15,6 +16,8 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
                     src/deadtest/main.asm), each a whole program at $A000
   then              the chips' bank (--chipbank at --chip-at, after the
                     dead test's: src/cart/chipbank.asm), a code bank
+  then              test 2's bank (--kbbank at --kb-at, after the chips':
+                    D3's FX9), a system bank as 1 and 2 are
   every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
                     powers up in bank 0, or bank 127 on older ones): the
                     power-on jump to bank 0, the bank's sum, the bank
@@ -99,6 +102,10 @@ def main():
                     'at $A000 (src/cart/chipbank.asm)')
     ap.add_argument('--chip-at', type=int, help="the bank --chipbank goes in (after the dead "
                     "test's banks; the banks between are empty)")
+    ap.add_argument('--kbbank', metavar='BIN', help="test 2's bank, a system bank assembled at "
+                    '$A000 (src/system/main.asm with WANT_KB)')
+    ap.add_argument('--kb-at', type=int, help="the bank --kbbank goes in (after the chips' bank; "
+                    'the banks between are empty)')
     ap.add_argument('--std8k', metavar='ROM', help='the standalone dead test: the .car (type '
                     '1) and this raw 8K, from the one --deadbank')
     a = ap.parse_args()
@@ -151,13 +158,24 @@ def main():
             banks.append(bytearray(b'\xff' * TAILAT))
         chipbk = len(banks)
         banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
+    kbbk = None
+    if a.kbbank:
+        if a.kb_at is None or a.kb_at < len(banks):
+            sys.exit(f"--kb-at {a.kb_at}: test 2's bank goes after bank {len(banks) - 1}")
+        code = Path(a.kbbank).read_bytes()
+        if len(code) > CODEMAX:
+            sys.exit(f'{a.kbbank}: {len(code)} bytes, a code bank holds {CODEMAX}')
+        while len(banks) < a.kb_at:
+            banks.append(bytearray(b'\xff' * TAILAT))
+        kbbk = len(banks)
+        banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     if len(banks) > nbanks:
         sys.exit(f'the programs take {len(banks)} banks, the cartridge has {nbanks}')
     while len(banks) < nbanks:
         banks.append(bytearray(b'\xff' * TAILAT))
     for i, b in enumerate(banks):
         b += tail(deadbk, i in dead) if a.deadbank else TAIL
-        if i < ncode or i in dead or i == chipbk:
+        if i < ncode or i in dead or i in (chipbk, kbbk):
             b[CRCAT:CRCAT + 4] = struct.pack('<I', zlib.crc32(bytes(b[:CODEMAX])))
         sm = sum(b) & 0xFFFF           # (the sum's own two bytes are 0 here)
         b[0x1FEE:0x1FF0] = struct.pack('<H', sm)
@@ -172,7 +190,9 @@ def main():
           + ''.join(f', {Path(p).name} in bank {membk + -(-len(img) // 256 // DATAPG) + i}'
                     for i, p in enumerate(a.data))
           + (f", the chips' bank {chipbk} ({len(Path(a.chipbank).read_bytes())} bytes of "
-             f'{CODEMAX})' if chipbk is not None else ''))
+             f'{CODEMAX})' if chipbk is not None else '')
+          + (f", test 2's bank {kbbk} ({len(Path(a.kbbank).read_bytes())} bytes of "
+             f'{CODEMAX})' if kbbk is not None else ''))
 
 
 if __name__ == '__main__':

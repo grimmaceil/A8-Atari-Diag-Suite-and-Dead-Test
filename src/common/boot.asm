@@ -388,10 +388,32 @@ pr_done
 	lsr
 	lsr
 	sta RAMK
+	.ifdef PIACHK
+; The PIA first (common/piachk.asm, D3's FX9), just before the machine:
+; detect reads port B's direction register through PBCTL, which a select
+; fault turns into a guess (an XL/XE read as a 400/800). Bad: PIABAD, the
+; machine line FOUND: ? (PIA BAD) (info.asm), and MACHINE 0 (detect), so
+; nothing below or after writes PORTB. piachk reads PACTL and PBCTL before
+; it writes either (plan call P13): both $3C here, the ports selected and
+; the motor off (entry's PACTL; PBCTL as the OS left it, on the cartridge
+; entry's). Its precondition, port B's latch $FF (so no DDRB value moves an
+; XL/XE's MMU): on the cartridge entry wrote it $FF and lr_pass's BASIC-out
+; write keeps it; on a tape or a disk the XL OS's cold start wrote $FF (rev
+; 2 and rev 3: LDA #$FF, STA PORTB after PBCTL's $3C) and changed bit 1
+; alone (BASIC in), which lr_pass sets again. (The simulator, which runs no
+; OS cold start for a tape, starts the latch at $FF, and reads $FF here on
+; both revs: D3 Task 9's report.)
+	jsr piachk
+	lda #0			; PIABAD: its C (1: bad)
+	rol
+	sta PIABAD
+	.endif
 	jsr detect		; the machine (display.asm)
 	.ifndef NORAMK		; (the 8K memory test: main RAM is all there is)
 	lda MACHINE		; a 400/800: no more RAM, and port B is joystick
-	beq rk_end		; ports 3 and 4
+	beq rk_end		; ports 3 and 4. (The PIA bad, PIACHK: MACHINE is 0,
+				; so no PORTB write: main RAM, as the probe above
+				; found it, is all the line counts)
 	lda PORTB
 	pha
 	and #$FE		; OS out

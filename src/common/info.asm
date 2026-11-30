@@ -1,13 +1,25 @@
 ; Machine/display info lines, shared by the text screens.
 
-; machinfo: "FOUND: 400/800  RAM 16K  NTSC" on row A.
+; machinfo: "FOUND: 400/800  RAM 16K  NTSC" on row A. PIACHK (D3's FX9):
+; with the PIA bad at the boot (boot.asm's piachk, PIABAD) the machine
+; can't be read, and the line says so, never a guess: "FOUND: ? (PIA BAD)
+; RAM 48K  NTSC" (the RAM as the boot's probe found it, none past $BFFF).
 machinfo ldx #0
 	jsr at
+	.ifdef PIACHK
+	lda PIABAD
+	bne mi_pb
+	.endif
 	lda MACHINE
 	beq mi_8
 	lda #<s_xl
 	ldy #>s_xl
 	bne mi_p
+	.ifdef PIACHK
+mi_pb	lda #<s_pbad
+	ldy #>s_pbad
+	bne mi_p
+	.endif
 mi_8	lda #<s_800
 	ldy #>s_800
 mi_p	jsr puts
@@ -86,6 +98,9 @@ s_bdend				; (partcols: the strings' lengths)
 
 s_800	dta d'FOUND: 400/800',$FF	; what the tape detected
 s_xl	dta d'FOUND: XL/XE',$FF
+	.ifdef PIACHK
+s_pbad	dta d'FOUND: ? (PIA BAD)',$FF
+	.endif
 s_ram	dta d'  RAM ',$FF
 s_pal	dta d'K  PAL',$FF
 s_ntsc	dta d'K  NTSC',$FF
