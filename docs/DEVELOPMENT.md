@@ -1559,12 +1559,22 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   doom, no bank's code with the RAM passed (the reporter has none for a
   part). The summary's row 21 says `RAM PASSED  PIA BAD` for
   `ALL PASSED` under `RESULT: NO ERRORS` (with RAM errors
-  `FIX SOLID FIRST`, as before). `mtagain` (R) clears BSS $40-$CE,
-  keeping `PIABAD` ($CF) as it keeps what the boot found: it cleared it
-  before, so after R the machine line said `FOUND: 400/800` on an XL/XE
-  and the run was green. Room: `diag-16k-memtest` one page longer (copy A
-  to $25FF, 222 bytes to spare; `TSTART` $27, its screen block still
-  $2800), the boot disk's `disk-mem` the same pages (65 bytes to spare);
+  `FIX SOLID FIRST`, as before). `mtagain` (R) clears the results and
+  first errors, BSS $40-$CE (`ldx #PIABAD-[BSS+$40]`, `sta BSS+$3F,x`,
+  `dex`, `bne`: X $8F down to 1), keeping `PIABAD` ($CF) as it keeps what
+  the boot found. Its old loop (`ldx #$8F`, `sta BSS+$40,x`, `dex`, `bpl`)
+  ran once, X being $80 or more after the `dex`: it stored BSS+$CF alone,
+  so R cleared `PIABAD` (after it the machine line said `FOUND: 400/800`
+  on an XL/XE and the run was green) and none of the results its comment
+  named. (Task 12b's first build only moved that one store to $CE; the
+  task's review found the loop.) R runs `mtagain` only on
+  `diag-16k-memtest` and its disks: with `CART` (the cartridge's long
+  test, the boot disk's) `stop` doesn't point `RETESTV` at it. The
+  cartridge's long test, the one `BOUNCE` image without `PIACHK`, keeps
+  the old loop, never run there, so the cartridge stays byte-identical.
+  Room: `diag-16k-memtest` one page longer (copy A to $25FF, 222 bytes
+  to spare; `TSTART` $27, its screen block still $2800), the boot disk's
+  `disk-mem` the same pages (65 bytes to spare);
   the cartridge, its long test and the standalone byte-identical. Checks
   (`carttest.py`): `mem-xl-pia-a0`, `mem-800-pia-a0` (A0 at 0 from
   power-on: the tape loads as the 32K tape does; a key at 40 s, two
@@ -1578,7 +1588,14 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   `ALL PASSED`, green and the charge, never red. RED on b15cc2b's build
   (green throughout, `ALL PASSED` and the charge; after R `FOUND: 400/800`;
   with no picture the green pulse); a build without `mtagain`'s change
-  fails the first two on R alone.
+  fails the first two on R alone. `mem-800-retest`, `mem-xl-retest` (a
+  stuck bit at $B000-$B0FF, bank 3, clear of copy B and the screen; a key
+  at 20 s; R during the code's tones, taken at the first pause, 48.4 s /
+  56.0 s): at the run's end, 50.5 s / 58.5 s, before the new pass's first
+  error there (51.5-52.5 s / 59.5-60.5 s, measured), copy B's BSS $40-$CE
+  all 0 (`--bss` from the build's labels, `membss`; `--peek 40-CE`). RED
+  on e6ebdc4's build (bank 3's six entries kept after R); a mutant that
+  clears $40-$CF passes them and fails `mem-*-pia-a0`.
 
 ### The ROM test's self-check
 

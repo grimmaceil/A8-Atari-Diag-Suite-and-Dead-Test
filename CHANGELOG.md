@@ -292,10 +292,13 @@ name, and every screen shows it at the right of the title bar.
       XL/XE a 400/800). Now the border is red from the start, the pass's
       end (heard with no picture) is a red flash and the doom's first
       note, and with no RAM error the summary says `RAM PASSED  PIA BAD`
-      and the doom plays; R keeps the result. The passes and the log are
-      as before. Checks: `mem-xl-pia-a0`, `mem-800-pia-a0`, their
-      `-nopic` twins, the covers `mem-xl-good`, `mem-800-good`; and
-      `t1-32k-xl-pia-a1h-8` now also wants bank 4's chirp.
+      and the doom plays; R keeps the result. R also clears the last
+      run's results and first errors now, as it was meant to (its loop
+      stored one byte, the PIA's result). The passes and the log are as
+      before. Checks: `mem-xl-pia-a0`, `mem-800-pia-a0`, their `-nopic`
+      twins, `mem-xl-retest`, `mem-800-retest`, the covers
+      `mem-xl-good`, `mem-800-good`; and `t1-32k-xl-pia-a1h-8` now also
+      wants bank 4's chirp.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

@@ -140,6 +140,35 @@ def _writes(t0, t1, n, screens, events, out):
     return [] if c >= n else [f'{t0}-{t1} s: {c} register writes logged, not {n} or more']
 
 
+def membss(xl):
+    """diag-16k-memtest's copy B's BSS page, where the long test runs from
+    at a pass's end (BOUNCE: copy A's BSS label plus the distance to copy B,
+    BOFF pages on a 400/800 (MACHINE 0), BOFFXL on an XL/XE), from the
+    build's labels; 0 with no build yet (a check then peeks the wrong page
+    and fails). (Read as the checks' table is made, as deadtest.py's
+    chipbank().)"""
+    path = BUILD / 'diag-16k-memtest.lab'
+    if not path.exists():
+        return 0
+    text = path.read_text(encoding='latin-1')
+    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in text.splitlines()) if len(p) == 3}
+    boff = int(re.search(r' -d:BOFF=\$([0-9A-Fa-f]+)', text)[1], 16)
+    return lab['BSS'] + 256 * (lab['BOFFXL'] if xl else boff)
+
+
+def _rcleared(screens, events, out):
+    """('fn', ...) mem-*-retest: the long test's results and first errors,
+    BSS $40-$CE (BADMASK, ECNTLO/HI, EADRLO/HI, EWROTE, EREAD, MBAD,
+    AIABAD: up to PIABAD), all 0 at the run's end (the check gives --bss,
+    copy B's page, membss(), and --peek 40-CE)."""
+    m = re.search(r'^BSS \$([0-9A-F]{4}) \+40:((?: [0-9A-F]{2})+)', out, re.M)
+    if not m or len(m[2].split()) != 0x8F:
+        return ['no peek of BSS $40-$CE in the output (--bss, --peek 40-CE)']
+    bad = [f'+{0x40 + i:02X} ${v}' for i, v in enumerate(m[2].split()) if v != '00']
+    return [f'BSS ${m[1]}: {len(bad)} of $40-$CE not 0 at the end: '
+            + ', '.join(bad[:12]) + (' ...' if len(bad) > 12 else '')] if bad else []
+
+
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
 #        [(time s, text) | (after s, time s, text) |
 #         ('ev', from s, to s, register, value, 'min'|'max', count)])
@@ -737,6 +766,25 @@ CHECKS = {
                           ('ev', 36, 50, 0xD200, 81, 'min', 1),
                           ('ev', 1, 50, 0xD01A, 0x34, 'max', 0)])
        for c, m, f in (('xl', XL3, 'XL/XE  RAM 64K'), ('800', [], '400/800  RAM 48K'))},
+    # R at the end (mtagain) starts afresh: it clears the results and first
+    # errors, BSS $40-$CE, keeping the boot's PIABAD ($CF: mem-*-pia-a0). A
+    # stuck bit at $B000-$B0FF (bank 3; clear of copy B, the screen and BSS
+    # on both machines) fills bank 3's entries in the first pass (a key at
+    # 20 s: B3 D4 on the summary, up from 37.0 s on the 400/800, 44.5 s on
+    # the XL/XE); R, pressed during the code's tones, is taken at the first
+    # pause (48.4 s / 56.0 s, measured): the test again (KEY: END AFTER
+    # PASS), and at the run's end (the peek, 50.5 s / 58.5 s, before the new
+    # pass's first error at $B000: 51.5-52.5 s / 59.5-60.5 s, measured)
+    # every byte of $40-$CE is 0 (a mutant clearing $40-$CF passes these
+    # and fails mem-*-pia-a0). e6ebdc4: R stored BSS+$CE alone (mg_c1 with
+    # X >= $80: BPL ended it at once), so bank 3's bits, count, first
+    # address and values stayed (D3 Task 12b's review)
+    **{f'mem-{c}-retest': ('diag-16k-memtest.cas',
+                           m + ['--stuck', 'B000-B100:5:0', '--key', '20', '--kb', f'28:{r}:3',
+                                '--bss', hex(membss(c == 'xl')), '--peek', '40-CE'],
+                           [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'KEY: END AFTER PASS'),
+                            ('fn', t1, _rcleared)])
+       for c, m, r, t0, t1 in (('xl', XL3, 49.5, 44, 58), ('800', [], 42, 36, 50))},
 }
 
 

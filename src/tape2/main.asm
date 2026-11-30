@@ -505,13 +505,16 @@ mtagain	sei
 	txs
 	lda #0
 	.ifdef PIACHK		; the results and first errors, BSS $40 up to
-	ldx #PIABAD-1-[BSS+$40]	; PIABAD (BSS $CF, kept): $40-$CE
-	.else
-	ldx #$8F		; the results and first errors, BSS $40-$CF
+	ldx #PIABAD-[BSS+$40]	; PIABAD (BSS $CF, kept): $40-$CE, X $8F
+mg_c1	sta BSS+$3F,x		; down to 1 (BNE: BPL would end at once with
+	dex			; X >= $80, as it did before D3 Task 12b's
+	bne mg_c1		; review: one store, R cleared nothing else)
+	.else			; (only the cartridge's long test, CART: stop
+	ldx #$8F		; never points RETESTV here, so it never runs.
+mg_c1	sta BSS+$40,x		; As written it stores BSS+$CF alone: X >= $80,
+	dex			; BPL ends it at once. Kept as it was, so the
+	bpl mg_c1		; cartridge's image is unchanged: a gap)
 	.endif
-mg_c1	sta BSS+$40,x
-	dex
-	bpl mg_c1
 	ldx #LOGIX-PASSNO	; this tape's state, PASSNO-LOGIX
 mg_c2	sta PASSNO,x
 	dex
