@@ -1053,12 +1053,17 @@ CHECKS = {
     # passes): 1.836 s (2.437). With FX7's second reads (D3 Task 4), stage
     # A's P_TIMER 2.086-2.095 s (2.921-2.929), the console bank's
     # 2.096-2.104 (2.930-2.938), the show bank's 2.104-2.112 (2.938-2.946):
-    # T 2.103 s (2.938). Stage A's timing moves T (Task 3 measures it again).
+    # T 2.103 s (2.938). With FX8's PIA check first (D3 Task 3) a frame
+    # earlier again: stage A's P_TIMER 2.0696-2.0777 s (2.9040-2.9122), the
+    # console bank's 2.0787-2.0868 (2.9131-2.9213), the show bank's
+    # 2.0869-2.0952 (2.9214-2.9297): T 2.086 s (2.921). (At 2.103 timer 4
+    # is dead through the show's probes too, and the check fails.) Stage
+    # A's timing moves T: a task that changes stage A measures it again.
     # (v0.16 has no P_TIMER in stage A: POKEY OK and the pass)
     **{f'a-t4early{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--pokeyt4until', t],
                          [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
                           never(r'COLBK \$C[8C]', 20)])
-       for x, m, t in (('', [], '2.103'), ('-xl', XL3, '2.938'))},
+       for x, m, t in (('', [], '2.086'), ('-xl', XL3, '2.921'))},
     # every wait counted (the frame kernel's: the frame's top and WAITROW;
     # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
     # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
@@ -1678,11 +1683,39 @@ CHECKS = {
     # 0 passed (DDRA and DDRB given one value at a time, each read back):
     # PASS shown and spoken, then the screen dark. A1 at 1 was a fault
     # already (the old check's DDRA was PACTL: $55 read back as $15, its
-    # bits 0-5)
+    # bits 0-5). Since FX8 (D3 Task 3) the OS row says NOT CHECKED
+    # (a-xl-pia-a0's 400/800 twin: there the machine test came out right,
+    # but the rule is the same on both machines)
     'c-pia-a0': ('diag-cart-8mbit.car', ['--piaa0', '0'],
-                 [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'), (4, 'DEAD TEST -- FAULT')]),
-    # bits 0-5). What is seen (the run itself proved): the RAM test's
-    # first screen, then the fault's red border (COLBK $34 or $38)
+                 [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'), (4, 'DEAD TEST -- FAULT'),
+                  (4, 'OS        NOT CHECKED')]),
+    # FX8 (D3 Task 3; ruling R43): stage A checks the PIA before the
+    # machine test (ramcode.asm's rstart: R_ROMBAD 0, then chips.asm's
+    # ch_pia), and with the PIA bad the OS is not judged: no MACHTEST, no
+    # OS read, row 9 OS NOT CHECKED, rows 10 and 11 blank, R_ROMBAD bit 0
+    # clear, so the round's code and phrase are the PIA's. On an XL/XE with
+    # A0 at 0 port B is out of reach ($D301 is $D300), so before FX8 the
+    # machine test's PB0 write landed on port A, the XL/XE was taken for a
+    # 400/800 and its OS read as three unknown chips: "rom bad" (one long,
+    # three short), PIA BAD shown and never spoken (Mike's answer 6). An
+    # inverse word reads lowercase on the sim's screen (unknown), and the
+    # serial console's copy uppercase (UNKNOWN). The PIA's code in the first
+    # round (stage A over at 1.44 s; its long ones 3.47-5.92 s): four long
+    # (F_RLONG 96) and one short; the second round's long ones from 13.4 s.
+    # (Before FX8: stage A over at 2.12 s, the ROM's code, one long and
+    # three short, and "rom bad".) Its 400/800 twin is c-pia-a0. A0 at 1
+    # (port A out of reach) told the machine right and spoke the PIA
+    # before FX8 too: a cover (since FX8 its OS row says NOT CHECKED too)
+    'a-xl-pia-a0': ('diag-cart-8mbit.car', XL3 + ['--piaa0', '0'],
+                    [(4, 'OS        NOT CHECKED'), never(r'unknown', 20),
+                     ('out', '!UNKNOWN', 20),
+                     spoken(['pia', 'bad'], 25), unspoken(['rom', 'bad'], 25),
+                     ('ev', 1, 11, 0xD200, 96, 'min', 4), ('ev', 1, 11, 0xD200, 96, 'max', 4)]),
+    'a-xl-pia-a0h': ('diag-cart-8mbit.car', XL3 + ['--piaa0', '1'],
+                     [never(r'unknown', 20), spoken(['pia', 'bad'], 25)]),
+    # c-pia-a1 and -a1h (above: A1 with RAM): what is seen (the run itself
+    # proved): the RAM test's first screen, then the fault's red border
+    # (COLBK $34 or $38)
     'c-pia-a1': ('diag-cart-8mbit.car', ['--piaa1', '0'],
                  [(25, '!DEAD TEST -- PASS'), unspoken(['dead_test', 'pass'], 25),
                   ('out', '!hand-over at', 25),
@@ -1766,10 +1799,11 @@ CHECKS = {
     # the round after the key: the gate sent it back to show, so row 22's
     # PIA line again, the PIA's phrase in a round from the key on, and
     # never on. (The show bank speaks R_ROMBAD's lowest set bit, skr: with
-    # A0 at 0 on the XL/XE the OS bit is set too until FX8, D3 Task 3, and
-    # "rom bad" is heard; so A0 at 1 here until Task 3 is in.) On the
-    # XL/XE, and its 400/800 twin
-    **{f'ho-pia-names{t}': ('diag-cart-8mbit.car', m + ['--piaa0', '1', '--kb', '3F:12:0.2'],
+    # A0 at 0 on the XL/XE the OS bit was set too before FX8, D3 Task 3,
+    # and "rom bad" was heard, so this ran on A0 at 1; since FX8 stage A
+    # leaves the OS unjudged with the PIA bad, A0 at 0, Mike's case.) On
+    # the XL/XE, and its 400/800 twin
+    **{f'ho-pia-names{t}': ('diag-cart-8mbit.car', m + ['--piaa0', '0', '--kb', '3F:12:0.2'],
                             [(12.2, 40, 'NO GO ON (PIA)'), spoken(['pia', 'bad'], 60, 12.2),
                              ('out', '!hand-over at', 70)])
        for t, m in (('', XL3), ('-800', []))},

@@ -182,6 +182,18 @@ name, and every screen shows it at the right of the title bar.
       `ho-nogtia-xe-s1..6`, `ho-nogtia-noise-old`, `-xe-old` (`sim.py
       --nogtiaat`; the simulator's collisions PF2, as GTIA's), `ho-none`,
       `-xl`, `self-poke-chip`.
+    - **The PIA before the machine test** (FX8; ruling R43): with the
+      PIA's A0 line not reaching it on an XL/XE, the dead test's machine
+      test couldn't reach port B, took the XL/XE for a 400/800 and read
+      its OS as three `UNKNOWN` chips, and the round played and spoke
+      that ("rom bad"), never the PIA, though row 12 said `PIA BAD`
+      (Mike's MiSTer answer 6). Now stage A checks the PIA first, and
+      with it bad the OS isn't judged, on either machine: the OS row says
+      `OS        NOT CHECKED` (on the PC too), the rows under it are
+      blank, and the code and words are the PIA's (four long, one short,
+      "P I A bad"). Stage A's banks have 310 bytes free; a good machine
+      hands over a frame sooner (17.44 s, 18.19 s on an XL/XE).
+      `a-xl-pia-a0`, `-a0h`, `c-pia-a0`, `ho-pia-names` (now on A0 at 0).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

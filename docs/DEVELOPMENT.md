@@ -408,6 +408,38 @@ named, never a pass), 1-4 ANTIC, GTIA, POKEY, the PIA). On an XL/XE it reads the
 self-test ROM for $D000-$D7FF as test 1 does (PORTB bit 7 low needs DDRB
 an output: bank 2's result waits in B).
 
+**Stage A's order** (FX8, D3 Task 3, ruling R43: no OS verdict from a
+test that went through a failed PIA):
+1. `rstart`: `R_UNST` $FF, `R_ROMBAD` 0 (each check sets its own bit:
+   `m800` and `mxl` OR in bit 0).
+2. The PIA's check, `chips.asm`'s `ch_pia` (CALLed, back through
+   `R_RET`): bit 4 when it fails.
+3. With bit 4 set: no `MACHTEST` and no OS read (`onchk`): row 9 is
+   `OS        NOT CHECKED` (`lbl_os` and `s_nchk`, at columns 0 and 10),
+   rows 10 and 11 blank, bit 0 clear, so the round's code and phrase are
+   the PIA's. The same on both machines. Before FX8 the PIA came last:
+   on an XL/XE with A0 at 0 port B is out of reach ($D301 is $D300), so
+   `MACHTEST`'s PB0 write landed on port A, the XL/XE was taken for a
+   400/800 and its OS read as three unknown chips, and the round spoke
+   that first ("rom bad"), the PIA never (Mike's MiSTer answer 6).
+4. Otherwise `MACHTEST`, then `m800` or `mxl`, as above.
+5. Then `chips`: ANTIC, GTIA and POKEY, and rows 12-14.
+
+Checks: `a-xl-pia-a0` (XL3, A0 at 0: `OS        NOT CHECKED`, no
+`unknown` on the screen or `UNKNOWN` on the serial line, "pia bad" and
+never "rom bad", four long beeps in the first round), its 400/800 twin
+`c-pia-a0`, the cover `a-xl-pia-a0h` (A0 at 1), and `ho-pia-names` (now
+on A0 at 0). Moving the check after `MACHTEST` but still before the OS
+reads (with the skip) is the same in the simulator (`MACHTEST` puts
+DDRA back through A0's fault), so the mutant that proves the order is
+the check in its old place, after the OS and POKEY: `a-xl-pia-a0`,
+`c-pia-a0` and `ho-pia-names` fail on it. The cost: 179 bytes of RAM
+code (4,293; 1,595 under $1700), each stage A ROM bank 310 bytes free
+before its font (was 504: the 179 and the two strings), the bank-2
+build's second `STREAD` ending at $4C89 (887 under $5000), and a good
+machine a frame sooner (17.44 s, 18.19 s on an XL/XE; `a-t4early`'s T
+2.086 s and 2.921 s).
+
 Each chip is **read twice** (FX7, D3 Task 4, Mike's A 3): `crcpg` makes
 a CRC-8 (`R_C8`, B+$420: polynomial $07, init 0, crc = table[crc EOR
 byte], with the no-RAM reader's table, `romid.asm`'s `rid_t1`, which
@@ -444,7 +476,7 @@ hand-over 0.26 s later on a 400/800 (17.45 s), 0.50 s on an XL/XE
 the page's order at `rend` (`WORKSPAN`: none runs into the next; the gap
 at B+$42B is Task 17's `R_PCOL`).
 
-**The PIA's check** (stage A's `chips.asm`, and, in the same order,
+**The PIA's check** (stage A's `chips.asm`, `ch_pia`, run first: above; and, in the same order,
 `probe.asm`'s macro `P_PIAX ok, sel, bad` that the ROM phase's PIA turn,
 `romid/chips.asm`, and the hand-over's gate, `main.asm`, run): the two
 RAM results saved (in B, or in X and Y), then DDRA $55, and PACTL AND
@@ -524,8 +556,9 @@ either out moves that image's bytes.
 "dead test pass" spoken with the screen off (1.3 s), then the hold
 (`spdone`, `ph_t`): the results again for 12.7 s, so the suite starts
 15.0 s after they first showed (Mike, 2026-11-27: "hold the dead test
-pass 15s total"; 13.7 s of it on the screen): `handover` at 17.45 s from
-power-on in the simulator, 18.20 s on an XL/XE (17.19 s and 17.70 s
+pass 15s total"; 13.7 s of it on the screen): `handover` at 17.44 s from
+power-on in the simulator, 18.19 s on an XL/XE (17.45 s and 18.20 s
+before FX8's order, a frame later; 17.19 s and 17.70 s
 before stage A's second reads, FX7: `stagea-time`, `-xl`; 16.87 s before the serial console, whose nine
 lines go out first, 0.35 s; 4.17 s with no hold, 9.18 s with the 6 s one
 of a commit before). The hold is `PASSN` (4) parts of `T_PASSH` on
@@ -2175,7 +2208,10 @@ node page doesn't read back: all but page 0's, the PIA's own and an
 XL/XE's first two), the PIA's register selects (`rid-pia-a0`, `-a0h`,
 `ridx-pia-a0`, `rid-pia-a1`, `-a1h`: `--piaa0`, `--piaa1` with the pin
 at 0 and 1, A1 from 30 s on, `--piaaat`; `BAD: REGISTER SELECT`, spoken
-"pia bad"; with RAM `c-pia-a0`, row 12's `PIA BAD`, and `c-pia-a1`,
+"pia bad"; with RAM `c-pia-a0`, row 12's `PIA BAD` and the OS row
+`NOT CHECKED`, `a-xl-pia-a0` on an XL/XE: the OS row `NOT CHECKED`, no
+`unknown`, the PIA's code and words, never "rom bad" (FX8), `-a0h` a
+cover; and `c-pia-a1`,
 `-a1h`: never a pass, its screen dark), POKEY out (`spk-nopokey-*`:
 `--nopokey`; the speaker's line, the speaker's changes counted by
 `toggles()`, its beeps by pitch by `beeps()`, a fresh START going on with

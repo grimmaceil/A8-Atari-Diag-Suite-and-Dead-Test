@@ -3,10 +3,12 @@
 ; stage B goes to the dead bank built for it (DEADBK+2, +3, +4: SABASE):
 ; neither zero page nor the stack is needed, so the work runs there even
 ; when zero page is bad. ramcode.asm, assembled for B, is copied to B+$500
-; and run: each OS chip's CRC32, named from test 1's
+; and run: the PIA first (FX8: with it bad the OS isn't judged, OS NOT
+; CHECKED), then each OS chip's CRC32, named from test 1's
 ; table (romtab.asm), or UNSTABLE when a second read's CRC-8 isn't the
 ; first's (FX7), and the OS rows' lines and display-list fragments
-; left in B for the show bank (rows 9-11). Then on to the show bank.
+; left in B for the show bank (rows 9-11); then the other chips
+; (chips.asm). Then on to the show bank.
 ; ramcode.asm's macros and strings are here; its labels are local (ra).
 
 	icl '../common/machtest.asm'	; MACHTEST: the machine (rstart)
@@ -208,10 +210,12 @@ lbl_e0	dta d'OS $E000',$FF
 lbl_f0	dta d'OS $F000',$FF
 lbl_c0	dta d'OS $C000',$FF
 lbl_xl	dta d'OS XL/XE',$FF
+lbl_os	dta d'OS',$FF		; (onchk: the PIA bad, FX8)
 s_rev	dta d'REV ',$FF
 s_unk	dta d'UNKNOWN'*,$FF
 s_nt	dta d'NOT THERE',$FF
 s_unst	dta d'UNSTABLE',$FF
+s_nchk	dta d'NOT CHECKED',$FF	; (onchk: row 9, OS        NOT CHECKED)
 s_chips	dta d'ANTIC OK  GTIA OK  POKEY OK  PIA OK'	; rows 12 and 13
 	:5 dta 0
 s_live	dta d'INPUT  KEY $--  CONSOL -  STICKS $--'

@@ -305,7 +305,10 @@ It tests, in about three seconds:
   (more than a second on an XL/XE). So a fault that comes and goes
   slowly can read `UNSTABLE` one way and not the other, until a
   later version reads every 2K twice in both (D7 on the roadmap). With no
-  good RAM at all, see [With no RAM at all](#with-no-ram-at-all).
+  good RAM at all, see [With no RAM at all](#with-no-ram-at-all). The PIA
+  is checked before the OS chips, and with the PIA bad they aren't read:
+  the row says `OS        NOT CHECKED` (see
+  [The PIA's register selects](#the-pias-register-selects)).
 - **ANTIC, GTIA, POKEY and the PIA:** the frame and its line count, the
   PAL/NTSC flag against it, a player's collision with the text, POKEY's
   random numbers and a timer, the PIA's registers (two given different
@@ -586,12 +589,20 @@ registers read as one. The dead test gives two of them different values
 at once and checks that each keeps its own:
 
 - With RAM, the chips' row says `PIA BAD` and the dead test stops on a
-  fault. Until a later version (phase 1) no key goes on from it, even
+  fault. The PIA is checked first, before the OS chips: the test that
+  tells an XL/XE from a 400/800, and the XL/XE's self-test ROM that its
+  OS reading needs, go through the PIA's port B, so with the PIA bad the
+  OS isn't judged, on any machine, and the row says
+  `OS        NOT CHECKED`. So on an XL/XE an A0 fault shows as the
+  PIA's, with its code (four long, one short) and "P I A bad", not as an
+  OS fault (taken for a 400/800, its OS would read as three `UNKNOWN`
+  chips, "rom bad"). Until a later version (phase 1) no key goes on from
+  it, even
   with the RAM good: at a press the dead test checks the PIA again in the
   same way, and while it fails the round starts again (the keys row says
   `NO GO ON (PIA)`; see **The keys on a fault**). An A0 that lets go
   after the start is named then: the row turns to `PIA BAD` at the
-  pass's end or at a press.
+  pass's end or at a press (the OS rows stay as they were read).
 - With no RAM, when the round gets to the PIA's line (an A1 fault from
   power-on keeps it from getting there: below), the line says
   `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".

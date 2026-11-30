@@ -30,8 +30,9 @@ R_E	= RB+$40E		; an entry's start in a table
 R_A	= RB+$40F		; A, kept across CALL
 R_IDS	= RB+$410		; 3 name numbers: $FF unknown, $FE not there, $FD
 				; unstable
-R_ROMBAD = RB+$413		; 1: a fault (test 1's item 3): a chip shown unknown,
-				; not there or unstable (the show bank's verdict
+R_ROMBAD = RB+$413		; the faults, 0 at rstart: bit 0 an OS chip shown
+				; unknown, not there or unstable (test 1's item 3);
+				; bits 1-4 chips.asm's (the show bank's verdict
 				; reads it)
 R_CRCS	= RB+$414		; 3 CRC32s, low byte first
 R_C8	= RB+$420		; the CRC-8 being made (FX7: crcpg's, beside the
@@ -119,7 +120,14 @@ cp_end				; (the CRC routines' end: below $5000, the .error)
 
 rstart	lda #$FF		; no chip unstable yet (unst)
 	sta R_UNST
-	lda PBCTL		; the machine (common/machtest.asm, as the suite's
+	lda #0			; no fault yet (each check sets its bit)
+	sta R_ROMBAD
+	CALL ch_pia		; the PIA first (FX8, ruling R43; chips.asm): the
+	lda R_ROMBAD		; machine test and the self-test switch go
+	and #16			; through port B, so with the PIA bad (bit 4) the
+	beq rmach		; OS is not judged (onchk)
+	jmp onchk
+rmach	lda PBCTL		; the machine (common/machtest.asm, as the suite's
 	and #$FB		; entry tells it): PB0 switching the OS ROM out is
 	sta PBCTL		; an XL/XE. Port B all outputs meanwhile (its latch
 	lda DDRB		; is $FF: stage B), DDRB (bank 2's result) kept
@@ -196,13 +204,12 @@ m800	CALL crcnew
 	ldy #>tab_f0
 	CALL ident
 	sta R_IDS+2
-	lda #0			; any chip unknown, not there or unstable: a fault
-	sta R_ROMBAD
-	ldx #2
+	ldx #2			; any chip unknown, not there or unstable: a fault
 mb_lp	lda R_IDS,x		; unknown, not there, unstable or a replacement
 	cmp #ROM_REPL
 	bcc mb_n
-	lda #1
+	lda R_ROMBAD		; (bit 0: the OS)
+	ora #1
 	sta R_ROMBAD
 mb_n	dex
 	bpl mb_lp
@@ -271,11 +278,9 @@ mxl	CALL crcnew
 	ldy #>tab_e0h
 	CALL ident
 	sta R_IDS+2
-	lda #0			; a fault: the image unknown and a half unknown
-	sta R_ROMBAD		; (test 1: two known halves are a known pair)
-	lda R_IDS
-	cmp #ROM_REPL		; a replacement or unstable: a fault too
-	bcc mx_k
+	lda R_IDS		; a fault: the image unknown and a half unknown
+	cmp #ROM_REPL		; (test 1: two known halves are a known pair); a
+	bcc mx_k		; replacement or unstable: a fault too
 	cmp #$FF
 	bne mx_b
 	lda R_IDS+1
@@ -284,7 +289,9 @@ mxl	CALL crcnew
 	lda R_IDS+2
 	cmp #$FF
 	bne mx_k
-mx_b	inc R_ROMBAD
+mx_b	lda R_ROMBAD		; (bit 0: the OS)
+	ora #1
+	sta R_ROMBAD
 mx_k	LINE 0,lbl_xl,0		; (part C: the ROM is one chip)
 	lda R_IDS		; a known or unstable image: the halves' rows stay
 	cmp #$FF		; blank
@@ -294,6 +301,27 @@ mx_k	LINE 0,lbl_xl,0		; (part C: the ROM is one chip)
 	jmp chips
 mx_h	LINE 1,lbl_c0,0		; (parts: C, E)
 	LINE 2,lbl_e0,2
+	jmp chips
+
+; The PIA bad (FX8, ruling R43): no OS verdict from a test that went
+; through a failed PIA. MACHTEST's PB0 write (and mxl's self-test switch)
+; needs port B, which a select fault can put out of reach: on an XL/XE
+; with A0 at 0 the write lands on port A, the machine is taken for a
+; 400/800 and its OS read as three unknown chips, a false ROM fault that
+; the round would speak before the PIA. So neither runs, on either
+; machine: row 9 OS NOT CHECKED, rows 10 and 11 blank, R_ROMBAD bit 0
+; clear (the round's code and phrase are the PIA's). Then the other chips.
+onchk	BLANKLINE 0
+	DEST R_LINES
+	lda #<lbl_os
+	ldy #>lbl_os
+	CALL puts
+	DEST R_LINES+10
+	lda #<s_nchk
+	ldy #>s_nchk
+	CALL puts
+	BLANKLINE 1
+	BLANKLINE 2
 	jmp chips
 
 ; crcput: the CRC32 (inverted, as CRC32 ends) to slot Y of R_CRCS.

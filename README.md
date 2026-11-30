@@ -126,7 +126,10 @@ longer made.
   ANTIC line counter scrambles the screen but the test goes on and says
   `ANTIC BAD`. With POKEY out, the beep code plays on the console speaker
   (`POKEY BAD: BEEPS ON THE SPEAKER`), and a floating bus can't pass for
-  a POKEY. A PIA whose address lines A0 or A1 don't reach it is caught.
+  a POKEY. A PIA whose address lines A0 or A1 don't reach it is caught,
+  and with RAM it is checked before the OS: with the PIA bad the OS row
+  says `NOT CHECKED`, so a select fault on an XL/XE isn't blamed on its
+  OS.
 - **Going on with an OS chip missing:** from the dead test the cartridge
   starts its tests with no routine from the OS ROM, in its own font.
 - **A chip the dead test called bad is a fault in the suite too** (the
