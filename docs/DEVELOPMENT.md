@@ -1536,17 +1536,49 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   every stage 2 one page longer (`diag-16k-01-ram`'s to $2300, the 32k+
   tape's to $2500, the boot disk's RAM16 to $2700), `diag-16k-02-system`
   1,735 bytes free, the 32k+ tape 13,137, the boot disk's ROM piece 14; the
-  cartridge and the standalone byte-identical. Not changed: the long
-  memory test (`tape2`), which still ends `ALL PASSED` under
-  `FOUND: ? (PIA BAD)`. Checks (`carttest.py`): `found-xl-pia-a0` and
-  `found-800-pia-a0` also want `RAM PASSED  PIA BAD`, `FAILURES: 1`,
+  cartridge and the standalone byte-identical. Checks (`carttest.py`):
+  `found-xl-pia-a0` and `found-800-pia-a0` also want
+  `RAM PASSED  PIA BAD`, `FAILURES: 1`,
   never `ALL PASSED`,
   red at the summary, never green or AUDF1 81 after it; their `-final`
   twins press on (START at 45 s, 8 at 52 s: the menu's `fail`, the
   results page's `0 RAM, BANKS      PIA BAD`, the final red with the
   doom); `t1-32k-xl-pia-a1h-8` (the 32K tape, A1 at 1 from 8 s: bank 4
-  `NOT CHECKED`, the notice, yellow, never red, green or the charge, test
+  `NOT CHECKED`, the notice, yellow, and notdone's chirp, AUDF1 80 at
+  15.41 s, so a silent hold fails; never red, green or the charge, test
   1 after it by itself). All RED on 0ca65d3's build.
+- **The long memory test** (D3 Task 12b, ruling R72; G10): `tape2` with
+  `PIACHK` (`diag-16k-memtest`, its disks, the boot disk's `disk-mem`;
+  not the cartridge's, which has no `PIACHK`: R63). `PIABAD` makes its
+  result a fault; the passes and the log are as before.
+  `logpass`'s `lc_set` (also `mtinit`'s first border) gives `BCOL` red
+  with `PIABAD` whatever the log says, so never green. `endpass`'s pulse
+  (heard with no picture only: `QUIET` 0) is `T_DM1` (the red flash, the
+  doom's first note) for `T_J1` (the green flash, the charge's first).
+  `stop`'s `st_any` takes `PIABAD` to `st_bad`: `report`, red and the
+  doom, no bank's code with the RAM passed (the reporter has none for a
+  part). The summary's row 21 says `RAM PASSED  PIA BAD` for
+  `ALL PASSED` under `RESULT: NO ERRORS` (with RAM errors
+  `FIX SOLID FIRST`, as before). `mtagain` (R) clears BSS $40-$CE,
+  keeping `PIABAD` ($CF) as it keeps what the boot found: it cleared it
+  before, so after R the machine line said `FOUND: 400/800` on an XL/XE
+  and the run was green. Room: `diag-16k-memtest` one page longer (copy A
+  to $25FF, 222 bytes to spare; `TSTART` $27, its screen block still
+  $2800), the boot disk's `disk-mem` the same pages (65 bytes to spare);
+  the cartridge, its long test and the standalone byte-identical. Checks
+  (`carttest.py`): `mem-xl-pia-a0`, `mem-800-pia-a0` (A0 at 0 from
+  power-on: the tape loads as the 32K tape does; a key at 40 s, two
+  passes, then R at 80 s): red from 1.9 s, never green ($C8, $CC) or the
+  charge (AUDF1 81); the summary `RAM PASSED  PIA BAD`, never
+  `ALL PASSED`, the doom (AUDF1 121 at 73.35 s); after R still
+  `FOUND: ? (PIA BAD)`, never `FOUND: 400/800`. `mem-xl-pia-a0-nopic`,
+  `mem-800-pia-a0-nopic` (`--vcounttop 90`: no picture, so the pulse is
+  heard): the pass's end at 35.03 s red with AUDF1 121, never $CC or
+  AUDF1 81, then the doom. The covers `mem-xl-good`, `mem-800-good`:
+  `ALL PASSED`, green and the charge, never red. RED on b15cc2b's build
+  (green throughout, `ALL PASSED` and the charge; after R `FOUND: 400/800`;
+  with no picture the green pulse); a build without `mtagain`'s change
+  fails the first two on R alone.
 
 ### The ROM test's self-check
 

@@ -56,6 +56,12 @@
 ; Any key, START, SELECT, OPTION or fire stops after the pass in progress;
 ; then the summary, and the beep code for every bank with a bad bit (steady
 ; yellow between repeats when all of them were intermittent).
+; PIACHK (D3's FX9; diag-16k-memtest and the boot disk's, not the
+; cartridge's): the PIA its boot found bad (boot.asm's piachk, PIABAD; the
+; machine line FOUND: ? (PIA BAD)) is a fault (D3's R72, G10): the border
+; red from the start whatever the log says, the pulse red with the doom's
+; first note, and at the end RAM PASSED  PIA BAD (no RAM error) and the
+; doom, never green or the charge. The passes and the log go on as ever.
 ;
 ; The clock (POLLCLK: every BOUNCE build, the cartridge's, the boot
 ; disk's and the 16k tape's) is polled (clkpoll): no interrupt and no OS
@@ -192,7 +198,11 @@ nt_cp	lda pgsrc,x
 bi_fps	sta FPSV
 	sta TFRM
 	lda #C_GREEN
+	.ifdef PIACHK		; (PIABAD: red, lc_set)
+	jsr lc_set
+	.else
 	sta BCOL
+	.endif
 	sta RPCOL
 	.if .def FAULT_EVERY
 	lda #FAULT_EVERY
@@ -412,7 +422,15 @@ endpass	inc PASSNO
 ep_lg	jsr logpass
 	lda QUIET		; the green end-of-pass flash and beep (quiet: the
 	bne ep_col		; pass count is on the screen), then the state
-	BEEP T_J1		; color
+	.ifdef PIACHK		; color. (PIABAD: red, the doom's first note,
+	ldx #T_J1		; never green or the charge's: R72)
+	lda PIABAD
+	beq ep_tn
+	ldx #T_DM1
+ep_tn	NCALL RET1, tone
+	.else
+	BEEP T_J1
+	.endif
 ep_col	lda BCOL
 	sta COLBK
 	lda DISPOK
@@ -463,6 +481,10 @@ st_any	lda BADMASK,x
 	bne st_bad
 	dex
 	bne st_any
+	.ifdef PIACHK		; the RAM passed, the PIA didn't at the boot
+	lda PIABAD		; (PIABAD): a fault, the doom (no bank's code),
+	bne st_bad		; never the charge (R72; BCOL red: lc_set)
+	.endif
 	jmp pass
 st_bad	lda BCOL		; yellow if every error was intermittent
 	sta RPCOL
@@ -473,7 +495,8 @@ redraw	= summary		; scrtoggle's text screen
 ; mtagain: R at the end: the memory test from the start, a fresh log, clock
 ; and pass count. Without BOUNCE: the boot again (the image is intact: its
 ; own pages are tested and put back). With it the copy running now may be
-; B, at another address: a fresh start in place (what the boot found stays).
+; B, at another address: a fresh start in place (what the boot found stays:
+; PIACHK, its PIABAD too, BSS $CF, so the machine line and R72's red).
 	.ifndef BOUNCE
 mtagain	= LOAD+6
 	.else
@@ -481,7 +504,11 @@ mtagain	sei
 	ldx #$FF
 	txs
 	lda #0
+	.ifdef PIACHK		; the results and first errors, BSS $40 up to
+	ldx #PIABAD-1-[BSS+$40]	; PIABAD (BSS $CF, kept): $40-$CE
+	.else
 	ldx #$8F		; the results and first errors, BSS $40-$CF
+	.endif
 mg_c1	sta BSS+$40,x
 	dex
 	bpl mg_c1
@@ -703,7 +730,9 @@ lp_next	inx
 	bne lp_bank
 
 ; The border: yellow once anything intermittent, else red if anything, else
-; green. Also counts both kinds for the summary.
+; green. Also counts both kinds for the summary. PIACHK: with the PIA its
+; boot found bad (PIABAD) red, whatever the log says (a fault: never green,
+; R72, G10); lc_set (A the colour, X lost) is mtinit's too.
 	lda #0
 	sta NSOLID
 	sta NINT
@@ -726,7 +755,14 @@ lc_n	dey
 	lda #C_RED
 	bne lc_set
 lc_y	lda #C_YELLOW
-lc_set	sta BCOL
+lc_set
+	.ifdef PIACHK
+	ldx PIABAD
+	beq lc_st
+	lda #C_RED
+lc_st
+	.endif
+	sta BCOL
 	rts
 
 ; solid: C set if log entry Y failed in every pass since its first:
@@ -963,6 +999,13 @@ summary	jsr scr_on
 	lda #<s_noerr
 	ldy #>s_noerr
 	jsr puts
+	.ifdef PIACHK		; the RAM passed, the PIA didn't at the boot
+	lda PIABAD		; (PIABAD): never ALL PASSED (R72, as the RAM
+	beq su_ok		; tests' summary: R65)
+	PRINT 21, 0, s_piabad
+	jmp su_end
+su_ok
+	.endif
 	PRINT 21, 0, s_nextok
 	jmp su_end
 su_bad	lda NSOLID
@@ -1301,8 +1344,9 @@ sw_vb	lda VCOUNT		; wait; build.py prints it)
 	ldx #0			; the display list, $3C0-$3FF: in the blank. A
 	ldy #0			; two-byte count around the poll (X and Y are free:
 sw_vb	lda VCOUNT		; 64K tries, about half a second, then on), so
-	cmp #124		; the blank is met as before, to the cycles, and a
-	bcs sw_vx		; stuck VCOUNT can't hold the sweep for ever
+	cmp #124		; the blank is met a few cycles later at most
+	bcs sw_vx		; (still in the blank), and a stuck VCOUNT can't
+				; hold the sweep for ever
 	dex
 	bne sw_vb
 	dey
@@ -1462,6 +1506,9 @@ s_result dta d'RESULT: ',$FF
 s_noerr	dta d'NO ERRORS',$FF
 s_nsol	dta d' SOLID, ',$FF
 s_nextok dta d'ALL PASSED',$FF
+	.ifdef PIACHK
+s_piabad dta d'RAM PASSED  PIA BAD',$FF
+	.endif
 s_nextbad dta d'FIX SOLID FIRST',$FF
 	.ifdef CART
 s_toggle2 dta d'T=TONES  ANY OTHER KEY=MENU',$FF

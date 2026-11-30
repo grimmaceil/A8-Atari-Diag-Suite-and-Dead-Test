@@ -622,7 +622,9 @@ CHECKS = {
     # PASSED, the notice RAM PASSED  BANK 4 NOT CHECKED (PIA) in its place
     # (from 15.4 s), steady yellow and one chirp (stage2.asm's notdone: the
     # border stays the RAM test's yellow, so no COLBK write is logged; the
-    # looks show it), never red, green or the charge (AUDF1 81) from then
+    # looks show it; the chirp's first step, AUDF1 80, at 15.41 s, measured:
+    # a silent hold fails it, and test 1's own chirp, at 34.39 s, is outside
+    # the window), never red, green or the charge (AUDF1 81) from then
     # on; it goes on by itself after three rounds, and test 1 reads its OS
     # lines NOT CHECKED (PIA) (yellow, no charge: by 36 s). 0ca65d3: ALL
     # PASSED, green and the charge under the NOT CHECKED row
@@ -632,6 +634,7 @@ CHECKS = {
                              (90, '!ALL PASSED'),
                              (90, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'),
                              (15, 30, 'COLBK $1C'),
+                             ('ev', 15, 30, 0xD200, 80, 'min', 1),
                              (90, 'OS XL/XE   NOT CHECKED (PIA)'), (90, '!TEST 1 fail'),
                              ('ev', 12, 90, 0xD01A, 0x34, 'max', 0),
                              ('ev', 12, 90, 0xD01A, 0xC8, 'max', 0),
@@ -682,6 +685,58 @@ CHECKS = {
        for c, m in (('xl', XL3), ('800', []))},
     'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'FOUND: XL/XE')]),
     'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, 'FOUND: 400/800')]),
+    # the long memory test with the PIA bad from power-on (A0 at 0; its tape
+    # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
+    # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at
+    # 40 s: two passes, the second after the first's result; both machines
+    # run it as a 48K 400/800, MACHINE 0), but the border is red from the
+    # first pass (1.91 s), never green or the pass flash ($C8, $CC) and never
+    # the charge (AUDF1 81); the summary (from 72.4 s, measured) says RAM
+    # PASSED  PIA BAD under RESULT: NO ERRORS, never ALL PASSED, and the doom
+    # follows (AUDF1 121 at 73.35 s). R at 80 s: the test again (mtagain)
+    # keeps the boot's PIABAD: the machine line still FOUND: ? (PIA BAD),
+    # never FOUND: 400/800, and still red. b15cc2b: green throughout, ALL
+    # PASSED and the charge twice under FOUND: ? (PIA BAD); after R, FOUND:
+    # 400/800 and green. mem-*-good: the same with no fault (covers): ALL
+    # PASSED, green and the charge, never red (the summary from 44.3 s on
+    # the XL/XE, its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s:
+    # one pass)
+    **{f'mem-{c}-pia-a0': ('diag-16k-memtest.cas',
+                           m + ['--piaa0', '0', '--key', '40', '--kb', '28:80:0.2'],
+                           [(72, 'FOUND: ? (PIA BAD)'), (88, '!FOUND: 400/800'),
+                            (70, 80, 'PASSES 2'), (70, 80, 'RESULT: NO ERRORS'),
+                            (70, 80, 'RAM PASSED  PIA BAD'), (88, '!ALL PASSED'),
+                            (1.5, 88, '!COLBK $C8'), (1.5, 88, '!COLBK $CC'),
+                            ('ev', 1, 3, 0xD01A, 0x34, 'min', 1),
+                            ('ev', 72, 80, 0xD200, 121, 'min', 1),
+                            ('ev', 1, 88, 0xD01A, 0xC8, 'max', 0),
+                            ('ev', 1, 88, 0xD01A, 0xCC, 'max', 0),
+                            ('ev', 1, 88, 0xD200, 81, 'max', 0),
+                            (81, 88, 'KEY: END AFTER PASS'), (81, 88, 'FOUND: ? (PIA BAD)')])
+       for c, m in (('xl', XL3), ('800', []))},
+    # ... and with no picture (--vcounttop 90: VCOUNT never reaches 100, so
+    # the display checks fail, DISPOK 0; its wrap still keeps the clock), so
+    # the pass's end is heard: its pulse (a key at 20 s: one pass, its end
+    # at 35.03 s, measured) red with the doom's first note (C_FLASH $38,
+    # AUDF1 121), never the green flash and the charge's first note ($CC,
+    # AUDF1 81), then the doom (its last note, AUDF1 172 at 37.06 s).
+    # b15cc2b: the green pulse (35.20 s), then the charge twice and green
+    **{f'mem-{c}-pia-a0-nopic': ('diag-16k-memtest.cas',
+                                 m + ['--piaa0', '0', '--vcounttop', '90', '--key', '20'],
+                                 [('ev', 1, 3, 0xD01A, 0x34, 'min', 1),
+                                  ('ev', 34.5, 36, 0xD01A, 0x38, 'min', 1),
+                                  ('ev', 34.5, 36, 0xD200, 121, 'min', 1),
+                                  ('ev', 36, 45, 0xD200, 172, 'min', 1),
+                                  ('ev', 1, 45, 0xD01A, 0xC8, 'max', 0),
+                                  ('ev', 1, 45, 0xD01A, 0xCC, 'max', 0),
+                                  ('ev', 1, 45, 0xD200, 81, 'max', 0)])
+       for c, m in (('xl', XL3), ('800', []))},
+    **{f'mem-{c}-good': ('diag-16k-memtest.cas', m + ['--key', '20'],
+                         [(50, f'FOUND: {f}'), (50, 'ALL PASSED'), (50, '!PIA BAD'),
+                          (46, 50, 'COLBK $C8'),
+                          ('ev', 36, 50, 0xD200, 81, 'min', 1),
+                          ('ev', 1, 50, 0xD01A, 0x34, 'max', 0)])
+       for c, m, f in (('xl', XL3, 'XL/XE  RAM 64K'), ('800', [], '400/800  RAM 48K'))},
 }
 
 

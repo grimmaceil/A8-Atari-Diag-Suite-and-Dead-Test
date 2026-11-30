@@ -901,8 +901,10 @@ tape or a disk. It is a fault: the RAM test's summary says
 PIA), with a red border and the doom (no part's code: the tapes and
 disks have codes for the RAM only), never the charge; on the menu, line
 0 says `FAIL` and the results page's line 0 `PIA BAD`, and the final
-result is a fault. (Not yet the long memory test: it still ends
-`ALL PASSED` under the machine line.) (From the cartridge the dead test
+result is a fault. The long memory test (`diag-16k-memtest`, its disks
+and the boot disk's) too: its border is red from the start, and with no
+RAM error it ends `RAM PASSED  PIA BAD` and the doom (see
+[Memory test](#memory-test-line-9)). (From the cartridge the dead test
 stops first: with the PIA bad no key goes on; see
 [The PIA's register selects](#the-pias-register-selects).)
 Every program and disk has the check but these, which have no room for it
@@ -1771,10 +1773,23 @@ the refresh check.
 The border shows the state so far: green no errors, red solid errors only,
 yellow if anything intermittent has been seen.
 
+With the PIA found bad at the start (the machine line says
+`FOUND: ? (PIA BAD)`: see [The top of every screen](#the-top-of-every-screen))
+the PIA is a fault, so the border is red from the start, whatever the log
+says, and never green. The test still runs its passes and logs the RAM as
+always. With no picture, each pass ends with a red flash and one low note
+(the doom's first) in place of the green flash and the charge's first
+note. At the end, with no RAM error, the summary says
+`RAM PASSED  PIA BAD` in place of `ALL PASSED`, and the doom plays, never
+the charge; R keeps the PIA's result for the next run. (The cartridge's
+long memory test has no room for the PIA check: it names the machine as
+before.)
+
 ![Memory test summary](img/memtest-02-summary.png)
 
 1. The passes done, the time and the result. Under the log, what to do
-   (`FIX SOLID FIRST`, or `ALL PASSED`). R starts the memory test again;
+   (`FIX SOLID FIRST`, or `ALL PASSED`; `RAM PASSED  PIA BAD` with the PIA
+   found bad, above). R starts the memory test again;
    any other key plays the tones again (on the cartridge and the boot
    disk: T the tones, any other key the menu).
 2. The log.

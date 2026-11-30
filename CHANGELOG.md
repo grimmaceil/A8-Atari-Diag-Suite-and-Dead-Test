@@ -269,7 +269,7 @@ name, and every screen shows it at the right of the title bar.
       `ALL PASSED`, green with the charge. Now it says
       `RAM PASSED  PIA BAD` (`FAILURES: 1`), red with the doom; the menu's
       line 0 says `FAIL`, the results page's line 0 `PIA BAD`, and the
-      final result is a fault (the long memory test is not changed). **Bank 4 `NOT CHECKED` is not a pass**
+      final result is a fault (the long memory test: below). **Bank 4 `NOT CHECKED` is not a pass**
       (R66): with port B not switching the OS out the summary said
       `ALL PASSED` under that row; now `RAM PASSED  BANK 4 NOT CHECKED (PIA)`,
       steady yellow and one chirp (not complete, not red: the RAM isn't at
@@ -284,6 +284,18 @@ name, and every screen shows it at the right of the title bar.
       describe the empty bus by machine, not by the MiSTer's settings; the
       parts of 0.16 not yet tried on a real machine are listed; test 7's
       waits are a few cycles later at most, not "to the cycle".
+    - **The long memory test with the PIA found bad is a fault** (ruling
+      R72; `diag-16k-memtest`, its disks and the boot disk's; the
+      cartridge's has no room for the PIA check). Under
+      `FOUND: ? (PIA BAD)` it still ended `ALL PASSED`, green with the
+      charge, and R cleared the PIA's result (the next run then named an
+      XL/XE a 400/800). Now the border is red from the start, the pass's
+      end (heard with no picture) is a red flash and the doom's first
+      note, and with no RAM error the summary says `RAM PASSED  PIA BAD`
+      and the doom plays; R keeps the result. The passes and the log are
+      as before. Checks: `mem-xl-pia-a0`, `mem-800-pia-a0`, their
+      `-nopic` twins, the covers `mem-xl-good`, `mem-800-good`; and
+      `t1-32k-xl-pia-a1h-8` now also wants bank 4's chirp.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no
