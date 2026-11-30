@@ -34,25 +34,30 @@
 #   length   seconds
 #   flash    the border's colour while it sounds ([colours])
 #   after    the quiet after it: a [gaps] name or seconds
-# name     Hz    clock  AUDF  speaker  length  flash       after
-long       438   64     72    438      0.6     redflash    g1    # where, counted (RAM)
-short      888   64     35    888      0.2     redflash    g1    # what, counted (RAM)
-rlong      330   64     96    330      0.6     redflash    g1    # where (the ROM test, the chips): lower
-rshort     666   64     47    666      0.2     redflash    g1    # what (the ROM test, the chips): the charge's third note's pitch
-closer     220   64     144   -        1.2     redflash    g1    # the end of a code: the suite's
-closer15   218   15     35    213      1.2     redflash    g1    # the dead test's: at 15 kHz (its 64 kHz count ends at 1.02 s); its speaker's 256 periods
-charge.1   390   64     81    -        0.11    greenflash  gc    # a pass: G4 C5 E5 G5, rising
-charge.2   524   64     60    -        0.11    greenflash  gc
-charge.3   666   64     47    -        0.11    greenflash  gc
-charge.4   780   64     40    -        0.33    greenflash  g1
-passbeep   780   64     40    -        0.2     greenflash  g1    # one per bank or test that passed: short, high (the charge's last pitch)
-doom.1     262   64     121   262      0.24    redflash    gd    # a fault: C4 C4 F#3 (the tritone), falling
-doom.2     262   64     121   262      0.24    redflash    gd
-doom.3     185   64     172   185      0.9     redflash    g7
-notice.1   524   64     60    -        0.6     yellow      g1    # not complete: long, short, long, level
-notice.2   524   64     60    -        0.2     yellow      g1
-notice.3   524   64     60    -        0.6     yellow      g7
-pause      -     64     0     -        1.0     red         0     # the dead test's silent position (its border not written)
+#   quiet    the border's colour in that quiet, in the suite (report.asm's
+#            tone, where the border isn't held steady): black, or its
+#            flash colour held (the notice's steady yellow, the design's
+#            row 7). - for the dead test's own: its border goes back to
+#            the status between notes.
+# name     Hz    clock  AUDF  speaker  length  flash       after  quiet
+long       438   64     72    438      0.6     redflash    g1     black   # where, counted (RAM)
+short      888   64     35    888      0.2     redflash    g1     black   # what, counted (RAM)
+rlong      330   64     96    330      0.6     redflash    g1     black   # where (the ROM test, the chips): lower
+rshort     666   64     47    666      0.2     redflash    g1     black   # what (the ROM test, the chips): the charge's third note's pitch
+closer     220   64     144   -        1.2     redflash    g1     black   # the end of a code: the suite's
+closer15   218   15     35    213      1.2     redflash    g1     -       # the dead test's: at 15 kHz (its 64 kHz count ends at 1.02 s); its speaker's 256 periods
+charge.1   390   64     81    -        0.11    greenflash  gc     black   # a pass: G4 C5 E5 G5, rising
+charge.2   524   64     60    -        0.11    greenflash  gc     black
+charge.3   666   64     47    -        0.11    greenflash  gc     black
+charge.4   780   64     40    -        0.33    greenflash  g1     black
+passbeep   780   64     40    -        0.2     greenflash  g1     black   # one per bank or test that passed: short, high (the charge's last pitch)
+doom.1     262   64     121   262      0.24    redflash    gd     black   # a fault: C4 C4 F#3 (the tritone), falling
+doom.2     262   64     121   262      0.24    redflash    gd     black
+doom.3     185   64     172   185      0.9     redflash    g7     black
+notice.1   524   64     60    -        0.6     yellow      g1     yellow  # not complete: long, short, long, level
+notice.2   524   64     60    -        0.2     yellow      g1     yellow
+notice.3   524   64     60    -        0.6     yellow      g7     yellow
+pause      -     64     0     -        1.0     red         0      -       # the dead test's silent position (its border not written)
 
 [gaps]
 # name  seconds

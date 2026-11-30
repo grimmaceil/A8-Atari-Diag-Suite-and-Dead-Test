@@ -115,7 +115,10 @@ dl_nt	dex
 	jmp (RET2)
 
 ; tone: flash and beep tone X of the table, then its pause, black and
-; silent (200 ms; the charge's notes run on). Returns via RET1.
+; silent (200 ms; the charge's notes run on); the notice's kinds (from
+; SG_TT_HOLD on: signals.txt's quiet column) keep their yellow through
+; the pause, so the notice is steady yellow (the design's row 7, R73).
+; Returns via RET1.
 ; QUIET (the picture confirmed and the text on): the result is on the
 ; screen, so the border keeps its steady color and only the sound plays.
 ; After the tone it looks at the controls (once low RAM has passed: rpkey
@@ -141,11 +144,22 @@ tn_nf	lda tt_frq,x
 	lda #$08
 	sta SPKPH
 	sta CONSOL
+	.if SG_TT_HOLD<tt_col-tt_frq	; this table has kinds that hold (the
+	ldx TCUR			; notice's, SG_TT_HOLD on): their quiet
+	lda QUIET			; keeps their colour, the notice's steady
+	bne tn_nb			; yellow
+	cpx #SG_TT_HOLD
+	bcs tn_nb
+	lda #C_BLACK
+	sta COLBK
+tn_nb
+	.else				; (none: as before, byte for byte)
 	lda QUIET
 	bne tn_nb
 	lda #C_BLACK
 	sta COLBK
 tn_nb	ldx TCUR
+	.endif
 	ldy tt_gap,x
 	ldx #0
 	NCALL RET2, delay

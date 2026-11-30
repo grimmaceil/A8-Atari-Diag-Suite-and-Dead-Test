@@ -310,10 +310,15 @@ name, and every screen shows it at the right of the title bar.
       charge's last note) for 0.2 s with its green flash; it was the
       fault's "where" beep, 440 Hz for 0.6 s.
     - **"Not complete" has its own sound, the notice:** long, short,
-      long, all at C5 (523 Hz), the border steady yellow: the system
-      tests' "not every test ran" and the RAM summary's bank 4 `NOT
-      CHECKED`. It was the start-up chirp, which now only says the
-      program is running. One macro plays it for both (`NOTICE`).
+      long, all at C5 (523 Hz), the border steady yellow, through its
+      gaps too (the design's row 7; ruling R73: it first went black
+      between the notes where the picture wasn't confirmed, as on the
+      RAM summary): the system tests' "not every test ran" and the RAM
+      summary's bank 4 `NOT CHECKED`. It was the start-up chirp, which
+      now only says the program is running. One macro plays it for both
+      (`NOTICE`). Checks (R73): `rep-notice`, its new XL/XE twin
+      `rep-notice-xl` and `t1-32k-xl-pia-a1h-8` want no black border
+      during the notice.
     - **In the dead test** the closer and every gap are timed on POKEY's
       15 kHz clock (its 64 kHz count ends at 1.02 s): the closer at AUDF
       35 there (218 Hz), each note's clock written before it starts (so

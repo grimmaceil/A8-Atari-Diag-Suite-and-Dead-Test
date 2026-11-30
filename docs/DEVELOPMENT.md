@@ -2082,7 +2082,13 @@ the per-bank pass beep (`T_GBEEP`: G5, 780 Hz, 12 units, with a green
 flash), "impending doom" (C4 C4 F#3) before a fail, with 86 units (1.4
 s) of quiet after it, the ROM test's lower pair (`RPSYS`), and the
 notice (`RPNOTE`: `T_N1`-`T_N3`, C5 at 523 Hz for 37, 12 and 37 units,
-then 12, 12 and 86 of quiet; its flash is yellow itself). The signals'
+then 12, 12 and 86 of quiet; its flash is yellow itself, and `tone`
+keeps the yellow through its quiet too, where every other kind's goes
+black: the kinds from `SG_TT_HOLD` on, the file's quiet column. So the
+notice is steady yellow even where the border isn't held, `QUIET` 0, as
+on the RAM summary: the design's row 7, ruling R73. Only an image whose
+table has those kinds assembles the check, 4 bytes; the others' `tone`
+is byte for byte as before). The signals'
 Task 13 set those lengths (v0.16: the closer 37 units, doom's quiet
 25, the pass beep a long tone at 440 Hz) and added the notice. `pass`,
 `report` (a fail), `cartend` (a cartridge in the way) and `partial` (the
@@ -2176,7 +2182,10 @@ lines, 16.3 ms).
 - `[elements]`, one note a row: name, Hz (POKEY's voice 1), clock (64 or
   15 kHz: AUDCTL bit 0, the dead test's alone), AUDF, the dead test's
   speaker pitch (its speaker loop, POKEY out; `-` it never plays it),
-  length, flash colour, the quiet after it (a gap's name, or seconds). A
+  length, flash colour, the quiet after it (a gap's name, or seconds),
+  and the border's colour in that quiet in the suite (`black`, or its
+  flash colour held: the notice's `yellow`, R73; `-` for the dead test's
+  own, whose border goes back to its status between notes). A
   tune's notes are `name.1`, `name.2`, ... (`charge`, `doom`, `notice`),
   and a shape names the tune. The build checks each Hz against its clock
   and AUDF, and finds the speaker's AUDF for its pitch, each within 1%.
@@ -2207,7 +2216,9 @@ lines, 16.3 ms).
   `report.asm` (`tt_frq SG_TT_FRQ`, and `tt_col`, `tt_len`, `tt_gap`)
   and `show.asm` (`sk_frq`, `sk_ctl`, `sk_col`, `sk_lnl`/`sk_lnh`,
   `sk_gpl`/`sk_gph`, `sp_gq`, the speaker's `SG_SPKK` lines and
-  `SG_SPK_PAUSE`) include; none of them is written by hand. Which
+  `SG_SPK_PAUSE`) include, and `SG_TT_HOLD`, the first of the suite's
+  kinds whose quiet keeps its colour (those must be the table's last:
+  `tone` compares the kind with it); none of them is written by hand. Which
   elements each program's table holds, in the order its code numbers the
   kinds, and which only under `RPSYS` or `RPNOTE`, is the layout,
   `mksignals.py`'s `SUITE` and `DEAD`; each program's first table macro

@@ -64,6 +64,8 @@ T1U8 = 10                       # s: rom-8k-unstable's and rom-8k-settle's
 T1U32 = 40                      # s: rom-32k-unstable's
 T1U16 = 38                      # s: rom-16k-unstable's
 T1SK = 47                       # s: t1-skip's press, inside the count (40.8 s to 60.8 s)
+T1SKXL = 70                     # s: rep-notice-xl's press, inside the XL/XE's count (XL3:
+                                # about 61.5 s to 82.4 s, measured)
 T1SKH = 85                      # s: t1-skip-held's look (90 before the signals' Task 13: the
                                 # RAM summary's short pass beeps start test 1 4.9 s sooner)
 T1SKF = 68                      # s: t1-skip-fire's
@@ -822,7 +824,11 @@ CHECKS = {
     # (from 15.4 s), steady yellow and the notice (stage2.asm's notdone,
     # defs.asm's NOTICE, the signals' Task 13: long, short, long at 523 Hz,
     # row 7's notes, sig_notes(7), from 15.41 s, measured; the looks show
-    # the yellow; a silent hold fails
+    # the yellow, and the border holds it through the notice's quiet (the
+    # design's row 7, R73: no black write from 15 to 19 s; with no confirmed
+    # picture here, QUIET 0, the tone table's kinds wrote black between
+    # the notes and for 1.4 s after the last before R73: at 16.02, 16.41
+    # and 17.21 s, measured); a silent hold fails
     # it, and test 1's own notice, from 37.44 s, is outside the window;
     # never the start-up chirp, whose sweep's AUDF1 79 no code has), never
     # red, green or the charge (AUDF1 81) from then on; it goes on by
@@ -836,6 +842,7 @@ CHECKS = {
                              (90, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'),
                              (15, 30, 'COLBK $1C'),
                              notes(15, 30, sig_notes(7)), ('ev', 15, 30, 0xD200, 79, 'max', 0),
+                             ('ev', 15, 19, 0xD01A, 0x00, 'max', 0),
                              (90, 'OS XL/XE   NOT CHECKED (PIA)'), (90, '!TEST 1 fail'),
                              ('ev', 12, 90, 0xD01A, 0x34, 'max', 0),
                              ('ev', 12, 90, 0xD01A, 0xC8, 'max', 0),
@@ -913,9 +920,16 @@ CHECKS = {
     # notice, long, short, long at one level pitch (C5, 523 Hz, the
     # charge's second note's), never the start-up chirp (which says
     # "alive"; its sweep's AUDF1 79 no code has): t1-skip's run, test 1's
-    # result SKIPPED (partial) from 47.26 s, measured. Its XL/XE twin is
-    # t1-32k-xl-pia-a1h-8 (XL3: stage 2's notdone, the same NOTICE). v0.16:
-    # one chirp
+    # result SKIPPED (partial) from 47.26 s, measured; rep-notice-xl, the
+    # same on XL3 (no press at the RAM summary: test 1 starts by itself,
+    # its count about 61.5-82.4 s; the notice from 70.26 s, measured). And
+    # the border holds steady yellow through the notice's quiet (the
+    # design's row 7, R73: never a black write; signals.txt's notice
+    # holds its colour): covers here, as the cartridge's suite runs with
+    # the picture confirmed (QUIET: the border stays as NOTICE set it);
+    # the one with no confirmed picture is t1-32k-xl-pia-a1h-8's (XL3:
+    # stage 2's notdone on the RAM summary, the same NOTICE), which failed
+    # before R73. v0.16: one chirp
     **{f'rep-passbeep{x}': ('diag-32k-xl-xe.cas', m,
                             [notes(t, t + 5, sig_notes(3) + sig_notes(4, 'suite', n=n)),
                              ('ev', t, t + 15, 0xD200, 72, 'max', 0)])
@@ -927,7 +941,13 @@ CHECKS = {
     'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
                                            '--kb', f'35:{T1SK + 11}:0.3'],
                    [notes(T1SK, T1SK + 4, sig_notes(7)),
-                    ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0)]),
+                    ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0),
+                    ('ev', T1SK, T1SK + 4, 0xD01A, 0x00, 'max', 0)]),
+    'rep-notice-xl': ('diag-cart-8mbit.car', XL3 + ['--con', f'START:{T1SKXL}'],
+                      [notes(T1SKXL, T1SKXL + 4, sig_notes(7)),
+                       ('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'max', 0),
+                       ('ev', T1SKXL, T1SKXL + 4, 0xD01A, 0x00, 'max', 0),
+                       (T1SKXL + 2, T1SKXL + 4, 'TEST 1 SKIPPED')]),
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape
     # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
     # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at

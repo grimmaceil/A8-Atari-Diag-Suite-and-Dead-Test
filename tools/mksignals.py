@@ -17,7 +17,9 @@ code numbers its kinds (SUITE: report.asm's tt_*, defs.asm's T_*; DEAD:
 show.asm's sk_* and T_*), and how each table writes a value:
 - the suite (report.asm): tt_frq AUDF, tt_col the flash colour, tt_len and
   tt_gap in units (256 scan lines, timed by its delay); a kind under RPSYS
-  or RPNOTE only where report.asm assembles it so;
+  or RPNOTE only where report.asm assembles it so; SG_TT_HOLD, the first
+  kind whose quiet keeps its flash colour (the rest go black: tone writes
+  C_BLACK after a note), so those kinds must be the table's last;
 - the dead test (show.asm, not the 8K standalone): sk_frq AUDF, sk_ctl
   AUDCTL ($08: voices 3 and 4 joined at 64 kHz; $09: at 15 kHz, every
   voice), sk_col, sk_lnl/h the note's count for the joined timer at its
@@ -124,17 +126,21 @@ def read(path=SIGNALS):
     elements = {}
     for n, ln in sec['elements']:
         p = ln.split()
-        if len(p) != 8:
-            raise Bad(f'line {n}: an element is: name Hz clock AUDF speaker length flash after')
-        name, hz, clock, audf, spk, length, flash, after = p
+        if len(p) != 9:
+            raise Bad(f'line {n}: an element is: name Hz clock AUDF speaker length flash after '
+                      f'quiet')
+        name, hz, clock, audf, spk, length, flash, after, quiet = p
         clock, audf = int(clock), int(audf)
         if clock not in CLOCKS:
             raise Bad(f'line {n}: {name}: clock {clock}: 64 or 15 (kHz)')
         if flash not in colours:
             raise Bad(f'line {n}: {name}: no colour {flash!r} in [colours]')
+        if quiet not in colours and quiet != '-':
+            raise Bad(f'line {n}: {name}: its quiet: no colour {quiet!r} in [colours]')
         e = {'hz': None if hz == '-' else int(hz), 'clock': clock, 'audf': audf,
              'speaker': None if spk == '-' else int(spk), 'units': units(float(length)),
-             'flash': flash, 'after_units': units(seconds(after, gaps, n))}
+             'flash': flash, 'after_units': units(seconds(after, gaps, n)),
+             'quiet': None if quiet == '-' else quiet}
         if e['hz'] is not None:
             f = CLOCKS[clock] / (2 * (audf + 1))
             if abs(f / e['hz'] - 1) > 0.01:
@@ -315,8 +321,17 @@ def asm(sig):
     el = sig['elements']
     col = lambda x: f'${sig["colours"][el[x[2]]["flash"]]["value"]:02X}'
     su, de = layout(SUITE, el), layout(DEAD, el)
+    hold = []                       # the suite's kinds whose quiet keeps their colour
     for k, _, x, _ in su:
         e = el[x]
+        if e['quiet'] not in ('black', e['flash']):
+            raise Bad(f'{x}: its quiet in the suite is black or its flash colour held '
+                      f'(report.asm\'s tone), not {e["quiet"]}')
+        if e['quiet'] != 'black':
+            hold.append(k)
+        elif hold:
+            raise Bad(f'{x}: kind {k} goes black after kind {hold[-1]} held its colour: the '
+                      f'kinds that hold it are the suite\'s last (tone\'s SG_TT_HOLD)')
         if e['clock'] != 64:
             raise Bad(f'{x}: the suite plays every note at 64 kHz (report.asm\'s AUDCTL)')
         if e['units'] > 255 or e['after_units'] > 255:
@@ -345,6 +360,10 @@ def asm(sig):
                   'tt_len: the note, units'),
            *macro('SG_TT_GAP', rowlines(su, '.byte', lambda x: str(el[x[2]]['after_units'])),
                   'tt_gap: the quiet after it, units'),
+           '; tone: the kinds from this one on hold their colour through their quiet',
+           '; (the others go black; 256: none)',
+           f'SG_TT_HOLD\t= {hold[0] if hold else 256}\t; '
+           + (' '.join(x for k, _, x, _ in su if k in hold) or 'none'), '',
            '; ---- the dead test: show.asm\'s tune (sk_*, not the 8K standalone\'s) and its',
            '; speaker loop',
            *macro('SG_SK_FRQ', checks(de, 'DEAD') + rowlines(de, 'dta',
