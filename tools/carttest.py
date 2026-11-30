@@ -146,13 +146,92 @@ CLOCKS = (63921, 15700)         # Hz: POKEY's 64 kHz clock, and its 15 kHz one (
 FRAME_S = 262 / LINES_PER_S     # s: a frame (NTSC's 262 lines)
 NOTE_RUN = 1.5                  # s: notes() runs on past its window, so a note that starts
                                 # in it (the closer: 1.2 s) ends inside the run
-# Notes as notes() wants them, (Hz, s), from the tone tables (report.asm's
-# tt_*, show.asm's sk_*; their unit U, 256 scan lines): the doom, the
-# charge, the notice ("not complete": the signals' Task 13)
-U = 256 / LINES_PER_S
-DOOM = [(262, 15 * U), (262, 15 * U), (185, 55 * U)]
-CHARGE = [(390, 7 * U), (524, 7 * U), (666, 7 * U), (780, 20 * U)]
-NOTICE = [(523, 37 * U), (523, 12 * U), (523, 37 * U)]
+SIGNALS = BUILD / 'signals.json'    # the checks' expectations (tools/mksignals.py, from
+SIGNALS_TXT = ROOT / 'src' / 'common' / 'signals.txt'   # src/common/signals.txt: build.py)
+SIG_CODES = [str(i) for i in (*range(1, 15), *range(20, 33))]   # the design's rows
+_sig = []                       # (signals.json, read once: sig())
+
+
+def sig():
+    """build/signals.json (tools/mksignals.py, made by build.py from
+    src/common/signals.txt: the signals' G11), read once; None with no
+    build yet (sig-json then fails, and every check that takes its
+    expectations from it: see sig_expand)."""
+    if not _sig:
+        import json
+        _sig.append(json.loads(SIGNALS.read_text(encoding='utf-8')) if SIGNALS.exists() else None)
+    return _sig[0]
+
+
+def sig_expand(code, prog=None, **params):
+    """Code code's expansion in signals.json (a row id of the design's
+    "Every code, in one table": its notes, the speaker's, its positions)
+    for program prog ('dead', the dead test; 'suite') and the parameters
+    (n=2, d=4: the shape's). With prog None, any program's, so long as
+    every one that plays it has the same notes. With no signals.json, notes
+    no run plays (64 of 1 Hz, 99 s, 99 s of quiet), so the check fails."""
+    s = sig()
+    if s is None:
+        return {'notes': [[1, 99.0, 99.0]] * 64, 'speaker': [[1, 99.0, 99.0]] * 64}
+    c = s['codes'][str(code)]
+    if 'sound' in c:
+        raise KeyError(f'code {code}: {c["sound"]}: no table makes it, so it has no notes')
+    got = [x for x in c['expand'] if x['params'] == params and prog in (None, x['prog'])]
+    if not got or any(x['notes'] != got[0]['notes'] for x in got):
+        raise KeyError(f'code {code} {prog or ""} {params}: '
+                       + ('no such expansion' if not got else 'the programs differ: say which'))
+    return got[0]
+
+
+def sig_notes(code, prog=None, **params):
+    """Code code's notes (sig_expand) as notes() wants them: [(Hz, s, the
+    quiet after it s)], from src/common/signals.txt by way of signals.json."""
+    return [tuple(x) for x in sig_expand(code, prog, **params)['notes']]
+
+
+def sig_speaker(code, prog='dead', **params):
+    """The same code's beeps on the console speaker: [(Hz, s, the quiet
+    after it s)]: the dead test's speaker loop's (POKEY out; the notes it
+    has a tone for), or the suite's (every note at its one pitch)."""
+    return [tuple(x) for x in sig_expand(code, prog, **params)['speaker']]
+
+
+def sig_beeps(code, prog='dead', **params):
+    """The speaker's beeps (sig_speaker) by pitch, as deadtest.py's beeps()
+    wants them: {Hz: count}."""
+    out = {}
+    for hz, _, _ in sig_speaker(code, prog, **params):
+        out[hz] = out.get(hz, 0) + 1
+    return out
+
+
+def _sigjson(screens, events, out):
+    """('fn', ...) sig-json: build/signals.json is there, made from
+    src/common/signals.txt as it is now (its md5), and holds every code row
+    of the design's table, 1-14 and 20-32, each with its columns, and the
+    rows a table plays (not "(...)" or "-") expanded to notes."""
+    import hashlib
+    import json
+    if not SIGNALS.exists():
+        return [f'no {SIGNALS.relative_to(ROOT)} (tools/mksignals.py --json: build.py)']
+    s = json.loads(SIGNALS.read_text(encoding='utf-8'))
+    miss = []
+    if s.get('source_md5') != hashlib.md5(SIGNALS_TXT.read_bytes()).hexdigest():
+        miss.append('signals.json is not made from signals.txt as it is now (its md5 differs)')
+    codes = s.get('codes', {})
+    for c in SIG_CODES:
+        row = codes.get(c)
+        if row is None:
+            miss.append(f'no code row {c}')
+            continue
+        lack = [k for k in ('meaning', 'shape', 'status', 'part', 'phrase', 'screen', 'serial',
+                            'images', 'expand') if k not in row]
+        if lack:
+            miss.append(f'code {c}: no {", ".join(lack)}')
+        elif row['shape'] not in ('-',) and not row['shape'].startswith('(') and (
+                not row['expand'] or not all(x['notes'] for x in row['expand'])):
+            miss.append(f'code {c}: its shape {row["shape"]!r} has no notes')
+    return miss
 
 
 def voice1_notes(events):
@@ -186,10 +265,12 @@ def voice1_notes(events):
 
 def notes(t0, t1, want):
     """('fn', ...): voice 1's notes (voice1_notes) that start from t0 to t1
-    s are want's, [(Hz, s)], in order: as many, each within 5% of its Hz
-    and 2 frames of its length (the run goes on NOTE_RUN s past t1, so the
-    last one ends in it). (Shared: deadtest.py's checks use it too.)"""
-    return ('fn', t1 + NOTE_RUN, functools.partial(_notes, t0, t1, tuple(want)))
+    s are want's, [(Hz, s)] (sig_notes' (Hz, s, quiet after): its quiet
+    not looked at), in order: as many, each within 5% of its Hz and 2
+    frames of its length (the run goes on NOTE_RUN s past t1, so the last
+    one ends in it). (Shared: deadtest.py's checks use it too.)"""
+    return ('fn', t1 + NOTE_RUN, functools.partial(_notes, t0, t1,
+                                                   tuple((w[0], w[1]) for w in want)))
 
 
 def _fmtnotes(ns):
@@ -739,8 +820,9 @@ CHECKS = {
     # is "not complete" (NOT CHECKED is not BAD, fs rule T5): never ALL
     # PASSED, the notice RAM PASSED  BANK 4 NOT CHECKED (PIA) in its place
     # (from 15.4 s), steady yellow and the notice (stage2.asm's notdone,
-    # defs.asm's NOTICE, the signals' Task 13: long, short, long at 523 Hz
-    # from 15.41 s, measured; the looks show the yellow; a silent hold fails
+    # defs.asm's NOTICE, the signals' Task 13: long, short, long at 523 Hz,
+    # row 7's notes, sig_notes(7), from 15.41 s, measured; the looks show
+    # the yellow; a silent hold fails
     # it, and test 1's own notice, from 37.44 s, is outside the window;
     # never the start-up chirp, whose sweep's AUDF1 79 no code has), never
     # red, green or the charge (AUDF1 81) from then on; it goes on by
@@ -753,7 +835,7 @@ CHECKS = {
                              (90, '!ALL PASSED'),
                              (90, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'),
                              (15, 30, 'COLBK $1C'),
-                             notes(15, 30, NOTICE), ('ev', 15, 30, 0xD200, 79, 'max', 0),
+                             notes(15, 30, sig_notes(7)), ('ev', 15, 30, 0xD200, 79, 'max', 0),
                              (90, 'OS XL/XE   NOT CHECKED (PIA)'), (90, '!TEST 1 fail'),
                              ('ev', 12, 90, 0xD01A, 0x34, 'max', 0),
                              ('ev', 12, 90, 0xD01A, 0xC8, 'max', 0),
@@ -805,9 +887,18 @@ CHECKS = {
     'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'FOUND: XL/XE')]),
     'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, 'FOUND: 400/800')]),
 
+    # the signals' Task 14a (the design's G11): the checks' expectations come
+    # from src/common/signals.txt by way of build/signals.json
+    # (tools/mksignals.py, which build.py runs before it assembles): it is
+    # there, made from the file as it is now, with every code row of the
+    # design's table, 1-14 and 20-32, and a table's rows expanded to notes.
+    # No run: the build's own file
+    'sig-json': (None, [], [('fn', 0, _sigjson)]),
     # the signals' Task 13 (the design's G6 and rows 4, 6 and 7), by voice
     # 1's notes (notes(): each one's Hz from AUDF1 at AUDCTL bit 0's clock,
-    # its length from AUDC1 on to off). rep-passbeep: the per-bank pass beep
+    # its length from AUDC1 on to off), each against its code's notes in
+    # src/common/signals.txt (sig_notes: rows 3, 4, 7, 20; the signals' Task
+    # 14a, G11: no expectation by hand). rep-passbeep: the per-bank pass beep
     # is short and high, G5 (780 Hz, the charge's last note's pitch) for
     # 0.2 s, one per bank tested, 2 s after the charge (and every 5 s): the
     # 32K tape's RAM summary on a good 48K 400/800 (three banks, the charge
@@ -826,17 +917,17 @@ CHECKS = {
     # t1-32k-xl-pia-a1h-8 (XL3: stage 2's notdone, the same NOTICE). v0.16:
     # one chirp
     **{f'rep-passbeep{x}': ('diag-32k-xl-xe.cas', m,
-                            [notes(t, t + 5, CHARGE + [(780, 12 * U)] * n),
+                            [notes(t, t + 5, sig_notes(3) + sig_notes(4, 'suite', n=n)),
                              ('ev', t, t + 15, 0xD200, 72, 'max', 0)])
        for x, m, t, n in (('', [], 15, 3), ('-xl', XL3, 20, 4))},
     **{f'rep-closer{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '3:5:0'],
-                          [notes(t, t + 10, DOOM + [(438, 37 * U)] * 3 + [(888, 12 * U)] * 5
-                                 + [(220, 74 * U)]),
-                           notegap(t, t + 10, 2, 86 * U)])
+                          [notes(t, t + 10, sig_notes(20, 'suite', n=3, d=4)),
+                           notegap(t, t + 10, 2, sig_notes(20, 'suite', n=3, d=4)[2][2])])
        for x, m, t in (('', [], 21), ('-xl', XL3, 25.5))},
     'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
                                            '--kb', f'35:{T1SK + 11}:0.3'],
-                   [notes(T1SK, T1SK + 4, NOTICE), ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0)]),
+                   [notes(T1SK, T1SK + 4, sig_notes(7)),
+                    ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0)]),
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape
     # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
     # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at
@@ -952,7 +1043,8 @@ def one(name, check, step=STEP):
     then (5 s if no time), '!text': not in it | ('fn', time s, f): f(screens,
     events, output) of the run to that time, its misses (strings)]).
     A run that didn't go to its end is a miss whatever the check asks
-    (sim()'s last value)."""
+    (sim()'s last value). Image None: no run (a check of the build's own
+    files: its 'fn's only, given no screens, events or output)."""
     image, args, want = check
     bad = 0
     texts = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('ev', 'out', 'fn')]
@@ -961,7 +1053,7 @@ def one(name, check, step=STEP):
     fns = [w for w in want if w[0] == 'fn']
     end = max([t for _, t, _ in texts] + [w[2] for w in evs] + [STEP] + [w[1] for w in fns]
               + [w[2] if len(w) > 2 else 5 for w in want if w[0] == 'out'])
-    screens, events, out, died = sim(image, args, end, step)
+    screens, events, out, died = sim(image, args, end, step) if image else ({}, [], '', [])
     seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
     miss = died + [f'by {t} s: {"seen" if text.startswith("!") else "never"} {text!r}'
                    for t0, t, text in texts

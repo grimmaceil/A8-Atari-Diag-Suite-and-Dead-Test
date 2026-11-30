@@ -1,0 +1,122 @@
+# The signals: every sound and colour the programs give, one row each.
+# The signal grammar's G11 (docs/superpowers/specs/
+# 2026-11-30-signals-and-mister-fixes-design.md, "One file for the signals"):
+# one file makes the code's tables, the guide's tables and the checks'
+# expectations. tools/mksignals.py reads it; tools/build.py runs it before
+# anything is assembled, so no tone or colour table is written by hand:
+#   build/signals.asm   the tone tables: report.asm's tt_* (the suite),
+#                       show.asm's sk_*, sk_ctl, sp_gq and the speaker's SPKK
+#                       lines (the dead test, not the 8K standalone)
+#   build/signals.json  the elements, the colours, and every code below
+#                       expanded to its notes, for the checks (carttest.py's
+#                       sig_notes, sig_beeps)
+# The guide's tables are made from it too from the signals' Task 14b on.
+#
+# Form: sections in brackets, one row a line, # and a blank start a comment
+# (an RGB value's # has no blank after it). In [codes] the columns are split
+# by |, elsewhere by blanks; - is "none". Lengths and gaps are in seconds;
+# the tables hold whole units of 256 scan lines (15700 lines a second:
+# 16.3 ms), the nearest.
+
+[elements]
+# One note each. A tune's notes are name.1, name.2, ... in order, and a
+# shape names the tune by its name alone.
+#   Hz       its pitch on POKEY's voice 1 (the build checks it against clock
+#            and AUDF: f = clock / 2(AUDF + 1), within 1%)
+#   clock    POKEY's clock for it, kHz: 64 (63921 Hz) or 15 (15700 Hz,
+#            AUDCTL bit 0; the dead test's alone, plan call P5)
+#   AUDF     the value written to AUDF1
+#   speaker  its pitch on the console speaker in the dead test's speaker
+#            loop (POKEY out: show.asm's SPKTONE, AUDF n's pitch at 64 kHz,
+#            n from this); - the speaker never plays it. (The suite's
+#            speaker plays every note at one pitch, about 980 Hz:
+#            report.asm's delay.)
+#   length   seconds
+#   flash    the border's colour while it sounds ([colours])
+#   after    the quiet after it: a [gaps] name or seconds
+# name     Hz    clock  AUDF  speaker  length  flash       after
+long       438   64     72    438      0.6     redflash    g1    # where, counted (RAM)
+short      888   64     35    888      0.2     redflash    g1    # what, counted (RAM)
+rlong      330   64     96    330      0.6     redflash    g1    # where (the ROM test, the chips): lower
+rshort     666   64     47    666      0.2     redflash    g1    # what (the ROM test, the chips): the charge's third note's pitch
+closer     220   64     144   -        1.2     redflash    g1    # the end of a code: the suite's
+closer15   218   15     35    213      1.2     redflash    g1    # the dead test's: at 15 kHz (its 64 kHz count ends at 1.02 s); its speaker's 256 periods
+charge.1   390   64     81    -        0.11    greenflash  gc    # a pass: G4 C5 E5 G5, rising
+charge.2   524   64     60    -        0.11    greenflash  gc
+charge.3   666   64     47    -        0.11    greenflash  gc
+charge.4   780   64     40    -        0.33    greenflash  g1
+passbeep   780   64     40    -        0.2     greenflash  g1    # one per bank or test that passed: short, high (the charge's last pitch)
+doom.1     262   64     121   262      0.24    redflash    gd    # a fault: C4 C4 F#3 (the tritone), falling
+doom.2     262   64     121   262      0.24    redflash    gd
+doom.3     185   64     172   185      0.9     redflash    g7
+notice.1   524   64     60    -        0.6     yellow      g1    # not complete: long, short, long, level
+notice.2   524   64     60    -        0.2     yellow      g1
+notice.3   524   64     60    -        0.6     yellow      g7
+pause      -     64     0     -        1.0     red         0     # the dead test's silent position (its border not written)
+
+[gaps]
+# name  seconds
+g1      0.2     # inside a group of four (G6)
+g3      0.6     # between groups of four inside one number (G6)
+g7      1.4     # between where and what, before the closer, after doom (G6)
+gc      0.03    # between the charge's notes: they run on
+gd      0.1     # between doom's notes
+
+[colours]
+# Atari colour values (hue and brightness); RGB as the MiSTer's NTSC palette
+# (ntsc.act, tools/docshots.py) shows them; brightness 0-14, the value's
+# low bits.
+# name       value  RGB      brightness
+red          $34    #891104  4     # a fault (steady)
+redflash     $38    #D15D57  8     # a fault's beep
+green        $C8    #009B58  8     # alive; a pass (steady)
+greenflash   $CC    #4CE5AB  12    # a pass's beep
+yellow       $1C    #F0C55A  12    # testing; not complete (steady)
+purple       $56    #AD3C9F  6     # waiting for you: a question
+orange       $28    #C06A22  8     # a stuck joystick: the pews' flash
+white        $0E    #F2EAF7  14    # a cartridge in the way: the typing's flash
+black        $00    #000000  0     # the suite's quiet between beeps; the menu
+grey         $04    #353336  4     # the dead test: a bank with no RAM
+text         $0C    #CBC3D0  12    # the text screens' letters (on black)
+
+[codes]
+# The design's "Every code, in one table": rows 1-14 (the fixed signals) and
+# 20-32 (the codes), as they are built today.
+#   shape    what plays: element and tune names in order (name*k: k of
+#            them; k a number or a parameter, n+1 or the like), a [gaps]
+#            name (the quiet after the note before it, in its place), +s (s
+#            seconds more quiet after the note before it), pause (the dead
+#            test's silent position: no note). Where the programs play it
+#            differently, "dead: ...; suite: ..." (the dead test, show.asm;
+#            the suite, report.asm); a program's parameters before its
+#            colon, n=1..3. Unmarked: both play it so. "(...)": a sound no
+#            table makes (yet); "-": silent.
+#   status   the border's colour (its steady status)
+# id | meaning | shape | status | part | phrase | screen | serial | images
+1  | Alive: the program runs | (the chirp: a rising sweep, 395 Hz to 1.45 kHz, three ticks, 0.15 s) | green, then yellow | - | - | - | DEAD TEST Vx.xx (the dead test) | every suite image's start; the loaders
+2  | Testing | - | yellow | - | - | - | - | every suite image
+3  | A pass (twice for the final pass) | charge | green | - | dead test pass (the 8 Mbit dead test, once) | - | DEAD TEST -- PASS | all
+4  | That many passed, after the charge: one beep per bank or test | suite n=1..8: passbeep*n | green | - | - | - | - | every suite image
+5  | A fault: a code follows | doom | red | - | the fault's phrase after the code (the 8 Mbit dead test) | - | DEAD TEST -- FAULT | all
+6  | The end of a code | dead: closer15; suite: closer | red | - | - | - | - | all
+7  | Not complete: nothing failed, but not every test ran, or a count was skipped | suite: notice | yellow | - | - | - | - | every image with a "not complete" result but diag-8k-03-input (no room: the start-up chirp; build.py's NONOTE)
+8  | A cartridge in the way | (the typing: nine noise clicks, unevenly spaced) | white | - | - | - | - | the suite's RAM test
+9  | An input held at start | (three pews: a falling glide, 1.9 kHz to 250 Hz, each quicker) | orange | - | - | - | - | every suite image but diag-8k-memtest
+10 | Waiting for an answer | (the sound being asked about, or none) | purple | - | - | - | - | the suite
+11 | Too little RAM for this tape | (220 Hz, 0.6 s on and 0.6 s off, for ever: boot.asm) | red | RAM | - | - | - | the 16K and 32K tapes
+12 | A disk sector won't read | (220 Hz, steady, until a key: the disk loader) | red | - | - | - | - | the boot disk
+13 | The menu | - | black | - | - | - | - | the suite's menus
+14 | A memory-test pass finished | (the charge's first note) | green, yellow or red | RAM | - | - | - | the memory tests
+20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n short*d+1 closer15 pause*3; suite n=1..8 d=0..7: doom long*n +0.8 short*d+1 +0.8 closer +0.8 | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's lengths); every suite RAM test
+21 | Bank 1, no RAM | dead: doom long short closer15 pause*3 | red | RAM | bank one no RAM | BANK 1 ... NO RAM | NO RAM | the 8 Mbit dead test (the 8K standalone: v0.16's lengths)
+22 | Zero page bad | dead d=0..7: doom long short*d+1 closer15 pause*3 | red | RAM | zero page bad | ZERO PAGE  BAD | RAM: ZERO PAGE BAD | the 8 Mbit dead test (the 8K standalone: v0.16's lengths)
+23 | Stack page bad | dead d=0..7: doom long short*d+1 closer15 pause*3 | red | RAM | stack bad | STACK      BAD | RAM: STACK BAD | the 8 Mbit dead test (the 8K standalone: v0.16's lengths)
+24 | The loaded image failed its checksum | suite: doom long +0.8 closer | red | RAM | - | - | - | the tapes and disks
+25 | An OS chip | dead: doom rlong rshort*3 closer15 pause*3 | red | OS | with RAM: ROM bad, ROM not there, E unstable; no RAM: the part's letter and its result | OS $E000   UNKNOWN, NOT THERE, UNSTABLE, ... | the row as shown | the 8 Mbit dead test
+26 | The PIA | dead: doom rlong*4 rshort closer15 pause*3; suite: doom rlong*4 +0.8 rshort +0.8 closer +0.8 | red | PIA | P I A bad | PIA BAD (no RAM: PIA  BAD: REGISTER SELECT where it applies) | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+27 | POKEY | dead: doom rlong*6 rshort closer15 pause*3; suite: doom rlong*6 +0.8 rshort +0.8 closer +0.8 | red | POKEY | pokey bad | POKEY BAD; on the speaker's screen POKEY BAD: BEEPS ON THE SPEAKER | the row (none when POKEY can't send) | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+28 | ANTIC | dead: doom rlong*7 rshort closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8 | red | ANTIC | antic bad | ANTIC BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+29 | GTIA | dead: doom rlong*7 rshort closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8 | red | GTIA | G T I A bad | GTIA BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+30 | Test 1 (the suite's ROM test), item i | suite i=1..8: doom rlong +0.8 rshort*i +0.8 closer +0.8 | red | ROM | - | TEST 1 FAIL, ITEMS ... | - | every image with test 1
+31 | The final result, RAM: bank n bad | suite n=1..8: doom long +0.8 short*n +0.8 closer +0.8 | red | RAM | - | the results page | - | the system tests' final result
+32 | Tests 2-7 failed | suite: doom | red | - | - | the test's result | - | the system tests' final result

@@ -66,7 +66,11 @@ AUD_ON	= $A8
 AUD_OFF	= $A0
 AUD_NOISE = $88		; white noise (the 17-bit polynomial counter), volume 8
 
-; POKEY AUDF values (AUDCTL=0, 64 kHz clock): f = 63921 / (2 * (N + 1))
+; POKEY AUDF values (AUDCTL=0, 64 kHz clock): f = 63921 / (2 * (N + 1)).
+; The tone tables (report.asm's, show.asm's) take theirs from
+; src/common/signals.txt (tools/mksignals.py: the signals' G11); these
+; names are for the code that plays a tone itself (boot.asm, the disk
+; loader, the keyboard test's click) and the 8K standalone's v0.16 tables.
 F_LONG	= 72		; ~440 Hz  group A (where)
 F_SHORT	= 35		; ~880 Hz  group B (which bit)
 F_RLONG	= 96		; ~330 Hz  the ROM test's code: group A
@@ -78,11 +82,8 @@ F_J2	= 47		; ~659 Hz
 F_J3	= 40		; ~784 Hz  (and the pass beep, one per bank)
 F_D1	= 121		; ~262 Hz  fail: impending doom, C4 C4 F#3 (the tritone)
 F_D2	= 172		; ~185 Hz
-; The dead test's closer (src/deadtest/show.asm): 1.2 s, longer than POKEY's
-; joined count can time at 64 kHz (1.02 s), so it plays with AUDCTL bit 0 set:
-; every voice on the 15 kHz clock, f = 15700 / (2 * (N + 1)).
-F_ENDQ	= 35		; ~218 Hz  the closer at 15 kHz
-; The dead test's speaker (show.asm's SPKTONE: AUDF n's pitch, the 64 kHz
-; formula above): a tone is 256 periods at most, so the closer's 1.2 s
-; takes a lower pitch than F_END's.
-F_ENDS	= 149		; ~213 Hz  the speaker's closer: 256 periods = 1.2 s
+; (The dead test's closer, 1.2 s, is longer than POKEY's joined count can
+; time at 64 kHz, 1.02 s, so it plays with AUDCTL bit 0 set: every voice on
+; the 15 kHz clock, f = 15700 / (2 * (N + 1)), AUDF 35 for 218 Hz; and on
+; its speaker, whose tone is 256 periods at most, at 213 Hz, AUDF 149:
+; signals.txt's closer15.)

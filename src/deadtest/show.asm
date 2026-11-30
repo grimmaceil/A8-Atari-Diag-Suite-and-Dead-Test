@@ -23,10 +23,11 @@ PMCOL	= 30			; the bit digits' first column (76543210)
 	.error "the show bank is the cartridge's (ROMID: the ROM phase) or the standalone's (STANDALONE)"
 	.endif
 
-; The tones (report.asm's tt_* tables, copied: kinds T_ALONG 0 to T_DM3
-; 10) and a silent one (T_PAUSE, ~1 s); lengths in POKEY timer counts
-; with voices 3 and 4 joined: report.asm's units (256 scan lines, 16.3
-; ms) x 1042 at 64 kHz, or x 256 at 15 kHz (a scan line a count).
+; The tones (kinds T_ALONG 0 to T_DM3 10 as report.asm's tt_* tables,
+; from the same file, src/common/signals.txt) and a silent one (T_PAUSE,
+; ~1 s); lengths in POKEY timer counts with voices 3 and 4 joined:
+; report.asm's units (256 scan lines, 16.3 ms) x 1042 at 64 kHz, or x 256
+; at 15 kHz (a scan line a count).
 T_ALONG	= 0			; (defs.asm's numbers: the table's order)
 T_BSHORT = 1
 T_END	= 2
@@ -75,26 +76,22 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 ; The closer is 1.2 s and doom's quiet after it 1.4 s (the signal grammar's
 ; G6): longer than the joined count can time at 64 kHz (65536 counts:
 ; 1.02 s). So a note's clock is its kind's (sk_ctl: AUDCTL $08, 64 kHz,
-; or $09, 15 kHz: the closer, its pitch F_ENDQ there), and every gap is
-; timed at 15 kHz (voice 1 is silent then, so its clock doesn't matter).
-; The ROM phase's lines and the pass's hold time theirs at 15 kHz too.
-sk_frq	dta F_LONG, F_SHORT, F_ENDQ, F_J0, F_J1, F_J2, F_J3, F_J3, F_D1, F_D1, F_D2, 0
-	dta F_RLONG, F_RSHORT
-sk_ctl	dta $08, $08, $09, $08, $08, $08, $08, $08, $08, $08, $08, $08, $08, $08
-sk_col	dta C_RED+4, C_RED+4, C_RED+4, C_GREEN+4, C_GREEN+4, C_GREEN+4, C_GREEN+4
-	dta C_GREEN+4, C_RED+4, C_RED+4, C_RED+4, C_RED, C_RED+4, C_RED+4
-sk_lnl	dta <[37*1042-1], <[12*1042-1], <[74*256-1], <[7*1042-1], <[7*1042-1]
-	dta <[7*1042-1], <[20*1042-1], <[12*1042-1], <[15*1042-1], <[15*1042-1]
-	dta <[55*1042-1], <[61*1042-1], <[37*1042-1], <[12*1042-1]
-sk_lnh	dta >[37*1042-1], >[12*1042-1], >[74*256-1], >[7*1042-1], >[7*1042-1]
-	dta >[7*1042-1], >[20*1042-1], >[12*1042-1], >[15*1042-1], >[15*1042-1]
-	dta >[55*1042-1], >[61*1042-1], >[37*1042-1], >[12*1042-1]
-sk_gpl	dta <[12*256-1], <[12*256-1], <[12*256-1], <[2*256-1], <[2*256-1]
-	dta <[2*256-1], <[12*256-1], <[12*256-1], <[6*256-1], <[6*256-1]
-	dta <[86*256-1], 0, <[12*256-1], <[12*256-1]
-sk_gph	dta >[12*256-1], >[12*256-1], >[12*256-1], >[2*256-1], >[2*256-1]
-	dta >[2*256-1], >[12*256-1], >[12*256-1], >[6*256-1], >[6*256-1]
-	dta >[86*256-1], 0, >[12*256-1], >[12*256-1]
+; or $09, 15 kHz: the closer, at its AUDF there), and every gap is timed
+; at 15 kHz (voice 1 is silent then, so its clock doesn't matter). The ROM
+; phase's lines and the pass's hold time theirs at 15 kHz too.
+; The tables are made from src/common/signals.txt (its [elements]: long,
+; short, closer15, the charge, passbeep, doom, pause, rlong, rshort) by
+; tools/mksignals.py, which build.py runs first: build/signals.asm's
+; macros, which also check the T_* numbers above against the layout. Not
+; to be edited here: the signals' G11. (The standalone's above are v0.16's.)
+	icl '../../build/signals.asm'
+sk_frq	SG_SK_FRQ
+sk_ctl	SG_SK_CTL
+sk_col	SG_SK_COL
+sk_lnl	SG_SK_LNL
+sk_lnh	SG_SK_LNH
+sk_gpl	SG_SK_GPL
+sk_gph	SG_SK_GPH
 	.if sk_col-sk_ctl<>T_RSHORT+1
 	.error "sk_ctl: one AUDCTL for each kind, as sk_frq's"
 	.endif
@@ -804,8 +801,9 @@ DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 ; The tones: AUDF n's pitch, POKEY's 63921 / 2(n + 1) Hz, a half period of
 ; 28 x (n + 1) CPU cycles; the lengths: the tune's, in its units (256 scan
 ; lines, 16.3 ms), a tone's 256 periods at most (a long beep's 0.58 s, not
-; 0.6; the closer's at F_ENDS, lower than the tune's, so that its 256
-; periods are its 1.2 s). The quiet: half units (1.4 s after doom is 172).
+; 0.6; the closer's at 213 Hz, AUDF 149, lower than the tune's, so that
+; its 256 periods are its 1.2 s: signals.txt's closer15). The quiet: half
+; units (1.4 s after doom is 172).
 ; (On a real machine memory refresh and ANTIC's fetches take about one
 ; cycle in ten: the beeps come out that much lower and longer than the
 ; tune's.)
@@ -891,9 +889,12 @@ sk_n
 
 ; spk_note: kind X at Y's position (skret, Y bit 6 clear): its note (Y bit
 ; 0 clear: the border flashes its colour, as the tune's) or the gap after
-; it (set). The kinds and lengths are the tune's (sk_lnl, sk_gpl, sk_frq;
-; the closer at F_ENDS, not the tune's 15 kHz F_ENDQ: SPKTONE takes AUDF
-; n's 64 kHz pitch), but for the charge's, T_J1 to T_J1+3: the speaker
+; it (set). The kinds and lengths are the tune's, from signals.txt as its
+; tables are (build/signals.asm: SG_SPKK, a SPKK line for each kind the
+; file gives a speaker pitch, at that pitch's tone block sq_t<AUDF>; sp_gq;
+; SG_SPK_PAUSE): the closer at its speaker pitch (213 Hz, AUDF 149), not
+; the tune's 15 kHz one, as SPKTONE takes AUDF n's 64 kHz pitch; and none
+; for the charge's, T_J1 to T_J1+3 (the file gives them none): the speaker
 ; never plays a pass (FX1's guard, spk_loop), so they have no SPKK and no
 ; tone (call P2), and one would fall to spk_nd, silent (deadtest.py
 ; --static checks it).
@@ -902,25 +903,18 @@ spk_note tya
 	bne sq_gp
 	cpx #T_PAUSE
 	bne sq_nt
-	ldx #2*61		; a pause: as long as the tune's, quiet
+	ldx #SG_SPK_PAUSE	; a pause: as long as the tune's, quiet
 	jmp spk_sil
 sq_nt	lda sk_col,x
 	sta COLBK
-	SPKK T_ALONG,37,F_LONG,sq_t72
-	SPKK T_BSHORT,12,F_SHORT,sq_t35
-	SPKK T_END,74,F_ENDS,sq_t149
-	SPKK T_DM1,15,F_D1,sq_t121
-	SPKK T_DM1+1,15,F_D1,sq_t121
-	SPKK T_DM1+2,55,F_D2,sq_t172
-	SPKK T_RLONG,37,F_RLONG,sq_t96
-	SPKK T_RSHORT,12,F_RSHORT,sq_t47
+	SG_SPKK
 	jmp spk_nd		; (no other kind comes)
 sq_gp	lda sp_gq,x		; the gap: its half units (0: none)
 	bne sq_g
 	jmp spk_k
 sq_g	tax
 	jmp spk_sil
-sp_gq	dta 2*12,2*12,2*12,2*2,2*2,2*2,2*12,2*12,2*6,2*6,2*86,0,2*12,2*12
+sp_gq	SG_SP_GQ
 	.if *-sp_gq<>T_RSHORT+1
 	.error "sp_gq: one gap for each kind, as sk_gpl's"
 	.endif
@@ -998,16 +992,16 @@ st_n	dex
 	.error "SPKTONE: SPK_TN is its size"
 	.endif
 .endm
-sq_t72	SPKTONE F_LONG
-sq_t35	SPKTONE F_SHORT
-sq_t149	SPKTONE F_ENDS
-sq_t47	SPKTONE F_J2		; (T_RSHORT's)
-sq_t121	SPKTONE F_D1
-sq_t172	SPKTONE F_D2
-sq_t96	SPKTONE F_RLONG
-	.if F_J2<>F_RSHORT
-	.error "sq_t47: F_RSHORT is F_J2's pitch"
-	.endif
+; The tone blocks: one for each speaker pitch signals.txt names (its
+; [elements]' speaker column), sq_t<AUDF> at AUDF's pitch: SG_SPKK's lines
+; jump to them by that name, so a pitch with no block here stops the build.
+sq_t72	SPKTONE 72		; long
+sq_t35	SPKTONE 35		; short
+sq_t149	SPKTONE 149		; closer15 (213 Hz: its 256 periods are 1.2 s)
+sq_t47	SPKTONE 47		; rshort (the charge's third note's pitch)
+sq_t121	SPKTONE 121		; doom.1, doom.2
+sq_t172	SPKTONE 172		; doom.3
+sq_t96	SPKTONE 96		; rlong
 
 ; spk_nd: a note over: the border back (red on a fault, green on a
 ; pass), as the tune's; then spk_k.

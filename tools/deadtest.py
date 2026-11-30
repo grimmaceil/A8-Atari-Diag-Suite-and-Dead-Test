@@ -83,7 +83,10 @@ import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
-from carttest import DOOM, U, notegap, notes   # noqa: E402 (voice 1's notes: the signals' Task 13)
+from carttest import notegap, notes   # noqa: E402 (voice 1's notes: the signals' Task 13)
+from carttest import sig_beeps, sig_notes, sig_speaker   # noqa: E402 (each code's sound from
+#                                         src/common/signals.txt: the signals' Task 14a, G11)
+B2D4 = dict(n=2, d=4)           # (bank 2, D4: the beep checks' code, row 20's n and d)
 
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
@@ -986,37 +989,36 @@ CHECKS = {
                    [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (4, 'BANK 2 $4000-$7FFF  BAD'),
                     (4, 'BANK 3 $8000-$9FFF  NO RAM'), ('ev', 2, 6, 0xD00D, 0x10, 'min', 1)]),
 
-    # the beep codes (AUDF1: report.asm's F_LONG 72, F_SHORT 35, the charge
-    # F_J0-F_J3 81 60 47 40): bank 2, D4: two long beeps, five short, in the
-    # first round (doom first; the round is ~9 s), by 8.7 s: the closer,
-    # from 8.84 s since the signals' Task 13, is AUDF1 35 too (F_ENDQ, at
-    # 15 kHz: beep-closer)
+    # the beep codes, each against its code's notes in src/common/signals.txt
+    # (sig_notes; the signals' Task 14a, G11): bank 2, D4 (row 20, the dead
+    # test's: doom, two long beeps, five short), in the first round (the
+    # round is ~9 s), the code before its closer by 8.7 s (doom from 2.17 s,
+    # the last short from 8.44 s, the closer from 8.84 s: beep-closer,
+    # measured); a pass, the charge (row 3) from 2.45 s
     'beep-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
-                  [('ev', 2, 8.7, 0xD200, 72, 'min', 2), ('ev', 2, 8.7, 0xD200, 72, 'max', 2),
-                   ('ev', 2, 8.7, 0xD200, 35, 'min', 5), ('ev', 2, 8.7, 0xD200, 35, 'max', 5)]),
+                  [notes(2, 8.7, sig_notes(20, 'dead', **B2D4)[:-1])]),
     'beep-pass': ('diag-cart-8mbit.car', [],
-                  [('ev', 1, 5, 0xD200, 81, 'min', 1), ('ev', 1, 5, 0xD200, 60, 'min', 1),
-                   ('ev', 1, 5, 0xD200, 47, 'min', 1), ('ev', 1, 5, 0xD200, 40, 'min', 1),
-                   (40, FOUND48)]),
+                  [notes(1, 5, sig_notes(3)), (40, FOUND48)]),
     # the closer and doom's quiet (the signals' Task 13; the design's G6,
     # rows 5 and 6; plan call P5): bank 2, D4's first round by voice 1's
     # notes (carttest.notes: each note's Hz from AUDF1 at AUDCTL bit 0's
     # clock, its length from AUDC1 on to off): doom (262, 262, 185 Hz),
     # two long (438), five short (888), then the closer at 1.2 s, played
     # at 15 kHz (show.asm's sk_ctl: AUDCTL $09, written before its AUDF1
-    # and AUDC1, so the note starts at its pitch: F_ENDQ, 218 Hz). The
-    # first round's notes start by 10.5 s (the closer from 8.84 s, 9.68 s
-    # on the XL/XE, measured; the words after it are no notes, and the
+    # and AUDC1, so the note starts at its pitch: AUDF 35, 218 Hz, the
+    # file's closer15). The first round's notes start by 10.5 s (the closer
+    # from 8.84 s, 9.68 s on the XL/XE, measured; the words after it are no
+    # notes, and the
     # second round comes from 15.0 s, 15.7 s). beep-doomgap: 1.4 s of quiet
     # from doom's last note to the first long beep (1.42 s measured: a note
-    # ends on the frame after its count runs out). v0.16: the closer 220 Hz
-    # for 0.6 s, 0.41 s of quiet after doom
+    # ends on the frame after its count runs out). Both against row 20's
+    # notes in signals.txt (sig_notes: the signals' Task 14a). v0.16: the
+    # closer 220 Hz for 0.6 s, 0.41 s of quiet after doom
     **{f'beep-closer{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0'],
-                           [notes(1, 10.5, DOOM + [(438, 37 * U)] * 2 + [(888, 12 * U)] * 5
-                                  + [(218, 74 * U)])])
+                           [notes(1, 10.5, sig_notes(20, 'dead', **B2D4))])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'beep-doomgap{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0'],
-                            [notegap(1, 10.5, 2, 86 * U)])
+                            [notegap(1, 10.5, 2, sig_notes(20, 'dead', **B2D4)[2][2])])
        for x, m in (('', []), ('-xl', XL3))},
 
     # stage A and the OS ROM chips. With a good page (anywhere): each chip's
@@ -1691,22 +1693,24 @@ CHECKS = {
                        [(15, SPKLINE), never(r'OS \$', 30)]),
     # the RAM code on the speaker, at the tune's pitches (show.asm's
     # SPKTONE: AUDF n's, 63921 / 2(n + 1) Hz): bank 2, D4: doom (262, 262,
-    # 185 Hz), two long (438), five short (888), the closer (F_ENDS: 213),
+    # 185 Hz), two long (438), five short (888), the closer (AUDF 149: 213),
     # in the first round (the closer from 8.63 s; the second's doom from
-    # 13.0 s, measured)
+    # 13.0 s, measured): row 20's beeps on the speaker in signals.txt
+    # (sig_beeps: the signals' Task 14a)
     'spk-nopokey-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--nopokey'],
-                         [(15, SPKLINE),
-                          beeps(0, 10.5, {262: 2, 185: 1, 438: 2, 888: 5, 213: 1})]),
+                         [(15, SPKLINE), beeps(0, 10.5, sig_beeps(20, 'dead', **B2D4))]),
     # ... and its closer (the signals' Task 13; plan call P5): 1.2 s at
-    # F_ENDS, 213 Hz (SPKTONE's 256 periods at most: at the tune's 220 Hz
+    # AUDF 149, 213 Hz (SPKTONE's 256 periods at most: at the tune's 220 Hz
     # they are 1.16 s), in the first round; the round's quiet counted in
     # half units (doom's 1.4 s: 172), so the second round's doom comes
     # from 13.0 s (13.9 s on the XL/XE), measured: the round by 12.5 s.
-    # (The plan's 14 s would take in the second round's doom.) v0.16: the
-    # closer 221 Hz for 0.6 s
+    # (The plan's 14 s would take in the second round's doom.) Against row
+    # 20's beeps and row 6's closer on the speaker in signals.txt
+    # (sig_beeps, sig_speaker: the signals' Task 14a). v0.16: the closer 221
+    # Hz for 0.6 s
     **{f'spk-closer{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--nopokey'],
-                          [beeps(0, 12.5, {262: 2, 185: 1, 438: 2, 888: 5, 213: 1}),
-                           spkbeep(0, 12.5, 213, 74 * U)])
+                          [beeps(0, 12.5, sig_beeps(20, 'dead', **B2D4)),
+                           spkbeep(0, 12.5, *sig_speaker(6, 'dead')[0][:2])])
        for x, m in (('', []), ('-xl', XL3))},
     # a good POKEY never takes the speaker (no SPKLINE, CONSOL never
     # written $08): P_POKEY0's first RANDOM read must come 9 POKEY cycles
@@ -1738,7 +1742,9 @@ CHECKS = {
     # P1), so the speaker's screen is red and plays POKEY's code: doom (263,
     # 263, 185 Hz), six long (331), one short (669: F_RSHORT, the charge's
     # third note's pitch), the closer (213), in the first round (the
-    # second's doom at 14.6 s; 15.5 s on the XL/XE). Never the charge: its
+    # second's doom at 14.6 s; 15.5 s on the XL/XE): row 27's beeps on the
+    # speaker in signals.txt (sig_beeps: the signals' Task 14a; beeps()
+    # takes 263 Hz for its 262 and so on, within 6%). Never the charge: its
     # 392, 527 and 786 Hz would be other pitches to beeps(); never a green
     # border. A fresh START still goes on (the PIA is good). With no RAM:
     # the speaker, round after round. (v0.16, R39: a green border and the
@@ -1746,7 +1752,7 @@ CHECKS = {
     **{f'spk-t4dead-fault{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--con', 'START:20'],
                                 [(4, SPKLINE), ever(r'COLBK \$3[48]', 8),
                                  never(r'COLBK \$C[8C]', 20),
-                                 beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 213: 1}),
+                                 beeps(0, 12, sig_beeps(27, 'dead')),
                                  handed(20, 20.5)])
        for x, m in (('', []), ('-xl', XL3))},
     # ... and the guard's own case (call P1; the whole-D3 review's R68, R46's
@@ -1759,13 +1765,14 @@ CHECKS = {
     # So stage A left R_ROMBAD 0, the show's probe fails, and spk_loop's
     # guard (RAMOK, then R_ROMBAD bit 3) is the only store that sets bit 3:
     # the speaker's screen red ($34, its flash $38) with POKEY's code on the
-    # speaker, as spk-t4dead-fault's, never green or the charge's pitches;
-    # R_ROMBAD $08 on the dead: line. T is the window's middle: 2.27 s
-    # (3.07 s). The guard taken out of spk_loop (a scratch build): both FAIL
+    # speaker (row 27's: sig_beeps), as spk-t4dead-fault's, never green or
+    # the charge's pitches; R_ROMBAD $08 on the dead: line. T is the
+    # window's middle: 2.27 s (3.07 s). The guard taken out of spk_loop (a
+    # scratch build): both FAIL
     **{f'spk-pokeylate-fault{x}': ('diag-cart-8mbit.car', m + ['--nopokeyat', t],
                                    [(4, SPKLINE), ever(r'COLBK \$3[48]', 8),
                                     never(r'COLBK \$C[8C]', 13),
-                                    beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 213: 1}),
+                                    beeps(0, 12, sig_beeps(27, 'dead')),
                                     rombad(3, 13)])
        for x, m, t in (('', [], '2.27'), ('-xl', XL3, '3.07'))},
     'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
@@ -1787,13 +1794,13 @@ CHECKS = {
     # line, never green (COLBK $C8, or $CC in its flash), and on the
     # speaker the fault's code and nothing else in the first round: doom
     # (263, 263, 185 Hz), test 6's six long (331), a short (669), the
-    # closer (213); the charge's 392, 527 and 786 Hz would be beeps at
-    # another pitch
+    # closer (213): row 27's (sig_beeps); the charge's 392, 527 and 786 Hz
+    # would be beeps at another pitch
     **{f'spk-nopokey-noise-ram-s{n}': ('diag-cart-8mbit.car',
                                        ['--nopokey', '--emptyread', 'noise',
                                         '--seed', str(n)],
                                        [(15, SPKLINE), never(r'COLBK \$C[8C]', 30),
-                                        beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 213: 1}),
+                                        beeps(0, 12, sig_beeps(27, 'dead')),
                                         ('out', '!hand-over at', 30)])
        for n in range(1, 13)},
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],

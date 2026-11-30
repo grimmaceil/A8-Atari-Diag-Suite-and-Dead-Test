@@ -78,6 +78,10 @@ python tools/build.py --fault 2,5  # extra builds with a stuck bit 5 in bank 2, 
 python tools/build.py --fast       # skip the $55/$AA march pass (quicker simulator runs); build/ only
 ```
 
+Before it assembles anything, the build makes the tone tables
+(`build/signals.asm`) and the checks' expectations (`build/signals.json`)
+from `src/common/signals.txt` ([The signals file](#the-signals-file)).
+
 The version is `VERSION` in `tools/build.py`. It goes into every release
 file's name (`cassettes/diag-...-v0.16.cas`; `build/` keeps the plain
 names, which the simulator examples below use) and onto every title bar
@@ -572,7 +576,9 @@ X). The clock is the kind's (the signals' Task 13, plan call P5): the
 joined count runs out at 1.02 s at 64 kHz, too short for the closer's
 1.2 s and the 1.4 s of quiet after doom, so `sk_ctl` gives each note's
 AUDCTL, $08 (64 kHz) but the closer's $09 (15 kHz, every voice: its
-pitch is `F_ENDQ`, 35, 218 Hz there; its count 74 x 256 scan lines),
+pitch is AUDF 35, 218 Hz there, `signals.txt`'s `closer15`; its count 74
+x 256 scan lines; every table here is made from that file: [The signals
+file](#the-signals-file)),
 and every gap is timed at 15 kHz (units x 256 lines; voice 1 is silent
 then). `skret` writes a note's AUDCTL before its AUDF1 and AUDC1, so a
 note after a 15 kHz gap starts at its own pitch (v0.16 wrote the
@@ -719,7 +725,9 @@ no tones for the charge (call P2: `spk_note` has no `SPKK` for kinds
 `T_J1` to `T_J1+3`; one would fall to `spk_nd`, silent). The tones
 (`SPKTONE`, one per AUDF value: the tune's pitches, a half period of 28
 x (AUDF + 1) cycles, 256 periods at most: so the closer, 1.2 s, is at
-`F_ENDS`, 149, 213 Hz, where its 256 periods are its length)
+AUDF 149, 213 Hz, where its 256 periods are its length: `closer15`'s
+speaker pitch in `signals.txt`; `SG_SPKK`'s lines jump to a block named
+for its AUDF, `sq_t149`)
 and the quiet (`spk_sil`, half units: doom's 1.4 s is 172 of them, past
 a quarter count's 255) are counted loops in A and X,
 each kept inside one page (`NOCROSS`: a branch to another page costs a
@@ -2065,7 +2073,9 @@ cartridge has the slot, so on a 400/800 it reports none.
 
 `src/common/report.asm` turns results into border colours and beeps. The
 tone table (`tt_frq`, `tt_col`, `tt_len`, `tt_gap`; lengths and gaps in
-units of 256 scan lines, 16.3 ms, timed by `delay`) holds every sound:
+units of 256 scan lines, 16.3 ms, timed by `delay`; made from
+`src/common/signals.txt`: [The signals file](#the-signals-file)) holds
+every sound:
 the long and short tones of a code and its closer (`T_END`: 220 Hz, 74
 units, 1.2 s, twice a long tone), the charge (G4 C5 E5 G5) for a pass,
 the per-bank pass beep (`T_GBEEP`: G5, 780 Hz, 12 units, with a green
@@ -2147,6 +2157,93 @@ bytes; `diag-8k-03-input`, the fullest tape, has 2 bytes left (0.12). `joyc` kee
 line from blocking anything. `NOSHORT` leaves it out (`diag-8k-memtest`:
 no room).
 
+### The signals file
+
+`src/common/signals.txt` holds every sound and colour the programs give,
+one row each: the signal grammar's G11, one file for the code's tables,
+the guide's tables and the checks' expectations
+(`docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`,
+"One file for the signals"). `tools/mksignals.py` reads it. `build.py`
+runs it before anything is assembled (`signals()`: from `main()`, and
+from `mads()`, so a tool that assembles through `build.py`, as
+`disktest.py` does, has it too); a row it can't read stops the build,
+with the line and why.
+
+**Its form.** Sections in brackets, one row a line; `#` and a blank start
+a comment (an RGB value's `#` has none after it); `-` is "none". Lengths
+and gaps are in seconds: the tables take the nearest whole unit (256 scan
+lines, 16.3 ms).
+- `[elements]`, one note a row: name, Hz (POKEY's voice 1), clock (64 or
+  15 kHz: AUDCTL bit 0, the dead test's alone), AUDF, the dead test's
+  speaker pitch (its speaker loop, POKEY out; `-` it never plays it),
+  length, flash colour, the quiet after it (a gap's name, or seconds). A
+  tune's notes are `name.1`, `name.2`, ... (`charge`, `doom`, `notice`),
+  and a shape names the tune. The build checks each Hz against its clock
+  and AUDF, and finds the speaker's AUDF for its pitch, each within 1%.
+  The two programs' closers are two elements: `closer` (the suite's, 220
+  Hz at 64 kHz) and `closer15` (the dead test's at 15 kHz, plan call P5;
+  213 Hz on its speaker).
+- `[gaps]`: G6's `g1` (0.2 s), `g3` (0.6) and `g7` (1.4), and the tunes'
+  own: `gc`, the charge's 0.03, and `gd`, doom's 0.1.
+- `[colours]`: name, Atari value, RGB (the MiSTer's NTSC palette, as the
+  guide's swatches: `tools/docshots.py`), brightness (the value's low
+  bits: checked).
+- `[codes]`, columns split by `|`: the design's rows 1-14 and 20-32 (id,
+  meaning, shape, status colour, part, phrase, screen text, serial text,
+  images). The shape is what plays, as built: element and tune names in
+  order (`long*n`, `short*d+1`); a gap's name, the quiet after the note
+  before it in its place; `+0.8`, that much more quiet (the suite's
+  `WAITMS 800` between groups); `pause`, the dead test's silent position.
+  `dead: ...; suite: ...` where the dead test (`show.asm`) and the suite
+  (`report.asm`) play it differently, a program's parameters before its
+  colon (`dead n=1..3 d=0..7: doom long*n short*d+1 closer15 pause*3`).
+  `(...)` is a sound no table makes yet (the chirp, the typing, the pews,
+  the too-little-RAM and sector tones), `-` silence.
+- `[alternates]` (v0.16's sounds kept, named) comes with the signals'
+  Task 14b.
+
+**What it makes.**
+- `build/signals.asm`: the tone tables as MADS macros, which
+  `report.asm` (`tt_frq SG_TT_FRQ`, and `tt_col`, `tt_len`, `tt_gap`)
+  and `show.asm` (`sk_frq`, `sk_ctl`, `sk_col`, `sk_lnl`/`sk_lnh`,
+  `sk_gpl`/`sk_gph`, `sp_gq`, the speaker's `SG_SPKK` lines and
+  `SG_SPK_PAUSE`) include; none of them is written by hand. Which
+  elements each program's table holds, in the order its code numbers the
+  kinds, and which only under `RPSYS` or `RPNOTE`, is the layout,
+  `mksignals.py`'s `SUITE` and `DEAD`; each program's first table macro
+  checks the code's `T_*` numbers against it (`.error`). The speaker's
+  lines jump to `sq_t<AUDF>`, the tone block `show.asm` keeps for each
+  speaker pitch (`sq_t149 SPKTONE 149`): a pitch with no block stops the
+  build. The dead test's lengths are the joined timer's counts at the
+  note's clock (units x 1042 - 1 at 64 kHz, x 256 - 1 at 15 kHz), its
+  gaps at 15 kHz (units x 256 - 1, none 0), the speaker's quiet half
+  units. The 8K standalone keeps v0.16's tables, by hand, under `.ifdef
+  STANDALONE` (no room for the longer ones; the signals' Task 14b's
+  alternates are to make them). `hw.asm`'s `F_*` names stay for the code
+  that plays a tone itself (`boot.asm`, the disk loader, the keyboard
+  test's click) and the standalone's tables.
+- `build/signals.json`: the elements, the gaps, the colours, and every
+  code expanded for each program and parameter value: its notes,
+  `[Hz, s, quiet after it]` (POKEY's), the speaker's (the dead test's
+  speaker loop at its pitches; the suite's at its one pitch, about 981
+  Hz), and the dead test's positions (its notes and pauses, Y bits 1-5);
+  with the file's md5.
+- The checks' expectations, by way of the JSON: `carttest.py`'s
+  `sig_notes(code, prog, **params)` (`sig_notes(20, 'dead', n=2, d=4)`;
+  with no program, either's where both play the same notes: `sig_notes(3)`,
+  the charge), `sig_speaker` and `sig_beeps` (`{Hz: count}`, as
+  `deadtest.py`'s `beeps()` counts the speaker). The code-sound checks
+  (`beep-*`, the `spk-*` that hear a code, `rep-*`,
+  `t1-32k-xl-pia-a1h-8`) take theirs from it, never by hand. `sig-json`
+  (`carttest.py`; a check with no run, `one()`'s image `None`) wants the
+  JSON made from `signals.txt` as it is now, with every row.
+
+The proof that the tables are made exactly: the build with them made
+from the file gave every image md5-identical to the hand tables' build
+(the signals' Task 14a: the 30 release files and 196 images in `build/`).
+The guide's tables between markers, G2's check and the positions:
+the signals' Task 14b.
+
 ## Memory and byte budgets
 
 - **BSS** is one page right after the image (`src/common/vars.asm` has the
@@ -2212,10 +2309,11 @@ These came from the author's direction over the sessions:
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
+| `src/common/signals.txt` | the signals: every sound and colour, and every code, one row each; the tone tables and the checks' expectations are made from it (see [The signals file](#the-signals-file)) |
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |

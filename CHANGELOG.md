@@ -330,6 +330,19 @@ name, and every screen shows it at the right of the title bar.
       `spk-closer` (each with `-xl`); `rep-closer`, `rep-passbeep` (each
       with `-xl`), `rep-notice`; `t1-32k-xl-pia-a1h-8` wants the notice;
       the speaker checks' closer 213 Hz.
+  - **One file for the signals** (the same design's G11, "one file makes
+    the code's tables, the guide's tables and the checks' expectations";
+    its Task 14a): `src/common/signals.txt` holds every sound and colour
+    and every code, one row each, as built. `tools/mksignals.py` makes
+    from it the tone tables (the suite's `tt_*`; the dead test's `sk_*`,
+    its clocks, and its speaker's lengths and quiet) and the checks'
+    expectations (`build/signals.json`); `build.py` runs it before
+    anything is assembled. No tone table is written by hand now (the 8K
+    standalone keeps its v0.16 tables). Every image is byte-identical:
+    the proof that the tables are made exactly. Checks: `sig_notes`,
+    `sig_beeps` (`carttest.py`), and the code-sound checks (`beep-*`,
+    `spk-*`, `rep-*`) take their sounds from the file; `sig-json`. The
+    guide's tables from it come next (Task 14b).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

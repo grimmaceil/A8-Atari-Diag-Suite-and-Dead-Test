@@ -3,7 +3,8 @@
 wrap as .cas (mkcas.py), .atr (mkatr.py: build_disk, build_diskset, and
 build_bascrc for BASCRC's) and .car (mkcar.py, CAR8M), optionally deploy.
 Also the ROM map, a cartridge of its own (build_rommap): built and
-deployed, not a release file yet.
+deployed, not a release file yet. First, the tone tables from
+src/common/signals.txt (signals(): tools/mksignals.py).
 
   python tools/build.py                 normal tapes into build/
   python tools/build.py --fault 2,5     also tapes with an injected fault
@@ -151,7 +152,29 @@ def fonts():
                     str(BUILD / 'sfont.bin')], check=True)
 
 
+def signals():
+    """The signals (the signal grammar's G11): tools/mksignals.py makes,
+    from src/common/signals.txt, build/signals.asm (the tone tables:
+    report.asm's and show.asm's include it) and build/signals.json (the
+    checks' expectations: carttest.py's sig_notes), before anything is
+    assembled. Once a run: main() asks first, and mads() too, so a tool
+    that assembles through this module (disktest.py) has them. A bad file
+    stops the build (mksignals.py says why)."""
+    if SIGNALS_MADE:
+        return
+    BUILD.mkdir(exist_ok=True)
+    if subprocess.run([sys.executable, str(ROOT / 'tools' / 'mksignals.py'),
+                       '--asm', str(BUILD / 'signals.asm'),
+                       '--json', str(BUILD / 'signals.json')]).returncode:
+        sys.exit('build.py: no tone tables (src/common/signals.txt: above)')
+    SIGNALS_MADE.append(True)
+
+
+SIGNALS_MADE = []
+
+
 def mads(src, asm, out, defines):
+    signals()
     args = [str(MADS), asm, f'-o:{out}.bin', f'-l:{out}.lst', f'-t:{out}.lab']
     args += [f'-d:{k}={v}' for k, v in dict(VDEFS, **defines).items()]
     r = subprocess.run(args, cwd=ROOT / 'src' / src, capture_output=True, text=True)
@@ -1403,6 +1426,7 @@ def main():
     a = ap.parse_args()
 
     BUILD.mkdir(exist_ok=True)
+    signals()                           # the tone tables (and the checks' expectations)
     hello_pak()                         # (the tapes' hello.asm includes it)
     cas = []
     for src, name, stages, defs in TAPES:

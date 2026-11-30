@@ -70,38 +70,18 @@ RPNOTE	= 1
 	.endif
 	.endif
 
-; Tone table: frequency, flash color, length and the pause after it, both
-; in units of 256 scan lines (16 ms). The numbers: defs.asm.
-;	A long  B short  END    the charge: G4 C5 E5 G5        GBEEP   doom: C4 C4 F#3
-tt_frq	.byte F_LONG, F_SHORT, F_END, F_J0, F_J1, F_J2, F_J3, F_J3, F_D1, F_D1, F_D2
-	.ifdef RPSYS
-	.byte F_RLONG, F_RSHORT
-	.endif
-	.ifdef RPNOTE		; the notice: long, short, long, level
-	.byte F_J1, F_J1, F_J1
-	.endif
-tt_col	.byte C_FLASH, C_FLASH, C_FLASH, C_GFLASH, C_GFLASH, C_GFLASH, C_GFLASH
-	.byte C_GFLASH, C_FLASH, C_FLASH, C_FLASH
-	.ifdef RPSYS
-	.byte C_FLASH, C_FLASH
-	.endif
-	.ifdef RPNOTE		; (the status colour: the notice doesn't flash
-	.byte C_YELLOW, C_YELLOW, C_YELLOW	; brighter, black between)
-	.endif
-tt_len	.byte 37, 12, 74, 7, 7, 7, 20, 12, 15, 15, 55	; (600 ms = 37)
-	.ifdef RPSYS
-	.byte 37, 12
-	.endif
-	.ifdef RPNOTE
-	.byte 37, 12, 37
-	.endif
-tt_gap	.byte 12, 12, 12, 2, 2, 2, 12, 12, 6, 6, 86	; (200 ms = 12, 1.4 s = 86)
-	.ifdef RPSYS
-	.byte 12, 12
-	.endif
-	.ifdef RPNOTE
-	.byte 12, 12, 86
-	.endif
+; Tone table: frequency (AUDF), flash color, length and the pause after it,
+; both in units of 256 scan lines (16 ms); the kinds' numbers: defs.asm's
+; T_*. Made from src/common/signals.txt (its [elements]: long, short,
+; closer, the charge, passbeep, doom, rlong and rshort under RPSYS, the
+; notice under RPNOTE) by tools/mksignals.py, which build.py runs first:
+; build/signals.asm's macros, which also check the T_* numbers against the
+; layout. Not to be edited here: the signals' G11.
+	icl '../../build/signals.asm'
+tt_frq	SG_TT_FRQ
+tt_col	SG_TT_COL
+tt_len	SG_TT_LEN
+tt_gap	SG_TT_GAP
 	.ifdef RPNOTE
 	.if tt_col-tt_frq<>T_N3+1
 	.error "tt_frq: the notice's kinds are T_N1 to T_N3 (defs.asm)"
