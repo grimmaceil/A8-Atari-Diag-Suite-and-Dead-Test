@@ -104,6 +104,36 @@ Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test scr
 - **Simulator gaps:** built in D3 Task 1: each machine's own empty bus for PIA, POKEY and GTIA out (`--nopia`, `--nopokey`, `--nogtia`), port B's pins by DDRB, a timer 4 dead for a while (`--pokeyt4until`), `--seed` reseeding `--romflaky` and `--floatnoise` too, and `--seeds N` for the sweeps. Still open: ANTIC not there (its fetches).
 - **Signals:** one grammar for beeps, tones, colours and words. Decided: the chip marker; groups of four; the notice for "not complete"; `PASS`; red, green and yellow as the status with one more colour per part (Mike: "a distinct additional color per chip"); pictures per fault in the fault core's doc, linked from the guide. Seven questions are still open, and eleven one-word approvals.
 
+**D3 is built (2026-11-30):** FX1, FX2 (with a PIA that fails late named, and the gate in the show bank only), FX3, FX5, FX7, FX8, FX9, FX11 and FX12's words, plus the whole-D3 review's fixes (a bad PIA is a fault on the tapes and disks too, the long memory test included; a bank 4 `NOT CHECKED` row is "not complete"). FX6 is in the fault core's docs. FX10 (GTIA out going on by itself) waits for Mike's look at the test script's step 14. The plan is `docs/superpowers/plans/2026-11-30-d3-fixes-and-signals.md`; its ledger, with every ruling, is on disk in `.superpowers/sdd/2026-11-30-d3-fixes-and-signals/`.
+
+**What Mike checks for D3** (nothing here pulls or swaps a chip):
+
+- **On the MiSTer:** the fault core `Atari800_Faults_20261128b.rbf` with the new `diag-cart-8mbit` cartridge from `_diag`; Machine as he runs it (XL/XE), NTSC, CPU turbo off, Empty reads "Like hardware". Where a row says "each", the same pick again on Machine 400/800 with RAM 800 **48K** (16K shows banks 2 and 3 `NO RAM` first) and OS rev B. One fault at a time, Chip fault None between them.
+
+  | # | Fault | What he should see and hear |
+  |---|---|---|
+  | M1 | POKEY timer 4 dead | the speaker's screen with a red border; doom, POKEY's code and the closer on the speaker; never the happy song. START goes on: the suite's summary says `RAM PASSED  POKEY BAD`, red, doom |
+  | M2 | POKEY RANDOM+T1 dead | `POKEY BAD`, "pokey bad"; a key goes on, and the suite never says `ALL PASSED` |
+  | M3 | PIA A0 pin at 0 | `OS        NOT CHECKED`, `PIA BAD`, "pia bad", never "rom bad"; row 22 `NO GO ON (PIA)`; a key never goes on (the round starts again) |
+  | M4 | PIA A0 pin at 1 | "pia bad"; a key never goes on; on the XL/XE the OS row says `NOT CHECKED` too (expected: approval 9) |
+  | M5 (each) | PIA out, and `overvolt.flt` | never goes on, with or without a key. On the 400/800 the screen can still flicker (until phase 1); on the 64K XL it is calm |
+  | M6 | VCOUNT stuck at 0, and at 200 | "antic bad"; a key goes on; then no picture: the suite keeps going blind, each test that needs frames fails with its sound, the summary says `RAM PASSED  ANTIC BAD`, the end is a fault, and keys are still answered (never a hang) |
+  | M7 | OS $C000 bit flaky (XL/XE) | `OS XL/XE   UNSTABLE`, "c unstable", with RAM |
+  | M8 (400/800) | OS $E000 chip out, with RAM fault "Bank missing, All" | `OS $F000   REV B NTSC      PASS`, not `WRONG SET` (almost always) |
+  | M10 | PIA A1 pin at 1 from 30 s | the summary's bank 4 row `NOT CHECKED`, never `NOT FOUND`; test 1 says `NOT CHECKED (PIA)`, never an OS fail |
+  | M11 | PIA A1 pin at 0, with "Bank missing, All" | the PIA's line once, "pia bad", then the round stops with one held note (until phase 1) |
+  | M12 (each) | PIA A1 pin at 0 from 30 s, and at 1 from 30 s ("two faults went undetected") | the dead test passes and hands over; the suite's summary says `RAM PASSED  PIA BAD`, red, the PIA's code, never `ALL PASSED` |
+  | M13 | (no fault) the kit's README | copy `docs/kit/README.txt` from the fault core repo over `_faultcore\README.txt` on the SD card and its NAS copy, by hand (it also names the build `20261128b`) |
+  | M14 | test 7, on a good machine | its bands and colours as before (its five VCOUNT waits are now counted: the match can come a few cycles later) |
+
+- **On his real 800 and 800XL, as they stand:**
+
+  | # | What |
+  |---|---|
+  | R1 | the cartridge: the pass, the charge and the hand-over at about 17.4 s; the suite's `FOUND:` line right; the RAM summary **`ALL PASSED`**. If it says `GTIA BAD` on a good machine, the suite's new GTIA rule (PF2 alone, from two models, no real chip read yet) is wrong for real chips: tell Claude |
+  | R1b | the boot disk: the `FOUND:` line right (never `? (PIA BAD)` on a good machine), `ALL PASSED` |
+  | R2 | the SIO2PC on COM3 into PuTTY at 9600, 8N1, no flow control: the dead test's lines arrive (with v0.16's `OK`; `PASS` comes with the signals) |
+
 ## Side project: the MiSTer fault core (2026-11-28)
 
 A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`. Public as the **A8 MiSTer Fault Test Core**, <https://github.com/grimmaceil/A8-Mister-Fault-Test-Core> (`faults` pushed as `main`, remote `public`; never push to `origin`, which is upstream), with the release `.rbf`, the nine sample `.flt` files and `docs/TEST-SCRIPT.txt`. The diag side's notes: `docs/DEVELOPMENT.md`, "The MiSTer fault core".
