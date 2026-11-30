@@ -129,7 +129,8 @@ name, and every screen shows it at the right of the title bar.
       ended, so a key after `ANTIC BAD` went on to a blank screen that sat
       there. Now every wait on VCOUNT in the suite is counted (256 tries
       of two lines a side, then on): `vsync`, test 7's (its bare poll in
-      a two-byte count, to the cycle as before), the long memory test's
+      a two-byte count: the match a few cycles later at most; the bands
+      to be looked at on hardware), the long memory test's
       refresh check and sweep, and the ROM map's turn back to the screen.
       A test that times by frames (2 to 5, and the "hello"'s wait in 6)
       with no frame clock fails at once with its sound (item 8), and the
@@ -262,6 +263,27 @@ name, and every screen shows it at the right of the title bar.
       what the D3 cartridge does there, by machine (FX6's diag side; the
       core's own docs have the full table). The README's ROM map path
       drops `carts/` (the ROM map stays out of `carts/`).
+    - **The whole-D3 review's fixes** (rulings R65-R69). **A bad PIA is a
+      fault on the tapes and disks** (R65): with the PIA found bad at the
+      start (`FOUND: ? (PIA BAD)`) the RAM summary still said
+      `ALL PASSED`, green with the charge. Now it says
+      `RAM PASSED  PIA BAD` (`FAILURES: 1`), red with the doom; the menu's
+      line 0 says `FAIL`, the results page's line 0 `PIA BAD`, and the
+      final result is a fault (the long memory test is not changed). **Bank 4 `NOT CHECKED` is not a pass**
+      (R66): with port B not switching the OS out the summary said
+      `ALL PASSED` under that row; now `RAM PASSED  BANK 4 NOT CHECKED (PIA)`,
+      steady yellow and one chirp (not complete, not red: the RAM isn't at
+      fault), going on by itself after three rounds as before. Checks:
+      `found-xl-pia-a0`, `found-800-pia-a0` (more asked), their `-final`
+      twins, `t1-32k-xl-pia-a1h-8`. **GTIA out on an XL/XE** (R67):
+      `ho-nogtia-xl` (the $FF bus, where the suite's collision reads
+      decide) and `a-nogtia-xe-s1..12`, both covers. **The speaker's guard
+      checked** (R68): `spk-pokeylate-fault`, `-xl` (POKEY lost by
+      `--nopokeyat` after stage A passed it: only the guard names it; with
+      the guard out both fail). The docs (R69): the guide and the README
+      describe the empty bus by machine, not by the MiSTer's settings; the
+      parts of 0.16 not yet tried on a real machine are listed; test 7's
+      waits are a few cycles later at most, not "to the cycle".
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

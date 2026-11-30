@@ -229,7 +229,7 @@ bit alone, and `tools/sim.py` reads it so.
 | Document | Where in it | URL |
 |---|---|---|
 | Altirra 4.40's source, `gtia.cpp` (the copy in `.superpowers/refs/altirra/`) | `ATGTIAEmulator::SpriteState::Detect` with its `hires` argument: in a hi-res line a lit pixel under a player sets `PF2` (`if (*hires) detect |= PF2`); `UpdatePlayfield320`: the hi-res line's playfield is PF2 | https://www.virtualdub.org/altirra.html |
-| The MiSTer Atari800 core, `rtl/common/a8core/gtia.vhdl` (the fault core's copy, `C:/Users/you/mister-atari800-faults`) | Lines 974-984: in high-res mode `active_pf2_collision_live <= an(2) and (an(1) or an(0))`, PF0, PF1 and PF3 0; lines 1583-1586: P0PF's bits 3-0 are PF3, PF2, PF1, PF0 | https://github.com/MiSTer-devel/Atari800_MiSTer |
+| The MiSTer Atari800 core, `rtl/common/a8core/gtia.vhdl`, as the fault core's copy has it (A8 MiSTer Fault Test Core, branch `faults`; the line numbers are that copy's) | Lines 974-984: in high-res mode `active_pf2_collision_live <= an(2) and (an(1) or an(0))`, PF0, PF1 and PF3 0; lines 1583-1586: P0PF's bits 3-0 are PF3, PF2, PF1, PF0 | https://github.com/grimmaceil/A8-Mister-Fault-Test-Core (the copy the line numbers are from); upstream: https://github.com/MiSTer-devel/Atari800_MiSTer |
 
 ### The MiSTer fault run's fixes (D3; added 2026-11-30)
 

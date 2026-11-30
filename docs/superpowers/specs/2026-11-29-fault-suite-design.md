@@ -210,7 +210,7 @@ RAM that forgets (M7) has no branch. See design gap G3.
 | 5d | A chip out, or an empty socket | R1 (`--nochip`, `--sockets X=-`) | today `NOT THERE`, "ROM not there". Then `UNSTABLE` or `EMPTY`, R1, R2 or R6: is a chip in each socket, the notch, pressed home | its own line; the other chips' lines unchanged | built (`rid8-nochip`, `rid8-nochip-d8`). The new words: phases 2-4 |
 | 5e | A chip that reads differently twice | R1 half-seated, R3 (`--romflaky`), `--fight flaky` | `UNSTABLE`, never `PASS`; R10 or X6 | `UNSTABLE` for a flaky bit in every page of every chunk | built for the bytes the lines read twice (`rid8-flaky`). The whole 2K twice: phase 2 |
 | 5f | A steady chip in no list, or a stuck bit | R3 (`--rompoke`, `--romstuck`, `--romfill`) | `UNKNOWN`, `BAD BIT n`; R9, X2, X5: read the chip's number | the line; never a name | built (`rid8-stuck`, `rid8-blank`, `ridx-stuck`). Findings: phases 3-4 |
-| 5g | A neighbour's fault changes no other chip's line | R1, R3 on one chip, with the others good | the good chips still say `PASS`; a 1200XL's two chips each on their own | letter for letter, the other lines as with every chip good (more "The checks", the RB rows) | planned (3). Today `OS $F000` says `WRONG SET` with the $E000 chip out, and an XL/XE says `UNKNOWN` on every line |
+| 5g | A neighbour's fault changes no other chip's line | R1, R3 on one chip, with the others good | the good chips still say `PASS`; a 1200XL's two chips each on their own | letter for letter, the other lines as with every chip good (more "The checks", the RB rows) | planned (3). Before D3's FX11 `OS $F000` said `WRONG SET` with the $E000 chip out (now `PASS`); an XL/XE's every line `UNKNOWN` is still open |
 | 5h | A chip in the wrong socket | R2 (`--sockets`, `--swapchips`) | `IN THE MATH SOCKET`, `LIKELY IN AN OS SOCKET`, `UPPER HALF DISTURBED`, `IS <half>`; R3, R4, R5, R7: read the part numbers against the sockets | the three lines and the finding for each of the 14 placements that can start | planned (3). Built today: `SWAP` (`rid8-swap`), and Mike's board never passes (`board-mike`) |
 | 5i | Half of a chip bad | R3 in one 2K | `HALF OF IT BAD`, `BAD HERE`, `OK HERE`; R8, X4 | the half named; the good half not blamed | planned (3) |
 | 5j | An address line at the OS chip | R4 (`--romalias`) | X1, `ADDRESS LINE A12`; next: the pin with a meter | the line number | planned (3). Today the line says `UNKNOWN` (`rid8-alias`) |
@@ -334,7 +334,7 @@ A known gap is never accepted as a pass. The current design's "accepted list" do
 | no PIA with good RAM: a hand-over with no press | 8e | 1 |
 | a PIA that can't hold: most lines not spoken | 4a | 1 |
 | with RAM, the ROM verdicts rest on RAM | 5m | 1 |
-| the $E000 chip out: `OS $F000 WRONG SET`; an XL/XE's every line `UNKNOWN` | 5g | 3 |
+| before D3's FX11 `OS $F000` said `WRONG SET` with the $E000 chip out (now `PASS`); an XL/XE's every line `UNKNOWN` is still open | 5g | 3 |
 | a mixed set: `GTIA BAD` | 6d | N1 |
 
 **Design gaps proposed.** Each keeps the rule: no stack, no RAM, no flow state in a chip under test.

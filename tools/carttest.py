@@ -614,6 +614,29 @@ CHECKS = {
                           ('ev', 60, 120, 0xD200, 81, 'max', 0)]),
     't1-xl-30-none': ('diag-cart-8mbit.car', XL3,
                       [(120, 'TEST 1 PASS'), (120, '7 BANK 4 $C000-$FFFF      PASS')]),
+    # t1-32k-xl-pia-a1h-8: its twin on the 32K tape (the whole-D3 review's
+    # R66), A1 at 1 from 8 s: after the boot's piachk (the machine line
+    # FOUND: XL/XE from 2.5 s), before the bank 4 test (from 15.5 s). The
+    # summary's bank 4 row says NOT CHECKED, never NOT FOUND, and its result
+    # is "not complete" (NOT CHECKED is not BAD, fs rule T5): never ALL
+    # PASSED, the notice RAM PASSED  BANK 4 NOT CHECKED (PIA) in its place
+    # (from 15.4 s), steady yellow and one chirp (stage2.asm's notdone: the
+    # border stays the RAM test's yellow, so no COLBK write is logged; the
+    # looks show it), never red, green or the charge (AUDF1 81) from then
+    # on; it goes on by itself after three rounds, and test 1 reads its OS
+    # lines NOT CHECKED (PIA) (yellow, no charge: by 36 s). 0ca65d3: ALL
+    # PASSED, green and the charge under the NOT CHECKED row
+    't1-32k-xl-pia-a1h-8': ('diag-32k-xl-xe.cas', XL3 + ['--piaa1', '1', '--piaaat', '8'],
+                            [(90, '7 BANK 4 $C000-$FFFF      NOT CHECKED'),
+                             (90, '!7 BANK 4 $C000-$FFFF      NOT FOUND'),
+                             (90, '!ALL PASSED'),
+                             (90, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'),
+                             (15, 30, 'COLBK $1C'),
+                             (90, 'OS XL/XE   NOT CHECKED (PIA)'), (90, '!TEST 1 fail'),
+                             ('ev', 12, 90, 0xD01A, 0x34, 'max', 0),
+                             ('ev', 12, 90, 0xD01A, 0xC8, 'max', 0),
+                             ('ev', 12, 90, 0xD01A, 0xCC, 'max', 0),
+                             ('ev', 12, 90, 0xD200, 81, 'max', 0)]),
     # the machine line with the PIA bad from power-on (A0, the PIA's RS1,
     # at 0: port A's registers and port B's are one): the 32K tape (the
     # OS's tape boot needs no port B, so it loads), whose boot runs piachk
@@ -625,12 +648,38 @@ CHECKS = {
     # found-xl-good and found-800-good, the same with no fault (covers):
     # the machine named as before. (One machine each: the 32K tape's
     # checks name the machine they run on.)
-    'found-xl-pia-a0': ('diag-32k-xl-xe.cas', XL3 + ['--piaa0', '0'],
-                        [(60, 'FOUND: ? (PIA BAD)'), (60, '!FOUND: 400/800'),
-                         (60, 'OS $D800   NOT CHECKED (PIA)'), (60, '!TEST 1 fail')]),
-    'found-800-pia-a0': ('diag-32k-xl-xe.cas', ['--piaa0', '0'],
-                         [(60, 'FOUND: ? (PIA BAD)'), (60, 'OS $D800   NOT CHECKED (PIA)'),
-                          (60, '!TEST 1 fail')]),
+    # The PIA found bad at the boot is a fault (the whole-D3 review's R65,
+    # G10): the RAM summary (from 15.4 s) says RAM PASSED  PIA BAD (the
+    # PIA counted, FAILURES: 1, as the cartridge counts a chip), never
+    # ALL PASSED, red and the doom, never green or the charge (AUDF1 81)
+    # from then on (test 1's result is "not complete", yellow). 0ca65d3:
+    # ALL PASSED, green and the charge under FOUND: ? (PIA BAD)
+    **{f'found-{c}-pia-a0': ('diag-32k-xl-xe.cas', m + ['--piaa0', '0'],
+                             [(60, 'FOUND: ? (PIA BAD)'), (60, '!FOUND: 400/800'),
+                              (60, 'OS $D800   NOT CHECKED (PIA)'), (60, '!TEST 1 fail'),
+                              (60, 'RAM PASSED  PIA BAD'), (60, 'FAILURES: 1'),
+                              (70, '!ALL PASSED'),
+                              ('ev', 12, 30, 0xD01A, 0x34, 'min', 1),
+                              ('ev', 12, 70, 0xD01A, 0xC8, 'max', 0),
+                              ('ev', 12, 70, 0xD01A, 0xCC, 'max', 0),
+                              ('ev', 12, 70, 0xD200, 81, 'max', 0)])
+       for c, m in (('xl', XL3), ('800', []))},
+    # ... and on to the final (R65's other half): test 1's result up by
+    # 34.2 s, START at 45 s the menu, whose line 0 says FAIL, never PASS; 8
+    # at 52 s the results page, whose line 0 names the part (0 RAM, BANKS
+    # PIA BAD), and the final, a fault: red at 52.2 s and the doom (AUDF1
+    # 121) from 53.2 s, never green or the charge. 0ca65d3: line 0 PASS on
+    # both pages, the final "not every test ran" (yellow and the chirp)
+    **{f'found-{c}-pia-a0-final': ('diag-32k-xl-xe.cas',
+                                   m + ['--piaa0', '0', '--con', 'START:45', '--kb', '35:52:0.2'],
+                                   [(46, 50, ' 0 RAM              fail'),
+                                    (52, 60, '0 RAM, BANKS      PIA BAD'),
+                                    ('ev', 52, 60, 0xD01A, 0x34, 'min', 1),
+                                    ('ev', 52, 60, 0xD200, 121, 'min', 1),
+                                    ('ev', 12, 60, 0xD01A, 0xC8, 'max', 0),
+                                    ('ev', 12, 60, 0xD01A, 0xCC, 'max', 0),
+                                    ('ev', 12, 60, 0xD200, 81, 'max', 0)])
+       for c, m in (('xl', XL3), ('800', []))},
     'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'FOUND: XL/XE')]),
     'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, 'FOUND: 400/800')]),
 }

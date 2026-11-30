@@ -712,10 +712,13 @@ beeps when none is down and `RAMOK`) goes on, looked at once a period
 and once a quarter unit. No RAM: round after round, never the ROM phase
 (its lines are timed on POKEY until phase 1 gives them the plain show).
 `sim.py --nopokey` (with `--emptyread noise` and `--seed`) and the `spk-*`
-checks test it; `deadtest.py --static` checks the model (a good POKEY's
-RANDOM reads $FC 6 cycles after SKCTL 0 and $FF from 9 on, its timers
-don't count in init mode, IRQEN bit 2 set while timer 4 is on a 1-tick
-period latches, `--nopokey` reads the empty bus and keeps nothing;
+checks test it (`spk-pokeylate-fault`, `-xl`: POKEY lost by
+`--nopokeyat` after stage A passed it and before the show's probes, the
+guard's own case: with the guard out they fail); `deadtest.py --static`
+checks the model (a good POKEY's RANDOM reads $FC 6 cycles after SKCTL 0
+and $FF from 9 on, its timers don't count in init mode, IRQEN bit 2 set
+while timer 4 is on a 1-tick period latches, `--nopokey` reads the empty
+bus and keeps nothing;
 `spk-goodpokey*`: a good POKEY never takes the speaker); `sim.py`'s `speaker:` line gives the beeps.
 
 **Stage A's POKEY check has the probe in front** (`chips.asm`; the final
@@ -1284,9 +1287,9 @@ stack). What a missing clock means is the caller's:
 - `src/tape2`: the refresh check's frames (`rwait`; the count `RWCNT` is
   `CLKVC`'s byte, set again after) and the sweep's (`swframe`), counted
   as `vsync`; the sweep's wait for the blank (`sw_vb`), a two-byte count
-  round the bare poll, so the blank is met to the cycle as before. The ROM
-  map's `dmaon`: counted as `vsync` (VCOUNT stuck from 4 to below 124 held
-  the map there for good).
+  round the bare poll (the match a few cycles later at most: still in the
+  blank). The ROM map's `dmaon`: counted as `vsync` (VCOUNT stuck from 4
+  to below 124 held the map there for good).
 - `system/main.asm`: `NEEDVS`, `vsync` only where something waits on
   frames (`NEEDNC`, tests 2-5 or the "hello"; a question; the menu);
   `CLKFAIL`, `tframe`'s fail and the text, where there is `NEEDNC` and
@@ -1394,7 +1397,8 @@ by running the probes, never by a remembered flag:
   `0 OTHER CHIPS` and the parts from column 17. Test 1 is unchanged: its
   RAM rule reads `BADMASK+8` only, so it still passes, with its own tune.
 - The RAM formats keep what they have (no `ROM`: none of this is
-  assembled there).
+  assembled there), but for the PIA their boot found bad (`PIABAD`, the
+  next section's "The result").
 - The checks (`deadtest.py`, call P3): `ho-gtiadead`, `ho-vctop128`,
   `ho-pokeydead`, `ho-nopokey` (the speaker's 11 beeps), `ho-t4dead`,
   `ho-pia-a1-30`, `ho-pia-a1h-30` (A1 letting go at 30 s, in the suite's
@@ -1417,7 +1421,13 @@ by running the probes, never by a remembered flag:
   a random CONSOL presses START and the dead test hands over at once),
   `CHIPBAD` 4; `ho-nogtia-noise-old` and `-xe-old`, seed 145, which the
   one-read probe before R56 passed on both buses (a scan of the
-  simulator's draws found 13 such seeds in 1-3000, each one run). Every
+  simulator's draws found 13 such seeds in 1-3000, each one run).
+  `ho-nogtia-xl` (ruling R67, a cover): GTIA out from power-on on XL3's
+  $FF bus, where the PAL gate passes ($FF reads as NTSC) and the 8
+  collision reads decide: stage A's `R_ROMBAD` bit 2, a key at 20 s hands
+  over (CONSOL reads no key), `RAM PASSED  GTIA BAD`, GTIA's 7 long from
+  42.89 s, never AUDF1 81, `CHIPBAD` 4; no border or speaker assertions
+  (GTIA's writes are lost). Every
   chip check also wants no green border in the code's round (C_GREEN $C8,
   C_GFLASH $CC). `ho-t4pia` and `-xl`: two parts, `RAM PASSED  POKEY PIA
   BAD`, `FAILURES: 2` and POKEY's code. `ho-ramgtia` and `-xl` (R57): a
@@ -1505,6 +1515,38 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   `static_suite_piachk`: in every image of `build.py`'s `PIABOOT` with
   `PIACHK`, `JSR PIACHK`, `LDA #0`, `ROL`, `STA PIABAD`, `JSR DETECT` in a
   row, each JSR to its label; none in `NOPIA`'s.
+- **The result** (the whole-D3 review's rulings R65, R66; G10, fs rule
+  T5). `stage2.asm`'s `RAMPIA` (`PIACHK` without `CHIPCK`: the tapes' and
+  the boot disk's RAM tests; on the cartridge the chip probes name the
+  PIA in `CHIPBAD`). With `PIABAD`: `fin` goes to `report` (red, the
+  doom; the tapes' reporter has codes for the RAM only, so no part's code
+  follows) and the summary's row 16 says `RAM PASSED  PIA BAD`, never
+  `ALL PASSED` (`FAILURES` counts the PIA, as the cartridge's chips are
+  counted). With `OSRAM` 3 (bank 4 `NOT CHECKED`): row 16 says
+  `RAM PASSED  BANK 4 NOT CHECKED (PIA)` (and the next tape where
+  `CARTIN`'s notice names it, the 16k tape: `su_nx`), never `ALL PASSED`,
+  and `fin` goes to `notdone`: the system tests' `partial` (steady yellow,
+  one chirp), then rounds of `hold` in yellow, SELECT the chirp again, and
+  with the menu next (`GOMENU`) on by itself after `AUTON`'s three rounds,
+  as `pass` does; not `cartend`, whose white and typing mean a cartridge
+  in the way. The system's `final` (`common.asm`, `PIACHK` without `ROM`)
+  takes `PIABAD` as a fault; `L0PART` (the cartridge's `CHIPBAD`, or a
+  tape's or a disk's `PIABAD`) gives the menu's line 0 `FAIL` and, with
+  `PIABAD`, the results page's line 0 `PIA BAD` in place of `PASS`. Room:
+  every stage 2 one page longer (`diag-16k-01-ram`'s to $2300, the 32k+
+  tape's to $2500, the boot disk's RAM16 to $2700), `diag-16k-02-system`
+  1,735 bytes free, the 32k+ tape 13,137, the boot disk's ROM piece 14; the
+  cartridge and the standalone byte-identical. Not changed: the long
+  memory test (`tape2`), which still ends `ALL PASSED` under
+  `FOUND: ? (PIA BAD)`. Checks (`carttest.py`): `found-xl-pia-a0` and
+  `found-800-pia-a0` also want `RAM PASSED  PIA BAD`, `FAILURES: 1`,
+  never `ALL PASSED`,
+  red at the summary, never green or AUDF1 81 after it; their `-final`
+  twins press on (START at 45 s, 8 at 52 s: the menu's `fail`, the
+  results page's `0 RAM, BANKS      PIA BAD`, the final red with the
+  doom); `t1-32k-xl-pia-a1h-8` (the 32K tape, A1 at 1 from 8 s: bank 4
+  `NOT CHECKED`, the notice, yellow, never red, green or the charge, test
+  1 after it by itself). All RED on 0ca65d3's build.
 
 ### The ROM test's self-check
 
@@ -2372,7 +2414,8 @@ verdict are sent, which only a POKEY that passed both probes sends), GTIA
 out on a 400/800's random bus (`a-nogtia-noise-s*`: `--nogtia` with
 `BUS800`, twelve seeds, a cover check: stage A's `R_ROMBAD` on the
 `dead:` line has GTIA's bit every seed, `rombad()`; row 12 can't be seen
-on v0.16, as the random START hands over first), the serial console (`con-*`:
+on v0.16, as the random START hands over first; `a-nogtia-xe-s*`, the
+same on the 130XE setting's bus, `XE3`, ruling R67), the serial console (`con-*`:
 `console_is()` checks the first lines of `sim.py`'s `serial:` output in
 order; `console_matches()` that every ROM line and chip line seen in row
 9 with no RAM is there as the same text and no flag is;

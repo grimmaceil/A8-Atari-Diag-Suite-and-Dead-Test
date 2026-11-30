@@ -26,6 +26,11 @@ RH_NP	= $20			; build.py stops the build if the banks' differ
 	.endif			; (and RH_NP, t_rom.asm's: final)
 	.endif
 TSCR	= T3D+$20		; $20-$5F: scratch, each test its own use
+	.ifdef ROM		; L0PART: line 0 (the RAM test's, RAM8) can name a
+L0PART	= 1			; part bad with the RAM passed: the cartridge's
+	.elseif .def PIACHK	; chips (CHIPBAD), a tape's or a disk's PIA its
+L0PART	= 1			; boot found bad (PIABAD: D3's R65): the menu's
+	.endif			; FAIL, the results page's part
 
 	.ifdef NEEDTRUN		; (the boot disk: only in the menu's piece)
 ; trun: from the boot, the first test on the list.
@@ -579,7 +584,8 @@ redraw	= tshow			; scrtoggle's text screen
 	.ifndef XFINAL
 ; final: past the last test: the results. A failed test: the doom, and a
 ; ROM or RAM fault's code (on the cartridge, a chip its RAM test's probes
-; found bad, CHIPBAD, is a fault too: the doom); all passed: the charge,
+; found bad, CHIPBAD, is a fault too: the doom; on a tape or a disk with
+; PIACHK, the PIA its boot found bad, PIABAD); all passed: the charge,
 ; twice, and green; none
 ; failed but not all ran (left with X or S, or not run from the menu):
 ; partial, yellow and one chirp (so too, on the cartridge, after test 1's
@@ -620,6 +626,9 @@ fi_lp	lda BADMASK,x		; ROMs and the RAM (report.asm)
 	.ifdef ROM		; a chip the RAM test's own probes found bad
 	lda CHIPBAD		; (chipchk, the chips' bank: D3's FX5): a fault,
 	bne fi_bad		; never the charge
+	.elseif .def PIACHK	; the PIA its boot found bad (boot.asm's piachk,
+	lda PIABAD		; PIABAD: the machine line's FOUND: ? (PIA BAD)):
+	bne fi_bad		; a fault, never the charge (D3's R65)
 	.endif
 	ldx #0			; none failed: did every one run?
 fi_rn	ldy ttests,x
@@ -998,6 +1007,11 @@ md_gr
 	.ifdef ROM		; the RAM passed, a chip didn't (the RAM test's
 	lda CHIPBAD		; probes, chipchk: D3's FX5): FAIL, never PASS
 	beq md_gp		; (ruling R57; the results page names the parts)
+	.elseif .def PIACHK	; the RAM passed, the PIA didn't at its boot
+	lda PIABAD		; (PIABAD): FAIL, never PASS (D3's R65; the
+	beq md_gp		; results page names it)
+	.endif
+	.ifdef L0PART
 	lda #<s_fail
 	ldy #>s_fail
 	jsr puts
@@ -1057,7 +1071,8 @@ s_toggle3 dta d'T=TONES  ANY OTHER KEY=MENU',$FF
 ; names if test 1 ran. (The cartridge: line 0 names the chips CHIPBAD holds:
 ; in place of PASS when the RAM passed; after the RAM's items when it
 ; failed, or on row 12, 0 OTHER CHIPS, when the line has no room: ruling
-; R57.)
+; R57. A tape's or a disk's, with PIACHK: PIA BAD in place of PASS when its
+; boot found the PIA bad, PIABAD: D3's R65.)
 	.ifdef RAM8		; the first test's row: under the RAM line (0)
 RZROW0	= 5
 	.else
@@ -1143,6 +1158,17 @@ rz_rr
 	.endif
 	lda BADMASK+8
 	bne rz_rf
+	.ifndef ROM		; the RAM passed, the PIA didn't at its boot
+	.ifdef PIACHK		; (PIABAD: D3's R65): the part named in place of
+	lda PIABAD		; PASS (column 18), as the cartridge's chips are
+	beq rz_pb
+	lda #<s_l0pia
+	ldy #>s_l0pia
+	jsr puts
+	jmp rz_rd
+rz_pb
+	.endif
+	.endif
 	.ifdef CARTSYS
 	lda CARTIN		; no fault, but a cartridge hid 8K: not a pass
 	beq rz_ps
@@ -1201,6 +1227,13 @@ rz_rd	inc CNT
 	rts
 s_items2 dta d'NUMBERS AFTER FAIL = FAILED ITEMS',$FF
 s_hres	dta d'RESULTS',$FF
+	.ifdef RAM8
+	.ifndef ROM
+	.ifdef PIACHK
+s_l0pia	dta d'PIA BAD',$FF	; (line 0 with PIABAD: D3's R65)
+	.endif
+	.endif
+	.endif
 	.ifdef ROM
 s_other	dta d'0 OTHER CHIPS',$FF	; (row 12: the parts, when line 0 is full)
 ; partcols: A = the columns putparts (info.asm) takes for the parts in A:

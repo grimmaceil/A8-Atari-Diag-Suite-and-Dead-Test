@@ -56,6 +56,17 @@ SROW	= BSS+$DB		; summary: row of the item being printed
 	.ifdef ROM		; the cartridge: the dead test's quick chip probes
 CHIPCK	= 1			; again after the RAM test (chipchk.asm, in the
 	.endif			; chips' bank CHIPBK: D3's FX5), into CHIPBAD
+	.ifdef PIACHK		; RAMPIA: a tape's or a disk's RAM test with the
+	.ifndef CHIPCK		; boot's PIA check (D3's FX9; not the cartridge,
+RAMPIA	= 1			; whose chip probes name the PIA: CHIPBAD). The
+	.endif			; PIA found bad there (PIABAD) is a fault, never
+	.endif			; ALL PASSED (R65), and bank 4 NOT CHECKED (OSRAM
+				; 3) not a pass (R66): fin and the summary
+	.ifdef RAMPIA
+	.ifndef CARTRAM
+	.error "RAMPIA: the summary's notice shares CARTIN's NEXT line (CARTRAM)"
+	.endif
+	.endif
 	.ifdef ONE32		; START at the summary goes to the menu
 GOMENU	= 1
 	.elseif .def ROM	; (the cartridge: in another bank, cart/romsum.asm)
@@ -299,14 +310,63 @@ fin_lp	lda BADMASK,x
 	lda CHIPBAD		; code (report.asm), never the charge
 	bne fin_bad
 	.endif
+	.ifdef RAMPIA		; the RAM passed, the PIA didn't at the boot
+	lda PIABAD		; (piachk: the machine line's FOUND: ? (PIA
+	bne fin_bad		; BAD)): a fault, the doom, never the charge (R65)
+	.endif
 	.ifdef CARTRAM
 	lda CARTIN		; no fault, but 8K untested: not a pass
 	beq fin_ps
 	jmp cartend
 fin_ps
 	.endif
+	.ifdef RAMPIA		; no fault, but bank 4 NOT CHECKED (OSRAM 3:
+	lda OSRAM		; port B didn't switch the OS out): not a pass,
+	cmp #3			; and not the RAM's fault (fs rule T5): not
+	beq notdone		; complete, yellow (R66)
+	.endif
 	jmp pass
 fin_bad	jmp report
+
+	.ifdef RAMPIA
+; notdone: none failed, but a part went unchecked (bank 4, OSRAM 3): the
+; system tests' "not every test ran" (system/common.asm's partial): steady
+; yellow and one chirp, then it waits (a press: CONTVEC; R: RETESTV;
+; SELECT or T: the chirp again). AUTON (the menu next): after that many
+; rounds it goes on by itself, as pass does.
+notdone	jsr arm
+	lda #C_YELLOW
+	sta COLBK
+	lda #AUD_ON
+	sta AUDC1
+	ldx #80
+nd_step	stx AUDF1
+	ldy #40
+nd_line	sta WSYNC
+	dey
+	bne nd_line
+	dex
+	cpx #20
+	bne nd_step
+	lda #AUD_OFF
+	sta AUDC1
+nd_top	lda #50
+	sta RCNT
+	lda #C_YELLOW
+	sta HOLDC
+	NCALL RET1, hold
+	lda HSEL		; T, SELECT (or a key at the end): the chirp
+	bne notdone		; again
+	.ifdef GOMENU
+	lda AUTON		; counting (the menu next): the third round goes
+	beq nd_top		; on by itself
+	dec AUTON
+	bne nd_top
+	jmp (CONTVEC)
+	.else
+	beq nd_top
+	.endif
+	.endif
 
 redraw	= summary		; scrtoggle's text screen
 
@@ -582,13 +642,27 @@ su_pc	tax
 	bcs su_pc
 su_pd
 	.endif
+	.ifdef RAMPIA		; the PIA its boot found bad counts too, as the
+	lda DVAL		; cartridge's chips do (R65; PIABAD is 0 or 1)
+	clc
+	adc PIABAD
+	sta DVAL
+	.endif
 	jsr putdec
 	lda CNT
 	bne su_det
+	.ifdef RAMPIA
+	lda PIABAD		; the RAM passed, the PIA didn't at the boot (the
+	beq su_pg		; machine line's FOUND: ? (PIA BAD)): never ALL
+	PRINT 16, 0, s_rampia	; PASSED (R65): RAM PASSED  PIA BAD
+	jmp su_end
+su_pg
+	.endif
 	.ifdef CARTRAM
 	lda CARTIN		; none failed, but 8K untested: no ALL PASSED
 	beq su_ok
 	PRINT 16, 0, s_cartln
+su_nx				; (RAMPIA: bank 4 NOT CHECKED's notice too)
 	.ifndef GOMENU
 	lda #17			; "NEXT: ...": s_nextok without "ALL PASSED. "
 	ldx #0
@@ -600,6 +674,13 @@ su_pd
 	jmp su_end
 su_ok
 	.endif
+	.ifdef RAMPIA
+	lda OSRAM		; bank 4 NOT CHECKED (OSRAM 3): not complete,
+	cmp #3			; never ALL PASSED (R66): its notice, as
+	bne su_ap		; CARTIN's, and the next tape
+	PRINT 16, 0, s_os4nc
+	jmp su_nx
+	.endif
 	.ifdef CHIPCK
 	lda CHIPBAD		; the RAM passed, a chip didn't: never ALL
 	beq su_ap		; PASSED: RAM PASSED and the parts, BAD
@@ -607,9 +688,8 @@ su_ok
 	lda CHIPBAD
 	jsr putparts
 	jmp su_end
-su_ap
 	.endif
-	PRINT 16, 0, s_nextok
+su_ap	PRINT 16, 0, s_nextok
 	jmp su_end
 su_det	sta CURBANK
 	.ifdef CHIPCK
@@ -780,6 +860,10 @@ s_detail dta d'DETAIL:',$FF
 	.ifdef CHIPCK
 s_rampas dta d'RAM PASSED ',$FF	; (then putparts: ' POKEY PIA BAD')
 s_ramfl	dta d'RAM FAILED ',$FF
+	.endif
+	.ifdef RAMPIA		; (R65: as the cartridge's chips line; R66)
+s_rampia dta d'RAM PASSED  PIA BAD',$FF
+s_os4nc	dta d'RAM PASSED  BANK 4 NOT CHECKED (PIA)',$FF
 	.endif
 	.ifdef GOMENU
 s_nextok dta d'ALL PASSED',$FF

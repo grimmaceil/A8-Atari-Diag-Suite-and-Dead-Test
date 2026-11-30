@@ -261,11 +261,11 @@ in the PIA (the chip behind the joystick ports). What a PIA that isn't
 there (or doesn't keep what is written to it) makes of them depends on
 what the machine reads where nothing answers (its empty bus):
 
-- **Where that reads $FF** (an XL/XE at the MiSTer's 64K setting): all
+- **Where that reads $FF** (an XL: its bus has pull-ups): all
   three banks `NO RAM`, with zero page and the stack `BAD`. On a machine
   you know has RAM, that points at the PIA, not the RAM.
-- **Where it varies** (a real 800, and the MiSTer fault core's 400/800
-  and 130XE settings): the RAM rows can read anything, even a pass.
+- **Where it varies** (a 400/800, an XE): the RAM rows can read
+  anything, even a pass.
 
 Until a later version names the PIA there (phase 1 on the roadmap),
 check the PIA first when that happens. With the PIA bad no key goes on
@@ -321,10 +321,10 @@ It tests, in about three seconds:
   took (up to three, so a glitch right after a quick power off and on
   isn't taken for a bad chip). On the 8 Mbit cartridge, an ANTIC whose
   line counter (VCOUNT) is stuck doesn't stop the dead test: the picture
-  is scrambled (junk in mixed modes: on the MiSTer it flashes and rolls),
-  the test goes on, and ANTIC's line says `BAD`. A key still goes on with
-  the RAM good, but the tests after it run blind, with no picture (their
-  own display check needs VCOUNT to sweep the frame): each test that times
+  is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
+  says `BAD`. A key still goes on with the RAM good, but the tests after
+  it run blind, with no picture (their own display check needs VCOUNT to
+  sweep the frame): each test that times
   by frames (2 to 5, and the sampled "hello" in 6) fails with its sound,
   the doom, and the final result is a fault. Keys are still answered:
   START goes on from each. `NO FRAME CLOCK` on a test's result line shows
@@ -540,8 +540,8 @@ and a timer, the PIA's registers, which hold the RAM results and get them
 back after). With ANTIC bad, GTIA shows `--`: not checked. The PIA's line
 can also say `BAD: REGISTER SELECT` (see
 [The PIA's register selects](#the-pias-register-selects)). An ANTIC
-whose line counter is stuck scrambles the screen (junk in mixed modes:
-on the MiSTer it flashes and rolls), but the turns go on.
+whose line counter is stuck scrambles the screen (junk in mixed modes),
+but the turns go on.
 
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E
@@ -637,11 +637,13 @@ at once and checks that each keeps its own:
   what is written to it, or none there at all.
 - **The full diag** checks the PIA too: from a tape or disk, just before
   its machine line, which then reads `FOUND: ? (PIA BAD)` (see [The top
-  of every screen](#the-top-of-every-screen)); on the cartridge again
-  after the RAM test (`RAM PASSED  PIA BAD`). An A1 or A0 that lets go
-  while the suite runs shows where it next switches port B: the RAM under
-  the OS reads `NOT CHECKED`, and test 1's lines `NOT CHECKED (PIA)`, never
-  an OS fault.
+  of every screen](#the-top-of-every-screen)), and the RAM test's summary
+  is a fault (`RAM PASSED  PIA BAD`); on the cartridge again after the
+  RAM test (`RAM PASSED  PIA BAD`). An A1 or A0 that lets go while the
+  suite runs shows where it next switches port B: the RAM under the OS
+  reads `NOT CHECKED` (from a tape or disk the summary is then not
+  complete: yellow), and test 1's lines `NOT CHECKED (PIA)`, never an OS
+  fault.
 
 What to check, with a meter and the power off: A0 from the CPU to the
 PIA's pin 35, and A1 to its pin 36. The PIA is A102 on a 400 or 800 (on
@@ -894,8 +896,15 @@ The RAM is what answers below $C000: with the PIA bad nothing switches
 the OS out or a 130XE's banks in, so the RAM under the OS and the extra
 banks aren't counted or tested, and test 1 doesn't read the OS (below).
 On an XL/XE that is where a PIA select fault shows when you start from a
-tape or a disk. (From the cartridge the dead test stops first: with the
-PIA bad no key goes on; see [The PIA's register selects](#the-pias-register-selects).)
+tape or a disk. It is a fault: the RAM test's summary says
+`RAM PASSED  PIA BAD` in place of `ALL PASSED` (`FAILURES` counts the
+PIA), with a red border and the doom (no part's code: the tapes and
+disks have codes for the RAM only), never the charge; on the menu, line
+0 says `FAIL` and the results page's line 0 `PIA BAD`, and the final
+result is a fault. (Not yet the long memory test: it still ends
+`ALL PASSED` under the machine line.) (From the cartridge the dead test
+stops first: with the PIA bad no key goes on; see
+[The PIA's register selects](#the-pias-register-selects).)
 Every program and disk has the check but these, which have no room for it
 and name the machine as before: `diag-8k-01-ram`, `diag-8k-02-rom`,
 `diag-8k-03-input`, `diag-8k-06-video` and `diag-8k-memtest` (tape or
@@ -1089,6 +1098,11 @@ says so instead of guessing that there is no RAM there:
 7 BANK 4 $C000-$FFFF      NOT CHECKED
 ```
 
+From a tape or a disk the summary is then not complete: its last line
+says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`, never `ALL PASSED`, and the
+result is steady yellow with one chirp (as when not every test ran), not
+red: the RAM isn't at fault.
+
 On the cartridge the chips' check after the last bank names the PIA
 (`RAM PASSED  PIA BAD`, below). (`diag-8k-01-ram` has no room for the
 check: on its second part a switch that fails still reads `NOT FOUND`.)
@@ -1144,7 +1158,8 @@ numbers with the RAM failed too (`0 RAM, BANKS      FAIL 2 GTIA BAD`; with
 too many to fit on the line, the chips go on a line of their own under
 test 7's, `0 OTHER CHIPS     GTIA BAD`). The check runs from a bank of
 the cartridge's own; it takes about 0.15 s. The tapes and
-the disks keep what they had: no chip check after their RAM test.
+the disks keep what they had: no chip check after their RAM test (their
+PIA check at the boot, above, still makes the summary a fault).
 
 `diag-16k-01-ram` does it all in one load: it tests its own RAM page by
 page, moving each page into the screen (the top rows show a jumble for a
@@ -2125,8 +2140,15 @@ page or stack) and in a real 800XL. Its naming of the OS chips and of
 ANTIC, GTIA, POKEY and the PIA with no RAM at all (0.16) has run in that
 800 with no RAM: the three OS chips and the four chips all pass. The
 speaker with POKEY's checks (0.16) is good in the 800 and the 800XL. Not
-yet on a real machine in 0.16: test 1's skip and double read, and the
-serial console. Every format has also run on the
+yet on a real machine in 0.16: test 1's skip and double read, the
+serial console, and the dead test's newer checks with RAM (the PIA
+checked before a key goes on and before the OS chips are read, and an
+OS chip read twice for `UNSTABLE`); the cartridge's check of the chips
+after its RAM test (its GTIA check rests on emulators alone: a good
+machine showing `GTIA BAD` there would be the check's fault, not the
+chip's); the PIA checked before the machine line on the tapes and disks;
+and the frame waits that give up when the frame clock stops
+(`NO FRAME CLOCK`). Every format has also run on the
 author's development set-up, the MiSTer's Atari800 core, as a 400/800
 and as an XL/XE (64K and a 128K 130XE). Not tried yet: a physical disk
 drive, the cassettes on a

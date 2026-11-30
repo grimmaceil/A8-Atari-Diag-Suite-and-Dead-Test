@@ -102,9 +102,14 @@ real 48K 800: every test, straight from power-on; its dead test (0.15)
 in that 800 (with its first RAM board out too: the fault, round after
 round) and in a real 800XL. In 0.16 the dead test's naming of the OS
 chips, ANTIC, GTIA, POKEY and the PIA with no RAM at all has run in that
-800 with no RAM, and the speaker's part in the 800 and the 800XL; test
-1's skip and double read and the serial console aren't on a real machine
-yet. Every format has also
+800 with no RAM, and the speaker's part in the 800 and the 800XL. Not on
+a real machine yet: test 1's skip and double read, the serial console,
+the dead test's newer checks with RAM (the PIA before a key goes on and
+before the OS chips, an OS chip read twice for `UNSTABLE`), the
+cartridge's check of the chips after its RAM test (its GTIA check rests
+on emulators alone), the PIA checked before the machine line on the
+tapes and disks, and the frame waits that give up (`NO FRAME CLOCK`).
+Every format has also
 run on the author's development set-up, the MiSTer's Atari800 core, as a
 400/800 and as an XL/XE (64K, and a 128K 130XE). Not tried yet: a
 physical disk drive, and

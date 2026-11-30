@@ -1071,10 +1071,14 @@ CHECKS = {
     # at on v0.16: CONSOL reads the bus too, so START reads down, and the
     # dead test hands over at about 1.85 s, before row 12 shows. The row-12
     # form of this check (row 12 says GTIA BAD) comes with Task 7 (FX10),
-    # once a random START no longer hands over
-    **{f'a-nogtia-noise-s{n}': ('diag-cart-8mbit.car', BUS800 + ['--nogtia', '--seed', str(n)],
-                                [rombad(2, 4)])
-       for n in range(1, 13)},
+    # once a random START no longer hands over. Its XE3 twin, a-nogtia-xe
+    # (the 130XE's bus varies too: the whole-D3 review's R67), the same 12
+    # seeds: the hand-over at 2.92-3.02 s, bit 2 set on every seed. (On
+    # XL3's $FF bus nothing is random, and CONSOL reads no key: ho-nogtia-xl
+    # hands over at a key and follows it to the suite)
+    **{f'a-nogtia-{b}-s{n}': ('diag-cart-8mbit.car', m + ['--nogtia', '--seed', str(n)],
+                              [rombad(2, 4)])
+       for b, m in (('noise', BUS800), ('xe', XE3)) for n in range(1, 13)},
     # POKEY's RANDOM and timer 1 dead with the RAM good (sim.py's
     # --pokeydead: timers 3 and 4 alive, so the show's probes pass): stage
     # A's check finds it, and the round is POKEY's code on POKEY: row 12,
@@ -1476,6 +1480,23 @@ CHECKS = {
                                    '--bss', '0x0800', '--peek', '40-40'],
                               [suitebss(at + 3, {'CHIPBAD': 4})])
        for b, m, at in (('noise', BUS800, 32.5), ('xe', XE3, 63.1))},
+    # ... and GTIA out on the XL/XE's $FF bus (XL3; the whole-D3 review's
+    # R67): the machine and the fault Mike ran (the fault core's
+    # gtia-out.flt on the 64K XL). From power-on: CONSOL reads $FF, no
+    # console key, so the dead test waits; stage A calls GTIA bad (R_ROMBAD
+    # bit 2) and a key at 20 s hands over (20.01 s). $FF reads as NTSC, so
+    # the suite's PAL gate passes and its 8 collision reads decide (R56),
+    # the one bus where they do: chipchk (39.79 s) calls GTIA bad, the
+    # summary says RAM PASSED  GTIA BAD, never ALL PASSED, and its code is
+    # GTIA's (the doom from 40.91 s, then 7 long at AUDF1 96, 42.89-47.69
+    # s, measured: the R54 count), never the charge; CHIPBAD is GTIA's bit
+    # at the end. No border or speaker assertions: GTIA's writes are lost
+    # (the simulator logs no COLBK write). A cover: 0ca65d3 does all this
+    'ho-nogtia-xl': ('diag-cart-8mbit.car',
+                     XL3 + ['--nogtia', '--kb', '3F:20:0.2', '--bss', '0x0800', '--peek', '40-40'],
+                     [handed(20, 20.5), rombad(2, 21), (70, 'RAM PASSED  GTIA BAD'),
+                      (70, '!ALL PASSED'), notecount(39.8, 51.8, 96, 7),
+                      ('ev', 39.8, 70, 0xD200, 81, 'max', 0), suitebss(70, {'CHIPBAD': 4})]),
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
@@ -1652,6 +1673,25 @@ CHECKS = {
                                  beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 221: 1}),
                                  handed(20, 20.5)])
        for x, m in (('', []), ('-xl', XL3))},
+    # ... and the guard's own case (call P1; the whole-D3 review's R68, R46's
+    # deferred check): POKEY out from T (sim.py's --nopokeyat) after stage A
+    # passed it and before the show bank's probes. Stage A is done when the
+    # console bank is entered (2.10 s; 2.94 s on the XL/XE), which starts
+    # its serial send; the show bank's probes come after the send, about
+    # 2.45 s (3.19 s): POKEY out by 2.44 s (3.1 s) takes the speaker, from
+    # 2.48 s (3.2 s) on it passes the probes and is lost unseen (measured).
+    # So stage A left R_ROMBAD 0, the show's probe fails, and spk_loop's
+    # guard (RAMOK, then R_ROMBAD bit 3) is the only store that sets bit 3:
+    # the speaker's screen red ($34, its flash $38) with POKEY's code on the
+    # speaker, as spk-t4dead-fault's, never green or the charge's pitches;
+    # R_ROMBAD $08 on the dead: line. T is the window's middle: 2.27 s
+    # (3.07 s). The guard taken out of spk_loop (a scratch build): both FAIL
+    **{f'spk-pokeylate-fault{x}': ('diag-cart-8mbit.car', m + ['--nopokeyat', t],
+                                   [(4, SPKLINE), ever(r'COLBK \$3[48]', 8),
+                                    never(r'COLBK \$C[8C]', 13),
+                                    beeps(0, 12, {263: 2, 185: 1, 331: 6, 669: 1, 221: 1}),
+                                    rombad(3, 13)])
+       for x, m, t in (('', [], '2.27'), ('-xl', XL3, '3.07'))},
     'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
                          [(15, SPKLINE), toggles(2, 15, 200), never(r'OS \$', 30),
                           ('out', '!serial: ', 30)]),
