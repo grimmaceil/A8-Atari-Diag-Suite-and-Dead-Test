@@ -140,6 +140,30 @@ name, and every screen shows it at the right of the title bar.
       `vc-stuck0`, `vc-stuck200`, `vc-stuck0-final` (on to the final
       result), `-xl`, `vc-top110`, `-xl`, and a `--static` rule: no loop
       reads VCOUNT without a counter.
+    - **The cartridge's suite checks the chips again** (FX5; Mike's fault
+      run: after the dead test had called a chip bad, a key went on and
+      the RAM summary said `ALL PASSED` with the charge; his A 4: a key
+      still goes on past a chip fault). After its RAM test's last bank
+      the cartridge runs the dead test's quick chip probes again, its own
+      result in its own RAM, never a remembered flag: ANTIC (VCOUNT's
+      top), GTIA (player 0's collision; skipped with no picture or ANTIC
+      bad), POKEY (the dead test's two probes, RANDOM changing, timer 1)
+      and the PIA (`piachk`: it reads PACTL and PBCTL before it writes
+      either, so with A1 at 0 nothing lands in an XL/XE's memory
+      switches). A part bad: the summary's line `RAM PASSED  POKEY BAD`
+      (the parts in the tree's order), never `ALL PASSED`; red, the doom,
+      the part's code as the dead test plays it (four long for the PIA,
+      six for POKEY, seven for ANTIC or GTIA, one short, the low end
+      beep), never the charge; the results page's line 0 names the part
+      and the final result is a fault. It also catches the PIA's A1 line
+      letting go after the dead test (the fault core's "PIA A1 at 0/1
+      from 30s", which went undetected). The RAM formats keep what they
+      have. Bank 0 has 107 bytes left before its font (730 used).
+      `ho-gtiadead`, `ho-vctop128`, `ho-pokeydead`, `ho-nopokey`,
+      `ho-t4dead`, `ho-pia-a1-30`, `ho-pia-a1h-30` (each with `-xl`),
+      `ho-xl-piaa0h`, `ho-piaa0h-800`, `ho-gtiadead-final`, `-xl`,
+      `ho-nopokey-noise-s1..6`, `ho-nopokey-xe-s1..6` (`sim.py
+      --nopokeyat`), `ho-none`, `-xl`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

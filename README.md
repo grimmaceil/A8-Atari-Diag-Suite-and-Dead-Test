@@ -129,6 +129,12 @@ longer made.
   a POKEY. A PIA whose address lines A0 or A1 don't reach it is caught.
 - **Going on with an OS chip missing:** from the dead test the cartridge
   starts its tests with no routine from the OS ROM, in its own font.
+- **A chip the dead test called bad is a fault in the suite too** (the
+  cartridge): a key still goes on, and after its RAM test the suite checks
+  ANTIC, GTIA, POKEY and the PIA again: its summary says
+  `RAM PASSED  POKEY BAD`, with the chip's code, never `ALL PASSED`, and
+  the final result is a fault. It also catches a PIA that lets go after
+  the dead test.
 - **A serial console:** every dead-test line goes out of the SIO port as
   text at 9600 baud, for PuTTY on a PC with an SIO2PC adapter. It helps
   most on a machine with no picture, and it leaves a log.

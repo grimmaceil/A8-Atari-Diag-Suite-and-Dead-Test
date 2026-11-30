@@ -651,6 +651,34 @@ def _rombad(bit, screens, events, out):
     return [] if v >> bit & 1 else [f"stage A's R_ROMBAD ${v:02X}: bit {bit} clear"]
 
 
+def voice1(events):
+    """POKEY voice 1's notes: (line, AUDF1) for each write of AUDC1 with a
+    volume (its bits 0-3 not 0), AUDF1 as it is then: its last logged write
+    (sim.py logs a register write only when it changes the register, so a
+    run of notes at one pitch logs AUDF1 once, while each note turns AUDC1
+    on from off). The start of the plan's notes() (ruling R54: D3's Task 13
+    adds the clock and each note's length)."""
+    f, out = None, []
+    for ln, r, v in events:
+        if r == 0xD200:
+            f = v
+        elif r == AUDC1 and v & 0x0F:
+            out.append((ln, f))
+    return out
+
+
+def notecount(t0, t1, audf, n):
+    """('fn', ...): exactly n of voice 1's notes (voice1()) that start from
+    t0 to t1 s are at AUDF1 audf."""
+    return ('fn', t1, functools.partial(_notecount, t0, t1, audf, n))
+
+
+def _notecount(t0, t1, audf, n, screens, events, out):
+    c = sum(1 for ln, f in voice1(events)
+            if f == audf and t0 * carttest.LINES_PER_S <= ln < t1 * carttest.LINES_PER_S)
+    return [] if c == n else [f'{t0}-{t1} s: {c} notes at AUDF1 {audf}, not {n}']
+
+
 # the speaker's line (text.txt's SPK): POKEY out (show.asm's probes)
 SPKLINE = 'POKEY BAD: BEEPS ON THE SPEAKER'
 
@@ -1048,10 +1076,14 @@ CHECKS = {
     # a key still goes on). VCOUNT stuck at 0 or 200 with the RAM good: the
     # dead test calls ANTIC bad and a key at 25 s goes on; the suite's
     # display check fails (VCOUNT never under 10 and up to 100:
-    # display.asm), so it runs blind, no picture. Its RAM test and test 1
-    # pass (no frame waits there); test 1's pass waits for a key. START at
-    # 100 s: test 2, whose first frame (system/common.asm's tframe) gives
-    # up (vsync: 256 tries of two lines a side), so it fails at once: the
+    # display.asm), so it runs blind, no picture. Its RAM test passes;
+    # since FX5 (D3 Task 10) its chip probes find ANTIC bad again (VCOUNT
+    # never tops out), so the summary is a fault, ANTIC's code on POKEY and
+    # the speaker, and START at 50 s goes on from it (by itself it would
+    # go on after three codes, at 83.9 s); test 1 passes (no frame waits
+    # there) and its pass waits for a key. START at 100 s: test 2, whose
+    # first frame (system/common.asm's tframe) gives up (vsync: 256 tries
+    # of two lines a side), so it fails at once: the
     # doom on POKEY (AUDF1 F_D1, 121) and the speaker, red, waiting; START
     # at 110 s test 3 the same, at 120 s test 4. So from 100 to 125 s the
     # speaker's beeps are those tests' doom (three beeps of 981 Hz each, at
@@ -1065,13 +1097,15 @@ CHECKS = {
     # the XL/XE too
     **{f'vc-stuck{v}{t}': ('diag-cart-8mbit.car',
                            m + ['--vcountstuck', v, '--kb', '3F:25:0.2',
-                                '--con', 'START:100,START:110,START:120',
+                                '--con', 'START:50,START:100,START:110,START:120',
                                 '--bss', '0x0800', '--peek', 'EC-EC'],
                            [handed(25, 25.5), ('ev', 100, 125, 0xD200, 121, 'min', 1),
                             beeps(100, 125, {981: 15}), writes(110, 125, 1000), noclk(125)])
        for v in ('0', '200') for t, m in (('', []), ('-xl', XL3))},
     # ... and on to the final result (FX3's review, fix round 1): VCOUNT
-    # stuck at 0, START every 5 s from 100 s, so tests 2, 3 and 4 fail in
+    # stuck at 0, START at 50 s from the RAM summary's fault (FX5: ANTIC
+    # found bad again, CHIPBAD 2 at the end), then START every 5 s from
+    # 100 s, so tests 2, 3 and 4 fail in
     # turn (doom at 101.28, 106.40, 111.28 s), and test 5 at 115 s (doom at
     # 116.28: its first frame, pd_w's tframe). START at 120 s: test 6, its
     # timer and RANDOM pass, then its four voices are asked (yesno: plain
@@ -1100,9 +1134,10 @@ CHECKS = {
     # tend, test 7 and the final. On the XL/XE too
     **{f'vc-stuck0-final{t}': ('diag-cart-8mbit.car',
                                m + ['--vcountstuck', '0', '--kb', '3F:25:0.2',
-                                    '--con', 'START:100,START:105,START:110,START:115,START:120,'
-                                    'START:122,START:124,START:126,START:128,START:140,START:144',
-                                    '--bss', '0x0800', '--peek', 'E0-EC'],
+                                    '--con', 'START:50,START:100,START:105,START:110,START:115,'
+                                    'START:120,START:122,START:124,START:126,START:128,START:140,'
+                                    'START:144',
+                                    '--bss', '0x0800', '--peek', '40-EC'],
                                [handed(25, 25.5),
                                 ('ev', 100, 115, 0xD200, 121, 'min', 3),    # tests 2, 3, 4
                                 ('ev', 115, 120, 0xD200, 121, 'min', 1),    # test 5
@@ -1115,25 +1150,140 @@ CHECKS = {
                                 ('ev', 144, 152, 0xD01A, 0x34, 'min', 1),
                                 beeps(144, 152, {981: 6}), writes(145, 152, 1000),
                                 ('out', 'BADMASK[1..9] $00 $80 $80 $80 $80 $80 $00 $00 $00', 152),
-                                suitebss(152, {'TEST': 8, 'NOCLK': 1})])
+                                suitebss(152, {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2})])
        for t, m in (('', []), ('-xl', XL3))},
     # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
     # the dead test calls ANTIC bad (stage A's R_ROMBAD bit 1: on the XL/XE
     # its screen isn't caught whole by a look), a key at 25 s goes on, and
     # the suite has its picture (VCOUNT under 10 and up to 100: DISPOK), but
-    # vsync's 124 never comes. Its RAM test and test 1 pass as on a good
-    # machine (TEST 1 PASS by 86.9 s on the 400/800, 94.4 s on the XL/XE,
-    # measured on v0.16); START at 98 s, the menu; START at 103 s, test 2
-    # (highlighted after test 1), which fails at its first frame: its
-    # result line says so (P12). v0.16 sat in the menu's vsync from 96 s
+    # vsync's 124 never comes. Its RAM test passes as on a good machine
+    # (TEST 1 PASS by 86.9 s on the 400/800, 94.4 s on the XL/XE, measured
+    # on v0.16, the summary going on by itself); since FX5 (D3 Task 10)
+    # its chip probes find ANTIC bad again (VCOUNT's top 110, not 130), so
+    # the summary says RAM PASSED  ANTIC BAD, a fault, and START at 50 s
+    # goes on from it; test 1 passes; START at 98 s, the menu; START at
+    # 103 s, test 2 (highlighted after test 1), which fails at its first
+    # frame: its result line says so (P12). v0.16 sat in the menu's vsync from 96 s
     # on: the menu stayed, START at 103 s did nothing. On the XL/XE too
     **{f'vc-top110{t}': ('diag-cart-8mbit.car',
                          m + ['--vcounttop', '110', '--kb', '3F:25:0.2',
-                              '--con', 'START:98,START:103'],
-                         [rombad(1, 30), handed(25, 25.5),
+                              '--con', 'START:50,START:98,START:103'],
+                         [rombad(1, 30), handed(25, 25.5), (50, 'RAM PASSED  ANTIC BAD'),
                           (60, found), (98, 'TEST 1 PASS'), (98, 103, '#menu#'),
                           (103, 108, 'TEST 2 fail, NO FRAME CLOCK')])
        for t, m, found in (('', [], FOUND48), ('-xl', XL3, 'FOUND: XL/XE  RAM 64K'))},
+
+    # the cartridge's suite runs the dead test's quick chip probes again
+    # (D3's FX5; Mike's fault run: the suite said ALL PASSED after the dead
+    # test had called a chip bad; his A 4: a key still goes on past a chip
+    # fault, so the suite finds the chip again by its own probes, never by
+    # a remembered flag). chipchk (src/common/chipchk.asm, bank 0) runs
+    # after the RAM test's last bank: with a part bad the summary's line is
+    # RAM PASSED  <part> BAD, never ALL PASSED; the border red (C_RED $34,
+    # report's); the doom, then the part's code as the dead test plays it,
+    # at the ROM test's tones: ANTIC and GTIA 7 long (AUDF1 96), POKEY 6,
+    # the PIA 4, then one short (47) and the closer (144); never the
+    # charge (its first note, AUDF1 81). The code counted by voice 1's
+    # notes (notecount(): AUDC1's on-writes, ruling R54), or with POKEY out
+    # by the speaker's beeps (981 Hz: the doom's three, the code's, its
+    # short and the closer, 11 for POKEY's). T, the summary's time, just
+    # before its red (measured): a key or START at 20 s, the hand-over then,
+    # 35.20-35.27 s on the 400/800 and 39.91-39.96 s on the XL/XE; the
+    # PIA's cases with no key (P4: with the PIA bad nothing goes on at a
+    # press, FX2), the pass's own hand-over at 17.45 s and 18.20 s, so the
+    # fault from 20 s or 30 s: 32.68 s and 38.14 s, and 33.45 s on the XL/XE
+    # with A1 at 1 from 30 s (underos's PORTB switch then reaches PBCTL:
+    # no RAM found under the OS, bank 4 NOT FOUND, so 4.7 s sooner). The
+    # code in T to T + 12 s is the first round's (the second round's longs
+    # come 12.8 s after T at the soonest: the PIA's 4 on the 400/800).
+    # A1 (the PIA's RS0) letting go at 30 s is the fault core's menu codes
+    # 22 and 23, Mike's "two faults went undetected" (REPORT.md:90-101);
+    # with it at 0 piachk's reads first (P13) find port A and port B where
+    # PACTL and PBCTL should be and write nothing, so on the XL/XE port B,
+    # its MMU, stays as it was: the machine line still XL/XE and test 1
+    # still passes (ho-pia-a1-30-xl: the summary goes on by itself after
+    # three rounds of the code, test 1 passes by 125 s). (Not checked: when
+    # the summary comes on a 16K 400/800, maybe before 30 s.) RED on
+    # 546d886's build: ALL PASSED at T and the charge, in every case. The
+    # XL/XE's twins too
+    **{f'ho-{c}{t}': ('diag-cart-8mbit.car', m + a,
+                      [(70, '!ALL PASSED'), (70, f'RAM PASSED  {part} BAD'),
+                       ('ev', at, 70, 0xD01A, 0x34, 'min', 1),
+                       ('ev', at, 70, 0xD200, 81, 'max', 0),
+                       beeps(at, at + 12, {981: n + 5}) if spk else notecount(at, at + 12, 96, n)]
+                      + ([(140, 'FOUND: XL/XE  RAM 64K'), (140, 'TEST 1 PASS')]
+                         if c == 'pia-a1-30' and t else []))
+       for c, a, part, n, spk, a800, axl in (
+           ('gtiadead', ['--gtiadead', '--kb', '3F:20:0.2'], 'GTIA', 7, False, 35.1, 39.8),
+           ('vctop128', ['--vcounttop', '128', '--kb', '3F:20:0.2'], 'ANTIC', 7, False, 35.1, 39.8),
+           ('pokeydead', ['--pokeydead', '--kb', '3F:20:0.2'], 'POKEY', 6, False, 35.1, 39.8),
+           ('nopokey', ['--nopokey', '--con', 'START:20'], 'POKEY', 6, True, 35.1, 39.8),
+           ('t4dead', ['--pokeyt4dead', '--con', 'START:20'], 'POKEY', 6, False, 35.1, 39.8),
+           ('pia-a1-30', ['--piaa1', '0', '--piaaat', '30'], 'PIA', 4, False, 32.6, 38.0),
+           ('pia-a1h-30', ['--piaa1', '1', '--piaaat', '30'], 'PIA', 4, False, 32.6, 33.3))
+       for t, m, at in (('', [], a800), ('-xl', XL3, axl))},
+    # A0 (the PIA's RS1) at 1 from 20 s, after the pass's own hand-over: the
+    # XL/XE as the MiSTer's settings had it, and its 400/800 twin (the name
+    # is the plan's: the XL/XE's check first, P4)
+    **{f'ho-{c}': ('diag-cart-8mbit.car', m + ['--piaa0', '1', '--piaaat', '20'],
+                   [(70, '!ALL PASSED'), (70, 'RAM PASSED  PIA BAD'),
+                    ('ev', at, 70, 0xD01A, 0x34, 'min', 1), ('ev', at, 70, 0xD200, 81, 'max', 0),
+                    notecount(at, at + 12, 96, 4)])
+       for c, m, at in (('xl-piaa0h', XL3, 38.0), ('piaa0h-800', [], 32.6))},
+    # ... and on to the final result (ruling R55: the suite's own result
+    # holds the chip, CHIPBAD, BADMASK's entry 0, the RAM test's own, and
+    # the final reads it): GTIA dead, a key at 20 s, the summary's fault
+    # (T 35.2 s, 39.9 s), START at 38 s / 43 s goes on to test 1, which
+    # passes with its own pass tune (the charge, AUDF1 81, at 59.31 s /
+    # 65.11 s: test 1 passed); START at 62 s / 68 s, the menu; 8 at 65 s /
+    # 71 s, the results and the final code: the results page's line 0
+    # names the part (0 RAM, BANKS      GTIA BAD), and the final is a
+    # fault (red at 65.22 s / 71.22 s, the doom 1.0 s on), never the
+    # charge; at the end CHIPBAD is GTIA's bit and TEST 8 (the final's).
+    # Measured on both machines. (546d886: ALL PASSED and the charge at
+    # the summary; the final not every test ran, yellow and the chirp:
+    # never red, line 0 PASS)
+    **{f'ho-gtiadead-final{t}': ('diag-cart-8mbit.car',
+                                 m + ['--gtiadead', '--kb', f'3F:20:0.2,35:{k8}:0.2',
+                                      '--con', f'START:{s1},START:{s2}',
+                                      '--bss', '0x0800', '--peek', '40-EC'],
+                                 [handed(20, 20.5), (s1, 'RAM PASSED  GTIA BAD'),
+                                  ('ev', at, t1p - 1, 0xD200, 81, 'max', 0),
+                                  (s2, 'TEST 1 PASS'), ('ev', t1p - 1, s2, 0xD200, 81, 'min', 1),
+                                  (k8, k8 + 5, '0 RAM, BANKS      GTIA BAD'),
+                                  ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1),
+                                  ('ev', k8, k8 + 7, 0xD200, 121, 'min', 1),
+                                  ('ev', k8, k8 + 7, 0xD200, 81, 'max', 0),
+                                  suitebss(k8 + 7, {'CHIPBAD': 4, 'TEST': 8})])
+       for t, m, at, s1, t1p, s2, k8 in (('', [], 35.1, 38, 59.3, 62, 65),
+                                         ('-xl', XL3, 39.8, 43, 65.1, 68, 71))},
+    # no fault: the pass hands over by itself, the chips answer, and the
+    # summary says ALL PASSED with the charge (at 32.68 s, 38.14 s; 546d886's
+    # 0.15 s sooner, with no probes), as before FX5. The charge looked for
+    # from 20 s, after the hand-over (the suite's start-up chirp's AUDF1
+    # runs 80 down to 21: never 81). Covers
+    **{f'ho-none{t}': ('diag-cart-8mbit.car', m,
+                       [(70, 'ALL PASSED'), (70, '!RAM PASSED  '),
+                        ('ev', 20, 70, 0xD200, 81, 'min', 1)])
+       for t, m in (('', []), ('-xl', XL3))},
+    # a random bus never passes a suite probe (Review Focus 1): POKEY out
+    # on the 400/800's random bus (BUS800) and on the 130XE setting's (XE3,
+    # P15), six seeds each. Out from just before chipchk (sim.py's
+    # --nopokeyat; ruling R53): from power-on a random SKSTAT and KBCODE
+    # read as S within a second of the suite's RAM test, which then skips
+    # it and its summary (that flow is the roadmap's gap row, D4 with fs
+    # 6g). The pass hands over by itself (17.45 s, 18.20 s); chipchk at
+    # 32.63 s on the 400/800 (48K) and 63.28 s on the 130XE (128K): POKEY
+    # out at 32.5 s and 63.1 s, after the RAM test's last look for S (stage
+    # 1's march: on the 130XE stage 2's skip2 before xebanks), and its
+    # result read from the suite's BSS (CHIPBAD: POKEY's bit, 8, alone),
+    # not the screen, and the border red. (546d886: no CHIPBAD, and green)
+    **{f'ho-nopokey-{b}-s{n}': ('diag-cart-8mbit.car',
+                                m + ['--nopokeyat', str(at), '--seed', str(n),
+                                     '--bss', '0x0800', '--peek', '40-40'],
+                                [('ev', at, at + 3, 0xD01A, 0x34, 'min', 1),
+                                 suitebss(at + 3, {'CHIPBAD': 8})])
+       for b, m, at in (('noise', BUS800, 32.5), ('xe', XE3, 63.1)) for n in range(1, 7)},
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
@@ -2922,7 +3072,10 @@ def static_pokey():
     --seed and others for another; on an XL/XE $FF (its pull-ups). And
     nothing written there is kept: SKCTL 0 then a timer set going (IRQEN
     bit 2, STIMER) leaves RANDOM and IRQST reading as before, a frame on,
-    and nothing logged. Timer 4 on a 1-tick period (power-on: AUDF 0) with
+    and nothing logged. --nopokeyat (D3's FX5): POKEY answers until its
+    line (RANDOM varies with SKCTL 3, a write to AUDF1 kept and logged),
+    and from it on reads $D2 and keeps and logs nothing, as --nopokey.
+    Timer 4 on a 1-tick period (power-on: AUDF 0) with
     P_TIMER's count written: IRQEN bit 2 set before STIMER latches IRQST
     bit 2 at once (the worst case of a race on the chip: AHRM p 109, 123),
     set after it doesn't, and the count runs out on time; clearing IRQEN
@@ -2982,6 +3135,16 @@ def static_pokey():
                        f'{" ".join(f"${v:02X}" for v in sorted(got))}, not ${want:02X}')
         if hw.events or any(0xD200 <= r < 0xD300 for r in hw.regs) or hw.stimer is not None:
             bad.append(f'--nopokey{" --xl" if xl else ""}: a write to POKEY kept or logged')
+    hw = atari(nopokey=True)                         # --nopokeyat: out from line 100
+    hw.nopokeyline = 100
+    hw[0xD200] = 0x11
+    early = (len({hw[RANDOM] for _ in range(16)}) > 1, hw.regs.get(0xD200), len(hw.events))
+    hw.mpu.processorCycles = 100 * 114
+    hw[0xD200] = 0x22
+    late = ({hw[a] for a in range(0xD200, 0xD300)}, hw.regs.get(0xD200), len(hw.events))
+    if early != (True, 0x11, 1) or late != ({0xD2}, 0x11, 1):
+        bad.append(f'--nopokeyat (line 100): before it RANDOM varies, AUDF1 kept, a write '
+                   f'logged {early}; from it $D2, nothing kept or logged {late}')
     seq = {}
     for seed in (9, 9, 1):
         hw = atari(nopokey=True, noise=True, seed=seed)
@@ -3032,7 +3195,7 @@ def static_pokey():
         bad.append(f'--turbo 4: RANDOM ${r6:02X} 27 CPU cycles after SKCTL 0, ${r9:02X} after '
                    f'36, line {hw.line} at 3 x 456: not $FC, $FF, 3')
     print(f'sim.py POKEY: RANDOM $FF with SKCTL 0; --nopokey reads the empty bus and keeps '
-          f'nothing; --seed; timer 4 latched by IRQEN before STIMER; --pokeyt4dead; --turbo: '
+          f'nothing, --nopokeyat from its time; --seed; timer 4 latched by IRQEN before STIMER; --pokeyt4dead; --turbo: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)

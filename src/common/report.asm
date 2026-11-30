@@ -134,6 +134,11 @@ tn_x	jmp (RET1)
 ;   for each bad bank (1-4 main, 5-8 130XE): A = bank number (long), then
 ;   for each bad bit,
 ;   B = bit number 1-8 (short), then the low end-of-list tone.
+;   CHIPCK (the cartridge's RAM program: its chip probes after the RAM
+;   test, chipchk.asm, in CHIPBAD): after the banks, the first bad part's
+;   code as the dead test plays it, at the ROM test's tones: A = 4 long
+;   for the PIA, 6 for POKEY, 7 for ANTIC or GTIA, then B = 1 short, then
+;   the end tone (played as a ninth bank: RBANK 9).
 ;   Between repeats the border holds steady red for 3 s.
 ; A bad image checksum reports as A = 1 then the end tone, with no B groups:
 ; the RAM the loader landed in is suspect but no bit is known.
@@ -239,7 +244,31 @@ rp_nobit inc RBIT
 rp_next	inc RBANK
 	lda RBANK
 	cmp #9			; banks 1-8
+	.ifdef CHIPCK
+	bcc rp_nb
+	bne rp_wait		; (10: past the chips)
+	lda CHIPBAD		; 9: the chips the RAM test's probes found bad
+	beq rp_wait		; (chipchk), the first in the tree's order:
+	ldx #7			; ANTIC, GTIA 7 long, POKEY 6, the PIA 4
+	lsr			; (bit 0: none)
+	lsr
+	bcs rp_cn
+	lsr
+	bcs rp_cn
+	ldx #6
+	lsr
+	bcs rp_cn
+	ldx #4
+rp_cn	stx RCNT
+	lda #T_RLONG
+	sta RTONE
+	lda #1			; then one short
+	sta RMASK
+	jmp rp_along
+rp_nb
+	.else
 	beq rp_wait
+	.endif
 	jmp rp_bank
 
 rp_wait	lda #30

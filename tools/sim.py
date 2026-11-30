@@ -107,6 +107,10 @@ The other chips' faults (the dead test's chip checks):
                            there); writes there are kept nowhere and logged
                            nowhere (no sound comes of them), and no timer
                            runs
+  --nopokeyat SECS         as --nopokey, from SECS seconds on (POKEY answers
+                           before): a chip that goes out late, after the
+                           suite's RAM test has read its keys (the
+                           cartridge's chip probes after it, FX5)
   --seed N                 the seed of the random empty bus's bits
                            (--emptyread noise, --fight flaky, a 130XE's chip
                            not there; 9 if not given); given, it reseeds
@@ -374,6 +378,7 @@ class Atari:
         self.t4latch = False     # IRQST bit 2 latched by IRQEN set while it was
         self.turbo = 1           # --turbo: CPU cycles to a POKEY/ANTIC cycle
         self.nopokey = False     # --nopokey: no POKEY, $D200-$D2FF the empty bus
+        self.nopokeyline = 0     # --nopokeyat: from this line on (0: power-on)
         self.piadead = False
         self.nopia = False       # --nopia, --nogtia: the chip not there (iobus())
         self.nogtia = False
@@ -711,7 +716,7 @@ class Atari:
         if isinstance(a, slice):
             return [self[i] for i in range(*a.indices(0x10000))]
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
-                or self.nogtia and 0xD000 <= a < 0xD100):
+                and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100):
             return self.iobus(a)     # the chip not there: the machine's empty bus
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
@@ -867,7 +872,7 @@ class Atari:
 
     def __setitem__(self, a, v):
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
-                or self.nogtia and 0xD000 <= a < 0xD100):
+                and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100):
             return               # the chip not there: nothing keeps it (nor logs it, nor a sound)
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
@@ -1621,6 +1626,8 @@ def main():
     ap.add_argument('--nopokey', action='store_true',
                     help="no POKEY: $D200-$D2FF read the machine's empty bus (400/800: "
                     '--emptyread, $D2 by default; XL/XE: $FF; 130XE: anything) and keep nothing')
+    ap.add_argument('--nopokeyat', type=float, default=None, metavar='SECS',
+                    help='as --nopokey from SECS seconds on (POKEY answers before)')
     ap.add_argument('--pokeyt4dead', action='store_true',
                     help='timer 4 never runs out (RANDOM and timer 1 alive)')
     ap.add_argument('--pokeyt4until', type=float, default=None, metavar='SECS',
@@ -1763,7 +1770,11 @@ def main():
     hw.vtop = a.vcounttop
     hw.vstuck = a.vcountstuck
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
-    hw.nopokey = a.nopokey
+    hw.nopokey = a.nopokey or a.nopokeyat is not None
+    if a.nopokeyat is not None:
+        if a.nopokey:
+            ap.error('--nopokeyat: POKEY out from SECS on; --nopokey is from power-on')
+        hw.nopokeyline = to_line(a.nopokeyat)
     hw.pokeyt4dead = a.pokeyt4dead
     if a.pokeyt4until is not None:
         if not a.pokeyt4dead:

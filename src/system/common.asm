@@ -577,7 +577,9 @@ redraw	= tshow			; scrtoggle's text screen
 ; ---------------------------------------------------------------------------
 	.ifndef XFINAL
 ; final: past the last test: the results. A failed test: the doom, and a
-; ROM or RAM fault's code; all passed: the charge, twice, and green; none
+; ROM or RAM fault's code (on the cartridge, a chip its RAM test's probes
+; found bad, CHIPBAD, is a fault too: the doom); all passed: the charge,
+; twice, and green; none
 ; failed but not all ran (left with X or S, or not run from the menu):
 ; partial, yellow and one chirp (so too, on the cartridge, after test 1's
 ; count of its banks was skipped). With a menu: the results page, a press
@@ -614,6 +616,10 @@ fi_lp	lda BADMASK,x		; ROMs and the RAM (report.asm)
 	bne fi_bad
 	dex
 	bne fi_lp
+	.ifdef ROM		; a chip the RAM test's own probes found bad (bank
+	lda CHIPBAD		; 0's chipchk: D3's FX5): a fault, never the charge
+	bne fi_bad
+	.endif
 	ldx #0			; none failed: did every one run?
 fi_rn	ldy ttests,x
 	beq fi_all
@@ -1027,7 +1033,8 @@ s_toggle3 dta d'T=TONES  ANY OTHER KEY=MENU',$FF
 
 	.ifdef RESPAGE
 ; results: every test on the tape, PASS or FAIL and its items, then the ROM
-; names if test 1 ran.
+; names if test 1 ran. (The cartridge: line 0 names the chips CHIPBAD holds,
+; when the RAM passed.)
 	.ifdef RAM8		; the first test's row: under the RAM line (0)
 RZROW0	= 5
 	.else
@@ -1121,6 +1128,17 @@ rz_rr
 	jsr puts
 	jmp rz_rd
 rz_ps
+	.endif
+	.ifdef ROM		; the RAM passed, a chip didn't (the RAM test's
+	lda CHIPBAD		; probes, bank 0's chipchk): the parts named
+	beq rz_cp		; (from column 17: putparts puts a blank first)
+	lda #4
+	ldx #17
+	jsr at
+	lda CHIPBAD
+	jsr putparts
+	jmp rz_rd
+rz_cp
 	.endif
 	lda #<s_pass
 	ldy #>s_pass

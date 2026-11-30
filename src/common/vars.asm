@@ -106,7 +106,8 @@ NOCLK	= BSS+$EC	; 1: the frame clock is missing (the suite's vsync gave up
 ;   5-8  130XE extended banks 0-3 (reported as 5-8, as the brief has it)
 ;   9    the loader area (stage 2's relocate test); it is in bank 1, so
 ;        it is folded into bank 1 for the beep code
-; Entry 0 is unused.
+; Entry 0: no bank's (the cartridge keeps its chip probes' result there:
+; CHIPBAD, below).
 LDRIDX	= 9
 BADMASK	= BSS+$40	; OR of every (wrote XOR read)
 ECNTLO	= BSS+$50	; error count, saturates at $FFFF
@@ -117,6 +118,14 @@ EWROTE	= BSS+$90
 EREAD	= BSS+$A0
 MBAD	= BSS+$B0	; bad bits seen by the march tests
 AIABAD	= BSS+$C0	; bad bits seen by the address test
+CHIPBAD	= BADMASK+0	; the cartridge: the chips its RAM test's probes found bad
+			; after its last bank (chipchk.asm; D3's FX5), R_ROMBAD's
+			; bits (2 ANTIC, 4 GTIA, 8 POKEY, 16 PIA). BADMASK's entry
+			; 0, the RAM test's own (test 0's: entry 8 holds its
+			; banks' items, a bit each, all eight a 130XE's, and any
+			; of them is a RAM fault to test 1's rule): the summary,
+			; its code, the results page's line 0 and the final read
+			; it. Cleared with BSS (the boot, again), kept by tomenu
 CARTIN	= BADMASK+$0F	; nonzero: a cartridge sits over RAM, the 8K under it
 			; untested (tape1's cartchk; BADMASK's entry 15, which
 			; nothing else uses or clears)

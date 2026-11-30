@@ -53,6 +53,34 @@ ci_s	lda #<s_scr
 	jmp puthex
 	.endif
 
+	.ifdef ROM
+; putparts: the cartridge's chip probes after its RAM test (chipchk.asm,
+; CHIPBAD): the parts in A (R_ROMBAD's bits: 2 ANTIC, 4 GTIA, 8 POKEY, 16
+; the PIA), each named with a blank before it in the tree's order, then
+; " BAD": the RAM summary's RAM PASSED  POKEY PIA BAD, the results page's
+; line 0. Uses A, X and Y.
+putparts lsr			; (bit 0: none)
+	sta MTMP
+	ldx #0
+pz_lp	lsr MTMP
+	bcc pz_nx
+	lda pz_lo,x
+	ldy pz_hi,x
+	jsr puts		; (keeps X)
+pz_nx	inx
+	cpx #4
+	bne pz_lp
+	lda #<s_bad
+	ldy #>s_bad
+	jmp puts
+pz_lo	.byte <s_antic, <s_gtia, <s_pokey, <s_pia
+pz_hi	.byte >s_antic, >s_gtia, >s_pokey, >s_pia
+s_antic	dta d' ANTIC',$FF
+s_gtia	dta d' GTIA',$FF
+s_pokey	dta d' POKEY',$FF
+s_pia	dta d' PIA',$FF
+s_bad	dta d' BAD',$FF
+	.endif
 
 s_800	dta d'FOUND: 400/800',$FF	; what the tape detected
 s_xl	dta d'FOUND: XL/XE',$FF

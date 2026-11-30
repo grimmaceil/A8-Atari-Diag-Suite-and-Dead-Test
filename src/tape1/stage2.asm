@@ -7,6 +7,8 @@
 ;   under the OS    XL/XE: the RAM behind the OS ROM ($C000-$CFFF and
 ;                   $D800-$FFFF; $D000-$D7FF is always I/O), as bank 4
 ;   130XE banks     the four extended 16K banks, as banks 5-8
+;   the chips       the cartridge (ROM): the dead test's quick probes again
+;                   (common/chipchk.asm: D3's FX5), into CHIPBAD
 ;   summary         every test on the tape, with the first failure's detail
 ;
 ; Then the final code: the loader area counts as bank 1 for the beeps.
@@ -50,6 +52,9 @@ RESTART	= 1			; report.asm: the end waits for START: again
 SHLIB	= 1			; one-load image: stage 1's library (lib.asm)
 	.endif
 SROW	= BSS+$DB		; summary: row of the item being printed
+	.ifdef ROM		; the cartridge: the dead test's quick chip probes
+CHIPCK	= 1			; again after the RAM test (chipchk.asm: D3's FX5),
+	.endif			; their result in CHIPBAD
 	.ifdef ONE32		; START at the summary goes to the menu
 GOMENU	= 1
 	.elseif .def ROM	; (the cartridge: in another bank, cart/romsum.asm)
@@ -234,6 +239,10 @@ rl_go	lda #LDRIDX
 	.endif
 	jsr xebanks
 no_os
+	.ifdef CHIPCK		; the chips again, as the dead test probes them
+	jsr chipchk		; (Mike's A 4: a key still goes on past a chip
+	sta CHIPBAD		; it called bad), with or without a picture
+	.endif
 	.ifdef GOMENU		; the ROM test (or the menu) follows: the code
 	lda #3			; three times, then on by itself, for someone
 	sta AUTON		; who walked away (a press stops the count)
@@ -285,6 +294,10 @@ fin_lp	lda BADMASK,x
 	bne fin_bad
 	dex
 	bne fin_lp
+	.ifdef CHIPCK		; the RAM passed, a chip didn't: a fault, its
+	lda CHIPBAD		; code (report.asm), never the charge
+	bne fin_bad
+	.endif
 	.ifdef CARTRAM
 	lda CARTIN		; no fault, but 8K untested: not a pass
 	beq fin_ps
@@ -548,6 +561,16 @@ su_cl	lda BADMASK,x
 	stx CNT
 su_cn	dex
 	bne su_cl
+	.ifdef CHIPCK
+	lda CHIPBAD		; each bad part counts too
+su_pc	tax
+	beq su_pd
+	lsr
+	bcc su_pc
+	inc DVAL		; (C kept)
+	bcs su_pc
+su_pd
+	.endif
 	jsr putdec
 	lda CNT
 	bne su_det
@@ -565,6 +588,15 @@ su_cn	dex
 	.endif
 	jmp su_end
 su_ok
+	.endif
+	.ifdef CHIPCK
+	lda CHIPBAD		; the RAM passed, a chip didn't: never ALL
+	beq su_ap		; PASSED: RAM PASSED and the parts, BAD
+	PRINT 16, 0, s_rampas
+	lda CHIPBAD
+	jsr putparts
+	jmp su_end
+su_ap
 	.endif
 	PRINT 16, 0, s_nextok
 	jmp su_end
@@ -677,6 +709,9 @@ DLFETCH	= 1			; (the RAM pieces: the whole loader)
 	icl '../common/pagetest.asm'
 	.endif
 	.endif
+	.ifdef CHIPCK
+	icl '../common/chipchk.asm'
+	.endif
 
 	.ifdef ROM
 s_hrel	dta d'RAM TEST',$FF
@@ -703,6 +738,9 @@ s_tos	dta d'TESTING RAM UNDER THE OS ROM',$FF
 s_txe	dta d'TESTING 130XE BANKS',$FF
 s_nfail	dta d'FAILURES: ',$FF
 s_detail dta d'DETAIL:',$FF
+	.ifdef CHIPCK
+s_rampas dta d'RAM PASSED ',$FF	; (then putparts: ' POKEY PIA BAD')
+	.endif
 	.ifdef GOMENU
 s_nextok dta d'ALL PASSED',$FF
 s_nextbad dta d'FIX THIS FIRST',$FF

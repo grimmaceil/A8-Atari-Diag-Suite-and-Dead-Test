@@ -173,7 +173,10 @@ Switch on with it in:
    from power-on); on a fault it stays and says what is wrong.
 2. The RAM test starts (green border and a chirp, then yellow while it
    tests) and ends on the RAM summary, which plays its code three times
-   and then goes on by itself, as on the boot disk.
+   and then goes on by itself, as on the boot disk. Just before the
+   summary it checks ANTIC, GTIA, POKEY and the PIA again, as the dead
+   test does: a chip that fails is a fault here too (see [RAM test (line
+   0)](#ram-test-line-0)).
 3. The ROM test runs next and waits on its result. A key goes to the menu.
 
 The menu is the boot disk's, with `DIAG-CART` in the title bar (the lines
@@ -375,7 +378,11 @@ the first one, and before "ROM not there"), "antic bad", "G T I A bad",
   or a chip): the tests can still run, so **any key** goes on to the RAM
   test: a keyboard key, START or fire. The keys row says `ANY KEY=GO ON`.
   A key that was already down when the fault came up counts only once it
-  has been let go, so a stuck key can't skip a result.
+  has been let go, so a stuck key can't skip a result. After a chip's
+  fault the suite finds the chip again by itself: after its RAM test it
+  checks the chips once more, and its summary says `RAM PASSED  GTIA BAD`
+  (the chip's name), never `ALL PASSED` (see [RAM test (line
+  0)](#ram-test-line-0)).
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
   can't run without them. The keys row says `NO RAM`.
 - **The PIA bad** (the chips' row says `PIA BAD`): for now nothing goes
@@ -870,9 +877,18 @@ no picture can still tell you about.
   So is the cartridge's with its count skipped (`TEST 1 SKIPPED`).
 - **Every other test** only shows its result: a pass plays the charge, a
   fail the doom. Both wait for a key (green or red border).
+- **The cartridge's RAM summary** also plays a chip's code when its
+  check of the chips, after the RAM test, finds one bad: the doom, then
+  the chip's code as the dead test plays it, at the ROM test's pitches
+  (seven long beeps for ANTIC or GTIA, six for POKEY, four for the PIA,
+  then one short), then the low beep. Only the first bad chip's, in the
+  order ANTIC, GTIA, POKEY, the PIA; after a RAM fault's code when the
+  RAM failed too.
 - **The final result** plays a code only for ROM and RAM faults: for the
   RAM one long beep at the RAM's pitch (440 Hz), then one short beep per
-  bad bank number.
+  bad bank number. On the cartridge a chip that its RAM test's check
+  found bad makes the final result a fault too (red, the doom), and the
+  results page's line 0 names it.
 - From the ROM test on the border stays steady and nothing repeats, until
   **OPTION** switches to full-screen flashes: the flashing and repeating
   come back while the text is off.
@@ -973,6 +989,23 @@ everything. The 8k tape's second part:
    RAM under the OS, and on a 130XE the extra banks.
 3. The number of failures and the next tape. R runs the RAM test again;
    any other key plays the tones again.
+
+**The chips again, on the cartridge.** After the last bank and before
+the summary, the cartridge's suite checks the chips again as
+the dead test does, so a chip the dead test called bad is found again even
+when a key went on past it: ANTIC (VCOUNT counts to the frame's end),
+GTIA (a player over the text collides with it; not checked with no
+picture or with ANTIC bad), POKEY (its random number and its timers) and
+the PIA (its registers answer as a PIA's; it reads them before it writes
+any, so a PIA that has lost a select line can't switch an XL/XE's memory
+around). With one bad, the summary's last line reads
+`RAM PASSED  POKEY BAD`, with every bad chip named in that order
+(`RAM PASSED  POKEY PIA BAD`), never `ALL PASSED`; `FAILURES` counts each
+bad chip; the border is red and the code is the chip's (see [The beep
+code](#the-beep-code)); never the charge. It goes on as a fault's summary does (a key, or by
+itself after three codes); test 1 still passes on its own, and the final
+result is a fault, with the chip on the results page's line 0. The tapes
+and the disks keep what they had: no chip check after their RAM test.
 
 `diag-16k-01-ram` does it all in one load: it tests its own RAM page by
 page, moving each page into the screen (the top rows show a jumble for a
