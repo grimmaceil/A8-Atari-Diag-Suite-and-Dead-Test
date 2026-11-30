@@ -496,9 +496,9 @@ the lines. A line takes about 5.5 to 6.5 s in all, a round about 46 s
 
 | An OS line | Means |
 |---|---|
-| `REV B NTSC      PASS` | a genuine Atari chip of that revision, and the rest agrees: on an XL/XE every part of the chip; on a 400/800 the $E000 and $F000 chips are from the same set. The only pass |
+| `REV B NTSC      PASS` | a genuine Atari chip of that revision, and the rest agrees: on an XL/XE every part of the chip; on a 400/800 the other chip ($E000 or $F000) isn't known to be from another Atari set (if the other chip is missing, bad or not Atari's, its own line says so). The only pass |
 | `OMNIMON XL      NOT ATARI` | a well-known replacement OS (16 for the XL/XE, 3 for the 400/800), named. It may work well, but it isn't Atari's: never a pass |
-| `REV A NTSC      WRONG SET` | (400/800, $E000 or $F000) an Atari chip, but the other one is from another set: a mixed board |
+| `REV A NTSC      WRONG SET` | (400/800, $E000 or $F000) an Atari chip, but the other one is known to be from another Atari set: a mixed board. A missing or failing other chip, a replacement or an unlisted one doesn't cause this: this chip almost always still says `PASS`, and the other chip's own line names its fault (about 1 time in 85 a failing chip's reading looks like another set's for one round) |
 | `SWAP: $F000 CHIP REV B NTSC` | (400/800) this chip belongs in the other socket: $E000 and $F000 swapped. That is for copies on EPROMs: Atari's own chips answer only at their own address, so swapped they read `UNKNOWN` or `NOT THERE` |
 | `UNKNOWN` | reads the same every time, but matches nothing in the list: another OS, a damaged chip, or (XL/XE) another part of the chip that doesn't agree |
 | `NOT THERE` | nothing answers: an empty socket, or a chip not making contact. A chip with code in it is never taken for one |

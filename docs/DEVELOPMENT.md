@@ -963,7 +963,16 @@ simulator (24.7 and 27.9 s before the hold).
     names candidate k of the socket's list, or (OE0/OF0) of the other
     socket's (`SWAP`), else `UNKNOWN`; an Atari set k goes on to p1 of the
     other socket (Y = k), `R8WSET`: set k's chip there, `PASS`; else
-    `WRONG SET`. The FP chip ($D800) is judged on its own.
+    that p1 is looked up in the Atari sets' p1s (the socket's list's
+    first entries, 4 today: `RT_<T>_SWAP0-RT_<T>_WSET0`, the count
+    `R8KEY2` uses; X counts down, Y stays k): another set's, `WRONG SET`
+    (a mixed board: `rid8-wset`); no set's (the socket empty, its chip
+    bad, a replacement or unlisted), line k, `PASS`, and the other
+    socket's own turn names it (FX11: `rid8-nochip-f`, `-noise`,
+    `rid8-flaky-f`, `rid8-flaky-e`, `rid8-mix-repl`). The lookup is by p1 alone, one
+    CRC-8: a random p1 is another set's 3 times in 256, and then the
+    line still says `WRONG SET` for that round. The FP chip ($D800) is
+    judged on its own.
   - XL/XE: p1 and p2 of $C000, the key region (both CRCs of $C000 alone
     tell the 24 candidates apart: `mkromid.py --check`), the turn's own;
     `RXKEY`: they name candidate k, and Y = turn<<5 | k goes on to the

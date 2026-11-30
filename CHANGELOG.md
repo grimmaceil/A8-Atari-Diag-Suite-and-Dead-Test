@@ -194,6 +194,19 @@ name, and every screen shows it at the right of the title bar.
       "P I A bad"). Stage A's banks have 310 bytes free; a good machine
       hands over a frame sooner (17.44 s, 18.19 s on an XL/XE).
       `a-xl-pia-a0`, `-a0h`, `c-pia-a0`, `ho-pia-names` (now on A0 at 0).
+    - **`WRONG SET` only for a real mixed board** (FX11): with no RAM
+      on a 400/800, a good $F000 chip was called `REV B NTSC WRONG SET`
+      ("F wrong set") when the $E000 chip was out or failing, and a
+      good $E000 chip when $F000 was failing: anything in the other
+      socket but its own set's chip counted as another set. Now the
+      line says `WRONG SET` only when the other socket's reading is
+      another Atari set's chip; with the other chip missing, bad or
+      unlisted this chip says `PASS`, and the other chip's own line
+      names its fault. (The other chip is told by one CRC-8, so a
+      failing chip's reading passes for another set's 3 times in 256,
+      for that round.) Read banks 72 and 81 only.
+      `rid8-nochip-f`, `-noise`, `rid8-flaky-f`, `rid8-flaky-e`,
+      `rid8-mix-repl`; `rid8-wset` as before.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

@@ -1935,6 +1935,34 @@ CHECKS = {
                   [(10, 45, line('OS $E000', 'REV A NTSC', 'WRONG SET')),
                    (10, 45, line('OS $F000', 'REV B NTSC', 'WRONG SET')),
                    said(line('OS $F000', 'REV B NTSC', 'WRONG SET'), ['f', 'wrong_set'])]),
+    # FX11: WRONG SET only for a real mixed board (rid8-wset, above). With
+    # the other socket's chip out or flaky this chip is still its set's:
+    # PASS, and the other socket's own turn names the fault (rid8-nochip,
+    # rid8-flaky). R8WSET looks the other chip's p1 (a CRC-8) up in the
+    # four Atari sets': a flaky chip's or a random bus's p1 is another
+    # set's about 3 times in 256 a round, and then it still says WRONG SET
+    # (a seeded check that fails for that swaps its seed, and says so in
+    # the ledger). (No XL3 twin: an XL/XE has one chip, and no WRONG SET
+    # line.)
+    'rid8-nochip-f': ('diag-cart-8mbit.car', ['--ram', '0', '--nochip', 'E000'],
+                      [(10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                       never('WRONG SET', 60)]),
+    'rid8-nochip-f-noise': ('diag-cart-8mbit.car',
+                            ['--ram', '0', '--nochip', 'E000', *BUS800],
+                            [(10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                             never('WRONG SET', 60)]),
+    'rid8-flaky-f': ('diag-cart-8mbit.car', ['--ram', '0', '--romflaky', 'E000-F000:1'],
+                     [(10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                      never('WRONG SET', 60)]),
+    'rid8-flaky-e': ('diag-cart-8mbit.car', ['--ram', '0', '--romflaky', 'F000-10000:1'],
+                     [(10, 45, line('OS $E000', 'REV B NTSC', 'PASS')),
+                      never('WRONG SET', 60)]),
+    # and a replacement in the other socket is no Atari set's either: its
+    # own line says NOT ATARI, and the Atari chip is still its set's
+    'rid8-mix-repl': ('diag-cart-8mbit.car', ['--ram', '0', '--romchip', 'E000=@6B787243'],
+                      [(10, 45, line('OS $E000', 'NEWELL OSN 6.01', 'NOT ATARI')),
+                       (10, 45, line('OS $F000', 'REV B NTSC', 'PASS')),
+                       never('WRONG SET', 60)]),
 
     # the 400/800's ROM board (sim.py's --sockets, the service manual's Fig
     # 4-10, corrected by Mike's 800): every socket gets A11 on pin 18 and
@@ -3754,8 +3782,9 @@ def all_roms():
     that ROM, and a NOTE names it every run.
     A 10K file is a 400/800's three chips (no --xl), each its own: a socket
     holding a listed chip shows it (PASS or NOT ATARI; an Atari set whose
-    other socket holds another set's WRONG SET; the other socket's chip
-    SWAP), any other socket UNKNOWN. A region's own reads come first: the
+    other socket holds another set's WRONG SET, told as R8WSET tells it, by
+    the other socket's p1 alone (FX11); the other socket's chip SWAP), any
+    other socket UNKNOWN. A region's own reads come first: the
     bytes of a floating bus NOT THERE, a bit never 1 (else never 0) BAD BIT
     n. Every other line of the region's turn: never, 0-45 s.
     {name: check}, name all-<CRC32>; {name: the file's name}; and {name:
@@ -3822,8 +3851,10 @@ def all_roms():
                     want[t] = M.line(lab, o)
                 elif c and other and c.rom.kind == 'atari':     # an Atari set: the other socket's
                     k = socks[r].index(c)
-                    same = socks[other][k].data == part[other]
-                    want[t] = M.line(lab, c.rom.screen, 'PASS' if same else 'WRONG SET')
+                    sets = [M.crc8(x.data) for x in socks[other] if x.rom.kind == 'atari']
+                    p1 = M.crc8(part[other])
+                    mixed = p1 != sets[k] and p1 in sets
+                    want[t] = M.line(lab, c.rom.screen, 'WRONG SET' if mixed else 'PASS')
                 elif c:
                     want[t] = M.line(lab, c.rom.screen, 'PASS' if c.rom.kind == 'atari' else 'NOT ATARI')
                 elif swap:

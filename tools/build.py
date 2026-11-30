@@ -472,9 +472,9 @@ RIDREAD = {
     'XSH': xsh(),
     'OD8': [rgo('R8GO', 'OD8', 'D8'), reads(U2, 'D8'), End('R8KEY1 OD8,D8', 64)],   # (40)
     'OE0': [rgo('R8GO', 'OE0', 'E0'), reads(U2, 'E0'), End('R8KEY2 OE0,E0,F0', 128),  # (99)
-            reads(U1, 'F0'), End('R8WSET OE0,F0', 32)],                             # (21)
+            reads(U1, 'F0'), End('R8WSET OE0,F0', 48)],                             # (33)
     'OF0': [rgo('R8GO', 'OF0', 'F0'), reads(U2, 'F0'), End('R8KEY2 OF0,F0,E0', 128),
-            reads(U1, 'E0'), End('R8WSET OF0,E0', 32)],
+            reads(U1, 'E0'), End('R8WSET OF0,E0', 48)],
     # the machine test (no turn: RIDGO's way in, RIDFB_MCH): p1 and p2 of
     # $F000-$F7FF (mkromid.py's MACH), RMKEY (the $F000 chip), then RMC0 in
     # a bank of its own ($C000-$CFFF): the machine's first turn

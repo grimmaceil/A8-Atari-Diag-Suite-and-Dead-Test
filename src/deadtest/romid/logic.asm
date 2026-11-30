@@ -19,8 +19,10 @@
 ;              other socket's list is SWAP; anything else UNKNOWN. OE0/OF0
 ;              with k an Atari set: on with Y = k, A = 0 to
 ;   the p1 chain of the other socket, ending in
-;   R8WSET     the other socket holds set k's chip: PASS (line k); else
-;              WRONG SET (set k).
+;   R8WSET     the other socket holds set k's chip: PASS (line k); another
+;              Atari set's (its p1 is one of theirs): WRONG SET (set k), a
+;              mixed board; anything else (no chip, a bad or unlisted one):
+;              line k too, and the other socket's own turn names it.
 ;
 ; An XL/XE ROM turn T (XC0, XD8, XE0, XF0, turns 0-3; region R: C0, D8,
 ; E0, F0 of the one 16K chip), its banks:
@@ -208,13 +210,26 @@ rk_sh	ldx #RIDTB_:1
 .endm
 
 ; R8WSET T, O, next: the end of the p1 chain of turn T's other socket O (A
-; = its p1, Y = k, an Atari set): set k's chip there, line k (PASS); else
-; WRONG SET. (next: 0, the turn's last bank.)
+; = its p1, Y = k, an Atari set): set k's chip there, line k (PASS). Else A
+; is looked up in the Atari sets' p1s (r8_O_1's first entries, as many as
+; R8KEY2 counts: X from the last set down to 0, Y still k): another set's
+; chip there, a mixed board: WRONG SET (set k). No set's (the socket empty,
+; its chip bad, a replacement, unlisted): line k all the same: this chip is
+; its set's, and O's own turn names what is in O. (The lookup is by p1
+; alone, one CRC-8: a bad chip's or a random bus's p1 is another set's about
+; (sets - 1) times in 256, and then this still says WRONG SET.) (next: 0,
+; the turn's last bank.)
 .macro R8WSET
 	RIDNEED r8_:2_1
 	cmp r8_:2_1,y
-	beq rw_sh
-	tya
+	beq rw_sh		; set k's: PASS
+	ldx #RT_:1_SWAP0-RT_:1_WSET0-1	; (the Atari sets: R8KEY2's count)
+rw_k	cmp r8_:2_1,x
+	beq rw_w		; another set's
+	dex
+	bpl rw_k
+	bmi rw_sh		; (always) no set's: line k
+rw_w	tya			; WRONG SET (set k)
 	clc
 	adc #RT_:1_WSET0
 	tay
