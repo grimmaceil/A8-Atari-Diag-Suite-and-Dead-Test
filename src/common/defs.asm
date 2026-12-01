@@ -24,6 +24,14 @@ ret
 	NCALL RET2, delay
 .endm
 
+; WAITLN lines: busy-wait that many scan lines (a quiet the signals file
+; gives: build/signals.asm's SG_SU_* counts). Clobbers A/X/Y.
+.macro WAITLN
+	ldx #<[:1]
+	ldy #>[:1+255]
+	NCALL RET2, delay
+.endm
+
 ; BEEP n: one flash+beep from the tone table (T_* below), then 200 ms
 ; dark and silent.
 .macro BEEP
@@ -65,6 +73,9 @@ T_RLONG	= 11		; the ROM test's group A and B, lower than the RAM's,
 T_RSHORT = 12		; so the two can be told apart by ear
 T_N1	= 13		; the notice, "not complete": long, short, long at one
 T_N3	= 15		; pitch, level, yellow (report.asm's RPNOTE)
+T_MK1	= 16		; the marker, "a chip, not RAM": two blips, before a
+			; chip's or test 1's code (report.asm's RPMARK; after
+			; the notice's kinds: those that hold their colour)
 
 ; NOTICE: "not complete": no fault was found, but not every test ran or a
 ; part went unchecked (system/common.asm's partial, stage 2's notdone). The

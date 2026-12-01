@@ -72,6 +72,9 @@ pause      -     64     0     -        1.0     red         0      -       # the 
 g1      0.2     # inside a group of four (G6)
 g3      0.6     # between groups of four inside one number (G6): a shape's /4
 g7      1.4     # between where and what, before the closer (G6; doom's 1.4 s after it is its own)
+gs      1.4     # the suite's: between where and what, before the closer and after it (G6, G13):
+                # g7's, its own so grouping.v16 gives the suite back v0.16's 1 s (its 0.8 s wait
+                # after a note's 0.2), where the dead test's was 0.2
 gc      0.03    # between the charge's notes: they run on
 gd      0.1     # between doom's notes
 
@@ -110,15 +113,16 @@ text         $0C    #CBC3D0  12    # the text screens' letters (on black)
 #            inside plays once for each value of the parameters its own
 #            names use, in rising order, with those faults, and what is
 #            outside once (the suite's RAM report: doom, then each bad
-#            bank's long beeps, each of its bad bits' short beeps, its
-#            closer). A shape with none plays one fault a round (the dead
-#            test: the first).
+#            bit an item, its bank's long beeps, its short beeps, its
+#            closer: G13; report.asm plays four items a round at most).
+#            A shape with none plays one fault a round (the dead test:
+#            the first).
 #   status   the border's colour (its steady status)
 # id | meaning | shape | status | part | phrase | screen | serial | images
 1  | Alive: the program runs | (the chirp: a rising sweep, 395 Hz to 1.45 kHz, three ticks, 0.15 s) | green, then yellow | - | - | - | DEAD TEST Vx.xx (the dead test) | every suite image's start; the loaders
 2  | Testing | - | yellow | - | - | - | - | every suite image
 3  | A pass (twice for the final pass) | charge | green | - | dead test pass (the 8 Mbit dead test, once) | - | DEAD TEST -- PASS | all
-4  | That many passed, after the charge: one beep per bank or test | suite n=1..8: passbeep*n | green | - | - | - | - | every suite image
+4  | That many passed, after the charge: one beep per bank or test | suite n=1..8: passbeep*n/4 | green | - | - | - | - | every suite image (in fours; straight, v0.16's, where no room: diag-8k-02-rom, diag-8k-memtest, the boot disk's RAM8, ROM and RESULTS, build.py's V16CODES)
 5  | A fault: a code follows | doom | red | - | the fault's phrase after the code (the 8 Mbit dead test) | - | DEAD TEST -- FAULT | all
 6  | The end of a code | dead: closer15; suite: closer | red | - | - | - | - | all
 7  | Not complete: nothing failed, but not every test ran, or a count was skipped | suite: notice | yellow | - | - | - | - | every image with a "not complete" result but diag-8k-03-input (no room: the start-up chirp; build.py's NONOTE)
@@ -129,18 +133,18 @@ text         $0C    #CBC3D0  12    # the text screens' letters (on black)
 12 | A disk sector won't read | (220 Hz, steady, until a key: the disk loader) | red | - | - | - | - | the boot disk
 13 | The menu | - | black | - | - | - | - | the suite's menus
 14 | A memory-test pass finished | (the charge's first note) | green, yellow or red | RAM | - | - | - | the memory tests
-20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15 pause*3; suite n=1..8 d=0..7: doom {long*n +0.8 {short*d+1 +0.8} closer +0.8} | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths); every suite RAM test
+20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15 pause*3; suite n=1..8 d=0..7: doom {long*n/4 gs short*d+1/4 gs closer gs} | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths); every suite RAM test (diag-8k-memtest and the boot disk's RAM8: v0.16's, a bank's bits one item, counts straight, every item a round: no room, V16CODES)
 21 | Bank 1, no RAM | dead: doom long g7 closer15 pause*3 | red | RAM | bank one no RAM | BANK 1 ... NO RAM | NO RAM | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
 22 | Zero page bad | dead d=0..7: doom long g7 short*d+1/4 g7 closer15 pause*3 | red | RAM | zero page bad | ZERO PAGE  BAD | RAM: ZERO PAGE BAD | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
 23 | Stack page bad | dead d=0..7: doom long g7 short*d+1/4 g7 closer15 pause*3 | red | RAM | stack bad | STACK      BAD | RAM: STACK BAD | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
 24 | The loaded image failed its checksum | suite: doom long +0.8 closer | red | RAM | - | - | - | the tapes and disks
 25 | An OS chip, its part p: 1 $C000 (an XL/XE's one chip), 2 $D800, 3 $E000, 4 $F000 (the first bad one) | dead p=1..4: doom marker rlong g7 rshort*p/4 g7 closer15 pause*3 | red | OS | with RAM: ROM bad, ROM not there, E unstable; no RAM: the part's letter and its result | OS $E000   UNKNOWN, NOT THERE, UNSTABLE, ... | the row as shown | the 8 Mbit dead test
-26 | The PIA | dead: doom marker rlong*4/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*4 +0.8 rshort +0.8 closer +0.8 | red | PIA | P I A bad | PIA BAD (no RAM: PIA  BAD: REGISTER SELECT where it applies) | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
-27 | POKEY | dead: doom marker rlong*6/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*6 +0.8 rshort +0.8 closer +0.8 | red | POKEY | pokey bad | POKEY BAD; on the speaker's screen POKEY BAD: BEEPS ON THE SPEAKER | the row (none when POKEY can't send) | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
-28 | ANTIC | dead: doom marker rlong*7/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8 | red | ANTIC | antic bad | ANTIC BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
-29 | GTIA | dead: doom marker rlong*7/4 g7 rshort*2/4 g7 closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8 | red | GTIA | G T I A bad | GTIA BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
-30 | Test 1 (the suite's ROM test), item i | suite i=1..8: doom rlong +0.8 {rshort*i +0.8} closer +0.8 | red | ROM | - | TEST 1 FAIL, ITEMS ... | - | every image with test 1
-31 | The final result, RAM: bank n bad | suite n=1..8: doom long +0.8 {short*n +0.8} closer +0.8 | red | RAM | - | the results page | - | the system tests' final result
+26 | The PIA | dead: doom marker rlong*4/4 g7 rshort g7 closer15 pause*3; suite: doom marker rlong*4/4 gs rshort gs closer gs | red | PIA | P I A bad | PIA BAD (no RAM: PIA  BAD: REGISTER SELECT where it applies) | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+27 | POKEY | dead: doom marker rlong*6/4 g7 rshort g7 closer15 pause*3; suite: doom marker rlong*6/4 gs rshort gs closer gs | red | POKEY | pokey bad | POKEY BAD; on the speaker's screen POKEY BAD: BEEPS ON THE SPEAKER | the row (none when POKEY can't send) | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+28 | ANTIC | dead: doom marker rlong*7/4 g7 rshort g7 closer15 pause*3; suite: doom marker rlong*7/4 gs rshort gs closer gs | red | ANTIC | antic bad | ANTIC BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+29 | GTIA | dead: doom marker rlong*7/4 g7 rshort*2/4 g7 closer15 pause*3; suite: doom marker rlong*7/4 gs rshort*2/4 gs closer gs | red | GTIA | G T I A bad | GTIA BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
+30 | Test 1 (the suite's ROM test), item i (where two long: its items aren't the OS chip's parts, row 25's) | suite i=1..8: doom {marker rlong*2 gs rshort*i/4 gs closer gs} | red | ROM | - | TEST 1 FAIL, ITEMS ... | - | every image with test 1 (diag-8k-02-rom and the boot disk's ROM and RESULTS: v0.16's, one long, its items one item, no marker: no room, V16CODES)
+31 | The final result, RAM: bank n bad | suite n=1..8: doom {long*n/4 gs closer gs} | red | RAM | - | the results page | - | the system tests' final result (the boot disk's RESULTS: v0.16's, one long and each bank's number short: no room, V16CODES)
 32 | Tests 2-7 failed | suite: doom | red | - | - | the test's result | - | the system tests' final result
 
 [alternates]
@@ -177,16 +181,23 @@ passbeep.v16      | passbeep.length  | 0.6
 notcomplete.v16   | 7.shape          | (the start-up chirp: a rising sweep, 395 Hz to 1.45 kHz, 0.15 s)
 notcomplete.v16   | code             | defs.asm's NOTICE plays the start-up chirp, not the notice, whose kinds leave report.asm's table (RPNOTE)
 chipcodes.v16     | 25.shape         | dead p=1..4: doom rlong g7 rshort*3 g7 closer15 pause*3    # an OS chip: 1 long, 3 short for any part, no marker (now the marker, its part)
-chipcodes.v16     | 26.shape         | dead: doom rlong*4/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*4 +0.8 rshort +0.8 closer +0.8    # the PIA, POKEY, ANTIC: no marker
-chipcodes.v16     | 27.shape         | dead: doom rlong*6/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*6 +0.8 rshort +0.8 closer +0.8
-chipcodes.v16     | 28.shape         | dead: doom rlong*7/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8
-chipcodes.v16     | 29.shape         | dead: doom rlong*7/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8    # GTIA as ANTIC: 1 short (now 2)
+chipcodes.v16     | 26.shape         | dead: doom rlong*4/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*4/4 gs rshort gs closer gs    # the PIA, POKEY, ANTIC: no marker
+chipcodes.v16     | 27.shape         | dead: doom rlong*6/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*6/4 gs rshort gs closer gs
+chipcodes.v16     | 28.shape         | dead: doom rlong*7/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*7/4 gs rshort gs closer gs
+chipcodes.v16     | 29.shape         | dead: doom rlong*7/4 g7 rshort g7 closer15 pause*3; suite: doom rlong*7/4 gs rshort gs closer gs    # GTIA as ANTIC: 1 short (now 2)
+chipcodes.v16     | 30.shape         | suite i=1..8: doom rlong gs {rshort*i/4 gs} closer gs    # test 1 (the ROM test, row 25's shape): its failed items as one item, one long, no marker (now each its own: the marker, two long, its number)
 chipcodes.v16     | code             | show.asm's skr: no marker, the OS 3 short for any part, GTIA ANTIC's code (SG_CHIPCODES_V16)
+chipcodes.v16     | code             | report.asm: no marker, GTIA ANTIC's one short, test 1's failed items one item (rp_grp: one long, each item's number short, one closer)
 grouping.v16      | g3.seconds       | 0.2     # counts played straight: one gap, 0.2 s, for every job (now 0.6 between fours,
 grouping.v16      | g7.seconds       | 0.2     # 1.4 between where and what and before the closer)
 grouping.v16      | code             | show.asm's SKLONG, sk_k, SXLONG and sk_kr: v0.16's kinds, a count's fourth and last no kinds of their own (SG_GROUPING_V16)
+grouping.v16      | gs.seconds       | 1.0     # the suite's one gap: 1 s (its 0.8 s wait after a note's 0.2; now 1.4)
+grouping.v16      | 20.shape         | dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15 pause*3; suite n=1..8 d=0..7: doom {long*n/4 gs {short*d+1/4 gs} closer gs}    # the suite: a bank's bad bits one item (now each its own, G13)
+grouping.v16      | code             | report.asm: a RAM bank's bad bits one item (rp_grp: its long beeps once, each bit's short, one closer), and every item a round (no four, G13)
 bank1noram.v16    | 21.shape         | dead: doom long g7 short g7 closer15 pause*3    # bank 1 with no RAM as bank 1, D0: 1 long, 1 short (now no short)
 bank1noram.v16    | code             | show.asm's skf: bank 1 with no RAM through bank 1's bits, as D0 (SG_BANK1NORAM_V16)
+final.v16         | 31.shape         | suite n=1..8: doom long gs {short*n/4 gs} closer gs    # the final result: one long, then each bad bank's number in short (now n long and the closer a bank)
+final.v16         | code             | report.asm: the final's bad banks one item (rp_grp: one long, each bank's number short, one closer: SG_FINAL_V16)
 
 [guide]
 # The guide's tables (docs/USER-GUIDE.md), each between its markers
@@ -207,7 +218,7 @@ bank1noram.v16    | code             | show.asm's skf: bank 1 with no RAM throug
 # The colours (the guide's "Colours")
 colours  |  | Colour | RGB (MiSTer NTSC) | Meaning
 colours | ![](img/color-green.png) | green | `{green.rgb}` | alive (just after loading); everything passed
-colours | ![](img/color-green-flash.png) | bright green flash | `{greenflash.rgb}` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed, again every 5 s
+colours | ![](img/color-green-flash.png) | bright green flash | `{greenflash.rgb}` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed (in fours), again every 5 s
 colours | ![](img/color-yellow.png) | yellow | `{yellow.rgb}` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest`
 colours | ![](img/color-red.png) | red | `{red.rgb}` | a fault; the beep code follows
 colours | ![](img/color-red-flash.png) | bright red flash | `{redflash.rgb}` | a fault beep (see the beep code below)
@@ -222,10 +233,11 @@ beepcode | the charge: four rising notes, da-da-da-DAH (twice for the final pass
 beepcode | impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone), then {doom.3.after} s of quiet | bright red | a fail; any beep code follows
 beepcode | the notice: long, short, long, all at one level pitch (about {notice.1.length}, {notice.2.length} and {notice.3.length} s, {notice.1.hz~523} Hz) | steady yellow, no flash: yellow through its gaps too | not complete: the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped (test 1 then reads `SKIPPED`, not `PASS`). The RAM summary with bank 4 `NOT CHECKED` too (see [RAM test](#ram-test-line-0))
 beepcode | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way))
-beepcode | long beep (about {long.length} s, {long.hz~440} Hz) | bright red | group A: **where**, counted. The RAM bank (1-4; the 130XE's extra banks are 5-8), or the test number
-beepcode | short beep (about {short.length} s, {short.hz~880} Hz) | bright red | group B: **what**, counted. For RAM, the data bit, D0 = 1 up to D7 = 8; for a test, the item
-beepcode | the closer: a low, very long beep (about {closer.length} s, {closer.hz~220} Hz) | bright red | the end of a code
-beepcode | short high beep (about {passbeep.length} s, {passbeep.hz~780} Hz: the charge's last note) | bright green | after a pass, one per RAM bank or test that passed: 2 s after the charge, then again every 5 s
+beepcode | long beep (about {long.length} s, {long.hz~440} Hz) | bright red | group A: **where**, counted, in fours (6 is four, a gap, two). The RAM bank (1-4; the 130XE's extra banks are 5-8); after the marker, a chip or test 1 (see the codes below)
+beepcode | short beep (about {short.length} s, {short.hz~880} Hz) | bright red | group B: **what**, counted, in fours. For RAM, the data bit, D0 = 1 up to D7 = 8 (D4 is 4 + 1); for test 1, the failed item's number
+beepcode | the marker: two quick high blips (about {marker.1.length} s each, {marker.1.hz~780} Hz) | bright red | a chip or the ROM test, not the RAM: the code that follows is a part's or test 1's
+beepcode | the closer: a low, very long beep (about {closer.length} s, {closer.hz~220} Hz) | bright red | the end of a code; with several faults, the end of each one's (each bad bit, each failed item, each bad bank is a code of its own, at most four a round)
+beepcode | short high beep (about {passbeep.length} s, {passbeep.hz~780} Hz: the charge's last note) | bright green | after a pass, one per RAM bank or test that passed, in fours: 2 s after the charge, then again every 5 s
 # The dead test's codes (the guide's "The dead test": "On a fault it stays ... plays its code")
 deadcode | The fault | Marker | Long beeps (in fours) | Short beeps (in fours) | Tones
 deadcode | A RAM bank (the first bad one) | none | the bank, {20.dead.n} | its lowest bad bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: {long.hz~440} Hz long, {short.hz~880} Hz short
@@ -235,3 +247,14 @@ deadcode | ANTIC | {28.dead.marker} blips | {28.dead.rlong/4} | {28.dead.rshort/
 deadcode | GTIA | {29.dead.marker} blips | {29.dead.rlong/4} | {29.dead.rshort/4} | the ROM test's
 deadcode | POKEY | {27.dead.marker} blips | {27.dead.rlong/4} | {27.dead.rshort/4} | the ROM test's
 deadcode | The PIA | {26.dead.marker} blips | {26.dead.rlong/4} | {26.dead.rshort/4} | the ROM test's
+# The suite's codes (the guide's "The beep code": the RAM test, test 1, the final result, the
+# cartridge's chips, a bad load; the signals' Task 16a)
+suitecode | The fault | Marker | Long beeps (in fours) | Short beeps (in fours) | Tones
+suitecode | A RAM bank's bad bit (each bad bit a code of its own) | none | the bank, {20.suite.n} | the bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: {long.hz~440} Hz long, {short.hz~880} Hz short
+suitecode | Test 1, a failed item (each a code of its own) | {30.suite.marker} blips | {30.suite.rlong} | the item's number, {30.suite.i} (see [Failed item numbers](#failed-item-numbers)) | the ROM test's, lower: {rlong.hz~330} Hz long, {rshort.hz~660} Hz short
+suitecode | The final result: a bad RAM bank (each a code of its own) | none | the bank, {31.suite.n} | none: the closer follows | the RAM test's
+suitecode | The cartridge's RAM summary: the PIA | {26.suite.marker} blips | {26.suite.rlong/4} | {26.suite.rshort/4} | the ROM test's
+suitecode | ... POKEY | {27.suite.marker} blips | {27.suite.rlong/4} | {27.suite.rshort/4} | the ROM test's
+suitecode | ... ANTIC | {28.suite.marker} blips | {28.suite.rlong/4} | {28.suite.rshort/4} | the ROM test's
+suitecode | ... GTIA | {29.suite.marker} blips | {29.suite.rlong/4} | {29.suite.rshort/4} | the ROM test's
+suitecode | A tape or disk that didn't load correctly (its checksum, straight after loading) | none | {24.suite.long} | none: the closer follows | the RAM test's

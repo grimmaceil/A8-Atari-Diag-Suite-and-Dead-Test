@@ -12,6 +12,9 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
                            OS, read with the OS switched out)
   --stuck LO-HI:BIT:LEVEL  e.g. 0200-0400:1:1 = D0 stuck high in $0200-$03FF
   --stuck xN:BIT:LEVEL     the same in 130XE extended bank N (0-3, --xe)
+                           (--stuck may be given more than once: each bit
+                           sticks, so a bank can have several bad bits, or
+                           main RAM and an extended bank both)
   --stuckat SECS           --stuck's bit (main RAM, not xN) sticks only
                            from SECS seconds on: a fault that comes after
                            the RAM test passed
@@ -319,7 +322,7 @@ class Atari:
         self.ram = bytearray(0x10000)
         self.xe = xe             # 130XE: 4 x 16K at $4000 when PORTB bit 4 = 0
         self.ext = bytearray(0x10000)
-        self.xstuck = xstuck     # (bank, andmask, ormask) in extended RAM
+        self.xstuck = [] if xstuck is None else [xstuck] if isinstance(xstuck, tuple)             else list(xstuck)    # [(bank, andmask, ormask)] in extended RAM
         self.xealias = False
         self.flaky = None        # (lo, hi, mask, probability)
         self.leak = None         # (lo, hi, lines): --leak, a refresh fault
@@ -330,7 +333,7 @@ class Atari:
         self.presses = []        # (start_line, end_line, kind, value)
         self.kbcode = 0xFF
         self.ramtop = ramtop
-        self.stuck = stuck       # (lo, hi, andmask, ormask) or None
+        self.stuck = [] if stuck is None else [stuck] if isinstance(stuck, tuple)             else list(stuck)     # [(lo, hi, andmask, ormask)]: --stuck, each given
         self.stuckline = 0       # --stuckat: stuck from this line on
         self.mirror = mirror
         self.xl = xl
@@ -867,15 +870,18 @@ class Atari:
         x = self._ext(a)
         if x is not None:
             v = self.ext[x]
-            if self.xstuck and x >> 14 == self.xstuck[0]:
-                v = (v & self.xstuck[1]) | self.xstuck[2]
+            for bank, am, om in self.xstuck:      # (none: no loop)
+                if x >> 14 == bank:
+                    v = (v & am) | om
             return v
         a = self._map(a)
         if self.leak:
             self._leak(a)
         v = self.ram[a]
-        if self.stuck and self.stuck[0] <= a < self.stuck[1] and self.line >= self.stuckline:
-            v = (v & self.stuck[2]) | self.stuck[3]
+        if self.stuck and self.line >= self.stuckline:
+            for lo, hi, am, om in self.stuck:
+                if lo <= a < hi:
+                    v = (v & am) | om
         if self.flaky and self.flaky[0] <= a < self.flaky[1] and random.random() < self.flaky[3]:
             v ^= self.flaky[2]
         return v
@@ -1571,7 +1577,8 @@ def main():
     ap.add_argument('--ram', type=lambda x: int(x, 0), default=0xC000)
     ap.add_argument('--memlo', type=lambda x: int(x, 0), default=0x1CFC,
                     help='.xex: MEMLO as DOS leaves it (DOS 2.5: $1CFC)')
-    ap.add_argument('--stuck')
+    ap.add_argument('--stuck', action='append', default=[],
+                    help='BANK:BIT:LEVEL, LO-HI:BIT:LEVEL or xN:BIT:LEVEL (repeatable)')
     ap.add_argument('--stuckat', type=float, default=None, metavar='SECS',
                     help="--stuck's bit (main RAM) sticks only from SECS seconds on")
     ap.add_argument('--mirror', action='store_true')
@@ -1713,20 +1720,21 @@ def main():
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
 
-    stuck = xstuck = None
-    if a.stuck and a.stuck.startswith('x'):
-        bank, bit, lvl = a.stuck[1:].split(':')
-        m = 1 << (int(bit) - 1)
-        xstuck = (int(bank), 0xFF if int(lvl) else 0xFF ^ m, m if int(lvl) else 0)
-    elif a.stuck:
-        where, bit, lvl = a.stuck.split(':')
+    stuck, xstuck = [], []                 # (--stuck, each given)
+    for spec in a.stuck:
+        if spec.startswith('x'):
+            bank, bit, lvl = spec[1:].split(':')
+            m = 1 << (int(bit) - 1)
+            xstuck.append((int(bank), 0xFF if int(lvl) else 0xFF ^ m, m if int(lvl) else 0))
+            continue
+        where, bit, lvl = spec.split(':')
         bit, lvl = int(bit), int(lvl)
         m = 1 << (bit - 1)
         if '-' in where:                   # an address range: LO-HI
             lo, hi = (int(x, 16) for x in where.split('-'))
         else:
             lo, hi = (int(where) - 1) * 0x4000, int(where) * 0x4000
-        stuck = (lo, hi, 0xFF if lvl else 0xFF ^ m, m if lvl else 0)
+        stuck.append((lo, hi, 0xFF if lvl else 0xFF ^ m, m if lvl else 0))
 
     stream = []                            # records left on the tape
     xex = car = disk = None

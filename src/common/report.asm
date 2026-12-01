@@ -67,6 +67,73 @@ RPNOTE	= 1
 	.elseif .def SHLIB
 	.error "NONOTE: not for a one-load image (its later parts' NOTICE needs the notice here)"
 	.endif
+
+; The codes (the signals' Task 16a; the design's G5, G6 and G13, "Every
+; code, in one table" rows 20-31): each fault an item with its own closer,
+; at most four a round, every count in fours, the suite's 1.4 s (signals.txt
+; gs), the marker before a chip's code and test 1's (report, below).
+; V16CODES (build.py: an image or piece with no room for them; its
+; codes_report prints which): v0.16's code, byte for byte: a bank's bits
+; one item, counts straight, 0.8 s between groups, no marker, every item a
+; round; the pass's beeps straight.
+; RPDOOM: a system program whose report no code can reach (no test 1 here,
+; and no final with the RAM's results: XFINAL, or no RAM8): the doom alone
+; (row 32), the codes' own code not assembled (each format carries only
+; code it can run). Its pass still plays its beeps in fours (run).
+	.ifndef V16CODES
+	.ifdef RPSYS
+	.ifndef SHLIB
+	.ifndef WANT_ROM
+	.ifndef RAM8
+RPDOOM	= 1
+	.elseif .def XFINAL
+RPDOOM	= 1
+	.endif
+	.endif
+	.endif
+	.endif
+	.endif
+; RPMARK: the marker's two kinds (T_MK1: two blips, "a chip, not RAM") in
+; the tone table, where a chip's code or test 1's plays it: a system code
+; this image can reach (RPSYS, not RPDOOM), not V16CODES, not
+; chipcodes.v16 (signals.txt: no marker). The kinds are numbered in the
+; table's order (tools/mksignals.py's SUITE): the marker's come after the
+; notice's, so the notice's come too (RPNOTE).
+; RPGR_R, RPGR_S: a bank's bits played as one item (rp_grp), v0.16's way,
+; where an alternate takes it back: the RAM's (RPGR_R: grouping.v16 a RAM
+; bank's), the system tests' (RPGR_S: chipcodes.v16 test 1's, final.v16
+; the final's). RPITEM: a bad bit an item (ri_one), where a bank still
+; plays so (each format carries only code it can run: with grouping.v16
+; the 8K RAM tape's banks are all rp_grp's, and it has no room for both).
+	.ifndef V16CODES
+	.ifndef RPDOOM
+	.ifdef RPSYS
+	.if SG_CHIPCODES_V16=0
+RPMARK	= 1
+	.ifndef RPNOTE
+RPNOTE	= 1
+	.endif
+	.endif
+RPGR_S	= SG_CHIPCODES_V16|SG_FINAL_V16
+RPIT_S	= 1-[SG_CHIPCODES_V16&SG_FINAL_V16]
+	.else
+RPGR_S	= 0
+RPIT_S	= 0
+	.endif
+	.ifdef RPRAM
+RPGR_R	= SG_GROUPING_V16
+RPIT_R	= 1-SG_GROUPING_V16
+	.else
+RPGR_R	= 0
+RPIT_R	= 0
+	.endif
+	.ifdef CHIPCK
+RPITEM	= 1
+	.else
+RPITEM	= RPIT_R|RPIT_S
+	.endif
+	.endif
+	.endif
 	.ifdef RPNOTE
 	.ifndef RPSYS
 	.error "RPNOTE: the notice's kinds (T_N1-T_N3) follow RPSYS's"
@@ -77,14 +144,19 @@ RPNOTE	= 1
 ; both in units of 256 scan lines (16 ms); the kinds' numbers: defs.asm's
 ; T_*. Made from src/common/signals.txt (its [elements]: long, short,
 ; closer, the charge, passbeep, doom, rlong and rshort under RPSYS, the
-; notice under RPNOTE) by tools/mksignals.py, which build.py runs first:
-; build/signals.asm's macros (defs.asm includes it), which also check the
-; T_* numbers against the layout. Not to be edited here: the signals' G11.
+; notice under RPNOTE, the marker under RPMARK) by tools/mksignals.py,
+; which build.py runs first: build/signals.asm's macros (defs.asm includes
+; it), which also check the T_* numbers against the layout. Not to be
+; edited here: the signals' G11.
 tt_frq	SG_TT_FRQ
 tt_col	SG_TT_COL
 tt_len	SG_TT_LEN
 tt_gap	SG_TT_GAP
-	.ifdef RPNOTE
+	.ifdef RPMARK
+	.if tt_col-tt_frq<>T_MK1+2
+	.error "tt_frq: the marker's kinds are T_MK1 and T_MK1+1, the table's last (defs.asm)"
+	.endif
+	.elseif .def RPNOTE
 	.if tt_col-tt_frq<>T_N3+1
 	.error "tt_frq: the notice's kinds are T_N1 to T_N3 (defs.asm)"
 	.endif
@@ -151,7 +223,14 @@ tn_nf	lda tt_frq,x
 	lda QUIET			; keeps their colour, the notice's steady
 	bne tn_nb			; yellow
 	cpx #SG_TT_HOLD
+	.if SG_TT_HOLDE<tt_col-tt_frq	; (and kinds after them that don't:
+	bcc tn_bk			; the marker's, RPMARK)
+	cpx #SG_TT_HOLDE
+	bcc tn_nb
+tn_bk
+	.else
 	bcs tn_nb
+	.endif
 	lda #C_BLACK
 	sta COLBK
 tn_nb
@@ -176,17 +255,34 @@ tn_x	jmp (RET1)
 ; Not quiet (see tone): the code repeats, flashing the border. Quiet: it
 ; plays once, then the border stays steady red and silent; SELECT plays it
 ; again. A press counts between the tones too, not only in the pause.
-;   for each bad bank (1-4 main, 5-8 130XE): A = bank number (long), then
-;   for each bad bit,
-;   B = bit number 1-8 (short), then the low end-of-list tone.
+; The doom, then each fault an item with its own closer (the signals' G13;
+; the design's "Every code, in one table", rows 20-31, as signals.txt
+; says them): [the marker,] where, its long beeps, gs (1.4 s, G6), what,
+; its short beeps, gs, the closer, gs; every count in fours (G5: 0.6 s
+; after each fourth with more to come); at most four items a round (the
+; screen has the rest), then the round's pause:
+;   the RAM: each bad bit of each bad bank (1-4 main, 5-8 130XE): the
+;   bank's number long, the bit's short (D0 1 ... D7 8; row 20);
+;   the system tests (RPSYS; SHLIB: SYSMODE): a code only for the ROMs
+;   (1) and the RAM (8); the other tests' results are on the screen.
+;   Test 1's each failed item: the marker, two long, the item's number
+;   short, at the ROM test's tones (row 30: two, as its items aren't the
+;   OS chip's parts, row 25's one); the final's each bad bank: its number
+;   long, no short (row 31);
 ;   CHIPCK (the cartridge's RAM program: its chip probes after the RAM
-;   test, chipchk.asm, in CHIPBAD): after the banks, the first bad part's
-;   code as the dead test plays it, at the ROM test's tones: A = 4 long
-;   for the PIA, 6 for POKEY, 7 for ANTIC or GTIA, then B = 1 short, then
-;   the end tone (played as a ninth bank: RBANK 9).
-;   Between repeats the border holds steady red for 3 s.
-; A bad image checksum reports as A = 1 then the end tone, with no B groups:
-; the RAM the loader landed in is suspect but no bit is known.
+;   test, chipchk.asm, in CHIPBAD): after the banks, as a ninth, the first
+;   bad part's code as the dead test plays it, at the ROM test's tones:
+;   the marker, 4 long for the PIA, 4+2 POKEY, 4+3 ANTIC and GTIA, one
+;   short, GTIA's two (rows 26-29).
+;   Between rounds the border holds steady red for 3 s.
+; A bad image checksum reports as one long then the closer, no short: the
+; RAM the loader landed in is suspect but no bit is known (row 24).
+; signals.txt's alternates take v0.16's back (build.py --signal NAME=v16):
+; grouping.v16 a RAM bank's bits one item (rp_grp) and no four a round,
+; its one gap 1 s and counts straight (gs and g3: SG_SU_*); chipcodes.v16
+; no marker, GTIA ANTIC's one short, test 1's items one item; final.v16
+; the final's banks one item, one long and each bank's number short.
+; V16CODES (no room) and RPDOOM (no code): above.
 report	lda #AUD_OFF
 	sta AUDC1
 	lda STACKOK		; (before low RAM passed: BSS was just cleared,
@@ -206,12 +302,22 @@ rp_dm	ldx RCNT
 	cmp #T_DM3+1
 	bne rp_dm
 	lda LOADERR
+	.ifdef RPDOOM		; (no code can come here: the doom alone)
+	beq rp_wait
+	.else
 	beq rp_banks
+	.endif
 	BEEP T_ALONG
 	WAITMS 800
 	BEEP T_END
 	jmp rp_wait
 
+	.ifdef V16CODES
+; v0.16's codes (V16CODES: no room for the new): for each bad bank, A =
+; the bank's number (long; the system tests one long, at the ROM's or the
+; RAM's pitch), then for each bad bit, B = its number 1-8 (short), each
+; group 0.8 s after the 0.2, then the closer; the chips' as a ninth bank,
+; ANTIC and GTIA 7 long, POKEY 6, the PIA 4, one short, no marker.
 rp_banks lda #1
 	sta RBANK
 rp_bank	ldx RBANK
@@ -315,6 +421,208 @@ rp_nb
 	beq rp_wait
 	.endif
 	jmp rp_bank
+	.elseif .not .def RPDOOM
+rp_banks lda #0
+	sta RITEM
+	lda #1
+	sta RBANK
+rp_bank	ldx RBANK
+	.ifdef RPSYS		; the system tests: a code only for the ROMs (1)
+	.ifdef SHLIB		; and the RAM (8); the other tests' results are
+	lda SYSMODE		; on the screen
+	beq rp_sy
+	.endif
+	cpx #2
+	bcc rp_sy
+	cpx #8
+	bcs rp_sy
+	jmp rp_next
+rp_sy
+	.endif
+	lda BADMASK,x
+	.ifdef RPFOLD
+	cpx #1			; the loader area is part of bank 1
+	bne rp_fold
+	ora BADMASK+LDRIDX
+rp_fold	cmp #0			; the CPX changed Z
+	.endif
+	bne rp_have
+	jmp rp_next
+rp_have	sta RMASK
+	lda #0
+	sta RBIT
+	.if RPGR_R|RPGR_S	; an alternate's bank as one item (rp_grp)?
+	ldx RBANK
+	.ifdef CHIPCK
+	cpx #9
+	beq rp_bit		; (the chips: one item)
+	.endif
+	.ifdef RPSYS
+	.ifdef SHLIB
+	lda SYSMODE
+	beq rg_ram
+	.endif
+	lda #1			; test 1 or the final as one item: one long
+	cpx #1
+	bne rg_fn
+	.if SG_CHIPCODES_V16
+	ldx #T_RLONG		; test 1 (chipcodes.v16)
+	jmp rp_grp
+	.else
+	beq rp_bit
+	.endif
+rg_fn
+	.if SG_FINAL_V16
+	ldx #T_ALONG		; the final (final.v16)
+	jmp rp_grp
+	.else
+	jmp rp_bit
+	.endif
+	.endif
+rg_ram
+	.if RPGR_R
+	txa			; a RAM bank (grouping.v16): its number long
+	ldx #T_ALONG
+	jmp rp_grp
+	.endif
+	.endif
+	.if RPITEM
+; one item a bad bit (G13): what it says, from the bank and the bit
+rp_bit	lsr RMASK		; D0 first, reported as 1
+	bcs ri_one
+	jmp rp_nobit
+ri_one	ldx RBIT
+	inx
+	stx RWHAT		; what: the bit's number (D0 1 ... D7 8)
+	lda RBANK		; where: the RAM bank's number, long
+	ldx #T_ALONG
+	.ifdef CHIPCK
+	cmp #9
+	bne ri_nc
+	jmp ri_chip
+ri_nc
+	.endif
+	.ifdef RPSYS
+	.ifdef SHLIB
+	ldy SYSMODE
+	beq ri_go
+	.endif
+	cmp #1
+	bne ri_fn
+	lda #2			; test 1: the marker, two long, the item's number
+	ldx #T_RLONG		; short (row 30)
+	bne ri_go
+ri_fn	lda RWHAT		; the final (8): the bank's number long, no short
+	ldy #0			; (row 31)
+	sty RWHAT
+	.endif
+ri_go	stx RTONE
+	sta RNUM		; (run's count: NCALL takes A)
+	.ifdef RPMARK
+	cpx #T_RLONG		; the ROM test or a chip: the marker first, two
+	bne ri_wh		; blips (T_MK1's two kinds)
+	ldx #T_MK1
+ri_mk	NCALL RET1, tone
+	ldx TCUR
+	inx
+	cpx #T_MK1+2
+	bne ri_mk
+ri_wh	ldx RTONE
+	.endif
+	NCALL RET3, run		; where, in fours, then gs
+	lda RWHAT
+	beq ri_cl
+	sta RNUM
+	ldx RTONE		; what: the short tone follows its long one
+	inx
+	NCALL RET3, run
+	.endif
+ri_cl	lda #1			; the closer, then gs
+	sta RNUM
+	ldx #T_END
+	NCALL RET3, run
+	.if SG_GROUPING_V16=0
+	inc RITEM		; at most four items a round (G13): the screen
+	lda RITEM		; has the rest
+	cmp #4
+	bcc rp_nobit
+	jmp rp_wait
+	.endif
+rp_nobit inc RBIT
+	lda RBIT
+	cmp #8
+	beq rp_next
+	.if RPITEM
+	jmp rp_bit
+	.else
+	jmp rp_next		; (an item's end: rp_grp's, RBIT 7)
+	.endif
+rp_next	inc RBANK
+	lda RBANK
+	cmp #9			; banks 1-8
+	.ifdef CHIPCK
+	bcc rp_nb
+	bne rp_x		; (10: past the chips)
+	lda CHIPBAD		; 9: the chips the RAM test's probes found bad
+	beq rp_x		; (chipchk): one item, the first's
+	lda #1			; (its one "bit")
+	jmp rp_have
+rp_nb
+	.else
+	beq rp_x
+	.endif
+	jmp rp_bank
+rp_x	jmp rp_wait
+
+	.ifdef CHIPCK
+; ri_chip: the first bad part in the tree's order (chipchk's bits, as
+; R_ROMBAD's): ANTIC (2) 4+3 long, GTIA (4) 4+3 long and two short (row
+; 29; chipcodes.v16: ANTIC's one), POKEY (8) 4+2, the PIA (16) 4; one
+; short; the marker first (ri_go: T_RLONG).
+ri_chip	lda CHIPBAD
+	ldy #7
+	lsr			; (bit 0: none)
+	lsr
+	bcs ri_cn
+	lsr
+	bcs ri_cg
+	ldy #6
+	lsr
+	bcs ri_cn
+	ldy #4
+	bne ri_cn
+ri_cg
+	.if SG_CHIPCODES_V16=0
+	inc RWHAT		; GTIA: two short (RWHAT 1: bank 9's one bit)
+	.endif
+ri_cn	tya
+	ldx #T_RLONG
+	jmp ri_go
+	.endif
+
+	.if RPGR_R|RPGR_S
+; rp_grp: a bank's bits as one item, v0.16's way (signals.txt's
+; grouping.v16, chipcodes.v16, final.v16): A long beeps (kind X) once,
+; then each bad bit's number in short ones, gs after each, one closer.
+rp_grp	stx RTONE
+	sta RNUM
+	NCALL RET3, run		; where
+rg_bit	lsr RMASK
+	bcc rg_nb
+	ldx RBIT
+	inx
+	stx RNUM
+	ldx RTONE		; what: this bit's number, the short tone
+	inx
+	NCALL RET3, run
+rg_nb	inc RBIT
+	lda RBIT
+	cmp #8
+	bne rg_bit
+	dec RBIT		; (7: after the closer, on to the next bank)
+	jmp ri_cl
+	.endif
+	.endif
 
 rp_wait	lda #30
 	sta RCNT
@@ -340,6 +648,41 @@ rp_q
 	lda QUIET		; quiet: once was enough, wait on
 	bne rp_wait
 rp_rep	jmp rp_top
+
+	.ifndef V16CODES
+; run: kind X's tone RNUM times (bit 7 set: and no quiet after it, the
+; pass's beeps, whose pause follows), in fours (G5: after each fourth with
+; more to come the quiet is g3's, 0.6 s), then the quiet gs (the suite's
+; 1.4 s, G6: between where and what, before the closer and after it):
+; each SG_SU_* scan lines more than the note's own (g1's, the table's), so
+; signals.txt says both (none: not waited; grouping.v16 g3 0.2 s, counts
+; straight). Returns via RET3: report's items and pass call it (the
+; count in RNUM, not A: NCALL takes A).
+run	lda RNUM
+	and #$7F
+	sta RCNT
+rn_lp	NCALL RET1, tone	; (X: the kind; tone keeps it in TCUR)
+	dec RCNT
+	beq rn_end
+	.if SG_SU_G3L>0
+	lda RNUM		; a fourth played, with more to come?
+	and #$7F
+	sec
+	sbc RCNT
+	and #3
+	bne rn_nx
+	WAITLN SG_SU_G3L
+rn_nx
+	.endif
+	ldx TCUR
+	jmp rn_lp
+rn_end	bit RNUM
+	bmi rn_x
+	.if SG_SU_GSL>0
+	WAITLN SG_SU_GSL
+	.endif
+rn_x	jmp (RET3)
+	.endif
 
 ; rpkey: the controls, after a tone (JSR: only once STACKOK is set). A
 ; press of START, a key or fire, after all were seen released, goes on to
@@ -370,9 +713,10 @@ rq_x	rts
 ; pass: the charge (G4 C5 E5 G5); twice at the end (no continue vector, or
 ; ENDING 2: the final results). Then it waits, with no time limit, so the
 ; screen can be read: every ~5 s one short high beep (G5, the charge's
-; last note's pitch) and green flash per bank tested, steady green between
-; (v0.16: a long beep at A's pitch, which a fault's "where" has too);
-; quiet (see tone): steady green and silent. A key
+; last note's pitch) and green flash per bank tested, in fours (G5: 0.6 s
+; after each fourth with more to come: run; V16CODES straight), steady
+; green between (v0.16: a long beep at A's pitch, which a fault's "where"
+; has too); quiet (see tone): steady green and silent. A key
 ; goes on (the continue vector; at the end of a tape: the tones again).
 ; AUTON set (the RAM summary where the ROM test follows): after that many
 ; rounds it goes on by itself, as report does; a press first stops the count.
@@ -404,11 +748,19 @@ pa_jin	ldx RCNT
 	NCALL RET1, hold
 pa_top	lda QUIET
 	bne pa_hold
+	.ifdef V16CODES
 	lda NBANKS
 	sta RCNT
 pa_beep	BEEP T_GBEEP
 	dec RCNT
 	bne pa_beep
+	.else
+	lda NBANKS		; one a bank, in fours, no quiet after (the hold)
+	ora #$80
+	sta RNUM
+	ldx #T_GBEEP
+	NCALL RET3, run
+	.endif
 pa_hold	lda #50
 	sta RCNT
 	lda #C_GREEN

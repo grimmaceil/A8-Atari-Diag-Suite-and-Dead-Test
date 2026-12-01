@@ -40,9 +40,14 @@ The file's form is in its own head. What this tool adds:
   writes a value:
   - the suite (report.asm): tt_frq AUDF, tt_col the flash colour, tt_len
     and tt_gap in units (256 scan lines, timed by its delay); a kind under
-    RPSYS or RPNOTE only where report.asm assembles it so; SG_TT_HOLD, the
-    first kind whose quiet keeps its flash colour (the rest go black: tone
-    writes C_BLACK after a note), so those kinds must be the table's last;
+    RPSYS, RPNOTE or RPMARK only where report.asm assembles it so (each
+    with the ones before it: the kinds are numbered in order); SG_TT_HOLD
+    and SG_TT_HOLDE, the first kind whose quiet keeps its flash colour and
+    the one past the last (the rest go black: tone writes C_BLACK after a
+    note), so those kinds are one run (the notice's); and SG_SU_G3L,
+    SG_SU_GSL, the scan lines of quiet the suite's code waits after a
+    note's own (g1's), so the quiet is g3's (in fours, G5) or gs's (its
+    1.4 s, G6) in all (report.asm's run);
   - the dead test (show.asm, the 8 Mbit's): sk_frq AUDF, sk_ctl AUDCTL
     ($08: voices 3 and 4 joined at 64 kHz; $09: at 15 kHz, every voice),
     sk_col, sk_lnl/h the note's count for the joined timer at its clock
@@ -94,7 +99,11 @@ MAXPOS = 31                     # the dead test's tune positions: Y bits 1-5 (sh
 SUITE = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'closer', None),
          ('T_J1', 'charge', None), ('T_GBEEP', 'passbeep', None), ('T_DM1', 'doom', None),
          ('T_RLONG', 'rlong', 'RPSYS'), ('T_RSHORT', 'rshort', 'RPSYS'),
-         ('T_N1', 'notice', 'RPNOTE')]
+         ('T_N1', 'notice', 'RPNOTE'), ('T_MK1', 'marker', 'RPMARK')]
+# The suite's notes that the code's quiet follows (report.asm's run: g1 after
+# each, the table's, then SG_SU_* more): where, what, the closer and the pass
+# beeps; each must have g1's quiet after it.
+SUITE_RUN = ('long', 'short', 'rlong', 'rshort', 'closer', 'passbeep')
 # The dead test's: v0.16's kinds (DEAD_STD, the 8K standalone's whole
 # table), then the signals' Task 15's: the chip marker's two blips, and
 # the kinds whose quiet is another gap than their element's (ELEMENT/GAP:
@@ -128,8 +137,7 @@ STANDALONE = ('closer.v16', 'doomgap.v16', 'passbeep.v16', 'chipcodes.v16', 'gro
 # alone"): pitch, colour and the quiet between notes aside. A message is a
 # code row with its parameters (the same row and values in both programs
 # is one message where both play it alike; where they play it apart, one
-# a program, with prog=dead or prog=suite among its parameters: rows
-# 26-29 since the signals' Task 15, the dead test's with the marker), or
+# a program, with prog=dead or prog=suite among its parameters), or
 # several faults of one row played together (a row whose shape has {...}:
 # every set of two, ROW*). Rows 5 and 6 (doom alone
 # and the closer alone) are the parts every code opens and ends with, not
@@ -138,8 +146,10 @@ STANDALONE = ('closer.v16', 'doomgap.v16', 'passbeep.v16', 'chipcodes.v16', 'gro
 # Two messages may share a rhythm only on an entry of these lists:
 # - G2_SHARED: on purpose, for good (the design's "Rows that share a rhythm
 #   on purpose");
-# - G2_V16: v0.16's own clashes, each until the task that ends it (the
-#   signals' Task 15 took out the dead test's; Task 16a empties the list).
+# - G2_V16: v0.16's own clashes, each until the task that ends it. Empty
+#   since the signals' Task 16a (the suite's codes: the marker, each fault
+#   an item with its own closer); the signals' Task 15 took out the dead
+#   test's.
 # An entry is (side, side, why) in G2_SHARED, (side, side, why, until) in
 # G2_V16, OWN after for a row's own. A side is a list of S(ROW, SAYS,
 # PARAM=VALUE...): row ROW's messages (ROW*: two of its faults played
@@ -167,43 +177,20 @@ def S(row, says=None, **fixed):
 OWN = 'own'
 # bank 1 (n=1), zero page and the stack: 1 long, d+1 short
 RAM1 = [S('20', '1:d+1', n=1), S('22', '1:d+1'), S('23', '1:d+1')]
-# the suite's test 1 item i and its final result's bad bank n: 1 long, i or n short
-T1 = [S('30', '1:i'), S('31', '1:n')]
-# several faults in one of the suite's items: a bank's bits (one bank),
-# test 1's items, the final's banks
-SEV = [S('20*', 'n:d+1'), S('30*', '1:i'), S('31*', '1:n')]
 G2_SHARED = [
     ([S('21'), S('24'), S('31', n=1)], [S('21'), S('24'), S('31', n=1)], "n long, no short, "
      "the closer: all of n bad, no bit named (the design's rows 21, 24 and 31 for bank 1; "
      'never in the same program)'),
-    ([S('25', '1:p')], [S('30', '1:i')], "marker, 1 long, n short: the ROM test's item n (the "
-     "design's rows 25 and 30: the OS chip's part, 1 $C000, 2 $D800, 3 $E000, 4 $F000, and "
-     "test 1's item, so this entry checks the numbering once Task 16a gives row 30 its marker)"),
     (RAM1, RAM1, "bank 1's bit d, the zero page's bit d and the stack's bit d: one code (ruling "
      "R78: the zero page and the stack are bank 1's RAM, so the beeps say bank 1, bit d, and "
      "the screen and the words say which page; the design's rows 20 with n=1, 22 and 23)"),
 ]
-G2_V16 = [
-    ([S('28', prog='suite')], [S('29', prog='suite')], "ANTIC and GTIA: one code, 7 long, 1 "
-     "short, in the suite's chip probes (chipcodes.v16; the dead test's apart since the "
-     "signals' Task 15)", 'Task 16a'),
-    ([S('26', '4:1', prog='suite'), S('27', '6:1', prog='suite'), S('28', '7:1', prog='suite'),
-      S('29', '7:1', prog='suite')], [S('20', 'n:d+1', d=0)],
-     "the PIA, POKEY, ANTIC and GTIA with no marker, in the suite's chip probes: its banks 4, "
-     "6 and 7, D0 (chipcodes.v16; the dead test's have the marker since the signals' Task 15)",
-     'Task 16a'),
-    (T1, RAM1 + T1, "the suite's test 1 item i and its final result's bad bank n: 1 long, n "
-     "short, no marker, bank 1's D(n-1) code (final.v16; row 30's marker)", 'Task 16a'),
-    (SEV, RAM1 + T1 + SEV, "several faults in one of the suite's items (a "
-     "bank's bad bits, test 1's failed items, the final result's bad banks) against another "
-     "row's message: a group of short beeps each, told from one fault with their sum only by "
-     "the 0.8 s between groups (grouping.v16, final.v16; G13: each fault an item with its own "
-     "closer)", 'Task 16a'),
-    (SEV, [S('20', 'n:d+1'), S('30', '1:i'), S('31', '1:n')] + SEV, "the same, within its own "
-     "row: a bank's two bad bits as one bit of that bank (D4 alone against D3 and D0) or two "
-     "others, test 1's two items as one item or two others, the final's two banks as one bank "
-     "or two others: their sum (grouping.v16, final.v16)", 'Task 16a', OWN),
-]
+# (Rows 25 and 30, the design's "marker, 1 long, n short", don't share: test
+# 1's items aren't the OS chip's parts (1 the OS reads differently twice, 2
+# BASIC, 3 an OS ROM unknown, 4 the character set; the parts 1 $C000, 2
+# $D800, 3 $E000, 4 $F000), so row 30's where is two long: the signals'
+# Task 16a, as the design's note on them says.)
+G2_V16 = []
 # The marker (two blips: "a chip, not RAM"; the signals' Task 15: the
 # [elements] tune marker): G2's try takes its notes out of the chips'
 # codes to show it is what tells them from the suite's banks.
@@ -704,7 +691,8 @@ def g2(sig):
         one = rhythm(several(sig, '20', 'suite', [{'n': 1, 'd': 4}]), el)
         two = rhythm(several(sig, '20', 'suite', [{'n': 1, 'd': 3}, {'n': 1, 'd': 0}]), el)
         lines.append(f'  bit D4 alone against bits D3 and D0 (the suite, bank 1): '
-                     f'{"the same: on G2_V16" if one == two else "differ"}')
+                     f'{"the same (a clash, unless a list takes it)" if one == two else "differ"}'
+                     f'{"" if one == two else " (each bit an item with its own closer, G13)"}')
     banks = sum(1 for k in msgs.values() for x in k
                 if x[0] in ('20*', '31*') and dict(x[1][0]).get('n') != dict(x[1][1]).get('n'))
     lines.append(f'  every set of two bad banks (the suite\'s rows 20 and 31: {banks} sets): '
@@ -946,10 +934,11 @@ def tables(sig):
             raise Bad(f'{x}: its quiet in the suite is black or its flash colour held '
                       f'(report.asm\'s tone), not {e["quiet"]}')
         if e['quiet'] != 'black':
+            if hold and hold[-1] != k - 1:
+                raise Bad(f'{x}: kind {k} holds its colour, but not next to kind {hold[-1]}: '
+                          f'the kinds that hold it are one run (tone\'s SG_TT_HOLD to '
+                          f'SG_TT_HOLDE)')
             hold.append(k)
-        elif hold:
-            raise Bad(f'{x}: kind {k} goes black after kind {hold[-1]} held its colour: the '
-                      f'kinds that hold it are the suite\'s last (tone\'s SG_TT_HOLD)')
         if e['clock'] != 64:
             raise Bad(f'{x}: the suite plays every note at 64 kHz (report.asm\'s AUDCTL)')
         if e['units'] > 255 or e['after_units'] > 255:
@@ -967,6 +956,14 @@ def tables(sig):
     pause = [x for _, n, x, _ in de if n == 'T_PAUSE']
     if pause and 2 * el[pause[0]]['units'] > 255:
         raise Bad('pause: the speaker\'s pause is a byte of half units')
+    base = el[SUITE_RUN[0]]['after_units']          # (g1: the quiet every note has)
+    odd = [x for x in SUITE_RUN if el[x]['after_units'] != base]
+    if odd:
+        raise Bad(f'{", ".join(odd)}: the suite\'s code waits after the quiet of '
+                  f'{SUITE_RUN[0]} ({base} units: report.asm\'s run), not its own')
+    more = {g: units(sig['gaps'][g]) - base for g in ('g3', 'gs')}
+    if min(more.values()) < 0:
+        raise Bad(f'g3 and gs: no shorter than a note\'s own quiet ({base} units)')
     return ['; the alternates (v0.16\'s sounds: [alternates]), 1 where taken',
             *[f'{flag(a)}\t= {int(a in sig["taken"])}' for a in sig['alternates']], '',
             '; ---- the suite: report.asm\'s tone table (tt_*), units of 256 scan lines',
@@ -977,10 +974,16 @@ def tables(sig):
                    'tt_len: the note, units'),
             *macro('SG_TT_GAP', rowlines(su, '.byte', lambda x: str(el[x[2]]['after_units'])),
                    'tt_gap: the quiet after it, units'),
-            '; tone: the kinds from this one on hold their colour through their quiet',
-            '; (the others go black; 256: none)',
+            '; tone: the kinds from SG_TT_HOLD to before SG_TT_HOLDE hold their colour',
+            '; through their quiet (the others go black; 256: none)',
             f'SG_TT_HOLD\t= {hold[0] if hold else 256}\t; '
-            + (' '.join(x for k, _, x, _ in su if k in hold) or 'none'), '',
+            + (' '.join(x for k, _, x, _ in su if k in hold) or 'none'),
+            f'SG_TT_HOLDE\t= {hold[-1] + 1 if hold else 256}', '',
+            '; report.asm\'s run: the quiet its code waits after a note\'s own (g1, the',
+            '; table\'s), in scan lines (units x 256), so the quiet is g3 (after a',
+            '; fourth with more to come: in fours, G5) or gs (the suite\'s 1.4 s, G6)',
+            f'SG_SU_G3L\t= {more["g3"] * UNIT}\t; g3, {sig["gaptext"]["g3"]} s',
+            f'SG_SU_GSL\t= {more["gs"] * UNIT}\t; gs, {sig["gaptext"]["gs"]} s', '',
             '; ---- the dead test: show.asm\'s tune (sk_*, the 8 Mbit\'s) and its speaker loop',
             *macro('SG_SK_FRQ', checks(de, 'DEAD') + rowlines(de, 'dta',
                    lambda x: str(el[x[2]]['audf'])), 'sk_frq: AUDF at the note\'s clock'),

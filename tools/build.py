@@ -91,10 +91,17 @@ PIA = {'PIACHK': 1}
 # note_report prints which. (The table's other new values, the closer's
 # 1.2 s, the 1.4 s after doom and the pass beep, take no room: every image
 # has them.)
+# V16CODES: an image or piece with no room for the suite's codes as the
+# signals' Task 16a plays them (report.asm's run: each fault an item with
+# its own closer, at most four a round, counts in fours, the marker before
+# test 1's and the chips') keeps v0.16's code for them, byte for byte, and
+# its pass beeps straight; codes_report prints which (and signals.txt's
+# images column says so).
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),  # (FOUND: main RAM;
                                                                              # no PIACHK: no room)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
-          dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8)),  # XL/XE replacements' names, nor PIACHK)
+          dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,     # XL/XE replacements' names, nor
+               V16CODES=1)),                            # PIACHK, nor the new codes)
          ('system', 'diag-8k-03-input', ['main.asm'],     # (8K: no room for the
           dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1, BAREVC=1,     # counted frame waits, nor
                NONOTE=1)),                                        # PIACHK, nor the notice)
@@ -112,7 +119,8 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),
           dict(N16, **PIA, SETNO=3, WANT_KB=1, WANT_JOY=1, WANT_PAD=1, BIGSTAGE=1)),
          ('tape2', 'diag-8k-memtest', ['main.asm'], {'OWNTEST': 1, 'NOXL': 1, 'NORAMK': 1, 'NOFONT': 1,
                                                   'FIREONLY': 1, 'NOSHORT': 1,
-                                                  'BAREVC': 1}),   # (8K: no room, nor PIACHK)
+                                                  'BAREVC': 1,     # (8K: no room, nor PIACHK,
+                                                  'V16CODES': 1}),  # nor the new codes)
          ('bounce', 'diag-16k-memtest', [], dict(N16, **PIA, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
 # CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines. (Not
@@ -1174,15 +1182,18 @@ def build_disk(fast, out=None):
         mads('system', 'main.asm', BUILD / f'disk-{name.lower()}', dict(sysd, **want))
         return BUILD / f'disk-{name.lower()}.bin'
     def pieces():
-        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1))  # (no
-        return {'RAM8': BUILD / 'disk-ram8.bin',                                   # PIACHK:
-                'RAM16': build_one16('disk-ram16', dict(f, **PIA, DISK=1), '',      # no room)
+        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1,  # (no
+                                                            V16CODES=1))   # PIACHK, nor the new
+        return {'RAM8': BUILD / 'disk-ram8.bin',                           # codes: no room)
+                'RAM16': build_one16('disk-ram16', dict(f, **PIA, DISK=1), '',
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
-                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8),   # (8K: no room for the
-                                                                # XL/XE replacements' names)
-                'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
-                                                                # numbers: the ROM piece's)
+                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (8K: no room for the
+                              V16CODES=1),              # XL/XE replacements' names, nor
+                                                        # the new codes: 3 bytes free)
+                'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1,  # (test 1's name
+                                  V16CODES=1),          # numbers: the ROM piece's; and its
+                                                        # codes: test 1's own as in ROM)
                 'INPUT': system('INPUT', WANT_KB=1, WANT_CON=1),
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),
@@ -1466,6 +1477,46 @@ def note_report():
           + ' (and its disk in the disk set)')
 
 
+# The signals' Task 16a: every image and piece with the reporter
+# (report.asm), by build/'s name, and what codes_report calls them. A
+# one-load image's later parts (SHLIB) take its first part's.
+CODEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k-01-ram",
+            'dset-sound16': "the disk set's sound disk (16K)",
+            'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': 'bank 1',
+            'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
+            'diag-memtest-cart': 'its long memory test',
+            'disk-ram8': "the boot disk's RAM8", 'disk-ram16': 'RAM16', 'disk-rom': 'ROM',
+            'disk-results': 'RESULTS', 'disk-menu': 'MENU', 'disk-input': 'INPUT',
+            'disk-ports': 'PORTS', 'disk-sound': 'SOUND', 'disk-video': 'VIDEO',
+            'disk-mem': 'MEM'}
+
+
+def codes_report():
+    """The signals' Task 16a, printed: the images and pieces whose reporter
+    plays the suite's codes as the design's rows 4, 20 and 26-31 have them
+    (report.asm's run: each fault an item with its own closer, at most four
+    a round, counts in fours, the marker before test 1's and the chips'),
+    those given V16CODES (TAPES, build_disk: no room), which keep v0.16's,
+    and those whose report no code can reach (RPDOOM: the doom alone)."""
+    v16, doom, new = [], [], []
+    for n, w in CODEIMGS.items():
+        f = BUILD / f'{n}.lab'
+        lab = labels(f)
+        if ' -d:V16CODES=' in open(f, encoding='latin-1').read(4096):
+            v16.append(w)
+        elif 'RPDOOM' in lab:
+            doom.append(w)
+        elif 'RUN' in lab:
+            new.append(w)
+        else:
+            sys.exit(f'codes_report: {n} has the reporter but none of its ways (no RUN, '
+                     f'RPDOOM or V16CODES)')
+    print("the suite's codes as signals.txt says them (report.asm's run: each fault an item, "
+          "four a round, in fours, the marker, but where this build takes an alternate back): "
+          + ', '.join(new) + "; the doom alone (no code reaches its report): " + ', '.join(doom)
+          + "; v0.16's (no room): " + ', '.join(v16) + ' (and their disks in the disk set)')
+
+
 def signals_report():
     """The signals' alternates (src/common/signals.txt's [alternates]),
     printed: which this build takes (--signals v16, --signal NAME=v16),
@@ -1548,6 +1599,7 @@ def main():
     frame_report()
     pia_report()
     note_report()
+    codes_report()
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,

@@ -396,6 +396,32 @@ name, and every screen shows it at the right of the title bar.
     `-xl` twins), `spk-code-*` (the speaker, in order), and
     `spk-t4dead-fault` now wants the charge's four notes never, not
     "780 Hz never" (the marker's pitch).
+  - **The suite's codes** (the signals' Task 16a; the design's G13 and
+    rows 4, 20, 26-31; Mike: "same 4 is consistent"). Several faults are
+    each a code of their own with their own closer: the doom once, then
+    for each bad bit its bank's long beeps, 1.4 s, its short beeps, 1.4
+    s, the closer, 1.4 s (was: a bank's long beeps once, every bad bit's
+    short beeps, one closer, 1 s between groups); at most four codes a
+    round, the screen has the rest. Every count in fours, the pass beeps
+    too (a 130XE's eight banks are four, a gap, four). Test 1's code is
+    the marker, two long beeps, the failed item's number short, each
+    item its own (was one long, every item's shorts, no marker): two,
+    not the dead test's OS chip's one, as test 1's items aren't the OS
+    chip's parts. The final result plays each bad RAM bank as its number
+    in long beeps and the closer (was one long, then each bank's number
+    in short beeps). The cartridge's RAM summary plays a chip's code as
+    the dead test does: the marker, the fours, GTIA's two short. Images
+    with no room keep 0.15's codes: `diag-8k-02-rom`, `diag-8k-memtest`
+    (and their disks) and the boot disk's RAM test on an 8K machine, its
+    ROM test and its results (the build prints which); a program whose
+    result no code can reach plays the doom alone and leaves the codes'
+    code out. Kept as v0.16's alternates: `final.v16` (new), and the
+    suite's part of `grouping.v16` and `chipcodes.v16`. G2's list of
+    0.15's clashes is empty. The simulator's `--stuck` can be given more
+    than once. Checks: `rep-items-3` (and `-xl`, `-spk`),
+    `rep-items-cap`, `rep-final-banks`, `rep-t1-code` (and `-xl`),
+    `rep-passbeep-xe`, and the `ho-*` chip checks each part's code from
+    the file.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

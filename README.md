@@ -20,9 +20,11 @@ and goes on by itself, so a machine left alone runs on to the ROM test.
 
 ## Ways to run it
 
-All of them show the same tests, screens, colours and beeps (two
-small ones, with no room for some newer sounds, keep the older ones:
-see the guide's [beep code](docs/USER-GUIDE.md#the-beep-code)). **The
+All of them show the same tests, screens and colours, and play the
+same beeps but where an image has no room for the newer sounds and
+keeps the older ones: the 8K standalone dead test, three 8K tapes and
+the boot disk's ROM test and results (see the guide's [beep
+code](docs/USER-GUIDE.md#the-beep-code)). **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an
 8 Mbit MaxFlash flash cartridge (Atarimax), which you
@@ -71,9 +73,10 @@ title bar (`V0.16`). The names here leave the `-v0.16` out.
    test says `CART IN WAY`), and out, it can't be the cause of a fault. Check a BASIC cartridge on its own
    with BASCRC (its own disk or tape).
 3. Watch and listen: green is good, red plus beeps is a fault. Long beeps
-   say where (the RAM bank or the test), short beeps say what (the data
-   bit or the item); in the cartridge's dead test two quick blips first
-   say a chip, not RAM, and a count above four plays in fours.
+   say where (the RAM bank), short beeps say what (the data bit or the
+   item), and a very long low beep ends each fault's code; two quick
+   blips first say a chip or the ROM test, not RAM, and a count above
+   four plays in fours.
 
 Keys at every result (the dead test's fault screen has its own: the
 guide's Keys section), each with a console key and a keyboard key so one

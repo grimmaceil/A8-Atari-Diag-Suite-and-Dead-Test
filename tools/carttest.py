@@ -246,6 +246,43 @@ def sig_beeps(code, prog='dead', **params):
     return out
 
 
+def _several(code, faults, prog):
+    """Code code played with several faults at once (a row whose shape has
+    {...}: the suite plays each fault's part of it in turn, the rest once),
+    as tools/mksignals.py plays it for G2: its expansion, {'notes',
+    'speaker'}, from src/common/signals.txt with the alternates this build
+    took (signals.json's taken: sig-json checks the file is the build's).
+    None with no signals.json."""
+    s = sig()
+    if s is None:
+        return None
+    import mksignals
+    m = mksignals.read(take=s['taken'])
+    fm = [f for f in m['codes'][str(code)]['forms'] if f[0] == prog]
+    if not fm:
+        raise KeyError(f'code {code}: no {prog} shape')
+    return mksignals.play(mksignals.flat(fm[0][2], faults, f'(code {code})'), prog,
+                          m['elements'], m['gaps'], f'(code {code})')
+
+
+def sig_items(code, faults, prog='suite'):
+    """Code code's notes for several faults played together:
+    [(Hz, s, the quiet after it s)], in the order the faults are given
+    (rising: the order the suite plays them). The suite's default plays
+    each fault an item with its own closer (G13: the doom once, then for
+    each its where, what and closer); an alternate's shape may group them
+    (grouping.v16: a bank's bits one item). faults: [{n: 3, d: 4}, ...].
+    (With no signals.json: _NONE's notes, so the check fails.)"""
+    e = _several(code, faults, prog)
+    return [tuple(x) for x in (e or _NONE)['notes']]
+
+
+def sig_speaker_items(code, faults, prog='suite'):
+    """The same (sig_items) on the console speaker: its beeps."""
+    e = _several(code, faults, prog)
+    return [tuple(x) for x in (e or _NONE)['speaker']]
+
+
 def _sigjson(screens, events, out):
     """('fn', ...) sig-json: build/signals.json is there, made from
     src/common/signals.txt as it is now (its md5), and holds every code row
@@ -354,6 +391,32 @@ def _notegap(t0, t1, i, secs, screens, events, out):
         f'{t0}-{t1} s: {q:.3f} s of quiet after note {i}, not {secs:.3f} s']
 
 
+def spknotes(t0, t1, want):
+    """('fn', ...): the speaker's beeps that start from t0 to t1 s (sim.py's
+    speaker()) are want's, [(Hz, s, the quiet after it s)] (sig_speaker's),
+    in order: as many, each within 6% of its Hz (as beeps()) and 2 frames
+    of its length, and the quiet from each one's end to the next one's
+    start within 2 frames, but the last one's (the order and the lengths
+    that beeps() doesn't look at: in fours, the gaps, G5 and G6)."""
+    return ('fn', t1 + NOTE_RUN, functools.partial(_spknotes, t0, t1,
+                                                            tuple(map(tuple, want))))
+
+
+def _spknotes(t0, t1, want, screens, events, out):
+    import sim
+    got = [(t / 1000, f, n / 1000) for t, n, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    fr = 2 * FRAME_S
+    ok = len(got) == len(want) and all(
+        abs(f / wh - 1) <= 0.06 and abs(n - wn) <= fr for (_, f, n), (wh, wn, _) in zip(got, want))
+    q = [b[0] - a[0] - a[2] for a, b in zip(got, got[1:])]
+    if ok and all(abs(x - w[2]) <= fr for x, w in zip(q, want)):
+        return []
+    fmt = lambda xs: ', '.join(f'({f:.0f}, {n:.2f})' for f, n in xs) or 'none'
+    return [f'{t0}-{t1} s: the speaker beeped {fmt((f, n) for _, f, n in got)}, quiet '
+            f'{", ".join(f"{x:.2f}" for x in q)}; not {fmt((f, n) for f, n, _ in want)}, quiet '
+            f'{", ".join(f"{w[2]:.2f}" for w in want[:-1])}']
+
+
 def membss(xl):
     """diag-16k-memtest's copy B's BSS page, where the long test runs from
     at a pass's end (BOUNCE: copy A's BSS label plus the distance to copy B,
@@ -381,6 +444,23 @@ def _rcleared(screens, events, out):
     bad = [f'+{0x40 + i:02X} ${v}' for i, v in enumerate(m[2].split()) if v != '00']
     return [f'BSS ${m[1]}: {len(bad)} of $40-$CE not 0 at the end: '
             + ', '.join(bad[:12]) + (' ...' if len(bad) > 12 else '')] if bad else []
+
+
+def notes_span(want):
+    """A run of notes' length, s, from its first's start to its last's
+    end ([(Hz, s, the quiet after it s)], sig_notes' or sig_items'): so a
+    window can follow the file."""
+    return sum(s + q for _, s, q in want[:-1]) + want[-1][1] if want else 0.0
+
+
+# The suite's many-item codes (the signals' Task 16a), from the file:
+# rep-items-3's bank 3 D4, D5, D6; rep-items-cap's first round, banks 3, 5,
+# 6, 7 D4 (bank 8's, the fifth, waits for the screen); rep-final-banks'
+# final, banks 2 and 3. RICAP: rep-items-cap's doom, s (measured)
+RI3 = sig_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]) if sig() else []
+RIC = sig_items(20, [dict(n=n, d=4) for n in (3, 5, 6, 7)]) if sig() else []
+RFB = sig_items(31, [dict(n=2), dict(n=3)]) if sig() else []
+RICAP = 72.1
 
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
@@ -997,7 +1077,8 @@ CHECKS = {
                                [('ev', t, t + 15, 0xD200, sig_audf('long'), 'max', 0)])])
        for x, m, t, n in (('', [], 15, 3), ('-xl', XL3, 20, 4))},
     **{f'rep-closer{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '3:5:0'],
-                          [notes(t, t + 10, sig_notes(20, 'suite', n=3, d=4)),
+                          [notes(t, round(t + 1 + sig_span(20, 'suite', n=3, d=4), 2),
+                                 sig_notes(20, 'suite', n=3, d=4)),
                            notegap(t, t + 10, 2, sig_notes(20, 'suite', n=3, d=4)[2][2])])
        for x, m, t in (('', [], 21), ('-xl', XL3, 25.5))},
     'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
@@ -1012,6 +1093,88 @@ CHECKS = {
                         ('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'max', 0),
                         ('ev', T1SKXL, T1SKXL + 4, 0xD01A, 0x00, 'max', 0)])
                       + [(T1SKXL + 2, T1SKXL + 4, 'TEST 1 SKIPPED')]),
+    # the suite's codes (the signals' Task 16a; the design's G5, G6, G13 and
+    # rows 4, 20, 26-31): each fault an item with its own closer, at most
+    # four a round, every count in fours, the suite's 1.4 s (gs), all from
+    # signals.txt (sig_items: the doom once, then each fault's item, as the
+    # file's {...} plays them). The 32K tape's RAM faults keep to where its
+    # load and its code never are (bank 3 from power-on, as rep-closer;
+    # $5000-$7FFF, above its image, $0800-$48FF, and its screen, $4C00, for
+    # bank 2; the 130XE's extended banks), so the many-item checks stick
+    # several bits (sim.py's --stuck, given more than once), not one bit
+    # from a time after the load across zero page and the stack (the
+    # plan's first way: the program runs on that RAM).
+    # rep-items-3: bank 3's D4, D5 and D6 stuck at 0: three items, each 3
+    # long, then 4+1, 4+2, 4+3 short, each with its closer, 1.4 s between
+    # where and what, before and after the closer, in one round (the doom
+    # from 23.76 s on a 48K 400/800, 28.59 s on XL3, measured: the RAM
+    # summary's; 23.55 s and 28.25 s on 2031a19's, two records shorter).
+    # v0.16 (the RED): one item, the bank's long once, each
+    # bit's shorts straight, 1 s between groups, one closer
+    **{f'rep-items-3{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '3:5:0', '--stuck', '3:6:0',
+                                                      '--stuck', '3:7:0'],
+                           [notes(t, round(t + 1 + notes_span(RI3), 2), RI3, quiet=True)])
+       for x, m, t in (('', [], 23), ('-xl', XL3, 27.7))},
+    # ... the same with POKEY out (--nopokey: its writes reach nothing): the
+    # same rhythm on the console speaker, at its one pitch (about 980 Hz:
+    # report.asm's delay), each beep's length and the quiet between them
+    # as POKEY's (G1: the lengths are the code there). The speaker's doom
+    # from 23.76 s, as POKEY's. No -xl twin: the speaker is the suite's own
+    # on both machines (report.asm's delay, CONSOL bit 3), and
+    # rep-items-3-xl holds the XL/XE's rhythm
+    'rep-items-3-spk': ('diag-32k-xl-xe.cas', ['--nopokey', '--stuck', '3:5:0', '--stuck', '3:6:0',
+                                               '--stuck', '3:7:0'],
+                        [spknotes(23, round(24 + notes_span(RI3), 2),
+                                  sig_speaker_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]))]),
+    # rep-items-cap: five items, the screen has the rest (G13: at most four
+    # a round): the 130XE's bank 3 and its extended banks (5-8: 4+1 to 4+4
+    # long) each D4 stuck at 0 (the simulator doesn't fault the extended
+    # banks through bank 2's window, as the fault core doesn't:
+    # xl-mode.md:128, so each is its own --stuck xN). The first round plays
+    # banks 3, 5, 6 and 7 and stops: no fifth item (bank 8's) by 2 s after
+    # its last closer, where a fifth's first long would start 1.4 s after
+    # it (the round's pause is 3 s). The doom from 72.61 s (RICAP: the
+    # errors in five banks slow the RAM test), measured
+    'rep-items-cap': ('diag-32k-xl-xe.cas', XE3 + ['--stuck', '3:5:0', '--stuck', 'x0:5:0',
+                                                    '--stuck', 'x1:5:0', '--stuck', 'x2:5:0',
+                                                    '--stuck', 'x3:5:0'],
+                      [notes(RICAP, round(RICAP + 3 + notes_span(RIC), 2), RIC, quiet=True)]),
+    # rep-final-banks: the final result's bad banks (row 31), each its own
+    # item: n long (above 4 as 4+n) and the closer. Banks 2 and 3's D4 stuck
+    # at 0 ($5000-$BFFF: above the image and its screen); START at 26 s, in
+    # the summary's code, goes on to test 1 (NOT JUDGED: RAM FAULT), START at
+    # 33 s the menu, 8 at 37 s the results and the final: the doom (from
+    # 38.32 s, measured), 2 long and the closer, 3 long and the closer, once
+    # (the picture confirmed: QUIET). v0.16: one long, then 2 short and 3
+    # short, one closer
+    'rep-final-banks': ('diag-32k-xl-xe.cas', ['--stuck', '5000-C000:5:0',
+                                               '--con', 'START:26,START:33', '--kb', '35:37:0.3'],
+                        [(37.5, 40, '0 RAM, BANKS      fail 2 3'),
+                         notes(37.8, round(39 + notes_span(RFB), 2), RFB, quiet=True)]),
+    # rep-t1-code: test 1's code (row 30): the marker (two blips, "a chip,
+    # not RAM"), two long (not row 25's one: test 1's items aren't the OS
+    # chip's parts), its item's number short, the closer. t1-steady's run
+    # ($E123 = $00: OS $E000 unknown, item 3; a key at 10 s goes on from the
+    # dead test's fault, START at the RAM summary): the doom from 52.79 s,
+    # measured; the -xl twin the XL/XE's OS ($C123 = $00: OS XL/XE unknown,
+    # item 3 too; a key at 12 s, START at 36 s): from 59.62 s. v0.16: one
+    # long, three short, no marker
+    **{f'rep-t1-code{x}': ('diag-cart-8mbit.car', m + ['--rompoke', poke, '--kb', f'3F:{k}',
+                                                       '--con', f'START:{st}'],
+                           [(t + 1, 'TEST 1 fail, ITEMS 3'),
+                            notes(t, round(t + 1 + sig_span(30, 'suite', i=3), 2),
+                                  sig_notes(30, 'suite', i=3), quiet=True)])
+       for x, m, poke, k, st, t in (('', [], 'E123=00', 10, 30, 52.3),
+                                    ('-xl', XL3, 'C123=00', 12, 36, 59.1))},
+    # rep-passbeep-xe: "that many passed" in fours too (row 4, G5): the
+    # 130XE's eight banks, four, 0.6 s, four, 2 s after the charge (from
+    # 46.31 s; the beeps from 49.27 s, measured), the beeps' quiet as the
+    # file says. v0.16: eight straight
+    'rep-passbeep-xe': ('diag-32k-xl-xe.cas', XE3,
+                        [notes(46, round(49 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
+                               sig_notes(3) + sig_notes(4, 'suite', n=8)),
+                         notes(48.5, round(49 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
+                               sig_notes(4, 'suite', n=8), quiet=True)]),
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape
     # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
     # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at
@@ -1069,11 +1232,14 @@ CHECKS = {
     # stuck bit at $B000-$B0FF (bank 3; clear of copy B, the screen and BSS
     # on both machines) fills bank 3's entries in the first pass (a key at
     # 20 s: B3 D4 on the summary, up from 37.0 s on the 400/800, 44.5 s on
-    # the XL/XE); R, pressed during the code's tones, is taken at the first
-    # pause (48.4 s / 56.0 s, measured): the test again (KEY: END AFTER
-    # PASS), and at the run's end (the peek, 50.5 s / 58.5 s, before the new
-    # pass's first error at $B000: 51.5-52.5 s / 59.5-60.5 s, measured)
-    # every byte of $40-$CE is 0 (a mutant clearing $40-$CF passes these
+    # the XL/XE); R, pressed during the code's tones (latched: rpkey's
+    # SLATCH), is taken at the first pause, after the code's closer and its
+    # 1.4 s (about 50.7 s / 58.1 s, measured: 48.4 s / 56.0 s before the
+    # signals' Task 16a's longer code): the test again (KEY: END AFTER
+    # PASS), and at the run's end (the peek, 52.5 s / 60 s, before the new
+    # pass's first error at $B000, about 3 s after the pause) every byte of
+    # $40-$CE is 0, the reporter's own bytes ($4A-$4E) among them (a mutant
+    # clearing $40-$CF passes these
     # and fails mem-*-pia-a0). e6ebdc4: R stored BSS+$CE alone (mg_c1 with
     # X >= $80: BPL ended it at once), so bank 3's bits, count, first
     # address and values stayed (D3 Task 12b's review)
@@ -1082,7 +1248,7 @@ CHECKS = {
                                 '--bss', hex(membss(c == 'xl')), '--peek', '40-CE'],
                            [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'KEY: END AFTER PASS'),
                             ('fn', t1, _rcleared)])
-       for c, m, r, t0, t1 in (('xl', XL3, 49.5, 44, 58), ('800', [], 42, 36, 50))},
+       for c, m, r, t0, t1 in (('xl', XL3, 49.5, 44, 60), ('800', [], 42, 36, 52.5))},
 }
 
 

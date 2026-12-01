@@ -95,9 +95,31 @@ from mkromid import chipline, line   # noqa: E402
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
 from carttest import notegap, notes   # noqa: E402 (voice 1's notes: the signals' Task 13)
+from carttest import spknotes   # noqa: E402 (the speaker's: the signals' Task 15, shared since 16a)
+from carttest import notes_span, sig_items   # noqa: E402 (several faults' notes: Task 16a)
 from carttest import sig_audf, sig_beeps, sig_notes, sig_span, sig_speaker   # noqa: E402
 #   (each code's sound from src/common/signals.txt: the signals' Task 14a, G11)
 B2D4 = dict(n=2, d=4)           # (bank 2, D4: the beep checks' code, row 20's n and d)
+PROW = {'PIA': 26, 'POKEY': 27, 'ANTIC': 28, 'GTIA': 29}   # (each part's code, the design's
+#   row: the cartridge suite's chip probes play the dead test's, the ho-* checks)
+# The cartridge's RAM summary with the RAM bad and GTIA bad (ho-ramgtia: bank
+# 2 D4; ho-ramchips-row12: banks 2 and 3 D4): the RAM's items, then GTIA's
+# (its notes after the doom), each with its own closer (the signals' Task
+# 16a), from the file
+RAMGTIA = (sig_items(20, [dict(n=2, d=4)]) + sig_notes(29, 'suite')[len(sig_notes(5)):]
+           if carttest.sig() else [])
+RAMCHIPS = (sig_items(20, [dict(n=2, d=4), dict(n=3, d=4)])
+            + sig_notes(29, 'suite')[len(sig_notes(5)):] if carttest.sig() else [])
+
+
+def presses(at, want):
+    """(s1, s2, k8): START after a RAM summary's first round whose code is
+    want (from T, the summary's red: its 1 s of red, the code, the closer's
+    1.4 s, into the round's 3 s pause), START 7 s on (test 1's result: the
+    menu), and 8 3 s on (the results page): so the presses follow the
+    file's code lengths."""
+    s1 = round(at + 3 + notes_span(want))
+    return s1, s1 + 7, s1 + 10
 
 BUILD = carttest.BUILD
 SCRATCH = BUILD / 'scratch'
@@ -664,32 +686,6 @@ def _spkbeep(t0, t1, hz, secs, screens, events, out):
             + (', '.join(f'{f:.0f} Hz {n:.2f} s' for f, n in got) or 'none') + f', not one of {secs:.2f} s']
 
 
-def spknotes(t0, t1, want):
-    """('fn', ...): the speaker's beeps that start from t0 to t1 s (sim.py's
-    speaker()) are want's, [(Hz, s, the quiet after it s)] (sig_speaker's),
-    in order: as many, each within 6% of its Hz (as beeps()) and 2 frames
-    of its length, and the quiet from each one's end to the next one's
-    start within 2 frames, but the last one's (the order and the lengths
-    that beeps() doesn't look at: in fours, the gaps, G5 and G6)."""
-    return ('fn', t1 + carttest.NOTE_RUN, functools.partial(_spknotes, t0, t1,
-                                                            tuple(map(tuple, want))))
-
-
-def _spknotes(t0, t1, want, screens, events, out):
-    import sim
-    got = [(t / 1000, f, n / 1000) for t, n, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
-    fr = 2 * carttest.FRAME_S
-    ok = len(got) == len(want) and all(
-        abs(f / wh - 1) <= 0.06 and abs(n - wn) <= fr for (_, f, n), (wh, wn, _) in zip(got, want))
-    q = [b[0] - a[0] - a[2] for a, b in zip(got, got[1:])]
-    if ok and all(abs(x - w[2]) <= fr for x, w in zip(q, want)):
-        return []
-    fmt = lambda xs: ', '.join(f'({f:.0f}, {n:.2f})' for f, n in xs) or 'none'
-    return [f'{t0}-{t1} s: the speaker beeped {fmt((f, n) for _, f, n in got)}, quiet '
-            f'{", ".join(f"{x:.2f}" for x in q)}; not {fmt((f, n) for f, n, _ in want)}, quiet '
-            f'{", ".join(f"{w[2]:.2f}" for w in want[:-1])}']
-
-
 def round1(code, prog='dead', **params):
     """The end of a window, from the run's start, that takes in a dead-test
     code's first round and nothing of its second (signals.txt's row code:
@@ -1131,8 +1127,11 @@ CHECKS = {
     'a-800': ('diag-cart-8mbit.car', [],
               [(4, 'OS $D800   REV A/B, ANY      $6A5D766E'),
                (4, 'OS $E000   REV B NTSC'), (4, 'OS $F000   REV B NTSC')]),
-    # an unknown or missing OS chip is a fault (test 1's item 3): the ROM
-    # test's code, one long (F_RLONG 96) and three short (F_RSHORT 47)
+    # an unknown or missing OS chip is a fault: the dead test's OS code (the
+    # design's row 25, the signals' Task 15), the marker, one long (F_RLONG
+    # 96) and its part's number short (F_RSHORT 47): three for $E000, part 3
+    # (the suite's test 1 calls the same chip its item 3, row 30's own code:
+    # the marker, two long, three short, the signals' Task 16a)
     'a-poke': ('diag-cart-8mbit.car', ['--rompoke', 'E123=00'],
                [(4, 'OS $E000   unknown'), (4, 'OS $F000   REV B NTSC'),
                 (4, 'DEAD TEST -- FAULT'), ('ev', 2, 9, 0xD200, 96, 'min', 1),
@@ -1426,15 +1425,20 @@ CHECKS = {
     # RAM PASSED  <part> BAD, never ALL PASSED; the border red (C_RED $34,
     # report's) and never green (C_GREEN $C8, C_GFLASH $CC: G10) in the
     # round of the code; the doom, then the part's code as the dead test
-    # plays it, at the ROM test's tones: ANTIC and GTIA 7 long (AUDF1 96),
-    # POKEY 6, the PIA 4, then one short (47) and the closer (144); never
-    # the charge (its first note, AUDF1 81). With POKEY out (ho-nopokey) the
-    # charge's 'max' 0 is vacuous (POKEY's writes are logged nowhere): there
-    # the speaker's beeps() holds the sound to 981 Hz, none at any other
-    # pitch. The code counted by voice 1's notes (notecount(): AUDC1's
-    # on-writes, ruling R54), or with POKEY out by the speaker's beeps (981
-    # Hz: the doom's three, the code's, its short and the closer, 11 for
-    # POKEY's). T, the summary's time, just before its red (measured): a key
+    # plays it, at the ROM test's tones (the signals' Task 16a: the design's
+    # rows 26-29, signals.txt's suite shapes): the marker (two blips, 780
+    # Hz), ANTIC and GTIA 4+3 long (AUDF1 96), POKEY 4+2, the PIA 4, then
+    # one short (47; GTIA two) and the closer, every note's Hz, length and
+    # quiet as the file says (notes(), from T to T + 2 s past the code's
+    # length: the second round's doom comes 4.4 s after its closer ends);
+    # never the charge (its first note, AUDF1 81). With POKEY out
+    # (ho-nopokey) the charge's 'max' 0 is vacuous (POKEY's writes are
+    # logged nowhere): there the speaker's beeps, all at 981 Hz, in the
+    # same rhythm (spknotes()). The long beeps counted too by voice 1's
+    # notes (notecount(): AUDC1's on-writes, ruling R54), the first round's
+    # by T + 12 s. (v0.16's, before the signals' Task 16a: no marker, the
+    # counts straight, GTIA ANTIC's one short.) T, the summary's time, just
+    # before its red (measured): a key
     # or START at 20 s, the hand-over then, 35.21 s on the 400/800 and
     # 39.91 s on the XL/XE; the PIA's cases with no key (P4: with the PIA
     # bad nothing goes on at a press, FX2), the pass's own hand-over at
@@ -1462,7 +1466,11 @@ CHECKS = {
                        ('ev', at, at + 12, 0xD01A, 0xC8, 'max', 0),
                        ('ev', at, at + 12, 0xD01A, 0xCC, 'max', 0),
                        ('ev', at, 70, 0xD200, 81, 'max', 0),
-                       beeps(at, at + 12, {981: n + 5}) if spk else notecount(at, at + 12, 96, n)]
+                       spknotes(at, round(at + 2 + sig_span(PROW[part], 'suite'), 2),
+                                sig_speaker(PROW[part], 'suite')) if spk else
+                       notes(at, round(at + 2 + sig_span(PROW[part], 'suite'), 2),
+                             sig_notes(PROW[part], 'suite'), quiet=True)]
+                      + ([] if spk else [notecount(at, at + 12, 96, n)])
                       + ([(at, 140, 'FOUND: XL/XE  RAM 64K'), (140, 'TEST 1 PASS')]
                          if c == 'pia-a1-30' and t else []))
        for c, a, part, n, spk, a800, axl in (
@@ -1536,11 +1544,14 @@ CHECKS = {
     # hands over), so the suite's RAM test fails bank 2 and chipchk finds
     # GTIA. The summary names both, RAM FAILED  GTIA BAD on a row of its own
     # (15, over the RAM's detail), and counts both (FAILURES: 2); its code
-    # plays the RAM's first (the doom, bank 2's two longs, D4's five shorts,
-    # the closer: no note at 96, T to T + 9.3 s), then the chip's (GTIA's
-    # 7 long at 96, T + 9.3 s to T + 18 s). START at 58 s / 63 s, after
-    # that round, goes on to test 1 (NOT JUDGED: RAM FAULT), START at 65 s
-    # / 70 s the menu (line 0: FAIL 2), 8 at 68 s / 73 s the results page:
+    # plays the RAM's item first (the doom, bank 2's two longs, D4's five
+    # shorts in fours, the closer), then the chip's (GTIA's: the marker,
+    # 4+3 long at 96, two short, the closer), every note as the file says
+    # (the signals' Task 16a: 23.07 s from the doom; 1c88b5d to 2031a19,
+    # no marker, straight, about 17 s). START after that round (presses():
+    # 66 s / 71 s; 58 s / 63 s before the signals' Task 16a) goes on to
+    # test 1 (NOT JUDGED: RAM FAULT), START 7 s on (73 s / 78 s) the menu
+    # (line 0: FAIL 2), 8 3 s on (76 s / 81 s) the results page:
     # line 0 0 RAM, BANKS      FAIL 2 GTIA BAD (the parts after the RAM's
     # items: the line has room), and the final a fault: red, never the
     # charge or green. T, the summary's red, 39.94 s / 44.63 s (measured:
@@ -1551,7 +1562,7 @@ CHECKS = {
                                '--kb', f'3F:20:0.2,35:{k8}:0.2', '--con', f'START:{s1},START:{s2}'],
                           [handed(20, 20.5), (s1, 'FAILURES: 2'), (s1, 'RAM FAILED  GTIA BAD'),
                            (s1, 'DETAIL: BANK 2'), ('ev', at, s1, 0xD01A, 0x34, 'min', 1),
-                           notecount(at, at + 9.3, 96, 0), notecount(at + 9.3, at + 18, 96, 7),
+                           notes(at, round(at + 2 + notes_span(RAMGTIA), 2), RAMGTIA, quiet=True),
                            (s2 - 1, s2, 'TEST 1 NOT JUDGED: RAM FAULT'),
                            (s2 + 0.5, k8, ' 0 RAM              fail 2'),
                            (k8, k8 + 5, '0 RAM, BANKS      fail 2 GTIA BAD'),
@@ -1559,7 +1570,7 @@ CHECKS = {
                            ('ev', at, k8 + 7, 0xD01A, 0xC8, 'max', 0),
                            ('ev', at, k8 + 7, 0xD01A, 0xCC, 'max', 0),
                            ('ev', at, k8 + 7, 0xD200, 81, 'max', 0)])
-       for t, m, at, s1, s2, k8 in (('', [], 39.9, 58, 65, 68), ('-xl', XL3, 44.6, 63, 70, 73))},
+       for t, m, at in (('', [], 39.9), ('-xl', XL3, 44.6)) for s1, s2, k8 in [presses(at, RAMGTIA)]},
     # ... and when the parts don't fit after the RAM's items (ruling R57's
     # row of their own): banks 2 and 3's D4 stuck at 0 from 19 s, GTIA
     # dead and timer 4 dead (the dead test calls both bad; START at 20 s
@@ -1567,17 +1578,22 @@ CHECKS = {
     # where " GTIA POKEY BAD" would end at column 41, so the parts go on
     # row 12, under test 7's: 0 OTHER CHIPS     GTIA POKEY BAD. The summary
     # says RAM FAILED  GTIA POKEY BAD and FAILURES: 4, and its code is
-    # GTIA's (the first in the tree's order: 7 at 96), after the RAM's.
-    # T 42.07 s / 46.76 s (measured); START at 68 s / 73 s, after the
-    # summary's first round, goes on to test 1 (NOT JUDGED), START at 75 s
-    # / 80 s the menu (fail 2 3), 8 at 78 s / 83 s the results page.
+    # GTIA's (the first in the tree's order: the marker, 4+3 at 96, two
+    # short), after the RAM's two items (bank 2 D4, bank 3 D4: each with its
+    # own closer), every note as the file says (32.86 s from the doom).
+    # T 42.07 s / 46.76 s (measured); START after the summary's first round
+    # (presses(): 78 s / 83 s; 68 s / 73 s before the signals' Task 16a)
+    # goes on to test 1 (NOT JUDGED), START 7 s on the menu (fail 2 3), 8 3 s
+    # on the results page.
     # (1c88b5d: no part named on the summary or the results page)
     **{f'ho-ramchips-row12{t}': ('diag-cart-8mbit.car',
                                  m + ['--gtiadead', '--pokeyt4dead', '--stuck', '4000-C000:5:0',
                                       '--stuckat', '19', '--kb', f'35:{k8}:0.2',
                                       '--con', f'START:20,START:{s1},START:{s2}'],
                                  [handed(20, 20.5), (s1, 'FAILURES: 4'),
-                                  (s1, 'RAM FAILED  GTIA POKEY BAD'), notecount(at, s1, 96, 7),
+                                  (s1, 'RAM FAILED  GTIA POKEY BAD'),
+                                  notes(at, round(at + 2 + notes_span(RAMCHIPS), 2), RAMCHIPS,
+                                        quiet=True),
                                   (s2 + 0.5, k8, ' 0 RAM              fail 2 3'),
                                   (k8, k8 + 5, '0 OTHER CHIPS     GTIA POKEY BAD'),
                                   (k8, k8 + 5, '0 RAM, BANKS      fail 2 3'),
@@ -1585,7 +1601,7 @@ CHECKS = {
                                   ('ev', at, k8 + 5, 0xD01A, 0xC8, 'max', 0),
                                   ('ev', at, k8 + 5, 0xD01A, 0xCC, 'max', 0),
                                   ('ev', at, k8 + 5, 0xD200, 81, 'max', 0)])
-       for t, m, at, s1, s2, k8 in (('', [], 42.0, 68, 75, 78), ('-xl', XL3, 46.7, 73, 80, 83))},
+       for t, m, at in (('', [], 42.0), ('-xl', XL3, 46.7)) for s1, s2, k8 in [presses(at, RAMCHIPS)]},
     # no fault: the pass hands over by itself, the chips answer, and the
     # summary says ALL PASSED with its own charge (AUDF1 81 at 32.69 s and
     # 38.14 s, measured with the chips' bank; 546d886's 0.15 s sooner, with
@@ -2146,12 +2162,14 @@ CHECKS = {
     # on at 20.0-20.5 s to the suite's RAM test. On the XL/XE through the
     # gate's DDRB writes (port B is its MMU: they must change no pin, so
     # the OS ROM, BASIC and the self-test stay as they were): its machine
-    # found and test 1 passed (Review Focus 2 and 3). Covers: they pass
-    # without the gate too
+    # found and test 1 passed (Review Focus 2 and 3; test 1 from 118.5 s,
+    # after the RAM summary's three rounds of GTIA's code, measured: by
+    # 110 s before the signals' Task 16a lengthened the code). Covers: they
+    # pass without the gate too
     'go-pia-ok': ('diag-cart-8mbit.car', ['--gtiadead', '--kb', '3F:20:0.2'],
                   [handed(20, 20.5), (45, FOUND48)]),
     'go-pia-ok-xl': ('diag-cart-8mbit.car', XL3 + ['--gtiadead', '--kb', '3F:20:0.2'],
-                     [handed(20, 20.5), (45, 'FOUND: XL/XE'), (110, 'TEST 1 PASS')]),
+                     [handed(20, 20.5), (45, 'FOUND: XL/XE'), (122, 'TEST 1 PASS')]),
     # c-pia-*'s select faults (A0 or A1 at either level, from power-on) with
     # the RAM good and a key at 12 s, on both machines: never on (v0.16, on
     # the XL/XE: on at 12.01 s). (The -xl twins were also D3 Task 5's
