@@ -2179,10 +2179,16 @@ reach (no test 1, and no final with the RAM's results: `XFINAL` or no
 cartridge's bank 2 and test 2's bank, the boot disk's MENU, INPUT,
 PORTS, SOUND and VIDEO, the 8K and 16K tapes without test 1); and
 `V16CODES`, an image or piece with no room (`diag-8k-02-rom`,
-`diag-8k-memtest`, the boot disk's RAM8, ROM and RESULTS: ROM had 3
-bytes, RESULTS keeps test 1's code as ROM plays it), v0.16's code byte
-for byte (a bank's bits one item, counts straight, 0.8 s between groups,
-no marker, every item a round, the pass beeps straight). The
+`diag-8k-memtest`, the boot disk's RAM8 and ROM: ROM has 3 bytes free
+and the new codes take 112 more), v0.16's code byte for byte (a bank's
+bits one item, counts straight, 0.8 s between groups, no marker, every
+item a round, the pass beeps straight). The boot disk's RESULTS has
+the room (464 bytes free after them), so it plays the new codes: on
+the boot disk test 1's own result (ROM) plays v0.16's code and the
+final (RESULTS) the new one (`carttest.py`'s `rep-t1-final-disk`; and
+`rep-final-banks-disk` for row 31; `sig_items_v16codes` gives a
+V16CODES piece's notes from the file: `V16CODES_ALTS`, the three code
+alternates taken). The
 alternates take v0.16's back a row at a time: `grouping.v16` a RAM
 bank's bits one item (`rp_grp`) and no four a round (the gaps and the
 fours are data: `gs` 1.0 s, `g3` 0.2 s); `chipcodes.v16` no marker,
@@ -2864,7 +2870,9 @@ since the signals' Task 16a); `nocharge`, the
 charge's four notes in order never, for the speaker's fault checks,
 whose old "786 Hz never" the marker's blips broke; the signals' Task
 16a's suite codes, `rep-items-3` (and `-xl`, `-spk`), `rep-items-cap`,
-`rep-final-banks`, `rep-t1-code` (and `-xl`), `rep-passbeep-xe`, and the
+`rep-final-banks`, `rep-t1-code` (and `-xl`), `rep-passbeep-xe`, the boot
+disk's `rep-final-banks-disk` and `rep-t1-final-disk` (and `-xl`: its
+final, RESULTS, the new codes; test 1's own, ROM, v0.16's), and the
 `ho-*` chip checks, several faults' notes from the file by `sig_items`,
 which plays a `{...}` shape as `mksignals.py` does). Task 13's longer code and shorter pass
 beeps moved every later time, measured: with no RAM the ROM phase comes

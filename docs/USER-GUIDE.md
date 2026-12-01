@@ -1034,14 +1034,16 @@ after the doom, and version 0.15's codes (see [The dead
 test](#the-dead-test)), and `diag-8k-03-input` (tape, and its disk in
 the disk set) plays the start-up chirp, not the notice, when not every
 test ran. `diag-8k-02-rom` and `diag-8k-memtest` (tapes, and their disks
-in the disk set) and the boot disk's ROM test, its results and its RAM
-test on an 8K machine play the codes as version 0.15 did: a bank's bad
-bits as one code (its long beeps once, then each bit's short ones, a
-pause after each, one closer), test 1's failed items as one code (one
-long beep, each item's number in short ones, no marker), the final
-result's bad banks as one code (one long beep, each bank's number in
-short ones), every count straight, every code each round, and the pass
-beeps straight.
+in the disk set) and the boot disk's ROM test and its RAM test on an 8K
+machine play the codes as version 0.15 did: a bank's bad bits as one
+code (its long beeps once, then each bit's short ones, a pause after
+each, one closer), test 1's failed items as one code (one long beep,
+each item's number in short ones, no marker), every count straight,
+every code each round, and the pass beeps straight. So on the boot disk
+test 1's own result plays its failed items that older way, and the
+final result (on its results page, which has the room) plays them as
+above, each its own code with the marker, as it does the bad banks and
+the pass beeps.
 Version 0.15 also played the pass's beeps per bank long and at 440 Hz,
 the fault's "where" beep.
 

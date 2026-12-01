@@ -412,14 +412,16 @@ name, and every screen shows it at the right of the title bar.
     in short beeps). The cartridge's RAM summary plays a chip's code as
     the dead test does: the marker, the fours, GTIA's two short. Images
     with no room keep 0.15's codes: `diag-8k-02-rom`, `diag-8k-memtest`
-    (and their disks) and the boot disk's RAM test on an 8K machine, its
-    ROM test and its results (the build prints which); a program whose
-    result no code can reach plays the doom alone and leaves the codes'
-    code out. Kept as v0.16's alternates: `final.v16` (new), and the
+    (and their disks) and the boot disk's RAM test on an 8K machine and
+    its ROM test (the build prints which), so on the boot disk test 1's
+    own result plays 0.15's code and its final result the new; a
+    program whose result no code can reach plays the doom alone and
+    leaves the codes' code out. Kept as v0.16's alternates: `final.v16` (new), and the
     suite's part of `grouping.v16` and `chipcodes.v16`. G2's list of
     0.15's clashes is empty. The simulator's `--stuck` can be given more
     than once. Checks: `rep-items-3` (and `-xl`, `-spk`),
-    `rep-items-cap`, `rep-final-banks`, `rep-t1-code` (and `-xl`),
+    `rep-items-cap`, `rep-final-banks`, `rep-t1-code` (and `-xl`), the
+    boot disk's `rep-final-banks-disk` and `rep-t1-final-disk` (and `-xl`),
     `rep-passbeep-xe`, and the `ho-*` chip checks each part's code from
     the file.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each

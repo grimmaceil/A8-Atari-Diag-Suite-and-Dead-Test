@@ -22,8 +22,9 @@ and goes on by itself, so a machine left alone runs on to the ROM test.
 
 All of them show the same tests, screens and colours, and play the
 same beeps but where an image has no room for the newer sounds and
-keeps the older ones: the 8K standalone dead test, three 8K tapes and
-the boot disk's ROM test and results (see the guide's [beep
+keeps the older ones: the 8K standalone dead test, three 8K tapes, and
+the boot disk's ROM test and its RAM test on an 8K machine (see the
+guide's [beep
 code](docs/USER-GUIDE.md#the-beep-code)). **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an

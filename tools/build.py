@@ -1190,10 +1190,13 @@ def build_disk(fast, out=None):
                 'MENU': system('MENU', MENUPC=1),
                 'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (8K: no room for the
                               V16CODES=1),              # XL/XE replacements' names, nor
-                                                        # the new codes: 3 bytes free)
-                'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1,  # (test 1's name
-                                  V16CODES=1),          # numbers: the ROM piece's; and its
-                                                        # codes: test 1's own as in ROM)
+                                                        # the new codes: 3 bytes free; they
+                                                        # take 112 more)
+                'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
+                                                        # numbers: the ROM piece's. The new
+                                                        # codes: it has the room, so test 1's
+                                                        # own result, ROM's, and the final's
+                                                        # differ on the boot disk)
                 'INPUT': system('INPUT', WANT_KB=1, WANT_CON=1),
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),
@@ -1478,17 +1481,17 @@ def note_report():
 
 
 # The signals' Task 16a: every image and piece with the reporter
-# (report.asm), by build/'s name, and what codes_report calls them. A
-# one-load image's later parts (SHLIB) take its first part's.
+# (report.asm), by build/'s name, and what codes_report calls them (each
+# by its whole name: the three lists split them). A one-load image's later
+# parts (SHLIB) take its first part's.
 CODEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k-01-ram",
             'dset-sound16': "the disk set's sound disk (16K)",
-            'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': 'bank 1',
-            'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
-            'diag-memtest-cart': 'its long memory test',
-            'disk-ram8': "the boot disk's RAM8", 'disk-ram16': 'RAM16', 'disk-rom': 'ROM',
-            'disk-results': 'RESULTS', 'disk-menu': 'MENU', 'disk-input': 'INPUT',
-            'disk-ports': 'PORTS', 'disk-sound': 'SOUND', 'disk-video': 'VIDEO',
-            'disk-mem': 'MEM'}
+            'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
+            'cart8m-sysb': "the cartridge's bank 2", 'cart8m-syskb': "the cartridge's test 2 bank",
+            'diag-memtest-cart': "the cartridge's long memory test",
+            **{f'disk-{p.lower()}': f"the boot disk's {p}"
+               for p in ('RAM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'PORTS', 'SOUND',
+                         'VIDEO', 'MEM')}}
 
 
 def codes_report():

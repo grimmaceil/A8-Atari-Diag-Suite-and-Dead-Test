@@ -246,18 +246,18 @@ def sig_beeps(code, prog='dead', **params):
     return out
 
 
-def _several(code, faults, prog):
+def _several(code, faults, prog, take=()):
     """Code code played with several faults at once (a row whose shape has
     {...}: the suite plays each fault's part of it in turn, the rest once),
     as tools/mksignals.py plays it for G2: its expansion, {'notes',
     'speaker'}, from src/common/signals.txt with the alternates this build
-    took (signals.json's taken: sig-json checks the file is the build's).
-    None with no signals.json."""
+    took (signals.json's taken: sig-json checks the file is the build's),
+    and those in take too. None with no signals.json."""
     s = sig()
     if s is None:
         return None
     import mksignals
-    m = mksignals.read(take=s['taken'])
+    m = mksignals.read(take=set(s['taken']) | set(take))
     fm = [f for f in m['codes'][str(code)]['forms'] if f[0] == prog]
     if not fm:
         raise KeyError(f'code {code}: no {prog} shape')
@@ -281,6 +281,20 @@ def sig_speaker_items(code, faults, prog='suite'):
     """The same (sig_items) on the console speaker: its beeps."""
     e = _several(code, faults, prog)
     return [tuple(x) for x in (e or _NONE)['speaker']]
+
+
+# The alternates that take the suite's codes back to v0.16's code, to the
+# table unit (the design's "Every code" As built, Task 16a): what an image
+# or piece build.py gives V16CODES (no room) plays, with the table's other
+# values (the closer, the gap after doom, the pass beep) as the build has them
+V16CODES_ALTS = ('grouping.v16', 'chipcodes.v16', 'final.v16')
+
+
+def sig_items_v16codes(code, faults, prog='suite'):
+    """Code code's notes for several faults (sig_items) as a V16CODES image
+    plays them: v0.16's code with this build's table (V16CODES_ALTS taken)."""
+    e = _several(code, faults, prog, V16CODES_ALTS)
+    return [tuple(x) for x in (e or _NONE)['notes']]
 
 
 def _sigjson(screens, events, out):
@@ -1166,6 +1180,52 @@ CHECKS = {
                                   sig_notes(30, 'suite', i=3), quiet=True)])
        for x, m, poke, k, st, t in (('', [], 'E123=00', 10, 30, 52.3),
                                     ('-xl', XL3, 'C123=00', 12, 36, 59.1))},
+    # The boot disk's final result (its RESULTS piece, which has the room:
+    # Task 16a's fix round 1) plays the suite's codes, rows 30 and 31, while
+    # its ROM piece (3 bytes free: build.py's V16CODES) plays test 1's own
+    # result as v0.16 did, so on the boot disk the two differ (the guide
+    # says so). The release disk (diag-disk.atr: the slow patterns too).
+    # rep-final-banks-disk: rep-final-banks' faults, banks 2 and 3 D4 at 0
+    # (all of them: no piece and no screen is there); START at the RAM
+    # summary (up from 33.0 s; 38.0 s on XL3), test 1 NOT JUDGED (the
+    # notice from 44.37 s; 49.07 s), START the menu, 8 the results and the
+    # final: the doom (from 62.38 s; 67.37 s, measured: 0.22 s later than
+    # with V16CODES, RESULTS two sectors longer), 2 long and the closer, 3
+    # long and the closer, once (the picture confirmed: QUIET).
+    # v0.16 (the RED: RESULTS had V16CODES): one long, 2 short, 3 short,
+    # one closer.
+    # rep-t1-final-disk: test 1 fails on its own (t1-unstable-os's flaky
+    # $E000 chip on the 400/800: items 1 and 4; the XL/XE's OS flaky in its
+    # $C000 half, t1-unstable's: item 1), with no key at the RAM summary
+    # (it goes on by itself): test 1's own result (the ROM piece, from
+    # 57.17 s; 66.74 s) plays v0.16's code (sig_items_v16codes: one long,
+    # the items' shorts, one closer; a cover: the ROM piece is as it was),
+    # START the menu, 8 the results: the final (from 81.38 s; 88.37 s,
+    # measured; 81.15 s and 88.15 s with V16CODES) plays each item its own
+    # code, the marker, two long, the item's number short, the closer.
+    # v0.16 (the RED): v0.16's code there too. No pass-beep check (row 4,
+    # now in fours in RESULTS too): the final's pass needs test 7 run,
+    # which is Mike's (the walk stops before it)
+    **{f'rep-final-banks-disk{x}': ('diag-disk.atr', m + ['--stuck', '4000-C000:5:0',
+                                                          '--con', f'START:{s1},START:{s2}',
+                                                          '--kb', f'35:{k}:0.3'],
+                                    [(k + 1, k + 9, '0 RAM, BANKS      fail 2 3'),
+                                     notes(t, round(t + 5 + notes_span(RFB), 2), RFB, quiet=True)])
+       for x, m, s1, s2, k, t in (('', [], 35, 49, 57, 58), ('-xl', XL3, 40, 54, 62, 63))},
+    **{f'rep-t1-final-disk{x}': ('diag-disk.atr', m + ['--romflaky', flaky, '--con', f'START:{st}',
+                                                       '--kb', f'35:{st + 8}:0.3'],
+                                 [(t1 + 2, f'TEST 1 fail, ITEMS {its}'),
+                                  notes(t1 - 1, round(t1 + 1 + notes_span(sig_items_v16codes(
+                                      30, [dict(i=i) for i in items])), 2),
+                                        sig_items_v16codes(30, [dict(i=i) for i in items]),
+                                        quiet=True),
+                                  (st + 9, st + 17, f'1 ROMS            fail {its}'),
+                                  notes(tf - 3, round(tf + 1 + notes_span(sig_items(
+                                      30, [dict(i=i) for i in items])), 2),
+                                        sig_items(30, [dict(i=i) for i in items]), quiet=True)])
+       for x, m, flaky, items, its, st, t1, tf in (
+           ('', [], 'E000-E400:3', (1, 4), '1 4', 68, 57.17, 81.38),
+           ('-xl', XL3, 'CC00-D000:1', (1,), '1', 75, 66.74, 88.37))},
     # rep-passbeep-xe: "that many passed" in fours too (row 4, G5): the
     # 130XE's eight banks, four, 0.6 s, four, 2 s after the charge (from
     # 46.31 s; the beeps from 49.27 s, measured), the beeps' quiet as the
