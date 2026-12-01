@@ -70,8 +70,14 @@ T1SKH = 85                      # s: t1-skip-held's look (90 before the signals'
                                 # RAM summary's short pass beeps start test 1 4.9 s sooner)
 T1SKF = 68                      # s: t1-skip-fire's
 T1SKS = 51                      # s: t1-skip-firestuck's START (its count about 43.6-63.6 s)
-T1SKT = 70                      # s: t1-skip-startstuck's fire (its count about 62.0-82.0 s;
-                                # 66.9-86.9 s and 75 s before the signals' Task 13)
+T1SKT = 70                      # s: t1-skip-startstuck's fire (its count about 62.7-82.7 s;
+                                # 62.0-82.0 s before the signals' Task 16b, 66.9-86.9 s and
+                                # 75 s before the signals' Task 13)
+T1SKD = 61.7                    # s: START down in t1-skip-held and t1-skip-startstuck, just
+                                # after test 1 starts by itself (61.3 s, measured; 61.0 s and
+                                # 60.6 s before the signals' Task 16b, whose 24 bytes in bank
+                                # 0 put a RAM test loop's branch across a page, ramtest.asm's
+                                # mu_w: the summary 0.7 s later on the XL/XE)
 T1Q8 = 10                       # s: rom-8k-xl-quick's look (its result from 16.1 s before
                                 # 0.16's Task 5b, 12.7 s with the $E000 half only when
                                 # shown)
@@ -431,6 +437,51 @@ def _spknotes(t0, t1, want, screens, events, out):
             f'{", ".join(f"{w[2]:.2f}" for w in want[:-1])}']
 
 
+TICK_S = 0.01                   # s: a tick or a click on the speaker is a burst no longer
+
+
+def spkticks(t0, t1, n, span):
+    """('fn', ...): the console speaker's ticks (or clicks) that start from
+    t0 to t1 s are n: bursts of its bit flipped four times or more (sim.py's
+    speaker(): a click of one or two flips isn't heard as one), each at most
+    TICK_S long, from the first's start to the last's end at most span s
+    (the fixed signals the speaker plays too since the signals' Task 16b:
+    the chirp's three ticks, the typing's nine clicks)."""
+    return ('fn', t1 + NOTE_RUN, functools.partial(_spkticks, t0, t1, n, span))
+
+
+def _spkticks(t0, t1, n, span, screens, events, out):
+    import sim
+    got = [(t / 1000, m / 1000) for t, m, _ in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    ok = (len(got) == n and all(m <= TICK_S for _, m in got)
+          and got[-1][0] + got[-1][1] - got[0][0] <= span)
+    gave = ', '.join(f'{t:.3f} s {m * 1000:.1f} ms' for t, m in got) or 'nothing'
+    return [] if ok else [f'{t0}-{t1} s: the speaker gave {gave}; not {n} ticks of '
+                          f'{TICK_S * 1000:.0f} ms at most within {span} s']
+
+
+def spkaspokey(t0, t1):
+    """('fn', ...): POKEY voice 1's notes that start from t0 to t1 s
+    (voice1_notes) are on the console speaker too: a beep (sim.py's
+    speaker()) for each, starting and ending within 2 frames of it, its
+    pitch within 6% of the note's (as spknotes); at least one note."""
+    return ('fn', t1 + NOTE_RUN, functools.partial(_spkaspokey, t0, t1))
+
+
+def _spkaspokey(t0, t1, screens, events, out):
+    import sim
+    ns = [(t, hz, n) for t, hz, n in voice1_notes(events) if t0 <= t < t1]
+    bs = [(t / 1000, f, m / 1000) for t, m, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    fr = 2 * FRAME_S
+    ok = ns and len(ns) == len(bs) and all(
+        n is not None and abs(bt - t) <= fr and abs(bt + bn - t - n) <= fr
+        and abs(bf / hz - 1) <= 0.06
+        for (t, hz, n), (bt, bf, bn) in zip(ns, bs))
+    fmt = lambda xs: ', '.join(f'{t:.2f} s {hz:.0f} Hz {"held" if n is None else f"{n:.2f} s"}'
+                               for t, hz, n in xs) or 'none'
+    return [] if ok else [f'{t0}-{t1} s: POKEY {fmt(ns)}; the speaker {fmt(bs)}']
+
+
 def membss(xl):
     """diag-16k-memtest's copy B's BSS page, where the long test runs from
     at a pass's end (BOUNCE: copy A's BSS label plus the distance to copy B,
@@ -474,7 +525,8 @@ def notes_span(want):
 RI3 = sig_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]) if sig() else []
 RIC = sig_items(20, [dict(n=n, d=4) for n in (3, 5, 6, 7)]) if sig() else []
 RFB = sig_items(31, [dict(n=2), dict(n=3)]) if sig() else []
-RICAP = 72.1
+RICAP = 71.4                    # (72.1 before the signals' Task 16b, which moved the RAM
+                                # test's code: its loops' page crossings)
 
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
@@ -811,19 +863,22 @@ CHECKS = {
                       (T1SK + 11, T1SK + 15, '0 RAM, BANKS      PASS')]),
     # START held from before the count, or the joystick's fire: never a
     # skip; the count runs to its end, SELF-CHECK OK, a pass (green). An
-    # XL/XE with BASIC (a longer OS read: the count from about 62.0 s;
-    # 66.9 s before the signals' Task 13).
-    # START: test 1 starts by itself at 60.6 s (65.5 s before the signals'
+    # XL/XE with BASIC (a longer OS read: the count from about 62.7 s;
+    # 62.0 s before the signals' Task 16b, 66.9 s before Task 13).
+    # START: test 1 starts by itself at 61.3 s (T1SKD; 60.6 s before the
+    # signals' Task 16b, 65.5 s before the signals'
     # Task 13, whose pass beeps per bank are short: the RAM summary's three
     # rounds on the XL/XE's four banks 4.9 s sooner; the count from 62.0 s,
     # measured; 65.0 s before D3's FX7,
     # stage A's second reads: the hand-over 0.50 s later; the RAM summary's three
     # codes; START held at the summary would wait there for its release);
-    # START down from 61.0 s (65.9 s before the signals' Task 13, 65.4 s
-    # before FX7), in the OS's two reads, for 30 s. Fire: fire
+    # START down from T1SKD (61.0 s before the signals' Task 16b, 65.9 s
+    # before Task 13, 65.4 s before FX7), in the OS's two reads, for 30 s;
+    # TEST 1 PASS from 83.6 s, measured. Fire: fire
     # at the RAM summary (up from 38 s) goes on at once (a stick counts as
     # a new press) and stays down 40 s: the count from about 43.6 s
-    't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--con', 'START:61.0:30'],
+    't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
+                                             '--con', f'START:{T1SKD}:30'],
                      [(T1SKH, 'DIAG CART  SELF-CHECK OK'), (T1SKH, 'TEST 1 PASS'),
                       (T1SKH, T1SKH + 4, 'COLBK $C8'), (T1SKH + 4, '!SKIPPED AT BANK')]),
     't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40'],
@@ -855,8 +910,9 @@ CHECKS = {
     # is only for the key that skipped. t1-skip-firestuck: fire held from
     # the RAM summary (as t1-skip-fire), START at T1SKS in the count: the
     # skip, its line by T1SKS + 3 (with a wait for fire too it would be
-    # 4.2 s later in the simulator, which has no DMA), yellow. t1-skip-startstuck: START down from 61.0 s
-    # (as t1-skip-held), fire at T1SKT. t1-skip-fire2: fire on stick 2
+    # 4.2 s later in the simulator, which has no DMA), yellow.
+    # t1-skip-startstuck: START down from T1SKD (as t1-skip-held), fire at
+    # T1SKT. t1-skip-fire2: fire on stick 2
     # (TRIG1, sim.py's FIRE2) in a 400/800's count, as t1-skip's START
     't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
                                                   '--con', f'START:{T1SKS}'],
@@ -865,7 +921,8 @@ CHECKS = {
                            ('fn', T1SKS + 3, functools.partial(_skipat, T1SKS, T1SKS + 3)),
                            (T1SKS, T1SKS + 3, 'COLBK $1C'), (T1SKS, T1SKS + 5, '!COLBK $C8')]),
     't1-skip-startstuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
-                                                   '--con', 'START:61.0:30', '--joy', f'FIRE:{T1SKT}'],
+                                                   '--con', f'START:{T1SKD}:30',
+                                                   '--joy', f'FIRE:{T1SKT}'],
                            [(T1SKT, T1SKT + 3, 'DIAG CART  SKIPPED AT BANK '),
                             (T1SKT, T1SKT + 3, 'TEST 1 SKIPPED'),
                             ('fn', T1SKT + 3, functools.partial(_skipat, T1SKT, T1SKT + 3)),
@@ -1147,8 +1204,9 @@ CHECKS = {
     # xl-mode.md:128, so each is its own --stuck xN). The first round plays
     # banks 3, 5, 6 and 7 and stops: no fifth item (bank 8's) by 2 s after
     # its last closer, where a fifth's first long would start 1.4 s after
-    # it (the round's pause is 3 s). The doom from 72.61 s (RICAP: the
-    # errors in five banks slow the RAM test), measured
+    # it (the round's pause is 3 s). The doom from 71.89 s (RICAP: the
+    # errors in five banks slow the RAM test), measured (72.61 s before
+    # the signals' Task 16b)
     'rep-items-cap': ('diag-32k-xl-xe.cas', XE3 + ['--stuck', '3:5:0', '--stuck', 'x0:5:0',
                                                     '--stuck', 'x1:5:0', '--stuck', 'x2:5:0',
                                                     '--stuck', 'x3:5:0'],
@@ -1160,11 +1218,15 @@ CHECKS = {
     # 33 s the menu, 8 at 37 s the results and the final: the doom (from
     # 38.32 s, measured), 2 long and the closer, 3 long and the closer, once
     # (the picture confirmed: QUIET). v0.16: one long, then 2 short and 3
-    # short, one closer
-    'rep-final-banks': ('diag-32k-xl-xe.cas', ['--stuck', '5000-C000:5:0',
-                                               '--con', 'START:26,START:33', '--kb', '35:37:0.3'],
-                        [(37.5, 40, '0 RAM, BANKS      fail 2 3'),
-                         notes(37.8, round(39 + notes_span(RFB), 2), RFB, quiet=True)]),
+    # short, one closer. -xl: the same on XL3 (its summary from 29 s: START
+    # at 31, START at 38, 8 at 42; the doom from 43.32 s, measured)
+    **{f'rep-final-banks{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '5000-C000:5:0',
+                                                         '--con', f'START:{s1},START:{s2}',
+                                                         '--kb', f'35:{k}:0.3'],
+                               [(k + 0.5, k + 3, '0 RAM, BANKS      fail 2 3'),
+                                notes(k + 0.8, round(k + 2 + notes_span(RFB), 2), RFB,
+                                      quiet=True)])
+       for x, m, s1, s2, k in (('', [], 26, 33, 37), ('-xl', XL3, 31, 38, 42))},
     # rep-t1-code: test 1's code (row 30): the marker (two blips, "a chip,
     # not RAM"), two long (not row 25's one: test 1's items aren't the OS
     # chip's parts), its item's number short, the closer. t1-steady's run
@@ -1228,13 +1290,54 @@ CHECKS = {
            ('-xl', XL3, 'CC00-D000:1', (1,), '1', 75, 66.74, 88.37))},
     # rep-passbeep-xe: "that many passed" in fours too (row 4, G5): the
     # 130XE's eight banks, four, 0.6 s, four, 2 s after the charge (from
-    # 46.31 s; the beeps from 49.27 s, measured), the beeps' quiet as the
-    # file says. v0.16: eight straight
+    # 45.45 s; the beeps from 48.42 s, measured; 46.31 s and 49.27 s before
+    # the signals' Task 16b moved the RAM test's code, its loops' page
+    # crossings), the beeps' quiet as the file says. v0.16: eight straight
     'rep-passbeep-xe': ('diag-32k-xl-xe.cas', XE3,
-                        [notes(46, round(49 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
+                        [notes(45.1, round(48.1 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
                                sig_notes(3) + sig_notes(4, 'suite', n=8)),
-                         notes(48.5, round(49 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
+                         notes(47.6, round(48.1 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
                                sig_notes(4, 'suite', n=8), quiet=True)]),
+    # rep-badload: a tape that didn't load correctly (row 24: its image's
+    # sum is wrong; D0 stuck at 1 in $4800-$48FF, the 32k+ tape's last
+    # pages, which nothing runs before the sum is checked): the doom (from
+    # 1.38 s, measured), one long, the suite's gs before the closer (G6's
+    # 1.4 s: ruling R83), the closer, from the file. v0.16 (and V16CODES):
+    # 1.0 s before the closer (0.2 s and WAITMS 800)
+    **{f'rep-badload{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '4800-4900:1:1'],
+                           [notes(1, round(2 + sig_span(24, 'suite'), 2), sig_notes(24, 'suite'),
+                                  quiet=True)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # The console speaker gets the fixed signals that were POKEY's alone
+    # (the signals' Task 16b; G7, every sound on both outputs at once; the
+    # design's rows 1, 8, 11 and 12, "Change from v0.16"), where the image
+    # has the room (build.py's speaker_report prints those that keep
+    # v0.16's, POKEY's alone). With POKEY out (--nopokey: its writes reach
+    # nothing) the speaker's are what is heard.
+    # rep-chirp-spk: the suite's start (the 32k+ tape: loaded at once, the
+    # chirp from 0.00 s to 0.15 s): the chirp's three ticks on the speaker,
+    # each a burst of a few milliseconds, all within the chirp. v0.16: none
+    # (the speaker silent until the RAM test's first code)
+    **{f'rep-chirp-spk{x}': ('diag-32k-xl-xe.cas', m + ['--nopokey'],
+                             [spkticks(0, 1, 3, 0.16)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # rep-typing-spk: a cartridge in the way (ram8k-cart800's set-up, a 48K
+    # 800 with BASIC in; -xl ram16k-slotxl's, the XL/XE's slot): the
+    # typing's nine clicks on the speaker too (POKEY's from 1.85 s and
+    # 1.88 s, measured), each a burst of a few milliseconds, in its 0.8 s.
+    # The 16k RAM tape on the XL/XE: the 8k one is a 400/800's. v0.16: none
+    **{f'rep-typing-spk{x}': (img, m + ['--basic', '@BASIC', '--nopokey'],
+                              [spkticks(1, 4, 9, 1.0)])
+       for x, img, m in (('', 'diag-8k-01-ram.cas', []),
+                         ('-xl', 'diag-16k-01-ram.cas', XL3 + ['--slot']))},
+    # rep-needram-spk: a tape that needs more RAM than the machine has (the
+    # 32k+ tape on a 16K 400/800; -xl a 16K XL, as a 600XL): the low tone,
+    # on and off (row 11: POKEY's 220 Hz, 0.6 s on and off, from 0.00 s,
+    # measured), on the speaker as on POKEY: each beep with its note, at
+    # its pitch. v0.16: POKEY's alone
+    **{f'rep-needram-spk{x}': ('diag-32k-xl-xe.cas', m + ['--ram', '0x4000'],
+                               [spkaspokey(0, 4)])
+       for x, m in (('', []), ('-xl', XL3))},
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape
     # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
     # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at

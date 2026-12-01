@@ -13,7 +13,9 @@
 Each check boots a disk image with some simulator options and looks at the
 screen (and the border colour) every 2 s: each text must have been seen by
 its time ('!text': never seen by then). A failed check prints the last
-screen before that time. The plumbing checks use a stand-in
+screen before that time. A check may also look at the sound: ('fn', time,
+f), f(the simulator's logged register writes to that time) its misses
+(the speaker's: sectortone). The plumbing checks use a stand-in
 piece (tools/disktest/stub.asm); the others the real disk from build/.
 
 The images are made first, each once, one after the other (IMAGES:
@@ -21,8 +23,11 @@ build/disktest-stub.atr and build/diag-disk-fast.atr; they write build/ as
 build.py does, so nothing else may build then); then the checks run, each
 its own simulator.
 """
+import functools
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,13 +72,20 @@ def real_disk():
     return build.build_disk(True)
 
 
-def sim(image, args, snaps):
+def sim(image, args, snaps, events=False):
     """Run the simulator: ({time: screen text} for each snapshot time, its
-    stdout, suitepool.ended()'s misses: none if the run went to its end)."""
-    proc = subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(image), *args,
-                           '--snap', ','.join(str(t) for t in snaps),
-                           '--until', str(max(snaps) + 0.5), '--seconds', '9999'],
-                          capture_output=True, text=True)
+    stdout, suitepool.ended()'s misses: none if the run went to its end,
+    and with events its logged register writes, [(line, register, value)]:
+    sim.py's --events, as carttest.py's)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        ev = Path(tmp) / 'ev.txt'
+        proc = subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(image), *args,
+                               *(['--events', str(ev)] if events else []),
+                               '--snap', ','.join(str(t) for t in snaps),
+                               '--until', str(max(snaps) + 0.5), '--seconds', '9999'],
+                              capture_output=True, text=True)
+        log = [tuple(int(x, 16) if i else int(x) for i, x in enumerate(ln.split()))
+               for ln in ev.read_text().splitlines()] if ev.exists() else []
     out = proc.stdout
     screens, cur = {}, None
     for line in out.splitlines():
@@ -82,11 +94,56 @@ def sim(image, args, snaps):
             screens[cur] = line + '\n'
         elif cur is not None:
             screens[cur] += line + '\n'
-    return screens, out, suitepool.ended(proc)
+    return screens, out, suitepool.ended(proc), log
+
+
+def piece_sector(image, name):
+    """The first sector of the boot disk image's piece name (tools/mkatr.py's
+    PIECES), from its boot's own table (dload.asm's dtsl and dtsh, at their
+    labels in build/disk-boot.lab; the boot is sectors 1-4, loaded at
+    $0600): so a check can fail a piece's sector wherever the build put it."""
+    import mkatr
+    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
+                                         (BUILD / 'disk-boot.lab').read_text(encoding='latin-1')
+                                         .splitlines()) if len(p) == 3}
+    disk, i = Path(image).read_bytes(), mkatr.PIECES.index(name)
+    at = lambda a: disk[16 + a - 0x600]     # (the .atr's 16-byte header)
+    return at(lab['DTSL'] + i) | at(lab['DTSH'] + i) << 8
+
+
+SPK_VC = 4 * 15700 / 262        # Hz: the loader's low tone on the speaker (dload.asm's
+                                # dl_in: VCOUNT's bit 4, four periods a frame)
+F_END_HZ = 63921 / (2 * (144 + 1))  # Hz: POKEY's (voice 1 at hw.asm's F_END)
+
+
+def sectortone(t0, t1):
+    """('fn', t1, f): a sector that won't read (dload.asm's dl_err), from
+    the failure to the press: the low tone on POKEY (voice 1, F_END, 220
+    Hz) and on the console speaker (about 240 Hz: SPK_VC), one each from t0
+    to t1 s, the speaker's starting and ending within 2 frames of POKEY's
+    (the signals' Task 16b; the design's row 12, G7: both outputs at once).
+    v0.16: POKEY's alone."""
+    return ('fn', t1, functools.partial(_sectortone, t0, t1))
+
+
+def _sectortone(t0, t1, log):
+    import carttest
+    import sim as simpy
+    fr = 2 * carttest.FRAME_S
+    ns = [(t, hz, n) for t, hz, n in carttest.voice1_notes(log) if t0 <= t < t1]
+    bs = [(t / 1000, f, m / 1000) for t, m, f in simpy.speaker(log) if t0 * 1000 <= t < t1 * 1000]
+    ok = (len(ns) == 1 and len(bs) == 1 and ns[0][2] is not None
+          and abs(ns[0][1] / F_END_HZ - 1) <= 0.05 and abs(bs[0][1] / SPK_VC - 1) <= 0.06
+          and abs(bs[0][0] - ns[0][0]) <= fr and abs(sum(bs[0][::2]) - sum(ns[0][::2])) <= fr)
+    fmt = lambda xs: ', '.join(f'{t:.2f} s {hz:.0f} Hz {"held" if n is None else f"{n:.2f} s"}'
+                               for t, hz, n in xs) or 'none'
+    return [] if ok else [f'{t0}-{t1} s: POKEY {fmt(ns)}; the speaker {fmt(bs)}; not one '
+                          f'{F_END_HZ:.0f} Hz note and one {SPK_VC:.0f} Hz tone with it']
 
 
 # name: (image maker, simulator options, [(time s, text that must be on the
-# screen or its header line by then)]; (after s, time s, text): seen between)
+# screen or its header line by then)]; (after s, time s, text): seen between;
+# ('fn', time s, f): the sound to that time, sectortone's)
 CHECKS = {
     # the boot loads the RAM piece for this machine and enters it
     'stub': (stub_disk, ['--ram', '0xC000'], [(3, 'COLBK $C8')]),
@@ -94,6 +151,23 @@ CHECKS = {
     # a sector that won't read: red, the message, and a key reads it again
     'err': (stub_disk, ['--ram', '0xC000', '--diskerr', '6:2', '--key', '4,6'],
             [(3, 'COLBK $34'), (8, 'COLBK $C8')]),
+    # ... its low tone on the console speaker too (the signals' Task 16b;
+    # the design's row 12): the boot's loader (dload.asm's DLBOOT) on a
+    # 400/800 and an XL/XE, a sector of the stub that fails once (from
+    # 0.11 s, measured) until the key at 4 s; then the piece loads.
+    # disk-sector-spk-menu: a piece's own copy of the loader, the RAM
+    # piece's (RAM16, DLFETCH: the longest, 14 bytes short of page 7's end
+    # before it), going on by itself from its summary to the menu's piece
+    # (from 44.03 s, measured), whose first sector fails once, until the
+    # key at 45 s; then the menu's piece, which goes on to test 1's (its
+    # page by 60 s). The XL/XE only: the code is the boot's
+    # (dl_in), which the stub's pair runs on both machines. v0.16: POKEY's
+    # alone
+    **{f'disk-sector-spk{x}': (stub_disk, m + ['--diskerr', '6:1', '--key', '4'],
+                               [sectortone(0, 4.5), (6, 'COLBK $C8')])
+       for x, m in (('', ['--ram', '0xC000']), ('-xl', ['--xl']))},
+    'disk-sector-spk-menu': (real_disk, ['--xl', '--diskerr', '@MENU:1', '--key', '45'],
+                             [sectortone(40, 45.5), (60, '#1#roms#')]),
     # 16K and up: the one-part RAM test, its summary goes on by itself (the
     # third code), to the menu's piece and the ROM test
     'ram16': (real_disk, ['--xl', '--key', '12'],
@@ -295,16 +369,23 @@ IMAGES = {stub_disk: BUILD / 'disktest-stub.atr', real_disk: BUILD / 'diag-disk-
 
 
 def one(name, image, args, want):
-    """Run one check on its image and print its block: the misses, counted."""
+    """Run one check on its image and print its block: the misses, counted.
+    An option '@PIECE:...' names a piece's first sector (piece_sector)."""
     bad = 0
-    want = [w if len(w) == 3 else (0, *w) for w in want]   # (after, by, text)
-    end = max(t for _, t, _ in want)
-    screens, out, died = sim(image, args, list(range(STEP, end + 1, STEP)))
+    fns = [w for w in want if w[0] == 'fn']
+    want = [w if len(w) == 3 else (0, *w) for w in want if w[0] != 'fn']   # (after, by, text)
+    end = max([t for _, t, _ in want] + [int(-(-w[1] // STEP) * STEP) for w in fns])
+    args = [re.sub(r'^@([A-Z0-9]+)', lambda m: str(piece_sector(image, m[1])), x) for x in args]
+    screens, out, died, log = sim(image, args, list(range(STEP, end + 1, STEP)), bool(fns))
     seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
     miss = [(t, text) for t0, t, text in want
             if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
+    sound = [m for _, _, f in fns for m in f(log)]
     mute = [ln for ln in out.splitlines() if ln.startswith('POKEY: voice')]
-    print(f'{name}: {"PASS" if not miss and not mute and not died else "FAIL"}')
+    print(f'{name}: {"PASS" if not miss and not mute and not died and not sound else "FAIL"}')
+    for m in sound:
+        bad += 1
+        print(' ', m)
     for ln in died:                  # a run that didn't go to its end
         bad += 1
         print(' ', ln)

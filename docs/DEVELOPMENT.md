@@ -1290,12 +1290,14 @@ stops the build if a file doesn't come back the same.
 
 `src/common/boot.asm` is the start of every program:
 
-1. **Alive:** SEI, NMIEN = 0, the screen off, green border and a chirp.
-   Until low RAM has passed, nothing uses the stack or zero page: calls
-   go through `NCALL` (the return address in a BSS vector, one per call
-   level).
+1. **Alive:** SEI, NMIEN = 0, the screen off, green border and a chirp,
+   with three ticks on the console speaker in it (the signals' Task 16b:
+   below). Until low RAM has passed, nothing uses the stack or zero
+   page: calls go through `NCALL` (the return address in a BSS vector,
+   one per call level).
 2. **The image checksum.** A bad sum is the code long ×1, then the end
-   tone: the RAM it loaded into is suspect.
+   tone, 1.4 s apart (`gs`: G6, ruling R83; `V16CODES` v0.16's 1.0 s):
+   the RAM it loaded into is suspect.
 3. **The low RAM test**, $0000-$07FF, non-destructive.
 4. **The RAM size** (one probe per 4K; a block with a few dead bits still
    counts as RAM, an empty bus doesn't), the PIA (`piachk`, where the
@@ -2270,6 +2272,55 @@ bytes; `diag-8k-03-input`, the fullest tape, has 2 bytes left (0.12). `joyc` kee
 line from blocking anything. `NOSHORT` leaves it out (`diag-8k-memtest`:
 no room).
 
+### The fixed signals on the speaker too (the signals' Task 16b)
+
+The design's G7, every sound on both outputs at once: the suite's codes,
+the charge, the doom and the notice were already on the console speaker
+too (`report.asm`'s `delay`, about 980 Hz). Four of the fixed signals
+that were POKEY's alone now play there too, each with POKEY's and each
+writing CONSOL with its key bits (0-2) clear, so no key reads pressed
+(the suite's stuck-stick pews, `stuck.asm`, the design's row 9, are
+still POKEY's alone: that row's change is the dead test's, phase 1):
+
+| Signal (the design's row) | Where | On the speaker |
+|---|---|---|
+| the start-up chirp (1) | `boot.asm`, `ch_tick` | three ticks: on the chirp's steps whose AUDF's low four bits are 4 (68, 52, 36: 0.04 s apart), the bit is Y's bit 2 inverted for the step's 40 lines (10 flips, about 2 kHz, 2.3 ms); the chirp's POKEY timing unchanged |
+| the typing (8) | `report.asm`, `typing` | each click: the bit is X's bit 3 inverted for the click's 80 lines (10 flips, about 980 Hz as the OS's keyclick, 4.6 ms) |
+| too little RAM (11) | `boot.asm`, `rm_tone` | 256 flips, one every 36 lines (218 Hz, 0.59 s on; POKEY's note now 0.59 s too, was 0.60), then 37 x 256 lines off. A flips it: `AUD_ON` and `AUD_OFF` differ only in bit 3 (an `.error` keeps it so). Registers only, as before |
+| a sector that won't read (12) | `dload.asm`, `dl_spk` (in `dl_in`, which `dl_err`'s two loops call) | the bit is VCOUNT's bit 4: 32-line halves, four periods a frame, about 240 Hz, 9 bytes, nothing counted. The OS's VBI, which runs during the loader and writes $08 to CONSOL each frame (`LDX #$08 / STX CONSOL`: $E80B in the 400/800's rev B OS, $C164 in the XL/XE's), does so at the frame's line 248, VCOUNT 124, where bit 4 is set too, so the tone stays steady; and puts the bit back after the press. A counted 36-line half (as `rm_tone`) needed 17 bytes, and the RAM pieces' loader (`DLFETCH`, 240 bytes) had 14 to page 7's end (`DMARK`); with it 249 |
+
+Where an image has no room, it keeps v0.16's (POKEY's alone): `NOTICKS`
+(24 bytes) on `diag-8k-01-ram` and the disk set's copy (14 and 7 bytes
+free after the typing's 8), `diag-8k-02-rom` (23 free) and
+`diag-8k-memtest` (7): each assembled without it stops at "no screen
+block fits in 8K"; `NOSPKERR` on the boot disk's ROM piece (3 free:
+"over $1BFF"), so its own copy of the loader, as it loads the next
+piece, plays POKEY's alone. `build.py`'s `speaker_report` prints the
+lists and stops the build if an image has the chirp or the loader with
+neither the speaker's code nor the flag. The checks: `carttest.py`'s
+`rep-chirp-spk`, `rep-typing-spk` (the 8k RAM tape; `-xl` the 16k one in
+the slot), `rep-needram-spk` (each `-xl`; `spkticks`: n bursts of four
+flips or more, each 10 ms at most; `spkaspokey`: a beep with each of
+POKEY's notes, within 2 frames and 6%), and `disktest.py`'s
+`disk-sector-spk` (`-xl`: the boot's loader on the stub disk) and
+`disk-sector-spk-menu` (RAM16's loader, `DLFETCH`, loading the menu's
+piece, whose first sector `@MENU` names from the disk's own table:
+`piece_sector`; `sectortone`). `disktest.py` takes `('fn', time, f)` now
+(the run's `--events`). The row 24 code's quiet before the closer, 1.4 s
+(`gs`: ruling R83), is `rep-badload` (and `-xl`).
+
+The new code moved the RAM test's (24 bytes in the cartridge's bank 0,
+52 in the 32k+ tape's first part), and with it which of its branches
+cross a page (a taken one that does costs a cycle; compared with the
+listings of the build before): in bank 0 the march's `bvs mu_w` now
+does, so the XL/XE cartridge's RAM summary comes 0.7 s later (test 1
+by itself from 61.3 s, was 60.6 s); in the 32k+ tape `mu_w`'s two and
+`mu_by`'s no longer do (`ac_by`'s and `ac_pg`'s now do), so a 130XE's
+RAM test ends 0.86 s sooner. Measured and moved: `t1-skip-held`'s and
+`t1-skip-startstuck`'s START (`T1SKD`, 61.7 s), `rep-passbeep-xe`'s
+windows (the charge from 45.45 s) and `rep-items-cap`'s (`RICAP`, the
+doom from 71.89 s).
+
 ### The signals file
 
 `src/common/signals.txt` holds every sound and colour the programs give,
@@ -2516,9 +2567,12 @@ runs both, `deadtest.py --static` too).
   `V16_GROUP`, `V16_NORAM`: `skr`, `SKLONG`, `sk_k`, `SXLONG`, `sk_kr`,
   `skf` keep v0.16's code under them, byte for byte the standalone's).
 - **The rot check:** every build assembles the show bank and the
-  cartridge's bank 1 with `SG_ALT` (`build.py`'s `rot()`, into
-  `build/scratch/v16-dead6` and `v16-cart8m-sysa`: two programs, not a
-  second build), so an alternate that no longer assembles (a kind
+  cartridge's banks 1 and 0 with `SG_ALT` (`build.py`'s `rot()`, into
+  `build/scratch/v16-dead6`, `v16-cart8m-sysa` and `v16-cart8m-ram`:
+  three programs, not a second build; bank 0, since the signals' Task
+  16b, for the RAM's report, `RPRAM` with `CHIPCK`: `grouping.v16`'s way
+  into `rp_grp` from `rg_ram` and `rp_have`'s test for the chips, which
+  bank 1 doesn't have), so an alternate that no longer assembles (a kind
   renumbered, a tone block gone) stops the build; the 8K standalone
   takes its six on every build anyway.
 - Run once (the signals' Task 14b, on the v16 build): Task 13's checks
@@ -2573,11 +2627,16 @@ against the bytes MADS shows), and from the bytes the show bank's
   tail calls (`jmp` for `jsr`/`rts`), and leaving out of a format what it
   can't use. `diag-8k-memtest` is the fullest: it builds with `FIREONLY`
   and `NOSHORT`. It and `diag-8k-03-input` build with `BAREVC` too: no
-  room for the counted frame waits (D3's FX3), so the old ones stay there. The boot disk's RAM8 ($0900-$1BFF) and the page-7 loader
-  (250 of its 254 bytes) are close too. Five 8K images and RAM8 have no
-  room for D3's FX9 (`PIACHK`, about 190 bytes: `build.py`'s `NOPIA`), nor
-  does the cartridge's long memory test (its one bank); the boot disk's
-  ROM piece has 14 bytes left with it.
+  room for the counted frame waits (D3's FX3), so the old ones stay there.
+  The boot disk's RAM8 ($0900-$1BFF, 12 bytes left) and the page-7
+  loader (the RAM pieces' copy, `DLFETCH`, 249 of its 254 bytes since the
+  signals' Task 16b's speaker tone) are close too. Five 8K images and
+  RAM8 have no room for D3's FX9 (`PIACHK`, about 190 bytes: `build.py`'s
+  `NOPIA`), nor does the cartridge's long memory test (its one bank); the
+  boot disk's ROM piece has 3 bytes left (`V16CODES`, `NOSPKERR`).
+  `diag-8k-01-ram` (14 bytes left), `diag-8k-02-rom` (23) and
+  `diag-8k-memtest` (7) have no room for the chirp's ticks on the
+  speaker (`NOTICKS`, 24 bytes).
 - **The 130XE window:** a 130XE switches its extra banks in at
   $4000-$7FFF, so the code and BSS that test them must be below $4000.
 - **The XL/XE self-test ROM** appears at $5000-$57FF when PORTB bit 7 is 0:
@@ -2870,7 +2929,8 @@ since the signals' Task 16a); `nocharge`, the
 charge's four notes in order never, for the speaker's fault checks,
 whose old "786 Hz never" the marker's blips broke; the signals' Task
 16a's suite codes, `rep-items-3` (and `-xl`, `-spk`), `rep-items-cap`,
-`rep-final-banks`, `rep-t1-code` (and `-xl`), `rep-passbeep-xe`, the boot
+`rep-final-banks`, `rep-t1-code` (each with `-xl`), `rep-passbeep-xe`,
+the boot
 disk's `rep-final-banks-disk` and `rep-t1-final-disk` (and `-xl`: its
 final, RESULTS, the new codes; test 1's own, ROM, v0.16's), and the
 `ho-*` chip checks, several faults' notes from the file by `sig_items`,

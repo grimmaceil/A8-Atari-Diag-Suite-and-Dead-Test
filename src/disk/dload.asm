@@ -206,7 +206,9 @@ dl_s2	dec DLDR+[dl_cnt-dl_src]
 dl_go	jmp (DLDR+[dl_vec-dl_src])
 
 ; A sector that won't read (the OS's SIO has tried it again already): red,
-; a low tone and the message; a key, START or fire tries it again.
+; a low tone (on the console speaker too: dl_in) and the message; a key,
+; START or fire tries it again (the speaker's bit put back by the OS's VBI
+; within a frame).
 dl_err	lda #C_RED
 	sta COLOR4
 	lda #F_END
@@ -229,8 +231,23 @@ dl_wp	jsr DLDR+[dl_in-dl_src]
 
 ; dl_in: A nonzero (Z clear) while a key is down, or when START or fire
 ; (either stick) has just gone down: those only as a new press, so a stuck
-; one (a short) never holds this up.
-dl_in	lda TRIG0		; bit 0: 0 while fire or START is down
+; one (a short) never holds this up. Its callers loop on it, so it also
+; plays dl_err's low tone on the console speaker (G7, the design's row 12;
+; the signals' Task 16b): the speaker's bit is VCOUNT's bit 4, flipped
+; every 32 scan lines (about 240 Hz: four periods a frame), counted by
+; nothing (no RAM, no register kept) and steady through the OS's VBI,
+; which sets the bit each frame from the frame's line 248, VCOUNT 124,
+; where bit 4 sets it too.
+; CONSOL's key bits (0-2) clear. NOSPKERR (build.py: no room in the
+; piece): POKEY's alone, v0.16's.
+dl_in
+	.ifndef NOSPKERR
+dl_spk	lda VCOUNT
+	lsr
+	and #8
+	sta CONSOL
+	.endif
+	lda TRIG0		; bit 0: 0 while fire or START is down
 	and TRIG1
 	and CONSOL
 	and #1

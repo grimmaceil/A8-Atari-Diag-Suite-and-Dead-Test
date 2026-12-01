@@ -276,7 +276,9 @@ tn_x	jmp (RET1)
 ;   short, GTIA's two (rows 26-29).
 ;   Between rounds the border holds steady red for 3 s.
 ; A bad image checksum reports as one long then the closer, no short: the
-; RAM the loader landed in is suspect but no bit is known (row 24).
+; RAM the loader landed in is suspect but no bit is known (row 24), gs
+; (1.4 s) between them as between any where and closer (G6, ruling R83;
+; V16CODES v0.16's 1.0 s).
 ; signals.txt's alternates take v0.16's back (build.py --signal NAME=v16):
 ; grouping.v16 a RAM bank's bits one item (rp_grp) and no four a round,
 ; its one gap 1 s and counts straight (gs and g3: SG_SU_*); chipcodes.v16
@@ -308,7 +310,11 @@ rp_dm	ldx RCNT
 	beq rp_banks
 	.endif
 	BEEP T_ALONG
-	WAITMS 800
+	.ifdef V16CODES
+	WAITMS 800		; (v0.16's: 1.0 s before the closer)
+	.else
+	WAITLN SG_SU_GSL	; gs before the closer (G6's 1.4 s: ruling R83)
+	.endif
 	BEEP T_END
 	jmp rp_wait
 
@@ -825,7 +831,11 @@ ce_q	lda QUIET
 ; typing: a cartridge in the way: nine clicks of noise, the border white on
 ; each, the gaps between them uneven, like keys being typed. About 0.8 s,
 ; and unlike every other signal (red a fault, green a pass, yellow testing,
-; orange and "pew" a stuck joystick). Leaves voice 1 off and the border
+; orange and "pew" a stuck joystick). Each click on the console speaker
+; too (G7, the design's row 8; the signals' Task 16b): its bit X's bit 3
+; inverted, flipped every 8 lines (about 980 Hz, as the OS's keyclick),
+; $08 (at rest) on the click's first and last lines; CONSOL's key bits
+; (0-2) clear. Leaves voice 1 off, the speaker at rest and the border
 ; black. Uses A, X, Y.
 TY_C	= $0F			; noise (the 5- and 17-bit polys), volume 15
 TY_F	= $04
@@ -838,6 +848,10 @@ ty_clk	lda #C_WHITE
 	sta AUDC1
 	ldx #80			; the click: 80 scan lines (5 ms)
 ty_on	sta WSYNC
+	txa
+	and #8
+	eor #8
+	sta CONSOL
 	dex
 	bne ty_on
 	lda #AUD_OFF

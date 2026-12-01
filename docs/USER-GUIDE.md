@@ -141,8 +141,9 @@ after it: a few seconds each on an 810 or 1050, with `LOADING...` on row
   there beeps as bank 1.
 - **The "hello"** (POKEY item 7) needs 16K; with less it is left out.
 - **A disk error** (a bad sector, the drive door open): red border, a low
-  tone and `DISK ERROR. A KEY TRIES AGAIN` on row 23. Any key, START or
-  fire reads it again.
+  tone (on the console speaker too, a little higher: see [The beep
+  code](#the-beep-code)) and `DISK ERROR. A KEY TRIES AGAIN` on row 23.
+  Any key, START or fire reads it again.
 
 The title bar says `DIAG-DISK`, and the ROM test's self-check line `DIAG
 DISK`.
@@ -992,14 +993,32 @@ Every flash comes with a sound, so you can read the code by eye or by ear.
 
 <!-- /signals: beepcode -->
 
-The pitches are POKEY's, on the TV's sound. The suite also plays each of
-these beeps (the codes, the charge, the doom and the notice, not the
-start-up chirp or the typing) on the console speaker, inside a 400 or
-800 and mixed into the TV's sound on an XL/XE, all at one pitch, about
-980 Hz: there the lengths are the code. The closer (1.2 s) is twice a
-long beep, so it can't be taken for one there. (The
-dead test uses the speaker only with POKEY out: see **With POKEY out**
-in [The dead test](#the-dead-test).)
+The pitches are POKEY's, on the TV's sound. The suite's beep codes and
+these signals play on the console speaker too, at the same time (inside
+a 400 or 800; mixed into the TV's sound on an XL/XE), so a machine
+whose POKEY is out still beeps:
+
+<!-- signals: speaker -->
+
+| On POKEY (the TV's sound) | On the console speaker too | When |
+|---|---|---|
+| the start-up chirp: one rising sweep | three quick ticks in it | a program has started: it is running |
+| typing: nine quick clicks, unevenly spaced | the same nine clicks | a cartridge in the way (see [A cartridge in the way](#a-cartridge-in-the-way)) |
+| a low beep (220 Hz), on and off, 0.6 s each, for ever | the same, with it | straight after loading a tape: the machine has less RAM than the tape needs |
+| a low tone (220 Hz), steady, until a key | a low tone (about 240 Hz), with it | the boot disk: a sector that won't read (see [From the boot disk](#from-the-boot-disk)) |
+| the codes, the charge, the doom, the notice | each beep at one pitch, about 980 Hz: the lengths are the code | the results (the tables above and below) |
+
+<!-- /signals: speaker -->
+
+On the speaker the codes' beeps are all at one pitch: there the lengths
+are the code. The closer (1.2 s) is twice a long beep, so it can't be
+taken for one there. Some images have no room for the start-up chirp's
+ticks and play the chirp on POKEY alone, as version 0.15 did:
+`diag-8k-01-ram`, `diag-8k-02-rom` and `diag-8k-memtest` (tapes, and
+their disks in the disk set); the boot disk's ROM test plays its sector
+tone on POKEY alone too, while it loads the next part. (The dead test
+uses the speaker only with POKEY out: see **With POKEY out** in [The
+dead test](#the-dead-test).)
 
 A fault plays as: the doom and 1.4 s of quiet, then the fault's code:
 long beeps (where), 1.4 s, short beeps (what), 1.4 s, the closer. A count
@@ -1039,7 +1058,8 @@ machine play the codes as version 0.15 did: a bank's bad bits as one
 code (its long beeps once, then each bit's short ones, a pause after
 each, one closer), test 1's failed items as one code (one long beep,
 each item's number in short ones, no marker), every count straight,
-every code each round, and the pass beeps straight. So on the boot disk
+every code each round, the pass beeps straight, and a bad load's code
+with 1 s before its closer, not 1.4 s. So on the boot disk
 test 1's own result plays its failed items that older way, and the
 final result (on its results page, which has the room) plays them as
 above, each its own code with the marker, as it does the bad banks and
@@ -1099,8 +1119,8 @@ Two codes come straight after loading a tape, with no picture: the doom,
 one long beep, then the closer means the tape didn't load into RAM
 correctly (a bad image checksum; see [When something
 fails](#when-something-fails)),
-and only a low beep (220 Hz), on and off, means it needs more RAM than the
-machine has.
+and only a low beep (220 Hz), on and off (on the console speaker too),
+means it needs more RAM than the machine has.
 
 The test numbers are the same on every tape, disk and the cartridge: 0
 RAM, 1 ROMs, 2 keyboard, 3 console keys, 4 joysticks, 5 paddles, 6 POKEY,
@@ -1311,8 +1331,8 @@ A cartridge (BASIC, or any other) switches off the 8K of RAM it sits over,
 $A000-$BFFF, and nothing can switch it back on. So when the RAM reaches
 the cartridge (a 48K 400/800, or any XL/XE but a 16K 600XL), the RAM test
 can't test all of it, and says so:
-- at the start, white flashes and a sound like typing; then it tests the
-  RAM it can reach.
+- at the start, white flashes and a sound like typing (on the console
+  speaker too); then it tests the RAM it can reach.
 - A fault there is reported as ever: red, the code, `FAIL`.
 - With no fault it never says PASS. Bank 3's line says `CART IN WAY`, the
   result line `CARTRIDGE IN: $A000-$BFFF NOT TESTED` (a tape's summary

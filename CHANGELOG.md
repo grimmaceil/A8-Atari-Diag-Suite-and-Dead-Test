@@ -424,6 +424,26 @@ name, and every screen shows it at the right of the title bar.
     boot disk's `rep-final-banks-disk` and `rep-t1-final-disk` (and `-xl`),
     `rep-passbeep-xe`, and the `ho-*` chip checks each part's code from
     the file.
+  - **The chirp, the typing and the loaders' tones on the console speaker
+    too** (the signals' Task 16b; the design's G7 and rows 1, 8, 11, 12;
+    Mike: "All speaking should be console speaker and sound voice"). Four
+    sounds POKEY played alone now sound on the speaker at the same time,
+    so a machine whose POKEY is out still beeps: the start-up chirp's
+    three ticks (about 2 kHz, 0.04 s apart), the typing's nine clicks
+    (about 980 Hz, as the keyboard's click), the too-little-RAM tone (218
+    Hz, on and off with POKEY's 220 Hz; POKEY's on time 0.59 s, was 0.60)
+    and the boot disk's sector tone (about 240 Hz, VCOUNT's bit 4, with
+    POKEY's 220 Hz). No room, POKEY's alone as in 0.15 (the build prints
+    which): the chirp on `diag-8k-01-ram`, `diag-8k-02-rom` and
+    `diag-8k-memtest` (and their disks); the sector tone in the boot
+    disk's ROM piece's loader. A bad load's code (the doom, one long, the
+    closer) has 1.4 s before the closer, as every code (was 1.0 s; ruling
+    R83). The guide's new table of the speaker's sounds comes from the
+    signals file. The rot check assembles the cartridge's bank 0 too (the
+    RAM's report with every alternate). Checks: `rep-chirp-spk`,
+    `rep-typing-spk`, `rep-needram-spk`, `rep-badload` (each with `-xl`),
+    `rep-final-banks-xl`, and the boot disk's `disk-sector-spk` (and
+    `-xl`, `-menu`).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

@@ -97,11 +97,20 @@ PIA = {'PIACHK': 1}
 # test 1's and the chips') keeps v0.16's code for them, byte for byte, and
 # its pass beeps straight; codes_report prints which (and signals.txt's
 # images column says so).
-TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),  # (FOUND: main RAM;
-                                                                             # no PIACHK: no room)
+# NOTICKS: an image with no room for the start-up chirp's three ticks on
+# the console speaker (boot.asm: the signals' Task 16b, G7, 24 bytes)
+# keeps v0.16's chirp, POKEY's alone; NOSPKERR: a boot disk piece with no
+# room for its loader's low tone on the speaker (dload.asm's dl_in, 9
+# bytes) keeps POKEY's alone there; speaker_report prints which (and
+# signals.txt's images column, rows 1 and 12, says so). The typing's
+# clicks and the too-little-RAM tone on the speaker fit every image that
+# has them.
+TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: main RAM; no PIACHK:
+          {'NORAMK': 1, 'NOTICKS': 1}),                   # no room, nor the chirp's ticks)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
           dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,     # XL/XE replacements' names, nor
-               V16CODES=1)),                            # PIACHK, nor the new codes)
+               V16CODES=1, NOTICKS=1)),                 # PIACHK, nor the new codes, nor the
+                                                        # chirp's ticks)
          ('system', 'diag-8k-03-input', ['main.asm'],     # (8K: no room for the
           dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1, BAREVC=1,     # counted frame waits, nor
                NONOTE=1)),                                        # PIACHK, nor the notice)
@@ -120,7 +129,8 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'], {'NORAMK': 1}),
          ('tape2', 'diag-8k-memtest', ['main.asm'], {'OWNTEST': 1, 'NOXL': 1, 'NORAMK': 1, 'NOFONT': 1,
                                                   'FIREONLY': 1, 'NOSHORT': 1,
                                                   'BAREVC': 1,     # (8K: no room, nor PIACHK,
-                                                  'V16CODES': 1}),  # nor the new codes)
+                                                  'V16CODES': 1,   # nor the new codes, nor
+                                                  'NOTICKS': 1}),  # the chirp's ticks)
          ('bounce', 'diag-16k-memtest', [], dict(N16, **PIA, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
 # CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines. (Not
@@ -226,8 +236,11 @@ def mads(src, asm, out, defines):
 # the code that keeps v0.16's ways, with every alternate taken (SG_ALT:
 # build/signals.asm's other half), into build/scratch/v16-<name>: the show
 # bank (the dead test's tables, sq_t144, v0.16's codes under V16_CHIP,
-# V16_GROUP and V16_NORAM) and the cartridge's bank 1 (the suite's table,
-# NOTICE's chirp in partial, RPNOTE's). Not a second build: two programs;
+# V16_GROUP and V16_NORAM), the cartridge's bank 1 (the suite's table,
+# NOTICE's chirp in partial, RPNOTE's) and its bank 0 (the RAM's report,
+# RPRAM with CHIPCK: grouping.v16's way into rp_grp for a RAM bank,
+# rg_ram, and rp_have's test for the chips; the signals' Task 16b, from
+# Task 16a's review). Not a second build: three programs;
 # the 8K standalone takes its alternates (mksignals.py's STANDALONE) on
 # every build anyway. A failure stops the build, as any assembly's does.
 ROTTED = []
@@ -458,6 +471,7 @@ def build_car(fast):
         s1 = new
     else:
         sys.exit('build_car: did not settle')
+    rot('tape1', 'main.asm', f'{pre}-ram', d1)     # (its stage 2 as built: only assembled)
     hello = hello_pak()
     hellopg = len(hello.read_bytes()) // 256
     common = dict(f, **PIA, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
@@ -1189,9 +1203,10 @@ def build_disk(fast, out=None):
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
                 'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (8K: no room for the
-                              V16CODES=1),              # XL/XE replacements' names, nor
+                              V16CODES=1, NOSPKERR=1),  # XL/XE replacements' names, nor
                                                         # the new codes: 3 bytes free; they
-                                                        # take 112 more)
+                                                        # take 112 more; nor its loader's
+                                                        # low tone on the speaker, 9)
                 'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
                                                         # numbers: the ROM piece's. The new
                                                         # codes: it has the room, so test 1's
@@ -1314,7 +1329,8 @@ def build_diskset(fast):
     for n in ('diag-8k-02-rom', 'diag-8k-03-input', 'diag-8k-04-ports', 'diag-8k-06-video'):
         mkatr.plain(BUILD / f'{n}.atr', [tape(n)])
         out.append(BUILD / f'{n}.atr')
-    build('tape1', 'dset-ram', ['main.asm', 'stage2.asm'], dict(f, NORAMK=1, DSKLD=1), '')
+    build('tape1', 'dset-ram', ['main.asm', 'stage2.asm'],      # (as the tape's: no room for
+          dict(f, NORAMK=1, DSKLD=1, NOTICKS=1), '')            # the chirp's ticks)
     s2 = tape('dset-ram-part2')
     if s2 != tape('diag-8k-01-ram-part2'):
         sys.exit("build_diskset: the RAM disk's part 2 isn't the tape's")
@@ -1520,6 +1536,57 @@ def codes_report():
           + "; v0.16's (no room): " + ', '.join(v16) + ' (and their disks in the disk set)')
 
 
+# The signals' Task 16b: every image or piece with the start-up chirp
+# (boot.asm) or the boot disk's loader (dload.asm), by build/'s name, and
+# what speaker_report calls them
+SPKIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k-01-ram",
+           'dset-sound16': "the disk set's sound disk (16K)",
+           'cart8m-ram': "the cartridge's bank 0",
+           'diag-memtest-cart': "the cartridge's long memory test",
+           'disk-boot': "the boot disk's boot", 'dset-boot': "the disk set's boot",
+           **{f'disk-{p.lower()}': f"the boot disk's {p}"
+              for p in ('RAM8', 'RAM16', 'MENU', 'ROM', 'RESULTS', 'INPUT', 'PORTS', 'SOUND',
+                        'VIDEO', 'MEM')}}
+
+
+def speaker_report():
+    """The signals' Task 16b, printed: the images and pieces that play the
+    fixed signals POKEY played alone on the console speaker too (G7; the
+    design's rows 1, 8, 11 and 12): the chirp's three ticks (boot.asm's
+    ch_tick), the typing's clicks (report.asm's typing, where it is: every
+    one has them), the too-little-RAM tone (rm_tone: every one), the
+    boot disk's sector tone (dload.asm's dl_spk); and those given NOTICKS
+    or NOSPKERR (TAPES, build_disk, build_diskset: no room), which keep
+    v0.16's, POKEY's alone. Stops the build if an image has the chirp or
+    the loader with neither its speaker's code nor the flag."""
+    have = {"the chirp's ticks": ([], [], 'CH_STEP', 'CH_TICK', 'NOTICKS',
+                                  ' (and their disks in the disk set)'),
+            'the sector tone': ([], [], 'DL_ERR', 'DL_SPK', 'NOSPKERR', '')}
+    bad = []
+    for n, w in SPKIMGS.items():
+        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab'):     # (a one-load image's
+            if not f.exists():                                     # stage 2: RAM16's loader)
+                continue
+            lab = labels(f)
+            head = open(f, encoding='latin-1').read(4096)
+            for what, (new, old, mark, code, flag, _) in have.items():
+                if mark not in lab:
+                    continue
+                if f' -d:{flag}=' in head:
+                    old.append(w)
+                elif code in lab:
+                    new.append(w)
+                else:
+                    bad.append(f'{w} ({what})')
+    if bad:
+        sys.exit("speaker_report: the speaker's code missing with no flag: " + ', '.join(bad))
+    print("the fixed signals on the console speaker too (G7): the typing's clicks and the "
+          "too-little-RAM tone wherever they are; " + '; '.join(
+              f"{what}: {', '.join(new)}; not (no room, v0.16's, POKEY's alone): "
+              f"{', '.join(old) or 'none'}{also}"
+              for what, (new, old, *_, also) in have.items()))
+
+
 def signals_report():
     """The signals' alternates (src/common/signals.txt's [alternates]),
     printed: which this build takes (--signals v16, --signal NAME=v16),
@@ -1603,6 +1670,7 @@ def main():
     pia_report()
     note_report()
     codes_report()
+    speaker_report()
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,

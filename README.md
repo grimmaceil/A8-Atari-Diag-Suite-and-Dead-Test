@@ -22,7 +22,7 @@ and goes on by itself, so a machine left alone runs on to the ROM test.
 
 All of them show the same tests, screens and colours, and play the
 same beeps but where an image has no room for the newer sounds and
-keeps the older ones: the 8K standalone dead test, three 8K tapes, and
+keeps the older ones: the 8K standalone dead test, four 8K tapes, and
 the boot disk's ROM test and its RAM test on an 8K machine (see the
 guide's [beep
 code](docs/USER-GUIDE.md#the-beep-code)). **The
@@ -156,6 +156,11 @@ longer made.
   (POKEY's six long beeps are four, a gap, two). An OS chip's short beeps
   name its part, GTIA's code is no longer ANTIC's, and bank 1 with no
   RAM is one long beep. The 8K standalone keeps 0.15's codes.
+- **The chirp, the typing and the loaders' tones on the console speaker
+  too:** the start-up chirp's ticks, the typing (a cartridge in the
+  way), the too-little-RAM tone and the boot disk's sector tone now
+  sound on the speaker with POKEY, as the suite's codes already did, so
+  a machine whose POKEY is out still beeps.
 - **A serial console:** every dead-test line goes out of the SIO port as
   text at 9600 baud, for PuTTY on a PC with an SIO2PC adapter. It helps
   most on a machine with no picture, and it leaves a log.

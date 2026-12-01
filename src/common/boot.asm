@@ -75,6 +75,14 @@ entry	sei
 ; run. The OS sized the RAM at power-on (RAMTOP, $6A: a cartridge counts
 ; as the end of RAM). Halt: red border and the low end tone, on and off,
 ; for good. Use the tapes for a smaller machine (the 8k set fits all).
+; On the console speaker too (G7, the design's row 11; the signals' Task
+; 16b): on, 256 flips of its bit, one every 36 scan lines (0.59 s at 218
+; Hz, with POKEY's 220 Hz); off, 37 x 256 lines (0.6 s). AUD_ON and
+; AUD_OFF differ only in bit 3, the speaker's, and have CONSOL's key bits
+; (0-2) clear, so A flips it. No stack or RAM needed: A, X, Y only.
+	.if [AUD_ON^AUD_OFF]<>8 .or [AUD_ON&7]<>0 .or [AUD_OFF&7]<>0
+	.error "rm_tone: AUD_ON and AUD_OFF must differ only in bit 3, bits 0-2 clear"
+	.endif
 	lda $6A
 	cmp #NEEDPG
 	bcs rm_ok
@@ -82,8 +90,19 @@ entry	sei
 	sta COLBK
 	lda #F_END
 	sta AUDF1
-	lda #AUD_ON		; 0.6 s on, 0.6 s off: 37 x 256 scan lines
-rm_tone	sta AUDC1		; each (no stack or RAM needed: X, Y only)
+rm_tone	lda #AUD_ON		; on: POKEY, and the speaker flipped 256 times
+	sta AUDC1
+	ldy #0
+rm_hp	ldx #36
+rm_hl	sta WSYNC
+	dex
+	bne rm_hl
+	eor #AUD_ON^AUD_OFF
+	sta CONSOL
+	dey
+	bne rm_hp
+	lda #AUD_OFF		; off (A was AUD_ON again, the speaker at rest:
+	sta AUDC1		; an even count of flips)
 	ldy #37
 rm_wy	ldx #0
 rm_wx	sta WSYNC
@@ -91,8 +110,7 @@ rm_wx	sta WSYNC
 	bne rm_wx
 	dey
 	bne rm_wy
-	eor #AUD_ON^AUD_OFF	; on <-> off
-	jmp rm_tone
+	beq rm_tone
 rm_ok
 	.endif
 
@@ -115,7 +133,13 @@ clr	sta BSS,x
 	lda #$08
 	sta SPKPH
 
-	; Alive: green and a rising chirp.
+	; Alive: green and a rising chirp (AUDF 80 down to 21, 40 lines a
+	; step), and on the console speaker three ticks in it (G7, the design's
+	; row 1; the signals' Task 16b): on the steps whose AUDF's low four bits
+	; are 4 (68, 52 and 36: 0.04 s apart) the speaker's bit is Y's bit 2
+	; inverted, flipped every 4 lines (about 2 kHz) for the step, $08 (at
+	; rest) on its first and last lines; CONSOL's key bits (0-2) clear.
+	; NOTICKS (build.py: no room): v0.16's chirp, POKEY's alone.
 	lda #C_GREEN
 	sta COLBK
 	lda #AUD_ON
@@ -123,10 +147,25 @@ clr	sta BSS,x
 	ldx #80
 ch_step	stx AUDF1
 	ldy #40
+	.ifndef NOTICKS
+	txa
+	and #$0F
+	cmp #4
+	bne ch_line
+ch_tick	sta WSYNC		; a tick
+	tya
+	asl
+	and #8
+	eor #8
+	sta CONSOL
+	dey
+	bne ch_tick
+	beq ch_next
+	.endif
 ch_line	sta WSYNC
 	dey
 	bne ch_line
-	dex
+ch_next	dex
 	cpx #20
 	bne ch_step
 	lda #AUD_OFF
