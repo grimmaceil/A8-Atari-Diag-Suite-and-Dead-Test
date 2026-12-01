@@ -361,26 +361,37 @@ it stays, red, and plays its code round after round:
 
 <!-- signals: deadcode -->
 
-| The fault | Long beeps | Short beeps | Tones |
-|---|---|---|---|
-| A RAM bank (the first bad one) | the bank, 1-3 | its lowest bad bit + 1 (D0 = 1) | the RAM test's: 440 Hz long, 880 Hz short |
-| An OS chip (a fault on its row) | 1 | 3 | the ROM test's, lower: 330 Hz long, 660 Hz short |
-| ANTIC or GTIA (one code for both) | 7 | 1 | the ROM test's |
-| POKEY | 6 | 1 | the ROM test's |
-| The PIA | 4 | 1 | the ROM test's |
+| The fault | Marker | Long beeps (in fours) | Short beeps (in fours) | Tones |
+|---|---|---|---|---|
+| A RAM bank (the first bad one) | none | the bank, 1-3 | its lowest bad bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: 440 Hz long, 880 Hz short |
+| Bank 1 with no RAM | none | 1 | none: the closer follows | the RAM test's |
+| An OS chip (a fault on its row) | 2 blips | 1 | its part, 1-4: 1 $C000 (an XL/XE's one chip), 2 $D800, 3 $E000, 4 $F000 | the ROM test's, lower: 330 Hz long, 660 Hz short |
+| ANTIC | 2 blips | 4 + 3 | 1 | the ROM test's |
+| GTIA | 2 blips | 4 + 3 | 2 | the ROM test's |
+| POKEY | 2 blips | 4 + 2 | 1 | the ROM test's |
+| The PIA | 2 blips | 4 | 1 | the ROM test's |
 
 <!-- /signals: deadcode -->
 
-The chips' codes are the suite's: test 1's item 3 (an OS ROM that
-matches no Atari revision), and the numbers of the tests that look at
-the chip (7 the video, 6 POKEY, 4 the joysticks on the PIA's ports).
-Bank 1 with no RAM beeps as bank 1, D0 (one long, one short), and a bad
-zero page or stack page as bank 1 and its bad bit; the screen and the
-words tell them apart. Each round starts with the fail tune and 1.4 s of
-quiet, and ends with the closer: a low beep, twice a long one's length
-(1.2 s). (The 8K standalone dead test keeps the older lengths: the closer
-0.6 s, 0.4 s of quiet after the fail tune. It has no room for the longer
-ones.)
+Each code is one sentence: the fail tune and 1.4 s of quiet; for a chip,
+the marker, two quick high blips (780 Hz, 0.1 s each, 0.1 s apart), which
+say "a chip, not RAM", then 0.4 s; the long beeps (where); 1.4 s of quiet;
+the short beeps (what); 1.4 s; and the closer, a low beep twice a long
+one's length (1.2 s). A count above four plays in fours, 0.6 s of quiet
+after each four: POKEY's six long beeps are four, a gap, two; bit D4's
+five short beeps are four, a gap, one. So the marker is all that tells
+the PIA's code (four long, one short) from RAM bank 4, D0's in the suite,
+and POKEY's and ANTIC's from banks 6 and 7. An OS chip's short beeps say
+which part is bad: 1 the XL/XE's one chip ($C000), 2 the 400/800's $D800
+chip, 3 its $E000, 4 its $F000 (the first bad one). GTIA's code is
+ANTIC's with two short beeps, not one. Bank 1 with no RAM is one long
+beep and no short one (the closer follows), and a bad zero page or
+stack page beeps as bank 1 and its bad bit: the screen and the words
+tell them apart. (The 8K standalone dead test keeps version 0.15's codes
+and lengths: no marker, every count played straight with 0.2 s between
+beeps, an OS chip three short for any part, GTIA as ANTIC, bank 1 with no
+RAM as D0, the closer 0.6 s and 0.4 s of quiet after the fail tune. It
+has no room for the new ones.)
 
 The 8 Mbit cartridge then says it: "bank two bit four bad", "bank one no
 RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "E
@@ -456,7 +467,8 @@ the screen shows only the title and one line, `POKEY BAD: BEEPS ON THE
 SPEAKER`, and the code plays on the console speaker instead, round after
 round, the border red and flashing with each beep as before. It is
 always a fault's code, never the charge: with the RAM good, POKEY's (the
-doom, six long beeps, one short, the closer), or, if the dead test
+doom, the marker's two blips, four long beeps, a gap, two more, one
+short, the closer), or, if the dead test
 also found an OS chip, ANTIC or GTIA bad, that part's code in its place
 (one part a round, as in the table above); with it bad, the RAM's. The
 console speaker is:
@@ -518,8 +530,8 @@ the 400/800's $E000 chip. 3. The keys: nothing goes on.
 Each line stays about 1.5 s, then it is spoken, then it comes back for
 about 3 s more so there is time to read it, and the next comes. After
 the last, the round starts again: the tune, the code, the spoken fault,
-the lines. A line takes about 5.5 to 6.5 s in all, a round about 47.5 s
-(about 53 s on an XL/XE).
+the lines. A line takes about 5.5 to 6.5 s in all, a round about 48 s
+(about 54 s on an XL/XE).
 
 | An OS line | Means |
 |---|---|
@@ -995,8 +1007,10 @@ The start-up chirp (one rising sweep, green, as a program starts) says
 only that the program is running. Two images have no room for the
 newer sounds and keep the older ones (as in version 0.15): the 8K
 standalone dead test plays its closer 0.6 s long, with 0.4 s of quiet
-after the doom, and `diag-8k-03-input` (tape, and its disk in the disk
-set) plays the start-up chirp, not the notice, when not every test ran.
+after the doom, and version 0.15's codes (see [The dead
+test](#the-dead-test)), and `diag-8k-03-input` (tape, and its disk in
+the disk set) plays the start-up chirp, not the notice, when not every
+test ran.
 Version 0.15 also played the pass's beeps per bank long and at 440 Hz,
 the fault's "where" beep.
 
@@ -1020,10 +1034,11 @@ no picture can still tell you about.
   fail the doom. Both wait for a key (green or red border).
 - **The cartridge's RAM summary** also plays a chip's code when its
   check of the chips, after the RAM test, finds one bad: the doom, then
-  the chip's code as the dead test plays it, at the ROM test's pitches
-  (seven long beeps for ANTIC or GTIA, six for POKEY, four for the PIA,
-  then one short), then the closer. Only the first bad chip's, in the
-  order ANTIC, GTIA, POKEY, the PIA. When the RAM failed too, the RAM's
+  the chip's code as version 0.15's dead test played it, at the ROM
+  test's pitches (seven long beeps for ANTIC or GTIA, six for POKEY, four
+  for the PIA, then one short: no marker, no fours yet), then the
+  closer. Only the first bad chip's, in the order ANTIC, GTIA, POKEY,
+  the PIA. When the RAM failed too, the RAM's
   codes come first (each bad bank's long beeps and its bits' short ones),
   then the chip's.
 - **The final result**, after any failed test, plays the doom, then a

@@ -217,10 +217,11 @@ def mads(src, asm, out, defines):
 # sounds kept, the design's "Keeping v0.16's sounds"): every build assembles
 # the code that keeps v0.16's ways, with every alternate taken (SG_ALT:
 # build/signals.asm's other half), into build/scratch/v16-<name>: the show
-# bank (the dead test's tables, sq_t144) and the cartridge's bank 1 (the
-# suite's table, NOTICE's chirp in partial, RPNOTE's). Not a second build:
-# two programs; the 8K standalone takes its three alternates on every build
-# anyway. A failure stops the build, as any assembly's does.
+# bank (the dead test's tables, sq_t144, v0.16's codes under V16_CHIP,
+# V16_GROUP and V16_NORAM) and the cartridge's bank 1 (the suite's table,
+# NOTICE's chirp in partial, RPNOTE's). Not a second build: two programs;
+# the 8K standalone takes its alternates (mksignals.py's STANDALONE) on
+# every build anyway. A failure stops the build, as any assembly's does.
 ROTTED = []
 
 

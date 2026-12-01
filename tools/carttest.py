@@ -165,6 +165,9 @@ def sig():
     return _sig[0]
 
 
+_NONE = {'notes': [[1, 99.0, 99.0]] * 64, 'speaker': [[1, 99.0, 99.0]] * 64}   # (sig_expand)
+
+
 def sig_expand(code, prog=None, **params):
     """Code code's expansion in signals.json (a row id of the design's
     "Every code, in one table": its notes, the speaker's, its positions)
@@ -177,14 +180,13 @@ def sig_expand(code, prog=None, **params):
     took (notcomplete.v16: row 7 the start-up chirp), whose check then
     fails, and the checks still load."""
     s = sig()
-    none = {'notes': [[1, 99.0, 99.0]] * 64, 'speaker': [[1, 99.0, 99.0]] * 64}
     if s is None:
-        return none
+        return _NONE
     c = s['codes'][str(code)]
     if 'sound' in c:
         if any(t.startswith(f'{code}.') for a in s.get('taken', ())
                for t, _ in s.get('alternates', {}).get(a, ())):
-            return none
+            return _NONE
         raise KeyError(f'code {code}: {c["sound"]}: no table makes it, so it has no notes')
     got = [x for x in c['expand'] if x['params'] == params and prog in (None, x['prog'])]
     if not got or any(x['notes'] != got[0]['notes'] for x in got):
@@ -197,6 +199,35 @@ def sig_notes(code, prog=None, **params):
     """Code code's notes (sig_expand) as notes() wants them: [(Hz, s, the
     quiet after it s)], from src/common/signals.txt by way of signals.json."""
     return [tuple(x) for x in sig_expand(code, prog, **params)['notes']]
+
+
+def sig_span(code, prog=None, **params):
+    """The same code's length, s: from its first note's start to its last
+    one's end (its notes and the quiet between them, as signals.json has
+    them), so a check's window can follow the file (a --signals v16 build's
+    shorter codes too). 0 for a code with no notes in this build (sig_expand's
+    stand-in: its check fails on the notes, not on a run of hours)."""
+    e = sig_expand(code, prog, **params)
+    if e is _NONE:
+        return 0.0
+    ns = e['notes']
+    return sum(s + q for _, s, q in ns[:-1]) + ns[-1][1]
+
+
+def sig_audf(name):
+    """Element name's AUDF in this build's signals.json (its [elements]
+    row, with the alternates the build took): None with no signals.json."""
+    s = sig()
+    return s['elements'][name]['audf'] if s else None
+
+
+def sig_sound(code):
+    """Code code's sound where no table makes it in this build (its shape
+    "(...)": the sound's words), else None: so a check can expect v0.16's
+    sound where an alternate took the new one out (notcomplete.v16: row 7
+    the start-up chirp)."""
+    s = sig()
+    return s['codes'][str(code)].get('sound') if s else None
 
 
 def sig_speaker(code, prog='dead', **params):
@@ -273,27 +304,38 @@ def voice1_notes(events):
     return out
 
 
-def notes(t0, t1, want):
+def notes(t0, t1, want, quiet=False):
     """('fn', ...): voice 1's notes (voice1_notes) that start from t0 to t1
     s are want's, [(Hz, s)] (sig_notes' (Hz, s, quiet after): its quiet
-    not looked at), in order: as many, each within 5% of its Hz and 2
-    frames of its length (the run goes on NOTE_RUN s past t1, so the last
-    one ends in it). (Shared: deadtest.py's checks use it too.)"""
-    return ('fn', t1 + NOTE_RUN, functools.partial(_notes, t0, t1,
-                                                   tuple((w[0], w[1]) for w in want)))
+    looked at only with quiet), in order: as many, each within 5% of its
+    Hz and 2 frames of its length (the run goes on NOTE_RUN s past t1, so
+    the last one ends in it); with quiet, the quiet from each note's end
+    to the next one's start too, within 2 frames (the gaps: in fours, 0.6
+    s after each four, 1.4 s between where and what: G5, G6), but the
+    last one's. (Shared: deadtest.py's checks use it too.)"""
+    return ('fn', t1 + NOTE_RUN, functools.partial(
+        _notes, t0, t1, tuple((w[0], w[1]) for w in want),
+        tuple(w[2] for w in want[:-1]) if quiet else None))
 
 
 def _fmtnotes(ns):
     return ', '.join(f'({hz:.0f}, {"held" if n is None else f"{n:.2f}"})' for hz, n in ns) or 'none'
 
 
-def _notes(t0, t1, want, screens, events, out):
-    got = [(hz, n) for t, hz, n in voice1_notes(events) if t0 <= t < t1]
-    if len(got) == len(want) and all(abs(hz / wh - 1) <= 0.05 and n is not None
-                                     and abs(n - wn) <= 2 * FRAME_S
-                                     for (hz, n), (wh, wn) in zip(got, want)):
-        return []
-    return [f'{t0}-{t1} s: the notes {_fmtnotes(got)}, not {_fmtnotes(want)}']
+def _notes(t0, t1, want, quiet, screens, events, out):
+    got = [(t, hz, n) for t, hz, n in voice1_notes(events) if t0 <= t < t1]
+    ns = [(hz, n) for _, hz, n in got]
+    if not (len(ns) == len(want) and all(abs(hz / wh - 1) <= 0.05 and n is not None
+                                         and abs(n - wn) <= 2 * FRAME_S
+                                         for (hz, n), (wh, wn) in zip(ns, want))):
+        return [f'{t0}-{t1} s: the notes {_fmtnotes(ns)}, not {_fmtnotes(want)}']
+    if quiet is not None:
+        q = [b[0] - a[0] - a[2] for a, b in zip(got, got[1:])]
+        if any(abs(x - w) > 2 * FRAME_S for x, w in zip(q, quiet)):
+            return [f'{t0}-{t1} s: the quiet after each note '
+                    f'{", ".join(f"{x:.2f}" for x in q)} s, not '
+                    f'{", ".join(f"{w:.2f}" for w in quiet)}']
+    return []
 
 
 def notegap(t0, t1, i, secs):
@@ -841,15 +883,19 @@ CHECKS = {
     # never the start-up chirp, whose sweep's AUDF1 79 no code has), never
     # red, green or the charge (AUDF1 81) from then on; it goes on by
     # itself after three rounds, and test 1 reads its OS lines NOT CHECKED
-    # (PIA) (yellow, no charge: by 40 s). 0ca65d3: ALL PASSED, green and the
-    # charge under the NOT CHECKED row; 72d0227: one chirp, not the notice
+    # (PIA) (yellow, no charge: by 40 s). With notcomplete.v16 taken (row 7
+    # the start-up chirp in this build's file, sig_sound, as rep-notice's:
+    # the signals' Task 15) the chirp's AUDF1 79 in the notice's place.
+    # 0ca65d3: ALL PASSED, green and the charge under the NOT CHECKED row;
+    # 72d0227: one chirp, not the notice
     't1-32k-xl-pia-a1h-8': ('diag-32k-xl-xe.cas', XL3 + ['--piaa1', '1', '--piaaat', '8'],
                             [(90, '7 BANK 4 $C000-$FFFF      NOT CHECKED'),
                              (90, '!7 BANK 4 $C000-$FFFF      NOT FOUND'),
                              (90, '!ALL PASSED'),
                              (90, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'),
                              (15, 30, 'COLBK $1C'),
-                             notes(15, 30, sig_notes(7)), ('ev', 15, 30, 0xD200, 79, 'max', 0),
+                             *([('ev', 15, 30, 0xD200, 79, 'min', 1)] if sig_sound(7) else
+                               [notes(15, 30, sig_notes(7)), ('ev', 15, 30, 0xD200, 79, 'max', 0)]),
                              ('ev', 15, 19, 0xD01A, 0x00, 'max', 0),
                              (90, 'OS XL/XE   NOT CHECKED (PIA)'), (90, '!TEST 1 fail'),
                              ('ev', 12, 90, 0xD01A, 0x34, 'max', 0),
@@ -915,11 +961,14 @@ CHECKS = {
     # src/common/signals.txt (sig_notes: rows 3, 4, 7, 20; the signals' Task
     # 14a, G11: no expectation by hand). rep-passbeep: the per-bank pass beep
     # is short and high, G5 (780 Hz, the charge's last note's pitch) for
-    # 0.2 s, one per bank tested, 2 s after the charge (and every 5 s): the
-    # 32K tape's RAM summary on a good 48K 400/800 (three banks, the charge
-    # from 15.40 s) and on XL3 (four, from 20.11 s), measured; never a long
-    # beep at 438 Hz (AUDF1 72) in the pass, the fault's "where" beep, which
-    # v0.16's pass beep was (0.6 s). rep-closer: the RAM code there (bank 3,
+    # 0.2 s, one per bank tested, 2 s after the charge (and again 5 s after
+    # them): the 32K tape's RAM summary on a good 48K 400/800 (three banks,
+    # the charge from 15.40 s) and on XL3 (four, from 20.11 s), measured;
+    # never a long beep at 438 Hz (AUDF1 72) in the pass, the fault's
+    # "where" beep, which v0.16's pass beep was (0.6 s). Its window and its
+    # pin from the file (the signals' Task 15: a --signals v16 build's
+    # longer pass beeps fit, and its pass beep at the long's AUDF has no
+    # pin: sig_span, sig_audf). rep-closer: the RAM code there (bank 3,
     # D4: the 32K tape's RAM-fault checks keep to bank 3) ends with the
     # closer at 1.2 s (220 Hz), and doom has 1.4 s of quiet after it: the
     # doom from 21.13 s (25.84 s), the closer from 30.07 s (34.78 s), the
@@ -930,7 +979,10 @@ CHECKS = {
     # "alive"; its sweep's AUDF1 79 no code has): t1-skip's run, test 1's
     # result SKIPPED (partial) from 47.26 s, measured; rep-notice-xl, the
     # same on XL3 (no press at the RAM summary: test 1 starts by itself,
-    # its count about 61.5-82.4 s; the notice from 70.26 s, measured). And
+    # its count about 61.5-82.4 s; the notice from 70.26 s, measured). With
+    # notcomplete.v16 taken (row 7 the start-up chirp in this build's file:
+    # sig_sound), the chirp's AUDF1 79 instead, and no notice to look at
+    # (the signals' Task 15: a --signals v16 build passes them too). And
     # the border holds steady yellow through the notice's quiet (the
     # design's row 7, R73: never a black write; signals.txt's notice
     # holds its colour): covers here, as the cartridge's suite runs with
@@ -939,8 +991,10 @@ CHECKS = {
     # stage 2's notdone on the RAM summary, the same NOTICE), which failed
     # before R73. v0.16: one chirp
     **{f'rep-passbeep{x}': ('diag-32k-xl-xe.cas', m,
-                            [notes(t, t + 5, sig_notes(3) + sig_notes(4, 'suite', n=n)),
-                             ('ev', t, t + 15, 0xD200, 72, 'max', 0)])
+                            [notes(t, round(t + 3 + sig_span(3) + sig_span(4, 'suite', n=n), 2),
+                                   sig_notes(3) + sig_notes(4, 'suite', n=n)),
+                             *([] if sig_audf('passbeep') == sig_audf('long') else
+                               [('ev', t, t + 15, 0xD200, sig_audf('long'), 'max', 0)])])
        for x, m, t, n in (('', [], 15, 3), ('-xl', XL3, 20, 4))},
     **{f'rep-closer{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '3:5:0'],
                           [notes(t, t + 10, sig_notes(20, 'suite', n=3, d=4)),
@@ -948,14 +1002,16 @@ CHECKS = {
        for x, m, t in (('', [], 21), ('-xl', XL3, 25.5))},
     'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
                                            '--kb', f'35:{T1SK + 11}:0.3'],
+                   [('ev', T1SK, T1SK + 7, 0xD200, 79, 'min', 1)] if sig_sound(7) else
                    [notes(T1SK, T1SK + 4, sig_notes(7)),
                     ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0),
                     ('ev', T1SK, T1SK + 4, 0xD01A, 0x00, 'max', 0)]),
     'rep-notice-xl': ('diag-cart-8mbit.car', XL3 + ['--con', f'START:{T1SKXL}'],
-                      [notes(T1SKXL, T1SKXL + 4, sig_notes(7)),
-                       ('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'max', 0),
-                       ('ev', T1SKXL, T1SKXL + 4, 0xD01A, 0x00, 'max', 0),
-                       (T1SKXL + 2, T1SKXL + 4, 'TEST 1 SKIPPED')]),
+                      ([('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'min', 1)] if sig_sound(7) else
+                       [notes(T1SKXL, T1SKXL + 4, sig_notes(7)),
+                        ('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'max', 0),
+                        ('ev', T1SKXL, T1SKXL + 4, 0xD01A, 0x00, 'max', 0)])
+                      + [(T1SKXL + 2, T1SKXL + 4, 'TEST 1 SKIPPED')]),
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape
     # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
     # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at

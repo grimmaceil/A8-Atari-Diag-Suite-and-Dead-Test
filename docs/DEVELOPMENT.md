@@ -611,6 +611,51 @@ still had it; its table (`romcrc8.asm`) is still in the show bank,
 unread, and `text.txt`'s `NEEDRAM` line in the standalone's image: taking
 either out moves that image's bytes.
 
+**The codes: the tune's position logic** (`skind`; the signals' Task 15,
+`signals.txt`'s rows 20-29, the design's G4-G6). Each frame that ends a
+note or a gap, `skind` works out the kind X at Y's position (bits 1-5:
+each note and each pause is a position) from the results alone (DDRA,
+DDRB, S, and with the RAM passed stage A's `R_ROMBAD` and rows at
+$0400): no count is kept anywhere. A fault's code: positions 0-2 doom
+(`T_DM1`-`T_DM3`); for a chip (`skr`) the marker, `T_MK1` and
+`T_MK1+1` (two blips at 780 Hz, the charge's last pitch but kinds of
+their own); the long beeps (where: `SKLONG` for a bank, its number 1-3;
+`SXLONG` for a chip, the OS 1, the PIA 4, POKEY 6, ANTIC and GTIA 7);
+the short ones (what: `sk_k`, X the bank's lowest bad bit + 1; `sk_kr`,
+X the chip's count: the OS chip's part, GTIA 2, the others 1); the
+closer (`T_END`); three pauses (`sk_pa`: the first speaks the fault,
+with no RAM anywhere the ROM phase comes in their place). Bank 1 with no
+RAM (DDRA $FF) is `sk1n`: its one long beep, then the closer. **The gaps
+are kinds, not positions:** a count's last beep is a kind whose quiet is
+1.4 s (`T_ALONG7`, `T_BSHORT7`, `T_RLONG7`, `T_RSHORT7`: between where
+and what, before the closer, G6), the fourth with more after it a kind
+whose quiet is 0.6 s (`T_BSHORT3`, `T_RLONG3`: in fours, G5); every
+other beep its element's 0.2 s. So a count of 8 is 8 positions, and the
+longest code (bank 3 D7, or GTIA: 3 + 2 + 7 + 2 + 1 + 3) is 18 of the 31
+(`mksignals.py --positions` prints it; the build stops past 31). The
+fourth is found from the position: a RAM bit's count is 8 at most, so
+only its fourth beep can end a four with more after it (`cmp #3`, `cpx
+#5`), and a chip's long count is a constant (`SXLONG 7` tests the
+fourth only where `n` is over 4); a chip's short count is 4 at most (no
+four to end). An OS chip's part: 1 when row 9's line, stage A's, says
+`OS XL/XE` (its fourth character), else the 400/800's first slot whose
+`R_IDS` is `OSREPL` or more (unknown, not there, unstable or a
+replacement: 2 $D800, 3 $E000, 4 $F000); `OSREPL` is `romtab.asm`'s
+`ROM_REPL`, which the show bank doesn't assemble (`deadtest.py
+--static`'s `static_os_part` checks the two agree). `skr` works out the
+position past doom and the marker once, keeps it in X while A finds the
+chip, then gives X the short count. The tables have 22 kinds (`T_KINDS`;
+mksignals.py's `DEAD`: v0.16's 14, `DEAD_STD`, then the marker's and the
+gap kinds, `ELEMENT/GAP`); the speaker plays every kind with a speaker
+pitch (`SG_SPKK`), the marker at its own tone block, `sq_t40`. v0.16's
+codes are kept under `V16_CHIP` (no marker, the OS three short for any
+part, GTIA ANTIC's code: `SG_CHIPCODES_V16`), `V16_GROUP` (every count
+straight, no last or fourth kind: `SG_GROUPING_V16`; the file's `g3` and
+`g7` are 0.2 s then) and `V16_NORAM` (bank 1 with no RAM through bank 1's
+bits, as D0: `SG_BANK1NORAM_V16`); the 8K standalone takes all three
+(`SG_STD_*`, mksignals.py's `STANDALONE`: an `.error` if not) and its
+image is byte-identical (763fc278...).
+
 **A pass** (the cartridge): the charge with the results up (1.0 s),
 "dead test pass" spoken with the screen off (1.3 s), then the hold
 (`spdone`, `ph_t`): the results again for 12.7 s, so the suite starts
@@ -722,12 +767,14 @@ again). The speaker's screen is always a fault (FX1, ruling R41: R39
 reversed): with the RAM passed, `spk_loop` first sets `R_ROMBAD` bit 3,
 POKEY's, at $0813 (behind a `RAMOK`, before its first `ISFAULT`: the
 speaker loop's one store to RAM, call P1), so its border is red and it
-plays doom, POKEY's code (six long, one short), or, if stage A also
+plays doom, POKEY's code (the marker, 4 + 2 long, one short), or, if stage A also
 found an OS chip, ANTIC or GTIA bad, that part's code in its place (one
 part a round: `skr` plays `R_ROMBAD`'s lowest set bit's, so POKEY's
 never follows), and the end; with the RAM bad, the RAM's code. It has
 no tones for the charge (call P2: `spk_note` has no `SPKK` for kinds
-`T_J1` to `T_J1+3`; one would fall to `spk_nd`, silent). The tones
+`T_J1` to `T_J1+3`; one would fall to `spk_nd`, silent): the chip
+marker's blips, at the charge's last pitch, are kinds of their own
+(`T_MK1`, `T_MK1+1`) with their tone block (`sq_t40`). The tones
 (`SPKTONE`, one per AUDF value: the tune's pitches, a half period of 28
 x (AUDF + 1) cycles, 256 periods at most: so the closer, 1.2 s, is at
 AUDF 149, 213 Hz, where its 256 periods are its length: `closer15`'s
@@ -1411,8 +1458,9 @@ by running the probes, never by a remembered flag:
   RAM's detail) says `RAM FAILED ` and the parts (ruling R57: 36 columns at
   most); `fin` sends a part bad to `report`.
 - The code (`report.asm`, `CHIPCK`: bank 0's library only): after bank 8,
-  as a ninth bank (`RBANK` 9), the first bad part's code as the dead test
-  plays it, at the ROM test's tones: `T_RLONG` 7 times for ANTIC or GTIA,
+  as a ninth bank (`RBANK` 9), the first bad part's code as v0.16's dead
+  test played it (no marker or fours: the signals' Task 16a gives them),
+  at the ROM test's tones: `T_RLONG` 7 times for ANTIC or GTIA,
   6 for POKEY, 4 for the PIA, one `T_RSHORT`, then `T_END`. After the RAM
   banks' codes when the RAM failed too; the doom first, red, never the
   charge.
@@ -2193,26 +2241,33 @@ lines, 16.3 ms).
   and the border's colour in that quiet in the suite (`black`, or its
   flash colour held: the notice's `yellow`, R73; `-` for the dead test's
   own, whose border goes back to its status between notes). A
-  tune's notes are `name.1`, `name.2`, ... (`charge`, `doom`, `notice`),
-  and a shape names the tune. The build checks each Hz against its clock
+  tune's notes are `name.1`, `name.2`, ... (`charge`, `doom`, `notice`,
+  and `marker`, the chip marker's two blips at 780 Hz: the signals' Task
+  15), and a shape names the tune. The build checks each Hz against its clock
   and AUDF, and finds the speaker's AUDF for its pitch, each within 1%.
   The two programs' closers are two elements: `closer` (the suite's, 220
   Hz at 64 kHz) and `closer15` (the dead test's at 15 kHz, plan call P5;
   213 Hz on its speaker).
 - `[gaps]`: G6's `g1` (0.2 s), `g3` (0.6) and `g7` (1.4), and the tunes'
-  own: `gc`, the charge's 0.03, and `gd`, doom's 0.1.
+  own: `gc`, the charge's 0.03, and `gd`, doom's 0.1. `g3` and `g7` are
+  the codes' (a shape's `/4` and its gaps between where and what and
+  before the closer; the dead test's gap kinds); doom's 1.4 s after it
+  and the notice's are their own (`1.4`), so `grouping.v16`, which makes
+  `g3` and `g7` 0.2 s, leaves them.
 - `[colours]`: name, Atari value, RGB (the MiSTer's NTSC palette, as the
   guide's swatches: `tools/docshots.py`), brightness (the value's low
   bits: checked).
 - `[codes]`, columns split by `|`: the design's rows 1-14 and 20-32 (id,
   meaning, shape, status colour, part, phrase, screen text, serial text,
   images). The shape is what plays, as built: element and tune names in
-  order (`long*n`, `short*d+1`); a gap's name, the quiet after the note
-  before it in its place; `+0.8`, that much more quiet (the suite's
+  order (`long*n`, `short*d+1`; `short*d+1/4`, in fours, G5: `g3`'s quiet
+  after each fourth note with more after it); a gap's name, the quiet
+  after the note before it in its place; `+0.8`, that much more quiet (the suite's
   `WAITMS 800` between groups); `pause`, the dead test's silent position.
   `dead: ...; suite: ...` where the dead test (`show.asm`) and the suite
   (`report.asm`) play it differently, a program's parameters before its
-  colon (`dead n=1..3 d=0..7: doom long*n short*d+1 closer15 pause*3`).
+  colon (`dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15
+  pause*3`).
   `(...)` is a sound no table makes yet (the chirp, the typing, the pews,
   the too-little-RAM and sector tones), `-` silence. `{...}` says how a
   program plays several faults of the row together (G2 tries them): what
@@ -2227,20 +2282,29 @@ lines, 16.3 ms).
   (Mike's answer 15; the design's "Keeping v0.16's sounds"). One value a
   row, an alternate taking several: its name (`closer.v16`), what it
   replaces (an element's column, `closer15.length`; a code's, `7.shape`;
-  or `code`, where the code keeps v0.16's way under the flag, which the
-  value names) and v0.16's value. There are four, Task 13's sounds:
-  `closer.v16` (the closer 0.6 s; the dead test's back at 220 Hz on 64
-  kHz, its speaker's AUDF 144), `doomgap.v16` (0.41 s after doom),
-  `passbeep.v16` (the pass beep per bank 438 Hz, 0.6 s) and
-  `notcomplete.v16` (the start-up chirp for "not complete": `code`).
+  a gap's, `g7.seconds`; or `code`, where the code keeps v0.16's way
+  under the flag, which the value names) and v0.16's value. There are
+  seven: Task 13's sounds, `closer.v16` (the closer 0.6 s; the dead
+  test's back at 220 Hz on 64 kHz, its speaker's AUDF 144),
+  `doomgap.v16` (0.41 s after doom), `passbeep.v16` (the pass beep per
+  bank 438 Hz, 0.6 s) and `notcomplete.v16` (the start-up chirp for "not
+  complete": `code`); and Task 15's dead-test codes, `chipcodes.v16`
+  (rows 25-29's shapes with no marker, the OS three short for any part,
+  GTIA ANTIC's: `code`, `show.asm`'s `V16_CHIP`), `grouping.v16` (`g3`
+  and `g7` 0.2 s: every count straight, one gap for every job; `code`,
+  `V16_GROUP`) and `bank1noram.v16` (row 21 as bank 1 D0: `code`,
+  `V16_NORAM`). Each takes its own rows or gaps, so any set of them
+  makes the expectations the code plays (`chipcodes.v16`'s shapes keep
+  `/4` and `g7`, which `grouping.v16` makes straight).
 - `[guide]`, columns split by `|`: the guide's tables, one row a line:
   the table's name (`colours`, `beepcode`, `deadcode`) and its cells as
   the guide shows them, the head first. A value in `{...}` comes from the
   sections above: `{long.length}`, `{doom.3.after}` (as written, a gap's
   seconds), `{long.hz~440}` (the guide's round figure: within 1% of the
-  element's Hz, or the build stops), `{green.rgb}`, `{25.dead.rshort}`
-  (how many of that element's notes the row plays in that program) and
-  `{20.dead.n}` (a parameter's range, `1-3`).
+  element's Hz, or the build stops), `{green.rgb}`, `{26.dead.rshort}`
+  (how many of that element's notes the row plays in that program),
+  `{27.dead.rlong/4}` (that count in fours, `4 + 2`) and `{20.dead.n}`
+  (a parameter's range, `1-3`).
 
 **What it makes.**
 - `build/signals.asm`: the tone tables as MADS macros, which
@@ -2253,7 +2317,12 @@ lines, 16.3 ms).
   elements each program's table holds, in the order its code numbers the
   kinds, and which only under `RPSYS` or `RPNOTE`, is the layout,
   `mksignals.py`'s `SUITE` and `DEAD`; each program's first table macro
-  checks the code's `T_*` numbers against it (`.error`). The speaker's
+  checks the code's `T_*` numbers against it (`.error`). A layout's
+  `ELEMENT/GAP` is a kind of its own: that element with that gap after
+  it (`long/g7`, `short/g3`: the dead test's gap kinds, the signals' Task
+  15; made after the codes are expanded, so a shape names notes and gaps,
+  never these). `DEAD` is v0.16's 14 kinds, `DEAD_STD`, then the
+  marker's two and the six gap kinds. The speaker's
   lines jump to `sq_t<AUDF>`, the tone block `show.asm` keeps for each
   speaker pitch (`sq_t149 SPKTONE 149`): a pitch with no block stops the
   build. The dead test's lengths are the joined timer's counts at the
@@ -2261,10 +2330,12 @@ lines, 16.3 ms).
   gaps at 15 kHz (units x 256 - 1, none 0), the speaker's quiet half
   units. The 8K standalone's tables (`SG_STD_*`, `show.asm` under `.ifdef
   STANDALONE`) are made from the file too, with the alternates it always
-  takes, `mksignals.py`'s `STANDALONE`: `closer.v16`, `doomgap.v16` and
-  `passbeep.v16` (no room for the longer closer's code), every note and
-  gap at 64 kHz (x 1042 - 1, as its `TIMERX` counts); no table is written
-  by hand anywhere now. `hw.asm`'s `F_*` names stay for the code that
+  takes, `mksignals.py`'s `STANDALONE`: `closer.v16`, `doomgap.v16`,
+  `passbeep.v16`, `chipcodes.v16`, `grouping.v16` and `bank1noram.v16`
+  (no room for the longer closer's code or the new codes), in
+  `DEAD_STD`'s table, every note and gap at 64 kHz (x 1042 - 1, as its
+  `TIMERX` counts), its flags `SG_STD_<NAME>_V16` (`show.asm` takes
+  v0.16's code by them); no table is written by hand anywhere now. `hw.asm`'s `F_*` names stay for the code that
   plays a tone itself (`boot.asm`, the disk loader, the keyboard test's
   click). `defs.asm` includes the file (`report.asm` takes its macros
   from there), so every part of a one-load image sees the alternates'
@@ -2282,9 +2353,13 @@ lines, 16.3 ms).
   `sig_notes(code, prog, **params)` (`sig_notes(20, 'dead', n=2, d=4)`;
   with no program, either's where both play the same notes: `sig_notes(3)`,
   the charge), `sig_speaker` and `sig_beeps` (`{Hz: count}`, as
-  `deadtest.py`'s `beeps()` counts the speaker). The code-sound checks
-  (`beep-*`, the `spk-*` that hear a code, `rep-*`,
-  `t1-32k-xl-pia-a1h-8`) take theirs from it, never by hand. `sig-json`
+  `deadtest.py`'s `beeps()` counts the speaker), `sig_span` (a code's
+  length, so a window follows the file: `deadtest.py`'s `round1`, the
+  end of a window over a dead-test code's first round), `sig_audf`, and
+  `sig_sound` (a code whose sound an alternate took out of the tables).
+  The code-sound checks (`beep-*`, `code-*`, the `spk-*` that hear a
+  code, `rep-*`, `t1-32k-xl-pia-a1h-8`) take theirs from it, never by
+  hand. `sig-json`
   (`carttest.py`; a check with no run, `one()`'s image `None`) wants the
   JSON made from `signals.txt` as it is now, with every row.
 
@@ -2311,7 +2386,12 @@ runs both, `deadtest.py --static` too).
 - G2, "no two messages share a rhythm": a rhythm is a message's notes'
   lengths in order (G1: counts and lengths; pitch, colour and the quiet
   between notes aside); a message is a code row with its parameters (the
-  same row and values in both programs is one), or two faults of a row
+  same row and values in both programs is one where both play it alike;
+  where they play it apart, one a program, `prog=dead` and `prog=suite`
+  among its parameters: rows 26-29 since the signals' Task 15, the dead
+  test's with the marker, and a selector may fix it, `S('28',
+  prog='suite')`, so the suite's v0.16 clash can't excuse the dead
+  test's), or two faults of a row
   with `{...}` played together (every set of two: 2,072 now, a bank's two
   bits, two banks, test 1's two items, the final's two banks). Rows 5
   and 6 (doom alone, the closer alone) are parts, not messages. Two may
@@ -2324,27 +2404,32 @@ runs both, `deadtest.py --static` too).
   gains a count plays one message's rhythm for another's and is a clash
   on no list. An entry allows pairs across rows only; two messages of
   one row (a row and its several faults) share only on an entry marked
-  `OWN`. The entries: `G2_SHARED`, the design's pairs on purpose (rows
-  21, 24 and 31 for bank 1; 25 and 30 with the same count, row 25 saying
-  v0.16's 3 until Task 15 gives it its part), and `G2_V16`, v0.16's own
-  clashes, each with the task that ends it: bank 1 no RAM as D0, the OS
-  chip's 1 long 3 short, ANTIC and GTIA, the chips with no marker against
-  the suite's banks 4, 6, 7 D0 (Task 15); test 1's items and the final's
-  banks as bank 1's bits, several faults in one item against another
-  row's message and, `OWN`, within their own row (Task 16a); and bank 1's
-  (n=1), zero page's and the stack's bit d (one code, the design's rows
-  20, 22, 23, not on its named list: a ruling). The lists are checked
+  `OWN`. The entries: `G2_SHARED`, the pairs on purpose (rows 21, 24
+  and 31 for bank 1; 25 and 30 with the same count, row 25's part and
+  row 30's item, once Task 16a gives row 30 its marker; and, ruling R78,
+  bank 1's bit d with the zero page's and the stack's, rows 20 with n=1,
+  22 and 23: the zero page and the stack are bank 1's RAM, the screen
+  and the words say which page), and `G2_V16`, v0.16's own clashes, each
+  with the task that ends it, now the suite's alone (Task 15 ended the
+  dead test's: bank 1 no RAM as D0, the OS chip's 1 long 3 short, ANTIC
+  and GTIA, the chips with no marker): the suite's chip probes, ANTIC
+  and GTIA one code and with no marker against its banks 4, 6, 7 D0;
+  test 1's items and the final's banks as bank 1's bits, several faults
+  in one item against another row's message and, `OWN`, within their own
+  row (all Task 16a). The lists are checked
   against the file: a row, a parameter or a count it doesn't have stops
   the build. An entry no clash uses is printed "no longer: take it off".
   The design's tries are run and printed: bit D4 alone against D3 and D0;
   every set of two bad banks; the PIA, POKEY and ANTIC with their marker
   taken out against the suite's banks 4, 6 and 7 D0 (they must match:
-  only the marker tells them apart; `MARKER`'s elements, `marker` and
-  `blip`, Task 15's); "n passed" against the notice; doom's last note and
-  a long beep against two longs.
+  only the marker tells them apart; `MARKER`'s tune, `marker`, two notes
+  since the signals' Task 15); "n passed" against the notice; doom's
+  last note and a long beep against two longs.
 - The positions: every dead-test code within 31 tune positions (Y bits
   1-5, notes and pauses: `skind`); the longest is printed (18: bank 3,
-  D7).
+  D7, and GTIA's). And every note a dead-test code plays has its kind in
+  `DEAD`'s table, its element with its quiet (the gaps are kinds: a code
+  that wants a gap no kind has stops the build).
 
 **The alternates** (`[alternates]`; the signals' Task 14b).
 - `python tools/build.py --signals v16 --nodeploy` takes every one,
@@ -2360,13 +2445,15 @@ runs both, `deadtest.py --static` too).
   `notcomplete.v16`'s chirp (`defs.asm`'s `NOTICE`, its other way, also
   `NONOTE`'s now: `partial` plays `NOTICE` in every image; `report.asm`
   leaves the notice's kinds out, no `RPNOTE`; `note_report` prints the
-  chirp everywhere).
+  chirp everywhere); the dead test's codes (`show.asm`'s `V16_CHIP`,
+  `V16_GROUP`, `V16_NORAM`: `skr`, `SKLONG`, `sk_k`, `SXLONG`, `sk_kr`,
+  `skf` keep v0.16's code under them, byte for byte the standalone's).
 - **The rot check:** every build assembles the show bank and the
   cartridge's bank 1 with `SG_ALT` (`build.py`'s `rot()`, into
   `build/scratch/v16-dead6` and `v16-cart8m-sysa`: two programs, not a
   second build), so an alternate that no longer assembles (a kind
   renumbered, a tone block gone) stops the build; the 8K standalone
-  takes its three on every build anyway.
+  takes its six on every build anyway.
 - Run once (the signals' Task 14b, on the v16 build): Task 13's checks
   (`beep-closer`, `beep-doomgap`, `spk-closer`, `rep-passbeep`,
   `rep-closer`, `rep-notice`, their `-xl` twins and
@@ -2381,6 +2468,15 @@ runs both, `deadtest.py --static` too).
   makes no table (`notcomplete.v16`: row 7 the chirp) gets, from
   `sig_expand`, notes no run plays: that check fails, and the checks
   still load.
+- Run again in the signals' Task 15, which took those windows and pins
+  from the file too (`round1` and `sig_span` for the windows, `sig_audf`
+  for `rep-passbeep`'s pin, `sig_sound` for `rep-notice`, `-xl` and
+  `t1-32k-xl-pia-a1h-8`, which hear the chirp where `notcomplete.v16`
+  took the notice out): on the `--signals v16` build every `beep-*`,
+  `code-*`, `spk-code-*`, `spk-closer`, `spk-t4dead-fault`,
+  `spk-pokeylate-fault`, `go-pia-late` and `rep-*` check passes with that
+  build's own expectations, and each of Task 15's three alternates alone
+  passes the 18 code checks with its own.
 
 **The tables as built (ruling R75):** `deadtest.py --static`'s
 `static_tables` reads them and compares them, unit for unit, with
@@ -2698,7 +2794,12 @@ as its Hz, from AUDF1 at AUDCTL bit 0's clock, and its length, AUDC1 on
 to off, within 5% and 2 frames; `notegap()` the quiet between two: the
 signals' Task 13's `beep-closer` and `beep-doomgap`, `-xl`, and on the
 speaker `spk-closer`, `-xl`; the suite's `rep-closer`, `rep-passbeep` and
-`rep-notice` in `carttest.py`. The task's longer code and shorter pass
+`rep-notice` in `carttest.py`; the signals' Task 15's `code-*`, each
+dead-test code's notes over its first round with the quiet after each,
+`notes(..., quiet=True)`, its window from the file, `round1`, and on the
+speaker `spk-code-*`, its beeps in order, `spknotes`; `nocharge`, the
+charge's four notes in order never, for the speaker's fault checks,
+whose old "786 Hz never" the marker's blips broke). Task 13's longer code and shorter pass
 beeps moved every later time, measured: with no RAM the ROM phase comes
 1.6 s later each round; the cartridge's test 1, on by itself from the
 RAM summary, 3.6 s sooner on a 48K 400/800 and 4.9 s on an XL/XE; a
@@ -2707,7 +2808,16 @@ press now landed elsewhere, moved by that: the `rid-*` turns' (and
 their presses), `self-*`, `SELFXL`, `GAMET`, `t1-skip-held`,
 `t1-skip-startstuck`, `t1-ramfault`, `vc-stuck0-final`, `beep-b2d4`;
 `wait-vc200-noram` lost its screen look, which no 0.5 s look catches
-by 130 s now: the console and the words prove its line), the keys
+by 130 s now: the console and the words prove its line. Task 15's codes
+moved them again, measured against Task 14b's build: with no RAM the ROM
+phase 0.8 s later a round (bank 1 with no RAM's long beep has 1.4 s
+after it and no short beep follows; the no-RAM round 47.3 to 48.1 s,
+53.4 to 54.3 s on an XL/XE), 2.4 s where the RAM rows read bank 1's D0
+bad (no PIA at all, its A1 at 0); bank 3 D4's code 2.86 s longer.
+`rid-hold`, `rid-hold-select`, `rid-hold-option`, `rid-nopia`,
+`rid-pia`, `rid-keyword`, `rid-keyword-0`, `rid-pia-a1-noram`, `-xl`,
+`-xe` and `con-fault-start`'s START moved by that; `go-pia-late`'s PIA
+code and its never-the-charge pins come from the file), the keys
 (any key goes on only with the RAM good, a held one only once released;
 never with no RAM), the OS chips (`--rompoke`, `--nochip`, a replacement),
 the other chips, the speech, test 1's self-check (`--carpoke`; its time

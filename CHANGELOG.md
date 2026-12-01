@@ -372,6 +372,30 @@ name, and every screen shows it at the right of the title bar.
     for unit, as `build/signals.json` has it: ruling R75). The guide's
     "Reading the results" ends with "Where to read more", the signals
     research's sources; the sources list has them too.
+  - **The dead test's codes** (the signals' Task 15; the design's rows
+    20-29, G4-G6; Mike: the marker with today's numbers, "same 4 is
+    consistent", GTIA apart from ANTIC). Each code is one sentence: the
+    doom, 1.4 s; for a chip the marker, two blips at 780 Hz (0.1 s each,
+    0.1 s apart), 0.4 s; the long beeps; 1.4 s; the short beeps; 1.4 s;
+    the closer. A count above four plays in fours with 0.6 s after each
+    four (POKEY's six long beeps are four, a gap, two; bit D4's five
+    short ones are four, a gap, one). An OS chip's short beeps are its
+    part (1 an XL/XE's one chip, 2 $D800, 3 $E000, 4 $F000: was three
+    for any part); GTIA has two short beeps, ANTIC one (was one code);
+    bank 1 with no RAM is one long beep and the closer (was bank 1 D0's
+    code). On the speaker too (POKEY out), the marker at its own pitch's
+    tone block. The gaps are kinds of the tune, not positions: the
+    longest code is 18 of the 31 positions. The 8K standalone keeps
+    0.15's codes (no room; its image byte-identical). The three changes
+    are kept as v0.16's alternates (`chipcodes.v16`, `grouping.v16`,
+    `bank1noram.v16`: `build.py --signals v16` puts back 0.15's codes).
+    G2's list loses the dead test's clashes; bank 1's, the zero page's
+    and the stack's bit d share one code on purpose (ruling R78: the
+    words and the screen say which page). Checks: `code-*` (each code's
+    notes, lengths and gaps from the file, over the first round, with
+    `-xl` twins), `spk-code-*` (the speaker, in order), and
+    `spk-t4dead-fault` now wants the charge's four notes never, not
+    "780 Hz never" (the marker's pitch).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

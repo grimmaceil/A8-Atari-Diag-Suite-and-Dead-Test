@@ -72,7 +72,8 @@ title bar (`V0.16`). The names here leave the `-v0.16` out.
    with BASCRC (its own disk or tape).
 3. Watch and listen: green is good, red plus beeps is a fault. Long beeps
    say where (the RAM bank or the test), short beeps say what (the data
-   bit or the item).
+   bit or the item); in the cartridge's dead test two quick blips first
+   say a chip, not RAM, and a count above four plays in fours.
 
 Keys at every result (the dead test's fault screen has its own: the
 guide's Keys section), each with a console key and a keyboard key so one
@@ -145,6 +146,12 @@ longer made.
   `RAM PASSED  POKEY BAD`, with the chip's code, never `ALL PASSED`, and
   the final result is a fault. It also catches a PIA that lets go after
   the dead test.
+- **The dead test's beep codes read as one sentence** (the cartridge): the
+  doom, then for a chip two quick blips (the marker), the long beeps,
+  1.4 s, the short beeps, 1.4 s, the closer; counts above four in fours
+  (POKEY's six long beeps are four, a gap, two). An OS chip's short beeps
+  name its part, GTIA's code is no longer ANTIC's, and bank 1 with no
+  RAM is one long beep. The 8K standalone keeps 0.15's codes.
 - **A serial console:** every dead-test line goes out of the SIO port as
   text at 9600 baud, for PuTTY on a PC with an SIO2PC adapter. It helps
   most on a machine with no picture, and it leaves a log.

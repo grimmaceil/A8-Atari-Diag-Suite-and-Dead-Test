@@ -21,14 +21,17 @@ tools/build.py runs it before anything is assembled.
                                             lists (G2_SHARED, G2_V16), and
                                             the design's tries
   python tools/mksignals.py --positions     every dead-test code within its
-                                            31 tune positions
+                                            31 tune positions, and every
+                                            note it plays a kind of the
+                                            dead test's table (DEAD)
   --signals v16                             take every [alternates] row:
                                             v0.16's sounds (for --asm,
                                             --json, --g2, --positions)
   --signal NAME=v16                         take one (closer=v16; repeatable)
 
 Exit 1 on a file it can't read, a guide table that differs, a G2 clash
-not on the lists, or a dead-test code over 31 positions.
+not on the lists, or a dead-test code over 31 positions or with a note
+no kind of its table plays.
 
 The file's form is in its own head. What this tool adds:
 - The tables' layout: which elements each program's tone table holds, in
@@ -92,33 +95,57 @@ SUITE = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'clos
          ('T_J1', 'charge', None), ('T_GBEEP', 'passbeep', None), ('T_DM1', 'doom', None),
          ('T_RLONG', 'rlong', 'RPSYS'), ('T_RSHORT', 'rshort', 'RPSYS'),
          ('T_N1', 'notice', 'RPNOTE')]
-DEAD = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'closer15', None),
-        ('T_J1', 'charge', None), (None, 'passbeep', None), ('T_DM1', 'doom', None),
-        ('T_PAUSE', 'pause', None), ('T_RLONG', 'rlong', None), ('T_RSHORT', 'rshort', None)]
+# The dead test's: v0.16's kinds (DEAD_STD, the 8K standalone's whole
+# table), then the signals' Task 15's: the chip marker's two blips, and
+# the kinds whose quiet is another gap than their element's (ELEMENT/GAP:
+# that element with that [gaps] gap after it). Gaps are kinds, not tune
+# positions (show.asm's skind: Y's bits 1-5 count notes and pauses only):
+# a count's last note has 1.4 s after it (g7: between where and what,
+# before the closer: G6), the fourth with more after it 0.6 s (g3: in
+# fours, G5). The code picks them (show.asm's SKLONG, sk_k, SXLONG,
+# sk_kr); positions() checks that every note a dead-test code plays has
+# its kind here, its element with its quiet.
+DEAD_STD = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'closer15', None),
+            ('T_J1', 'charge', None), (None, 'passbeep', None), ('T_DM1', 'doom', None),
+            ('T_PAUSE', 'pause', None), ('T_RLONG', 'rlong', None), ('T_RSHORT', 'rshort', None)]
+DEAD = DEAD_STD + [('T_MK1', 'marker', None), ('T_ALONG7', 'long/g7', None),
+                   ('T_BSHORT3', 'short/g3', None), ('T_BSHORT7', 'short/g7', None),
+                   ('T_RLONG3', 'rlong/g3', None), ('T_RLONG7', 'rlong/g7', None),
+                   ('T_RSHORT7', 'rshort/g7', None)]
 # The alternates the 8K standalone dead test always takes: it has no room
-# for the longer closer's code, so it keeps v0.16's closer, doom's quiet
-# and its (unplayed) pass beep, all at 64 kHz (show.asm's STANDALONE
-# TIMERX). Its tables are made from these, never by hand.
-STANDALONE = ('closer.v16', 'doomgap.v16', 'passbeep.v16')
+# for the longer closer's code, the marker, the parts, the fours or the
+# kinds they need, so it keeps v0.16's closer, doom's quiet, its
+# (unplayed) pass beep, its chip codes, its counts played straight and
+# bank 1 with no RAM as D0, every note and gap at 64 kHz (show.asm's
+# STANDALONE TIMERX), in v0.16's table (DEAD_STD). Its tables are made
+# from these, never by hand, and its flags (SG_STD_<NAME>_V16, all 1) pick
+# v0.16's code in show.asm.
+STANDALONE = ('closer.v16', 'doomgap.v16', 'passbeep.v16', 'chipcodes.v16', 'grouping.v16',
+              'bank1noram.v16')
 
 # G2 ("no two messages share a rhythm"): a rhythm is a message's notes'
 # lengths, in order (G1: "every code can be read from counts and lengths
 # alone"): pitch, colour and the quiet between notes aside. A message is a
 # code row with its parameters (the same row and values in both programs
-# is one message), or several faults of one row played together (a row
-# whose shape has {...}: every set of two, ROW*). Rows 5 and 6 (doom alone
+# is one message where both play it alike; where they play it apart, one
+# a program, with prog=dead or prog=suite among its parameters: rows
+# 26-29 since the signals' Task 15, the dead test's with the marker), or
+# several faults of one row played together (a row whose shape has {...}:
+# every set of two, ROW*). Rows 5 and 6 (doom alone
 # and the closer alone) are the parts every code opens and ends with, not
 # messages of their own (doom alone is row 32's).
 #
 # Two messages may share a rhythm only on an entry of these lists:
 # - G2_SHARED: on purpose, for good (the design's "Rows that share a rhythm
 #   on purpose");
-# - G2_V16: v0.16's own clashes, each until the task that ends it (Task 15
-#   takes out the dead test's, Task 16a empties the list).
+# - G2_V16: v0.16's own clashes, each until the task that ends it (the
+#   signals' Task 15 took out the dead test's; Task 16a empties the list).
 # An entry is (side, side, why) in G2_SHARED, (side, side, why, until) in
 # G2_V16, OWN after for a row's own. A side is a list of S(ROW, SAYS,
 # PARAM=VALUE...): row ROW's messages (ROW*: two of its faults played
-# together, each fault matching) with the parameter values S fixes, and
+# together, each fault matching) with the parameter values S fixes (and
+# prog=dead or prog=suite, a program's, where the two play the row
+# apart), and
 # what each one says, SAYS = 'L:S', L long beeps and S short, each a count
 # of the message's parameters ('1', 'n', 'd+1'; ROW* says its faults'
 # longs, the same for each, and their shorts summed; faults in two banks
@@ -149,26 +176,25 @@ G2_SHARED = [
     ([S('21'), S('24'), S('31', n=1)], [S('21'), S('24'), S('31', n=1)], "n long, no short, "
      "the closer: all of n bad, no bit named (the design's rows 21, 24 and 31 for bank 1; "
      'never in the same program)'),
-    ([S('25', '1:3')], [S('30', '1:i')], "marker, 1 long, n short: the ROM test's item n (the "
-     "design's rows 25 and 30; row 25 says 3, v0.16's for every part, until Task 15 gives it "
-     'its part: then its part, so this entry checks the numbering)'),
+    ([S('25', '1:p')], [S('30', '1:i')], "marker, 1 long, n short: the ROM test's item n (the "
+     "design's rows 25 and 30: the OS chip's part, 1 $C000, 2 $D800, 3 $E000, 4 $F000, and "
+     "test 1's item, so this entry checks the numbering once Task 16a gives row 30 its marker)"),
+    (RAM1, RAM1, "bank 1's bit d, the zero page's bit d and the stack's bit d: one code (ruling "
+     "R78: the zero page and the stack are bank 1's RAM, so the beeps say bank 1, bit d, and "
+     "the screen and the words say which page; the design's rows 20 with n=1, 22 and 23)"),
 ]
 G2_V16 = [
-    (RAM1, RAM1, "bank 1's bit d, zero page's bit d and the stack's bit d: one code (the screen "
-     "and the words tell them apart). Not on the design's named list, though its rows 20, 22 "
-     'and 23 keep it so', 'a ruling'),
-    ([S('21', '1:1')], RAM1 + T1, "bank 1 with no RAM: 1 long, 1 short, bank 1 D0's code "
-     '(bank1noram.v16)', 'Task 15'),
-    ([S('25', '1:3')], RAM1 + [S('31', '1:n')], "an OS chip: 1 long, 3 short, no marker, bank 1 "
-     "D2's code (chipcodes.v16)", 'Task 15'),
-    ([S('28')], [S('29')], 'ANTIC and GTIA: one code, 7 long, 1 short (chipcodes.v16)', 'Task 15'),
-    ([S('26', '4:1'), S('27', '6:1'), S('28', '7:1'), S('29', '7:1')], [S('20', 'n:d+1', d=0)],
-     "the PIA, POKEY, ANTIC and GTIA with no marker: the suite's banks 4, 6 and 7, D0 "
-     "(chipcodes.v16; the dead test's codes in Task 15, the suite's chip probes' in Task 16a)",
-     'Tasks 15 and 16a'),
+    ([S('28', prog='suite')], [S('29', prog='suite')], "ANTIC and GTIA: one code, 7 long, 1 "
+     "short, in the suite's chip probes (chipcodes.v16; the dead test's apart since the "
+     "signals' Task 15)", 'Task 16a'),
+    ([S('26', '4:1', prog='suite'), S('27', '6:1', prog='suite'), S('28', '7:1', prog='suite'),
+      S('29', '7:1', prog='suite')], [S('20', 'n:d+1', d=0)],
+     "the PIA, POKEY, ANTIC and GTIA with no marker, in the suite's chip probes: its banks 4, "
+     "6 and 7, D0 (chipcodes.v16; the dead test's have the marker since the signals' Task 15)",
+     'Task 16a'),
     (T1, RAM1 + T1, "the suite's test 1 item i and its final result's bad bank n: 1 long, n "
      "short, no marker, bank 1's D(n-1) code (final.v16; row 30's marker)", 'Task 16a'),
-    (SEV, RAM1 + [S('25', '1:3')] + T1 + SEV, "several faults in one of the suite's items (a "
+    (SEV, RAM1 + T1 + SEV, "several faults in one of the suite's items (a "
      "bank's bad bits, test 1's failed items, the final result's bad banks) against another "
      "row's message: a group of short beeps each, told from one fault with their sum only by "
      "the 0.8 s between groups (grouping.v16, final.v16; G13: each fault an item with its own "
@@ -178,10 +204,10 @@ G2_V16 = [
      "others, test 1's two items as one item or two others, the final's two banks as one bank "
      "or two others: their sum (grouping.v16, final.v16)", 'Task 16a', OWN),
 ]
-# The marker (two blips: "a chip, not RAM"; the signals' Task 15): G2's try
-# takes its notes out of the chips' codes to show it is what tells them
-# from the suite's banks.
-MARKER = ('marker', 'blip')
+# The marker (two blips: "a chip, not RAM"; the signals' Task 15: the
+# [elements] tune marker): G2's try takes its notes out of the chips'
+# codes to show it is what tells them from the suite's banks.
+MARKER = ('marker',)
 
 
 class Bad(Exception):
@@ -226,10 +252,10 @@ def seconds(v, gaps, n):
         raise Bad(f'line {n}: {v!r} is neither seconds nor a [gaps] name') from None
 
 
-def alternates(sec, elnames, codeids):
+def alternates(sec, elnames, codeids, gapnames):
     """[alternates]: {name: [(line, target, value)]}, every target checked
-    (an element's column, a code's column, or code: where the code keeps
-    v0.16's way under the flag)."""
+    (an element's column, a code's column, a gap's seconds, or code: where
+    the code keeps v0.16's way under the flag)."""
     out = {}
     for n, ln in sec:
         p = [x.strip() for x in ln.split('|')]
@@ -240,9 +266,10 @@ def alternates(sec, elnames, codeids):
             raise Bad(f'line {n}: {name!r}: an alternate is named NAME.v16')
         if tgt != 'code':
             what, _, col = tgt.rpartition('.')
-            if not (what in elnames and col in ELCOLS or what in codeids and col in CODECOLS):
-                raise Bad(f'line {n}: {tgt!r}: no such element column ({", ".join(ELCOLS)}) or '
-                          f'code column ({", ".join(CODECOLS)})')
+            if not (what in elnames and col in ELCOLS or what in codeids and col in CODECOLS
+                    or what in gapnames and col == 'seconds'):
+                raise Bad(f'line {n}: {tgt!r}: no such element column ({", ".join(ELCOLS)}), '
+                          f'code column ({", ".join(CODECOLS)}) or gap (GAP.seconds)')
         out.setdefault(name, []).append((n, tgt, val))
     return out
 
@@ -263,7 +290,8 @@ def read(path=SIGNALS, take=()):
             raise Bad(f'no [{s}] section')
     elnames = {ln.split()[0] for _, ln in sec['elements']}
     codeids = {ln.split('|')[0].strip() for _, ln in sec['codes']}
-    alts = alternates(sec.get('alternates', []), elnames, codeids)
+    gapnames = {ln.split()[0] for _, ln in sec['gaps']}
+    alts = alternates(sec.get('alternates', []), elnames, codeids, gapnames)
     take = set(take)
     if take - set(alts):
         raise Bad(f'no alternate {", ".join(sorted(take - set(alts)))} in [alternates]')
@@ -279,6 +307,7 @@ def read(path=SIGNALS, take=()):
     gaps, gaptext = {}, {}
     for n, ln in sec['gaps']:
         name, v = ln.split()
+        v = over.get((name, 'seconds'), v)
         gaps[name], gaptext[name] = float(v), v
     colours = {}
     for n, ln in sec['colours']:
@@ -346,6 +375,8 @@ def read(path=SIGNALS, take=()):
     miss = [i for i in want if i not in codes]
     if miss:
         raise Bad(f'[codes] has no row {", ".join(miss)} (the design\'s rows 1-14 and 20-32)')
+    for name in sorted({x for t in (SUITE, DEAD) for _, x, _ in t if '/' in x}):
+        elements[name] = variant(name, elements, gaps, gaptext)
     guide = {}
     for n, ln in sec.get('guide', []):
         name, *cells = [x.strip() for x in ln.split('|')]
@@ -358,6 +389,20 @@ def read(path=SIGNALS, take=()):
     return {'elements': elements, 'gaps': gaps, 'gaptext': gaptext, 'colours': colours,
             'codes': codes, 'alternates': alts, 'taken': sorted(take), 'guide': guide,
             'source_md5': hashlib.md5(raw).hexdigest()}
+
+
+def variant(name, elements, gaps, gaptext):
+    """A layout's kind ELEMENT/GAP (DEAD): that element with that [gaps]
+    gap after it, as an element of its own (after the codes are expanded,
+    so a shape names notes and gaps, never these)."""
+    base, _, gap = name.partition('/')
+    if base not in elements or gap not in gaps:
+        raise Bad(f'the table layout names {name!r}: ELEMENT/GAP, an [elements] element and a '
+                  f'[gaps] gap')
+    e = dict(elements[base], after_units=units(gaps[gap]))
+    e['after'] = round(usecs(e['after_units']), 4)
+    e['text'] = dict(e['text'], after=gaptext[gap])
+    return e
 
 
 def tune(name, elements):
@@ -482,10 +527,15 @@ def play(pairs, prog, elements, gaps, n):
                                  else usecs(units(gaps[tok])), 4)
             continue
         name, _, k = tok.partition('*')
+        four = k.endswith('/4')             # in fours (G5): g3 after each four with more
+        k = k[:-2] if four else k           # after it
         names = tune(name, elements)
         if not names:
             raise Bad(f'line {n}: {name!r}: no such element or tune in [elements]')
-        for _ in range(count(k, env, n) if k else 1):
+        if four and ('g3' not in gaps or any(elements[x]['hz'] is None for x in names)):
+            raise Bad(f'line {n}: {tok!r}: in fours (/4) is notes\' and needs [gaps] g3')
+        c = count(k, env, n) if k else 1
+        for i in range(c):
             for x in names:
                 e = elements[x]
                 if e['hz'] is None:         # the dead test's pause: a position, no note
@@ -493,6 +543,8 @@ def play(pairs, prog, elements, gaps, n):
                     continue
                 spk = e['speaker'] if prog == 'dead' else round(SUITE_SPK)
                 notes.append([e['hz'], e['secs'], e['after'], spk, x])
+            if four and (i + 1) % 4 == 0 and i + 1 < c:
+                notes[-1][2] = round(usecs(units(gaps['g3'])), 4)
     exp = {'notes': [x[:3] for x in notes],
            'speaker': [[spk, secs, gap] for _, secs, gap, spk, _ in notes if spk is not None],
            'names': [x[4] for x in notes]}
@@ -564,14 +616,18 @@ def lists_check(lists, codes):
             if base not in codes:
                 raise Bad(f'G2 list: row {s.row}: no such code')
             names = {k for f in codes[base]['forms'] for k, _ in f[1]}
-            for k, _ in s.fixed:
-                if k not in names:
+            progs = {f[0] for f in codes[base]['forms']}
+            for k, v in s.fixed:
+                if k == 'prog' and v not in progs:
+                    raise Bad(f'G2 list: row {s.row} prog={v}: row {base} plays in '
+                              f'{", ".join(sorted(progs))}')
+                if k not in names | {'prog'}:
                     raise Bad(f'G2 list: row {s.row} {k}=: row {base} has no parameter {k}')
             if s.says is not None and len(s.says.split(':')) != 2:
                 raise Bad(f'G2 list: row {s.row} says {s.says!r}: L:S, long and short')
             for f in codes[base]['forms'] if s.says else ():
                 for env in envs(f[1]):
-                    if all(env.get(k) == v for k, v in s.fixed):
+                    if all(dict(env, prog=f[0]).get(k) == v for k, v in s.fixed):
                         said(s, env)
         if own and not (all(s.row.endswith('*') for s in a)
                         and {s.row.rstrip('*') for s in b} <= {s.row.rstrip('*') for s in a}):
@@ -605,9 +661,15 @@ def g2(sig):
     for cid, c in codes.items():
         if cid in ('5', '6'):
             continue
+        by = {}                     # parameters: {program: rhythm}
         for x in c['expand']:
-            key = (cid, tuple(sorted(x['params'].items())))
-            msgs.setdefault(rhythm(x['names'], el), set()).add(key)
+            by.setdefault(tuple(sorted(x['params'].items())), {})[x['prog']] = \
+                rhythm(x['names'], el)
+        for params, rs in by.items():
+            apart = len(set(rs.values())) > 1       # (the programs play it apart:
+            for prog, r in rs.items():               # a message each)
+                key = (cid, tuple(sorted(params + ((('prog', prog),) if apart else ()))))
+                msgs.setdefault(r, set()).add(key)
         for prog, params, tree in c['forms']:
             if not any(isinstance(t, list) for t in tree):
                 continue            # (one fault a round)
@@ -683,18 +745,29 @@ def show(params):
 
 
 def positions(sig):
-    """The dead test's codes against the tune's positions (Y bits 1-5):
-    (the longest, its row and parameters, problems)."""
+    """The dead test's codes against the tune's positions (Y bits 1-5)
+    and its table: (the longest, its row and parameters, problems): a code
+    over 31 positions, or a note with no kind in DEAD's layout, its
+    element with its quiet (the gaps are kinds: g7 after a count's last
+    note, g3 after a four)."""
     top, bad = (0, None, None), []
+    el = sig['elements']
+    kinds = {(x.partition('/')[0], el[x]['after_units']) for _, _, x, _ in layout(DEAD, el)}
     for cid, c in sig['codes'].items():
         for x in c['expand']:
             if x['prog'] != 'dead':
                 continue
+            p = show(tuple(sorted(x['params'].items())))
             if x['positions'] > top[0]:
                 top = (x['positions'], cid, x['params'])
             if x['positions'] > MAXPOS:
-                bad.append(f'row {cid} {show(tuple(sorted(x["params"].items())))}: '
-                           f'{x["positions"]} positions, more than {MAXPOS} (Y bits 1-5)')
+                bad.append(f'row {cid} {p}: {x["positions"]} positions, more than {MAXPOS} '
+                           f'(Y bits 1-5)')
+            for name, (_, _, q) in zip(x['names'], x['notes']):
+                if (name, units(q)) not in kinds:
+                    bad.append(f'row {cid} {p}: {name} with {q} s of quiet after it: no such '
+                               f'kind in the dead test\'s table (mksignals.py\'s DEAD)')
+                    break
     return top, bad
 
 
@@ -719,13 +792,15 @@ def fill(cell, sig, n):
             rng = dict(fm[0][1])
             if p[2] in rng:
                 return f'{rng[p[2]].start}-{rng[p[2]].stop - 1}'
-            names = tune(p[2], el)
+            four = p[2].endswith('/4')
+            names = tune(p[2][:-2] if four else p[2], el)
             if not names:
                 raise Bad(f'line {n}: {{{ref}}}: no element or parameter {p[2]!r}')
             k = {sum(y in names for y in x['names']) for x in got}
             if len(k) != 1:
                 raise Bad(f'line {n}: {{{ref}}}: its count changes with the parameters')
-            return str(k.pop())
+            k = k.pop()
+            return ' + '.join(['4'] * (k // 4) + [str(k % 4)] * (k % 4 > 0)) if four else str(k)
         name, _, field = ref.rpartition('.')
         if name in el:
             e = el[name]
@@ -932,7 +1007,7 @@ def standalone(std):
     """The 8K standalone's tables (show.asm under STANDALONE): DEAD's
     kinds with STANDALONE's alternates, at 64 kHz."""
     el = std['elements']
-    de = layout(DEAD, el)
+    de = layout(DEAD_STD, el)
     for _, _, x, _ in de:
         e = el[x]
         if e['clock'] != 64:
@@ -945,7 +1020,10 @@ def standalone(std):
     gpc = lambda x: f'{el[x[2]]["after_units"]}*1042-1' if el[x[2]]['after_units'] else None
     return [f'; ---- the 8K standalone dead test: show.asm\'s tune under STANDALONE, with '
             f'{", ".join(std["taken"])}',
-            '; (no room for the new sounds), every note and gap at 64 kHz (units x 1042 - 1)',
+            '; (no room for the new sounds), every note and gap at 64 kHz (units x 1042 - 1),',
+            '; v0.16\'s table (DEAD_STD); its flags: SG_STD_<NAME>_V16, 1 where it takes one',
+            *[f'SG_STD_{flag(a)[3:]}\t= {int(a in std["taken"])}' for a in std['alternates']],
+            '',
             *macro('SG_STD_FRQ', checks(de, 'DEAD') + rowlines(de, 'dta',
                    lambda x: str(el[x[2]]['audf'])), 'sk_frq: AUDF'),
             *macro('SG_STD_COL', rowlines(de, 'dta', col), 'sk_col: the flash colour'),
