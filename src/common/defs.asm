@@ -44,6 +44,14 @@ ret
 C_FLASH	= C_RED+4	; fail flash: brighter than the steady fail color
 C_GFLASH = C_GREEN+4
 
+; The signals (the signal grammar's G11): build/signals.asm, made from
+; src/common/signals.txt by tools/mksignals.py (build.py runs it first):
+; the tone table's macros (report.asm's tt_*) and the alternates' flags,
+; SG_<NAME>_V16 (1: this build takes v0.16's sound back, build.py's
+; --signals v16 or --signal NAME=v16). Here, so every part of a one-load
+; image sees the flags (NOTICE), not only the part with the table.
+	icl '../../build/signals.asm'
+
 ; Tone table (report.asm): frequency, flash color, length, the pause after.
 T_ALONG	= 0		; group A: long, red
 T_BSHORT = 1		; group B: short, red
@@ -63,12 +71,30 @@ T_N3	= 15		; pitch, level, yellow (report.asm's RPNOTE)
 ; controls armed (report.asm's arm), the border steady yellow, and the
 ; notice: long, short, long at one level pitch, then 1.4 s quiet (the tone
 ; table's T_N1 to T_N3: it must have them, report.asm's RPNOTE). In v0.16
-; it was the start-up chirp, which now says only "alive" (boot.asm). Each
-; user keeps its own wait after it. Clobbers A, X, Y.
+; it was the start-up chirp, which now says only "alive" (boot.asm); that
+; chirp plays here still where the image has no room for the notice
+; (NONOTE, build.py) or the build takes it back (signals.txt's
+; notcomplete.v16: SG_NOTCOMPLETE_V16), byte for byte v0.16's. Each user
+; keeps its own wait after it. Clobbers A, X, Y.
 .macro NOTICE
 	jsr arm
 	lda #C_YELLOW
 	sta COLBK
+	.if [.def NONOTE] .or [SG_NOTCOMPLETE_V16<>0]
+	lda #AUD_ON		; the start-up chirp: a rising sweep
+	sta AUDC1
+	ldx #80
+nt_st	stx AUDF1
+	ldy #40
+nt_ln	sta WSYNC
+	dey
+	bne nt_ln
+	dex
+	cpx #20
+	bne nt_st
+	lda #AUD_OFF
+	sta AUDC1
+	.else
 	ldx #T_N1
 nt_lp
 	NCALL RET1, tone
@@ -76,6 +102,7 @@ nt_lp
 	inx
 	cpx #T_N3+1
 	bne nt_lp
+	.endif
 .endm
 
 C_TEXTBG = $00		; text area background (COLPF2); the border keeps the status color

@@ -343,11 +343,35 @@ name, and every screen shows it at the right of the title bar.
     its clocks, and its speaker's lengths and quiet) and the checks'
     expectations (`build/signals.json`); `build.py` runs it before
     anything is assembled. No tone table is written by hand now (the 8K
-    standalone keeps its v0.16 tables). Every image is byte-identical:
+    standalone keeps v0.16's sounds: its tables from the alternates, the
+    next entry). Every image is byte-identical:
     the proof that the tables are made exactly. Checks: `sig_notes`,
     `sig_beeps` (`carttest.py`), and the code-sound checks (`beep-*`,
     `spk-*`, `rep-*`) take their sounds from the file; `sig-json`. The
     guide's tables from it come next (Task 14b).
+  - **The guide's tables from the signals file; G2 and the positions
+    checked; v0.16's sounds kept** (the signals' Task 14b; the design's
+    G11, G2 and "Keeping v0.16's sounds", Mike's answer 15). The guide's
+    colour table, beep code table and the dead test's code table are
+    made from `src/common/signals.txt` (its new `[guide]` section),
+    between markers, and the build stops when one differs: made first
+    from the guide's own text, which is unchanged. The build also stops
+    when two messages share a rhythm that no list names (G2: every code
+    and every two faults played together, with the design's tries; the
+    v0.16 clashes Tasks 15 and 16a end are listed) or a dead-test code
+    needs more than 31 tune positions. v0.16's four changed sounds (the
+    0.6 s closer, 0.41 s after the doom, the long pass beep per bank,
+    the chirp for "not complete") are kept in the file as named
+    alternates: `tools/build.py --signals v16` puts them all back,
+    `--signal closer=v16` one, and every build assembles them (the rot
+    check). The 8K standalone dead test's tables are made from three of
+    them now (its image byte-identical), so no tone table is written by
+    hand anywhere. Every image is byte-identical. Checks:
+    `deadtest.py --static`'s signals rule (G2, the positions, the
+    guide's tables) and its tables rule (every built tone table, unit
+    for unit, as `build/signals.json` has it: ruling R75). The guide's
+    "Reading the results" ends with "Where to read more", the signals
+    research's sources; the sources list has them too.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

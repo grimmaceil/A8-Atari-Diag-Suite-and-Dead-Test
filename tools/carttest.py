@@ -171,12 +171,20 @@ def sig_expand(code, prog=None, **params):
     for program prog ('dead', the dead test; 'suite') and the parameters
     (n=2, d=4: the shape's). With prog None, any program's, so long as
     every one that plays it has the same notes. With no signals.json, notes
-    no run plays (64 of 1 Hz, 99 s, 99 s of quiet), so the check fails."""
+    no run plays (64 of 1 Hz, 99 s, 99 s of quiet), so the check fails; so
+    too for a code whose sound no table makes in this build (its shape
+    "(...)") that the file's default plays from one: an alternate the build
+    took (notcomplete.v16: row 7 the start-up chirp), whose check then
+    fails, and the checks still load."""
     s = sig()
+    none = {'notes': [[1, 99.0, 99.0]] * 64, 'speaker': [[1, 99.0, 99.0]] * 64}
     if s is None:
-        return {'notes': [[1, 99.0, 99.0]] * 64, 'speaker': [[1, 99.0, 99.0]] * 64}
+        return none
     c = s['codes'][str(code)]
     if 'sound' in c:
+        if any(t.startswith(f'{code}.') for a in s.get('taken', ())
+               for t, _ in s.get('alternates', {}).get(a, ())):
+            return none
         raise KeyError(f'code {code}: {c["sound"]}: no table makes it, so it has no notes')
     got = [x for x in c['expand'] if x['params'] == params and prog in (None, x['prog'])]
     if not got or any(x['notes'] != got[0]['notes'] for x in got):

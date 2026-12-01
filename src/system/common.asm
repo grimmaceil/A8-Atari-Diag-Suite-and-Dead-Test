@@ -676,33 +676,19 @@ HASPART	= 1
 ; partial: none failed, but not every test ran: "not complete", steady
 ; yellow and the notice (defs.asm's NOTICE: long, short, long), then it
 ; waits (a press: CONTVEC). NONOTE (build.py: no room for the notice in
-; the tone table): v0.16's one chirp (the start-up one: boot.asm) instead.
+; the tone table) or notcomplete.v16 (signals.txt's alternate): v0.16's
+; one chirp (the start-up one: boot.asm) instead, NOTICE's other way.
 partial
 	.ifndef NONOTE
+	.if SG_NOTCOMPLETE_V16=0
 	.ifndef SHLIB		; (a one-load image's table is its first part's:
 	.ifndef RPNOTE		; build.py's note_report checks it)
 	.error "partial: NOTICE needs the notice in the tone table (report.asm's RPNOTE)"
 	.endif
 	.endif
-	NOTICE
-	.else
-	jsr arm
-	lda #C_YELLOW
-	sta COLBK
-	lda #AUD_ON
-	sta AUDC1
-	ldx #80
-pc_step	stx AUDF1
-	ldy #40
-pc_line	sta WSYNC
-	dey
-	bne pc_line
-	dex
-	cpx #20
-	bne pc_step
-	lda #AUD_OFF
-	sta AUDC1
 	.endif
+	.endif
+	NOTICE
 pt_lp	lda #50
 	sta RCNT
 	lda #C_YELLOW

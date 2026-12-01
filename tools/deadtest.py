@@ -47,7 +47,18 @@ rest of the cartridge.
                                       loop that reads VCOUNT counts its
                                       tries (FX3), those with no room
                                       (BAREVC) and two that aren't waits
-                                      named
+                                      named; and the signals file
+                                      (src/common/signals.txt): G2 (no
+                                      two messages share a rhythm but the
+                                      pairs mksignals.py's lists name, and
+                                      the design's tries), every dead-test
+                                      code within 31 tune positions, the
+                                      guide's tables as it makes them; and
+                                      the tone tables as built (the
+                                      suite's in every image, the show
+                                      bank's, the standalone's), unit for
+                                      unit as build/signals.json has them
+                                      (R75)
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
                                       and its .car is type 75, the .bin
                                       after a header; the suite's font in
@@ -2943,7 +2954,8 @@ def static():
             + static_pokey() + static_bus() + static_serial() + static_speaker(table)
             + static_stagea_timer()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
-            + static_suite_vcount() + static_suite_piachk())
+            + static_suite_vcount() + static_suite_piachk() + static_signals()
+            + static_tables())
 
 
 LSTLINE = re.compile(r'^\s*\d+ ([0-9A-F]{4}) ((?:[0-9A-F]{2} )*[0-9A-F]{2})(?: \+)?\s+(.*)$')
@@ -3391,6 +3403,184 @@ def static_piaa():
     print(f'sim.py --piaa0, --piaa1, --piaaat: the PIA decodes $D300-$D303 as its '
           f'select pins see them: {"PASS" if not bad else "FAIL"}')
     for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+GUIDE = carttest.ROOT / 'docs' / 'USER-GUIDE.md'
+
+
+def static_signals():
+    """The signals file (src/common/signals.txt, the signals' Task 14b), as
+    build.py checks it: G2, no two messages share a rhythm but the pairs
+    tools/mksignals.py's lists name, with the design's tries; every dead-test
+    code within the tune's 31 positions (Y bits 1-5); and the guide's
+    tables (docs/USER-GUIDE.md, between their markers) as the file makes
+    them, letter for letter. The file as it is, no alternate taken (the
+    guide and G2 are the release's)."""
+    import mksignals
+    try:
+        sig = mksignals.read()
+        lines, g2 = mksignals.g2(sig)
+        (top, cid, params), pos = mksignals.positions(sig)
+        doc = mksignals.guide(sig, GUIDE, False)
+    except mksignals.Bad as e:
+        print(f'the signals file: FAIL\n  {e}')
+        return 1
+    print(f'the signals file: G2 ({len(lines) - 1} lines: mksignals.py --g2): '
+          f'{"PASS" if not g2 else "FAIL"}; every dead-test code within {mksignals.MAXPOS} '
+          f'positions (the longest {top}, row {cid}): {"PASS" if not pos else "FAIL"}; the '
+          f"guide's tables ({', '.join(sig['guide'])}) as the file makes them: "
+          f'{"PASS" if not doc else "FAIL"}')
+    for m in (g2 + pos + doc)[:20]:
+        print(' ', m)
+    return len(g2) + len(pos) + len(doc)
+
+
+LSTVALUE = re.compile(r'([<>])\[(\d+)\*(\d+)-1\]|\$([0-9A-Fa-f]+)|(\d+)')
+
+
+def lst_table(path, label, macro):
+    """A table's bytes as its MADS listing (build.py's -l) shows them: the
+    lines macro's expansion assembled at label (`tt_len SG_TT_LEN`), their
+    values read from the source each line shows (numbers, $hex, <[a*b-1]
+    and >[a*b-1]) and checked against the bytes the line shows (MADS shows
+    up to 6 a line). None when label isn't macro's expansion there."""
+    out, on, at = [], False, None
+    for ln in open(path, encoding='latin-1'):
+        ln = ln.rstrip('\n')
+        if not on:
+            m = re.match(rf'^\s*\d+ ([0-9A-F]{{4}})\s+{label}\s+{macro}\s*$', ln)
+            if m:
+                on, at = True, int(m[1], 16)
+            continue
+        if ln.startswith('Source:'):
+            break
+        m = LSTLINE.match(ln)
+        if not m:
+            continue
+        shown = bytes.fromhex(m[2].replace(' ', ''))
+        if int(m[1], 16) != at + len(out):
+            return None
+        vals = []
+        for v in m[3].split(';')[0].split(None, 1)[1].split(','):
+            p = LSTVALUE.fullmatch(v.strip())
+            if not p:
+                return None
+            if p[1]:
+                n = int(p[2]) * int(p[3]) - 1
+                vals.append(n & 0xFF if p[1] == '<' else n >> 8)
+            else:
+                vals.append(int(p[4], 16) if p[4] else int(p[5]))
+        if list(shown) != vals[:len(shown)]:
+            return None
+        out += vals
+    return out if on else None
+
+
+def static_tables():
+    """Ruling R75: the tone tables as built, exactly as build/signals.json
+    (the checks' expectations) has them, unit for unit, so a one-unit drift
+    fails here and not only an image's md5. The suite: in every image
+    build.py assembled (build/assembled.txt) whose labels have TT_LEN,
+    report.asm's tt_frq, tt_col, tt_len and tt_gap (its listing: each the
+    SG_TT_* macro's expansion, as many kinds as that image's table holds)
+    are the JSON's AUDF, flash colour, length and quiet in units, kind by
+    kind (its layout: mksignals.py's SUITE). The 8 Mbit's show bank, from
+    its bytes: sk_frq, sk_ctl, sk_col, sk_lnl/h (units x 1042 - 1 at 64 kHz,
+    x 256 - 1 at 15 kHz), sk_gpl/h (units x 256 - 1, none 0), sp_gq (half
+    units) and the speaker's SPKK lines (each kind's CPX, its periods, its
+    jump to sq_t<AUDF>: SPK_U's count) as the JSON's elements in DEAD's
+    layout; the 8K standalone's sk_* (every count x 1042 - 1) as the JSON's
+    standalone elements (its alternates)."""
+    import json
+    import mksignals
+    bad, n = [], 0
+    path = BUILD / 'signals.json'
+    sj = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    el = sj.get('elements')
+    if not el or 'standalone' not in sj:
+        print('the tone tables as signals.json has them: FAIL\n  no build/signals.json with the '
+              "elements and the standalone's (tools/mksignals.py --json: build.py)")
+        return 1
+    col = lambda e: sj['colours'][e['flash']]['value']
+    su = mksignals.layout(mksignals.SUITE, el)
+    want = {'tt_frq': [el[x]['audf'] for _, _, x, _ in su],
+            'tt_col': [col(el[x]) for _, _, x, _ in su],
+            'tt_len': [el[x]['units'] for _, _, x, _ in su],
+            'tt_gap': [el[x]['after_units'] for _, _, x, _ in su]}
+    made = BUILD / 'assembled.txt'
+    stems = made.read_text().split() if made.exists() else []
+    if not stems:
+        bad.append('no build/assembled.txt (build.py: the images it assembled)')
+    images = 0
+    for stem in stems:
+        lab = labels_of(BUILD / f'{stem}.lab')
+        if 'TT_LEN' not in lab:
+            continue
+        images += 1
+        k = lab['TT_COL'] - lab['TT_FRQ']
+        for label, w in want.items():
+            got = lst_table(BUILD / f'{stem}.lst', label, f'SG_{label.upper()}')
+            n += 1
+            if got is None:
+                bad.append(f'{stem}: {label} is not SG_{label.upper()}\'s expansion (its listing)')
+            elif got != w[:k]:
+                bad.append(f'{stem}: {label} {got}, not {w[:k]}')
+    for stem, els, std in ((f'dead{SHOWBK}', el, False),
+                           ('deadstd', sj['standalone']['elements'], True)):
+        lab = labels_of(BUILD / f'{stem}.lab')
+        code = (BUILD / f'{stem}.bin').read_bytes()
+        at = lambda a, k: list(code[a - 0xA000:a - 0xA000 + k])
+        de = mksignals.layout(mksignals.DEAD, els)
+        per = lambda e: 1042 if std else mksignals.PER_UNIT[e['clock']]
+        ln = [els[x]['units'] * per(els[x]) - 1 for _, _, x, _ in de]
+        gp = [els[x]['after_units'] * (1042 if std else 256) - 1 if els[x]['after_units'] else 0
+              for _, _, x, _ in de]
+        tabs = {'SK_FRQ': [els[x]['audf'] for _, _, x, _ in de],
+                'SK_COL': [col(els[x]) for _, _, x, _ in de],
+                'SK_LNL': [v & 0xFF for v in ln], 'SK_LNH': [v >> 8 for v in ln],
+                'SK_GPL': [v & 0xFF for v in gp], 'SK_GPH': [v >> 8 for v in gp]}
+        if std and any(els[x]['clock'] != 64 for _, _, x, _ in de):
+            bad.append('the standalone\'s elements: not every one at 64 kHz')
+        if not std:
+            tabs['SK_CTL'] = [mksignals.AUDCTL[els[x]['clock']] for _, _, x, _ in de]
+            tabs['SP_GQ'] = [2 * els[x]['after_units'] for _, _, x, _ in de]
+        for label, w in tabs.items():
+            n += 1
+            if label not in lab:
+                bad.append(f'{stem}: no {label}')
+            elif at(lab[label], len(w)) != w:
+                bad.append(f'{stem}: {label} {at(lab[label], len(w))}, not {w}')
+        if std:
+            continue
+        spk = {a: int(s[4:]) for s, a in lab.items() if re.fullmatch(r'SQ_T\d+', s)}
+        a, got = None, []                   # SG_SPKK's expansion: CPX #k, BNE, LDX #p, JMP
+        for line in open(BUILD / f'{stem}.lst', encoding='latin-1'):
+            m = re.match(r'^\s*\d+ ([0-9A-F]{4})\s+SG_SPKK\s*$', line)
+            if m:
+                a = int(m[1], 16)
+                break
+        while a is not None:
+            b = at(a, 9)
+            if b[0] != 0xE0 or b[2:5] != [0xD0, 0x05, 0xA2] or b[6] != 0x4C:
+                break
+            got.append((b[1], b[5], spk.get(b[7] | b[8] << 8)))
+            a += 9
+        w = []
+        for k, _, x, _ in de:
+            e, f = els[x], els[x].get('spk_audf', 0) + 1
+            if e['speaker'] is not None:
+                p = (e['units'] * lab['SPK_U'] + 28 * f) // (56 * f)    # (show.asm's SPKK)
+                w.append((k, 0 if p >= 256 else p, e['spk_audf']))
+        n += 1
+        if got != w:
+            bad.append(f'{stem}: the speaker\'s SPKK lines (kind, periods, sq_t AUDF) {got}, '
+                       f'not {w}')
+    print(f'the tone tables as signals.json has them, unit for unit (R75): {n} tables, the '
+          f'suite\'s in {images} images, the show bank\'s, the standalone\'s: '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
         print(' ', m)
     return len(bad)
 

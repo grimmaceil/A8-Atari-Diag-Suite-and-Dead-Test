@@ -244,6 +244,47 @@ its files (the guide keeps the MiSTer out); line numbers are its branch
 |---|---|---|
 | A8 MiSTer Fault Test Core (the MiSTer Atari800 core with fault injection; its public repo) | `rtl/common/a8core/fault_inject.vhd` lines 782-784 (what an empty read gives: the last bus byte, random, or $FF; "Like hardware" random only in 400/800 mode), 809-815 (a chip that is out reads it), 811 (an OS chip-out pick is the 400/800's only); `rtl/fault_config.vhd` lines 165-166 (the XE setting's default empty read is random); `docs/faults-design.md` section 11.3 (what the dead test shows for each fault, by machine: FX6); `docs/TEST-SCRIPT.txt`, `docs/FAULTS-MENU.md` (the run Mike made) | https://github.com/grimmaceil/A8-Mister-Fault-Test-Core |
 
+### The signals (added 2026-11-30)
+
+What the signal grammar (G1-G14 in
+`docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`)
+and its sounds and colours rest on: the signals research
+(`.superpowers/sdd/2026-11-30-mister-findings/signals-research.md`,
+"Sources"). The guide lists the same in "Where to read more" (under
+"Reading the results").
+
+| Document | Where in it | URL |
+|---|---|---|
+| Wikipedia, Power-on self-test | The IBM, AMI and Mac beep tables (long and short, counts of 1 to 3; AMI's plain counts to 11) | https://en.wikipedia.org/wiki/Power-on_self-test |
+| Thomas-Krenn, AMI BIOS beep codes overview | AMI's codes, 1 to 11 short beeps | https://www.thomas-krenn.com/en/wiki/AMI_BIOS_Beep_Codes_Overview |
+| IONOS, BIOS beep codes | Award's few long and short pairs | https://www.ionos.com/digitalguide/server/know-how/bios-beep-codes/ |
+| Indiana University KB, "If your computer beeps and fails to boot" | Award's codes; there is no standard, so the table must be where the user is | https://kb.iu.edu/d/afzy |
+| MSI forum FAQ, BIOS beeps and codes | Phoenix's groups of short beeps read as digits (1-2-3) | https://forum-en.msi.com/faq/article/printer/bios-beeps-and-codes |
+| Ray Carlsen, C64 dead test cartridge readme | The screen flashes a count, 1 to 8, for the first bad RAM bit; one number, one chip, repeated | https://portcommodore.com/rcarlsen/cbm/misc%20info/diagcart/dead%20test%20cart/readme.txt |
+| C64 Dead Test Diagnostic Manual (Jan 1988, a scan) | The same (not readable as text) | https://ftp.funet.fi/pub/cbm/manuals/peripherals/C64_Dead_Test_Diagnostic_Manual_(1988-Jan).pdf |
+| Aminet, `errormessages.txt` | The Amiga's colour per failing part; the keyboard LED's blinks | https://ftp.fau.de/aminet/docs/hard/errormessages.txt |
+| AmigaLove, boot colours | The Amiga's progress colours, dark grey to white | https://amigalove.com/viewtopic.php?p=1805 |
+| Atari 800XL service manual (text) | The self-test: ROM bars and RAM squares, green good, red bad | https://ia800207.us.archive.org/25/items/Atari800XLServiceManual/Atari%20800XL%20Service%20manual_text.pdf |
+| AtariAge, "800XL memory test all green but only 40 boxes" | The same, as users see it | https://atariage.com/forums/topic/277144-800xl-memory-test-all-green-but-only-40-boxes/ |
+| AtariAge, SALT rev 2.05; Super SALT carts | Atari's and CPS's service cartridges (how they signal: not found) | https://forums.atariage.com/topic/121900-atari-400800-salt-diagnostic-cartridge-rev205 and https://forums.atariage.com/topic/194736-super-salt-diagnostic-carts/page/4 |
+| Wikipedia, Macintosh startup | The chime against the "chimes of death" | https://en.wikipedia.org/wiki/Macintosh_startup |
+| Apple Support 102210, "If your Mac beeps during startup" | Counts of 1 and 3 with a 5 s gap | https://support.apple.com/en-us/102210 |
+| Brewster, earcon guidelines | Rhythm the strongest cue, register alone the weakest; notes no shorter than 0.08 s | https://www.dcs.gla.ac.uk/~stephen/earcon_guidelines.shtml |
+| Brewster, Wright and Edwards, CHI 1993 | The same, tested | https://www.dcs.gla.ac.uk/~stephen/papers/CHI93.PDF |
+| Anobile et al. 2021, "Groupitizing improves estimation of numerosity of auditory sequences" | Counts past 4 or 5 fall off; grouping by timing helps (G5) | https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8255385/ |
+| ITU-R M.1677 (Morse) | Dot to dash 1 : 3; 1, 3 and 7 units between elements, letters and words (G6) | https://www.itu.int/dms_pubrec/itu-r/rec/m/R-REC-M.1677-0-200405-S!!PDF-E.pdf |
+| Patterson 1982, CAA Paper 82017, auditory warning guidelines | Urgency: rate, pitch and repeats | https://www.pdn.cam.ac.uk/system/files/documents/AuditoryWarningSystems_CAA82017.pdf |
+| Wong 2011, Nature Methods 8, 441 | Never code by hue alone (G1, G14) | https://www.nature.com/articles/nmeth.1618.pdf |
+| M. Krzywinski, colour-blind-safe palettes (Okabe and Ito's) | The same | https://mk.bcgsc.ca/colorblind/palettes.mhtml |
+| ROM magazine issue 4 (1984), "The Atari keyboard speaker" | CONSOL bit 3; screen DMA bends the pitch | https://www.atarimagazines.com/rom/issue4/keyboard_speaker.php |
+| atariarchives, "Sound" chapter | CONSOL bit 3; on an XL/XE through the TV | https://www.atariarchives.org/cfn/05/07/0018.php |
+| Wikipedia, PC speaker | One-bit sound, RealSound's pulse-width trick | https://en.wikipedia.org/wiki/PC_speaker |
+| Licklider and Pollack 1948, clipped speech (abstract) | Speech cut to two levels keeps 50 to 90% of its words | https://scilit.com/publications/ce7405bef9d9572218757c2983bfd8b7 |
+| A later review citing the clipped-speech results (PMC2792325) | The same | https://pmc.ncbi.nlm.nih.gov/articles/PMC2792325 |
+
+Edworthy, Loxley and Dennis 1991 (Human Factors 33, 205-231), on
+urgency, was seen only through the papers that cite it.
+
 ### The XEGS's 32K chip (added 2026-11-27)
 
 | Document | Where in it | URL |

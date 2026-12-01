@@ -76,11 +76,15 @@ python tools/build.py              # everything: build/ (all output), and the re
 python tools/build.py --nodeploy   # the same, without copying the changed files to the MiSTer share
 python tools/build.py --fault 2,5  # extra builds with a stuck bit 5 in bank 2, to hear a fail code
 python tools/build.py --fast       # skip the $55/$AA march pass (quicker simulator runs); build/ only
+python tools/build.py --signals v16 --nodeploy     # v0.16's sounds back, every one kept (an experiment build)
+python tools/build.py --signal closer=v16 --nodeploy   # one of them (repeatable)
 ```
 
 Before it assembles anything, the build makes the tone tables
 (`build/signals.asm`) and the checks' expectations (`build/signals.json`)
-from `src/common/signals.txt` ([The signals file](#the-signals-file)).
+from `src/common/signals.txt`, and checks G2, the dead test's tune
+positions and the guide's tables against it ([The signals
+file](#the-signals-file)).
 
 The version is `VERSION` in `tools/build.py`. It goes into every release
 file's name (`cassettes/diag-...-v0.16.cas`; `build/` keeps the plain
@@ -585,8 +589,9 @@ note after a 15 kHz gap starts at its own pitch (v0.16 wrote the
 tune's $08 after them: the doom's first note after the fault round's
 wait, `sd_w`, at 15 kHz, began at a quarter of its pitch for a few
 dozen cycles, which the checks' `notes()` read as 64 Hz). The standalone keeps v0.16's
-tables and `TIMERX` (64 kHz throughout, the closer 0.6 s, 0.41 s after
-doom: no room). **Every wait is counted**, so a VCOUNT that never
+`TIMERX` and sounds (64 kHz throughout, the closer 0.6 s, 0.41 s after
+doom: no room), its tables made from the file's alternates (the
+signals' Task 14b). **Every wait is counted**, so a VCOUNT that never
 reads what a wait looks for (an ANTIC partly dead) never stops the round:
 the frame is drawn wrong, ANTIC's own line says why, and the round goes
 on. The frame's top (`WAITVC 124`, then `WAITVC 8`: row 0's own wait
@@ -2173,7 +2178,9 @@ the guide's tables and the checks' expectations
 runs it before anything is assembled (`signals()`: from `main()`, and
 from `mads()`, so a tool that assembles through `build.py`, as
 `disktest.py` does, has it too); a row it can't read stops the build,
-with the line and why.
+with the line and why, and so do a guide table that differs from the
+file's, a G2 clash on no list and a dead-test code past 31 positions
+(below).
 
 **Its form.** Sections in brackets, one row a line; `#` and a blank start
 a comment (an RGB value's `#` has none after it); `-` is "none". Lengths
@@ -2207,9 +2214,33 @@ lines, 16.3 ms).
   (`report.asm`) play it differently, a program's parameters before its
   colon (`dead n=1..3 d=0..7: doom long*n short*d+1 closer15 pause*3`).
   `(...)` is a sound no table makes yet (the chirp, the typing, the pews,
-  the too-little-RAM and sector tones), `-` silence.
-- `[alternates]` (v0.16's sounds kept, named) comes with the signals'
-  Task 14b.
+  the too-little-RAM and sector tones), `-` silence. `{...}` says how a
+  program plays several faults of the row together (G2 tries them): what
+  is inside plays once for each value of the parameters its own names
+  use, in rising order, and what is outside once. The suite's RAM report,
+  `doom {long*n +0.8 {short*d+1 +0.8} closer +0.8}`: doom, then each bad
+  bank's long beeps, each of its bad bits' short beeps, its closer; the
+  final result, `doom long +0.8 {short*n +0.8} closer +0.8`: one long,
+  each bad bank's short beeps, one closer. A shape with none plays one
+  fault a round (the dead test: the first).
+- `[alternates]`, columns split by `|`: v0.16's sounds, kept by name
+  (Mike's answer 15; the design's "Keeping v0.16's sounds"). One value a
+  row, an alternate taking several: its name (`closer.v16`), what it
+  replaces (an element's column, `closer15.length`; a code's, `7.shape`;
+  or `code`, where the code keeps v0.16's way under the flag, which the
+  value names) and v0.16's value. There are four, Task 13's sounds:
+  `closer.v16` (the closer 0.6 s; the dead test's back at 220 Hz on 64
+  kHz, its speaker's AUDF 144), `doomgap.v16` (0.41 s after doom),
+  `passbeep.v16` (the pass beep per bank 438 Hz, 0.6 s) and
+  `notcomplete.v16` (the start-up chirp for "not complete": `code`).
+- `[guide]`, columns split by `|`: the guide's tables, one row a line:
+  the table's name (`colours`, `beepcode`, `deadcode`) and its cells as
+  the guide shows them, the head first. A value in `{...}` comes from the
+  sections above: `{long.length}`, `{doom.3.after}` (as written, a gap's
+  seconds), `{long.hz~440}` (the guide's round figure: within 1% of the
+  element's Hz, or the build stops), `{green.rgb}`, `{25.dead.rshort}`
+  (how many of that element's notes the row plays in that program) and
+  `{20.dead.n}` (a parameter's range, `1-3`).
 
 **What it makes.**
 - `build/signals.asm`: the tone tables as MADS macros, which
@@ -2228,17 +2259,25 @@ lines, 16.3 ms).
   build. The dead test's lengths are the joined timer's counts at the
   note's clock (units x 1042 - 1 at 64 kHz, x 256 - 1 at 15 kHz), its
   gaps at 15 kHz (units x 256 - 1, none 0), the speaker's quiet half
-  units. The 8K standalone keeps v0.16's tables, by hand, under `.ifdef
-  STANDALONE` (no room for the longer ones; the signals' Task 14b's
-  alternates are to make them). `hw.asm`'s `F_*` names stay for the code
-  that plays a tone itself (`boot.asm`, the disk loader, the keyboard
-  test's click) and the standalone's tables.
+  units. The 8K standalone's tables (`SG_STD_*`, `show.asm` under `.ifdef
+  STANDALONE`) are made from the file too, with the alternates it always
+  takes, `mksignals.py`'s `STANDALONE`: `closer.v16`, `doomgap.v16` and
+  `passbeep.v16` (no room for the longer closer's code), every note and
+  gap at 64 kHz (x 1042 - 1, as its `TIMERX` counts); no table is written
+  by hand anywhere now. `hw.asm`'s `F_*` names stay for the code that
+  plays a tone itself (`boot.asm`, the disk loader, the keyboard test's
+  click). `defs.asm` includes the file (`report.asm` takes its macros
+  from there), so every part of a one-load image sees the alternates'
+  flags (`NOTICE`), not only the part with the table.
 - `build/signals.json`: the elements, the gaps, the colours, and every
   code expanded for each program and parameter value: its notes,
   `[Hz, s, quiet after it]` (POKEY's), the speaker's (the dead test's
   speaker loop at its pitches; the suite's at its one pitch, about 981
   Hz), and the dead test's positions (its notes and pauses, Y bits 1-5);
-  with the file's md5.
+  with the file's md5, the alternates this build takes (`taken`) and the
+  file's (`alternates`), the tables' layout (`tables`: each kind's
+  element and condition, `SUITE` and `DEAD`), and the 8K standalone's
+  elements with its alternates (`standalone`).
 - The checks' expectations, by way of the JSON: `carttest.py`'s
   `sig_notes(code, prog, **params)` (`sig_notes(20, 'dead', n=2, d=4)`;
   with no program, either's where both play the same notes: `sig_notes(3)`,
@@ -2251,9 +2290,99 @@ lines, 16.3 ms).
 
 The proof that the tables are made exactly: the build with them made
 from the file gave every image md5-identical to the hand tables' build
-(the signals' Task 14a: the 30 release files and 196 images in `build/`).
-The guide's tables between markers, G2's check and the positions:
-the signals' Task 14b.
+(the signals' Task 14a: the 30 release files and 196 images in `build/`;
+again in Task 14b, the standalone's tables from the alternates
+included, 245 files, the standalone 763fc278).
+
+**The guide's tables** (the signals' Task 14b). Three tables in
+`docs/USER-GUIDE.md` are the file's `[guide]`, each between
+`<!-- signals: NAME -->` and `<!-- /signals: NAME -->` (a blank line, the
+table, a blank line, so no renderer takes a marker for a row): the
+colours (`colours`), the beep code (`beepcode`) and the dead test's codes
+(`deadcode`). `build.py` stops when one differs from what the file makes
+(`mksignals.py --guide docs/USER-GUIDE.md --check`); edit the file, then
+`python tools/mksignals.py --guide docs/USER-GUIDE.md --write`. Made
+first from the guide's own tables, letter for letter. The guide is
+checked against the file as it is, with no alternate: it describes the
+release.
+
+**G2 and the positions** (`mksignals.py --g2`, `--positions`; `build.py`
+runs both, `deadtest.py --static` too).
+- G2, "no two messages share a rhythm": a rhythm is a message's notes'
+  lengths in order (G1: counts and lengths; pitch, colour and the quiet
+  between notes aside); a message is a code row with its parameters (the
+  same row and values in both programs is one), or two faults of a row
+  with `{...}` played together (every set of two: 2,072 now, a bank's two
+  bits, two banks, test 1's two items, the final's two banks). Rows 5
+  and 6 (doom alone, the closer alone) are parts, not messages. Two may
+  share only where a list's entry has one's row on one side and the
+  other's on the other (`ROW*`: its several faults; the same set on both
+  sides, any two of it), so an entry for the chips against the suite's
+  banks doesn't let two chips share:
+  `G2_SHARED`, the design's pairs on purpose (rows 21, 24 and 31; 25 and
+  30), and `G2_V16`, v0.16's own clashes, each with the task that ends
+  it: bank 1 no RAM as D0, the OS chip's 1 long 3 short, ANTIC and GTIA,
+  the chips with no marker against the suite's banks 4, 6, 7 D0 (Task 15);
+  test 1's items and the final's banks as bank 1's bits, several faults
+  in one item (Task 16a); and bank 1's, zero page's and the stack's bit d
+  (one code, the design's rows 20, 22, 23, not on its named list: a
+  ruling). An entry no clash uses is printed "no longer: take it off".
+  The design's tries are run and printed: bit D4 alone against D3 and D0;
+  every set of two bad banks; the PIA, POKEY and ANTIC with their marker
+  taken out against the suite's banks 4, 6 and 7 D0 (they must match:
+  only the marker tells them apart; `MARKER`'s elements, `marker` and
+  `blip`, Task 15's); "n passed" against the notice; doom's last note and
+  a long beep against two longs.
+- The positions: every dead-test code within 31 tune positions (Y bits
+  1-5, notes and pauses: `skind`); the longest is printed (18: bank 3,
+  D7).
+
+**The alternates** (`[alternates]`; the signals' Task 14b).
+- `python tools/build.py --signals v16 --nodeploy` takes every one,
+  `--signal closer=v16` one (repeatable). The tables, the flags and
+  `build/signals.json` follow (so the checks expect v0.16's sounds there:
+  "a v16 build is checked against v16's sounds"); G2 and the guide stay
+  the release's. The build prints what it takes (`signals_report`).
+- `build/signals.asm` holds this build's tables and flags,
+  `SG_<NAME>_V16 = 0|1` for every alternate, and under `.ifdef SG_ALT`
+  every alternate's. A table-only alternate changes the tables alone;
+  one that changes code keeps both ways under its flag: `closer.v16`'s
+  speaker tone block (`sq_t144` in `sq_t149`'s place, `show.asm`) and
+  `notcomplete.v16`'s chirp (`defs.asm`'s `NOTICE`, its other way, also
+  `NONOTE`'s now: `partial` plays `NOTICE` in every image; `report.asm`
+  leaves the notice's kinds out, no `RPNOTE`; `note_report` prints the
+  chirp everywhere).
+- **The rot check:** every build assembles the show bank and the
+  cartridge's bank 1 with `SG_ALT` (`build.py`'s `rot()`, into
+  `build/scratch/v16-dead6` and `v16-cart8m-sysa`: two programs, not a
+  second build), so an alternate that no longer assembles (a kind
+  renumbered, a tone block gone) stops the build; the 8K standalone
+  takes its three on every build anyway.
+- Run once (the signals' Task 14b, on the v16 build): Task 13's checks
+  (`beep-closer`, `beep-doomgap`, `spk-closer`, `rep-passbeep`,
+  `rep-closer`, `rep-notice`, their `-xl` twins and
+  `t1-32k-xl-pia-a1h-8`), with the default's expectations, all fail with
+  v0.16's sounds; the 52 checks Task 13 rewrote, in their form before it
+  (72d0227's `deadtest.py` and `carttest.py`), pass. With the v16 build's
+  own expectations the checks whose sounds come from the file pass
+  (`beep-closer`, `beep-doomgap`, `rep-closer`, with `-xl`, `beep-pass`);
+  four keep a window or a pin set by hand for the new lengths and fail
+  there (`beep-b2d4`'s window, `spk-closer`'s, `rep-passbeep`'s AUDF1 72
+  pin, `rep-notice`). A code whose sound an alternate the build took
+  makes no table (`notcomplete.v16`: row 7 the chirp) gets, from
+  `sig_expand`, notes no run plays: that check fails, and the checks
+  still load.
+
+**The tables as built (ruling R75):** `deadtest.py --static`'s
+`static_tables` reads them and compares them, unit for unit, with
+`build/signals.json`: the suite's `tt_frq`, `tt_col`, `tt_len` and
+`tt_gap` in every image `build.py` assembled (`build/assembled.txt`) that
+has them (35: from each listing, the `SG_TT_*` expansion, its values
+against the bytes MADS shows), and from the bytes the show bank's
+`sk_*`, `sk_ctl`, `sp_gq` and `SG_SPKK` lines (each kind's periods by
+`SPKK`'s sum, its jump to `sq_t<AUDF>`) and the standalone's `sk_*`
+(against the JSON's `standalone` elements). A one-unit drift, which
+`notes()`' 2 frames can't see, fails here.
 
 ## Memory and byte budgets
 
@@ -2714,7 +2843,13 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   assembles it: a label defined in both halves of an `.ifdef` is each
   half's own) decrements a counter in it (DEX, DEY or DEC); named, not
   counted: the loops under `.ifdef BAREVC` (the images with no room) and
-  the ROM map's main loop and window (`VCWORK`: not waits).
+  the ROM map's main loop and window (`VCWORK`: not waits). And the
+  signals (the signals' Task 14b; see [The signals file](#the-signals-file)):
+  `static_signals`, the file's G2 with the design's tries, every
+  dead-test code within 31 positions, and the guide's tables as the file
+  makes them; `static_tables` (ruling R75), the tone tables as built, in
+  every image, the show bank and the standalone, unit for unit as
+  `build/signals.json` has them.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
   banks a run from bank 5 (5-114), and the `.car` type 75 with the `.bin`'s
   1 MB after its header.

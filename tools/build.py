@@ -4,7 +4,8 @@ wrap as .cas (mkcas.py), .atr (mkatr.py: build_disk, build_diskset, and
 build_bascrc for BASCRC's) and .car (mkcar.py, CAR8M), optionally deploy.
 Also the ROM map, a cartridge of its own (build_rommap): built and
 deployed, not a release file yet. First, the tone tables from
-src/common/signals.txt (signals(): tools/mksignals.py).
+src/common/signals.txt (signals(): tools/mksignals.py), which also checks
+G2, the dead test's tune positions and the guide's tables against it.
 
   python tools/build.py                 normal tapes into build/
   python tools/build.py --fault 2,5     also tapes with an injected fault
@@ -15,6 +16,14 @@ src/common/signals.txt (signals(): tools/mksignals.py).
   python tools/build.py --nodeploy      don't copy the tapes to the MiSTer share
                                         (by default every build copies the
                                         release tapes there that changed)
+  python tools/build.py --signals v16   v0.16's sounds back, every one kept in
+                                        signals.txt's [alternates] (the closer
+                                        0.6 s, 0.41 s after doom, the long pass
+                                        beep, the chirp for "not complete")
+  python tools/build.py --signal closer=v16
+                                        one of them (repeatable); with either,
+                                        the checks' expectations follow
+                                        (build/signals.json)
 """
 import argparse
 import re
@@ -154,23 +163,43 @@ def fonts():
 
 def signals():
     """The signals (the signal grammar's G11): tools/mksignals.py makes,
-    from src/common/signals.txt, build/signals.asm (the tone tables:
-    report.asm's and show.asm's include it) and build/signals.json (the
-    checks' expectations: carttest.py's sig_notes), before anything is
-    assembled. Once a run: main() asks first, and mads() too, so a tool
-    that assembles through this module (disktest.py) has them. A bad file
-    stops the build (mksignals.py says why)."""
+    from src/common/signals.txt, build/signals.asm (the tone tables and the
+    alternates' flags: defs.asm and show.asm include it) and
+    build/signals.json (the checks' expectations: carttest.py's sig_notes),
+    with the alternates SIGNAL_ARGS takes (main: --signals v16, --signal
+    NAME=v16), and checks every dead-test code within its 31 tune
+    positions; then, from the file as it is (the release's: no alternate),
+    G2 (no two messages share a rhythm but the pairs its lists name) and
+    the guide's tables (docs/USER-GUIDE.md, between their markers: the same
+    text as the file makes). Any of them wrong stops the build (mksignals.py
+    says why). Once a run: main() asks first, and mads() too, so a tool
+    that assembles through this module (disktest.py) has them."""
     if SIGNALS_MADE:
         return
     BUILD.mkdir(exist_ok=True)
-    if subprocess.run([sys.executable, str(ROOT / 'tools' / 'mksignals.py'),
-                       '--asm', str(BUILD / 'signals.asm'),
-                       '--json', str(BUILD / 'signals.json')]).returncode:
+    tool = [sys.executable, str(ROOT / 'tools' / 'mksignals.py')]
+    r = subprocess.run(tool + SIGNAL_ARGS + ['--asm', str(BUILD / 'signals.asm'),
+                                             '--json', str(BUILD / 'signals.json'),
+                                             '--positions'], capture_output=True, text=True)
+    print(r.stdout + r.stderr, end='')
+    if r.returncode:
         sys.exit('build.py: no tone tables (src/common/signals.txt: above)')
+    r = subprocess.run(tool + ['--g2', '--guide', str(GUIDE), '--check'],
+                       capture_output=True, text=True)
+    out = (r.stdout + r.stderr).splitlines()
+    print('\n'.join(out if r.returncode else [x for x in out if x.startswith(('G2:', 'the '))
+                                               and 'PASS' in x]))
+    if r.returncode:
+        sys.exit('build.py: src/common/signals.txt: G2 or the guide\'s tables (above; '
+                 'tools/mksignals.py --guide docs/USER-GUIDE.md --write makes the tables)')
     SIGNALS_MADE.append(True)
 
 
 SIGNALS_MADE = []
+SIGNAL_ARGS = []                # (main: --signals v16, --signal NAME=v16)
+GUIDE = ROOT / 'docs' / 'USER-GUIDE.md'
+ASSEMBLED = []                  # the stems mads() assembled into build/ (main writes
+                                # build/assembled.txt: deadtest.py --static's tables)
 
 
 def mads(src, asm, out, defines):
@@ -180,6 +209,26 @@ def mads(src, asm, out, defines):
     r = subprocess.run(args, cwd=ROOT / 'src' / src, capture_output=True, text=True)
     if r.returncode:
         sys.exit(f'{src}/{asm}:\n' + r.stdout + r.stderr)
+    if Path(out).parent == BUILD:
+        ASSEMBLED.append(Path(out).name)
+
+
+# The alternates' rot check (src/common/signals.txt's [alternates]: v0.16's
+# sounds kept, the design's "Keeping v0.16's sounds"): every build assembles
+# the code that keeps v0.16's ways, with every alternate taken (SG_ALT:
+# build/signals.asm's other half), into build/scratch/v16-<name>: the show
+# bank (the dead test's tables, sq_t144) and the cartridge's bank 1 (the
+# suite's table, NOTICE's chirp in partial, RPNOTE's). Not a second build:
+# two programs; the 8K standalone takes its three alternates on every build
+# anyway. A failure stops the build, as any assembly's does.
+ROTTED = []
+
+
+def rot(src, asm, name, defines):
+    """One program of the rot check (above), assembled with SG_ALT."""
+    (BUILD / 'scratch').mkdir(exist_ok=True)
+    mads(src, asm, BUILD / 'scratch' / f'v16-{name}', dict(defines, SG_ALT=1))
+    ROTTED.append(f'v16-{name}')
 
 
 def labels(path):
@@ -408,6 +457,7 @@ def build_car(fast):
                   DEADBK=deadbk, DEADCODE=DEADN + ridn,   # the dead test's program banks,
                   CHIPBK=chipbk, KBBK=kbbk)  # the chips' bank and test 2's)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
+    rot('system', 'main.asm', f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
          dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1,
               HASLDR=1))
@@ -922,6 +972,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
         out = BUILD / f'dead{n}'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
         outs.append(Path(f'{out}.bin'))
+        if romid and n == deadbk + 1:  # the show bank: the alternates' rot check
+            rot('deadtest', 'main.asm', f'dead{n}', dict(f, DTBANK=n, DEADBK=deadbk))
     for n, t, src in rbanks:           # the ROM phase's display banks, its
         out = BUILD / f'dead{n}'       # read banks, its speech bank
         if src is None:
@@ -1388,7 +1440,7 @@ def note_report():
     past the table's end)."""
     def lab(f):                 # its labels, and NONOTE (a .lab's second line is
         return labels(f), ' -d:NONOTE=' in open(f, encoding='latin-1').read(4096)  # MADS's)
-    have, chirp, bad = [], [], []
+    have, chirp, bad, v16 = [], [], [], False
     for n, w in NOTEIMGS.items():
         top = lab(BUILD / f'{n}.lab')
         parts = [top] + [lab(f) for f in (BUILD / f'{n}.s2.lab', BUILD / f'{n}.sys.lab')
@@ -1396,15 +1448,34 @@ def note_report():
         for part in parts:
             if 'HASPART' in part[0] or 'RAMPIA' in part[0]:
                 table, nonote = top if 'SHLIB' in part[0] else part
-                where = have if 'RPNOTE' in table else chirp if nonote else bad
+                v16 |= bool(part[0].get('SG_NOTCOMPLETE_V16'))    # (notcomplete.v16: NOTICE's
+                where = (have if 'RPNOTE' in table                # chirp, no kinds)
+                         else chirp if nonote or part[0].get('SG_NOTCOMPLETE_V16') else bad)
                 if w not in where:
                     where.append(w)
     if bad:
         sys.exit(f'note_report: a "not complete" result with no notice in its tone table and '
                  f'no NONOTE: {", ".join(bad)}')
+    if v16:
+        print("\"not complete\" plays v0.16's start-up chirp (notcomplete.v16 taken): "
+              + ', '.join(chirp))
+        return
     print('"not complete" plays the notice (long, short, long): ' + ', '.join(have)
           + "; not (no room, v0.16's start-up chirp): " + ', '.join(chirp)
           + ' (and its disk in the disk set)')
+
+
+def signals_report():
+    """The signals' alternates (src/common/signals.txt's [alternates]),
+    printed: which this build takes (--signals v16, --signal NAME=v16),
+    which the 8K standalone takes, and the rot check's programs."""
+    import json
+    s = json.loads((BUILD / 'signals.json').read_text(encoding='utf-8'))
+    print(f"v0.16's sounds kept as alternates ({', '.join(s['alternates'])}): this build takes "
+          f"{', '.join(s['taken']) or 'none (the new sounds)'}; the 8K standalone "
+          f"{', '.join(s['standalone']['taken'])} (no room for the new); all assembled with "
+          f"every alternate taken (SG_ALT, the rot check): build/scratch/"
+          f"{', '.join(ROTTED)}")
 
 
 def wrap(out, label, img=False):
@@ -1423,9 +1494,15 @@ def main():
                     'only, inject every n-th pass)')
     ap.add_argument('--fast', action='store_true')
     ap.add_argument('--nodeploy', action='store_true')
+    ap.add_argument('--signals', choices=['v16'], help="v0.16's sounds: every alternate in "
+                    "src/common/signals.txt's [alternates]")
+    ap.add_argument('--signal', action='append', metavar='NAME=v16',
+                    help="one of v0.16's sounds (closer=v16; repeatable)")
     a = ap.parse_args()
 
     BUILD.mkdir(exist_ok=True)
+    SIGNAL_ARGS.extend((['--signals', a.signals] if a.signals else [])
+                       + [x for s in a.signal or () for x in ('--signal', s)])
     signals()                           # the tone tables (and the checks' expectations)
     hello_pak()                         # (the tapes' hello.asm includes it)
     cas = []
@@ -1470,6 +1547,8 @@ def main():
     frame_report()
     pia_report()
     note_report()
+    signals_report()
+    (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,
         return                      # so they stay in build/
     rel = []                        # the release files, named with the version

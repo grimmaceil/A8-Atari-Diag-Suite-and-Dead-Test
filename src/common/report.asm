@@ -44,8 +44,10 @@ RPAUTO	= 1			; themselves (AUTON)
 ; piece, and test 1's own, RAMRULE) and stage 2's notdone (RAMPIA: a tape's
 ; or disk's RAM test with the boot's PIA check). NONOTE (build.py: an image
 ; with no room for it) keeps v0.16's start-up chirp there, and the table
-; without them.
+; without them; so does the alternate notcomplete.v16 (signals.txt,
+; SG_NOTCOMPLETE_V16: v0.16's sound put back by build.py's switch).
 	.ifndef NONOTE
+	.if SG_NOTCOMPLETE_V16=0
 	.ifdef SHLIB		; (one copy for every part of the image)
 	.ifdef ONE32		; the 32k+ tape's system tests: partial
 RPNOTE	= 1
@@ -59,6 +61,7 @@ RPNOTE	= 1
 RPNOTE	= 1
 	.elseif .def RAMRULE
 RPNOTE	= 1
+	.endif
 	.endif
 	.endif
 	.elseif .def SHLIB
@@ -75,9 +78,8 @@ RPNOTE	= 1
 ; T_*. Made from src/common/signals.txt (its [elements]: long, short,
 ; closer, the charge, passbeep, doom, rlong and rshort under RPSYS, the
 ; notice under RPNOTE) by tools/mksignals.py, which build.py runs first:
-; build/signals.asm's macros, which also check the T_* numbers against the
-; layout. Not to be edited here: the signals' G11.
-	icl '../../build/signals.asm'
+; build/signals.asm's macros (defs.asm includes it), which also check the
+; T_* numbers against the layout. Not to be edited here: the signals' G11.
 tt_frq	SG_TT_FRQ
 tt_col	SG_TT_COL
 tt_len	SG_TT_LEN

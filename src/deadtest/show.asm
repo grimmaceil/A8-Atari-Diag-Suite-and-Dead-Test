@@ -36,23 +36,22 @@ T_DM1	= 8
 T_PAUSE	= 11
 T_RLONG	= 12			; the ROM test's code (test 1, item 3): lower
 T_RSHORT = 13			; tones, as report.asm's
-	.ifdef STANDALONE	; (v0.16's: no room for the longer closer's code)
-sk_frq	dta F_LONG, F_SHORT, F_END, F_J0, F_J1, F_J2, F_J3, F_LONG, F_D1, F_D1, F_D2, 0
-	dta F_RLONG, F_RSHORT
-sk_col	dta C_RED+4, C_RED+4, C_RED+4, C_GREEN+4, C_GREEN+4, C_GREEN+4, C_GREEN+4
-	dta C_GREEN+4, C_RED+4, C_RED+4, C_RED+4, C_RED, C_RED+4, C_RED+4
-sk_lnl	dta <[37*1042-1], <[12*1042-1], <[37*1042-1], <[7*1042-1], <[7*1042-1]
-	dta <[7*1042-1], <[20*1042-1], <[37*1042-1], <[15*1042-1], <[15*1042-1]
-	dta <[55*1042-1], <[61*1042-1], <[37*1042-1], <[12*1042-1]
-sk_lnh	dta >[37*1042-1], >[12*1042-1], >[37*1042-1], >[7*1042-1], >[7*1042-1]
-	dta >[7*1042-1], >[20*1042-1], >[37*1042-1], >[15*1042-1], >[15*1042-1]
-	dta >[55*1042-1], >[61*1042-1], >[37*1042-1], >[12*1042-1]
-sk_gpl	dta <[12*1042-1], <[12*1042-1], <[12*1042-1], <[2*1042-1], <[2*1042-1]
-	dta <[2*1042-1], <[12*1042-1], <[12*1042-1], <[6*1042-1], <[6*1042-1]
-	dta <[25*1042-1], 0, <[12*1042-1], <[12*1042-1]
-sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
-	dta >[2*1042-1], >[12*1042-1], >[12*1042-1], >[6*1042-1], >[6*1042-1]
-	dta >[25*1042-1], 0, >[12*1042-1], >[12*1042-1]
+; The tables are made from src/common/signals.txt by tools/mksignals.py,
+; which build.py runs first: build/signals.asm's macros, which also check
+; the T_* numbers above against the layout. Not to be edited here: the
+; signals' G11.
+	icl '../../build/signals.asm'
+	.ifdef STANDALONE
+; The 8K standalone has no room for the longer closer's code (sk_ctl, the
+; 15 kHz count): its tables are v0.16's sounds, the file's alternates
+; closer.v16, doomgap.v16 and passbeep.v16 (mksignals.py's STANDALONE),
+; every note and gap at 64 kHz.
+sk_frq	SG_STD_FRQ
+sk_col	SG_STD_COL
+sk_lnl	SG_STD_LNL
+sk_lnh	SG_STD_LNH
+sk_gpl	SG_STD_GPL
+sk_gph	SG_STD_GPH
 
 ; TIMERX tlo, thi: POKEY's voices 3 and 4 joined, 64 kHz, counting table
 ; entry X (tlo,x and thi,x): IRQST bit 2 goes to 0 when it runs out (polled;
@@ -79,12 +78,9 @@ sk_gph	dta >[12*1042-1], >[12*1042-1], >[12*1042-1], >[2*1042-1], >[2*1042-1]
 ; or $09, 15 kHz: the closer, at its AUDF there), and every gap is timed
 ; at 15 kHz (voice 1 is silent then, so its clock doesn't matter). The ROM
 ; phase's lines and the pass's hold time theirs at 15 kHz too.
-; The tables are made from src/common/signals.txt (its [elements]: long,
-; short, closer15, the charge, passbeep, doom, pause, rlong, rshort) by
-; tools/mksignals.py, which build.py runs first: build/signals.asm's
-; macros, which also check the T_* numbers above against the layout. Not
-; to be edited here: the signals' G11. (The standalone's above are v0.16's.)
-	icl '../../build/signals.asm'
+; The tables: the file's [elements] long, short, closer15, the charge,
+; passbeep, doom, pause, rlong, rshort (with the alternates this build
+; takes: closer.v16 puts v0.16's 64 kHz closer back, sk_ctl $08).
 sk_frq	SG_SK_FRQ
 sk_ctl	SG_SK_CTL
 sk_col	SG_SK_COL
@@ -997,7 +993,11 @@ st_n	dex
 ; jump to them by that name, so a pitch with no block here stops the build.
 sq_t72	SPKTONE 72		; long
 sq_t35	SPKTONE 35		; short
+	.if SG_CLOSER_V16	; (closer.v16: v0.16's closer, 220 Hz for 0.6 s)
+sq_t144	SPKTONE 144		; closer15
+	.else
 sq_t149	SPKTONE 149		; closer15 (213 Hz: its 256 periods are 1.2 s)
+	.endif
 sq_t47	SPKTONE 47		; rshort (the charge's third note's pitch)
 sq_t121	SPKTONE 121		; doom.1, doom.2
 sq_t172	SPKTONE 172		; doom.3

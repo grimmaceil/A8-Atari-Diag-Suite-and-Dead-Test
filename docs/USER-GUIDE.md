@@ -40,7 +40,7 @@ still reads a cartridge left in (see [BASIC cartridges](#basic-cartridges)).
 1. [Keys](#keys)
 2. [Starting up: the boot disk, the cartridge and its dead test, its log on a PC, a stuck joystick](#starting-up)
 3. [Every test, and where to find it](#every-test-and-where-to-find-it)
-4. [Reading the results: the screen, colours, beeps, items](#reading-the-results)
+4. [Reading the results: the screen, colours, beeps, items, where to read more](#reading-the-results)
 5. [The tests, screen by screen](#the-tests-screen-by-screen)
 6. [When something fails, and the ROM map](#when-something-fails)
 7. [Other ways to run it: the disk set and cassettes](#other-ways-to-run-it)
@@ -359,6 +359,8 @@ goes on to the RAM test by itself; no key is needed. A key pressed while
 about a second sooner); a key at any other time changes nothing. On a fault
 it stays, red, and plays its code round after round:
 
+<!-- signals: deadcode -->
+
 | The fault | Long beeps | Short beeps | Tones |
 |---|---|---|---|
 | A RAM bank (the first bad one) | the bank, 1-3 | its lowest bad bit + 1 (D0 = 1) | the RAM test's: 440 Hz long, 880 Hz short |
@@ -366,6 +368,8 @@ it stays, red, and plays its code round after round:
 | ANTIC or GTIA (one code for both) | 7 | 1 | the ROM test's |
 | POKEY | 6 | 1 | the ROM test's |
 | The PIA | 4 | 1 | the ROM test's |
+
+<!-- /signals: deadcode -->
 
 The chips' codes are the suite's: test 1's item 3 (an OS ROM that
 matches no Atari revision), and the numbers of the tests that look at
@@ -921,6 +925,8 @@ test (line 9).
 The border colour tells you what's happening, even when the picture is
 unreadable or the screen is switched off:
 
+<!-- signals: colours -->
+
 | | Colour | RGB (MiSTer NTSC) | Meaning |
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
@@ -933,6 +939,8 @@ unreadable or the screen is switched off:
 | ![](img/color-white.png) | white flash | `#F2EAF7` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | ![](img/color-black.png) | black | `#000000` | the short gap between two flashes, and the moment after you answer a question |
 | ![](img/color-text.png) | light grey on black | `#CBC3D0` | the text screens |
+
+<!-- /signals: colours -->
 
 **Red border with a low tone on and off, straight after loading, and
 nothing else:** the machine has less RAM than this tape needs. That isn't
@@ -954,6 +962,8 @@ flashes.
 
 Every flash comes with a sound, so you can read the code by eye or by ear.
 
+<!-- signals: beepcode -->
+
 | Sound | Flash | Meaning |
 |---|---|---|
 | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass |
@@ -964,6 +974,8 @@ Every flash comes with a sound, so you can read the code by eye or by ear.
 | short beep (about 0.2 s, 880 Hz) | bright red | group B: **what**, counted. For RAM, the data bit, D0 = 1 up to D7 = 8; for a test, the item |
 | the closer: a low, very long beep (about 1.2 s, 220 Hz) | bright red | the end of a code |
 | short high beep (about 0.2 s, 780 Hz: the charge's last note) | bright green | after a pass, one per RAM bank or test that passed: 2 s after the charge, then again every 5 s |
+
+<!-- /signals: beepcode -->
 
 The pitches are POKEY's, on the TV's sound. The suite also plays each of
 these beeps (the codes, the charge, the doom and the notice, not the
@@ -1062,6 +1074,56 @@ round (ANTIC's fault, or what feeds it). The test fails at once with its
 sound rather than wait for ever, and its result line says `TEST n FAIL,
 NO FRAME CLOCK` where there is a picture. Not in `diag-8k-03-input`,
 which has no room: there such a test waits for ever, as in version 0.15.
+
+### Where to read more
+
+How the beeps and colours were chosen: what other machines' tests do, and
+what is known about telling sounds and colours apart.
+
+- **Other machines' beep codes.** IBM's, AMI's and the early Macs':
+  <https://en.wikipedia.org/wiki/Power-on_self-test>. AMI's codes:
+  <https://www.thomas-krenn.com/en/wiki/AMI_BIOS_Beep_Codes_Overview>.
+  Award's: <https://www.ionos.com/digitalguide/server/know-how/bios-beep-codes/>
+  and <https://kb.iu.edu/d/afzy>. Phoenix's beeps in groups:
+  <https://forum-en.msi.com/faq/article/printer/bios-beeps-and-codes>.
+- **Commodore.** The C64 dead test cartridge's flashes, one count per
+  chip: Ray Carlsen's readme,
+  <https://portcommodore.com/rcarlsen/cbm/misc%20info/diagcart/dead%20test%20cart/readme.txt>,
+  and the manual (a scan):
+  <https://ftp.funet.fi/pub/cbm/manuals/peripherals/C64_Dead_Test_Diagnostic_Manual_(1988-Jan).pdf>.
+  The Amiga's colour per failing part:
+  <https://ftp.fau.de/aminet/docs/hard/errormessages.txt> and
+  <https://amigalove.com/viewtopic.php?p=1805>.
+- **Atari.** The XL/XE's self-test, green good and red bad: the 800XL
+  service manual,
+  <https://ia800207.us.archive.org/25/items/Atari800XLServiceManual/Atari%20800XL%20Service%20manual_text.pdf>,
+  and <https://atariage.com/forums/topic/277144-800xl-memory-test-all-green-but-only-40-boxes/>.
+  The SALT cartridges:
+  <https://forums.atariage.com/topic/121900-atari-400800-salt-diagnostic-cartridge-rev205>
+  and <https://forums.atariage.com/topic/194736-super-salt-diagnostic-carts/page/4>.
+- **Apple.** The chime against the chimes of death:
+  <https://en.wikipedia.org/wiki/Macintosh_startup>. Later Macs' beeps in
+  ones and threes with a long gap: <https://support.apple.com/en-us/102210>.
+- **How the ear tells sounds apart.** Rhythm before pitch: Brewster's
+  earcon guidelines, <https://www.dcs.gla.ac.uk/~stephen/earcon_guidelines.shtml>,
+  and Brewster, Wright and Edwards, CHI 1993,
+  <https://www.dcs.gla.ac.uk/~stephen/papers/CHI93.PDF>. Counting beeps
+  in groups: <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8255385/>.
+  Morse's 1 : 3 lengths and 1 : 3 : 7 gaps (ITU-R M.1677):
+  <https://www.itu.int/dms_pubrec/itu-r/rec/m/R-REC-M.1677-0-200405-S!!PDF-E.pdf>.
+  Urgency (Patterson 1982):
+  <https://www.pdn.cam.ac.uk/system/files/documents/AuditoryWarningSystems_CAA82017.pdf>.
+- **Colour for colour-blind eyes.** Wong 2011:
+  <https://www.nature.com/articles/nmeth.1618.pdf>. Safe palettes:
+  <https://mk.bcgsc.ca/colorblind/palettes.mhtml>.
+- **The one-bit speaker.** The Atari's keyboard speaker (ROM magazine,
+  1984): <https://www.atarimagazines.com/rom/issue4/keyboard_speaker.php>.
+  CONSOL bit 3, and the XL/XE's through the TV:
+  <https://www.atariarchives.org/cfn/05/07/0018.php>. The PC speaker's
+  one bit: <https://en.wikipedia.org/wiki/PC_speaker>. Speech cut to two
+  levels (Licklider and Pollack 1948):
+  <https://scilit.com/publications/ce7405bef9d9572218757c2983bfd8b7>,
+  and a later review: <https://pmc.ncbi.nlm.nih.gov/articles/PMC2792325>.
 
 ## The tests, screen by screen
 

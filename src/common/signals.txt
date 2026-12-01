@@ -6,15 +6,21 @@
 # anything is assembled, so no tone or colour table is written by hand:
 #   build/signals.asm   the tone tables: report.asm's tt_* (the suite),
 #                       show.asm's sk_*, sk_ctl, sp_gq and the speaker's SPKK
-#                       lines (the dead test, not the 8K standalone)
+#                       lines (the dead test; the 8K standalone's from
+#                       [alternates]), and the alternates' flags
 #   build/signals.json  the elements, the colours, and every code below
 #                       expanded to its notes, for the checks (carttest.py's
 #                       sig_notes, sig_beeps)
-# The guide's tables are made from it too from the signals' Task 14b on.
+#   docs/USER-GUIDE.md  the tables [guide] gives, between their markers
+#                       (build.py stops when one differs)
+# and build.py checks G2 (no two messages share a rhythm: mksignals.py's
+# lists name the pairs that may) and the dead test's tune positions (31 at
+# most) on it.
 #
 # Form: sections in brackets, one row a line, # and a blank start a comment
-# (an RGB value's # has no blank after it). In [codes] the columns are split
-# by |, elsewhere by blanks; - is "none". Lengths and gaps are in seconds;
+# (an RGB value's # has no blank after it). In [codes], [alternates] and
+# [guide] the columns are split by |, elsewhere by blanks; - is "none".
+# Lengths and gaps are in seconds;
 # the tables hold whole units of 256 scan lines (15700 lines a second:
 # 16.3 ms), the nearest.
 
@@ -95,7 +101,14 @@ text         $0C    #CBC3D0  12    # the text screens' letters (on black)
 #            differently, "dead: ...; suite: ..." (the dead test, show.asm;
 #            the suite, report.asm); a program's parameters before its
 #            colon, n=1..3. Unmarked: both play it so. "(...)": a sound no
-#            table makes (yet); "-": silent.
+#            table makes (yet); "-": silent. {...}: how the program plays
+#            several faults of the row together (G2 tries them): what is
+#            inside plays once for each value of the parameters its own
+#            names use, in rising order, with those faults, and what is
+#            outside once (the suite's RAM report: doom, then each bad
+#            bank's long beeps, each of its bad bits' short beeps, its
+#            closer). A shape with none plays one fault a round (the dead
+#            test: the first).
 #   status   the border's colour (its steady status)
 # id | meaning | shape | status | part | phrase | screen | serial | images
 1  | Alive: the program runs | (the chirp: a rising sweep, 395 Hz to 1.45 kHz, three ticks, 0.15 s) | green, then yellow | - | - | - | DEAD TEST Vx.xx (the dead test) | every suite image's start; the loaders
@@ -112,7 +125,7 @@ text         $0C    #CBC3D0  12    # the text screens' letters (on black)
 12 | A disk sector won't read | (220 Hz, steady, until a key: the disk loader) | red | - | - | - | - | the boot disk
 13 | The menu | - | black | - | - | - | - | the suite's menus
 14 | A memory-test pass finished | (the charge's first note) | green, yellow or red | RAM | - | - | - | the memory tests
-20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n short*d+1 closer15 pause*3; suite n=1..8 d=0..7: doom long*n +0.8 short*d+1 +0.8 closer +0.8 | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's lengths); every suite RAM test
+20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n short*d+1 closer15 pause*3; suite n=1..8 d=0..7: doom {long*n +0.8 {short*d+1 +0.8} closer +0.8} | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's lengths); every suite RAM test
 21 | Bank 1, no RAM | dead: doom long short closer15 pause*3 | red | RAM | bank one no RAM | BANK 1 ... NO RAM | NO RAM | the 8 Mbit dead test (the 8K standalone: v0.16's lengths)
 22 | Zero page bad | dead d=0..7: doom long short*d+1 closer15 pause*3 | red | RAM | zero page bad | ZERO PAGE  BAD | RAM: ZERO PAGE BAD | the 8 Mbit dead test (the 8K standalone: v0.16's lengths)
 23 | Stack page bad | dead d=0..7: doom long short*d+1 closer15 pause*3 | red | RAM | stack bad | STACK      BAD | RAM: STACK BAD | the 8 Mbit dead test (the 8K standalone: v0.16's lengths)
@@ -122,6 +135,83 @@ text         $0C    #CBC3D0  12    # the text screens' letters (on black)
 27 | POKEY | dead: doom rlong*6 rshort closer15 pause*3; suite: doom rlong*6 +0.8 rshort +0.8 closer +0.8 | red | POKEY | pokey bad | POKEY BAD; on the speaker's screen POKEY BAD: BEEPS ON THE SPEAKER | the row (none when POKEY can't send) | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
 28 | ANTIC | dead: doom rlong*7 rshort closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8 | red | ANTIC | antic bad | ANTIC BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
 29 | GTIA | dead: doom rlong*7 rshort closer15 pause*3; suite: doom rlong*7 +0.8 rshort +0.8 closer +0.8 | red | GTIA | G T I A bad | GTIA BAD | the row | the 8 Mbit dead test; the cartridge's RAM summary (its chip probes)
-30 | Test 1 (the suite's ROM test), item i | suite i=1..8: doom rlong +0.8 rshort*i +0.8 closer +0.8 | red | ROM | - | TEST 1 FAIL, ITEMS ... | - | every image with test 1
-31 | The final result, RAM: bank n bad | suite n=1..8: doom long +0.8 short*n +0.8 closer +0.8 | red | RAM | - | the results page | - | the system tests' final result
+30 | Test 1 (the suite's ROM test), item i | suite i=1..8: doom rlong +0.8 {rshort*i +0.8} closer +0.8 | red | ROM | - | TEST 1 FAIL, ITEMS ... | - | every image with test 1
+31 | The final result, RAM: bank n bad | suite n=1..8: doom long +0.8 {short*n +0.8} closer +0.8 | red | RAM | - | the results page | - | the system tests' final result
 32 | Tests 2-7 failed | suite: doom | red | - | - | the test's result | - | the system tests' final result
+
+[alternates]
+# v0.16's sounds, kept (Mike's answer 15, "preserve the jingles to put back
+# maybe"; the design's "Keeping v0.16's sounds"). A build takes them by a
+# switch, tools/build.py --signals v16 (every one) or --signal NAME=v16
+# (one; repeatable), and its tables, flags and checks' expectations follow
+# (G2 and the guide stay the default's). Every build assembles them all
+# (build.py's rot check: the show bank and the cartridge's bank 1 with
+# SG_ALT, into build/scratch/), and the 8K standalone dead test always
+# takes closer.v16, doomgap.v16 and passbeep.v16 (no room for the new
+# sounds: its tables are made from them). One value a row; an alternate
+# takes several.
+#   name      NAME.v16; its assembler flag SG_<NAME>_V16 is 1 where taken
+#   replaces  an [elements] column (element.column: hz, clock, audf,
+#             speaker, length, flash, after, quiet) or a [codes] one
+#             (row.column), which takes the value; or code: where the code
+#             keeps v0.16's way under the flag (the value says where)
+#   value     v0.16's
+# name            | replaces         | value
+closer.v16        | closer.length    | 0.6     # the suite's closer 0.6 s (now 1.2)
+closer.v16        | closer15.hz      | 220     # the dead test's: 220 Hz at 64 kHz, 0.6 s
+closer.v16        | closer15.clock   | 64
+closer.v16        | closer15.audf    | 144
+closer.v16        | closer15.speaker | 220     # (on its speaker AUDF 144's pitch)
+closer.v16        | closer15.length  | 0.6
+closer.v16        | code             | show.asm's speaker tone block sq_t144, in sq_t149's place
+doomgap.v16       | doom.3.after     | 0.41    # 0.41 s of quiet after doom (now 1.4)
+passbeep.v16      | passbeep.hz      | 438     # the per-bank pass beep: the long beep's 438 Hz, 0.6 s (now 780 Hz, 0.2 s)
+passbeep.v16      | passbeep.audf    | 72
+passbeep.v16      | passbeep.length  | 0.6
+notcomplete.v16   | 7.shape          | (the start-up chirp: a rising sweep, 395 Hz to 1.45 kHz, 0.15 s)
+notcomplete.v16   | code             | defs.asm's NOTICE plays the start-up chirp, not the notice, whose kinds leave report.asm's table (RPNOTE)
+
+[guide]
+# The guide's tables (docs/USER-GUIDE.md), each between its markers
+# <!-- signals: NAME --> and <!-- /signals: NAME --> (a blank line, the
+# table, a blank line): tools/mksignals.py --guide FILE --write writes them,
+# and --check (build.py, deadtest.py --static) stops when one differs. One
+# row a line: the table's NAME, then its cells split by |, as the guide
+# shows them; a table's first row is its head. A value in {...} comes from
+# the sections above, so the guide can't drift from the file:
+#   {element.length}, {element.after}, {element.hz}, {element.audf}
+#                      as written above (after: a gap's seconds)
+#   {element.hz~N}     N, the guide's round figure for its Hz (within 1%)
+#   {colour.rgb}, {colour.value}, {colour.brightness}; {gap.seconds}
+#   {ROW.PROG.NAME}    how many notes of element (or tune) NAME row ROW
+#                      plays in program PROG (dead, suite); {ROW.PROG.n}:
+#                      its parameter n's range (1-3)
+# The colours (the guide's "Colours")
+colours  |  | Colour | RGB (MiSTer NTSC) | Meaning
+colours | ![](img/color-green.png) | green | `{green.rgb}` | alive (just after loading); everything passed
+colours | ![](img/color-green-flash.png) | bright green flash | `{greenflash.rgb}` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed, again every 5 s
+colours | ![](img/color-yellow.png) | yellow | `{yellow.rgb}` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest`
+colours | ![](img/color-red.png) | red | `{red.rgb}` | a fault; the beep code follows
+colours | ![](img/color-red-flash.png) | bright red flash | `{redflash.rgb}` | a fault beep (see the beep code below)
+colours | ![](img/color-purple.png) | purple | `{purple.rgb}` | waiting for you: a question to answer
+colours | ![](img/color-orange.png) | bright orange flash | `{orange.rgb}` | at switch-on, with a "pew" beep: a stuck joystick (see [A stuck joystick](#a-stuck-joystick))
+colours | ![](img/color-white.png) | white flash | `{white.rgb}` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way))
+colours | ![](img/color-black.png) | black | `{black.rgb}` | the short gap between two flashes, and the moment after you answer a question
+colours | ![](img/color-text.png) | light grey on black | `{text.rgb}` | the text screens
+# The beep code (the guide's "The beep code")
+beepcode | Sound | Flash | Meaning
+beepcode | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass
+beepcode | impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone), then {doom.3.after} s of quiet | bright red | a fail; any beep code follows
+beepcode | the notice: long, short, long, all at one level pitch (about {notice.1.length}, {notice.2.length} and {notice.3.length} s, {notice.1.hz~523} Hz) | steady yellow, no flash: yellow through its gaps too | not complete: the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped (test 1 then reads `SKIPPED`, not `PASS`). The RAM summary with bank 4 `NOT CHECKED` too (see [RAM test](#ram-test-line-0))
+beepcode | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way))
+beepcode | long beep (about {long.length} s, {long.hz~440} Hz) | bright red | group A: **where**, counted. The RAM bank (1-4; the 130XE's extra banks are 5-8), or the test number
+beepcode | short beep (about {short.length} s, {short.hz~880} Hz) | bright red | group B: **what**, counted. For RAM, the data bit, D0 = 1 up to D7 = 8; for a test, the item
+beepcode | the closer: a low, very long beep (about {closer.length} s, {closer.hz~220} Hz) | bright red | the end of a code
+beepcode | short high beep (about {passbeep.length} s, {passbeep.hz~780} Hz: the charge's last note) | bright green | after a pass, one per RAM bank or test that passed: 2 s after the charge, then again every 5 s
+# The dead test's codes (the guide's "The dead test": "On a fault it stays ... plays its code")
+deadcode | The fault | Long beeps | Short beeps | Tones
+deadcode | A RAM bank (the first bad one) | the bank, {20.dead.n} | its lowest bad bit + 1 (D0 = 1) | the RAM test's: {long.hz~440} Hz long, {short.hz~880} Hz short
+deadcode | An OS chip (a fault on its row) | {25.dead.rlong} | {25.dead.rshort} | the ROM test's, lower: {rlong.hz~330} Hz long, {rshort.hz~660} Hz short
+deadcode | ANTIC or GTIA (one code for both) | {28.dead.rlong} | {28.dead.rshort} | the ROM test's
+deadcode | POKEY | {27.dead.rlong} | {27.dead.rshort} | the ROM test's
+deadcode | The PIA | {26.dead.rlong} | {26.dead.rshort} | the ROM test's

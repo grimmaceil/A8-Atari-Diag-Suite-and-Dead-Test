@@ -67,10 +67,11 @@ AUD_OFF	= $A0
 AUD_NOISE = $88		; white noise (the 17-bit polynomial counter), volume 8
 
 ; POKEY AUDF values (AUDCTL=0, 64 kHz clock): f = 63921 / (2 * (N + 1)).
-; The tone tables (report.asm's, show.asm's) take theirs from
-; src/common/signals.txt (tools/mksignals.py: the signals' G11); these
-; names are for the code that plays a tone itself (boot.asm, the disk
-; loader, the keyboard test's click) and the 8K standalone's v0.16 tables.
+; The tone tables (report.asm's, show.asm's, the 8K standalone's too) take
+; theirs from src/common/signals.txt (tools/mksignals.py: the signals'
+; G11); of these names only the code that plays a tone itself uses any
+; (boot.asm and the disk loader F_END, the keyboard test's click F_SHORT):
+; the rest name the file's pitches.
 F_LONG	= 72		; ~440 Hz  group A (where)
 F_SHORT	= 35		; ~880 Hz  group B (which bit)
 F_RLONG	= 96		; ~330 Hz  the ROM test's code: group A
