@@ -62,11 +62,13 @@ The file's form is in its own head. What this tool adds:
 - The guide's tables ([guide]) and G2's lists (G2_SHARED, G2_V16).
 """
 import argparse
+import functools
 import hashlib
 import itertools
 import json
 import re
 import sys
+from collections import namedtuple
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -104,43 +106,77 @@ STANDALONE = ('closer.v16', 'doomgap.v16', 'passbeep.v16')
 # alone"): pitch, colour and the quiet between notes aside. A message is a
 # code row with its parameters (the same row and values in both programs
 # is one message), or several faults of one row played together (a row
-# whose shape has {...}: every set of two). Rows 5 and 6 (doom alone and
-# the closer alone) are the parts every code opens and ends with, not
-# messages of their own (doom alone is row 32's). Two messages may share a
-# rhythm only where an entry below has one's row on one side and the
-# other's on the other (ROW* is that row's several faults; the same set on
-# both sides: any two of it):
+# whose shape has {...}: every set of two, ROW*). Rows 5 and 6 (doom alone
+# and the closer alone) are the parts every code opens and ends with, not
+# messages of their own (doom alone is row 32's).
+#
+# Two messages may share a rhythm only on an entry of these lists:
 # - G2_SHARED: on purpose, for good (the design's "Rows that share a rhythm
 #   on purpose");
 # - G2_V16: v0.16's own clashes, each until the task that ends it (Task 15
 #   takes out the dead test's, Task 16a empties the list).
-RAM1 = {'20', '22', '23'}       # bank 1 (n=1), zero page, the stack: 1 long, d+1 short
+# An entry is (side, side, why) in G2_SHARED, (side, side, why, until) in
+# G2_V16, OWN after for a row's own. A side is a list of S(ROW, SAYS,
+# PARAM=VALUE...): row ROW's messages (ROW*: two of its faults played
+# together, each fault matching) with the parameter values S fixes, and
+# what each one says, SAYS = 'L:S', L long beeps and S short, each a count
+# of the message's parameters ('1', 'n', 'd+1'; ROW* says its faults'
+# longs, the same for each, and their shorts summed; faults in two banks
+# are two items, none of S's messages). An entry allows a pair only with
+# one message on each side, both saying the same L:S (an entry with no
+# SAYS, for selectors of one message each: any two), so a shape that loses
+# or gains a count, and so plays one message's rhythm for another's, is a
+# clash on no list. And only across rows: two messages of one row (a row
+# and its several faults are one row) share only on an entry marked OWN,
+# which allows nothing across rows.
+Sel = namedtuple('Sel', 'row fixed says')
+
+
+def S(row, says=None, **fixed):
+    """A side's messages in a G2 list entry (see above)."""
+    return Sel(row, tuple(sorted(fixed.items())), says)
+
+
+OWN = 'own'
+# bank 1 (n=1), zero page and the stack: 1 long, d+1 short
+RAM1 = [S('20', '1:d+1', n=1), S('22', '1:d+1'), S('23', '1:d+1')]
+# the suite's test 1 item i and its final result's bad bank n: 1 long, i or n short
+T1 = [S('30', '1:i'), S('31', '1:n')]
+# several faults in one of the suite's items: a bank's bits (one bank),
+# test 1's items, the final's banks
+SEV = [S('20*', 'n:d+1'), S('30*', '1:i'), S('31*', '1:n')]
 G2_SHARED = [
-    ({'21', '24', '31'}, {'21', '24', '31'}, "n long, no short, the closer: all of n bad, no bit "
-     "named (the design's rows 21, 24 and 31; never in the same program)"),
-    ({'25'}, {'30'}, "marker, 1 long, n short: the ROM test's item n (the design's rows 25 and "
-     '30)'),
+    ([S('21'), S('24'), S('31', n=1)], [S('21'), S('24'), S('31', n=1)], "n long, no short, "
+     "the closer: all of n bad, no bit named (the design's rows 21, 24 and 31 for bank 1; "
+     'never in the same program)'),
+    ([S('25', '1:3')], [S('30', '1:i')], "marker, 1 long, n short: the ROM test's item n (the "
+     "design's rows 25 and 30; row 25 says 3, v0.16's for every part, until Task 15 gives it "
+     'its part: then its part, so this entry checks the numbering)'),
 ]
 G2_V16 = [
     (RAM1, RAM1, "bank 1's bit d, zero page's bit d and the stack's bit d: one code (the screen "
      "and the words tell them apart). Not on the design's named list, though its rows 20, 22 "
      'and 23 keep it so', 'a ruling'),
-    ({'21'}, RAM1 | {'30', '31'}, "bank 1 with no RAM: 1 long, 1 short, bank 1 D0's code "
+    ([S('21', '1:1')], RAM1 + T1, "bank 1 with no RAM: 1 long, 1 short, bank 1 D0's code "
      '(bank1noram.v16)', 'Task 15'),
-    ({'25'}, RAM1 | {'31'}, "an OS chip: 1 long, 3 short, no marker, bank 1 D2's code "
-     '(chipcodes.v16)', 'Task 15'),
-    ({'28'}, {'29'}, 'ANTIC and GTIA: one code, 7 long, 1 short (chipcodes.v16)', 'Task 15'),
-    ({'26', '27', '28', '29'}, {'20'}, "the PIA, POKEY, ANTIC and GTIA with no marker: the "
-     "suite's banks 4, 6 and 7, D0 (chipcodes.v16; the dead test's codes in Task 15, the "
-     "suite's chip probes' in Task 16a)", 'Tasks 15 and 16a'),
-    ({'30', '31'}, RAM1 | {'30', '31'}, "the suite's test 1 item i and its final result's bad "
-     "bank n: 1 long, n short, no marker, bank 1's D(n-1) code (final.v16; row 30's marker)",
-     'Task 16a'),
-    ({'20*', '30*', '31*'}, RAM1 | {'25', '30', '31', '20*', '30*', '31*'}, "several faults in "
-     "one of the suite's items (a bank's bad bits, test 1's failed items, the final result's "
-     'bad banks): a group of short beeps each, told from one fault with their sum only by the '
-     "0.8 s between groups (grouping.v16, final.v16; G13: each fault an item with its own "
-     'closer)', 'Task 16a'),
+    ([S('25', '1:3')], RAM1 + [S('31', '1:n')], "an OS chip: 1 long, 3 short, no marker, bank 1 "
+     "D2's code (chipcodes.v16)", 'Task 15'),
+    ([S('28')], [S('29')], 'ANTIC and GTIA: one code, 7 long, 1 short (chipcodes.v16)', 'Task 15'),
+    ([S('26', '4:1'), S('27', '6:1'), S('28', '7:1'), S('29', '7:1')], [S('20', 'n:d+1', d=0)],
+     "the PIA, POKEY, ANTIC and GTIA with no marker: the suite's banks 4, 6 and 7, D0 "
+     "(chipcodes.v16; the dead test's codes in Task 15, the suite's chip probes' in Task 16a)",
+     'Tasks 15 and 16a'),
+    (T1, RAM1 + T1, "the suite's test 1 item i and its final result's bad bank n: 1 long, n "
+     "short, no marker, bank 1's D(n-1) code (final.v16; row 30's marker)", 'Task 16a'),
+    (SEV, RAM1 + [S('25', '1:3')] + T1 + SEV, "several faults in one of the suite's items (a "
+     "bank's bad bits, test 1's failed items, the final result's bad banks) against another "
+     "row's message: a group of short beeps each, told from one fault with their sum only by "
+     "the 0.8 s between groups (grouping.v16, final.v16; G13: each fault an item with its own "
+     "closer)", 'Task 16a'),
+    (SEV, [S('20', 'n:d+1'), S('30', '1:i'), S('31', '1:n')] + SEV, "the same, within its own "
+     "row: a bank's two bad bits as one bit of that bank (D4 alone against D3 and D0) or two "
+     "others, test 1's two items as one item or two others, the final's two banks as one bank "
+     "or two others: their sum (grouping.v16, final.v16)", 'Task 16a', OWN),
 ]
 # The marker (two blips: "a chip, not RAM"; the signals' Task 15): G2's try
 # takes its notes out of the chips' codes to show it is what tells them
@@ -483,6 +519,84 @@ def several(sig, cid, prog, faults):
                 f'(code {cid})')['names']
 
 
+def said(sel, env):
+    """Selector sel's L:S for one fault's parameters: (longs, shorts)."""
+    try:
+        return tuple(count(c, env, 0) for c in sel.says.split(':'))
+    except Bad as e:
+        raise Bad(f'G2 list: row {sel.row} says {sel.says!r}: '
+                  f'{str(e).partition(": ")[2]}') from None
+
+
+@functools.lru_cache(maxsize=None)
+def says(sel, key):
+    """What message key, (row, parameters), says on G2 list selector sel:
+    (longs, shorts); () where sel says nothing; None where it isn't one of
+    sel's messages (another row, another fixed value, or faults in two
+    banks)."""
+    row, params = key
+    if row != sel.row:
+        return None
+    faults = [dict(p) for p in params] if row.endswith('*') else [dict(params)]
+    if any(f.get(k) != v for f in faults for k, v in sel.fixed):
+        return None
+    if not sel.says:
+        return ()
+    got = [said(sel, f) for f in faults]
+    if len({longs for longs, _ in got}) > 1:
+        return None
+    return got[0][0], sum(shorts for _, shorts in got)
+
+
+def lists_check(lists, codes):
+    """G2's lists against the file's codes: each selector's row there, its
+    fixed parameters the row's, an entry's sides all saying L:S or none of
+    them, each L:S a count of the row's parameters, an OWN entry's one side
+    a row's several faults, its other side those rows alone. (A ROW* whose
+    row plays one fault a round matches no message: its entry's count
+    shows it.)"""
+    for a, b, why, _, own in lists:
+        sels = a + b
+        if len({s.says is None for s in sels}) > 1:
+            raise Bad(f'G2 list entry "{why[:40]}...": some selectors say L:S, some not')
+        for s in sels:
+            base = s.row.rstrip('*')
+            if base not in codes:
+                raise Bad(f'G2 list: row {s.row}: no such code')
+            names = {k for f in codes[base]['forms'] for k, _ in f[1]}
+            for k, _ in s.fixed:
+                if k not in names:
+                    raise Bad(f'G2 list: row {s.row} {k}=: row {base} has no parameter {k}')
+            if s.says is not None and len(s.says.split(':')) != 2:
+                raise Bad(f'G2 list: row {s.row} says {s.says!r}: L:S, long and short')
+            for f in codes[base]['forms'] if s.says else ():
+                for env in envs(f[1]):
+                    if all(env.get(k) == v for k, v in s.fixed):
+                        said(s, env)
+        if own and not (all(s.row.endswith('*') for s in a)
+                        and {s.row.rstrip('*') for s in b} <= {s.row.rstrip('*') for s in a}):
+            raise Bad(f'G2 list entry "{why[:40]}...": OWN takes several faults (ROW*) on one '
+                      f'side, against their own rows on the other')
+
+
+def allows(entry, ka, kb):
+    """Whether a G2 list entry lets messages ka and kb share a rhythm: one
+    on each side, saying the same; across rows, or within one if OWN."""
+    a, b, _, _, own = entry
+    if (ka[0].rstrip('*') == kb[0].rstrip('*')) != own:
+        return False
+    for x, y in ((ka, kb), (kb, ka)):
+        sx = {v for v in (says(s, x) for s in a) if v is not None}
+        if sx and any(v in sx for v in (says(s, y) for s in b) if v is not None):
+            return True
+    return False
+
+
+def sides(sels):
+    """A list entry's side, for a report: 20 n=1, 22, 23."""
+    return ', '.join(s.row + ''.join(f' {k}={v}' for k, v in s.fixed) for s in sels)
+
+
 def g2(sig):
     """G2 (see G2_SHARED): every message's rhythm against every other's,
     and the design's tries ("What G2's check must try"). (lines, problems)."""
@@ -500,13 +614,14 @@ def g2(sig):
             for a, b in itertools.combinations(envs(params), 2):
                 key = (cid + '*', (tuple(sorted(a.items())), tuple(sorted(b.items()))))
                 msgs.setdefault(rhythm(several(sig, cid, prog, [a, b]), el), set()).add(key)
-    lists = [(a, b, why, 'for good') for a, b, why in G2_SHARED] + G2_V16
+    lists = [(a, b, why, 'for good', False) for a, b, why in G2_SHARED] + [
+        (a, b, why, until, x == [OWN]) for a, b, why, until, *x in G2_V16]
+    lists_check(lists, codes)
     used, bad, pairs = [0] * len(lists), [], 0
     for r, keys in msgs.items():
         for (ra, pa), (rb, pb) in itertools.combinations(sorted(keys), 2):
             pairs += 1
-            hit = [i for i, (a, b, _, _) in enumerate(lists)
-                   if ra in a and rb in b or rb in a and ra in b]
+            hit = [i for i, e in enumerate(lists) if allows(e, (ra, pa), (rb, pb))]
             for i in hit:
                 used[i] += 1
             if not hit:
@@ -517,11 +632,11 @@ def g2(sig):
              f'one row played together), {len(msgs)} rhythms; {pairs} pairs share one, '
              f'{pairs - len(bad)} of them on a list (the pairs each list takes; a pair may be on '
              f'more than one):']
-    rows = lambda rs: '+'.join(sorted(rs, key=lambda s: (len(s), s)))
-    for (a, b, why, until), k in zip(lists, used):
+    for (a, b, why, until, own), k in zip(lists, used):
         tag = 'on purpose' if until == 'for good' else f'v0.16\'s, until {until}'
-        lines.append(f'  {k:5} {rows(a) if a == b else rows(a) + " / " + rows(b)}: {why} '
-                     f'({tag})' + ('' if k or until == 'for good' else ': no longer: take it off'))
+        lines.append(f'  {k:5} {sides(a) if a == b else sides(a) + " / " + sides(b)}'
+                     f'{" (within a row)" if own else ""}: {why} ({tag})'
+                     + ('' if k or until == 'for good' else ': no longer: take it off'))
     lines.append("G2's tries (the design's \"What G2's check must try\"):")
     if '20' in codes and any(f[0] == 'suite' for f in codes['20']['forms']):
         one = rhythm(several(sig, '20', 'suite', [{'n': 1, 'd': 4}]), el)

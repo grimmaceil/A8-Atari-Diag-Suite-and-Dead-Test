@@ -2315,18 +2315,27 @@ runs both, `deadtest.py --static` too).
   with `{...}` played together (every set of two: 2,072 now, a bank's two
   bits, two banks, test 1's two items, the final's two banks). Rows 5
   and 6 (doom alone, the closer alone) are parts, not messages. Two may
-  share only where a list's entry has one's row on one side and the
-  other's on the other (`ROW*`: its several faults; the same set on both
-  sides, any two of it), so an entry for the chips against the suite's
-  banks doesn't let two chips share:
-  `G2_SHARED`, the design's pairs on purpose (rows 21, 24 and 31; 25 and
-  30), and `G2_V16`, v0.16's own clashes, each with the task that ends
-  it: bank 1 no RAM as D0, the OS chip's 1 long 3 short, ANTIC and GTIA,
-  the chips with no marker against the suite's banks 4, 6, 7 D0 (Task 15);
-  test 1's items and the final's banks as bank 1's bits, several faults
-  in one item (Task 16a); and bank 1's, zero page's and the stack's bit d
-  (one code, the design's rows 20, 22, 23, not on its named list: a
-  ruling). An entry no clash uses is printed "no longer: take it off".
+  share only on a list's entry, one message on each side. A side is a
+  list of selectors, `S(ROW, 'L:S', PARAM=VALUE...)`: a row's messages
+  with the values it fixes (`S('31', n=1)`; `ROW*`, its several faults)
+  and what each says, L long beeps and S short counted from its own
+  parameters (`'1:d+1'`; several faults: their longs, one bank, and their
+  shorts summed). The two must say the same, so a shape that loses or
+  gains a count plays one message's rhythm for another's and is a clash
+  on no list. An entry allows pairs across rows only; two messages of
+  one row (a row and its several faults) share only on an entry marked
+  `OWN`. The entries: `G2_SHARED`, the design's pairs on purpose (rows
+  21, 24 and 31 for bank 1; 25 and 30 with the same count, row 25 saying
+  v0.16's 3 until Task 15 gives it its part), and `G2_V16`, v0.16's own
+  clashes, each with the task that ends it: bank 1 no RAM as D0, the OS
+  chip's 1 long 3 short, ANTIC and GTIA, the chips with no marker against
+  the suite's banks 4, 6, 7 D0 (Task 15); test 1's items and the final's
+  banks as bank 1's bits, several faults in one item against another
+  row's message and, `OWN`, within their own row (Task 16a); and bank 1's
+  (n=1), zero page's and the stack's bit d (one code, the design's rows
+  20, 22, 23, not on its named list: a ruling). The lists are checked
+  against the file: a row, a parameter or a count it doesn't have stops
+  the build. An entry no clash uses is printed "no longer: take it off".
   The design's tries are run and printed: bit D4 alone against D3 and D0;
   every set of two bad banks; the PIA, POKEY and ANTIC with their marker
   taken out against the suite's banks 4, 6 and 7 D0 (they must match:
