@@ -449,9 +449,14 @@ name, and every screen shows it at the right of the title bar.
     a bank of its own (bank 117, `spkbank.asm`, after test 2's), with its
     own copy of the hand-over and its PIA gate, and v0.15's unread CRC-8
     table left the show bank: 1,643 bytes free there (was 206), for the
-    next tasks. The 8K standalone is byte for byte as before. The
-    simulator's POKEY gained timers 1 and 2 (64 kHz, 15 kHz, 1.79 MHz,
-    joined) and IRQST's idle bits ($F7). Checks: `spkbk-enter`, `-xl`.
+    next tasks. Test 1's cartridge self-check counts the new bank too
+    (90 banks), so it still covers that round. The 8K standalone is byte
+    for byte as before. The simulator's POKEY gained timers 1 and 2
+    (64 kHz, 15 kHz, 1.79 MHz, joined) and IRQST's idle bits ($F7), and a
+    timer's IRQST bit, once down, now stays down through another STIMER
+    until its IRQEN bit is cleared, as on the chip (timer 4's too).
+    Checks: `spkbk-enter`, `-xl`, `self-poke-spk`; `--static` that Y's
+    bit 6 is free in the show bank and the speaker's bank.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

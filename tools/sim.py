@@ -202,7 +202,9 @@ every 64 kHz tick, and new AUDF values take only at its next reload
 (p 109), so IRQEN bit 2 set before STIMER may meet a tick and latch IRQST
 bit 2 at once: the model latches it every time (the worst case, while no
 STIMER has loaded a longer count since); clearing IRQEN bit 2 releases it,
-STIMER doesn't (p 123).
+STIMER doesn't (p 123). The same for any timer bit (0, 1 or 2) that has
+fallen: a STIMER after it restarts the count but leaves the bit down until
+its IRQEN bit is cleared (STIMER fires nothing, pp 108-109).
 Timers 1 and 2 (the AHRM's POKEY chapter; the MiSTer core's pokey.vhdl,
 its clock selection and reloads): from STIMER, timer 1 runs AUDF1 + 1
 ticks of the 64 kHz clock (28 POKEY cycles) or the 15 kHz one (114:
@@ -213,8 +215,9 @@ underflowing after AUDF1 + 1 ticks and then every 256 within it. Each
 reloads and runs again when it runs out. IRQST bit 0 (timer 1) and bit 1
 (timer 2) fall when it runs out with that IRQEN bit set, from the later of
 STIMER and the bit's setting, and stay down (latched) until the IRQEN bit
-is cleared. The counts are AUDCTL, AUDF1 and AUDF2 as they are when IRQST
-is read (a program writes them before its STIMER). The race above is
+is cleared, a STIMER meanwhile or not. The counts are AUDCTL, AUDF1 and
+AUDF2 as they are when IRQST is read (a program writes them before its
+STIMER). The race above is
 modelled for them as for timer 4: IRQEN bit 0 or 1 set while that timer is
 on a 1-tick period (AUDF1, or AUDF2 or with bit 4 AUDF2:AUDF1, 0 at the
 last STIMER, or none since power-on) latches its bit at once.
@@ -602,6 +605,23 @@ class Atari:
             frm = now - self._ran(start)
         return any(max(0, -((o - frm) // period)) * period + o <= now for o in offs)
 
+    def _timers_down(self):
+        """IRQST's timer bits down now, as a mask (bit 0 timer 1, bit 1 timer
+        2, bit 2 timer 4): each with its IRQEN bit set and its count run out
+        (_t12out, _t4cycles), or latched (the docstring). --pokeydead: timer
+        1 dead; --pokeyt4dead (to --pokeyt4until's line): timer 4."""
+        down = 0
+        for b in (0, 1):
+            if (self.irqen & (1 << b) and not (b == 0 and self.pokeydead)
+                    and self._t12out(b)):
+                down |= 1 << b
+        t4dead = self.pokeyt4dead and (self.t4until is None or self.line < self.t4until)
+        if (self.irqen & 4 and not t4dead and (self.t4latch or (
+                self.stimer is not None
+                and self._ran(max(self.stimer_cyc, self.irqen_cyc)) >= self._t4cycles()))):
+            down |= 4
+        return down
+
     def ser_baud(self):
         """The rate a byte written to SEROUT now goes out at, or None when
         the port isn't set to send from timer 4 with timers 3 and 4 joined
@@ -874,16 +894,7 @@ class Atari:
                 if self.irqen & 0x80 and any(self.irqen_line <= e[0] <= ln
                                              for e in self.presses if e[2] == 'BREAK'):
                     v &= ~0x80
-                for b in (0, 1):     # timers 1 and 2 (_t12out; --pokeydead: timer 1 dead)
-                    if (self.irqen & (1 << b) and not (b == 0 and self.pokeydead)
-                            and self._t12out(b)):
-                        v &= ~(1 << b)
-                t4dead = self.pokeyt4dead and (self.t4until is None or ln < self.t4until)
-                if (self.irqen & 4 and not t4dead and (self.t4latch or (
-                        self.stimer is not None
-                        and self._ran(max(self.stimer_cyc, self.irqen_cyc)) >= self._t4cycles()))):
-                    v &= ~4
-                return v
+                return v & ~self._timers_down()    # timers 1, 2 and 4
             if 0xD200 <= a < 0xD208:
                 return 228       # POTn: nothing plugged in
             if a == 0xD20F:      # SKSTAT: bit 2 low while a key is held, 3 SHIFT
@@ -995,6 +1006,16 @@ class Atari:
                 self.irqen, self.irqen_line = v, self.line
                 self.irqen_cyc = self.mpu.processorCycles
             if a == 0xD209:
+                # STIMER restarts the counts and lets no IRQST bit go that has
+                # already fallen: only clearing its IRQEN bit does (the AHRM,
+                # p 123; STIMER fires nothing, pp 108-109). A bit down now is
+                # latched (timers 1, 2 and 4).
+                down = self._timers_down()
+                for b in (0, 1):
+                    if down & (1 << b):
+                        self.t12latch[b] = True
+                if down & 4:
+                    self.t4latch = True
                 self.stimer = self.line
                 self.stimer_cyc = self.mpu.processorCycles
                 ctl = self.regs.get(0xD208, 0)   # STIMER loads AUDF3/AUDF4

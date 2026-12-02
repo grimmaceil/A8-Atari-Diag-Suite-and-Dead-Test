@@ -119,7 +119,8 @@ def _skipat(t, t1, screens, events, out):
     """('fn', ...) t1-skip's bank: the n of SKIPPED AT BANK n (first seen
     by t1 s) is the counter's last look before the press (t s) or a few
     banks on, and below the last bank (test 1's count, SKBANKS in the
-    build's labels: 89 with the chips' bank and test 2's). (A top-level function, for
+    build's labels: 90 with the chips' bank, test 2's and the dead test's
+    speaker bank). (A top-level function, for
     suitepool's processes: functools.partial(_skipat, t, t1).)"""
     last = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
             open(BUILD / 'cart8m-sysa.lab', encoding='latin-1')) if len(p) == 3}['SKBANKS']
@@ -1231,17 +1232,22 @@ CHECKS = {
     # not RAM"), two long (not row 25's one: test 1's items aren't the OS
     # chip's parts), its item's number short, the closer. t1-steady's run
     # ($E123 = $00: OS $E000 unknown, item 3; a key at 10 s goes on from the
-    # dead test's fault, START at the RAM summary): the doom from 52.79 s,
+    # dead test's fault, START at the RAM summary): the doom from 53.00 s,
     # measured; the -xl twin the XL/XE's OS ($C123 = $00: OS XL/XE unknown,
-    # item 3 too; a key at 12 s, START at 36 s): from 59.62 s. v0.16: one
-    # long, three short, no marker
+    # item 3 too; a key at 12 s, START at 36 s): from 59.84 s. (52.79 and
+    # 59.62 s before test 1's self-check counted the dead test's speaker
+    # bank, 0.23 s more: the flow-first plan's Task 1, its fix round 1.)
+    # The result line first seen at 52.00 s and 58.85 s (looks 0.05 s
+    # apart); this file looks every 2 s, so its look is t + 2 (the 54.0 s
+    # and 60.0 s looks: t + 1, 53.3 s, left the 400/800 the 52.0 s look,
+    # the line's first frame). v0.16: one long, three short, no marker
     **{f'rep-t1-code{x}': ('diag-cart-8mbit.car', m + ['--rompoke', poke, '--kb', f'3F:{k}',
                                                        '--con', f'START:{st}'],
-                           [(t + 1, 'TEST 1 fail, ITEMS 3'),
+                           [(t + 2, 'TEST 1 fail, ITEMS 3'),
                             notes(t, round(t + 1 + sig_span(30, 'suite', i=3), 2),
                                   sig_notes(30, 'suite', i=3), quiet=True)])
-       for x, m, poke, k, st, t in (('', [], 'E123=00', 10, 30, 52.3),
-                                    ('-xl', XL3, 'C123=00', 12, 36, 59.1))},
+       for x, m, poke, k, st, t in (('', [], 'E123=00', 10, 30, 52.5),
+                                    ('-xl', XL3, 'C123=00', 12, 36, 59.3))},
     # The boot disk's final result (its RESULTS piece, which has the room:
     # Task 16a's fix round 1) plays the suite's codes, rows 30 and 31, while
     # its ROM piece (3 bytes free: build.py's V16CODES) plays test 1's own

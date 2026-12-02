@@ -107,10 +107,12 @@ sk_gph	SG_SK_GPH
 ; SELECT or down plays the code again from the start; OPTION or up turns
 ; the screen off while held, so the whole screen is the border's flashes.
 ;
-; Y carries the state from frame to frame: bit 6 set (rdisp: a sound
-; tick; clear: spdone's wait, rsnd), bit 7 START released since the fault
-; began, bits 1-5 the position in the tune, bit 0 the note (0) or the gap
-; after it (1).
+; Y carries the state from frame to frame: bit 7 START released since the
+; fault began, bits 1-5 the position in the tune (31, past any code's end:
+; spdone's quiet wait, rsnd, RS_Y), bit 0 the note (0) or the gap after it
+; (1). Bit 6 is free (the flow-first plan's call C2: nothing here reads or
+; sets it; the standalone still sets it at the tune's start, unread, Y_TUNE:
+; its bytes as they were, md5 763fc278).
 ; First (the cartridge) the probes (probe.asm): with POKEY out (not there,
 ; or its timer not running) the tune, the words and the ROM phase's lines,
 ; all timed on POKEY, can't run: the speaker's round instead, in its own
@@ -140,8 +142,16 @@ sh_tune				; (deadtest.py --static: the probes end here)
 	sta PRIOR		; brightness over the box
 	lda #$22
 	sta DMACTL
-	ldy #$40		; the tune from the start
+	ldy #Y_TUNE		; the tune from the start
 	jmp skind
+
+; Y_TUNE: Y at the tune's start (show; tk_s's and sd_f's restarts keep bit
+; 7 with it): 0, Y bit 6 free (call C2); the standalone's $40, its bytes.
+	.ifdef STANDALONE
+Y_TUNE	= $40
+	.else
+Y_TUNE	= 0
+	.endif
 
 	.ifndef STANDALONE
 ; ho_pia: the hand-over's gate (main.asm's handover, P_PIAX: FX2) found the
@@ -221,13 +231,16 @@ tk_od	sta DMACTL
 	bne tk_c
 tk_s	tya
 	and #$80
-	ora #$40
+	.if Y_TUNE
+	ora #Y_TUNE
+	.endif
 	tay
 	jmp skind
 tk_c
 	.ifndef STANDALONE
-	tya			; on: the tune, or the ROM phase (bit 6 clear)
-	and #$40
+	tya			; on: the tune, or spdone's quiet wait (rsnd: Y's
+	and #$3F		; position 31, past any code's end, its note bit 0)
+	cmp #RS_Y
 	bne tk_t
 	jmp rsnd
 	.endif
@@ -321,7 +334,7 @@ sdone	ISFAULT sd_f
 	bne ph_n
 	ldy #ST_PASS		; "dead test pass", then the hold, then the suite
 	jmp spk_n
-ph_n	cpy #$61+2*[PASSN-1]	; a part of the hold is over (Y odd: its
+ph_n	cpy #$21+2*[PASSN-1]	; a part of the hold is over (Y odd: its
 	bne ph_2		; position's gap): the next part's position, or
 	jmp handover		; after the last on to the suite
 ph_2	iny
@@ -344,7 +357,9 @@ ph_t	lda #$09		; POKEY's voices 3 and 4 joined at 15 kHz (TIMERX's
 	.endif
 sd_f	tya
 	and #$80
-	ora #$40
+	.if Y_TUNE
+	ora #Y_TUNE
+	.endif
 	tay
 	jmp skind
 
@@ -518,7 +533,7 @@ T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
 spdone	lda #$22
 	sta DMACTL
 	ISFAULT sd_ff
-	ldy #$60
+	ldy #$20		; (the hold's first part, position 16)
 	jmp ph_t
 sd_ff	lda PBCTL		; START or fire pressed while it spoke: on, if
 	and #2			; START was released before (PACTL bit 1)
@@ -543,8 +558,8 @@ sd_f1	lda DDRA
 	txa
 	beq sd_w
 	jmp rid_go
-sd_w	tya
-	ora #$0C
+sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
+	ora #RS_Y
 	tay
 	lda #$09
 	sta AUDCTL
@@ -562,13 +577,18 @@ sd_w	tya
 	jmp frame
 	.endif
 
-; rdisp: after a frame: the sound's ticks or the ROM phase's (tick sorts
-; them by Y bit 6 after the keys).
+; rdisp: after a frame: tick (the keys, then the tune's note or gap, or
+; spdone's quiet wait, rsnd: tick tells them apart by Y's position).
 rdisp	jmp tick
 
 	.ifndef STANDALONE	; (the standalone has no room for it)
 ; rsnd: spdone's ~2 s wait after a frame (and the keys): when the time is
-; up, the code from the start.
+; up, the code from the start. Y's position meanwhile is RS_Y's, 31: no
+; code reaches it (mksignals.py --positions: 31 positions at most, 0-30;
+; skind goes on to sdone past a code's end before any frame), so tick
+; tells the wait from the tune by it, not by a bit of its own (Y bit 6 is
+; free: the flow-first plan's call C2).
+RS_Y	= $3E			; (Y bits 0-5: position 31, the note)
 rsnd	lda IRQST
 	and #4
 	beq rn_n
@@ -584,7 +604,6 @@ rn_n	lda PACTL		; the START-released bit to PACTL bit 1 again
 rn_c
 rn_e	tya			; done: the code again
 	and #$80
-	ora #$40
 	tay
 	jmp skind
 

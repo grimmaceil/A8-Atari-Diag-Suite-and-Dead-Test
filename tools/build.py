@@ -479,7 +479,8 @@ def build_car(fast):
                   DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk, DEADCODE=DEADN + ridn,   # the dead test's program banks,
-                  CHIPBK=chipbk, KBBK=kbbk)  # the chips' bank and test 2's)
+                  CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank, test 2's and the dead
+                  SPKBK=spkbk)               # test's speaker bank)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
     rot('system', 'main.asm', f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',

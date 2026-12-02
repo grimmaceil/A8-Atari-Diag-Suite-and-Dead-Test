@@ -15,7 +15,9 @@
 ; (ISFAULT). It reads the RAM test's results (DDRA, DDRB, S) and, with the
 ; RAM passed, stage A's R_ROMBAD, R_IDS and row 9 in the page at $0400.
 ; Y: bits 1-5 the position (31 at most), bit 0 the note or its gap; skind
-; reads Y and never changes it (bits 6 and 7 are the including bank's).
+; reads Y and never changes it (bit 7 is the including bank's; bit 6 is
+; free in the 8 Mbit's two, the flow-first plan's call C2: the standalone's
+; show bank sets it, unread, its bytes as they were).
 
 ; skind: X = the kind at Y's position; then the note (Y bit 0 clear) or
 ; its gap (set) starts. Past the tune's end: sdone. A pass: the charge

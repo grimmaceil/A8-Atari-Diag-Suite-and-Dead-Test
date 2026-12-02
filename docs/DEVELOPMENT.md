@@ -572,9 +572,10 @@ none crossing 4K or 1K); with a good page, rows 9-13 come from B. The
 frame kernel (`frame.asm`, its row macros in `framemac.asm`: shared with
 the ROM phase's display banks, which include both) uses A and X (and the
 V flag); Y
-carries the state between frames (bit 7 the go-on keys seen up, bit 6
-set the tune, clear the quiet wait after the
-spoken fault, the position). Notes are timed by POKEY's voices 3+4
+carries the state between frames (bit 7 the go-on keys seen up; bits
+1-5 the position, 31, past any code's end, being the quiet wait after
+the spoken fault, `rsnd`; bit 6 free: the flow-first plan's call C2).
+Notes are timed by POKEY's voices 3+4
 joined, polled in IRQST (the macro `TIMERX`, a table's count for kind
 X). The clock is the kind's (the signals' Task 13, plan call P5): the
 joined count runs out at 1.02 s at 64 kHz, too short for the closer's
@@ -625,8 +626,18 @@ show bank's `skind` is now `skind.asm`, the same file in both banks (the
 kinds' numbers and the codes this build takes, `V16_*`, in `kinds.asm`,
 no bytes); each bank gives it its own `sk_pa`, `skret` and `sdone`, so
 Y bit 6 no longer tells the speaker from the tune (the show bank's
-`skret` and `sdone` lost that test; bit 6 still tells the tune from the
-fault round's quiet wait, `rsnd`). `romcrc8.asm`'s table (277 bytes) and
+`skret` and `sdone` lost that test). Since the task's fix round 1 bit 6
+is free in both banks, as call C2 has it (the plan's Task 13 takes it):
+the show bank tells the tune from the fault round's quiet wait, `rsnd`,
+by Y's position, 31 (`RS_Y`, $3E with bit 7: no code reaches position
+31, `mksignals.py --positions` stops the build past 31 positions, and
+`skind` goes on to `sdone` past a code's end before any frame); the
+pass's hold is positions 16 on with bit 6 clear (Y $20, was $60); and
+the tune starts with bit 6 clear (`Y_TUNE` 0; the standalone's $40, its
+bytes as they were, read by nothing). `--static` checks it
+(`static_ybit6`: in the show bank and SPKBK no `LDY #` or `CPY #` of a
+value with bit 6 set but a phrase's node before `JMP spk_n`, and after a
+`TYA` nothing sets, flips or tests Y's bit 6). `romcrc8.asm`'s table (277 bytes) and
 the speaker's line (`DT_SPK`, 44: `build/dtextspk.asm` now, SPKBK's only
 line) went too. Bytes free before the font: the show bank 206 -> 1,643;
 SPKBK 5,119 ($A000-$A800: the speaker section, its `skind`, its own
@@ -635,8 +646,13 @@ SPKBK 5,119 ($A000-$A800: the speaker section, its `skind`, its own
 banks as before (the first 2,698, stage A's 310). The standalone keeps
 its bytes (763fc278...: `skind.asm` and `kinds.asm` are where its
 `show.asm` had them). Test 1's count of the cartridge's banks
-(`selfchk`, `SKBANKS`) doesn't take SPKBK in yet: its CRC32 is in its
-tail for when it does.
+(`selfchk`, `SKBANKS`) takes SPKBK in last since the fix round (its
+CRC32 is in its tail: `mkcar.py`'s `--deadafter`), so the cartridge's
+self-test still covers POKEY out's round: 90 banks, 0.23 s more, 14
+bytes in bank 1 (1,020 -> 1,006 free); `self-poke-spk` changes a byte
+of it. (Freeing bit 6 changed no figure above: the show bank's 1,643
+stay, the 4 bytes it saved taken by its lines' 4K alignment: no line may
+cross a 4K boundary, so `DT_STACK_BAD_L` starts at $B000.)
 
 **The codes: the tune's position logic** (`skind`, `skind.asm`: the show
 bank's and SPKBK's; the signals' Task 15,
@@ -1203,9 +1219,11 @@ simulator (24.7 and 27.9 s before the hold).
 - **Test 1's self-check** covers the dead banks 5-88 (`DEADCODE` = 5 +
   `RIDN`: the ROM phase's banks too, the console bank the last; the
   words are data, as the "hello"
-  is): 89 banks with the suite's three, the chips' bank (115: D3's FX5)
-  and test 2's (116, the last checked: D3's FX9), 20 s of them on the
-  8 Mbit (its line at about 79 s from power-on in the simulator), with
+  is): 90 banks with the suite's three, the chips' bank (115: D3's FX5),
+  test 2's (116: D3's FX9) and the dead test's speaker bank (117, SPKBK,
+  the last checked: the flow-first plan's Task 1), 20 s of them on the
+  8 Mbit (its line from 76.15 s after power-on in the simulator,
+  measured with SPKBK counted), with
   the cartridge's
   table CRC32 and its bank counter (see
   [The ROM test's self-check](#the-rom-tests-self-check)).
@@ -1449,7 +1467,7 @@ by running the probes, never by a remembered flag:
   stays up while it is in, and ANTIC fetches the title bar's characters
   from there, which GTIA's collision probe needs lit (`--layout` checks
   the copy). Test 1's self-check covers its CRC32 (and then test 2's
-  bank's, the last of 89: FX9). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
+  bank's: FX9; the last of 90 is SPKBK's). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
   the work bytes in zero page ($86-$8B, `CK*`): ANTIC (2): VCOUNT's top
   over 12 x 256 reads, 130 or 155, and a wrap, up to three tries; GTIA
   (4): a rule a random bus can't meet (ruling R56: a GTIA that isn't there
@@ -1755,8 +1773,8 @@ and BASIC reads too. The CRC32s are the same ones.
   simulator prints the lowest S, and `self-xl` checks it: `S_LOW`,
   $F7), and the build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
-  m` before each bank is read (m = `SKBANKS`: `CODEBK` + `DEADCODE` + 2, the
-  chips' bank and test 2's; the checks read it from the build's labels), row 6 `START
+  m` before each bank is read (m = `SKBANKS`: `CODEBK` + `DEADCODE` + 3, the
+  chips' bank, test 2's and SPKBK; the checks read it from the build's labels), row 6 `START
   SKIPS THIS CHECK` (see [The skip](#the-skip-the-cartridges-count)), and
   `t_rom` clears both rows for the ROM lines. Without a picture, no
   counter.
@@ -1998,7 +2016,7 @@ rides it (`C8RIDE`, t_rom.asm):
 ### The skip (the cartridge's count)
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 89 banks, about 20 s) stops at
+cartridge's count of its banks (`selfchk`, 90 banks, about 20 s) stops at
 START or fire, on a stick in port 1 or 2.
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
@@ -3199,7 +3217,11 @@ a fixed 4 ms after STIMER and timer 2 never): AUDF1 + 1 and AUDF2 + 1
 ticks of 64 kHz or 15 kHz (AUDCTL bit 0), AUDF1 + 4 cycles with timer 1
 at 1.79 MHz (bit 6), joined (bit 4) AUDF2:AUDF1 + 1 ticks (+ 7 cycles at
 1.79 MHz), IRQST bits 0 and 1 latched from the later of STIMER and their
-IRQEN bit's setting, the race as timer 4's; IRQST bit 3, serial output
+IRQEN bit's setting, the race as timer 4's; a timer's bit (0, 1 or 2)
+once down stays down through a later STIMER, which only restarts the
+count, until its IRQEN bit is cleared (the AHRM, p 123; STIMER fires
+nothing, pp 108-109; before the task's fix round 1 a STIMER let it go,
+timer 4's too: `static_timers`); IRQST bit 3, serial output
 complete, unlatched: 1 while a byte goes out, 0 idle, so IRQEN 0 reads
 $F7: the MiSTer core's `pokey.vhdl`),
 `--nopokeyat SECS` (as `--nopokey` from SECS on: POKEY answers
@@ -3311,7 +3333,10 @@ lands on the gate, and that no dead bank has another `JMP $BFE0`; that
 every write below $A000 in those two banks' listings is a named one (to
 stage A's results only FX1's in SPKBK's `spk_loop` and R50's in each
 `ho_pia`; the others the show bank's live input row's numbers, `LIVE`,
-its 8K check's `$3F00`, and each `ho_go`'s `$033D`-`$033F`); and
+its 8K check's `$3F00`, and each `ho_go`'s `$033D`-`$033F`); that in
+those two banks Y bit 6 is free (`static_ybit6`, call C2: no `LDY #` or
+`CPY #` of a value with it set but a phrase's node, and after a `TYA`
+nothing sets, flips or tests it); and
 `--layout` that the dead banks are a run from bank 5 and SPKBK after
 test 2's, each with a dead bank's tail and CRC32, and that the font is
 where the screens take it from (bank 0, the dead program banks,

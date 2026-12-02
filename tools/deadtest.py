@@ -320,7 +320,8 @@ def counter(n, t1):
 
 def skbanks():
     """Test 1's count of the cartridge's banks (t_rom.asm's SKBANKS: the code
-    banks, the dead test's program banks, the chips' bank and test 2's),
+    banks, the dead test's program banks, the chips' bank, test 2's and the
+    dead test's speaker bank, SPKBK),
     from the build's labels (bank 1's, cart8m-sysa.lab): the plan's
     bank-number rule, so no count is written into a check by hand."""
     return labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS']
@@ -335,6 +336,15 @@ def kbbank():
         return None
     m = re.search(r' -d:KBBK=(\d+)', open(path, encoding='latin-1').read(4096))
     return int(m[1]) if m else None
+
+
+def spkbank():
+    """The dead test's speaker bank's number (SPKBK, build/ridbanks.asm:
+    build.py's build_car, the bank after test 2's), from the build; None
+    with no build yet."""
+    if not (BUILD / 'ridbanks.asm').exists():
+        return None
+    return ridsyms().get('SPKBK')
 
 
 def chipbank():
@@ -2627,10 +2637,12 @@ CHECKS = {
 
     # test 1's self-check (the suite's ROM test, after the RAM test) covers
     # the dead test's program banks too, the ROM phase's included, and the
-    # chips' bank (D3's FX5, ruling R58) and test 2's (D3's FX9: the last
-    # one checked): 89 banks (0-2, 5-88, 115 and 116; 88 before test 2's
-    # bank, 87 before the chips' bank, 86 and 5-87 before 0.16's console
-    # bank; the count read from the build, skbanks()). The
+    # chips' bank (D3's FX5, ruling R58), test 2's (D3's FX9) and the dead
+    # test's speaker bank (SPKBK, the flow-first plan's Task 1: the last
+    # one checked): 90 banks (0-2, 5-88, 115, 116 and 117; 89 before the
+    # speaker bank, 88 before test 2's bank, 87 before the chips' bank, 86
+    # and 5-87 before 0.16's console bank; the count read from the build,
+    # skbanks()). The
     # cartridge takes the CRC32 from a table in low RAM (t_rom.asm's
     # crctab): 0.23 s a bank, from about 58.4 s to about 78.6 s (measured
     # with looks 0.05 s apart before the chips' bank: BANK 1 OF 87 first at
@@ -2646,7 +2658,10 @@ CHECKS = {
     # s each, were 0.8), so its three rounds on a 48K 400/800's three banks
     # end 3.6 s sooner and test 1 starts by itself sooner: BANK 1 OF from
     # 55.0 s, the line from 75.8 s (measured; 58.6 and 79.4 s before), its
-    # looks 3.5 s sooner, 76.5 and 73.5 s
+    # looks 3.5 s sooner, 76.5 and 73.5 s. With the speaker bank counted
+    # too (the flow-first plan's Task 1, its fix round 1: 90 banks, 0.23 s
+    # more) the line is first seen at 76.15 s (measured with looks 0.05 s
+    # apart, 76.10 s still BANK 90 OF 90), inside the same looks
     # (a bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line
     # by 186.0 s).
     'self-ok': ('diag-cart-8mbit.car', [], [(76.5, 'DIAG CART  SELF-CHECK OK'),
@@ -2667,6 +2682,14 @@ CHECKS = {
     'self-poke-chip': ('diag-cart-8mbit.car', ['--carpoke', f'{chipbank()}:BC08=00'],
                        [(76.5, 'DIAG CART  self-check#failed'),
                         (73.5, '!DIAG CART  self-check#failed')]),
+    # ... and in the dead test's speaker bank (SPKBK, the last one checked
+    # since the flow-first plan's Task 1, its fix round 1; its number from
+    # the build, spkbank()): a byte of its code, $A010 (POKEY out's round,
+    # never run on a good machine: only test 1's count can see it; 6237873
+    # moved the round there and didn't count that bank)
+    'self-poke-spk': ('diag-cart-8mbit.car', ['--carpoke', f'{spkbank()}:A010=00'],
+                      [(76.5, 'DIAG CART  self-check#failed'),
+                       (73.5, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
     'self-count': ('diag-cart-8mbit.car', [], [counter(None, 81)]),
@@ -3159,6 +3182,7 @@ def static():
             + static_speaker(table)
             + static_stagea_timer()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
+            + static_ybit6()
             + static_suite_vcount() + static_suite_piachk() + static_signals()
             + static_tables() + static_os_part())
 
@@ -3424,6 +3448,75 @@ def static_show_stores(table):
     print(f"the writes below $A000 of the show bank and SPKBK: to stage A's results only "
           f"FX1's in spk_loop and R50's in ho_pia, each behind a RAMOK ({'; '.join(said)}); "
           f'no other: {"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+YNODE = ('SPK_N', 'SPK_C')          # a phrase's node in Y: show.asm's spk_n, spk_c
+
+
+def static_ybit6():
+    """Y bit 6 free in the show bank and SPKBK (the flow-first plan's call
+    C2, the interface Task 13 takes for its fresh press; review of Task 1):
+    no instruction there sets or tests it. From their listings (as lst_code
+    reads them, with each line's bytes): no LDY # or CPY # of a value with
+    bit 6 set, but an LDY # straight before a JMP to spk_n or spk_c (a
+    phrase's node, YNODE: ST_PASS's $C2, not the round's state); and after
+    each TYA, up to the TAY, branch or jump that ends what A makes of Y,
+    Y's bit 6 (where the LSRs and ASLs since have moved it) neither set nor
+    flipped (ORA #, EOR #) nor kept for a test (AND #, CMP #, while no AND
+    has masked it out). Before this the show bank told the tune from
+    spdone's quiet wait (rsnd) by it: tk_c's AND #$40; rsnd is told by its
+    position now (RS_Y, 31). (The standalone keeps its bytes, bit 6 set at
+    the tune's start and read by nothing: md5 763fc278; not walked.)"""
+    bad, n = [], 0
+    goers = go_banks()
+    if len(goers) < 2:
+        bad.append("no SPKBK in build/ridbanks.asm (the speaker's bank)")
+    for bank, _ in goers:
+        path = BUILD / f'dead{bank}.lst'
+        lab = labels_of(path.with_suffix('.lab'))
+        nodes = {lab[k] for k in YNODE if k in lab}
+        code = []
+        for ln in open(path, encoding='latin-1'):
+            m = LSTLINE.match(ln.rstrip('\n'))
+            if not m:
+                continue
+            words = m[3].split(';')[0].split()
+            if words and words[0].upper() not in MNEMS and len(words) > 1:
+                words = words[1:]
+            if words and words[0].upper() in MNEMS:
+                code.append((int(m[1], 16), words[0].upper(),
+                             bytes.fromhex(m[2].replace(' ', '')), ' '.join(words)))
+        n += len(code)
+        for i, (pc, mnem, b, src) in enumerate(code):
+            if mnem in ('LDY', 'CPY') and b[0] in (0xA0, 0xC0) and b[1] & 0x40:
+                nxt = code[i + 1] if i + 1 < len(code) else None
+                if not (mnem == 'LDY' and nxt and nxt[2][0] == 0x4C
+                        and nxt[2][1] | nxt[2][2] << 8 in nodes):
+                    bad.append(f'dead{bank} ${pc:04X} {src}: Y bit 6')
+            if mnem != 'TYA':
+                continue
+            at, live = 6, True          # Y bit 6's place in A, and whether A still has it
+            for pc2, m2, b2, src2 in code[i + 1:]:
+                if m2 in ('TAY', 'RTS', 'LDA', 'TXA', 'PLA') or m2 in JUMPOPS.values():
+                    break                       # (A no longer Y's, or the test is made)
+                if m2 in ('LSR', 'ASL') and len(b2) == 1:
+                    at += -1 if m2 == 'LSR' else 1
+                    live = live and 0 <= at <= 7
+                    continue
+                if len(b2) != 2 or b2[0] not in (0x29, 0x09, 0x49, 0xC9) or not 0 <= at <= 7:
+                    continue
+                hit = b2[1] >> at & 1
+                if hit and (m2 in ('ORA', 'EOR') or live):
+                    bad.append(f'dead{bank} ${pc2:04X} {src2} (after TYA at ${pc:04X}): '
+                               f'Y bit 6')
+                if m2 == 'AND' and not hit:
+                    live = False
+    print(f'Y bit 6 free in the show bank and SPKBK (C2: no LDY or CPY # of it but a '
+          f'phrase\'s node, nothing after a TYA sets or tests it; {n} instructions): '
+          f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -4236,6 +4329,13 @@ def static_timers():
     - As timer 4 (static_pokey): IRQEN bit 1 set before STIMER while timer 2
       is on a 1-tick period (power-on: AUDF 0) latches bit 1 at once (the
       worst case of the race: the AHRM, p 109, 123); STIMER first doesn't.
+    - A bit that has fallen stays down through another STIMER: timers 1, 2
+      and 4 with AUDF 10 run out with their IRQEN bit set, then STIMER: the
+      bit still down at once and 100 cycles on, inside the new count (only
+      clearing IRQEN lets it go: the AHRM, p 123; STIMER "fires nothing",
+      pp 108-109), up with IRQEN cleared; and a STIMER before the count runs
+      out restarts it, the bit up 200 cycles after it (review of the
+      flow-first plan's Task 1).
     - --pokeydead: timer 1 dead, timer 2 runs.
     - IRQST with IRQEN 0 and the serial port idle: $F7 (bit 3, serial
       output complete, is not latched and reads 0 while nothing goes out:
@@ -4297,6 +4397,33 @@ def static_timers():
         if early != (order == 'IRQEN first'):
             bad.append(f'timer 2, {order}: IRQST bit 1 {"latched" if early else "not latched"} '
                        f'at once')
+    for name, reg, bit in (('timer 1', 0xD200, 1), ('timer 2', 0xD202, 2),
+                           ('timer 4', 0xD206, 4)):  # a second STIMER lets no bit go
+        hw = atari()
+        hw[0xD208], hw[reg] = 0, 10
+        hw[STIMER] = 0
+        hw[IRQEN] = bit
+        hw.mpu.processorCycles += 1000                # (11 ticks: 308 cycles)
+        out = hw[IRQST] & bit
+        hw[STIMER] = 0
+        held = [hw[IRQST] & bit]
+        hw.mpu.processorCycles += 100                 # (inside the new count)
+        held.append(hw[IRQST] & bit)
+        hw[IRQEN] = 0
+        free = hw[IRQST] & bit
+        hw[IRQEN] = bit                               # (STIMER before it runs out:
+        hw[STIMER] = 0                                # the count restarts, the bit up)
+        hw.mpu.processorCycles += 200
+        hw[STIMER] = 0
+        hw.mpu.processorCycles += 200
+        early = hw[IRQST] & bit
+        if (out, held, free, early) != (0, [0, 0], bit, bit):
+            bad.append(f'{name}, AUDF 10, run out with its IRQEN bit set: IRQST bit '
+                       f'{bit.bit_length() - 1} {"down" if not out else "up"}; after a second '
+                       f'STIMER {"down" if held == [0, 0] else "up"} (down wanted: only clearing '
+                       f'IRQEN lets it go, the AHRM p 123), with IRQEN cleared '
+                       f'{"up" if free else "down"}; STIMER again before it runs out: '
+                       f'{"up" if early else "down"} (up wanted)')
     hw = atari(dead=True)                              # --pokeydead: timer 1 dead, 2 runs
     hw[0xD208], hw[0xD200], hw[0xD202] = 0, 10, 10
     hw[STIMER] = 0
@@ -4304,8 +4431,9 @@ def static_timers():
     hw.mpu.processorCycles += 200 * SCANLINE
     if hw[IRQST] & 3 != 1:
         bad.append(f'--pokeydead: IRQST ${hw[IRQST]:02X} (bit 0 up, bit 1 down wanted)')
-    print(f'sim.py timers 1 and 2 (64 kHz, 15 kHz, 1.79 MHz, joined; the race; --pokeydead) '
-          f'and IRQST idle $F7 (bit 3 while a byte goes out): {"PASS" if not bad else "FAIL"}')
+    print(f'sim.py timers 1 and 2 (64 kHz, 15 kHz, 1.79 MHz, joined; the race; a fallen bit '
+          f'kept through STIMER, timer 4 the same; --pokeydead) and IRQST idle $F7 (bit 3 while a '
+          f'byte goes out): {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)

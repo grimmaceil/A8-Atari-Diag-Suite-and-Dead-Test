@@ -806,9 +806,10 @@ xg_end
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
-; meanwhile (sk_show): the 8 Mbit has 89 (the code banks, the dead test's
-; program banks, the chips' bank, CHIPBK, D3's FX5, and last test 2's,
-; KBBK, D3's FX9: SKBANKS), about 20 s of them. Row 6 says
+; meanwhile (sk_show): the 8 Mbit has 90 (the code banks, the dead test's
+; program banks, the chips' bank, CHIPBK, D3's FX5, test 2's, KBBK, D3's
+; FX9, and last the dead test's speaker bank, SPKBK, the flow-first plan's
+; Task 1: SKBANKS), about 20 s of them. Row 6 says
 ; START SKIPS THIS CHECK: START or fire (either stick) between two banks
 ; ends it there (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy
@@ -847,7 +848,16 @@ sk_db	stx MTMP		; banks are data, as the hello's bank)
 	jsr sk_show
 	ldx MTMP
 	jsr BWAT+bk_src-bw_src
+	.ifdef SPKBK		; and the dead test's speaker bank (POKEY out's
+	ldx #SPKBK		; round, spkbank.asm: the flow-first plan's
+	stx MTMP		; Task 1; its tail a dead bank's, mkcar.py's
+	jsr sk_show		; --deadafter)
+	ldx MTMP
+	jsr BWAT+bk_src-bw_src
+SKBANKS	= CODEBK+DEADCODE+3
+	.else
 SKBANKS	= CODEBK+DEADCODE+2
+	.endif
 	.else
 SKBANKS	= CODEBK+DEADCODE+1
 	.endif
