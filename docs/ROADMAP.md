@@ -158,7 +158,7 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
 
   | # | What |
   |---|---|
-  | R1 | the cartridge: the pass, the charge and the hand-over at about 17.4 s; the suite's `FOUND:` line right; the RAM summary **`ALL PASSED`**. If it says `GTIA BAD` on a good machine, the suite's new GTIA rule (PF2 alone, from two models, no real chip read yet) is wrong for real chips: tell Claude |
+  | R1 | the cartridge: the pass and the charge, its results held 15 s each round, then the next round (the title for a second while the RAM is tested); a key, START or fire while the results are up goes on to the suite (since the loop, the flow-first plan's Task 2, it no longer goes on by itself at about 17.4 s); the suite's `FOUND:` line right; the RAM summary **`ALL PASSED`**. If it says `GTIA BAD` on a good machine, the suite's new GTIA rule (PF2 alone, from two models, no real chip read yet) is wrong for real chips: tell Claude |
   | R1b | the boot disk: the `FOUND:` line right (never `? (PIA BAD)` on a good machine), `ALL PASSED` |
   | R2 | the SIO2PC on COM3 into PuTTY at 9600, 8N1, no flow control: the dead test's lines arrive (with v0.16's `OK`; `PASS` comes with the signals) |
 

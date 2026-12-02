@@ -688,8 +688,8 @@ at once and checks that each keeps its own:
   as they were read), or on the 8 Mbit cartridge by the next round's own
   (see **Round after round**): the row turns to `PIA BAD`.
 - With no RAM, when the round gets to the PIA's line (with an A1 fault
-  from power-on it gets there once at most: below), the line says
-  `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
+  from power-on, only where the empty bus varies or reads $FF: below),
+  the line says `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
   `PIA        BAD` alone is any other fault: a PIA that doesn't keep
   what is written to it, or none there at all.
 - **The full diag** checks the PIA too: from a tape or disk, just before
