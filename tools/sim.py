@@ -1610,8 +1610,9 @@ class StoreWatch:
     another bank with the store not as it was (DDRA, DDRB, S, or PACTL's or
     PBCTL's bit 0: their other bits are selects and flags) prints store:
     changed, with the bank left, and takes the new one. A probe that puts
-    the store back before its bank is left (P_PIAX, stage A's ch_pia)
-    changes nothing here."""
+    the store back before its bank is left (P_PIAF; P_PIAX and stage
+    A's ch_pia before the flow-first plan's Task 6) changes nothing
+    here."""
 
     def __init__(self, bank):
         self.bank, self.store = bank, None

@@ -122,11 +122,13 @@ rstart	lda #$FF		; no chip unstable yet (unst)
 	sta R_UNST
 	lda #0			; no fault yet (each check sets its bit)
 	sta R_ROMBAD
-	CALL ch_pia		; the PIA first (FX8, ruling R43; chips.asm): the
-	lda R_ROMBAD		; machine test and the self-test switch go
-	and #16			; through port B, so with the PIA bad (bit 4) the
-	beq rmach		; OS is not judged (onchk)
-	jmp onchk
+	cpy #2			; the PIA's verdict, from the entry (main.asm's
+	bne rmach		; round: its probe, P_PIAF, before anything was
+	lda #16			; stored; Y 2 it failed, sbdone_np; the flow-first
+	sta R_ROMBAD		; plan's Task 6, call C4: no second probe here):
+	jmp onchk		; bit 4, and the machine test and the self-test
+				; switch go through port B, so the OS is not judged
+				; (onchk; FX8, ruling R43)
 rmach	lda #CRUMB_OS		; the OS reads' crumb (the flow-first plan's Task 3:
 	sta COLBK		; the machine test, then each chip's reads)
 	lda PBCTL		; the machine (common/machtest.asm, as the suite's
@@ -472,9 +474,7 @@ rend
 	WORKSPAN R_VTOP,1,R_PREV
 	WORKSPAN R_PREV,1,R_WRAP
 	WORKSPAN R_WRAP,1,R_T
-	WORKSPAN R_T,1,R_SV1
-	WORKSPAN R_SV1,1,R_SV2
-	WORKSPAN R_SV2,1,R_TRY
+	WORKSPAN R_T,1,R_TRY
 	WORKSPAN R_TRY,1,R_UNST
 	WORKSPAN R_UNST,1,rbeg
 	org tmpl+[rend-rbeg]

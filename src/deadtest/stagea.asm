@@ -2,9 +2,11 @@
 ; bank gives a work page B (bank 1 $0400, bank 2 $4000, bank 3 $8000), and
 ; stage B goes to the dead bank built for it (DEADBK+2, +3, +4: SABASE):
 ; neither zero page nor the stack is needed, so the work runs there even
-; when zero page is bad. ramcode.asm, assembled for B, is copied to B+$500
-; and run: the PIA first (FX8: with it bad the OS isn't judged, OS NOT
-; CHECKED), then each OS chip's CRC32, named from test 1's
+; when zero page is bad. Y says the round's PIA probe's verdict (main.asm:
+; 1 passed; 2 failed, from sbdone_np, bank 1's page alone: the flow-first
+; plan's Task 6, call C4) and is kept to rstart. ramcode.asm, assembled
+; for B, is copied to B+$500 and run: with the PIA bad (Y 2) the OS isn't
+; judged (FX8: OS NOT CHECKED), else each OS chip's CRC32, named from test 1's
 ; table (romtab.asm), or UNSTABLE when a second read's CRC-8 isn't the
 ; first's (FX7), and the OS rows' lines and display-list fragments
 ; left in B for the show bank (rows 9-11); then the other chips

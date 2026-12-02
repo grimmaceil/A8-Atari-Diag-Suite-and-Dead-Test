@@ -373,7 +373,7 @@ the font (`font.txt`, `tools/mkfont.py`: characters 0-63, our own) at
 
 | Bank | What |
 |---|---|
-| 5 | start, stage B (`stageb.asm`): the RAM test with no RAM |
+| 5 | each round's start: the PIA's probe (`probe.asm`'s `P_PIAF`), then stage B (`stageb.asm`): the RAM test with no RAM (with the PIA bad, `sbns`: bank 1 alone, nothing stored in the PIA) |
 | 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`); the probes (`probe.asm`) and, with POKEY out, the speaker |
 | 7, 8, 9 | stage A (`stagea.asm`, `ramcode.asm`, `chips.asm`), one per good page: $0400, $4000, $8000 |
 
@@ -416,9 +416,10 @@ S:** `RAMOK` (`framemac.asm`: may a press go on? the RAM passed) is `TSX`,
 `BNE`: S 0, which holds bank 1, zero page and the stack all good, read
 from the CPU, never the PIA, so a PIA that goes bad after the RAM test
 can't open it or shut it ("halt on RAM failure", R31, kept). The PIA
-still carries bank 1's halves while the test runs, so a PIA bad from
-power-on still spoils them (the flow-first plan's Tasks 5-9 take the RAM
-test's store out of a bad PIA). Every reader takes a bank's mask by
+still carries bank 1's halves while the test runs, but only a PIA the
+round's probe proved (below: since the flow-first plan's Task 6 a PIA
+that fails it gets nothing stored, and the RAM test is `sbns`). Every
+reader takes a bank's mask by
 `framemac.asm`'s `B1MASK`, `B2MASK`, `B3MASK`, never by a register's
 name (`ISFAULT`, `LIVE`, `OSROW`, the rows, `skind`, `spkf`, the console
 bank's `GOODPG` and `CONRAM1`); `sbdone` picks stage A's page by S, DDRB,
@@ -431,6 +432,126 @@ change to it as another bank is left (`store: changed`): `deadtest.py`'s
 stage A's PIA check, the XL/XE's machine test, the show and the ROM
 phase's PIA turn) and `gate-b1*`, `gate-b2*` (bank 1 bad never goes on;
 bank 2 bad does).
+
+**The PIA first; the RAM test without a store** (the flow-first plan's
+Task 6, calls C4 and C13; Mike: "the pia test locks up and is not
+failsafe. Maybe a safer test or as a last test in the dead loop"). On an
+XL/XE port B is the memory controller (PB0 the OS ROM, PB1 BASIC, PB7
+the self-test ROM, a 130XE's PB2-PB5 its banks, an XEGS's PB6 its game),
+and with the PIA's A0 or A1 not reaching it (its RS1, pin 35; RS0, pin
+36) a write meant for one register lands in another; a real 6520's reset
+leaves port B's latch 0, so a 1 that reaches DDRB drives its pin low,
+where the fault core's reset leaves the latch and DDRB $FF. The PIA write
+table (`.superpowers/sdd/2026-12-01-flow-first/pia-write-table.md`, on
+disk, not in git; from the Rockwell R6520 data sheet, the AHRM and the
+FSMs: Sources) has every write under every fault: with A1 at 0 on a 6520
+the cold start's $3C (into DDRB: the 130XE's PB4, PB5 low) and stage B's
+$FF (the OS ROM out) moved the MMU at 0.000 s. So `round` (the 8 Mbit's)
+writes nothing to the PIA before its probe, `probe.asm`'s `P_PIAF`, the
+PIA's crumb on the border while it runs:
+- **`P_PIAF ok, sel, bad[, yok, ysel, ybad]`** (A and X; Y and S
+  untouched, so a caller's node or bank 1's result survives it): its
+  reads first, `$D303`, whose bit 2 says what `$D301` reaches (wired
+  CRB's select; A0 at 0 CRA; A0 at 1 CRB; A1 at 0 DDRB itself; A1 at 1
+  CRB itself). Bit 2 set (`$D301` would reach a port: sim.py's power-on
+  $3C, or the core's DDRB $FF under A1 at 0): `$D303` gets $00 (a control
+  register 0: the direction register selected, CA2/CB2 an input while it
+  runs; no interrupt), its value kept in X; bit 2 clear: no control
+  register written, and X keeps what `$D301` reaches. Then `$D301` alone
+  is written, $04 and then $00 (DDRB-safe: no bit of PB0, PB1, PB4-PB7;
+  $04 is a 130XE's bank bit, nothing while PB4 and PB5 are 1; in a
+  control register an input mode), never `$D300` or `$D302` (A0 at 1
+  lands them in port B and CRB). The reads: `$D303` AND $3F following
+  `$D301` ($04, then $00) is A1; else its bit 2 must stay 0; `$D301`
+  reads $04 and $00 back, each twice, exactly; `$D300` following it is
+  A0 (a stuck select joins the two registers; a level isn't told apart).
+  On every way out X goes back where it came from (the carry says which).
+  The table's section 6.3 writes both control registers $00 every time
+  (its N2) and keeps four values for its put-back; with A and X alone one
+  value can be kept, so the one control register written is the one
+  kept, and the direction registers are written only where bit 2 was
+  already 0, or (bit 2 set) left at $00 as the table's N5 leaves a
+  direction register it never read: a variant that keeps every cell of
+  its table (port B's pins $FF on both resets and both machines; no
+  control-register value with bit 0, or bit 3 with bit 5 clear; CA2 and
+  CB2 inputs only while it runs). A random bus meets its rule about 1
+  time in 2^34 (two exact $04 reads, two exact $00 reads, the bit-2
+  reads); one that reads each address the same every time never. 156
+  bytes (`P_PIAX` was 115).
+- **Passed:** the round's set-up as before, the latch before DDRB (the
+  table's N6: `rd_set`'s $3C to PACTL and PBCTL, then stage B's $FF to
+  both ports and $00 to both direction registers), then stage B with its
+  store, `sbdone`, stage A with Y = 1.
+- **Failed** (a select fault or any other wrong read): nothing more is
+  written to the PIA (ruling F5), and the RAM test is `sbns`
+  (`stageb.asm`, inside `SBBEG`-`SBEND`): every page written as stage B
+  writes them (`wrall`, both passes, Y $80 its way on to `cns`), then bank
+  1 alone read back by `CHECKNS` (`$0000`-`$1FFF`, and `$2000`-`$3FFF`
+  where `$3F00` keeps $55 and $AA, the pass's byte written back there
+  after; an 8K machine and a hole look alike without banks 2 and 3), the
+  first wrong byte ending it (`sn_f`: which code runs is the result).
+  It ends `LDX #$00` or `#$FF`, `TXS`, `JMP sbdone_np` (`main.asm`): S 0
+  is stage A from $0400 with Y = 2, else the results (`sb_n`, SHOW0).
+  Banks 2 and 3 aren't tested (call C13). `sim.py --storewatch` shows
+  `s=$00` or `s=$FF` and the PIA as the probe left it (`np-store-a1-*`,
+  `np-store-a1-b2*`: bank 2 bad too, and no mask of it in DDRB;
+  `np-sbns-zp`, `np-sbns-8k`).
+- Stage A takes the verdict from its entry: `main.asm`'s phase lets Y =
+  1 or 2 into `stagea`, which keeps Y to `rstart`; Y = 2 sets `R_ROMBAD`
+  bit 4 and goes to `onchk` (FX8's `OS        NOT CHECKED`). No second
+  probe (C4): `chips.asm`'s `ch_pia` and its two work bytes (B+$428,
+  B+$429) are gone.
+
+The checks: `pb-safe-{a0,a1}-{0,1}-{xl,xe}-{core,real}` (`pb_safe(0, 90)`:
+the 64K XL and the 130XE, each select fault, both resets; the A0 rows
+also come round, `rounds(1, 90)`; RED on Task 5's build: A1 at 0 on a
+6520, `$00` and `$C3` at 0.000 s), the covers `pb-safe-good-xl`, `-xe`
+(`--piareset real`, `pb_safe_stagea`: power-on to stage A's entry, the
+first switch into `DEADBK + 2`, since stage A's machine test switches PB0,
+and its self-test read PB7, on purpose once the probe passed: ruling F12)
+and `pb-safe-out-xl`, `-xe` (`--nopia`). `--static`: `static_deadbk` (the
+first dead bank's writes below $A000 are stage B's 320, `sbdone`'s and
+`sbns`'s `$3F00`s; its `TXS`s `c1u`'s, `sb_8f`'s and `sbns`'s two;
+`sbns` inside `SBBEG`-`SBEND`, so `static()` walks it) and
+`static_pia_writes` (every PIA write in every dead bank and the
+standalone at a site the table lists, `PIA_SITES`; `P_PIAF` in the first
+dead bank, the show bank, SPKBK and the PIA turn's display bank, its
+writes `LDA #$00` or `#$04` then `STA`, and its put-back `STX`s). The
+mutants: `P_PIAF`'s first `$04` made $55 (`pb-safe-a1-0-*-real` FAIL);
+`sbns`'s verdict always 0 (`np-sbns-zp` FAILs). The cost: the first dead
+bank 2,684 -> 1,645 bytes free (`P_PIAF`'s 156, `sbns`'s 863), the show bank
+1,763 -> 1,722, SPKBK 5,151 -> 5,110, the PIA turn's bank 3,729 ->
+3,697 (`P_PIAF`, 41 more than `P_PIAX`), stage A's banks 285 -> 406
+(`ch_pia` out: its RAM code 4,318 -> 4,201 bytes of $1700).
+
+**Not deployed: the known gaps** (ruling F13). With nothing stored in a
+bad PIA, the bad-PIA round still runs, until the plan's Tasks 8 and 9,
+in the old show bank and ROM phase, which read banks 2 and 3's masks
+(`B2MASK`, `B3MASK`: DDRB, DDRA), the ROM phase's flag (PACTL bit 1), the
+node page and the sticks through that same PIA; before Task 6 those reads
+worked by luck, on what stage B had stored in it. So on Task 6's build,
+with a select fault from power-on and no RAM: A0 (at 0 or 1) reads DDRA
+and DDRB 0 as the probe left them, banks 2 and 3 show `OK` (wrongly),
+the ROM phase never comes and the PIA is never named (a round every
+11 s or so, bank 1's no-RAM code); A1 at 0 gives the show's stick read
+DDRA (up and down held): the screen dark, one note held, one round only.
+With the RAM good a select fault shows as before (`PIA BAD`, `OS NOT
+CHECKED`; the round 0.7 s quicker), and a good machine as before (the
+PIA's crumb first, a moment). A false `OK` for banks 2 and 3 is worse on
+a sick machine than the deployed build, so Task 6 is built
+`--nodeploy`: the MiSTer share keeps Task 4's `.car` (md5 `a3dc120c`)
+until Task 9 has cured every gap, and the guide says what that build
+does (its no-RAM select-fault bullets as they were; the new
+introduction, the PIA checked first with nothing stored in a bad one, is
+held to Task 9). Nine checks fail for it, on `deadtest.py`'s
+`KNOWN_GAPS` (see [Running the suites](#running-the-suites)), each with
+the task that cures it:
+- `rid-pia-a0`, `rid-pia-a0h`, `ridx-pia-a0` (A0 at 0, 1; the XL/XE):
+  Task 8's `NOPIABK`, Task 9's `np-rom-a0` (`-xl`);
+- `rid-pia-a1-noram`, `-xl`, `-xe`, `-quiet`, `-quiet-xl` (A1 at 0, no
+  RAM, each bus): Task 9's `np-a1-noram*` (they fold into it);
+- `rid-pia`: its store line (`ddra=$FF ddrb=$FF s=$FF`, what a dead PIA
+  once held; now `ddra=$00 ddrb=$04 s=$FF`), its only miss: Task 9.
 
 **Stage A** runs when some bank passed: stage B goes to the bank built for
 the first good bank's page B (`SABASE`); it copies `ramcode.asm` (assembled
@@ -455,8 +576,11 @@ an output: bank 2's result waits in B).
 test that went through a failed PIA):
 1. `rstart`: `R_UNST` $FF, `R_ROMBAD` 0 (each check sets its own bit:
    `m800` and `mxl` OR in bit 0).
-2. The PIA's check, `chips.asm`'s `ch_pia` (CALLed, back through
-   `R_RET`): bit 4 when it fails.
+2. The PIA's verdict, from the entry (since the flow-first plan's Task
+   6: the round's own probe, `P_PIAF`, before anything was stored in the
+   PIA; Y = 2 when it failed): bit 4. Up to Task 6 stage A checked the
+   PIA itself here (`chips.asm`'s `ch_pia`, $55 and $AA into DDRA and
+   DDRB, after the RAM test had stored its results in the PIA).
 3. With bit 4 set: no `MACHTEST` and no OS read (`onchk`): row 9 is
    `OS        NOT CHECKED` (`lbl_os` and `s_nchk`, at columns 0 and 10),
    rows 10 and 11 blank, bit 0 clear, so the round's code and phrase are
@@ -522,9 +646,11 @@ map's bytes, here and in `chips.asm`, are checked in the page's order
 at `rend` (`WORKSPAN`: none runs into the next; the gap
 at B+$42B is Task 17's `R_PCOL`).
 
-**The PIA's check** (stage A's `chips.asm`, `ch_pia`, run first: above; and, in the same order,
+**The PIA's check before 0.16's flow-first Task 6** (stage A's `chips.asm`, `ch_pia`, run first: above; and, in the same order,
 `probe.asm`'s macro `P_PIAX ok, sel, bad` that the ROM phase's PIA turn,
-`romid/chips.asm`, and the hand-over's gate, `main.asm`, run): the two
+`romid/chips.asm`, and the hand-over's gate, `main.asm`, ran; since Task
+6 all three are the round's `P_PIAF`, above, and `P_PIAX` is the suite's
+`piachk`'s alone, until the plan's Task 7): the two
 RAM results saved (in B, or in X and Y), then DDRA $55, and PACTL AND
 #$2C must read $28 (bits 2, 3 and 5 as stage B's `SB_CTL`, $38, leaves
 them; nothing after stage B changes bit 3 or 5, only bits 0, 1, 2 and
@@ -579,8 +705,11 @@ sticks' read
 (PACTL bit 2, then port A) gets DDRA or PACTL, whose bits 0 and 1 read
 0, up and down held (the screen off, the code begun again every frame).
 A contact that lets go after the start is caught by the ROM phase's
-next PIA turn. Phase 1 checks the select lines before stage B (see
-[the roadmap](ROADMAP.md)).
+next PIA turn. The flow-first plan's Task 6 checks the select lines
+before stage B (above), so a bad PIA's round stores nothing in it; until
+its Tasks 8 and 9 that round still runs in the show bank and the ROM
+phase, which read banks 2 and 3, the ROM phase's flag, the node page and
+the sticks through the PIA (not deployed: the known gaps, above).
 `P_PIAX` (0.16, D3's FX2) is the PIA turn's check made a macro, its
 bytes in the turn's bank unchanged (the bank's md5 as before): A, X and
 Y only, no RAM; DDRA and DDRB kept in X and Y and put back on each of
@@ -802,10 +931,13 @@ The crumbs are `signals.txt`'s part rows (below: [The signals
 file](#the-signals-file)), `build/signals.asm`'s `CRUMB_<PART>`, which
 `main.asm` includes in every dead bank (`kinds.asm` no longer does), the
 read banks (`mkrread.py`'s sources) and the speech bank too. Where, today
-(Tasks 6, 9 and 14 change the order: the PIA probe first, the PIA's verdict
-last, the stuck sample):
-- stage B (RAM): `main.asm`'s `round`, just before `jmp stageb`, every round;
-- stage A: `ch_pia` (PIA), `rmach` (OS: the machine test, then the chips'
+(Task 6 put the PIA's probe first; Tasks 9 and 14 change the order
+again: the PIA's verdict last, the stuck sample):
+- the PIA's probe: `main.asm`'s `round`, before `P_PIAF`, every round
+  (the flow-first plan's Task 6: the PIA first);
+- stage B (RAM): `round`'s `rd_set` (the PIA proved), just before `jmp
+  stageb`, and `sbns` (not proved), every round;
+- stage A: `rmach` (OS: the machine test, then the chips'
   reads; not with the PIA bad, `onchk`), `chips` (ANTIC), `ch_g` (GTIA),
   before `P_POKEY0` (POKEY);
 - the show bank: `show`, before its probes (POKEY); a fault's phrase's
@@ -822,9 +954,9 @@ last, the stuck sample):
   (`turn.asm`'s `ri_t`, `TCRUMB`: ANTIC, GTIA, POKEY, PIA), a phrase's start
   (`rd_n`, POKEY); `rs_nc` puts the status back, red (the ROM phase runs
   only with no RAM), whenever a line shows (first, and in its hold).
-Not SPKBK: it starts no test of its own (the hand-over's PIA gate, `P_PIAX`,
-is left as it is: `static_handover` pins its first instruction, and Task 8
-takes the gate out). Not the 8K standalone (no room: its md5 kept). A good
+Not SPKBK: it starts no test of its own (the hand-over's PIA gate, `P_PIAF`
+since Task 6, paints none: `static_handover` pins its first instruction,
+and Task 8 takes the gate out). Not the 8K standalone (no room: its md5 kept). A good
 round's border (measured, a 48K 400/800): black, RAM's crumb for the RAM
 test (1.29 s), the PIA's, the OS's (0.68 s), ANTIC's, GTIA's, POKEY's (into
 the console bank's lines), the probes' POKEY, then the charge's green, and
@@ -879,7 +1011,9 @@ whatever it gives: with it out on a random bus (a real 800's; the fault
 core's 400/800 and 130XE settings) "RAM passed" and, with GTIA out too,
 START read by chance, and Mike's MiSTer run (`overvolt.flt`: the PIA and
 GTIA out, RAM bit 3 stuck, $E000 flaky) went on to the suite with bad
-RAM. So `handover` opens with `P_PIAX ho_go, ho_pia, ho_pia`: with the
+RAM. So `handover` opens with `P_PIAX ho_go, ho_pia, ho_pia` (since the
+flow-first plan's Task 6 `P_PIAF ho_go, ho_pia, ho_pia`: the same three
+ways, writes that can't move port B): with the
 PIA good, on to `ho_go` (the screen off, the warm-start bytes, GTIA,
 `JMP $BFE0`) with DDRA and DDRB as they were; with it bad (a select
 fault or any other) `ho_pia` (`show.asm`), then `JMP show`: the probes,
@@ -2896,7 +3030,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `chipbank.asm` (the chips' bank: `chipchk` after the RAM test, D3's FX5), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_PIAX`; and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_PIAF`, and `P_PIAX` for the suite's `piachk`; and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -3040,6 +3174,20 @@ A seed sweep is a set of checks named `...-s1`, `-s2` and on, one per
 check `...-sK` with K above N is skipped, and a line says how many
 (`carttest.seeds_arg`). Without it every seed runs, as `allsuites.py`
 runs them. A task's own runs use `--seeds 3`.
+
+**Known gaps** (`deadtest.py`'s `KNOWN_GAPS`, ruling F13): checks that
+fail on purpose between two tasks, each entry naming the check, the task
+that cures it and why it fails (and, where given, the only misses it may
+have). `deadtest.py` prints a known gap that fails as `name: KNOWN GAP`
+with its misses and doesn't count it (nor does `allsuites.py`, which
+counts `PASS` and `FAIL` lines); one that passes is a `FAIL` ("known gap
+now passes: take it off the list"), as is one with a miss outside its
+only misses, so the list empties when its tasks are done. A line after
+the checks names the known gaps that ran. `--static`'s
+`static_known_gaps` checks that every entry is a check and names its
+cure, and runs the mechanism on checks with no image. Since the
+flow-first plan's Task 6: nine, cured by Tasks 8 and 9 (see the PIA
+first, above).
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.
@@ -3524,7 +3672,7 @@ bank: leaving BANK, a `store set: ddra=$xx ddrb=$xx s=$xx pactl=$xx
 pbctl=$xx` line (each round's RAM test sets it again); leaving another
 with it changed (DDRA, DDRB, S or a bit 0), `store: changed at T s (bank
 b): <old> -> <new>`. A probe that puts it back before its bank is left
-(stage A's `ch_pia`, `P_PIAX`) changes nothing; nothing before BANK is
+(`P_PIAF`) changes nothing; nothing before BANK is
 first left, nothing after the hand-over (`b-*`, `store-intact*`).
 `deadtest.py`'s `go-noE000`, `go-noD800`, `go-xl-romtrap`,
 `memtest-romtrap` and `memtest-noE000` use all three (the last two also
@@ -3532,7 +3680,8 @@ check the long memory test's clock against the simulated time:
 `clock()`), `--static` checks that only the show bank and SPKBK have
 `handover` (every bank's labels, `build/dead<N>.lab`, the banks this
 build makes: R52), that in each it opens with the PIA's gate
-(`P_PIAX`'s `LDX DDRA`; no stack, zero page or RAM in it; its ways out
+(`P_PIAF`'s `LDX PBCTL`, its reads first; no stack, zero page or RAM in
+it; its ways out
 to `ho_go` and `ho_pia`), that `ho_pia` is R50's bytes (a `RAMOK`, a
 jump back; `R_ROMBAD` bit 4, `BAD` over row 12's `PIA OK`, the jump
 back: `show`, or SPKBK's `sq_show`, `LDX #6`, `LDY #0`, `JMP XBANK`)

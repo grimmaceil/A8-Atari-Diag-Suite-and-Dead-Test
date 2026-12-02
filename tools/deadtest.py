@@ -40,14 +40,22 @@ rest of the cartridge.
                                       OVERRUN, BADCLOCK, COMMAND LOW); and
                                       the hand-over, in the show bank and
                                       SPKBK alone (R52): the PIA's gate first
-                                      (P_PIAX, no RAM; FX2), its fail way
+                                      (P_PIAF, no RAM; FX2), its fail way
                                       naming the PIA behind a RAMOK (R50),
                                       then JMP $BFE0 (its bank's tail), no
                                       OS ROM routine; every jump there at
                                       the gate; no other JMP $BFE0; and
                                       the writes below $A000 of those two
                                       banks, each named (to stage A's
-                                      results only FX1's and R50's); and
+                                      results only FX1's and R50's); the
+                                      first dead bank's writes below $A000
+                                      and its TXS, each named (stage B's,
+                                      sbdone's and sbns's); every PIA write
+                                      in the dead banks at a site the PIA
+                                      write table lists, and P_PIAF's own
+                                      only its test values and its
+                                      put-back (the flow-first plan's Task
+                                      6); and
                                       in the
                                       suite's sources (src/system,
                                       common, tape2, cart, rommap) every
@@ -90,7 +98,10 @@ rest of the cartridge.
                                       seed: carttest.seeds_arg)
 
 Checks run images in build/ with the real OS ROM, as carttest.py does
-(the same check format, carttest.run). build/scratch/old42.car is the 8
+(the same check format, carttest.run's way, with the known gaps:
+KNOWN_GAPS, checks that FAIL on purpose until a later task cures them,
+reported KNOWN GAP and not counted; one that PASSes is a FAIL; --static
+checks the list and the mechanism). build/scratch/old42.car is the 8
 Mbit image as an older 8 Mbit cartridge (.car type 42: it powers up in
 bank 127), made before the checks run.
 """
@@ -607,7 +618,11 @@ def dark_with_words(t0, t1, least=2):
     more. A round's own tests are left out (from a switch to DEADBK, the
     round's start, to the show bank's next switch in: the RAM test, stage
     A's own screen, the console bank; the flow-first plan's Task 2: every
-    round runs them, where only the first did before, which t0 left out)."""
+    round runs them, where only the first did before, which t0 left out).
+    The cartridge: line's times are rounded to 0.01 s, so a round's start
+    is taken from 5 ms before its printed time (the round's own DMACTL 0
+    at 18.6877 s printed as a switch at 18.69 s, the flow-first plan's
+    Task 6's timing)."""
     return ('fn', t1, functools.partial(_dark_with_words, t0, t1, least))
 
 
@@ -629,7 +644,7 @@ def _dark_with_words(t0, t1, least, screens, events, out):
             spells.append((start, t))
             start = None
     mine = [(a, b) for a, b in spells if t0 <= a <= t1
-            and not any(r0 <= a <= r1 for r0, r1 in tests)]
+            and not any(r0 - 0.005 <= a <= r1 for r0, r1 in tests)]
     miss = [f'the screen off {a:.2f}-{b:.2f} s ({b - a:.2f} s) with no word in it'
             for a, b in mine if not any(a - 0.01 <= w <= b + 0.01 for w in words)]
     if len(mine) < least:
@@ -943,6 +958,25 @@ def _pb_safe(t0, t1, screens, events, out):
     return []
 
 
+def pb_safe_stagea(t1):
+    """('fn', ...): pb_safe from power-on to stage A's entry, the
+    cartridge: line's first switch into DEADBK + 2 (stage A's bank built
+    for bank 1's page, $0400), by t1 s: the round's PIA probe (probe.asm's
+    P_PIAF), its set-up and the RAM test before it (ruling F12: stage A's
+    machine test switches PB0, and on an XL/XE its self-test read PB7, on
+    purpose, the probe passed). No entry by t1 s is a miss."""
+    return ('fn', t1, functools.partial(_pb_safe_stagea, t1))
+
+
+def _pb_safe_stagea(t1, screens, events, out):
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    at = next((float(t) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m.group(1) if m else '')
+               if int(b) == DEADBK + 2), None)
+    if at is None or at > t1:
+        return [f"by {t1} s: stage A's bank (bank {DEADBK + 2}) never entered"]
+    return _pb_safe(0, at, screens, events, out)
+
+
 def noclk(t1):
     """('fn', ...): the suite's NOCLK (src/common/vars.asm: vsync gave up
     waiting for a frame) is 1 at the run's end (suitebss(): the check gives
@@ -1129,10 +1163,11 @@ CHECKS = {
     'b-std': ('diag-deadtest.car', ['--stuck', '2:5:0'],
               [('out', 'ddra=$00 ddrb=$10 s=$00 pactl=$38 pbctl=$38')]),
     # the store stays as the RAM test set it, round after round, through
-    # stage A (its PIA check and, on the XL/XE, its machine test borrow
-    # DDRA and DDRB), the show, the speaker, the console bank and the ROM
-    # phase (its PIA turn, P_PIAX, puts DDRA and DDRB back: the mutant
-    # leaving DDRA as the probe left it FAILs store-intact-noram): sim.py's
+    # stage A (on the XL/XE its machine test borrows DDRB), the show, the
+    # speaker, the console bank and the ROM phase (its PIA turn, P_PIAF
+    # since the flow-first plan's Task 6, puts DDRB back; P_PIAX put DDRA
+    # and DDRB back: the mutant leaving DDRA as the probe left it FAILed
+    # store-intact-noram): sim.py's
     # store: changed, looked at as each bank is left, never. Several rounds
     # each (17.4 s a pass; 18.6 s bank 2 D4 on the XL/XE; 49.7 s with no
     # RAM); the XL/XE's with bank 2 bad (its mask in DDRB, which the machine
@@ -1160,6 +1195,64 @@ CHECKS = {
     **{f'gate-b2{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--kb', '3F:9:0.2'],
                        [handed(9, 9.6)])
        for x, m in (('', []), ('-xl', XL3))},
+    # the PIA first (the flow-first plan's Task 6, call C4; Mike: "the pia
+    # test locks up and is not failsafe"): each round opens with probe.asm's
+    # P_PIAF, whose writes can't move an XL/XE's memory controller (port B:
+    # the OS ROM, BASIC, the self-test, a 130XE's banks) whichever register
+    # a stuck select line lands them in, on the fault core's reset and a
+    # real 6520's (the PIA write table, .superpowers/sdd/2026-12-01-flow-first/
+    # pia-write-table.md, section 6), and only a PIA it proved gets the
+    # round's set-up and the RAM test's results. No select fault moves port
+    # B over the whole run (sim.py's pin log, pb_safe), on the 64K XL and
+    # the 130XE, each reset; the A0 rows come round too (the A1 rows' rounds
+    # wait for Task 8's NOPIABK: the show bank still reads the sticks through
+    # the PIA, DDRA or PACTL under A1, "up and down held", the screen off and
+    # the code begun again each frame). RED on Task 5's build (the table's
+    # section 4): A1 at 0 on a 6520's reset, the cold start's $3C into DDRB
+    # (the 130XE's PB4, PB5) and stage B's $FF (the OS ROM out) at 0.000 s
+    **{f'pb-safe-{f}-{v}-{m}-{r}': ('diag-cart-8mbit.car', mach + ['--pia' + f, v] + reset,
+                                    [pb_safe(0, 90)] + ([rounds(1, 90)] if f == 'a0' else []))
+       for f in ('a0', 'a1') for v in '01' for m, mach in (('xl', XL3), ('xe', XE3))
+       for r, reset in (('core', []), ('real', ['--piareset', 'real']))},
+    # covers (ruling F12): a good PIA on a 6520's reset (its latch 0) keeps
+    # port B's pins from power-on through the probe, the round's set-up
+    # (the latch $FF before DDRB) and the RAM test to stage A's entry
+    # (pb_safe_stagea: stage A's machine test switches PB0, and on an XL/XE
+    # its self-test read PB7, on purpose once the probe has passed); and with
+    # no PIA at all nothing reaches port B
+    **{f'pb-safe-good-{m}': ('diag-cart-8mbit.car', mach + ['--piareset', 'real'],
+                             [pb_safe_stagea(5)])
+       for m, mach in (('xl', XL3), ('xe', XE3))},
+    **{f'pb-safe-out-{m}': ('diag-cart-8mbit.car', mach + ['--nopia'], [pb_safe(0, 60)])
+       for m, mach in (('xl', XL3), ('xe', XE3))},
+    # p1 2b: A1 broken from power-on: nothing stored in the PIA; the RAM
+    # test without a store (stageb.asm's sbns) proved bank 1 (S 0, sim.py's
+    # store set: line as the RAM test's bank is left); stage A told the PIA
+    # failed (Y 2: R_ROMBAD bit 4, no second probe)
+    **{f'np-store-a1-{v}{x}': ('diag-cart-8mbit.car', m + ['--storewatch', DB, '--piaa1', v],
+                               [('out', ' s=$00 ', 20), rombad(4, 30)])
+       for v in '01' for x, m in (('', []), ('-xl', XL3))},
+    # (those four PASSed on Task 5's build too: with the RAM good stage B's
+    # results there came out 0 by chance, and stage A's own PIA check set
+    # bit 4.) Nothing stored in the bad PIA, shown: bank 2 bad as well
+    # (D4), the store as the RAM test's bank is left holds the PIA as power-on
+    # left it (A1 at 0: the control registers 0, DDRA 0, DDRB sim.py's
+    # power-on 0 on a 400/800, $FF on an XL/XE), not bank 2's mask (RED on
+    # Task 5's build: ddrb=$10, stage B's result for bank 2 in DDRB)
+    **{f'np-store-a1-b2{x}': ('diag-cart-8mbit.car',
+                              m + ['--storewatch', DB, '--piaa1', '0', '--stuck', '2:5:0'],
+                              [('out', f'store set: ddra=$00 ddrb=${b} s=$00 pactl=$00 pbctl=$00',
+                                20)])
+       for x, m, b in (('', [], '00'), ('-xl', XL3, 'FF'))},
+    # sbns's verdict, with no PIA on a varying bus (a real 800's): zero
+    # page bad, bank 1 not proved (S $FF); an 8K machine ($3F00 keeps no
+    # $55/$AA: its upper 8K left out), bank 1 proved (S 0)
+    'np-sbns-zp': ('diag-cart-8mbit.car', BUS800 + ['--nopia', '--stuck', '0000-0100:4:1',
+                                                    '--storewatch', DB],
+                   [('out', ' s=$FF ', 20)]),
+    'np-sbns-8k': ('diag-cart-8mbit.car', BUS800 + ['--nopia', '--ram', '0x2000',
+                                                    '--storewatch', DB],
+                   [('out', ' s=$00 ', 20)]),
 
     # the show bank: each row's line chosen by the display-list pointer,
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
@@ -1229,7 +1322,7 @@ CHECKS = {
     # a key in the first round's hold goes on at once). With no RAM, with a
     # RAM fault: round after round, never on. A fault that starts late shows
     # on a later round: bank 2 D4 wrong on every read from 30 s (--flaky's
-    # FROM), the PIA's A0 at 0 from 30 s (stage A's PIA check): never a
+    # FROM), the PIA's A0 at 0 from 30 s (the round's PIA probe): never a
     # hand-over (the suite's RAM summary would name the PIA too: FX5). The
     # rounds' times, DEADBK to DEADBK (sim.py's cartridge: line), measured
     # on this build: a pass 17.44 s on the 48K 400/800, 18.19 s on the
@@ -1262,25 +1355,26 @@ CHECKS = {
     # better"): each test paints the border with its part's crumb as it
     # starts (src/common/signals.txt's part rows, CRUMB_<PART>), and a
     # result's status or a code's flash takes it back. A good machine's
-    # first round: the RAM test (stage B), stage A's PIA check, its OS
+    # first round: the PIA's probe (main.asm's round: P_PIAF, the flow-first
+    # plan's Task 6, before anything is stored in the PIA; stage A's own
+    # PIA check, ch_pia, is gone: C4), the RAM test (stage B), stage A's OS
     # reads, its ANTIC, GTIA and POKEY checks, then the show bank's probes
     # (POKEY again: sim.py logs a write that changes the register, so the
     # one POKEY here is stage A's and the probes' both; the pass's words
     # painted a second until ruling F9, the flow-first plan's Task 4: now
-    # none, pass-nocrumb). With no RAM: the RAM test,
+    # none, pass-nocrumb). With no RAM: the PIA's probe, the RAM test,
     # the show bank's probes, then the ROM phase: the machine test and the
     # OS turns (OS), ANTIC's, GTIA's, POKEY's and the PIA's turns (the
     # words between them POKEY). The CPU stopped at stage B's first
     # instruction (sim.py's --cpustop @SBBEG: a RAM test that hangs): the
-    # border keeps RAM's crumb. Today's order: Tasks 6, 9 and 14 change it
-    # (the PIA probe first, the PIA's verdict last, the stuck sample). Each
-    # with its XL/XE twin
+    # border keeps RAM's crumb. Tasks 9 and 14 change the order again (the
+    # PIA's verdict last, the stuck sample). Each with its XL/XE twin
     **{f'crumb-order{x}': ('diag-cart-8mbit.car', m,
-                           [('fn', 6, crumbs(0, 6, ['RAM', 'PIA', 'OS', 'ANTIC', 'GTIA',
+                           [('fn', 6, crumbs(0, 6, ['PIA', 'RAM', 'OS', 'ANTIC', 'GTIA',
                                                     'POKEY']))])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'crumb-order-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'],
-                                 [('fn', 60, crumbs(0, 60, ['RAM', 'POKEY', 'OS', 'ANTIC',
+                                 [('fn', 60, crumbs(0, 60, ['PIA', 'RAM', 'POKEY', 'OS', 'ANTIC',
                                                             'GTIA', 'POKEY', 'PIA']))])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'crumb-stop-ram{x}': ('diag-cart-8mbit.car', m + ['--cpustop', '@SBBEG'],
@@ -1463,9 +1557,17 @@ CHECKS = {
     # b2d4, pokey, antic and gtia; code-pia runs on XL3 and code-pia-800 is
     # its 400/800 twin, code-os-xl is code-os-e's (an XL/XE has one OS
     # chip); b3d7, b1noram and zp have none: the RAM's tune logic is the
-    # same code on both machines, walked on XL3 by code-b2d4-xl
+    # same code on both machines, walked on XL3 by code-b2d4-xl. The
+    # PIA's two from 0.5 s, the others from 1 s: since the flow-first
+    # plan's Task 6 a round whose PIA fails its probe tests bank 1 alone
+    # (stageb.asm's sbns, 0.57 s) and stage A reads no OS, so its code
+    # starts at 0.755 s on both machines (measured), and sim.py's START at
+    # 1 s (its --pick, for an old menu) falls in its first note: a fresh
+    # press, which the hand-over's gate turns back to the show's start
+    # (ruling R42), so the first note plays twice; NOPICK keeps it out
     **{f'code-{c}{x}': ('diag-cart-8mbit.car', m + a,
-                        [notes(1, round1(r, **k), sig_notes(r, 'dead', **k), quiet=True)])
+                        [notes(0.5 if c.startswith('pia') else 1, round1(r, **k),
+                               sig_notes(r, 'dead', **k), quiet=True)])
        for c, a, r, k, twin in (('b2d4', ['--stuck', '2:5:0'], 20, B2D4, True),
                                 ('b3d7', ['--stuck', '3:8:0'], 20, dict(n=3, d=7), False),
                                 ('b1noram', ['--hole', '0000-4000'], 21, {}, False),
@@ -1473,8 +1575,8 @@ CHECKS = {
                                 ('os-e', ['--nochip', 'E000'], 25, dict(p=3), False),
                                 ('os-xl', XL3 + ['--romflaky', 'C000-D000:1'], 25, dict(p=1),
                                  False),
-                                ('pia', XL3 + ['--piaa0', '1'], 26, {}, False),
-                                ('pia-800', ['--piaa0', '1'], 26, {}, False),
+                                ('pia', XL3 + ['--piaa0', '1', *NOPICK], 26, {}, False),
+                                ('pia-800', ['--piaa0', '1', *NOPICK], 26, {}, False),
                                 ('pokey', ['--pokeydead'], 27, {}, True),
                                 ('antic', ['--vcounttop', '128'], 28, {}, True),
                                 ('gtia', ['--gtiadead'], 29, {}, True))
@@ -1639,12 +1741,17 @@ CHECKS = {
     # stage A's P_TIMER 2.0862-2.0944 s (2.9207-2.9289), the console
     # bank's 2.0954-2.1035 (2.9298-2.9380), the show bank's 2.1036-2.1118
     # (2.9381-2.9462), measured (AUDCTL's writes, timer 4 dead
-    # throughout): T 2.103 s (2.937)
+    # throughout): T 2.103 s (2.937). With the flow-first plan's Task 6
+    # (the round's PIA probe first, stage A's own PIA check gone) a frame
+    # later again: stage A's P_TIMER 2.1030-2.1111 s (2.9540-2.9622), the
+    # console bank's 2.1121-2.1203 (2.9631-2.9713), the show bank's
+    # 2.1204-2.1285 (2.9714-2.9796), measured the same way: T the console
+    # bank's window's middle, 2.116 s (2.967)
     # (v0.16 has no P_TIMER in stage A: POKEY OK and the pass)
     **{f'a-t4early{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--pokeyt4until', t],
                          [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
                           never(r'COLBK \$C[8C]', 20)])
-       for x, m, t in (('', [], '2.103'), ('-xl', XL3, '2.937'))},
+       for x, m, t in (('', [], '2.116'), ('-xl', XL3, '2.967'))},
     # every wait counted (the frame kernel's: the frame's top and WAITROW;
     # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
     # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
@@ -2511,9 +2618,11 @@ CHECKS = {
     'c-pia-a0': ('diag-cart-8mbit.car', ['--piaa0', '0'],
                  [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'), (4, 'DEAD TEST -- FAULT'),
                   (4, 'OS        NOT CHECKED')]),
-    # FX8 (D3 Task 3; ruling R43): stage A checks the PIA before the
-    # machine test (ramcode.asm's rstart: R_ROMBAD 0, then chips.asm's
-    # ch_pia), and with the PIA bad the OS is not judged: no MACHTEST, no
+    # FX8 (D3 Task 3; ruling R43): stage A has the PIA's verdict before the
+    # machine test (ramcode.asm's rstart: R_ROMBAD 0, then the round's
+    # probe's, P_PIAF, from its entry, Y 2: the flow-first plan's Task 6;
+    # chips.asm's ch_pia until then), and with the PIA bad the OS is not
+    # judged: no MACHTEST, no
     # OS read, row 9 OS NOT CHECKED, rows 10 and 11 blank, R_ROMBAD bit 0
     # clear, so the round's code and phrase are the PIA's. On an XL/XE with
     # A0 at 0 port B is out of reach ($D301 is $D300), so before FX8 the
@@ -2548,7 +2657,8 @@ CHECKS = {
                    (1, 'TESTING THE RAM'), ever(r'COLBK \$3[48]', 25)]),
     # FX2 (D3 Task 5; ruling R42, interim until phase 1's P_PIA): the
     # hand-over checks the PIA first (main.asm's handover opens with
-    # probe.asm's P_PIAX, the PIA turn's own check), and with the PIA bad
+    # probe.asm's P_PIAF, since the flow-first plan's Task 6, the round's
+    # and the PIA turn's own check; P_PIAX before), and with the PIA bad
     # it goes back to the show round from its start (show: the probes, then
     # the tune; call P11), never on: even a select fault with good RAM. The
     # RAM test's results are in the PIA (DDRA, DDRB), so with the PIA out on
@@ -2557,10 +2667,9 @@ CHECKS = {
     # chance, and Mike's MiSTer run (overvolt.flt: the PIA and GTIA out,
     # RAM bit 3 stuck, $E000 flaky) went on to the suite with bad RAM
     # (v0.16, seeds 1-3: 11 of these 18 handed over, every overvolt and
-    # select-fault one below). P_PIAX's rule (DDRA $55 and DDRB $AA
-    # each read back and not the other's, then swapped, with the control
-    # registers' bits 2, 3 and 5 as stage B left them after each $55) a
-    # random bus meets about 1 time in 2^38. 12 seeds each, START held 5-15
+    # select-fault one below). P_PIAF's rule ($D301's $04 and $00 each
+    # read back twice, $D303's bit 2 clear) a random bus meets about 1 time
+    # in 2^34 (P_PIAX's, 2^38). 12 seeds each, START held 5-15
     # s and four keys (KEYS4), the RAM good, bad (bank 1's D4) or none:
     # never a hand-over. (No XL3 twin, here or in go-nopia-pass and
     # go-overvolt: on the XL/XE's $FF bus the RAM rows read NO RAM, so
@@ -3287,6 +3396,46 @@ CHECKS = {
                     [(4, 'OS $E000   REV A NTSC'), (4, 'OS $F000   REV B NTSC')]),
 }
 
+# The known gaps (ruling F13, the flow-first plan's Task 6): checks that
+# FAIL on purpose until the task named cures them. Since Task 6 nothing is
+# stored in a bad PIA (F5: its round's probe, P_PIAF, fails, and the RAM
+# test is sbns); but until Tasks 8 and 9 that round still runs in the old
+# show bank and ROM phase, which read banks 2 and 3's masks (DDRB, DDRA),
+# the ROM phase's flag (PACTL bit 1), the node page and the sticks through
+# that same PIA. Before Task 6 those reads worked by luck, on what stage B
+# had stored in the bad PIA. With a select fault from power-on and no RAM:
+# A0 (at 0 or 1): DDRA and DDRB read 0 as the probe left them, so banks 2
+# and 3 show OK (wrongly), the ROM phase never comes and the PIA is never
+# named; A1 at 0: the show's stick read gets DDRA (up and down held): the
+# screen dark, one note held, one round. The build isn't deployed until
+# Task 9 empties this list (_diag keeps Task 4's a3dc120c). run() reports a
+# known gap that FAILs as KNOWN GAP (its misses shown, not counted) and one
+# that PASSes as a FAIL ("known gap now passes: take it off the list").
+# An entry: name: (the task that cures it, why it fails[, the only misses
+# it may have: any other is a FAIL]). The checks themselves are as before.
+KNOWN_GAPS = {
+    'rid-pia-a0': ("Task 8's NOPIABK, Task 9's np-rom-a0",
+                   'A0 at 0, no RAM: banks 2 and 3 OK (DDRA, DDRB 0), the PIA never named'),
+    'rid-pia-a0h': ("Task 8's NOPIABK, Task 9's np-rom-a0",
+                    'A0 at 1, no RAM: banks 2 and 3 OK (DDRA, DDRB 0), the PIA never named'),
+    'ridx-pia-a0': ("Task 8's NOPIABK, Task 9's np-rom-a0-xl",
+                    'A0 at 0, no RAM, XL/XE: banks 2 and 3 OK, the PIA never named'),
+    'rid-pia-a1-noram': ("Task 9's np-a1-noram",
+                         'A1 at 0, no RAM, BUS800: the sticks read DDRA: dark, one note, one round'),
+    'rid-pia-a1-noram-xl': ("Task 9's np-a1-noram-xl",
+                            'A1 at 0, no RAM, XL3: the sticks read DDRA: dark, one note, one round'),
+    'rid-pia-a1-noram-xe': ("Task 9's np-a1-noram*",
+                            'A1 at 0, no RAM, XE3: the sticks read DDRA: dark, one note, one round'),
+    'rid-pia-a1-noram-quiet': ("Task 9's np-a1-noram-def",
+                               'A1 at 0, no RAM, the default bus: dark, one note, one round'),
+    'rid-pia-a1-noram-quiet-xl': ("Task 9's np-a1-noram*",
+                                  'A1 at 0, no RAM, XL3, the default bus: dark, one note, one round'),
+    'rid-pia': ('Task 9',
+                '--piadead, no RAM: its store line, what the dead PIA once held (stage B no '
+                'longer writes a PIA that failed its probe)',
+                ["not in the output: 'ddra=$FF ddrb=$FF s=$FF'"]),
+}
+
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
 
 
@@ -3576,9 +3725,10 @@ def static():
             + static_speaker(table)
             + static_stagea_timer()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
+            + static_deadbk(table) + static_pia_writes(table)
             + static_ybit6()
             + static_suite_vcount() + static_suite_piachk() + static_signals()
-            + static_tables() + static_os_part())
+            + static_tables() + static_os_part() + static_known_gaps())
 
 
 LSTLINE = re.compile(r'^\s*\d+ ([0-9A-F]{4}) ((?:[0-9A-F]{2} )*[0-9A-F]{2})(?: \+)?\s+(.*)$')
@@ -3625,7 +3775,9 @@ def static_handover(table):
     on, so no other carries it): of every dead bank's labels (the program
     banks, the ROM phase's, the word banks, SPKBK and the standalone) only
     theirs have HANDOVER. In each it opens with the PIA's gate (FX2, D3
-    Task 5): HANDOVER is P_PIAX's first instruction, LDX DDRA, and the gate
+    Task 5; probe.asm's P_PIAF since the flow-first plan's Task 6):
+    HANDOVER is P_PIAF's first instruction, LDX PBCTL (its reads first),
+    and the gate
     (HANDOVER to HO_GO) uses no stack, zero page, indirect mode or RAM (no
     operand but the chips, $D000-$D7FF, and its own jumps), and its three
     JMPs are its ways out in order: on to HO_GO, a select fault and any
@@ -3659,9 +3811,9 @@ def static_handover(table):
         if ho is None or go is None or pia is None or ret is None or not ho < go:
             bad.append(f'dead{bank}: no HANDOVER, no HO_GO after it, no HO_PIA or no {back}')
             continue
-        if at(ho, 3) != bytes.fromhex('AE00D3'):
+        if at(ho, 3) != bytes.fromhex('AE03D3'):
             bad.append(f'dead{bank} ${ho:04X}: handover opens with {at(ho, 3).hex()}, '
-                       f"not P_PIAX's LDX $D300")
+                       f"not P_PIAF's LDX $D303")
         pc, jmps = ho, []                            # the gate
         while pc < go:
             op = at(pc, 1)[0]
@@ -3768,7 +3920,8 @@ def lst_stores(path, table):
     """A bank's writes to memory from its MADS listing (read as lst_jumps
     reads it): [(pc, mnemonic, mode, operand)], one for each line whose
     bytes are a STA, STX, STY, INC, DEC, ASL, LSR, ROL or ROR on memory
-    and whose source names that mnemonic."""
+    and whose source names that mnemonic (with MADS's forced width, .w or
+    .b, as stage B's sta.w, too)."""
     out = []
     for ln in open(path, encoding='latin-1'):
         m = LSTLINE.match(ln.rstrip('\n'))
@@ -3776,7 +3929,7 @@ def lst_stores(path, table):
             continue
         b = bytes.fromhex(m[2].replace(' ', ''))
         mnem, mode = table[b[0]]
-        words = [w.upper() for w in m[3].split(';')[0].split()[:2]]
+        words = [re.sub(r'\.[WB]$', '', w.upper()) for w in m[3].split(';')[0].split()[:2]]
         if (mnem not in STORES or mode in ('acc', 'imp') or mnem not in words
                 or len(b) != SIZES[mode]):
             continue
@@ -3841,6 +3994,169 @@ def static_show_stores(table):
     print(f"the writes below $A000 of the show bank and SPKBK: to stage A's results only "
           f"FX1's in spk_loop and R50's in ho_pia, each behind a RAMOK ({'; '.join(said)}); "
           f'no other: {"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+def code_labels(lab):
+    """A bank's labels that can name code: [(address, name)] sorted, from
+    its .lab, but the chips' ($D000-$D7FF) and zero page."""
+    return sorted((a, n) for n, a in lab.items() if 0x0100 <= a < 0xC000)
+
+
+def site_of(labels, pc):
+    """The labels at the nearest address at or below pc (code_labels'
+    list): the names a site goes by (several can share an address)."""
+    best = max((a for a, _ in labels if a <= pc), default=None)
+    return sorted(n for a, n in labels if a == best)
+
+
+def static_deadbk(table):
+    """The first dead bank (DEADBK, dead5), from its listing: its writes
+    below $A000 are stage B's (each page's STA abs,X in wrall, the two
+    passes' writes: WRALL to WDONE), the 8K check's STA $3F00 in sbdone
+    (two: $55, $AA) and in sbns (cns: CN_C's two and CN_E's, the pass's
+    byte put back), no other; its TXS are bank 1's mask to S (C1U, stage
+    B), the hole's $FF (SB_8F, sbdone) and sbns's two verdicts (SN_OK, S 0;
+    SN_F, S $FF), no other (the flow-first plan's Task 6, the store-free
+    RAM test, call C13: "sbns joins the RAM-writing and txs lists"); and
+    sbns lies inside SBBEG-SBEND, which static() walks (no stack, zero
+    page, indirect use or OS ROM read)."""
+    bad = []
+    path = BUILD / 'dead5.lab'
+    lab = labels_of(path)
+    labels = code_labels(lab)
+    need = ('SBBEG', 'SBEND', 'WRALL', 'WDONE', 'SBDONE', 'SBNS', 'CNS', 'CN_C', 'CN_E',
+            'SN_OK', 'SN_F', 'C1U', 'SB_8F', 'SBDONE_NP')
+    if any(n not in lab for n in need):
+        print(f"the first dead bank's writes below $A000 and its TXS: FAIL")
+        print(f"  dead5.lab has no {', '.join(n for n in need if n not in lab)}")
+        return 1
+    if not lab['SBBEG'] <= lab['SBNS'] < lab['SBEND']:
+        bad.append(f"SBNS ${lab['SBNS']:04X} outside SBBEG-SBEND "
+                   f"(${lab['SBBEG']:04X}-${lab['SBEND']:04X}): static() doesn't walk it")
+    k3f = {'SBDONE': 0, 'CN_C': 0, 'CN_E': 0}
+    nwr = 0
+    for pc, mnem, mode, arg in lst_stores(path.with_suffix('.lst'), table):
+        if mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny'):
+            bad.append(f'${pc:04X} {mnem} ${arg:02X} ({mode}): zero page')
+            continue
+        if arg >= 0xA000:
+            continue
+        names = site_of(labels, pc)
+        if mnem == 'STA' and mode == 'abx' and lab['WRALL'] <= pc < lab['WDONE']:
+            nwr += 1
+        elif mnem == 'STA' and mode == 'abs' and arg == 0x3F00 and names and names[-1] in k3f:
+            k3f[names[-1]] += 1
+        else:
+            bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode}) at {",".join(names)}: '
+                       f'a write below $A000 no list names')
+    if k3f != {'SBDONE': 2, 'CN_C': 2, 'CN_E': 1}:
+        bad.append(f'the STA $3F00s by site {k3f}, not sbdone 2, sbns 3 (CN_C 2, CN_E 1)')
+    if nwr != 2 * 160:
+        bad.append(f"{nwr} STA abs,X in wrall, not 320 (each page, both passes' orders)")
+    txs = {'C1U': 0, 'SB_8F': 0, 'SN_OK': 0, 'SN_F': 0}
+    for pc, mnem, _ in lst_code(path.with_suffix('.lst')):
+        if mnem != 'TXS':
+            continue
+        names = site_of(labels, pc)
+        hit = [n for n in names if n in txs]
+        if hit:
+            txs[hit[0]] += 1
+        else:
+            bad.append(f'${pc:04X} TXS at {",".join(names)}: a TXS no list names')
+    if txs != dict.fromkeys(txs, 1):
+        bad.append(f'the TXS by site {txs}, not one each')
+    print(f"the first dead bank's writes below $A000 (stage B's {nwr}, the 8K check's "
+          f"{sum(k3f.values())}: sbdone's and sbns's) and its TXS (stage B's, sbdone's, sbns's "
+          f'two), no other; sbns inside SBBEG-SBEND: {"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+# Every PIA write the dead test's banks make, by its site (the nearest
+# label at or before it): the PIA write table's rows
+# (.superpowers/sdd/2026-12-01-flow-first/pia-write-table.md, sections 2.1
+# and 6.3; the flow-first plan's Task 6). W1 the cold start's $3C (the
+# standalone's; the 8 Mbit's after its probe passed, the table's N6), W2-W4
+# stage B's set-up, W5 its masks and flags, W6 bank 1's mask out (the
+# 8 Mbit's) or bank 3's (the standalone's), W8 stage A's machine test, W9
+# its self-test switch, W10 the sticks' PACTL bit 2, W11 START's flag, W12
+# and W17 the node page, W13 and W14 a key's flag, W16 the ROM phase's
+# flag, W18 a ROM-phase phrase's end; P_PIAF the probe (N2, N3, N5); the
+# standalone's sbdone DDRA $FF (its md5).
+PIA_SITES = [(r'P_PIAF\d+\.', 'P_PIAF'), (r'RD_SET$', 'W1'), (r'C_PK$', 'W1'),
+             (r'STAGEB$', 'W2-W4'), (r'C(1|23|3|21)[BC]$', 'W5'), (r'C(1|3)U$', 'W6'),
+             (r'SB_8F$', 'sbdone'), (r'RA\.(RMACH|MACHTEST\d+\.)', 'W8'), (r'RA\.MXL$', 'W9'),
+             (r'(TK_O|LIVE\d+\..*|RDISP|SQ_SL)$', 'W10'), (r'(SPKF|SF_C)$', 'W11'),
+             (r'SP_V$', 'W12'), (r'SK_X$', 'W13'), (r'SD_FF$', 'W14'), (r'RID_GO$', 'W16'),
+             (r'(RD_N|RD_B|RID_HD)$', 'W17'), (r'(RV_E|RV_END)$', 'W18')]
+
+
+def static_pia_writes(table):
+    """Every write to the PIA ($D300-$D303) in every dead bank and the
+    standalone (dead_stems(); their listings: lst_stores) is at a site the
+    PIA write table lists (PIA_SITES), and P_PIAF (probe.asm: the flow-first
+    plan's Task 6) is in the first dead bank (the round's probe), the show
+    bank and SPKBK (the hand-over's gate) and the PIA turn's display bank,
+    no other; in each, its writes are its test values alone, an STA right
+    after LDA #$00 or #$04 ($D303's $00 once, $D301's $04 and $00 four
+    times: no bit of PB0, PB1, PB4-PB7 wherever they land), and its
+    put-back, STX $D301 and STX $D303 on each of its three ways out (the
+    one the carry picks: what X was loaded from); no write to $D300 or
+    $D302."""
+    bad, seen, pfb = [], {}, []
+    syms = ridsyms()
+    pia_turn = next((int(f.stem[4:]) for f in sorted(BUILD.glob('dead*.lab'))
+                     if re.search(rf'-d:RIDTURN={syms.get("T_PIA", -1)}\b',
+                                  open(f, encoding='latin-1').read(600))), None)
+    want_pf = {f'dead{b}' for b in (DEADBK, SHOWBK, syms.get('SPKBK'), pia_turn)}
+    for stem in dead_stems():
+        path = BUILD / f'{stem}.lab'
+        labels = code_labels(labels_of(path))
+        code = {pc: (m, a) for pc, m, a in lst_code(path.with_suffix('.lst'))}
+        order = sorted(code)
+        pf = []
+        for pc, mnem, mode, arg in lst_stores(path.with_suffix('.lst'), table):
+            if mode != 'abs' or not 0xD300 <= arg <= 0xD303:
+                continue
+            names = site_of(labels, pc)
+            row = next((w for rx, w in PIA_SITES for n in names if re.match(rx, n)), None)
+            if row is None:
+                bad.append(f'{stem} ${pc:04X} {mnem} ${arg:04X} at {",".join(names) or "?"}: '
+                           f'a PIA write the table lists nowhere')
+                continue
+            seen[row] = seen.get(row, 0) + 1
+            if row != 'P_PIAF':
+                continue
+            pf.append((mnem, arg))
+            i = order.index(pc) if pc in code else -1
+            prev = code[order[i - 1]] if i > 0 else None
+            if arg in (0xD300, 0xD302):
+                bad.append(f'{stem} ${pc:04X}: P_PIAF writes ${arg:04X} (never $D300 or $D302)')
+            elif mnem == 'STA' and (prev is None or prev[0] != 'LDA'
+                                    or prev[1].upper() not in ('#0', '#4', '#$00', '#$04')):
+                bad.append(f'{stem} ${pc:04X}: P_PIAF STA ${arg:04X} after {prev}, not LDA #$00 '
+                           f'or #$04 (its test values)')
+            elif mnem not in ('STA', 'STX'):
+                bad.append(f'{stem} ${pc:04X}: P_PIAF {mnem} ${arg:04X}')
+        if pf:
+            pfb.append(stem)
+            got = sorted(f'{m} ${a:04X}' for m, a in pf)
+            want = sorted(['STA $D303', 'STA $D301', 'STA $D301', 'STA $D301', 'STA $D301']
+                          + ['STX $D301'] * 3 + ['STX $D303'] * 3)
+            if got != want:
+                bad.append(f'{stem}: P_PIAF writes {got}, not $D303 $00 once, $D301 $04 and $00 '
+                           f'(4), and the put-back STX $D301, STX $D303 on each way out (3 each)')
+    if set(pfb) != want_pf:
+        bad.append(f'P_PIAF in {", ".join(sorted(pfb)) or "no bank"}, not '
+                   f'{", ".join(sorted(want_pf))} (the round, the gates, the PIA turn)')
+    print(f'every PIA write in the dead banks at a site the PIA write table lists '
+          f'({", ".join(f"{k} {v}" for k, v in sorted(seen.items()))}); P_PIAF in '
+          f'{len(pfb)} banks, its test values $00 and $04 alone and its put-back: '
+          f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -5435,6 +5751,105 @@ def all_roms():
     return checks, names, notes
 
 
+def gap_verdict(name, bad, out, gaps):
+    """A check's block (carttest.captured's: its line, PASS or FAIL, its
+    misses as '  <miss>' lines, its last screen) and misses counted, as run()
+    reports them, given the known gaps (KNOWN_GAPS' form): (the block to
+    print, the misses to count). A check not in gaps: as it is. A known gap
+    that FAILs: 'name: KNOWN GAP' and its misses, none counted (with the
+    entry's only misses, a miss outside them makes it a FAIL); one that
+    PASSes: a FAIL, one miss."""
+    if name not in gaps:
+        return out, bad
+    cure, why, *only = gaps[name]
+    head, _, rest = out.partition('\n')
+    if not bad:
+        return (f'{name}: FAIL\n  known gap now passes: take it off the list '
+                f"(deadtest.py's KNOWN_GAPS; {cure})\n"), 1
+    lines = rest.splitlines()
+    misses = []
+    for ln in lines:
+        if not ln.startswith('  '):
+            break
+        misses.append(ln[2:])
+    if only and sum(1 for m in only[0] if m in misses) < bad:
+        return (f'{name}: FAIL\n  fails beyond its known gap ({cure}: {why}); its misses:\n'
+                + rest), bad
+    return (f'{name}: KNOWN GAP   ({cure}: {why})\n'
+            + ''.join(f'  {m}\n' for m in misses)), 0
+
+
+def run(checks, names, step=0.5, jobs=None, seeds=None, gaps=None):
+    """carttest.run with the known gaps (gaps: KNOWN_GAPS if None;
+    gap_verdict): the misses, counted, a known gap's not; then a line
+    naming the known gaps that ran, if any."""
+    gaps = KNOWN_GAPS if gaps is None else gaps
+    names = names or list(checks)
+    if seeds is not None:
+        kept = [n for n in names if carttest.sweep_seed(n) <= seeds]
+        if len(kept) < len(names):
+            print(f'(--seeds {seeds}: {len(names) - len(kept)} checks of later seeds skipped)')
+        names = kept
+    bad, held = 0, []
+    for name, b, out in suitepool.each(carttest.captured,
+                                       [(n, checks[n], step) for n in names], jobs):
+        text, b = gap_verdict(name, b, out, gaps)
+        if name in gaps and text.startswith(f'{name}: KNOWN GAP'):
+            held.append(name)
+        print(text, end='')
+        sys.stdout.flush()
+        bad += b
+    if held:
+        print(f'{len(held)} known gaps, not counted (KNOWN_GAPS, ruling F13): {" ".join(held)}')
+    return bad
+
+
+def gap_pass(screens, events, out):
+    """(static_known_gaps' check that always passes: a known gap's PASS)"""
+    return []
+
+
+def gap_fail(screens, events, out):
+    """(static_known_gaps' check that always fails, with one miss)"""
+    return ['a miss']
+
+
+def static_known_gaps():
+    """The known gaps (KNOWN_GAPS, ruling F13): each a check of CHECKS and
+    cured by Task 8 or 9; and run()'s mechanism, on checks with no image
+    (no simulator: their fn only): a known gap that PASSes is a FAIL; one
+    that FAILs is KNOWN GAP, not counted; one with its only misses given
+    and another miss is a FAIL; a check not on the list is as it is. The
+    misses, counted."""
+    import contextlib
+    import io
+    bad = [f'{n}: not a check' for n in KNOWN_GAPS if n not in CHECKS]
+    bad += [f'{n}: names no cure by Task 8 or 9 ({e[0]!r})' for n, e in KNOWN_GAPS.items()
+            if not re.search(r'\bTask [89]\b', e[0])]
+    ok, no = (None, [], [('fn', 0, gap_pass)]), (None, [], [('fn', 0, gap_fail)])
+    gaps = {'g-pass': ('Task 9', 'test'), 'g-fail': ('Task 9', 'test'),
+            'g-only': ('Task 9', 'test', ['a miss']), 'g-beyond': ('Task 9', 'test', ['b miss'])}
+    for name, check, gapped, want, head in (
+            ('g-pass', ok, gaps, 1, 'g-pass: FAIL\n  known gap now passes'),
+            ('g-fail', no, gaps, 0, 'g-fail: KNOWN GAP'),
+            ('g-only', no, gaps, 0, 'g-only: KNOWN GAP'),
+            ('g-beyond', no, gaps, 1, 'g-beyond: FAIL\n  fails beyond its known gap'),
+            ('g-fail', no, {}, 1, 'g-fail: FAIL\n  a miss'),
+            ('g-pass', ok, {}, 0, 'g-pass: PASS')):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            got = run({name: check}, [name], jobs=1, gaps=gapped)
+        if got != want or not buf.getvalue().startswith(head):
+            bad.append(f'{name} ({"listed" if gapped else "not listed"}): counted {got}, '
+                       f'not {want}; {buf.getvalue().splitlines()[0]!r}')
+    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8 or 9; a known gap '
+          f'that PASSes a FAIL, one that FAILs KNOWN GAP (not counted), a miss beyond its '
+          f'only misses a FAIL, any other check as it is: {"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
 def run_parallel(checks, names, about=None, jobs=None):
     """carttest.run's checks, jobs at once (None: one per core; each its own
     simulator): the misses, counted; a line per check, PASS or FAIL (and
@@ -5520,7 +5935,7 @@ def main():
     old42()
     trc0()
     xgame()
-    sys.exit(1 if carttest.run(CHECKS, args, step=0.5, jobs=jobs, seeds=seeds) else 0)
+    sys.exit(1 if run(CHECKS, args, step=0.5, jobs=jobs, seeds=seeds) else 0)
 
 
 if __name__ == '__main__':

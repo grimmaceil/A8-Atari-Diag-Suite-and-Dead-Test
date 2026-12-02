@@ -36,6 +36,9 @@
 ; The standalone (STANDALONE) keeps its own order, its md5 763fc278: bank
 ; 3 first (into DDRA, then S), with bank 1's upper 8K (into DDRB), then
 ; banks 2 and 1 (DDRB, DDRA): DDRA bank 1's, DDRB bank 2's, S bank 3's.
+; With the PIA bad (the 8 Mbit's round: its probe, probe.asm's P_PIAF,
+; failed; the flow-first plan's Task 6, call C13) nothing is written to
+; the PIA (ruling F5), so nothing is kept there: sbns, below.
 SB_CTL	= $38			; PACTL/PBCTL: the direction registers, motor off,
 				; command line high; +1: zero page / stack bad
 
@@ -55,6 +58,21 @@ SB_CTL	= $38			; PACTL/PBCTL: the direction registers, motor off,
 	.rept :2-:1
 	sta.w $100*[:2-1-.r],x
 	eor #[[:2-1-.r]^[:2-2-.r]]
+	.endr
+.endm
+
+; CHECKNS lo, hi: each page's byte X as the pass wrote it (A = the pass's
+; value for byte X), else straight to sbns's fail way, sn_f: no mask kept
+; (sbns, the PIA bad). Y is used.
+.macro CHECKNS
+	eor #:1
+	.rept :2-:1
+	tay
+	eor.w $100*[:1+.r],x
+	beq *+5
+	jmp sn_f
+	tya
+	eor #[[:1+.r]^[:1+.r+1]]
 	.endr
 .endm
 
@@ -124,7 +142,9 @@ wdone	cpy #0
 	jmp chk21
 	.else
 	beq chk1
-	jmp chk23
+	bpl wd_23		; (Y 1: banks 2 and 3)
+	jmp cns			; (Y $80: sbns's bank 1, no store)
+wd_23	jmp chk23
 	.endif
 
 	.ifdef STANDALONE
@@ -228,7 +248,71 @@ c23d	bvs sbfin
 	jmp wrall
 	.endif
 sbfin
+	.ifdef STANDALONE
 SBEND
+	.endif
 	jmp sbdone		; (main.asm: on to the results)
+	.ifndef STANDALONE
+
+; sbns: the RAM test with the PIA bad (main.asm's round: P_PIAF failed;
+; the flow-first plan's Task 6, call C13): nothing written to the PIA,
+; nothing kept there. Every page written as stage B writes it ($0000-
+; $9FFF, wrall, both passes: a page that answers for one of bank 1's
+; still spoils it), then bank 1 alone read back ($0000-$3FFF): its upper
+; 8K only where $3F00 keeps $55 and $AA (the 8K rule: nothing answers
+; there on an 8K machine; sbdone's test of banks 2 and 3 for a hole needs
+; their results, which this doesn't keep). A wrong byte ends it on its
+; fail way, sn_f (which code runs is the result): S $FF, bank 1 not
+; proved; both passes right, S 0 (zero page and the stack inside it).
+; Then sbdone_np (main.asm). Banks 2 and 3 are not tested (call C13: NOT
+; CHECKED (PIA)).
+sbns	lda #CRUMB_RAM		; the RAM test's crumb (Task 3's scheme)
+	sta COLBK
+	clv			; pass 0
+	ldy #$80		; Y $80: wrall on to cns
+	jmp wrall
+
+; cns: bank 1's bytes read back after a pass's writes.
+cns	ldx #0
+cn_a	txa
+	bvc cn_b
+	eor #$FF
+cn_b	CHECKNS $00,$20
+	inx
+	beq cn_c
+	jmp cn_a
+cn_c	lda #$55		; the 8K rule: $3F00 keeps $55 and $AA, or the
+	sta $3F00		; upper 8K is left out (nothing there)
+	cmp $3F00
+	bne cn_h
+	lda #$AA
+	sta $3F00
+	cmp $3F00
+	beq cn_k
+cn_h	jmp cn_d
+cn_k	lda #$3F		; it does: $3F00 its pass's byte again (byte 0 of
+	bvc cn_e		; page $3F: $3F, $C0 in pass 1), and the upper 8K
+	eor #$FF		; read back
+cn_e	sta $3F00
+	ldx #0
+cn_f	txa
+	bvc cn_g
+	eor #$FF
+cn_g	CHECKNS $20,$40
+	inx
+	beq cn_d
+	jmp cn_f
+cn_d	bvs sn_ok		; both passes right: bank 1 proved
+	bit sbv40		; pass 1
+	ldy #$80
+	jmp wrall
+sn_ok	ldx #$00		; S 0
+	txs
+	jmp sbdone_np
+sn_f	ldx #$FF		; a byte wrong: S $FF
+	txs
+	jmp sbdone_np
+SBEND
+	.endif
 
 sbv40	dta $40			; BIT sets V from this byte's bit 6

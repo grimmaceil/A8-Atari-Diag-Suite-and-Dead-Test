@@ -2,8 +2,11 @@
 ; (ramcode.asm includes this, so it runs from the good page, RB, with no
 ; stack and no zero page). Each check sets a bit in R_ROMBAD when the chip
 ; fails (bit 1 ANTIC, 2 GTIA, 3 POKEY, 4 PIA: the show bank's verdict and
-; code). The PIA's, ch_pia, runs first, before the machine test (rstart
-; CALLs it: FX8, ruling R43); then the OS chips (ramcode.asm), then
+; code). The PIA's bit is the round's own probe's (main.asm's round:
+; probe.asm's P_PIAF, before anything is stored in the PIA; stage A is
+; entered with Y 2 when it failed, and rstart sets bit 4 before the machine
+; test: FX8, ruling R43; the flow-first plan's Task 6, call C4: no second
+; probe here); then the OS chips (ramcode.asm), then
 ; ANTIC, GTIA and POKEY (chips), then row 12's line (ANTIC OK  GTIA OK
 ; POKEY OK  PIA OK, BAD where one failed), row 13's (the live input row:
 ; the show bank fills in its numbers while a fault waits) and row 14's
@@ -17,59 +20,10 @@ R_VTOP	= RB+$424		; VCOUNT's highest
 R_PREV	= RB+$425		; VCOUNT the read before
 R_WRAP	= RB+$426		; times VCOUNT went back down (frames)
 R_T	= RB+$427		; RANDOM's first read
-R_SV1	= RB+$428		; DDRA (bank 3's result) while the PIA is checked
-R_SV2	= RB+$429		; DDRB (bank 2's; bank 1's is in S: framemac.asm)
+				; (RB+$428-$429: ch_pia's saves until the flow-first
+				; plan's Task 6, free)
 R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 				; quick power off and on isn't a bad chip)
-
-; ch_pia: the PIA, as the ROM phase's turn checks it (romid/chips.asm,
-; which tells a select fault apart; row 12 has room for BAD only): DDRA
-; and DDRB given $55 and $AA at once, read back, then swapped (with A0 not
-; reaching the PIA, its RS1, they are one register); after DDRA's $55
-; PACTL AND #$2C reads $28, bits 2, 3 and 5 as stage B left them (nothing
-; has written them since: this runs first), and PBCTL after DDRB's (with
-; A1 not reaching it, its RS0, the control register is the direction
-; register). Their results kept here meanwhile. Bit 4 of R_ROMBAD when it
-; fails; CALLed (rstart), back through R_RET.
-ch_pia	lda #CRUMB_PIA
-	sta COLBK
-	lda DDRA
-	sta R_SV1
-	lda DDRB
-	sta R_SV2
-	lda #$55
-	sta DDRA
-	lda PACTL
-	and #$2C
-	cmp #$28
-	bne ch_ib
-	lda #$AA
-	sta DDRB
-	cmp DDRB
-	bne ch_ib
-	lda #$55
-	cmp DDRA
-	bne ch_ib
-	sta DDRB
-	lda PBCTL
-	and #$2C
-	cmp #$28
-	bne ch_ib
-	lda #$AA
-	sta DDRA
-	cmp DDRA
-	bne ch_ib
-	lda #$55
-	cmp DDRB
-	beq ch_ik
-ch_ib	lda R_ROMBAD
-	ora #16
-	sta R_ROMBAD
-ch_ik	lda R_SV1
-	sta DDRA
-	lda R_SV2
-	sta DDRB
-	jmp (R_RET)
 
 ; ANTIC: VCOUNT over about 3 frames: its top is 130 (NTSC, 262 lines) or 155
 ; (PAL, 312), and it wraps. Up to three tries.
@@ -211,8 +165,8 @@ ch_pb	lda R_ROMBAD
 ch_pk	lda #0
 	sta IRQEN
 
-; Rows 12, 13 and 14's lines (3, 4 and 5); the PIA's result is ch_pia's,
-; from the start.
+; Rows 12, 13 and 14's lines (3, 4 and 5); the PIA's result is the
+; round's probe's (rstart: bit 4 from the entry).
 	ldx #39
 ch_l	lda s_chips,x
 	sta R_LINES+120,x

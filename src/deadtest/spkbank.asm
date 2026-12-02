@@ -18,7 +18,7 @@
 ; FX1's store and R50's (ho_pia), and ho_go's (deadtest.py --static walks
 ; it: static_speaker, static_handover, static_show_stores).
 	icl 'framemac.asm'	; (ISFAULT, RAMOK, SETDL)
-	icl 'probe.asm'		; (P_PIAX: main.asm's handover, its PIA gate)
+	icl 'probe.asm'		; (P_PIAF: main.asm's handover, its PIA gate)
 	icl 'kinds.asm'		; (the kinds' numbers, the signals' tables, V16_*)
 
 ; sk_col: each kind's flash colour (the border while its beep plays: as the
@@ -331,7 +331,7 @@ sp_dl	dta $70,$70,$70,$42,a(scr),$70,$42,a(DT_SPK_L),$41,a(sp_dl)
 	.error "sp_dl crosses a 1K boundary"
 	.endif
 
-; ho_pia: the hand-over's gate (main.asm's handover, P_PIAX: FX2) found the
+; ho_pia: the hand-over's gate (main.asm's handover, P_PIAF: FX2) found the
 ; PIA bad at a fresh press. Nothing goes on (ruling R42, until phase 1),
 ; as the show bank's ho_pia (show.asm): with the RAM passed the PIA named
 ; in stage A's results (ruling R50: R_ROMBAD bit 4, BAD over row 12's PIA

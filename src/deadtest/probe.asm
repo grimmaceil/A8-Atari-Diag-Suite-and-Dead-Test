@@ -6,13 +6,15 @@
 ; varying bus can't meet by chance (a dead chip's bus on a real 800 reads
 ; anything): a fixed value read many times running, then a change.
 ; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0, 1 and 4 (the RAM test's
-; results and the ROM phase's flags); P_PIAX writes DDRA and DDRB and puts
-; them back. The show bank (its probes, and the hand-over's gate in
-; main.asm: the show bank alone has it), the console bank, stage A's banks
-; (chips.asm's POKEY check), the PIA turn's display bank (romid/chips.asm)
-; and the cartridge suite's chips bank (common/chipchk.asm: D3's FX5)
-; include this file; every bank that needs a probe will. After the probes,
-; two pieces stage A and the suite's chipchk share (FRAMESX, P_POKEY1).
+; results and the ROM phase's flags); P_PIAF writes the register $D301
+; reaches (DDRB on a good PIA) and puts it back, P_PIAX (the suite's
+; piachk alone) DDRA and DDRB. The first dead bank (each round's P_PIAF),
+; the show bank (its probes, and the hand-over's gate in main.asm), the
+; speaker's bank (its gate), the console bank, stage A's banks (chips.asm's
+; POKEY check), the PIA turn's display bank (romid/chips.asm) and the
+; cartridge suite's chips bank (common/chipchk.asm: D3's FX5) include this
+; file; every bank that needs a probe will. After the probes, two pieces
+; stage A and the suite's chipchk share (FRAMESX, P_POKEY1).
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
 ; reset, and RANDOM then reads $FF (the Altirra Hardware Reference Manual,
@@ -203,9 +205,145 @@ p1_t	lda #0
 p1_f
 .endm
 
+; P_PIAF ok, sel, bad[, yok, ysel, ybad]: do the PIA's register selects
+; work, by writes that can't switch an XL/XE's memory controller wherever
+; they land? (The flow-first plan's Task 6, call C4: each round's start,
+; main.asm's round, before anything is stored in the PIA; the ROM phase's
+; PIA turn, romid/chips.asm; the hand-over's gate, main.asm: FX2.) Port B
+; is the XL/XE's MMU (PB0 the OS ROM, PB1 BASIC, PB7 the self-test, a
+; 130XE's PB2-PB5 its banks, an XEGS's PB6 its game): with address line A0
+; or A1 not reaching the PIA (its RS1, pin 35; RS0, pin 36: open or stuck
+; at 0 or 1) a write meant for one register lands in another, and a real
+; 6520's reset leaves port B's latch at 0, so a 1 that reaches DDRB drives
+; its pin low; the fault core's reset leaves the latch and DDRB $FF, so a 0
+; that reaches the latch does. The PIA write table
+; (.superpowers/sdd/2026-12-01-flow-first/pia-write-table.md, sections 1.6
+; and 6, from the Rockwell R6520 data sheet) has where each write lands
+; under each fault; this is its section 6.3 order with one change, every
+; cell kept (docs/DEVELOPMENT.md, "The PIA's probe"):
+;   1. Reads first: $D303, whose bit 2 says what $D301 reaches (wired,
+;      CRB: a direction register or a port; A0 at 0, CRA; A0 at 1, CRB;
+;      A1 at 0, DDRB itself; A1 at 1, CRB itself).
+;   2. Bit 2 set ($D301 would reach a port: the sim's power-on $3C, or the
+;      core's DDRB $FF under A1 at 0): $D303 $00 first (a control register
+;      0: the direction register selected, CA2/CB2 an input while this
+;      runs; under A1 at 0 DDRB 0), its value kept in X and put back
+;      after. Bit 2 clear: no control register is written, and X keeps
+;      what $D301 reaches instead. (The table's N2 writes both control
+;      registers $00 every time; with A and X alone only one value can be
+;      kept, so the one written is the one kept.)
+;   3. $D301 alone is written, $04 and then $00 (DDRB-safe: no bit of PB0,
+;      PB1, PB4-PB7; $04 is a 130XE's bank bit, nothing while PB4 and PB5
+;      are 1; in a control register an input, no interrupt): never $D300
+;      or $D302 (A0 at 1 lands them in port B and CRB).
+;   4. The reads: $D303 AND $3F reads $04, then $00 (it follows $D301): A1;
+;      else its bit 2 must read 0 both times. $D301 reads $04 and then $00
+;      back, each twice (exact). $D300 reads $04, then $00 (it follows):
+;      A0. A0 at 0 and at 1 read alike, A1 at 0 and at 1 too: the way out
+;      tells A0 or A1 from any other wrong read, not the level.
+;   5. Put back on every way out: X to the register it came from.
+;   6. (main.asm's round, on the ok way alone: the round's set-up, the latch
+;      $FF before DDRB is written: W1-W4.)
+; Wired, $D301 reaches DDRB with port B's latch $FF from the round's set-up
+; (at power-on: a 6520's latch 0, its DDRB $04 for a moment drives PB2
+; alone); under A0 DDRA or DDRB; under A1 DDRB or CRB: no pin of PB0, PB1,
+; PB4-PB7 moves in any cell, on either reset (deadtest.py's pb-safe-*).
+; Three ways out, each a jump: ok (both selects proved); sel (A0's or
+; A1's signature); bad (any other wrong read: no PIA at all reads neither).
+; - The rule: $D301's $04 and $00 read back twice each, exactly, and
+;   $D303's bit 2 clear: a bus that varies at random meets it about 1 time
+;   in 2^34, one that reads each address the same every time never ($D301
+;   must read $04, then $00). A select fault's signature is 12 bits (A1)
+;   or 16 (A0): a varying bus shows one about 1 time in 2^12.
+; - Uses A and X (and the carry: step 2's way); Y untouched, S untouched.
+;   With the optional yok, ysel, ybad (the PIA turn's lines) it loads that
+;   value in Y on its way out, after the put-back.
+.macro P_PIAF
+pf_r	ldx PBCTL		; 1. reads first: $D303
+	txa
+	and #4
+	beq pf_d
+pf_c	lda #0			; 2. its bit 2 set: $D303 $00 first, its value in X
+	sta PBCTL		; (put back after); the carry set
+	sec
+	bcs pf_t
+pf_d	ldx DDRB		; its bit 2 clear: X keeps what $D301 reaches; the
+	clc			; carry clear
+pf_t	lda #4			; 3. $D301 $04
+	sta DDRB
+	lda PBCTL		; 4. A1: $D303 reads it too ...
+	and #$3F
+	eor #4
+	bne pf_1
+	lda #0			; ... and follows it to $00
+	sta DDRB
+	lda PBCTL
+	and #$3F
+	beq pf_s		; A1
+	bne pf_b
+pf_1	and #4			; (A: $D303 EOR 4: bit 2 set = $D303's clear)
+	beq pf_b
+	lda DDRB		; $D301 reads its $04, twice
+	eor #4
+	bne pf_b
+	lda DDRB
+	eor #4
+	bne pf_b
+	lda DDRA		; A0: $D300 reads it too ...
+	eor #4
+	bne pf_2
+	lda #0			; ... and follows it to $00 (A0), or stays (DDRA's
+	sta DDRB		; own $04)
+	lda DDRA
+	eor #4
+	beq pf_3
+	eor #4
+	beq pf_s		; A0
+	bne pf_b
+pf_2	lda #0			; $D301 $00
+	sta DDRB
+pf_3	lda PBCTL		; $D303's bit 2 still clear
+	and #4
+	bne pf_b
+	lda DDRB		; $D301 reads its $00, twice
+	ora #0
+	bne pf_b
+	lda DDRB
+	ora #0
+	bne pf_b
+	bcs pf_ok1		; 5. put back: X where it came from
+	stx DDRB
+	bcc pf_ok2
+pf_ok1	stx PBCTL
+pf_ok2
+	.if :0>3
+	ldy #:4
+	.endif
+	jmp :1
+pf_s	bcs pf_s1		; a select fault
+	stx DDRB
+	bcc pf_s2
+pf_s1	stx PBCTL
+pf_s2
+	.if :0>3
+	ldy #:5
+	.endif
+	jmp :2
+pf_b	bcs pf_b1		; any other
+	stx DDRB
+	bcc pf_b2
+pf_b1	stx PBCTL
+pf_b2
+	.if :0>3
+	ldy #:6
+	.endif
+	jmp :3
+.endm
+
 ; P_PIAX ok, sel, bad[, yok, ysel, ybad]: do the PIA's register selects
-; work? (The ROM phase's PIA turn, romid/chips.asm, and the hand-over's
-; gate, main.asm: FX2.) DDRA and DDRB given different values at once, $55
+; work? (The suite's piachk, common/piachk.asm, until the flow-first plan's
+; Task 7 gives it P_PIAF; the dead test's PIA turn and the hand-over's gate
+; had it until Task 6.) DDRA and DDRB given different values at once, $55
 ; and $AA, read back, then swapped. With address line A0 not reaching the
 ; PIA (its RS1, pin 35, open or stuck) the two are one register: one reads
 ; the value the other was given. After DDRA's $55, PACTL AND #$2C must read

@@ -162,7 +162,7 @@ Y_TUNE	= 0
 	.endif
 
 	.ifndef STANDALONE
-; ho_pia: the hand-over's gate (main.asm's handover, P_PIAX: FX2) found the
+; ho_pia: the hand-over's gate (main.asm's handover, P_PIAF: FX2) found the
 ; PIA bad at a press (a pass's end went on too until the flow-first plan's
 ; Task 2: it is the next round now). Nothing goes on (ruling R42, until
 ; phase 1): back to show, the probes and then the round from its start

@@ -687,8 +687,14 @@ result. That is ANTIC's fault, or what feeds it, not a dead machine; the
 The PIA picks each of its registers by two address lines: A0 goes to its
 pin 35 (the PIA's RS1) and A1 to its pin 36 (its RS0). If one of them
 doesn't reach it (a broken trace, a cracked joint, a socket contact), two
-registers read as one. The dead test gives two of them different values
-at once and checks that each keeps its own:
+registers read as one, and a value meant for one lands in the other. On
+an XL/XE that matters more than anywhere: the PIA's port B is its memory
+controller (the OS ROM, BASIC, the self-test ROM, a 130XE's extended
+banks), so a value that lands in the wrong register can switch the OS
+ROM out from under the processor.
+
+The dead test writes the PIA test values and checks that each register
+keeps its own:
 
 - With RAM, the chips' row says `PIA BAD` and the dead test stops on a
   fault. The PIA is checked first, before the OS chips: the test that
@@ -720,6 +726,19 @@ at once and checks that each keeps its own:
   reads `NOT CHECKED` (from a tape or disk the summary is then not
   complete: yellow), and test 1's lines `NOT CHECKED (PIA)`, never an OS
   fault.
+
+**A PIA fault can show as RAM BAD.** A select fault that reaches port B
+can switch the self-test ROM in over $5000-$57FF or, on a 130XE, extended
+RAM over $4000-$7FFF, so a RAM test reads something else there and calls
+that RAM bad. On a real XL/XE with A1 stuck at 0 a value meant for a
+control register lands in port B's direction register and can switch the
+OS ROM out (with no RAM every OS line then reads `BAD BIT 0`) and, on a
+130XE, extended RAM in. The machine's own OS can do the same on its way
+up: by its code (not yet seen on a machine), a real XL/XE with A1 at 0
+switches its own ROM out while it starts, so no tape or disk loads at
+all (the cartridge's dead test starts before the OS touches the PIA).
+So with a RAM fault in bank 2, or a machine that won't load anything,
+read the PIA's line, at the round's end, before you change any RAM.
 
 What to check, with a meter and the power off: A0 from the CPU to the
 PIA's pin 35, and A1 to its pin 36. The PIA is A102 on a 400 or 800 (on
@@ -1234,7 +1253,8 @@ which has no room: there such a test waits for ever, as in version 0.15.
 ### Where to read more
 
 How the beeps and colours were chosen: what other machines' tests do, and
-what is known about telling sounds and colours apart.
+what is known about telling sounds and colours apart; and the chips' own
+data sheets.
 
 - **Other machines' beep codes.** IBM's, AMI's and the early Macs':
   <https://en.wikipedia.org/wiki/Power-on_self-test>. AMI's codes:
@@ -1272,6 +1292,14 @@ what is known about telling sounds and colours apart.
 - **Colour for colour-blind eyes.** Wong 2011:
   <https://www.nature.com/articles/nmeth.1618.pdf>. Safe palettes:
   <https://mk.bcgsc.ca/colorblind/palettes.mhtml>.
+- **The PIA's registers.** The Rockwell R6520 data sheet (the 6520's
+  second source: the same registers): how its two select pins pick each
+  register, the control registers' bits, and its reset, which clears
+  every register (so port B's latch starts at 0 on a real machine):
+  <https://git.applefritter.com/Apple-2-HW/AppleIIMouse/raw/branch/master/6520.pdf>.
+  Port B as the XL/XE's memory controller: the Altirra Hardware Reference
+  Manual, pp 35-37,
+  <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
 - **The one-bit speaker.** The Atari's keyboard speaker (ROM magazine,
   1984): <https://www.atarimagazines.com/rom/issue4/keyboard_speaker.php>.
   CONSOL bit 3, and the XL/XE's through the TV:

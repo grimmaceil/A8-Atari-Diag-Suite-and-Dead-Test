@@ -48,6 +48,9 @@ P0PF	= $D004			; player 0's playfield collisions
 	icl 'romidsym.asm'		; its lines' numbers (RT_<T>_*),
 	icl 'romid/common.asm'		; its turn list and macros
 	.endif
+	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
+	icl 'probe.asm'		; (macros: each round's P_PIAF)
+	.endif
 
 ; SHOW0: the bank a jump to the show bank's phase 0 (Y = 0) goes to: on the
 ; 8 Mbit the console bank (conbank.asm), which sends the round's first
@@ -77,6 +80,17 @@ dtrts	rts
 ; romid/common.asm's RIDEND), until a fresh press with the RAM passed goes
 ; on to the suite. Nothing of a round is kept for the next: the chips set
 ; as at the cold start, no OS ROM routine.
+; The PIA first (the 8 Mbit; the flow-first plan's Task 6, call C4): no
+; PIA write before its probe, probe.asm's P_PIAF, whose writes can't move
+; an XL/XE's memory controller wherever a stuck register select lands them
+; (the PIA write table, .superpowers/sdd/2026-12-01-flow-first/, section
+; 6.3). Proved, the round's set-up (the port registers $3C here, then
+; stage B's $FF to both ports before $00 to the direction registers: port
+; B's latch $FF before DDRB is written, the table's N6) and the RAM test
+; that keeps its results in the PIA (stage B). Not proved (a select fault,
+; or any other wrong read), nothing more is written to it (ruling F5):
+; bank 1 tested with no store (stageb.asm's sbns), its verdict in S, then
+; sbdone_np. The standalone keeps its own start ($3C first: its md5).
 cold
 round	sei
 	cld
@@ -93,9 +107,11 @@ c_pk	sta $D200,x
 	bpl c_pk
 	lda #3			; keyboard on, serial idle
 	sta SKCTL
+	.ifdef STANDALONE
 	lda #$3C		; PIA: the port registers; motor off, command high
 	sta PACTL
 	sta PBCTL
+	.endif
 	lda #<dl
 	sta DLISTL
 	lda #>dl
@@ -113,6 +129,12 @@ c_pk	sta $D200,x
 	sta DMACTL
 	.if DTBANK=DEADBK
 	.ifndef STANDALONE
+	lda #CRUMB_PIA		; the PIA's probe first, its crumb (Task 3's
+	sta COLBK		; scheme): a machine that stops in it shows it
+	P_PIAF rd_set,sbns,sbns
+rd_set	lda #$3C		; proved: the port registers; motor off, command
+	sta PACTL		; high (then stage B's start: the latch $FF, then
+	sta PBCTL		; the direction registers)
 	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)
 	sta COLBK
 	.endif
@@ -187,6 +209,18 @@ sb_n
 	ldx #SHOW0		; none: straight to the results
 	ldy #0
 	jmp XBANK
+
+; sbdone_np: from sbns (stageb.asm: the round's PIA probe failed, nothing
+; stored in the PIA; the flow-first plan's Task 6, call C13): bank 1
+; proved (S 0: zero page and the stack with it): stage A from $0400 with
+; Y = 2, the PIA's verdict (ramcode.asm's rstart: R_ROMBAD bit 4, the OS
+; not judged, no second probe: call C4); else straight to the results
+; (sb_n). Banks 2 and 3 are not tested with the PIA bad.
+sbdone_np tsx
+	bne sb_n
+	ldx #DEADBK+2
+	ldy #2
+	jmp XBANK
 	.endif
 	icl 'stageb.asm'
 	.endif
@@ -236,7 +270,9 @@ phase
 	.endif
 	.endif
 	.if DTBANK>=DEADBK+2 .and DTBANK<=DEADBK+4
-	cpy #1
+	cpy #1			; 1: stage A, the round's PIA probe passed; 2 (bank
+	beq *+6			; 1's page alone: main.asm's sbdone_np): it failed
+	cpy #2
 	bne *+5
 	jmp stagea
 	.endif
@@ -265,19 +301,18 @@ phase
 ; each format carries only code it can run, every bank that can go on has
 ; its own; not the standalone, which never goes on, nor a ROM-phase bank,
 ; which never hands over).
-; First the PIA's gate (FX2; ruling R42, until phase 1's P_PIA replaces
-; it): probe.asm's P_PIAX (show.asm and spkbank.asm include it), the ROM
-; phase's PIA turn's check, with no RAM. The RAM test's results are in the
-; PIA (DDRA, DDRB), so with the PIA bad they can't be trusted: with it out
-; on a random bus "RAM passed" and START (GTIA out too) read by chance.
-; With the PIA bad (a select fault, or any other wrong read) nothing goes
-; on, even a select fault with good RAM: ho_pia (show.asm's; spkbank.asm's
-; the same), with the RAM passed the PIA named in stage A's results
-; (ruling R50), then the round again from its start (show: the probes,
-; then the tune; call P11), row 22 saying so (frame.asm: DT_KEYS_PIA).
-; With it good, on (ho_go): DDRA and DDRB as they were.
+; First the PIA's gate (FX2; ruling R42, until the flow-first plan's Task
+; 8 takes it out): probe.asm's P_PIAF (show.asm and spkbank.asm include
+; it), the round's own probe and the ROM phase's PIA turn's, with no RAM.
+; Banks 2 and 3's results are in the PIA (DDRB, DDRA), so with the PIA bad
+; they can't be trusted. With the PIA bad (a select fault, or any other
+; wrong read) nothing goes on, even a select fault with good RAM: ho_pia
+; (show.asm's; spkbank.asm's the same), with the RAM passed the PIA named
+; in stage A's results (ruling R50), then the round again from its start
+; (show: the probes, then the tune; call P11), row 22 saying so
+; (frame.asm: DT_KEYS_PIA). With it good, on (ho_go): the PIA as it was.
 	.ifdef GOESON
-handover P_PIAX ho_go,ho_pia,ho_pia
+handover P_PIAF ho_go,ho_pia,ho_pia
 ho_go	lda #0
 	sta DMACTL		; (the screen off while the suite starts)
 	sta $033D

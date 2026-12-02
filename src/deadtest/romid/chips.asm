@@ -170,17 +170,17 @@ cp_b	lda #0
 	jmp rid_sh
 
 	.elseif RIDTURN=T_PIA
-; The PIA: probe.asm's P_PIAX (DDRA and DDRB given $55 and $AA at once,
-; read back, then swapped; after each $55 the control register as stage B
-; left it), the hand-over's gate too (main.asm: FX2). Its three ways out
-; are the three lines: RT_PIA_OK; a select fault (A0's or A1's signature)
-; RT_PIA_RS (BAD: REGISTER SELECT); any other wrong read RT_PIA_BAD (no
-; PIA at all reads neither signature). The RAM results wait in X (DDRA:
-; bank 3's) and Y (DDRB: bank 2's) meanwhile and go back on every way
-; out; which line comes carries the result. (S keeps bank 1's.) With a
-; select fault the results may be spoiled already: the line says the PIA
-; is bad, which is the truth.
-	icl 'probe.asm'		; (macros: P_PIAX)
+; The PIA: probe.asm's P_PIAF, the round's own probe and the hand-over's
+; gate too (main.asm: the flow-first plan's Task 6; FX2): $D301 alone
+; given $04 and $00, read back, $D303 and $D300 read for A1's and A0's
+; signatures, writes that can't move an XL/XE's memory controller
+; wherever a stuck select lands them. Its three ways out are the three
+; lines: RT_PIA_OK; a select fault (A0's or A1's signature) RT_PIA_RS
+; (BAD: REGISTER SELECT); any other wrong read RT_PIA_BAD (no PIA at all
+; reads neither signature). What it wrote waits in X (DDRB: bank 2's
+; result, on a good PIA) and goes back on every way out; which line comes
+; carries the result. (S keeps bank 1's, DDRA bank 3's: untouched.)
+	icl 'probe.asm'		; (macros: P_PIAF)
 	HOME
-	P_PIAX rid_sh,rid_sh,rid_sh,RT_PIA_OK,RT_PIA_RS,RT_PIA_BAD
+	P_PIAF rid_sh,rid_sh,rid_sh,RT_PIA_OK,RT_PIA_RS,RT_PIA_BAD
 	.endif
