@@ -2979,11 +2979,19 @@ cycles a scan line and a floating bus. It models:
   them (`pia.vhdl:420-427`). The pins switch the OS ROM, BASIC, the
   self-test ROM, a 130XE's bank and the XEGS's game, and a PORTB read
   gives them, so a gate that switches the MMU with port B an input is
-  seen. Not modelled: a real 6520's reset. The core's PIA resets the
-  latch and DDRB to $FF (`pia.vhdl:146-153`), as here and as the OS
-  leaves them; a real 6520 resets both to 0, so on a real XL/XE with A1
-  at 0 from power-on stage B's DDRB results can drive 0 on port B's pins
-  (v0.16 already). Not checked on real hardware
+  seen. Two resets (the flow-first plan's Task 5): by default the
+  core's, whose PIA resets the latch and DDRB to $FF (`pia.vhdl:146-153`),
+  as the OS leaves them; with `--piareset real` (a `.car` only: a tape,
+  a disk or a program starts after the OS's cold start set the PIA) a
+  6520's, every register 0 (the R6520 data sheet, p 4), so port B's
+  pins are the board's pull-ups and a 1 written to DDRB drives that pin
+  low: on a real XL/XE with A1 at 0 from power-on stage B's DDRB writes
+  do (the PIA write table, `.superpowers/sdd/2026-12-01-flow-first/pia-write-table.md`,
+  on disk, not in git).
+  The pin log: on an XL/XE a `portb pins: T s $xx` line at power-on
+  (naming the machine and the reset) and at each change of the pins,
+  with DDRB and the latch; `deadtest.py`'s `pb_safe(t0, t1)` reads it.
+  Not checked on real hardware
 - a timer 4 that dies for a while (`--pokeyt4dead --pokeyt4until SECS`:
   dead from power-on until SECS, then working), and `--seed N`, which,
   given, also reseeds `--romflaky`'s and `--basicflaky`'s bits (5 +
@@ -3330,6 +3338,17 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   main RAM at $4000); `--pokeyt4until 2`: IRQST bit 2 never down before
   2 s and down after; `--seed 1` and `2` giving `--romflaky` and
   `--floatnoise` other reads, and no `--seed` the reads they gave before.
+  And (`static_pb_safe`, the flow-first plan's Task 5) the pin log,
+  `--piareset real` and `pb_safe` on a hand-made 8K cartridge
+  (`build/scratch/pbsafe.car`: DDRB $01, about 0.11 s on DDRB $00, then
+  PORTB $FE and DDRB $FF): on an XL with the core's reset (the latch
+  $FF) the log reads $FF at power-on and until the last DDRB write, with
+  a 6520's (the latch 0) PB0 at 0 already at DDRB $01; `pb_safe` FAILs
+  both runs, PASSes the core's before its last write, and FAILs a
+  400/800's run, which has no pin log (its vacuity guard); PB4 at 0 is a
+  fault on a 130XE's log only; pins low and back within one printed time
+  are a fault in a window that starts then or before (the pins in force
+  at t0 are the last change before it).
   And (`static_suite_vcount`, D3's FX3) every loop in `src/system`,
   `src/common`, `src/tape2`, `src/cart` and `src/rommap` that reads
   VCOUNT (a backward branch or JMP, read from the source as MADS
@@ -3415,7 +3434,9 @@ $D300 = $D301 and $D302 = $D303, or $D300 = $D302 and $D301 = $D303;
 A1's pin at 0 from power-on leaves the control registers as the PIA's
 reset does, 0, so all four are DDRA and DDRB), `--piaaat SECS` (either
 from SECS on: a contact that lets go after the start, the registers
-kept), `--stuckat SECS` (`--stuck`'s bit in main RAM sticks only from
+kept), `--piareset core|real` (the PIA a cartridge meets at power-on:
+the core's reset, port B's latch and DDRB $FF, the default; or a 6520's,
+every register 0; a `.car` only), `--stuckat SECS` (`--stuck`'s bit in main RAM sticks only from
 SECS on: a fault that comes after the RAM test passed); and in carttest's and deadtest's checks, `@<CRC32>` names a
 ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), draws display lists the CPU rewrites
 mid-frame (text and pictures) and fonts in the cartridge or RAM,

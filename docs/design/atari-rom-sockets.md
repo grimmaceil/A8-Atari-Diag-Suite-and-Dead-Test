@@ -231,6 +231,25 @@ port B by its output register where DDRB is 1.
 |---|---|---|
 | Altirra 4.40's source, `pia.cpp` (in `.superpowers/refs/altirra/`'s archive) | `ATPIAEmulator::DebugReadByte`, its case 0: "Port A reads the actual state of the output lines", `(mOutput \| ~mPortDirection) & ComputePortAInput()`; its case 1: port B reads the output register's bit where DDRB's is 1 | https://www.virtualdub.org/altirra.html |
 
+### The PIA write table (the flow-first plan's Task 5; added 2026-12-02)
+
+Where each PIA write lands when a register select (A0 or A1) is stuck,
+and what it does to an XL/XE's memory controller (port B), CA2, CB2 and
+the interrupt enables: `.superpowers/sdd/2026-12-01-flow-first/pia-write-table.md`
+(on disk, not in git), and `tools/sim.py`'s `--piareset real` and port B
+pin log. On every board the PIA's RS1 (pin 35) is A0 and RS0 (pin 36) is
+A1: the 400/800 FSM's fig 2-2A, the 800XL FSM's scan pages 35-36 and the
+XE FSM's fig 2-1 (above, "The dead test, phase 0").
+
+| Document | Where in it | URL |
+|---|---|---|
+| Rockwell R6520 Peripheral Interface Adapter (PIA) data sheet, Document No. 29651N30, Order No. 2127, rev 4, June 1987 (a scan with an OCR text layer; the 6520's second source, the same register map) | p 3: Table 1, the control registers' bits (7, 6 the interrupt flags; 5-3 CA2/CB2; 2 the output register (1) or the direction register (0); 1 CA1/CB1's edge; 0 its interrupt enable); port A's passive pull-ups, still connected as an input. p 4: port B's buffers push-pull, high-impedance as inputs; the reset input clears every internal register. p 5: Table 2, the internal register addressing (RS1 RS0 = 00 ORA or DDRA by CRA bit 2, 01 CRA, 10 ORB or DDRB by CRB bit 2, 11 CRB); Table 3, IRQA/IRQB (bit 7 with bit 0, bit 6 with bit 3). pp 6-7: Figure 4, CA2 and CB2 (bit 5 = 0 an input, bit 4 its edge, bit 3 its interrupt enable; bit 5 = 1 an output: bit 4 = 1 the level is bit 3, bit 4 = 0 low after a read of ORA or a write of ORB, back high on the next cycle (bit 3 = 1) or on CA1/CB1 (bit 3 = 0)). p 8: a read of port B gives ORB's bits for its outputs | https://git.applefritter.com/Apple-2-HW/AppleIIMouse/raw/branch/master/6520.pdf |
+| Altirra Hardware Reference Manual, Avery Lee, 2026-01-02 edition | 2.5, pp 34-36: the PIA at $D300-$D303; PACTL/PBCTL bits 3-5 110 a low line, 111 a high one ($34, $3C); CA1 SIO proceed, CB1 SIO interrupt, CA2 the motor, CB2 the command line; a reset clears every register (the 800 at power-on only, an XL/XE at its Reset key too); port B's unused bits float (600XL and 800XL bits 2-6, 130XE bit 6, XEGS bits 2-5); CA2/CB2 put back to an input can flag a spurious interrupt. 2.6, pp 36-37: PB0 the OS ROM (1 in), PB1 BASIC (0 in), PB7 the self-test ROM (0 in, with the OS in); pull-ups hold PB0, PB1 and PB7 at 1 as inputs, so a reset leaves the OS in and BASIC and the self-test out; at $A000-$BFFF the cartridge first, then BASIC, then RAM; the XEGS's game ROM (PB6 = 0) below BASIC. 2.7, pp 37-38: PB4 the CPU's and PB5 ANTIC's extended window at $4000-$7FFF (0 on, the 130XE), PB2-PB3 its bank; the bits used for memory pulled up; the self-test ROM over the window at $5000-$57FF. 14.1, p 415: the memory map. 14.5, pp 453-456: PORTA, PORTB (bit by model), PACTL, PBCTL bit by bit | https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf |
+| Atari XE Field Service Manual (compiled by Jerzy Sobola) | Section 1, "Memory Management Unit (MMU)", p 1-9 by its footer (the contents say 1-11): the MMU's inputs include the ROM enable from the PIA. Fig 2-1, page 20 (the 130XE): U23 "PIA (6520)", PB0-PB7 on pins 10-17, RST on pin 34; the MMU U3's REN, MAP and BASIC pins | https://jsobola.atari8.info/DEREATARI/literatdere/Atari%20XE%20Field%20Service%20Manual.pdf |
+| Sams Computerfacts CC16, Atari 130XE (1986) | The line definitions: PB0 through PB5 and PB7 (port B's bit 6 not used on the 130XE) | https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams |
+| MAME, `src/mame/atari/atari400.cpp` (copy read 2026-11-23) | `xegs_state::portb_cb`: the game ROM when PB6 is 0, BASIC when PB1 is 0, BASIC's bank first | https://github.com/mamedev/mame/blob/master/src/mame/atari/atari400.cpp |
+| The A8 MiSTer Fault Test Core, `rtl/common/a8core/pia.vhdl` (branch `faults`) | Lines 146-154: its reset, port A's registers and both control registers 0, port B's latch and DDRB $FF; 164-165: CA2's and CB2's output registers 0; 409-412: CA2 and CB2 out from their output registers whatever their direction; 420-427: port B's pins, the latch where DDRB is 1, else 1; 431-432: IRQA and IRQB. `atari800core_simple_sdram.vhd` 234-237: the SIO command line is CB2, the motor CA2 | https://github.com/grimmaceil/A8-Mister-Fault-Test-Core |
+
 ### The cartridge suite's GTIA probe (D3's FX5, ruling R56; added 2026-11-30)
 
 Which collision bit player 0 sets over a text screen: the suite's

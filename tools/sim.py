@@ -173,6 +173,20 @@ The other chips' faults (the dead test's chip checks):
                            fault spoils stage B's results before any check
                            can see it; this lets the ROM phase's PIA turn
                            meet one
+  --piareset core|real     the PIA at power-on, as a cartridge meets it
+                           (the dead test runs before any OS code writes
+                           the PIA): core (the default), port B's latch
+                           and DDRB $FF, as the fault core's reset leaves
+                           them (pia.vhdl:151-153; the control registers
+                           read $3C here, as the OS leaves them, where the
+                           core's are 0: only A1 at 0 from power-on keeps
+                           them 0, above); real, a 6520's reset: ORA,
+                           DDRA, CRA, ORB, DDRB and CRB all 0 (the R6520
+                           data sheet, p 4), port B all inputs, its pins
+                           the board's pull-ups. A .car only: a tape, a
+                           disk or an executable starts as the OS's cold
+                           start leaves the PIA, and the OS's own writes
+                           under a select fault aren't modelled
 Port A (PORTA, PACTL bit 2 = 1) reads its pins, as the 6520's port A does
 (port B reads its output register where DDRB is 1): an output pin driving 1
 has only a pull-up, which a stick's switch to ground overrides, so a held
@@ -194,7 +208,18 @@ BASIC (1), a 130XE's bank (2-4), the XEGS's game (6) and the self-test ROM
 (7), and a PORTB read (PBCTL bit 2 set) gives them: the latch where DDRB
 is 1, the pin elsewhere. The latch and DDRB start at $FF, as the core's
 PIA resets them (pia.vhdl:146-153) and as the OS leaves them; a real
-6520's reset puts both at 0, which isn't modelled.
+6520's reset puts both at 0 (--piareset real): every pin an input, pulled
+up to 1 (the Altirra Hardware Reference Manual, pp 36-37: the OS ROM in,
+BASIC and the self-test out, a 130XE's main RAM), and a 1 then written to
+DDRB drives that pin low, the latch's 0.
+The pin log (an XL/XE, --xl, --xe or --xegs; the flow-first plan's Task
+5): after the dead: line, a line for port B's pins at power-on,
+  portb pins: 0.000 s $FF at power-on (MACHINE; RESET: DDRB $xx, the latch $xx)
+(MACHINE XL, 130XE or XEGS; RESET the core's reset or a 6520's reset),
+then one for each change of the pins, in time order:
+  portb pins: T s $xx (DDRB $xx, the latch $xx)
+(T to the ms, the instruction's start). deadtest.py's pb_safe reads it. A
+400/800 has none (its port B is joystick ports 3 and 4).
 A good POKEY's RANDOM reads $FF while SKCTL bits 0 and 1 are both 0 (init
 mode: its polynomial counters held in reset; the Altirra Hardware
 Reference Manual, p 103), but only from 9 CPU cycles after init mode is
@@ -404,6 +429,8 @@ class Atari:
                                  # by a write (XBANK's sta $D500,x: the byte is A)
         self.ddrb = 0xFF if xl else 0x00   # PIA port B direction, as the OS sets it
         self.ddra = 0x00                   # PIA port A direction (the dead test's storage)
+        self.pinlog = None       # XL/XE: [(line, pins, DDRB, the latch)], port B's pins
+                                 # at power-on and at each change (pins_seen)
         self.dlw = []            # (line, register, value): DLISTL/DLISTH writes, the
                                  # last few frames (a display list chosen row by row)
         self.dmaw = []           # (line, value): DMACTL writes, the last few frames
@@ -764,6 +791,29 @@ class Atari:
         and a read of PORTB gives them."""
         return (self.regs.get(0xD301, 0xFF) | ~self.ddrb) & 0xFF
 
+    def pins_seen(self):
+        """The pin log (XL/XE: self.pinlog, the docstring's portb pins:
+        lines): pins() changed since its last entry is a new entry, with
+        the time, DDRB and the latch. Called wherever DDRB or the latch
+        can change."""
+        if self.pinlog is not None and self.pins() != self.pinlog[-1][1]:
+            self.pinlog.append((self.line, self.pins(), self.ddrb, self.regs.get(0xD301, 0xFF)))
+
+    def reset6520(self):
+        """--piareset real: the PIA as a 6520's reset leaves it, every
+        register 0 (ORA, DDRA, CRA, ORB, DDRB, CRB: its reset input clears
+        every internal register, the Rockwell R6520 data sheet, p 4):
+        both ports inputs, the direction
+        registers selected, CA2 and CB2 inputs, no interrupt enabled. Port
+        B's pins are then the board's pull-ups, 1 (the Altirra Hardware
+        Reference Manual, pp 35-37). Where the core's reset (the default)
+        starts port B's latch and DDRB at $FF (pia.vhdl:151-153 in the
+        fault core), a 6520's starts both at 0: a 1 written to DDRB then
+        drives that pin low."""
+        for r in range(0xD300, 0xD304):
+            self.regs[r] = 0
+        self.ddra = self.ddrb = 0
+
     def seed(self, n):
         """--seed N: boardrand's seed (--emptyread noise, --fight flaky, a
         130XE's empty bus), 9 if None; and given, --romflaky's and
@@ -1070,6 +1120,7 @@ class Atari:
                 self._carsel(a, v)
             if a == 0xD301 and not self.regs.get(0xD303, 0x3C) & 4:
                 self.ddrb = v
+                self.pins_seen()
                 return
             if a == 0xD300:
                 if not self.regs.get(0xD302, 0x3C) & 4:
@@ -1105,6 +1156,8 @@ class Atari:
                 if self.regs.get(a) != v:
                     self.events.append((self.line, a, v))
                 self.regs[a] = v
+                if a == 0xD301:          # port B's latch: the pin log
+                    self.pins_seen()
             return
         if a >= 0xC000 and self.os_out():
             if self.ramtop >= 0xC000:
@@ -1748,7 +1801,7 @@ def main():
                     help='simulated time to run after the tests finish')
     ap.add_argument('--xl', action='store_true',
                     help="ROM at $C000 (XL/XE); port B's latch and DDRB start at $FF, as "
-                    "the fault core's PIA resets them (a real 6520's reset, 0, isn't modelled)")
+                    "the fault core's PIA resets them (a real 6520's reset, 0: --piareset real)")
     ap.add_argument('--xe', action='store_true', help='130XE: --xl plus 64K extended RAM')
     ap.add_argument('--xealias', action='store_true', help='extended bank 3 is bank 2')
     ap.add_argument('--xejunk', action='store_true',
@@ -1836,6 +1889,10 @@ def main():
                     '$D300 = $D302, $D301 = $D303')
     ap.add_argument('--piaaat', type=float, default=None, metavar='SECS',
                     help='--piaa0/--piaa1 from SECS seconds on (wired before)')
+    ap.add_argument('--piareset', choices=('core', 'real'), default='core',
+                    help="the PIA at power-on (a .car only): core, the fault core's reset (port "
+                    "B's latch and DDRB $FF); real, a 6520's (every register 0: port B's pins "
+                    "the pull-ups, a 1 written to DDRB drives its pin low)")
     ap.add_argument('--floatnoise', action='store_true',
                     help='no RAM and no ROM below $C000 reads a random byte each read')
     ap.add_argument('--ramc000', action='store_true',
@@ -2001,6 +2058,11 @@ def main():
         if a.nogtia:
             ap.error('--nogtiaat: GTIA out from SECS on; --nogtia is from power-on')
         hw.nogtialine = to_line(a.nogtiaat)
+    if a.piareset == 'real':               # (the docstring: a cartridge's power-on;
+        if car is None:                    # a tape, a disk or a program starts as the OS
+            ap.error('--piareset real: a .car only (a tape, a disk or an executable starts '
+                     "after the OS's cold start, which sets the PIA: not modelled here)")
+        hw.reset6520()
     hw.piaa(a.piaa0, a.piaa1, a.piaaat)
     hw.ramc000 = a.ramc000
     if a.ramc000:                    # its power-on contents: anything
@@ -2123,6 +2185,8 @@ def main():
     mpu = MPU(memory=hw, pc=load + 6)
     hw.mpu = mpu
     mpu.sp = 0xF0
+    if hw.xl:                              # port B's pins, the MMU: the pin log
+        hw.pinlog = [(0, hw.pins(), hw.ddrb, hw.regs.get(0xD301, 0xFF))]
     # The OS's reset entry (a real --osrom only): a jump there with a
     # cartridge in (the dead test's hand-over) is the cold start again.
     # Only an entry in the OS ROM: --swapchips's vector reads the other
@@ -2155,6 +2219,7 @@ def main():
             hw.piaa(a.piaa0, a.piaa1)      # OS can't set them either)
         hw.ddrb = 0xFF if hw.xl else 0x00
         hw.ddra = 0x00
+        hw.pins_seen()                     # (as the OS leaves them: $FF)
         for i in range(0x800):
             hw.ram[i] = (i * 7 + 3) & 0xFF
         hw.ram[0x6A] = min(a.ram, 0xA000) >> 8
@@ -2354,6 +2419,13 @@ def main():
         print(ln)
     if car is not None:
         print(dead[0] if dead else dead_line())
+    if hw.pinlog is not None:            # port B's pins (the docstring's pin log)
+        machine = '130XE' if hw.xe else 'XEGS' if a.xegs else 'XL'
+        reset = "a 6520's reset" if a.piareset == 'real' else "the core's reset"
+        for i, (ln, p, ddrb, latch) in enumerate(hw.pinlog):
+            print(f'portb pins: {ln / LINES_PER_MS / 1000:.3f} s ${p:02X} '
+                  + (f'at power-on ({machine}; {reset}: ' if not i else '(')
+                  + f'DDRB ${ddrb:02X}, the latch ${latch:02X})')
     if hw.romtraps is not None and hw.romtraps[0]:
         print(f'romtrap: {hw.romtraps[0]} instructions fetched from ROM after the hand-over')
     if car is not None:                  # the image the menu copied to $0800

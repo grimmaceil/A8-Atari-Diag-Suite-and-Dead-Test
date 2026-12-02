@@ -521,6 +521,23 @@ name, and every screen shows it at the right of the title bar.
     `-xl`), `pass-nocrumb`, `-xl`; `rid-pia-a1-noram-quiet`, `-xl` now
     expect the PIA named every round; `crumb-order`, `-xl` one POKEY
     crumb, not two.
+  - **The PIA write table** (the flow-first plan's Task 5; Mike: "the pia
+    test locks up and is not failsafe"; nothing the diag does changes):
+    every PIA write the dead test and the suite's boot make, where it
+    lands with the PIA's A0 or A1 stuck at 0 or 1 (or no PIA), and what it
+    does to an XL/XE's port B (the OS ROM, BASIC, the self-test, a 130XE's
+    banks), CA2, CB2 and the interrupt enables, on the fault core's reset
+    and on a real 6520's, from the 6520's data sheet and the Atari manuals
+    (`.superpowers/sdd/2026-12-01-flow-first/pia-write-table.md`, on disk,
+    not in git). With A0 stuck no write moves port B, on either reset (the
+    MiSTer's A0 halt isn't the MMU). With A1 at 0 on a real 6520 the RAM
+    test's own writes switch the OS ROM out (on a 130XE also its extended
+    RAM in), and with no RAM the ROM lines then call every OS region bad;
+    the fault core's reset hides this; the next tasks make the PIA's
+    writes safe. The simulator gained a 6520's reset (`sim.py --piareset
+    real`) and a log of port B's pins (`portb pins:`), and `deadtest.py`
+    `pb_safe` (port B's protected pins never 0 in a window) with its
+    `--static` self-check.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

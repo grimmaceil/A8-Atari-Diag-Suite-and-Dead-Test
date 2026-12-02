@@ -31,7 +31,10 @@ rest of the cartridge.
                                       that aren't there (--nopia,
                                       --nopokey, --nogtia: each machine's
                                       empty bus), port B's pins by DDRB,
-                                      --pokeyt4until, --seed's reseeding
+                                      its pin log and --piareset real
+                                      (pb_safe on a hand-made cartridge:
+                                      PB0 driven low FAILs, no pin log
+                                      FAILs), --pokeyt4until, --seed's reseeding
                                       of --romflaky and --floatnoise, and
                                       its serial stream (the serial: lines,
                                       OVERRUN, BADCLOCK, COMMAND LOW); and
@@ -902,6 +905,42 @@ def _passcrumb(part, t1, screens, events, out):
     miss = [f'{part}\'s crumb (${CRUMB[part]:02X}) written in a pass at {", ".join(bad[:8])}']
     return ((miss if bad else [])
             + ([] if spans else [f'by {t1} s: no green followed by the next round\'s RAM crumb']))
+
+
+# Port B's pins on an XL/XE, its memory controller (the flow-first plan's
+# Task 5): sim.py's pin log, a portb pins: line at power-on (naming the
+# machine and the PIA's reset) and one at each change of the pins.
+PINLOG = re.compile(r'^portb pins: ([\d.]+) s \$([0-9A-F]{2})(.*)$', re.M)
+PB_KEEP = {0: 'PB0 (the OS ROM in)', 1: 'PB1 (BASIC out)', 6: "PB6 (the XEGS's game out)",
+           7: 'PB7 (the self-test ROM out)'}
+PB_XE = {4: "PB4 (the 130XE's CPU on main RAM)", 5: "PB5 (the 130XE's ANTIC on main RAM)"}
+
+
+def pb_safe(t0, t1):
+    """('fn', ...): no PIA write moved an XL/XE's memory controller (the
+    flow-first plan's global constraint "every PIA write is failsafe"):
+    from t0 to t1 s port B's pins (sim.py's pin log: those in force at t0,
+    and each change to t1) keep PB0, PB1, PB6 and PB7 at 1, and on a
+    130XE (the log's power-on line names it) PB4 and PB5 too. No pin log
+    at all is a miss too: an older sim.py, or a 400/800's run, which has
+    none (a check that could never fail)."""
+    return ('fn', t1, functools.partial(_pb_safe, t0, t1))
+
+
+def _pb_safe(t0, t1, screens, events, out):
+    log = [(float(t), int(v, 16), rest) for t, v, rest in PINLOG.findall(out)]
+    if not log:
+        return ["no portb pins: line (sim.py's pin log, an XL/XE's run only): nothing to judge"]
+    keep = {**PB_KEEP, **(PB_XE if '130XE' in log[0][2] else {})}
+    # the pins in force at t0 (the last change before it), then every
+    # change from t0 to t1: several can share a printed time
+    span = [x for x in log if x[0] < t0][-1:] + [x for x in log if t0 <= x[0] <= t1]
+    for t, v, _ in span:
+        low = [name for bit, name in sorted(keep.items()) if not v >> bit & 1]
+        if low:
+            return [f'{t0}-{t1} s: port B\'s pins ${v:02X} from {max(t, t0):.3f} s: '
+                    f'{", ".join(low)} at 0']
+    return []
 
 
 def noclk(t1):
@@ -3532,7 +3571,8 @@ def static():
     for m in bad[:20]:
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
-            + static_pokey() + static_timers() + static_bus() + static_store() + static_serial()
+            + static_pokey() + static_timers() + static_bus() + static_store() + static_pb_safe()
+            + static_serial()
             + static_speaker(table)
             + static_stagea_timer()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
@@ -4996,6 +5036,99 @@ def static_store():
     print(f'sim.py --storewatch (store set: leaving its bank, store: changed leaving '
           f'another, bit 0 of the control registers only) and port A by its pins: '
           f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def pbsafe_image():
+    """build/scratch/pbsafe.car: a hand-made 8K diag cartridge (static_pb_safe)
+    that drives PB0 low, telling the two resets' latch apart: PBCTL $38 (the
+    direction registers), DDRB $01, about 0.11 s of WSYNCs, DDRB $00, PBCTL
+    $3C (the latch), PORTB $FE, PBCTL $38, DDRB $FF, then a loop. On the
+    core's reset (the latch $FF) the pins stay $FF until the last DDRB write;
+    on a 6520's (the latch $00) PB0 goes low at once at DDRB $01, back at
+    DDRB $00, and low again at the last write."""
+    code = bytes([0x78,                     # sei
+                  0xA9, 0x38, 0x8D, 0x03, 0xD3,   # lda #$38, sta PBCTL
+                  0xA9, 0x01, 0x8D, 0x01, 0xD3,   # lda #$01, sta DDRB
+                  0xA0, 0x07,               # ldy #7: 7 x 256 lines
+                  0xA2, 0x00,               # w1: ldx #0
+                  0x8D, 0x0A, 0xD4,         # w2: sta WSYNC
+                  0xCA, 0xD0, 0xFA,         # dex, bne w2
+                  0x88, 0xD0, 0xF5,         # dey, bne w1
+                  0xA9, 0x00, 0x8D, 0x01, 0xD3,   # lda #$00, sta DDRB
+                  0xA9, 0x3C, 0x8D, 0x03, 0xD3,   # lda #$3C, sta PBCTL
+                  0xA9, 0xFE, 0x8D, 0x01, 0xD3,   # lda #$FE, sta PORTB
+                  0xA9, 0x38, 0x8D, 0x03, 0xD3,   # lda #$38, sta PBCTL
+                  0xA9, 0xFF, 0x8D, 0x01, 0xD3,   # lda #$FF, sta DDRB
+                  0x4C, 0x31, 0xA0])        # jmp * ($A031)
+    data = bytearray(0x2000)
+    data[:len(code)] = code
+    data[0x1FFD] = 0x80                     # a diag cartridge: entered at ($BFFE)
+    data[0x1FFE:0x2000] = b'\x00\xA0'
+    SCRATCH.mkdir(exist_ok=True)
+    path = SCRATCH / 'pbsafe.car'
+    path.write_bytes(b'CART' + struct.pack('>II', 1, sum(data) & 0xFFFFFFFF) + bytes(4) + data)
+    return 'scratch/pbsafe.car'
+
+
+def static_pb_safe():
+    """sim.py's port B pin log and --piareset real, and pb_safe() itself
+    (the flow-first plan's Task 5). The hand-made image (pbsafe_image) on
+    an XL with the core's reset: the pin log's power-on line $FF, then $FF
+    until its last DDRB write (0.1-0.2 s): pb_safe(0, 0.05) PASSes,
+    pb_safe(0, 1) FAILs; with --piareset real (the latch 0): PB0 at 0 at
+    its first DDRB write, before 0.05 s, so pb_safe(0, 0.05) FAILs too; on
+    a 400/800 no pin log at all: pb_safe FAILs
+    (its vacuity guard). And pb_safe on hand-made logs: PB4 at 0 is a
+    fault on a 130XE (the power-on line names it), not on an XL; pins
+    that go low and back within one printed time are a fault in a window
+    that starts at that time or before it, not in one that starts after
+    (the pins in force at t0 are the last change before t0)."""
+    image = pbsafe_image()
+    bad = []
+
+    def pins(args):
+        out = carttest.sim(image, args, 1)[2]
+        return out, [(float(t), int(v, 16)) for t, v, _ in PINLOG.findall(out)]
+    for args, low_from, low_to in (([], 0.1, 0.2), (['--piareset', 'real'], 0, 0.05)):
+        out, log = pins(['--xl'] + args)
+        first = next((t for t, v in log if not v & 1), None)
+        if (not log or log[0] != (0.0, 0xFF) or first is None
+                or not low_from <= first <= low_to):
+            bad.append(f'--xl {" ".join(args)}: the pin log {log}: not $FF at power-on, '
+                       f'then PB0 at 0 from {low_from}-{low_to} s')
+        if not _pb_safe(0, 1, {}, [], out):
+            bad.append(f'--xl {" ".join(args)}: pb_safe(0, 1) PASSed with PB0 driven low')
+        if bool(_pb_safe(0, 0.05, {}, [], out)) != bool(args):
+            bad.append(f'--xl {" ".join(args)}: pb_safe(0, 0.05) '
+                       f'{_pb_safe(0, 0.05, {}, [], out) or "PASSed"}: the first DDRB '
+                       "write drives PB0 low on a 6520's reset only")
+    out, log = pins([])
+    if log or not _pb_safe(0, 1, {}, [], out):
+        bad.append(f'a 400/800: the pin log {log}, pb_safe {_pb_safe(0, 1, {}, [], out)}: '
+                   f'not no log and a miss')
+    for machine, want in (('130XE', True), ('XL', False)):
+        out = (f'portb pins: 0.000 s $FF at power-on ({machine}; the core\'s reset)\n'
+               f'portb pins: 0.500 s $EF (DDRB $FF, the latch $EF)\n')
+        if bool(_pb_safe(0, 1, {}, [], out)) != want:
+            bad.append(f'pb_safe with PB4 at 0 on a hand-made {machine} log: '
+                       f'{"PASS" if want else "FAIL"}, not {"FAIL" if want else "PASS"}')
+    # pins that go low and back within one printed time: at t0 itself, and
+    # before t0 (the window starts with the pins in force at t0, not with
+    # the last change at or before it)
+    out = ('portb pins: 0.000 s $FF at power-on (XL; a 6520\'s reset)\n'
+           'portb pins: 0.000 s $00 (DDRB $FF, the latch $00)\n'
+           'portb pins: 0.000 s $FF (DDRB $00, the latch $00)\n'
+           'portb pins: 2.000 s $7F (DDRB $80, the latch $00)\n'
+           'portb pins: 2.000 s $FF (DDRB $00, the latch $00)\n')
+    for t0, t1, want in ((0, 1, True), (0.5, 1, False), (1, 3, True), (2, 3, True), (2.5, 3, False)):
+        if bool(_pb_safe(t0, t1, {}, [], out)) != want:
+            bad.append(f'pb_safe({t0}, {t1}) on pins low and back at 0.000 s and 2.000 s: '
+                       f'{"PASS" if want else "FAIL"}, not {"FAIL" if want else "PASS"}')
+    print(f'sim.py\'s port B pin log and --piareset real; pb_safe (PB0 driven low: FAIL; '
+          f'no pin log: FAIL; PB4 on a 130XE only; its window): {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)
