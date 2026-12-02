@@ -172,8 +172,10 @@ Switch on with it in:
 
 1. The dead test runs first, with no RAM needed (see [The
    dead test](#the-dead-test)). On a good machine it shows `DEAD TEST --
-   PASS`, holds its results for 15 s and goes on by itself (about 17 s
-   from power-on); on a fault it stays and says what is wrong.
+   PASS` and holds its results for 15 s, then tests again, round after
+   round, until you press a key, START or fire (a round is about 17 s,
+   18 s on an XL/XE); on a fault it says what is wrong, round after
+   round too.
 2. The RAM test starts (green border and a chirp, then yellow while it
    tests) and ends on the RAM summary, which plays its code three times
    and then goes on by itself, as on the boot disk. Just before the
@@ -273,11 +275,12 @@ what the machine reads where nothing answers (its empty bus):
 
 Until a later version names the PIA there (phase 1 on the roadmap),
 check the PIA first when that happens. With the PIA bad no key goes on
-(see **The keys on a fault**, below).
+(see **The keys**, below).
 
 ![The dead test: a pass](img/dead-01-pass.png)
 
-It tests, in about three seconds:
+It tests, in about three seconds, and on the 8 Mbit cartridge again every
+round (see **Round after round**, below):
 
 - **The RAM, $0000-$9FFF, with no RAM:** every page, each bit seen as 0 and
   as 1, pages that answer for each other caught. Zero page and the stack
@@ -339,8 +342,9 @@ It tests, in about three seconds:
   waits too, for the same reason; they run only with a picture.) The 8K
   standalone dead test still stops at its first screen: it has no room for
   its own counts (see the standalone dead test, below).
-- **The keys and sticks**, live, on the `INPUT` row while a fault waits:
-  the last key (its code), the console keys, the sticks.
+- **The keys and sticks**, live, on the `INPUT` row while the results
+  are up, a fault's or a pass's: the last key (its code), the console
+  keys, the sticks.
 
 ![The dead test: bank 2, bit 4 bad](img/dead-02-fault.png)
 
@@ -348,7 +352,8 @@ It tests, in about three seconds:
 dark box at each bad bit's digit: here D4), grey no RAM. 3. The OS chips:
 the name and the CRC32, as the ROM test shows them. 4. The other chips;
 the live input row; what ANTIC and GTIA measured. 5. The verdict. 6. The
-keys, on a fault.
+keys: on a fault, and on the 8 Mbit cartridge on a pass too (it loops
+until a press).
 
 The 8 Mbit cartridge also sends its results as text out of the SIO port,
 for a PC to show and save: see [Logging the dead test on a PC
@@ -358,10 +363,13 @@ On a pass it shows `DEAD TEST -- PASS` and plays the charge. The 8 Mbit
 cartridge then says "dead test pass" (the screen is dark for that second)
 and shows the results again, until 15 s after they first came up: time
 to read them (they are on the screen for nearly 14 s of it). Then it
-goes on to the RAM test by itself; no key is needed. A key pressed while
-"dead test pass" is spoken only cuts the words short (so it goes on up to
-about a second sooner); a key at any other time changes nothing. On a fault
-it stays, red, and plays its code round after round:
+tests again: the next round (see **Round after round**, below). It
+doesn't go on by itself: its keys row says `ANY KEY=GO ON
+SELECT=TONES OPTION=FLASH`, and a key, START or fire goes on to the RAM
+test at once, any time the results are up. A key pressed while "dead test
+pass" is spoken only cuts the words short; the next press goes on. (The
+standalone dead test's pass stays on its screen, with no keys row.) On a
+fault it turns red, plays its code and says it, round after round:
 
 <!-- signals: deadcode -->
 
@@ -414,15 +422,37 @@ aren't read (`OS        NOT CHECKED`), so the PIA's code plays, not an OS
 chip's. With no RAM, the lines that follow the round name each part in
 turn (see [With no RAM at all](#with-no-ram-at-all)).
 
-**The keys on a fault.** Whether a key can go on depends on the RAM:
+**Round after round** (the 8 Mbit cartridge). The dead test doesn't
+test once and stop: each round tests the RAM again, then (with a good RAM
+page) the OS chips and the other chips, or with none the lines of [With
+no RAM at all](#with-no-ram-at-all); shows and sounds what it found; and
+starts the next round. So a fault that starts after power-on (a chip
+that fails once it is warm, a contact that lets go) shows on a later
+round: a RAM bit that goes bad turns its bank's row red, a PIA that lets
+go turns its line to `PIA BAD`. A round is about 17 s on a good 400/800
+and 18 s on an XL/XE (the tests 2.5 s, then the pass's 15 s), about 18 s
+with a RAM fault (its code, its words and 2 s of quiet), 18 to 19 s with
+POKEY out (the speaker's code), and about 50 s with no RAM (56 s on an
+XL/XE: the code, then a line for each part). Between rounds the title
+shows for a second while the RAM is tested, then (with a good RAM page)
+the screen is dark for about a second while the OS chips and the other
+chips are read. A good machine loops until you press a key, START or fire;
+nothing is read while the RAM is tested, so a press in that second
+isn't seen: press again once the results are up. With the RAM bad it
+never goes on. (The full tests after the dead test still run once each;
+running them round after round too is later work.) The standalone dead
+test tests once: it has no room for the loop.
 
-- **Bank 1, zero page and the stack good** (the fault is in bank 2 or 3,
-  or a chip but the PIA: an OS chip, ANTIC, GTIA or POKEY): the tests can
-  still run, so **any key** goes on to the RAM test: a keyboard key,
-  START or fire. The keys row says `ANY KEY=GO ON`. With `ANTIC BAD` too:
+**The keys.** Whether a key can go on depends on the RAM:
+
+- **Bank 1, zero page and the stack good** (a pass, or the fault is in
+  bank 2 or 3, or a chip but the PIA: an OS chip, ANTIC, GTIA or POKEY):
+  the tests can still run, so **any key** goes on to the RAM test: a
+  keyboard key, START or fire. The keys row says `ANY KEY=GO ON`, on a
+  pass too. With `ANTIC BAD` too:
   the tests after it then run blind, by their sounds (see ANTIC, above).
-  A key that was already down when the fault came up counts only once it
-  has been let go, so a stuck key can't skip a result. After a chip's
+  A key that was already down when the round's results came up counts
+  only once it has been let go, so a stuck key can't skip a result. After a chip's
   fault the suite finds the chip again by itself: after its RAM test it
   checks the chips once more, and its summary says `RAM PASSED  GTIA BAD`
   (the chip's name), never `ALL PASSED` (see [RAM test (line
@@ -433,13 +463,14 @@ turn (see [With no RAM at all](#with-no-ram-at-all)).
   on, even with the RAM good. The dead test keeps the RAM's results in
   the PIA (the chip behind the joystick ports), so with the PIA bad they
   can't be trusted: a PIA that isn't there can even read as good RAM.
-  So at every press, and at a pass's end, it checks the PIA again first
+  So at every press it checks the PIA again first
   (the same check as its row's); if the PIA still fails, it doesn't go
   on: the round starts again from the beginning. The keys row says
   `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. A PIA whose A0 line lets
   go only after the dead test checked it (a contact that lets go once
-  the machine is warm) is named there too: at the pass's end (or a
-  press) the chips' row turns to `PIA BAD`, on the screen and on the PC,
+  the machine is warm) is named too: at a press, by that check, or on
+  the next round, by the round's own: the chips' row turns to `PIA BAD`,
+  on the screen and on the PC,
   the keys row to `NO GO ON (PIA)`, and a pass to `DEAD TEST -- FAULT`
   with the PIA's code (four long, one short) and "P I A bad". (Its A1
   line letting go darkens the screen instead, as from power-on.) Fix the
@@ -533,9 +564,9 @@ the 400/800's $E000 chip. 3. The keys: nothing goes on.
 
 Each line stays about 1.5 s, then it is spoken, then it comes back for
 about 3 s more so there is time to read it, and the next comes. After
-the last, the round starts again: the tune, the code, the spoken fault,
-the lines. A line takes about 5.5 to 6.5 s in all, a round about 48 s
-(about 54 s on an XL/XE).
+the last, the next round: the RAM test again, then the tune, the code,
+the spoken fault, the lines. A line takes about 5.5 to 6.5 s in all, a
+round about 50 s (about 56 s on an XL/XE).
 
 | An OS line | Means |
 |---|---|
@@ -587,8 +618,8 @@ reads $FF or the same byte each time. With the PIA missing on a bus
 that varies, as a real 800's does, nothing keeps the round's place: the
 lines never start, the RAM rows flicker, one note is held, and the PIA
 is never named. And with its A1 line broken from power-on the PIA's line
-comes once at most (see [The PIA's register
-selects](#the-pias-register-selects)).
+comes only where the empty bus varies or reads $FF (see [The PIA's
+register selects](#the-pias-register-selects)).
 
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
@@ -603,7 +634,8 @@ can't run without RAM.
   still show, one by one, each for the same 4.5 s, and the tune still
   plays between rounds; the spoken fault is not heard.
 - **SELECT** or down, while a line is on the screen (before its words or
-  after them) or the tune plays, starts the round again from the tune.
+  after them), starts the round again (the RAM test, then the tune); while
+  the tune plays, the tune again from its start.
   **OPTION** or up turns the screen off while held.
 
 **On an 800 with its boards out:** pull the RAM boards and switch on:
@@ -623,8 +655,9 @@ recover at all. Switch off and on instead.
 **The standalone dead test**, `carts/diag-deadtest.car` (a standard 8K
 cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
 the dead test on its own for any 8K cartridge: the RAM test with no RAM,
-its screen and its beeps. It has no suite to go on to: it stays on its
-result, and no key goes on. Its waits on ANTIC's line counter (VCOUNT)
+its screen and its beeps. It has no suite to go on to: it tests once and
+stays on its result (a fault's code round after round), and no key goes
+on. Its waits on ANTIC's line counter (VCOUNT)
 aren't counted, as the 8 Mbit cartridge's are (it has no room): with
 VCOUNT stuck the standalone still stops at its first screen and shows no
 result. That is ANTIC's fault, or what feeds it, not a dead machine; the
@@ -650,9 +683,10 @@ at once and checks that each keeps its own:
   it, even
   with the RAM good: at a press the dead test checks the PIA again in the
   same way, and while it fails the round starts again (the keys row says
-  `NO GO ON (PIA)`; see **The keys on a fault**). An A0 that lets go
-  after the start is named then: the row turns to `PIA BAD` at the
-  pass's end or at a press (the OS rows stay as they were read).
+  `NO GO ON (PIA)`; see **The keys**). An A0 that lets go
+  after the start is named at a press, by that check (the OS rows stay
+  as they were read), or on the 8 Mbit cartridge by the next round's own
+  (see **Round after round**): the row turns to `PIA BAD`.
 - With no RAM, when the round gets to the PIA's line (with an A1 fault
   from power-on it gets there once at most: below), the line says
   `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
@@ -687,7 +721,8 @@ the same addresses, which needs the same wiring.
 The dead test keeps its own results in the PIA, so such a fault can
 mislead it. With no RAM, a contact that lets go after the start is
 caught by the PIA's next line (every round checks it again). One broken
-from power-on is caught for A0, and for A1 once at most:
+from power-on is caught for A0, and for A1 where the empty bus varies or
+reads $FF:
 
 - **A0 not reaching the PIA:** banks 1 and 2 share one result. With no
   RAM, every line shows, but only the PIA's own is spoken (and on an
@@ -702,16 +737,17 @@ from power-on is caught for A0, and for A1 once at most:
   on what the machine reads where there is no RAM (its empty bus: see
   [The dead test](#the-dead-test)):
   - where that varies, or reads $FF, the round gets to the PIA's line
-    once, about 43 s after power-on on a 400/800 and 49 s on an XL/XE:
-    `PIA        BAD: REGISTER SELECT`, "P I A bad"; the next round then
-    stops at its first screen;
+    about 45 s after power-on on a 400/800 and 51 s on an XL/XE:
+    `PIA        BAD: REGISTER SELECT`, "P I A bad"; and on the 8 Mbit
+    cartridge again every round (each round sets the chips as at
+    power-on: about 51 s a round, 57 s on an XL/XE);
   - where it holds the last byte read, the first round stops at its
-    first screen, and the PIA is never named.
+    first screen, and the PIA is never named. There it stays: a still
+    screen with the RAM rows, the border at the red flash's colour, one
+    low note held, no words, until a later version (phase 1 on the
+    roadmap) keeps the results out of the PIA.
 
-  Either way it then stays: a still screen with the RAM rows, the
-  border at the red flash's colour, one low note held, no words, until
-  a later version (phase 1 on the roadmap) keeps the results out of the
-  PIA. With RAM the screen goes dark, a red border only, and one note
+  With RAM the screen goes dark, a red border only, and one note
   sounds without end: its look at the sticks reads the PIA's other
   registers, as up and down held (an A1 contact that lets go after the
   start does the same, by the pass's end at the latest). So if the

@@ -1548,6 +1548,31 @@ Checks:
 
 Deploys: `diag-cart-8mbit` (`.bin` and `.car`).
 
+**As built (the loop: the flow-first plan's Task 2,
+`docs/superpowers/plans/2026-12-01-flow-first.md`, which supersedes the
+tree's phase 1 plan for it).** Every round runs the RAM test (stage B),
+then, unlike this phase's table, stage A where a page passed (its CRC32
+screen kept: Mike's answer F3, "keep stage A's CRC screen"; the no-RAM
+ROM lines still run only with no good page), the console bank's lines and
+the show bank (or SPKBK with POKEY out), then the next round: `DEADBK`'s
+phase with Y = 0 is `round` (`main.asm`, the cold start's code), reached
+from a pass's hold's last part (`show.asm`'s `ph_n`), a fault's quiet
+(`rn_e`), the speaker's code (`spkbank.asm`'s `spk_end`) and the ROM
+phase's end (`romid/common.asm`'s `RIDEND`). A pass is held 15 s each
+round, reads the keys as a fault does, and its row 22 says `ANY KEY=GO
+ON ...`; a good machine loops until a fresh press. Not yet as this phase
+has it: the PIA's flags (stage A's `R_ROMBAD` and the PIA-good round's
+PACTL/PBCTL bits stay until the plan's Tasks 4-9), stuck inputs (Tasks
+13-15). Round times in the simulator, `DEADBK` to `DEADBK`: a pass 17.44 s
+(an XL/XE 18.19 s), bank 2 D4 17.84 s (18.57 s), POKEY out 18.13 s
+(18.99 s), no RAM 49.69 s (55.82 s). With the PIA's A1 broken from
+power-on and no RAM the PIA is named every round where the empty bus
+varies or reads $FF (D3's FX12 named it once, then a still screen); an
+A1 that lets go in a pass's hold darkens the screen, one note held (the
+plan's Task 13). Checks: `loop-good`, `loop-noram`,
+`loop-b2d4`, `loop-late-b2`, `loop-late-a0`, `go-pass-key` (each with
+`-xl`); `show-pass` (the hold, then the next round).
+
 ### Phase 2: the CRC-8 double read
 
 **Goal.** Every 2K chunk a chip belongs in is read twice, on today's

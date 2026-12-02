@@ -349,7 +349,7 @@ class Atari:
         self.ext = bytearray(0x10000)
         self.xstuck = [] if xstuck is None else [xstuck] if isinstance(xstuck, tuple)             else list(xstuck)    # [(bank, andmask, ormask)] in extended RAM
         self.xealias = False
-        self.flaky = None        # (lo, hi, mask, probability)
+        self.flaky = None        # (lo, hi, mask, probability, from line): --flaky
         self.leak = None         # (lo, hi, lines): --leak, a refresh fault
         self.ltouch = {}         # --leak: page -> the line of its last access
         self.nmis = 0
@@ -960,7 +960,8 @@ class Atari:
             for lo, hi, am, om in self.stuck:
                 if lo <= a < hi:
                     v = (v & am) | om
-        if self.flaky and self.flaky[0] <= a < self.flaky[1] and random.random() < self.flaky[3]:
+        if (self.flaky and self.flaky[0] <= a < self.flaky[1] and self.line >= self.flaky[4]
+                and random.random() < self.flaky[3]):
             v ^= self.flaky[2]
         return v
 
@@ -1551,6 +1552,9 @@ class Auto:
                 else:                         # START: the highlighted line (the
                     self.hw.press(when, 'CON', 1)            # next test, then the results)
             return
+        if 'DEAD TEST -- PASS' in text:      # the dead test's pass loops until a press
+            return                           # (the flow-first plan's C14): left alone,
+                                             # as a person watching it would (GO8M presses)
         if ('START = GO ON' in text or 'START=GO ON' in text or 'ANY KEY=GO ON' in text or 'ANY OTHER KEY=GO ON' in text
                 or 'ANY OTHER KEY=MENU' in text):   # a result that waits: one
             ln = self.hw.line        # press, as a person would (a tap during a tone
@@ -1781,12 +1785,15 @@ def main():
                     help='400/800: $A000-$BFFF with nothing there reads $00 while DMACTL is on')
     ap.add_argument('--palette', default='//nas/share/ATARI800/ntsc.act',
                     help='768-byte RGB palette for --shot (the MiSTer core palette)')
-    ap.add_argument('--flaky', help='BANK:BIT:P  a bit that reads wrong with chance P per read')
+    ap.add_argument('--flaky', help='BANK:BIT:P[:FROM]  a bit (1-based) of RAM bank BANK '
+                    '(1-3: 16K each from $0000) that reads wrong with chance P per read; from FROM '
+                    'seconds on (0: from the start): a fault that comes after the RAM test passed')
     ap.add_argument('--leak', help='LO-HI:SECS  a refresh fault: a page there reads $00 once '
                     'SECS pass with no CPU access to it')
     ap.add_argument('--insert', nargs=2, metavar=('SECONDS', 'CAS'),
                     help='start playing another tape (e.g. a -part2.cas) at that time')
-    ap.add_argument('--auto', action='store_true', help='answer tape 3 prompts')
+    ap.add_argument('--auto', action='store_true', help="answer tape 3 prompts (the suite's "
+                    "waits; not the dead test's pass, which loops until a press)")
     ap.add_argument('--until', type=float, help='stop at this simulated time (s)')
     ap.add_argument('--deny', default='', help='with --auto: answer No where the screen shows these (comma list)')
     ap.add_argument('--skip', type=int, default=0, help='with --auto: leave this many keys unpressed')
@@ -2006,10 +2013,10 @@ def main():
     if a.xejunk:
         hw.ext[:] = random.Random(7).randbytes(0x10000)
     if a.flaky:
-        bank, bit, prob = a.flaky.split(':')
+        bank, bit, prob, *at = a.flaky.split(':')
         random.seed(1)
         hw.flaky = ((int(bank) - 1) * 0x4000, int(bank) * 0x4000, 1 << (int(bit) - 1),
-                    float(prob))
+                    float(prob), to_line(at[0]) if at else 0)
     if a.stuckat is not None:
         if not stuck:
             ap.error('--stuckat needs --stuck BANK or LO-HI')

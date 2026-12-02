@@ -14,7 +14,8 @@
 ; s, spoken or not). The same when the page (below) doesn't read back
 ; from the PIA: no phrase, so a machine with no PIA still gets every line.
 ; In both, OPTION or up turns the screen off while held, and SELECT or
-; down goes back to the tune (RIDEND); no key goes on (no RAM).
+; down starts the round again (RIDEND: the RAM test, then the tune); no
+; key goes on (no RAM).
 ; Y = r while the line waits to be spoken, $80 + r in the hold (bit 7 is
 ; all that tells them apart: no RAM); the kernel passes Y through, and ROW9
 ; reads it.
@@ -135,7 +136,7 @@ rdisp	lda PACTL
 	bne rd_od
 rd_oo	lda #0
 rd_od	sta DMACTL
-	txa			; SELECT or down: the tune again
+	txa			; SELECT or down: the round again (the tune)
 	and #2
 	beq rd_s
 	lda CONSOL

@@ -16,7 +16,8 @@
 ; Every dead bank starts with the same three entries:
 ;   $A000  cold start (the tail's stub, from whichever bank the cartridge
 ;          powered up in)
-;   $A003  a phase, Y saying which (from another dead bank, by XBANK)
+;   $A003  a phase, Y saying which (from another dead bank, by XBANK; the
+;          first dead bank's with Y = 0, the 8 Mbit's: the next round, round)
 ;   $A006  rts: the dead banks' init address (their ordinary header's: an
 ;          OS start with a dead bank in calls it; the hand-over runs no OS
 ;          start, it jumps to the bank's tail at $BFE0: handover)
@@ -57,7 +58,19 @@ dtrts	rts
 
 ; cold: from the OS's diag jump: interrupts off, every chip set here (the
 ; OS hasn't cleared any register yet), the screen from ROM.
-cold	sei
+; round (the 8 Mbit's DEADBK, its phase with Y = 0): the next round, the
+; same way (the flow-first plan's Task 2; the tree's "Phase 1: the loop for
+; every case"): every round runs the RAM test again (stage B), then stage
+; A where a page passed, the console bank's lines and the show (or SPKBK),
+; so a fault that starts after power-on is caught on a later round. A pass
+; is held 15 s (show.asm's spdone), a fault's code plays once with its
+; words and its quiet, the no-RAM machine's ROM phase runs its turns: then
+; this again (show.asm's ph_n and rn_e, spkbank.asm's spk_end,
+; romid/common.asm's RIDEND), until a fresh press with the RAM passed goes
+; on to the suite. Nothing of a round is kept for the next: the chips set
+; as at the cold start, no OS ROM routine.
+cold
+round	sei
 	cld
 	lda #0
 	sta NMIEN
@@ -179,8 +192,13 @@ SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 
 ; phase: Y says which: 0 the results (the show bank), 1 stage A; in a
 ; ROM-phase bank, its turn (Y: romid/common.asm); in the speaker's bank, 0
-; its round.
+; its round; in the first dead bank (the 8 Mbit's), 0 the next round.
 phase
+	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
+	cpy #0
+	bne *+5
+	jmp round
+	.endif
 	.if DTBANK=DEADBK+1 .or .def STANDALONE
 	cpy #0
 	bne *+5

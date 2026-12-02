@@ -2,7 +2,8 @@
 ; anywhere (DDRA, DDRB and S all nonzero), in v0.15's rphase's place, a
 ; list of turns, each one region of the OS ROM or one chip, shown one at a
 ; time in row 9: about 1.5 s, then its words (the screen off), then about
-; 3 s more (the hold); after the last, the tune again. Nothing is
+; 3 s more (the hold); after the last, the next round (RIDEND: the RAM
+; test again, then the tune). Nothing is
 ; kept between turns: each turn reads what it needs again. PACTL bit 1 = 1
 ; says "in the ROM phase"; S, DDRA, DDRB and PACTL/PBCTL bit 0 keep the RAM
 ; test's results throughout (the PIA's check gives them back). PACTL bit 4
@@ -81,7 +82,7 @@
 ;
 ; The turn list lives here: RID1XL and RID1800 (the first turn's first bank
 ; on each machine) and RIDNX_<T> for every turn number (the next turn's
-; first bank; 0: the last turn, the tune again). To put turns in front of
+; first bank; 0: the last turn, the next round). To put turns in front of
 ; ANT, point RID1XL / RID1800 at the new first turn and chain the new
 ; turns' RIDNX_<T> on to RIDFB_ANT.
 ;
@@ -122,7 +123,8 @@
 RID1XL	= RIDFB_XC0		; XL/XE
 RID1800	= RIDFB_OD8		; 400/800
 
-; RIDNX_<T>: after turn T, the next turn's first bank (0: the last turn)
+; RIDNX_<T>: after turn T, the next turn's first bank (0: the last turn,
+; then RIDEND)
 RIDNX_XC0 = RIDFB_XD8
 RIDNX_XD8 = RIDFB_XE0
 RIDNX_XE0 = RIDFB_XF0
@@ -183,16 +185,14 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 	jmp XBANK
 .endm
 
-; RIDEND: out of the ROM phase: PACTL bit 1 clear, the show bank's phase 0
-; (the tune from the start, as v0.15's rn_e), through the console bank
-; (conbank.asm, CONBK: the next round's first lines on the serial console).
+; RIDEND: out of the ROM phase: the next round (DEADBK's phase 0,
+; main.asm's round: the chips set as at the cold start, PACTL's bit 1
+; cleared with them, the RAM test again; the flow-first plan's Task 2),
+; then the console bank's lines and the show bank's tune from the start.
 .macro RIDEND
-	lda PACTL
-	and #$FD
-	sta PACTL
-	lda #0			; (the screen off: the console bank has no display
-	sta DMACTL		; list; the show bank turns it on again)
-	ldx #CONBK
+	lda #0			; (the screen off: DEADBK's display list is its own;
+	sta DMACTL		; round turns it on again)
+	ldx #DEADBK
 	ldy #0
 	jmp XBANK
 .endm

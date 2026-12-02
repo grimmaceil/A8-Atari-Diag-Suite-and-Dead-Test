@@ -7,8 +7,10 @@
 ; then spk_loop: the round as it was in the show bank, the same code.
 ; From here it goes on to the suite (main.asm's handover, with its PIA
 ; gate: ruling R52, every bank that can go on carries it), or, the gate
-; refusing, back to the show bank's phase 0 (ho_pia, sq_show); it never
-; comes back to the show bank otherwise. With nothing of POKEY's it needs
+; refusing, back to the show bank's phase 0 (ho_pia, sq_show); after the
+; code the next round (spk_end: main.asm's round, the RAM test again; the
+; flow-first plan's Task 2). It never comes back to the show bank
+; otherwise. With nothing of POKEY's it needs
 ; no frame kernel: its screen is a display list ANTIC runs by itself
 ; (sp_dl), the title row (main.asm's scr, screen0.asm), one line (text.txt's
 ; SPK: build/dtextspk.asm) and the font (main.asm: FONTAT). No RAM, no
@@ -106,10 +108,12 @@ sq_lc	sta COLBK
 	ldy #0			; the code from the start
 	jmp skind
 
-; spk_end: past the code's end (skind's sdone). A fault: its code
-; again (its three pauses are in it). A pass: three pauses (positions 4-6,
-; kind T_PAUSE), then the code again; since FX1's guard (spk_loop) the
-; speaker never has a pass, and it has no tones for the charge (spk_note).
+; spk_end: past the code's end (skind's sdone). A fault: its code is
+; over (its three pauses are in it): the next round (main.asm's round: the
+; RAM test again, then this bank again while POKEY is out; the flow-first
+; plan's Task 2). A pass: three pauses (positions 4-6, kind T_PAUSE), then
+; the next round; since FX1's guard (spk_loop) the speaker never has a
+; pass, and it has no tones for the charge (spk_note).
 sdone
 spk_end	ISFAULT sq_rd
 	tya
@@ -119,10 +123,9 @@ spk_end	ISFAULT sq_rd
 	bcs sq_rd
 	ldx #T_PAUSE
 	jmp spk_note
-sq_rd	tya
-	and #$80
-	tay
-	jmp skind
+sq_rd	ldx #DEADBK
+	ldy #0
+	jmp XBANK
 
 ; SPKK kind, units, audf, tone: kind's beep, units long at AUDF audf's
 ; pitch: X its periods (0: 256), then the tone's loop.

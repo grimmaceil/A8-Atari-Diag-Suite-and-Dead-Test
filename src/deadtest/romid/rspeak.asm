@@ -13,7 +13,8 @@
 ;                     (turn.asm's rid_hd), the line on the screen again
 ;   RIDD0 + T         turn T is over (its hold's end, from its display
 ;                     bank): on to the next turn's first bank with Y = 0
-;                     (rid_nx), after the last RIDEND (the tune again)
+;                     (rid_nx), after the last RIDEND (the next round:
+;                     the RAM test again, then the tune)
 ;   1                 a key (keyboard, START or fire) stopped the word: PBCTL
 ;                     bit 1 (speak.asm's "a key stopped it") cleared, the
 ;                     page out of the PIA, and the ROM phase from its first

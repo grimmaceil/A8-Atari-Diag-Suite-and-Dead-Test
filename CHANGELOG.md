@@ -457,6 +457,28 @@ name, and every screen shows it at the right of the title bar.
     until its IRQEN bit is cleared, as on the chip (timer 4's too).
     Checks: `spkbk-enter`, `-xl`, `self-poke-spk`; `--static` that Y's
     bit 6 is free in the show bank and the speaker's bank.
+  - **The dead test loops** (the flow-first plan's Task 2; Mike: "pia a1
+    0/1 at 30 goes undetected ... This is why a looping burnin is
+    needed"): on the cartridge every round runs the RAM test again, then
+    the OS chips' CRC32s and the chips (with a good RAM page; with none
+    the ROM phase's lines), shows and sounds them, and starts the next
+    round, so a fault that starts late is caught on a later round. A good
+    machine no longer goes on by itself after 15 s: its pass is held 15 s
+    each round, its keys row says `ANY KEY=GO ON SELECT=TONES
+    OPTION=FLASH`, and it loops until a key, START or fire. A round is
+    17.4 s on a good 400/800 (18.2 s on an XL/XE), 17.8 s with a RAM
+    fault, about 50 s with no RAM (56 s on an XL/XE). A RAM fault still
+    never goes on. With the PIA's A1 broken from power-on and no RAM the
+    PIA is now named every round where the empty bus varies or reads $FF
+    (each round sets the chips as at power-on; it was once, then a still
+    screen). A PIA A1 that lets go during a pass's hold darkens the
+    screen with one note held, as from power-on (named in the plan's Task
+    13). The 8K standalone is byte for byte as before (it tests once). `sim.py --flaky BANK:BIT:P:FROM` (a RAM bit going bad
+    from a time on); `--auto` leaves the dead test's pass alone; the
+    checks that reach the full diag on a passing machine press a key in
+    the pass's hold (`GO8M`, `carttest.py`). Checks: `loop-good`,
+    `loop-noram`, `loop-b2d4`, `loop-late-b2`, `loop-late-a0`,
+    `go-pass-key` (each with `-xl`).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

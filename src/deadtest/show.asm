@@ -11,7 +11,8 @@
 ; The kernel uses A and X (and the V flag); Y says where it returns to
 ; (rdisp): no stack.
 ; Rows: 0 title, 2 zero page, 3 stack, 5-7 banks 1-3, 20 the verdict, 22
-; the keys on a fault; the rest blank.
+; the keys (the cartridge: on a pass too, call C14; the standalone: on a
+; fault); the rest blank.
 C_NONE	= $04			; a bank with no RAM (not a fault above bank 1)
 PMCOL	= 30			; the bit digits' first column (76543210)
 
@@ -99,11 +100,16 @@ sk_gph	SG_SK_GPH
 	.endif
 
 ; show (phase 0): stage B's results, from the PIA and S, with their sound:
-; a pass plays the charge, holds its results (spdone) and hands over; a
-; fault plays its code (the
+; a pass plays the charge and holds its results (spdone); a fault plays its
+; code (the
 ; suite's tones: doom, a long beep per the first bad bank's number, short
-; beeps for its lowest bad bit's number + 1, the end tone, 3 s quiet)
-; round after round, until any key (after a release; with the RAM passed) goes on.
+; beeps for its lowest bad bit's number + 1, the end tone, 3 s quiet) and
+; its words, then waits ~2 s quiet (rsnd; with no RAM anywhere the ROM
+; phase's lines in its place, rid_go); then (the cartridge) the next
+; round (main.asm's round: the RAM test again, the flow-first plan's Task
+; 2), round after round, until any key (after a release; with the RAM
+; passed) goes on, on a pass as on a fault (tick). (The standalone: a
+; fault's code again, round after round, and a pass stays.)
 ; SELECT or down plays the code again from the start; OPTION or up turns
 ; the screen off while held, so the whole screen is the border's flashes.
 ;
@@ -155,7 +161,8 @@ Y_TUNE	= 0
 
 	.ifndef STANDALONE
 ; ho_pia: the hand-over's gate (main.asm's handover, P_PIAX: FX2) found the
-; PIA bad at a press or at a pass's end. Nothing goes on (ruling R42, until
+; PIA bad at a press (a pass's end went on too until the flow-first plan's
+; Task 2: it is the next round now). Nothing goes on (ruling R42, until
 ; phase 1): back to show, the probes and then the round from its start
 ; (call P11), START's release to be seen again (Y bit 7 clear). Not the
 ; ROM phase: with RAM its lines can't be spoken (spk_n sends a node to the
@@ -187,9 +194,14 @@ hp_pia	lda $0400+$413		; (R_ROMBAD)
 	jmp show
 	.endif
 
-; tick: after each frame.
-tick	ISFAULT tk_f
+; tick: after each frame: the keys, on a pass as on a fault (the
+; cartridge: its pass loops, held 15 s a round, until a press; Task 2);
+; the standalone's pass reads none (it never goes on).
+tick
+	.ifdef STANDALONE
+	ISFAULT tk_f
 	jmp snd			; (a pass: no keys)
+	.endif
 tk_f	ANYKEY tk_sd		; any key: on, once released (noted only with the
 	RAMOK tk_rl		; RAM passed, so a failed RAM never goes on)
 	jmp tk_o
@@ -319,9 +331,9 @@ sk_gap
 	TIMERX sk_gpl,sk_gph
 	jmp frame
 
-; sdone: past the tune's end. A pass goes on to the suite (the standalone
-; stays, quiet); a fault plays its code again. (The speaker's: spkbank.asm's
-; spk_end.)
+; sdone: past the tune's end. A pass: its words, then its hold, then the
+; next round (ph_n; the standalone stays, quiet); a fault plays its code
+; again. (The speaker's: spkbank.asm's spk_end.)
 sdone	ISFAULT sd_f
 	.ifdef STANDALONE
 	ldy #$7E		; (a position past the end: quiet frames)
@@ -332,11 +344,15 @@ sdone	ISFAULT sd_f
 	tya			; the pass's hold (spdone: position 16 on)?
 	and #$20
 	bne ph_n
-	ldy #ST_PASS		; "dead test pass", then the hold, then the suite
-	jmp spk_n
-ph_n	cpy #$21+2*[PASSN-1]	; a part of the hold is over (Y odd: its
-	bne ph_2		; position's gap): the next part's position, or
-	jmp handover		; after the last on to the suite
+	ldy #ST_PASS		; "dead test pass", then the hold, then the next
+	jmp spk_n		; round
+ph_n	tya			; a part of the hold is over (Y odd: its
+	and #$3F		; position's gap; bit 7 tick's): the next part's
+	cmp #$21+2*[PASSN-1]	; position, or after the last the next round
+	bne ph_2		; (main.asm's round: the RAM test again)
+	ldx #DEADBK
+	ldy #0
+	jmp XBANK
 ph_2	iny
 ph_t	lda #$09		; POKEY's voices 3 and 4 joined at 15 kHz (TIMERX's
 	sta AUDCTL		; 64 kHz counts 1 s at most), polled as the notes
@@ -511,19 +527,22 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	iny			; the next node
 	jmp XBANK
 
-; spdone: the screen back; a pass holds its results on it, then goes on to
-; the suite; a fault, with no RAM anywhere, goes to the ROM phase (rid_go),
-; else waits ~2 s quiet (rsnd's tick: then the code again).
+; spdone: the screen back; a pass holds its results on it, then the next
+; round; a fault, with no RAM anywhere, goes to the ROM phase (rid_go),
+; else waits ~2 s quiet (rsnd's tick: then the next round).
 ; The pass's hold (Mike, 2026-11-27: "hold the dead test pass 15s total";
-; 6 s on the screen before that, v0.15 none): 15 s from the results'
-; first frame to the hand-over (deadtest.py's show-pass measures 14.98 s:
-; where in a frame the hold begins). They show for 1.0 s while the charge
+; 6 s on the screen before that, v0.15 none), in every round (Mike's answer
+; 4 of 2026-11-27): 15 s from the results' first frame to the next round
+; (deadtest.py's show-pass measures 14.98 s: where in a frame the hold
+; begins). They show for 1.0 s while the charge
 ; plays, the screen is off while "dead test pass" is spoken (1.3 s), and
 ; then they stay 12.7 s more: PASSN parts of T_PASSH each (the timer
 ; counts 4.17 s at most), Y's positions 16 to 16 + PASSN - 1 (bit 5: past
-; any note's; sdone tells them from the tune's end). No key ends the
-; hold: a pass reads none (tick). A key while the words play only cuts
-; them short (speak.asm), so the total can come up to 1.3 s under 15 s.
+; any note's; sdone tells them from the tune's end). A fresh key, START
+; or fire (tick: Y bit 7, a release seen with the RAM passed) ends the
+; hold: on to the suite. A key while the words play only cuts them short
+; (speak.asm), so the total can come up to 1.3 s under 15 s; the next
+; press goes on.
 PASSN	= 4			; the hold's parts (positions 16-31 at most)
 T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
 				; frame (measured: 12.69 s in all)
@@ -583,7 +602,8 @@ rdisp	jmp tick
 
 	.ifndef STANDALONE	; (the standalone has no room for it)
 ; rsnd: spdone's ~2 s wait after a frame (and the keys): when the time is
-; up, the code from the start. Y's position meanwhile is RS_Y's, 31: no
+; up, the next round (main.asm's round: the RAM test again, the code from
+; its start; Task 2). Y's position meanwhile is RS_Y's, 31: no
 ; code reaches it (mksignals.py --positions: 31 positions at most, 0-30;
 ; skind goes on to sdone past a code's end before any frame), so tick
 ; tells the wait from the tune by it, not by a bit of its own (Y bit 6 is
@@ -591,21 +611,11 @@ rdisp	jmp tick
 RS_Y	= $3E			; (Y bits 0-5: position 31, the note)
 rsnd	lda IRQST
 	and #4
-	beq rn_n
+	beq rn_e
 	jmp frame
-rn_n	lda PACTL		; the START-released bit to PACTL bit 1 again
-	and #$FD
-	sta PACTL
-	tya
-	bpl rn_c
-	lda PACTL
-	ora #2
-	sta PACTL
-rn_c
-rn_e	tya			; done: the code again
-	and #$80
-	tay
-	jmp skind
+rn_e	ldx #DEADBK		; done: the next round
+	ldy #0
+	jmp XBANK
 
 ; rid_go: with no RAM anywhere, in the fault round's pause, the ROM phase
 ; (romid/common.asm): the regions and the chips, a turn at a time, each in

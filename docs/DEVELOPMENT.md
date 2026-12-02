@@ -528,18 +528,21 @@ anything (a random bus, `BUS800`; or $FF, the fault core's 64K XL/XE,
 which sim.py's `--floatnoise` stands in for: sim.py reads missing RAM as
 the address's
 high byte even with `--xl`), DDRA ends $F9: the round reaches the ROM
-phase, names the PIA once (`PIA        BAD: REGISTER SELECT`, "pia
-bad", from about 43 s on a 400/800 and 49 s on an XL/XE; 41 s and 47
-s before the signals' Task 13's longer code), and the next round stops
-at its first screen (its console bank at 48.54 s, 54.71 s; 46.94 s and
-53.11 s before). Where it holds the last address byte (sim.py's default bus), DDRA
+phase and names the PIA (`PIA        BAD: REGISTER SELECT`, "pia
+bad", from about 45 s on a 400/800 and 51 s on an XL/XE; 43 s and 49 s
+before the flow-first plan's Task 2, 41 s and 47 s before the signals'
+Task 13's longer code), and since Task 2 again every round, each round
+setting the chips as at power-on (`round`: 50.98 s a round, 57.15 s on
+an XL/XE; `rid-pia-a1-noram` on `BUS800`, `-xl` and `-xe` with
+`--floatnoise`). Before Task 2 the next round stopped at its first
+screen (its console bank at 48.54 s, 54.71 s). Where it holds the last
+address byte (sim.py's default bus), DDRA
 ends $39 and the first round stops there (the console bank at 1.58 s,
 the show bank at 1.65 s, and no bank switch after): the PIA is never
-named. Either way the screen stays still from then on, the RAM rows,
+named, and the screen stays still from then on, the RAM rows,
 COLBK $38 (the red flash's) and AUDF1 121 (doom's first note) held, no
-word, only the kernel's row writes (`rid-pia-a1-noram` on `BUS800`,
-`-xl` and `-xe` with `--floatnoise`; `rid-pia-a1-noram-quiet` and `-xl`
-on the default bus; `deadtest.py`'s `still()`). A1 at 1 does the same.
+word, only the kernel's row writes (`rid-pia-a1-noram-quiet` and `-xl`;
+`deadtest.py`'s `still()`). A1 at 1 does the same on each bus.
 Before D3 this paragraph said the ROM phase never comes: true of the
 quiet bus only, as the MiSTer fault run found. With RAM stage A sees it,
 but the fault's screen stays dark, the tune's first note held: the
@@ -702,31 +705,75 @@ image is byte-identical (763fc278...).
 
 **A pass** (the cartridge): the charge with the results up (1.0 s),
 "dead test pass" spoken with the screen off (1.3 s), then the hold
-(`spdone`, `ph_t`): the results again for 12.7 s, so the suite starts
-15.0 s after they first showed (Mike, 2026-11-27: "hold the dead test
-pass 15s total"; 13.7 s of it on the screen): `handover` at 17.44 s from
-power-on in the simulator, 18.19 s on an XL/XE (17.45 s and 18.20 s
-before FX8's order, a frame later; 17.19 s and 17.70 s
-before stage A's second reads, FX7: `stagea-time`, `-xl`; 16.87 s before the serial console, whose nine
-lines go out first, 0.35 s; 4.17 s with no hold, 9.18 s with the 6 s one
-of a commit before). The hold is `PASSN` (4) parts of `T_PASSH` on
-POKEY's voices 3+4 at 15 kHz (one count is 4.17 s at most), Y's
-positions 16 to 19 (bit 5 set: `sdone` tells them from the tune's end);
-each part ends with its frame, so `T_PASSH` is set by measuring. A pass
-reads no key. `deadtest.py`'s `shown()` (in `show-pass`) adds up the
-time the playfield is on from the show bank's start to the suite's, and
-checks the whole span; every time after the hand-over is 12.7 s later
-than with no hold. The standalone's pass
-stays on its screen for good (no hand-over, no hold).
+(`spdone`, `ph_t`): the results again for 12.7 s, so the next round
+starts 15.0 s after they first showed (Mike, 2026-11-27: "hold the dead
+test pass 15s total"; 13.7 s of it on the screen; held so in every round,
+his answer 4 of 2026-11-27): at 17.44 s from power-on in the simulator,
+18.19 s on an XL/XE (until the flow-first plan's Task 2 that was the
+hand-over's time; 17.45 s and 18.20 s before FX8's order, a frame later;
+17.19 s and 17.70 s before stage A's second reads, FX7; 16.87 s before
+the serial console, whose nine lines go out first, 0.35 s; 4.17 s with
+no hold, 9.18 s with the 6 s one of a commit before). The hold is
+`PASSN` (4) parts of `T_PASSH` on POKEY's voices 3+4 at 15 kHz (one
+count is 4.17 s at most), Y's positions 16 to 19 (bit 5 set: `sdone`
+tells them from the tune's end; `ph_n` compares the position alone,
+Y bit 7 being `tick`'s); each part ends with its frame, so `T_PASSH` is
+set by measuring. A pass reads the keys as a fault does (`tick`): a
+fresh press goes on (`handover`), any time the results are up; nothing
+else does. `deadtest.py`'s `shown()` (in `show-pass`) adds up the time
+the playfield is on from the show bank's start to the next round's (its
+`end`, `DEADBK`), and checks the whole span; `stagea-time`, `-xl` time
+stage A by the console bank's switch in (2.10 s, 2.94 s). The
+standalone's pass stays on its screen for good (no keys, no hold, no
+round).
 
-**The keys** (Mike's going-on rules, every dead test): on a fault, `ANYKEY`
+**The round** (the cartridge; the flow-first plan's Task 2, the tree's
+"Phase 1: the loop for every case"; Mike: "pia a1 0/1 at 30 goes
+undetected ... This is why a looping burnin is needed"). The dead test
+loops: `DEADBK`'s phase with Y = 0 is `round` (`main.asm`: the cold
+start's code, every chip set as at power-on, no OS ROM routine, then
+stage B), and every round's end goes there with `ldx #DEADBK` / `ldy #0`
+/ `jmp XBANK`: a pass's hold's last part (`ph_n`), a fault's ~2 s quiet
+(`rsnd`'s `rn_e`), the speaker's code (SPKBK's `spk_end`) and the ROM
+phase's last turn or SELECT in a turn (`RIDEND`). So every round runs the
+RAM test (stage B), stage A where a page passed (its OS CRC32s and the
+chips: the tree's F3, its CRC screen kept), the console bank's lines and
+the show (or SPKBK, POKEY out), with nothing kept from the round before:
+a fault that starts late is caught on a later round (`loop-late-b2`, a
+RAM bit wrong from 30 s, `sim.py --flaky BANK:BIT:P:FROM`; `loop-late-a0`,
+the PIA's A0 at 0 from 30 s), and a good machine loops until a fresh
+press (`loop-good`, `go-pass-key`). Y bit 7 (a release seen) starts clear
+each round, so a key held across rounds goes on only once let go and
+pressed again. A round, `DEADBK` to `DEADBK` in the simulator: a pass
+17.44 s (XL3 18.19 s), bank 2 D4 17.84 s (18.57 s), POKEY out 18.13 s
+(18.99 s), no RAM 49.69 s (55.82 s); each with its title screen for the
+RAM test (1.26 s) and the screen off for stage A and the console. Every
+check that reaches the full diag on a passing machine now presses a key
+in the first round's hold, `GO8M` (`carttest.py`: `3F` at `T_GO` 17.34 s
+for 0.1 s, the old hand-over less 0.1 s; the hand-over at 17.35 s, and
+the suite, its key still down for its first 0.1 s, 0.2-0.3 s slower to
+its summary, so its times are about 0.1 s later than before on a 400/800
+and 0.55 s sooner on an XL/XE; the checks that pressed at 20 s in a
+fault's round press at `T_GO` too, as 20 s now falls in the next round's
+RAM test, where nothing is read), and
+`sim.py --auto` leaves a screen with `DEAD TEST -- PASS` alone (C14). A
+burn-in of the suite (its tests looping, a PIA check per test) is later
+work. The cost in room: the show bank 1,643 -> 1,723 bytes free (`tick`'s
+and row 22's `ISFAULT`s and `rsnd`'s PACTL copy out, `ph_n`'s mask and
+jump in), the first dead bank 2,698 -> 2,691, SPKBK 5,119 (the same
+size), a turn's display bank 3,448 -> 3,496 (row 22's `ISFAULT` out).
+
+**The keys** (Mike's going-on rules, every dead test): on a fault, and on
+the cartridge on a pass too (it loops: `tick`), `ANYKEY`
 (`framemac.asm`: a keyboard key, SKSTAT bit 2; START, CONSOL bit 0; fire,
 TRIG0) goes on, `handover`, only when `RAMOK` (bank 1, zero page and the
 stack good: DDRA 0, PACTL and PBCTL bit 0 clear) and only once every one
-of them was seen up since the fault began (Y bit 7). SELECT/down and
+of them was seen up since the round's results began (Y bit 7). SELECT/down and
 OPTION/up keep their jobs (the tune again; the screen off while held) and
 never go on. The keys row (`frame.asm`) shows `DT_KEYS` (`ANY KEY=GO ON`)
-with `RAMOK`, else `DT_KEYS_NORAM`. The standalone has no hand-over.
+with `RAMOK`, else `DT_KEYS_NORAM`; on the cartridge on a pass too (call
+C14: a pass has `RAMOK` and no PIA BAD), on the standalone on a fault
+only (its bytes as they were). The standalone has no hand-over.
 
 **The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
 phase 1's `P_PIA` replaces it). The RAM test's results live in the PIA,
@@ -744,7 +791,8 @@ again (call P11). Not the ROM phase: with RAM its lines can't be spoken
 (`spk_n` sends a node to the speech bank only with DDRA, DDRB and S all
 nonzero) and its display banks show stage A's rows (`OSROW`) with DDRA
 0. Every way on passes it: a press (`tick`, `sd_ff`; SPKBK's `spk_k`,
-`spk_sil`, `SPKTONE`) and a pass's end (`ph_n`). Only the show bank and
+`spk_sil`, `SPKTONE`); a pass's end went on too until the flow-first
+plan's Task 2 (`ph_n`: now the next round). Only the show bank and
 SPKBK go on, so only they assemble `handover` (`main.asm`'s `GOESON`;
 ruling R52: no other bank carries code it can't run, and since 0.16's
 room every bank that can go on has its own; `deadtest.py --static`
@@ -783,7 +831,9 @@ the first dead bank 2,673 -> 2,551 -> 2,698 (R52: no `handover` there,
 (about 58 µs) before `ho_go`. Checked by `go-nopia-noise-*` and
 `go-overvolt-*` (12 seeds each, `BUS800` and `XE3`), `c-pia-*-key` (both
 machines), `keys-pia-bad`, `ho-pia-names`, `go-pia-late-800` and
-`-xl` (the pass's end: R50) and the covers `go-nopia-pass-*` (a chance
+`-xl` (A0 letting go after stage A passed it: since the flow-first
+plan's Task 2 the next round's stage A names it; before, the gate at
+the pass's end, R50) and the covers `go-nopia-pass-*` (a chance
 pass is too rare to meet: R51), `go-pia-ok`, `go-pia-ok-xl`.
 
 **POKEY out: the speaker** (the cartridge; the standalone has no room).
@@ -938,8 +988,10 @@ and each display bank of the ROM phase its own line.
 - **When the console bank sends.** It is entered only by XBANK and
   always goes on to the show bank's `$A003` with Y as it came:
   - **Y = 0, a round's start.** Every jump to the show bank's phase 0
-    comes through it: `SHOW0` (`main.asm`: `sb_n`; `stagea.asm`'s
-    `sa_ret`) and `RIDEND` (`romid/common.asm`). It runs the probes
+    after a round's RAM test comes through it: `SHOW0` (`main.asm`:
+    `sb_n`; `stagea.asm`'s `sa_ret`; `RIDEND`, `romid/common.asm`, went
+    here until the flow-first plan's Task 2, and now starts the next
+    round, which comes here after its RAM test). It runs the probes
     itself first (`P_POKEY0`, `P_TIMER`: the show bank runs them again
     and takes the speaker if they fail), so nothing is sent without a
     POKEY whose timer runs. Then:
@@ -961,7 +1013,7 @@ and each display bank of the ROM phase its own line.
   - No return address is needed: the Y = 0 way in ends at `show`, as
     the jump it replaced did, and the Y > 0 way ends at `spk_n`.
   - With no display list of its own, the bank needs the screen off or a
-    display list in RAM: `RIDEND` and `sb_n` turn the screen off first,
+    display list in RAM: `sb_n` turns the screen off first,
     and stage A leaves its own little screen (its display list is in
     the good page), which stays up through the probes.
 - **A display bank's line:** `rid_sh` (`romid/turn.asm`), when a line
@@ -1039,13 +1091,17 @@ no RAM anywhere (DDRA, DDRB and S all nonzero) the show bank, after the
 spoken fault, goes to `rid_go`. The ROM
 phase is a list of turns, each one region of the OS ROM or one chip: its
 line in row 9 for ~1.5 s, then spoken (the screen off), then the line
-again for ~3 s (the hold); after the last turn, the tune again (the show
-bank's phase 0). Nothing is kept between turns: each reads all it needs
-again. A round takes 45.8 s on a 400/800 and 52.0 s on an XL/XE in the
-simulator (24.7 and 27.9 s before the hold).
+again for ~3 s (the hold); after the last turn, the next round (`RIDEND`:
+`DEADBK`'s `round`, the RAM test again, then the console bank and the show
+bank's tune; the flow-first plan's Task 2: it was the show bank's phase 0,
+through the console bank). Nothing is kept between turns: each reads all
+it needs again. A round takes 49.69 s on a 400/800 and 55.82 s on an
+XL/XE in the simulator, `DEADBK` to `DEADBK` with the RAM test (45.8 and
+52.0 s before Task 2 and the signals' tasks, without it; 24.7 and 27.9 s
+before the hold).
 
-- **Its state.** PACTL bit 1 set marks it (`RIDGO` sets it, `RIDEND`
-  clears it): `spk_n` sends a word's node to the speech bank when it and
+- **Its state.** PACTL bit 1 set marks it (`RIDGO` sets it, the next
+  round's cold start clears it): `spk_n` sends a word's node to the speech bank when it and
   DDRA, DDRB and S all say so. The RAM results stay in S, DDRA, DDRB and
   the PACTL/PBCTL bit 0s throughout (the PIA's check puts DDRA and DDRB
   back). A, X and Y are the working storage; which bank runs, and which
@@ -1162,7 +1218,8 @@ simulator (24.7 and 27.9 s before the hold).
   the next turn. Bit 7 of Y is all that tells the hold from the first
   showing (`ROW9` reads the line's tables at Y or at Y - $80; the timer's
   end, `rd_u`, goes by it). In both, OPTION or up turns the screen off
-  while held, SELECT or down goes to `RIDEND` (the tune); no key goes on.
+  while held, SELECT or down goes to `RIDEND` (the round again: the RAM
+  test, then the tune); no key goes on.
   With an input already held when the phrase would start (`ANYKEY`: the
   word player's own stops) there is no phrase: `rd_h` goes straight to
   the hold, the line still up (4.5 s in all, as a spoken line's), so a
@@ -2761,7 +2818,8 @@ cycles a scan line and a floating bus. It models:
   (`--xe`, `--xejunk` for extended RAM full of random bytes as at
   power-on), the self-test ROM
 - RAM faults: stuck bits (`--stuck`, given more than once for several:
-  a bank's two bits, or main RAM and a 130XE bank, `xN`), flaky bits (`--flaky`), mirrored
+  a bank's two bits, or main RAM and a 130XE bank, `xN`), flaky bits (`--flaky
+  BANK:BIT:P[:FROM]`: wrong with chance P a read, from FROM s on), mirrored
   banks (`--mirror`), a refresh fault (`--leak LO-HI:SECS`: a page there
   reads $00 once SECS pass with no CPU access to it; keep the screen
   block out, ANTIC's reads aren't modelled)
@@ -2827,7 +2885,8 @@ DMACTL's display-list DMA off is blank, as `--shot` draws it (D3 Task 4:
 stage A's GTIA check turns its screen on in the frame it sets the pointer,
 and the text, and `--font`'s look at it, read the old pointer's junk
 there). `--auto` answers the prompts and presses
-on at each result as a person would; `--menuwalk` runs the menu's tests one
+on at each result as a person would (not at the dead test's pass, which
+loops until a press: the checks press `GO8M`); `--menuwalk` runs the menu's tests one
 by one. For debugging, `SIM_IMGDIFF=1` lists the image bytes that changed
 in RAM, and `SIM_DUMP=LO-HI` dumps memory at the end.
 
@@ -3490,14 +3549,26 @@ Manual decides.
   - **PIA A1 at 0 or 1 from power-on:** with RAM the dark screen, a red
     border and one note, on every machine, and no key goes on (FX2;
     v0.16's XL/XE went on to `FOUND: 400/800`, `ALL PASSED`). With no
-    RAM, on the core's buses (random, or $FF), the PIA is named once,
-    about 43 s on a 400/800 and 49 s on an XL/XE, then the next round
-    stops: a still screen, one note held (FX12, above; phase 1 cures it).
-  - **PIA A1 at 0 or 1 from 30 s, with RAM:** the dead test hands over
-    first (17.44 s on a 48K 400/800, 18.19 s on an XL/XE); the suite's
-    RAM summary then says `RAM PASSED  PIA BAD` (FX5), and on an XL/XE
-    "at 1" bank 4 and test 1's lines say `NOT CHECKED` (FX9; v0.16:
-    bank 4 `NOT FOUND`, `OS XL/XE unknown`).
+    RAM, on the core's buses (random, or $FF), the PIA is named about
+    45 s on a 400/800 and 51 s on an XL/XE, and since the flow-first
+    plan's Task 2 again every round (FX12, above; before it the next
+    round stopped: a still screen, one note held).
+  - **PIA A1 at 0 or 1 from 30 s, with RAM:** since the flow-first plan's
+    Task 2 the dead test no longer hands over by itself: a good machine
+    loops, and its pass now reads the sticks every frame, so at 30 s (the
+    second round's hold) the read gets the PIA's other registers, up and
+    down held, as from power-on: the screen dark, one note held (the
+    charge's first and the green flash on a 400/800 at 0, doom's and red
+    on an XL/XE at 1), no round after it; a press meets the hand-over's
+    PIA gate and doesn't go on (as `c-pia-a1-key`'s from power-on). Not
+    yet named there: the plan's Task 13
+    takes this case (`in-a1-late`). Gone on before 30 s (the checks'
+    `GO8M`, 17.35 s), the suite's RAM summary says
+    `RAM PASSED  PIA BAD` (FX5), and on an XL/XE "at 1" bank 4 and test
+    1's lines say `NOT CHECKED` (FX9; v0.16: bank 4 `NOT FOUND`, `OS
+    XL/XE unknown`). Before Task 2 the dead test handed over first
+    (17.44 s on a 48K 400/800, 18.19 s on an XL/XE): Mike's "pia a1 0/1
+    at 30 goes undetected" on the core.
   - **VCOUNT stuck at 0 or 200:** junk in mixed modes (the MiSTer
     flashes and rolls); after a key the suite runs with no picture, by
     its sounds (FX3; v0.16 hung).

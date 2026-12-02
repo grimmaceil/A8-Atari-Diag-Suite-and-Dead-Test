@@ -44,6 +44,25 @@ XL3 = ['--xl', '--osrom', '@29F133F7']
 XE3 = ['--xe', '--osrom', '@29F133F7']
 BUS800 = ['--emptyread', 'noise', '--floatnoise']
 KEYS4 = ['--kb', '3F:20:0.2,3F:25:0.2,3F:30:0.2,3F:35:0.2']
+# The 8 Mbit's dead test loops on a pass (the flow-first plan's Task 2: its
+# pass held 15 s, then the next round, until a fresh press): a check that
+# reaches the full diag on a machine that passes presses a key ($3F, 0.1 s)
+# inside the first round's hold, GO8M (the plan's C14). T_GO: the hand-over
+# when the pass went on by itself (skel-8m's hand-over at 17.44 s on the
+# 48K 400/800, the end of its hold, 4.74-17.44 s; the XL/XE's (XL3) hold
+# 5.49-18.19 s), less 0.1 s, as the tree's phase 1 plan has it: inside both
+# holds. The hand-over is then at 17.35 s on both, and the suite runs
+# 0.2-0.3 s slower to its summary than after the pass's own hand-over (the
+# key is still down for its first 0.1 s), so the full diag's times on a
+# 400/800 are about 0.1 s later than they were, on the XL/XE about 0.55 s
+# sooner (the RAM summary's charge at 32.79 s and 37.59 s, ho-none: 32.69
+# s and 38.14 s before). Measured on the build of Task 2;
+# a task that moves the pass measures it again (the plan's Tasks 2, 16). A
+# check with a --kb of its own puts GO8M's key in front of its keys (one
+# --kb: the simulator takes the last).
+T_GO = 17.34
+GO8M_KEY = f'3F:{T_GO}:0.1'
+GO8M = ['--kb', GO8M_KEY]
 BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 LINES_PER_S = 15700
 STEP = 2
@@ -73,8 +92,11 @@ T1SKS = 51                      # s: t1-skip-firestuck's START (its count about 
 T1SKT = 70                      # s: t1-skip-startstuck's fire (its count about 62.7-82.7 s;
                                 # 62.0-82.0 s before the signals' Task 16b, 66.9-86.9 s and
                                 # 75 s before the signals' Task 13)
-T1SKD = 61.7                    # s: START down in t1-skip-held and t1-skip-startstuck, just
-                                # after test 1 starts by itself (61.3 s, measured; 61.0 s and
+T1SKD = 60.75                   # s: START down in t1-skip-held and t1-skip-startstuck, just
+                                # after test 1 starts by itself (about 60.35 s, its count from
+                                # 61.5 s: measured since the flow-first plan's Task 2, the
+                                # dead test on by GO8M's key at 17.35 s, not by itself at
+                                # 18.19 s; 61.7 s, test 1 at 61.3 s, before it; 61.0 s and
                                 # 60.6 s before the signals' Task 16b, whose 24 bytes in bank
                                 # 0 put a RAM test loop's branch across a page, ramtest.asm's
                                 # mu_w: the summary 0.7 s later on the XL/XE)
@@ -663,7 +685,7 @@ CHECKS = {
     # RAM under it tested: bank 3 whole, ALL PASSED (the dead test first,
     # the RAM test from 20.3 s, its summary at the DIAGCART_T s look, not
     # yet two looks before)
-    'diagcart': ('diag-cart-8mbit.car', ['--xl'],
+    'diagcart': ('diag-cart-8mbit.car', ['--xl', *GO8M],
                  [('ev', 0, DIAGCART_T, 0xD01A, 0x0E, 'max', 0),
                   (DIAGCART_T, '!CART IN WAY'),
                   (DIAGCART_T, '5 BANK 3 $8000-$BFFF      PASS'),
@@ -686,7 +708,8 @@ CHECKS = {
     # menu, test 1 not run; 8 at 52: the results, the same lines, the RAM's
     # fault, red
     't1-ramfault': ('diag-cart-8mbit.car', ['--xl', '--stuck', '4:3:0',
-                                            '--con', 'START:44,START:48', '--kb', '35:52:0.3'],
+                                            '--con', 'START:44,START:48',
+                                            '--kb', f'{GO8M_KEY},35:52:0.3'],
                     [(48, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
                      (48, 'DIAG CART  NOT JUDGED: RAM FAULT'),
                      (48, 'BASIC      NOT JUDGED: RAM FAULT'),
@@ -716,7 +739,7 @@ CHECKS = {
     # presses it; the dead test's pass holds to 17.4 s): test 1 runs and
     # names the chips (its page from 44 s), row 20 RAM NOT TESTED, and its
     # result is yellow, never the charge
-    't1-skipram': ('diag-cart-8mbit.car', ['--kb', 'BE:22:1'],
+    't1-skipram': ('diag-cart-8mbit.car', ['--kb', f'{GO8M_KEY},BE:22:1'],
                    [(46, 'OS $D800   REV A/B, ANY      $6A5D766E'),
                     (46, 'OS $E000   REV B NTSC'), (46, 'OS $F000   REV B NTSC'),
                     (46, 'DIAG CART  SELF-CHECK OK'), (46, 'RAM NOT TESTED'),
@@ -758,7 +781,7 @@ CHECKS = {
                       (70, 'TEST 1 NOT JUDGED: RAM FAULT'), (69, 74, '!TEST 1 PASS'),
                       (73, 78, ' 1 ROMS             -'), (73, 78, '!1 ROMS             PASS')]),
     't1-rerun': ('diag-cart-8mbit.car', ['--xl', '--stuck', '4:3:0',
-                                         '--kb', 'BE:22:1,32:48:0.3,1F:80:0.3',
+                                         '--kb', f'{GO8M_KEY},BE:22:1,32:48:0.3,1F:80:0.3',
                                          '--con', 'START:46,START:76,START:84'],
                  [(44, 46, 'TEST 1 PASS'), (46, 48, ' 1 ROMS             PASS'),
                   (76, 80, ' 0 RAM              fail 4'),
@@ -799,7 +822,7 @@ CHECKS = {
                         (T1U, 'OS $F000   REV B NTSC        $C1690A9B'),
                         (T1U, 'DIAG CART  SELF-CHECK OK'), (T1U, 'TEST 1 fail, ITEMS 1 4')]),
     't1-unstable-basic': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--basicflaky',
-                                                  'A000-C000:1', '--con', 'START:42'],
+                                                  'A000-C000:1', '--con', 'START:42', *GO8M],
                           [(T1UB, 'OS XL/XE   REV 2             $1F9CD270'),
                            (T1UB, 'BASIC      unstable'), (T1UB, '!BASIC      unknown'),
                            (T1UB, 'TEST 1 fail, ITEMS 2')]),
@@ -843,7 +866,7 @@ CHECKS = {
     # menu and on the results page (t1-skip, t1-skip-menu; the other skips
     # check the result line)
     't1-skip': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
-                                        '--kb', f'35:{T1SK + 11}:0.3'],
+                                        '--kb', f'{GO8M_KEY},35:{T1SK + 11}:0.3'],
                 [(T1SK - 3, T1SK - 1, 'START SKIPS THIS CHECK'),
                  (T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
                  ('fn', T1SK + 3, functools.partial(_skipat, T1SK, T1SK + 3)),
@@ -855,7 +878,7 @@ CHECKS = {
                  (T1SK + 11, T1SK + 15, '|NUMBERS AFTER FAIL'),
                  (T1SK + 11, T1SK + 15, 'DIAG CART  SKIPPED AT BANK ')]),
     't1-skip-menu': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
-                                             '--kb', f'35:{T1SK + 11}:0.3'],
+                                             '--kb', f'{GO8M_KEY},35:{T1SK + 11}:0.3'],
                      [(T1SK + 7, T1SK + 11, ' 1 ROMS             SKIPPED'),
                       (T1SK + 7, T1SK + 11, '! 1 ROMS             PASS'),
                       (T1SK + 7, T1SK + 11, ' 0 RAM              PASS'),
@@ -879,16 +902,18 @@ CHECKS = {
     # at the RAM summary (up from 38 s) goes on at once (a stick counts as
     # a new press) and stays down 40 s: the count from about 43.6 s
     't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
-                                             '--con', f'START:{T1SKD}:30'],
+                                             '--con', f'START:{T1SKD}:30', *GO8M],
                      [(T1SKH, 'DIAG CART  SELF-CHECK OK'), (T1SKH, 'TEST 1 PASS'),
                       (T1SKH, T1SKH + 4, 'COLBK $C8'), (T1SKH + 4, '!SKIPPED AT BANK')]),
-    't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40'],
+    't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
+                                             *GO8M],
                      [(T1SKF, 'DIAG CART  SELF-CHECK OK'), (T1SKF, 'TEST 1 PASS'),
                       (T1SKF, T1SKF + 4, 'COLBK $C8'), (T1SKF + 4, '!SKIPPED AT BANK')]),
     # a keyboard key in the count (A at T1SK, as t1-skip presses START)
     # isn't START: no skip (the digit just pressed at the menu, or a key
     # that bounces, must not skip a check)
-    't1-skip-key': ('diag-cart-8mbit.car', ['--con', 'START:40', '--kb', f'3F:{T1SK}:0.3'],
+    't1-skip-key': ('diag-cart-8mbit.car', ['--con', 'START:40',
+                                            '--kb', f'{GO8M_KEY},3F:{T1SK}:0.3'],
                     [(T1SK + 17, 'DIAG CART  SELF-CHECK OK'), (T1SK + 17, 'TEST 1 PASS'),
                      (T1SK + 17, '!SKIPPED AT BANK')]),
     # a failed test, run again and left with X, has no result: never PASS
@@ -902,7 +927,8 @@ CHECKS = {
     # (8: 35 at 74 s)
     't3-xskip': ('diag-cart-8mbit.car',
                  ['--con', 'START:40,START:45,START:50',
-                  '--kb', '1A:53:0.3,3F:56:0.3,23:59:0.3,3F:64:0.3,1A:67:0.3,16:70:0.3,35:74:0.3'],
+                  '--kb', f'{GO8M_KEY},1A:53:0.3,3F:56:0.3,23:59:0.3,3F:64:0.3,1A:67:0.3,'
+                          '16:70:0.3,35:74:0.3'],
                  [(64.5, 66.5, ' 3 CONSOLE KEYS     fail 1 2 3 4'),
                   (70.5, 73.5, '#3#console#keys     -'), (70.5, 73.5, '!console#keys     pass'),
                   (76, 80, '3 CONSOLE KEYS    -'), (76, 80, '!3 CONSOLE KEYS    PASS')]),
@@ -916,19 +942,20 @@ CHECKS = {
     # T1SKT. t1-skip-fire2: fire on stick 2
     # (TRIG1, sim.py's FIRE2) in a 400/800's count, as t1-skip's START
     't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
-                                                  '--con', f'START:{T1SKS}'],
+                                                  '--con', f'START:{T1SKS}', *GO8M],
                           [(T1SKS, T1SKS + 3, 'DIAG CART  SKIPPED AT BANK '),
                            (T1SKS, T1SKS + 3, 'TEST 1 SKIPPED'),
                            ('fn', T1SKS + 3, functools.partial(_skipat, T1SKS, T1SKS + 3)),
                            (T1SKS, T1SKS + 3, 'COLBK $1C'), (T1SKS, T1SKS + 5, '!COLBK $C8')]),
     't1-skip-startstuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
                                                    '--con', f'START:{T1SKD}:30',
-                                                   '--joy', f'FIRE:{T1SKT}'],
+                                                   '--joy', f'FIRE:{T1SKT}', *GO8M],
                            [(T1SKT, T1SKT + 3, 'DIAG CART  SKIPPED AT BANK '),
                             (T1SKT, T1SKT + 3, 'TEST 1 SKIPPED'),
                             ('fn', T1SKT + 3, functools.partial(_skipat, T1SKT, T1SKT + 3)),
                             (T1SKT, T1SKT + 5, '!COLBK $C8')]),
-    't1-skip-fire2': ('diag-cart-8mbit.car', ['--con', 'START:40', '--joy', f'FIRE2:{T1SK}'],
+    't1-skip-fire2': ('diag-cart-8mbit.car', ['--con', 'START:40', '--joy', f'FIRE2:{T1SK}',
+                                              *GO8M],
                       [(T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
                        (T1SK, T1SK + 3, 'TEST 1 SKIPPED'),
                        ('fn', T1SK + 3, functools.partial(_skipat, T1SK, T1SK + 3)),
@@ -1006,7 +1033,7 @@ CHECKS = {
     # no PORTB switch, and FX5's PIA BAD names it either way.)
     # t1-xl-30-none: its twin with no fault (a cover): TEST 1 PASS, bank 4
     # PASS
-    't1-xl-pia-a1h-30': ('diag-cart-8mbit.car', XL3 + ['--piaa1', '1', '--piaaat', '30'],
+    't1-xl-pia-a1h-30': ('diag-cart-8mbit.car', XL3 + ['--piaa1', '1', '--piaaat', '30'] + GO8M,
                          [(120, '!OS XL/XE   unknown'), (120, '!TEST 1 fail'),
                           (120, 'OS XL/XE   NOT CHECKED (PIA)'),
                           (120, 'BASIC      NOT CHECKED (PIA)'),
@@ -1015,7 +1042,7 @@ CHECKS = {
                           (120, '7 BANK 4 $C000-$FFFF      NOT CHECKED'),
                           ('ev', 60, 120, 0xD01A, 0x1C, 'min', 1),
                           ('ev', 60, 120, 0xD200, 81, 'max', 0)]),
-    't1-xl-30-none': ('diag-cart-8mbit.car', XL3,
+    't1-xl-30-none': ('diag-cart-8mbit.car', XL3 + GO8M,
                       [(120, 'TEST 1 PASS'), (120, '7 BANK 4 $C000-$FFFF      PASS')]),
     # t1-32k-xl-pia-a1h-8: its twin on the 32K tape (the whole-D3 review's
     # R66), A1 at 1 from 8 s: after the boot's piachk (the machine line
@@ -1154,12 +1181,12 @@ CHECKS = {
                            notegap(t, t + 10, 2, sig_notes(20, 'suite', n=3, d=4)[2][2])])
        for x, m, t in (('', [], 21), ('-xl', XL3, 25.5))},
     'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
-                                           '--kb', f'35:{T1SK + 11}:0.3'],
+                                           '--kb', f'{GO8M_KEY},35:{T1SK + 11}:0.3'],
                    [('ev', T1SK, T1SK + 7, 0xD200, 79, 'min', 1)] if sig_sound(7) else
                    [notes(T1SK, T1SK + 4, sig_notes(7)),
                     ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0),
                     ('ev', T1SK, T1SK + 4, 0xD01A, 0x00, 'max', 0)]),
-    'rep-notice-xl': ('diag-cart-8mbit.car', XL3 + ['--con', f'START:{T1SKXL}'],
+    'rep-notice-xl': ('diag-cart-8mbit.car', XL3 + ['--con', f'START:{T1SKXL}'] + GO8M,
                       ([('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'min', 1)] if sig_sound(7) else
                        [notes(T1SKXL, T1SKXL + 4, sig_notes(7)),
                         ('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'max', 0),

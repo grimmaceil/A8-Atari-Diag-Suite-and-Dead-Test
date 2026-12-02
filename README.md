@@ -134,6 +134,12 @@ longer made.
   PIA, each on its own line, shown and spoken, round after round, on a
   machine with no working RAM. The words are clearer (15.7 kHz, no
   clicks). A pass is held 15 s so it can be read.
+- **The dead test loops** (the cartridge): every round tests the RAM,
+  the OS chips and the other chips again and shows and sounds what it
+  found, so a fault that starts once the machine is warm (a contact that
+  lets go) is caught on a later round. A good machine holds its pass
+  15 s each round and loops until you press a key, START or fire; a RAM
+  fault still never goes on.
 - **It doesn't stop on a sick chip.** Every wait is counted: a stuck
   ANTIC line counter scrambles the screen but the test goes on and says
   `ANTIC BAD`. With POKEY out, the beep code plays on the console speaker

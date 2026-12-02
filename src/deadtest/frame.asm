@@ -22,7 +22,7 @@
 ; It reads the RAM test's results (DDRA, DDRB and the stack pointer as S) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
 ; $4000 or $8000 (OSROW), and in the show bank its R_ROMBAD's PIA bit (row
-; 22, with the RAM passed).
+; 22, with the RAM passed: the keys' row, on a fault and on a pass).
 
 ; OSROW off, done: rows 9-11 with a good page: the line stage A left at
 ; B+off (B: the first good bank's); with none, on past it.
@@ -207,14 +207,16 @@ fr_v	WAITLAST 20		; row 20: the verdict
 	stx COLPF2
 	sta WSYNC
 	SETDL DT_BLANK
-	WAITROW 21		; row 21, then the keys on a fault
-	lda #0
-	sta COLPF2
-	sta WSYNC
+	WAITROW 21		; row 21, then the keys: on a fault, and (not the
+	lda #0			; standalone, whose pass never goes on) on a pass
+	sta COLPF2		; too, which loops until a press (call C14: a pass
+	sta WSYNC		; has the RAM passed, no PIA BAD: DT_KEYS)
+	.ifdef STANDALONE
 	ISFAULT fr_kf
 	SETDL DT_BLANK
 	jmp fr_k
 fr_kf
+	.endif
 	.ifndef STANDALONE
 	RAMOK fr_ko
 	SETDL DT_KEYS_NORAM

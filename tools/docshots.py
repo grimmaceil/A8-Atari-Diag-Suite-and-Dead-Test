@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IMG = ROOT / 'docs' / 'img'      # the guide's pictures, with callouts
 RAW = IMG / 'raw'                # the screens as captured
 CAS = ROOT / 'build'            # (plain names; cassettes/ has the version in them)
-SHARE = Path('//TRUENAS/Media/games/ATARI800')
+SHARE = Path('//nas/share/ATARI800')
 
 OS800 = '0E86D61D'               # the ROMs by the CRC32 their names end with:
 OSXL = '1F9CD270'                # 400/800 OS rev B NTSC, XL/XE OS rev 2,
@@ -144,7 +144,7 @@ ANNOT = {
     'memtest-03-sweep': [(14, 14, 1)],
     'memtest-04-xl': [(2, 2, 1), (23, 23, 2)],
     'ports-03-end': [(21, 22, 1), (23, 23, 2)],
-    'dead-01-pass': [(2, 3, 1), (5, 7, 2), (9, 11, 3), (12, 14, 4), (20, 20, 5)],
+    'dead-01-pass': [(2, 3, 1), (5, 7, 2), (9, 11, 3), (12, 14, 4), (20, 20, 5), (22, 22, 6)],
     'dead-02-fault': [(2, 3, 1), (5, 7, 2), (9, 11, 3), (12, 14, 4), (20, 20, 5), (22, 22, 6)],
     'dead-03-noram': [(2, 7, 1), (9, 9, 2), (22, 22, 3)],
 }

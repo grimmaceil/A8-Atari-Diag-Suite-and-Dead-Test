@@ -5,8 +5,8 @@
 ; as it came:
 ;
 ;   Y = 0   on the way to the show bank's phase 0, a round's start (every
-;           such jump comes here: main.asm's SHOW0, romid/common.asm's
-;           RIDEND). First POKEY's probes (probe.asm: the show bank makes
+;           such jump comes here: main.asm's SHOW0, after each round's RAM
+;           test and stage A). First POKEY's probes (probe.asm: the show bank makes
 ;           them again, and takes the speaker if they fail): with POKEY out
 ;           nothing is sent. Then:
 ;           - no good RAM page (the ROM phase's machine): the title, the
@@ -29,8 +29,8 @@
 ; bank's own good result: with no RAM anywhere this bank touches no RAM
 ; (deadtest.py --static walks it both ways). No stack, no zero page.
 ; No font and no display list. On the Y = 0 way in, the screen is off
-; already where the display list was in the cartridge (RIDEND; main.asm's
-; sb_n), and after stage A too: its own little screen, whose display list
+; already where the display list was in the cartridge (main.asm's sb_n),
+; and after stage A too: its own little screen, whose display list
 ; is in RAM, is turned off at the end of its GTIA check (chips.asm), before
 ; this bank is entered. The lines themselves go out with the screen off
 ; (CONON).
