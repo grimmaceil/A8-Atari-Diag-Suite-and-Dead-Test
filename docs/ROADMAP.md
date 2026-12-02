@@ -132,7 +132,7 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
 
 **Saved results (so nothing is run again to know what Mike should see):** on disk, not in git, in `.superpowers/results/` (its `README.md` first): every suite run's summary and every check's PASS line at 43e99c7; one reference run per check item below and per listening item (the screens every 0.5 s, POKEY's notes, the speaker, serial, pictures; `2026-12-01-reference-runs/INDEX.md`); the 225-run fault matrix; the GHDL runs of the fault core's own RTL.
 
-**On the share:** `//nas/share/ATARI800/_diag/diag-cart-8mbit-v0.16.car` (1,048,592 bytes, md5 `1b51d405...`) is the current build, and `.bin` beside it for the MaxFlash. The old `diag-cart-v0.16.car` there (131,088 bytes, 2026-11-23) is the eliminated 1 Mbit cartridge: not the one to test.
+**On the share:** `//nas/share/ATARI800/_diag/diag-cart-8mbit-v0.16.car` (1,048,592 bytes, md5 `0c573109...`, the flow-first plan's Task 2) is the current build, and `.bin` beside it for the MaxFlash. Since that build a good machine's dead test loops (its pass held 15 s each round, the RAM test and the chips again every round) until a key, START or fire, pressed while its results are up: it no longer goes on to the suite by itself. The old `diag-cart-v0.16.car` there (131,088 bytes, 2026-11-23) is the eliminated 1 Mbit cartridge: not the one to test.
 
 **What Mike checks for D3** (nothing here pulls or swaps a chip; the sounds are now the new codes above):
 
@@ -148,9 +148,9 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
   | M6 | VCOUNT stuck at 0, and at 200 | "antic bad"; a key goes on; then no picture: the suite keeps going blind, each test that needs frames fails with its sound, the summary says `RAM PASSED  ANTIC BAD`, the end is a fault, and keys are still answered (never a hang) |
   | M7 | OS $C000 bit flaky (XL/XE) | `OS XL/XE   UNSTABLE`, "c unstable", with RAM |
   | M8 (400/800) | OS $E000 chip out, with RAM fault "Bank missing, All" | `OS $F000   REV B NTSC      PASS`, not `WRONG SET` (almost always) |
-  | M10 | PIA A1 pin at 1 from 30 s | the summary's bank 4 row `NOT CHECKED`, never `NOT FOUND`; test 1 says `NOT CHECKED (PIA)`, never an OS fail |
-  | M11 | PIA A1 pin at 0, with "Bank missing, All" | the PIA's line once, "pia bad", then the round stops with one held note (until phase 1) |
-  | M12 (each) | PIA A1 pin at 0 from 30 s, and at 1 from 30 s ("two faults went undetected") | the dead test passes and hands over; the suite's summary says `RAM PASSED  PIA BAD`, red, the PIA's code, never `ALL PASSED` |
+  | M10 | PIA A1 pin at 1 from 30 s | the summary's bank 4 row `NOT CHECKED`, never `NOT FOUND`; test 1 says `NOT CHECKED (PIA)`, never an OS fail (since the loop, the flow-first plan's Task 2: press a key in the dead test's first pass, before 30 s, to reach the suite) |
+  | M11 | PIA A1 pin at 0, with "Bank missing, All" | the PIA's line, "pia bad", every round since the loop (the flow-first plan's Task 2; it was once, then the round stopped with one held note) |
+  | M12 (each) | PIA A1 pin at 0 from 30 s, and at 1 from 30 s ("two faults went undetected") | with a key in the dead test's first pass (before 30 s; since the loop it no longer hands over by itself): the suite's summary says `RAM PASSED  PIA BAD`, red, the PIA's code, never `ALL PASSED`. Left alone, the loop meets the fault at 30 s in its pass's hold: the screen dark, one note held, no key goes on (the flow-first plan's Task 13 names it) |
   | M13 | (no fault) the kit's README | copy `docs/kit/README.txt` from the fault core repo over `_faultcore\README.txt` on the SD card and its NAS copy, by hand (it also names the build `20261128b`) |
   | M14 | test 7, on a good machine | its bands and colours as before (its five VCOUNT waits are now counted: the match can come a few cycles later) |
 
@@ -234,6 +234,7 @@ the tree design's companion. Mike approved it, and it is in work: its phase 0 is
 1. The loop for every case, on today's lines. A good machine loops until a fresh press. This phase also removes the PIA-held flow state, fixes stuck SELECT, and stops a machine with no PIA from handing over.
    It also checks the PIA's select lines (A0 and A1) before stage B keeps anything in the PIA. Stage B doesn't store its results in a PIA that fails that check, and the sticks aren't read with the PIA bad. Phase 0 left this open: an A1 fault from power-on shows with no RAM as RAM faults, and the PIA is named once at most before the round stops (D3's FX12: once where the empty bus reads anything, never where it holds the last address byte); with RAM, as a dark screen with one note (ruling R17).
    It gives the no-RAM lines the plain show (timed by a counted loop, not POKEY). Phase 0 left this open too: with POKEY out and no RAM, the speaker plays the RAM code round after round and the lines never come.
+   The loop is built (the flow-first plan's Task 2, `docs/superpowers/plans/2026-12-01-flow-first.md`, which takes the rest of this phase in its Tasks 3-15): every round runs the RAM test, stage A where a page passed (F3: its CRC screen kept) and the chips, then the next round; a good machine holds its pass 15 s each round and loops until a fresh key, START or fire; with A1 broken from power-on and no RAM the PIA is named every round where the empty bus varies or reads $FF.
 2. The CRC-8 double read on today's lines: a region that isn't steady says UNSTABLE, never PASS.
 3. CRC-16 chains and the new ROM lines. A Python model of the state plan comes first. Then the 400/800 chip lines with the board rules, and the XL/XE rows. The old chains are removed.
 4. The tree: findings, the sockets screen, the spoken keywords plus "R T F M", the pass page, and the guide chapter with its sources.
