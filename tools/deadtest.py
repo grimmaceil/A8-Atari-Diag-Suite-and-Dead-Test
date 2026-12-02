@@ -10,12 +10,14 @@ rest of the cartridge.
                                       word banks, the show bank's rid_go
                                       and spk_n's way to the speech bank):
                                       no stack, zero page, indirect or RAM
-                                      use; the show bank's probes and its
-                                      speaker loop: no stack, zero page or
-                                      RAM but ISFAULT's look and FX1's one
-                                      store (R_ROMBAD bit 3, behind a
-                                      RAMOK, before its first ISFAULT), and
-                                      no SPKK for the charge's kinds;
+                                      use; the show bank's probes and the
+                                      speaker's bank's (SPKBK) position
+                                      logic and speaker loop: no stack,
+                                      zero page or RAM but ISFAULT's look,
+                                      skr's and FX1's one store (R_ROMBAD
+                                      bit 3, behind a RAMOK, before its
+                                      first ISFAULT), and no SPKK for the
+                                      charge's kinds;
                                       stage A's P_TIMER straight after its
                                       P_POKEY0; the console bank with RAM: no
                                       stack or zero page, no RAM but stage
@@ -24,7 +26,8 @@ rest of the cartridge.
                                       --piaa0/--piaa1/--piaaat one, its
                                       POKEY (RANDOM with SKCTL 0, timer
                                       4's IRQEN latch, --nopokey, --seed,
-                                      --pokeyt4dead, --turbo), its chips
+                                      --pokeyt4dead, --turbo; timers 1
+                                      and 2, IRQST's idle bits), its chips
                                       that aren't there (--nopia,
                                       --nopokey, --nogtia: each machine's
                                       empty bus), port B's pins by DDRB,
@@ -32,16 +35,17 @@ rest of the cartridge.
                                       of --romflaky and --floatnoise, and
                                       its serial stream (the serial: lines,
                                       OVERRUN, BADCLOCK, COMMAND LOW); and
-                                      the hand-over, in the show bank
-                                      alone (R52): the PIA's gate first
+                                      the hand-over, in the show bank and
+                                      SPKBK alone (R52): the PIA's gate first
                                       (P_PIAX, no RAM; FX2), its fail way
                                       naming the PIA behind a RAMOK (R50),
                                       then JMP $BFE0 (its bank's tail), no
                                       OS ROM routine; every jump there at
                                       the gate; no other JMP $BFE0; and
-                                      the show bank's writes below $A000,
-                                      each named (to stage A's results
-                                      only FX1's and R50's); and in the
+                                      the writes below $A000 of those two
+                                      banks, each named (to stage A's
+                                      results only FX1's and R50's); and
+                                      in the
                                       suite's sources (src/system,
                                       common, tape2, cart, rommap) every
                                       loop that reads VCOUNT counts its
@@ -56,13 +60,15 @@ rest of the cartridge.
                                       guide's tables as it makes them; and
                                       the tone tables as built (the
                                       suite's in every image, the show
-                                      bank's, the standalone's), unit for
+                                      bank's, SPKBK's, the standalone's),
+                                      unit for
                                       unit as build/signals.json has them
                                       (R75)
-  python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image,
-                                      and its .car is type 75, the .bin
-                                      after a header; the suite's font in
-                                      bank 0 and the dead program banks
+  python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image
+                                      (the dead banks a run from 5 and
+                                      SPKBK), and its .car is type 75, the
+                                      .bin after a header; the suite's font
+                                      in bank 0 and the dead program banks
   python tools/deadtest.py --all-roms [all-<CRC32> ...]
                                       the 8 Mbit's ROM phase over every 10K
                                       and 16K OS ROM in _sysroms, listed
@@ -731,6 +737,27 @@ def _handed(t0, t1, screens, events, out):
     return [f'the hand-over {"at " + m.group(1) + " s" if m else "never"}, not {t0}-{t1} s']
 
 
+def enters(t, dt, sym):
+    """A 'fn' check's function: the cartridge enters the bank named sym (a
+    build/ridbanks.asm symbol: build.py's bank numbers, never written into a
+    check by hand) within dt s after t s (sim.py's cartridge: line, a bank
+    switched in from t to t + dt)."""
+    return functools.partial(_enters, t, dt, sym)
+
+
+def _enters(t, dt, sym, screens, events, out):
+    bank = ridsyms().get(sym)
+    if bank is None:
+        return [f'no {sym} in build/ridbanks.asm']
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    log = [(float(s), b) for s, b in re.findall(r'([\d.]+) s (bank \d+|off)', m.group(1) if m else '')]
+    if any(t <= s <= t + dt and b == f'bank {bank}' for s, b in log):
+        return []
+    first = next((s for s, b in log if b == f'bank {bank}'), None)
+    return [f'{sym} (bank {bank}) not entered {t}-{t + dt} s'
+            + (f' (first at {first} s)' if first is not None else ' (never)')]
+
+
 def noclk(t1):
     """('fn', ...): the suite's NOCLK (src/common/vars.asm: vsync gave up
     waiting for a frame) is 1 at the run's end (suitebss(): the check gives
@@ -1269,6 +1296,12 @@ CHECKS = {
     # 2.0869-2.0952 (2.9214-2.9297): T 2.086 s (2.921). (At 2.103 timer 4
     # is dead through the show's probes too, and the check fails.) Stage
     # A's timing moves T: a task that changes stage A measures it again.
+    # Measured again with sim.py's timers 1 and 2 (the flow-first plan's
+    # Task 1: timer 1 runs out after AUDF1 + 1 ticks, not a fixed 4 ms):
+    # the same three windows (the show bank's to 2.0951 s, 2.9296 s on
+    # the XL/XE, a line's rounding), so T stands; stage A's P_POKEY1, the
+    # POKEY turn and the suite's chipchk read IRQST bit 0 only after two
+    # frames, so its earlier run-out moves none of them
     # (v0.16 has no P_TIMER in stage A: POKEY OK and the pass)
     **{f'a-t4early{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--pokeyt4until', t],
                          [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
@@ -1800,6 +1833,14 @@ CHECKS = {
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
                   [(10, 45, chipline('POKEY', 'BAD')), (41.4, 47, chipline('PIA', 'OK'))]),
+    # POKEY out (sim.py's --nopokey): the show bank's probes fail, and the
+    # speaker's round is in a bank of its own (the flow-first plan's Task 1,
+    # call C2: the show bank's room): it goes on to SPKBK's $A003 with Y =
+    # 0 (the bank's number from build/ridbanks.asm) in the round's first 6
+    # s, on a 400/800 and on XL3
+    'spkbk-enter': ('diag-cart-8mbit.car', ['--nopokey'], [('fn', 6, enters(0, 6, 'SPKBK'))]),
+    'spkbk-enter-xl': ('diag-cart-8mbit.car', XL3 + ['--nopokey'],
+                       [('fn', 6, enters(0, 6, 'SPKBK'))]),
     # POKEY out (sim.py's --nopokey: $D200-$D2FF read the empty bus, $D2 on
     # a 400/800, $FF on an XL/XE, anything with --emptyread noise; no sound,
     # no timer): the show bank's probes at phase 0's start (probe.asm's
@@ -3006,12 +3047,14 @@ HEAD_DEAD = bytes.fromhex('E0BF000406A0')        # dead banks: ordinary, init $A
 
 
 def layout(raw, name):
-    """Every bank's tail as the plan's table says; the dead banks (from bank
-    5: jmp at $A000 and $A003, rts at $A006) carry the ordinary header and a
-    right CRC32, every other bank the diag header; every sum right; the code
-    banks (0-2), the chips' bank (chipbank(), D3's FX5: its $A000 and $A003
-    a JMP $BFE0, its $A006 a JMP) and test 2's (kbbank(), D3's FX9: a
-    system bank's JMP $BFE0, then JMP warm) a right CRC32 too."""
+    """Every bank's tail as the plan's table says; the dead banks (jmp at
+    $A000 and $A003, rts at $A006: a run from bank 5, and after test 2's
+    bank the speaker's, SPKBK, the flow-first plan's Task 1, and nothing
+    else) carry the ordinary header and a right CRC32, every other bank the
+    diag header; every sum right; the code banks (0-2), the chips' bank
+    (chipbank(), D3's FX5: its $A000 and $A003 a JMP $BFE0, its $A006 a
+    JMP) and test 2's (kbbank(), D3's FX9: a system bank's JMP $BFE0, then
+    JMP warm) a right CRC32 too."""
     import zlib
     bad = []
     banks = [raw[i:i + 0x2000] for i in range(0, len(raw), 0x2000)]
@@ -3024,8 +3067,12 @@ def layout(raw, name):
         bad.append(f"test 2's bank {kb}: not a system bank's entries (JMP $BFE0, then a JMP)")
     dead = [i for i, b in enumerate(banks)
             if i >= 5 and b[0] == 0x4C and b[3] == 0x4C and b[6] == 0x60]
-    if not dead or dead != list(range(5, 5 + len(dead))):
-        bad.append(f'dead banks {dead}: want a run from bank 5')
+    run = [i for i in dead if kb is None or i < kb]
+    late, spk = [i for i in dead if i not in run], ridsyms().get('SPKBK')
+    if not run or run != list(range(5, 5 + len(run))):
+        bad.append(f'dead banks {run}: want a run from bank 5')
+    if spk is None or late != [spk]:
+        bad.append(f"dead banks after test 2's {late}: want the speaker's, SPKBK ({spk}), alone")
     for i, b in enumerate(banks):
         want = HEAD_DEAD if i in dead else HEAD_SUITE
         for at, exp in ((0x1FE0, TAIL_RUN), (0x1FE8, TAIL_DIAG), (0x1FF0, TAIL_XBANK),
@@ -3037,12 +3084,13 @@ def layout(raw, name):
         if ((i < 3 or i in dead or i in (chip, kb))
                 and struct.unpack('<I', b[0x1FF6:0x1FFA])[0] != zlib.crc32(b[:0x1F00])):
             bad.append(f'bank {i}: CRC32 wrong')
-    print(f'{name}: {len(banks)} banks, dead banks {dead[0] if dead else "-"}-'
-          f"{dead[-1] if dead else '-'}, the chips' bank {chip}, test 2's {kb}: "
+    print(f'{name}: {len(banks)} banks, dead banks {run[0] if run else "-"}-'
+          f"{run[-1] if run else '-'} and {', '.join(map(str, late)) or '-'}, the chips' bank "
+          f"{chip}, test 2's {kb}: "
           f"{'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
-    return len(bad) + font_layout(banks, dead, chip)
+    return len(bad) + font_layout(banks, run[:5] + late, chip)
 
 
 def font_layout(banks, dead, chip):
@@ -3052,12 +3100,13 @@ def font_layout(banks, dead, chip):
     the system banks' copy in RAM; the chips' bank's at $BC00 (characters
     0-63: the RAM test's screen while that bank is in, whose title bar
     GTIA's collision probe needs lit; chipbank.asm); every dead program
-    bank's at $BC00."""
+    bank's at $BC00 (the first five, and SPKBK: the speaker's screen's
+    title row)."""
     sfont = (BUILD / 'sfont.bin').read_bytes()
     want = [(0, 0x1C00, sfont[:0x200], 'characters 0-63'),
             (0, 0x1E00, sfont[0x2E0:0x300] + sfont[0x3E0:0x3E8], 'the arrows and the bar')]
     want += [(chip, 0x1C00, sfont[:0x200], 'characters 0-63')] if chip is not None else []
-    want += [(b, 0x1C00, sfont[:0x200], 'characters 0-63') for b in dead[:5]]
+    want += [(b, 0x1C00, sfont[:0x200], 'characters 0-63') for b in dead]
     bad = [f'bank {b} ${0xA000 + at:04X}: not the font ({what})'
            for b, at, data, what in want if banks[b][at:at + len(data)] != data]
     print(f"the suite's font in bank 0, the chips' bank and the dead test's program banks: "
@@ -3106,7 +3155,8 @@ def static():
     for m in bad[:20]:
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
-            + static_pokey() + static_bus() + static_serial() + static_speaker(table)
+            + static_pokey() + static_timers() + static_bus() + static_serial()
+            + static_speaker(table)
             + static_stagea_timer()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
             + static_suite_vcount() + static_suite_piachk() + static_signals()
@@ -3140,41 +3190,59 @@ def lst_jumps(path):
     return out
 
 
+def go_banks():
+    """The banks that can go on to the suite, each with main.asm's handover
+    (ruling R52 as the flow-first plan's Task 1 has it: every bank that can
+    go on carries it), and the label its ho_pia goes back to: the show bank
+    (SHOW: its probes, then the round from its start) and the speaker's
+    bank, SPKBK (SQ_SHOW: the show bank's phase 0, the same), as [(bank,
+    label)]; SPKBK left out where the build has none."""
+    spk = ridsyms().get('SPKBK')
+    return [(SHOWBK, 'SHOW')] + ([(spk, 'SQ_SHOW')] if spk is not None else [])
+
+
 def static_handover(table):
-    """The hand-over (handover, main.asm), in the show bank alone (ruling
-    R52: no other bank goes on, so no other carries it): of every dead
-    bank's labels (the program banks, the ROM phase's, the word banks and
-    the standalone) only the show bank's have HANDOVER. It opens with the
-    PIA's gate (FX2, D3 Task 5): HANDOVER is P_PIAX's first instruction,
-    LDX DDRA, and the gate (HANDOVER to HO_GO) uses no stack, zero page,
-    indirect mode or RAM (no operand but the chips, $D000-$D7FF, and its
-    own jumps), and its three JMPs are its ways out in order: on to HO_GO,
-    a select fault and any other fault to HO_PIA (show.asm), which is
-    ho_pia_bytes(): behind a RAMOK, stage A's R_ROMBAD bit 4 and BAD over
-    row 12's PIA OK (ruling R50), then JMP SHOW, the round again (call
-    P11); with no RAM passed JMP SHOW alone. From HO_GO it runs no OS ROM
-    routine: to its first jump no stack, zero-page or indirect use and no
-    read of $C000-$FFFF but the chips, and that jump is JMP $BFE0, the
-    bank's own tail (Mike, 2026-11-27: "don't use the roms use your own
-    routines"). And from the listings (lst_jumps): every jump or branch
-    into handover (HANDOVER to that JMP $BFE0) from outside it lands on
-    HANDOVER, so none skips the gate, and there is one at least; and no
-    dead bank has a JMP $BFE0 but HO_GO's own."""
+    """The hand-over (handover, main.asm), in the banks that can go on alone
+    (go_banks(): the show bank and SPKBK; ruling R52: no other bank goes
+    on, so no other carries it): of every dead bank's labels (the program
+    banks, the ROM phase's, the word banks, SPKBK and the standalone) only
+    theirs have HANDOVER. In each it opens with the PIA's gate (FX2, D3
+    Task 5): HANDOVER is P_PIAX's first instruction, LDX DDRA, and the gate
+    (HANDOVER to HO_GO) uses no stack, zero page, indirect mode or RAM (no
+    operand but the chips, $D000-$D7FF, and its own jumps), and its three
+    JMPs are its ways out in order: on to HO_GO, a select fault and any
+    other fault to HO_PIA (show.asm; spkbank.asm), which is ho_pia_bytes():
+    behind a RAMOK, stage A's R_ROMBAD bit 4 and BAD over row 12's PIA OK
+    (ruling R50), then JMP to its way back (go_banks(): the show bank's
+    SHOW, or SPKBK's SQ_SHOW, LDX #the show bank, LDY #0, JMP XBANK: the
+    show bank's phase 0), the round again (call P11); with no RAM passed
+    that jump alone. From HO_GO it runs no OS ROM routine: to its first
+    jump no stack, zero-page or indirect use and no read of $C000-$FFFF but
+    the chips, and that jump is JMP $BFE0, the bank's own tail (Mike,
+    2026-11-27: "don't use the roms use your own routines"). And from the
+    listings (lst_jumps): every jump or branch into handover (HANDOVER to
+    that JMP $BFE0) from outside it lands on HANDOVER, so none skips the
+    gate, and there is one at least; and no dead bank has a JMP $BFE0 but a
+    HO_GO's own."""
     bad, ours = [], set()
+    goers = go_banks()
+    if 'SPKBK' not in ridsyms():
+        bad.append("no SPKBK in build/ridbanks.asm (the speaker's bank)")
     has = [stem for stem in dead_stems() if 'HANDOVER' in labels_of(BUILD / f'{stem}.lab')]
-    if has != [f'dead{SHOWBK}']:
-        bad.append(f'HANDOVER in {", ".join(has) or "no bank"}, '
-                   f"not the show bank's (dead{SHOWBK}) alone")
-    path = BUILD / f'dead{SHOWBK}.lab'
-    lab = labels_of(path)
-    code = path.with_suffix('.bin').read_bytes()
-    at = lambda a, k: code[a - 0xA000:a - 0xA000 + k]
-    ho, go, pia = lab.get('HANDOVER'), lab.get('HO_GO'), lab.get('HO_PIA')
-    if ho is None or go is None or pia is None or not ho < go:
-        bad.append(f'dead{SHOWBK}: no HANDOVER, no HO_GO after it, or no HO_PIA')
-    else:
+    if sorted(has) != sorted(f'dead{b}' for b, _ in goers):
+        bad.append(f'HANDOVER in {", ".join(has) or "no bank"}, not '
+                   + ' and '.join(f'dead{b}' for b, _ in goers) + ' alone')
+    for bank, back in goers:
+        path = BUILD / f'dead{bank}.lab'
+        lab = labels_of(path)
+        code = path.with_suffix('.bin').read_bytes()
+        at = lambda a, k: code[a - 0xA000:a - 0xA000 + k]
+        ho, go, pia, ret = lab.get('HANDOVER'), lab.get('HO_GO'), lab.get('HO_PIA'), lab.get(back)
+        if ho is None or go is None or pia is None or ret is None or not ho < go:
+            bad.append(f'dead{bank}: no HANDOVER, no HO_GO after it, no HO_PIA or no {back}')
+            continue
         if at(ho, 3) != bytes.fromhex('AE00D3'):
-            bad.append(f'dead{SHOWBK} ${ho:04X}: handover opens with {at(ho, 3).hex()}, '
+            bad.append(f'dead{bank} ${ho:04X}: handover opens with {at(ho, 3).hex()}, '
                        f"not P_PIAX's LDX $D300")
         pc, jmps = ho, []                            # the gate
         while pc < go:
@@ -3188,17 +3256,21 @@ def static_handover(table):
                     or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                     or mode in ('abs', 'abx', 'aby') and not 0xD000 <= arg < 0xD800
                     and not (mnem == 'JMP' and 0xA000 <= arg < 0xC000)):
-                bad.append(f'dead{SHOWBK} ${pc:04X} {mnem} ${arg:04X} ({mode}): in the gate')
+                bad.append(f'dead{bank} ${pc:04X} {mnem} ${arg:04X} ({mode}): in the gate')
             pc += size
         if jmps != [go, pia, pia]:
-            bad.append(f'dead{SHOWBK}: the gate jumps to '
+            bad.append(f'dead{bank}: the gate jumps to '
                        f'{", ".join(f"${a:04X}" for a in jmps)}, '
                        f'not HO_GO ${go:04X}, then HO_PIA ${pia:04X} twice')
-        want = ho_pia_bytes(pia, lab['SHOW'])
+        want = ho_pia_bytes(pia, ret)
         if at(pia, len(want)) != want:
-            bad.append(f'dead{SHOWBK} ${pia:04X}: ho_pia is {at(pia, len(want)).hex()}, not '
-                       f"{want.hex()} (RAMOK, JMP SHOW; R_ROMBAD bit 4, BAD over row 12's "
-                       f'PIA OK, JMP SHOW)')
+            bad.append(f'dead{bank} ${pia:04X}: ho_pia is {at(pia, len(want)).hex()}, not '
+                       f"{want.hex()} (RAMOK, JMP {back}; R_ROMBAD bit 4, BAD over row 12's "
+                       f'PIA OK, JMP {back})')
+        if back != 'SHOW' and at(ret, 7) != bytes([0xA2, SHOWBK, 0xA0, 0, 0x4C,
+                                                   XBANK & 0xFF, XBANK >> 8]):
+            bad.append(f'dead{bank} ${ret:04X}: {back} is {at(ret, 7).hex()}, not LDX '
+                       f"#{SHOWBK}, LDY #0, JMP XBANK (the show bank's phase 0)")
         pc = go                                      # on: to the tail
         while True:
             op = at(pc, 1)[0]
@@ -3207,29 +3279,29 @@ def static_handover(table):
             arg = int.from_bytes(at(pc + 1, size - 1), 'little')
             if mnem == 'JMP':
                 if mode != 'abs' or arg != 0xBFE0:
-                    bad.append(f'dead{SHOWBK} ${pc:04X}: JMP {"(" if mode == "ind" else ""}'
+                    bad.append(f'dead{bank} ${pc:04X}: JMP {"(" if mode == "ind" else ""}'
                                f'${arg:04X}{")" if mode == "ind" else ""}, not JMP $BFE0')
                 break
             if (op in STACKOPS or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                     or mode in ('abs', 'abx', 'aby') and arg >= 0xC000
                     and not 0xD000 <= arg < 0xD800 and mnem not in ('STA', 'STX', 'STY')):
-                bad.append(f'dead{SHOWBK} ${pc:04X} {mnem} ${arg:04X}')
+                bad.append(f'dead{bank} ${pc:04X} {mnem} ${arg:04X}')
             pc += size
-        ours.add((SHOWBK, pc))
+        ours.add((bank, pc))
         span = range(ho, pc + 3)
         into = [(f, m, t) for f, m, t in lst_jumps(path.with_suffix('.lst'))
                 if t in span and f not in span]
-        bad += [f'dead{SHOWBK} ${f:04X}: {m} ${t:04X}, into handover past its gate (${ho:04X})'
+        bad += [f'dead{bank} ${f:04X}: {m} ${t:04X}, into handover past its gate (${ho:04X})'
                 for f, m, t in into if t != ho]
         if not into:
-            bad.append(f'dead{SHOWBK}: no jump to handover')
+            bad.append(f'dead{bank}: no jump to handover')
     for stem in dead_stems():                        # every dead bank and the standalone
         path, b = BUILD / f'{stem}.lst', stem[4:]
         bad += [f"{path.stem} ${f:04X}: JMP $BFE0, not ho_go's" for f, m, t in lst_jumps(path)
                 if m == 'JMP' and t == 0xBFE0 and (int(b) if b.isdigit() else b, f) not in ours]
-    print(f"the hand-over in the show bank alone: the PIA's gate first (ho_pia names the PIA "
-          f'behind a RAMOK), then JMP $BFE0, no OS ROM routine; every jump there at the '
-          f'gate; no other JMP $BFE0: {"PASS" if not bad else "FAIL"}')
+    print(f"the hand-over in the show bank and SPKBK alone: the PIA's gate first (ho_pia "
+          f'names the PIA behind a RAMOK), then JMP $BFE0, no OS ROM routine; every jump '
+          f'there at the gate; no other JMP $BFE0: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -3238,11 +3310,12 @@ def static_handover(table):
 def dead_stems():
     """The dead test's banks as this build makes them (build.py's
     build_dead: the program banks from 5, the ROM phase's, the word banks
-    to RIDWB + RIDWN - 1; and the standalone): their files' stems in
-    build/, dead5 to dead<N> and deadstd (not a bank number an older
-    layout left there)."""
+    to RIDWB + RIDWN - 1, the speaker's bank SPKBK after test 2's; and the
+    standalone): their files' stems in build/, dead5 to dead<N>, dead<SPKBK>
+    and deadstd (not a bank number an older layout left there)."""
     syms = ridsyms()
-    return [f'dead{b}' for b in range(5, syms['RIDWB'] + syms['RIDWN'])] + ['deadstd']
+    return ([f'dead{b}' for b in range(5, syms['RIDWB'] + syms['RIDWN'])]
+            + ([f"dead{syms['SPKBK']}"] if 'SPKBK' in syms else []) + ['deadstd'])
 
 
 def labels_of(path):
@@ -3256,11 +3329,12 @@ def labels_of(path):
 
 
 def ho_pia_bytes(pia, show):
-    """show.asm's ho_pia at pia (ruling R50): RAMOK hp_pia (LDA DDRA, BNE;
-    LDA PACTL, AND #1, BNE; LDA PBCTL, AND #1, BNE: each to the JMP SHOW
-    after its JMP hp_pia), JMP SHOW; hp_pia: LDA $0813, ORA #$10, STA
-    $0813 (stage A's R_ROMBAD bit 4), LDA #$22, STA, LDA #$21, STA, LDA
-    #$24, STA ('BAD' over row 12's PIA OK, from R_PIAAT0), JMP SHOW."""
+    """show.asm's ho_pia at pia (ruling R50), and spkbank.asm's: RAMOK
+    hp_pia (LDA DDRA, BNE; LDA PACTL, AND #1, BNE; LDA PBCTL, AND #1, BNE:
+    each to the JMP show after its JMP hp_pia), JMP show; hp_pia: LDA
+    $0813, ORA #$10, STA $0813 (stage A's R_ROMBAD bit 4), LDA #$22, STA,
+    LDA #$21, STA, LDA #$24, STA ('BAD' over row 12's PIA OK, from
+    R_PIAAT0), JMP show (show: the address its way back is at, go_banks())."""
     a = lambda op, v: bytes([op, v & 0xFF, v >> 8])
     return (a(0xAD, 0xD300) + bytes([0xD0, 17]) + a(0xAD, 0xD302) + bytes([0x29, 1, 0xD0, 10])
             + a(0xAD, 0xD303) + bytes([0x29, 1, 0xD0, 3]) + a(0x4C, pia + 25) + a(0x4C, show)
@@ -3294,50 +3368,62 @@ def lst_stores(path, table):
 
 
 def static_show_stores(table):
-    """The show bank's writes below $A000 (its listing: lst_stores), each
-    named, none other (the no-RAM rule's exceptions, which --static lists):
-    FX1's STA $0813 in spk_loop (call P1; static_spk_guard: behind a
-    RAMOK) and R50's four in ho_pia ($0813, R_ROMBAD bit 4, and BAD over
-    row 12's PIA OK; static_handover: behind a RAMOK), the only writes to
-    stage A's results; LIVE's numbers on the live input row (row 13, B+160
-    to B+199 in the first good bank's page, B $0400, $4000 or $8000:
-    framemac.asm); the 8K check's STA $3F00 (frame.asm); and ho_go's
-    $033D-$033F (the XL/XE OS's warm-start bytes, after the gate). No zero
-    page."""
-    path = BUILD / f'dead{SHOWBK}.lab'
-    lab = labels_of(path)
-    code = path.with_suffix('.bin').read_bytes()
-    go = lab['HO_GO']
-    tail = code.find(bytes([0x4C, 0xE0, 0xBF]), go - 0xA000) + 0xA000
-    live = {b + c for b in (0x0400, 0x4000, 0x8000) for c in range(160, 200)}
-    named = {'FX1': [], 'R50': [], 'LIVE': [], '8K': [], 'HO_GO': []}
-    bad = []
-    for pc, mnem, mode, arg in lst_stores(path.with_suffix('.lst'), table):
-        zp = mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny')
-        if not zp and arg >= 0xA000:
+    """The writes below $A000 of the banks that go on (go_banks(): the show
+    bank and the speaker's, SPKBK; their listings: lst_stores), each named,
+    none other (the no-RAM rule's exceptions, which --static lists): FX1's
+    STA $0813 in spk_loop (SPKBK's alone; call P1; static_spk_guard: behind
+    a RAMOK) and R50's four in each ho_pia ($0813, R_ROMBAD bit 4, and BAD
+    over row 12's PIA OK; static_handover: behind a RAMOK), the only writes
+    to stage A's results; in the show bank LIVE's numbers on the live input
+    row (row 13, B+160 to B+199 in the first good bank's page, B $0400,
+    $4000 or $8000: framemac.asm) and the 8K check's STA $3F00 (frame.asm);
+    and each one's ho_go's $033D-$033F (the XL/XE OS's warm-start bytes,
+    after the gate). No zero page."""
+    bad, said = [], []
+    goers = go_banks()
+    if len(goers) < 2:
+        bad.append("no SPKBK in build/ridbanks.asm (the speaker's bank)")
+    for bank, _ in goers:
+        path = BUILD / f'dead{bank}.lab'
+        lab = labels_of(path)
+        code = path.with_suffix('.bin').read_bytes()
+        go = lab.get('HO_GO')
+        if go is None or 'HO_PIA' not in lab:
+            bad.append(f'dead{bank}: no HO_GO or no HO_PIA (no handover: static_handover)')
             continue
-        sta = mnem == 'STA' and mode == 'abs'
-        if sta and arg == R_ROMBAD0 and lab['SPK_LOOP'] <= pc < lab['SP_GQ']:
-            named['FX1'].append(pc)
-        elif sta and arg in (R_ROMBAD0, R_PIAAT0, R_PIAAT0 + 1, R_PIAAT0 + 2) and (
-                lab['HO_PIA'] <= pc < lab['HO_PIA'] + len(ho_pia_bytes(0, 0))):
-            named['R50'].append(pc)
-        elif sta and arg in live:
-            named['LIVE'].append(pc)
-        elif sta and arg == 0x3F00:
-            named['8K'].append(pc)
-        elif sta and 0x033D <= arg <= 0x033F and go <= pc < tail:
-            named['HO_GO'].append(pc)
-        else:
-            bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
-    if len(named['FX1']) != 1:
-        bad.append(f"{len(named['FX1'])} STA ${R_ROMBAD0:04X} in spk_loop, not FX1's one")
-    if len(named['R50']) != 4:
-        bad.append(f"{len(named['R50'])} of R50's stores in ho_pia, not 4")
-    print(f"the show bank's writes below $A000: to stage A's results only FX1's in spk_loop "
-          f"and R50's in ho_pia, each behind a RAMOK; the others LIVE's {len(named['LIVE'])}, "
-          f"the 8K check's {len(named['8K'])} and ho_go's {len(named['HO_GO'])}; no other: "
-          f'{"PASS" if not bad else "FAIL"}')
+        tail = code.find(bytes([0x4C, 0xE0, 0xBF]), go - 0xA000) + 0xA000
+        live = {b + c for b in (0x0400, 0x4000, 0x8000) for c in range(160, 200)}
+        named = {'FX1': [], 'R50': [], 'LIVE': [], '8K': [], 'HO_GO': []}
+        spk = 'SPK_LOOP' in lab
+        for pc, mnem, mode, arg in lst_stores(path.with_suffix('.lst'), table):
+            zp = mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny')
+            if not zp and arg >= 0xA000:
+                continue
+            sta = mnem == 'STA' and mode == 'abs'
+            if sta and arg == R_ROMBAD0 and spk and lab['SPK_LOOP'] <= pc < lab['SP_GQ']:
+                named['FX1'].append(pc)
+            elif sta and arg in (R_ROMBAD0, R_PIAAT0, R_PIAAT0 + 1, R_PIAAT0 + 2) and (
+                    lab['HO_PIA'] <= pc < lab['HO_PIA'] + len(ho_pia_bytes(0, 0))):
+                named['R50'].append(pc)
+            elif sta and arg in live and bank == SHOWBK:
+                named['LIVE'].append(pc)
+            elif sta and arg == 0x3F00 and bank == SHOWBK:
+                named['8K'].append(pc)
+            elif sta and 0x033D <= arg <= 0x033F and go <= pc < tail:
+                named['HO_GO'].append(pc)
+            else:
+                bad.append(f'dead{bank} ${pc:04X} {mnem} ${arg:04X} ({mode})')
+        if len(named['FX1']) != (bank != SHOWBK):
+            bad.append(f"dead{bank}: {len(named['FX1'])} STA ${R_ROMBAD0:04X} in spk_loop, not "
+                       + ("FX1's one" if bank != SHOWBK else 'none (the speaker is SPKBK\'s)'))
+        if len(named['R50']) != 4:
+            bad.append(f"dead{bank}: {len(named['R50'])} of R50's stores in ho_pia, not 4")
+        said.append(f"dead{bank}: FX1's {len(named['FX1'])}, R50's {len(named['R50'])}, "
+                    f"LIVE's {len(named['LIVE'])}, the 8K check's {len(named['8K'])}, "
+                    f"ho_go's {len(named['HO_GO'])}")
+    print(f"the writes below $A000 of the show bank and SPKBK: to stage A's results only "
+          f"FX1's in spk_loop and R50's in ho_pia, each behind a RAMOK ({'; '.join(said)}); "
+          f'no other: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -3643,11 +3729,12 @@ def static_tables():
     are the JSON's AUDF, flash colour, length and quiet in units, kind by
     kind (its layout: mksignals.py's SUITE). The 8 Mbit's show bank, from
     its bytes: sk_frq, sk_ctl, sk_col, sk_lnl/h (units x 1042 - 1 at 64 kHz,
-    x 256 - 1 at 15 kHz), sk_gpl/h (units x 256 - 1, none 0), sp_gq (half
-    units) and the speaker's SPKK lines (each kind's CPX, its periods, its
-    jump to sq_t<AUDF>: SPK_U's count) as the JSON's elements in DEAD's
-    layout; the 8K standalone's sk_* (every count x 1042 - 1) as the JSON's
-    standalone elements (its alternates) in DEAD_STD's, v0.16's table."""
+    x 256 - 1 at 15 kHz), sk_gpl/h (units x 256 - 1, none 0); its speaker's
+    bank, SPKBK (spkbank.asm): sk_col, sp_gq (half units) and the speaker's
+    SPKK lines (each kind's CPX, its periods, its jump to sq_t<AUDF>:
+    SPK_U's count); as the JSON's elements in DEAD's layout; the 8K
+    standalone's sk_* (every count x 1042 - 1) as the JSON's standalone
+    elements (its alternates) in DEAD_STD's, v0.16's table."""
     import json
     import mksignals
     bad, n = [], 0
@@ -3682,8 +3769,13 @@ def static_tables():
                 bad.append(f'{stem}: {label} is not SG_{label.upper()}\'s expansion (its listing)')
             elif got != w[:k]:
                 bad.append(f'{stem}: {label} {got}, not {w[:k]}')
-    for stem, els, std in ((f'dead{SHOWBK}', el, False),
-                           ('deadstd', sj['standalone']['elements'], True)):
+    spkbk = ridsyms().get('SPKBK')
+    if spkbk is None:
+        bad.append("no SPKBK in build/ridbanks.asm (the speaker's tables)")
+    for stem, els, kind in ((f'dead{SHOWBK}', el, 'show'),
+                            *([(f'dead{spkbk}', el, 'spk')] if spkbk is not None else []),
+                            ('deadstd', sj['standalone']['elements'], 'std')):
+        std = kind == 'std'
         lab = labels_of(BUILD / f'{stem}.lab')
         code = (BUILD / f'{stem}.bin').read_bytes()
         at = lambda a, k: list(code[a - 0xA000:a - 0xA000 + k])
@@ -3698,16 +3790,18 @@ def static_tables():
                 'SK_GPL': [v & 0xFF for v in gp], 'SK_GPH': [v >> 8 for v in gp]}
         if std and any(els[x]['clock'] != 64 for _, _, x, _ in de):
             bad.append('the standalone\'s elements: not every one at 64 kHz')
-        if not std:
+        if kind == 'show':
             tabs['SK_CTL'] = [mksignals.AUDCTL[els[x]['clock']] for _, _, x, _ in de]
-            tabs['SP_GQ'] = [2 * els[x]['after_units'] for _, _, x, _ in de]
+        if kind == 'spk':                   # (the speaker: the flash colours, its quiet)
+            tabs = {'SK_COL': tabs['SK_COL'],
+                    'SP_GQ': [2 * els[x]['after_units'] for _, _, x, _ in de]}
         for label, w in tabs.items():
             n += 1
             if label not in lab:
                 bad.append(f'{stem}: no {label}')
             elif at(lab[label], len(w)) != w:
                 bad.append(f'{stem}: {label} {at(lab[label], len(w))}, not {w}')
-        if std:
+        if kind != 'spk':
             continue
         spk = {a: int(s[4:]) for s, a in lab.items() if re.fullmatch(r'SQ_T\d+', s)}
         a, got = None, []                   # SG_SPKK's expansion: CPX #k, BNE, LDX #p, JMP
@@ -3726,14 +3820,14 @@ def static_tables():
         for k, _, x, _ in de:
             e, f = els[x], els[x].get('spk_audf', 0) + 1
             if e['speaker'] is not None:
-                p = (e['units'] * lab['SPK_U'] + 28 * f) // (56 * f)    # (show.asm's SPKK)
+                p = (e['units'] * lab['SPK_U'] + 28 * f) // (56 * f)    # (spkbank.asm's SPKK)
                 w.append((k, 0 if p >= 256 else p, e['spk_audf']))
         n += 1
         if got != w:
             bad.append(f'{stem}: the speaker\'s SPKK lines (kind, periods, sq_t AUDF) {got}, '
                        f'not {w}')
     print(f'the tone tables as signals.json has them, unit for unit (R75): {n} tables, the '
-          f'suite\'s in {images} images, the show bank\'s, the standalone\'s: '
+          f'suite\'s in {images} images, the show bank\'s, SPKBK\'s, the standalone\'s: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
@@ -3741,20 +3835,24 @@ def static_tables():
 
 
 def static_os_part():
-    """The show bank's skr plays an OS chip's part (the signals' Task 15,
-    signals.txt's row 25): on a 400/800 the first chip whose stage A name
-    number (R_IDS) is OSREPL or more, a chip not known, as stage A's mb_lp
-    takes it from ROM_REPL. OSREPL, in the show bank's labels, is
-    romtab.asm's ROM_REPL (src/common/romtab.asm, made by mkromid.py from
-    roms.txt; the show bank doesn't assemble it), so a list that grows
-    can't leave the part counting a known chip."""
-    lab = labels_of(BUILD / f'dead{SHOWBK}.lab')
+    """skr plays an OS chip's part (the signals' Task 15, signals.txt's row
+    25), in the show bank and in the speaker's bank (SPKBK: skind.asm's
+    copy): on a 400/800 the first chip whose stage A name number (R_IDS) is
+    OSREPL or more, a chip not known, as stage A's mb_lp takes it from
+    ROM_REPL. OSREPL, in each bank's labels, is romtab.asm's ROM_REPL
+    (src/common/romtab.asm, made by mkromid.py from roms.txt; neither bank
+    assembles it), so a list that grows can't leave the part counting a
+    known chip."""
     m = re.search(r'^ROM_REPL\s*=\s*(\d+)', (carttest.ROOT / 'src' / 'common' / 'romtab.asm')
                   .read_text(encoding='latin-1'), re.M)
-    bad = ([] if m and lab.get('OSREPL') == int(m[1]) else
-           [f"the show bank's OSREPL {lab.get('OSREPL')}, romtab.asm's ROM_REPL "
-            f"{m[1] if m else 'not found'}"])
-    print(f"the show bank's OS part: OSREPL is romtab.asm's ROM_REPL: "
+    spk = ridsyms().get('SPKBK')
+    bad = [] if spk is not None else ["no SPKBK in build/ridbanks.asm (the speaker's bank)"]
+    for bank in [SHOWBK] + ([spk] if spk is not None else []):
+        lab = labels_of(BUILD / f'dead{bank}.lab')
+        if not (m and lab.get('OSREPL') == int(m[1])):
+            bad.append(f"dead{bank}'s OSREPL {lab.get('OSREPL')}, romtab.asm's ROM_REPL "
+                       f"{m[1] if m else 'not found'}")
+    print(f"the OS part in the show bank and SPKBK: OSREPL is romtab.asm's ROM_REPL: "
           f'{"PASS" if not bad else "FAIL"}')
     for b in bad:
         print(' ', b)
@@ -3765,29 +3863,43 @@ R_ROMBAD0 = 0x0400 + 0x413       # stage A's R_ROMBAD with its page at $0400 (IS
 R_PIAAT0 = 0x0400 + 120 + 33      # row 12's PIA result there (chips.asm's BADAT 33): ho_pia's BAD
 
 
+SKR_READS = (0x0400 + 3, 0x0400 + 0x410, 0x0400 + 0x411)    # skr's: row 9's OS line, R_IDS
+
+
 def static_speaker(table):
     """The show bank's probes (show to sh_tune: probe.asm's P_POKEY0 and
-    P_TIMER) and its speaker loop (spk_loop to its gap table sp_gq, and
-    spk_sil to its display list sp_dl) run with no RAM: every instruction
-    in order, no stack, no zero-page or indirect use, and no operand but
-    the chips ($D000-$D7FF), the cartridge ($A000-$BFFF), LDA $0813
-    (ISFAULT's look at stage A's R_ROMBAD, only with the RAM passed) and
-    one STA $0813 (FX1, call P1). That store is the speaker loop's only
-    write below $A000, and it is FX1's guard: R_ROMBAD's bit 3 set (LDA
-    $0813, ORA #$08, STA $0813), reached only through a RAMOK's pass (its
-    three BNEs and the jump after its JMP go round it), before the loop's
-    first ISFAULT (its LDA DDRA, BNE, LDA DDRB): so the speaker's screen
-    is never a pass. And spk_note (to its gap, sq_gp) has no SPKK for the
-    charge's kinds, T_J1 to T_J1+3 (no CPX # of them; call P2): such a
-    kind would fall to spk_nd, so the speaker can't sound the charge."""
-    lab = {}
-    for line in open(BUILD / f'dead{SHOWBK}.lab', encoding='latin-1'):
-        p = line.split()
-        if len(p) == 3:
-            lab[p[2].upper()] = int(p[1], 16)
-    code = (BUILD / f'dead{SHOWBK}.bin').read_bytes()
+    P_TIMER) and the speaker's bank, SPKBK (spkbank.asm, the flow-first
+    plan's Task 1: call C2), run with no RAM: in SPKBK its copy of the
+    tune's position logic (skind.asm: skind to spk_loop, with its sk_pa),
+    its speaker loop (spk_loop to its gap table sp_gq, and spk_sil to its
+    display list sp_dl): every instruction in order, no stack, no
+    zero-page or indirect use, and no operand but the chips
+    ($D000-$D7FF), the cartridge ($A000-$BFFF), LDA $0813 (ISFAULT's look
+    at stage A's R_ROMBAD, only with the RAM passed), skr's LDA of row 9's
+    OS line and R_IDS ($0403, $0810, $0811: a chip's code, only with the
+    RAM passed) and one STA $0813 (FX1, call P1). That store is the
+    speaker loop's only write below $A000, and it is FX1's guard: R_ROMBAD's
+    bit 3 set (LDA $0813, ORA #$08, STA $0813), reached only through a
+    RAMOK's pass (its three BNEs and the jump after its JMP go round it),
+    before the loop's first ISFAULT (its LDA DDRA, BNE, LDA DDRB): so the
+    speaker's screen is never a pass. And spk_note (to its gap, sq_gp) has
+    no SPKK for the charge's kinds, T_J1 to T_J1+3 (no CPX # of them; call
+    P2): such a kind would fall to spk_nd, so the speaker can't sound the
+    charge. (SPKBK's hand-over: static_handover; its writes:
+    static_show_stores.)"""
+    spk = ridsyms().get('SPKBK')
+    if spk is None:
+        print("the show bank's probes and SPKBK's speaker loop: FAIL")
+        print('  no SPKBK in build/ridbanks.asm')
+        return 1
     bad, n, walks = [], 0, {}
-    for lo, hi in (('SHOW', 'SH_TUNE'), ('SPK_LOOP', 'SP_GQ'), ('SPK_SIL', 'SP_DL')):
+    labs = {b: labels_of(BUILD / f'dead{b}.lab') for b in (SHOWBK, spk)}
+    for bank, lo, hi in ((SHOWBK, 'SHOW', 'SH_TUNE'), (spk, 'SKIND', 'SPK_LOOP'),
+                         (spk, 'SPK_LOOP', 'SP_GQ'), (spk, 'SPK_SIL', 'SP_DL')):
+        lab, code = labs[bank], (BUILD / f'dead{bank}.bin').read_bytes()
+        if lo not in lab or hi not in lab:
+            bad.append(f'dead{bank}: no {lo} or no {hi}')
+            continue
         pc, walks[lo] = lab[lo], []
         while pc < lab[hi]:
             op = code[pc - 0xA000]
@@ -3798,15 +3910,20 @@ def static_speaker(table):
             if (op in STACKOPS or mnem == '???' or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                     or mode in ('abs', 'abx', 'aby') and not (
                         0xD000 <= arg < 0xD800 or 0xA000 <= arg < 0xC000
-                        or arg == R_ROMBAD0 and mnem in ('LDA', 'STA') and mode == 'abs')):
-                bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
+                        or arg == R_ROMBAD0 and mnem in ('LDA', 'STA') and mode == 'abs'
+                        or arg in SKR_READS and mnem == 'LDA' and mode == 'abs'
+                        and lo == 'SKIND')):
+                bad.append(f'dead{bank} ${pc:04X} {mnem} ${arg:04X} ({mode})')
             n += 1
             pc += size
-    print(f'the show bank\'s probes and speaker loop: {n} instructions, no RAM, stack or '
-          f'zero page: {"PASS" if not bad else "FAIL"}')
+    print(f"the show bank's probes and SPKBK's (bank {spk}) position logic and speaker loop: "
+          f'{n} instructions, no RAM, stack or zero page: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
-    return len(bad) + static_spk_guard(walks) + static_spk_charge(walks['SPK_LOOP'], lab)
+    if 'SPK_LOOP' not in walks:
+        return len(bad) + 1
+    return (len(bad) + static_spk_guard(walks)
+            + static_spk_charge(walks['SPK_LOOP'], labs[spk]))
 
 
 def static_spk_guard(walks):
@@ -4090,6 +4207,105 @@ def static_pokey():
     print(f'sim.py POKEY: RANDOM $FF with SKCTL 0; --nopokey reads the empty bus and keeps '
           f'nothing, --nopokeyat from its time; --seed; timer 4 latched by IRQEN before STIMER; --pokeyt4dead; --turbo: '
           f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+SCANLINE = 114                    # POKEY cycles a scan line
+
+
+def static_timers():
+    """sim.py's timers 1 and 2 and IRQST's idle bits (the flow-first plan's
+    model table; review I7: P_LINE, KTIMER/KBEAT and the RAM screen's
+    heartbeat time on them), as the Altirra Hardware Reference Manual's
+    POKEY chapter and the MiSTer core (pokey.vhdl: the timers' clocks, the
+    joined pair, IRQST) have them. A timer runs (AUDF + 1) ticks of 28
+    POKEY cycles (64 kHz) or 114 (15 kHz, AUDCTL bit 0) from STIMER, or
+    AUDF1 + 4 cycles with timer 1 on the 1.79 MHz clock (bit 6); joined
+    (AUDCTL bit 4) timer 2 counts AUDF2:AUDF1 + 1 ticks (+ 7 cycles at
+    1.79 MHz). Its IRQST bit (0 or 1) falls when it runs out while its
+    IRQEN bit is set, and clearing that IRQEN bit lets it go.
+    - Timer 2 alone at 64 kHz, AUDF2 255 (STIMER, then IRQEN bit 1): bit 1
+      up a line before 256 x 28 = 7,168 cycles (4.0 ms), down a line after;
+      bit 0 never (its IRQEN bit is 0); IRQEN 0 lets it go.
+    - Timers 1 and 2 joined at 15 kHz, a count of 40: bit 1 up a line
+      before 41 x 114 cycles (41 lines), down a line after.
+    - Timer 1 on the 1.79 MHz clock, AUDF1 100: bit 0 down 104 cycles on,
+      not 100.
+    - As timer 4 (static_pokey): IRQEN bit 1 set before STIMER while timer 2
+      is on a 1-tick period (power-on: AUDF 0) latches bit 1 at once (the
+      worst case of the race: the AHRM, p 109, 123); STIMER first doesn't.
+    - --pokeydead: timer 1 dead, timer 2 runs.
+    - IRQST with IRQEN 0 and the serial port idle: $F7 (bit 3, serial
+      output complete, is not latched and reads 0 while nothing goes out:
+      the core's IRQST read, serout_active; bits 4-7 read 1 while their
+      IRQEN bits are 0); bit 3 reads 1 while a byte goes out (a byte's time
+      at 9600 baud from the SEROUT write, sim.py's SER_BYTE), then 0."""
+    import sim
+    from py65.devices.mpu6502 import MPU
+
+    def atari(dead=False):
+        hw = sim.Atari(0, None, False, False, False, [])
+        hw.mpu = MPU(memory=hw)
+        hw.skctl, hw.pokeydead = 3, dead
+        return hw
+
+    def at(hw, c0, cyc):
+        hw.mpu.processorCycles = c0 + cyc
+        return hw[IRQST]
+    bad = []
+    hw = atari()
+    if hw[IRQST] != 0xF7:
+        bad.append(f'IRQST with IRQEN 0, the serial port idle: ${hw[IRQST]:02X}, not $F7')
+    hw[SKCTL] = 0x23
+    hw[SEROUT] = 0x41
+    c0 = hw.mpu.processorCycles
+    busy, idle = at(hw, c0, 10) & 8, at(hw, c0, sim.SER_BYTE + SCANLINE) & 8
+    if (busy, idle) != (8, 0):
+        bad.append(f'IRQST bit 3 while a byte goes out {busy >> 3}, a byte\'s time on {idle >> 3}: '
+                   f'not 1 and 0')
+    for name, ctl, f1, f2, bit, cyc in (
+            ('timer 2 alone at 64 kHz, AUDF2 255', 0x00, 0, 255, 2, 256 * 28),
+            ('timers 1 and 2 joined at 15 kHz, a count of 40', 0x11, 40, 0, 2, 41 * SCANLINE)):
+        hw = atari()
+        hw[0xD208], hw[0xD200], hw[0xD202] = ctl, f1, f2
+        hw[STIMER] = 0
+        hw[IRQEN] = bit
+        c0 = hw.mpu.processorCycles
+        before, after = at(hw, c0, cyc - SCANLINE), at(hw, c0, cyc + SCANLINE)
+        if before & 3 != 3 or after & 3 != 3 & ~bit:
+            bad.append(f'{name}: IRQST ${before:02X} a line before {cyc} cycles, ${after:02X} '
+                       f'a line after (bit 1 up, then down, bit 0 up wanted)')
+        hw[IRQEN] = 0
+        if not hw[IRQST] & bit:
+            bad.append(f'{name}: IRQST bit 1 still down with IRQEN cleared')
+    hw = atari()                                       # timer 1 at 1.79 MHz: AUDF1 + 4
+    hw[0xD208], hw[0xD200] = 0x40, 100
+    hw[STIMER] = 0
+    hw[IRQEN] = 1
+    c0 = hw.mpu.processorCycles
+    if (at(hw, c0, 100) & 1, at(hw, c0, 104) & 1) != (1, 0):
+        bad.append('timer 1 at 1.79 MHz, AUDF1 100: IRQST bit 0 not up at 100 cycles and '
+                   'down at 104')
+    for order in ('IRQEN first', 'STIMER first'):     # the race, as timer 4's
+        hw = atari()
+        hw[0xD208], hw[0xD202] = 0, 255
+        for r in ((IRQEN, STIMER) if order == 'IRQEN first' else (STIMER, IRQEN)):
+            hw[r] = 2
+        early = not hw[IRQST] & 2
+        if early != (order == 'IRQEN first'):
+            bad.append(f'timer 2, {order}: IRQST bit 1 {"latched" if early else "not latched"} '
+                       f'at once')
+    hw = atari(dead=True)                              # --pokeydead: timer 1 dead, 2 runs
+    hw[0xD208], hw[0xD200], hw[0xD202] = 0, 10, 10
+    hw[STIMER] = 0
+    hw[IRQEN] = 3
+    hw.mpu.processorCycles += 200 * SCANLINE
+    if hw[IRQST] & 3 != 1:
+        bad.append(f'--pokeydead: IRQST ${hw[IRQST]:02X} (bit 0 up, bit 1 down wanted)')
+    print(f'sim.py timers 1 and 2 (64 kHz, 15 kHz, 1.79 MHz, joined; the race; --pokeydead) '
+          f'and IRQST idle $F7 (bit 3 while a byte goes out): {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)

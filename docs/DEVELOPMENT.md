@@ -607,11 +607,39 @@ bytes a row). With no RAM at all, the fault round's pause
 (after the spoken fault) goes on to the ROM phase (`rid_go`, below).
 v0.15's chip phase in its place (`rphase`: each OS chip by a CRC-8,
 Atari's chips only) went with the 128K cartridge, the only build that
-still had it; its table (`romcrc8.asm`) is still in the show bank,
-unread, and `text.txt`'s `NEEDRAM` line in the standalone's image: taking
-either out moves that image's bytes.
+still had it; its table (`romcrc8.asm`, which `mkromid.py` still makes)
+stayed in the show bank, unread, until 0.16's room (below: no image
+assembles it now), and `text.txt`'s `NEEDRAM` line stays in the
+standalone's image (taking it out would move that image's bytes).
 
-**The codes: the tune's position logic** (`skind`; the signals' Task 15,
+**The room: the speaker's bank** (0.16, the flow-first plan's Task 1,
+call C2; its review's I6). The show bank had 206 bytes free before its
+font, and the flow-first plan's later tasks need about 1,100 there. Its
+speaker section (`spk_loop` to `sp_dl`, 1,105 bytes: POKEY out's round,
+below) needs no frame kernel, so it went to a bank of its own,
+`SPKBK` (`spkbank.asm`, assembled by `main.asm` with `DTBANK` =
+`SPKBK`; bank 117, after test 2's: `build.py`'s `build_car`, the plan's
+C15, `build/ridbanks.asm`'s number, `mkcar.py`'s `--deadafter`: a dead
+bank's tail and CRC32), with a copy of the tune's position logic: the
+show bank's `skind` is now `skind.asm`, the same file in both banks (the
+kinds' numbers and the codes this build takes, `V16_*`, in `kinds.asm`,
+no bytes); each bank gives it its own `sk_pa`, `skret` and `sdone`, so
+Y bit 6 no longer tells the speaker from the tune (the show bank's
+`skret` and `sdone` lost that test; bit 6 still tells the tune from the
+fault round's quiet wait, `rsnd`). `romcrc8.asm`'s table (277 bytes) and
+the speaker's line (`DT_SPK`, 44: `build/dtextspk.asm` now, SPKBK's only
+line) went too. Bytes free before the font: the show bank 206 -> 1,643;
+SPKBK 5,119 ($A000-$A800: the speaker section, its `skind`, its own
+`handover` and `ho_pia`, its line and the title row; the font at
+`FONTAT`); the other dead
+banks as before (the first 2,698, stage A's 310). The standalone keeps
+its bytes (763fc278...: `skind.asm` and `kinds.asm` are where its
+`show.asm` had them). Test 1's count of the cartridge's banks
+(`selfchk`, `SKBANKS`) doesn't take SPKBK in yet: its CRC32 is in its
+tail for when it does.
+
+**The codes: the tune's position logic** (`skind`, `skind.asm`: the show
+bank's and SPKBK's; the signals' Task 15,
 `signals.txt`'s rows 20-29, the design's G4-G6). Each frame that ends a
 note or a gap, `skind` works out the kind X at Y's position (bits 1-5:
 each note and each pause is a position) from the results alone (DDRA,
@@ -641,8 +669,8 @@ four to end). An OS chip's part: 1 when row 9's line, stage A's, says
 `OS XL/XE` (its fourth character), else the 400/800's first slot whose
 `R_IDS` is `OSREPL` or more (unknown, not there, unstable or a
 replacement: 2 $D800, 3 $E000, 4 $F000); `OSREPL` is `romtab.asm`'s
-`ROM_REPL`, which the show bank doesn't assemble (`deadtest.py
---static`'s `static_os_part` checks the two agree). `skr` works out the
+`ROM_REPL`, which neither bank assembles (`deadtest.py --static`'s
+`static_os_part` checks it agrees in both). `skr` works out the
 position past doom and the marker once, keeps it in X while A finds the
 chip, then gives X the short count. The tables have 22 kinds (`T_KINDS`;
 mksignals.py's `DEAD`: v0.16's 14, `DEAD_STD`, then the marker's and the
@@ -699,11 +727,15 @@ then the round from its start, Y bit 7 clear so START's release is seen
 again (call P11). Not the ROM phase: with RAM its lines can't be spoken
 (`spk_n` sends a node to the speech bank only with DDRA, DDRB and S all
 nonzero) and its display banks show stage A's rows (`OSROW`) with DDRA
-0. Every way on passes it: a press (`tick`, `spk_k`, `spk_sil`,
-`SPKTONE`, `sd_ff`) and a pass's end (`ph_n`). Only the show bank goes
-on, so only the show bank assembles `handover` (ruling R52: no other
-bank carries code it can't run; `deadtest.py --static` proves that no
-other bank has it). With `RAMOK`, `ho_pia` first names the PIA in stage
+0. Every way on passes it: a press (`tick`, `sd_ff`; SPKBK's `spk_k`,
+`spk_sil`, `SPKTONE`) and a pass's end (`ph_n`). Only the show bank and
+SPKBK go on, so only they assemble `handover` (`main.asm`'s `GOESON`;
+ruling R52: no other bank carries code it can't run, and since 0.16's
+room every bank that can go on has its own; `deadtest.py --static`
+proves that no other bank has it). SPKBK's `ho_pia` is the show bank's
+but for its way back, `sq_show` (the show bank's phase 0, Y = 0: its
+probes, then the round from its start, as `JMP show`). With `RAMOK`,
+`ho_pia` first names the PIA in stage
 A's results as stage A's own check would (ruling R50): `R_ROMBAD` bit 4
 (`$0400+$413`) and `BAD` over row 12's `PIA OK` (`$0400+120+33`, where
 `chips.asm`'s `BADAT 33` writes), A only, straight-line. So a PIA whose
@@ -717,8 +749,9 @@ up and down held, so the screen is off and the code begins again every
 frame, as with A1 from power-on; at 0 the gate still sets bit 4, at 1
 the pass turns into that fault before the gate.) With no RAM
 passed it writes nothing (the no-RAM round has the PIA turn). These
-stores and FX1's in `spk_loop` are the show bank's only writes to stage
-A's results, each behind a `RAMOK` (`--static`). Row 22 says why: with
+stores (in each bank) and FX1's in SPKBK's `spk_loop` are the only
+writes to stage A's results, each behind a `RAMOK` (`--static`). Row 22
+says why: with
 `RAMOK` and stage A's PIA BAD (`$0400+$413` bit 4) it shows
 `DT_KEYS_PIA`, `NO GO ON (PIA) SELECT=TONES OPTION=FLASH` (a check in
 blank row 21 like the others; the show bank's line only: `build.py`'s
@@ -754,19 +787,22 @@ then IRQST bit 2 must read 1 16 times, 0 inside 256 tries of 56 cycles
 (8 times the count; twice at 4x turbo: ruling R19), 0 8 more times, and
 1 8 times once IRQEN is cleared; IRQEN and AUDCTL back to 0). A steady bus fails
 one or the other ($D2 the first, $FF the second); a varying one passes
-both about 1 time in 2^96. Either fail goes to `spk_loop`: the title and
-`DT_SPK` (`POKEY BAD: BEEPS ON THE SPEAKER`, from `build/dtextshow.asm`:
-`text.txt`'s lines for the show bank only; the ROM phase's banks take
-`build/dtextrid.asm`, without it, and the standalone `mkdtext.py --std`'s)
-from a display list ANTIC runs alone (`sp_dl`), and the tune's code on
-GTIA's speaker, CONSOL bit 3 (bits 0-2 written 0: AHRM p 436). Which beep
-is the tune's own position logic, `skind`, run with Y bit 6 clear: its
-three ways out check that bit (`skret` plays kind X at `spk_note`, a
-pause position is only a pause, past the end is `spk_end`: the code
-again). The speaker's screen is always a fault (FX1, ruling R41: R39
-reversed): with the RAM passed, `spk_loop` first sets `R_ROMBAD` bit 3,
-POKEY's, at $0813 (behind a `RAMOK`, before its first `ISFAULT`: the
-speaker loop's one store to RAM, call P1), so its border is red and it
+both about 1 time in 2^96. Either fail goes to `sh_spk`, on to the
+speaker's bank (SPKBK, `spkbank.asm`: its `$A003` with Y = 0,
+`spk_loop`; above, the room): the title and `DT_SPK` (`POKEY BAD: BEEPS
+ON THE SPEAKER`, from `build/dtextspk.asm`, `text.txt`'s line for that
+bank only; the show bank takes `build/dtextshow.asm`, the ROM phase's
+banks `build/dtextrid.asm`, both without it, and the standalone
+`mkdtext.py --std`'s) from a display list ANTIC runs alone (`sp_dl`),
+and the tune's code on GTIA's speaker, CONSOL bit 3 (bits 0-2 written 0:
+AHRM p 436). Which beep is the tune's own position logic, `skind.asm`,
+the bank's copy, whose three ways out are SPKBK's own (`skret` is
+`spk_note`, which plays kind X; `sk_pa` makes a pause position a pause
+and no more; `sdone` is `spk_end`: the code again). The speaker's
+screen is always a fault (FX1, ruling R41: R39 reversed): with the RAM
+passed, `spk_loop` first sets `R_ROMBAD` bit 3, POKEY's, at $0813
+(behind a `RAMOK`, before its first `ISFAULT`: the speaker loop's one
+store to RAM, call P1), so its border is red and it
 plays doom, POKEY's code (the marker, 4 + 2 long, one short), or, if stage A also
 found an OS chip, ANTIC or GTIA bad, that part's code in its place (one
 part a round: `skr` plays `R_ROMBAD`'s lowest set bit's, so POKEY's
@@ -784,8 +820,9 @@ and the quiet (`spk_sil`, half units: doom's 1.4 s is 172 of them, past
 a quarter count's 255) are counted loops in A and X,
 each kept inside one page (`NOCROSS`: a branch to another page costs a
 cycle); Y keeps the position. A fresh START or fire (Y bit 7, set between
-beeps when none is down and `RAMOK`) goes on, looked at once a period
-and once a half unit. No RAM: round after round, never the ROM phase
+beeps when none is down and `RAMOK`) goes on (SPKBK's own `handover`),
+looked at once a period and once a half unit. No RAM: round after round,
+never the ROM phase
 (its lines are timed on POKEY until phase 1 gives them the plain show).
 `sim.py --nopokey` (with `--emptyread noise` and `--seed`) and the `spk-*`
 checks test it (`spk-pokeylate-fault`, `-xl`: POKEY lost by
@@ -2043,7 +2080,7 @@ CRC32); its outputs are committed, so the build never needs the dumps:
 | Output | What |
 |---|---|
 | `src/common/romtab.asm` | test 1's and stage A's CRC32 tables and names; the replacements' name numbers from `ROM_REPL` (inverse, no `REV`; item 3, never item 5); the game's table (`tab_game`), name and number, the last one, only where `ROMGAME` is defined |
-| `src/deadtest/romcrc8.asm` | v0.15's no-RAM chip phase (`rphase`, no longer built): the Atari chips' CRC-8s in its byte order. The show bank still holds the table, unread |
+| `src/deadtest/romcrc8.asm` | v0.15's no-RAM chip phase (`rphase`, no longer built): the Atari chips' CRC-8s in its byte order. No image assembles it now (0.16 took it out of the show bank, for room) |
 | `src/deadtest/crc32tab.asm` | stage A's CRC32 table |
 | `src/deadtest/romidsym.asm` | the 8 Mbit's ROM phase: its lines' numbers (`RT_<T>_*`), the floating bus's CRC-8s, the 400/800 candidate counts, the machine test's counts (equates only) |
 | `src/deadtest/romid.asm` | its CRC-8 tables (p1, p2), each candidate's CRC-8s per region and the machine test's two lists (`rm_8_*`, `rm_x_*`: $F000-$F7FF of each 400/800 $F000 chip and of each XL/XE image), each table under its own `RID_NEED_<label>` guard (stage A's banks take p1, `rid_t1`, for its CRC-8: FX7) |
@@ -2676,7 +2713,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `chipbank.asm` (the chips' bank: `chipchk` after the RAM test, D3's FX5), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_PIAX`; and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_PIAX`; and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -3053,10 +3090,12 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   (its banks, the word banks, the show bank's `rid_go` and `spk_n`): no
   stack, no zero-page or indirect use, no RAM operand, no write where RAM
   may be but the machine test's own (`RMC0`'s write test at $C000). The
-  show bank's probes and speaker loop (`show` to `sh_tune`, `spk_loop`
-  to `sp_gq`, `spk_sil` to `sp_dl`): no stack, no zero-page or indirect
-  use, no operand but the chips, the cartridge and ISFAULT's `LDA
-  $0813` (stage A's `R_ROMBAD`, read only with the RAM passed). The
+  show bank's probes (`show` to `sh_tune`) and SPKBK's position logic
+  and speaker loop (`skind` to `spk_loop`, `spk_loop` to `sp_gq`,
+  `spk_sil` to `sp_dl`): no stack, no zero-page or indirect use, no
+  operand but the chips, the cartridge, ISFAULT's `LDA $0813` (stage A's
+  `R_ROMBAD`, read only with the RAM passed), `skr`'s reads of row 9 and
+  `R_IDS` ($0403, $0810, $0811, the same) and FX1's one store. The
   console bank is walked twice: with the ROM phase's banks, as a machine
   with no RAM anywhere meets it (no RAM operand reached), and on its
   own, every instruction from `cb_go` to `cb_end` (`static_conbank`): no
@@ -3073,7 +3112,16 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   SKCTL 3, timer 4 doesn't count in init mode, IRQEN bit 2 set before
   STIMER with timer 4 on a 1-tick period latches at once and after it
   doesn't, `--pokeyt4dead` stops timer 4 alone, `--turbo 4` counts the
-  fill in POKEY cycles, `--pokeydead`'s reads $FF both ways, `--nopokey`
+  fill in POKEY cycles, `--pokeydead`'s reads $FF both ways; and
+  (`static_timers`, the flow-first plan's Task 1) timers 1 and 2: timer 2
+  alone at 64 kHz with AUDF2 255 runs out (IRQST bit 1 down) 256 x 28 =
+  7,168 cycles (4.0 ms) after STIMER, within a line; timers 1 and 2
+  joined at 15 kHz with a count of 40, 41 x 114 cycles; timer 1 on the
+  1.79 MHz clock with AUDF1 100, 104 cycles; IRQEN bit 1 set before
+  STIMER on a 1-tick period latches at once, after it doesn't;
+  `--pokeydead` stops timer 1, not timer 2; IRQST with IRQEN 0 and the
+  serial port idle reads $F7 (bit 3, serial output complete, 1 only
+  while a byte goes out); `--nopokey`
   reads $D2 on a 400/800 and $FF on an XL/XE everywhere in $D200-$D2FF
   and keeps nothing written there, varies with `--emptyread noise`, the
   same for the same `--seed`, and `--nopokeyat` only from its line (before
@@ -3145,10 +3193,19 @@ yet filled reading 0 before that; its timers don't count meanwhile: the
 AHRM, p 103 and p 112; timer 4 counts POKEY cycles, (N + 1) x 28 at 64
 kHz, p 105, from the later of STIMER and IRQEN; IRQEN bit 2 set while
 it is on a 1-tick period, AUDF 0 when STIMER last loaded it, as from
-power-on, latches at once, the worst case of a race, p 109, 123),
+power-on, latches at once, the worst case of a race, p 109, 123;
+timers 1 and 2 (the flow-first plan's Task 1; before it timer 1 ran out
+a fixed 4 ms after STIMER and timer 2 never): AUDF1 + 1 and AUDF2 + 1
+ticks of 64 kHz or 15 kHz (AUDCTL bit 0), AUDF1 + 4 cycles with timer 1
+at 1.79 MHz (bit 6), joined (bit 4) AUDF2:AUDF1 + 1 ticks (+ 7 cycles at
+1.79 MHz), IRQST bits 0 and 1 latched from the later of STIMER and their
+IRQEN bit's setting, the race as timer 4's; IRQST bit 3, serial output
+complete, unlatched: 1 while a byte goes out, 0 idle, so IRQEN 0 reads
+$F7: the MiSTer core's `pokey.vhdl`),
 `--nopokeyat SECS` (as `--nopokey` from SECS on: POKEY answers
 before; D3's FX5),
-`--pokeyt4dead` (timer 4 never runs out; RANDOM and timer 1 work),
+`--pokeyt4dead` (timer 4 never runs out; RANDOM and timer 1 work;
+`--pokeydead` stops RANDOM and timer 1, timers 2-4 run),
 `--pokeyt4until SECS` (with `--pokeyt4dead`: dead only until SECS, then
 working), `--turbo N` (the CPU N times as fast as the chips, 2, 4 or 8: the
 MiSTer's turbo), `--seed N` (the noise's seed, 9 if not given; given, it
@@ -3241,21 +3298,24 @@ Three proofs that the suite needs nothing from the OS ROM after it:
 `deadtest.py`'s `go-noE000`, `go-noD800`, `go-xl-romtrap`,
 `memtest-romtrap` and `memtest-noE000` use all three (the last two also
 check the long memory test's clock against the simulated time:
-`clock()`), `--static` checks that only the show bank has `handover`
-(every bank's labels, `build/dead<N>.lab`, the banks this build makes:
-R52), that it opens with the PIA's gate (`P_PIAX`'s `LDX DDRA`; no
-stack, zero page or RAM in it; its ways out to `ho_go` and `ho_pia`),
-that `ho_pia` is R50's bytes (a `RAMOK`, `JMP show`; `R_ROMBAD` bit 4,
-`BAD` over row 12's `PIA OK`, `JMP show`) and that its code from `ho_go`
-ends in `JMP $BFE0` with no OS ROM read; from the listings
-(`build/dead<N>.lst`) that every jump into `handover` lands on the gate,
-and that no dead bank has another `JMP $BFE0`; that every write below
-$A000 in the show bank's listing is a named one (to stage A's results
-only FX1's in `spk_loop` and R50's in `ho_pia`; the others the live
-input row's numbers, `LIVE`, the 8K check's `$3F00` and `ho_go`'s
-`$033D`-`$033F`); and
-`--layout` that the font is where the screens take it from (bank 0, the
-dead program banks).
+`clock()`), `--static` checks that only the show bank and SPKBK have
+`handover` (every bank's labels, `build/dead<N>.lab`, the banks this
+build makes: R52), that in each it opens with the PIA's gate
+(`P_PIAX`'s `LDX DDRA`; no stack, zero page or RAM in it; its ways out
+to `ho_go` and `ho_pia`), that `ho_pia` is R50's bytes (a `RAMOK`, a
+jump back; `R_ROMBAD` bit 4, `BAD` over row 12's `PIA OK`, the jump
+back: `show`, or SPKBK's `sq_show`, `LDX #6`, `LDY #0`, `JMP XBANK`)
+and that its code from `ho_go` ends in `JMP $BFE0` with no OS ROM read;
+from the listings (`build/dead<N>.lst`) that every jump into `handover`
+lands on the gate, and that no dead bank has another `JMP $BFE0`; that
+every write below $A000 in those two banks' listings is a named one (to
+stage A's results only FX1's in SPKBK's `spk_loop` and R50's in each
+`ho_pia`; the others the show bank's live input row's numbers, `LIVE`,
+its 8K check's `$3F00`, and each `ho_go`'s `$033D`-`$033F`); and
+`--layout` that the dead banks are a run from bank 5 and SPKBK after
+test 2's, each with a dead bank's tail and CRC32, and that the font is
+where the screens take it from (bank 0, the dead program banks,
+SPKBK).
 
 **The 400/800's ROM board** (the service manual's Fig 4-10; not with
 `--xl` or `--xe`, which keep their one 16K chip). Every socket gets

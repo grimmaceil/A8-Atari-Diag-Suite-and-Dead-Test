@@ -1,6 +1,7 @@
 ; made by tools/mkromid.py from src/common/roms.txt: do not edit
 ; v0.15's no-RAM chip phase (rphase, no longer built: the ROM phase took
-; its place). The show bank still holds this table, unread:
+; its place). No image assembles this table now (0.16 took it out of
+; the show bank, for room); kept for the record:
 ; the CRC-8 (polynomial $07, init 0, crc = table[crc EOR byte]) of each
 ; Atari production OS chip in the order rphase reads with no RAM: one X loop
 ; of 256, the chip's pages inside it (byte X of every page, then X+1);

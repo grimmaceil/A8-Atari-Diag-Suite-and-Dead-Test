@@ -444,6 +444,14 @@ name, and every screen shows it at the right of the title bar.
     `rep-typing-spk`, `rep-needram-spk`, `rep-badload` (each with `-xl`),
     `rep-final-banks-xl`, and the boot disk's `disk-sector-spk` (and
     `-xl`, `-menu`).
+  - **Room in the dead test's show bank** (the flow-first plan's Task 1;
+    nothing it does changes): the speaker's round with POKEY out moved to
+    a bank of its own (bank 117, `spkbank.asm`, after test 2's), with its
+    own copy of the hand-over and its PIA gate, and v0.15's unread CRC-8
+    table left the show bank: 1,643 bytes free there (was 206), for the
+    next tasks. The 8K standalone is byte for byte as before. The
+    simulator's POKEY gained timers 1 and 2 (64 kHz, 15 kHz, 1.79 MHz,
+    joined) and IRQST's idle bits ($F7). Checks: `spkbk-enter`, `-xl`.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

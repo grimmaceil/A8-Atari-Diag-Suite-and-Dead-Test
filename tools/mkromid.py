@@ -14,10 +14,10 @@ git, only these numbers and names), so the build never needs the dumps:
                             then the XEGS's game (tab_game, its name and
                             its number: only where ROMGAME is defined)
   src/deadtest/romcrc8.asm  v0.15's no-RAM chip phase (rphase, no longer
-                            built; the 8 Mbit's show bank still holds the
-                            table, unread): the CRC-8 of each Atari
-                            production chip in the order rphase read, a
-                            floating bus's, and the CRC-8 table
+                            built; no image assembles the table now: the
+                            show bank dropped it in 0.16): the CRC-8 of
+                            each Atari production chip in the order rphase
+                            read, a floating bus's, and the CRC-8 table
   src/deadtest/crc32tab.asm the CRC32 table (reflected, $EDB88320) as four
                             256-byte columns, for stage A
   src/deadtest/romidsym.asm the 8 Mbit's no-RAM ROM phase's symbols (equates
@@ -33,7 +33,7 @@ git, only these numbers and names), so the build never needs the dumps:
   src/deadtest/romtext.txt  the ROM phase's lines (tools/mkdtext.py's format)
 
 SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
-CRC32 (default //TRUENAS/Media/games/ATARI800/_sysroms, Mike's _sysroms).
+CRC32 (default //nas/share/ATARI800/_sysroms, Mike's _sysroms).
 The XEGS's game has no dump of its own: it is the first 8K of the XEGS's
 32K chip (XEGS32: the game, BASIC, the OS, in that order; --check says so).
 
@@ -63,7 +63,7 @@ import mkdtext   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LIST = ROOT / 'src' / 'common' / 'roms.txt'
-SYSROMS = Path('//TRUENAS/Media/games/ATARI800/_sysroms')
+SYSROMS = Path('//nas/share/ATARI800/_sysroms')
 OUT = {
     'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
     'romcrc8': ROOT / 'src' / 'deadtest' / 'romcrc8.asm',
@@ -465,7 +465,8 @@ def romcrc8_asm(roms):
                                 rom.crc32, rom))
     L = [f'; {HEAD}',
          "; v0.15's no-RAM chip phase (rphase, no longer built: the ROM phase took",
-         '; its place). The show bank still holds this table, unread:',
+         '; its place). No image assembles this table now (0.16 took it out of',
+         '; the show bank, for room); kept for the record:',
          '; the CRC-8 (polynomial $07, init 0, crc = table[crc EOR byte]) of each',
          '; Atari production OS chip in the order rphase reads with no RAM: one X loop',
          "; of 256, the chip's pages inside it (byte X of every page, then X+1);",

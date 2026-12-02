@@ -108,7 +108,8 @@ The other chips' faults (the dead test's chip checks):
   --gtiadead               GTIA's collision logic dead: P0PF-P3PF always read 0
   --pokeydead              POKEY's polynomial counter stopped (RANDOM always
                            reads $FF) and timer 1 dead (IRQST bit 0 never set);
-                           timers 3 and 4 (the dead test's clock) still count
+                           timer 2, and timers 3 and 4 (the dead test's clock),
+                           still count
   --nopokey                no POKEY at all: every read of $D200-$D2FF is the
                            machine's own empty bus (below: a chip not
                            there); writes there are kept nowhere and logged
@@ -202,6 +203,27 @@ every 64 kHz tick, and new AUDF values take only at its next reload
 bit 2 at once: the model latches it every time (the worst case, while no
 STIMER has loaded a longer count since); clearing IRQEN bit 2 releases it,
 STIMER doesn't (p 123).
+Timers 1 and 2 (the AHRM's POKEY chapter; the MiSTer core's pokey.vhdl,
+its clock selection and reloads): from STIMER, timer 1 runs AUDF1 + 1
+ticks of the 64 kHz clock (28 POKEY cycles) or the 15 kHz one (114:
+AUDCTL bit 0), or AUDF1 + 4 cycles on the 1.79 MHz clock (bit 6); timer 2
+AUDF2 + 1 ticks; joined (bit 4) timer 2 counts timer 1's underflows,
+AUDF2:AUDF1 + 1 ticks (+ 7 cycles with timer 1 at 1.79 MHz), timer 1
+underflowing after AUDF1 + 1 ticks and then every 256 within it. Each
+reloads and runs again when it runs out. IRQST bit 0 (timer 1) and bit 1
+(timer 2) fall when it runs out with that IRQEN bit set, from the later of
+STIMER and the bit's setting, and stay down (latched) until the IRQEN bit
+is cleared. The counts are AUDCTL, AUDF1 and AUDF2 as they are when IRQST
+is read (a program writes them before its STIMER). The race above is
+modelled for them as for timer 4: IRQEN bit 0 or 1 set while that timer is
+on a 1-tick period (AUDF1, or AUDF2 or with bit 4 AUDF2:AUDF1, 0 at the
+last STIMER, or none since power-on) latches its bit at once.
+IRQST's other bits: bit 3 (serial output complete) is not latched and
+not masked by IRQEN: it reads 1 while a byte goes out (here a byte's time
+at 9600 baud, SER_BYTE, from its SEROUT write) and 0 when the port is
+idle (the core's IRQST read: serout_active); bits 4 and 5 (the serial
+port's interrupts, not modelled) read 1; bits 6 and 7 the keyboard's and
+BREAK's (above). So IRQEN 0 and the port idle read $F7.
 GTIA's speaker (CONSOL bit 3, $D01F) is in the sound log: each write that
 changes CONSOL is an event (--events), and the speaker: line at the end
 gives the beeps it made (changes of bit 3 no more than 10 ms apart are one
@@ -387,6 +409,9 @@ class Atari:
         self.t4fast = True       # timer 4's counter on a 1-tick period (its AUDF 0
                                  # at the last STIMER, or none since power-on)
         self.t4latch = False     # IRQST bit 2 latched by IRQEN set while it was
+        self.t12fast = [True, True]     # timers 1 and 2 the same (the docstring)
+        self.t12latch = [False, False]  # IRQST bits 0 and 1 latched so
+        self.irqen_on = [0, 0]   # the CPU cycle IRQEN bit 0, bit 1 was last set
         self.turbo = 1           # --turbo: CPU cycles to a POKEY/ANTIC cycle
         self.nopokey = False     # --nopokey: no POKEY, $D200-$D2FF the empty bus
         self.nopokeyline = 0     # --nopokeyat: from this line on (0: power-on)
@@ -539,6 +564,43 @@ class Atari:
         if ctl & 8:
             n = n << 8 | self.regs.get(0xD204, 0)
         return (n + 1) * (114 if ctl & 1 else 28)
+
+    def _t12(self, b):
+        """Timer 1 (b 0) or timer 2 (b 1), as the docstring has them: (its
+        underflows in one period, POKEY cycles from the period's start; the
+        period; whether it counts on the 1.79 MHz clock, which init mode
+        doesn't freeze)."""
+        ctl = self.regs.get(0xD208, 0)
+        f1, f2 = self.regs.get(0xD200, 0), self.regs.get(0xD202, 0)
+        tick = 114 if ctl & 1 else 28
+        hi = bool(ctl & 0x40)            # timer 1 on the 1.79 MHz clock
+        if not ctl & 0x10:               # each alone
+            p = (f1 + 4 if hi else (f1 + 1) * tick) if b == 0 else (f2 + 1) * tick
+            return [p], p, hi and b == 0
+        n = f2 << 8 | f1                 # joined: timer 2 counts timer 1's underflows
+        p = n + 7 if hi else (n + 1) * tick
+        if b == 1:
+            return [p], p, hi
+        return ([f1 + 4 + 256 * k for k in range(f2)] + [p] if hi
+                else [(f1 + 1 + 256 * k) * tick for k in range(f2 + 1)]), p, hi
+
+    def _t12out(self, b):
+        """IRQST bit b (0: timer 1, 1: timer 2) latched: an underflow (_t12)
+        from the later of STIMER and IRQEN bit b's setting up to now, or the
+        race's latch (the docstring). The caller has seen IRQEN bit b set."""
+        if self.t12latch[b]:
+            return True
+        if self.stimer is None:
+            return False
+        offs, period, hi = self._t12(b)
+        start = max(self.stimer_cyc, self.irqen_on[b])
+        if hi:
+            now = (self.mpu.processorCycles - self.stimer_cyc) // self.turbo
+            frm = (start - self.stimer_cyc) // self.turbo
+        else:
+            now = self._ran(self.stimer_cyc)
+            frm = now - self._ran(start)
+        return any(max(0, -((o - frm) // period)) * period + o <= now for o in offs)
 
     def ser_baud(self):
         """The rate a byte written to SEROUT now goes out at, or None when
@@ -800,7 +862,11 @@ class Atari:
                 return 0xFF
             if a == 0xD20E:      # IRQST: bit 6 latches a keypress while the
                 ln = self.line   # keyboard IRQ is enabled (masked or not),
-                v = 0xFF         # bit 7 BREAK, bit 0 timer 1 (~4 ms after STIMER)
+                v = 0xFF         # bit 7 BREAK, bits 0-2 timers 1, 2 and 4, bit 3 the
+                sending = (self.ser and   # serial output: 0 when no byte goes out
+                           self.mpu.processorCycles // self.turbo - self.ser[-1][0] < SER_BYTE)
+                if not sending:
+                    v &= ~0x08
                 if self.irqen & 0x40 and (any(self.irqen_line <= s <= ln for s, e in self.keys)
                                           or any(self.irqen_line <= e[0] <= ln
                                                  for e in self.presses if e[2] == 'KB')):
@@ -808,9 +874,10 @@ class Atari:
                 if self.irqen & 0x80 and any(self.irqen_line <= e[0] <= ln
                                              for e in self.presses if e[2] == 'BREAK'):
                     v &= ~0x80
-                if (self.irqen & 1 and self.stimer is not None
-                        and self._ran(self.stimer_cyc) > 63 * 114 and not self.pokeydead):
-                    v &= ~1
+                for b in (0, 1):     # timers 1 and 2 (_t12out; --pokeydead: timer 1 dead)
+                    if (self.irqen & (1 << b) and not (b == 0 and self.pokeydead)
+                            and self._t12out(b)):
+                        v &= ~(1 << b)
                 t4dead = self.pokeyt4dead and (self.t4until is None or ln < self.t4until)
                 if (self.irqen & 4 and not t4dead and (self.t4latch or (
                         self.stimer is not None
@@ -918,6 +985,13 @@ class Atari:
                     self.t4latch = True
                 if not v & 4:
                     self.t4latch = False
+                for b in (0, 1):             # timers 1 and 2: the same race, and
+                    m = 1 << b               # when each IRQEN bit was set
+                    if v & m and not self.irqen & m:
+                        self.irqen_on[b] = self.mpu.processorCycles
+                        self.t12latch[b] = self.t12fast[b]
+                    if not v & m:
+                        self.t12latch[b] = False
                 self.irqen, self.irqen_line = v, self.line
                 self.irqen_cyc = self.mpu.processorCycles
             if a == 0xD209:
@@ -928,6 +1002,8 @@ class Atari:
                 if ctl & 8:
                     n = n << 8 | self.regs.get(0xD204, 0)
                 self.t4fast = n == 0
+                f1, f2 = self.regs.get(0xD200, 0), self.regs.get(0xD202, 0)
+                self.t12fast = [f1 == 0, (f2 << 8 | f1 if ctl & 0x10 else f2) == 0]
             if a in (0xD01D, 0xD407):
                 self.pm[a] = v
             if a == 0xD20F:

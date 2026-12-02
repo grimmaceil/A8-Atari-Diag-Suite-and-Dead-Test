@@ -5,9 +5,10 @@
 # expectations. tools/mksignals.py reads it; tools/build.py runs it before
 # anything is assembled, so no tone or colour table is written by hand:
 #   build/signals.asm   the tone tables: report.asm's tt_* (the suite),
-#                       show.asm's sk_*, sk_ctl, sp_gq and the speaker's SPKK
-#                       lines (the dead test; the 8K standalone's from
-#                       [alternates]), and the alternates' flags
+#                       show.asm's sk_* and sk_ctl, the speaker's bank's
+#                       (spkbank.asm) sk_col, sp_gq and SPKK lines (the dead
+#                       test; the 8K standalone's from [alternates]), and
+#                       the alternates' flags
 #   build/signals.json  the elements, the colours, and every code below
 #                       expanded to its notes, for the checks (carttest.py's
 #                       sig_notes, sig_beeps)
@@ -33,8 +34,8 @@
 #            AUDCTL bit 0; the dead test's alone, plan call P5)
 #   AUDF     the value written to AUDF1
 #   speaker  its pitch on the console speaker in the dead test's speaker
-#            loop (POKEY out: show.asm's SPKTONE, AUDF n's pitch at 64 kHz,
-#            n from this); - the speaker never plays it. (The suite's
+#            loop (POKEY out: spkbank.asm's SPKTONE, AUDF n's pitch at 64
+#            kHz, n from this); - the speaker never plays it. (The suite's
 #            speaker plays every note at one pitch, about 980 Hz:
 #            report.asm's delay.)
 #   length   seconds

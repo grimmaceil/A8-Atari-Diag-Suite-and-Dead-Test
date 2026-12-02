@@ -18,6 +18,9 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
                     dead test's: src/cart/chipbank.asm), a code bank
   then              test 2's bank (--kbbank at --kb-at, after the chips':
                     D3's FX9), a system bank as 1 and 2 are
+  then              the dead test's banks after it (--deadafter, from
+                    --deadafter-at: the speaker's bank, SPKBK, the
+                    flow-first plan's Task 1), dead banks as the others
   every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
                     powers up in bank 0, or bank 127 on older ones): the
                     power-on jump to bank 0, the bank's sum, the bank
@@ -106,6 +109,11 @@ def main():
                     '$A000 (src/system/main.asm with WANT_KB)')
     ap.add_argument('--kb-at', type=int, help="the bank --kbbank goes in (after the chips' bank; "
                     'the banks between are empty)')
+    ap.add_argument('--deadafter', action='append', default=[], metavar='BIN',
+                    help="a dead test bank after test 2's (in bank order: the speaker's, "
+                    'SPKBK on), a dead bank as --deadbank\'s')
+    ap.add_argument('--deadafter-at', type=int, help='the bank the first --deadafter goes in '
+                    "(after test 2's; the banks between are empty)")
     ap.add_argument('--std8k', metavar='ROM', help='the standalone dead test: the .car (type '
                     '1) and this raw 8K, from the one --deadbank')
     a = ap.parse_args()
@@ -169,6 +177,18 @@ def main():
             banks.append(bytearray(b'\xff' * TAILAT))
         kbbk = len(banks)
         banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
+    if a.deadafter:
+        if a.deadafter_at is None or a.deadafter_at < len(banks):
+            sys.exit(f"--deadafter-at {a.deadafter_at}: the dead banks after test 2's go after "
+                     f'bank {len(banks) - 1}')
+        while len(banks) < a.deadafter_at:
+            banks.append(bytearray(b'\xff' * TAILAT))
+        dead = [*dead, *range(len(banks), len(banks) + len(a.deadafter))]
+        for path in a.deadafter:
+            code = Path(path).read_bytes()
+            if len(code) > CODEMAX:
+                sys.exit(f'{path}: {len(code)} bytes, a dead bank holds {CODEMAX}')
+            banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     if len(banks) > nbanks:
         sys.exit(f'the programs take {len(banks)} banks, the cartridge has {nbanks}')
     while len(banks) < nbanks:
@@ -192,7 +212,10 @@ def main():
           + (f", the chips' bank {chipbk} ({len(Path(a.chipbank).read_bytes())} bytes of "
              f'{CODEMAX})' if chipbk is not None else '')
           + (f", test 2's bank {kbbk} ({len(Path(a.kbbank).read_bytes())} bytes of "
-             f'{CODEMAX})' if kbbk is not None else ''))
+             f'{CODEMAX})' if kbbk is not None else '')
+          + ''.join(f', {Path(p).name} in bank {a.deadafter_at + i} '
+                    f'({len(Path(p).read_bytes())} bytes of {CODEMAX})'
+                    for i, p in enumerate(a.deadafter)))
 
 
 if __name__ == '__main__':

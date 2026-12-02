@@ -36,8 +36,8 @@ no kind of its table plays.
 The file's form is in its own head. What this tool adds:
 - The tables' layout: which elements each program's tone table holds, in
   the order its code numbers its kinds (SUITE: report.asm's tt_*,
-  defs.asm's T_*; DEAD: show.asm's sk_* and T_*), and how each table
-  writes a value:
+  defs.asm's T_*; DEAD: show.asm's sk_* and kinds.asm's T_*), and how
+  each table writes a value:
   - the suite (report.asm): tt_frq AUDF, tt_col the flash colour, tt_len
     and tt_gap in units (256 scan lines, timed by its delay); a kind under
     RPSYS, RPNOTE or RPMARK only where report.asm assembles it so (each
@@ -48,7 +48,8 @@ The file's form is in its own head. What this tool adds:
     SG_SU_GSL, the scan lines of quiet the suite's code waits after a
     note's own (g1's), so the quiet is g3's (in fours, G5) or gs's (its
     1.4 s, G6) in all (report.asm's run);
-  - the dead test (show.asm, the 8 Mbit's): sk_frq AUDF, sk_ctl AUDCTL
+  - the dead test (the 8 Mbit's show.asm and spkbank.asm, its speaker's
+    bank): sk_frq AUDF, sk_ctl AUDCTL
     ($08: voices 3 and 4 joined at 64 kHz; $09: at 15 kHz, every voice),
     sk_col, sk_lnl/h the note's count for the joined timer at its clock
     (units x 1042 - 1 at 64 kHz, units x 256 - 1 at 15 kHz), sk_gpl/h the
@@ -91,7 +92,7 @@ SUITE_SPK = LINES_PER_S / 16    # Hz: the suite's speaker (report.asm's delay
 PROGS = ('dead', 'suite')
 ELCOLS = ('hz', 'clock', 'audf', 'speaker', 'length', 'flash', 'after', 'quiet')
 CODECOLS = ('meaning', 'shape', 'status', 'part', 'phrase', 'screen', 'serial', 'images')
-MAXPOS = 31                     # the dead test's tune positions: Y bits 1-5 (show.asm's
+MAXPOS = 31                     # the dead test's tune positions: Y bits 1-5 (skind.asm's
                                 # skind; position 31 is the one past a 30-long code's end)
 
 # The tables' layout: (the code's name for the kind, the element or tune,
@@ -108,10 +109,10 @@ SUITE_RUN = ('long', 'short', 'rlong', 'rshort', 'closer', 'passbeep')
 # table), then the signals' Task 15's: the chip marker's two blips, and
 # the kinds whose quiet is another gap than their element's (ELEMENT/GAP:
 # that element with that [gaps] gap after it). Gaps are kinds, not tune
-# positions (show.asm's skind: Y's bits 1-5 count notes and pauses only):
+# positions (skind.asm's skind: Y's bits 1-5 count notes and pauses only):
 # a count's last note has 1.4 s after it (g7: between where and what,
 # before the closer: G6), the fourth with more after it 0.6 s (g3: in
-# fours, G5). The code picks them (show.asm's SKLONG, sk_k, SXLONG,
+# fours, G5). The code picks them (skind.asm's SKLONG, sk_k, SXLONG,
 # sk_kr); positions() checks that every note a dead-test code plays has
 # its kind here, its element with its quiet.
 DEAD_STD = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'closer15', None),
@@ -984,7 +985,8 @@ def tables(sig):
             '; fourth with more to come: in fours, G5) or gs (the suite\'s 1.4 s, G6)',
             f'SG_SU_G3L\t= {more["g3"] * UNIT}\t; g3, {sig["gaptext"]["g3"]} s',
             f'SG_SU_GSL\t= {more["gs"] * UNIT}\t; gs, {sig["gaptext"]["gs"]} s', '',
-            '; ---- the dead test: show.asm\'s tune (sk_*, the 8 Mbit\'s) and its speaker loop',
+            '; ---- the dead test: show.asm\'s tune (sk_*, the 8 Mbit\'s) and its speaker loop '
+            '(spkbank.asm)',
             *macro('SG_SK_FRQ', checks(de, 'DEAD') + rowlines(de, 'dta',
                    lambda x: str(el[x[2]]['audf'])), 'sk_frq: AUDF at the note\'s clock'),
             *macro('SG_SK_CTL', rowlines(de, 'dta', lambda x: f'${AUDCTL[el[x[2]]["clock"]]:02X}'),

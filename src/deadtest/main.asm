@@ -11,6 +11,8 @@
 ;   ROMID       the 8 Mbit: with no RAM anywhere the ROM phase
 ;               (romid/common.asm), in banks RIDBK on (build/ridbanks.asm)
 ;   RIDTURN     a ROM-phase turn's display bank (romid/turn.asm), T_<T>
+;   SPKBK       (build/ridbanks.asm) the speaker's bank, with DTBANK = SPKBK:
+;               POKEY out's round (spkbank.asm), after test 2's bank
 ; Every dead bank starts with the same three entries:
 ;   $A000  cold start (the tail's stub, from whichever bank the cartridge
 ;          powered up in)
@@ -148,11 +150,17 @@ sb_n
 	icl 'stageb.asm'
 	.endif
 	.if DTBANK=DEADBK+1
+GOESON	= 1			; (this bank goes on: handover, below)
 	icl 'show.asm'
-	icl '../../build/dtextshow.asm'	; (text.txt without NEEDRAM, with SPK: build.py)
-	icl 'romcrc8.asm'	; (v0.15's chip phase's table: no longer read)
+	icl '../../build/dtextshow.asm'	; (text.txt without NEEDRAM and SPK: build.py)
 	.ifdef SPEECH
 	icl '../../build/speech.asm'
+	.endif
+	.endif
+	.ifdef ROMID		; the speaker's bank (POKEY out: the show bank's
+	.if DTBANK=SPKBK	; probes failed)
+GOESON	= 1			; (this bank goes on: handover, below)
+	icl 'spkbank.asm'
 	.endif
 	.endif
 	.ifdef STANDALONE
@@ -170,7 +178,8 @@ SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 	.endif
 
 ; phase: Y says which: 0 the results (the show bank), 1 stage A; in a
-; ROM-phase bank, its turn (Y: romid/common.asm).
+; ROM-phase bank, its turn (Y: romid/common.asm); in the speaker's bank, 0
+; its round.
 phase
 	.if DTBANK=DEADBK+1 .or .def STANDALONE
 	cpy #0
@@ -188,6 +197,13 @@ phase
 	.ifdef RIDTURN
 	jmp rid_in		; a turn's display bank
 	.endif
+	.ifdef ROMID
+	.if DTBANK=SPKBK
+	cpy #0
+	bne *+5
+	jmp spk_loop		; the speaker's round (show.asm's sh_spk)
+	.endif
+	.endif
 	jmp *			; (no other phase)
 
 ; handover: on to the suite with no OS ROM routine (Mike, 2026-11-27: "don't
@@ -197,22 +213,24 @@ phase
 ; sets the chips and the PIA itself (common/boot.asm). GTIA is cleared here
 ; as the OS's start cleared it (player 0 drew the bit boxes); POKEY and
 ; ANTIC are the entry's. $033D-$033F: the XL/XE OS takes them for its
-; warm-start magic (a RESET later must start cold). Only the show bank
-; jumps here (deadtest.py --static), so only the show bank has it (ruling
-; R52: each format carries only code it can run; not the standalone, which
-; never goes on, nor a ROM-phase bank, which never hands over).
+; warm-start magic (a RESET later must start cold). Only the banks that
+; can go on jump here, the show bank and the speaker's (SPKBK: its fresh
+; press), so only they have it, GOESON (deadtest.py --static; ruling R52:
+; each format carries only code it can run, every bank that can go on has
+; its own; not the standalone, which never goes on, nor a ROM-phase bank,
+; which never hands over).
 ; First the PIA's gate (FX2; ruling R42, until phase 1's P_PIA replaces
-; it): probe.asm's P_PIAX (show.asm includes it), the ROM phase's PIA
-; turn's check, with no RAM. The RAM test's results are in the PIA (DDRA,
-; DDRB), so with the PIA bad they can't be trusted: with it out on a
-; random bus "RAM passed" and START (GTIA out too) read by chance. With
-; the PIA bad (a select fault, or any other wrong read) nothing goes on,
-; even a select fault with good RAM: show.asm's ho_pia, with the RAM
-; passed the PIA named in stage A's results (ruling R50), then the round
-; again from its start (show: the probes, then the tune; call P11), row
-; 22 saying so (frame.asm: DT_KEYS_PIA). With it good, on (ho_go): DDRA
-; and DDRB as they were.
-	.if [.not .def STANDALONE] .and [DTBANK=DEADBK+1]
+; it): probe.asm's P_PIAX (show.asm and spkbank.asm include it), the ROM
+; phase's PIA turn's check, with no RAM. The RAM test's results are in the
+; PIA (DDRA, DDRB), so with the PIA bad they can't be trusted: with it out
+; on a random bus "RAM passed" and START (GTIA out too) read by chance.
+; With the PIA bad (a select fault, or any other wrong read) nothing goes
+; on, even a select fault with good RAM: ho_pia (show.asm's; spkbank.asm's
+; the same), with the RAM passed the PIA named in stage A's results
+; (ruling R50), then the round again from its start (show: the probes,
+; then the tune; call P11), row 22 saying so (frame.asm: DT_KEYS_PIA).
+; With it good, on (ho_go): DDRA and DDRB as they were.
+	.ifdef GOESON
 handover P_PIAX ho_go,ho_pia,ho_pia
 ho_go	lda #0
 	sta DMACTL		; (the screen off while the suite starts)

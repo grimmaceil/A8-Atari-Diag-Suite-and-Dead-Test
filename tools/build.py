@@ -235,12 +235,12 @@ def mads(src, asm, out, defines):
 # sounds kept, the design's "Keeping v0.16's sounds"): every build assembles
 # the code that keeps v0.16's ways, with every alternate taken (SG_ALT:
 # build/signals.asm's other half), into build/scratch/v16-<name>: the show
-# bank (the dead test's tables, sq_t144, v0.16's codes under V16_CHIP,
-# V16_GROUP and V16_NORAM), the cartridge's bank 1 (the suite's table,
-# NOTICE's chirp in partial, RPNOTE's) and its bank 0 (the RAM's report,
-# RPRAM with CHIPCK: grouping.v16's way into rp_grp for a RAM bank,
-# rg_ram, and rp_have's test for the chips; the signals' Task 16b, from
-# Task 16a's review). Not a second build: three programs;
+# bank and the speaker's (the dead test's tables, sq_t144, v0.16's codes
+# under V16_CHIP, V16_GROUP and V16_NORAM), the cartridge's bank 1 (the
+# suite's table, NOTICE's chirp in partial, RPNOTE's) and its bank 0 (the
+# RAM's report, RPRAM with CHIPCK: grouping.v16's way into rp_grp for a RAM
+# bank, rg_ram, and rp_have's test for the chips; the signals' Task 16b,
+# from Task 16a's review). Not a second build: four programs;
 # the 8K standalone takes its alternates (mksignals.py's STANDALONE) on
 # every build anyway. A failure stops the build, as any assembly's does.
 ROTTED = []
@@ -451,6 +451,7 @@ def build_car(fast):
     wordbk = deadbk + DEADN + ridn        # (its words: build_dead's word_layout)
     chipbk = wordbk + len(word_layout(wordbk)[0])    # the chips' bank: after the words
     kbbk = chipbk + 1                     # test 2's bank (D3's FX9): after the chips'
+    spkbk = kbbk + 1                      # the speaker's (flow-first C15): after test 2's
     mads('cart', 'chipbank.asm', BUILD / f'{pre}-chip', dict(f, CHIPBK=chipbk))
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
@@ -493,15 +494,17 @@ def build_car(fast):
                      f"own equate, for putpass and final): make them agree")
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
+    dead, after = build_dead(fast, deadbk, speech=True, romid=True, spkbk=spkbk)
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcar.py'), str(car),
                     *[x for b in ('ram', 'sysa', 'sysb')
                       for x in ('--bank', str(BUILD / f'{pre}-{b}.bin'))],
                     '--mem', *map(str, me), '--data', str(hello), '--data-at', str(hellobk),
-                    *[x for d in build_dead(fast, deadbk, speech=True, romid=True)
-                      for x in ('--deadbank', str(d))],
+                    *[x for d in dead for x in ('--deadbank', str(d))],
                     '--dead-at', str(deadbk),
                     '--chipbank', str(BUILD / f'{pre}-chip.bin'), '--chip-at', str(chipbk),
                     '--kbbank', str(BUILD / f'{pre}-syskb.bin'), '--kb-at', str(kbbk),
+                    *[x for d in after for x in ('--deadafter', str(d))],
+                    '--deadafter-at', str(spkbk),
                     '--raw8m', str(raw)],
                    check=True)
     font_report(pre, me[1], kbbk)
@@ -653,21 +656,24 @@ def rid_lines(turn):
     return e
 
 
-def rid_texts(turn=None, show=False):
+def rid_texts(turn=None, show=False, spk=False):
     """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
     no turn, the frame kernel's lines (src/deadtest/text.txt) without
-    NEEDRAM (with ROMID, row 12 is blank) for every display bank
-    (build/dtextrid.asm), and with show the show bank's: those and SPK, the
-    speaker's line (POKEY out: show.asm), and KEYS_PIA, row 22 with the RAM
-    passed and the PIA bad (the hand-over's gate: FX2; a turn's bank never
-    has the RAM passed: frame.asm) (build/dtextshow.asm); with a turn,
+    NEEDRAM (with ROMID, row 12 is blank) and SPK for every display bank
+    (build/dtextrid.asm), and with show the show bank's: those and
+    KEYS_PIA, row 22 with the RAM passed and the PIA bad (the hand-over's
+    gate: FX2; a turn's bank never has the RAM passed: frame.asm)
+    (build/dtextshow.asm); with spk the speaker's bank's one line, SPK
+    (POKEY out: spkbank.asm, SPKBK; build/dtextspk.asm); with a turn,
     its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's order) and the
     tables of their fragments by r, rtfl and rtfh (row 9: romid/turn.asm)."""
     import mkdtext
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
+        keep = ((lambda n: n == 'DT_SPK') if spk else
+                (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK') and (show or n != 'DT_KEYS_PIA')))
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
-             if x[0] != 'DT_NEEDRAM' and (show or x[0] not in ('DT_SPK', 'DT_KEYS_PIA'))]
+             if keep(x[0])]
         return mkdtext.asm(e)
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
@@ -941,7 +947,7 @@ def rid_speech_asm(wb, tb):
     return '\n'.join(out) + '\n', turns
 
 
-def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
+def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None):
     """The dead test (src/deadtest/main.asm), once per bank: build/dead<N>.bin
     for banks deadbk on, or with std the standalone 8K (build/deadstd.bin).
     The font first (tools/mkfont.py). With romid (the 8 Mbit), every bank
@@ -958,7 +964,12 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     build/wbank.asm: src/deadtest/words/ packed by word_layout: RIDWB on,
     RIDWN of them, RIDW_<name> the bank each word starts in and
     RIDWI_<name> its entry there) and the show bank speaks (SPEECH,
-    build/speech.asm); romid needs speech (its turns speak)."""
+    build/speech.asm); romid needs speech (its turns speak). With romid too
+    the speaker's bank (spkbank.asm, by main.asm with DTBANK = spkbk: POKEY
+    out's round, the flow-first plan's Task 1), SPKBK in
+    build/ridbanks.asm, its line build/dtextspk.asm; it goes after test 2's
+    bank (build_car's spkbk), not after the words. Returns the banks from
+    deadbk on, in order, and the speaker's ([] without romid)."""
     fonts()
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkdtext.py'), '--std',
                     str(ROOT / 'src' / 'deadtest' / 'text.txt'),      # the standalone's lines
@@ -967,23 +978,27 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
     if std:
         out = BUILD / 'deadstd'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=0, DEADBK=0, STANDALONE=1))
-        return [Path(f'{out}.bin')]
+        return [Path(f'{out}.bin')], []
     rbanks, syms = rid_layout(deadbk) if romid else ([], {})
     wordbk = deadbk + DEADN + len(rbanks)
     wbanks, wb = word_layout(wordbk) if speech else ([], {})
     if romid:
         if not speech:
             sys.exit('build_dead: the ROM phase (romid) speaks: it needs speech')
+        if spkbk is None:
+            sys.exit("build_dead: romid's show bank goes on to the speaker's bank: it needs spkbk")
         f['ROMID'] = 1
-        syms = dict(syms, RIDWB=wordbk, RIDWN=len(wbanks),
+        syms = dict(syms, RIDWB=wordbk, RIDWN=len(wbanks), SPKBK=spkbk,
                     **{f'RIDW_{name}': n for name, (n, _) in wb.items()},
                     **{f'RIDWI_{name}': i for name, (_, i) in wb.items()})
         (BUILD / 'ridbanks.asm').write_text(
-            "; made by build.py (rid_layout): the ROM phase's turns and banks; do not edit\n"
+            "; made by build.py (rid_layout, build_dead): the ROM phase's turns and banks, "
+            "the words', the speaker's (SPKBK); do not edit\n"
             + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))
             + ''.join(f'{k}\t= {v}\n' for k, v in syms.items()), encoding='latin-1')
         (BUILD / 'dtextrid.asm').write_text(rid_texts(), encoding='latin-1')
         (BUILD / 'dtextshow.asm').write_text(rid_texts(show=True), encoding='latin-1')
+        (BUILD / 'dtextspk.asm').write_text(rid_texts(spk=True), encoding='latin-1')
         rspeech, rphrases = rid_speech_asm(
             wb, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')})
         (BUILD / 'rspeech.asm').write_text(rspeech, encoding='latin-1')
@@ -1042,7 +1057,13 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False):
               f'({wordbk}-{wordbk + len(wbanks) - 1}; {sum(len(b) for b in wbanks) - len(wb)} '
               f'bank changes inside words), {sum(size)} bytes of {len(size) * mkrread.CODEMAX}; '
               f'after them {mkcar_banks() - wordbk - len(wbanks)} banks free')
-    return outs
+    after = []
+    if romid:                          # the speaker's bank, after test 2's
+        out = BUILD / f'dead{spkbk}'
+        mads('deadtest', 'main.asm', out, dict(f, DTBANK=spkbk, DEADBK=deadbk))
+        rot('deadtest', 'main.asm', f'dead{spkbk}', dict(f, DTBANK=spkbk, DEADBK=deadbk))
+        after.append(Path(f'{out}.bin'))
+    return outs, after
 
 
 def mkcar_banks():
@@ -1056,7 +1077,7 @@ def build_deadstd(fast):
     """The standalone dead test: build/diag-deadtest.car (type 1) and .rom."""
     car, rom = BUILD / 'diag-deadtest.car', BUILD / 'diag-deadtest.rom'
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcar.py'), str(car),
-                    '--std8k', str(rom), '--deadbank', str(build_dead(fast, std=True)[0])],
+                    '--std8k', str(rom), '--deadbank', str(build_dead(fast, std=True)[0][0])],
                    check=True)
     return [car, rom]
 
