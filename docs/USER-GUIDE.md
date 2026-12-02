@@ -707,8 +707,8 @@ at once and checks that each keeps its own:
   as they were read), or on the 8 Mbit cartridge by the next round's own
   (see **Round after round**): the row turns to `PIA BAD`.
 - With no RAM, when the round gets to the PIA's line (with an A1 fault
-  from power-on, only where the empty bus varies or reads $FF: below),
-  the line says `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
+  from power-on, every round: below), the line says
+  `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
   `PIA        BAD` alone is any other fault: a PIA that doesn't keep
   what is written to it, or none there at all.
 - **The full diag** checks the PIA too: from a tape or disk, just before
@@ -737,11 +737,11 @@ pin 35 A0, pin 36 A1:
 The 800's own motherboard schematic wasn't checked; its PIA answers at
 the same addresses, which needs the same wiring.
 
-The dead test keeps its own results in the PIA, so such a fault can
-mislead it. With no RAM, a contact that lets go after the start is
-caught by the PIA's next line (every round checks it again). One broken
-from power-on is caught for A0, and for A1 where the empty bus varies or
-reads $FF:
+The dead test keeps banks 2 and 3's results in the PIA (bank 1's is in
+the processor), so such a fault can mislead it. With no RAM, a contact
+that lets go after the start is caught by the PIA's next line (every
+round checks it again). One broken from power-on is caught for A0, and
+for A1 whatever the empty bus reads (see its bullet):
 
 - **A0 not reaching the PIA:** banks 2 and 3 share one result (bank 1's
   is in the processor). With no

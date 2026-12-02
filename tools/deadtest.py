@@ -2361,8 +2361,11 @@ CHECKS = {
     # other turns' pages don't, and they go unspoken, as with no PIA). A1
     # from power-on spoils stage B's results before any check can see it:
     # PACTL's writes land in DDRA, so the RAM results and the flow bits
-    # share it (banks 1 and 2 BAD 76543210, never NO RAM; bank 3, in S, NO
-    # RAM; A1 at 1, DDRA's writes in PACTL, bank 3 BAD too), and what stage
+    # share it (since the flow-first plan's Task 4, bank 1's mask in S: at
+    # 0 banks 1 and 3 BAD 76543210, bank 2 NO RAM until the round's words
+    # have played, then BAD; at 1, DDRA's writes in PACTL, all three BAD
+    # from the start; sim.py --snap, 4 s and 30 s, on the default bus;
+    # before Task 4, with bank 3 in S, at 0 bank 3 NO RAM), and what stage
     # B leaves there depends on what missing RAM reads (FX12, D3 Task 11,
     # ruling R64; a Phase 0 limit, cured by phase 1's Task 2b). Where it
     # reads anything (a random bus, BUS800, the core's 400/800 and 130XE
@@ -2374,11 +2377,13 @@ CHECKS = {
     # the chips as at power-on; before it the next round stopped at its
     # first screen, the console at 46.94 s, 53.11 s). Where it holds the
     # last address byte (sim.py's default bus, the address's high byte),
-    # the first round stops there (ddra=$39: the console bank at 1.58 s,
-    # the show bank at 1.65 s, and nothing more) and the PIA is never named
-    # (rid-pia-a1-noram-quiet, -xl): the screen stays still, the RAM rows,
-    # DEAD TEST -- FAULT, NO RAM's keys row, the border the red flash's
-    # $38, AUDF1 121 (doom's first note) held, no word. A1 at 1 does the
+    # before the flow-first plan's Task 4 the first round stopped there
+    # (ddra=$39: the console bank at 1.58 s, the show bank at 1.65 s, and
+    # nothing more) and the PIA was never named: the screen still, the RAM
+    # rows, DEAD TEST -- FAULT, NO RAM's keys row, the border the red
+    # flash's $38, AUDF1 121 (doom's first note) held, no word; since Task 4
+    # it is named every round there too (rid-pia-a1-noram-quiet, -xl:
+    # below). A1 at 1 does the
     # same (measured on Task 2's build: the line every round on BUS800 and
     # on the XL/XE with --floatnoise). (Before D3 this comment said the ROM phase never comes: true
     # of the quiet bus only.) The PIA's turn meets A1 from 30 s on
