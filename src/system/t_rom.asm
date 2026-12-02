@@ -239,7 +239,8 @@ tr_ram
 	sta ROMHAVE
 	bne tr_np		; (always)
 	.endif
-tr_rd
+tr_rd	CRUMB OS		; the reads' crumb (defs.asm's CRUMB: the result
+				; takes the border back)
 	.ifdef C8RIDE		; the OS, twice: the CRC32 and a CRC-8 beside it,
 	lsr C8ONLY		; then the CRC-8 alone (crcid: RN_UNST where the
 	jsr osread		; two CRC-8s differ)

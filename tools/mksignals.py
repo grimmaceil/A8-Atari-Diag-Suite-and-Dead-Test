@@ -24,14 +24,18 @@ tools/build.py runs it before anything is assembled.
                                             31 tune positions, and every
                                             note it plays a kind of the
                                             dead test's table (DEAD)
+  python tools/mksignals.py --crumbs        the parts' crumbs: none a status
+                                            colour (STATUS), no two parts'
+                                            the same
   --signals v16                             take every [alternates] row:
                                             v0.16's sounds (for --asm,
                                             --json, --g2, --positions)
   --signal NAME=v16                         take one (closer=v16; repeatable)
 
 Exit 1 on a file it can't read, a guide table that differs, a G2 clash
-not on the lists, or a dead-test code over 31 positions or with a note
-no kind of its table plays.
+not on the lists, a dead-test code over 31 positions or with a note no
+kind of its table plays, or a part's crumb that is a status colour or
+another part's.
 
 The file's form is in its own head. What this tool adds:
 - The tables' layout: which elements each program's tone table holds, in
@@ -63,6 +67,11 @@ The file's form is in its own head. What this tool adds:
   Each program's first table macro checks the code's kind numbers against
   the layout (an .error), so a kind moved in one and not the other stops
   the build.
+- The parts' colours ([colours]' part rows: the flow-first plan's Task 3):
+  build/signals.asm's PC_<PART>, the part's own colour (its flash: d3
+  Task 17), and CRUMB_<PART>, its crumb (the border while a test of the
+  part runs: lda #CRUMB_<PART> / sta COLBK at the test's start); none a
+  status colour (STATUS: crumbrule, --crumbs).
 - The alternates (v0.16's sounds, the design's "Keeping v0.16's sounds"):
   build/signals.asm holds this build's tables and flags, SG_<NAME>_V16 =
   1 for an alternate taken, else 0, and under .ifdef SG_ALT every
@@ -94,6 +103,11 @@ ELCOLS = ('hz', 'clock', 'audf', 'speaker', 'length', 'flash', 'after', 'quiet')
 CODECOLS = ('meaning', 'shape', 'status', 'part', 'phrase', 'screen', 'serial', 'images')
 MAXPOS = 31                     # the dead test's tune positions: Y bits 1-5 (skind.asm's
                                 # skind; position 31 is the one past a 30-long code's end)
+# The status colours ([colours]' names): the steady border says how it went
+# (G14: red, green and yellow; purple, waiting for an answer; orange, the
+# friendly warning). No part's crumb is one of them (the flow-first plan's
+# Task 3: crumbrule), so a crumb never reads as a result.
+STATUS = ('green', 'yellow', 'red', 'orange', 'purple')
 
 # The tables' layout: (the code's name for the kind, the element or tune,
 # the assembler condition it is under). A tune takes a kind a note.
@@ -270,7 +284,7 @@ def flag(name):
 def read(path=SIGNALS, take=()):
     """The file, read and checked, with the alternates in take (names,
     closer.v16) in place of the values they replace: {'elements', 'gaps',
-    'colours', 'codes', 'alternates', 'taken', 'guide', 'source_md5'}."""
+    'colours', 'parts', 'codes', 'alternates', 'taken', 'guide', 'source_md5'}."""
     raw = path.read_bytes()
     sec = rows(raw.decode('utf-8'))
     for s in ('elements', 'gaps', 'colours', 'codes'):
@@ -300,13 +314,31 @@ def read(path=SIGNALS, take=()):
     colours = {}
     for n, ln in sec['colours']:
         p = ln.split()
+        if p[0] == 'part':
+            continue                            # (the parts: below, once every colour is in)
         if len(p) != 4 or not re.fullmatch(r'\$[0-9A-Fa-f]{2}', p[1]) \
                 or not re.fullmatch(r'#[0-9A-Fa-f]{6}', p[2]):
             raise Bad(f'line {n}: a colour is: name $value #RGB brightness')
         v = int(p[1][1:], 16)
         if int(p[3]) != v & 0x0F:
             raise Bad(f'line {n}: {p[0]}: brightness {p[3]}, but ${v:02X}\'s is {v & 0x0F}')
+        if p[0] in colours:
+            raise Bad(f'line {n}: colour {p[0]} twice')
         colours[p[0]] = {'value': v, 'rgb': p[2].upper(), 'brightness': int(p[3])}
+    parts = {}                                  # the part rows: part NAME flash crumb
+    for n, ln in sec['colours']:
+        p = ln.split()
+        if p[0] != 'part':
+            continue
+        if len(p) != 4 or not re.fullmatch(r'[A-Z]+', p[1]):
+            raise Bad(f'line {n}: a part is: part NAME flash crumb (NAME in capitals, the '
+                      f'two colours [colours] names)')
+        if p[1] in parts:
+            raise Bad(f'line {n}: part {p[1]} twice')
+        for c in p[2:]:
+            if c not in colours:
+                raise Bad(f'line {n}: part {p[1]}: no colour {c!r} in [colours]')
+        parts[p[1]] = {'flash': p[2], 'crumb': p[3]}
     elements = {}
     for n, ln in sec['elements']:
         p = ln.split()
@@ -375,8 +407,8 @@ def read(path=SIGNALS, take=()):
                       f'{len(guide[name][0][1])}')
         guide.setdefault(name, []).append((n, cells))
     return {'elements': elements, 'gaps': gaps, 'gaptext': gaptext, 'colours': colours,
-            'codes': codes, 'alternates': alts, 'taken': sorted(take), 'guide': guide,
-            'source_md5': hashlib.md5(raw).hexdigest()}
+            'parts': parts, 'codes': codes, 'alternates': alts, 'taken': sorted(take),
+            'guide': guide, 'source_md5': hashlib.md5(raw).hexdigest()}
 
 
 def variant(name, elements, gaps, gaptext):
@@ -760,6 +792,31 @@ def positions(sig):
     return top, bad
 
 
+def crumbrule(sig):
+    """The parts' crumbs (the flow-first plan's Task 3): none a status
+    colour (STATUS), no two parts' the same, so a border that stops in one
+    names its part and never reads as a result: (a line, the problems)."""
+    cols, parts = sig['colours'], sig['parts']
+    bad = [f'no status colour {c} in [colours] (mksignals.py\'s STATUS)'
+           for c in STATUS if c not in cols]
+    status = {cols[c]['value']: c for c in STATUS if c in cols}
+    if not parts:
+        bad.append('no part rows in [colours] (part NAME flash crumb)')
+    seen = {}
+    for name, p in parts.items():
+        v = cols[p['crumb']]['value']
+        if v in status:
+            bad.append(f'part {name}: its crumb {p["crumb"]} (${v:02X}) is the status colour '
+                       f'{status[v]}')
+        if v in seen:
+            bad.append(f'part {name}: its crumb ${v:02X} is part {seen[v]}\'s too')
+        seen.setdefault(v, name)
+    line = (f'the parts\' crumbs ({", ".join(f"{k} ${v:02X}" for v, k in seen.items())}): '
+            f'none a status colour ({", ".join(f"{c} ${v:02X}" for v, c in status.items())}), '
+            f'no two the same: {"PASS" if not bad else "FAIL"}')
+    return line, bad
+
+
 # ---------------------------------------------------------------------------
 # The guide's tables
 
@@ -791,6 +848,9 @@ def fill(cell, sig, n):
             k = k.pop()
             return ' + '.join(['4'] * (k // 4) + [str(k % 4)] * (k % 4 > 0)) if four else str(k)
         name, _, field = ref.rpartition('.')
+        pn, _, pc = name.partition('.')             # {PART.flash.X}, {PART.crumb.X}
+        if pn in sig['parts'] and pc in ('flash', 'crumb'):
+            name = sig['parts'][pn][pc]
         if name in el:
             e = el[name]
             if field in ('length', 'after', 'hz', 'audf'):
@@ -807,8 +867,8 @@ def fill(cell, sig, n):
         elif name in sig['gaptext'] and field == 'seconds':
             return sig['gaptext'][name]
         raise Bad(f'line {n}: {{{ref}}}: no such value (an element\'s length, after, hz, hz~N, '
-                  f'audf; a colour\'s rgb, value, brightness; a gap\'s seconds; a code\'s '
-                  f'{{ROW.dead.X}})')
+                  f'audf; a colour\'s rgb, value, brightness, and a part\'s, PART.flash.X and '
+                  f'PART.crumb.X; a gap\'s seconds; a code\'s {{ROW.dead.X}})')
     return re.sub(r'\{([^{}]+)\}', one, cell)
 
 
@@ -1042,6 +1102,20 @@ def standalone(std):
                                           5), 'sk_gph: high')]
 
 
+def partcols(sig):
+    """The parts' colours ([colours]' part rows): PC_<PART> and
+    CRUMB_<PART>, as signals.asm's lines."""
+    cols, parts = sig['colours'], sig['parts']
+    return ['; ---- the parts\' colours ([colours]\' part rows): PC_<PART> the part\'s own',
+            '; (its flash: d3 Task 17), CRUMB_<PART> its crumb, the border while a test of',
+            '; the part runs (the flow-first plan\'s Task 3: lda #CRUMB_<PART> / sta COLBK',
+            '; as the test starts; the status colours take it back at a result)',
+            *[f'PC_{k}\t= ${cols[p["flash"]]["value"]:02X}\t; {p["flash"]}'
+              for k, p in parts.items()],
+            *[f'CRUMB_{k}\t= ${cols[p["crumb"]]["value"]:02X}\t; {p["crumb"]}'
+              for k, p in parts.items()], '']
+
+
 def asm(sig, alt, std):
     """build/signals.asm: this build's tables and flags (sig's alternates),
     every alternate's under SG_ALT (build.py's rot check), the
@@ -1051,6 +1125,7 @@ def asm(sig, alt, std):
          '; Not to be edited: edit the file (or the layout in mksignals.py) and build.',
          f'; signals.txt md5 {sig["source_md5"]}; this build takes '
          f'{", ".join(sig["taken"]) or "no alternate"}', '',
+         *partcols(sig),
          '\t.ifdef SG_ALT\t; build.py\'s rot check: every alternate taken',
          *tables(alt), '\t.else', *tables(sig), '\t.endif', '', *standalone(std), ''])
 
@@ -1068,7 +1143,10 @@ def doc(sig, std):
             'taken': sig['taken'],
             'alternates': {a: [[t, v] for _, t, v in r] for a, r in sig['alternates'].items()},
             'elements': {k: plain(e) for k, e in sig['elements'].items()}, 'gaps': sig['gaps'],
-            'colours': sig['colours'], 'codes': codes,
+            'colours': sig['colours'],
+            'parts': {k: {c: sig['colours'][p[c]]['value'] for c in ('flash', 'crumb')}
+                      for k, p in sig['parts'].items()},
+            'codes': codes,
             'tables': {'suite': lay(SUITE), 'dead': lay(DEAD)},
             'standalone': {'taken': std['taken'],
                            'elements': {k: plain(e) for k, e in std['elements'].items()}}}
@@ -1107,6 +1185,8 @@ def main():
     ap.add_argument('--g2', action='store_true', help='G2: no two messages share a rhythm')
     ap.add_argument('--positions', action='store_true', help='the dead test\'s codes within '
                     f'{MAXPOS} tune positions')
+    ap.add_argument('--crumbs', action='store_true', help='the parts\' crumbs: no status colour, '
+                    'none shared')
     a = ap.parse_args()
     if a.guide and not (a.check or a.write):
         ap.error('--guide takes --check or --write')
@@ -1123,6 +1203,10 @@ def main():
             print(f'the dead test\'s codes: the longest {top} tune positions (row {cid} '
                   f'{show(tuple(sorted(params.items())))}), of {MAXPOS}: '
                   f'{"PASS" if not b else "FAIL"}')
+            bad += b
+        if a.crumbs:
+            line, b = crumbrule(sig)
+            print(line)
             bad += b
         if a.g2:
             lines, b = g2(sig)
@@ -1143,7 +1227,7 @@ def main():
                       lambda m: '[' + re.sub(r'\s+', ' ', m[1]) + ']',   # on one line)
                       json.dumps(doc(sig, std), indent=1))
         a.json.write_text(body, encoding='utf-8')
-    if not (a.asm or a.json or a.guide or a.g2 or a.positions):
+    if not (a.asm or a.json or a.guide or a.g2 or a.positions or a.crumbs):
         n = sum(len(c['expand']) for c in sig['codes'].values())
         print(f'{where}: {len(sig["elements"])} elements, {len(sig["codes"])} codes ({n} '
               f'expansions), {len(sig["alternates"])} alternates: good')

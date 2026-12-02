@@ -479,6 +479,26 @@ name, and every screen shows it at the right of the title bar.
     the pass's hold (`GO8M`, `carttest.py`). Checks: `loop-good`,
     `loop-noram`, `loop-b2d4`, `loop-late-b2`, `loop-late-a0`,
     `go-pass-key` (each with `-xl`).
+  - **Each test paints the border with its part's colour while it runs**
+    (the flow-first plan's Task 3; Mike: "It could change the screen
+    color for each test then if it gets stuck we know where better"):
+    each part has a colour of its own (the signals file's part rows: the
+    OS white, the PIA cyan, POKEY pink, ANTIC blue, GTIA violet, RAM red)
+    and a dark shade of it, its crumb, which a test of the part paints on
+    the border as it starts; the result's status or the code's flashes
+    take the border back, so if the machine stops, the border's colour
+    says where. The dead test on the cartridge: the RAM test (darkest red,
+    $30, until Mike says otherwise), stage A's PIA check, OS reads, ANTIC,
+    GTIA and POKEY checks, the show's probes, the words, and with no RAM
+    the machine test and each line's turn, every round. The suite: its
+    RAM test, test 1's reads and the cartridge's chip probes, where the
+    image has room (not the boot disk's ROM piece, whose test 1 stays
+    yellow). No crumb is a status colour (the build and `--static` check
+    it). The 8K standalone is byte for byte as before (no room). The
+    guide's "Colours" has the parts' table. `sim.py --cpustop` (the CPU
+    stops at a label: a hang). Checks:
+    `crumb-order`, `crumb-order-noram`, `crumb-stop-ram`, `crumb-suite`
+    (each with `-xl`).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

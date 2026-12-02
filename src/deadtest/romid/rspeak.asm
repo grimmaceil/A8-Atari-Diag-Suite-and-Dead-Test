@@ -35,6 +35,7 @@
 	icl '../common/hw.asm'
 XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 	icl '../../build/ridbanks.asm'
+	icl '../../build/signals.asm'	; (CRUMB_OS: common.asm's RIDGO)
 	icl 'romid/common.asm'
 
 ; RVPAGE p: node Y of page p: to its bank: a word's (the last banks),

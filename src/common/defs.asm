@@ -60,6 +60,22 @@ C_GFLASH = C_GREEN+4
 ; image sees the flags (NOTICE), not only the part with the table.
 	icl '../../build/signals.asm'
 
+; CRUMB PART: the border in PART's crumb (build/signals.asm's CRUMB_<PART>,
+; from signals.txt's part rows) as a test of that part starts (the
+; flow-first plan's Task 3; Mike: "change the screen color for each test
+; then if it gets stuck we know where"), so a machine that stops in it
+; shows where; the result's status colour takes the border back. The
+; suite's: the RAM test (tape1's ramtest, stage 2's entry), test 1's reads
+; (t_rom.asm), the cartridge's chip probes (chipchk.asm). Not where the
+; image has no room (NOCRUMB: build.py's crumb_report prints which), which
+; keeps v0.16's yellow "testing" there.
+.macro CRUMB
+	.ifndef NOCRUMB
+	lda #CRUMB_:1
+	sta COLBK
+	.endif
+.endm
+
 ; Tone table (report.asm): frequency, flash color, length, the pause after.
 T_ALONG	= 0		; group A: long, red
 T_BSHORT = 1		; group B: short, red

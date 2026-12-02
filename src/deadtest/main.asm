@@ -25,6 +25,14 @@
 ; every bank that shows text; code and data stay below $BF00 (the code
 ; banks' CRC32 covers $A000-$BEFF) and below the font.
 	icl '../common/hw.asm'
+; The signals (src/common/signals.txt, tools/mksignals.py, made before
+; anything is assembled): the tone tables' macros (kinds.asm, show.asm,
+; spkbank.asm) and the parts' crumbs, CRUMB_<PART> (the flow-first plan's
+; Task 3: each test paints the border with its part's crumb as it starts,
+; so a machine that stops shows where; the status colours and the code's
+; flashes take the border back when a result shows). Not the standalone's:
+; no room, its md5 kept (build.py prints it).
+	icl '../../build/signals.asm'
 
 FONTAT	= $BC00			; 1K-aligned for CHBASE; chars 0-63 = 512 bytes
 XBANK	= $BFF0			; the tail's bank switch: bank X, then its $A003
@@ -104,6 +112,10 @@ c_pk	sta $D200,x
 	lda #$22		; normal playfield, display list DMA
 	sta DMACTL
 	.if DTBANK=DEADBK
+	.ifndef STANDALONE
+	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)
+	sta COLBK
+	.endif
 	jmp stageb		; the RAM test (stageb.asm), then sbdone
 	.else
 	jmp *			; (only the first dead bank is entered cold)
@@ -263,6 +275,9 @@ ho_gt	sta $D000,x
 	.endif
 
 	.ifndef STANDALONE
+	.if [[*+11]^[*+11+39]]&$F000	; (ANTIC's screen counter wraps at 4K: a
+	:[[*+11+39]&$F000]-[*+11] dta 0	; title row, scr, that would cross one
+	.endif				; starts at it, its display list before it)
 	icl 'screen0.asm'
 	.endif
 	.ifdef RIDTURN		; ANTIC's counters wrap: the display list's within

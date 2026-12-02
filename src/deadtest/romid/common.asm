@@ -174,7 +174,12 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 ; the screen off first, as RGCHK does: its display list is not there),
 ; with A = 0 (the chain's CRC from $00) and Y = 0. The machine test goes on
 ; to the machine's first turn's first bank (logic.asm's RMKEY and RMC0).
+; The border in the OS's crumb as the machine test starts (it reads the OS
+; ROM: the flow-first plan's Task 3; each turn paints its own, and its
+; display bank puts the status back when its line shows: turn.asm).
 .macro RIDGO
+	lda #CRUMB_OS
+	sta COLBK
 	lda PACTL
 	ora #2
 	sta PACTL

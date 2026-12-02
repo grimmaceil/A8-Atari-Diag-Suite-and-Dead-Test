@@ -8,7 +8,11 @@
 ; POKEY OK  PIA OK, BAD where one failed), row 13's (the live input row:
 ; the show bank fills in its numbers while a fault waits) and row 14's
 ; (what the ANTIC and GTIA checks measured: VCOUNT's top, GTIA's PAL/NTSC
-; flag, the tries).
+; flag, the tries). Each check paints the border with its part's crumb as
+; it starts (the flow-first plan's Task 3: build/signals.asm's
+; CRUMB_<PART>), so a machine that stops in one shows which; the show
+; bank's probes paint POKEY's next, and its tune's status takes the border
+; back.
 R_VTOP	= RB+$424		; VCOUNT's highest
 R_PREV	= RB+$425		; VCOUNT the read before
 R_WRAP	= RB+$426		; times VCOUNT went back down (frames)
@@ -27,7 +31,9 @@ R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 ; A1 not reaching it, its RS0, the control register is the direction
 ; register). Their results kept here meanwhile. Bit 4 of R_ROMBAD when it
 ; fails; CALLed (rstart), back through R_RET.
-ch_pia	lda DDRA
+ch_pia	lda #CRUMB_PIA
+	sta COLBK
+	lda DDRA
 	sta R_SV1
 	lda DDRB
 	sta R_SV2
@@ -67,7 +73,9 @@ ch_ik	lda R_SV1
 
 ; ANTIC: VCOUNT over about 3 frames: its top is 130 (NTSC, 262 lines) or 155
 ; (PAL, 312), and it wraps. Up to three tries.
-chips	lda #0
+chips	lda #CRUMB_ANTIC
+	sta COLBK
+	lda #0
 	sta R_TRY
 ch_try	inc R_TRY
 	lda #0
@@ -109,7 +117,9 @@ ch_vx	lda R_ROMBAD
 ; 155, NTSC 130), and player 0 over a text row sets its playfield
 ; collision, which HITCLR clears. Both need ANTIC: with ANTIC bad, GTIA
 ; isn't judged (row 12 shows -- for it).
-ch_g	lda R_ROMBAD
+ch_g	lda #CRUMB_GTIA
+	sta COLBK
+	lda R_ROMBAD
 	and #2
 	beq ch_g1
 	jmp ch_gk
@@ -190,6 +200,8 @@ ch_gk	lda #0
 ; under 9 ms). The two older checks are probe.asm's P_POKEY1 (on to ch_pk
 ; when both answer; RANDOM's first read in R_T), which the suite's chipchk
 ; runs too.
+	lda #CRUMB_POKEY
+	sta COLBK
 	P_POKEY0 ch_pb
 	P_TIMER ch_pb
 	P_POKEY1 ch_pk, R_T

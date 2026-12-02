@@ -458,7 +458,9 @@ code (4,293; 1,595 under $1700), each stage A ROM bank 310 bytes free
 before its font (was 504: the 179 and the two strings), the bank-2
 build's second `STREAD` ending at $4C89 (887 under $5000), and a good
 machine a frame sooner (17.44 s, 18.19 s on an XL/XE; `a-t4early`'s T
-2.086 s and 2.921 s).
+2.086 s and 2.921 s; with the flow-first plan's Task 3's crumbs stage A's
+POKEY check is a frame later again, T 2.103 s and 2.937 s, and its RAM
+code 4,318 bytes).
 
 Each chip is **read twice** (FX7, D3 Task 4, Mike's A 3): `crcpg` makes
 a CRC-8 (`R_C8`, B+$420: polynomial $07, init 0, crc = table[crc EOR
@@ -762,6 +764,65 @@ work. The cost in room: the show bank 1,643 -> 1,723 bytes free (`tick`'s
 and row 22's `ISFAULT`s and `rsnd`'s PACTL copy out, `ph_n`'s mask and
 jump in), the first dead bank 2,698 -> 2,691, SPKBK 5,119 (the same
 size), a turn's display bank 3,448 -> 3,496 (row 22's `ISFAULT` out).
+
+**The breadcrumbs** (the flow-first plan's Task 3; Mike: "It could change
+the screen color for each test then if it gets stuck we know where
+better"). Each test paints the border with its part's crumb as it starts,
+`lda #CRUMB_<PART>` / `sta COLBK` (two instructions, no RAM: the
+registers-only code's rule), and the result's status colour or the code's
+flashes take the border back: so a machine that stops shows in which test.
+The crumbs are `signals.txt`'s part rows (below: [The signals
+file](#the-signals-file)), `build/signals.asm`'s `CRUMB_<PART>`, which
+`main.asm` includes in every dead bank (`kinds.asm` no longer does), the
+read banks (`mkrread.py`'s sources) and the speech bank too. Where, today
+(Tasks 6, 9 and 14 change the order: the PIA probe first, the PIA's verdict
+last, the stuck sample):
+- stage B (RAM): `main.asm`'s `round`, just before `jmp stageb`, every round;
+- stage A: `ch_pia` (PIA), `rmach` (OS: the machine test, then the chips'
+  reads; not with the PIA bad, `onchk`), `chips` (ANTIC), `ch_g` (GTIA),
+  before `P_POKEY0` (POKEY);
+- the show bank: `show`, before its probes (POKEY); a phrase's start, `spkf`
+  and the pass's `ST_PASS` (POKEY: the words); `spdone` puts the status
+  back (green or red) when the words are over;
+- the ROM phase: `RIDGO` (`romid/common.asm`: the machine test, OS), each
+  ROM turn's first bank (`logic.asm`'s `RGCHK`, OS), each chip turn's check
+  (`turn.asm`'s `ri_t`, `TCRUMB`: ANTIC, GTIA, POKEY, PIA), a phrase's start
+  (`rd_n`, POKEY); `rs_nc` puts the status back, red (the ROM phase runs
+  only with no RAM), whenever a line shows (first, and in its hold).
+Not SPKBK: it starts no test of its own (the hand-over's PIA gate, `P_PIAX`,
+is left as it is: `static_handover` pins its first instruction, and Task 8
+takes the gate out). Not the 8K standalone (no room: its md5 kept). A good
+round's border (measured, a 48K 400/800): black, RAM's crumb for the RAM
+test (1.29 s), the PIA's, the OS's (0.68 s), ANTIC's, GTIA's, POKEY's (into
+the console bank's lines), the probes' POKEY, then the charge's green; with
+no RAM each line's crumb lasts its check (0.02-0.17 s) and the words' a
+phrase (0.9-1.8 s), red between. A round with a good RAM page is a frame
+longer (stage A's frame waits: a pass 17.45 s), the no-RAM round as
+before (49.69 s). The
+suite (`defs.asm`'s `CRUMB PART`, where the image has room; `NOCRUMB` keeps
+v0.16's yellow: only the boot disk's ROM piece, 3 bytes free; `build.py`'s
+`crumb_report` prints which): its RAM test (`tape1/main.asm`'s `ramtest`,
+and `stage2.asm`'s entry, whose yellow became the crumb), test 1's reads
+(`t_rom.asm`'s `tr_rd`, OS: the crumb lasts to test 1's result, the
+cartridge's count of its banks included) and the cartridge's chip probes
+(`chipchk.asm`: ANTIC, GTIA, POKEY, PIA). The checks: `crumb-order` (a good
+round's crumbs in order), `crumb-order-noram` (the no-RAM round's: the RAM
+test, the probes, the machine test and the OS turns, then each chip's
+turn), `crumb-stop-ram` (`sim.py --cpustop @SBBEG`: the CPU stopped at stage
+B's first instruction, a hang there, and the border's last write is RAM's
+crumb) and `crumb-suite` (the cartridge's suite: RAM, ANTIC, GTIA, POKEY, PIA,
+then the OS), each with its XL/XE twin; `deadtest.py`'s `crumbs` (the crumbs
+in that order among the border's writes) and `last_colbk`. `--static` (and
+the build) checks that no crumb is a status colour (`mksignals.py`'s
+`STATUS`: green $C8, yellow $1C, red $34, orange $28, purple $56) and that
+no two parts share one. The cost: the show bank 1,723 -> 1,683 bytes free,
+the first dead bank 2,691 -> 2,686, stage A's banks 310 -> 285 (its RAM code
+4,318 bytes of $1700), the chip turns' display banks 12-16 less, OD8's 47
+less (`main.asm` now starts a title row, `scr`, that would cross a 4K
+boundary at it, as OD8's did by 4 bytes); in the suite 5 bytes a crumb
+site (stage 2's entry none: its yellow's immediate changed), so the
+cartridge's bank 0 has 201 bytes before its font, bank 1 1,001 free,
+`diag-8k-02-rom` 18.
 
 **The keys** (Mike's going-on rules, every dead test): on a fault, and on
 the cartridge on a pass too (it loops: `tick`), `ANYKEY`
@@ -2477,7 +2538,18 @@ lines, 16.3 ms).
   and `g7` 0.2 s, leaves them.
 - `[colours]`: name, Atari value, RGB (the MiSTer's NTSC palette, as the
   guide's swatches: `tools/docshots.py`), brightness (the value's low
-  bits: checked).
+  bits: checked). Then the parts' rows (the flow-first plan's Task 3, d3
+  Task 17's table): `part NAME flash crumb`, two colour names each: the
+  part's own colour (OS $0E, PIA $AC, POKEY $4A, ANTIC $86, GTIA $68, RAM
+  the red flash) and its crumb, the border while its test runs (the
+  flash's hue at brightness 4: OS $04, PIA $A4, POKEY $44, ANTIC $84,
+  GTIA $64; RAM $30, the darkest red, as red $34 is a fault: the plan's
+  question to Mike, its recommendation until he answers, one row).
+  `build/signals.asm` gets `PC_<PART>` and `CRUMB_<PART>`, `signals.json`
+  `parts`, the guide's "The crumbs" table `{PART.flash.value}`,
+  `{PART.crumb.rgb}` and the like; `mksignals.py --crumbs` (the build;
+  `deadtest.py --static`) stops on a crumb that is a status colour
+  (`STATUS`: green, yellow, red, orange, purple) or another part's.
 - `[codes]`, columns split by `|`: the design's rows 1-14 and 20-32 (id,
   meaning, shape, status colour, part, phrase, screen text, serial text,
   images). The shape is what plays, as built: element and tune names in
@@ -3376,6 +3448,12 @@ Three proofs that the suite needs nothing from the OS ROM after it:
   differs from the suite's font is a `font:` line; with the cartridge off
   (its long memory test, whose font is characters 0-63 and whose sweep
   shows inverted bytes) characters 0-63 only.
+A hang where a test runs: `--cpustop @LABEL` (a dead bank's label, looked
+up in `build/dead<N>.lab` beside the `.car`, in the bank it is in) or
+`--cpustop [BANK:]ADDR` stops the CPU at that instruction's first fetch
+(a `cpustop:` line says when); time goes on and the chips keep what was
+last written, so the border keeps the crumb the test painted
+(`crumb-stop-ram`: the flow-first plan's Task 3).
 `deadtest.py`'s `go-noE000`, `go-noD800`, `go-xl-romtrap`,
 `memtest-romtrap` and `memtest-noE000` use all three (the last two also
 check the long memory test's clock against the simulated time:
@@ -3512,6 +3590,15 @@ Manual decides.
   gives `PIA BAD`, `bad-version.flt` must be refused. To end a file's
   faults: load `none.flt`, then F10. Its `sim/flt.py` writes new `.flt`
   files.
+- **Where a fault locks the machine** (the flow-first plan's Task 3:
+  Mike's request, from the fault runs that froze). Each test paints the
+  border with its part's crumb as it starts (the guide's "The crumbs"
+  table: RAM $30, the OS $04, the PIA $A4, POKEY $44, ANTIC $84, GTIA
+  $64), and a result's status takes it back: a run that freezes on a
+  dark border names the test it stopped in. Red, green, yellow and
+  orange are a result's, never a crumb (`mksignals.py --crumbs`); a
+  black border at a round's start is the cold start's, just before the
+  RAM test's crumb.
 - **By machine (D3's FX6, the diag's side).** "Empty reads: Like
   hardware", the default and every sample file's, reads a random byte on
   a 400/800 and on the 130XE setting (RAM XL 128K), and $FF on an XL/XE

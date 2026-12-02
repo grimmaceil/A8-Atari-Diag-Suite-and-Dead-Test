@@ -25,7 +25,9 @@ same beeps but where an image has no room for the newer sounds and
 keeps the older ones: the 8K standalone dead test, four 8K tapes, and
 the boot disk's ROM test and its RAM test on an 8K machine (see the
 guide's [beep
-code](docs/USER-GUIDE.md#the-beep-code)). **The
+code](docs/USER-GUIDE.md#the-beep-code)); the border's colour while a
+test runs ([the crumbs](docs/USER-GUIDE.md#the-crumbs)) is missing from
+the standalone dead test and the boot disk's ROM test. **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an
 8 Mbit MaxFlash flash cartridge (Atarimax), which you
@@ -140,6 +142,13 @@ longer made.
   lets go) is caught on a later round. A good machine holds its pass
   15 s each round and loops until you press a key, START or fire; a RAM
   fault still never goes on.
+- **If it stops, the border says where:** each test paints the border
+  with its part's colour (a dark shade: the RAM darkest red, the OS dark
+  grey, the PIA dark cyan, POKEY dark pink, ANTIC dark blue, GTIA dark
+  violet) while it runs, and the result's colour takes it back. Every
+  test of the dead test on the cartridge, and the suite's RAM test, ROM
+  test and chip checks (not the boot disk's ROM test, nor the standalone
+  dead test: no room).
 - **It doesn't stop on a sick chip.** Every wait is counted: a stuck
   ANTIC line counter scrambles the screen but the test goes on and says
   `ANTIC BAD`. With POKEY out, the beep code plays on the console speaker

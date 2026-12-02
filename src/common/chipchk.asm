@@ -35,7 +35,10 @@
 ; AUDCTL go back as the suite has them ($40, the keyboard latch for S,
 ; boot.asm; 0, the tones' 64 kHz clock): P_TIMER leaves IRQEN 0, P_POKEY1 1.
 ; Uses A, X, Y and CK*: zero page the suite's library leaves alone
-; (undercart.asm, before the RAM test, uses $8A-$8B too).
+; (undercart.asm, before the RAM test, uses $8A-$8B too). Each probe paints
+; the border with its part's crumb as it starts (defs.asm's CRUMB: the
+; flow-first plan's Task 3), so a machine that stops in one shows which;
+; the RAM summary's status takes the border back.
 GRAFP0	= $D00D			; player 0, written directly (no P/M DMA)
 HITCLR	= $D01E			; clears the collision registers
 P0PF	= $D004			; player 0's playfield collisions
@@ -50,7 +53,8 @@ CKRND	= $8B			; RANDOM's first read
 	icl '../deadtest/probe.asm'	; (macros: P_POKEY0, P_TIMER, P_POKEY1,
 					; FRAMESX, P_PIAX)
 
-chipchk	lda #0
+chipchk	CRUMB ANTIC
+	lda #0
 	sta CKBAD
 	sta CKTRY
 ck_try	inc CKTRY		; ANTIC: VCOUNT's top and its wraps
@@ -86,7 +90,8 @@ ck_vb	lda CKTRY		; again, up to three times
 	lda #2
 	sta CKBAD
 
-ck_g	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
+ck_g	CRUMB GTIA
+	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
 	beq ck_p		; stage 2's scr_on: its text under player 0)
 	lda CKBAD		; and ANTIC good (its only bit so far)
 	bne ck_p
@@ -135,7 +140,8 @@ ck_gb	lda #4
 ck_gk	lda #0
 	sta GRAFP0
 
-ck_p	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
+ck_p	CRUMB POKEY
+	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
 	P_TIMER ck_pb
 	P_POKEY1 ck_pk, CKRND
 ck_pb	lda CKBAD
@@ -150,6 +156,7 @@ ck_pk	lda #$40		; IRQEN and AUDCTL as the suite has them
 ; wrote it and lr_pass's BASIC-out write keeps it (bit 1 set), and
 ; xlram.asm's underos and xebanks put PORTB back as they read it (PBSAVE:
 ; with DDRB $FF, the latch).
+	CRUMB PIA
 	jsr piachk
 	bcc ck_x
 	lda CKBAD

@@ -85,9 +85,13 @@
 ; not full: a floating bus never has every bit both 0 and 1, a chip's code
 ; always has), UNSTABLE, BAD BIT n. Falls through with X = p1 of R; a
 ; result goes on with Y = its line to rg_sh, or to rg_un (UNSTABLE): both
-; are the using macro's, rg_sh within a branch of the end.
+; are the using macro's, rg_sh within a branch of the end. First the
+; border in the OS's crumb: a ROM turn's first bank starts its test (the
+; flow-first plan's Task 3; its display bank puts the status back).
 .macro RGCHK
 	RIDNEED rid_t1
+	lda #CRUMB_OS
+	sta COLBK
 	lda #0			; the screen off: the display list is in the display
 	sta DMACTL		; bank; ANTIC would show this bank's code as one
 	ldy #0			; p1 of the socket (Y the byte index; A = 0)

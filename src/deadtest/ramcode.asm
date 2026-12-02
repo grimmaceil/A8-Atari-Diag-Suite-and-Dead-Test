@@ -127,7 +127,9 @@ rstart	lda #$FF		; no chip unstable yet (unst)
 	and #16			; through port B, so with the PIA bad (bit 4) the
 	beq rmach		; OS is not judged (onchk)
 	jmp onchk
-rmach	lda PBCTL		; the machine (common/machtest.asm, as the suite's
+rmach	lda #CRUMB_OS		; the OS reads' crumb (the flow-first plan's Task 3:
+	sta COLBK		; the machine test, then each chip's reads)
+	lda PBCTL		; the machine (common/machtest.asm, as the suite's
 	and #$FB		; entry tells it): PB0 switching the OS ROM out is
 	sta PBCTL		; an XL/XE. Port B all outputs meanwhile (its latch
 	lda DDRB		; is $FF: stage B), DDRB (bank 2's result) kept

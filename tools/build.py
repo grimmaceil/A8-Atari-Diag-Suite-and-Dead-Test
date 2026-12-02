@@ -186,7 +186,9 @@ def signals():
     build/signals.json (the checks' expectations: carttest.py's sig_notes),
     with the alternates SIGNAL_ARGS takes (main: --signals v16, --signal
     NAME=v16), and checks every dead-test code within its 31 tune
-    positions; then, from the file as it is (the release's: no alternate),
+    positions and the parts' crumbs (none a status colour, none shared: the
+    flow-first plan's Task 3); then, from the file as it is (the release's:
+    no alternate),
     G2 (no two messages share a rhythm but the pairs its lists name) and
     the guide's tables (docs/USER-GUIDE.md, between their markers: the same
     text as the file makes). Any of them wrong stops the build (mksignals.py
@@ -198,7 +200,8 @@ def signals():
     tool = [sys.executable, str(ROOT / 'tools' / 'mksignals.py')]
     r = subprocess.run(tool + SIGNAL_ARGS + ['--asm', str(BUILD / 'signals.asm'),
                                              '--json', str(BUILD / 'signals.json'),
-                                             '--positions'], capture_output=True, text=True)
+                                             '--positions', '--crumbs'],
+                       capture_output=True, text=True)
     print(r.stdout + r.stderr, end='')
     if r.returncode:
         sys.exit('build.py: no tone tables (src/common/signals.txt: above)')
@@ -1225,10 +1228,11 @@ def build_disk(fast, out=None):
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
                 'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (8K: no room for the
-                              V16CODES=1, NOSPKERR=1),  # XL/XE replacements' names, nor
-                                                        # the new codes: 3 bytes free; they
+                              V16CODES=1, NOSPKERR=1,   # XL/XE replacements' names, nor
+                              NOCRUMB=1),               # the new codes: 3 bytes free; they
                                                         # take 112 more; nor its loader's
-                                                        # low tone on the speaker, 9)
+                                                        # low tone on the speaker, 9; nor
+                                                        # test 1's crumb, 5)
                 'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
                                                         # numbers: the ROM piece's. The new
                                                         # codes: it has the room, so test 1's
@@ -1609,6 +1613,40 @@ def speaker_report():
               for what, (new, old, *_, also) in have.items()))
 
 
+# The flow-first plan's Task 3: every image or piece with a suite test that
+# paints its part's crumb, by build/'s name (CODEIMGS', and the cartridge's
+# chips bank), and the label that marks it: the RAM test (tape1/main.asm's
+# ramtest, stage2.asm's entry2), test 1's reads (t_rom.asm's tr_rd), the
+# chip probes (chipchk.asm's chipchk)
+CRUMBIMGS = {**CODEIMGS, 'cart8m-chip': "the cartridge's chips bank"}
+CRUMBTESTS = {'RAMTEST': 'the RAM test', 'ENTRY2': 'the RAM test', 'TR_RD': 'test 1',
+              'CHIPCHK': 'the chip probes'}
+
+
+def crumb_report():
+    """The flow-first plan's Task 3, printed: the images and pieces whose
+    suite tests paint the border with their part's crumb as they start
+    (defs.asm's CRUMB: the RAM test RAM's, test 1's reads the OS's, the
+    cartridge's chip probes each chip's), and those given NOCRUMB
+    (build_disk: no room), which keep v0.16's yellow "testing" there (and
+    their disks in the disk set: the same programs). The 8 Mbit dead test
+    paints a crumb at every test's start; the 8K standalone none (no room:
+    its md5 kept, main.asm)."""
+    have, none = [], []
+    for n, w in CRUMBIMGS.items():
+        what = []
+        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab', BUILD / f'{n}.sys.lab'):
+            if f.exists():
+                nocrumb = ' -d:NOCRUMB=' in open(f, encoding='latin-1').read(4096)
+                what += [(CRUMBTESTS[k], nocrumb) for k in CRUMBTESTS if k in labels(f)]
+        for t, nocrumb in dict.fromkeys(what):
+            (none if nocrumb else have).append(f'{w} ({t})')
+    print("the crumbs (a test paints the border with its part's crumb while it runs): the "
+          "8 Mbit dead test's tests; the suite's in " + ', '.join(have)
+          + " (and their disks in the disk set); not (no room, v0.16's yellow): "
+          + ', '.join(none + ['the 8K standalone dead test (its md5 kept)']))
+
+
 def signals_report():
     """The signals' alternates (src/common/signals.txt's [alternates]),
     printed: which this build takes (--signals v16, --signal NAME=v16),
@@ -1693,6 +1731,7 @@ def main():
     note_report()
     codes_report()
     speaker_report()
+    crumb_report()
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,

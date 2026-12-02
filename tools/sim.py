@@ -305,6 +305,15 @@ text screen shows every character as '?'.
                            (its long memory test: its font is characters
                            0-63, and its sweep shows inverted bytes) only
                            characters 0-63
+  --cpustop @LABEL         the CPU stops at LABEL's first fetch (the
+  --cpustop [BANK:]ADDR    flow-first plan's Task 3: where a test hangs, the
+                           border keeps the crumb it painted): a .car's dead
+                           bank's label (build/dead<N>.lab next to the
+                           image: in the bank it is in), or an address (hex;
+                           with BANK, only while that cartridge bank is in).
+                           From there nothing runs, and time goes on (a
+                           cpustop: line says when): the registers keep what
+                           was last written, so the border holds its colour
 """
 import argparse
 import struct
@@ -1821,8 +1830,32 @@ def main():
     ap.add_argument('--romtrap', action='store_true',
                     help="after the dead test's hand-over: every instruction fetched from ROM at "
                     '$C000-$FFFF (an NMI through the ROM too) as a romtrap: line')
+    ap.add_argument('--cpustop', metavar='@LABEL|[BANK:]ADDR',
+                    help="the CPU stops at LABEL's first fetch (a dead bank's, from "
+                         "build/dead<N>.lab next to the .car) or at ADDR (hex; BANK: only "
+                         "while that cartridge bank is in): nothing runs from there, time goes on")
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
+    cpustop = None                         # (bank or None, address): --cpustop
+    if a.cpustop:
+        if a.cpustop.startswith('@'):      # a dead bank's label: its bank's .lab
+            name = a.cpustop[1:].upper()
+            found = []
+            for f in Path(a.tape).resolve().parent.glob('dead*.lab'):
+                if not f.stem[4:].isdigit():
+                    continue
+                for ln in open(f, encoding='latin-1'):
+                    q = ln.split()
+                    if len(q) == 3 and q[2] == name:
+                        found.append((int(f.stem[4:]), int(q[1], 16)))
+            if len(found) != 1:
+                sys.exit(f'--cpustop {a.cpustop}: {len(found)} dead banks have the label '
+                         f'(build/dead<N>.lab next to {a.tape}): one, please')
+            cpustop = found[0]
+        else:
+            bk, _, ad = a.cpustop.rpartition(':')
+            cpustop = (int(bk) if bk else None, int(ad, 16))
+    stopped = False
 
     stuck, xstuck = [], []                 # (--stuck, each given)
     for spec in a.stuck:
@@ -2167,7 +2200,16 @@ def main():
         if mpu.pc == 0x2006 and 0x2006 not in entered and xex is None and car is None:   # (not .xex: its program has code there)
             entered.add(0x2006)
             print(f'stage 2 entered at {hw.line / LINES_PER_MS / 1000:.1f} s')
-        mpu.step()
+        if not stopped and cpustop is not None and mpu.pc == cpustop[1] and (
+                cpustop[0] is None or car is not None and hw.caron and hw.carbank == cpustop[0]):
+            stopped = True
+            print(f'cpustop: ${mpu.pc:04X}'
+                  + (f' (bank {hw.carbank})' if cpustop[0] is not None else '')
+                  + f' at {hw.line / LINES_PER_MS / 1000:.2f} s')
+        if stopped:                        # (--cpustop: nothing runs, time goes on)
+            mpu.processorCycles += 114 * hw.turbo     # (a scan line a turn)
+        else:
+            mpu.step()
         steps += 1
         if car is not None:
             # The cartridge's test 1 runs its bank readers in the bottom of

@@ -648,6 +648,22 @@ The RGB values are from the MiSTer's NTSC palette, `ntsc.act`, the file `tools/d
 - **The frame kernel's row timing.** The line's colour is the row's existing COLPF2 write with a different immediate: the same two bytes and two cycles (`frame.asm:142-144`), no new write. The flash is written at a note's start, after the frame's last row (row 23, `frame.asm:224-225`) and before the next frame's `WAITVC 124` (`frame.asm:50`): about 40 lines of slack, not row-timed. The speaker loop's flash is the same (`show.asm:790-791`).
 - **The position limit** (Y's bits 1-5) is unchanged: colours add no position.
 
+**As built (the flow-first plan's Task 3, which took this table first:
+the breadcrumbs).** `signals.txt`'s `[colours]` has the parts' rows
+(`part NAME flash crumb`): the flashes above and each part's crumb, its
+hue at brightness 4 (OS $04, PIA $A4, POKEY $44, ANTIC $84, GTIA $64;
+RAM $30, the darkest red, as $34 is a fault: the plan's question to
+Mike, its recommendation for now). `build/signals.asm` has `PC_<PART>`
+and `CRUMB_<PART>`. Each test paints the border with its part's crumb
+as it starts (Mike: "change the screen color for each test then if it
+gets stuck we know where"), and a result's status or the code's
+flashes take it back; no crumb is a status colour (`mksignals.py
+--crumbs`, `deadtest.py --static`). Not built yet (this design's Task
+17 keeps them): the flash on a part's marker and short beeps,
+`ROW9COL`, `R_PCOL`, the suite's `PARTCOL`, the swatches; so G14's
+"the steady border is always the status" now holds between tests, not
+while one runs.
+
 **Which images carry them.**
 
 | Image | Part colours |

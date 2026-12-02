@@ -149,6 +149,7 @@ def source(turn: str, i: int, count: int, reads, end, nxt: str) -> str:
          "\ticl '../common/hw.asm'",
          'XBANK\t= $BFF0\t\t\t; the tail\'s bank switch (main.asm, mkcar.py)',
          "\ticl '../../build/ridbanks.asm'",
+         "\ticl '../../build/signals.asm'\t; (CRUMB_OS: logic.asm's RGCHK)",
          "\ticl 'romidsym.asm'",
          "\ticl 'romid/common.asm'",
          "\ticl 'romid/logic.asm'",

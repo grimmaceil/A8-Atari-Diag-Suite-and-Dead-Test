@@ -37,10 +37,9 @@ OSREPL	= 16			; romtab.asm's ROM_REPL, the first replacement's
 				; assembled here: deadtest.py --static checks it
 				; in both banks)
 ; The tables are made from src/common/signals.txt by tools/mksignals.py,
-; which build.py runs first: build/signals.asm's macros, which also check
-; the T_* numbers above against the layout. Not to be edited here: the
-; signals' G11.
-	icl '../../build/signals.asm'
+; which build.py runs first: build/signals.asm's macros (main.asm includes
+; it in every dead bank), which also check the T_* numbers above against
+; the layout. Not to be edited here: the signals' G11.
 ; v0.16's codes, kept (signals.txt's [alternates]: build.py --signals v16,
 ; --signal NAME=v16): 1 takes v0.16's code (skind.asm), as the 8K
 ; standalone always does (no room for the new: mksignals.py's STANDALONE,

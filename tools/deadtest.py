@@ -57,7 +57,10 @@ rest of the cartridge.
                                       pairs mksignals.py's lists name, and
                                       the design's tries), every dead-test
                                       code within 31 tune positions, the
-                                      guide's tables as it makes them; and
+                                      guide's tables as it makes them, the
+                                      parts' crumbs (none a status colour,
+                                      none shared: the flow-first plan's
+                                      Task 3); and
                                       the tone tables as built (the
                                       suite's in every image, the show
                                       bank's, SPKBK's, the standalone's),
@@ -806,6 +809,56 @@ def _rounds(n, t1, screens, events, out):
         f'({", ".join(f"{t} s" for t in at) or "never"}): not {n} rounds after the first']
 
 
+# The breadcrumbs (the flow-first plan's Task 3): each part's crumb, the
+# border while a test of the part runs (src/common/signals.txt's part rows,
+# from build/signals.json: CRUMB_<PART> in the code; none with no build)
+CRUMB = {k: p['crumb'] for k, p in ((carttest.sig() or {}).get('parts') or {}).items()}
+CRUMB_RAM = CRUMB.get('RAM', -1)
+
+
+def crumbs(t0, t1, parts):
+    """A 'fn' check's function: the border's (COLBK's) writes from t0 to
+    t1 s include each part's crumb (CRUMB) in this order, other writes
+    between them (the status colours, the flashes, other crumbs): the
+    tests ran in that order, each painting its part's crumb as it began."""
+    return functools.partial(_crumbs, t0, t1, list(parts))
+
+
+def _crumbs(t0, t1, parts, screens, events, out):
+    if any(p not in CRUMB for p in parts):
+        return [f'no crumb for {", ".join(p for p in parts if p not in CRUMB)} in '
+                f'build/signals.json (src/common/signals.txt\'s part rows)']
+    lps = carttest.LINES_PER_S
+    seen = [(ln, v) for ln, r, v in events if r == 0xD01A and t0 * lps <= ln < t1 * lps]
+    i = 0
+    for _, v in seen:
+        if i < len(parts) and v == CRUMB[parts[i]]:
+            i += 1
+    if i == len(parts):
+        return []
+    name = {v: k for k, v in CRUMB.items()}
+    got = [f'{name[v]} {ln / lps:.2f} s' for ln, v in seen if v in name]
+    return [f'{t0}-{t1} s: the crumbs {", ".join(parts)} in order: '
+            f'{", ".join(parts[:i]) or "none"}, then no {parts[i]} (the crumbs written: '
+            f'{", ".join(got[:20]) or "none"}{" ..." if len(got) > 20 else ""})']
+
+
+def last_colbk(v):
+    """A 'fn' check's function: the run's last border (COLBK) write is v
+    (where the CPU stopped, sim.py's --cpustop, the border keeps the crumb
+    the test painted)."""
+    return functools.partial(_last_colbk, v)
+
+
+def _last_colbk(v, screens, events, out):
+    w = [(ln, x) for ln, r, x in events if r == 0xD01A]
+    if w and w[-1][1] == v:
+        return []
+    return [f'the last COLBK write '
+            f'{f"${w[-1][1]:02X} at {w[-1][0] / carttest.LINES_PER_S:.2f} s" if w else "none"}, '
+            f'not ${v:02X}']
+
+
 def noclk(t1):
     """('fn', ...): the suite's NOCLK (src/common/vars.asm: vsync gave up
     waiting for a frame) is 1 at the run's end (suitebss(): the check gives
@@ -1070,6 +1123,43 @@ CHECKS = {
                             [ever('PIA BAD', 120), ('out', '!hand-over at', 120)])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'go-pass-key{x}': ('diag-cart-8mbit.car', m + ['--kb', '3F:9:0.2'], [handed(9, 10)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # the breadcrumbs (the flow-first plan's Task 3; Mike: "It could change
+    # the screen color for each test then if it gets stuck we know where
+    # better"): each test paints the border with its part's crumb as it
+    # starts (src/common/signals.txt's part rows, CRUMB_<PART>), and a
+    # result's status or a code's flash takes it back. A good machine's
+    # first round: the RAM test (stage B), stage A's PIA check, its OS
+    # reads, its ANTIC, GTIA and POKEY checks, then the show bank's probes
+    # (POKEY; the pass's words paint POKEY too). With no RAM: the RAM test,
+    # the show bank's probes, then the ROM phase: the machine test and the
+    # OS turns (OS), ANTIC's, GTIA's, POKEY's and the PIA's turns (the
+    # words between them POKEY). The CPU stopped at stage B's first
+    # instruction (sim.py's --cpustop @SBBEG: a RAM test that hangs): the
+    # border keeps RAM's crumb. Today's order: Tasks 6, 9 and 14 change it
+    # (the PIA probe first, the PIA's verdict last, the stuck sample). Each
+    # with its XL/XE twin
+    **{f'crumb-order{x}': ('diag-cart-8mbit.car', m,
+                           [('fn', 6, crumbs(0, 6, ['RAM', 'PIA', 'OS', 'ANTIC', 'GTIA',
+                                                    'POKEY', 'POKEY']))])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'crumb-order-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'],
+                                 [('fn', 60, crumbs(0, 60, ['RAM', 'POKEY', 'OS', 'ANTIC',
+                                                            'GTIA', 'POKEY', 'PIA']))])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'crumb-stop-ram{x}': ('diag-cart-8mbit.car', m + ['--cpustop', '@SBBEG'],
+                              [('ev', 0, 5, 0xD01A, CRUMB_RAM, 'min', 1),
+                               ('fn', 5, last_colbk(CRUMB_RAM))])
+       for x, m in (('', []), ('-xl', XL3))},
+    # the suite's crumbs (defs.asm's CRUMB, where the image has room:
+    # build.py's crumb_report), on the cartridge: a key in the pass's hold
+    # (GO8M), then its RAM test paints RAM's crumb (20.1 s, measured), the
+    # chip probes after it ANTIC's, GTIA's, POKEY's and the PIA's (32.7 s
+    # on the 48K 400/800, 37.4 s on the XL/XE), and test 1's reads the
+    # OS's (34.0 s, 38.4 s), each taken back by the result's status
+    **{f'crumb-suite{x}': ('diag-cart-8mbit.car', m + GO8M + ['--auto'],
+                           [('fn', 60, crumbs(T_GO, 60, ['RAM', 'ANTIC', 'GTIA', 'POKEY',
+                                                         'PIA', 'OS']))])
        for x, m in (('', []), ('-xl', XL3))},
     # the hand-over with no OS ROM routine (Mike, 2026-11-27: with the $E000
     # chip out a key after the dead test gave a black screen and a halt;
@@ -1401,12 +1491,18 @@ CHECKS = {
     # the same three windows (the show bank's to 2.0951 s, 2.9296 s on
     # the XL/XE, a line's rounding), so T stands; stage A's P_POKEY1, the
     # POKEY turn and the suite's chipchk read IRQST bit 0 only after two
-    # frames, so its earlier run-out moves none of them
+    # frames, so its earlier run-out moves none of them. With the
+    # flow-first plan's Task 3's crumbs (each test's lda/sta COLBK: stage
+    # A's five, the RAM test's) a frame later (stage A's frame waits):
+    # stage A's P_TIMER 2.0862-2.0944 s (2.9207-2.9289), the console
+    # bank's 2.0954-2.1035 (2.9298-2.9380), the show bank's 2.1036-2.1118
+    # (2.9381-2.9462), measured (AUDCTL's writes, timer 4 dead
+    # throughout): T 2.103 s (2.937)
     # (v0.16 has no P_TIMER in stage A: POKEY OK and the pass)
     **{f'a-t4early{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--pokeyt4until', t],
                          [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
                           never(r'COLBK \$C[8C]', 20)])
-       for x, m, t in (('', [], '2.086'), ('-xl', XL3, '2.921'))},
+       for x, m, t in (('', [], '2.103'), ('-xl', XL3, '2.937'))},
     # every wait counted (the frame kernel's: the frame's top and WAITROW;
     # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
     # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
@@ -1429,13 +1525,17 @@ CHECKS = {
     # 90 s now. Since the signals' Task 13 (the round 1.6 s longer before
     # the ROM phase) no 0.5 s look catches it at 200 by 130 s (measured;
     # at 0, 80.5 s): wait-vc200-noram has no screen look, the console and
-    # the words prove its line. With RAM, the results
+    # the words prove its line. Since the flow-first plan's Task 3 (the
+    # crumbs' writes move the turns' timing) none catches it at 0 either
+    # by 160 s (measured: looks 0.05 s apart see it at 28.4-33.1 and
+    # 80.5-85.0 s, never on a 0.5 s one): wait-vc0-noram has no screen
+    # look now, as wait-vc200-noram. With RAM, the results
     # screen as c-antic's, its verdict by 10 s, and the fault spoken
     # ("antic bad") by 25 s; its chip line, caught only now and then, by
     # 25 s (at 3.0, 4.5, 8.0, 9.5 s before Task 8's fix round; at 11.0,
     # 15.5, 22.0 s after it, whose machine test moved stage A's timing).
     'wait-vc0-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0'],
-                       [(90, chipline('ANTIC', 'BAD')), spoken(['antic', 'bad'], 60),
+                       [spoken(['antic', 'bad'], 60),
                         console_count(chipline('ANTIC', 'BAD'), 1, 60),
                         spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc200-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '200'],
@@ -3892,14 +3992,17 @@ def static_signals():
     tools/mksignals.py's lists name, with the design's tries; every dead-test
     code within the tune's 31 positions (Y bits 1-5); and the guide's
     tables (docs/USER-GUIDE.md, between their markers) as the file makes
-    them, letter for letter. The file as it is, no alternate taken (the
-    guide and G2 are the release's)."""
+    them, letter for letter; and the parts' crumbs (the flow-first plan's
+    Task 3): none a status colour (green, yellow, red, orange, purple:
+    mksignals.py's STATUS), no two parts' the same. The file as it is, no
+    alternate taken (the guide and G2 are the release's)."""
     import mksignals
     try:
         sig = mksignals.read()
         lines, g2 = mksignals.g2(sig)
         (top, cid, params), pos = mksignals.positions(sig)
         doc = mksignals.guide(sig, GUIDE, False)
+        crumbline, cr = mksignals.crumbrule(sig)
     except mksignals.Bad as e:
         print(f'the signals file: FAIL\n  {e}')
         return 1
@@ -3907,10 +4010,10 @@ def static_signals():
           f'{"PASS" if not g2 else "FAIL"}; every dead-test code within {mksignals.MAXPOS} '
           f'positions (the longest {top}, row {cid}): {"PASS" if not pos else "FAIL"}; the '
           f"guide's tables ({', '.join(sig['guide'])}) as the file makes them: "
-          f'{"PASS" if not doc else "FAIL"}')
-    for m in (g2 + pos + doc)[:20]:
+          f'{"PASS" if not doc else "FAIL"}; {crumbline}')
+    for m in (g2 + pos + doc + cr)[:20]:
         print(' ', m)
-    return len(g2) + len(pos) + len(doc)
+    return len(g2) + len(pos) + len(doc) + len(cr)
 
 
 LSTVALUE = re.compile(r'([<>])\[(\d+)\*(\d+)-1\]|\$([0-9A-Fa-f]+)|(\d+)')

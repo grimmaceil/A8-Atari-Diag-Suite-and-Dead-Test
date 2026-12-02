@@ -443,6 +443,20 @@ never goes on. (The full tests after the dead test still run once each;
 running them round after round too is later work.) The standalone dead
 test tests once: it has no room for the loop.
 
+**The border while it tests** (the 8 Mbit cartridge). Each test paints
+the border with its part's crumb as it starts (see
+[The crumbs](#the-crumbs)): the RAM test darkest red, the PIA's check
+dark cyan, the OS chips' reads dark grey, ANTIC's check dark blue, GTIA's
+dark violet, POKEY's check dark pink; then POKEY's probes before the
+round's sounds, and the words while they play, dark pink too. With no RAM
+the lines take their turns the same way: the OS's regions dark grey, each
+chip its own. The round's status takes the border back when the results
+show (green, or red and the code's flashes), and so does each line of
+[With no RAM at all](#with-no-ram-at-all) when it shows. So **if the
+machine stops partway, the border's colour says in which test**: a
+border that stays darkest red stopped in the RAM test. The standalone dead
+test's border stays black while it tests (no room).
+
 **The keys.** Whether a key can go on depends on the RAM:
 
 - **Bank 1, zero page and the stack good** (a pass, or the fault is in
@@ -983,7 +997,7 @@ unreadable or the screen is switched off:
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
 | ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed (in fours), again every 5 s |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing. If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing (a test that paints its part's crumb shows that instead: see [The crumbs](#the-crumbs)). If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
@@ -999,13 +1013,40 @@ nothing else:** the machine has less RAM than this tape needs. That isn't
 a fault: use the set for its RAM (see
 [Which tapes](#which-tapes-for-which-machine)).
 
+#### The crumbs
+
+Each part has a colour of its own, and each test paints the border with
+its part's **crumb**, a dark shade of that colour, while it runs: **if it
+stops, the border's colour says where.** When the result shows, its colour
+(green, yellow, red, orange) or the code's flashes take the border back;
+no crumb is ever one of those. The dead test on the 8 Mbit cartridge does
+this for every test, every round (see **The border while it tests** in
+[The dead test](#the-dead-test)); the suite does it for its RAM test,
+test 1 and the cartridge's chip probes after its RAM test, wherever the
+program has room. The boot disk's ROM piece has none: its test 1 stays
+yellow. The standalone dead test has none either: its border stays black
+while it tests.
+
+<!-- signals: parts -->
+
+| Part | Its colour | Its crumb: the border while its test runs | The tests that paint it |
+|---|---|---|---|
+| RAM | red `$38` `#D15D57` (its codes) | darkest red `$30` `#290000` | the RAM test: the dead test's, every round, and the suite's |
+| OS ROM | white `$0E` `#F2EAF7` | dark grey `$04` `#353336` | the dead test's OS reads (with no RAM: its machine test and each region's line); test 1 (the ROM test) |
+| PIA | cyan `$AC` `#5DD8FF` | dark cyan `$A4` `#004875` | the dead test's PIA check (with no RAM: its line); the cartridge's chip probes after its RAM test |
+| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and its words (from each phrase's start); the cartridge's chip probes |
+| ANTIC | blue `$86` `#3E5CD7` | dark blue `$84` `#0036AE` | the dead test's ANTIC check (with no RAM: its line); the cartridge's chip probes |
+| GTIA | violet `$68` `#B060DF` | dark violet `$64` `#67219A` | the dead test's GTIA check (with no RAM: its line); the cartridge's chip probes |
+
+<!-- /signals: parts -->
+
 You never need colour to read a result: a result's colour comes with a
 sound, and on a working screen with text as well. Each flash comes with
 its sound (green and red a beep, white a click, orange a pew), steady
 red comes with the doom, steady green with the charge, and steady yellow at a
-result comes with the notice. Silent are: yellow while a test runs,
-purple (unless the question is about a sound), black, and the dead
-test's row colours (each row says its result in words). From the ROM
+result comes with the notice. Silent are: yellow while a test runs, the
+crumbs, purple (unless the question is about a sound), black, and the
+dead test's row colours (each row says its result in words). From the ROM
 test on, with the picture confirmed, a code plays with the border
 steady: the sound, no flash, until **OPTION** switches to full-screen
 flashes.
@@ -2024,7 +2065,8 @@ blaming a chip.
   - no green chirp after loading: the RAM it loaded into is bad
   - the doom, one long beep, then the closer, with no picture: it
     didn't load into RAM correctly
-  - a crash or a hang (the border stays yellow and silent) partway through
+  - a crash or a hang (the border stays yellow, or the crumb of the test
+    it was in: see [The crumbs](#the-crumbs), and silent) partway through
 - **Red border and the low tone on and off, right after loading:** not a
   fault. The tape needs more RAM than the machine has; use a smaller set.
 - **A tape or disk that won't load at all**, or a BOOT ERROR: first load

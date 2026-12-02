@@ -129,6 +129,8 @@ sk_gph	SG_SK_GPH
 ; lines go with its phrase.)
 show
 	.ifndef STANDALONE
+	lda #CRUMB_POKEY	; the probes' crumb (the flow-first plan's Task 3:
+	sta COLBK		; the tune's first note takes the border back)
 	P_POKEY0 sh_spk
 	P_TIMER sh_spk
 sh_tune				; (deadtest.py --static: the probes end here)
@@ -344,6 +346,8 @@ sdone	ISFAULT sd_f
 	tya			; the pass's hold (spdone: position 16 on)?
 	and #$20
 	bne ph_n
+	lda #CRUMB_POKEY	; (the words' crumb: spdone puts the status back)
+	sta COLBK
 	ldy #ST_PASS		; "dead test pass", then the hold, then the next
 	jmp spk_n		; round
 ph_n	tya			; a part of the hold is over (Y odd: its
@@ -399,7 +403,9 @@ sd_f	tya
 @
 .endm
 
-spkf	lda PACTL
+spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
+	sta COLBK		; flow-first plan's Task 3; spdone puts the status
+	lda PACTL		; back)
 	and #$FD
 	sta PACTL
 	.ifdef ROMID		; the flag won't clear (no PIA: PACTL reads the
@@ -552,9 +558,13 @@ T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
 spdone	lda #$22
 	sta DMACTL
 	ISFAULT sd_ff
+	lda #C_GREEN		; the border's status again (the words' crumb
+	sta COLBK		; out: the flow-first plan's Task 3)
 	ldy #$20		; (the hold's first part, position 16)
 	jmp ph_t
-sd_ff	lda PBCTL		; START or fire pressed while it spoke: on, if
+sd_ff	lda #C_RED
+	sta COLBK
+	lda PBCTL		; START or fire pressed while it spoke: on, if
 	and #2			; START was released before (PACTL bit 1)
 	beq sd_f0
 	lda PBCTL

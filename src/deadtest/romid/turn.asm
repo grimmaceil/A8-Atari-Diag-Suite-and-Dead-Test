@@ -54,11 +54,33 @@ r9_h	lda rtfl-$80,y
 ; 1K boundary: main.asm checks).
 	icl 'frame.asm'
 
+; The breadcrumbs (the flow-first plan's Task 3; build/signals.asm's
+; CRUMB_<PART>): a chip turn paints the border with its chip's crumb as its
+; check starts (a ROM turn's first bank, a read bank, paints the OS's:
+; logic.asm's RGCHK; the machine test too: common.asm's RIDGO); its phrase
+; paints POKEY's as it starts (rd_n: the words are POKEY's); and when the
+; line shows (rid_sh: first, and in the hold) the border is the status
+; again, red (the ROM phase runs only with no RAM: a fault's round), so a
+; machine that stops in a check or a word shows which.
+	.if RIDTURN=T_ANT
+TCRUMB	= CRUMB_ANTIC
+	.elseif RIDTURN=T_GTI
+TCRUMB	= CRUMB_GTIA
+	.elseif RIDTURN=T_POK
+TCRUMB	= CRUMB_POKEY
+	.elseif RIDTURN=T_PIA
+TCRUMB	= CRUMB_PIA
+	.elseif RIDTURN>=T_ANT
+	.error "turn.asm: a chip turn with no crumb (TCRUMB)"
+	.endif
+
 rid_in	tya			; Y = $80 + r: the phrase is over, the hold
 	bpl ri_t
 	jmp rid_hd
 ri_t
 	.if RIDTURN>=T_ANT
+	lda #TCRUMB		; (the chip's check starts)
+	sta COLBK
 	icl 'romid/chips.asm'
 	.else
 	jmp rid_sh
@@ -81,7 +103,9 @@ rid_sh	tya
 	jmp rs_nc
 rs_c	CONSEND
 con_x	CONOFF
-rs_nc	lda #>FONTAT
+rs_nc	lda #C_RED		; the line shows: the border's status again (the
+	sta COLBK		; turn's crumb, or its words', out)
+	lda #>FONTAT
 	sta CHBASE
 	lda #0
 	sta GRACTL		; players written directly, no DMA
@@ -165,6 +189,8 @@ rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 				; dtop is at the same place in every display bank)
 				; while the words play with the screen off, so the
 				; hold's first frame shows nothing stray
+	lda #CRUMB_POKEY	; (the words' crumb, from the phrase's start)
+	sta COLBK
 	lda rtsp,y		; line r's phrase: its first word (bank RIDW1,
 	tay			; entry RIDW1I: the region's letter or the chip's
 	lda #RIDW1I		; name), Y the node after it (build/rtext.asm);
