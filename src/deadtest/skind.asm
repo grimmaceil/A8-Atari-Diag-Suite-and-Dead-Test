@@ -12,8 +12,9 @@
 ;           after it (set);
 ;   sdone   past the code's end.
 ; And before it: kinds.asm (the kinds' numbers, V16_*), framemac.asm
-; (ISFAULT). It reads the RAM test's results (DDRA, DDRB, S) and, with the
-; RAM passed, stage A's R_ROMBAD, R_IDS and row 9 in the page at $0400.
+; (ISFAULT, and B1MASK-B3MASK: the store). It reads the RAM test's
+; results (each bank's mask by B1MASK-B3MASK) and, with the RAM passed,
+; stage A's R_ROMBAD, R_IDS and row 9 in the page at $0400.
 ; Y: bits 1-5 the position (31 at most), bit 0 the note or its gap; skind
 ; reads Y and never changes it (bit 7 is the including bank's; bit 6 is
 ; free in the 8 Mbit's two, the flow-first plan's call C2: the standalone's
@@ -63,7 +64,7 @@ sk_pj	adc #T_J1		; (C clear)
 	sbc #:1			; (C set) past them
 	jmp sk_k
 .endm
-skf	lda DDRA		; the first bad bank, its mask in A
+skf	B1MASK			; the first bad bank, its mask in A
 	beq skf2
 	.if V16_NORAM=0
 	cmp #$FF		; bank 1 with no RAM: one long beep and no short
@@ -81,7 +82,7 @@ sk1c	tya
 	bcc sk_dm
 	sbc #3
 	SKLONG 1
-skf2	lda DDRB
+skf2	B2MASK
 	beq skf3
 	cmp #$FF
 	beq skf3
@@ -97,8 +98,7 @@ sk2c	tya
 	bcc sk_dm
 	sbc #3
 	SKLONG 2
-skf3	tsx			; bank 3 (when it is the fault)
-	txa
+skf3	B3MASK			; bank 3 (when it is the fault)
 	beq skr
 	cmp #$FF
 	beq skr

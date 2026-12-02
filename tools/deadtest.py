@@ -134,6 +134,21 @@ def presses(at, want):
     return s1, s1 + 7, s1 + 10
 
 BUILD = carttest.BUILD
+
+
+def deadbk():
+    """DEADBK as the build has it: each dead bank's .lab names it on its
+    MADS command line (build.py's build_dead: -d:DEADBK=N); with no build,
+    DEADBK above."""
+    for f in sorted(BUILD.glob('dead*.lab')):
+        with open(f, encoding='latin-1') as fh:
+            m = re.search(r'-d:DEADBK=(\d+)', fh.readline() + fh.readline())
+        if m:
+            return int(m[1])
+    return DEADBK
+
+
+DB = str(deadbk())               # (sim.py --storewatch DB: the RAM test's bank sets the store)
 SCRATCH = BUILD / 'scratch'
 TRC0 = SCRATCH / 'tr-e0c0.rom'    # (trc0(): mach-tr-c0e0-settle's OS ROM)
 XGAME = SCRATCH / 'xegs-game.rom'  # (xgame(): game-parts' game ROM)
@@ -859,6 +874,36 @@ def _last_colbk(v, screens, events, out):
             f'not ${v:02X}']
 
 
+def passcrumb(part, t1):
+    """('fn', ...): a passing round's border paints no crumb of part from its
+    first green (C_GREEN, the charge's status after its first note) to the
+    next round's RAM crumb, at least once by t1 s (ruling F9, Mike's
+    friendly signals: nothing on a good machine looks like a fault; POKEY's
+    crumb $44 is next to the fault red $34, and the pass's words painted it
+    until Task 4)."""
+    return ('fn', t1, functools.partial(_passcrumb, part, t1))
+
+
+def _passcrumb(part, t1, screens, events, out):
+    c_green = 0xC8                   # (common/hw.asm's C_GREEN)
+    if part not in CRUMB:
+        return [f'no crumb for {part} in build/signals.json']
+    lps = carttest.LINES_PER_S
+    spans, bad, start = 0, [], None
+    for ln, r, v in events:
+        if r != 0xD01A or ln >= t1 * lps:
+            continue
+        if v == c_green and start is None:
+            start = ln
+        elif v == CRUMB_RAM and start is not None:
+            spans, start = spans + 1, None
+        elif v == CRUMB[part] and start is not None:
+            bad.append(f'{ln / lps:.2f} s')
+    miss = [f'{part}\'s crumb (${CRUMB[part]:02X}) written in a pass at {", ".join(bad[:8])}']
+    return ((miss if bad else [])
+            + ([] if spans else [f'by {t1} s: no green followed by the next round\'s RAM crumb']))
+
+
 def noclk(t1):
     """('fn', ...): the suite's NOCLK (src/common/vars.asm: vsync gave up
     waiting for a frame) is 1 at the run's end (suitebss(): the check gives
@@ -995,38 +1040,87 @@ CHECKS = {
     'skel-std': ('diag-deadtest.car', ['--ram', '0'],
                  [(1, '#dead#test'), (20, '!FOUND:'), (20, '!OTHER CHIPS NEED RAM')]),
 
-    # stage B, the RAM test with no RAM: its results as the simulator saw
-    # them at the hand-over (sim.py's dead: line): DDRA bank 1, DDRB bank
-    # 2, S bank 3 ($FF: no RAM); PACTL/PBCTL $38 with bit 0 set ($39) for a
-    # bad zero page / stack page; portb: every value written to PORTB
-    # (and R_ROMBAD, stage A's, after stage B: rombad())
-    'b-good': ('diag-cart-8mbit.car', [], [('out', 'ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38')]),
-    'b-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
-               [('out', 'ddra=$00 ddrb=$10 s=$00 pactl=$38 pbctl=$38')]),
-    'b-16k': ('diag-cart-8mbit.car', ['--ram', '0x4000'],
-              [('out', 'ddra=$00 ddrb=$FF s=$FF pactl=$38 pbctl=$38')]),
-    'b-noram': ('diag-cart-8mbit.car', ['--ram', '0'],
-                [('out', 'ddra=$FF ddrb=$FF s=$FF pactl=$39 pbctl=$39')]),
-    'b-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000'],
-                [('out', 'ddra=$FF ddrb=$00 s=$00 pactl=$39 pbctl=$39')]),
-    'b-zp': ('diag-cart-8mbit.car', ['--stuck', '0000-0100:4:1'],
-             [('out', 'ddra=$08 ddrb=$00 s=$00 pactl=$39 pbctl=$38')]),
-    'b-stack': ('diag-cart-8mbit.car', ['--stuck', '0100-0200:1:0'],
-                [('out', 'ddra=$01 ddrb=$00 s=$00 pactl=$38 pbctl=$39')]),
+    # stage B, the RAM test with no RAM: its results, the store (the
+    # flow-first plan's Task 4, call C1: S bank 1's bad bits, zero page and
+    # the stack inside it, DDRB bank 2's, DDRA bank 3's, $FF no RAM; PACTL
+    # and PBCTL $38, bit 0 set ($39) for a bad zero page / stack page), as
+    # sim.py's --storewatch saw it when the RAM test's bank (DEADBK, DB)
+    # was left; bank 1's upper 8K left out when nothing answers there,
+    # main.asm's sbdone telling an 8K machine (nothing above it) from a hole
+    # (RAM above it: bank 1 NO RAM). No XL/XE twins: stage B runs the same
+    # instructions on every machine, its results the RAM's (store-intact-xl
+    # has the XL/XE's stage A, which borrows DDRB). (sim.py's dead: line,
+    # the store at the hand-over or the end, for the XE's PORTB, the
+    # standalone's own order and R_ROMBAD: rombad())
+    'b-good': ('diag-cart-8mbit.car', ['--storewatch', DB],
+               [('out', 'store set: ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38')]),
+    'b-zp': ('diag-cart-8mbit.car', ['--storewatch', DB, '--stuck', '0000-0100:4:1'],
+             [('out', 'store set: ddra=$00 ddrb=$00 s=$08 pactl=$39 pbctl=$38')]),
+    'b-stack': ('diag-cart-8mbit.car', ['--storewatch', DB, '--stuck', '0100-0200:1:0'],
+                [('out', 'store set: ddra=$00 ddrb=$00 s=$01 pactl=$38 pbctl=$39')]),
+    'b-noram': ('diag-cart-8mbit.car', ['--storewatch', DB, '--ram', '0'],
+                [('out', 'store set: ddra=$FF ddrb=$FF s=$FF pactl=$39 pbctl=$39')]),
+    'b-16k': ('diag-cart-8mbit.car', ['--storewatch', DB, '--ram', '0x4000'],
+              [('out', 'store set: ddra=$FF ddrb=$FF s=$00'),
+               ever(re.escape('BANK 1 $0000-$3FFF  OK'), 20)]),
     # an 8K machine: bank 1's upper 8K empty, nothing above (not a fault);
     # RAM above an empty $2000-$3FFF is (bank 1 NO RAM, as before)
-    'b-8k': ('diag-cart-8mbit.car', ['--ram', '0x2000'],
-             [('out', 'ddra=$00 ddrb=$FF s=$FF pactl=$38 pbctl=$38')]),
-    'b-hole2': ('diag-cart-8mbit.car', ['--hole', '2000-4000'],
-                [('out', 'ddra=$FF ddrb=$00 s=$00 pactl=$38 pbctl=$38')]),
-    'b-mirror': ('diag-cart-8mbit.car', ['--mirror'], [('out', 'dead: '), ('out', '!s=$00 ')]),
+    'b-8k': ('diag-cart-8mbit.car', ['--storewatch', DB, '--ram', '0x2000'],
+             [('out', 'store set: ddra=$FF ddrb=$FF s=$00'),
+              ever(re.escape('BANK 1 $0000-$1FFF  OK'), 20)]),
+    'b-hole1': ('diag-cart-8mbit.car', ['--storewatch', DB, '--hole', '0000-4000'],
+                [('out', 'store set: ddra=$00 ddrb=$00 s=$FF pactl=$39 pbctl=$39')]),
+    'b-hole2': ('diag-cart-8mbit.car', ['--storewatch', DB, '--hole', '2000-4000'],
+                [('out', 'store set: ddra=$00 ddrb=$00 s=$FF')]),
+    'b-b2d4': ('diag-cart-8mbit.car', ['--storewatch', DB, '--stuck', '2:5:0'],
+               [('out', 'store set: ddra=$00 ddrb=$10 s=$00')]),
+    'b-b3d2': ('diag-cart-8mbit.car', ['--storewatch', DB, '--stuck', '3:3:0'],
+               [('out', 'store set: ddra=$04 ddrb=$00 s=$00')]),
+    # bank 3 aliasing bank 2: bank 3's mask (DDRA) not $00, an address
+    # fault caught
+    'b-mirror': ('diag-cart-8mbit.car', ['--storewatch', DB, '--mirror'],
+                 [('out', 'store set: '), ('out', '!store set: ddra=$00 ')]),
     # (PORTB: $FF; $FE while stage A's machine test (common/machtest.asm)
     # switches the OS out; $7F while it reads the self-test ROM as test 1
     # does: bit 4 always 1, so never a 130XE bank)
     'b-xe': ('diag-cart-8mbit.car', ['--xe', '--xejunk'],
              [('out', 'ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38 portb=7F,FE,FF')]),
+    # (the standalone keeps its order, DDRA bank 1, DDRB bank 2, S bank 3:
+    # its md5 763fc278)
     'b-std': ('diag-deadtest.car', ['--stuck', '2:5:0'],
               [('out', 'ddra=$00 ddrb=$10 s=$00 pactl=$38 pbctl=$38')]),
+    # the store stays as the RAM test set it, round after round, through
+    # stage A (its PIA check and, on the XL/XE, its machine test borrow
+    # DDRA and DDRB), the show, the speaker, the console bank and the ROM
+    # phase (its PIA turn, P_PIAX, puts DDRA and DDRB back: the mutant
+    # leaving DDRA as the probe left it FAILs store-intact-noram): sim.py's
+    # store: changed, looked at as each bank is left, never. Several rounds
+    # each (17.4 s a pass; 18.6 s bank 2 D4 on the XL/XE; 49.7 s with no
+    # RAM); the XL/XE's with bank 2 bad (its mask in DDRB, which the machine
+    # test borrows)
+    'store-intact': ('diag-cart-8mbit.car', ['--storewatch', DB],
+                     [('out', 'store set:'), ('out', '!store: changed', 150)]),
+    'store-intact-xl': ('diag-cart-8mbit.car', XL3 + ['--storewatch', DB, '--stuck', '2:5:0'],
+                        [('out', 'store set:'), ('out', '!store: changed', 160)]),
+    'store-intact-noram': ('diag-cart-8mbit.car', ['--storewatch', DB, '--ram', '0'],
+                           [('out', 'store set:'), ('out', '!store: changed', 150)]),
+    # the hand-over's gate (RAMOK: S = 0, bank 1 with zero page and the
+    # stack good; it reads no PIA, call C1): bank 1 bad, a key never goes
+    # on (the mutant reading DDRA, bank 3's now, goes on: gate-b1 FAILs);
+    # bank 2 bad, a key goes on at once (a cover: so does today's DDRA
+    # gate). The key at 9 s, in round 1's show on both machines (measured,
+    # sim.py's cartridge: line: the show from 2.17 s to 12.30 s with bank 1
+    # D4, to 13.11 s with bank 2's; 3.02 s to 13.15 s and 13.97 s on the
+    # XL/XE): the plan's 20 s falls in round 2's RAM test and stage A since
+    # Task 2's loop (bank 2 D4: its show from 20.01 s, 21.60 s on the
+    # XL/XE), so the key is down before the show's first look and is no
+    # fresh press
+    **{f'gate-b1{x}': ('diag-cart-8mbit.car', m + ['--stuck', '1:5:0', '--kb', '3F:9:0.2'],
+                       [('out', '!hand-over at', 40)])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'gate-b2{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--kb', '3F:9:0.2'],
+                       [handed(9, 9.6)])
+       for x, m in (('', []), ('-xl', XL3))},
 
     # the show bank: each row's line chosen by the display-list pointer,
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
@@ -1131,7 +1225,10 @@ CHECKS = {
     # result's status or a code's flash takes it back. A good machine's
     # first round: the RAM test (stage B), stage A's PIA check, its OS
     # reads, its ANTIC, GTIA and POKEY checks, then the show bank's probes
-    # (POKEY; the pass's words paint POKEY too). With no RAM: the RAM test,
+    # (POKEY again: sim.py logs a write that changes the register, so the
+    # one POKEY here is stage A's and the probes' both; the pass's words
+    # painted a second until ruling F9, the flow-first plan's Task 4: now
+    # none, pass-nocrumb). With no RAM: the RAM test,
     # the show bank's probes, then the ROM phase: the machine test and the
     # OS turns (OS), ANTIC's, GTIA's, POKEY's and the PIA's turns (the
     # words between them POKEY). The CPU stopped at stage B's first
@@ -1141,7 +1238,7 @@ CHECKS = {
     # with its XL/XE twin
     **{f'crumb-order{x}': ('diag-cart-8mbit.car', m,
                            [('fn', 6, crumbs(0, 6, ['RAM', 'PIA', 'OS', 'ANTIC', 'GTIA',
-                                                    'POKEY', 'POKEY']))])
+                                                    'POKEY']))])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'crumb-order-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'],
                                  [('fn', 60, crumbs(0, 60, ['RAM', 'POKEY', 'OS', 'ANTIC',
@@ -1150,6 +1247,12 @@ CHECKS = {
     **{f'crumb-stop-ram{x}': ('diag-cart-8mbit.car', m + ['--cpustop', '@SBBEG'],
                               [('ev', 0, 5, 0xD01A, CRUMB_RAM, 'min', 1),
                                ('fn', 5, last_colbk(CRUMB_RAM))])
+       for x, m in (('', []), ('-xl', XL3))},
+    # a pass paints no crumb (ruling F9: the pass's words, "dead test pass",
+    # painted POKEY's, $44, next to the fault red, for 1-2 s each round):
+    # green from the charge to the next round's RAM crumb (17.44 s; 18.19 s
+    # on the XL/XE)
+    **{f'pass-nocrumb{x}': ('diag-cart-8mbit.car', m, [passcrumb('POKEY', 20)])
        for x, m in (('', []), ('-xl', XL3))},
     # the suite's crumbs (defs.asm's CRUMB, where the image has room:
     # build.py's crumb_report), on the cartridge: a key in the pass's hold
@@ -2319,13 +2422,17 @@ CHECKS = {
     # missing RAM as the address's high byte even with --xl or --xe; the
     # matrix's O15-xl-c ran a scratch wrapper with $FF). (Before Task 2:
     # still from 47.5 s and 53.5 s, still().) Where it holds the
-    # last address byte (sim.py's default bus), never named, as before:
-    # rid-pia-a1-noram-quiet and -xl, the first screen still from 2 s to 60
-    # s, its border $38 and AUDF1 121 written at 1.65 s and then held (no
-    # -xe twin: XE3 reads missing RAM so too, and the core's 130XE setting
-    # is random, -noram-xe's case). Each set fails on the other's bus (D3
-    # Task 11's report: the quiet ones see the line and the round move on
-    # BUS800; the named ones never see the line on the default bus)
+    # last address byte (sim.py's default bus) it was never named, the
+    # first screen still from 1.65 s (its border $38 and AUDF1 121 held;
+    # DDRA, then bank 1's mask, $39 with the flags' writes on it) until
+    # the flow-first plan's Task 4: with bank 1's mask in S,
+    # DDRA holds bank 3's, and the round goes on there too, so the PIA is
+    # named every round on that bus as well: rid-pia-a1-noram-quiet and
+    # -xl, as their named twins, the line by 54 s (60 s) and again in the
+    # next round (from 96.5 s, 109.0 s on the XL/XE: the round 51.03 s,
+    # 57.20 s, measured; RED before Task 4: the screen still). (No -xe
+    # twin: XE3 reads missing RAM so too, and the core's 130XE setting is
+    # random, -noram-xe's case)
     'rid-pia-a1-noram': ('diag-cart-8mbit.car', BUS800 + ['--ram', '0', '--piaa1', '0'],
                          [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 54.0),
                           rounds(1, 54.0),
@@ -2339,11 +2446,11 @@ CHECKS = {
     **{f'rid-pia-a1-noram-quiet{t}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--piaa1', '0'],
                                       [(2, 'DEAD TEST -- FAULT'),
                                        (2, 'NO RAM  SELECT=TONES  OPTION=FLASH'),
-                                       (60, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
-                                       ('ev', 1, 2, 0xD200, 121, 'min', 1),
-                                       ('ev', 1, 2, 0xD01A, 0x38, 'min', 1),
-                                       still(2, 60)])
-       for t, m in (('', []), ('-xl', XL3))},
+                                       said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'],
+                                            t1),
+                                       rounds(1, t1),
+                                       (at, at + 5, chipline('PIA', 'BAD: REGISTER SELECT'))])
+       for t, m, t1, at in (('', [], 54.0, 96), ('-xl', XL3, 60.0, 108))},
     # with RAM, stage A's check (src/deadtest/chips.asm): row 12's PIA BAD
     # (no room there for more), a fault. With A1 the fault's screen can't
     # be read: the sticks' read (port A, PACTL bit 2) gets DDRA or PACTL,
@@ -3420,7 +3527,7 @@ def static():
     for m in bad[:20]:
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
-            + static_pokey() + static_timers() + static_bus() + static_serial()
+            + static_pokey() + static_timers() + static_bus() + static_store() + static_serial()
             + static_speaker(table)
             + static_stagea_timer()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
@@ -3596,14 +3703,13 @@ def labels_of(path):
 
 def ho_pia_bytes(pia, show):
     """show.asm's ho_pia at pia (ruling R50), and spkbank.asm's: RAMOK
-    hp_pia (LDA DDRA, BNE; LDA PACTL, AND #1, BNE; LDA PBCTL, AND #1, BNE:
-    each to the JMP show after its JMP hp_pia), JMP show; hp_pia: LDA
+    hp_pia (TSX, BNE to the JMP show after its JMP hp_pia: S, bank 1's
+    mask, 0; the flow-first plan's Task 4, call C1), JMP show; hp_pia: LDA
     $0813, ORA #$10, STA $0813 (stage A's R_ROMBAD bit 4), LDA #$22, STA,
     LDA #$21, STA, LDA #$24, STA ('BAD' over row 12's PIA OK, from
     R_PIAAT0), JMP show (show: the address its way back is at, go_banks())."""
     a = lambda op, v: bytes([op, v & 0xFF, v >> 8])
-    return (a(0xAD, 0xD300) + bytes([0xD0, 17]) + a(0xAD, 0xD302) + bytes([0x29, 1, 0xD0, 10])
-            + a(0xAD, 0xD303) + bytes([0x29, 1, 0xD0, 3]) + a(0x4C, pia + 25) + a(0x4C, show)
+    return (bytes([0xBA, 0xD0, 3]) + a(0x4C, pia + 9) + a(0x4C, show)
             + a(0xAD, R_ROMBAD0) + bytes([0x09, 0x10]) + a(0x8D, R_ROMBAD0)
             + b''.join(bytes([0xA9, c]) + a(0x8D, R_PIAAT0 + i)
                        for i, c in enumerate((0x22, 0x21, 0x24)))
@@ -4218,8 +4324,9 @@ def static_speaker(table):
     RAM passed) and one STA $0813 (FX1, call P1). That store is the
     speaker loop's only write below $A000, and it is FX1's guard: R_ROMBAD's
     bit 3 set (LDA $0813, ORA #$08, STA $0813), reached only through a
-    RAMOK's pass (its three BNEs and the jump after its JMP go round it),
-    before the loop's first ISFAULT (its LDA DDRA, BNE, LDA DDRB): so the
+    RAMOK's pass (its TSX, BNE: S, bank 1's mask, 0; the BNE and the jump
+    after its JMP go round it), before the loop's first ISFAULT (its TSX,
+    TXA, BNE, LDA DDRB: bank 1's mask, then bank 2's): so the
     speaker's screen is never a pass. And spk_note (to its gap, sq_gp) has
     no SPKK for the charge's kinds, T_J1 to T_J1+3 (no CPX # of them; call
     P2): such a kind would fall to spk_nd, so the speaker can't sound the
@@ -4270,9 +4377,9 @@ def static_spk_guard(walks):
     stores = [(lo, i) for lo, w in walks.items() for i, (_, mnem, _, arg, _) in enumerate(w)
               if mnem == 'STA' and arg == R_ROMBAD0]
     w = walks['SPK_LOOP']
-    isf = next((i for i in range(len(w) - 2)            # ISFAULT: LDA DDRA, BNE, LDA DDRB
-                if (w[i][1], w[i][3]) == ('LDA', 0xD300) and w[i + 1][1] == 'BNE'
-                and (w[i + 2][1], w[i + 2][3]) == ('LDA', 0xD301)), None)
+    isf = next((i for i in range(len(w) - 3)            # ISFAULT: TSX, TXA, BNE, LDA DDRB
+                if (w[i][1], w[i + 1][1], w[i + 2][1]) == ('TSX', 'TXA', 'BNE')
+                and (w[i + 3][1], w[i + 3][3]) == ('LDA', 0xD301)), None)
     bad = []
     if len(stores) != 1 or stores[0][0] != 'SPK_LOOP':
         bad.append(f'{len(stores)} STA ${R_ROMBAD0:04X} in the probes and the speaker loop '
@@ -4281,8 +4388,7 @@ def static_spk_guard(walks):
         bad.append(f'the STA ${R_ROMBAD0:04X} is not before spk_loop\'s first ISFAULT')
     else:
         i = stores[0][1]
-        ram = [('LDA', 'abs', 0xD300), ('BNE',), ('LDA', 'abs', 0xD302), ('AND', 'imm', 1), ('BNE',),
-               ('LDA', 'abs', 0xD303), ('AND', 'imm', 1), ('BNE',), ('JMP', 'abs'), ('JMP', 'abs'),
+        ram = [('TSX',), ('BNE',), ('JMP', 'abs'), ('JMP', 'abs'),
                ('LDA', 'abs', R_ROMBAD0), ('ORA', 'imm', 8)]
         seq = w[i - len(ram):i] if i >= len(ram) else []
         after = w[i][0] + w[i][4]                 # the store's next instruction
@@ -4292,11 +4398,10 @@ def static_spk_guard(walks):
             bad.append(f'${w[i][0]:04X} STA ${R_ROMBAD0:04X}: not RAMOK, a jump round, '
                        f'LDA ${R_ROMBAD0:04X}, ORA #$08 before it')
         else:
-            jround = seq[9][0]                    # RAMOK's fail way: the jump round the store
+            jround = seq[3][0]                    # RAMOK's fail way: the jump round the store
             tgt = lambda k: seq[k][0] + 2 + (seq[k][3] - 256 if seq[k][3] > 127 else seq[k][3])
-            if (any(tgt(k) != jround for k in (1, 4, 7)) or seq[8][3] != seq[10][0]
-                    or seq[9][3] != after):
-                bad.append(f'${w[i][0]:04X} STA ${R_ROMBAD0:04X}: RAMOK\'s BNEs not to '
+            if tgt(1) != jround or seq[2][3] != seq[4][0] or seq[3][3] != after:
+                bad.append(f'${w[i][0]:04X} STA ${R_ROMBAD0:04X}: RAMOK\'s BNE not to '
                            f'${jround:04X}, its JMP not to the LDA, or the jump round not past '
                            f'the store')
     print(f'the speaker loop\'s one store below $A000: R_ROMBAD bit 3 behind a RAMOK, before '
@@ -4832,6 +4937,65 @@ def static_bus():
     return len(bad)
 
 
+def static_store():
+    """sim.py's --storewatch and port A by its pins (the flow-first plan's
+    Task 4: its model table). StoreWatch, fed bank switches as sim.py's loop
+    feeds it: none before its bank is first left; leaving it, store set:
+    with each register's whole value; leaving another with the store as it
+    was, or with only PACTL's other bits changed (bit 1, a flag), nothing
+    (the store kept as it was set); with DDRA changed, store: changed, the
+    time, the bank left, old and new; then that taken (the same again:
+    nothing); with PBCTL's bit 0 or S changed, a line each (the cartridge
+    off: bank None); leaving its bank again, store set: again. Port A
+    (PACTL bit 2 set) on a 400/800: DDRA $FF (outputs) and the output
+    register $FF, nothing held: $FF; UP held: bit 0 reads 0 (the pin, not
+    the register: the 6520's port A); DDRA $00, DOWN held: bit 1 reads 0;
+    DDRA $FF, the output register $F0, nothing held: $F0."""
+    import sim
+    from py65.devices.mpu6502 import MPU
+    bad = []
+    w = sim.StoreWatch(5)
+    good = (0x00, 0x00, 0x00, 0x38, 0x38)
+    steps = [(4, good, None),
+             (5, good, 'store set: ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38'),
+             (6, good, None),
+             (6, (0x00, 0x00, 0x00, 0x3A, 0x38), None),
+             (10, (0xAA, 0x00, 0x00, 0x38, 0x38),
+              'store: changed at 1.50 s (bank 10): ddra=$00 ddrb=$00 s=$00 pactl=$38 pbctl=$38'
+              ' -> ddra=$AA ddrb=$00 s=$00 pactl=$38 pbctl=$38'),
+             (11, (0xAA, 0x00, 0x00, 0x38, 0x38), None),
+             (12, (0xAA, 0x00, 0x00, 0x38, 0x39), 'store: changed at 1.50 s (bank 12): '
+              'ddra=$AA ddrb=$00 s=$00 pactl=$38 pbctl=$38 -> '
+              'ddra=$AA ddrb=$00 s=$00 pactl=$38 pbctl=$39'),
+             (None, (0xAA, 0x00, 0x01, 0x38, 0x39), 'store: changed at 1.50 s (bank None): '
+              'ddra=$AA ddrb=$00 s=$00 pactl=$38 pbctl=$39 -> '
+              'ddra=$AA ddrb=$00 s=$01 pactl=$38 pbctl=$39'),
+             (5, (0xFF, 0xFF, 0xFF, 0x39, 0x39),
+              'store set: ddra=$FF ddrb=$FF s=$FF pactl=$39 pbctl=$39')]
+    for bank, st, want in steps:
+        got = w.left(bank, 1.5, st)
+        if got != want:
+            bad.append(f'StoreWatch(5) leaving bank {bank} with {sim.StoreWatch.text(st)}: '
+                       f'{got!r}, not {want!r}')
+    hw = sim.Atari(0xC000, None, False, False, False, [])
+    hw.mpu = MPU(memory=hw)
+    up, down = 1, 2
+    for ddra, ora, held, want in ((0xFF, 0xFF, 0, 0xFF), (0xFF, 0xFF, up, 0xFE),
+                                  (0x00, 0xFF, down, 0xFD), (0xFF, 0xF0, 0, 0xF0)):
+        hw.presses = [(0, 10 ** 9, 'JOY', held)] if held else []
+        for a, v in ((0xD302, 0x38), (0xD300, ddra), (0xD302, 0x3C), (0xD300, ora)):
+            hw[a] = v
+        if hw[0xD300] != want:
+            bad.append(f'PORTA with DDRA ${ddra:02X}, the output register ${ora:02X}, '
+                       f'stick bits ${held:02X} held: ${hw[0xD300]:02X}, not ${want:02X}')
+    print(f'sim.py --storewatch (store set: leaving its bank, store: changed leaving '
+          f'another, bit 0 of the control registers only) and port A by its pins: '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
 def static_serial():
     """sim.py's serial stream, the model the console's checks (con-*) run
     on. A hand-written burst (the console's set-up: SKCTL $23, AUDCTL $28,
@@ -4940,7 +5104,7 @@ def static_rid(table):
     up to sp_v, where
     v0.15's word path goes on). Every instruction reachable (branches and
     jumps followed, a path ending at a jump to XBANK or to itself, or at a
-    stop) uses no stack (nor TXS: S holds bank 3's result), no zero-page or
+    stop) uses no stack (nor TXS: S holds bank 1's result), no zero-page or
     indirect addressing, no unknown opcode, no RAM operand (below $A000),
     writes nothing to the cartridge ($A000-$BFFF) nor to $C000-$CFFF or
     $D800-$FFFF (RAM on a 400/800 with RAM at $C000, or on an XL/XE with

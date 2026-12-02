@@ -131,18 +131,49 @@ wv_x
 @
 .endm
 
+; The store: the RAM test's results (stageb.asm; the flow-first plan's
+; call C1, Task 4): bank 1's bad bits in S, with zero page and the stack
+; inside them; bank 2's in DDRB; bank 3's in DDRA ($FF: no RAM there);
+; PACTL bit 0 zero page bad, PBCTL bit 0 the stack bad. So the gate that
+; lets the RAM go on (RAMOK) reads no PIA. The standalone keeps its own
+; order (bank 1 in DDRA, bank 3 in S: its md5). Every reader takes a
+; bank's mask by these, not by the register's name:
+; B1MASK: bank 1's mask in A (and Z, N). Uses X (S through it).
+.macro B1MASK
+	.ifdef STANDALONE
+	lda DDRA
+	.else
+	tsx
+	txa
+	.endif
+.endm
+
+; B2MASK: bank 2's mask in A (and Z, N).
+.macro B2MASK
+	lda DDRB
+.endm
+
+; B3MASK: bank 3's mask in A (and Z, N). The standalone's uses X.
+.macro B3MASK
+	.ifdef STANDALONE
+	tsx
+	txa
+	.else
+	lda DDRA
+	.endif
+.endm
+
 ; ISFAULT target: to target (a jmp away) on any fault: bank 1 not all
 ; good, bank 2 or 3 neither good nor empty, or (stage A's R_ROMBAD) an OS
 ; chip unknown or not there. Uses A and X.
 .macro ISFAULT
-	lda DDRA
+	B1MASK
 	bne @+2
-	lda DDRB
+	B2MASK
 	beq @+
 	cmp #$FF
 	bne @+2
-@	tsx
-	txa
+@	B3MASK
 	beq @+
 	cmp #$FF
 	bne @+1
@@ -158,19 +189,14 @@ wv_x
 .endm
 
 ; RAMOK target: to target (a jmp away) when the RAM passed: bank 1 good,
-; zero page and the stack good (DDRA 0, PACTL bit 0 and PBCTL bit 0 clear).
-; Uses A.
+; zero page and the stack with it (S 0: they are inside bank 1's mask).
+; It reads no PIA (call C1): once the RAM test has set S, a PIA that goes
+; bad can neither open the gate nor shut it. Uses X.
 .macro RAMOK
 	.ifdef STANDALONE	; (it never goes on, and has no room: always "ok")
 	jmp :1
 	.else
-	lda DDRA
-	bne @+
-	lda PACTL
-	and #1
-	bne @+
-	lda PBCTL
-	and #1
+	tsx
 	bne @+
 	jmp :1
 @
@@ -239,16 +265,15 @@ wv_x
 
 ; LIVE: LIVEB for the first good bank's page; with none, nothing.
 .macro LIVE
-	lda DDRA
+	B1MASK
 	bne @+
 	LIVEB $0400
 	jmp @+2
-@	lda DDRB
+@	B2MASK
 	bne @+
 	LIVEB $4000
 	jmp @+1
-@	tsx
-	txa
+@	B3MASK
 	bne @+
 	LIVEB $8000
 @

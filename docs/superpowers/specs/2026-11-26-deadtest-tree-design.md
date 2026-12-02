@@ -144,6 +144,13 @@ banks). The tree build replaces them.
   PACTL bit 0 zero page bad, PBCTL bit 0 the stack bad. They are written
   only by the RAM test and put back by the PIA check. Free: A, X, Y, the
   flags, and which code is running.
+  **As built (the flow-first plan's Task 4, its call C1: phase 1's call
+  P1, R31's fallback):** S holds bank 1's result (zero page and the stack
+  inside it), DDRB bank 2's, DDRA bank 3's; the bit 0s as above. Bank 1
+  is tested first and moved to S, so the gate that lets the RAM go on
+  (`RAMOK`) is S = 0: it reads no PIA. Every reader takes a bank's mask
+  by `framemac.asm`'s `B1MASK`-`B3MASK`. The 8K standalone keeps the old
+  order (its md5).
 - **No JSR, RTS, PHA, PLA, PHP, PLP, RTI; no zero-page or RAM operand**
   in any loop bank. The static check covers every new bank.
 - **All tables in ROM.**

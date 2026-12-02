@@ -19,7 +19,8 @@
 ;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_NEEDRAM, row
 ;           12's with no RAM: show.asm and romid/turn.asm make it DT_BLANK,
 ;           and (the show bank's only) DT_KEYS_PIA.
-; It reads the RAM test's results (DDRA, DDRB and the stack pointer as S) and,
+; It reads the RAM test's results (the store: framemac.asm's B1MASK-B3MASK
+; and the control registers' bit 0s) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
 ; $4000 or $8000 (OSROW), and in the show bank its R_ROMBAD's PIA bit (row
 ; 22, with the RAM passed: the keys' row, on a fault and on a pass).
@@ -27,16 +28,15 @@
 ; OSROW off, done: rows 9-11 with a good page: the line stage A left at
 ; B+off (B: the first good bank's); with none, on past it.
 .macro OSROW
-	lda DDRA
+	B1MASK
 	bne @+
 	SETDL [$0400+:1]
 	jmp :2
-@	lda DDRB
+@	B2MASK
 	bne @+
 	SETDL [$4000+:1]
 	jmp :2
-@	tsx
-	txa
+@	B3MASK
 	bne @+
 	SETDL [$8000+:1]
 	jmp :2
@@ -77,7 +77,7 @@ frame	WAITVC 124
 	lda #0
 	sta COLPF2
 	sta WSYNC
-	lda DDRA		; (good, and $3F00 doesn't keep what's written:
+	B1MASK			; (good, and $3F00 doesn't keep what's written:
 	bne fr_b1		; an 8K machine, $0000-$1FFF: main.asm's sbdone)
 	lda #$55
 	sta $3F00
@@ -92,40 +92,37 @@ fr_b1	PICK3 DT_B1_OK,DT_B1_BAD,DT_B1_NONE
 	jmp fr_b1x
 fr_b18	SETDL DT_B1_OK8
 fr_b1x	WAITLAST 5		; row 5: bank 1
-	lda DDRA
+	B1MASK
 	MASKCOL C_RED
 	sta WSYNC
 	stx COLPF2
-	lda DDRA
+	B1MASK
 	cmp #$FF
 	bne @+
 	lda #0
 @	sta GRAFP0
 	sta WSYNC
-	lda DDRB
+	B2MASK
 	PICK3 DT_B2_OK,DT_B2_BAD,DT_B2_NONE
 	WAITLAST 6		; row 6: bank 2
-	lda DDRB
+	B2MASK
 	MASKCOL C_NONE
 	sta WSYNC
 	stx COLPF2
-	lda DDRB
+	B2MASK
 	cmp #$FF
 	bne @+
 	lda #0
 @	sta GRAFP0
 	sta WSYNC
-	tsx
-	txa
+	B3MASK
 	PICK3 DT_B3_OK,DT_B3_BAD,DT_B3_NONE
 	WAITLAST 7		; row 7: bank 3
-	tsx
-	txa
+	B3MASK
 	MASKCOL C_NONE
 	sta WSYNC
 	stx COLPF2
-	tsx
-	txa
+	B3MASK
 	cmp #$FF
 	bne @+
 	lda #0

@@ -159,8 +159,9 @@ CON_MAXPG = 8			; the pages CONSEND's chain can pick
 
 ; CONBIT: A = a bank's mask (not 0): its lowest set bit's number as a
 ; digit, '0' to '7', in A. Uses A and X. (The caller reads the mask a
-; second time for this, after its test for 0. With no PIA, DDRA and DDRB
-; are the floating bus and may read differently the second time: a wrong
+; second time for this, after its test for 0. With no PIA, banks 2's and
+; 3's, DDRB and DDRA, are the floating bus and may read differently the
+; second time (bank 1's, S, can't): a wrong
 ; digit then, or with 0 read the loop runs X round to 0 and a NUL goes
 ; out. The loop is counted by X either way: it can't hang.)
 .macro CONBIT
@@ -231,7 +232,7 @@ cw_x
 	CONON
 	ldx #0
 	CONLOOP ca
-	lda DDRA
+	B1MASK
 	beq cr_2
 	cmp #$FF
 	bne cr_1
@@ -249,25 +250,23 @@ cr_1s	lda PBCTL
 	jmp cr_s
 cr_1b	ldx #ca_b1-ca
 	CONLOOP ca
-	lda DDRA
+	B1MASK
 	jmp cr_d
-cr_2	lda DDRB
+cr_2	B2MASK
 	beq cr_3
 	cmp #$FF
 	beq cr_3
 	ldx #ca_b2-ca
 	CONLOOP ca
-	lda DDRB
+	B2MASK
 	jmp cr_d
-cr_3	tsx
-	txa
+cr_3	B3MASK
 	beq cr_p
 	cmp #$FF
 	beq cr_p
 	ldx #ca_b3-ca
 	CONLOOP ca
-	tsx
-	txa
+	B3MASK
 cr_d	CONBIT
 	CONBYTE
 	ldx #ca_nl-ca

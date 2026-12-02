@@ -273,7 +273,7 @@ parts | Part | Its colour | Its crumb: the border while its test runs | The test
 parts | RAM | red `{RAM.flash.value}` `{RAM.flash.rgb}` (its codes) | darkest red `{RAM.crumb.value}` `{RAM.crumb.rgb}` | the RAM test: the dead test's, every round, and the suite's
 parts | OS ROM | white `{OS.flash.value}` `{OS.flash.rgb}` | dark grey `{OS.crumb.value}` `{OS.crumb.rgb}` | the dead test's OS reads (with no RAM: its machine test and each region's line); test 1 (the ROM test)
 parts | PIA | cyan `{PIA.flash.value}` `{PIA.flash.rgb}` | dark cyan `{PIA.crumb.value}` `{PIA.crumb.rgb}` | the dead test's PIA check (with no RAM: its line); the cartridge's chip probes after its RAM test
-parts | POKEY | pink `{POKEY.flash.value}` `{POKEY.flash.rgb}` | dark pink `{POKEY.crumb.value}` `{POKEY.crumb.rgb}` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and its words (from each phrase's start); the cartridge's chip probes
+parts | POKEY | pink `{POKEY.flash.value}` `{POKEY.flash.rgb}` | dark pink `{POKEY.crumb.value}` `{POKEY.crumb.rgb}` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green); the cartridge's chip probes
 parts | ANTIC | blue `{ANTIC.flash.value}` `{ANTIC.flash.rgb}` | dark blue `{ANTIC.crumb.value}` `{ANTIC.crumb.rgb}` | the dead test's ANTIC check (with no RAM: its line); the cartridge's chip probes
 parts | GTIA | violet `{GTIA.flash.value}` `{GTIA.flash.rgb}` | dark violet `{GTIA.crumb.value}` `{GTIA.crumb.rgb}` | the dead test's GTIA check (with no RAM: its line); the cartridge's chip probes
 # The beep code (the guide's "The beep code")

@@ -17,8 +17,8 @@ R_VTOP	= RB+$424		; VCOUNT's highest
 R_PREV	= RB+$425		; VCOUNT the read before
 R_WRAP	= RB+$426		; times VCOUNT went back down (frames)
 R_T	= RB+$427		; RANDOM's first read
-R_SV1	= RB+$428		; DDRA (bank 1's result) while the PIA is checked
-R_SV2	= RB+$429		; DDRB (bank 2's)
+R_SV1	= RB+$428		; DDRA (bank 3's result) while the PIA is checked
+R_SV2	= RB+$429		; DDRB (bank 2's; bank 1's is in S: framemac.asm)
 R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 				; quick power off and on isn't a bad chip)
 

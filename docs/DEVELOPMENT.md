@@ -398,16 +398,39 @@ tail):
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
-`SBBEG`-`SBEND`). Its results (the plan's "results interface") stay in
-non-RAM storage until the hand-over: DDRA bank 1's bad bits, DDRB bank 2's,
-the stack pointer bank 3's, PACTL/PBCTL bit 0 zero page / stack bad
-(PACTL/PBCTL bit 2 = 0: $D300/$D301 are the direction registers; ORA/ORB
-$FF first, so their bits change nothing outside, PORTB included). `$FF` is
-no RAM. Bank 1's upper 8K is checked with bank 3 (into DDRB) and left out
-when nothing answers there; `sbdone` then tells an 8K machine (nothing
-above it either) from a hole (RAM above it: bank 1 becomes `$FF`, no RAM)
-by writing $3F00, and the show bank's row 5 makes the same test to show
-`$0000-$1FFF`.
+`SBBEG`-`SBEND`). Its results, **the store** (the flow-first plan's call
+C1, Task 4; R31's fallback), stay in non-RAM storage until the hand-over:
+the stack pointer S bank 1's bad bits (zero page and the stack are inside
+bank 1, so their faults are in it too), DDRB bank 2's, DDRA bank 3's,
+PACTL/PBCTL bit 0 zero page / stack bad (PACTL/PBCTL bit 2 = 0:
+$D300/$D301 are the direction registers; ORA/ORB $FF first, so their bits
+change nothing outside, PORTB included). `$FF` is no RAM. Bank 1 is
+tested first, both passes (its lower 8K into DDRA, its upper 8K into
+DDRB), its mask moved to S, then banks 2 and 3 (two more passes, into
+DDRB and DDRA): S takes a whole byte only while X is free. Bank 1's upper
+8K is left out when nothing answers there; `sbdone` then tells an 8K
+machine (nothing above it either: DDRB and DDRA `$FF`) from a hole (RAM
+above it: S becomes `$FF`, bank 1 no RAM) by writing $3F00, and the show
+bank's row 5 makes the same test to show `$0000-$1FFF`. **The gate on
+S:** `RAMOK` (`framemac.asm`: may a press go on? the RAM passed) is `TSX`,
+`BNE`: S 0, which holds bank 1, zero page and the stack all good, read
+from the CPU, never the PIA, so a PIA that goes bad after the RAM test
+can't open it or shut it ("halt on RAM failure", R31, kept). The PIA
+still carries bank 1's halves while the test runs, so a PIA bad from
+power-on still spoils them (the flow-first plan's Tasks 5-9 take the RAM
+test's store out of a bad PIA). Every reader takes a bank's mask by
+`framemac.asm`'s `B1MASK`, `B2MASK`, `B3MASK`, never by a register's
+name (`ISFAULT`, `LIVE`, `OSROW`, the rows, `skind`, `spkf`, the console
+bank's `GOODPG` and `CONRAM1`); `sbdone` picks stage A's page by S, DDRB,
+DDRA. The standalone keeps its own order (bank 3 first, into S; DDRA
+bank 1's, DDRB bank 2's), fenced `.ifdef STANDALONE`, its md5 763fc278;
+the macros give it its old instructions. `sim.py --storewatch DEADBK`
+prints the store as the RAM test's bank is left (`store set:`) and any
+change to it as another bank is left (`store: changed`): `deadtest.py`'s
+`b-*` (the layout), `store-intact*` (never changed in 150 s, through
+stage A's PIA check, the XL/XE's machine test, the show and the ROM
+phase's PIA turn) and `gate-b1*`, `gate-b2*` (bank 1 bad never goes on;
+bank 2 bad does).
 
 **Stage A** runs when some bank passed: stage B goes to the bank built for
 the first good bank's page B (`SABASE`); it copies `ramcode.asm` (assembled
@@ -523,28 +546,32 @@ and an A1 fault at 0 too.) **A Phase 0 limit** (D3's FX12, words only;
 phase 1's Task 2b cures it): an A1 fault from power-on spoils stage B's
 results before any check runs. PACTL is DDRA (A1 at 0: the control
 register's writes, the flow bits among them, land on the results) or
-DDRA PACTL (at 1): banks 1 and 2 look bad, never "no RAM" (bank 3, in
-S, reads `NO RAM` at 0 and `BAD` at 1). With no RAM, what stage B
-leaves in DDRA depends on what missing RAM reads. Where it reads
-anything (a random bus, `BUS800`; or $FF, the fault core's 64K XL/XE,
-which sim.py's `--floatnoise` stands in for: sim.py reads missing RAM as
-the address's
-high byte even with `--xl`), DDRA ends $F9: the round reaches the ROM
-phase and names the PIA (`PIA        BAD: REGISTER SELECT`, "pia
-bad", from about 45 s on a 400/800 and 51 s on an XL/XE; 43 s and 49 s
-before the flow-first plan's Task 2, 41 s and 47 s before the signals'
-Task 13's longer code), and since Task 2 again every round, each round
-setting the chips as at power-on (`round`: 50.98 s a round, 57.15 s on
-an XL/XE; `rid-pia-a1-noram` on `BUS800`, `-xl` and `-xe` with
-`--floatnoise`). Before Task 2 the next round stopped at its first
-screen (its console bank at 48.54 s, 54.71 s). Where it holds the last
-address byte (sim.py's default bus), DDRA
-ends $39 and the first round stops there (the console bank at 1.58 s,
-the show bank at 1.65 s, and no bank switch after): the PIA is never
-named, and the screen stays still from then on, the RAM rows,
-COLBK $38 (the red flash's) and AUDF1 121 (doom's first note) held, no
-word, only the kernel's row writes (`rid-pia-a1-noram-quiet` and `-xl`;
-`deadtest.py`'s `still()`). A1 at 1 does the same on each bus.
+DDRA PACTL (at 1). Since the flow-first plan's Task 4 (bank 1's mask
+moved into S once tested, so the flags' later writes don't reach it):
+zero page, the stack and bank 1 `BAD` (S $39), bank 3 `BAD` (DDRA), bank
+2 `NO RAM` at 0 until the round's words write PBCTL's flag into DDRB, and
+`BAD` at 1; before it banks 1 and 2 looked bad and bank 3, in S, read
+`NO RAM` at 0 and `BAD` at 1. With no RAM the round now reaches the ROM
+phase and names the PIA (`PIA        BAD: REGISTER SELECT`, "pia bad",
+from about 45 s on a 400/800 and 51 s on an XL/XE; 43 s and 49 s before
+the flow-first plan's Task 2, 41 s and 47 s before the signals' Task
+13's longer code), and since Task 2 again every round, each round
+setting the chips as at power-on (`round`: 51.03 s a round, 57.20 s on
+an XL/XE), on every empty bus sim.py models, at either level: a random
+one (`BUS800`), $FF (the fault core's 64K XL/XE, which sim.py's
+`--floatnoise` stands in for: sim.py reads missing RAM as the address's
+high byte even with `--xl`) and the last address byte (sim.py's
+default): `rid-pia-a1-noram` on `BUS800`, `-xl` and `-xe` with
+`--floatnoise`, `rid-pia-a1-noram-quiet` and `-xl` on the default bus.
+Before Task 2 the next round stopped at its first screen (its console
+bank at 48.54 s, 54.71 s). Before Task 4, where missing RAM holds the
+last address byte, DDRA (then bank 1's mask) ended $39 and the first
+round stopped there (the console bank at 1.58 s, the show bank at 1.65
+s, and no bank switch after): the PIA was never named, the screen still
+from then on, the RAM rows, COLBK $38 (the red flash's) and AUDF1 121
+(doom's first note) held, no word (`still()`), at either level; it
+depends on what stage B leaves in DDRA, so the real machines' buses may
+differ: Tasks 5-9 keep the RAM test's store out of a bad PIA.
 Before D3 this paragraph said the ROM phase never comes: true of the
 quiet bus only, as the MiSTer fault run found. With RAM stage A sees it,
 but the fault's screen stays dark, the tune's first note held: the
@@ -663,8 +690,8 @@ cross a 4K boundary, so `DT_STACK_BAD_L` starts at $B000.)
 bank's and SPKBK's; the signals' Task 15,
 `signals.txt`'s rows 20-29, the design's G4-G6). Each frame that ends a
 note or a gap, `skind` works out the kind X at Y's position (bits 1-5:
-each note and each pause is a position) from the results alone (DDRA,
-DDRB, S, and with the RAM passed stage A's `R_ROMBAD` and rows at
+each note and each pause is a position) from the results alone (the
+store, and with the RAM passed stage A's `R_ROMBAD` and rows at
 $0400): no count is kept anywhere. A fault's code: positions 0-2 doom
 (`T_DM1`-`T_DM3`); for a chip (`skr`) the marker, `T_MK1` and
 `T_MK1+1` (two blips at 780 Hz, the charge's last pitch but kinds of
@@ -674,7 +701,7 @@ the short ones (what: `sk_k`, X the bank's lowest bad bit + 1; `sk_kr`,
 X the chip's count: the OS chip's part, GTIA 2, the others 1); the
 closer (`T_END`); three pauses (`sk_pa`: the first speaks the fault,
 with no RAM anywhere the ROM phase comes in their place). Bank 1 with no
-RAM (DDRA $FF) is `sk1n`: its one long beep, then the closer. **The gaps
+RAM (its mask $FF) is `sk1n`: its one long beep, then the closer. **The gaps
 are kinds, not positions:** a count's last beep is a kind whose quiet is
 1.4 s (`T_ALONG7`, `T_BSHORT7`, `T_RLONG7`, `T_RSHORT7`: between where
 and what, before the closer, G6), the fourth with more after it a kind
@@ -781,9 +808,15 @@ last, the stuck sample):
 - stage A: `ch_pia` (PIA), `rmach` (OS: the machine test, then the chips'
   reads; not with the PIA bad, `onchk`), `chips` (ANTIC), `ch_g` (GTIA),
   before `P_POKEY0` (POKEY);
-- the show bank: `show`, before its probes (POKEY); a phrase's start, `spkf`
-  and the pass's `ST_PASS` (POKEY: the words); `spdone` puts the status
-  back (green or red) when the words are over;
+- the show bank: `show`, before its probes (POKEY); a fault's phrase's
+  start, `spkf` (POKEY: the words); `spdone` puts the status back (green
+  or red) when the words are over. Not the pass's phrase, `ST_PASS`
+  (ruling F9, from Mike's friendly-signals rule: nothing on a good
+  machine may look like a fault, and POKEY's crumb, $44, is next to the
+  fault red, $34; it showed 1-2 s each passing round until the
+  flow-first plan's Task 4): the border stays the pass's green through
+  "dead test pass" (`pass-nocrumb`, `-xl`: no POKEY crumb from the
+  charge's green to the next round's RAM crumb);
 - the ROM phase: `RIDGO` (`romid/common.asm`: the machine test, OS), each
   ROM turn's first bank (`logic.asm`'s `RGCHK`, OS), each chip turn's check
   (`turn.asm`'s `ri_t`, `TCRUMB`: ANTIC, GTIA, POKEY, PIA), a phrase's start
@@ -794,7 +827,8 @@ is left as it is: `static_handover` pins its first instruction, and Task 8
 takes the gate out). Not the 8K standalone (no room: its md5 kept). A good
 round's border (measured, a 48K 400/800): black, RAM's crumb for the RAM
 test (1.29 s), the PIA's, the OS's (0.68 s), ANTIC's, GTIA's, POKEY's (into
-the console bank's lines), the probes' POKEY, then the charge's green; with
+the console bank's lines), the probes' POKEY, then the charge's green, and
+green through the pass's words (F9); with
 no RAM each line's crumb lasts its check (0.02-0.17 s) and the words' a
 phrase (0.9-1.8 s), red between. A round with a good RAM page is a frame
 longer (stage A's frame waits: a pass 17.45 s), the no-RAM round as
@@ -828,7 +862,8 @@ cartridge's bank 0 has 201 bytes before its font, bank 1 1,001 free,
 the cartridge on a pass too (it loops: `tick`), `ANYKEY`
 (`framemac.asm`: a keyboard key, SKSTAT bit 2; START, CONSOL bit 0; fire,
 TRIG0) goes on, `handover`, only when `RAMOK` (bank 1, zero page and the
-stack good: DDRA 0, PACTL and PBCTL bit 0 clear) and only once every one
+stack good: S 0, read from the CPU, not the PIA: the flow-first plan's
+Task 4) and only once every one
 of them was seen up since the round's results began (Y bit 7). SELECT/down and
 OPTION/up keep their jobs (the tune again; the screen off while held) and
 never go on. The keys row (`frame.asm`) shows `DT_KEYS` (`ANY KEY=GO ON`)
@@ -837,8 +872,9 @@ C14: a pass has `RAMOK` and no PIA BAD), on the standalone on a fault
 only (its bytes as they were). The standalone has no hand-over.
 
 **The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
-phase 1's `P_PIA` replaces it). The RAM test's results live in the PIA,
-so with the PIA bad `RAMOK`, `ISFAULT` and the round's code read
+phase 1's `P_PIA` replaces it). The RAM test's results pass through the
+PIA (banks 2 and 3 stay there; bank 1's moves to S once tested), so with
+the PIA bad `RAMOK`, `ISFAULT` and the round's code read
 whatever it gives: with it out on a random bus (a real 800's; the fault
 core's 400/800 and 130XE settings) "RAM passed" and, with GTIA out too,
 START read by chance, and Mike's MiSTer run (`overvolt.flt`: the PIA and
@@ -850,8 +886,8 @@ fault or any other) `ho_pia` (`show.asm`), then `JMP show`: the probes,
 then the round from its start, Y bit 7 clear so START's release is seen
 again (call P11). Not the ROM phase: with RAM its lines can't be spoken
 (`spk_n` sends a node to the speech bank only with DDRA, DDRB and S all
-nonzero) and its display banks show stage A's rows (`OSROW`) with DDRA
-0. Every way on passes it: a press (`tick`, `sd_ff`; SPKBK's `spk_k`,
+nonzero) and its display banks show stage A's rows (`OSROW`) with bank
+1's 0 (S). Every way on passes it: a press (`tick`, `sd_ff`; SPKBK's `spk_k`,
 `spk_sil`, `SPKTONE`); a pass's end went on too until the flow-first
 plan's Task 2 (`ph_n`: now the next round). Only the show bank and
 SPKBK go on, so only they assemble `handover` (`main.asm`'s `GOESON`;
@@ -1034,7 +1070,7 @@ and each display bank of the ROM phase its own line.
     RAM, the zero page, the stack, its lowest bad bit; else bank 2's;
     else bank 3's; else `RAM PASS`, whatever stage A found.
   - `CONROWS base` sends stage A's six rows from the good page: `base`
-    is `$0400` (DDRA 0), `$4000` (DDRB 0) or `$8000` (S 0), the page
+    is `$0400` (S 0), `$4000` (DDRB 0) or `$8000` (DDRA 0), the page
     stage A ran in, where `OSROW` shows them from. A row is 40 screen
     codes at `base + 40k`; `CONROW` drops bits 7 and 6 (inverse video)
     and adds `$20` (the font's characters 0-63 are ASCII `$20`-`$5F`),
@@ -2897,7 +2933,12 @@ cycles a scan line and a floating bus. It models:
   block out, ANTIC's reads aren't modelled)
 - the VBI, the keyboard (`--key SECS`, `--kb CODE:SECS[:HOLD]`), console
   keys (`--con KEY:SECS[:HOLD]`), joystick 1 (`--joy UP|DOWN|LEFT|RIGHT|FIRE:SECS[:HOLD]`;
-  `FIRE2`: stick 2's fire, TRIG1),
+  `FIRE2`: stick 2's fire, TRIG1; port A read by its pins, as the
+  6520's port A reads: a held direction reads 0 whatever DDRA and the
+  output register hold, an output's pull-up losing to the stick's switch
+  to ground, so the dead test sees the sticks with bank 3's mask in DDRA:
+  the flow-first plan's Task 4; Altirra's `pia.cpp` reads it so, the
+  Sources list in `docs/design/atari-rom-sockets.md`),
   paddles, POKEY's interrupt latches
 - real OS and BASIC ROMs (`--osrom`, `--basic`), or made-up ROM bytes
   without them; `--forge` gives the made-up 400/800 OS chips chosen CRC32s;
@@ -3158,9 +3199,10 @@ XL/XE's first two), the PIA's register selects (`rid-pia-a0`, `-a0h`,
 `ridx-pia-a0`, `rid-pia-a1`, `-a1h`: `--piaa0`, `--piaa1` with the pin
 at 0 and 1, A1 from 30 s on, `--piaaat`; `BAD: REGISTER SELECT`, spoken
 "pia bad"; A1 at 0 from power-on with no RAM, FX12's covers:
-`rid-pia-a1-noram`, `-xl`, `-xe` where missing RAM reads anything, the
-PIA named once, then `still()`, and `rid-pia-a1-noram-quiet`, `-xl` on
-the default bus, never named, the first screen still; with RAM
+`rid-pia-a1-noram`, `-xl`, `-xe` where missing RAM reads anything, and
+`rid-pia-a1-noram-quiet`, `-xl` on the default bus (the last address
+byte; never named, the first screen still, before the flow-first plan's
+Task 4), the PIA named every round; with RAM
 `c-pia-a0`, row 12's `PIA BAD` and the OS row `NOT CHECKED`,
 `a-xl-pia-a0` on an XL/XE: the OS row `NOT CHECKED`, no `unknown`, the
 PIA's code and words, never "rom bad" (FX8), `-a0h` a cover; and
@@ -3454,6 +3496,15 @@ up in `build/dead<N>.lab` beside the `.car`, in the bank it is in) or
 (a `cpustop:` line says when); time goes on and the chips keep what was
 last written, so the border keeps the crumb the test painted
 (`crumb-stop-ram`: the flow-first plan's Task 3).
+The dead test's store (the flow-first plan's call C1: S, DDRB, DDRA,
+PACTL/PBCTL bit 0): `--storewatch BANK` (`sim.py`'s `StoreWatch`, BANK
+`DEADBK`, the RAM test's) looks at it each time the cartridge leaves a
+bank: leaving BANK, a `store set: ddra=$xx ddrb=$xx s=$xx pactl=$xx
+pbctl=$xx` line (each round's RAM test sets it again); leaving another
+with it changed (DDRA, DDRB, S or a bit 0), `store: changed at T s (bank
+b): <old> -> <new>`. A probe that puts it back before its bank is left
+(stage A's `ch_pia`, `P_PIAX`) changes nothing; nothing before BANK is
+first left, nothing after the hand-over (`b-*`, `store-intact*`).
 `deadtest.py`'s `go-noE000`, `go-noD800`, `go-xl-romtrap`,
 `memtest-romtrap` and `memtest-noE000` use all three (the last two also
 check the long memory test's clock against the simulated time:

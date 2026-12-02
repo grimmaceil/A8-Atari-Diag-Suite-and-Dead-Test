@@ -220,6 +220,17 @@ Mike's own measurement is a source too: the first 0.16 build read RANDOM
 6 cycles after SKCTL 0 and took the speaker on his real 800 and 800XL,
 both with good POKEYs (2026-11-27).
 
+### The dead test's store (the flow-first plan's Task 4; added 2026-12-02)
+
+With bank 3's RAM result in DDRA, port A's lines can be outputs while the
+dead test reads the sticks there: `tools/sim.py` reads port A by its pins,
+as the emulator below does (a held stick reads 0 whatever DDRA holds), and
+port B by its output register where DDRB is 1.
+
+| Document | Where in it | URL |
+|---|---|---|
+| Altirra 4.40's source, `pia.cpp` (in `.superpowers/refs/altirra/`'s archive) | `ATPIAEmulator::DebugReadByte`, its case 0: "Port A reads the actual state of the output lines", `(mOutput \| ~mPortDirection) & ComputePortAInput()`; its case 1: port B reads the output register's bit where DDRB's is 1 | https://www.virtualdub.org/altirra.html |
+
 ### The cartridge suite's GTIA probe (D3's FX5, ruling R56; added 2026-11-30)
 
 Which collision bit player 0 sets over a text screen: the suite's

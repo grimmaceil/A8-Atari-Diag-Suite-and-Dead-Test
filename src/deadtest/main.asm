@@ -121,14 +121,22 @@ c_pk	sta $D200,x
 	jmp *			; (only the first dead bank is entered cold)
 	.endif
 
-; sbdone: stage B's results are in the PIA and S: on to the show bank
-; (phase 0), or in the standalone straight on.
+; sbdone: stage B's results are in the store (S, the PIA's DDRA and DDRB,
+; PACTL/PBCTL bit 0: stageb.asm): on to the show bank (phase 0), or in the
+; standalone straight on.
 	.if DTBANK=DEADBK
 ; Bank 1 good with its upper 8K left out (nothing answered there, and
 ; $3F00 doesn't keep what's written): an 8K machine when nothing answers
-; above it either (DDRB and S $FF); RAM above an empty $2000-$3FFF is a
-; fault, bank 1 NO RAM. (The show bank's row 5 makes the same test.)
+; above it either (banks 2 and 3 $FF); RAM above an empty $2000-$3FFF is a
+; fault, bank 1 NO RAM ($FF). (The show bank's row 5 makes the same test.)
+; The 8 Mbit's store: bank 1 in S, bank 2 in DDRB, bank 3 in DDRA (the
+; flow-first plan's call C1); the standalone's: bank 1 in DDRA, bank 3 in
+; S (its md5).
+	.ifdef STANDALONE
 sbdone	lda DDRA
+	.else
+sbdone	tsx
+	.endif
 	bne sb_8x
 	lda #$55
 	sta $3F00
@@ -141,27 +149,35 @@ sbdone	lda DDRA
 sb_8h	lda DDRB
 	cmp #$FF
 	bne sb_8f
+	.ifdef STANDALONE
 	tsx
 	inx
 	beq sb_8x
 sb_8f	lda #$FF
 	sta DDRA
+	.else
+	lda DDRA
+	cmp #$FF
+	beq sb_8x
+sb_8f	ldx #$FF
+	txs
+	.endif
 sb_8x
 	.ifdef STANDALONE
 	ldy #0
 	jmp phase
 	.else
 	ldy #1			; a bank passed: stage A uses it, from the bank
-	ldx #DEADBK+2		; built for that page (DEADBK+2: bank 1's $0400,
-	lda DDRA		; +3: bank 2's $4000, +4: bank 3's $8000)
-	beq sb_a
-	inx
+	tsx			; built for that page: bank 1's $0400 (S 0:
+	bne sb_2		; DEADBK+2), bank 2's $4000 (DDRB 0: +3), bank
+	ldx #DEADBK+2		; 3's $8000 (DDRA 0: +4)
+	jmp XBANK
+sb_2	ldx #DEADBK+3
 	lda DDRB
 	beq sb_a
-	tsx
-	txa
+	inx
+	lda DDRA
 	bne sb_n
-	ldx #DEADBK+4
 sb_a	jmp XBANK
 sb_n
 	.ifdef ROMID

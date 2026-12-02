@@ -15,21 +15,27 @@
 ; pages: without RAM there is no pointer, so every page needs its own
 ; instructions.
 ;
-; The results (the plan's results interface, kept until the hand-over;
-; PACTL/PBCTL bit 2 = 0, so $D300/$D301 are the direction registers):
-;   DDRA  bank 1's bad bits ($0000-$3FFF)
+; The results, the store (the flow-first plan's call C1, Task 4; framemac.asm
+; reads it by B1MASK-B3MASK; PACTL/PBCTL bit 2 = 0, so $D300/$D301 are the
+; direction registers):
+;   S     bank 1's bad bits ($0000-$3FFF), zero page and the stack inside
 ;   DDRB  bank 2's ($4000-$7FFF)
-;   S     bank 3's ($8000-$9FFF)
+;   DDRA  bank 3's ($8000-$9FFF)
 ;   PACTL bit 0 = 1: zero page bad; PBCTL bit 0 = 1: the stack page bad
-; A mask of $FF: no RAM there (nothing reads back). S can only take a whole
-; byte while X is free, so bank 3 is done first (both passes, into DDRA),
-; moved to S, and banks 2 and 1 follow (two more passes). Bank 1's upper 8K
-; ($2000-$3FFF) is checked with bank 3, into DDRB: when nothing answers
-; there it is left out (an 8K machine, or a hole: main.asm's sbdone tells
-; them apart), else its bad bits start bank 1's mask. ORA and ORB are
+; A mask of $FF: no RAM there (nothing reads back). Bank 1's in S, a CPU
+; register, so the gate that lets the RAM go on (RAMOK: S is 0) reads no
+; PIA. S can only take a whole byte while X is free, so bank 1 is done
+; first (both passes: its lower 8K into DDRA, its upper 8K into DDRB),
+; moved to S, and banks 2 and 3 follow (two more passes, into DDRB and
+; DDRA). Bank 1's upper 8K ($2000-$3FFF) is left out when nothing answers
+; there (an 8K machine, or a hole: main.asm's sbdone tells them apart),
+; else its bad bits join the lower 8K's. ORA and ORB are
 ; $FF first, so a direction register's bits change nothing outside: an
 ; output driving 1 is what an input pulled up reads (on the XL/XE PORTB
 ; stays $FF: the OS in, BASIC and the self-test out, the 130XE's main RAM).
+; The standalone (STANDALONE) keeps its own order, its md5 763fc278: bank
+; 3 first (into DDRA, then S), with bank 1's upper 8K (into DDRB), then
+; banks 2 and 1 (DDRB, DDRA): DDRA bank 1's, DDRB bank 2's, S bank 3's.
 SB_CTL	= $38			; PACTL/PBCTL: the direction registers, motor off,
 				; command line high; +1: zero page / stack bad
 
@@ -93,8 +99,8 @@ stageb	lda #$FF		; the output registers $FF (PACTL/PBCTL $3C: the
 	sta DDRA
 	sta DDRB
 	clv			; pass 0
-	ldy #0			; Y: what follows the writes: 0 bank 3's check,
-	jmp wrall		; 1 banks 2 and 1
+	ldy #0			; Y: what follows the writes: 0 the first check
+	jmp wrall		; (bank 1's; the standalone's bank 3's), 1 the second
 
 ; wrall: every page written, rising in pass 0, falling in pass 1.
 wrall	ldx #0
@@ -113,9 +119,15 @@ wd1	txa
 	beq wdone
 	jmp wd1
 wdone	cpy #0
+	.ifdef STANDALONE
 	beq chk3
 	jmp chk21
+	.else
+	beq chk1
+	jmp chk23
+	.endif
 
+	.ifdef STANDALONE
 ; chk3: bank 3, into DDRA, and bank 1's upper 8K, into DDRB; after pass 1
 ; bank 3's mask to S, and banks 2 and 1 begin.
 chk3	ldx #0
@@ -164,6 +176,57 @@ c21d	bvs sbfin
 	bit sbv40		; pass 1
 	ldy #1
 	jmp wrall
+	.else
+; chk1: bank 1, its lower 8K into DDRA and its upper 8K into DDRB; after
+; pass 1 bank 1's mask to S, and banks 2 and 3 begin.
+chk1	ldx #0
+c1a	txa
+	bvc c1b
+	eor #$FF
+c1b	CHECK $00,$20,DDRA
+	txa
+	bvc c1c
+	eor #$FF
+c1c	CHECK $20,$40,DDRB
+	inx
+	beq c1d
+	jmp c1a
+c1d	bvs c1s
+	bit sbv40		; pass 1
+	ldy #0
+	jmp wrall
+c1s	lda DDRB		; bank 1's upper 8K: nothing there ($FF) is left
+	cmp #$FF		; out; else its bad bits join the lower 8K's
+	bne c1u
+	lda #0
+c1u	ora DDRA
+	tax			; bank 1's mask to S
+	txs
+	lda #0
+	sta DDRA
+	sta DDRB
+	clv			; pass 0 again, for banks 2 and 3
+	ldy #1
+	jmp wrall
+
+; chk23: bank 2 into DDRB, bank 3 into DDRA.
+chk23	ldx #0
+c23a	txa
+	bvc c23b
+	eor #$FF
+c23b	CHECK $40,$80,DDRB
+	txa
+	bvc c23c
+	eor #$FF
+c23c	CHECK $80,$A0,DDRA
+	inx
+	beq c23d
+	jmp c23a
+c23d	bvs sbfin
+	bit sbv40		; pass 1
+	ldy #1
+	jmp wrall
+	.endif
 sbfin
 SBEND
 	jmp sbdone		; (main.asm: on to the results)

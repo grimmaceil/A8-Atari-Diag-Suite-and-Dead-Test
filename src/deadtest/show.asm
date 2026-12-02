@@ -168,8 +168,8 @@ Y_TUNE	= 0
 ; phase 1): back to show, the probes and then the round from its start
 ; (call P11), START's release to be seen again (Y bit 7 clear). Not the
 ; ROM phase: with RAM its lines can't be spoken (spk_n sends a node to the
-; speech bank only with DDRA, DDRB and S all nonzero), and its display
-; banks show stage A's rows (OSROW) with DDRA 0.
+; speech bank only with every bank's mask nonzero), and its display banks
+; show stage A's rows (OSROW) with bank 1's 0.
 ; First, with the RAM passed (so stage A ran from $0400), the PIA is named
 ; as stage A's own check would name it (ruling R50): R_ROMBAD bit 4 set and
 ; BAD over row 12's PIA OK (chips.asm's BADAT 33: R_LINES+120+33, the page
@@ -295,12 +295,11 @@ sk_pa				; (A: the pause, 1-3)
 sk_p0
 	.endif
 	.ifndef STANDALONE
-	lda DDRA		; a pause: with no RAM anywhere the ROM phase
+	B1MASK			; a pause: with no RAM anywhere the ROM phase
 	beq sk_p2		; in its place (rid_go)
-	lda DDRB
+	B2MASK
 	beq sk_p2
-	tsx
-	txa
+	B3MASK
 	beq sk_p2
 	jmp rid_go
 	.endif
@@ -346,10 +345,11 @@ sdone	ISFAULT sd_f
 	tya			; the pass's hold (spdone: position 16 on)?
 	and #$20
 	bne ph_n
-	lda #CRUMB_POKEY	; (the words' crumb: spdone puts the status back)
-	sta COLBK
 	ldy #ST_PASS		; "dead test pass", then the hold, then the next
-	jmp spk_n		; round
+	jmp spk_n		; round. No crumb (ruling F9: nothing on a good
+				; machine looks like a fault, and POKEY's is next
+				; to the fault red): the border stays the pass's
+				; green through its words
 ph_n	tya			; a part of the hold is over (Y odd: its
 	and #$3F		; position's gap; bit 7 tick's): the next part's
 	cmp #$21+2*[PASSN-1]	; position, or after the last the next round
@@ -412,12 +412,11 @@ spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
 	lda PACTL		; floating bus) and there is no RAM anywhere: spk_n
 	and #2			; would take this phrase's nodes for the ROM
 	beq sf_c		; phase's. No phrase then: node 1, which there
-	lda DDRA		; starts the ROM phase from its first turn
+	B1MASK			; starts the ROM phase from its first turn
 	beq sf_c
-	lda DDRB
+	B2MASK
 	beq sf_c
-	tsx
-	txa
+	B3MASK
 	beq sf_c
 	ldy #1
 	jmp spk_c
@@ -428,7 +427,7 @@ sf_c
 	lda PACTL		; (bit 7 is only set with the RAM passed: with it
 	ora #2			; failed, bit 1 stays clear: the ROM phase's flag)
 	sta PACTL
-sf_0	lda DDRA		; bank 1: no RAM, zero page, the stack, a bit
+sf_0	B1MASK			; bank 1: no RAM, zero page, the stack, a bit
 	beq sf_2
 	cmp #$FF
 	bne sf_1
@@ -444,19 +443,18 @@ sf_1s	lda PBCTL
 	beq sf_1b
 	ldy #ST_STACK
 	jmp spk_c
-sf_1b	lda DDRA
+sf_1b	B1MASK
 	LOWBIT
 	ldy st_ram,x
 	jmp spk_c
-sf_2	lda DDRB		; bank 2's lowest bit
+sf_2	B2MASK			; bank 2's lowest bit
 	beq sf_3
 	cmp #$FF
 	beq sf_3
 	LOWBIT
 	ldy st_ram+8,x
 	jmp spk_c
-sf_3	tsx			; bank 3's
-	txa
+sf_3	B3MASK			; bank 3's
 	beq sf_r
 	cmp #$FF
 	beq sf_r
@@ -514,12 +512,11 @@ spk_n
 	lda PACTL
 	and #2
 	beq sp_v
-	lda DDRA
+	B1MASK
 	beq sp_v
-	lda DDRB
+	B2MASK
 	beq sp_v
-	tsx
-	txa
+	B3MASK
 	beq sp_v
 	ldx #RIDSP
 	jmp XBANK
@@ -558,8 +555,8 @@ T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
 spdone	lda #$22
 	sta DMACTL
 	ISFAULT sd_ff
-	lda #C_GREEN		; the border's status again (the words' crumb
-	sta COLBK		; out: the flow-first plan's Task 3)
+	lda #C_GREEN		; the border's status (a pass's words paint no
+	sta COLBK		; crumb, F9; a fault's paint POKEY's, spkf)
 	ldy #$20		; (the hold's first part, position 16)
 	jmp ph_t
 sd_ff	lda #C_RED
@@ -579,12 +576,11 @@ sd_f0	ldy #0
 	and #2
 	beq sd_f1
 	ldy #$80
-sd_f1	lda DDRA
+sd_f1	B1MASK
 	beq sd_w
-	lda DDRB
+	B2MASK
 	beq sd_w
-	tsx
-	txa
+	B3MASK
 	beq sd_w
 	jmp rid_go
 sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)

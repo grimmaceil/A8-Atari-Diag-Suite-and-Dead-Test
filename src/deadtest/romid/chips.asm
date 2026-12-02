@@ -176,8 +176,8 @@ cp_b	lda #0
 ; are the three lines: RT_PIA_OK; a select fault (A0's or A1's signature)
 ; RT_PIA_RS (BAD: REGISTER SELECT); any other wrong read RT_PIA_BAD (no
 ; PIA at all reads neither signature). The RAM results wait in X (DDRA:
-; bank 1's) and Y (DDRB: bank 2's) meanwhile and go back on every way
-; out; which line comes carries the result. (S keeps bank 3's.) With a
+; bank 3's) and Y (DDRB: bank 2's) meanwhile and go back on every way
+; out; which line comes carries the result. (S keeps bank 1's.) With a
 ; select fault the results may be spoiled already: the line says the PIA
 ; is bad, which is the truth.
 	icl 'probe.asm'		; (macros: P_PIAX)

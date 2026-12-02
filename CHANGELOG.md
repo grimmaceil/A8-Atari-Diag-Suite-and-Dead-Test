@@ -499,6 +499,28 @@ name, and every screen shows it at the right of the title bar.
     stops at a label: a hang). Checks:
     `crumb-order`, `crumb-order-noram`, `crumb-stop-ram`, `crumb-suite`
     (each with `-xl`).
+  - **Bank 1's result in the processor; the go-on check reads no PIA**
+    (the flow-first plan's Task 4; Mike: "the pia test locks up and is
+    not failsafe"): the dead test's RAM test now tests bank 1 first and
+    keeps its result (zero page and the stack inside it) in the CPU's
+    stack pointer, banks 2 and 3 in the PIA as before. The check that
+    lets a press go on (bank 1, zero page and the stack good) reads only
+    that, never the PIA, so a PIA that goes bad later can't open or shut
+    it; a RAM fault still never goes on. The rows, codes, words and the
+    PC's lines read each bank's result where it now is. And a pass's
+    words, "dead test pass", no longer paint POKEY's colour on the
+    border (it is next to the fault red): the border stays green (Mike's
+    friendly-signals rule). With the PIA's A1 broken from power-on and no
+    RAM, the PIA is now named every round wherever the empty bus reads
+    (where it holds the last byte read, the round stopped at its first
+    screen before). The 8K standalone is byte for byte as before.
+    `sim.py --storewatch` (the store as each bank is left), port A read
+    by its pins (a held stick reads 0 whatever DDRA holds, as on the
+    6520). Checks: the `b-*` (rewritten for the new places), `b-b3d2`,
+    `store-intact`, `-xl`, `-noram`, `gate-b1`, `gate-b2` (each with
+    `-xl`), `pass-nocrumb`, `-xl`; `rid-pia-a1-noram-quiet`, `-xl` now
+    expect the PIA named every round; `crumb-order`, `-xl` one POKEY
+    crumb, not two.
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

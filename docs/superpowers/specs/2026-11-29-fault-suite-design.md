@@ -103,7 +103,7 @@ The suite proves both: every check runs when it should, and the finding is the f
 
 ### 1. The elimination order
 
-"Stack" below means the stack page and S as a stack. S as an 8-bit store is allowed (it holds bank 3's result).
+"Stack" below means the stack page and S as a stack. S as an 8-bit store is allowed (it holds bank 3's result; bank 1's since the flow-first plan's Task 4).
 
 #### Today, as built (v0.16, phase 0 through Task 5)
 

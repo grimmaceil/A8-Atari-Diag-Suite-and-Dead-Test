@@ -176,8 +176,9 @@ Switch on with it in:
    round, until you press a key, START or fire (a round is about 17 s,
    18 s on an XL/XE); on a fault it says what is wrong, round after
    round too.
-2. The RAM test starts (green border and a chirp, then yellow while it
-   tests) and ends on the RAM summary, which plays its code three times
+2. The RAM test starts (green border and a chirp, then darkest red, the
+   RAM's crumb, while it tests: see [The crumbs](#the-crumbs)) and ends
+   on the RAM summary, which plays its code three times
    and then goes on by itself, as on the boot disk. Just before the
    summary it checks ANTIC, GTIA, POKEY and the PIA again, as the dead
    test does: a chip that fails is a fault here too (see [RAM test (line
@@ -448,7 +449,9 @@ the border with its part's crumb as it starts (see
 [The crumbs](#the-crumbs)): the RAM test darkest red, the PIA's check
 dark cyan, the OS chips' reads dark grey, ANTIC's check dark blue, GTIA's
 dark violet, POKEY's check dark pink; then POKEY's probes before the
-round's sounds, and the words while they play, dark pink too. With no RAM
+round's sounds, and a fault's words while they play, dark pink too (a
+pass's words keep the border green: nothing on a good machine looks like
+a fault). With no RAM
 the lines take their turns the same way: the OS's regions dark grey, each
 chip its own. The round's status takes the border back when the results
 show (green, or red and the code's flashes), and so does each line of
@@ -474,9 +477,11 @@ test's border stays black while it tests (no room).
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
   can't run without them. The keys row says `NO RAM`.
 - **The PIA bad** (the chips' row says `PIA BAD`): for now nothing goes
-  on, even with the RAM good. The dead test keeps the RAM's results in
-  the PIA (the chip behind the joystick ports), so with the PIA bad they
-  can't be trusted: a PIA that isn't there can even read as good RAM.
+  on, even with the RAM good. The dead test's RAM test keeps its results
+  in the PIA (the chip behind the joystick ports) while it runs, and
+  banks 2 and 3's stay there (bank 1's then move into the processor, so
+  the check that lets a press go on reads no PIA), so with the PIA bad
+  they can't be trusted: a PIA that isn't there can even read as good RAM.
   So at every press it checks the PIA again first
   (the same check as its row's); if the PIA still fails, it doesn't go
   on: the round starts again from the beginning. The keys row says
@@ -631,9 +636,9 @@ where the machine's empty bus (see [The dead test](#the-dead-test))
 reads $FF or the same byte each time. With the PIA missing on a bus
 that varies, as a real 800's does, nothing keeps the round's place: the
 lines never start, the RAM rows flicker, one note is held, and the PIA
-is never named. And with its A1 line broken from power-on the PIA's line
-comes only where the empty bus varies or reads $FF (see [The PIA's
-register selects](#the-pias-register-selects)).
+is never named. With its A1 line broken from power-on the PIA's line
+comes every round too (see [The PIA's register
+selects](#the-pias-register-selects)).
 
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
@@ -738,7 +743,8 @@ caught by the PIA's next line (every round checks it again). One broken
 from power-on is caught for A0, and for A1 where the empty bus varies or
 reads $FF:
 
-- **A0 not reaching the PIA:** banks 1 and 2 share one result. With no
+- **A0 not reaching the PIA:** banks 2 and 3 share one result (bank 1's
+  is in the processor). With no
   RAM, every line shows, but only the PIA's own is spoken (and on an
   XL/XE the C and D lines).
 - **A1 not reaching the PIA, from power-on:** a control register and a
@@ -746,20 +752,17 @@ reads $FF:
   test's own settings share them: with the pin at 1 the results land in
   the PIA's control registers; at 0 the settings meant for the control
   registers land on the results. With no RAM the screen shows RAM
-  faults: zero page and the stack `BAD`, and banks 1 and 2 `BAD` instead
-  of `NO RAM` (with the pin at 1, bank 3 too). What comes next depends
-  on what the machine reads where there is no RAM (its empty bus: see
-  [The dead test](#the-dead-test)):
-  - where that varies, or reads $FF, the round gets to the PIA's line
-    about 45 s after power-on on a 400/800 and 51 s on an XL/XE:
-    `PIA        BAD: REGISTER SELECT`, "P I A bad"; and on the 8 Mbit
-    cartridge again every round (each round sets the chips as at
-    power-on: about 51 s a round, 57 s on an XL/XE);
-  - where it holds the last byte read, the first round stops at its
-    first screen, and the PIA is never named. There it stays: a still
-    screen with the RAM rows, the border at the red flash's colour, one
-    low note held, no words, until a later version (phase 1 on the
-    roadmap) keeps the results out of the PIA.
+  faults: zero page and the stack `BAD`, and the banks `BAD` instead of
+  `NO RAM` (with the pin at 0, bank 2 `NO RAM` until the round's words
+  have played). The round then gets to the PIA's line about 45 s after
+  power-on on a 400/800 and 51 s on an XL/XE: `PIA        BAD: REGISTER
+  SELECT`, "P I A bad"; and on the 8 Mbit cartridge again every round
+  (each round sets the chips as at power-on: about 51 s a round, 57 s on
+  an XL/XE). That holds whatever the machine reads where there is no RAM
+  (its empty bus: see [The dead test](#the-dead-test)): it varies, reads
+  $FF, or holds the last byte read. (Earlier 0.16 builds stopped at the
+  first screen where it held the last byte read, never naming the PIA:
+  the dead test now keeps bank 1's result in the processor.)
 
   With RAM the screen goes dark, a red border only, and one note
   sounds without end: its look at the sticks reads the PIA's other
@@ -1034,7 +1037,7 @@ while it tests.
 | RAM | red `$38` `#D15D57` (its codes) | darkest red `$30` `#290000` | the RAM test: the dead test's, every round, and the suite's |
 | OS ROM | white `$0E` `#F2EAF7` | dark grey `$04` `#353336` | the dead test's OS reads (with no RAM: its machine test and each region's line); test 1 (the ROM test) |
 | PIA | cyan `$AC` `#5DD8FF` | dark cyan `$A4` `#004875` | the dead test's PIA check (with no RAM: its line); the cartridge's chip probes after its RAM test |
-| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and its words (from each phrase's start); the cartridge's chip probes |
+| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green); the cartridge's chip probes |
 | ANTIC | blue `$86` `#3E5CD7` | dark blue `$84` `#0036AE` | the dead test's ANTIC check (with no RAM: its line); the cartridge's chip probes |
 | GTIA | violet `$68` `#B060DF` | dark violet `$64` `#67219A` | the dead test's GTIA check (with no RAM: its line); the cartridge's chip probes |
 

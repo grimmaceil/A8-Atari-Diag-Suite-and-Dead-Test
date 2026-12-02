@@ -173,6 +173,11 @@ The other chips' faults (the dead test's chip checks):
                            fault spoils stage B's results before any check
                            can see it; this lets the ROM phase's PIA turn
                            meet one
+Port A (PORTA, PACTL bit 2 = 1) reads its pins, as the 6520's port A does
+(port B reads its output register where DDRB is 1): an output pin driving 1
+has only a pull-up, which a stick's switch to ground overrides, so a held
+--joy direction reads 0 whatever DDRA and the output register hold; an
+output driving 0 reads 0; the rest read 1.
 A chip not there (--nopia, --nopokey, --nogtia) reads the machine's own
 empty bus: on a 400/800 --emptyread's (the address's high byte, $D3, $D2
 or $D0, by default; $FF with ff; a random byte per read with noise), on an
@@ -314,6 +319,16 @@ text screen shows every character as '?'.
                            From there nothing runs, and time goes on (a
                            cpustop: line says when): the registers keep what
                            was last written, so the border holds its colour
+  --storewatch BANK        the dead test's store (the flow-first plan's call
+                           C1: S bank 1's bad bits, DDRB bank 2's, DDRA bank
+                           3's, PACTL bit 0 zero page bad, PBCTL bit 0 the
+                           stack bad), looked at each time the cartridge
+                           leaves a bank (StoreWatch): leaving BANK (the RAM
+                           test's, DEADBK, which sets it every round) a
+                           store set: line; leaving another with it changed
+                           a store: changed line, with the bank left. None
+                           before BANK is first left, none after the
+                           hand-over
 """
 import argparse
 import struct
@@ -872,8 +887,11 @@ class Atari:
                 v = 0xFF
                 for bit in self.active('JOY'):
                     v &= ~bit
-                ora = self.regs.get(0xD300, 0xFF)    # output pins read what they drive
-                return (v & ~self.ddra | ora & self.ddra) & 0xFF
+                # port A by its pins (the docstring): a held direction reads 0
+                # whatever DDRA and the output register hold; an output
+                # driving 0 reads 0
+                ora = self.regs.get(0xD300, 0xFF)
+                return v & (ora | ~self.ddra) & 0xFF
             if a == 0xD010:      # TRIG0: fire on stick 1, 0 = pressed (--joy)
                 return 0 if self.active('FIRE') else 1
             if a == 0xD011:      # TRIG1: fire on stick 2 (--joy FIRE2)
@@ -1530,6 +1548,40 @@ KEYCODES = [0x00, 0x01, 0x02, 0x05, 0x06, 0x07, 0x08, 0x0A, 0x0B, 0x0C, 0x0D, 0x
 WALK = [0x1F, 0x1E, 0x1A, 0x18, 0x1D, 0x1B, 0x33]   # keys 1-7: the menu order
 
 
+class StoreWatch:
+    """--storewatch BANK: the dead test's store (the flow-first plan's call
+    C1: S bank 1's bad bits, DDRB bank 2's, DDRA bank 3's, PACTL bit 0 zero
+    page bad, PBCTL bit 0 the stack bad), looked at each time the cartridge
+    leaves a bank (left). Leaving BANK, the RAM test's (DEADBK: it sets the
+    store every round), prints store set: and takes it as the store. Leaving
+    another bank with the store not as it was (DDRA, DDRB, S, or PACTL's or
+    PBCTL's bit 0: their other bits are selects and flags) prints store:
+    changed, with the bank left, and takes the new one. A probe that puts
+    the store back before its bank is left (P_PIAX, stage A's ch_pia)
+    changes nothing here."""
+
+    def __init__(self, bank):
+        self.bank, self.store = bank, None
+
+    @staticmethod
+    def text(st):
+        """st (DDRA, DDRB, S, PACTL, PBCTL) as the lines print it."""
+        return 'ddra=${:02X} ddrb=${:02X} s=${:02X} pactl=${:02X} pbctl=${:02X}'.format(*st)
+
+    def left(self, bank, secs, st):
+        """The cartridge left bank (None: it was off) at secs s with the
+        store st (DDRA, DDRB, S, PACTL, PBCTL): the line to print, or None."""
+        if bank == self.bank:
+            self.store = st
+            return f'store set: {self.text(st)}'
+        key = lambda s: (*s[:3], s[3] & 1, s[4] & 1)
+        if self.store is None or key(st) == key(self.store):
+            return None
+        old, self.store = self.store, st
+        return (f'store: changed at {secs:.2f} s (bank {bank}): '
+                f'{self.text(old)} -> {self.text(st)}')
+
+
 class Auto:
     """Answers tape 3's prompts as a person would, from the screen text.
     deny: prompt words to answer No to; skip: keys to leave unpressed."""
@@ -1834,6 +1886,10 @@ def main():
                     help="the CPU stops at LABEL's first fetch (a dead bank's, from "
                          "build/dead<N>.lab next to the .car) or at ADDR (hex; BANK: only "
                          "while that cartridge bank is in): nothing runs from there, time goes on")
+    ap.add_argument('--storewatch', type=int, metavar='BANK',
+                    help="the dead test's store (S, DDRA, DDRB, PACTL/PBCTL bit 0), looked at "
+                         'as each cartridge bank is left: store set: leaving BANK (the RAM '
+                         "test's), store: changed leaving another with it changed")
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
     cpustop = None                         # (bank or None, address): --cpustop
@@ -2151,6 +2207,10 @@ def main():
     insert_at = to_line(a.insert[0]) if a.insert else None
     frame = 0
     p1_s = p1_cur = None                   # the lowest S while test 1's readers were in page 1
+    watch = StoreWatch(a.storewatch) if a.storewatch is not None and car is not None else None
+    watch_n, watch_from = 0, None          # (--storewatch: the bank switches seen; the bank in)
+    if watch is not None:
+        watch_n, watch_from = len(hw.carlog), hw.carbank if hw.caron else None
     auto = Auto(hw, [d for d in a.deny.split(',') if d], a.skip, a.menuwalk,
                 [0x32 if c == '0' else 0x35 if c == '8' else 0x30 if c == '9' else WALK[int(c) - 1]
                  for c in a.walk] if a.walk else None,
@@ -2225,6 +2285,16 @@ def main():
             # hand-over (the dead: line's R_ROMBAD)
             if not hw.handed and mpu.pc == 0x0900:
                 hw.stagea = True
+            # --storewatch: the store as each bank is left (StoreWatch),
+            # until the hand-over
+            if watch is not None and len(hw.carlog) != watch_n and not hw.handed:
+                watch_n = len(hw.carlog)
+                ln = watch.left(watch_from, hw.line / LINES_PER_MS / 1000,
+                                (hw.ddra, hw.ddrb, mpu.sp, hw.regs.get(0xD302, 0x3C),
+                                 hw.regs.get(0xD303, 0x3C)))
+                if ln:
+                    print(ln)
+                watch_from = hw.carbank if hw.caron else None
         if shots and hw.line >= shots[0][0]:
             hw.render(shots.pop(0)[1], palette, font)
         if when and hw.line >= next_look:
