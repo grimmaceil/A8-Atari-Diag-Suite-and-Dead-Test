@@ -4,25 +4,24 @@ Paste this into a new Claude Code session opened in `C:\Users\you\atari-diag-cas
 
 ---
 
-Continue the Atari diag project on branch `rom-id` (local only; never push unless I say push).
+Continue the Atari diag project on branch `rom-id` (local only; never push unless I say push). I have hardware test results to give you.
 
 Read first, in this order:
-1. **Memory.** Your memory index, then the `next-session` memory: the handoff from 2026-11-28.
-2. **`docs/ROADMAP.md`**, the section "Now: Phase 0 of the dead test, more". It has the state of each task, the final review's fix wave, my decisions, and the fault-core side project.
-3. **The two SDD ledgers,** each from its "Resume here" note at the end. Trust them and `git log` over memory.
-   - Phase 0: `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md`.
-   - The fault core: `C:\Users\you\mister-atari800-faults\.superpowers\sdd\2026-11-29-faults-partB\progress.md` (Part B; the first plan's ledger is `2026-11-27-atari800-faults` beside it).
+1. **Memory:** the index, then the `next-session` memory.
+2. **`.superpowers/results/README.md`:** every saved test result. **Compare my results with these files; don't re-run the simulator to find out what I should have seen.** My items (M1-M14, R1-R2, L1-L12) map to saved reference runs in `.superpowers/results/2026-12-01-reference-runs/INDEX.md`.
+3. **`docs/ROADMAP.md`**, the section "Next: Mike's MiSTer fault run": D3 built, the signals so far, the listening list, and my D3 check list.
+4. **The plan's ledger,** `.superpowers/sdd/2026-11-30-d3-fixes-and-signals/progress.md`, from its end ("Resume here" and the last Task lines; rulings R41-R85). Trust it and `git log` over memory.
 
 Then:
-- **First, my MiSTer fault run (2026-11-30):** read `.superpowers/sdd/2026-11-30-mister-findings/REPORT.md` and `questions-for-mike.md`, and the draft design `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`. Bring me the questions I haven't answered and the design to approve. Then write the fix plan (D3, plus the signal redesign) and run it, one code writer at a time.
-- **Phase 0, in `atari-diag-cassettes`:** phase 0 is built: every task (1, 8, 2, 3, 4, 4b, 5, 5b, 6, 7) is done and reviewed, the final whole-branch review is done, and its fix wave is in (`final-fix-report.md` in the ledger's folder). Next is the final review's close: the scoped re-review of the fix wave if the ledger shows it open, and my hardware check (the roadmap's list). Then the gap roadmap's plans D2 and D3 (`docs/superpowers/plans/2026-11-29-gap-roadmap.md`), and the tree's phase 1 plan (D4; the simulator's PIA start state is its first step, ruling R36). Work subagent-driven, as the ledger shows.
-- **The fault core, in `C:\Users\you\mister-atari800-faults`:** it builds on Quartus 25.1 (no 17.0.2 reinstall). The first plan and Part B's Tasks 1-8 are done; `Atari800_Faults_20261128b.rbf` is on my MiSTer with its test files. Open: Part B's Task 9, my hardware steps (`TEST-SCRIPT.txt` in `_faultcore`).
+- **Take my results item by item** against the saved runs. A difference is a finding: say whether it is the code, the simulator's model or the MiSTer core, then fix it as a fix round of the task that built it.
+- **My listening answers (L1-L5, L11, L12)** go in the ledger before Task 17 starts. A sound I want back is a `--signal NAME=v16` or a fix round of Task 15 or 16a.
+- **Then Tasks 17-20** of `docs/superpowers/plans/2026-11-30-d3-fixes-and-signals.md` (the part colours, `PASS`, the words on the speaker, the final review), subagent-driven as the ledger shows (the `sdd-task` workflow script is named in its Execution log). Task 7 (FX10) only after my look at the test script's step 14.
 
 My rules (all in memory):
-- **Models:** Opus by default for implementers and reviewers; Fable sparingly, for the hardest work only ("don't over use fable", 2026-11-30); Haiku only for agents that just run suites.
-- **Deploy before testing.** Every build deploys to `_diag`; I test on my real 800 and 800XL (disks via SIO2PC), and the MiSTer.
-- **Suites:** run all at once (`tools/allsuites.py`). `disktest` runs alone.
+- **Models:** Fable for reviewers and the tough tasks; Opus for routine implementers; Haiku only for suite runs. My Fable limit is hit until Dec 6, 5 pm: Opus until then.
+- **Deploy before testing.** Every build deploys to `_diag` on the NAS share; test `diag-cart-8mbit-v0.16.car`, not the old 1 Mbit `diag-cart-v0.16.car` there.
+- **Suites:** all at once (`tools/allsuites.py`); `disktest` alone.
 - **Hardware:** never suggest pulling or swapping chips.
-- **Docs:** keep every doc and citation current.
-- **Commits:** local only. Restore the release files (`git checkout -- carts cassettes disks disk-set`) before committing.
-- **Concurrency:** never commit a file an implementer may be editing; stage only your own files.
+- **Docs:** keep every doc and citation current; MiSTer material only in DEVELOPMENT.md.
+- **Commits:** local only; stage only your own files by name (the build deletes the tracked `-v0.15` release files from the working tree: never commit that).
+- **Save results durably:** new test results go in `.superpowers/results/`, with its README updated, so nothing is run twice.

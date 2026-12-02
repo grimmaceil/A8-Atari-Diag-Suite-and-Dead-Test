@@ -102,11 +102,39 @@ Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test scr
 - **Waiting:** FX4 (display lists that never end) waits on whether a key came before VCOUNT's "freeze"; FX13 (the suite's low-RAM test keeps its state in the RAM it tests) is deferred, unreachable once FX2 is in.
 - **Already planned (phase 1):** the PIA proved before it is used as a store, the other chip tests looped after a fault, a good machine looping until a key.
 - **Simulator gaps:** built in D3 Task 1: each machine's own empty bus for PIA, POKEY and GTIA out (`--nopia`, `--nopokey`, `--nogtia`), port B's pins by DDRB, a timer 4 dead for a while (`--pokeyt4until`), `--seed` reseeding `--romflaky` and `--floatnoise` too, and `--seeds N` for the sweeps. Still open: ANTIC not there (its fetches).
-- **Signals:** one grammar for beeps, tones, colours and words. Decided: the chip marker; groups of four; the notice for "not complete"; `PASS`; red, green and yellow as the status with one more colour per part (Mike: "a distinct additional color per chip"); pictures per fault in the fault core's doc, linked from the guide. Seven questions are still open, and eleven one-word approvals.
+- **Signals:** one grammar for beeps, tones, colours and words. Decided (Mike said yes to all eleven approvals): the chip marker; groups of four; the notice for "not complete"; `PASS`; red, green and yellow as the status with one more colour per part (Mike: "a distinct additional color per chip"); v0.16's sounds kept as alternates; pictures per fault in the fault core's doc, linked from the guide.
 
 **D3 is built (2026-11-30):** FX1, FX2 (with a PIA that fails late named, and the gate in the show bank only), FX3, FX5, FX7, FX8, FX9, FX11 and FX12's words, plus the whole-D3 review's fixes (a bad PIA is a fault on the tapes and disks too, the long memory test included; a bank 4 `NOT CHECKED` row is "not complete"). FX6 is in the fault core's docs. FX10 (GTIA out going on by itself) waits for Mike's look at the test script's step 14. The plan is `docs/superpowers/plans/2026-11-30-d3-fixes-and-signals.md`; its ledger, with every ruling, is on disk in `.superpowers/sdd/2026-11-30-d3-fixes-and-signals/`.
 
-**What Mike checks for D3** (nothing here pulls or swaps a chip):
+**The signals, so far (2026-12-01, build 43e99c7, allsuites 801/0):** Tasks 13-16b of the plan are built and reviewed:
+- the closer 1.2 s, 1.4 s of quiet after doom, a short high pass beep per bank, and the notice (long, short, long, on a steady yellow border) for "not complete";
+- one file, `src/common/signals.txt`, makes the tone tables, the guide's tables (between markers; the build stops if they differ) and the checks' expectations; no two codes share a rhythm except the pairs named on purpose;
+- the dead test's codes: the chip marker (two quick blips), counts in fours (POKEY 4+2 long, ANTIC 4+3 long and 1 short, GTIA 4+3 long and 2 short, the PIA 4 long and 1 short), the OS code naming its chip (1 $C000, 2 $D800, 3 $E000, 4 $F000), bank 1 with no RAM one long beep and no short;
+- the suite's codes: each fault an item with its own closer, at most four a round; the final result n long beeps for bad bank n; test 1's marker;
+- the chirp's ticks, the typing's clicks and the loaders' tones on the console speaker too;
+- **v0.16's sounds are kept:** `python tools/build.py --signals v16` (or `--signal NAME=v16` for one: `closer`, `doomgap`, `passbeep`, `notcomplete`, `chipcodes`, `grouping`, `bank1noram`, `final`).
+
+The exact codes are the guide's "The beep code" tables, made from the file. Images with no room keep v0.16's sounds, and `build.py` prints which: `diag-8k-03-input` keeps the chirp for "not complete"; the 8K tapes and the boot disk's RAM8 and ROM pieces keep v0.16's codes; some 8K tapes have no speaker ticks.
+
+**Next: the listening checkpoint (Task 16c), then Tasks 17-20.** Mike listens on the MiSTer with the new cartridge (each also with Chip fault "POKEY out", which leaves the console speaker alone):
+
+| # | Listen for | Set up by |
+|---|---|---|
+| L1 | the PIA's code (blip-blip, 4 long, 1 short) against bank 4 bit D0 (4 long, 1 short) | "PIA A0 pin at 1"; then "RAM fault: stuck at 0, bank 4, D0" (the suite finds bank 4) |
+| L2 | "two passed" (two short high) against the notice (long, short, long) | a good machine's RAM summary; test 1 skipped with START |
+| L3 | doom and one long against two longs | "RAM fault: missing, bank 1"; "stuck at 0, bank 2, D0" |
+| L4 | bit D4 (four, a gap, one) against D3 and D0 as two items | "stuck at 0, bank 2" at D4, then D3, then D0 |
+| L5 | the 1.2 s closer and the 1.4 s quiets: right, or too slow? | any RAM fault |
+| L11 | any of v0.16's jingles to put back | L1-L5 |
+| L12 | the speaker's new sounds: the chirp's three ticks, the typing's clicks | the suite with "POKEY out"; the boot disk with a cartridge left in |
+
+Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the console speaker; 20, the final review and Mike's whole list. Task 7 (FX10) waits for Mike's look at the test script's step 14 (`gtia-out.flt` on the 400/800: were the words spoken, or did it go straight on?).
+
+**Saved results (so nothing is run again to know what Mike should see):** on disk, not in git, in `.superpowers/results/` (its `README.md` first): every suite run's summary and every check's PASS line at 43e99c7; one reference run per check item below and per listening item (the screens every 0.5 s, POKEY's notes, the speaker, serial, pictures; `2026-12-01-reference-runs/INDEX.md`); the 225-run fault matrix; the GHDL runs of the fault core's own RTL.
+
+**On the share:** `//nas/share/ATARI800/_diag/diag-cart-8mbit-v0.16.car` (1,048,592 bytes, md5 `1b51d405...`) is the current build, and `.bin` beside it for the MaxFlash. The old `diag-cart-v0.16.car` there (131,088 bytes, 2026-11-23) is the eliminated 1 Mbit cartridge: not the one to test.
+
+**What Mike checks for D3** (nothing here pulls or swaps a chip; the sounds are now the new codes above):
 
 - **On the MiSTer:** the fault core `Atari800_Faults_20261128b.rbf` with the new `diag-cart-8mbit` cartridge from `_diag`; Machine as he runs it (XL/XE), NTSC, CPU turbo off, Empty reads "Like hardware". Where a row says "each", the same pick again on Machine 400/800 with RAM 800 **48K** (16K shows banks 2 and 3 `NO RAM` first) and OS rev B. One fault at a time, Chip fault None between them.
 
