@@ -48,7 +48,7 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
-    - **v0.16.4** (not deployed yet: the coordinator completes this line at the deploy): P_FRAME reads VCOUNT once a try, so its answer is the same at the MiSTer's turbo speeds; the same 14 known gaps. `.car` md5 (at the deploy).
+    - **v0.16.4** (2026-12-12): P_FRAME reads VCOUNT once a try, so its answer is the same at the MiSTer's turbo speeds; a POKEY-out turn asks P_POKEY0 before the kernel show; a RAM-good POKEY-out turn stays silent (no wrong words) until Task 12; the same 14 known gaps. `.car` md5 ce233874.
     - **v0.16.3** (2026-12-12): P_FRAME reads VCOUNT past the line's end (a good machine's no-RAM lines no longer flip between the kernel and the plain show); the freeze when POKEY is lost during a pass on an XL/XE listed as a known gap (14). .car md5 ae90d586.
     - **v0.16.2** (2026-12-12): with POKEY out the dead test stays and loops its tests by itself,
       one per screen (about 4.7 s each), reading no input (Mike's F14); the plain show (the ROM lines
