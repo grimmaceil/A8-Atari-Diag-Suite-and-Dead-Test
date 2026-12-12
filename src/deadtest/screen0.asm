@@ -7,12 +7,21 @@ dl	dta $70,$70,$70
 	dta $41,a(dl)
 
 scr	dta d' DEAD TEST'*	; row 0: the title bar, the version at the right
+	.if VPAT>99
+	.error 'the build number is one or two digits'
+	.endif			; (the version, v0.16.N: 4 to 8 places; the fill
+	:[30-[4+[VMIN>9]+[VPAT>0]*2+[VPAT>9]]] dta $80	; shorter by them)
+	dta d'V'*,[VMAJ+$90],d'.'*
 	.if VMIN>9
-	:25 dta $80
-	dta d'V'*,[VMAJ+$90],d'.'*,[VMIN/10+$90],[VMIN-VMIN/10*10+$90]
-	.else
-	:26 dta $80
-	dta d'V'*,[VMAJ+$90],d'.'*,[VMIN+$90]
+	dta [VMIN/10+$90]
+	.endif
+	dta [VMIN-VMIN/10*10+$90]
+	.if VPAT>0		; the build number: .n or .nn
+	dta d'.'*
+	.if VPAT>9
+	dta [VPAT/10+$90]
+	.endif
+	dta [VPAT-VPAT/10*10+$90]
 	.endif
 	:40 dta 0		; row 1
 	dta d'TESTING THE RAM'	; row 2

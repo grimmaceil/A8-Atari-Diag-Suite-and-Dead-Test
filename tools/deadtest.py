@@ -502,9 +502,9 @@ HELD = [(12.0, 13.6, line('OS $D800', 'REV A/B, ANY', 'PASS')),
 NOFLAGS = [('out', '!serial: OVERRUN'), ('out', '!serial: BADCLOCK'),
            ('out', '!serial: COMMAND LOW'), ('out', '!serial (cut)')]
 FLAGS3 = NOFLAGS[:3]    # (a run that may end inside a line: a cut-off line is no fault)
-# the round's first line: the version is build.py's (as the title row's)
-TITLE = 'DEAD TEST V' + re.search(r"^VERSION = '([\d.]+)'", (
-    Path(__file__).resolve().parent / 'build.py').read_text(encoding='utf-8'), re.M).group(1)
+# the round's first line: the version is build.py's (as the title row's:
+# carttest.VER, v0.16.N)
+TITLE = 'DEAD TEST V' + carttest.VER
 
 
 def console_matches(t1, least=1):
@@ -1102,6 +1102,28 @@ def nobit1(t0, t1):
     return [('ev', t0, t1, 0xD302, v, 'max', 0) for v in range(0x40) if v & 2]
 
 
+# The standalone's md5 with its title row's fill and version masked (D2 of
+# the build-number design): e4ed5e6's build (763fc278 whole), so masked
+STD_MASKED = '6bcf0c47908787d16bb90a3a567ddb75'
+
+
+def standalone_masked(screens, events, out):
+    """build/diag-deadtest.car with the 30 bytes after row 0's ' DEAD
+    TEST' (inverse, found once) set to $80, and the .car header's sum of
+    the bytes (bytes 8-11, which the version's bytes change too) made
+    again: md5 STD_MASKED."""
+    import hashlib
+    d = bytearray((BUILD / 'diag-deadtest.car').read_bytes())
+    key = bytes(0x80 | (c - 32 if 32 <= c < 96 else c) for c in b' DEAD TEST')
+    if d.count(key) != 1:
+        return [f"diag-deadtest.car: inverse ' DEAD TEST' found {d.count(key)} times, not once"]
+    i = d.find(key) + len(key)
+    d[i:i + 30] = bytes([0x80]) * 30
+    d[8:12] = struct.pack('>I', sum(d[16:]) & 0xFFFFFFFF)
+    got = hashlib.md5(d).hexdigest()
+    return [] if got == STD_MASKED else [f'diag-deadtest.car masked: md5 {got}, not {STD_MASKED}']
+
+
 CHECKS = {
     # the diag start: every bank's tail leads to the dead test, which hands
     # over to the suite (its RAM test's FOUND line), on each cartridge
@@ -1112,6 +1134,15 @@ CHECKS = {
     # never shown)
     'skel-std': ('diag-deadtest.car', ['--ram', '0'],
                  [(1, '#dead#test'), (20, '!FOUND:'), (20, '!OTHER CHIPS NEED RAM')]),
+    # the build number (the build-number plan's Task 1): row 0 ends with
+    # the version, build.py's VERSION (v0.16.N: two digits after the second
+    # point from 10), at 1 s; the serial's first line is the title with it
+    'title-ver': ('diag-cart-8mbit.car', ['--ram', '0'],
+                  [(1, carttest.titlerow('#dead#test')), console_is([TITLE], 12)]),
+    # the standalone (diag-deadtest.car) as e4ed5e6 built it, but for its
+    # title row's version (D2): row 0's 30 bytes after ' DEAD TEST' (the
+    # fill and the version) set to $80, its md5 (no simulator run)
+    'static_standalone_masked': (None, [], [('fn', 0, standalone_masked)]),
 
     # stage B, the RAM test with no RAM: its results, the store (the
     # flow-first plan's Task 4, call C1: S bank 1's bad bits, zero page and

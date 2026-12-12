@@ -8,7 +8,15 @@ ca	dta c'DEAD TEST V',[VMAJ+$30],c'.'
 	.if VMIN>9
 	dta [VMIN/10+$30]
 	.endif
-	dta [VMIN-VMIN/10*10+$30],13,10,0
+	dta [VMIN-VMIN/10*10+$30]
+	.if VPAT>0		; the build number (v0.16.N): .n or .nn
+	dta c'.'
+	.if VPAT>9
+	dta [VPAT/10+$30]
+	.endif
+	dta [VPAT-VPAT/10*10+$30]
+	.endif
+	dta 13,10,0
 ca_pass	dta c'RAM PASS',13,10,0
 ca_none	dta c'NO RAM',13,10,0
 ca_zp	dta c'RAM: ZERO PAGE BAD',13,10,0

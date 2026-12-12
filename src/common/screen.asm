@@ -219,7 +219,8 @@ pow10hi	.byte >10000,>1000,>100,>10,>1
 
 ; header: the inverse title bar on row 0: s_hpre (the tape's prefix), the
 ; title at A/Y, inverse spaces to the end of the row, where the version
-; goes (build.py's VMAJ.VMIN, as in the file's name) if there is room.
+; goes (build.py's VMAJ.VMIN.VPAT, v0.16.N, as in the file's name) if
+; there is room.
 header	pha
 	tya
 	pha
@@ -238,7 +239,7 @@ header	pha
 hd_pad	lda CUR			; the block is page aligned: CUR lo = column on row 0
 	cmp #40-VERLEN
 	beq hd_ver
-	bcs hd_x		; (no room: only a patch's longer version, s_ver)
+	bcs hd_x		; (no room: the longest titles, s_ver)
 	lda #0
 	jsr putc
 	jmp hd_pad
@@ -248,27 +249,31 @@ hd_ver	lda #<s_ver
 hd_x	lda #0
 	sta INV
 	rts
-	.if VMAJ>9 .or VMIN>99 .or VPAT>9
-	.error 'the version is one digit, a point, one or two digits (and a point and one digit)'
+	.if VMAJ>9 .or VMIN>99 .or VPAT>99
+	.error 'the version is one digit, a point, one or two digits (and the build number: a point and one or two digits)'
 	.endif
-	.if VMIN>9		; two digits take the blank after: the same length
-s_ver	dta d'V',[VMAJ+$10],d'.',[VMIN/10+$10],[VMIN-VMIN/10*10+$10]
+	.if [VPAT>9] .and [.def NOVER2]	; no room for the build number's second
+s_ver	dta $FF			; digit (build.py's NOVER2: the disk set's RAM
+VERLEN	= 0			; disk, full at v0.16.1): the version left out
 	.else
-s_ver	dta d'V',[VMAJ+$10],d'.',[VMIN+$10]
+s_ver	dta d'V',[VMAJ+$10],d'.'
+	.if VMIN>9
+	dta [VMIN/10+$10]
 	.endif
-	.if VPAT>0		; a patch: .n after (7 places: the longest titles,
-	.if VMIN>9		; on the 16k tapes, then leave the version out)
-	dta d'.',[VPAT+$10],$FF
-	.else
-	dta d'.',[VPAT+$10],d' ',$FF
+	dta [VMIN-VMIN/10*10+$10]
+	.if VPAT>0		; the build number (v0.16.N): .n or .nn after
+	dta d'.'
+	.if VPAT>9
+	dta [VPAT/10+$10]
 	.endif
-VERLEN	= 7
-	.elseif VMIN>9
+	dta [VPAT-VPAT/10*10+$10]
+	.endif
+	.if VMIN<10		; a one-digit minor takes a blank after: the same length
+	dta d' '
+	.endif
 	dta $FF
-VERLEN	= 5
-	.else
-	dta d' ',$FF
-VERLEN	= 5
+VERLEN	= 5+[VPAT>0]*2+[VPAT>9]	; 7 or 8 places with the build number: the
+				; longest titles, on the 16k tapes, then leave the version out
 	.endif
 
 ; clrrow: blank row A.

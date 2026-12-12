@@ -57,8 +57,9 @@ slow (about 3K a minute), so they come in sets by RAM size: the more RAM,
 the fewer tapes.
 
 Version 0.16. Every file has its version in its name
-(`diag-disk-v0.16.atr`) and every screen shows it at the right of the
-title bar (`V0.16`). The names here leave the `-v0.16` out.
+(`diag-disk-v0.16.N.atr`) and every screen shows it at the right of the
+title bar (`V0.16.N`). N is the build number: it goes up with every test
+build of 0.16. The names here leave the `-v0.16.N` out.
 
 ## Get started
 

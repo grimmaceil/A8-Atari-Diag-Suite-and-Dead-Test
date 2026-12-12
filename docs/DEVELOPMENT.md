@@ -86,14 +86,33 @@ from `src/common/signals.txt`, and checks G2, the dead test's tune
 positions and the guide's tables against it ([The signals
 file](#the-signals-file)).
 
-The version is `VERSION` in `tools/build.py`. It goes into every release
-file's name (`cassettes/diag-...-v0.16.cas`; `build/` keeps the plain
-names, which the simulator examples below use) and onto every title bar
-(`screen.asm`'s header: one digit before the point, one or two after, in
-five columns). A patch level (`0.16.1`, `VPAT`) would take seven, and the
-longest titles (test 3 and test 7's modes page on `diag-16k-02-system`)
-would then leave the version out. A
-build removes the release files of other versions.
+The version is `VERSION` in `tools/build.py`, `'0.16.N'`: the release
+(0.16) and the build number N, 1 to 99, which goes up by one with each
+deploy to the share (the build-number design,
+`docs/superpowers/specs/2026-12-12-build-number-design.md`). `VDEFS` gives
+the assembler its three parts (`VMAJ`, `VMIN`, `VPAT`). It goes into every
+release file's name (`cassettes/diag-...-v0.16.N.cas`; `build/` keeps the
+plain names, which the simulator examples below use) and onto every title
+row: `screen.asm`'s header (`V0.16.N` in seven columns, eight from
+v0.16.10, `VERLEN`; a title longer than 33 columns, 32 from v0.16.10,
+leaves the version out: test 3 on `diag-16k-02-system`, say), the dead
+test's (`screen0.asm`, the 8 Mbit's and the standalone's: its fill
+shorter by the version's columns, so the row stays 40 and nothing after
+it moves), its serial title line (`conram.asm`'s `ca`, `DEAD TEST
+V0.16.N`) and the ROM map's (`main.asm`'s `title`). The build number
+costs every suite program 2 bytes (3 from v0.16.10): the boot disk's
+ROM piece has 1 byte left at v0.16.1 and none from v0.16.10, and the
+disk set's RAM disk none at v0.16.1, so from v0.16.10 its part 1 leaves
+the version out (`NOVER2`, given to its boot stage alone, so part 2
+stays the tape's). A
+build removes the release files of other versions. The checks read the
+version from `build.py` (`carttest.VER`; `titlerow`, a title row as the
+simulator shows it): `title-ver` (the dead test's row and serial title),
+`suite-title-ver`, `suite-title-long` (the 16K tape's test 3: no
+version, the title whole), `rommap-title-ver`; `static_standalone_masked`
+pins the standalone's other bytes: its md5 with the title row's 30 bytes
+after ` DEAD TEST` set to $80 and the `.car` header's sum made again, as
+e4ed5e6 built it (its whole md5 changes with each number: D2).
 
 Every build copies the release files that changed to the share (`SHARE`
 in `tools/build.py`: the author's MiSTer `_diag` folder; change it for
@@ -101,7 +120,7 @@ yours), so a new build can be tried at once. A copy that fails prints `NOT
 deployed` and the build goes on. FAST and fault builds are never copied.
 The ROM map (`build/diag-rommap.car`, `.rom`, `-8mbit.bin`: [The ROM
 map](#the-rom-map)) is built and copied too, named as a release file
-(`diag-rommap-v0.16.car`), but isn't one yet: it stays out of `carts/`.
+(`diag-rommap-v0.16.N.car`), but isn't one yet: it stays out of `carts/`.
 
 ## The programs
 
@@ -1256,11 +1275,12 @@ and each display bank of the ROM phase its own line.
     page's loop by a compare chain (`CONPG`; `CONNP` pages, a build
     define; 8 at most). The build prints the size: 7,290 bytes in the
     11 display banks, 5 pages in an XL/XE turn's bank.
-  - The console bank: `conram.asm`, 186 bytes, all within one page of
+  - The console bank: `conram.asm`, 188 bytes (189 from v0.16.10: the
+    build number in the title), all within one page of
     `ca`. A bank's line is `RAM: BANK n BAD, BIT `, then the bit's
     digit (`CONBIT`), then `ca_nl`.
 - **A round's lines** (the console bank; rulings R32, R33, R35): the
-  title (the version from `VMAJ`/`VMIN`), the RAM line, stage A's rows
+  title (the version from `VMAJ`/`VMIN`/`VPAT`), the RAM line, stage A's rows
   9-14 where a bank passed, and the verdict (row 20's, by `ISFAULT`).
   - `CONRAM1` sends the title and the RAM line. The RAM line is picked
     as `skf` and `spkf` pick the beeps and the words: bank 1 with no
@@ -1610,7 +1630,7 @@ reads ($D000-$D7FF, the I/O chips', left out: 56 pages), to measure a
 1) and `diag-rommap-8mbit.bin` (the 8 Mbit MaxFlash's raw 1 MB: the 8K in
 all 128 banks, as the program never switches banks, so it starts whether
 the cartridge powers up in bank 0 or, as older ones do, in bank 127). They are deployed with the release files, named as
-those are (`diag-rommap-v0.16.car`), but not copied to `carts/`: that
+those are (`diag-rommap-v0.16.N.car`), but not copied to `carts/`: that
 waits for a release.
 
 - **Start:** the diag flag ($BFFD = $80, init at `cold`), as the dead

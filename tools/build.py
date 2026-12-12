@@ -48,13 +48,14 @@ DISKS = ROOT / 'disks'          # the release disks (.atr, in git): the boot dis
 DISKSET = ROOT / 'disk-set'     # the disk set (.atr, in git): the 8k tapes as disks
 CARTS = ROOT / 'carts'          # the release cartridges (.bin, .car, .rom; in git)
 SHARE = Path('//nas/share/ATARI800/_diag')   # the tapes, in the MiSTer Atari800 core's folder
-# The version: in every release file's name (diag-...-v0.8.cas) and at the
-# right of every screen's title bar, so a file and what it shows can be
-# matched. One digit before the point, one or two after, and a patch level
-# (one digit after a second point) when there is one (screen.asm).
-# build/ keeps the plain names.
-VERSION = '0.16'
-VDEFS = dict(zip(('VMAJ', 'VMIN', 'VPAT'), VERSION.split('.') + ['0']))
+# The version: in every release file's name (diag-...-v0.16.1.cas) and at
+# the right of every screen's title bar, so a file and what it shows can be
+# matched. One digit before the point, one or two after (the release, v0.16),
+# then the build number N, one or two digits after a second point (v0.16.N:
+# the build-number design, 2026-12-12; the assembler's VPAT): it goes up by
+# one with each deploy to the share. build/ keeps the plain names.
+VERSION = '0.16.1'
+VDEFS = dict(zip(('VMAJ', 'VMIN', 'VPAT'), VERSION.split('.')))
 
 # Each tape: source dir, name, stages (first = boot), defines. A later stage
 # is told where the boot stage keeps its BSS and where its own test area ends.
@@ -283,9 +284,10 @@ def gen_shlib(lab_path):
     return hi - lo
 
 
-def build(src, name, stages, defines, label):
+def build(src, name, stages, defines, label, first=None):
+    """first: defines for the boot stage only."""
     out = BUILD / name
-    mads(src, stages[0], out, defines)
+    mads(src, stages[0], out, dict(defines, **(first or {})))
     s1 = labels(f'{out}.lab')
     prev, nexts = s1, []
     for k, asm in enumerate(stages[1:], 2):
@@ -1358,7 +1360,9 @@ def build_diskset(fast):
         mkatr.plain(BUILD / f'{n}.atr', [tape(n)])
         out.append(BUILD / f'{n}.atr')
     build('tape1', 'dset-ram', ['main.asm', 'stage2.asm'],      # (as the tape's: no room for
-          dict(f, NORAMK=1, DSKLD=1, NOTICKS=1), '')            # the chirp's ticks)
+          dict(f, NORAMK=1, DSKLD=1, NOTICKS=1), '',            # the chirp's ticks; nor, its
+          first={'NOVER2': 1})          # part 1 full at v0.16.1, for a two-digit build number:
+                                        # from v0.16.10 its title leaves the version out)
     s2 = tape('dset-ram-part2')
     if s2 != tape('diag-8k-01-ram-part2'):
         sys.exit("build_diskset: the RAM disk's part 2 isn't the tape's")

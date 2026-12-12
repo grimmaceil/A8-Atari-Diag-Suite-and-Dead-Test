@@ -57,6 +57,9 @@ FILLS = [x for n in range(20)
          for x in ('--romfill', f'{0xE000 + n * 256:04X}-{0xE100 + n * 256:04X}:{n + 1:02X}')]
 
 CHECKS = {
+    # the build number (the build-number plan's Task 1): row 0 ends with
+    # the version, build.py's VERSION (v0.16.N)
+    'rommap-title-ver': (IMG, ['--ram', '0xC000'], [(2, carttest.titlerow('#rom#map'))]),
     # a normal 400/800 (48K): each chip in its own socket, named by its
     # socket and set. The math socket is selected at $C000-$DFFF and its
     # chip answers only at $D800-$DFFF: $C000-$CFFF reads as an empty

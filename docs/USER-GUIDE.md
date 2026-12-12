@@ -5,9 +5,12 @@ copy, change and share under the [MIT license](../LICENSE); please keep
 the credit when you pass it on.
 
 Version 0.16. Every file has its version in its name
-(`diag-disk-v0.16.atr`), and every screen at the right of its title bar
-(`V0.16`). If the two don't match, or a screen shows none, the file is an
-older one. This guide leaves the `-v0.16` out of the names. (Most of the
+(`diag-disk-v0.16.N.atr`), and every screen at the right of its title bar
+(`V0.16.N`). N is the build number: it goes up by one with every test
+build of 0.16, so the newest file has the highest. If the two don't
+match, the file is an older one. (A title too long to leave room, as on
+some of the 16K tapes' screens, shows no version.) This guide leaves the
+`-v0.16.N` out of the names. (Most of the
 pictures here were made with 0.15 and show `V0.15`; those screens haven't
 changed.)
 
@@ -846,7 +849,7 @@ or any serial terminal:
 A good machine sends this once, about two seconds after power-on:
 
 ```
-DEAD TEST V0.16
+DEAD TEST V0.16.1
 RAM PASS
 OS $D800   REV A/B, ANY      $6A5D766E
 OS $E000   REV B NTSC        $D818F3E8
@@ -857,7 +860,7 @@ VCOUNT TOP 130  GTIA FLAG NTSC  TRIES 1
 DEAD TEST -- PASS
 ```
 
-1. The title, with the version.
+1. The title, with the version (the build number too: `V0.16.1` here).
 2. The RAM result, one of:
    - `RAM PASS`;
    - `NO RAM` (nothing answers in bank 1);
@@ -894,7 +897,7 @@ DEAD TEST -- PASS
   the screen:
 
 ```
-DEAD TEST V0.16
+DEAD TEST V0.16.1
 NO RAM
 DEAD TEST -- FAULT
 OS $D800   REV A/B, ANY    PASS

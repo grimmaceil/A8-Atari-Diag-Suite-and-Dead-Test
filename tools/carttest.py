@@ -68,7 +68,21 @@ GO8M = ['--kb', GO8M_KEY]
 BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 LINES_PER_S = 15700
 STEP = 2
-CART_T = 30                     # s: the 8k RAM tape's results are up by then (13 s)
+# The version: build.py's VERSION, the one source (v0.16.N, N the build
+# number: the build-number plan), as every title row shows it at its right
+VER = re.search(r"^VERSION = '([\d.]+)'", (TOOLS / 'build.py').read_text(encoding='utf-8'),
+                re.M).group(1)
+
+
+def titlerow(title):
+    """Row 0 as sim.py's screen shows it (an inverse letter in lower case,
+    an inverse blank as #), whole: title, inverse blanks, then the version
+    (VER, as 'v0.16.N') ending the row at column 40."""
+    v = f'v{VER}'
+    return f' 0|{title}{"#" * (40 - len(title) - len(v))}{v}\n'
+
+
+CART_T = 30                    # s: the 8k RAM tape's results are up by then (13 s)
 XEGS32K = 70                    # s: rom-xegs' and rom-xegs-bad's look (the lines up by then:
                                 # from 58.9 s since 0.16's Task 5b, the CRC-8 rider; 67.1 s
                                 # with the CRC32 twice, Task 5)
@@ -558,6 +572,16 @@ RICAP = 71.4                    # (72.1 before the signals' Task 16b, which move
 #        [(time s, text) | (after s, time s, text) |
 #         ('ev', from s, to s, register, value, 'min'|'max', count)])
 CHECKS = {
+    # the build number (the build-number plan's Task 1): the suite's title
+    # bar ends with the version, build.py's VERSION (V0.16.N), where the
+    # title leaves room (the cartridge's summary, after the dead test's
+    # pass); and the longest titles (a 16K tape's: test 3's, 35 columns
+    # with its prefix) leave the version out, the title whole (row 0 ends
+    # after it): screen.asm's VERLEN, 7 (8 with two digits after the
+    # second point)
+    'suite-title-ver': ('diag-cart-8mbit.car', GO8M, [(40, titlerow('#diag-cart##summary'))]),
+    'suite-title-long': ('diag-16k-02-system.cas', ['--xl', '--kb', '1A:20:0.3'],
+                         [(24, ' 0|#diag-16k-02-system##3#console#keys\n')]),
     # test 1 on a 40K 800 with nothing in the slot, the bus reading $00
     # while the screen is on: BASIC NONE, not UNKNOWN (review item 2)
     'rom-dmabus': ('diag-8k-02-rom.cas', ['--ram', '0xA000', '--dmabus', '--auto'],

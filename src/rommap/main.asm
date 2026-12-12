@@ -1024,12 +1024,21 @@ DL_LMS	= *-dltmpl
 DLLEN	= *-dltmpl
 
 title	dta d' ROM MAP'*		; the version at the right, as the dead test's
+	.if VPAT>99
+	.error 'the build number is one or two digits'
+	.endif			; (v0.16.N: 4 to 8 places, the fill shorter by them)
+	:[32-[4+[VMIN>9]+[VPAT>0]*2+[VPAT>9]]] dta $80
+	dta d'V'*,[VMAJ+$90],d'.'*
 	.if VMIN>9
-	:27 dta $80
-	dta d'V'*,[VMAJ+$90],d'.'*,[VMIN/10+$90],[VMIN-VMIN/10*10+$90]
-	.else
-	:28 dta $80
-	dta d'V'*,[VMAJ+$90],d'.'*,[VMIN+$90]
+	dta [VMIN/10+$90]
+	.endif
+	dta [VMIN-VMIN/10*10+$90]
+	.if VPAT>0		; the build number: .n or .nn
+	dta d'.'*
+	.if VPAT>9
+	dta [VPAT/10+$90]
+	.endif
+	dta [VPAT-VPAT/10*10+$90]
 	.endif
 
 	icl 'pagetab.asm'	; the CRC-16 table, the chips and their pages
