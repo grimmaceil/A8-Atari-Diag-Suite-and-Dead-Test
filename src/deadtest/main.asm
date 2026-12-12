@@ -312,7 +312,14 @@ phase
 ; each format carries only code it can run, every bank that can go on has
 ; its own; not the standalone, which never goes on, nor a ROM-phase bank,
 ; which never hands over).
-; First the PIA's gate (FX2; ruling R42, until the flow-first plan's Task
+; First POKEY's gate (ruling F14, the POKEY-out design: with POKEY out the
+; dead test never goes on to the suite, whose keyboard would read the empty
+; bus): probe.asm's P_POKEYOUT (the out rule, D1); out, ho_out: the next
+; round, which reads no input. (A POKEY-out round never comes here by
+; itself: spkbank.asm reads no input then. This is for a POKEY lost in the
+; middle of a round, between the round's probes and a press.) POKEY there,
+; whatever part of it is bad: on to the PIA's gate.
+; Then the PIA's gate (FX2; ruling R42, until the flow-first plan's Task
 ; 8 takes it out): probe.asm's P_PIAF (show.asm and spkbank.asm include
 ; it), the round's own probe and the ROM phase's PIA turn's, with no RAM.
 ; Banks 2 and 3's results are in the PIA (DDRB, DDRA), so with the PIA bad
@@ -323,7 +330,8 @@ phase
 ; (show: the probes, then the tune; call P11), row 22 saying so
 ; (frame.asm: DT_KEYS_PIA). With it good, on (ho_go): the PIA as it was.
 	.ifdef GOESON
-handover P_PIAF ho_go,ho_pia,ho_pia
+handover P_POKEYOUT ho_out
+	P_PIAF ho_go,ho_pia,ho_pia
 ho_go	lda #0
 	sta DMACTL		; (the screen off while the suite starts)
 	sta $033D
@@ -334,6 +342,9 @@ ho_gt	sta $D000,x
 	dex
 	bpl ho_gt
 	jmp $BFE0		; the tail: bank 0, its $A000
+ho_out	ldx #DEADBK		; POKEY out: nothing goes on (F14): the next round
+	ldy #0			; (main.asm's round: the RAM test again, then the
+	jmp XBANK		; speaker's bank's round by itself)
 	.endif
 
 	.ifndef STANDALONE

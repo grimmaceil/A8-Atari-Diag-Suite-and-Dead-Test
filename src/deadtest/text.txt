@@ -29,6 +29,11 @@ KEYS   PIA    NO GO ON (PIA) SELECT=TONES OPTION=FLASH
 # POKEY out (show.asm's probes): the speaker's screen, with the title row
 # (the show bank's only; not in the ROM phase's banks or the standalone)
 SPK    -      POKEY BAD: BEEPS ON THE SPEAKER
+# POKEY out (probe.asm's P_POKEYOUT; the POKEY-out design's D5): row 22 of
+# every screen of a POKEY-out round (the speaker's bank and the ROM phase's
+# plain banks only; not in the show bank, the display banks or the
+# standalone)
+KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
 # v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
 # is blank there: the ROM phase), but the standalone's image still holds the
 # line: taking it out moves its bytes

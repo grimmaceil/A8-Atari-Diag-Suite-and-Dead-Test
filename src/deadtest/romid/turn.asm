@@ -21,6 +21,10 @@
 ; the words, or straight to the hold), with $C0 + r after its hold (rd_x:
 ; the next turn). So r is under 64 (build.py's rid_lines stops the build
 ; past it).
+; With POKEY out (the POKEY-out plan's Task P2) every show is the plain
+; one (P_TIMER fails), the plain bank reads no input, and here none is
+; read either: rd_v's P_POKEY0 or P_LINE fails before its ANYKEY, and
+; rdisp's keys are the kernel show's.
 ; A key, START or fire held when the phrase would start: no phrase, the
 ; line just stays for the hold's ~3 s (so every line is on the screen ~4.5
 ; s, spoken or not). The same when the page (below) doesn't read back

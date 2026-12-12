@@ -1,5 +1,8 @@
 ; The ROM phase (the 8 Mbit cartridge only: build flag ROMID): with no RAM
-; anywhere (DDRA, DDRB and S all nonzero), in v0.15's rphase's place, a
+; anywhere (DDRA, DDRB and S all nonzero), in v0.15's rphase's place, and
+; with POKEY out with the RAM good too (after the speaker's code:
+; spkbank.asm's sq_eo; the POKEY-out plan's Task P2: then always on the
+; plain show, no input read, no words), a
 ; list of turns, each one region of the OS ROM or one chip, shown one at a
 ; time in row 9: about 1.5 s, then its words (the screen off), then about
 ; 3 s more (the hold); after the last, the next round (RIDEND: the RAM

@@ -27,12 +27,21 @@
 ; border is as the display bank set it (the status, red).
 ; The keys (PS_KEYS, after each outer turn): SELECT, the round again
 ; (RIDEND); OPTION, the screen off while held.
-; No RAM, no stack, no zero page; nothing written to the PIA or POKEY
-; (deadtest.py --static walks it).
+; With POKEY out (probe.asm's P_POKEYOUT, asked at each entry: the
+; POKEY-out design's D1, D2, D5, D8; ruling F14) no input is read: every
+; input may read as pressed. The same line from its other list (pol, poh:
+; the title, the line in row 9, and in row 22 POKEY OUT: NO KEYS, IT LOOPS
+; BY ITSELF), for the same counted time, with no PS_KEYS: pl_o, pl_oh.
+; This is every screen of a POKEY-out round's turns, with the RAM good or
+; not: the display bank's clock probe can't pass then.
+; No RAM, no stack, no zero page; nothing written to the PIA (the probes
+; write POKEY's registers alone; deadtest.py --static walks it).
 	icl 'framemac.asm'	; (SETDL)
+	icl 'probe.asm'		; (P_POKEYOUT)
 	icl 'lineshow.asm'	; (PSON, PSTURN, PS_KEYS; PS_N1, PS_N2)
 
-pl_in	tya
+pl_in	P_POKEYOUT pl_o		; POKEY out: no input (Y kept)
+	tya
 	bpl pl_s
 	jmp pl_h
 pl_s	lda pll,y		; the line's list: the title, the line in row 9
@@ -44,7 +53,7 @@ pl_s	lda pll,y		; the line's list: the title, the line in row 9
 	PSTURN
 	PS_KEYS pl_end
 	.endr
-	SETDL dtop
+pl_r	SETDL dtop
 	ldx plb,y
 	lda plr,y
 	ora #$40
@@ -59,13 +68,37 @@ pl_h	lda pll-$80,y		; the hold: the same list
 	PSTURN
 	PS_KEYS pl_end
 	.endr
-	SETDL dtop
+pl_rh	SETDL dtop
 	ldx plb-$80,y
 	lda plr-$80,y
 	ora #$C0
 	tay
 	jmp XBANK
 pl_end	RIDEND			; SELECT: the next round (the RAM test, the tune)
+
+; pl_o, pl_oh: POKEY out: the line and row 22's notice, the counted time,
+; no input read (no PS_KEYS: the POKEY-out design's D2); then as pl_r, pl_rh.
+pl_o	tya
+	bpl pl_os
+	jmp pl_oh
+pl_os	lda pol,y
+	sta DLISTL
+	lda poh,y
+	sta DLISTH
+	PSON
+	.rept PS_N1
+	PSTURN
+	.endr
+	jmp pl_r
+pl_oh	lda pol-$80,y
+	sta DLISTL
+	lda poh-$80,y
+	sta DLISTH
+	PSON
+	.rept PS_N2
+	PSTURN
+	.endr
+	jmp pl_rh
 pl_x				; (deadtest.py --static: the code ends here)
 
 ; dtop: the title row alone, at the display banks' dtop's address (the way

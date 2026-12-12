@@ -154,7 +154,11 @@ longer made.
   ANTIC line counter scrambles the screen but the test goes on and says
   `ANTIC BAD`. With POKEY out, the beep code plays on the console speaker
   (`POKEY BAD: BEEPS ON THE SPEAKER`), and a floating bus can't pass for
-  a POKEY. A PIA whose address lines A0 or A1 don't reach it is caught,
+  a POKEY. With POKEY out the dead test then stays (v0.16.2): it reads no
+  key, since any input may read as pressed, never starts the tests, and
+  shows every test on its own screen by itself, round after round (`POKEY
+  OUT: NO KEYS, IT LOOPS BY ITSELF`); with POKEY's timer or ANTIC's frame
+  clock out the no-RAM lines still come, on a plain screen. A PIA whose address lines A0 or A1 don't reach it is caught,
   and with RAM it is checked before the OS: with the PIA bad the OS row
   says `NOT CHECKED`, so a select fault on an XL/XE isn't blamed on its
   OS.

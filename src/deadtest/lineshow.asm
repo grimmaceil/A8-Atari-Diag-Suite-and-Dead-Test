@@ -155,7 +155,10 @@ pt_s	cmp #PS_SEED
 ; PS_KEYS again: the plain show's keys, after each outer turn (every 0.38
 ; s): SELECT, the round again (a jump to again); OPTION, the screen off
 ; while it is held. The console keys only (GTIA's CONSOL): no stick, so a
-; plain bank writes nothing to the PIA. Uses A.
+; plain bank writes nothing to the PIA. Uses A. With POKEY out no input is
+; read (every input may read as pressed: the POKEY-out design's D2): the
+; plain bank's turns for it are PSTURN alone, no PS_KEYS (romid/plain.asm's
+; pl_o: which code runs is the "no input" way).
 .macro PS_KEYS
 	lda CONSOL
 	and #2

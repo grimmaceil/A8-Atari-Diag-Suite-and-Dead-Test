@@ -614,7 +614,7 @@ RIDCON = 'conbank.asm'
 # table bytes, and an XL/XE turn has 35 lines.
 RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0'],
             ['OF0', 'ANT', 'GTI', 'POK', 'PIA']]
-RIDPLAINSRC = 'romid/plain.asm'
+RIDPLAINSRC = 'romid/plain.asm'     # (a line: 40 + 20 + 35 + 6 bytes with POKEY out's list)
 PLAINMAX = 128                  # a plain bank's lines: Y is the line, bit 7 the hold
 
 
@@ -742,11 +742,19 @@ def plain_asm(n, tb):
     boundary: ANTIC's memory-scan counter) and its display list (none
     across a 1K boundary: its display-list counter): three blank-line
     groups, the title row (main.asm's scr), eight blank rows, the line in
-    row 9, and the jump back to its own start. Then the tables by g: pll
-    and plh (the list's address), plb (the turn's display bank: tb) and
-    plr (the line's number there, r)."""
+    row 9, and the jump back to its own start; and a second list, for
+    POKEY out (the POKEY-out design's D5): the same, then twelve blank
+    rows and row 22's notice (text.txt's KEYS OUT, pkout: the bank's own
+    copy). Then the tables by g: pll
+    and plh (the list's address), pol and poh (the POKEY-out list's), plb
+    (the turn's display bank: tb) and plr (the line's number there, r)."""
+    import mkdtext
+    notice = dict(mkdtext.lines((ROOT / 'src' / 'deadtest' / 'text.txt')
+                                .read_text(encoding='utf-8')))['DT_KEYS_OUT']
     out = [f"; made by build.py (plain_asm) from src/deadtest/romtext.txt: plain bank {n}'s "
-           f"lines (turns {', '.join(RIDPLAIN[n])}); do not edit"]
+           f"lines (turns {', '.join(RIDPLAIN[n])}); do not edit",
+           '\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', 'pkout',
+           "\tdta d'" + notice + "'", f'\t:{40 - len(notice)} dta 0']
     rows = []                          # (list label, display bank, r)
     for t in RIDPLAIN[n]:
         for r, (_, text) in enumerate(rid_lines(t)):
@@ -762,7 +770,14 @@ def plain_asm(n, tb):
         out += ['\t.if [*&$3FF]+20>$400', '\t.align $400', '\t.endif',
                 f'{pa}\tdta $70,$70,$70,$42,a(scr)', '\t:8 dta $70',
                 f'\tdta $42,a({pt}),$41,a({pa})']
+    for pa, pt, _, _ in rows:          # (POKEY out's: PB_<T>_<r>)
+        pb = 'PB' + pa[2:]
+        out += ['\t.if [*&$3FF]+35>$400', '\t.align $400', '\t.endif',
+                f'{pb}\tdta $70,$70,$70,$42,a(scr)', '\t:8 dta $70',
+                f'\tdta $42,a({pt})', '\t:12 dta $70', f'\tdta $42,a(pkout),$41,a({pb})']
     for name, vals in (('pll', [f'<{r[0]}' for r in rows]), ('plh', [f'>{r[0]}' for r in rows]),
+                       ('pol', [f'<PB{r[0][2:]}' for r in rows]),
+                       ('poh', [f'>PB{r[0][2:]}' for r in rows]),
                        ('plb', [str(r[2]) for r in rows]), ('plr', [str(r[3]) for r in rows])):
         out += [(name if i == 0 else '') + '\tdta ' + ','.join(vals[i:i + 8])
                 for i in range(0, len(vals), 8)]     # (8 to a line: MADS's line length)
@@ -776,18 +791,20 @@ def rid_texts(turn=None, show=False, spk=False):
     (build/dtextrid.asm), and with show the show bank's: those and
     KEYS_PIA, row 22 with the RAM passed and the PIA bad (the hand-over's
     gate: FX2; a turn's bank never has the RAM passed: frame.asm)
-    (build/dtextshow.asm); with spk the speaker's bank's one line, SPK
-    (POKEY out: spkbank.asm, SPKBK; build/dtextspk.asm); with a turn,
+    (build/dtextshow.asm); with spk the speaker's bank's lines, SPK and
+    KEYS OUT (POKEY out's notice), and the RAM lines of its POKEY-out
+    screen (spk_ram_asm) (spkbank.asm, SPKBK; build/dtextspk.asm); with a turn,
     its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's order) and the
     tables of their fragments by r, rtfl and rtfh (row 9: romid/turn.asm)."""
     import mkdtext
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
-        keep = ((lambda n: n == 'DT_SPK') if spk else
-                (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK') and (show or n != 'DT_KEYS_PIA')))
+        keep = ((lambda n: n in ('DT_SPK', 'DT_KEYS_OUT')) if spk else
+                (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK', 'DT_KEYS_OUT')
+                 and (show or n != 'DT_KEYS_PIA')))
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
              if keep(x[0])]
-        return mkdtext.asm(e)
+        return mkdtext.asm(e) + (spk_ram_asm() if spk else '')
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
            mkdtext.asm(e).split('\n', 1)[1]]
@@ -795,6 +812,44 @@ def rid_texts(turn=None, show=False, spk=False):
         refs = [f'{part}{label}' for label, _ in e]
         out += [(name if i == 0 else '') + '\tdta ' + ','.join(refs[i:i + 8])
                 for i in range(0, len(refs), 8)]
+    return '\n'.join(out) + '\n'
+
+
+# The RAM's line on the speaker's screen with POKEY out (spkbank.asm's sq_o;
+# the POKEY-out design, "What Mike sees"; the 2026-11-27 design's "The RAM
+# screen in the plain show"): the first RAM fault as the code and the
+# serial console tell it, in the console's words (conram.asm's ca_*).
+SPKRAM = (['RAM PASS', 'NO RAM', 'RAM: ZERO PAGE BAD', 'RAM: STACK BAD']
+          + [f'RAM: BANK {n} BAD, BIT {b}' for n in (1, 2, 3) for b in range(8)])
+
+
+def spk_ram_asm():
+    """The speaker's bank's POKEY-out screens as MADS source (after its
+    lines in build/dtextspk.asm): SPKRAM's 28 lines (40 bytes each; none
+    across a 4K boundary) and for each a display list (none across a 1K
+    boundary): the title row (scr), a blank row, SPKLINE (DT_SPK_L), six
+    blank rows, the RAM line in row 9, twelve blank rows, row 22's notice
+    (DT_KEYS_OUT_L), the jump back; sp_dlo, the same without a RAM line
+    (the PIA bad); sp_rl and sp_rh, the lists' addresses by line; and
+    SPR_PASS, SPR_NONE, SPR_ZP, SPR_ST, SPR_B1, SPR_B2, SPR_B3, the lines'
+    numbers (a bank's: its bit 0's, bits 1-7 after it)."""
+    out = ["; made by build.py (spk_ram_asm): the speaker's screens with POKEY out; do not edit"]
+    for i, text in enumerate(SPKRAM):
+        out += ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', f'SR{i}_L',
+                "\tdta d'" + text + "'", f'\t:{40 - len(text)} dta 0']
+    head = '\tdta $70,$70,$70,$42,a(scr),$70,$42,a(DT_SPK_L)'
+    for i in range(len(SPKRAM)):
+        out += ['\t.if [*&$3FF]+37>$400', '\t.align $400', '\t.endif', f'sr{i}{head}',
+                '\t:6 dta $70', f'\tdta $42,a(SR{i}_L)', '\t:12 dta $70',
+                f'\tdta $42,a(DT_KEYS_OUT_L),$41,a(sr{i})']
+    out += ['\t.if [*&$3FF]+36>$400', '\t.align $400', '\t.endif', f'sp_dlo{head}',
+            '\t:19 dta $70', '\tdta $42,a(DT_KEYS_OUT_L),$41,a(sp_dlo)']
+    for name, part in (('sp_rl', '<'), ('sp_rh', '>')):
+        refs = [f'{part}sr{i}' for i in range(len(SPKRAM))]
+        out += [(name if i == 0 else '') + '\tdta ' + ','.join(refs[i:i + 8])
+                for i in range(0, len(refs), 8)]
+    out += [f'SPR_{k}\t= {v}' for k, v in (('PASS', 0), ('NONE', 1), ('ZP', 2), ('ST', 3),
+                                           ('B1', 4), ('B2', 12), ('B3', 20))]
     return '\n'.join(out) + '\n'
 
 

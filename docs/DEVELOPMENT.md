@@ -1627,6 +1627,12 @@ before the hold).
       4.69 s from its display bank's entry to the next turn's.
     - `PS_KEYS`: SELECT, `RIDEND`; OPTION, the screen off while held.
       The console keys only: a plain bank writes nothing to the PIA.
+    - **POKEY out** (the POKEY-out plan's Task P2): `pl_in` asks
+      `P_POKEYOUT` first. Out: the line's other list (`pol`/`poh`: the
+      same, then twelve blank rows and row 22's notice, `pkout`, the
+      bank's copy of `text.txt`'s `KEYS OUT`; 35 bytes) and the same
+      copies of `PSTURN` with no `PS_KEYS` (`pl_o`, `pl_oh`): which code
+      runs is the "no input" way.
   - **The voice probe** (`rd_v`, before a phrase): `P_POKEY0`, then
     `P_LINE`, then no input held (`ANYKEY`, asked last). `P_LINE fail`
     (A, X): timers 1+2 joined at 15 kHz, a count of 40 (41 lines),
@@ -1636,8 +1642,74 @@ before the hold).
     on timers 1+2, so a dead timer 4 does too. A miss: no phrase,
     straight to the hold.
   - `P_TIMER2 fail` (A, X): `P_TIMER`'s four rules on timer 2 alone
-    (AUDCTL 0, AUDF2 63, IRQEN and IRQST bit 1). Task P2's out rule
-    uses it.
+    (AUDCTL 0, AUDF2 63, IRQEN and IRQST bit 1). The out rule uses it.
+- **POKEY out: the dead test stays and loops by itself, reading no
+  input** (ruling F14; the design
+  `docs/superpowers/specs/2026-12-11-pokey-out-cycle-design.md`, built
+  cut down by the POKEY-out plan's Task P2, v0.16.2). With POKEY out the
+  suite's keyboard reads the empty bus, and every input may read as
+  pressed.
+  - **The out rule** (`probe.asm`'s `P_POKEYOUT out`, A and X; call D1):
+    out when `P_POKEY0` fails; out too when it passes but RANDOM reads
+    the same 17 times with SKCTL 3, `P_TIMER` fails and `P_TIMER2`
+    fails (an XL/XE's bus, steady $FF); otherwise POKEY is there and
+    the macro falls through. `--nopokey` and `--nopokeyat` are out;
+    `--pokeyt4dead` (RANDOM changes), `--pokeydead` (its timers run)
+    and the two together (timer 2 runs) are not. It takes under 0.3 ms
+    on a POKEY with RANDOM working and on a varying bus, up to 17 ms on
+    a $FF bus (both timers' 256 tries). Nothing carries "out" from bank
+    to bank: each place that needs it asks again, so a POKEY that comes
+    and goes is judged where it matters.
+  - **The round** (`spkbank.asm`): the show bank's probes fail as
+    before and `SPKBK` takes the round. `sq_go` asks `P_POKEYOUT`:
+    - there: `sp_dl` (the title and SPKLINE), the keys read, as before;
+    - out: `sq_o`: `P_PIAF`, then the RAM's line picked as
+      `console.asm`'s `CONRAM1` picks the serial's (`SPRBIT`; 28
+      ready-made lines and their display lists in `build/dtextspk.asm`,
+      `build.py`'s `spk_ram_asm`, `sp_rl`/`sp_rh`): the title, SPKLINE,
+      the RAM line in row 9, row 22's notice. With the PIA bad, `sp_dlo`:
+      no RAM line (banks 2 and 3's results are in the PIA).
+    - `spk_k`, between beeps, asks `P_POKEYOUT` before any read: out,
+      `sq_ko`, the next position, nothing read. Y bit 7 is then never
+      set, so the beeps' own looks (SPKTONE, `spk_sil`) read nothing
+      either. (Y bit 6 stays free for Task 13, so "out" is not kept in
+      Y: `static_ybit6`.) It asks, and reads the keys, once a position,
+      after the note (before Task P2 the keys were read after the gap
+      too): on a $FF bus the probe takes 17 ms, and twice a position it
+      made each gap 35 ms longer, past `spknotes`' two frames
+      (`spk-code-b2d4-xl`).
+    - `spk_end` asks `P_POKEYOUT`: out, `sq_eo`: `P_PIAF`; good, `RIDGO`
+      (the ROM phase's turns, with the RAM good too: an exception to F3
+      for POKEY out); bad, the next round as before (F5: a bad-PIA round
+      keeps no state in the PIA; its turns are Tasks 8-9's).
+  - **The turns**: each display bank's clock probe fails (`P_TIMER`),
+    so every line is on the plain show; the plain bank's `pl_in` asks
+    `P_POKEYOUT` and reads nothing (above). `rd_v`'s voice probe fails
+    before its `ANYKEY`, so no input is read there either; `rdisp`'s
+    keys are the kernel show's, never reached. After the last turn
+    `RIDEND`: the next round.
+  - **The hand-over's gate** (`main.asm`'s `handover`, in the show bank
+    and `SPKBK`): `P_POKEYOUT ho_out` first, then the PIA's gate.
+    `ho_out` is the next round. A POKEY-out round never reaches it; it
+    is for a POKEY lost between the round's probes and a press
+    (`pk-late-pass-xl`).
+  - **Not built here:** the words on the console speaker (Task 12);
+    stage A's results page (C16: with POKEY out stage A's rows are not
+    shown); the RAM screen's heartbeat (Task 11: on an XL/XE a POKEY
+    lost during a pass's hold leaves the pass up until a press); a
+    bad-PIA round's turns and its `RAM: SEE THE PIA LINE` (Tasks 8-9);
+    F4's warnings.
+  - **Measured** (the simulator, `turns()`): a turn 4.69 to 4.82 s; a
+    round, `DEADBK` to `DEADBK`: 400/800 with RAM 51.62 s (a varying
+    bus 51.58 s), with none 44.36 s; XL/XE with RAM 58.47 s, with none
+    50.24 s; 130XE 57.82 s and 49.75 s. Every input held from power-on:
+    the same to the hundredth.
+  - Checks: `pk-out`, `-xl`, `-xe`, `pk-noram`, `-xl`, `-xe`,
+    `pk-out-b2d4`, `pk-out-allheld`, `-xl`, `-noram`, `pk-out-start`,
+    `pk-out-noise-s1` to `-s3`, `pk-t4-key`, `-xl`, `pk-dead-t4-key`,
+    `pk-pokeydead-go`, `pk-late-pass-xl`; `deadtest.py`'s `outcycle()`.
+    `--static`: the hand-over opens with POKEY's gate; `P_PIAF` three
+    times in `SPKBK`.
   - **POKEY's turn** (`romid/chips.asm`): `P_POKEY0` and `P_TIMER` first
     (a miss is `BAD`: a varying bus passed the older check about one
     time in two); then RANDOM; then timer 1 (STIMER before IRQEN bit 0)

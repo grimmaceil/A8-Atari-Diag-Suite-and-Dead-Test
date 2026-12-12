@@ -435,9 +435,11 @@ that fails once it is warm, a contact that lets go) shows on a later
 round: a RAM bit that goes bad turns its bank's row red, a PIA that lets
 go turns its line to `PIA BAD`. A round is about 17 s on a good 400/800
 and 18 s on an XL/XE (the tests 2.5 s, then the pass's 15 s), about 18 s
-with a RAM fault (its code, its words and 2 s of quiet), 18 to 19 s with
-POKEY out (the speaker's code), and about 50 s with no RAM (56 s on an
-XL/XE: the code, then a line for each part). Between rounds the title
+with a RAM fault (its code, its words and 2 s of quiet), about 50 s with
+no RAM (56 s on an XL/XE: the code, then a line for each part), and with
+POKEY out about 52 s (58 s on an XL/XE; 44 and 50 s with no RAM: the
+speaker's code, then a screen for each test, see **With POKEY out**
+below). Between rounds the title
 shows for a second while the RAM is tested, then (with a good RAM page)
 the screen is dark for about a second while the OS chips and the other
 chips are read. A good machine loops until you press a key, START or fire;
@@ -515,12 +517,13 @@ the RAM good a new press then goes on, with it bad the round carries on
 as if the words had ended. A key held down stops each word as it starts,
 so you hear nothing of it.
 
-**With POKEY out: beeps on the speaker.** The tune, the words and the
+**With POKEY out: beeps on the speaker, then every test on its own
+screen, by itself.** The tune, the words and the
 timing of the screens are all POKEY's, the sound chip's. So before them
 the cartridge's dead test checks that POKEY is there (its random-number
 register held still reads $FF eight times running) and that its timer
 runs (its flag up, then down in time, then up again). If either fails,
-the screen shows only the title and one line, `POKEY BAD: BEEPS ON THE
+the screen shows the title and the line `POKEY BAD: BEEPS ON THE
 SPEAKER`, and the code plays on the console speaker instead, round after
 round, the border red and flashing with each beep as before. It is
 always a fault's code, never the charge: with the RAM good, POKEY's (the
@@ -540,12 +543,61 @@ console speaker is:
   Service Manual, section 1, and Sams Computerfacts for the 130XE, whose
   sound check follows pin 15 through C23 and R5).
 
-With bank 1, zero page and the stack good, START or fire goes on to the
+What happens then depends on whether POKEY is out altogether or only
+partly bad (v0.16.2).
+
+**POKEY out** (it isn't there, or nothing of it answers: its random
+numbers stand still and neither its timer 4 nor its timer 2 runs): the
+dead test **never goes on to the tests, and no key does anything**. Not
+START, SELECT or OPTION, not a fire button or a stick, not the keyboard.
+With POKEY out any input may read as pressed (the keyboard is POKEY's,
+and on a 400/800 a missing chip reads as anything), and the tests'
+keyboard would be driven by noise: random keys skipping the RAM test and
+walking the menu. So it stays in the dead test and loops by itself,
+round after round:
+
+1. `TESTING THE RAM`, as always.
+2. The code on the console speaker (about 16 s with RAM, 9 s with none).
+   The screen has the title, `POKEY BAD: BEEPS ON THE SPEAKER`, the
+   RAM's result in one line, and at the bottom `POKEY OUT: NO KEYS, IT
+   LOOPS BY ITSELF`. The RAM's line is `RAM PASS`, `NO RAM`, `RAM: ZERO
+   PAGE BAD`, `RAM: STACK BAD` or the first bad bit, `RAM: BANK 2 BAD,
+   BIT 4`: the same fault the code beeps.
+3. Every other test on a screen of its own, about 4.7 s each: the OS
+   ROM's parts (`OS $D800`, `OS $E000`, `OS $F000` on a 400/800; `OS
+   $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
+   says `BAD`) and `PIA`. These are the lines of [With no RAM at
+   all](#with-no-ram-at-all), and with POKEY out they come with the RAM
+   good too. Each screen is the title, the line, and the same bottom
+   line; the line shows 1.5 s, blinks once, and stays 3 s more.
+4. The next round. A round takes about 52 s on a 400/800 and 58 s on an
+   XL/XE (44 s and 50 s with no RAM).
+
+Nothing is spoken (the words are POKEY's; words on the console speaker
+come in a later build) and nothing goes out on the serial console (POKEY
+is the serial port). The OS chips' CRC32 lines and the chips' row, which
+a machine with RAM normally shows, are not on screen in this build with
+POKEY out: the OS lines of step 3 name each part instead. To leave, turn
+the machine off. If the PIA is bad as well, only steps 1 and 2 loop,
+without the RAM's line (the lines need the PIA in this build).
+
+**POKEY there, a part of it bad** (its timer 4 dead, say, while its
+random numbers or another timer still work): as before, the code on the
+speaker round after round, and the keys work. With bank 1, zero page and
+the stack good, START or fire goes on to the
 tests, once let go first; with any of them bad it stays and never goes
 on. With no RAM it doesn't go on to the lines of [With no RAM at
-all](#with-no-ram-at-all) either: they are timed on POKEY. SELECT or
+all](#with-no-ram-at-all) either: the round starts on the speaker. SELECT or
 down plays the code from the start, OPTION or up turns the screen off
-while held. The beeps come out a little lower and longer than the tune's
+while held.
+
+A POKEY that goes out in the middle of a round is caught at the next
+press at the latest: the press doesn't go on to the tests, the next
+round starts, and that round is POKEY out's. (On an XL/XE a POKEY lost
+while a pass is held leaves the pass on the screen until a press: that
+screen is timed on POKEY.)
+
+The beeps come out a little lower and longer than the tune's
 (the speaker's are timed by counting, and the machine's own memory
 refresh slows the count). The standalone dead test has no room for this:
 with POKEY out it shows its screen with no sound, and its border's
@@ -636,7 +688,8 @@ POKEY's voice and the line clock still work, then stays about 3 s more
 
 - POKEY going out in the middle of a round, or its timer 4 dying (the
   next round then plays its code on the speaker: see
-  **With POKEY out: beeps on the speaker** above);
+  **With POKEY out** above; with POKEY out altogether these lines are
+  every round's, with their own bottom line, and no key is read);
 - an ANTIC whose line counter is stuck: the lines are readable now,
   and still spoken;
 - no ANTIC at all: no picture, but every line still takes its time,
@@ -949,7 +1002,8 @@ seconds on a 400/800.
 - The rate is 9,623 baud on an NTSC machine and 9,535 on a PAL one, both
   close enough to 9600 for any PC.
 - It needs POKEY: POKEY sends it. With `POKEY BAD: BEEPS ON THE SPEAKER`
-  on the screen nothing is sent. A POKEY that works only in part may
+  on the screen nothing is sent, nor on the screens that follow it with
+  POKEY out. A POKEY that works only in part may
   send nothing or garbage, and the dead test goes on either way: it
   never waits for the port.
 - A disk drive left plugged in ignores the text. A drive acts only on a

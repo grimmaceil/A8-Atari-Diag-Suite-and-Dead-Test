@@ -13,7 +13,9 @@
 ; speaker's bank (its gate), the console bank, stage A's banks (chips.asm's
 ; POKEY check), the PIA turn's display bank (romid/chips.asm) and the
 ; cartridge suite's chips bank (common/chipchk.asm: D3's FX5) include this
-; file; every bank that needs a probe will. After the probes, two pieces
+; file; every bank that needs a probe will: the ROM phase's display banks
+; (romid/turn.asm: the clock probe, the voice probe) and its plain banks
+; (romid/plain.asm: P_POKEYOUT). After the probes, two pieces
 ; stage A and the suite's chipchk share (FRAMESX, P_POKEY1).
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
@@ -189,6 +191,45 @@ p2_f	lda #0
 	sta IRQEN
 	jmp :1
 p2_ok
+.endm
+
+; P_POKEYOUT out: is POKEY out? (The POKEY-out design's call D1,
+; docs/superpowers/specs/2026-12-11-pokey-out-cycle-design.md; ruling F14:
+; with POKEY out the dead test stays, reads no input and loops its tests
+; by itself.) The rule rests only on checks that a bus can't pass:
+;   1. P_POKEY0 fails (RANDOM not $FF with SKCTL 0): out. A 400/800's
+;      varying bus, a bus that reads the address's high byte.
+;   2. P_POKEY0 passes, but nothing else of POKEY answers: RANDOM reads
+;      the same 17 times running with SKCTL 3, P_TIMER fails (timers 3+4)
+;      and P_TIMER2 fails (timer 2 alone): out. An XL/XE's bus, steady $FF.
+;   3. Otherwise POKEY is there, whatever part of it is bad (timer 4 dead:
+;      RANDOM changes; RANDOM stopped: its timers run): on through the
+;      macro's end, and the round keeps its keys and may go on.
+; One way out by a jump, out; POKEY there falls through. Either way IRQEN
+; and AUDCTL are left 0 and SKCTL 3 (the probes').
+; - A varying bus is out by 1 (it passes P_POKEY0 about 1 time in 2^64). A
+;   POKEY that is there fails 1 never and 2 only with RANDOM, timers 3+4
+;   and timer 2 all dead at once.
+; - Uses A and X; Y untouched. The limit: P_POKEY0's, 17 reads, P_TIMER's
+;   and P_TIMER2's: under 20 ms (an XL/XE's bus: both timers' 256 tries);
+;   a POKEY that is there with RANDOM working: under 0.3 ms.
+.macro P_POKEYOUT
+	P_POKEY0 po_o
+	ldx RANDOM
+	lda #16
+po_r	cpx RANDOM
+	bne po_v		; it changes: POKEY is there
+	sec
+	sbc #1
+	bne po_r
+	beq po_s
+po_v	jmp po_in
+po_s	P_TIMER po_t		; RANDOM steady: does a timer answer?
+	jmp po_in
+po_t	P_TIMER2 po_o
+	jmp po_in
+po_o	jmp :1
+po_in
 .endm
 
 ; P_FRAME fail: does ANTIC count lines and frames? (The clock probe's

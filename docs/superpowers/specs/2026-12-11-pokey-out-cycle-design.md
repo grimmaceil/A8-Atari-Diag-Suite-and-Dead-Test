@@ -4,6 +4,23 @@ Date: 2026-12-11. Branch `rom-id`. **Approved by Mike, 2026-12-12** ("approve th
 (`docs/superpowers/plans/2026-12-01-flow-first.md`). It mostly changes Task 11, and it also touches
 Tasks 12, 13, 15, 17 and 18. Ledger: `.superpowers/sdd/2026-12-01-flow-first/progress.md`.
 
+**As built (v0.16.2, the POKEY-out plan's Tasks P1 and P2, 2026-12-12):**
+the cut-down first build. `docs/DEVELOPMENT.md`, "The ROM phase", has the
+code.
+- Built: the out rule (D1, `P_POKEYOUT`); no input read (D2); no hand-over;
+  the ROM phase's turns after the code with the RAM good too (approach 1);
+  the plain show's row 22 (D5, D8); the RAM's line on the speaker's screen
+  while the code plays, with RAM and without (the 2026-11-27 design's 28
+  lines).
+- "Out" is carried nowhere: each place asks `P_POKEYOUT` again (the
+  speaker's screen, each gap between beeps, the code's end, each plain
+  screen, the hand-over).
+- Not yet: the words on the console speaker (Task 12); the results page
+  (C16); the cycle with the PIA bad too (Tasks 8-9: such a round loops the
+  RAM test and the code only); `RAM: SEE THE PIA LINE`; a model for "every
+  timer dead, RANDOM working".
+- A turn's screen is on for 4.6 s (1.54 s, then 3.07 s), a turn 4.7 s.
+
 ## Why
 
 Mike, 2026-12-11: "when pokey is out the input is triggered by the floating bus causing the tests to

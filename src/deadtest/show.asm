@@ -119,9 +119,12 @@ sk_gph	SG_SK_GPH
 ; sets it; the standalone still sets it at the tune's start, unread, Y_TUNE:
 ; its bytes as they were, md5 763fc278).
 ; First (the cartridge) the probes (probe.asm): with POKEY out (not there,
-; or its timer not running) the tune, the words and the ROM phase's lines,
-; all timed on POKEY, can't run: the speaker's round instead, in its own
-; bank (sh_spk: spkbank.asm, SPKBK).
+; or its timer not running) the tune and the words, timed on POKEY, can't
+; run: the speaker's round instead, in its own bank (sh_spk: spkbank.asm,
+; SPKBK). That bank asks the out rule (P_POKEYOUT: the POKEY-out plan's
+; Task P2): POKEY there with a part bad, the round as before, its keys
+; read; POKEY out, no input is read, the ROM phase's turns follow the code
+; with the RAM good too (on the plain show), and nothing hands over.
 ; (The serial console's lines are the console bank's, conbank.asm: every
 ; way to this phase 0 goes through it, SHOW0, and a fault's phrase does,
 ; spk_c; the hand-over's gate comes back here straight, ho_pia: its round's

@@ -7,6 +7,23 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **POKEY out: the dead test stays and loops its tests by itself**
+    (v0.16.2; ruling F14, Mike: "when pokey is out the input is
+    triggered by the floating bus ... stop at the dead test and cycle
+    individual tests"; the POKEY-out design, built first and cut down by
+    `docs/superpowers/plans/2026-12-12-pokey-out-first.md`). With POKEY
+    out (it isn't there, or its random numbers stand still and neither
+    timer 4 nor timer 2 runs: `P_POKEYOUT`) the 8 Mbit cartridge's dead
+    test never goes on to the suite and reads no input at all: every
+    input may read as pressed. A round is the RAM test, the code on the
+    console speaker (the screen: `POKEY BAD: BEEPS ON THE SPEAKER`, the
+    RAM's result in one line, and `POKEY OUT: NO KEYS, IT LOOPS BY
+    ITSELF`), then every OS part and chip on a screen of its own, about
+    4.7 s each, with the RAM good too; then the next round. No words
+    yet, no serial. A POKEY that is there with a part bad (timer 4 dead)
+    keeps its keys and goes on as before. The hand-over itself refuses
+    with POKEY out, so a POKEY lost in the middle of a round never
+    reaches the suite.
   - **Deployed builds:**
     - **v0.16.1** (2026-12-12): Task 6 (a failsafe PIA probe before the RAM test;
       the RAM test stores nothing in a bad PIA) with its two fix rounds; 13 known
