@@ -3377,8 +3377,8 @@ machines. So both write one log on the machine that starts the runs,
 `~/.atari-bench/runs.log`, a line per event:
 `<time> START <id> diag suites eta <time>` and `<time> END <id> diag suites rc <status> <n>s`.
 Before it uses the machines, `bench.py` waits while another run is open: a START with no END, not
-yet past twice its expected length. It prints one line while it waits. The ETA comes from the last
-diag run's length (360 s with none). A run stopped while following (Ctrl-C) writes no END,
+yet past twice its expected length. It prints one line while it waits. The ETA comes from the length of the
+last diag run that ran through (its rc a number, not `failed`; 360 s with none). A run stopped while following (Ctrl-C) writes no END,
 since it goes on on the hub; `--attach` writes the END when it sees the run done. Only `bench.py`
 writes the log: `allsuites.py` run directly isn't covered.
 

@@ -39,7 +39,8 @@ same machines and the same log, so the two never run at once. Before it uses
 the machines a run waits while the log has an open run (a START with no END,
 not stale: stale once now > eta + (eta - start)), then writes
   <time> START <id> diag suites eta <time>
-(eta from the last diag END's length, 360 s with none), and when it is done
+(eta from the length of the last diag END whose rc is a number, a run that ran
+through; a failed or interrupted one is skipped; 360 s with none), and when it is done
   <time> END <id> diag suites rc <exit status, or failed> <seconds>s
 Times are local ISO, to the second; id is <unix start>-<pid>. A run stopped
 here while following (Ctrl-C) writes no END: it goes on on the hub, and
@@ -131,7 +132,7 @@ def run_begin():
             told = now
         time.sleep(WAITSTEP)
     last = [e['secs'] for e in runlog() if e['ev'] == 'END' and e['repo'] == REPO
-            and e['suite'] == SUITE and e['secs'] > 0]
+            and e['suite'] == SUITE and e['rc'].lstrip('-').isdigit()]   # ran through: rc a number
     t = time.time()
     rid = f'{int(t)}-{os.getpid()}'
     run_note(f'{_iso(t)} START {rid} {REPO} {SUITE} eta {_iso(t + (last[-1] if last else ETA0))}')
