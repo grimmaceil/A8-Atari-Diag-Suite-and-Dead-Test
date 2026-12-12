@@ -258,10 +258,14 @@ SBEND
 ; the flow-first plan's Task 6, call C13): nothing written to the PIA,
 ; nothing kept there. Every page written as stage B writes it ($0000-
 ; $9FFF, wrall, both passes: a page that answers for one of bank 1's
-; still spoils it), then bank 1 alone read back ($0000-$3FFF): its upper
-; 8K only where $3F00 keeps $55 and $AA (the 8K rule: nothing answers
-; there on an 8K machine; sbdone's test of banks 2 and 3 for a hole needs
-; their results, which this doesn't keep). A wrong byte ends it on its
+; still spoils it), then bank 1 alone read back ($0000-$3FFF). Its upper
+; 8K is left out only where no bit of $3F00 stores (the 8K rule, ruling
+; F15: nothing answers there on an 8K machine: $55 and $AA written, each
+; read twice, the reads not steady or the same for both; sbdone's test of
+; banks 2 and 3 for a hole needs their results, which this doesn't keep).
+; Some bits storing and others not is RAM that answers and is bad (a dead
+; bit across $2000-$3FFF: the fail way), every bit storing the read-back
+; of $2000-$3FFF. A wrong byte ends it on its
 ; fail way, sn_f (which code runs is the result): S $FF, bank 1 not
 ; proved; both passes right, S 0 (zero page and the stack inside it).
 ; Then sbdone_np (main.asm). Banks 2 and 3 are not tested (call C13: NOT
@@ -281,14 +285,27 @@ cn_b	CHECKNS $00,$20
 	inx
 	beq cn_c
 	jmp cn_a
-cn_c	lda #$55		; the 8K rule: $3F00 keeps $55 and $AA, or the
-	sta $3F00		; upper 8K is left out (nothing there)
+cn_c	lda #$55		; the 8K rule (ruling F15): the upper 8K is left
+	sta $3F00		; out only where no bit of $3F00 stores (nothing
+	lda $3F00		; there). $55, then $AA, each read twice:
 	cmp $3F00
-	bne cn_h
+	bne cn_h		; not steady (a real 800's empty bus): nothing there
+	tay			; (Y: $55's read)
 	lda #$AA
 	sta $3F00
+	lda $3F00
 	cmp $3F00
-	beq cn_k
+	bne cn_h		; not steady: nothing there
+	tax			; (X: $AA's read)
+	tya
+	eor $3F00		; the bits that followed the write
+	beq cn_h		; none (a bus that holds a byte): nothing there
+	cmp #$FF
+	beq cn_k		; all of them: RAM, read back below
+	txa			; some: RAM answers there and is bad, if $AA's
+	cmp $3F00		; read is still steady (else nothing there)
+	bne cn_h
+	jmp sn_f
 cn_h	jmp cn_d
 cn_k	lda #$3F		; it does: $3F00 its pass's byte again (byte 0 of
 	bvc cn_e		; page $3F: $3F, $C0 in pass 1), and the upper 8K

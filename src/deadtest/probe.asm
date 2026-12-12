@@ -241,7 +241,16 @@ p1_f
 ;      back, each twice (exact). $D300 reads $04, then $00 (it follows):
 ;      A0. A0 at 0 and at 1 read alike, A1 at 0 and at 1 too: the way out
 ;      tells A0 or A1 from any other wrong read, not the level.
-;   5. Put back on every way out: X to the register it came from.
+;   5. Put back on every way out: X to the register it came from, and
+;      $D301's register left at the test's $00 where X came from $D303
+;      (it was never read: step 2). One way out leaves it at $04: bad
+;      with $D303's bit 2 reading set after step 3 (no PIA on a bus that
+;      reads $FF, or a control register that won't clear): a $00 to $D301
+;      then could reach port B's latch, which the core's DDRB $FF would
+;      drive onto every pin, so none is written (the table's 6.1 and 6.2).
+;      Bad with $D303's bit 2 clear and $D301 not reading its $04 gets the
+;      $00 ($D301 reaches a direction register there, where $00 is safe:
+;      6.1), then X.
 ;   6. (main.asm's round, on the ok way alone: the round's set-up, the latch
 ;      $FF before DDRB is written: W1-W4.)
 ; Wired, $D301 reaches DDRB with port B's latch $FF from the round's set-up
@@ -285,10 +294,10 @@ pf_1	and #4			; (A: $D303 EOR 4: bit 2 set = $D303's clear)
 	beq pf_b
 	lda DDRB		; $D301 reads its $04, twice
 	eor #4
-	bne pf_b
+	bne pf_b0
 	lda DDRB
 	eor #4
-	bne pf_b
+	bne pf_b0
 	lda DDRA		; A0: $D300 reads it too ...
 	eor #4
 	bne pf_2
@@ -329,6 +338,8 @@ pf_s2
 	ldy #:5
 	.endif
 	jmp :2
+pf_b0	lda #0			; any other, $D301's $04 not yet taken back and
+	sta DDRB		; $D303's bit 2 read clear: $D301 $00 first
 pf_b	bcs pf_b1		; any other
 	stx DDRB
 	bcc pf_b2

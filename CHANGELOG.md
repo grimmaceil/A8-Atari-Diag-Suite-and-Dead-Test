@@ -538,6 +538,38 @@ name, and every screen shows it at the right of the title bar.
     real`) and a log of port B's pins (`portb pins:`), and `deadtest.py`
     `pb_safe` (port B's protected pins never 0 in a window) with its
     `--static` self-check.
+  - **The PIA checked first, by writes that can't switch anything;
+    nothing kept in a bad PIA** (the flow-first plan's Task 6 and its fix
+    round; Mike: "the pia test locks up and is not failsafe"): on the 8
+    Mbit cartridge each round of the dead test now opens with the PIA's
+    check (its crumb on the border), before the RAM test. Its writes are
+    $00 and $04 to one address, after reading what is there, so whichever
+    register a stuck select line lands them in, an XL/XE's OS ROM, BASIC,
+    self-test ROM and a 130XE's banks stay as they were, on the fault
+    core's reset and on a real 6520's (before, with A1 stuck at 0 on a
+    real 6520, the first writes switched the OS ROM out). Only a PIA that
+    passed gets the round's set-up and the RAM test's results for banks 2
+    and 3. With the PIA bad nothing more is written to it: the RAM test
+    proves bank 1 alone (zero page and the stack with it) and keeps the
+    verdict in the processor; a bit dead across the upper 8K of bank 1 is
+    a fault, not "an 8K machine" (the upper 8K is left out only where no
+    bit stores). The tests after it are told the PIA failed and don't
+    check it a second time (`PIA BAD`, `OS        NOT CHECKED`, as
+    before). The guide: "A PIA fault can show as RAM BAD". The 8K
+    standalone is byte for byte as before.
+    **Known gaps in this build, until the next tasks give a bad PIA's
+    round its own screens:** with a select fault from power-on, banks 2
+    and 3 read `OK` without having been checked; with no RAM, or bank 1
+    bad, the PIA isn't named (A0 stuck: a round every 11 s with bank 1's
+    code, and with RAM above a bad bank 1 stray RAM rows in rows 9-14; A1
+    stuck at 0: a dark screen and one held note). With the RAM good a
+    select fault shows as before. `deadtest.py` lists them (`KNOWN_GAPS`,
+    eleven checks, each pinned to its misses).
+    `probe.asm`'s `P_PIAF`, `stageb.asm`'s `sbns`; `sim.py --ramalias`
+    (an address line that doesn't reach the RAM). Checks: `pb-safe-*`
+    (20), `np-store-a1-*`, `np-sbns-zp`, `-8k`, `-up`, `-up8k`,
+    `-mirror`, `-pass1` (the last four with `-xl`), `crumb-order*` (the
+    PIA first), `np-a0-b1bad`, `np-a0-b2bad` (known gaps).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

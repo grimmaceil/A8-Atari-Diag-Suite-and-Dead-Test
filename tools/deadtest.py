@@ -1245,14 +1245,73 @@ CHECKS = {
                                 20)])
        for x, m, b in (('', [], '00'), ('-xl', XL3, 'FF'))},
     # sbns's verdict, with no PIA on a varying bus (a real 800's): zero
-    # page bad, bank 1 not proved (S $FF); an 8K machine ($3F00 keeps no
-    # $55/$AA: its upper 8K left out), bank 1 proved (S 0)
+    # page bad, bank 1 not proved (S $FF); an 8K machine (no bit of $3F00
+    # stores: its upper 8K left out), bank 1 proved (S 0)
     'np-sbns-zp': ('diag-cart-8mbit.car', BUS800 + ['--nopia', '--stuck', '0000-0100:4:1',
                                                     '--storewatch', DB],
                    [('out', ' s=$FF ', 20)]),
     'np-sbns-8k': ('diag-cart-8mbit.car', BUS800 + ['--nopia', '--ram', '0x2000',
                                                     '--storewatch', DB],
                    [('out', ' s=$00 ', 20)]),
+    # sbns's upper-8K read-back and its second pass (Task 6's review, I1
+    # and I2; ruling F15), with no PIA on the 400/800's varying bus and on
+    # the XL (-xl), bank 1 not proved (S $FF) each time:
+    # - np-sbns-up: D4 stuck high in $3000-$30FF: $3F00 keeps $55 and $AA,
+    #   and the read-back of $2000-$3FFF finds it (a cover: it PASSed on
+    #   c254f76; the mutant `cn_c jmp cn_d`, no read-back, FAILs it);
+    # - np-sbns-up8k: D4 stuck high across $2000-$3FFF, $3F00 with it. RED
+    #   on c254f76 (s=$00: $3F00 didn't keep $55, so "an 8K machine", and
+    #   Task 8 would hand over on it). Since F15 the upper 8K is left out
+    #   only where no bit of $3F00 stores: $55 and $AA, each read twice,
+    #   steady and differing in some bits but not all is RAM that answers
+    #   and is bad;
+    # - np-sbns-mirror: A8 not reaching the RAM at $2000-$3FFF (sim.py
+    #   --ramalias): each odd page there answers as the page below it;
+    #   $3F00 keeps its probe (in $3E00's cells) and the read-back finds
+    #   page $20 holding page $21's bytes (a cover; the same mutant FAILs
+    #   it);
+    # - np-sbns-pass1: one cell, $3100, its D1 stuck low: what pass 0
+    #   writes there ($31) reads back right, pass 1's $CE doesn't (a cover;
+    #   the mutant `cn_d jmp sn_ok`, one pass only, FAILs it)
+    **{f'np-sbns-{n}{x}': ('diag-cart-8mbit.car', m + ['--nopia'] + fault + ['--storewatch', DB],
+                           [('out', ' s=$FF ', 20)])
+       for n, fault in (('up', ['--stuck', '3000-3100:5:1']),
+                        ('up8k', ['--stuck', '2000-4000:5:1']),
+                        ('mirror', ['--ramalias', '2000-4000:8']),
+                        ('pass1', ['--stuck', '3100-3101:2:0']))
+       for x, m in (('', BUS800), ('-xl', XL3))},
+    # Task 6's review, I3: a select fault from power-on with bad RAM, as the
+    # bad-PIA round must show it once Tasks 8 and 9 give it its own banks
+    # (the plan's NOPIABK: rows 6 and 7 NOT CHECKED (PIA), rows 9-14 stage
+    # A's only when bank 1 is proved, the PIA named in its turn). Known
+    # gaps (KNOWN_GAPS, below) until then: c254f76's round still runs in
+    # the old show bank and console bank, which read banks 2 and 3's masks
+    # from the PIA the RAM test no longer writes, and stage A's rows from
+    # $4000 whether stage A ran or not.
+    # - np-a0-b1bad: A0 at 0, bank 1's D4 stuck low (banks 2 and 3 good):
+    #   bank 1 isn't proved, so banks 2 and 3 are NOT CHECKED (PIA), never
+    #   OK; rows 10-14 stay blank and row 9 is never a RAM row (no row from
+    #   a page stage A didn't write: c254f76 shows the RAM test's bytes
+    #   there as rows); the PIA is named in its turn.
+    # - np-a0-b2bad: A0 at 0, bank 2's D4 stuck low (bank 1 good, stage A
+    #   run and told): bank 1 OK, banks 2 and 3 NOT CHECKED (PIA), never OK
+    #   beside PIA BAD.
+    # No XL twins: the misses are the show bank's and the console bank's
+    # reads, the same code on both machines (seen: --xl --osrom @29F133F7
+    # shows the same rows for both); Task 8's np-a1-*-xl and Task 9's
+    # np-rom-*-xl are the cured round's XL checks.
+    'np-a0-b1bad': ('diag-cart-8mbit.car', ['--piaa0', '0', '--stuck', '1:5:0'],
+                    [(5, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                     (5, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
+                     never(r'BANK [23] \$[0-9A-F]{4}-\$[0-9A-F]{4}  OK', 60),
+                     never(r'^( 9\|(ZERO PAGE|STACK|BANK)|1[0-4]\|\S).*', 60),
+                     ever(re.escape(chipline('PIA', 'BAD: REGISTER SELECT')), 150)]),
+    'np-a0-b2bad': ('diag-cart-8mbit.car', ['--piaa0', '0', '--stuck', '2:5:0'],
+                    [(5, 'BANK 1 $0000-$3FFF  OK'),
+                     (5, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                     (5, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
+                     (5, 'PIA BAD'),
+                     never(r'BANK [23] \$[0-9A-F]{4}-\$[0-9A-F]{4}  OK', 60)]),
 
     # the show bank: each row's line chosen by the display-list pointer,
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
@@ -3407,33 +3466,77 @@ CHECKS = {
 # A0 (at 0 or 1): DDRA and DDRB read 0 as the probe left them, so banks 2
 # and 3 show OK (wrongly), the ROM phase never comes and the PIA is never
 # named; A1 at 0: the show's stick read gets DDRA (up and down held): the
-# screen dark, one note held, one round. The build isn't deployed until
-# Task 9 empties this list (_diag keeps Task 4's a3dc120c). run() reports a
+# screen dark, one note held, one round. (Ruling F13 held the deploy until
+# Task 9 empties this list; F16, below, replaced that.) run() reports a
 # known gap that FAILs as KNOWN GAP (its misses shown, not counted) and one
 # that PASSes as a FAIL ("known gap now passes: take it off the list").
 # An entry: name: (the task that cures it, why it fails[, the only misses
 # it may have: any other is a FAIL]). The checks themselves are as before.
+# Fix round 1 (Task 6's review, I3 and M3; ruling F16): every gap is
+# pinned to its misses as c254f76's bench run printed them (a new miss
+# inside one of these checks is a FAIL, not hidden until Task 9), and two
+# more regressions are on the list, np-a0-b1bad and np-a0-b2bad: a select
+# fault from power-on with RAM that is there and bad (the checks above,
+# written for the cured round). F16 replaces F13's hold: Task 6's build is
+# deployed with these eleven listed for Mike.
+PIALINE = chipline('PIA', 'BAD: REGISTER SELECT')
+ONEROUND = 'by {} s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds after the first'
 KNOWN_GAPS = {
     'rid-pia-a0': ("Task 8's NOPIABK, Task 9's np-rom-a0",
-                   'A0 at 0, no RAM: banks 2 and 3 OK (DDRA, DDRB 0), the PIA never named'),
+                   'A0 at 0, no RAM: banks 2 and 3 OK (DDRA, DDRB 0), the PIA never named',
+                   [f"by 41 s: never {PIALINE!r}", f"by 41 s: never {PIALINE!r}, so not heard"]),
     'rid-pia-a0h': ("Task 8's NOPIABK, Task 9's np-rom-a0",
-                    'A0 at 1, no RAM: banks 2 and 3 OK (DDRA, DDRB 0), the PIA never named'),
+                    'A0 at 1, no RAM: banks 2 and 3 OK (DDRA, DDRB 0), the PIA never named',
+                    [f"by 41 s: never {PIALINE!r}", f"by 41 s: never {PIALINE!r}, so not heard"]),
     'ridx-pia-a0': ("Task 8's NOPIABK, Task 9's np-rom-a0-xl",
-                    'A0 at 0, no RAM, XL/XE: banks 2 and 3 OK, the PIA never named'),
+                    'A0 at 0, no RAM, XL/XE: banks 2 and 3 OK, the PIA never named',
+                    [f"by 49.1 s: never {PIALINE!r}", f"by 49.1 s: never {PIALINE!r}, so not heard",
+                     "by 13.6 s: never 'OS $C000   REV 2           PASS', so not heard",
+                     "by 16.6 s: never 'OS $D800   REV 2           PASS', so not heard"]),
     'rid-pia-a1-noram': ("Task 9's np-a1-noram",
-                         'A1 at 0, no RAM, BUS800: the sticks read DDRA: dark, one note, one round'),
+                         'A1 at 0, no RAM, BUS800: the sticks read DDRA: dark, one note, one round',
+                         [f"by 101 s: never {PIALINE!r}", f"by 54.0 s: never {PIALINE!r}, so not heard",
+                          ONEROUND.format(54.0)]),
     'rid-pia-a1-noram-xl': ("Task 9's np-a1-noram-xl",
-                            'A1 at 0, no RAM, XL3: the sticks read DDRA: dark, one note, one round'),
+                            'A1 at 0, no RAM, XL3: the sticks read DDRA: dark, one note, one round',
+                            [f"by 113 s: never {PIALINE!r}",
+                             f"by 60.0 s: never {PIALINE!r}, so not heard", ONEROUND.format(60.0)]),
     'rid-pia-a1-noram-xe': ("Task 9's np-a1-noram*",
-                            'A1 at 0, no RAM, XE3: the sticks read DDRA: dark, one note, one round'),
+                            'A1 at 0, no RAM, XE3: the sticks read DDRA: dark, one note, one round',
+                            [f"by 113 s: never {PIALINE!r}",
+                             f"by 60.0 s: never {PIALINE!r}, so not heard", ONEROUND.format(60.0)]),
     'rid-pia-a1-noram-quiet': ("Task 9's np-a1-noram-def",
-                               'A1 at 0, no RAM, the default bus: dark, one note, one round'),
+                               'A1 at 0, no RAM, the default bus: dark, one note, one round',
+                               ["by 2 s: never 'DEAD TEST -- FAULT'",
+                                "by 2 s: never 'NO RAM  SELECT=TONES  OPTION=FLASH'",
+                                f"by 101 s: never {PIALINE!r}",
+                                f"by 54.0 s: never {PIALINE!r}, so not heard", ONEROUND.format(54.0)]),
     'rid-pia-a1-noram-quiet-xl': ("Task 9's np-a1-noram*",
-                                  'A1 at 0, no RAM, XL3, the default bus: dark, one note, one round'),
+                                  'A1 at 0, no RAM, XL3, the default bus: dark, one note, one round',
+                                  ["by 2 s: never 'DEAD TEST -- FAULT'",
+                                   "by 2 s: never 'NO RAM  SELECT=TONES  OPTION=FLASH'",
+                                   f"by 113 s: never {PIALINE!r}",
+                                   f"by 60.0 s: never {PIALINE!r}, so not heard",
+                                   ONEROUND.format(60.0)]),
     'rid-pia': ('Task 9',
                 '--piadead, no RAM: its store line, what the dead PIA once held (stage B no '
                 'longer writes a PIA that failed its probe)',
                 ["not in the output: 'ddra=$FF ddrb=$FF s=$FF'"]),
+    'np-a0-b1bad': ("Task 8's NOPIABK (the rows), Task 9's np-rom-a0 (the PIA named)",
+                    'A0 at 0, bank 1 D4 (RAM in banks 2 and 3): banks 2 and 3 OK, never read '
+                    "back; rows 9-14 the RAM test's bytes at $4000 as rows (stage A never "
+                    'ran); the PIA never named',
+                    ["by 5 s: never 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'",
+                     "by 5 s: never 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'",
+                     "by 60 s: seen 'BANK 2 $4000-$7FFF  OK'",
+                     "by 60 s: seen ' 9|ZERO PAGE  OK'",
+                     f"by 150 s: never a line matching {re.escape(PIALINE)!r}"]),
+    'np-a0-b2bad': ("Task 8's NOPIABK",
+                    'A0 at 0, bank 2 D4 (bank 1 good): BANK 2 OK beside PIA BAD (bank 2 was '
+                    'never read back)',
+                    ["by 5 s: never 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'",
+                     "by 5 s: never 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'",
+                     "by 60 s: seen 'BANK 2 $4000-$7FFF  OK'"]),
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
@@ -4102,8 +4205,9 @@ def static_pia_writes(table):
     plan's Task 6) is in the first dead bank (the round's probe), the show
     bank and SPKBK (the hand-over's gate) and the PIA turn's display bank,
     no other; in each, its writes are its test values alone, an STA right
-    after LDA #$00 or #$04 ($D303's $00 once, $D301's $04 and $00 four
-    times: no bit of PB0, PB1, PB4-PB7 wherever they land), and its
+    after LDA #$00 or #$04 ($D303's $00 once, $D301's $04 and $00 five
+    times, the fifth the bad way's $00 while $D303's bit 2 reads clear,
+    the review's M2: no bit of PB0, PB1, PB4-PB7 wherever they land), and its
     put-back, STX $D301 and STX $D303 on each of its three ways out (the
     one the carry picks: what X was loaded from); no write to $D300 or
     $D302."""
@@ -4145,11 +4249,11 @@ def static_pia_writes(table):
         if pf:
             pfb.append(stem)
             got = sorted(f'{m} ${a:04X}' for m, a in pf)
-            want = sorted(['STA $D303', 'STA $D301', 'STA $D301', 'STA $D301', 'STA $D301']
+            want = sorted(['STA $D303'] + ['STA $D301'] * 5
                           + ['STX $D301'] * 3 + ['STX $D303'] * 3)
             if got != want:
                 bad.append(f'{stem}: P_PIAF writes {got}, not $D303 $00 once, $D301 $04 and $00 '
-                           f'(4), and the put-back STX $D301, STX $D303 on each way out (3 each)')
+                           f'(5), and the put-back STX $D301, STX $D303 on each way out (3 each)')
     if set(pfb) != want_pf:
         bad.append(f'P_PIAF in {", ".join(sorted(pfb)) or "no bank"}, not '
                    f'{", ".join(sorted(want_pf))} (the round, the gates, the PIA turn)')

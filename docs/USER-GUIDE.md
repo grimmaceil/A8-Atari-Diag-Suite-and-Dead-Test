@@ -717,6 +717,20 @@ keeps its own:
   `PIA        BAD: REGISTER SELECT`, spoken "P I A bad".
   `PIA        BAD` alone is any other fault: a PIA that doesn't keep
   what is written to it, or none there at all.
+- **This build's known gaps** (the 8 Mbit cartridge, until a later
+  build gives a bad PIA its own screens). With a select fault there
+  from power-on:
+  - banks 2 and 3 read `OK` without having been checked (only bank 1 is
+    tested once the PIA has failed): with `PIA BAD` on the screen, don't
+    trust their `OK`;
+  - with no RAM, or bank 1 bad, the PIA isn't named. A0: the round
+    repeats every 11 s or so with bank 1's code, banks 2 and 3 `OK`, no
+    OS lines; where there is RAM above a bad bank 1, rows 9-14 show stray
+    RAM rows (`ZERO PAGE  OK`, `ZERO PAGE  BAD`, ...). A1 stuck at 0: the
+    screen stays dark with one note held.
+  So bank 1 `NO RAM` with banks 2 and 3 `OK` and no OS lines after it,
+  or a dark screen with one steady note, can be the PIA's selects: check
+  them (below) along with the RAM.
 - **The full diag** checks the PIA too: from a tape or disk, just before
   its machine line, which then reads `FOUND: ? (PIA BAD)` (see [The top
   of every screen](#the-top-of-every-screen)), and the RAM test's summary

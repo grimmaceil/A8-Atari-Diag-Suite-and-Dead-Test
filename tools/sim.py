@@ -19,6 +19,10 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
                            from SECS seconds on: a fault that comes after
                            the RAM test passed
   --mirror                 bank 3 aliases bank 2 (a missing address line)
+  --ramalias LO-HI:LINE    address line A<LINE> (decimal) reads 0 at the RAM
+                           in the range: e.g. 2000-4000:8 = each odd page of
+                           $2000-$3FFF answers as the page below it (reads
+                           and writes; may be given more than once)
   --leak LO-HI:SECS        e.g. 8000-9000:3 = a refresh fault: a page there
                            forgets (reads $00) once SECS pass with no CPU
                            access to it (any access refreshes its row)
@@ -410,6 +414,7 @@ class Atari:
         self.stuck = [] if stuck is None else [stuck] if isinstance(stuck, tuple)             else list(stuck)     # [(lo, hi, andmask, ormask)]: --stuck, each given
         self.stuckline = 0       # --stuckat: stuck from this line on
         self.mirror = mirror
+        self.ramalias = []       # --ramalias: (lo, hi, address mask)
         self.xl = xl
         self.pal = pal
         self.frame_lines = 312 if pal else 262
@@ -757,6 +762,9 @@ class Atari:
     def _map(self, a):
         if self.mirror and 0x8000 <= a < 0xC000:
             return a - 0x4000
+        for lo, hi, m in self.ramalias:      # (none: no loop)
+            if lo <= a < hi:
+                a &= ~m
         return a
 
 
@@ -1798,6 +1806,8 @@ def main():
     ap.add_argument('--stuckat', type=float, default=None, metavar='SECS',
                     help="--stuck's bit (main RAM) sticks only from SECS seconds on")
     ap.add_argument('--mirror', action='store_true')
+    ap.add_argument('--ramalias', action='append', default=[],
+                    help='LO-HI:LINE, address line A<LINE> reads 0 at the RAM there')
     ap.add_argument('--seconds', type=float, default=40,
                     help='simulated time to run after the tests finish')
     ap.add_argument('--xl', action='store_true',
@@ -2095,6 +2105,9 @@ def main():
     for spec in a.romalias:
         w, line = spec.split(':')
         hw.romalias.append((*rng(w), 1 << int(line)))
+    for spec in a.ramalias:
+        w, line = spec.split(':')
+        hw.ramalias.append((*rng(w), 1 << int(line)))
     hw.swapchips = a.swapchips
     for spec in a.romchip:
         k, f = spec.split('=', 1)
