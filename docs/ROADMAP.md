@@ -40,7 +40,7 @@ words on the speaker, the final review), and takes their colour table and the sp
 - **Next:** Task 6's review, then Tasks 7-22: the bad-PIA round, POKEY out, the inputs, the ROM
   stability (16 passes), the suite.
 - **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
-  (`python tools/bench.py --build [--nodeploy]`: every suite in about 5 minutes, was 73),
+  (`python tools/bench.py --build`: every suite in about 5 minutes, was 73; `--deploy` too to deploy),
   and the MiSTer fault core's GHDL simulation runs there too, many cases at once. See `docs/DEVELOPMENT.md`,
   "The bench".
 

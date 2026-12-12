@@ -3,18 +3,25 @@
 the memory runs them, this one only builds and watches.
 
   python tools/bench.py                       the suites on build/ as it is here
-  python tools/bench.py --build [--nodeploy]  build on the hub first (MADS 2.1.9 there, compiled
+  python tools/bench.py --build               build on the hub first (MADS 2.1.9 there, compiled
                                               from its release commit: byte-identical output),
-                                              the result copied back here and deployed from here
+                                              the result copied back here; no deploy
+  python tools/bench.py --build --deploy      the same, the build number raised first (build.py
+                                              --bumponly here) and the build deployed from here
+                                              (build.py --deployonly) before the suites
   python tools/bench.py --verify              allsuites.py --verify on the hub
   python tools/bench.py --attach              watch a run already going (after
                                               this machine restarted, say)
 
-In order: tools/, src/, docs/ and the top's README.md and CHANGELOG.md copied
-to the hub's copy of the repo (simpool.sync), with build/ too unless --build;
-with --build, build.py --nodeploy on the hub, then its carts/, cassettes/,
-disks/, disk-set/ and build/ copied back here and (without --nodeploy)
-deployed from here (build.py --deployonly: the share is this machine's);
+In order (plan()): with --deploy, build.py's build number raised here
+(build.py --bumponly), so the hub builds the new number; tools/, src/, docs/
+and the top's README.md and CHANGELOG.md copied to the hub's copy of the repo
+(simpool.sync), with build/ too unless --build; with --build, build.py on the
+hub, then its carts/, cassettes/, disks/, disk-set/ and build/ copied back
+here and, with --deploy, deployed from here (build.py --deployonly: the share
+is this machine's; a build or a deploy that fails puts the number back).
+Without --deploy nothing is deployed (--nodeploy is still taken: it changes
+nothing);
 the hub's own hosts file written (its slots as "local", the other bench
 machines after it); then allsuites.py started on the hub DETACHED (setsid,
 nohup: it goes on if this machine restarts or the network drops), under the
@@ -28,6 +35,7 @@ git), with "hub": the name of the machine that runs the suites.
 """
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +48,27 @@ import simpool
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / 'tools'
 SSH = shutil.which('ssh') or 'ssh'
+BUILDPY = TOOLS / 'build.py'
+VERLINE = re.compile(rb"^VERSION = '[\d.]+'", re.M)
+
+
+def plan(args):
+    """The steps for these arguments, in order (main runs them): 'bump'
+    (build.py --bumponly here), 'sync', 'build' (on the hub), 'deploy'
+    (build.py --deployonly here), 'start', 'follow', 'fetch'. Only --build
+    with --deploy deploys (and raises the number)."""
+    if '--attach' in args:
+        return ['follow', 'fetch']
+    build, deploy = '--build' in args, '--build' in args and '--deploy' in args
+    return ((['bump'] if deploy else []) + ['sync'] + (['build'] if build else [])
+            + (['deploy'] if deploy else []) + ['start', 'follow', 'fetch'])
+
+
+def put_back(line):
+    """build.py's VERSION line made line again (a build or deploy that
+    failed after the bump: no number lost)."""
+    BUILDPY.write_bytes(VERLINE.sub(lambda m: line, BUILDPY.read_bytes(), count=1))
+    print(f'build.py: {line.decode()} again', flush=True)
 
 
 def step(what, cmd):
@@ -110,8 +139,9 @@ def follow(hub):
 
 
 def build_on(hub):
-    """build.py --nodeploy on the hub; its release folders and build/ (not
-    build/suites, scratch or check-times) copied back here."""
+    """build.py on the hub (--nodeploy: never a deploy there, whatever
+    build.py it has); its release folders and build/ (not build/suites,
+    scratch or check-times) copied back here."""
     t0 = time.time()
     got = on(hub, f"cd {hub['root']} && ATARI_SHARE={hub['share']} {hub.get('helper', 'python3')} "
                   f"tools/build.py --nodeploy > build/bench-build.log 2>&1; echo $?; "
@@ -144,7 +174,8 @@ def fetch(hub):
 
 def main():
     args = sys.argv[1:]
-    if [a for a in args if a not in ('--build', '--nodeploy', '--verify', '--attach')]:
+    if [a for a in args if a not in ('--build', '--deploy', '--nodeploy', '--verify', '--attach')] \
+            or ('--deploy' in args and '--build' not in args):
         sys.exit(__doc__)
     if not simpool.HOSTSFILE.exists():
         sys.exit(f'no bench hosts file ({simpool.HOSTSFILE}): allsuites.py runs here')
@@ -153,15 +184,32 @@ def main():
     if hub is None:
         sys.exit('the hosts file names no "hub" among its hosts')
     t0 = time.time()
-    if '--attach' not in args:
-        build = '--build' in args
-        secs = simpool.sync(hub, dirs=('tools', 'src', 'docs') + (() if build else ('build',)),
-                            files=('README.md', 'CHANGELOG.md'))
-        print(f'{hub["name"]}: the tree copied, {secs:.0f} s', flush=True)
-        if build:
+    steps = plan(args)
+    old = None
+    if 'bump' in steps:
+        old = VERLINE.search(BUILDPY.read_bytes())[0]
+        step('bump', ['build.py', '--bumponly'])
+    try:
+        if 'sync' in steps:
+            secs = simpool.sync(hub, dirs=('tools', 'src', 'docs')
+                                + (() if 'build' in steps else ('build',)),
+                                files=('README.md', 'CHANGELOG.md'))
+            print(f'{hub["name"]}: the tree copied, {secs:.0f} s', flush=True)
+        if 'build' in steps:
             build_on(hub)
-            if '--nodeploy' not in args:
-                step('deploy', ['build.py', '--deployonly'])
+        if 'deploy' in steps:
+            print('deploy: build.py --deployonly', flush=True)
+            rc = subprocess.run([sys.executable, str(BUILDPY), '--deployonly'], cwd=ROOT).returncode
+            if rc in (2, 3):            # refused, or nothing copied: the number not used
+                sys.exit(f'deploy: FAILED (exit {rc})')
+            if rc:
+                print('deploy: some files NOT deployed (the number kept: some are on the share)')
+            old = None
+    except BaseException:
+        if old:
+            put_back(old)
+        raise
+    if 'start' in steps:
         start(hub, cfg, '--verify' in args)
     rc = follow(hub)
     fetch(hub)

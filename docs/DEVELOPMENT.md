@@ -72,12 +72,13 @@ How a change is tested:
 ## Building
 
 ```
-python tools/build.py              # everything: build/ (all output), and the releases in cassettes/, disks/, disk-set/, carts/
-python tools/build.py --nodeploy   # the same, without copying the changed files to the MiSTer share
+python tools/build.py              # everything: build/ (all output), and the releases in cassettes/, disks/, disk-set/, carts/; no deploy
+python tools/build.py --deploy     # the build number raised (v0.16.N), the same build, then the release files to the MiSTer share
 python tools/build.py --fault 2,5  # extra builds with a stuck bit 5 in bank 2, to hear a fail code
 python tools/build.py --fast       # skip the $55/$AA march pass (quicker simulator runs); build/ only
-python tools/build.py --signals v16 --nodeploy     # v0.16's sounds back, every one kept (an experiment build)
-python tools/build.py --signal closer=v16 --nodeploy   # one of them (repeatable)
+python tools/build.py --signals v16     # v0.16's sounds back, every one kept (an experiment build)
+python tools/build.py --signal closer=v16   # one of them (repeatable)
+python tools/buildtest.py          # the deploy rules' checks (three builds, in scratch copies of the tree)
 ```
 
 Before it assembles anything, the build makes the tone tables
@@ -114,10 +115,30 @@ pins the standalone's other bytes: its md5 with the title row's 30 bytes
 after ` DEAD TEST` set to $80 and the `.car` header's sum made again, as
 e4ed5e6 built it (its whole md5 changes with each number: D2).
 
-Every build copies the release files that changed to the share (`SHARE`
-in `tools/build.py`: the author's MiSTer `_diag` folder; change it for
-yours), so a new build can be tried at once. A copy that fails prints `NOT
-deployed` and the build goes on. FAST and fault builds are never copied.
+Only `--deploy` copies the release files to the share (`SHARE` in
+`tools/build.py`: the author's MiSTer `_diag` folder; change it for yours;
+the environment variable `ATARI_DEPLOY_DIR` names another folder, as
+`tools/buildtest.py`'s checks do). It raises the build number first (it
+rewrites `build.py`'s `VERSION` line: commit that with the deploy and its
+`CHANGELOG.md` line), builds, copies, and then prints the dead test's known
+gaps (`KNOWN GAPS (n): name ...`, `deadtest.py`'s `KNOWN_GAPS`: a deploy
+is never silent about them) and `v0.16.N deployed`. A build that fails
+puts the old number back (no gap, no number lost), and so does a deploy
+that copies nothing. A number never holds two builds: where the share has
+a file of this number with other bytes, nothing is copied (`REFUSED`, exit
+2; `--deployonly` the same). A copy that fails prints `NOT deployed`. A
+plain build deploys nothing and says so (`not deployed (python
+tools/build.py --deploy)`); `--nodeploy` is still taken and changes
+nothing. FAST and fault builds are never deployed. `--bumponly` raises the
+number alone (`bench.py --build --deploy`, before the hub builds it), and
+`--deployonly` copies what is built. `tools/buildtest.py` checks these
+rules (`plain-no-deploy`, `deploy-bumps`, `deploy-fail-restores`, with an
+assembly error in a scratch copy of `src/`, `deploy-same-number-refuses`
+and `bench-no-deploy`, `bench.py`'s `plan()`). Each build it runs is in a
+scratch copy of the tree (`build/scratch/buildtest/`), deploying to a
+folder there, and only a `build.py` whose `DEPLOY` is that folder is run;
+it isn't one of the suites (three builds): run it after a change to these
+rules.
 The ROM map (`build/diag-rommap.car`, `.rom`, `-8mbit.bin`: [The ROM
 map](#the-rom-map)) is built and copied too, named as a release file
 (`diag-rommap-v0.16.N.car`), but isn't one yet: it stays out of `carts/`.
@@ -3248,7 +3269,7 @@ python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
 
 ```
 python tools/allsuites.py                      # every suite at once, on build/ as it is
-python tools/allsuites.py --build --nodeploy   # tools/build.py first (--nodeploy: its own option)
+python tools/allsuites.py --build              # tools/build.py first (no deploy)
 python tools/deadtest.py                       # one suite: every check, one per core at once
 python tools/deadtest.py --jobs 4 b-good       # 4 checks at once; only the named checks
 python tools/deadtest.py --jobs 12 --seeds 3   # a seed sweep's checks (...-sK) only to seed 3
@@ -3313,7 +3334,7 @@ Which suite writes `build/`:
 No suite may run while `build.py` does: every image is written in place.
 
 `tools/allsuites.py` is the one command for all of it: `build.py` if asked
-(`--build`; `--nodeploy` goes to it), then `disktest.py --images` by
+(`--build`; it never deploys), then `disktest.py --images` by
 itself, then ten suites started together, each its own process:
 `deadtest.py`, `deadtest.py --all-roms`, `--static`, `--layout`,
 `--words`, `rommaptest.py`, `carttest.py`, `disktest.py --noimages`,
@@ -3336,8 +3357,8 @@ checks run 400 simulated seconds), `carttest.py` 7, `--all-roms` 6,
 **The bench, quick start.** From this repo's folder on the build machine:
 
 ```
-python tools/bench.py --build --nodeploy   build on the hub, then every suite on the bench
-python tools/bench.py --build              the same, then the release files deployed from here
+python tools/bench.py --build              build on the hub, then every suite on the bench
+python tools/bench.py --build --deploy     the same, the build number raised first and the build deployed from here
 python tools/bench.py --attach             follow a run again after this machine restarted
 ```
 
@@ -3389,8 +3410,12 @@ out of memory with every suite at once):
 - **`tools/bench.py`, the suites on the bench's hub.** It copies `tools/`,
   `src/`, `docs/` and the top's `README.md` and `CHANGELOG.md` to the hub
   (and `build/` unless `--build`); with `--build` it runs `build.py
-  --nodeploy` on the hub, copies the release folders and `build/` back,
-  and deploys from here (`build.py --deployonly`; not with `--nodeploy`).
+  --nodeploy` on the hub and copies the release folders and `build/`
+  back. Only with `--deploy` too does it deploy: `build.py --bumponly`
+  here first (the number raised, so the hub builds it), then, after the
+  hub's build, `build.py --deployonly` here; a hub build or a deploy that
+  fails or is refused puts the number back (`plan()` lists the steps;
+  `--nodeploy` is still taken and changes nothing).
   The hub's MADS is 2.1.9 compiled with Free Pascal 3.2.2 from the release
   commit (Mad-Assembler 7ced682, whose `bin/windows_x86_64/mads.exe` is
   this repo's `tools/bin/mads.exe` byte for byte; its Linux binary is

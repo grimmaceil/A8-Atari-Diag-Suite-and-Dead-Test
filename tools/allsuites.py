@@ -4,7 +4,8 @@
   python tools/allsuites.py                     every suite, on build/ as it is
   python tools/allsuites.py --build [--nodeploy]
                                                 tools/build.py first, once
-                                                (--nodeploy: its own option)
+                                                (it never deploys; --nodeploy
+                                                is still taken)
   python tools/allsuites.py --jobs N            N simulators at once in all
                                                 (without it, one per core)
   python tools/allsuites.py --local             this machine only (no bench hosts)

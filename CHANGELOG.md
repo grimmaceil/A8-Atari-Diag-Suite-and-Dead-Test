@@ -7,6 +7,22 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Build numbers** (2026-12-12; Mike: "v0.x is release and pushed
+    version where v0.16.x x is a change round locally"): every deploy to
+    the share gets the next build number, v0.16.N, shown on every title
+    row (the suite's, the dead test's and its serial title line, the ROM
+    map's) and in every release file's name
+    (`diag-cart-8mbit-v0.16.1.car`); the share keeps the older ones. Only
+    `python tools/build.py --deploy` (or `tools/bench.py --build
+    --deploy`) deploys, and it raises the number; a plain build no longer
+    deploys. A number never holds two builds (the deploy refuses a number
+    the share holds with other bytes), a build that fails puts the number
+    back, and every deploy prints the dead test's known gaps. The longest
+    titles (some of the 16K tapes' screens; from v0.16.10 also the disk
+    set's RAM disk, which has no room for the second digit) leave the
+    version out. The 8K standalone's title row carries the number too,
+    its fill shorter by it: its other bytes are as before.
+    `tools/buildtest.py` checks the deploy's rules. v0.16.1 is the first.
   - **Every wait counted** (Task 1; the cartridge's dead test): no loop
     waits on a chip's answer alone. `WAITVC`, `WAITFR`, `FRAMES` and the
     frame kernel count their tries, paced by WSYNC. With ANTIC's VCOUNT

@@ -7,17 +7,27 @@ deployed, not a release file yet. First, the tone tables from
 src/common/signals.txt (signals(): tools/mksignals.py), which also checks
 G2, the dead test's tune positions and the guide's tables against it.
 
-  python tools/build.py                 normal tapes into build/
+  python tools/build.py                 build everything into build/ and the release folders; no
+                                        deploy (it prints "not deployed (python tools/build.py
+                                        --deploy)")
+  python tools/build.py --deploy        raise the build number (VERSION's third part, N), build,
+                                        and copy the release files to the share; the known gaps
+                                        (deadtest.py's KNOWN_GAPS) and "v0.16.N deployed" after.
+                                        A build or deploy that fails puts the number back
   python tools/build.py --fault 2,5     also tapes with an injected fault
                                         (0 = low RAM, 4 = under the XL OS,
                                         5-8 = 130XE, 9 = loader area)
   python tools/build.py --fault 2,5,3   ... only every 3rd burn-in pass
   python tools/build.py --fast          skip the slow test patterns
-  python tools/build.py --nodeploy      don't copy the tapes to the MiSTer share
+  python tools/build.py --nodeploy      (taken, as before: a plain build never deploys)
   python tools/build.py --deployonly    copy the release files as built (by tools/bench.py --build,
-                                        on the bench's hub) to the share, building nothing
-                                        (by default every build copies the
-                                        release tapes there that changed)
+                                        on the bench's hub) to the share, building nothing;
+                                        refused (exit 2, nothing copied) where the share holds a
+                                        file of this number with other bytes
+  python tools/build.py --bumponly      raise the build number, building nothing (bench.py
+                                        --build --deploy, before it builds on the hub)
+  ATARI_DEPLOY_DIR=folder               a deploy copies there in place of the share (the
+                                        checks: tools/buildtest.py)
   python tools/build.py --signals v16   v0.16's sounds back, every one kept in
                                         signals.txt's [alternates] (the closer
                                         0.6 s, 0.41 s after doom, the long pass
@@ -48,6 +58,7 @@ DISKS = ROOT / 'disks'          # the release disks (.atr, in git): the boot dis
 DISKSET = ROOT / 'disk-set'     # the disk set (.atr, in git): the 8k tapes as disks
 CARTS = ROOT / 'carts'          # the release cartridges (.bin, .car, .rom; in git)
 SHARE = Path('//nas/share/ATARI800/_diag')   # the tapes, in the MiSTer Atari800 core's folder
+DEPLOY = Path(os.environ.get('ATARI_DEPLOY_DIR') or SHARE)   # where a deploy copies (buildtest.py: scratch)
 # The version: in every release file's name (diag-...-v0.16.1.cas) and at
 # the right of every screen's title bar, so a file and what it shows can be
 # matched. One digit before the point, one or two after (the release, v0.16),
@@ -56,6 +67,28 @@ SHARE = Path('//nas/share/ATARI800/_diag')   # the tapes, in the MiSTer Atari800
 # one with each deploy to the share. build/ keeps the plain names.
 VERSION = '0.16.1'
 VDEFS = dict(zip(('VMAJ', 'VMIN', 'VPAT'), VERSION.split('.')))
+VERLINE = re.compile(rb"^VERSION = '(\d+)\.(\d+)\.(\d+)'", re.M)   # (--deploy rewrites it)
+
+
+def set_version(v):
+    """build.py's VERSION line made v (its line ending kept), and this run's
+    VERSION and VDEFS with it."""
+    global VERSION, VDEFS
+    me = Path(__file__).resolve()
+    b = me.read_bytes()
+    m = VERLINE.search(b)
+    if not m:
+        sys.exit("build.py: its VERSION line isn't VERSION = 'a.b.n'")
+    me.write_bytes(b[:m.start(1)] + v.encode() + b[m.end(3):])
+    VERSION, VDEFS = v, dict(zip(('VMAJ', 'VMIN', 'VPAT'), v.split('.')))
+
+
+def raised(v):
+    """v with its build number one more: '0.16.1' -> '0.16.2'."""
+    major, minor, n = v.split('.')
+    if int(n) >= 99:
+        sys.exit(f'build.py: v{v}: the build number is at most 99 (two digits on the title row)')
+    return f'{major}.{minor}.{int(n) + 1}'
 
 # Each tape: source dir, name, stages (first = boot), defines. A later stage
 # is told where the boot stage keeps its BSS and where its own test area ends.
@@ -1681,20 +1714,50 @@ def main():
     ap.add_argument('--fault', help='BANK,BIT[,EVERY]  (bank 0 = low RAM; EVERY: burn-in '
                     'only, inject every n-th pass)')
     ap.add_argument('--fast', action='store_true')
-    ap.add_argument('--nodeploy', action='store_true')
+    ap.add_argument('--deploy', action='store_true')
+    ap.add_argument('--nodeploy', action='store_true')    # (taken: a plain build doesn't deploy)
     ap.add_argument('--deployonly', action='store_true')
+    ap.add_argument('--bumponly', action='store_true')
     ap.add_argument('--signals', choices=['v16'], help="v0.16's sounds: every alternate in "
                     "src/common/signals.txt's [alternates]")
     ap.add_argument('--signal', action='append', metavar='NAME=v16',
                     help="one of v0.16's sounds (closer=v16; repeatable)")
     a = ap.parse_args()
 
-    if a.deployonly:                    # what is built, to the share (bench.py --build)
+    if a.bumponly:                      # (bench.py --build --deploy, before the hub builds)
+        old = VERSION
+        set_version(raised(old))
+        print(f'v{old} -> v{VERSION}')
+        return
+    if a.deployonly:                    # what is built, to the share (bench.py --build --deploy)
         rel = sorted(f for d in (CASSETTES, DISKS, DISKSET, CARTS) if d.exists()
                      for f in d.glob(f'*-v{VERSION}.*'))
-        deploy(rel, [f for f in (BUILD / n for n in ('diag-rommap.car', 'diag-rommap.rom',
-                                                     'diag-rommap-8mbit.bin')) if f.exists()])
+        sys.exit(deploy(rel, [f for f in (BUILD / n for n in ('diag-rommap.car', 'diag-rommap.rom',
+                                                              'diag-rommap-8mbit.bin'))
+                              if f.exists()]))
+    if not a.deploy:
+        make(a)
+        print('not deployed (python tools/build.py --deploy)')
         return
+    if a.fast or a.fault:
+        sys.exit('--deploy: not with --fast or --fault (their builds stay in build/)')
+    old = VERSION                       # the number raised, built, deployed; a build or a
+    set_version(raised(old))            # deploy that fails puts it back (no gap, no number
+    try:                                # lost)
+        rc = deploy(*make(a))
+    except BaseException:
+        set_version(old)
+        print(f'the build failed: VERSION back to {old!r}')
+        raise
+    if rc in (2, 3):
+        set_version(old)
+        sys.exit(f'not deployed: VERSION back to {old!r}')
+    sys.exit(rc)
+
+
+def make(a):
+    """The build (main's arguments a): the release files and the ROM map's
+    files, for deploy()."""
     BUILD.mkdir(exist_ok=True)
     SIGNAL_ARGS.extend((['--signals', a.signals] if a.signals else [])
                        + [x for s in a.signal or () for x in ('--signal', s)])
@@ -1748,7 +1811,7 @@ def main():
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,
-        return                      # so they stay in build/
+        return [], []               # so they stay in build/
     rel = []                        # the release files, named with the version
     for folder, files in ((CASSETTES, cas), (DISKS, [atr, memdisk, bdisk]), (DISKSET, dset),
                           (CARTS, [car8m, car8m.with_suffix('.car'), *dstd])):
@@ -1762,24 +1825,50 @@ def main():
             dst = folder / f'{f.stem}-v{VERSION}{f.suffix}'
             shutil.copy2(f, dst)
             rel.append(dst)
-    if a.nodeploy:
-        return
-    deploy(rel, rmap)
+    return rel, rmap
 
 
 def deploy(rel, rmap):
-    """The release files to the share, for testing; and the ROM map from
-    build/, named as a release file is (not in carts/ until a release)."""
+    """The release files to the share (DEPLOY), for testing; and the ROM map
+    from build/, named as a release file is (not in carts/ until a release).
+    A number never holds two builds: where the share has a file of this
+    number with other bytes, nothing is copied. Then the known gaps
+    (deadtest.py's KNOWN_GAPS: a deploy is never silent about them) and
+    'v0.16.N deployed'. Its status: 0 every file there; 1 some not copied
+    (the share offline or a file in use) and some copied; 2 refused; 3
+    none copied."""
     dep = [(c, c.name) for c in rel] + [(f, f'{f.stem}-v{VERSION}{f.suffix}') for f in rmap]
+    if not rel:
+        print(f'NOT deployed: no release file of v{VERSION} (build it first)')
+        return 3
+    try:
+        clash = [name for c, name in dep
+                 if (DEPLOY / name).exists() and (DEPLOY / name).read_bytes() != c.read_bytes()]
+    except OSError as e:
+        print(f'NOT deployed: {DEPLOY}: {e}')
+        return 3
+    if clash:
+        print(f'REFUSED: {DEPLOY} holds v{VERSION} with other bytes ({", ".join(clash)}): nothing '
+              f'copied (a number never holds two builds; python tools/build.py --deploy raises it)')
+        return 2
+    copied, failed = 0, 0
     for c, name in dep:
-        dst = SHARE / name
+        dst = DEPLOY / name
         try:
-            if dst.exists() and dst.read_bytes() == c.read_bytes():
+            if dst.exists():        # (the same bytes: above)
                 continue
             shutil.copy2(c, dst)
             print('deployed', dst)
+            copied += 1
         except OSError as e:        # share offline, or the file in use
             print(f'NOT deployed {name}: {e}')
+            failed += 1
+    if failed:
+        return 1 if copied else 3
+    from deadtest import KNOWN_GAPS
+    print(f'KNOWN GAPS ({len(KNOWN_GAPS)}): {" ".join(KNOWN_GAPS)}' if KNOWN_GAPS else 'KNOWN GAPS (0)')
+    print(f'v{VERSION} deployed')
+    return 0
 
 
 if __name__ == '__main__':
