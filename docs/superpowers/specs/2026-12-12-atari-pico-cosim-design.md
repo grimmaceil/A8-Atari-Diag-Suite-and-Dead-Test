@@ -17,8 +17,9 @@ both need an Atari and a purple-Pico cart simulated together.
   comprehensive in short order. even shorter is booting the pico fu 9000 first and the menu works".
   1. **Shortest:** the Fu 9000 boots from power-on and its menu works.
   2. **Then:** the diag cartridge's dead test, the most thorough test in the least time.
-- **For the diag later (not this design):** a phase where the diag runs on the Pico cart itself and
-  the Atarimax goes. The Pico serves the dead test and suite with the same steps and flow ("the new
+- **For the diag later (not this design):** a phase where the diag also runs on the Pico cart
+  itself, **in addition to the Atarimax version** (Mike: "this is in addition to the atarimax
+  version, max accessibility"; the Atarimax version's fixes come first). The Pico serves the dead test and suite with the same steps and flow ("the new
   pico test would reuse all the steps and flow of the current cartridge"), and adds three things:
   - it watches the bus;
   - it logs to its own flash;
