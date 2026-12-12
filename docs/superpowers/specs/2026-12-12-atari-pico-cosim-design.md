@@ -13,6 +13,10 @@ both need an Atari and a purple-Pico cart simulated together.
 - **For the cart now:** to test the Fu 9000 firmware against real Atari software, cycle by cycle, on
   the 400/800 and XL/XE buses. "It should work with the a8picocart fu 9000 because that works on the
   machines."
+- **The order of the first tests (Mike, 2026-12-12):** "Use cart suite deadtest itself is most
+  comprehensive in short order. even shorter is booting the pico fu 9000 first and the menu works".
+  1. **Shortest:** the Fu 9000 boots from power-on and its menu works.
+  2. **Then:** the diag cartridge's dead test, the most thorough test in the least time.
 - **For the diag later (not this design):** a phase where the diag runs on the Pico cart itself and
   the Atarimax goes. The Pico serves the dead test and suite with the same steps and flow ("the new
   pico test would reuse all the steps and flow of the current cartridge"), and adds three things:
@@ -128,9 +132,10 @@ The connection (Mike picked A, with B as its first step):
    - The fork's bus sim plays it to the Fu 9000 firmware, both cores, from power-on. On every
      cartridge read it checks the byte the Pico drove, and when, against the byte `sim.py`'s own
      cartridge model served.
-   - **First uses:**
-     - the diag's 8 Mbit cartridge as the Fu 9000's big cart (CAR type 75);
-     - the Fu 9000's menu and an 8K cart, on a 400/800 bus and an XL bus.
+   - **First uses, in Mike's order, on a 400/800 bus and an XL bus:**
+     1. power-on to the menu's first command: the menu ROM served while the OS starts it;
+     2. the diag's 8 Mbit cartridge (CAR type 75, the Fu 9000's big cart), from its start to the dead
+        test's first results screen.
 4. **The lockstep (A), second:**
    - The two run together, joined by a pipe. Each bus cycle goes from the Atari side to the Pico
      side.
@@ -140,6 +145,10 @@ The connection (Mike picked A, with B as its first step):
      and on a reset.
    - The run starts at power-on on both sides, so the Pico's measurement and the menu's
      sample-point scan happen as on the machine.
+   - **Its milestones, in Mike's order:**
+     - **L1:** power-on, the Fu 9000 boots, and its menu works: commands answered, the directory
+       listed, and the 400/800's bus scan settled.
+     - **L2:** the diag cartridge opened from the menu, to the dead test's first results screen.
 5. **The proof against hardware:** the co-sim reproduces the Fu 9000's recorded results on Mike's
    machines (the fork's `docs/TEST-LOG.md`): the menu and 8K carts start on a real 800, and the big
    carts that work on the 800 and 800XL. A case that works on the machine must work in the co-sim,
