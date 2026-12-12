@@ -21,6 +21,25 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
   (128K, no longer made). Every other `-v0.16` file there matches the new build.
 
+## Now (2026-12-12, evening)
+
+- **On `_diag`:** v0.16.6. Every deploy now carries a build number: v0.16.N on the title row and in every file name. Only `build.py --deploy` deploys.
+- **Done since 2026-12-11:**
+  - flow-first Tasks 6 (with two fix rounds) and 7;
+  - POKEY out loops by itself, one test per screen, reading no input (F14);
+  - P_FRAME at any CPU speed.
+- **Now:** the specific diagnoses (`docs/superpowers/plans/2026-12-12-specific-diagnoses.md`):
+  - D1, over-voltage first ("MANY FAULTS: CHECK THE POWER SUPPLY");
+  - D2-D3, each chip's fault named by part;
+  - D4, row 22 with bank 1 bad.
+
+  Then the flow-first plan's Tasks 8-22.
+- **Side mission:** the Atari and the purple-Pico cart simulated together (`docs/superpowers/plans/2026-12-12-atari-pico-cosim.md`):
+  - the cycle-exact Atari (checked against the fault core in GHDL), the replay and the lockstep are done;
+  - the proof against the Fu 9000's hardware results is running.
+
+  It is the groundwork for a Pico version of the diag, in addition to the Atarimax one.
+
 ## Now: the flow-first plan (2026-12-01 on)
 
 Mike, 2026-12-01: "Pokey out should tell me my ram is good or bad and my other chips are good or
