@@ -176,7 +176,7 @@ Short names: **guide** `docs/USER-GUIDE.md`, **dev** `docs/DEVELOPMENT.md`, **So
 
 **Process:**
 - `python tools/build.py` deploys (Mike: deploy before testing). Nothing else runs while it builds. `--nodeploy` only for mutants and alternate builds.
-- A task's suite: `python tools/deadtest.py --seeds 3 --jobs 12`, `--static`, `--layout`; `--words` when a word bank changes; `python tools/carttest.py --seeds 3 --jobs 12`; `python tools/mkromid.py --check` and `python tools/mkrread.py --check` when `src/deadtest/romid/` changes; `python tools/disktest.py --jobs 12` **alone** when a RAM format's image changes. Task 22 ends with `python tools/allsuites.py`.
+- A task's suites run on the bench, never all on this PC (it runs out of memory; Mike, 2026-12-06): `python tools/bench.py --build --nodeploy` builds on the bench's hub and runs every suite across the bench's machines (about 5 minutes; the results in `build/suites/`, the build copied back here). While iterating, single checks may run here (`python tools/deadtest.py NAME ...`, a few at a time), never a `--seeds` run or a whole suite. `tools/bench.py --attach` follows a run again after this PC restarts. Deploy: never until Task 9 empties KNOWN_GAPS (F13); from then, `python tools/bench.py --build` deploys from here.
 - `deadtest.py` and `carttest.py` take exact names; sweeps are listed with Git Bash braces, e.g. `np-out-800-good-s{1,2,3}`.
 - RED first: each new check FAILs on the build before the task (a "cover" PASSes before and after, and says so). The ledger records RED and GREEN. Each task names a mutant its checks catch (`--nodeploy`, then restored).
 - At most 12 simulators at a time per agent.

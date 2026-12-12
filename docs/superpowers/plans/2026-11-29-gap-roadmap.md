@@ -17,10 +17,10 @@ each plan below still gets its own plan file before an implementer starts.
 | triage | `.superpowers/sdd/final-review-triage.md` (the earlier ledgers' held items) |
 | roadmap | `docs/ROADMAP.md` |
 | guide | `docs/USER-GUIDE.md` |
-| fcd, fcp, fcl | in `C:\Users\you\mister-atari800-faults`: `docs/faults-design.md`, `docs/superpowers/plans/2026-11-27-atari800-faults.md`, `.superpowers/sdd/2026-11-27-atari800-faults/progress.md` |
+| fcd, fcp, fcl | in the fault core's repo (the A8 MiSTer Fault Test Core): `docs/faults-design.md`, `docs/superpowers/plans/2026-11-27-atari800-faults.md`, `.superpowers/sdd/2026-11-27-atari800-faults/progress.md` |
 | Mike 1-4 | Mike's four quotes as given for this roadmap (1: the tree and "the most helpful path"; 2: the MiSTer and PuTTY; 3: RAM first, the CPU checks, the chip list; 4: "fix all the gaps one agent at a time") |
-| D1-D22 | plans in the diag repo, `C:\Users\you\atari-diag-cassettes` |
-| F1-F4 | plans in the fault core repo, `C:\Users\you\mister-atari800-faults` |
+| D1-D22 | plans in this repo |
+| F1-F4 | plans in the fault core's repo (the A8 MiSTer Fault Test Core) |
 
 ## How the order is chosen
 
@@ -428,7 +428,7 @@ each does its part. "—" means no dependency beyond the plan's own order.
 ## Not found, and what disagrees
 
 Not found:
-- `chip-id-section.md`, anywhere under `C:\Users\you`. The CID rows are
+- `chip-id-section.md`, anywhere in the author's files. The CID rows are
   provisional.
 - N0, or "Nothing at all?", in `docs/USER-GUIDE.md`.
 - `tools/mkfaults.py`, `tools/siocon.py`, `tools/treemodel.py`,

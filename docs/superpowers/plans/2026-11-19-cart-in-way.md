@@ -69,7 +69,7 @@ py65, disktest.py, docshots.py).
   `sim.py --dmabus` (400/800: an empty address at $A000-$BFFF reads $00
   while DMACTL is nonzero, its high byte while DMACTL is 0: the review's
   hypothesis for item 2).
-- Produces: `C:/Users/grimm/AppData/Local/Temp/claude/67b4515142abea82/39f2b632-c215-4b69-9ac5-98b1c4c1f8c1/scratchpad/sizes-0.13.txt`
+- Produces: a scratch file, `sizes-0.13.txt`
   (each build/*.bin and its size, before any code change).
 
 - [ ] **Step 1: Record the size baseline** (before the version change: the
@@ -96,7 +96,7 @@ Without `--dmabus` the same run shows `BASIC  NONE`.
 
 - [ ] **Step 4: Check --slot**
 
-Run: `python tools/sim.py build/diag-8k-02-rom.cas --xl --basic "//TRUENAS/Media/games/ATARI800/_sysroms/BASIC - Revision A.rom" --slot --auto --until 60 --snap 59`
+Run: `python tools/sim.py build/diag-8k-02-rom.cas --xl --basic "//nas/share/ATARI800/_sysroms/BASIC - Revision A.rom" --slot --auto --until 60 --snap 59`
 Expected: `REV A` on the BASIC line, and `RAM 40K` on the FOUND line (the
 slot hides $A000-$BFFF).
 
@@ -139,7 +139,7 @@ rebuilt release files: "v0.14: sim --slot and --dmabus; version 0.14".
 
 Run: Task 1 Step 3's command.
 Expected: `BASIC  NONE`.
-Run: `python tools/sim.py build/diag-8k-02-rom.cas --basic "//TRUENAS/Media/games/ATARI800/_sysroms/BASIC - Revision A.rom" --auto --until 60 --snap 59`
+Run: `python tools/sim.py build/diag-8k-02-rom.cas --basic "//nas/share/ATARI800/_sysroms/BASIC - Revision A.rom" --auto --until 60 --snap 59`
 Expected: `REV A` (a real cartridge is still read).
 
 - [ ] **Step 5: Build, note the size change of the ROM builds, commit**
@@ -208,7 +208,7 @@ Expected: the test runs passes (`PASSES` counting up), no crash.
 
 - [ ] **Step 1: The failing test**
 
-Run: `python tools/sim.py build/diag-8k-01-ram.cas --basic "//TRUENAS/Media/games/ATARI800/_sysroms/BASIC - Revision A.rom" --until 90 --snap 89 --events <scratchpad>/ev1.txt`
+Run: `python tools/sim.py build/diag-8k-01-ram.cas --basic "//nas/share/ATARI800/_sysroms/BASIC - Revision A.rom" --until 90 --snap 89 --events <scratchpad>/ev1.txt`
 Expected now: bank 3 says `PASS` and the result is the green charge (the
 gap this task closes).
 

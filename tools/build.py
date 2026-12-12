@@ -14,6 +14,8 @@ G2, the dead test's tune positions and the guide's tables against it.
   python tools/build.py --fault 2,5,3   ... only every 3rd burn-in pass
   python tools/build.py --fast          skip the slow test patterns
   python tools/build.py --nodeploy      don't copy the tapes to the MiSTer share
+  python tools/build.py --deployonly    copy the release files as built (by tools/bench.py --build,
+                                        on the bench's hub) to the share, building nothing
                                         (by default every build copies the
                                         release tapes there that changed)
   python tools/build.py --signals v16   v0.16's sounds back, every one kept in
@@ -39,7 +41,7 @@ import mkrread                      # noqa: E402
 from mkrread import U1, U2, End     # noqa: E402
 from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS, CHIP_TURNS   # noqa: E402  (the ROM phase's
 from mkromid import chipline, label, line                    # noqa: E402   turns and lines)
-MADS = ROOT / 'tools' / 'bin' / 'mads.exe'
+MADS = ROOT / 'tools' / 'bin' / ('mads.exe' if os.name == 'nt' else 'mads')   # MADS 2.1.9: the release's own binary for the system
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
 DISKS = ROOT / 'disks'          # the release disks (.atr, in git): the boot disk, the 16k memtest's, BASCRC's
@@ -1676,12 +1678,19 @@ def main():
                     'only, inject every n-th pass)')
     ap.add_argument('--fast', action='store_true')
     ap.add_argument('--nodeploy', action='store_true')
+    ap.add_argument('--deployonly', action='store_true')
     ap.add_argument('--signals', choices=['v16'], help="v0.16's sounds: every alternate in "
                     "src/common/signals.txt's [alternates]")
     ap.add_argument('--signal', action='append', metavar='NAME=v16',
                     help="one of v0.16's sounds (closer=v16; repeatable)")
     a = ap.parse_args()
 
+    if a.deployonly:                    # what is built, to the share (bench.py --build)
+        rel = sorted(f for d in (CASSETTES, DISKS, DISKSET, CARTS) if d.exists()
+                     for f in d.glob(f'*-v{VERSION}.*'))
+        deploy(rel, [f for f in (BUILD / n for n in ('diag-rommap.car', 'diag-rommap.rom',
+                                                     'diag-rommap-8mbit.bin')) if f.exists()])
+        return
     BUILD.mkdir(exist_ok=True)
     SIGNAL_ARGS.extend((['--signals', a.signals] if a.signals else [])
                        + [x for s in a.signal or () for x in ('--signal', s)])
@@ -1751,8 +1760,12 @@ def main():
             rel.append(dst)
     if a.nodeploy:
         return
-    # the release files to the share, for testing; and the ROM map from
-    # build/, named as a release file is (not in carts/ until a release)
+    deploy(rel, rmap)
+
+
+def deploy(rel, rmap):
+    """The release files to the share, for testing; and the ROM map from
+    build/, named as a release file is (not in carts/ until a release)."""
     dep = [(c, c.name) for c in rel] + [(f, f'{f.stem}-v{VERSION}{f.suffix}') for f in rmap]
     for c, name in dep:
         dst = SHARE / name

@@ -1902,7 +1902,7 @@ def main():
                     help='LO-HI (hex): no RAM there; reads float, writes are lost')
     ap.add_argument('--dmabus', action='store_true',
                     help='400/800: $A000-$BFFF with nothing there reads $00 while DMACTL is on')
-    ap.add_argument('--palette', default='//nas/share/ATARI800/ntsc.act',
+    ap.add_argument('--palette', default=os.environ.get('ATARI_SHARE', '//nas/share/ATARI800') + '/ntsc.act',
                     help='768-byte RGB palette for --shot (the MiSTer core palette)')
     ap.add_argument('--flaky', help='BANK:BIT:P[:FROM]  a bit (1-based) of RAM bank BANK '
                     '(1-3: 16K each from $0000) that reads wrong with chance P per read; from FROM '

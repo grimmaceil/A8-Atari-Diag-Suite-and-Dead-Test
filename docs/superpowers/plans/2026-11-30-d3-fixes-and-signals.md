@@ -38,7 +38,7 @@
 - **fs**, **tree** and **more** are the fault-suite, tree and dead-test-more designs.
 - **p1** is `docs/superpowers/plans/2026-11-29-deadtest-tree-phase1.md`; **roadmap** is `docs/superpowers/plans/2026-11-29-gap-roadmap.md`.
 - **ledger0** is `.superpowers/sdd/2026-11-27-deadtest-more-phase0/progress.md` (rulings R0-R40).
-- **core** is `C:\Users\you\mister-atari800-faults`, branch `faults`.
+- **core** is the fault core's repo (the A8 MiSTer Fault Test Core), branch `faults`.
 
 ## Base and order
 
@@ -1301,7 +1301,7 @@ The docs come before the final review, so the review sees them; C2 comes after t
 
 ### Task C1: FX6, the fault core's doc rows per machine (words only)
 
-**Files** (in `C:\Users\you\mister-atari800-faults`):
+**Files** (in the fault core's repo (the A8 MiSTer Fault Test Core)):
 - `docs/faults-design.md`, section 11.3 (`:1180-1241`).
 - `docs/FAULTS-MENU.md`: `:38-41`, `:345-355`.
 - `docs/TEST-SCRIPT.txt`: `:61-63`.

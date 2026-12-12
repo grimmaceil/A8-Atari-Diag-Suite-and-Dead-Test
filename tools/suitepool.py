@@ -13,7 +13,7 @@ suite's entry point under `if __name__ == '__main__'`.
 import os
 import sys
 
-MAXJOBS = 61            # Windows: no more processes than this in one pool
+MAXJOBS = 61 if os.name == 'nt' else 512   # Windows: no more processes than 61 in one pool
 
 
 def jobs_arg(args):
@@ -47,11 +47,37 @@ def ended(proc):
     return miss
 
 
+def _timed(fn, item):
+    """(seconds, fn(item)): a pool's job, timed where it ran: the time its
+    simulators ran (simpool.RUNTIME, not the time spent waiting for a
+    broker's slot), or its whole time if it ran none."""
+    import time
+    import simpool
+    r0, t0 = simpool.RUNTIME[0], time.monotonic()
+    r = fn(item)
+    return (simpool.RUNTIME[0] - r0) or (time.monotonic() - t0), r
+
+
+def _timesfile():
+    """build/check-times/<the suite and its switches>.json: each check's last
+    run time, so the next run starts the longest first."""
+    from pathlib import Path
+    tag = '_'.join([Path(sys.argv[0]).stem] + sorted(
+        a.lstrip('-') for a in sys.argv[1:] if a.startswith('--') and a != '--jobs'))
+    return Path(__file__).resolve().parent.parent / 'build' / 'check-times' / f'{tag}.json'
+
+
 def each(fn, items, jobs=None):
     """fn(item) for every item, jobs at once (None: one per core), its
     results in the items' order, each as soon as it and those before it are
     done. fn: at its module's top level; it and the items picklable. One
-    job, or one item: no pool, in this process."""
+    job, or one item: no pool, in this process.
+
+    The pool starts the items that took longest last time first (an item
+    whose [0] is its name; build/check-times/), so the run's tail is short;
+    with a broker's slots (simpool.py, from allsuites.py) every suite's
+    checks share every bench machine's slots."""
+    import json
     items = list(items)
     n = min(jobs or os.cpu_count() or 1, MAXJOBS, len(items))
     if n <= 1:
@@ -59,5 +85,28 @@ def each(fn, items, jobs=None):
             yield fn(item)
         return
     from concurrent.futures import ProcessPoolExecutor
+    tf = _timesfile()
+    try:
+        last = json.loads(tf.read_text())
+    except (OSError, ValueError):
+        last = {}
+    def name(i):
+        it = items[i]
+        return it[0] if isinstance(it, tuple) and it and isinstance(it[0], str) else None
+    big = max(last.values(), default=0) + 1         # never timed: first
+    order = sorted(range(len(items)), key=lambda i: -last.get(name(i), big))
     with ProcessPoolExecutor(max_workers=n) as ex:
-        yield from ex.map(fn, items)
+        futs = [None] * len(items)
+        for i in order:
+            futs[i] = ex.submit(_timed, fn, items[i])
+        times = {}
+        for i, f in enumerate(futs):
+            secs, r = f.result()
+            if name(i) is not None:
+                times[name(i)] = round(secs, 2)
+            yield r
+    try:
+        tf.parent.mkdir(parents=True, exist_ok=True)
+        tf.write_text(json.dumps({**last, **times}, indent=0, sort_keys=True))
+    except OSError:
+        pass

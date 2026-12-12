@@ -21,7 +21,30 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
   (128K, no longer made). Every other `-v0.16` file there matches the new build.
 
-## Now: Phase 0 of the dead test, more: built (2026-11-28)
+## Now: the flow-first plan (2026-12-01 on)
+
+Mike, 2026-12-01: "Pokey out should tell me my ram is good or bad and my other chips are good or
+bad, rom CRC, video tests in the diag suite even! It's not dead!" Ruling R86: after any fault,
+every test that doesn't need the bad part runs and shows its result, and the run goes on to the
+suite. A flow audit (eleven dead ends) and the plan `docs/superpowers/plans/2026-12-01-flow-first.md`
+(22 tasks) followed; it runs before the D3 plan's Tasks 17-20 (the part colours, `PASS`, the
+words on the speaker, the final review), and takes their colour table and the speaker words in.
+
+- **Built:** Task 1 (room: the speaker's round in a bank of its own), 2 (the dead test loops: every
+  round re-runs its tests, a good machine waits for a press), 3 (a border colour per test while it
+  runs), 4 (bank 1's result in S: the hand-over reads no PIA), 5 (the PIA write table, from the 6520
+  data sheet), 6 (a failsafe PIA probe before the RAM test; nothing stored in a bad PIA: committed,
+  not yet reviewed).
+- **On `_diag`:** Task 4's build (md5 `a3dc120c`). Nothing deploys until Task 9 ends the nine
+  known gaps Task 6 opened (no-RAM select faults; ruling F13).
+- **Next:** Task 6's review, then Tasks 7-22: the bad-PIA round, POKEY out, the inputs, the ROM
+  stability (16 passes), the suite.
+- **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
+  (`python tools/bench.py --build [--nodeploy]`: every suite in about 5 minutes, was 73),
+  and the MiSTer fault core's GHDL simulation runs there too, many cases at once. See `docs/DEVELOPMENT.md`,
+  "The bench".
+
+## Phase 0 of the dead test, more: built (2026-11-28)
 
 **Phase 0 is built.** Every task is done and reviewed, the final whole-branch review is done and its fix wave is in (below), all ten suites pass (457 checks, 0 failed, after the fix wave), and the build is on `_diag`. What is left is Mike's hardware check (below), then the tree's plans.
 
@@ -164,7 +187,7 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
 
 ## Side project: the MiSTer fault core (2026-11-28)
 
-A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`. Public as the **A8 MiSTer Fault Test Core**, <https://github.com/grimmaceil/A8-Mister-Fault-Test-Core> (`faults` pushed as `main`, remote `public`; never push to `origin`, which is upstream), with the release `.rbf`, the nine sample `.flt` files and `docs/TEST-SCRIPT.txt`. The diag side's notes: `docs/DEVELOPMENT.md`, "The MiSTer fault core".
+A separate repo, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`. Public as the **A8 MiSTer Fault Test Core**, <https://github.com/grimmaceil/A8-Mister-Fault-Test-Core> (`faults` pushed as `main`, remote `public`; never push to `origin`, which is upstream), with the release `.rbf`, the nine sample `.flt` files and `docs/TEST-SCRIPT.txt`. The diag side's notes: `docs/DEVELOPMENT.md`, "The MiSTer fault core".
 
 - **What it is:** `Atari800_Faults.rbf`, a separately named core with a Faults menu. It injects the dead test's faults, so Mike can test them with no chip pulling:
   - RAM stuck bits;
@@ -180,8 +203,8 @@ A separate repo: `C:/Users/you/mister-atari800-faults`, a fork of MiSTer-devel/A
   - **Part B** (plan `docs/superpowers/plans/2026-11-29-faults-partB.md` in that repo): fault sets loaded from `.flt` files, 14 more faults, the menu fix. **Tasks 1-8 are done and reviewed.**
   - **On Mike's MiSTer now:** `Atari800_Faults_20261128b.rbf` in `_faultcore` on the SD card, with nine test `.flt` files and `TEST-SCRIPT.txt`; copies on the NAS's `_faultcore`.
   - **Open:** Part B's Task 9, Mike's hardware steps (the test script).
-- **Toolchain:** Quartus Prime Lite 25.1std at `C:/altera_lite/25.1std`, building from clean copies under `C:/Users/you/q25build` (that repo's design, section 10.1); GHDL 6.0.0 at `C:/Users/you/tools/ghdl`. Quartus 17.0.2 is no longer needed.
-- **No blocker.** COMODO antivirus quarantined Quartus 17.0.2's `quartus_map.exe` on 2026-11-28; the builds moved to Quartus 25.1, which was already installed, so the 17.0.2 reinstall was dropped.
+- **Toolchain:** Quartus Prime Lite 25.1std, building from clean copies of the core's sources (that repo's design, section 10.1); GHDL 6.0.0. Quartus 17.0.2 is no longer needed.
+- **No blocker.** The builds moved from Quartus 17.0.2 to 25.1 on 2026-11-28.
 
 ## Built on branch `rom-id` (local, not pushed)
 

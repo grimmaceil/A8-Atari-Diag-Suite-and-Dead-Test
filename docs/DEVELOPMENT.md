@@ -3038,7 +3038,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -3246,6 +3246,87 @@ half hours (`deadtest.py` 56 minutes, `disktest.py` 55, `carttest.py` 21,
 check per core: `deadtest.py` 11 minutes, `disktest.py` 13 (its longest
 checks run 400 simulated seconds), `carttest.py` 7, `--all-roms` 6,
 `rommaptest.py` 1.
+
+**The bench, quick start.** From this repo's folder on the build machine:
+
+```
+python tools/bench.py --build --nodeploy   build on the hub, then every suite on the bench
+python tools/bench.py --build              the same, then the release files deployed from here
+python tools/bench.py --attach             follow a run again after this machine restarted
+```
+
+It builds on the hub, runs every suite on the machines in the hosts file
+(`.superpowers/bench-hosts.json`, outside git), and copies the results back: a line per
+suite as it ends, the totals at the end, each suite's output in
+`build/suites/<name>.txt`, the built images in `carts/`, `cassettes/`, `disks/`,
+`disk-set/` and `build/`. On a few machines every suite takes about 5 minutes (73 on
+one). A single check still runs here as before (`python tools/deadtest.py NAME`); every
+suite at once needs a lot of memory (a notebook ran out). To leave a machine out, take
+its entry out of the hosts file; one that doesn't answer is left out by itself. A
+one-line script of your own can run the first command with a double-click.
+
+**The bench.** The suites can run on other machines (a bench: one build machine may run
+out of memory with every suite at once):
+
+- **`tools/simpool.py`, one pool of slots.** With a hosts file
+  (`.superpowers/bench-hosts.json`, outside git: each machine's name, ssh
+  host, slots, its copy of the repo, its copy of the ROM share, its
+  Python), `allsuites.py` starts a broker that owns every machine's slots,
+  and every suite's checks take one per simulator run (`simpool.run` in
+  place of `subprocess.run`, in `carttest.sim` and `disktest.sim`): no
+  fixed shares, so no suite waits on its own few cores while others are
+  idle. A remote slot runs `sim.py` there through ssh and
+  `tools/simremote.py` (standard library only; it also unpacks the
+  syncs and answers `isdir`, so a bench machine needs Python and an ssh
+  server, nothing else: Linux or Windows; `sync` puts it in place first
+  with a `python -c` one-liner): each path in the
+  arguments is mapped to that machine's copies, a file that exists only
+  here (a temporary image, `build/scratch/`) is sent with the job, and a
+  file the run writes (`--events`) comes back. `allsuites.py` copies
+  `tools/` and `build/` to each remote first. Without a hosts file, or
+  with `--local`, it shares the cores out as above.
+- **The slots come back on the socket's end:** the client shuts the
+  socket down when its run is done. (The first version freed it with
+  `close()` after reading through `makefile()`, which closes nothing
+  while the file object lives: under PyPy, which frees objects late, the
+  first slots never came back and every check waited.)
+  `python tools/simpool.py --selfcheck` (more checks than slots, from a
+  pool of processes) runs before every pooled run.
+- **The longest checks first:** `suitepool.each` keeps each check's last
+  time (`build/check-times/`) and starts the longest first, so the run
+  ends with short checks, not one long one.
+- **`allsuites.py --verify`** runs every remote run here too and compares
+  them (exit status, output, the files written) byte for byte: the
+  simulator counts time in CPU cycles, not by the clock, so a check's
+  output is the same on any machine and under any Python. 53 runs of 53
+  compared the same (PyPy on the hub, CPython on the build machine).
+- **`tools/bench.py`, the suites on the bench's hub.** It copies `tools/`,
+  `src/`, `docs/` and the top's `README.md` and `CHANGELOG.md` to the hub
+  (and `build/` unless `--build`); with `--build` it runs `build.py
+  --nodeploy` on the hub, copies the release folders and `build/` back,
+  and deploys from here (`build.py --deployonly`; not with `--nodeploy`).
+  The hub's MADS is 2.1.9 compiled with Free Pascal 3.2.2 from the release
+  commit (Mad-Assembler 7ced682, whose `bin/windows_x86_64/mads.exe` is
+  this repo's `tools/bin/mads.exe` byte for byte; its Linux binary is
+  still 2.1.7): every release file it builds is byte-identical to a
+  Windows build's (29 of 29, 2026-12-11), in 21 s. It starts
+  `allsuites.py` there
+  **detached** (it goes on if this machine restarts or the network
+  drops; `bench.py --attach` follows it again), follows its log, and
+  copies its `build/suites/` back. The hub runs the simulator under PyPy
+  (`"python"` in the hosts file; about twice CPython's speed there, the
+  same output) with `ATARI_SHARE` naming its copy of the ROM share (the
+  variable `carttest.py`, `disktest.py`, `mkromid.py` and `sim.py`'s
+  `--palette` read in place of the share's network path).
+- **Sizing the bench:** one slot per physical core. A simulator on a core shared
+  by two threads runs at half speed, so extra hardware threads add nothing (and
+  slow the fault core's GHDL runs). The fastest machine goes first in the hosts
+  file: it takes the longest checks. A Windows machine works too (its OpenSSH
+  server, PyPy for Windows, the same output); its CR LF comes back as LF, as a
+  local run's (`simpool.remote`). A check's time (`build/check-times/`) is the
+  time its simulators ran (`simpool.RUNTIME`), not its wait for a slot.
+- `suitepool.MAXJOBS` is 61 on Windows only (its limit on one pool's
+  processes); 512 elsewhere.
 
 `tools/disktest.py` runs the boot disk's checks (a fast build of it, in
 the simulator): the boot on 8K and 64K, a disk error, both RAM pieces and

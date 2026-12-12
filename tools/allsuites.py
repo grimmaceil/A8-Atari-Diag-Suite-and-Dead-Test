@@ -7,6 +7,11 @@
                                                 (--nodeploy: its own option)
   python tools/allsuites.py --jobs N            N simulators at once in all
                                                 (without it, one per core)
+  python tools/allsuites.py --local             this machine only (no bench hosts)
+  python tools/allsuites.py --noimages          disktest's images as they are (a bench
+                                                hub: bench.py builds them on Windows)
+  python tools/allsuites.py --verify            every remote run run here too,
+                                                compared byte for byte
 
 In order: build.py if asked for; disktest.py's own images (disktest.py
 --images: build/disktest-stub.atr and build/diag-disk-fast.atr), by itself,
@@ -15,9 +20,13 @@ its own process, all started together. Each suite's output goes to
 build/suites/<name>.txt, and a line per suite here as it ends: its PASS and
 FAIL lines counted, its time. Exit 1 if a suite failed (or a build did).
 
-The cores are shared out among the suites that run the simulator, by
-SUITES' shares: each gets its part of --jobs as its own --jobs, 1 or more, so about
-one simulator per core runs in all. The others (one process each, a few
+With a bench hosts file (simpool.py: .superpowers/bench-hosts.json, outside
+git), every suite's simulators share one pool of slots: this machine's and
+each remote's, handed out by a broker (simpool.serve) as each check asks,
+the longest checks first (suitepool.each's times); tools/ and build/ are
+copied to each remote first. Without one (or with --local) the cores are
+shared out among the suites by SUITES' shares, each its part of --jobs as
+its own --jobs. The suites with no simulator (one process each, a few
 seconds) are not counted.
 """
 import os
@@ -26,6 +35,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import simpool
+import suitepool
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / 'tools'
@@ -64,6 +76,18 @@ def step(what, cmd):
     print(f'{what}: done, {time.time() - t0:.0f} s', flush=True)
 
 
+def synced(machine):
+    """tools/ and build/ copied to a remote bench machine: True, or False
+    (it is left out of this run) with the reason."""
+    try:
+        secs = simpool.sync(machine)
+        print(f'{machine["name"]}: tools/ and build/ copied, {secs:.0f} s', flush=True)
+        return True
+    except (simpool.RemoteError, OSError) as e:
+        print(f'{machine["name"]}: left out ({e})', flush=True)
+        return False
+
+
 def main():
     args = sys.argv[1:]
     total = os.cpu_count() or 1
@@ -73,6 +97,10 @@ def main():
             sys.exit('--jobs N: N simulators at once in all, 1 or more')
         total = int(args[i + 1])
         del args[i:i + 2]
+    local = '--local' in args
+    verify = '--verify' in args
+    noimages = '--noimages' in args
+    args = [a for a in args if a not in ('--local', '--verify', '--noimages')]
     if [a for a in args if a not in ('--build', '--nodeploy')]:
         sys.exit(__doc__)
     if '--nodeploy' in args and '--build' not in args:
@@ -80,10 +108,34 @@ def main():
     t0 = time.time()
     if '--build' in args:
         step('build', ['build.py', *(['--nodeploy'] if '--nodeploy' in args else [])])
-    step('disktest images', ['disktest.py', '--images'])
+    if not noimages:
+        step('disktest images', ['disktest.py', '--images'])
 
     OUT.mkdir(parents=True, exist_ok=True)
-    jobs = shares(total)
+    env = dict(os.environ, PYTHONIOENCODING='utf-8')
+    machines = [] if local else simpool.hosts()
+    broker = None
+    if machines:
+        if '--jobs' in sys.argv:
+            for m in machines:
+                if m['name'] == 'local':
+                    m['slots'] = total
+        machines = [m for m in machines if m['name'] == 'local' or synced(m)]
+        step('the slots', ['simpool.py', '--selfcheck'])
+        broker, addr = simpool.serve(machines)
+        env.update(SIMPOOL=addr, SIMPOOL_HOSTS=str(simpool.HOSTSFILE),
+                   **({'SIMPOOL_VERIFY': '1'} if verify else {}))
+        if verify:
+            import shutil
+            shutil.rmtree(OUT / 'verify', ignore_errors=True)
+        slots = sum(int(m['slots']) for m in machines)
+        jobs = {n: min(slots, suitepool.MAXJOBS) for n, (_, s) in SUITES.items() if s}
+        each = ', '.join(f'{m["name"]} {m["slots"]}' for m in machines)
+        how = f'{slots} slots shared ({each})'
+    else:
+        jobs = shares(total)
+        how = (f'{sum(jobs.values())} simulators at once '
+               f'({", ".join(f"{n} {j}" for n, j in jobs.items())})')
     t1 = time.time()
     running = {}
     for name, (cmd, _) in SUITES.items():
@@ -91,9 +143,8 @@ def main():
                *(['--jobs', str(jobs[name])] if name in jobs else [])]
         f = open(OUT / f'{name}.txt', 'w', encoding='utf-8', errors='replace')
         running[name] = (subprocess.Popen(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT,
-                                          env=dict(os.environ, PYTHONIOENCODING='utf-8')), f)
-    print(f'{len(running)} suites started, {sum(jobs.values())} simulators at once '
-          f'({", ".join(f"{n} {j}" for n, j in jobs.items())}); output in '
+                                          env=env), f)
+    print(f'{len(running)} suites started, {how}; output in '
           f'{OUT.relative_to(ROOT).as_posix()}/', flush=True)
     failed = []
     npass = nfail = 0
@@ -114,6 +165,17 @@ def main():
                   f'{got.count("FAIL"):3} FAIL  {time.time() - t1:6.1f} s'
                   + ('' if ok else f'   (exit {p.returncode}: see {name}.txt)'), flush=True)
         time.sleep(0.1)
+    if broker:
+        print(f'slots used: {broker.report()}')
+    if verify:
+        lines = [ln for f in (OUT / 'verify').glob('*.txt')
+                 for ln in f.read_text(encoding='utf-8').splitlines()] \
+            if (OUT / 'verify').exists() else []
+        diff = [ln for ln in lines if ln.startswith('DIFF')]
+        print(f'verify: {len(lines) - len(diff)} remote runs the same as here, {len(diff)} different'
+              + (f' (build/suites/verify/): FAILED' if diff else ''))
+        if diff:
+            failed.append('verify')
     print(f'{len(SUITES) - len(failed)} of {len(SUITES)} suites PASS: {npass} PASS, '
           f'{nfail} FAIL; the suites {time.time() - t1:.0f} s, in all {time.time() - t0:.0f} s'
           + (': FAILED ' + ' '.join(failed) if failed else ''))

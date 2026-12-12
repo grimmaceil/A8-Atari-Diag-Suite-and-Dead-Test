@@ -15,6 +15,7 @@ time ('!text': never seen by then). Event checks count the writes of a value
 to a register (the simulator's --events log) between two times.
 """
 import functools
+import os
 import re
 import subprocess
 import sys
@@ -25,8 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 sys.path.insert(0, str(TOOLS))
+import simpool
 import suitepool   # noqa: E402
-ROMS = Path('//nas/share/ATARI800/_sysroms')
+ROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'  # (ATARI_SHARE: a copy of the share, on a bench machine)
 
 
 def sysrom(crc):
@@ -1463,7 +1465,7 @@ def sim(image, args, end, step=STEP):
                '--events', str(ev),
                '--snap', ','.join(str(round(step * i, 2)) for i in range(1, int(end / step) + 1)),
                '--until', str(end + 0.5), '--seconds', '9999']
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        proc = simpool.run(cmd)  # (a broker's slot, here or on another machine)
         out, died = proc.stdout, suitepool.ended(proc)
         events = [tuple(int(x, 16) if i else int(x) for i, x in enumerate(ln.split()))
                   for ln in ev.read_text().splitlines()] if ev.exists() else []

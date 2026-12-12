@@ -24,6 +24,7 @@ build.py does, so nothing else may build then); then the checks run, each
 its own simulator.
 """
 import functools
+import os
 import re
 import subprocess
 import sys
@@ -31,7 +32,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ROMS = Path('//nas/share/ATARI800/_sysroms')
+ROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'  # (ATARI_SHARE: a copy of the share)
 
 
 def sysrom(crc):
@@ -54,6 +55,7 @@ T1Q = 40                        # s: t1-quick's look (0.16's Task 5b: its result
 T1UO = 40                       # s: t1-unstable-os's look (its result from 33.8 s)
 T1UB = 52                       # s: t1-unstable-basic's (from 41.2 s)
 sys.path.insert(0, str(TOOLS))
+import simpool
 import suitepool   # noqa: E402
 
 
@@ -79,11 +81,10 @@ def sim(image, args, snaps, events=False):
     sim.py's --events, as carttest.py's)."""
     with tempfile.TemporaryDirectory() as tmp:
         ev = Path(tmp) / 'ev.txt'
-        proc = subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(image), *args,
-                               *(['--events', str(ev)] if events else []),
-                               '--snap', ','.join(str(t) for t in snaps),
-                               '--until', str(max(snaps) + 0.5), '--seconds', '9999'],
-                              capture_output=True, text=True)
+        proc = simpool.run([sys.executable, str(TOOLS / 'sim.py'), str(image), *args,
+                            *(['--events', str(ev)] if events else []),
+                            '--snap', ','.join(str(t) for t in snaps),
+                            '--until', str(max(snaps) + 0.5), '--seconds', '9999'])
         log = [tuple(int(x, 16) if i else int(x) for i, x in enumerate(ln.split()))
                for ln in ev.read_text().splitlines()] if ev.exists() else []
     out = proc.stdout

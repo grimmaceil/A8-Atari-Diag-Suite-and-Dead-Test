@@ -53,6 +53,7 @@ the lower half of each 400/800 $F000 chip in the list, is a 400/800; in
 rm_x, $F000-$F7FF of each XL/XE image, an XL/XE (machine_lists; --check:
 no pair in both, none a blank or floating 2K's).
 """
+import os
 import sys
 import zlib
 from pathlib import Path
@@ -63,7 +64,7 @@ import mkdtext   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LIST = ROOT / 'src' / 'common' / 'roms.txt'
-SYSROMS = Path('//nas/share/ATARI800/_sysroms')
+SYSROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'
 OUT = {
     'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
     'romcrc8': ROOT / 'src' / 'deadtest' / 'romcrc8.asm',
