@@ -1,0 +1,269 @@
+# The cycle trace: its format (version 1)
+
+The cycle trace is every bus cycle of a simulated Atari, in clock order,
+from power-on. It is written as the run goes, and can be read while it
+grows.
+
+- **Written by:** `tools/sim.py --cycles --cycletrace FILE` (this repo's
+  simulator, cycle by cycle: DEVELOPMENT.md's "Cycle-exact mode"), and by
+  the fault core's GHDL testbench for the cross-check (the co-sim plan's
+  Task 3).
+- **Read by:** `tools/cycles.py`'s `TraceReader` (this repo:
+  `tools/cyclecompare.py`, the checks), and the A8PicoCart fork's bus sim,
+  which plays it to the purple-Pico firmware (`tests/sim/bus_sim.mjs
+  replay=`, the plan's Task 5). The lockstep's pipe carries the same
+  records (Task 6).
+
+The co-sim's design: `docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`
+(K6: the trace streams, with no size limit). This page is enough to write
+a reader or a writer in any language.
+
+## The layout
+
+A header, then one 8-byte record a bus cycle, then the end mark. Every
+number is unsigned and little-endian. There is no count of records: the
+trace has no size limit.
+
+```
+header (24 bytes or more: a multiple of 8)
+record   (8 bytes)    clock 0
+record                clock 1
+...
+end mark (8 bytes)
+```
+
+## The header
+
+| Offset | Size | Field | Value |
+|---|---|---|---|
+| 0 | 8 | magic | the ASCII bytes `A8CYCTRC` (`41 38 43 59 43 54 52 43`) |
+| 8 | 2 | version | 1 |
+| 10 | 2 | header length | in bytes: 22 + the name's length, rounded up to a multiple of 8. The first record starts here |
+| 12 | 2 | record length | 8 |
+| 14 | 1 | machine | 0: a 400/800 (`ras`: the cartridge's pin S is RASTIME; S4 and S5 by the address alone). 1: an XL/XE (`xl`: pin S is PHI2; S4 and S5 gated by RD4 and RD5) |
+| 15 | 1 | video | 0: NTSC. A scan line is 114 clocks, a frame 262 lines, a second about 1,789,773 clocks. (1 would be PAL: nothing writes it yet, and a reader may refuse it) |
+| 16 | 4 | reset hold | the clocks the 6502 is held in reset from power-on: the trace's first idle records |
+| 20 | 2 | name length | in bytes, 0 to 255 |
+| 22 | name length | name | the cartridge image's file name, in UTF-8, with no folders |
+| 22 + name length | to the header length | padding | zeros |
+
+A reader checks the magic and the version, and refuses a version it
+doesn't know. It finds the first record at the header length.
+
+## The record
+
+| Offset | Size | Field | Value |
+|---|---|---|---|
+| 0 | 4 | clock | the cycle's clock (counted from power-on, clock 0): its low 32 bits |
+| 4 | 2 | address | A0-A15 (the cartridge sees A0-A12) |
+| 6 | 1 | data | D0-D7: the byte written, or on a read the byte the bus carried |
+| 7 | 1 | flags | below |
+
+The flags:
+
+| Bit | Mask | Name | Set when |
+|---|---|---|---|
+| 0 | `0x01` | R/W | a read (the R/W line high). Clear: a write |
+| 1 | `0x02` | S4 | S4 is asserted: the cartridge's `$8000-$9FFF` |
+| 2 | `0x04` | S5 | S5 is asserted: the cartridge's `$A000-$BFFF` |
+| 3 | `0x08` | CCTL | CCTL is asserted: `$D500-$D5FF` |
+| 4-5 | `0x30` | who | 0: the 6502 (`cpu`). 1: ANTIC (`dma`). 2: nobody (`idle`: the reset hold). 3: the end mark |
+| 6-7 | `0xC0` | | 0 (a reader ignores them) |
+
+S4, S5 and CCTL are active low on the cartridge connector: a set bit
+means the pin is low.
+
+### The selects
+
+They are the lines as the machine decodes them (`tools/cycles.py`'s
+`selects()` is the reference):
+- **A 400/800** decodes S4 and S5 from the address alone, whatever RD4
+  and RD5 say (the 400/800 Service Manual's Tables 4-2 and 4-3).
+- **An XL/XE's MMU** gives S4 only while the cartridge holds RD4 high,
+  and S5 only while it holds RD5 high.
+- **CCTL** is decoded from the address on both.
+
+The cartridges `sim.py` runs are all 8K at `$A000` (a plain 8K, the
+AtariMax 128K and 1 MB). RD4 is always low; RD5 is high while the
+cartridge is switched on (a switched-off AtariMax pulls it low). So on an
+XL/XE there is never an S4, and no S5 while the cartridge is off.
+
+### The clock
+
+Each record's clock is one more than the record before's, except where
+the simulator skipped time: `sim.py`'s SIOV shortcut makes no cycles, and
+the clock jumps by the time it skipped. The records are in clock order,
+and no two have the same clock.
+
+A record holds the clock's low 32 bits. A reader gets the whole clock
+back:
+- the first record's clock is its 32 bits as they are;
+- each later record's clock is the first clock after the record before's
+  whose low 32 bits are the record's.
+
+So two records may be at most 2^32 clocks apart (about 40 minutes).
+
+```
+hi = 0; prev = -1
+for each record (lo, address, data, flags):
+    n = hi + lo
+    if n <= prev: hi += 2^32; n += 2^32
+    if flags & 0x30 == 0x30: the end mark (its clock n); stop
+    prev = n
+```
+
+### Who drives the bus
+
+- **idle:** the reset hold. Nothing drives the bus: the address `$FFFF`,
+  a read, the data `$FF`, no select. The trace's first records, as many
+  as the header's reset hold. (`sim.py`'s model.)
+- **cpu:** the 6502's cycles, its dummy reads and writes included (64doc's
+  table). During a WSYNC halt, the held read is repeated on each cycle.
+- **dma:** ANTIC's cycles: the display list, the screen's and the
+  characters' bytes, players and missiles, and refresh. On a refresh
+  cycle nothing answers. `sim.py` puts ANTIC's refresh count in the
+  address's low byte, with a high byte of 0 (no select), and the data is
+  the bus's last byte on a 400/800 and `$FF` on an XL/XE.
+
+### The end mark
+
+The last record has who 3. Its clock is the one after the last cycle's
+(its low 32 bits, read back as above). Its address, data and other flag
+bits are 0. Nothing follows it.
+
+A trace without an end mark was cut short. Either its writer is still
+running, or it stopped without finishing: `sim.py` ended on an error,
+and its records up to then are there.
+
+## Streaming
+
+- **The writer** writes the header at once, then the records in batches,
+  as the run goes. `sim.py` writes every 8,192 records (64 KB), and the
+  end mark when the run's cycles end.
+- **A reader of a file still being written:** at the end of the data it
+  waits and reads again, until it reads the end mark. If the writer is
+  gone (its process has ended) and nothing more comes, the trace was cut
+  short. A reader may see part of a record (a write's bytes can show in
+  pieces): it keeps the part until the rest comes. Only at the very end
+  of a finished file is a part record an error.
+- **A pipe** carries the same bytes, and ends after the end mark.
+
+## Size
+
+8 bytes a clock: about 14.3 MB for each second of Atari time.
+- the reset hold alone: 35 ms (a 400/800) 0.5 MB, 300 ms (an XL/XE) 4.3 MB;
+- the diag cartridge to the dead test's first results screen (2.8 s on a
+  400/800): about 40 MB;
+- 8 s: 115 MB.
+
+## An example
+
+An XL/XE, the reset hold 536,940 clocks (300 ms), the image
+`diag-cart-8mbit.car`, RD5 high. Five made-up cycles, the fourth with RD4
+low. These are the bytes `tools/cyclestest.py`'s `cyc-trace-roundtrip`
+checks:
+
+```
+41 38 43 59 43 54 52 43   magic "A8CYCTRC"
+01 00                     version 1
+30 00                     header length 48
+08 00                     record length 8
+01                        machine: XL/XE
+00                        video: NTSC
+6c 31 08 00               reset hold 536,940
+13 00                     name length 19
+64 69 61 67 ... 61 72     "diag-cart-8mbit.car"
+00 00 00 00 00 00 00      padding to 48
+
+00 00 00 00  ff ff  ff  21   clock 0, $FFFF, $FF: R, who 2 (idle)
+78 56 34 12  23 a1  5a  14   clock $12345678, $A123, $5A: W, S5, who 1 (dma)
+79 56 34 12  ff 9f  00  03   clock $12345679, $9FFF, $00: R, S4, cpu
+7a 56 34 12  00 80  80  00   clock $1234567A, $8000, $80: W, no S4 (RD4 low), cpu
+05 00 00 00  ff d5  c3  09   clock $100000005 (past 2^32), $D5FF, $C3: R, CCTL, cpu
+06 00 00 00  00 00  00  30   the end mark: who 3, clock $100000006
+```
+
+## Reading and writing it
+
+**Python** (this repo):
+
+```python
+import cycles                                   # tools/cycles.py
+with cycles.TraceReader('run.trace') as r:      # follow=True, alive=...: as it grows
+    print(r.version, r.machine, r.video, r.hold, r.name)
+    for c in r:                                 # Cycle(n, addr, rw, data, who)
+        ...
+    # r.records(): TraceRecord(n, addr, rw, data, who, s4, s5, cctl)
+    # r.complete: the end mark was read; r.end: its clock
+```
+
+`cycles.TraceWriter(path or file, machine, hold, name, rd=...)` writes
+one. Its `sink` is the cycle sink; `close()` writes the end mark.
+
+**Node** (a whole file):
+
+```js
+const b = fs.readFileSync(path);
+if (b.toString('latin1', 0, 8) !== 'A8CYCTRC' || b.readUInt16LE(8) !== 1) throw new Error('not a version 1 trace');
+const head = b.readUInt16LE(10), machine = ['ras', 'xl'][b[14]], hold = b.readUInt32LE(16);
+const name = b.toString('utf8', 22, 22 + b.readUInt16LE(20));
+let hi = 0, prev = -1;
+for (let o = head; o + 8 <= b.length; o += 8) {
+  const lo = b.readUInt32LE(o), addr = b.readUInt16LE(o + 4), data = b[o + 6], f = b[o + 7];
+  let n = hi + lo;
+  if (n <= prev) { hi += 2 ** 32; n += 2 ** 32; }
+  if ((f & 0x30) === 0x30) break;               // the end mark
+  prev = n;
+  const read = f & 1, s4 = f & 2, s5 = f & 4, cctl = f & 8, who = (f >> 4) & 3;
+}
+```
+
+A JavaScript number holds the clock exactly (to 2^53).
+
+**VHDL** (a testbench writing one, with GHDL). A file of `character`
+writes each character as one byte:
+
+```vhdl
+type byte_file is file of character;
+file trace : byte_file open write_mode is "core.trace";
+
+procedure put8(v : natural) is
+begin
+  write(trace, character'val(v mod 256));
+end procedure;
+
+procedure put16(v : natural) is
+begin
+  put8(v mod 256); put8(v / 256);
+end procedure;
+
+procedure put32(v : unsigned(31 downto 0)) is
+begin
+  for i in 0 to 3 loop
+    put8(to_integer(v(8 * i + 7 downto 8 * i)));
+  end loop;
+end procedure;
+```
+
+Then the header (the magic's 8 characters, `put16(1)`, the header
+length, `put16(8)`, the machine, the video, the reset hold, the name and
+its padding), and on each clock edge a record: the clock counter's low 32
+bits, the address, the data, and the flags from the core's own R/W, S4,
+S5 and CCTL (a set bit for a pin that is low) and who. The fault core's
+dump and its reading are Task 3's.
+
+## Versions
+
+- **1** (2026-12-12): this page.
+
+Any change to the header or the record gets a new version number, and a
+reader refuses a version it doesn't know.
+
+## Where it is in this repo
+
+- `tools/cycles.py`: `TraceWriter`, `TraceReader`, `TraceRecord`, and
+  `selects()`.
+- `tools/sim.py`: `--cycletrace FILE` (with `--cycles`).
+- `tools/cyclestest.py`: `cyc-trace-roundtrip` (written and read back:
+  made-up cycles, a frame, the bytes above, and `sim.py` on both
+  machines) and `cyc-trace-stream` (read while it is written).

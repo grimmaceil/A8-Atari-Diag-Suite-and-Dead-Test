@@ -25,6 +25,12 @@ makes, in order, as the cartridge sees it. This module has:
              takes from the 6502 in each scan line, WSYNC's halt, VCOUNT,
              NMIST and the NMI. Its sources are in its docstring.
   Tally      a cycle_sink that counts (sim.py --cycles prints its line).
+  TraceWriter  a cycle_sink that writes the cycle trace as it goes (sim.py
+             --cycletrace): a header, then one 8-byte record a bus cycle,
+             with S4, S5 and CCTL as the machine decodes them. The format:
+             docs/design/cycle-trace-format.md.
+  TraceReader  reads one back, a file or a pipe, as it grows if asked:
+             Cycles, or TraceRecords (a Cycle's fields and the selects).
 
 The table: "Documentation for the NMOS 65xx/85xx Instruction Set" (64doc,
 also 6502_cpu.txt) by John West and Marko Makela, revision 1.8 of
@@ -64,11 +70,16 @@ and a condition, when the cycle isn't always there: ' +x' only when the
 index carries into the high byte (a page crossed), ' +t' only when the
 branch is taken, ' +tx' only when it is taken across a page.
 """
+import atexit
+import os
+import struct
+import time
 from collections import namedtuple
 
 from py65.devices.mpu6502 import MPU
 
 Cycle = namedtuple('Cycle', 'n addr rw data who')
+TraceRecord = namedtuple('TraceRecord', 'n addr rw data who s4 s5 cctl')
 
 
 def selects(addr, machine, rd4=True, rd5=True):
@@ -519,6 +530,212 @@ class Tally:
         return (f'cycles: {self.total} bus cycles, clock {self.first} to {self.last}: '
                 f'{self.reads} reads, {self.total - self.reads} writes; '
                 + ', '.join(f'{w} {k}' for w, k in sorted(self.who.items())))
+
+
+# The cycle trace (docs/design/cycle-trace-format.md, version 1; every
+# number little-endian). The header: the magic, the version, the header's
+# length (the records start there, a multiple of 8), a record's length, the
+# machine (0 a 400/800, 1 an XL/XE), the video (0 NTSC), the reset hold in
+# clocks, the name's length; then the cartridge image's name (UTF-8) and
+# zeros to the header's length. A record: the clock's low 32 bits, the
+# address, the data, the flags: R/W (1 a read), S4, S5, CCTL (1 asserted),
+# who in bits 4-5 (0 cpu, 1 dma, 2 idle, 3 the end mark)
+TRACE_MAGIC = b'A8CYCTRC'
+TRACE_VERSION = 1
+_HEAD = struct.Struct('<8sHHHBBIH')
+_REC = struct.Struct('<IHBB')
+_LO = struct.Struct('<I')
+MACHINES = ('ras', 'xl')
+VIDEO = ('ntsc', 'pal')
+F_RW, F_S4, F_S5, F_CCTL, F_END = 0x01, 0x02, 0x04, 0x08, 0x30
+WHO = ('cpu', 'dma', 'idle')
+_WHO = {w: k << 4 for k, w in enumerate(WHO)}
+_WHOF = tuple(WHO[f >> 4 & 3] if f & F_END != F_END else None for f in range(256))   # by the flags
+_CHUNK = 1 << 20                # bytes a read asks for
+
+
+class TraceWriter:
+    """A cycle_sink that writes the cycle trace as it goes
+    (docs/design/cycle-trace-format.md): the header at once, then one
+    record a cycle, written every `every` records (flush()) and at close(),
+    which writes the end mark. sink is the cycle_sink itself (a function:
+    the quickest; the writer can be called as one too). dst is a path
+    (made, or emptied) or a binary file object (a pipe: it is flushed, not
+    closed). machine 'ras' or 'xl'; hold the reset hold in clocks; name the
+    cartridge image's name (its file name: 255 bytes of UTF-8 at most). rd,
+    on an XL/XE: a callable giving (RD4, RD5) now, true where the cartridge
+    holds the line high, asked for each cycle at $8000-$BFFF (where they
+    gate S4 and S5); without it both are high. S4, S5 and CCTL are
+    selects()'s, the machine's decode: they depend on A8-A15 alone, so they
+    are kept by the address's high byte for each RD4/RD5. Records still kept
+    when the program ends are written then (without the end mark: the trace
+    was cut short)."""
+
+    def __init__(self, dst, machine, hold, name, rd=None, every=8192):
+        if machine not in MACHINES:
+            raise ValueError(f"machine {machine!r}: 'ras' (400/800) or 'xl' (XL/XE)")
+        nm = name.encode('utf-8')
+        if len(nm) > 255:
+            raise ValueError(f'the name: {len(nm)} bytes of UTF-8, not 255 at most')
+        size = (_HEAD.size + len(nm) + 7) & ~7
+        self.own = isinstance(dst, (str, os.PathLike))
+        self.f = f = open(dst, 'wb') if self.own else dst
+        head = _HEAD.pack(TRACE_MAGIC, TRACE_VERSION, size, _REC.size, MACHINES.index(machine), 0, hold,
+                          len(nm)) + nm
+        f.write(head + bytes(size - len(head)))
+        f.flush()
+        tabs = [bytes(sum(b for b, on in zip((F_S4, F_S5, F_CCTL), selects(h << 8, machine, rd4, rd5)) if on)
+                      for h in range(256))
+                for rd4 in (False, True) for rd5 in (False, True)]     # [rd4 << 1 | rd5][A8-A15]
+        tab, pack, who_f, limit, flush = tabs[3], _REC.pack, _WHO, every * _REC.size, self.flush
+        rd = rd if machine == 'xl' else None
+        self.buf = buf = bytearray()
+        put = buf.extend
+        self.lastlo = None          # the last record written's clock (its low 32 bits)
+
+        def sink(c):
+            n, a, rw, d, who = c
+            if rd is not None and 0x8000 <= a < 0xC000:
+                rd4, rd5 = rd()
+                s = tabs[(2 if rd4 else 0) | (1 if rd5 else 0)][a >> 8]
+            else:
+                s = tab[a >> 8]
+            put(pack(n & 0xFFFFFFFF, a, d, rw | s | who_f[who]))
+            if len(buf) >= limit:
+                flush()
+        self.sink = sink
+        atexit.register(self.flush)
+
+    def __call__(self, c):
+        self.sink(c)
+
+    def flush(self):
+        """The records kept, written (and the file flushed: a reader sees them)."""
+        buf = self.buf
+        if buf and self.f is not None:
+            self.lastlo = _LO.unpack_from(buf, len(buf) - _REC.size)[0]
+            self.f.write(buf)
+            del buf[:]
+            self.f.flush()
+
+    def close(self):
+        """The end mark (its clock the one after the last cycle's), written;
+        the file closed if this opened it."""
+        if self.f is None:
+            return
+        self.flush()
+        self.f.write(_REC.pack(0 if self.lastlo is None else (self.lastlo + 1) & 0xFFFFFFFF, 0, 0, F_END))
+        self.f.flush()
+        atexit.unregister(self.flush)
+        if self.own:
+            self.f.close()
+        self.f = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+class TraceReader:
+    """A cycle trace read back (docs/design/cycle-trace-format.md): its
+    header on making it (version, machine 'ras' or 'xl', video 'ntsc', hold
+    the reset hold in clocks, name the cartridge image's), then iterated:
+    its Cycles; records(): TraceRecords (a Cycle's fields, then s4, s5 and
+    cctl, True where asserted). n comes back whole: the record's low 32 bits
+    and the count of times they wrapped (each record's n is the first after
+    the one before with those low bits). The iteration stops at the end
+    mark (complete True, end the clock it gives) or at the end of the data
+    (complete False: the trace was cut short; a record cut short there is
+    an error). One pass: iterate it, or records(), once.
+    src is a path or a binary file object (a pipe: a read waits for data,
+    and an empty one is its end). follow, for a file still being written:
+    at its end wait (poll s at a time) for more, the header too, until the
+    end mark, or until alive() (when given) says the writer is gone and it
+    has nothing more."""
+
+    def __init__(self, src, follow=False, alive=None, poll=0.005):
+        self.own = isinstance(src, (str, os.PathLike))
+        self.f = open(src, 'rb', buffering=0) if self.own else src
+        self._read = getattr(self.f, 'read1', None) or self.f.read
+        self.follow, self.alive, self.poll = follow, alive, poll
+        self.complete, self.end, self.tail = False, None, b''
+        magic, ver, size, rlen, m, v, hold, nlen = _HEAD.unpack(self._need(_HEAD.size))
+        if magic != TRACE_MAGIC:
+            raise ValueError(f'not a cycle trace: it begins {magic!r}, not {TRACE_MAGIC!r}')
+        if ver != TRACE_VERSION:
+            raise ValueError(f'a cycle trace of version {ver}: this reads version {TRACE_VERSION}')
+        if rlen != _REC.size or size < _HEAD.size + nlen or m >= len(MACHINES) or v >= len(VIDEO):
+            raise ValueError(f'a cycle trace\'s header: record length {rlen}, header length {size}, '
+                             f'name length {nlen}, machine {m}, video {v}')
+        self.version, self.machine, self.video, self.hold = ver, MACHINES[m], VIDEO[v], hold
+        self.name = self._need(size - _HEAD.size)[:nlen].decode('utf-8')
+
+    def _more(self):
+        """The next bytes there are; b'' at the end (follow: the end once the
+        writer is gone, or never)."""
+        while True:
+            b = self._read(_CHUNK)
+            if b or not self.follow:
+                return b
+            if self.alive is not None and not self.alive():
+                return self._read(_CHUNK)   # (what it wrote before it went)
+            time.sleep(self.poll)
+
+    def _need(self, k):
+        while len(self.tail) < k:
+            b = self._more()
+            if not b:
+                raise ValueError(f'a cycle trace cut short in its header ({len(self.tail)} of {k} bytes)')
+            self.tail += b
+        out, self.tail = self.tail[:k], self.tail[k:]
+        return out
+
+    def _records(self, full):
+        """Cycles, or with full TraceRecords, to the end mark or the data's end."""
+        tail, hi, prev, who_f = self.tail, 0, -1, _WHOF
+        self.tail = b''
+        while True:
+            k = len(tail) & ~7
+            for lo, a, d, f in _REC.iter_unpack(memoryview(tail)[:k]):
+                n = hi | lo
+                if n <= prev:               # (the low 32 bits wrapped)
+                    hi += 1 << 32
+                    n += 1 << 32
+                w = who_f[f]
+                if w is None:               # the end mark
+                    self.complete, self.end = True, n
+                    return
+                prev = n
+                if full:
+                    yield TraceRecord(n, a, f & 1, d, w, bool(f & F_S4), bool(f & F_S5), bool(f & F_CCTL))
+                else:
+                    yield Cycle(n, a, f & 1, d, w)
+            tail = tail[k:]
+            b = self._more()
+            if not b:
+                if tail:
+                    raise ValueError(f'a cycle trace cut short in a record ({len(tail)} of its 8 bytes)')
+                return
+            tail += b
+
+    def __iter__(self):
+        return self._records(False)
+
+    def records(self):
+        return self._records(True)
+
+    def close(self):
+        if self.own and self.f is not None:
+            self.f.close()
+        self.f = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
 
 # ANTIC. The sources (docs/DEVELOPMENT.md, "Cycle-exact mode", has them

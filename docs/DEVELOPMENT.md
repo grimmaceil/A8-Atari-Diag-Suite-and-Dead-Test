@@ -3306,11 +3306,12 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, and the cycle trace's writer and reader, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
 | `docs/design/Atari-diag-boot-disk-scope.md` | the boot disk's design |
+| `docs/design/cycle-trace-format.md` | the cycle trace's format (`sim.py --cycletrace`), byte by byte, for the co-sim's other side |
 
 ## The simulator
 
@@ -3439,7 +3440,7 @@ python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
 `sim.py --cycles` runs the machine's bus cycle by cycle from power-on, for
 the co-sim with the purple-Pico cartridge, which watches every bus cycle
 (the design: `docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`;
-its plan's Tasks 1 and 2). Every clock is one bus cycle: the 6502's,
+its plan's Tasks 1, 2 and 4). Every clock is one bus cycle: the 6502's,
 ANTIC's, or an idle one of the reset hold.
 
 **The 6502.** Each read and write the CPU makes is one bus cycle, in
@@ -3484,6 +3485,25 @@ Each cycle goes to the Atari's `cycle_sink` (`None` without `--cycles`).
 ```
 cycles: 5369516 bus cycles, clock 0 to 5369515: 5110279 reads, 259237 writes; cpu 4677025, dma 629848, idle 62643
 ```
+
+**The cycle trace.** `--cycletrace FILE` (with `--cycles`) writes every
+cycle to FILE as the run goes, for the co-sim's replay and lockstep and
+the fault core cross-check. Its format, byte by byte, is
+[docs/design/cycle-trace-format.md](design/cycle-trace-format.md):
+- a header: a magic, the version (1), the machine, NTSC, the reset hold
+  in clocks, and the `.car`'s file name;
+- 8 bytes a cycle: the clock's low 32 bits, the address, the data, and
+  R/W, S4, S5, CCTL and who in one byte. S4, S5 and CCTL are as the
+  machine decodes them (`selects()`): on an XL/XE no S5 while the
+  cartridge is switched off (its RD5 low), and never an S4 (the
+  cartridges here are all 8K at `$A000`);
+- an end mark when the run's cycles end. A trace without one was cut
+  short (a run that ended on an error keeps its records up to there).
+
+It is written every 8,192 cycles, and a reader can follow it while it
+grows: `cycles.TraceReader(FILE, follow=True, alive=...)` gives the
+`Cycle`s back (and `records()` the selects too). It is about 14.3 MB for
+each second of Atari time: 115 MB for an 8 s run.
 
 The clock moves on by one a bus cycle, where py65 adds an instruction's
 count at its end. So:
@@ -3635,8 +3655,9 @@ power-on's clock 0 (the chip's counters wake anywhere).
 **What runs with `--cycles`:** `--xl`, `--osrom` (needed), a `.car`
 (needed), `--ram`, `--stuck`, `--resethold`; the keys (`--pick`, `--con`,
 `--key`, `--kb`, `--joy`); `--until`, `--seconds`, `--snap`, `--events`,
-`-v`. Every other option is refused with a message: the fault options
-come later, with the Pico diag.
+`--cycletrace`, `-v`. Every other option is refused with a message: the
+fault options come later, with the Pico diag. `--resethold` and
+`--cycletrace` are refused without `--cycles`.
 
 A `--cycles` run doesn't keep a plain run's times: ANTIC takes cycles and
 the reset hold comes first. The 8 Mbit cartridge's dead test reaches its
@@ -3648,7 +3669,10 @@ output as before, byte for byte, at the same speed. With it a run takes
 about three times as long under CPython (here: the 8 Mbit cartridge for
 8 s, 6.3 s against 19 s) and about twice as long under the bench's PyPy
 (the hub: 5.2 s against 9.5 s), with the same output as CPython's. It
-runs every clock now: a plain run skips a WSYNC's wait.
+runs every clock now: a plain run skips a WSYNC's wait. `--cycletrace`
+adds about 0.4 µs a cycle under CPython (the same 8 s run: about 1.4
+times as long, to a file or to `NUL` alike) and about a quarter under the
+hub's PyPy (7.4 s against 9.3 s). Its bytes are the same under both.
 
 The checks are `tools/cyclestest.py`. It is not a bench suite. It takes
 about a minute under CPython, and needs the OS ROMs (`ATARI_SHARE`'s
@@ -3675,11 +3699,25 @@ about a minute under CPython, and needs the OS ROMs (`ATARI_SHARE`'s
 - `cyc-car`: the 8 Mbit cartridge's bank log with `--cycles` and without;
 - `cyc-run`: a small loop in a cartridge, and the `cycles:` line: a
   cycle for every clock;
-- `cyc-options`: the refusals.
+- `cyc-options`: the refusals;
+- `cyc-trace-roundtrip`: a trace written and read back equals the
+  `Cycle`s: made-up ones (the select windows' edges, the clock across
+  2^32 and a gap), with each record's selects as `selects()` gives them;
+  a frame of ANTIC and the 6502; the format page's example, byte for
+  byte; and `sim.py --cycletrace` on both machines with a cartridge that
+  switches itself off and on (an XL/XE's S5 goes with it, a 400/800's
+  doesn't);
+- `cyc-trace-stream`: a reader keeps up with a writer still running: a
+  trace written a few bytes at a time by another thread, and a 1 s
+  `sim.py --cycletrace` read while it runs.
+
+The checks that run `sim.py` in their own process (`simrun()`) take its
+cycles from its trace (`--cycletrace` to a file of the run's own).
 
 ```
 python tools/cyclestest.py
 python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --osrom OS.rom --until 3 --cycles
+python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --osrom OS.rom --until 3 --cycles --cycletrace run.trace
 ```
 
 ### Running the suites

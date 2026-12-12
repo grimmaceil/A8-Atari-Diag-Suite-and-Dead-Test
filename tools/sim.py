@@ -369,7 +369,7 @@ text screen shows every character as '?'.
                            a store: changed line, with the bank left. None
                            before BANK is first left, none after the
                            hand-over
-The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 and 2):
+The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1, 2 and 4):
   --cycles                 the machine's bus cycle by cycle, from power-on,
                            each handed to the Atari's cycle_sink as a
                            cycles.Cycle (n, addr, rw, data, who), one for
@@ -405,8 +405,9 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 and 2):
                            counts the cycles. It runs with --xl, --osrom,
                            --ram, --stuck and --resethold (the machine),
                            --pick, --con, --key, --kb and --joy (the
-                           keys), --until, --seconds, --snap, --events and
-                           -v; any other option is refused. NTSC only.
+                           keys), --until, --seconds, --snap, --events,
+                           --cycletrace and -v; any other option is
+                           refused. NTSC only.
                            Without --cycles none of it runs: py65's own
                            6502, as before
   --resethold MS           --cycles: how long the 6502 is held in reset
@@ -426,6 +427,18 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 and 2):
                            The default is the typical figure, at the
                            short end: a longer hold would hide a
                            cartridge that is late to come up
+  --cycletrace FILE        --cycles: every bus cycle written to FILE as
+                           the run goes, the cycle trace (its format:
+                           docs/design/cycle-trace-format.md): a header
+                           (the machine, NTSC, the reset hold in clocks,
+                           the .car's file name), then 8 bytes a cycle:
+                           the clock, the address, the data, R/W, S4, S5
+                           and CCTL as the machine decodes them (an
+                           XL/XE's S5 only while the cartridge is on),
+                           who; an end mark when the run's cycles end.
+                           A reader can follow it while it grows (the
+                           co-sim's replay and lockstep: tools/cycles.py's
+                           TraceReader). About 14.3 MB an Atari second
 """
 import argparse
 import struct
@@ -2055,21 +2068,26 @@ def main():
     ap.add_argument('--resethold', type=float, default=None, metavar='MS',
                     help='--cycles: the reset hold at power-on, ms (35 on a 400/800, 300 on '
                          'an XL/XE)')
+    ap.add_argument('--cycletrace', metavar='FILE',
+                    help='--cycles: every bus cycle written to FILE as the run goes, the cycle '
+                         'trace (docs/design/cycle-trace-format.md)')
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
     if a.cycles:                           # (the docstring's --cycles: what works with it)
-        ok = {'tape', 'cycles', 'resethold', 'xl', 'osrom', 'ram', 'stuck', 'until', 'seconds',
-              'snap', 'events', 'v', 'pick', 'con', 'key', 'kb', 'joy', 'palette'}
+        ok = {'tape', 'cycles', 'resethold', 'cycletrace', 'xl', 'osrom', 'ram', 'stuck', 'until',
+              'seconds', 'snap', 'events', 'v', 'pick', 'con', 'key', 'kb', 'joy', 'palette'}
         given = sorted('--' + k for k, v in vars(a).items()
                        if k not in ok and v != ap.get_default(k))
         if given:
             ap.error(f'--cycles: not with {", ".join(given)} (the machine: --xl, --osrom, '
                      '--ram, --stuck, --resethold; the keys: --pick, --con, --key, --kb, '
-                     '--joy; the run: --until, --seconds, --snap, --events, -v)')
+                     '--joy; the run: --until, --seconds, --snap, --events, --cycletrace, -v)')
         if not a.osrom or not a.tape.lower().endswith('.car'):
             ap.error('--cycles: a cartridge (.car) and --osrom, the real OS it starts from')
     elif a.resethold is not None:
         ap.error('--resethold: with --cycles')
+    elif a.cycletrace:
+        ap.error('--cycletrace: with --cycles')
     cpustop = None                         # (bank or None, address): --cpustop
     if a.cpustop:
         if a.cpustop.startswith('@'):      # a dead bank's label: its bank's .lab
@@ -2309,11 +2327,24 @@ def main():
     # and $A000 with BASIC or a cartridge in (the tapes' NEEDPG check)
     hw.ram[0x6A] = min(a.ram, 0xC000, 0xA000 if hw.basic or car else 0xC000) >> 8
     lowram_before = bytes(hw.ram[:0x800])
-    tally = None
+    tally = trace = None
     antic = None
     if a.cycles:                           # (the docstring's --cycles)
         import cycles
         hw.cycle_sink = tally = cycles.Tally()
+        holdcyc = round((a.resethold if a.resethold is not None else 300 if hw.xl else 35)
+                        * LINES_PER_MS * 114)
+        if a.cycletrace:
+            # the cartridge's RD4 and RD5 for the XL/XE's S4 and S5: the
+            # .car types here are all 8K at $A000 (RD4 low), RD5 high while on
+            trace = cycles.TraceWriter(a.cycletrace, 'xl' if hw.xl else 'ras', holdcyc,
+                                       Path(a.tape).name, rd=lambda: (False, hw.caron))
+            sink = trace.sink
+
+            def both(c):
+                tally(c)
+                sink(c)
+            hw.cycle_sink = both
         antic = cycles.Antic(hw, 'xl' if hw.xl else 'ras')
         mpu = cycles.CycleMPU(memory=hw, antic=antic)
     else:
@@ -2391,8 +2422,7 @@ def main():
             hw.regs.clear()
             hw.reset6520()
             hw.pinlog = [(0, hw.pins(), hw.ddrb, 0)] if hw.xl else None
-            hold = a.resethold if a.resethold is not None else 300 if hw.xl else 35
-            mpu.power_on(round(hold * LINES_PER_MS * 114))
+            mpu.power_on(holdcyc)
         key, at = a.pick.split(':')
         hw.press(to_line(at), 'CON', {'START': 1, 'SELECT': 2}[key.upper()])
     else:
@@ -2548,6 +2578,8 @@ def main():
         if steps > 800_000_000:          # (every result waits now: long --auto runs need more)
             sys.exit('runaway: no report produced')
 
+    if trace is not None:                  # (--cycletrace: the end mark, as the run's cycles end)
+        trace.close()
     if a.events:
         Path(a.events).write_text(''.join(f'{ln} {r:04X} {v:02X}\n' for ln, r, v in hw.events))
     if hw.mute34:
