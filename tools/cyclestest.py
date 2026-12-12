@@ -145,7 +145,8 @@ the count by kind); a DMA cycle moved; the selects of an XL/XE with RD4
 low, and --explain rdselect on a 400/800's header; refresh cycles at
 address 0 and --explain refresh; --explain readdata in and out of its
 ranges; another reset hold by the clock and with --align cpu; a gap and a
-shorter trace; a repeated clock (flagged as a jump of 2^32); a trace with
+shorter trace; --limit (a difference past it not seen, a trace that ends
+before it a failure); a repeated clock (flagged as a jump of 2^32); a trace with
 no end mark (exit 1); a file that isn't a trace (exit 2).
 The checks that run the real OS need its ROMs (rev B NTSC, XL/XE rev 2:
 ATARI_SHARE's _sysroms, as the suites) and, for the diag cartridge, the
@@ -1649,6 +1650,18 @@ def check_compare():
         if (rc != 1 or not any('10 differ (missing 10)' in x for x in out)
                 or 'A goes on for 60 records more: not compared' not in out):
             bad.append(f'a gap and a shorter trace: exit {rc}, {out[2:6]}')
+        # --limit: what lies past it isn't looked at; a trace that ends before it fails
+        S = write(d / 'short.trace', base[:100])
+        C = write(d / 'shortcut.trace', base[:100], end=False)
+        rc, out = run(A, write(d / 'same2.trace', one), limit=200)
+        rc2, out2 = run(A, S, limit=300)
+        rc3, out3 = run(A, C, limit=300)
+        rc4, out4 = run(A, S, limit=100)
+        want = '--limit 300: only the first 100 clocks compared: B ended there'
+        if (rc != 0 or rc2 != 1 or rc3 != 1 or rc4 != 0 or want not in out2 or want not in out3
+                or not any('100 clocks (--limit 100): 100 the same, 0 differ' in x for x in out4)):
+            bad.append(f'--limit: exit {rc} (a difference past it), {rc2} and {rc3} (B ends at 100 of 300, with '
+                       f'and without its end mark), {rc4} (B ends at the limit): {out2[2:4]}')
         # a repeated clock: the reader takes it as a jump of 2^32; flagged
         g = bytearray(A.read_bytes())
         hl = struct.unpack_from('<H', g, 10)[0]

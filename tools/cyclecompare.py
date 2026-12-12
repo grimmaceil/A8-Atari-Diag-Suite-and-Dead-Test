@@ -45,7 +45,8 @@ rule's name, apart from the kinds above, and doesn't make the exit status 1:
              address in --readdata's (LO-HI or one, ... in hex; no default):
              a register the two machines don't model alike, each one named
              with its reason where the comparison is reported.
---limit N stops after N clocks from the alignment point.
+--limit N stops after N clocks from the alignment point. A trace that ends
+before them is a failure (exit 1, and a line that says how far it went).
 
 A clock that jumps 2^31 or more from one record to the next is flagged in
 either trace: a writer that repeated a clock, or ran it back, reads as a
@@ -54,7 +55,8 @@ record's clock as the first after the one before).
 
 Exit status: 0 no difference outside the rules; 1 differences, a flagged
 jump, a trace cut short or one longer than the other (with --limit what
-lies past N isn't looked at); 2 a file that isn't a trace.
+lies past N isn't looked at, and a trace that ends before N is a failure);
+2 a file that isn't a trace.
 """
 import argparse
 import sys
@@ -157,7 +159,7 @@ def compare(pa, pb, align='clock', context=20, explain=(), readdata=(), limit=No
                 out(f"{name}: {'compared from' if pair else 'its first 6502 cycle at'} clock "
                     f"{r.n if r else '-'}; before it: "
                     + (', '.join(f'{k} {w}' for w, k in sorted(ld.items())) or 'nothing'))
-        n = same = 0
+        n = same = reach = 0
         counts = {k: 0 for k in KINDS}
         what = {}
         ruled = {r: 0 for r in explain}
@@ -171,6 +173,7 @@ def compare(pa, pb, align='clock', context=20, explain=(), readdata=(), limit=No
                 break
             if a is None or b is None:
                 break                       # one trace ended: the rest isn't compared
+            reach = min(ca, cb) + 1         # (the clocks from the start compared so far)
             if ca == cb:
                 pair, d = (a, b), kind(a, b)
                 a, b = next(ia, None), next(ib, None)
@@ -205,6 +208,8 @@ def compare(pa, pb, align='clock', context=20, explain=(), readdata=(), limit=No
             if k and limit is None:
                 rest[name] = k
         cut = [name for name, r in (('A', ra), ('B', rb)) if not r.complete and limit is None]
+        short = limit is not None and reach < limit
+        ended = [name for name, r in (('A', a), ('B', b)) if r is None]
     diffs = sum(counts.values())
     out(f'compared: {n} clocks' + (f' (--limit {limit})' if limit is not None else '')
         + f': {same} the same, {diffs} differ'
@@ -212,6 +217,9 @@ def compare(pa, pb, align='clock', context=20, explain=(), readdata=(), limit=No
         + ''.join(f'; {r}: {k} explained' for r, k in ruled.items()))
     for (k, w), c in sorted(what.items()):
         out(f'    {k}: {w}: {c}')
+    if short:
+        out(f'--limit {limit}: only the first {reach} clocks compared: '
+            f'{" and ".join(ended) or "the traces"} ended there')
     for name, k in rest.items():
         out(f'{name} goes on for {k} records more: not compared')
     for name in cut:
@@ -234,7 +242,7 @@ def compare(pa, pb, align='clock', context=20, explain=(), readdata=(), limit=No
         if first is None or at != first[3]:
             out(f'the first {k} ({d[0]}: {d[1]}):' if k in ruled else f'the first {d[0]}: {d[1]}:')
             out(line(pair, '~' if k in ruled else '>', d))
-    return 1 if diffs or flags or rest or cut else 0
+    return 1 if diffs or flags or rest or cut or short else 0
 
 
 def main(argv=None):
