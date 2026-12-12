@@ -3306,7 +3306,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 cycle by cycle, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -3436,11 +3436,14 @@ python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
 
 ### Cycle-exact mode
 
-`sim.py --cycles` runs the 6502 cycle by cycle, for the co-sim with the
-purple-Pico cartridge, which watches every bus cycle (the design:
-`docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`; its plan's
-Task 1). Each read and write the CPU makes is one bus cycle, in order,
-and so are the cycles a 6502 makes whose data it doesn't use:
+`sim.py --cycles` runs the machine's bus cycle by cycle from power-on, for
+the co-sim with the purple-Pico cartridge, which watches every bus cycle
+(the design: `docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`;
+its plan's Tasks 1 and 2). Every clock is one bus cycle: the 6502's,
+ANTIC's, or an idle one of the reset hold.
+
+**The 6502.** Each read and write the CPU makes is one bus cycle, in
+order, and so are the cycles a 6502 makes whose data it doesn't use:
 - the next byte, read and thrown away, of the implied and accumulator
   modes and the stack's instructions, and the stack read of RTS, RTI,
   PLA, PLP and JSR;
@@ -3464,19 +3467,22 @@ holds:
   a page is crossed);
 - `Cycle`, the record: `n` (the clock from power-on), `addr`, `rw` (1 a
   read), `data` (the byte written, or the byte the bus carried), `who`
-  (`cpu`, `dma` or `idle`; only `cpu` yet);
+  (`cpu`, `dma` or `idle`);
 - `selects(addr, machine)`: S4, S5 and CCTL as the machine decodes them.
   A 400/800 by the address alone (the 400/800 Service Manual's Tables 4-2
-  and 4-3); an XL/XE's MMU gives S4 and S5 only while the cartridge holds
-  RD4 or RD5 high (the project's reading, with the MiSTer core's model:
-  the Sources in `docs/design/atari-rom-sockets.md`);
-- `CycleMPU`: py65's 6502 with every access made a cycle.
+  and 4-3). An XL/XE's MMU gives S4 and S5 only while the cartridge holds
+  RD4 or RD5 high: on the 800XL Field Service Manual's schematic RD4 and
+  RD5 are inputs of the MMU (U3, each with a 1 K pull-down) and S4 and S5 its outputs (the Sources in
+  `docs/design/atari-rom-sockets.md`);
+- `CycleMPU`: py65's 6502 with every access made a cycle, and with an
+  `Antic` its reset, NMI and IRQ sequences;
+- `Antic`: ANTIC's cycles, WSYNC, VCOUNT, NMIST and the NMI.
 
 Each cycle goes to the Atari's `cycle_sink` (`None` without `--cycles`).
 `--cycles` on its own counts them, and prints a line at the end:
 
 ```
-cycles: 9346372 bus cycles, clock 0 to 14318416: 9007439 reads, 338933 writes; cpu 9346372
+cycles: 5369516 bus cycles, clock 0 to 5369515: 5110279 reads, 259237 writes; cpu 4677025, dma 629848, idle 62643
 ```
 
 The clock moves on by one a bus cycle, where py65 adds an instruction's
@@ -3486,43 +3492,162 @@ count at its end. So:
   a run without `--cycles` keeps py65's count;
 - a dummy read is a read. At `$D5xx` it switches the cartridge's bank,
   since the AtariMax switches on any access there: an `STA $D500,X`
-  switches it with its read a cycle before the write, so the `cartridge
-  A:` line (a bank switched in by a write) no longer lists it. A dummy
-  read of RANDOM takes a number.
+  switches it with its read a cycle before the write. The `cartridge A:`
+  line (a bank switched in by a write, with the byte written) still
+  lists it: the write of an instruction whose own dummy read just
+  switched that bank in is logged. A dummy read of RANDOM takes a
+  number.
 
-A run with `--cycles` stays within an instruction of the same run without
-it. Not yet (the plan's Task 2):
-- ANTIC's DMA;
-- WSYNC's halt: a WSYNC write still skips to the next line's start, and
-  the clocks skipped have no cycle (the gap between the line's bus cycles
-  and its clock span);
-- the interrupts' cycles and the real OS from reset. The simulator's
-  shortcuts (the VBI, SIOV, a `.car`'s cold start, the `.xex` loader)
-  make no cycles.
+An undocumented opcode runs as py65 runs it: its opcode fetch is its
+only bus cycle, and py65 then steps over one more byte, so two bytes go
+by in one cycle. Those are not a 6502's cycles for that opcode. Nothing
+here runs one; a program that does isn't cycle-exact from there.
 
-An undocumented opcode runs as py65 runs it: a one-byte no-op, one cycle.
+**Power-on and the OS.** The run starts at power-on:
+- the reset hold: idle cycles (address `$FFFF`, a read, `$FF`: no select
+  of the cartridge's). `--resethold MS` sets it: 35 ms by default on a
+  400/800 (the design's 30-40 ms), 1000 ms on an XL/XE. The XL's figure
+  is worked out from the 800XL Field Service Manual's schematic (R39
+  56 K and C49 47 uF into an LS14, whose rising threshold of about
+  1.6 V the RC reaches after about a second); it is not measured;
+- the 6502's reset: 7 cycles, the last two `$FFFC` and `$FFFD`;
+- the real OS's cold start (`--osrom`), which finds the cartridge
+  itself. Rev B on a 400/800 reads `$BFFC`, does `INC $BFFC` (the
+  cartridge sees two writes), reads `$BFFC` and `$BFFD`, and jumps
+  through `($BFFE)` for a diagnostic cartridge, before it sizes RAM. For
+  any other cartridge it sizes RAM (a write to the first byte of each 4K
+  up to `$A000`, the cartridge's too), and runs its init and its start.
+  Rev 2 on an XL/XE waits about 0.1 s first, reads TRIG3, `$BFFC` and
+  `$BFFD`, and sizes RAM a page at a time from `$2800`.
+
+`car_cold()`, `vbi()` and `xitvbv()` (the simulator's shortcuts) are off.
+SIOV's stays: it makes no cycles, and the clock skips its time. The PIA
+starts as a 6520's reset leaves it (every register 0), and no register is
+written before the OS writes it.
+
+**ANTIC** (`cycles.Antic`; NTSC). A scan line is 114 clocks. ANTIC takes:
+
+| Cycle | What | When |
+|---|---|---|
+| 0 | the missiles' byte | player or missile DMA on (DMACTL bits 3, 2), lines 8-247 |
+| 1 | a display list instruction | a mode line's first scan line (DMACTL bit 5) |
+| 2-5 | the four players' bytes | player DMA on, lines 8-247 |
+| 6, 7 | an LMS's or a jump's address | after its instruction |
+| 10-105 | the playfield | below |
+| 25-106 | refresh | nine a line, from cycle 25 every 4 |
+
+- **The playfield.** Character names from clock 26, 18 or 10 (narrow,
+  normal, wide), every 2 clocks (modes 2-5) or 4 (6, 7), on a mode line's
+  first scan line. Each character's data comes 3 clocks after its name,
+  on every scan line. A mapped mode's bytes come from clock 28, 20 or 12,
+  every 8 (modes 8, 9), 4 (A-C) or 2 (D-F), on the first scan line. The
+  fetches span 64, 80 or 96 clocks. None happens on cycle 106 or later
+  (the screen address still counts). An instruction with horizontal
+  scrolling fetches a width wider, HSCROL / 2 clocks late.
+- **Refresh.** A refresh cycle the playfield blocks takes the next free
+  cycle (106 at the latest); those blocked while one waits are dropped.
+  So a normal mode 2 line's first scan line has one refresh, at cycle 98.
+  ANTIC puts its refresh count on the address bus and nothing answers:
+  here the count is the low byte under a high byte of 0 (no select of the
+  cartridge's), and the data is the bus's last byte on a 400/800, `$FF`
+  on an XL/XE.
+- **A DMA cycle reads the machine** as the 6502 would: a fetch from
+  `$D5xx` switches the cartridge's bank, as on the machine.
+- **WSYNC.** The 6502 gets one more cycle after the write. Its next read
+  is then held to cycle 105, and repeated on every cycle ANTIC leaves it
+  until then (the cartridge sees those reads). A write isn't held. A
+  write to WSYNC on cycle 104 or later waits for the next line's 105.
+  When ANTIC has the cycle after the write, the next instruction starts
+  over at 105.
+- **VCOUNT** reads the next line's count from cycle 111. The task's brief
+  had "about cycle 110" from memory: both sources say 111.
+- **The NMIs.** A DLI on the last scan line of a mode line with bit 7,
+  the VBI on line 248: NMIST's bit is set at cycle 7 whatever NMIEN has
+  (a DLI clears the VBI's bit, the VBI the DLI's), and with NMIEN's bit
+  ANTIC pulls NMI at cycle 8. The 6502 takes it at the first instruction
+  boundary on cycle 10 or later, as its 7-cycle sequence through
+  `($FFFA)`: the OS's own handler runs, and reads NMIST.
+- **IRQ.** POKEY's, as the simulator counts IRQST and IRQEN: taken at an
+  instruction boundary while I is clear, through `($FFFE)`. The timers
+  are looked at every instruction; the keyboard's and BREAK's, which the
+  simulator counts by the scan line, once a line and after an IRQEN
+  write.
+
+**Where each figure comes from:**
+
+| Figure | The Altirra Hardware Reference Manual (2026-01-02 edition) | The fault core's `antic.vhdl` | Altirra 4.40's `antic.cpp` |
+|---|---|---|---|
+| WSYNC ends at cycle 105; one more cycle first; a write up to cycle 103 ends in its own line | 4.9, pp 77-78 (its first paragraph; "Deadline for writes to WSYNC"; "Bus activity during WSYNC" for the repeated read) | `:1024` (hcount `$D2`, cycle 105: the WSYNC latch reset) | `:1847`, `:2938` |
+| VCOUNT's new value reads from cycle 111 | 4.10, p 78 (its second paragraph) | `:1038` (hcount `$DE`: the count stepped just before cycle 111) | |
+| Missiles at 0, the instruction at 1, players at 2-5, the address at 6 and 7 | 4.13, pp 86-87 ("P/M DMA timing"); 4.14, p 87 ("Display list DMA") | `:950`-`:995` (its hcount is in half clocks) | `:2926`-`:2933` |
+| The playfield's clocks: names from 26, 18 or 10, data 3 later, mapped bytes from 28, 20 or 12 | 4.14, p 88 ("Mapped mode playfield DMA", "Character mode playfield DMA"); 4.11, Table 7 (the rates) | its `antic_dma_clock` | `:2711`-`:2716`, `:3034`-`:3043` |
+| Nothing on cycle 106 or later | 4.14, pp 87-88 ("Playfield DMA", "Virtual DMA cycles") | `:1027` | `:2901`-`:2904` |
+| Refresh: nine from cycle 25 every 4, one deferred at a time; nothing drives the data bus | 4.14, p 87 ("Memory refresh DMA"); 2.3 ("Memory refresh") | `:1020`, `:1083`-`:1106` | `:2640`-`:2661` |
+| The NMI at cycle 8, NMIST at 7, taken from cycle 10 | 4.8, pp 74-75 ("Enabling interrupts", "Reading interrupt status", "DLI timing") | `:1005`-`:1012` | `:2934`-`:2936` |
+| Lines 8-247, the VBI on 248 | 4.8, p 74; 4.13, p 86 | `:1006` | |
+
+The manual's DMA charts (its pp 90-96) are drawings; the figures here are
+from its text. It isn't in `.superpowers/refs/` (read from
+https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf);
+Altirra's source is (`altirra/Altirra-4.40-src.7z`).
+
+**Not modelled:** vertical scrolling (an instruction's bit 5), HSCROL
+written in the middle of a line, the manual's abnormal playfield DMA
+(4.12), the light pen, PAL, the 400/800's SYSTEM RESET key (ANTIC's reset
+NMI), an IRQ taking over an NMI's sequence or losing it (4.8), and CLI's
+one-instruction delay. A DMACTL write changes the rest of its own line
+only by the manual's deadlines (the playfield's start 2 cycles or more
+away; the players' cycles the same). The frame's line 0, cycle 0 is
+power-on's clock 0 (the chip's counters wake anywhere).
+
+**What runs with `--cycles`:** `--xl`, `--osrom` (needed), a `.car`
+(needed), `--ram`, `--stuck`, `--resethold`; the keys (`--pick`, `--con`,
+`--key`, `--kb`, `--joy`); `--until`, `--seconds`, `--snap`, `--events`,
+`-v`. Every other option is refused with a message: the fault options
+come later, with the Pico diag.
+
+A `--cycles` run doesn't keep a plain run's times: ANTIC takes cycles and
+the reset hold comes first. The 8 Mbit cartridge's dead test reaches its
+first bank switch at 0.04 s and its results screen at 2.8 s on a 400/800,
+where a plain run has 0.00 s and 2.5 s.
 
 Without `--cycles` none of it runs: py65's own `MPU`, and every suite's
-output as before, byte for byte. With it a run takes about twice as long
-under CPython (here: the 8K RAM tape for 10 s, 17 s against 32 s; the
-8 Mbit cartridge for 8 s, 6.5 s against 12.5 s), and a little longer under
-the bench's PyPy (the hub: 8.6 s against 9.2 s, and 5.3 s against 6.1 s),
-with the same output as CPython's.
+output as before, byte for byte, at the same speed. With it a run takes
+about three times as long under CPython (here: the 8 Mbit cartridge for
+8 s, 6.3 s against 19 s) and about twice as long under the bench's PyPy
+(the hub: 5.2 s against 9.5 s), with the same output as CPython's. It
+runs every clock now: a plain run skips a WSYNC's wait.
 
-The checks are `tools/cyclestest.py`. It is not a bench suite, and takes
-a few seconds:
+The checks are `tools/cyclestest.py`. It is not a bench suite. It takes
+about a minute under CPython, and needs the OS ROMs (`ATARI_SHARE`'s
+`_sysroms`, as the suites) and the build:
 - `cyc-opcodes`: every documented opcode in each mode, run alone, against
   64doc's rows cycle by cycle. It has 242 cases: a page crossed or not,
   the zero page's wraps, JMP ($xxFF), a branch not taken, taken, and taken
   across a page either way. It also checks the data, the clock, the work
   done (as py65's own 6502 does it) and `ACCESS`;
 - `cyc-selects`: `selects()`;
-- `cyc-run`: `sim.py --cycles` on a small loop gives the output it gives
-  without, and its cycles line.
+- `cyc-dma-mode2` to `cyc-dma-modeF`: a frame of a screen of each ANTIC
+  mode, narrow, normal and wide: every clock one bus cycle, ANTIC's as
+  the manual's rules have them (written out in the check, apart from
+  `cycles.py`'s), with each address and byte;
+- `cyc-dma-pm`: player and missile DMA, and horizontal scrolling;
+- `cyc-dma-dmactl`: DMACTL written on cycle 3, 16 and 17 of a line;
+- `cyc-wsync`: the halt, its repeated reads, the deadline, and the
+  cycle after the write taken by ANTIC;
+- `cyc-nmi-vbi`: a DLI and the VBI on their cycles, NMIST, NMIEN;
+- `cyc-irq`: a key's IRQ;
+- `cyc-reset-hold`: the idle clocks, then the reset through `$FFFC`;
+- `cyc-os-cold`: the real OS's cartridge check, RAM sizing, and the
+  cartridge's start, on both machines;
+- `cyc-car`: the 8 Mbit cartridge's bank log with `--cycles` and without;
+- `cyc-run`: a small loop in a cartridge, and the `cycles:` line: a
+  cycle for every clock;
+- `cyc-options`: the refusals.
 
 ```
 python tools/cyclestest.py
-python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --until 8 --cycles
+python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --osrom OS.rom --until 3 --cycles
 ```
 
 ### Running the suites
@@ -4566,7 +4691,9 @@ everything, the same test numbers everywhere.
   Reference Manual* (Avery Lee), *De Re Atari*, Atari's OS and hardware
   manuals; for the 6502's cycles (`sim.py --cycles`), John West's and
   Marko Mäkelä's *Documentation for the NMOS 65xx/85xx Instruction Set*
-  ([64doc](https://www.nesdev.org/6502_cpu.txt)). The hardware facts come
+  ([64doc](https://www.nesdev.org/6502_cpu.txt)); for ANTIC's, the
+  *Altirra Hardware Reference Manual*'s chapter 4, Altirra's source and
+  the MiSTer core's `antic.vhdl`. The hardware facts come
   from general Atari knowledge and these works; a line-by-line check
   against *Mapping the Atari* is still an open item.
 - **Prior art:** Atari's SALT and Super SALT diagnostic disks, and

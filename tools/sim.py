@@ -369,24 +369,52 @@ text screen shows every character as '?'.
                            a store: changed line, with the bank left. None
                            before BANK is first left, none after the
                            hand-over
-The cycle layer (tools/cycles.py; the co-sim plan's Task 1):
-  --cycles                 the 6502 cycle by cycle: each of its reads and
-                           writes is one bus cycle, in order, the dummy
-                           reads and writes of the published table (64doc:
-                           cycles.py) in place, handed to the Atari's
-                           cycle_sink as a cycles.Cycle (n, addr, rw, data,
-                           who). The clock moves on by one a bus cycle (so
-                           DEC abs takes its 6, where py65 counts 3), and a
-                           dummy read is a read (at $D5xx it switches the
-                           cartridge's bank, of RANDOM it takes a number).
-                           A cycles: line at the end counts them. Not yet
-                           (Task 2): ANTIC's DMA, WSYNC's halt (a WSYNC
-                           write still skips to the next line, with no
-                           cycles between), the interrupts' cycles and the
-                           real OS from reset; the simulator's shortcuts
-                           (the VBI, SIOV, a .car's cold start, the .xex
-                           loader) make no cycles. Without --cycles none of
-                           it runs: py65's own 6502, as before
+The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 and 2):
+  --cycles                 the machine's bus cycle by cycle, from power-on,
+                           each handed to the Atari's cycle_sink as a
+                           cycles.Cycle (n, addr, rw, data, who), one for
+                           every clock:
+                           - the reset hold: idle cycles (--resethold);
+                           - the 6502's (who cpu): its reset through
+                             ($FFFC), so the real OS's cold start runs
+                             (--osrom is needed, and a .car: the OS finds
+                             the cartridge itself); each read and write
+                             of an instruction, the dummy ones of the
+                             published table (64doc: cycles.py) in place;
+                             an NMI or an IRQ as its 7-cycle sequence
+                             through the OS's vector;
+                           - ANTIC's (who dma): the display list, the
+                             screen's and the characters' bytes, the
+                             players and missiles, and refresh, each at
+                             its cycle of its scan line (the Altirra
+                             Hardware Reference Manual's chapter 4:
+                             cycles.py's Antic).
+                           A WSYNC write halts the 6502 to the line's
+                           cycle 105, VCOUNT steps at cycle 111, a DLI or
+                           the VBI is pulled at cycle 8 of its line and
+                           NMIST tells them apart. The clock moves on by
+                           one a bus cycle (so DEC abs takes its 6, where
+                           py65 counts 3), and a dummy read is a read (at
+                           $D5xx it switches the cartridge's bank, of
+                           RANDOM it takes a number). The simulator's
+                           shortcuts are off (the .car's cold start, the
+                           VBI's, XITVBV's), but SIOV's, which makes no
+                           cycles (the clock skips its time). At power-on
+                           the PIA is as a 6520's reset leaves it and no
+                           register is written. A cycles: line at the end
+                           counts the cycles. It runs with --xl, --osrom,
+                           --ram, --stuck and --resethold (the machine),
+                           --pick, --con, --key, --kb and --joy (the
+                           keys), --until, --seconds, --snap, --events and
+                           -v; any other option is refused. NTSC only.
+                           Without --cycles none of it runs: py65's own
+                           6502, as before
+  --resethold MS           --cycles: how long the 6502 is held in reset
+                           at power-on, ms: 35 by default on a 400/800
+                           (the design's 30-40 ms), 1000 on an XL/XE (its
+                           56 K and 47 uF into an LS14: the 800XL Field
+                           Service Manual's schematic; about a second,
+                           worked out, not measured)
 """
 import argparse
 import struct
@@ -461,6 +489,8 @@ class Atari:
         self.carlog = []         # (line, 'bank n' / 'off')
         self.carwr = []          # (line, bank, the byte written): a bank switched in
                                  # by a write (XBANK's sta $D500,x: the byte is A)
+        self.carrd = None        # --cycles: (the instruction's clock, bank) of a bank a
+                                 # read switched in (_carsel)
         self.ddrb = 0xFF if xl else 0x00   # PIA port B direction, as the OS sets it
         self.ddra = 0x00                   # PIA port A direction (the dead test's storage)
         self.pinlog = None       # XL/XE: [(line, pins, DDRB, the latch)], port B's pins
@@ -626,6 +656,16 @@ class Atari:
                 self.carlog.append((self.line, f'bank {bank}' if on else 'off'))
                 if on and v is not None:
                     self.carwr.append((self.line, bank, v))
+                elif on and self.cycle_sink is not None:   # (--cycles: a read switched it
+                    self.carrd = (self.mpu.memory.opn, bank)   # in; the instruction's clock)
+            elif (on and v is not None and self.carrd is not None
+                  and self.carrd == (self.mpu.memory.opn, bank)):
+                # --cycles: the write of an instruction whose own dummy read
+                # (sta $D500,x's read of the address, a cycle before) had
+                # just switched this bank in, as on the machine: the write
+                # the cartridge A: line is for
+                self.carwr.append((self.line, bank, v))
+                self.carrd = None
             self.caron = on
             if on:
                 self.carbank = bank
@@ -2001,8 +2041,24 @@ def main():
     ap.add_argument('--cycles', action='store_true',
                     help="the 6502 cycle by cycle (tools/cycles.py): its every bus cycle, "
                          "the dummy reads and writes too, and a cycles: line at the end")
+    ap.add_argument('--resethold', type=float, default=None, metavar='MS',
+                    help='--cycles: the reset hold at power-on, ms (35 on a 400/800, 1000 on '
+                         'an XL/XE)')
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
+    if a.cycles:                           # (the docstring's --cycles: what works with it)
+        ok = {'tape', 'cycles', 'resethold', 'xl', 'osrom', 'ram', 'stuck', 'until', 'seconds',
+              'snap', 'events', 'v', 'pick', 'con', 'key', 'kb', 'joy', 'palette'}
+        given = sorted('--' + k for k, v in vars(a).items()
+                       if k not in ok and v != ap.get_default(k))
+        if given:
+            ap.error(f'--cycles: not with {", ".join(given)} (the machine: --xl, --osrom, '
+                     '--ram, --stuck, --resethold; the keys: --pick, --con, --key, --kb, '
+                     '--joy; the run: --until, --seconds, --snap, --events, -v)')
+        if not a.osrom or not a.tape.lower().endswith('.car'):
+            ap.error('--cycles: a cartridge (.car) and --osrom, the real OS it starts from')
+    elif a.resethold is not None:
+        ap.error('--resethold: with --cycles')
     cpustop = None                         # (bank or None, address): --cpustop
     if a.cpustop:
         if a.cpustop.startswith('@'):      # a dead bank's label: its bank's .lab
@@ -2243,10 +2299,12 @@ def main():
     hw.ram[0x6A] = min(a.ram, 0xC000, 0xA000 if hw.basic or car else 0xC000) >> 8
     lowram_before = bytes(hw.ram[:0x800])
     tally = None
+    antic = None
     if a.cycles:                           # (the docstring's --cycles)
         import cycles
         hw.cycle_sink = tally = cycles.Tally()
-        mpu = cycles.CycleMPU(memory=hw, pc=load + 6)
+        antic = cycles.Antic(hw, 'xl' if hw.xl else 'ras')
+        mpu = cycles.CycleMPU(memory=hw, antic=antic)
     else:
         mpu = MPU(memory=hw, pc=load + 6)
     hw.mpu = mpu
@@ -2259,8 +2317,8 @@ def main():
     # chip's bytes, $0DF0 on rev B NTSC, an address in stage A's RAM code,
     # and an instruction that begins there is no cold start.
     reset_pc = hw[0xFFFC] | hw[0xFFFD] << 8 if a.osrom else None
-    if reset_pc is not None and not hw.is_rom(reset_pc):
-        reset_pc = None
+    if reset_pc is not None and not hw.is_rom(reset_pc) or antic is not None:
+        reset_pc = None                    # (--cycles: the real cold start runs there)
     dead = []                              # the dead test's results at its hand-over
 
     def dead_line():
@@ -2312,7 +2370,18 @@ def main():
         xex_next()
     elif car is not None:
         hw.car, hw.caron, hw.carbank = car, True, carstart
-        car_cold()
+        if antic is None:
+            car_cold()
+        else:
+            # --cycles: power-on. The PIA as its reset leaves it (a 6520's:
+            # every register 0), no register written yet, then the reset
+            # hold and the 6502's reset: the OS's own cold start from
+            # ($FFFC), which finds the cartridge
+            hw.regs.clear()
+            hw.reset6520()
+            hw.pinlog = [(0, hw.pins(), hw.ddrb, 0)] if hw.xl else None
+            hold = a.resethold if a.resethold is not None else 1000 if hw.xl else 35
+            mpu.power_on(round(hold * LINES_PER_MS * 114))
         key, at = a.pick.split(':')
         hw.press(to_line(at), 'CON', {'START': 1, 'SELECT': 2}[key.upper()])
     else:
@@ -2353,7 +2422,7 @@ def main():
             if hw.regs.get(0xD400, 0) & 0x20:
                 auto.check()
         f = (hw.line - 248) // hw.frame_lines      # VBI at line 248
-        if f != frame:
+        if f != frame and antic is None:           # (--cycles: ANTIC's NMI, on its cycle)
             frame = f
             if hw.regs.get(0xD40E, 0) & 0x40:
                 vbi(mpu, hw)
@@ -2369,7 +2438,7 @@ def main():
                 print(f'hand-over at {hw.line / LINES_PER_MS / 1000:.2f} s, bank {hw.carbank}')
         if hw.romtraps is not None and hw.handed and hw.is_rom(mpu.pc):
             hw.trap(mpu.pc)
-        if mpu.pc == XITVBV:
+        if mpu.pc == XITVBV and antic is None:     # (--cycles: the OS's own, at $E462)
             xitvbv(mpu, hw)
             continue
         if insert_at is not None and hw.line >= insert_at:
@@ -2381,6 +2450,8 @@ def main():
             continue
         if mpu.pc == SIOV:
             siov(mpu, hw, stream, disk, diskerr)
+            if antic is not None:          # (the shortcut skipped time: no cycles for it)
+                antic.sync()
             continue
         if car is not None and mpu.pc == reset_pc and hw.caron:
             if not dead:
@@ -2487,7 +2558,7 @@ def main():
         print(dead[0] if dead else dead_line())
     if hw.pinlog is not None:            # port B's pins (the docstring's pin log)
         machine = '130XE' if hw.xe else 'XEGS' if a.xegs else 'XL'
-        reset = "a 6520's reset" if a.piareset == 'real' else "the core's reset"
+        reset = "a 6520's reset" if a.piareset == 'real' or a.cycles else "the core's reset"
         for i, (ln, p, ddrb, latch) in enumerate(hw.pinlog):
             print(f'portb pins: {ln / LINES_PER_MS / 1000:.3f} s ${p:02X} '
                   + (f'at power-on ({machine}; {reset}: ' if not i else '(')

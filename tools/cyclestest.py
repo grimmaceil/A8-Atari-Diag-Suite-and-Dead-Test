@@ -34,15 +34,85 @@ cyc-selects: cycles.selects(), the cartridge's select lines, as each
 machine decodes the address (the 400/800 Service Manual's Tables 4-2 and
 4-3: S4 and S5 by address alone; an XL/XE's MMU gives them only with RD4
 or RD5 high).
-cyc-run: sim.py --cycles on a small loop: every line of its output as
-sim.py gives it without --cycles (the same instructions in the same time:
-the cycles are py65's count), and its cycles: line, with a bus cycle for
-every clock (no WSYNC in the loop) and its reads and writes adding up.
+cyc-run: sim.py --cycles on a small loop in a cartridge (a diagnostic
+one: the OS jumps to it at once), beside the same run without --cycles:
+the same lines come, in the same order (their times differ: ANTIC takes
+cycles, and the reset hold comes first), and its cycles: line: a bus
+cycle for every clock from 0 (no gap), reads and writes and the cycles by
+who adding up, the idle ones the reset hold's. (Task 1's form of this
+check held every line equal to the plain run's; that relied on a loop with
+no DEC abs, which py65 counts 3 cycles, and no WSYNC. With ANTIC's cycles
+and the reset hold no --cycles run keeps a plain run's times.)
+
+The plan's Task 2 (ANTIC, the interrupts, the real OS from reset). The
+manual is the Altirra Hardware Reference Manual (Avery Lee, the 2026-01-02
+edition), its chapter 4; frame() below is its rules, written out apart
+from cycles.py's:
+cyc-dma-mode2 ... cyc-dma-modeF: a frame of a screen of that ANTIC mode
+(three blank instructions, four mode lines, the first with an LMS, the
+last with its DLI bit, a jump and wait), narrow, normal and wide: every
+clock of the frame is one bus cycle, and ANTIC's are the manual's, each at
+its cycle of its scan line with its address and the byte there: the
+instruction at cycle 1, an LMS's or jump's address at 6 and 7, the
+playfield's names, data and bytes (4.14: from clock 26, 18 or 10, or 28,
+20 or 12, every 2, 4 or 8, a character's data 3 clocks after its name on
+every line, nothing on cycle 106 or later), and refresh (nine from cycle
+25 every 4, a blocked one on the next free cycle, the others blocked
+meanwhile dropped; its address the count, nothing driving the data).
+cyc-dma-pm: the same with player and missile DMA (4.13: the missiles at
+cycle 0, the players at 2-5, lines 8-247; one-line and two-line
+addresses), and with an instruction that scrolls horizontally (a width
+wider, HSCROL / 2 clocks late).
+cyc-dma-dmactl: DMACTL written in the middle of a line (4.11's deadline:
+the normal playfield starts in that line when written by cycle 16, from
+the next line when written on cycle 17).
+cyc-wsync: a write to WSYNC (4.9): one more cycle goes on, the next read
+is held to cycle 105 and repeated on every cycle between ("Bus activity
+during WSYNC"); a write on cycle 103 still ends in its own line, one on
+cycle 104 waits for the next line's; when ANTIC has the cycle after the
+write, the instruction after starts over at cycle 105.
+cyc-nmi-vbi: the NMIs (4.8): a DLI on the last scan line of its mode line
+and the vertical blank's on line 248, each the 6502's 7-cycle sequence
+(64doc) through ($FFFA), begun at the first instruction boundary on cycle
+10 or later, NMIST reading $9F and $5F in the handler; and none with
+NMIEN's bit clear.
+cyc-irq: POKEY's IRQ (a key, as sim.py counts it): the 7-cycle sequence
+through ($FFFE) at the first instruction boundary of the key's line, P
+pushed with B clear; none while I is set.
+cyc-reset-hold: sim.py --cycles from power-on: the reset hold's clocks
+(35 ms on a 400/800, --resethold's, 1000 ms on an XL/XE) are idle cycles,
+then the 6502's reset: 7 cycles, the last two $FFFC and $FFFD with the OS
+ROM's bytes, and the first opcode from where they point.
+cyc-os-cold: the real OS's cold start. With the diag cartridge (the build's
+8 Mbit image) it checks for the cartridge and jumps through ($BFFE): on a
+400/800 (rev B) a read of $BFFC, INC $BFFC (read, the byte written back,
+the byte + 1 written: the cartridge sees two writes), $BFFC again, $BFFD,
+then the vector; on an XL/XE (rev 2) TRIG3, $BFFC, $BFFD, the vector; and
+the cartridge's first instruction comes from ($BFFE). That is before the
+OS sizes its RAM (a diagnostic cartridge gets nothing set up), so the RAM
+sizing is checked with a plain 8K cartridge made here: a write to the
+first byte of each 4K from $1000 up, the complement then the byte back,
+to $A000, where the cartridge is (a write to it too), then the
+cartridge's init through ($BFFE) and its start through ($BFFA).
+cyc-car: the build's 8 Mbit cartridge for 3 s, with --cycles and without:
+the banks of the cartridge: line are the same, in order, and cartridge A:
+has every one of them (the write after sta $D500,x's own dummy read).
+cyc-options: --cycles refuses the options it doesn't run with, a tape,
+and a run without --osrom, each with a message; a CycleMPU on a machine
+with no cycle_sink raises a clear error.
+The checks that run the real OS need its ROMs (rev B NTSC, XL/XE rev 2:
+ATARI_SHARE's _sysroms, as the suites) and, for the diag cartridge, the
+build (python tools/build.py).
 """
+import contextlib
+import io
+import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
+import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -279,6 +349,10 @@ def machine(op, pc, operand, r, pokes, cyc):
     return hw, mpu
 
 
+def state(m):
+    return m.a, m.x, m.y, m.sp, m.p, m.pc
+
+
 def check_opcodes():
     import cycles
     bad = []
@@ -317,7 +391,6 @@ def check_opcodes():
                 bad.append(f'{what}: who {sorted({c.who for c in got})}, not cpu')
             if mpu0.processorCycles - N0 != PY65_COUNT.get(op, len(got)):
                 bad.append(f'{what}: {len(got)} cycles, py65 counts {mpu0.processorCycles - N0}')
-            state = lambda m: (m.a, m.x, m.y, m.sp, m.p, m.pc)
             if state(mpu) != state(mpu0) or bytes(hw.ram) != after:
                 bad.append(f'{what}: A X Y S P PC {fmt_state(state(mpu))} and RAM'
                            f'{" changed" if bytes(hw.ram) != after else ""}, py65 {fmt_state(state(mpu0))}')
@@ -362,23 +435,609 @@ def check_selects():
     return not bad, f'{len(bad)} of {len(want)} differ' if bad else ''
 
 
-# A loop for cyc-run, at $2006 (a boot image's load + 6): INC zp, LDA abs,X,
-# STA abs,X, INX, BNE back, then JMP to the start
-LOOP = bytes([0xA2, 0x00,               # $2006 LDX #$00
-              0xE6, 0x80,               # $2008 INC $80
-              0xBD, 0x00, 0x30,         # $200A LDA $3000,X
-              0x9D, 0x00, 0x31,         # $200D STA $3100,X
-              0xE8,                     # $2010 INX
-              0xD0, 0xF5,               # $2011 BNE $2008
-              0x4C, 0x06, 0x20])        # $2013 JMP $2006
+ROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'  # (as the suites)
+OS800, OSXL = '0E86D61D', '1F9CD270'    # 400/800 OS rev B NTSC; XL/XE OS rev 2
+DIAG = ROOT / 'build' / 'diag-cart-8mbit.car'
+LINE, LINES = 114, 262                  # clocks in a scan line, scan lines in a frame (NTSC)
+FRAME = LINE * LINES
+HOLD800 = 62643                         # 35 ms of clocks (sim.py's 15.7 lines a ms)
+
+
+def sysrom(crc):
+    """The ROM in ROMS by the CRC32 its name ends with."""
+    f = next(iter(sorted(ROMS.glob(f'* - CRC {crc}.rom'))), None)
+    if f is None:
+        raise FileNotFoundError(f'no OS ROM with CRC {crc} in {ROMS} (ATARI_SHARE)')
+    return f
+
+
+def simrun(*args):
+    """sim.py's main() run here with these arguments: (its bus cycles, what
+    it printed, its exit status). The cycles are those its cycle_sink
+    took (its Tally, made to keep them), without the idle ones, which are
+    only counted (got.idle; got.idle_bad the first that isn't clock n of
+    the run, a read of $FFFF, or comes after another kind)."""
+    import cycles
+    tally, got = cycles.Tally, Kept()
+
+    class Keep(tally):
+        def __call__(self, c):
+            tally.__call__(self, c)
+            if c.who != 'idle':
+                got.append(c)
+            else:
+                if got.idle_bad is None and (got or c[:4] != (got.idle, 0xFFFF, 1, 0xFF)):
+                    got.idle_bad = c
+                got.idle += 1
+    argv, out, code = sys.argv, io.StringIO(), 0
+    cycles.Tally, sys.argv = Keep, ['sim.py', *map(str, args)]
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            sim.main()
+    except SystemExit as e:
+        code = e.code
+    finally:
+        cycles.Tally, sys.argv = tally, argv
+    return got, out.getvalue(), code
+
+
+class Kept(list):
+    idle, idle_bad = 0, None
+
+
+def car8k(path, rom):
+    """An 8K cartridge image as a .car (type 1)."""
+    path.write_bytes(b'CART' + struct.pack('>III', 1, sum(rom), 0) + bytes(rom))
+    return path
+
+
+# ANTIC, on sim.py's Atari with a program in RAM (no OS: the ROM is the
+# simulator's stand-in bytes, the font's too)
+
+def antic_machine(prog, xl=False, org=0x0600, vectors=None, keys=()):
+    """(the machine, its ANTIC, its 6502 at org with prog there, the list
+    its cycles go to). vectors: {address: byte} of the ROM's vectors."""
+    import cycles
+    hw = sim.Atari(0xC000, None, False, xl, False, list(keys))
+    hw.ram[:0xC000] = bytes((i * 5 + 1) & 0xFF for i in range(0xC000))
+    hw.ram[org:org + len(prog)] = bytes(prog)
+    hw.romover.update(vectors or {})
+    got = []
+    hw.cycle_sink = got.append
+    an = cycles.Antic(hw, 'xl' if xl else 'ras')
+    mpu = cycles.CycleMPU(memory=hw, pc=org, antic=an)
+    hw.mpu = mpu
+    mpu.sp = 0xFF
+    return hw, an, mpu, got
+
+
+def run_to(mpu, clock):
+    while mpu.processorCycles < clock:
+        mpu.step()
+
+
+def poke(regs):
+    """LDA #v, STA register for each (register, value)."""
+    out = []
+    for r, v in regs:
+        out += [0xA9, v, 0x8D, r & 0xFF, r >> 8]
+    return out
+
+
+A_HEIGHT = {2: 8, 3: 10, 4: 8, 5: 16, 6: 8, 7: 16, 8: 8, 9: 4, 10: 4, 11: 2, 12: 1, 13: 2, 14: 1,
+            15: 1}
+A_EVERY = {2: 2, 3: 2, 4: 2, 5: 2, 6: 4, 7: 4, 8: 8, 9: 8, 10: 4, 11: 4, 12: 4, 13: 2, 14: 2, 15: 2}
+A_FIRST = {1: 26, 2: 18, 3: 10}         # a character name's first clock: narrow, normal, wide
+A_CLOCKS = {1: 64, 2: 80, 3: 96}        # the playfield's clocks
+
+
+def frame(mem, dl, dmactl, chbase, pmbase, hscrol=0, width_at=None):
+    """A frame's DMA by the manual's rules (the module's docstring):
+    ({(scan line, cycle): (kind, address)} without the refresh; {scan
+    line: [refresh cycles]}). mem(a) is the byte at a. width_at: {scan
+    line: the playfield width (DMACTL bits 0-1) from that line on}, where
+    it isn't dmactl's all through."""
+    out, busy = {}, {y: set() for y in range(LINES)}
+    width = dmactl & 3
+    y, ms = 8, 0
+
+    def bump(a):
+        return a & 0xFC00 | (a + 1) & 0x03FF    # the display list's address counts in its 1K
+
+    def put(y, c, kind, a):
+        out[y, c] = (kind, a)
+        busy[y].add(c)
+    if dmactl & 0x0C:
+        one = dmactl & 0x10
+        for yy in range(8, 248):
+            put(yy, 0, 'missiles', (pmbase & 0xF8) << 8 | 0x300 | yy if one
+                else (pmbase & 0xFC) << 8 | 0x180 | yy >> 1)
+            if dmactl & 0x08:
+                for k in range(4):
+                    put(yy, 2 + k, 'player', (pmbase & 0xF8) << 8 | (4 + k) << 8 | yy if one
+                        else (pmbase & 0xFC) << 8 | (4 + k) << 7 | yy >> 1)
+    while y < 248 and dmactl & 0x20:
+        op = mem(dl)
+        put(y, 1, 'instruction', dl)
+        dl = bump(dl)
+        mode = op & 15
+        if mode == 0:
+            y += (op >> 4 & 7) + 1
+            continue
+        if mode == 1 or op & 0x40:
+            put(y, 6, 'address', dl)
+            put(y, 7, 'address', bump(dl))
+            a = mem(dl) | mem(bump(dl)) << 8
+            dl = bump(bump(dl))
+            if mode == 1:
+                dl = a
+                if op & 0x40:
+                    break           # (nothing more to the vertical blank)
+                y += 1
+                continue
+            ms = a
+        names = {}
+        for row in range(A_HEIGHT[mode]):
+            if y >= 248:
+                break
+            for k in sorted(width_at or ()):
+                if k <= y:
+                    width = width_at[k]
+            tier, late = width, 0
+            if tier and op & 0x10:              # horizontal scrolling: a width wider, HSCROL / 2 late
+                tier, late = min(3, tier + 1), hscrol >> 1
+            if tier:
+                for k in range(A_CLOCKS[tier] // A_EVERY[mode]):
+                    c = A_FIRST[tier] + late + k * A_EVERY[mode]
+                    if mode < 8:
+                        if row == 0:
+                            if c <= 105:
+                                put(y, c, 'name', ms)
+                                names[k] = mem(ms)
+                            ms = ms & 0xF000 | (ms + 1) & 0x0FFF
+                        r = row >> 1 if mode in (5, 7) else row & 7
+                        ch = ((chbase & 0xFC) << 8 | (names.get(k, 0) & 0x7F) << 3 | r if mode < 6
+                              else (chbase & 0xFE) << 8 | (names.get(k, 0) & 0x3F) << 3 | r)
+                        if c + 3 <= 105:
+                            put(y, c + 3, 'data', ch)
+                    elif row == 0:
+                        if c + 2 <= 105:
+                            put(y, c + 2, 'byte', ms)
+                        ms = ms & 0xF000 | (ms + 1) & 0x0FFF
+            y += 1
+    refresh = {}
+    for yy in range(LINES):
+        cyc, waiting, due = [], False, 0
+        for c in range(25, 107):
+            sched = (c - 25) % 4 == 0 and due < 9
+            if sched:
+                due += 1
+            if c in busy[yy]:
+                waiting = waiting or sched      # (one waits; others blocked meanwhile are dropped)
+            elif waiting or sched:
+                cyc.append(c)
+                waiting = False
+        refresh[yy] = cyc
+    return out, refresh
+
+
+def frame_check(got, hw, xl, want, refresh, f=1):
+    """The frame f of the cycles got against frame()'s: a list of what
+    differs (empty: the same)."""
+    bad = []
+    cyc = [c for c in got if f * FRAME <= c.n < (f + 1) * FRAME]
+    if [c.n for c in cyc] != list(range(f * FRAME, (f + 1) * FRAME)):
+        return [f'frame {f}: {len(cyc)} bus cycles for its {FRAME} clocks, or out of order']
+    have = {(c.n % FRAME // LINE, c.n % LINE): c for c in cyc if c.who == 'dma'}
+    ref = {k: c for k, c in have.items() if k[1] in refresh[k[0]] and k not in want}
+    for k in sorted(set(want) | set(have) - set(ref)):
+        c, w = have.get(k), want.get(k)
+        if c is None or w is None or c.addr != w[1] or not c.rw or c.data != hw[w[1]]:
+            bad.append(f'line {k[0]} cycle {k[1]}: '
+                       + ('no DMA' if c is None else f'DMA R ${c.addr:04X} = ${c.data:02X}')
+                       + ', the manual: ' + ('none' if w is None else f'{w[0]} ${w[1]:04X} = ${hw[w[1]]:02X}'))
+    for y in range(LINES):
+        if sorted(c for (yy, c) in ref if yy == y) != refresh[y]:
+            bad.append(f'line {y}: refresh at {sorted(c for (yy, c) in ref if yy == y)}, '
+                       f'the manual: {refresh[y]}')
+    order = [ref[k] for k in sorted(ref)]
+    by_n = {c.n: c for c in cyc}
+    for a, b in zip(order, order[1:]):
+        if b.addr != (a.addr + 1) & 0xFF:
+            bad.append(f'refresh addresses ${a.addr:04X} then ${b.addr:04X} (clock {b.n}): not the count')
+            break
+    for c in order[1:]:
+        v = 0xFF if xl else by_n[c.n - 1].data
+        if c.data != v or not c.rw:
+            bad.append(f'refresh at clock {c.n}: data ${c.data:02X}, not ${v:02X} (nothing drives the bus)')
+            break
+    if any(c.who not in ('cpu', 'dma') for c in cyc):
+        bad.append(f'who: {sorted({c.who for c in cyc})}')
+    return bad
+
+
+DL, SCREEN = 0x3000, 0x4FB0             # (the screen crosses $5000: its address wraps in its 4K)
+
+
+def screen(mode, dmactl, xl=False, pm=0x18, hscrol=None, frames=2):
+    """A frame of a screen of mode (the module's docstring) with DMACTL:
+    what differs from the manual's."""
+    m = mode | (0x10 if hscrol is not None else 0)
+    dlist = [0x70, 0x70, 0x70, 0x40 | m, SCREEN & 0xFF, SCREEN >> 8, m, m, 0x80 | m,
+             0x41, DL & 0xFF, DL >> 8]
+    prog = poke([(0xD402, DL & 0xFF), (0xD403, DL >> 8), (0xD409, 0xE0), (0xD407, pm),
+                 (0xD404, hscrol or 0), (0xD400, dmactl)]) + [0x4C, 0x1E, 0x06]   # JMP *
+    hw, an, mpu, got = antic_machine(prog, xl)
+    hw.ram[DL:DL + len(dlist)] = bytes(dlist)
+    run_to(mpu, frames * FRAME + 8)
+    want, refresh = frame(lambda a: hw[a], DL, dmactl, 0xE0, pm, hscrol or 0)
+    return frame_check(got, hw, xl, want, refresh, frames - 1)
+
+
+def check_dma(mode):
+    def check():
+        bad, n = [], 0
+        for dmactl, name in ((0x21, 'narrow'), (0x22, 'normal'), (0x23, 'wide')):
+            for xl in ((False, True) if dmactl == 0x22 else (False,)):
+                n += 1
+                bad += [f'{name}{", XL/XE" if xl else ""}: {b}' for b in screen(mode, dmactl, xl)]
+        for b in bad[:12]:
+            print('  ' + b)
+        return not bad, f'{len(bad)} differ' if bad else f'{n} frames'
+    return check
+
+
+def check_dma_pm():
+    bad = []
+    for dmactl, name in ((0x3E, 'players and missiles, one line'), (0x2E, 'two lines'),
+                         (0x26, 'missiles alone'), (0x2A, 'players (the missiles with them)')):
+        bad += [f'{name}: {b}' for b in screen(2, dmactl)]
+    for hs in (0, 6, 15):
+        for dmactl in (0x21, 0x22, 0x23):
+            for mode in (2, 6, 8, 15):
+                bad += [f'mode {mode:X}, DMACTL ${dmactl:02X}, HSCROL {hs}: {b}'
+                        for b in screen(mode, dmactl, hscrol=hs)]
+    for b in bad[:12]:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def nops(n):
+    return [0xEA] * n
+
+
+def lines_of(got):
+    """[(scan line counted from the clock's 0, cycle, the Cycle)]."""
+    return [(c.n // LINE, c.n % LINE, c) for c in got]
+
+
+def fmt_n(cyc):
+    return ' '.join(f'{c.n % LINE}:{c.who[0]}{"R" if c.rw else "W"}${c.addr:04X}' for c in cyc)
+
+
+def check_dmactl():
+    """DMACTL $20 (the display list alone) to $22 on a chosen cycle of scan
+    line 35, the fourth of a mode 2 line (every mode line with an LMS)."""
+    bad = []
+    for at, late in ((3, False), (16, False), (17, True)):
+        dlist = [0x70, 0x70, 0x70] + [0x42, SCREEN & 0xFF, SCREEN >> 8] * 6 + [0x41, DL & 0xFF, DL >> 8]
+        # after the WSYNC's NOP (its last cycle 105): to cycle 113, then to the write's cycle
+        burn = {3: nops(4), 16: nops(4) + nops(5) + [0x24, 0x80], 17: nops(4) + nops(7)}[at]
+        prog = (poke([(0xD402, DL & 0xFF), (0xD403, DL >> 8), (0xD409, 0xE0), (0xD400, 0x20)])
+                + [0xAD, 0x0B, 0xD4, 0xC9, 17, 0xD0, 0xF9,      # LDA VCOUNT / CMP #17 / BNE
+                   0xA9, 0x22, 0x8D, 0x0A, 0xD4, 0xEA]          # LDA #$22 / STA WSYNC / NOP
+                + burn + [0x8D, 0x00, 0xD4])                    # STA DMACTL
+        prog += [0x4C, (0x600 + len(prog)) & 0xFF, 0x06]        # JMP *
+        hw, an, mpu, got = antic_machine(prog)
+        hw.ram[DL:DL + len(dlist)] = bytes(dlist)
+        run_to(mpu, FRAME + 8)
+        wr = [(y, x) for y, x, c in lines_of(got) if c.addr == 0xD400 and not c.rw and c.data == 0x22]
+        if wr != [(35, at)]:
+            bad.append(f'cycle {at}: DMACTL written at (line, cycle) {wr}, not (35, {at}): the check\'s timing')
+            continue
+        want, refresh = frame(lambda a: hw[a], DL, 0x20, 0xE0, 0, width_at={0: 0, 36 if late else 35: 2})
+        bad += [f'written on cycle {at}: {b}' for b in frame_check(got, hw, False, want, refresh, 0)]
+    for b in bad[:12]:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def check_wsync():
+    bad = []
+    # 1: the write anywhere, then on cycle 109 (too late: the next line's 105), on 103 and on 104
+    prog = ([0xA9, 0x00, 0x8D, 0x0A, 0xD4, 0xEA,                # LDA #0 / STA WSYNC / NOP
+             0x8D, 0x0A, 0xD4, 0xEA]                            # STA WSYNC (from 106: on 109) / NOP
+            + [0x24, 0x80] + nops(48) + [0x8D, 0x0A, 0xD4, 0xEA]   # 99 cycles: STA WSYNC on 103 / NOP
+            + nops(50) + [0x8D, 0x0A, 0xD4, 0xEA]               # 100 cycles: on 104 / NOP
+            + [0x4C, 0x00, 0x07])
+    hw, an, mpu, got = antic_machine(prog)
+    hw.ram[0x700:0x703] = bytes([0x4C, 0x00, 0x07])
+    run_to(mpu, 8 * LINE)
+    cyc = lines_of(got)
+    wr = [i for i, (y, x, c) in enumerate(cyc) if c.addr == 0xD40A and not c.rw]
+    if [cyc[i][1] for i in wr[1:]] != [109, 103, 104]:
+        bad.append(f'WSYNC written on cycles {[cyc[i][1] for i in wr]}: after the first, 109, 103 and 104 '
+                   '(the halt ends at 105, the next instruction starts at 106)')
+    else:
+        for i, lines in zip(wr[1:], (1, 0, 1)):     # (the halt ends in the line after the write's, or its own)
+            y, x, w = cyc[i]
+            end = (y + lines) * LINE + 105
+            after = [c for c in got if w.n < c.n <= end + 1]
+            cpu = [c for c in after if c.who == 'cpu']
+            op = cpu[0]                             # the NOP's opcode, on the one cycle more
+            if (op.n != w.n + 1 or [c.n for c in after] != list(range(w.n + 1, end + 2))
+                    or any((c.addr, c.rw) != (op.addr + 1, 1) for c in cpu[1:-1])
+                    or cpu[-2].n != end or (cpu[-1].addr, cpu[-1].n) != (op.addr + 1, end + 1)
+                    or any((c.who == 'dma') != (25 <= c.n % LINE <= 57 and c.n % LINE % 4 == 1) for c in after)):
+                bad.append(f'WSYNC written on cycle {x}: not the next cycle the opcode at ${op.addr:04X}, then '
+                           f'${op.addr + 1:04X} read on every cycle ANTIC leaves to clock {end} (cycle 105), and '
+                           f'the next opcode at 106: {fmt_n(after[:6])} ... {fmt_n(after[-4:])}')
+    # 2: ANTIC (refresh, cycle 25) has the cycle after the write (on 24): the next instruction
+    # is held from its opcode, which is fetched on 105
+    prog = ([0xA9, 0x00, 0x8D, 0x0A, 0xD4, 0xEA]
+            + [0x24, 0x80] + nops(13) + [0x8D, 0x0A, 0xD4, 0xEA, 0xEA, 0x4C, 0x00, 0x07])
+    hw, an, mpu, got = antic_machine(prog)
+    hw.ram[0x700:0x703] = bytes([0x4C, 0x00, 0x07])
+    run_to(mpu, 5 * LINE)
+    cyc = lines_of(got)
+    wr = [i for i, (y, x, c) in enumerate(cyc) if c.addr == 0xD40A and not c.rw]
+    y, x, w = cyc[wr[1]]
+    end = y * LINE + 105
+    after = [c for c in got if w.n < c.n <= end + 1]
+    cpu = [c for c in after if c.who == 'cpu']
+    nop = 0x600 + len(prog) - 5
+    if (x != 24 or after[0].who != 'dma' or any(c.addr != nop for c in cpu[:-1])
+            or cpu[-2].n != end or (cpu[-1].addr, cpu[-1].n) != (nop + 1, end + 1)
+            or [c.n for c in after] != list(range(w.n + 1, end + 2))):
+        bad.append(f'WSYNC written on cycle {x} (24: refresh has 25): not the opcode at ${nop:04X} read on every '
+                   f'cycle ANTIC leaves to cycle 105, its next byte at 106: {fmt_n(after[:5])} ... {fmt_n(after[-3:])}')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def sequences(got, vec):
+    """The 6502's interrupt sequences through the vector at vec in got:
+    [the 7 cycles of each], or a string saying what is wrong with one."""
+    cpu = [c for c in got if c.who == 'cpu']
+    out = []
+    for i, c in enumerate(cpu):
+        if c.addr == vec:
+            s = cpu[i - 5:i + 2]
+            pc, sp = s[0].addr, s[2].addr
+            if ([(x.addr, x.rw) for x in s] != [(pc, 1), (pc, 1), (sp, 0), (0x100 | (sp - 1) & 0xFF, 0),
+                                                (0x100 | (sp - 2) & 0xFF, 0), (vec, 1), (vec + 1, 1)]
+                    or (s[2].data, s[3].data) != (pc >> 8, pc & 0xFF) or sp >> 8 != 1):
+                return f'the sequence through ${vec:04X} at clock {c.n}: {fmt_n(s)}'
+            out.append(s)
+    return out
+
+
+# PHA / LDA NMIST / STA $0500,X / INX / PLA / RTI
+HANDLER = [0x48, 0xAD, 0x0F, 0xD4, 0x9D, 0x00, 0x05, 0xE8, 0x68, 0x40]
+
+
+def check_nmi():
+    bad = []
+    dlist = [0x70, 0x70, 0xF0, 0x41, DL & 0xFF, DL >> 8]    # the DLI on scan line 31
+    for nmien, want in ((0xC0, [(31, 0x9F), (248, 0x5F)]), (0x40, [(248, 0x5F)]), (0x80, [(31, 0x9F)]),
+                        (0x00, [])):
+        prog = ([0xA2, 0x00] + poke([(0xD402, DL & 0xFF), (0xD403, DL >> 8), (0xD400, 0x20),
+                                     (0xD40E, nmien)]) + [0x4C, 0x16, 0x06])
+        hw, an, mpu, got = antic_machine(prog, vectors={0xFFFA: 0x00, 0xFFFB: 0x07})
+        hw.ram[0x700:0x700 + len(HANDLER)] = bytes(HANDLER)
+        hw.ram[DL:DL + len(dlist)] = bytes(dlist)
+        run_to(mpu, FRAME + 8)
+        seqs = sequences(got, 0xFFFA)
+        if isinstance(seqs, str):
+            bad.append(f'NMIEN ${nmien:02X}: {seqs}')
+            continue
+        where = [(s[0].n // LINE, s[0].n % LINE) for s in seqs]
+        # the first instruction boundary on cycle 10 or later: the loop's JMP (3 cycles, no DMA
+        # on those cycles of these lines) puts it on 10, 11 or 12
+        if [y for y, x in where] != [y for y, v in want] or any(not 10 <= x <= 12 for y, x in where):
+            bad.append(f'NMIEN ${nmien:02X}: NMIs begun at (line, cycle) {where}, not lines '
+                       f'{[y for y, v in want]}, at the first boundary from cycle 10')
+        for s in seqs:
+            prev = [c for c in got if c.n == s[0].n - 3][0]
+            if (prev.addr, prev.who) != (0x616, 'cpu') or [c.n for c in s] != list(range(s[0].n, s[0].n + 7)):
+                bad.append(f'NMIEN ${nmien:02X}: the NMI at clock {s[0].n} not at an instruction boundary, '
+                           'or not 7 cycles in a row')
+            if s[4].data & 0x10:
+                bad.append(f'NMIEN ${nmien:02X}: P pushed with B set (${s[4].data:02X})')
+        seen = list(hw.ram[0x500:0x500 + len(seqs)])
+        if seen != [v for y, v in want]:
+            bad.append(f'NMIEN ${nmien:02X}: NMIST read {[f"${v:02X}" for v in seen]} in the handler, '
+                       f'not {[f"${v:02X}" for y, v in want]}')
+        if hw.nmis != sum(1 for y, v in want if y == 248):
+            bad.append(f'NMIEN ${nmien:02X}: {hw.nmis} VBIs counted')
+        if an.nmist | 0x1F != 0x5F:
+            bad.append(f'NMIEN ${nmien:02X}: NMIST ${an.nmist | 0x1F:02X} after line 248, not $5F (the bit '
+                       'is set whatever NMIEN has)')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def check_irq():
+    bad = []
+    key = 300                               # the scan line a key goes down on
+    for cli in (True, False):
+        prog = [0xA9, 0x40, 0x8D, 0x0E, 0xD2, 0x58 if cli else 0x78, 0x4C, 0x06, 0x06]   # IRQEN $40 / CLI / JMP *
+        hw, an, mpu, got = antic_machine(prog, vectors={0xFFFE: 0x00, 0xFFFF: 0x07},
+                                         keys=[(key, key + 4000)])
+        hw.ram[0x700:0x706] = bytes([0xA9, 0x00, 0x8D, 0x0E, 0xD2, 0x40])   # LDA #0 / STA IRQEN / RTI
+        run_to(mpu, FRAME * 2)
+        seqs = sequences(got, 0xFFFE)
+        if isinstance(seqs, str):
+            bad.append(seqs)
+        elif not cli:
+            if seqs:
+                bad.append(f'{len(seqs)} IRQs taken with I set')
+        elif len(seqs) != 1:
+            bad.append(f'{len(seqs)} IRQs for one key (IRQEN cleared in the handler)')
+        else:
+            s = seqs[0]
+            if not key * LINE <= s[0].n < key * LINE + 3 or [c.n for c in s] != list(range(s[0].n, s[0].n + 7)):
+                bad.append(f'the IRQ begun at clock {s[0].n} (line {s[0].n // LINE}, cycle {s[0].n % LINE}), '
+                           f'not at the first instruction boundary of line {key}')
+            if s[4].data & 0x14:
+                bad.append(f'P pushed ${s[4].data:02X}: B or I set')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def check_reset_hold():
+    bad = []
+    for name, crc, opts, hold in (('400/800', OS800, [], HOLD800),
+                                  ('400/800 --resethold 10', OS800, ['--resethold', '10'], 17898),
+                                  ('XL/XE', OSXL, ['--xl'], 1789800)):
+        rom = sysrom(crc)
+        got, out, code = simrun(DIAG, '--osrom', rom, '--cycles', '--until', hold / LINE / 15.7 / 1000 + 0.002,
+                                *opts)
+        if code:
+            bad.append(f'{name}: sim.py exit {code}: {out.strip()[-200:]}')
+            continue
+        if got.idle != hold or got.idle_bad is not None or len(got) < 20:
+            bad.append(f'{name}: not {hold} idle clocks first (reads of $FFFF, nothing selected), then '
+                       f'none: {got.idle} idle cycles, the first wrong one {got.idle_bad}')
+            continue
+        img = rom.read_bytes()
+        vec = img[-4] | img[-3] << 8
+        cpu = [c for c in got if c.who == 'cpu'][:8]
+        seq = [(c.addr, c.rw) for c in cpu]
+        pc, sp = cpu[0].addr, cpu[2].addr
+        if (seq[:7] != [(pc, 1), (pc, 1), (sp, 1), (0x100 | (sp - 1) & 0xFF, 1), (0x100 | (sp - 2) & 0xFF, 1),
+                        (0xFFFC, 1), (0xFFFD, 1)] or sp >> 8 != 1
+                or (cpu[5].data, cpu[6].data) != (img[-4], img[-3]) or seq[7] != (vec, 1)):
+            bad.append(f'{name}: after the hold not the reset\'s 7 cycles to $FFFC/$FFFD (${img[-4]:02X}, '
+                       f'${img[-3]:02X}) and the opcode at ${vec:04X}: '
+                       + ' '.join(f'R${a:04X}' if rw else f'W${a:04X}' for a, rw in seq))
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def subseq(cyc, want):
+    """want, [(address, R/W)], in order in cyc (other cycles between)."""
+    i = 0
+    for c in cyc:
+        if i < len(want) and (c.addr, 'R' if c.rw else 'W') == want[i]:
+            i += 1
+    return i == len(want)
+
+
+def check_os_cold():
+    bad = []
+    car = DIAG.read_bytes()[16:]
+    start = car[0x1FFE] | car[0x1FFF] << 8
+    show = lambda seq: ' '.join(f'{rw}${a:04X}' for a, rw in seq)
+    with tempfile.TemporaryDirectory() as d:
+        rom = bytearray(0x2000)                 # a plain cartridge: init an RTS, its start a loop
+        rom[0:3], rom[0x10] = bytes([0x4C, 0x00, 0xA0]), 0x60
+        rom[0x1FFA:0x2000] = bytes([0x00, 0xA0, 0x00, 0x04, 0x10, 0xA0])
+        plain = car8k(Path(d) / 'plain8k.car', rom)
+        for name, crc, opts in (('400/800', OS800, []), ('XL/XE', OSXL, ['--xl', '--resethold', '35'])):
+            xl = bool(opts)
+            # the diag cartridge: the check, then its first instruction from ($BFFE)
+            got, out, code = simrun(DIAG, '--osrom', sysrom(crc), '--cycles', '--until', 0.2, *opts)
+            cpu = [c for c in got if c.who == 'cpu']
+            ent = next((i for i, c in enumerate(cpu) if c.addr == 0xBFFF), None)
+            if code or ent is None:
+                bad.append(f'{name}: the diag cartridge: sim.py exit {code}, ($BFFE) '
+                           f'{"not " if ent is None else ""}read: {out.strip()[-200:]}')
+                continue
+            win = [(c.addr, 'R' if c.rw else 'W') for c in cpu[:ent + 2]
+                   if 0xA000 <= c.addr < 0xC000 or c.addr == 0xD013]
+            want = ([(0xD013, 'R'), (0xBFFC, 'R'), (0xBFFD, 'R'), (0xBFFE, 'R'), (0xBFFF, 'R'), (start, 'R')]
+                    if xl else
+                    [(0xBFFC, 'R'), (0xBFFC, 'R'), (0xBFFC, 'W'), (0xBFFC, 'W'), (0xBFFC, 'R'), (0xBFFD, 'R'),
+                     (0xBFFE, 'R'), (0xBFFF, 'R'), (start, 'R')])
+            if win != want:
+                bad.append(f'{name}: the diag cartridge: its window\'s cycles to its start {show(win)}, '
+                           f'not {show(want)}')
+            elif not xl:
+                inc = [c.data for c in cpu[:ent] if c.addr == 0xBFFC]
+                if inc != [car[0x1FFC]] * 3 + [(car[0x1FFC] + 1) & 0xFF, car[0x1FFC]]:
+                    bad.append(f'{name}: INC $BFFC\'s data {inc}')
+            if any(not c.rw and 0x200 <= c.addr < 0xC000 and c.addr != 0xBFFC for c in cpu[:ent]):
+                bad.append(f'{name}: RAM written before the diag cartridge\'s start')
+            # a plain cartridge: the RAM sizing, its init and its start
+            got, out, code = simrun(plain, '--osrom', sysrom(crc), '--cycles', '--until', 1.6 if xl else 0.6,
+                                    *opts)
+            cpu = [c for c in got if c.who == 'cpu']
+            if code or not cpu:
+                bad.append(f'{name}: a plain cartridge: sim.py exit {code}: {out.strip()[-200:]}')
+                continue
+            # each step's first byte (rev B: every 4K from $1000; XL/XE rev 2: every page from
+            # $2800): read, its complement written ((zp),Y: the address read first), read
+            # back, and the byte written back; at $A000 the cartridge, which doesn't keep it
+            step, per = (0x100, 'RRWRRWR') if xl else (0x1000, 'RRWRRW')
+            first = 0x2800 if xl else 0x1000
+            sizing = [(a, rw) for a in range(first, 0xA000, step) for rw in per]
+            page = [c for c in cpu if c.addr % step == 0 and first <= c.addr <= 0xA000]
+            if [(c.addr, 'R' if c.rw else 'W') for c in page[:len(sizing)]] != sizing:
+                bad.append(f'{name}: a plain cartridge: the RAM sizing\'s cycles begin '
+                           f'{show([(c.addr, "R" if c.rw else "W") for c in page[:14]])}')
+            wrote = [c.data for c in page[:len(per)] if not c.rw]
+            if len(wrote) != 2 or wrote[0] ^ wrote[1] != 0xFF:
+                bad.append(f'{name}: a plain cartridge: ${first:04X} written {wrote}: not a byte\'s '
+                           'complement, then the byte')
+            top = [c for c in page[len(sizing):] if c.addr == 0xA000][:4]
+            if [(c.rw, c.data) for c in top if not c.rw] != [(0, rom[0] ^ 0xFF)]:
+                bad.append(f'{name}: a plain cartridge: at $A000 not one write, of its byte\'s complement: '
+                           f'{show([(c.addr, "R" if c.rw else "W") for c in top])}')
+            if not subseq(cpu, [(0xBFFE, 'R'), (0xBFFF, 'R'), (0xA010, 'R'), (0xBFFA, 'R'), (0xBFFB, 'R'),
+                                (0xA000, 'R'), (0xA001, 'R'), (0xA002, 'R'), (0xA000, 'R')]):
+                bad.append(f'{name}: a plain cartridge: not its init through ($BFFE) and its start through ($BFFA)')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def banks(out, label):
+    ln = next((x for x in out.splitlines() if x.startswith(label + ':')), '')
+    return re.findall(r'(?:bank \d+|off)(?: A=\d+)?', ln)
+
+
+def check_car():
+    rom = sysrom(OS800)
+    run = lambda *x: subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(DIAG), '--osrom', str(rom),
+                                     '--until', '3', *x], capture_output=True, text=True, timeout=900)
+    plain, cyc = run(), run('--cycles')
+    if plain.returncode or cyc.returncode:
+        return False, f'sim.py exit {plain.returncode}, with --cycles {cyc.returncode}: {cyc.stderr.strip()[-300:]}'
+    a, b = banks(plain.stdout, 'cartridge'), banks(cyc.stdout, 'cartridge')
+    n = min(len(a), len(b))
+    if n < 3 or a[:n] != b[:n]:
+        return False, f'cartridge: the banks {b} with --cycles, {a} without'
+    wa, wb = banks(plain.stdout, 'cartridge A'), banks(cyc.stdout, 'cartridge A')
+    if [w.split(' A=')[0] for w in wb] != b or wa[1:n] != wb[1:n]:
+        # (the first bank's A is the machine's at the cartridge's start: the OS's, where a plain run has 0)
+        return False, f'cartridge A: {wb} with --cycles (cartridge: {b}), {wa} without'
+    return True, f'{n} banks: {", ".join(wb[:n])}'
+
+
+# A loop for cyc-run, a diagnostic cartridge's code at $A000: INC zp,
+# LDA abs,X, STA abs,X, INX, BNE back, then JMP to the start
+LOOP = bytes([0xA2, 0x00,               # $A000 LDX #$00
+              0xE6, 0x80,               # $A002 INC $80
+              0xBD, 0x00, 0x30,         # $A004 LDA $3000,X
+              0x9D, 0x00, 0x31,         # $A007 STA $3100,X
+              0xE8,                     # $A00A INX
+              0xD0, 0xF5,               # $A00B BNE $A002
+              0x4C, 0x00, 0xA0])        # $A00D JMP $A000
 
 
 def check_run():
+    rom = bytearray(0x2000)
+    rom[:len(LOOP)] = LOOP
+    rom[0x1FFC:0x2000] = bytes([0x00, 0x80, 0x00, 0xA0])    # a diagnostic cartridge, entered at $A000
     with tempfile.TemporaryDirectory() as d:
-        img = Path(d) / 'loop.bin'
-        img.write_bytes(bytes([0, 1, 0x00, 0x20, 0, 0]) + LOOP)   # (sim.py runs a raw image at load + 6)
-        run = lambda *x: subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(img),
-                                         '--until', '0.05', *x],
+        img = car8k(Path(d) / 'loop.car', rom)
+        run = lambda *x: subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(img), '--osrom',
+                                         str(sysrom(OS800)), '--until', '0.1', *x],
                                         capture_output=True, text=True, timeout=600)
         plain, cyc = run(), run('--cycles')
     if plain.returncode or cyc.returncode:
@@ -389,18 +1048,55 @@ def check_run():
     tally = [ln for ln in lines if ln.startswith('cycles:')]
     if len(tally) != 1:
         return False, f'{len(tally)} cycles: lines with --cycles'
-    if [ln for ln in lines if not ln.startswith('cycles:')] != plain.stdout.splitlines():
-        return False, 'with --cycles the other lines differ'
-    m = re.match(r'cycles: (\d+) bus cycles, clock (\d+) to (\d+): (\d+) reads, (\d+) writes; cpu (\d+)$',
-                 tally[0])
+    label = lambda out: [re.split(r'[:$|]| at | \d', ln)[0] for ln in out if not ln.startswith('cycles:')]
+    if label(lines) != label(plain.stdout.splitlines()):
+        return False, 'with --cycles the other lines are not the plain run\'s lines'
+    m = re.match(r'cycles: (\d+) bus cycles, clock (\d+) to (\d+): (\d+) reads, (\d+) writes; '
+                 r'cpu (\d+), dma (\d+), idle (\d+)$', tally[0])
     if not m:
         return False, f'not the cycles: line: {tally[0]}'
-    total, first, last, reads, writes, cpu = map(int, m.groups())
-    ok = total > 80_000 and total == last - first + 1 == reads + writes == cpu and first == 0   # (0.05 s: 89,600 clocks)
+    total, first, last, reads, writes, cpu, dma, idle = map(int, m.groups())
+    ok = (total > 170_000 and total == last - first + 1 == reads + writes == cpu + dma + idle   # (0.1 s: 179,000)
+          and first == 0 and idle == HOLD800 and dma >= 9 * ((total - idle) // LINE - 1))
     return ok, tally[0]
 
 
-CHECKS = {'cyc-opcodes': check_opcodes, 'cyc-selects': check_selects, 'cyc-run': check_run}
+def check_options():
+    import cycles
+    bad = []
+    rom = sysrom(OS800)
+    for args, say in ((['--nopokey'], '--cycles: not with --nopokey'),
+                      (['--xe'], '--cycles: not with --xe'),
+                      (['--auto', '--romtrap'], '--cycles: not with --auto, --romtrap'),
+                      (['--pal'], '--cycles: not with --pal')):
+        got, out, code = simrun(DIAG, '--osrom', rom, '--cycles', '--until', 0.05, *args)
+        if code != 2 or say not in out or got or got.idle:
+            bad.append(f'{" ".join(args)}: exit {code}, {out.strip()[-160:]!r}: not refused with "{say}"')
+    for args, say in (([DIAG, '--cycles'], '--cycles: a cartridge (.car) and --osrom'),
+                      ([ROOT / 'build' / 'diag-8k-01-ram.cas', '--osrom', rom, '--cycles'],
+                       '--cycles: a cartridge (.car) and --osrom'),
+                      ([DIAG, '--osrom', rom, '--resethold', '35'], '--resethold: with --cycles')):
+        got, out, code = simrun(*args, '--until', 0.05)
+        if code != 2 or say not in out or got or got.idle:
+            bad.append(f'{" ".join(map(str, args))}: exit {code}, {out.strip()[-160:]!r}: not refused with "{say}"')
+    hw = sim.Atari(0xC000, None, False, False, False, [])
+    try:
+        cycles.CycleMPU(memory=hw)
+        bad.append('a CycleMPU on a machine with no cycle_sink: no error')
+    except ValueError as e:
+        if 'cycle_sink' not in str(e):
+            bad.append(f'a CycleMPU on a machine with no cycle_sink: {e}')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+CHECKS = {'cyc-opcodes': check_opcodes, 'cyc-selects': check_selects,
+          **{f'cyc-dma-mode{m:X}': check_dma(m) for m in range(2, 16)},
+          'cyc-dma-pm': check_dma_pm, 'cyc-dma-dmactl': check_dmactl, 'cyc-wsync': check_wsync,
+          'cyc-nmi-vbi': check_nmi, 'cyc-irq': check_irq, 'cyc-reset-hold': check_reset_hold,
+          'cyc-os-cold': check_os_cold, 'cyc-car': check_car, 'cyc-run': check_run,
+          'cyc-options': check_options}
 
 
 def main():
@@ -413,6 +1109,7 @@ def main():
         try:
             ok, why = CHECKS[n]()
         except Exception as e:            # (a check that can't run fails)
+            traceback.print_exc()
             ok, why = False, f'{type(e).__name__}: {e}'
         print(f'{n}: {"PASS" if ok else "FAIL"}' + (f' ({why})' if why else ''))
         sys.stdout.flush()
