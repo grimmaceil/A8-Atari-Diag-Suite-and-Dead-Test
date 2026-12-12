@@ -72,8 +72,10 @@ def selects(addr, machine, rd4=True, rd5=True):
     low), for a bus cycle at addr on machine 'ras' (a 400/800) or 'xl'
     (an XL/XE). The 400/800 decodes them from the address alone: S4
     $8000-$9FFF and S5 $A000-$BFFF are outputs of the memory map decoder
-    Z103 (A13-A15; the 400/800 System Service Manual's Table 4-2), whatever
-    RD4 and RD5 say; CCTL, $D500-$D5FF, is the I/O decoder's (Table 4-3).
+    Z103 (A13-A15; the 400/800 System Service Manual's Table 4-2, the
+    400's board, by which it describes the 800's), whatever RD4 and RD5
+    say; CCTL, $D500-$D5FF, is the I/O decoder's Y5, "External Select"
+    (Table 4-3).
     An XL/XE's MMU gives S4 only while the cartridge holds RD4 high, and
     S5 only with RD5 high (the project's reading, and the MiSTer core's
     model: docs/design/atari-rom-sockets.md's Sources); CCTL by address.

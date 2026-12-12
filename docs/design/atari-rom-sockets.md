@@ -341,7 +341,7 @@ mode") rests on.
 | Document | Where in it | URL |
 |---|---|---|
 | Documentation for the NMOS 65xx/85xx Instruction Set (64doc, `6502_cpu.txt`), John West and Marko Mäkelä, rev 1.8, 1994-06-03 | "6510 Instruction Timing": every addressing mode's cycles (`ACCESS`, and `cyclestest.py`'s `expect()`, row by row) | https://www.nesdev.org/6502_cpu.txt |
-| ATARI 400/800 System Service Manual (`400_800sm.pdf` in `.superpowers/refs/`) | 4.3.2.4, Table 4-2 (the memory map decoder Z103: S4 and S5 from A13-A15); 4.3.2.5, Table 4-3 (the I/O decoder Z105: CCTL) | https://archive.org/details/Atari400800SystemServiceManual1981-04 |
+| ATARI 400/800 System Service Manual (`400_800sm.pdf` in `.superpowers/refs/`) | 4.3.2.4, Table 4-2 (the memory map decoder Z103: S4 and S5 from A13-A15 alone); 4.3.2.5, Table 4-3 (the I/O decoder Z105: Y5, "External Select", $D5xx: CCTL). Both are the 400's board; the manual describes the 800's by it (4.3.3) | https://archive.org/details/Atari400800SystemServiceManual1981-04 |
 | The MiSTer Atari800 core's `rtl/common/a8core/address_decoder.vhdl` (the fault core's fork, read 2026-12-12) | `:1372`, `:1400`: S4 and S5 asserted only while the cartridge's RD4 or RD5 is high (the core does so on its 400/800 setting too, where the Service Manual's decoder doesn't) | https://github.com/MiSTer-devel/Atari800_MiSTer |
 
 An XL/XE's MMU gating S4 and S5 with RD4 and RD5 (`selects()`) is the
