@@ -593,9 +593,11 @@ while held.
 
 A POKEY that goes out in the middle of a round is caught at the next
 press at the latest: the press doesn't go on to the tests, the next
-round starts, and that round is POKEY out's. (On an XL/XE a POKEY lost
-while a pass is held leaves the pass on the screen until a press: that
-screen is timed on POKEY.)
+round starts, and that round is POKEY out's. **A known gap in this
+build:** on an XL/XE, if POKEY goes out while a pass is held on the
+screen, the pass stays there until you press START or fire (that screen
+is timed on POKEY); the press then starts POKEY out's rounds. A 400/800
+goes on by itself.
 
 The beeps come out a little lower and longer than the tune's
 (the speaker's are timed by counting, and the machine's own memory

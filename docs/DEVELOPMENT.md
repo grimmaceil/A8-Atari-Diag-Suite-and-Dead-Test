@@ -1578,7 +1578,14 @@ before the hold).
       stuck VCOUNT, a bus that reads $D4 or $FF and a varying bus all
       fail. It takes up to 1.3 frames when it passes, 33 ms when VCOUNT
       is stuck. (The line sync before X is taken matters: read late in
-      a line, VCOUNT is two more after two line syncs.)
+      a line, VCOUNT is two more after two line syncs.) Every read
+      after a line sync waits six NOPs (`PFNOP`, v0.16.3): the CPU goes
+      on from WSYNC at cycle 105 and VCOUNT steps at cycle 111 (the
+      MiSTer core's `antic.vhdl`, hcount $D2 and $DE), so v0.16.2's two
+      reads straddled the step and the probe failed on about every
+      second show of a good machine. `sim.py --realline` has that
+      timing (`pl-good-real`, `-xl-real`, `pl-vc0-real`); the default
+      still puts both at a line's start.
     - Both pass: **the kernel show**. `KSETUP` (the chips, the show
       bank's too: its bytes there are as they were), `KTIMER count`:
       timers 1+2 joined at 15 kHz count the line (IRQST bit 1), timer 4
@@ -1693,6 +1700,9 @@ before the hold).
     `ho_out` is the next round. A POKEY-out round never reaches it; it
     is for a POKEY lost between the round's probes and a press
     (`pk-late-pass-xl`).
+  - **A known gap** (`KNOWN_GAPS`: `pk-late-pass-xl-nokey`, cured by
+    Task 11's heartbeat): on an XL/XE's $FF bus a POKEY lost in a
+    pass's hold leaves the pass up until START or fire.
   - **Not built here:** the words on the console speaker (Task 12);
     stage A's results page (C16: with POKEY out stage A's rows are not
     shown); the RAM screen's heartbeat (Task 11: on an XL/XE a POKEY
@@ -3943,7 +3953,9 @@ before; D3's FX5),
 `--pokeyt4until SECS` (with `--pokeyt4dead`: dead only until SECS, then
 working), `--pokeyt4from SECS` (timer 4 never runs out from SECS on),
 `--noantic` (no ANTIC: $D400-$D4FF the empty bus, WSYNC returns at
-once, no picture), `--turbo N` (the CPU N times as fast as the chips, 2, 4 or 8: the
+once, no picture), `--realline` (the chip's line timing for WSYNC and
+VCOUNT: the CPU goes on at cycle 105, VCOUNT steps at cycle 111),
+`--turbo N` (the CPU N times as fast as the chips, 2, 4 or 8: the
 MiSTer's turbo), `--seed N` (the noise's seed, 9 if not given; given, it
 reseeds `--romflaky`, `--basicflaky` and `--floatnoise` too),
 `--piadead`, `--nopia` (no PIA at all: $D300-$D3FF read the machine's

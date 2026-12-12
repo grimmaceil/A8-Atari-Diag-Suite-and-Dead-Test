@@ -7,6 +7,14 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Fix round for the plain show and POKEY out** (v0.16.3; the review
+    of v0.16.2): the frame-clock probe (`P_FRAME`) read VCOUNT once
+    before and once after its step on a real machine's line timing and
+    failed about every second time, so a good machine's no-RAM lines
+    came on the plain screen by chance: its reads now wait past the
+    line's end (`sim.py --realline`, `pl-good-real`). One more known gap,
+    listed: on an XL/XE a POKEY lost while a pass is held leaves the
+    pass up until START or fire.
   - **POKEY out: the dead test stays and loops its tests by itself**
     (v0.16.2; ruling F14, Mike: "when pokey is out the input is
     triggered by the floating bus ... stop at the dead test and cycle

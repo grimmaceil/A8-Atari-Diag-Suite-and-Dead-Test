@@ -142,6 +142,21 @@ The other chips' faults (the dead test's chip checks):
                            and 2 work): a timer that dies in the middle of
                            a round (the plain show: the flow-first plan's
                            Task 10)
+  --realline               ANTIC's line timing as the chip has it, for WSYNC
+                           and VCOUNT alone (the default is a line's start
+                           for both): a WSYNC write lets the CPU go on at
+                           cycle 105 of the line (the next line's, written
+                           from cycle 104 on), and VCOUNT's line counter
+                           steps at cycle 111, three cycles before the
+                           line's end; a read of VCOUNT is taken on the
+                           instruction's fourth cycle. (The MiSTer core's
+                           antic.vhdl: hcount $D2, "cycle 105 - reset
+                           wsync"; $DE, "Increment vcount immediately
+                           before cycle 111"; $E3 the wrap after 227 half
+                           cycles.) So a read right after a WSYNC is before
+                           the step and one six cycles later is after it:
+                           P_FRAME's two reads (the review of the plain
+                           show)
   --noantic                no ANTIC at all (the fault suite's N14): every
                            read of $D400-$D4FF is the machine's own empty
                            bus (VCOUNT too), writes there are kept nowhere
@@ -478,6 +493,7 @@ class Atari:
         self.t4until = None      # --pokeyt4until: dead only until this line
         self.t4from = None       # --pokeyt4from: timer 4 dead from this line on
         self.noantic = False     # --noantic: no ANTIC, $D400-$D4FF the empty bus
+        self.realline = False    # --realline: WSYNC lets go at cycle 105, VCOUNT steps at 111
         self.t4fast = True       # timer 4's counter on a 1-tick period (its AUDF 0
                                  # at the last STIMER, or none since power-on)
         self.t4latch = False     # IRQST bit 2 latched by IRQEN set while it was
@@ -946,7 +962,10 @@ class Atari:
             if a == 0xD40B:
                 if self.vstuck is not None:
                     return self.vstuck
-                v = (self.line % self.frame_lines) // 2
+                ln = self.line
+                if self.realline:    # (the read's cycle, its fourth; the step at 111)
+                    ln = (self.mpu.processorCycles // self.turbo + 3 + 3) // 114
+                v = (ln % self.frame_lines) // 2
                 return v if self.vtop is None else min(v, self.vtop)
             if a == 0xD014:
                 return 0x01 if self.pal else 0x0F
@@ -1168,7 +1187,13 @@ class Atari:
                     old = self.line - 3 * self.frame_lines
                     self.dma0 = next((x for ln, x in reversed(self.dmaw) if ln <= old), self.dma0)
                     self.dmaw = [w for w in self.dmaw if w[0] > old]
-            if a == 0xD40A:
+            if a == 0xD40A and self.realline:
+                # the CPU goes on at cycle 105 (py65 adds the store's four
+                # cycles after this: the next instruction starts there)
+                c = self.mpu.processorCycles // self.turbo
+                at = c - c % 114 + 105 + (114 if c % 114 + 3 >= 104 else 0)
+                self.mpu.processorCycles = (at - 4) * self.turbo
+            elif a == 0xD40A:
                 self.mpu.processorCycles = (self.line + 1) * 114 * self.turbo
             elif a in (0xD01A, 0xD200, 0xD201, 0xD01F, 0xD40E, 0xD400,
                        0xD402, 0xD403, 0xD302, 0xD301, 0xD017, 0xD018,
@@ -1894,6 +1919,9 @@ def main():
                     help='with --pokeyt4dead: timer 4 dead only until SECS seconds, then working')
     ap.add_argument('--pokeyt4from', type=float, default=None, metavar='SECS',
                     help='timer 4 never runs out from SECS seconds on (RANDOM, timers 1 and 2 alive)')
+    ap.add_argument('--realline', action='store_true',
+                    help="WSYNC lets the CPU go on at cycle 105 and VCOUNT steps at cycle 111 "
+                    "(the chip's line timing; the default: both at a line's start)")
     ap.add_argument('--noantic', action='store_true',
                     help="no ANTIC: $D400-$D4FF read the machine's empty bus and keep nothing; "
                     'WSYNC returns at once, no DMA, no NMI, no picture')
@@ -2086,6 +2114,7 @@ def main():
     if a.pokeyt4from is not None:
         hw.t4from = to_line(a.pokeyt4from)
     hw.noantic = a.noantic
+    hw.realline = a.realline
     hw.turbo = a.turbo
     hw.seed(a.seed)
     hw.nopia, hw.nogtia = a.nopia, a.nogtia or a.nogtiaat is not None

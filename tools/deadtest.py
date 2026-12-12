@@ -885,21 +885,22 @@ def plainshow(t0, t1):
     screen from t0 to t1 s that shows an OS or chip line (LINEROW) has no
     ZERO PAGE row (the kernel show's RAM rows), and one at least shows a
     line."""
-    return ('fn', t1, functools.partial(_show, False, t0, t1))
+    return ('fn', t1, functools.partial(_show, False, t0, t1, 1))
 
 
-def kernelshow(t0, t1):
+def kernelshow(t0, t1, least=1):
     """('fn', ...): the kernel show: every screen from t0 to t1 s that
     shows an OS or chip line has the ZERO PAGE row (the frame kernel's RAM
-    rows above the line), and the cartridge enters no plain bank
+    rows above the line), least of them at least (1: never a pass on a
+    run that shows no line), and the cartridge enters no plain bank
     (plainbanks(): sim.py's cartridge: line) in that time. (With --turbo
     the simulator's picture of the kernel's screen is the title row alone:
-    the bank rule carries it, and the check's own line, on the console or
-    the screen, says the turns ran.)"""
-    return ('fn', t1, functools.partial(_show, True, t0, t1))
+    least 0 there, the bank rule carries it, and the check's own line on
+    the console says the turns ran.)"""
+    return ('fn', t1, functools.partial(_show, True, t0, t1, least))
 
 
-def _show(kernel, t0, t1, screens, events, out):
+def _show(kernel, t0, t1, least, screens, events, out):
     looks = [(t, sc) for t, sc in sorted(screens.items()) if t0 <= t <= t1 and LINEROW.search(sc)]
     wrong = [(t, LINEROW.search(sc)[1]) for t, sc in looks if bool(RAMROW.search(sc)) != kernel]
     miss = [f'{t} s: {text!r} {"without" if kernel else "under"} the RAM rows: not the '
@@ -909,6 +910,9 @@ def _show(kernel, t0, t1, screens, events, out):
         into = [t for t, b in carlog(out) if b in pb and t0 <= t <= t1]
         if into:
             miss.append(f'{into[0]} s: a plain bank entered ({len(into)} times {t0}-{t1} s)')
+        if len(looks) < least:
+            miss.append(f'{t0}-{t1} s: {len(looks)} screens show an OS or chip line, '
+                        f'{least} wanted')
     elif not looks:
         miss.append(f'{t0}-{t1} s: no screen shows an OS or chip line')
     return miss
@@ -2680,12 +2684,32 @@ CHECKS = {
     # simulator's picture of the kernel's screen is the title row alone
     # there)
     **{f'pl-good{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + t,
-                       [kernelshow(10, 150),
+                       [kernelshow(10, 150, 0 if t else 1),
                         ('out', 'serial: ' + chipline('PIA', 'OK'), 150) if t else
                         ever(re.escape(chipline('PIA', 'OK')), 150)])
        for x, m, t in (('', [], []), ('-xl', XL3, []),
                        ('-turbo2', [], ['--turbo', '2', *NOPICK]),
                        ('-turbo4', [], ['--turbo', '4', *NOPICK]))},
+    # ... and on the chip's own line timing (sim.py's --realline: a WSYNC
+    # lets the CPU go on at cycle 105, VCOUNT steps at cycle 111: the
+    # MiSTer core's antic.vhdl). v0.16.2's P_FRAME read VCOUNT twice right
+    # after its line syncs, once before the step and once after it, and
+    # failed whenever the first read fell on an odd line: a good machine's
+    # lines came on the plain show about every second time (the review of
+    # P1, finding 1). Its reads now wait six NOPs, past the line's end:
+    # no plain bank entered in two rounds, the PIA's line reached (on the
+    # console: with --realline, as with --turbo, the simulator's picture
+    # of the kernel's screen, read row by row from its pointer writes, is
+    # the title row alone; RED on v0.16.2: a plain bank entered 33 times)
+    **{f'pl-good{x}-real': ('diag-cart-8mbit.car', m + ['--ram', '0', '--realline'],
+                            [kernelshow(10, 150, 0), rounds(2, 150),
+                             ('out', 'serial: ' + chipline('PIA', 'OK'), 150)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # and the frame clock out is still found on it: VCOUNT stuck, the
+    # plain show (as pl-vc0)
+    'pl-vc0-real': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0', '--realline'],
+                    [plainshow(10, 100), rounds(1, 100),
+                     ever(re.escape(chipline('PIA', 'OK')), 100)]),
     # the frame clock out, VCOUNT stuck at 0 (P_FRAME fails: it never
     # reaches 100): every line on the plain show, the words still heard
     # (the voice probe's P_LINE times WSYNC on POKEY's 15 kHz clock, not on
@@ -2761,8 +2785,9 @@ CHECKS = {
     **{f'pk-out-allheld{x}': ('diag-cart-8mbit.car', m + ['--nopokey'] + ALLHELD,
                               [('out', '!hand-over at', 150), rounds(2, 150), outcycle(c, 150),
                                (9, POKEYOUT)])
-       for x, m, c in (('', [], OUT800), ('-xl', XL3, OUTXL),
-                       ('-noram', BUS800 + ['--ram', '0'], NORAM800))},
+       for x, m, c in (('', [], OUT800), ('-xl', XL3, OUTXL), ('-xe', XE3, OUTXE),
+                       ('-noram', BUS800 + ['--ram', '0'], NORAM800),
+                       ('-xl-noram', XL3 + ['--ram', '0'], NORAMXL))},
     # START at 8 s, while the code plays, and at 30 s, in a turn, held 1.6
     # s each (a press in the code went on at once before): nothing changes,
     # the same cycle, no hand-over. (With spk_k still reading its keys the
@@ -2795,6 +2820,21 @@ CHECKS = {
     # 11's): START at 40 s is taken, but the hand-over's gate finds POKEY
     # out: no hand-over, the next round, and that round is POKEY out's:
     # its notice, its cycle from then
+    # the same with no key at all: the pass stays up, no next round: a
+    # known gap (KNOWN_GAPS: the RAM screen's heartbeat, the flow-first
+    # plan's Task 11; the review of P2, finding 2). Asked: a round by 60 s
+    # and POKEY out's notice by 120 s
+    'pk-late-pass-xl-nokey': ('diag-cart-8mbit.car', XL3 + ['--nopokeyat', '6'],
+                              [('out', '!hand-over at', 120), rounds(1, 60),
+                               ever(re.escape(POKEYOUT), 120)]),
+    # a 400/800's varying bus, POKEY out from 6 s (in the pass's hold), no
+    # key: the hold's timer bit and the keys read anything, but nothing
+    # hands over (the hand-over's gate), the rounds go on, and they are
+    # POKEY out's
+    'pk-late-pass': ('diag-cart-8mbit.car', BUS800 + ['--nopokeyat', '6'],
+                     [('out', '!hand-over at', 120), rounds(2, 120),
+                      ever(re.escape(POKEYOUT), 120),
+                      ever(re.escape(chipline('PIA', 'OK')), 120)]),
     'pk-late-pass-xl': ('diag-cart-8mbit.car', XL3 + ['--nopokeyat', '6', '--con', 'START:40:1.6'],
                         [('out', '!hand-over at', 120), rounds(1, 45),
                          (30, 36, 'DEAD TEST -- PASS'), ever(re.escape(POKEYOUT), 50),
@@ -3936,6 +3976,13 @@ CHECKS = {
 PIALINE = chipline('PIA', 'BAD: REGISTER SELECT')
 ONEROUND = 'by {} s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds after the first'
 KNOWN_GAPS = {
+    'pk-late-pass-xl-nokey': ("Task 11's heartbeat on the RAM screen",
+                              'an XL/XE, POKEY lost in the pass\'s hold ($FF bus): the hold, '
+                              'timed on POKEY, never ends until START or fire',
+                              ['by 60 s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds '
+                               'after the first',
+                               "by 120 s: never a line matching "
+                               + repr(re.escape(POKEYOUT))]),
     'rid-pia-a0': ("Task 8's NOPIABK, Task 9's np-rom-a0",
                    'A0 at 0, no RAM: banks 2 and 3 OK (DDRA, DDRB 0), the PIA never named',
                    [f"by 41 s: never {PIALINE!r}", f"by 41 s: never {PIALINE!r}, so not heard"]),
@@ -5894,6 +5941,23 @@ def static_bus():
             bad.append(f'--noantic on {name}: VCOUNT, the cycle after a WSYNC write, DMACTL '
                        f'kept, its log, the screen: {got}, not ${want:02X}, the same cycle, '
                        f'nothing kept or logged, no picture')
+    hw = atari()                                     # --realline: WSYNC to cycle 105,
+    hw.realline = True                               # VCOUNT's step at cycle 111
+    got = []
+    for c0 in (20 * 114 + 5, 21 * 114 + 101):        # (a store from cycle 5; from 101: late)
+        hw.mpu.processorCycles = c0
+        hw[WSYNC] = 0
+        hw.mpu.processorCycles += 4                  # (py65: the store's cycles)
+        got.append(hw.mpu.processorCycles)
+    hw.mpu.processorCycles = 21 * 114 + 105          # an odd line: a read at 105 (taken at
+    got += [hw[VCOUNT]]                              # 108), one six cycles on (at 114)
+    hw.mpu.processorCycles += 6
+    got += [hw[VCOUNT]]
+    if got != [20 * 114 + 105, 22 * 114 + 105, 10, 11]:
+        bad.append(f'--realline: after a WSYNC store from cycle 5 of line 20 and from cycle '
+                   f'101 of line 21 the CPU at {got[:2]} (cycle 105 of lines 20 and 22 '
+                   f'wanted); VCOUNT read at cycle 105 of line 21 and six cycles on '
+                   f'{got[2:]} (10, then 11)')
     hw = atari()                                     # (and with ANTIC there WSYNC waits)
     hw.mpu.processorCycles = 20 * 114 + 5
     hw[WSYNC] = 0
@@ -5922,7 +5986,7 @@ def static_bus():
     print(f'sim.py --nopia, --nopokey, --nogtia: each machine\'s empty bus, --nogtiaat from its '
           f'time; GTIA\'s collisions PF2; port B\'s pins by '
           f'DDRB; --pokeyt4until; --pokeyt4from; --noantic (the empty bus, WSYNC at once, no '
-          f'picture); --seed reseeds --romflaky and --floatnoise: '
+          f'picture); --realline (WSYNC to cycle 105, VCOUNT stepping at 111); --seed reseeds --romflaky and --floatnoise: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
@@ -6453,7 +6517,8 @@ def gap_fail(screens, events, out):
 
 def static_known_gaps():
     """The known gaps (KNOWN_GAPS, ruling F16): each a check of CHECKS and
-    cured by Task 8 or 9; and run()'s mechanism, on checks with no image
+    cured by Task 8 or 9 (the PIA's) or Task 11 (the RAM screen's heartbeat:
+    pk-late-pass-xl-nokey); and run()'s mechanism, on checks with no image
     (no simulator: their fn only): a known gap that PASSes is a FAIL; one
     that FAILs is KNOWN GAP, not counted; one with its only misses given
     and another miss is a FAIL; a check not on the list is as it is. The
@@ -6461,8 +6526,8 @@ def static_known_gaps():
     import contextlib
     import io
     bad = [f'{n}: not a check' for n in KNOWN_GAPS if n not in CHECKS]
-    bad += [f'{n}: names no cure by Task 8 or 9 ({e[0]!r})' for n, e in KNOWN_GAPS.items()
-            if not re.search(r'\bTask [89]\b', e[0])]
+    bad += [f'{n}: names no cure by Task 8, 9 or 11 ({e[0]!r})' for n, e in KNOWN_GAPS.items()
+            if not re.search(r'\bTask (8|9|11)\b', e[0])]
     ok, no = (None, [], [('fn', 0, gap_pass)]), (None, [], [('fn', 0, gap_fail)])
     gaps = {'g-pass': ('Task 9', 'test'), 'g-fail': ('Task 9', 'test'),
             'g-only': ('Task 9', 'test', ['a miss']), 'g-beyond': ('Task 9', 'test', ['b miss'])}
@@ -6479,7 +6544,7 @@ def static_known_gaps():
         if got != want or not buf.getvalue().startswith(head):
             bad.append(f'{name} ({"listed" if gapped else "not listed"}): counted {got}, '
                        f'not {want}; {buf.getvalue().splitlines()[0]!r}')
-    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8 or 9; a known gap '
+    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9 or 11; a known gap '
           f'that PASSes a FAIL, one that FAILs KNOWN GAP (not counted), a miss beyond its '
           f'only misses a FAIL, any other check as it is: {"PASS" if not bad else "FAIL"}')
     for m in bad:

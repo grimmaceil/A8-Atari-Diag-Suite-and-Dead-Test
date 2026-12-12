@@ -244,6 +244,17 @@ po_in
 ;   3. The same, 256 tries at most, until it reads neither: then it must
 ;      read under 8 (the next frame began).
 ; A miss anywhere jumps to fail.
+; Every VCOUNT read after a line sync waits six NOPs first (PFNOP). The
+; CPU goes on from a WSYNC at cycle 105 of the line and VCOUNT steps at
+; cycle 111 (the MiSTer core's antic.vhdl: hcount $D2, "cycle 105 - reset
+; wsync"; $DE, "Increment vcount immediately before cycle 111"; 114 cycles
+; a line): a read straight after the sync is taken at cycle 108, before
+; the step, and the try's second read at 114, after it. So on an odd
+; line, where VCOUNT steps, the first read found X + 1 (one step behind:
+; no match) and, X made X + 1, the second found X + 2: a miss, about every
+; second time (v0.16.2; the review of P1,
+; finding 1: sim.py's --realline, pl-good-real). Twelve cycles on, both
+; reads are in the next line, cycles 6 and 12: the same side of the step.
 ; - The rule: a steady value, then steps of 0 or 1 up past 100, then a
 ;   value under 8. VCOUNT stuck at any value fails 2 or 3; a bus that
 ;   reads the address's high byte ($D4) or $FF fails 3; a varying bus
@@ -252,6 +263,11 @@ po_in
 ;   tries of two line syncs: 1.3 frames at most when it passes (from under
 ;   8 round to under 8 again), 33 ms when VCOUNT is stuck; with no line
 ;   sync at all (no ANTIC) under 10 ms.
+.macro PFNOP			; (twelve cycles: past the line's end and VCOUNT's step)
+	.rept 6
+	nop
+	.endr
+.endm
 .macro P_FRAME
 	ldx #32
 pm_a	lda VCOUNT		; 1. steady
@@ -264,12 +280,14 @@ pm_n	dex
 	bne pm_a
 pm_f	jmp :1
 pm_2	sta WSYNC		; (from a line's start: two line syncs on, VCOUNT
-	ldx VCOUNT		; is one more; read late in a line it could be two)
+	PFNOP			; is one more; read late in a line it could be two)
+	ldx VCOUNT
 	lda #0			; 2. up to 100 (A: the tries, 256)
 pm_u	cpx #100
 	bcs pm_w
 	sta WSYNC
 	sta WSYNC
+	PFNOP
 	cpx VCOUNT
 	beq pm_un
 	inx
@@ -282,6 +300,7 @@ pm_un	sec
 pm_w	lda #0			; 3. on to the frame's end
 pm_d	sta WSYNC
 	sta WSYNC
+	PFNOP
 	cpx VCOUNT
 	beq pm_dn
 	inx
