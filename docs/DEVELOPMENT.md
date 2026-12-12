@@ -1585,7 +1585,11 @@ before the hold).
       reads straddled the step and the probe failed on about every
       second show of a good machine. `sim.py --realline` has that
       timing (`pl-good-real`, `-xl-real`, `pl-vc0-real`); the default
-      still puts both at a line's start.
+      still puts both at a line's start. `P_POKEY0` runs before it
+      (fix round 1, finding 3): a POKEY that isn't there, but whose
+      timer bit reads as one that runs, never gets the kernel show,
+      whose `rdisp` reads SELECT, OPTION and the sticks. No simulator
+      model has such a bus, so no check runs it.
     - Both pass: **the kernel show**. `KSETUP` (the chips, the show
       bank's too: its bytes there are as they were), `KTIMER count`:
       timers 1+2 joined at 15 kHz count the line (IRQST bit 1), timer 4
@@ -1640,7 +1644,14 @@ before the hold).
       bank's copy of `text.txt`'s `KEYS OUT`; 35 bytes) and the same
       copies of `PSTURN` with no `PS_KEYS` (`pl_o`, `pl_oh`): which code
       runs is the "no input" way.
-  - **The voice probe** (`rd_v`, before a phrase): `P_POKEY0`, then
+  - **The voice probe** (`rd_v`, before a phrase): no RAM anywhere
+    (fix round 1, finding 4: with a bank good the show bank's `spk_n`
+    takes a turn's nodes for its own phrases' and PACTL bit 1, the ROM
+    phase's flag, for "START released"; a POKEY that came back in a
+    POKEY-out round's turns with the RAM good played wrong words, and a
+    press then handed over. A turn with RAM is silent until Task 12
+    gives it words; no simulator model brings POKEY back, so no check
+    runs it), `P_POKEY0`, then
     `P_LINE`, then no input held (`ANYKEY`, asked last). `P_LINE fail`
     (A, X): timers 1+2 joined at 15 kHz, a count of 40 (41 lines),
     STIMER, IRQEN bit 1; after 32 line syncs IRQST bit 1 reads 1 (4
@@ -1709,10 +1720,11 @@ before the hold).
     lost during a pass's hold leaves the pass up until a press); a
     bad-PIA round's turns and its `RAM: SEE THE PIA LINE` (Tasks 8-9);
     F4's warnings.
-  - **Measured** (the simulator, `turns()`): a turn 4.69 to 4.82 s; a
-    round, `DEADBK` to `DEADBK`: 400/800 with RAM 51.62 s (a varying
-    bus 51.58 s), with none 44.36 s; XL/XE with RAM 58.47 s, with none
-    50.24 s; 130XE 57.82 s and 49.75 s. Every input held from power-on:
+  - **Measured** (the simulator, `turns()`; since fix round 1's
+    `P_POKEY0` in `rid_sh`): a turn 4.66 to 4.82 s; a
+    round, `DEADBK` to `DEADBK`: 400/800 with RAM 51.41 s (a varying
+    bus 51.39 s), with none 44.16 s; XL/XE with RAM 58.47 s, with none
+    50.24 s; 130XE 57.63 s and 49.55 s. Every input held from power-on:
     the same to the hundredth.
   - Checks: `pk-out`, `-xl`, `-xe`, `pk-noram`, `-xl`, `-xe`,
     `pk-out-b2d4`, `pk-out-allheld`, `-xl`, `-noram`, `pk-out-start`,

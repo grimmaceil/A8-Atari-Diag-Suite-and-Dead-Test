@@ -12,7 +12,10 @@ name, and every screen shows it at the right of the title bar.
     before and once after its step on a real machine's line timing and
     failed about every second time, so a good machine's no-RAM lines
     came on the plain screen by chance: its reads now wait past the
-    line's end (`sim.py --realline`, `pl-good-real`). One more known gap,
+    line's end (`sim.py --realline`, `pl-good-real`). A turn asks whether POKEY is there before it takes
+    the kernel's screen and its keys, and speaks only with no RAM
+    anywhere (a POKEY that came back in a POKEY-out round's turns played
+    the wrong words). One more known gap,
     listed: on an XL/XE a POKEY lost while a pass is held leaves the
     pass up until START or fire.
   - **POKEY out: the dead test stays and loops its tests by itself**
@@ -33,6 +36,7 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.3** (2026-12-12): P_FRAME reads VCOUNT past the line's end (a good machine's no-RAM lines no longer flip between the kernel and the plain show); the freeze when POKEY is lost during a pass on an XL/XE listed as a known gap (14). .car md5 ae90d586.
     - **v0.16.2** (2026-12-12): with POKEY out the dead test stays and loops its tests by itself,
       one per screen (about 4.7 s each), reading no input (Mike's F14); the plain show (the ROM lines
       with POKEY's timer or the frame clock out). No words with POKEY out yet. 13 known PIA gaps.

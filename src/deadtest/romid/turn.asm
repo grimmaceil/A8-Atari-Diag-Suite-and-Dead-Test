@@ -121,7 +121,11 @@ rid_hd	RIDPG0
 ; First, when the line is new (Y = r, not the hold's $80 + r), it goes out
 ; on the serial console (console.asm's CONSEND: the screen off meanwhile,
 ; 20 to 50 ms; timers 3 and 4 are the baud rate's until the line is out).
-; Then the clock probe (probe.asm): P_FRAME, P_TIMER. Both pass: the
+; Then the clock probe (probe.asm): P_FRAME, P_TIMER, and before them
+; P_POKEY0 (fix round 1 of P2, finding 3: a POKEY that isn't there but
+; whose timer bit reads as one that runs must not get the kernel show,
+; whose rdisp reads SELECT, OPTION and the sticks: POKEY out reads no
+; input). All pass: the
 ; kernel show: the display as the show bank sets it (lineshow.asm's
 ; KSETUP), POKEY's timers 1 and 2 joined at 15 kHz counting the line and
 ; timer 4 the heartbeat (KTIMER; IRQST polled: rdisp), then the frames.
@@ -133,6 +137,7 @@ rs_c	CONSEND
 con_x	CONOFF
 rs_nc	lda #C_RED		; the line shows: the border's status again (the
 	sta COLBK		; turn's crumb, or its words', out)
+	P_POKEY0 rs_pl		; (POKEY there at all: else never rdisp's keys)
 	P_FRAME rs_pl
 	P_TIMER rs_pl
 	KSETUP
@@ -198,7 +203,21 @@ rd_t	KBEAT rs_pl,4,2,frame
 ; (POKEY is there), P_LINE (WSYNC gives the line clock the samples are
 ; paced by: timed on POKEY's timers 1+2), and no key, START or fire held
 ; (asked last: with POKEY out nothing is read). Else straight to the hold.
-rd_v	P_POKEY0 rd_h
+; And only with no RAM anywhere (every bank's mask nonzero): the show bank's
+; spk_n sends a turn's nodes on to the speech bank on that condition alone,
+; and with a bank good would take them for its own phrases' and PACTL bit
+; 1, the ROM phase's flag, for "START released" (a POKEY that comes back
+; in the turns of a POKEY-out round with the RAM good: fix round 1 of P2,
+; finding 4). So with RAM a turn has no words, until Task 12 gives it
+; them.
+rd_v	B1MASK
+	beq rd_vr
+	B2MASK
+	beq rd_vr
+	B3MASK
+	bne rd_vn
+rd_vr	jmp rd_h
+rd_vn	P_POKEY0 rd_h
 	P_LINE rd_h
 	ANYKEY rd_h		; a key, START or fire held already: no phrase
 rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,

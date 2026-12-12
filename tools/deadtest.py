@@ -965,8 +965,10 @@ def _least_on(t0, t1, secs, screens, events, out):
 # notice on every screen of a POKEY-out round, and each machine's turns as
 # measured on the built image (sim.py's cartridge: line, turns(): the time
 # each turn's display bank is first entered in the first round, and the
-# round's length, DEADBK to DEADBK; 2026-12-12, v0.16.2's build). A turn
-# is 4.69 to 4.82 s (its line 1.54 s, the hold 3.07 s, the bank changes and
+# round's length, DEADBK to DEADBK; 2026-12-12, v0.16.2's build; on a bus
+# that fails P_POKEY0 measured again after fix round 1, whose turns ask
+# it before P_FRAME and so skip that probe's frame: 0.03 s a turn sooner).
+# A turn is 4.66 to 4.82 s (its line 1.54 s, the hold 3.07 s, the bank changes and
 # the probes between).
 POKEYOUT = 'POKEY OUT: NO KEYS, IT LOOPS BY ITSELF'
 ALLHELD = ['--con', 'START:0:999,SELECT:0:999,OPTION:0:999',     # every input held from 0 s
@@ -985,13 +987,13 @@ def cyc(lines, starts, length):
     return lines, starts, length
 
 
-OUT800 = cyc(O8 + CHIPS4, [18.27, 23.14, 28.02, 32.73, 37.45, 42.24, 46.93], 51.62)
-OUT800N = cyc(O8 + CHIPS4, [18.24, 23.11, 27.98, 32.69, 37.42, 42.20, 46.89], 51.58)    # (BUS800)
+OUT800 = cyc(O8 + CHIPS4, [18.27, 23.12, 27.96, 32.65, 37.34, 42.09, 46.76], 51.41)
+OUT800N = cyc(O8 + CHIPS4, [18.24, 23.08, 27.93, 32.62, 37.31, 42.06, 46.72], 51.39)    # (BUS800)
 OUTXL = cyc(OX + CHIPS4, [19.60, 24.60, 29.64, 34.68, 39.43, 44.18, 49.00, 53.74], 58.47)
-OUTXE = cyc(OX + CHIPS4, [19.28, 24.22, 29.22, 34.22, 38.93, 43.66, 48.45, 53.14], 57.82)
-NORAM800 = cyc(O8 + CHIPS4, [11.01, 15.88, 20.76, 25.47, 30.19, 34.98, 39.67], 44.36)
+OUTXE = cyc(OX + CHIPS4, [19.28, 24.20, 29.18, 34.16, 38.85, 43.54, 48.30, 52.96], 57.63)
+NORAM800 = cyc(O8 + CHIPS4, [11.01, 15.86, 20.71, 25.39, 30.08, 34.83, 39.50], 44.16)
 NORAMXL = cyc(OX + CHIPS4, [11.38, 16.37, 21.41, 26.45, 31.20, 35.95, 40.78, 45.52], 50.24)
-NORAMXE = cyc(OX + CHIPS4, [11.20, 16.15, 21.14, 26.15, 30.86, 35.58, 40.37, 45.06], 49.75)
+NORAMXE = cyc(OX + CHIPS4, [11.20, 16.13, 21.11, 26.09, 30.77, 35.47, 40.22, 44.89], 49.55)
 
 
 def outcycle(cycle, t1, t0=0.0, tol=0.5):
