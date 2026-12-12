@@ -3372,6 +3372,16 @@ suite at once needs a lot of memory (a notebook ran out). To leave a machine out
 its entry out of the hosts file; one that doesn't answer is left out by itself. A
 one-line script of your own can run the first command with a double-click.
 
+**The shared run log.** The A8PicoCart repo's own bench (its `tests/bench.py`) uses the same
+machines. So both write one log on the machine that starts the runs,
+`~/.atari-bench/runs.log`, a line per event:
+`<time> START <id> diag suites eta <time>` and `<time> END <id> diag suites rc <status> <n>s`.
+Before it uses the machines, `bench.py` waits while another run is open: a START with no END, not
+yet past twice its expected length. It prints one line while it waits. The ETA comes from the last
+diag run's length (360 s with none). A run stopped while following (Ctrl-C) writes no END,
+since it goes on on the hub; `--attach` writes the END when it sees the run done. Only `bench.py`
+writes the log: `allsuites.py` run directly isn't covered.
+
 **The bench.** The suites can run on other machines (a bench: one build machine may run
 out of memory with every suite at once):
 

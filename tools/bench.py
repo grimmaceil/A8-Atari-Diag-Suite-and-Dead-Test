@@ -32,9 +32,23 @@ here. Exit status: allsuites.py's.
 
 The machines: simpool.py's hosts file (.superpowers/bench-hosts.json, not in
 git), with "hub": the name of the machine that runs the suites.
+
+The shared run log (RUNLOG, ~/.atari-bench/runs.log on this machine, the one
+that starts every bench run): the A8PicoCart repo's tests/bench.py uses the
+same machines and the same log, so the two never run at once. Before it uses
+the machines a run waits while the log has an open run (a START with no END,
+not stale: stale once now > eta + (eta - start)), then writes
+  <time> START <id> diag suites eta <time>
+(eta from the last diag END's length, 360 s with none), and when it is done
+  <time> END <id> diag suites rc <exit status, or failed> <seconds>s
+Times are local ISO, to the second; id is <unix start>-<pid>. A run stopped
+here while following (Ctrl-C) writes no END: it goes on on the hub, and
+--attach writes the END of the open diag START when it sees the run done.
+Only this script writes the log: allsuites.py run directly isn't covered.
 """
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -50,6 +64,83 @@ TOOLS = ROOT / 'tools'
 SSH = shutil.which('ssh') or 'ssh'
 BUILDPY = TOOLS / 'build.py'
 VERLINE = re.compile(rb"^VERSION = '[\d.]+'", re.M)
+RUNLOG = Path(os.environ.get('ATARI_BENCH_RUNLOG') or Path.home() / '.atari-bench' / 'runs.log')
+REPO, SUITE, ETA0, WAITSTEP = 'diag', 'suites', 360, 30
+
+
+def _iso(t):
+    return time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(t))
+
+
+def _when(s):
+    return time.mktime(time.strptime(s, '%Y-%m-%dT%H:%M:%S'))
+
+
+def runlog():
+    """The log's events: dicts with t, ev, id, repo, suite and (START) eta or
+    (END) rc and secs. A line that doesn't parse is skipped."""
+    out = []
+    try:
+        lines = RUNLOG.read_text(encoding='utf-8').splitlines()
+    except FileNotFoundError:
+        return out
+    for line in lines:
+        w = line.split()
+        try:
+            e = {'t': _when(w[0]), 'ev': w[1], 'id': w[2], 'repo': w[3], 'suite': w[4]}
+            if w[1] == 'START' and w[5] == 'eta':
+                e['eta'] = _when(w[6])
+            elif w[1] == 'END' and w[5] == 'rc':
+                e['rc'], e['secs'] = w[6], int(w[7].rstrip('s'))
+            else:
+                continue
+        except (IndexError, ValueError):
+            continue
+        out.append(e)
+    return out
+
+
+def open_runs(now=None):
+    """The open runs: STARTs with no END of their id, not stale."""
+    now = time.time() if now is None else now
+    ev = runlog()
+    ended = {e['id'] for e in ev if e['ev'] == 'END'}
+    return [e for e in ev if e['ev'] == 'START' and e['id'] not in ended
+            and not now > e['eta'] + (e['eta'] - e['t'])]
+
+
+def run_note(line):
+    RUNLOG.parent.mkdir(parents=True, exist_ok=True)
+    with open(RUNLOG, 'a', encoding='utf-8') as f:
+        f.write(line + '\n')
+
+
+def run_begin():
+    """Wait while another run is open, then write this run's START: its id."""
+    told = None
+    while True:
+        busy = open_runs()
+        if not busy:
+            break
+        now = sorted((e['repo'], e['suite'], e['t'], e['eta']) for e in busy)
+        if now != told:
+            print('bench: waiting for ' + '; '.join(
+                f"{r} {s} (started {time.strftime('%H:%M', time.localtime(t))}, "
+                f"ETA {time.strftime('%H:%M', time.localtime(eta))})" for r, s, t, eta in now),
+                flush=True)
+            told = now
+        time.sleep(WAITSTEP)
+    last = [e['secs'] for e in runlog() if e['ev'] == 'END' and e['repo'] == REPO
+            and e['suite'] == SUITE and e['secs'] > 0]
+    t = time.time()
+    rid = f'{int(t)}-{os.getpid()}'
+    run_note(f'{_iso(t)} START {rid} {REPO} {SUITE} eta {_iso(t + (last[-1] if last else ETA0))}')
+    return rid, t
+
+
+def run_end(rid, t0, rc):
+    t = time.time()
+    run_note(f'{_iso(t)} END {rid} {REPO} {SUITE} rc {rc} {int(t - t0)}s')
 
 
 def plan(args):
@@ -185,11 +276,21 @@ def main():
         sys.exit('the hosts file names no "hub" among its hosts')
     t0 = time.time()
     steps = plan(args)
+    if 'start' not in steps:            # --attach: the open diag START's END, when done
+        mine = [e for e in runlog() if e['ev'] == 'START' and e['repo'] == REPO
+                and e['id'] not in {x['id'] for x in runlog() if x['ev'] == 'END'}]
+        rc = follow(hub)
+        fetch(hub)
+        if mine:
+            run_end(mine[-1]['id'], mine[-1]['t'], rc)
+        print(f'bench: exit {rc}, {time.time() - t0:.0f} s here')
+        sys.exit(rc)
+    rid, t0 = run_begin()
     old = None
-    if 'bump' in steps:
-        old = VERLINE.search(BUILDPY.read_bytes())[0]
-        step('bump', ['build.py', '--bumponly'])
     try:
+        if 'bump' in steps:
+            old = VERLINE.search(BUILDPY.read_bytes())[0]
+            step('bump', ['build.py', '--bumponly'])
         if 'sync' in steps:
             secs = simpool.sync(hub, dirs=('tools', 'src', 'docs')
                                 + (() if 'build' in steps else ('build',)),
@@ -205,14 +306,21 @@ def main():
             if rc:
                 print('deploy: some files NOT deployed (the number kept: some are on the share)')
             old = None
+        start(hub, cfg, '--verify' in args)
     except BaseException:
         if old:
             put_back(old)
+        run_end(rid, t0, 'failed')
         raise
-    if 'start' in steps:
-        start(hub, cfg, '--verify' in args)
-    rc = follow(hub)
+    try:
+        rc = follow(hub)
+    except KeyboardInterrupt:           # it goes on on the hub: no END (--attach writes it)
+        raise
+    except BaseException:
+        run_end(rid, t0, 'failed')
+        raise
     fetch(hub)
+    run_end(rid, t0, rc)
     print(f'bench: exit {rc}, {time.time() - t0:.0f} s here')
     sys.exit(rc)
 
