@@ -136,6 +136,184 @@ pt_f	lda #0
 pt_ok
 .endm
 
+; P_TIMER2 fail: does POKEY's timer 2 run, alone? P_TIMER's four rules on
+; timer 2 by itself (the flow-first plan's Task 10, call C5: a POKEY whose
+; timer 4 is dead may still have it): IRQEN 0, AUDCTL 0 (no voices joined,
+; 64 kHz), voice 2 silent, AUDF2 PT_N (64 ticks), STIMER, and only then
+; IRQEN bit 1 on (ruling R18's order). Then IRQST bit 1: 1 on 16 reads; 0
+; inside 256 tries of 56 cycles; 0 on 8 more; and, IRQEN cleared, 1 on 8.
+; A miss anywhere jumps to fail; either way IRQEN and AUDCTL are left 0.
+; - The rule and its odds on a varying bus: P_TIMER's (about 1 in 2^32).
+; - Uses A and X. The limit: P_TIMER's, under 9 ms.
+.macro P_TIMER2
+	lda #0
+	sta IRQEN
+	sta AUDC1+2
+	sta AUDCTL
+	lda #PT_N
+	sta AUDF1+2
+	sta STIMER		; the count loaded, and only then
+	lda #2
+	sta IRQEN
+	ldx #16			; 1. up, before the count can be
+p2_1	lda IRQST
+	and #2
+	beq p2_f
+	dex
+	bne p2_1
+p2_2	lda IRQST		; 2. down, inside 256 tries (X 0: 256)
+	and #2
+	beq p2_3
+	lda #PT_D
+	sec
+p2_2d	sbc #1
+	bne p2_2d
+	dex
+	bne p2_2
+	beq p2_f
+p2_3	ldx #8			; 3. still down
+p2_4	lda IRQST
+	and #2
+	bne p2_f
+	dex
+	bne p2_4
+	stx IRQEN		; 4. IRQEN cleared (X 0): up again
+	ldx #8
+p2_5	lda IRQST
+	and #2
+	beq p2_f
+	dex
+	bne p2_5
+	beq p2_ok
+p2_f	lda #0
+	sta IRQEN
+	jmp :1
+p2_ok
+.endm
+
+; P_FRAME fail: does ANTIC count lines and frames? (The clock probe's
+; first half, before a kernel show: the flow-first plan's Task 10; the
+; frame kernel finds its rows by VCOUNT.)
+;   1. VCOUNT read nine times back to back, all equal. A miss (a line's
+;      end between two reads; a varying bus) starts again, 32 tries at
+;      most. Then a line sync, and X is VCOUNT as the line starts: X then
+;      follows it, what it should read.
+;   2. Two line syncs a try, 256 tries at most: VCOUNT reads X or X + 1
+;      (it steps by 0 or 1) until it is 100 or more.
+;   3. The same, 256 tries at most, until it reads neither: then it must
+;      read under 8 (the next frame began).
+; A miss anywhere jumps to fail.
+; - The rule: a steady value, then steps of 0 or 1 up past 100, then a
+;   value under 8. VCOUNT stuck at any value fails 2 or 3; a bus that
+;   reads the address's high byte ($D4) or $FF fails 3; a varying bus
+;   fails 1 (nine equal reads: about 1 time in 2^64).
+; - Uses A (2 and 3's tries) and X. The limit: 32 x 9 reads, then 512
+;   tries of two line syncs: 1.3 frames at most when it passes (from under
+;   8 round to under 8 again), 33 ms when VCOUNT is stuck; with no line
+;   sync at all (no ANTIC) under 10 ms.
+.macro P_FRAME
+	ldx #32
+pm_a	lda VCOUNT		; 1. steady
+	.rept 8
+	cmp VCOUNT
+	bne pm_n
+	.endr
+	beq pm_2		; (always: the last was equal)
+pm_n	dex
+	bne pm_a
+pm_f	jmp :1
+pm_2	sta WSYNC		; (from a line's start: two line syncs on, VCOUNT
+	ldx VCOUNT		; is one more; read late in a line it could be two)
+	lda #0			; 2. up to 100 (A: the tries, 256)
+pm_u	cpx #100
+	bcs pm_w
+	sta WSYNC
+	sta WSYNC
+	cpx VCOUNT
+	beq pm_un
+	inx
+	cpx VCOUNT
+	bne pm_f
+pm_un	sec
+	sbc #1
+	bne pm_u
+	beq pm_f
+pm_w	lda #0			; 3. on to the frame's end
+pm_d	sta WSYNC
+	sta WSYNC
+	cpx VCOUNT
+	beq pm_dn
+	inx
+	cpx VCOUNT
+	beq pm_dn
+	ldx VCOUNT		; neither: the next frame (under 8), or a jump
+	cpx #8
+	bcc pm_ok
+	bcs pm_f
+pm_dn	sec
+	sbc #1
+	bne pm_d
+	beq pm_f
+pm_ok
+.endm
+
+; P_LINE fail: does WSYNC give the line clock? (The voice probe's second
+; half, before a phrase: the words' samples are paced by it; the flow-first
+; plan's Task 10, call C6.) Timed on POKEY, not on VCOUNT (a stuck VCOUNT
+; still lets the words play): timers 1 and 2 joined at 15 kHz (AUDCTL $11:
+; a tick a scan line), both voices silent, a count of PL_N (41 lines),
+; STIMER, then IRQEN bit 1. After 32 line syncs IRQST bit 1 still reads 1
+; (4 reads); after 16 more it reads 0 (4 reads). Either way IRQEN and
+; AUDCTL go back to 0.
+; - The rule: up after 32 line syncs, down after 48. No ANTIC (WSYNC
+;   returns at once): still up after 48, a miss. No timer (a bus that
+;   reads $FF): the same. A varying bus passes it about 1 time in 2^8: it
+;   runs only after P_POKEY0, which such a bus can't pass.
+; - Uses A and X. The limit: 48 line syncs, 3 ms.
+PL_N	= 40
+.macro P_LINE
+	lda #0
+	sta IRQEN
+	sta AUDC1
+	sta AUDC1+2
+	sta AUDF1+2
+	lda #$11
+	sta AUDCTL
+	lda #PL_N
+	sta AUDF1
+	sta STIMER		; the count loaded, and only then
+	lda #2
+	sta IRQEN
+	ldx #32
+pn_1	sta WSYNC
+	dex
+	bne pn_1
+	ldx #4			; still up
+pn_2	lda IRQST
+	and #2
+	beq pn_f
+	dex
+	bne pn_2
+	ldx #16
+pn_3	sta WSYNC
+	dex
+	bne pn_3
+	ldx #4			; down
+pn_4	lda IRQST
+	and #2
+	bne pn_f
+	dex
+	bne pn_4
+	stx IRQEN		; (X 0)
+	stx AUDCTL
+	beq pn_ok
+pn_f	lda #0
+	sta IRQEN
+	sta AUDCTL
+	jmp :1
+pn_ok
+.endm
+
 ; FRAMESX: X frames (VCOUNT back to 0 X times). Every wait is counted:
 ; VCOUNT read at once, then every second line (each value once), at most
 ; 256 tries of two line syncs a side (512 lines: a PAL frame is 312), then

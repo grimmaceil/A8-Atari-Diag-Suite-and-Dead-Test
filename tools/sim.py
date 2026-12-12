@@ -137,6 +137,17 @@ The other chips' faults (the dead test's chip checks):
                            only until SECS seconds, then working (a fault
                            that clears: stage A's P_TIMER meets it, the
                            show bank's doesn't)
+  --pokeyt4from SECS       timer 4 never runs out from SECS seconds on (IRQST
+                           bit 2 never falls from then; RANDOM and timers 1
+                           and 2 work): a timer that dies in the middle of
+                           a round (the plain show: the flow-first plan's
+                           Task 10)
+  --noantic                no ANTIC at all (the fault suite's N14): every
+                           read of $D400-$D4FF is the machine's own empty
+                           bus (VCOUNT too), writes there are kept nowhere
+                           and logged nowhere: a write to WSYNC returns at
+                           once (RDY is never held), no DMA, no NMI, no
+                           picture (the screen reads "(ANTIC DMA off)")
   --turbo N                the CPU N times as fast (2, 4 or 8: the MiSTer's
                            turbo), ANTIC, GTIA and POKEY as they are: a scan
                            line is 114 x N CPU cycles, WSYNC waits for its
@@ -465,6 +476,8 @@ class Atari:
         self.pokeydead = False
         self.pokeyt4dead = False # --pokeyt4dead: timer 4 never runs out
         self.t4until = None      # --pokeyt4until: dead only until this line
+        self.t4from = None       # --pokeyt4from: timer 4 dead from this line on
+        self.noantic = False     # --noantic: no ANTIC, $D400-$D4FF the empty bus
         self.t4fast = True       # timer 4's counter on a 1-tick period (its AUDF 0
                                  # at the last STIMER, or none since power-on)
         self.t4latch = False     # IRQST bit 2 latched by IRQEN set while it was
@@ -665,13 +678,15 @@ class Atari:
         """IRQST's timer bits down now, as a mask (bit 0 timer 1, bit 1 timer
         2, bit 2 timer 4): each with its IRQEN bit set and its count run out
         (_t12out, _t4cycles), or latched (the docstring). --pokeydead: timer
-        1 dead; --pokeyt4dead (to --pokeyt4until's line): timer 4."""
+        1 dead; --pokeyt4dead (to --pokeyt4until's line) and --pokeyt4from
+        (from its line on): timer 4."""
         down = 0
         for b in (0, 1):
             if (self.irqen & (1 << b) and not (b == 0 and self.pokeydead)
                     and self._t12out(b)):
                 down |= 1 << b
-        t4dead = self.pokeyt4dead and (self.t4until is None or self.line < self.t4until)
+        t4dead = (self.pokeyt4dead and (self.t4until is None or self.line < self.t4until)
+                  or self.t4from is not None and self.line >= self.t4from)
         if (self.irqen & 4 and not t4dead and (self.t4latch or (
                 self.stimer is not None
                 and self._ran(max(self.stimer_cyc, self.irqen_cyc)) >= self._t4cycles()))):
@@ -777,7 +792,7 @@ class Atari:
         return a >> 8            # addr: a floating bus
 
     def iobus(self, a):
-        """A chip that isn't there (--nopia, --nopokey, --nogtia): its page
+        """A chip that isn't there (--nopia, --nopokey, --nogtia, --noantic): its page
         reads the machine's own empty bus: a 400/800's --emptyread (the
         address's high byte by default, the simulator's own floating bus),
         an XL's $FF (its data bus's pull-ups), a 130XE's (--xe) a random
@@ -893,7 +908,7 @@ class Atari:
             return [self[i] for i in range(*a.indices(0x10000))]
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
                 and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
-                and self.line >= self.nogtialine):
+                and self.line >= self.nogtialine or self.noantic and 0xD400 <= a < 0xD500):
             return self.iobus(a)     # the chip not there: the machine's empty bus
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
@@ -1053,8 +1068,9 @@ class Atari:
     def __setitem__(self, a, v):
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
                 and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
-                and self.line >= self.nogtialine):
-            return               # the chip not there: nothing keeps it (nor logs it, nor a sound)
+                and self.line >= self.nogtialine or self.noantic and 0xD400 <= a < 0xD500):
+            return               # the chip not there: nothing keeps it (nor logs it, nor a sound;
+                                 # --noantic: WSYNC waits for nothing)
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
                                                       or self.line >= self.aline):
@@ -1876,6 +1892,11 @@ def main():
                     help='timer 4 never runs out (RANDOM and timer 1 alive)')
     ap.add_argument('--pokeyt4until', type=float, default=None, metavar='SECS',
                     help='with --pokeyt4dead: timer 4 dead only until SECS seconds, then working')
+    ap.add_argument('--pokeyt4from', type=float, default=None, metavar='SECS',
+                    help='timer 4 never runs out from SECS seconds on (RANDOM, timers 1 and 2 alive)')
+    ap.add_argument('--noantic', action='store_true',
+                    help="no ANTIC: $D400-$D4FF read the machine's empty bus and keep nothing; "
+                    'WSYNC returns at once, no DMA, no NMI, no picture')
     ap.add_argument('--turbo', type=int, default=1, choices=(1, 2, 4, 8),
                     help="the CPU N times as fast (the MiSTer's turbo); the chips as they are")
     ap.add_argument('--seed', type=int, default=None,
@@ -2062,6 +2083,9 @@ def main():
         if not a.pokeyt4dead:
             ap.error('--pokeyt4until needs --pokeyt4dead')
         hw.t4until = to_line(a.pokeyt4until)
+    if a.pokeyt4from is not None:
+        hw.t4from = to_line(a.pokeyt4from)
+    hw.noantic = a.noantic
     hw.turbo = a.turbo
     hw.seed(a.seed)
     hw.nopia, hw.nogtia = a.nopia, a.nogtia or a.nogtiaat is not None

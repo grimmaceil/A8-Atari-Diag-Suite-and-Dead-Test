@@ -136,9 +136,19 @@ cg_s	ldy #RT_GTI_SKIP
 	jmp rid_sh
 
 	.elseif RIDTURN=T_POK
-; POKEY: RANDOM gives more than one value in 16 reads (the first kept in
-; Y), and timer 1 runs out (IRQST bit 0, polled: interrupts stay off).
+; POKEY: first the probes (probe.asm): P_POKEY0 (it is there: RANDOM $FF
+; with SKCTL 0) and P_TIMER (its timers 3+4 run): a miss is BAD (a varying
+; bus passed the rest about one time in two). Then RANDOM gives more than
+; one value in 16 reads (the first kept in Y), and timer 1 (AUDF1 10 at 64
+; kHz: 308 cycles; STIMER, then IRQEN bit 0: ruling R18) runs out (IRQST
+; bit 0, polled: interrupts stay off) inside a wait the CPU counts, 256
+; turns of 13 cycles (3,328: 832 of POKEY's with the CPU at 4 times its
+; speed, the MiSTer's turbo: ruling R19), not across two frames: POKEY's
+; line never rests on ANTIC (p1's call P9; with no ANTIC the frames' wait
+; was over at once).
 	HOME
+	P_POKEY0 cp_b
+	P_TIMER cp_b
 	ldy RANDOM
 	ldx #16
 cp_r	tya
@@ -153,11 +163,17 @@ cp_t	lda #0
 	sta IRQEN
 	lda #10
 	sta AUDF1
+	sta STIMER
 	lda #1
 	sta IRQEN
-	sta STIMER
-	WAITFR 2		; (a whole frame at least: one begun as VCOUNT
-	lda IRQST		; turns 0 is over in a line or two)
+	ldx #0			; the counted wait
+cp_w	nop
+	nop
+	nop
+	nop
+	dex
+	bne cp_w
+	lda IRQST
 	and #1
 	bne cp_b
 	lda #0
@@ -180,7 +196,6 @@ cp_b	lda #0
 ; reads neither signature). What it wrote waits in X (DDRB: bank 2's
 ; result, on a good PIA) and goes back on every way out; which line comes
 ; carries the result. (S keeps bank 1's, DDRA bank 3's: untouched.)
-	icl 'probe.asm'		; (macros: P_PIAF)
 	HOME
 	P_PIAF rid_sh,rid_sh,rid_sh,RT_PIA_OK,RT_PIA_RS,RT_PIA_BAD
 	.endif

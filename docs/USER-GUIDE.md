@@ -615,9 +615,36 @@ The other chips' lines say `OK` or `BAD`, by the same checks as with RAM
 and a timer, the PIA's registers, which hold the RAM results and get them
 back after). With ANTIC bad, GTIA shows `--`: not checked. The PIA's line
 can also say `BAD: REGISTER SELECT` (see
-[The PIA's register selects](#the-pias-register-selects)). An ANTIC
-whose line counter is stuck scrambles the screen (junk in mixed modes),
-but the turns go on.
+[The PIA's register selects](#the-pias-register-selects)). POKEY's line
+starts with the checks that tell whether POKEY is there at all, so a
+POKEY that is out is always `BAD` (before v0.16.2 a bus that reads
+anything could pass about one time in two), and its timer is timed by
+the CPU alone, not across ANTIC's frames. An ANTIC whose line counter is
+stuck scrambles the RAM screen while the code plays (junk in mixed
+modes); its lines then come on the plain screen (below), and the turns
+go on.
+
+**With POKEY's timer or ANTIC's frame clock out, the lines still come,
+on a plain screen** (v0.16.2). Before it shows a line the dead test asks
+whether ANTIC counts its lines and frames and whether POKEY's timer
+runs, and looks at the timer again every frame while the line is up. If
+either fails, the line goes on a plain screen: the title row and the
+line alone, drawn by ANTIC by itself, without the RAM rows above it,
+for a time the processor counts. It stays about 1.5 s, is spoken if
+POKEY's voice and the line clock still work, then stays about 3 s more
+(about 4.7 s in all when it isn't spoken). That covers:
+
+- POKEY going out in the middle of a round, or its timer 4 dying (the
+  next round then plays its code on the speaker: see
+  **With POKEY out: beeps on the speaker** above);
+- an ANTIC whose line counter is stuck: the lines are readable now,
+  and still spoken;
+- no ANTIC at all: no picture, but every line still takes its time,
+  goes out on the serial console, and the rounds go on.
+
+On the plain screen SELECT and OPTION do what they do elsewhere, looked
+at about every 0.4 s, so hold them a moment; the sticks don't stand in
+for them there.
 
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E

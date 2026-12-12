@@ -12,6 +12,20 @@ name, and every screen shows it at the right of the title bar.
       the RAM test stores nothing in a bad PIA) with its two fix rounds; 13 known
       PIA gaps, listed in the guide's "This build's known gaps". `.car` md5
       bfb694d8.
+  - **The plain show** (the flow-first plan's Task 10, built first by
+    the POKEY-out plan; the 8 Mbit cartridge, with no RAM): a ROM-phase
+    line goes on with POKEY's timer or ANTIC's frame clock out. Before
+    each line the dead test asks whether ANTIC counts lines and frames
+    (`P_FRAME`) and whether POKEY's timer runs (`P_TIMER`), and while the
+    line is up it looks once a frame at a heartbeat (timer 4) before the
+    line's time (timers 1+2). If any of it fails the line is on a plain
+    screen, the title and the line from a display list in ROM, for a
+    time the processor counts (1.5 s, then 3 s), in new banks of its own
+    (six; the word banks and the three after them moved up by six). The
+    words play when POKEY is there and WSYNC gives the line clock
+    (`P_LINE`, timed on POKEY, so a stuck VCOUNT keeps its words).
+    POKEY's own line starts with the round's POKEY probes and no longer
+    waits on ANTIC's frames. `sim.py --noantic`, `--pokeyt4from`.
   - **Build numbers** (2026-12-12; Mike: "v0.x is release and pushed
     version where v0.16.x x is a change round locally"): every deploy to
     the share gets the next build number, v0.16.N, shown on every title

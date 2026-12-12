@@ -285,6 +285,17 @@ Each is run where a channel is about to be used. All are new macros in
   fixed value 8 times in a row, then a change. The builder writes the
   others the same way.
 
+- **As built (the flow-first plan's Task 10, v0.16.2).** `P_FRAME`,
+  `P_LINE`, `P_TIMER2` are in `probe.asm`; `docs/DEVELOPMENT.md`, "The
+  ROM phase", has each one's rule.
+  - `P_LINE` times WSYNC on POKEY's timers 1+2 at 15 kHz, not on VCOUNT
+    (p1's call P3, the flow-first plan's C6): a stuck VCOUNT keeps its
+    words.
+  - The kernel show's once-a-frame look is a heartbeat (timer 4) read
+    before the line's time (timers 1+2): `KBEAT`.
+  - The plain show is in banks of its own (`romid/plain.asm`), not in
+    each display bank: an XL/XE turn's display bank has no room for it.
+
 ### The clocks
 
 | Clock | Comes from | Used for |

@@ -11,6 +11,9 @@
 ;   ROMID       the 8 Mbit: with no RAM anywhere the ROM phase
 ;               (romid/common.asm), in banks RIDBK on (build/ridbanks.asm)
 ;   RIDTURN     a ROM-phase turn's display bank (romid/turn.asm), T_<T>
+;   RIDPLAIN    a ROM-phase plain bank (romid/plain.asm: the plain show of
+;               a group of turns' lines, build/ptext.asm), with DTOPAT the
+;               display banks' dtop's address
 ;   SPKBK       (build/ridbanks.asm) the speaker's bank, with DTBANK = SPKBK:
 ;               POKEY out's round (spkbank.asm), after test 2's bank
 ; Every dead bank starts with the same three entries:
@@ -251,9 +254,14 @@ SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 	icl '../../build/dtextrid.asm'	; (text.txt without NEEDRAM and SPK)
 	icl '../../build/rtext.asm'
 	.endif
+	.ifdef RIDPLAIN		; a ROM-phase plain bank: its turns' lines, plain
+	icl 'romid/plain.asm'	; (build.py: build/ptext.asm, this group's)
+	icl '../../build/ptext.asm'
+	.endif
 
 ; phase: Y says which: 0 the results (the show bank), 1 stage A; in a
-; ROM-phase bank, its turn (Y: romid/common.asm); in the speaker's bank, 0
+; ROM-phase bank, its turn (Y: romid/common.asm; a plain bank's line:
+; romid/plain.asm); in the speaker's bank, 0
 ; its round; in the first dead bank (the 8 Mbit's), 0 the next round.
 phase
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
@@ -278,6 +286,9 @@ phase
 	.endif
 	.ifdef RIDTURN
 	jmp rid_in		; a turn's display bank
+	.endif
+	.ifdef RIDPLAIN
+	jmp pl_in		; a plain bank: line Y, plainly
 	.endif
 	.ifdef ROMID
 	.if DTBANK=SPKBK

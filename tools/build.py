@@ -475,6 +475,15 @@ def build_car(fast):
     make room in bank 1 for test 1's live-port checks), the one after the
     chips', so again no other number moved. mkcar.py stops the build if
     the banks don't fit.
+    Test 1's self-check (DEADCODE: t_rom.asm) runs from DEADBK to the
+    console bank, as before the plain banks (the flow-first plan's Task
+    10): they are the ROM phase's last six and not yet counted. Each has
+    its CRC32 in its tail as every dead bank (mkcar.py; deadtest.py
+    --layout checks it), but counting them makes the self-check 1.4 s
+    longer (0.23 s a bank) and moves the looks of fourteen checks that
+    are timed after it (deadtest.py's self-*, game-*, ho-gtiadead-final;
+    carttest.py's t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl):
+    left for a round of its own.
     The screens' font is the suite's own (fonts(); no OS ROM routine or
     font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
     bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM
@@ -518,7 +527,9 @@ def build_car(fast):
     common = dict(f, **PIA, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
                   DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
-                  DEADBK=deadbk, DEADCODE=DEADN + ridn,   # the dead test's program banks,
+                  DEADBK=deadbk,             # the dead test's program banks, to the
+                  DEADCODE=DEADN + ridn - len(RIDPLAIN),  # console bank (not yet the plain
+                                             # banks after it: build_car's note),
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank, test 2's and the dead
                   SPKBK=spkbk)               # test's speaker bank)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
@@ -596,6 +607,15 @@ RIDSPEECH = 'romid/rspeak.asm'
 # (after the speech bank: a program bank, so inside the cartridge's own
 # CRC32 check, DEADCODE).
 RIDCON = 'conbank.asm'
+# The plain banks (src/deadtest/romid/plain.asm, by main.asm with RIDPLAIN:
+# the flow-first plan's Task 10): the plain show of each group of turns'
+# lines (plain_asm: build/ptext.asm), after the console bank, RIDPB_<n>.
+# The groups by room: a line is its 40 bytes, its display list and four
+# table bytes, and an XL/XE turn has 35 lines.
+RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0'],
+            ['OF0', 'ANT', 'GTI', 'POK', 'PIA']]
+RIDPLAINSRC = 'romid/plain.asm'
+PLAINMAX = 128                  # a plain bank's lines: Y is the line, bit 7 the hold
 
 
 def rgo(macro, t, r):
@@ -653,13 +673,14 @@ def rid_layout(deadbk):
     """The ROM phase's banks, from deadbk + DEADN (after the dead test's
     program banks, before the word banks): each built turn's display bank,
     in turn order, then the read banks (mkrread.chains(RIDREAD)), then the
-    speech bank, then the console bank, as [(bank, turn, None)], [(bank,
-    read bank name, its source)], [(bank, 'SP', RIDSPEECH)] and [(bank,
-    'CON', RIDCON)] in one list; and the build
+    speech bank, then the console bank, then the plain banks (RIDPLAIN's
+    groups), as [(bank, turn, None)], [(bank,
+    read bank name, its source)], [(bank, 'SP', RIDSPEECH)], [(bank,
+    'CON', RIDCON)] and [(bank, 'PL<n>', RIDPLAINSRC)] in one list; and the build
     symbols (RIDBK the first bank, RIDN their count, RIDRB the first read
     bank, RIDTN the number of turns, RIDFB_<T> turn T's first bank (and
     XSH's), RIDTB_<T> its display bank, RIDB_<name> each read bank, RIDSP
-    the speech bank, CONBK the console bank)."""
+    the speech bank, CONBK the console bank, RIDPB_<n> plain bank n)."""
     ridbk = deadbk + DEADN
     shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
     banks = [(ridbk + i, t, None) for i, t in enumerate(shown)]
@@ -667,6 +688,9 @@ def rid_layout(deadbk):
     banks += [(rb + i, name, src) for i, (name, src) in enumerate(mkrread.chains(RIDREAD))]
     banks.append((ridbk + len(banks), 'SP', RIDSPEECH))
     banks.append((ridbk + len(banks), 'CON', RIDCON))
+    if sorted(t for g in RIDPLAIN for t in g) != sorted(shown):
+        sys.exit('rid_layout: RIDPLAIN: each turn in one plain bank')
+    banks += [(ridbk + len(banks) + i, f'PL{i}', RIDPLAINSRC) for i in range(len(RIDPLAIN))]
     syms = {'RIDBK': ridbk, 'RIDN': len(banks), 'RIDRB': rb, 'RIDTN': len(RIDTURNS)}
     for n, t, src in banks:
         if src is None:
@@ -677,6 +701,8 @@ def rid_layout(deadbk):
             syms['RIDSP'] = n
         elif src == RIDCON:
             syms['CONBK'] = n
+        elif src == RIDPLAINSRC:
+            syms[f'RIDPB_{t[2:]}'] = n
         else:
             syms[f'RIDB_{t}'] = n
     for t in RIDREAD:
@@ -694,7 +720,53 @@ def rid_lines(turn):
                key=lambda x: int(x[0][len(pre):]))
     if not e or [int(x[0][len(pre):]) for x in e] != list(range(len(e))):
         sys.exit(f"romtext.txt: turn {turn}'s lines are not L00 on, one each")
+    if len(e) > 64:                    # (romid/turn.asm's rid_in: Y = $40 + r, $C0 + r)
+        sys.exit(f"romtext.txt: turn {turn}: {len(e)} lines, a turn's display bank takes 64")
     return e
+
+
+def plain_at(turn):
+    """Turn turn's place in the plain banks (RIDPLAIN): (its group's
+    number, its first line's number there: the lines of the turns before
+    it in the group)."""
+    for i, group in enumerate(RIDPLAIN):
+        if turn in group:
+            return i, sum(len(rid_lines(t)) for t in group[:group.index(turn)])
+    sys.exit(f'plain_at: turn {turn} is in no plain bank (RIDPLAIN)')
+
+
+def plain_asm(n, tb):
+    """Plain bank n's lines as MADS source (build/ptext.asm; romid/
+    plain.asm shows them): for each line of each of its turns (RIDPLAIN[n],
+    in order: line g), its 40 bytes of screen codes (no line across a 4K
+    boundary: ANTIC's memory-scan counter) and its display list (none
+    across a 1K boundary: its display-list counter): three blank-line
+    groups, the title row (main.asm's scr), eight blank rows, the line in
+    row 9, and the jump back to its own start. Then the tables by g: pll
+    and plh (the list's address), plb (the turn's display bank: tb) and
+    plr (the line's number there, r)."""
+    out = [f"; made by build.py (plain_asm) from src/deadtest/romtext.txt: plain bank {n}'s "
+           f"lines (turns {', '.join(RIDPLAIN[n])}); do not edit"]
+    rows = []                          # (list label, display bank, r)
+    for t in RIDPLAIN[n]:
+        for r, (_, text) in enumerate(rid_lines(t)):
+            out += ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', f'PT_{t}_{r:02d}']
+            if text:
+                out.append("\tdta d'" + text.replace("'", "''") + "'")
+            if 40 - len(text):
+                out.append(f'\t:{40 - len(text)} dta 0')
+            rows.append((f'PA_{t}_{r:02d}', f'PT_{t}_{r:02d}', tb[t], r))
+    if len(rows) > PLAINMAX:
+        sys.exit(f'plain_asm: plain bank {n}: {len(rows)} lines, Y holds {PLAINMAX}')
+    for pa, pt, _, _ in rows:
+        out += ['\t.if [*&$3FF]+20>$400', '\t.align $400', '\t.endif',
+                f'{pa}\tdta $70,$70,$70,$42,a(scr)', '\t:8 dta $70',
+                f'\tdta $42,a({pt}),$41,a({pa})']
+    for name, vals in (('pll', [f'<{r[0]}' for r in rows]), ('plh', [f'>{r[0]}' for r in rows]),
+                       ('plb', [str(r[2]) for r in rows]), ('plr', [str(r[3]) for r in rows])):
+        out += [(name if i == 0 else '') + '\tdta ' + ','.join(vals[i:i + 8])
+                for i in range(0, len(vals), 8)]     # (8 to a line: MADS's line length)
+    return '\n'.join(out) + '\n'
 
 
 def rid_texts(turn=None, show=False, spk=False):
@@ -1000,7 +1072,11 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
     (build/rread-<name>.asm, tools/mkrread.py), then the speech bank
     (RIDSPEECH, its phrases build/rspeech.asm) and the console bank
     (RIDCON), each of these three kinds within a dead bank (mkcar.py's
-    CODEMAX). With speech (the 8 Mbit), the
+    CODEMAX), then the plain banks (RIDPLAIN: main.asm with RIDPLAIN = the
+    group's number, build/ptext.asm its lines, plain_asm, and DTOPAT the
+    display banks' dtop's address: the build stops if they differ; a
+    turn's display bank gets RIDPB, its plain bank, and RIDPOFF, its first
+    line's number there). With speech (the 8 Mbit), the
     word banks follow (src/deadtest/wordbank.asm, each with its
     build/wbank.asm: src/deadtest/words/ packed by word_layout: RIDWB on,
     RIDWN of them, RIDW_<name> the bank each word starts in and
@@ -1046,7 +1122,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
     if speech:
         f['SPEECH'] = 1
         (BUILD / 'speech.asm').write_text(speech_asm(wb), encoding='latin-1')
-    outs, con = [], []
+    outs, con, dtops = [], [], {}
     for n in range(deadbk, deadbk + DEADN):
         out = BUILD / f'dead{n}'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
@@ -1058,10 +1134,29 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         if src is None:
             asc, pages, size = rid_ascii(t)
             con.append((t, pages, size))
-            (BUILD / 'rtext.asm').write_text(rid_texts(t) + asc + rphrases[t],
-                                             encoding='latin-1')
+            grp, off = plain_at(t)
+            (BUILD / 'rtext.asm').write_text(
+                rid_texts(t) + asc + rphrases[t]
+                + f"; made by build.py (build_dead): turn {t}'s plain bank\n"
+                f"RIDPB\t= {syms[f'RIDPB_{grp}']}\t\t; the plain show of its lines "
+                f"(romid/plain.asm)\n"
+                f"RIDPOFF\t= {off}\t\t; its first line's number there\n", encoding='latin-1')
             mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
                                                      RIDTURN=RIDTURNS.index(t), CONNP=pages))
+            dtops[t] = labels(f'{out}.lab')['DTOP']
+        elif src == RIDPLAINSRC:       # a plain bank: its group's lines
+            if len(set(dtops.values())) != 1:
+                sys.exit("build_dead: the display banks' dtop differs ("
+                         + ', '.join(f'{k} ${v:04X}' for k, v in dtops.items())
+                         + '): the title row alone must be at one address in every display '
+                         'bank and every plain bank (romid/turn.asm, romid/plain.asm)')
+            grp = int(t[2:])
+            (BUILD / 'ptext.asm').write_text(
+                plain_asm(grp, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')}),
+                encoding='latin-1')
+            mads('deadtest', 'main.asm', out,
+                 dict(f, DTBANK=n, DEADBK=deadbk, RIDPLAIN=grp,
+                      DTOPAT=f"${next(iter(dtops.values())):04X}"))
         else:
             if src in (RIDSPEECH, RIDCON):
                 mads('deadtest', src, out, dict(f, DTBANK=n, DEADBK=deadbk))

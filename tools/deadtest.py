@@ -170,10 +170,26 @@ XGAME = SCRATCH / 'xegs-game.rom'  # (xgame(): game-parts' game ROM)
 FOUND48 = 'FOUND: 400/800  RAM 48K'
 
 
+def lines_of(path):
+    """A build file's lines (latin-1), the file closed again: a bank's
+    .lab or .lst, read by --static for every dead bank. (Left open, under
+    PyPy they stay open until a collection: with the plain banks' six more
+    banks the static run on the bench hub ran out of file handles.)"""
+    with open(path, encoding='latin-1') as f:
+        return f.readlines()
+
+
+def head_of(path, n):
+    """A build file's first n characters (its MADS command line), the
+    file closed again (lines_of's reason)."""
+    with open(path, encoding='latin-1') as f:
+        return f.read(n)
+
+
 def ridsyms():
     """build/ridbanks.asm's symbols (build.py's rid_layout and word banks)."""
     syms = {}
-    for ln in open(BUILD / 'ridbanks.asm', encoding='latin-1'):
+    for ln in lines_of(BUILD / 'ridbanks.asm'):
         p = ln.split()
         if len(p) == 3 and p[1] == '=':
             syms[p[0]] = int(p[2])
@@ -371,7 +387,7 @@ def kbbank():
     path = BUILD / 'cart8m-sysa.lab'
     if not path.exists():
         return None
-    m = re.search(r' -d:KBBK=(\d+)', open(path, encoding='latin-1').read(4096))
+    m = re.search(r' -d:KBBK=(\d+)', head_of(path, 4096))
     return int(m[1]) if m else None
 
 
@@ -393,7 +409,7 @@ def chipbank():
     if not path.exists():
         return None
     return {p[2].upper(): int(p[1], 16) for p in (ln.split() for ln in
-            open(path, encoding='latin-1')) if len(p) == 3}.get('CHIPBANK')
+            lines_of(path)) if len(p) == 3}.get('CHIPBANK')
 
 
 def _counter(n, t1, screens, events, out):
@@ -842,6 +858,123 @@ def _rounds(n, t1, screens, events, out):
         f'({", ".join(f"{t} s" for t in at) or "never"}): not {n} rounds after the first']
 
 
+# A ROM-phase line on a screen (sim.py's rows, ' 9|...'): an OS region's
+# (romtext.txt's R<T> lines: OS $C000 ...) or a chip's (chipline(): the
+# name, then blanks to column 11); not the speaker's SPKLINE (POKEY BAD:
+# ...), nor stage A's chips row (ANTIC OK  GTIA OK ...)
+LINEROW = re.compile(r'^ ?\d+\|((?:OS \$[0-9A-F]{4} |(?:ANTIC|GTIA|POKEY|PIA) {2,}).*)$', re.M)
+RAMROW = re.compile(r'^ ?\d+\|ZERO PAGE ', re.M)      # the kernel show's row 2
+
+
+def carlog(out):
+    """sim.py's cartridge: line as [(s, bank)] (a bank switched in)."""
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    return [(float(t), int(b)) for t, b in
+            re.findall(r'([\d.]+) s bank (\d+)', m.group(1) if m else '')]
+
+
+def plainbanks():
+    """The plain show's banks (build.py's RIDPB_<n>, build/ridbanks.asm:
+    the flow-first plan's Task 10); none on a build before it."""
+    return {v for k, v in ridsyms().items() if k.startswith('RIDPB_')}
+
+
+def plainshow(t0, t1):
+    """('fn', ...): the plain show (the flow-first plan's Task 10: the
+    title and the line from a display list in ROM, ANTIC alone): every
+    screen from t0 to t1 s that shows an OS or chip line (LINEROW) has no
+    ZERO PAGE row (the kernel show's RAM rows), and one at least shows a
+    line."""
+    return ('fn', t1, functools.partial(_show, False, t0, t1))
+
+
+def kernelshow(t0, t1):
+    """('fn', ...): the kernel show: every screen from t0 to t1 s that
+    shows an OS or chip line has the ZERO PAGE row (the frame kernel's RAM
+    rows above the line), and the cartridge enters no plain bank
+    (plainbanks(): sim.py's cartridge: line) in that time. (With --turbo
+    the simulator's picture of the kernel's screen is the title row alone:
+    the bank rule carries it, and the check's own line, on the console or
+    the screen, says the turns ran.)"""
+    return ('fn', t1, functools.partial(_show, True, t0, t1))
+
+
+def _show(kernel, t0, t1, screens, events, out):
+    looks = [(t, sc) for t, sc in sorted(screens.items()) if t0 <= t <= t1 and LINEROW.search(sc)]
+    wrong = [(t, LINEROW.search(sc)[1]) for t, sc in looks if bool(RAMROW.search(sc)) != kernel]
+    miss = [f'{t} s: {text!r} {"without" if kernel else "under"} the RAM rows: not the '
+            f'{"kernel" if kernel else "plain"} show' for t, text in wrong[:3]]
+    if kernel:
+        pb = plainbanks()
+        into = [t for t, b in carlog(out) if b in pb and t0 <= t <= t1]
+        if into:
+            miss.append(f'{into[0]} s: a plain bank entered ({len(into)} times {t0}-{t1} s)')
+    elif not looks:
+        miss.append(f'{t0}-{t1} s: no screen shows an OS or chip line')
+    return miss
+
+
+def turns(out):
+    """The ROM phase's turns in sim.py's cartridge: line: [(turn, the time
+    its display bank was first entered or None, the time it ended or
+    None)]. A turn starts when its first bank (RIDFB_<T>, build/
+    ridbanks.asm) is entered while another turn, or none, is on; it ends
+    at the next turn's start, at the round's start (DEADBK) or at the
+    machine test's (RIDFB_MCH: the turns from the first again)."""
+    syms = ridsyms()
+    names = [k[2:] for k in syms if k.startswith('T_')]
+    first = {syms[f'RIDFB_{t}']: t for t in names if f'RIDFB_{t}' in syms}
+    disp = {t: syms[f'RIDTB_{t}'] for t in names if f'RIDTB_{t}' in syms}
+    stop = {deadbk(), syms.get('RIDFB_MCH')}
+    res, cur = [], None
+    for t, b in carlog(out):
+        if b in stop or b in first and (cur is None or first[b] != cur[0]):
+            if cur is not None:
+                res.append((*cur, t))
+            cur = [first[b], None] if b in first else None
+        if cur is not None and cur[1] is None and b == disp.get(cur[0]):
+            cur[1] = t
+    if cur is not None:
+        res.append((*cur, None))
+    return res
+
+
+def least_on(t0, t1, secs):
+    """('fn', ...): no line ends early: each ROM-phase turn (turns())
+    whose display bank is first entered from t0 to t1 - secs s lasts secs s
+    at least from then (its line, its words and its hold) to its end, and
+    there is one at least. From the cartridge's bank switches, not the
+    screen: it works with ANTIC or GTIA out."""
+    return ('fn', t1, functools.partial(_least_on, t0, t1, secs))
+
+
+def _least_on(t0, t1, secs, screens, events, out):
+    mine = [(n, a, b) for n, a, b in turns(out) if a is not None and t0 <= a <= t1 - secs]
+    miss = [f"turn {n}: its line from {a} s, over at {b} s: {b - a:.2f} s, under {secs} s"
+            for n, a, b in mine if b is not None and b - a < secs]
+    if not mine:
+        miss.append(f'{t0}-{t1 - secs} s: no ROM-phase turn started')
+    return miss[:6]
+
+
+def turn_on(t0, t1):
+    """('fn', ...): a turn is on at t0 s and still on at t1 s: one of
+    turns() started by t0, and none ends from t0 to t1 s (the turn that
+    is showing when a chip goes out stays its time: its line doesn't end
+    at once)."""
+    return ('fn', t1, functools.partial(_turn_on, t0, t1))
+
+
+def _turn_on(t0, t1, screens, events, out):
+    ts = turns(out)
+    over = [f'turn {n} over at {b} s' for n, a, b in ts if b is not None and t0 < b <= t1]
+    if over:
+        return [f'{t0}-{t1} s: {", ".join(over[:4])}: a line that ended early']
+    if not any(a is not None and a <= t0 and (b is None or b > t1) for n, a, b in ts):
+        return [f'{t0}-{t1} s: no turn on all through']
+    return []
+
+
 # The breadcrumbs (the flow-first plan's Task 3): each part's crumb, the
 # border while a test of the part runs (src/common/signals.txt's part rows,
 # from build/signals.json: CRUMB_<PART> in the code; none with no build)
@@ -995,7 +1128,7 @@ def suitebss(t1, want):
 
 def _suitebss(want, screens, events, out):
     lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
-           open(BUILD / 'cart8m-sysa.lab', encoding='latin-1')) if len(p) == 3}
+           lines_of(BUILD / 'cart8m-sysa.lab')) if len(p) == 3}
     m = re.search(r'^BSS \$0800 \+([0-9A-F]{2}):((?: [0-9A-F]{2})+)', out, re.M)
     if not m:
         return ['no peek of BSS $0800 in the output (--bss 0x0800 --peek LO-HI)']
@@ -1868,18 +2001,26 @@ CHECKS = {
     # crumbs' writes move the turns' timing) none catches it at 0 either
     # by 160 s (measured: looks 0.05 s apart see it at 28.4-33.1 and
     # 80.5-85.0 s, never on a 0.5 s one): wait-vc0-noram has no screen
-    # look now, as wait-vc200-noram. With RAM, the results
+    # look now, as wait-vc200-noram. Since the flow-first plan's Task 10
+    # the turns' lines are on the plain show with VCOUNT stuck (the clock
+    # probe's P_FRAME fails: it never reaches 100 from 0, never comes back
+    # under 8 from 200), ANTIC drawing the title and the line by itself: so
+    # the screen is looked at again, every line readable (plainshow(): no
+    # RAM rows over a line from 10 s on) and ANTIC's line spoken as it
+    # shows (said()); the RAM screen, the frame kernel's, is scrambled as
+    # before. (rid-antic, VCOUNT's top 128, is not touched: its VCOUNT
+    # steps and wraps, P_FRAME passes, the kernel show.) With RAM, the results
     # screen as c-antic's, its verdict by 10 s, and the fault spoken
     # ("antic bad") by 25 s; its chip line, caught only now and then, by
     # 25 s (at 3.0, 4.5, 8.0, 9.5 s before Task 8's fix round; at 11.0,
     # 15.5, 22.0 s after it, whose machine test moved stage A's timing).
     'wait-vc0-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0'],
-                       [spoken(['antic', 'bad'], 60),
-                        console_count(chipline('ANTIC', 'BAD'), 1, 60),
+                       [said(chipline('ANTIC', 'BAD'), ['antic', 'bad'], 60),
+                        console_count(chipline('ANTIC', 'BAD'), 1, 60), plainshow(10, 90),
                         spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc200-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '200'],
-                         [spoken(['antic', 'bad'], 60),
-                          console_count(chipline('ANTIC', 'BAD'), 1, 60),
+                         [said(chipline('ANTIC', 'BAD'), ['antic', 'bad'], 60),
+                          console_count(chipline('ANTIC', 'BAD'), 1, 60), plainshow(10, 90),
                           spoken(['pokey', 'pass'], 90), spoken(['pia', 'pass'], 90)]),
     'wait-vc0-ram': ('diag-cart-8mbit.car', ['--vcountstuck', '0'],
                      [(25, 'ANTIC BAD GTIA --  POKEY OK  PIA OK'), (25, 'TRIES 3'),
@@ -2403,6 +2544,86 @@ CHECKS = {
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
                   [(10, 45, chipline('POKEY', 'BAD')), (41.4, 47, chipline('PIA', 'OK'))]),
+    # The plain show (the flow-first plan's Task 10; the POKEY-out plan's
+    # Task P1): a turn's line goes on with POKEY's timer or the frame clock
+    # out. Its display bank asks the clock probe first (probe.asm's P_FRAME,
+    # then P_TIMER): both pass, the kernel show, its time on timers 1+2 and
+    # timer 4 its heartbeat, looked at once a frame (KBEAT); either fails,
+    # or the heartbeat misses, the plain show in the turn's plain bank
+    # (RIDPB_<n>): the title and the line from a display list in ROM, drawn
+    # by ANTIC alone, the time counted by the CPU (PS_N1 and PS_N2 outer
+    # turns), no RAM rows (plainshow()).
+    # POKEY out from 20 s, in the first round's turns (--nopokeyat 20, no
+    # RAM: a 400/800's varying bus, an XL/XE's $FF, a 130XE's varying one):
+    # every line from 25 s on the plain show and on for 4 s at least
+    # (least_on(): an XL/XE's $FF reads IRQST's bits at 1 for ever, the old
+    # turn never ended; a varying bus ended it in a frame or two), the PIA's
+    # line reached, and the next round comes (rounds(1): the speaker's
+    # then). The turn that is up at 20 s (OE0's hold from 18.3 s; on an
+    # XL/XE XD8's from 18.5 s) doesn't end at once either: the kernel's
+    # heartbeat misses and the hold starts again on the plain show, 3.07 s:
+    # still on at 22.5 s (turn_on(); it ended at 23.1 s, measured. With the
+    # time read before the heartbeat a varying bus ends it in a frame or
+    # two: the plan's mutant).
+    **{f'pl-pokeyat{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nopokeyat', '20'],
+                          [rounds(1, 120), plainshow(25, 100), least_on(25, 100, 4.0),
+                           turn_on(20, 22.5),
+                           ever(re.escape(chipline('PIA', 'OK')), 120)])
+       for x, m in (('', BUS800), ('-xl', XL3), ('-xe', XE3))},
+    # ... and the varying bus over twelve seeds: the turn up at 20 s never
+    # ends at once, every later line its time, the PIA's line reached.
+    # (The mutant, the time read once before the heartbeat, ends OE0's
+    # hold at 20.01 s on seed 2: about one seed in two.)
+    **{f'pl-pokeyat-s{n}': ('diag-cart-8mbit.car',
+                            BUS800 + ['--ram', '0', '--nopokeyat', '20', '--seed', str(n)],
+                            [turn_on(20, 22.5), least_on(25, 100, 4.0),
+                             ever(re.escape(chipline('PIA', 'OK')), 100)])
+       for n in range(1, 13)},
+    # covers: a good machine never drops to the plain show, at 1x, 2x and
+    # 4x turbo (ruling R19): every line under the RAM rows, no plain bank
+    # entered, the PIA's line reached (on the console with --turbo: the
+    # simulator's picture of the kernel's screen is the title row alone
+    # there)
+    **{f'pl-good{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + t,
+                       [kernelshow(10, 150),
+                        ('out', 'serial: ' + chipline('PIA', 'OK'), 150) if t else
+                        ever(re.escape(chipline('PIA', 'OK')), 150)])
+       for x, m, t in (('', [], []), ('-xl', XL3, []),
+                       ('-turbo2', [], ['--turbo', '2', *NOPICK]),
+                       ('-turbo4', [], ['--turbo', '4', *NOPICK]))},
+    # the frame clock out, VCOUNT stuck at 0 (P_FRAME fails: it never
+    # reaches 100): every line on the plain show, the words still heard
+    # (the voice probe's P_LINE times WSYNC on POKEY's 15 kHz clock, not on
+    # VCOUNT: call C6), round after round
+    'pl-vc0': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0'],
+               [plainshow(10, 220), rounds(2, 220),
+                said(chipline('PIA', 'OK'), ['pia', 'pass'], 220)]),
+    # ANTIC not there (sim.py's --noantic: no line clock, no picture): the
+    # turns still end (counted), round after round, and POKEY is not
+    # called bad (its turn times timer 1 against a wait counted by the CPU,
+    # not across two frames: p1's call P9); on a varying bus too, each
+    # turn its whole time
+    'pl-noantic': ('diag-cart-8mbit.car', ['--ram', '0', '--noantic'],
+                   [rounds(2, 220), ('out', 'serial: ' + chipline('POKEY', 'OK'), 220),
+                    least_on(10, 220, 4.0)]),
+    'pl-noantic-noise': ('diag-cart-8mbit.car', BUS800 + ['--ram', '0', '--noantic'],
+                         [rounds(2, 220), least_on(10, 220, 4.0)]),
+    # timer 4 dead from 20 s (sim.py's --pokeyt4from: the clock probe's
+    # P_TIMER fails, or the kernel's heartbeat misses): the plain show from
+    # 25 s, and the words still play (P_LINE is on timers 1+2)
+    **{f'pl-t4from{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeyt4from', '20'],
+                         [plainshow(25, 100),
+                          said(chipline('PIA', 'OK'), ['pia', 'pass'], 100)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # POKEY's own turn on a varying bus (POKEY out from 20 s, before its
+    # turn): BAD on every seed, never OK (its turn starts with P_POKEY0 and
+    # P_TIMER; RANDOM "changing" and IRQST bit 0 at 0 once passed about one
+    # seed in two)
+    **{f'pl-pok-noise-s{n}': ('diag-cart-8mbit.car',
+                              BUS800 + ['--ram', '0', '--nopokeyat', '20', '--seed', str(n)],
+                              [ever(re.escape(chipline('POKEY', 'BAD')), 120),
+                               never(re.escape(chipline('POKEY', 'OK')), 120)])
+       for n in range(1, 13)},
     # POKEY out (sim.py's --nopokey): the show bank's probes fail, and the
     # speaker's round is in a bank of its own (the flow-first plan's Task 1,
     # call C2: the show bank's room): it goes on to SPKBK's $A003 with Y =
@@ -3852,7 +4073,7 @@ def static():
     $C000-$FFFF but the chips ($D000-$D7FF): every instruction, in order."""
     from py65.devices.mpu6502 import MPU
     lab = {}
-    for line in open(BUILD / 'dead5.lab', encoding='latin-1'):
+    for line in lines_of(BUILD / 'dead5.lab'):
         p = line.split()
         if len(p) == 3:
             lab[p[2].upper()] = int(p[1], 16)
@@ -3902,7 +4123,7 @@ def lst_jumps(path):
     absolute or a branch and whose source names that mnemonic (so no dta
     line's bytes are taken for one)."""
     out = []
-    for ln in open(path, encoding='latin-1'):
+    for ln in lines_of(path):
         m = LSTLINE.match(ln.rstrip('\n'))
         if not m:
             continue
@@ -4050,7 +4271,7 @@ def dead_stems():
 def labels_of(path):
     """A bank's MADS label file (build.py's -t): {NAME: address}."""
     lab = {}
-    for line in open(path, encoding='latin-1'):
+    for line in lines_of(path):
         p = line.split()
         if len(p) == 3:
             lab[p[2].upper()] = int(p[1], 16)
@@ -4082,7 +4303,7 @@ def lst_stores(path, table):
     and whose source names that mnemonic (with MADS's forced width, .w or
     .b, as stage B's sta.w, too)."""
     out = []
-    for ln in open(path, encoding='latin-1'):
+    for ln in lines_of(path):
         m = LSTLINE.match(ln.rstrip('\n'))
         if not m:
             continue
@@ -4271,7 +4492,7 @@ def static_pia_writes(table):
     syms = ridsyms()
     pia_turn = next((int(f.stem[4:]) for f in sorted(BUILD.glob('dead*.lab'))
                      if re.search(rf'-d:RIDTURN={syms.get("T_PIA", -1)}\b',
-                                  open(f, encoding='latin-1').read(600))), None)
+                                  head_of(f, 600))), None)
     want_pf = {f'dead{b}' for b in (DEADBK, SHOWBK, syms.get('SPKBK'), pia_turn)}
     for stem in dead_stems():
         path = BUILD / f'{stem}.lab'
@@ -4348,7 +4569,7 @@ def static_ybit6():
         lab = labels_of(path.with_suffix('.lab'))
         nodes = {lab[k] for k in YNODE if k in lab}
         code = []
-        for ln in open(path, encoding='latin-1'):
+        for ln in lines_of(path):
             m = LSTLINE.match(ln.rstrip('\n'))
             if not m:
                 continue
@@ -4501,7 +4722,7 @@ def lst_code(path):
     each line with bytes whose source starts with a 6502 mnemonic (no dta
     or .byte line)."""
     out = []
-    for ln in open(path, encoding='latin-1'):
+    for ln in lines_of(path):
         m = LSTLINE.match(ln.rstrip('\n'))
         if not m:
             continue
@@ -4653,7 +4874,7 @@ def lst_table(path, label, macro):
     and >[a*b-1]) and checked against the bytes the line shows (MADS shows
     up to 6 a line). None when label isn't macro's expansion there."""
     out, on, at = [], False, None
-    for ln in open(path, encoding='latin-1'):
+    for ln in lines_of(path):
         ln = ln.rstrip('\n')
         if not on:
             m = re.match(rf'^\s*\d+ ([0-9A-F]{{4}})\s+{label}\s+{macro}\s*$', ln)
@@ -4770,7 +4991,7 @@ def static_tables():
             continue
         spk = {a: int(s[4:]) for s, a in lab.items() if re.fullmatch(r'SQ_T\d+', s)}
         a, got = None, []                   # SG_SPKK's expansion: CPX #k, BNE, LDX #p, JMP
-        for line in open(BUILD / f'{stem}.lst', encoding='latin-1'):
+        for line in lines_of(BUILD / f'{stem}.lst'):
             m = re.match(r'^\s*\d+ ([0-9A-F]{4})\s+SG_SPKK\s*$', line)
             if m:
                 a = int(m[1], 16)
@@ -4987,7 +5208,7 @@ def static_conbank(table):
     byte that reads back wrong ends the row at column 40."""
     bank = ridsyms()['CONBK']
     lab = {}
-    for line in open(BUILD / f'dead{bank}.lab', encoding='latin-1'):
+    for line in lines_of(BUILD / f'dead{bank}.lab'):
         q = line.split()
         if len(q) == 3:
             lab[q[2].upper()] = int(q[1], 16)
@@ -5332,6 +5553,12 @@ def static_bus():
     DDRB $00 and latch $E3, main RAM at $4000 (bit 4 reads 1).
     --pokeyt4dead --pokeyt4until 2: IRQST bit 2 never falls before 2 s
     (timer 4 set going at the start, P_TIMER's count), and does after.
+    --pokeyt4from 2 (the flow-first plan's Task 10): it falls before 2 s
+    and never from 2 s on, each count set going anew. --noantic (the fault
+    suite's N14): VCOUNT ($D40B) reads the empty bus ($D4 on a 400/800,
+    $FF on an XL/XE), a write to WSYNC leaves the CPU where it is (with
+    ANTIC it goes to the next line's start), a DMACTL write is kept and
+    logged nowhere and the screen reads "(ANTIC DMA off)".
     --seed: with --romflaky E000-F000:1 the first 64 reads of $E000, and
     with --floatnoise of $4000, differ between seeds 1 and 2, and with no
     seed are as they were before --seed reseeded them (5 and 11)."""
@@ -5430,6 +5657,43 @@ def static_bus():
     if 0 in before or 4 in after:
         bad.append(f'--pokeyt4dead --pokeyt4until 2: IRQST bit 2 '
                    f'{"fell before 2 s" if 0 in before else "up after 2 s"}')
+    hw = atari()                                     # --pokeyt4from 2: timer 4 runs
+    t2 = int(2 * 1000 * sim.LINES_PER_MS)            # out before 2 s, never from it
+    hw.t4from = t2
+    hw[0xD208], hw[0xD204], hw[0xD206] = 8, 63, 0
+    hw[STIMER] = 0
+    hw[IRQEN] = 4
+    hw.mpu.processorCycles = (t2 - 1) * 114
+    early = hw[IRQST] & 4
+    late = []
+    for ln in (t2, t2 + 157, t2 + 1570):
+        hw.mpu.processorCycles = ln * 114
+        hw[IRQEN] = 0                                # (a new count, as P_TIMER sets it)
+        hw[STIMER] = 0
+        hw[IRQEN] = 4
+        hw.mpu.processorCycles += 64 * 28 * 4
+        late.append(hw[IRQST] & 4)
+    if early or 0 in late:
+        bad.append(f'--pokeyt4from 2: IRQST bit 2 '
+                   f'{"up before 2 s" if early else "fell after 2 s"}')
+    for name, kw, want in (('a 400/800', {}, 0xD4), ('an XL/XE', {'xl': True}, 0xFF)):
+        hw = atari(**kw)                             # --noantic: the empty bus, no WSYNC
+        hw.noantic = True
+        hw.mpu.processorCycles = 20 * 114 + 5
+        hw[0xD400] = 0x22
+        hw[WSYNC] = 0
+        got = (hw[VCOUNT], hw.mpu.processorCycles, hw.regs.get(0xD400), len(hw.dmaw),
+               hw.screen())
+        if got != (want, 20 * 114 + 5, None, 0, '(ANTIC DMA off)'):
+            bad.append(f'--noantic on {name}: VCOUNT, the cycle after a WSYNC write, DMACTL '
+                       f'kept, its log, the screen: {got}, not ${want:02X}, the same cycle, '
+                       f'nothing kept or logged, no picture')
+    hw = atari()                                     # (and with ANTIC there WSYNC waits)
+    hw.mpu.processorCycles = 20 * 114 + 5
+    hw[WSYNC] = 0
+    if hw.mpu.processorCycles != 21 * 114 or hw[VCOUNT] != 10:
+        bad.append(f'with ANTIC: a WSYNC write at line 20 leaves cycle {hw.mpu.processorCycles} '
+                   f'(line 21 wanted), VCOUNT {hw[VCOUNT]}')
     seq = {}
     for opt, addr, home, n0 in (('--romflaky E000-F000:1', 0xE000, atari()[0xE000], 5),
                                 ('--floatnoise', 0x4000, None, 11)):
@@ -5451,7 +5715,8 @@ def static_bus():
                        f'({fmt(old)})')
     print(f'sim.py --nopia, --nopokey, --nogtia: each machine\'s empty bus, --nogtiaat from its '
           f'time; GTIA\'s collisions PF2; port B\'s pins by '
-          f'DDRB; --pokeyt4until; --seed reseeds --romflaky and --floatnoise: '
+          f'DDRB; --pokeyt4until; --pokeyt4from; --noantic (the empty bus, WSYNC at once, no '
+          f'picture); --seed reseeds --romflaky and --floatnoise: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
@@ -5712,7 +5977,8 @@ WRITES = ('STA', 'STX', 'STY', 'INC', 'DEC', 'ASL', 'LSR', 'ROL', 'ROR')
 def static_rid(table):
     """The 8 Mbit's ROM phase runs with no RAM at all: its banks (RIDBK on,
     RIDN of them: build.py's build/ridbanks.asm; the speech bank, RIDSP,
-    then the console bank, CONBK, the last) and the word banks it plays (RIDWB on, RIDWN of them) from their
+    then the console bank, CONBK, then the plain banks, RIDPB_<n>, the
+    last) and the word banks it plays (RIDWB on, RIDWN of them) from their
     entries ($A000 cold, $A003 phase), and the show bank's ways in (rid_go:
     RIDGO, on to the machine test's banks; spk_n's way to the speech bank,
     up to sp_v, where
@@ -5725,8 +5991,9 @@ def static_rid(table):
     the OS switched out), but the machine test's write test (MACHINE_TEST,
     which puts
     the byte back); the chips at $D000-$D7FF may be written. Its jumps stay
-    in the bank's code: up to the font ($A000-$BBFF), in a read bank or the
-    speech bank (RIDRB on: no font) up to $BEFF, in a word bank up to its
+    in the bank's code: up to the font ($A000-$BBFF: a display bank, a
+    plain bank), in a read bank, the speech bank or the console bank (no
+    font) up to $BEFF, in a word bank up to its
     words (its label WDATA: the samples follow the code). (The OS ROM at $C000-$FFFF may be read: the ROM
     phase reads the ROM.)
     The ROM phase runs only with no RAM anywhere: DDRA, DDRB and S are
@@ -5736,15 +6003,16 @@ def static_rid(table):
     syms = ridsyms()
     first, count, rb = syms['RIDBK'], syms['RIDN'], syms['RIDRB']
     lab = {}
-    for line in open(BUILD / f'dead{SHOWBK}.lab', encoding='latin-1'):
+    for line in lines_of(BUILD / f'dead{SHOWBK}.lab'):
         p = line.split()
         if len(p) == 3:
             lab[p[2].upper()] = int(p[1], 16)
     walks = [(SHOWBK, [lab['RID_GO'], lab['SPK_N']], 0xBC00, {lab['SP_V']})]
-    walks += [(bank, [0xA000, 0xA003], 0xBF00 if bank >= rb else 0xBC00, set())
-              for bank in range(first, first + count)]
+    pb = plainbanks()                  # (a plain bank has the font too: romid/plain.asm)
+    walks += [(bank, [0xA000, 0xA003], 0xBF00 if bank >= rb and bank not in pb else 0xBC00,
+               set()) for bank in range(first, first + count)]
     for bank in range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN']):
-        wdata = next(int(p[1], 16) for ln in open(BUILD / f'dead{bank}.lab', encoding='latin-1')
+        wdata = next(int(p[1], 16) for ln in lines_of(BUILD / f'dead{bank}.lab')
                      for p in [ln.split()] if len(p) == 3 and p[2].upper() == 'WDATA')
         walks.append((bank, [0xA000, 0xA003], wdata, set()))
     n, bad = 0, []

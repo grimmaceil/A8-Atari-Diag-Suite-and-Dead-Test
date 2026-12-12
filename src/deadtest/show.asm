@@ -13,10 +13,9 @@
 ; Rows: 0 title, 2 zero page, 3 stack, 5-7 banks 1-3, 20 the verdict, 22
 ; the keys (the cartridge: on a pass too, call C14; the standalone: on a
 ; fault); the rest blank.
-C_NONE	= $04			; a bank with no RAM (not a fault above bank 1)
-PMCOL	= 30			; the bit digits' first column (76543210)
-
 	icl 'framemac.asm'
+	icl 'lineshow.asm'	; (C_NONE, PMCOL; KSETUP: the kernel's chip set-up,
+				; shared with the ROM phase's display banks)
 	.ifndef STANDALONE
 	icl 'probe.asm'		; (the standalone has no room for the speaker)
 	.endif
@@ -135,21 +134,7 @@ show
 	P_TIMER sh_spk
 sh_tune				; (deadtest.py --static: the probes end here)
 	.endif
-	lda #>FONTAT
-	sta CHBASE
-	lda #0
-	sta GRACTL		; players written directly, no DMA
-	sta GRAFP0
-	lda #3			; quadruple width: a bit to a column
-	sta SIZEP0
-	lda #48+PMCOL*4		; the digits' first column (a column = 4 clocks)
-	sta HPOSP0
-	lda #C_BLACK		; (on the BAD row's red: a dark gap)
-	sta COLPM0
-	lda #1			; players in front: the digit keeps PF1's
-	sta PRIOR		; brightness over the box
-	lda #$22
-	sta DMACTL
+	KSETUP			; (lineshow.asm: the font, player 0, the screen on)
 	ldy #Y_TUNE		; the tune from the start
 	jmp skind
 

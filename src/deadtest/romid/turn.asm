@@ -4,11 +4,23 @@
 ; Entered at phase ($A003, main.asm) with Y = r, the line to show; a chip
 ; turn's with Y = 0, and it checks its chip first (romid/chips.asm). The
 ; screen is the show bank's (the frame kernel, frame.asm, from this bank's
-; own copy of the lines) with line r in row 9, for ~1.5 s (POKEY's timer,
-; as v0.15's rp_show); then line r is spoken (rd_n; the screen is off while
+; own copy of the lines) with line r in row 9, for ~1.5 s (POKEY's timers
+; 1+2: lineshow.asm's KTIMER); then line r is spoken (rd_v, rd_n; the
+; screen is off while
 ; the words play), and the speech bank comes back here with Y = $80 + r
 ; (the phrase's end node: rspeak.asm): the hold, line r on the screen again
 ; for ~3 s (rid_hd), and then the next turn (the speech bank's node RIDTD).
+; The two ways to show the line (the flow-first plan's Task 10;
+; lineshow.asm): before each show (rid_sh) the clock probe, probe.asm's
+; P_FRAME (ANTIC counts lines and frames) and P_TIMER (POKEY's timer
+; runs). Both pass: the kernel show here, its clock looked at once a frame
+; (rdisp's KBEAT: the heartbeat, then the time). Either fails, or the
+; heartbeat misses: the plain show, in this turn's plain bank (RIDPB:
+; romid/plain.asm; rs_pl), which comes back here when its counted time is
+; up: with Y = $40 + r after the line's ~1.5 s (ri_v: the voice probe and
+; the words, or straight to the hold), with $C0 + r after its hold (rd_x:
+; the next turn). So r is under 64 (build.py's rid_lines stops the build
+; past it).
 ; A key, START or fire held when the phrase would start: no phrase, the
 ; line just stays for the hold's ~3 s (so every line is on the screen ~4.5
 ; s, spoken or not). The same when the page (below) doesn't read back
@@ -24,13 +36,14 @@
 ; the hold puts both back (RIDPG0), before anything reads port A.
 ; The serial console (console.asm): line r goes out of the SIO port as text
 ; when it is first shown (rid_sh with Y = r), never again for its hold.
-C_NONE	= $04			; a bank with no RAM (show.asm's)
-PMCOL	= 30			; the bit digits' first column (show.asm's)
 DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 T_SHOW	= 23549			; a line before its words: ~1.5 s at 15.7 kHz
 T_HOLD	= 47099			; and after them, the hold: ~3 s
 
 	icl 'framemac.asm'
+	icl 'probe.asm'		; (macros: P_FRAME, P_TIMER, P_POKEY0, P_LINE; the
+				; PIA turn's P_PIAF, the POKEY turn's: chips.asm)
+	icl 'lineshow.asm'	; (C_NONE, PMCOL; KSETUP, KTIMER, KBEAT)
 	icl 'console.asm'
 
 ; ROW9 (frame.asm): row 9's line, r, by Y: r, or in the hold $80 + r.
@@ -75,8 +88,17 @@ TCRUMB	= CRUMB_PIA
 	.endif
 
 rid_in	tya			; Y = $80 + r: the phrase is over, the hold
-	bpl ri_t
+	bmi ri_h
+	and #$40		; $40 + r: the plain show's ~1.5 s are up (this
+	beq ri_t		; turn's plain bank's way back): the voice
+	tya
+	and #$3F
+	tay
+	jmp rd_v
+ri_h	and #$40		; $C0 + r: the plain show's hold is over: the
+	bne ri_x		; next turn
 	jmp rid_hd
+ri_x	jmp rd_x
 ri_t
 	.if RIDTURN>=T_ANT
 	lda #TCRUMB		; (the chip's check starts)
@@ -91,13 +113,15 @@ ri_t
 ; r as rid_sh shows it, ~3 s.
 rid_hd	RIDPG0
 
-; rid_sh: line r (Y: r, ~1.5 s; $80 + r, the hold, ~3 s) on the screen: the
-; display as the show bank sets it (show.asm's show), then POKEY's voices 3
-; and 4 joined at 15 kHz count it (IRQST bit 2, polled), as v0.15's rp_show.
+; rid_sh: line r (Y: r, ~1.5 s; $80 + r, the hold, ~3 s) on the screen.
 ; First, when the line is new (Y = r, not the hold's $80 + r), it goes out
 ; on the serial console (console.asm's CONSEND: the screen off meanwhile,
-; 20 to 50 ms; timers 3 and 4 are the baud rate's until the line is out,
-; then this line's time's).
+; 20 to 50 ms; timers 3 and 4 are the baud rate's until the line is out).
+; Then the clock probe (probe.asm): P_FRAME, P_TIMER. Both pass: the
+; kernel show: the display as the show bank sets it (lineshow.asm's
+; KSETUP), POKEY's timers 1 and 2 joined at 15 kHz counting the line and
+; timer 4 the heartbeat (KTIMER; IRQST polled: rdisp), then the frames.
+; Either fails: rs_pl, the plain show.
 rid_sh	tya
 	bpl rs_c
 	jmp rs_nc
@@ -105,44 +129,36 @@ rs_c	CONSEND
 con_x	CONOFF
 rs_nc	lda #C_RED		; the line shows: the border's status again (the
 	sta COLBK		; turn's crumb, or its words', out)
-	lda #>FONTAT
-	sta CHBASE
-	lda #0
-	sta GRACTL		; players written directly, no DMA
-	sta GRAFP0
-	lda #3			; quadruple width: a bit to a column
-	sta SIZEP0
-	lda #48+PMCOL*4		; the digits' first column (a column = 4 clocks)
-	sta HPOSP0
-	lda #C_BLACK
-	sta COLPM0
-	lda #1			; players in front
-	sta PRIOR
-	lda #$22
-	sta DMACTL
-	lda #$09
-	sta AUDCTL
+	P_FRAME rs_pl
+	P_TIMER rs_pl
+	KSETUP
 	tya
 	bmi rs_h
-	lda #<T_SHOW
-	sta AUDF1+4
-	lda #>T_SHOW
-	bne rs_t
-rs_h	lda #<T_HOLD
-	sta AUDF1+4
-	lda #>T_HOLD
-rs_t	sta AUDF1+6
-	lda #0
-	sta AUDC1+4
-	sta AUDC1+6
-	sta IRQEN
-	lda #4
-	sta IRQEN
-	sta STIMER
+	KTIMER T_SHOW
+	jmp frame
+rs_h	KTIMER T_HOLD
 	jmp frame
 
+; rs_pl: the plain show: to this turn's plain bank (RIDPB, build/rtext.asm;
+; romid/plain.asm) with Y the line's number there, RIDPOFF + r (a plain
+; bank holds several turns' lines), bit 7 as it is (the hold). It shows the
+; line for its counted time and comes back to rid_in with Y = $40 + r, or
+; $C0 + r after the hold. (RIDPOFF + r is under 128, build.py's PLAINMAX:
+; the sum never reaches bit 7, which stays as it was.)
+rs_pl
+	.if RIDPOFF
+	tya
+	clc
+	adc #RIDPOFF
+	tay
+	.endif
+	ldx #RIDPB
+	jmp XBANK
+
 ; rdisp: after each frame (frame.asm): the sticks (port A: up = OPTION,
-; down = SELECT) and the console keys, then the time.
+; down = SELECT) and the console keys, then the clock (lineshow.asm's
+; KBEAT): the heartbeat missed, rs_pl (the plain show, the line's time
+; from its start); the time not up, another frame.
 rdisp	lda PACTL
 	ora #4
 	sta PACTL
@@ -167,14 +183,19 @@ rd_od	sta DMACTL
 	and #2
 	bne rd_t
 rd_s	RIDEND
-rd_t	lda IRQST		; the time not up yet: another frame
-	and #4
-	beq rd_u
-	jmp frame
-rd_u	lda #0			; the time is up (the timer quiet)
+rd_t	KBEAT rs_pl,4,2,frame
+	lda #0			; the time is up (the timers quiet)
 	sta IRQEN
 	tya
-	bmi rd_x		; the hold's: the next turn
+	bpl rd_v
+	jmp rd_x		; the hold's: the next turn
+; rd_v: the line's ~1.5 s are up (Y = r; from the plain show too, ri_v):
+; its phrase, if the voice probe passes (probe.asm; call C6): P_POKEY0
+; (POKEY is there), P_LINE (WSYNC gives the line clock the samples are
+; paced by: timed on POKEY's timers 1+2), and no key, START or fire held
+; (asked last: with POKEY out nothing is read). Else straight to the hold.
+rd_v	P_POKEY0 rd_h
+	P_LINE rd_h
 	ANYKEY rd_h		; a key, START or fire held already: no phrase
 rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 	lda PACTL		; and if either bit isn't the page's (no PIA: the
