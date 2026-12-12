@@ -4,7 +4,7 @@ Paste this into a new Claude Code session opened in this repo's folder.
 
 ---
 
-Continue the Atari diag cartridge work on branch `rom-id` (push only software and a description of the workflow: never details of my machines or my setup's own scripts). That work is the goal of this session.
+Continue the Atari diag cartridge work on branch `rom-id` (no push until I have tested and say push; then only software and a description of the workflow: never details of my machines or my setup's own scripts). That work is the goal of this session.
 
 Read first, in this order:
 1. **Memory:** the index, then the `next-session` memory, then `bench-hub`.
@@ -23,5 +23,5 @@ My rules (all in memory):
 - **Deploy before testing** (except under F13's hold).
 - **Hardware:** never suggest pulling or swapping chips.
 - **Docs:** keep every doc and citation current; MiSTer material only in DEVELOPMENT.md.
-- **Commits:** stage only your own files by name (the build deletes the tracked `-v0.15` release files from the working tree: never commit that). Pushes carry software and the workflow only: no machine details, no setup scripts.
+- **Commits:** stage only your own files by name (the build deletes the tracked `-v0.15` release files from the working tree: never commit that). No push until I test and say push.
 - **Save results durably** in `.superpowers/results/`, README updated.
