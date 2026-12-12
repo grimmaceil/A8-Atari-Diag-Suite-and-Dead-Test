@@ -3306,12 +3306,12 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, and the cycle trace's writer and reader, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
 | `docs/design/Atari-diag-boot-disk-scope.md` | the boot disk's design |
-| `docs/design/cycle-trace-format.md` | the cycle trace's format (`sim.py --cycletrace`), byte by byte, for the co-sim's other side |
+| `docs/design/cycle-trace-format.md` | the cycle trace's format (`sim.py --cycletrace`), byte by byte, for the co-sim's other side, and the lockstep's pipe (`sim.py --pico`): which cycles ask, and the answer |
 
 ## The simulator
 
@@ -3440,8 +3440,8 @@ python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
 `sim.py --cycles` runs the machine's bus cycle by cycle from power-on, for
 the co-sim with the purple-Pico cartridge, which watches every bus cycle
 (the design: `docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`;
-its plan's Tasks 1 to 4). Every clock is one bus cycle: the 6502's,
-ANTIC's, or an idle one of the reset hold.
+its plan's Tasks 1 to 4, and Task 6's lockstep, below). Every clock is
+one bus cycle: the 6502's, ANTIC's, or an idle one of the reset hold.
 
 **The 6502.** Each read and write the CPU makes is one bus cycle, in
 order, and so are the cycles a 6502 makes whose data it doesn't use:
@@ -3731,10 +3731,12 @@ release, clock for clock.
 **What runs with `--cycles`:** `--xl`, `--osrom` (needed), a `.car`
 (needed), `--ram`, `--stuck`, `--resethold`, `--corereset`; the keys
 (`--pick`, `--con`, `--key`, `--kb`, `--joy`); `--until`, `--seconds`,
-`--snap`, `--events`, `--cycletrace`, `-v`. Every other option is refused
-with a message: the fault options come later, with the Pico diag.
-`--resethold`, `--corereset` and `--cycletrace` are refused without
-`--cycles`.
+`--snap`, `--events`, `--cycletrace`, `-v`; the lockstep's `--pico` with
+`--picofs`, `--picomap`, `--picoopt` and `--picosim`. Every other option
+is refused with a message: the fault options come later, with the Pico
+diag. `--resethold`, `--corereset`, `--cycletrace` and `--pico` are
+refused without `--cycles`, `--pico` without `--picofs` (and the other
+way round), and `--pico` with `--corereset`.
 
 A `--cycles` run doesn't keep a plain run's times: ANTIC takes cycles and
 the reset hold comes first. The 8 Mbit cartridge's dead test reaches its
@@ -3776,7 +3778,8 @@ about a minute under CPython, and needs the OS ROMs (`ATARI_SHARE`'s
 - `cyc-car`: the 8 Mbit cartridge's bank log with `--cycles` and without;
 - `cyc-run`: a small loop in a cartridge, and the `cycles:` line: a
   cycle for every clock;
-- `cyc-options`: the refusals;
+- `cyc-options`: the refusals (the lockstep's too: `--pico` without
+  `--cycles` or without `--picofs`, its other options without it);
 - `cyc-trace-roundtrip`: a trace written and read back equals the
   `Cycle`s: made-up ones (the select windows' edges, the clock across
   2^32 and a gap), with each record's selects as `selects()` gives them;
@@ -3804,6 +3807,99 @@ cycles from its trace (`--cycletrace` to a file of the run's own).
 python tools/cyclestest.py
 python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --osrom OS.rom --until 3 --cycles
 python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --osrom OS.rom --until 3 --cycles --cycletrace run.trace
+```
+
+**The lockstep** (the plan's Task 6): `--pico UF2 --picofs IMG` (with
+`--cycles`) puts the purple Pico's Fu 9000 in the cartridge port, running
+its real firmware. `sim.py` starts the A8PicoCart fork's bus sim
+(`tests/sim/bus_sim.mjs lockstep`: rp2040js with both cores) as a child
+process and sends it every bus cycle as it makes it, the cycle trace's
+records on a pipe. For each access the cartridge has a say in, it waits
+for the bus sim's answer: the byte the Pico drove, RD4 and RD5, late or
+not. The framing is
+[docs/design/cycle-trace-format.md](design/cycle-trace-format.md), "The
+lockstep's pipe"; `cycles.py`'s `PicoLink` is this side of it, and
+`sim.py`'s `PicoAtari` the machine with that port.
+
+- **Clock 0** is the Atari's power-on and the Pico's. Nothing is
+  scripted: the real OS finds the cartridge, the menu's own 6502 code
+  sends its commands, and its bus scan runs against the real waveforms.
+- **RD4 and RD5** are the Pico's. In each access to `$8000-$BFFF` they
+  say who answers: high, the cartridge (the machine's RAM off there);
+  low, the machine's own. An XL/XE's TRIG3 reads RD5. So they decide
+  whether the OS finds a cartridge.
+- **A byte that is late or missing** (the design's K5): the 6502 or
+  ANTIC reads the machine's empty bus (`iobus()`: a 400/800's address
+  high byte, an XL/XE's `$FF`), the run goes on, and the miss is logged,
+  `pico: late read at <clock> <addr>` (`(nothing driven)` when no byte
+  came at all). Each kind's first 8 are printed, the totals at the end.
+  Misses that belong to a good run: a 400/800's OS reads `$BFFC` and
+  `$A000` in the first 0.3 ms after its reset, some 165 ms before the
+  menu is served (the bus floats there on the machine too); the bus
+  scan's sample points on trial; the RAM probe's reads with RD4 held
+  high; `$D500` polled while the cart works on a command.
+- **Bus fights:** the menu loop answers every S5 cycle without looking
+  at R/W, so it drives D0-D7 in the OS's writes to `$A000-$BFFF` (rev B:
+  64 as it clears past its screen; XL/XE rev 2: 1 as it looks for RAM).
+  Nothing the machine reads changes. `sim.py` counts them (`pico: the
+  cart drove D0-D7 in N writes`), and the bus sim fails the run for them
+  unless `--picoopt s5writes` lets them off, by name.
+- **The `.car` named** is the image in IMG that the menu opens. It is the
+  bus sim's model (its report compares every byte the Pico gave with it)
+  and, once the Pico's read loop runs it, this side's for the
+  `cartridge:` and hand-over lines. No byte the machine reads comes from
+  it: `peek()` (the screen as text) gives the last byte the Pico gave at
+  an address.
+- **Keys:** `--kb 0C:SECS` is RETURN on the menu's item; `--pick`'s key
+  is pressed only if given. `first result` counts from the cartridge's
+  start.
+- **At the end:** the bus sim's own report (`pico|` lines: the menu's
+  commands, the reads right, wrong, late and not driven outside the bus
+  scan, the scan's counts and map, the bus fights, the engines' state),
+  its verdict, and the speed.
+- **The speed** (printed at the end, Atari seconds per wall second), on
+  this notebook under CPython: 0.019 to 0.024 while the menu runs (one
+  core of the Pico: about 50 wall seconds an Atari second), and 0.010 and
+  0.014 over the two whole runs to the dead test's first results screen
+  (5.8 and 7.8 Atari seconds in 564 and 572 wall seconds: both cores
+  under the big cart, and 0.5 to 0.7 million answers an Atari second
+  waited for). The Pico's emulation is most of it: the fork's replay of
+  the same cartridge, with no pipe, runs 12 to 15 Pico ms a wall second.
+
+```
+set A8PICOCART=<the A8PicoCart fork's root>
+python tools/sim.py diag-cart-8mbit.car --cycles --osrom OS.rom --pico FW.uf2 --picofs flashfs-diag.img --picoopt s5writes --kb 0C:0.9 --seconds 0.05 --until 16
+```
+
+The lockstep's checks, in `cyclestest.py`:
+- `ls-link` (with the others): `PicoLink` against a stand-in bus sim:
+  the header and every record as sent, the ask bit, the selects by the
+  address alone on both machines, each answer's fields, the end mark,
+  and an error when the other side is out of step or gone.
+- Run by name (minutes each; they need `A8PICOCART`, Node, and the
+  fork's `build/fw/*.uf2` with its map and `build/cosim/`'s
+  `diag-cart-8mbit.car` and `flashfs-diag.img`, or `LS_UF2`, `LS_MAP`,
+  `LS_CAR`, `LS_FS`; `LS_KEEP=DIR` keeps each run's output and trace):
+  - `ls-l1-ras`, `ls-l1-xl`: from power-on the Fu 9000 boots and the OS
+    starts its menu. Read from the run's cycle trace: the menu's
+    commands (the bus scan first, READ_CUR_DIR among them), each echoed
+    by the cart (`$D500` = `$11`, `$D5DD` = the sequence number the menu
+    wrote at `$D5DE`); READ_CUR_DIR's status 0 and its count at `$D502`;
+    the screen's text (from the display list in memory as the bus
+    carried it) lists that many names, the image's cartridge among
+    them, above the menu's help line; the scan ended (`$D5D0` = `$A5`),
+    on a 400/800 with a sample point chosen in the cart's map.
+  - `ls-l2-ras`, `ls-l2-xl`: RETURN on the menu's first item: OPEN_ITEM
+    and ACTIVATE, the cartridge's start, and the dead test's first
+    results screen, which must read as `sim.py --cycles` alone shows it
+    with the same image; ANTIC's reads of the cartridge among the bus
+    sim's right ones.
+  - `ls-late`: the bus sim's `lateat=CLOCK` makes one answer late (the
+    OS's `$BFFC` read at its cartridge check): the logged miss, the
+    empty bus's byte in the trace at that clock, and the run going on.
+
+```
+python tools/cyclestest.py ls-l1-ras ls-l1-xl ls-l2-ras ls-l2-xl ls-late
 ```
 
 ### Running the suites

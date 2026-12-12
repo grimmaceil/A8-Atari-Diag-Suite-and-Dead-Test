@@ -31,6 +31,12 @@ makes, in order, as the cartridge sees it. This module has:
              docs/design/cycle-trace-format.md.
   TraceReader  reads one back, a file or a pipe, as it grows if asked:
              Cycles, or TraceRecords (a Cycle's fields and the selects).
+  PicoLink   the lockstep's pipe (sim.py --pico): a cycle_sink that sends
+             the same records to the A8PicoCart fork's bus sim as the run
+             goes, and ask(), a cycle sent and the cart's answer to it
+             waited for: the byte it drove, RD4 and RD5, late or not.
+             The framing: docs/design/cycle-trace-format.md, "The
+             lockstep's pipe".
 
 The table: "Documentation for the NMOS 65xx/85xx Instruction Set" (64doc,
 also 6502_cpu.txt) by John West and Marko Makela, revision 1.8 of
@@ -559,6 +565,8 @@ _LO = struct.Struct('<I')
 MACHINES = ('ras', 'xl')
 VIDEO = ('ntsc', 'pal')
 F_RW, F_S4, F_S5, F_CCTL, F_END = 0x01, 0x02, 0x04, 0x08, 0x30
+F_ASK = 0x40                    # the lockstep's pipe: this cycle is answered (PicoLink)
+A_DRIVEN, A_RD4, A_RD5, A_LATE, A_ENGINE = 0x01, 0x02, 0x04, 0x08, 0x10   # an answer's flags
 WHO = ('cpu', 'dma', 'idle')
 _WHO = {w: k << 4 for k, w in enumerate(WHO)}
 _WHOF = tuple(WHO[f >> 4 & 3] if f & F_END != F_END else None for f in range(256))   # by the flags
@@ -662,6 +670,134 @@ class TraceWriter:
 
     def __exit__(self, *exc):
         self.close()
+
+
+Answer = namedtuple('Answer', 'data rd4 rd5 late engine')
+
+
+class PicoLink:
+    """The lockstep's pipe (docs/design/cycle-trace-format.md, "The
+    lockstep's pipe"): the cycle trace sent to the bus sim (the A8PicoCart
+    fork's tests/sim/bus_sim.mjs lockstep) as the run makes it, and its
+    answers read back.
+
+    wr and rd are the descriptors of the bus sim's standard input and
+    output (os.write and os.read: nothing is kept between this and the
+    pipe but this object's own records). machine, hold and name as
+    TraceWriter's. The header goes out at once.
+
+    sink is the cycle_sink: a cycle's record, kept and written every
+    `every` records, with no answer. S4, S5 and CCTL in it are by the
+    address alone on both machines: on an XL/XE the bus sim gates S4 and
+    S5 with the Pico's own RD4 and RD5 as its pins hold them at each
+    instant (the MMU is on its side of the pipe).
+
+    ask(n, addr, rw, data, dma) is a cycle whose answer the machine needs
+    before it can go on (a cartridge read: the byte; any access where RD4
+    or RD5 decides who answers): its record is sent with the ask bit
+    (F_ASK), everything kept is written first, and the 4-byte answer is
+    waited for. It returns Answer(data, rd4, rd5, late, engine): data the
+    byte the cart drove on D0-D7 (None: it drove nothing, or not one whole
+    byte at both of the bus sim's check points), rd4 and rd5 the lines
+    (True: high), late True when the byte came after its time (data is
+    then that byte) or was not held, engine True once the big cart's read
+    loop runs (the cartridge is the image, no longer the menu). On a read
+    data here is the byte the bus carries if the cart drives nothing (the
+    Pico sees it on its pins). The sink then skips that cycle when the bus
+    hands it over (it has gone out).
+
+    close() sends the end mark and closes the pipe's writing end; the bus
+    sim then ends. A bus sim that has gone (its pipe closed) raises
+    RuntimeError from ask(), flush() or close()."""
+
+    def __init__(self, wr, rd, machine, hold, name, every=8192):
+        if machine not in MACHINES:
+            raise ValueError(f"machine {machine!r}: 'ras' (400/800) or 'xl' (XL/XE)")
+        nm = name.encode('utf-8')
+        if len(nm) > 255:
+            raise ValueError(f'the name: {len(nm)} bytes of UTF-8, not 255 at most')
+        size = (_HEAD.size + len(nm) + 7) & ~7
+        self.wr, self.rd = wr, rd
+        head = _HEAD.pack(TRACE_MAGIC, TRACE_VERSION, size, _REC.size, MACHINES.index(machine), 0, hold,
+                          len(nm)) + nm
+        self._send(head + bytes(size - len(head)))
+        self.buf = buf = bytearray()
+        # (by the address alone: a 400/800's decode, on both machines)
+        self.tab = tab = bytes(sum(b for b, on in zip((F_S4, F_S5, F_CCTL), selects(h << 8, 'ras')) if on)
+                               for h in range(256))
+        self.asked = -1             # the last cycle ask() sent (the sink skips it)
+        self.asks = 0
+        self.lastlo = None
+        pack, who_f, limit, flush, put = _REC.pack, _WHO, every * _REC.size, self.flush, buf.extend
+
+        def sink(c):
+            n, a, rw, d, who = c
+            if n == self.asked:
+                return
+            put(pack(n & 0xFFFFFFFF, a, d, rw | tab[a >> 8] | who_f[who]))
+            if len(buf) >= limit:
+                flush()
+        self.sink = sink
+
+    def _send(self, data):
+        view, at = memoryview(data), 0
+        try:
+            while at < len(view):
+                at += os.write(self.wr, view[at:])
+        except OSError as e:
+            raise RuntimeError(f'the lockstep: the bus sim has gone (writing to it: {e})') from None
+        finally:
+            view.release()
+
+    def flush(self):
+        """The records kept, written to the pipe."""
+        buf = self.buf
+        if buf and self.wr is not None:
+            self.lastlo = _LO.unpack_from(buf, len(buf) - _REC.size)[0]
+            self._send(buf)
+            del buf[:]
+
+    def ask(self, n, a, rw, d, dma=False):
+        self.buf.extend(_REC.pack(n & 0xFFFFFFFF, a, d, rw | self.tab[a >> 8] | (0x10 if dma else 0) | F_ASK))
+        self.flush()
+        self.asked = n
+        self.asks += 1
+        got = b''
+        while len(got) < 4:
+            try:
+                more = os.read(self.rd, 4 - len(got))
+            except OSError:
+                more = b''
+            if not more:
+                raise RuntimeError(f'the lockstep: the bus sim has gone (no answer for clock {n}, ${a:04X})')
+            got += more
+        if got[0] != n & 0xFF:
+            raise RuntimeError(f"the lockstep: out of step: an answer for clock ..{got[0]:02X}, "
+                               f"asked for clock {n} (..{n & 0xFF:02X})")
+        f = got[2]
+        return Answer(got[1] if f & A_DRIVEN else None, bool(f & A_RD4), bool(f & A_RD5),
+                      bool(f & A_LATE), bool(f & A_ENGINE))
+
+    def close(self):
+        """The end mark, and the pipe's writing end closed."""
+        if self.wr is None:
+            return
+        self.flush()
+        self._send(_REC.pack(0 if self.lastlo is None else (self.lastlo + 1) & 0xFFFFFFFF, 0, 0, F_END))
+        os.close(self.wr)
+        self.wr = None
+
+    def cut(self):
+        """The pipe's writing end closed with no end mark (a run that ended
+        early): the bus sim reports the trace as cut short."""
+        if self.wr is None:
+            return
+        try:
+            self.flush()
+        except RuntimeError:
+            pass
+        os.close(self.wr)
+        self.wr = None
 
 
 class TraceReader:

@@ -97,7 +97,9 @@ cartridge's init through ($BFFE) and its start through ($BFFA).
 cyc-car: the build's 8 Mbit cartridge for 3 s, with --cycles and without:
 the banks of the cartridge: line are the same, in order, and cartridge A:
 has every one of them (the write after sta $D500,x's own dummy read).
-cyc-options: --cycles refuses the options it doesn't run with, a tape,
+cyc-options: (the lockstep's refusals too: --pico without --cycles or
+--picofs, its other options without it, with --corereset, with no bus sim)
+--cycles refuses the options it doesn't run with, a tape,
 and a run without --osrom, each with a message; --resethold, --corereset
 and --cycletrace are refused without --cycles; a CycleMPU on a machine with no
 cycle_sink raises a clear error.
@@ -151,6 +153,45 @@ no end mark (exit 1); a file that isn't a trace (exit 2).
 The checks that run the real OS need its ROMs (rev B NTSC, XL/XE rev 2:
 ATARI_SHARE's _sysroms, as the suites) and, for the diag cartridge, the
 build (python tools/build.py).
+
+The plan's Task 6 (the lockstep: sim.py --pico, the Atari and the purple
+Pico's Fu 9000 cycle by cycle; docs/design/cycle-trace-format.md, "The
+lockstep's pipe"):
+ls-link: the pipe's framing, cycles.PicoLink against a stand-in bus sim
+written here from the format's tables: the header and every record as it
+was sent, in order, the asked ones once (the bus hands such a cycle to the
+sink afterwards: not sent again) with the ask bit, the selects by the
+address alone on both machines, each answer's byte, RD4, RD5, late and
+engine, the end mark with the pipe closed after it; and a RuntimeError
+that says so when the answer is out of step or the other side has gone.
+The lockstep's runs, only when named (each starts the real firmware in
+the A8PicoCart fork's bus sim, with Node: minutes; LS_RUNS's comment has
+the files they need):
+ls-l1-ras, ls-l1-xl: from power-on the Fu 9000 boots, the OS starts its
+menu and the menu lists the flash image's directory. From the run's own
+cycle trace: the menu's $D5DF commands, the bus scan ($30) first and
+READ_CUR_DIR ($01) among them, each echoed by the cart ($D500 reads $11
+and $D5DD the sequence number the menu wrote at $D5DE); READ_CUR_DIR's
+status 0 at $D501 and its count at $D502; the screen's text (the display
+list SDLSTL names, in memory as the bus carried it) lists that many names,
+the image's cartridge among them, above the menu's help line; the scan's
+end ($D5D0 reads $A5), on a 400/800 with a sample point chosen in the
+cart's map (an XL/XE: its "no scan" line). And the bus sim's verdict:
+outside the scan no read of the cartridge wrong, late or missing once the
+menu is served, nothing driven out of turn (the menu loop's fight with
+the OS's writes to $A000 let off by name, --picoopt s5writes).
+ls-l2-ras, ls-l2-xl: RETURN on the menu's first item, the diag cartridge:
+OPEN_ITEM and ACTIVATE at the end of its commands, the cartridge's start
+(the Pico's read loop), and 0.05 s after sim.py's first result the dead
+test's first results screen, which must read as sim.py --cycles alone
+shows it with the same image (the live row's numbers apart: unlive());
+ANTIC's reads of the cartridge among the bus sim's right ones, and its
+verdict, the engines' state at the end with it.
+ls-late: the bus sim's lateat= makes the Pico's answer to one read late,
+the OS's read of $BFFC at its cartridge check on a 400/800: sim.py logs
+'pico: late read at <clock> $BFFC', the trace's cycle at that clock
+carries the empty bus's byte ($BF, where the Pico drove $00), and the run
+goes on to its end.
 """
 import contextlib
 import io
@@ -1130,7 +1171,16 @@ def check_options():
                        '--cycles: a cartridge (.car) and --osrom'),
                       ([DIAG, '--osrom', rom, '--resethold', '35'], '--resethold: with --cycles'),
                       ([DIAG, '--osrom', rom, '--corereset'], '--corereset: with --cycles'),
-                      ([DIAG, '--osrom', rom, '--cycletrace', 'x.trace'], '--cycletrace: with --cycles')):
+                      ([DIAG, '--osrom', rom, '--cycletrace', 'x.trace'], '--cycletrace: with --cycles'),
+                      # the lockstep's (refused before anything is started)
+                      ([DIAG, '--osrom', rom, '--pico', 'x.uf2', '--picofs', 'x.img'], '--pico: with --cycles'),
+                      ([DIAG, '--osrom', rom, '--picoopt', 's5writes'], '--pico: with --cycles'),
+                      ([DIAG, '--osrom', rom, '--cycles', '--pico', 'x.uf2'], '--pico: with --picofs IMG'),
+                      ([DIAG, '--osrom', rom, '--cycles', '--picofs', 'x.img'], '--picofs, --picomap, --picoopt, --picosim: with --pico'),
+                      ([DIAG, '--osrom', rom, '--cycles', '--corereset', '--pico', 'x.uf2', '--picofs', 'x.img'],
+                       '--pico: not with --corereset'),
+                      ([DIAG, '--osrom', rom, '--cycles', '--pico', 'x.uf2', '--picofs', 'x.img', '--picosim',
+                        'no-such-bus_sim.mjs'], "--pico: --picosim FILE, the A8PicoCart fork's tests/sim/bus_sim.mjs")):
         got, out, code = simrun(*args, '--until', 0.05)
         if code != 2 or say not in out or got or got.idle:
             bad.append(f'{" ".join(map(str, args))}: exit {code}, {out.strip()[-160:]!r}: not refused with "{say}"')
@@ -1685,6 +1735,442 @@ def check_compare():
     return not bad, f'{len(bad)} differ' if bad else ''
 
 
+# ---- the lockstep (the plan's Task 6) ----
+
+# ls-link's stand-in for the bus sim: it reads the pipe's bytes itself (the
+# header by the format's table, 8-byte records), answers each record that
+# asks by STAND_ANSWER's rule, and at the end mark writes what it got to
+# its standard error. A record at address $DEAD: it answers out of step;
+# at $DEAF: it ends without answering.
+STAND_IN = r"""
+import json, os, struct, sys
+def need(k):
+    b = b''
+    while len(b) < k:
+        m = os.read(0, k - len(b))
+        if not m:
+            return None
+        b += m
+    return b
+if sys.platform == 'win32':
+    import msvcrt
+    msvcrt.setmode(0, os.O_BINARY); msvcrt.setmode(1, os.O_BINARY)
+magic, ver, size, rlen, machine, video, hold, nlen = struct.unpack('<8sHHHBBIH', need(22))
+name = need(size - 22)[:nlen].decode()
+recs, end = [], None
+while True:
+    r = need(8)
+    if r is None:
+        break
+    lo, addr, data, f = struct.unpack('<IHBB', r)
+    if f & 0x30 == 0x30:
+        end = lo
+        break
+    recs.append([lo, addr, data, f])
+    if f & 0x40:
+        if addr == 0xDEAF:
+            sys.exit(3)
+        fl = (1 if addr & 1 else 0) | (2 if addr & 2 else 0) | (4 if addr & 4 else 0) | (8 if addr & 8 else 0) | (16 if addr & 16 else 0)
+        os.write(1, bytes([(lo + (1 if addr == 0xDEAD else 0)) & 0xFF, (addr ^ lo) & 0xFF, fl, 0]))
+json.dump({'magic': magic.decode(), 'ver': ver, 'rlen': rlen, 'machine': machine, 'video': video, 'hold': hold,
+           'name': name, 'recs': recs, 'end': end, 'eof': need(1) is None}, sys.stderr)
+"""
+
+
+def link_run(machine, feed, hold=777, name='stand-in.car'):
+    """A PicoLink to the stand-in, fed by feed(link); (what the stand-in
+    got, feed's own result or the error it raised)."""
+    import cycles
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen([sys.executable, '-c', STAND_IN], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=err, bufsize=0)
+        wr = os.dup(p.stdin.fileno())
+        p.stdin.close()
+        link = cycles.PicoLink(wr, p.stdout.fileno(), machine, hold, name, every=64)
+        try:
+            res = feed(link)
+            link.close()
+        except RuntimeError as e:
+            res = e
+            link.cut()
+        p.wait(30)
+        p.stdout.close()
+        err.seek(0)
+        text = err.read().decode()
+    try:
+        return __import__('json').loads(text), res
+    except ValueError:
+        return {'error': text[-300:], 'exit': p.returncode}, res
+
+
+def check_ls_link():
+    """ls-link: the pipe's framing (cycles.PicoLink), against a stand-in."""
+    import cycles
+    bad = []
+    rnd = random.Random(6)
+    for machine in ('ras', 'xl'):
+        sent, asked = [], []
+
+        def feed(link):
+            n, got = 0, []
+            for i in range(3000):
+                n += 1 if i % 500 else 70000            # (gaps too: the clock, not the count)
+                a = rnd.choice((0x0600, 0x7FFF, 0x8000, 0x9FFF, 0xA000, 0xBFFF, 0xC000, 0xD013, 0xD500, 0xD5FF,
+                                0xD600, 0xFFFF)) ^ (rnd.randrange(32) if i % 3 else 0)
+                rw, d, who = rnd.randrange(2), rnd.randrange(256), rnd.choice(('cpu', 'cpu', 'dma', 'idle'))
+                if rnd.randrange(4) == 0 and who != 'idle' and a not in (0xDEAD, 0xDEAF):
+                    ans = link.ask(n, a, rw, d, who == 'dma')
+                    asked.append((n, a))
+                    got.append(ans)
+                    sent.append([n & 0xFFFFFFFF, a, d, rw | (0x10 if who == 'dma' else 0) | 0x40])
+                    link.sink(cycles.Cycle(n, a, rw, d ^ 0x55, who))   # (the bus hands it over after: not sent again)
+                else:
+                    link.sink(cycles.Cycle(n, a, rw, d, who))
+                    sent.append([n & 0xFFFFFFFF, a, d, rw | cycles.WHO.index(who) << 4])
+            return n, got
+        seen, res = link_run(machine, feed)
+        if isinstance(res, Exception) or 'recs' not in seen:
+            bad.append(f'{machine}: {res!r}; the stand-in: {str(seen)[:300]}')
+            continue
+        last, got = res
+        # the selects on the pipe: by the address alone, on both machines
+        for r in sent:
+            s4, s5, cctl = cycles.selects(r[1], 'ras')
+            r[3] |= (cycles.F_S4 if s4 else 0) | (cycles.F_S5 if s5 else 0) | (cycles.F_CCTL if cctl else 0)
+        if (seen['magic'], seen['ver'], seen['rlen'], seen['machine'], seen['video'], seen['hold'], seen['name']) != (
+                'A8CYCTRC', 1, 8, cycles.MACHINES.index(machine), 0, 777, 'stand-in.car'):
+            bad.append(f'{machine}: the header the stand-in got: { {k: v for k, v in seen.items() if k != "recs"} }')
+        if seen['recs'] != sent:
+            k = next((i for i, (x, y) in enumerate(zip(seen['recs'], sent)) if x != y), min(len(sent), len(seen['recs'])))
+            bad.append(f'{machine}: record {k}: the stand-in got {seen["recs"][k:k + 1]}, sent {sent[k:k + 1]} '
+                       f'({len(seen["recs"])} of {len(sent)})')
+        if seen['end'] != (last + 1) & 0xFFFFFFFF or not seen['eof']:
+            bad.append(f'{machine}: the end mark {seen["end"]} (the last clock {last}), the pipe closed after it: {seen["eof"]}')
+        want = [cycles.Answer(((a ^ n) & 0xFF) if a & 1 else None, bool(a & 2), bool(a & 4), bool(a & 8), bool(a & 16))
+                for n, a in asked]
+        if got != want:
+            k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), None)
+            bad.append(f'{machine}: answer {k} to {asked[k]}: {got[k]}, not {want[k]}')
+        if len(asked) < 300:
+            bad.append(f'{machine}: only {len(asked)} asked')
+    # out of step, and a bus sim that has gone: an error that says so
+    for addr, word in ((0xDEAD, 'out of step'), (0xDEAF, 'has gone')):
+        def feed(link, addr=addr):
+            link.sink(cycles.Cycle(0, 0x1234, 1, 0, 'cpu'))
+            link.ask(1, 0xA001, 1, 0)
+            link.ask(2, addr, 1, 0)
+            return 'no error'
+        seen, res = link_run('ras', feed)
+        if not isinstance(res, RuntimeError) or word not in str(res):
+            bad.append(f'an answer for ${addr:04X}: {res!r}, not a RuntimeError with "{word}"')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+# The lockstep's runs (ls-l1-*, ls-l2-*, ls-late): sim.py --pico with the real firmware, the fork's bus sim
+# and Node. Minutes each (about a wall minute an Atari second), so they run only when named. Their files:
+#   A8PICOCART       the A8PicoCart fork's root (its tests/sim/bus_sim.mjs)
+#   LS_UF2, LS_MAP   the firmware and its map (default: the one .uf2 in the fork's build/fw, and NAME.elf.map)
+#   LS_CAR, LS_FS    the diag cartridge and a flash image holding it alone, made by the fork's
+#                    tests/mkflashfs.c (default: the fork's build/cosim/diag-cart-8mbit.car and
+#                    flashfs-diag.img, the replay's: its tests/README.md, "The replay")
+#   LS_KEEP          a folder: each run's output and trace are kept there
+RET = '0C'                                  # RETURN's KBCODE
+# when the menu has its list up, and RETURN is pressed (s): the list is drawn by 0.77 s on a 400/800 and
+# 1.95 s on an XL/XE (ls-l1's runs)
+LS_KEY = {'ras': 0.9, 'xl': 2.1}
+
+
+def ls_files():
+    root = os.environ.get('A8PICOCART')
+    if not root or not (Path(root) / 'tests' / 'sim' / 'bus_sim.mjs').is_file():
+        raise FileNotFoundError("the lockstep's runs need A8PICOCART, the A8PicoCart fork's root, in the environment")
+    root = Path(root)
+    uf2s = sorted((root / 'build' / 'fw').glob('*.uf2'))
+    uf2 = os.environ.get('LS_UF2') or (str(uf2s[0]) if len(uf2s) == 1 else None)
+    if not uf2:
+        raise FileNotFoundError(f'LS_UF2: the firmware ({len(uf2s)} .uf2 files in {root / "build" / "fw"})')
+    f = {'uf2': Path(uf2), 'map': Path(os.environ.get('LS_MAP') or uf2[:-4] + '.elf.map'),
+         'car': Path(os.environ.get('LS_CAR') or root / 'build' / 'cosim' / 'diag-cart-8mbit.car'),
+         'fs': Path(os.environ.get('LS_FS') or root / 'build' / 'cosim' / 'flashfs-diag.img')}
+    for k, p in f.items():
+        if not p.is_file():
+            raise FileNotFoundError(f'the lockstep\'s {k}: no file {p}')
+    return f
+
+
+def ls_run(name, xl, until, *more, trace=True, picoopt='s5writes'):
+    """sim.py --cycles --pico in a process of its own: (what it printed, its
+    exit status, its cycle trace's path or None, the folder to remove)."""
+    f = ls_files()
+    keep = os.environ.get('LS_KEEP')
+    d = Path(keep) if keep else Path(tempfile.mkdtemp(prefix='ls-'))
+    d.mkdir(parents=True, exist_ok=True)
+    tr = d / f'{name}.trace'
+    cmd = [sys.executable, str(TOOLS / 'sim.py'), str(f['car']), '--cycles', '--osrom', str(sysrom(OSXL if xl else OS800)),
+           *(['--xl'] if xl else []), '--pico', str(f['uf2']), '--picomap', str(f['map']), '--picofs', str(f['fs']),
+           '--picoopt', picoopt, '--until', str(until), *(['--cycletrace', str(tr)] if trace else []),
+           *map(str, more)]
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    (d / f'{name}.out').write_text(' '.join(cmd) + '\n' + p.stdout)
+    return p.stdout, p.returncode, tr if trace else None, None if keep else d
+
+
+def ls_done(d):
+    if d is not None:
+        __import__('shutil').rmtree(d, ignore_errors=True)
+
+
+def ls_verdict(out):
+    m = re.search(r"^pico: (\d+) cycles asked; the bus sim's verdict: (\S+) \(exit (\S+)\)", out, re.M)
+    return (int(m[1]), m[2], m[3]) if m else (0, 'no verdict line', '?')
+
+
+def ls_speed(out):
+    m = re.search(r'^pico: lockstep: ([\d.]+) Atari s in ([\d.]+) wall s: ([\d.]+) Atari s per wall s', out, re.M)
+    return f'{m[1]} Atari s in {m[2]} wall s: {m[3]} Atari s per wall s' if m else 'no speed line'
+
+
+def ls_fights(out):
+    m = re.search(r"the 6502's writes to the cartridge's ROM: (\d+); the cart drove D0-D7 in (\d+) of them", out)
+    return f'the cart drove {m[2]} of the 6502\'s {m[1]} writes to its ROM (s5writes)' if m else 'no ROM writes'
+
+
+def ls_trace(path):
+    """What a lockstep run's trace holds for the checks: memory as the bus
+    carried it (every write, and every read from $8000 up: the screen's
+    RAM, and the cartridge's bytes as the Pico gave them), the menu's commands
+    [(clock, command, its sequence number at $D5DE)], the $D5xx reads
+    after each [(address, byte)], and whether it has its end mark."""
+    import cycles
+    mem, cmds, seq = bytearray(0x10000), [], 0
+    with cycles.TraceReader(path) as r:
+        for c in r:
+            if c.who == 'idle':
+                continue
+            a = c.addr
+            if not c.rw or a >= 0x8000:
+                mem[a] = c.data
+            if a & 0xFF00 == 0xD500:
+                if not c.rw and a == 0xD5DE:
+                    seq = c.data
+                elif not c.rw and a == 0xD5DF:
+                    cmds.append([c.n, c.data, seq, {}])
+                elif c.rw and cmds:
+                    cmds[-1][3][a] = c.data          # (the last byte read at each address after it)
+        return mem, cmds, r.complete
+
+
+def ls_screen(mem):
+    """The screen from memory as the bus carried it: the display list the
+    OS's shadow names (SDLSTL), its text lines (ANTIC modes 2-7) as text,
+    upper and lower case, inverse shown plain."""
+    dl, addr, rows = mem[0x230] | mem[0x231] << 8, 0, []
+    for _ in range(240):
+        op = mem[dl]
+        if op & 0x0F == 1:
+            break
+        if op & 0x0F == 0:
+            dl += 1
+            continue
+        if op & 0x40:
+            addr, dl = mem[dl + 1] | mem[dl + 2] << 8, dl + 3
+        else:
+            dl += 1
+        m = op & 0x0F
+        n = 20 if m in (6, 7) else 40 if m < 8 or m > 12 else 10 if m < 10 else 20
+        if m < 8:
+            rows.append(''.join(chr(k + 32) if k < 64 else chr(k) if k >= 96 else '.'
+                                for k in (x & 0x7F for x in mem[addr:addr + n])).rstrip())
+        addr += n
+    return rows
+
+
+def check_ls_l1(xl):
+    """ls-l1-ras, ls-l1-xl: from power-on to the menu's list."""
+    def check():
+        bad, name = [], 'ls-l1-xl' if xl else 'ls-l1-ras'
+        car = ls_files()['car']
+        out, code, tr, d = ls_run(name, xl, LS_KEY['xl' if xl else 'ras'])
+        try:
+            asked, verdict, rc = ls_verdict(out)
+            if code or verdict != 'PASS':
+                bad.append(f'sim.py exit {code}, the bus sim {verdict} (exit {rc}): {out.strip()[-600:]}')
+                return False, bad[0]
+            mem, cmds, complete = ls_trace(tr)
+            if not complete:
+                bad.append('the trace has no end mark')
+            # the OS started the menu: its commands, the first the bus scan, each taken by the cart: the
+            # sequence number the menu wrote at $D5DE comes back at $D5DD, with $11 at $D500
+            codes = [c[1] for c in cmds]
+            if codes[:1] != [0x30] or 0x01 not in codes:
+                bad.append(f'the menu\'s commands {" ".join(f"{c:02X}" for c in codes)}: not the bus scan first, then READ_CUR_DIR')
+            late = [f'{c[1]:02X} at clock {c[0]}' for c in cmds[:-1]
+                    if c[3].get(0xD500) != 0x11 or c[3].get(0xD5DD) != c[2]]
+            if late:
+                bad.append(f'commands not echoed ($D500 = $11, $D5DD = the sequence number): {late[:4]}')
+            # READ_CUR_DIR's echoes: status 0, the entries; the list on the screen has that many names, the
+            # image's cartridge among them
+            rd = next((c for c in cmds if c[1] == 0x01), None)
+            rows = ls_screen(mem)
+            top = next((i for i, r in enumerate(rows) if r.strip()), 0)
+            end = next((i for i, r in enumerate(rows) if r.startswith('Ret=Run')), len(rows))
+            names = [r.strip() for r in rows[top:end] if r.strip()]
+            if rd is None or rd[3].get(0xD501) != 0 or rd[3].get(0xD502) != len(names) or not names:
+                bad.append(f'READ_CUR_DIR: $D501 {rd and rd[3].get(0xD501)}, $D502 {rd and rd[3].get(0xD502)}; '
+                           f'the screen lists {names}')
+            if car.name not in names:
+                bad.append(f'the screen\'s list {names} has no {car.name}; the screen: {rows}')
+            if not any(r.startswith('Ret=Run') for r in rows):
+                bad.append(f'the screen has no help line (Ret=Run ...): {rows}')
+            # the bus scan: a 400/800's settles (its $D5D0 reads $A5, the cart's map has its choice, the
+            # sample point is set); an XL/XE's ends at once
+            scan = cmds[0][3].get(0xD5D0) if cmds else None
+            smap = re.search(r'the scan\'s map \(\$D560\): "(.*)"', out)
+            delay = re.search(r'sample delay (\d+)', out)
+            if scan != 0xA5 or not smap or (not xl and ('*' not in smap[1] or not delay or int(delay[1]) == 0)):
+                bad.append(f'the bus scan: $D5D0 read {scan}, the map {smap and smap[1]!r}, {delay and delay[0]}')
+            if xl and smap and 'XL/XE' not in smap[1]:
+                bad.append(f'an XL/XE\'s scan map: {smap[1]!r}')
+            m = re.search(r"outside the bus scan: right (\d+) \(ANTIC's: (\d+)\), wrong (\d+), late (\d+), not driven (\d+)", out)
+            if not m or int(m[1]) < 100000 or any(int(x) for x in m.groups()[2:]):
+                bad.append(f'the bus sim\'s reads: {m and m[0]}')
+            why = (f'{len(names)} listed: {", ".join(names)}; commands {" ".join(f"{c:02X}" for c in codes)}; '
+                   f'scan map "{smap[1].strip() if smap else ""}", {delay[0] if delay else ""}; '
+                   f'{m[1] if m else "?"} reads right; {ls_fights(out)}; {ls_speed(out)}')
+        finally:
+            ls_done(d)
+        for b in bad:
+            print('  ' + b)
+        return not bad, f'{len(bad)} differ' if bad else why
+    return check
+
+
+def final_screen(out):
+    m = re.search(r'^--- final screen\n(.*?)(?=^[A-Za-z]|\Z)', out, re.M | re.S)
+    return m[1].rstrip() if m else None
+
+
+LIVE = 'INPUT  KEY $--  CONSOL -  STICKS $--'   # the dead test's live row (stagea.asm's s_live)
+
+
+def unlive(screen):
+    """(The screen with the live row's numbers as dashes, the live row.) The
+    dead test writes that row's numbers again every frame, from KBCODE,
+    CONSOL and PORTA (framemac.asm's LIVEB; HEX2 keeps the byte itself in
+    the second digit's place while it makes the first): where a run stops
+    in it is chance, and KBCODE is the last key (RETURN, after the menu)."""
+    out, live = [], None
+    for ln in screen.splitlines():
+        if ln[3:].startswith(LIVE[:12]):
+            live = ln[3:]
+            ln = ln[:3] + ''.join('-' if LIVE[i:i + 1] == '-' else ch for i, ch in enumerate(ln[3:]))
+        out.append(ln)
+    return '\n'.join(out), live
+
+
+def check_ls_l2(xl):
+    """ls-l2-ras, ls-l2-xl: the diag cartridge opened from the menu, to the
+    dead test's first results screen."""
+    def check():
+        bad, name = [], 'ls-l2-xl' if xl else 'ls-l2-ras'
+        car, key = ls_files()['car'], LS_KEY['xl' if xl else 'ras']
+        # sim.py alone with the image: to 0.05 s after its first result (the reporter's first sound: the
+        # results screen is up)
+        alone = subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(car), '--cycles', '--osrom',
+                                str(sysrom(OSXL if xl else OS800)), *(['--xl'] if xl else []), '--seconds', '0.05',
+                                '--until', '8'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+        want = final_screen(alone)
+        t1 = re.search(r'^first result at ([\d.]+) s', alone, re.M)
+        if not want or not t1 or float(t1[1]) == 0 or 'DEAD TEST' not in want.upper():
+            return False, f'sim.py alone: no first results screen: {alone.strip()[-400:]}'
+        # the lockstep: RETURN on the menu's first item once its list is up
+        out, code, tr, d = ls_run(name, xl, 16, '--kb', f'{RET}:{key}', '--seconds', '0.05', trace=False)
+        try:
+            asked, verdict, rc = ls_verdict(out)
+            if code or verdict != 'PASS':
+                bad.append(f'sim.py exit {code}, the bus sim {verdict} (exit {rc}): {out.strip()[-900:]}')
+                return False, bad[0]
+            cm = re.search(r'the menu\'s commands \(\$D5DF\): ([0-9a-f ]+);', out)
+            codes = cm[1].split() if cm else []
+            if codes[-2:] != ['00', 'ff']:
+                bad.append(f'the menu\'s commands {codes}: not OPEN_ITEM then ACTIVATE at the end')
+            run = re.search(r'^pico: the cartridge runs at ([\d.]+) s', out, re.M)
+            t2 = re.search(r'^first result at ([\d.]+) s', out, re.M)
+            if not run or not t2 or float(t2[1]) <= float(run[1]):
+                bad.append(f'the cartridge\'s start ({run and run[0]}) and its first result ({t2 and t2[0]})')
+            got = final_screen(out)
+            (g, glive), (w, wlive) = unlive(got or ''), unlive(want)
+            if g != w or glive is None:
+                bad.append('the first results screen differs from sim.py alone\'s:\n--- the lockstep\n'
+                           f'{got}\n--- sim.py alone\n{want}')
+            m = re.search(r"outside the bus scan: right (\d+) \(ANTIC's: (\d+)\), wrong (\d+), late (\d+), not driven (\d+)", out)
+            if not m or int(m[2]) < 1000 or any(int(x) for x in m.groups()[2:]):
+                bad.append(f'the bus sim\'s reads (ANTIC\'s of the cartridge too): {m and m[0]}')
+            sw = re.search(r'the image from clock \d+ \([\d.]+ s: the read loop running\); \d+ bank switches, \d+ off', out)
+            why = (f'the cartridge runs at {run[1] if run else "?"} s, first result at {t2[1] if t2 else "?"} s '
+                   f'(alone: {t1[1]} s); the screen as sim.py alone\'s ({len(want.splitlines())} rows; the live '
+                   f'row "{glive}", alone "{wlive}"); '
+                   f'{m[1] if m else "?"} reads right, {m[2] if m else "?"} ANTIC\'s; {sw[0] if sw else ""}; '
+                   f'{ls_fights(out)}; {ls_speed(out)}')
+        finally:
+            ls_done(d)
+        for b in bad:
+            print('  ' + b)
+        return not bad, f'{len(bad)} differ' if bad else why
+    return check
+
+
+def check_ls_late():
+    """ls-late: the Pico answers one read late (the bus sim's lateat=): the
+    miss is logged, the 6502 read the empty bus's byte, and the run went on."""
+    bad = []
+    AT = 600000                  # (335 ms: the menu is served by 202 ms; the OS's cartridge check is near 364 ms)
+    out, code, tr, d = ls_run('ls-late', False, 0.45, picoopt=f's5writes lateat={AT}')
+    try:
+        asked, verdict, rc = ls_verdict(out)
+        logged = re.findall(r'^pico: late read at (\d+) \$([0-9A-F]{4}): the empty bus read, \$([0-9A-F]{2})$', out, re.M)
+        if code or len(logged) != 1:
+            return False, f'sim.py exit {code}; late reads logged (a byte after its time): {logged}: {out.strip()[-600:]}'
+        n, a, v = int(logged[0][0]), int(logged[0][1], 16), int(logged[0][2], 16)
+        tot = re.search(r'^pico: late reads: (\d+) \(the byte after its time: (\d+);', out, re.M)
+        if n < AT or not tot or int(tot[2]) != 1:
+            bad.append(f'the late read at clock {n} (lateat={AT}); the totals: {tot and tot[0]}')
+        # the bus sim: that read late, its byte there in time (lateat's own line), and its verdict FAIL
+        la = re.search(r'lateat: clock (\d+), the read of \$([0-9a-f]{4}): \$([0-9a-f]{2}) was there', out)
+        if not la or int(la[1]) != n or int(la[2], 16) != a or verdict != 'FAIL' or ', late 1,' not in out:
+            bad.append(f'the bus sim: {la and la[0]}; verdict {verdict}')
+        # the trace: that cycle carried the empty bus's byte (a 400/800: the address's high byte), not the
+        # Pico's; and the run went on to its end
+        import cycles
+        rec, after = None, 0
+        with cycles.TraceReader(tr) as r:
+            for c in r:
+                if c.n == n:
+                    rec = c
+                elif c.n > n:
+                    after += 1
+            complete = r.complete
+        if rec is None or rec.addr != a or not rec.rw or rec.data != a >> 8 or v != a >> 8:
+            bad.append(f'the trace\'s cycle {n}: {rec}; logged ${v:02X}; the empty bus there is ${a >> 8:02X}')
+        if la and int(la[3], 16) == a >> 8:
+            bad.append(f'the Pico\'s own byte there is the empty bus\'s (${a >> 8:02X}): the check shows nothing')
+        if not complete or after < 100000:
+            bad.append(f'the run after it: {after} cycles, the end mark {complete}')
+        why = (f'clock {n}, ${a:04X}: the Pico\'s ${la[3].upper() if la else "?"} late, the 6502 read ${v:02X}; '
+               f'{after} cycles more; the bus sim {verdict}; {ls_speed(out)}')
+    finally:
+        ls_done(d)
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else why
+
+
+LS_RUNS = {'ls-l1-ras': check_ls_l1(False), 'ls-l1-xl': check_ls_l1(True), 'ls-l2-ras': check_ls_l2(False),
+           'ls-l2-xl': check_ls_l2(True), 'ls-late': check_ls_late}
+
+
 CHECKS = {'cyc-opcodes': check_opcodes, 'cyc-selects': check_selects,
           **{f'cyc-dma-mode{m:X}': check_dma(m) for m in range(2, 16)},
           'cyc-dma-pm': check_dma_pm, 'cyc-dma-dmactl': check_dmactl, 'cyc-wsync': check_wsync,
@@ -1692,11 +2178,12 @@ CHECKS = {'cyc-opcodes': check_opcodes, 'cyc-selects': check_selects,
           'cyc-os-cold': check_os_cold, 'cyc-car': check_car, 'cyc-run': check_run,
           'cyc-options': check_options, 'cyc-trace-roundtrip': check_trace_roundtrip,
           'cyc-trace-stream': check_trace_stream, 'cyc-compare': check_compare,
-          'cyc-poweron': check_poweron}
+          'cyc-poweron': check_poweron, 'ls-link': check_ls_link}
 
 
 def main():
-    names = sys.argv[1:] or list(CHECKS)
+    names = sys.argv[1:] or list(CHECKS)     # (the lockstep's runs only when named: LS_RUNS)
+    CHECKS.update(LS_RUNS)
     for n in names:
         if n not in CHECKS:
             sys.exit(f'{n}: no such check ({", ".join(CHECKS)})')

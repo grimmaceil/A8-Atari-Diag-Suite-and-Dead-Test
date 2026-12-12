@@ -12,8 +12,8 @@ grows.
   `tools/cyclecompare.py`, which compares two traces cycle for cycle, and
   the checks), and the A8PicoCart fork's bus sim,
   which plays it to the purple-Pico firmware (`tests/sim/bus_sim.mjs
-  replay=`, the plan's Task 5). The lockstep's pipe carries the same
-  records (Task 6).
+  replay=`: its reader is that fork's `tests/sim/trace.mjs`). The
+  lockstep's pipe carries the same records ("The lockstep's pipe", below).
 
 The co-sim's design: `docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`
 (K6: the trace streams, with no size limit). This page is enough to write
@@ -72,7 +72,8 @@ The flags:
 | 2 | `0x04` | S5 | S5 is asserted: the cartridge's `$A000-$BFFF` |
 | 3 | `0x08` | CCTL | CCTL is asserted: `$D500-$D5FF` |
 | 4-5 | `0x30` | who | 0: the 6502 (`cpu`). 1: ANTIC (`dma`). 2: nobody (`idle`: the reset hold). 3: the end mark |
-| 6-7 | `0xC0` | | 0 (a reader ignores them) |
+| 6 | `0x40` | | 0 in a file. On the lockstep's pipe: ask (below) |
+| 7 | `0x80` | | 0 (a reader ignores it) |
 
 S4, S5 and CCTL are active low on the cartridge connector: a set bit
 means the pin is low.
@@ -165,6 +166,111 @@ and its records up to then are there.
   pieces): it keeps the part until the rest comes. Only at the very end
   of a finished file is a part record an error.
 - **A pipe** carries the same bytes, and ends after the end mark.
+
+## The lockstep's pipe
+
+`tools/sim.py --cycles --pico UF2 --picofs IMG` runs the Atari and the
+purple Pico's Fu 9000 together, cycle by cycle (the lockstep). It starts
+the A8PicoCart fork's bus sim (`tests/sim/bus_sim.mjs ... lockstep`) as a
+child process, with two pipes:
+
+- **The bus sim's standard input** is this trace, as the run makes it: the
+  header, a record a cycle from clock 0 (the Atari's power-on, which is
+  the Pico's too), and the end mark when the run ends. A pipe that closes
+  with no end mark is a run that stopped early.
+- **The bus sim's standard output** is its answers: 4 bytes for each
+  record that asks for one, in order. (Its report goes to its standard
+  error.)
+
+`tools/cycles.py`'s `PicoLink` is this side; the fork's `tests/sim/trace.mjs`
+reads the records from the stream, and `bus_sim.mjs`'s `makeLockstep` plays
+them and answers.
+
+### What differs from a trace in a file
+
+| | In a file | On the pipe |
+|---|---|---|
+| Flags bit 6 (`0x40`, ask) | 0 | set: the bus sim answers this cycle |
+| S4, S5 on an XL/XE | gated by RD4 and RD5 | by the address alone, as on a 400/800 |
+| The data of a read that asks | the byte the bus carried | the byte the bus carries if the cart drives nothing (the RAM's, or the empty bus's) |
+
+- **S4 and S5** depend on RD4 and RD5 on an XL/XE, and those are the
+  Pico's to drive. So the MMU is on the bus sim's side of the pipe: it
+  holds S4 and S5 inactive while the Pico's RD4 and RD5 pins are low, as
+  they are at each instant of the cycle.
+- **The data of a read** can't be known before the answer. The record has
+  what the machine has there by itself, which is what the Pico's pins see
+  when something else answers (a RAM read with the RD line low).
+  `sim.py --cycletrace`, which can run beside `--pico`, writes the same
+  cycle to its file with the byte the bus did carry and the selects gated
+  by the RD lines as the answer gave them.
+
+### Which cycles ask
+
+`sim.py` sets the ask bit on every cycle in which the cartridge has a say:
+
+- every access, read or write, the 6502's or ANTIC's, to `$8000-$BFFF`
+  (RD4 and RD5 decide whether the machine's RAM or the cartridge is
+  there, on both machines);
+- every read of `$D500-$D5FF`;
+- on an XL/XE, every read of TRIG3 (`$D013`), which is RD5.
+
+Every other cycle streams with no answer: the reset hold, the OS's own
+code, the I/O chips, RAM below `$8000`, and writes to `$D5xx` (the bus
+sim sees them, as every cycle).
+
+After a record that asks, `sim.py` writes everything it has kept and
+waits. It sends nothing more until the answer has come, so the two sides
+can't drift: the next cycle's address may depend on the byte.
+
+### The answer
+
+| Offset | Size | Field | Value |
+|---|---|---|---|
+| 0 | 1 | sync | the asked record's clock, its low 8 bits (a reader that finds another is out of step, and stops) |
+| 1 | 1 | data | the byte the cart drove on D0-D7 (0 if none) |
+| 2 | 1 | flags | below |
+| 3 | 1 | | 0 |
+
+| Bit | Mask | Name | Set when |
+|---|---|---|---|
+| 0 | `0x01` | driven | the cart drove all of D0-D7, with one byte, at the bus sim's two check points (70 ns before PHI2's fall and 5 ns after it): data is that byte. With late: data is the byte at the second point |
+| 1 | `0x02` | RD4 | the Pico holds RD4 high (taken 70 ns before PHI2's fall) |
+| 2 | `0x04` | RD5 | the Pico holds RD5 high |
+| 3 | `0x08` | late | the byte was not on the bus at the first point and was at the second (driven is set too); or it was there and gone by the second; or only some lines were driven |
+| 4 | `0x10` | engine | the big cart's read loop runs: the cartridge is the image the menu opened, no longer the menu |
+
+The answer is sent once the cycle's second check point has passed, 5 ns
+into the next cycle. The bus sim holds that cycle's start until it has
+the next record: the last cycle's address is still on the bus then (it
+holds for 20 ns after PHI2's fall).
+
+### What sim.py does with it
+
+- **RD4, RD5:** an access to `$8000-$9FFF` is the cartridge's while RD4
+  is high, one to `$A000-$BFFF` while RD5 is high: the machine's RAM (and
+  an XL/XE's BASIC) is off there, and a write is lost. With the line low
+  the machine's own answers, as with no cartridge. An XL/XE's TRIG3 reads
+  RD5. So RD4 and RD5 decide whether the OS finds a cartridge at power-on
+  and at a reset.
+- **The byte:** a read the cartridge answers gets data.
+- **Late or missing** (the design's K5): driven clear, or late set, on a
+  read the cartridge should answer (its RD line high, or `$D5xx`). The
+  6502 (or ANTIC) reads the machine's empty bus (`sim.py`'s model: a
+  400/800's address high byte, an XL/XE's `$FF`), the run goes on, and
+  the miss is logged: `pico: late read at <clock> <addr>` (with
+  `(nothing driven)` when no byte came at all). Each kind's first 8 are
+  printed, and the totals at the end. A `$D5xx` read with nothing driven
+  is the cart at work on a command (the menu polls `$D500` until it
+  answers again): it is counted by itself.
+- **driven on a write, or with the RD line low:** a bus fight (the menu
+  loop answers every S5 cycle without looking at R/W). It changes nothing
+  the machine reads; both are counted and printed at the end, and the bus
+  sim counts and judges them too (`s5writes`).
+- **engine:** from the first answer with it, `sim.py`'s own lines
+  (`cartridge:`, the hand-over, `first result`) take the `.car` named on
+  its command line as the cartridge's model. No byte the machine reads
+  comes from it.
 
 ## Size
 
@@ -308,13 +414,17 @@ reader refuses a version it doesn't know.
 
 ## Where it is in this repo
 
-- `tools/cycles.py`: `TraceWriter`, `TraceReader`, `TraceRecord`, and
-  `selects()`.
-- `tools/sim.py`: `--cycletrace FILE` (with `--cycles`).
+- `tools/cycles.py`: `TraceWriter`, `TraceReader`, `TraceRecord`,
+  `selects()`, and `PicoLink` (the lockstep's pipe).
+- `tools/sim.py`: `--cycletrace FILE` and `--pico UF2 --picofs IMG` (with
+  `--cycles`).
 - `tools/cyclecompare.py`: two traces compared cycle for cycle.
 - `tools/ghdl/`: the fault core's dump (`tb_cycledump.vhd`,
   `cyc_probe_pkg.vhd`, `cycledump.py`, `crosscheck.py`).
 - `tools/cyclestest.py`: `cyc-trace-roundtrip` (written and read back:
   made-up cycles, a frame, the bytes above, `sim.py` on both machines,
   what the reader refuses, a run that ended early), `cyc-trace-stream`
-  (read while it is written) and `cyc-compare` (`cyclecompare.py`).
+  (read while it is written) and `cyc-compare` (`cyclecompare.py`); the
+  lockstep's `ls-link` (the pipe's framing, against a stand-in bus sim)
+  and, run by name, `ls-l1-ras`, `ls-l1-xl`, `ls-l2-ras`, `ls-l2-xl` and
+  `ls-late` (DEVELOPMENT.md, "The lockstep").
