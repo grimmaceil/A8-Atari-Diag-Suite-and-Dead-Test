@@ -3506,10 +3506,8 @@ here runs one; a program that does isn't cycle-exact from there.
 **Power-on and the OS.** The run starts at power-on:
 - the reset hold: idle cycles (address `$FFFF`, a read, `$FF`: no select
   of the cartridge's). `--resethold MS` sets it: 35 ms by default on a
-  400/800 (the design's 30-40 ms), 1000 ms on an XL/XE. The XL's figure
-  is worked out from the 800XL Field Service Manual's schematic (R39
-  56 K and C49 47 uF into an LS14, whose rising threshold of about
-  1.6 V the RC reaches after about a second); it is not measured;
+  400/800 (the design's 30-40 ms), 300 ms on an XL/XE. The XL's figure
+  is worked out, not measured (below);
 - the 6502's reset: 7 cycles, the last two `$FFFC` and `$FFFD`;
 - the real OS's cold start (`--osrom`), which finds the cartridge
   itself. Rev B on a 400/800 reads `$BFFC`, does `INC $BFFC` (the
@@ -3519,6 +3517,40 @@ here runs one; a program that does isn't cycle-exact from there.
   up to `$A000`, the cartridge's too), and runs its init and its start.
   Rev 2 on an XL/XE waits about 0.1 s first, reads TRIG3, `$BFFC` and
   `$BFFD`, and sizes RAM a page at a time from `$2800`.
+
+**The XL/XE's reset hold: 0.15 to 1.3 s, 0.3 s typical.** The 800XL
+Field Service Manual's schematic has R39 (56 K) charging C49 (47 uF)
+into an LS14 (U19), which lets the reset go when the capacitor passes its
+rising threshold. The LS14's input feeds the capacitor too while it is
+low. The SN74LS14 data sheet (TI, SDLS049) gives:
+- the rising threshold: 1.4 V at least, 1.6 V typical, 1.9 V at most;
+- the input current at that threshold: 0.14 mA typical, out of the pin;
+- the input current at 0.4 V: 0.4 mA at most.
+
+R39 alone gives 0.09 mA at most, so the input's current decides it. Taking
+the input as a resistor to about 4.65 V (22 K for the typical current,
+10.6 K for the most):
+
+| Case | Threshold | Input current | Hold |
+|---|---|---|---|
+| Typical | 1.6 V | 0.14 mA at 1.6 V | 0.30 s |
+| Shortest | 1.4 V | 0.4 mA at 0.4 V | 0.15 s |
+| Longest | 1.9 V | none | 1.26 s |
+
+The default is the typical figure, 300 ms, at the short end of the range:
+the co-sim asks whether the Pico is up when the reset ends, and a hold
+that is too long would hide a Pico that is late. (The first figure here,
+1000 ms, left the input's current out.) C49's own tolerance (an
+electrolytic's, often -20% to +50%) moves it as well.
+
+**To measure on a machine** (for Mike, when convenient; nothing here
+waits for it):
+- an XL's power-on reset hold: from +5 V up to the 6502's RES (pin 40)
+  going high, or the Pico's own log of its first bus cycle against its
+  boot;
+- what the address bus carries on a refresh cycle on a 400/800 (the
+  model has the count under a high byte of 0: no select), and during the
+  reset hold.
 
 `car_cold()`, `vbi()` and `xitvbv()` (the simulator's shortcuts) are off.
 SIOV's stays: it makes no cycles, and the clock skips its time. The PIA

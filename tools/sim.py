@@ -411,10 +411,21 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 and 2):
                            6502, as before
   --resethold MS           --cycles: how long the 6502 is held in reset
                            at power-on, ms: 35 by default on a 400/800
-                           (the design's 30-40 ms), 1000 on an XL/XE (its
-                           56 K and 47 uF into an LS14: the 800XL Field
-                           Service Manual's schematic; about a second,
-                           worked out, not measured)
+                           (the design's 30-40 ms), 300 on an XL/XE. The
+                           XL's is worked out, not measured: the 800XL
+                           Field Service Manual's schematic has 56 K
+                           (R39) charging 47 uF (C49) into an LS14 (U19),
+                           whose input, while low, feeds the capacitor
+                           too (the SN74LS14 data sheet: 0.14 mA typical
+                           at its rising threshold, 1.6 V typical; 0.4 mA
+                           at most at 0.4 V). With the typical figures
+                           the threshold comes after about 0.3 s; with
+                           the most current and the lowest threshold
+                           (1.4 V) after about 0.15 s; with no input
+                           current and the highest (1.9 V) after 1.3 s.
+                           The default is the typical figure, at the
+                           short end: a longer hold would hide a
+                           cartridge that is late to come up
 """
 import argparse
 import struct
@@ -2042,7 +2053,7 @@ def main():
                     help="the 6502 cycle by cycle (tools/cycles.py): its every bus cycle, "
                          "the dummy reads and writes too, and a cycles: line at the end")
     ap.add_argument('--resethold', type=float, default=None, metavar='MS',
-                    help='--cycles: the reset hold at power-on, ms (35 on a 400/800, 1000 on '
+                    help='--cycles: the reset hold at power-on, ms (35 on a 400/800, 300 on '
                          'an XL/XE)')
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
@@ -2380,7 +2391,7 @@ def main():
             hw.regs.clear()
             hw.reset6520()
             hw.pinlog = [(0, hw.pins(), hw.ddrb, 0)] if hw.xl else None
-            hold = a.resethold if a.resethold is not None else 1000 if hw.xl else 35
+            hold = a.resethold if a.resethold is not None else 300 if hw.xl else 35
             mpu.power_on(round(hold * LINES_PER_MS * 114))
         key, at = a.pick.split(':')
         hw.press(to_line(at), 'CON', {'START': 1, 'SELECT': 2}[key.upper()])

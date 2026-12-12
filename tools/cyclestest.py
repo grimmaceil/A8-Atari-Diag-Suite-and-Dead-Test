@@ -80,7 +80,7 @@ cyc-irq: POKEY's IRQ (a key, as sim.py counts it): the 7-cycle sequence
 through ($FFFE) at the first instruction boundary of the key's line, P
 pushed with B clear; none while I is set.
 cyc-reset-hold: sim.py --cycles from power-on: the reset hold's clocks
-(35 ms on a 400/800, --resethold's, 1000 ms on an XL/XE) are idle cycles,
+(35 ms on a 400/800, --resethold's, 300 ms on an XL/XE) are idle cycles,
 then the 6502's reset: 7 cycles, the last two $FFFC and $FFFD with the OS
 ROM's bytes, and the first opcode from where they point.
 cyc-os-cold: the real OS's cold start. With the diag cartridge (the build's
@@ -892,7 +892,7 @@ def check_reset_hold():
     bad = []
     for name, crc, opts, hold in (('400/800', OS800, [], HOLD800),
                                   ('400/800 --resethold 10', OS800, ['--resethold', '10'], 17898),
-                                  ('XL/XE', OSXL, ['--xl'], 1789800)):
+                                  ('XL/XE', OSXL, ['--xl'], 536940)):
         rom = sysrom(crc)
         got, out, code = simrun(DIAG, '--osrom', rom, '--cycles', '--until', hold / LINE / 15.7 / 1000 + 0.002,
                                 *opts)
