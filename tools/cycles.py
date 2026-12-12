@@ -413,20 +413,31 @@ class CycleMPU(MPU):
         self.pc = bus[vec] | bus[vec + 1] << 8
         return self
 
-    def power_on(self, hold):
+    def power_on(self, hold, core=False):
         """Power-on: hold clocks with the 6502 held in reset, each an 'idle'
         cycle (nothing drives the bus: address $FFFF, a read, $FF: no
         select of the cartridge's), then the 6502's reset: the interrupt
         sequence with its three pushes turned to reads (R/W stays high), S
         counted down by 3, I set, and PC from $FFFC/$FFFD. PC and S before
         it are whatever the chip woke with: here $0000 and $00. ANTIC's
-        line count starts with the clock, at power-on."""
+        line count starts with the clock, at power-on.
+        core (sim.py --corereset): the MiSTer fault core's reset instead,
+        for the cross-check against it. Its 6502 (cpu_65xx) reads the
+        vector in its first two cycles, with S $FF (cpu_65xx.vhd:1347) and
+        I set; its ANTIC is reset with it (Antic.core_reset): the scan
+        line after the vector's first cycle is the frame's line 0."""
         sink = self.memory.mem.cycle_sink
         for n in range(hold):
             sink(Cycle(n, 0xFFFF, 1, 0xFF, 'idle'))
         self.processorCycles = hold
-        self.antic.sync()
         bus = self.memory
+        if core:
+            self.antic.core_reset(hold + 1)
+            self.sp = 0xFF
+            self.p |= self.INTERRUPT
+            self.pc = bus[0xFFFC] | bus[0xFFFD] << 8
+            return
+        self.antic.sync()
         self.pc, self.sp = 0x0000, 0x00
         bus[self.pc]
         bus[self.pc]
@@ -569,7 +580,10 @@ class TraceWriter:
     selects()'s, the machine's decode: they depend on A8-A15 alone, so they
     are kept by the address's high byte for each RD4/RD5. Records still kept
     when the program ends are written then (without the end mark: the trace
-    was cut short)."""
+    was cut short); cut() does that at once. The sink checks nothing, for
+    speed: a cycle that doesn't fit a record raises as it is, from the sink
+    (struct.error for an address over $FFFF or data over $FF, KeyError for
+    a who that isn't 'cpu', 'dma' or 'idle', OSError from the file)."""
 
     def __init__(self, dst, machine, hold, name, rd=None, every=8192):
         if machine not in MACHINES:
@@ -626,6 +640,18 @@ class TraceWriter:
         self.flush()
         self.f.write(_REC.pack(0 if self.lastlo is None else (self.lastlo + 1) & 0xFFFFFFFF, 0, 0, F_END))
         self.f.flush()
+        atexit.unregister(self.flush)
+        if self.own:
+            self.f.close()
+        self.f = None
+
+    def cut(self):
+        """The records kept written and the file closed if this opened it,
+        with no end mark: the trace was cut short (a run that ended early).
+        Nothing after close()."""
+        if self.f is None:
+            return
+        self.flush()
         atexit.unregister(self.flush)
         if self.own:
             self.f.close()
@@ -887,13 +913,35 @@ class Antic:
         self.ws = False             # a WSYNC halt armed: the one cycle the 6502 still
         self.ws_free = self.ws_end = 0   # gets, and the clock (cycle 105) it ends at
         self.irq, self.irqkey = 0, None  # POKEY's IRQ line, and when it was last looked at
+        self.off = 0                # the clock of a frame's line 0, cycle 0 (core_reset moves it)
+        self.core0 = self.core8 = False   # core_reset(): its first scan line, its first frame
         self.pat = [0] * LINE
         self._line()
+
+    def core_reset(self, n):
+        """The MiSTer fault core's ANTIC as its reset leaves it (sim.py
+        --corereset: the cross-check against the core), the clock n its
+        line 0, cycle 0. Where a run from its reset isn't the chip's frame:
+        - its refresh count is 0 then, so its first scan line has refresh
+          from the line's start: cycles 1, 5, 9, 13, 17 and 21, before the
+          nine from 25 (antic.vhdl:1100; :1020 loads the count again at
+          cycle 24);
+        - its row counter (4 bits) starts at 0 with no instruction ending,
+          and until the first vertical blank nothing but the counter going
+          round ends one: the first frame's first display list instruction
+          is fetched on scan line 16, not 8 (antic.vhdl:1176-1207, :965);
+        - it is not in its vertical blank (antic.vhdl:478), so the players'
+          and missiles' bytes are fetched on scan lines 1 to 7 too
+          (:1046, :952).
+        From the first vertical blank on it is the chip's frame."""
+        self.off = n
+        self.sync()
+        self.core0 = self.core8 = True
 
     def sync(self):
         """x and y from the clock (after the clock was set: power-on, or a
         shortcut that skipped time), and the line's cycles afresh."""
-        n = self.mpu.processorCycles
+        n = self.mpu.processorCycles - self.off
         self.x, self.lines = n % LINE, n // LINE
         self.y = self.lines % LINES
         self.left, self.jvb, self.ws, self.nmi = 0, False, False, None
@@ -923,6 +971,15 @@ class Antic:
             if y == VIS1:
                 self.ev = 0x40
                 pat[7], pat[8] = EV7, EV8
+            elif self.core0:                # (core_reset: its first scan line's refresh)
+                self.core0 = False
+                pat[1:25:4] = [REF] * 6
+            elif self.core8 and y < VIS0:   # (core_reset: no vertical blank yet: the players'
+                d = self.dmactl             # and missiles' cycles on lines 1-7 too)
+                if d & 0x0C:
+                    pat[0] = MIS
+                if d & 0x08:
+                    pat[2], pat[3], pat[4], pat[5] = PL0, PL1, PL2, PL3
             return
         d = self.dmactl
         self.pat = pat = line_pattern(0, 0, 0, False)[0][:]
@@ -930,7 +987,10 @@ class Antic:
             pat[0] = MIS
         if d & 0x08:
             pat[2], pat[3], pat[4], pat[5] = PL0, PL1, PL2, PL3
-        if self.jvb:                        # waiting for the vertical blank
+        if self.core8 and y == VIS0:        # (core_reset: no instruction ends before line 16:
+            self.core8 = False              # eight blank lines more)
+            self.ir, self.left, self.row, self.first = 0, 7, 0, False
+        elif self.jvb:                      # waiting for the vertical blank
             self.first = False
         elif self.left and y != VIS0:
             self.left -= 1

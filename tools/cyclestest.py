@@ -98,8 +98,8 @@ cyc-car: the build's 8 Mbit cartridge for 3 s, with --cycles and without:
 the banks of the cartridge: line are the same, in order, and cartridge A:
 has every one of them (the write after sta $D500,x's own dummy read).
 cyc-options: --cycles refuses the options it doesn't run with, a tape,
-and a run without --osrom, each with a message; --resethold and
---cycletrace are refused without --cycles; a CycleMPU on a machine with no
+and a run without --osrom, each with a message; --resethold, --corereset
+and --cycletrace are refused without --cycles; a CycleMPU on a machine with no
 cycle_sink raises a clear error.
 
 The plan's Task 4 (the cycle trace: docs/design/cycle-trace-format.md):
@@ -119,7 +119,34 @@ trace's bytes written to a file a few at a time by another thread (the
 header too), read as they come (a record cut in two waits for the rest);
 and sim.py --cycles --cycletrace for 1 s, read while it runs: its records
 come while it runs, every clock from 0 to the end mark, the counts of its
-cycles: line.
+cycles: line. And what the reader refuses: a bad magic, another version, a
+record length that isn't 8, a machine it doesn't know, a header cut short;
+a record cut short at the end (after the whole ones before it); a trace
+with no end mark reads as cut short (complete False); and a sim.py run
+that ends early, on an error in its loop, leaves every record before it
+in its trace, with no end mark.
+
+The plan's Task 3 (the cross-check: tools/cyclecompare.py):
+cyc-poweron: what a diagnostic cartridge reads 65 cycles after the reset:
+DDRB 0 (a 6520's reset) and CONSOL $0F, and with --corereset $FF and 0
+(the fault core's reset); CONSOL $07 once 8 is written to it and $0F
+again after 0 (the latch pulls its lines low); $D015 and $D01E $0F (no
+register there), TRIG2 1. And the reset itself, with a cartridge that
+turns its display list on at once: a 6502's seven cycles, refresh at
+cycles 25 to 57 of the next scan line, the list's first fetch on scan line
+8, the missiles' first byte on line 8; with --corereset the vector's two
+cycles alone, ANTIC's frame starting the cycle after the first, six
+refresh cycles more (1 to 21) in that scan line, the list's first fetch on
+scan line 16, and the missiles' first byte on the scan line after
+DMACTL's write (line 2).
+cyc-compare: cyclecompare.py on made-up traces: the same cycles (exit 0);
+one data byte (the first difference with 20 clocks before and after it,
+the count by kind); a DMA cycle moved; the selects of an XL/XE with RD4
+low, and --explain rdselect on a 400/800's header; refresh cycles at
+address 0 and --explain refresh; --explain readdata in and out of its
+ranges; another reset hold by the clock and with --align cpu; a gap and a
+shorter trace; a repeated clock (flagged as a jump of 2^32); a trace with
+no end mark (exit 1); a file that isn't a trace (exit 2).
 The checks that run the real OS need its ROMs (rev B NTSC, XL/XE rev 2:
 ATARI_SHARE's _sysroms, as the suites) and, for the diag cartridge, the
 build (python tools/build.py).
@@ -1101,6 +1128,7 @@ def check_options():
                       ([ROOT / 'build' / 'diag-8k-01-ram.cas', '--osrom', rom, '--cycles'],
                        '--cycles: a cartridge (.car) and --osrom'),
                       ([DIAG, '--osrom', rom, '--resethold', '35'], '--resethold: with --cycles'),
+                      ([DIAG, '--osrom', rom, '--corereset'], '--corereset: with --cycles'),
                       ([DIAG, '--osrom', rom, '--cycletrace', 'x.trace'], '--cycletrace: with --cycles')):
         got, out, code = simrun(*args, '--until', 0.05)
         if code != 2 or say not in out or got or got.idle:
@@ -1112,6 +1140,81 @@ def check_options():
     except ValueError as e:
         if 'cycle_sink' not in str(e):
             bad.append(f'a CycleMPU on a machine with no cycle_sink: {e}')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
+def check_poweron():
+    """The chips a cartridge meets at power-on, by what a diagnostic cartridge
+    reads 65 cycles after the reset (before any OS code writes them)."""
+    code = [0xAD, 0x01, 0xD3,               # LDA $D301   DDRB (PBCTL bit 2 is 0)
+            0xAD, 0x1F, 0xD0,               # LDA CONSOL
+            0xA9, 0x08, 0x8D, 0x1F, 0xD0,   # LDA #8, STA CONSOL: the speaker's bit
+            0xAD, 0x1F, 0xD0,               # LDA CONSOL
+            0xAD, 0x15, 0xD0,               # LDA $D015   no register
+            0xAD, 0x1E, 0xD0,               # LDA $D01E   no register
+            0xAD, 0x12, 0xD0,               # LDA TRIG2
+            0xA9, 0x00, 0x8D, 0x1F, 0xD0,   # LDA #0, STA CONSOL
+            0xAD, 0x1F, 0xD0,               # LDA CONSOL
+            0x4C, 0x1F, 0xA0]               # JMP here
+    rom = bytearray(0x2000)
+    rom[:len(code)] = code
+    rom[0x1FFC:0x2000] = bytes([0x00, 0x80, 0x00, 0xA0])    # a diagnostic cartridge, entered at $A000
+    regs = (0xD301, 0xD01F, 0xD015, 0xD01E, 0xD012)
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        img = car8k(Path(d) / 'poweron.car', rom)
+        for args, want in (([], [(0xD301, 0x00), (0xD01F, 0x0F), (0xD01F, 0x07), (0xD015, 0x0F),
+                                 (0xD01E, 0x0F), (0xD012, 0x01), (0xD01F, 0x0F)]),
+                           (['--corereset'], [(0xD301, 0xFF), (0xD01F, 0x00), (0xD01F, 0x07), (0xD015, 0x0F),
+                                              (0xD01E, 0x0F), (0xD012, 0x01), (0xD01F, 0x0F)])):
+            got, out, rc = simrun(img, '--osrom', sysrom(OS800), '--cycles', '--until', 0.05, *args)
+            reads = [(c.addr, c.data) for c in got if c.rw and c.addr in regs]
+            if rc or reads != want:
+                bad.append(f"--cycles {' '.join(args)}: exit {rc}, read "
+                           + ', '.join(f'${a:04X} ${v:02X}' for a, v in reads) + '; not '
+                           + ', '.join(f'${a:04X} ${v:02X}' for a, v in want))
+        # the 6502's and ANTIC's reset: a cartridge that turns the display list on at once
+        # (its list at $A100: blank lines, then a jump back)
+        code = [0xA9, 0x00, 0x8D, 0x02, 0xD4,   # LDA #$00, STA DLISTL
+                0xA9, 0xA1, 0x8D, 0x03, 0xD4,   # LDA #$A1, STA DLISTH
+                0xA9, 0xA8, 0x8D, 0x07, 0xD4,   # LDA #$A8, STA PMBASE
+                0xA9, 0x3E, 0x8D, 0x00, 0xD4,   # LDA #$3E, STA DMACTL: the list, players, missiles
+                0x4C, 0x14, 0xA0]               # JMP here
+        rom = bytearray(0x2000)
+        rom[:len(code)] = code
+        rom[0x100:0x105] = bytes([0x70, 0x70, 0x41, 0x00, 0xA1])
+        rom[0x1FFC:0x2000] = bytes([0x00, 0x80, 0x00, 0xA0])
+        img = car8k(Path(d) / 'list.car', rom)
+        hold = 100
+        ms = repr(hold / (15.7 * LINE))
+        for args, reset, extra, line0, first, pm in (
+                ([], [0x0000, 0x0000, 0x0100, 0x01FF, 0x01FE, 0xFFFC, 0xFFFD], [], 0, 8, 8),
+                (['--corereset'], [0xFFFC, 0xFFFD], [1, 5, 9, 13, 17, 21], hold + 1, 16, None)):
+            got, out, rc = simrun(img, '--osrom', sysrom(OS800), '--cycles', '--until', 0.05, '--resethold', ms,
+                                  *args)
+            cpu = [c for c in got if c.who == 'cpu']
+            vec = next((i for i, c in enumerate(cpu) if c.addr == 0xFFFD), -1)
+            seq = [c.addr for c in cpu[:vec + 1]]
+            # the refresh cycles of the scan line after the vector's, by their place in it
+            ref = [(c.n - line0) % LINE for c in got if c.who == 'dma' and c.addr < 0x100
+                   and 0 <= c.n - (line0 if args else (hold // LINE + 1) * LINE) < LINE]
+            dl = next((c.n for c in got if c.who == 'dma' and c.addr == 0xA100), None)
+            at = None if dl is None else divmod(dl - line0, LINE)
+            # the missiles' first byte ($AB00 + the line): on the scan line after DMACTL's write
+            # with --corereset (no vertical blank yet), else on line 8
+            wr = next((c.n for c in got if not c.rw and c.addr == 0xD400), line0)
+            mis = next((divmod(c.n - line0, LINE) for c in got if c.who == 'dma' and c.addr & 0xFF00 == 0xAB00),
+                       None)
+            pmline = pm if pm is not None else (wr - line0) // LINE + 1
+            if (rc or got.idle != hold or not cpu or cpu[0].n != hold or seq != reset
+                    or ref != extra + list(range(25, 61, 4)) or at != (first, 1) or mis != (pmline, 0)
+                    or not 1 <= pmline <= 8):
+                bad.append(f"--cycles {' '.join(args)}: exit {rc}, {got.idle} idle ({hold}); the reset's cycles "
+                           + ' '.join(f'${a:04X}' for a in seq) + f'; the next scan line\'s refresh at {ref}; '
+                           f'the first display list fetch at (line, cycle) {at}, not ({first}, 1); the '
+                           f'first missile fetch at {mis}, not ({pmline}, 0)')
     for b in bad:
         print('  ' + b)
     return not bad, f'{len(bad)} differ' if bad else ''
@@ -1311,6 +1414,62 @@ def check_trace_roundtrip():
             if seen != {(0xA000, sel), (0x9000, sel)}:
                 bad.append(f'{machine}: with the cartridge off, $A000 and $9000 read with S5, S4 {seen}, not '
                            f'both {sel}')
+    # 5: what the reader refuses (each a ValueError that says why), and a trace cut short
+    buf = io.BytesIO()
+    trace_write(cases[:5], 'ras', buf)
+    good = buf.getvalue()
+    hl = struct.unpack_from('<H', good, 10)[0]
+    for what, data, msg in (('a bad magic', b'A8CYCTRX' + good[8:], 'not a cycle trace'),
+                            ('version 2', good[:8] + b'\x02\x00' + good[10:], 'version 2'),
+                            ('a record length of 16', good[:12] + b'\x10\x00' + good[14:], 'record length 16'),
+                            ('machine 2', good[:14] + b'\x02' + good[15:], 'machine 2'),
+                            ('a header cut short', good[:hl - 3], 'cut short in its header'),
+                            ('an empty file', b'', 'cut short in its header')):
+        try:
+            cycles.TraceReader(io.BytesIO(data))
+            bad.append(f'{what}: read, not refused')
+        except ValueError as e:
+            if msg not in str(e):
+                bad.append(f'{what}: refused with {str(e)!r}, without {msg!r}')
+    r = cycles.TraceReader(io.BytesIO(good[:hl + 8 * 2 + 5]))   # the third record cut
+    got = []
+    try:
+        for c in r:
+            got.append(c)
+        bad.append('a record cut short at the end: read, not refused')
+    except ValueError as e:
+        if 'cut short in a record (5 of its 8 bytes)' not in str(e) or got != want[:2]:
+            bad.append(f'a record cut short: {str(e)!r} after {len(got)} cycles (2 whole ones before it)')
+    r = cycles.TraceReader(io.BytesIO(good[:hl + 8 * 3]))       # no end mark
+    got = list(r)
+    if got != want[:3] or r.complete or r.end is not None:
+        bad.append(f'no end mark: {len(got)} cycles (3), complete {r.complete}, end {r.end}')
+    # 6: a sim.py run that ends early (here an error at its 100,000th cycle, in this
+    # process, which goes on) leaves every record before it, and no end mark
+    class Stop(cycles.Tally):
+        def __call__(self, c):
+            super().__call__(c)
+            if self.total == 100_000:
+                raise RuntimeError('stopped by the check')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        f = Path(d) / 'early.trace'
+        argv, tally, ended = sys.argv, cycles.Tally, 'at its end'
+        sys.argv = ['sim.py', str(DIAG), '--osrom', str(sysrom(OS800)), '--until', '1', '--cycles',
+                    '--cycletrace', str(f)]
+        cycles.Tally = Stop
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                sim.main()
+        except RuntimeError as e:
+            ended = str(e)
+        finally:
+            sys.argv, cycles.Tally = argv, tally
+        with cycles.TraceReader(f) as r:
+            ns = [c.n for c in r]
+            complete = r.complete
+        if ended != 'stopped by the check' or ns != list(range(99_999)) or complete:
+            bad.append(f'a run that ended early ({ended}): {len(ns)} records (99,999: clocks 0 to 99,998), '
+                       f'complete {complete}')
     for b in bad:
         print('  ' + b)
     return not bad, f'{len(bad)} differ' if bad else ''
@@ -1390,13 +1549,137 @@ def check_trace_stream():
     return not bad, f'{len(bad)} differ' if bad else f'{running} of {n} records read while sim.py ran'
 
 
+def check_compare():
+    import cycles
+    import cyclecompare
+
+    def cyc(hold=10, shift=0):
+        """Made-up cycles: hold idle ones, then the 6502's and ANTIC's (a refresh cycle every 9th)."""
+        out = [cycles.Cycle(n, 0xFFFF, 1, 0xFF, 'idle') for n in range(hold)]
+        addrs = [0xF000, 0xA000, 0x9000, 0x0012, 0xD500, 0x4000, 0xBFFF, 0x0600, 0x8000]
+        for i in range(300):
+            a = addrs[i % 9] + (i // 9 if i % 9 != 3 else i // 9 % 16)
+            out.append(cycles.Cycle(hold + shift + i, a, 0 if i % 7 == 5 else 1, (i * 5 + 1) & 0xFF,
+                                    'dma' if i % 9 in (3, 5) else 'cpu'))
+        return out
+
+    def write(path, cs, machine='ras', rd=(True, True), end=True):
+        w = cycles.TraceWriter(path, machine, 10, 'made-up.car', rd=lambda: rd)
+        for c in cs:
+            w(c)
+        if end:
+            w.close()
+        else:
+            w.flush()
+            w.f.close()
+            w.f = None
+        return path
+
+    def run(a, b, **kw):
+        out = []
+        return cyclecompare.compare(a, b, out=out.append, **kw), out
+
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        base = cyc()
+        A = write(d / 'a.trace', base)
+        # the same trace: nothing differs
+        rc, out = run(A, write(d / 'same.trace', base))
+        if rc != 0 or not any('310 clocks: 310 the same, 0 differ' in x for x in out):
+            bad.append(f'the same cycles: exit {rc}, {out[2:3]}')
+        # one data byte of the 6502's: the first difference, 20 clocks before and after it
+        one = list(base)
+        one[210] = one[210]._replace(data=one[210].data ^ 0x40)
+        rc, out = run(A, write(d / 'data.trace', one))
+        marked = [x for x in out if x.startswith('  > ')]
+        ctx = [x for x in out if x.startswith('    ') and ' | ' in x]
+        if (rc != 1 or not any('309 the same, 1 differ (cpu 1)' in x for x in out)
+                or not any(x.startswith('the first difference (cpu: data)') for x in out)
+                or len(marked) != 1 or f'{210:>10}' not in marked[0] or len(ctx) != 40):
+            bad.append(f'one data byte: exit {rc}, {len(marked)} marked, {len(ctx)} around it: {out[2:4]}')
+        # ANTIC's cycle moved one clock: who differs twice (dma)
+        mv = list(base)
+        i = next(i for i, c in enumerate(mv) if c.who == 'dma')
+        mv[i], mv[i + 1] = mv[i + 1]._replace(n=mv[i].n), mv[i]._replace(n=mv[i + 1].n)
+        rc, out = run(A, write(d / 'dma.trace', mv))
+        if rc != 1 or not any('2 differ (dma 2)' in x for x in out) or '    dma: who: 2' not in out:
+            bad.append(f'a DMA cycle moved: exit {rc}, {out[2:4]}')
+        # the selects: an XL/XE whose cartridge holds RD4 low, and the same records under a
+        # 400/800's header (the fault core's gating): a select difference, explained by rdselect
+        X = write(d / 'x.trace', base, 'xl')
+        rc, out = run(X, write(d / 'x4.trace', base, 'xl', (False, True)))
+        n4 = sum(1 for c in base if 0x8000 <= c.addr < 0xA000)
+        if rc != 1 or not any(f'{n4} differ (select {n4})' in x for x in out) or f'    select: S4: {n4}' not in out:
+            bad.append(f'RD4 low on an XL/XE: exit {rc}, {out[2:4]} (not {n4} select differences)')
+        g = bytearray((d / 'x4.trace').read_bytes())
+        g[14] = 0
+        (d / 'gated.trace').write_bytes(g)
+        rc, out = run(A, d / 'gated.trace')
+        rc2, out2 = run(A, d / 'gated.trace', explain=['rdselect'])
+        if (rc != 1 or rc2 != 0 or not any(f'{n4} differ (select {n4})' in x for x in out)
+                or not any(f'0 differ; rdselect: {n4} explained' in x for x in out2)):
+            bad.append(f'a 400/800 with gated selects: exit {rc}, {out[2:3]}; with rdselect exit {rc2}, {out2[2:3]}')
+        # refresh cycles at address 0 with other data: differences, explained by refresh
+        ref = [c._replace(addr=0, data=0xFF) if c.who == 'dma' and c.addr < 0x100 and c.rw else c for c in base]
+        nr = sum(1 for c, x in zip(base, ref) if c != x)
+        R = write(d / 'ref.trace', ref)
+        rc, out = run(A, R)
+        rc2, out2 = run(A, R, explain=['refresh'])
+        if (rc != 1 or rc2 != 0 or not any(f'{nr} differ (dma {nr})' in x for x in out)
+                or not any(f'0 differ; refresh: {nr} explained' in x for x in out2)):
+            bad.append(f'refresh cycles: exit {rc}, {out[2:3]}; with refresh exit {rc2}, {out2[2:3]}')
+        # readdata: a read's data, only in the ranges given
+        fl = [c._replace(data=0xFF) if 0x4000 <= c.addr < 0x4100 and c.rw else c for c in base]
+        nf = sum(1 for c, x in zip(base, fl) if c != x)
+        F = write(d / 'fl.trace', fl)
+        rc, out = run(A, F, explain=['readdata'], readdata=[(0x5000, 0x5FFF)])
+        rc2, out2 = run(A, F, explain=['readdata'], readdata=[(0x4000, 0x40FF)])
+        if rc != 1 or rc2 != 0 or not any(f'readdata: {nf} explained' in x for x in out2):
+            bad.append(f'readdata: exit {rc} outside the range, {rc2} in it, {out2[2:3]}')
+        # another reset hold: by the clock everything differs, from the first 6502 cycle nothing
+        H = write(d / 'hold.trace', cyc(25))
+        rc, out = run(A, H)
+        rc2, out2 = run(A, H, align='cpu')
+        if (rc != 1 or rc2 != 0 or not any('300 clocks: 300 the same, 0 differ' in x for x in out2)
+                or not any(x.startswith('B: its first 6502 cycle at clock 25; before it: 25 idle') for x in out2)):
+            bad.append(f'another reset hold: exit {rc} by the clock, {rc2} from the first 6502 cycle, {out2[2:5]}')
+        # a gap (clocks only one trace has), and one trace longer
+        rc, out = run(A, write(d / 'gap.trace', base[:100] + base[110:250]))
+        if (rc != 1 or not any('10 differ (missing 10)' in x for x in out)
+                or 'A goes on for 60 records more: not compared' not in out):
+            bad.append(f'a gap and a shorter trace: exit {rc}, {out[2:6]}')
+        # a repeated clock: the reader takes it as a jump of 2^32; flagged
+        g = bytearray(A.read_bytes())
+        hl = struct.unpack_from('<H', g, 10)[0]
+        g[hl + 8 * 100:hl + 8 * 100 + 4] = g[hl + 8 * 99:hl + 8 * 99 + 4]
+        (d / 'rep.trace').write_bytes(g)
+        rc, out = run(A, d / 'rep.trace')
+        if rc != 1 or not any(x.startswith(f'B: the clock jumps {1 << 32} from 99 to {(1 << 32) + 99}') for x in out):
+            bad.append(f'a repeated clock: exit {rc}, {[x for x in out if "jump" in x]}')
+        # no end mark; not a trace
+        rc, out = run(A, write(d / 'cut.trace', base, end=False))
+        if rc != 1 or 'B has no end mark: cut short' not in out:
+            bad.append(f'no end mark: exit {rc}, {out[2:]}')
+        (d / 'not.trace').write_bytes(b'not a trace, but long enough for a header')
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err):
+            rc = cyclecompare.main([str(A), str(d / 'not.trace')])
+        if rc != 2 or 'not a cycle trace' not in err.getvalue():
+            bad.append(f'not a trace: exit {rc}, {err.getvalue()!r}')
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else ''
+
+
 CHECKS = {'cyc-opcodes': check_opcodes, 'cyc-selects': check_selects,
           **{f'cyc-dma-mode{m:X}': check_dma(m) for m in range(2, 16)},
           'cyc-dma-pm': check_dma_pm, 'cyc-dma-dmactl': check_dmactl, 'cyc-wsync': check_wsync,
           'cyc-nmi-vbi': check_nmi, 'cyc-irq': check_irq, 'cyc-reset-hold': check_reset_hold,
           'cyc-os-cold': check_os_cold, 'cyc-car': check_car, 'cyc-run': check_run,
           'cyc-options': check_options, 'cyc-trace-roundtrip': check_trace_roundtrip,
-          'cyc-trace-stream': check_trace_stream}
+          'cyc-trace-stream': check_trace_stream, 'cyc-compare': check_compare,
+          'cyc-poweron': check_poweron}
 
 
 def main():

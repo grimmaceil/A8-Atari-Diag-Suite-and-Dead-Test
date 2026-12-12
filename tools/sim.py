@@ -369,7 +369,7 @@ text screen shows every character as '?'.
                            a store: changed line, with the bank left. None
                            before BANK is first left, none after the
                            hand-over
-The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1, 2 and 4):
+The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 to 4):
   --cycles                 the machine's bus cycle by cycle, from power-on,
                            each handed to the Atari's cycle_sink as a
                            cycles.Cycle (n, addr, rw, data, who), one for
@@ -403,7 +403,8 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1, 2 and 4):
                            the PIA is as a 6520's reset leaves it and no
                            register is written. A cycles: line at the end
                            counts the cycles. It runs with --xl, --osrom,
-                           --ram, --stuck and --resethold (the machine),
+                           --ram, --stuck, --resethold and --corereset
+                           (the machine),
                            --pick, --con, --key, --kb and --joy (the
                            keys), --until, --seconds, --snap, --events,
                            --cycletrace and -v; any other option is
@@ -427,6 +428,26 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1, 2 and 4):
                            The default is the typical figure, at the
                            short end: a longer hold would hide a
                            cartridge that is late to come up
+  --corereset              --cycles: the chips at the reset's end as the
+                           MiSTer fault core's reset leaves them, where
+                           that isn't a real chip's (the cross-check
+                           against the core: tools/cyclecompare.py):
+                           - the PIA's port B latch and DDRB $FF
+                             (pia.vhdl:151-153; a 6520's reset: 0);
+                           - GTIA's CONSOL latch all ones (gtia.vhdl:677),
+                             so CONSOL reads 0 until it is written (a
+                             GTIA has no reset: its latch wakes as it
+                             will; here 0 without this);
+                           - the 6502's reset two cycles, the vector's
+                             (a 6502's: seven), S $FF;
+                           - ANTIC reset with the 6502: the frame's line
+                             0 starts a cycle after the vector's first,
+                             its first scan line has six refresh cycles
+                             more (1, 5, ..., 21), the first frame's
+                             display list starts on scan line 16, not 8,
+                             and its players and missiles are fetched on
+                             lines 1-7 too (cycles.py's Antic.core_reset
+                             has the lines of antic.vhdl)
   --cycletrace FILE        --cycles: every bus cycle written to FILE as
                            the run goes, the cycle trace (its format:
                            docs/design/cycle-trace-format.md): a header
@@ -435,7 +456,9 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1, 2 and 4):
                            the clock, the address, the data, R/W, S4, S5
                            and CCTL as the machine decodes them (an
                            XL/XE's S5 only while the cartridge is on),
-                           who; an end mark when the run's cycles end.
+                           who; an end mark when the run's cycles end
+                           (a run that ends early, on an error, leaves
+                           its records so far and no end mark).
                            A reader can follow it while it grows (the
                            co-sim's replay and lockstep: tools/cycles.py's
                            TraceReader). About 14.3 MB an Atari second
@@ -1005,7 +1028,14 @@ class Atari:
                 v = 0x0F
                 for bit in self.active('CON'):
                     v &= ~bit
+                if self.cycle_sink is not None:   # --cycles: a 1 in GTIA's latch pulls
+                    v &= ~self.regs.get(0xD01F, 0)   # its line low (bit 3, the speaker's, too)
                 return v
+            if self.cycle_sink is not None and 0xD012 <= a < 0xD01F and a not in (0xD013, 0xD014):
+                # --cycles (the bytes a dummy read puts on the bus): TRIG2, nothing
+                # plugged in; $D015-$D01E, no register: $0F (Altirra 4.40's gtia.cpp,
+                # ReadByte; the fault core's gtia.vhdl the same)
+                return 1 if a == 0xD012 else 0x0F
             if a == 0xD209:      # KBCODE: the last key pressed
                 ln = self.line
                 last = [e for e in self.presses if e[2] == 'KB' and e[0] <= ln]
@@ -1893,7 +1923,23 @@ def decode(ts):
     return ' '.join(s)
 
 
+_TRACE = [None]                 # --cycletrace's writer, while its run is on
+
+
 def main():
+    """The run (_main), and however it ends (an error, a sys.exit before
+    its loop is done) --cycletrace's records so far written and its file
+    closed: the trace then has no end mark, it was cut short. A run that
+    ends as it should has written its end mark by then."""
+    try:
+        _main()
+    finally:
+        trace, _TRACE[0] = _TRACE[0], None
+        if trace is not None:
+            trace.cut()
+
+
+def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument('tape', help='a .cas (boot stage, then later stages read via SIOV), '
                     'an .xex, a .car, an .atr (the boot disk) or a raw boot .bin')
@@ -2068,24 +2114,29 @@ def main():
     ap.add_argument('--resethold', type=float, default=None, metavar='MS',
                     help='--cycles: the reset hold at power-on, ms (35 on a 400/800, 300 on '
                          'an XL/XE)')
+    ap.add_argument('--corereset', action='store_true',
+                    help="--cycles: the PIA, GTIA's CONSOL latch, the 6502 and ANTIC at the reset's "
+                         "end as the fault core's reset leaves them (the cross-check against it)")
     ap.add_argument('--cycletrace', metavar='FILE',
                     help='--cycles: every bus cycle written to FILE as the run goes, the cycle '
                          'trace (docs/design/cycle-trace-format.md)')
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
     if a.cycles:                           # (the docstring's --cycles: what works with it)
-        ok = {'tape', 'cycles', 'resethold', 'cycletrace', 'xl', 'osrom', 'ram', 'stuck', 'until',
+        ok = {'tape', 'cycles', 'resethold', 'corereset', 'cycletrace', 'xl', 'osrom', 'ram', 'stuck', 'until',
               'seconds', 'snap', 'events', 'v', 'pick', 'con', 'key', 'kb', 'joy', 'palette'}
         given = sorted('--' + k for k, v in vars(a).items()
                        if k not in ok and v != ap.get_default(k))
         if given:
             ap.error(f'--cycles: not with {", ".join(given)} (the machine: --xl, --osrom, '
-                     '--ram, --stuck, --resethold; the keys: --pick, --con, --key, --kb, '
+                     '--ram, --stuck, --resethold, --corereset; the keys: --pick, --con, --key, --kb, '
                      '--joy; the run: --until, --seconds, --snap, --events, --cycletrace, -v)')
         if not a.osrom or not a.tape.lower().endswith('.car'):
             ap.error('--cycles: a cartridge (.car) and --osrom, the real OS it starts from')
     elif a.resethold is not None:
         ap.error('--resethold: with --cycles')
+    elif a.corereset:
+        ap.error('--corereset: with --cycles')
     elif a.cycletrace:
         ap.error('--cycletrace: with --cycles')
     cpustop = None                         # (bank or None, address): --cpustop
@@ -2339,6 +2390,7 @@ def main():
             # .car types here are all 8K at $A000 (RD4 low), RD5 high while on
             trace = cycles.TraceWriter(a.cycletrace, 'xl' if hw.xl else 'ras', holdcyc,
                                        Path(a.tape).name, rd=lambda: (False, hw.caron))
+            _TRACE[0] = trace               # (main() cuts it short if the run ends early)
             sink = trace.sink
 
             def both(c):
@@ -2421,8 +2473,15 @@ def main():
             # ($FFFC), which finds the cartridge
             hw.regs.clear()
             hw.reset6520()
-            hw.pinlog = [(0, hw.pins(), hw.ddrb, 0)] if hw.xl else None
-            mpu.power_on(holdcyc)
+            if a.corereset:
+                # the fault core's reset, where it isn't a real chip's: the PIA's port B
+                # latch and DDRB $FF (pia.vhdl:151-153), GTIA's CONSOL latch all ones
+                # (gtia.vhdl:677: CONSOL reads 0 until it is written); the 6502's and
+                # ANTIC's in power_on()
+                hw.regs[0xD301] = hw.ddrb = 0xFF
+                hw.regs[0xD01F] = 0x0F
+            hw.pinlog = [(0, hw.pins(), hw.ddrb, hw.regs[0xD301])] if hw.xl else None
+            mpu.power_on(holdcyc, a.corereset)
         key, at = a.pick.split(':')
         hw.press(to_line(at), 'CON', {'START': 1, 'SELECT': 2}[key.upper()])
     else:

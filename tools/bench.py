@@ -46,6 +46,8 @@ Times are local ISO, to the second; id is <unix start>-<pid>. A run stopped
 here while following (Ctrl-C) writes no END: it goes on on the hub, and
 --attach writes the END of the open diag START when it sees the run done.
 Only this script writes the log: allsuites.py run directly isn't covered.
+tools/ghdl/crosscheck.py (the fault core's GHDL runs on the same machines)
+writes its lines through run_begin() and run_end() here, as suite ghdl.
 """
 import io
 import json
@@ -116,8 +118,11 @@ def run_note(line):
         f.write(line + '\n')
 
 
-def run_begin():
-    """Wait while another run is open, then write this run's START: its id."""
+def run_begin(eta=None):
+    """Wait while another run is open, then write this run's START: its id.
+    eta: the run's length in seconds, from a caller that knows it (the GHDL
+    runs of tools/ghdl/crosscheck.py, repo diag, suite ghdl: their length
+    is their arguments'); without it, the last such run's."""
     told = None
     while True:
         busy = open_runs()
@@ -135,7 +140,8 @@ def run_begin():
             and e['suite'] == SUITE and e['rc'].lstrip('-').isdigit()]   # ran through: rc a number
     t = time.time()
     rid = f'{int(t)}-{os.getpid()}'
-    run_note(f'{_iso(t)} START {rid} {REPO} {SUITE} eta {_iso(t + (last[-1] if last else ETA0))}')
+    run_note(f'{_iso(t)} START {rid} {REPO} {SUITE} eta '
+             f'{_iso(t + (eta if eta is not None else last[-1] if last else ETA0))}')
     return rid, t
 
 

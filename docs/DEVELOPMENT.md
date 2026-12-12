@@ -3306,7 +3306,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, and the cycle trace's writer and reader, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, and the cycle trace's writer and reader, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -3440,7 +3440,7 @@ python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
 `sim.py --cycles` runs the machine's bus cycle by cycle from power-on, for
 the co-sim with the purple-Pico cartridge, which watches every bus cycle
 (the design: `docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`;
-its plan's Tasks 1, 2 and 4). Every clock is one bus cycle: the 6502's,
+its plan's Tasks 1 to 4). Every clock is one bus cycle: the 6502's,
 ANTIC's, or an idle one of the reset hold.
 
 **The 6502.** Each read and write the CPU makes is one bus cycle, in
@@ -3652,12 +3652,86 @@ only by the manual's deadlines (the playfield's start 2 cycles or more
 away; the players' cycles the same). The frame's line 0, cycle 0 is
 power-on's clock 0 (the chip's counters wake anywhere).
 
+**Chip registers a dummy read meets.** With `--cycles` a dummy read puts
+a chip's byte on the bus, so three GTIA reads are the chip's here (a plain
+run keeps its own):
+- CONSOL (`$D01F`): a 1 in GTIA's latch pulls its line low, the speaker's
+  bit 3 too. So it reads `$07` while the latch holds 8 (as the OS leaves
+  it) and `$0F` with the latch at 0. A plain run reads `$0F` less the
+  keys held.
+- `$D015`-`$D01E` (no register) read `$0F`, and TRIG2 (`$D012`) 1.
+  Altirra 4.40's `gtia.cpp` (`ReadByte`) and the fault core's
+  `gtia.vhdl` agree.
+
+**The cross-check against the fault core** (the plan's Task 3). The
+MiSTer Atari800 fault core, run in GHDL, is the reference the cycle
+layer was held against: the same OS ROM and cartridge, from the reset's
+release, clock for clock.
+- **The core's side:** `tools/ghdl/tb_cycledump.vhd`, the core's own
+  whole-core bench top with a dump of its bus in the cycle trace format
+  (one record a machine cycle: the access `address_decoder` made, its
+  selects, or a refresh cycle), and `cyc_probe_pkg.vhd`, its read-only
+  taps. `tools/ghdl/cycledump.py` builds and runs it on a bench server,
+  on a scratch copy of the core's tree (`~/cosim-ghdl`): the core's repo
+  and the servers' `~/faultcore` are not changed. `--zero` starts the
+  6502's registers at 0, as the FPGA does; GHDL's `'U'` otherwise makes
+  every `DEY` give zero, and the XL/XE OS's power-on delay falls through.
+- **From here:** `python tools/ghdl/crosscheck.py --out DIR` copies the
+  files to the server, starts the runs detached (0.15 Atari s on the
+  400/800 and the XL setting by default), follows them, copies the traces
+  back, runs `sim.py --cycles --corereset --resethold 0` for the same and
+  compares (`DIR/compare-*.txt`). It writes the bench's shared run log
+  (repo diag, suite ghdl: below, "The shared run log") and waits for an
+  open run, as `bench.py` does. GHDL takes about 155 s to the reset's
+  release, then about 6,300 s for each Atari second.
+- **`--corereset`** puts `sim.py`'s chips in the state the core's reset
+  leaves, where that isn't a real chip's: the PIA's port B latch and DDRB
+  `$FF`, GTIA's CONSOL latch all ones, the 6502's reset two cycles (the
+  vector's) with S `$FF`, and ANTIC reset with it: six refresh cycles
+  more in its first scan line, the first frame's display list starting
+  on scan line 16 (its row counter going round once), and player and
+  missile DMA on that frame's lines 1 to 7 too (it isn't in its vertical
+  blank). Without it `sim.py` starts as the chips do.
+- **`tools/cyclecompare.py A B`** compares two traces: the first
+  difference with 20 clocks before and after it, the count by kind (`cpu`,
+  `dma`, `select`, `missing`) and by field, and the first of each.
+  `--align cpu` or `--from AN:BN` pairs traces whose resets differ.
+  `--explain` names rules for differences that are known and explained,
+  counted apart: `refresh` (the core names address 0 on a refresh cycle
+  and fetches nothing; `sim.py` has ANTIC's count there), `rdselect` (the
+  core gates S4 and S5 by RD4 and RD5 on its 400/800 setting too; a
+  400/800 doesn't), `readdata` with `--readdata` (registers the two don't
+  model alike: POKEY's POT0-7 and SERIN before anything set them). It
+  flags any clock jump of 2^31 or more: a repeated clock reads so.
+- **The result** (2026-12-12; 0.15 Atari s from the reset's release,
+  268,466 clocks, on the core's 400/800 and XL settings): **every clock
+  is the same** in who drives the bus, the address, R/W, the data and the
+  selects, but for the rules above.
+  - The 8 Mbit diag cartridge (the OS's start, the dead test's RAM test
+    with its mode 2 screen on): the 400/800 234,096 clocks the same,
+    20,985 `refresh`, 13,376 `rdselect`, 9 `readdata`; the XL 247,411,
+    21,046 `refresh`, 9 `readdata`.
+  - The probe cartridge (`tools/ghdl/probecar.py`: every ANTIC mode, the
+    three widths, players and missiles, scrolled lines, DLIs and the
+    vertical blank's NMI through the OS, a WSYNC halt a scan line with
+    VCOUNT read on cycles 103 to 113, WSYNC written on cycles 101 to
+    105): no difference either, on both settings.
+  - Not covered by either: an IRQ, vertical scrolling, a DMACTL or HSCROL
+    write in the middle of a display line, the opcodes those programs
+    don't run.
+  - Found and fixed: the three GTIA reads above. Nothing in the 6502's or
+    ANTIC's cycles needed a change.
+  The runs, each explained difference and what was fixed are in
+  `.superpowers/results/2026-12-12-cycle-crosscheck/README.md` (on disk,
+  not in git).
+
 **What runs with `--cycles`:** `--xl`, `--osrom` (needed), a `.car`
-(needed), `--ram`, `--stuck`, `--resethold`; the keys (`--pick`, `--con`,
-`--key`, `--kb`, `--joy`); `--until`, `--seconds`, `--snap`, `--events`,
-`--cycletrace`, `-v`. Every other option is refused with a message: the
-fault options come later, with the Pico diag. `--resethold` and
-`--cycletrace` are refused without `--cycles`.
+(needed), `--ram`, `--stuck`, `--resethold`, `--corereset`; the keys
+(`--pick`, `--con`, `--key`, `--kb`, `--joy`); `--until`, `--seconds`,
+`--snap`, `--events`, `--cycletrace`, `-v`. Every other option is refused
+with a message: the fault options come later, with the Pico diag.
+`--resethold`, `--corereset` and `--cycletrace` are refused without
+`--cycles`.
 
 A `--cycles` run doesn't keep a plain run's times: ANTIC takes cycles and
 the reset hold comes first. The 8 Mbit cartridge's dead test reaches its
@@ -3709,7 +3783,16 @@ about a minute under CPython, and needs the OS ROMs (`ATARI_SHARE`'s
   doesn't);
 - `cyc-trace-stream`: a reader keeps up with a writer still running: a
   trace written a few bytes at a time by another thread, and a 1 s
-  `sim.py --cycletrace` read while it runs.
+  `sim.py --cycletrace` read while it runs;
+- `cyc-trace-roundtrip` also holds what the reader refuses (a bad magic,
+  another version, a record length that isn't 8, a header or a record cut
+  short), a trace with no end mark, and a `sim.py` run that ends early:
+  its trace keeps every record before the error;
+- `cyc-compare`: `cyclecompare.py` on made-up traces (below);
+- `cyc-poweron`: what a cartridge reads of the PIA and GTIA 65 cycles
+  after the reset, the reset's cycles, the next scan line's refresh and
+  the display list's first fetch, as the chips do it and with
+  `--corereset`.
 
 The checks that run `sim.py` in their own process (`simrun()`) take its
 cycles from its trace (`--cycletrace` to a file of the run's own).
@@ -3835,7 +3918,9 @@ Before it uses the machines, `bench.py` waits while another run is open: a START
 yet past twice its expected length. It prints one line while it waits. The ETA comes from the length of the
 last diag run that ran through (its rc a number, not `failed`; 360 s with none). A run stopped while following (Ctrl-C) writes no END,
 since it goes on on the hub; `--attach` writes the END when it sees the run done. Only `bench.py`
-writes the log: `allsuites.py` run directly isn't covered.
+writes the log: `allsuites.py` run directly isn't covered. `tools/ghdl/crosscheck.py` (the fault
+core's GHDL runs, on the same machines) writes its own START and END through `bench.py`'s
+`run_begin()` and `run_end()`, as `diag ghdl`, with the ETA its arguments give.
 
 **The bench.** The suites can run on other machines (a bench: one build machine may run
 out of memory with every suite at once):

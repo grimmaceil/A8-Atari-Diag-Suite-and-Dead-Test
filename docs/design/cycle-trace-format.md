@@ -6,10 +6,11 @@ grows.
 
 - **Written by:** `tools/sim.py --cycles --cycletrace FILE` (this repo's
   simulator, cycle by cycle: DEVELOPMENT.md's "Cycle-exact mode"), and by
-  the fault core's GHDL testbench for the cross-check (the co-sim plan's
-  Task 3).
+  the fault core's GHDL testbench for the cross-check
+  (`tools/ghdl/tb_cycledump.vhd`: "The fault core's dump", below).
 - **Read by:** `tools/cycles.py`'s `TraceReader` (this repo:
-  `tools/cyclecompare.py`, the checks), and the A8PicoCart fork's bus sim,
+  `tools/cyclecompare.py`, which compares two traces cycle for cycle, and
+  the checks), and the A8PicoCart fork's bus sim,
   which plays it to the purple-Pico firmware (`tests/sim/bus_sim.mjs
   replay=`, the plan's Task 5). The lockstep's pipe carries the same
   records (Task 6).
@@ -48,7 +49,10 @@ end mark (8 bytes)
 | 22 + name length | to the header length | padding | zeros |
 
 A reader checks the magic and the version, and refuses a version it
-doesn't know. It finds the first record at the header length.
+doesn't know. It finds the first record at the header length. Version 1's
+record length is always 8: a reader refuses a header that says anything
+else (`TraceReader` raises `ValueError`, as it does for a machine or a
+video it doesn't know, or a header length too short for the name).
 
 ## The record
 
@@ -103,6 +107,13 @@ back:
 
 So two records may be at most 2^32 clocks apart (about 40 minutes).
 
+**A reader can't detect a clock that repeats or runs back.** A record
+whose low 32 bits equal the record before's reads as 2^32 clocks later,
+and one that is k lower as 2^32 - k later: the rule above has no other
+reading. A writer must never do either. `tools/cyclecompare.py` flags
+every jump of 2^31 clocks or more between two records (20 minutes: no
+writer here skips that much), which is how such a trace shows.
+
 ```
 hi = 0; prev = -1
 for each record (lo, address, data, flags):
@@ -117,6 +128,13 @@ for each record (lo, address, data, flags):
 - **idle:** the reset hold. Nothing drives the bus: the address `$FFFF`,
   a read, the data `$FF`, no select. The trace's first records, as many
   as the header's reset hold. (`sim.py`'s model.)
+  - This binds every writer for the hold its header gives: that many idle
+    records first, and a reader may count on it.
+  - A writer whose trace starts at the reset's release gives a hold of 0
+    and writes none (the fault core's dump, below).
+  - An idle record anywhere else is a clock in which nothing was on the
+    bus. `sim.py` writes none; the fault core's dump does, for a cycle in
+    which the core made no access.
 - **cpu:** the 6502's cycles, its dummy reads and writes included (64doc's
   table). During a WSYNC halt, the held read is repeated on each cycle.
 - **dma:** ANTIC's cycles: the display list, the screen's and the
@@ -161,7 +179,12 @@ and its records up to then are there.
 An XL/XE, the reset hold 536,940 clocks (300 ms), the image
 `diag-cart-8mbit.car`, RD5 high. Five made-up cycles, the fourth with RD4
 low. These are the bytes `tools/cyclestest.py`'s `cyc-trace-roundtrip`
-checks:
+checks.
+
+**It isn't a real run.** It shows each field once: a real trace with this
+header begins with 536,940 idle records (the rule under "Who drives the
+bus"), its clocks run on from 0 one by one, and an XL/XE with this
+cartridge never has RD4 high.
 
 ```
 41 38 43 59 43 54 52 43   magic "A8CYCTRC"
@@ -249,8 +272,32 @@ Then the header (the magic's 8 characters, `put16(1)`, the header
 length, `put16(8)`, the machine, the video, the reset hold, the name and
 its padding), and on each clock edge a record: the clock counter's low 32
 bits, the address, the data, and the flags from the core's own R/W, S4,
-S5 and CCTL (a set bit for a pin that is low) and who. The fault core's
-dump and its reading are Task 3's.
+S5 and CCTL (a set bit for a pin that is low) and who.
+`tools/ghdl/tb_cycledump.vhd` does it so (GHDL 5.0.1 writes a `file of
+character` one byte a character: its traces read back with `TraceReader`).
+VHDL-93 has no flush: it closes the file and opens it again to append at
+each heartbeat, so a reader following it sees the records in steps.
+
+## The fault core's dump
+
+`tools/ghdl/tb_cycledump.vhd` writes the MiSTer Atari800 fault core's bus
+in this format, for `tools/cyclecompare.py` (DEVELOPMENT.md, "The
+cross-check against the fault core"). What its records are:
+
+- **The header:** the machine as the core is set (0 its 400/800 setting,
+  1 its XL), NTSC, a reset hold of 0, the cartridge image's name.
+- **The clock** counts machine cycles from the reset's release: the trace
+  has no reset hold. One record a cycle, none skipped.
+- **cpu, dma:** the access the core made in that cycle: `PBI_ADDR_INT`,
+  the 6502's R/W, the byte written or `MEMORY_DATA`, and the emulated
+  cartridge's selects as `address_decoder` decodes them.
+- **A refresh cycle:** who dma, the address `$0000`, a read, the data
+  `$FF`, no select. The core fetches nothing in it (and names address 0).
+- **idle:** a cycle with no access that isn't a refresh cycle (the first
+  cycles after the release, before the 6502's reset sequence starts).
+- **The selects** are the core's own. On its 400/800 setting it gates S4
+  and S5 by RD4 and RD5, as on its XL: a real 400/800 doesn't
+  (`cyclecompare.py`'s `rdselect` rule).
 
 ## Versions
 
@@ -264,6 +311,10 @@ reader refuses a version it doesn't know.
 - `tools/cycles.py`: `TraceWriter`, `TraceReader`, `TraceRecord`, and
   `selects()`.
 - `tools/sim.py`: `--cycletrace FILE` (with `--cycles`).
+- `tools/cyclecompare.py`: two traces compared cycle for cycle.
+- `tools/ghdl/`: the fault core's dump (`tb_cycledump.vhd`,
+  `cyc_probe_pkg.vhd`, `cycledump.py`, `crosscheck.py`).
 - `tools/cyclestest.py`: `cyc-trace-roundtrip` (written and read back:
-  made-up cycles, a frame, the bytes above, and `sim.py` on both
-  machines) and `cyc-trace-stream` (read while it is written).
+  made-up cycles, a frame, the bytes above, `sim.py` on both machines,
+  what the reader refuses, a run that ended early), `cyc-trace-stream`
+  (read while it is written) and `cyc-compare` (`cyclecompare.py`).
