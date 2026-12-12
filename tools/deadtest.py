@@ -37,7 +37,10 @@ rest of the cartridge.
                                       FAILs), --pokeyt4until, --seed's reseeding
                                       of --romflaky and --floatnoise, and
                                       its serial stream (the serial: lines,
-                                      OVERRUN, BADCLOCK, COMMAND LOW); and
+                                      OVERRUN, BADCLOCK, COMMAND LOW); the
+                                      checks' bank rule (kernelshow(),
+                                      noplain(): never a pass on an empty
+                                      cartridge log); and
                                       the hand-over, in the show bank and
                                       SPKBK alone (R52): the PIA's gate first
                                       (P_PIAF, no RAM; FX2), its fail way
@@ -893,7 +896,8 @@ def kernelshow(t0, t1, least=1):
     shows an OS or chip line has the ZERO PAGE row (the frame kernel's RAM
     rows above the line), least of them at least (1: never a pass on a
     run that shows no line), and the cartridge enters no plain bank
-    (plainbanks(): sim.py's cartridge: line) in that time. (With --turbo
+    (plainbanks(): sim.py's cartridge: line) in that time, a bank at
+    least entered (_bankrule: never a pass on an empty log). (With --turbo
     the simulator's picture of the kernel's screen is the title row alone:
     least 0 there, the bank rule carries it, and the check's own line on
     the console says the turns ran.)"""
@@ -906,10 +910,7 @@ def _show(kernel, t0, t1, least, screens, events, out):
     miss = [f'{t} s: {text!r} {"without" if kernel else "under"} the RAM rows: not the '
             f'{"kernel" if kernel else "plain"} show' for t, text in wrong[:3]]
     if kernel:
-        pb = plainbanks()
-        into = [t for t, b in carlog(out) if b in pb and t0 <= t <= t1]
-        if into:
-            miss.append(f'{into[0]} s: a plain bank entered ({len(into)} times {t0}-{t1} s)')
+        miss += _bankrule(t0, t1, out)
         if len(looks) < least:
             miss.append(f'{t0}-{t1} s: {len(looks)} screens show an OS or chip line, '
                         f'{least} wanted')
@@ -920,18 +921,114 @@ def _show(kernel, t0, t1, least, screens, events, out):
 
 def noplain(t0, t1):
     """('fn', ...): the cartridge enters no plain bank (plainbanks():
-    sim.py's cartridge: line) from t0 to t1 s: kernelshow()'s bank rule
-    alone, for the runs where the simulator's picture of the kernel's
-    screen says nothing (--realline with --turbo: the frame kernel's line
-    syncs land otherwise there, and the picture, read row by row from the
-    pointer writes, has the line with or without the RAM rows)."""
+    sim.py's cartridge: line) from t0 to t1 s, a bank at least entered:
+    kernelshow()'s bank rule (_bankrule) alone, for the runs where the
+    simulator's picture of the kernel's screen says nothing (--realline
+    with --turbo: the frame kernel's line syncs land otherwise there, and
+    the picture, read row by row from the pointer writes, has the line
+    with or without the RAM rows)."""
     return ('fn', t1, functools.partial(_noplain, t0, t1))
 
 
 def _noplain(t0, t1, screens, events, out):
+    return _bankrule(t0, t1, out)
+
+
+def _bankrule(t0, t1, out):
+    """kernelshow()'s and noplain()'s bank rule: no plain bank entered
+    from t0 to t1 s. Never a pass on nothing: the build has plain banks
+    (plainbanks()) and sim.py's cartridge: line a bank entered in that
+    time (an empty or cut log, or a build before the plain show, passed
+    it: the round 2 re-review of the plain show, M4; static_bankrule)."""
     pb = plainbanks()
-    into = [t for t, b in carlog(out) if b in pb and t0 <= t <= t1]
+    if not pb:
+        return ['no plain banks (RIDPB_<n>, build/ridbanks.asm): the bank rule says nothing']
+    log = [(t, b) for t, b in carlog(out) if t0 <= t <= t1]
+    if not log:
+        return [f'{t0}-{t1} s: no bank entered (sim.py\'s cartridge: line): the bank rule '
+                f'says nothing']
+    into = [t for t, b in log if b in pb]
     return [f'{into[0]} s: a plain bank entered ({len(into)} times {t0}-{t1} s)'] if into else []
+
+
+def pframe_bank():
+    """The first display bank whose labels have P_FRAME (probe.asm's clock
+    probe, P_FRAME0.PM_A): (its bank number, its 8K at $A000, its labels),
+    or None on a build before it."""
+    for n in sorted(int(f.stem[4:]) for f in BUILD.glob('dead*.lab') if f.stem[4:].isdigit()):
+        lab = {}
+        for ln in lines_of(BUILD / f'dead{n}.lab'):
+            q = ln.split()
+            if len(q) == 3:
+                lab[q[2].upper()] = int(q[1], 16)
+        if 'P_FRAME0.PM_A' in lab and (BUILD / f'dead{n}.bin').exists():
+            return n, (BUILD / f'dead{n}.bin').read_bytes(), lab
+    return None
+
+
+def pframe_run(code, lab, turbo, start, pal=False):
+    """P_FRAME alone, its bank's bytes as RAM at $A000, on sim.py's
+    --realline model with --turbo turbo, from CPU cycle start: ('ok' or
+    'fail', A at P_FRAME0.PM_W (step 2's count when it ended; None if not
+    reached), the times P_FRAME0.PM_U was reached (1: step 2 tried
+    nothing))."""
+    import sim
+    from py65.devices.mpu6502 import MPU
+    hw = sim.Atari(0xC000, None, False, False, pal, [])
+    hw.mpu = MPU(memory=hw)
+    hw.skctl = 3
+    hw.realline, hw.turbo = True, turbo
+    hw.ram[0xA000:0xA000 + len(code)] = code
+    hw.mpu.pc, hw.mpu.processorCycles = lab['P_FRAME0.PM_A'], start
+    ok, fail = lab['P_FRAME0.PM_OK'], lab['P_FRAME0.PM_F']
+    w, u = lab['P_FRAME0.PM_W'], lab['P_FRAME0.PM_U']
+    left, tops = None, 0
+    for _ in range(400_000):
+        pc = hw.mpu.pc
+        if pc in (ok, fail):
+            return 'ok' if pc == ok else 'fail', left, tops
+        if pc == u:
+            tops += 1
+        elif pc == w and left is None:
+            left = hw.mpu.a
+        hw.mpu.step()
+    return 'hang', left, tops
+
+
+def pframe_turbo(screens, events, out):
+    """P_FRAME alone (pframe_run) at 1x, 2x, 4x, 8x and 16x, NTSC and PAL,
+    from starts across the frame: every line of the first four (VCOUNT 0
+    and 1: step 2's longest climb) at every seventh ANTIC cycle and up to
+    four CPU cycles within one, and every 23rd line at three cycles. It
+    passes from every start, and where step 2 tried anything its count
+    (A at its end: the stands left, of 256) keeps a quarter at least (64)."""
+    got = pframe_bank()
+    if got is None:
+        return ['no display bank with P_FRAME (P_FRAME0.PM_A in build/dead<n>.lab)']
+    n, code, lab = got
+    miss = []
+    for pal in (False, True):
+        lines = 312 if pal else 262
+        for turbo in (1, 2, 4, 8, 16):
+            subs = range(0, turbo, max(1, turbo // 4))
+            starts = ([(ln, c, k) for ln in range(4) for c in range(0, 114, 7) for k in subs]
+                      + [(ln, c, 0) for ln in range(4, lines, 23) for c in (0, 50, 104)])
+            fails, least = [], None
+            for ln, c, k in starts:
+                r, left, tops = pframe_run(code, lab, turbo, (ln * 114 + c) * turbo + k, pal)
+                if r != 'ok':
+                    fails.append((ln, c, k, r))
+                elif tops > 1 and (least is None or left < least[0]):
+                    least = (left, ln, c, k)
+            tv = 'PAL' if pal else 'NTSC'
+            if fails:
+                miss.append(f'bank {n}, {turbo}x {tv}: P_FRAME failed from {len(fails)} of '
+                            f'{len(starts)} starts (line, ANTIC cycle, CPU cycle): {fails[:3]}')
+            if least is not None and least[0] < 64:
+                miss.append(f'bank {n}, {turbo}x {tv}: step 2\'s count left {least[0]} of 256 '
+                            f'from line {least[1]}, cycle {least[2]} (+{least[3]}): under a '
+                            f'quarter')
+    return miss
 
 
 def turns(out):
@@ -2744,6 +2841,21 @@ CHECKS = {
                                      [noplain(10, 150), rounds(2, 150),
                                       ('out', 'serial: ' + chipline('PIA', 'OK'), 150)])
        for x, m, n in (('', [], 2), ('', [], 4), ('', [], 8), ('-xl', XL3, 2))},
+    # ... and P_FRAME alone at 1x, 2x, 4x, 8x and 16x (the core offers 16x:
+    # its Atari800.sv:118; fix round 3 of the plain show, finding 1), from
+    # a display bank's own bytes on sim.py's --realline model, NTSC and
+    # PAL, starts across the frame: it passes from every start, with a
+    # quarter of step 2's count left (pframe_turbo). RED on v0.16.4's
+    # P_FRAME, which counted every try: 34 of 256 left at 16x (a try is
+    # one line from 4x on, or none at 16x), 56 at 4x, 55 at 8x. Step 2 now
+    # counts only the tries where VCOUNT stood: 120 left at 16x. Not the
+    # whole flow at 16x (pl-good-real-turbo16, tried): POKEY's probes
+    # reject it first (P_POKEY0's RANDOM read 87 CPU cycles after SKCTL
+    # 0 is 5.4 POKEY cycles there, 9 wanted; P_TIMER's 256 tries 896 of
+    # the count's 1792: their limits stay, ruling R11), so the turns never
+    # reach P_FRAME, and the run, 16 times the CPU's steps, stops at
+    # sim.py's step limit by 65 s: too slow for a suite.
+    'pl-frame-turbo': (None, [], [('fn', 0, pframe_turbo)]),
     # and the frame clock out is still found on it: VCOUNT stuck, the
     # plain show (as pl-vc0)
     'pl-vc0-real': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0', '--realline'],
@@ -4379,7 +4491,7 @@ def static():
             + static_deadbk(table) + static_pia_writes(table)
             + static_ybit6()
             + static_suite_vcount() + static_suite_piachk() + static_signals()
-            + static_tables() + static_os_part() + static_known_gaps())
+            + static_tables() + static_os_part() + static_bankrule() + static_known_gaps())
 
 
 LSTLINE = re.compile(r'^\s*\d+ ([0-9A-F]{4}) ((?:[0-9A-F]{2} )*[0-9A-F]{2})(?: \+)?\s+(.*)$')
@@ -5982,41 +6094,53 @@ def static_bus():
                        f'nothing kept or logged, no picture')
     # --realline: a WSYNC write holds the CPU from the second ANTIC cycle
     # after it to cycle 105; VCOUNT steps at cycle 111; CPU cycles are
-    # 1/turbo of ANTIC's. Each case: WSYNC stores (4 CPU cycles each, the
-    # write on the fourth) from ANTIC cycle 5 or 101 of line 21, then a
-    # VCOUNT read (taken on its fourth cycle) and one 8 CPU cycles on.
-    # Wanted: the reads' line and ANTIC cycle, and what they give.
+    # 1/turbo of ANTIC's; a write cycle is never held (the core's
+    # cpu.vhd:118). Each case: WSYNC stores (4 CPU cycles each, the write
+    # on the fourth) from ANTIC cycle 5 or 101 of line 21 (and a CPU
+    # cycle or none), then a VCOUNT read (taken on its fourth cycle) and
+    # one 8 CPU cycles on (24 at 16x). Wanted: the reads' line and ANTIC
+    # cycle, and what they give.
     #   1x, one store from 5: the read's first cycle runs before the
     #     hold: taken at cycle 107 of line 21 (10), the next at 115 (11)
     #   1x, from 101 (the write at 104: late): the next line's, 107 (11)
     #   2x, two stores: the second is held with its write to come: two
     #     line syncs, the read at 105.5 of line 22 (11)
+    #   2x, two stores a CPU cycle later: the first one's write on an
+    #     ANTIC cycle's first CPU cycle, the second's on the hold's first
+    #     cycle: it goes through, the hold starts on the read after it:
+    #     one line sync, the read at 106.5 of line 21 (10), then 110.5
     #   4x, two stores: the second runs before the first one's hold: one
     #     line sync, the read at 105.75 of line 21 (10), then 107.75
     #   8x, two stores: the read too runs before the hold, where the
     #     stores were: cycle 6.375 of line 21 (10); 8 CPU cycles on the
     #     CPU is held: cycle 105.375
+    #   16x, two stores: the read too runs before the hold, at 5.6875 of
+    #     line 21 (10); 24 CPU cycles on the CPU is held: 105.1875
     got = []
-    for turbo, c0, stores in ((1, 5, 1), (1, 101, 1), (2, 5, 2), (4, 5, 2), (8, 5, 2)):
+    for turbo, c0, sub, stores, later in ((1, 5, 0, 1, 8), (1, 101, 0, 1, 8), (2, 5, 0, 2, 8),
+                                          (2, 5, 1, 2, 8), (4, 5, 0, 2, 8), (8, 5, 0, 2, 8),
+                                          (16, 5, 0, 2, 24)):
         hw = atari()
         hw.realline, hw.turbo = True, turbo
-        hw.mpu.processorCycles = (21 * 114 + c0) * turbo
+        hw.mpu.processorCycles = (21 * 114 + c0) * turbo + sub
         for _ in range(stores):
             hw[WSYNC] = 0
             hw.mpu.processorCycles += 4              # (py65: the store's cycles)
-        for step in (0, 8):
+        for step in (0, later):
             hw.mpu.processorCycles += step
             v = hw[VCOUNT]                           # (the wait is taken by here)
             at = (hw.mpu.processorCycles + 3) / turbo
-            got.append((turbo, c0, int(at // 114), at % 114, v))
-    want = [(1, 5, 21, 107, 10), (1, 5, 22, 1, 11),      # (115: the next line's 1)
-            (1, 101, 22, 107, 11), (1, 101, 23, 1, 11),
-            (2, 5, 22, 105.5, 11), (2, 5, 22, 109.5, 11),
-            (4, 5, 21, 105.75, 10), (4, 5, 21, 107.75, 10),
-            (8, 5, 21, 6.375, 10), (8, 5, 21, 105.375, 10)]
+            got.append((turbo, c0, sub, int(at // 114), at % 114, v))
+    want = [(1, 5, 0, 21, 107, 10), (1, 5, 0, 22, 1, 11),      # (115: the next line's 1)
+            (1, 101, 0, 22, 107, 11), (1, 101, 0, 23, 1, 11),
+            (2, 5, 0, 22, 105.5, 11), (2, 5, 0, 22, 109.5, 11),
+            (2, 5, 1, 21, 106.5, 10), (2, 5, 1, 21, 110.5, 10),
+            (4, 5, 0, 21, 105.75, 10), (4, 5, 0, 21, 107.75, 10),
+            (8, 5, 0, 21, 6.375, 10), (8, 5, 0, 21, 105.375, 10),
+            (16, 5, 0, 21, 5.6875, 10), (16, 5, 0, 21, 105.1875, 10)]
     if got != want:
         bad.append(f'--realline: WSYNC stores from ANTIC cycle 5 or 101 of line 21, then two '
-                   f'VCOUNT reads 8 CPU cycles apart: (turbo, the store\'s cycle, the '
+                   f'VCOUNT reads: (turbo, the store\'s cycle, CPU cycles on, the '
                    f'read\'s line, its ANTIC cycle, VCOUNT) {got}, not {want}')
     hw = atari()                                     # (and with ANTIC there WSYNC waits)
     hw.mpu.processorCycles = 20 * 114 + 5
@@ -6046,7 +6170,7 @@ def static_bus():
     print(f'sim.py --nopia, --nopokey, --nogtia: each machine\'s empty bus, --nogtiaat from its '
           f'time; GTIA\'s collisions PF2; port B\'s pins by '
           f'DDRB; --pokeyt4until; --pokeyt4from; --noantic (the empty bus, WSYNC at once, no '
-          f'picture); --realline (WSYNC held from the second ANTIC cycle after the write to cycle 105, VCOUNT stepping at 111, at 1x and with --turbo 2, 4, 8); --seed reseeds --romflaky and --floatnoise: '
+          f'picture); --realline (WSYNC held from the second ANTIC cycle after the write to cycle 105, a write cycle never, VCOUNT stepping at 111, at 1x and with --turbo 2, 4, 8, 16); --seed reseeds --romflaky and --floatnoise: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
@@ -6573,6 +6697,39 @@ def gap_pass(screens, events, out):
 def gap_fail(screens, events, out):
     """(static_known_gaps' check that always fails, with one miss)"""
     return ['a miss']
+
+
+def static_bankrule():
+    """kernelshow()'s and noplain()'s bank rule (no plain bank entered in
+    the window) on made-up cartridge: lines, the plain banks {7} (and none):
+    it passes only with a plain bank set and a bank entered in the window,
+    none of them plain (the round 2 re-review of the plain show, M4: an
+    empty log passed). The misses, counted."""
+    g = globals()
+    keep = g['plainbanks']
+    bad = []
+    cases = (('bank 5 at 12 s', {7}, 'cartridge: 12.0 s bank 5', True),
+             ('bank 7 at 12 s', {7}, 'cartridge: 12.0 s bank 5, 12.5 s bank 7', False),
+             ('an empty log', {7}, '', False),
+             ('no cartridge: line', {7}, 'serial: PIA OK', False),
+             ('bank 5 at 5 s alone', {7}, 'cartridge: 5.0 s bank 5', False),
+             ('no plain banks', set(), 'cartridge: 12.0 s bank 5', False))
+    try:
+        for name, pb, out, ok in cases:
+            g['plainbanks'] = lambda pb=pb: pb
+            for what, fn in (('noplain', noplain(10, 150)[2]),
+                             ('kernelshow', kernelshow(10, 150, 0)[2])):
+                miss = fn({}, [], out)
+                if (not miss) != ok:
+                    bad.append(f'{what}(10, 150) on {name}: {miss or "a pass"}, '
+                               f'{"a pass" if ok else "a miss"} wanted')
+    finally:
+        g['plainbanks'] = keep
+    print(f'the bank rule (kernelshow(), noplain()): a pass only with plain banks known and a '
+          f'bank entered in the window, none plain: {"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
 
 
 def static_known_gaps():

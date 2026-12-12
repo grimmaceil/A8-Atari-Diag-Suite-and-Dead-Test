@@ -163,9 +163,12 @@ MiSTer, run it with the core's CPU turbo off (1x). The dead test times
 each row's colour to the scan line, and at 2x the colours land one line
 below their text (seen on the Atari800 core as a 130XE, 2026-11-27). Its
 POKEY checks still pass at 2x and 4x: each counts its wait for POKEY with
-room for a CPU up to four times as fast (at 8x the POKEY check is too
-close to call, and the speaker's beeps, if POKEY were out, would come
-out higher and shorter by the turbo's factor). The image for
+room for a CPU up to four times as fast. At 8x that is too close to
+call, and at 16x they fail: a good POKEY is then taken for out, and
+since v0.16.2 the dead test with POKEY out never goes on to the tests,
+so a good machine can loop in the POKEY-out screens (its beeps higher
+and shorter by the turbo's factor). Turn the turbo off (1x) for the
+dead test. The image for
 the smaller 1 Mbit (128K) MaxFlash is no longer made: the cartridge is
 8 Mbit only. The cartridge holds only
 the diag tests, with no Maxflash menu in front. The tests run from the

@@ -7,6 +7,17 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Room for the MiSTer's 16x in the frame-clock probe** (v0.16.5;
+    fix round 3 of the plain show): `P_FRAME`'s climb to line 100
+    counts only the tries where VCOUNT stood, so the core's fastest
+    turbo, where a try can span no line, keeps half its count (16x used
+    222 of 256 tries before). It costs no bytes (`pl-frame-turbo`:
+    `P_FRAME` alone at 1x to 16x). POKEY's own checks still have room
+    only up to 4x: at 8x and 16x a good machine can loop in the
+    POKEY-out screens, so the guide says to run the dead test with the
+    turbo off. `sim.py` lets a store's write through on a WSYNC wait's
+    first cycle, as the core does, and takes `--turbo 16`; the checks'
+    rule "no plain bank entered" no longer passes on an empty log.
   - **The frame-clock probe at any CPU speed** (v0.16.4; fix round 2
     of the plain show): `P_FRAME` now reads VCOUNT once a try, right
     after its line syncs, and compares it with the next value alone.
@@ -48,6 +59,7 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.5** (not deployed yet: the coordinator completes this line at the deploy): P_FRAME's climb counts only the tries where VCOUNT stood (room at the MiSTer's 16x); the guide's turbo note says what 8x and 16x do; the same 14 known gaps. `.car` md5 (at the deploy).
     - **v0.16.4** (2026-12-12): P_FRAME reads VCOUNT once a try, so its answer is the same at the MiSTer's turbo speeds; a POKEY-out turn asks P_POKEY0 before the kernel show; a RAM-good POKEY-out turn stays silent (no wrong words) until Task 12; the same 14 known gaps. `.car` md5 ce233874.
     - **v0.16.3** (2026-12-12): P_FRAME reads VCOUNT past the line's end (a good machine's no-RAM lines no longer flip between the kernel and the plain show); the freeze when POKEY is lost during a pass on an XL/XE listed as a known gap (14). .car md5 ae90d586.
     - **v0.16.2** (2026-12-12): with POKEY out the dead test stays and loops its tests by itself,

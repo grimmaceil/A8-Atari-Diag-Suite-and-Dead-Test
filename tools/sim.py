@@ -172,23 +172,33 @@ The other chips' faults (the dead test's chip checks):
                            is taken at cycle 107, before the step, and one
                            eight cycles later at 115, after it (v0.16.2's
                            P_FRAME; the review of the plain show). With
-                           --turbo 4 or 8 a second WSYNC store right after
-                           the first runs before the first one's wait, and
-                           the two are one line sync. (A write whose hold
-                           would begin after cycle 105 waits for the next
-                           line's: at 1x a store's write from cycle 104
-                           on. ANTIC's DMA is not counted.)
+                           --turbo 4, 8 or 16 a second WSYNC store right
+                           after the first runs before the first one's
+                           wait, and the two are one line sync. A write
+                           cycle is never held (cpu.vhd:118, "not_rdy <=
+                           not(rdy) and not(we)"): a store whose write
+                           falls on a wait's first cycle goes through, and
+                           the wait starts on the read after it (at 2x the
+                           second of two WSYNC stores, when the first one's
+                           write fell on an ANTIC cycle's first CPU cycle:
+                           one line sync then, else two). (A
+                           write whose hold would begin after cycle 105
+                           waits for the next line's: at 1x a store's
+                           write from cycle 104 on. ANTIC's DMA is not
+                           counted, nor the cycles the core stretches on a
+                           memory wait (shared_enable.vhdl:151-152): N
+                           whole CPU cycles to an ANTIC cycle here.)
   --noantic                no ANTIC at all (the fault suite's N14): every
                            read of $D400-$D4FF is the machine's own empty
                            bus (VCOUNT too), writes there are kept nowhere
                            and logged nowhere: a write to WSYNC returns at
                            once (RDY is never held), no DMA, no NMI, no
                            picture (the screen reads "(ANTIC DMA off)")
-  --turbo N                the CPU N times as fast (2, 4 or 8: the MiSTer's
-                           turbo), ANTIC, GTIA and POKEY as they are: a scan
-                           line is 114 x N CPU cycles, WSYNC waits for its
-                           end, and RANDOM's init-mode fill counts POKEY
-                           cycles
+  --turbo N                the CPU N times as fast (2, 4, 8 or 16: the
+                           MiSTer's turbo, its Atari800.sv:118), ANTIC,
+                           GTIA and POKEY as they are: a scan line is 114 x
+                           N CPU cycles, WSYNC waits for its end, and
+                           RANDOM's init-mode fill counts POKEY cycles
   --piadead                the PIA's direction registers dead: DDRA and DDRB
                            (PACTL/PBCTL bit 2 = 0) read $FF whatever is
                            written (the ports and control registers work)
@@ -941,13 +951,20 @@ class Atari:
                 v ^= m
         return v
 
-    def _wsync(self, k=0):
+    def _wsync(self, k=0, write=False):
         """--realline: a WSYNC wait whose start this instruction's cycle k
         (0: its first, the opcode's read) has reached is taken: the
         clock goes on to cycle 105, the cycles past the wait's start
-        after it."""
+        after it. With write (cycle k a write: a store's last) a wait
+        that starts on that cycle lets it through and starts on the next,
+        a read: the core holds no write cycle (cpu.vhd:118, "not_rdy <=
+        not(rdy) and not(we)")."""
         while self.wshalt and self.mpu.processorCycles + k >= self.wshalt[0][0]:
-            frm, to = self.wshalt.pop(0)
+            frm, to = self.wshalt[0]
+            if write and self.mpu.processorCycles + k == frm:
+                self.wshalt[0] = (frm + 1, to)
+                break
+            self.wshalt.pop(0)
             self.mpu.processorCycles += max(to - frm, 0)
 
     def __getitem__(self, a):
@@ -1226,11 +1243,11 @@ class Atari:
                 # the write (the store's fourth cycle) holds the CPU from
                 # the second ANTIC cycle after it (antic.vhdl:1695-1698)
                 # to cycle 105: the CPU cycles until then run first
-                # (_wsync). A hold that would begin after cycle 105 is
-                # the next line's; one that would begin after an earlier
-                # write's wait ended is a wait of its own, else the two
-                # are one
-                self._wsync(3)
+                # (_wsync; this write too, if a wait starts on it). A
+                # hold that would begin after cycle 105 is the next
+                # line's; one that would begin after an earlier write's
+                # wait ended is a wait of its own, else the two are one
+                self._wsync(3, write=True)
                 n = self.turbo
                 h = (self.mpu.processorCycles + 3) // n + 2
                 to = h - h % 114 + 105 + (114 if h % 114 > 105 else 0)
@@ -1968,7 +1985,7 @@ def main():
     ap.add_argument('--noantic', action='store_true',
                     help="no ANTIC: $D400-$D4FF read the machine's empty bus and keep nothing; "
                     'WSYNC returns at once, no DMA, no NMI, no picture')
-    ap.add_argument('--turbo', type=int, default=1, choices=(1, 2, 4, 8),
+    ap.add_argument('--turbo', type=int, default=1, choices=(1, 2, 4, 8, 16),
                     help="the CPU N times as fast (the MiSTer's turbo); the chips as they are")
     ap.add_argument('--seed', type=int, default=None,
                     help="the seed of --emptyread noise's, --fight flaky's and a 130XE's empty "

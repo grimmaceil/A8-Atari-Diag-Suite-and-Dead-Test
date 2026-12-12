@@ -239,10 +239,10 @@ po_in
 ;      end between two reads; a varying bus) starts again, 32 tries at
 ;      most. Then a line sync, and X is VCOUNT: X then follows it, what
 ;      it should read.
-;   2. Two line syncs a try and ONE read of VCOUNT, 256 tries at most,
-;      until X is 100 or more. The read is X + 1: X follows it. It is
-;      more: a miss (it steps by 0 or 1). It is X or less: it stood, and
-;      X stays.
+;   2. Two line syncs a try and ONE read of VCOUNT, until X is 100 or
+;      more. The read is X + 1: X follows it (not counted: 100 such tries
+;      at most). It is more: a miss (it steps by 0 or 1). It is X or
+;      less: it stood, and X stays (counted: the 256th fails).
 ;   3. The same, 256 tries at most, until the read is not X + 1 and a
 ;      second read (into X) is under 8: the next frame began (130 to 0,
 ;      or 155 on PAL). The first read more than X + 1 is a miss; the
@@ -269,29 +269,51 @@ po_in
 ;   the step again or on it (the re-review, finding 1; sim.py's
 ;   --realline with --turbo, pl-good-real-turbo4 RED).
 ; - Now the try's read is the instruction right after the line syncs
-;   (the inx comes before them): by sim.py's model cycle 107 at the
-;   chip's own speed, 105 to 105.75 at 2x and 4x, 106 to 109.5 at 8x
-;   (there the read too runs before the wait, a cycle after the first
-;   store). All before the step; and whichever side of it a read falls
-;   on, one read has one answer. (At 4x and 8x a try is one line, not
-;   two, the second WSYNC store running before the first one's wait:
-;   VCOUNT then stands every second try, which the rule allows. A read
-;   that fell after the step now and then would be X + 1 a try early,
-;   and the next try's X: no miss.)
-; - Only A and X are free here (Y is the caller's line), and A counts
-;   the tries: so the one read is a compare with X + 1, exact, and "X or
-;   less" is taken as "it stood" without a second read. A VCOUNT that
-;   reads low now and then passes if it still climbs to 100 by exact
-;   steps inside the tries; one that reads high, ever, fails.
+;   (the inx comes before them). By sim.py's model, on a display bank's
+;   own bytes (deadtest.py's pl-frame-turbo), it is taken at cycle 107
+;   at the chip's own speed, 105.5 to 106.5 at 2x, 105 to 105.75 at 4x,
+;   107.4 to 109.5 at 8x and 105 to 107.5 at 16x: all before the step.
+; - Where a try is one line, VCOUNT stands every second try, which the
+;   rule allows, and a read that fell after the step now and then would
+;   be X + 1 a try early and the next try's X: no miss. So from 4x on,
+;   where the second WSYNC store runs before the first one's wait, and
+;   at 2x when the second store's write falls on the wait's first cycle
+;   (a write cycle is never held: the core's cpu.vhd:118). Where a try
+;   is two lines (1x, the other tries at 2x) VCOUNT steps every try, and
+;   a read after the step would be X + 2: a miss. There the margin keeps
+;   it: the reads come 4 cycles or more before the step (the round 2
+;   re-review, M1).
+; - Only A and X are free here (Y is the caller's line), and A is the
+;   count: so the one read is a compare with X + 1, exact, and "X or
+;   less" is taken as "it stood" without a second read. What that gives
+;   up (its M3): where VCOUNT steps every try (two-line tries) a low read
+;   leaves X a step behind, and the next read is X + 2: a miss, nothing
+;   lost. A low read passes only where X can catch up: in step 2 where
+;   tries are one line (from 4x on, two in three at 2x: VCOUNT stands
+;   every second try) and in step 3, whose second read seeds X again.
+;   One that reads high, ever, fails.
+; - Step 2 counts only the tries where VCOUNT stood (the round 2
+;   re-review, finding 1). From the frame's top the climb to 100 is 200
+;   lines. From 4x on a try is one line, or at 16x none: a try whose
+;   stores run before the last try's wait reads the same line again.
+;   With every try counted 16x took up to 222 of 256 (the model's worst
+;   start, at the top). The tries where X follows (100 at most) aren't
+;   counted now, and those where it stood take at most 50 of 256 at 2x,
+;   100 at 4x, 101 at 8x and 135 at 16x: pl-frame-turbo wants a quarter
+;   left at every speed. The count is in the carry: sbc #0 takes the
+;   borrow, none after a follow (C 1), one after a stand (C 0), and a
+;   borrow out of 0 (C 0 after it) fails.
 ; - The rule: a steady value, then steps of 0 or 1 up past 100, then a
 ;   value under 8. VCOUNT stuck at any value fails 2 or 3; a bus that
 ;   reads the address's high byte ($D4) fails 3 (it stands: the tries
 ;   run out), $FF fails 3 at once (X + 1 is 0: the read is more); a
 ;   varying bus fails 1 (nine equal reads: about 1 time in 2^64).
-; - Uses A (2 and 3's tries) and X. The limit: 32 x 9 reads, then 512
-;   tries of two line syncs: 1.3 frames at most when it passes (from under
-;   8 round to under 8 again), 33 ms when VCOUNT is stuck; with no line
-;   sync at all (no ANTIC) under 10 ms.
+; - Uses A (2 and 3's counts) and X. The limit: 32 x 9 reads, then 356
+;   tries in step 2 (100 where X follows, 256 where it stood) and 256 in
+;   step 3, of two line syncs: 1.3 frames at most when it passes (from
+;   under 8 round to under 8 again), 33 ms when VCOUNT is stuck, under
+;   80 ms at worst (a VCOUNT that climbs as slowly as it may, then
+;   stops); with no line sync at all (no ANTIC) under 10 ms.
 .macro P_FRAME
 	ldx #32
 pm_a	lda VCOUNT		; 1. steady
@@ -305,20 +327,20 @@ pm_n	dex
 pm_f	jmp :1
 pm_2	sta WSYNC
 	ldx VCOUNT
-	lda #0			; 2. up to 100 (A: the tries, 256)
+	lda #255		; 2. up to 100 (A: the stands, 256: the 256th fails)
 pm_u	cpx #100
 	bcs pm_w
 	inx			; (before the syncs: the read comes right after them)
 	sta WSYNC
 	sta WSYNC
 	cpx VCOUNT		; the try's one read: X + 1?
-	beq pm_un
+	beq pm_un		; X follows it (C 1: not counted)
 	bcc pm_f		; more than X + 1: a jump
-	dex			; X or less: it stood
-pm_un	sec
-	sbc #1
-	bne pm_u
-	beq pm_f
+	dex			; X or less: it stood (C 0: counted)
+	clc
+pm_un	sbc #0			; (A less C's borrow; none left: C 0)
+	bcs pm_u
+	bcc pm_f
 pm_w	lda #0			; 3. on to the frame's end
 pm_d	inx
 	sta WSYNC
