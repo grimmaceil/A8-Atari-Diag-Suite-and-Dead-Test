@@ -7,6 +7,28 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The suite's boot writes the PIA failsafe too** (the flow-first
+    plan's Task 7; Mike: every PIA write failsafe). The cartridge's suite
+    used to set the PIA up and run its machine test (which switches the
+    OS ROM out for a moment) before it checked the PIA. A select line
+    that lets go after the dead test's check (A0 or A1 stuck) could then
+    switch the OS ROM out for real (A0 at 1) or put the set-up's $FF in a
+    control register, an interrupt enabled (A1 at 1). Now its boot
+    checks the PIA first with the dead test's own probe, whose writes
+    can't switch anything wherever they land, and only a PIA that passed
+    gets the set-up and the machine test; with it bad nothing is written
+    to it and the machine line says `FOUND: ? (PIA BAD)`. The tapes' and
+    disks' PIA check (`piachk`, and the cartridge's after its RAM test)
+    now uses that probe too: its old test values could enable an
+    interrupt with A1 at 1. The boot disk's loader no longer writes port
+    B where it reads as its control register (A1 lost), so its $FF can't
+    enable an interrupt just before it turns interrupts on. `sim.py
+    --piaaat ho` (a select fault from the dead test's hand-over) and
+    `--ctllog` (the control registers' log); `carttest.py`'s `ctl_safe`
+    (no interrupt enabled, CA2 and CB2 never driven low), `suite_safe`,
+    `pb_safe` moved there from `deadtest.py`. Checks: `pb-safe-suite-*`
+    (16), `pb-safe-suite-late-*` (4), `pb-safe-tape32-*` (8),
+    `disktest.py`'s `pb-safe-disk-*` (8).
   - **Room for the MiSTer's 16x in the frame-clock probe** (v0.16.5;
     fix round 3 of the plain show): `P_FRAME`'s climb to line 100
     counts only the tries where VCOUNT stood, so the core's fastest

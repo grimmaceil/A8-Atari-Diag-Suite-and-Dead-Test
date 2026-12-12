@@ -44,6 +44,8 @@ def sysrom(crc):
 BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 OSXL = sysrom('1F9CD270')       # XL/XE OS rev 2 (test 1 names it: the made-up ROMs fail)
 OS800 = sysrom('0E86D61D')      # 400/800 OS rev B NTSC
+XL3 = ['--xl', '--osrom', sysrom('29F133F7')]   # the flow-first plan's machines (carttest.py's
+XE3 = ['--xe', '--osrom', sysrom('29F133F7')]   # XL3, XE3: XE OS rev 3)
 BUILD = ROOT / 'build'
 TOOLS = ROOT / 'tools'
 T1ST = 48                       # s: t1-stable's and t1-unstable's look (their result
@@ -140,6 +142,21 @@ def _sectortone(t0, t1, log):
                                for t, hz, n in xs) or 'none'
     return [] if ok else [f'{t0}-{t1} s: POKEY {fmt(ns)}; the speaker {fmt(bs)}; not one '
                           f'{F_END_HZ:.0f} Hz note and one {SPK_VC:.0f} Hz tone with it']
+
+
+def piasafe(t0, t1):
+    """('fnout', t1, f): carttest.py's pb_safe and ctl_safe from t0 to t1
+    s: port B's pins keep the OS ROM in, BASIC and the self-test out, a
+    130XE's main RAM; the PIA's control registers enable no interrupt and
+    drive neither CA2 nor CB2 low (the check gives --ctllog). The flow-first
+    plan's Task 7."""
+    return ('fnout', t1, functools.partial(_piasafe, t0, t1))
+
+
+def _piasafe(t0, t1, screens, log, out):
+    import carttest
+    return (carttest._pb_safe(t0, t1, screens, log, out)
+            + carttest._ctl_safe(t0, t1, screens, log, out))
 
 
 # name: (image maker, simulator options, [(time s, text that must be on the
@@ -361,6 +378,32 @@ CHECKS = {
                  [(44, '4 BANK 2 $4000-$7FFF      PASS'),
                   (44, '8 130XE BANKS 5-8         fail 8'), (44, 'DETAIL: XE BANK 8'),
                   (44, 'BITS D0'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED')]),
+    # The boot disk writes the PIA failsafe too (the flow-first plan's Task
+    # 7; the PIA write table, .superpowers/sdd/2026-12-01-flow-first/
+    # pia-write-table.md, 3.2): a select fault from power-on, the boot, the
+    # RAM piece (RAM16: its boot's piachk), its summary and the loader's
+    # chain to the menu's piece (dload.asm's dchain, about 44 s) to 75 s,
+    # pb_safe and ctl_safe (carttest.py's: piasafe). The brief's rows were
+    # A1 at 0 and A0 at 1 on both resets; re-planned from the table's 3.2:
+    # the fault core's reset only, which sim.py starts a disk in
+    # (--piareset real refuses a disk: the OS's cold start isn't
+    # modelled). On a 6520 with A1 at 0 the XL OS's own PORTB $FF lands in
+    # DDRB with the latch at 0 ($C4FA) and switches its ROM out under
+    # itself: no disk boots, nothing of the suite's runs; with A0 at 1 its
+    # PBCTL $3C reaches CRB before its PORTB $FF, so it leaves the PIA as
+    # the core's reset does (the latch $FF, DDRB $FF, CRB $3C): the core's
+    # row is that row too. Added: A1 at 1 (every port write in a control
+    # register) and A1 at 0 from 0.01 s (-late: after the OS's set-up,
+    # PBCTL $3C in force, so a write meant for PBCTL lands in port B's
+    # latch). RED on 0.16.5's build: A1 at 1, piachk's P_PIAX put its $55
+    # in PACTL and the chain's PORTB $FF went to PBCTL (CB1's interrupt
+    # enabled, then cli). Covers, PASS before and after: A1 at 0, A0 at 1
+    # and -late; the mutant without piachk's reads first FAILs -late
+    **{f'pb-safe-disk-{f}-{v}{late}-{m}': (real_disk, mach + ['--pia' + f, v, '--ctllog'] + at,
+                                           [piasafe(0, 75)])
+       for f, v, late, at in (('a1', '0', '', []), ('a0', '1', '', []), ('a1', '1', '', []),
+                              ('a1', '0', '-late', ['--piaaat', '0.01']))
+       for m, mach in (('xl', XL3), ('xe', XE3))},
 }
 
 
@@ -371,17 +414,20 @@ IMAGES = {stub_disk: BUILD / 'disktest-stub.atr', real_disk: BUILD / 'diag-disk-
 
 def one(name, image, args, want):
     """Run one check on its image and print its block: the misses, counted.
-    An option '@PIECE:...' names a piece's first sector (piece_sector)."""
+    An option '@PIECE:...' names a piece's first sector (piece_sector).
+    ('fn', time s, f): f(the logged writes); ('fnout', time s, f): f(screens,
+    the logged writes, the simulator's output), carttest.py's 'fn' (its
+    pb_safe and ctl_safe: the flow-first plan's Task 7)."""
     bad = 0
-    fns = [w for w in want if w[0] == 'fn']
-    want = [w if len(w) == 3 else (0, *w) for w in want if w[0] != 'fn']   # (after, by, text)
+    fns = [w for w in want if w[0] in ('fn', 'fnout')]
+    want = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('fn', 'fnout')]
     end = max([t for _, t, _ in want] + [int(-(-w[1] // STEP) * STEP) for w in fns])
     args = [re.sub(r'^@([A-Z0-9]+)', lambda m: str(piece_sector(image, m[1])), x) for x in args]
     screens, out, died, log = sim(image, args, list(range(STEP, end + 1, STEP)), bool(fns))
     seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
     miss = [(t, text) for t0, t, text in want
             if (seen(t0, t, text[1:]) if text.startswith('!') else not seen(t0, t, text))]
-    sound = [m for _, _, f in fns for m in f(log)]
+    sound = [m for k, _, f in fns for m in (f(log) if k == 'fn' else f(screens, log, out))]
     mute = [ln for ln in out.splitlines() if ln.startswith('POKEY: voice')]
     print(f'{name}: {"PASS" if not miss and not mute and not died and not sound else "FAIL"}')
     for m in sound:

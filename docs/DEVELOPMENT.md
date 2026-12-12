@@ -345,8 +345,12 @@ used to) and jumps to its own bank's tail at $BFE0, which switches to bank
 0 and runs its $A000, `jmp entry`: the entry the OS's start reached. What
 the OS used to set, the suite sets itself:
 
-- **The PIA** (`boot.asm`'s `entry`, `ROM` only: tapes and disks are
-  loaded by the OS, which sets it): port B's output latch $FF (an XL/XE's
+- **The PIA** (`boot.asm`, `ROM` only: tapes and disks are loaded by the
+  OS, which sets it; since the flow-first plan's Task 7 not at `entry`
+  but after the RAM size, just before `detect`, and only once `probe.asm`'s
+  `P_PIAF` has proved the PIA: see [The suite's boot writes the PIA
+  failsafe (the flow-first plan's Task 7)](#the-suites-boot-writes-the-pia-failsafe-the-flow-first-plans-task-7)):
+  port B's output latch $FF (an XL/XE's
   OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off),
   DDRA 0, then the machine (`common/machtest.asm`'s `MACHTEST`, which
   stage A's `rstart` uses too, so the two agree; the coordinator's ruling
@@ -751,8 +755,9 @@ at B+$42B is Task 17's `R_PCOL`).
 **The PIA's check before 0.16's flow-first Task 6** (stage A's `chips.asm`, `ch_pia`, run first: above; and, in the same order,
 `probe.asm`'s macro `P_PIAX ok, sel, bad` that the ROM phase's PIA turn,
 `romid/chips.asm`, and the hand-over's gate, `main.asm`, ran; since Task
-6 all three are the round's `P_PIAF`, above, and `P_PIAX` is the suite's
-`piachk`'s alone, until the plan's Task 7): the two
+6 all three are the round's `P_PIAF`, above, and `P_PIAX` was the
+suite's `piachk`'s alone, until the plan's Task 7 gave that `P_PIAF` too
+and took `P_PIAX` out): the two
 RAM results saved (in B, or in X and Y), then DDRA $55, and PACTL AND
 #$2C must read $28 (bits 2, 3 and 5 as stage B's `SB_CTL`, $38, leaves
 them; nothing after stage B changes bit 3 or 5, only bits 0, 1, 2 and
@@ -2156,17 +2161,24 @@ by running the probes, never by a remembered flag:
   `P_TIMER` leaves IRQEN 0, `P_POKEY1` 1. Every probe, read loop and wait
   is counted.
 - `src/common/piachk.asm` (`jsr`; carry clear: the PIA answers as a PIA;
-  uses A, X, Y), for FX9 too (`boot.asm`, just before `detect`: [The PIA
-  before the machine line (D3's FX9)](#the-pia-before-the-machine-line-d3s-fx9)):
+  uses A and X), for FX9 too (a tape's or a disk's `boot.asm`, just
+  before `detect`: [The PIA before the machine line (D3's
+  FX9)](#the-pia-before-the-machine-line-d3s-fx9); not the cartridge's
+  bank 0, whose boot runs `P_PIAF` itself: the flow-first plan's Task 7):
   first it only reads, PACTL and PBCTL `AND
   #$3F` must both be $3C (plan call P13: with A1 at 0 those addresses are
   port A and port B, and a write meant for PBCTL would land in port B's
   latch, an XL/XE's MMU), and with either wrong it writes nothing; then
-  the direction registers ($38), `P_PIAX`'s writes and reads (it puts DDRA
-  and DDRB back), and the ports again ($3C). Its precondition, port B's
-  latch $FF so no DDRB value moves the MMU, holds at `chipchk`: `boot.asm`
-  wrote it, and `underos` and `xebanks` put PORTB back as they read it.
-  It defines `DDRA` and `DDRB`; its includer brings `probe.asm` first.
+  the direction registers ($38), `probe.asm`'s `P_PIAF` (since Task 7; it
+  puts back what it changed: `P_PIAX` before, whose $55 A1 at 1 landed in
+  PACTL, an interrupt enabled), and the ports again ($3C). `P_PIAF` has
+  no precondition on port B's latch (its values can't switch the MMU in
+  DDRB or in a control register); the reads first are still needed, as
+  its own first write (PBCTL $00 when PBCTL reads bit 2 set) would land in
+  the latch under A1 at 0 with PBCTL's $3C in force (the table's 6.3, N2's
+  note): `pb-safe-tape32-a1-0-late-*`, `pb-safe-disk-a1-0-late-*`,
+  `pb-safe-suite-late-a1-0-*`. It defines `DDRA` and `DDRB`; its includer
+  brings `probe.asm` first.
 - `CHIPBAD` (`vars.asm`) = `BADMASK+0`, the RAM test's own entry in its
   results (test 0's; entry 8, the RAM's items, has a bit per bank, all
   eight on a 130XE, and any of its bits is a RAM fault to test 1's rule,
@@ -2254,19 +2266,21 @@ PBCTL ($3C), so the self-test never came in and the OS failed, and bank 4
 read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
 `pia_report` prints which images have it):
 
-- **At the boot** (`boot.asm`, every image's, before `jsr detect`): `jsr
-  piachk`, its carry to `PIABAD` (`vars.asm`: `AIABAD+$0F`, AIABAD's
-  entry 15, which only `merr` writes, by bank; cleared with BSS, the boot
-  and `again`, and set again there). The stack is proved there, BSS
-  cleared, and port B's latch is $FF, `piachk`'s precondition: on the
-  cartridge `entry` wrote it, on a tape or disk the XL OS's cold start
-  (rev 2 and rev 3 alike: LDA #$3C, STA PBCTL, LDA #$FF, STA PORTB at
-  $C4F3-$C4FC)
-  with bit 1 (BASIC) set again by `lr_pass`; the simulator, which runs no
-  OS cold start for a tape, starts it at $FF, and reads $FF there on both
-  revs, PACTL and PBCTL $3C (D3 Task 9's report). Not before the
-  cartridge's `MACHTEST`: no stack there, BSS not yet cleared, and FX2
-  already blocks every hand-over with the PIA bad.
+- **At the boot** (`boot.asm`, every image's, before `jsr detect`): on a
+  tape or a disk `jsr piachk`, its carry to `PIABAD` (`vars.asm`:
+  `AIABAD+$0F`, AIABAD's entry 15, which only `merr` writes, by bank;
+  cleared with BSS, the boot and `again`, and set again there). The stack
+  is proved there, BSS cleared, and PACTL and PBCTL read $3C, `piachk`'s
+  reads first: the XL OS's cold start (rev 2 and rev 3 alike: LDA #$3C,
+  STA PBCTL, LDA #$FF, STA PORTB at $C4F3-$C4FC, then PBCTL $3C again)
+  and `entry`'s PACTL; the simulator, which runs no OS cold start for a
+  tape, starts them at $3C and port B's latch at $FF (D3 Task 9's
+  report). On the cartridge (since the flow-first plan's Task 7) `P_PIAF`
+  inline and the set-up and `MACHTEST` on its ok way, `INC PIABAD` on the
+  others: [The suite's boot writes the PIA failsafe (the flow-first plan's
+  Task 7)](#the-suites-boot-writes-the-pia-failsafe-the-flow-first-plans-task-7).
+  (Before Task 7 the cartridge's `entry` made its set-up and `MACHTEST`
+  with no RAM, and `piachk` came after them.)
 - **With `PIABAD`:** `detect` reads no port B (no PBCTL write: plan call
   P13) and leaves `MACHINE` 0, so nothing after writes PORTB (the RAM size
   probe's RAM under the OS and extended banks need `MACHINE`; so do
@@ -2314,7 +2328,9 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   covers `found-xl-good` and `found-800-good`. `deadtest.py --static`'s
   `static_suite_piachk`: in every image of `build.py`'s `PIABOOT` with
   `PIACHK`, `JSR PIACHK`, `LDA #0`, `ROL`, `STA PIABAD`, `JSR DETECT` in a
-  row, each JSR to its label; none in `NOPIA`'s.
+  row, each JSR to its label; none in `NOPIA`'s; the cartridge's bank 0
+  by its own rule since the flow-first plan's Task 7 (`static_cart_pia`:
+  below).
 - **The result** (the whole-D3 review's rulings R65, R66; G10, fs rule
   T5). `stage2.asm`'s `RAMPIA` (`PIACHK` without `CHIPCK`: the tapes' and
   the boot disk's RAM tests; on the cartridge the chip probes name the
@@ -2398,6 +2414,130 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   all 0 (`--bss` from the build's labels, `membss`; `--peek 40-CE`). RED
   on e6ebdc4's build (bank 3's six entries kept after R); a mutant that
   clears $40-$CF passes them and fails `mem-*-pia-a0`.
+
+### The suite's boot writes the PIA failsafe (the flow-first plan's Task 7)
+
+Mike's rule (re-review R2): every PIA write is failsafe, in the dead test
+and in the suite's boot. Wherever a stuck A0 or A1 lands a write, on the
+64K XL and the 130XE, on the fault core's reset and a 6520's: port B's
+pins keep PB0, PB1, PB6, PB7 (and a 130XE's PB4, PB5) at 1, no control
+register gets an interrupt enable (bit 0, or bit 3 with bit 5 clear:
+ruling F10), CA2 and CB2 are never driven low and are inputs only while a
+probe runs. The PIA write table
+(`.superpowers/sdd/2026-12-01-flow-first/pia-write-table.md`, section 3)
+found the suite's boot short of it:
+
+- **The cartridge** (bank 0, `boot.asm`): `entry` made the set-up
+  (PBCTL $3C, PORTB $FF, the direction registers, DDRB $FF) and ran
+  `MACHTEST` (PORTB $FE, then $FF) with no RAM, before `piachk`. A select
+  fault present at power-on never gets there (the dead test's hand-over
+  gate, `P_PIAF`, refuses it), but one that starts after the hand-over
+  meets the PIA as the round left it (the latch $FF, the direction
+  registers selected): A0 at 1 let `MACHTEST`'s PB0 switch through for
+  real (the OS ROM out at 17.353 s, `pb-safe-suite-a0-1-*` RED), A1 at 1
+  put the set-up's PORTB $FF in PBCTL (`$3F`, CB1's interrupt enabled:
+  `pb-safe-suite-a1-1-*` RED).
+- **`piachk`** (`P_PIAX` then): with A1 at 1 where its reads first pass
+  (the control registers themselves, still $3C: a fault that lets go
+  after the boot, at the cartridge's chips bank) its DDRA $55 lands in
+  PACTL, CA1's interrupt enabled (`$55`, `pb-safe-suite-late-a1-1-*`
+  RED). (At a tape's or a disk's boot A1 at 1 from power-on is caught by
+  its reads first: `lr_pass`'s BASIC-out write has made PBCTL $3E.)
+- **The boot disk's loader** (`dload.asm`'s `dchain`, in every piece but
+  the boot's): PORTB $FF just before `cli`; with A1 at 1 it lands in PBCTL
+  (CB1's interrupt enabled, and an IRQB flag no read of port B could clear
+  there).
+
+As built:
+
+- **The cartridge's boot** (`boot.asm`, `ROM`): nothing written to the
+  PIA before its probe but `entry`'s PACTL $3C (the motor off: $3C in CRA,
+  CRB or DDRA moves no pin and enables nothing), and `lr_pass`'s BASIC-out
+  write left out (`.ifndef ROM`: BASIC can't be in over the slot's
+  cartridge, and the latch is the dead test's $FF). After the RAM size,
+  just before `detect`, `probe.asm`'s `P_PIAF bp_ok, bp_no, bp_no`
+  (inline; the dead test's own probe, its values $04 and $00 to $D301
+  alone, after reading $D303); `bp_ok`: the set-up as before (the latch
+  $FF before DDRB) and `MACHTEST`, DDRB by the machine, PBCTL $3C;
+  `bp_no`: `INC PIABAD` (BSS cleared: 1), no PIA write. Bank 0 has no
+  `piachk` now (`display.asm` includes `piachk.asm` only for the tapes
+  and disks, and gives the cartridge `DDRA` and `DDRB`). Why not at
+  `entry`: the verdict must reach `PIABAD`, and from `entry` to `lr_pass`
+  there is no RAM and S is the short check's (`stuck.asm`); after the
+  RAM size the stack is proved and BSS cleared. And `P_PIAF` needs no
+  reads first there (`piachk`'s, below): from the hand-over to it nothing
+  writes PBCTL, so CRB's bit 2 is the round's 0 and A1 at 0 can't turn
+  its step 2's $D303 $00 into a write to port B's latch (`entry`'s PACTL
+  $3C reaches CRB only with A0 at 1, where $D303 is CRB itself).
+- **`piachk`** (`piachk.asm`, the tapes, the disks and the cartridge's
+  chips bank): the reads first as before, then $38, `P_PIAF`, $3C.
+- **`dchain`**: `LDA PORTB`, `CMP PBCTL`, and PORTB $FF only where they
+  differ (A1 lost, at 0 or 1, makes them one register; a good XL/XE's
+  port B reads its pins, never $3C).
+- `probe.asm`'s `P_PIAX` is gone (no user left).
+- `build.py`'s `NOPBCHK`: the boot disk's ROM piece (1 byte free) and
+  RAM8 (5) have no room for `dchain`'s 8 bytes and keep v0.16's PORTB $FF;
+  `pbchk_report` prints which (a known limit: on those two, with A1 stuck
+  at 1, the chain to the next piece still enables CB1's interrupt).
+- **Room** (bytes free, before -> after): the cartridge's bank 0 199 ->
+  206 before its font (`P_PIAF` inline, 161, for `piachk`, 157, its call
+  and `lr_pass`'s BASIC-out write); the chips bank 6,505 -> 6,459
+  (`P_PIAF` 46 more than `P_PIAX`); the tapes and disks with `PIACHK`, 46
+  each (the free bytes before the image's sum: `diag-8k-05-sound` 234 ->
+  188, `diag-16k-03-hello` 84 -> 38, `diag-controls` 92 -> 46,
+  `diag-16k-memtest` 145 -> 93, the disk set's sound disk 76 -> 30;
+  `diag-8k-04-ports` 18 -> 228 and `diag-16k-02-system` 25 -> 235, a page
+  longer; stage 1 before its stage 2: `diag-16k-01-ram` 252 -> 206,
+  `diag-32k-xl-xe` 109 -> 63, the boot disk's RAM16 213 -> 167); the boot
+  disk's pieces with `dchain`'s check, 8 each (MENU 203 -> 195, RESULTS
+  197 -> 189, INPUT 65 -> 57, PORTS 47 -> 39, SOUND 120 -> 112, VIDEO 18
+  -> 10, RAM16's end 458 -> 450, MEM 258 -> 198 with its `piachk`).
+  Unchanged: every dead-test bank, the system banks, the 8K standalone
+  (md5 `c219bcc7`), and every image without `PIACHK` or `dchain`.
+- **The simulator:** `--piaaat ho` (the select fault from the dead test's
+  hand-over on: `hw.aline` is set where sim.py sees the hand-over, before
+  bank 0's first instruction; a `.car` only) and `--ctllog` (the control
+  registers' log: `pia ctl: T s CRA $xx CRB $xx`, at power-on and each
+  change, bits 0-5 where the PIA decoded the write).
+- **The checks** (`carttest.py`; `pb_safe` and the pin log's helpers
+  moved there from `deadtest.py`, which imports them): `ctl_safe(t0, t1)`
+  (no control register value with bit 0, or bits 5-3 001, 011, 100, 101
+  or 110; an input, 000 or 010, back to an output within `CTL_IN`, 0.01
+  s, unless it is the power-on state: A1 at 0 from power-on leaves both
+  at the reset's 0 for good); `suite_safe(span, t1)`: `pb_safe` and
+  `ctl_safe` from sim.py's `hand-over at` line to span s after;
+  `chips_safe(t, span, t1)`: `pb_safe` and `ctl_safe` from 0.01 s after
+  the first switch into the chips bank after t s (the `cartridge:` line's
+  times are to 0.01 s, the pin log's to 0.001 s: the bank 4 test's last
+  switch back, PB0 in, can share the switch's printed hundredth).
+  `pb-safe-suite-{a0,a1}-{0,1}-{xl,xe}-{core,real}` (`GO8M`, `--piaaat
+  ho`, `suite_safe(60, ...)`: RED A0 at 1 and A1 at 1, as above; A0 at 0
+  and A1 at 0 covers), `pb-safe-suite-late-{a1-0,a1-1}-{xl,xe}` (A1 from
+  20 s, the boot's PBCTL $3C in force, `chips_safe(20, 3, ...)`: A1 at 1
+  RED, as above; A1 at 0 a cover, the chips bank's `piachk` writing
+  nothing; the bank 4 test's PB0 switch at 32.6 s, made on purpose with
+  the PIA proved at the boot, is outside the window; the 130XE's look at
+  120 s, its RAM test the longer),
+  `pb-safe-tape32-{a1-0,a0-1,a1-1,a1-0-late}-{xl,xe}` (the 32k+ tape,
+  `pb_safe` and `ctl_safe` from power-on to 60 s; `-late`, A1 at 0 from
+  0.01 s, after the OS's set-up; all covers) and `disktest.py`'s
+  `pb-safe-disk-*`, the same four on the boot disk to 75 s (its RAM
+  piece's chain to the menu's at about 44 s; `disktest.py` takes
+  `('fnout', t, f)`, carttest's `'fn'` form). The plan's tape and disk
+  rows were A1 at 0 and A0 at 1 from power-on on both resets: on a 6520
+  with A1 at 0 the XL OS's own PORTB $FF lands in DDRB with the latch at
+  0 (`$C4FA`) and switches its ROM out under itself, so no tape or disk
+  boots, and with A0 at 1 its cold start reaches CRB before its PORTB, so
+  it leaves the PIA as the core's reset does (the table's 3.2); sim.py
+  refuses `--piareset real` for a tape or a disk (it doesn't run the OS's
+  cold start), so those rows are the core's alone, and A1 at 1 and
+  `-late` were added. `--static`'s `static_suite_piachk` takes the
+  cartridge's bank 0 by `static_cart_pia`: the first `LDX PBCTL` (`P_PIAF`)
+  before every PIA write but `entry`'s `STA PACTL`; its ways out `JMP
+  BP_OK` and twice `JMP BP_NO`; `BP_NO` is `INC PIABAD`; no PIA write
+  past the probe before `BP_OK` but the probe's own (DDRB, PBCTL); the
+  set-up's `STA PORTB` at `BP_OK` or after; one `JSR DETECT`, after it
+  all; no `JSR PIACHK`.
 
 ### The ROM test's self-check
 
@@ -3402,12 +3542,12 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank: D3's FX5; `piachk` also before every boot's machine line: FX9), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `chipbank.asm` (the chips' bank: `chipchk` after the RAM test, D3's FX5), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `lineshow.asm` (the two ways to show a ROM-phase line: `KSETUP`, `KTIMER`, `KBEAT`, and the plain show's `PSTURN` and `PS_KEYS`), `romid/plain.asm` (a plain bank), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_FRAME`, `P_LINE`, `P_PIAF`, and `P_PIAX` for the suite's `piachk`; and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `lineshow.asm` (the two ways to show a ROM-phase line: `KSETUP`, `KTIMER`, `KBEAT`, and the plain show's `PSTURN` and `PS_KEYS`), `romid/plain.asm` (a plain bank), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_FRAME`, `P_LINE`, `P_PIAF` (the suite's `piachk` and the cartridge's boot use it too); and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -3503,7 +3643,12 @@ cycles a scan line and a floating bus. It models:
   on disk, not in git).
   The pin log: on an XL/XE a `portb pins: T s $xx` line at power-on
   (naming the machine and the reset) and at each change of the pins,
-  with DDRB and the latch; `deadtest.py`'s `pb_safe(t0, t1)` reads it.
+  with DDRB and the latch; `carttest.py`'s `pb_safe(t0, t1)` reads it
+  (`deadtest.py` imports it). The ctl log (`--ctllog`, the flow-first
+  plan's Task 7): a `pia ctl: T s CRA $xx CRB $xx` line at power-on and at
+  each change of either, bits 0-5 where the PIA decoded the write;
+  `carttest.py`'s `ctl_safe(t0, t1)` reads it. `--piaaat ho`: a select
+  fault from the dead test's hand-over on.
   Not checked on real hardware
 - a timer 4 that dies in the middle of a round (`--pokeyt4from SECS`:
   it never runs out from SECS on) and no ANTIC at all (`--noantic`, the

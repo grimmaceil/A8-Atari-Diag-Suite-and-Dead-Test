@@ -233,7 +233,12 @@ The other chips' faults (the dead test's chip checks):
                            registers too (no reset). From power-on an A1
                            fault spoils stage B's results before any check
                            can see it; this lets the ROM phase's PIA turn
-                           meet one
+                           meet one. SECS ho: from the dead test's
+                           hand-over on (a .car: the first instruction
+                           of the suite's bank 0, after the hand-over's
+                           gate passed: the flow-first plan's Task 7)
+  --ctllog                 log the PIA's control registers (the ctl log,
+                           below)
   --piareset core|real     the PIA at power-on, as a cartridge meets it
                            (the dead test runs before any OS code writes
                            the PIA): core (the default), port B's latch
@@ -279,8 +284,17 @@ The pin log (an XL/XE, --xl, --xe or --xegs; the flow-first plan's Task
 (MACHINE XL, 130XE or XEGS; RESET the core's reset or a 6520's reset),
 then one for each change of the pins, in time order:
   portb pins: T s $xx (DDRB $xx, the latch $xx)
-(T to the ms, the instruction's start). deadtest.py's pb_safe reads it. A
+(T to the ms, the instruction's start). carttest.py's pb_safe reads it. A
 400/800 has none (its port B is joystick ports 3 and 4).
+The ctl log (--ctllog; the flow-first plan's Task 7): the PIA's control
+registers as written, bits 0-5 (6 and 7 are the interrupt flags, read
+only), where a write lands as the PIA decodes it under --piaa0/--piaa1:
+after the pin log, a line at power-on,
+  pia ctl: 0.000 s CRA $xx CRB $xx at power-on
+then one for each change of either, in time order:
+  pia ctl: T s CRA $xx CRB $xx
+carttest.py's ctl_safe reads it (no interrupt enabled, CA2 and CB2 never
+driven low: the PIA write table's rules R2 and R3).
 A good POKEY's RANDOM reads $FF while SKCTL bits 0 and 1 are both 0 (init
 mode: its polynomial counters held in reset; the Altirra Hardware
 Reference Manual, p 103), but only from 9 CPU cycles after init mode is
@@ -493,6 +507,8 @@ class Atari:
         self.ddra = 0x00                   # PIA port A direction (the dead test's storage)
         self.pinlog = None       # XL/XE: [(line, pins, DDRB, the latch)], port B's pins
                                  # at power-on and at each change (pins_seen)
+        self.ctllog = None       # --ctllog: [(line, CRA, CRB)], the PIA's control
+                                 # registers at power-on and at each change (ctl_seen)
         self.dlw = []            # (line, register, value): DLISTL/DLISTH writes, the
                                  # last few frames (a display list chosen row by row)
         self.dmaw = []           # (line, value): DMACTL writes, the last few frames
@@ -569,10 +585,12 @@ class Atari:
         0 or 1 (None: wired), whatever the address is; from at seconds on
         (--piaaat), or from power-on. From power-on with A1's pin at 0 the
         control registers can't be written: they stay as the PIA's reset
-        leaves them, 0 (the direction registers selected)."""
+        leaves them, 0 (the direction registers selected). at 'ho': from
+        the dead test's hand-over (main() sets aline then: never before)."""
         self.amask = (a0 is not None) | (a1 is not None) << 1
         self.aset = (a0 or 0) | (a1 or 0) << 1
-        self.aline = 0 if at is None else int(at * 1000 * LINES_PER_MS)
+        self.aline = (0 if at is None else 1 << 62 if at == 'ho'
+                      else int(at * 1000 * LINES_PER_MS))
         if a1 == 0 and at is None:
             self.regs[0xD302] = self.regs[0xD303] = 0
 
@@ -869,6 +887,19 @@ class Atari:
         can change."""
         if self.pinlog is not None and self.pins() != self.pinlog[-1][1]:
             self.pinlog.append((self.line, self.pins(), self.ddrb, self.regs.get(0xD301, 0xFF)))
+
+    def ctls(self):
+        """The control registers as written, bits 0-5 (CRA, CRB: 6 and 7 are
+        the interrupt flags, read only; the default $3C, as the OS leaves
+        them)."""
+        return (self.regs.get(0xD302, 0x3C) & 0x3F, self.regs.get(0xD303, 0x3C) & 0x3F)
+
+    def ctl_seen(self):
+        """The ctl log (--ctllog: self.ctllog, the docstring's pia ctl:
+        lines): ctls() changed since its last entry is a new entry, with the
+        time. Called after each write that lands in a control register."""
+        if self.ctllog is not None and self.ctls() != self.ctllog[-1][1:]:
+            self.ctllog.append((self.line, *self.ctls()))
 
     def reset6520(self):
         """--piareset real: the PIA as a 6520's reset leaves it, every
@@ -1225,6 +1256,7 @@ class Atari:
                 return
             if a == 0xD303:
                 self.regs[a] = v
+                self.ctl_seen()
             if a == 0xD01E:      # HITCLR
                 self.pfcoll = [0, 0, 0, 0]
             if 0xD00D <= a < 0xD011 and v and self.regs.get(0xD400, 0):
@@ -1267,6 +1299,8 @@ class Atari:
                 self.regs[a] = v
                 if a == 0xD301:          # port B's latch: the pin log
                     self.pins_seen()
+                elif a == 0xD302:        # CRA: the ctl log
+                    self.ctl_seen()
             return
         if a >= 0xC000 and self.os_out():
             if self.ramtop >= 0xC000:
@@ -2007,8 +2041,11 @@ def main():
     ap.add_argument('--piaa1', type=int, default=None, choices=(0, 1), metavar='LEVEL',
                     help="A1 doesn't reach the PIA (its RS0, pin 36, at LEVEL 0 or 1): "
                     '$D300 = $D302, $D301 = $D303')
-    ap.add_argument('--piaaat', type=float, default=None, metavar='SECS',
-                    help='--piaa0/--piaa1 from SECS seconds on (wired before)')
+    ap.add_argument('--piaaat', type=lambda s: s if s == 'ho' else float(s), default=None,
+                    metavar='SECS', help='--piaa0/--piaa1 from SECS seconds on (wired before); '
+                    "ho: from the dead test's hand-over on (a .car)")
+    ap.add_argument('--ctllog', action='store_true',
+                    help="log the PIA's control registers (pia ctl: lines)")
     ap.add_argument('--piareset', choices=('core', 'real'), default='core',
                     help="the PIA at power-on (a .car only): core, the fault core's reset (port "
                     "B's latch and DDRB $FF); real, a 6520's (every register 0: port B's pins "
@@ -2187,6 +2224,8 @@ def main():
             ap.error('--piareset real: a .car only (a tape, a disk or an executable starts '
                      "after the OS's cold start, which sets the PIA: not modelled here)")
         hw.reset6520()
+    if a.piaaat == 'ho' and car is None:
+        ap.error("--piaaat ho: a .car only (the dead test's hand-over)")
     hw.piaa(a.piaa0, a.piaa1, a.piaaat)
     hw.ramc000 = a.ramc000
     if a.ramc000:                    # its power-on contents: anything
@@ -2314,6 +2353,8 @@ def main():
     mpu.sp = 0xF0
     if hw.xl:                              # port B's pins, the MMU: the pin log
         hw.pinlog = [(0, hw.pins(), hw.ddrb, hw.regs.get(0xD301, 0xFF))]
+    if a.ctllog:                           # the control registers: the ctl log
+        hw.ctllog = [(0, *hw.ctls())]
     # The OS's reset entry (a real --osrom only): a jump there with a
     # cartridge in (the dead test's hand-over) is the cold start again.
     # Only an entry in the OS ROM: --swapchips's vector reads the other
@@ -2425,6 +2466,8 @@ def main():
                 and not car[hw.carbank * 0x2000 + 0x1FFD] & 0x80):
             hw.handed = True
             dead.append(dead_line())
+            if a.piaaat == 'ho':           # --piaaat ho: the select fault from here on
+                hw.aline = max(hw.line, 1)
             if mpu.pc != reset_pc:           # (the OS's cold start fills low RAM again)
                 lowram_before = bytes(hw.ram[:0x800])
                 print(f'hand-over at {hw.line / LINES_PER_MS / 1000:.2f} s, bank {hw.carbank}')
@@ -2553,6 +2596,10 @@ def main():
             print(f'portb pins: {ln / LINES_PER_MS / 1000:.3f} s ${p:02X} '
                   + (f'at power-on ({machine}; {reset}: ' if not i else '(')
                   + f'DDRB ${ddrb:02X}, the latch ${latch:02X})')
+    if hw.ctllog is not None:            # the control registers (the docstring's ctl log)
+        for i, (ln, cra, crb) in enumerate(hw.ctllog):
+            print(f'pia ctl: {ln / LINES_PER_MS / 1000:.3f} s CRA ${cra:02X} CRB ${crb:02X}'
+                  + (' at power-on' if not i else ''))
     if hw.romtraps is not None and hw.romtraps[0]:
         print(f'romtrap: {hw.romtraps[0]} instructions fetched from ROM after the hand-over')
     if car is not None:                  # the image the menu copied to $0800

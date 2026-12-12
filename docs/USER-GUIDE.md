@@ -822,11 +822,11 @@ keeps its own:
   So bank 1 `NO RAM` with banks 2 and 3 `OK` and no OS lines after it,
   or a dark screen with one steady note, can be the PIA's selects: check
   them (below) along with the RAM.
-- **The full diag** checks the PIA too: from a tape or disk, just before
-  its machine line, which then reads `FOUND: ? (PIA BAD)` (see [The top
-  of every screen](#the-top-of-every-screen)), and the RAM test's summary
-  is a fault (`RAM PASSED  PIA BAD`); on the cartridge again after the
-  RAM test (`RAM PASSED  PIA BAD`). An A1 or A0 that lets go while the
+- **The full diag** checks the PIA too: just before its machine line,
+  which then reads `FOUND: ? (PIA BAD)` (see [The top of every
+  screen](#the-top-of-every-screen)), and from a tape or disk the RAM
+  test's summary is a fault (`RAM PASSED  PIA BAD`); on the cartridge
+  again after the RAM test (`RAM PASSED  PIA BAD`). An A1 or A0 that lets go while the
   suite runs shows where it next switches port B: the RAM under the OS
   reads `NOT CHECKED` (from a tape or disk the summary is then not
   complete: yellow), and test 1's lines `NOT CHECKED (PIA)`, never an OS
@@ -1089,11 +1089,15 @@ type (400/800 or XL/XE), all the RAM it found (an 800XL shows 64K, a
 
 The machine type is read through the PIA (an XL/XE's port B switches its
 memory; a 400/800's is two joystick ports), so the program checks the PIA
-first, just before it reads the machine, as the dead test does: two of
-its registers given different values must each keep their own. It reads
-the PIA's control registers before it writes any, so a PIA that has lost
-a select line can't switch an XL/XE's memory around. With the PIA bad the
-line names no machine, never a guess:
+first, just before it reads the machine, the way the dead test does: it
+writes one register two values and reads back that one and the two it
+could be mistaken for, with values that can't switch an XL/XE's memory
+or start an interrupt whichever register a lost select line lands them
+in. From a tape or a disk it reads the PIA's control registers before it
+writes any. On the cartridge nothing at all is written to the PIA before
+this check, so the test that tells an XL/XE from a 400/800 (it switches
+the OS ROM out for a moment) runs only on a PIA that passed. With the
+PIA bad the line names no machine, never a guess:
 
 ```
 FOUND: ? (PIA BAD)  RAM 48K  NTSC
@@ -1113,7 +1117,8 @@ and the boot disk's) too: its border is red from the start, and with no
 RAM error it ends `RAM PASSED  PIA BAD` and the doom (see
 [Memory test](#memory-test-line-9)). (From the cartridge the dead test
 stops first: with the PIA bad no key goes on; see
-[The PIA's register selects](#the-pias-register-selects).)
+[The PIA's register selects](#the-pias-register-selects). A select line
+that lets go after that is caught here.)
 Every program and disk has the check but these, which have no room for it
 and name the machine as before: `diag-8k-01-ram`, `diag-8k-02-rom`,
 `diag-8k-03-input`, `diag-8k-06-video` and `diag-8k-memtest` (tape or
@@ -1728,6 +1733,30 @@ its lines say `NOT CHECKED (PIA)`, on any machine. Check the PIA's select
 lines (see [The PIA's register selects](#the-pias-register-selects)).
 `diag-8k-02-rom` (tape or disk) has no room for this, and keeps the old
 way: a switch that fails reads as an `UNKNOWN` OS.
+
+The suite's own writes to the PIA when it starts are just as careful, so
+a PIA with a lost select line can't switch the OS ROM out from under the
+program, switch BASIC, the self-test ROM or a 130XE's banks in, or start
+an interrupt, whichever register a write lands in:
+
+- **The cartridge** checks the PIA before it writes anything to it (the
+  dead test checked it too, but a select line can let go after that).
+  Only a PIA that passes gets set up and the test that tells an XL/XE
+  from a 400/800, which switches the OS ROM out for a moment; with it bad
+  the machine line says `FOUND: ? (PIA BAD)` and nothing switches port B.
+- **A tape or a disk:** its PIA check reads the control registers first
+  and writes nothing unless they read as the OS left them, and its own
+  test values can't switch anything. The boot disk's loader, between its parts,
+  switches BASIC out only where port B and its control register read
+  differently (with A1 lost they are one register). Two of the boot
+  disk's parts have no room for that and write port B as before: the ROM
+  test's (line 1) and the RAM test on an 8K machine. With A1 stuck at 1
+  that write can enable an interrupt as they load the next part.
+- With A1 stuck at 0 on a real XL/XE the OS's own start-up switches its
+  ROM out before anything of ours runs (its first writes to port B land
+  in the wrong register), so no tape or disk can load: start from the
+  cartridge, whose dead test checks the PIA before it writes anything to
+  it.
 
 #### On an XE Game System
 

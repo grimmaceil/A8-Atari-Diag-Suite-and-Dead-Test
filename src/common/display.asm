@@ -7,13 +7,15 @@
 ; 3 and 4, inputs. So the port's direction register says which machine
 ; this is. On a tape or disk the OS set it, from its own knowledge. On the
 ; cartridge no OS start runs (the dead test hands over to boot.asm's entry
-; directly), so entry sets it by what an XL/XE is: PB0 switches its OS ROM
-; out (machtest.asm). (Not by what $C000 reads: nothing answers there on a
-; 400/800, an idle bus reads back anything, and a chip in its math socket
-; answers there: real 800s were taken for an XL/XE that way.)
-; PIACHK (D3's FX9): with the PIA bad (boot.asm's piachk: PIABAD) there is
-; no port B to read: no PBCTL write (plan call P13), MACHINE stays 0, and
-; the machine line names no machine (info.asm's machinfo).
+; directly), so boot.asm sets it, once its PIA probe passed, by what an
+; XL/XE is: PB0 switches its OS ROM out (machtest.asm). (Not by what $C000
+; reads: nothing answers there on a 400/800, an idle bus reads back
+; anything, and a chip in its math socket answers there: real 800s were
+; taken for an XL/XE that way.)
+; PIACHK (D3's FX9): with the PIA bad (boot.asm's piachk, or on the
+; cartridge its P_PIAF: PIABAD) there is no port B to read: no PBCTL write
+; (plan call P13), MACHINE stays 0, and the machine line names no machine
+; (info.asm's machinfo).
 detect	lda #0
 	sta MACHINE
 	.ifdef PIACHK
@@ -244,7 +246,12 @@ pagebank rol
 	rts
 	.endif
 
-	.ifdef PIACHK		; boot.asm's PIA check (D3's FX9): P_PIAX's macro
-	icl '../deadtest/probe.asm'	; (piachk.asm needs it first)
+	.ifdef PIACHK		; boot.asm's PIA check (D3's FX9): P_PIAF's macro
+	icl '../deadtest/probe.asm'	; (piachk.asm needs it first; the
+	.ifdef ROM		; cartridge's boot uses it itself, before
+DDRA	= $D300			; its set-up: no piachk in its bank 0)
+DDRB	= $D301
+	.else
 	icl '../common/piachk.asm'
+	.endif
 	.endif

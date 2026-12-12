@@ -141,6 +141,11 @@ PIA = {'PIACHK': 1}
 # signals.txt's images column, rows 1 and 12, says so). The typing's
 # clicks and the too-little-RAM tone on the speaker fit every image that
 # has them.
+# NOPBCHK (the flow-first plan's Task 7): a boot disk piece with no room
+# for its loader's port B check (dload.asm's dchain: PORTB $FF only where
+# PORTB and PBCTL read differently, so A1 lost can't put the $FF in PBCTL,
+# an interrupt enabled just before its cli; 8 bytes) keeps v0.16's PORTB
+# $FF; pbchk_report prints which.
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: main RAM; no PIACHK:
           {'NORAMK': 1, 'NOTICKS': 1}),                   # no room, nor the chirp's ticks)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
@@ -1409,17 +1414,20 @@ def build_disk(fast, out=None):
         return BUILD / f'disk-{name.lower()}.bin'
     def pieces():
         mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1,  # (no
-                                                            V16CODES=1))   # PIACHK, nor the new
-        return {'RAM8': BUILD / 'disk-ram8.bin',                           # codes: no room)
+                                                            V16CODES=1,    # PIACHK, nor the new
+                                                            NOPBCHK=1))    # codes, nor the
+        return {'RAM8': BUILD / 'disk-ram8.bin',                           # loader's port B
+                                                                           # check: no room)
                 'RAM16': build_one16('disk-ram16', dict(f, **PIA, DISK=1), '',
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
                 'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (8K: no room for the
                               V16CODES=1, NOSPKERR=1,   # XL/XE replacements' names, nor
-                              NOCRUMB=1),               # the new codes: 3 bytes free; they
+                              NOCRUMB=1, NOPBCHK=1),    # the new codes: 3 bytes free; they
                                                         # take 112 more; nor its loader's
                                                         # low tone on the speaker, 9; nor
-                                                        # test 1's crumb, 5)
+                                                        # test 1's crumb, 5; nor the
+                                                        # loader's port B check, 8)
                 'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
                                                         # numbers: the ROM piece's. The new
                                                         # codes: it has the room, so test 1's
@@ -1764,6 +1772,23 @@ SPKIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k
                         'VIDEO', 'MEM')}}
 
 
+def pbchk_report():
+    """The flow-first plan's Task 7, printed: the boot disk's pieces whose
+    loader (dload.asm's dchain, DC_PB in their labels: not the boot's, which
+    writes no port B) writes PORTB $FF only where PORTB and PBCTL read
+    differently, and those given NOPBCHK (build_disk: no room), which keep
+    v0.16's PORTB $FF."""
+    new, old = [], []
+    for n, w in SPKIMGS.items():
+        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab'):     # (a one-load image's
+            if not f.exists() or 'DC_PB' not in labels(f):        # stage 2: RAM16's loader)
+                continue
+            (old if ' -d:NOPBCHK=' in open(f, encoding='latin-1').read(4096) else new).append(w)
+    print("the boot disk's loader writes port B only where it reads as a port (the flow-first "
+          f"plan's Task 7): {', '.join(dict.fromkeys(new))}; not (no room, v0.16's PORTB $FF): "
+          f"{', '.join(dict.fromkeys(old)) or 'none'}")
+
+
 def speaker_report():
     """The signals' Task 16b, printed: the images and pieces that play the
     fixed signals POKEY played alone on the console speaker too (G7; the
@@ -1957,6 +1982,7 @@ def make(a):
     note_report()
     codes_report()
     speaker_report()
+    pbchk_report()
     crumb_report()
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')

@@ -28,7 +28,7 @@
 ;     P_TIMER), then P_POKEY1: RANDOM gives more than one value in 16 reads,
 ;     then timer 1 runs out (IRQST bit 0, polled: interrupts stay off) across
 ;     two frames.
-;   the PIA (16): piachk (piachk.asm: its reads first, then P_PIAX).
+;   the PIA (16): piachk (piachk.asm: its reads first, then P_PIAF).
 ; Every probe and every wait is counted: the frames by ck_frames (probe.asm's
 ; FRAMESX, stage A's own wait), P_TIMER's under 9 ms, each read loop by X. A
 ; = the parts found bad, R_ROMBAD's bits (0: all four answer). IRQEN and
@@ -51,7 +51,7 @@ CKTRY	= $8A			; ANTIC's tries
 CKRND	= $8B			; RANDOM's first read
 
 	icl '../deadtest/probe.asm'	; (macros: P_POKEY0, P_TIMER, P_POKEY1,
-					; FRAMESX, P_PIAX)
+					; FRAMESX, P_PIAF)
 
 chipchk	CRUMB ANTIC
 	lda #0
@@ -152,10 +152,12 @@ ck_pk	lda #$40		; IRQEN and AUDCTL as the suite has them
 	lda #0
 	sta AUDCTL
 
-; The PIA. piachk's precondition, port B's latch $FF: boot.asm's entry
-; wrote it and lr_pass's BASIC-out write keeps it (bit 1 set), and
-; xlram.asm's underos and xebanks put PORTB back as they read it (PBSAVE:
-; with DDRB $FF, the latch).
+; The PIA: piachk (its reads first, then P_PIAF: no write it makes can
+; switch an XL/XE's memory controller or enable an interrupt, wherever a
+; select fault lands it; the flow-first plan's Task 7). A select line that
+; let go after the boot's probe, with PBCTL's $3C in force (A1 at 0: a
+; write meant for PBCTL lands in port B's latch), meets its reads first
+; (port A and port B there, not $3C): nothing written.
 	CRUMB PIA
 	jsr piachk
 	bcc ck_x

@@ -137,7 +137,8 @@ CARTIN	= BADMASK+$0F	; nonzero: a cartridge sits over RAM, the 8K under it
 			; untested (tape1's cartchk; BADMASK's entry 15, which
 			; nothing else uses or clears)
 PIABAD	= AIABAD+$0F	; 1: the suite's PIA check at its boot found the PIA
-			; bad (boot.asm's piachk, D3's FX9): no machine named
+			; bad (boot.asm's piachk, D3's FX9; the cartridge's
+			; P_PIAF there, the flow-first plan's Task 7): no machine named
 			; (FOUND: ? (PIA BAD), info.asm), MACHINE 0 (detect:
 			; no port B read), so nothing writes PORTB; test 1's OS
 			; lines NOT CHECKED (PIA). AIABAD's entry 15, which only

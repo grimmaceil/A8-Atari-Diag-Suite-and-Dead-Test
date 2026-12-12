@@ -189,6 +189,150 @@ def _writes(t0, t1, n, screens, events, out):
     return [] if c >= n else [f'{t0}-{t1} s: {c} register writes logged, not {n} or more']
 
 
+# Port B's pins on an XL/XE, its memory controller (the flow-first plan's
+# Task 5): sim.py's pin log, a portb pins: line at power-on (naming the
+# machine and the PIA's reset) and one at each change of the pins. (Here
+# since Task 7, the suite's boot's checks; deadtest.py imports them.)
+PINLOG = re.compile(r'^portb pins: ([\d.]+) s \$([0-9A-F]{2})(.*)$', re.M)
+PB_KEEP = {0: 'PB0 (the OS ROM in)', 1: 'PB1 (BASIC out)', 6: "PB6 (the XEGS's game out)",
+           7: 'PB7 (the self-test ROM out)'}
+PB_XE = {4: "PB4 (the 130XE's CPU on main RAM)", 5: "PB5 (the 130XE's ANTIC on main RAM)"}
+
+
+def pb_safe(t0, t1):
+    """('fn', ...): no PIA write moved an XL/XE's memory controller (the
+    flow-first plan's global constraint "every PIA write is failsafe"):
+    from t0 to t1 s port B's pins (sim.py's pin log: those in force at t0,
+    and each change to t1) keep PB0, PB1, PB6 and PB7 at 1, and on a
+    130XE (the log's power-on line names it) PB4 and PB5 too. No pin log
+    at all is a miss too: an older sim.py, or a 400/800's run, which has
+    none (a check that could never fail)."""
+    return ('fn', t1, functools.partial(_pb_safe, t0, t1))
+
+
+def _pb_safe(t0, t1, screens, events, out):
+    log = [(float(t), int(v, 16), rest) for t, v, rest in PINLOG.findall(out)]
+    if not log:
+        return ["no portb pins: line (sim.py's pin log, an XL/XE's run only): nothing to judge"]
+    keep = {**PB_KEEP, **(PB_XE if '130XE' in log[0][2] else {})}
+    # the pins in force at t0 (the last change before it), then every
+    # change from t0 to t1: several can share a printed time
+    span = [x for x in log if x[0] < t0][-1:] + [x for x in log if t0 <= x[0] <= t1]
+    for t, v, _ in span:
+        low = [name for bit, name in sorted(keep.items()) if not v >> bit & 1]
+        if low:
+            return [f'{t0}-{t1} s: port B\'s pins ${v:02X} from {max(t, t0):.3f} s: '
+                    f'{", ".join(low)} at 0']
+    return []
+
+
+# The PIA's control registers (the flow-first plan's Task 7): sim.py's ctl
+# log (--ctllog), a pia ctl: line at power-on and one at each change of
+# either, bits 0-5 as written where the PIA decoded the write. The rules
+# (the PIA write table, .superpowers/sdd/2026-12-01-flow-first/
+# pia-write-table.md, 1.5 and 1.6, the R6520 data sheet's control
+# register, pp 6-7; ruling F10): no interrupt enabled, bit 0 (CA1's, CB1's)
+# never set, nor bit 3 while bit 5 is clear (CA2's, CB2's, input mode);
+# CA2 and CB2 never driven low (bits 5-3 never 100, 101 or 110); an input
+# (bits 5-3 000 or 010) only while a probe runs, so it is put back within
+# CTL_IN s.
+CTLLOG = re.compile(r'^pia ctl: ([\d.]+) s CRA \$([0-9A-F]{2}) CRB \$([0-9A-F]{2})', re.M)
+CTL_IN = 0.01                   # s: an input mode's longest stay (a probe's: tens of cycles)
+
+
+def ctl_bad(v):
+    """What control register value v (bits 0-5) breaks, in words, or ''."""
+    mode = v >> 3 & 7
+    return ('an interrupt enabled (bit 0)' if v & 1
+            else f'CA2/CB2 driven low (bits 5-3 {mode:03b})' if mode in (4, 5, 6)
+            else "CA2/CB2's interrupt enabled (bit 3, bit 5 clear)" if mode in (1, 3) else '')
+
+
+def ctl_safe(t0, t1):
+    """('fn', ...): the PIA's control registers (sim.py's ctl log: those in
+    force at t0, each change to t1) keep the rules above from t0 to t1 s;
+    an input mode not put back within CTL_IN s is a miss. No ctl log (the
+    check gives --ctllog) is a miss too."""
+    return ('fn', t1, functools.partial(_ctl_safe, t0, t1))
+
+
+def _ctl_safe(t0, t1, screens, events, out):
+    log = [(float(t), int(a, 16), int(b, 16)) for t, a, b in CTLLOG.findall(out)]
+    if not log:
+        return ['no pia ctl: line (sim.py --ctllog): nothing to judge']
+    # each register's first change from its power-on value (a reset's 0,
+    # or A1 at 0 from power-on, which no write can reach, is no probe's)
+    moved = [next((x[0] for x in log if x[1 + r] != log[0][1 + r]), None) for r in (0, 1)]
+    span = [x for x in log if x[0] < t0][-1:] + [x for x in log if t0 <= x[0] <= t1]
+    for i, (t, *regs) in enumerate(span):
+        for r, (name, v) in enumerate(zip(('CRA', 'CRB'), regs)):
+            why = ctl_bad(v)
+            if not why and not v & 0x20 and moved[r] is not None and t >= moved[r]:
+                back = next((x[0] for x in span[i + 1:] if x[1 + r] & 0x20), None)
+                if (back if back is not None else t1) - max(t, t0) > CTL_IN:
+                    why = (f'CA2/CB2 an input (bits 5-3 {v >> 3 & 7:03b}) '
+                           + (f'until {back:.3f} s' if back is not None else f'to {t1} s')
+                           + f', more than {CTL_IN} s: not a probe\'s, not put back')
+            if why:
+                return [f'{t0}-{t1} s: {name} ${v:02X} from {max(t, t0):.3f} s: {why}']
+    return []
+
+
+# The suite's boot after the dead test's hand-over (the flow-first plan's
+# Task 7): the window starts at sim.py's hand-over at line.
+HANDOVER = re.compile(r'^hand-over at ([\d.]+) s', re.M)
+
+
+def suite_safe(span, t1):
+    """('fn', t1, ...): from the dead test's hand-over (sim.py's hand-over
+    at line) to span s after, pb_safe and ctl_safe: the suite's boot keeps
+    port B's pins and the control registers by the rules whatever select
+    fault starts there (sim.py --piaaat ho). No hand-over is a miss. t1:
+    the run's end (at least the hand-over + span)."""
+    return ('fn', t1, functools.partial(_suite_safe, span))
+
+
+def _suite_safe(span, screens, events, out):
+    m = HANDOVER.search(out)
+    if not m:
+        return ['no hand-over at line: the suite was never reached']
+    t0 = float(m[1])
+    return (_pb_safe(t0, t0 + span, screens, events, out)
+            + _ctl_safe(t0, t0 + span, screens, events, out))
+
+
+def chipbank():
+    """The cartridge's chips bank (src/cart/chipbank.asm's CHIPBANK, build.py's
+    CHIPBK), from build/cart8m-chip.lab; None with no build."""
+    path = BUILD / 'cart8m-chip.lab'
+    if not path.exists():
+        return None
+    return {p[2].upper(): int(p[1], 16) for p in (ln.split() for ln in
+            path.read_text(encoding='latin-1').splitlines()) if len(p) == 3}.get('CHIPBANK')
+
+
+def chips_safe(t, span, t1):
+    """('fn', t1, ...): pb_safe and ctl_safe from the first switch into the
+    chips bank (chipbank()) after t s (the cartridge: line) to span s
+    after: its piachk (common/chipchk.asm, its last probe, about 0.1 s in).
+    The window starts 0.01 s after the switch: the cartridge: line's times
+    are to 0.01 s, the pin log's to 0.001 s, and the bank 4 test's last
+    switch back (PB0 in, just before the chips bank) can share the
+    switch's printed hundredth (37.433 s and 37.43 s on XL3). Never
+    entered by t1 s is a miss."""
+    return ('fn', t1, functools.partial(_chips_safe, t, span, t1))
+
+
+def _chips_safe(t, span, t1, screens, events, out):
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    at = next((float(s) for s, b in re.findall(r'([\d.]+) s bank (\d+)', m[1] if m else '')
+               if int(b) == chipbank() and float(s) >= t), None)
+    if at is None or at > t1:
+        return [f'by {t1} s: the chips bank (bank {chipbank()}) never entered after {t} s']
+    return (_pb_safe(at + 0.01, at + span, screens, events, out)
+            + _ctl_safe(at + 0.01, at + span, screens, events, out))
+
+
 CLOCKS = (63921, 15700)         # Hz: POKEY's 64 kHz clock, and its 15 kHz one (AUDCTL bit 0)
 FRAME_S = 262 / LINES_PER_S     # s: a frame (NTSC's 262 lines)
 NOTE_RUN = 1.5                  # s: notes() runs on past its window, so a note that starts
@@ -1042,6 +1186,81 @@ CHECKS = {
                          (T1U8X, 'OS $E000   REV 2             $397BAA67'),
                          (T1U8X, '!unstable'), (T1U8X, 'TEST 1 fail, ITEMS 3')]),
 
+    # The suite's boot writes the PIA failsafe too (the flow-first plan's
+    # Task 7; Mike: every PIA write failsafe, re-review R2; the PIA write
+    # table, .superpowers/sdd/2026-12-01-flow-first/pia-write-table.md,
+    # section 3). A select fault there from power-on never reaches the
+    # cartridge's suite: the dead test's hand-over refuses it (its gate,
+    # probe.asm's P_PIAF). So the fault starts at the hand-over (sim.py
+    # --piaaat ho: from the suite's first instruction on), where it meets
+    # the PIA as the dead test's round left it (port B's latch $FF, the
+    # direction registers selected) on the fault core's reset and on a
+    # 6520's alike (--piareset real: the round set the latch before any
+    # DDRB write, so both resets come to the same PIA). From there to 60 s
+    # on (the boot, the RAM test and its summary) port B's pins keep the OS
+    # ROM in, BASIC and the self-test out and a 130XE's main RAM (pb_safe),
+    # and the control registers enable no interrupt and drive neither CA2
+    # nor CB2 low, an input only while a probe runs (ctl_safe). RED on
+    # 0.16.5's build (boot.asm's set-up and machine test before piachk): A0
+    # at 1, the machine test switched PB0 for real (pins $FE at 17.353 s);
+    # A1 at 1, the set-up's PORTB $FF landed in PBCTL ($3F: CB1's interrupt
+    # enabled). Covers, PASS before and after: A0 at 0 (port B out of reach)
+    # and A1 at 0 (every write meant for port B in DDRB, the latch $FF: no
+    # pin can move, no control register can be reached)
+    **{f'pb-safe-suite-{f}-{v}-{m}-{r}': ('diag-cart-8mbit.car',
+                                          mach + GO8M + ['--pia' + f, v, '--piaaat', 'ho',
+                                                         '--ctllog'] + reset,
+                                          [suite_safe(60, T_GO + 61)])
+       for f in ('a0', 'a1') for v in '01' for m, mach in (('xl', XL3), ('xe', XE3))
+       for r, reset in (('core', []), ('real', ['--piareset', 'real']))},
+    # A select line that lets go after the boot (from 20 s: the suite's RAM
+    # test), with the boot's PBCTL $3C in force. A1 at 0: a write meant for
+    # PBCTL now lands in port B's latch; the chips bank's piachk (common/
+    # chipchk.asm, after the RAM test: 37.4 s on XL3) reads PACTL and PBCTL
+    # first (port A and port B there: not $3C) and writes nothing. A1 at 1:
+    # its reads first pass (the control registers themselves, $3C), and
+    # its probe's values land in them. From its start, 3 s: pb_safe and
+    # ctl_safe (chips_safe; the bank 4 test before it switches PB0 on
+    # purpose, the PIA proved at the boot, at 32.6 s, and a 130XE's bank
+    # test its banks: outside the window). The 130XE's RAM test runs longer
+    # (its banks still under test at 60 s): its look is at 120 s. RED on
+    # 0.16.5's build: A1 at 1, P_PIAX's DDRA $55 in PACTL (CA1's interrupt
+    # enabled). A1 at 0 is a cover, PASS before and after; the mutant
+    # without piachk's reads first (its $38 for PBCTL in the latch: the OS
+    # ROM out) FAILs it
+    **{f'pb-safe-suite-late-a1-{v}-{m}': ('diag-cart-8mbit.car',
+                                          mach + GO8M + ['--piaa1', v, '--piaaat', '20',
+                                                         '--ctllog'],
+                                          [chips_safe(20, 3, t1)])
+       for v in '01' for m, mach, t1 in (('xl', XL3, 60), ('xe', XE3, 120))},
+    # The tapes (the 32K tape: its boot has piachk; the boot disk's in
+    # disktest.py) boot through the OS, whose cold start sets the PIA. The
+    # brief's rows were A1 at 0 and A0 at 1 from power-on on both resets;
+    # re-planned from the table's 3.2: the fault core's reset only, which
+    # sim.py starts a tape in (--piareset real refuses a tape: the OS's
+    # cold start isn't modelled). On a 6520 with A1 at 0 the XL OS's own
+    # PORTB $FF lands in DDRB with the latch at 0 ($C4FA) and switches its
+    # ROM out under itself: no tape boots, nothing of the suite's runs; with
+    # A0 at 1 its PBCTL $3C reaches CRB before its PORTB $FF, so it leaves
+    # the PIA as the core's reset does (the latch $FF, DDRB $FF, CRB $3C):
+    # the core's row is that row too. Added: A1 at 1 (the table's: every
+    # port write in a control register) and A1 at 0 from 0.01 s (-late:
+    # after the OS's set-up, PBCTL $3C in force, so a write meant for
+    # PBCTL lands in port B's latch). From power-on to 60 s (the boot, the
+    # RAM test, its summary) pb_safe and ctl_safe. All covers, PASS before
+    # and after: A1 at 0 and A0 at 1 (nothing written reaches a pin, or a
+    # control register against the rules); A1 at 1 (lr_pass's BASIC-out
+    # write reaches PBCTL, $3E, so piachk's reads first fail and its P_PIAX
+    # never ran: pb-safe-suite-late-a1-1-* is that probe's RED); -late
+    # (piachk reads first: port B there, not $3C, so nothing written). The
+    # mutant without piachk's reads first FAILs -late (its $38 for PBCTL
+    # in the latch: the OS ROM out)
+    **{f'pb-safe-tape32-{f}-{v}{late}-{m}': ('diag-32k-xl-xe.cas',
+                                             mach + ['--pia' + f, v, '--ctllog'] + at,
+                                             [pb_safe(0, 60), ctl_safe(0, 60)])
+       for f, v, late, at in (('a1', '0', '', []), ('a0', '1', '', []), ('a1', '1', '', []),
+                              ('a1', '0', '-late', ['--piaaat', '0.01']))
+       for m, mach in (('xl', XL3), ('xe', XE3))},
     # D3's FX9 (plan call P13): the suite checks the PIA before its machine
     # line, and test 1 and the bank 4 test check port B as a live port.
     # t1-xl-pia-a1h-30: A1 (the PIA's RS0) at 1 from 30 s, on the XL/XE as

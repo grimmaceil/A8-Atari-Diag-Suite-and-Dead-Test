@@ -121,6 +121,7 @@ from mkromid import chipline, line   # noqa: E402
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
 from carttest import GO8M, T_GO   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
+from carttest import PINLOG, pb_safe, _pb_safe   # noqa: E402, F401 (port B's pins: Tasks 5-7)
 from carttest import notegap, notes   # noqa: E402 (voice 1's notes: the signals' Task 13)
 from carttest import spknotes   # noqa: E402 (the speaker's: the signals' Task 15, shared since 16a)
 from carttest import notes_span, sig_items   # noqa: E402 (several faults' notes: Task 16a)
@@ -1264,39 +1265,8 @@ def _passcrumb(part, t1, screens, events, out):
 
 
 # Port B's pins on an XL/XE, its memory controller (the flow-first plan's
-# Task 5): sim.py's pin log, a portb pins: line at power-on (naming the
-# machine and the PIA's reset) and one at each change of the pins.
-PINLOG = re.compile(r'^portb pins: ([\d.]+) s \$([0-9A-F]{2})(.*)$', re.M)
-PB_KEEP = {0: 'PB0 (the OS ROM in)', 1: 'PB1 (BASIC out)', 6: "PB6 (the XEGS's game out)",
-           7: 'PB7 (the self-test ROM out)'}
-PB_XE = {4: "PB4 (the 130XE's CPU on main RAM)", 5: "PB5 (the 130XE's ANTIC on main RAM)"}
-
-
-def pb_safe(t0, t1):
-    """('fn', ...): no PIA write moved an XL/XE's memory controller (the
-    flow-first plan's global constraint "every PIA write is failsafe"):
-    from t0 to t1 s port B's pins (sim.py's pin log: those in force at t0,
-    and each change to t1) keep PB0, PB1, PB6 and PB7 at 1, and on a
-    130XE (the log's power-on line names it) PB4 and PB5 too. No pin log
-    at all is a miss too: an older sim.py, or a 400/800's run, which has
-    none (a check that could never fail)."""
-    return ('fn', t1, functools.partial(_pb_safe, t0, t1))
-
-
-def _pb_safe(t0, t1, screens, events, out):
-    log = [(float(t), int(v, 16), rest) for t, v, rest in PINLOG.findall(out)]
-    if not log:
-        return ["no portb pins: line (sim.py's pin log, an XL/XE's run only): nothing to judge"]
-    keep = {**PB_KEEP, **(PB_XE if '130XE' in log[0][2] else {})}
-    # the pins in force at t0 (the last change before it), then every
-    # change from t0 to t1: several can share a printed time
-    span = [x for x in log if x[0] < t0][-1:] + [x for x in log if t0 <= x[0] <= t1]
-    for t, v, _ in span:
-        low = [name for bit, name in sorted(keep.items()) if not v >> bit & 1]
-        if low:
-            return [f'{t0}-{t1} s: port B\'s pins ${v:02X} from {max(t, t0):.3f} s: '
-                    f'{", ".join(low)} at 0']
-    return []
+# Task 5): pb_safe and the pin log's helpers are carttest.py's (imported
+# above: the suite's boot's checks use them too, Task 7).
 
 
 def pb_safe_stagea(t1):
@@ -4484,6 +4454,7 @@ def static():
         print(' ', m)
     return (len(bad) + static_rid(table) + static_vstuck() + static_piaa()
             + static_pokey() + static_timers() + static_bus() + static_store() + static_pb_safe()
+            + static_ctl_safe()
             + static_serial()
             + static_speaker(table)
             + static_stagea_timer()
@@ -5152,8 +5123,9 @@ def static_suite_piachk():
     but NOPIA's, no room), the suite's PIA check (common/piachk.asm) comes
     just before the machine test: JSR PIACHK, then only its carry's store
     (LDA #0, ROL, STA PIABAD), then JSR DETECT, each JSR to its label's
-    address; and in NOPIA's images no JSR PIACHK at all. Read from each
-    image's listing (build/<name>.lst, lst_code)."""
+    address; and in NOPIA's images no JSR PIACHK at all. The cartridge's
+    bank 0 (the flow-first plan's Task 7: static_cart_pia) has its own.
+    Read from each image's listing (build/<name>.lst, lst_code)."""
     import build
     bad, have = [], []
     for n in build.PIABOOT:
@@ -5161,6 +5133,12 @@ def static_suite_piachk():
         code = lst_code(BUILD / f'{n}.lst')
         calls = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'PIACHK']
         dets = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'DETECT']
+        if n == CARTBOOT:
+            miss = static_cart_pia(lab, code, calls, dets)
+            bad += [f'{n}: {m}' for m in miss]
+            if not miss:
+                have.append(n)
+            continue
         if n in build.NOPIA:
             if calls:
                 bad.append(f'{n}: JSR PIACHK at ${code[calls[0]][0]:04X}, but build.py has no '
@@ -5183,11 +5161,55 @@ def static_suite_piachk():
                 bad.append(f'{n}: ${pc:04X} is {op.hex()}, not JSR {name} (${lab[name]:04X})')
         have.append(n)
     print(f"the suite's PIA check just before its machine test (FX9: JSR PIACHK, its carry to "
-          f"PIABAD, JSR DETECT): {len(have)} images, none in the {len(build.NOPIA)} without room: "
-          f'{"PASS" if not bad else "FAIL"}')
+          f"PIABAD, JSR DETECT; the cartridge's bank 0: P_PIAF before any write but PACTL's, "
+          f"the set-up and the machine test on its ok way): {len(have)} images, none in the "
+          f'{len(build.NOPIA)} without room: {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)
+
+
+CARTBOOT = 'cart8m-ram'         # the cartridge's bank 0 (build.py's PIABOOT)
+PIAREGS = {'PORTA', 'PORTB', 'PACTL', 'PBCTL', 'DDRA', 'DDRB'}
+
+
+def static_cart_pia(lab, code, calls, dets):
+    """The cartridge's bank 0 (the flow-first plan's Task 7, boot.asm): its
+    PIA proved by probe.asm's P_PIAF (its first instruction LDX PBCTL)
+    before anything else is written to the PIA, but entry's STA PACTL (the
+    motor off, $3C: harmless wherever a select fault lands it); its three
+    ways out to BP_OK (the set-up and MACHTEST: every other PIA write the
+    boot makes before detect is P_PIAF's own or at BP_OK and after) and
+    BP_NO (INC PIABAD); no JSR PIACHK; one JSR DETECT, after it all. The
+    misses (strings)."""
+    miss = []
+    if calls:
+        miss.append(f'JSR PIACHK at ${code[calls[0]][0]:04X}: its boot uses P_PIAF itself')
+    probe = next((i for i, (_, m, a) in enumerate(code) if (m, a.upper()) == ('LDX', 'PBCTL')), None)
+    if probe is None or len(dets) != 1 or dets[0] < probe:
+        return miss + [f'no LDX PBCTL (P_PIAF) before its one JSR DETECT ({len(dets)})']
+    writes = lambda i0, i1: [(pc, m, a.upper()) for pc, m, a in code[i0:i1]
+                             if m in ('STA', 'STX', 'STY') and a.upper() in PIAREGS]
+    early = writes(0, probe)
+    if [(m, a) for _, m, a in early] != [('STA', 'PACTL')]:
+        miss.append(f'PIA writes before P_PIAF: {early}, not entry\'s STA PACTL alone')
+    for k in ('BP_OK', 'BP_NO', 'BP_X'):
+        if k not in lab:
+            return miss + [f'no {k} in its labels']
+    ways = [a.upper() for _, m, a in code[probe:dets[0]] if m == 'JMP']
+    if sorted(set(ways) & {'BP_OK', 'BP_NO'}) != ['BP_NO', 'BP_OK'] or ways.count('BP_NO') != 2:
+        miss.append(f"P_PIAF's ways out {ways}: not ok to BP_OK, sel and bad to BP_NO")
+    at = {pc: (m, a.upper()) for pc, m, a in code}
+    if at.get(lab['BP_NO']) != ('INC', 'PIABAD'):
+        miss.append(f"BP_NO (${lab['BP_NO']:04X}) is {at.get(lab['BP_NO'])}, not INC PIABAD")
+    setup = [(pc, m, a) for pc, m, a in writes(probe, dets[0])
+             if a not in ('DDRB', 'PBCTL') or pc >= lab['BP_OK']]
+    if any(pc < lab['BP_OK'] for pc, _, _ in setup):
+        miss.append(f'PIA writes past P_PIAF before BP_OK: '
+                    f'{[x for x in setup if x[0] < lab["BP_OK"]]}')
+    if not any(a == 'PORTB' and pc >= lab['BP_OK'] for pc, _, a in setup):
+        miss.append('no set-up (STA PORTB) at BP_OK or after')
+    return miss
 
 
 def static_piaa():
@@ -6324,6 +6346,47 @@ def static_pb_safe():
                        f'{"PASS" if want else "FAIL"}, not {"FAIL" if want else "PASS"}')
     print(f'sim.py\'s port B pin log and --piareset real; pb_safe (PB0 driven low: FAIL; '
           f'no pin log: FAIL; PB4 on a 130XE only; its window): {"PASS" if not bad else "FAIL"}')
+    for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def static_ctl_safe():
+    """sim.py's ctl log (--ctllog) and carttest.py's ctl_safe (the flow-first
+    plan's Task 7). The hand-made 8K cartridge (pbsafe_image, as
+    static_pb_safe) run with --ctllog on an XL logs its PBCTL writes ($38,
+    $3C, $38: no rule broken, ctl_safe PASSes); --piaa1 1 lands its DDRB
+    and PORTB writes in PBCTL ($01 first: bit 0, ctl_safe FAILs); no ctl
+    log, ctl_safe FAILs (its vacuity guard). On hand-made logs: bit 0, bit 3 with bit 5 clear, and modes
+    100, 101, 110 FAIL; an input (000) put back within CTL_IN PASSes, one
+    that stays FAILs; the power-on state's input (A1 at 0 from power-on:
+    never written) PASSes."""
+    import carttest
+    bad = []
+    image = pbsafe_image()
+    for args, want in (([], False), (['--piaa1', '1'], True)):
+        out = carttest.sim(image, ['--xl', '--ctllog'] + args, 1)[2]
+        if bool(carttest._ctl_safe(0, 1, {}, [], out)) != want:
+            bad.append(f'the hand-made cartridge {" ".join(args) or "wired"}: ctl_safe '
+                       f'{carttest._ctl_safe(0, 1, {}, [], out) or "PASSed"}, not '
+                       f'{"a FAIL" if want else "a PASS"}')
+    if not carttest._ctl_safe(0, 1, {}, [], 'no log here\n'):
+        bad.append('no pia ctl: line: ctl_safe PASSed')
+    head = 'pia ctl: 0.000 s CRA $3C CRB $3C at power-on\n'
+    for line, want in (('pia ctl: 0.500 s CRA $3C CRB $3D', True),
+                       ('pia ctl: 0.500 s CRA $3C CRB $0C', True),
+                       ('pia ctl: 0.500 s CRA $2C CRB $3C', True),
+                       ('pia ctl: 0.500 s CRA $3C CRB $34', True),
+                       ('pia ctl: 0.500 s CRA $3C CRB $00', True),
+                       ('pia ctl: 0.500 s CRA $3C CRB $00\npia ctl: 0.500 s CRA $3C CRB $38', False),
+                       ('pia ctl: 0.500 s CRA $3C CRB $38', False)):
+        if bool(carttest._ctl_safe(0, 1, {}, [], head + line + '\n')) != want:
+            bad.append(f'ctl_safe on {line!r}: {"PASS" if want else "FAIL"}, '
+                       f'not {"FAIL" if want else "PASS"}')
+    if carttest._ctl_safe(0, 1, {}, [], 'pia ctl: 0.000 s CRA $00 CRB $00 at power-on\n'):
+        bad.append("ctl_safe FAILed the power-on state's inputs (no write reached them)")
+    print(f"sim.py's ctl log and ctl_safe (an interrupt enabled, CA2/CB2 driven low or left an "
+          f'input: FAIL; no ctl log: FAIL): {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)
