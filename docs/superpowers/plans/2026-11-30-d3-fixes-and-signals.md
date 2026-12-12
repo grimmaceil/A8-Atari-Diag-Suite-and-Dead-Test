@@ -1306,7 +1306,7 @@ The docs come before the final review, so the review sees them; C2 comes after t
 - `docs/FAULTS-MENU.md`: `:38-41`, `:345-355`.
 - `docs/TEST-SCRIPT.txt`: `:61-63`.
 - `README.md`: its fault-core section, wherever it names `boot0.rom`.
-- **Create `docs/kit/README.txt`:** the kit's README, corrected. The kit's README is not in the core repo: it is `_faultcore\README.txt` on Mike's SD card (`\\mister\sdcard\_faultcore\README.txt:5`: "boot0.rom (Atari XL/XE OS rev 2, 16K, CRC 1F9CD270)"; read only), and the core's `git ls-files` has no `README.txt` (Part B's `task-8b-report.md:75`: it was already in both `_faultcore` folders). C1 starts from a copy read from the SD card (read only), fixes its OS lines as FX6's last row says, and tracks it. Mike copies it to the SD card and the NAS himself (Task 20's M13); agents never write either.
+- **Create `docs/kit/README.txt`:** the kit's README, corrected. The kit's README is not in the core repo: it is `_faultcore\README.txt` on Mike's SD card (`_faultcore\README.txt:5` there: "boot0.rom (Atari XL/XE OS rev 2, 16K, CRC 1F9CD270)"; read only), and the core's `git ls-files` has no `README.txt` (Part B's `task-8b-report.md:75`: it was already in both `_faultcore` folders). C1 starts from a copy read from the SD card (read only), fixes its OS lines as FX6's last row says, and tracks it. Mike copies it to the SD card and the NAS himself (Task 20's M13); agents never write either.
 
 **Interfaces:** none.
 
