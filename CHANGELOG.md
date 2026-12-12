@@ -7,6 +7,11 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Deployed builds:**
+    - **v0.16.1** (2026-12-12): Task 6 (a failsafe PIA probe before the RAM test;
+      the RAM test stores nothing in a bad PIA) with its two fix rounds; 13 known
+      PIA gaps, listed in the guide's "This build's known gaps". `.car` md5
+      bfb694d8.
   - **Build numbers** (2026-12-12; Mike: "v0.x is release and pushed
     version where v0.16.x x is a change round locally"): every deploy to
     the share gets the next build number, v0.16.N, shown on every title

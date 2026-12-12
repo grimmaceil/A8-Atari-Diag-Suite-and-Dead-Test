@@ -1,6 +1,6 @@
 # POKEY out: the dead test stays and cycles its tests (design)
 
-Date: 2026-12-11. Branch `rom-id`. This design amends the flow-first plan
+Date: 2026-12-11. Branch `rom-id`. **Approved by Mike, 2026-12-12** ("approve the POKEY-out design too"); built first by `docs/superpowers/plans/2026-12-12-pokey-out-first.md`. This design amends the flow-first plan
 (`docs/superpowers/plans/2026-12-01-flow-first.md`). It mostly changes Task 11, and it also touches
 Tasks 12, 13, 15, 17 and 18. Ledger: `.superpowers/sdd/2026-12-01-flow-first/progress.md`.
 
