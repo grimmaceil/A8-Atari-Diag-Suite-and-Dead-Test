@@ -311,26 +311,33 @@ def chipbank():
             path.read_text(encoding='latin-1').splitlines()) if len(p) == 3}.get('CHIPBANK')
 
 
-def chips_safe(t, span, t1):
-    """('fn', t1, ...): pb_safe and ctl_safe from the first switch into the
-    chips bank (chipbank()) after t s (the cartridge: line) to span s
-    after: its piachk (common/chipchk.asm, its last probe, about 0.1 s in).
-    The window starts 0.01 s after the switch: the cartridge: line's times
-    are to 0.01 s, the pin log's to 0.001 s, and the bank 4 test's last
-    switch back (PB0 in, just before the chips bank) can share the
-    switch's printed hundredth (37.433 s and 37.43 s on XL3). Never
-    entered by t1 s is a miss."""
-    return ('fn', t1, functools.partial(_chips_safe, t, span, t1))
+def bank_safe(bank, t, span, t1):
+    """('fn', t1, ...): pb_safe and ctl_safe from the first switch into
+    bank (a number, or 'chips': chipbank()) after t s (the cartridge:
+    line) to span s after. The window starts 0.01 s after the switch: the
+    cartridge: line's times are to 0.01 s, the pin log's to 0.001 s, and a
+    switch made on purpose just before the bank (the bank 4 test's last,
+    PB0 in, before the chips bank) can share the switch's printed
+    hundredth (37.433 s and 37.43 s on XL3, Task 7's build). Never entered by t1 s is a
+    miss."""
+    return ('fn', t1, functools.partial(_bank_safe, bank, t, span, t1))
 
 
-def _chips_safe(t, span, t1, screens, events, out):
+def _bank_safe(bank, t, span, t1, screens, events, out):
+    b = chipbank() if bank == 'chips' else bank
     m = re.search(r'^cartridge: (.*)$', out, re.M)
-    at = next((float(s) for s, b in re.findall(r'([\d.]+) s bank (\d+)', m[1] if m else '')
-               if int(b) == chipbank() and float(s) >= t), None)
+    at = next((float(s) for s, n in re.findall(r'([\d.]+) s bank (\d+)', m[1] if m else '')
+               if int(n) == b and float(s) >= t), None)
     if at is None or at > t1:
-        return [f'by {t1} s: the chips bank (bank {chipbank()}) never entered after {t} s']
+        return [f'by {t1} s: bank {b} never entered after {t} s']
     return (_pb_safe(at + 0.01, at + span, screens, events, out)
             + _ctl_safe(at + 0.01, at + span, screens, events, out))
+
+
+def chips_safe(t, span, t1):
+    """bank_safe for the chips bank: its piachk (common/chipchk.asm, its
+    last probe, about 0.1 s in)."""
+    return bank_safe('chips', t, span, t1)
 
 
 CLOCKS = (63921, 15700)         # Hz: POKEY's 64 kHz clock, and its 15 kHz one (AUDCTL bit 0)
@@ -1216,12 +1223,12 @@ CHECKS = {
     # A select line that lets go after the boot (from 20 s: the suite's RAM
     # test), with the boot's PBCTL $3C in force. A1 at 0: a write meant for
     # PBCTL now lands in port B's latch; the chips bank's piachk (common/
-    # chipchk.asm, after the RAM test: 37.4 s on XL3) reads PACTL and PBCTL
+    # chipchk.asm, after the RAM test: about 37.1 s on XL3) reads PACTL and PBCTL
     # first (port A and port B there: not $3C) and writes nothing. A1 at 1:
     # its reads first pass (the control registers themselves, $3C), and
     # its probe's values land in them. From its start, 3 s: pb_safe and
     # ctl_safe (chips_safe; the bank 4 test before it switches PB0 on
-    # purpose, the PIA proved at the boot, at 32.6 s, and a 130XE's bank
+    # purpose, the PIA proved at the boot, about 4.8 s before, and a 130XE's bank
     # test its banks: outside the window). The 130XE's RAM test runs longer
     # (its banks still under test at 60 s): its look is at 120 s. RED on
     # 0.16.5's build: A1 at 1, P_PIAX's DDRA $55 in PACTL (CA1's interrupt
@@ -1233,6 +1240,36 @@ CHECKS = {
                                                          '--ctllog'],
                                           [chips_safe(20, 3, t1)])
        for v in '01' for m, mach, t1 in (('xl', XL3, 60), ('xe', XE3, 120))},
+    # Bank 0's other two ways in (Task 7's fix round 1, the review's I1),
+    # both with the boot's set-up's PBCTL $3C in force, so with A1 at 0 from
+    # after the boot $D303 is port B's latch: the boot's probe must read
+    # PACTL and PBCTL first (both $3C, or nothing written) before P_PIAF's
+    # step 2 writes $D303 $00 (the latch 0 with DDRB $FF: every pin low).
+    # -again: the RAM test again from the menu (line 0, tape1's again: jmp
+    # lowram, no entry): GO8M, S held at 22 s (no RAM test: test 1, then
+    # the menu), START at 46, '0' at 48 (bank 0 again at 48.30 s), A1 at 0
+    # from 47 s; pb_safe and ctl_safe 47-55 s. -memback: the long memory
+    # test's way back (tape2's backcart: $D500, jmp $A000, entry): the long
+    # test from the menu (--auto --walk 9, from 63.1 s), a key at 80 s (it
+    # stops at its pass's end), its summary's key back to bank 0 (108.61 s
+    # on XL3), A1 at 0 from 80 s; from the way back 3 s (bank_safe: the
+    # long test's own PB0 and bank switches, made on purpose with the PIA
+    # proved at the boot, are before it). The XL/XE only: a 130XE's long
+    # test pass runs past 180 s (memback's way back not reached by then:
+    # costly), and the way back is the same code on both (entry, the same
+    # guard), which -again-xe covers with the same PBCTL $3C. RED on
+    # 79b02ea's build: pins $00 at 48.973 s (-again, both machines) and at
+    # 109.433 s (-memback-xl), P_PIAF's $00 in the latch
+    **{f'pb-safe-suite-again-a1-0-{m}': ('diag-cart-8mbit.car',
+                                         mach + ['--kb', f'{GO8M_KEY},BE:22:1,32:48:0.3',
+                                                 '--con', 'START:46', '--piaa1', '0',
+                                                 '--piaaat', '47', '--ctllog'],
+                                         [pb_safe(47, 55), ctl_safe(47, 55)])
+       for m, mach in (('xl', XL3), ('xe', XE3))},
+    'pb-safe-suite-memback-a1-0-xl': ('diag-cart-8mbit.car',
+                                      XL3 + GO8M + ['--auto', '--walk', '9', '--key', '80',
+                                                    '--piaa1', '0', '--piaaat', '80', '--ctllog'],
+                                      [bank_safe(0, 100, 3, 115)]),
     # The tapes (the 32K tape: its boot has piachk; the boot disk's in
     # disktest.py) boot through the OS, whose cold start sets the PIA. The
     # brief's rows were A1 at 0 and A0 at 1 from power-on on both resets;

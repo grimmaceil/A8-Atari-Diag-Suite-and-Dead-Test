@@ -2464,11 +2464,22 @@ As built:
   and disks, and gives the cartridge `DDRA` and `DDRB`). Why not at
   `entry`: the verdict must reach `PIABAD`, and from `entry` to `lr_pass`
   there is no RAM and S is the short check's (`stuck.asm`); after the
-  RAM size the stack is proved and BSS cleared. And `P_PIAF` needs no
-  reads first there (`piachk`'s, below): from the hand-over to it nothing
-  writes PBCTL, so CRB's bit 2 is the round's 0 and A1 at 0 can't turn
-  its step 2's $D303 $00 into a write to port B's latch (`entry`'s PACTL
-  $3C reaches CRB only with A0 at 1, where $D303 is CRB itself).
+  RAM size the stack is proved and BSS cleared. Before `P_PIAF`, the
+  reads first where PBCTL reads bit 2 set (`bp_pf`, fix round 1: the
+  review's I1): PACTL and PBCTL `AND #$3F` must both read $3C, else
+  `jmp bp_no` with nothing written (`piachk`'s step 1). Bank 0's boot has
+  three ways in. From the hand-over (`entry`) PBCTL is the round's $38,
+  bit 2 clear, and `P_PIAF`'s step 1 writes no control register (`entry`'s
+  PACTL $3C reaches CRB only with A0 at 1, where $D303 is CRB itself, and
+  the reads first then read CRB twice, $3C, and go on). But the RAM test
+  again from the menu (tape1's `again`: `jmp lowram`, no `entry`) and the
+  long memory test's way back (tape2's `backcart`: `jmp $A000`, `entry`)
+  come with the set-up's PBCTL $3C in force, and with A1 at 0 from after
+  the boot $D303 is then port B's latch: unguarded, `P_PIAF`'s step 2
+  ($D303 $00) drove every pin low (DDRB $FF; `pb-safe-suite-again-*`,
+  `pb-safe-suite-memback-xl`: pins $00 at 48.973 s and 109.433 s on
+  79b02ea's build). With A1 at 0 the reads first are port A's and port
+  B's pins ($FF): bad, nothing written. 28 bytes.
 - **`piachk`** (`piachk.asm`, the tapes, the disks and the cartridge's
   chips bank): the reads first as before, then $38, `P_PIAF`, $3C.
 - **`dchain`**: `LDA PORTB`, `CMP PBCTL`, and PORTB $FF only where they
@@ -2481,7 +2492,8 @@ As built:
   at 1, the chain to the next piece still enables CB1's interrupt).
 - **Room** (bytes free, before -> after): the cartridge's bank 0 199 ->
   206 before its font (`P_PIAF` inline, 161, for `piachk`, 157, its call
-  and `lr_pass`'s BASIC-out write); the chips bank 6,505 -> 6,459
+  and `lr_pass`'s BASIC-out write), 178 with fix round 1's reads first
+  (28); the chips bank 6,505 -> 6,459
   (`P_PIAF` 46 more than `P_PIAX`); the tapes and disks with `PIACHK`, 46
   each (the free bytes before the image's sum: `diag-8k-05-sound` 234 ->
   188, `diag-16k-03-hello` 84 -> 38, `diag-controls` 92 -> 46,
@@ -2506,8 +2518,9 @@ As built:
   s, unless it is the power-on state: A1 at 0 from power-on leaves both
   at the reset's 0 for good); `suite_safe(span, t1)`: `pb_safe` and
   `ctl_safe` from sim.py's `hand-over at` line to span s after;
-  `chips_safe(t, span, t1)`: `pb_safe` and `ctl_safe` from 0.01 s after
-  the first switch into the chips bank after t s (the `cartridge:` line's
+  `bank_safe(bank, t, span, t1)` (and `chips_safe`, its chips bank's):
+  `pb_safe` and `ctl_safe` from 0.01 s after the first switch into the
+  bank after t s (the `cartridge:` line's
   times are to 0.01 s, the pin log's to 0.001 s: the bank 4 test's last
   switch back, PB0 in, can share the switch's printed hundredth).
   `pb-safe-suite-{a0,a1}-{0,1}-{xl,xe}-{core,real}` (`GO8M`, `--piaaat
@@ -2515,9 +2528,17 @@ As built:
   and A1 at 0 covers), `pb-safe-suite-late-{a1-0,a1-1}-{xl,xe}` (A1 from
   20 s, the boot's PBCTL $3C in force, `chips_safe(20, 3, ...)`: A1 at 1
   RED, as above; A1 at 0 a cover, the chips bank's `piachk` writing
-  nothing; the bank 4 test's PB0 switch at 32.6 s, made on purpose with
+  nothing; the bank 4 test's PB0 switch, about 4.8 s before it, made on purpose with
   the PIA proved at the boot, is outside the window; the 130XE's look at
-  120 s, its RAM test the longer),
+  120 s, its RAM test the longer), `pb-safe-suite-again-a1-0-xl`, `-xe`
+  and `pb-safe-suite-memback-a1-0-xl` (fix round 1: bank 0's other ways
+  in, A1 at 0 from after the boot; `-again`: S at 22 s, START at 46, '0'
+  at 48, the fault from 47 s, `pb_safe` and `ctl_safe` 47-55 s; `-memback`:
+  the long test from the menu, a key at 80 s, its summary's key back to
+  bank 0 at 108.61 s, the fault from 80 s, `bank_safe(0, 100, 3, ...)`:
+  from the way back; no 130XE twin: its long test's pass runs past 180 s,
+  and the way back is the same code, which `-again-xe` covers; RED on
+  79b02ea's build, pins $00),
   `pb-safe-tape32-{a1-0,a0-1,a1-1,a1-0-late}-{xl,xe}` (the 32k+ tape,
   `pb_safe` and `ctl_safe` from power-on to 60 s; `-late`, A1 at 0 from
   0.01 s, after the OS's set-up; all covers) and `disktest.py`'s
@@ -2532,9 +2553,13 @@ As built:
   refuses `--piareset real` for a tape or a disk (it doesn't run the OS's
   cold start), so those rows are the core's alone, and A1 at 1 and
   `-late` were added. `--static`'s `static_suite_piachk` takes the
-  cartridge's bank 0 by `static_cart_pia`: the first `LDX PBCTL` (`P_PIAF`)
-  before every PIA write but `entry`'s `STA PACTL`; its ways out `JMP
-  BP_OK` and twice `JMP BP_NO`; `BP_NO` is `INC PIABAD`; no PIA write
+  cartridge's bank 0 by `static_cart_pia`: the first `LDX PBCTL` (`P_PIAF`,
+  at `BP_PF`) before every PIA write but `entry`'s `STA PACTL`; just
+  before it the reads first, instruction by instruction (`LDA PBCTL`,
+  `AND #4`, `BEQ BP_PF`, `LDA PACTL`, `AND #$3F`, `CMP #$3C`, `BNE BP_G`,
+  `LDA PBCTL`, `AND #$3F`, `CMP #$3C`, `BEQ BP_PF`, `JMP BP_NO`: fix
+  round 1, so the guard can't be dropped); its ways out `JMP BP_OK` and
+  twice `JMP BP_NO`; `BP_NO` is `INC PIABAD`; no PIA write
   past the probe before `BP_OK` but the probe's own (DDRB, PBCTL); the
   set-up's `STA PORTB` at `BP_OK` or after; one `JSR DETECT`, after it
   all; no `JSR PIACHK`.

@@ -435,10 +435,33 @@ pr_done
 ; outputs for the test, PB0 switching the OS ROM out is an XL/XE. Its port
 ; B stays all outputs (DDRB $FF), a 400/800's all inputs (0). detect
 ; (display.asm) reads DDRB. A, X, Y.
+; Reads first where PBCTL reads bit 2 set (Task 7's fix round 1, as
+; piachk.asm's step 1): bank 0's boot has three ways in. From the dead
+; test's hand-over (entry) PBCTL is the round's $38, bit 2 clear, and
+; P_PIAF's step 1 writes no control register. But the RAM test again from
+; the menu (again, jmp lowram) and the long memory test's way back
+; (tape2's backcart: entry) come with the set-up's PBCTL $3C in force, and
+; with A1 at 0 from after the boot $D303 is then port B's latch: P_PIAF's
+; step 2 ($D303 $00) would drive every pin low (DDRB $FF). So with bit 2
+; set, PACTL and PBCTL AND #$3F must both read $3C (with A1 at 0 they are
+; port A's and port B's pins, $FF: bad, nothing written); A0 at 0 or 1
+; reads one control register twice ($3C: on to P_PIAF, which names it).
 	.ifndef PIACHK
 	.error "boot.asm: the cartridge's bank 0 needs PIACHK (its PIA probe)"
 	.endif
-	P_PIAF bp_ok, bp_no, bp_no
+	lda PBCTL		; bit 2 clear: on to the probe
+	and #4
+	beq bp_pf
+	lda PACTL		; bit 2 set: both control registers as the set-up
+	and #$3F		; left them, or nothing is written
+	cmp #$3C
+	bne bp_g
+	lda PBCTL
+	and #$3F
+	cmp #$3C
+	beq bp_pf
+bp_g	jmp bp_no
+bp_pf	P_PIAF bp_ok, bp_no, bp_no
 bp_ok	lda #$3C		; the ports
 	sta PBCTL
 	lda #$FF

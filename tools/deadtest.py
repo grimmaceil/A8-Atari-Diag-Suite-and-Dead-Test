@@ -2364,7 +2364,11 @@ CHECKS = {
     # goes out after the hand-over instead, 0.05 s before T (--nopokeyat,
     # as the ho-nopokey-*-s sweeps'; the pass goes on by GO8M's key): the
     # summary's code on the console speaker with POKEY out is still looked
-    # at
+    # at. Since the flow-first plan's Task 7 fix round 1 (28 bytes in bank
+    # 0's boot: the RAM test's branches cross pages differently, the suite's
+    # RAM test ends 0.21 s sooner on the 400/800, 0.30 s on the XL/XE, 0.65
+    # s on the 130XE) its T is the chips bank's entry, 32.44 s and 37.14 s
+    # (measured; the red at 32.56 s and 37.26 s), POKEY out 0.05 s before it
     **{f'ho-{c}{t}': ('diag-cart-8mbit.car', m + (a(at) if callable(a) else a),
                       [(70, '!ALL PASSED'), (70, f'RAM PASSED  {part} BAD'),
                        ('ev', at, 70, 0xD01A, 0x34, 'min', 1),
@@ -2385,7 +2389,7 @@ CHECKS = {
            ('pokeydead', ['--pokeydead', '--kb', f'3F:{T_GO}:0.2'], 'POKEY', 6, False,
             32.65, 37.45),
            ('nopokey', lambda at: ['--nopokeyat', f'{at - 0.05:.2f}', *GO8M], 'POKEY', 6, True,
-            32.65, 37.45),
+            32.44, 37.14),
            ('t4dead', ['--pokeyt4dead', '--con', f'START:{T_GO}'], 'POKEY', 6, False, 32.65, 37.45),
            ('pia-a1-30', ['--piaa1', '0', '--piaaat', '30', *GO8M], 'PIA', 4, False, 32.7, 37.5),
            ('pia-a1h-30', ['--piaa1', '1', '--piaaat', '30', *GO8M], 'PIA', 4, False, 32.7, 32.7))
@@ -2523,8 +2527,9 @@ CHECKS = {
        for t, m, at in (('', [], 39.5), ('-xl', XL3, 44.3)) for s1, s2, k8 in [presses(at, RAMCHIPS)]},
     # no fault: the pass goes on (GO8M's key in its hold, since the
     # flow-first plan's Task 2; by itself before), the chips answer, and the
-    # summary says ALL PASSED with its own charge (AUDF1 81 at 32.79 s and
-    # 37.59 s, measured; 32.69 s and 38.14 s with the pass's own hand-over
+    # summary says ALL PASSED with its own charge (AUDF1 81 at 32.59 s and
+    # 37.28 s since Task 7's fix round 1, measured: 32.79 s and 37.59 s
+    # before it, its at 32.7 and 37.5; 32.69 s and 38.14 s with the pass's own hand-over
     # at 17.44 s and 18.19 s, measured with the chips' bank; 546d886's
     # 0.15 s sooner, with no probes), as before FX5: looked for in T to
     # T + 1.5 s, so test 1's own tune (from about 59 s) can't stand in for
@@ -2532,7 +2537,7 @@ CHECKS = {
     **{f'ho-none{t}': ('diag-cart-8mbit.car', m + GO8M,
                        [(70, 'ALL PASSED'), (70, '!RAM PASSED  '),
                         ('ev', at, at + 1.5, 0xD200, 81, 'min', 1)])
-       for t, m, at in (('', [], 32.7), ('-xl', XL3, 37.5))},
+       for t, m, at in (('', [], 32.5), ('-xl', XL3, 37.2))},
     # a random bus never passes a suite probe (Review Focus 1): POKEY out
     # on the 400/800's random bus (BUS800) and on the 130XE setting's (XE3,
     # P15), six seeds each. Out from just before chipchk (sim.py's
@@ -2541,9 +2546,11 @@ CHECKS = {
     # it and its summary (that flow is the roadmap's gap row, D4 with fs
     # 6g). The pass goes on by GO8M's key in its hold (17.35 s; since the
     # flow-first plan's Task 2: by itself before, 17.44 s and 18.19 s);
-    # chipchk at 32.65 s on the 400/800 (48K) and 62.99 s on the 130XE
-    # (128K), measured (32.54 s and 63.2 s before Task 2): POKEY out at
-    # 32.6 s and 62.9 s (32.5 s and 63.1 s before), after the RAM test's
+    # chipchk at 32.44 s on the 400/800 (48K) and 62.34 s on the 130XE
+    # (128K), measured since the flow-first plan's Task 7 fix round 1 (32.65
+    # s and 62.99 s before it, 32.54 s and 63.2 s before Task 2): POKEY out
+    # at 32.39 s and 62.25 s (32.6 s and 62.9 s before; 32.5 s and 63.1 s
+    # before Task 2), after the RAM test's
     # last look for S (stage 1's march: on the 130XE stage 2's skip2
     # before xebanks), and its
     # result read from the suite's BSS (CHIPBAD: POKEY's bit, 8, alone),
@@ -2556,7 +2563,7 @@ CHECKS = {
                                  ('ev', at, at + 3, 0xD01A, 0xC8, 'max', 0),
                                  ('ev', at, at + 3, 0xD01A, 0xCC, 'max', 0),
                                  suitebss(at + 3, {'CHIPBAD': 8})])
-       for b, m, at in (('noise', BUS800, 32.6), ('xe', XE3, 62.9)) for n in range(1, 7)},
+       for b, m, at in (('noise', BUS800, 32.39), ('xe', XE3, 62.25)) for n in range(1, 7)},
     # ... and GTIA out never passes the suite's GTIA probe (ruling R56): out
     # from just before chipchk (sim.py's --nogtiaat, as R53's --nopokeyat:
     # from power-on a random CONSOL presses START at once and the dead test
@@ -2576,12 +2583,12 @@ CHECKS = {
                                m + GO8M + ['--nogtiaat', str(at), '--seed', str(n),
                                            '--bss', '0x0800', '--peek', '40-40'],
                                [suitebss(at + 3, {'CHIPBAD': 4})])
-       for b, m, at in (('noise', BUS800, 32.6), ('xe', XE3, 62.9)) for n in range(1, 7)},
+       for b, m, at in (('noise', BUS800, 32.39), ('xe', XE3, 62.25)) for n in range(1, 7)},
     **{f'ho-nogtia-{b}-old': ('diag-cart-8mbit.car',
                               m + GO8M + ['--nogtiaat', str(at), '--seed', '145',
                                           '--bss', '0x0800', '--peek', '40-40'],
                               [suitebss(at + 3, {'CHIPBAD': 4})])
-       for b, m, at in (('noise', BUS800, 32.6), ('xe', XE3, 62.9))},
+       for b, m, at in (('noise', BUS800, 32.39), ('xe', XE3, 62.25))},
     # ... and GTIA out on the XL/XE's $FF bus (XL3; the whole-D3 review's
     # R67): the machine and the fault Mike ran (the fault core's
     # gtia-out.flt on the 64K XL). From power-on: CONSOL reads $FF, no
@@ -5175,13 +5182,18 @@ PIAREGS = {'PORTA', 'PORTB', 'PACTL', 'PBCTL', 'DDRA', 'DDRB'}
 
 def static_cart_pia(lab, code, calls, dets):
     """The cartridge's bank 0 (the flow-first plan's Task 7, boot.asm): its
-    PIA proved by probe.asm's P_PIAF (its first instruction LDX PBCTL)
-    before anything else is written to the PIA, but entry's STA PACTL (the
-    motor off, $3C: harmless wherever a select fault lands it); its three
-    ways out to BP_OK (the set-up and MACHTEST: every other PIA write the
-    boot makes before detect is P_PIAF's own or at BP_OK and after) and
-    BP_NO (INC PIABAD); no JSR PIACHK; one JSR DETECT, after it all. The
-    misses (strings)."""
+    PIA proved by probe.asm's P_PIAF (its first instruction LDX PBCTL, at
+    BP_PF) before anything else is written to the PIA, but entry's STA
+    PACTL (the motor off, $3C: harmless wherever a select fault lands it);
+    just before it the reads first where PBCTL reads bit 2 set (Task 7's
+    fix round 1: the RAM test again and the long test's way back come with
+    the set-up's PBCTL $3C, and with A1 at 0 P_PIAF's $D303 $00 would land
+    in port B's latch): LDA PBCTL, AND #4, BEQ BP_PF, LDA PACTL, AND #$3F,
+    CMP #$3C, BNE BP_G, LDA PBCTL, AND #$3F, CMP #$3C, BEQ BP_PF, JMP
+    BP_NO; its three ways out to BP_OK (the set-up and MACHTEST: every
+    other PIA write the boot makes before detect is P_PIAF's own or at
+    BP_OK and after) and BP_NO (INC PIABAD); no JSR PIACHK; one JSR DETECT,
+    after it all. The misses (strings)."""
     miss = []
     if calls:
         miss.append(f'JSR PIACHK at ${code[calls[0]][0]:04X}: its boot uses P_PIAF itself')
@@ -5193,9 +5205,15 @@ def static_cart_pia(lab, code, calls, dets):
     early = writes(0, probe)
     if [(m, a) for _, m, a in early] != [('STA', 'PACTL')]:
         miss.append(f'PIA writes before P_PIAF: {early}, not entry\'s STA PACTL alone')
-    for k in ('BP_OK', 'BP_NO', 'BP_X'):
+    for k in ('BP_OK', 'BP_NO', 'BP_X', 'BP_PF', 'BP_G'):
         if k not in lab:
             return miss + [f'no {k} in its labels']
+    guard = [('LDA', 'PBCTL'), ('AND', '#4'), ('BEQ', 'BP_PF'), ('LDA', 'PACTL'),
+             ('AND', '#$3F'), ('CMP', '#$3C'), ('BNE', 'BP_G'), ('LDA', 'PBCTL'),
+             ('AND', '#$3F'), ('CMP', '#$3C'), ('BEQ', 'BP_PF'), ('JMP', 'BP_NO')]
+    got = [(m, a.upper()) for _, m, a in code[max(0, probe - len(guard)):probe]]
+    if got != guard or code[probe][0] != lab['BP_PF']:
+        miss.append(f"no reads first just before P_PIAF (at BP_PF ${lab['BP_PF']:04X}): {got}")
     ways = [a.upper() for _, m, a in code[probe:dets[0]] if m == 'JMP']
     if sorted(set(ways) & {'BP_OK', 'BP_NO'}) != ['BP_NO', 'BP_OK'] or ways.count('BP_NO') != 2:
         miss.append(f"P_PIAF's ways out {ways}: not ok to BP_OK, sel and bad to BP_NO")

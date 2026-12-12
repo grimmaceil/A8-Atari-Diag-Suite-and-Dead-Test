@@ -17,7 +17,11 @@ name, and every screen shows it at the right of the title bar.
     checks the PIA first with the dead test's own probe, whose writes
     can't switch anything wherever they land, and only a PIA that passed
     gets the set-up and the machine test; with it bad nothing is written
-    to it and the machine line says `FOUND: ? (PIA BAD)`. The tapes' and
+    to it and the machine line says `FOUND: ? (PIA BAD)`. Where the
+    set-up's values are already in force (the RAM test again from the
+    menu, the long memory test's way back) it reads the control registers
+    first, as `piachk` does, so a select line lost since can't turn the
+    probe's own write into a switch of port B. The tapes' and
     disks' PIA check (`piachk`, and the cartridge's after its RAM test)
     now uses that probe too: its old test values could enable an
     interrupt with A1 at 1. The boot disk's loader no longer writes port
@@ -27,7 +31,8 @@ name, and every screen shows it at the right of the title bar.
     `--ctllog` (the control registers' log); `carttest.py`'s `ctl_safe`
     (no interrupt enabled, CA2 and CB2 never driven low), `suite_safe`,
     `pb_safe` moved there from `deadtest.py`. Checks: `pb-safe-suite-*`
-    (16), `pb-safe-suite-late-*` (4), `pb-safe-tape32-*` (8),
+    (16), `pb-safe-suite-late-*` (4), `pb-safe-suite-again-*` (2),
+    `pb-safe-suite-memback-a1-0-xl`, `pb-safe-tape32-*` (8),
     `disktest.py`'s `pb-safe-disk-*` (8).
   - **Room for the MiSTer's 16x in the frame-clock probe** (v0.16.5;
     fix round 3 of the plain show): `P_FRAME`'s climb to line 100
