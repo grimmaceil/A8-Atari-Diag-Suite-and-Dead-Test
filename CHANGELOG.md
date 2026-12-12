@@ -86,6 +86,10 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.6** (2026-12-12): the flow-first plan's Task 7: the suite's boot writes the PIA failsafe too
+      (the cartridge proves the PIA with P_PIAF before its machine test, reading PACTL and PBCTL first
+      on every way into bank 0; piachk on P_PIAF; the boot disk's loader writes PORTB only where it
+      answers); the same 14 known gaps. `.car` md5 77eb6949.
     - **v0.16.5** (2026-12-12): P_FRAME's climb counts only the tries where VCOUNT stood (room at the MiSTer's 16x); the guide's turbo note says what 8x and 16x do (POKEY's checks have room to 4x only: turn the turbo off for the dead test); the same 14 known gaps. `.car` md5 024051fb.
     - **v0.16.4** (2026-12-12): P_FRAME reads VCOUNT once a try, so its answer is the same at the MiSTer's turbo speeds; a POKEY-out turn asks P_POKEY0 before the kernel show; a RAM-good POKEY-out turn stays silent (no wrong words) until Task 12; the same 14 known gaps. `.car` md5 ce233874.
     - **v0.16.3** (2026-12-12): P_FRAME reads VCOUNT past the line's end (a good machine's no-RAM lines no longer flip between the kernel and the plain show); the freeze when POKEY is lost during a pass on an XL/XE listed as a known gap (14). .car md5 ae90d586.
