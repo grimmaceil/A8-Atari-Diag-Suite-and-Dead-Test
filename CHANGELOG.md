@@ -25,6 +25,10 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.2** (2026-12-12): with POKEY out the dead test stays and loops its tests by itself,
+      one per screen (about 4.7 s each), reading no input (Mike's F14); the plain show (the ROM lines
+      with POKEY's timer or the frame clock out). No words with POKEY out yet. 13 known PIA gaps.
+      `.car` md5 c8670207. Reviewed after the deploy (a fix would be v0.16.3).
     - **v0.16.1** (2026-12-12): Task 6 (a failsafe PIA probe before the RAM test;
       the RAM test stores nothing in a bad PIA) with its two fix rounds; 13 known
       PIA gaps, listed in the guide's "This build's known gaps". `.car` md5
