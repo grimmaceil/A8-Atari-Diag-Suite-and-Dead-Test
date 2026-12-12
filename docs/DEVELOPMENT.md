@@ -3306,7 +3306,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 cycle by cycle, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -3432,6 +3432,97 @@ python tools/sim.py build/diag-8k-03-input.cas --auto --until 90
 python tools/sim.py build/diag-8k-01-ram.cas --stuck 2:5:1 --until 200
 python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --kb 3E:1 --snap 14 --until 14
 python tools/sim.py build/diag-disk.atr --ram 0x2000 --auto --until 200
+```
+
+### Cycle-exact mode
+
+`sim.py --cycles` runs the 6502 cycle by cycle, for the co-sim with the
+purple-Pico cartridge, which watches every bus cycle (the design:
+`docs/superpowers/specs/2026-12-12-atari-pico-cosim-design.md`; its plan's
+Task 1). Each read and write the CPU makes is one bus cycle, in order,
+and so are the cycles a 6502 makes whose data it doesn't use:
+- the next byte, read and thrown away, of the implied and accumulator
+  modes and the stack's instructions, and the stack read of RTS, RTI,
+  PLA, PLP and JSR;
+- the zero-page operand, read while X or Y is added (zp,X, zp,Y and
+  (zp,X));
+- abs,X's, abs,Y's and (zp),Y's read of the address before the carry
+  fixes its high byte: a read pays it only when a page is crossed, a
+  write and a read-modify-write always;
+- a read-modify-write's two writes: the byte as it was read, then the
+  new one;
+- a taken branch's read of the next instruction in line, and across a
+  page its read in the old page;
+- RTS's read of the address it pulled.
+
+The table is 64doc ("Documentation for the NMOS 65xx/85xx Instruction
+Set", John West and Marko Mäkelä, revision 1.8, 1994; its "6510
+Instruction Timing": https://www.nesdev.org/6502_cpu.txt). `tools/cycles.py`
+holds:
+- `ACCESS`: each documented opcode's cycles, their kinds named in the
+  module's docstring (`R fix* +x`: the unfixed address's read, only when
+  a page is crossed);
+- `Cycle`, the record: `n` (the clock from power-on), `addr`, `rw` (1 a
+  read), `data` (the byte written, or the byte the bus carried), `who`
+  (`cpu`, `dma` or `idle`; only `cpu` yet);
+- `selects(addr, machine)`: S4, S5 and CCTL as the machine decodes them.
+  A 400/800 by the address alone (the 400/800 Service Manual's Tables 4-2
+  and 4-3); an XL/XE's MMU gives S4 and S5 only while the cartridge holds
+  RD4 or RD5 high (the project's reading, with the MiSTer core's model:
+  the Sources in `docs/design/atari-rom-sockets.md`);
+- `CycleMPU`: py65's 6502 with every access made a cycle.
+
+Each cycle goes to the Atari's `cycle_sink` (`None` without `--cycles`).
+`--cycles` on its own counts them, and prints a line at the end:
+
+```
+cycles: 9346372 bus cycles, clock 0 to 14318416: 9007439 reads, 338933 writes; cpu 9346372
+```
+
+The clock moves on by one a bus cycle, where py65 adds an instruction's
+count at its end. So:
+- a register read sees the cycle it happens on;
+- DEC abs takes its 6 cycles: py65 1.2.0 counts 3 (its `inst_0xce`), and
+  a run without `--cycles` keeps py65's count;
+- a dummy read is a read. At `$D5xx` it switches the cartridge's bank,
+  since the AtariMax switches on any access there: an `STA $D500,X`
+  switches it with its read a cycle before the write, so the `cartridge
+  A:` line (a bank switched in by a write) no longer lists it. A dummy
+  read of RANDOM takes a number.
+
+A run with `--cycles` stays within an instruction of the same run without
+it. Not yet (the plan's Task 2):
+- ANTIC's DMA;
+- WSYNC's halt: a WSYNC write still skips to the next line's start, and
+  the clocks skipped have no cycle (the gap between the line's bus cycles
+  and its clock span);
+- the interrupts' cycles and the real OS from reset. The simulator's
+  shortcuts (the VBI, SIOV, a `.car`'s cold start, the `.xex` loader)
+  make no cycles.
+
+An undocumented opcode runs as py65 runs it: a one-byte no-op, one cycle.
+
+Without `--cycles` none of it runs: py65's own `MPU`, and every suite's
+output as before, byte for byte. With it a run takes about twice as long
+under CPython (here: the 8K RAM tape for 10 s, 17 s against 32 s; the
+8 Mbit cartridge for 8 s, 6.5 s against 12.5 s), and a little longer under
+the bench's PyPy (the hub: 8.6 s against 9.2 s, and 5.3 s against 6.1 s),
+with the same output as CPython's.
+
+The checks are `tools/cyclestest.py`. It is not a bench suite, and takes
+a few seconds:
+- `cyc-opcodes`: every documented opcode in each mode, run alone, against
+  64doc's rows cycle by cycle. It has 242 cases: a page crossed or not,
+  the zero page's wraps, JMP ($xxFF), a branch not taken, taken, and taken
+  across a page either way. It also checks the data, the clock, the work
+  done (as py65's own 6502 does it) and `ACCESS`;
+- `cyc-selects`: `selects()`;
+- `cyc-run`: `sim.py --cycles` on a small loop gives the output it gives
+  without, and its cycles line.
+
+```
+python tools/cyclestest.py
+python tools/sim.py build/diag-cart-8mbit.car --ram 0xC000 --until 8 --cycles
 ```
 
 ### Running the suites
@@ -4473,9 +4564,11 @@ everything, the same test numbers everywhere.
   contributors) for cassette playback over SIO2PC.
 - **References:** *Mapping the Atari* (Ian Chadwick), the *Altirra Hardware
   Reference Manual* (Avery Lee), *De Re Atari*, Atari's OS and hardware
-  manuals. The hardware facts come from general Atari knowledge and these
-  works; a line-by-line check against *Mapping the Atari* is still an open
-  item.
+  manuals; for the 6502's cycles (`sim.py --cycles`), John West's and
+  Marko Mäkelä's *Documentation for the NMOS 65xx/85xx Instruction Set*
+  ([64doc](https://www.nesdev.org/6502_cpu.txt)). The hardware facts come
+  from general Atari knowledge and these works; a line-by-line check
+  against *Mapping the Atari* is still an open item.
 - **Prior art:** Atari's SALT and Super SALT diagnostic disks, and
   Sys-Check.
 - The programs contain no Atari ROM code. The simulator and the pictures

@@ -369,6 +369,24 @@ text screen shows every character as '?'.
                            a store: changed line, with the bank left. None
                            before BANK is first left, none after the
                            hand-over
+The cycle layer (tools/cycles.py; the co-sim plan's Task 1):
+  --cycles                 the 6502 cycle by cycle: each of its reads and
+                           writes is one bus cycle, in order, the dummy
+                           reads and writes of the published table (64doc:
+                           cycles.py) in place, handed to the Atari's
+                           cycle_sink as a cycles.Cycle (n, addr, rw, data,
+                           who). The clock moves on by one a bus cycle (so
+                           DEC abs takes its 6, where py65 counts 3), and a
+                           dummy read is a read (at $D5xx it switches the
+                           cartridge's bank, of RANDOM it takes a number).
+                           A cycles: line at the end counts them. Not yet
+                           (Task 2): ANTIC's DMA, WSYNC's halt (a WSYNC
+                           write still skips to the next line, with no
+                           cycles between), the interrupts' cycles and the
+                           real OS from reset; the simulator's shortcuts
+                           (the VBI, SIOV, a .car's cold start, the .xex
+                           loader) make no cycles. Without --cycles none of
+                           it runs: py65's own 6502, as before
 """
 import argparse
 import struct
@@ -514,6 +532,7 @@ class Atari:
         self.romtraps = None     # --romtrap: [the count]
         self.ownfont = None      # --font: the suite's own font (1K), to check the screens by
         self.fontbad = set()     # (the codes check_font has reported)
+        self.cycle_sink = None   # --cycles: takes each bus cycle (cycles.Cycle)
 
     def piaa(self, a0, a1, at=None):
         """--piaa0, --piaa1: address line A0 (the PIA's RS1, pin 35) or A1
@@ -1979,6 +1998,9 @@ def main():
                     help="the dead test's store (S, DDRA, DDRB, PACTL/PBCTL bit 0), looked at "
                          'as each cartridge bank is left: store set: leaving BANK (the RAM '
                          "test's), store: changed leaving another with it changed")
+    ap.add_argument('--cycles', action='store_true',
+                    help="the 6502 cycle by cycle (tools/cycles.py): its every bus cycle, "
+                         "the dummy reads and writes too, and a cycles: line at the end")
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
     cpustop = None                         # (bank or None, address): --cpustop
@@ -2220,7 +2242,13 @@ def main():
     # and $A000 with BASIC or a cartridge in (the tapes' NEEDPG check)
     hw.ram[0x6A] = min(a.ram, 0xC000, 0xA000 if hw.basic or car else 0xC000) >> 8
     lowram_before = bytes(hw.ram[:0x800])
-    mpu = MPU(memory=hw, pc=load + 6)
+    tally = None
+    if a.cycles:                           # (the docstring's --cycles)
+        import cycles
+        hw.cycle_sink = tally = cycles.Tally()
+        mpu = cycles.CycleMPU(memory=hw, pc=load + 6)
+    else:
+        mpu = MPU(memory=hw, pc=load + 6)
     hw.mpu = mpu
     mpu.sp = 0xF0
     if hw.xl:                              # port B's pins, the MMU: the pin log
@@ -2523,6 +2551,8 @@ def main():
     print('low RAM preserved:', not changed,
           ' '.join(f'${i:04X}' for i in changed[:12]) if changed else '')
     print('code:', decode(ts))
+    if tally is not None:
+        print(tally.line())
 
 
 if __name__ == '__main__':
