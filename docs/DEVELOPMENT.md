@@ -505,9 +505,9 @@ PIA's crumb on the border while it runs:
   800's empty bus) or that are the same for both (a bus that holds a
   byte) are nothing there, an 8K machine; every bit following is RAM,
   the pass's byte written back and `$2000`-`$3FFF` read back; some bits
-  following and others not is RAM that answers and is bad, `sn_f` (the
-  third read of $AA's is checked against the first two before that
-  verdict). Before F15 a `$3F00` that didn't keep both bytes was "an 8K
+  following and others not is RAM that answers and is bad, `sn_f` (a
+  fourth read of $AA's is checked against the first before that verdict;
+  the third, the EOR's, isn't checked). Before F15 a `$3F00` that didn't keep both bytes was "an 8K
   machine", so a bit dead across `$2000`-`$3FFF` gave S 0, and Task 8,
   which hands over on S 0 in a bad-PIA round, would have gone on with bad
   RAM (against "halt on RAM failure").
@@ -571,8 +571,9 @@ What Task 6's build does with a select fault from power-on:
   them, banks 2 and 3 show `OK` (wrongly), the ROM phase never comes and
   the PIA is never named (a round every 11 s or so, bank 1's no-RAM
   code).
-- **No RAM, A1 at 0:** the show's stick read gets DDRA (up and down
-  held): the screen dark, one note held, one round only.
+- **No RAM, A1 stuck (at 0 or 1):** the show's stick read gets DDRA (at
+  0) or PACTL (at 1), up and down held: the screen dark, one note held,
+  one round only, the PIA never named.
 - **Bank 1 bad, RAM in banks 2 and 3, A0 at 0** (`--piaa0 0 --stuck
   1:5:0`; Task 6's review, I3): `BANK 1 ... NO RAM`, banks 2 and 3 `OK`
   (never read back), rows 9-14 the RAM test's bytes at $4000 shown as
@@ -588,7 +589,7 @@ What Task 6's build does with a select fault from power-on:
   PIA's crumb first, a moment).
 
 The guide says so under "The PIA's register selects" ("This build's known
-gaps"), until Task 9. Eleven checks fail for it, on `deadtest.py`'s
+gaps"), until Task 9. Thirteen checks fail for it, on `deadtest.py`'s
 `KNOWN_GAPS` (see [Running the suites](#running-the-suites)), each with
 the task that cures it and pinned to its misses (a new miss inside one
 is a FAIL):
@@ -596,6 +597,9 @@ is a FAIL):
   Task 8's `NOPIABK`, Task 9's `np-rom-a0` (`-xl`);
 - `rid-pia-a1-noram`, `-xl`, `-xe`, `-quiet`, `-quiet-xl` (A1 at 0, no
   RAM, each bus): Task 9's `np-a1-noram*` (they fold into it);
+- `rid-pia-a1h-noram`, `-xl` (A1 at 1, no RAM, BUS800 and XL3 with
+  `--floatnoise`, written as `rid-pia-a1-noram` and `-xl`; Task 6's
+  re-review, I-A): Task 9's `np-a1-noram*`;
 - `rid-pia`: its store line (`ddra=$FF ddrb=$FF s=$FF`, what a dead PIA
   once held; now `ddra=$00 ddrb=$04 s=$FF`), its only miss: Task 9;
 - `np-a0-b1bad` (bank 1 bad, A0 at 0; written for the cured round:
@@ -744,7 +748,10 @@ one (`BUS800`), $FF (the fault core's 64K XL/XE, which sim.py's
 `--floatnoise` stands in for: sim.py reads missing RAM as the address's
 high byte even with `--xl`) and the last address byte (sim.py's
 default): `rid-pia-a1-noram` on `BUS800`, `-xl` and `-xe` with
-`--floatnoise`, `rid-pia-a1-noram-quiet` and `-xl` on the default bus.
+`--floatnoise`, `rid-pia-a1-noram-quiet` and `-xl` on the default bus
+(at 1: `rid-pia-a1h-noram`, `-xl`). Since the flow-first plan's Task 6
+all seven are known gaps, the PIA never named ("Deployed with known
+gaps", above), until its Task 9.
 Before Task 2 the next round stopped at its first screen (its console
 bank at 48.54 s, 54.71 s). Before Task 4, where missing RAM holds the
 last address byte, DDRA (then bank 1's mask) ended $39 and the first
@@ -3233,7 +3240,7 @@ check `...-sK` with K above N is skipped, and a line says how many
 (`carttest.seeds_arg`). Without it every seed runs, as `allsuites.py`
 runs them. A task's own runs use `--seeds 3`.
 
-**Known gaps** (`deadtest.py`'s `KNOWN_GAPS`, ruling F13): checks that
+**Known gaps** (`deadtest.py`'s `KNOWN_GAPS`, ruling F16): checks that
 fail on purpose between two tasks, each entry naming the check, the task
 that cures it and why it fails (and, where given, the only misses it may
 have). `deadtest.py` prints a known gap that fails as `name: KNOWN GAP`
@@ -3244,8 +3251,9 @@ only misses, so the list empties when its tasks are done. A line after
 the checks names the known gaps that ran. `--static`'s
 `static_known_gaps` checks that every entry is a check and names its
 cure, and runs the mechanism on checks with no image. Since the
-flow-first plan's Task 6: nine, and since its fix round 1 eleven, each
-pinned to its misses, cured by Tasks 8 and 9 (see the PIA first, above).
+flow-first plan's Task 6: nine, since its fix round 1 eleven, and since
+its re-review thirteen (A1 at 1 with no RAM), each pinned to its misses,
+cured by Tasks 8 and 9 (see the PIA first, above).
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.
@@ -3497,7 +3505,8 @@ at 0 and 1, A1 from 30 s on, `--piaaat`; `BAD: REGISTER SELECT`, spoken
 `rid-pia-a1-noram`, `-xl`, `-xe` where missing RAM reads anything, and
 `rid-pia-a1-noram-quiet`, `-xl` on the default bus (the last address
 byte; never named, the first screen still, before the flow-first plan's
-Task 4), the PIA named every round; with RAM
+Task 4), the PIA named every round, and at 1 `rid-pia-a1h-noram`, `-xl`
+(known gaps since Task 6, as these); with RAM
 `c-pia-a0`, row 12's `PIA BAD` and the OS row `NOT CHECKED`,
 `a-xl-pia-a0` on an XL/XE: the OS row `NOT CHECKED`, no `unknown`, the
 PIA's code and words, never "rom bad" (FX8), `-a0h` a cover; and

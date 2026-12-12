@@ -562,14 +562,15 @@ name, and every screen shows it at the right of the title bar.
     and 3 read `OK` without having been checked; with no RAM, or bank 1
     bad, the PIA isn't named (A0 stuck: a round every 11 s with bank 1's
     code, and with RAM above a bad bank 1 stray RAM rows in rows 9-14; A1
-    stuck at 0: a dark screen and one held note). With the RAM good a
-    select fault shows as before. `deadtest.py` lists them (`KNOWN_GAPS`,
-    eleven checks, each pinned to its misses).
+    stuck (at 0 or 1): a dark screen and one held note). With the RAM
+    good a select fault shows as before. `deadtest.py` lists them
+    (`KNOWN_GAPS`, thirteen checks, each pinned to its misses).
     `probe.asm`'s `P_PIAF`, `stageb.asm`'s `sbns`; `sim.py --ramalias`
     (an address line that doesn't reach the RAM). Checks: `pb-safe-*`
     (20), `np-store-a1-*`, `np-sbns-zp`, `-8k`, `-up`, `-up8k`,
     `-mirror`, `-pass1` (the last four with `-xl`), `crumb-order*` (the
-    PIA first), `np-a0-b1bad`, `np-a0-b2bad` (known gaps).
+    PIA first), `np-a0-b1bad`, `np-a0-b2bad`, `rid-pia-a1h-noram`, `-xl`
+    (known gaps; the last two A1 at 1 with no RAM, from the re-review).
   - **Before phase 0, on the same branch:** the no-RAM ROM phase (each
     OS region and each chip its own turn, shown and spoken, two CRC-8s
     of each region read with registers only; confirmed on a real 800 with no

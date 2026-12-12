@@ -2661,6 +2661,20 @@ CHECKS = {
                                        rounds(1, t1),
                                        (at, at + 5, chipline('PIA', 'BAD: REGISTER SELECT'))])
        for t, m, t1, at in (('', [], 54.0, 96), ('-xl', XL3, 60.0, 108))},
+    # A1 at 1 from power-on with no RAM, as rid-pia-a1-noram and -xl are at
+    # 0 ("A1 at 1 does the same", above): the line by 54 s (60 s) and every
+    # round. Task 6's re-review (I-A): since Task 6 a known gap with A1 at
+    # 0's (the show's stick read gets the PIA's other registers: one round,
+    # the screen dark, the PIA never named), cured by Task 9's np-a1-noram*
+    'rid-pia-a1h-noram': ('diag-cart-8mbit.car', BUS800 + ['--ram', '0', '--piaa1', '1'],
+                          [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 54.0),
+                           rounds(1, 54.0),
+                           (96, 101, chipline('PIA', 'BAD: REGISTER SELECT'))]),
+    'rid-pia-a1h-noram-xl': ('diag-cart-8mbit.car',
+                             XL3 + ['--floatnoise', '--ram', '0', '--piaa1', '1'],
+                             [said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 60.0),
+                              rounds(1, 60.0),
+                              (108, 113, chipline('PIA', 'BAD: REGISTER SELECT'))]),
     # with RAM, stage A's check (src/deadtest/chips.asm): row 12's PIA BAD
     # (no room there for more), a fault. With A1 the fault's screen can't
     # be read: the sticks' read (port A, PACTL bit 2) gets DDRA or PACTL,
@@ -3455,7 +3469,7 @@ CHECKS = {
                     [(4, 'OS $E000   REV A NTSC'), (4, 'OS $F000   REV B NTSC')]),
 }
 
-# The known gaps (ruling F13, the flow-first plan's Task 6): checks that
+# The known gaps (the flow-first plan's Task 6; ruling F16): checks that
 # FAIL on purpose until the task named cures them. Since Task 6 nothing is
 # stored in a bad PIA (F5: its round's probe, P_PIAF, fails, and the RAM
 # test is sbns); but until Tasks 8 and 9 that round still runs in the old
@@ -3465,8 +3479,9 @@ CHECKS = {
 # had stored in the bad PIA. With a select fault from power-on and no RAM:
 # A0 (at 0 or 1): DDRA and DDRB read 0 as the probe left them, so banks 2
 # and 3 show OK (wrongly), the ROM phase never comes and the PIA is never
-# named; A1 at 0: the show's stick read gets DDRA (up and down held): the
-# screen dark, one note held, one round. (Ruling F13 held the deploy until
+# named; A1 at 0 or 1: the show's stick read gets DDRA or PACTL (up and
+# down held): the screen dark, one note held, one round, the PIA never
+# named. (Ruling F13 held the deploy until
 # Task 9 empties this list; F16, below, replaced that.) run() reports a
 # known gap that FAILs as KNOWN GAP (its misses shown, not counted) and one
 # that PASSes as a FAIL ("known gap now passes: take it off the list").
@@ -3478,7 +3493,9 @@ CHECKS = {
 # more regressions are on the list, np-a0-b1bad and np-a0-b2bad: a select
 # fault from power-on with RAM that is there and bad (the checks above,
 # written for the cured round). F16 replaces F13's hold: Task 6's build is
-# deployed with these eleven listed for Mike.
+# deployed with these listed for Mike. Task 6's re-review (I-A): A1 at 1
+# with no RAM too, rid-pia-a1h-noram and -xl, pinned to their misses from
+# a run on e4ed5e6's build (A1 at 0's three): thirteen.
 PIALINE = chipline('PIA', 'BAD: REGISTER SELECT')
 ONEROUND = 'by {} s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds after the first'
 KNOWN_GAPS = {
@@ -3518,6 +3535,14 @@ KNOWN_GAPS = {
                                    f"by 113 s: never {PIALINE!r}",
                                    f"by 60.0 s: never {PIALINE!r}, so not heard",
                                    ONEROUND.format(60.0)]),
+    'rid-pia-a1h-noram': ("Task 9's np-a1-noram*",
+                          'A1 at 1, no RAM, BUS800: the sticks read PACTL: dark, one note, one round',
+                          [f"by 101 s: never {PIALINE!r}", f"by 54.0 s: never {PIALINE!r}, so not heard",
+                           ONEROUND.format(54.0)]),
+    'rid-pia-a1h-noram-xl': ("Task 9's np-a1-noram*",
+                             'A1 at 1, no RAM, XL3: the sticks read PACTL: dark, one note, one round',
+                             [f"by 113 s: never {PIALINE!r}",
+                              f"by 60.0 s: never {PIALINE!r}, so not heard", ONEROUND.format(60.0)]),
     'rid-pia': ('Task 9',
                 '--piadead, no RAM: its store line, what the dead PIA once held (stage B no '
                 'longer writes a PIA that failed its probe)',
@@ -5904,7 +5929,7 @@ def run(checks, names, step=0.5, jobs=None, seeds=None, gaps=None):
         sys.stdout.flush()
         bad += b
     if held:
-        print(f'{len(held)} known gaps, not counted (KNOWN_GAPS, ruling F13): {" ".join(held)}')
+        print(f'{len(held)} known gaps, not counted (KNOWN_GAPS, ruling F16): {" ".join(held)}')
     return bad
 
 
@@ -5919,7 +5944,7 @@ def gap_fail(screens, events, out):
 
 
 def static_known_gaps():
-    """The known gaps (KNOWN_GAPS, ruling F13): each a check of CHECKS and
+    """The known gaps (KNOWN_GAPS, ruling F16): each a check of CHECKS and
     cured by Task 8 or 9; and run()'s mechanism, on checks with no image
     (no simulator: their fn only): a known gap that PASSes is a FAIL; one
     that FAILs is KNOWN GAP, not counted; one with its only misses given
