@@ -237,37 +237,61 @@ po_in
 ; frame kernel finds its rows by VCOUNT.)
 ;   1. VCOUNT read nine times back to back, all equal. A miss (a line's
 ;      end between two reads; a varying bus) starts again, 32 tries at
-;      most. Then a line sync, and X is VCOUNT as the line starts: X then
-;      follows it, what it should read.
-;   2. Two line syncs a try, 256 tries at most: VCOUNT reads X or X + 1
-;      (it steps by 0 or 1) until it is 100 or more.
-;   3. The same, 256 tries at most, until it reads neither: then it must
-;      read under 8 (the next frame began).
+;      most. Then a line sync, and X is VCOUNT: X then follows it, what
+;      it should read.
+;   2. Two line syncs a try and ONE read of VCOUNT, 256 tries at most,
+;      until X is 100 or more. The read is X + 1: X follows it. It is
+;      more: a miss (it steps by 0 or 1). It is X or less: it stood, and
+;      X stays.
+;   3. The same, 256 tries at most, until the read is not X + 1 and a
+;      second read (into X) is under 8: the next frame began (130 to 0,
+;      or 155 on PAL). The first read more than X + 1 is a miss; the
+;      second under 100 and not under 8 is a miss; 100 or more, it stood
+;      (X is that reading now).
 ; A miss anywhere jumps to fail.
-; Every VCOUNT read after a line sync waits six NOPs first (PFNOP). The
-; CPU goes on from a WSYNC at cycle 105 of the line and VCOUNT steps at
-; cycle 111 (the MiSTer core's antic.vhdl: hcount $D2, "cycle 105 - reset
-; wsync"; $DE, "Increment vcount immediately before cycle 111"; 114 cycles
-; a line): a read straight after the sync is taken at cycle 108, before
-; the step, and the try's second read at 114, after it. So on an odd
-; line, where VCOUNT steps, the first read found X + 1 (one step behind:
-; no match) and, X made X + 1, the second found X + 2: a miss, about every
-; second time (v0.16.2; the review of P1,
-; finding 1: sim.py's --realline, pl-good-real). Twelve cycles on, both
-; reads are in the next line, cycles 6 and 12: the same side of the step.
+; One read a try, because two can fall on either side of VCOUNT's step.
+; The CPU goes on from a WSYNC at cycle 105 of the line and VCOUNT steps
+; at cycle 111 (the MiSTer core's antic.vhdl:1024, hcount $D2, "cycle 105
+; - reset wsync", and :1038, $DE, "Increment vcount immediately before
+; cycle 111"; Altirra's kernel, Shared/vbi.s:367, "ANTIC halts CPU until
+; cycle 105", and :468, "the incremented value starting on cycle 111";
+; 114 cycles a line).
+; - v0.16.2 read twice a try (X? then X + 1?), at about cycles 107 and
+;   115: on a line where VCOUNT steps the first read found X + 1 (no
+;   match) and, X made X + 1, the second X + 2: a miss, about every
+;   second show (the review of P1, finding 1).
+; - v0.16.3 waited six NOPs before the reads (PFNOP), which put both
+;   early in the next line at the chip's own speed. With the MiSTer's
+;   turbo the CPU is 2, 4 or 8 times ANTIC, and the core holds it only
+;   from the second ANTIC cycle after the WSYNC write (antic.vhdl:
+;   1695-1698; shared_enable.vhdl): the same NOPs put the reads at about
+;   cycles 111 and 115 at 2x and 108 and 110.5 at 4x, on either side of
+;   the step again or on it (the re-review, finding 1; sim.py's
+;   --realline with --turbo, pl-good-real-turbo4 RED).
+; - Now the try's read is the instruction right after the line syncs
+;   (the inx comes before them): by sim.py's model cycle 107 at the
+;   chip's own speed, 105 to 105.75 at 2x and 4x, 106 to 109.5 at 8x
+;   (there the read too runs before the wait, a cycle after the first
+;   store). All before the step; and whichever side of it a read falls
+;   on, one read has one answer. (At 4x and 8x a try is one line, not
+;   two, the second WSYNC store running before the first one's wait:
+;   VCOUNT then stands every second try, which the rule allows. A read
+;   that fell after the step now and then would be X + 1 a try early,
+;   and the next try's X: no miss.)
+; - Only A and X are free here (Y is the caller's line), and A counts
+;   the tries: so the one read is a compare with X + 1, exact, and "X or
+;   less" is taken as "it stood" without a second read. A VCOUNT that
+;   reads low now and then passes if it still climbs to 100 by exact
+;   steps inside the tries; one that reads high, ever, fails.
 ; - The rule: a steady value, then steps of 0 or 1 up past 100, then a
 ;   value under 8. VCOUNT stuck at any value fails 2 or 3; a bus that
-;   reads the address's high byte ($D4) or $FF fails 3; a varying bus
-;   fails 1 (nine equal reads: about 1 time in 2^64).
+;   reads the address's high byte ($D4) fails 3 (it stands: the tries
+;   run out), $FF fails 3 at once (X + 1 is 0: the read is more); a
+;   varying bus fails 1 (nine equal reads: about 1 time in 2^64).
 ; - Uses A (2 and 3's tries) and X. The limit: 32 x 9 reads, then 512
 ;   tries of two line syncs: 1.3 frames at most when it passes (from under
 ;   8 round to under 8 again), 33 ms when VCOUNT is stuck; with no line
 ;   sync at all (no ANTIC) under 10 ms.
-.macro PFNOP			; (twelve cycles: past the line's end and VCOUNT's step)
-	.rept 6
-	nop
-	.endr
-.endm
 .macro P_FRAME
 	ldx #32
 pm_a	lda VCOUNT		; 1. steady
@@ -279,37 +303,34 @@ pm_a	lda VCOUNT		; 1. steady
 pm_n	dex
 	bne pm_a
 pm_f	jmp :1
-pm_2	sta WSYNC		; (from a line's start: two line syncs on, VCOUNT
-	PFNOP			; is one more; read late in a line it could be two)
+pm_2	sta WSYNC
 	ldx VCOUNT
 	lda #0			; 2. up to 100 (A: the tries, 256)
 pm_u	cpx #100
 	bcs pm_w
+	inx			; (before the syncs: the read comes right after them)
 	sta WSYNC
 	sta WSYNC
-	PFNOP
-	cpx VCOUNT
+	cpx VCOUNT		; the try's one read: X + 1?
 	beq pm_un
-	inx
-	cpx VCOUNT
-	bne pm_f
+	bcc pm_f		; more than X + 1: a jump
+	dex			; X or less: it stood
 pm_un	sec
 	sbc #1
 	bne pm_u
 	beq pm_f
 pm_w	lda #0			; 3. on to the frame's end
-pm_d	sta WSYNC
+pm_d	inx
 	sta WSYNC
-	PFNOP
-	cpx VCOUNT
+	sta WSYNC
+	cpx VCOUNT		; the try's one read: X + 1?
 	beq pm_dn
-	inx
-	cpx VCOUNT
-	beq pm_dn
-	ldx VCOUNT		; neither: the next frame (under 8), or a jump
-	cpx #8
-	bcc pm_ok
-	bcs pm_f
+	bcc pm_f		; more than X + 1: a jump
+	ldx VCOUNT		; not X + 1: the next frame (under 8)? Else it
+	cpx #8			; stood (100 or more: X is this reading now), or
+	bcc pm_ok		; it jumped (under 100)
+	cpx #100
+	bcc pm_f
 pm_dn	sec
 	sbc #1
 	bne pm_d

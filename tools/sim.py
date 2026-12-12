@@ -150,13 +150,34 @@ The other chips' faults (the dead test's chip checks):
                            steps at cycle 111, three cycles before the
                            line's end; a read of VCOUNT is taken on the
                            instruction's fourth cycle. (The MiSTer core's
-                           antic.vhdl: hcount $D2, "cycle 105 - reset
-                           wsync"; $DE, "Increment vcount immediately
-                           before cycle 111"; $E3 the wrap after 227 half
-                           cycles.) So a read right after a WSYNC is before
-                           the step and one six cycles later is after it:
-                           P_FRAME's two reads (the review of the plain
-                           show)
+                           antic.vhdl:1024, hcount $D2, "cycle 105 - reset
+                           wsync"; :1038, $DE, "Increment vcount
+                           immediately before cycle 111"; $E3 the wrap
+                           after 227 half cycles. Altirra's kernel,
+                           Shared/vbi.s:367, "ANTIC halts CPU until cycle
+                           105", and :468, "the incremented value starting
+                           on cycle 111".) The CPU isn't held at once
+                           (antic.vhdl:1695-1698, "wsync write takes 1.5
+                           cycles to assert rdy - i.e. next cycle runs as
+                           normal then it pauses": the write is latched at
+                           ANTIC's next cycle and holds the CPU from the
+                           one after): the CPU cycles between the write
+                           and the second ANTIC cycle after it run before
+                           the wait, 1 at the chip's own speed and, with
+                           --turbo N (shared_enable.vhdl: the CPU's
+                           enable N times in an ANTIC cycle), N to 2N - 1.
+                           So at 1x the instruction after the store has
+                           its first cycle before the wait and its second
+                           at cycle 105: a VCOUNT read right after a WSYNC
+                           is taken at cycle 107, before the step, and one
+                           eight cycles later at 115, after it (v0.16.2's
+                           P_FRAME; the review of the plain show). With
+                           --turbo 4 or 8 a second WSYNC store right after
+                           the first runs before the first one's wait, and
+                           the two are one line sync. (A write whose hold
+                           would begin after cycle 105 waits for the next
+                           line's: at 1x a store's write from cycle 104
+                           on. ANTIC's DMA is not counted.)
   --noantic                no ANTIC at all (the fault suite's N14): every
                            read of $D400-$D4FF is the machine's own empty
                            bus (VCOUNT too), writes there are kept nowhere
@@ -494,6 +515,7 @@ class Atari:
         self.t4from = None       # --pokeyt4from: timer 4 dead from this line on
         self.noantic = False     # --noantic: no ANTIC, $D400-$D4FF the empty bus
         self.realline = False    # --realline: WSYNC lets go at cycle 105, VCOUNT steps at 111
+        self.wshalt = []         # --realline: WSYNC waits to come, (from, to) in CPU cycles
         self.t4fast = True       # timer 4's counter on a 1-tick period (its AUDF 0
                                  # at the last STIMER, or none since power-on)
         self.t4latch = False     # IRQST bit 2 latched by IRQEN set while it was
@@ -919,9 +941,20 @@ class Atari:
                 v ^= m
         return v
 
+    def _wsync(self, k=0):
+        """--realline: a WSYNC wait whose start this instruction's cycle k
+        (0: its first, the opcode's read) has reached is taken: the
+        clock goes on to cycle 105, the cycles past the wait's start
+        after it."""
+        while self.wshalt and self.mpu.processorCycles + k >= self.wshalt[0][0]:
+            frm, to = self.wshalt.pop(0)
+            self.mpu.processorCycles += max(to - frm, 0)
+
     def __getitem__(self, a):
         if isinstance(a, slice):
             return [self[i] for i in range(*a.indices(0x10000))]
+        if self.wshalt:
+            self._wsync()
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
                 and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
                 and self.line >= self.nogtialine or self.noantic and 0xD400 <= a < 0xD500):
@@ -963,8 +996,10 @@ class Atari:
                 if self.vstuck is not None:
                     return self.vstuck
                 ln = self.line
-                if self.realline:    # (the read's cycle, its fourth; the step at 111)
-                    ln = (self.mpu.processorCycles // self.turbo + 3 + 3) // 114
+                if self.realline:    # (the read's cycle, its fourth, in CPU cycles;
+                    self._wsync(3)   # the step at 111, three ANTIC cycles early)
+                    ln = ((self.mpu.processorCycles + 3 + 3 * self.turbo)
+                          // (114 * self.turbo))
                 v = (ln % self.frame_lines) // 2
                 return v if self.vtop is None else min(v, self.vtop)
             if a == 0xD014:
@@ -1188,11 +1223,19 @@ class Atari:
                     self.dma0 = next((x for ln, x in reversed(self.dmaw) if ln <= old), self.dma0)
                     self.dmaw = [w for w in self.dmaw if w[0] > old]
             if a == 0xD40A and self.realline:
-                # the CPU goes on at cycle 105 (py65 adds the store's four
-                # cycles after this: the next instruction starts there)
-                c = self.mpu.processorCycles // self.turbo
-                at = c - c % 114 + 105 + (114 if c % 114 + 3 >= 104 else 0)
-                self.mpu.processorCycles = (at - 4) * self.turbo
+                # the write (the store's fourth cycle) holds the CPU from
+                # the second ANTIC cycle after it (antic.vhdl:1695-1698)
+                # to cycle 105: the CPU cycles until then run first
+                # (_wsync). A hold that would begin after cycle 105 is
+                # the next line's; one that would begin after an earlier
+                # write's wait ended is a wait of its own, else the two
+                # are one
+                self._wsync(3)
+                n = self.turbo
+                h = (self.mpu.processorCycles + 3) // n + 2
+                to = h - h % 114 + 105 + (114 if h % 114 > 105 else 0)
+                if not self.wshalt or h > self.wshalt[-1][1] // n:
+                    self.wshalt.append((h * n, to * n))
             elif a == 0xD40A:
                 self.mpu.processorCycles = (self.line + 1) * 114 * self.turbo
             elif a in (0xD01A, 0xD200, 0xD201, 0xD01F, 0xD40E, 0xD400,

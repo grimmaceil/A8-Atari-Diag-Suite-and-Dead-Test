@@ -918,6 +918,22 @@ def _show(kernel, t0, t1, least, screens, events, out):
     return miss
 
 
+def noplain(t0, t1):
+    """('fn', ...): the cartridge enters no plain bank (plainbanks():
+    sim.py's cartridge: line) from t0 to t1 s: kernelshow()'s bank rule
+    alone, for the runs where the simulator's picture of the kernel's
+    screen says nothing (--realline with --turbo: the frame kernel's line
+    syncs land otherwise there, and the picture, read row by row from the
+    pointer writes, has the line with or without the RAM rows)."""
+    return ('fn', t1, functools.partial(_noplain, t0, t1))
+
+
+def _noplain(t0, t1, screens, events, out):
+    pb = plainbanks()
+    into = [t for t, b in carlog(out) if b in pb and t0 <= t <= t1]
+    return [f'{into[0]} s: a plain bank entered ({len(into)} times {t0}-{t1} s)'] if into else []
+
+
 def turns(out):
     """The ROM phase's turns in sim.py's cartridge: line: [(turn, the time
     its display bank was first entered or None, the time it ended or
@@ -2698,7 +2714,7 @@ CHECKS = {
     # after its line syncs, once before the step and once after it, and
     # failed whenever the first read fell on an odd line: a good machine's
     # lines came on the plain show about every second time (the review of
-    # P1, finding 1). Its reads now wait six NOPs, past the line's end:
+    # P1, finding 1). It now reads once a try (v0.16.3 waited six NOPs):
     # no plain bank entered in two rounds, the PIA's line reached (on the
     # console: with --realline, as with --turbo, the simulator's picture
     # of the kernel's screen, read row by row from its pointer writes, is
@@ -2707,6 +2723,27 @@ CHECKS = {
                             [kernelshow(10, 150, 0), rounds(2, 150),
                              ('out', 'serial: ' + chipline('PIA', 'OK'), 150)])
        for x, m in (('', []), ('-xl', XL3))},
+    # ... and with the MiSTer's turbo on that timing (2x, 4x, 8x; fix
+    # round 2 of the plain show, finding 1). The core holds the CPU from
+    # the second ANTIC cycle after a WSYNC write (antic.vhdl:1695-1698),
+    # so with the CPU N times ANTIC N to 2N - 1 CPU cycles run before the
+    # wait, and the cycles after it are N to an ANTIC cycle
+    # (shared_enable.vhdl): v0.16.3's six NOPs, right for 1x (both reads
+    # early in the next line), put a try's two reads at cycles 111.0 to
+    # 111.5 and 115 at 2x, the first on the step's own cycle, and at 108
+    # to 108.75 and 110 to 110.75 at 4x. P_FRAME now reads VCOUNT once a
+    # try, straight after the line syncs (cycle 107 at 1x, 105 to 105.75
+    # at 2x and 4x, 106 to 109.5 at 8x): no plain bank entered in two
+    # rounds, the PIA's line reached. Covers: v0.16.3's P_FRAME passes
+    # them too on this model (a read on cycle 111.0 is after the step
+    # here; with the step half a cycle later, tried by hand, its 2x
+    # fails and this one's doesn't).
+    # The bank rule alone (noplain()), not the picture
+    **{f'pl-good{x}-real-turbo{n}': ('diag-cart-8mbit.car',
+                                     m + ['--ram', '0', '--realline', '--turbo', str(n), *NOPICK],
+                                     [noplain(10, 150), rounds(2, 150),
+                                      ('out', 'serial: ' + chipline('PIA', 'OK'), 150)])
+       for x, m, n in (('', [], 2), ('', [], 4), ('', [], 8), ('-xl', XL3, 2))},
     # and the frame clock out is still found on it: VCOUNT stuck, the
     # plain show (as pl-vc0)
     'pl-vc0-real': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0', '--realline'],
@@ -5943,23 +5980,44 @@ def static_bus():
             bad.append(f'--noantic on {name}: VCOUNT, the cycle after a WSYNC write, DMACTL '
                        f'kept, its log, the screen: {got}, not ${want:02X}, the same cycle, '
                        f'nothing kept or logged, no picture')
-    hw = atari()                                     # --realline: WSYNC to cycle 105,
-    hw.realline = True                               # VCOUNT's step at cycle 111
+    # --realline: a WSYNC write holds the CPU from the second ANTIC cycle
+    # after it to cycle 105; VCOUNT steps at cycle 111; CPU cycles are
+    # 1/turbo of ANTIC's. Each case: WSYNC stores (4 CPU cycles each, the
+    # write on the fourth) from ANTIC cycle 5 or 101 of line 21, then a
+    # VCOUNT read (taken on its fourth cycle) and one 8 CPU cycles on.
+    # Wanted: the reads' line and ANTIC cycle, and what they give.
+    #   1x, one store from 5: the read's first cycle runs before the
+    #     hold: taken at cycle 107 of line 21 (10), the next at 115 (11)
+    #   1x, from 101 (the write at 104: late): the next line's, 107 (11)
+    #   2x, two stores: the second is held with its write to come: two
+    #     line syncs, the read at 105.5 of line 22 (11)
+    #   4x, two stores: the second runs before the first one's hold: one
+    #     line sync, the read at 105.75 of line 21 (10), then 107.75
+    #   8x, two stores: the read too runs before the hold, where the
+    #     stores were: cycle 6.375 of line 21 (10); 8 CPU cycles on the
+    #     CPU is held: cycle 105.375
     got = []
-    for c0 in (20 * 114 + 5, 21 * 114 + 101):        # (a store from cycle 5; from 101: late)
-        hw.mpu.processorCycles = c0
-        hw[WSYNC] = 0
-        hw.mpu.processorCycles += 4                  # (py65: the store's cycles)
-        got.append(hw.mpu.processorCycles)
-    hw.mpu.processorCycles = 21 * 114 + 105          # an odd line: a read at 105 (taken at
-    got += [hw[VCOUNT]]                              # 108), one six cycles on (at 114)
-    hw.mpu.processorCycles += 6
-    got += [hw[VCOUNT]]
-    if got != [20 * 114 + 105, 22 * 114 + 105, 10, 11]:
-        bad.append(f'--realline: after a WSYNC store from cycle 5 of line 20 and from cycle '
-                   f'101 of line 21 the CPU at {got[:2]} (cycle 105 of lines 20 and 22 '
-                   f'wanted); VCOUNT read at cycle 105 of line 21 and six cycles on '
-                   f'{got[2:]} (10, then 11)')
+    for turbo, c0, stores in ((1, 5, 1), (1, 101, 1), (2, 5, 2), (4, 5, 2), (8, 5, 2)):
+        hw = atari()
+        hw.realline, hw.turbo = True, turbo
+        hw.mpu.processorCycles = (21 * 114 + c0) * turbo
+        for _ in range(stores):
+            hw[WSYNC] = 0
+            hw.mpu.processorCycles += 4              # (py65: the store's cycles)
+        for step in (0, 8):
+            hw.mpu.processorCycles += step
+            v = hw[VCOUNT]                           # (the wait is taken by here)
+            at = (hw.mpu.processorCycles + 3) / turbo
+            got.append((turbo, c0, int(at // 114), at % 114, v))
+    want = [(1, 5, 21, 107, 10), (1, 5, 22, 1, 11),      # (115: the next line's 1)
+            (1, 101, 22, 107, 11), (1, 101, 23, 1, 11),
+            (2, 5, 22, 105.5, 11), (2, 5, 22, 109.5, 11),
+            (4, 5, 21, 105.75, 10), (4, 5, 21, 107.75, 10),
+            (8, 5, 21, 6.375, 10), (8, 5, 21, 105.375, 10)]
+    if got != want:
+        bad.append(f'--realline: WSYNC stores from ANTIC cycle 5 or 101 of line 21, then two '
+                   f'VCOUNT reads 8 CPU cycles apart: (turbo, the store\'s cycle, the '
+                   f'read\'s line, its ANTIC cycle, VCOUNT) {got}, not {want}')
     hw = atari()                                     # (and with ANTIC there WSYNC waits)
     hw.mpu.processorCycles = 20 * 114 + 5
     hw[WSYNC] = 0
@@ -5988,7 +6046,7 @@ def static_bus():
     print(f'sim.py --nopia, --nopokey, --nogtia: each machine\'s empty bus, --nogtiaat from its '
           f'time; GTIA\'s collisions PF2; port B\'s pins by '
           f'DDRB; --pokeyt4until; --pokeyt4from; --noantic (the empty bus, WSYNC at once, no '
-          f'picture); --realline (WSYNC to cycle 105, VCOUNT stepping at 111); --seed reseeds --romflaky and --floatnoise: '
+          f'picture); --realline (WSYNC held from the second ANTIC cycle after the write to cycle 105, VCOUNT stepping at 111, at 1x and with --turbo 2, 4, 8); --seed reseeds --romflaky and --floatnoise: '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)

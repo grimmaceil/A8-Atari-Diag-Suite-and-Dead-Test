@@ -1573,19 +1573,56 @@ before the hold).
     and its hold): `P_FRAME`, then `P_TIMER`.
     - `P_FRAME fail` (A, X): VCOUNT read nine times back to back, all
       equal (32 tries); a line sync, X = VCOUNT; then, two line syncs a
-      try, VCOUNT reads X or X + 1 up to 100 or more (256 tries), and on
-      until it reads neither, when it must read under 8 (256 tries). A
-      stuck VCOUNT, a bus that reads $D4 or $FF and a varying bus all
-      fail. It takes up to 1.3 frames when it passes, 33 ms when VCOUNT
-      is stuck. (The line sync before X is taken matters: read late in
-      a line, VCOUNT is two more after two line syncs.) Every read
-      after a line sync waits six NOPs (`PFNOP`, v0.16.3): the CPU goes
-      on from WSYNC at cycle 105 and VCOUNT steps at cycle 111 (the
-      MiSTer core's `antic.vhdl`, hcount $D2 and $DE), so v0.16.2's two
-      reads straddled the step and the probe failed on about every
-      second show of a good machine. `sim.py --realline` has that
-      timing (`pl-good-real`, `-xl-real`, `pl-vc0-real`); the default
-      still puts both at a line's start. `P_POKEY0` runs before it
+      try and one read of VCOUNT (256 tries), until X is 100 or more;
+      then the same (256 tries) until the frame ends. A stuck VCOUNT, a
+      bus that reads $D4 or $FF and a varying bus all fail. It takes up
+      to 1.3 frames when it passes, 33 ms when VCOUNT is stuck.
+      - **The single-read rule** (v0.16.4): a try reads VCOUNT once,
+        with `inx / sta WSYNC / sta WSYNC / cpx VCOUNT`.
+        - Equal (X + 1): X follows it.
+        - More than X + 1: a miss.
+        - X or less: it stood, and X goes back. In the last step a
+          second read then goes into X: under 8, the next frame began
+          (the pass); under 100, a miss; else X is that reading.
+      - **Why one read.** The CPU goes on from WSYNC at cycle 105 and
+        VCOUNT steps at cycle 111 (the MiSTer core's `antic.vhdl:1024`
+        and `:1038`; Altirra's kernel, `Shared/vbi.s:367` and `:468`).
+        Two reads a try can fall on either side of the step.
+        - v0.16.2 read at about cycles 107 and 115, and failed on
+          about every second show of a good machine.
+        - v0.16.3 waited six NOPs (`PFNOP`): cycles 5 and 13 of the
+          next line at 1x. With the MiSTer's turbo the same NOPs put
+          the reads at 111.0 to 111.5 and 115 at 2x (the first on the
+          step's own cycle), 108 to 108.75 and 110 to 110.75 at 4x.
+        - One read can't be split, and it comes right after the line
+          syncs: by the simulator's model cycle 107 at 1x, 105 to
+          105.75 at 2x and 4x, 106 to 109.5 at 8x, all before the
+          step. A read that fell after it now and then would be X + 1
+          a try early and X the next try: no miss. The NOPs are gone
+          (21 bytes back in each of the 11 display banks).
+      - **What it gives up.** Only A and X are free (Y is the line),
+        and A counts the tries, so "X or less" can't be told from "X"
+        without a second read. A VCOUNT that reads low now and then
+        passes if it still climbs to 100 by exact steps inside the
+        tries. One that ever reads high fails.
+      - **The simulator.** `sim.py --realline` has the timing, with
+        `--turbo` too: the core holds the CPU only from the second
+        ANTIC cycle after the WSYNC write (`antic.vhdl:1695-1698`), so
+        N to 2N - 1 CPU cycles run before the wait at N times
+        (`shared_enable.vhdl:151`), 1 at 1x. At 4x and 8x a second
+        WSYNC store right after the first runs before the wait: the
+        two are one line sync, and a try is one line.
+      - **The checks.** `pl-good-real`, `-xl-real`, `pl-vc0-real`, and
+        at the turbo `pl-good-real-turbo2`, `-turbo4`, `-turbo8`,
+        `pl-good-xl-real-turbo2` (the bank rule alone: the simulator's
+        picture of the kernel's screen says nothing there). The turbo
+        four are covers: v0.16.3's P_FRAME passes them on this model
+        too, because a read on cycle 111.0 counts as after the step.
+        With the step half a cycle later (tried by hand, not a
+        check) v0.16.3's fails at 2x and v0.16.4's doesn't. The
+        default (no `--realline`) still puts WSYNC and VCOUNT at a
+        line's start.
+      `P_POKEY0` runs before it
       (fix round 1, finding 3): a POKEY that isn't there, but whose
       timer bit reads as one that runs, never gets the kernel show,
       whose `rdisp` reads SELECT, OPTION and the sticks. No simulator
@@ -3966,7 +4003,9 @@ before; D3's FX5),
 working), `--pokeyt4from SECS` (timer 4 never runs out from SECS on),
 `--noantic` (no ANTIC: $D400-$D4FF the empty bus, WSYNC returns at
 once, no picture), `--realline` (the chip's line timing for WSYNC and
-VCOUNT: the CPU goes on at cycle 105, VCOUNT steps at cycle 111),
+VCOUNT: the CPU is held from the second ANTIC cycle after the write and
+goes on at cycle 105, VCOUNT steps at cycle 111; with `--turbo` the CPU
+cycles before and after the wait are counted at the CPU's speed),
 `--turbo N` (the CPU N times as fast as the chips, 2, 4 or 8: the
 MiSTer's turbo), `--seed N` (the noise's seed, 9 if not given; given, it
 reseeds `--romflaky`, `--basicflaky` and `--floatnoise` too),

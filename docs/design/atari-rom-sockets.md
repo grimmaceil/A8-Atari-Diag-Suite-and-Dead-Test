@@ -261,6 +261,19 @@ bit alone, and `tools/sim.py` reads it so.
 | Altirra 4.40's source, `gtia.cpp` (the copy in `.superpowers/refs/altirra/`) | `ATGTIAEmulator::SpriteState::Detect` with its `hires` argument: in a hi-res line a lit pixel under a player sets `PF2` (`if (*hires) detect |= PF2`); `UpdatePlayfield320`: the hi-res line's playfield is PF2 | https://www.virtualdub.org/altirra.html |
 | The MiSTer Atari800 core, `rtl/common/a8core/gtia.vhdl`, as the fault core's copy has it (A8 MiSTer Fault Test Core, branch `faults`; the line numbers are that copy's) | Lines 974-984: in high-res mode `active_pf2_collision_live <= an(2) and (an(1) or an(0))`, PF0, PF1 and PF3 0; lines 1583-1586: P0PF's bits 3-0 are PF3, PF2, PF1, PF0 | https://github.com/grimmaceil/A8-Mister-Fault-Test-Core (the copy the line numbers are from); upstream: https://github.com/MiSTer-devel/Atari800_MiSTer |
 
+### The frame-clock probe's line timing (P_FRAME; added 2026-12-12)
+
+Where in a scan line the CPU goes on after a WSYNC write and where
+VCOUNT steps: `src/deadtest/probe.asm`'s `P_FRAME` reads VCOUNT once a
+try because of it, and `tools/sim.py --realline` (with `--turbo`) has
+it.
+
+| Document | Where in it | URL |
+|---|---|---|
+| The MiSTer Atari800 core, `rtl/common/a8core/antic.vhdl`, as the fault core's copy has it (branch `faults`; the line numbers are that copy's) | Line 1024: hcount `$D2`, "cycle 105 - reset wsync so we process from 105 on". Line 1038: hcount `$DE`, "Increment vcount immediately before cycle 111". Line 1044: hcount wraps after 227 (114 cycles a line). Lines 1695-1698: "wsync write takes 1.5 cycles to assert rdy - i.e. next cycle runs as normal then it pauses" (a one-enable delay on ANTIC's own clock, `rtl/common/components/latch_delay_line.vhdl`); line 1717: the reset at cycle 105 wins over a write that lands with it | https://github.com/grimmaceil/A8-Mister-Fault-Test-Core (the copy the line numbers are from); upstream: https://github.com/MiSTer-devel/Atari800_MiSTer |
+| The same core, `rtl/common/a8core/shared_enable.vhdl` | Lines 107-119 and 151: with the turbo the CPU's enable comes several times in one ANTIC cycle (`THROTTLE_COUNT_6502`), ANTIC's own enable (line 216) staying at 1.79 MHz | the same |
+| Altirra 4.40's source, its kernel, `src/Kernel/source/Shared/vbi.s` (the copy in `.superpowers/refs/altirra/src/`) | Line 367: "ANTIC halts CPU until cycle 105". Line 468: VCOUNT "shows the incremented value starting on cycle 111" | https://www.virtualdub.org/altirra.html |
+
 ### The MiSTer fault run's fixes (D3; added 2026-11-30)
 
 What the D3 fixes (FX1 to FX13 in

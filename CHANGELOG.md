@@ -7,6 +7,18 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The frame-clock probe at any CPU speed** (v0.16.4; fix round 2
+    of the plain show): `P_FRAME` now reads VCOUNT once a try, right
+    after its line syncs, and compares it with the next value alone.
+    v0.16.3's wait of six NOPs was right at the chip's own speed, but
+    with the MiSTer's turbo (the CPU 2, 4 or 8 times ANTIC) it put the
+    two reads on or around VCOUNT's step again, so a good machine's
+    no-RAM lines could still come on the plain screen there. One read
+    can't be split by the step. The NOPs are gone: 21 bytes back in
+    each display bank. `sim.py --realline` now counts the turbo's CPU
+    cycles around a WSYNC wait as the core does
+    (`pl-good-real-turbo2`, `-turbo4`, `-turbo8`,
+    `pl-good-xl-real-turbo2`).
   - **Fix round for the plain show and POKEY out** (v0.16.3; the review
     of v0.16.2): the frame-clock probe (`P_FRAME`) read VCOUNT once
     before and once after its step on a real machine's line timing and
@@ -36,6 +48,7 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.4** (not deployed yet: the coordinator completes this line at the deploy): P_FRAME reads VCOUNT once a try, so its answer is the same at the MiSTer's turbo speeds; the same 14 known gaps. `.car` md5 (at the deploy).
     - **v0.16.3** (2026-12-12): P_FRAME reads VCOUNT past the line's end (a good machine's no-RAM lines no longer flip between the kernel and the plain show); the freeze when POKEY is lost during a pass on an XL/XE listed as a known gap (14). .car md5 ae90d586.
     - **v0.16.2** (2026-12-12): with POKEY out the dead test stays and loops its tests by itself,
       one per screen (about 4.7 s each), reading no input (Mike's F14); the plain show (the ROM lines
