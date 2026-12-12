@@ -1,0 +1,71 @@
+# Specific diagnoses, and over-voltage first (short design)
+
+Date: 2026-12-12. Branch `rom-id`. **Approved by Mike, 2026-12-12** ("yes approved"). Comes before the flow-first plan's Task 7 (after v0.16.4).
+
+## Why
+
+Mike, 2026-12-12, testing on the MiSTer fault core:
+- "the pokey fault just says 'pokey bad' and should also show more specifically what. this is on the
+  one screen report, possibly single loop too. The faults are more specific so the diagnosis should
+  be too."
+- "overvolt should be first and most important on screen and talking."
+
+The checks already tell the parts of each chip apart, but every chip fault reads `<CHIP> BAD`. An
+over-voltage event (the fault core's `overvolt.flt`: the PIA and GTIA out, RAM's D3 stuck in every
+bank, the $E000 chip flaky) shows as several separate faults. Nothing says the first thing to do:
+check the power supply before it kills more chips.
+
+## The design
+
+1. **Over-voltage first.**
+   - **When it is flagged:** several unrelated parts are bad at once. The builder settles the exact
+     rule against `overvolt.flt` (`go-overvolt-*`) and the single-fault cases, so that one fault
+     alone never raises it. A PIA fault that makes RAM read bad counts as one fault, as the guide
+     already warns.
+   - **The verdict row (20):** `MANY FAULTS: CHECK THE POWER SUPPLY` in place of
+     `DEAD TEST -- FAULT`.
+   - **The words:** "check the power supply" is spoken first, before any other words, every round.
+   - **In the loop with POKEY out:** this screen comes first.
+   - **The guide:** a section headed "Many faults at once: check the power supply first". It covers
+     measuring the supply's 5 V (the 800XL's supply is known to fail high), stopping using a bad
+     supply, and the parts an over-voltage usually takes.
+2. **Each chip's fault named by part:**
+   - **POKEY:** not there (the bus answers instead); RANDOM stuck; timer 1 dead; timer 2 dead;
+     timers 3+4 (timer 4) dead. Serial out dead can't be seen from inside the machine: the guide
+     says so.
+   - **ANTIC:** VCOUNT stuck; VCOUNT tops out early; the frame or line clock missing.
+   - **GTIA:** not there; collisions dead.
+   - **The PIA:** register select (already named); its direction registers read $FF; not there.
+3. **Where the part names appear:**
+   - **The one-screen report:** the chip row stays compact (`ANTIC OK  GTIA OK  POKEY BAD  PIA OK`),
+     and a detail row under it names the parts, for example `POKEY BAD: RANDOM, TIMER 1`.
+   - **A chip's screen in the loop** (the ROM phase's turn): its line names the part, for example
+     `POKEY      BAD: TIMER 4`.
+   - **The serial console** sends the same text.
+   - **The words** name the part, for example "pokey random and timer one bad". The word banks grow,
+     so the banks after them move; banks are free.
+
+4. **Row 22 with bank 1 bad:**
+   - Today it reads `NO RAM  SELECT=TONES  OPTION=FLASH` even when banks 2 and 3 show `OK`.
+   - It means "nothing can go on without bank 1", so say that: for example
+     `BANK 1 BAD: NO GO ON  SELECT=TONES`, within 40 columns.
+   - Found while checking Mike's 2026-12-12 report. That report itself was a 16K setting in the core,
+     not a bug.
+
+## Calls (Claude's; Mike may change them)
+
+- Over-voltage is inferred from a pattern of faults. The cartridge can't measure the supply's
+  voltage.
+- The wording, within 40 columns: Mike may reword.
+- POKEY first (Mike's report), then ANTIC, GTIA and the PIA. Each chip goes out as a v0.16.N when
+  done.
+- The suite's own reports (test 6 and the rest) follow in the flow-first plan's suite tasks (17-21),
+  not here.
+
+## Left to the builder
+
+- The over-voltage rule's exact form, with its checks: `overvolt.flt`'s pattern must raise it on
+  both buses, and every single-fault check must not.
+- Where each chip's part results are kept: stage A's results page with RAM; registers or the turn
+  itself with no RAM.
+- The word list and its banks.
