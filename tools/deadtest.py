@@ -3823,8 +3823,13 @@ CHECKS = {
     # One fault alone never raises it (NOTOV: no row 20 or row 1 with it, no
     # serial line, the word never). The PIA out alone, which on a 400/800's
     # and a 130XE's varying bus reads as bad RAM rows too (banks 2 and 3's
-    # results are read from it: the rule doesn't count them then)
-    **{f'ov-not-pia-{m}-s{n}': ('diag-cart-8mbit.car', bus + ['--nopia', '--seed', str(n)], NOTOV)
+    # results are read from it: the rule doesn't count them then). NOPICK
+    # in every bad-PIA round here (the PIA out, ov-not-single-piaa0, -piaa1-xl
+    # and -piadead: Task 8's re-review, carried into Task V1): sim.py's START
+    # at 1 s falls in the bad-PIA round's tune and goes on (bank 1 proved),
+    # so without it the round's word and serial line were never judged
+    **{f'ov-not-pia-{m}-s{n}': ('diag-cart-8mbit.car', bus + ['--nopia', '--seed', str(n)] + NOPICK,
+                                NOTOV)
        for m, bus in (('800', BUS800), ('xe', XE3), ('xl', XL3)) for n in (1, 2, 3)},
     # a single RAM fault (bank 2's D4, the RAM passed; bank 1's D4 and no
     # RAM at all, a no-RAM round: the fresh probes pass, through its turns'
@@ -3843,8 +3848,9 @@ CHECKS = {
                     ('pokeyt4', ['--pokeyt4dead']), ('pokeydead', ['--pokeydead']),
                     ('antic', ['--vcountstuck', '0']), ('antic-xl', XL3 + ['--vcountstuck', '0']),
                     ('rom', ['--romflaky', 'E000-F000:1']),
-                    ('piaa0', ['--piaa0', '0']), ('piaa1-xl', XL3 + ['--piaa1', '1']),
-                    ('piadead', ['--piadead']))},
+                    ('piaa0', ['--piaa0', '0'] + NOPICK),
+                    ('piaa1-xl', XL3 + ['--piaa1', '1'] + NOPICK),
+                    ('piadead', ['--piadead'] + NOPICK))},
     # a pass never (a cover)
     'ov-not-pass': ('diag-cart-8mbit.car', [], NOTOV),
     # POKEY's fault named by part (the specific-diagnoses plan's Task D2):

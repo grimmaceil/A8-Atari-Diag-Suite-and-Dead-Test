@@ -7,6 +7,27 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **ANTIC's one-cycle top is a good top: no false `ANTIC BAD`** (the
+    specific-diagnoses plan's Task V1). On the frame's last line VCOUNT
+    reads one past its end for a single cycle (131 on NTSC, 156 on PAL)
+    before it starts again at 0 (the Altirra Hardware Reference Manual,
+    4.10; Altirra's ANTIC and the MiSTer core's do the same). The dead
+    test's ANTIC check reads VCOUNT every 30 cycles or so, so now and then
+    a read lands on that cycle; it wanted exactly 130 or 155, so on a good
+    machine that try failed (`TRIES 2`, now and then 3), and with all three
+    landing it would have said `ANTIC BAD`. Now 131 and 156 are good tops
+    too, on the 8 Mbit cartridge's dead test and in the cartridge suite's
+    chip probes after its RAM test: such a try passes and keeps the frame's
+    top, so GTIA's PAL/NTSC flag check compares 130 or 155 as before and
+    row 14 reads `VCOUNT TOP 130 ... TRIES 1` as on any good run. A stuck
+    VCOUNT, or one that tops early or late, still fails. The 8K standalone
+    dead test keeps its old check (its code is kept as it was). Checks:
+    `cyc-vcount-top` (the dead test from power-on, cycle by cycle, on both
+    machines, its start moved a clock at a time) and `cyc-vcount-top-code`
+    (both checks' code, NTSC and PAL). Also: the
+    over-voltage checks' bad-PIA covers (`ov-not-pia-*`,
+    `ov-not-single-piaa0`, `-piaa1-xl`, `-piadead`) now hold the round
+    without sim.py's START, so they judge it.
   - **A bad PIA's round reads no PIA; a proved bank 1 goes on** (the
     flow-first plan's Task 8). With the PIA bad (a register select broken,
     or no PIA at all) the 8 Mbit cartridge's dead test runs the round in

@@ -32,7 +32,17 @@ R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 				; quick power off and on isn't a bad chip)
 
 ; ANTIC: VCOUNT over about 3 frames: its top is 130 (NTSC, 262 lines) or 155
-; (PAL, 312), and it wraps. Up to three tries.
+; (PAL, 312), and it wraps. Up to three tries. A top one more, 131 or 156,
+; is good too (the specific-diagnoses plan's Task V1): on the frame's last
+; line, cycle 111 reads the count one past its end before it turns 0 at 112
+; (the Altirra Hardware Reference Manual's 4.10, "End-of-frame anomaly";
+; Altirra 4.40's antic.cpp, ReadByte; the fault core's antic.vhdl, :1038
+; and :771/:778), and this loop reads every 30 cycles or so with no line
+; sync, so now and then one read lands there. A try that passes with it
+; keeps the frame's top, 130 or 155 (R_VTOP one less: GTIA's flag compares
+; it, row 14 shows it); a try that fails keeps the top it read. Every other
+; top still fails, and a VCOUNT stuck at any value (no wrap). (The
+; standalone keeps the exact two: its md5 is kept.)
 chips	lda #CRUMB_ANTIC
 	sta COLBK
 	lda #0
@@ -62,7 +72,18 @@ ch_v2	sta R_PREV
 	cmp #130
 	beq ch_vt
 	cmp #155
+	.ifndef STANDALONE
+	beq ch_vt
+	cmp #131		; (the one-cycle tops: above)
+	beq ch_v0
+	cmp #156
+	.endif
 	bne ch_vb
+	.ifndef STANDALONE
+ch_v0	lda R_WRAP		; with a wrap a good top: the frame's from
+	beq ch_vb		; here on (130 or 155)
+	dec R_VTOP
+	.endif
 ch_vt	lda R_WRAP
 	bne ch_g
 ch_vb	lda R_TRY		; again, up to three times
@@ -74,9 +95,9 @@ ch_vx	lda R_ROMBAD
 	sta R_ROMBAD
 
 ; GTIA: its PAL flag agrees with the frame ANTIC makes (PAL: VCOUNT's top
-; 155, NTSC 130), and player 0 over a text row sets its playfield
-; collision, which HITCLR clears. Both need ANTIC: with ANTIC bad, GTIA
-; isn't judged (row 12 shows -- for it).
+; 155, NTSC 130: a one-cycle top is the frame's by now, above), and player
+; 0 over a text row sets its playfield collision, which HITCLR clears. Both
+; need ANTIC: with ANTIC bad, GTIA isn't judged (row 12 shows -- for it).
 ch_g	lda #CRUMB_GTIA
 	sta COLBK
 	lda R_ROMBAD

@@ -7,7 +7,11 @@
 ; with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155
 ;     (PAL) and goes back down; up to three tries (one glitch isn't a bad
-;     chip).
+;     chip). A top of 131 or 156 with the wrap is good too, and CKTOP is
+;     the frame's then, 130 or 155 (the specific-diagnoses plan's Task V1:
+;     stage A's note, deadtest/chips.asm): the frame's last line reads one
+;     past its end on cycle 111, and this loop, with no line sync, lands a
+;     read there now and then.
 ;   GTIA (4): a rule a random bus can't meet (ruling R56: a chip that isn't
 ;     there reads a varying byte on a real 800 and on the fault core's
 ;     400/800 and 130XE settings). Its PAL flag agrees with ANTIC's frame
@@ -81,7 +85,14 @@ ck_v2	sta CKPREV
 	cmp #130
 	beq ck_vt
 	cmp #155
+	beq ck_vt
+	cmp #131		; (the one-cycle tops: above)
+	beq ck_v0
+	cmp #156
 	bne ck_vb
+ck_v0	lda CKWRAP		; with the wrap a good top: the frame's from
+	beq ck_vb		; here on (130 or 155), for GTIA's flag
+	dec CKTOP
 ck_vt	lda CKWRAP
 	bne ck_g
 ck_vb	lda CKTRY		; again, up to three times

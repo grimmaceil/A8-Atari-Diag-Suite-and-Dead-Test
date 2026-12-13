@@ -337,9 +337,14 @@ round (see **Round after round**, below):
   The row under it shows what ANTIC and GTIA measured: VCOUNT's
   top (130 on NTSC, 155 on PAL), GTIA's PAL/NTSC flag, and the tries ANTIC
   took (up to three, so a glitch right after a quick power off and on
-  isn't taken for a bad chip). On the 8 Mbit cartridge, an ANTIC whose
-  line counter (VCOUNT) is stuck doesn't stop the dead test: the picture
-  is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
+  isn't taken for a bad chip). On the frame's last line VCOUNT reads one
+  past its end (131, or 156 on PAL) for a single cycle before it starts
+  again at 0, and the check reads it often enough to land on that cycle
+  at times: that is a good ANTIC, and the row still shows the frame's top
+  with `TRIES 1` (the 8K standalone dead test takes only 130 or 155:
+  there such a read costs a try, `TRIES 2`). On the 8 Mbit cartridge, an
+  ANTIC whose line counter (VCOUNT) is stuck doesn't stop the dead test:
+  the picture is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
   says `BAD`. A key still goes on with the RAM good, but the tests after
   it run blind, with no picture (their own display check needs VCOUNT to
   sweep the frame): each test that times
@@ -947,9 +952,9 @@ keeps its own:
     be the PIA's A1: check it (below) along with the RAM;
   - with RAM and a bad PIA, the lines' screens (after the round) show
     the RAM rows (zero page, the stack, banks 2 and 3) and the rows under
-    the line as the PIA reads them: with no PIA an XL/XE's say `ZERO PAGE
+    the line as the PIA reads them: with no PIA an XL's say `ZERO PAGE
     BAD`, `STACK BAD` and banks 2 and 3 `NO RAM` every time, a 400/800's
-    or a 130XE's at random. Trust the round's own screen (bank 1 by
+    or an XE's at random. Trust the round's own screen (bank 1 by
     itself, `NOT CHECKED (PIA)`).
 - **The full diag** checks the PIA too: just before its machine line,
   which then reads `FOUND: ? (PIA BAD)` (see [The top of every
@@ -1573,6 +1578,11 @@ data sheets.
   <https://www.atarimania.com/faq-atari-400-800-xl-xe-what-are-the-pinouts-for-the-various-connectors-on-the-atari_16.html>.
   ANTIC refreshing the RAM: the Altirra
   Hardware Reference Manual's ANTIC chapter,
+  <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
+- **ANTIC's line count.** VCOUNT reading one past its end (131 on NTSC,
+  156 on PAL) on one cycle of the frame's last line, cycle 111, and 0 from
+  the next: the Altirra Hardware Reference Manual's section 4.10, "End-of-
+  frame anomaly" (p 78),
   <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
 - **The one-bit speaker.** The Atari's keyboard speaker (ROM magazine,
   1984): <https://www.atarimagazines.com/rom/issue4/keyboard_speaker.php>.
