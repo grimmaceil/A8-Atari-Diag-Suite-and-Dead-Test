@@ -1,12 +1,23 @@
 ; The word player (the 8 Mbit cartridge's spoken results), in every word
 ; bank (wordbank.asm; build.py's word_layout packs the words into the
 ; banks and writes each bank's entries, build/wbank.asm, from the macros
-; here). A word is 4-bit samples, two to a byte, high first, in whole pages
-; of 256 bytes (tools/mkwords.py), played with no RAM: POKEY voice 1 in
-; volume-only mode (AUDC1 bit 4) puts each sample's level straight out, one
-; a scan line (WSYNC, 15.7 kHz), the screen off (ANTIC's DMA would make
-; the samples come unevenly). Without a pointer every page needs its own
-; loop (WPAGE), X the index.
+; here). A word is 4-bit samples, one a scan line (15.7 kHz), stored with
+; holds (tools/mkwords.py): a byte is two samples, high first, or WHOLD and
+; a count (1-255): the level stays that many scan lines (the speech's
+; waiting, between a vowel's pulses and in a closure, and the word's
+; padding). Played with no RAM: POKEY voice 1 in volume-only mode (AUDC1
+; bit 4) puts each sample's level straight out, one a scan line (WSYNC),
+; the screen off (ANTIC's DMA would make the samples come unevenly); a hold
+; is its count of WSYNC writes and no other, so every sample is on the scan
+; line it had stored plain. Without a pointer every page of 256 bytes needs
+; its own loop (WPAGE), X the index; a word's first page is the short one,
+; its loop starting X part-way (the pages are counted from the word's end).
+; No register is free (A the sample, X the index, Y the node, S bank 1's
+; result): A counts a hold's scan lines. A hold is never a page's last byte
+; (its count is at X + 1), and a plain byte follows every hold (the look at
+; the keys is after a plain byte: 257 scan lines after a key at most);
+; mkwords.py writes them so, build.py's word_holds stops the build
+; otherwise, and it stops on a count of 0 (256 scan lines here).
 ;
 ; A bank's entries (XBANK keeps A: the entry's number; Y the phrase's next
 ; node, handed back untouched): a word's start (WSTART, then its pages), or
@@ -25,6 +36,8 @@
 ; key stopped it, and the phrase ends (Y = 1), so a press while the fault
 ; is spoken still goes on.
 WRAMP	= 10			; sp_key: scan lines to a level on the way down
+WHOLD	= $F0			; a hold: this byte, then its count (no two
+				; samples make it: a step from 15 to 0)
 
 ; WENTRY n,label: entry n (A) is at label.
 .macro WENTRY
@@ -43,12 +56,17 @@ WRAMP	= 10			; sp_key: scan lines to a level on the way down
 	stx AUDC1
 .endm
 
-; WPAGE address: the 256 bytes there, 512 samples; the keys after each
-; byte's two. A key: A = the byte just played (its low nibble the level
-; now), to sp_key.
+; WPAGE address,start: a page: the bytes from address+start to
+; address+255 (start 0: a whole page; the address is where the page would
+; start); the keys after each plain byte's two samples. A key: A = the
+; byte just played (its low nibble the level now), to sp_key. A hold
+; (wp_h): its count's scan lines, the level untouched, then on with the
+; next byte.
 .macro WPAGE
-	ldx #0
+	ldx #:2
 wp_l	lda :1,x
+	cmp #WHOLD
+	beq wp_h
 	lsr
 	lsr
 	lsr
@@ -69,23 +87,33 @@ wp_l	lda :1,x
 	beq wp_k
 	lda TRIG0
 	beq wp_k
-	inx
+wp_i	inx
 	bne wp_l
 	beq wp_n
 wp_k	lda :1,x
 	jmp sp_key
+wp_h	inx
+	lda :1,x
+wp_w	sta WSYNC
+	sec
+	sbc #1
+	bne wp_w
+	beq wp_i
 wp_n
 .endm
 
-; WPAGEQ address: WPAGE with no look at the keys: the over-voltage line's
+; WPAGEQ address,start: WPAGE with no look at the keys: the over-voltage line's
 ; pages (build.py's NOKEY_WORDS: check_supply; the specific-diagnoses
 ; plan's Task D1). That line comes first and must be heard: with GTIA out
 ; (the over-voltage pattern's) CONSOL and TRIG0 read the bus, on a 400/800
 ; START or fire down at random, which would stop the word in its first
-; byte. The samples come a scan line apart all the same (WSYNC).
+; byte. The samples come a scan line apart all the same (WSYNC), the
+; holds as WPAGE's.
 .macro WPAGEQ
-	ldx #0
+	ldx #:2
 wq_l	lda :1,x
+	cmp #WHOLD
+	beq wq_h
 	lsr
 	lsr
 	lsr
@@ -98,8 +126,17 @@ wq_l	lda :1,x
 	ora #$10
 	sta WSYNC
 	sta AUDC1
-	inx
+wq_i	inx
 	bne wq_l
+	beq wq_n
+wq_h	inx
+	lda :1,x
+wq_w	sta WSYNC
+	sec
+	sbc #1
+	bne wq_w
+	beq wq_i
+wq_n
 .endm
 
 ; WEND: the word is over (AUDC1 is at $10: its last sample).

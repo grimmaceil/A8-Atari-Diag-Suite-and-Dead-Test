@@ -461,7 +461,14 @@ plan's execution; DEVELOPMENT.md's "The dead test" describes it as built):
   chains in ROM (Y the node); START or fire stops a word and goes on.
   (2026-11-27, on branch rom-id: the words are now 15.7 kHz, one voice,
   ramped in and out with no clicks, and packed several to a bank; see
-  docs/DEVELOPMENT.md.)
+  docs/DEVELOPMENT.md. 2026-12-12, the specific-diagnoses plan's Task W:
+  the words are stored with holds, run lengths: a byte is two samples, or
+  $F0 and a count, the level staying that many scan lines. The samples
+  and their scan lines are the same as stored plain, and the 33 words
+  take 22 banks in place of 28. A key during a hold is seen after it,
+  16 ms later at most. A gate that quiets the flicker around the middle
+  level, for 4 banks fewer, is built and off until Mike has listened
+  to it.)
 - **The standalone** has no stage A and no CRC-8 phase (no room); its
   start-up screen sits after the font.
 - **From the final review:** bank 1's upper 8K is checked on its own (with

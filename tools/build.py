@@ -902,12 +902,15 @@ def rid_ascii(turn):
 
 # A word bank's bytes (src/deadtest/wordbank.asm, speak.asm's macros): its
 # three entries, sp_key and sp_back, and the entries' last jump; an entry
-# (WENTRY); a word's start (WSTART); a page, its loop and its 256 bytes
-# (WPAGE); a part's end (WNEXT, the longer of the two). word_layout packs by
+# (WENTRY); a word's start (WSTART); a page's loop (WPAGE: its bytes, 256 or
+# fewer in a word's first, come after the bank's code); a part's end (WNEXT,
+# the longer of the two); and the least the code counts for (the pages
+# start at $A000 + W_CODEMIN or later: wbank_asm). word_layout packs by
 # these; the bank's own check (wordbank.asm) and mkcar.py's stop a bank that
 # came out longer.
-W_FIXED, W_ENTRY, W_START, W_PAGE, W_END = 7 + 39 + 3, 7, 13, 60 + 256, 7
-# The words no key stops (speak.asm's WPAGEQ, a shorter page: word_layout
+W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 7 + 39 + 3, 7, 13, 78, 7, 256
+W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
+# The words no key stops (speak.asm's WPAGEQ, a shorter loop: word_layout
 # still packs by WPAGE's bytes): the over-voltage line, spoken first, which
 # must be heard with GTIA out, when START reads pressed at random (the
 # specific-diagnoses plan's Task D1).
@@ -925,60 +928,102 @@ def word_names():
             if ln.strip() and not ln.startswith('#')]
 
 
+def word_holds(name):
+    """Word name's file (src/deadtest/words/<name>.bin: tools/mkwords.py's
+    bytes, two samples each, or a hold, W_HOLD and its count) read as the
+    player reads it (speak.asm's WPAGE): the build stops if a hold is where
+    the player can't play it: at a page's last byte (the pages counted from
+    the file's end: its count would be the next page's first byte) or the
+    file's; with a count of 0 (the player would hold 256 scan lines); right
+    after a hold (the keys are looked at after a plain byte only); and if
+    the samples are not whole pages of 512 (a file from before the holds,
+    or a cut one). Returns the file's size and its samples' count."""
+    data = (WORDDIR / f'{name}.bin').read_bytes()
+    i, held, samples = 0, False, 0
+    while i < len(data):
+        if data[i] != W_HOLD:
+            i, held, samples = i + 1, False, samples + 2
+            continue
+        why = ("the file's last byte" if i + 1 == len(data) else
+               "a page's last byte" if (len(data) - 1 - i) % 256 == 0 else
+               'a count of 0' if not data[i + 1] else 'right after a hold' if held else None)
+        if why:
+            sys.exit(f'word_holds: {name}.bin: a hold (${W_HOLD:02X}) at byte {i}: {why} '
+                     f'(tools/mkwords.py writes none there)')
+        i, held, samples = i + 2, True, samples + data[i + 1]
+    if samples % 512 or not samples:
+        sys.exit(f'word_holds: {name}.bin: {samples} samples, not whole pages of 512 '
+                 f'(tools/mkwords.py)')
+    return len(data), samples
+
+
 def word_layout(first, top=None):
     """The words (word_names; src/deadtest/words/<name>.bin, tools/mkwords.py:
-    whole pages) packed into the word banks, from bank first: one after
-    another in the list's order, whole pages, each bank filled (a word that
-    doesn't fit what is left of a bank goes on in the next, and in the one
-    after: a long word is more than a bank). top: a bank's bytes
-    (mkrread.CODEMAX). Returns the banks, each a list of parts in order, a
-    part (name, its first page, its pages, the bank it goes on in or None);
-    a part's entry is its place in the list (a word going on is its bank's
-    entry 0); and {name: (the bank its word starts in, its entry there)}."""
+    stored with holds, word_holds) packed into the word banks, from bank
+    first: one after another in the list's order, by bytes, each bank
+    filled (a word that doesn't fit what is left of a bank goes on in the
+    next, and in the one after: a long word is more than a bank). A word is
+    cut into pages of 256 bytes from its END (each page a loop of its own
+    in the player, speak.asm's WPAGE): its first page is the short one, and
+    it goes on in the next bank only between two pages, so the pages are
+    the same wherever the banks' ends fall (mkwords.py keeps a hold off a
+    page's last byte). top: a bank's bytes (mkrread.CODEMAX). Returns the
+    banks, each a list of parts in order, a part (name, its first byte in
+    the file, its bytes, the bank it goes on in or None); a part's entry is
+    its place in the list (a word going on is its bank's entry 0); and
+    {name: (the bank its word starts in, its entry there)}."""
     top = top or mkrread.CODEMAX
-    banks, wb, used = [[]], {}, W_FIXED
+    banks, wb, code, data = [[]], {}, W_FIXED, 0
     for name in word_names():
-        size = (WORDDIR / f'{name}.bin').stat().st_size
-        if size % 256 or not size:
-            sys.exit(f'word_layout: {name}.bin: {size} bytes, not whole pages (tools/mkwords.py)')
-        at, pages = 0, size // 256
-        while at < pages:
-            room = (top - used - W_ENTRY - (0 if at else W_START) - W_END) // W_PAGE
-            if room < 1:
+        size = word_holds(name)[0]
+        pages = [size % 256 or 256] + [256] * ((size - 1) // 256)
+        at = 0
+        while at < len(pages):
+            n, c, d = 0, code + W_ENTRY + (0 if at else W_START) + W_END, data
+            while (at + n < len(pages)
+                   and max(c + W_LOOP, W_CODEMIN) + d + pages[at + n] <= top):
+                n, c, d = n + 1, c + W_LOOP, d + pages[at + n]
+            if not n:
                 if not banks[-1]:
                     sys.exit(f'word_layout: no room for a page in a bank of {top} bytes')
                 banks.append([])
-                used = W_FIXED
+                code, data = W_FIXED, 0
                 continue
-            n = min(room, pages - at)
             if not at:
                 wb[name] = (first + len(banks) - 1, len(banks[-1]))
-            more = at + n < pages
-            banks[-1].append((name, at, n, first + len(banks) if more else None))
-            used += W_ENTRY + (0 if at else W_START) + W_END + n * W_PAGE
-            at += n
+            more = at + n < len(pages)
+            banks[-1].append((name, sum(pages[:at]), sum(pages[at:at + n]),
+                              first + len(banks) if more else None))
+            code, data, at = c, d, at + n
             if more:
                 banks.append([])
-                used = W_FIXED
+                code, data = W_FIXED, 0
     return banks, wb
 
 
 def wbank_asm(n, parts):
     """build/wbank.asm for word bank n (word_layout's parts): its entries
-    (speak.asm's macros), then from WDATA its pages."""
+    (speak.asm's macros), then from WDATA its words' bytes. A part's pages:
+    its first loop starts X at its start index, 256 less the short page's
+    bytes (0: a whole page), from an address that much before the bytes;
+    WDATA is at $A000 + W_CODEMIN or later, so that address is never below
+    the cartridge (deadtest.py's static_rid: no RAM operand)."""
     out = [f'; made by build.py (wbank_asm): word bank {n}; do not edit',
            'wgo' + ''.join(f'\tWENTRY {i},we{i}\n' for i in range(len(parts)))
            + '\tjmp sp_back\t\t; (no such entry)']
-    for i, (name, at, pages, more) in enumerate(parts):
-        out.append(f'; entry {i}: {name}' + (f', from its page {at}' if at else '')
+    for i, (name, at, size, more) in enumerate(parts):
+        start = -size % 256
+        out.append(f'; entry {i}: {name}' + (f', from its byte {at}' if at else '')
                    + (f'; it goes on in bank {more}' if more else ''))
         out.append(f'we{i}' + ('' if at else '\tWSTART\n')
-                   + ''.join(f'\tWPAGE{"Q" if name in NOKEY_WORDS else ""} wd{i}+{p * 256}\n'
-                             for p in range(pages))
+                   + ''.join(f'\tWPAGE{"Q" if name in NOKEY_WORDS else ""} '
+                             f'wd{i}+{p * 256 - start},{0 if p else start}\n'
+                             for p in range((size + start) // 256))
                    + (f'\tWNEXT {more},0' if more else '\tWEND'))
+    out.append(f'\t.if *<$A000+{W_CODEMIN}\n\torg $A000+{W_CODEMIN}\n\t.endif')
     out.append('WDATA')
-    out += [f"wd{i}\tins 'words/{name}.bin',+{at * 256},{pages * 256}"
-            for i, (name, at, pages, _) in enumerate(parts)]
+    out += [f"wd{i}\tins 'words/{name}.bin',+{at},{size}"
+            for i, (name, at, size, _) in enumerate(parts)]
     return '\n'.join(out) + '\n'
 
 
@@ -1268,11 +1313,16 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
     if wbanks:
         size = [Path(f'{BUILD}/dead{n}.bin').stat().st_size
                 for n in range(wordbk, wordbk + len(wbanks))]
-        pages = sum(p for parts in wbanks for _, _, p, _ in parts)
-        print(f'the words: {len(wb)} words, {pages} pages, in {len(wbanks)} banks '
+        held = [word_holds(name) for name in wb]
+        pages = sum(-(-p // 256) for parts in wbanks for _, _, p, _ in parts)
+        print(f'the words: {len(wb)} words, {sum(s for _, s in held)} samples in '
+              f'{sum(b for b, _ in held)} bytes (stored with holds), {pages} pages, in '
+              f'{len(wbanks)} banks '
               f'({wordbk}-{wordbk + len(wbanks) - 1}; {sum(len(b) for b in wbanks) - len(wb)} '
               f'bank changes inside words), {sum(size)} bytes of {len(size) * mkrread.CODEMAX}; '
-              f'after them {mkcar_banks() - wordbk - len(wbanks)} banks free')
+              f'after them {mkcar_banks() - wordbk - len(wbanks)} banks '
+              + ("(the chips', test 2's and the speaker's are three of them)" if romid
+                 else 'free'))
     after = []
     if romid:                          # the speaker's bank, after test 2's
         out = BUILD / f'dead{spkbk}'

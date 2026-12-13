@@ -3,6 +3,11 @@
 # is, and packs it to <name>.bin (committed). A <name>.wav here is used
 # instead of the synthesizer (a recording of one's own).
 # espeak-ng: -v en-us -s 140 -p 45 -a 180
+# The gate (mkwords.py: stretches that only flicker between levels 7 and 8
+# made level 8 before the holds; 18 word banks in place of 22): on or off. Off
+# until Mike has listened to it. After a change: mkwords.py, the build,
+# deadtest.py --words, and rid-speak's count of AUDC1 writes measured again.
+# gate: off
 dead_test: dead test
 pass: pass
 bank: bank

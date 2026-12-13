@@ -7,6 +7,25 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The words stored with holds (run lengths): 28 word banks to 22**
+    (the specific-diagnoses plan's Task W: room for the words that name
+    each chip's fault by part). Nothing to hear or see: every word plays
+    the same samples on the same scan lines and lasts as long as before.
+    Speech is mostly waiting, and the 8 Mbit cartridge stored the waiting
+    sample by sample. Now a word's bytes are two samples each, or `$F0`
+    and a count: the level stays that many scan lines (a third of all
+    samples are in such holds). The player (`speak.asm`) counts a hold's
+    scan lines in A, with no RAM as before; a word's first page is the
+    short one. One difference in the keys: a key pressed during a hold
+    stops the word when the hold is over, 16 ms later at most.
+    The word banks are 95-116, the chips' bank 117, test 2's 118, the
+    speaker's 119; eight banks are free (120-127) where two were.
+    Built and off: a gate that sets stretches flickering between levels
+    7 and 8 to level 8 before the holds (18 word banks); `# gate: on` in
+    `words/words.txt` turns it on once Mike has listened to it.
+    Checks: `deadtest.py --words` decodes the files and holds every AUDC1
+    write to its sample's scan line, the key reads, a key during a hold;
+    the build stops on a hold where the player can't play it.
   - **Several faults at once: CHECK THE POWER SUPPLY, first, on screen
     and in words** (the specific-diagnoses plan's Task D1; Mike:
     "overvolt should be first and most important on screen and

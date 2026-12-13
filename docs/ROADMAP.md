@@ -29,7 +29,9 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   - POKEY out loops by itself, one test per screen, reading no input (F14);
   - P_FRAME at any CPU speed.
 - **Now:** the specific diagnoses (`docs/superpowers/plans/2026-12-12-specific-diagnoses.md`):
-  - D1, over-voltage first ("MANY FAULTS: CHECK THE POWER SUPPLY");
+  - D1, over-voltage first ("MANY FAULTS: CHECK THE POWER SUPPLY"): done, v0.16.7;
+  - Task W, room for D2-D3's words: the words stored with holds (run lengths). Built, not yet deployed. The same samples on the same scan lines; the 33 words take 22 banks in place of 28, so 8 banks are free (120-127) where 2 were. D2-D3's 11 words need about 7 of them;
+  - **Mike's ear, when he has a moment:** the gate (`A-today-15k7.wav` against `B-gated-15k7.wav` in `.superpowers/sdd/2026-12-12-specific-diagnoses/bank-plan-previews/`). It quiets the faint flicker between a vowel's pulses and takes the words to 18 banks. It is built and off: one line in `src/deadtest/words/words.txt` turns it on;
   - D2-D3, each chip's fault named by part;
   - D4, row 22 with bank 1 bad.
 

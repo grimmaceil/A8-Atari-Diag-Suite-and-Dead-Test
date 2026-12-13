@@ -262,8 +262,8 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run to bank 122, the chips' bank is 123, test 2's 124 and
-the dead test's speaker bank 125; banks 126-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+test's banks run to bank 116, the chips' bank is 117, test 2's 118 and
+the dead test's speaker bank 119; banks 120-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
 simulator runs (`deadtest.py --layout` checks its type and that the two
@@ -302,7 +302,7 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   at its end it switches bank 0 back in and the cartridge skips straight
   to the menu (two marker bytes at $07FE). After it: the "hello" sample in
   a bank of its own (`HELLOBK`), played from low RAM.
-- **The chips' bank** (`src/cart/chipbank.asm`, `CHIPBK`: 115, the first
+- **The chips' bank** (`src/cart/chipbank.asm`, `CHIPBK`: 117, the first
   bank after the word banks, so no other bank's number moved): `chipchk`,
   which bank 0's stage 2 calls after its RAM test through a stub in low
   RAM (D3's FX5, ruling R58); 6,525 bytes are left before its copy of the
@@ -436,11 +436,15 @@ tail):
 | 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
 | 88 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last bank test 1's own CRC32 check covers (`DEADCODE`) |
 | 89-94 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10). The ROM phase's last (`RIDN` counts them); not yet in test 1's CRC32 check (`build.py`'s `build_car` says why) |
-| 95-122 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 33 words packed one after another, 657 pages in 28 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; the last, `check_supply`, the specific-diagnoses plan's Task D1: 48 pages, two banks more) |
-| 123 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words |
-| 124 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
-| 125 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 126-127 | free (2) |
+| 95-116 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 33 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 127,556 bytes in 514 pages, in 22 banks (`RIDWN`; 28 before the holds; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; the last, `check_supply`, is Task D1's) |
+| 117 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words |
+| 118 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
+| 119 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 120-127 | free (8) |
+
+The banks from the words on move when the words do: every check reads
+their numbers from the build's labels (`build/ridbanks.asm`'s `RIDWB`,
+`RIDWN`, `SPKBK`; `chipbank()`, `kbbank()`), never from this table.
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -890,7 +894,7 @@ font, and the flow-first plan's later tasks need about 1,100 there. Its
 speaker section (`spk_loop` to `sp_dl`, 1,105 bytes: POKEY out's round,
 below) needs no frame kernel, so it went to a bank of its own,
 `SPKBK` (`spkbank.asm`, assembled by `main.asm` with `DTBANK` =
-`SPKBK`; bank 125 now, after test 2's: `build.py`'s `build_car`, the plan's
+`SPKBK`; bank 119 now, after test 2's: `build.py`'s `build_car`, the plan's
 C15, `build/ridbanks.asm`'s number, `mkcar.py`'s `--deadafter`: a dead
 bank's tail and CRC32), with a copy of the tune's position logic: the
 show bank's `skind` is now `skind.asm`, the same file in both banks (the
@@ -1389,9 +1393,11 @@ and each display bank of the ROM phase its own line.
 
 **The words** (`tools/mkwords.py`, espeak-ng 1.52.0, the settings in
 `words/words.txt`; a `<name>.wav` there replaces a word) are 4-bit levels
-at 15.7 kHz (a sample a scan line; low-passed at 0.45 x that), two to a
-byte, in whole pages of 256 bytes (512 samples, 33 ms). `mkwords.py` also
-writes `build/words-preview.wav`: every word as the Atari plays it. 33
+at 15.7 kHz (a sample a scan line; low-passed at 0.45 x that), stored
+with holds (below). A word's samples are whole pages of 512 (33 ms), the
+padding at level 0. `mkwords.py` also
+writes `build/words-preview.wav`: every word as the Atari plays it,
+decoded from the files. 33
 words: v0.15's 22, the ROM phase's 10 (the letters C-F, "not atari",
 "unknown", "unstable", "swapped", "wrong set", "not checked") and
 over-voltage's "check the power supply" (one word, `check_supply`: see
@@ -1403,24 +1409,70 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   level 0) before a word and leaves it there after: it never steps the
   level itself. A key that stops a word brings the level down a step
   every 10 scan lines from where it was (`sp_key`).
+- **The holds** (run lengths; the specific-diagnoses plan's Task W,
+  2026-12-12, which made room for D2-D3's words: 28 word banks to 22).
+  Speech is mostly waiting: between a vowel's pulses and in a stop's
+  closure the level sits still for 50 to 2,000 samples, and a word's
+  padding is level 0. A word's file (`words/<name>.bin`) is bytes of two
+  samples, high nibble first, or a hold: `$F0` (`WHOLD`: a step from
+  level 15 to 0, which no word has; the largest step is 11), then a
+  count, 1-255: the level stays that many scan lines. The samples that
+  come out are the same as stored plain, one for one, on the same scan
+  lines, and a word lasts exactly as long (its padding is kept, as
+  holds), so no timed check moved. 108,324 of the 336,384 samples are in
+  6,763 holds: 127,556 bytes where plain storage took 168,192.
+  `mkwords.py`'s `encode` writes the fewest bytes these rules allow, and
+  `build.py`'s `word_holds` stops the build on a file that breaks one the
+  player rests on:
+  - a hold is 6 samples or more (`mkwords.py`'s own; the player plays
+    any count but 0, which the build stops: it would be 256 scan lines);
+  - a hold is never a page's last byte: its count would be the next
+    page's first byte, out of its loop's reach. The pages are counted
+    from the word's end;
+  - a plain byte follows every hold, never another hold (the keys,
+    below).
+- **The gate** (built, off): before the holds, `mkwords.py` can set
+  every stretch of 16 samples or more that stays within levels 7-8 to
+  level 8, the ramps left alone. The faint flicker between a vowel's
+  pulses goes quiet: 42,979 samples change, each by one level, and the
+  33 words take 18 banks in place of 22 (built and played by `--words`
+  once, 2026-12-12). It is off until Mike has listened
+  (`A-today-15k7.wav` against `B-gated-15k7.wav`, the bank plan's
+  previews). To turn it on: `# gate: on` in `words/words.txt` (the one
+  line), `python tools/mkwords.py`, the build; then `deadtest.py --words`
+  and `rid-speak`'s count of AUDC1 writes measured again (it will be
+  lower: fewer changes of level). `mkwords.py --gate` and `--no-gate` try
+  it whatever the line says.
 - **The player** (`speak.asm`, in every word bank) runs with no RAM and
-  the screen off: without a pointer every page has its own loop (`WPAGE`,
-  60 bytes: X the index, a WSYNC before each sample, the keys after each
-  byte), so a page costs 316 bytes and a bank holds 24. It stops on a
+  the screen off: without a pointer every page of 256 bytes has its own
+  loop (`WPAGE`, 78 bytes: X the index, a WSYNC before each sample, the
+  keys after each plain byte), so a whole page costs 334 bytes and a bank
+  holds 23. A word's first page is the short one: its loop starts X
+  part-way (`WPAGE address,start`), from an address that much before its
+  bytes. A hold is the loop's `wp_h`: its count in A (no register is
+  free: X the index, Y the next node, S bank 1's result), a WSYNC write
+  for each scan line, AUDC1 untouched. The player stops on a
   keyboard key, START or fire (SKSTAT bit 2, CONSOL bit 0, TRIG0:
   `ANYKEY`'s inputs), setting PBCTL bit 1 and ending the phrase (Y = 1).
+  **A key during a hold is seen after it:** the keys are looked at after
+  a plain byte's two samples, so a key that goes down in a hold is seen
+  when the hold is over and the plain byte after it is played, 257 scan
+  lines (16 ms) later at most.
   `check_supply`'s pages are `WPAGEQ`, the same loop with no look at the
   keys (`build.py`'s `NOKEY_WORDS`): no key stops that word.
 - **The packing** (`build.py`'s `word_layout`, which writes each bank's
   `build/wbank.asm`): the words one after another in `words.txt`'s order,
-  every bank filled; a word that doesn't fit what is left of a bank goes
-  on in the next (a long word is more than a bank anyway: "zero page" is
-  30 pages). A bank's entries are numbered: a word's start (`WSTART`,
-  then its pages) or, entry 0, a word going on from the bank before. The
+  by bytes, every bank filled; a word that doesn't fit what is left of a
+  bank goes on in the next, between two of its pages (so the pages are
+  the same wherever a bank ends). A bank's entries are numbered: a word's
+  start (`WSTART`, then its pages) or, entry 0, a word going on from the
+  bank before. The
   bank change inside a word is an ordinary XBANK to the next bank's $A003
-  (`WNEXT`), and the next sample still comes on the next scan line: 78
+  (`WNEXT`), and the next sample still comes on the next scan line: 82
   cycles from one WSYNC to the next at most, of a line's 105
-  (`deadtest.py --words` counts them).
+  (`deadtest.py --words` counts them). A bank's words start at $A100 or
+  later (`W_CODEMIN`), so a short first page's address is never below the
+  cartridge.
 - **A node reaches its word** as a bank and an entry: XBANK
   (`sta $D500,x` / `jmp $A003`) keeps A, so the sender loads X = the
   bank, A = the entry, Y = the next node, and the word bank's `wgo`
@@ -1428,8 +1480,9 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   `speech_asm`: `nword` the bank, `nwidx` the entry; the next node is the
   one after; a node with no bank ends the phrase): Y holds the node from
   bank to bank, and the word bank hands it back untouched.
-- **The format's budget** (measured 2026-11-27, 40 banks to be had: the
-  32 a word a bank used and the 8 free). This format (Mike's option 2):
+- **The format's budget** (measured 2026-11-27, before the holds, 40
+  banks to be had: the 32 a word a bank used and the 8 free). This format
+  (Mike's option 2), stored plain:
   155,904 bytes of samples, 26 banks. One byte a sample on two voices
   (31 levels, as the "hello": his option 3) is twice that, 304,000 to
   312,000 bytes (by how the pages are padded): 38.3 to 39.3 banks of
@@ -1514,7 +1567,7 @@ set bit shifted out, any left is a second part).
   carry it.
 
 **The words.** "check the power supply" is one word, `check_supply` (1.57
-s, 48 pages, `words.txt`'s last). Two things are its own:
+s, 9,764 bytes with its holds, `words.txt`'s last). Two things are its own:
 
 - **No key stops it** (`build.py`'s `NOKEY_WORDS`; `speak.asm`'s
   `WPAGEQ`, `WPAGE` without the keys' look). With GTIA out CONSOL and
@@ -1576,8 +1629,9 @@ blank: there the words are all there is.
 about 60 in the speaker's bank. The plain banks' code is unchanged; their
 `dtop` follows the display banks' (`DTOPAT`), 240 bytes higher, so the
 room after it is that much less (1,745 to 1,526 in banks 89-92) and the
-room before it that much more. The word banks are 28 (two more), and two
-of the cartridge's 128 banks are free (126-127).
+room before it that much more. The word banks were 28 with it (two
+more), with two of the cartridge's 128 banks free; since the holds (Task
+W: **The words**, above) they are 22, and eight are free (120-127).
 
 **Checks** (`deadtest.py`): `ov-800-s1..3`, `ov-xl-s1..3`, `ov-xe-s1..3`
 (`overvolt.flt`'s flags on each bus: row 20, the word first and whole,
@@ -2283,7 +2337,7 @@ the suite clears its BSS page). The cartridge's suite finds the chip again
 by running the probes, never by a remembered flag:
 
 - `src/common/chipchk.asm`, in the chips' bank (`src/cart/chipbank.asm`,
-  bank 123, `CHIPBK`: ruling R58 moved it out of bank 0, which had 107
+  bank 117, `CHIPBK`: ruling R58 moved it out of bank 0, which had 107
   bytes left and gets FX9's boot changes; the cartridge's banks are free).
   Bank 0's `stage2.asm` (with `ROM`, which defines `CHIPCK`) calls it
   after the RAM test's last bank (after `xebanks`, with or without a
@@ -4324,15 +4378,25 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   every image, the show bank and the standalone, unit for unit as
   `build/signals.json` has them.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
-  banks a run from bank 5 (5-114), and the `.car` type 75 with the `.bin`'s
-  1 MB after its header.
-- `--words`: every word's file whole pages, its first and last level 0,
+  banks a run from bank 5 (5-116: the word banks' count is the build's,
+  and each has its CRC32 in its tail) and the speaker's, and the `.car`
+  type 75 with the `.bin`'s 1 MB after its header.
+- `--words`: every word's file decoded (its holds by `mkwords.py`'s
+  rules): its samples whole pages, its first and last level 0,
   its ramps stepping by 1; and every word played from the build's banks
   (py65, from its bank's $A003 with its entry in A, through the bank
-  changes inside it): AUDC1 first $10, then exactly its own file's
-  samples, a WSYNC before each, 100 cycles at most between two, the node
-  handed back in Y; and cut by a key: the level down a step at a time,
-  PBCTL bit 1, Y = 1.
+  changes inside it): AUDC1 first $10, then a write for each sample of
+  the file's plain bytes and no other, each on its sample's scan line
+  (sample i after i + 1 WSYNC writes: a hold's lines pass with no write),
+  as many scan lines in all as the file has samples, 100 cycles at most
+  between two, the node handed back in Y, three key reads after each
+  plain byte and no other; cut by a key: the level down a step at a
+  time, PBCTL bit 1, Y = 1; and cut by a key that goes down in the
+  middle of the word's longest hold: the hold played out, the plain byte
+  after it, then the same. `check_supply` reads no key and plays whole.
+  Its mutants (2026-12-12), each a FAIL: a hold a scan line longer, and
+  shorter (`WPAGE`); longer in `WPAGEQ`; a first page's start index one
+  more, and one less.
 - `--all-roms [all-<CRC32> ...]`: the ROM phase over every 10K and 16K
   OS ROM in `_sysroms`, listed or not (long, so not in the default
   run): a listed ROM's lines, any other file `UNKNOWN` (each

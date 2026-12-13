@@ -4392,7 +4392,11 @@ KNOWN_GAPS = {
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
 
 
-PAGE = 512              # a word's samples to a page (two to a byte)
+PAGE = 512              # a word's samples: whole pages of this many
+HOLD = 0xF0             # a hold in a word's bytes: this, then its count (speak.asm's WHOLD)
+HOLD_MIN = 6            # the shortest hold (tools/mkwords.py)
+KEYLATE = 257           # scan lines from a key down to the player's look at most: a hold
+                        # (255) and the plain byte after it
 RAMP = 78               # its ramps: 5 ms of samples (tools/mkwords.py)
 STEP = 11               # the largest step between two samples in any word (measured)
 LINE = 100              # cycles between two samples at most (a scan line has 105
@@ -4404,17 +4408,45 @@ VCOUNT = 0xD40B
 
 
 def levels(name):
-    """Word name's samples (src/deadtest/words/<name>.bin): its levels, 0-15."""
+    """Word name's file (src/deadtest/words/<name>.bin) decoded: a byte is
+    two samples (levels 0-15, high nibble first), or HOLD and a count: the
+    level before it that many more samples (tools/mkwords.py). Returns its
+    samples; the plain bytes, each the index of its second sample (the
+    player writes AUDC1 for those two, then looks at the keys); the holds,
+    each (the index of its first sample, its count); and what breaks
+    mkwords.py's rules: a hold of fewer than HOLD_MIN, a hold at a page's
+    last byte (the pages counted from the file's end: its count would be
+    the next page's first byte), a hold after a hold (no look at the keys
+    between them), the file ending inside one."""
     d = (WORDDIR / f'{name}.bin').read_bytes()
-    return [x for b in d for x in (b >> 4, b & 15)]
+    q, plain, holds, why, i, held = [], [], [], [], 0, False
+    while i < len(d):
+        if d[i] != HOLD:
+            q += [d[i] >> 4, d[i] & 15]
+            plain.append(len(q) - 1)
+            i, held = i + 1, False
+            continue
+        if i + 1 == len(d):
+            why.append('ends inside a hold')
+            break
+        if d[i + 1] < HOLD_MIN:
+            why.append(f'a hold of {d[i + 1]} at byte {i}')
+        if (len(d) - 1 - i) % 256 == 0:
+            why.append(f"a hold at a page's last byte (byte {i})")
+        if held:
+            why.append(f'a hold after a hold (byte {i})')
+        holds.append((len(q), d[i + 1]))
+        q += [q[-1] if q else 0] * d[i + 1]
+        i, held = i + 2, True
+    return q, plain, holds, why
 
 
 class WordRun:
     """The word banks as py65 runs them (the build's banks, build/dead<N>.bin):
     a word from its bank's $A003 with A its entry, Y a node, as XBANK enters
     it, to the bank switch that leaves the word banks. Reads: the cartridge,
-    and SKSTAT, CONSOL, TRIG0 (a key from the keyat-th sample on, if
-    given) and PBCTL; writes: WSYNC, AUDC1, DMACTL, AUDCTL, PBCTL; any other
+    and SKSTAT, CONSOL, TRIG0 (a key down once keyat scan lines have
+    started, WSYNC writes, if given) and PBCTL; writes: WSYNC, AUDC1, DMACTL, AUDCTL, PBCTL; any other
     is a miss. The bank switch itself ($BFF0: XBANK) is done here, as the
     cartridge does it: bank X, then $A003."""
 
@@ -4429,7 +4461,7 @@ class WordRun:
             return d[a - 0xA000] if a - 0xA000 < len(d) else 0xFF
         if a in (SKSTAT, CONSOL, TRIG0):
             self.keyreads += 1
-            key = self.keyat is not None and len(self.out) > self.keyat
+            key = self.keyat is not None and len(self.lines) >= self.keyat
             return {SKSTAT: 0xFB if key else 0xFF, CONSOL: 6 if key else 7,
                     TRIG0: 0 if key else 1}[a]
         if a == PBCTL:
@@ -4478,64 +4510,103 @@ class WordRun:
 
 def words():
     """--words: the words and the word banks.
-    Every word's file (src/deadtest/words/*.bin: the levels 0-15, two to a
-    byte): whole pages; its first and last level 0, a voice that is off;
-    the 5 ms after its first and before its last level 0 (its ramps) step
-    by 1 at most, and no two samples anywhere by more than STEP (the most
-    the words have: the speech's own).
+    Every word's file (src/deadtest/words/*.bin, decoded: levels()): its
+    holds by mkwords.py's rules; its samples whole pages; its first and
+    last level 0, a voice that is off; the 5 ms after its first and before
+    its last level 0 (its ramps) step by 1 at most, and no two samples
+    anywhere by more than STEP (the most the words have: the speech's own).
     Every word played from the build's banks (WordRun: the bank and entry
     that build/ridbanks.asm gives it), with no key: AUDC1 first written
-    $10 (level 0), then exactly its file's levels and no other word's, one
-    WSYNC write before each (a sample a scan line), LINE cycles at most
-    between two (so none is late, where a word goes on in the next bank
-    too); nothing written at the end (the level stays 0), the node handed
-    back in Y to the show bank, PBCTL untouched. And with a key down from a
-    loud sample on (its first of level 12 or more, or its loudest): the
-    level comes down a step at a time to 0, PBCTL bit 1 says a key
-    stopped it, and Y = 1 goes back. But NOKEY's words (build.py's
-    NOKEY_WORDS: the over-voltage line, speak.asm's WPAGEQ; Task D1) read
-    no key at all, and with one down play whole, the node handed back."""
+    $10 (level 0) before any scan line, then written for exactly its
+    file's plain bytes' samples, each on its own scan line (sample i after
+    i + 1 WSYNC writes: a hold's scan lines pass with no write, the level
+    staying), no other write, and as many scan lines in all as the file
+    has samples (a hold at the end too: the word lasts as long as it did
+    stored plain); LINE cycles at most between two WSYNC writes (so none is
+    late, where a word goes on in the next bank too); the level left at 0,
+    the node handed back in Y to the show bank, PBCTL untouched; the keys
+    read after every plain byte and not otherwise (three reads each).
+    With a key down from a loud sample on (its first of level 12 or more,
+    or its loudest): the word plays to the first plain byte that ends at
+    or after the key, then the level comes down a step at a time to 0,
+    PBCTL bit 1 says a key stopped it, and Y = 1 goes back. And with a key
+    down from the middle of a hold (the word's longest with a plain byte
+    after it): the same, the hold played out first, KEYLATE scan lines at
+    most after the key. But NOKEY's words (build.py's NOKEY_WORDS: the
+    over-voltage line, speak.asm's WPAGEQ; Task D1) read no key at all, and
+    with one down play whole, the node handed back."""
     bad, files = [], sorted(WORDDIR.glob('*.bin'))
     lev = {f.stem: levels(f.stem) for f in files}
-    most = 0
-    for name, q in lev.items():
+    most = nholds = held = 0
+    for name, (q, plain, holds, rules) in lev.items():
         steps = [abs(b - a) for a, b in zip(q, q[1:])]
-        end = max(i for i, x in enumerate(q) if x) + 1
-        most = max(most, max(steps))
-        why = ('not whole pages' if len(q) % PAGE else
+        end = max((i for i, x in enumerate(q) if x), default=0) + 1
+        most = max(most, max(steps, default=0))
+        nholds += len(holds)
+        held += sum(k for _, k in holds)
+        why = (rules[0] if rules else
+               'not whole pages of samples' if len(q) % PAGE or not q else
                f'starts at level {q[0]}' if q[0] else f'ends at level {q[-1]}' if q[-1] else
                'a ramp steps by more than 1' if max(steps[:RAMP] + steps[end - RAMP:end]) > 1 else
                f'a step of {max(steps)}' if max(steps) > STEP else None)
         if why:
             bad.append(f'{name}.bin: {why}')
-    print(f'words: {len(files)} files, the largest step {most}: {"PASS" if not bad else "FAIL"}')
+    total = sum(len(q) for q, _, _, _ in lev.values())
+    print(f'words: {len(files)} files, {total} samples, {held} of them in {nholds} holds, '
+          f'the largest step {most}: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
-    n = len(bad)
+    if bad:
+        return len(bad)
     syms = ridsyms()
     if 'RIDWI_' + files[0].stem not in syms:
         print("word banks: FAIL\n  build/ridbanks.asm has no RIDWI_<name>: not this build's")
-        return n + 1
-    run, bad, cut, gaps, through, whole = WordRun(syms), [], 0, 0, set(), 0
-    for name, q in lev.items():
+        return 1
+    run, cut, inhold, gaps, through, whole = WordRun(syms), 0, 0, 0, set(), 0
+
+    def stopped(q, plain, at, miss, out, pbctl):
+        """A key down from scan line at on: what is wrong with the run."""
+        e = next((p for p in plain if p + 1 >= at), None)   # the look that sees it
+        if e is None:
+            return 'no plain byte after the key (the check, not the build)'
+        want = ([(p - 1 + k, q[p - 1 + k]) for p in plain if p <= e for k in (0, 1)],
+                list(range(q[e] - 1, -1, -1)))
+        got = [(k - 1, v & 15) for k, v in out[1:]]
+        n = len(want[0])
+        return (miss[0] if miss else
+                f'the key at scan line {at}, seen {e + 1 - at} later' if e + 1 - at > KEYLATE else
+                'played on with a key down, or not to the look that sees it'
+                if got[:n] != want[0] or [v for _, v in got[n:]] != want[1] else
+                'the way down: not volume-only' if any(v & 0xF0 != 0x10 for _, v in out) else
+                f'Y ${run.mpu.y:02X}, not 1' if run.mpu.y != 1 else
+                f'PBCTL ${pbctl:02X}, not $3E' if pbctl != 0x3E else None)
+
+    for name, (q, plain, holds, _) in lev.items():
         bank, entry = syms[f'RIDW_{name}'], syms[f'RIDWI_{name}']
         miss, out, gap, pbctl, banks = run.run(bank, entry)
         gaps = max(gaps, gap)
         through.update(banks)
-        got = [v & 15 for _, v in out[1:]]
+        want = [(p - 1 + k, q[p - 1 + k]) for p in plain for k in (0, 1)]
+        got = [(k - 1, v & 15) for k, v in out[1:]]     # (the sample's index, its level)
+        diff = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b),
+                    min(len(got), len(want)))
+        keys = 0 if name in NOKEY else 3 * len(plain)
         why = (miss[0] if miss else
-               f'AUDC1 first ${out[0][1]:02X}, not $10' if not out or out[0][1] != 0x10 else
+               f'AUDC1 first ${out[0][1]:02X}, not $10' if not out or out[0] != (0, 0x10) else
                'a write not volume-only' if any(v & 0xF0 != 0x10 for _, v in out) else
-               f'{len(got)} samples, the file has {len(q)}' if len(got) != len(q) else
-               "not its file's samples (sample "
-               f'{next(i for i, (a, b) in enumerate(zip(got, q)) if a != b)})' if got != q else
-               'not a WSYNC write before each sample'
-               if [k for k, _ in out[1:]] != list(range(1, len(q) + 1)) else
-               f'{gap} cycles between two samples' if gap > LINE else
+               (f"a write for sample {got[diff][0]}, level {got[diff][1]}: the file's next "
+                f'plain sample is {want[diff][0]}, level {want[diff][1]} (each AUDC1 write on '
+                f"its sample's scan line)") if diff < min(len(got), len(want)) else
+               f"{len(got)} samples written, the file's plain bytes have {len(want)}"
+               if len(got) != len(want) else
+               f'{len(run.lines)} scan lines, the file has {len(q)} samples'
+               if len(run.lines) != len(q) else
+               f'{gap} cycles between two scan lines' if gap > LINE else
                f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
                f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else
-               f'{run.keyreads} key reads: no key stops it' if name in NOKEY and run.keyreads else
-               'no key read' if name not in NOKEY and run.keyreads < len(q) // 2 * 3 else None)
+               f'{run.keyreads} key reads, not {keys} (three after each plain byte'
+               f'{", none in a word no key stops" if name in NOKEY else ""})'
+               if run.keyreads != keys else None)
         if why:
             bad.append(f'{name} (bank {bank}, entry {entry}): {why}')
             continue
@@ -4543,33 +4614,41 @@ def words():
         miss, out, gap, pbctl, _ = run.run(bank, entry, at)
         if name in NOKEY:                   # a key down: it plays on, whole, as with none
             why = (miss[0] if miss else
-                   'a key stopped it' if [v & 15 for _, v in out[1:]] != q else
+                   'a key stopped it' if [(k - 1, v & 15) for k, v in out[1:]] != want
+                   or len(run.lines) != len(q) else
                    f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
                    f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else None)
             whole += 1
             if why:
-                bad.append(f'{name} (bank {bank}, entry {entry}), a key at sample {at}: {why}')
+                bad.append(f'{name} (bank {bank}, entry {entry}), a key at scan line {at}: {why}')
             continue
-        tail = out[at + 2:]                 # (the key is seen after the byte's two samples)
-        was = q[at]
-        why = (miss[0] if miss else
-               'played on with a key down' if [v & 15 for _, v in tail] != list(range(was - 1, -1, -1))
-               or [v & 15 for _, v in out[1:at + 2]] != q[:at + 1] else
-               'the way down: not volume-only' if any(v & 0xF0 != 0x10 for _, v in tail) else
-               f'Y ${run.mpu.y:02X}, not 1' if run.mpu.y != 1 else
-               f'PBCTL ${pbctl:02X}, not $3E' if pbctl != 0x3E else None)
+        why = stopped(q, plain, at, miss, out, pbctl)
         cut += 1
         if why:
-            bad.append(f'{name} (bank {bank}, entry {entry}), a key at sample {at}: {why}')
+            bad.append(f'{name} (bank {bank}, entry {entry}), a key at scan line {at}: {why}')
+            continue
+        mid = max(((k, i) for i, k in holds if any(p > i for p in plain)), default=None)
+        if mid is None:
+            continue
+        at = mid[1] + mid[0] // 2 + 1       # (the hold's middle scan line)
+        miss, out, gap, pbctl, _ = run.run(bank, entry, at)
+        why = stopped(q, plain, at, miss, out, pbctl)
+        inhold += 1
+        if why:
+            bad.append(f'{name} (bank {bank}, entry {entry}), a key at scan line {at}, in a '
+                       f'hold of {mid[0]}: {why}')
     if through != set(run.wbanks):
         bad.append(f'banks {sorted(set(run.wbanks) - through)}: no word')
-    print(f"word banks {run.wbanks[0]}-{run.wbanks[-1]}: {len(lev)} words played, each its own "
-          f"file's samples, {gaps} cycles at most between two; {cut} cut by a key, {whole} "
+    if not inhold:
+        bad.append('no word with a hold to press a key in')
+    print(f"word banks {run.wbanks[0]}-{run.wbanks[-1]} ({len(run.wbanks)}): {len(lev)} words "
+          f"played, each its own file's samples on their scan lines, {gaps} cycles at most "
+          f"between two; {cut} cut by a key, {inhold} again by a key during a hold, {whole} "
           f"({', '.join(sorted(NOKEY))}) played whole with a key down: "
           f"{'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
-    return n + len(bad)
+    return len(bad)
 
 TAIL_RUN = bytes.fromhex('A2009D00D54C00A0')     # $BFE0: bank 0's cold start
 TAIL_DIAG = bytes.fromhex('8D05D54C00A0')        # $BFE8: sta $D505, jmp $A000
