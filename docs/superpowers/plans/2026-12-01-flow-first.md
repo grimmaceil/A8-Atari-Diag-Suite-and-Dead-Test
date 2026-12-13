@@ -891,6 +891,7 @@ Today a key, START or fire held from power-on blocks every press, and a held SEL
   - The count is `R_PLAYS`, a byte in stage A's page: stage A clears it each round; the show and speaker banks raise it behind `RAMOK` (a named write, as FX1's store).
   - F6 applies only with bank 1 proved, so the proved RAM may hold it (ruling on R6).
 - Consumes: Tasks 13 and 14.
+- **Carried in** (ruling T11-4): cure `pk-t4from-noram`, `-xl` (`KNOWN_GAPS`): with bank 1 not proved, `KBEAT`'s wait on timer 4 (`show.asm`'s `snd`, `rsnd`) needs a stateless bound (rulings T11-3, T11-4, F5; Task 11's fix round 1 bounds it in frames only with bank 1 proved, `wd_go`/`wd_in`).
 
 - [ ] **Step 1: Write the failing checks:**
 

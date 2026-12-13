@@ -5395,16 +5395,18 @@ CHECKS = {
 # rows blank), and rid-pia's store line is S's alone (a bad PIA keeps no
 # result). One left, Task 11's, which it cured (pk-late-pass-xl-nokey: the
 # RAM screen's heartbeat ends a pass's hold whose POKEY is gone): none.
-# Task 11's fix round 1 pinned two (timer 4 dying mid-count, no RAM).
+# Task 11's fix round 1 pinned two (timer 4 dying mid-count, no RAM), which
+# the flow-first plan's Task 15 cures (the coordinator's ruling T11-4).
 ONEROUND = 'by {} s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds after the first'
 KNOWN_GAPS = {
     # Task 11's fix round 1 (ruling T11-3): timer 4 dying alone in the middle
     # of a count with bank 1 not proved: the count's watchdog needs a byte of
     # RAM (show.asm's wd_go, wd_in; with bank 1 proved cured: pk-t4from-pass),
     # and no register is free (Y the tune's state, A and X the kernel's every
-    # frame). Pinned to its misses; the cure is a later task's, by ruling
-    **{n: ("a later task, by the coordinator's ruling (Task 11's fix round 1 found no "
-           "free state with bank 1 not proved)",
+    # frame). Pinned to its misses; the flow-first plan's Task 15 cures it
+    # (going on by itself, F1: the coordinator's ruling T11-4)
+    **{n: ("Task 15: a stateless bound on KBEAT's wait on timer 4 with bank 1 not proved "
+           "(rulings T11-3, T11-4, F5)",
            'timer 4 dying in the middle of a count with no RAM: the round stays on its note',
            [ONEROUND.format(60),
             "by 60 s: never a line matching " + repr(re.escape(chipline('PIA', 'OK')))])
@@ -8460,8 +8462,10 @@ def static_bankrule():
 
 def static_known_gaps():
     """The known gaps (KNOWN_GAPS, ruling F16): each a check of CHECKS and
-    cured by Task 8 or 9 (the PIA's) or Task 11 (the RAM screen's heartbeat:
-    pk-late-pass-xl-nokey); and run()'s mechanism, on checks with no image
+    cured by Task 8 or 9 (the PIA's), Task 11 (the RAM screen's heartbeat:
+    pk-late-pass-xl-nokey) or Task 15 (timer 4 dying mid-count with bank 1
+    not proved: pk-t4from-noram, -xl; ruling T11-4); and run()'s mechanism,
+    on checks with no image
     (no simulator: their fn only): a known gap that PASSes is a FAIL; one
     that FAILs is KNOWN GAP, not counted; one with its only misses given
     and another miss is a FAIL; a check not on the list is as it is. The
@@ -8469,8 +8473,8 @@ def static_known_gaps():
     import contextlib
     import io
     bad = [f'{n}: not a check' for n in KNOWN_GAPS if n not in CHECKS]
-    bad += [f'{n}: names no cure by Task 8, 9 or 11 ({e[0]!r})' for n, e in KNOWN_GAPS.items()
-            if not re.search(r'\bTask (8|9|11)\b', e[0])]
+    bad += [f'{n}: names no cure by Task 8, 9, 11 or 15 ({e[0]!r})'
+            for n, e in KNOWN_GAPS.items() if not re.search(r'\bTask (8|9|11|15)\b', e[0])]
     ok, no = (None, [], [('fn', 0, gap_pass)]), (None, [], [('fn', 0, gap_fail)])
     gaps = {'g-pass': ('Task 9', 'test'), 'g-fail': ('Task 9', 'test'),
             'g-only': ('Task 9', 'test', ['a miss']), 'g-beyond': ('Task 9', 'test', ['b miss'])}
@@ -8487,7 +8491,7 @@ def static_known_gaps():
         if got != want or not buf.getvalue().startswith(head):
             bad.append(f'{name} ({"listed" if gapped else "not listed"}): counted {got}, '
                        f'not {want}; {buf.getvalue().splitlines()[0]!r}')
-    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9 or 11; a known gap '
+    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9, 11 or 15; a known gap '
           f'that PASSes a FAIL, one that FAILs KNOWN GAP (not counted), a miss beyond its '
           f'only misses a FAIL, any other check as it is: {"PASS" if not bad else "FAIL"}')
     for m in bad:

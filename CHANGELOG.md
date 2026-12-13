@@ -24,7 +24,8 @@ name, and every screen shows it at the right of the title bar.
       POKEY out's: those waits are timed on POKEY, and a second, quicker
       timer now shows when POKEY has gone. Before, on an XL/XE a pass
       held on the screen stayed until START or fire (the last known gap:
-      `pk-late-pass-xl-nokey`; the list is empty now).
+      `pk-late-pass-xl-nokey`; two newer ones are left, both for the
+      flow-first plan's Task 15: `pk-t4from-noram`, `-xl`, below).
     - With only timer 4 dead the keyboard works where POKEY's keyboard
       can be trusted (its interrupt flags read as a POKEY's and its timer
       2 runs: `ANY KEY=GO ON` on the keys line, else `START=GO ON`), and

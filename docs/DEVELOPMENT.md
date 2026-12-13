@@ -663,7 +663,8 @@ after Task 9, `pk-late-pass-xl-nokey` (POKEY lost in an XL/XE pass's
 hold, timed on POKEY), and the flow-first plan's Task 11 cured it (the RAM
 screen's heartbeat). Task 11's fix round 1 pinned two new ones,
 `pk-t4from-noram`, `-xl` (timer 4 dying in the middle of a count with
-bank 1 not proved: see "The rest of Task 11").
+bank 1 not proved: see "The rest of Task 11"), for Task 15 to cure
+(ruling T11-4).
 Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
 `ridx-pia-a0` (its C and D turns' words rewritten to call C10: no turn
 speaks its own phrase in a bad-PIA round). Task 9 took off the other
@@ -2965,7 +2966,7 @@ before the hold).
         (`static_show_stores`: `WDOG`). With bank 1 not proved there is no
         free state (Y the tune's, A and X the kernel's every frame): a
         known gap, `pk-t4from-noram`, `-xl` (`--ram 0 --pokeyt4from 4`),
-        for a later task (a coordinator's ruling). Checks:
+        for the flow-first plan's Task 15 (ruling T11-4). Checks:
         `pk-t4from-pass`, `-xl` (`--pokeyt4from 6`, in the pass's hold).
       - `hb_m` in `NOPIABK` goes to the next round (DEADBK), not to the
         console bank's routing again, where an intermittent PIA could pass
@@ -5528,7 +5529,9 @@ flow-first plan's Task 6: nine, since its fix round 1 eleven, and since
 its re-review thirteen (A1 at 1 with no RAM), each pinned to its misses,
 cured by Tasks 8 and 9 (see the PIA first, above); after Task 9 one was
 left, `pk-late-pass-xl-nokey`, which Task 11 cured (the RAM screen's
-heartbeat): none now.
+heartbeat). Task 11's fix round 1 pinned two, `pk-t4from-noram`, `-xl`
+(timer 4 dying in the middle of a count with bank 1 not proved), which the
+flow-first plan's Task 15 cures (the coordinator's ruling T11-4).
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.
