@@ -191,7 +191,13 @@ ls-late: the bus sim's lateat= makes the Pico's answer to one read late,
 the OS's read of $BFFC at its cartridge check on a 400/800: sim.py logs
 'pico: late read at <clock> $BFFC', the trace's cycle at that clock
 carries the empty bus's byte ($BF, where the Pico drove $00), and the run
-goes on to its end.
+goes on to its end. sim.py's exit status is 3 there (the bus sim's FAIL),
+and 0 in the runs that pass. The menu's $D500 polls with no answer are
+'pico: d5none' lines with their own total, none of them a late read.
+ls-report (Node, no firmware: a stand-in bus sim): sim.py's exit status is
+the verdict's (0 on PASS, 3 on FAIL), and the bus sim's report is printed
+when the end mark can't be written (the bus sim gone after its last
+answer) and when PicoLink() itself fails.
 """
 import contextlib
 import io
@@ -2131,11 +2137,13 @@ def check_ls_late():
     try:
         asked, verdict, rc = ls_verdict(out)
         logged = re.findall(r'^pico: late read at (\d+) \$([0-9A-F]{4}): the empty bus read, \$([0-9A-F]{2})$', out, re.M)
-        if code or len(logged) != 1:
+        d5 = re.search(r'^pico: d5none: (\d+) ', out, re.M)
+        if code != 3 or len(logged) != 1 or not d5 or re.search(r'^pico: late read at \d+ \$D5', out, re.M):
             return False, f'sim.py exit {code}; late reads logged (a byte after its time): {logged}: {out.strip()[-600:]}'
         n, a, v = int(logged[0][0]), int(logged[0][1], 16), int(logged[0][2], 16)
         tot = re.search(r'^pico: late reads: (\d+) \(the byte after its time: (\d+);', out, re.M)
-        if n < AT or not tot or int(tot[2]) != 1:
+        none = re.search(r'with its RD line high: (\d+)\)', tot[0] + out[tot.end():tot.end() + 200]) if tot else None
+        if n < AT or not tot or int(tot[2]) != 1 or not none or int(tot[1]) != 1 + int(none[1]):
             bad.append(f'the late read at clock {n} (lateat={AT}); the totals: {tot and tot[0]}')
         # the bus sim: that read late, its byte there in time (lateat's own line), and its verdict FAIL
         la = re.search(r'lateat: clock (\d+), the read of \$([0-9a-f]{4}): \$([0-9a-f]{2}) was there', out)
@@ -2167,7 +2175,99 @@ def check_ls_late():
     return not bad, f'{len(bad)} differ' if bad else why
 
 
-LS_RUNS = {'ls-l1-ras': check_ls_l1(False), 'ls-l1-xl': check_ls_l1(True), 'ls-l2-ras': check_ls_l2(False),
+LS_STAND_IN = r"""
+// ls-report's stand-in for the bus sim: every asked cycle answered "nothing driven, RD4 and RD5 low" (no
+// cartridge). standfail: its verdict FAIL (exit 1). goneat=CLOCK: after that cycle's answer it closes its
+// end of the pipe and stays for 2 s more.
+import { readSync, writeSync, closeSync } from 'fs';
+const opts = process.argv.slice(2);
+const goneat = Number((opts.find((x) => x.startsWith('goneat=')) || '=-1').split('=')[1]);
+writeSync(2, 'stand-in: started\n');
+const buf = Buffer.alloc(65536);
+let have = Buffer.alloc(0);
+const need = (n) => {
+	while (have.length < n) {
+		let k = 0;
+		try { k = readSync(0, buf, 0, buf.length, null); } catch (e) { if (e.code === 'EAGAIN') continue; if (e.code !== 'EOF') throw e; }
+		if (!k) return false;
+		have = Buffer.concat([have, buf.subarray(0, k)]);
+	}
+	return true;
+};
+let asks = 0, last = -1, end = false;
+if (need(12) && need(have.readUInt16LE(10))) {
+	have = have.subarray(have.readUInt16LE(10));
+	while (need(8)) {
+		const n = have.readUInt32LE(0), f = have[7];
+		have = have.subarray(8);
+		if ((f & 0x30) === 0x30) { end = true; break; }
+		if (!(f & 0x40)) continue;
+		asks++; last = n;
+		writeSync(1, Buffer.from([n & 255, 0, 0, 0]));
+		if (n === goneat) {
+			closeSync(0);
+			writeSync(2, `stand-in: gone after clock ${n}\n`);
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+			process.exit(0);
+		}
+	}
+}
+writeSync(2, `stand-in: ${asks} asks, the last at clock ${last}; end mark ${end}\n  => ${opts.includes('standfail') ? 'FAIL' : 'PASS'}\n`);
+process.exit(opts.includes('standfail') ? 1 : 0);
+"""
+
+
+def check_ls_report():
+    """ls-report: sim.py --pico's exit status and the bus sim's report on the
+    paths where it could be lost, against a stand-in bus sim (Node, no
+    firmware)."""
+    bad, why = [], []
+    d = Path(tempfile.mkdtemp(prefix='lsr-'))
+    try:
+        (d / 'standin.mjs').write_text(LS_STAND_IN)
+
+        def run(*more, car=DIAG):
+            p = subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(car), '--cycles', '--osrom', str(sysrom(OS800)),
+                                '--ram', '16', '--pico', str(DIAG), '--picofs', str(DIAG), '--picomap', str(DIAG),
+                                '--picosim', str(d / 'standin.mjs'), *map(str, more)],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
+            return p.stdout, p.returncode
+        # the verdict is the exit status: PASS 0, FAIL 3, with the report printed either way
+        out, code = run('--until', 0.45)
+        m = re.search(r'^pico\| stand-in: (\d+) asks, the last at clock (\d+); end mark true$', out, re.M)
+        if code != 0 or not m or "the bus sim's verdict: PASS (exit 0)" not in out:
+            return False, f'the stand-in\'s PASS: sim.py exit {code}: {out.strip()[-500:]}'
+        last = int(m[2])
+        out, code = run('--until', 0.45, '--picoopt', 'standfail')
+        if code != 3 or "the bus sim's verdict: FAIL (exit 1)" not in out or '--- final screen' not in out:
+            bad.append(f'the stand-in\'s FAIL: sim.py exit {code}, not 3 (or its lines are missing): {out.strip()[-300:]}')
+        why.append(f'exit 0 on PASS, 3 on FAIL ({m[1]} asks, the last at clock {last})')
+        # the bus sim gone after its last answer: the end mark's write fails in link.close()
+        out, code = run('--until', (last + 4000) / (15.7 * 1000 * LINE), '--picoopt', f'goneat={last}')
+        if (code != 1 or f'pico| stand-in: gone after clock {last}' not in out
+                or 'sim.py: the lockstep: the bus sim has gone (writing to it' not in out):
+            bad.append(f'the bus sim gone before the end mark: sim.py exit {code}; its report lost?: {out.strip()[-400:]}')
+        why.append('the report printed when the end mark can\'t be written')
+        # PicoLink() itself failing (a name over 255 bytes of UTF-8): the report still printed, the process ended
+        long = d / ('\u00e9' * 130 + '.car')
+        try:
+            long.write_bytes(DIAG.read_bytes())
+        except OSError:
+            long = None
+            why.append('(a file name over 255 bytes can\'t be made here: PicoLink()\'s failure not run)')
+        if long is not None:
+            out, code = run('--until', 0.1, car=long)
+            if code == 0 or 'pico| stand-in: started' not in out or 'not 255 at most' not in out:
+                bad.append(f'PicoLink() failing: sim.py exit {code}; the bus sim\'s line lost?: {out.strip()[-400:]}')
+            why.append('the report printed when PicoLink() fails')
+    finally:
+        __import__('shutil').rmtree(d, ignore_errors=True)
+    for b in bad:
+        print('  ' + b)
+    return not bad, f'{len(bad)} differ' if bad else '; '.join(why)
+
+
+LS_RUNS = {'ls-report': check_ls_report, 'ls-l1-ras': check_ls_l1(False), 'ls-l1-xl': check_ls_l1(True), 'ls-l2-ras': check_ls_l2(False),
            'ls-l2-xl': check_ls_l2(True), 'ls-late': check_ls_late}
 
 

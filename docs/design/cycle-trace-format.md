@@ -262,7 +262,12 @@ holds for 20 ns after PHI2's fall).
   `(nothing driven)` when no byte came at all). Each kind's first 8 are
   printed, and the totals at the end. A `$D5xx` read with nothing driven
   is the cart at work on a command (the menu polls `$D500` until it
-  answers again): it is counted by itself.
+  answers again) or a cartridge's own access to its bank register: no
+  late read. It is logged with its own word, `pico: d5none at <clock>
+  <addr>`, and counted by itself (`pico: d5none: N`). A poll of `$D500`
+  by the menu (before the big cart's read loop runs) that is answered
+  late, the cart's answer beginning or changing within the cycle, is
+  `pico: d5edge`, counted by itself too: the menu polls again.
 - **driven on a write, or with the RD line low:** a bus fight (the menu
   loop answers every S5 cycle without looking at R/W). It changes nothing
   the machine reads; both are counted and printed at the end, and the bus

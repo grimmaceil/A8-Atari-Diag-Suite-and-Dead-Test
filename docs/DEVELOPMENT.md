@@ -3306,7 +3306,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cosimproof.py` and `cosimtable.py` (the lockstep run against the A8PicoCart fork's hardware log, row by row, on the bench, and its table: [the proof](#cycle-exact-mode)), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -3837,7 +3837,19 @@ lockstep's pipe"; `cycles.py`'s `PicoLink` is this side of it, and
   `$A000` in the first 0.3 ms after its reset, some 165 ms before the
   menu is served (the bus floats there on the machine too); the bus
   scan's sample points on trial; the RAM probe's reads with RD4 held
-  high; `$D500` polled while the cart works on a command.
+  high.
+- **A `$D5xx` read with no byte is no late read:** `$D500` polled while
+  the cart works on a command, or a cartridge's own `$D5xx` accesses
+  (an AtariMax's `sta $D500,x` reads the address first). They have
+  their own word, `pico: d5none at <clock> <addr>`, and their own total,
+  so the late reads' count is K5's alone. The same for a poll of `$D500`
+  by the menu in whose cycle the cart's answer began or changed (it goes
+  back to serving `$D5xx`, or sets its status, at an instant of its own;
+  the menu's wait takes any byte but `$11` as "not yet" and polls again):
+  `pico: d5edge`. The bus sim counts it late and fails the run unless
+  `--picoopt pollchange` lets it off, by name.
+- **The exit status** is 3 when the bus sim's verdict isn't PASS (it
+  FAILed, gave none, or didn't end), after everything is printed.
 - **Bus fights:** the menu loop answers every S5 cycle without looking
   at R/W, so it drives D0-D7 in the OS's writes to `$A000-$BFFF` (rev B:
   64 as it clears past its screen; XL/XE rev 2: 1 as it looks for RAM).
@@ -3898,9 +3910,67 @@ The lockstep's checks, in `cyclestest.py`:
     OS's `$BFFC` read at its cartridge check): the logged miss, the
     empty bus's byte in the trace at that clock, and the run going on.
 
+  - `ls-report` (Node, no firmware: a stand-in bus sim written by the
+    check): `sim.py`'s exit status is the verdict's (0 on PASS, 3 on
+    FAIL), and the bus sim's report is printed on the two paths where
+    it could be lost: the bus sim gone after its last answer, so the end
+    mark can't be written, and `PicoLink()` itself failing.
+
 ```
-python tools/cyclestest.py ls-l1-ras ls-l1-xl ls-l2-ras ls-l2-xl ls-late
+python tools/cyclestest.py ls-report ls-l1-ras ls-l1-xl ls-l2-ras ls-l2-xl ls-late
 ```
+
+**The proof against the hardware log: `tools/cosimproof.py`.** The
+A8PicoCart fork's `docs/TEST-LOG.md` has what each firmware build did on
+the real 800 and 800XL. `cosimproof.py` has those rows for the reference
+build as a table (the machine, the image, the hardware result and the
+log row it is from) and runs each in lockstep from power-on: the menu,
+RETURN on the image (alone on the cart's drive), OPEN_ITEM's flash
+check, ACTIVATE, the OS's cold start into the cartridge, and on to what
+decides the row (a test image's screen, BIGRAND's first whole pass, the
+dead test's results).
+
+```
+set A8PICOCART=<the fork's root>   COSIM_DRIVE=<a copy of the cart's drive>   COSIM_BIGRAND=<the older BIGRAND images>
+python tools/cosimproof.py list
+python tools/cosimproof.py prepare          # the images and their flash file systems, in build/cosim-proof
+python tools/cosimproof.py run              # on the bench; --local: here, two at a time; --only ID,...
+python tools/cosimproof.py table --out DIR  # table.md and each row's output
+```
+
+- **Any cartridge type the firmware runs:** with `--pico`, `sim.py`
+  takes a `.car` of any type. Every byte and both RD lines are the
+  Pico's, so this side needs no model of the type; it keeps its own bank
+  model (the `cartridge:` lines) for types 1, 41, 42 and 75 only.
+- **The machines:** `ras` (the 800: OS rev B, 48K), `ras32` (its third
+  RAM card out: `--ram 0x8000`; the firmware's RAM probe then finds
+  `$8000-$9FFF` free and turns bank 3's RAM on by itself, and the bus
+  sim runs with `b3on`, its model of that RAM), `xl` (the 800XL: OS
+  rev 2).
+- **The bus sim's options** of every row: `s5writes` and `pollchange`
+  (the two things let off by name: the menu loop's fight with the OS's
+  writes, and a `$D500` poll that meets the edge of the cart's answer);
+  `b3on` on `ras32`; a control row's own (`anticads=220`: ANTIC's
+  address that late in its cycles).
+- **The run's length:** to `--until`, set from the image's size (the
+  flash check takes about 1.05 s a megabyte) and what decides the row;
+  the diag cartridge stops 0.05 s after its first result, on the dead
+  test's results screen.
+- **The flash file system** of each image is made by the fork's
+  `mkflashfs -w` (in WSL): every sector of the file gets a flash slot,
+  as on the cart. Without `-w` a sector of zeros has none, and OPEN_ITEM
+  refuses such an image (`Big cart: file not in flash`).
+- **The bench:** each machine gets a scratch folder of this script's own
+  (`COSIM_HOSTS`, default `.superpowers/cosim-hosts.json`: `dir`, and the
+  machine's `python`, `pythonpath` for py65 and `node`, which are only
+  read). A run is two processes, so `slots` is half the machine's
+  physical cores. `run` waits for the shared run log and writes its own
+  START and END there (repo `diag`, suite `cosim`).
+- **The verdict** (`tools/cosimtable.py`): a hardware pass must show the
+  cartridge started by the firmware, the bus sim's PASS with `sim.py`'s
+  exit 0, and the cartridge's own screen. A hardware failure is
+  reproduced or explained, row by row.
+- Images stay out of git: `build/cosim-proof/` is the work folder.
 
 ### Running the suites
 

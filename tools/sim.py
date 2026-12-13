@@ -489,12 +489,24 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 to 4):
                              the run goes on, and each kind's first 8 are
                              printed, 'pico: late read at <clock> <addr>'
                              ('(nothing driven)' when no byte came at
-                             all), with the totals at the end.
+                             all), with the totals at the end. A $D5xx
+                             read with no byte is no late read (the menu's
+                             polls of $D500 while the cart works, a
+                             cartridge's own $D5xx accesses): 'pico:
+                             d5none at <clock> <addr>', counted apart.
+                             So is a poll of $D500 by the menu in whose
+                             cycle the cart's answer began or changed
+                             (the menu polls again): 'pico: d5edge'.
+                             The exit status is 3 when the bus sim's
+                             verdict isn't PASS.
                            The .car named is the image in IMG that the
                            menu opens (the bus sim's model, and this
                            side's for the hand-over and cartridge: lines
                            once the Pico's read loop runs it; no byte the
-                           machine reads comes from it). The menu is
+                           machine reads comes from it). It may be of any
+                           type the firmware runs: this side has a bank
+                           model of types 1, 41, 42 and 75 only, and
+                           prints no bank lines for another. The menu is
                            worked with --kb (RETURN is 0C), --joy and
                            --con; --pick's key is pressed only if given.
                            'first result' is counted from the cartridge's
@@ -1580,8 +1592,9 @@ class PicoAtari(Atari):
         self.prd4 = self.prd5 = False   # RD4, RD5 as the last answer had them
         self.pbyte = bytearray(b'\xFF' * 0x4000)   # $8000-$BFFF: the last byte the Pico gave there
         self.pcar = None         # (the image, its start bank): the model, once it runs
+        self.pnomodel = False    # a type this side has no bank model of: no cartridge: lines after its start
         self.pat = None          # the line the big cart's read loop was first seen running
-        self.pmiss = {'late': 0, 'none': 0, 'd5none': 0}   # the misses, by kind
+        self.pmiss = {'late': 0, 'none': 0, 'd5none': 0, 'd5edge': 0}   # the misses, by kind
         self.pfight = {'write': 0, 'rdlow': 0}   # D0-D7 driven in a write, or with RD low
 
     def _pans(self, ans):
@@ -1594,12 +1607,23 @@ class PicoAtari(Atari):
             print(f'pico: the cartridge runs at {self.line / LINES_PER_MS / 1000:.3f} s '
                   f'(clock {self.mpu.processorCycles}): the big cart\'s read loop')
 
+    def _carsel(self, a, v=None):
+        if not self.pnomodel:
+            Atari._carsel(self, a, v)
+
     def _miss(self, n, a, late, v):
         k = 'late' if late else 'd5none' if a & 0xFF00 == 0xD500 else 'none'
+        if late and a == 0xD500 and self.pat is None:
+            k = 'd5edge'         # (the menu's poll of $D500 met the instant the cart's answer began or changed)
         self.pmiss[k] += 1
         if self.pmiss[k] <= 8:
-            print(f'pico: late read at {n} ${a:04X}' + ('' if late else ' (nothing driven)')
-                  + f': the empty bus read, ${v:02X}')
+            if k == 'd5none':    # (no answer by design: not a late read, not K5's)
+                print(f'pico: d5none at {n} ${a:04X}: the empty bus read, ${v:02X}')
+            elif k == 'd5edge':
+                print(f'pico: d5edge at {n} ${a:04X}: the empty bus read, ${v:02X}')
+            else:
+                print(f'pico: late read at {n} ${a:04X}' + ('' if late else ' (nothing driven)')
+                      + f': the empty bus read, ${v:02X}')
 
     def __getitem__(self, a):
         if type(a) is not int or not (0x8000 <= a < 0xC000 or a & 0xFF00 == 0xD500
@@ -2082,6 +2106,7 @@ def decode(ts):
 
 
 _TRACE = [None]                 # --cycletrace's writer, while its run is on
+PICOFAIL = 3                    # --pico: the exit status when the bus sim's verdict isn't PASS
 _PICO = [None]                  # --pico: (the link, the bus sim's process), while its run is on
 
 
@@ -2106,11 +2131,19 @@ def main():
             trace.cut()
         pico, _PICO[0] = _PICO[0], None
         if pico is not None:               # (--pico: the run ended early: the pipe closed, the bus sim's
-            pico[0].cut()                  # last words kept)
+            if pico[0] is not None:        # last words kept)
+                pico[0].cut()
+            else:                          # (PicoLink() failed: the pipe's ends are still the process's)
+                for f in (pico[1].stdin, pico[1].stdout):
+                    try:
+                        f.close()
+                    except Exception:
+                        pass
             try:
                 pico[1].wait(30)
             except Exception:
                 pico[1].kill()
+                pico[1].wait()
             pico[2].seek(0)
             for ln in pico[2].read().decode('utf-8', 'replace').splitlines():
                 print('pico| ' + ln.encode('ascii', 'backslashreplace').decode())
@@ -2406,9 +2439,13 @@ def _main():
         # cartridge ($BFFD bit 7) is entered at ($BFFE) before any of that.
         raw = open(a.tape, 'rb').read()
         ctype = struct.unpack('>I', raw[4:8])[0]
-        assert raw[:4] == b'CART' and ctype in (1, 41, 42, 75), 'not a .car of type 1, 41, 42, 75'
+        # (--pico: any type the firmware runs. Every byte and both RD lines
+        # are the Pico's, and this side's model, for the cartridge: lines
+        # only, is kept for the four types it knows: nomodel)
+        nomodel = bool(a.pico) and ctype not in (1, 41, 42, 75)
+        assert raw[:4] == b'CART' and (nomodel or ctype in (1, 41, 42, 75)), 'not a .car of type 1, 41, 42, 75'
         car = bytearray(raw[16:])
-        assert len(car) == {1: 0x2000, 41: 0x20000}.get(ctype, 0x100000)
+        assert nomodel or len(car) == {1: 0x2000, 41: 0x20000}.get(ctype, 0x100000)
         for kv in (x for x in a.carpoke.split(',') if x):
             bk, rest = kv.split(':')
             ad, v = rest.split('=')
@@ -2587,6 +2624,7 @@ def _main():
     hw.ram[0x6A] = min(a.ram, 0xC000, 0xA000 if hw.basic or car else 0xC000) >> 8
     lowram_before = bytes(hw.ram[:0x800])
     tally = trace = link = None
+    pfail = False                          # (--pico: the bus sim's verdict wasn't PASS)
     antic = None
     if a.cycles:                           # (the docstring's --cycles)
         import cycles
@@ -2622,6 +2660,7 @@ def _main():
                     *(['tads=140'] if hw.xl else ['tads=180', 'td=148', 'rd5by=1', 'readyby=300'])]
             pproc = subprocess.Popen(pcmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=plog, bufsize=0)
             pwall = time.time()
+            _PICO[0] = (None, pproc, plog)   # (main() prints its report if PicoLink() itself fails)
             pwr = os.dup(pproc.stdin.fileno())
             pproc.stdin.close()
             hw.pico = link = cycles.PicoLink(pwr, pproc.stdout.fileno(), 'xl' if hw.xl else 'ras', holdcyc,
@@ -2712,6 +2751,7 @@ def _main():
         hw.car, hw.caron, hw.carbank = car, True, carstart
         if a.pico:                         # (the image is the model only once the Pico runs it)
             hw.car, hw.caron, hw.pcar = None, False, (car, carstart)
+            hw.pnomodel = nomodel
         if antic is None:
             car_cold()
         else:
@@ -2891,28 +2931,33 @@ def _main():
     if trace is not None:                  # (--cycletrace: the end mark, as the run's cycles end)
         trace.close()
     if link is not None:                   # (--pico: the end mark; the bus sim's report and verdict)
-        _PICO[0] = None
-        link.close()
+        link.close()                       # (if this fails, main() still has _PICO[0]: the report is printed)
         try:
             prc = pproc.wait(120)
         except subprocess.TimeoutExpired:
             pproc.kill()
+            pproc.wait()
             prc = 'none: it did not end, and was stopped'
         pwall = time.time() - pwall
         pproc.stdout.close()
         plog.seek(0)
         ptext = plog.read().decode('utf-8', 'replace').splitlines()
+        _PICO[0] = None
         plog.close()
         for ln in ptext:               # (the firmware's own lines can hold any byte)
             print('pico| ' + ln.encode('ascii', 'backslashreplace').decode())
         m = hw.pmiss
-        print(f"pico: late reads: {sum(m.values())} (the byte after its time: {m['late']}; nothing driven: "
-              f"{m['none']} at $8000-$BFFF with its RD line high, {m['d5none']} at $D5xx); "
-              f'the first 8 of each kind are above')
+        print(f"pico: late reads: {m['late'] + m['none']} (the byte after its time: {m['late']}; nothing driven "
+              f"at $8000-$BFFF with its RD line high: {m['none']}); the first 8 of each kind are above")
+        print(f"pico: d5none: {m['d5none']} ($D5xx reads the cart gave no byte, by design: the menu's polls of "
+              f"$D500 while the cart works, a cartridge's own $D5xx accesses; not late reads); the first 8 are above")
+        print(f"pico: d5edge: {m['d5edge']} (the menu's polls of $D500 in whose cycle the cart's answer began or "
+              f'changed: the menu polls again; not late reads)')
         print(f"pico: the cart drove D0-D7 in {hw.pfight['write']} writes to $8000-$BFFF, and in "
               f"{hw.pfight['rdlow']} reads there with its RD line low")
         verdict = next((ln.split('=>')[1].strip() for ln in reversed(ptext) if ln.strip().startswith('=>')), 'none')
         print(f"pico: {link.asks} cycles asked; the bus sim's verdict: {verdict} (exit {prc})")
+        pfail = verdict != 'PASS' or prc != 0   # (the exit status at the end: PICOFAIL)
         psecs = mpu.processorCycles / (LINES_PER_MS * 114 * 1000)
         print(f'pico: lockstep: {psecs:.3f} Atari s in {pwall:.1f} wall s: '
               f'{psecs / pwall:.4f} Atari s per wall s ({pwall / psecs:.0f} wall s an Atari s)')
@@ -3003,6 +3048,9 @@ def _main():
     print('code:', decode(ts))
     if tally is not None:
         print(tally.line())
+    if pfail:                              # (--pico: the bus sim's verdict is the run's)
+        sys.stdout.flush()
+        sys.exit(PICOFAIL)
 
 
 if __name__ == '__main__':
