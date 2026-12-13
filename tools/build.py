@@ -66,7 +66,7 @@ DEPLOY = Path(os.environ.get('ATARI_DEPLOY_DIR') or SHARE)   # where a deploy co
 # then the build number N, one or two digits after a second point (v0.16.N:
 # the build-number design, 2026-12-12; the assembler's VPAT): it goes up by
 # one with each deploy to the share. build/ keeps the plain names.
-VERSION = '0.16.9'
+VERSION = '0.16.10'
 VDEFS = dict(zip(('VMAJ', 'VMIN', 'VPAT'), VERSION.split('.')))
 VERLINE = re.compile(rb"^VERSION = '(\d+)\.(\d+)\.(\d+)'", re.M)   # (--deploy rewrites it)
 
