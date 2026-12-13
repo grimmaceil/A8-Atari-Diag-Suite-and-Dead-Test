@@ -458,7 +458,7 @@ one you hear, and the next takes its place. With the PIA bad the OS chips
 aren't read (`OS        NOT CHECKED`), so no OS chip's code plays, and the
 PIA's own code and words come last, from its line after the round (the
 round plays another chip's code if one is bad too, or holds its results
-3 s in quiet). With no RAM, or with the PIA bad, the lines that follow
+3.6 s in quiet). With no RAM, or with the PIA bad, the lines that follow
 the round name each part in turn (see [With no RAM at all](#with-no-ram-at-all)).
 
 **Round after round** (the 8 Mbit cartridge). The dead test doesn't
@@ -947,16 +947,18 @@ keeps its own:
   `NOT CHECKED (PIA)`, the sticks aren't read, and with bank 1 proved a
   key goes on (see **The keys**): the full diag then names the PIA at its
   start. The round's results play another chip's code if one is bad too
-  (else they stay 3 s in quiet); then each part's line follows, as with
+  (else they stay 3.6 s in quiet); then each part's line follows, as with
   no RAM (the OS can't be read through a bad PIA, so its regions are read
   one by one), the PIA's last, round after round: its line, then its
   code (four long, one short, on POKEY and the console speaker together)
   and "P I A bad", then the next round. A key goes on from those lines
-  too (bank 1 proved), and their screens show only the title, the line
-  and the keys row (and `MANY FAULTS: CHECK THE POWER SUPPLY` with
-  several parts bad). An A0 or A1 that lets go after the start is met at
-  the round's next words or by the next round's check: the row turns to
-  `PIA BAD`.
+  too (bank 1 proved; a key already down when a line comes up is taken
+  for one held from before and does nothing: let go and press again;
+  none is read while the PIA's code plays), and their screens show only
+  the title, the line and the keys row (and `MANY FAULTS: CHECK THE
+  POWER SUPPLY` with several parts bad). An A0 or A1 that lets go after
+  the start is met at the round's next words or by the next round's
+  check: the row turns to `PIA BAD`.
 - With no RAM: bank 1 `NOT PROVED`, `MANY FAULTS: CHECK THE POWER SUPPLY`
   (bank 1 not proved and the PIA bad are two parts: see [Many faults at
   once](#many-faults-at-once-check-the-power-supply-first)) and "check the

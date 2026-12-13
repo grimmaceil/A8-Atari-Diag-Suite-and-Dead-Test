@@ -146,11 +146,11 @@ Short names: **guide** `docs/USER-GUIDE.md`, **dev** `docs/DEVELOPMENT.md`, **So
   - port B's pins keep PB0, PB1 and PB7 at 1 (the OS ROM in, BASIC and the self-test out);
   - on the 130XE, PB4 and PB5 at 1 (no extended access);
   - PB6 at 1, or the table shows that the cartridge in the slot overrides the XEGS's built-in game;
-  - CA2 and CB2 may be inputs while a probe runs, are never driven low, and are put back after;
+  - CA2 and CB2 may be inputs while a probe runs, are never driven low, and are put back after (on a probe's bad way, see below, an input left so);
   - no value that can land in CRA or CRB sets bit 0 or bit 3 (no interrupt enabled: the loaders run with `cli`, `loader.asm:89`, `dload.asm:154`);
   - nothing is written to $D301 or $D303 with bits 0, 1, 4, 5 or 7 set until A1 is proved;
-  - everything a probe changes is put back.
-  Tasks 5-7's `pb_safe` checks prove it.
+  - everything a probe changes is put back on its ok and sel ways, where its reads are proved; on its bad way nothing read from the PIA is written back (a read there is no evidence of what the register held), each register keeps the probe's own last write, and the two bullets above (the pins at 1, no bit 0 or 3 in CRA or CRB) rule instead (ruling M-a, Task 9's fix round: a 6520 whose direction registers read $FF after a real reset got $FF put back into DDRB, the OS ROM out).
+  Tasks 5-7's `pb_safe` checks prove it, and Task 9's `np-piadead-real-*`.
 - Every wait is counted (more rule B4).
 - **Writes below $A000, each named by `--static`:**
   - stage A's code and page (with `R_STUCK` and F6's `R_PLAYS`);
@@ -431,7 +431,7 @@ Today the cold start and stage B write the PIA before any check (`main.asm:73-75
 - `tools/deadtest.py`.
 
 **Interfaces:**
-- `P_PIAF`: three ways out as `P_PIAX` (A0's signature, A1's, any other wrong read). It follows the Global Constraint's rules: reads first; test values $00 and $04 only; nothing with bits 0, 1, 4, 5 or 7 to $D301 or $D303 before A1 is proved; no bit 0 or 3 into a control register; CA2 and CB2 never driven low; everything put back. Exact reads reject a random bus about 1 time in 2^32.
+- `P_PIAF`: three ways out as `P_PIAX` (A0's signature, A1's, any other wrong read). It follows the Global Constraint's rules: reads first; test values $00 and $04 only; nothing with bits 0, 1, 4, 5 or 7 to $D301 or $D303 before A1 is proved; no bit 0 or 3 into a control register; CA2 and CB2 never driven low; everything put back (on its ok and sel ways; on its bad way nothing read is written back: Task 9's fix round, ruling M-a). Exact reads reject a random bus about 1 time in 2^32.
 - `sbns` (C13):
   - stage B's writes of $0000-$9FFF (`wrall`, both passes), then a read-back of $0000-$3FFF only; a wrong byte goes to its fail copy (which code runs);
   - $2000-$3FFF is read back only when $3F00 keeps a $55/$AA probe (the 8K rule);

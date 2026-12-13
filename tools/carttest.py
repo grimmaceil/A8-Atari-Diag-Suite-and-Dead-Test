@@ -235,7 +235,10 @@ def _pb_safe(t0, t1, screens, events, out):
 # never set, nor bit 3 while bit 5 is clear (CA2's, CB2's, input mode);
 # CA2 and CB2 never driven low (bits 5-3 never 100, 101 or 110); an input
 # (bits 5-3 000 or 010) only while a probe runs, so it is put back within
-# CTL_IN s.
+# CTL_IN s. (On P_PIAF's bad way nothing read is written back, so a CRB it
+# wrote $00 stays an input: the flow-first plan's Task 9 fix round, ruling
+# M-a. ctl_safe's runs are select faults and good PIAs: its sel and ok
+# ways, which put back.)
 CTLLOG = re.compile(r'^pia ctl: ([\d.]+) s CRA \$([0-9A-F]{2}) CRB \$([0-9A-F]{2})', re.M)
 CTL_IN = 0.01                   # s: an input mode's longest stay (a probe's: tens of cycles)
 

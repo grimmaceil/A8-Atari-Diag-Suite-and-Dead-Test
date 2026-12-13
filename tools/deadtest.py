@@ -1765,15 +1765,17 @@ ROWLINE = re.compile(r'^ ?(\d+)\|(.*)$', re.M)
 def inbank(t, sym):
     """A 'fn' check's function: at t s the cartridge is in the bank named
     sym (a build/ridbanks.asm symbol: the last bank sim.py's cartridge:
-    line enters at or before t), so a press at t is in that bank's code:
-    e.g. RIDTB_OD8, a turn's line (the flow-first plan's Task 9: a press in
-    a turn, not in the round's results before it)."""
+    line enters before t; strictly before, as the line's times are
+    rounded to 10 ms and a press that goes on at once leaves the bank in
+    the same 10 ms: the XL's np-turn-key-xl), so a press at t is in that
+    bank's code: e.g. RIDTB_OD8, a turn's line (the flow-first plan's
+    Task 9: a press in a turn, not in the round's results before it)."""
     return functools.partial(_inbank, t, sym)
 
 
 def _inbank(t, sym, screens, events, out):
     bank = ridsyms().get(sym)
-    at = [(s, b) for s, b in carlog(out) if s <= t]
+    at = [(s, b) for s, b in carlog(out) if s < t]
     if bank is not None and at and at[-1][1] == bank:
         return []
     return [f'at {t} s: in bank {at[-1][1] if at else "none"} ({at[-1][0] if at else "-"} s), '
@@ -1813,6 +1815,9 @@ def _turn_rows(t0, t1, least, screens, events, out):
 # at 4.64 s), then 1 s
 TURN_OD8 = 4.76
 T_TURN = round(TURN_OD8 + 1, 2)
+# ... and on the XL/XE (XL3, the same round): XC0's display bank from 4.92 s
+TURN_XC0 = 4.92
+T_TURNXL = round(TURN_XC0 + 1, 2)
 PIALINE = chipline('PIA', 'BAD: REGISTER SELECT')   # (A0's or A1's: P_PIAF's sel way)
 
 # The PIA's code in its turn (the flow-first plan's Task 9: code-pia, -800),
@@ -2023,7 +2028,8 @@ CHECKS = {
     # $4000 whether stage A ran or not. Since Task 8 both rounds are right
     # (NOPIABK), but the turns' screens after them read the store through
     # the PIA (BANK 2 OK beside PIA BAD, from 14.0 s with bank 2 bad) until
-    # Task 9 (call C9): known gaps still. NOPICK in both (Task 8's review,
+    # Task 9 (call C9: the turns' rows blank), which took them off the known
+    # gaps: they pass. NOPICK in both (Task 8's review,
     # C1): sim.py's START at 1 s falls in the bad-PIA round's tune and goes
     # on with bank 1 proved, which hid np-a0-b2bad's miss.
     # - np-a0-b1bad: A0 at 0, bank 1's D4 stuck low (banks 2 and 3 good):
@@ -2074,8 +2080,8 @@ CHECKS = {
     # runs the ROM phase's turns after it, and their screens (RIDTURN, built
     # without NOPIA) read rows 2-7 through the PIA: every frame on the XL's
     # $FF bus, at random on the 130XE's (seeds 8 and 9 on the bench), until
-    # the flow-first plan's Task 9 blanks them, its call C9: np-turns-rows-xl
-    # below holds that, a known gap)
+    # the flow-first plan's Task 9 blanked them, its call C9: np-turns-rows-xl
+    # below and Task 9's np-turn-rows* hold that now)
     **{f'np-out-{b}-{r}-s{n}': ('diag-cart-8mbit.car',
                                 bus + ['--nopia', '--seed', str(n)] + ram + NOPICK,
                                 [offturn_never(r'(ZERO PAGE|STACK) +BAD', 120), (T_NP, want),
@@ -2089,10 +2095,10 @@ CHECKS = {
     # rows 2-7 are the frame kernel's, read through the PIA, so with no PIA
     # on the XL's $FF bus every turn frame from 14 s shows ZERO PAGE BAD,
     # STACK BAD and banks 2 and 3 NO RAM beside ANY KEY=GO ON. A known gap
-    # (KNOWN_GAPS: Task 9's call C9, the turns' rows 2-7 and 10-14 blank),
-    # deterministic, so the gap can't drop silently and Task 9 has its RED.
-    # (No twin: the 130XE's and the 400/800's varying bus shows it at random,
-    # np-out-*'s comment)
+    # from Task 8's fix round (deterministic, Task 9's RED) until Task 9's
+    # call C9 (the turns' rows 2-7 and 10-14 blank): it passes since. (No
+    # twin here: the 130XE's and the 400/800's varying bus showed it at
+    # random, np-out-*'s comment; Task 9's np-turn-rows-xe is the 130XE's)
     'np-turns-rows-xl': ('diag-cart-8mbit.car', XL3 + ['--nopia'] + NOPICK,
                          [never(r'(ZERO PAGE|STACK) +BAD', 60),
                           never(r'BANK [23] \$[0-9A-F]{4}-\$[0-9A-F]{4}  (OK|BAD|NO RAM)', 60)]),
@@ -2111,8 +2117,8 @@ CHECKS = {
     # 13.11-24.38 s, measured: the PIA's code, stage A having passed it,
     # then its words and the turns), where a key at 16 s goes on (bank 1
     # proved by the round's RAM test); with the zero page bad never (a
-    # cover). (The plan's 30 s falls in the turns, where no key goes on
-    # until the flow-first plan's Task 9.) No XL twin: the console bank's
+    # cover). (The plan's 30 s falls in the turns, where no key went on
+    # until the flow-first plan's Task 9: np-turn-key*.) No XL twin: the console bank's
     # drop is the same code on both machines; the XL/XE's PIA letting go
     # mid-round, then a key in the bad-PIA round, is go-pia-late-key-xl
     'np-die-ram': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--piaa0', '1', '--piaaat', '6',
@@ -2212,6 +2218,38 @@ CHECKS = {
     # from a line at all)
     'np-turn-held': ('diag-cart-8mbit.car', ['--piaa0', '0', '--kb', '3F:0.5:5'] + NOPICK,
                      [('out', '!hand-over at', 30), ('fn', 5.2, inbank(5.2, 'RIDTB_OD8'))]),
+    # their XL twins (the fix round's m2: the XL/XE display banks, 10-13,
+    # are assemblies of their own): a key 1 s into XC0's line (from 4.92 s,
+    # T_TURNXL) goes on, its PIA writes P_PIAF's to the hand-over, a key held
+    # from before never
+    'np-turn-key-xl': ('diag-cart-8mbit.car',
+                       XL3 + ['--piaa0', '0', '--kb', f'3F:{T_TURNXL}:0.3'] + NOPICK,
+                       [handed(T_TURNXL, T_TURNXL + 1),
+                        ('fn', T_TURNXL, inbank(T_TURNXL, 'RIDTB_XC0'))]),
+    'np-nostate-key-xl': ('diag-cart-8mbit.car',
+                          XL3 + ['--piaa1', '0', '--kb', f'3F:{T_TURNXL}:0.3'] + PIALOG + NOPICK,
+                          [pia_writes(5, 150, 'P_PIAF'),
+                           ('fn', T_TURNXL, inbank(T_TURNXL, 'RIDTB_XC0'))]),
+    'np-turn-held-xl': ('diag-cart-8mbit.car', XL3 + ['--piaa0', '0', '--kb', '3F:0.5:5'] + NOPICK,
+                        [('out', '!hand-over at', 30), ('fn', 5.2, inbank(5.2, 'RIDTB_XC0'))]),
+    # the fix round's M-a ruling (I1 of Task 9's review): a 6520 whose
+    # direction registers read $FF after a real reset (--piadead --piareset
+    # real: its latch 0, DDRB 0), the RAM good. P_PIAF's bad way put the
+    # untrusted $FF it read back into DDRB, every port B pin low at 0.000 s
+    # (the OS ROM out, BASIC and the self-test in), and the ROM phase's
+    # machine test then read RAM where the OS was: every bad-PIA round named
+    # a good XL OS BAD BIT 0, and Task 9's per-frame probe flickered PB0, PB1
+    # and PB7 every frame (6,745 pin changes in 60 s). Now the bad way writes
+    # back nothing it read: port B's pins safe all through (pb_safe), never
+    # BAD BIT 0 on an OS line, the OS named right (OS $C000 REV 3 PASS).
+    # On the XL and the 130XE (port B is their MMU; a 400/800's is the
+    # sticks)
+    **{f'np-piadead-real-{m}': ('diag-cart-8mbit.car',
+                                mach + ['--piadead', '--piareset', 'real'] + NOPICK,
+                                [pb_safe(0, 60), never(r'^ ?\d+\|OS \$[0-9A-F]{4} +BAD BIT 0', 60),
+                                 ('out', '!BAD BIT 0', 60),
+                                 ever(re.escape(line('OS $C000', 'REV 3', 'PASS')), 60)])
+       for m, mach in (('xl', XL3), ('xe', XE3))},
     # A1 at 0 or 1 from power-on with no RAM (FX12; the folded
     # rid-pia-a1-noram*, Task 6's known gaps): the round comes round, the
     # PIA's line shows and is heard every round: on a 400/800's varying bus
@@ -3999,6 +4037,14 @@ CHECKS = {
     # before the line, so never fresh there; NOPICK: sim.py's START at 1 s
     # would go on first); bad (bank 1's D4) or none, never. (No XL3 twin, here or in go-nopia-pass and go-overvolt: the XL's
     # bad-PIA round is np-out-xl's, np-a1-*-xl's and np-a1-real-key-xl's)
+    # ... and a press inside a line (the fix round's m2): START 1 s into the
+    # round's first line (OD8's on BUS800, XC0's on XE3), seed 1: on
+    **{f'go-nopia-noise-{m}-line': ('diag-cart-8mbit.car',
+                                    bus + ['--nopia', '--seed', '1', '--con', f'START:{t}:1']
+                                    + NOPICK,
+                                    [handed(t, t + 0.5), ('fn', t, inbank(t, sym))])
+       for m, bus, t, sym in (('800', BUS800, T_TURN, 'RIDTB_OD8'),
+                              ('xe', XE3, T_TURNXL, 'RIDTB_XC0'))},
     **{f'go-nopia-noise-{m}-{r}-s{n}': ('diag-cart-8mbit.car',
                                          bus + ['--nopia', '--seed', str(n),
                                                 '--con', 'START:3:10'] + KEYS4 + ram
@@ -5781,9 +5827,10 @@ def static_pia_writes(table):
     after LDA #$00 or #$04 ($D303's $00 once, $D301's $04 and $00 five
     times, the fifth the bad way's $00 while $D303's bit 2 reads clear,
     the review's M2: no bit of PB0, PB1, PB4-PB7 wherever they land), and its
-    put-back, STX $D301 and STX $D303 on each of its three ways out (the
-    one the carry picks: what X was loaded from); no write to $D300 or
-    $D302."""
+    put-back, STX $D301 and STX $D303 on its ok and sel ways (the one the
+    carry picks: what X was loaded from), none on its bad way (the
+    flow-first plan's Task 9 fix round, ruling M-a: a read there is no
+    evidence of what the register held); no write to $D300 or $D302."""
     bad, seen, pfb, pfn = [], {}, [], {}
     syms = ridsyms()
     pia_turn = next((int(f.stem[4:]) for f in sorted(BUILD.glob('dead*.lab'))
@@ -5824,13 +5871,14 @@ def static_pia_writes(table):
         if pf:
             pfb.append(stem)
             got = sorted(f'{m} ${a:04X}' for m, a in pf)
-            one = ['STA $D303'] + ['STA $D301'] * 5 + ['STX $D301'] * 3 + ['STX $D303'] * 3
+            one = ['STA $D303'] + ['STA $D301'] * 5 + ['STX $D301'] * 2 + ['STX $D303'] * 2
             k, rest = divmod(len(got), len(one))     # (SPKBK: the hand-over's gate and
             pfn[stem] = k                            # POKEY out's two, sq_o and sq_eo)
             if rest or got != sorted(one * k):
                 bad.append(f'{stem}: P_PIAF writes {got}, not (each time it is there) $D303 '
                            f'$00 once, $D301 $04 and $00 '
-                           f'(5), and the put-back STX $D301, STX $D303 on each way out (3 each)')
+                           f'(5), and the put-back STX $D301, STX $D303 on the ok and sel ways '
+                           f'(2 each: none on the bad way, ruling M-a)')
     if set(pfb) != want_pf:
         bad.append(f'P_PIAF in {", ".join(sorted(pfb)) or "no bank"}, not '
                    f'{", ".join(sorted(want_pf))} (the round, spk_n, the routing, rd_v, the '

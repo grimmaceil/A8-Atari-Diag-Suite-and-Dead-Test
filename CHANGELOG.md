@@ -25,14 +25,21 @@ name, and every screen shows it at the right of the title bar.
       a fault it plays its code there (four long, one short: on POKEY's
       voice and the console speaker together, timed by the processor) and
       says "P I A bad", then the next round. The round's own results play
-      another part's code if one is bad, else hold 3 s in quiet.
+      another part's code if one is bad, else hold 3.6 s in quiet.
     - With bank 1 proved a fresh key, START or fire goes on from any line
       too (it said `ANY KEY=GO ON` but did nothing until the next round).
+    - An XL or XE whose PIA reads $FF from its direction registers after
+      a reset no longer has its OS ROM switched out by the PIA's check:
+      the check put back what it had read even when it failed, and that
+      $FF drove port B low (the OS out, BASIC and the self-test in), so
+      every round named a good OS `BAD BIT 0`. A failed check now writes
+      back nothing it read, and the OS is named right (`np-piadead-real-xl`,
+      `-xe`).
     Checks: `np-rom-*`, `np-rom-out-*`, `np-nostate*` (`sim.py --pialog`:
-    every write to the PIA by where it comes from), `np-turn-key`,
-    `np-turn-key-noram`, `np-turn-held`, `np-a1-noram*`, `np-a1h-noram*`
+    every write to the PIA by where it comes from), `np-turn-key*`,
+    `np-turn-key-noram`, `np-turn-held*`, `np-a1-noram*`, `np-a1h-noram*`
     (the folded `rid-pia-a1-noram*`), `np-turn-rows*`, `np-pia-code*`,
-    `crumb-order-np*`; the known gaps 12 -> 1 (`pk-late-pass-xl-nokey`,
+    `crumb-order-np*`, `go-nopia-noise-*-line`; the known gaps 12 -> 1 (`pk-late-pass-xl-nokey`,
     Task 11's). No bank taken (the lines' screens' rows freed the room).
   - **ANTIC's one-cycle top is a good top: no false `ANTIC BAD`** (the
     specific-diagnoses plan's Task V1). On the frame's last line VCOUNT

@@ -554,10 +554,11 @@ p1_f
 ;      core's DDRB $FF under A1 at 0): $D303 $00 first (a control register
 ;      0: the direction register selected, CA2/CB2 an input while this
 ;      runs; under A1 at 0 DDRB 0), its value kept in X and put back
-;      after. Bit 2 clear: no control register is written, and X keeps
-;      what $D301 reaches instead. (The table's N2 writes both control
-;      registers $00 every time; with A and X alone only one value can be
-;      kept, so the one written is the one kept.)
+;      after (on the ok and sel ways: step 5). Bit 2 clear: no control
+;      register is written, and X keeps what $D301 reaches instead. (The
+;      table's N2 writes both control registers $00 every time; with A and
+;      X alone only one value can be kept, so the one written is the one
+;      kept.)
 ;   3. $D301 alone is written, $04 and then $00 (DDRB-safe: no bit of PB0,
 ;      PB1, PB4-PB7; $04 is a 130XE's bank bit, nothing while PB4 and PB5
 ;      are 1; in a control register an input, no interrupt): never $D300
@@ -567,16 +568,30 @@ p1_f
 ;      back, each twice (exact). $D300 reads $04, then $00 (it follows):
 ;      A0. A0 at 0 and at 1 read alike, A1 at 0 and at 1 too: the way out
 ;      tells A0 or A1 from any other wrong read, not the level.
-;   5. Put back on every way out: X to the register it came from, and
-;      $D301's register left at the test's $00 where X came from $D303
-;      (it was never read: step 2). One way out leaves it at $04: bad
-;      with $D303's bit 2 reading set after step 3 (no PIA on a bus that
-;      reads $FF, or a control register that won't clear): a $00 to $D301
-;      then could reach port B's latch, which the core's DDRB $FF would
-;      drive onto every pin, so none is written (the table's 6.1 and 6.2).
-;      Bad with $D303's bit 2 clear and $D301 not reading its $04 gets the
-;      $00 ($D301 reaches a direction register there, where $00 is safe:
-;      6.1), then X.
+;   5. Put back on the ok and sel ways, where the reads are proved: X to
+;      the register it came from, and $D301's register left at the test's
+;      $00 where X came from $D303 (it was never read: step 2). On the bad
+;      way nothing read from the PIA is written back (the flow-first plan's
+;      Task 9 fix round, ruling M-a): a read there is no evidence of what
+;      the register held (a 6520 whose direction registers read $FF after
+;      a real reset, its latch 0: X = $FF put into DDRB drove every port B
+;      pin low, the OS ROM out, and the ROM phase then read RAM for the
+;      OS: BAD BIT 0 on a good XL OS), so each register keeps the probe's
+;      own last write, every one of them failsafe: $D303 $00 (if step 2
+;      wrote it: CRB 0, no interrupt, CB2 an input, never driven low);
+;      $D301 $00, the test's last ($D301 reaches a direction register
+;      there, where $00 makes every pin an input, pulled up: 6.1), or $04
+;      on the one way out that leaves it so: bad with $D303's bit 2
+;      reading set after step 3 (no PIA on a bus that reads $FF, or a
+;      control register that won't clear): a $00 to $D301 then could reach
+;      port B's latch, which the core's DDRB $FF would drive onto every
+;      pin, so none is written (the table's 6.1 and 6.2). Bad with $D303's
+;      bit 2 clear and $D301 not reading its $04 gets the $00 first
+;      (pf_b0). The cost: a PIA that fails once in a PIA-good round loses
+;      DDRB's bank-2 result for that round: a later probe that passes (a
+;      flaky PIA) reads bank 2's mask as $00 or $04 until the next round's
+;      RAM test sets it again (docs/DEVELOPMENT.md, "What is bounded, not
+;      closed").
 ;   6. (main.asm's round, on the ok way alone: the round's set-up, the latch
 ;      $FF before DDRB is written: W1-W4.)
 ; Wired, $D301 reaches DDRB with port B's latch $FF from the round's set-up
@@ -584,7 +599,8 @@ p1_f
 ; alone); under A0 DDRA or DDRB; under A1 DDRB or CRB: no pin of PB0, PB1,
 ; PB4-PB7 moves in any cell, on either reset (deadtest.py's pb-safe-*).
 ; Three ways out, each a jump: ok (both selects proved); sel (A0's or
-; A1's signature); bad (any other wrong read: no PIA at all reads neither).
+; A1's signature); bad (any other wrong read: no PIA at all reads neither;
+; no put-back, step 5).
 ; - The rule: $D301's $04 and $00 read back twice each, exactly, and
 ;   $D303's bit 2 clear: a bus that varies at random meets it about 1 time
 ;   in 2^34, one that reads each address the same every time never ($D301
@@ -592,14 +608,14 @@ p1_f
 ;   or 16 (A0): a varying bus shows one about 1 time in 2^12.
 ; - Uses A and X (and the carry: step 2's way); Y untouched, S untouched.
 ;   With the optional yok, ysel, ybad (the PIA turn's lines) it loads that
-;   value in Y on its way out, after the put-back.
+;   value in Y on its way out, after the put-back (on the bad way: none).
 .macro P_PIAF
 pf_r	ldx PBCTL		; 1. reads first: $D303
 	txa
 	and #4
 	beq pf_d
 pf_c	lda #0			; 2. its bit 2 set: $D303 $00 first, its value in X
-	sta PBCTL		; (put back after); the carry set
+	sta PBCTL		; (put back on the ok and sel ways); C set
 	sec
 	bcs pf_t
 pf_d	ldx DDRB		; its bit 2 clear: X keeps what $D301 reaches; the
@@ -665,13 +681,9 @@ pf_s2
 	.endif
 	jmp :2
 pf_b0	lda #0			; any other, $D301's $04 not yet taken back and
-	sta DDRB		; $D303's bit 2 read clear: $D301 $00 first
-pf_b	bcs pf_b1		; any other
-	stx DDRB
-	bcc pf_b2
-pf_b1	stx PBCTL
-pf_b2
-	.if :0>3
+	sta DDRB		; $D303's bit 2 read clear: $D301 $00
+pf_b				; any other: no put-back (X is an untrusted read:
+	.if :0>3		; step 5)
 	ldy #:6
 	.endif
 	jmp :3

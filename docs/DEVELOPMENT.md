@@ -524,17 +524,32 @@ PIA's crumb on the border while it runs:
   `$D301` ($04, then $00) is A1; else its bit 2 must stay 0; `$D301`
   reads $04 and $00 back, each twice, exactly; `$D300` following it is
   A0 (a stuck select joins the two registers; a level isn't told apart).
-  On every way out X goes back where it came from (the carry says which).
-  Where X came from `$D303`, `$D301`'s register was never read and is
-  left at the test's $00, on the bad way too where that is failsafe (fix
-  round 1, the review's M2): bad with `$D303`'s bit 2 clear and `$D301`
-  not reading its $04 gets the $00 first (`pf_b0`: `$D301` reaches a
-  direction register there, where $00 is safe by the table's 6.1). One
-  way out leaves it at $04: bad with `$D303`'s bit 2 reading set after
-  the $04 (no PIA on a bus that reads $FF, or a control register that
-  won't clear), where a $00 to `$D301` could reach port B's latch and the
-  core's DDRB $FF would drive it onto every pin; nothing is written
-  there.
+  On the ok and sel ways (the reads proved) X goes back where it came
+  from (the carry says which), and where X came from `$D303`, `$D301`'s
+  register was never read and is left at the test's $00. On the bad way
+  nothing read from the PIA is written back (the flow-first plan's Task 9
+  fix round, ruling M-a): there a read is no evidence of what the
+  register held. Before, X went back on the bad way too, and a 6520 whose
+  direction registers read $FF after a real reset (its latch 0) got $FF
+  in DDRB: every port B pin low at 0.000 s, the OS ROM out, and the ROM
+  phase's machine test then read RAM for the OS (every bad-PIA round's OS
+  lines `BAD BIT 0` on a good XL OS; with Task 9's per-frame probe in the
+  turns the pins flickered every frame). Now each register keeps the
+  probe's own last write, every one failsafe: `$D303` $00 where step 2
+  wrote it (CB2 an input, never driven low; no interrupt); `$D301` the
+  test's $00 (`pf_b0` writes it first where `$D303`'s bit 2 read clear
+  and `$D301` didn't read its $04: a direction register there, where $00
+  is safe by the table's 6.1), or $04 on the one way out that leaves it
+  so: bad with `$D303`'s bit 2 reading set after the $04 (no PIA on a bus
+  that reads $FF, or a control register that won't clear), where a $00
+  to `$D301` could reach port B's latch and the core's DDRB $FF would
+  drive it onto every pin. The cost: a PIA that fails once in a
+  PIA-good round loses DDRB's bank-2 result for that round (the next
+  round's RAM test sets it again); in the dead test a failed probe sends
+  the round to its bad-PIA banks at the next routing, and the suite's
+  boot (`piachk`, the cartridge's bank 0) writes no port B with the PIA
+  bad (`PIABAD`). `np-piadead-real-xl`, `-xe` (`--piadead --piareset
+  real`: port B's pins safe, never `BAD BIT 0` on an OS line).
   The table's section 6.3 writes both control registers $00 every time
   (its N2) and keeps four values for its put-back; with A and X alone one
   value can be kept, so the one control register written is the one
@@ -640,7 +655,7 @@ eleven: `rid-pia-a1-noram`, `-xl`, `-xe`, `-quiet`, `-quiet-xl`,
 started the round again at their first frame) fold into `np-a1-noram*`
 and `np-a1h-noram*`, which pass (`rdisp`'s probe); `rid-pia`'s store line
 reads `s=$FF` alone now (the store with the PIA bad is S: a dead PIA's
-DDRA and DDRB hold only `P_PIAF`'s put-back, never a result, so the
+DDRA and DDRB hold only `P_PIAF`'s own writes, never a result, so the
 check's `ddra=$FF ddrb=$FF` was the old store's); `np-a0-b1bad`,
 `np-a0-b2bad` and `np-turns-rows-xl` (the turns' screens read rows 2-7
 and 10-14 through the PIA) pass with call C9's blank rows.
@@ -818,14 +833,24 @@ failing.
   no words. So the PIA's verdict and its code come every round, last.
   NOPIABK no longer plays them: `skind.asm`'s `skr` (NOPIA) leaves the
   PIA's bit out (`R_ROMBAD` AND $0F): another part's code, or with none
-  three silent positions (the results held ~3 s, `T_PAUSE`) and the first
+  three silent positions (the results held 3.6 s, measured: each
+  `T_PAUSE`'s second with `T_ALONG`'s 0.2 s quiet after it) and the first
   pause (no phrase: `show.asm`'s `sf_i` goes to `rid_go`); the console
   bank sends that round's lines at its start then (`cb_n0`: with S 0 and
   `R_ROMBAD` AND $0F zero, NOPIABK has no phrase to send them with).
+  (`T_PAUSE` three times gave 1 s and two frames: its zero quiet, then
+  `TIMERX` setting IRQEN before STIMER, so timer 4's flag, latched by its
+  64 kHz underflow at AUDF 0, ends the next pause at once. `sim.py` takes
+  that from the Altirra Hardware Reference Manual's POKEY timers, so it is
+  likely real hardware: every code's pauses 2-3 after its closer are cut
+  to a frame the same way. Left for a later task; Task 9's review, m6.)
 - **The speech bank** (`romid/rspeak.asm`): node 1 (a key stopped a
   turn's word: a fresh press, as a turn starts no phrase with one held)
   with S 0 goes on (`GOON`; a turn speaks with no RAM alone today, so this
-  waits for a turn that speaks with RAM); else `RIDPG0` and `RIDGO`'s
+  waits for a turn that speaks with RAM, and no check runs it: the static
+  walk alone, as for the console bank's PIA-good `GOON` way, `cb_pg` to the
+  show bank's `spk_n` `SN_GO`, reached only when a PIA comes back
+  mid-round; Task 9's review, m7); else `RIDPG0` and `RIDGO`'s
   flag only with `P_PIAF` passing (`RIDGO 0`: no flag), and after the
   last turn (`rv_e`) `RIDPG0` only with it passing (re-review R5: a
   bad-PIA round's last turn, the PIA's with no phrase, came through
@@ -840,9 +865,19 @@ failing.
   passes `P_PIAF` by chance (a random bus 1 time in 2^34 a probe; a flaky
   contact more often) is taken for good for that probe's use only: one
   frame's stick read (a stray SELECT, the round again, or OPTION, a frame
-  dark), one row 22 read, or a word's node read by the show bank's
-  `spk_n` (wrong words, then that phrase's end: the next round or the
-  turns); the next frame or word asks again. Closing it would take the
+  dark), one row 22 read, a word's node read by the show bank's `spk_n`
+  (wrong words, then that phrase's end: the next round or the turns), or,
+  at `rd_vn` with bank 1 not proved, one phrase: banks 2 and 3's masks read
+  through the bad PIA and, read as no RAM, `rd_n`'s node page written in
+  (`RIDPGSET`: PACTL and PBCTL bit 4) and out again (`rd_b`, or the hold's
+  `rid_hd` after the words); the next frame or word asks again. And
+  since the fix round's M-a (`P_PIAF`'s bad way writes back nothing it
+  read): a PIA that fails one probe in a PIA-good round and passes a later
+  one (a flaky contact) has lost DDRB's bank-2 result for that round, so
+  the later readers (row 22's D4 rule, `rd_vn`'s masks) read bank 2's
+  mask as $00 or $04 (bank 2 good, or its bit 2 alone bad) until the next
+  round's RAM test sets it again: a keys row's text, or ($00) a line's
+  words left out (`rd_vp`: RAM in bank 2, so no words), no dead end. Closing it would take the
   turns' banks twice over (a set built with `NOPIA`).
 Checks (`deadtest.py`; NOPICK with the RAM good): `np-rom-a0`, `-a1` and
 `-xl` (the RAM good, A0 or A1 at 0: the OS named, `PIA        BAD:
@@ -854,6 +889,13 @@ varying bus: every turn its 4 s at least, `least_on`), `np-nostate`,
 from 5 s to the hand-over all `P_PIAF`'s), `np-turn-key` (a key 1 s into
 OD8's line, `T_TURN`, `inbank`: on), `np-turn-key-noram` (a cover: never),
 `np-turn-held` (a key held from the round's results into a line: never on),
+their XL twins `np-turn-key-xl`, `np-nostate-key-xl`, `np-turn-held-xl`
+(XC0's line from 4.92 s, `T_TURNXL`; the fix round's m2: the XL/XE display
+banks are assemblies of their own), `go-nopia-noise-800-line`, `-xe-line`
+(no PIA on a varying bus, START 1 s into the round's first line: on),
+`np-piadead-real-xl`, `-xe` (the fix round's M-a: a 6520 whose direction
+registers read $FF after a real reset, the RAM good: `pb_safe` from
+power-on, never `BAD BIT 0` on an OS line, the OS named `REV 3 PASS`),
 `np-a1-noram`, `-xl`, `-xe`, `-def`, `-def-xl`, `np-a1h-noram`, `-xl` (A1
 with no RAM on each bus: two rounds, the PIA's line and "pia bad" each),
 `np-turn-rows`, `-xl`, `-xe`, `-noram`, `-ov` (`turn_rows`: a turn's
@@ -864,7 +906,8 @@ results), `crumb-order-np`, `-xl`, `-noram` (the PIA's crumb last);
 `np-a0-b1bad`, `np-a0-b2bad`, `np-turns-rows-xl` off the known gaps.
 `--static`: `static_rid` stops at the show banks' `handover` (spk_n's
 `SN_GO`), `static_pia_writes` counts `P_PIAF` four times in each display
-bank (row 20's `OVERVOLT`, row 22's, `rdisp`'s, `rd_v`'s), five in the
+bank (row 20's `OVERVOLT`, row 22's, `rdisp`'s, `rd_v`'s; each instance's
+put-back two `STX` per register since the fix round: none on the bad way), five in the
 PIA turn's, twice in the speech bank, and takes `rdisp`'s sticks at
 `RD_PG` and the speech bank's `RV_1G`, `RV_EG`; `static_ybit6` `SN_GO` by
 name. `sim.py --pialog`: the PIA write log.
@@ -2980,8 +3023,10 @@ by running the probes, never by a remembered flag:
   port A and port B, and a write meant for PBCTL would land in port B's
   latch, an XL/XE's MMU), and with either wrong it writes nothing; then
   the direction registers ($38), `probe.asm`'s `P_PIAF` (since Task 7; it
-  puts back what it changed: `P_PIAX` before, whose $55 A1 at 1 landed in
-  PACTL, an interrupt enabled), and the ports again ($3C). `P_PIAF` has
+  puts back what it changed on its ok and sel ways, and on its bad way
+  writes back nothing it read, Task 9's fix round: `P_PIAX` before, whose
+  $55 A1 at 1 landed in PACTL, an interrupt enabled), and the ports again
+  ($3C). `P_PIAF` has
   no precondition on port B's latch (its values can't switch the MMU in
   DDRB or in a control register); the reads first are still needed, as
   its own first write (PBCTL $00 when PBCTL reads bit 2 set) would land in

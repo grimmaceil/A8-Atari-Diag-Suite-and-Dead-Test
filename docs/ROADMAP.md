@@ -67,10 +67,11 @@ words on the speaker, the final review), and takes their colour table and the sp
   PIA; a proved bank 1 goes on: the hand-over's PIA gate gone), 9 (the lines after a bad-PIA
   round: named every round, the PIA last; their screens and keys read no bad PIA; a key goes on
   from a line).
-- **On `_diag`:** Task 4's build (md5 `a3dc120c`). Nothing deploys until Task 9 ends the nine
-  known gaps Task 6 opened (no-RAM select faults; ruling F13).
-- **Next:** Task 6's review, then Tasks 7-22: the bad-PIA round, POKEY out, the inputs, the ROM
-  stability (16 passes), the suite.
+- **On `_diag`:** v0.16.12 (Task 8 and its VCOUNT fix; the cartridge's md5 `05949ce9`). Task 9 is
+  built and checked, not yet deployed; it ended the last of the known gaps Task 6 opened (no-RAM
+  select faults; ruling F13).
+- **Next:** Task 9's review, then Tasks 10-22: POKEY out, the inputs, the ROM stability (16
+  passes), the suite.
 - **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
   (`python tools/bench.py --build`: every suite in about 5 minutes, was 73; `--deploy` too to deploy),
   and the MiSTer fault core's GHDL simulation runs there too, many cases at once. See `docs/DEVELOPMENT.md`,

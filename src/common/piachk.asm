@@ -20,8 +20,10 @@
 ;      interrupt; under A0 or A1 at 1 it lands in a control register, the
 ;      same harmless $38), P_PIAF's writes and reads ($D301 alone, $04 and
 ;      then $00, every value one that can't switch the MMU or enable an
-;      interrupt wherever it lands; it puts back what it changed on every
-;      way out), then the ports selected again ($3C), on either way out.
+;      interrupt wherever it lands; it puts back what it changed on its ok
+;      and sel ways, and on its bad way writes back nothing it read: the
+;      flow-first plan's Task 9 fix round, ruling M-a), then the ports
+;      selected again ($3C), on either way out.
 ;      (D3's FX9 had P_PIAX here, the hand-over's gate as it was: DDRA and
 ;      DDRB $55 and $AA, which A1 at 1 landed in PACTL, an interrupt
 ;      enabled: the flow-first plan's Task 7.)
