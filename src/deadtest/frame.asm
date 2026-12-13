@@ -19,13 +19,28 @@
 ;           (not STANDALONE) DT_VERDICT_MANY (over-voltage: row 20),
 ;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_KEYS_B1 (row 22
 ;           with bank 1 bad and RAM somewhere) and DT_NEEDRAM, row
-;           12's with no RAM: show.asm and romid/turn.asm make it DT_BLANK,
-;           and (the show bank's only) DT_KEYS_PIA.
+;           12's with no RAM: show.asm and romid/turn.asm make it
+;           DT_BLANK; with NOPIA (NOPIABK) DT_B1_NP, DT_B2_NC, DT_B3_NC.
 ; It reads the RAM test's results (the store: framemac.asm's B1MASK-B3MASK
 ; and the control registers' bit 0s) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
-; $4000 or $8000 (OSROW), and in the show bank its R_ROMBAD's PIA bit (row
-; 22, with the RAM passed: the keys' row, on a fault and on a pass).
+; $4000 or $8000 (OSROW). With NOPIA (the bad-PIA round's NOPIABK: the
+; flow-first plan's Task 8) nothing of the PIA: S alone for rows 2-5 (zero
+; page and the stack OK or blank, bank 1 OK, the 8K OK or NOT PROVED), rows
+; 6 and 7 NOT CHECKED (PIA), stage A's rows from $0400 with S 0, row 20
+; always a fault (OVERVOLTNP), row 22 by S.
+
+; NPCOL: X = row 2's and row 3's colour in the bad-PIA round (NOPIA): green
+; with S 0 (zero page and the stack proved with bank 1), else 0 (black: the
+; row blank). Uses X.
+.macro NPCOL
+	tsx
+	beq @+
+	ldx #0			; (S not 0: black)
+	beq @+1
+@	ldx #C_GREEN
+@
+.endm
 
 ; OSROW off, done: rows 9-11 with a good page: the line stage A left at
 ; B+off (B: the first good bank's); with none, on past it.
@@ -57,6 +72,36 @@ frame	WAITVC 124
 	WAITVC 8
 	.endif
 	PLAIN 0,DT_BLANK
+	.ifdef NOPIA
+; The bad-PIA round (NOPIABK: the flow-first plan's Task 8): zero page and
+; the stack by S alone (inside bank 1, proved together by sbns: OK, green,
+; with S 0; blank and black else: PACTL and PBCTL bit 0 aren't kept there)
+	WAITROW 1		; row 1, then zero page's line
+	lda #0
+	sta COLPF2
+	sta GRAFP0
+	sta WSYNC
+	B1MASK
+	bne @+
+	SETDL DT_ZP_OK
+	jmp @+1
+@	SETDL DT_BLANK
+@	WAITLAST 2		; row 2: zero page
+	NPCOL
+	sta WSYNC
+	stx COLPF2
+	sta WSYNC
+	B1MASK
+	bne @+
+	SETDL DT_STACK_OK
+	jmp @+1
+@	SETDL DT_BLANK
+@	WAITLAST 3		; row 3: the stack page
+	NPCOL
+	sta WSYNC
+	stx COLPF2
+	sta WSYNC
+	.else
 	FLAG 1,PACTL,DT_ZP_OK,DT_ZP_BAD
 	WAITLAST 2		; row 2: zero page
 	FLAGCOL PACTL
@@ -74,6 +119,7 @@ frame	WAITVC 124
 	sta WSYNC
 	stx COLPF2
 	sta WSYNC
+	.endif
 	SETDL DT_BLANK
 	WAITROW 4		; row 4, then bank 1's line
 	lda #0
@@ -90,7 +136,16 @@ frame	WAITVC 124
 	cmp $3F00
 	bne fr_b18
 	lda #0
-fr_b1	PICK3 DT_B1_OK,DT_B1_BAD,DT_B1_NONE
+fr_b1
+	.ifdef NOPIA		; (the bad-PIA round: S 0, OK; else NOT PROVED,
+	cmp #0			; which bit sbns doesn't keep: never NO RAM,
+	bne @+			; Task 6's review M6)
+	SETDL DT_B1_OK
+	jmp fr_b1x
+@	SETDL DT_B1_NP
+	.else
+	PICK3 DT_B1_OK,DT_B1_BAD,DT_B1_NONE
+	.endif
 	jmp fr_b1x
 fr_b18	SETDL DT_B1_OK8
 fr_b1x	WAITLAST 5		; row 5: bank 1
@@ -98,12 +153,32 @@ fr_b1x	WAITLAST 5		; row 5: bank 1
 	MASKCOL C_RED
 	sta WSYNC
 	stx COLPF2
+	.ifdef NOPIA		; (no bit boxes: bank 1 proved, or not proved
+	lda #0			; with no bits kept)
+	.else
 	B1MASK
 	cmp #$FF
 	bne @+
 	lda #0
+	.endif
 @	sta GRAFP0
 	sta WSYNC
+	.ifdef NOPIA
+; The bad-PIA round: banks 2 and 3 not tested (call C13): NOT CHECKED
+; (PIA), black, no boxes; nothing read from the PIA
+	SETDL DT_B2_NC
+	WAITROW 6		; row 6: bank 2
+	lda #0
+	sta COLPF2
+	sta GRAFP0
+	sta WSYNC
+	SETDL DT_B3_NC
+	WAITROW 7		; row 7: bank 3
+	lda #0
+	sta COLPF2
+	sta GRAFP0
+	sta WSYNC
+	.else
 	B2MASK
 	PICK3 DT_B2_OK,DT_B2_BAD,DT_B2_NONE
 	WAITLAST 6		; row 6: bank 2
@@ -130,6 +205,7 @@ fr_b1x	WAITLAST 5		; row 5: bank 1
 	lda #0
 @	sta GRAFP0
 	sta WSYNC
+	.endif
 	SETDL DT_BLANK
 	WAITROW 8		; row 8, then the first OS row
 	lda #0
@@ -264,10 +340,15 @@ fr_kf
 ; anywhere, every bank's row NO RAM (S, DDRB and DDRA $FF, as rows 5-7 read
 ; them), else DT_KEYS_B1, bank 1 is why: under banks 2 and 3 OK, or with
 ; nothing above it (a 16K machine: RAM, but bank 1 bad), or bank 1 with
-; none at all under RAM. Nothing kept: the store as rows 5-7 read it (with
-; the PIA bad it reads what the PIA gives, and so does this), and only to
-; pick between two lines that both say nothing goes on: no gate reads it.
+; none at all under RAM. Nothing kept: the store as rows 5-7 read it, and
+; only to pick between two lines that both say nothing goes on: no gate
+; reads it. In the bad-PIA round (NOPIA: the flow-first plan's Task 8;
+; Task 6's review M6) by S alone: DT_KEYS_B1 (bank 1 not proved: nothing
+; goes on; NO RAM can't be told there, banks 2 and 3 unread). With the RAM
+; passed DT_KEYS, the PIA good or bad: a fresh key goes on (the hand-over's
+; PIA gate, FX2, and its NO GO ON (PIA) went with Task 8: call C11).
 	RAMOK fr_ko
+	.ifndef NOPIA
 	B1MASK
 	cmp #$FF
 	bne fr_kb
@@ -279,17 +360,10 @@ fr_kf
 	bne fr_kb
 	SETDL DT_KEYS_NORAM
 	jmp fr_k
+	.endif
 fr_kb	SETDL DT_KEYS_B1
 	jmp fr_k
 fr_ko
-	.ifndef RIDTURN		; (a turn's display bank: never the RAM passed)
-	lda $0400+$413		; stage A's PIA BAD (R_ROMBAD bit 4; the RAM
-	and #$10		; passed, so stage A ran from $0400): no key goes
-	beq fr_kk		; on (handover's gate, FX2: until phase 1)
-	SETDL DT_KEYS_PIA
-	jmp fr_k
-fr_kk
-	.endif
 	.endif
 	SETDL DT_KEYS
 fr_k	PLAIN 22,DT_BLANK

@@ -270,19 +270,23 @@ rev A the $E000 and $F000 chips; on an XL/XE its one OS chip): the reset
 vector and the jump to the cartridge are in it.
 
 With no RAM to keep them in, the dead test keeps the RAM test's results
-in the PIA (the chip behind the joystick ports). What a PIA that isn't
-there (or doesn't keep what is written to it) makes of them depends on
-what the machine reads where nothing answers (its empty bus):
+in the processor and in the PIA (the chip behind the joystick ports). On
+the 8 Mbit cartridge the PIA is checked first, every round, by writes
+that can't upset the machine wherever a broken register select lands
+them; a PIA that fails (a select line broken, or no PIA at all) is given
+nothing to keep, and the round runs its own way, reading nothing from it:
+bank 1 is tested on its own (`BANK 1 $0000-$3FFF  OK`, or `NOT PROVED`
+when a byte reads wrong), banks 2 and 3 say `NOT CHECKED (PIA)`, the
+sticks aren't read, and a key goes on when bank 1 passed (see **The
+keys**, below, and [The PIA's register selects](#the-pias-register-selects)).
 
-- **Where that reads $FF** (an XL: its bus has pull-ups): all
-  three banks `NO RAM`, with zero page and the stack `BAD`. On a machine
-  you know has RAM, that points at the PIA, not the RAM.
-- **Where it varies** (a 400/800, an XE): the RAM rows can read
-  anything, even a pass.
-
-Until a later version names the PIA there (phase 1 on the roadmap),
-check the PIA first when that happens. With the PIA bad no key goes on
-(see **The keys**, below).
+The 8K standalone dead test keeps all three results in the PIA (no room
+for the check), so there a PIA that isn't there (or doesn't keep what is
+written to it) makes of them what the machine reads where nothing
+answers (its empty bus): where that reads $FF (an XL: its bus has
+pull-ups) all three banks `NO RAM`, with zero page and the stack `BAD`;
+where it varies (a 400/800, an XE) the RAM rows can read anything, even a
+pass. On a machine you know has RAM, check the PIA first then.
 
 ![The dead test: a pass](img/dead-01-pass.png)
 
@@ -485,7 +489,7 @@ test's border stays black while it tests (no room).
 **The keys.** Whether a key can go on depends on the RAM:
 
 - **Bank 1, zero page and the stack good** (a pass, or the fault is in
-  bank 2 or 3, or a chip but the PIA: an OS chip, ANTIC, GTIA or POKEY):
+  bank 2 or 3, or a chip: an OS chip, ANTIC, GTIA, POKEY or the PIA):
   the tests can still run, so **any key** goes on to the RAM test: a
   keyboard key, START or fire. The keys row says `ANY KEY=GO ON`, on a
   pass too. With `ANTIC BAD` too:
@@ -504,29 +508,29 @@ test's border stays black while it tests (no room).
   1 is bad says `NO GO (BANK 1)`: it has RAM (bank 1's), and its banks 2
   and 3 read `NO RAM` because a 16K machine has none there. So does a
   machine with RAM in banks 2 and 3 but none in bank 1 (an 800 with its
-  first RAM board out). With the PIA bad these rows can't be trusted
-  (below), and the keys row reads them as they show.
-- **The PIA bad** (the chips' row says `PIA BAD`): for now nothing goes
-  on, even with the RAM good. The dead test's RAM test keeps its results
-  in the PIA (the chip behind the joystick ports) while it runs, and
-  banks 2 and 3's stay there (bank 1's then move into the processor, so
-  the check that lets a press go on reads no PIA), so with the PIA bad
-  they can't be trusted: a PIA that isn't there can even read as good RAM.
-  So at every press it checks the PIA again first
-  (the same check as its row's); if the PIA still fails, it doesn't go
-  on: the round starts again from the beginning. The keys row says
-  `NO GO ON (PIA) SELECT=TONES OPTION=FLASH`. A PIA whose A0 line lets
-  go only after the dead test checked it (a contact that lets go once
-  the machine is warm) is named too: at a press, by that check, or on
-  the next round, by the round's own: the chips' row turns to `PIA BAD`,
-  on the screen and on the PC,
-  the keys row to `NO GO ON (PIA)`, and a pass to `DEAD TEST -- FAULT`
-  with the PIA's code (four long, one short) and "P I A bad". (Its A1
-  line letting go darkens the screen instead, as from power-on.) Fix the
-  PIA first (see [The PIA's register
-  selects](#the-pias-register-selects)). A later version (phase 1 on the
-  roadmap) keeps the results out of the PIA, and then a press goes on
-  again.
+  first RAM board out). With the PIA bad bank 1 is tested on its own
+  and banks 2 and 3 aren't (below): bank 1 `NOT PROVED` then says `NO
+  GO (BANK 1)` too.
+- **The PIA bad** (the chips' row says `PIA BAD`, banks 2 and 3 `NOT
+  CHECKED (PIA)`): with bank 1 proved (`BANK 1 $0000-$3FFF  OK`) a key
+  goes on, as with any other chip; with it `NOT PROVED` nothing does
+  (`NO GO (BANK 1) SELECT=TONES OPTION=FLASH`). The dead test keeps
+  nothing in a PIA that failed its check: bank 1's result is in the
+  processor, so a bad PIA can't open the way on or shut it. The full
+  diag checks the PIA again at its start and names it (its machine line
+  `FOUND: ? (PIA BAD)`, its RAM summary `RAM PASSED  PIA BAD`). A key
+  works while the round's results are up (its code), not in the lines
+  that follow it (each part's line, as with no RAM: see [With no RAM at
+  all](#with-no-ram-at-all)): press in the next round's results. A PIA
+  whose select line lets go only after the round checked it (a contact
+  that lets go once the machine is warm) is met at the fault's words (the
+  round goes on without them, its own way, from its start) or by the
+  next round's check: the chips' row turns to `PIA BAD`, on the screen
+  and on the PC, and a pass to `DEAD TEST -- FAULT` with the PIA's code
+  (four long, one short) and "P I A bad". Fix the PIA first (see [The
+  PIA's register selects](#the-pias-register-selects)). (Up to version
+  0.16.10 nothing went on with the PIA bad, even with the RAM good: the
+  keys row said `NO GO ON (PIA)`.)
 
 Going on works with an OS ROM chip missing or failing too (a row such as
 `OS $E000   NOT THERE`): from the dead test the cartridge starts its tests
@@ -538,9 +542,11 @@ Either way, **SELECT** or down plays the code again from the start, and
 **OPTION** or up turns the screen off while held (the whole screen is the
 border's flashes). Neither ever goes on. On the 8 Mbit cartridge a key
 (a keyboard key, START or fire) also stops the spoken fault at once: with
-the RAM good a new press then goes on, with it bad the round carries on
-as if the words had ended. A key held down stops each word as it starts,
-so you hear nothing of it.
+the RAM good a new press then goes on (with the PIA bad, a press in the
+next round's results: nothing is kept in a bad PIA, so the round carries
+on as if the words had ended), with it bad the round carries on as if
+the words had ended. A key held down stops each word as it starts, so
+you hear nothing of it.
 
 **With POKEY out: beeps on the speaker, then every test on its own
 screen, by itself.** The tune, the words and the
@@ -834,21 +840,18 @@ dark while the words play, about 1 to 2 s a line, then the line is back
 for its 3 s. Between the OS lines the screen is dark for a moment more
 (up to about 0.3 s) while the next part is read.
 
-The words need the PIA to keep their place. With the PIA missing, or
-one that doesn't hold what is written to it or takes one register for
-another, the lines still show, each for 4.5 s, but most are not spoken
-(on an XL/XE the C and D lines still are; with no PIA the fault isn't
-either). The PIA's own line is still spoken, from the one place such a
-PIA still keeps, and says `BAD` or `BAD: REGISTER SELECT`. That holds
-where the machine's empty bus (see [The dead test](#the-dead-test))
-reads $FF or the same byte each time. With the PIA missing on a bus
-that varies, as a real 800's does, nothing keeps the round's place: the
-lines never start, the RAM rows flicker, one note is held, and the PIA
-is never named. **Not in this build:** a PIA that takes one register
-for another from power-on (its A0 or A1 line broken) isn't named with
-no RAM, and its lines never start (see **This build's known gaps** in
-[The PIA's register selects](#the-pias-register-selects)). One that
-lets go after the start is named as above.
+The words need the PIA to keep their place. With the PIA bad (missing,
+not holding what is written to it, or taking one register for another)
+the round reads nothing from it, on any machine's empty bus (see [The
+dead test](#the-dead-test)): the round's own screen (bank 1 `NOT
+PROVED`, banks 2 and 3 `NOT CHECKED (PIA)`, `MANY FAULTS: CHECK THE
+POWER SUPPLY`, "check the power supply", bank 1's code and "bank one
+bad"), then the lines, each for 4.5 s, unspoken, and the PIA's own line,
+`BAD` or `BAD: REGISTER SELECT`, spoken "P I A bad", then the next round.
+**Not in this build:** with the PIA's A1 line broken from power-on the
+lines never start (see **This build's known gaps** in [The PIA's
+register selects](#the-pias-register-selects)). One that lets go after
+the start is named as above.
 
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
@@ -914,34 +917,39 @@ keeps its own:
   `OS        NOT CHECKED`. So on an XL/XE an A0 fault shows as the
   PIA's, with its code (four long, one short) and "P I A bad", not as an
   OS fault (taken for a 400/800, its OS would read as three `UNKNOWN`
-  chips, "rom bad"). Until a later version (phase 1) no key goes on from
-  it, even
-  with the RAM good: at a press the dead test checks the PIA again in the
-  same way, and while it fails the round starts again (the keys row says
-  `NO GO ON (PIA)`; see **The keys**). An A0 that lets go
-  after the start is named at a press, by that check (the OS rows stay
-  as they were read), or on the 8 Mbit cartridge by the next round's own
-  (see **Round after round**): the row turns to `PIA BAD`.
-- With no RAM, when the round gets to the PIA's line, the line says
-  `PIA        BAD: REGISTER SELECT`, spoken "P I A bad". In this build
-  it gets there only for a contact that lets go after the start: with
-  a select fault from power-on it never does (the next bullet).
-  `PIA        BAD` alone is any other fault: a PIA that doesn't keep
+  chips, "rom bad"). On the 8 Mbit cartridge the round with the PIA bad
+  keeps nothing in it and reads nothing from it: bank 1 is tested on its
+  own (`BANK 1 $0000-$3FFF  OK`, or `NOT PROVED`), banks 2 and 3 say
+  `NOT CHECKED (PIA)`, the sticks aren't read, and with bank 1 proved a
+  key goes on (see **The keys**): the full diag then names the PIA at its
+  start. After the code and its words, each part's line follows, as with
+  no RAM (the OS can't be read through a bad PIA, so its regions are read
+  one by one), the PIA's last, unspoken with RAM; no key goes on from
+  those lines, and their screens still show the RAM rows as the PIA reads
+  them, until a later version. An A0 or A1 that lets go after the start is
+  met at the round's next words or by the next round's check: the row
+  turns to `PIA BAD`.
+- With no RAM: bank 1 `NOT PROVED`, `MANY FAULTS: CHECK THE POWER SUPPLY`
+  (bank 1 not proved and the PIA bad are two parts: see [Many faults at
+  once](#many-faults-at-once-check-the-power-supply-first)) and "check the
+  power supply", bank 1's code and "bank one bad"; then each part's line,
+  unspoken (a line's words need the PIA), and the PIA's,
+  `PIA        BAD: REGISTER SELECT`, spoken "P I A bad"; then the next
+  round. `PIA        BAD` alone is any other fault: a PIA that doesn't keep
   what is written to it, or none there at all.
 - **This build's known gaps** (the 8 Mbit cartridge, until a later
-  build gives a bad PIA its own screens). With a select fault there
-  from power-on:
-  - banks 2 and 3 read `OK` without having been checked (only bank 1 is
-    tested once the PIA has failed): with `PIA BAD` on the screen, don't
-    trust their `OK`;
-  - with no RAM, or bank 1 bad, the PIA isn't named. A0: the round
-    repeats every 11 s or so with bank 1's code, banks 2 and 3 `OK`, no
-    OS lines; where there is RAM above a bad bank 1, rows 9-15 show stray
-    RAM rows (`ZERO PAGE  OK`, `ZERO PAGE  BAD`, ...). A1 stuck (at 0
-    or 1): the screen stays dark with one note held.
-  So bank 1 `NO RAM` with banks 2 and 3 `OK` and no OS lines after it,
-  or a dark screen with one steady note, can be the PIA's selects: check
-  them (below) along with the RAM.
+  build gives the lines after the round their own way with a bad PIA):
+  - with A1 broken and no RAM, the lines don't come: their screens read
+    the sticks through the PIA, which reads as up and down held, so the
+    round starts again at the first line. The round itself shows and
+    sounds as above (bank 1 `NOT PROVED`, `MANY FAULTS`, round after
+    round), so a machine with no RAM that never shows its OS lines can
+    be the PIA's A1: check it (below) along with the RAM;
+  - with RAM and a bad PIA, the lines' screens (after the round) show
+    the RAM rows (zero page, the stack, banks 2 and 3) and the rows under
+    the line as the PIA reads them, so a missing PIA can make them read
+    `BAD` at random: trust the round's own screen (bank 1 by itself,
+    `NOT CHECKED (PIA)`).
 - **The full diag** checks the PIA too: just before its machine line,
   which then reads `FOUND: ? (PIA BAD)` (see [The top of every
   screen](#the-top-of-every-screen)), and from a tape or disk the RAM
@@ -982,26 +990,23 @@ The 800's own motherboard schematic wasn't checked; its PIA answers at
 the same addresses, which needs the same wiring.
 
 The dead test keeps banks 2 and 3's results in the PIA (bank 1's is in
-the processor), but on the 8 Mbit cartridge in this build only once the
-PIA has passed its check, the first thing in each round: a PIA that
-fails it is given nothing to keep, and only bank 1 is tested. With no
-RAM, a contact that lets go after the start is caught by the PIA's next
-line (every round checks it again). One broken from power-on isn't
-named in this build (see **This build's known gaps** above); earlier
-0.16 builds, which kept the results in a bad PIA too, named it:
+the processor), but on the 8 Mbit cartridge only once the PIA has passed
+its check, the first thing in each round: a PIA that fails it is given
+nothing to keep, only bank 1 is tested, and the round reads nothing from
+it. A contact that lets go after the start is caught by the next round's
+check, or at the round's next words. Earlier 0.16 builds, which kept the
+results in a bad PIA, showed:
 
-- **A0 not reaching the PIA:** in earlier 0.16 builds banks 2 and 3
-  shared one result (bank 1's is in the processor), and with no RAM
-  every line showed, but only the PIA's own was spoken (and on an XL/XE
-  the C and D lines). Not in this build: from power-on the PIA fails its
-  check, banks 2 and 3 read `OK` unchecked, and with no RAM no OS or chip
-  line shows and the PIA isn't named (see **This build's known gaps**
-  above).
+- **A0 not reaching the PIA:** banks 2 and 3 shared one result (bank 1's
+  is in the processor), and with no RAM every line showed, but only the
+  PIA's own was spoken (and on an XL/XE the C and D lines, by chance). In
+  this build banks 2 and 3 say `NOT CHECKED (PIA)` and with no RAM the
+  lines come, only the PIA's spoken.
 - **A1 not reaching the PIA, from power-on:** a control register and a
-  direction register are one. Not in this build with no RAM: the PIA's
-  check finds it and nothing more is written to the PIA, but the round
-  then stops, the screen dark with one note held, and the PIA isn't
-  named, the pin at 0 or 1 (see **This build's known gaps** above).
+  direction register are one. In this build the PIA's check finds it and
+  nothing more is written to it; with RAM the round shows and comes
+  round, with no RAM the lines after it don't come yet (see **This
+  build's known gaps** above).
   Earlier 0.16 builds kept the RAM test's results in the PIA, so they and
   the dead test's own settings shared those registers: with the pin at 1
   the results landed in the PIA's control registers; at 0 the settings
@@ -1014,13 +1019,14 @@ named in this build (see **This build's known gaps** above); earlier
   round (about 51 s a round, 57 s on an XL/XE), whatever the machine read
   where there is no RAM (its empty bus: see [The dead test](#the-dead-test)).
 
-  With RAM the screen goes dark, a red border only, and one note
-  sounds without end: its look at the sticks reads the PIA's other
-  registers, as up and down held (an A1 contact that lets go after the
-  start does the same, by the pass's end at the latest). So if the
-  banks read `BAD` where you expected `NO RAM` and then nothing moves,
-  or the screen stays dark with one steady note, check A1 at the PIA's
-  pin 36 first.
+  With RAM the screen went dark, a red border only, and one note
+  sounded without end: its look at the sticks read the PIA's other
+  registers, as up and down held. In this build the round with the PIA
+  bad reads no stick; an A1 contact that lets go after the start, during
+  a good round's results, still does that until the next round (a later
+  version checks the PIA before every look at the sticks). So if the
+  screen stays dark with one steady note, check A1 at the PIA's pin 36
+  first.
 
 ### Logging the dead test on a PC (SIO2PC)
 
@@ -1074,7 +1080,12 @@ DEAD TEST -- PASS
    - `RAM: BANK 2 BAD, BIT 4`: the first bad bank (1 to 3) and its
      lowest bad bit (0 to 7), the same one the beep code gives. The
      beep code counts a bit as its number plus 1, so bit 4 is five
-     short beeps.
+     short beeps;
+   - with the PIA bad, by bank 1 alone (the only bank tested then: see
+     [The PIA's register selects](#the-pias-register-selects)): `RAM:
+     BANK 1 PASS, 2-3 NOT CHECKED (PIA)` or `RAM: BANK 1 NOT PROVED (PIA
+     BAD)`. Bank 1 proved, the lines come as a fault's with RAM; not
+     proved, as with no RAM at all (below).
 3. Rows 9 to 15 of the screen, as they are there (a blank row is left
    out; text shown in inverse comes as plain text): the OS chips' lines
    with their CRC32s, the chips' row, the live input row, what ANTIC

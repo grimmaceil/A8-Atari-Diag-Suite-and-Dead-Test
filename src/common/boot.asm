@@ -412,10 +412,13 @@ pr_done
 ; The cartridge's PIA (the flow-first plan's Task 7): the cartridge comes
 ; from the dead test, whose hand-over runs no OS start (deadtest/main.asm)
 ; and leaves the PIA as its round set it (port B's latch $FF, the direction
-; registers selected, its RAM results in them). Its hand-over's gate proved
-; the PIA, but a select line can let go after it, and then a write meant
-; for one register lands in another: on an XL/XE port B is the memory
-; controller (PB0 the OS ROM, PB1 BASIC, PB7 the self-test, a 130XE's
+; registers selected, its RAM results in them), or, in a bad-PIA round,
+; untouched but by its probe (NOPIABK: since the flow-first plan's Task 8
+; a bad PIA goes on when this round's RAM test proved bank 1, its gate
+; gone). A select line can be bad from power-on or let go at any time,
+; and then a write meant for one register lands in another: on an XL/XE
+; port B is the memory controller (PB0 the OS ROM, PB1 BASIC, PB7 the
+; self-test, a 130XE's
 ; PB2-PB5 its banks). So the PIA is proved here first, by probe.asm's
 ; P_PIAF (the dead test's own probe: writes that can't switch any of
 ; those wherever a stuck A0 or A1 lands them, on the fault core's reset or

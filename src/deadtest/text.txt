@@ -18,6 +18,15 @@ B2     NONE   BANK 2 $4000-$7FFF  NO RAM
 B3     OK     BANK 3 $8000-$9FFF  OK        76543210
 B3     BAD    BANK 3 $8000-$9FFF  BAD       76543210
 B3     NONE   BANK 3 $8000-$9FFF  NO RAM
+# the PIA bad (the bad-PIA round, NOPIABK: the flow-first plan's Task 8,
+# its call C18's rows): bank 1 by S alone, the store-free RAM test's (OK
+# above, or OK8, with S 0; else NOT PROVED: a byte read wrong, which bit
+# it doesn't keep), banks 2 and 3 not tested (their results would be kept
+# in the PIA). NOPIABK's only: not in the show bank, the display banks or
+# the standalone
+B1     NP     BANK 1 $0000-$3FFF  NOT PROVED
+B2     NC     BANK 2 $4000-$7FFF  NOT CHECKED (PIA)
+B3     NC     BANK 3 $8000-$9FFF  NOT CHECKED (PIA)
 VERDICT PASS  DEAD TEST -- PASS
 VERDICT FAULT DEAD TEST -- FAULT
 # over-voltage: two or more unrelated parts bad in one round (framemac.asm's
@@ -31,12 +40,12 @@ KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
 # row 22 says so (frame.asm; the specific-diagnoses plan's Task D4). NORAM's
 # only with no RAM anywhere: every bank's row NO RAM. The design's `BANK 1
 # BAD: NO GO ON  SELECT=TONES` leaves OPTION=FLASH out: this keeps both keys
-# in 40 columns, as PIA's below (the cartridge's only: not in the standalone)
+# in 40 columns (the cartridge's only: not in the standalone). The bad-PIA
+# round's row 22 with bank 1 not proved too (NOPIABK: banks 2 and 3 can't be
+# read there, so NO RAM can't be told: Task 8). (KEYS PIA, NO GO ON (PIA),
+# the hand-over's PIA gate's, went with the gate: the flow-first plan's
+# Task 8, call C11)
 KEYS   B1     NO GO (BANK 1) SELECT=TONES OPTION=FLASH
-# the RAM passed and stage A found the PIA bad: the hand-over's gate (FX2)
-# lets no key go on until phase 1 (the show bank's only: not in the ROM
-# phase's banks or the standalone)
-KEYS   PIA    NO GO ON (PIA) SELECT=TONES OPTION=FLASH
 # POKEY out (show.asm's probes): the speaker's screen, with the title row
 # (the show bank's only; not in the ROM phase's banks or the standalone)
 SPK    -      POKEY BAD: BEEPS ON THE SPEAKER

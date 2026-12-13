@@ -6,12 +6,17 @@
 ; comes here, to $A003 with Y = 0 (show.asm's sh_spk), main.asm's phase
 ; then spk_loop: the round as it was in the show bank, the same code.
 ; From here it goes on to the suite (main.asm's handover, with its POKEY
-; gate and its PIA gate: ruling R52, every bank that can go on carries
-; it), or, the PIA's gate
-; refusing, back to the show bank's phase 0 (ho_pia, sq_show); after the
+; gate: ruling R52, every bank that can go on carries it; its PIA gate
+; went with the flow-first plan's Task 8); after the
 ; code the next round (spk_end: main.asm's round, the RAM test again; the
-; flow-first plan's Task 2). It never comes back to the show bank
-; otherwise.
+; flow-first plan's Task 2). It never comes back to the show bank.
+; Assembled again with NOPIA as SPKNPBK (the bad-PIA round's speaker, the
+; flow-first plan's Task 8: NOPIABK's sh_spk): the same round reading no
+; PIA (framemac.asm's NOPIA forms: the store by S alone, ISFAULT always a
+; fault, OVERVOLTNP), no sticks, no RAM line on POKEY out's screen (no
+; bank 2 or 3 result), and after the code always the ROM phase's turns
+; (F3: stage A can't read the OS with the PIA bad), RIDGO setting no PIA
+; flag.
 ; With POKEY out (probe.asm's P_POKEYOUT, the out rule; ruling F14, the
 ; POKEY-out plan's Task P2) the round reads no input and never goes on:
 ; its own screen (sq_o: the RAM's line, row 22's notice), no key looked at
@@ -25,10 +30,11 @@
 ; (sp_dl), the title row (main.asm's scr, screen0.asm), one line (text.txt's
 ; SPK: build/dtextspk.asm) and the font (main.asm: FONTAT). No RAM, no
 ; stack, no zero page, but stage A's results read with the RAM passed,
-; FX1's store and R50's (ho_pia), and ho_go's (deadtest.py --static walks
+; FX1's store, and ho_go's (deadtest.py --static walks
 ; it: static_speaker, static_handover, static_show_stores).
 	icl 'framemac.asm'	; (ISFAULT, RAMOK, SETDL)
-	icl 'probe.asm'		; (P_PIAF: main.asm's handover, its PIA gate)
+	icl 'probe.asm'		; (P_POKEYOUT: main.asm's handover, its POKEY gate;
+				; P_PIAF: sq_o's and sq_eo's)
 	icl 'kinds.asm'		; (the kinds' numbers, the signals' tables, V16_*)
 
 ; SPRBIT first: X = first + the lowest set bit's number in A (not 0): a
@@ -156,8 +162,8 @@ sq_c0	jmp skind		; the code from the start
 ; 3's; else RAM PASS (build/dtextspk.asm: 28 ready-made lines, sp_rl and
 ; sp_rh their lists, SPR_<name> their numbers). With the PIA bad (P_PIAF,
 ; asked first: its writes are failsafe) banks 2 and 3's results are not to
-; be read from it: no RAM line then (sp_dlo; the bad-PIA round's own screen
-; is the flow-first plan's Tasks 8-9).
+; be read from it: no RAM line then (sp_dlo; SPKNPBK, the bad-PIA round's
+; speaker, never has one: the flow-first plan's Task 8).
 ; Over-voltage first (framemac.asm's OVERVOLT, with POKEY one part already:
 ; the specific-diagnoses plan's Task D1): POKEY bad and another unrelated
 ; part, and the verdict, MANY FAULTS: CHECK THE POWER SUPPLY, is the first
@@ -174,7 +180,10 @@ sq_c0	jmp skind		; the code from the start
 sq_o	cpy #0			; the first pause: the RAM's screen (below)
 	bne sq_o2
 	OVERVOLT sq_mo,1	; the round's start: over-voltage, the verdict's
-sq_o2	P_PIAF sq_or,sq_op,sq_op
+sq_o2
+	.ifndef NOPIA		; (SPKNPBK, the bad-PIA round: no RAM line, no probe:
+	P_PIAF sq_or,sq_op,sq_op	; which code runs says it, F5)
+	.endif
 sq_op	SETDL sp_dlo
 	jmp sq_on
 sq_m	RAMOK sq_mp		; (with the RAM passed the detail row too: Task D2)
@@ -191,6 +200,7 @@ sq_mo	SETDL sp_dvo
 sq_p3	lda #0
 	sta DMACTL
 	jmp sq_scr
+	.ifndef NOPIA
 sq_or	B1MASK
 	beq sq_r2
 	cmp #$FF
@@ -228,6 +238,7 @@ sq_rs	lda sp_rl,x
 	lda sp_rh,x
 	sta DLISTH
 	jmp sq_on
+	.endif
 
 ; spk_end: past the code's end (skind's sdone). A fault: its code is
 ; over (its three pauses are in it): the next round (main.asm's round: the
@@ -244,7 +255,11 @@ sq_rs	lda sp_rl,x
 ; probe's P_TIMER fails), and their words play (the voice probe's P_LINE
 ; is on timers 1+2).
 sdone
-spk_end	P_POKEYOUT sq_eo	; POKEY out: the ROM phase's turns after the code
+spk_end
+	.ifdef NOPIA		; (SPKNPBK, the bad-PIA round: the turns always,
+	jmp sq_eo		; F3: stage A can't read the OS with the PIA bad)
+	.else
+	P_POKEYOUT sq_eo	; POKEY out: the ROM phase's turns after the code
 	B1MASK			; no RAM anywhere: the turns too
 	beq sq_ef
 	B2MASK
@@ -252,6 +267,7 @@ spk_end	P_POKEYOUT sq_eo	; POKEY out: the ROM phase's turns after the code
 	B3MASK
 	beq sq_ef
 	jmp sq_eo
+	.endif
 sq_ef	ISFAULT sq_rd
 	tya
 	lsr
@@ -273,9 +289,14 @@ sq_rd	ldx #DEADBK
 ; P_POKEYOUT again and reads no input with POKEY out; after the last turn
 ; the next round (RIDEND), never the suite. Only with the PIA good (P_PIAF): RIDGO and
 ; the turns keep flags in it, and a bad-PIA round keeps none there (F5):
-; then the next round, as before (its turns are the flow-first plan's
-; Tasks 8-9).
-sq_eo	P_PIAF rid_go,sq_rd,sq_rd
+; then the next round, as before. The bad-PIA round's (SPKNPBK, NOPIA: the
+; flow-first plan's Task 8) always, with no probe: its RIDGO sets no PIA
+; flag (romid/common.asm), and no turn speaks with the PIA bad
+; (romid/turn.asm's rd_v; the PIA's turn hands its phrase to NOPIABK).
+sq_eo
+	.ifndef NOPIA
+	P_PIAF rid_go,sq_rd,sq_rd
+	.endif
 rid_go	RIDGO
 
 ; SPKK kind, units, audf, tone: kind's beep, units long at AUDF audf's
@@ -450,13 +471,18 @@ sq_up	RAMOK sq_rl
 sq_rl	tya
 	ora #$80
 	tay
-sq_sl	lda PACTL		; the sticks (port A): up = OPTION, down = SELECT
+sq_sl
+	.ifdef NOPIA		; (SPKNPBK, the bad-PIA round: port A not read, none
+	ldx #$FF		; held; A1's DDRA or PACTL read as up and down held)
+	.else
+	lda PACTL		; the sticks (port A): up = OPTION, down = SELECT
 	ora #4
 	sta PACTL
 	ldx PORTA
 	lda PACTL
 	and #$FB
 	sta PACTL
+	.endif
 	txa
 	and #1
 	beq sq_off
@@ -526,28 +552,9 @@ sp_dlmp	dta $70,$70,$70,$42,a(scr),$42,a(DT_VERDICT_MANY_L),$42,a(DT_SPK_L),$42,
 	.error "sp_dlmp crosses a 1K boundary"
 	.endif
 
-; ho_pia: the hand-over's gate (main.asm's handover, P_PIAF: FX2) found the
-; PIA bad at a fresh press. Nothing goes on (ruling R42, until phase 1),
-; as the show bank's ho_pia (show.asm): with the RAM passed the PIA named
-; in stage A's results (ruling R50: R_ROMBAD bit 4, BAD over row 12's PIA
-; OK), then back to the show bank's phase 0 (sq_show): its probes, then
-; the round from its start (call P11), START's release to be seen again.
-; (These stores and FX1's in spk_loop are this bank's only writes to stage
-; A's results: deadtest.py --static.)
-ho_pia	RAMOK hp_pia
-	jmp sq_show
-hp_pia	lda $0400+$413		; (R_ROMBAD)
-	ora #$10
-	sta $0400+$413
-	lda #$22		; ('BAD')
-	sta $0400+120+33
-	lda #$21
-	sta $0400+121+33
-	lda #$24
-	sta $0400+122+33
-	jmp sq_show
-sq_show	ldx #DEADBK+1		; the show bank's phase 0 (its show), Y = 0
-	ldy #0
-	jmp XBANK
+; (ho_pia, the hand-over's PIA gate's refusal with R50's naming of the PIA,
+; and its way back to the show bank, sq_show, went with the gate: the
+; flow-first plan's Task 8, call C11. FX1's store in spk_loop is this
+; bank's only write to stage A's results: deadtest.py --static.)
 
 	icl '../../build/dtextspk.asm'	; (text.txt's SPK line: build.py)

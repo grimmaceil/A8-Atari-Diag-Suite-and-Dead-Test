@@ -278,6 +278,35 @@ cr_p	ldx #ca_pass-ca
 cr_s	CONLOOP ca
 .endm
 
+; CONRAMNP: the bad-PIA round's lines (the console bank's bad-PIA way: the
+; flow-first plan's Task 8, its call C18), the PIA known bad by which code
+; runs (ruling F5: nothing of it read): the port on; the title; the RAM line
+; by S alone (cnp: bank 1 proved, banks 2 and 3 not tested; cnp_np: bank 1
+; not proved, which bit sbns doesn't keep); with bank 1 proved stage A's
+; rows from $0400 (it ran there this round); the verdict, always a fault,
+; over-voltage's line in FAULT's place by OVERVOLTNP (framemac.asm); the
+; port off. Y is kept; uses A and X.
+.macro CONRAMNP
+	CONON
+	ldx #0
+	CONLOOP ca
+	B1MASK
+	beq cn_p
+	jmp cn_n
+cn_p	ldx #0
+	CONLOOP cnp
+	CONROWS $0400
+	jmp cn_v
+cn_n	ldx #cnp_np-cnp
+	CONLOOP cnp
+cn_v	OVERVOLTNP cn_m
+	ldx #ca_vf-ca
+	jmp cn_w
+cn_m	ldx #ca_vm-ca
+cn_w	CONLOOP ca
+	CONOFF
+.endm
+
 ; CONRAM2: a round's last line out: the verdict, the screen's row 20
 ; (ISFAULT; on a fault OVERVOLT, framemac.asm: over-voltage's line in
 ; FAULT's place, asked afresh here: the specific-diagnoses plan's Task D1);

@@ -20,7 +20,9 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
                     D3's FX9), a system bank as 1 and 2 are
   then              the dead test's banks after it (--deadafter, from
                     --deadafter-at: the speaker's bank, SPKBK, the
-                    flow-first plan's Task 1), dead banks as the others
+                    flow-first plan's Task 1, then the bad-PIA round's
+                    NOPIABK and SPKNPBK, its Task 8), dead banks as the
+                    others
   every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
                     powers up in bank 0, or bank 127 on older ones): the
                     power-on jump to bank 0, the bank's sum, the bank
@@ -111,7 +113,7 @@ def main():
                     'the banks between are empty)')
     ap.add_argument('--deadafter', action='append', default=[], metavar='BIN',
                     help="a dead test bank after test 2's (in bank order: the speaker's, "
-                    'SPKBK on), a dead bank as --deadbank\'s')
+                    'SPKBK, then NOPIABK and SPKNPBK), a dead bank as --deadbank\'s')
     ap.add_argument('--deadafter-at', type=int, help='the bank the first --deadafter goes in '
                     "(after test 2's; the banks between are empty)")
     ap.add_argument('--std8k', metavar='ROM', help='the standalone dead test: the .car (type '

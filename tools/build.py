@@ -506,7 +506,9 @@ def build_car(fast):
     wordbk = deadbk + DEADN + ridn        # (its words: build_dead's word_layout)
     chipbk = wordbk + len(word_layout(wordbk)[0])    # the chips' bank: after the words
     kbbk = chipbk + 1                     # test 2's bank (D3's FX9): after the chips'
-    spkbk = kbbk + 1                      # the speaker's (flow-first C15): after test 2's
+    spkbk = kbbk + 1                      # the speaker's (flow-first C15): after test 2's;
+                                          # then the bad-PIA round's two (Task 8: NOPIABK,
+                                          # SPKNPBK; build_dead)
     mads('cart', 'chipbank.asm', BUILD / f'{pre}-chip', dict(f, CHIPBK=chipbk))
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
@@ -792,25 +794,32 @@ def plain_asm(n, tb):
     return '\n'.join(out) + '\n'
 
 
-def rid_texts(turn=None, show=False, spk=False):
+NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (NOPIABK's)
+
+
+def rid_texts(turn=None, show=False, spk=False, nopia=False):
     """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
     no turn, the frame kernel's lines (src/deadtest/text.txt) without
-    NEEDRAM (with ROMID, row 12 is blank) and SPK for every display bank
-    (build/dtextrid.asm; KEYS B1 with them, row 22 with bank 1 bad: the
-    show bank's and the turns', Task D4), and with show the show bank's: those and
-    KEYS_PIA, row 22 with the RAM passed and the PIA bad (the hand-over's
-    gate: FX2; a turn's bank never has the RAM passed: frame.asm)
-    (build/dtextshow.asm); with spk the speaker's bank's lines, SPK,
-    KEYS OUT (POKEY out's notice) and VERDICT MANY (over-voltage), and the RAM lines of its POKEY-out
-    screen (spk_ram_asm) (spkbank.asm, SPKBK; build/dtextspk.asm); with a turn,
-    its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's order) and the
-    tables of their fragments by r, rtfl and rtfh (row 9: romid/turn.asm)."""
+    NEEDRAM (with ROMID, row 12 is blank), SPK and the bad-PIA round's RAM
+    rows (NPLINES) for every display bank (build/dtextrid.asm; KEYS B1 with
+    them, row 22 with bank 1 bad: the show bank's and the turns', Task D4)
+    and the show bank's (build/dtextshow.asm: since the flow-first plan's
+    Task 8 the same lines, the hand-over's PIA gate and its KEYS PIA gone);
+    with nopia NOPIABK's, the show bank's and NPLINES (bank 1 NOT PROVED,
+    banks 2 and 3 NOT CHECKED (PIA): Task 8; build/dtextnp.asm); with spk
+    the speaker's bank's lines, SPK, KEYS OUT (POKEY out's notice) and
+    VERDICT MANY (over-voltage), and the RAM lines of its POKEY-out screen
+    (spk_ram_asm) (spkbank.asm, SPKBK and SPKNPBK; build/dtextspk.asm);
+    with a turn, its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's
+    order) and the tables of their fragments by r, rtfl and rtfh (row 9:
+    romid/turn.asm). (show: kept for its callers; the display banks' and
+    the show bank's lines are the same now.)"""
     import mkdtext
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
         keep = ((lambda n: n in ('DT_SPK', 'DT_KEYS_OUT', 'DT_VERDICT_MANY')) if spk else
                 (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK', 'DT_KEYS_OUT')
-                 and (show or n != 'DT_KEYS_PIA')))
+                 and (nopia or n not in NPLINES)))
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
              if keep(x[0])]
         return mkdtext.asm(e) + (spk_ram_asm() if spk else '')
@@ -912,7 +921,9 @@ def rid_ascii(turn):
 # start at $A000 + W_CODEMIN or later: wbank_asm). word_layout packs by
 # these; the bank's own check (wordbank.asm) and mkcar.py's stop a bank that
 # came out longer.
-W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 7 + 39 + 3, 7, 13, 78, 7, 256
+W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 7 + 31 + 3, 7, 13, 78, 7, 256
+#   (sp_key and sp_back 31: since the flow-first plan's Task 8 sp_key sets no
+#   PBCTL bit, node 1 itself says a key stopped the word; 39 before)
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 # The words no key stops (speak.asm's WPAGEQ, a shorter loop: word_layout
 # still packs by WPAGE's bytes): the over-voltage line, spoken first, which
@@ -1044,8 +1055,10 @@ def speech_asm(wb):
     node: st_ram (bank b, bit d: (b-1)*8+d), st_none (bank b, no RAM),
     st_unst (an OS chip unstable, by its part 0-3: its letter c-f, then
     unstable; stage A's R_UNST, FX7), st_pok (POKEY by its parts: stage A's
-    R_POKPARTS, 0-31; Task D2), ST_*. wb: word name -> its bank and
-    entry."""
+    R_POKPARTS, 0-31; Task D2), ST_*, and the bad-PIA round's ST_B1NP and
+    NP_PIA (Task 8). wb: word name -> its bank and entry. Returns the text
+    and the named first nodes (ST_*, NP_PIA, NP_PIAE: build_dead puts
+    NP_PIA in build/ridbanks.asm for the PIA turn's display bank)."""
     nodes = []                         # node n = nodes[n - 2]
 
     def chain(words):
@@ -1071,6 +1084,17 @@ def speech_asm(wb):
     # another part, none) is "pokey bad" (ST_POKEY): the nodes' room (Y).
     pok = {v: chain(['pokey'] + pokey_words(v) + ['bad']) for v in POK_SPOKEN}
     st_pok = [eq['ST_POKEY'] if p & 1 else pok.get(p >> 1, eq['ST_POKEY']) for p in range(32)]
+    # The bad-PIA round's (NOPIABK, the flow-first plan's Task 8; after the
+    # others, so no node above moved): bank 1 not proved (S not 0 there:
+    # sbns found a byte wrong, which bit it doesn't keep), "bank 1 bad"
+    # (ST_B1NP: never "no ram", Task 6's review M6); and the PIA turn's
+    # phrase handed to NOPIABK when a turn can't speak its own (NP_PIA: call
+    # C10, romid/turn.asm's rd_v), its end node NP_PIAE (NOPIABK's spdone
+    # tells it from its own phrases' ends: the PIA's turn is the round's
+    # last, so on to the next round)
+    eq['ST_B1NP'] = chain(['bank', 'd1', 'bad'])
+    eq['NP_PIA'] = chain(['pia', 'bad'])
+    eq['NP_PIAE'] = eq['NP_PIA'] + 2
     if len(nodes) + 2 > SN_OV:
         sys.exit(f'speech_asm: more than {SN_OV - 2} nodes (node {SN_OV} is SN_OV)')
     def rows(label, vals):             # (16 to a line: MADS's line length)
@@ -1083,7 +1107,7 @@ def speech_asm(wb):
     out += rows('st_pok', st_pok)
     out += rows('nword', [0, 0] + [w for w, _ in nodes])
     out += rows('nwidx', [0, 0] + [i for _, i in nodes])
-    return '\n'.join(out) + '\n'
+    return '\n'.join(out) + '\n', eq
 
 
 RIDD0 = 2               # the ROM phase's node RIDD0 + T: turn T is over
@@ -1235,8 +1259,12 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
     the speaker's bank (spkbank.asm, by main.asm with DTBANK = spkbk: POKEY
     out's round, the flow-first plan's Task 1), SPKBK in
     build/ridbanks.asm, its line build/dtextspk.asm; it goes after test 2's
-    bank (build_car's spkbk), not after the words. Returns the banks from
-    deadbk on, in order, and the speaker's ([] without romid)."""
+    bank (build_car's spkbk), not after the words. After it the bad-PIA
+    round's two (the flow-first plan's Task 8, call C3, ruling F5: which code
+    runs is the PIA's state): NOPIABK (main.asm with NOPIA: the show bank's
+    code reading no PIA, its lines build/dtextnp.asm) and SPKNPBK (the
+    speaker's bank with NOPIA). Returns the banks from deadbk on, in order,
+    and those after test 2's, from spkbk ([] without romid)."""
     fonts()
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkdtext.py'), '--std',
                     str(ROOT / 'src' / 'deadtest' / 'text.txt'),      # the standalone's lines
@@ -1256,22 +1284,27 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
             sys.exit("build_dead: romid's show bank goes on to the speaker's bank: it needs spkbk")
         f['ROMID'] = 1
         syms = dict(syms, RIDWB=wordbk, RIDWN=len(wbanks), SPKBK=spkbk,
+                    NOPIABK=spkbk + 1, SPKNPBK=spkbk + 2,       # (Task 8: after SPKBK)
+                    RIDNPPIA=speech_asm(wb)[1]['NP_PIA'],      # (speech.asm's NP_PIA, for
+                                                               # the PIA turn: turn.asm)
                     **{f'RIDW_{name}': n for name, (n, _) in wb.items()},
                     **{f'RIDWI_{name}': i for name, (_, i) in wb.items()})
         (BUILD / 'ridbanks.asm').write_text(
             "; made by build.py (rid_layout, build_dead): the ROM phase's turns and banks, "
-            "the words', the speaker's (SPKBK); do not edit\n"
+            "the words', the speaker's (SPKBK) and the bad-PIA round's (NOPIABK, SPKNPBK); "
+            "do not edit\n"
             + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))
             + ''.join(f'{k}\t= {v}\n' for k, v in syms.items()), encoding='latin-1')
         (BUILD / 'dtextrid.asm').write_text(rid_texts(), encoding='latin-1')
         (BUILD / 'dtextshow.asm').write_text(rid_texts(show=True), encoding='latin-1')
+        (BUILD / 'dtextnp.asm').write_text(rid_texts(nopia=True), encoding='latin-1')
         (BUILD / 'dtextspk.asm').write_text(rid_texts(spk=True), encoding='latin-1')
         rspeech, rphrases = rid_speech_asm(
             wb, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')})
         (BUILD / 'rspeech.asm').write_text(rspeech, encoding='latin-1')
     if speech:
         f['SPEECH'] = 1
-        (BUILD / 'speech.asm').write_text(speech_asm(wb), encoding='latin-1')
+        (BUILD / 'speech.asm').write_text(speech_asm(wb)[0], encoding='latin-1')
     outs, con, dtops = [], [], {}
     for n in range(deadbk, deadbk + DEADN):
         out = BUILD / f'dead{n}'
@@ -1346,14 +1379,22 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
               f'({wordbk}-{wordbk + len(wbanks) - 1}; {sum(len(b) for b in wbanks) - len(wb)} '
               f'bank changes inside words), {sum(size)} bytes of {len(size) * mkrread.CODEMAX}; '
               f'after them {mkcar_banks() - wordbk - len(wbanks)} banks '
-              + ("(the chips', test 2's and the speaker's are three of them)" if romid
+              + ("(the chips', test 2's, the speaker's, NOPIABK and SPKNPBK are five of "
+                 "them)" if romid
                  else 'free'))
     after = []
-    if romid:                          # the speaker's bank, after test 2's
-        out = BUILD / f'dead{spkbk}'
-        mads('deadtest', 'main.asm', out, dict(f, DTBANK=spkbk, DEADBK=deadbk))
-        rot('deadtest', 'main.asm', f'dead{spkbk}', dict(f, DTBANK=spkbk, DEADBK=deadbk))
-        after.append(Path(f'{out}.bin'))
+    if romid:                          # the speaker's bank, after test 2's, then the
+        for n, more in ((spkbk, {}), (spkbk + 1, {'NOPIA': 1}),   # bad-PIA round's: NOPIABK
+                        (spkbk + 2, {'NOPIA': 1})):                # and SPKNPBK (Task 8)
+            out = BUILD / f'dead{n}'
+            mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk, **more))
+            rot('deadtest', 'main.asm', f'dead{n}', dict(f, DTBANK=n, DEADBK=deadbk, **more))
+            after.append(Path(f'{out}.bin'))
+        nb = [labels(BUILD / f'dead{n}.lab') for n in (spkbk + 1, spkbk + 2)]
+        print(f"the bad-PIA round's banks (Task 8): NOPIABK ({spkbk + 1}) "
+              f"{0xBC00 - nb[0]['SCR'] - 120} bytes free before its font, SPKNPBK "
+              f"({spkbk + 2}) {0xBC00 - nb[1]['SCR'] - 120}; after them "
+              f'{mkcar_banks() - spkbk - 3} banks free')
     return outs, after
 
 

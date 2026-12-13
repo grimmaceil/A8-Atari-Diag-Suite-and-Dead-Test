@@ -127,8 +127,15 @@ sk_gph	SG_SK_GPH
 ; with the RAM good too (on the plain show), and nothing hands over.
 ; (The serial console's lines are the console bank's, conbank.asm: every
 ; way to this phase 0 goes through it, SHOW0, and a fault's phrase does,
-; spk_c; the hand-over's gate comes back here straight, ho_pia: its round's
-; lines go with its phrase.)
+; spk_c.)
+; The bad-PIA round (NOPIA: this file assembled again as NOPIABK, main.asm;
+; the flow-first plan's Task 8, calls C3 and C12, ruling F5: which code runs
+; is the PIA's state): the console bank's probe found the PIA bad, so the
+; round runs here reading no PIA: the store by S alone (framemac.asm: banks
+; 2 and 3 not tested, ISFAULT always a fault, OVERVOLTNP), no sticks
+; (port A), no PACTL or PBCTL flag; the speaker's round is SPKNPBK; the
+; pause runs the ROM phase (F3: stage A can't read the OS with the PIA bad),
+; with bank 1 proved too; a fresh key goes on with S 0.
 show
 	.ifndef STANDALONE
 	lda #CRUMB_POKEY	; the probes' crumb (the flow-first plan's Task 3:
@@ -172,40 +179,12 @@ Y_TUNE	= 0
 OV_ASK	= $7F
 	.endif
 
-	.ifndef STANDALONE
-; ho_pia: the hand-over's gate (main.asm's handover, P_PIAF: FX2) found the
-; PIA bad at a press (a pass's end went on too until the flow-first plan's
-; Task 2: it is the next round now). Nothing goes on (ruling R42, until
-; phase 1): back to show, the probes and then the round from its start
-; (call P11), START's release to be seen again (Y bit 7 clear). Not the
-; ROM phase: with RAM its lines can't be spoken (spk_n sends a node to the
-; speech bank only with every bank's mask nonzero), and its display banks
-; show stage A's rows (OSROW) with bank 1's 0.
-; First, with the RAM passed (so stage A ran from $0400), the PIA is named
-; as stage A's own check would name it (ruling R50): R_ROMBAD bit 4 set and
-; BAD over row 12's PIA OK (chips.asm's BADAT 33: R_LINES+120+33, the page
-; at $0400). A PIA that failed after stage A passed it (a contact that lets
-; go: A0's; with A1's the sticks' read turns the screen off first, as from
-; power-on) then has the fault's verdict, row 22's DT_KEYS_PIA (frame.asm),
-; its code and phrase (skr: R_ROMBAD's lowest set bit), and row 12 on the
-; screen and on the serial console (the phrase's lines, conbank.asm). A
-; only, straight-line; each refusal writes the same. (These stores are the
-; show bank's only writes to stage A's results; the speaker's bank has its
-; own ho_pia and FX1's store, spkbank.asm: deadtest.py --static.) With no
-; RAM passed, none: the no-RAM round has the ROM phase's PIA turn.
-ho_pia	RAMOK hp_pia
-	jmp show
-hp_pia	lda $0400+$413		; (R_ROMBAD)
-	ora #$10
-	sta $0400+$413
-	lda #$22		; ('BAD')
-	sta $0400+120+33
-	lda #$21
-	sta $0400+121+33
-	lda #$24
-	sta $0400+122+33
-	jmp show
-	.endif
+; (ho_pia, the hand-over's PIA gate's refusal, and its naming of the PIA
+; in stage A's results, ruling R50, went with the gate: the flow-first
+; plan's Task 8, call C11. A PIA that lets go after the round's probe is
+; met by the console bank's probe at the fault's phrase, or by spk_n's
+; between words, and the round goes on in NOPIABK; the next round's probe
+; names it.)
 
 ; tick: after each frame: the keys, on a pass as on a fault (the
 ; cartridge: its pass loops, held 15 s a round, until a press; Task 2);
@@ -231,6 +210,9 @@ tk_o
 	.ifndef STANDALONE
 	LIVE			; the live input row, with a good page
 	.endif
+	.ifdef NOPIA		; the bad-PIA round: port A not read (none held;
+	ldx #$FF		; A1's DDRA or PACTL read as up and down held)
+	.else
 	lda PACTL		; the sticks (port A): up = OPTION, down = SELECT
 	ora #4
 	sta PACTL
@@ -238,6 +220,7 @@ tk_o
 	lda PACTL
 	and #$FB
 	sta PACTL
+	.endif
 	txa
 	and #1			; OPTION or up: the screen off while held
 	beq tk_oo
@@ -306,14 +289,16 @@ sk_pa				; (A: the pause, 1-3)
 sk_p0
 	.endif
 	.ifndef STANDALONE
+	.ifndef NOPIA
 	B1MASK			; a pause: with no RAM anywhere the ROM phase
 	beq sk_p2		; in its place (rid_go)
 	B2MASK
 	beq sk_p2
 	B3MASK
 	beq sk_p2
-	jmp rid_go
 	.endif
+	jmp rid_go		; (NOPIA: always, bank 1 proved too: the PIA bad,
+	.endif			; stage A can't read the OS; F3)
 sk_p2	ldx #T_PAUSE
 skret	tya
 	and #1
@@ -402,7 +387,9 @@ sd_f	tya
 ; its bank with A = its entry and Y = the next node, which the word bank
 ; (wordbank.asm) hands back (main.asm's phase). A fault's phrase is
 ; picked once (spkf), from the results; the START-released bit waits in
-; PACTL bit 1 meanwhile (the words take Y).
+; PACTL bit 1 meanwhile (the words take Y). In the bad-PIA round (NOPIA:
+; NOPIABK) nothing waits in the PIA (ruling F5): a key that stops a word
+; there only stops it (spdone), and the next fresh press goes on.
 
 ; LOWBIT: X = the lowest set bit's number in A (not 0).
 .macro LOWBIT
@@ -416,7 +403,17 @@ sd_f	tya
 
 spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
 	sta COLBK		; flow-first plan's Task 3; spdone puts the status
-	lda PACTL		; back)
+	.ifdef NOPIA		; back)
+; The bad-PIA round's phrase (the flow-first plan's Task 8): bank 1 not
+; proved (S not 0): "bank 1 bad" (ST_B1NP: sbns found a byte wrong, not
+; which; never "no ram", Task 6's review M6); else stage A's fault as below
+; (sf_r: the PIA's own phrase last, when no other part is bad).
+	B1MASK
+	beq sf_r
+	ldy #ST_B1NP
+	jmp spk_c
+	.else
+	lda PACTL
 	and #$FD
 	sta PACTL
 	.ifdef ROMID		; the flag won't clear (no PIA: PACTL reads the
@@ -472,6 +469,7 @@ sf_3	B3MASK			; bank 3's
 	LOWBIT
 	ldy st_ram+16,x
 	jmp spk_c
+	.endif
 sf_r	lda $0400+$413		; the RAM is fine: stage A's (R_ROMBAD)
 	lsr
 	bcc sf_a
@@ -513,14 +511,42 @@ sf_i	ldy #ST_PIA
 ; lines on the serial console (the screen off: the dark spell the words
 ; make starts here, a third of a second sooner), with none it sends
 ; nothing here; either way it comes back with Y as it is, to spk_n (this
-; bank's phase).
-spk_c	ldx #CONBK
+; bank's phase). A says whose phrase it is (the flow-first plan's Task 8:
+; the console bank routes by the PIA's probe, call C12): 0 the show
+; bank's, which the console bank drops with the PIA bad (on in NOPIABK
+; from its round's start); CB_NP NOPIABK's, its own lines and back to it
+; with no probe (which code runs: ruling F5).
+spk_c
+	.ifdef NOPIA
+	lda #CB_NP
+	.else
+	lda #0
+	.endif
+	ldx #CONBK
 	jmp XBANK
 
 ; spk_n: node Y's word, or (node 1) the phrase is over. In the ROM phase
 ; (ROMID: PACTL bit 1 set, no RAM anywhere) node Y is of its turns'
 ; phrases: to the speech bank (romid/rspeak.asm), Y as it came.
+; Every word bank comes back here (speak.asm's sp_back), so first the PIA's
+; probe (the flow-first plan's Task 8, call C12): failing, the round is a
+; bad-PIA round (NOPIABK's own phrase, or this bank's with a PIA that let
+; go since the console bank's probe): on to NOPIABK's phase with Y as it
+; came, its spk_n there (no flag kept in the PIA, none read from it: F5).
+; A turn speaks only after the probe passed (romid/turn.asm's rd_v), so no
+; turn's node comes here with it failing. (NOPIABK's own spk_n: no probe,
+; no ROM phase's node.)
 spk_n
+	.ifdef NOPIA
+	cpy #SN_OV		; the over-voltage line is over: on to the tune
+	bne sp_o
+	jmp sh_ovn
+sp_o
+	.else
+	P_PIAF sp_g,sp_np,sp_np
+sp_np	ldx #NOPIABK
+	jmp XBANK
+sp_g
 	.ifdef ROMID		; (deadtest.py --static walks this, up to sp_v)
 	cpy #SN_OV		; the over-voltage line is over (show's sh_ovy; no
 	bne sp_o		; phrase has this node, build.py's speech_asm and
@@ -539,6 +565,7 @@ sp_o				; flag below reads anything): on to the tune
 	jmp XBANK
 sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	.endif			; romid/common.asm, never left in the PIA)
+	.endif
 	cpy #1
 	beq spdone
 	ldx nword,y		; the word's bank (0: the phrase is over)
@@ -569,7 +596,21 @@ T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
 	.if PASSN>16
 	.error "the pass's hold: 16 parts at most (Y's positions 16-31)"
 	.endif
-spdone	lda #$22
+; In the bad-PIA round (NOPIA): the PIA turn's phrase (NP_PIA: its turn
+; can't speak its own, romid/turn.asm's rd_v) is the round's last: at its
+; end (NP_PIAE) the next round, the screen still off (the turn's display
+; list is not in this bank). Any other phrase's end, or a key that stopped
+; a word (node 1: nothing says whether START was released before, F5), the
+; ROM phase (rid_go: F3), with bank 1 proved too; a fresh key in the next
+; round's tune goes on.
+spdone
+	.ifdef NOPIA
+	cpy #NP_PIAE
+	bne sd_np
+	RIDEND
+sd_np
+	.endif
+	lda #$22
 	sta DMACTL
 	ISFAULT sd_ff
 	lda #C_GREEN		; the border's status (a pass's words paint no
@@ -578,14 +619,13 @@ spdone	lda #$22
 	jmp ph_t
 sd_ff	lda #C_RED
 	sta COLBK
-	lda PBCTL		; START or fire pressed while it spoke: on, if
-	and #2			; START was released before (PACTL bit 1)
-	beq sd_f0
-	lda PBCTL
-	and #$FD
-	sta PBCTL
-	lda PACTL
-	and #2
+	.ifdef NOPIA
+	jmp rid_go
+	.else
+	cpy #1			; a key stopped the word (node 1: speak.asm, the
+	bne sd_f0		; flow-first plan's Task 8): on, if START was
+	lda PACTL		; released before (PACTL bit 1: the PIA-good
+	and #2			; round's flag)
 	beq sd_f0
 	jmp handover
 sd_f0	ldy #0
@@ -617,6 +657,7 @@ sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 	sta IRQEN
 	sta STIMER
 	jmp frame
+	.endif
 	.endif
 
 ; rdisp: after a frame: tick (the keys, then the tune's note or gap, or
@@ -655,8 +696,14 @@ DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 
 ; sh_spk: POKEY out (show's probes failed; the design's check 3): the
 ; speaker's round, in a bank of its own (spkbank.asm, SPKBK: the flow-first
-; plan's Task 1, call C2), from its start (Y = 0).
-sh_spk	ldx #SPKBK
+; plan's Task 1, call C2), from its start (Y = 0); in the bad-PIA round
+; (NOPIA) its own, SPKNPBK (Task 8).
+sh_spk
+	.ifdef NOPIA
+	ldx #SPKNPBK
+	.else
+	ldx #SPKBK
+	.endif
 	ldy #0
 	jmp XBANK
 

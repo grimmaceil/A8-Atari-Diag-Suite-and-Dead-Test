@@ -33,3 +33,10 @@ ca_vm	dta c'MANY FAULTS: CHECK THE POWER SUPPLY',13,10,0
 	.if *-ca>256
 	.error "the console's RAM lines: more than a page"
 	.endif
+
+; The bad-PIA round's RAM line (console.asm's CONRAMNP: the flow-first
+; plan's Task 8, its call C18), by S alone: bank 1 proved by the store-free
+; RAM test and banks 2 and 3 not tested, or bank 1 not proved. Within 256
+; bytes of cnp.
+cnp	dta c'RAM: BANK 1 PASS, 2-3 NOT CHECKED (PIA)',13,10,0
+cnp_np	dta c'RAM: BANK 1 NOT PROVED (PIA BAD)',13,10,0

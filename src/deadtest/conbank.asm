@@ -1,8 +1,9 @@
 ; The console bank (the 8 Mbit cartridge; build.py's RIDCON, CONBK: the ROM
 ; phase's last bank, after its speech bank): a round's lines on the serial
 ; console (console.asm: SIO DATA OUT, 9600 baud). Entered only at $A003, by
-; XBANK, and it always goes on to the show bank's $A003 (DEADBK+1) with Y
-; as it came:
+; XBANK, and it goes on to the show bank's $A003 (DEADBK+1) with Y as it
+; came, or, the PIA's probe failing, to the bad-PIA round's NOPIABK (the
+; routing, cb_go below: the flow-first plan's Task 8). With the PIA good:
 ;
 ;   Y = 0   on the way to the show bank's phase 0, a round's start (every
 ;           such jump comes here: main.asm's SHOW0, after each round's RAM
@@ -63,7 +64,49 @@ gp_n
 	jmp cb_go		; $A003: the only entry (XBANK)
 	rts			; $A006: the OS's init
 
+; The routing (the flow-first plan's Task 8, call C12): every way in but
+; NOPIABK's phrase asks the PIA's probe (probe.asm's P_PIAF: A and X, Y
+; kept). It passes: the ways above, on to the show bank. It fails (ruling
+; F5: from here the round is a bad-PIA round, which code runs its state,
+; nothing kept in the PIA or read from it):
+;   Y = 0   POKEY's probes as above (out: nothing sent); then with bank 1
+;           not proved (S not 0: no good page) the title, the RAM line by S
+;           alone (CONRAMNP: C18's NOT PROVED (PIA BAD)) and the verdict
+;           now; with it proved, nothing here (its lines with its phrase,
+;           as a PIA-good round's fault: ruling R35); on to NOPIABK.
+;   Y > 0   the show bank's phrase (A 0: the PIA let go since this round's
+;           probe): dropped; on to NOPIABK from its round's start (Y 0).
+; NOPIABK's phrase (A = CB_NP, its spk_c: framemac.asm) is not probed again:
+; with bank 1 proved its lines (the title, C18's BANK 1 PASS, 2-3 NOT
+; CHECKED (PIA), stage A's rows from $0400, the verdict), then back to
+; NOPIABK with Y as it came.
 cb_go	cpy #0
+	beq cb_pr
+	cmp #CB_NP
+	bne cb_pr
+	jmp cb_npf		; NOPIABK's phrase: no probe
+cb_pr	P_PIAF cb_pg,cb_bad,cb_bad
+cb_bad	cpy #0
+	beq cb_n0
+	lda #0			; the show bank's phrase, the PIA bad now: dropped
+	sta DMACTL		; (the screen off: its display list is the show
+	ldy #0			; bank's), NOPIABK from its round's start
+	ldx #NOPIABK
+	jmp XBANK
+cb_n0	P_POKEY0 cb_npx		; a bad-PIA round's start: POKEY first
+	P_TIMER cb_npx
+	B1MASK
+	bne cb_nps		; bank 1 not proved: its lines now
+	jmp cb_npx		; bank 1 proved: its lines with its phrase
+cb_npf	lda #0			; NOPIABK's phrase: the screen off (the word bank
+	sta DMACTL		; would: no display list here either)
+	B1MASK
+	beq cb_nps		; bank 1 proved: its lines now
+	jmp cb_npx		; (not proved: sent at the round's start)
+cb_nps	CONRAMNP		; the title, the RAM line by S, the rows, the verdict
+cb_npx	ldx #NOPIABK		; on to NOPIABK, Y as it came
+	jmp XBANK
+cb_pg	cpy #0			; the PIA good: as before
 	beq cb_st
 	lda #0			; a fault's words: the screen off (the word bank
 	sta DMACTL		; would: no display list here either)

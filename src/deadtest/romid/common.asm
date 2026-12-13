@@ -180,12 +180,18 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 ; The border in the OS's crumb as the machine test starts (it reads the OS
 ; ROM: the flow-first plan's Task 3; each turn paints its own, and its
 ; display bank puts the status back when its line shows: turn.asm).
+; The bad-PIA round's banks (NOPIA: NOPIABK, SPKNPBK; the flow-first plan's
+; Task 8) set no PIA bit (ruling F5): the flag is the PIA-good round's
+; alone, the show bank's (and SPKBK's, behind its probe, and the speech
+; bank's after a word a key stopped: a turn speaks only with the PIA good).
 .macro RIDGO
 	lda #CRUMB_OS
 	sta COLBK
+	.ifndef NOPIA
 	lda PACTL
 	ora #2
 	sta PACTL
+	.endif
 	lda #0
 	sta DMACTL
 	ldx #RIDFB_MCH

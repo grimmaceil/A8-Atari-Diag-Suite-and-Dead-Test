@@ -15,10 +15,11 @@
 ;                     bank): on to the next turn's first bank with Y = 0
 ;                     (rid_nx), after the last RIDEND (the next round:
 ;                     the RAM test again, then the tune)
-;   1                 a key (keyboard, START or fire) stopped the word: PBCTL
-;                     bit 1 (speak.asm's "a key stopped it") cleared, the
-;                     page out of the PIA, and the ROM phase from its first
-;                     turn (RIDGO), as nothing goes on with no RAM
+;   1                 a key (keyboard, START or fire) stopped the word (node
+;                     1 says it: speak.asm, since the flow-first plan's
+;                     Task 8 no PBCTL bit): the page out of the PIA, and
+;                     the ROM phase from its first turn (RIDGO), as nothing
+;                     goes on with no RAM
 ; (0 is never sent: the show bank's phase 0.) Entered only at $A003, by
 ; XBANK, as every ROM-phase bank; assembled from src/deadtest on its own.
 ;
@@ -76,14 +77,8 @@ rv_w	iny			; a word: the node after it
 	jmp XBANK
 rv_end	cpy #1
 	bne rv_t
-	lda PBCTL		; a key stopped the word: the flag cleared (bit 0,
-	and #$FD		; the stack's result, kept) and the page out of
-	ora #$10		; the PIA (as RIDPG0), the turns again
-	sta PBCTL
-	lda PACTL
-	ora #$10
-	sta PACTL
-	RIDGO
+	RIDPG0			; a key stopped the word: the page out of the PIA,
+	RIDGO			; the turns again
 rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
 	beq rv_e
 	ldy #0

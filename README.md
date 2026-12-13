@@ -117,8 +117,9 @@ round) and in a real 800XL. In 0.16 the dead test's naming of the OS
 chips, ANTIC, GTIA, POKEY and the PIA with no RAM at all has run in that
 800 with no RAM, and the speaker's part in the 800 and the 800XL. Not on
 a real machine yet: test 1's skip and double read, the serial console,
-the dead test's newer checks with RAM (the PIA before a key goes on and
-before the OS chips, an OS chip read twice for `UNSTABLE`), the
+the dead test's newer checks with RAM (the PIA before the OS chips, and
+the round of its own with the PIA bad; an OS chip read twice for
+`UNSTABLE`), the
 cartridge's check of the chips after its RAM test (its GTIA check rests
 on emulators alone), the PIA checked before the machine line on the
 tapes and disks, and the frame waits that give up (`NO FRAME CLOCK`).
@@ -179,7 +180,9 @@ longer made.
   clock out the no-RAM lines still come, on a plain screen. A PIA whose address lines A0 or A1 don't reach it is caught,
   and with RAM it is checked before the OS: with the PIA bad the OS row
   says `NOT CHECKED`, so a select fault on an XL/XE isn't blamed on its
-  OS.
+  OS. With the PIA bad the round keeps nothing in it and reads nothing
+  from it: bank 1 is tested on its own (banks 2 and 3 `NOT CHECKED
+  (PIA)`), and a key goes on when bank 1 passed.
 - **Going on with an OS chip missing:** from the dead test the cartridge
   starts its tests with no routine from the OS ROM, in its own font.
 - **A chip the dead test called bad is a fault in the suite too** (the

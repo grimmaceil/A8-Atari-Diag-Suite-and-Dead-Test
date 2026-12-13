@@ -14,7 +14,13 @@
 ; And before it: kinds.asm (the kinds' numbers, V16_*), framemac.asm
 ; (ISFAULT, and B1MASK-B3MASK: the store). It reads the RAM test's
 ; results (each bank's mask by B1MASK-B3MASK) and, with the RAM passed,
-; stage A's R_ROMBAD, R_IDS and row 9 in the page at $0400.
+; stage A's R_ROMBAD, R_IDS and row 9 in the page at $0400. In the bad-PIA
+; round's banks (NOPIA: NOPIABK, SPKNPBK; the flow-first plan's Task 8)
+; ISFAULT is always a fault and banks 2 and 3 read as no RAM (framemac.asm):
+; S not 0, bank 1's no-RAM code (sk1n); S 0, stage A's fault, R_ROMBAD's
+; lowest set bit (the PIA's, bit 4, comes last: its code only when no other
+; part is bad, until the flow-first plan's Task 9 gives the PIA's code to
+; its turn).
 ; Y: bits 1-5 the position (31 at most), bit 0 the note or its gap; skind
 ; reads Y and never changes it (bit 7 is the including bank's; bit 6 is
 ; free in the 8 Mbit's two, the flow-first plan's call C2: the standalone's
@@ -66,6 +72,9 @@ sk_pj	adc #T_J1		; (C clear)
 .endm
 skf	B1MASK			; the first bad bank, its mask in A
 	beq skf2
+	.ifdef NOPIA		; the bad-PIA round (the flow-first plan's Task 8):
+	lda #$FF		; S not 0 is bank 1 not proved, which bit sbns
+	.endif			; doesn't keep: bank 1's no-RAM code
 	.if V16_NORAM=0
 	cmp #$FF		; bank 1 with no RAM: one long beep and no short
 	beq sk1n		; one (row 21; V16_NORAM: as bank 1, D0)

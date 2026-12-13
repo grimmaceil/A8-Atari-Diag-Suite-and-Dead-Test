@@ -16,6 +16,12 @@
 ;               display banks' dtop's address
 ;   SPKBK       (build/ridbanks.asm) the speaker's bank, with DTBANK = SPKBK:
 ;               POKEY out's round (spkbank.asm), after test 2's bank
+;   NOPIA       the bad-PIA round's banks (the flow-first plan's Task 8,
+;               call C3; ruling F5: which code runs is the PIA's state),
+;               after SPKBK: with DTBANK = NOPIABK the show bank's code
+;               (show.asm, frame.asm, skind.asm) and with DTBANK = SPKNPBK
+;               the speaker's (spkbank.asm), each reading no PIA (no store
+;               but S, no sticks, no flag) and writing none
 ; Every dead bank starts with the same three entries:
 ;   $A000  cold start (the tail's stub, from whichever bank the cartridge
 ;          powered up in)
@@ -53,6 +59,19 @@ P0PF	= $D004			; player 0's playfield collisions
 	.endif
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
 	icl 'probe.asm'		; (macros: each round's P_PIAF)
+	.endif
+
+; SHOWB, SPKB: this bank is the show bank (DEADBK+1, or with NOPIA NOPIABK)
+; or the speaker's (SPKBK, or with NOPIA SPKNPBK).
+	.ifdef NOPIA
+SHOWB	= [DTBANK=NOPIABK]
+SPKB	= [DTBANK=SPKNPBK]
+	.elseif .def ROMID
+SHOWB	= [DTBANK=DEADBK+1]
+SPKB	= [DTBANK=SPKBK]
+	.else
+SHOWB	= [DTBANK=DEADBK+1]
+SPKB	= 0
 	.endif
 
 ; SHOW0: the bank a jump to the show bank's phase 0 (Y = 0) goes to: on the
@@ -227,16 +246,25 @@ sbdone_np tsx
 	.endif
 	icl 'stageb.asm'
 	.endif
-	.if DTBANK=DEADBK+1
+	.if SHOWB		; the show bank, or NOPIABK (NOPIA)
 GOESON	= 1			; (this bank goes on: handover, below)
 	icl 'show.asm'
-	icl '../../build/dtextshow.asm'	; (text.txt without NEEDRAM and SPK: build.py)
+	.ifdef NOPIA		; (text.txt without NEEDRAM and SPK: build.py; with
+	icl '../../build/dtextnp.asm'	; NOPIA the bad-PIA round's RAM rows too)
+	.else
+	icl '../../build/dtextshow.asm'
+	.endif
 	.ifdef SPEECH
 	icl '../../build/speech.asm'
 	.endif
+	.ifdef NOPIA
+	.if RIDNPPIA<>NP_PIA
+	.error "build/ridbanks.asm's RIDNPPIA is not build/speech.asm's NP_PIA"
+	.endif
+	.endif
 	.endif
 	.ifdef ROMID		; the speaker's bank (POKEY out: the show bank's
-	.if DTBANK=SPKBK	; probes failed)
+	.if SPKB		; probes failed), or SPKNPBK (NOPIA)
 GOESON	= 1			; (this bank goes on: handover, below)
 	icl 'spkbank.asm'
 	.endif
@@ -269,7 +297,7 @@ phase
 	bne *+5
 	jmp round
 	.endif
-	.if DTBANK=DEADBK+1 .or .def STANDALONE
+	.if [SHOWB] .or [.def STANDALONE]
 	cpy #0
 	bne *+5
 	jmp show
@@ -291,7 +319,7 @@ phase
 	jmp pl_in		; a plain bank: line Y, plainly
 	.endif
 	.ifdef ROMID
-	.if DTBANK=SPKBK
+	.if SPKB
 	cpy #0
 	bne *+5
 	jmp spk_loop		; the speaker's round (show.asm's sh_spk)
@@ -308,30 +336,26 @@ phase
 ; ANTIC are the entry's. $033D-$033F: the XL/XE OS takes them for its
 ; warm-start magic (a RESET later must start cold). Only the banks that
 ; can go on jump here, the show bank and the speaker's (SPKBK: its fresh
-; press), so only they have it, GOESON (deadtest.py --static; ruling R52:
-; each format carries only code it can run, every bank that can go on has
-; its own; not the standalone, which never goes on, nor a ROM-phase bank,
-; which never hands over).
-; First POKEY's gate (ruling F14, the POKEY-out design: with POKEY out the
+; press), and the bad-PIA round's two (NOPIABK, SPKNPBK: the flow-first
+; plan's Task 8), so only they have it, GOESON (deadtest.py --static;
+; ruling R52: each format carries only code it can run, every bank that can
+; go on has its own; not the standalone, which never goes on, nor a
+; ROM-phase bank, which never hands over).
+; POKEY's gate (ruling F14, the POKEY-out design: with POKEY out the
 ; dead test never goes on to the suite, whose keyboard would read the empty
 ; bus): probe.asm's P_POKEYOUT (the out rule, D1); out, ho_out: the next
 ; round, which reads no input. (A POKEY-out round never comes here by
 ; itself: spkbank.asm reads no input then. This is for a POKEY lost in the
 ; middle of a round, between the round's probes and a press.) POKEY there,
-; whatever part of it is bad: on to the PIA's gate.
-; Then the PIA's gate (FX2; ruling R42, until the flow-first plan's Task
-; 8 takes it out): probe.asm's P_PIAF (show.asm and spkbank.asm include
-; it), the round's own probe and the ROM phase's PIA turn's, with no RAM.
-; Banks 2 and 3's results are in the PIA (DDRB, DDRA), so with the PIA bad
-; they can't be trusted. With the PIA bad (a select fault, or any other
-; wrong read) nothing goes on, even a select fault with good RAM: ho_pia
-; (show.asm's; spkbank.asm's the same), with the RAM passed the PIA named
-; in stage A's results (ruling R50), then the round again from its start
-; (show: the probes, then the tune; call P11), row 22 saying so
-; (frame.asm: DT_KEYS_PIA). With it good, on (ho_go): the PIA as it was.
+; whatever part of it is bad: on (ho_go). Every way here is a fresh press
+; with this round's RAM test's bank 1 proved (S 0: RAMOK; "halt on RAM
+; failure", ruling R31), the PIA good or bad: the PIA's gate (FX2, ruling
+; R42's interim) and its refusal naming the PIA (ho_pia, R50) went with the
+; flow-first plan's Task 8 (call C11): a bad PIA's round reads nothing of
+; it (NOPIABK), and the suite proves the PIA again at its boot (its own
+; P_PIAF: Task 7) and names it there (FOUND: ? (PIA BAD)).
 	.ifdef GOESON
 handover P_POKEYOUT ho_out
-	P_PIAF ho_go,ho_pia,ho_pia
 ho_go	lda #0
 	sta DMACTL		; (the screen off while the suite starts)
 	sta $033D

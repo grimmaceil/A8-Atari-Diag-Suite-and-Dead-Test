@@ -8,8 +8,10 @@
 ; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0, 1 and 4 (the RAM test's
 ; results and the ROM phase's flags); P_PIAF writes the register $D301
 ; reaches (DDRB on a good PIA) and puts it back. The first dead bank (each
-; round's P_PIAF), the show bank (its probes, and the hand-over's gate in
-; main.asm), the speaker's bank (its gate), the console bank, stage A's
+; round's P_PIAF), the show bank (its probes, and spk_n's P_PIAF), the
+; speaker's bank, the console bank (its routing: the flow-first plan's Task
+; 8), the bad-PIA round's NOPIABK and SPKNPBK (the POKEY probes and the
+; hand-over's P_POKEYOUT; no P_PIAF: no PIA access at all), stage A's
 ; banks (chips.asm's POKEY check), the PIA turn's display bank
 ; (romid/chips.asm), the cartridge suite's chips bank (common/chipchk.asm:
 ; D3's FX5; its piachk) and every suite boot with PIACHK (display.asm: the
@@ -530,8 +532,10 @@ p1_f
 ; work, by writes that can't switch an XL/XE's memory controller wherever
 ; they land? (The flow-first plan's Task 6, call C4: each round's start,
 ; main.asm's round, before anything is stored in the PIA; the ROM phase's
-; PIA turn, romid/chips.asm; the hand-over's gate, main.asm: FX2; and
-; Task 7: the suite's, the cartridge's boot and common/piachk.asm.) Port B
+; PIA turn, romid/chips.asm; Task 8's: the console bank's routing, the show
+; bank's spk_n and a turn's rd_v, before it speaks (the hand-over's gate,
+; FX2, until Task 8); and Task 7: the suite's, the cartridge's boot and
+; common/piachk.asm.) Port B
 ; is the XL/XE's MMU (PB0 the OS ROM, PB1 BASIC, PB7 the self-test, a
 ; 130XE's PB2-PB5 its banks, an XEGS's PB6 its game): with address line A0
 ; or A1 not reaching the PIA (its RS1, pin 35; RS0, pin 36: open or stuck

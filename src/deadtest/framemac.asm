@@ -138,6 +138,13 @@ wv_x
 ; lets the RAM go on (RAMOK) reads no PIA. The standalone keeps its own
 ; order (bank 1 in DDRA, bank 3 in S: its md5). Every reader takes a
 ; bank's mask by these, not by the register's name:
+; With the PIA bad (the bad-PIA round's banks, NOPIABK and SPKNPBK: NOPIA,
+; the flow-first plan's Task 8, call C3; ruling F5: which code runs is the
+; PIA's state) nothing of the PIA is read: bank 1's mask is S (the
+; store-free RAM test's, sbns: 0 proved, else $FF), banks 2 and 3 were not
+; tested and read as no RAM ($FF, a constant: no reader takes either for a
+; good page or a fault), and ISFAULT, OVERVOLT and LIVE have their NOPIA
+; forms below.
 ; B1MASK: bank 1's mask in A (and Z, N). Uses X (S through it).
 .macro B1MASK
 	.ifdef STANDALONE
@@ -148,25 +155,43 @@ wv_x
 	.endif
 .endm
 
-; B2MASK: bank 2's mask in A (and Z, N).
+; B2MASK: bank 2's mask in A (and Z, N). (NOPIA: $FF, not tested.)
 .macro B2MASK
+	.ifdef NOPIA
+	lda #$FF
+	.else
 	lda DDRB
+	.endif
 .endm
 
-; B3MASK: bank 3's mask in A (and Z, N). The standalone's uses X.
+; B3MASK: bank 3's mask in A (and Z, N). The standalone's uses X. (NOPIA:
+; $FF, not tested.)
 .macro B3MASK
 	.ifdef STANDALONE
 	tsx
 	txa
+	.elseif .def NOPIA
+	lda #$FF
 	.else
 	lda DDRA
 	.endif
 .endm
 
+; CB_NP: A when NOPIABK's spk_c enters the console bank with a phrase
+; (conbank.asm's cb_go: its lines, and back to NOPIABK, with no probe: the
+; round is a bad-PIA round from the console bank's routing on); the show
+; bank's spk_c enters with A 0 (the flow-first plan's Task 8). XBANK keeps
+; A.
+CB_NP	= $4E
+
 ; ISFAULT target: to target (a jmp away) on any fault: bank 1 not all
 ; good, bank 2 or 3 neither good nor empty, or (stage A's R_ROMBAD) an OS
-; chip unknown or not there. Uses A and X.
+; chip unknown or not there. Uses A and X. (NOPIA: always: the PIA bad is
+; a fault.)
 .macro ISFAULT
+	.ifdef NOPIA
+	jmp :1
+	.else
 	B1MASK
 	bne @+2
 	B2MASK
@@ -186,6 +211,7 @@ wv_x
 	.endif
 @	jmp :1
 @
+	.endif
 .endm
 
 ; OVERVOLT many[, 1]: to many (a jmp away) on over-voltage: two or more
@@ -221,6 +247,9 @@ wv_x
 ; for it and its verdict, about 65 cycles each beside ANTIC's fetches on a
 ; real machine).
 .macro OVERVOLT
+	.ifdef NOPIA		; (the bad-PIA round's banks: OVERVOLTNP)
+	OVERVOLTNP :1
+	.else
 	B1MASK			; (S: tsx, txa, as every reader takes bank 1's)
 	bne ov_b
 	jmp ov_a
@@ -262,6 +291,36 @@ ov_s	lsr			; the lowest set bit out: any left is a second
 	jmp :1
 	.endif
 ov_n
+	.endif
+.endm
+
+; OVERVOLTNP many: OVERVOLT in a round with the PIA bad (the bad-PIA round:
+; NOPIABK, SPKNPBK, the console bank's bad-PIA way; the flow-first plan's
+; Task 8). The PIA is one part, known by which code runs (ruling F5: no
+; second probe, nothing read from it): bank 1 not proved (S not 0: sbns
+; found a byte wrong) is a second, so many; with bank 1 proved stage A ran
+; from $0400 (sbns's S 0, or the round's RAM test before a PIA that let go
+; after it), and its ANTIC, GTIA and POKEY bits (R_ROMBAD bits 1-3, POKEY's
+; set by the speaker's FX1 store too) and an OS chip unsteady (R_UNST) count
+; with the PIA's: two bits or more, many. Banks 2 and 3 are never read.
+; Uses A and X; Y untouched.
+.macro OVERVOLTNP
+	B1MASK
+	beq on_a
+	jmp :1
+on_a	lda $0400+$413		; (R_ROMBAD)
+	and #$0E		; ANTIC, GTIA, POKEY
+	ora #$10		; and the PIA
+	tax
+	lda $0400+$42C		; (R_UNST: $FF none) an OS chip unsteady: bit 0
+	bmi on_c
+	inx
+on_c	txa
+on_s	lsr			; the lowest set bit out: any left is a second
+	bcc on_s		; part
+	beq on_n
+	jmp :1
+on_n
 .endm
 
 ; RAMOK target: to target (a jmp away) when the RAM passed: bank 1 good,
@@ -320,7 +379,9 @@ ov_n
 
 ; LIVEB base: the live input row's numbers in the work page at base (stage
 ; A left the row's text at base+160): KBCODE (the last key), the console
-; keys (0 = pressed, bits 0-2), the sticks (PORTA: 0 = pressed).
+; keys (0 = pressed, bits 0-2), the sticks (PORTA: 0 = pressed). (NOPIA:
+; not the sticks, port A unread with the PIA bad: their digits stay stage
+; A's "--".)
 .macro LIVEB
 	lda KBCODE
 	HEX2 :1+160+12
@@ -328,6 +389,7 @@ ov_n
 	and #7
 	ora #$10
 	sta :1+160+23
+	.ifndef NOPIA
 	lda PACTL
 	ora #4
 	sta PACTL
@@ -337,10 +399,18 @@ ov_n
 	sta PACTL
 	txa
 	HEX2 :1+160+34
+	.endif
 .endm
 
-; LIVE: LIVEB for the first good bank's page; with none, nothing.
+; LIVE: LIVEB for the first good bank's page; with none, nothing. (NOPIA:
+; bank 1's alone, the one proved.)
 .macro LIVE
+	.ifdef NOPIA
+	B1MASK
+	bne @+
+	LIVEB $0400
+@
+	.else
 	B1MASK
 	bne @+
 	LIVEB $0400
@@ -353,4 +423,5 @@ ov_n
 	bne @+
 	LIVEB $8000
 @
+	.endif
 .endm

@@ -210,16 +210,39 @@ rd_t	KBEAT rs_pl,4,2,frame
 ; in the turns of a POKEY-out round with the RAM good: fix round 1 of P2,
 ; finding 4). So with RAM a turn has no words, until Task 12 gives it
 ; them.
+; And only with the PIA good (probe.asm's P_PIAF, before banks 2 and 3's
+; masks are read from it: the flow-first plan's Task 8, its Task 9's rd_n
+; rule brought forward): every word comes back to the show bank, whose
+; spk_n sends it on to NOPIABK when the PIA fails (no flag of the ROM phase
+; can be kept in a bad PIA: ruling F5), where a turn's node would be taken
+; for NOPIABK's own. With the PIA bad the PIA's turn hands its phrase to
+; NOPIABK (NP_PIA: call C10, "pia bad", then the next round: the PIA's turn
+; is the round's last), the screen off first (this display list is not
+; in that bank); every other turn has none.
 rd_v	B1MASK
-	beq rd_vr
-	B2MASK
-	beq rd_vr
-	B3MASK
 	bne rd_vn
-rd_vr	jmp rd_h
+rd_vr	jmp rd_h		; (bank 1 passed: no words)
 rd_vn	P_POKEY0 rd_h
 	P_LINE rd_h
 	ANYKEY rd_h		; a key, START or fire held already: no phrase
+	P_PIAF rd_vp,rd_vb,rd_vb
+rd_vb
+	.if RIDTURN=T_PIA
+	lda #0			; (the screen off: the words would turn it off,
+	sta DMACTL		; but NOPIABK has not this display list)
+	lda #CRUMB_POKEY	; (the words' crumb, from the phrase's start)
+	sta COLBK
+	ldy #RIDNPPIA		; the PIA turn's phrase in NOPIABK (its spk_n)
+	ldx #NOPIABK
+	jmp XBANK
+	.else
+	jmp rd_h
+	.endif
+rd_vp	B2MASK			; (the PIA good: banks 2 and 3 as it keeps them)
+	beq rd_vq
+	B3MASK
+	bne rd_n
+rd_vq	jmp rd_h		; (RAM there: no words)
 rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 	lda PACTL		; and if either bit isn't the page's (no PIA: the
 	and #$10		; floating bus; a bit stuck) the speech bank would

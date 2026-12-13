@@ -36,7 +36,10 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   - D4, row 22 with bank 1 bad: built, for the next deploy. The keys row says `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` (the design's `BANK 1 BAD: NO GO ON  SELECT=TONES` had no room for `OPTION=FLASH`); `NO RAM` only with no RAM anywhere. A 16K machine with bank 1 bad says it too;
   - D3, ANTIC's, GTIA's and the PIA's faults named by part (after D4: its words and speech nodes wait on room).
 
-  Then the flow-first plan's Tasks 8-22.
+  Then the flow-first plan's Tasks 8-22. Task 8, the bad-PIA round, is built for the next deploy:
+  with the PIA bad the dead test's round reads nothing of it (bank 1 on its own, banks 2 and 3
+  `NOT CHECKED (PIA)`, no sticks), a key goes on with bank 1 proved (the hand-over's PIA gate is
+  gone), and its two banks take 123 and 124 (three free: 125-127).
 - **Side mission:** the Atari and the purple-Pico cart simulated together (`docs/superpowers/plans/2026-12-12-atari-pico-cosim.md`):
   - the cycle-exact Atari (checked against the fault core in GHDL), the replay and the lockstep are done;
   - the proof against the Fu 9000's hardware results is running.
@@ -55,8 +58,9 @@ words on the speaker, the final review), and takes their colour table and the sp
 - **Built:** Task 1 (room: the speaker's round in a bank of its own), 2 (the dead test loops: every
   round re-runs its tests, a good machine waits for a press), 3 (a border colour per test while it
   runs), 4 (bank 1's result in S: the hand-over reads no PIA), 5 (the PIA write table, from the 6520
-  data sheet), 6 (a failsafe PIA probe before the RAM test; nothing stored in a bad PIA: committed,
-  not yet reviewed).
+  data sheet), 6 (a failsafe PIA probe before the RAM test; nothing stored in a bad PIA), 7 (the
+  suite's boot writes the PIA failsafe too), 8 (the bad-PIA round in banks of its own, reading no
+  PIA; a proved bank 1 goes on: the hand-over's PIA gate gone).
 - **On `_diag`:** Task 4's build (md5 `a3dc120c`). Nothing deploys until Task 9 ends the nine
   known gaps Task 6 opened (no-RAM select faults; ruling F13).
 - **Next:** Task 6's review, then Tasks 7-22: the bad-PIA round, POKEY out, the inputs, the ROM
@@ -187,9 +191,9 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
   |---|---|---|
   | M1 | POKEY timer 4 dead | the speaker's screen with a red border, `POKEY      BAD: TIMER 4` under its line (since D2); doom, POKEY's code and the closer on the speaker; never the happy song. START goes on: the suite's summary says `RAM PASSED  POKEY BAD`, red, doom |
   | M2 | POKEY RANDOM+T1 dead | `POKEY BAD`, and since D2 row 15 `POKEY      BAD: RANDOM, TIMER 1` and "pokey random and timer one bad"; a key goes on, and the suite never says `ALL PASSED` |
-  | M3 | PIA A0 pin at 0 | `OS        NOT CHECKED`, `PIA BAD`, "pia bad", never "rom bad"; row 22 `NO GO ON (PIA)`; a key never goes on (the round starts again) |
-  | M4 | PIA A0 pin at 1 | "pia bad"; a key never goes on; on the XL/XE the OS row says `NOT CHECKED` too (expected: approval 9) |
-  | M5 (each) | PIA out, and `overvolt.flt` | never goes on, with or without a key. On the 400/800 the screen can still flicker (until phase 1); on the 64K XL it is calm |
+  | M3 | PIA A0 pin at 0 | `OS        NOT CHECKED`, `PIA BAD`, "pia bad", never "rom bad"; row 22 `NO GO ON (PIA)`; a key never goes on (the round starts again). Since the flow-first plan's Task 8: banks 2 and 3 `NOT CHECKED (PIA)`, row 22 `ANY KEY=GO ON ...`, and a key in the round's results goes on (the suite's line `FOUND: ? (PIA BAD)`) |
+  | M4 | PIA A0 pin at 1 | "pia bad"; a key never goes on; on the XL/XE the OS row says `NOT CHECKED` too (expected: approval 9). Since Task 8: as M3, a key goes on |
+  | M5 (each) | PIA out, and `overvolt.flt` | never goes on, with or without a key. On the 400/800 the screen can still flicker (until phase 1); on the 64K XL it is calm. Since Task 8: PIA out with the RAM good goes on at a key (never by itself); `overvolt.flt` never (no bank 1); the rows never flicker (no PIA read) |
   | M6 | VCOUNT stuck at 0, and at 200 | "antic bad"; a key goes on; then no picture: the suite keeps going blind, each test that needs frames fails with its sound, the summary says `RAM PASSED  ANTIC BAD`, the end is a fault, and keys are still answered (never a hang) |
   | M7 | OS $C000 bit flaky (XL/XE) | `OS XL/XE   UNSTABLE`, "c unstable", with RAM |
   | M8 (400/800) | OS $E000 chip out, with RAM fault "Bank missing, All" | `OS $F000   REV B NTSC      PASS`, not `WRONG SET` (almost always) |

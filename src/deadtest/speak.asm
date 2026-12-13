@@ -32,9 +32,11 @@
 ; player sets AUDC1 to $10 (volume-only, level 0) before the first sample
 ; and leaves it there after the last: it never steps the level itself. Any
 ; key (keyboard, START or fire) stops the word at once: the level comes
-; down a step at a time from where it was (sp_key), PBCTL bit 1 says a
-; key stopped it, and the phrase ends (Y = 1), so a press while the fault
-; is spoken still goes on.
+; down a step at a time from where it was (sp_key), and the phrase ends
+; with node 1, which itself says a key stopped it (Y = 1: since the
+; flow-first plan's Task 8 no PBCTL bit, so a bad PIA keeps nothing:
+; ruling F5), so a press while the fault is spoken still goes on (the show
+; bank's spdone; with the PIA bad it only stops the word).
 WRAMP	= 10			; sp_key: scan lines to a level on the way down
 WHOLD	= $F0			; a hold: this byte, then its count (no two
 				; samples make it: a step from 15 to 0)
@@ -152,8 +154,9 @@ wq_n
 .endm
 
 ; sp_key: a key stopped the word, A = the byte just played: its level down
-; to 0 a step every WRAMP scan lines (no click), then PBCTL bit 1 (the show
-; bank's and the speech bank's "a key stopped it") and node 1.
+; to 0 a step every WRAMP scan lines (no click), then node 1 (the show
+; bank's and the speech bank's "a key stopped it": no PIA bit since the
+; flow-first plan's Task 8, build.py's W_FIXED).
 sp_key	and #$0F
 	ora #$10
 sk_l	cmp #$10
@@ -166,9 +169,6 @@ sk_w	sta WSYNC
 	bne sk_w
 	sta AUDC1
 	beq sk_l
-sk_x	lda PBCTL
-	ora #2
-	sta PBCTL
-	ldy #1
+sk_x	ldy #1
 sp_back	ldx #DEADBK+1		; back to the show bank, Y the node
 	jmp XBANK

@@ -7,6 +7,43 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **A bad PIA's round reads no PIA; a proved bank 1 goes on** (the
+    flow-first plan's Task 8). With the PIA bad (a register select broken,
+    or no PIA at all) the 8 Mbit cartridge's dead test runs the round in
+    two banks of its own (123 and 124; three are free, 125-127), reading
+    and writing nothing of the PIA (nothing is kept in a chip that failed
+    its check):
+    - The RAM rows by bank 1 alone, as the store-free RAM test found it:
+      `BANK 1 $0000-$3FFF  OK` (or the 8K's `OK`) or `NOT PROVED` (never
+      `NO RAM` for one stuck bit), zero page and the stack `OK` with it or
+      blank, banks 2 and 3 `NOT CHECKED (PIA)` (before: whatever the PIA
+      gave, `OK` too). The serial console's RAM line: `RAM: BANK 1 PASS,
+      2-3 NOT CHECKED (PIA)` or `RAM: BANK 1 NOT PROVED (PIA BAD)`; the
+      keys row with bank 1 not proved `NO GO (BANK 1) ...`.
+    - The sticks aren't read: with A1 broken and the RAM good the screen
+      no longer goes dark with one note held (the sticks' read got the
+      PIA's other registers, up and down held), and the round comes round.
+    - The hand-over's PIA gate is gone: with bank 1 proved a fresh key
+      goes on (row 22 `ANY KEY=GO ON ...`; it was `NO GO ON (PIA)`), and
+      the full diag names the PIA at its start (`FOUND: ? (PIA BAD)`,
+      `RAM PASSED  PIA BAD`). With bank 1 not proved never.
+    - The round's code and words are stage A's fault, the PIA's last
+      ("P I A bad"), or bank 1's ("bank one bad", the no-RAM code); then
+      each part's line follows, with bank 1 proved too (the OS can't be
+      read through a bad PIA). A turn's own words play only with the PIA
+      good; with it bad the PIA's line is spoken by the bad-PIA round
+      ("P I A bad"), then the next round.
+    - A PIA that lets go during a round is met at the fault's words (they
+      are dropped, the round goes on its own way) or between words.
+    - A key that stops a word no longer sets a PIA bit (the phrase's end
+      says it).
+    Checks: `np-a1-*`, `np-out-*`, `np-out-key`, `np-out-zp-key`,
+    `np-die-ram`, `np-die-zp`, `np-a1-real-key-xl`, `-xe` (A1 at 0 from
+    power-on on a real 6520's reset, through the hand-over: port B and
+    the control registers safe), `np-b1np*`, `np-serial-*`; the PIA
+    gate's checks rewritten (`c-pia-*-key*`, `keys-pia-bad*`,
+    `ho-pia-names*`, `go-pia-late-*` and `-key-*`, `go-nopia-noise-*`,
+    `go-nopia-pass-*`, `go-overvolt-*`); `--static`'s `static_nopia`.
   - **The keys row says why nothing goes on with bank 1 bad** (the
     specific-diagnoses plan's Task D4). With bank 1 (or zero page, or the
     stack) bad the 8 Mbit cartridge's keys row read `NO RAM  SELECT=TONES
