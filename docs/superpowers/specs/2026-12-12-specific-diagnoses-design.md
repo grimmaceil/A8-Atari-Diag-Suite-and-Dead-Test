@@ -69,3 +69,22 @@ check the power supply before it kills more chips.
 - Where each chip's part results are kept: stage A's results page with RAM; registers or the turn
   itself with no RAM.
 - The word list and its banks.
+
+## As built
+
+- **D1, over-voltage first** (2026-12-12). The rule, its table and where
+  it is asked: `docs/DEVELOPMENT.md`, "Over-voltage first".
+  - The parts are the RAM, the OS ROM (only when a chip reads unsteady),
+    GTIA, POKEY and the PIA; ANTIC counts with the RAM; with the PIA bad
+    banks 2 and 3 don't count. Two or more is over-voltage.
+  - Nothing is kept: with bank 1 passed it is read from stage A's
+    results, with bank 1 bad from fresh probes (`P_PIAF`, `P_GTIA0`),
+    each frame in the kernel's row 19.
+  - The words come before the tune, not at the first pause: with GTIA or
+    the PIA out on a varying bus the tune starts again and again and
+    never reaches its pause. They are one word no key stops
+    (`check_supply`).
+  - With POKEY out the verdict has the loop's first screen, while the
+    code plays; the RAM's screen follows it from the code's first pause
+    (a RAM line's list has no room for the verdict too). No words there
+    until the speaker can say them.

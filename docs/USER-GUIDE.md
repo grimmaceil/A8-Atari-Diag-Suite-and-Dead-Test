@@ -565,7 +565,10 @@ round after round:
    RAM's result in one line, and at the bottom `POKEY OUT: NO KEYS, IT
    LOOPS BY ITSELF`. The RAM's line is `RAM PASS`, `NO RAM`, `RAM: ZERO
    PAGE BAD`, `RAM: STACK BAD` or the first bad bit, `RAM: BANK 2 BAD,
-   BIT 4`: the same fault the code beeps.
+   BIT 4`: the same fault the code beeps. (With another part bad as
+   well as POKEY, a RAM fault too, this screen comes second, for 3 s
+   after the code: see [Many faults at once: check the power supply
+   first](#many-faults-at-once-check-the-power-supply-first).)
 3. Every other test on a screen of its own, about 4.7 s each: the OS
    ROM's parts (`OS $D800`, `OS $E000`, `OS $F000` on a 400/800; `OS
    $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
@@ -582,7 +585,10 @@ is the serial port). The OS chips' CRC32 lines and the chips' row, which
 a machine with RAM normally shows, are not on screen in this build with
 POKEY out: the OS lines of step 3 name each part instead. To leave, turn
 the machine off. If the PIA is bad as well, only steps 1 and 2 loop,
-without the RAM's line (the lines need the PIA in this build).
+without the RAM's line (the lines need the PIA in this build), and step
+2 begins with the verdict `MANY FAULTS: CHECK THE POWER SUPPLY` (two
+parts are bad: see [Many faults at once: check the power supply
+first](#many-faults-at-once-check-the-power-supply-first)).
 
 **POKEY there, a part of it bad** (its timer 4 dead, say, while its
 random numbers or another timer still work): as before, the code on the
@@ -614,6 +620,87 @@ cycles after SKCTL is written: p 112. The 800XL manual:
 <https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>;
 the 130XE's Sams:
 <https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams>.)
+
+#### Many faults at once: check the power supply first
+
+When two or more unrelated parts fail in the same round, the 8 Mbit
+cartridge's dead test says so before anything else:
+
+- **It speaks first.** Each round begins with "check the power supply",
+  before the tune and before any other word. The screen is dark for that
+  second and a half. No key stops these words.
+- **The verdict row reads `MANY FAULTS: CHECK THE POWER SUPPLY`** in
+  place of `DEAD TEST -- FAULT`, on the results screen and on the
+  screens of [With no RAM at all](#with-no-ram-at-all) that have the
+  RAM rows (the plain ones, the title and one line, have no verdict
+  row). The serial console's verdict line reads the same.
+- **The rest is as before.** The rows still show each fault, the code
+  still beeps the first one, and its words follow at the first pause.
+
+Several parts failing together is the mark of a power supply whose 5 V
+has gone high. The cartridge can't measure the supply; it judges by the
+pattern. So do this first, before you change any chip:
+
+1. **Turn the machine off and unplug the supply from it.**
+2. **Measure the supply's 5 V with a meter,** best with a load on it (a
+   supply can read right with nothing connected). An XL/XE's supply has
+   +5 V on pins 1, 4 and 6 of its 7-pin plug and ground on pins 3, 5 and
+   7 (pin 2 is the shield; the pinout:
+   <https://www.atarimania.com/faq-atari-400-800-xl-xe-what-are-the-pinouts-for-the-various-connectors-on-the-atari_16.html>).
+   The chips want 4.75 to 5.25 V. A 400 or 800 takes 9 V AC and makes
+   its own 5 V on its power board: measure the 5 V there.
+3. **If it reads high (over 5.25 V), or you can't measure it, stop
+   using that supply.** Every minute on it can cost another chip.
+   Replace it with a good 5 V supply before you test further.
+4. **Then test again on the good supply** and read the faults one by
+   one.
+
+The 800XL's black, resin-filled supply (the "ingot", Atari part C061982)
+is known for this: when its regulator fails, the 5 V rises, 8 to 9 V
+have been measured, and it takes chips with it. The RAM chips usually go
+first, then others. Owners' reports:
+<https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,
+<https://forums.atariage.com/topic/217507-bad-power-supply/> and a
+restoration that traced its bad RAM to the supply:
+<https://classic-computers.org.nz/blog/2010-08-29-restoring-an-atari800XL.htm>.
+
+**What counts as "many".** The parts are the RAM, the OS ROM, GTIA,
+POKEY and the PIA. Two or more of them bad in one round is "many".
+
+- ANTIC and the RAM count as one part: ANTIC refreshes the RAM, so a
+  dead ANTIC can make good RAM read bad.
+- With the PIA bad, only bank 1's RAM result counts. Banks 2 and 3
+  aren't tested then, and their rows can read anything (see
+  [The PIA's register selects](#the-pias-register-selects): a PIA fault
+  can show as RAM BAD). That is one fault.
+- The OS ROM counts only when a chip reads unsteadily (`UNSTABLE`). A
+  chip that is unknown, missing or in the wrong socket is a question of
+  which chips are fitted.
+- With no usable RAM (bank 1, zero page or the stack bad), the RAM is
+  one part already, and any chip out is the second: the PIA failing its
+  check, GTIA not answering, or POKEY bad.
+
+One fault alone never reads `MANY FAULTS`. It is a pattern, so it can
+also be right for other causes that hit several parts at once: a data
+line stuck on the whole bus, for one. The power supply is still the
+first thing to check, because it is the cheapest check and the one that
+keeps doing harm.
+
+**With POKEY out too** there are no words (they are POKEY's). The
+round's first screen is then the verdict's: the title, `MANY FAULTS:
+CHECK THE POWER SUPPLY`, `POKEY BAD: BEEPS ON THE SPEAKER` and the
+bottom line, while the code beeps on the speaker. When the code ends,
+the screen with the RAM's line follows for 3 s, and then every other
+test on a screen of its own, as under **With POKEY out** above. With
+POKEY there but a part of it bad, the line is the first under the title
+on the speaker's screen all round.
+
+**With GTIA out** a 400/800 or a 130XE reads its console keys at random:
+the screen flickers, and the code starts again and again (the machine
+takes SELECT for pressed). The words at the start of the round are the
+part to listen for.
+
+The standalone dead test doesn't have this.
 
 #### With no RAM at all
 
@@ -960,8 +1047,11 @@ DEAD TEST -- PASS
    with their CRC32s, the chips' row, the live input row, and what ANTIC
    and GTIA measured. They need one good RAM bank, so with no RAM at
    all they aren't sent.
-4. The verdict, as row 20 of the screen has it: `DEAD TEST -- PASS` or
-   `DEAD TEST -- FAULT`.
+4. The verdict, as row 20 of the screen has it: `DEAD TEST -- PASS`,
+   `DEAD TEST -- FAULT` or, with two or more unrelated parts bad, `MANY
+   FAULTS: CHECK THE POWER SUPPLY` (see [Many faults at once: check the
+   power supply
+   first](#many-faults-at-once-check-the-power-supply-first)).
 
 **When they come:**
 
@@ -1416,6 +1506,17 @@ data sheets.
   <https://git.applefritter.com/Apple-2-HW/AppleIIMouse/raw/branch/master/6520.pdf>.
   Port B as the XL/XE's memory controller: the Altirra Hardware Reference
   Manual, pp 35-37,
+  <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
+- **The power supply.** The 800XL's resin-filled supply ("ingot",
+  C061982) failing high and taking chips with it, as owners report it:
+  <https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,
+  <https://forums.atariage.com/topic/217507-bad-power-supply/> (8 to 9 V
+  measured) and
+  <https://classic-computers.org.nz/blog/2010-08-29-restoring-an-atari800XL.htm>
+  (bad RAM traced to the supply). The supply plug's pins:
+  <https://www.atarimania.com/faq-atari-400-800-xl-xe-what-are-the-pinouts-for-the-various-connectors-on-the-atari_16.html>.
+  ANTIC refreshing the RAM: the Altirra
+  Hardware Reference Manual's ANTIC chapter,
   <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
 - **The one-bit speaker.** The Atari's keyboard speaker (ROM magazine,
   1984): <https://www.atarimagazines.com/rom/issue4/keyboard_speaker.php>.

@@ -7,6 +7,37 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Several faults at once: CHECK THE POWER SUPPLY, first, on screen
+    and in words** (the specific-diagnoses plan's Task D1; Mike:
+    "overvolt should be first and most important on screen and
+    talking"). A supply whose 5 V has gone high takes several chips at
+    once, and the dead test showed that as separate faults with nothing
+    saying what to do first. Now, on the 8 Mbit cartridge, two or more
+    unrelated parts bad in one round (the RAM, the OS ROM, GTIA, POKEY,
+    the PIA; ANTIC counts with the RAM) is over-voltage:
+    - each round begins with "check the power supply", before the tune
+      and any other word, and no key stops it (with GTIA out a 400/800
+      reads START pressed at random);
+    - the verdict row reads `MANY FAULTS: CHECK THE POWER SUPPLY` in
+      place of `DEAD TEST -- FAULT`, on the results screen and on each
+      screen of a no-RAM round's turns, and so does the serial console;
+    - with POKEY out too (no words) the verdict has the round's first
+      screen, while the code beeps on the speaker; the RAM's screen
+      follows it for 3 s, then the other tests' screens.
+
+    One fault alone never raises it: the PIA out on a varying bus, which
+    makes banks 2 and 3 read anything, is one fault (their results don't
+    count with the PIA bad), and an OS chip counts only when it reads
+    unsteadily. Nothing is kept: every place that shows or speaks the
+    verdict works it out again, from stage A's results where bank 1
+    passed, and from fresh probes of the PIA and GTIA where it didn't.
+    One more word (`check_supply`, 48 pages): the word banks are 95-122,
+    the chips' bank 123, test 2's 124, the speaker's 125; two banks are
+    free. The guide has a new section, "Many faults at once: check the
+    power supply first". Checks: `ov-*` (23), `ov-not-*` (28).
+    Also, carried from Task 7's review: the two `-again` checks are
+    anchored on bank 0's entry, and `boot.asm` states the rule its guard
+    rests on.
   - **The suite's boot writes the PIA failsafe too** (the flow-first
     plan's Task 7; Mike: every PIA write failsafe). The cartridge's suite
     used to set the PIA up and run its machine test (which switches the

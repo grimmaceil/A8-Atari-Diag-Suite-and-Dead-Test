@@ -136,6 +136,25 @@ show
 	P_POKEY0 sh_spk
 	P_TIMER sh_spk
 sh_tune				; (deadtest.py --static: the probes end here)
+; Over-voltage first (the specific-diagnoses plan's Task D1; Mike: "overvolt
+; should be first and most important on screen and talking"): two or more
+; unrelated parts bad in this round (framemac.asm's OVERVOLT: the kernel's
+; own copy, frame.asm's fr_ov, asked with Y = OV_ASK, which answers at
+; sh_ovy or sh_ovn), and "check the power supply" is spoken before the
+; tune, before any other word, every round: its word (check_supply: no key
+; stops it, speak.asm's WPAGEQ: with GTIA out a 400/800's bus reads START
+; pressed at random) with SN_OV for its next node, which the word bank
+; hands back to spk_n: on to the tune (sh_ovn). The screen is off while it
+; plays (the word bank's), 1.6 s. Then the results, whose row 20 says it
+; (frame.asm), and the code; the fault's own phrase follows at the first
+; pause as before (spkf).
+	ldy #OV_ASK
+	jmp fr_ov
+sh_ovy	ldx #RIDW_check_supply
+	lda #RIDWI_check_supply
+	ldy #SN_OV
+	jmp XBANK
+sh_ovn
 	.endif
 	KSETUP			; (lineshow.asm: the font, player 0, the screen on)
 	ldy #Y_TUNE		; the tune from the start
@@ -147,6 +166,10 @@ sh_tune				; (deadtest.py --static: the probes end here)
 Y_TUNE	= $40
 	.else
 Y_TUNE	= 0
+; OV_ASK: Y when show asks the kernel's OVERVOLT (frame.asm's fr_ov) before
+; the tune: bit 6 set and position 31's gap, which no frame has (bit 6 is
+; never set in the 8 Mbit's show bank, call C2; RS_Y is position 31's note).
+OV_ASK	= $7F
 	.endif
 
 	.ifndef STANDALONE
@@ -497,6 +520,10 @@ spk_c	ldx #CONBK
 ; phrases: to the speech bank (romid/rspeak.asm), Y as it came.
 spk_n
 	.ifdef ROMID		; (deadtest.py --static walks this, up to sp_v)
+	cpy #SN_OV		; the over-voltage line is over (show's sh_ovy; no
+	bne sp_o		; phrase has this node, build.py's speech_asm and
+	jmp sh_ovn		; rid_speech_asm: asked first, as with no PIA the
+sp_o				; flag below reads anything): on to the tune
 	lda PACTL
 	and #2
 	beq sp_v

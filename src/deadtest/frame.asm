@@ -16,6 +16,7 @@
 ;   scr     the title row's screen memory (dtop points at it).
 ;   DT_*    the text fragments: DT_BLANK, DT_ZP_OK/BAD, DT_STACK_OK/BAD,
 ;           DT_B1_OK/BAD/NONE/OK8, DT_B2_*, DT_B3_*, DT_VERDICT_PASS/FAULT,
+;           (not STANDALONE) DT_VERDICT_MANY (over-voltage: row 20),
 ;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_NEEDRAM, row
 ;           12's with no RAM: show.asm and romid/turn.asm make it DT_BLANK,
 ;           and (the show bank's only) DT_KEYS_PIA.
@@ -193,8 +194,40 @@ fr_o14	PLAIN 14,DT_BLANK
 	ISFAULT fr_vf		; the verdict in V across the wait (its tries are
 	SETDL DT_VERDICT_PASS	; X's, and Y is the bank's): clear, a pass
 	clv
+	.ifdef STANDALONE
 	bvc fr_v
-fr_vf	SETDL DT_VERDICT_FAULT
+	.else
+	jmp fr_v		; (past OVERVOLT: out of a branch's reach)
+	.endif
+fr_vf
+	.ifndef STANDALONE
+; A fault: over-voltage first (framemac.asm's OVERVOLT, asked afresh every
+; frame: nothing kept): two or more unrelated parts bad, and the verdict is
+; DT_VERDICT_MANY, MANY FAULTS: CHECK THE POWER SUPPLY. (fr_ov: the show
+; bank's show asks the same code before the tune, with Y = OV_ASK, a value
+; no tune position has: its answer goes back to sh_ovn or sh_ovy. A turn's
+; display bank has no such caller: its Y is its line's number.)
+fr_ov	OVERVOLT fr_vm
+	.ifndef RIDTURN
+	cpy #OV_ASK
+	bne fr_vn
+	jmp sh_ovn
+fr_vn
+	.endif
+	SETDL DT_VERDICT_FAULT
+	jmp fr_vs
+fr_vm
+	.ifndef RIDTURN
+	cpy #OV_ASK
+	bne fr_vy
+	jmp sh_ovy
+fr_vy
+	.endif
+	SETDL DT_VERDICT_MANY
+fr_vs
+	.else
+	SETDL DT_VERDICT_FAULT
+	.endif
 	bit dtop		; (set: dtop's first byte, $70, has bit 6 set)
 fr_v	WAITLAST 20		; row 20: the verdict
 	ldx #C_GREEN

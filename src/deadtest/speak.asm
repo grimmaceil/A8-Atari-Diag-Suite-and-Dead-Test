@@ -77,6 +77,31 @@ wp_k	lda :1,x
 wp_n
 .endm
 
+; WPAGEQ address: WPAGE with no look at the keys: the over-voltage line's
+; pages (build.py's NOKEY_WORDS: check_supply; the specific-diagnoses
+; plan's Task D1). That line comes first and must be heard: with GTIA out
+; (the over-voltage pattern's) CONSOL and TRIG0 read the bus, on a 400/800
+; START or fire down at random, which would stop the word in its first
+; byte. The samples come a scan line apart all the same (WSYNC).
+.macro WPAGEQ
+	ldx #0
+wq_l	lda :1,x
+	lsr
+	lsr
+	lsr
+	lsr
+	ora #$10
+	sta WSYNC
+	sta AUDC1
+	lda :1,x
+	and #$0F
+	ora #$10
+	sta WSYNC
+	sta AUDC1
+	inx
+	bne wq_l
+.endm
+
 ; WEND: the word is over (AUDC1 is at $10: its last sample).
 .macro WEND
 	jmp sp_back

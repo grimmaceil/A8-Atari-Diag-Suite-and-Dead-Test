@@ -234,6 +234,41 @@ po_o	jmp :1
 po_in
 .endm
 
+; P_GTIA0 fail: is GTIA there? (The specific-diagnoses plan's Task D1: the
+; over-voltage rule's fresh look at GTIA with no RAM, framemac.asm's
+; OVERVOLT; the collisions' own check needs frames and a player on a row:
+; stage A's, chips.asm, and the GTIA turn's, romid/chips.asm.) Reads only,
+; 4 times running (the frame kernel asks every frame, in row 19: it must
+; be short):
+;   1. M0PF ($D000, missile 0's playfield collisions) reads $00: no missile
+;      is ever drawn (GRAFM 0 from the round's start, no P/M DMA), the
+;      round's start cleared the collisions (its write to HITCLR), and a
+;      collision register's bits 4-7 always read 0.
+;   2. PAL ($D014) AND $0E reads $00 (PAL) or $0E (NTSC): stage A's rule
+;      for the flag.
+; A miss jumps to fail.
+; - The rule: a bus that reads steady $FF (an XL/XE's pull-ups) or the
+;   address's high byte ($D0) fails 1; a varying one passes about 1 time
+;   in 2^40 (four zero bytes, and PAL's three bits alike four times). A
+;   bus that reads steady $00 passes it (GTIA is then not counted: the
+;   GTIA turn's own check still finds it).
+; - Uses A and X; nothing written. The limit: 4 turns, about 100 cycles.
+.macro P_GTIA0
+	ldx #4
+pg_r	lda $D000		; (M0PF)
+	bne pg_f
+	lda PAL
+	and #$0E
+	beq pg_n
+	cmp #$0E
+	bne pg_f
+pg_n	dex
+	bne pg_r
+	beq pg_ok
+pg_f	jmp :1
+pg_ok
+.endm
+
 ; P_FRAME fail: does ANTIC count lines and frames? (The clock probe's
 ; first half, before a kernel show: the flow-first plan's Task 10; the
 ; frame kernel finds its rows by VCOUNT.)

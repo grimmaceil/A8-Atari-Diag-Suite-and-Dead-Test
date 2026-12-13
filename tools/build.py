@@ -796,15 +796,15 @@ def rid_texts(turn=None, show=False, spk=False):
     (build/dtextrid.asm), and with show the show bank's: those and
     KEYS_PIA, row 22 with the RAM passed and the PIA bad (the hand-over's
     gate: FX2; a turn's bank never has the RAM passed: frame.asm)
-    (build/dtextshow.asm); with spk the speaker's bank's lines, SPK and
-    KEYS OUT (POKEY out's notice), and the RAM lines of its POKEY-out
+    (build/dtextshow.asm); with spk the speaker's bank's lines, SPK,
+    KEYS OUT (POKEY out's notice) and VERDICT MANY (over-voltage), and the RAM lines of its POKEY-out
     screen (spk_ram_asm) (spkbank.asm, SPKBK; build/dtextspk.asm); with a turn,
     its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's order) and the
     tables of their fragments by r, rtfl and rtfh (row 9: romid/turn.asm)."""
     import mkdtext
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
-        keep = ((lambda n: n in ('DT_SPK', 'DT_KEYS_OUT')) if spk else
+        keep = ((lambda n: n in ('DT_SPK', 'DT_KEYS_OUT', 'DT_VERDICT_MANY')) if spk else
                 (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK', 'DT_KEYS_OUT')
                  and (show or n != 'DT_KEYS_PIA')))
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
@@ -835,7 +835,9 @@ def spk_ram_asm():
     boundary): the title row (scr), a blank row, SPKLINE (DT_SPK_L), six
     blank rows, the RAM line in row 9, twelve blank rows, row 22's notice
     (DT_KEYS_OUT_L), the jump back; sp_dlo, the same without a RAM line
-    (the PIA bad); sp_rl and sp_rh, the lists' addresses by line; and
+    (the PIA bad); sp_dvo, over-voltage's (Task D1): the verdict
+    (DT_VERDICT_MANY_L) in row 1, no RAM line (the screen before the
+    RAM's); sp_rl and sp_rh, the lists' addresses by line; and
     SPR_PASS, SPR_NONE, SPR_ZP, SPR_ST, SPR_B1, SPR_B2, SPR_B3, the lines'
     numbers (a bank's: its bit 0's, bits 1-7 after it)."""
     out = ["; made by build.py (spk_ram_asm): the speaker's screens with POKEY out; do not edit"]
@@ -849,6 +851,13 @@ def spk_ram_asm():
                 f'\tdta $42,a(DT_KEYS_OUT_L),$41,a(sr{i})']
     out += ['\t.if [*&$3FF]+36>$400', '\t.align $400', '\t.endif', f'sp_dlo{head}',
             '\t:19 dta $70', '\tdta $42,a(DT_KEYS_OUT_L),$41,a(sp_dlo)']
+    # over-voltage (spkbank.asm's sq_o; Task D1): the verdict in row 1, in the
+    # blank row's place, SPKLINE, row 22's notice; no RAM line (28 more
+    # lists have no room in the bank: the RAM's screen follows it, from the
+    # code's first pause)
+    out += ['\t.if [*&$3FF]+38>$400', '\t.align $400', '\t.endif',
+            'sp_dvo\tdta $70,$70,$70,$42,a(scr),$42,a(DT_VERDICT_MANY_L),$42,a(DT_SPK_L)',
+            '\t:19 dta $70', '\tdta $42,a(DT_KEYS_OUT_L),$41,a(sp_dvo)']
     for name, part in (('sp_rl', '<'), ('sp_rh', '>')):
         refs = [f'{part}sr{i}' for i in range(len(SPKRAM))]
         out += [(name if i == 0 else '') + '\tdta ' + ','.join(refs[i:i + 8])
@@ -898,6 +907,15 @@ def rid_ascii(turn):
 # these; the bank's own check (wordbank.asm) and mkcar.py's stop a bank that
 # came out longer.
 W_FIXED, W_ENTRY, W_START, W_PAGE, W_END = 7 + 39 + 3, 7, 13, 60 + 256, 7
+# The words no key stops (speak.asm's WPAGEQ, a shorter page: word_layout
+# still packs by WPAGE's bytes): the over-voltage line, spoken first, which
+# must be heard with GTIA out, when START reads pressed at random (the
+# specific-diagnoses plan's Task D1).
+NOKEY_WORDS = {'check_supply'}
+# The node the show bank gives the over-voltage line for its next (show.asm's
+# sh_ovy; spk_n takes it for "on to the tune"): no phrase's node, here or in
+# the ROM phase's pages (speech_asm and rid_speech_asm stop the build).
+SN_OV = 255
 WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
 
 
@@ -955,7 +973,8 @@ def wbank_asm(n, parts):
         out.append(f'; entry {i}: {name}' + (f', from its page {at}' if at else '')
                    + (f'; it goes on in bank {more}' if more else ''))
         out.append(f'we{i}' + ('' if at else '\tWSTART\n')
-                   + ''.join(f'\tWPAGE wd{i}+{p * 256}\n' for p in range(pages))
+                   + ''.join(f'\tWPAGE{"Q" if name in NOKEY_WORDS else ""} wd{i}+{p * 256}\n'
+                             for p in range(pages))
                    + (f'\tWNEXT {more},0' if more else '\tWEND'))
     out.append('WDATA')
     out += [f"wd{i}\tins 'words/{name}.bin',+{at * 256},{pages * 256}"
@@ -987,13 +1006,14 @@ def speech_asm(wb):
              'ST_POKEY': ['pokey', 'bad'], 'ST_PIA': ['pia', 'bad'],
              'ST_PASS': ['dead_test', 'pass']}
     eq = {k: chain(v) for k, v in named.items()}
-    if len(nodes) + 2 > 256:
-        sys.exit('speech_asm: more than 254 nodes')
+    if len(nodes) + 2 > SN_OV:
+        sys.exit(f'speech_asm: more than {SN_OV - 2} nodes (node {SN_OV} is SN_OV)')
     def rows(label, vals):             # (16 to a line: MADS's line length)
         return [label] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
                           for i in range(0, len(vals), 16)]
     out = ['; made by build.py (speech_asm): the spoken phrases; do not edit']
     out += [f'{k}\t= {v}' for k, v in eq.items()]
+    out.append(f"SN_OV\t= {SN_OV}\t\t; the over-voltage line's next node (show.asm): no phrase's")
     out += rows('st_ram', st_ram) + rows('st_none', st_none) + rows('st_unst', st_unst)
     out += rows('nword', [0, 0] + [w for w, _ in nodes])
     out += rows('nwidx', [0, 0] + [i for _, i in nodes])
@@ -1092,10 +1112,10 @@ def rid_speech_asm(wb, tb):
                 sys.exit(f'rid_speech_asm: {dt}: line {r}, the hold has 128 (Y = $80 + r)')
             starts.append(len(mine))
             mine += [bank(w) for w in words] + [(tb[t], 0x80 + r)]
-        if n0 + len(pages[-1]) + len(mine) > 256:
+        if n0 + len(pages[-1]) + len(mine) > SN_OV:     # (node SN_OV: the show bank's)
             pages.append([])
-        if n0 + len(mine) > 256:
-            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {256 - n0}")
+        if n0 + len(mine) > SN_OV:
+            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {SN_OV - n0}")
         at = n0 + len(pages[-1])
         pages[-1] += mine
         first = rid_first(t)

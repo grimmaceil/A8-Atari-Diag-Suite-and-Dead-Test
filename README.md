@@ -137,6 +137,12 @@ longer made.
   PIA, each on its own line, shown and spoken, round after round, on a
   machine with no working RAM. The words are clearer (15.7 kHz, no
   clicks). A pass is held 15 s so it can be read.
+- **Many faults at once: check the power supply first** (the
+  cartridge): when two or more unrelated parts fail in one round, the
+  mark of a supply whose 5 V has gone high, the dead test says "check
+  the power supply" before anything else, every round, and its verdict
+  reads `MANY FAULTS: CHECK THE POWER SUPPLY`. One fault alone never
+  does.
 - **The dead test loops** (the cartridge): every round tests the RAM,
   the OS chips and the other chips again and shows and sounds what it
   found, so a fault that starts once the machine is warm (a contact that

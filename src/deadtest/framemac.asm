@@ -188,6 +188,82 @@ wv_x
 @
 .endm
 
+; OVERVOLT many[, 1]: to many (a jmp away) on over-voltage: two or more
+; unrelated parts bad in this round (the specific-diagnoses plan's Task D1;
+; Mike: "overvolt should be first and most important on screen and
+; talking"; the rule's table is in docs/DEVELOPMENT.md, "Over-voltage
+; first"). The cartridge can't measure the supply: several parts failing at
+; once is its sign (the fault core's overvolt.flt: the PIA and GTIA out,
+; RAM's D3 stuck, the $E000 chip unsteady). Nothing is kept: every place
+; that draws, sends or speaks the verdict asks again (ruling F5: no state
+; in a bad chip, none in unproved RAM), each frame in the kernel's row 19.
+; The parts: the RAM, the OS ROM, GTIA, POKEY, the PIA; ANTIC counts with
+; the RAM as one (it refreshes the RAM: with it dead the RAM may read bad).
+; - Bank 1 passed (S 0, read from the CPU: stage A ran from $0400, and its
+;   results are in RAM that passed): R_ROMBAD's chip bits (1 ANTIC, 2 GTIA,
+;   3 POKEY, 4 the PIA: this round's probes); the RAM bad when bank 2 or 3
+;   is neither good nor empty, read only with the PIA good (with it bad
+;   they were not tested and DDRB and DDRA read anything: a PIA fault that
+;   shows as bad RAM rows is one fault); the OS ROM only when a chip read
+;   unsteady (R_UNST: an unknown, missing or swapped chip is a question of
+;   the set, not of the supply). Two bits or more: many.
+; - Bank 1 bad (S not 0): the RAM is one part already, so any chip bad is
+;   two: the PIA by its failsafe probe (P_PIAF: a select fault or any
+;   other wrong read), GTIA not there (P_GTIA0). POKEY's probes passed
+;   where this runs (the show bank, the console bank's lines, a turn's
+;   kernel show: with them failed the round is the speaker's bank's, which
+;   gives the second argument: straight to many). The OS ROM is not
+;   judged here (its turns do that, later).
+; A turn's display bank (RIDTURN) never has bank 1 passed: it assembles
+; only the second half. Uses A and X; Y untouched (the kernel's state).
+; The time: with the RAM passed about 60 cycles; else P_PIAF's 105 and
+; P_GTIA0's 100, about 215 (the kernel has row 19's last six scan lines
+; for it and its verdict, about 65 cycles each beside ANTIC's fetches on a
+; real machine).
+.macro OVERVOLT
+	B1MASK			; (S: tsx, txa, as every reader takes bank 1's)
+	bne ov_b
+	jmp ov_a
+ov_b
+	.if :0>1
+	jmp :1			; (the speaker's bank: the RAM and POKEY)
+	.else
+	P_PIAF ov_g,ov_m,ov_m
+ov_m	jmp :1
+ov_g	P_GTIA0 ov_m
+	jmp ov_n
+	.endif
+ov_a
+	.ifndef RIDTURN
+	lda $0400+$413		; (R_ROMBAD)
+	and #$1E
+	tax			; X: the parts bad, a bit each
+	and #$10
+	bne ov_o		; the PIA bad: banks 2 and 3 not read
+	B2MASK
+	beq ov_3
+	cmp #$FF
+	bne ov_r
+ov_3	B3MASK
+	beq ov_o
+	cmp #$FF
+	beq ov_o
+ov_r	txa			; the RAM bad: ANTIC's bit (one part with it)
+	ora #2
+	tax
+ov_o	lda $0400+$42C		; (R_UNST: $FF none) an OS chip unsteady: bit 0
+	bmi ov_c
+	inx
+ov_c	txa
+	beq ov_n
+ov_s	lsr			; the lowest set bit out: any left is a second
+	bcc ov_s		; part
+	beq ov_n
+	jmp :1
+	.endif
+ov_n
+.endm
+
 ; RAMOK target: to target (a jmp away) when the RAM passed: bank 1 good,
 ; zero page and the stack with it (S 0: they are inside bank 1's mask).
 ; It reads no PIA (call C1): once the RAM test has set S, a PIA that goes

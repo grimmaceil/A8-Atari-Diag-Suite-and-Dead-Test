@@ -262,8 +262,8 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run to bank 120, the chips' bank is 121, test 2's 122 and
-the dead test's speaker bank 123; banks 124-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+test's banks run to bank 122, the chips' bank is 123, test 2's 124 and
+the dead test's speaker bank 125; banks 126-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
 simulator runs (`deadtest.py --layout` checks its type and that the two
@@ -436,11 +436,11 @@ tail):
 | 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
 | 88 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last bank test 1's own CRC32 check covers (`DEADCODE`) |
 | 89-94 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10). The ROM phase's last (`RIDN` counts them); not yet in test 1's CRC32 check (`build.py`'s `build_car` says why) |
-| 95-120 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 32 words packed one after another, 609 pages in 26 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
-| 121 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words |
-| 122 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
-| 123 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 124-127 | free (4) |
+| 95-122 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 33 words packed one after another, 657 pages in 28 banks (`RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; the last, `check_supply`, the specific-diagnoses plan's Task D1: 48 pages, two banks more) |
+| 123 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words |
+| 124 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
+| 125 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 126-127 | free (2) |
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -890,7 +890,7 @@ font, and the flow-first plan's later tasks need about 1,100 there. Its
 speaker section (`spk_loop` to `sp_dl`, 1,105 bytes: POKEY out's round,
 below) needs no frame kernel, so it went to a bank of its own,
 `SPKBK` (`spkbank.asm`, assembled by `main.asm` with `DTBANK` =
-`SPKBK`; bank 123, after test 2's: `build.py`'s `build_car`, the plan's
+`SPKBK`; bank 125 now, after test 2's: `build.py`'s `build_car`, the plan's
 C15, `build/ridbanks.asm`'s number, `mkcar.py`'s `--deadafter`: a dead
 bank's tail and CRC32), with a copy of the tune's position logic: the
 show bank's `skind` is now `skind.asm`, the same file in both banks (the
@@ -1391,9 +1391,11 @@ and each display bank of the ROM phase its own line.
 `words/words.txt`; a `<name>.wav` there replaces a word) are 4-bit levels
 at 15.7 kHz (a sample a scan line; low-passed at 0.45 x that), two to a
 byte, in whole pages of 256 bytes (512 samples, 33 ms). `mkwords.py` also
-writes `build/words-preview.wav`: every word as the Atari plays it. 32
-words: v0.15's 22 and the ROM phase's 10 (the letters C-F, "not atari",
-"unknown", "unstable", "swapped", "wrong set", "not checked").
+writes `build/words-preview.wav`: every word as the Atari plays it. 33
+words: v0.15's 22, the ROM phase's 10 (the letters C-F, "not atari",
+"unknown", "unstable", "swapped", "wrong set", "not checked") and
+over-voltage's "check the power supply" (one word, `check_supply`: see
+[Over-voltage first](#over-voltage-first)).
 
 - **No clicks.** Every word's own samples start and end at level 0, the
   level of a voice that is off, with a 5 ms ramp to and from the middle
@@ -1407,6 +1409,8 @@ words: v0.15's 22 and the ROM phase's 10 (the letters C-F, "not atari",
   byte), so a page costs 316 bytes and a bank holds 24. It stops on a
   keyboard key, START or fire (SKSTAT bit 2, CONSOL bit 0, TRIG0:
   `ANYKEY`'s inputs), setting PBCTL bit 1 and ending the phrase (Y = 1).
+  `check_supply`'s pages are `WPAGEQ`, the same loop with no look at the
+  keys (`build.py`'s `NOKEY_WORDS`): no key stops that word.
 - **The packing** (`build.py`'s `word_layout`, which writes each bank's
   `build/wbank.asm`): the words one after another in `words.txt`'s order,
   every bank filled; a word that doesn't fit what is left of a bank goes
@@ -1432,6 +1436,161 @@ words: v0.15's 22 and the ROM phase's 10 (the letters C-F, "not atari",
   nothing but samples, and 48 to 50 with a 55-byte loop for each page
   (25 pages to a bank). It didn't fit; it will when the tree build frees
   its read banks.
+
+#### Over-voltage first
+
+The specific-diagnoses plan's Task D1
+(`docs/superpowers/specs/2026-12-12-specific-diagnoses-design.md`; Mike,
+2026-12-12: "overvolt should be first and most important on screen and
+talking"). The cartridge can't measure the supply. Its sign of a supply
+gone high is several unrelated parts bad in one round, as the fault
+core's `overvolt.flt` has them: the PIA and GTIA out, RAM's D3 stuck in
+every bank, the $E000 chip unsteady. The 8 Mbit only; the standalone has
+no room and keeps its bytes.
+
+**The rule** is `framemac.asm`'s `OVERVOLT many[, 1]`: two or more parts
+bad. It uses A and X, keeps nothing, and is asked afresh wherever the
+verdict is drawn, sent or spoken (ruling F5: no state in a bad chip, none
+in unproved RAM). Which half runs depends on S alone (bank 1's mask, read
+from the CPU):
+
+| Part | Bank 1 passed (S 0): stage A's results at $0400 | Bank 1 bad (S not 0): fresh probes |
+|---|---|---|
+| The RAM | bank 2 or 3 neither good nor empty (`B2MASK`, `B3MASK`), read only with the PIA good | bad: one part already |
+| The OS ROM | a chip read unsteady (`R_UNST` not $FF) | not judged (its turns do that later) |
+| ANTIC | `R_ROMBAD` bit 1 | not asked: it counts with the RAM |
+| GTIA | `R_ROMBAD` bit 2 (not judged with ANTIC bad) | not there: `P_GTIA0` fails |
+| POKEY | `R_ROMBAD` bit 3 (stage A's, or the speaker's bank's FX1) | its probes failed: the round is the speaker's bank's (the macro's second argument: straight to many) |
+| The PIA | `R_ROMBAD` bit 4 (this round's `P_PIAF`) | `P_PIAF` fails (a select fault or any other wrong read) |
+
+What keeps a single fault at one:
+
+- **ANTIC and the RAM are one part.** ANTIC refreshes the RAM, so a dead
+  ANTIC can make good RAM read bad. With the RAM passed, a RAM fault sets
+  ANTIC's bit in the count; with bank 1 bad ANTIC isn't asked.
+- **With the PIA bad, banks 2 and 3 don't count.** They weren't tested
+  (`sbns`), and DDRB and DDRA read anything: the rows may say `BAD`. Bank
+  1's result is in S, tested without the PIA, and port B switches no
+  memory below $4000 on any machine. So the PIA out alone, on any bus, is
+  one part (`ov-not-pia-*`).
+- **The OS ROM counts only when unsteady.** `UNKNOWN`, `NOT THERE`, a
+  swap or a wrong set is a question of the chips fitted (Mike's 800 runs
+  with chips pulled), not of the supply.
+- **GTIA is not judged with ANTIC bad** (stage A's own rule), and
+  `P_GTIA0` reads only: M0PF $00 (no missile is ever drawn) and PAL's
+  bits 1-3 alike, four times running. A bus that reads steady $00 passes
+  it; GTIA's collisions dead is not seen with bank 1 bad.
+
+So with bank 1 bad, any chip out is over-voltage: the RAM and that chip.
+With the RAM passed it takes two of the OS ROM, GTIA, POKEY, the PIA and
+RAM-or-ANTIC. The count is two or more bits set in X (`ov_s`: the lowest
+set bit shifted out, any left is a second part).
+
+**Where it is asked, and what each place does:**
+
+| Place | What |
+|---|---|
+| The show bank's `show`, after POKEY's probes (`sh_tune`) | over-voltage: "check the power supply" before the tune, every round (`sh_ovy`) |
+| The frame kernel's row 19 (`frame.asm`'s `fr_ov`), every frame, in the show bank and in every turn's display bank | row 20 is `DT_VERDICT_MANY`, `MANY FAULTS: CHECK THE POWER SUPPLY`, in `DEAD TEST -- FAULT`'s place |
+| The console bank's verdict line (`console.asm`'s `CONRAM2`) | the serial console's `MANY FAULTS: CHECK THE POWER SUPPLY` |
+| The speaker's bank's round start (`spkbank.asm`'s `sq_scr`, `sq_o`; POKEY one part already) and its code's first pause (`sk_pa`) | the verdict the first line under the title (`sp_dlm`); with POKEY out on a screen of its own (`sp_dvo`), then the RAM's screen |
+
+- **One copy in the show bank.** `show` asks the kernel's own copy:
+  `ldy #OV_ASK`, `jmp fr_ov`. `OV_ASK` ($7F) is a Y no frame has (bit 6
+  is never set there, call C2; position 31's gap is never reached), so
+  the kernel's two ways out test it and answer at `sh_ovy` or `sh_ovn`.
+  A second copy would cost about 250 bytes.
+- **The kernel's time.** With the RAM passed the look is about 60 cycles.
+  With bank 1 bad it is `P_PIAF` (105 cycles on a good PIA) and
+  `P_GTIA0` (about 100), about 215, every frame, in row 19's last six
+  scan lines (about 65 cycles each beside ANTIC's fetches). `P_PIAF`
+  puts back what it wrote, so the store is as it was when the row ends
+  (`store-intact*`).
+- **A turn's display bank** assembles only the bank-1-bad half
+  (`RIDTURN`): its kernel show runs with no RAM anywhere, and its
+  POKEY passed the clock probe.
+- **The plain show has no verdict row.** With POKEY out the verdict's
+  screen is the loop's first (below); the turns' plain screens don't
+  carry it.
+
+**The words.** "check the power supply" is one word, `check_supply` (1.57
+s, 48 pages, `words.txt`'s last). Two things are its own:
+
+- **No key stops it** (`build.py`'s `NOKEY_WORDS`; `speak.asm`'s
+  `WPAGEQ`, `WPAGE` without the keys' look). With GTIA out CONSOL and
+  TRIG0 read the bus, and on a 400/800 START reads pressed at random: an
+  ordinary word stops in its first byte. `deadtest.py --words` plays it
+  with a key down and wants every sample.
+- **Its next node is `SN_OV`** (255: no phrase's node, here or in the ROM
+  phase's pages; `speech_asm` and `rid_speech_asm` stop the build
+  otherwise). The word bank hands it back to the show bank's `spk_n`,
+  which tests for it first, before the ROM phase's flag (with no PIA
+  that flag reads anything), and goes on to the tune (`sh_ovn`).
+
+The fault's own phrase follows at the first pause as before (`spkf`:
+"G T I A bad"). With POKEY out nothing is spoken: the words are timed on
+POKEY, and the speaker has none yet (the flow-first plan's Task 12).
+
+**The speaker's bank** (POKEY bad, so one part): with bank 1 bad always
+over-voltage; with the RAM passed, any second bit. So POKEY out with any
+RAM fault is over-voltage, and the RAM's line must stay on the screen.
+
+- **POKEY there** (`sq_m`): `sp_dlm`, the title, the verdict, `SPKLINE`,
+  all round.
+- **POKEY out** (`sq_mo`): two screens. A RAM line's list has no room
+  for the verdict too: 28 more lists (about 1,150 bytes) don't fit the
+  bank's 1,249 free, and a list can't share its head (ANTIC's jump back
+  must name the list's own start). So the verdict has the loop's first
+  screen, `sp_dvo` (the title, the verdict, `SPKLINE`, row 22's
+  notice), while the code plays. At the code's first pause (`sk_pa`:
+  pause 1's note) `OVERVOLT` is asked again; over-voltage goes to
+  `sq_p3`: the screen off (ANTIC must not fetch from a pointer half
+  written), then `sq_scr` again with Y not 0, where `sq_o` skips the
+  verdict and sets the RAM's screen as before, and `sq_on` goes on with
+  the pause (Y is 0 only at the round's start). The RAM's screen shows
+  for the three pauses, 3 s; then the turns.
+- With POKEY out and the PIA bad the first screen is `sp_dvo` too (two
+  parts), then `sp_dlo` as before.
+
+**What it doesn't cure** (the flow-first plan's Tasks 8-9, the bad-PIA
+round): with GTIA or the PIA out on a varying bus SELECT, OPTION and the
+sticks read pressed at random. The screen is off three frames in four
+and the tune starts again and again, so the round never reaches its
+pause or its next round (`ov-800-*` look for row 20 for 60 s). The line
+is spoken once, at power-on, and the fault core's GTIA-out screen is
+blank: there the words are all there is.
+
+**Room** (bytes free before the font, before and after):
+
+| Bank | Before | After |
+|---|---|---|
+| The show bank (6) | 1,447 | 1,111 |
+| An XL/XE turn's display bank (10-13) | 554 | 314 |
+| The 400/800 turns' (14, 15-16) | 2,487, 1,269 | 2,207, 1,029 |
+| The chip turns' (17-20) | 2,739 to 3,192 | 2,499 to 2,932 |
+| The console bank (88; no font: to $BEFF) | 5,782 | 5,490 |
+| The speaker's bank (125) | 1,249 | 916 |
+| The first dead bank, stage A's banks, the standalone | 1,613, 406, 10 | the same |
+
+`OVERVOLT` is about 255 bytes where it probes (`P_PIAF` 161 of them) and
+about 60 in the speaker's bank. The plain banks' code is unchanged; their
+`dtop` follows the display banks' (`DTOPAT`), 240 bytes higher, so the
+room after it is that much less (1,745 to 1,526 in banks 89-92) and the
+room before it that much more. The word banks are 28 (two more), and two
+of the cartridge's 128 banks are free (126-127).
+
+**Checks** (`deadtest.py`): `ov-800-s1..3`, `ov-xl-s1..3`, `ov-xe-s1..3`
+(`overvolt.flt`'s flags on each bus: row 20, the word first and whole,
+on the XL the serial line, a turn's screen and the second round's word);
+`ov-noram`, `-xl`, `-800-s1`, `ov-noram-spk`; `ov-chips`, `-xl` (the RAM
+good: stage A's bits, then "G T I A bad"); `ov-nokey` (START held);
+`ov-pokeyout-gtia-*`, `-ram-*`, `-b2d4-*` (the verdict's screen, then the
+RAM's, then the turns), `ov-pokeyt4` (POKEY there: the speaker's screen). One
+fault alone, never: `ov-not-pia-{800,xe,xl}-s1..3` and
+`ov-not-single-*` (18: RAM in bank 1, bank 2 and none, GTIA, POKEY,
+ANTIC, the OS ROM, the PIA's faults), `ov-not-pass` (a cover). The mutant (the
+rule at one part: `ov_s`'s `beq ov_n` out, and with bank 1 bad straight
+to many) fails all 27 that have a fault.
 
 #### The ROM phase (8 Mbit, no RAM)
 
@@ -1889,8 +2048,8 @@ before the hold).
   bank; the plain banks, 89-94, are not counted yet: 0.23 s each would
   move the looks of fourteen checks timed after it, `build_car`'s note;
   the words are data, as the "hello"
-  is): 90 banks with the suite's three, the chips' bank (121: D3's FX5),
-  test 2's (122: D3's FX9) and the dead test's speaker bank (123, SPKBK,
+  is): 90 banks with the suite's three, the chips' bank (123: D3's FX5),
+  test 2's (124: D3's FX9) and the dead test's speaker bank (125, SPKBK,
   the last checked: the flow-first plan's Task 1), 20 s of them on the
   8 Mbit (its line from 76.15 s after power-on in the simulator,
   measured with SPKBK counted), with
@@ -2124,7 +2283,7 @@ the suite clears its BSS page). The cartridge's suite finds the chip again
 by running the probes, never by a remembered flag:
 
 - `src/common/chipchk.asm`, in the chips' bank (`src/cart/chipbank.asm`,
-  bank 121, `CHIPBK`: ruling R58 moved it out of bank 0, which had 107
+  bank 123, `CHIPBK`: ruling R58 moved it out of bank 0, which had 107
   bytes left and gets FX9's boot changes; the cartridge's banks are free).
   Bank 0's `stage2.asm` (with `ROM`, which defines `CHIPCK`) calls it
   after the RAM test's last bank (after `xebanks`, with or without a
@@ -2470,14 +2629,16 @@ As built:
   `jmp bp_no` with nothing written (`piachk`'s step 1). Bank 0's boot has
   three ways in. From the hand-over (`entry`) PBCTL is the round's $38,
   bit 2 clear, and `P_PIAF`'s step 1 writes no control register (`entry`'s
-  PACTL $3C reaches CRB only with A0 at 1, where $D303 is CRB itself, and
-  the reads first then read CRB twice, $3C, and go on). But the RAM test
+  PACTL $3C is what $D303 reads with A0 stuck at either level: at 1 it
+  lands in CRB, $D303's own register; at 0 it lands in CRA, which $D303
+  reads too then. Either way the reads first read one control register
+  twice, $3C, and go on). But the RAM test
   again from the menu (tape1's `again`: `jmp lowram`, no `entry`) and the
   long memory test's way back (tape2's `backcart`: `jmp $A000`, `entry`)
   come with the set-up's PBCTL $3C in force, and with A1 at 0 from after
   the boot $D303 is then port B's latch: unguarded, `P_PIAF`'s step 2
   ($D303 $00) drove every pin low (DDRB $FF; `pb-safe-suite-again-*`,
-  `pb-safe-suite-memback-xl`: pins $00 at 48.973 s and 109.433 s on
+  `pb-safe-suite-memback-a1-0-xl`: pins $00 at 48.973 s and 109.433 s on
   79b02ea's build). With A1 at 0 the reads first are port A's and port
   B's pins ($FF): bad, nothing written. 28 bytes.
 - **`piachk`** (`piachk.asm`, the tapes, the disks and the cartridge's
@@ -2533,7 +2694,8 @@ As built:
   120 s, its RAM test the longer), `pb-safe-suite-again-a1-0-xl`, `-xe`
   and `pb-safe-suite-memback-a1-0-xl` (fix round 1: bank 0's other ways
   in, A1 at 0 from after the boot; `-again`: S at 22 s, START at 46, '0'
-  at 48, the fault from 47 s, `pb_safe` and `ctl_safe` 47-55 s; `-memback`:
+  at 48, the fault from 47 s, `pb_safe` and `ctl_safe` 47-55 s and
+  `bank_safe(0, 47, 6, 55)`, so a run that never reaches `again` fails; `-memback`:
   the long test from the menu, a key at 80 s, its summary's key back to
   bank 0 at 108.61 s, the fault from 80 s, `bank_safe(0, 100, 3, ...)`:
   from the way back; no 130XE twin: its long test's pass runs past 180 s,

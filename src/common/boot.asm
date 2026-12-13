@@ -446,6 +446,18 @@ pr_done
 ; set, PACTL and PBCTL AND #$3F must both read $3C (with A1 at 0 they are
 ; port A's and port B's pins, $FF: bad, nothing written); A0 at 0 or 1
 ; reads one control register twice ($3C: on to P_PIAF, which names it).
+; Bit 2 clear goes straight to the probe, and that rests on a rule the
+; suite keeps (Task 7's review; nothing checks it here): at again and at
+; the long test's way back port B's output latch has bit 2 set. With A1
+; at 0 by then $D303 reads that latch (the set-up left PBCTL $3C: the
+; ports), so a latch with bit 2 clear would look like "the direction
+; registers selected" and P_PIAF's $D301 $04 and $00 would land in the
+; latch, every pin driven (DDRB $FF). The set-up writes the latch $FF,
+; and whatever changes port B afterwards changes PB0, PB1 or PB7 alone
+; (test 1's OS and BASIC switches, the self-test) or puts PB2-PB5 back to
+; 1 before it ends (the 130XE's banks: bank 4's test and the long memory
+; test). Code that leaves PB2 at 0 on a way to again or to backcart
+; breaks this guard.
 	.ifndef PIACHK
 	.error "boot.asm: the cartridge's bank 0 needs PIACHK (its PIA probe)"
 	.endif

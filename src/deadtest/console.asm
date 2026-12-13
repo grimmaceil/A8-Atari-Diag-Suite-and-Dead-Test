@@ -276,12 +276,17 @@ cr_s	CONLOOP ca
 .endm
 
 ; CONRAM2: a round's last line out: the verdict, the screen's row 20
-; (ISFAULT); then the port off (CONOFF). Y is kept; uses A and X.
+; (ISFAULT; on a fault OVERVOLT, framemac.asm: over-voltage's line in
+; FAULT's place, asked afresh here: the specific-diagnoses plan's Task D1);
+; then the port off (CONOFF). Y is kept; uses A and X.
 .macro CONRAM2
 	ISFAULT cr_f
 	ldx #ca_vp-ca
 	jmp cr_v
-cr_f	ldx #ca_vf-ca
+cr_f	OVERVOLT cr_m
+	ldx #ca_vf-ca
+	jmp cr_v
+cr_m	ldx #ca_vm-ca
 cr_v	CONLOOP ca
 	CONOFF
 .endm

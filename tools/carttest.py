@@ -1248,7 +1248,9 @@ CHECKS = {
     # -again: the RAM test again from the menu (line 0, tape1's again: jmp
     # lowram, no entry): GO8M, S held at 22 s (no RAM test: test 1, then
     # the menu), START at 46, '0' at 48 (bank 0 again at 48.30 s), A1 at 0
-    # from 47 s; pb_safe and ctl_safe 47-55 s. -memback: the long memory
+    # from 47 s; pb_safe and ctl_safe 47-55 s, and bank_safe from bank 0's
+    # entry after 47 s (again reached: the fixed window alone would pass a
+    # run that never got there; Task 7's review). -memback: the long memory
     # test's way back (tape2's backcart: $D500, jmp $A000, entry): the long
     # test from the menu (--auto --walk 9, from 63.1 s), a key at 80 s (it
     # stops at its pass's end), its summary's key back to bank 0 (108.61 s
@@ -1264,7 +1266,8 @@ CHECKS = {
                                          mach + ['--kb', f'{GO8M_KEY},BE:22:1,32:48:0.3',
                                                  '--con', 'START:46', '--piaa1', '0',
                                                  '--piaaat', '47', '--ctllog'],
-                                         [pb_safe(47, 55), ctl_safe(47, 55)])
+                                         [pb_safe(47, 55), ctl_safe(47, 55),
+                                          bank_safe(0, 47, 6, 55)])
        for m, mach in (('xl', XL3), ('xe', XE3))},
     'pb-safe-suite-memback-a1-0-xl': ('diag-cart-8mbit.car',
                                       XL3 + GO8M + ['--auto', '--walk', '9', '--key', '80',

@@ -1,6 +1,7 @@
 ; The serial console's text in the console bank (conbank.asm; console.asm's
 ; CONRAM1 and CONRAM2 send it): a round's first line (the title, with the
-; build's version), the RAM line, and the verdict (the screen's row 20).
+; build's version), the RAM line, and the verdict (the screen's row 20:
+; PASS, FAULT, or over-voltage's MANY FAULTS line, text.txt's VERDICT MANY).
 ; ASCII, each line ended CR, LF and a 0 (not sent). A bank's bad bit is a
 ; digit CONRAM1 sends between ca_b<n> and ca_nl. All within 256 bytes of ca
 ; (X indexes it).
@@ -28,6 +29,7 @@ ca_nl	dta 13,10,0
 ca_vp	dta c'DEAD TEST -- PASS',13,10
 ca_vpe	dta 0
 ca_vf	dta c'DEAD TEST -- FAULT',13,10,0
+ca_vm	dta c'MANY FAULTS: CHECK THE POWER SUPPLY',13,10,0
 	.if *-ca>256
 	.error "the console's RAM lines: more than a page"
 	.endif

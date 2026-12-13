@@ -17,7 +17,10 @@
 ; its own screen (sq_o: the RAM's line, row 22's notice), no key looked at
 ; between beeps (spk_k, sq_ko), and after the code the ROM phase's turns,
 ; with the RAM good too (spk_end, sq_eo: RIDGO), then the next round.
-; "Out" is kept nowhere: each of those places asks the probe again. With nothing of POKEY's it needs
+; "Out" is kept nowhere: each of those places asks the probe again. With
+; over-voltage (POKEY and another unrelated part bad: framemac.asm's
+; OVERVOLT) the verdict comes first (sq_m; with POKEY out its own screen,
+; sq_mo, before the RAM's: Task D1). With nothing of POKEY's it needs
 ; no frame kernel: its screen is a display list ANTIC runs by itself
 ; (sp_dl), the title row (main.asm's scr, screen0.asm), one line (text.txt's
 ; SPK: build/dtextspk.asm) and the font (main.asm: FONTAT). No RAM, no
@@ -46,8 +49,18 @@ sk_col	SG_SK_COL
 ; skind: kind X at Y's position (the show bank's position logic, the
 ; same file); sk_pa: a pause position is a pause, no more (the words and
 ; the ROM phase's lines are timed on POKEY).
+; The first pause's note in an over-voltage round (framemac.asm's OVERVOLT;
+; the specific-diagnoses plan's Task D1): the code is over, and the screen
+; is chosen again (sq_p3, sq_scr with Y not 0): with POKEY out the RAM's
+; screen follows the verdict's for the three pauses (sq_o).
 	icl 'skind.asm'
-sk_pa	ldx #T_PAUSE
+sk_pa	cmp #1
+	bne sk_pp
+	tya
+	lsr
+	bcs sk_pp		; (its gap)
+	OVERVOLT sq_p3,1
+sk_pp	ldx #T_PAUSE
 	jmp skret
 
 ; The speaker (POKEY out: the show bank's probes failed; the design's
@@ -121,12 +134,15 @@ sq_go	lda #0
 	bne sq_lc
 sq_lf	lda #C_RED
 sq_lc	sta COLBK
-	P_POKEYOUT sq_o		; POKEY out (the out rule): its own screen
+sq_scr	P_POKEYOUT sq_o		; POKEY out (the out rule): its own screen
+	OVERVOLT sq_m,1		; over-voltage (below): the verdict over SPKLINE
 	SETDL sp_dl		; POKEY there, a part of it bad: the title and SPKLINE
 sq_on	lda #$22
 	sta DMACTL
-	ldy #0			; the code from the start
-	jmp skind
+	cpy #0			; (the round's start: Y as the phase gave it)
+	beq sq_c0
+	jmp sk_pp		; the first pause (sq_p3): on with it
+sq_c0	jmp skind		; the code from the start
 
 ; sq_o: POKEY out (probe.asm's P_POKEYOUT; the POKEY-out design, ruling
 ; F14): the round's screen while its code plays: the title, SPKLINE, the
@@ -139,9 +155,36 @@ sq_on	lda #$22
 ; asked first: its writes are failsafe) banks 2 and 3's results are not to
 ; be read from it: no RAM line then (sp_dlo; the bad-PIA round's own screen
 ; is the flow-first plan's Tasks 8-9).
-sq_o	P_PIAF sq_or,sq_op,sq_op
+; Over-voltage first (framemac.asm's OVERVOLT, with POKEY one part already:
+; the specific-diagnoses plan's Task D1): POKEY bad and another unrelated
+; part, and the verdict, MANY FAULTS: CHECK THE POWER SUPPLY, is the first
+; line under the title, in the blank row's place: with POKEY there sp_dlm
+; (the title, the verdict, SPKLINE), all round. With POKEY out the verdict
+; has a screen of its own, the loop's first: sp_dvo (the title, the
+; verdict, SPKLINE, row 22's notice) while the code plays, and then, from
+; the code's first pause (sk_pa: sq_p3 comes round to sq_scr again, Y not
+; 0), the RAM's screen as before for the three pauses (a RAM line's list
+; has no room for the verdict too: 28 more lists don't fit this bank).
+; Asked at the round's start and at that pause, and kept nowhere. No
+; words: the speaker can't say them yet (the flow-first plan's Task 12),
+; and the show bank's "check the power supply" is timed on POKEY.
+sq_o	cpy #0			; the first pause: the RAM's screen (below)
+	bne sq_o2
+	OVERVOLT sq_mo,1	; the round's start: over-voltage, the verdict's
+sq_o2	P_PIAF sq_or,sq_op,sq_op
 sq_op	SETDL sp_dlo
 	jmp sq_on
+sq_m	SETDL sp_dlm
+	jmp sq_on
+sq_mo	SETDL sp_dvo
+	jmp sq_on
+; sq_p3: the first pause of an over-voltage round (sk_pa): the screen off
+; while its list is changed (ANTIC must not fetch from a pointer half
+; written), then the choice again, sq_scr (sq_on turns it on and goes on
+; with the pause). With POKEY there it is sp_dlm again.
+sq_p3	lda #0
+	sta DMACTL
+	jmp sq_scr
 sq_or	B1MASK
 	beq sq_r2
 	cmp #$FF
@@ -431,6 +474,15 @@ sq_ko	iny			; after a gap; or POKEY out (D2): the next
 sp_dl	dta $70,$70,$70,$42,a(scr),$70,$42,a(DT_SPK_L),$41,a(sp_dl)
 	.if [sp_dl^[*-1]]&$FC00
 	.error "sp_dl crosses a 1K boundary"
+	.endif
+; sp_dlm: over-voltage with POKEY there (sq_m): the title row, the verdict
+; in row 1, the line.
+	.if [*&$3FF]>$3FF-18
+	.align $400
+	.endif
+sp_dlm	dta $70,$70,$70,$42,a(scr),$42,a(DT_VERDICT_MANY_L),$42,a(DT_SPK_L),$41,a(sp_dlm)
+	.if [sp_dlm^[*-1]]&$FC00
+	.error "sp_dlm crosses a 1K boundary"
 	.endif
 
 ; ho_pia: the hand-over's gate (main.asm's handover, P_PIAF: FX2) found the
