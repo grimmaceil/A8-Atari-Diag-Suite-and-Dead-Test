@@ -14,19 +14,25 @@ Read first, in this order:
    - the co-sim: in the worktree `C:/Users/you/atari-diag-cosim`, `.superpowers/sdd/2026-12-12-atari-pico-cosim/progress.md` (plan `docs/superpowers/plans/2026-12-12-atari-pico-cosim.md`, Tasks 1-7).
 3. **`.superpowers/results/README.md`:** every saved result. Compare my reports with these; don't re-run to find what I should see.
 
-Where things stood at the hand-off (2026-12-12, evening):
-- **On `_diag`:** v0.16.6 (`.car` 77eb6949). Each deploy is `python tools/build.py --deploy` and raises v0.16.N; v0.x is a pushed release, v0.16.x a local change round. Tell me each number and what to look for.
-- **Main line:**
-  - Done: the flow-first plan's Tasks 1-7; POKEY out loops (F14, its own plan `2026-12-12-pokey-out-first.md`, P1-P2); P_FRAME at any CPU speed (fix rounds 1-3).
-  - Running at the hand-off: **D1, over-voltage first** (an agent in this repo). Check `git log` and `.superpowers/sdd/2026-12-12-specific-diagnoses/task-D1-report.md`. If D1 is committed but unreviewed: its review, then deploy, then D2-D4.
-  - After them: the flow-first plan's Tasks 8-22. Task 8 and 9 cure the 14 known gaps; then 10 (done as P1), 11's rest, 12 (words on the speaker), 13-22.
-  - Also queued: test 1's self-check over the six plain banks (re-time 14 checks).
-- **Co-sim** (side mission; the Pico version of the diag is IN ADDITION to the Atarimax one):
-  - Tasks 1-6 done and reviewed: the cycle-exact Atari matches the fault core; replay; lockstep L1/L2 pass on both machines.
-  - Running at the hand-off: **Task 7, the proof** against the Fu 9000's TEST-LOG rows. Check the cosim worktree's `task-7-report.md`. Then its review, then the plan's final whole-branch review.
-  - The fork (`C:/Users/you/source/A8PicoCart-cosim`, branch `cosim-replay`) is under Mike's feature freeze: nothing to bigcart-all or main until the A8PicoCart session says its release is out.
-  - The Fu 9000 is getting tighter 800XL timings in that session: the co-sim's reference UF2 (v0.2.23, ruling R10) may move after its release.
-- **Process:** subagent-driven: an implementer, then a reviewer per task (`superpowers:subagent-driven-development`); fix rounds resume the implementer; every finding goes in the ledger.
+Where things stood at the hand-off (2026-12-12, late; nothing was running):
+- **On `_diag`:** v0.16.7 (`.car` 92e3871a). Each deploy is `python tools/build.py --deploy` and raises v0.16.N; v0.x is a pushed release, v0.16.x a local change round. Tell me each number and what to look for.
+- **Main line (all reviewed):**
+  - the flow-first plan's Tasks 1-7;
+  - POKEY out loops (F14; plan `2026-12-12-pokey-out-first.md`);
+  - P_FRAME at any CPU speed;
+  - D1, over-voltage first (v0.16.7). My ruling: no usable RAM plus one bad chip raises MANY FAULTS.
+- **Next, first: the cartridge has only 2 free banks (126-127).** D2-D4's part words ("random", "timer", "one"...) won't fit. Plan how to pack the word banks (or merge or drop words) before D2. Then D2, D3, D4 (plan `docs/superpowers/plans/2026-12-12-specific-diagnoses.md`).
+- **Then:** the flow-first plan's Tasks 8-22. 8-9 cure the 14 known gaps, among them the SELECT-reads-pressed restart that hides `overvolt.flt` on the 400/800 and 130XE settings. 11's rest; 12, words on the speaker; 13-22.
+- **Also queued:**
+  - test 1's self-check over the six plain banks (re-time 14 checks);
+  - the deferred minors in the ledgers.
+- **Co-sim** (the Pico version of the diag is IN ADDITION to the Atarimax one):
+  - Tasks 1-7 are done and reviewed.
+  - **Next: the plan's final whole-branch review** over both repos (the diag worktree `C:/Users/you/atari-diag-cosim`, branch `cosim`; the fork worktree `C:/Users/you/source/A8PicoCart-cosim`, branch `cosim-replay`), with the deferred minors in its ledger. Three are flagged for the final review: pollchange's width, judge()'s bank-3 gate, PicoLink's leaked pipe end.
+  - **Then merge `cosim` into `rom-id`** (Mike: "merge after next session"). Both changed `tools/sim.py`: a deliberate merge, then the bench.
+  - **The fork** is under the A8PicoCart session's feature freeze: nothing goes to bigcart-all or main until that session says its release is out. Its Fu 9000 is getting tighter 800XL timings, so the reference UF2 (v0.2.23, ruling R10) may move after the release.
+  - **Before any push:** `tools/ghdl/*.vhd` carry Mark Watson's non-commercial licence (noted in LICENSE and README on the cosim branch).
+- **Process:** subagent-driven (`superpowers:subagent-driven-development`): an implementer, then a Fable reviewer per task; fix rounds resume the implementer; every finding and ruling goes in the ledger.
 
 My rules (all in memory):
 - **Suites run on the bench, never all on this notebook** (it runs out of memory): `python tools/bench.py --build --nodeploy` builds on the bench's hub and runs every suite across the bench's machines, about 5 minutes. Single checks while working may run here. After Task 9, `bench.py --build` (no `--nodeploy`) deploys.
