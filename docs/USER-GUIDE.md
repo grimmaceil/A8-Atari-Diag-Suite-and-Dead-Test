@@ -947,9 +947,10 @@ keeps its own:
     be the PIA's A1: check it (below) along with the RAM;
   - with RAM and a bad PIA, the lines' screens (after the round) show
     the RAM rows (zero page, the stack, banks 2 and 3) and the rows under
-    the line as the PIA reads them, so a missing PIA can make them read
-    `BAD` at random: trust the round's own screen (bank 1 by itself,
-    `NOT CHECKED (PIA)`).
+    the line as the PIA reads them: with no PIA an XL/XE's say `ZERO PAGE
+    BAD`, `STACK BAD` and banks 2 and 3 `NO RAM` every time, a 400/800's
+    or a 130XE's at random. Trust the round's own screen (bank 1 by
+    itself, `NOT CHECKED (PIA)`).
 - **The full diag** checks the PIA too: just before its machine line,
   which then reads `FOUND: ? (PIA BAD)` (see [The top of every
   screen](#the-top-of-every-screen)), and from a tape or disk the RAM

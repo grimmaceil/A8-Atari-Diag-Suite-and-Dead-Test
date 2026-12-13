@@ -629,7 +629,7 @@ and 3 `OK` and rows 9-15 the RAM test's bytes at $4000. Task 8's
 bad-PIA round (below) cured most of it; what is left (`deadtest.py`'s
 `KNOWN_GAPS`, see [Running the suites](#running-the-suites), each with
 the task that cures it and pinned to its misses, a new miss inside one a
-FAIL), ten:
+FAIL), twelve:
 - `rid-pia-a1-noram`, `-xl`, `-xe`, `-quiet`, `-quiet-xl`,
   `rid-pia-a1h-noram`, `-xl` (A1 at 0 or 1, no RAM, each bus): the
   bad-PIA round shows and comes round, but the turns after it read the
@@ -642,9 +642,19 @@ FAIL), ten:
   named, but the turns' screens after it read the store through the PIA
   (banks 2 and 3 `OK`, rows 10-14 the RAM test's bytes at $4000): Task
   9's call C9 (the turns' rows 2-7 and 10-14 blank);
+- `np-a0-b2bad` (bank 2 bad, A0 at 0): the round right (bank 1 `OK`,
+  banks 2 and 3 `NOT CHECKED (PIA)`, `PIA BAD`), but the turns' screens
+  from 14.0 s show `BANK 2 ... OK` and `BANK 3 ... OK` beside `PIA BAD`:
+  Task 9's C9 (Task 8 first took it off as cured; it passed only because
+  sim.py's START at 1 s went on in the round's tune: the review's C1,
+  NOPICK since);
+- `np-turns-rows-xl` (no PIA, the RAM good, XL3; Task 8's review, I2):
+  the turns' rows 2-7 through a missing PIA on the XL's $FF bus, every
+  turn frame from 14 s (`ZERO PAGE  BAD`, `STACK      BAD`, banks 2 and 3
+  `NO RAM`, beside `ANY KEY=GO ON`): Task 9's C9;
 - `pk-late-pass-xl-nokey` (POKEY lost in an XL/XE pass's hold): Task 11.
-Task 8 took `rid-pia-a0`, `rid-pia-a0h` and `np-a0-b2bad` off (they
-pass) and `ridx-pia-a0` (its C and D turns' words rewritten to call C10:
+Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
+`ridx-pia-a0` (its C and D turns' words rewritten to call C10:
 no turn speaks its own phrase in a bad-PIA round). The guide says so
 under "The PIA's register selects" ("This build's known gaps").
 
@@ -696,7 +706,9 @@ its own after SPKBK (C15), assembled from the same sources with `NOPIA`:
   then with S not 0 the title, the RAM line by S alone (`console.asm`'s
   `CONRAMNP`: `RAM: BANK 1 NOT PROVED (PIA BAD)`, C18) and the verdict
   now, with S 0 nothing (the lines with its phrase, as a PIA-good
-  round's fault: R35); on to NOPIABK. Failing with Y > 0 (the show
+  round's fault: R35; so, as there, a key in NOPIABK's tune before its
+  first pause hands over with no serial lines for that round); on to
+  NOPIABK. Failing with Y > 0 (the show
   bank's phrase: the PIA let go since the round's probe): the phrase is
   dropped, on to NOPIABK with Y = 0. NOPIABK's phrase comes with A =
   `CB_NP` (`framemac.asm`; the show bank's `spk_c` gives A 0; XBANK keeps
@@ -725,9 +737,13 @@ its own after SPKBK (C15), assembled from the same sources with `NOPIA`:
   (`RIDEND`: the PIA's turn is the round's last). The rest of the
   turns' screens and stick reads are as before, through the PIA (Task
   9: C9's blank rows, `rdisp`'s probe; no key goes on in a turn until
-  then): with no PIA on a varying bus their zero page and stack rows read
-  `BAD` at random (`np-out-*` judge the round's own screens alone,
-  `offturn_never`: the 130XE's seeds 8 and 9 met it on the bench).
+  then): since Task 8 a RAM-good bad-PIA round reaches the turns (before,
+  its pause never ran them), and their rows 2-7 (the frame kernel's,
+  built without `NOPIA`) read through the PIA: with no PIA every frame on
+  the XL's $FF bus (`ZERO PAGE  BAD`, `STACK      BAD`, banks 2 and 3 `NO
+  RAM`, the known gap `np-turns-rows-xl`), at random on the 130XE's
+  (`np-out-*` judge the round's own screens alone, `offturn_never`: its
+  seeds 8 and 9 met it on the bench).
 Checks (`deadtest.py`; NOPICK in each with the RAM good: sim.py's START
 at 1 s falls in NOPIABK's tune, from 0.75 s, and goes on):
 `np-a1-{0,1}` and `-xl` (A1 from power-on: bank 1 `OK`, banks 2 and 3
@@ -743,7 +759,9 @@ hand-over, `pb_safe` and `ctl_safe` through the suite's boot), `np-b1np`,
 `-xl`, `-none` (M6: `NOT PROVED`, never `NO RAM`, `KEYS B1` on NOPIABK's
 screens), `np-serial-good`, `-none` (the console's lines by S), and the
 `pb-safe-a1-*` rows now come round too (`rounds(1, 90)`, carried from
-Task 6). `--static`: `static_nopia` (no PIA register in NOPIABK or
+Task 6; with NOPICK since the fix round, as every `pb-safe-{a0,a1}-*`
+row and `pb-safe-out-*`: without it they went on at 1.02 s and judged
+the suite, the review's I1). `--static`: `static_nopia` (no PIA register in NOPIABK or
 SPKNPBK), `static_handover`, `static_show_stores`, `static_ybit6`,
 `static_speaker`, `static_tables`, `static_os_part` take the two banks,
 `static_pia_writes` the new `P_PIAF`s (the show bank's `spk_n`, the

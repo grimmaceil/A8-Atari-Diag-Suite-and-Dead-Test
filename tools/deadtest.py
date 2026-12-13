@@ -1746,10 +1746,15 @@ CHECKS = {
     # waited for Task 8's NOPIABK, the ledger's carry: until then the show
     # bank read the sticks through the PIA, DDRA or PACTL under A1, "up and
     # down held", the screen off and the code begun again each frame; RED on
-    # 53ac36b's build). RED on Task 5's build (the table's
+    # 53ac36b's build). NOPICK in each, and in pb-safe-out-* (Task 8's review,
+    # I1): sim.py's START at 1 s falls in the bad-PIA round's tune, from
+    # 0.75 s, and goes on (bank 1 proved), so the windows judged the suite
+    # and rounds() was met by test 1's bank walk (bank 5 at 83.92 s). RED on
+    # Task 5's build (the table's
     # section 4): A1 at 0 on a 6520's reset, the cold start's $3C into DDRB
     # (the 130XE's PB4, PB5) and stage B's $FF (the OS ROM out) at 0.000 s
-    **{f'pb-safe-{f}-{v}-{m}-{r}': ('diag-cart-8mbit.car', mach + ['--pia' + f, v] + reset,
+    **{f'pb-safe-{f}-{v}-{m}-{r}': ('diag-cart-8mbit.car',
+                                    mach + ['--pia' + f, v] + reset + NOPICK,
                                     [pb_safe(0, 90), rounds(1, 90)])
        for f in ('a0', 'a1') for v in '01' for m, mach in (('xl', XL3), ('xe', XE3))
        for r, reset in (('core', []), ('real', ['--piareset', 'real']))},
@@ -1762,7 +1767,7 @@ CHECKS = {
     **{f'pb-safe-good-{m}': ('diag-cart-8mbit.car', mach + ['--piareset', 'real'],
                              [pb_safe_stagea(5)])
        for m, mach in (('xl', XL3), ('xe', XE3))},
-    **{f'pb-safe-out-{m}': ('diag-cart-8mbit.car', mach + ['--nopia'], [pb_safe(0, 60)])
+    **{f'pb-safe-out-{m}': ('diag-cart-8mbit.car', mach + ['--nopia'] + NOPICK, [pb_safe(0, 60)])
        for m, mach in (('xl', XL3), ('xe', XE3))},
     # p1 2b: A1 broken from power-on: nothing stored in the PIA; the RAM
     # test without a store (stageb.asm's sbns) proved bank 1 (S 0, sim.py's
@@ -1826,9 +1831,12 @@ CHECKS = {
     # gaps (KNOWN_GAPS, below) until then: c254f76's round still ran in
     # the old show bank and console bank, which read banks 2 and 3's masks
     # from the PIA the RAM test no longer writes, and stage A's rows from
-    # $4000 whether stage A ran or not. Since Task 8 np-a0-b2bad passes;
-    # np-a0-b1bad's round is right, but the turns' screens after it read
-    # the store through the PIA until Task 9 (call C9).
+    # $4000 whether stage A ran or not. Since Task 8 both rounds are right
+    # (NOPIABK), but the turns' screens after them read the store through
+    # the PIA (BANK 2 OK beside PIA BAD, from 14.0 s with bank 2 bad) until
+    # Task 9 (call C9): known gaps still. NOPICK in both (Task 8's review,
+    # C1): sim.py's START at 1 s falls in the bad-PIA round's tune and goes
+    # on with bank 1 proved, which hid np-a0-b2bad's miss.
     # - np-a0-b1bad: A0 at 0, bank 1's D4 stuck low (banks 2 and 3 good):
     #   bank 1 isn't proved, so banks 2 and 3 are NOT CHECKED (PIA), never
     #   OK; rows 10-14 stay blank and row 9 is never a RAM row (no row from
@@ -1841,13 +1849,13 @@ CHECKS = {
     # reads, the same code on both machines (seen: --xl --osrom @29F133F7
     # shows the same rows for both); Task 8's np-a1-*-xl and Task 9's
     # np-rom-*-xl are the cured round's XL checks.
-    'np-a0-b1bad': ('diag-cart-8mbit.car', ['--piaa0', '0', '--stuck', '1:5:0'],
+    'np-a0-b1bad': ('diag-cart-8mbit.car', ['--piaa0', '0', '--stuck', '1:5:0'] + NOPICK,
                     [(5, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
                      (5, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
                      never(r'BANK [23] \$[0-9A-F]{4}-\$[0-9A-F]{4}  OK', 60),
                      never(r'^( 9\|(ZERO PAGE|STACK|BANK)|1[0-4]\|\S).*', 60),
                      ever(re.escape(chipline('PIA', 'BAD: REGISTER SELECT')), 150)]),
-    'np-a0-b2bad': ('diag-cart-8mbit.car', ['--piaa0', '0', '--stuck', '2:5:0'],
+    'np-a0-b2bad': ('diag-cart-8mbit.car', ['--piaa0', '0', '--stuck', '2:5:0'] + NOPICK,
                     [(5, 'BANK 1 $0000-$3FFF  OK'),
                      (5, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
                      (5, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
@@ -1873,10 +1881,12 @@ CHECKS = {
     # no PIA on a varying bus (a real 800's, the 130XE's), the RAM good or
     # none: never a zero page or stack row BAD on the round's own screens
     # (they read the bus before: PACTL and PBCTL bit 0), bank 1 by S, round
-    # after round. (offturn_never: the turns' screens after the round still
-    # read those rows through the PIA, a random BAD on the 130XE's bus,
-    # seeds 8 and 9 on the bench, until the flow-first plan's Task 9 blanks
-    # them: its call C9)
+    # after round. (offturn_never: since Task 8 a RAM-good bad-PIA round
+    # runs the ROM phase's turns after it, and their screens (RIDTURN, built
+    # without NOPIA) read rows 2-7 through the PIA: every frame on the XL's
+    # $FF bus, at random on the 130XE's (seeds 8 and 9 on the bench), until
+    # the flow-first plan's Task 9 blanks them, its call C9: np-turns-rows-xl
+    # below holds that, a known gap)
     **{f'np-out-{b}-{r}-s{n}': ('diag-cart-8mbit.car',
                                 bus + ['--nopia', '--seed', str(n)] + ram + NOPICK,
                                 [offturn_never(r'(ZERO PAGE|STACK) +BAD', 120), (T_NP, want),
@@ -1886,6 +1896,17 @@ CHECKS = {
        for n in range(1, 13)},
     # the XL's $FF bus (its twin)
     'np-out-xl': ('diag-cart-8mbit.car', XL3 + ['--nopia'] + NOPICK, [(T_NP, NPB1), (T_NP, NPB2)]),
+    # the turns after a RAM-good bad-PIA round (Task 8's review, I2): their
+    # rows 2-7 are the frame kernel's, read through the PIA, so with no PIA
+    # on the XL's $FF bus every turn frame from 14 s shows ZERO PAGE BAD,
+    # STACK BAD and banks 2 and 3 NO RAM beside ANY KEY=GO ON. A known gap
+    # (KNOWN_GAPS: Task 9's call C9, the turns' rows 2-7 and 10-14 blank),
+    # deterministic, so the gap can't drop silently and Task 9 has its RED.
+    # (No twin: the 130XE's and the 400/800's varying bus shows it at random,
+    # np-out-*'s comment)
+    'np-turns-rows-xl': ('diag-cart-8mbit.car', XL3 + ['--nopia'] + NOPICK,
+                         [never(r'(ZERO PAGE|STACK) +BAD', 60),
+                          never(r'BANK [23] \$[0-9A-F]{4}-\$[0-9A-F]{4}  (OK|BAD|NO RAM)', 60)]),
     # a fresh key goes on with bank 1 proved (R31), the PIA out; with the
     # zero page bad (S $FF) never, at either press (a cover: v0.16.10's gate
     # refused both). The XL/XE's hand-over in a bad-PIA round: np-a1-real-key-*
@@ -4662,12 +4683,17 @@ CHECKS = {
 # with no RAM too, rid-pia-a1h-noram and -xl, pinned to their misses from
 # a run on e4ed5e6's build (A1 at 0's three): thirteen.
 # The flow-first plan's Task 8 (the bad-PIA round, NOPIABK) cured
-# rid-pia-a0, rid-pia-a0h and np-a0-b2bad (they pass, off the list), and
+# rid-pia-a0 and rid-pia-a0h (they pass, off the list), and
 # ridx-pia-a0 (its C and D turns' words rewritten to call C10: unspoken in
 # a bad-PIA round); the rest re-pinned to the misses Task 8's build leaves
 # (A1 with no RAM: the round comes round now, so its ONEROUND miss is gone,
 # but the turns' stick read still ends them at their first frame;
 # np-a0-b1bad: the round's rows right, the turns' screens not yet): ten.
+# Task 8's fix round 1 (its review, C1 and I2): np-a0-b2bad back on the
+# list (it passed only by sim.py's START at 1 s, which went on in the
+# bad-PIA round's tune; with NOPICK the turns' screens show BANK 2 OK), and
+# np-turns-rows-xl new (the turns' rows 2-7 read through a missing PIA on
+# the XL's $FF bus), both pinned to Task 9's C9: twelve.
 PIALINE = chipline('PIA', 'BAD: REGISTER SELECT')
 ONEROUND = 'by {} s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds after the first'
 KNOWN_GAPS = {
@@ -4729,6 +4755,19 @@ KNOWN_GAPS = {
                     "rows 10-14 the RAM test's bytes at $4000",
                     ["by 60 s: seen 'BANK 2 $4000-$7FFF  OK'",
                      "by 60 s: seen '10|~~~~~~~~OS $D800   FASTCHIP        NOT A'"]),
+    'np-a0-b2bad': ("Task 9's C9 (the turns' screens: rows 2-7 and 10-14 blank)",
+                    'A0 at 0, bank 2 D4 (bank 1 good): the bad-PIA round right (Task 8: '
+                    "bank 1 OK, banks 2 and 3 NOT CHECKED (PIA), PIA BAD), but the turns' "
+                    'screens after it read the store through the PIA: BANK 2 and 3 OK '
+                    'beside PIA BAD from 14.0 s (back on the list in Task 8\'s fix round: '
+                    "it had passed only by sim.py's START at 1 s)",
+                    ["by 60 s: seen 'BANK 2 $4000-$7FFF  OK'"]),
+    'np-turns-rows-xl': ("Task 9's C9 (the turns' screens: rows 2-7 and 10-14 blank)",
+                         "no PIA, the RAM good, XL3: the turns' rows 2-7 read through the PIA "
+                         '($FF): ZERO PAGE BAD, STACK BAD, banks 2 and 3 NO RAM on every turn '
+                         'frame from 14 s (Task 8\'s review, I2)',
+                         ["by 60 s: seen 'ZERO PAGE  BAD'",
+                          "by 60 s: seen 'BANK 2 $4000-$7FFF  NO RAM'"]),
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
