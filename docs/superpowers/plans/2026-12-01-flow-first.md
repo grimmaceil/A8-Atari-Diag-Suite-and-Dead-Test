@@ -157,7 +157,8 @@ Short names: **guide** `docs/USER-GUIDE.md`, **dev** `docs/DEVELOPMENT.md`, **So
   - FX1's store; `LIVE`'s numbers; the 8K check at $3F00;
   - `ho_go`'s $033D-$033F (in every bank that hands over);
   - the console bank's results page (B+$280-$3BF of the good page; it was B+$100-$23F until the specific-diagnoses plan's Task D2 put row 15, the detail row, at B+$0F0-$117);
-  - F6's count, behind `RAMOK`.
+  - F6's count, behind `RAMOK`;
+  - the show bank's counts' watchdog, B+$40C of bank 1's page, behind `RAMOK` (Task 11's fix round 1, ruling T11-3).
   R50's stores go (Task 8).
 - **"Halt on RAM failure":** nothing hands over unless this round's RAM test proved bank 1, zero page and the stack (from Task 4, S = 0).
 - **Every new test paints its part's crumb at its start** (Task 3's scheme).
@@ -192,7 +193,7 @@ Free = FONTAT less the code's end. Each task records its banks' figures; a task 
 | `NOPIABK`, `SPKBK`, `SPKNPBK` | new | `SPKBK` about 2K | each about the show bank's or the speaker's size | 1K |
 | DEADBK (stage B) | 2,698 | | 2: -30; 3: -20; 6: `P_PIAF`, `sbns` -700; 14: stuck sample and warning -150 | 1K |
 | stage A's banks 7-9 | 310 | | 3: -20; 6: `ch_pia` out +80; 14: `R_STUCK`, row 13 -40; 15: `R_PLAYS` -10; 16: 16 passes -100 | 100 (d3 17's `R_PCOL`) |
-| the console bank | about 5.5K | | 8: routing -100; 11: results page -400 | 3K |
+| the console bank | about 5.5K | | 8: routing -100; 11: results page -400 (it took -2,000) | 2K (ruling T11-2: was 3K; no later task here touches it) |
 | a turn's display bank | 3K+ | | 3: -20; 9: `P_PIAF`, the PIA's code -300; 10: `lineshow.asm` -500; 13: -150 | 1K |
 | the word banks | (full) | | 12: +5 bytes a page; C7's stop is today's size | if they grow, `CHIPBK` and `KBBK` move (C15) |
 | cartridge bank 0; the system banks; KBBK | 354; 130, 73; 2,994 | | 7, 17-21: move code to new banks rather than shave | |
@@ -680,9 +681,9 @@ With POKEY out the speaker's round shows one line, stage A's results sit unseen,
 - `show.asm`:
   - `spdone`'s `P_TIMER`;
   - the RAM screen's heartbeat in `TIMERX`, `ph_t`, `sd_w`, `snd`, `rsnd`; a miss -> `SHOW0`;
-  - the phase entry `SPK_PICK`.
+  - the phase entry `SPK_PICK` (as built: A $5C at the phase 0 entry, Y 0: the node space is full; and `SPK_OV`, fix round 1).
 - `ramcode.asm`: `WORKSPAN` reserves B+$280-$3BF (it ends where `R_FRAG`, B+$3C0, begins).
-- `tools/build.py`: `SPK_PICK` is a node no phrase uses.
+- `tools/build.py`: `SPK_PICK` is a node no phrase uses. (As built: not a node, the node space being full since D2 and Task 9; A $5C with Y 0 at the show bank's phase 0, whose two ways in both set A: no `build.py` change.)
 
 **Interfaces:**
 - `P_POKEYQ fail` (A, X): IRQST OR #$0F reads $FF on 8 reads running.

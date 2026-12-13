@@ -30,7 +30,13 @@ name, and every screen shows it at the right of the title bar.
       2 runs: `ANY KEY=GO ON` on the keys line, else `START=GO ON`), and
       the fault is spoken after the code ("pokey timer four bad"); then
       the next round, or with no RAM the lines (spoken). A key while those
-      words play only stops them.
+      words play only stops them. With another part bad too, "check the
+      power supply" comes first (Mike's D1).
+    - A timer 4 that dies alone in the middle of a note, a pass's hold or a
+      fault's quiet no longer leaves the round there for good: with bank 1
+      good each wait is bounded (about 4 s), the round starts again on the
+      speaker and the next names `BAD: TIMER 4`. With bank 1 not proved it
+      still stays: a known gap (`pk-t4from-noram`, `-xl`).
     - With no RAM at all and POKEY out, the lines start at the code's
       second pause, a few seconds sooner.
     - A POKEY whose timer 2 is dead takes the speaker's round too, and
@@ -40,7 +46,8 @@ name, and every screen shows it at the right of the title bar.
       `pk-out-start-xl`, `pk-t4`, `-xl`, `pk-t4-kb`, `-xl`,
       `pk-t4-noram`, `pk-late-pass-xl-nokey`, `pk-late-b2d4-xl`,
       `two-pia-pokey`, `pk-t2dead`, `-xl`, `pk-t2dead-noram`, `-xl`
-      (`sim.py --pokeyt2dead`).
+      (`sim.py --pokeyt2dead`), `ov-pokeyt4` (its words), `-noram`, `-xl`,
+      `pk-t4from-pass`, `-xl`, `pk-t4from-noram`, `-xl` (known gaps).
   - **One misread of the PIA can't pass a bad bank** (the flow-first
     plan's Task P1). On the 8 Mbit cartridge the dead test keeps bank 2's
     and bank 3's RAM results in the PIA while it is good, and the PIA's

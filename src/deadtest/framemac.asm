@@ -194,6 +194,11 @@ CB_NP	= $4E
 ; bank's cb_out, which loads A 0 (conbank.asm). Not NOPIABK's (its phase 0
 ; has many ways in): the bad-PIA round's speaker has no words.
 SPK_PICK = $5C
+; SPK_OV: the same way in, an over-voltage round (OVERVOLT: two parts or
+; more): "check the power supply" first (show.asm's sh_ovy), then the
+; fault's phrase (sh_ovn: P_TIMER fails, so spkf); Mike's D1 (the flow-
+; first plan's Task 11, fix round 1, ruling T11-1).
+SPK_OV	= $6B
 
 ; The results page (the flow-first plan's Task 11, call C16; review I4): with
 ; POKEY's probes failed at a round's start (POKEY out, or its timer 4 dead)

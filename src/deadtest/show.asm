@@ -198,7 +198,17 @@ sh_ovy	ldx #RIDW_check_supply
 	ldy #SN_OV
 	.endif
 	jmp XBANK
+; sh_ovn: the over-voltage line is over (spk_n with SN_OV, NOPIABK's
+; SN_OVNP). The speaker's bank also asks for it (its first pause with
+; POKEY's voice working and its timer 4 dead: main.asm's phase 0 with A
+; SPK_OV; the flow-first plan's Task 11, fix round 1, ruling T11-1: Mike's
+; D1, "check the power supply" the first words): there the tune, timed on
+; timer 4, can't come, so with POKEY's timer failing (P_TIMER) the fault's
+; own phrase now (spkf, Y 0), then spdone as for SPK_PICK.
 sh_ovn
+	.ifndef NOPIA
+	P_TIMER sh_ovp
+	.endif
 	.endif
 	KSETUP			; (lineshow.asm: the font, player 0, the screen on)
 	ldy #Y_TUNE		; the tune from the start
@@ -301,7 +311,7 @@ snd	lda IRQST
 	beq sn_t
 	jmp frame
 	.else
-snd	KBEAT hb_m,2,4,frame
+snd	KBEAT hb_m,2,4,wd_in
 	.endif
 sn_t	tya
 	and #1
@@ -363,14 +373,22 @@ skr1	sta AUDC1
 	beq skr2		; (a pause: the border as it is)
 	sta COLBK
 skr2	TIMERX sk_lnl,sk_lnh
+	.ifdef STANDALONE
 	jmp frame
+	.else
+	jmp wd_go		; (the count's watchdog, then the frames)
+	.endif
 sk_gap
 	.ifndef STANDALONE
 	lda #$09		; a gap: at 15 kHz (voice 1 silent)
 	sta AUDCTL
 	.endif
 	TIMERX sk_gpl,sk_gph
+	.ifdef STANDALONE
 	jmp frame
+	.else
+	jmp wd_go
+	.endif
 
 ; sdone: past the tune's end. A pass: its words, then its hold, then the
 ; next round (ph_n; the standalone stays, quiet); a fault plays its code
@@ -405,7 +423,7 @@ ph_t	lda #$09		; POKEY's voices 3 and 4 joined at 15 kHz (TIMERX's
 	lda #>T_PASSH		; starts the round again, the flow-first plan's
 	sta AUDF1+6		; Task 11)
 	HBEAT
-	jmp frame
+	jmp wd_go
 	.else
 	jmp handover
 	.endif
@@ -774,7 +792,7 @@ sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 	lda #>31399
 	sta AUDF1+6
 	HBEAT			; (with the heartbeat: rsnd's KBEAT)
-	jmp frame
+	jmp wd_go
 	.endif
 	.endif
 
@@ -792,7 +810,7 @@ rdisp	jmp tick
 ; tells the wait from the tune by it, not by a bit of its own (Y bit 6 is
 ; free: the flow-first plan's call C2).
 RS_Y	= $3E			; (Y bits 0-5: position 31, the note)
-rsnd	KBEAT hb_m,2,4,frame	; (the heartbeat first, then the time: snd's look)
+rsnd	KBEAT hb_m,2,4,wd_in	; (the heartbeat first, then the time: snd's look)
 rn_e	ldx #DEADBK		; done: the next round
 	ldy #0
 	jmp XBANK
@@ -811,9 +829,51 @@ hb_m	lda #AUD_OFF
 	sta AUDC1
 	lda #0
 	sta DMACTL
-	ldx #SHOW0
+	.ifdef NOPIA		; (NOPIABK: the next round, not the console bank's
+	ldx #DEADBK		; routing again: its probe could pass an
+	.else			; intermittent PIA in the middle of a bad-PIA round,
+	ldx #SHOW0		; I-N1; the fix round's M1)
+	.endif
 	ldy #0
 	jmp XBANK
+
+; The counts' watchdog (the flow-first plan's Task 11, fix round 1, ruling
+; T11-3: a fault is never a dead end). The heartbeat is timer 2, so a timer
+; 4 that dies in the middle of a count (a note, a gap, the pass's hold, the
+; fault's quiet) leaves its bit up and every look "not yet": the round
+; stayed there for good (older than Task 11: the poll before it had the
+; same wait). So each count also has a bound in frames, kept where this
+; round's RAM test proved bank 1 (S 0, as F6's count: RAMOK): WD_AT in its
+; page at $0400 (stage A's R_N, its scratch, free after it), set 0 as the
+; count starts (wd_go) and counted at each look that finds the time not up
+; (wd_in); at 256 (4.3 s on NTSC, 5.1 s on PAL: the longest count is the
+; pass's hold's part, 3.18 s) the count never came: POKEY's timer 4 is
+; taken as dead for the rest of the round, as a miss (hb_m: the round again
+; from the console bank, whose P_TIMER then fails: the speaker's round).
+; With bank 1 not proved there is nowhere to count (no register is free: Y
+; the tune's state, A and X the kernel's each frame): that wait stays
+; unbounded, a known gap (deadtest.py's KNOWN_GAPS: pk-t4from-noram,
+; -xl). Uses X.
+WD_AT	= $0400+$40C
+wd_go	RAMOK wg_y
+	jmp frame
+wg_y	ldx #0
+	stx WD_AT
+	jmp frame
+wd_in	RAMOK wi_y
+	jmp frame
+wi_y	inc WD_AT
+	beq wi_x
+	jmp frame
+wi_x	jmp hb_m		; (256 looks: timer 4's count never came)
+
+; sh_ovp: the over-voltage line was the speaker's bank's (sh_ovn's
+; P_TIMER failed): the fault's phrase, picked as at a pause (Y 0: no
+; START-released bit; the PIA-good bank only, the speaker's SPK_OV).
+	.ifndef NOPIA
+sh_ovp	ldy #0
+	jmp spkf
+	.endif
 
 ; rid_go: with no RAM anywhere, in the fault round's pause, the ROM phase
 ; (romid/common.asm): the regions and the chips, a turn at a time, each in

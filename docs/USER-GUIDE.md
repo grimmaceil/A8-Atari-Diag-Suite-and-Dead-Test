@@ -607,7 +607,7 @@ walking the menu. So it stays in the dead test and loops by itself,
 round after round:
 
 1. `TESTING THE RAM`, as always.
-2. The code on the console speaker (about 16 s with RAM, 9 s with none).
+2. The code on the console speaker (about 16 s with RAM, 7 s with none).
    With RAM that passed, every result is on screen while it plays: the
    title, `DEAD TEST -- FAULT` (or `MANY FAULTS: CHECK THE POWER SUPPLY`
    when another part is bad too: see [Many faults at once: check the
@@ -659,8 +659,13 @@ zero page or the stack bad it never goes on. With no RAM anywhere, after
 the words come the lines of [With no RAM at all](#with-no-ram-at-all):
 each on the plain screen, spoken, POKEY's naming its part, then the next
 round. SELECT or down plays the code from the start, OPTION or up turns
-the screen off while held. Nothing goes out on the serial console (its
-clock is timer 4). A POKEY whose timer 2 is dead goes the same way (the
+the screen off while held. The serial console may stay silent: its
+clock is timer 4 (the round's lines go out with the words where the chip's
+timer 4 still counts and only its interrupt is lost). In a round where
+another part is bad as well, the words begin with "check the power
+supply" (see [Many faults at once: check the power supply
+first](#many-faults-at-once-check-the-power-supply-first)). A POKEY whose
+timer 2 is dead goes the same way (the
 tune and the lines need it too), with no words (they need it) and
 `START=GO ON  SELECT=TONES  OPTION=FLASH` (its keyboard isn't trusted).
 
@@ -671,6 +676,12 @@ running out, POKEY has gone), and at the next press at the latest
 otherwise: the round starts again as POKEY out's, on the speaker, with
 the results screen. On that screen the chips' row is the round's own,
 from before POKEY went: it can still say `POKEY OK` until the next round.
+A timer 4 that dies alone in the middle of such a count (POKEY still
+there) is caught after about 4 s with bank 1 good (the count is bounded
+in frames, kept in bank 1's RAM): the round starts again on the speaker,
+and the next round names `POKEY      BAD: TIMER 4`. **A known gap in this
+build:** with bank 1 not proved there is nowhere to keep that count, and
+the round stays on its note until the machine is turned off.
 
 The beeps come out a little lower and longer than the tune's
 (the speaker's are timed by counting, and the machine's own memory
@@ -760,9 +771,9 @@ and the bottom line, while the code beeps on the speaker; after its
 notes the screen with the RAM's line follows, and then every other test
 on a screen of its own. With POKEY there but a part of it bad, the
 verdict is under the title all round too (the results screen with RAM,
-the speaker's screen without); the words after the code name one bad
-part, as a single fault's would ("check the power supply" is spoken only
-before the tune, which needs POKEY's timer).
+the speaker's screen without), and after the code "check the power
+supply" is spoken first, then the first bad part (POKEY's voice needs only
+its other timers).
 
 **With GTIA out** a 400/800 or a 130XE reads its console keys at random:
 the screen flickers, and the code starts again and again (the machine
@@ -854,11 +865,12 @@ for a time the processor counts. It stays about 1.5 s, is spoken if
 POKEY's voice and the line clock still work, then stays about 3 s more
 (about 4.7 s in all when it isn't spoken). That covers:
 
-- POKEY going out in the middle of a round, or its timer 4 dying (the
-  round starts again on the speaker, within a frame where it was timing
-  a note or a hold on POKEY, else at the next round: see
-  **With POKEY out** above; with POKEY out altogether these lines are
-  every round's, with their own bottom line, and no key is read);
+- POKEY going out in the middle of a round (the round starts again on
+  the speaker, within a frame where it was timing a note or a hold on
+  POKEY, else at the next round), or its timer 4 dying (with bank 1 good
+  within about 4 s; see **With POKEY out** above, and its known gap with
+  bank 1 not proved); with POKEY out altogether these lines are every
+  round's, with their own bottom line, and no key is read;
 - an ANTIC whose line counter is stuck: the lines are readable now,
   and still spoken;
 - no ANTIC at all: no picture, but every line still takes its time,

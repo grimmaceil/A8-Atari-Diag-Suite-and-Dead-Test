@@ -1249,6 +1249,8 @@ CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
 T_T4GO = 22.5           # (spk-t4dead-fault, ho-t4*: START inside the second round's code,
 DT4 = round(T_T4GO - T_GO, 2)   # timer 4 dead; DT4 its lateness against carttest's T_GO)
+T_T4OVGO = 24.5         # (ho-ramchips-row12: the same with GTIA dead too, an over-voltage
+DT4OV = round(T_T4OVGO - T_GO, 2)   # round, its words 1.6 s longer: Task 11's fix round 1)
 ALLHELD = ['--con', 'START:0:999,SELECT:0:999,OPTION:0:999',     # every input held from 0 s
            '--joy', 'UP:0:999,DOWN:0:999,LEFT:0:999,RIGHT:0:999,FIRE:0:999']
 O8 = [('OD8', line('OS $D800', 'REV A/B, ANY', 'PASS')), ('OE0', line('OS $E000', 'REV B NTSC', 'PASS')),
@@ -3402,13 +3404,19 @@ CHECKS = {
     # goes on to test 1 (NOT JUDGED), START 7 s on the menu (fail 2 3), 8 3 s
     # on the results page.
     # (1c88b5d: no part named on the summary or the results page)
-    # (Task 11: the first START at T_T4GO, the stuck bits and every time
-    # after DT4 later: the chips bank's entry 44.48 s and 49.18 s, measured)
+    # (Task 11: the first START in the second round's code, the stuck bits
+    # and every time after DT4OV later. Since its fix round 1 (ruling
+    # T11-1) this over-voltage round (GTIA and POKEY's timer 4) speaks
+    # "check the power supply" before its part, about 1.6 s more: the
+    # second round's code from 21.89 s and 23.45 s, so the press is
+    # T_T4OVGO, 24.5 s (T_T4GO's 22.5 s fell in the XL's RAM test); the
+    # hand-over 24.51 s and 24.50 s, the chips bank 46.48 s and 51.17 s,
+    # measured)
     **{f'ho-ramchips-row12{t}': ('diag-cart-8mbit.car',
                                  m + ['--gtiadead', '--pokeyt4dead', '--stuck', '4000-C000:5:0',
-                                      '--stuckat', f'{19 + DT4:.2f}', '--kb', f'35:{k8}:0.2',
-                                      '--con', f'START:{T_T4GO},START:{s1},START:{s2}'],
-                                 [handed(T_T4GO, T_T4GO + 0.5), (s1, 'FAILURES: 4'),
+                                      '--stuckat', f'{19 + DT4OV:.2f}', '--kb', f'35:{k8}:0.2',
+                                      '--con', f'START:{T_T4OVGO},START:{s1},START:{s2}'],
+                                 [handed(T_T4OVGO, T_T4OVGO + 0.5), (s1, 'FAILURES: 4'),
                                   (s1, 'RAM FAILED  GTIA POKEY BAD'),
                                   notes(at, round(at + 2 + notes_span(RAMCHIPS), 2), RAMCHIPS,
                                         quiet=True),
@@ -3419,7 +3427,7 @@ CHECKS = {
                                   ('ev', at, k8 + 5, 0xD01A, 0xC8, 'max', 0),
                                   ('ev', at, k8 + 5, 0xD01A, 0xCC, 'max', 0),
                                   ('ev', at, k8 + 5, 0xD200, 81, 'max', 0)])
-       for t, m, at in (('', [], 39.5 + DT4), ('-xl', XL3, 44.3 + DT4))
+       for t, m, at in (('', [], 39.5 + DT4OV), ('-xl', XL3, 44.3 + DT4OV))
        for s1, s2, k8 in [presses(at, RAMCHIPS)]},
     # no fault: the pass goes on (GO8M's key in its hold, since the
     # flow-first plan's Task 2; by itself before), the chips answer, and the
@@ -3911,6 +3919,23 @@ CHECKS = {
     **{f'pk-t2dead{x}-noram': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeyt2dead'],
                                [plainshow(15, 120), ever(re.escape(chipline('PIA', 'OK')), 120),
                                 rounds(1, 120)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # Timer 4 dying in the middle of a round (sim.py's --pokeyt4from; the
+    # flow-first plan's Task 11, fix round 1, ruling T11-3): the heartbeat is
+    # timer 2, so the count timer 4 was timing never ended and the round
+    # stayed there for good. Now each count has a bound in frames, kept in
+    # bank 1's proved page (show.asm's wd_go, wd_in: 256 looks): with the RAM
+    # good, timer 4 dead from 6 s in the pass's hold, the round starts again
+    # as the speaker's (POKEY's timer 4 taken as dead), and the next round's
+    # stage A names it (BAD: TIMER 4); no hand-over. With no RAM (timer 4
+    # dead from 4 s, in the code's tune) there is nowhere to count: a known
+    # gap (KNOWN_GAPS)
+    **{f'pk-t4from-pass{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4from', '6'],
+                              [rounds(1, 60), ever(re.escape(pokline(8)), 60),
+                               ('out', '!hand-over at', 60)])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'pk-t4from-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeyt4from', '4'],
+                               [rounds(1, 60), ever(re.escape(chipline('PIA', 'OK')), 60)])
        for x, m in (('', []), ('-xl', XL3))},
     # ... with no RAM (a cover since the specific-diagnoses plan's Task D2:
     # the turns after the code; since Task 11 after the first pause's words,
@@ -4461,9 +4486,21 @@ CHECKS = {
                                   plainshow(20, 30)])
        for t, m in (('-800', BUS800), ('-xl', XL3))},
     # POKEY there with its timer 4 dead (the speaker's screen with its keys)
-    # and GTIA's collisions dead: the verdict in row 1 too
+    # and GTIA's collisions dead: the verdict in row 1 too. Since the
+    # flow-first plan's Task 11 POKEY's voice speaks at the code's first
+    # pause, and in an over-voltage round "check the power supply" first
+    # (its fix round 1, ruling T11-1: Mike's D1), then the fault's part
+    # ("gtia bad": stage A's lowest bit); with no RAM (POKEY and the RAM
+    # are two parts, GTIA a third) the same, the part "bank one no ram"
     'ov-pokeyt4': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--gtiadead'],
-                   [ever(r'^ 1\|' + re.escape(MANYLINE) + r'\n 2\|' + re.escape(SPKLINE), 20)]),
+                   [ever(r'^ 1\|' + re.escape(MANYLINE) + r'\n 2\|' + re.escape(SPKLINE), 20),
+                    firstword('check_supply', 22, 1.5),
+                    spoken(['check_supply', 'gtia', 'bad'], 25)]),
+    **{f'ov-pokeyt4-noram{x}': ('diag-cart-8mbit.car',
+                                m + ['--ram', '0', '--pokeyt4dead', '--gtiadead'],
+                                [firstword('check_supply', 22, 1.5),
+                                 spoken(['check_supply', 'bank', 'd1', 'no_ram'], 25)])
+       for x, m in (('', []), ('-xl', XL3))},
     # One fault alone never raises it (NOTOV: no row 20 or row 1 with it, no
     # serial line, the word never). The PIA out alone, which on a 400/800's
     # and a 130XE's varying bus reads as bad RAM rows too (banks 2 and 3's
@@ -5358,8 +5395,20 @@ CHECKS = {
 # rows blank), and rid-pia's store line is S's alone (a bad PIA keeps no
 # result). One left, Task 11's, which it cured (pk-late-pass-xl-nokey: the
 # RAM screen's heartbeat ends a pass's hold whose POKEY is gone): none.
+# Task 11's fix round 1 pinned two (timer 4 dying mid-count, no RAM).
 ONEROUND = 'by {} s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds after the first'
 KNOWN_GAPS = {
+    # Task 11's fix round 1 (ruling T11-3): timer 4 dying alone in the middle
+    # of a count with bank 1 not proved: the count's watchdog needs a byte of
+    # RAM (show.asm's wd_go, wd_in; with bank 1 proved cured: pk-t4from-pass),
+    # and no register is free (Y the tune's state, A and X the kernel's every
+    # frame). Pinned to its misses; the cure is a later task's, by ruling
+    **{n: ("a later task, by the coordinator's ruling (Task 11's fix round 1 found no "
+           "free state with bank 1 not proved)",
+           'timer 4 dying in the middle of a count with no RAM: the round stays on its note',
+           [ONEROUND.format(60),
+            "by 60 s: never a line matching " + repr(re.escape(chipline('PIA', 'OK')))])
+       for n in ('pk-t4from-noram', 'pk-t4from-noram-xl')},
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
@@ -5971,7 +6020,10 @@ def static_show_stores(table):
     right after LDA $0813, ORA #$20 and behind a B1MASK (TSX, TXA, BNE to
     sp_nm): R_ROMBAD bit 5, the round's mark that the rest of it is
     NOPIABK's (Task 9's fix round 2, ruling I-N1: the show bank's spk_n asks
-    it before its probe); and each one's ho_go's $033D-$033F (the XL/XE OS's
+    it before its probe); in the two show banks the counts' watchdog
+    (show.asm's wd_go and wd_in, behind a RAMOK: STX and INC of WD_AT,
+    $080C, bank 1's page; the flow-first plan's Task 11, fix round 1,
+    ruling T11-3); and each one's ho_go's $033D-$033F (the XL/XE OS's
     warm-start bytes, after the gate). No zero page."""
     bad, said = [], []
     goers = go_banks()
@@ -5990,7 +6042,7 @@ def static_show_stores(table):
         tail = code.find(bytes([0x4C, 0xE0, 0xBF]), go - 0xA000) + 0xA000
         live = {b + c for b in ((0x0400,) if bank == syms.get('NOPIABK')
                                 else (0x0400, 0x4000, 0x8000)) for c in range(160, 200)}
-        named = {'FX1': [], 'LIVE': [], '8K': [], 'HO_GO': [], 'MARK': []}
+        named = {'FX1': [], 'LIVE': [], '8K': [], 'HO_GO': [], 'MARK': [], 'WDOG': []}
         spk = 'SPK_LOOP' in lab
         for pc, mnem, mode, arg in lst_stores(path.with_suffix('.lst'), table):
             zp = mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny')
@@ -6003,6 +6055,9 @@ def static_show_stores(table):
                 named['LIVE'].append(pc)
             elif sta and arg == 0x3F00 and bank in shows:
                 named['8K'].append(pc)
+            elif (mnem in ('STX', 'INC') and mode == 'abs' and arg == WD_AT0
+                  and bank in shows and lab.get('WD_GO', 0x10000) <= pc < lab.get('WI_X', 0)):
+                named['WDOG'].append(pc)
             elif sta and 0x033D <= arg <= 0x033F and go <= pc < tail:
                 named['HO_GO'].append(pc)
             elif (sta and arg == R_ROMBAD0 and bank == syms.get('NOPIABK')
@@ -6018,12 +6073,16 @@ def static_show_stores(table):
                        + ("FX1's one" if bank not in shows else "none (the speaker banks' alone)"))
         if not named['LIVE'] if bank in shows else named['LIVE']:
             bad.append(f"dead{bank}: LIVE's stores {len(named['LIVE'])}")
+        if len(named['WDOG']) != (2 if bank in shows else 0):
+            bad.append(f"dead{bank}: {len(named['WDOG'])} watchdog stores (WD_AT), not "
+                       + ("wd_go's STX and wd_in's INC" if bank in shows else 'none'))
         if len(named['MARK']) != (bank == syms.get('NOPIABK')):
             bad.append(f"dead{bank}: {len(named['MARK'])} marks (R_ROMBAD bit 5), not "
                        + ("NOPIABK's one" if bank == syms.get('NOPIABK') else 'none'))
         said.append(f"dead{bank}: FX1's {len(named['FX1'])}, "
                     f"LIVE's {len(named['LIVE'])}, the 8K check's {len(named['8K'])}, "
-                    f"ho_go's {len(named['HO_GO'])}, the mark's {len(named['MARK'])}")
+                    f"ho_go's {len(named['HO_GO'])}, the mark's {len(named['MARK'])}, "
+                    f"the watchdog's {len(named['WDOG'])}")
     print(f"the writes below $A000 of the show bank, SPKBK, NOPIABK and SPKNPBK: to stage A's "
           f"results only FX1's in spk_loop, behind a RAMOK, and NOPIABK's mark in its spk_n, "
           f"behind a B1MASK ({'; '.join(said)}); "
@@ -6853,6 +6912,7 @@ def static_os_part():
 
 
 R_ROMBAD0 = 0x0400 + 0x413       # stage A's R_ROMBAD with its page at $0400 (ISFAULT's look)
+WD_AT0 = 0x0400 + 0x40C          # the counts' watchdog, bank 1's page (show.asm's WD_AT: Task 11)
 R_UNST0 = 0x0400 + 0x42C         # stage A's R_UNST there (OVERVOLT's look, with R_ROMBAD's: Task D1)
 
 

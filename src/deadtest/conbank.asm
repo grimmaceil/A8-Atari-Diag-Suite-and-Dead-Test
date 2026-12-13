@@ -336,8 +336,10 @@ cb_out	lda #0			; on to the show bank, Y as it came; A 0, not
 	jmp XBANK		; tells the speaker's bank's way in by it)
 
 ; cb_pk: a round's start whose POKEY probes failed (POKEY out, or its timer
-; 4 dead: the flow-first plan's Task 11): nothing sent (POKEY is the serial
-; port, timer 4 its clock). With a good page the results page there (PGB),
+; 4 dead: the flow-first plan's Task 11): nothing sent here (POKEY is the
+; serial port, timer 4 its clock; with only timer 4's interrupt lost the
+; lines can still go out with the fault's words, cb_w, as with any phrase).
+; With a good page the results page there (PGB),
 ; for the speaker's bank's screen (spkbank.asm's sq_scr): its keys line and
 ; its verdict first (Y, KEYPICK and OVERVOLT), then the PIA's probe, as at
 ; every way in (cb_pr): good, the first good bank's page (the store); bad,

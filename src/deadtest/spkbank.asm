@@ -72,7 +72,10 @@ sk_col	SG_SK_COL
 ; (framemac.asm; main.asm's phase: its spkf picks the phrase from the
 ; results, through the console bank to its spk_n), whose spdone after it
 ; finds POKEY's timer dead (P_TIMER): with no RAM anywhere the ROM phase,
-; else the next round. The START-released bit (Y bit 7) isn't carried: a
+; else the next round. In an over-voltage round (OVERVOLT: POKEY and
+; another part, the RAM with no RAM) A SPK_OV instead: "check the power
+; supply" first, then the fault's phrase (Mike's D1; the fix round's ruling
+; T11-1). The START-released bit (Y bit 7) isn't carried: a
 ; key while the words play only stops them, and the next round's code
 ; reads the keys again. With no voice (POKEY out) it is a pause, and in an
 ; over-voltage round the screen is chosen again (sq_p3, below). The
@@ -93,8 +96,11 @@ sk_p1n
 	P_LINE sk_nv		; 1+2: the turns' voice probe, romid/turn.asm)
 	lda #0			; (the screen off: the show bank's display list is
 	sta DMACTL		; not this bank's; the words keep it off)
-	lda #SPK_PICK
-	ldy #0
+	OVERVOLT sk_ov,1	; over-voltage: "check the power supply" first (D1:
+	lda #SPK_PICK		; SPK_OV, its fix round 1, ruling T11-1)
+	bne sk_go		; (always)
+sk_ov	lda #SPK_OV
+sk_go	ldy #0
 	ldx #DEADBK+1
 	jmp XBANK
 sk_nv

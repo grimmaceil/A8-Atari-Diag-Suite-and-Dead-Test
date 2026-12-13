@@ -659,10 +659,11 @@ bad-PIA round (below) cured most of it, and Task 9 (the turns after it,
 below) the rest of the PIA's: of `deadtest.py`'s `KNOWN_GAPS` (see
 [Running the suites](#running-the-suites), each with the task that cures
 it and pinned to its misses, a new miss inside one a FAIL) one was left
-after Task 9, and the flow-first plan's Task 11 cured it: the list is
-empty.
-- `pk-late-pass-xl-nokey` (POKEY lost in an XL/XE pass's hold): Task 11
-  (the RAM screen's heartbeat: the hold is timed on POKEY).
+after Task 9, `pk-late-pass-xl-nokey` (POKEY lost in an XL/XE pass's
+hold, timed on POKEY), and the flow-first plan's Task 11 cured it (the RAM
+screen's heartbeat). Task 11's fix round 1 pinned two new ones,
+`pk-t4from-noram`, `-xl` (timer 4 dying in the middle of a count with
+bank 1 not proved: see "The rest of Task 11").
 Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
 `ridx-pia-a0` (its C and D turns' words rewritten to call C10: no turn
 speaks its own phrase in a bad-PIA round). Task 9 took off the other
@@ -2932,9 +2933,43 @@ before the hold).
       `SPKNPBK` 1,953 -> 1,805, the console bank 4,017 -> 2,018, the XL/XE
       display banks 914 -> 834, the 400/800's 2,843 -> 2,751 and 1,629 ->
       1,549, the chips' turns 80 to 128 fewer (the
-      plan's floors: the console bank's 3K and `SPKBK`'s 1K are passed;
-      both are free banks' code: what needs more moves to a bank of its
-      own). No bank taken (125-127 free).
+      plan's floors: `SPKBK`'s 1K is passed, the console bank's floor is
+      2K since the coordinator's ruling T11-2 (no later flow-first task
+      touches it; `SPKBK`'s stands for new work, Task 12 to make room by a
+      bank move). No bank taken (125-127 free). Fix round 1: the show bank
+      332, `SPKBK` 559, `NOPIABK` 1,730, `SPKNPBK` 1,805, the console bank
+      2,018.
+    - **Fix round 1** (the review's I1, I3, M1, M3-M5; the coordinator's
+      rulings T11-1 to T11-3):
+      - **"Check the power supply" first** (T11-1; Mike's D1). The
+        speaker's first pause with POKEY's voice asks `OVERVOLT x,1` first;
+        many: the show bank's phase 0 with A `SPK_OV` ($6B), `sh_ovy`:
+        the word, then SN_OV's way to `sh_ovn`, which now asks `P_TIMER`
+        first (the PIA-good bank): failing, `sh_ovp` (`spkf`, Y 0: the
+        fault's phrase, then `spdone` as for `SPK_PICK`); passing, the tune
+        as before. Checks: `ov-pokeyt4` (`firstword('check_supply')`, then
+        "gtia bad"), `ov-pokeyt4-noram`, `-xl` (then "bank one no ram").
+        Such a round is 1.6 s longer, so `ho-ramchips-row12`, `-xl`
+        (GTIA dead and timer 4 dead) press at `T_T4OVGO`, 24.5 s.
+      - **The counts' watchdog** (T11-3). The heartbeat is timer 2, so a
+        timer 4 dying alone in the middle of a count left its wait for
+        good (older than this task). Each count (`skret`'s notes and gaps,
+        `ph_t`, `sd_w`) now goes on through `wd_go`, which with bank 1
+        proved (`RAMOK`, as F6's count) zeroes a byte in its page
+        (`WD_AT`, $080C: stage A's `R_N`, its scratch); `snd`'s and
+        `rsnd`'s `KBEAT` take `wd_in` as their "not yet", which counts it
+        and at 256 looks (4.3 s NTSC, 5.1 s PAL; the longest count 3.18 s)
+        takes the miss's way (`hb_m`): the round again from the console
+        bank, whose `P_TIMER` fails: the speaker's round, and the next
+        round's stage A names `BAD: TIMER 4`. A named write below $A000
+        (`static_show_stores`: `WDOG`). With bank 1 not proved there is no
+        free state (Y the tune's, A and X the kernel's every frame): a
+        known gap, `pk-t4from-noram`, `-xl` (`--ram 0 --pokeyt4from 4`),
+        for a later task (a coordinator's ruling). Checks:
+        `pk-t4from-pass`, `-xl` (`--pokeyt4from 6`, in the pass's hold).
+      - `hb_m` in `NOPIABK` goes to the next round (DEADBK), not to the
+        console bank's routing again, where an intermittent PIA could pass
+        its probe in the middle of a bad-PIA round (the review's M1).
     - **Checks:** `pk-out`, `-xl`, `-xe` (the page at `T_PG`, 3.5 s, and
       `T_PGXL`, 4.5 s: 1 s into the speaker's round, on the 0.5 s looks),
       `pk-out-b2d4` (the RAM line and MANY FAULTS together from `T_PG`),
