@@ -220,17 +220,26 @@ The other chips' faults (the dead test's chip checks):
                            written (the ports and control registers work)
   --nopia                  no PIA at all: $D300-$D3FF read the machine's own
                            empty bus (below) and keep nothing
-  --piaglitch SECS         one misread (a PIA with an intermittent contact):
-                           the first read of DDRB ($D301, PBCTL bit 2 = 0) at
-                           or after SECS seconds within 40 CPU cycles of a
-                           write of $04 to it (the dead test's PIA probe's
+  --piaglitch SECS[:WHAT]  one misread (a PIA with an intermittent contact),
+                           once, at or after SECS seconds; every other read
+                           as written. A pia glitch: line gives its time,
+                           bank and PC. WHAT:
+                           back (the default): the first read of DDRB
+                           ($D301, PBCTL bit 2 = 0) within 40 CPU cycles of
+                           a write of $04 to it (the dead test's PIA probe's
                            test value, probe.asm's P_PIAF: its read-back, a
                            few instructions on; never a read of a result
-                           kept there, even a $04 one) reads $00, once;
-                           every other read as written. A pia glitch: line
-                           gives its time, bank and PC (the flow-first
-                           plan's Task 9, fix round 2: a probe that fails
-                           once in a PIA-good round)
+                           kept there, even a $04 one) reads $00 (the
+                           flow-first plan's Task 9, fix round 2: a probe
+                           that fails once in a PIA-good round);
+                           store: P_PIAF's first read of the store, DDRB
+                           (pf_d's LDX: the CPU's opcode an LDX absolute, as
+                           no other dead-test read of it is), holding
+                           anything but $00, reads $00 (bank 2's bad bits
+                           lost: Task P1);
+                           ctl: P_PIAF's first read of PBCTL (pf_r's LDX)
+                           with its bit 2 clear (DDRB selected: the store)
+                           reads it set (Task P1)
   --nogtia                 no GTIA at all: $D000-$D0FF read the machine's own
                            empty bus (CONSOL, TRIG0-3, the collisions, PAL)
                            and writes there are lost (no colour logged, the
@@ -764,7 +773,8 @@ class Atari:
         self.nopokeyline = 0     # --nopokeyat: from this line on (0: power-on)
         self.nogtialine = 0      # --nogtiaat: the same for GTIA
         self.piadead = False
-        self.piaglitch = None    # --piaglitch: the line from which one DDRB read of $04 reads $00
+        self.piaglitch = None    # --piaglitch: the line from which its one misread comes
+        self.piaglitchk = 'back'     # (and which read: back, store or ctl)
         self.ddrb4 = None        # (--piaglitch: the CPU cycle of DDRB's last write of $04)
         self.nopia = False       # --nopia, --nogtia: the chip not there (iobus())
         self.nogtia = False
@@ -1049,6 +1059,25 @@ class Atari:
             return self.car[self.carbank * 0x2000 + a - 0xA000]
         return self.ram[a]
 
+    def _glitch_ldx(self):
+        """--piaglitch SECS:store or SECS:ctl: its misread is due (SECS
+        reached, not yet taken) and this read is an LDX absolute's (the
+        CPU's opcode, read with no side effect: py65's pc is past it during
+        the operand's read). P_PIAF's step 1 reads PBCTL and then DDRB, the
+        store, with LDX (probe.asm's pf_r, pf_d); no other dead-test code
+        reads either so (the suite's display.asm detect reads PBCTL so,
+        after the dead test), and its second read of each is not an LDX."""
+        return (self.piaglitch is not None and self.line >= self.piaglitch
+                and self.peek(self.mpu.pc - 1) == 0xAE)
+
+    def _glitch_say(self, reg, got, held, kind):
+        """--piaglitch: the misread taken (once) and its pia glitch: line."""
+        self.piaglitch = None
+        print(f'pia glitch: {reg} read ${got:02X} (holds ${held:02X}) at '
+              f'{self.line / LINES_PER_MS / 1000:.3f} s (bank '
+              f'{self.carbank if self.caron else "-"}, ${self.mpu.pc:04X}): '
+              f"P_PIAF's first read of {'the store' if kind == 'store' else 'PBCTL'} ({kind})")
+
     def active(self, kind):
         ln = self.line
         out = []
@@ -1305,10 +1334,16 @@ class Atari:
             if a == 0xD011:      # TRIG1: fire on stick 2 (--joy FIRE2)
                 return 0 if self.active('FIRE2') else 1
             if a in (0xD302, 0xD303):   # PACTL/PBCTL: bits 0-5 as written (the
-                return self.regs.get(a, 0x3C) & 0x3F   # IRQ flags, 6-7: none)
+                v = self.regs.get(a, 0x3C) & 0x3F   # IRQ flags, 6-7: none)
+                if (a == 0xD303 and self.piaglitchk == 'ctl' and not v & 4
+                        and self._glitch_ldx()):
+                    self._glitch_say('PBCTL', v | 4, v, 'ctl')   # --piaglitch SECS:ctl
+                    return v | 4
+                return v
             if a == 0xD301:
                 if not self.regs.get(0xD303, 0x3C) & 4:
-                    if (self.piaglitch is not None and self.line >= self.piaglitch
+                    if (self.piaglitchk == 'back' and self.piaglitch is not None
+                            and self.line >= self.piaglitch
                             and self.ddrb4 is not None and self.ddrb == 0x04
                             and self.mpu.processorCycles - self.ddrb4 < 40 and not self.piadead):
                         self.piaglitch = None        # --piaglitch: once
@@ -1317,6 +1352,10 @@ class Atari:
                               f'{self.carbank if self.caron else "-"}, '
                               f'${self.mpu.pc:04X})')
                         return 0x00
+                    if (self.piaglitchk == 'store' and self.ddrb and not self.piadead
+                            and self._glitch_ldx()):
+                        self._glitch_say('DDRB', 0x00, self.ddrb, 'store')   # --piaglitch
+                        return 0x00                                         # SECS:store
                     return 0xFF if self.piadead else self.ddrb   # PBCTL bit 2 = 0: DDRB
                 if not self.xl:
                     return 0xFF          # 400/800: joystick ports 3 and 4, nothing in
@@ -2443,9 +2482,12 @@ def _main():
                     "and --floatnoise's too (5 and 11 if not); with --cycles, RANDOM's numbers "
                     "(13 + 6997 N, 13 if not given)")
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
-    ap.add_argument('--piaglitch', type=float, default=None, metavar='SECS',
-                    help='one misread: the first DDRB read at or after SECS s while it holds '
-                    "$04 (the PIA probe's test value) reads $00, once (pia glitch: line)")
+    ap.add_argument('--piaglitch', default=None, metavar='SECS[:WHAT]',
+                    help="one misread at or after SECS s, once (a pia glitch: line); WHAT: "
+                    "back (the default): a DDRB read while it holds $04 (the PIA probe's "
+                    "test value) reads $00; store: the probe's first read of DDRB (its LDX: "
+                    "the store), not $00, reads $00; ctl: its first read of PBCTL (its LDX), "
+                    "bit 2 clear, reads it set")
     ap.add_argument('--nopia', action='store_true',
                     help="no PIA: $D300-$D3FF read the machine's empty bus (400/800: "
                     '--emptyread, $D3 by default; XL/XE: $FF; 130XE: anything) and keep nothing')
@@ -2689,7 +2731,11 @@ def _main():
         hw.vand, hw.vor = (hw.vand & ~b & 0xFF, hw.vor & ~b) if m[2] == '0' else (hw.vand, hw.vor | b)
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
     if a.piaglitch is not None:
-        hw.piaglitch = int(a.piaglitch * 1000 * LINES_PER_MS)
+        m = re.fullmatch(r'(\d+(?:\.\d*)?)(?::(back|store|ctl))?', a.piaglitch.strip())
+        if not m:
+            ap.error(f'--piaglitch {a.piaglitch}: SECS[:WHAT], WHAT back, store or ctl')
+        hw.piaglitch = int(float(m[1]) * 1000 * LINES_PER_MS)
+        hw.piaglitchk = m[2] or 'back'
     hw.nopokey = a.nopokey or a.nopokeyat is not None
     if a.nopokeyat is not None:
         if a.nopokey:

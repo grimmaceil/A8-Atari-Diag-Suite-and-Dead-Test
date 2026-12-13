@@ -961,6 +961,32 @@ def _in_dead(t1, screens, events, out):
     return [f'by {t1} s: out of the dead test: ' + ', '.join(bad[:4])] if bad else []
 
 
+def glitched(text, sym, site, t0, t1):
+    """('fn', ...): sim.py's pia glitch: line (--piaglitch's one misread)
+    says text, from t0 to t1 s, in the bank named sym (a build/ridbanks.asm
+    symbol) and in step 1 of the P_PIAF that starts at that bank's label
+    site (its first 32 bytes: pf_r's and pf_d's reads): the misread fell
+    where the check means it to (the flow-first plan's Task P1; Task 9's
+    re-review 3, Out-of-Scope 1: a misread that moved to another probe
+    would leave a check passing that no longer covers its case)."""
+    return ('fn', t1, functools.partial(_glitched, text, sym, site, t0, t1))
+
+
+def _glitched(text, sym, site, t0, t1, screens, events, out):
+    m = re.search(r'^pia glitch: (.*?) at ([\d.]+) s \(bank (\d+|-), \$([0-9A-F]{4})\)', out, re.M)
+    if not m:
+        return ['no pia glitch: line (the misread never taken)']
+    bank = ridsyms().get(sym)
+    at = labels_of(BUILD / f'dead{bank}.lab').get(site) if bank is not None else None
+    pc = int(m[4], 16) - 1          # (sim.py names the PC past the opcode)
+    where = f'{m[1]!r} at {m[2]} s, bank {m[3]}, ${pc:04X}'
+    if (text in m[1] and t0 <= float(m[2]) <= t1 and m[3] == str(bank) and at is not None
+            and 0 <= pc - at < 32):
+        return []
+    return [f'the misread {where}: not {text!r} {t0}-{t1} s in {sym} (bank {bank})\'s '
+            f'{site}' + (f' (${at:04X})' if at is not None else ' (no such label)')]
+
+
 def rounds(n, t1):
     """('fn', ...): the dead test comes round: the cartridge enters DEADBK
     (the first dead bank: the round's start, main.asm's round, the RAM test
@@ -2359,6 +2385,45 @@ CHECKS = {
     'pk-glitch': ('diag-cart-8mbit.car', ['--nopokey', '--ram', '0', '--piaglitch', '3'] + NOPICK,
                   [('out', 'pia glitch: DDRB read $00', 9), ('fn', 9, enters(7, 2, 'SPKNPBK')),
                    (17, 22, 'OS $D800   REV A/B, ANY    PASS')]),
+    # The flow-first plan's Task P1 (the coordinator's ruling P1, Task 9's
+    # re-review 2): P_PIAF's ok way puts back what its step 1 read, the
+    # store (DDRB, at pf_d) or PBCTL (at pf_r), and read once, one misread
+    # there was written back as the truth for the rest of the round. Now
+    # step 1 reads each twice and a difference takes the bad way, nothing
+    # written yet (rulings M-a, I-N1: the rest of the round a bad-PIA
+    # round). The misread at the console bank's round-start probe (cb_pr,
+    # bank 1 proved: it decides the whole round), pinned there (glitched),
+    # --piaglitch 2:store / 2:ctl:
+    # - store: bank 2's D4 stuck (--stuck 2:5:0, its mask $10) and the store
+    #   read $00: 2b78aab put the $00 back, BANK 2 OK and DEAD TEST -- PASS
+    #   all round. Now NOPIABK from that probe (its rows: NOT CHECKED
+    #   (PIA)), never PASS, never BANK 2 OK, and the next round's own FAULT
+    #   with BANK 2 BAD;
+    # - ctl: the RAM good and PBCTL's bit 2 read set: 2b78aab took pf_c's
+    #   way (PBCTL $00, the store overwritten by the test) and put the
+    #   misread back, $D301 then port B: BANK 2 NO RAM all round. Now NOPIABK
+    #   from that probe, never a bank row NO RAM or BAD, the next round's
+    #   own PASS; on the XL port B's pins safe from that probe to 18 s
+    #   (pb_safe: $D301 left at port B is the MMU there; a cover, 2b78aab
+    #   wrote nothing to it either; not to the next round, whose stage A's
+    #   machine test switches PB0, as every PIA-good XL round's, and which
+    #   2b78aab reached at 18.2 s).
+    **{f'np-glitch-{k}{x}': ('diag-cart-8mbit.car', mach + stuck + ['--piaglitch', f'2:{k}'] + NOPICK,
+                             [glitched(what, 'CONBK', 'CB_PR', 2, g1),
+                              ('fn', g1 + 0.5, enters(2, g1 - 1.5, 'NOPIABK')),
+                              (g1, g1 + 3, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                              (g1, g1 + 3, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
+                              *never_k, rounds(1, r2 + 3),
+                              (r2, r2 + 3, after), (r2, r2 + 3, verdict)]
+                             + ([pb_safe(2.9, 18)] if x and k == 'ctl' else []))
+       for x, mach, g1, r2 in (('', [], 2.5, 41), ('-xl', XL3, 3.3, 48))
+       for k, stuck, what, never_k, after, verdict in (
+           ('store', ['--stuck', '2:5:0'], 'DDRB read $00 (holds $10)',
+            [never('DEAD TEST -- PASS', 70), never(r'BANK 2 \$4000-\$7FFF  OK', 70)],
+            'BANK 2 $4000-$7FFF  BAD', 'DEAD TEST -- FAULT'),
+           ('ctl', [], 'PBCTL read $3C (holds $38)',
+            [never(r'^ ?\d+\|BANK [123] \$[0-9A-F]{4}-\$[0-9A-F]{4}  (NO RAM|BAD)', 70)],
+            'BANK 2 $4000-$7FFF  OK', 'DEAD TEST -- PASS'))},
     # A1 at 0 or 1 from power-on with no RAM (FX12; the folded
     # rid-pia-a1-noram*, Task 6's known gaps): the round comes round, the
     # PIA's line shows and is heard every round: on a 400/800's varying bus

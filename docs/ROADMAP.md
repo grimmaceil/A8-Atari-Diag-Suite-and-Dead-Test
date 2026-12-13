@@ -66,11 +66,11 @@ words on the speaker, the final review), and takes their colour table and the sp
   suite's boot writes the PIA failsafe too), 8 (the bad-PIA round in banks of its own, reading no
   PIA; a proved bank 1 goes on: the hand-over's PIA gate gone), 9 (the lines after a bad-PIA
   round: named every round, the PIA last; their screens and keys read no bad PIA; a key goes on
-  from a line).
-- **On `_diag`:** v0.16.12 (Task 8 and its VCOUNT fix; the cartridge's md5 `05949ce9`). Task 9 is
-  built and checked, not yet deployed; it ended the last of the known gaps Task 6 opened (no-RAM
-  select faults; ruling F13).
-- **Next:** Task 9's review, then Tasks 10-22: POKEY out, the inputs, the ROM stability (16
+  from a line; it ended the last of the known gaps Task 6 opened: no-RAM select faults, ruling
+  F13), P1 (the PIA's probe reads what it keeps there twice before it puts it back: one
+  misread can't pass a bad bank 2 any more; built and checked, not yet deployed).
+- **On `_diag`:** v0.16.13 (Task 9; the cartridge's md5 `5454abe8`).
+- **Next:** Task P1's review, then Tasks 10-22: POKEY out, the inputs, the ROM stability (16
   passes), the suite.
 - **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
   (`python tools/bench.py --build`: every suite in about 5 minutes, was 73; `--deploy` too to deploy),

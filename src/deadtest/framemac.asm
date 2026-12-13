@@ -258,10 +258,11 @@ CB_NP	= $4E
 ; the same frame (row 22) or for the same phrase (rd_v), and the speaker's
 ; bank (the second argument) has no probe here.
 ; Uses A and X; Y untouched (the kernel's state).
-; The time: with the RAM passed about 60 cycles; else P_PIAF's 105 and
-; P_GTIA0's 100, about 215 (the kernel has row 19's last six scan lines
-; for it and its verdict, about 65 cycles each beside ANTIC's fetches on a
-; real machine).
+; The time: with the RAM passed about 60 cycles; else P_PIAF's 121 (105
+; before the flow-first plan's Task P1, its second reads) and P_GTIA0's
+; 100, about 230 (the kernel has row 19's last six scan lines for it and
+; its verdict, about 65 cycles each beside ANTIC's fetches on a real
+; machine).
 .macro OVERVOLT
 	.ifdef NOPIA		; (the bad-PIA round's banks: OVERVOLTNP)
 	OVERVOLTNP :1

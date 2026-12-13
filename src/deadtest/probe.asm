@@ -549,7 +549,20 @@ p1_f
 ; cell kept (docs/DEVELOPMENT.md, "The PIA's probe"):
 ;   1. Reads first: $D303, whose bit 2 says what $D301 reaches (wired,
 ;      CRB: a direction register or a port; A0 at 0, CRA; A0 at 1, CRB;
-;      A1 at 0, DDRB itself; A1 at 1, CRB itself).
+;      A1 at 0, DDRB itself; A1 at 1, CRB itself), twice: its bits 0-5
+;      must read alike (6-7 are its IRQ flags, which an edge on CB1 or CB2
+;      may set between the two). With bit 2 clear, $D301 too, twice, alike
+;      (what X keeps: on a good PIA mid-round DDRB, the store, bank 2's
+;      result). Either pair that differs takes the bad way before anything
+;      is written (the flow-first plan's Task P1, the coordinator's ruling
+;      P1): the ok way puts back what step 1 read (step 5), so read once, a
+;      misread there (a flaky contact, the kind of PIA this test exists to
+;      find) was written back as the truth for the rest of the round: a
+;      DDRB misread rewrote bank 2's result (DEAD TEST -- PASS where it
+;      cleared the bad bit), a PBCTL one with bit 2 set lost the store and
+;      left $D301 at port B (bank 2 NO RAM). A misread that comes alike in
+;      both reads still gets through, as does a data line that stays wrong
+;      and passes step 4 (Task 6's M1: every store read loses it anyway).
 ;   2. Bit 2 set ($D301 would reach a port: the sim's power-on $3C, or the
 ;      core's DDRB $FF under A1 at 0): $D303 $00 first (a control register
 ;      0: the direction register selected, CA2/CB2 an input while this
@@ -577,8 +590,10 @@ p1_f
 ;      a real reset, its latch 0: X = $FF put into DDRB drove every port B
 ;      pin low, the OS ROM out, and the ROM phase then read RAM for the
 ;      OS: BAD BIT 0 on a good XL OS), so each register keeps the probe's
-;      own last write, every one of them failsafe: $D303 $00 (if step 2
-;      wrote it: CRB 0, no interrupt, CB2 an input, never driven low);
+;      own last write, or, where step 1's two reads differ (Task P1), what
+;      it held before the probe: nothing written at all, the store kept.
+;      The probe's own last writes are every one failsafe: $D303 $00 (if
+;      step 2 wrote it: CRB 0, no interrupt, CB2 an input, never driven low);
 ;      $D301 $00, the test's last ($D301 reaches a direction register
 ;      there, where $00 makes every pin an input, pulled up: 6.1), or $04
 ;      on the one way out that leaves it so: bad with $D303's bit 2
@@ -587,13 +602,15 @@ p1_f
 ;      port B's latch, which the core's DDRB $FF would drive onto every
 ;      pin, so none is written (the table's 6.1 and 6.2). Bad with $D303's
 ;      bit 2 clear and $D301 not reading its $04 gets the $00 first
-;      (pf_b0). So after the bad way DDRB no longer holds bank 2's result
-;      (a PIA-good round's store): it holds $00 or $04, which a reader would
-;      take for bank 2 good or its bit 2 bad. The callers see to it (Task
-;      9's fix round 2, ruling I-N1): a probe that fails at any point of a
-;      PIA-good round makes the rest of that round a bad-PIA round, which
-;      reads no store (NOPIABK, SPKNPBK: the show bank's and the console
-;      bank's OVERVOLT, cb_bad, sp_np, SPKBK's sq_pl); the turns' readers
+;      (pf_b0). So after the bad way (but step 1's) DDRB no longer holds
+;      bank 2's result (a PIA-good round's store): it holds $00 or $04,
+;      which a reader would take for bank 2 good or its bit 2 bad; after
+;      step 1's it holds the store, from a PIA that has just read wrong.
+;      The callers see to it either way (Task 9's fix round 2, ruling
+;      I-N1): a probe that fails at any point of a PIA-good round makes
+;      the rest of that round a bad-PIA round, which reads no store
+;      (NOPIABK, SPKNPBK: the show bank's and the console bank's
+;      OVERVOLT, cb_bad, sp_np, SPKBK's sq_pl); the turns' readers
 ;      each ask this probe in the same frame or for the same phrase, and
 ;      the residue there is in docs/DEVELOPMENT.md ("What is bounded, not
 ;      closed"): until the next round's RAM test sets it again.
@@ -604,18 +621,23 @@ p1_f
 ; alone); under A0 DDRA or DDRB; under A1 DDRB or CRB: no pin of PB0, PB1,
 ; PB4-PB7 moves in any cell, on either reset (deadtest.py's pb-safe-*).
 ; Three ways out, each a jump: ok (both selects proved); sel (A0's or
-; A1's signature); bad (any other wrong read: no PIA at all reads neither;
-; no put-back, step 5).
-; - The rule: $D301's $04 and $00 read back twice each, exactly, and
-;   $D303's bit 2 clear: a bus that varies at random meets it about 1 time
-;   in 2^34, one that reads each address the same every time never ($D301
-;   must read $04, then $00). A select fault's signature is 12 bits (A1)
-;   or 16 (A0): a varying bus shows one about 1 time in 2^12.
+; A1's signature); bad (any other wrong read, or step 1's two reads of a
+; register differing: no PIA at all reads neither; no put-back, step 5).
+; - The rule: step 1's reads alike, $D301's $04 and $00 read back twice
+;   each, exactly, and $D303's bit 2 clear: a bus that varies at random
+;   meets the read-backs about 1 time in 2^34 (step 1's pairs alike make
+;   it rarer still), one that reads each address the same every time
+;   never ($D301 must read $04, then $00). A select fault's signature is
+;   12 bits (A1) or 16 (A0): a varying bus shows one about 1 time in 2^12.
 ; - Uses A and X (and the carry: step 2's way); Y untouched, S untouched.
 ;   With the optional yok, ysel, ybad (the PIA turn's lines) it loads that
 ;   value in Y on its way out, after the put-back (on the bad way: none).
 .macro P_PIAF
-pf_r	ldx PBCTL		; 1. reads first: $D303
+pf_r	ldx PBCTL		; 1. reads first: $D303, twice: its bits 0-5 alike
+	txa			; (6-7 are its IRQ flags, which an edge on CB1 or
+	eor PBCTL		; CB2 may set between the two), else the bad way,
+	and #$3F		; nothing written yet (Task P1)
+	bne pf_x
 	txa
 	and #4
 	beq pf_d
@@ -623,8 +645,11 @@ pf_c	lda #0			; 2. its bit 2 set: $D303 $00 first, its value in X
 	sta PBCTL		; (put back on the ok and sel ways); C set
 	sec
 	bcs pf_t
-pf_d	ldx DDRB		; its bit 2 clear: X keeps what $D301 reaches; the
-	clc			; carry clear
+pf_x	jmp pf_b		; (step 1's two reads differ: bad, nothing written)
+pf_d	ldx DDRB		; its bit 2 clear: X keeps what $D301 reaches (the
+	cpx DDRB		; store), read twice alike, else the bad way,
+	bne pf_x		; nothing written yet (Task P1); the carry clear
+	clc
 pf_t	lda #4			; 3. $D301 $04
 	sta DDRB
 	lda PBCTL		; 4. A1: $D303 reads it too ...

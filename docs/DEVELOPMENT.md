@@ -512,8 +512,14 @@ PIA's crumb on the border while it runs:
   untouched, so a caller's node or bank 1's result survives it): its
   reads first, `$D303`, whose bit 2 says what `$D301` reaches (wired
   CRB's select; A0 at 0 CRA; A0 at 1 CRB; A1 at 0 DDRB itself; A1 at 1
-  CRB itself). Bit 2 set (`$D301` would reach a port: sim.py's power-on
-  $3C, or the core's DDRB $FF under A1 at 0): `$D303` gets $00 (a control
+  CRB itself), read twice: its bits 0-5 alike (6-7 are its IRQ flags,
+  which an edge on CB1 or CB2 may set between the two), and with bit 2
+  clear `$D301` too, twice, all eight bits alike (what X keeps: on a good
+  PIA mid-round DDRB, the store). A pair that differs takes the bad way
+  before anything is written (the flow-first plan's Task P1, the
+  coordinator's ruling P1; below). Bit 2 set (`$D301` would reach a
+  port: sim.py's power-on $3C, or the core's DDRB $FF under A1 at 0):
+  `$D303` gets $00 (a control
   register 0: the direction register selected, CA2/CB2 an input while it
   runs; no interrupt), its value kept in X; bit 2 clear: no control
   register written, and X keeps what `$D301` reaches. Then `$D301` alone
@@ -535,8 +541,10 @@ PIA's crumb on the border while it runs:
   phase's machine test then read RAM for the OS (every bad-PIA round's OS
   lines `BAD BIT 0` on a good XL OS; with Task 9's per-frame probe in the
   turns the pins flickered every frame). Now each register keeps the
-  probe's own last write, every one failsafe: `$D303` $00 where step 2
-  wrote it (CB2 an input, never driven low; no interrupt); `$D301` the
+  probe's own last write (or, where the first reads differed, what it
+  held before: nothing written at all), every one failsafe: `$D303` $00
+  where step 2 wrote it (CB2 an input, never driven low; no interrupt);
+  `$D301` the
   test's $00 (`pf_b0` writes it first where `$D303`'s bit 2 read clear
   and `$D301` didn't read its $04: a direction register there, where $00
   is safe by the table's 6.1), or $04 on the one way out that leaves it
@@ -545,8 +553,10 @@ PIA's crumb on the border while it runs:
   to `$D301` could reach port B's latch and the core's DDRB $FF would
   drive it onto every pin. So after the bad way DDRB no longer holds bank
   2's result (a PIA-good round's store) but $00 or $04, which a reader
-  would take for bank 2 good or its bit 2 bad: the callers see to it
-  (fix round 2: **A probe that fails mid-round**, below),
+  would take for bank 2 good or its bit 2 bad (after the first reads
+  differed it holds the store, from a PIA that has just read wrong): the
+  callers see to it either way (fix round 2: **A probe that fails
+  mid-round**, below),
   and the suite's boot (`piachk`, the cartridge's bank 0) writes no
   port B with the PIA bad (`PIABAD`). `np-piadead-real-xl`, `-xe`
   (`--piadead --piareset real`: port B's pins safe, never `BAD BIT 0` on
@@ -559,10 +569,13 @@ PIA's crumb on the border while it runs:
   direction register it never read: a variant that keeps every cell of
   its table (port B's pins $FF on both resets and both machines; no
   control-register value with bit 0, or bit 3 with bit 5 clear; CA2 and
-  CB2 inputs only while it runs). A random bus meets its rule about 1
-  time in 2^34 (two exact $04 reads, two exact $00 reads, the bit-2
-  reads); one that reads each address the same every time never. 161
-  bytes (`P_PIAX` was 115).
+  CB2 inputs only while it runs). A random bus meets its read-backs about
+  1 time in 2^34 (two exact $04 reads, two exact $00 reads, the bit-2
+  reads; the first reads' pairs make it rarer still); one that reads each
+  address the same every time never. 167 bytes, 121 cycles on a good PIA
+  mid-round (Task 6's 161 bytes and 105 cycles, 151 bytes after Task 9's
+  fix round 1 took the bad way's put-back out; Task P1's second reads
+  add 16 of each; `P_PIAX` was 115 bytes).
 - **Passed:** the round's set-up as before, the latch before DDRB (the
   table's N6: `rd_set`'s $3C to PACTL and PBCTL, then stage B's $FF to
   both ports and $00 to both direction registers), then stage B with its
@@ -880,8 +893,10 @@ failing.
   read), in the turns alone (fix round 2 hands every other bank's failed
   probe on: **A probe that fails mid-round**, below):
   a turn's probe that fails in a PIA-good round's lines leaves DDRB at its
-  own $00 or $04, and the turns' readers, each after a probe that passed
-  in the same frame or for the same phrase, read bank 2's mask so for the
+  own $00 or $04 (where its first reads differed, the flow-first plan's
+  Task P1, the store as it was: nothing lost), and the turns' readers,
+  each after a probe that passed in the same frame or for the same
+  phrase, read bank 2's mask so for the
   rest of the round: row 22's D4 rule `NO GO (BANK 1)`, and with $00
   (`rd_vp`: RAM in bank 2) no line's words, which is what a bad-PIA
   round's lines do (their probe fails: `fr_kb`, `rd_vb`); with $04 the
@@ -999,12 +1014,29 @@ wrong verdict):
   in the same frame (row 22's D4 rule) or for the same phrase (`rd_vp`;
   the show bank's `spk_n` for a ROM node), and what a failed probe there
   leaves is in **What is bounded, not closed** above.
-- **Not closed** (found here, older than M-a): a misread of the store
-  itself, `P_PIAF`'s first read of DDRB (`pf_d`), is put back on the ok
-  way, so a flaky PIA can still change bank 2's result once with no probe
-  failing (sim.py's first `--piaglitch`, which misread any $04 read,
-  turned a bank 2 mask of $04 into $00 this way: PASS). No probe can tell
-  a misread of a value it has no copy of.
+- **The probe's own first reads** (found here, older than M-a; closed by
+  the flow-first plan's Task P1, the coordinator's ruling P1): `P_PIAF`'s
+  ok way puts back what its first reads took, the store (its first read
+  of DDRB, `pf_d`) or PBCTL (`pf_r`, where bit 2 read set), and read once,
+  a misread there was the truth for the rest of the round with no probe
+  failing: sim.py's first `--piaglitch`, which misread any $04 read,
+  turned a bank 2 mask of $04 into $00 this way (PASS); a misread of the
+  store at the console bank's round-start probe (`cb_pr`, bank 1 proved:
+  it decides the round) that clears bank 2's bad bit gave `BANK 2 OK` and
+  `DEAD TEST -- PASS` all round (2b78aab), and a PBCTL misread with bit
+  2 set took `pf_c`'s way (PBCTL $00, the store overwritten by the test)
+  and put the misread back, `$D301` then port B (`BANK 2 NO RAM` all
+  round). Now each first read is read twice and a pair that differs
+  takes the bad way before anything is written (16 bytes an instance,
+  16 cycles on the store's way, 10 on `pf_c`'s: PBCTL's bits 0-5 by
+  `EOR` and `AND #$3F`, the IRQ flags left out; DDRB's by `CPX`; a
+  `JMP` to the bad way, out of a branch's reach); the rest of the round
+  is then a bad-PIA round, as for any failed probe (above), with nothing
+  written, the store intact. Still open: a misread that comes alike in
+  both reads (a contact bad for longer than the cycles between them, 6
+  for PBCTL, 4 for DDRB), and a data line that stays wrong and passes
+  the read-backs (Task 6's M1: every store read loses those bits
+  anyway).
 Checks: `np-glitch-noram`, `-xl`, `np-glitch-b1`, `-xl` (`--ram 0`, or
 bank 1's D5 stuck low with RAM above: after the misread NOPIABK's rows,
 `NOT PROVED`, `NOT CHECKED (PIA)`, `MANY FAULTS`, `NO GO (BANK 1)`, never
@@ -1028,6 +1060,23 @@ of a write of $04 (`P_PIAF`'s), at or after SECS, reads $00, once, its
 -> 902 bytes free, NOPIABK 2030 -> 2014, the console bank 4100 -> 4049,
 the words repacked (`W_FIXED` 41 -> 49), the ROM pages unchanged (their
 last node 238, `NPNODE` 245).
+Task P1: `np-glitch-store`, `-xl` (bank 2's D4 stuck, `--stuck 2:5:0`,
+its mask $10; `--piaglitch 2:store`: the store read $00 at `cb_pr`) and
+`np-glitch-ctl`, `-xl` (the RAM good; `--piaglitch 2:ctl`: PBCTL read
+with bit 2 set at `cb_pr`), each pinned where it falls (`glitched`: the
+`pia glitch:` line's text, time, bank `CONBK` and `CB_PR`'s first 32
+bytes): NOPIABK entered from that probe, its rows (`NOT CHECKED (PIA)`),
+never `DEAD TEST -- PASS` nor `BANK 2 ... OK` (store), never a bank row
+`NO RAM` or `BAD` (ctl), the next round's own results (`BANK 2 BAD` and
+`FAULT`; `BANK 2 OK` and `PASS`); on the XL `pb_safe` from the probe to
+18 s (a cover). RED on 2b78aab, all four; GREEN after; the mutants
+(DDRB's second read dropped: the two store checks FAIL; PBCTL's: the two
+ctl checks). `sim.py --piaglitch SECS[:WHAT]`: WHAT `back` (the
+default, above), `store` (the probe's first read of DDRB, its `LDX`,
+holding anything but $00, reads $00), `ctl` (its first read of PBCTL,
+its `LDX`, bit 2 clear, reads it set); sim.py tells the probe's first
+reads by their opcode, `LDX` absolute, which no other dead-test read of
+either register uses.
 
 **Stage A** runs when some bank passed: stage B goes to the bank built for
 the first good bank's page B (`SABASE`); it copies `ramcode.asm` (assembled
@@ -1904,8 +1953,9 @@ set bit shifted out, any left is a second part).
   the kernel's two ways out test it and answer at `sh_ovy` or `sh_ovn`.
   A second copy would cost about 250 bytes.
 - **The kernel's time.** With the RAM passed the look is about 60 cycles.
-  With bank 1 bad it is `P_PIAF` (105 cycles on a good PIA) and
-  `P_GTIA0` (about 100), about 215, every frame, in row 19's last six
+  With bank 1 bad it is `P_PIAF` (121 cycles on a good PIA: 105 before
+  the flow-first plan's Task P1, its second reads) and
+  `P_GTIA0` (about 100), about 230, every frame, in row 19's last six
   scan lines (about 65 cycles each beside ANTIC's fetches). `P_PIAF`
   puts back what it wrote, so the store is as it was when the row ends
   (`store-intact*`).
@@ -4659,11 +4709,20 @@ cycles a scan line and a floating bus. It models:
   seconds S1,S2,...` line each (its bank, the instruction's address, the
   register, the count, the whole seconds it wrote in); `deadtest.py`'s
   `pia_writes(t0, t1, allow)` names each site by the bank's labels.
-  `--piaglitch SECS` (Task 9's fix round 2: a PIA with an intermittent
-  contact): the first read of DDRB within 40 CPU cycles of a write of $04
-  to it (`P_PIAF`'s read-back, never a result kept there), at or after
-  SECS, reads $00, once; a `pia glitch: DDRB read $00 (holds $04) at T s
-  (bank B, $PC)` line says where it fell (`np-glitch-*`, `pk-glitch`).
+  `--piaglitch SECS[:WHAT]` (Task 9's fix round 2: a PIA with an
+  intermittent contact): one misread, at or after SECS, once. WHAT
+  `back` (the default): the first read of DDRB within 40 CPU cycles of a
+  write of $04 to it (`P_PIAF`'s read-back, never a result kept there)
+  reads $00; a `pia glitch: DDRB read $00 (holds $04) at T s (bank B,
+  $PC)` line says where it fell (`np-glitch-*`, `pk-glitch`, `ov-glitch*`).
+  `store` and `ctl` (the flow-first plan's Task P1): `P_PIAF`'s first read
+  of the store (DDRB, `pf_d`), holding anything but $00, reads $00, or its
+  first read of PBCTL (`pf_r`), bit 2 clear, reads it set; sim.py tells
+  those reads by the CPU's opcode, `LDX` absolute (read with no side
+  effect: py65's PC is past it during the operand's read), which no other
+  dead-test read of either register uses (the suite's `detect` reads
+  PBCTL so, after the dead test); its `pia glitch:` line says `(holds
+  $xx)` and which read (`np-glitch-store*`, `np-glitch-ctl*`).
   Not checked on real hardware
 - a timer 4 that dies in the middle of a round (`--pokeyt4from SECS`:
   it never runs out from SECS on) and no ANTIC at all (`--noantic`, the

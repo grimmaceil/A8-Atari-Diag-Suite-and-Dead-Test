@@ -7,6 +7,23 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **One misread of the PIA can't pass a bad bank** (the flow-first
+    plan's Task P1). On the 8 Mbit cartridge the dead test keeps bank 2's
+    and bank 3's RAM results in the PIA while it is good, and the PIA's
+    check, which runs many times a round, reads them first and puts them
+    back after. A PIA with a loose contact that misread one of them for a
+    moment had that misread written back as the result: a misread that
+    cleared bank 2's bad bit at the round's start showed `BANK 2 ... OK`
+    and `DEAD TEST -- PASS` all round, and a misread of the PIA's control
+    register showed `BANK 2 ... NO RAM` on good RAM. The check now reads
+    each twice before it writes anything; two reads that differ make it
+    fail, and the rest of the round is the bad-PIA round (`NOT CHECKED
+    (PIA)`, then the lines), the next round testing the RAM again. 16 bytes more in each copy of the
+    check (the cartridge suite's and the tapes' and disks' too), every
+    bank and image with room. Checks: `np-glitch-store`, `-xl`,
+    `np-glitch-ctl`, `-xl` (`sim.py --piaglitch SECS:store` and `:ctl`:
+    the check's first read of the result, or of its control register,
+    misread once).
   - **The bad-PIA round names the OS and the chips, the PIA last; a press
     in a line goes on** (the flow-first plan's Task 9). With the PIA bad
     (a register select broken, or no PIA at all) the 8 Mbit cartridge's
