@@ -3773,10 +3773,15 @@ CHECKS = {
     # fault: the PIA), so no pass's hold to go on from, and no key: never
     # on. (Before Task 8 a chance pass, stage B's S 0 by chance, held its 15
     # s and its hand-over met the gate: covers, ruling R51.) NOPICK: sim.py's
-    # START at 1 s falls in NOPIABK's tune and would go on
+    # START at 1 s falls in NOPIABK's tune and would go on. The pass is the
+    # verdict's, row 20, and the serial console's line (Task V1's fix round
+    # 2: a snapshot 0.03 s after the console bank's start, seed 7 on the
+    # 400/800, walked the display list straight through the bank's text
+    # table, DEAD TEST -- PASS among its lines in row 18: not a verdict)
     **{f'go-nopia-pass-{m}-s{n}': ('diag-cart-8mbit.car',
                                    bus + ['--nopia', '--seed', str(n)] + NOPICK,
-                                   [(T_NP, 'DEAD TEST -- FAULT'), never('DEAD TEST -- PASS', 60),
+                                   [(T_NP, 'DEAD TEST -- FAULT'), never(r'^20\|DEAD TEST -- PASS', 60),
+                                    ('out', '!serial: DEAD TEST -- PASS', 60),
                                     ('out', '!hand-over at', 60)])
        for m, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
     # the overvolt run's faults at once (the PIA and GTIA out: GTIA's

@@ -112,8 +112,10 @@ The other chips' faults (the dead test's chip checks):
   --vcountbit B=V          ANTIC's VCOUNT reads with bit B (0-7) stuck at V
                            (0 or 1), on every read (with --vcountstuck and
                            --vcounttop too: after them), while the count and
-                           the frames go on: a dead output driver of the
-                           chip's. Repeatable (B=V,B=V or the option again).
+                           the frames go on: a dead output bit of the chip's,
+                           on VCOUNT's reads alone (its other registers read
+                           as they are). Repeatable (B=V,B=V or the option
+                           again).
                            Each turns some lines' value into another's: bit 0
                            stuck at 1 makes NTSC's 130 read 131, bit 1 stuck
                            at 1 its 129 (the ANTIC checks' one-cycle top, the
@@ -2369,7 +2371,7 @@ def _main():
     ap.add_argument('--vcountstuck', type=int, default=None,
                     help='VCOUNT always reads this value (a bad ANTIC; WSYNC and the frames go on)')
     ap.add_argument('--vcountbit', action='append', default=[], metavar='B=V',
-                    help="VCOUNT's reads with bit B (0-7) stuck at V (0 or 1): a bad ANTIC output "
+                    help="VCOUNT's reads with bit B (0-7) stuck at V (0 or 1): a bad ANTIC output, VCOUNT's alone "
                          "(repeatable; B=V,B=V too)")
     ap.add_argument('--gtiadead', action='store_true', help="GTIA's collisions never report")
     ap.add_argument('--pokeydead', action='store_true',

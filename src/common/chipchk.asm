@@ -12,8 +12,13 @@
 ;     and then: stage A's rule (deadtest/chips.asm, the specific-diagnoses
 ;     plan's Task V1): a read of 131 or 156 above the top is counted, not a
 ;     top (CKCNT, from 0 at each new top), and the try fails when it came
-;     more than 4 times (a stuck data bit, a frame that runs on: every read
-;     of two lines).
+;     more times than its frames and one (CKWRAP: a read of 0 after one
+;     that wasn't), as a stuck data bit or a frame that runs on reads it on
+;     every read of two lines. With the RAM test's screen up (its 24 rows'
+;     DMA) a try is 3.3-3.7 frames on NTSC, 2.7-2.9 on PAL (2.4-2.5 on NTSC
+;     with DMA off); the loop before the fix round's (~24 cycles a read)
+;     made it 3.9-4.0, locked to the frame and read the blip in each one, 4
+;     times: so no fixed bound, the frames (the re-review's I2).
 ;   GTIA (4): a rule a random bus can't meet (ruling R56: a chip that isn't
 ;     there reads a varying byte on a real 800 and on the fault core's
 ;     400/800 and 130XE settings). Its PAL flag agrees with ANTIC's frame
@@ -52,7 +57,7 @@ PF2BIT	= 4			; P0PF's bit for playfield 2 (hi-res text's pixels)
 CKBAD	= $86			; the parts found bad so far
 CKTOP	= $87			; VCOUNT's highest
 CKPREV	= $88			; VCOUNT the read before
-CKWRAP	= $89			; times VCOUNT went back down (frames)
+CKWRAP	= $89			; frames: times VCOUNT came back to 0
 CKTRY	= $8A			; ANTIC's tries
 CKRND	= $8B			; RANDOM's first read
 CKCNT	= CKRND			; ANTIC's reads of 131 or 156 above the top (before
@@ -72,12 +77,13 @@ ck_try	inc CKTRY		; ANTIC: VCOUNT's top and its wraps
 	sta CKCNT
 	lda VCOUNT
 	sta CKPREV
-	ldy #12			; (12 x 256 reads: about three frames)
+	ldy #12			; (12 x 256 reads: 3.3-3.7 frames, the screen up)
 	ldx #0
 ck_v	lda VCOUNT
+	bne ck_v1
 	cmp CKPREV
 	bcs ck_v1
-	inc CKWRAP		; below the read before: the next frame
+	inc CKWRAP		; 0 after a read that wasn't: the next frame
 ck_v1	sta CKPREV
 	cmp CKTOP
 	bcc ck_v3		; below the top so far, or
@@ -100,9 +106,10 @@ ck_v3	dex
 	beq ck_vc
 	cmp #155
 	bne ck_vb
-ck_vc	lda CKCNT		; read 4 times at most: the one-cycle top
-	cmp #5
-	bcs ck_vb
+ck_vc	ldx CKWRAP		; read once a frame at most: the one-cycle top,
+	inx			; the frames and one more
+	cpx CKCNT
+	bcc ck_vb
 ck_vt	lda CKWRAP
 	bne ck_g
 ck_vb	lda CKTRY		; again, up to three times

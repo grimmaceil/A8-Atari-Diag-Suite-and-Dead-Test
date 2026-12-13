@@ -20,7 +20,8 @@
 ; back.
 R_VTOP	= RB+$424		; VCOUNT's highest
 R_PREV	= RB+$425		; VCOUNT the read before
-R_WRAP	= RB+$426		; times VCOUNT went back down (frames)
+R_WRAP	= RB+$426		; frames: times VCOUNT came back to 0 (the
+				; standalone: went back down)
 R_T	= RB+$427		; RANDOM's first read (the detail row's: the timers)
 R_POKPARTS = RB+$428		; POKEY's parts (the specific-diagnoses plan's Task
 				; D2): bit 0 not there, 1 RANDOM, 2 timer 1, 3 timer
@@ -42,16 +43,23 @@ R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 ; then one read lands there: a good chip, not a fault. So a read of 131 or
 ; 156 above the top so far isn't a top: it is counted (R_VCNT, from 0 at
 ; each new top: PAL's 131s are counted until its 132 comes). The real one
-; is read once a frame at most, 4 times in a try of 3.1 frames; a chip
-; that reads it on more (a stuck data bit: NTSC's 129 or 130 read as 131;
-; a frame that runs on) reads it on every read of two lines, 7 or so a
-; frame, 14 or more a try: then the try fails, with that top on row 14. A
-; stuck bit that hides the frame's own top fails as before: NTSC's 130 read
-; as 131 tops at 129, PAL's 155 read as 154 or 153 tops there. A VCOUNT
-; stuck at 131 or 156 counts to 256 and then takes it as its top (no wrap:
-; a fail, row 14 shows it). The top kept is the frame's either way, so GTIA's
-; flag check compares 130 or 155 as before. (The standalone keeps the old
-; loop and the exact two: its md5 is kept.)
+; is read once a frame at most, and the next read is the next frame's 0;
+; so the count may be the try's frames (R_WRAP: a read of 0 after one that
+; wasn't) and one more, for a try whose last read was it: whatever the
+; try's length or DMA (2.6-2.7 frames here on NTSC, DMA off; the suite's
+; chipchk's 3.3-3.7 with its screen up, and a loop that locks to the frame
+; reads it in every one). A chip that reads it on more (a stuck data bit:
+; NTSC's 129 or 130 read as 131; a frame that runs on) reads it on every
+; read of two lines, 5 or more a frame: then the try fails, with that top
+; on row 14. A wrap is a return to 0, not any read below the one
+; before: NTSC's bit 1 stuck at 1 goes down a step every 4 values (3 reads
+; 2, 7 reads 6), 107 times a try, but never reads 0. A stuck bit that
+; hides the frame's own top fails as before: NTSC's 130 read as 131 tops
+; at 129, PAL's 155 read as 154 or 153 tops there. A VCOUNT stuck at 131
+; or 156 counts to 256 and then takes it as its top (no wrap: a fail, row
+; 14 shows it). The top kept is the frame's either way, so GTIA's flag
+; check compares 130 or 155 as before. (The standalone keeps the old loop
+; and the exact two: its md5 is kept.)
 chips	lda #CRUMB_ANTIC
 	sta COLBK
 	lda #0
@@ -88,9 +96,10 @@ ch_v2	sta R_PREV
 	bne ch_vb
 	.else
 ch_v	lda VCOUNT
+	bne ch_v1
 	cmp R_PREV
 	bcs ch_v1
-	inc R_WRAP		; below the read before: the next frame
+	inc R_WRAP		; 0 after a read that wasn't: the next frame
 ch_v1	sta R_PREV
 	cmp R_VTOP
 	bcc ch_v3		; below the top so far, or
@@ -114,11 +123,12 @@ ch_v3	inx
 	beq ch_vc
 	cmp #155
 	bne ch_vb
-ch_vc	lda R_VCNT		; read 4 times at most: the one-cycle top
-	cmp #5
-	bcc ch_vt
+ch_vc	ldx R_WRAP		; read once a frame at most: the one-cycle top,
+	inx			; the frames and one more
+	cpx R_VCNT
+	bcs ch_vt
 	inc R_VTOP		; more: a top of 131 (156), and the try fails
-	bcs ch_vb		; (always)
+	bcc ch_vb		; (always)
 	.endif
 ch_vt	lda R_WRAP
 	bne ch_g

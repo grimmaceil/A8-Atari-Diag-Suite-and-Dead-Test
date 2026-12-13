@@ -18,18 +18,20 @@ name, and every screen shows it at the right of the title bar.
     landing it would have said `ANTIC BAD`. Now, on the 8 Mbit cartridge's
     dead test and in the cartridge suite's chip probes after its RAM test,
     a read of 131 or 156 above the top so far is counted, not taken as the
-    top: the try needs 130 or 155 as before, with that read 4 times at most
-    (once a frame at most on a good chip). So a good ANTIC passes in one
-    try and row 14 reads `VCOUNT TOP 130 ... TRIES 1` as on any good run,
+    top: the try needs 130 or 155 as before, with that read no more often
+    than once a frame (as a good chip reads it, whatever the try's length
+    or DMA; a frame is a return to 0). So a good ANTIC passes in one try
+    and row 14 reads `VCOUNT TOP 130 ... TRIES 1` as on any good run,
     and a VCOUNT that reads 131 or 156 on whole lines (a stuck output bit:
-    7 or more a frame) is still `ANTIC BAD`, with that top on row 14. A
+    5 or more a frame) is still `ANTIC BAD`, with that top on row 14. A
     stuck VCOUNT, or one that tops early or late, still fails. The 8K
     standalone dead test keeps its old check (its code is kept as it was).
     Checks: `cyc-vcount-top` (the dead test from power-on, cycle by cycle,
     on both machines, its start moved a clock at a time) and
-    `cyc-vcount-top-code` (both checks' code, NTSC and PAL, a good chip and
-    four stuck bits), `c-vc-*` (VCOUNT's stuck bits and VCOUNT stuck at 131
-    or 156: `ANTIC BAD`); `sim.py --vcountbit B=V`. Also: the
+    `cyc-vcount-top-code` (both checks' code, NTSC and PAL, the suite's
+    with its screen's DMA, a good chip and four stuck bits), `c-vc-*`
+    (VCOUNT's stuck bits and VCOUNT stuck at 131 or 156: `ANTIC BAD`);
+    `sim.py --vcountbit B=V`. Also: the
     over-voltage checks' bad-PIA covers (`ov-not-pia-*`,
     `ov-not-single-piaa0`, `-piaa1-xl`, `-piadead`) now hold the round
     without sim.py's START, so they judge it.
