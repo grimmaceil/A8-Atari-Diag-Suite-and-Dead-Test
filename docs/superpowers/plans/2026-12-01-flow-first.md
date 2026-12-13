@@ -156,7 +156,7 @@ Short names: **guide** `docs/USER-GUIDE.md`, **dev** `docs/DEVELOPMENT.md`, **So
   - stage A's code and page (with `R_STUCK` and F6's `R_PLAYS`);
   - FX1's store; `LIVE`'s numbers; the 8K check at $3F00;
   - `ho_go`'s $033D-$033F (in every bank that hands over);
-  - the console bank's results page (B+$100-$23F of the good page);
+  - the console bank's results page (B+$280-$3BF of the good page; it was B+$100-$23F until the specific-diagnoses plan's Task D2 put row 15, the detail row, at B+$0F0-$117);
   - F6's count, behind `RAMOK`.
   R50's stores go (Task 8).
 - **"Halt on RAM failure":** nothing hands over unless this round's RAM test proved bank 1, zero page and the stack (from Task 4, S = 0).
@@ -665,6 +665,14 @@ Today a turn is timed on timers 3+4 and waits on IRQST bit 2 (`romid/turn.asm:98
 
 With POKEY out the speaker's round shows one line, stage A's results sit unseen, and with no RAM the ROM lines never come. With only timer 4 dead the keyboard and the words are refused (audit #3, #4). An XL/XE's $FF bus passes `P_POKEY0` (review C1).
 
+**Done before this task** (keep it; don't redo or undo it):
+- **POKEY out:** the cut-down Task 11, the POKEY-out plan's P2 (v0.16.2): the out rule (`P_POKEYOUT`), no input, no hand-over, the ROM lines after the code with the RAM good too, row 22's notice.
+- **Timer 4 dead with no RAM** (the specific-diagnoses plan's Task D2, 2026-12-12): `spkbank.asm`'s `spk_end` goes to the ROM phase's turns after the code (`sq_eo`: `P_PIAF`, then `RIDGO`) when no bank passed, as with POKEY out. The turns run on the plain show (the clock probe's `P_TIMER` fails) and are spoken (`P_LINE` is on timers 1+2), then the next round.
+  - So `pk-t4-noram` (Step 1) passes on the build before this task: a cover, not RED.
+  - D2's checks hold the route: `spk-t4dead-noram` (the code, then the turns on the plain show, POKEY's line, the next round), `pd-t4-noram`, `pd-t4-xl-noram`, `pd-three-noram`.
+  - This task's "pauses 2 and 3, with no RAM anywhere, run `rid_go`" moves the route from the code's end to its second pause. If it does, re-time those checks and keep them passing. The route's mutant is then the jump at its new place; on D2's build it is `spk_end`'s no-RAM jump, whose loss fails the four checks above.
+- **POKEY's phrase names its parts** (D2): `pk-t4`'s `spoken(['pokey', 'bad'], 40)` (Step 1) is `pokwords(8)` since D2: "pokey timer four bad" (the show bank's `st_pok`).
+
 **Files:**
 - `src/deadtest/probe.asm`: `P_POKEYQ`.
 - `conbank.asm`, `console.asm`: `WRAM1`, the page's list, its marker; the keys lines outside `conram.asm`'s page.
@@ -673,16 +681,18 @@ With POKEY out the speaker's round shows one line, stage A's results sit unseen,
   - `spdone`'s `P_TIMER`;
   - the RAM screen's heartbeat in `TIMERX`, `ph_t`, `sd_w`, `snd`, `rsnd`; a miss -> `SHOW0`;
   - the phase entry `SPK_PICK`.
-- `ramcode.asm`: `WORKSPAN` reserves B+$100-$23F.
+- `ramcode.asm`: `WORKSPAN` reserves B+$280-$3BF (it ends where `R_FRAG`, B+$3C0, begins).
 - `tools/build.py`: `SPK_PICK` is a node no phrase uses.
 
 **Interfaces:**
 - `P_POKEYQ fail` (A, X): IRQST OR #$0F reads $FF on 8 reads running.
 - The keyboard is trusted after `P_POKEYQ` and `P_TIMER2` (C5); the keys line follows the same rule.
 - **The results page (C16):** the console bank builds it on its Y = 0 way when `P_POKEY0` or `P_TIMER` fails and a page passed. In the good page B:
-  - B+$100 the title; B+$128 the RAM line (`WRAM1`); B+$150 the verdict; B+$178 the speaker line; B+$1A0 the keys line;
-  - the display list at B+$200;
-  - B+$23F = $A5, the marker.
+  - B+$280 the title; B+$2A8 the RAM line (`WRAM1`); B+$2D0 the verdict; B+$2F8 the speaker line; B+$320 the keys line;
+  - the display list at B+$380 (inside the page's 1K, as ANTIC's list counter needs);
+  - B+$3BF = $A5, the marker.
+
+  Moved up from B+$100-$23F (2026-12-12): the specific-diagnoses plan's Task D2 put stage A's row 15, the detail row (POKEY's parts by name), at B+$0F0-$117, which overlapped B+$100-$117. B+$118-$27F stays free for more detail rows (D3, D4). The page's list can take stage A's rows 9-15 (B+$000-$117) where it shows stage A's results.
   `SPKBK`'s `sq_go` shows the page where the marker is there, else `sp_dl` (review I4).
 - The speaker's pauses: pause 1 speaks the fault's words when `P_POKEY0` and `P_LINE` pass (the show bank's `spkf` through `SPK_PICK`). Pauses 2 and 3, with no RAM anywhere, run `rid_go`.
 - `spdone` after a phrase: `P_TIMER`. Fails: no RAM anywhere -> `rid_go`, else -> `round`. Passes: as today.
@@ -1213,7 +1223,7 @@ With `PIABAD` test 1 reads no OS (`t_rom.asm:234-240` -> `tr_np`, `:278-282`), o
 - **Task 7 (FX10):** superseded by Task 13; Mike's step-14 look is no longer needed for it.
 - **Task 17 (part colours):**
   - Task 3 takes its `[colours]` table and the table's generation, and adds the crumbs.
-  - Task 17 keeps the marker and short beeps' flash, row 9's band, `R_PCOL` (in `WORKSPAN` beside Task 11's B+$100-$23F), the suite's `PARTCOL`, the swatches and the pictures.
+  - Task 17 keeps the marker and short beeps' flash, row 9's band, `R_PCOL` (in `WORKSPAN` beside Task 11's B+$280-$3BF), the suite's `PARTCOL`, the swatches and the pictures.
   - Its `col-spk` check reads the results page's screen.
 - **Task 18 (`PASS` for `OK`):** the new rows (C18) and this plan's `chipline(..., 'OK')` checks join its rewrite.
 - **Task 19:** moved in as Task 12; its listening item L10 stays Mike's.

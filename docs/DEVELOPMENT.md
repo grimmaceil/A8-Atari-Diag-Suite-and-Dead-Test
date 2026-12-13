@@ -1731,7 +1731,13 @@ names its part, on screen, in words and on the serial console.
   as with POKEY out: each on the plain show (the clock probe's `P_TIMER`
   fails), its words played (the voice probe's `P_LINE` is on timers
   1+2), then the next round (about 53 s a round). With RAM nothing
-  changed (the code, a key goes on).
+  changed (the code, a key goes on). This is part of the flow-first
+  plan's Task 11 (the ROM lines after the code with no RAM; its
+  `pk-t4-noram`), done early: Task 11's text says what is done, which
+  checks hold it (`spk-t4dead-noram`, `pd-t4-noram`, `-xl-noram`,
+  `pd-three-noram`), and that its plan to start the turns at the code's
+  second pause would move this route. A behaviour change Mike sees: such
+  a machine now shows every test's line after the code.
 - **Serial out can't be seen:** POKEY's serial output goes out of the
   SIO jack only, and nothing in the machine reads it back, so a dead one
   reads `OK`; the serial console is then silent. The guide says so.
