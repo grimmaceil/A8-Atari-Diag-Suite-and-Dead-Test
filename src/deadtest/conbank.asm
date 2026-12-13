@@ -73,13 +73,21 @@ gp_n
 ;           not proved (S not 0: no good page) the title, the RAM line by S
 ;           alone (CONRAMNP: C18's NOT PROVED (PIA BAD)) and the verdict
 ;           now; with it proved, nothing here (its lines with its phrase,
-;           as a PIA-good round's fault: ruling R35); on to NOPIABK.
+;           as a PIA-good round's fault: ruling R35), but with the PIA the
+;           only part bad (stage A's R_ROMBAD, bit 4 alone) NOPIABK has no
+;           phrase (the PIA's is its turn's: the flow-first plan's Task 9),
+;           so its lines now; on to NOPIABK.
 ;   Y > 0   the show bank's phrase (A 0: the PIA let go since this round's
 ;           probe): dropped; on to NOPIABK from its round's start (Y 0).
 ; NOPIABK's phrase (A = CB_NP, its spk_c: framemac.asm) is not probed again:
 ; with bank 1 proved its lines (the title, C18's BANK 1 PASS, 2-3 NOT
 ; CHECKED (PIA), stage A's rows from $0400, the verdict), then back to
 ; NOPIABK with Y as it came.
+; Y = SN_GO (build/ridbanks.asm; A 0): a fresh press with bank 1 proved in
+; a ROM-phase turn, or one that stopped a turn's word (romid/common.asm's
+; GOON: the flow-first plan's Task 9): no lines, on by the probe, to the
+; show bank (good) or NOPIABK (bad) with Y as it came, whose spk_n hands
+; over (show.asm).
 cb_go	cpy #0
 	beq cb_pr
 	cmp #CB_NP
@@ -88,7 +96,10 @@ cb_go	cpy #0
 cb_pr	P_PIAF cb_pg,cb_bad,cb_bad
 cb_bad	cpy #0
 	beq cb_n0
-	lda #0			; the show bank's phrase, the PIA bad now: dropped
+	cpy #SN_GO		; a turn's fresh press (GOON): on to NOPIABK, its
+	bne cb_dr		; hand-over (Y as it came)
+	jmp cb_npx
+cb_dr	lda #0			; the show bank's phrase, the PIA bad now: dropped
 	sta DMACTL		; (the screen off: its display list is the show
 	ldy #0			; bank's), NOPIABK from its round's start
 	ldx #NOPIABK
@@ -97,7 +108,10 @@ cb_n0	P_POKEY0 cb_npx		; a bad-PIA round's start: POKEY first
 	P_TIMER cb_npx
 	B1MASK
 	bne cb_nps		; bank 1 not proved: its lines now
-	jmp cb_npx		; bank 1 proved: its lines with its phrase
+	lda $0400+$413		; bank 1 proved: its lines with its phrase (R35);
+	and #$0F		; with the PIA the only part bad (R_ROMBAD's bit 4
+	beq cb_nps		; alone) NOPIABK has none (its sf_i: the flow-first
+	jmp cb_npx		; plan's Task 9, the PIA's phrase its turn's): now
 cb_npf	lda #0			; NOPIABK's phrase: the screen off (the word bank
 	sta DMACTL		; would: no display list here either)
 	B1MASK
@@ -108,7 +122,10 @@ cb_npx	ldx #NOPIABK		; on to NOPIABK, Y as it came
 	jmp XBANK
 cb_pg	cpy #0			; the PIA good: as before
 	beq cb_st
-	lda #0			; a fault's words: the screen off (the word bank
+	cpy #SN_GO		; a turn's fresh press (GOON): on to the show
+	bne cb_w		; bank, its hand-over (no lines)
+	jmp cb_out
+cb_w	lda #0			; a fault's words: the screen off (the word bank
 	sta DMACTL		; would: no display list here either)
 	GOODPG cb_send		; with a good page, its lines
 	jmp cb_out

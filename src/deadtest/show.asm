@@ -406,8 +406,10 @@ spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
 	.ifdef NOPIA		; back)
 ; The bad-PIA round's phrase (the flow-first plan's Task 8): bank 1 not
 ; proved (S not 0): "bank 1 bad" (ST_B1NP: sbns found a byte wrong, not
-; which; never "no ram", Task 6's review M6); else stage A's fault as below
-; (sf_r: the PIA's own phrase last, when no other part is bad).
+; which; never "no ram", Task 6's review M6); else stage A's other part's
+; as below (sf_r), and none when the PIA is the only part bad: its phrase
+; is its turn's, the round's last (NP_PIA: the flow-first plan's Task 9,
+; call C4), so on to the ROM phase (sf_i).
 	B1MASK
 	beq sf_r
 	ldy #ST_B1NP
@@ -504,7 +506,12 @@ sf_p	lsr
 	ldy st_pok,x		; specific-diagnoses plan's Task D2): st_pok's
 	jmp spk_c		; phrase (build.py's speech_asm; "pokey bad" where
 				; it has none: ST_POKEY)
-sf_i	ldy #ST_PIA
+sf_i
+	.ifdef NOPIA		; the PIA alone (the bad-PIA round): no phrase here,
+	jmp rid_go		; its turn's, the round's last (NP_PIA: the
+	.else			; flow-first plan's Task 9, call C4), and the ROM
+	ldy #ST_PIA		; phase now
+	.endif
 
 ; spk_c: a fault's phrase is picked (Y its first node): first, through the
 ; console bank (conbank.asm): with a good RAM page it sends the round's
@@ -536,7 +543,13 @@ spk_c
 ; A turn speaks only after the probe passed (romid/turn.asm's rd_v), so no
 ; turn's node comes here with it failing. (NOPIABK's own spk_n: no probe,
 ; no ROM phase's node.)
-spk_n
+spk_n	cpy #SN_GO		; the "go on" entry (the flow-first plan's Task 9):
+	bne sp_n0		; a fresh press in a ROM-phase turn, or one that
+	RAMOK handover		; stopped a turn's word, with bank 1 proved
+	ldx #DEADBK		; (romid/common.asm's GOON, by the console bank's
+	ldy #0			; routing: no phrase's node, build.py): on, with
+	jmp XBANK		; RAMOK asked again (R31; else the next round)
+sp_n0
 	.ifdef NOPIA
 	cpy #SN_OV		; the over-voltage line is over: on to the tune
 	bne sp_o

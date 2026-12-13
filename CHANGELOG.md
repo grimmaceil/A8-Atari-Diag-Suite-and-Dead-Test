@@ -7,6 +7,33 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The bad-PIA round names the OS and the chips, the PIA last; a press
+    in a line goes on** (the flow-first plan's Task 9). With the PIA bad
+    (a register select broken, or no PIA at all) the 8 Mbit cartridge's
+    dead test now gets through the lines after the round every time, on
+    any machine and any empty bus, and keeps nothing in the PIA:
+    - Each line's screen is the title, the line, the keys row and, with
+      several parts bad, `MANY FAULTS: CHECK THE POWER SUPPLY`: no RAM
+      rows any more (before, they read the PIA: with no PIA an XL showed
+      `ZERO PAGE  BAD`, `STACK      BAD` and banks 2 and 3 `NO RAM` on
+      every line, and with bank 2 bad its row read `OK`).
+    - The sticks are read only after the PIA's check passes, every frame:
+      with A1 broken they read as up and down held, which started the
+      round again at the first line's first frame, so with no RAM the
+      lines never came and the PIA was never named.
+    - The PIA's verdict comes last: its line is the round's last, and on
+      a fault it plays its code there (four long, one short: on POKEY's
+      voice and the console speaker together, timed by the processor) and
+      says "P I A bad", then the next round. The round's own results play
+      another part's code if one is bad, else hold 3 s in quiet.
+    - With bank 1 proved a fresh key, START or fire goes on from any line
+      too (it said `ANY KEY=GO ON` but did nothing until the next round).
+    Checks: `np-rom-*`, `np-rom-out-*`, `np-nostate*` (`sim.py --pialog`:
+    every write to the PIA by where it comes from), `np-turn-key`,
+    `np-turn-key-noram`, `np-turn-held`, `np-a1-noram*`, `np-a1h-noram*`
+    (the folded `rid-pia-a1-noram*`), `np-turn-rows*`, `np-pia-code*`,
+    `crumb-order-np*`; the known gaps 12 -> 1 (`pk-late-pass-xl-nokey`,
+    Task 11's). No bank taken (the lines' screens' rows freed the room).
   - **ANTIC's one-cycle top is a good top: no false `ANTIC BAD`** (the
     specific-diagnoses plan's Task V1). On the frame's last line VCOUNT
     reads one past its end for a single cycle (131 on NTSC, 156 on PAL)

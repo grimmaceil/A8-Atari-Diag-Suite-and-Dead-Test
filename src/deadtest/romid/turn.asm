@@ -30,8 +30,12 @@
 ; s, spoken or not). The same when the page (below) doesn't read back
 ; from the PIA: no phrase, so a machine with no PIA still gets every line.
 ; In both, OPTION or up turns the screen off while held, and SELECT or
-; down starts the round again (RIDEND: the RAM test, then the tune); no
-; key goes on (no RAM).
+; down starts the round again (RIDEND: the RAM test, then the tune); a
+; fresh key, START or fire goes on to the suite with bank 1 proved (rdisp:
+; the flow-first plan's Task 9), never without it. The sticks are read
+; only after the PIA's probe passes, every frame (rdisp: ruling F5).
+; The screen is the title, line r in row 9, over-voltage's verdict in row
+; 20 and the keys row: no RAM row (frame.asm's RIDTURN form: call C9).
 ; Y = r while the line waits to be spoken, $80 + r in the hold (bit 7 is
 ; all that tells them apart: no RAM); the kernel passes Y through, and ROW9
 ; reads it.
@@ -49,19 +53,19 @@ T_HOLD	= 47099			; and after them, the hold: ~3 s
 				; PIA turn's P_PIAF, the POKEY turn's: chips.asm)
 	icl 'lineshow.asm'	; (C_NONE, PMCOL; KSETUP, KTIMER, KBEAT)
 	icl 'console.asm'
+	icl 'kinds.asm'		; (the tune's kinds and V16_*: the PIA's code,
+				; romid/pcode.asm; no bytes)
 
-; ROW9 (frame.asm): row 9's line, r, by Y: r, or in the hold $80 + r.
+; ROW9 (frame.asm): row 9's line, r, by Y: r, or in the hold $80 + r, with
+; the fresh bit (bit 6: rdisp) on either: Y's bits 0-5 alone, in X (the
+; kernel's own register: free here).
 .macro ROW9
 	tya
-	bmi r9_h
-	lda rtfl,y
+	and #$3F
+	tax
+	lda rtfl,x
 	sta DLISTL
-	lda rtfh,y
-	sta DLISTH
-	jmp fr_o9
-r9_h	lda rtfl-$80,y
-	sta DLISTL
-	lda rtfh-$80,y
+	lda rtfh,x
 	sta DLISTH
 	jmp fr_o9
 .endm
@@ -153,29 +157,49 @@ rs_h	KTIMER T_HOLD
 ; bank holds several turns' lines), bit 7 as it is (the hold). It shows the
 ; line for its counted time and comes back to rid_in with Y = $40 + r, or
 ; $C0 + r after the hold. (RIDPOFF + r is under 128, build.py's PLAINMAX:
-; the sum never reaches bit 7, which stays as it was.)
-rs_pl
+; the sum never reaches bit 7, which stays as it was.) The kernel's fresh
+; bit (rdisp: Y bit 6) goes out first: the plain show reads no key that
+; goes on, and the way back's bit 6 is the plain bank's own ($40 + r).
+rs_pl	tya
+	and #$BF
 	.if RIDPOFF
-	tya
 	clc
 	adc #RIDPOFF
-	tay
 	.endif
+	tay
 	ldx #RIDPB
 	jmp XBANK
 
-; rdisp: after each frame (frame.asm): the sticks (port A: up = OPTION,
-; down = SELECT) and the console keys, then the clock (lineshow.asm's
-; KBEAT): the heartbeat missed, rs_pl (the plain show, the line's time
-; from its start); the time not up, another frame.
-rdisp	lda PACTL
+; rdisp: after each frame (frame.asm): the PIA's probe, then the sticks
+; (port A: up = OPTION, down = SELECT) and the console keys, then a fresh
+; press, then the clock (lineshow.asm's KBEAT): the heartbeat missed, rs_pl
+; (the plain show, the line's time from its start); the time not up,
+; another frame.
+; The sticks only after probe.asm's P_PIAF passes, every frame (the
+; flow-first plan's Task 9; ruling F5: a bad PIA is written by P_PIAF
+; alone): with it failing port A isn't read (none held; before, A1's DDRA
+; or PACTL read as up and down held, review I15: the round began again at
+; the first frame of every turn after a bad-PIA round).
+; A fresh press goes on (the flow-first plan's Task 9, review I5; call
+; C14's ANY KEY=GO ON): with bank 1 proved (RAMOK: S 0, which no PIA can
+; change), a frame with no key, START or fire down sets Y bit 6, the
+; turn's fresh bit (ANYKEY: tick's rule, show.asm), and one down with it
+; set goes on (common.asm's GOON: the console bank's routing, the show
+; bank's or NOPIABK's hand-over). Bit 6 is clear at every way into the
+; kernel show (rid_sh) and goes out at every way from it (rs_pl, the time
+; up), so a key held from before a turn's line, or across its words, is
+; never a press until it is let go. ROW9 masks it.
+rdisp	P_PIAF rd_pg,rd_pn,rd_pn
+rd_pn	ldx #$FF		; the PIA bad: port A not read (none held)
+	bne rd_st
+rd_pg	lda PACTL
 	ora #4
 	sta PACTL
 	ldx PORTA
 	lda PACTL
 	and #$FB
 	sta PACTL
-	txa
+rd_st	txa
 	and #1			; OPTION or up: the screen off while held
 	beq rd_oo
 	lda CONSOL
@@ -190,12 +214,25 @@ rd_od	sta DMACTL
 	beq rd_s
 	lda CONSOL
 	and #2
-	bne rd_t
+	bne rd_k
 rd_s	RIDEND
+rd_k	ANYKEY rd_kd		; a key, START or fire down: on, if fresh
+	RAMOK rd_ku		; none: with bank 1 proved, the fresh bit
+	jmp rd_t
+rd_ku	tya
+	ora #$40
+	tay
+	jmp rd_t
+rd_kd	tya
+	and #$40
+	beq rd_t
+	GOON			; (common.asm: on to the suite)
 rd_t	KBEAT rs_pl,4,2,frame
 	lda #0			; the time is up (the timers quiet)
 	sta IRQEN
-	tya
+	tya			; (the fresh bit out)
+	and #$BF
+	tay
 	bpl rd_v
 	jmp rd_x		; the hold's: the next turn
 ; rd_v: the line's ~1.5 s are up (Y = r; from the plain show too, ri_v):
@@ -219,7 +256,21 @@ rd_t	KBEAT rs_pl,4,2,frame
 ; NOPIABK (NP_PIA: call C10, "pia bad", then the next round: the PIA's turn
 ; is the round's last), the screen off first (this display list is not
 ; in that bank); every other turn has none.
-rd_v	B1MASK
+; The PIA's turn on a fault (its line BAD or BAD: REGISTER SELECT: the
+; flow-first plan's Task 9, call C4, the PIA last): first its code
+; (romid/pcode.asm's pc_go: counted, on voice 1 and the speaker), then on
+; at rd_vn whatever bank 1's result, with the RAM good too: where P_PIAF
+; fails it hands its phrase to NOPIABK (rd_vb), so the PIA is named and
+; heard in every round; with bank 1 proved and the PIA passing again, no
+; words (rd_vp).
+rd_v
+	.if RIDTURN=T_PIA
+	cpy #RT_PIA_OK
+	beq rd_v0
+	jmp pc_go
+rd_v0
+	.endif
+	B1MASK
 	bne rd_vn
 rd_vr	jmp rd_h		; (bank 1 passed: no words)
 rd_vn	P_POKEY0 rd_h
@@ -238,7 +289,12 @@ rd_vb
 	.else
 	jmp rd_h
 	.endif
-rd_vp	B2MASK			; (the PIA good: banks 2 and 3 as it keeps them)
+rd_vp
+	.if RIDTURN=T_PIA
+	B1MASK			; (the PIA's turn comes here with bank 1 proved
+	beq rd_vq		; too, after its code: no words then)
+	.endif
+	B2MASK			; (the PIA good: banks 2 and 3 as it keeps them)
 	beq rd_vq
 	B3MASK
 	bne rd_n
@@ -280,4 +336,7 @@ rid_id					; (romid/chips.asm)
 	.rept 256
 	dta .r
 	.endr
+	.endif
+	.if RIDTURN=T_PIA	; the PIA's code (rd_v's pc_go: the PIA last)
+	icl 'romid/pcode.asm'
 	.endif

@@ -66,12 +66,13 @@ RUNS = {
         ('ANTIC 8: 40 WIDE', 1, 'av-03-modes')]),
     # the dead test (0.15): its pass, and a fault (bank 2, D4: the bit box);
     # with no RAM at all, the 8 Mbit's ROM phase: the $E000 chip's line
-    # (its turn shows from ~10 s, for ~1.5 s)
+    # (its turn shows from ~15.7 s, for ~1.5 s; since the flow-first plan's
+    # Task 9 the title, the line and the keys row alone: call C9)
     'dead-pass': ('diag-cart-8mbit.car', ['--until', '6'], [
         ('DEAD TEST -- PASS', 0.3, 'dead-01-pass')]),
     'dead-fault': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--until', '8'], [
         ('DEAD TEST -- FAULT', 0.3, 'dead-02-fault')]),
-    'dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--until', '16'], [
+    'dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--until', '20'], [
         ('OS $E000   REV B NTSC      PASS', 0.5, 'dead-03-noram')]),
     # the cartridge's menu, in its own font (0.16): the dead test (its pass
     # held 15 s: the hand-over at 17.0 s), the RAM test (its summary from
@@ -146,7 +147,7 @@ ANNOT = {
     'ports-03-end': [(21, 22, 1), (23, 23, 2)],
     'dead-01-pass': [(2, 3, 1), (5, 7, 2), (9, 11, 3), (12, 14, 4), (20, 20, 5), (22, 22, 6)],
     'dead-02-fault': [(2, 3, 1), (5, 7, 2), (9, 11, 3), (12, 14, 4), (20, 20, 5), (22, 22, 6)],
-    'dead-03-noram': [(2, 7, 1), (9, 9, 2), (22, 22, 3)],
+    'dead-03-noram': [(9, 9, 1), (22, 22, 2)],      # (a turn's screen: C9, no RAM rows)
 }
 
 

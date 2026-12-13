@@ -17,9 +17,18 @@
 ;                     the RAM test again, then the tune)
 ;   1                 a key (keyboard, START or fire) stopped the word (node
 ;                     1 says it: speak.asm, since the flow-first plan's
-;                     Task 8 no PBCTL bit): the page out of the PIA, and
+;                     Task 8 no PBCTL bit): with bank 1 proved (S 0) on to
+;                     the suite (common.asm's GOON: a key down while a
+;                     turn's phrase plays is a fresh press, as its display
+;                     bank starts none with one held; the flow-first plan's
+;                     Task 9, review I5); else the page out of the PIA, and
 ;                     the ROM phase from its first turn (RIDGO), as nothing
-;                     goes on with no RAM
+;                     goes on without bank 1. The page goes out, and RIDGO's
+;                     flag in, only with the PIA's probe passing (P_PIAF;
+;                     ruling F5: no write to a bad PIA), as after the last
+;                     turn (rv_e). (A turn speaks with no RAM alone today,
+;                     turn.asm's rd_v, so S is not 0 here yet: the way on
+;                     is there for when a turn speaks with RAM.)
 ; (0 is never sent: the show bank's phase 0.) Entered only at $A003, by
 ; XBANK, as every ROM-phase bank; assembled from src/deadtest on its own.
 ;
@@ -35,9 +44,13 @@
 ; phrase, not another page's.
 	icl '../common/hw.asm'
 XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
+DDRA	= $D300			; (probe.asm's P_PIAF)
+DDRB	= $D301
 	icl '../../build/ridbanks.asm'
 	icl '../../build/signals.asm'	; (CRUMB_OS: common.asm's RIDGO)
 	icl 'romid/common.asm'
+	icl 'framemac.asm'		; (RAMOK)
+	icl 'probe.asm'			; (P_PIAF: the flow-first plan's Task 9)
 
 ; RVPAGE p: node Y of page p: to its bank: a word's (the last banks),
 ; A its entry and Y the next node; or the line's display bank for its
@@ -59,8 +72,9 @@ XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 	rts			; $A006: the OS's init
 
 rv_go	cpy #RIDN0
-	bcc rv_end
-	lda PBCTL		; the page: PBCTL bit 4 clear, pages 2 and 3
+	bcs rv_pg
+	jmp rv_end		; (out of a branch's reach)
+rv_pg	lda PBCTL		; the page: PBCTL bit 4 clear, pages 2 and 3
 	and #$10
 	beq rv_23
 	lda PACTL		; PACTL bit 4 clear: page 1
@@ -75,16 +89,22 @@ rv_23	lda PACTL
 rv_3	RVPAGE 3
 rv_w	iny			; a word: the node after it
 	jmp XBANK
-rv_end	cpy #1
-	bne rv_t
-	RIDPG0			; a key stopped the word: the page out of the PIA,
-	RIDGO			; the turns again
 rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
 	beq rv_e
 	ldy #0
 	jmp XBANK
-rv_e	RIDPG0			; (after the last; or no such node: the page out
-	RIDEND			; of the PIA first, as the show bank reads port A)
+rv_e	P_PIAF rv_eg,rv_eb,rv_eb	; (after the last; or no such node: the page
+rv_eg	RIDPG0			; out of the PIA first, as the show bank reads
+rv_eb	RIDEND			; port A; only with its probe passing: F5)
+rv_end	cpy #1
+	beq rv_k
+	jmp rv_t
+rv_k	RAMOK rv_on		; a key stopped the word: with bank 1 proved, on
+	P_PIAF rv_1g,rv_1b,rv_1b	; (else the PIA's probe: no write to a bad one)
+rv_1g	RIDPG0			; the page out of the PIA,
+	RIDGO			; the turns again
+rv_1b	RIDGO 0			; (the PIA bad: no flag set in it either)
+rv_on	GOON			; (common.asm: by the console bank's routing)
 
 rid_nx	RIDNXT			; the turn list
 	icl '../../build/rspeech.asm'	; the phrases' nodes: rsw<p>, rsn<p>

@@ -795,16 +795,21 @@ def plain_asm(n, tb):
 
 
 NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (NOPIABK's)
+# A ROM-phase turn's screen (the flow-first plan's Task 9, call C9: the
+# title, its line, row 20's over-voltage verdict alone and the keys row;
+# frame.asm's RIDTURN form): the kernel's lines a display bank uses
+TURNLINES = ('DT_BLANK', 'DT_VERDICT_MANY', 'DT_KEYS', 'DT_KEYS_NORAM', 'DT_KEYS_B1')
 
 
 def rid_texts(turn=None, show=False, spk=False, nopia=False):
     """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
     no turn, the frame kernel's lines (src/deadtest/text.txt) without
     NEEDRAM (with ROMID, row 12 is blank), SPK and the bad-PIA round's RAM
-    rows (NPLINES) for every display bank (build/dtextrid.asm; KEYS B1 with
-    them, row 22 with bank 1 bad: the show bank's and the turns', Task D4)
-    and the show bank's (build/dtextshow.asm: since the flow-first plan's
-    Task 8 the same lines, the hand-over's PIA gate and its KEYS PIA gone);
+    rows (NPLINES) for the show bank (build/dtextshow.asm: since the
+    flow-first plan's Task 8 the hand-over's PIA gate and its KEYS PIA gone;
+    KEYS B1, row 22 with bank 1 bad, Task D4); for every display bank
+    (build/dtextrid.asm) only TURNLINES, the turns' screen's (the flow-first
+    plan's Task 9, call C9: no RAM row, no verdict but over-voltage's);
     with nopia NOPIABK's, the show bank's and NPLINES (bank 1 NOT PROVED,
     banks 2 and 3 NOT CHECKED (PIA): Task 8; build/dtextnp.asm); with spk
     the speaker's bank's lines, SPK, KEYS OUT (POKEY out's notice) and
@@ -818,6 +823,7 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False):
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
         keep = ((lambda n: n in ('DT_SPK', 'DT_KEYS_OUT', 'DT_VERDICT_MANY')) if spk else
+                (lambda n: n in TURNLINES) if not (show or nopia) else
                 (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK', 'DT_KEYS_OUT')
                  and (nopia or n not in NPLINES)))
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
@@ -934,6 +940,13 @@ NOKEY_WORDS = {'check_supply'}
 # sh_ovy; spk_n takes it for "on to the tune"): no phrase's node, here or in
 # the ROM phase's pages (speech_asm and rid_speech_asm stop the build).
 SN_OV = 255
+# The "go on" Y (the flow-first plan's Task 9: romid/common.asm's GOON, a
+# fresh press with bank 1 proved in a ROM-phase turn, or one that stopped a
+# turn's word: the console bank routes it, show.asm's spk_n hands over):
+# no phrase's node either (every word comes back through spk_n), so the
+# nodes stop below it; in build/ridbanks.asm (the display banks, the speech
+# bank, the console bank and the show banks all take it from there).
+SN_GO = 254
 WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
 
 
@@ -1095,8 +1108,9 @@ def speech_asm(wb):
     eq['ST_B1NP'] = chain(['bank', 'd1', 'bad'])
     eq['NP_PIA'] = chain(['pia', 'bad'])
     eq['NP_PIAE'] = eq['NP_PIA'] + 2
-    if len(nodes) + 2 > SN_OV:
-        sys.exit(f'speech_asm: more than {SN_OV - 2} nodes (node {SN_OV} is SN_OV)')
+    if len(nodes) + 2 > SN_GO:
+        sys.exit(f'speech_asm: more than {SN_GO - 2} nodes (node {SN_GO} is SN_GO, '
+                 f'{SN_OV} SN_OV)')
     def rows(label, vals):             # (16 to a line: MADS's line length)
         return [label] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
                           for i in range(0, len(vals), 16)]
@@ -1206,10 +1220,10 @@ def rid_speech_asm(wb, tb):
                 sys.exit(f'rid_speech_asm: {dt}: line {r}, the hold has 128 (Y = $80 + r)')
             starts.append(len(mine))
             mine += [bank(w) for w in words] + [(tb[t], 0x80 + r)]
-        if n0 + len(pages[-1]) + len(mine) > SN_OV:     # (node SN_OV: the show bank's)
-            pages.append([])
-        if n0 + len(mine) > SN_OV:
-            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {SN_OV - n0}")
+        if n0 + len(pages[-1]) + len(mine) > SN_GO:     # (nodes SN_GO, SN_OV: the show
+            pages.append([])                            # bank's: Task 9's, Task D1's)
+        if n0 + len(mine) > SN_GO:
+            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {SN_GO - n0}")
         at = n0 + len(pages[-1])
         pages[-1] += mine
         first = rid_first(t)
@@ -1287,6 +1301,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                     NOPIABK=spkbk + 1, SPKNPBK=spkbk + 2,       # (Task 8: after SPKBK)
                     RIDNPPIA=speech_asm(wb)[1]['NP_PIA'],      # (speech.asm's NP_PIA, for
                                                                # the PIA turn: turn.asm)
+                    SN_GO=SN_GO,                               # (Task 9: the "go on" Y)
                     **{f'RIDW_{name}': n for name, (n, _) in wb.items()},
                     **{f'RIDWI_{name}': i for name, (_, i) in wb.items()})
         (BUILD / 'ridbanks.asm').write_text(
@@ -1326,6 +1341,9 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                 f"RIDPOFF\t= {off}\t\t; its first line's number there\n", encoding='latin-1')
             mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
                                                      RIDTURN=RIDTURNS.index(t), CONNP=pages))
+            if t == 'PIA':             # (the PIA's code, romid/pcode.asm: the flow-first
+                rot('deadtest', 'main.asm', f'dead{n}',     # plan's Task 9: the rot check)
+                    dict(f, DTBANK=n, DEADBK=deadbk, RIDTURN=RIDTURNS.index(t), CONNP=pages))
             dtops[t] = labels(f'{out}.lab')['DTOP']
         elif src == RIDPLAINSRC:       # a plain bank: its group's lines
             if len(set(dtops.values())) != 1:

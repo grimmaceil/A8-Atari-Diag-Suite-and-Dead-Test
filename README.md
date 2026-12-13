@@ -182,7 +182,10 @@ longer made.
   says `NOT CHECKED`, so a select fault on an XL/XE isn't blamed on its
   OS. With the PIA bad the round keeps nothing in it and reads nothing
   from it: bank 1 is tested on its own (banks 2 and 3 `NOT CHECKED
-  (PIA)`), and a key goes on when bank 1 passed.
+  (PIA)`), and a key goes on when bank 1 passed. Then every OS part and
+  chip still gets its line, round after round, the PIA's last, with its
+  code and "P I A bad"; a key goes on from those lines too when bank 1
+  passed.
 - **Going on with an OS chip missing:** from the dead test the cartridge
   starts its tests with no routine from the OS ROM, in its own font.
 - **A chip the dead test called bad is a fault in the suite too** (the

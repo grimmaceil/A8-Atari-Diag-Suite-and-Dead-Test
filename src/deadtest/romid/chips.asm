@@ -208,8 +208,8 @@ rtpok	dta RT_POK_V00,RT_POK_V01,RT_POK_V02,RT_POK_V03
 	dta RT_POK_V12,RT_POK_V13,RT_POK_V14,RT_POK_V15
 
 	.elseif RIDTURN=T_PIA
-; The PIA: probe.asm's P_PIAF, the round's own probe and the hand-over's
-; gate too (main.asm: the flow-first plan's Task 6; FX2): $D301 alone
+; The PIA: probe.asm's P_PIAF, the round's own probe too (main.asm: the
+; flow-first plan's Task 6): $D301 alone
 ; given $04 and $00, read back, $D303 and $D300 read for A1's and A0's
 ; signatures, writes that can't move an XL/XE's memory controller
 ; wherever a stuck select lands them. Its three ways out are the three
@@ -218,6 +218,11 @@ rtpok	dta RT_POK_V00,RT_POK_V01,RT_POK_V02,RT_POK_V03
 ; reads neither signature). What it wrote waits in X (DDRB: bank 2's
 ; result, on a good PIA) and goes back on every way out; which line comes
 ; carries the result. (S keeps bank 1's, DDRA bank 3's: untouched.)
+; The PIA's turn is the round's last (call C4: the PIA last): on a fault,
+; once its line has shown, its code plays (romid/pcode.asm, from turn.asm's
+; rd_v: counted, on voice 1 and the speaker), and then, where P_PIAF fails,
+; its phrase goes to NOPIABK (NP_PIA: "pia bad", then the next round).
 	HOME
 	P_PIAF rid_sh,rid_sh,rid_sh,RT_PIA_OK,RT_PIA_RS,RT_PIA_BAD
+
 	.endif

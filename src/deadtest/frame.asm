@@ -72,6 +72,24 @@ frame	WAITVC 124
 	WAITVC 8
 	.endif
 	PLAIN 0,DT_BLANK
+	.ifdef RIDTURN
+; A ROM-phase turn's screen (the flow-first plan's Task 9, call C9): the
+; title, its line (row 9), over-voltage's verdict alone in row 20 and the
+; keys row; rows 1-8, 10-19 and 21 blank, black: nothing of the store read
+; (S, PACTL/PBCTL bit 0, DDRB, DDRA: with the PIA bad they read anything,
+; ruling F5), no row from a page stage A may not have written
+	PLAIN 1,DT_BLANK
+	PLAIN 2,DT_BLANK
+	PLAIN 3,DT_BLANK
+	PLAIN 4,DT_BLANK
+	PLAIN 5,DT_BLANK
+	PLAIN 6,DT_BLANK
+	WAITROW 7		; row 7, then row 8 (below)
+	lda #0
+	sta COLPF2
+	sta GRAFP0
+	sta WSYNC
+	.else
 	.ifdef NOPIA
 ; The bad-PIA round (NOPIABK: the flow-first plan's Task 8): zero page and
 ; the stack by S alone (inside bank 1, proved together by sbns: OK, green,
@@ -206,6 +224,7 @@ fr_b1x	WAITLAST 5		; row 5: bank 1
 @	sta GRAFP0
 	sta WSYNC
 	.endif
+	.endif			; (not a turn's: rows 1-7)
 	SETDL DT_BLANK
 	WAITROW 8		; row 8, then the first OS row
 	lda #0
@@ -220,7 +239,7 @@ fr_o9	WAITROW 9		; row 9, then the second
 	lda #0
 	sta COLPF2
 	sta WSYNC
-	.ifndef STANDALONE
+	.if [.not .def STANDALONE] .and [.not .def RIDTURN]	; (a turn: blank, C9)
 	OSROW $3C4,fr_o10
 	.endif
 	SETDL DT_BLANK
@@ -228,7 +247,7 @@ fr_o10	WAITROW 10		; row 10, then the third
 	lda #0
 	sta COLPF2
 	sta WSYNC
-	.ifndef STANDALONE
+	.if [.not .def STANDALONE] .and [.not .def RIDTURN]	; (a turn: blank, C9)
 	OSROW $3C8,fr_o11
 	.endif
 	SETDL DT_BLANK
@@ -236,7 +255,7 @@ fr_o11	WAITROW 11		; row 11, then the other chips' line (row 12)
 	lda #0
 	sta COLPF2
 	sta WSYNC
-	.ifndef STANDALONE
+	.if [.not .def STANDALONE] .and [.not .def RIDTURN]	; (a turn: blank, C9)
 	OSROW $3CC,fr_o12
 	SETDL DT_NEEDRAM	; (no RAM: blank, the ROM phase has their turns)
 	.else
@@ -246,7 +265,7 @@ fr_o12	WAITROW 12		; row 12, then the live input row (13)
 	lda #0
 	sta COLPF2
 	sta WSYNC
-	.ifndef STANDALONE
+	.if [.not .def STANDALONE] .and [.not .def RIDTURN]	; (a turn: blank, C9)
 	OSROW $3D0,fr_o13
 	.endif
 	SETDL DT_BLANK
@@ -254,7 +273,7 @@ fr_o13	WAITROW 13		; row 13, then what ANTIC and GTIA measured (14)
 	lda #0
 	sta COLPF2
 	sta WSYNC
-	.ifndef STANDALONE
+	.if [.not .def STANDALONE] .and [.not .def RIDTURN]	; (a turn: blank, C9)
 	OSROW $3D4,fr_o14
 	.endif
 	SETDL DT_BLANK
@@ -263,7 +282,9 @@ fr_o14	WAITROW 14		; row 14, then the detail row (15: POKEY's parts by
 	lda #0			; name, chips.asm's line 6; blank with none: the
 	sta COLPF2		; specific-diagnoses plan's Task D2)
 	sta WSYNC
+	.ifndef RIDTURN
 	OSROW $3D8,fr_o15
+	.endif
 	SETDL DT_BLANK
 fr_o15	PLAIN 15,DT_BLANK
 	.else
@@ -278,6 +299,19 @@ fr_o14	PLAIN 14,DT_BLANK
 	sta COLPF2
 	sta GRAFP0
 	sta WSYNC
+	.ifdef RIDTURN
+; A turn (call C9, with the specific-diagnoses plan's Task D1): row 20 is
+; over-voltage's verdict alone, MANY FAULTS: CHECK THE POWER SUPPLY, asked
+; afresh every frame (framemac.asm's OVERVOLT: with bank 1 bad the fresh
+; probes, P_PIAF and P_GTIA0; with it proved stage A's page, the PIA one
+; part: a turn's kernel show with bank 1 proved is a bad-PIA round's);
+; else blank, black (no FAULT or PASS: the store isn't read, F5)
+	OVERVOLT fr_vm
+	SETDL DT_BLANK
+	clv
+	jmp fr_v
+fr_vm	SETDL DT_VERDICT_MANY
+	.else
 	ISFAULT fr_vf		; the verdict in V across the wait (its tries are
 	SETDL DT_VERDICT_PASS	; X's, and Y is the bank's): clear, a pass
 	clv
@@ -292,32 +326,29 @@ fr_vf
 ; frame: nothing kept): two or more unrelated parts bad, and the verdict is
 ; DT_VERDICT_MANY, MANY FAULTS: CHECK THE POWER SUPPLY. (fr_ov: the show
 ; bank's show asks the same code before the tune, with Y = OV_ASK, a value
-; no tune position has: its answer goes back to sh_ovn or sh_ovy. A turn's
-; display bank has no such caller: its Y is its line's number.)
+; no tune position has: its answer goes back to sh_ovn or sh_ovy.)
 fr_ov	OVERVOLT fr_vm
-	.ifndef RIDTURN
 	cpy #OV_ASK
 	bne fr_vn
 	jmp sh_ovn
-fr_vn
-	.endif
-	SETDL DT_VERDICT_FAULT
+fr_vn	SETDL DT_VERDICT_FAULT
 	jmp fr_vs
-fr_vm
-	.ifndef RIDTURN
-	cpy #OV_ASK
+fr_vm	cpy #OV_ASK
 	bne fr_vy
 	jmp sh_ovy
-fr_vy
-	.endif
-	SETDL DT_VERDICT_MANY
+fr_vy	SETDL DT_VERDICT_MANY
 fr_vs
 	.else
 	SETDL DT_VERDICT_FAULT
 	.endif
+	.endif			; (not a turn's: row 20's verdict)
 	bit dtop		; (set: dtop's first byte, $70, has bit 6 set)
 fr_v	WAITLAST 20		; row 20: the verdict
+	.ifdef RIDTURN
+	ldx #0			; (a turn's blank row: black)
+	.else
 	ldx #C_GREEN
+	.endif
 	bvc @+
 	ldx #C_RED
 @	sta WSYNC
@@ -346,9 +377,19 @@ fr_kf
 ; Task 6's review M6) by S alone: DT_KEYS_B1 (bank 1 not proved: nothing
 ; goes on; NO RAM can't be told there, banks 2 and 3 unread). With the RAM
 ; passed DT_KEYS, the PIA good or bad: a fresh key goes on (the hand-over's
-; PIA gate, FX2, and its NO GO ON (PIA) went with Task 8: call C11).
+; PIA gate, FX2, and its NO GO ON (PIA) went with Task 8: call C11). A
+; ROM-phase turn's (RIDTURN: the flow-first plan's Task 9, call C9, row 22
+; by S) asks probe.asm's P_PIAF before DDRB and DDRA: they are read only
+; with it passing (ruling F5; the turns follow a PIA-good no-RAM round and
+; a bad-PIA round alike, and shared banks can't tell which by the code
+; that runs); failing, DT_KEYS_B1 as NOPIABK's (M6). With S 0 a fresh key
+; goes on from a turn too (romid/turn.asm's rdisp).
 	RAMOK fr_ko
 	.ifndef NOPIA
+	.ifdef RIDTURN
+	P_PIAF fr_kp,fr_kb,fr_kb
+fr_kp
+	.endif
 	B1MASK
 	cmp #$FF
 	bne fr_kb

@@ -255,6 +255,8 @@ The other chips' faults (the dead test's chip checks):
                            gate passed: the flow-first plan's Task 7)
   --ctllog                 log the PIA's control registers (the ctl log,
                            below)
+  --pialog                 log the CPU's writes to the PIA (the PIA write
+                           log, below)
   --piareset core|real     the PIA at power-on, as a cartridge meets it
                            (the dead test runs before any OS code writes
                            the PIA): core (the default), port B's latch
@@ -311,6 +313,16 @@ then one for each change of either, in time order:
   pia ctl: T s CRA $xx CRB $xx
 carttest.py's ctl_safe reads it (no interrupt enabled, CA2 and CB2 never
 driven low: the PIA write table's rules R2 and R3).
+The PIA write log (--pialog; the flow-first plan's Task 9): every write the
+CPU makes to $D300-$D3FF, as the CPU addresses it (before --piaa0/--piaa1
+decode it; with --nopia too, where nothing keeps it), gathered by its site:
+the cartridge's bank (off: none in), the instruction's address and the
+register; after the ctl log, a line for each site, in the order of its
+first write,
+  pia write: bank B $PPPP $D30r: N, seconds S1,S2,...
+(N the writes there, the S the whole seconds of the run they fell in, each
+once). deadtest.py's pia_writes reads it (ruling F5: in a bad-PIA round the
+only PIA writes are P_PIAF's).
 A good POKEY's RANDOM reads $FF while SKCTL bits 0 and 1 are both 0 (init
 mode: its polynomial counters held in reset; the Altirra Hardware
 Reference Manual, p 103), but only from 9 CPU cycles after init mode is
@@ -694,6 +706,8 @@ class Atari:
                                  # at power-on and at each change (pins_seen)
         self.ctllog = None       # --ctllog: [(line, CRA, CRB)], the PIA's control
                                  # registers at power-on and at each change (ctl_seen)
+        self.pialog = None       # --pialog: {(bank, pc, reg): [count, {second}]}, the
+                                 # CPU's writes to the PIA by site (__setitem__)
         self.dlw = []            # (line, register, value): DLISTL/DLISTH writes, the
                                  # last few frames (a display list chosen row by row)
         self.dmaw = []           # (line, value): DMACTL writes, the last few frames
@@ -1374,6 +1388,11 @@ class Atari:
         return v
 
     def __setitem__(self, a, v):
+        if self.pialog is not None and 0xD300 <= a < 0xD400:     # (the PIA write log)
+            k = (self.carbank if self.caron else None, self.mpu.pc - 1 & 0xFFFF, a)
+            e = self.pialog.setdefault(k, [0, set()])
+            e[0] += 1
+            e[1].add(int(self.line / LINES_PER_MS / 1000))
         if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
                 and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
                 and self.line >= self.nogtialine or self.noantic and 0xD400 <= a < 0xD500):
@@ -2421,6 +2440,8 @@ def _main():
                     "ho: from the dead test's hand-over on (a .car)")
     ap.add_argument('--ctllog', action='store_true',
                     help="log the PIA's control registers (pia ctl: lines)")
+    ap.add_argument('--pialog', action='store_true',
+                    help="log the CPU's writes to the PIA by site (pia write: lines)")
     ap.add_argument('--piareset', choices=('core', 'real'), default='core',
                     help="the PIA at power-on (a .car only): core, the fault core's reset (port "
                     "B's latch and DDRB $FF); real, a 6520's (every register 0: port B's pins "
@@ -2867,6 +2888,8 @@ def _main():
         hw.pinlog = [(0, hw.pins(), hw.ddrb, hw.regs.get(0xD301, 0xFF))]
     if a.ctllog:                           # the control registers: the ctl log
         hw.ctllog = [(0, *hw.ctls())]
+    if a.pialog:                           # the CPU's PIA writes: the PIA write log
+        hw.pialog = {}
     # The OS's reset entry (a real --osrom only): a jump there with a
     # cartridge in (the dead test's hand-over) is the cold start again.
     # Only an entry in the OS ROM: --swapchips's vector reads the other
@@ -3170,6 +3193,10 @@ def _main():
         for i, (ln, cra, crb) in enumerate(hw.ctllog):
             print(f'pia ctl: {ln / LINES_PER_MS / 1000:.3f} s CRA ${cra:02X} CRB ${crb:02X}'
                   + (' at power-on' if not i else ''))
+    if hw.pialog is not None:            # the CPU's PIA writes (the docstring's PIA write log)
+        for (bank, pc, reg), (n, secs) in hw.pialog.items():
+            print(f'pia write: bank {"off" if bank is None else bank} ${pc:04X} ${reg:04X}: '
+                  f'{n}, seconds {",".join(map(str, sorted(secs)))}')
     if hw.romtraps is not None and hw.romtraps[0]:
         print(f'romtrap: {hw.romtraps[0]} instructions fetched from ROM after the hand-over')
     if car is not None:                  # the image the menu copied to $0800

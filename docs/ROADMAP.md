@@ -39,7 +39,11 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   Then the flow-first plan's Tasks 8-22. Task 8, the bad-PIA round, is built for the next deploy:
   with the PIA bad the dead test's round reads nothing of it (bank 1 on its own, banks 2 and 3
   `NOT CHECKED (PIA)`, no sticks), a key goes on with bank 1 proved (the hand-over's PIA gate is
-  gone), and its two banks take 123 and 124 (three free: 125-127).
+  gone), and its two banks take 123 and 124 (three free: 125-127). Task 9, the lines after a
+  bad-PIA round, is built for the next deploy: every OS part and chip named with the PIA bad too,
+  the PIA last (its code and "P I A bad"), the lines' screens and keys reading nothing of a bad
+  PIA, and a key going on from a line with bank 1 proved; no bank taken (the room came from the
+  lines' screens: no RAM rows there now), the known gaps 12 -> 1 (Task 11's).
 - **Side mission:** the Atari and the purple-Pico cart simulated together (`docs/superpowers/plans/2026-12-12-atari-pico-cosim.md`):
   - the cycle-exact Atari (checked against the fault core in GHDL), the replay and the lockstep are done;
   - the proof against the Fu 9000's hardware results is running.
@@ -60,7 +64,9 @@ words on the speaker, the final review), and takes their colour table and the sp
   runs), 4 (bank 1's result in S: the hand-over reads no PIA), 5 (the PIA write table, from the 6520
   data sheet), 6 (a failsafe PIA probe before the RAM test; nothing stored in a bad PIA), 7 (the
   suite's boot writes the PIA failsafe too), 8 (the bad-PIA round in banks of its own, reading no
-  PIA; a proved bank 1 goes on: the hand-over's PIA gate gone).
+  PIA; a proved bank 1 goes on: the hand-over's PIA gate gone), 9 (the lines after a bad-PIA
+  round: named every round, the PIA last; their screens and keys read no bad PIA; a key goes on
+  from a line).
 - **On `_diag`:** Task 4's build (md5 `a3dc120c`). Nothing deploys until Task 9 ends the nine
   known gaps Task 6 opened (no-RAM select faults; ruling F13).
 - **Next:** Task 6's review, then Tasks 7-22: the bad-PIA round, POKEY out, the inputs, the ROM

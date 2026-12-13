@@ -184,10 +184,13 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 ; Task 8) set no PIA bit (ruling F5): the flag is the PIA-good round's
 ; alone, the show bank's (and SPKBK's, behind its probe, and the speech
 ; bank's after a word a key stopped: a turn speaks only with the PIA good).
+; RIDGO with an argument (any: RIDGO 0) sets none either: the speech bank's
+; way with its probe failing (romid/rspeak.asm: the flow-first plan's Task
+; 9).
 .macro RIDGO
 	lda #CRUMB_OS
 	sta COLBK
-	.ifndef NOPIA
+	.if [.not .def NOPIA] .and [:0=0]
 	lda PACTL
 	ora #2
 	sta PACTL
@@ -196,6 +199,24 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 	sta DMACTL
 	ldx #RIDFB_MCH
 	ldy #0
+	jmp XBANK
+.endm
+
+; GOON: a fresh press with bank 1 proved goes on to the suite (the
+; flow-first plan's Task 9: a turn's, romid/turn.asm's rdisp, and a key that
+; stopped a turn's word, romid/rspeak.asm's node 1): the screen off (the
+; console bank has no display list), then the console bank with Y = SN_GO
+; (build/ridbanks.asm: no phrase's node, build.py) and A = 0 (not CB_NP):
+; its routing (conbank.asm's cb_go, call C12) asks the PIA's probe and goes
+; on to the show bank (DEADBK+1) or, the PIA bad, the bad-PIA round's
+; NOPIABK, Y as it came, where spk_n hands over (show.asm: main.asm's
+; handover, POKEY's gate first, with RAMOK again). No ROM-phase bank has the
+; hand-over (ruling R52).
+.macro GOON
+	lda #0
+	sta DMACTL
+	ldy #SN_GO
+	ldx #CONBK
 	jmp XBANK
 .endm
 

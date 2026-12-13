@@ -240,8 +240,14 @@ CB_NP	= $4E
 ;   kernel show: with them failed the round is the speaker's bank's, which
 ;   gives the second argument: straight to many). The OS ROM is not
 ;   judged here (its turns do that, later).
-; A turn's display bank (RIDTURN) never has bank 1 passed: it assembles
-; only the second half. Uses A and X; Y untouched (the kernel's state).
+; A turn's display bank (RIDTURN: its row 20, the flow-first plan's Task
+; 9, call C9) with bank 1 proved: OVERVOLTNP's rule (OVNPPAGE: stage A's
+; ANTIC, GTIA and POKEY bits and R_UNST, with the PIA's), banks 2 and 3
+; never read. A turn's kernel show with S 0 follows a bad-PIA round
+; (NOPIABK's pause runs the ROM phase with bank 1 proved; a PIA-good round
+; with it proved never does, and POKEY out's turns are the plain show),
+; and stage A ran from $0400 that round, told (its R_ROMBAD bit 4).
+; Uses A and X; Y untouched (the kernel's state).
 ; The time: with the RAM passed about 60 cycles; else P_PIAF's 105 and
 ; P_GTIA0's 100, about 215 (the kernel has row 19's last six scan lines
 ; for it and its verdict, about 65 cycles each beside ANTIC's fetches on a
@@ -263,7 +269,9 @@ ov_g	P_GTIA0 ov_m
 	jmp ov_n
 	.endif
 ov_a
-	.ifndef RIDTURN
+	.ifdef RIDTURN
+	OVNPPAGE :1
+	.else
 	lda $0400+$413		; (R_ROMBAD)
 	and #$1E
 	tax			; X: the parts bad, a bit each
@@ -308,7 +316,15 @@ ov_n
 	B1MASK
 	beq on_a
 	jmp :1
-on_a	lda $0400+$413		; (R_ROMBAD)
+on_a	OVNPPAGE :1
+.endm
+
+; OVNPPAGE many: OVERVOLTNP's look with bank 1 proved (stage A's page at
+; $0400: its ANTIC, GTIA and POKEY bits, R_UNST, and the PIA): two parts
+; or more, to many (a jmp away). Also a turn's (OVERVOLT with RIDTURN: the
+; flow-first plan's Task 9). Uses A and X.
+.macro OVNPPAGE
+	lda $0400+$413		; (R_ROMBAD)
 	and #$0E		; ANTIC, GTIA, POKEY
 	ora #$10		; and the PIA
 	tax
