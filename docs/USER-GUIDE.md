@@ -958,11 +958,14 @@ keeps its own:
   the title, the line and the keys row (and `MANY FAULTS: CHECK THE
   POWER SUPPLY` with several parts bad). An A0 or A1 that lets go after
   the start is met at the round's next words or by the next round's
-  check: the row turns to `PIA BAD`. A PIA that fails a check in the
-  middle of a round, even once (a loose contact), makes the rest of that
-  round the bad-PIA round: its screen (banks 2 and 3 `NOT CHECKED
-  (PIA)`), its words, then the lines; the next round checks it again, so
-  a PIA that comes and goes shows one way or the other round by round.
+  check: the row turns to `PIA BAD`. A PIA that fails a check during a
+  round's results or its words, even once (a loose contact), makes the
+  rest of that round the bad-PIA round: its screen (banks 2 and 3 `NOT
+  CHECKED (PIA)`), its words, then the lines. One that fails while the
+  lines show is checked line by line, every frame: from there the lines'
+  keys row may say `NO GO (BANK 1)` and the lines may go unspoken, as a
+  bad-PIA round's lines do. The next round checks it again, so a PIA that
+  comes and goes shows one way or the other round by round.
 - With no RAM: bank 1 `NOT PROVED`, `MANY FAULTS: CHECK THE POWER SUPPLY`
   (bank 1 not proved and the PIA bad are two parts: see [Many faults at
   once](#many-faults-at-once-check-the-power-supply-first)) and "check the

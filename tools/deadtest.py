@@ -941,6 +941,26 @@ def _enters(t, dt, sym, screens, events, out):
             + (f' (first at {first} s)' if first is not None else ' (never)')]
 
 
+def in_dead(t1):
+    """('fn', ...): up to t1 s the cartridge never leaves the dead test's
+    banks (sim.py's cartridge: line: every bank entered DEADBK or above,
+    never off) and never hands over (no hand-over at line): Task 9's fix
+    round 3, re-review 2's N1, where NOPIABK took the show bank's SN_OV
+    for a node of its table, read past it and jumped into the suite's
+    bank 2, the cartridge then off, the machine dark."""
+    return ('fn', t1, functools.partial(_in_dead, t1))
+
+
+def _in_dead(t1, screens, events, out):
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    log = re.findall(r'([\d.]+) s (bank (\d+)|off)', m.group(1) if m else '')
+    bad = [f'{t} s {what}' for t, what, b in log if float(t) <= t1 and (not b or int(b) < DEADBK)]
+    h = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
+    if h and float(h[1]) <= t1:
+        bad.append(f'hand-over at {h[1]} s')
+    return [f'by {t1} s: out of the dead test: ' + ', '.join(bad[:4])] if bad else []
+
+
 def rounds(n, t1):
     """('fn', ...): the dead test comes round: the cartridge enters DEADBK
     (the first dead bank: the round's start, main.asm's round, the RAM test
@@ -2318,6 +2338,24 @@ CHECKS = {
                                  (50, 62, 'DEAD TEST -- FAULT')])
        for x, mach, osl in (('', [], 'OS $D800   REV A/B, ANY    PASS'),
                             ('-xl', XL3, 'OS $C000   REV 3           PASS'))},
+    # Fix round 3 (re-review 2's N1, a dead end): bank 1 proved and two
+    # parts bad (GTIA and POKEY's parts: ov-chips' faults), so the show bank
+    # says "check the power supply" before the tune (SN_OV its next node);
+    # the PIA fails spk_n's probe when the word comes back (a misread, or
+    # A0 at 0 from 2.5 s: any PIA that lets go in that word). sp_nf hands
+    # Y = SN_OV to NOPIABK, whose spk_n after fix round 2 named only its own
+    # SN_OVNP: it read past its nword table and went to the suite's bank 2
+    # (c611747: the cartridge off, the screen dark, no round again). Now
+    # NOPIABK takes SN_OV too (on to its tune): its rows, its code, the ROM
+    # lines, the next round, never out of the dead test's banks.
+    **{f'ov-{k}{x}': ('diag-cart-8mbit.car', mach + ['--gtiadead', '--pokeydead'] + f + NOPICK,
+                      [in_dead(80), (g, g + 8, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                       (g, g + 8, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
+                       (g + 8, 40, osl), rounds(1, 80)]
+                      + ([('out', 'pia glitch: DDRB read $00', g)] if k == 'glitch' else []))
+       for x, mach, osl, gl, g in (('', [], 'OS $D800   REV A/B, ANY    PASS', '2.5', 3.6),
+                                   ('-xl', XL3, 'OS $C000   REV 3           PASS', '3.0', 4.5))
+       for k, f in (('glitch', ['--piaglitch', gl]), ('piaaat', ['--piaa0', '0', '--piaaat', '2.5']))},
     'pk-glitch': ('diag-cart-8mbit.car', ['--nopokey', '--ram', '0', '--piaglitch', '3'] + NOPICK,
                   [('out', 'pia glitch: DDRB read $00', 9), ('fn', 9, enters(7, 2, 'SPKNPBK')),
                    (17, 22, 'OS $D800   REV A/B, ANY    PASS')]),

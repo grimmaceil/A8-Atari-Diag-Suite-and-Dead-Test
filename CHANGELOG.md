@@ -50,7 +50,9 @@ name, and every screen shows it at the right of the title bar.
     `np-turn-key-noram`, `np-turn-held*`, `np-a1-noram*`, `np-a1h-noram*`
     (the folded `rid-pia-a1-noram*`), `np-turn-rows*`, `np-pia-code*`,
     `crumb-order-np*`, `go-nopia-noise-*-line`, `np-glitch-*`,
-    `pk-glitch`; the known gaps 12 -> 1 (`pk-late-pass-xl-nokey`,
+    `pk-glitch`, `ov-glitch*`, `ov-piaaat*` (with several parts bad, a PIA
+    that fails as "check the power supply" ends: the bad-PIA round, its
+    lines, the next round); the known gaps 12 -> 1 (`pk-late-pass-xl-nokey`,
     Task 11's). No bank taken (the lines' screens' rows freed the room).
   - **ANTIC's one-cycle top is a good top: no false `ANTIC BAD`** (the
     specific-diagnoses plan's Task V1). On the frame's last line VCOUNT

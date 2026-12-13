@@ -1429,12 +1429,46 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
             mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk, **more))
             rot('deadtest', 'main.asm', f'dead{n}', dict(f, DTBANK=n, DEADBK=deadbk, **more))
             after.append(Path(f'{out}.bin'))
+            if n == spkbk + 1:
+                nodeguard(out)
         nb = [labels(BUILD / f'dead{n}.lab') for n in (spkbk + 1, spkbk + 2)]
         print(f"the bad-PIA round's banks (Task 8): NOPIABK ({spkbk + 1}) "
               f"{0xBC00 - nb[0]['SCR'] - 120} bytes free before its font, SPKNPBK "
               f"({spkbk + 2}) {0xBC00 - nb[1]['SCR'] - 120}; after them "
               f'{mkcar_banks() - spkbk - 3} banks free')
     return outs, after
+
+
+def nodeguard(out):
+    """NOPIABK's spk_n (show.asm, NOPIA) names every node past its nword
+    table (build/speech.asm's), 252 to 255 today: any Y can be handed to it
+    (the show bank's sp_nf and sp_np pass Y as it came, a word bank its next
+    node), and one it doesn't name would index past the table into nwidx
+    and the code after it, a word bank number of 1 or 2: the suite's banks,
+    the cartridge off (the flow-first plan's Task 9, fix round 3: re-review
+    2's N1, SN_OV). Its names: the CPY #s from spk_n to its LDX nword,Y, in
+    out's listing. Stops the build on a node it doesn't name."""
+    lab = labels(f'{out}.lab')
+    text = (BUILD / 'speech.asm').read_text(encoding='latin-1')
+    m = re.search(r'^nword\n((?:\tdta [^\n]*\n)+)', text, re.M)
+    if not m or 'SPK_N' not in lab or 'NWORD' not in lab:
+        sys.exit('nodeguard: no nword table (build/speech.asm) or no SPK_N, NWORD (NOPIABK)')
+    size = len(re.findall(r'\d+', m[1]))
+    ldx = re.compile(r'^\s*\d+ ([0-9A-F]{4}) BE %02X %02X\b' % (lab['NWORD'] & 0xFF, lab['NWORD'] >> 8))
+    cpy = re.compile(r'^\s*\d+ ([0-9A-F]{4}) C0 ([0-9A-F]{2})\b')
+    lst = Path(f'{out}.lst').read_text(encoding='latin-1').splitlines()
+    end = next((int(x[1], 16) for x in map(ldx.match, lst) if x and int(x[1], 16) > lab['SPK_N']),
+               None)
+    if end is None:
+        sys.exit(f"nodeguard: NOPIABK's spk_n has no LDX nword,Y after ${lab['SPK_N']:04X}")
+    named = {int(x[2], 16) for x in map(cpy.match, lst) if x and lab['SPK_N'] <= int(x[1], 16) < end}
+    missing = sorted(set(range(size, 256)) - named)
+    if missing:
+        sys.exit(f"nodeguard: NOPIABK's spk_n doesn't name node{'s' * (len(missing) > 1)} "
+                 f"{', '.join(map(str, missing))} (its nword table ends at {size - 1}): a bank "
+                 "that hands it one sends it past the table (show.asm's spk_n)")
+    print(f"NOPIABK's spk_n names every node past its nword table ({size}-255: "
+          f"{', '.join(str(n) for n in range(size, 256))})")
 
 
 def mkcar_banks():

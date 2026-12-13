@@ -935,7 +935,9 @@ and no ROM lines that round (`sk_pa`, `spdone`); a misread at a word's
 probe with bank 1 proved and bank 2 bad came out `DEAD TEST -- PASS`. The
 rule now: a probe that fails at any point of a PIA-good round makes the
 rest of that round a bad-PIA round, and after it nothing reads DDRB or
-DDRA as a result:
+DDRA as a result but the turns (below: their leftover is a keys row's
+text and unspoken lines, what a bad-PIA round's lines show, never a
+wrong verdict):
 - **The show bank** (`OVERVOLT` with `OVLOSTF`: framemac.asm): row 20's
   probe and `fr_ov`'s failing go to `pialost`: the screen and the voice
   off, NOPIABK from its round's start (Y 0), as the console bank's
@@ -975,6 +977,23 @@ DDRA as a result:
   misread run: the PIA-good `spdone`, `BANK 2 OK`, no ROM lines). A turn's
   word whose probe fails goes the same way (the lines again from
   NOPIABK's start; the lost DDRB then stops the turns' words, `rd_vp`).
+- **Every node NOPIABK can be handed** (fix round 3, re-review 2's N1, a
+  dead end fix round 2 opened): with bank 1 proved and two parts bad the
+  show bank says "check the power supply" first, its next node `SN_OV`
+  (255); a probe failing as it comes back hands Y = 255 on (`sp_nf`), and
+  NOPIABK's `spk_n`, which since fix round 2 named only its own
+  `SN_OVNP`, read past its `nword` table (252 entries) into `nwidx`: bank
+  2, the suite's, at $A006, the cartridge off, the screen dark, no round
+  again (c611747; any PIA that lets go during that word did it every
+  time). NOPIABK's `spk_n` takes `SN_OV` as `SN_OVNP` now (on to its own
+  tune: the same line), chosen over mapping 255 in the show bank's `sp_nf`
+  because the bank that indexes the table is the one that must know every
+  node past it, whoever hands it one. build.py's `nodeguard` stops the
+  build unless NOPIABK's `spk_n` (its `CPY #`s from `SPK_N` to its `LDX
+  nword,Y`, in its listing) names every node from the table's end to 255
+  (252 `SN_KNP`, 253 `SN_OVNP`, 254 `SN_GO`, 255 `SN_OV`); without the
+  new `CPY #SN_OV` it stops: `nodeguard: NOPIABK's spk_n doesn't name
+  node 255`.
 - **The turns** can't tell a PIA-good round's lines from a bad-PIA
   round's (shared banks, no free bit): their readers each ask the probe
   in the same frame (row 22's D4 rule) or for the same phrase (`rd_vp`;
@@ -995,7 +1014,14 @@ bank 1's D5 stuck low with RAM above: after the misread NOPIABK's rows,
 never `BANK 2 ... OK` or `PASS`, the ROM lines), `np-glitch-phrase`,
 `-xl` (`--ram 0`, the misread after the show bank's phrase's first word:
 NOPIABK from its start), `pk-glitch` (POKEY out: SPKNPBK after the
-misread, then its turns): RED on b100eaa, all ten.
+misread, then its turns): RED on b100eaa, all ten. Fix round 3:
+`ov-glitch`, `-xl` (GTIA and POKEY's parts bad, bank 1 proved, the
+misread at the over-voltage word's probe: 2.5 s, the XL's 3.0 s) and
+`ov-piaaat` (A0 at 0 from 2.5 s): NOPIABK's rows, the ROM lines that
+round, the next round, never out of the dead test's banks (`in_dead`: no
+bank below DEADBK, the cartridge never off, no hand-over), RED on c611747
+(bank 2 at 3.64 s, 4.47 s on the XL, then off); `ov-piaaat-xl` a cover
+(the XL's console bank meets the fault at the round's start).
 `sim.py --piaglitch SECS`: the first read-back of DDRB within 40 cycles
 of a write of $04 (`P_PIAF`'s), at or after SECS, reads $00, once, its
 `pia glitch:` line with the time, bank and PC. Room: the show bank 946

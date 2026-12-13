@@ -577,8 +577,11 @@ sp_n0
 	ora #$20
 	sta $0400+$413
 sp_nm	cpy #SN_OVNP		; the over-voltage line is over: on to the tune
-	bne sp_o
-	jmp sh_ovn
+	beq sp_ov
+	cpy #SN_OV		; (the show bank's own line, handed on by its sp_nf
+	bne sp_o		; with bank 1 proved, the probe failing as it came
+sp_ov	jmp sh_ovn		; back: the same line, so on to this bank's tune;
+				; Task 9's fix round 3: build.py's nodeguard)
 sp_o	cpy #SN_KNP		; a key stopped one of its own phrase's words
 	bne sp_o1		; (speak.asm's sp_key): node 1
 	ldy #1

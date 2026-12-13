@@ -33,7 +33,14 @@ R_IDS	= RB+$410		; 3 name numbers: $FF unknown, $FE not there, $FD
 R_ROMBAD = RB+$413		; the faults, 0 at rstart: bit 0 an OS chip shown
 				; unknown, not there or unstable (test 1's item 3);
 				; bits 1-4 chips.asm's (the show bank's verdict
-				; reads it)
+				; reads it); bit 5 NOPIABK's mark that the rest
+				; of the round is its own (show.asm's spk_n, the
+				; flow-first plan's Task 9, fix round 2: set only
+				; with bank 1 proved, read by the show bank's
+				; spk_n). Every reader masks it out but ISFAULT,
+				; which takes the whole byte (any bit a fault): it
+				; runs in the show bank, the console bank and SPKBK
+				; alone, none of them after NOPIABK in a round
 R_CRCS	= RB+$414		; 3 CRC32s, low byte first
 R_C8	= RB+$420		; the CRC-8 being made (FX7: crcpg's, beside the
 				; CRC32; crc8pg's, the second read's)
