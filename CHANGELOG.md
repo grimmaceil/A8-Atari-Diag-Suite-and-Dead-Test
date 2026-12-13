@@ -166,6 +166,7 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.9** (2026-12-12): the specific-diagnoses plan's D2: POKEY's fault named by part (`POKEY      BAD: NOT THERE`, `RANDOM`, `TIMER 1`, `TIMER 2`, `TIMER 4`, two parts at once), on the turn, the results page and the serial line, and in words ("pokey timer four bad", "pokey random and timer one bad"); with no RAM and timer 4 dead the speaker's round now goes on to the chip turns after the code, as with POKEY out; the same 14 known gaps. Reviewed before the deploy. The co-sim tools merged in (no change to the images).
     - **v0.16.8** (2026-12-12): the words stored with holds (run lengths): 28 word banks -> 22, 8 banks free for the specific diagnoses' words; every word plays the same samples on the same scan lines, so they should sound exactly as before; the same 14 known gaps. Reviewed before the deploy.
     - **v0.16.7** (2026-12-12): the specific-diagnoses plan's D1: several faults at once read `MANY FAULTS: CHECK THE POWER SUPPLY` on row 20, and "check the power supply" is spoken first (with POKEY out: the loop's first screen, no words yet); the same 14 known gaps. Reviewed after the deploy.
     - **v0.16.6** (2026-12-12): the flow-first plan's Task 7: the suite's boot writes the PIA failsafe too
