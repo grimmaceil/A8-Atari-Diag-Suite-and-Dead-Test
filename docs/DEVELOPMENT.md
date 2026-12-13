@@ -1953,13 +1953,32 @@ cycle, cycle 111, and 0 from cycle 112: 131 on NTSC (scan line 262 / 2),
 every 30 cycles with no line sync, so now and then a read lands there;
 before V1 its top had to be exactly 130 or 155, so such a try failed: on a
 good machine `TRIES 2` (or 3), and with all three tries landing a false
-`ANTIC BAD`. Now 131 and 156 are good tops too: a try that passes with
-one (it wrapped) keeps the frame's top, `R_VTOP` one less (130 or 155), so
-GTIA's flag check compares that as before and row 14 reads as on any good
-run (`VCOUNT TOP 130  GTIA FLAG NTSC  TRIES 1`); a try that fails keeps
-the top it read (a VCOUNT stuck at 131 shows 131). 16 bytes in stage A
-(`cmp #131`, `cmp #156`, `ch_v0`'s wrap test and `dec R_VTOP`, all under
-`.ifndef STANDALONE`), 14 in `chipchk` (the same, `CKTOP` in zero page).
+`ANTIC BAD`.
+
+**The count rule** (V1's review, I1, and ruling V1-1). A read of 131 or
+156 above the top so far isn't taken as a top: it is counted (`R_VCNT`,
+RB+$429; `chipchk`'s `CKCNT`, $8B, `CKRND`'s byte before POKEY's check
+writes it), and the count starts from 0 again at every new top (so a PAL
+frame's own 131s, lines 262-263, are dropped once its 132 comes). The try
+needs a top of exactly 130 or 155 with a wrap, as before V1, and a count
+of 4 at most. The real one-cycle top is read once a frame at most (the
+reads are ~30 cycles apart, it lasts one), so 4 times in a try of 3.1
+frames at most. A fixed bound, not "no more than the try's wraps": a try
+whose last read is the blip has one wrap fewer than blips, and 4 is
+already far below a fault's count. A chip that reads 131 (156) on more
+reads, a stuck data bit or a frame that runs on, reads it on every read
+of two lines, 7 or so a frame, 14 or more in a try even when the first
+frame's are dropped: the try fails, and row 14 shows 131 (156: `inc
+R_VTOP` on the way out). The top kept is the frame's either way, so GTIA's
+flag check compares 130 or 155 as before V1 and row 14 reads `VCOUNT TOP
+130  GTIA FLAG NTSC  TRIES 1` on a good run whatever the reads met. A
+VCOUNT stuck at 131 or 156 counts 255 reads, takes the 256th as its top,
+and fails (no wrap), row 14 showing the value. The loop takes the wrap
+first now (the read kept in `R_PREV`), then the top: 20 bytes more than
+before V1, the verdict 12 more, the count's clearing 3 (stage A, under
+`.ifndef STANDALONE`, which keeps the old loop); `chipchk` 26 in all. (V1's
+first commit, ff1b78b, took 131/156 as a top and kept the frame's, `dec
+R_VTOP`: it let through four stuck-bit faults, below.)
 
 - **The sources** (all three agree): the Altirra Hardware Reference
   Manual (2026-01-02 edition), section 4.10, "End-of-frame anomaly", p 78:
@@ -1984,9 +2003,9 @@ the top it read (a VCOUNT stuck at 131 shows 131). 16 bytes in stage A
 
   | Where | Its reads | A read on cycle 111 of the last line | V1 |
   |---|---|---|---|
-  | stage A's `ch_v` (`deadtest/chips.asm`) | every ~30 cycles, no line sync | top 131 / 156: the try failed | 131 and 156 good tops |
-  | stage A's GTIA flag (`ch_g1`, the same file) | `R_VTOP`, the passing try's top | 130 or 155: a one-cycle top is the frame's by then | unchanged (130 with NTSC's flag, 155 with PAL's) |
-  | the suite's `chipchk` (`common/chipchk.asm`), ANTIC and GTIA | every ~27 cycles, no line sync; `CKTOP` | the same as stage A's | the same as stage A's (`CKTOP` the frame's top after a pass) |
+  | stage A's `ch_v` (`deadtest/chips.asm`) | every ~30 cycles, no line sync | top 131 / 156: the try failed | the count rule (above) |
+  | stage A's GTIA flag (`ch_g1`, the same file) | `R_VTOP`, the passing try's top | 130 or 155: the one-cycle top is never a top | unchanged (130 with NTSC's flag, 155 with PAL's) |
+  | the suite's `chipchk` (`common/chipchk.asm`), ANTIC and GTIA | every ~27 cycles, no line sync; `CKTOP` | the same as stage A's | the same as stage A's (`CKCNT`) |
   | the ROM phase's `VTRY` (`romid/chips.asm`, the ANTIC and GTIA turns) | after two line syncs: cycle 107 at the chip's speed (105-110.5 with the MiSTer's turbo: `probe.asm`'s note) | can't land | unchanged |
   | `P_FRAME` (`probe.asm`) | step 1: nine reads back to back; steps 2-3 after two line syncs | step 1: a miss, tried again (as any line's step between two reads); step 3's second read, if ever: taken as "stood", and the next try sees the wrap. No top is compared | unchanged |
   | `FRAMESX`, `WAITFR`, `WAITVC`, `WAITLAST` (the frame kernel, the turns, stage A's `FRAMES`) | wait for 0, or for one value (124 at most) | one more read that isn't it | unchanged |
@@ -2002,13 +2021,17 @@ the top it read (a VCOUNT stuck at 131 shows 131). 16 bytes in stage A
   with PAL's flag is GTIA's fault, as 130 was). The fault core's VCOUNT
   faults (stuck at 0, at 200, topping at 128: `fault_inject.vhd`'s
   `F_VCOUNT`, which reads 128 for anything over it, 131 too) all fail as
-  before. What it gives up: an ANTIC whose VCOUNT reads with bit 0 stuck
-  at 1 tops at 131 on NTSC, a fault before V1 and a pass now (as the same
-  fault on PAL, 155, and bit 0 stuck at 0 on NTSC, 130, always passed);
-  bit 0 stuck at 0 on PAL tops at 154 and still fails, but a try that
-  lands reads 156 and passes now. Neither is a fault the fault core or
-  the simulator makes (the core sticks data bits on the OS's, the
-  cartridge's or the RAM's reads, or on every read, `F_BUS_STUCK0`/`1`,
+  before. So do the four stuck data bits that meet the one-cycle top (the
+  review's I1, its table of all 32 single-bit faults; `sim.py
+  --vcountbit B=V`): NTSC bit 0 at 1 (130 reads 131: counted, the top
+  129), NTSC bit 1 at 1 (129 reads 131, 7 or so a frame: counted, more
+  than 4), PAL bit 0 at 0 (155 reads 154: the top 154, 156 counted) and
+  PAL bit 1 at 0 (155 reads 153). On ff1b78b the two NTSC ones passed
+  every time and the PAL ones on any try that landed on 156. Every other
+  single stuck bit passes or fails as it did before V1 (a bit stuck at 0
+  that 130 or 155 has at 0 leaves the top as it is, before V1 too). The
+  fault core doesn't make these faults (it sticks data bits on the OS's,
+  the cartridge's or the RAM's reads, or on every read, `F_BUS_STUCK0`/`1`,
   which the RAM test meets first; none on ANTIC's reads alone).
 - **Checks** (`cyclestest.py`, the bench's `cyclestest` suite):
   `cyc-vcount-top`, the dead test from power-on with `--cycles` on the
@@ -2025,7 +2048,15 @@ the top it read (a VCOUNT stuck at 131 shows 131). 16 bytes in stage A
   clocks apart, NTSC and PAL (PAL: the same Antic with 312 lines): every
   start passes ANTIC in one try with the frame's top kept (130, 155) and
   GTIA's flag agreeing (the pass's label reached), and some start read 131
-  (156: the cycle sink's). RED on f6fe6ad's build (v0.16.11):
+  (156: the cycle sink's); and with each of four stuck bits of VCOUNT's
+  reads (NTSC's bit 0 or 1 at 1, at 4 starts; PAL's bit 0 or 1 at 0, at
+  all 40, some reading 156) every start ANTIC bad. Its runs share a process
+  pool. And `deadtest.py`'s `c-vc-*` (the plain simulator, stage A's page
+  read at 4 s): `--vcountbit 0=1` (ANTIC BAD, `VCOUNT TOP 129 ... TRIES
+  3`), `1=1` and its XL/XE twin (`TOP 131`), the PAL ones' covers (`TOP
+  154`, `153`: no one-cycle top here), `--vcountstuck 131` and, PAL, `156`
+  (the review's M1: `TOP 131`, `156`, `TRIES 3`). RED on f6fe6ad's
+  build (v0.16.11):
   `cyc-vcount-top`'s 400/800 at +6, +7, +8, +29, +31 `TRIES 2` and +30
   `TRIES 3`, its XL/XE at +7 to +11 `TRIES 2`; `cyc-vcount-top-code`'s
   stage A at starts 21-25 (NTSC) and 17, 30 (PAL), `chipchk` at 9, 17, 35
@@ -2035,15 +2066,25 @@ the top it read (a VCOUNT stuck at 131 shows 131). 16 bytes in stage A
   stage A's 131/156 branch taken out (`TRIES 2` and 3), its `dec R_VTOP`
   taken out (`GTIA BAD` beside `VCOUNT TOP 131 ... TRIES 1`: GTIA's exact
   flag check meets the one-cycle top), and the same two in `chipchk`.
+  The fix round's: on ff1b78b's check code `c-vc-bit0-1`, `c-vc-bit1-1`
+  and `-xl` FAIL (`ANTIC OK`, `TOP 130 ... TRIES 1`) and
+  `cyc-vcount-top-code` FAILs all 8 fault groups (the NTSC ones passing
+  in one try, the PAL ones on the starts that read 156); with the count
+  rule they pass, and so do the good chip's runs (`cyc-vcount-top` every
+  run `TRIES 1`, 131 read at the 400/800's +4, 8, 12, 21, 29 and the
+  XL/XE's +5, 18, 27). The mutant "any top from 130 (155) on, with a
+  wrap" fails `c-vc-bit1-1`, `-xl`, both PAL `c-vc-*` and six of
+  `cyc-vcount-top-code`'s groups.
   The lockstep `ls-l2-ras` (run by name) passes with V1's cartridge: its
   ANTIC check reads 131 in its first try, as v0.16.9's did, and row 14
   reads `VCOUNT TOP 130 ... TRIES 1` as `sim.py` alone's. (A first
   version that showed the top as read, its code the same up to the check,
   failed it on that row alone, `TOP 131` against 130: the top a passing
   try shows is the frame's, so a run's screen doesn't hang on where its
-  reads fell.)
-- **Room:** stage A's RAM code 4,486 -> 4,502 bytes (stage A's banks
-  7-9, 110 -> 94 free before the font), the chips' bank 6,459 -> 6,445.
+  reads fell.) With the count rule it passes again (row 14 `VCOUNT TOP
+  130 ... TRIES 1`, the bus sim's PASS).
+- **Room:** stage A's RAM code 4,486 -> 4,521 bytes (stage A's banks
+  7-9, 110 -> 75 free before the font), the chips' bank 6,459 -> 6,433.
 
 #### The ROM phase (8 Mbit, no RAM)
 
@@ -2766,9 +2807,9 @@ by running the probes, never by a remembered flag:
   the copy). Test 1's self-check covers its CRC32 (and then test 2's
   bank's: FX9; the last of 90 is SPKBK's). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
   the work bytes in zero page ($86-$8B, `CK*`): ANTIC (2): VCOUNT's top
-  over 12 x 256 reads, 130 or 155 (or one more, 131 or 156, then kept as
-  the frame's: [VCOUNT's one-cycle top](#vcounts-one-cycle-top)), and a
-  wrap, up to three tries; GTIA
+  over 12 x 256 reads, 130 or 155, a read of 131 or 156 above it counted
+  and 4 such at most ([VCOUNT's one-cycle top](#vcounts-one-cycle-top)),
+  and a wrap, up to three tries; GTIA
   (4): a rule a random bus can't meet (ruling R56: a GTIA that isn't there
   reads a varying byte on a real 800 and on the fault core's 400/800 and
   130XE settings): its PAL flag agrees with ANTIC's frame (stage A's rule,
@@ -4676,8 +4717,8 @@ hub's PyPy (7.4 s against 9.3 s). Its bytes are the same under both.
 The checks are `tools/cyclestest.py`, a bench suite: `allsuites.py`
 runs its default checks (33, below; not the lockstep's `ls-*` runs) as
 its suite `cyclestest`, so every bench run guards `--cycles`. It takes
-about four minutes under CPython (`cyc-vcount-top`'s 72 runs of the
-dead test, 8 at a time, two and a half of them), and needs the OS ROMs
+a few minutes (160 s on the bench: `cyc-vcount-top`'s 72 runs of the
+dead test, 8 at a time, most of it), and needs the OS ROMs
 (`ATARI_SHARE`'s `_sysroms`, as the suites) and the build:
 - `cyc-opcodes`: every documented opcode in each mode, run alone, against
   64doc's rows cycle by cycle. It has 242 cases: a page crossed or not,
@@ -4700,8 +4741,9 @@ dead test, 8 at a time, two and a half of them), and needs the OS ROMs
   cartridge's start, on both machines;
 - `cyc-car`: the 8 Mbit cartridge's bank log with `--cycles` and without;
 - `cyc-vcount-top` and `cyc-vcount-top-code`: the ANTIC checks' one-cycle
-  top (131, 156) taken as a good top, in the dead test from power-on and
-  in stage A's and `chipchk`'s code alone (see [VCOUNT's one-cycle
+  top (131, 156) read and counted, a good chip all the same, in the dead
+  test from power-on and in stage A's and `chipchk`'s code alone, and
+  four stuck bits of VCOUNT's reads caught there (see [VCOUNT's one-cycle
   top](#vcounts-one-cycle-top));
 - `cyc-run`: a small loop in a cartridge, and the `cycles:` line: a
   cycle for every clock;
@@ -5399,7 +5441,9 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
 
 The simulator's options for it: `--hole LO-HI` (no RAM there), `--nochip
 D800|E000`, `--rompoke`, `--carpoke BANK:ADDR=VAL`, `--vcounttop N`
-(VCOUNT stops there: a bad ANTIC), `--vcountstuck N` (VCOUNT always reads
+(VCOUNT stops there: a bad ANTIC), `--vcountbit B=V` (VCOUNT's reads
+with bit B stuck at V, the count going on: a dead output driver; the
+`c-vc-bit*` checks), `--vcountstuck N` (VCOUNT always reads
 N while WSYNC and the frames go on: every wait must give up; the
 `wait-vc*` checks, and `--static` checks the model; the suite's waits
 too, `vc-stuck*`, and with `--vcounttop 110` its picture with no frame

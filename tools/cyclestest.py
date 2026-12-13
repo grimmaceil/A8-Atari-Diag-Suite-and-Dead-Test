@@ -100,16 +100,21 @@ has every one of them (the write after sta $D500,x's own dummy read).
 cyc-vcount-top, cyc-vcount-top-code (the specific-diagnoses plan's Task
 V1): VCOUNT reads one past its end (131 NTSC, 156 PAL) on cycle 111 of the
 frame's last line, and the ANTIC checks' loops (stage A's ch_v, the suite's
-chipchk) land a read there now and then: a good top, not a fault (a try
-that passes with it keeps the frame's top, 130 or 155). The first runs the
+chipchk) land a read there now and then: a good chip, not a fault (since
+V1's fix round the read is counted, not a top; more than 4 in a try is a
+fault: a stuck bit reads it on whole lines). The first runs the
 dead test from power-on with --cycles (the build's cartridge, the real OS,
 both machines), the reset hold moved a clock at a time, VCOUNT's reads
 tapped: every run all four chips OK and VCOUNT TOP 130 ... TRIES 1, and
 some run's ANTIC check read 131. The second runs the two checks' own code
 alone on cycles.Antic, started a clock apart, NTSC and PAL (PAL: the same
 Antic with 312 lines): every start passes ANTIC in one try with the
-frame's top kept and GTIA's flag agreeing, and some start read 131 (156).
-Before V1 such a read failed its try (TRIES 2 or 3).
+frame's top kept and GTIA's flag agreeing, and some start read 131 (156);
+and with each of four stuck bits of VCOUNT's reads (VT_FAULTS: NTSC's bit 0
+or 1 at 1, PAL's bit 0 or 1 at 0) every start ANTIC bad. Before V1 such a
+read failed its try (TRIES 2 or 3); on V1's first commit (ff1b78b) the
+four faults passed (the NTSC ones always, the PAL ones on a try that
+landed on 156).
 cyc-options: (the lockstep's refusals too: --pico without --cycles or
 --picofs, its other options without it, with --corereset, with no bus sim)
 --cycles refuses the options it doesn't run with, a tape,
@@ -1141,8 +1146,8 @@ def check_car():
 # core's antic.vhdl:1038 and :771/:778). The ANTIC checks that read VCOUNT in
 # a loop with no line sync, stage A's (ch_v, src/deadtest/chips.asm) and the
 # suite's chipchk (src/common/chipchk.asm), land a read there now and then:
-# where depends on the loop's phase against the frame. Since V1 a try that
-# passes with it keeps the frame's top (130 or 155), so the screens read as
+# where depends on the loop's phase against the frame. Since V1 the read is
+# counted, not a top (a try fails with more than 4), so the screens read as
 # they always did: whether a read landed is seen at the read itself (a tap
 # on Antic.read, or the cycle sink).
 VT_HOLDS = 36           # cyc-vcount-top: reset holds a clock apart, on each machine (the runs
@@ -1231,6 +1236,71 @@ def labels(lab):
                                                      re.M)}
 
 
+# cyc-vcount-top-code's faults, each a stuck bit of VCOUNT's reads (sim.py's
+# --vcountbit; Task V1's review, I1): (name, PAL, AND mask, OR mask, starts:
+# every one where a try must land on the one-cycle top to tell the rules
+# apart, a few where every try meets the fault). Each must read ANTIC bad.
+# Before V1's count rule (ff1b78b) the first two always passed (NTSC's 130,
+# or 129, read as 131: a top of 131 with a wrap), the PAL ones on any try
+# that landed on 156 (155 read as 154 or 153, 156 as 156)
+VT_FAULTS = (('NTSC bit 0 stuck at 1', False, 0xFF, 0x01, range(0, VT_PHASES, 10)),
+             ('NTSC bit 1 stuck at 1', False, 0xFF, 0x02, range(0, VT_PHASES, 10)),
+             ('PAL bit 0 stuck at 0', True, 0xFE, 0x00, range(VT_PHASES)),
+             ('PAL bit 1 stuck at 0', True, 0xFD, 0x00, range(VT_PHASES)))
+
+
+VT_CASES = []
+
+
+def vt_cases():
+    """cyc-vcount-top-code's two copies of the check, from the build (read
+    once a process): (name, its address, its bytes, its entry, pokes, {stop:
+    verdict}, where the tries are, where the top is)."""
+    if not VT_CASES:
+        VT_CASES.extend(vt_read_cases())
+    return VT_CASES
+
+
+def vt_read_cases():
+    build = ROOT / 'build'
+    sa, ck = labels(build / 'dead7.lab'), labels(build / 'cart8m-chip.lab')
+    dead = (build / 'dead7.bin').read_bytes()        # (bank 7, at $A000)
+    return (("stage A's chips", sa['RA.RBEG'], dead[sa['RA.TMPL'] - 0xA000:][:sa['RA.REND'] - sa['RA.RBEG']],
+             sa['RA.CHIPS'], {sa['RA.R_ROMBAD']: 0},
+             {sa['RA.CH_GC']: 'ok', sa['RA.CH_GB']: 'GTIA bad', sa['RA.CH_GK']: 'ANTIC bad'},
+             sa['RA.R_TRY'], sa['RA.R_VTOP']),
+            ('chipchk', 0xA000, (build / 'cart8m-chip.bin').read_bytes(), ck['CHIPCHK'], {ck['DISPOK']: 1},
+             {ck['CK_GC']: 'ok', ck['CK_GB']: 'GTIA bad', ck['CK_P']: 'ANTIC bad'}, ck['CKTRY'], ck['CKTOP']))
+
+
+def vt_code_run(job):
+    """One start of one copy on cycles.Antic (a process pool's job: job is
+    (case index, PAL, AND mask, OR mask, d, the one-cycle top)): (verdict,
+    tries, top, whether VCOUNT read the one-cycle top). d: the start clock,
+    d cycles of NOPs (one BIT zp when odd)."""
+    import cycles
+    i, pal, vand, vor, d, one = job
+    name, org, code, start, pokes, stops, at_try, at_top = vt_cases()[i]
+    prog = [0x24, 0x80] * (d % 2) + [0xEA] * ((d - 3 * (d % 2)) // 2) + [0x4C, start & 0xFF, start >> 8]
+    seen = []
+    lines, cycles.LINES = cycles.LINES, 312 if pal else 262
+    try:
+        hw, an, mpu, _ = antic_machine(prog)
+        hw.cycle_sink = lambda c: c[1] == 0xD40B and c[3] == one and seen.append(c[0])
+        hw.pal = pal
+        if (vand, vor) != (0xFF, 0):                    # the stuck bit, on ANTIC's VCOUNT read
+            read = an.read
+            an.read = lambda a: read(a) & vand | vor if (a & 15) == 11 else read(a)
+        hw.ram[org:org + len(code)] = code
+        for a, v in pokes.items():
+            hw.ram[a] = v
+        while mpu.pc not in stops and mpu.processorCycles < 1_000_000:
+            mpu.step()
+    finally:
+        cycles.LINES = lines
+    return stops.get(mpu.pc, 'no verdict'), hw.ram[at_try], hw.ram[at_top], bool(seen)
+
+
 def check_vcount_top_code():
     """cyc-vcount-top-code: the two checks' own code, alone on cycles.Antic
     (antic_machine: no OS, no DMA but refresh): stage A's chips (its RAM
@@ -1238,52 +1308,49 @@ def check_vcount_top_code():
     and the suite's chipchk (the chips' bank at $A000, DISPOK 1) to its own,
     started VT_PHASES clocks apart, on NTSC and on PAL (cycles.py's Antic is
     NTSC's; PAL here is the same Antic with 312 lines: VCOUNT 0-155, 156 on
-    the last line's cycle 111). Every start: ANTIC passed in one try with the
-    frame's top kept, 130 (155), and the GTIA flag agreed (the pass's label
-    reached); and some start read 131 (156), the cycle sink's: its try
-    passed all the same."""
-    import cycles
-    build = ROOT / 'build'
-    sa, ck = labels(build / 'dead7.lab'), labels(build / 'cart8m-chip.lab')
-    dead = (build / 'dead7.bin').read_bytes()        # (bank 7, at $A000)
-    cases = (("stage A's chips", sa['RA.RBEG'], dead[sa['RA.TMPL'] - 0xA000:][:sa['RA.REND'] - sa['RA.RBEG']],
-              sa['RA.CHIPS'], {sa['RA.R_ROMBAD']: 0},
-              {sa['RA.CH_GC']: 'ok', sa['RA.CH_GB']: 'GTIA bad', sa['RA.CH_GK']: 'ANTIC bad'},
-              sa['RA.R_TRY'], sa['RA.R_VTOP']),
-             ('chipchk', 0xA000, (build / 'cart8m-chip.bin').read_bytes(), ck['CHIPCHK'], {ck['DISPOK']: 1},
-              {ck['CK_GC']: 'ok', ck['CK_GB']: 'GTIA bad', ck['CK_P']: 'ANTIC bad'}, ck['CKTRY'], ck['CKTOP']))
+    the last line's cycle 111). A good chip, every start: ANTIC passed in one
+    try with the frame's top kept, 130 (155), and the GTIA flag agreed (the
+    pass's label reached); and some start read 131 (156), the cycle sink's:
+    its try passed all the same. Each of VT_FAULTS, every start of its own:
+    ANTIC bad (three tries failed); the PAL ones with some start that read
+    156 (the try the rule before the count passed). The runs share a
+    process pool (8 at most)."""
+    from concurrent.futures import ProcessPoolExecutor
+    names = [c[0] for c in vt_cases()]
+    jobs = [(i, pal, 0xFF, 0, k + 2, one, 'good')
+            for i in range(len(names)) for pal, one in ((False, 131), (True, 156)) for k in range(VT_PHASES)]
+    jobs += [(i, pal, vand, vor, k + 2, 156 if pal else 131, fault)
+             for i in range(len(names)) for fault, pal, vand, vor, ks in VT_FAULTS for k in ks]
+    with ProcessPoolExecutor(max(1, min(8, (os.cpu_count() or 2) // 2))) as ex:
+        res = list(ex.map(vt_code_run, [j[:6] for j in jobs], chunksize=4))
     bad, said = [], []
-    for name, org, code, start, pokes, stops, at_try, at_top in cases:
-        for pal, top, one in ((False, 130, 131), (True, 155, 156)):
-            hits, odd = [], []
-            for k in range(VT_PHASES):
-                d = k + 2                                   # the start clock: d cycles of NOPs (one BIT zp: odd)
-                prog = [0x24, 0x80] * (d % 2) + [0xEA] * ((d - 3 * (d % 2)) // 2) + [0x4C, start & 0xFF, start >> 8]
-                seen = []
-                lines, cycles.LINES = cycles.LINES, 312 if pal else 262
-                try:
-                    hw, an, mpu, _ = antic_machine(prog)
-                    hw.cycle_sink = lambda c: c[1] == 0xD40B and c[3] == one and seen.append(c[0])
-                    hw.pal = pal
-                    hw.ram[org:org + len(code)] = code
-                    for a, v in pokes.items():
-                        hw.ram[a] = v
-                    while mpu.pc not in stops and mpu.processorCycles < 1_000_000:
-                        mpu.step()
-                finally:
-                    cycles.LINES = lines
-                how, tries, got = stops.get(mpu.pc, 'no verdict'), hw.ram[at_try], hw.ram[at_top]
-                if how != 'ok' or tries != 1 or got != top:
-                    odd.append(f'{d}: {how}, tries {tries}, top {got}' + (f', {one} read' if seen else ''))
-                elif seen:
-                    hits.append(d)
-            video = 'PAL' if pal else 'NTSC'
+    groups = {}
+    for (i, pal, vand, vor, d, one, fault), r in zip(jobs, res):
+        groups.setdefault((names[i], fault, pal, one), []).append((d, r))
+    for (name, fault, pal, one), rs in groups.items():
+        video = 'PAL' if pal else 'NTSC'
+        if fault == 'good':
+            top = 155 if pal else 130
+            odd = [f'{d}: {how}, tries {t}, top {got}' + (f', {one} read' if seen else '')
+                   for d, (how, t, got, seen) in rs if how != 'ok' or t != 1 or got != top]
+            hits = [d for d, (how, t, got, seen) in rs if seen and how == 'ok' and t == 1 and got == top]
             if odd:
                 bad.append(f'{name}, {video}, started at clock ' + '; '.join(odd))
             if not hits:
                 bad.append(f'{name}, {video}: no passing start read {one} (nothing proved there; widen '
                            'VT_PHASES)')
             said.append(f'{name} {video}: {one} read at {",".join(map(str, hits)) or "none"}')
+        else:
+            odd = [f'{d}: {how}, tries {t}, top {got}' + (f', {one} read' if seen else '')
+                   for d, (how, t, got, seen) in rs if how != 'ANTIC bad']
+            hits = [d for d, (how, t, got, seen) in rs if seen]
+            if odd:
+                bad.append(f'{name}, {fault}, not ANTIC bad, started at clock ' + '; '.join(odd))
+            if pal and not hits:
+                bad.append(f'{name}, {fault}: no start read {one} (the case the rule before the count '
+                           'let through not met; widen VT_PHASES)')
+            said.append(f'{name} {fault}: ANTIC bad at {len(rs)} starts' + (f' ({one} read at {len(hits)})'
+                                                                              if pal else ''))
     for b in bad:
         print('  ' + b)
     return not bad, f'{len(bad)} differ' if bad else '; '.join(said)

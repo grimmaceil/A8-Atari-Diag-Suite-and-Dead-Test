@@ -7,11 +7,13 @@
 ; with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155
 ;     (PAL) and goes back down; up to three tries (one glitch isn't a bad
-;     chip). A top of 131 or 156 with the wrap is good too, and CKTOP is
-;     the frame's then, 130 or 155 (the specific-diagnoses plan's Task V1:
-;     stage A's note, deadtest/chips.asm): the frame's last line reads one
-;     past its end on cycle 111, and this loop, with no line sync, lands a
-;     read there now and then.
+;     chip). The frame's last line reads one past its end on cycle 111
+;     (131, 156), and this loop, with no line sync, lands a read there now
+;     and then: stage A's rule (deadtest/chips.asm, the specific-diagnoses
+;     plan's Task V1): a read of 131 or 156 above the top is counted, not a
+;     top (CKCNT, from 0 at each new top), and the try fails when it came
+;     more than 4 times (a stuck data bit, a frame that runs on: every read
+;     of two lines).
 ;   GTIA (4): a rule a random bus can't meet (ruling R56: a chip that isn't
 ;     there reads a varying byte on a real 800 and on the fault core's
 ;     400/800 and 130XE settings). Its PAL flag agrees with ANTIC's frame
@@ -53,6 +55,8 @@ CKPREV	= $88			; VCOUNT the read before
 CKWRAP	= $89			; times VCOUNT went back down (frames)
 CKTRY	= $8A			; ANTIC's tries
 CKRND	= $8B			; RANDOM's first read
+CKCNT	= CKRND			; ANTIC's reads of 131 or 156 above the top (before
+				; POKEY's check, which writes CKRND first)
 
 	icl '../deadtest/probe.asm'	; (macros: P_POKEY0, P_TIMER, P_POKEY1,
 					; FRAMESX, P_PIAF)
@@ -65,34 +69,40 @@ ck_try	inc CKTRY		; ANTIC: VCOUNT's top and its wraps
 	lda #0
 	sta CKTOP
 	sta CKWRAP
+	sta CKCNT
 	lda VCOUNT
 	sta CKPREV
-	ldy #12			; (12 x 256 reads: about two frames)
+	ldy #12			; (12 x 256 reads: about three frames)
 	ldx #0
 ck_v	lda VCOUNT
+	cmp CKPREV
+	bcs ck_v1
+	inc CKWRAP		; below the read before: the next frame
+ck_v1	sta CKPREV
 	cmp CKTOP
-	bcc ck_v1
-	sta CKTOP
-ck_v1	cmp CKPREV
-	bcs ck_v2
-	inc CKWRAP
-ck_v2	sta CKPREV
-	dex
+	bcc ck_v3		; below the top so far, or
+	beq ck_v3		; the top again
+	cmp #131
+	beq ck_v2
+	cmp #156
+	bne ck_vn
+ck_v2	inc CKCNT		; 131 or 156 above it: counted, not a top
+	bne ck_v3		; (the 256th is a top)
+ck_vn	sta CKTOP		; a new top: counted from 0 again
+	lda #0
+	sta CKCNT
+ck_v3	dex
 	bne ck_v
 	dey
 	bne ck_v
 	lda CKTOP
 	cmp #130
-	beq ck_vt
+	beq ck_vc
 	cmp #155
-	beq ck_vt
-	cmp #131		; (the one-cycle tops: above)
-	beq ck_v0
-	cmp #156
 	bne ck_vb
-ck_v0	lda CKWRAP		; with the wrap a good top: the frame's from
-	beq ck_vb		; here on (130 or 155), for GTIA's flag
-	dec CKTOP
+ck_vc	lda CKCNT		; read 4 times at most: the one-cycle top
+	cmp #5
+	bcs ck_vb
 ck_vt	lda CKWRAP
 	bne ck_g
 ck_vb	lda CKTRY		; again, up to three times

@@ -1576,6 +1576,33 @@ def _pokpage(v, screens, events, out):
         ([] if row == pokline(v) else [f"stage A's row 15 {row!r}, not {pokline(v)!r}"])
 
 
+# VCOUNT's faults at the one-cycle top (the specific-diagnoses plan's Task
+# V1's review, I1 and M1): stage A's page (VCPEEK at the run's end, t1 s,
+# while the page is still stage A's: its ANTIC check is done by 2.2 s, the
+# next round's RAM test comes after the fault's words): ANTIC's bit in
+# R_ROMBAD (+$413), row 12's line ANTIC BAD (+$78) and row 14's (+$C8) with
+# the top and TRIES 3
+VCPEEK = ['--bss', '0x400', '--peek', '78-413']
+
+
+def vcpage(top, video, t1=4):
+    """('fn', ...): stage A called ANTIC bad, its row 14 VCOUNT TOP top,
+    GTIA FLAG video ('NTSC' or 'PAL '), TRIES 3."""
+    return ('fn', t1, functools.partial(_vcpage, top, video))
+
+
+def _vcpage(top, video, screens, events, out):
+    m = re.search(r'^BSS \$0400 \+78: (.*)$', out, re.M)
+    if not m:
+        return ["no BSS $0400 +78: line (sim.py's --peek)"]
+    b = [int(x, 16) for x in m[1].split()]
+    row = lambda off: ''.join(chr((c & 0x3F) + 0x20) for c in b[off - 0x78:off - 0x78 + 40]).rstrip()
+    want12, want14 = 'ANTIC BAD GTIA --  POKEY OK  PIA OK', f'VCOUNT TOP {top}  GTIA FLAG {video}  TRIES 3'
+    return (([] if b[0x413 - 0x78] & 2 else [f"stage A's R_ROMBAD ${b[0x413 - 0x78]:02X}: no ANTIC bit"])
+            + ([] if row(0x78) == want12 else [f"stage A's row 12 {row(0x78)!r}, not {want12!r}"])
+            + ([] if row(0xC8) == want14 else [f"stage A's row 14 {row(0xC8)!r}, not {want14!r}"]))
+
+
 # Row 22 with bank 1 bad (the specific-diagnoses plan's Task D4; the design:
 # "nothing can go on without bank 1", so say that): the keys row's lines as
 # text.txt has them (Mike may reword them there, the checks follow): KEYS B1,
@@ -2392,6 +2419,25 @@ CHECKS = {
     'c-vcount': ('diag-cart-8mbit.car', [], [(4, 'VCOUNT TOP 130  GTIA FLAG NTSC  TRIES 1')]),
     'c-vcount-pal': ('diag-cart-8mbit.car', ['--pal'],
                      [(4, 'VCOUNT TOP 155  GTIA FLAG PAL   TRIES 1')]),
+    # ANTIC's VCOUNT with a stuck data bit (sim.py's --vcountbit) that makes
+    # a line read the one-cycle top, 131 or 156, or hides the frame's own
+    # top (Task V1's review, I1), and VCOUNT stuck at 131 or 156 (its M1):
+    # ANTIC BAD every time, the top the rule saw on row 14 (vcpage). NTSC's
+    # bit 0 at 1 reads 130 as 131: the top below it, 129; its bit 1 at 1
+    # reads 129 as 131, 7 or so a frame: the count's 131. Both passed on
+    # V1's first build, ff1b78b (a top of 131 with a wrap). PAL's bit 0 and
+    # bit 1 at 0 read 155 as 154 and 153: here a cover (this simulator has
+    # no one-cycle top; where a try lands on 156, cyclestest's
+    # cyc-vcount-top-code). The screen is no guide: the frame kernel's
+    # waits find no row with such a VCOUNT (the bank's text table is drawn)
+    **{f'c-vc-{k}': ('diag-cart-8mbit.car', m + f + VCPEEK, [vcpage(top, video)])
+       for k, m, f, top, video in (('bit0-1', [], ['--vcountbit', '0=1'], 129, 'NTSC'),
+                                   ('bit1-1', [], ['--vcountbit', '1=1'], 131, 'NTSC'),
+                                   ('bit1-1-xl', XL3, ['--vcountbit', '1=1'], 131, 'NTSC'),
+                                   ('bit0-0-pal', [], ['--pal', '--vcountbit', '0=0'], 154, 'PAL '),
+                                   ('bit1-0-pal', [], ['--pal', '--vcountbit', '1=0'], 153, 'PAL '),
+                                   ('stuck131', [], ['--vcountstuck', '131'], 131, 'NTSC'),
+                                   ('stuck156-pal', [], ['--pal', '--vcountstuck', '156'], 156, 'PAL '))},
     'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (held: a key goes on once released)
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
     # GTIA out on a 400/800's random bus (sim.py's --nogtia with BUS800): a

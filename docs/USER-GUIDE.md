@@ -341,10 +341,15 @@ round (see **Round after round**, below):
   past its end (131, or 156 on PAL) for a single cycle before it starts
   again at 0, and the check reads it often enough to land on that cycle
   at times: that is a good ANTIC, and the row still shows the frame's top
-  with `TRIES 1` (the 8K standalone dead test takes only 130 or 155:
-  there such a read costs a try, `TRIES 2`). On the 8 Mbit cartridge, an
-  ANTIC whose line counter (VCOUNT) is stuck doesn't stop the dead test:
-  the picture is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
+  with `TRIES 1`. A VCOUNT that reads 131 (156) more often than that, on
+  whole lines (a stuck output bit), is `BAD`, and the row shows that top.
+  The 8K standalone dead test takes only 130 or 155: there such a read
+  costs a try, so a good ANTIC can show `TRIES 2` or `TRIES 3`, and now
+  and then, with all three tries landing, `ANTIC BAD`. On the standalone,
+  switch off and on again (or use the 8 Mbit cartridge) before you take
+  an `ANTIC BAD` for a fault. On the 8 Mbit cartridge, an ANTIC whose
+  line counter (VCOUNT) is stuck doesn't stop the dead test: the picture
+  is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
   says `BAD`. A key still goes on with the RAM good, but the tests after
   it run blind, with no picture (their own display check needs VCOUNT to
   sweep the frame): each test that times

@@ -26,23 +26,32 @@ R_POKPARTS = RB+$428		; POKEY's parts (the specific-diagnoses plan's Task
 				; D2): bit 0 not there, 1 RANDOM, 2 timer 1, 3 timer
 				; 2, 4 timers 3+4; 0 all good. R_ROMBAD bit 3 with
 				; any (the show bank's words, the detail row)
-				; (RB+$429: ch_pia's save until the flow-first
-				; plan's Task 6, free)
+R_VCNT	= RB+$429		; ANTIC: the reads of 131 or 156 above the top
+				; (the specific-diagnoses plan's Task V1; ch_pia's
+				; save until the flow-first plan's Task 6)
 R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 				; quick power off and on isn't a bad chip)
 
 ; ANTIC: VCOUNT over about 3 frames: its top is 130 (NTSC, 262 lines) or 155
-; (PAL, 312), and it wraps. Up to three tries. A top one more, 131 or 156,
-; is good too (the specific-diagnoses plan's Task V1): on the frame's last
-; line, cycle 111 reads the count one past its end before it turns 0 at 112
-; (the Altirra Hardware Reference Manual's 4.10, "End-of-frame anomaly";
-; Altirra 4.40's antic.cpp, ReadByte; the fault core's antic.vhdl, :1038
-; and :771/:778), and this loop reads every 30 cycles or so with no line
-; sync, so now and then one read lands there. A try that passes with it
-; keeps the frame's top, 130 or 155 (R_VTOP one less: GTIA's flag compares
-; it, row 14 shows it); a try that fails keeps the top it read. Every other
-; top still fails, and a VCOUNT stuck at any value (no wrap). (The
-; standalone keeps the exact two: its md5 is kept.)
+; (PAL, 312), and it wraps. Up to three tries. On the frame's last line,
+; cycle 111 reads the count one past its end, 131 or 156, before it turns 0
+; at 112 (the specific-diagnoses plan's Task V1: the Altirra Hardware
+; Reference Manual's 4.10, "End-of-frame anomaly"; Altirra 4.40's
+; antic.cpp, ReadByte; the fault core's antic.vhdl, :1038 and :771/:778),
+; and this loop reads every 30 cycles or so with no line sync, so now and
+; then one read lands there: a good chip, not a fault. So a read of 131 or
+; 156 above the top so far isn't a top: it is counted (R_VCNT, from 0 at
+; each new top: PAL's 131s are counted until its 132 comes). The real one
+; is read once a frame at most, 4 times in a try of 3.1 frames; a chip
+; that reads it on more (a stuck data bit: NTSC's 129 or 130 read as 131;
+; a frame that runs on) reads it on every read of two lines, 7 or so a
+; frame, 14 or more a try: then the try fails, with that top on row 14. A
+; stuck bit that hides the frame's own top fails as before: NTSC's 130 read
+; as 131 tops at 129, PAL's 155 read as 154 or 153 tops there. A VCOUNT
+; stuck at 131 or 156 counts to 256 and then takes it as its top (no wrap:
+; a fail, row 14 shows it). The top kept is the frame's either way, so GTIA's
+; flag check compares 130 or 155 as before. (The standalone keeps the old
+; loop and the exact two: its md5 is kept.)
 chips	lda #CRUMB_ANTIC
 	sta COLBK
 	lda #0
@@ -51,10 +60,14 @@ ch_try	inc R_TRY
 	lda #0
 	sta R_VTOP
 	sta R_WRAP
+	.ifndef STANDALONE
+	sta R_VCNT
+	.endif
 	lda VCOUNT
 	sta R_PREV
 	ldy #0
 	ldx #0
+	.ifdef STANDALONE
 ch_v	lda VCOUNT
 	cmp R_VTOP
 	bcc ch_v1
@@ -72,17 +85,40 @@ ch_v2	sta R_PREV
 	cmp #130
 	beq ch_vt
 	cmp #155
-	.ifndef STANDALONE
-	beq ch_vt
-	cmp #131		; (the one-cycle tops: above)
-	beq ch_v0
-	cmp #156
-	.endif
 	bne ch_vb
-	.ifndef STANDALONE
-ch_v0	lda R_WRAP		; with a wrap a good top: the frame's from
-	beq ch_vb		; here on (130 or 155)
-	dec R_VTOP
+	.else
+ch_v	lda VCOUNT
+	cmp R_PREV
+	bcs ch_v1
+	inc R_WRAP		; below the read before: the next frame
+ch_v1	sta R_PREV
+	cmp R_VTOP
+	bcc ch_v3		; below the top so far, or
+	beq ch_v3		; the top again
+	cmp #131
+	beq ch_v2
+	cmp #156
+	bne ch_vn
+ch_v2	inc R_VCNT		; 131 or 156 above it: counted, not a top
+	bne ch_v3		; (the 256th is a top: one stuck there shows)
+ch_vn	sta R_VTOP		; a new top: counted from 0 again
+	lda #0
+	sta R_VCNT
+ch_v3	inx
+	bne ch_v
+	iny
+	cpy #12
+	bne ch_v
+	lda R_VTOP
+	cmp #130
+	beq ch_vc
+	cmp #155
+	bne ch_vb
+ch_vc	lda R_VCNT		; read 4 times at most: the one-cycle top
+	cmp #5
+	bcc ch_vt
+	inc R_VTOP		; more: a top of 131 (156), and the try fails
+	bcs ch_vb		; (always)
 	.endif
 ch_vt	lda R_WRAP
 	bne ch_g
@@ -95,7 +131,7 @@ ch_vx	lda R_ROMBAD
 	sta R_ROMBAD
 
 ; GTIA: its PAL flag agrees with the frame ANTIC makes (PAL: VCOUNT's top
-; 155, NTSC 130: a one-cycle top is the frame's by now, above), and player
+; 155, NTSC 130: the frame's, never the one-cycle top, above), and player
 ; 0 over a text row sets its playfield collision, which HITCLR clears. Both
 ; need ANTIC: with ANTIC bad, GTIA isn't judged (row 12 shows -- for it).
 ch_g	lda #CRUMB_GTIA

@@ -109,6 +109,16 @@ The other chips' faults (the dead test's chip checks):
                            timing goes on (WSYNC still ends a line, the frames
                            still come): a wait for a VCOUNT value that never
                            comes must give up (the dead test's wait-vc checks)
+  --vcountbit B=V          ANTIC's VCOUNT reads with bit B (0-7) stuck at V
+                           (0 or 1), on every read (with --vcountstuck and
+                           --vcounttop too: after them), while the count and
+                           the frames go on: a dead output driver of the
+                           chip's. Repeatable (B=V,B=V or the option again).
+                           Each turns some lines' value into another's: bit 0
+                           stuck at 1 makes NTSC's 130 read 131, bit 1 stuck
+                           at 1 its 129 (the ANTIC checks' one-cycle top, the
+                           specific-diagnoses plan's Task V1: such a fault
+                           reads it on every read of two lines)
   --gtiadead               GTIA's collision logic dead: P0PF-P3PF always read 0
   --pokeydead              POKEY's polynomial counter stopped (RANDOM always
                            reads $FF) and timer 1 dead (IRQST bit 0 never set);
@@ -605,6 +615,7 @@ import struct
 from pathlib import Path
 import os
 import random
+import re
 import sys
 
 from py65.devices.mpu6502 import MPU
@@ -706,6 +717,7 @@ class Atari:
         self.busnoise = False    # an idle bus reads back anything (a real 800)
         self.vtop = None         # --vcounttop: VCOUNT stops there (a bad ANTIC)
         self.vstuck = None       # --vcountstuck: VCOUNT always reads this (a bad ANTIC)
+        self.vand, self.vor = 0xFF, 0x00   # --vcountbit: VCOUNT's read, bits forced (AND, then OR)
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
         self.pokeyt4dead = False # --pokeyt4dead: timer 4 never runs out
@@ -1234,14 +1246,14 @@ class Atari:
                 return (self.randomrand or random).randrange(256)
             if a == 0xD40B:
                 if self.vstuck is not None:
-                    return self.vstuck
+                    return self.vstuck & self.vand | self.vor
                 ln = self.line
                 if self.realline:    # (the read's cycle, its fourth, in CPU cycles;
                     self._wsync(3)   # the step at 111, three ANTIC cycles early)
                     ln = ((self.mpu.processorCycles + 3 + 3 * self.turbo)
                           // (114 * self.turbo))
                 v = (ln % self.frame_lines) // 2
-                return v if self.vtop is None else min(v, self.vtop)
+                return (v if self.vtop is None else min(v, self.vtop)) & self.vand | self.vor
             if a == 0xD014:
                 return 0x01 if self.pal else 0x0F
             if a == 0xD013:      # TRIG3: XL/XE, 1 = a cartridge in the slot (the
@@ -2356,6 +2368,9 @@ def _main():
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
     ap.add_argument('--vcountstuck', type=int, default=None,
                     help='VCOUNT always reads this value (a bad ANTIC; WSYNC and the frames go on)')
+    ap.add_argument('--vcountbit', action='append', default=[], metavar='B=V',
+                    help="VCOUNT's reads with bit B (0-7) stuck at V (0 or 1): a bad ANTIC output "
+                         "(repeatable; B=V,B=V too)")
     ap.add_argument('--gtiadead', action='store_true', help="GTIA's collisions never report")
     ap.add_argument('--pokeydead', action='store_true',
                     help='RANDOM reads $FF, timer 1 never runs out')
@@ -2617,6 +2632,12 @@ def _main():
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
     hw.vstuck = a.vcountstuck
+    for t in (t for x in a.vcountbit for t in x.split(',') if t):
+        m = re.fullmatch(r'([0-7])=([01])', t.strip())
+        if not m:
+            ap.error(f'--vcountbit {t}: B=V, a bit 0-7 and 0 or 1')
+        b = 1 << int(m[1])
+        hw.vand, hw.vor = (hw.vand & ~b & 0xFF, hw.vor & ~b) if m[2] == '0' else (hw.vand, hw.vor | b)
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
     hw.nopokey = a.nopokey or a.nopokeyat is not None
     if a.nopokeyat is not None:

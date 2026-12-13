@@ -15,16 +15,21 @@ name, and every screen shows it at the right of the title bar.
     test's ANTIC check reads VCOUNT every 30 cycles or so, so now and then
     a read lands on that cycle; it wanted exactly 130 or 155, so on a good
     machine that try failed (`TRIES 2`, now and then 3), and with all three
-    landing it would have said `ANTIC BAD`. Now 131 and 156 are good tops
-    too, on the 8 Mbit cartridge's dead test and in the cartridge suite's
-    chip probes after its RAM test: such a try passes and keeps the frame's
-    top, so GTIA's PAL/NTSC flag check compares 130 or 155 as before and
-    row 14 reads `VCOUNT TOP 130 ... TRIES 1` as on any good run. A stuck
-    VCOUNT, or one that tops early or late, still fails. The 8K standalone
-    dead test keeps its old check (its code is kept as it was). Checks:
-    `cyc-vcount-top` (the dead test from power-on, cycle by cycle, on both
-    machines, its start moved a clock at a time) and `cyc-vcount-top-code`
-    (both checks' code, NTSC and PAL). Also: the
+    landing it would have said `ANTIC BAD`. Now, on the 8 Mbit cartridge's
+    dead test and in the cartridge suite's chip probes after its RAM test,
+    a read of 131 or 156 above the top so far is counted, not taken as the
+    top: the try needs 130 or 155 as before, with that read 4 times at most
+    (once a frame at most on a good chip). So a good ANTIC passes in one
+    try and row 14 reads `VCOUNT TOP 130 ... TRIES 1` as on any good run,
+    and a VCOUNT that reads 131 or 156 on whole lines (a stuck output bit:
+    7 or more a frame) is still `ANTIC BAD`, with that top on row 14. A
+    stuck VCOUNT, or one that tops early or late, still fails. The 8K
+    standalone dead test keeps its old check (its code is kept as it was).
+    Checks: `cyc-vcount-top` (the dead test from power-on, cycle by cycle,
+    on both machines, its start moved a clock at a time) and
+    `cyc-vcount-top-code` (both checks' code, NTSC and PAL, a good chip and
+    four stuck bits), `c-vc-*` (VCOUNT's stuck bits and VCOUNT stuck at 131
+    or 156: `ANTIC BAD`); `sim.py --vcountbit B=V`. Also: the
     over-voltage checks' bad-PIA covers (`ov-not-pia-*`,
     `ov-not-single-piaa0`, `-piaa1-xl`, `-piadead`) now hold the round
     without sim.py's START, so they judge it.
