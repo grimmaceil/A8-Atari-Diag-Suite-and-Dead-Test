@@ -25,12 +25,19 @@ Where things are (the environment, or the defaults):
   COSIM_HOSTS   the bench's machines for this (default .superpowers/cosim-hosts.json, not in git):
                 {"hosts": [{"name", "ssh", "dir", "python", "pythonpath", "node", "slots"}]}
                 dir: a scratch folder of this script's own on the machine (never the bench's shared
-                folders); python, pythonpath (py65) and node are only read. slots: lockstep runs at
+                folders), emptied at each run: its name must begin with "cosim" ('run' refuses
+                another); python, pythonpath (py65) and node are only read. slots: lockstep runs at
                 once, half the machine's physical cores (a run is two processes).
 The OS ROMs: cyclestest.py's (ATARI_SHARE).
 
 The bench is shared (tools/bench.py's run log): 'run' waits while another
 run is open, and writes its own START and END (repo diag, suite cosim).
+Each row has a time limit (limit_of(): 300 wall s an Atari second of its
+until, and 600 s more; the most a row took on the bench was 206 wall s an
+Atari second): a run still going then is stopped, with the bus sim it
+started, and the row has no result (NO RESULT, its .err kept), so a hung
+run can't hold its slot or keep the run log's START open; the END is
+written all the same.
 
 A row: the machine ('ras': the 800, OS rev B, 48K; 'ras32': the same with
 its third RAM card out, 32K, so the cart's bank 3 RAM comes on by itself;
@@ -56,7 +63,7 @@ import sys
 import tarfile
 import threading
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / 'tools'
@@ -65,6 +72,7 @@ HOSTS = Path(os.environ.get('COSIM_HOSTS') or ROOT / '.superpowers' / 'cosim-hos
 SSH = shutil.which('ssh') or 'ssh'
 KEY = {'ras': 0.9, 'ras32': 0.9, 'xl': 2.1}
 RET = '0C'
+ROWWAIT = (300, 600)    # a row's time limit: wall s an Atari second of its until, and wall s more
 
 # what the hardware rows are from (the fork's docs/TEST-LOG.md)
 V22 = 'v0.2.22, 2026-12-12'
@@ -154,6 +162,55 @@ def until_of(row, size):
                  + (1.3 if row['machine'] == 'xl' else 0), 2)
 
 
+def limit_of(row):
+    """The row's time limit, wall seconds (ROWWAIT)."""
+    return round(row['until'] * ROWWAIT[0] + ROWWAIT[1])
+
+
+def bounded(cmd, limit, env=None):
+    """cmd run, its standard output and error kept together, for limit
+    seconds at most: (its exit status, or None when it was stopped at the
+    limit, with every process it started; its output so far). (job.py runs
+    sim.py through this on a bench machine, Linux or Windows.) The output
+    is read to its end, or for 30 s more when a process it left behind
+    still holds the pipe."""
+    posix = os.name == 'posix'
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                         start_new_session=posix)   # (POSIX: its own process group, stopped whole)
+    got = []
+
+    def drain():
+        for part in iter(lambda: p.stdout.read1(65536), b''):
+            got.append(part)
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
+    try:
+        rc = p.wait(limit)
+    except subprocess.TimeoutExpired:
+        rc = None
+        if posix:
+            import signal
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        else:                               # (Windows: the process and its children, by the tree)
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        try:
+            p.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+    reader.join(30)
+    return rc, b''.join(got)
+
+
+def scratch_ok(d):
+    """A bench machine's dir is this script's own: its last part begins
+    with "cosim" (run() empties it)."""
+    return PurePosixPath(d.replace('\\', '/')).name.startswith('cosim')
+
+
 def prepare(a):
     """WORK/img/<name> and WORK/fs/<name>.img for every row's image, the OS
     ROMs, and rows.json (each row with its type, size and until)."""
@@ -212,19 +269,25 @@ def sim_args(row, base, uf2='fw.uf2', pmap='fw.elf.map'):
 
 
 JOB = r'''
-# job.py B64: sim.py with these arguments, node on the PATH (cosimproof.py's, on a bench machine)
-import base64, json, os, subprocess, sys
+# job.py B64: sim.py with these arguments, node on the PATH, for limit seconds at most (cosimproof.py's,
+# on a bench machine)
+import base64, json, os, sys
 j = json.loads(base64.b64decode(sys.argv[1]))
 here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, here + '/tools')
+from cosimproof import bounded
 env = dict(os.environ, A8PICOCART=here + '/fork', PYTHONIOENCODING='utf-8')
 env['PATH'] = os.path.dirname(j['node']) + os.pathsep + env.get('PATH', '')
 if j.get('pythonpath'):
     env['PYTHONPATH'] = j['pythonpath']
-p = subprocess.run([sys.executable, here + '/tools/sim.py', *j['args']], env=env, stdout=subprocess.PIPE,
-                   stderr=subprocess.STDOUT)
-sys.stdout.buffer.write(p.stdout + f'\njob: sim.py exit {p.returncode}\n'.encode())
+rc, out = bounded([sys.executable, here + '/tools/sim.py', *j['args']], j['limit'], env)
+sys.stdout.buffer.write(out + (f'\njob: sim.py exit {rc}\n' if rc is not None else
+                               f'\njob: sim.py stopped at its time limit, {j["limit"]} s\n').encode())
 '''
-UNTAR = ("import sys,tarfile,shutil,os;d=sys.argv[1];shutil.rmtree(d,ignore_errors=True);os.makedirs(d);"
+# (the folder emptied only if its name begins with "cosim": scratch_ok(), on the machine too)
+UNTAR = ("import sys,tarfile,shutil,os;d=sys.argv[1];"
+         "os.path.basename(os.path.normpath(d)).startswith('cosim') or sys.exit('not a cosim folder, left: '+d);"
+         "shutil.rmtree(d,ignore_errors=True);os.makedirs(d);"
          "tarfile.open(fileobj=sys.stdin.buffer,mode='r|gz').extractall(d)")
 
 
@@ -284,6 +347,10 @@ def run(a):
         hosts = [dict(name='local', slots=2)]
     else:
         hosts = json.loads(HOSTS.read_text())['hosts']
+        odd = [h['name'] for h in hosts if not scratch_ok(h['dir'])]
+        if odd:
+            sys.exit(f'cosimproof: {HOSTS}: a dir that is not this script\'s own ({", ".join(odd)}): '
+                     'run empties it, so its name must begin with "cosim"')
     # (the lockstep under the engines: about 100 wall s an Atari s; the menu half that)
     eta = int(max(max(r['until'] for r in rws) * 110, sum(r['until'] for r in rws) * 100 / sum(h['slots'] for h in hosts))) + 120
     bench.SUITE = 'cosim'
@@ -303,6 +370,27 @@ def run(a):
             return 1
         lock, todo, bad = threading.Lock(), list(rws), []
 
+        def one(h, row):
+            """A row's run, within its time limit: (its output, ssh's errors)."""
+            lim = limit_of(row)
+            if a.local:
+                env = dict(os.environ, PYTHONIOENCODING='utf-8')
+                rc, out = bounded([sys.executable, str(TOOLS / 'sim.py'),
+                                   *sim_args(row, WORK.as_posix(), uf2.as_posix(), pmap.as_posix())], lim, env)
+                return out + (f'\njob: sim.py exit {rc}\n' if rc is not None else
+                              f'\njob: sim.py stopped at its time limit, {lim} s\n').encode(), b''
+            j = dict(node=h['node'], pythonpath=h.get('pythonpath'), args=sim_args(row, h['dir']), limit=lim)
+            for attempt in range(4):           # (a connection the machine's sshd refused or dropped: again)
+                try:                           # (job.py stops sim.py at lim; ssh itself gets 300 s more)
+                    p = ssh(h, f'{h["python"]} {h["dir"]}/job.py {base64.b64encode(json.dumps(j).encode()).decode()}',
+                            timeout=lim + 300)
+                except subprocess.TimeoutExpired as e:
+                    return e.stdout or b'', (e.stderr or b'') + f'ssh: no end in {lim + 300} s: stopped'.encode()
+                if p.returncode != 255 or b'job: sim.py exit' in p.stdout:
+                    break
+                time.sleep(20 * (attempt + 1))
+            return p.stdout, p.stderr
+
         def work(h):
             while True:
                 with lock:
@@ -310,20 +398,10 @@ def run(a):
                         return
                     row = todo.pop(0)
                 t = time.time()
-                if a.local:
-                    env = dict(os.environ, PYTHONIOENCODING='utf-8')
-                    p = subprocess.run([sys.executable, str(TOOLS / 'sim.py'),
-                                        *sim_args(row, WORK.as_posix(), uf2.as_posix(), pmap.as_posix())],
-                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
-                    text, err = p.stdout + f'\njob: sim.py exit {p.returncode}\n'.encode(), b''
-                else:
-                    j = dict(node=h['node'], pythonpath=h.get('pythonpath'), args=sim_args(row, h['dir']))
-                    for attempt in range(4):   # (a connection the machine's sshd refused or dropped: again)
-                        p = ssh(h, f'{h["python"]} {h["dir"]}/job.py {base64.b64encode(json.dumps(j).encode()).decode()}')
-                        if p.returncode != 255 or b'job: sim.py exit' in p.stdout:
-                            break
-                        time.sleep(20 * (attempt + 1))
-                    text, err = p.stdout, p.stderr
+                try:
+                    text, err = one(h, row)
+                except Exception as e:         # (any other failure: the row has no result, the others go on)
+                    text, err = b'', f'cosimproof: {type(e).__name__}: {e}'.encode()
                 m = re.search(rb'^job: sim.py exit (-?\d+)', text, re.M)
                 head = f'# {row["id"]} on {h["name"]}: sim.py {" ".join(sim_args(row, "."))}\n'.encode()
                 with lock:

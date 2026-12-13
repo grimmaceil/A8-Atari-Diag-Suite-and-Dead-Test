@@ -163,7 +163,9 @@ was sent, in order, the asked ones once (the bus hands such a cycle to the
 sink afterwards: not sent again) with the ask bit, the selects by the
 address alone on both machines, each answer's byte, RD4, RD5, late and
 engine, the end mark with the pipe closed after it; and a RuntimeError
-that says so when the answer is out of step or the other side has gone.
+that says so when the answer is out of step or the other side has gone,
+and when it hangs (PicoLink's wait: no answer in 1 s, the stand-in
+stopped).
 The lockstep's runs, only when named (each starts the real firmware in
 the A8PicoCart fork's bus sim, with Node: minutes; LS_RUNS's comment has
 the files they need):
@@ -1749,7 +1751,7 @@ def check_compare():
 # its standard error. A record at address $DEAD: it answers out of step;
 # at $DEAF: it ends without answering.
 STAND_IN = r"""
-import json, os, struct, sys
+import json, os, struct, sys, time
 def need(k):
     b = b''
     while len(b) < k:
@@ -1776,6 +1778,8 @@ while True:
     if f & 0x40:
         if addr == 0xDEAF:
             sys.exit(3)
+        if addr == 0xDEAE:
+            time.sleep(600)
         fl = (1 if addr & 1 else 0) | (2 if addr & 2 else 0) | (4 if addr & 4 else 0) | (8 if addr & 8 else 0) | (16 if addr & 16 else 0)
         os.write(1, bytes([(lo + (1 if addr == 0xDEAD else 0)) & 0xFF, (addr ^ lo) & 0xFF, fl, 0]))
 json.dump({'magic': magic.decode(), 'ver': ver, 'rlen': rlen, 'machine': machine, 'video': video, 'hold': hold,
@@ -1783,16 +1787,17 @@ json.dump({'magic': magic.decode(), 'ver': ver, 'rlen': rlen, 'machine': machine
 """
 
 
-def link_run(machine, feed, hold=777, name='stand-in.car'):
+def link_run(machine, feed, hold=777, name='stand-in.car', wait=None):
     """A PicoLink to the stand-in, fed by feed(link); (what the stand-in
-    got, feed's own result or the error it raised)."""
+    got, feed's own result or the error it raised). wait: PicoLink's, the
+    stand-in stopped when it hangs."""
     import cycles
     with tempfile.TemporaryFile() as err:
         p = subprocess.Popen([sys.executable, '-c', STAND_IN], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=err, bufsize=0)
         wr = os.dup(p.stdin.fileno())
         p.stdin.close()
-        link = cycles.PicoLink(wr, p.stdout.fileno(), machine, hold, name, every=64)
+        link = cycles.PicoLink(wr, p.stdout.fileno(), machine, hold, name, every=64, wait=wait, on_hang=p.kill)
         try:
             res = feed(link)
             link.close()
@@ -1869,6 +1874,17 @@ def check_ls_link():
         seen, res = link_run('ras', feed)
         if not isinstance(res, RuntimeError) or word not in str(res):
             bad.append(f'an answer for ${addr:04X}: {res!r}, not a RuntimeError with "{word}"')
+    # a bus sim that hangs (no answer): stopped after PicoLink's wait, an error that says so
+
+    def feed(link):
+        link.ask(1, 0xA001, 1, 0)
+        link.ask(2, 0xDEAE, 1, 0)
+        return 'no error'
+    t0 = time.time()
+    seen, res = link_run('ras', feed, wait=1)
+    if not isinstance(res, RuntimeError) or 'hung' not in str(res) or time.time() - t0 > 20:
+        bad.append(f'a bus sim that hangs: {res!r} after {time.time() - t0:.1f} s, not a RuntimeError with "hung" '
+                   'within 20 s')
     for b in bad:
         print('  ' + b)
     return not bad, f'{len(bad)} differ' if bad else ''
@@ -2294,7 +2310,7 @@ def main():
         except Exception as e:            # (a check that can't run fails)
             traceback.print_exc()
             ok, why = False, f'{type(e).__name__}: {e}'
-        print(f'{n}: {"PASS" if ok else "FAIL"}' + (f' ({why})' if why else ''))
+        print(f'{n}: {"PASS" if ok else "FAIL"}' + (f'   ({why})' if why else ''))   # (the suites' form)
         sys.stdout.flush()
         bad += not ok
     sys.exit(1 if bad else 0)

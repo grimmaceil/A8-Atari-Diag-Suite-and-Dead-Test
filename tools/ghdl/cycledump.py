@@ -42,6 +42,13 @@ it: the two builds differ.
 
 --simlib: Altera's altera_mf (the core bench's README), by default
 QUARTUS_SIMLIB or ~/simlib.
+
+This file is MIT, as the repo. The patch anchors below (CYC_PATCHES,
+ZERO_PATCHES: the old lines each patch finds, and the lines it puts in
+their place) quote single lines of the core's own files
+(address_decoder.vhdl, atari800core.vhd, cpu_65xx.vhd, antic.vhdl), each
+under its own terms. The two .vhd files beside this one are under Mark
+Watson's (LICENSE; docs/DEVELOPMENT.md, Attributions).
 """
 import argparse
 import os

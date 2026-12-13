@@ -128,7 +128,11 @@ The other chips' faults (the dead test's chip checks):
                            not there; 9 if not given); given, it reseeds
                            --romflaky's and --basicflaky's bits too (5 +
                            104729 N) and --floatnoise's bytes (11 + 7919 N);
-                           not given, those stay at 5 and 11
+                           not given, those stay at 5 and 11. With --cycles
+                           it seeds RANDOM's numbers (13 + 6997 N; 13 if
+                           not given), so a run is the same each time; a
+                           plain run's RANDOM is Python's own global
+                           generator, as it always was
   --pokeyt4dead            POKEY's timer 4 never runs out (IRQST bit 2 never
                            set), while RANDOM and timer 1 work: a real fault
                            that passes stage A's POKEY check and fails the
@@ -396,7 +400,10 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 to 4):
                            one a bus cycle (so DEC abs takes its 6, where
                            py65 counts 3), and a dummy read is a read (at
                            $D5xx it switches the cartridge's bank, of
-                           RANDOM it takes a number). The simulator's
+                           RANDOM it takes a number: RANDOM's numbers
+                           come from a generator seeded by --seed, so the
+                           same command gives the same trace, byte for
+                           byte). The simulator's
                            shortcuts are off (the .car's cold start, the
                            VBI's, XITVBV's), but SIOV's, which makes no
                            cycles (the clock skips its time). At power-on
@@ -407,7 +414,7 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 to 4):
                            (the machine),
                            --pick, --con, --key, --kb and --joy (the
                            keys), --until, --seconds, --snap, --events,
-                           --cycletrace, --pico with its --picofs,
+                           --cycletrace, --seed, --pico with its --picofs,
                            --picomap, --picoopt and --picosim, and -v;
                            any other option is refused. NTSC only.
                            Without --cycles none of it runs: py65's own
@@ -499,6 +506,10 @@ The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 to 4):
                              (the menu polls again): 'pico: d5edge'.
                              The exit status is 3 when the bus sim's
                              verdict isn't PASS.
+                           - a bus sim that hangs (no answer, or a pipe
+                             write that doesn't go, in 300 wall s:
+                             PICO_WAIT) is stopped, and the run ends with
+                             its report and 'the bus sim hung'.
                            The .car named is the image in IMG that the
                            menu opens (the bus sim's model, and this
                            side's for the hand-over and cartridge: lines
@@ -660,6 +671,8 @@ class Atari:
         self.dmabus = False      # --dmabus: $A000-$BFFF's empty bus reads $00 with DMA on
         self.floatnoise = False  # --floatnoise: the empty bus below $C000 reads anything
         self.floatrand = random.Random(11)
+        self.randomrand = None   # --cycles: RANDOM's own generator, seeded (main); None: Python's
+                                 # global one, as a plain run has always read RANDOM
         self.skctl = 0x13        # SKCTL as an OS load leaves it (main: 3 for a .car)
         self.skinit = None       # the CPU cycle init mode (SKCTL bits 0-1 both 0) was entered
         self.initspan = (None, None)   # its last spell, CPU cycles (entered, left: None, not yet)
@@ -1121,7 +1134,7 @@ class Atari:
                     k = (99 if self.skinit is None
                          else (self.mpu.processorCycles - self.skinit) // self.turbo)
                     return 0xFF if k >= 9 else (0xFF00 >> min(k, 7)) & 0xFF
-                return random.randrange(256)
+                return (self.randomrand or random).randrange(256)
             if a == 0xD40B:
                 if self.vstuck is not None:
                     return self.vstuck
@@ -2107,6 +2120,9 @@ def decode(ts):
 
 _TRACE = [None]                 # --cycletrace's writer, while its run is on
 PICOFAIL = 3                    # --pico: the exit status when the bus sim's verdict isn't PASS
+PICO_WAIT = 300                 # --pico: wall s a pipe write or an answer may take; past it the bus
+                                # sim hangs and is stopped (cycles.PicoLink's wait): an answer
+                                # takes milliseconds, a pipe's worth of records under a second
 _PICO = [None]                  # --pico: (the link, the bus sim's process), while its run is on
 
 
@@ -2243,7 +2259,8 @@ def _main():
     ap.add_argument('--seed', type=int, default=None,
                     help="the seed of --emptyread noise's, --fight flaky's and a 130XE's empty "
                     "bus's random bits (9 if not given); given, --romflaky's, --basicflaky's "
-                    "and --floatnoise's too (5 and 11 if not)")
+                    "and --floatnoise's too (5 and 11 if not); with --cycles, RANDOM's numbers "
+                    "(13 + 6997 N, 13 if not given)")
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
     ap.add_argument('--nopia', action='store_true',
                     help="no PIA: $D300-$D3FF read the machine's empty bus (400/800: "
@@ -2344,14 +2361,14 @@ def _main():
     a = ap.parse_args()
     if a.cycles:                           # (the docstring's --cycles: what works with it)
         ok = {'tape', 'cycles', 'resethold', 'corereset', 'cycletrace', 'xl', 'osrom', 'ram', 'stuck', 'until',
-              'seconds', 'snap', 'events', 'v', 'pick', 'con', 'key', 'kb', 'joy', 'palette',
+              'seconds', 'snap', 'events', 'v', 'pick', 'con', 'key', 'kb', 'joy', 'palette', 'seed',
               'pico', 'picofs', 'picomap', 'picoopt', 'picosim'}
         given = sorted('--' + k for k, v in vars(a).items()
                        if k not in ok and v != ap.get_default(k))
         if given:
             ap.error(f'--cycles: not with {", ".join(given)} (the machine: --xl, --osrom, '
                      '--ram, --stuck, --resethold, --corereset; the keys: --pick, --con, --key, --kb, '
-                     '--joy; the run: --until, --seconds, --snap, --events, --cycletrace, -v; '
+                     '--joy; the run: --until, --seconds, --snap, --events, --cycletrace, --seed, -v; '
                      'the lockstep: --pico, --picofs, --picomap, --picoopt, --picosim)')
         if not a.osrom or not a.tape.lower().endswith('.car'):
             ap.error('--cycles: a cartridge (.car) and --osrom, the real OS it starts from')
@@ -2629,6 +2646,9 @@ def _main():
     if a.cycles:                           # (the docstring's --cycles)
         import cycles
         hw.cycle_sink = tally = cycles.Tally()
+        # RANDOM's numbers from a generator of its own, seeded (--seed N: 13 + 6997 N, 13 if not
+        # given), so the same command gives the same trace, byte for byte
+        hw.randomrand = random.Random(13 if a.seed is None else 13 + 6997 * a.seed)
         holdcyc = round((a.resethold if a.resethold is not None else 300 if hw.xl else 35)
                         * LINES_PER_MS * 114)
         if a.cycletrace:
@@ -2663,8 +2683,12 @@ def _main():
             _PICO[0] = (None, pproc, plog)   # (main() prints its report if PicoLink() itself fails)
             pwr = os.dup(pproc.stdin.fileno())
             pproc.stdin.close()
-            hw.pico = link = cycles.PicoLink(pwr, pproc.stdout.fileno(), 'xl' if hw.xl else 'ras', holdcyc,
-                                             Path(a.tape).name)
+            try:                           # (PICO_WAIT: a bus sim that hangs is stopped)
+                hw.pico = link = cycles.PicoLink(pwr, pproc.stdout.fileno(), 'xl' if hw.xl else 'ras', holdcyc,
+                                                 Path(a.tape).name, wait=PICO_WAIT, on_hang=pproc.kill)
+            except BaseException:          # (the dup'd end closed too, so the bus sim sees its input end)
+                os.close(pwr)
+                raise
             _PICO[0] = (link, pproc, plog)
             inner, psink = hw.cycle_sink, link.sink
 

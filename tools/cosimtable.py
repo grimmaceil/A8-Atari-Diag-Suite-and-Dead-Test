@@ -7,8 +7,12 @@ What a run must show for a hardware pass (the design's K2):
     ACTIVATE (00 ... ff) and the Pico's read loop runs;
   - the bus sim's verdict PASS and sim.py's exit 0: outside the bus scan no
     read of the cartridge wrong, late or not driven, nothing driven out of
-    turn, the engines' state right at the end (a 'ras32' row: bank 3's RAM
-    read back right too);
+    turn, the engines' state right at the end;
+  - a 'ras32' row: bank 3's RAM on (the bus sim's b3on line there), written
+    and read back right: writes and reads right above 0, none wrong, late
+    or not driven;
+  - at most one poll of $D500 at the edge of the cart's answer let off (the
+    bus sim's pollchange count, sim.py's d5edge);
   - the cartridge's own screen, as sim.py reads it at the end (lower case
     shows as ~):
       thecart   the test's rows with the type's number, "(N)", and its
@@ -69,6 +73,14 @@ def judge(row, d):
         bad.append(f'the bus sim {d["verdict"]}, sim.py exit {d["exit"]}')
     if d['wrong'] or d['late'] or d['nodrive']:
         bad.append(f'reads wrong {d["wrong"]}, late {d["late"]}, not driven {d["nodrive"]}')
+    if row['machine'] == 'ras32':          # (the row's subject: bank 3's RAM came on and read back right)
+        b3 = d.get('b3')
+        if not b3 or b3[0] <= 0 or b3[1] <= 0 or b3[2] or b3[3] or b3[4]:
+            bad.append("bank 3's RAM: " + ('the bus sim never turned it on' if not b3 else
+                       f'{b3[0]} writes, reads right {b3[1]}, wrong {b3[2]}, late {b3[3]}, not driven {b3[4]}'))
+    for k in ('pollchange', 'd5edge'):     # (one $D500 poll at the edge of the cart's answer let off, no more)
+        if (d.get(k) or 0) > 1:
+            bad.append(f'{d[k]} polls of $D500 at the edge of the answer ({k}): 1 at most')
     scr = '\n'.join(d['screen'])
     kind, show, hwpass = row['kind'], '', row['hw'].startswith('works')
     if kind == 'thecart':

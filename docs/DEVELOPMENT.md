@@ -3679,11 +3679,12 @@ release, clock for clock.
   and the servers' `~/faultcore` are not changed. `--zero` starts the
   6502's registers at 0, as the FPGA does; GHDL's `'U'` otherwise makes
   every `DEY` give zero, and the XL/XE OS's power-on delay falls through.
-- **From here:** `python tools/ghdl/crosscheck.py --out DIR` copies the
-  files to the server, starts the runs detached (0.15 Atari s on the
-  400/800 and the XL setting by default), follows them, copies the traces
-  back, runs `sim.py --cycles --corereset --resethold 0` for the same and
-  compares (`DIR/compare-*.txt`). It writes the bench's shared run log
+- **From here:** `python tools/ghdl/crosscheck.py --out DIR --host NAME`
+  (NAME: a bench server with GHDL, by its name in the bench's hosts file,
+  outside git) copies the files to the server, starts the runs detached
+  (0.15 Atari s on the 400/800 and the XL setting by default), follows
+  them, copies the traces back, runs `sim.py --cycles --corereset
+  --resethold 0` for the same and compares (`DIR/compare-*.txt`). It writes the bench's shared run log
   (repo diag, suite ghdl: below, "The shared run log") and waits for an
   open run, as `bench.py` does. GHDL takes about 155 s to the reset's
   release, then about 6,300 s for each Atari second.
@@ -3731,12 +3732,19 @@ release, clock for clock.
 **What runs with `--cycles`:** `--xl`, `--osrom` (needed), a `.car`
 (needed), `--ram`, `--stuck`, `--resethold`, `--corereset`; the keys
 (`--pick`, `--con`, `--key`, `--kb`, `--joy`); `--until`, `--seconds`,
-`--snap`, `--events`, `--cycletrace`, `-v`; the lockstep's `--pico` with
-`--picofs`, `--picomap`, `--picoopt` and `--picosim`. Every other option
-is refused with a message: the fault options come later, with the Pico
-diag. `--resethold`, `--corereset`, `--cycletrace` and `--pico` are
+`--snap`, `--events`, `--cycletrace`, `--seed`, `-v`; the lockstep's
+`--pico` with `--picofs`, `--picomap`, `--picoopt` and `--picosim`. Every
+other option is refused with a message: the fault options come later,
+with the Pico diag. `--resethold`, `--corereset`, `--cycletrace` and `--pico` are
 refused without `--cycles`, `--pico` without `--picofs` (and the other
 way round), and `--pico` with `--corereset`.
+
+**RANDOM** (`$D20A`) gives a `--cycles` run numbers from a generator of
+its own, seeded by `--seed N` (13 + 6997 N; 13 when it isn't given), so
+the same command gives the same trace, byte for byte, every time (a
+program that reads RANDOM, as the dead test's POKEY check does, gave other
+bytes on each run before). A plain run's RANDOM is Python's own global
+generator, as it always was: plain runs are unchanged.
 
 A `--cycles` run doesn't keep a plain run's times: ANTIC takes cycles and
 the reset hold comes first. The 8 Mbit cartridge's dead test reaches its
@@ -3753,7 +3761,9 @@ adds about 0.4 µs a cycle under CPython (the same 8 s run: about 1.4
 times as long, to a file or to `NUL` alike) and about a quarter under the
 hub's PyPy (7.4 s against 9.3 s). Its bytes are the same under both.
 
-The checks are `tools/cyclestest.py`. It is not a bench suite. It takes
+The checks are `tools/cyclestest.py`, a bench suite: `allsuites.py`
+runs its default checks (31, below; not the lockstep's `ls-*` runs) as
+its suite `cyclestest`, so every bench run guards `--cycles`. It takes
 about a minute under CPython, and needs the OS ROMs (`ATARI_SHARE`'s
 `_sysroms`, as the suites) and the build:
 - `cyc-opcodes`: every documented opcode in each mode, run alone, against
@@ -3850,6 +3860,10 @@ lockstep's pipe"; `cycles.py`'s `PicoLink` is this side of it, and
   `--picoopt pollchange` lets it off, by name.
 - **The exit status** is 3 when the bus sim's verdict isn't PASS (it
   FAILed, gave none, or didn't end), after everything is printed.
+- **A bus sim that hangs** is stopped: when an answer, or a write to the
+  pipe, takes more than 300 wall seconds (`sim.py`'s `PICO_WAIT`, the
+  `wait` of `PicoLink`; an answer takes milliseconds), a thread stops the
+  bus sim and the run ends with its report and `the bus sim hung`.
 - **Bus fights:** the menu loop answers every S5 cycle without looking
   at R/W, so it drives D0-D7 in the OS's writes to `$A000-$BFFF` (rev B:
   64 as it clears past its screen; XL/XE rev 2: 1 as it looks for RAM).
@@ -3887,7 +3901,8 @@ The lockstep's checks, in `cyclestest.py`:
 - `ls-link` (with the others): `PicoLink` against a stand-in bus sim:
   the header and every record as sent, the ask bit, the selects by the
   address alone on both machines, each answer's fields, the end mark,
-  and an error when the other side is out of step or gone.
+  and an error when the other side is out of step, gone, or hung (no
+  answer in its `wait`, 1 s there: the stand-in stopped).
 - Run by name (minutes each; they need `A8PICOCART`, Node, and the
   fork's `build/fw/*.uf2` with its map and `build/cosim/`'s
   `diag-cart-8mbit.car` and `flashfs-diag.img`, or `LS_UF2`, `LS_MAP`,
@@ -3963,13 +3978,24 @@ python tools/cosimproof.py table --out DIR  # table.md and each row's output
 - **The bench:** each machine gets a scratch folder of this script's own
   (`COSIM_HOSTS`, default `.superpowers/cosim-hosts.json`: `dir`, and the
   machine's `python`, `pythonpath` for py65 and `node`, which are only
-  read). A run is two processes, so `slots` is half the machine's
-  physical cores. `run` waits for the shared run log and writes its own
-  START and END there (repo `diag`, suite `cosim`).
+  read). `run` empties `dir` first, so it refuses one whose name doesn't
+  begin with `cosim` (here and on the machine). A run is two processes,
+  so `slots` is half the machine's physical cores. `run` waits for the
+  shared run log and writes its own START and END there (repo `diag`,
+  suite `cosim`).
+- **A row's time limit:** 300 wall seconds an Atari second of its
+  `--until`, and 600 more (the slowest row on the bench took 206 an
+  Atari second). A run still going then is stopped with the bus sim it
+  started (`bounded()`: the process group on Linux, the process tree on
+  Windows), the row has no result (`NO RESULT`, its `.err` kept), and
+  the run goes on to its END in the log.
 - **The verdict** (`tools/cosimtable.py`): a hardware pass must show the
   cartridge started by the firmware, the bus sim's PASS with `sim.py`'s
-  exit 0, and the cartridge's own screen. A hardware failure is
-  reproduced or explained, row by row.
+  exit 0, and the cartridge's own screen. A `ras32` row must also show
+  bank 3's RAM on (the bus sim's `b3on` line: writes and reads right
+  above 0, none wrong, late or not driven), and no row may let off more
+  than one `$D500` poll at the edge of the cart's answer (`pollchange`,
+  `d5edge`). A hardware failure is reproduced or explained, row by row.
 - Images stay out of git: `build/cosim-proof/` is the work folder.
 
 ### Running the suites
@@ -4035,27 +4061,29 @@ Which suite writes `build/`:
   and `build/scratch/rommap-old42.car` (the 8 Mbit images as `.car` type
   42), before their checks.
 - `carttest.py`, `deadtest.py --all-roms`, `--static`, `--layout`,
-  `--words`, `mkromid.py --check` and `mkrread.py --check` write nothing
-  there.
+  `--words`, `mkromid.py --check`, `mkrread.py --check` and
+  `cyclestest.py` write nothing there.
 
 No suite may run while `build.py` does: every image is written in place.
 
 `tools/allsuites.py` is the one command for all of it: `build.py` if asked
 (`--build`; it never deploys), then `disktest.py --images` by
-itself, then ten suites started together, each its own process:
+itself, then eleven suites started together, each its own process:
 `deadtest.py`, `deadtest.py --all-roms`, `--static`, `--layout`,
 `--words`, `rommaptest.py`, `carttest.py`, `disktest.py --noimages`,
-`mkromid.py --check` and `mkrread.py --check`. Each suite's output goes to
+`mkromid.py --check`, `mkrread.py --check` and `cyclestest.py` (the
+cycle layer's default checks, one process). Each suite's output goes to
 `build/suites/<name>.txt`; a line per suite is printed as it ends (`PASS`
 or `FAIL` by its exit code, its `PASS` and `FAIL` lines counted, its
 time), then the totals; exit 1 if any suite failed. The cores are shared
-out among the five that run the simulator by their simulated time in all
-(`SUITES` in `allsuites.py`), each given its part as its own `--jobs`, so
-about one simulator per core runs in all: of 24, `deadtest.py` 8,
-`--all-roms` 9, `disktest.py` 5, `carttest.py` 2, `rommaptest.py` 1.
-`--jobs N` sets the number shared out. On the author's all the cores all ten take about
-19 minutes; one by one the five simulator suites took about two and a
-half hours (`deadtest.py` 56 minutes, `disktest.py` 55, `carttest.py` 21,
+out among the five that run the simulator in many checks by their
+simulated time in all (`SUITES` in `allsuites.py`), each given its part
+as its own `--jobs`, so about one simulator per core runs in all: of 24,
+`deadtest.py` 8, `--all-roms` 9, `disktest.py` 5, `carttest.py` 2,
+`rommaptest.py` 1 (`cyclestest.py` is one process more).
+`--jobs N` sets the number shared out. On the author's all the cores the ten
+before `cyclestest.py` took about 19 minutes; one by one the five
+simulator suites took about two and a half hours (`deadtest.py` 56 minutes, `disktest.py` 55, `carttest.py` 21,
 `--all-roms` 11 at 8 at once, `rommaptest.py` 8). A suite by itself, one
 check per core: `deadtest.py` 11 minutes, `disktest.py` 13 (its longest
 checks run 400 simulated seconds), `carttest.py` 7, `--all-roms` 6,
@@ -5020,6 +5048,14 @@ everything, the same test numbers everywhere.
   the MiSTer core's `antic.vhdl`. The hardware facts come
   from general Atari knowledge and these works; a line-by-line check
   against *Mapping the Atari* is still an open item.
+- **The GHDL testbench:** `tools/ghdl/tb_cycledump.vhd` and
+  `tools/ghdl/cyc_probe_pkg.vhd` are derived from Mark Watson's Atari800
+  core ((c) 2013 mark watson) and are not under the MIT license: they are
+  under his terms, non-commercial use only (his notice is in `LICENSE`
+  and in each file's header; [Cycle-exact mode](#cycle-exact-mode), the
+  cross-check against the fault core). `tools/ghdl/cycledump.py`'s patch
+  anchors quote single lines of the core's own files, each under its own
+  terms.
 - **Prior art:** Atari's SALT and Super SALT diagnostic disks, and
   Sys-Check.
 - The programs contain no Atari ROM code. The simulator and the pictures

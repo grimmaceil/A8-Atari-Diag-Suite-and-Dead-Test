@@ -79,6 +79,7 @@ branch is taken, ' +tx' only when it is taken across a page.
 import atexit
 import os
 import struct
+import threading
 import time
 from collections import namedtuple
 
@@ -708,9 +709,15 @@ class PicoLink:
 
     close() sends the end mark and closes the pipe's writing end; the bus
     sim then ends. A bus sim that has gone (its pipe closed) raises
-    RuntimeError from ask(), flush() or close()."""
+    RuntimeError from ask(), flush() or close().
 
-    def __init__(self, wr, rd, machine, hold, name, every=8192):
+    wait (wall seconds), with on_hang: the most a write to the pipe or an
+    answer may take. A thread watches; past it the bus sim hangs, and
+    on_hang() is called (sim.py: the bus sim stopped, so its pipes close),
+    so the write or the read ends in a RuntimeError that says it hung.
+    Without wait, they wait for ever."""
+
+    def __init__(self, wr, rd, machine, hold, name, every=8192, wait=None, on_hang=None):
         if machine not in MACHINES:
             raise ValueError(f"machine {machine!r}: 'ras' (400/800) or 'xl' (XL/XE)")
         nm = name.encode('utf-8')
@@ -718,6 +725,7 @@ class PicoLink:
             raise ValueError(f'the name: {len(nm)} bytes of UTF-8, not 255 at most')
         size = (_HEAD.size + len(nm) + 7) & ~7
         self.wr, self.rd = wr, rd
+        self.wait, self.hung, self.since = wait, False, None   # (since: when the write or read in hand began)
         head = _HEAD.pack(TRACE_MAGIC, TRACE_VERSION, size, _REC.size, MACHINES.index(machine), 0, hold,
                           len(nm)) + nm
         self._send(head + bytes(size - len(head)))
@@ -738,15 +746,35 @@ class PicoLink:
             if len(buf) >= limit:
                 flush()
         self.sink = sink
+        if wait is not None:
+            threading.Thread(target=self._watch, args=(on_hang,), daemon=True).start()
+
+    def _watch(self, on_hang):
+        """(the thread of wait: until the pipe's writing end is closed)"""
+        while self.wr is not None:
+            time.sleep(min(1.0, self.wait / 4))
+            t = self.since
+            if t is not None and time.monotonic() - t > self.wait:
+                self.hung = True
+                if on_hang is not None:
+                    on_hang()
+                return
+
+    def _gone(self, what):
+        if self.hung:
+            return f'the lockstep: the bus sim hung ({what}: nothing in {self.wait} s) and was stopped'
+        return f'the lockstep: the bus sim has gone ({what})'
 
     def _send(self, data):
         view, at = memoryview(data), 0
+        self.since = time.monotonic()
         try:
             while at < len(view):
                 at += os.write(self.wr, view[at:])
         except OSError as e:
-            raise RuntimeError(f'the lockstep: the bus sim has gone (writing to it: {e})') from None
+            raise RuntimeError(self._gone(f'writing to it: {e}')) from None
         finally:
+            self.since = None
             view.release()
 
     def flush(self):
@@ -763,14 +791,18 @@ class PicoLink:
         self.asked = n
         self.asks += 1
         got = b''
-        while len(got) < 4:
-            try:
-                more = os.read(self.rd, 4 - len(got))
-            except OSError:
-                more = b''
-            if not more:
-                raise RuntimeError(f'the lockstep: the bus sim has gone (no answer for clock {n}, ${a:04X})')
-            got += more
+        self.since = time.monotonic()
+        try:
+            while len(got) < 4:
+                try:
+                    more = os.read(self.rd, 4 - len(got))
+                except OSError:
+                    more = b''
+                if not more:
+                    raise RuntimeError(self._gone(f'no answer for clock {n}, ${a:04X}'))
+                got += more
+        finally:
+            self.since = None
         if got[0] != n & 0xFF:
             raise RuntimeError(f"the lockstep: out of step: an answer for clock ..{got[0]:02X}, "
                                f"asked for clock {n} (..{n & 0xFF:02X})")

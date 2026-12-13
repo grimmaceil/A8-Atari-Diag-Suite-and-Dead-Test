@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """The fault core's cycle dumps, made on a bench server from here.
 
-    python tools/ghdl/crosscheck.py --out DIR [--host bench2] [--cycles 268466]
+    python tools/ghdl/crosscheck.py --out DIR --host NAME [--cycles 268466]
         [--machines 400800+zero,xl+zero] [--eta S] [--car build/diag-cart-8mbit.car]
+
+--host: a bench server with GHDL, by its name in the bench's hosts file
+(.superpowers/bench-hosts.json, outside git: its ssh address is read there);
+needed but with --compare.
 
 In order:
 1. The shared bench run log (tools/bench.py's: ~/.atari-bench/runs.log, or
@@ -127,7 +131,8 @@ def compare(out, machines, roms, car, cycles, readdata=READDATA):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--out', required=True)
-    ap.add_argument('--host', default='bench2')
+    ap.add_argument('--host', help="a bench server with GHDL: its name in .superpowers/bench-hosts.json "
+                                   "(outside git); needed but with --compare")
     ap.add_argument('--cycles', type=int, default=268466, help="machine cycles from the reset's release (0.15 s)")
     ap.add_argument('--machines', default='400800+zero,xl+zero')
     ap.add_argument('--eta', type=int)
@@ -140,8 +145,6 @@ def main():
     out = Path(a.out).resolve()
     tag = out.name
     machines = a.machines.split(',')
-    cfg = json.loads((ROOT / '.superpowers' / 'bench-hosts.json').read_text())
-    ssh = next(h['ssh'] for h in cfg['hosts'] if h['name'] == a.host)
     car = Path(a.car)
     roms = {'400800': cyclestest.sysrom(cyclestest.OS800), 'xl': cyclestest.sysrom(cyclestest.OSXL)}
     bad = [m for m in machines if m.partition('+')[0] not in roms or m.partition('+')[2] not in ('', 'zero')]
@@ -149,6 +152,12 @@ def main():
         ap.error(f'--machines: {", ".join(bad)}: 400800 or xl, with +zero or not')
     if a.compare:
         sys.exit(compare(out, machines, roms, car, a.cycles, a.readdata))
+    if not a.host:
+        ap.error('--host NAME: the bench server with GHDL, by its name in .superpowers/bench-hosts.json')
+    cfg = json.loads((ROOT / '.superpowers' / 'bench-hosts.json').read_text())
+    ssh = next((h['ssh'] for h in cfg['hosts'] if h['name'] == a.host and h.get('ssh')), None)
+    if ssh is None:
+        ap.error(f'--host {a.host}: no bench server of that name in .superpowers/bench-hosts.json')
     d = f'$HOME/{SCRATCH}/runs/{tag}'
     bench.SUITE = 'ghdl'
     eta = a.eta if a.eta is not None else round(275 + a.cycles / 1789772.5 * 6700)
