@@ -345,11 +345,12 @@ round (see **Round after round**, below):
   at times: that is a good ANTIC, and the row still shows the frame's top
   with `TRIES 1`. A VCOUNT that reads 131 (156) more often than that, on
   whole lines (a stuck output bit), is `BAD`, and the row shows that top.
-  The 8K standalone dead test takes only 130 or 155: there such a read
-  costs a try, so a good ANTIC can show `TRIES 2` or `TRIES 3`, and now
-  and then, with all three tries landing, `ANTIC BAD`. On the standalone,
-  switch off and on again (or use the 8 Mbit cartridge) before you take
-  an `ANTIC BAD` for a fault. On the 8 Mbit cartridge, an ANTIC whose
+  The 8K standalone dead test doesn't check ANTIC or the other chips at
+  all (it tests the RAM alone: see the standalone dead test, below), so
+  it never shows this row, `TRIES` or `ANTIC BAD`, and the one-cycle top
+  can't make it show a fault. (Up to version 0.16.15 this guide said the
+  standalone could show `TRIES 2` or `ANTIC BAD` on a good ANTIC: it
+  never could.) On the 8 Mbit cartridge, an ANTIC whose
   line counter (VCOUNT) is stuck doesn't stop the dead test: the picture
   is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
   says `BAD`. A key still goes on with the RAM good, but the tests after
@@ -458,7 +459,7 @@ one you hear, and the next takes its place. With the PIA bad the OS chips
 aren't read (`OS        NOT CHECKED`), so no OS chip's code plays, and the
 PIA's own code and words come last, from its line after the round (the
 round plays another chip's code if one is bad too, or holds its results
-3.6 s in quiet). With no RAM, or with the PIA bad, the lines that follow
+about 6 s in quiet). With no RAM, or with the PIA bad, the lines that follow
 the round name each part in turn (see [With no RAM at all](#with-no-ram-at-all)).
 
 **Round after round** (the 8 Mbit cartridge). The dead test doesn't
@@ -977,9 +978,9 @@ keeps its own:
   `NOT CHECKED (PIA)`, the sticks aren't read, and with bank 1 proved a
   key goes on (see **The keys**): the full diag then names the PIA at its
   start. The round's results play another chip's code if one is bad too
-  (else they stay 3.6 s in quiet); then each part's line follows, as with
-  no RAM (the OS can't be read through a bad PIA, so its regions are read
-  one by one), the PIA's last, round after round: its line, then its
+  (else they stay about 6 s in quiet); then each part's line follows, as
+  with no RAM (the OS can't be read through a bad PIA, so its regions are
+  read one by one), the PIA's last, round after round: its line, then its
   code (four long, one short, on POKEY and the console speaker together)
   and "P I A bad", then the next round. A key goes on from those lines
   too (bank 1 proved; a key already down when a line comes up is taken

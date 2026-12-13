@@ -20,7 +20,7 @@
 ; S not 0, bank 1's no-RAM code (sk1n); S 0, stage A's fault, R_ROMBAD's
 ; lowest set bit without the PIA's (bit 4: its code is its turn's, the
 ; round's last, since the flow-first plan's Task 9; skr below); with no
-; other part bad no code, the results held three silent positions.
+; other part bad no code, the results held NPHOLD silent positions (~6 s).
 ; Y: bits 1-5 the position (31 at most), bit 0 the note or its gap; skind
 ; reads Y and never changes it (bit 7 is the including bank's; bit 6 is
 ; free in the 8 Mbit's two, the flow-first plan's call C2: the standalone's
@@ -200,21 +200,25 @@ xl_n3
 ; In the bad-PIA round (NOPIA: NOPIABK, SPKNPBK) stage A's fault without
 ; the PIA's bit (4: the round's own probe's), whose code and words are its
 ; ROM-phase turn's, the round's last (romid/pcode.asm: the flow-first
-; plan's Task 9, call C4). With no other part bad, no code: three silent
-; positions (the results on the screen ~3.6 s, a fresh key goes on: each
+; plan's Task 9, call C4). With no other part bad, no code: NPHOLD silent
+; positions (the results on the screen ~6 s, a fresh key goes on: each
 ; T_PAUSE's second, with T_ALONG's quiet after it, a code's g1, 0.2 s:
 ; T_PAUSE's own is none, and a note after a timer loaded with none can
 ; end at once, the timer's IRQ race: so after a code's closer only its
 ; first pause is a whole second), then the first pause (sk_pa: NOPIABK's
 ; phrase, none, then the ROM phase), past it the code's end (sdone).
+; NPHOLD: 5, 1.2 s each, ~6 s (Mike, 2026-12-13, ruling MR-3: "About 6 s";
+; it was 3, 3.6 s, flow-first Task 9); positions 0 to NPHOLD-1, then
+; NPHOLD the pause, within Y's 31.
 	.ifdef NOPIA
+NPHOLD	= 5
 skr	lda $0400+$413
 	and #$0F
 	bne skr_c
 	tya
 	lsr
 	and #$1F
-	cmp #3
+	cmp #NPHOLD
 	bcs sk_n3
 	ldx #T_PAUSE		; the note: a silent second
 	tya

@@ -18,10 +18,16 @@
 ; CRUMB_<PART>), so a machine that stops in one shows which; the show
 ; bank's probes paint POKEY's next, and its tune's status takes the border
 ; back.
+; Stage A's alone (stagea.asm, the dead banks DEADBK+2 to +4: main.asm):
+; the 8K standalone has no chips' check, only the RAM test and its screen
+; (task MR's finding: V1's "the standalone keeps the old loop" was this
+; file's dead STANDALONE blocks, never assembled, taken out by task MR).
+	.ifdef STANDALONE
+	.error "chips.asm is stage A's: the 8K standalone has no chips' check"
+	.endif
 R_VTOP	= RB+$424		; VCOUNT's highest
 R_PREV	= RB+$425		; VCOUNT the read before
-R_WRAP	= RB+$426		; frames: times VCOUNT came back to 0 (the
-				; standalone: went back down)
+R_WRAP	= RB+$426		; frames: times VCOUNT came back to 0
 R_T	= RB+$427		; RANDOM's first read (the detail row's: the timers)
 R_POKPARTS = RB+$428		; POKEY's parts (the specific-diagnoses plan's Task
 				; D2): bit 0 not there, 1 RANDOM, 2 timer 1, 3 timer
@@ -58,8 +64,7 @@ R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 ; at 129, PAL's 155 read as 154 or 153 tops there. A VCOUNT stuck at 131
 ; or 156 counts to 256 and then takes it as its top (no wrap: a fail, row
 ; 14 shows it). The top kept is the frame's either way, so GTIA's flag
-; check compares 130 or 155 as before. (The standalone keeps the old loop
-; and the exact two: its md5 is kept.)
+; check compares 130 or 155 as before.
 chips	lda #CRUMB_ANTIC
 	sta COLBK
 	lda #0
@@ -68,33 +73,11 @@ ch_try	inc R_TRY
 	lda #0
 	sta R_VTOP
 	sta R_WRAP
-	.ifndef STANDALONE
 	sta R_VCNT
-	.endif
 	lda VCOUNT
 	sta R_PREV
 	ldy #0
 	ldx #0
-	.ifdef STANDALONE
-ch_v	lda VCOUNT
-	cmp R_VTOP
-	bcc ch_v1
-	sta R_VTOP
-ch_v1	cmp R_PREV
-	bcs ch_v2
-	inc R_WRAP
-ch_v2	sta R_PREV
-	inx
-	bne ch_v
-	iny
-	cpy #12
-	bne ch_v
-	lda R_VTOP
-	cmp #130
-	beq ch_vt
-	cmp #155
-	bne ch_vb
-	.else
 ch_v	lda VCOUNT
 	bne ch_v1
 	cmp R_PREV
@@ -129,7 +112,6 @@ ch_vc	ldx R_WRAP		; read once a frame at most: the one-cycle top,
 	bcs ch_vt
 	inc R_VTOP		; more: a top of 131 (156), and the try fails
 	bcc ch_vb		; (always)
-	.endif
 ch_vt	lda R_WRAP
 	bne ch_g
 ch_vb	lda R_TRY		; again, up to three times

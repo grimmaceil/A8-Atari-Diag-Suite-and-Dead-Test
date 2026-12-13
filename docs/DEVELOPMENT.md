@@ -855,8 +855,11 @@ failing.
   no words. So the PIA's verdict and its code come every round, last.
   NOPIABK no longer plays them: `skind.asm`'s `skr` (NOPIA) leaves the
   PIA's bit out (`R_ROMBAD` AND $0F): another part's code, or with none
-  three silent positions (the results held 3.6 s, measured: each
-  `T_PAUSE`'s second with `T_ALONG`'s 0.2 s quiet after it) and the first
+  `NPHOLD` silent positions, 5 since task MR (the results held 6.0 s,
+  measured: each `T_PAUSE`'s second with `T_ALONG`'s 0.2 s quiet after
+  it; Mike chose "About 6 s", ruling MR-3; Task 9's 3, 3.6 s: `np-hold`,
+  `-xl`, NOPIABK's first stay 5.7-6.3 s, RED on 29712c5's 3.61 s, and the
+  checks timed after it moved 2.4 s later) and the first
   pause (no phrase: `show.asm`'s `sf_i` goes to `rid_go`); the console
   bank sends that round's lines at its start then (`cb_n0`: with S 0 and
   `R_ROMBAD` AND $0F zero, NOPIABK has no phrase to send them with).
@@ -921,8 +924,10 @@ from 5 s to the hand-over all `P_PIAF`'s), `np-turn-key` (a key 1 s into
 OD8's line, `T_TURN`, `inbank`: on), `np-turn-key-noram` (a cover: never),
 `np-turn-held` (a key held from the round's results into a line: never on),
 their XL twins `np-turn-key-xl`, `np-nostate-key-xl`, `np-turn-held-xl`
-(XC0's line from 4.92 s, `T_TURNXL`; the fix round's m2: the XL/XE display
-banks are assemblies of their own), `go-nopia-noise-800-line`, `-xe-line`
+(XC0's line from 7.33 s since task MR, 4.92 s before, `T_TURNXL`; the
+fix round's m2: the XL/XE display banks are assemblies of their own),
+`np-hold`, `-xl` (task MR: NOPIABK's results held 5.7-6.3 s, `stay`),
+`go-nopia-noise-800-line`, `-xe-line`
 (no PIA on a varying bus, START 1 s into the round's first line: on),
 `np-piadead-real-xl`, `-xe` (the fix round's M-a: a 6520 whose direction
 registers read $FF after a real reset, the RAM good: `pb_safe` from
@@ -2232,8 +2237,13 @@ SELECT=TONES  OPTION=FLASH` even under banks 2 and 3 `OK`. It means
   `rdisp`). With both keys a reason has 14 columns; `NO GO (BANK 1)` is
   the PIA's line's shape (`NO GO ON (PIA) SELECT=TONES OPTION=FLASH`,
   40, gone with the hand-over's PIA gate in the flow-first plan's Task 8)
-  without its `ON`. The bad-PIA round (`NOPIABK`) shows `KEYS B1` with
-  bank 1 not proved (S not 0), whatever banks 2 and 3 hold: they aren't
+  without its `ON`. Mike chose to match them (2026-12-13, task MR's
+  ruling MR-2): a PIA line of that kind reads `NO GO (PIA)`. None shows
+  now (since Task 8 a fresh key goes on with the PIA bad and bank 1
+  proved), so nothing was renamed: `text.txt`'s note keeps the ruling, and
+  `keys-pia-bad`, `-800` never see either form. The bad-PIA round
+  (`NOPIABK`) shows `KEYS B1` with bank 1 not proved (S not 0), whatever
+  banks 2 and 3 hold: they aren't
   read there, so `NO RAM` can't be told (Task 6's review, M6). The line is the cartridge's: the show bank's and
   the turns' display banks' (`rid_texts`); `mkdtext.py --std` leaves it
   out, and the standalone's kernel assembles none of the choice (its
@@ -2312,8 +2322,8 @@ flag check compares 130 or 155 as before V1 and row 14 reads `VCOUNT TOP
 VCOUNT stuck at 131 or 156 counts 255 reads, takes the 256th as its top,
 and fails (no wrap), row 14 showing the value. The loop takes the wrap
 first now (the read kept in `R_PREV`), then the top: 22 bytes more than
-before V1, the verdict 14 more, the count's clearing 3 (stage A, under
-`.ifndef STANDALONE`, which keeps the old loop); `chipchk` 29 in all. (V1's
+before V1, the verdict 14 more, the count's clearing 3 (stage A);
+`chipchk` 29 in all. (V1's
 first commit, ff1b78b, took 131/156 as a top and kept the frame's, `dec
 R_VTOP`: it let through four stuck-bit faults, below.)
 
@@ -2349,9 +2359,21 @@ R_VTOP`: it let through four stuck-bit faults, below.)
   | `display.asm`'s `dprereq` | the range | `VCMAX` 100 or more: 131 passes as 130 does | unchanged |
   | the suite's `vsync`, tape 2's waits and clock, the ROM map's windows, the disk loader's tone | 124 or more, a fall (a new frame), bit 4 | the same as 130 | unchanged |
 
-  The 8K standalone keeps the exact two (its md5 is kept: the
-  `.ifndef STANDALONE` blocks in `chips.asm`), so there a landing still
-  costs a try, and three in a row would still read `ANTIC BAD`.
+  The 8K standalone has no ANTIC check at all, so nothing there meets
+  the one-cycle top but its frame kernel's waits (`WAITVC`, `WAITLAST`:
+  one more read that isn't it, the row above). Task MR found this (Mike's
+  ruling of 2026-12-13, "Yes, fix it", was to give the standalone V1's
+  count rule): the standalone assembles `main.asm` with `DTBANK` =
+  `DEADBK` = 0, so it includes `stageb.asm` and `show.asm` (with
+  `frame.asm`) but never `stagea.asm`, which alone includes `ramcode.asm`
+  and `chips.asm` (the dead banks `DEADBK`+2 to +4); its image (v0.15's
+  too) has no `lda VCOUNT` and no compare with 130 or 155, and its screen
+  shows the RAM rows, the verdict and the keys alone. V1's "the
+  standalone keeps the exact two" rested on `.ifdef STANDALONE` blocks
+  in `chips.asm` that no build assembled; task MR took them out
+  (`chips.asm` now stops the build if `STANDALONE` is set), every image
+  byte for byte the same, and `STD_MASKED` (`static_standalone_masked`)
+  stays as it was: the standalone didn't change.
 - **What still fails:** any top but 130 and 155 (a count that tops early
   or runs on; 131 and 156 are never a top that passes, only counted), a
   VCOUNT stuck at any value (no wrap), and GTIA's flag against the frame

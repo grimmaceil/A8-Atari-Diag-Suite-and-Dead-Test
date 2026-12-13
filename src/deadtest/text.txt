@@ -44,7 +44,10 @@ KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
 # round's row 22 with bank 1 not proved too (NOPIABK: banks 2 and 3 can't be
 # read there, so NO RAM can't be told: Task 8). (KEYS PIA, NO GO ON (PIA),
 # the hand-over's PIA gate's, went with the gate: the flow-first plan's
-# Task 8, call C11)
+# Task 8, call C11: with the PIA bad and bank 1 proved a fresh key goes on,
+# so no row says the PIA stops it. Mike, 2026-12-13, task MR's ruling MR-2:
+# a PIA line of this kind, should one come back, reads NO GO (PIA), this
+# line's shape)
 KEYS   B1     NO GO (BANK 1) SELECT=TONES OPTION=FLASH
 # POKEY out (show.asm's probes): the speaker's screen, with the title row
 # (the show bank's only; not in the ROM phase's banks or the standalone)

@@ -7,6 +7,19 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The bad-PIA round's results hold about 6 s; the standalone has no
+    ANTIC check; `NO GO (PIA)`** (Mike's rulings of 2026-12-13, task MR).
+    - With the PIA the only bad part, the 8 Mbit cartridge's round holds
+      its results (the RAM rows, `PIA BAD`, the chips' rows) about 6 s in
+      quiet before the lines, time to read them (3.6 s before). Everything
+      after it in that round comes 2.4 s later. Checks: `np-hold`, `-xl`.
+    - The 8K standalone dead test has no ANTIC check (it tests the RAM
+      alone), so VCOUNT's one-cycle top (0.16.12, below) never touched it:
+      the guide said it could show `TRIES 2` or a false `ANTIC BAD` there,
+      and it can't. Its image is unchanged.
+    - A PIA "no go" keys line, should one come back, reads `NO GO (PIA)`,
+      the shape of `NO GO (BANK 1)`. None shows now: since 0.16.11 a fresh
+      key goes on with the PIA bad and bank 1 proved.
   - **POKEY out shows every result while its code plays, then the ROM
     lines; timer 4 dead keeps the keyboard and the words** (the
     flow-first plan's Task 11). On the 8 Mbit cartridge:
@@ -84,7 +97,8 @@ name, and every screen shows it at the right of the title bar.
       a fault it plays its code there (four long, one short: on POKEY's
       voice and the console speaker together, timed by the processor) and
       says "P I A bad", then the next round. The round's own results play
-      another part's code if one is bad, else hold 3.6 s in quiet.
+      another part's code if one is bad, else hold about 6 s in quiet
+      (3.6 s until Mike's ruling of 2026-12-13, task MR).
     - With bank 1 proved a fresh key, START or fire goes on from any line
       too (it said `ANY KEY=GO ON` but did nothing until the next round).
     - An XL or XE whose PIA reads $FF from its direction registers after
@@ -353,7 +367,7 @@ name, and every screen shows it at the right of the title bar.
     - **v0.16.15** (2026-12-13): the flow-first plan's Task 11: with POKEY out every result shows while its beep code plays, then the ROM lines; with POKEY's timer 4 dead the keyboard and the words keep working, "check the power supply" still comes first when other parts are bad too, and a timer 4 that dies in the middle of a round no longer stops it where bank 1 was proved (with no RAM it still can: a known gap for Task 15); POKEY lost mid-round on an XL no longer freezes the pass. 2 known gaps. Reviewed before the deploy.
     - **v0.16.14** (2026-12-13): the PIA probe reads PBCTL and the stored bank result twice before it trusts them; if the two reads differ, the PIA is treated as bad for the rest of the round. One misread of a flaky PIA can no longer give a false `DEAD TEST -- PASS` with bank 2 bad. 1 known gap. Reviewed before the deploy.
     - **v0.16.13** (2026-12-13): the flow-first plan's Task 9: with the PIA bad, the round names the OS ROM and each chip line by line, with the PIA's own line last, and a key pressed during a line goes on; the PIA probe no longer writes back what it read from a bad PIA (on an XL with a dead-register 6520 it used to switch the OS ROM out and show a false `OS ... BAD BIT 0`); a PIA that fails a probe in the middle of a round makes the rest of that round a bad-PIA round; 1 known gap left (14 at v0.16.1). Reviewed before the deploy (three fix rounds).
-    - **v0.16.12** (2026-12-13): VCOUNT's one-cycle top: on a frame's last line VCOUNT reads 131 (NTSC) or 156 (PAL) for one cycle (Altirra's manual and source, the fault core's ANTIC agree), and a read landing there made the ANTIC check fail a try on a good machine (`TRIES 2` or `3`; all three would read `ANTIC BAD`). Stage A and the suite's chip check now count those reads and accept them only once a frame, so a stuck VCOUNT bit is still `ANTIC BAD` (PAL bits 0 and 1 stuck at 1 are caught now too). Found by the co-sim's lockstep. The 8K standalone keeps the old check. 12 known gaps. Reviewed before the deploy.
+    - **v0.16.12** (2026-12-13): VCOUNT's one-cycle top: on a frame's last line VCOUNT reads 131 (NTSC) or 156 (PAL) for one cycle (Altirra's manual and source, the fault core's ANTIC agree), and a read landing there made the ANTIC check fail a try on a good machine (`TRIES 2` or `3`; all three would read `ANTIC BAD`). Stage A and the suite's chip check now count those reads and accept them only once a frame, so a stuck VCOUNT bit is still `ANTIC BAD` (PAL bits 0 and 1 stuck at 1 are caught now too). Found by the co-sim's lockstep. (This note said the 8K standalone keeps the old check: it has no ANTIC check at all, task MR.) 12 known gaps. Reviewed before the deploy.
     - **v0.16.11** (2026-12-13): the flow-first plan's Task 8: a bad PIA's round reads no PIA (its own banks; only the PIA probe touches it) and, with bank 1 proved, a key goes on to the suite from the round's results (the old gate is gone); the lines after that round still read the PIA until Task 9: press during the round's results (the tune), not during the part lines; 12 known gaps (14 before: three cured, one found and pinned to Task 9). Reviewed before the deploy.
     - **v0.16.10** (2026-12-12): the specific-diagnoses plan's D4: with bank 1 bad and the RAM above it good (or a hole, or the first RAM board out), row 22 reads `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` in place of `NO RAM ...`; `NO RAM` only when no bank has good RAM; the same 14 known gaps. Reviewed before the deploy.
     - **v0.16.9** (2026-12-12): the specific-diagnoses plan's D2: POKEY's fault named by part (`POKEY      BAD: NOT THERE`, `RANDOM`, `TIMER 1`, `TIMER 2`, `TIMER 4`, two parts at once), on the turn, the results page and the serial line, and in words ("pokey timer four bad", "pokey random and timer one bad"); with no RAM and timer 4 dead the speaker's round now goes on to the chip turns after the code, as with POKEY out; the same 14 known gaps. Reviewed before the deploy. The co-sim tools merged in (no change to the images).
