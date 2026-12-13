@@ -136,7 +136,10 @@ sq_lf	lda #C_RED
 sq_lc	sta COLBK
 sq_scr	P_POKEYOUT sq_o		; POKEY out (the out rule): its own screen
 	OVERVOLT sq_m,1		; over-voltage (below): the verdict over SPKLINE
-	SETDL sp_dl		; POKEY there, a part of it bad: the title and SPKLINE
+	RAMOK sq_dp		; POKEY there, a part of it bad: the title and
+	SETDL sp_dl		; SPKLINE; with the RAM passed stage A's detail row
+	jmp sq_on		; under it, its parts by name (sp_dlp: Task D2)
+sq_dp	SETDL sp_dlp
 sq_on	lda #$22
 	sta DMACTL
 	cpy #0			; (the round's start: Y as the phase gave it)
@@ -174,7 +177,10 @@ sq_o	cpy #0			; the first pause: the RAM's screen (below)
 sq_o2	P_PIAF sq_or,sq_op,sq_op
 sq_op	SETDL sp_dlo
 	jmp sq_on
-sq_m	SETDL sp_dlm
+sq_m	RAMOK sq_mp		; (with the RAM passed the detail row too: Task D2)
+	SETDL sp_dlm
+	jmp sq_on
+sq_mp	SETDL sp_dlmp
 	jmp sq_on
 sq_mo	SETDL sp_dvo
 	jmp sq_on
@@ -229,9 +235,24 @@ sq_rs	lda sp_rl,x
 ; plan's Task 2). A pass: three pauses (positions 4-6, kind T_PAUSE), then
 ; the next round; since FX1's guard (spk_loop) the speaker never has a
 ; pass, and it has no tones for the charge (spk_note).
+; With POKEY out, or with no RAM anywhere (POKEY there, a part of it bad:
+; its timer 4 dead, say), the ROM phase's turns after the code (sq_eo), as
+; the show bank's fault with no RAM goes to them (show.asm's rid_go): the
+; specific-diagnoses plan's Task D2, so that POKEY's turn names the part
+; with no RAM (before it the speaker played round after round, and with no
+; RAM no line came). The turns' screens are the plain show then (the clock
+; probe's P_TIMER fails), and their words play (the voice probe's P_LINE
+; is on timers 1+2).
 sdone
 spk_end	P_POKEYOUT sq_eo	; POKEY out: the ROM phase's turns after the code
-	ISFAULT sq_rd
+	B1MASK			; no RAM anywhere: the turns too
+	beq sq_ef
+	B2MASK
+	beq sq_ef
+	B3MASK
+	beq sq_ef
+	jmp sq_eo
+sq_ef	ISFAULT sq_rd
 	tya
 	lsr
 	and #$1F
@@ -246,10 +267,11 @@ sq_rd	ldx #DEADBK
 ; sq_eo: POKEY out, the code over (its three pauses in it): the ROM
 ; phase's turns, with the RAM good too (the POKEY-out design: one test a
 ; screen, on the plain show, by itself; its gate "no RAM anywhere" is the
-; show bank's, for a round with POKEY there). Each turn's display bank
-; finds POKEY's timer out and goes to its plain bank, which asks
-; P_POKEYOUT again and reads no input; after the last turn the next round
-; (RIDEND), never the suite. Only with the PIA good (P_PIAF): RIDGO and
+; show bank's, for a round with POKEY there, and spk_end's for POKEY there
+; with a part bad: Task D2). Each turn's display bank finds POKEY's timer
+; out (or its timer 4 dead) and goes to its plain bank, which asks
+; P_POKEYOUT again and reads no input with POKEY out; after the last turn
+; the next round (RIDEND), never the suite. Only with the PIA good (P_PIAF): RIDGO and
 ; the turns keep flags in it, and a bad-PIA round keeps none there (F5):
 ; then the next round, as before (its turns are the flow-first plan's
 ; Tasks 8-9).
@@ -483,6 +505,25 @@ sp_dl	dta $70,$70,$70,$42,a(scr),$70,$42,a(DT_SPK_L),$41,a(sp_dl)
 sp_dlm	dta $70,$70,$70,$42,a(scr),$42,a(DT_VERDICT_MANY_L),$42,a(DT_SPK_L),$41,a(sp_dlm)
 	.if [sp_dlm^[*-1]]&$FC00
 	.error "sp_dlm crosses a 1K boundary"
+	.endif
+; sp_dlp, sp_dlmp: sp_dl's and sp_dlm's screens with the RAM passed (RAMOK:
+; bank 1 good, so stage A ran from $0400): under SPKLINE stage A's detail
+; row, POKEY's parts by name (its line 6, row 15 of the results screen:
+; chips.asm; the specific-diagnoses plan's Task D2), from RAM.
+	.if [*&$3FF]+16>$400
+	.align $400
+	.endif
+sp_dlp	dta $70,$70,$70,$42,a(scr),$70,$42,a(DT_SPK_L),$42,a($0400+240),$41,a(sp_dlp)
+	.if [sp_dlp^[*-1]]&$FC00
+	.error "sp_dlp crosses a 1K boundary"
+	.endif
+	.if [*&$3FF]+18>$400
+	.align $400
+	.endif
+sp_dlmp	dta $70,$70,$70,$42,a(scr),$42,a(DT_VERDICT_MANY_L),$42,a(DT_SPK_L),$42,a($0400+240)
+	dta $41,a(sp_dlmp)
+	.if [sp_dlmp^[*-1]]&$FC00
+	.error "sp_dlmp crosses a 1K boundary"
 	.endif
 
 ; ho_pia: the hand-over's gate (main.asm's handover, P_PIAF: FX2) found the

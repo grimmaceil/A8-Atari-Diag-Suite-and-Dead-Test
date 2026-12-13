@@ -262,8 +262,8 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run to bank 116, the chips' bank is 117, test 2's 118 and
-the dead test's speaker bank 119; banks 120-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+test's banks run to bank 119, the chips' bank is 120, test 2's 121 and
+the dead test's speaker bank 122 in this build; banks 123-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
 simulator runs (`deadtest.py --layout` checks its type and that the two
@@ -302,16 +302,20 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   at its end it switches bank 0 back in and the cartridge skips straight
   to the menu (two marker bytes at $07FE). After it: the "hello" sample in
   a bank of its own (`HELLOBK`), played from low RAM.
-- **The chips' bank** (`src/cart/chipbank.asm`, `CHIPBK`: 117, the first
-  bank after the word banks, so no other bank's number moved): `chipchk`,
+- **The chips' bank** (`src/cart/chipbank.asm`, `CHIPBK`: 120 in this
+  build, the first bank after the word banks, so no other bank's number
+  moved when it came): `chipchk`,
   which bank 0's stage 2 calls after its RAM test through a stub in low
-  RAM (D3's FX5, ruling R58); 6,525 bytes are left before its copy of the
+  RAM (D3's FX5, ruling R58); 6,459 bytes are left before its copy of the
   font.
-- **Test 2's bank** (`KBBK`: 116, the one after the chips', so again no
-  other number moved): `system/main.asm` a third time, with test 2 alone
+- **Test 2's bank** (`KBBK`: 121 in this build, the one after the chips',
+  so again no other number moved when it came): `system/main.asm` a third
+  time, with test 2 alone
   (`WANT_KB`), the menu and everything a system bank has, as banks 1 and
   2 (`mkcar.py --kbbank`). Test 1's self-check counts it, the last bank.
-  Bytes free: bank 1 1,143, bank 2 31, test 2's 2,994.
+  Bytes free: bank 1 999, bank 2 143, test 2's 3,106. (Both move with the
+  word banks: the build prints their numbers, and every check reads them
+  from the build's labels.)
 
 BSS is one page of RAM at $0800 shared by all the banks, so results travel
 with a bank switch. Every bank ends with the same 32 bytes (mkcar's
@@ -435,12 +439,12 @@ tail):
 | 21-86 | its read banks (`tools/mkrread.py`, `RIDB_<name>`; the last five, 82-86, the machine test's, `RIDB_MCH_<i>`) |
 | 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
 | 88 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last bank test 1's own CRC32 check covers (`DEADCODE`) |
-| 89-94 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10). The ROM phase's last (`RIDN` counts them); not yet in test 1's CRC32 check (`build.py`'s `build_car` says why) |
-| 95-116 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 33 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 127,556 bytes in 514 pages, in 22 banks (`RIDWN`; 28 before the holds; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; the last, `check_supply`, is Task D1's) |
-| 117 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words |
-| 118 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
-| 119 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 120-127 | free (8) |
+| 89-95 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; the seventh, 95, POKEY's and the PIA's, since POKEY's turn has 15 lines: the specific-diagnoses plan's Task D2). The ROM phase's last (`RIDN` counts them); not yet in test 1's CRC32 check (`build.py`'s `build_car` says why) |
+| 96-119 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 137,319 bytes in 554 pages, in 24 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 120 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words |
+| 121 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
+| 122 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 123-127 | free (5) |
 
 The banks from the words on move when the words do: every check reads
 their numbers from the build's labels (`build/ridbanks.asm`'s `RIDWB`,
@@ -626,7 +630,7 @@ What Task 6's build does with a select fault from power-on:
   one round only, the PIA never named.
 - **Bank 1 bad, RAM in banks 2 and 3, A0 at 0** (`--piaa0 0 --stuck
   1:5:0`; Task 6's review, I3): `BANK 1 ... NO RAM`, banks 2 and 3 `OK`
-  (never read back), rows 9-14 the RAM test's bytes at $4000 shown as
+  (never read back), rows 9-15 the RAM test's bytes at $4000 shown as
   rows (`ZERO PAGE  OK`, `ZERO PAGE  BAD`, ...: the console bank takes
   stage A's rows from a page stage A never wrote), no ROM phase, the PIA
   never named, the no-RAM code. Before Task 6: `BANK 1 BAD`, banks 2 and
@@ -894,7 +898,7 @@ font, and the flow-first plan's later tasks need about 1,100 there. Its
 speaker section (`spk_loop` to `sp_dl`, 1,105 bytes: POKEY out's round,
 below) needs no frame kernel, so it went to a bank of its own,
 `SPKBK` (`spkbank.asm`, assembled by `main.asm` with `DTBANK` =
-`SPKBK`; bank 119 now, after test 2's: `build.py`'s `build_car`, the plan's
+`SPKBK`; bank 122 now, after test 2's: `build.py`'s `build_car`, the plan's
 C15, `build/ridbanks.asm`'s number, `mkcar.py`'s `--deadafter`: a dead
 bank's tail and CRC32), with a copy of the tune's position logic: the
 show bank's `skind` is now `skind.asm`, the same file in both banks (the
@@ -1240,9 +1244,12 @@ a quarter count's 255) are counted loops in A and X,
 each kept inside one page (`NOCROSS`: a branch to another page costs a
 cycle); Y keeps the position. A fresh START or fire (Y bit 7, set between
 beeps when none is down and `RAMOK`) goes on (SPKBK's own `handover`),
-looked at once a period and once a half unit. No RAM: round after round,
-never the ROM phase
-(its lines are timed on POKEY until phase 1 gives them the plain show).
+looked at once a period and once a half unit. No RAM: after the code
+the ROM phase's turns (`spk_end`, as with POKEY out: the specific-diagnoses
+plan's Task D2, see [POKEY's parts named](#pokeys-parts-named); before it,
+round after round, never the ROM phase, "its lines are timed on POKEY
+until phase 1 gives them the plain show", which the flow-first plan's
+Task 10 did).
 `sim.py --nopokey` (with `--emptyread noise` and `--seed`) and the `spk-*`
 checks test it (`spk-pokeylate-fault`, `-xl`: POKEY lost by
 `--nopokeyat` after stage A passed it and before the show's probes, the
@@ -1269,7 +1276,7 @@ from power-on the speaker loop's guard (above) is enough, and stage A's
 `P_TIMER` keeps row 12 true for one that fails in stage A and runs again
 by the show's probes (`a-t4early`, `-xl`: `--pokeyt4until`).
 `spk-nopokey-noise-ram-s1` to `-s12` check the probe; `deadtest.py
---static` that `P_TIMER ch_pb` follows `P_POKEY0 ch_pb` in `chips.asm`.
+--static` that `P_TIMER ch_p4` follows `P_POKEY0 ch_po` in `chips.asm` (`ch_pb` both before Task D2).
 
 **The serial console** (the cartridge; the design's check 26, Mike's
 idea: "serial output would be limited to the cart dead test which does
@@ -1321,7 +1328,7 @@ and each display bank of the ROM phase its own line.
     digit (`CONBIT`), then `ca_nl`.
 - **A round's lines** (the console bank; rulings R32, R33, R35): the
   title (the version from `VMAJ`/`VMIN`/`VPAT`), the RAM line, stage A's rows
-  9-14 where a bank passed, and the verdict (row 20's, by `ISFAULT`).
+  9-15 where a bank passed (15: POKEY's parts, Task D2), and the verdict (row 20's, by `ISFAULT`).
   - `CONRAM1` sends the title and the RAM line. The RAM line is picked
     as `skf` and `spkf` pick the beeps and the words: bank 1 with no
     RAM, the zero page, the stack, its lowest bad bit; else bank 2's;
@@ -1397,11 +1404,12 @@ at 15.7 kHz (a sample a scan line; low-passed at 0.45 x that), stored
 with holds (below). A word's samples are whole pages of 512 (33 ms), the
 padding at level 0. `mkwords.py` also
 writes `build/words-preview.wav`: every word as the Atari plays it,
-decoded from the files. 33
+decoded from the files. 36
 words: v0.15's 22, the ROM phase's 10 (the letters C-F, "not atari",
-"unknown", "unstable", "swapped", "wrong set", "not checked") and
+"unknown", "unstable", "swapped", "wrong set", "not checked"),
 over-voltage's "check the power supply" (one word, `check_supply`: see
-[Over-voltage first](#over-voltage-first)).
+[Over-voltage first](#over-voltage-first)) and POKEY's parts' "random",
+"timer" and "and" (see [POKEY's parts named](#pokeys-parts-named)).
 
 - **No clicks.** Every word's own samples start and end at level 0, the
   level of a voice that is off, with a 5 ms ramp to and from the middle
@@ -1622,7 +1630,7 @@ blank: there the words are all there is.
 | The 400/800 turns' (14, 15-16) | 2,487, 1,269 | 2,207, 1,029 |
 | The chip turns' (17-20) | 2,739 to 3,192 | 2,499 to 2,932 |
 | The console bank (88; no font: to $BEFF) | 5,782 | 5,490 |
-| The speaker's bank (125) | 1,249 | 916 |
+| The speaker's bank (`SPKBK`: 125 then) | 1,249 | 916 |
 | The first dead bank, stage A's banks, the standalone | 1,613, 406, 10 | the same |
 
 `OVERVOLT` is about 255 bytes where it probes (`P_PIAF` 161 of them) and
@@ -1631,7 +1639,8 @@ about 60 in the speaker's bank. The plain banks' code is unchanged; their
 room after it is that much less (1,745 to 1,526 in banks 89-92) and the
 room before it that much more. The word banks were 28 with it (two
 more), with two of the cartridge's 128 banks free; since the holds (Task
-W: **The words**, above) they are 22, and eight are free (120-127).
+W: **The words**, above) they are 22, and with Task D2's three words and
+its seventh plain bank 24, five free (123-127).
 
 **Checks** (`deadtest.py`): `ov-800-s1..3`, `ov-xl-s1..3`, `ov-xe-s1..3`
 (`overvolt.flt`'s flags on each bus: row 20, the word first and whole,
@@ -1645,6 +1654,128 @@ fault alone, never: `ov-not-pia-{800,xe,xl}-s1..3` and
 ANTIC, the OS ROM, the PIA's faults), `ov-not-pass` (a cover). The mutant (the
 rule at one part: `ov_s`'s `beq ov_n` out, and with bank 1 bad straight
 to many) fails all 27 that have a fault.
+
+#### POKEY's parts named
+
+The specific-diagnoses plan's Task D2 (Mike, 2026-12-12: "the pokey
+fault just says 'pokey bad' and should also show more specifically what.
+this is on the one screen report, possibly single loop too. The faults
+are more specific so the diagnosis should be too"). Every POKEY fault
+names its part, on screen, in words and on the serial console.
+
+- **The parts** (stage A's `R_POKPARTS`, RB+$428 in the results page):
+  bit 0 not there, 1 RANDOM stuck, 2 timer 1, 3 timer 2, 4 timers 3+4
+  (named "timer 4"); 0 all good. Stage A's check (`chips.asm`, from
+  `ch_pok`):
+  - `P_POKEY0` fails: not there, and nothing else is asked (a varying bus
+    passes the older checks by chance: RANDOM "changes", IRQST bit 0 reads
+    0 one time in two);
+  - `P_TIMER` fails: timers 3+4 (`deadtest.py --static` keeps it
+    straight after `P_POKEY0`);
+  - RANDOM gives one value on 16 reads: RANDOM;
+  - timer 1 (AUDF1 10, IRQEN bit 0) doesn't run out across two frames;
+  - `P_TIMER2` fails: timer 2.
+
+  Every part is asked, so two parts of one chip are both named (the
+  fault core's "RANDOM+T1 dead": `--pokeydead`). RANDOM, timer 2 and
+  timers 3+4 all dead is not there: `P_POKEYOUT`'s rule 2, the round's
+  own "POKEY out" (an XL/XE's bus reads $FF: `P_POKEY0` passes and
+  nothing else answers), so "not there" and the timers never both show,
+  and the line agrees with the round. Any part sets R_ROMBAD bit 3: POKEY
+  is one part to the over-voltage rule however many of its parts fail.
+- **The wording, in one place:** `mkromid.py`'s `pokey_text` and
+  `pokey_words` (with `POK_TIMERS`, `POK_NONE`, `pokey_out`). After the
+  chip's name: `BAD: NOT THERE`, `BAD: RANDOM`, `BAD: TIMER 4`, `BAD:
+  RANDOM, TIMER 1`, `BAD: TIMERS 1, 4` (one timer `TIMER n`, two or three
+  `TIMERS n, m`: `TIMER 1, TIMER 2, TIMER 4` would take 41 columns). The
+  words: "pokey", then "random", "timer" and its number (the timers'
+  numbers after one "timer", as on screen), "and" before the last, then
+  "bad": "pokey random and timer one bad", "pokey timer one and four
+  bad"; or "pokey not there". Three new words, `random`, `timer`, `and`
+  (`words.txt`'s last; the numbers are the digits' words).
+- **Row 15, the detail row** (stage A's line 6, `R_LINES`+240, its
+  fragment `R_FRAG`+24): blank with no part, else `POKEY      BAD: ` and
+  the parts (`ch_6`: `PKPUT`'s pieces, `s_pk*`). The pieces are data
+  after the font in stage A's banks (`detail.asm`, at $BE00: a dead
+  bank's font is characters 0-63, $BC00-$BDFF, and its code may run to
+  $BEFF): the code room was 406 bytes, the check and the row take 296.
+  It shows in three places, all from the page:
+  - the frame kernel's row 15 (`frame.asm`: `OSROW $3D8`, as rows 9-14;
+    not in the standalone, whose bytes stay);
+  - the serial console (`CONROWS`: rows 9-15; a blank row isn't sent);
+  - the speaker's screen with the RAM passed and POKEY there (its timer
+    4 dead): a list line from $04F0 under `SPKLINE` (`sp_dlp`; with
+    over-voltage `sp_dlmp`), RAMOK first (stage A ran from $0400).
+- **The words with RAM** (the show bank's `sf_p`): the phrase from
+  `st_pok` by R_POKPARTS (`build.py`'s `speech_asm`). The show bank
+  speaks only when its own probes passed, so timers 3+4 ran then: the
+  parts it can come to speak have phrases of their own (`POK_SPOKEN`:
+  RANDOM, timers 1 and 2, and timer 4 alone, one that failed in stage A
+  and ran again by the probes: 48 nodes); any other byte is "pokey bad".
+  The show bank's nodes now run to 244, of 254 at most (`SN_OV`, 255, is
+  no phrase's): ten are left, and D3's and D4's phrases will need another
+  way (a node that jumps, or pages as the ROM phase has them).
+- **With no RAM, the POKEY turn** (`romid/chips.asm`'s `T_POK`): the same
+  checks in A, X and Y alone, the parts in Y (1 RANDOM, 2 timer 1, 4
+  timer 2, 8 timers 3+4), the line by them (`rtpok`: `romidsym.asm`'s
+  `RT_POK_V<v>`, NOT THERE for the out rule's values), `P_POKEY0` failing
+  straight to NOT THERE. Its 15 lines (`romtext.txt`'s `RPOK`: OK, NOT
+  THERE, then each parts value that isn't out), each spoken
+  (`rid_phrase`), each on the serial console. POKEY's plain bank is a
+  seventh, with the PIA's (95): bank 94 had no room for 13 more lines.
+- **Timer 4 dead with no RAM goes on to the turns** (`spkbank.asm`'s
+  `spk_end`). The speaker's round with POKEY there played its code round
+  after round and no line came: "its lines are timed on POKEY until phase
+  1 gives them the plain show", which the flow-first plan's Task 10 did.
+  Now with no RAM anywhere it goes to the turns after the code (`sq_eo`),
+  as with POKEY out: each on the plain show (the clock probe's `P_TIMER`
+  fails), its words played (the voice probe's `P_LINE` is on timers
+  1+2), then the next round (about 53 s a round). With RAM nothing
+  changed (the code, a key goes on).
+- **Serial out can't be seen:** POKEY's serial output goes out of the
+  SIO jack only, and nothing in the machine reads it back, so a dead one
+  reads `OK`; the serial console is then silent. The guide says so.
+
+**Checks** (`deadtest.py`): `pd-out-{800,xl}` and their `-noram` twins
+(`--nopokey`: NOT THERE on the turn, on stage A's page read at the run's
+end, `--peek`'s `PAGEPEEK`, and never a timer); `pd-t4`, `-xl` (the
+speaker's detail row, the page), `pd-t4-noram`, `pd-t4-xl-noram` (the
+turn's line after the code, and its words); `pd-random-t1`, `-xl`
+(row 15, the words, the serial row) and their `-noram` twins (the turn's
+line, its words, the serial line); `pd-three`, `pd-three-noram`
+(RANDOM, timers 1 and 4); `spk-t4dead-noram` (the new flow);
+`static_pokparts` (`--static`: stage A's check and the turn's, each run
+alone on its bank's bytes over `sim.py`'s POKEY with each of the 16 sets
+of dead parts made by a model of the check's own (`sim.py` has no option
+for RANDOM or timer 2 alone), and POKEY out on each bus; stage A's
+detail row for each of the 32 bytes; the show bank's phrase for each).
+`a-pokeydead`, `rid-pokey`, `con-pokeydead` and the POKEY-out cycles'
+POKEY line name the parts now; `a-t4early`'s time T measured again
+(2.110 s, 2.927 s). The mutant (the parts not kept: stage A clears
+`R_POKPARTS` once its R_ROMBAD bit is set, the turn keeps only "a part
+bad") fails 13 of the 14 `pd-*` checks, and `static_pokparts`; not
+`pd-out-800-noram` (P_POKEY0 fails there: no part bit to lose).
+
+**Room** (bytes free before the font, before and after):
+
+| Bank | Before | After |
+|---|---|---|
+| The show bank (6) | 1,111 | 931 |
+| Stage A's (7-9) | 406 | 110 (its pieces after the font: 120 of $BE00-$BEFF's 256) |
+| An XL/XE turn's display bank (10-13) | 314 | 274 |
+| The 400/800 turns' (14; 15-16) | 2,207; 1,029 | 2,167; 949 |
+| ANTIC's, GTIA's, the PIA's turns (17, 18, 20) | 2,684; 2,499; 2,901 | 2,644; 2,419; 2,853 |
+| POKEY's turn (19) | 2,932 | 1,692 |
+| The console bank (88, to $BEFF) | 5,490 | 5,259 |
+| The plain banks, after `dtop` (89-92; 93; 94: OF0, ANT, GTI and before D2 POK, PIA; 95: POK, PIA) | 1,526; 930; 1,304 | 1,491; 860; 1,798; 3,201 |
+| The speaker's bank (`SPKBK`: 122) | 916 | 805 |
+| The first dead bank (5), the standalone | 1,613, 10 | the same |
+
+The word banks are 24 (96-119; two more: 9,763 bytes of the three words,
+40 pages of 256 with their loops), the plain banks 7 (one more): the
+chips' bank is 120, test 2's 121, the speaker's 122, and five banks are
+free (123-127). The words' last bank (119) starts its data at $A448:
+the `W_CODEMIN` path (a small last bank, `org $A100`) isn't taken.
 
 #### The ROM phase (8 Mbit, no RAM)
 
@@ -1734,7 +1865,9 @@ before the hold).
   `NOT ATARI`), then `UNKNOWN`, `NOT THERE`, `UNSTABLE`, `BAD BIT 0`-`7`,
   and on OE0/OF0 `WRONG SET` per Atari set and `SWAP` per candidate of
   the other socket; a chip turn's `OK`, `BAD` (GTIA also `--`, the PIA
-  also `BAD: REGISTER SELECT`: see [The PIA's check](#the-dead-test)). Each
+  also `BAD: REGISTER SELECT`: see [The PIA's check](#the-dead-test);
+  POKEY's `OK`, `BAD: NOT THERE` and a line for each set of its parts:
+  [POKEY's parts named](#pokeys-parts-named)). Each
   display bank holds its own turn's lines, `rtfl`/`rtfh` (row 9's
   fragment by r) and its phrases' start (`build/rtext.asm`).
 - **A ROM turn's reads** (`romid/logic.asm`'s macros; p1 = the CRC-8 with
@@ -1914,13 +2047,15 @@ before the hold).
     `RIDPLAIN`; `build.py`'s `RIDPLAIN` groups, `plain_asm`,
     `build/ptext.asm`; `RIDPB_<n>` in `build/ridbanks.asm`, after the
     console bank: banks 89-94, so the word banks, the chips' bank, test
-    2's and SPKBK moved up by 6). The plan put the plain show in each
+    2's and SPKBK moved up by 6; 89-95 since the specific-diagnoses plan's
+    Task D2). The plan put the plain show in each
     display bank (`rpl`/`rph` in `build/rtext.asm`); an XL/XE turn's
     display bank has 1.1K free, and its 35 lines' lists alone are 700
     bytes, so it has banks of its own (cartridge banks are free), each
     with its own copy of its turns' lines: `[XC0] [XD8] [XE0] [XF0]
-    [OD8 OE0] [OF0 ANT GTI POK PIA]` (one XL/XE turn a bank: the
-    POKEY-out plan's Task P2 adds a second list a line).
+    [OD8 OE0] [OF0 ANT GTI] [POK PIA]` (one XL/XE turn a bank: the
+    POKEY-out plan's Task P2 adds a second list a line; POKEY's 15 lines,
+    its parts', a bank with the PIA's since Task D2).
     - A line there is its 40 bytes and a 20-byte display list: three
       blank groups, the title row (`scr`), eight blank rows, the line in
       row 9, a jump back to its own start. Tables by g, the line's
@@ -2037,11 +2172,13 @@ before the hold).
     `pk-pokeydead-go`, `pk-late-pass-xl`; `deadtest.py`'s `outcycle()`.
     `--static`: the hand-over opens with POKEY's gate; `P_PIAF` three
     times in `SPKBK`.
-  - **POKEY's turn** (`romid/chips.asm`): `P_POKEY0` and `P_TIMER` first
-    (a miss is `BAD`: a varying bus passed the older check about one
-    time in two); then RANDOM; then timer 1 (STIMER before IRQEN bit 0)
-    against 256 turns of 13 cycles counted by the CPU, not across two
-    frames (p1's call P9).
+  - **POKEY's turn** (`romid/chips.asm`): `P_POKEY0` first (a miss is
+    `BAD: NOT THERE`: a varying bus passed the older check about one time
+    in two), then `P_TIMER`; then RANDOM; then timer 1 (STIMER before
+    IRQEN bit 0) against 256 turns of 13 cycles counted by the CPU, not
+    across two frames (p1's call P9); then `P_TIMER2`. Since the
+    specific-diagnoses plan's Task D2 every part is asked and the line
+    names them (see [POKEY's parts named](#pokeys-parts-named)).
   - A no-RAM round with everything good is 50.03 s on a 400/800 in the
     simulator (49.69 s before: each show waits for `P_FRAME` first).
   - Checks: `pl-pokeyat`, `-xl`, `-xe`, `pl-good`, `-xl`, `-turbo2`,
@@ -2098,12 +2235,13 @@ before the hold).
   (`RIDEND`). The build stops if a turn doesn't fit a page, if there are
   more than four pages, if a line has no phrase or a word is missing.
 - **Test 1's self-check** covers the dead banks 5-88 (`DEADCODE` = 5 +
-  `RIDN` less the six plain banks: the ROM phase's banks to the console
-  bank; the plain banks, 89-94, are not counted yet: 0.23 s each would
+  `RIDN` less the seven plain banks: the ROM phase's banks to the console
+  bank; the plain banks, 89-95, are not counted yet: 0.23 s each would
   move the looks of fourteen checks timed after it, `build_car`'s note;
   the words are data, as the "hello"
-  is): 90 banks with the suite's three, the chips' bank (123: D3's FX5),
-  test 2's (124: D3's FX9) and the dead test's speaker bank (125, SPKBK,
+  is): 90 banks with the suite's three, the chips' bank (120 in this
+  build: D3's FX5),
+  test 2's (121: D3's FX9) and the dead test's speaker bank (122, SPKBK,
   the last checked: the flow-first plan's Task 1), 20 s of them on the
   8 Mbit (its line from 76.15 s after power-on in the simulator,
   measured with SPKBK counted), with
@@ -2337,7 +2475,7 @@ the suite clears its BSS page). The cartridge's suite finds the chip again
 by running the probes, never by a remembered flag:
 
 - `src/common/chipchk.asm`, in the chips' bank (`src/cart/chipbank.asm`,
-  bank 117, `CHIPBK`: ruling R58 moved it out of bank 0, which had 107
+  `CHIPBK`, bank 120 in this build: ruling R58 moved it out of bank 0, which had 107
   bytes left and gets FX9's boot changes; the cartridge's banks are free).
   Bank 0's `stage2.asm` (with `ROM`, which defines `CHIPCK`) calls it
   after the RAM test's last bank (after `xebanks`, with or without a
@@ -4241,11 +4379,13 @@ the fault's beeps and no other, no hand-over); `spk-t4dead-fault`,
 `-xl` and `spk-t4dead-noram`: `--pokeyt4dead`, timer 4 dead, RANDOM and
 timer 1 working, so P_TIMER decides: with RAM a fault (FX1): a red
 border, doom, POKEY's code and the end on the speaker, never the charge's
-pitches or a green border, and START still goes on; `a-t4early`, `-xl`
+pitches or a green border, and START still goes on; with none the code,
+then the turns on the plain show, POKEY's line naming its timer 4 (Task
+D2); `a-t4early`, `-xl`
 (timer 4 dead in stage A only, `--pokeyt4until`): the kernel's screen,
 `POKEY BAD` and a fault; `a-pokeydead`, `-xl` (`--pokeydead` with the
 RAM good, a cover check): row 12, the verdict, six long beeps, "pokey
-bad" and the serial line; stage A's second reads (FX7: `a-romflaky-e`,
+random and timer one bad" (Task D2) and the serial line; stage A's second reads (FX7: `a-romflaky-e`,
 `-d` and `a-xl-romflaky-c`, a flaky bit: the row `UNSTABLE` with nothing
 after it, `exact()`, `R_ROMBAD` bit 0, the letter and "unstable", the
 other chips named; `a-nochip-e-noise-s*`, the $E000 chip out on a random
@@ -4265,7 +4405,7 @@ same on the 130XE setting's bus, `XE3`, ruling R67), the serial console (`con-*`
 order; `console_matches()` that every ROM line and chip line seen in row
 9 with no RAM is there as the same text and no flag is;
 `console_round()` that a round with RAM is the title, the RAM line,
-rows 9-14 as a screen has them and the verdict; `console_first()` that
+rows 9-15 as a screen has them and the verdict; `console_first()` that
 nothing is sent before a time; `dark_with_words()` that the screen is
 never off but for a spell with words in it. `con-noram` and `con-xl` a
 whole no-RAM round and the next one's start; `con-ram`, `con-pal`,
@@ -4378,7 +4518,7 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   every image, the show bank and the standalone, unit for unit as
   `build/signals.json` has them.
 - `--layout`: every bank's tail in the 8 Mbit image, the dead
-  banks a run from bank 5 (5-116: the word banks' count is the build's,
+  banks a run from bank 5 (5-119: the word banks' count is the build's,
   and each has its CRC32 in its tail) and the speaker's, and the `.car`
   type 75 with the `.bin`'s 1 MB after its header.
 - `--words`: every word's file decoded (its holds by `mkwords.py`'s

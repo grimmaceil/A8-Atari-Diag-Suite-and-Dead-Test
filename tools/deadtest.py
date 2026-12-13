@@ -19,7 +19,11 @@ rest of the cartridge.
                                       first ISFAULT), and no SPKK for the
                                       charge's kinds;
                                       stage A's P_TIMER straight after its
-                                      P_POKEY0; the console bank with RAM: no
+                                      P_POKEY0; POKEY's parts (Task D2:
+                                      stage A's check and the POKEY turn's
+                                      for every set of dead parts, the
+                                      detail row, the show bank's
+                                      phrases); the console bank with RAM: no
                                       stack or zero page, no RAM but stage
                                       A's rows read and one byte; sim.py's
                                       --vcountstuck model, its
@@ -118,6 +122,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carttest   # noqa: E402
 import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
+from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 (Task D2)
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
 from carttest import GO8M, T_GO   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
@@ -645,8 +650,9 @@ def _console_count(text, n, t1, screens, events, out):
 
 def console_round(ram, verdict, at, t1, rounds=1, live=False):
     """('fn', ...): with RAM, the console's lines in a run to t1 s start
-    with rounds rounds of: the title, the RAM line ram, rows 9-14 of the
-    screen at at s (stage A's lines, each one that isn't blank, without
+    with rounds rounds of: the title, the RAM line ram, rows 9-15 of the
+    screen at at s (stage A's lines, row 15 its detail row since Task D2,
+    each one that isn't blank, without
     trailing blanks and inverse video: the simulator's screen shows an
     inverse letter in lower case and an inverse blank as #), and the
     verdict. live: a pass, whose lines go out at the round's start, before
@@ -663,12 +669,12 @@ LIVE0 = 'INPUT  KEY $--  CONSOL -  STICKS $--'   # stage A's live input row, unf
 def _console_round(ram, verdict, at, t1, rounds, live, screens, events, out):
     sc = screens.get(at, '')
     rows = [m.group(1).upper().replace('#', ' ').rstrip()
-            for r in range(9, 15) for m in [re.search(rf'^{r:2d}\|(.*)$', sc, re.M)] if m]
+            for r in range(9, 16) for m in [re.search(rf'^{r:2d}\|(.*)$', sc, re.M)] if m]
     rows = [r for r in rows if r]
     if live:
         rows = [LIVE0 if r.startswith('INPUT ') else r for r in rows]
     if len(rows) < 3:
-        return [f'the screen at {at} s: {len(rows)} lines in rows 9-14, 3 or more wanted']
+        return [f'the screen at {at} s: {len(rows)} lines in rows 9-15, 3 or more wanted']
     return _console_is([TITLE, ram, *rows, verdict] * rounds, t1, screens, events, out)
 
 
@@ -1168,7 +1174,7 @@ O8 = [('OD8', line('OS $D800', 'REV A/B, ANY', 'PASS')), ('OE0', line('OS $E000'
       ('OF0', line('OS $F000', 'REV B NTSC', 'PASS'))]
 OX = [(f'X{r}', line(f'OS ${r}00', 'REV 3', 'PASS')) for r in ('C0', 'D8', 'E0', 'F0')]
 CHIPS4 = [('ANT', chipline('ANTIC', 'OK')), ('GTI', chipline('GTIA', 'OK')),
-          ('POK', chipline('POKEY', 'BAD')), ('PIA', chipline('PIA', 'OK'))]
+          ('POK', chipline('POKEY', POK_NONE)), ('PIA', chipline('PIA', 'OK'))]   # (Task D2)
 
 
 def cyc(lines, starts, length):
@@ -1522,6 +1528,45 @@ MANYROW = r'^20\|' + re.escape(MANYLINE) + '$'
 OVFLT = ['--nopia', '--nogtia', '--stuck', '0000-10000:4:0', '--romflaky', 'E000-F000:1']
 NOTOV = [never(r'^(?:20| 1)\|MANY FAULTS', 60), unspoken(['check_supply'], 60),
          ('out', '!serial: MANY FAULTS', 60)]
+
+
+# POKEY's parts named (the specific-diagnoses plan's Task D2; Mike: "The
+# faults are more specific so the diagnosis should be too"): by parts value v
+# (mkromid.py's: 1 RANDOM, 2 timer 1, 4 timer 2, 8 timers 3+4; 0 here: not
+# there), its line as the POKEY turn shows it and stage A's detail row (row
+# 15, the results page's line 6) has it, and its words (after the turn's
+# first, "pokey"; stage A's phrase the same)
+def pokline(v):
+    return chipline('POKEY', pokey_text(v) if v else POK_NONE)
+
+
+def pokwords(v):
+    return ['pokey'] + (pokey_words(v) + ['bad'] if v else ['not_there'])
+
+
+# stage A's results page at $0400 at the run's end (sim.py's --peek, its
+# BSS put at $0400): row 15's line (+$F0, 40 screen codes) to R_POKPARTS
+# (+$428). The run must end where the page is stage A's (not in the next
+# round's RAM test)
+PAGEPEEK = ['--bss', '0x400', '--peek', 'F0-428']
+
+
+def pokpage(v, t1):
+    """('fn', ...): stage A's page (PAGEPEEK's line at the run's end, t1 s):
+    R_POKPARTS is v's (bit 0 alone for 0: not there; else v's bits 1-4) and
+    row 15's line is pokline(v), screen codes read as the font's ASCII."""
+    return ('fn', t1, functools.partial(_pokpage, v))
+
+
+def _pokpage(v, screens, events, out):
+    m = re.search(r'^BSS \$0400 \+F0: (.*)$', out, re.M)
+    if not m:
+        return ["no BSS $0400 +F0: line (sim.py's --peek)"]
+    b = [int(x, 16) for x in m[1].split()]
+    row = ''.join(chr((c & 0x3F) + 0x20) for c in b[:40]).rstrip()
+    got, want = b[0x428 - 0xF0], (v << 1 if v else 1)
+    return ([] if got == want else [f"stage A's R_POKPARTS ${got:02X}, not ${want:02X}"]) + \
+        ([] if row == pokline(v) else [f"stage A's row 15 {row!r}, not {pokline(v)!r}"])
 
 CHECKS = {
     # the diag start: every bank's tail leads to the dead test, which hands
@@ -2188,13 +2233,14 @@ CHECKS = {
     # A's check finds it, and the round is POKEY's code on POKEY: row 12,
     # the verdict, six long beeps (F_RLONG 96) in the first round (1.84-9.2
     # s; 2.44-9.8 s on the XL/XE; the second's doom at 13.4 and 13.9 s),
-    # "pokey bad", and the serial line. A cover check (FX1: it passes on
+    # "pokey random and timer one bad" (Task D2: its parts; "pokey bad"
+    # before), and the serial line. A cover check (FX1: it passes on
     # v0.16): --pokeydead was run with no RAM only, and no check ran
     # --pokeydead or --pokeyt4dead with RAM on an XL/XE
     **{f'a-pokeydead{x}': ('diag-cart-8mbit.car', m + ['--pokeydead'],
                            [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
                             ('ev', 1, 13, 0xD200, 96, 'min', 6), ('ev', 1, 13, 0xD200, 96, 'max', 6),
-                            spoken(['pokey', 'bad'], 20),
+                            spoken(['pokey', 'random', 'and', 'timer', 'd1', 'bad'], 20),
                             ('out', 'serial: ANTIC OK  GTIA OK  POKEY BAD PIA OK', 15)])
        for x, m in (('', []), ('-xl', XL3))},
     # timer 4 dead in stage A only (--pokeyt4until T: dead until T s, then
@@ -2235,12 +2281,18 @@ CHECKS = {
     # later again: stage A's P_TIMER 2.1030-2.1111 s (2.9540-2.9622), the
     # console bank's 2.1121-2.1203 (2.9631-2.9713), the show bank's
     # 2.1204-2.1285 (2.9714-2.9796), measured the same way: T the console
-    # bank's window's middle, 2.116 s (2.967)
+    # bank's window's middle, 2.116 s (2.967). With the specific-diagnoses
+    # plan's Task D2 (stage A's POKEY check by part: P_TIMER, then RANDOM,
+    # timer 1 across two frames, P_TIMER2) stage A's P_TIMER 2.0696-2.0778 s
+    # (2.8873-2.8954 on the XL/XE: its frame waits fall otherwise), the
+    # console bank's 2.1056-2.1137 (2.9232-2.9313), the show bank's
+    # 2.1139-2.1220 (2.9315-2.9397), measured the same way: T 2.110 s
+    # (2.927)
     # (v0.16 has no P_TIMER in stage A: POKEY OK and the pass)
     **{f'a-t4early{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--pokeyt4until', t],
                          [(4, 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'), (4, 'DEAD TEST -- FAULT'),
                           never(r'COLBK \$C[8C]', 20)])
-       for x, m, t in (('', [], '2.116'), ('-xl', XL3, '2.967'))},
+       for x, m, t in (('', [], '2.110'), ('-xl', XL3, '2.927'))},
     # every wait counted (the frame kernel's: the frame's top and WAITROW;
     # romid/chips.asm's WAITFR, stage A's FRAMES): VCOUNT stuck at a value
     # no wait looks for (sim.py's --vcountstuck: 0, or 200, above any
@@ -2832,7 +2884,7 @@ CHECKS = {
     'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
-                  [(10, 45, chipline('POKEY', 'BAD')), (41.4, 47, chipline('PIA', 'OK'))]),
+                  [(10, 45, pokline(3)), (41.4, 49, chipline('PIA', 'OK'))]),
     # The plain show (the flow-first plan's Task 10; the POKEY-out plan's
     # Task P1): a turn's line goes on with POKEY's timer or the frame clock
     # out. Its display bank asks the clock probe first (probe.asm's P_FRAME,
@@ -2961,12 +3013,12 @@ CHECKS = {
                           said(chipline('PIA', 'OK'), ['pia', 'pass'], 100)])
        for x, m in (('', []), ('-xl', XL3))},
     # POKEY's own turn on a varying bus (POKEY out from 20 s, before its
-    # turn): BAD on every seed, never OK (its turn starts with P_POKEY0 and
+    # turn): BAD: NOT THERE on every seed (Task D2), never OK (its turn starts with P_POKEY0 and
     # P_TIMER; RANDOM "changing" and IRQST bit 0 at 0 once passed about one
     # seed in two)
     **{f'pl-pok-noise-s{n}': ('diag-cart-8mbit.car',
                               BUS800 + ['--ram', '0', '--nopokeyat', '20', '--seed', str(n)],
-                              [ever(re.escape(chipline('POKEY', 'BAD')), 120),
+                              [ever(re.escape(pokline(0)), 120),
                                never(re.escape(chipline('POKEY', 'OK')), 120)])
        for n in range(1, 13)},
     # POKEY out: the dead test stays and loops its tests by itself, reading
@@ -3190,8 +3242,8 @@ CHECKS = {
     # the signals' Task 15 POKEY's code opens with the chip marker's blips,
     # at the charge's last pitch, 780 Hz, so "786 Hz never" can't say it);
     # never a green border. A fresh START still goes on (the PIA is good).
-    # With no RAM: the speaker, round after round. (v0.16, R39: a green
-    # border and the charge, every 3.94 s)
+    # With no RAM: the speaker's code, then the turns (spk-t4dead-noram:
+    # Task D2). (v0.16, R39: a green border and the charge, every 3.94 s)
     **{f'spk-t4dead-fault{x}': ('diag-cart-8mbit.car',
                                 m + ['--pokeyt4dead', '--con', f'START:{T_GO}'],
                                 [(4, SPKLINE), ever(r'COLBK \$3[48]', 8),
@@ -3221,9 +3273,16 @@ CHECKS = {
                                     nocharge(0, round1(27)),
                                     rombad(3, round1(27))])
        for x, m, t in (('', [], '2.27'), ('-xl', XL3, '3.07'))},
+    # ... and with no RAM: the speaker's code (no RAM and POKEY bad, two
+    # parts: over-voltage's verdict over its line), then, since the
+    # specific-diagnoses plan's Task D2, the ROM phase's turns after it
+    # (spkbank.asm's spk_end: no RAM anywhere, as POKEY out; before, the
+    # speaker played round after round and no line came), from 11 s on the
+    # plain show (the clock probe's P_TIMER fails), POKEY's line naming
+    # the part (pd-t4-noram hears it), then the next round (52.9 s)
     'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
-                         [(15, SPKLINE), toggles(2, 15, 200), never(r'OS \$', 30),
-                          ('out', '!serial: ', 30)]),
+                         [(4, SPKLINE), toggles(2, 10.5, 200), plainshow(11, 52),
+                          exact(pokline(8), 50), rounds(1, 60)]),
     # a dead POKEY on a real 800 reads a varying bus: never a pass by
     # chance, over five seeds of the noise: POKEY out's round each time,
     # no hand-over
@@ -3582,6 +3641,57 @@ CHECKS = {
                     ('piadead', ['--piadead']))},
     # a pass never (a cover)
     'ov-not-pass': ('diag-cart-8mbit.car', [], NOTOV),
+    # POKEY's fault named by part (the specific-diagnoses plan's Task D2):
+    # stage A keeps the parts (R_POKPARTS) and writes the detail row (row 15),
+    # the POKEY turn works them out again with no RAM (romid/chips.asm's
+    # rtpok), the words name them (mkromid.py's pokey_text, pokey_words).
+    # POKEY out (pd-out-*): NOT THERE on the turn (a POKEY-out round's turns
+    # come after the code, the RAM good or not) and on stage A's page, never
+    # a timer: on a 400/800's varying bus P_POKEY0 fails; on an XL's $FF bus
+    # it passes and RANDOM, timer 2 and timers 3+4 are all dead (Review
+    # Focus 2: P_POKEYOUT's out rule, not three parts). Stage A's page read
+    # at the run's end, in the PIA's turn (the POKEY turn at 42 s and 49 s)
+    **{f'pd-out-{m}{t}': ('diag-cart-8mbit.car',
+                          bus + ['--nopokey'] + (['--ram', '0'] if t else PAGEPEEK),
+                          [exact(pokline(0), t1), never(r'POKEY .*TIMER', t1)]
+                          + ([] if t else [pokpage(0, t1)]))
+       for m, bus, t1, t1n in (('800', BUS800, 50, 40), ('xl', XL3, 55, 46))
+       for t, t1 in (('', t1), ('-noram', t1n))},
+    # timer 4 dead (--pokeyt4dead: the show's P_TIMER fails, the speaker's
+    # round): with the RAM good the speaker's screen has stage A's detail
+    # row under its line (sim.py numbers a ROM display list's text lines:
+    # 1 and 2), and the page; with no RAM the speaker's round goes on to the
+    # turns after the code (Task D2: no RAM anywhere, as with POKEY out), and
+    # the turn names it and says it
+    **{f'pd-t4{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead'] + PAGEPEEK,
+                     [ever(r'^ 1\|' + re.escape(SPKLINE) + r'\n 2\|' + re.escape(pokline(8))
+                           + '$', 8), pokpage(8, 8), never('NOT THERE', 8)])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'pd-t4{x}-noram': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeyt4dead'],
+                           [exact(pokline(8), 50), said(pokline(8), pokwords(8), 50)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # RANDOM stuck and timer 1 dead (--pokeydead, the fault core's "RANDOM+T1
+    # dead": its timers 3+4 run, the show's probes pass): two parts of one
+    # chip, both named within 40 columns (Review Focus 3), and one fault
+    # (ov-not-single-pokeydead). With the RAM good the results screen's row
+    # 15, the words at the fault's pause, the serial console's row; with no
+    # RAM the turn's line on the kernel show, its words, the console's line
+    **{f'pd-random-t1{x}': ('diag-cart-8mbit.car', m + ['--pokeydead'],
+                            [ever(r'^15\|' + re.escape(pokline(3)) + '$', 6),
+                             spoken(pokwords(3), 20), ('out', 'serial: ' + pokline(3), 15)])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'pd-random-t1{x}-noram': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeydead'],
+                                  [exact(pokline(3), 50), said(pokline(3), pokwords(3), 50),
+                                   ('out', 'serial: ' + pokline(3), 50)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # three parts (--pokeydead --pokeyt4dead: RANDOM, timers 1 and 4; timer
+    # 2 alive, so POKEY is there): the speaker's detail row with the RAM
+    # good, the turn's line and words with none
+    'pd-three': ('diag-cart-8mbit.car', ['--pokeydead', '--pokeyt4dead'] + PAGEPEEK,
+                 [ever(r'^ 1\|' + re.escape(SPKLINE) + r'\n 2\|' + re.escape(pokline(11)) + '$', 8),
+                  pokpage(11, 8)]),
+    'pd-three-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead', '--pokeyt4dead'],
+                       [exact(pokline(11), 50), said(pokline(11), pokwords(11), 50)]),
     # the keys row (frame.asm, row 22) with the RAM passed and stage A's PIA
     # BAD (R_ROMBAD bit 4): NO GO ON (PIA), never ANY KEY=GO ON (call P6).
     # A0 at 0: the RAM test's results still read right (DDRA and DDRB one
@@ -4270,9 +4380,9 @@ CHECKS = {
     'con-nopokey-ram': ('diag-cart-8mbit.car', ['--nopokey'],
                         [(15, SPKLINE), toggles(2, 15, 200), ('out', '!serial', 20)]),
     # --pokeydead (RANDOM stuck, its timers alive): the tune's branch, so
-    # the console runs
+    # the console runs (POKEY's line names its parts: Task D2)
     'con-pokeydead': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
-                      [console_matches(60, 7), console_count(chipline('POKEY', 'BAD'), 1, 60)]),
+                      [console_matches(60, 7), console_count(pokline(3), 1, 60)]),
     # the standalone 8K has no console (it has no room for it)
     'con-std': ('diag-deadtest.car', ['--ram', '0'], [(4, '#dead#test'), ('out', '!serial', 10)]),
     'sim-osrom-apal': ('diag-cart-8mbit.car', ['--osrom', '@72B3FED4'], [(4, 'OS $E000   REV A PAL')]),
@@ -4770,7 +4880,7 @@ def static():
             + static_ctl_safe()
             + static_serial()
             + static_speaker(table)
-            + static_stagea_timer()
+            + static_stagea_timer() + static_pokparts()
             + static_conbank(table) + static_handover(table) + static_show_stores(table)
             + static_deadbk(table) + static_pia_writes(table)
             + static_ybit6()
@@ -5944,22 +6054,154 @@ def static_spk_charge(walk, lab):
 
 def static_stagea_timer():
     """Stage A's POKEY check runs P_TIMER (FX1, ruling R41): in chips.asm
-    the line after P_POKEY0 ch_pb (blank lines and comments aside) is
-    P_TIMER ch_pb, so a timer 4 that fails early sets R_ROMBAD bit 3."""
+    the line after P_POKEY0 ch_po (blank lines and comments aside) is
+    P_TIMER ch_p4, so a timer 4 that fails early is found (since Task D2 a
+    part of its own, R_POKPARTS bit 4, and with it R_ROMBAD bit 3: ch_p4
+    sets the one, ch_pb the other)."""
     lines = [ln.split(';')[0].split() for ln in
              (carttest.ROOT / 'src' / 'deadtest' / 'chips.asm').read_text(encoding='latin-1').splitlines()]
     lines = [ln for ln in lines if ln]
-    i = next((k for k, ln in enumerate(lines) if ln == ['P_POKEY0', 'ch_pb']), None)
+    i = next((k for k, ln in enumerate(lines) if ln == ['P_POKEY0', 'ch_po']), None)
     nxt = lines[i + 1] if i is not None and i + 1 < len(lines) else None
     if i is None:
-        bad = ['chips.asm: no P_POKEY0 ch_pb']
-    elif nxt != ['P_TIMER', 'ch_pb']:
-        bad = [f'chips.asm: after P_POKEY0 ch_pb comes {" ".join(nxt) if nxt else "nothing"}']
+        bad = ['chips.asm: no P_POKEY0 ch_po']
+    elif nxt != ['P_TIMER', 'ch_p4']:
+        bad = [f'chips.asm: after P_POKEY0 ch_po comes {" ".join(nxt) if nxt else "nothing"}']
     else:
         bad = []
-    print(f'stage A\'s POKEY check: P_TIMER ch_pb straight after P_POKEY0 ch_pb (FX1): '
+    print(f'stage A\'s POKEY check: P_TIMER ch_p4 straight after P_POKEY0 ch_po (FX1): '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad:
+        print(' ', m)
+    return len(bad)
+
+
+def static_pokparts():
+    """POKEY's parts (the specific-diagnoses plan's Task D2), every one, on
+    the built banks' own bytes and sim.py's chips (its Atari, POKEY's parts
+    made dead by a model of this check's own: sim.py has no option for
+    RANDOM alone or for timer 2):
+    - stage A's check (stage A's first bank's RAM code at its address, ch_pok
+      to ch_rows) and the POKEY turn's (its display bank, ri_t to rid_sh),
+      for each of the 16 sets of dead parts (RANDOM reading $FF, timer 1,
+      timer 2 and timer 4 never running out) and with POKEY out (a
+      400/800's bus, the address's high byte; an XL's, $FF): stage A's
+      R_POKPARTS is the parts' (bit 0 alone, not there, where P_POKEYOUT's
+      rule calls it out: RANDOM, timer 2 and timer 4 all dead; or out), and
+      the turn's line (romtext.txt's RPOK) is pokline() of the same;
+    - stage A's detail row (ch_6 to ch_6x) for each R_POKPARTS byte, 0-31:
+      row 15 (line 6, at $04F0) blank for 0, NOT THERE with bit 0, else the
+      parts' line, and its fragment (R_FRAG+24: $42, $04F0);
+    - the show bank's st_pok: each byte's phrase (nword, nwidx: each word
+      by its bank and entry, build/ridbanks.asm) is "pokey", the parts'
+      words and "bad" for build.py's POK_SPOKEN, "pokey bad" for any
+      other."""
+    import sim
+    import build
+    from py65.devices.mpu6502 import MPU
+
+    class Hw(sim.Atari):
+        dead = 0                         # 1 RANDOM, 2 timer 1, 4 timer 2, 8 timer 4
+
+        def _timers_down(self):          # (IRQST bit 0 timer 1, 1 timer 2, 2 timer 4)
+            return super()._timers_down() & ~(self.dead >> 1 & 7)
+
+        def __getitem__(self, a):
+            if a == RANDOM and self.dead & 1 and not self.nopokey:
+                return 0xFF
+            return super().__getitem__(a)
+
+    def run(code, lab, at, stop, dead=0, out=None, pre=None):
+        hw = Hw(0xC000, None, False, out == 'xl', False, [])
+        hw.mpu = MPU(memory=hw)
+        hw.skctl, hw.dead, hw.nopokey = 3, dead, out is not None
+        hw.ram[0xA000:0xA000 + len(code)] = code
+        if pre:
+            pre(hw)
+        hw.mpu.pc = lab[at]
+        for _ in range(2_000_000):
+            if hw.mpu.pc == lab[stop]:
+                return hw
+            hw.mpu.step()
+        return None
+
+    bad, n = [], 0
+    sa = DEADBK + 2
+    slab, scode = labels_of(BUILD / f'dead{sa}.lab'), (BUILD / f'dead{sa}.bin').read_bytes()
+    syms = ridsyms()
+    need = {f'dead{sa}': (slab, ('RA.CH_POK', 'RA.CH_ROWS', 'RA.CH_6', 'RA.CH_6X'))}
+    if 'RIDTB_POK' in syms:
+        need['the POKEY turn'] = (labels_of(BUILD / f'dead{syms["RIDTB_POK"]}.lab'),
+                                  ('RI_T', 'RID_SH'))
+    need['the show bank'] = (labels_of(BUILD / f'dead{SHOWBK}.lab'), ('ST_POK', 'NWORD', 'NWIDX'))
+    miss = [f'{w}: no {k}' for w, (lab, ks) in need.items() for k in ks if k not in lab]
+    if miss or 'RIDTB_POK' not in syms:
+        print("POKEY's parts (Task D2): FAIL")
+        for m in miss or ['no RIDTB_POK in build/ridbanks.asm']:
+            print(' ', m)
+        return len(miss) or 1
+    rb, tmpl, rend = slab['RA.RBEG'], slab['RA.TMPL'], slab['RA.REND']
+    parts, row15, frag6 = rb - 0x500 + 0x428, rb - 0x500 + 240, rb - 0x500 + 0x3C0 + 24
+
+    def ram_code(hw):                    # stage A's RAM code where it runs
+        hw.ram[rb:rend] = scode[tmpl - 0xA000:tmpl - 0xA000 + rend - rb]
+    pbank = syms['RIDTB_POK']
+    plab = labels_of(BUILD / f'dead{pbank}.lab')
+    pcode = (BUILD / f'dead{pbank}.bin').read_bytes()
+    texts = [ln.split(None, 2)[2] for ln in
+             (carttest.ROOT / 'src' / 'deadtest' / 'romtext.txt').read_text(encoding='latin-1')
+             .splitlines() if ln.startswith('RPOK ')]
+    cases = [(d, None, 0 if pokey_out(d) else d) for d in range(16)] + \
+        [(0, '800', 0), (0, 'xl', 0)]
+    for dead, out, v in cases:
+        name = f"{'out on ' + out if out else f'parts {dead}'}"
+        want = (v << 1) if v or not (out or pokey_out(dead)) else 1
+        hw = run(scode, slab, 'RA.CH_POK', 'RA.CH_ROWS', dead, out, ram_code)
+        n += 1
+        if hw is None:
+            bad.append(f"stage A's check, {name}: never at ch_rows")
+        elif hw.ram[parts] != want:
+            bad.append(f"stage A's check, {name}: R_POKPARTS ${hw.ram[parts]:02X}, not ${want:02X}")
+        hw = run(pcode, plab, 'RI_T', 'RID_SH', dead, out)
+        n += 1
+        line = texts[hw.mpu.y] if hw is not None and hw.mpu.y < len(texts) else None
+        wline = chipline('POKEY', 'OK') if want == 0 else pokline(v)
+        if line != wline:
+            bad.append(f"the POKEY turn, {name}: line {hw.mpu.y if hw else '-'} {line!r}, "
+                       f"not {wline!r}")
+    for p in range(32):
+        def pre(hw, p=p):
+            ram_code(hw)
+            hw.ram[parts] = p
+            hw.ram[row15:row15 + 40] = bytes([0x55]) * 40
+        hw = run(scode, slab, 'RA.CH_6', 'RA.CH_6X', pre=pre)
+        n += 1
+        want = '' if not p else pokline(0) if p & 1 else pokline(p >> 1)
+        got = None if hw is None else \
+            ''.join(chr((c & 0x3F) + 0x20) for c in hw.ram[row15:row15 + 40]).rstrip()
+        if got != want or hw.ram[frag6:frag6 + 3] != bytes([0x42, row15 & 0xFF, row15 >> 8]):
+            bad.append(f"stage A's detail row, R_POKPARTS ${p:02X}: {got!r}, not {want!r} "
+                       f"(or its fragment wrong)")
+    shlab = labels_of(BUILD / f'dead{SHOWBK}.lab')
+    shcode = (BUILD / f'dead{SHOWBK}.bin').read_bytes()
+    word = {(v, syms[f'RIDWI_{k[5:]}']): k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
+    rd = lambda label, i: shcode[shlab[label] - 0xA000 + i]
+    for p in range(32):
+        node, said_ = rd('ST_POK', p), []
+        while rd('NWORD', node) and len(said_) < 12:
+            said_.append(word.get((rd('NWORD', node), rd('NWIDX', node)), '?'))
+            node += 1
+        v = p >> 1
+        want = (['pokey'] + pokey_words(v) + ['bad'] if not p & 1 and v in build.POK_SPOKEN
+                else ['pokey', 'bad'])
+        n += 1
+        if said_ != want:
+            bad.append(f"the show bank's st_pok, R_POKPARTS ${p:02X}: {' '.join(said_)}, not "
+                       f"{' '.join(want)}")
+    print(f"POKEY's parts (Task D2): stage A's check and the POKEY turn's for every set of "
+          f"dead parts and POKEY out, stage A's detail row and the show bank's phrase for "
+          f"every R_POKPARTS: {n} looks: {'PASS' if not bad else 'FAIL'}")
+    for m in bad[:20]:
         print(' ', m)
     return len(bad)
 
@@ -5971,8 +6213,9 @@ def static_conbank(table):
     entry (cb_go) to its end (cb_end), in order: no stack, no zero-page or
     indirect use, no unknown opcode, and no operand but the chips
     ($D000-$D7FF), the cartridge ($A000-$BFFF) and, in RAM, only: a read
-    of stage A's rows (LDA base,X with base in base to base + 200, for
-    base $0400, $4000 or $8000: 240 bytes), the row's length at base +
+    of stage A's rows (LDA base,X with base in base to base + 240, for
+    base $0400, $4000 or $8000: 280 bytes, rows 9-15: the detail row since
+    Task D2), the row's length at base +
     $40F (STX and CPX), ISFAULT's LDA $0813 and OVERVOLT's LDA $0813 and
     $082C (R_ROMBAD and R_UNST, behind its B1MASK: Task D1). Every JMP stays in the
     code or is XBANK. And each row's send is counted on its own (ruling
@@ -5993,7 +6236,7 @@ def static_conbank(table):
         arg = int.from_bytes(code[pc - 0xA000 + 1:pc - 0xA000 + size], 'little')
         base = arg & 0xC000 if arg >= 0x4000 else 0x0400
         row = mnem == 'LDA' and mode == 'abx' and base in (0x0400, 0x4000, 0x8000) \
-            and arg - base in range(0, 240, 40)
+            and arg - base in range(0, 280, 40)
         length = mnem in ('STX', 'CPX') and mode == 'abs' and arg in (0x080F, 0x440F, 0x840F)
         rows, lens = rows + row, lens + length
         if length and mnem == 'CPX':       # BEQ +4, CPX #40, BNE
@@ -6008,11 +6251,11 @@ def static_conbank(table):
             bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
         n += 1
         pc += size
-    if (rows, lens) != (2 * 18, 2 * 18):      # (6 rows of 3 pages: a scan and a send each)
-        bad.append(f'{rows} row reads and {lens} length uses, 36 and 36 wanted')
-    if bounds != 18:
+    if (rows, lens) != (2 * 21, 2 * 21):      # (7 rows of 3 pages: a scan and a send each)
+        bad.append(f'{rows} row reads and {lens} length uses, 42 and 42 wanted')
+    if bounds != 21:
         bad.append(f"{bounds} row sends with the hard bound (CPX #40) after the length's "
-                   f'CPX, 18 wanted')
+                   f'CPX, 21 wanted')
     print(f'the console bank ({bank}) with RAM: {n} instructions, no stack or zero page, '
           f"no RAM but stage A's rows and a length byte: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:

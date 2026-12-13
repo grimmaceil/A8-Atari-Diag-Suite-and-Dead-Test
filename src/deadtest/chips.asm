@@ -11,7 +11,9 @@
 ; POKEY OK  PIA OK, BAD where one failed), row 13's (the live input row:
 ; the show bank fills in its numbers while a fault waits) and row 14's
 ; (what the ANTIC and GTIA checks measured: VCOUNT's top, GTIA's PAL/NTSC
-; flag, the tries). Each check paints the border with its part's crumb as
+; flag, the tries), and row 15's, the detail row: POKEY's parts by name
+; (R_POKPARTS; the specific-diagnoses plan's Task D2; blank with none).
+; Each check paints the border with its part's crumb as
 ; it starts (the flow-first plan's Task 3: build/signals.asm's
 ; CRUMB_<PART>), so a machine that stops in one shows which; the show
 ; bank's probes paint POKEY's next, and its tune's status takes the border
@@ -19,8 +21,12 @@
 R_VTOP	= RB+$424		; VCOUNT's highest
 R_PREV	= RB+$425		; VCOUNT the read before
 R_WRAP	= RB+$426		; times VCOUNT went back down (frames)
-R_T	= RB+$427		; RANDOM's first read
-				; (RB+$428-$429: ch_pia's saves until the flow-first
+R_T	= RB+$427		; RANDOM's first read (the detail row's: the timers)
+R_POKPARTS = RB+$428		; POKEY's parts (the specific-diagnoses plan's Task
+				; D2): bit 0 not there, 1 RANDOM, 2 timer 1, 3 timer
+				; 2, 4 timers 3+4; 0 all good. R_ROMBAD bit 3 with
+				; any (the show bank's words, the detail row)
+				; (RB+$429: ch_pia's save until the flow-first
 				; plan's Task 6, free)
 R_TRY	= RB+$42A		; ANTIC's tries (up to three: one glitch after a
 				; quick power off and on isn't a bad chip)
@@ -135,31 +141,87 @@ ch_gk	lda #0
 	sta GRAFP0
 	sta DMACTL
 
-; POKEY: first the show bank's own probes, P_POKEY0 (probe.asm: with SKCTL
-; 0 RANDOM reads $FF, 8 reads running; SKCTL back to 3 either way) and
-; P_TIMER (timer 4's IRQ bit up, down and up again), then RANDOM gives more
-; than one value in 16 reads, and timer 1 runs out (IRQST bit 0, polled:
-; interrupts stay off). A dead timer 4 is a fault (FX1, ruling R41: R39,
-; which left P_TIMER to the show bank, reversed): the show's own P_TIMER
-; sends it to the speaker, whose guard sets this bit too (show.asm,
-; spk_loop); this one keeps row 12 true for a timer 4 that fails here and
-; runs again by the show's probes.
-; The probe is here because the two older checks alone can be passed by
-; chance: with POKEY out, a real 800's bus reads a varying byte, so RANDOM
-; "changes", and IRQST bit 0 reads 0 one time in two. That gave a dead
-; POKEY a green border and the charge on half the power-ons (the final
-; review's finding, sim.py --nopokey --emptyread noise with the RAM good).
-; A varying bus gives the probe's 8 x $FF about 1 time in 2^64. The probes
-; keep nothing in POKEY and use A and X; their waits are counted (P_TIMER's
-; under 9 ms). The two older checks are probe.asm's P_POKEY1 (on to ch_pk
-; when both answer; RANDOM's first read in R_T), which the suite's chipchk
-; runs too.
-	lda #CRUMB_POKEY
+; POKEY, by part (the specific-diagnoses plan's Task D2: Mike, "The faults
+; are more specific so the diagnosis should be too"), each part's result a
+; bit of R_POKPARTS, and any one R_ROMBAD bit 3:
+;   - P_POKEY0 (probe.asm: with SKCTL 0 RANDOM reads $FF, 8 reads running;
+;     SKCTL back to 3 either way) fails: not there (bit 0 alone; nothing
+;     else is asked). A real 800's bus with POKEY out reads a varying byte,
+;     which passes the older checks below by chance (RANDOM "changes", IRQST
+;     bit 0 reads 0 one time in two: the final review's finding, sim.py
+;     --nopokey --emptyread noise) and P_POKEY0 about 1 time in 2^64; so it
+;     comes first, and the rest only after it.
+;   - P_TIMER (timer 4's IRQ bit up, down and up again) fails: timers 3+4
+;     (bit 4). A dead timer 4 is a fault (FX1, ruling R41: R39, which left
+;     P_TIMER to the show bank, reversed): the show's own P_TIMER sends it to
+;     the speaker, whose guard sets R_ROMBAD bit 3 too (spkbank.asm,
+;     spk_loop); this keeps row 12 true for a timer 4 that fails here and
+;     runs again by the show's probes. (deadtest.py --static: P_TIMER
+;     straight after P_POKEY0.)
+;   - RANDOM gives one value on 16 reads (SKCTL 3): RANDOM stuck (bit 1).
+;   - Timer 1 (AUDF1 10 at 64 kHz, IRQEN bit 0 alone) doesn't run out
+;     across two frames (IRQST bit 0, polled: interrupts stay off): bit 2.
+;   - P_TIMER2 (timer 2 alone, P_TIMER's rule) fails: bit 3.
+;   - RANDOM, timer 2 and timers 3+4 all dead is not there (bit 0 alone):
+;     probe.asm's P_POKEYOUT, its rule 2, the round's own (an XL/XE's bus
+;     reads $FF with POKEY out: P_POKEY0 passes, and nothing else answers),
+;     so the round's "out" and the parts never both show (Review Focus 2).
+; Every part is asked, so two parts of one chip are both named (the fault
+; core's "RANDOM+T1 dead"). They are one fault: R_ROMBAD bit 3, which the
+; over-voltage rule counts (framemac.asm's OVERVOLT). The probes keep
+; nothing in POKEY and use A and X; their waits are counted (P_TIMER's and
+; P_TIMER2's under 9 ms each). (The suite's chipchk runs probe.asm's
+; P_POKEY1, RANDOM and timer 1 as one check.)
+ch_pok	lda #CRUMB_POKEY
 	sta COLBK
-	P_POKEY0 ch_pb
-	P_TIMER ch_pb
-	P_POKEY1 ch_pk, R_T
-ch_pb	lda R_ROMBAD
+	lda #0
+	sta R_POKPARTS
+	P_POKEY0 ch_po
+	P_TIMER ch_p4
+	jmp ch_pr
+ch_p4	lda #16			; timers 3+4 dead
+	sta R_POKPARTS
+ch_pr	lda RANDOM		; RANDOM: more than one value in 16 reads
+	sta R_T
+	ldx #16
+ch_r	lda RANDOM
+	cmp R_T
+	bne ch_p1
+	dex
+	bne ch_r
+	lda #2			; RANDOM stuck
+	ora R_POKPARTS
+	sta R_POKPARTS
+ch_p1	lda #0			; timer 1
+	sta AUDCTL
+	sta AUDC1
+	sta IRQEN
+	lda #10
+	sta AUDF1
+	lda #1
+	sta IRQEN
+	sta STIMER
+	FRAMES 2
+	lda IRQST
+	and #1
+	beq ch_p2
+	lda #4			; timer 1 dead
+	ora R_POKPARTS
+	sta R_POKPARTS
+ch_p2	P_TIMER2 ch_pt
+	jmp ch_pn
+ch_pt	lda #8			; timer 2 dead
+	ora R_POKPARTS
+	sta R_POKPARTS
+ch_pn	lda R_POKPARTS		; RANDOM, timer 2 and timers 3+4 all dead:
+	and #$1A		; not there (P_POKEYOUT's rule 2)
+	cmp #$1A
+	bne ch_pb
+ch_po	lda #1			; not there
+	sta R_POKPARTS
+ch_pb	lda R_POKPARTS
+	beq ch_pk
+	lda R_ROMBAD
 	ora #8
 	sta R_ROMBAD
 ch_pk	lda #0
@@ -167,7 +229,7 @@ ch_pk	lda #0
 
 ; Rows 12, 13 and 14's lines (3, 4 and 5); the PIA's result is the
 ; round's probe's (rstart: bit 4 from the entry).
-	ldx #39
+ch_rows	ldx #39
 ch_l	lda s_chips,x
 	sta R_LINES+120,x
 	lda s_live,x
@@ -239,4 +301,34 @@ ch_l3	lda R_ROMBAD
 ch_l4	FRAG 3
 	FRAG 4
 	FRAG 5
-	jmp sa_ret
+
+; Row 15's line (6), the detail row: POKEY's parts by name, as its turn's
+; line names them (romtext.txt's RPOK: mkromid.py's pokey_text, to which
+; deadtest.py's static_pokparts holds these pieces): blank with none; else
+; POKEY      BAD: (s_pkh), then NOT THERE (s_pknt), or RANDOM (s_pkr) and
+; the timers' piece by their bits (s_pkto: TIMER 4, TIMERS 1, 4 ...), ', '
+; (s_pkc) between: PKPUT's pieces, from stagea.asm's pool. Y the column;
+; the timers' bits in R_T (bit 0 timer 1, 1 timer 2, 2 timers 3+4).
+; (deadtest.py's static_pokparts runs ch_pok to ch_rows, and ch_6 to ch_6x.)
+ch_6	BLANKLINE 6
+	lda R_POKPARTS
+	beq ch_6x
+	ldy #0
+	PKPUT s_pkh
+	lda R_POKPARTS
+	lsr
+	bcc ch_6r
+	PKPUT s_pknt
+	jmp ch_6x
+ch_6r	lsr
+	sta R_T
+	bcc ch_6t
+	PKPUT s_pkr
+	lda R_T
+	beq ch_6x
+	PKPUT s_pkc
+ch_6t	ldx R_T
+	lda s_pkto,x
+	tax
+	PKPUTX
+ch_6x	jmp sa_ret

@@ -502,8 +502,10 @@ sf_g	lsr
 	jmp spk_c
 sf_p	lsr
 	bcc sf_i
-	ldy #ST_POKEY
-	jmp spk_c
+	ldx $0400+$428		; POKEY by its parts (stage A's R_POKPARTS: the
+	ldy st_pok,x		; specific-diagnoses plan's Task D2): st_pok's
+	jmp spk_c		; phrase (build.py's speech_asm; "pokey bad" where
+				; it has none: ST_POKEY)
 sf_i	ldy #ST_PIA
 
 ; spk_c: a fault's phrase is picked (Y its first node): first, through the

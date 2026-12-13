@@ -88,3 +88,22 @@ check the power supply before it kills more chips.
     code plays; the RAM's screen follows it from the code's first pause
     (a RAM line's list has no room for the verdict too). No words there
     until the speaker can say them.
+  - D2, POKEY's parts named (2026-12-12). DEVELOPMENT, "POKEY's parts
+    named".
+    - The parts: not there, RANDOM, timer 1, timer 2, timers 3+4 (named
+      "timer 4"), stage A's `R_POKPARTS` with RAM, worked out again in
+      the POKEY turn with none. RANDOM, timer 2 and timers 3+4 all dead is
+      NOT THERE, the round's own out rule (`P_POKEYOUT`): never the
+      timers on an XL/XE's $FF bus.
+    - The text: `POKEY      BAD: RANDOM, TIMER 1`; two or three timers
+      `TIMERS 1, 4` (three as `TIMER n` would take 41 columns). The words:
+      "pokey random and timer one bad", "pokey timer one and four bad".
+    - The detail row is row 15 (under what ANTIC and GTIA measured: rows
+      13-14 were taken), shown by the kernel, sent on the console, and on
+      the speaker's screen with the RAM passed (timer 4 dead plays the
+      code on the speaker, which had no line for it).
+    - With no RAM and timer 4 dead the speaker's round now goes on to the
+      turns after the code, as with POKEY out: before, no line came.
+    - With RAM the show bank speaks only the parts it can come to (its
+      probes passed: RANDOM, timers 1 and 2, timer 4 alone); any other
+      "pokey bad": its node table is nearly full (ten nodes left).

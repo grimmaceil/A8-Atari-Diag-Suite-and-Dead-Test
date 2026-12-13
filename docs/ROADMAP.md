@@ -23,16 +23,17 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 
 ## Now (2026-12-12, evening)
 
-- **On `_diag`:** v0.16.6. Every deploy now carries a build number: v0.16.N on the title row and in every file name. Only `build.py --deploy` deploys.
+- **On `_diag`:** v0.16.8 (deployed: Task W); D2 is the next build. Every deploy now carries a build number: v0.16.N on the title row and in every file name. Only `build.py --deploy` deploys.
 - **Done since 2026-12-11:**
   - flow-first Tasks 6 (with two fix rounds) and 7;
   - POKEY out loops by itself, one test per screen, reading no input (F14);
   - P_FRAME at any CPU speed.
 - **Now:** the specific diagnoses (`docs/superpowers/plans/2026-12-12-specific-diagnoses.md`):
   - D1, over-voltage first ("MANY FAULTS: CHECK THE POWER SUPPLY"): done, v0.16.7;
-  - Task W, room for D2-D3's words: the words stored with holds (run lengths). Built, not yet deployed. The same samples on the same scan lines; the 33 words take 22 banks in place of 28, so 8 banks are free (120-127) where 2 were. D2-D3's 11 words need about 7 of them;
+  - Task W, room for D2-D3's words: the words stored with holds (run lengths): done, v0.16.8. The same samples on the same scan lines; the 33 words take 22 banks in place of 28, so 8 banks were free (120-127) where 2 were;
   - **Mike's ear, when he has a moment:** the gate (`A-today-15k7.wav` against `B-gated-15k7.wav` in `.superpowers/sdd/2026-12-12-specific-diagnoses/bank-plan-previews/`). It quiets the faint flicker between a vowel's pulses and takes the words to 18 banks. It is built and off: one line in `src/deadtest/words/words.txt` turns it on;
-  - D2-D3, each chip's fault named by part;
+  - D2, POKEY's fault named by part (`POKEY      BAD: RANDOM, TIMER 1`; "pokey timer four bad"): built, for the next deploy. Its three words and POKEY's plain bank took three banks: five are free (123-127);
+  - D3, ANTIC's, GTIA's and the PIA's faults named by part;
   - D4, row 22 with bank 1 bad.
 
   Then the flow-first plan's Tasks 8-22.

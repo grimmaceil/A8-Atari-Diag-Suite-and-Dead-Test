@@ -325,7 +325,7 @@ round (see **Round after round**, below):
   [The PIA's register selects](#the-pias-register-selects)).
 - **ANTIC, GTIA, POKEY and the PIA:** the frame and its line count, the
   PAL/NTSC flag against it, a player's collision with the text, POKEY's
-  random numbers and a timer, the PIA's registers (two given different
+  random numbers and its timers, the PIA's registers (two given different
   values at once, so a PIA that takes one for the other is caught: see
   [The PIA's register selects](#the-pias-register-selects)). `BAD` beside
   a chip is a fault; with ANTIC bad, GTIA shows `--` (both its checks need
@@ -349,6 +349,19 @@ round (see **Round after round**, below):
   waits too, for the same reason; they run only with a picture.) The 8K
   standalone dead test still stops at its first screen: it has no room for
   its own counts (see the standalone dead test, below).
+- **POKEY's part** (the 8 Mbit cartridge; row 15, under what ANTIC and
+  GTIA measured): with POKEY bad, the row names what failed, as POKEY's
+  own line with no RAM does: `POKEY      BAD: NOT THERE` (nothing of
+  POKEY answers), `RANDOM` (its random numbers stuck), `TIMER 1`, `TIMER
+  2` or `TIMER 4` (timers 3 and 4, which run joined), or several at once:
+  `POKEY      BAD: RANDOM, TIMER 1`, `POKEY      BAD: TIMERS 1, 4`. It is
+  spoken the same way: "pokey random and timer one bad", "pokey timer four
+  bad". Two parts of one chip are one fault: never
+  [Many faults at once](#many-faults-at-once-check-the-power-supply-first).
+  POKEY's serial output can't be checked from inside the machine (nothing
+  reads it back): a POKEY whose serial port alone is dead says `OK`, and
+  only the [serial console](#logging-the-dead-test-on-a-pc-sio2pc) stays
+  silent.
 - **The keys and sticks**, live, on the `INPUT` row while the results
   are up, a fault's or a pass's: the last key (its code), the console
   keys, the sticks.
@@ -416,7 +429,8 @@ The 8 Mbit cartridge then says it: "bank two bit four bad", "bank one no
 RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "E
 unstable" (an unstable OS chip, by its letter: D, E or F, C on an XL/XE;
 the first one, and before "ROM not there"), "antic bad", "G T I A bad",
-"pokey bad", "P I A bad".
+"pokey random and timer one bad" (POKEY by its parts: see **POKEY's
+part**, above), "P I A bad".
 
 **One fault a round.** A round beeps and speaks one fault, the first
 that failed in this order: bank 1 (with zero page, the stack page, or no
@@ -572,7 +586,7 @@ round after round:
 3. Every other test on a screen of its own, about 4.7 s each: the OS
    ROM's parts (`OS $D800`, `OS $E000`, `OS $F000` on a 400/800; `OS
    $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
-   says `BAD`) and `PIA`. These are the lines of [With no RAM at
+   says `BAD: NOT THERE`) and `PIA`. These are the lines of [With no RAM at
    all](#with-no-ram-at-all), and with POKEY out they come with the RAM
    good too. Each screen is the title, the line, and the same bottom
    line; the line shows 1.5 s, blinks once, and stays 3 s more.
@@ -593,12 +607,16 @@ first](#many-faults-at-once-check-the-power-supply-first)).
 **POKEY there, a part of it bad** (its timer 4 dead, say, while its
 random numbers or another timer still work): as before, the code on the
 speaker round after round, and the keys work. With bank 1, zero page and
-the stack good, START or fire goes on to the
-tests, once let go first; with any of them bad it stays and never goes
-on. With no RAM it doesn't go on to the lines of [With no RAM at
-all](#with-no-ram-at-all) either: the round starts on the speaker. SELECT or
-down plays the code from the start, OPTION or up turns the screen off
-while held.
+the stack good, the screen has a second line under `POKEY BAD: BEEPS ON
+THE SPEAKER` naming the part, `POKEY      BAD: TIMER 4` (see **POKEY's
+part** in [The dead test](#the-dead-test)), and START or
+fire goes on to the tests, once let go first; with any of them bad it
+stays and never goes on. With no RAM anywhere, after the code come the
+lines of [With no RAM at all](#with-no-ram-at-all) (before the parts were
+named, the round started on the speaker again and no line came): each on the
+plain screen, spoken, POKEY's naming its part, then the next round.
+SELECT or down plays the code from the start, OPTION or up turns the
+screen off while held.
 
 A POKEY that goes out in the middle of a round is caught at the next
 press at the latest: the press doesn't go on to the tests, the next
@@ -693,7 +711,8 @@ bottom line, while the code beeps on the speaker. When the code ends,
 the screen with the RAM's line follows for 3 s, and then every other
 test on a screen of its own, as under **With POKEY out** above. With
 POKEY there but a part of it bad, the line is the first under the title
-on the speaker's screen all round.
+on the speaker's screen all round (with bank 1 good, POKEY's part under
+`POKEY BAD: BEEPS ON THE SPEAKER`).
 
 **With GTIA out** a 400/800 or a 130XE reads its console keys at random:
 the screen flickers, and the code starts again and again (the machine
@@ -756,13 +775,18 @@ round about 50 s (about 56 s on an XL/XE).
 
 The other chips' lines say `OK` or `BAD`, by the same checks as with RAM
 (ANTIC's frame, GTIA's PAL flag and a collision, POKEY's random numbers
-and a timer, the PIA's registers, which hold the RAM results and get them
+and its timers, the PIA's registers, which hold the RAM results and get them
 back after). With ANTIC bad, GTIA shows `--`: not checked. The PIA's line
 can also say `BAD: REGISTER SELECT` (see
 [The PIA's register selects](#the-pias-register-selects)). POKEY's line
+names the part that failed, as row 15 does with RAM (**POKEY's part** in
+[The dead test](#the-dead-test)): `POKEY      BAD: NOT THERE`, `BAD:
+RANDOM`, `BAD: TIMER 4`, `BAD: RANDOM, TIMER 1` and so on. It
 starts with the checks that tell whether POKEY is there at all, so a
-POKEY that is out is always `BAD` (before v0.16.2 a bus that reads
-anything could pass about one time in two), and its timer is timed by
+POKEY that is out is always `BAD: NOT THERE` (before v0.16.2 a bus that reads
+anything could pass about one time in two; an XL/XE's, which reads $FF
+where nothing answers, makes its random numbers, timer 2 and timer 4 all
+dead at once, which is `NOT THERE`, never the three parts), and its timers are timed by
 the CPU alone, not across ANTIC's frames. An ANTIC whose line counter is
 stuck scrambles the RAM screen while the code plays (junk in mixed
 modes); its lines then come on the plain screen (below), and the turns
@@ -794,7 +818,8 @@ for them there.
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E
 swapped", "D unknown", "E not there", "E unstable", "D bad bit three",
-"antic pass", "pokey bad", "G T I A not checked" (and "P I A bad" for
+"antic pass", "pokey random and timer one bad", "pokey timer four bad",
+"pokey not there", "G T I A not checked" (and "P I A bad" for
 `BAD: REGISTER SELECT` too). The names (a
 revision, a replacement's name) are on the screen only. The screen goes
 dark while the words play, about 1 to 2 s a line, then the line is back
@@ -903,7 +928,7 @@ keeps its own:
     trust their `OK`;
   - with no RAM, or bank 1 bad, the PIA isn't named. A0: the round
     repeats every 11 s or so with bank 1's code, banks 2 and 3 `OK`, no
-    OS lines; where there is RAM above a bad bank 1, rows 9-14 show stray
+    OS lines; where there is RAM above a bad bank 1, rows 9-15 show stray
     RAM rows (`ZERO PAGE  OK`, `ZERO PAGE  BAD`, ...). A1 stuck (at 0
     or 1): the screen stays dark with one note held.
   So bank 1 `NO RAM` with banks 2 and 3 `OK` and no OS lines after it,
@@ -1042,10 +1067,11 @@ DEAD TEST -- PASS
      lowest bad bit (0 to 7), the same one the beep code gives. The
      beep code counts a bit as its number plus 1, so bit 4 is five
      short beeps.
-3. Rows 9 to 14 of the screen, as they are there (a blank row is left
+3. Rows 9 to 15 of the screen, as they are there (a blank row is left
    out; text shown in inverse comes as plain text): the OS chips' lines
-   with their CRC32s, the chips' row, the live input row, and what ANTIC
-   and GTIA measured. They need one good RAM bank, so with no RAM at
+   with their CRC32s, the chips' row, the live input row, what ANTIC
+   and GTIA measured, and with POKEY bad its part (`POKEY      BAD:
+   RANDOM, TIMER 1`). They need one good RAM bank, so with no RAM at
    all they aren't sent.
 4. The verdict, as row 20 of the screen has it: `DEAD TEST -- PASS`,
    `DEAD TEST -- FAULT` or, with two or more unrelated parts bad, `MANY
@@ -1100,7 +1126,9 @@ seconds on a 400/800.
   on the screen nothing is sent, nor on the screens that follow it with
   POKEY out. A POKEY that works only in part may
   send nothing or garbage, and the dead test goes on either way: it
-  never waits for the port.
+  never waits for the port. A POKEY whose serial output alone is dead
+  can't be seen at all from inside the machine (nothing reads the line
+  back): the screen says `POKEY      OK` and the PC gets nothing.
 - A disk drive left plugged in ignores the text. A drive acts only on a
   command sent with the port's COMMAND line low, and the dead test
   leaves that line high.
@@ -1507,6 +1535,14 @@ data sheets.
   Port B as the XL/XE's memory controller: the Altirra Hardware Reference
   Manual, pp 35-37,
   <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
+- **POKEY's parts.** The Altirra Hardware Reference Manual's POKEY
+  chapter,
+  <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>:
+  its random numbers held at $FF while SKCTL is 0 (p 103), from nine
+  cycles after (p 112); its four timers, 3 and 4 joined, and their
+  interrupt bits, which STIMER doesn't clear (pp 108-109, 123); the
+  serial port (section 5.6), whose output goes only out of the SIO jack,
+  so the machine itself can't check it.
 - **The power supply.** The 800XL's resin-filled supply ("ingot",
   C061982) failing high and taking chips with it, as owners report it:
   <https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,

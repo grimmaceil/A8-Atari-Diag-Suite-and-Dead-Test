@@ -44,3 +44,9 @@ skipped: not checked
 # over-voltage (several unrelated parts bad at once): spoken first, before
 # the tune, every round, and no key stops it (build.py's NOKEY_WORDS)
 check_supply: check the power supply
+# POKEY's parts (the specific-diagnoses plan's Task D2; mkromid.py's
+# pokey_words: "pokey random and timer one bad", "pokey timer four bad";
+# the timers' numbers are d1, d2, d4; "not there" and "bad" above)
+random: random
+timer: timer
+and: and

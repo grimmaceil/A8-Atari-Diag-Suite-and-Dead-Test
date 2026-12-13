@@ -367,6 +367,12 @@ ho_out	ldx #DEADBK		; POKEY out: nothing goes on (F14): the next round
 	.endif
 	org FONTAT
 	ins '../../build/dtfont.bin'
+	.if DTBANK>=DEADBK+2 .and DTBANK<=DEADBK+4
+	icl 'detail.asm'	; stage A's: the detail row's pieces, after the font
+	.if *>$BF00		; (the specific-diagnoses plan's Task D2)
+	.error "stage A's detail pieces: past $BEFF"
+	.endif
+	.endif
 	.ifdef STANDALONE	; (no room before the font)
 	icl 'screen0.asm'
 	.if *>$BFE0

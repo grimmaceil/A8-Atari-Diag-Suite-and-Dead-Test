@@ -18,7 +18,8 @@
 ; bank that needs a probe will: the ROM phase's display banks
 ; (romid/turn.asm: the clock probe, the voice probe) and its plain banks
 ; (romid/plain.asm: P_POKEYOUT). After the probes, two pieces
-; stage A and the suite's chipchk share (FRAMESX, P_POKEY1).
+; stage A and the suite's chipchk share (FRAMESX; P_POKEY1, the chipchk's
+; alone since Task D2).
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
 ; reset, and RANDOM then reads $FF (the Altirra Hardware Reference Manual,
@@ -483,19 +484,21 @@ fm_e	dex
 	bne fm_f
 .endm
 
-; P_POKEY1 ok, tmp: the rest of stage A's POKEY check (chips.asm), after
+; P_POKEY1 ok, tmp: the rest of the suite's chipchk's POKEY check (stage
+; A's, chips.asm, until the specific-diagnoses plan's Task D2, which asks
+; RANDOM and timer 1 apart, so that each is named), after
 ; P_POKEY0 and P_TIMER: RANDOM gives more than one value in 16 reads (the
 ; first kept in tmp), then timer 1 (AUDF1 10 at 64 kHz, IRQEN bit 0 alone)
 ; runs out (IRQST bit 0, polled: interrupts stay off) across two frames
 ; (FRAMESX 2: a whole frame at least, as one frame begun as VCOUNT turns 0
 ; is over in a line or two). Two ways out, the other way round from the
-; probes above, as stage A's code has them: a jump to ok (both answer), or
+; probes above, as stage A's code had them: a jump to ok (both answer), or
 ; on through the macro's end (a miss). Not a probe by this file's rule: a
 ; varying bus passes it (RANDOM "changes", and IRQST bit 0 reads 0 one
 ; time in two: chips.asm's note), so it runs only after P_POKEY0 and
 ; P_TIMER, which such a bus can't pass. It leaves AUDCTL 0, AUDC1 0, AUDF1
 ; 10 and IRQEN 1: the caller puts IRQEN as it needs it. Uses A, X and Y.
-; Stage A and the cartridge suite's chipchk (D3's FX5) run it.
+; The cartridge suite's chipchk (D3's FX5) runs it.
 .macro P_POKEY1
 	lda RANDOM
 	sta :2

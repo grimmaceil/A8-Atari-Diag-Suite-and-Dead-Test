@@ -13,13 +13,13 @@
 ;             RAM line, the verdict. Its ROM lines and chip lines follow
 ;             from their display banks.
 ;           - a good page and no fault (a pass): the title, the RAM line,
-;             stage A's rows 9-14, the verdict.
+;             stage A's rows 9-15, the verdict.
 ;           - a good page and a fault: nothing here. Its lines go out with
 ;             its words (ruling R35), so its results stay on the screen
 ;             until then.
 ;   Y > 0   a fault's phrase is about to play (the show bank's spk_c; Y
 ;           its first node, for spk_n): with a good page the title, the
-;           RAM line, stage A's rows 9-14 and the verdict, every round;
+;           RAM line, stage A's rows 9-15 and the verdict, every round;
 ;           with none, nothing. The screen is off from here to the
 ;           phrase's end: one dark spell, the words'.
 ;

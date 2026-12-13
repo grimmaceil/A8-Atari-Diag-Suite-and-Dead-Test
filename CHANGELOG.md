@@ -7,6 +7,36 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **POKEY's fault named by part** (the specific-diagnoses plan's Task
+    D2; Mike: "the pokey fault just says 'pokey bad' and should also show
+    more specifically what"). The dead test checks POKEY a part at a time
+    and names each that failed, on the 8 Mbit cartridge:
+    `POKEY      BAD: NOT THERE`, `RANDOM` (its random numbers stuck),
+    `TIMER 1`, `TIMER 2`, `TIMER 4` (timers 3 and 4, joined), or several
+    (`POKEY      BAD: RANDOM, TIMER 1`, `TIMERS 1, 4`), within 40
+    columns.
+    - With RAM: the chips' row stays `POKEY BAD`, and a row under the
+      measurements (row 15) names the parts; the serial console sends it;
+      the fault is spoken by its parts ("pokey random and timer one bad").
+      With timer 4 dead (the code on the speaker) the speaker's screen has
+      the same line under `POKEY BAD: BEEPS ON THE SPEAKER`.
+    - With no RAM: POKEY's own line names them and says them ("pokey
+      timer four bad"). With timer 4 dead and no RAM the speaker's round
+      now goes on to every test's line after the code (before, it played
+      the code round after round and no line came).
+    - POKEY out on an XL/XE's bus, which reads $FF, is `NOT THERE`, never
+      its random numbers and timers: the round's own rule for "out"
+      (RANDOM, timer 2 and timer 4 all dead). Two parts of one chip are
+      one fault (never "many faults").
+    - The guide says why a dead serial output can't be seen.
+
+    Three new words (`random`, `timer`, `and`) and POKEY's 15 lines on
+    the plain show in a plain bank of their own with the PIA's: the word
+    banks are 96-119, the chips' bank 120, test 2's 121, the speaker's
+    122; five banks are free (123-127). Stage A's detail pieces sit after
+    its banks' font ($BE00). Checks: `pd-*` (14), `static_pokparts`
+    (every set of dead parts through stage A's and the turn's own code,
+    on the simulator's POKEY with a part of it made dead).
   - **The words stored with holds (run lengths): 28 word banks to 22**
     (the specific-diagnoses plan's Task W: room for the words that name
     each chip's fault by part). Nothing to hear or see: every word plays

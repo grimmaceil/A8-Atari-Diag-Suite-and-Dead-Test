@@ -181,8 +181,18 @@ fr_o13	WAITROW 13		; row 13, then what ANTIC and GTIA measured (14)
 	OSROW $3D4,fr_o14
 	.endif
 	SETDL DT_BLANK
+	.ifndef STANDALONE
+fr_o14	WAITROW 14		; row 14, then the detail row (15: POKEY's parts by
+	lda #0			; name, chips.asm's line 6; blank with none: the
+	sta COLPF2		; specific-diagnoses plan's Task D2)
+	sta WSYNC
+	OSROW $3D8,fr_o15
+	SETDL DT_BLANK
+fr_o15	PLAIN 15,DT_BLANK
+	.else
 fr_o14	PLAIN 14,DT_BLANK
 	PLAIN 15,DT_BLANK
+	.endif
 	PLAIN 16,DT_BLANK
 	PLAIN 17,DT_BLANK
 	PLAIN 18,DT_BLANK

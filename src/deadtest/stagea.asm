@@ -185,6 +185,24 @@
 	sta R_LINES+122+:1
 .endm
 
+; PKPUT piece: one of the detail row's pieces (s_pk's pool, below: the
+; specific-diagnoses plan's Task D2), $FF-ended, into row 15 (line 6) from
+; column Y; Y on past it. PKPUTX: the piece at X in the pool. Uses A and X.
+.macro PKPUT
+	ldx #:1-s_pk
+	PKPUTX
+.endm
+.macro PKPUTX
+pk_l	lda s_pk,x
+	cmp #$FF
+	beq pk_x
+	sta R_LINES+240,y
+	inx
+	iny
+	bne pk_l
+pk_x
+.endm
+
 ; COPYRUN from, to, length: the RAM code to the work page, run there.
 .macro COPYRUN
 	.rept [[:3]+255]/256
@@ -226,7 +244,8 @@ s_vc	dta d'VCOUNT TOP ---  GTIA FLAG NTSC  TRIES -'	; row 14
 	:1 dta 0
 s_pal	dta d'PAL '
 
-	icl 'probe.asm'		; (macros: chips.asm's POKEY check uses P_POKEY0)
+	icl 'probe.asm'		; (macros: chips.asm's POKEY check: P_POKEY0, P_TIMER,
+				; P_TIMER2)
 	.local ra
 RB	= SABASE
 	icl 'ramcode.asm'

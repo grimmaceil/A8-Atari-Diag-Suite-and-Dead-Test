@@ -136,27 +136,41 @@ cg_s	ldy #RT_GTI_SKIP
 	jmp rid_sh
 
 	.elseif RIDTURN=T_POK
-; POKEY: first the probes (probe.asm): P_POKEY0 (it is there: RANDOM $FF
-; with SKCTL 0) and P_TIMER (its timers 3+4 run): a miss is BAD (a varying
-; bus passed the rest about one time in two). Then RANDOM gives more than
-; one value in 16 reads (the first kept in Y), and timer 1 (AUDF1 10 at 64
-; kHz: 308 cycles; STIMER, then IRQEN bit 0: ruling R18) runs out (IRQST
-; bit 0, polled: interrupts stay off) inside a wait the CPU counts, 256
-; turns of 13 cycles (3,328: 832 of POKEY's with the CPU at 4 times its
-; speed, the MiSTer's turbo: ruling R19), not across two frames: POKEY's
-; line never rests on ANTIC (p1's call P9; with no ANTIC the frames' wait
-; was over at once).
+; POKEY, by part (the specific-diagnoses plan's Task D2), as stage A's
+; check (chips.asm) works them out, again here with no RAM: the parts value
+; in Y (mkromid.py's: 1 RANDOM, 2 timer 1, 4 timer 2, 8 timers 3+4), and
+; the line by it, rtpok (romidsym.asm's RT_POK_V<v>: OK for none, a line
+; naming the parts, NOT THERE for RANDOM, timer 2 and timers 3+4 all dead,
+; P_POKEYOUT's rule 2, an XL/XE's bus that reads $FF: never "not there"
+; and the timers both).
+;   - P_POKEY0 (probe.asm: RANDOM $FF with SKCTL 0) fails: NOT THERE, and
+;     nothing else asked (a varying bus passes the rest by chance: RANDOM
+;     "changes", IRQST bit 0 reads 0 one time in two).
+;   - P_TIMER (timers 3+4 run) fails: 8.
+;   - RANDOM gives one value on 16 reads (the first kept in X): 1.
+;   - Timer 1 (AUDF1 10 at 64 kHz: 308 cycles; STIMER, then IRQEN bit 0:
+;     ruling R18) doesn't run out (IRQST bit 0, polled: interrupts stay
+;     off) inside a wait the CPU counts, 256 turns of 13 cycles (3,328: 832
+;     of POKEY's with the CPU at 4 times its speed, the MiSTer's turbo:
+;     ruling R19), not across two frames: POKEY's line never rests on
+;     ANTIC (p1's call P9; with no ANTIC the frames' wait was over at
+;     once): 2.
+;   - P_TIMER2 (timer 2 alone) fails: 4.
+; The probes use A and X; Y keeps the parts.
 	HOME
-	P_POKEY0 cp_b
-	P_TIMER cp_b
-	ldy RANDOM
-	ldx #16
-cp_r	tya
-	cmp RANDOM
+	P_POKEY0 cp_nt
+	ldy #0
+	P_TIMER cp_4
+	jmp cp_r0
+cp_4	ldy #8
+cp_r0	ldx RANDOM
+	lda #16
+cp_r	cpx RANDOM
 	bne cp_t
-	dex
+	sec
+	sbc #1
 	bne cp_r
-	jmp cp_b
+	iny			; (Y 0 or 8: RANDOM stuck)
 cp_t	lda #0
 	sta AUDCTL
 	sta AUDC1
@@ -175,15 +189,23 @@ cp_w	nop
 	bne cp_w
 	lda IRQST
 	and #1
-	bne cp_b
-	lda #0
-	sta IRQEN
-	ldy #RT_POK_OK
+	beq cp_2
+	iny			; (bit 1 clear: timer 1 dead)
+	iny
+cp_2	P_TIMER2 cp_2b		; (IRQEN 0 first, and left 0)
+	jmp cp_l
+cp_2b	tya
+	ora #4
+	tay
+cp_l	lda rtpok,y		; the line by the parts
+	tay
 	jmp rid_sh
-cp_b	lda #0
-	sta IRQEN
-	ldy #RT_POK_BAD
+cp_nt	ldy #RT_POK_NONE
 	jmp rid_sh
+rtpok	dta RT_POK_V00,RT_POK_V01,RT_POK_V02,RT_POK_V03
+	dta RT_POK_V04,RT_POK_V05,RT_POK_V06,RT_POK_V07
+	dta RT_POK_V08,RT_POK_V09,RT_POK_V10,RT_POK_V11
+	dta RT_POK_V12,RT_POK_V13,RT_POK_V14,RT_POK_V15
 
 	.elseif RIDTURN=T_PIA
 ; The PIA: probe.asm's P_PIAF, the round's own probe and the hand-over's

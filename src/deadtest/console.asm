@@ -7,7 +7,7 @@
 ;
 ; Who sends what:
 ;   the console bank (conbank.asm)   a round's lines: the title, the RAM
-;                                    line, stage A's rows 9-14 where there
+;                                    line, stage A's rows 9-15 where there
 ;                                    is a good RAM page, the verdict
 ;   a turn's display bank            its ROM line or chip line, when
 ;   (romid/turn.asm's rid_sh)        it is first shown (no RAM)
@@ -209,10 +209,12 @@ cw_e	lda #13
 cw_x
 .endm
 
-; CONROWS base: stage A's six rows (the screen's rows 9-14: the OS chips'
-; lines, the chips' row, the live input row, what ANTIC and GTIA measured)
-; from the good page at base (ramcode.asm: R_LINES = base, 40 columns a
-; row; base+$40F is stage A's R_A, free once stage A is over: the length).
+; CONROWS base: stage A's seven rows (the screen's rows 9-15: the OS chips'
+; lines, the chips' row, the live input row, what ANTIC and GTIA measured,
+; the detail row: POKEY's parts by name, the specific-diagnoses plan's
+; Task D2, blank and so not sent with none) from the good page at base
+; (ramcode.asm: R_LINES = base, 40 columns a row; base+$40F is stage A's
+; R_A, free once stage A is over: the length).
 .macro CONROWS
 	CONROW :1,:1+$40F
 	CONROW :1+40,:1+$40F
@@ -220,6 +222,7 @@ cw_x
 	CONROW :1+120,:1+$40F
 	CONROW :1+160,:1+$40F
 	CONROW :1+200,:1+$40F
+	CONROW :1+240,:1+$40F
 .endm
 
 ; CONRAM1: a round's first lines out (the console bank's; their text is

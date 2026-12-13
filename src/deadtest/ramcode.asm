@@ -456,7 +456,7 @@ rend
 ; The work bytes, in the page's order (this map and chips.asm's): each
 ; ends by the next one's start, the last by the code's. (The gap at RB+$42B
 ; is Task 17's R_PCOL.)
-	WORKSPAN R_LINES,6*40,R_FRAG	; rows 9-14's lines
+	WORKSPAN R_LINES,7*40,R_FRAG	; rows 9-15's lines (15: the detail row, Task D2)
 	WORKSPAN R_FRAG,$29,R_SAVB	; their fragments; chips.asm's screen at +$20
 	WORKSPAN R_SAVB,1,R_CRC
 	WORKSPAN R_CRC,4,R_FLT
@@ -474,7 +474,8 @@ rend
 	WORKSPAN R_VTOP,1,R_PREV
 	WORKSPAN R_PREV,1,R_WRAP
 	WORKSPAN R_WRAP,1,R_T
-	WORKSPAN R_T,1,R_TRY
+	WORKSPAN R_T,1,R_POKPARTS
+	WORKSPAN R_POKPARTS,1,R_TRY
 	WORKSPAN R_TRY,1,R_UNST
 	WORKSPAN R_UNST,1,rbeg
 	org tmpl+[rend-rbeg]

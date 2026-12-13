@@ -51,6 +51,7 @@ import mkrread                      # noqa: E402
 from mkrread import U1, U2, End     # noqa: E402
 from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS, CHIP_TURNS   # noqa: E402  (the ROM phase's
 from mkromid import chipline, label, line                    # noqa: E402   turns and lines)
+from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 (POKEY's parts: Task D2)
 MADS = ROOT / 'tools' / 'bin' / ('mads.exe' if os.name == 'nt' else 'mads')   # MADS 2.1.9: the release's own binary for the system
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
@@ -616,9 +617,11 @@ RIDCON = 'conbank.asm'
 # the flow-first plan's Task 10): the plain show of each group of turns'
 # lines (plain_asm: build/ptext.asm), after the console bank, RIDPB_<n>.
 # The groups by room: a line is its 40 bytes, its display list and four
-# table bytes, and an XL/XE turn has 35 lines.
+# table bytes, and an XL/XE turn has 35 lines; POKEY's turn has 15 (its
+# parts: the specific-diagnoses plan's Task D2), a bank of its own with the
+# PIA's.
 RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0'],
-            ['OF0', 'ANT', 'GTI', 'POK', 'PIA']]
+            ['OF0', 'ANT', 'GTI'], ['POK', 'PIA']]
 RIDPLAINSRC = 'romid/plain.asm'     # (a line: 40 + 20 + 35 + 6 bytes with POKEY out's list)
 PLAINMAX = 128                  # a plain bank's lines: Y is the line, bit 7 the hold
 
@@ -1027,6 +1030,11 @@ def wbank_asm(n, parts):
     return '\n'.join(out) + '\n'
 
 
+# POKEY's parts values (mkromid.py's: 1 RANDOM, 2 timer 1, 4 timer 2, 8 timers
+# 3+4) that the show bank speaks by name (speech_asm's st_pok; Task D2)
+POK_SPOKEN = (1, 2, 3, 4, 5, 6, 7, 8)
+
+
 def speech_asm(wb):
     """build/speech.asm: the spoken phrases as runs of nodes, a word each
     (nword: the word's bank; nwidx: its entry there, word_layout; the next
@@ -1034,7 +1042,8 @@ def speech_asm(wb):
     ends a phrase too (a key stopped the word); and each phrase's first
     node: st_ram (bank b, bit d: (b-1)*8+d), st_none (bank b, no RAM),
     st_unst (an OS chip unstable, by its part 0-3: its letter c-f, then
-    unstable; stage A's R_UNST, FX7), ST_*. wb: word name -> its bank and
+    unstable; stage A's R_UNST, FX7), st_pok (POKEY by its parts: stage A's
+    R_POKPARTS, 0-31; Task D2), ST_*. wb: word name -> its bank and
     entry."""
     nodes = []                         # node n = nodes[n - 2]
 
@@ -1051,6 +1060,16 @@ def speech_asm(wb):
              'ST_POKEY': ['pokey', 'bad'], 'ST_PIA': ['pia', 'bad'],
              'ST_PASS': ['dead_test', 'pass']}
     eq = {k: chain(v) for k, v in named.items()}
+    # POKEY by its parts (show.asm's sf_p: stage A's R_POKPARTS, the
+    # specific-diagnoses plan's Task D2): st_pok, by that byte, its phrase's
+    # first node: "pokey", the parts (mkromid.py's pokey_words), "bad". Only
+    # the parts the show bank can come to speak have a phrase: it speaks
+    # only when its probes passed, so timers 3+4 ran then (POK_SPOKEN:
+    # RANDOM, timers 1 and 2, and timer 4 alone, one that failed in stage A
+    # and ran again by the probes); any other byte (not there, timer 4 with
+    # another part, none) is "pokey bad" (ST_POKEY): the nodes' room (Y).
+    pok = {v: chain(['pokey'] + pokey_words(v) + ['bad']) for v in POK_SPOKEN}
+    st_pok = [eq['ST_POKEY'] if p & 1 else pok.get(p >> 1, eq['ST_POKEY']) for p in range(32)]
     if len(nodes) + 2 > SN_OV:
         sys.exit(f'speech_asm: more than {SN_OV - 2} nodes (node {SN_OV} is SN_OV)')
     def rows(label, vals):             # (16 to a line: MADS's line length)
@@ -1060,6 +1079,7 @@ def speech_asm(wb):
     out += [f'{k}\t= {v}' for k, v in eq.items()]
     out.append(f"SN_OV\t= {SN_OV}\t\t; the over-voltage line's next node (show.asm): no phrase's")
     out += rows('st_ram', st_ram) + rows('st_none', st_none) + rows('st_unst', st_unst)
+    out += rows('st_pok', st_pok)
     out += rows('nword', [0, 0] + [w for w, _ in nodes])
     out += rows('nwidx', [0, 0] + [i for _, i in nodes])
     return '\n'.join(out) + '\n'
@@ -1073,14 +1093,18 @@ def rid_phrase(turn, text):
     ROM turn's PASS pass, NOT ATARI not_atari, WRONG SET wrong_set, SWAP
     swap, UNKNOWN unknown, NOT THERE not_there, UNSTABLE unstable, BAD BIT n
     bad bit d<n>; a chip turn's OK pass, BAD bad, -- skipped, the PIA's BAD:
-    REGISTER SELECT bad too. (Names are on screen, not spoken.) None for any
-    other line."""
+    REGISTER SELECT bad too; POKEY's BAD: NOT THERE not_there, and a line of
+    its parts the parts' words, then bad (mkromid.py's pokey_words: Task
+    D2). (Names are on screen, not spoken.) None for any other line."""
     reg = dict(XL_TURNS + O_TURNS).get(turn)
     if reg is None:
         chip = next(c for t, c, _ in CHIP_TURNS if t == turn)
         return {chipline(chip, 'OK'): ['pass'], chipline(chip, 'BAD'): ['bad'],
                 chipline(chip, '--'): ['skipped'],
-                chipline(chip, 'BAD: REGISTER SELECT'): ['bad']}.get(text)
+                chipline(chip, 'BAD: REGISTER SELECT'): ['bad'],
+                chipline(chip, POK_NONE): ['not_there'],
+                **{chipline(chip, pokey_text(v)): pokey_words(v) + ['bad']
+                   for v in range(1, 16) if not pokey_out(v)}}.get(text)
     lab = label(reg)
     exact = {line(lab, 'UNKNOWN'): ['unknown'], line(lab, 'NOT THERE'): ['not_there'],
              line(lab, 'UNSTABLE'): ['unstable'],

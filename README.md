@@ -143,6 +143,11 @@ longer made.
   the power supply" before anything else, every round, and its verdict
   reads `MANY FAULTS: CHECK THE POWER SUPPLY`. One fault alone never
   does.
+- **POKEY's fault named by part** (the cartridge): not there, its random
+  numbers stuck, timer 1, 2 or 4, or several at once
+  (`POKEY      BAD: RANDOM, TIMER 1`), on the screen, in the words
+  ("pokey timer four bad") and on the serial console, with RAM and
+  without.
 - **The dead test loops** (the cartridge): every round tests the RAM,
   the OS chips and the other chips again and shows and sounds what it
   found, so a fault that starts once the machine is warm (a contact that
