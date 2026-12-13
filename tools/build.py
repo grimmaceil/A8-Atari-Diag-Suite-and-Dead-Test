@@ -927,9 +927,10 @@ def rid_ascii(turn):
 # start at $A000 + W_CODEMIN or later: wbank_asm). word_layout packs by
 # these; the bank's own check (wordbank.asm) and mkcar.py's stop a bank that
 # came out longer.
-W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 7 + 31 + 3, 7, 13, 78, 7, 256
-#   (sp_key and sp_back 31: since the flow-first plan's Task 8 sp_key sets no
-#   PBCTL bit, node 1 itself says a key stopped the word; 39 before)
+W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 7 + 39 + 3, 7, 13, 78, 7, 256
+#   (sp_key and sp_back 39: since the flow-first plan's Task 8 sp_key sets no
+#   PBCTL bit, node 1 itself says a key stopped the word, 31; since Task 9's
+#   fix round 2, SN_KNP for a NOPIABK phrase's word, 8 more)
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 # The words no key stops (speak.asm's WPAGEQ, a shorter loop: word_layout
 # still packs by WPAGE's bytes): the over-voltage line, spoken first, which
@@ -947,6 +948,17 @@ SN_OV = 255
 # nodes stop below it; in build/ridbanks.asm (the display banks, the speech
 # bank, the console bank and the show banks all take it from there).
 SN_GO = 254
+# The bad-PIA round's own returns (the flow-first plan's Task 9, fix round 2,
+# ruling I-N1): every word comes back through the show bank's spk_n, whose
+# PIA probe would take a bad-PIA round's word back into the PIA-good flow
+# when an intermittent PIA passes it (that flow reads DDRB, which a failed
+# probe left at its own $00 or $04). So NOPIABK's own phrases are the node
+# space's last (ST_B1NP on, speech_asm: NPNODE), its over-voltage line comes
+# back as SN_OVNP, a key that stops one of its words as SN_KNP (speak.asm's
+# sp_key), and spk_n sends any node from NPNODE to SN_OVNP back to NOPIABK
+# with no probe; the ROM phase's pages stop below NPNODE (rid_speech_asm).
+SN_KNP = 252
+SN_OVNP = 253
 WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
 
 
@@ -1108,9 +1120,12 @@ def speech_asm(wb):
     eq['ST_B1NP'] = chain(['bank', 'd1', 'bad'])
     eq['NP_PIA'] = chain(['pia', 'bad'])
     eq['NP_PIAE'] = eq['NP_PIA'] + 2
-    if len(nodes) + 2 > SN_GO:
-        sys.exit(f'speech_asm: more than {SN_GO - 2} nodes (node {SN_GO} is SN_GO, '
-                 f'{SN_OV} SN_OV)')
+    if len(nodes) + 2 > SN_KNP:
+        sys.exit(f'speech_asm: more than {SN_KNP - 2} nodes (node {SN_KNP} is SN_KNP, '
+                 f'{SN_OVNP} SN_OVNP, {SN_GO} SN_GO, {SN_OV} SN_OV)')
+    if not eq['ST_B1NP'] < eq['NP_PIA'] < eq['NP_PIAE'] == len(nodes) + 1:
+        sys.exit('speech_asm: the bad-PIA round\'s phrases must be the last nodes '
+                 '(NPNODE on: the show bank\'s spk_n sends them back to NOPIABK)')
     def rows(label, vals):             # (16 to a line: MADS's line length)
         return [label] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
                           for i in range(0, len(vals), 16)]
@@ -1177,7 +1192,7 @@ RIDPAGES = 4            # the ROM phase's node pages (romid/rspeak.asm: two PIA 
 RIDPG0_TURNS = ['PIA']
 
 
-def rid_speech_asm(wb, tb):
+def rid_speech_asm(wb, tb, top):
     """The ROM phase's spoken phrases (romid/rspeak.asm plays them, a turn's
     display bank starts its own: romid/turn.asm). Turn T's line r: its first
     word (rid_first), then rid_phrase's, each of those a node: its word's
@@ -1191,8 +1206,10 @@ def rid_speech_asm(wb, tb):
     0), then the others in RIDTURNS' order. Below
     RIDN0, in every page alike: node RIDD0 + T, turn T is over (0: the show
     bank's phase 0; 1: a key stopped the word, speak.asm). Pages that
-    overflow stop the build. wb: word name -> its bank and entry; tb: turn
-    -> its display bank. Returns build/rspeech.asm (the speech bank's RIDD0,
+    overflow stop the build: a page's nodes stop below top (NPNODE, the
+    bad-PIA round's first node: the show bank's spk_n sends any node from it
+    on back to NOPIABK, Task 9's fix round 2). wb: word name -> its bank and
+    entry; tb: turn -> its display bank. Returns build/rspeech.asm (the speech bank's RIDD0,
     RIDN0 and each page p's tables by node: rsw<p> the bank, rsn<p> a
     word's entry, sent in A, or the hold's Y) and {turn: its display bank's
     part (RIDW1 and RIDW1I, its first word's bank and entry; RIDPG, its
@@ -1220,10 +1237,10 @@ def rid_speech_asm(wb, tb):
                 sys.exit(f'rid_speech_asm: {dt}: line {r}, the hold has 128 (Y = $80 + r)')
             starts.append(len(mine))
             mine += [bank(w) for w in words] + [(tb[t], 0x80 + r)]
-        if n0 + len(pages[-1]) + len(mine) > SN_GO:     # (nodes SN_GO, SN_OV: the show
-            pages.append([])                            # bank's: Task 9's, Task D1's)
-        if n0 + len(mine) > SN_GO:
-            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {SN_GO - n0}")
+        if n0 + len(pages[-1]) + len(mine) > top:       # (nodes from top: NOPIABK's,
+            pages.append([])                            # SN_GO, SN_OV: the show bank's)
+        if n0 + len(mine) > top:
+            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {top - n0}")
         at = n0 + len(pages[-1])
         pages[-1] += mine
         first = rid_first(t)
@@ -1302,6 +1319,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                     RIDNPPIA=speech_asm(wb)[1]['NP_PIA'],      # (speech.asm's NP_PIA, for
                                                                # the PIA turn: turn.asm)
                     SN_GO=SN_GO,                               # (Task 9: the "go on" Y)
+                    NPNODE=speech_asm(wb)[1]['ST_B1NP'],       # (Task 9's fix round 2:
+                    SN_KNP=SN_KNP, SN_OVNP=SN_OVNP,            # NOPIABK's own nodes)
                     **{f'RIDW_{name}': n for name, (n, _) in wb.items()},
                     **{f'RIDWI_{name}': i for name, (_, i) in wb.items()})
         (BUILD / 'ridbanks.asm').write_text(
@@ -1315,7 +1334,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         (BUILD / 'dtextnp.asm').write_text(rid_texts(nopia=True), encoding='latin-1')
         (BUILD / 'dtextspk.asm').write_text(rid_texts(spk=True), encoding='latin-1')
         rspeech, rphrases = rid_speech_asm(
-            wb, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')})
+            wb, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')}, syms['NPNODE'])
         (BUILD / 'rspeech.asm').write_text(rspeech, encoding='latin-1')
     if speech:
         f['SPEECH'] = 1
@@ -1384,7 +1403,9 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
     for n, parts in enumerate(wbanks, wordbk):     # the word banks
         (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
         out = BUILD / f'dead{n}'
-        mads('deadtest', 'wordbank.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
+        mads('deadtest', 'wordbank.asm', out,
+             dict(f, DTBANK=n, DEADBK=deadbk, NPNODE=speech_asm(wb)[1]['ST_B1NP'],
+                  SN_KNP=SN_KNP))
         outs.append(Path(f'{out}.bin'))
     if wbanks:
         size = [Path(f'{BUILD}/dead{n}.bin').stat().st_size

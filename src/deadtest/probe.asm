@@ -587,11 +587,16 @@ p1_f
 ;      port B's latch, which the core's DDRB $FF would drive onto every
 ;      pin, so none is written (the table's 6.1 and 6.2). Bad with $D303's
 ;      bit 2 clear and $D301 not reading its $04 gets the $00 first
-;      (pf_b0). The cost: a PIA that fails once in a PIA-good round loses
-;      DDRB's bank-2 result for that round: a later probe that passes (a
-;      flaky PIA) reads bank 2's mask as $00 or $04 until the next round's
-;      RAM test sets it again (docs/DEVELOPMENT.md, "What is bounded, not
-;      closed").
+;      (pf_b0). So after the bad way DDRB no longer holds bank 2's result
+;      (a PIA-good round's store): it holds $00 or $04, which a reader would
+;      take for bank 2 good or its bit 2 bad. The callers see to it (Task
+;      9's fix round 2, ruling I-N1): a probe that fails at any point of a
+;      PIA-good round makes the rest of that round a bad-PIA round, which
+;      reads no store (NOPIABK, SPKNPBK: the show bank's and the console
+;      bank's OVERVOLT, cb_bad, sp_np, SPKBK's sq_pl); the turns' readers
+;      each ask this probe in the same frame or for the same phrase, and
+;      the residue there is in docs/DEVELOPMENT.md ("What is bounded, not
+;      closed"): until the next round's RAM test sets it again.
 ;   6. (main.asm's round, on the ok way alone: the round's set-up, the latch
 ;      $FF before DDRB is written: W1-W4.)
 ; Wired, $D301 reaches DDRB with port B's latch $FF from the round's set-up

@@ -44,6 +44,7 @@ DDRB	= $D301
 	icl 'framemac.asm'	; (ISFAULT, B1MASK-B3MASK)
 	icl 'probe.asm'
 	icl 'console.asm'
+OVLOSTF	= 1			; (OVERVOLT in CONRAM2: a failed probe to pialost)
 
 ; GOODPG target: to target (a jmp away) when a bank passed (its mask 0):
 ; stage A ran, its rows are there. Uses A and X.
@@ -151,6 +152,26 @@ cb_r3	B3MASK
 cb_r3y	CONROWS $8000
 cb_v	CONRAM2
 cb_out	ldx #DEADBK+1		; on to the show bank, Y as it came
+	jmp XBANK
+
+; pialost: CONRAM2's over-voltage probe failed (framemac.asm's OVERVOLT:
+; P_PIAF, bank 1 not proved). The flow-first plan's Task 9, fix round 2,
+; ruling I-N1: from here the round is a bad-PIA round. Its bad way left
+; DDRB, bank 2's result, at the probe's own $00 or $04 (M-a: nothing read
+; is written back), so the show bank, which reads the store with no probe
+; (its rows, OSROW, its flow), is not entered again this round: the
+; verdict line as the PIA's failure makes it, two parts (bank 1 and the
+; PIA: MANY FAULTS), the port off, then NOPIABK from its round's start
+; (Y 0), the show bank's phrase dropped if one was about to play, as
+; cb_dr. (Its lines with bank 1 not proved are sent at the round's start,
+; so NOPIABK sends none: these are this round's.)
+pialost	ldx #ca_vm-ca
+	CONLOOP ca
+	CONOFF
+	lda #0
+	sta DMACTL
+	ldy #0
+	ldx #NOPIABK
 	jmp XBANK
 cb_end				; (deadtest.py --static: the code ends here)
 

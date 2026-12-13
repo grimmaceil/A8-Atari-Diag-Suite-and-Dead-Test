@@ -543,13 +543,14 @@ PIA's crumb on the border while it runs:
   so: bad with `$D303`'s bit 2 reading set after the $04 (no PIA on a bus
   that reads $FF, or a control register that won't clear), where a $00
   to `$D301` could reach port B's latch and the core's DDRB $FF would
-  drive it onto every pin. The cost: a PIA that fails once in a
-  PIA-good round loses DDRB's bank-2 result for that round (the next
-  round's RAM test sets it again); in the dead test a failed probe sends
-  the round to its bad-PIA banks at the next routing, and the suite's
-  boot (`piachk`, the cartridge's bank 0) writes no port B with the PIA
-  bad (`PIABAD`). `np-piadead-real-xl`, `-xe` (`--piadead --piareset
-  real`: port B's pins safe, never `BAD BIT 0` on an OS line).
+  drive it onto every pin. So after the bad way DDRB no longer holds bank
+  2's result (a PIA-good round's store) but $00 or $04, which a reader
+  would take for bank 2 good or its bit 2 bad: the callers see to it
+  (fix round 2: **A probe that fails mid-round**, below),
+  and the suite's boot (`piachk`, the cartridge's bank 0) writes no
+  port B with the PIA bad (`PIABAD`). `np-piadead-real-xl`, `-xe`
+  (`--piadead --piareset real`: port B's pins safe, never `BAD BIT 0` on
+  an OS line).
   The table's section 6.3 writes both control registers $00 every time
   (its N2) and keeps four values for its put-back; with A and X alone one
   value can be kept, so the one control register written is the one
@@ -721,7 +722,11 @@ its own after SPKBK (C15), assembled from the same sources with `NOPIA`:
 - **The words** come back from every word bank to the show bank
   (`speak.asm`'s `sp_back`), whose `spk_n` now asks `P_PIAF` first:
   failing, on to NOPIABK's phase with Y as it came (its own `spk_n`: no
-  probe, no ROM phase's node; `SN_OV` on to its tune). `sp_key` sets no
+  probe, no ROM phase's node; `SN_OV` on to its tune). Since Task 9's fix
+  round 2 NOPIABK's own words (their nodes, `SN_OVNP` for its
+  over-voltage line, `SN_KNP` for a key) and, with bank 1 proved, its
+  R_ROMBAD bit 5 mark go back to it before the probe (**A probe that fails
+  mid-round**, below). `sp_key` sets no
   PBCTL bit any more: node 1 itself says a key stopped the word (the
   show bank's `spdone`: `CPY #1`, then PACTL bit 1, the PIA-good round's
   START-released flag, kept until p1 5a; `build.py`'s `W_FIXED` 39 ->
@@ -871,14 +876,21 @@ failing.
   through the bad PIA and, read as no RAM, `rd_n`'s node page written in
   (`RIDPGSET`: PACTL and PBCTL bit 4) and out again (`rd_b`, or the hold's
   `rid_hd` after the words); the next frame or word asks again. And
-  since the fix round's M-a (`P_PIAF`'s bad way writes back nothing it
-  read): a PIA that fails one probe in a PIA-good round and passes a later
-  one (a flaky contact) has lost DDRB's bank-2 result for that round, so
-  the later readers (row 22's D4 rule, `rd_vn`'s masks) read bank 2's
-  mask as $00 or $04 (bank 2 good, or its bit 2 alone bad) until the next
-  round's RAM test sets it again: a keys row's text, or ($00) a line's
-  words left out (`rd_vp`: RAM in bank 2, so no words), no dead end. Closing it would take the
-  turns' banks twice over (a set built with `NOPIA`).
+  since fix round 1's M-a (`P_PIAF`'s bad way writes back nothing it
+  read), in the turns alone (fix round 2 hands every other bank's failed
+  probe on: **A probe that fails mid-round**, below):
+  a turn's probe that fails in a PIA-good round's lines leaves DDRB at its
+  own $00 or $04, and the turns' readers, each after a probe that passed
+  in the same frame or for the same phrase, read bank 2's mask so for the
+  rest of the round: row 22's D4 rule `NO GO (BANK 1)`, and with $00
+  (`rd_vp`: RAM in bank 2) no line's words, which is what a bad-PIA
+  round's lines do (their probe fails: `fr_kb`, `rd_vb`); with $04 the
+  words go on (`rd_vp` reads bank 3's, DDRA, which the probe doesn't
+  write). The next round's RAM test sets the store again; no dead end.
+  Closing it would take the turns' banks twice over (a set built with
+  `NOPIA`), or a bit that says "this round's PIA failed" carried through
+  the turns, which have none free (Y: the line, the fresh bit, the hold;
+  S: bank 1's result).
 Checks (`deadtest.py`; NOPICK with the RAM good): `np-rom-a0`, `-a1` and
 `-xl` (the RAM good, A0 or A1 at 0: the OS named, `PIA        BAD:
 REGISTER SELECT` spoken "pia bad" right after it, before the next round,
@@ -911,6 +923,85 @@ put-back two `STX` per register since the fix round: none on the bad way), five 
 PIA turn's, twice in the speech bank, and takes `rdisp`'s sticks at
 `RD_PG` and the speech bank's `RV_1G`, `RV_EG`; `static_ybit6` `SN_GO` by
 name. `sim.py --pialog`: the PIA write log.
+
+**A probe that fails mid-round** (Task 9's fix round 2, ruling I-N1: the
+re-review's I-N1, which fix round 1's M-a caused). `P_PIAF`'s bad way
+leaves DDRB at its own $00 or $04 (M-a: nothing read is written back), so
+in a PIA-good round a failed probe takes bank 2's result away: b100eaa's
+show bank went on reading DDRB with no probe after a failed one at row
+20 (`OVERVOLT`, every frame of a fault with bank 1 not proved): `BANK 2
+$4000-$7FFF  OK` on a bank with no RAM, rows 9-23 from $4000 (`OSROW`),
+and no ROM lines that round (`sk_pa`, `spdone`); a misread at a word's
+probe with bank 1 proved and bank 2 bad came out `DEAD TEST -- PASS`. The
+rule now: a probe that fails at any point of a PIA-good round makes the
+rest of that round a bad-PIA round, and after it nothing reads DDRB or
+DDRA as a result:
+- **The show bank** (`OVERVOLT` with `OVLOSTF`: framemac.asm): row 20's
+  probe and `fr_ov`'s failing go to `pialost`: the screen and the voice
+  off, NOPIABK from its round's start (Y 0), as the console bank's
+  `cb_dr`. `sp_np` (a word's probe) already went there.
+- **The console bank**: `CONRAM2`'s `OVERVOLT` failing goes to its
+  `pialost`: the verdict line `MANY FAULTS: CHECK THE POWER SUPPLY` (bank
+  1 and the PIA), the port off, NOPIABK from its round's start, the show
+  bank's phrase dropped. `cb_pr` (every way in) already went there; its
+  readers (`GOODPG`, `CONROWS`, `CONRAM1`) come after it in the same
+  visit, before `CONRAM2`.
+- **The speaker's bank** (SPKBK): `sq_o2`'s probe failing (the round's
+  start or the first pause: the RAM line) goes to `sq_pl`: the screen
+  off, SPKNPBK from its round's start; before, `sp_dlo` and SPKBK's own
+  `skf` and `spk_end` read the store on.
+- **The words come back to NOPIABK.** Every word bank hands back to the
+  show bank's `spk_n` (speak.asm's `sp_back`), whose probe sent a
+  bad-PIA round's word to NOPIABK only while it failed: an intermittent
+  PIA that passes it took NOPIABK's own words (its "check the power
+  supply", SN_OV then) into the PIA-good flow (the re-review's run:
+  NOPIABK at 2.51 s, its word, then the show bank's tune with `BANK 2
+  OK`). Now `spk_n` sends them back with no probe, by their nodes:
+  NOPIABK's phrases are the node space's last (`ST_B1NP` on: build.py's
+  `speech_asm`, `NPNODE` in build/ridbanks.asm), its over-voltage line
+  comes back as `SN_OVNP` (253), a key that stops one of its words as
+  `SN_KNP` (252: speak.asm's `sp_key` by the word's next node, 8 bytes in
+  every word bank, `W_FIXED`), and the ROM phase's pages stop below
+  `NPNODE` (`rid_speech_asm`). With bank 1 proved NOPIABK also speaks the
+  show bank's own phrases (stage A's for another part, or the rest of one
+  `sp_np` handed it): its `spk_n` marks the round in stage A's page,
+  R_ROMBAD bit 5 (stage A writes R_ROMBAD afresh each round; nothing else
+  reads bit 5; `static_show_stores` names the one write), and the show
+  bank's `spk_n` asks that mark, with bank 1 proved, before its probe.
+  With bank 1 not proved there is no RAM for a mark, so a word's probe
+  that fails there (`sp_nf`) drops the show bank's phrase and starts
+  NOPIABK from its round's start (Y 0), as `cb_dr`: before, NOPIABK
+  played the rest, whose words came back through the probe (the
+  misread run: the PIA-good `spdone`, `BANK 2 OK`, no ROM lines). A turn's
+  word whose probe fails goes the same way (the lines again from
+  NOPIABK's start; the lost DDRB then stops the turns' words, `rd_vp`).
+- **The turns** can't tell a PIA-good round's lines from a bad-PIA
+  round's (shared banks, no free bit): their readers each ask the probe
+  in the same frame (row 22's D4 rule) or for the same phrase (`rd_vp`;
+  the show bank's `spk_n` for a ROM node), and what a failed probe there
+  leaves is in **What is bounded, not closed** above.
+- **Not closed** (found here, older than M-a): a misread of the store
+  itself, `P_PIAF`'s first read of DDRB (`pf_d`), is put back on the ok
+  way, so a flaky PIA can still change bank 2's result once with no probe
+  failing (sim.py's first `--piaglitch`, which misread any $04 read,
+  turned a bank 2 mask of $04 into $00 this way: PASS). No probe can tell
+  a misread of a value it has no copy of.
+Checks: `np-glitch-noram`, `-xl`, `np-glitch-b1`, `-xl` (`--ram 0`, or
+bank 1's D5 stuck low with RAM above: after the misread NOPIABK's rows,
+`NOT PROVED`, `NOT CHECKED (PIA)`, `MANY FAULTS`, `NO GO (BANK 1)`, never
+`BANK 2 ... OK` that round, the ROM lines, the next round's own results),
+`np-glitch-con` (the console bank's `CONRAM2`), `np-glitch-word`, `-xl`
+(bank 1 proved, bank 2 bad, the misread between its phrase's words:
+never `BANK 2 ... OK` or `PASS`, the ROM lines), `np-glitch-phrase`,
+`-xl` (`--ram 0`, the misread after the show bank's phrase's first word:
+NOPIABK from its start), `pk-glitch` (POKEY out: SPKNPBK after the
+misread, then its turns): RED on b100eaa, all ten.
+`sim.py --piaglitch SECS`: the first read-back of DDRB within 40 cycles
+of a write of $04 (`P_PIAF`'s), at or after SECS, reads $00, once, its
+`pia glitch:` line with the time, bank and PC. Room: the show bank 946
+-> 902 bytes free, NOPIABK 2030 -> 2014, the console bank 4100 -> 4049,
+the words repacked (`W_FIXED` 41 -> 49), the ROM pages unchanged (their
+last node 238, `NPNODE` 245).
 
 **Stage A** runs when some bank passed: stage B goes to the bank built for
 the first good bank's page B (`SABASE`); it copies `ramcode.asm` (assembled
@@ -1939,7 +2030,10 @@ names its part, on screen, in words and on the serial console.
   and ran again by the probes: 48 nodes); any other byte is "pokey bad".
   The show bank's nodes now run to 244, of 254 at most (`SN_OV`, 255, is
   no phrase's): ten are left, and D3's and D4's phrases will need another
-  way (a node that jumps, or pages as the ROM phase has them).
+  way (a node that jumps, or pages as the ROM phase has them). (Since the
+  flow-first plan's Task 8 the bad-PIA round's phrases follow, 245-251,
+  and since its Task 9's fix round 2 252 and 253 are NOPIABK's `SN_KNP`
+  and `SN_OVNP`, 254 `SN_GO`: the nodes stop at 251, `speech_asm`.)
 - **With no RAM, the POKEY turn** (`romid/chips.asm`'s `T_POK`): the same
   checks in A, X and Y alone, the parts in Y (1 RANDOM, 2 timer 1, 4
   timer 2, 8 timers 3+4), the line by them (`rtpok`: `romidsym.asm`'s
@@ -4539,6 +4633,11 @@ cycles a scan line and a floating bus. It models:
   seconds S1,S2,...` line each (its bank, the instruction's address, the
   register, the count, the whole seconds it wrote in); `deadtest.py`'s
   `pia_writes(t0, t1, allow)` names each site by the bank's labels.
+  `--piaglitch SECS` (Task 9's fix round 2: a PIA with an intermittent
+  contact): the first read of DDRB within 40 CPU cycles of a write of $04
+  to it (`P_PIAF`'s read-back, never a result kept there), at or after
+  SECS, reads $00, once; a `pia glitch: DDRB read $00 (holds $04) at T s
+  (bank B, $PC)` line says where it fell (`np-glitch-*`, `pk-glitch`).
   Not checked on real hardware
 - a timer 4 that dies in the middle of a round (`--pokeyt4from SECS`:
   it never runs out from SECS on) and no ANTIC at all (`--noantic`, the

@@ -2250,6 +2250,77 @@ CHECKS = {
                                  ('out', '!BAD BIT 0', 60),
                                  ever(re.escape(line('OS $C000', 'REV 3', 'PASS')), 60)])
        for m, mach in (('xl', XL3), ('xe', XE3))},
+    # The fix round 2's I-N1: one PIA misread (sim.py --piaglitch: the first
+    # read-back of P_PIAF's $04 at or after SECS reads $00) in a PIA-good
+    # round with bank 1 not proved. Since M-a the failed probe leaves DDRB,
+    # bank 2's result, at its own $00: b100eaa's show bank went on reading
+    # it, row 20's OVERVOLT the probe (BANK 2 OK on a bank with no RAM, rows
+    # 9-23 gone, DEAD TEST -- PASS with bank 2 bad, no ROM lines that round).
+    # Ruling I-N1: a probe that fails makes the rest of the round a bad-PIA
+    # round: NOPIABK's rows (bank 1 NOT PROVED, banks 2 and 3 NOT CHECKED
+    # (PIA), MANY FAULTS, NO GO (BANK 1)), its words coming back to it (the
+    # show bank's spk_n: their nodes, SN_OVNP), then the ROM lines (with RAM
+    # in bank 2 too, which a PIA-good round never shows), and the next round
+    # as before. 'out': the glitch fell where it was meant to (vacuity).
+    # - noram: --ram 0, the misread at row 20's probe (2.5 s), the 400/800
+    #   and the XL;
+    # - b1: bank 1's D5 stuck low, RAM above (banks 2 and 3 OK before the
+    #   misread), the same; the XL's at 3.5 s (its results from 3.0 s);
+    # - con: the console bank's verdict probe (CONRAM2's OVERVOLT, 1.6 s:
+    #   its lines at the round's start), MANY FAULTS the line it sends;
+    # - word: bank 1 proved, bank 2 with a bit stuck (its phrase): the
+    #   misread at spk_n's probe between its words, the rest of the phrase
+    #   NOPIABK's by R_ROMBAD bit 5 (show.asm's sp_m): never BANK 2 OK or
+    #   PASS (b100eaa: DEAD TEST -- PASS, BANK 2 OK);
+    # - phrase: --ram 0, the misread at spk_n's probe after the first word
+    #   of the show bank's own phrase (8.3 s): with bank 1 not proved its
+    #   phrase is dropped, NOPIABK from its round's start (show.asm's sp_nf;
+    #   b100eaa: NOPIABK played the rest, whose words came back through the
+    #   probe into the PIA-good spdone: BANK 2 OK, no ROM lines);
+    # - pk-glitch: POKEY out, --ram 0: the speaker's bank's probe at its
+    #   first pause (sq_o2) fails: on in SPKNPBK, then its turns.
+    **{f'np-glitch-{r}{x}': ('diag-cart-8mbit.car', mach + ram + ['--piaglitch', str(g)] + NOPICK,
+                             [('out', 'pia glitch: DDRB read $00', g + 1),
+                              (g + 1, g + 8, 'BANK 1 $0000-$3FFF  NOT PROVED'),
+                              (g + 1, g + 8, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                              (g + 1, g + 8, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
+                              (g + 1, g + 8, 'NO GO (BANK 1)'),
+                              (g + 0.1, 44, '!BANK 2 $4000-$7FFF  OK'),
+                              (12.5, 22, osl), (44, end, 'DEAD TEST -- FAULT')])
+       for r, ram, g in (('noram', ['--ram', '0'], 2.5), ('b1', ['--stuck', '1:5:0'], 2.5),
+                         ('con', ['--ram', '0'], 1.6))
+       for x, mach, osl, end in (('', [], 'OS $D800   REV A/B, ANY    PASS', 52),
+                                 ('-xl', XL3, 'OS $C000   REV 3           PASS', 64))
+       if not (r == 'con' and x)},
+    'np-glitch-b1-xl': ('diag-cart-8mbit.car', XL3 + ['--stuck', '1:5:0', '--piaglitch', '3.5'] + NOPICK,
+                        [('out', 'pia glitch: DDRB read $00', 4.5),
+                         (4.5, 11.5, 'BANK 1 $0000-$3FFF  NOT PROVED'),
+                         (4.5, 11.5, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                         (4.5, 11.5, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
+                         (4.5, 11.5, 'NO GO (BANK 1)'),
+                         (3.6, 44, '!BANK 2 $4000-$7FFF  OK'),
+                         (12.5, 22, 'OS $C000   REV 3           PASS'),
+                         (50, 64, 'DEAD TEST -- FAULT')]),
+    **{f'np-glitch-word{x}': ('diag-cart-8mbit.car', mach + ['--stuck', '2:3:0', '--piaglitch', str(g)]
+                              + NOPICK,
+                              [('out', 'pia glitch: DDRB read $00', g + 1),
+                               never(r'BANK 2 \$4000-\$7FFF  OK', 60), never('DEAD TEST -- PASS', 60),
+                               (g + 2, g + 9, osl)])
+       for x, mach, g, osl in (('', [], 12.5, 'OS $D800   REV A/B, ANY    PASS'),
+                               ('-xl', XL3, 13.0, 'OS $C000   REV 3           PASS'))},
+    **{f'np-glitch-phrase{x}': ('diag-cart-8mbit.car', mach + ['--ram', '0', '--piaglitch', '8.3']
+                                + NOPICK,
+                                [('out', 'pia glitch: DDRB read $00', 9.3),
+                                 (9.5, 16, 'BANK 1 $0000-$3FFF  NOT PROVED'),
+                                 (9.5, 16, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                                 (9.5, 16, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
+                                 never(r'BANK 2 \$4000-\$7FFF  OK', 50), (18.5, 26, osl),
+                                 (50, 62, 'DEAD TEST -- FAULT')])
+       for x, mach, osl in (('', [], 'OS $D800   REV A/B, ANY    PASS'),
+                            ('-xl', XL3, 'OS $C000   REV 3           PASS'))},
+    'pk-glitch': ('diag-cart-8mbit.car', ['--nopokey', '--ram', '0', '--piaglitch', '3'] + NOPICK,
+                  [('out', 'pia glitch: DDRB read $00', 9), ('fn', 9, enters(7, 2, 'SPKNPBK')),
+                   (17, 22, 'OS $D800   REV A/B, ANY    PASS')]),
     # A1 at 0 or 1 from power-on with no RAM (FX12; the folded
     # rid-pia-a1-noram*, Task 6's known gaps): the round comes round, the
     # PIA's line shows and is heard every round: on a 400/800's varying bus
@@ -5660,7 +5731,11 @@ def static_show_stores(table):
     two show banks LIVE's numbers on the live input row (row 13, B+160 to
     B+199 in the first good bank's page, B $0400, $4000 or $8000:
     framemac.asm; NOPIABK's in $0400's alone) and the 8K check's STA $3F00
-    (frame.asm); and each one's ho_go's $033D-$033F (the XL/XE OS's
+    (frame.asm); NOPIABK's one STA $0813 in its spk_n (sp_n0 to sp_nm),
+    right after LDA $0813, ORA #$20 and behind a B1MASK (TSX, TXA, BNE to
+    sp_nm): R_ROMBAD bit 5, the round's mark that the rest of it is
+    NOPIABK's (Task 9's fix round 2, ruling I-N1: the show bank's spk_n asks
+    it before its probe); and each one's ho_go's $033D-$033F (the XL/XE OS's
     warm-start bytes, after the gate). No zero page."""
     bad, said = [], []
     goers = go_banks()
@@ -5679,7 +5754,7 @@ def static_show_stores(table):
         tail = code.find(bytes([0x4C, 0xE0, 0xBF]), go - 0xA000) + 0xA000
         live = {b + c for b in ((0x0400,) if bank == syms.get('NOPIABK')
                                 else (0x0400, 0x4000, 0x8000)) for c in range(160, 200)}
-        named = {'FX1': [], 'LIVE': [], '8K': [], 'HO_GO': []}
+        named = {'FX1': [], 'LIVE': [], '8K': [], 'HO_GO': [], 'MARK': []}
         spk = 'SPK_LOOP' in lab
         for pc, mnem, mode, arg in lst_stores(path.with_suffix('.lst'), table):
             zp = mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny')
@@ -5694,6 +5769,12 @@ def static_show_stores(table):
                 named['8K'].append(pc)
             elif sta and 0x033D <= arg <= 0x033F and go <= pc < tail:
                 named['HO_GO'].append(pc)
+            elif (sta and arg == R_ROMBAD0 and bank == syms.get('NOPIABK')
+                  and lab.get('SP_N0', 0x10000) <= pc < lab.get('SP_NM', 0)
+                  and code[pc - 0xA000 - 9:pc - 0xA000] == bytes(
+                      [0xBA, 0x8A, 0xD0, lab['SP_NM'] - (pc - 5), 0xAD, R_ROMBAD0 & 0xFF,
+                       R_ROMBAD0 >> 8, 0x09, 0x20])):
+                named['MARK'].append(pc)
             else:
                 bad.append(f'dead{bank} ${pc:04X} {mnem} ${arg:04X} ({mode})')
         if len(named['FX1']) != (bank not in shows):
@@ -5701,11 +5782,15 @@ def static_show_stores(table):
                        + ("FX1's one" if bank not in shows else "none (the speaker banks' alone)"))
         if not named['LIVE'] if bank in shows else named['LIVE']:
             bad.append(f"dead{bank}: LIVE's stores {len(named['LIVE'])}")
+        if len(named['MARK']) != (bank == syms.get('NOPIABK')):
+            bad.append(f"dead{bank}: {len(named['MARK'])} marks (R_ROMBAD bit 5), not "
+                       + ("NOPIABK's one" if bank == syms.get('NOPIABK') else 'none'))
         said.append(f"dead{bank}: FX1's {len(named['FX1'])}, "
                     f"LIVE's {len(named['LIVE'])}, the 8K check's {len(named['8K'])}, "
-                    f"ho_go's {len(named['HO_GO'])}")
+                    f"ho_go's {len(named['HO_GO'])}, the mark's {len(named['MARK'])}")
     print(f"the writes below $A000 of the show bank, SPKBK, NOPIABK and SPKNPBK: to stage A's "
-          f"results only FX1's in spk_loop, behind a RAMOK ({'; '.join(said)}); "
+          f"results only FX1's in spk_loop, behind a RAMOK, and NOPIABK's mark in its spk_n, "
+          f"behind a B1MASK ({'; '.join(said)}); "
           f'no other: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
@@ -5947,8 +6032,9 @@ def static_nopia(table):
 YNODE = ('SPK_N', 'SPK_C')          # a phrase's node in Y: show.asm's spk_n, spk_c
 
 
-YASK = ('#OV_ASK', '#SN_OV', '#NP_PIAE', '#SN_GO')   # (show.asm: Task D1; NOPIABK's spdone:
-                                                    # Task 8; spk_n's "go on" Y: Task 9)
+YASK = ('#OV_ASK', '#SN_OV', '#NP_PIAE', '#SN_GO',  # (show.asm: Task D1; NOPIABK's spdone:
+        '#NPNODE', '#SN_OVNP', '#SN_KNP')           # Task 8; spk_n's "go on" Y: Task 9;
+                                                    # NOPIABK's own nodes: its fix round 2)
 
 
 def static_ybit6():

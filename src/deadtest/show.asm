@@ -22,6 +22,9 @@
 	.if [.not .def STANDALONE] .and [.not .def ROMID]
 	.error "the show bank is the cartridge's (ROMID: the ROM phase) or the standalone's (STANDALONE)"
 	.endif
+	.if [.not .def STANDALONE] .and [.not .def NOPIA]
+OVLOSTF	= 1			; (framemac.asm's OVERVOLT: a failed probe to pialost)
+	.endif
 
 ; The tune's kinds (T_*), the signals' tables' macros (build/signals.asm)
 ; and the codes this build takes (V16_*): kinds.asm, shared with the
@@ -159,7 +162,11 @@ sh_tune				; (deadtest.py --static: the probes end here)
 	jmp fr_ov
 sh_ovy	ldx #RIDW_check_supply
 	lda #RIDWI_check_supply
+	.ifdef NOPIA
+	ldy #SN_OVNP		; (NOPIABK's own: spk_n sends it back here, no
+	.else			; probe: Task 9's fix round 2)
 	ldy #SN_OV
+	.endif
 	jmp XBANK
 sh_ovn
 	.endif
@@ -539,10 +546,15 @@ spk_c
 ; probe (the flow-first plan's Task 8, call C12): failing, the round is a
 ; bad-PIA round (NOPIABK's own phrase, or this bank's with a PIA that let
 ; go since the console bank's probe): on to NOPIABK's phase with Y as it
-; came, its spk_n there (no flag kept in the PIA, none read from it: F5).
-; A turn speaks only after the probe passed (romid/turn.asm's rd_v), so no
-; turn's node comes here with it failing. (NOPIABK's own spk_n: no probe,
-; no ROM phase's node.)
+; came, its spk_n there (no flag kept in the PIA, none read from it: F5);
+; since Task 9's fix round 2 that with bank 1 proved alone, and with it not
+; proved this bank's phrase is dropped, NOPIABK from its round's start
+; (sp_nf). A turn speaks only after the probe passed (romid/turn.asm's
+; rd_v); one whose PIA fails between its words goes the same way (its node
+; is no NOPIABK node). (NOPIABK's own spk_n: no probe,
+; no ROM phase's node.) Before the probe (Task 9's fix round 2): NOPIABK's
+; own words and, with bank 1 proved, any word after its mark go back to it
+; with no probe (sp_n0 below): an intermittent PIA would pass the probe.
 spk_n	cpy #SN_GO		; the "go on" entry (the flow-first plan's Task 9):
 	bne sp_n0		; a fresh press in a ROM-phase turn, or one that
 	RAMOK handover		; stopped a turn's word, with bank 1 proved
@@ -551,14 +563,55 @@ spk_n	cpy #SN_GO		; the "go on" entry (the flow-first plan's Task 9):
 	jmp XBANK		; RAMOK asked again (R31; else the next round)
 sp_n0
 	.ifdef NOPIA
-	cpy #SN_OV		; the over-voltage line is over: on to the tune
+; (Task 9's fix round 2, ruling I-N1: with bank 1 proved a word NOPIABK
+; plays can be of the show bank's own phrases: stage A's for another part,
+; or the rest of one the show bank began, sp_np. They come back through the
+; show bank's spk_n, so the round's mark that the rest of it is NOPIABK's
+; goes in stage A's page, RAM proved this round: R_ROMBAD bit 5, which that
+; spk_n asks before its probe. Stage A writes R_ROMBAD afresh each round,
+; and nothing else reads bit 5. With bank 1 not proved NOPIABK speaks only
+; its own phrases: their nodes say so.)
+	B1MASK
+	bne sp_nm
+	lda $0400+$413
+	ora #$20
+	sta $0400+$413
+sp_nm	cpy #SN_OVNP		; the over-voltage line is over: on to the tune
 	bne sp_o
 	jmp sh_ovn
-sp_o
+sp_o	cpy #SN_KNP		; a key stopped one of its own phrase's words
+	bne sp_o1		; (speak.asm's sp_key): node 1
+	ldy #1
+sp_o1
 	.else
-	P_PIAF sp_g,sp_np,sp_np
+; Back to NOPIABK with no probe (Task 9's fix round 2, ruling I-N1): a word
+; of its own phrases (their nodes, NPNODE on, its over-voltage line's
+; SN_OVNP, a key's SN_KNP: build.py), or with bank 1 proved its mark
+; (R_ROMBAD bit 5: its spk_n) for a phrase of this bank's nodes. A probe that an
+; intermittent PIA passes would take them into this bank's PIA-good flow,
+; which reads DDRB as bank 2's result: a probe that failed this round left
+; it at its own $00 or $04 (M-a).
+; The probe failing (sp_nf): with bank 1 proved NOPIABK plays the rest of
+; the phrase (its spk_n marks the round); with it not proved this bank's
+; phrase is dropped and NOPIABK starts from its round's start (Y 0), as the
+; console bank's cb_dr: there is no mark without RAM, and NOPIABK playing
+; the rest would send its words back here, where the probe could pass.
+	cpy #NPNODE
+	bcc sp_m
+	cpy #SN_GO		; (NPNODE to SN_OVNP; SN_GO went above, SN_OV is
+	bcs sp_m		; this bank's own over-voltage line)
 sp_np	ldx #NOPIABK
 	jmp XBANK
+sp_nf	B1MASK
+	beq sp_np
+	ldy #0
+	beq sp_np		; (always: Y 0)
+sp_m	B1MASK
+	bne sp_p
+	lda $0400+$413
+	and #$20
+	bne sp_np
+sp_p	P_PIAF sp_g,sp_nf,sp_nf
 sp_g
 	.ifdef ROMID		; (deadtest.py --static walks this, up to sp_v)
 	cpy #SN_OV		; the over-voltage line is over (show's sh_ovy; no
@@ -706,6 +759,29 @@ DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
 .macro ROW9
 	OSROW $3C0,fr_o9
 .endm
+
+; pialost: the kernel's over-voltage probe failed (framemac.asm's OVERVOLT,
+; row 20 every frame of a fault with bank 1 bad, and fr_ov before the tune:
+; P_PIAF there). The flow-first plan's Task 9, fix round 2, ruling I-N1: a
+; P_PIAF that fails at any point of a PIA-good round makes the rest of
+; that round a bad-PIA round. Its bad way writes back nothing it read
+; (M-a), so DDRB, bank 2's result, holds the probe's own $00 or $04 now,
+; which the kernel's rows 6 and OSROW and this bank's flow (sk_pa, spkf,
+; spdone) would read as bank 2's mask (BANK 2 OK on a bank with no RAM,
+; rows 9-23 from $4000, no ROM phase). So nothing here reads the store
+; again: the screen off (this bank's display list), the voice off, and
+; NOPIABK from its round's start (Y 0), as the console bank's cb_dr: its
+; rows by S, the PIA's code and line last; the next round's probe asks
+; again.
+	.ifndef NOPIA		; (NOPIABK's OVERVOLT is OVERVOLTNP: no probe)
+pialost	lda #0
+	sta DMACTL
+	lda #AUD_OFF
+	sta AUDC1
+	ldy #0
+	ldx #NOPIABK
+	jmp XBANK
+	.endif
 
 ; sh_spk: POKEY out (show's probes failed; the design's check 3): the
 ; speaker's round, in a bank of its own (spkbank.asm, SPKBK: the flow-first

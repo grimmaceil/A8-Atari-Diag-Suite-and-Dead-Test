@@ -220,6 +220,17 @@ The other chips' faults (the dead test's chip checks):
                            written (the ports and control registers work)
   --nopia                  no PIA at all: $D300-$D3FF read the machine's own
                            empty bus (below) and keep nothing
+  --piaglitch SECS         one misread (a PIA with an intermittent contact):
+                           the first read of DDRB ($D301, PBCTL bit 2 = 0) at
+                           or after SECS seconds within 40 CPU cycles of a
+                           write of $04 to it (the dead test's PIA probe's
+                           test value, probe.asm's P_PIAF: its read-back, a
+                           few instructions on; never a read of a result
+                           kept there, even a $04 one) reads $00, once;
+                           every other read as written. A pia glitch: line
+                           gives its time, bank and PC (the flow-first
+                           plan's Task 9, fix round 2: a probe that fails
+                           once in a PIA-good round)
   --nogtia                 no GTIA at all: $D000-$D0FF read the machine's own
                            empty bus (CONSOL, TRIG0-3, the collisions, PAL)
                            and writes there are lost (no colour logged, the
@@ -753,6 +764,8 @@ class Atari:
         self.nopokeyline = 0     # --nopokeyat: from this line on (0: power-on)
         self.nogtialine = 0      # --nogtiaat: the same for GTIA
         self.piadead = False
+        self.piaglitch = None    # --piaglitch: the line from which one DDRB read of $04 reads $00
+        self.ddrb4 = None        # (--piaglitch: the CPU cycle of DDRB's last write of $04)
         self.nopia = False       # --nopia, --nogtia: the chip not there (iobus())
         self.nogtia = False
         self.amask = 0           # --piaa0, --piaa1 (piaa()): the address bits
@@ -1295,6 +1308,15 @@ class Atari:
                 return self.regs.get(a, 0x3C) & 0x3F   # IRQ flags, 6-7: none)
             if a == 0xD301:
                 if not self.regs.get(0xD303, 0x3C) & 4:
+                    if (self.piaglitch is not None and self.line >= self.piaglitch
+                            and self.ddrb4 is not None and self.ddrb == 0x04
+                            and self.mpu.processorCycles - self.ddrb4 < 40 and not self.piadead):
+                        self.piaglitch = None        # --piaglitch: once
+                        print(f'pia glitch: DDRB read $00 (holds $04) at '
+                              f'{self.line / LINES_PER_MS / 1000:.3f} s (bank '
+                              f'{self.carbank if self.caron else "-"}, '
+                              f'${self.mpu.pc:04X})')
+                        return 0x00
                     return 0xFF if self.piadead else self.ddrb   # PBCTL bit 2 = 0: DDRB
                 if not self.xl:
                     return 0xFF          # 400/800: joystick ports 3 and 4, nothing in
@@ -1471,6 +1493,7 @@ class Atari:
                 self._carsel(a, v)
             if a == 0xD301 and not self.regs.get(0xD303, 0x3C) & 4:
                 self.ddrb = v
+                self.ddrb4 = self.mpu.processorCycles if v == 0x04 else None
                 self.pins_seen()
                 return
             if a == 0xD300:
@@ -2420,6 +2443,9 @@ def _main():
                     "and --floatnoise's too (5 and 11 if not); with --cycles, RANDOM's numbers "
                     "(13 + 6997 N, 13 if not given)")
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
+    ap.add_argument('--piaglitch', type=float, default=None, metavar='SECS',
+                    help='one misread: the first DDRB read at or after SECS s while it holds '
+                    "$04 (the PIA probe's test value) reads $00, once (pia glitch: line)")
     ap.add_argument('--nopia', action='store_true',
                     help="no PIA: $D300-$D3FF read the machine's empty bus (400/800: "
                     '--emptyread, $D3 by default; XL/XE: $FF; 130XE: anything) and keep nothing')
@@ -2662,6 +2688,8 @@ def _main():
         b = 1 << int(m[1])
         hw.vand, hw.vor = (hw.vand & ~b & 0xFF, hw.vor & ~b) if m[2] == '0' else (hw.vand, hw.vor | b)
     hw.gtiadead, hw.pokeydead, hw.piadead = a.gtiadead, a.pokeydead, a.piadead
+    if a.piaglitch is not None:
+        hw.piaglitch = int(a.piaglitch * 1000 * LINES_PER_MS)
     hw.nopokey = a.nopokey or a.nopokeyat is not None
     if a.nopokeyat is not None:
         if a.nopokey:

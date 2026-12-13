@@ -35,11 +35,22 @@ name, and every screen shows it at the right of the title bar.
       every round named a good OS `BAD BIT 0`. A failed check now writes
       back nothing it read, and the OS is named right (`np-piadead-real-xl`,
       `-xe`).
+    - A PIA that fails its check once in the middle of a round (a loose
+      contact) makes the rest of that round the bad-PIA round: its screen
+      (`NOT CHECKED (PIA)`, `MANY FAULTS`), its words and then the lines.
+      Since the check above no longer puts back what it read, the round's
+      bank 2 result was gone after such a failure, and the results went on
+      reading it: `BANK 2 ... OK` on a bank with no RAM, the lower rows
+      gone, no lines that round, or even `DEAD TEST -- PASS` with bank 2
+      bad. The bad-PIA round's own words now come back to it whatever the
+      PIA does meanwhile (`np-glitch-*`, `pk-glitch`; `sim.py
+      --piaglitch`: one misread of the PIA's check).
     Checks: `np-rom-*`, `np-rom-out-*`, `np-nostate*` (`sim.py --pialog`:
     every write to the PIA by where it comes from), `np-turn-key*`,
     `np-turn-key-noram`, `np-turn-held*`, `np-a1-noram*`, `np-a1h-noram*`
     (the folded `rid-pia-a1-noram*`), `np-turn-rows*`, `np-pia-code*`,
-    `crumb-order-np*`, `go-nopia-noise-*-line`; the known gaps 12 -> 1 (`pk-late-pass-xl-nokey`,
+    `crumb-order-np*`, `go-nopia-noise-*-line`, `np-glitch-*`,
+    `pk-glitch`; the known gaps 12 -> 1 (`pk-late-pass-xl-nokey`,
     Task 11's). No bank taken (the lines' screens' rows freed the room).
   - **ANTIC's one-cycle top is a good top: no false `ANTIC BAD`** (the
     specific-diagnoses plan's Task V1). On the frame's last line VCOUNT

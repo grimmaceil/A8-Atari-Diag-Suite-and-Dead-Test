@@ -162,8 +162,9 @@ sq_c0	jmp skind		; the code from the start
 ; 3's; else RAM PASS (build/dtextspk.asm: 28 ready-made lines, sp_rl and
 ; sp_rh their lists, SPR_<name> their numbers). With the PIA bad (P_PIAF,
 ; asked first: its writes are failsafe) banks 2 and 3's results are not to
-; be read from it: no RAM line then (sp_dlo; SPKNPBK, the bad-PIA round's
-; speaker, never has one: the flow-first plan's Task 8).
+; be read from it: the round goes on in SPKNPBK, the bad-PIA round's
+; speaker, which has no RAM line (sp_dlo: the flow-first plan's Task 8;
+; the hand-on, sq_pl, its Task 9's fix round 2).
 ; Over-voltage first (framemac.asm's OVERVOLT, with POKEY one part already:
 ; the specific-diagnoses plan's Task D1): POKEY bad and another unrelated
 ; part, and the verdict, MANY FAULTS: CHECK THE POWER SUPPLY, is the first
@@ -182,10 +183,23 @@ sq_o	cpy #0			; the first pause: the RAM's screen (below)
 	OVERVOLT sq_mo,1	; the round's start: over-voltage, the verdict's
 sq_o2
 	.ifndef NOPIA		; (SPKNPBK, the bad-PIA round: no RAM line, no probe:
-	P_PIAF sq_or,sq_op,sq_op	; which code runs says it, F5)
-	.endif
-sq_op	SETDL sp_dlo
+	P_PIAF sq_or,sq_pl,sq_pl	; which code runs says it, F5)
+; sq_pl: the probe failed (the flow-first plan's Task 9, fix round 2,
+; ruling I-N1): from here the round is a bad-PIA round. Its bad way left
+; DDRB, bank 2's result, at its own $00 or $04 (M-a), and this bank reads
+; the store with no probe (skind's skf, spk_end; sq_or at the next pause
+; after a probe that passes), so it goes on in SPKNPBK, the bad-PIA round's
+; speaker, from its round's start (Y 0): the screen off (this bank's
+; display list) first.
+sq_pl	lda #0
+	sta DMACTL
+	ldy #0
+	ldx #SPKNPBK
+	jmp XBANK
+	.else
+	SETDL sp_dlo
 	jmp sq_on
+	.endif
 sq_m	RAMOK sq_mp		; (with the RAM passed the detail row too: Task D2)
 	SETDL sp_dlm
 	jmp sq_on

@@ -247,6 +247,16 @@ CB_NP	= $4E
 ; (NOPIABK's pause runs the ROM phase with bank 1 proved; a PIA-good round
 ; with it proved never does, and POKEY out's turns are the plain show),
 ; and stage A ran from $0400 that round, told (its R_ROMBAD bit 4).
+; A PIA-good round's show bank and console bank (their includer defines
+; OVLOSTF and a label pialost, before the expansion): a failed P_PIAF here
+; goes to pialost, not to many: from there the rest of the round is a
+; bad-PIA round, NOPIABK (the flow-first plan's Task 9, fix round 2,
+; ruling I-N1: P_PIAF's bad way writes back nothing it read, so DDRB, bank
+; 2's mask, holds the probe's own $00 or $04 after it, and the kernel's
+; rows, OSROW and the show's flow would read that as bank 2's result). A
+; turn's (RIDTURN) keeps many: its readers of the store each ask P_PIAF in
+; the same frame (row 22) or for the same phrase (rd_v), and the speaker's
+; bank (the second argument) has no probe here.
 ; Uses A and X; Y untouched (the kernel's state).
 ; The time: with the RAM passed about 60 cycles; else P_PIAF's 105 and
 ; P_GTIA0's 100, about 215 (the kernel has row 19's last six scan lines
@@ -263,7 +273,11 @@ ov_b
 	.if :0>1
 	jmp :1			; (the speaker's bank: the RAM and POKEY)
 	.else
+	.ifdef OVLOSTF
+	P_PIAF ov_g,pialost,pialost	; (failed: the rest of the round is
+	.else				; NOPIABK's: fix round 2, I-N1)
 	P_PIAF ov_g,ov_m,ov_m
+	.endif
 ov_m	jmp :1
 ov_g	P_GTIA0 ov_m
 	jmp ov_n

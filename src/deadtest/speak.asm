@@ -156,7 +156,12 @@ wq_n
 ; sp_key: a key stopped the word, A = the byte just played: its level down
 ; to 0 a step every WRAMP scan lines (no click), then node 1 (the show
 ; bank's and the speech bank's "a key stopped it": no PIA bit since the
-; flow-first plan's Task 8, build.py's W_FIXED).
+; flow-first plan's Task 8, build.py's W_FIXED); a word of the bad-PIA
+; round's own phrases (Y, its next node, NPNODE or more: build.py's
+; speech_asm puts them last) SN_KNP instead, which the show bank's spk_n
+; sends back to NOPIABK with no PIA probe (Task 9's fix round 2, ruling
+; I-N1: node 1 doesn't say whose phrase it stopped, and the probe would
+; take it into the PIA-good flow when an intermittent PIA passes it).
 sp_key	and #$0F
 	ora #$10
 sk_l	cmp #$10
@@ -169,6 +174,10 @@ sk_w	sta WSYNC
 	bne sk_w
 	sta AUDC1
 	beq sk_l
-sk_x	ldy #1
+sk_x	cpy #NPNODE		; (a ROM-phase node is below it: rid_speech_asm;
+	bcc sk_1		; SN_OV's word, no key's, WPAGEQ)
+	ldy #SN_KNP
+	bcs sp_back		; (always: C set)
+sk_1	ldy #1
 sp_back	ldx #DEADBK+1		; back to the show bank, Y the node
 	jmp XBANK
