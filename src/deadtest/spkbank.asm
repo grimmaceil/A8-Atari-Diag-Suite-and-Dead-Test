@@ -28,10 +28,17 @@
 ; sq_mo, before the RAM's: Task D1). With nothing of POKEY's it needs
 ; no frame kernel: its screen is a display list ANTIC runs by itself
 ; (sp_dl), the title row (main.asm's scr, screen0.asm), one line (text.txt's
-; SPK: build/dtextspk.asm) and the font (main.asm: FONTAT). No RAM, no
-; stack, no zero page, but stage A's results read with the RAM passed,
-; FX1's store, and ho_go's (deadtest.py --static walks
-; it: static_speaker, static_handover, static_show_stores).
+; SPK: build/dtextspk.asm) and the font (main.asm: FONTAT). Where a RAM page
+; passed, the results page instead (the flow-first plan's Task 11, call
+; C16: the console bank built it in that page, conbank.asm's PGB; sq_scr
+; shows it, every result on screen while the code plays). POKEY there with
+; a part bad (its timer 4 dead, say: the flow-first plan's Task 11): the
+; keyboard read where C5 trusts it (spk_k: P_POKEYQ and P_TIMER2), and the
+; first pause speaks the fault's phrase where POKEY's voice works
+; (sk_pa). No RAM, no stack, no zero page, but stage A's results
+; read with the RAM passed, the results page's marker (sq_scr), FX1's
+; store, and ho_go's (deadtest.py --static walks it: static_speaker,
+; static_handover, static_show_stores).
 	icl 'framemac.asm'	; (ISFAULT, RAMOK, SETDL)
 	icl 'probe.asm'		; (P_POKEYOUT: main.asm's handover, its POKEY gate;
 				; P_PIAF: sq_o's and sq_eo's)
@@ -53,41 +60,79 @@ sb_x
 sk_col	SG_SK_COL
 
 ; skind: kind X at Y's position (the show bank's position logic, the
-; same file); sk_pa: a pause position is a pause, no more (the words and
-; the ROM phase's lines are timed on POKEY).
+; same file); sk_pa: a pause position (below).
 ; The first pause's note in an over-voltage round (framemac.asm's OVERVOLT;
 ; the specific-diagnoses plan's Task D1): the code is over, and the screen
 ; is chosen again (sq_p3, sq_scr with Y not 0): with POKEY out the RAM's
 ; screen follows the verdict's for the three pauses (sq_o).
 	icl 'skind.asm'
+; The pauses (the flow-first plan's Task 11). The first speaks the fault's
+; phrase where POKEY's voice works (P_POKEY0 and P_LINE pass: POKEY there,
+; its timer 4 dead, say): to the show bank's phase 0 with A SPK_PICK
+; (framemac.asm; main.asm's phase: its spkf picks the phrase from the
+; results, through the console bank to its spk_n), whose spdone after it
+; finds POKEY's timer dead (P_TIMER): with no RAM anywhere the ROM phase,
+; else the next round. The START-released bit (Y bit 7) isn't carried: a
+; key while the words play only stops them, and the next round's code
+; reads the keys again. With no voice (POKEY out) it is a pause, and in an
+; over-voltage round the screen is chosen again (sq_p3, below). The
+; bad-PIA round's speaker (SPKNPBK) has no words (NOPIABK's phase 0 has
+; many ways in: no SPK_PICK there). The second and third pauses, with no
+; RAM anywhere, run the ROM phase's turns (sq_eo: rid_go), as the show
+; bank's pauses do; with RAM they are pauses.
 sk_pa	cmp #1
-	bne sk_pp
-	tya
+	beq sk_p1
+	jmp sk_p2
+sk_p1	tya
+	lsr
+	bcc sk_p1n
+	jmp sk_pp		; (its gap)
+sk_p1n
+	.if [.def SPEECH] .and [.not .def NOPIA]
+	P_POKEY0 sk_nv		; POKEY's voice: there, and its line clock (timers
+	P_LINE sk_nv		; 1+2: the turns' voice probe, romid/turn.asm)
+	lda #0			; (the screen off: the show bank's display list is
+	sta DMACTL		; not this bank's; the words keep it off)
+	lda #SPK_PICK
+	ldy #0
+	ldx #DEADBK+1
+	jmp XBANK
+sk_nv
+	.endif
+	OVERVOLT sq_p3,1
+	jmp sk_pp
+sk_p2	tya
 	lsr
 	bcs sk_pp		; (its gap)
-	OVERVOLT sq_p3,1
+	B1MASK			; with no RAM anywhere: the turns now
+	beq sk_pp
+	B2MASK
+	beq sk_pp
+	B3MASK
+	beq sk_pp
+	jmp sq_eo
 sk_pp	ldx #T_PAUSE
 	jmp skret
 
 ; The speaker (POKEY out: the show bank's probes failed; the design's
 ; check 3). In the tune's place, with nothing of POKEY's: the title row
 ; and one ready-made line (text.txt's SPK), from a display list ANTIC runs
-; by itself (sp_dl); the code on GTIA's speaker, CONSOL bit 3, bits 0-2
-; written 0 (the Altirra Hardware Reference Manual, p 436). On a 400/800
-; that is the speaker inside the case; on an XL/XE it is in the TV's sound.
-; Every beep and gap is a counted loop in A and X (no POKEY timer, no
-; VCOUNT, no WSYNC). Which beep: the tune's own position logic (skind.asm,
-; this bank's copy): skret plays kind X here (spk_note), a pause position
-; is a pause and no more (sk_pa: the words and the ROM phase's lines are
-; timed on POKEY), and past the end (sdone) is spk_end. Y as the tune's:
-; bit 7 START or fire seen up since the loop began (with the RAM passed
-; only), bits 1-5 the position, bit 0 the
-; note (0) or the gap after it (1). A fresh press (START or fire with bit 7
-; set) goes on (handover), looked at once a period of a tone and once a
-; half unit of quiet. Between beeps (spk_k, after each note): bit 7;
-; SELECT or down
-; the code from the start; OPTION or up the screen off. With the RAM
-; bad it never goes on: round after round.
+; by itself (sp_dl; the results page, sq_scr); the code on GTIA's speaker,
+; CONSOL bit 3, bits 0-2 written 0 (the Altirra Hardware Reference Manual, p
+; 436). On a 400/800 that is the speaker inside the case; on an XL/XE it is
+; in the TV's sound. Every beep and gap is a counted loop in A and X (no
+; POKEY timer, no VCOUNT, no WSYNC). Which beep: the tune's own position
+; logic (skind.asm, this bank's copy): skret plays kind X here (spk_note),
+; a pause position is sk_pa's (the first pause's words; the second's turns
+; with no RAM), and past the end (sdone) is spk_end. Y as the tune's: bit
+; 7 START or fire seen up since the loop began (with the RAM passed only;
+; the keyboard too where it is trusted), bits 1-5 the position, bit 0
+; the note (0) or the gap after it (1); bit 6 free (call C2). A fresh press
+; (START or fire with bit 7 set) goes on (handover), looked at once a
+; period of a tone and once a half unit of quiet. Between beeps (spk_k,
+; after each note): bit 7; a key where C5 trusts the keyboard as START;
+; SELECT or down the code from the start; OPTION or up the
+; screen off. With the RAM bad it never goes on: round after round.
 ; The tones: AUDF n's pitch, POKEY's 63921 / 2(n + 1) Hz, a half period of
 ; 28 x (n + 1) CPU cycles; the lengths: the tune's, in its units (256 scan
 ; lines, 16.3 ms), a tone's 256 periods at most (a long beep's 0.58 s, not
@@ -140,7 +185,40 @@ sq_go	lda #0
 	bne sq_lc
 sq_lf	lda #C_RED
 sq_lc	sta COLBK
-sq_scr	P_POKEYOUT sq_o		; POKEY out (the out rule): its own screen
+; sq_scr: the screen. First the results page (the flow-first plan's Task
+; 11, call C16; review I4): POKEY's probes failed at the round's start
+; and a RAM page passed, so the console bank built it there (its title,
+; the verdict, SPKLINE, the RAM's line, stage A's rows 9-15, row 22's keys
+; and the page's own display list at B+$380; the marker B+$3BF = $A5:
+; conbank.asm's PGB): the first good bank's page (the store, as the
+; console bank picked it; the bad-PIA round's only bank 1's, by S), its
+; list where the marker is there. The RAM test rewrites every bank each
+; round, so a marker is this round's. Else as before.
+sq_scr	B1MASK
+	bne sq_g2
+	lda $0400+PG_MK
+	cmp #PG_MARK
+	bne sq_np
+	SETDL [$0400+PG_DL]
+	jmp sq_on
+sq_g2
+	.ifndef NOPIA
+	B2MASK
+	bne sq_g3
+	lda $4000+PG_MK
+	cmp #PG_MARK
+	bne sq_np
+	SETDL [$4000+PG_DL]
+	jmp sq_on
+sq_g3	B3MASK
+	bne sq_np
+	lda $8000+PG_MK
+	cmp #PG_MARK
+	bne sq_np
+	SETDL [$8000+PG_DL]
+	jmp sq_on
+	.endif
+sq_np	P_POKEYOUT sq_o		; POKEY out (the out rule): its own screen
 	OVERVOLT sq_m,1		; over-voltage (below): the verdict over SPKLINE
 	RAMOK sq_dp		; POKEY there, a part of it bad: the title and
 	SETDL sp_dl		; SPKLINE; with the RAM passed stage A's detail row
@@ -267,7 +345,11 @@ sq_rs	lda sp_rl,x
 ; with no RAM (before it the speaker played round after round, and with no
 ; RAM no line came). The turns' screens are the plain show then (the clock
 ; probe's P_TIMER fails), and their words play (the voice probe's P_LINE
-; is on timers 1+2).
+; is on timers 1+2). Since the flow-first plan's Task 11 a round with no
+; RAM anywhere comes to the turns sooner: after the first pause's words
+; (sk_pa, the show bank's spdone: P_TIMER fails) or at the second pause
+; (sk_p2); this end's no-RAM way stays for a code with no pauses (none
+; has: every fault's code ends in three).
 sdone
 spk_end
 	.ifdef NOPIA		; (SPKNPBK, the bad-PIA round: the turns always,
@@ -462,8 +544,11 @@ sq_nf	lda #C_RED
 sq_nc	sta COLBK
 
 ; spk_k: between beeps. After a note (Y bit 0 clear), and only with POKEY
-; there (P_POKEYOUT: the POKEY-out plan's Task P2): START or fire down:
-; with Y bit 7 set, on; none
+; there (P_POKEYOUT: the POKEY-out plan's Task P2): START or fire down, or
+; a key where the keyboard is trusted (call C5: P_POKEYQ and P_TIMER2,
+; asked here each time, kept nowhere: the flow-first plan's Task 11; its
+; look is here alone, once a note: the tones' and the quiet's counted
+; looks keep their cycles): with Y bit 7 set, on; none
 ; down, with the RAM passed, bit 7 (a press from then on is a fresh one).
 ; SELECT or down: the code again from the start; OPTION or up: the screen
 ; off while held. Then the next position. (Before Task P2 the keys were
@@ -473,11 +558,16 @@ spk_k	tya			; after a gap (Y bit 0 set): on to the next note,
 	bcc sq_kn		; position, after its note (the probe in front of
 	jmp sq_ko		; them takes 17 ms on a bus that reads $FF: once,
 sq_kn	P_POKEYOUT sq_ko	; a gap keeps its length within a frame)
-	lda CONSOL
+	P_POKEYQ sq_kc		; the keyboard, where it is trusted (call C5: IRQST's
+	P_TIMER2 sq_kc		; interrupt bits POKEY's own, timer 2 alone runs
+	lda SKSTAT		; out: about 1 ms more a note): a key down as START
+	and #4
+	beq sq_kd
+sq_kc	lda CONSOL
 	and TRIG0
 	lsr
 	bcs sq_up
-	tya
+sq_kd	tya
 	bpl sq_sl
 	jmp handover
 sq_up	RAMOK sq_rl

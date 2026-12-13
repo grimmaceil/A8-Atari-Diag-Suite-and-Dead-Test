@@ -125,11 +125,13 @@ rid_hd	RIDPG0
 ; First, when the line is new (Y = r, not the hold's $80 + r), it goes out
 ; on the serial console (console.asm's CONSEND: the screen off meanwhile,
 ; 20 to 50 ms; timers 3 and 4 are the baud rate's until the line is out).
-; Then the clock probe (probe.asm): P_FRAME, P_TIMER, and before them
-; P_POKEY0 (fix round 1 of P2, finding 3: a POKEY that isn't there but
-; whose timer bit reads as one that runs must not get the kernel show,
-; whose rdisp reads SELECT, OPTION and the sticks: POKEY out reads no
-; input). All pass: the
+; Then the clock probe (probe.asm): P_FRAME, P_TIMER, P_TIMER2, and
+; before them P_POKEY0 (fix round 1 of P2, finding 3: a POKEY that isn't
+; there but whose timer bit reads as one that runs must not get the kernel
+; show, whose rdisp reads SELECT, OPTION and the sticks: POKEY out reads no
+; input). P_TIMER2 since the flow-first plan's Task 11 (its --pokeyt2dead:
+; with timer 2 dead the kernel show's time, timers 1+2, never ran out, and
+; the turn stayed on its line for good). All pass: the
 ; kernel show: the display as the show bank sets it (lineshow.asm's
 ; KSETUP), POKEY's timers 1 and 2 joined at 15 kHz counting the line and
 ; timer 4 the heartbeat (KTIMER; IRQST polled: rdisp), then the frames.
@@ -144,7 +146,9 @@ rs_nc	lda #C_RED		; the line shows: the border's status again (the
 	P_POKEY0 rs_pl		; (POKEY there at all: else never rdisp's keys)
 	P_FRAME rs_pl
 	P_TIMER rs_pl
-	KSETUP
+	P_TIMER2 rs_pl		; (timer 2: KTIMER's line time is timers 1+2; with
+	KSETUP			; it dead the line never ended: the flow-first
+				; plan's Task 11)
 	tya
 	bmi rs_h
 	KTIMER T_SHOW

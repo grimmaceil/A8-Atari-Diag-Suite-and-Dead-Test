@@ -299,10 +299,19 @@ phase
 	.endif
 	.if [SHOWB] .or [.def STANDALONE]
 	cpy #0
+	.if [.def SPEECH] .and [.not .def NOPIA]
+	bne pz_n		; 0: phase 0 from the console bank (A 0, its cb_out),
+	cmp #SPK_PICK		; or from the speaker's bank's first pause (A
+	bne pz_s		; SPK_PICK: spkbank.asm's sk_pa, POKEY's voice
+	jmp spkf		; working, its timer not: the fault's phrase now,
+pz_s	jmp show		; the flow-first plan's Task 11)
+pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
+	.else
 	bne *+5
 	jmp show
 	.ifdef SPEECH
 	jmp spk_n		; (a spoken phrase's next node, from a word bank)
+	.endif
 	.endif
 	.endif
 	.if DTBANK>=DEADBK+2 .and DTBANK<=DEADBK+4

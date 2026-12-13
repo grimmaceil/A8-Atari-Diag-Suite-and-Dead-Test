@@ -21,6 +21,14 @@ code.
   timer dead, RANDOM working".
 - A turn's screen is on for 4.6 s (1.54 s, then 3.07 s), a turn 4.7 s.
 
+**As built later (the flow-first plan's Task 11, 2026-12-13):** the
+results page (C16) while the code plays where RAM passed (D8's "with bank
+1 good the results page shows stage A's rows"), row 22's notice on it
+(D5); with no RAM the turns from the code's second pause; a POKEY lost in
+the show bank's waits starts the round again within a frame (the
+heartbeat); timer 4 dead keeps the keyboard (C5) and the words (the first
+pause). The bad-PIA round's cycle came with Tasks 8-9.
+
 ## Why
 
 Mike, 2026-12-11: "when pokey is out the input is triggered by the floating bus causing the tests to

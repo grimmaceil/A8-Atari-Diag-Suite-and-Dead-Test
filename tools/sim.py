@@ -149,6 +149,10 @@ The other chips' faults (the dead test's chip checks):
                            set), while RANDOM and timer 1 work: a real fault
                            that passes stage A's POKEY check and fails the
                            show bank's P_TIMER
+  --pokeyt2dead            POKEY's timer 2 never runs out (IRQST bit 1 never
+                           set, alone or joined with timer 1), while RANDOM
+                           and timers 1, 3 and 4 work (the flow-first plan's
+                           Task 11: the show bank's heartbeat is timer 2)
   --pokeyt4until SECS      with --pokeyt4dead: timer 4 dead from power-on
                            only until SECS seconds, then working (a fault
                            that clears: stage A's P_TIMER meets it, the
@@ -357,7 +361,13 @@ bit 2 at once: the model latches it every time (the worst case, while no
 STIMER has loaded a longer count since); clearing IRQEN bit 2 releases it,
 STIMER doesn't (p 123). The same for any timer bit (0, 1 or 2) that has
 fallen: a STIMER after it restarts the count but leaves the bit down until
-its IRQEN bit is cleared (STIMER fires nothing, pp 108-109).
+its IRQEN bit is cleared (STIMER fires nothing, pp 108-109). Timer 4's
+count runs out from the later of STIMER and IRQEN bit 2's setting (0 to
+1), as timers 1 and 2's do: a write of IRQEN that keeps bit 2 set restarts
+nothing (the IRQEN register only enables the status latch, the core's
+pokey.vhdl:872; before the flow-first plan's Task 11 any IRQEN write
+restarted it here, and the RAM screen's heartbeat, which rewrites IRQEN
+at every look with timer 4 the time, never ended a note).
 Timers 1 and 2 (the AHRM's POKEY chapter; the MiSTer core's pokey.vhdl,
 its clock selection and reloads): from STIMER, timer 1 runs AUDF1 + 1
 ticks of the 64 kHz clock (28 POKEY cycles) or the 15 kHz one (114:
@@ -757,6 +767,7 @@ class Atari:
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
         self.pokeyt4dead = False # --pokeyt4dead: timer 4 never runs out
+        self.pokeyt2dead = False # --pokeyt2dead: timer 2 never runs out
         self.t4until = None      # --pokeyt4until: dead only until this line
         self.t4from = None       # --pokeyt4from: timer 4 dead from this line on
         self.noantic = False     # --noantic: no ANTIC, $D400-$D4FF the empty bus
@@ -792,7 +803,11 @@ class Atari:
         self.skinit = None       # the CPU cycle init mode (SKCTL bits 0-1 both 0) was entered
         self.initspan = (None, None)   # its last spell, CPU cycles (entered, left: None, not yet)
         self.stimer_cyc = 0      # the CPU cycle of the last STIMER, and of the last
-        self.irqen_cyc = 0       # IRQEN write (the timers' counts: _ran)
+        self.irqen_cyc = 0       # IRQEN bit 2 last set (0 to 1): timer 4's count
+                                 # runs out from the later of it and STIMER (_ran); a
+                                 # write that keeps bit 2 set restarts nothing (the
+                                 # flow-first plan's Task 11: KBEAT's looks rewrite
+                                 # IRQEN with timer 4 the time)
         self.mute34 = []         # (line, AUDC, value): voice 3 or 4 turned on while
                                  # SKCTL bit 4 (async receive) holds it silent
         self.ser = []            # the serial stream: (POKEY cycle, line, byte) per SEROUT write
@@ -985,6 +1000,7 @@ class Atari:
         down = 0
         for b in (0, 1):
             if (self.irqen & (1 << b) and not (b == 0 and self.pokeydead)
+                    and not (b == 1 and self.pokeyt2dead)
                     and self._t12out(b)):
                 down |= 1 << b
         t4dead = (self.pokeyt4dead and (self.t4until is None or self.line < self.t4until)
@@ -1493,8 +1509,9 @@ class Atari:
                         self.t12latch[b] = self.t12fast[b]
                     if not v & m:
                         self.t12latch[b] = False
+                if v & 4 and not self.irqen & 4:
+                    self.irqen_cyc = self.mpu.processorCycles
                 self.irqen, self.irqen_line = v, self.line
-                self.irqen_cyc = self.mpu.processorCycles
             if a == 0xD209:
                 # STIMER restarts the counts and lets no IRQST bit go that has
                 # already fallen: only clearing its IRQEN bit does (the AHRM,
@@ -2464,6 +2481,8 @@ def _main():
                     help='as --nopokey from SECS seconds on (POKEY answers before)')
     ap.add_argument('--pokeyt4dead', action='store_true',
                     help='timer 4 never runs out (RANDOM and timer 1 alive)')
+    ap.add_argument('--pokeyt2dead', action='store_true',
+                    help='timer 2 never runs out (RANDOM and timers 1, 3, 4 alive)')
     ap.add_argument('--pokeyt4until', type=float, default=None, metavar='SECS',
                     help='with --pokeyt4dead: timer 4 dead only until SECS seconds, then working')
     ap.add_argument('--pokeyt4from', type=float, default=None, metavar='SECS',
@@ -2742,6 +2761,7 @@ def _main():
             ap.error('--nopokeyat: POKEY out from SECS on; --nopokey is from power-on')
         hw.nopokeyline = to_line(a.nopokeyat)
     hw.pokeyt4dead = a.pokeyt4dead
+    hw.pokeyt2dead = a.pokeyt2dead
     if a.pokeyt4until is not None:
         if not a.pokeyt4dead:
             ap.error('--pokeyt4until needs --pokeyt4dead')

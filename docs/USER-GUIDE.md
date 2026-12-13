@@ -608,56 +608,69 @@ round after round:
 
 1. `TESTING THE RAM`, as always.
 2. The code on the console speaker (about 16 s with RAM, 9 s with none).
-   The screen has the title, `POKEY BAD: BEEPS ON THE SPEAKER`, the
-   RAM's result in one line, and at the bottom `POKEY OUT: NO KEYS, IT
-   LOOPS BY ITSELF`. The RAM's line is `RAM PASS`, `NO RAM`, `RAM: ZERO
-   PAGE BAD`, `RAM: STACK BAD` or the first bad bit, `RAM: BANK 2 BAD,
-   BIT 4`: the same fault the code beeps. (With another part bad as
-   well as POKEY, a RAM fault too, this screen comes second, for 3 s
-   after the code: see [Many faults at once: check the power supply
-   first](#many-faults-at-once-check-the-power-supply-first).)
+   With RAM that passed, every result is on screen while it plays: the
+   title, `DEAD TEST -- FAULT` (or `MANY FAULTS: CHECK THE POWER SUPPLY`
+   when another part is bad too: see [Many faults at once: check the
+   power supply first](#many-faults-at-once-check-the-power-supply-first)),
+   `POKEY BAD: BEEPS ON THE SPEAKER`, the RAM's line (`RAM PASS`, or the
+   first fault, `RAM: BANK 2 BAD, BIT 4`: the same fault the code beeps),
+   the OS chips with their CRC32s, the chips' row (`ANTIC OK  GTIA OK
+   POKEY BAD PIA OK`), the input row, what ANTIC and GTIA measured,
+   `POKEY      BAD: NOT THERE`, and at the bottom `POKEY OUT: NO KEYS, IT
+   LOOPS BY ITSELF`. With no RAM the screen is the title, `POKEY BAD:
+   BEEPS ON THE SPEAKER`, the RAM's line (`NO RAM`, `RAM: ZERO PAGE BAD`,
+   `RAM: STACK BAD` or the first bad bit) and the same bottom line. (With
+   no RAM and another part bad as well, `MANY FAULTS: CHECK THE POWER
+   SUPPLY` comes first and the RAM's screen after the code's notes.)
 3. Every other test on a screen of its own, about 4.7 s each: the OS
    ROM's parts (`OS $D800`, `OS $E000`, `OS $F000` on a 400/800; `OS
    $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
    says `BAD: NOT THERE`) and `PIA`. These are the lines of [With no RAM at
    all](#with-no-ram-at-all), and with POKEY out they come with the RAM
    good too. Each screen is the title, the line, and the same bottom
-   line; the line shows 1.5 s, blinks once, and stays 3 s more.
+   line; the line shows 1.5 s, blinks once, and stays 3 s more. With no
+   RAM they start at the code's second pause, a few seconds sooner.
 4. The next round. A round takes about 52 s on a 400/800 and 58 s on an
-   XL/XE (44 s and 50 s with no RAM).
+   XL/XE (about 42 s and 48 s with no RAM).
 
 Nothing is spoken (the words are POKEY's; words on the console speaker
 come in a later build) and nothing goes out on the serial console (POKEY
-is the serial port). The OS chips' CRC32 lines and the chips' row, which
-a machine with RAM normally shows, are not on screen in this build with
-POKEY out: the OS lines of step 3 name each part instead. To leave, turn
-the machine off. If the PIA is bad as well, only steps 1 and 2 loop,
-without the RAM's line (the lines need the PIA in this build), and step
-2 begins with the verdict `MANY FAULTS: CHECK THE POWER SUPPLY` (two
-parts are bad: see [Many faults at once: check the power supply
-first](#many-faults-at-once-check-the-power-supply-first)).
+is the serial port). To leave, turn the machine off. If the PIA is bad as
+well, the round is the bad-PIA round's (see [The PIA's register
+selects](#the-pias-register-selects)): with
+bank 1 good the same results screen, its RAM line `RAM: BANK 1 PASS, 2-3
+NOT CHECKED (PIA)` and the verdict `MANY FAULTS: CHECK THE POWER SUPPLY`
+(two parts are bad), then the lines, the PIA's last.
 
 **POKEY there, a part of it bad** (its timer 4 dead, say, while its
-random numbers or another timer still work): as before, the code on the
-speaker round after round, and the keys work. With bank 1, zero page and
-the stack good, the screen has a second line under `POKEY BAD: BEEPS ON
-THE SPEAKER` naming the part, `POKEY      BAD: TIMER 4` (see **POKEY's
-part** in [The dead test](#the-dead-test)), and START or
-fire goes on to the tests, once let go first; with any of them bad it
-stays and never goes on. With no RAM anywhere, after the code come the
-lines of [With no RAM at all](#with-no-ram-at-all) (before the parts were
-named, the round started on the speaker again and no line came): each on the
-plain screen, spoken, POKEY's naming its part, then the next round.
-SELECT or down plays the code from the start, OPTION or up turns the
-screen off while held.
+random numbers or another timer still work): the code on the speaker,
+and the keys work. With RAM that passed the screen is the same results
+screen, its part named (`POKEY      BAD: TIMER 4`: see **POKEY's part** in
+[The dead test](#the-dead-test)) and its bottom line the keys: `ANY
+KEY=GO ON SELECT=TONES OPTION=FLASH` where POKEY's keyboard can be
+trusted (its interrupt flags read as a POKEY's and its timer 2 runs),
+else `START=GO ON  SELECT=TONES  OPTION=FLASH`. Between the beeps a key
+(any key, START or fire), once let go first, goes on to the tests: the
+keys are looked at once a beep, so hold the key until it goes on (a
+second or so). After the code the fault is spoken, as with a good POKEY
+("pokey timer four bad": its voice needs only its other timers), then the
+next round; a key while the words play only stops them. With bank 1,
+zero page or the stack bad it never goes on. With no RAM anywhere, after
+the words come the lines of [With no RAM at all](#with-no-ram-at-all):
+each on the plain screen, spoken, POKEY's naming its part, then the next
+round. SELECT or down plays the code from the start, OPTION or up turns
+the screen off while held. Nothing goes out on the serial console (its
+clock is timer 4). A POKEY whose timer 2 is dead goes the same way (the
+tune and the lines need it too), with no words (they need it) and
+`START=GO ON  SELECT=TONES  OPTION=FLASH` (its keyboard isn't trusted).
 
-A POKEY that goes out in the middle of a round is caught at the next
-press at the latest: the press doesn't go on to the tests, the next
-round starts, and that round is POKEY out's. **A known gap in this
-build:** on an XL/XE, if POKEY goes out while a pass is held on the
-screen, the pass stays there until you press START or fire (that screen
-is timed on POKEY); the press then starts POKEY out's rounds. A 400/800
-goes on by itself.
+A POKEY that goes out in the middle of a round is caught within a frame
+when the round is timing a note, a pass's hold or a fault's quiet on it
+(each count is watched by a second, quicker timer: when that stops
+running out, POKEY has gone), and at the next press at the latest
+otherwise: the round starts again as POKEY out's, on the speaker, with
+the results screen. On that screen the chips' row is the round's own,
+from before POKEY went: it can still say `POKEY OK` until the next round.
 
 The beeps come out a little lower and longer than the tune's
 (the speaker's are timed by counting, and the machine's own memory
@@ -737,15 +750,19 @@ line stuck on the whole bus, for one. The power supply is still the
 first thing to check, because it is the cheapest check and the one that
 keeps doing harm.
 
-**With POKEY out too** there are no words (they are POKEY's). The
-round's first screen is then the verdict's: the title, `MANY FAULTS:
-CHECK THE POWER SUPPLY`, `POKEY BAD: BEEPS ON THE SPEAKER` and the
-bottom line, while the code beeps on the speaker. When the code ends,
-the screen with the RAM's line follows for 3 s, and then every other
-test on a screen of its own, as under **With POKEY out** above. With
-POKEY there but a part of it bad, the line is the first under the title
-on the speaker's screen all round (with bank 1 good, POKEY's part under
-`POKEY BAD: BEEPS ON THE SPEAKER`).
+**With POKEY out too** there are no words (they are POKEY's). With RAM
+that passed, the results screen of **With POKEY out** above has the
+verdict under its title all round: `MANY FAULTS: CHECK THE POWER
+SUPPLY`, then `POKEY BAD: BEEPS ON THE SPEAKER`, the RAM's line and the
+rest. With no RAM the round's first screen is the verdict's: the title,
+`MANY FAULTS: CHECK THE POWER SUPPLY`, `POKEY BAD: BEEPS ON THE SPEAKER`
+and the bottom line, while the code beeps on the speaker; after its
+notes the screen with the RAM's line follows, and then every other test
+on a screen of its own. With POKEY there but a part of it bad, the
+verdict is under the title all round too (the results screen with RAM,
+the speaker's screen without); the words after the code name one bad
+part, as a single fault's would ("check the power supply" is spoken only
+before the tune, which needs POKEY's timer).
 
 **With GTIA out** a 400/800 or a 130XE reads its console keys at random:
 the screen flickers, and the code starts again and again (the machine
@@ -838,7 +855,8 @@ POKEY's voice and the line clock still work, then stays about 3 s more
 (about 4.7 s in all when it isn't spoken). That covers:
 
 - POKEY going out in the middle of a round, or its timer 4 dying (the
-  next round then plays its code on the speaker: see
+  round starts again on the speaker, within a frame where it was timing
+  a note or a hold on POKEY, else at the next round: see
   **With POKEY out** above; with POKEY out altogether these lines are
   every round's, with their own bottom line, and no key is read);
 - an ANTIC whose line counter is stuck: the lines are readable now,
@@ -1593,9 +1611,11 @@ data sheets.
   <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>:
   its random numbers held at $FF while SKCTL is 0 (p 103), from nine
   cycles after (p 112); its four timers, 3 and 4 joined, and their
-  interrupt bits, which STIMER doesn't clear (pp 108-109, 123); the
-  serial port (section 5.6), whose output goes only out of the SIO jack,
-  so the machine itself can't check it.
+  interrupt bits, which STIMER doesn't clear (pp 108-109, 123), and which
+  read 1 while their interrupts are disabled (p 123: how the dead test
+  tells a POKEY's keyboard it can trust, with timer 4 dead, from a bus
+  that reads anything); the serial port (section 5.6), whose output goes
+  only out of the SIO jack, so the machine itself can't check it.
 - **The power supply.** The 800XL's resin-filled supply ("ingot",
   C061982) failing high and taking chips with it, as owners report it:
   <https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,

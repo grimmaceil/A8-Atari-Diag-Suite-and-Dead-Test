@@ -68,10 +68,13 @@ words on the speaker, the final review), and takes their colour table and the sp
   round: named every round, the PIA last; their screens and keys read no bad PIA; a key goes on
   from a line; it ended the last of the known gaps Task 6 opened: no-RAM select faults, ruling
   F13), P1 (the PIA's probe reads what it keeps there twice before it puts it back: one
-  misread can't pass a bad bank 2 any more; built and checked, not yet deployed).
-- **On `_diag`:** v0.16.13 (Task 9; the cartridge's md5 `5454abe8`).
-- **Next:** Task P1's review, then Tasks 10-22: POKEY out, the inputs, the ROM stability (16
-  passes), the suite.
+  misread can't pass a bad bank 2 any more; deployed, v0.16.14), 11 (POKEY out shows every
+  result while its code plays, then the lines; POKEY lost in a round's wait starts the round again
+  at once, the last known gap; timer 4 dead keeps the keyboard and the words; built and checked,
+  not yet deployed). Task 10 was built early, as the POKEY-out plan's P1.
+- **On `_diag`:** v0.16.14 (Task P1).
+- **Next:** Task 11's review, then Tasks 12-22: the words on the speaker, the inputs, the ROM
+  stability (16 passes), the suite.
 - **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
   (`python tools/bench.py --build`: every suite in about 5 minutes, was 73; `--deploy` too to deploy),
   and the MiSTer fault core's GHDL simulation runs there too, many cases at once. See `docs/DEVELOPMENT.md`,

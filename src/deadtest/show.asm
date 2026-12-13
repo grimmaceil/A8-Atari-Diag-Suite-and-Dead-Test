@@ -85,19 +85,45 @@ sk_gph	SG_SK_GPH
 ; (tlo,x and thi,x) at the clock AUDCTL already has (the caller's: a note's
 ; sk_ctl, written before its AUDF1 and AUDC1, so the note starts at its
 ; pitch; a gap's $09): IRQST bit 2 goes to 0 when it runs out (polled;
-; interrupts stay off).
+; interrupts stay off). With it the heartbeat (HBEAT: timer 2 alone,
+; silent, under a frame; snd's KBEAT looks at both once a frame: the
+; flow-first plan's Task 11).
 .macro TIMERX
 	lda :1,x
 	sta AUDF1+4
 	lda :2,x
 	sta AUDF1+6
+	HBEAT
+.endm
+
+; HBEAT: the count AUDF3/AUDF4 hold now, on timers 3+4 (IRQST bit 2), and
+; the heartbeat, timer 2 alone (IRQST bit 1): voice 2 silent, KB_HB + 1
+; ticks of the clock AUDCTL has (bit 0: 15 kHz, 10.2 ms; else 64 kHz,
+; 2.5 ms), both under a frame, so it runs out between two of snd's and
+; rsnd's looks (KBEAT, lineshow.asm; p1's call P4: the frame kernel's
+; heartbeat). Every count here waits on POKEY: the tune's notes and gaps,
+; the pass's hold, a fault's quiet wait. With POKEY gone (an XL/XE's bus
+; reads $FF, so IRQST bit 2 never falls and the count never ends) the
+; heartbeat misses at the next look and the round starts again from the
+; console bank (hb_m). STIMER before IRQEN (ruling R18: a timer still on
+; an old count can latch its bit at once). Before the flow-first plan's
+; Task 11 these counts set IRQEN bit 2 first, safe only while the last
+; STIMER had loaded timer 4 a long count; the show's P_TIMER2 (timer 2
+; alone, AUDCTL 0) now runs just before the tune, and its STIMER leaves
+; timer 4 on AUDF4 alone, 0: a 1-tick period, so IRQEN bit 2 set before
+; this STIMER latched the first note's end at once (the bench met it: the
+; first doom note 0.02 s). Uses A.
+.macro HBEAT
+	lda #KB_HB
+	sta AUDF1+2
 	lda #0
+	sta AUDC1+2
 	sta AUDC1+4
 	sta AUDC1+6
 	sta IRQEN
-	lda #4
+	sta STIMER		; the counts loaded, and only then
+	lda #6
 	sta IRQEN
-	sta STIMER
 .endm
 	.endif
 
@@ -122,8 +148,9 @@ sk_gph	SG_SK_GPH
 ; sets it; the standalone still sets it at the tune's start, unread, Y_TUNE:
 ; its bytes as they were, md5 763fc278).
 ; First (the cartridge) the probes (probe.asm): with POKEY out (not there,
-; or its timer not running) the tune and the words, timed on POKEY, can't
-; run: the speaker's round instead, in its own bank (sh_spk: spkbank.asm,
+; or its timer 4 not running, or its timer 2, the tune's heartbeat since
+; the flow-first plan's Task 11) the tune and the words, timed on POKEY,
+; can't run: the speaker's round instead, in its own bank (sh_spk: spkbank.asm,
 ; SPKBK). That bank asks the out rule (P_POKEYOUT: the POKEY-out plan's
 ; Task P2): POKEY there with a part bad, the round as before, its keys
 ; read; POKEY out, no input is read, the ROM phase's turns follow the code
@@ -145,6 +172,9 @@ show
 	sta COLBK		; the tune's first note takes the border back)
 	P_POKEY0 sh_spk
 	P_TIMER sh_spk
+	P_TIMER2 sh_spk		; (the tune's heartbeat, HBEAT: the flow-first
+				; plan's Task 11; with timer 2 dead every look would
+				; miss and start the round again, round after round)
 sh_tune				; (deadtest.py --static: the probes end here)
 ; Over-voltage first (the specific-diagnoses plan's Task D1; Mike: "overvolt
 ; should be first and most important on screen and talking"): two or more
@@ -261,11 +291,18 @@ tk_c
 	.endif
 tk_t	jmp snd
 
-; snd: the note or the gap still running: another frame; else on.
+; snd: the note or the gap still running: another frame; else on. The
+; look (lineshow.asm's KBEAT: the heartbeat first, timer 2's, then the
+; time, timer 4's; the flow-first plan's Task 11): the heartbeat missed,
+; POKEY's timers are gone (hb_m: the round again from the console bank).
+	.ifdef STANDALONE
 snd	lda IRQST
 	and #4
 	beq sn_t
 	jmp frame
+	.else
+snd	KBEAT hb_m,2,4,frame
+	.endif
 sn_t	tya
 	and #1
 	bne sn_g
@@ -363,17 +400,11 @@ ph_n	tya			; a part of the hold is over (Y odd: its
 ph_2	iny
 ph_t	lda #$09		; POKEY's voices 3 and 4 joined at 15 kHz (TIMERX's
 	sta AUDCTL		; 64 kHz counts 1 s at most), polled as the notes
-	lda #<T_PASSH		; are (snd: the kernel's frames meanwhile)
-	sta AUDF1+4
-	lda #>T_PASSH
-	sta AUDF1+6
-	lda #0
-	sta AUDC1+4
-	sta AUDC1+6
-	sta IRQEN
-	lda #4
-	sta IRQEN
-	sta STIMER
+	lda #<T_PASSH		; are (snd: the kernel's frames meanwhile), with
+	sta AUDF1+4		; the heartbeat (HBEAT: POKEY lost in the hold
+	lda #>T_PASSH		; starts the round again, the flow-first plan's
+	sta AUDF1+6		; Task 11)
+	HBEAT
 	jmp frame
 	.else
 	jmp handover
@@ -643,7 +674,9 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	iny			; the next node
 	jmp XBANK
 
-; spdone: the screen back; a pass holds its results on it, then the next
+; spdone: first (the PIA good) POKEY's timer (P_TIMER: the flow-first
+; plan's Task 11; failing, sd_nt below: the hold and the wait are timed on
+; it); then the screen back; a pass holds its results on it, then the next
 ; round; a fault, with no RAM anywhere, goes to the ROM phase (rid_go),
 ; else waits ~2 s quiet (rsnd's tick: then the next round).
 ; The pass's hold (Mike, 2026-11-27: "hold the dead test pass 15s total";
@@ -678,6 +711,8 @@ spdone
 	bne sd_np
 	RIDEND
 sd_np
+	.else
+	P_TIMER sd_nt		; POKEY's timer for what follows (below)
 	.endif
 	lda #$22
 	sta DMACTL
@@ -709,6 +744,26 @@ sd_f1	B1MASK
 	B3MASK
 	beq sd_w
 	jmp rid_go
+; sd_nt: after a phrase, POKEY's timer doesn't run (probe.asm's P_TIMER,
+; timers 3+4: the flow-first plan's Task 11): the pass's hold and the
+; fault's quiet wait are timed on it, so neither comes. A phrase the
+; speaker's bank picked (its first pause, POKEY's voice working with its
+; timer 4 dead: spkbank.asm's sk_pa), or POKEY's timer lost while the
+; words played: with no RAM anywhere the ROM phase (rid_go: its turns on
+; the plain show, spoken: their voice probe is P_LINE, timers 1+2), else
+; the next round (main.asm's round: the RAM test again, then the
+; speaker's bank's code). The screen stays off (the words left it so;
+; neither way has this bank's display list).
+sd_nt	B1MASK
+	beq sd_nr
+	B2MASK
+	beq sd_nr
+	B3MASK
+	beq sd_nr
+	jmp rid_go
+sd_nr	ldx #DEADBK
+	ldy #0
+	jmp XBANK
 sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 	ora #RS_Y
 	tay
@@ -718,13 +773,7 @@ sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 	sta AUDF1+4
 	lda #>31399
 	sta AUDF1+6
-	lda #0
-	sta AUDC1+4
-	sta AUDC1+6
-	sta IRQEN
-	lda #4
-	sta IRQEN
-	sta STIMER
+	HBEAT			; (with the heartbeat: rsnd's KBEAT)
 	jmp frame
 	.endif
 	.endif
@@ -734,7 +783,8 @@ sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 rdisp	jmp tick
 
 	.ifndef STANDALONE	; (the standalone has no room for it)
-; rsnd: spdone's ~2 s wait after a frame (and the keys): when the time is
+; rsnd: spdone's ~2 s wait after a frame (and the keys; the heartbeat
+; first, as snd's, hb_m): when the time is
 ; up, the next round (main.asm's round: the RAM test again, the code from
 ; its start; Task 2). Y's position meanwhile is RS_Y's, 31: no
 ; code reaches it (mksignals.py --positions: 31 positions at most, 0-30;
@@ -742,11 +792,26 @@ rdisp	jmp tick
 ; tells the wait from the tune by it, not by a bit of its own (Y bit 6 is
 ; free: the flow-first plan's call C2).
 RS_Y	= $3E			; (Y bits 0-5: position 31, the note)
-rsnd	lda IRQST
-	and #4
-	beq rn_e
-	jmp frame
+rsnd	KBEAT hb_m,2,4,frame	; (the heartbeat first, then the time: snd's look)
 rn_e	ldx #DEADBK		; done: the next round
+	ldy #0
+	jmp XBANK
+
+; hb_m: the heartbeat missed (snd's or rsnd's KBEAT: timer 2's bit didn't
+; fall since the last look, or the time's bit read wrong): POKEY's timers
+; are gone in the middle of a count (POKEY lost: an XL/XE's bus reads $FF,
+; and a count on it never ends; the flow-first plan's Task 11, p1's call
+; P4; before it a pass's hold stayed up for ever). The voice off, the screen
+; off (the console bank has no display list), and the round again from
+; the console bank (SHOW0, Y 0: its probes, then this bank's, which find
+; POKEY out and go on to the speaker's bank: the code, the results page,
+; the ROM phase's lines), with the RAM test's results as they are: no RAM
+; test again, nothing kept.
+hb_m	lda #AUD_OFF
+	sta AUDC1
+	lda #0
+	sta DMACTL
+	ldx #SHOW0
 	ldy #0
 	jmp XBANK
 

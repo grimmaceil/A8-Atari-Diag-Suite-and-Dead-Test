@@ -46,6 +46,185 @@ DDRB	= $D301
 	icl 'console.asm'
 OVLOSTF	= 1			; (OVERVOLT in CONRAM2: a failed probe to pialost)
 
+; The results page (the flow-first plan's Task 11, call C16; review I4;
+; framemac.asm's PG_*): a round whose POKEY probes failed at its start
+; (POKEY out, or its timer 4 dead) plays its code on the console speaker
+; (spkbank.asm), whose own screen has room for one line of results. With a
+; good RAM page this bank builds a screen in it on its Y = 0 way, and the
+; speaker's bank shows it (its sq_scr: where the marker is there): the
+; title, the verdict, SPKLINE, the RAM's line, stage A's rows 9-15 (the
+; OS chips, the chips' row, the input row, what ANTIC and GTIA measured,
+; POKEY's parts by name) and row 22's keys, so every result is on screen
+; while the code plays. Its lines are this bank's ASCII (conram.asm's, the
+; page's own below: one text for the serial console and the screen) as
+; screen codes (the font's characters 0-63 are ASCII $20-$5F); the title
+; is screen0.asm's row. Written only in the good page, B+$280-$3BF (the
+; plan's "writes below $A000": ramcode.asm's WORKSPAN keeps it free of
+; stage A's work), the marker last.
+
+; PGTEXT text, dst: the ASCII at text + X up to its first byte under $20
+; (its CR or its 0), 40 at most, to dst on as screen codes; Y the column
+; after it. Uses A, X and Y.
+.macro PGTEXT
+	ldy #0
+pt_l	lda :1,x
+	cmp #$20
+	bcc pt_x
+	sbc #$20		; (C set)
+	sta :2,y
+	inx
+	iny
+	cpy #40
+	bne pt_l
+pt_x
+.endm
+
+; KEYPICK: Y = row 22's keys line, its offset in pgt: with POKEY out (the
+; out rule, probe.asm's P_POKEYOUT: the POKEY-out design's D5) POKEY OUT:
+; NO KEYS, IT LOOPS BY ITSELF (the round reads no input); with bank 1 not
+; proved, NO GO (BANK 1) (nothing goes on without it: the specific-
+; diagnoses plan's D4); with the keyboard trusted (call C5: P_POKEYQ, the
+; interrupt bits POKEY's own, and P_TIMER2, timer 2 alone runs out) ANY
+; KEY=GO ON; else START=GO ON (C18's line: the speaker's bank reads START
+; and fire, and the keyboard only where C5 trusts it, spk_k). Uses A and
+; X.
+.macro KEYPICK
+	P_POKEYOUT kp_o
+	B1MASK
+	bne kp_b
+	P_POKEYQ kp_s
+	P_TIMER2 kp_s
+	ldy #pg_kany-pgt
+	bne kp_x		; (always)
+kp_s	ldy #pg_kst-pgt
+	bne kp_x
+kp_b	ldy #pg_kb1-pgt
+	bne kp_x
+kp_o	ldy #pg_kout-pgt
+kp_x
+.endm
+
+; PGB base, np, dl: the results page in the good page at base (dl its
+; display list, pgdl1-3); Y KEYPICK's keys line, bit 7 set for MANY
+; FAULTS (the caller's OVERVOLT: POKEY bad and the RAM bad or another
+; part, the specific-diagnoses plan's Task D1; else DEAD TEST -- FAULT: a
+; round whose POKEY probes failed is a fault, FX1). np 1: the bad-PIA
+; round's, its RAM line by S (bank 1 proved: C18's BANK 1 PASS, 2-3 NOT
+; CHECKED (PIA)); else the serial console's (CONRAM1's pick: WRAM1). First
+; the page blank, Y kept in it meanwhile (the marker's byte: every
+; register is a copy's index), the marker last. Uses A, X and Y.
+.macro PGB
+	lda #0			; the page blank (the marker with it)
+	ldx #160
+pb_c	sta :1+PG_TI-1,x
+	sta :1+PG_KY-1,x
+	dex
+	bne pb_c
+	sty :1+PG_MK		; (Y meanwhile)
+	ldx #39			; the title row (screen0.asm's, as the screen's)
+pb_t	lda scr,x
+	sta :1+PG_TI,x
+	dex
+	bpl pb_t
+	ldx #ca_vf-ca		; the verdict
+	lda :1+PG_MK
+	bpl pb_v
+	ldx #ca_vm-ca
+pb_v	PGTEXT ca,:1+PG_VD
+	ldx #pg_spk-pgt		; SPKLINE
+	PGTEXT pgt,:1+PG_SP
+	.if :2
+	ldx #0			; the RAM's line by S (bank 1 proved)
+	PGTEXT cnp,:1+PG_RM
+	.else
+	WRAM1 :1+PG_RM
+	.endif
+	lda :1+PG_MK		; row 22's keys
+	and #$7F
+	tax
+	PGTEXT pgt,:1+PG_KY
+	ldx #PGDLN-1		; the display list (its addresses this page's)
+pb_d	lda :3,x
+	sta :1+PG_DL,x
+	dex
+	bpl pb_d
+	lda #PG_MARK		; the marker, last: the page is whole
+	sta :1+PG_MK
+.endm
+
+; WRAM1 dst: the RAM's line at dst as screen codes, picked as the serial
+; console's (console.asm's CONRAM1: bank 1 with no RAM, the zero page,
+; the stack, its lowest bad bit; else bank 2's; else bank 3's; else RAM
+; PASS), its text conram.asm's: a bank's line ends in a 0 where its bit's
+; digit follows, the others in their CR. Uses A, X and Y.
+.macro WRAM1
+	B1MASK
+	beq wr_2
+	cmp #$FF
+	beq wr_n
+	lda PACTL
+	and #1
+	bne wr_z
+	lda PBCTL
+	and #1
+	bne wr_t
+	ldx #ca_b1-ca
+	bne wr_s		; (always: no offset is 0 but the title's)
+wr_n	ldx #ca_none-ca
+	bne wr_s
+wr_z	ldx #ca_zp-ca
+	bne wr_s
+wr_t	ldx #ca_st-ca
+	bne wr_s
+wr_2	B2MASK
+	beq wr_3
+	cmp #$FF
+	beq wr_3
+	ldx #ca_b2-ca
+	bne wr_s
+wr_3	B3MASK
+	beq wr_p
+	cmp #$FF
+	beq wr_p
+	ldx #ca_b3-ca
+	bne wr_s
+wr_p	ldx #ca_pass-ca
+wr_s	PGTEXT ca,:1
+	lda ca,x		; a bank's line (its 0 here): its bit's digit
+	bne wr_e
+	B1MASK			; (bank 1's line: its mask not 0)
+	bne wr_d
+	B2MASK
+	beq wr_b3
+	cmp #$FF
+	bne wr_d
+wr_b3	B3MASK
+wr_d	CONBIT			; the digit, at Y's column
+	sec
+	sbc #$20
+	sta :1,y
+wr_e
+.endm
+
+; PGDL base: the page's display list for the page at base (ANTIC reads it
+; from RAM while the speaker's bank is in: so every address is the
+; page's): rows 0 the title, 1 the verdict, 2 SPKLINE, 4 the RAM's line,
+; 9-15 stage A's (R_LINES, base+$000: seven rows of 40 one after another),
+; 22 the keys.
+.macro PGDL
+	dta $70,$70,$70
+	dta $42,a(:1+PG_TI)
+	dta $42,a(:1+PG_VD)
+	dta $42,a(:1+PG_SP)
+	dta $70
+	dta $42,a(:1+PG_RM)
+	dta $70,$70,$70,$70
+	dta $42,a(:1),$02,$02,$02,$02,$02,$02
+	dta $70,$70,$70,$70,$70,$70
+	dta $42,a(:1+PG_KY)
+	dta $41,a(:1+PG_DL)
+.endm
+
 ; GOODPG target: to target (a jmp away) when a bank passed (its mask 0):
 ; stage A ran, its rows are there. Uses A and X.
 .macro GOODPG
@@ -90,8 +269,13 @@ gp_n
 ; show bank (good) or NOPIABK (bad) with Y as it came, whose spk_n hands
 ; over (show.asm).
 cb_go	cpy #0
-	beq cb_pr
-	cmp #CB_NP
+	beq cb_y0
+	jmp cb_ph
+cb_y0	P_POKEY0 cb_pk		; a round's start: POKEY's probes first (the show
+	P_TIMER cb_pk		; bank asks them again, and takes the speaker if
+	P_TIMER2 cb_pk		; they fail; timer 2: its tune's heartbeat): they
+	jmp cb_pr		; pass, as before
+cb_ph	cmp #CB_NP
 	bne cb_pr
 	jmp cb_npf		; NOPIABK's phrase: no probe
 cb_pr	P_PIAF cb_pg,cb_bad,cb_bad
@@ -105,9 +289,7 @@ cb_dr	lda #0			; the show bank's phrase, the PIA bad now: dropped
 	ldy #0			; bank's), NOPIABK from its round's start
 	ldx #NOPIABK
 	jmp XBANK
-cb_n0	P_POKEY0 cb_npx		; a bad-PIA round's start: POKEY first
-	P_TIMER cb_npx
-	B1MASK
+cb_n0	B1MASK			; a bad-PIA round's start (POKEY there: cb_go)
 	bne cb_nps		; bank 1 not proved: its lines now
 	lda $0400+$413		; bank 1 proved: its lines with its phrase (R35);
 	and #$0F		; with the PIA the only part bad (R_ROMBAD's bit 4
@@ -130,9 +312,7 @@ cb_w	lda #0			; a fault's words: the screen off (the word bank
 	sta DMACTL		; would: no display list here either)
 	GOODPG cb_send		; with a good page, its lines
 	jmp cb_out
-cb_st	P_POKEY0 cb_out		; a round's start: POKEY first
-	P_TIMER cb_out
-	GOODPG cb_sg
+cb_st	GOODPG cb_sg		; a round's start (POKEY there: cb_go)
 	jmp cb_send		; no RAM: the title, the RAM line, the verdict
 cb_sg	ISFAULT cb_out		; a fault with RAM: with its words
 cb_send	CONRAM1
@@ -151,8 +331,53 @@ cb_r3	B3MASK
 	jmp cb_v
 cb_r3y	CONROWS $8000
 cb_v	CONRAM2
-cb_out	ldx #DEADBK+1		; on to the show bank, Y as it came
+cb_out	lda #0			; on to the show bank, Y as it came; A 0, not
+	ldx #DEADBK+1		; SPK_PICK (framemac.asm: the show bank's phase 0
+	jmp XBANK		; tells the speaker's bank's way in by it)
+
+; cb_pk: a round's start whose POKEY probes failed (POKEY out, or its timer
+; 4 dead: the flow-first plan's Task 11): nothing sent (POKEY is the serial
+; port, timer 4 its clock). With a good page the results page there (PGB),
+; for the speaker's bank's screen (spkbank.asm's sq_scr): its keys line and
+; its verdict first (Y, KEYPICK and OVERVOLT), then the PIA's probe, as at
+; every way in (cb_pr): good, the first good bank's page (the store); bad,
+; the bad-PIA round's, bank 1's alone when S proves it (OVERVOLTNP), and
+; on to NOPIABK. Y 0 again for the way on (the round's start).
+cb_pk	KEYPICK
+	P_PIAF cb_kg,cb_kb,cb_kb
+cb_kb	B1MASK			; the PIA bad: bank 1 proved, its page
+	beq cb_kb1
+	jmp cb_kx
+cb_kb1
+	OVERVOLTNP cb_kbm
+	jmp cb_kbp
+cb_kbm	tya
+	ora #$80
+	tay
+cb_kbp	PGB $0400,1,pgdl1
+cb_kx	ldy #0
+	ldx #NOPIABK
 	jmp XBANK
+cb_kg	GOODPG cb_kp		; the PIA good: with a good page
+	jmp cb_k0
+cb_kp	OVERVOLT cb_km,1	; (with POKEY bad, bank 1 bad is two parts at once)
+	jmp cb_kv
+cb_km	tya
+	ora #$80
+	tay
+cb_kv	B1MASK			; the first good bank's page
+	beq cb_k1
+	jmp cb_k2
+cb_k1	PGB $0400,0,pgdl1
+	jmp cb_k0
+cb_k2	B2MASK
+	beq cb_k2y
+	jmp cb_k3
+cb_k2y	PGB $4000,0,pgdl2
+	jmp cb_k0
+cb_k3	PGB $8000,0,pgdl3
+cb_k0	ldy #0
+	jmp cb_out
 
 ; pialost: CONRAM2's over-voltage probe failed (framemac.asm's OVERVOLT:
 ; P_PIAF, bank 1 not proved). The flow-first plan's Task 9, fix round 2,
@@ -176,6 +401,34 @@ pialost	ldx #ca_vm-ca
 cb_end				; (deadtest.py --static: the code ends here)
 
 	icl 'conram.asm'
+
+; The results page's own lines (PGB; not sent on the serial console, so
+; outside conram.asm's page): SPKLINE and row 22's keys lines, as text.txt
+; has them (SPK, KEYS OUT, KEYS -, KEYS B1, and C18's keys line with the
+; keyboard untrusted), ASCII, each ended by a 0. Within 256 bytes of pgt.
+pgt
+pg_kout	dta c'POKEY OUT: NO KEYS, IT LOOPS BY ITSELF',0
+pg_kany	dta c'ANY KEY=GO ON SELECT=TONES OPTION=FLASH',0
+pg_kst	dta c'START=GO ON  SELECT=TONES  OPTION=FLASH',0
+pg_kb1	dta c'NO GO (BANK 1) SELECT=TONES OPTION=FLASH',0
+pg_spk	dta c'POKEY BAD: BEEPS ON THE SPEAKER',0
+	.if *-pgt>256
+	.error "the results page's lines: more than a page"
+	.endif
+	.if pg_kb1-pgt>$7F
+	.error "the results page's keys lines: their offsets under $80 (Y bit 7 is the verdict's)"
+	.endif
+; The page's display list for each good page (PGDL), PGDLN bytes.
+pgdl1	PGDL $0400
+PGDLN	= *-pgdl1
+pgdl2	PGDL $4000
+pgdl3	PGDL $8000
+	.if PG_DL+PGDLN>PG_MK
+	.error "the results page's display list runs into its marker"
+	.endif
+; The title row (screen0.asm's scr: the page copies it; its own display
+; list, dl, unused here).
+	icl 'screen0.asm'
 
 	.if *>$BF00
 	.error "the console bank: past $BEFF (a dead bank's code: mkcar.py's CODEMAX)"

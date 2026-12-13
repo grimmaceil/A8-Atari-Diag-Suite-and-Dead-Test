@@ -658,7 +658,9 @@ and 3 `OK` and rows 9-15 the RAM test's bytes at $4000. Task 8's
 bad-PIA round (below) cured most of it, and Task 9 (the turns after it,
 below) the rest of the PIA's: of `deadtest.py`'s `KNOWN_GAPS` (see
 [Running the suites](#running-the-suites), each with the task that cures
-it and pinned to its misses, a new miss inside one a FAIL) one is left:
+it and pinned to its misses, a new miss inside one a FAIL) one was left
+after Task 9, and the flow-first plan's Task 11 cured it: the list is
+empty.
 - `pk-late-pass-xl-nokey` (POKEY lost in an XL/XE pass's hold): Task 11
   (the RAM screen's heartbeat: the hold is timed on POKEY).
 Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
@@ -2132,7 +2134,10 @@ names its part, on screen, in words and on the serial console.
   checks hold it (`spk-t4dead-noram`, `pd-t4-noram`, `-xl-noram`,
   `pd-three-noram`), and that its plan to start the turns at the code's
   second pause would move this route. A behaviour change Mike sees: such
-  a machine now shows every test's line after the code.
+  a machine now shows every test's line after the code. (Task 11 moved
+  it: timer 4 dead with no RAM speaks the fault at the code's first pause
+  and goes on to the turns from the words' end, `spdone`'s `P_TIMER`;
+  POKEY out with no RAM at the second pause.)
 - **Serial out can't be seen:** POKEY's serial output goes out of the
   SIO jack only, and nothing in the machine reads it back, so a dead one
   reads `OK`; the serial console is then silent. The guide says so.
@@ -2592,7 +2597,8 @@ before the hold).
   XL/XE's $FF bus it never ended, and on a varying bus it ended in a
   frame or two.
   - **The clock probe**, in `rid_sh` before each show (the line's ~1.5 s
-    and its hold): `P_FRAME`, then `P_TIMER`.
+    and its hold): `P_FRAME`, then `P_TIMER` (and since the flow-first
+    plan's Task 11 `P_TIMER2`: the line's time is timers 1+2).
     - `P_FRAME fail` (A, X): VCOUNT read nine times back to back, all
       equal (32 tries); a line sync, X = VCOUNT; then, two line syncs a
       try and one read of VCOUNT (256 tries where it stood; those where
@@ -2821,21 +2827,145 @@ before the hold).
     `ho_out` is the next round. A POKEY-out round never reaches it; it
     is for a POKEY lost between the round's probes and a press
     (`pk-late-pass-xl`).
-  - **A known gap** (`KNOWN_GAPS`: `pk-late-pass-xl-nokey`, cured by
-    Task 11's heartbeat): on an XL/XE's $FF bus a POKEY lost in a
-    pass's hold leaves the pass up until START or fire.
-  - **Not built here:** the words on the console speaker (Task 12);
-    stage A's results page (C16: with POKEY out stage A's rows are not
-    shown); the RAM screen's heartbeat (Task 11: on an XL/XE a POKEY
-    lost during a pass's hold leaves the pass up until a press); a
-    bad-PIA round's turns and its `RAM: SEE THE PIA LINE` (Tasks 8-9);
-    F4's warnings.
+  - **A known gap until Task 11** (`pk-late-pass-xl-nokey`): on an
+    XL/XE's $FF bus a POKEY lost in a pass's hold left the pass up until
+    START or fire. Task 11's heartbeat cured it (below).
+  - **Not built here:** the words on the console speaker (Task 12); a
+    bad-PIA round's `RAM: SEE THE PIA LINE`; F4's warnings. (Stage A's
+    results page, the RAM screen's heartbeat and the bad-PIA round's
+    turns came with Tasks 8, 9 and 11.)
+  - **The rest of Task 11** (the flow-first plan's; 2026-12-13):
+    - **The results page** (call C16; review I4). `conbank.asm`, at a
+      round's start (Y 0): POKEY's probes first now (`cb_go`:
+      `P_POKEY0`, `P_TIMER`; before, after the PIA's probe); they fail
+      (`cb_pk`): nothing sent (POKEY is the serial port, timer 4 its
+      clock), and with a good page the page is built there (`PGB base,
+      np, dl`): `KEYPICK` picks row 22 (POKEY out by `P_POKEYOUT`: its
+      notice; bank 1 not proved: `NO GO (BANK 1)`; the keyboard trusted
+      by C5, `P_POKEYQ` and `P_TIMER2`: `ANY KEY=GO ON`; else C18's
+      `START=GO ON  SELECT=TONES  OPTION=FLASH`), the verdict by
+      `OVERVOLT x,1` (`OVERVOLTNP` with the PIA bad: MANY FAULTS or
+      DEAD TEST -- FAULT) as Y bit 7, then `P_PIAF` as at every way in:
+      good, the first good bank's page ($0400, $4000, $8000: three
+      copies of `PGB`, no pointer without RAM); bad, `$0400` with bank 1
+      proved (the RAM line C18's `RAM: BANK 1 PASS, 2-3 NOT CHECKED
+      (PIA)`), then `NOPIABK`. `PGB` blanks B+$280-$3BF, keeps Y in the
+      marker's byte meanwhile (every register is a copy's index), writes
+      the title (`screen0.asm`'s `scr`, which the console bank now
+      includes), the verdict, SPKLINE, the RAM's line (`WRAM1`: the
+      serial console's pick, `conram.asm`'s text) and the keys (ASCII
+      less $20: the font's characters 0-63 are ASCII $20-$5F; the
+      page's own lines in `pgt`, outside `conram.asm`'s page), then its
+      display list (`PGDL`: rows 0 title, 1 verdict, 2 SPKLINE, 4 the
+      RAM's line, 9-15 stage A's from B+$000, 22 keys; 41 bytes at
+      B+$380) and last the marker, B+$3BF = $A5 (`framemac.asm`'s
+      `PG_*`; stage B's last pass leaves $47, $03 or $C3 there, so a
+      marker is this round's). `ramcode.asm`'s `WORKSPAN` reserves the
+      page (`R_PAGE`). `spkbank.asm`'s `sq_scr` shows it first: the first
+      good bank's page by the store (the bad-PIA round's only $0400, by
+      S), its list where the marker is there; else as before.
+    - **The keyboard by C5** (`spk_k`): after `P_POKEYOUT`, `P_POKEYQ`
+      (probe.asm: IRQEN 0, then IRQST OR $0F reads $FF 8 times: the
+      AHRM's POKEY chapter, p 123; the core's `pokey.vhdl:872`, `:849`)
+      and `P_TIMER2`, asked each time (Y bit 6 stays C2's), about 1 ms a
+      note; both pass, a key down (SKSTAT bit 2) counts as START. Its
+      look is once a note, as the console keys'; the tones' and the
+      quiet's counted looks keep START and fire alone (their cycles).
+    - **The first pause's words** (`sk_pa`): `P_POKEY0` and `P_LINE`
+      pass (POKEY's voice works: its timer 4 dead, say), so the show
+      bank's phase 0 with A `SPK_PICK` ($5C; `main.asm`'s phase sends it
+      to `spkf`, not `show`). The plan's "SPK_PICK, a node no phrase
+      uses" couldn't be: the node space is full (nodes 2-251 the
+      phrases' since Task D2 and Task 9's fix round 2, 252-255 SN_KNP,
+      SN_OVNP, SN_GO, SN_OV), so it is A with Y 0, as `CB_NP` is A for
+      the console bank. The show bank's phase 0 has two ways in, this
+      and the console bank's `cb_out`, which now loads A 0. `spkf` picks
+      the phrase as for its own fault; Y bit 7 (START released) isn't
+      carried, so a key during these words only stops them. Not in
+      `SPKNPBK` (`NOPIABK`'s phase 0 has many ways in, A uncontrolled):
+      the bad-PIA speaker stays wordless.
+    - **`spdone`'s `P_TIMER`** (the PIA-good show bank): first after a
+      phrase; failing (`sd_nt`), no RAM anywhere `rid_go`, else the next
+      round (the hold and the wait are timed on timer 4). So a key that
+      stops such a word doesn't hand over (PACTL bit 1 was never set).
+    - **The second pause** (`sk_p2`): with no RAM anywhere, the turns
+      (`sq_eo`), as the show bank's pauses: a POKEY-out round with no
+      RAM reaches its lines one pause sooner; timer 4 dead with no RAM
+      after the first pause's words (Task D2's route at `spk_end` stays
+      for a code with no pauses: none has).
+    - **The RAM screen's heartbeat** (p1's call P4): every count the
+      show bank waits on POKEY for (`TIMERX`: the notes and gaps;
+      `ph_t`: the pass's hold; `sd_w`: a fault's quiet) sets `HBEAT` too:
+      timer 2 alone, voice 2 silent, `KB_HB` + 1 ticks of the clock
+      AUDCTL has (10.2 ms at 15 kHz, 2.5 ms at 64 kHz: under a frame),
+      STIMER before IRQEN $06 (R18; before, these counts set IRQEN bit 2
+      first, safe only while the last STIMER had loaded timer 4 a long
+      count: the show's new `P_TIMER2` leaves it on AUDF4 alone, 0, a
+      1-tick period, and the first note then ended at once: the third
+      bench run met it). `snd` and `rsnd` look with `KBEAT hb_m, 2,
+      4, frame` (lineshow.asm's, the turns' look). A miss (`hb_m`): the
+      voice and the screen off, and the round again from the console
+      bank (`SHOW0`, Y 0), whose probes then find POKEY out. The
+      standalone keeps its tune (its md5).
+    - **Timer 2 in the probes.** The heartbeat makes the show bank's tune
+      need timer 2, so `show`'s probes ask `P_TIMER2` after `P_TIMER`, and
+      so does the console bank's round start (`cb_go`): failing, the
+      speaker's round, the results page with `START=GO ON` (C5: the
+      keyboard untrusted). Without it a POKEY with timer 2 dead would have
+      missed at every look and started the round again for good. The
+      turns' clock probe (`romid/turn.asm`'s `rid_sh`) asks it too: the
+      kernel show's line time is timers 1+2, and with timer 2 dead a turn
+      stayed on its line for good (older than this task: Task 10's; met
+      once `sim.py` had `--pokeyt2dead`). Checks `pk-t2dead`, `-xl`,
+      `pk-t2dead-noram`, `-xl`.
+    - **`sim.py`'s timer 4** (a model fix): its count ran out from the
+      later of STIMER and the *last* IRQEN write; a POKEY reloads its
+      timers only on STIMER and their own underflows (the core's
+      `pokey.vhdl:690-693`), and IRQEN only gates the status latch
+      (`:872`, `:890`). The heartbeat's looks rewrite IRQEN with bit 2
+      kept set, so in the simulator no note ever ended (the first bench
+      run: 459 FAIL, every no-RAM tune and bad-PIA round). Now from the
+      later of STIMER and bit 2's setting (0 to 1), as timers 1 and 2;
+      `static_timers` checks it (RED on the old model).
+    - **Room** (bytes free before the font; before -> after): the show
+      bank 870 -> 487, `SPKBK` 1,003 -> 670, `NOPIABK` 2,010 -> 1,770,
+      `SPKNPBK` 1,953 -> 1,805, the console bank 4,017 -> 2,018, the XL/XE
+      display banks 914 -> 834, the 400/800's 2,843 -> 2,751 and 1,629 ->
+      1,549, the chips' turns 80 to 128 fewer (the
+      plan's floors: the console bank's 3K and `SPKBK`'s 1K are passed;
+      both are free banks' code: what needs more moves to a bank of its
+      own). No bank taken (125-127 free).
+    - **Checks:** `pk-out`, `-xl`, `-xe` (the page at `T_PG`, 3.5 s, and
+      `T_PGXL`, 4.5 s: 1 s into the speaker's round, on the 0.5 s looks),
+      `pk-out-b2d4` (the RAM line and MANY FAULTS together from `T_PG`),
+      `pk-out-start-xl` (a cover), `pk-t4`, `-xl` (the page's `ANY KEY=GO
+      ON`, "pokey timer four bad", the next round), `pk-t4-kb`, `-xl` (a
+      keyboard key at 25 s goes on), `pk-t4-noram` (a cover),
+      `pk-late-pass-xl-nokey` (off `KNOWN_GAPS`), `pk-late-b2d4-xl`,
+      `two-pia-pokey`; re-timed or rewritten for the page and the second
+      pause: `pk-late-pass-xl`, `ov-pokeyout-*` (and `-noram-800`, `-xl`:
+      the verdict's screen and the RAM's, now the no-RAM round's), `pd-t4`,
+      `-xl`, `pd-three`, the no-RAM cycles `NORAM800`, `NORAMXL`,
+      `NORAMXE`; and the timer-4-dead hand-overs (`spk-t4dead-fault`,
+      `-xl`, `ho-t4dead`, `-xl`, `ho-t4pia`, `-xl`, `ho-ramchips-row12`,
+      `-xl`): their START at `T_GO` (17.34 s) met the first pause's words
+      or the next RAM test, so it is `T_T4GO` (22.5 s, the second round's
+      code) and every time after it `DT4` (5.16 s) later; `outcycle()`'s
+      row-9 rule at two looks running (a turn's first frame, its screen
+      coming on mid-frame, can print the line at row 9 once). `--static`:
+      `static_conbank` (the page's reads and writes
+      in B+$27F-$3BF of each good page, written in all three),
+      `static_speaker` (the marker's reads), `static_pia_writes` (three
+      `P_PIAF` in the console bank).
   - **Measured** (the simulator, `turns()`; since fix round 1's
     `P_POKEY0` in `rid_sh`): a turn 4.66 to 4.82 s; a
     round, `DEADBK` to `DEADBK`: 400/800 with RAM 51.41 s (a varying
     bus 51.39 s), with none 44.16 s; XL/XE with RAM 58.47 s, with none
     50.24 s; 130XE 57.63 s and 49.55 s. Every input held from power-on:
-    the same to the hundredth.
+    the same to the hundredth. (Since Task 11 the rounds with no RAM reach
+    their turns at the code's second pause, about 2 s sooner: 42.19 s,
+    48.26 s and 47.57 s, the first turn at 9.02 s, 9.38 s and 9.22 s; with
+    RAM as before.)
   - Checks: `pk-out`, `-xl`, `-xe`, `pk-noram`, `-xl`, `-xe`,
     `pk-out-b2d4`, `pk-out-allheld`, `-xl`, `-noram`, `pk-out-start`,
     `pk-out-noise-s1` to `-s3`, `pk-t4-key`, `-xl`, `pk-dead-t4-key`,
@@ -5361,8 +5491,9 @@ the checks names the known gaps that ran. `--static`'s
 cure, and runs the mechanism on checks with no image. Since the
 flow-first plan's Task 6: nine, since its fix round 1 eleven, and since
 its re-review thirteen (A1 at 1 with no RAM), each pinned to its misses,
-cured by Tasks 8 and 9 (see the PIA first, above); after Task 9 one is
-left, `pk-late-pass-xl-nokey`, Task 11's.
+cured by Tasks 8 and 9 (see the PIA first, above); after Task 9 one was
+left, `pk-late-pass-xl-nokey`, which Task 11 cured (the RAM screen's
+heartbeat): none now.
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.
@@ -5852,13 +5983,22 @@ IRQEN bit's setting, the race as timer 4's; a timer's bit (0, 1 or 2)
 once down stays down through a later STIMER, which only restarts the
 count, until its IRQEN bit is cleared (the AHRM, p 123; STIMER fires
 nothing, pp 108-109; before the task's fix round 1 a STIMER let it go,
-timer 4's too: `static_timers`); IRQST bit 3, serial output
+timer 4's too: `static_timers`); timer 4's count from the later of
+STIMER and IRQEN bit 2's setting (0 to 1), a write that keeps bit 2 set
+restarting nothing (the core's `pokey.vhdl:690-693`: only STIMER and the
+timers' own underflows reload them; IRQEN only gates the status latch,
+`:872`, `:890`; before the flow-first plan's Task 11 any IRQEN write
+restarted timer 4 here, which the RAM screen's heartbeat, rewriting IRQEN
+at every look with timer 4 the time, met at once: no note ever ended in
+the simulator; `static_timers`); IRQST bit 3, serial output
 complete, unlatched: 1 while a byte goes out, 0 idle, so IRQEN 0 reads
 $F7: the MiSTer core's `pokey.vhdl`),
 `--nopokeyat SECS` (as `--nopokey` from SECS on: POKEY answers
 before; D3's FX5),
 `--pokeyt4dead` (timer 4 never runs out; RANDOM and timer 1 work;
 `--pokeydead` stops RANDOM and timer 1, timers 2-4 run),
+`--pokeyt2dead` (timer 2 never runs out, alone or joined; the flow-first
+plan's Task 11),
 `--pokeyt4until SECS` (with `--pokeyt4dead`: dead only until SECS, then
 working), `--pokeyt4from SECS` (timer 4 never runs out from SECS on),
 `--noantic` (no ANTIC: $D400-$D4FF the empty bus, WSYNC returns at

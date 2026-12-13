@@ -6,7 +6,9 @@
 ; and their pointers are their own operands (this runs in RAM).
 ;
 ; The good page (the plan's ledger: B = RB):
-;   B+$000  the OS rows' lines, 40 columns each (rows 9, 10, 11)
+;   B+$000  the OS rows' lines, 40 columns each (rows 9, 10, 11; to 15)
+;   B+$118  free (more detail rows: the specific-diagnoses plan's D3, D4)
+;   B+$280  the console bank's results page (not stage A's: R_PAGE)
 ;   B+$3C0  their display-list fragments, 4 bytes apart
 ;   B+$400  the work: below
 ;   B+$500  this code, to B+$1BFF at most ($1700 bytes): stage B passed the
@@ -19,6 +21,10 @@
 ;           build (the .error at rend; each STREAD checks its own).
 ; No two work labels overlap, here or in chips.asm (WORKSPAN, at rend).
 R_LINES	= RB
+R_PAGE	= RB+$280		; B+$280-$3BF: the console bank's results page, not
+				; stage A's (the flow-first plan's Task 11, call
+				; C16: framemac.asm's PG_TI to PG_MK; written after stage A,
+				; with POKEY's probes failed: conbank.asm's PGB)
 R_FRAG	= RB+$3C0
 R_SAVB	= RB+$400		; DDRB (a RAM result) while the self-test ROM is in
 R_CRC	= RB+$404		; the CRC32 being made
@@ -468,7 +474,8 @@ rend
 ; The work bytes, in the page's order (this map and chips.asm's): each
 ; ends by the next one's start, the last by the code's. (The gap at RB+$42B
 ; is Task 17's R_PCOL.)
-	WORKSPAN R_LINES,7*40,R_FRAG	; rows 9-15's lines (15: the detail row, Task D2)
+	WORKSPAN R_LINES,7*40,R_PAGE	; rows 9-15's lines (15: the detail row, Task D2)
+	WORKSPAN R_PAGE,$140,R_FRAG	; the console bank's results page (Task 11)
 	WORKSPAN R_FRAG,$29,R_SAVB	; their fragments; chips.asm's screen at +$20
 	WORKSPAN R_SAVB,1,R_CRC
 	WORKSPAN R_CRC,4,R_FLT

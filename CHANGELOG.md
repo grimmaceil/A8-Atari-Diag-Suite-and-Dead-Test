@@ -7,6 +7,40 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **POKEY out shows every result while its code plays, then the ROM
+    lines; timer 4 dead keeps the keyboard and the words** (the
+    flow-first plan's Task 11). On the 8 Mbit cartridge:
+    - With POKEY out or its timer 4 dead and RAM that passed, the code on
+      the console speaker plays with a results screen (built in the RAM
+      the round proved): the title, `DEAD TEST -- FAULT` (or `MANY
+      FAULTS: CHECK THE POWER SUPPLY`), `POKEY BAD: BEEPS ON THE
+      SPEAKER`, the RAM's line, the OS chips with their CRC32s, the
+      chips' row, what ANTIC and GTIA measured, POKEY's part, and the
+      keys line. Before, that screen had one line of results, and the OS
+      chips' CRC32s and the chips' row sat unseen. With the PIA bad as
+      well, its RAM line is `RAM: BANK 1 PASS, 2-3 NOT CHECKED (PIA)`.
+    - POKEY lost in the middle of a round (a pass held on the screen, a
+      fault's code playing) starts the round again within a frame, as
+      POKEY out's: those waits are timed on POKEY, and a second, quicker
+      timer now shows when POKEY has gone. Before, on an XL/XE a pass
+      held on the screen stayed until START or fire (the last known gap:
+      `pk-late-pass-xl-nokey`; the list is empty now).
+    - With only timer 4 dead the keyboard works where POKEY's keyboard
+      can be trusted (its interrupt flags read as a POKEY's and its timer
+      2 runs: `ANY KEY=GO ON` on the keys line, else `START=GO ON`), and
+      the fault is spoken after the code ("pokey timer four bad"); then
+      the next round, or with no RAM the lines (spoken). A key while those
+      words play only stops them.
+    - With no RAM at all and POKEY out, the lines start at the code's
+      second pause, a few seconds sooner.
+    - A POKEY whose timer 2 is dead takes the speaker's round too, and
+      with no RAM its lines go on (before, the first line stayed on the
+      screen for good: its time is counted on timers 1 and 2).
+    - Checks: `pk-out`, `-xl`, `-xe` (the results screen), `pk-out-b2d4`,
+      `pk-out-start-xl`, `pk-t4`, `-xl`, `pk-t4-kb`, `-xl`,
+      `pk-t4-noram`, `pk-late-pass-xl-nokey`, `pk-late-b2d4-xl`,
+      `two-pia-pokey`, `pk-t2dead`, `-xl`, `pk-t2dead-noram`, `-xl`
+      (`sim.py --pokeyt2dead`).
   - **One misread of the PIA can't pass a bad bank** (the flow-first
     plan's Task P1). On the 8 Mbit cartridge the dead test keeps bank 2's
     and bank 3's RAM results in the PIA while it is good, and the PIA's

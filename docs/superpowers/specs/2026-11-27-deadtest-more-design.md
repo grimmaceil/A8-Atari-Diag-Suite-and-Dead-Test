@@ -786,6 +786,19 @@ as that phase's last item.
   write; its timers frozen meanwhile, p 103) and `--seed` are in;
   `--static` checks both, and `spk-goodpokey*` that a good POKEY never
   takes the speaker.
+- **As built (the flow-first plan's Task 11, 2026-12-13):** with RAM that
+  passed, the speaker's screen is a results page the console bank builds
+  in that RAM (`conbank.asm`'s `PGB`: the title, the verdict, SPKLINE, the
+  RAM's line, stage A's rows 9-15, the keys line; its display list and a
+  marker at B+$380 and B+$3BF), so every result is on screen while the
+  code plays. With POKEY there and its timer 4 dead, the keyboard is read
+  where C5 trusts it (`P_POKEYQ`, `P_TIMER2`), the first pause speaks the
+  fault (the show bank's `spkf`, entered with A `SPK_PICK`), and with no
+  RAM the lines follow the words (`spdone`'s `P_TIMER`) or, with POKEY
+  out, the code's second pause. The show bank's waits on POKEY carry a
+  heartbeat (timer 2: `HBEAT`, `KBEAT`), so a POKEY lost mid-round starts
+  the round again within a frame. `docs/DEVELOPMENT.md`, "The rest of
+  Task 11".
 
 ### 4. The life sign
 

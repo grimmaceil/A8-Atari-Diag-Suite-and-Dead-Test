@@ -198,6 +198,37 @@ p2_f	lda #0
 p2_ok
 .endm
 
+; P_POKEYQ fail: do IRQST's interrupt bits read as POKEY's own? (The
+; flow-first plan's Task 11, call C5: the keyboard is trusted only after
+; this and P_TIMER2.) IRQEN 0 first: a status bit reads 0 only while its
+; interrupt is enabled and has come, so with every one disabled bits 4-7
+; (serial input ready, serial output needed, a key, BREAK) and the timers'
+; 0-2 read 1; bit 3 (serial output complete) is not latched nor masked
+; and reads 0 while the port is idle (the Altirra Hardware Reference
+; Manual's POKEY chapter, IRQEN and IRQST, p 123; the MiSTer core's
+; pokey.vhdl:872, irqst_next <= irqst_reg or not(irqen_reg), and :849,
+; bit 3 serout_active). So IRQST OR #$0F must read $FF, 8 reads running.
+; - The rule: a 400/800's bus that reads the address's high byte ($D2)
+;   fails it at once, a varying one passes about 1 time in 2^32 (bits 4-7
+;   all 1, 8 times). An XL/XE's $FF bus passes it: P_TIMER2, asked with it,
+;   can't be passed so. A key's own interrupt can't clear bit 6 with IRQEN
+;   0, so a key held passes.
+; - Uses A and X. The limit: 8 reads.
+.macro P_POKEYQ
+	lda #0
+	sta IRQEN
+	ldx #8
+pq_r	lda IRQST
+	ora #$0F
+	cmp #$FF
+	bne pq_f
+	dex
+	bne pq_r
+	beq pq_ok
+pq_f	jmp :1
+pq_ok
+.endm
+
 ; P_POKEYOUT out: is POKEY out? (The POKEY-out design's call D1,
 ; docs/superpowers/specs/2026-12-11-pokey-out-cycle-design.md; ruling F14:
 ; with POKEY out the dead test stays, reads no input and loops its tests

@@ -184,6 +184,36 @@ wv_x
 ; A.
 CB_NP	= $4E
 
+; SPK_PICK: A when the speaker's bank enters the show bank's phase 0 for a
+; fault's phrase (spkbank.asm's sk_pa: its first pause, POKEY's voice
+; working and its timer not; the flow-first plan's Task 11): main.asm's
+; phase goes to spkf, not show. The node space is full (build.py's
+; speech_asm: nodes 2-251 the phrases', 252-255 SN_KNP, SN_OVNP, SN_GO,
+; SN_OV), so it is A with Y 0 (no node), as CB_NP is A for the console
+; bank. The show bank's phase 0 has two ways in, this and the console
+; bank's cb_out, which loads A 0 (conbank.asm). Not NOPIABK's (its phase 0
+; has many ways in): the bad-PIA round's speaker has no words.
+SPK_PICK = $5C
+
+; The results page (the flow-first plan's Task 11, call C16; review I4): with
+; POKEY's probes failed at a round's start (POKEY out, or its timer 4 dead)
+; and a RAM page passed, the console bank (conbank.asm's PGB) builds a
+; screen in that page, B (the first good bank's: $0400, $4000 or $8000;
+; the bad-PIA round's only $0400), beside stage A's rows 9-15 (B+$000-$117)
+; and before its work (R_FRAG, B+$3C0: ramcode.asm's WORKSPAN keeps the
+; room); the speaker's bank (spkbank.asm's sq_scr) shows it where the marker
+; is there. B+$118-$27F stays free for more detail rows (the specific-
+; diagnoses plan's D3, D4). Offsets from B:
+PG_TI	= $280			; the title row
+PG_RM	= $2A8			; the RAM's line
+PG_VD	= $2D0			; the verdict
+PG_SP	= $2F8			; the speaker's line (SPKLINE)
+PG_KY	= $320			; the keys (row 22)
+PG_DL	= $380			; the page's display list (inside the page's 1K, as
+				; ANTIC's list counter needs)
+PG_MK	= $3BF			; the marker, written last
+PG_MARK	= $A5			; (stage B's last pass leaves $47, $03 or $C3 there)
+
 ; ISFAULT target: to target (a jmp away) on any fault: bank 1 not all
 ; good, bank 2 or 3 neither good nor empty, or (stage A's R_ROMBAD) an OS
 ; chip unknown or not there. Uses A and X. (NOPIA: always: the PIA bad is
