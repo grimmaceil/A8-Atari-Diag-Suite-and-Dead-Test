@@ -25,5 +25,13 @@ SOFTWARE.
 Not covered by this license (see docs/DEVELOPMENT.md, Attributions):
 - The "hello" recording in src/cart/audio/ is derived from En-us-hello.ogg
   by Dvortygirl on Wikimedia Commons, released into the public domain.
+- tools/ghdl/tb_cycledump.vhd and tools/ghdl/cyc_probe_pkg.vhd (a GHDL
+  testbench for the MiSTer Atari800 core, derived from that core's bench)
+  are NOT under the MIT license. They are under Mark Watson's terms for his
+  Atari800 core ((c) 2013 mark watson): non-commercial use only. His notice:
+  "I am happy for anyone to use this for non-commercial use. If my vhdl
+  files are used commercially or otherwise sold, please contact me for
+  explicit permission at scrameta (gmail). This applies for source and
+  binary form and derived works." Each file's header has it.
 - No Atari ROM code is included. The ROM CRC32 values are facts taken from
   the atari800 emulator and MAME, credited in the documentation.

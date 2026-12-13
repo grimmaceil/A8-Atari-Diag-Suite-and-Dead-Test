@@ -128,7 +128,11 @@ The other chips' faults (the dead test's chip checks):
                            not there; 9 if not given); given, it reseeds
                            --romflaky's and --basicflaky's bits too (5 +
                            104729 N) and --floatnoise's bytes (11 + 7919 N);
-                           not given, those stay at 5 and 11
+                           not given, those stay at 5 and 11. With --cycles
+                           it seeds RANDOM's numbers (13 + 6997 N; 13 if
+                           not given), so a run is the same each time; a
+                           plain run's RANDOM is Python's own global
+                           generator, as it always was
   --pokeyt4dead            POKEY's timer 4 never runs out (IRQST bit 2 never
                            set), while RANDOM and timer 1 work: a real fault
                            that passes stage A's POKEY check and fails the
@@ -429,6 +433,172 @@ text screen shows every character as '?'.
                            a store: changed line, with the bank left. None
                            before BANK is first left, none after the
                            hand-over
+The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 to 4):
+  --cycles                 the machine's bus cycle by cycle, from power-on,
+                           each handed to the Atari's cycle_sink as a
+                           cycles.Cycle (n, addr, rw, data, who), one for
+                           every clock:
+                           - the reset hold: idle cycles (--resethold);
+                           - the 6502's (who cpu): its reset through
+                             ($FFFC), so the real OS's cold start runs
+                             (--osrom is needed, and a .car: the OS finds
+                             the cartridge itself); each read and write
+                             of an instruction, the dummy ones of the
+                             published table (64doc: cycles.py) in place;
+                             an NMI or an IRQ as its 7-cycle sequence
+                             through the OS's vector;
+                           - ANTIC's (who dma): the display list, the
+                             screen's and the characters' bytes, the
+                             players and missiles, and refresh, each at
+                             its cycle of its scan line (the Altirra
+                             Hardware Reference Manual's chapter 4:
+                             cycles.py's Antic).
+                           A WSYNC write halts the 6502 to the line's
+                           cycle 105, VCOUNT steps at cycle 111, a DLI or
+                           the VBI is pulled at cycle 8 of its line and
+                           NMIST tells them apart. The clock moves on by
+                           one a bus cycle (so DEC abs takes its 6, where
+                           py65 counts 3), and a dummy read is a read (at
+                           $D5xx it switches the cartridge's bank, of
+                           RANDOM it takes a number: RANDOM's numbers
+                           come from a generator seeded by --seed, so the
+                           same command gives the same trace, byte for
+                           byte). The simulator's
+                           shortcuts are off (the .car's cold start, the
+                           VBI's, XITVBV's), but SIOV's, which makes no
+                           cycles (the clock skips its time). At power-on
+                           the PIA is as a 6520's reset leaves it and no
+                           register is written. A cycles: line at the end
+                           counts the cycles. It runs with --xl, --osrom,
+                           --ram, --stuck, --resethold and --corereset
+                           (the machine),
+                           --pick, --con, --key, --kb and --joy (the
+                           keys), --until, --seconds, --snap, --events,
+                           --cycletrace, --seed, --pico with its --picofs,
+                           --picomap, --picoopt and --picosim, and -v;
+                           any other option is refused. NTSC only.
+                           Without --cycles none of it runs: py65's own
+                           6502, as before
+  --resethold MS           --cycles: how long the 6502 is held in reset
+                           at power-on, ms: 35 by default on a 400/800
+                           (the design's 30-40 ms), 300 on an XL/XE. The
+                           XL's is worked out, not measured: the 800XL
+                           Field Service Manual's schematic has 56 K
+                           (R39) charging 47 uF (C49) into an LS14 (U19),
+                           whose input, while low, feeds the capacitor
+                           too (the SN74LS14 data sheet: 0.14 mA typical
+                           at its rising threshold, 1.6 V typical; 0.4 mA
+                           at most at 0.4 V). With the typical figures
+                           the threshold comes after about 0.3 s; with
+                           the most current and the lowest threshold
+                           (1.4 V) after about 0.15 s; with no input
+                           current and the highest (1.9 V) after 1.3 s.
+                           The default is the typical figure, at the
+                           short end: a longer hold would hide a
+                           cartridge that is late to come up
+  --corereset              --cycles: the chips at the reset's end as the
+                           MiSTer fault core's reset leaves them, where
+                           that isn't a real chip's (the cross-check
+                           against the core: tools/cyclecompare.py):
+                           - the PIA's port B latch and DDRB $FF
+                             (pia.vhdl:151-153; a 6520's reset: 0);
+                           - GTIA's CONSOL latch all ones (gtia.vhdl:677),
+                             so CONSOL reads 0 until it is written (a
+                             GTIA has no reset: its latch wakes as it
+                             will; here 0 without this);
+                           - the 6502's reset two cycles, the vector's
+                             (a 6502's: seven), S $FF;
+                           - ANTIC reset with the 6502: the frame's line
+                             0 starts a cycle after the vector's first,
+                             its first scan line has six refresh cycles
+                             more (1, 5, ..., 21), the first frame's
+                             display list starts on scan line 16, not 8,
+                             and its players and missiles are fetched on
+                             lines 1-7 too (cycles.py's Antic.core_reset
+                             has the lines of antic.vhdl)
+  --cycletrace FILE        --cycles: every bus cycle written to FILE as
+                           the run goes, the cycle trace (its format:
+                           docs/design/cycle-trace-format.md): a header
+                           (the machine, NTSC, the reset hold in clocks,
+                           the .car's file name), then 8 bytes a cycle:
+                           the clock, the address, the data, R/W, S4, S5
+                           and CCTL as the machine decodes them (an
+                           XL/XE's S5 only while the cartridge is on),
+                           who; an end mark when the run's cycles end
+                           (a run that ends early, on an error, leaves
+                           its records so far and no end mark).
+                           A reader can follow it while it grows (the
+                           co-sim's replay and lockstep: tools/cycles.py's
+                           TraceReader). About 14.3 MB an Atari second
+  --pico UF2 --picofs IMG  --cycles: the lockstep. The cartridge port holds
+                           the purple Pico's Fu 9000 running that firmware
+                           (a .uf2) with that flash image (the fork's
+                           tests/mkflashfs.c makes one), emulated by the
+                           A8PicoCart fork's bus sim (tests/sim/bus_sim.mjs
+                           lockstep), started here as a child process:
+                           every bus cycle goes to it as it is made (the
+                           cycle trace's records on a pipe), and for each
+                           access the cartridge has a say in, this side
+                           waits for its answer: the byte the Pico drove,
+                           RD4 and RD5, late or not (docs/design/
+                           cycle-trace-format.md, "The lockstep's pipe").
+                           The Pico's power-on is the Atari's, clock 0.
+                           - $8000-$BFFF: RD4 and RD5 as the Pico holds
+                             them in that cycle say who answers (high: the
+                             cartridge, the RAM off; low: the machine's
+                             own). A read the cartridge answers gets the
+                             byte it drove.
+                           - $D5xx reads get its byte; an XL/XE's TRIG3
+                             reads RD5.
+                           - a byte that is late or missing: the 6502 (or
+                             ANTIC) reads the machine's empty bus (a
+                             400/800's address high byte, an XL/XE's $FF),
+                             the run goes on, and each kind's first 8 are
+                             printed, 'pico: late read at <clock> <addr>'
+                             ('(nothing driven)' when no byte came at
+                             all), with the totals at the end. A $D5xx
+                             read with no byte is no late read (the menu's
+                             polls of $D500 while the cart works, a
+                             cartridge's own $D5xx accesses): 'pico:
+                             d5none at <clock> <addr>', counted apart.
+                             So is a poll of $D500 by the menu in whose
+                             cycle the cart's answer began or changed
+                             (the menu polls again): 'pico: d5edge'.
+                             The exit status is 3 when the bus sim's
+                             verdict isn't PASS.
+                           - a bus sim that hangs (no answer, or a pipe
+                             write that doesn't go, in 300 wall s:
+                             PICO_WAIT) is stopped, and the run ends with
+                             its report and 'the bus sim hung'.
+                           The .car named is the image in IMG that the
+                           menu opens (the bus sim's model, and this
+                           side's for the hand-over and cartridge: lines
+                           once the Pico's read loop runs it; no byte the
+                           machine reads comes from it). It may be of any
+                           type the firmware runs: this side has a bank
+                           model of types 1, 41, 42 and 75 only, and
+                           prints no bank lines for another. The menu is
+                           worked with --kb (RETURN is 0C), --joy and
+                           --con; --pick's key is pressed only if given.
+                           'first result' is counted from the cartridge's
+                           start. At the end: the bus sim's own report
+                           (pico| lines), its verdict, the fights (D0-D7
+                           driven by the cart in a write, or with its RD
+                           line low) and the speed, Atari seconds per
+                           wall second.
+  --picomap MAP            the firmware's linker map (default: the .uf2's
+                           name with .elf.map)
+  --picoopt 'OPT ...'      more options for the bus sim, before this
+                           side's (its first of a name counts): s5writes
+                           (the menu loop's bus fight in the OS's writes
+                           to $A000 let off), lateat=CLOCK (a control),
+                           tads=, td=, ...; this side gives reset=por,
+                           fs=, bigcart=, bcimg=, settle=20 s5clean xip=7
+                           and tads=180 td=148 rd5by=1 readyby=300 (a
+                           400/800) or tads=140 (an XL/XE)
+  --picosim FILE           the fork's tests/sim/bus_sim.mjs (default:
+                           under the folder the environment's A8PICOCART
+                           names, the fork's root)
 """
 import argparse
 import struct
@@ -503,6 +673,8 @@ class Atari:
         self.carlog = []         # (line, 'bank n' / 'off')
         self.carwr = []          # (line, bank, the byte written): a bank switched in
                                  # by a write (XBANK's sta $D500,x: the byte is A)
+        self.carrd = None        # --cycles: (the instruction's clock, bank) of a bank a
+                                 # read switched in (_carsel)
         self.ddrb = 0xFF if xl else 0x00   # PIA port B direction, as the OS sets it
         self.ddra = 0x00                   # PIA port A direction (the dead test's storage)
         self.pinlog = None       # XL/XE: [(line, pins, DDRB, the latch)], port B's pins
@@ -563,6 +735,8 @@ class Atari:
         self.dmabus = False      # --dmabus: $A000-$BFFF's empty bus reads $00 with DMA on
         self.floatnoise = False  # --floatnoise: the empty bus below $C000 reads anything
         self.floatrand = random.Random(11)
+        self.randomrand = None   # --cycles: RANDOM's own generator, seeded (main); None: Python's
+                                 # global one, as a plain run has always read RANDOM
         self.skctl = 0x13        # SKCTL as an OS load leaves it (main: 3 for a .car)
         self.skinit = None       # the CPU cycle init mode (SKCTL bits 0-1 both 0) was entered
         self.initspan = (None, None)   # its last spell, CPU cycles (entered, left: None, not yet)
@@ -578,6 +752,7 @@ class Atari:
         self.romtraps = None     # --romtrap: [the count]
         self.ownfont = None      # --font: the suite's own font (1K), to check the screens by
         self.fontbad = set()     # (the codes check_font has reported)
+        self.cycle_sink = None   # --cycles: takes each bus cycle (cycles.Cycle)
 
     def piaa(self, a0, a1, at=None):
         """--piaa0, --piaa1: address line A0 (the PIA's RS1, pin 35) or A1
@@ -673,6 +848,16 @@ class Atari:
                 self.carlog.append((self.line, f'bank {bank}' if on else 'off'))
                 if on and v is not None:
                     self.carwr.append((self.line, bank, v))
+                elif on and self.cycle_sink is not None:   # (--cycles: a read switched it
+                    self.carrd = (self.mpu.memory.opn, bank)   # in; the instruction's clock)
+            elif (on and v is not None and self.carrd is not None
+                  and self.carrd == (self.mpu.memory.opn, bank)):
+                # --cycles: the write of an instruction whose own dummy read
+                # (sta $D500,x's read of the address, a cycle before) had
+                # just switched this bank in, as on the machine: the write
+                # the cartridge A: line is for
+                self.carwr.append((self.line, bank, v))
+                self.carrd = None
             self.caron = on
             if on:
                 self.carbank = bank
@@ -1019,7 +1204,14 @@ class Atari:
                 v = 0x0F
                 for bit in self.active('CON'):
                     v &= ~bit
+                if self.cycle_sink is not None:   # --cycles: a 1 in GTIA's latch pulls
+                    v &= ~self.regs.get(0xD01F, 0)   # its line low (bit 3, the speaker's, too)
                 return v
+            if self.cycle_sink is not None and 0xD012 <= a < 0xD01F and a not in (0xD013, 0xD014):
+                # --cycles (the bytes a dummy read puts on the bus): TRIG2, nothing
+                # plugged in; $D015-$D01E, no register: $0F (Altirra 4.40's gtia.cpp,
+                # ReadByte; the fault core's gtia.vhdl the same)
+                return 1 if a == 0xD012 else 0x0F
             if a == 0xD209:      # KBCODE: the last key pressed
                 ln = self.line
                 last = [e for e in self.presses if e[2] == 'KB' and e[0] <= ln]
@@ -1039,7 +1231,7 @@ class Atari:
                     k = (99 if self.skinit is None
                          else (self.mpu.processorCycles - self.skinit) // self.turbo)
                     return 0xFF if k >= 9 else (0xFF00 >> min(k, 7)) & 0xFF
-                return random.randrange(256)
+                return (self.randomrand or random).randrange(256)
             if a == 0xD40B:
                 if self.vstuck is not None:
                     return self.vstuck
@@ -1505,6 +1697,122 @@ class Atari:
         return '\n'.join(f'{i:2d}|{r}' for i, r in enumerate(rows))
 
 
+class PicoAtari(Atari):
+    """--pico (the lockstep: the docstring): the machine with the purple
+    Pico's Fu 9000 in its cartridge port, run by the A8PicoCart fork's bus
+    sim on the other end of a pipe (pico: cycles.py's PicoLink). The
+    cartridge's side of every access is asked of it, cycle by cycle:
+      $8000-$BFFF  a read or a write: RD4 ($8000-$9FFF) or RD5 says who
+                   answers. High: the machine's RAM (and BASIC) is off
+                   there, and a read gives the byte the Pico drove; with
+                   none, or a late one, the machine's empty bus (iobus()),
+                   and the miss is logged. Low: the machine's own, as
+                   with no cartridge.
+      $D500-$D5FF  a read: the Pico's byte, or the empty bus (logged).
+      TRIG3        an XL/XE's: RD5.
+    Nothing here knows the cartridge's bytes: car stays None until the
+    bus sim says its big cart's read loop runs; then the image is the
+    model (car, caron, carbank, switched by the $D5xx accesses as without
+    --pico) for the run's own lines (the hand-over, cartridge:), never
+    for a byte read. peek() (the screen as text) gives the last byte the
+    Pico gave at an address while its RD line is high."""
+
+    def __init__(self, *a, **k):
+        Atari.__init__(self, *a, **k)
+        self.pico = None         # the PicoLink
+        self.pdma = False        # ANTIC has the bus (main wraps Antic.dma)
+        self.prd4 = self.prd5 = False   # RD4, RD5 as the last answer had them
+        self.pbyte = bytearray(b'\xFF' * 0x4000)   # $8000-$BFFF: the last byte the Pico gave there
+        self.pcar = None         # (the image, its start bank): the model, once it runs
+        self.pnomodel = False    # a type this side has no bank model of: no cartridge: lines after its start
+        self.pat = None          # the line the big cart's read loop was first seen running
+        self.pmiss = {'late': 0, 'none': 0, 'd5none': 0, 'd5edge': 0}   # the misses, by kind
+        self.pfight = {'write': 0, 'rdlow': 0}   # D0-D7 driven in a write, or with RD low
+
+    def _pans(self, ans):
+        self.prd4, self.prd5 = ans.rd4, ans.rd5
+        if ans.engine and self.pat is None:
+            self.pat = self.line
+            self.car, self.carbank = self.pcar
+            self.caron = True
+            self.carlog.append((self.line, f'bank {self.carbank}'))
+            print(f'pico: the cartridge runs at {self.line / LINES_PER_MS / 1000:.3f} s '
+                  f'(clock {self.mpu.processorCycles}): the big cart\'s read loop')
+
+    def _carsel(self, a, v=None):
+        if not self.pnomodel:
+            Atari._carsel(self, a, v)
+
+    def _miss(self, n, a, late, v):
+        k = 'late' if late else 'd5none' if a & 0xFF00 == 0xD500 else 'none'
+        if late and a == 0xD500 and self.pat is None:
+            k = 'd5edge'         # (the menu's poll of $D500 met the instant the cart's answer began or changed)
+        self.pmiss[k] += 1
+        if self.pmiss[k] <= 8:
+            if k == 'd5none':    # (no answer by design: not a late read, not K5's)
+                print(f'pico: d5none at {n} ${a:04X}: the empty bus read, ${v:02X}')
+            elif k == 'd5edge':
+                print(f'pico: d5edge at {n} ${a:04X}: the empty bus read, ${v:02X}')
+            else:
+                print(f'pico: late read at {n} ${a:04X}' + ('' if late else ' (nothing driven)')
+                      + f': the empty bus read, ${v:02X}')
+
+    def __getitem__(self, a):
+        if type(a) is not int or not (0x8000 <= a < 0xC000 or a & 0xFF00 == 0xD500
+                                      or a == 0xD013 and self.xl):
+            return Atari.__getitem__(self, a)
+        n = self.mpu.processorCycles
+        if a == 0xD013:          # TRIG3: RD5, as the Pico holds it now
+            ans = self.pico.ask(n, a, 1, int(self.prd5), self.pdma)
+            self._pans(ans)
+            return int(ans.rd5)
+        if a >= 0xD500:
+            base = self.iobus(a)
+            if self.car is not None:
+                self._carsel(a)
+            ans = self.pico.ask(n, a, 1, base, self.pdma)
+            self._pans(ans)
+            if ans.data is None or ans.late:
+                self._miss(n, a, ans.late, base)
+                return base
+            return ans.data
+        on, self.caron = self.caron, False
+        base = Atari.__getitem__(self, a)   # what the machine has there by itself
+        self.caron = on
+        ans = self.pico.ask(n, a, 1, base, self.pdma)
+        self._pans(ans)
+        if ans.rd5 if a >= 0xA000 else ans.rd4:
+            if ans.data is None or ans.late:
+                v = self.iobus(a)
+                self._miss(n, a, ans.late, v)
+            else:
+                v = ans.data
+            self.pbyte[a - 0x8000] = v
+            return v
+        if ans.data is not None or ans.late:
+            self.pfight['rdlow'] += 1
+        return base
+
+    def __setitem__(self, a, v):
+        if not 0x8000 <= a < 0xC000:
+            return Atari.__setitem__(self, a, v)   # ($D5xx: the model's bank, _carsel)
+        ans = self.pico.ask(self.mpu.processorCycles, a, 0, v, self.pdma)
+        self._pans(ans)
+        if ans.data is not None or ans.late:
+            self.pfight['write'] += 1
+        if ans.rd5 if a >= 0xA000 else ans.rd4:
+            return               # the cartridge holds the line: no RAM there
+        on, self.caron = self.caron, False
+        Atari.__setitem__(self, a, v)
+        self.caron = on
+
+    def peek(self, a):
+        a &= 0xFFFF
+        if 0x8000 <= a < 0xC000 and (self.prd5 if a >= 0xA000 else self.prd4):
+            return self.pbyte[a - 0x8000]
+        return self.ram[a]
+
+
 def _dl_at(hw, t):
     """The display-list pointer as the CPU had last written it by line t."""
     lo = hi = None
@@ -1929,7 +2237,56 @@ def decode(ts):
     return ' '.join(s)
 
 
+_TRACE = [None]                 # --cycletrace's writer, while its run is on
+PICOFAIL = 3                    # --pico: the exit status when the bus sim's verdict isn't PASS
+PICO_WAIT = 300                 # --pico: wall s a pipe write or an answer may take; past it the bus
+                                # sim hangs and is stopped (cycles.PicoLink's wait): an answer
+                                # takes milliseconds, a pipe's worth of records under a second
+_PICO = [None]                  # --pico: (the link, the bus sim's process), while its run is on
+
+
 def main():
+    """The run (_main), and however it ends (an error, a sys.exit before
+    its loop is done) --cycletrace's records so far written and its file
+    closed: the trace then has no end mark, it was cut short. A run that
+    ends as it should has written its end mark by then. --pico the same:
+    the pipe closed with no end mark, the bus sim's own lines printed; and
+    a bus sim that went first (PicoLink's RuntimeError) ends the run with
+    that as its message."""
+    gone = None
+    try:
+        _main()
+    except RuntimeError as e:
+        if not str(e).startswith('the lockstep:'):
+            raise
+        gone = str(e)
+    finally:
+        trace, _TRACE[0] = _TRACE[0], None
+        if trace is not None:
+            trace.cut()
+        pico, _PICO[0] = _PICO[0], None
+        if pico is not None:               # (--pico: the run ended early: the pipe closed, the bus sim's
+            if pico[0] is not None:        # last words kept)
+                pico[0].cut()
+            else:                          # (PicoLink() failed: the pipe's ends are still the process's)
+                for f in (pico[1].stdin, pico[1].stdout):
+                    try:
+                        f.close()
+                    except Exception:
+                        pass
+            try:
+                pico[1].wait(30)
+            except Exception:
+                pico[1].kill()
+                pico[1].wait()
+            pico[2].seek(0)
+            for ln in pico[2].read().decode('utf-8', 'replace').splitlines():
+                print('pico| ' + ln.encode('ascii', 'backslashreplace').decode())
+    if gone:
+        sys.exit('sim.py: ' + gone)
+
+
+def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument('tape', help='a .cas (boot stage, then later stages read via SIOV), '
                     'an .xex, a .car, an .atr (the boot disk) or a raw boot .bin')
@@ -2024,7 +2381,8 @@ def main():
     ap.add_argument('--seed', type=int, default=None,
                     help="the seed of --emptyread noise's, --fight flaky's and a 130XE's empty "
                     "bus's random bits (9 if not given); given, --romflaky's, --basicflaky's "
-                    "and --floatnoise's too (5 and 11 if not)")
+                    "and --floatnoise's too (5 and 11 if not); with --cycles, RANDOM's numbers "
+                    "(13 + 6997 N, 13 if not given)")
     ap.add_argument('--piadead', action='store_true', help='DDRA and DDRB read $FF')
     ap.add_argument('--nopia', action='store_true',
                     help="no PIA: $D300-$D3FF read the machine's empty bus (400/800: "
@@ -2104,8 +2462,65 @@ def main():
                     help="the dead test's store (S, DDRA, DDRB, PACTL/PBCTL bit 0), looked at "
                          'as each cartridge bank is left: store set: leaving BANK (the RAM '
                          "test's), store: changed leaving another with it changed")
+    ap.add_argument('--cycles', action='store_true',
+                    help="the 6502 cycle by cycle (tools/cycles.py): its every bus cycle, "
+                         "the dummy reads and writes too, and a cycles: line at the end")
+    ap.add_argument('--resethold', type=float, default=None, metavar='MS',
+                    help='--cycles: the reset hold at power-on, ms (35 on a 400/800, 300 on '
+                         'an XL/XE)')
+    ap.add_argument('--corereset', action='store_true',
+                    help="--cycles: the PIA, GTIA's CONSOL latch, the 6502 and ANTIC at the reset's "
+                         "end as the fault core's reset leaves them (the cross-check against it)")
+    ap.add_argument('--pico', metavar='UF2',
+                    help="--cycles: the lockstep: the Fu 9000's firmware in the cartridge port, "
+                         "run by the A8PicoCart fork's bus sim (with --picofs)")
+    ap.add_argument('--picofs', metavar='IMG', help="--pico: the Pico's flash file system image")
+    ap.add_argument('--picomap', metavar='MAP', help="--pico: the firmware's map (default: UF2 with .elf.map)")
+    ap.add_argument('--picoopt', default='', metavar='OPTS', help='--pico: more bus sim options (s5writes, lateat=N, ...)')
+    ap.add_argument('--picosim', metavar='FILE',
+                    help="--pico: the fork's tests/sim/bus_sim.mjs (default: under $A8PICOCART)")
+    ap.add_argument('--cycletrace', metavar='FILE',
+                    help='--cycles: every bus cycle written to FILE as the run goes, the cycle '
+                         'trace (docs/design/cycle-trace-format.md)')
     ap.add_argument('-v', action='store_true')
     a = ap.parse_args()
+    if a.cycles:                           # (the docstring's --cycles: what works with it)
+        ok = {'tape', 'cycles', 'resethold', 'corereset', 'cycletrace', 'xl', 'osrom', 'ram', 'stuck', 'until',
+              'seconds', 'snap', 'events', 'v', 'pick', 'con', 'key', 'kb', 'joy', 'palette', 'seed',
+              'pico', 'picofs', 'picomap', 'picoopt', 'picosim'}
+        given = sorted('--' + k for k, v in vars(a).items()
+                       if k not in ok and v != ap.get_default(k))
+        if given:
+            ap.error(f'--cycles: not with {", ".join(given)} (the machine: --xl, --osrom, '
+                     '--ram, --stuck, --resethold, --corereset; the keys: --pick, --con, --key, --kb, '
+                     '--joy; the run: --until, --seconds, --snap, --events, --cycletrace, --seed, -v; '
+                     'the lockstep: --pico, --picofs, --picomap, --picoopt, --picosim)')
+        if not a.osrom or not a.tape.lower().endswith('.car'):
+            ap.error('--cycles: a cartridge (.car) and --osrom, the real OS it starts from')
+        if a.pico:
+            if not a.picofs:
+                ap.error("--pico: with --picofs IMG, the Pico's flash file system image")
+            if a.corereset:
+                ap.error("--pico: not with --corereset (the Pico's power-on is a real one)")
+            a.picosim = a.picosim or (os.environ.get('A8PICOCART')
+                                      and str(Path(os.environ['A8PICOCART']) / 'tests' / 'sim' / 'bus_sim.mjs'))
+            if not a.picosim or not Path(a.picosim).is_file():
+                ap.error("--pico: --picosim FILE, the A8PicoCart fork's tests/sim/bus_sim.mjs "
+                         '(or A8PICOCART, its root, in the environment)')
+            a.picomap = a.picomap or (a.pico[:-4] if a.pico.lower().endswith('.uf2') else a.pico) + '.elf.map'
+            for f in (a.pico, a.picofs, a.picomap):
+                if not Path(f).is_file():
+                    ap.error(f'--pico: no file {f}')
+        elif a.picofs or a.picomap or a.picoopt or a.picosim:
+            ap.error('--picofs, --picomap, --picoopt, --picosim: with --pico')
+    elif a.pico or a.picofs or a.picomap or a.picoopt or a.picosim:
+        ap.error('--pico: with --cycles')
+    elif a.resethold is not None:
+        ap.error('--resethold: with --cycles')
+    elif a.corereset:
+        ap.error('--corereset: with --cycles')
+    elif a.cycletrace:
+        ap.error('--cycletrace: with --cycles')
     cpustop = None                         # (bank or None, address): --cpustop
     if a.cpustop:
         if a.cpustop.startswith('@'):      # a dead bank's label: its bank's .lab
@@ -2166,9 +2581,13 @@ def main():
         # cartridge ($BFFD bit 7) is entered at ($BFFE) before any of that.
         raw = open(a.tape, 'rb').read()
         ctype = struct.unpack('>I', raw[4:8])[0]
-        assert raw[:4] == b'CART' and ctype in (1, 41, 42, 75), 'not a .car of type 1, 41, 42, 75'
+        # (--pico: any type the firmware runs. Every byte and both RD lines
+        # are the Pico's, and this side's model, for the cartridge: lines
+        # only, is kept for the four types it knows: nomodel)
+        nomodel = bool(a.pico) and ctype not in (1, 41, 42, 75)
+        assert raw[:4] == b'CART' and (nomodel or ctype in (1, 41, 42, 75)), 'not a .car of type 1, 41, 42, 75'
         car = bytearray(raw[16:])
-        assert len(car) == {1: 0x2000, 41: 0x20000}.get(ctype, 0x100000)
+        assert nomodel or len(car) == {1: 0x2000, 41: 0x20000}.get(ctype, 0x100000)
         for kv in (x for x in a.carpoke.split(',') if x):
             bk, rest = kv.split(':')
             ad, v = rest.split('=')
@@ -2193,7 +2612,8 @@ def main():
     to_line = lambda t: int(float(t) * 1000 * LINES_PER_MS)
     keys = [(to_line(t), to_line(t) + to_line(0.25)) for t in a.key.split(',') if t]
     snaps = sorted(to_line(t) for t in a.snap.split(',') if t)
-    hw = Atari(a.ram, stuck, a.mirror, a.xl or a.xe or a.xegs, a.pal, keys, a.xe, xstuck)
+    hw = (PicoAtari if a.pico else Atari)(a.ram, stuck, a.mirror, a.xl or a.xe or a.xegs, a.pal, keys,
+                                          a.xe, xstuck)
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
     hw.vstuck = a.vcountstuck
@@ -2348,7 +2768,76 @@ def main():
     # and $A000 with BASIC or a cartridge in (the tapes' NEEDPG check)
     hw.ram[0x6A] = min(a.ram, 0xC000, 0xA000 if hw.basic or car else 0xC000) >> 8
     lowram_before = bytes(hw.ram[:0x800])
-    mpu = MPU(memory=hw, pc=load + 6)
+    tally = trace = link = None
+    pfail = False                          # (--pico: the bus sim's verdict wasn't PASS)
+    antic = None
+    if a.cycles:                           # (the docstring's --cycles)
+        import cycles
+        hw.cycle_sink = tally = cycles.Tally()
+        # RANDOM's numbers from a generator of its own, seeded (--seed N: 13 + 6997 N, 13 if not
+        # given), so the same command gives the same trace, byte for byte
+        hw.randomrand = random.Random(13 if a.seed is None else 13 + 6997 * a.seed)
+        holdcyc = round((a.resethold if a.resethold is not None else 300 if hw.xl else 35)
+                        * LINES_PER_MS * 114)
+        if a.cycletrace:
+            # the cartridge's RD4 and RD5 for the XL/XE's S4 and S5: the
+            # .car types here are all 8K at $A000 (RD4 low), RD5 high while on
+            # (--pico: as the Pico held them in its last answer)
+            trace = cycles.TraceWriter(a.cycletrace, 'xl' if hw.xl else 'ras', holdcyc,
+                                       Path(a.tape).name,
+                                       rd=(lambda: (hw.prd4, hw.prd5)) if a.pico
+                                       else lambda: (False, hw.caron))
+            _TRACE[0] = trace               # (main() cuts it short if the run ends early)
+            sink = trace.sink
+
+            def both(c):
+                tally(c)
+                sink(c)
+            hw.cycle_sink = both
+        if a.pico:
+            # the lockstep (the docstring's --pico): the bus sim, a child
+            # process; its standard input the cycles, its standard output the
+            # answers, its report (the standard error) kept for the end
+            import subprocess
+            import tempfile
+            import time
+            plog = tempfile.TemporaryFile()
+            pcmd = ['node', '--max-old-space-size=4096', a.picosim, a.pico, 'xl' if hw.xl else 'ras',
+                    'expect-pass', a.picomap, 'lockstep', *a.picoopt.split(), 'reset=por',
+                    f'fs={a.picofs}', f'bigcart={ctype}', f'bcimg={a.tape}', 'settle=20', 's5clean', 'xip=7',
+                    *(['tads=140'] if hw.xl else ['tads=180', 'td=148', 'rd5by=1', 'readyby=300'])]
+            pproc = subprocess.Popen(pcmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=plog, bufsize=0)
+            pwall = time.time()
+            _PICO[0] = (None, pproc, plog)   # (main() prints its report if PicoLink() itself fails)
+            pwr = os.dup(pproc.stdin.fileno())
+            pproc.stdin.close()
+            try:                           # (PICO_WAIT: a bus sim that hangs is stopped)
+                hw.pico = link = cycles.PicoLink(pwr, pproc.stdout.fileno(), 'xl' if hw.xl else 'ras', holdcyc,
+                                                 Path(a.tape).name, wait=PICO_WAIT, on_hang=pproc.kill)
+            except BaseException:          # (the dup'd end closed too, so the bus sim sees its input end)
+                os.close(pwr)
+                raise
+            _PICO[0] = (link, pproc, plog)
+            inner, psink = hw.cycle_sink, link.sink
+
+            def withpico(c):
+                inner(c)
+                psink(c)
+            hw.cycle_sink = withpico
+        antic = cycles.Antic(hw, 'xl' if hw.xl else 'ras')
+        if link is not None:               # (who has the bus: ANTIC's cycles are its dma()'s)
+            adma = antic.dma
+
+            def pdma():
+                hw.pdma = True
+                try:
+                    adma()
+                finally:
+                    hw.pdma = False
+            antic.dma = pdma
+        mpu = cycles.CycleMPU(memory=hw, antic=antic)
+    else:
+        mpu = MPU(memory=hw, pc=load + 6)
     hw.mpu = mpu
     mpu.sp = 0xF0
     if hw.xl:                              # port B's pins, the MMU: the pin log
@@ -2361,8 +2850,8 @@ def main():
     # chip's bytes, $0DF0 on rev B NTSC, an address in stage A's RAM code,
     # and an instruction that begins there is no cold start.
     reset_pc = hw[0xFFFC] | hw[0xFFFD] << 8 if a.osrom else None
-    if reset_pc is not None and not hw.is_rom(reset_pc):
-        reset_pc = None
+    if reset_pc is not None and not hw.is_rom(reset_pc) or antic is not None:
+        reset_pc = None                    # (--cycles: the real cold start runs there)
     dead = []                              # the dead test's results at its hand-over
 
     def dead_line():
@@ -2414,9 +2903,30 @@ def main():
         xex_next()
     elif car is not None:
         hw.car, hw.caron, hw.carbank = car, True, carstart
-        car_cold()
-        key, at = a.pick.split(':')
-        hw.press(to_line(at), 'CON', {'START': 1, 'SELECT': 2}[key.upper()])
+        if a.pico:                         # (the image is the model only once the Pico runs it)
+            hw.car, hw.caron, hw.pcar = None, False, (car, carstart)
+            hw.pnomodel = nomodel
+        if antic is None:
+            car_cold()
+        else:
+            # --cycles: power-on. The PIA as its reset leaves it (a 6520's:
+            # every register 0), no register written yet, then the reset
+            # hold and the 6502's reset: the OS's own cold start from
+            # ($FFFC), which finds the cartridge
+            hw.regs.clear()
+            hw.reset6520()
+            if a.corereset:
+                # the fault core's reset, where it isn't a real chip's: the PIA's port B
+                # latch and DDRB $FF (pia.vhdl:151-153), GTIA's CONSOL latch all ones
+                # (gtia.vhdl:677: CONSOL reads 0 until it is written); the 6502's and
+                # ANTIC's in power_on()
+                hw.regs[0xD301] = hw.ddrb = 0xFF
+                hw.regs[0xD01F] = 0x0F
+            hw.pinlog = [(0, hw.pins(), hw.ddrb, hw.regs[0xD301])] if hw.xl else None
+            mpu.power_on(holdcyc, a.corereset)
+        if not a.pico or a.pick != ap.get_default('pick'):   # (--pico: only a --pick given)
+            key, at = a.pick.split(':')
+            hw.press(to_line(at), 'CON', {'START': 1, 'SELECT': 2}[key.upper()])
     else:
         hw.ram[load:load + len(img)] = img
     for kv in (x for x in a.con.split(',') if x):
@@ -2455,7 +2965,7 @@ def main():
             if hw.regs.get(0xD400, 0) & 0x20:
                 auto.check()
         f = (hw.line - 248) // hw.frame_lines      # VBI at line 248
-        if f != frame:
+        if f != frame and antic is None:           # (--cycles: ANTIC's NMI, on its cycle)
             frame = f
             if hw.regs.get(0xD40E, 0) & 0x40:
                 vbi(mpu, hw)
@@ -2473,7 +2983,7 @@ def main():
                 print(f'hand-over at {hw.line / LINES_PER_MS / 1000:.2f} s, bank {hw.carbank}')
         if hw.romtraps is not None and hw.handed and hw.is_rom(mpu.pc):
             hw.trap(mpu.pc)
-        if mpu.pc == XITVBV:
+        if mpu.pc == XITVBV and antic is None:     # (--cycles: the OS's own, at $E462)
             xitvbv(mpu, hw)
             continue
         if insert_at is not None and hw.line >= insert_at:
@@ -2485,6 +2995,8 @@ def main():
             continue
         if mpu.pc == SIOV:
             siov(mpu, hw, stream, disk, diskerr)
+            if antic is not None:          # (the shortcut skipped time: no cycles for it)
+                antic.sync()
             continue
         if car is not None and mpu.pc == reset_pc and hw.caron:
             if not dead:
@@ -2551,6 +3063,8 @@ def main():
         base = 4000                    # .car: from when the cartridge handed over
         if hw.carlog and hw.carlog[-1][1] == 'off':
             base += hw.carlog[-1][0]
+        if link is not None:           # (--pico: from the cartridge's start; the menu comes first)
+            base = float('inf') if hw.pat is None else max(base, hw.pat + 4000)
         # (Only the new events each step: test 7's page 2 logs thousands of
         # color and scroll writes, and reading all of them each step never ended.)
         while seen < len(hw.events):
@@ -2570,6 +3084,39 @@ def main():
         if steps > 800_000_000:          # (every result waits now: long --auto runs need more)
             sys.exit('runaway: no report produced')
 
+    if trace is not None:                  # (--cycletrace: the end mark, as the run's cycles end)
+        trace.close()
+    if link is not None:                   # (--pico: the end mark; the bus sim's report and verdict)
+        link.close()                       # (if this fails, main() still has _PICO[0]: the report is printed)
+        try:
+            prc = pproc.wait(120)
+        except subprocess.TimeoutExpired:
+            pproc.kill()
+            pproc.wait()
+            prc = 'none: it did not end, and was stopped'
+        pwall = time.time() - pwall
+        pproc.stdout.close()
+        plog.seek(0)
+        ptext = plog.read().decode('utf-8', 'replace').splitlines()
+        _PICO[0] = None
+        plog.close()
+        for ln in ptext:               # (the firmware's own lines can hold any byte)
+            print('pico| ' + ln.encode('ascii', 'backslashreplace').decode())
+        m = hw.pmiss
+        print(f"pico: late reads: {m['late'] + m['none']} (the byte after its time: {m['late']}; nothing driven "
+              f"at $8000-$BFFF with its RD line high: {m['none']}); the first 8 of each kind are above")
+        print(f"pico: d5none: {m['d5none']} ($D5xx reads the cart gave no byte, by design: the menu's polls of "
+              f"$D500 while the cart works, a cartridge's own $D5xx accesses; not late reads); the first 8 are above")
+        print(f"pico: d5edge: {m['d5edge']} (the menu's polls of $D500 in whose cycle the cart's answer began or "
+              f'changed: the menu polls again; not late reads)')
+        print(f"pico: the cart drove D0-D7 in {hw.pfight['write']} writes to $8000-$BFFF, and in "
+              f"{hw.pfight['rdlow']} reads there with its RD line low")
+        verdict = next((ln.split('=>')[1].strip() for ln in reversed(ptext) if ln.strip().startswith('=>')), 'none')
+        print(f"pico: {link.asks} cycles asked; the bus sim's verdict: {verdict} (exit {prc})")
+        pfail = verdict != 'PASS' or prc != 0   # (the exit status at the end: PICOFAIL)
+        psecs = mpu.processorCycles / (LINES_PER_MS * 114 * 1000)
+        print(f'pico: lockstep: {psecs:.3f} Atari s in {pwall:.1f} wall s: '
+              f'{psecs / pwall:.4f} Atari s per wall s ({pwall / psecs:.0f} wall s an Atari s)')
     if a.events:
         Path(a.events).write_text(''.join(f'{ln} {r:04X} {v:02X}\n' for ln, r, v in hw.events))
     if hw.mute34:
@@ -2591,7 +3138,7 @@ def main():
         print(dead[0] if dead else dead_line())
     if hw.pinlog is not None:            # port B's pins (the docstring's pin log)
         machine = '130XE' if hw.xe else 'XEGS' if a.xegs else 'XL'
-        reset = "a 6520's reset" if a.piareset == 'real' else "the core's reset"
+        reset = "a 6520's reset" if a.piareset == 'real' or a.cycles else "the core's reset"
         for i, (ln, p, ddrb, latch) in enumerate(hw.pinlog):
             print(f'portb pins: {ln / LINES_PER_MS / 1000:.3f} s ${p:02X} '
                   + (f'at power-on ({machine}; {reset}: ' if not i else '(')
@@ -2659,6 +3206,11 @@ def main():
     print('low RAM preserved:', not changed,
           ' '.join(f'${i:04X}' for i in changed[:12]) if changed else '')
     print('code:', decode(ts))
+    if tally is not None:
+        print(tally.line())
+    if pfail:                              # (--pico: the bus sim's verdict is the run's)
+        sys.stdout.flush()
+        sys.exit(PICOFAIL)
 
 
 if __name__ == '__main__':

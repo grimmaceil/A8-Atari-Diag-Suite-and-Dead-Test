@@ -349,6 +349,32 @@ urgency, was seen only through the papers that cite it.
 It is a redraw, not Atari's drawing C060586, which was not found. It did not
 help with the PAL chip order, the XL rev 1 part number or XE socketing.
 
+### The cycle layer (added 2026-12-12)
+
+What `sim.py --cycles` (`tools/cycles.py`, DEVELOPMENT.md's "Cycle-exact
+mode") rests on.
+
+| Document | Where in it | URL |
+|---|---|---|
+| Documentation for the NMOS 65xx/85xx Instruction Set (64doc, `6502_cpu.txt`), John West and Marko Mäkelä, rev 1.8, 1994-06-03 | "6510 Instruction Timing": every addressing mode's cycles (`ACCESS`, and `cyclestest.py`'s `expect()`, row by row) | https://www.nesdev.org/6502_cpu.txt |
+| ATARI 400/800 System Service Manual (`400_800sm.pdf` in `.superpowers/refs/`) | 4.3.2.4, Table 4-2 (the memory map decoder Z103: S4 and S5 from A13-A15 alone); 4.3.2.5, Table 4-3 (the I/O decoder Z105: Y5, "External Select", $D5xx: CCTL). Both are the 400's board; the manual describes the 800's by it (4.3.3) | https://archive.org/details/Atari400800SystemServiceManual1981-04 |
+| The MiSTer Atari800 core's `rtl/common/a8core/address_decoder.vhdl` (the fault core's fork, read 2026-12-12) | `:1372`, `:1400`: S4 and S5 asserted only while the cartridge's RD4 or RD5 is high (the core does so on its 400/800 setting too, where the Service Manual's decoder doesn't) | https://github.com/MiSTer-devel/Atari800_MiSTer |
+
+| Atari 800XL Field Service Manual FD100740 rev 01 (`schematics/800xl-fsm-pages/n35.jpg` in `.superpowers/refs/`) | The schematic: the MMU U3 takes RD4 and RD5 (pin 8), each with a 1 K pull-down (R13, R14), with A11-A15, /REF, REN and /MAP, and gives /S4 (pin 19) and /S5 (pin 12) to the cartridge connector J4. Its text (p 1-9) lists ANTIC's refresh signal among the MMU's inputs and the cartridge's selects among its outputs. The reset: R39 56 K and C49 47 uF into U19 (LS14) | https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984 |
+| SN5414, SN54LS14, SN7414, SN74LS14 data sheet, Texas Instruments, SDLS049 | The LS14's rising threshold (1.4, 1.6, 1.9 V), its input current at that threshold (-0.14 mA typical) and at 0.4 V (-0.4 mA at most): the XL/XE's reset hold (DEVELOPMENT.md, "Cycle-exact mode") | https://www.ti.com/lit/gpn/sn7414 |
+| Altirra Hardware Reference Manual, Avery Lee, the 2026-01-02 edition | Chapter 4 (ANTIC): 4.8 the NMIs, 4.9 WSYNC (cycle 105), 4.10 VCOUNT (cycle 111), 4.11 and 4.14 the playfield's and the refresh's cycles, 4.13 players and missiles; 2.3 "Memory refresh" (the MMU or decoder lets nothing answer a refresh cycle). DEVELOPMENT.md's "Cycle-exact mode" has each figure | https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf |
+| Altirra 4.40's `src/Altirra/source/antic.cpp` (`altirra/Altirra-4.40-src.7z` in `.superpowers/refs/`) | `UpdateDMAPattern`, `UpdatePlayfieldTiming`, `ATAnticSetRefreshCycles`: the manual's rules as code | https://www.virtualdub.org/altirra.html |
+| The MiSTer Atari800 fault core run in GHDL (core commit b9e0f2c; `tools/ghdl/`, 2026-12-12) | The cross-check: `sim.py --cycles --corereset` against the core's bus, clock for clock from the reset's release, the 8 Mbit diag cartridge, 0.15 Atari s on its 400/800 and XL settings (DEVELOPMENT.md, "Cycle-exact mode"; the runs in `.superpowers/results/2026-12-12-cycle-crosscheck/`). Its reset where it isn't a chip's: `pia.vhdl:151-153`, `gtia.vhdl:677`, `cpu_65xx.vhd:1347`, `antic.vhdl:1100` and `:1176-1207`. Its S4 and S5 gated by RD4 and RD5 on the 400/800 setting too (`address_decoder.vhdl:1371`, `:1399`) | https://github.com/MiSTer-devel/Atari800_MiSTer |
+| The MiSTer Atari800 core's `rtl/common/a8core/antic.vhdl` (the fault core's fork, read 2026-12-12) | `:949`-`:1046` the line's schedule (`:1024` WSYNC's end at cycle 105, `:1038` VCOUNT's step before cycle 111); `:1083`-`:1106` refresh. Its refresh address is 0 (`:1076`) | https://github.com/MiSTer-devel/Atari800_MiSTer |
+
+An XL/XE's MMU gating S4 and S5 with RD4 and RD5 (`selects()`): the
+800XL's schematic has RD4 and RD5 going into the MMU and S4 and S5
+coming out of it, and nothing else on the board takes RD4. The MMU's
+equations aren't in the manual, so that S4 needs RD4 high is still read
+from the wiring (and the core's model), not from a printed equation. The
+fault core cross-check (the co-sim plan's Task 3) is where it meets a
+second model.
+
 ### Not downloaded
 
 `1400xl.zip` on the same page (https://jsobola.atari8.info/DEREATARI/schematy.htm)

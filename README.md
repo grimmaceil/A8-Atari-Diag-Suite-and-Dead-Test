@@ -2,7 +2,10 @@
 
 By **Michael Grimm**, written with Claude (Anthropic's AI). Free to use,
 copy, change and share under the [MIT license](LICENSE); please keep the
-credit when you pass it on.
+credit when you pass it on. Two development files are not MIT: the GHDL
+testbench in `tools/ghdl/` (`tb_cycledump.vhd`, `cyc_probe_pkg.vhd`) is
+derived from Mark Watson's Atari800 core and under his terms,
+non-commercial use only (see [LICENSE](LICENSE)).
 
 Diagnostics for every Atari 8-bit computer: the 400, 800, 1200XL, 600XL,
 800XL, 65XE, 800XE, 130XE and XE Game System. They test the RAM, the

@@ -27,8 +27,9 @@ each remote's, handed out by a broker (simpool.serve) as each check asks,
 the longest checks first (suitepool.each's times); tools/ and build/ are
 copied to each remote first. Without one (or with --local) the cores are
 shared out among the suites by SUITES' shares, each its part of --jobs as
-its own --jobs. The suites with no simulator (one process each, a few
-seconds) are not counted.
+its own --jobs. The suites of share 0 (one process each: those with no
+simulator, a few seconds, and cyclestest.py, its simulator in its own
+process, about a minute) are not counted.
 """
 import os
 import re
@@ -46,7 +47,7 @@ OUT = ROOT / 'build' / 'suites'
 
 # name: (its command, its share of the cores: its checks' simulated time
 # in all, in hundreds of seconds (the simulator's speed is about the same
-# in every check); 0: no simulator, one process)
+# in every check); 0: one process, no --jobs)
 SUITES = {
     'deadtest': (['deadtest.py'], 40),
     'deadtest-all-roms': (['deadtest.py', '--all-roms'], 48),
@@ -58,6 +59,9 @@ SUITES = {
     'disktest': (['disktest.py', '--noimages'], 28),
     'mkromid-check': (['mkromid.py', '--check'], 0),
     'mkrread-check': (['mkrread.py', '--check'], 0),
+    # (the cycle layer, sim.py --cycles: its default checks, one process, about a minute; not the
+    # lockstep's ls-* runs, which need the A8PicoCart fork and Node)
+    'cyclestest': (['cyclestest.py'], 0),
 }
 RESULT = re.compile(r'^\S.*: (PASS|FAIL)(   \(.*\))?$', re.M)
 
