@@ -117,6 +117,7 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.7** (2026-12-12): the specific-diagnoses plan's D1: several faults at once read `MANY FAULTS: CHECK THE POWER SUPPLY` on row 20, and "check the power supply" is spoken first (with POKEY out: the loop's first screen, no words yet); the same 14 known gaps. Reviewed after the deploy.
     - **v0.16.6** (2026-12-12): the flow-first plan's Task 7: the suite's boot writes the PIA failsafe too
       (the cartridge proves the PIA with P_PIAF before its machine test, reading PACTL and PBCTL first
       on every way into bank 0; piachk on P_PIAF; the boot disk's loader writes PORTB only where it
