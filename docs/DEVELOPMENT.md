@@ -1117,9 +1117,12 @@ Task 4) and only once every one
 of them was seen up since the round's results began (Y bit 7). SELECT/down and
 OPTION/up keep their jobs (the tune again; the screen off while held) and
 never go on. The keys row (`frame.asm`) shows `DT_KEYS` (`ANY KEY=GO ON`)
-with `RAMOK`, else `DT_KEYS_NORAM`; on the cartridge on a pass too (call
-C14: a pass has `RAMOK` and no PIA BAD), on the standalone on a fault
-only (its bytes as they were). The standalone has no hand-over.
+with `RAMOK`, else (the cartridge) `DT_KEYS_NORAM` with no RAM anywhere
+(S, DDRB and DDRA all $FF: every bank's row `NO RAM`) and `DT_KEYS_B1`
+(`NO GO (BANK 1) ...`) with RAM somewhere (the specific-diagnoses plan's
+Task D4: see "Row 22 with bank 1 bad"); on the cartridge on a pass too
+(call C14: a pass has `RAMOK` and no PIA BAD), on the standalone on a
+fault only (its bytes as they were). The standalone has no hand-over.
 
 **The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
 phase 1's `P_PIA` replaces it). The RAM test's results pass through the
@@ -1782,6 +1785,78 @@ The word banks are 24 (96-119; two more: 9,763 bytes of the three words,
 chips' bank is 120, test 2's 121, the speaker's 122, and five banks are
 free (123-127). The words' last bank (119) starts its data at $A448:
 the `W_CODEMIN` path (a small last bank, `org $A100`) isn't taken.
+
+#### Row 22 with bank 1 bad
+
+The specific-diagnoses plan's Task D4 (the design's "Row 22 with bank 1
+bad", found while checking Mike's 2026-12-12 report: a 16K setting in
+the fault core). With bank 1 bad the keys row read `NO RAM
+SELECT=TONES  OPTION=FLASH` even under banks 2 and 3 `OK`. It means
+"nothing can go on without bank 1", so it says that.
+
+- **The choice** (`frame.asm`, in blank row 21 after `RAMOK` fails, so S
+  is not 0: bank 1, zero page or the stack bad): `DT_KEYS_NORAM` only
+  with no RAM anywhere, every bank's row `NO RAM` (S, DDRB and DDRA all
+  $FF, read by `B1MASK`-`B3MASK` as rows 5-7 read them); else
+  `DT_KEYS_B1`, `NO GO (BANK 1) SELECT=TONES OPTION=FLASH`. Nothing is
+  kept (ruling F5): S is bank 1's result, held in the CPU, and DDRB and
+  DDRA the RAM test's store, which rows 6-7, the pause's way to the ROM
+  phase (`sk_pa`) and `spk_n` read too. With the PIA bad the store reads
+  what the PIA gives (bank 1's result passed through it too), and row 22
+  with it, as rows 5-7; but it only picks between two lines that both
+  say nothing goes on, and no gate reads it. With the PIA out and no
+  RAM: on an XL/XE's $FF bus every bank reads `NO RAM` and so does row
+  22, as before; on a 400/800's varying bus banks 2 and 3 read `BAD`, so
+  row 22 says `NO GO (BANK 1)` where it said `NO RAM` (`overvolt.flt`
+  the same: `NO GO (BANK 1)` on the 400/800, `NO RAM` on the XL/XE). The kernel is the show bank's and every turn's
+  display bank's, so a no-RAM round's turns show it too. 33 bytes of
+  code: 20 for the choice, 13 for the second line's `SETDL` and `jmp`
+  (`dtop` 33 bytes on); the line and its fragment 44 more.
+- **What row 22 reads** (the simulator, `keys-b1bad*`):
+
+  | Set-up | Rows 5, 6, 7 | Row 22 |
+  |---|---|---|
+  | a 48K 400/800, bank 1 D4 stuck (`--stuck 1:5:0`) | `BAD`, `OK`, `OK` | `NO GO (BANK 1) ...` |
+  | the XL/XE (XL3) and the 130XE setting (XE3), the same | `BAD`, `OK`, `OK` | `NO GO (BANK 1) ...` |
+  | a 16K 400/800 on its varying bus (Mike's MiSTer 800), the same | `BAD`, `NO RAM`, `NO RAM` | `NO GO (BANK 1) ...`, on the results and on every turn's screen (no bank good: the turns follow the code) |
+  | a 32K 400/800, the same | `BAD`, `OK`, `NO RAM` | `NO GO (BANK 1) ...` |
+  | bank 1 with no RAM under good banks 2 and 3 (`--hole 0000-4000`) | `NO RAM`, `OK`, `OK` | `NO GO (BANK 1) ...` (S $FF: S alone can't tell it from no RAM) |
+  | no RAM anywhere (`--ram 0`): the 400/800 (its varying bus too), the XL/XE, the 130XE setting | `NO RAM` three times | `NO RAM  SELECT=TONES  OPTION=FLASH`, the turns' too |
+
+  A 16K machine with bank 1 bad has RAM, so `NO RAM` there was wrong:
+  its banks 2 and 3 read `NO RAM` because it has none there, and bank 1,
+  which the tests need, is bad.
+- **The wording** (`text.txt`'s `KEYS B1`, the one place; Mike may
+  reword it): the design's example, `BANK 1 BAD: NO GO ON
+  SELECT=TONES`, leaves `OPTION=FLASH` out, and OPTION (or up) still
+  turns the screen off with bank 1 bad (`show.asm`'s `tick`, a turn's
+  `rdisp`). With both keys a reason has 14 columns; `NO GO (BANK 1)` is
+  the PIA's line's shape (`NO GO ON (PIA) SELECT=TONES OPTION=FLASH`,
+  40) without its `ON`. The line is the cartridge's: the show bank's and
+  the turns' display banks' (`rid_texts`); `mkdtext.py --std` leaves it
+  out, and the standalone's kernel assembles none of the choice (its
+  md5 kept). The serial console sends no keys row.
+- **Checks** (`deadtest.py`): `keys-b1bad` (a 48K 400/800), `-xl`,
+  `-xe`, `-16k` (`BUS800`, `--ram 0x4000`: a turn's screen with the line
+  too), `-hole`: rows 5-7 as the table says, row 22 `KEYS B1` by 6 s,
+  never `KEYS NORAM` in 45 s; and the twins `keys-b1bad-noram`, `-xl`
+  (`--ram 0`): `KEYS NORAM` on the results and on a turn's screen, never
+  `KEYS B1`. They read both lines from `text.txt` (`DTEXT`), so a
+  rewording needs no check changed; `b1keys_named` holds `KEYS B1` to
+  `KEYS NORAM`'s keys in 40 columns. RED on v0.16.9's build: the five
+  `keys-b1bad*` FAIL (row 22 `NO RAM`), the twins pass (covers). The
+  mutants: `DT_KEYS_B1`'s `SETDL` made `DT_KEYS_NORAM` (row 22 `NO RAM`
+  again) fails all five; the choice by S alone (`NO RAM` with S $FF)
+  fails `-hole` alone.
+- **Room** (bytes free before the font, v0.16.9 -> D4): the show bank
+  (6) 931 -> 855; an XL/XE turn's display bank (10-13) 274 -> 194; the
+  400/800 turns' (14; 15; 16) 2,167; 949; 949 -> 2,087; 869; 909;
+  ANTIC's, GTIA's, POKEY's, the PIA's turns (17-20) 2,644; 2,419;
+  1,692; 2,853 -> 2,560; 2,375; 1,588; 2,761; the plain banks (89-95:
+  their `dtop` sits at the display banks', 33 bytes on, and their lists'
+  alignment) 1,491 (89-92); 860; 1,798; 3,201 -> 1,456; 825; 1,763;
+  3,181. Stage A's (7-9, 110), the console bank (88), the speaker's
+  (122), the first dead bank (5) and the standalone as they were.
 
 #### The ROM phase (8 Mbit, no RAM)
 

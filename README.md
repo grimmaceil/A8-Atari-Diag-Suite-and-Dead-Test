@@ -151,6 +151,10 @@ longer made.
   (`POKEY      BAD: RANDOM, TIMER 1`), on the screen, in the words
   ("pokey timer four bad") and on the serial console, with RAM and
   without.
+- **The keys row says why nothing goes on** (the cartridge): with bank
+  1 bad it reads `NO GO (BANK 1) SELECT=TONES OPTION=FLASH`, also on a
+  16K machine and under good banks 2 and 3; `NO RAM` only when there is
+  no RAM anywhere.
 - **The dead test loops** (the cartridge): every round tests the RAM,
   the OS chips and the other chips again and shows and sounds what it
   found, so a fault that starts once the machine is warm (a contact that

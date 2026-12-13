@@ -23,7 +23,7 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 
 ## Now (2026-12-12, evening)
 
-- **On `_diag`:** v0.16.8 (deployed: Task W); D2 is the next build. Every deploy now carries a build number: v0.16.N on the title row and in every file name. Only `build.py --deploy` deploys.
+- **On `_diag`:** v0.16.9 (deployed: D2); D4 is the next build. Every deploy now carries a build number: v0.16.N on the title row and in every file name. Only `build.py --deploy` deploys.
 - **Done since 2026-12-11:**
   - flow-first Tasks 6 (with two fix rounds) and 7;
   - POKEY out loops by itself, one test per screen, reading no input (F14);
@@ -32,9 +32,9 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   - D1, over-voltage first ("MANY FAULTS: CHECK THE POWER SUPPLY"): done, v0.16.7;
   - Task W, room for D2-D3's words: the words stored with holds (run lengths): done, v0.16.8. The same samples on the same scan lines; the 33 words take 22 banks in place of 28, so 8 banks were free (120-127) where 2 were;
   - **Mike's ear, when he has a moment:** the gate (`A-today-15k7.wav` against `B-gated-15k7.wav` in `.superpowers/sdd/2026-12-12-specific-diagnoses/bank-plan-previews/`). It quiets the faint flicker between a vowel's pulses and takes the words to 18 banks. It is built and off: one line in `src/deadtest/words/words.txt` turns it on;
-  - D2, POKEY's fault named by part (`POKEY      BAD: RANDOM, TIMER 1`; "pokey timer four bad"): built, for the next deploy. Its three words and POKEY's plain bank took three banks: five are free (123-127);
-  - D3, ANTIC's, GTIA's and the PIA's faults named by part;
-  - D4, row 22 with bank 1 bad.
+  - D2, POKEY's fault named by part (`POKEY      BAD: RANDOM, TIMER 1`; "pokey timer four bad"): done, v0.16.9. Its three words and POKEY's plain bank took three banks: five are free (123-127);
+  - D4, row 22 with bank 1 bad: built, for the next deploy. The keys row says `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` (the design's `BANK 1 BAD: NO GO ON  SELECT=TONES` had no room for `OPTION=FLASH`); `NO RAM` only with no RAM anywhere. A 16K machine with bank 1 bad says it too;
+  - D3, ANTIC's, GTIA's and the PIA's faults named by part (after D4: its words and speech nodes wait on room).
 
   Then the flow-first plan's Tasks 8-22.
 - **Side mission:** the Atari and the purple-Pico cart simulated together (`docs/superpowers/plans/2026-12-12-atari-pico-cosim.md`):
@@ -86,7 +86,7 @@ words on the speaker, the final review), and takes their colour table and the sp
 | 4b | the boot disk's results page in its own piece, and the same rule on the boot disk | done (ecd864d) |
 | 5 | test 1 reads every ROM twice (UNSTABLE per chip); START, stick 1's fire or stick 2's fire skips the cartridge count, each key on its own; test 3 moves to cartridge bank 2 for room (R27) | done (c5d16c0, 3193bf2, 04948ed); **not yet on hardware**. Task 5b brought XL/XE tapes and disks back to about 7.5 s |
 | 5b | tapes and disks: a CRC-8 second read where it fits; the XL/XE $E000 half read only when it's needed | done (834550b, b70334a, b018445); **not yet on hardware**. Test 1 on an XL/XE with BASIC: 8K ROM tape 7.5 s, boot disk 7.3 s (were 14.4 and 14.1) |
-| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, rows 9-14 where there is good RAM, the verdict; with no RAM each ROM line and chip line too. A fault with RAM sends them as its words start (no dark gap of its own) | done (70e0cc5, c3f7bec); **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
+| 6 | the serial console: every dead-test line as text out of the SIO port at 9600 baud, read in PuTTY on COM3 (Mike's SIO2PC). Each round: the title, the RAM line, rows 9-14 where there is good RAM (9-15 since D2's detail row), the verdict; with no RAM each ROM line and chip line too. A fault with RAM sends them as its words start (no dark gap of its own) | done (70e0cc5, c3f7bec); **not yet on hardware** (a real 800 or 800XL through the SIO2PC; not the MiSTer) |
 | 7 | the review's last carries (a row's console send ends at column 40 whatever its length byte reads; the self-check's time window; stale bank numbers), all ten suites, the deploy, this page | done (89b9dd5, e9f0bb2); **Mike's hardware check is open** |
 | final review | the whole branch, four reviewers (the no-RAM dead test, test 1 and the formats, the tools, the docs), then one fix wave | done (c369d6e, and the docs commit after it): see "The final review's fix wave" below |
 
@@ -185,8 +185,8 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
 
   | # | Fault | What he should see and hear |
   |---|---|---|
-  | M1 | POKEY timer 4 dead | the speaker's screen with a red border; doom, POKEY's code and the closer on the speaker; never the happy song. START goes on: the suite's summary says `RAM PASSED  POKEY BAD`, red, doom |
-  | M2 | POKEY RANDOM+T1 dead | `POKEY BAD`, "pokey bad"; a key goes on, and the suite never says `ALL PASSED` |
+  | M1 | POKEY timer 4 dead | the speaker's screen with a red border, `POKEY      BAD: TIMER 4` under its line (since D2); doom, POKEY's code and the closer on the speaker; never the happy song. START goes on: the suite's summary says `RAM PASSED  POKEY BAD`, red, doom |
+  | M2 | POKEY RANDOM+T1 dead | `POKEY BAD`, and since D2 row 15 `POKEY      BAD: RANDOM, TIMER 1` and "pokey random and timer one bad"; a key goes on, and the suite never says `ALL PASSED` |
   | M3 | PIA A0 pin at 0 | `OS        NOT CHECKED`, `PIA BAD`, "pia bad", never "rom bad"; row 22 `NO GO ON (PIA)`; a key never goes on (the round starts again) |
   | M4 | PIA A0 pin at 1 | "pia bad"; a key never goes on; on the XL/XE the OS row says `NOT CHECKED` too (expected: approval 9) |
   | M5 (each) | PIA out, and `overvolt.flt` | never goes on, with or without a key. On the 400/800 the screen can still flicker (until phase 1); on the 64K XL it is calm |

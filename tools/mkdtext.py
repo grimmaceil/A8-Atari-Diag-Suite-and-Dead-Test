@@ -47,17 +47,18 @@ def asm(entries):
 
 
 def main():
-    """--std (the standalone): without the no-RAM keys line and the PIA's
-    (it never goes on, and has no hand-over gate: main.asm) and the
-    speaker's (it has no room for the speaker: show.asm), nor POKEY out's
+    """--std (the standalone): without the no-RAM keys line, bank 1's
+    (Task D4) and the PIA's (it never goes on, and has no hand-over gate:
+    main.asm) and the speaker's (it has no room for the speaker:
+    show.asm), nor POKEY out's
     notice (KEYS OUT: the cartridge's speaker bank and plain banks), nor the
     over-voltage verdict (VERDICT MANY: the cartridge's). The cartridge's
     lines are build.py's rid_texts, from lines() and asm() here."""
     args = [a for a in sys.argv[1:] if a != '--std']
     entries = lines(Path(args[0]).read_text(encoding='utf-8'))
     if '--std' in sys.argv:
-        entries = [e for e in entries if e[0] not in ('DT_KEYS_NORAM', 'DT_KEYS_PIA', 'DT_SPK',
-                                                      'DT_KEYS_OUT', 'DT_VERDICT_MANY')]
+        entries = [e for e in entries if e[0] not in ('DT_KEYS_NORAM', 'DT_KEYS_B1', 'DT_KEYS_PIA',
+                                                      'DT_SPK', 'DT_KEYS_OUT', 'DT_VERDICT_MANY')]
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 
 

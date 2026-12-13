@@ -107,3 +107,14 @@ check the power supply before it kills more chips.
     - With RAM the show bank speaks only the parts it can come to (its
       probes passed: RANDOM, timers 1 and 2, timer 4 alone); any other
       "pokey bad": its node table is nearly full (ten nodes left).
+- **D4, row 22 with bank 1 bad** (2026-12-12). DEVELOPMENT, "Row 22 with
+  bank 1 bad".
+  - The line: `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` (40 columns).
+    The example `BANK 1 BAD: NO GO ON  SELECT=TONES` left `OPTION=FLASH`
+    out, and OPTION still works with bank 1 bad: this keeps both keys, in
+    the PIA's line's shape (`NO GO ON (PIA) ...`). Mike may reword it in
+    `text.txt`.
+  - When: S not 0 (bank 1, zero page or the stack bad) with RAM
+    somewhere. `NO RAM  SELECT=TONES  OPTION=FLASH` only with every bank's
+    row `NO RAM` (S, DDRB and DDRA $FF). A 16K machine with bank 1 bad
+    has RAM: it reads the new line, on the turns' screens too.

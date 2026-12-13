@@ -796,7 +796,8 @@ def rid_texts(turn=None, show=False, spk=False):
     """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
     no turn, the frame kernel's lines (src/deadtest/text.txt) without
     NEEDRAM (with ROMID, row 12 is blank) and SPK for every display bank
-    (build/dtextrid.asm), and with show the show bank's: those and
+    (build/dtextrid.asm; KEYS B1 with them, row 22 with bank 1 bad: the
+    show bank's and the turns', Task D4), and with show the show bank's: those and
     KEYS_PIA, row 22 with the RAM passed and the PIA bad (the hand-over's
     gate: FX2; a turn's bank never has the RAM passed: frame.asm)
     (build/dtextshow.asm); with spk the speaker's bank's lines, SPK,

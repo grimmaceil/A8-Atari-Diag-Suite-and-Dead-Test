@@ -7,6 +7,19 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The keys row says why nothing goes on with bank 1 bad** (the
+    specific-diagnoses plan's Task D4). With bank 1 (or zero page, or the
+    stack) bad the 8 Mbit cartridge's keys row read `NO RAM  SELECT=TONES
+    OPTION=FLASH` even with banks 2 and 3 `OK` on the screen above it, and
+    on a 16K machine, which has RAM. Now it reads `NO GO (BANK 1)
+    SELECT=TONES OPTION=FLASH`: nothing can go on without bank 1. `NO RAM`
+    stays for no RAM anywhere (all three banks `NO RAM`). The same on the
+    screens of the lines that follow the code with no good RAM (a 16K
+    machine with bank 1 bad). The design's wording, `BANK 1 BAD: NO GO ON
+    SELECT=TONES`, had no room for `OPTION=FLASH`, which still works:
+    this keeps both keys in 40 columns. Checks: `keys-b1bad` (a 48K
+    400/800, `-xl`, `-xe`, `-16k`, `-hole`) and its twins
+    `keys-b1bad-noram`, `-noram-xl`.
   - **POKEY's fault named by part** (the specific-diagnoses plan's Task
     D2; Mike: "the pokey fault just says 'pokey bad' and should also show
     more specifically what"). The dead test checks POKEY a part at a time

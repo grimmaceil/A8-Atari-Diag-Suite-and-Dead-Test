@@ -497,7 +497,15 @@ test's border stays black while it tests (no room).
   (the chip's name), never `ALL PASSED` (see [RAM test (line
   0)](#ram-test-line-0)).
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
-  can't run without them. The keys row says `NO RAM`.
+  can't run without them, even with banks 2 and 3 good. On the 8 Mbit
+  cartridge the keys row says why: `NO GO (BANK 1) SELECT=TONES
+  OPTION=FLASH`; only with no RAM anywhere (all three banks `NO RAM`) it
+  says `NO RAM  SELECT=TONES  OPTION=FLASH`. So a 16K 400/800 whose bank
+  1 is bad says `NO GO (BANK 1)`: it has RAM (bank 1's), and its banks 2
+  and 3 read `NO RAM` because a 16K machine has none there. So does a
+  machine with RAM in banks 2 and 3 but none in bank 1 (an 800 with its
+  first RAM board out). With the PIA bad these rows can't be trusted
+  (below), and the keys row reads them as they show.
 - **The PIA bad** (the chips' row says `PIA BAD`): for now nothing goes
   on, even with the RAM good. The dead test's RAM test keeps its results
   in the PIA (the chip behind the joystick ports) while it runs, and

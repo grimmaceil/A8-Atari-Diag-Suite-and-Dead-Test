@@ -17,7 +17,8 @@
 ;   DT_*    the text fragments: DT_BLANK, DT_ZP_OK/BAD, DT_STACK_OK/BAD,
 ;           DT_B1_OK/BAD/NONE/OK8, DT_B2_*, DT_B3_*, DT_VERDICT_PASS/FAULT,
 ;           (not STANDALONE) DT_VERDICT_MANY (over-voltage: row 20),
-;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_NEEDRAM, row
+;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_KEYS_B1 (row 22
+;           with bank 1 bad and RAM somewhere) and DT_NEEDRAM, row
 ;           12's with no RAM: show.asm and romid/turn.asm make it DT_BLANK,
 ;           and (the show bank's only) DT_KEYS_PIA.
 ; It reads the RAM test's results (the store: framemac.asm's B1MASK-B3MASK
@@ -258,8 +259,27 @@ fr_v	WAITLAST 20		; row 20: the verdict
 fr_kf
 	.endif
 	.ifndef STANDALONE
+; With the RAM failed (S not 0) nothing goes on, and the row says why (the
+; specific-diagnoses plan's Task D4): DT_KEYS_NORAM only with no RAM
+; anywhere, every bank's row NO RAM (S, DDRB and DDRA $FF, as rows 5-7 read
+; them), else DT_KEYS_B1, bank 1 is why: under banks 2 and 3 OK, or with
+; nothing above it (a 16K machine: RAM, but bank 1 bad), or bank 1 with
+; none at all under RAM. Nothing kept: the store as rows 5-7 read it (with
+; the PIA bad it reads what the PIA gives, and so does this), and only to
+; pick between two lines that both say nothing goes on: no gate reads it.
 	RAMOK fr_ko
+	B1MASK
+	cmp #$FF
+	bne fr_kb
+	B2MASK
+	cmp #$FF
+	bne fr_kb
+	B3MASK
+	cmp #$FF
+	bne fr_kb
 	SETDL DT_KEYS_NORAM
+	jmp fr_k
+fr_kb	SETDL DT_KEYS_B1
 	jmp fr_k
 fr_ko
 	.ifndef RIDTURN		; (a turn's display bank: never the RAM passed)

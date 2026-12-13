@@ -27,6 +27,12 @@ VERDICT FAULT DEAD TEST -- FAULT
 VERDICT MANY  MANY FAULTS: CHECK THE POWER SUPPLY
 KEYS   -      ANY KEY=GO ON SELECT=TONES OPTION=FLASH
 KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
+# bank 1 bad (S not 0) with RAM somewhere: nothing goes on without bank 1, so
+# row 22 says so (frame.asm; the specific-diagnoses plan's Task D4). NORAM's
+# only with no RAM anywhere: every bank's row NO RAM. The design's `BANK 1
+# BAD: NO GO ON  SELECT=TONES` leaves OPTION=FLASH out: this keeps both keys
+# in 40 columns, as PIA's below (the cartridge's only: not in the standalone)
+KEYS   B1     NO GO (BANK 1) SELECT=TONES OPTION=FLASH
 # the RAM passed and stage A found the PIA bad: the hand-over's gate (FX2)
 # lets no key go on until phase 1 (the show bank's only: not in the ROM
 # phase's banks or the standalone)

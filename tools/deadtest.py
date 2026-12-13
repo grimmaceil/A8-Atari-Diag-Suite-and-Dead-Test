@@ -123,6 +123,7 @@ import carttest   # noqa: E402
 import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
 from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 (Task D2)
+import mkdtext   # noqa: E402 (text.txt's lines: Task D4's keys rows)
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
 from carttest import GO8M, T_GO   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
@@ -1567,6 +1568,40 @@ def _pokpage(v, screens, events, out):
     got, want = b[0x428 - 0xF0], (v << 1 if v else 1)
     return ([] if got == want else [f"stage A's R_POKPARTS ${got:02X}, not ${want:02X}"]) + \
         ([] if row == pokline(v) else [f"stage A's row 15 {row!r}, not {pokline(v)!r}"])
+
+
+# Row 22 with bank 1 bad (the specific-diagnoses plan's Task D4; the design:
+# "nothing can go on without bank 1", so say that): the keys row's lines as
+# text.txt has them (Mike may reword them there, the checks follow): KEYS B1,
+# bank 1 bad (S not 0) with RAM somewhere, and KEYS NORAM, no RAM anywhere
+# (every bank's row NO RAM); each a whole row 22, and on a turn's screen
+# (the ROM phase's kernel show: an OS or chip line in row 9) too
+DTEXT = dict(mkdtext.lines((carttest.ROOT / 'src' / 'deadtest' / 'text.txt')
+                           .read_text(encoding='utf-8')))
+B1KEYS, NORAMKEYS = DTEXT['DT_KEYS_B1'], DTEXT['DT_KEYS_NORAM']
+
+
+def keysrow(text):
+    return r'^22\|' + re.escape(text) + '$'
+
+
+def turnkeys(text):
+    """A turn's screen with text in row 22 (LINEROW's lines in row 9)."""
+    return r'^ 9\|(?:OS \$[0-9A-F]{4} |(?:ANTIC|GTIA|POKEY|PIA) {2,}).*\n(?:.*\n)*?' + keysrow(text)[1:]
+
+
+def b1keys_named(screens, events, out):
+    """KEYS B1 names every key KEYS NORAM names (D4 keeps every key the row
+    named: SELECT=TONES and OPTION=FLASH work with bank 1 bad as with no
+    RAM; show.asm's tick, romid/turn.asm's rdisp), in 40 columns
+    (mkdtext.py), and is not KEYS NORAM."""
+    keys = re.findall(r'\b[A-Z]+=[A-Z]+\b', NORAMKEYS)
+    return [f'KEYS B1 {B1KEYS!r} leaves out {k}' for k in keys if k not in B1KEYS] + \
+        ([f'KEYS B1 is {len(B1KEYS)} columns'] if len(B1KEYS) > 40 else []) + \
+        ([] if B1KEYS != NORAMKEYS else ['KEYS B1 is KEYS NORAM'])
+
+
+B1BAD = ['--stuck', '1:5:0']      # (bank 1's D4 stuck low: S $10)
 
 CHECKS = {
     # the diag start: every bank's tail leads to the dead test, which hands
@@ -3700,6 +3735,35 @@ CHECKS = {
     **{f'keys-pia-bad{t}': ('diag-cart-8mbit.car', m + ['--piaa0', '0'],
                             [never('ANY KEY=GO ON', 20), ever(re.escape('NO GO ON (PIA)'), 20)])
        for t, m in (('', XL3), ('-800', []))},
+    # the keys row with bank 1 bad (the specific-diagnoses plan's Task D4):
+    # bank 1's D4 stuck (B1BAD) under banks 2 and 3 OK (a 48K 400/800, the
+    # XL/XE, the 130XE setting), or with nothing above it (-16k: a 16K
+    # 400/800 on its varying bus, Mike's MiSTer 800 of 2026-12-12; no bank
+    # good, so the ROM phase's turns follow the code, their kernel show's
+    # row 22 too), or bank 1 with no RAM at all under good banks 2 and 3
+    # (-hole: S $FF, so S alone can't tell it from no RAM): row 22 is KEYS
+    # B1 from the first results on, never KEYS NORAM, round after round.
+    # The twins: no RAM anywhere, KEYS NORAM, on the show bank's screen and
+    # the turns', never KEYS B1. (b1keys_named: the line keeps NORAM's keys)
+    **{f'keys-b1bad{t}': ('diag-cart-8mbit.car', m,
+                          [(6, r5), (6, r6), (6, r7), ever(keysrow(B1KEYS), 6),
+                           never(keysrow(NORAMKEYS), 45), ('fn', 0, b1keys_named)] + more)
+       for t, m, r5, r6, r7, more in (
+           ('', B1BAD, 'BANK 1 $0000-$3FFF  BAD', 'BANK 2 $4000-$7FFF  OK',
+            'BANK 3 $8000-$9FFF  OK', []),
+           ('-xl', XL3 + B1BAD, 'BANK 1 $0000-$3FFF  BAD', 'BANK 2 $4000-$7FFF  OK',
+            'BANK 3 $8000-$9FFF  OK', []),
+           ('-xe', XE3 + B1BAD, 'BANK 1 $0000-$3FFF  BAD', 'BANK 2 $4000-$7FFF  OK',
+            'BANK 3 $8000-$9FFF  OK', []),
+           ('-16k', BUS800 + ['--ram', '0x4000'] + B1BAD, 'BANK 1 $0000-$3FFF  BAD',
+            'BANK 2 $4000-$7FFF  NO RAM', 'BANK 3 $8000-$9FFF  NO RAM',
+            [ever(turnkeys(B1KEYS), 45)]),
+           ('-hole', ['--hole', '0000-4000'], 'BANK 1 $0000-$3FFF  NO RAM',
+            'BANK 2 $4000-$7FFF  OK', 'BANK 3 $8000-$9FFF  OK', []))},
+    **{f'keys-b1bad-noram{t}': ('diag-cart-8mbit.car', m + ['--ram', '0'],
+                                [ever(keysrow(NORAMKEYS), 6), ever(turnkeys(NORAMKEYS), 45),
+                                 never(keysrow(B1KEYS), 45)])
+       for t, m in (('', []), ('-xl', XL3))},
     # a good PIA goes through the gate on time: GTIA dead (a fault with the
     # RAM good, stage A's check: the round waits for a key), a key at 20 s,
     # on at 20.0-20.5 s to the suite's RAM test. On the XL/XE through the
