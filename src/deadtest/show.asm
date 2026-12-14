@@ -700,7 +700,7 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 ; The pass's hold (Mike, 2026-11-27: "hold the dead test pass 15s total";
 ; 6 s on the screen before that, v0.15 none), in every round (Mike's answer
 ; 4 of 2026-11-27): 15 s from the results' first frame to the next round
-; (deadtest.py's show-pass measures 14.98 s: where in a frame the hold
+; (deadtest.py's show-pass measures 14.96 s: where in a frame the hold
 ; begins). They show for 1.0 s while the charge
 ; plays, the screen is off while "dead test pass" is spoken (1.3 s), and
 ; then they stay 12.7 s more: PASSN parts of T_PASSH each (the timer
@@ -711,8 +711,8 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 ; (speak.asm), so the total can come up to 1.3 s under 15 s; the next
 ; press goes on.
 PASSN	= 4			; the hold's parts (positions 16-31 at most)
-T_PASSH	= 49750			; a part: 3.17 s at 15.7 kHz, 3.18 s to the end of its
-				; frame (measured: 12.69 s in all)
+T_PASSH	= 50012			; a part: 3.19 s at 15.7 kHz, 3.20 s to the end of its
+				; frame (measured: 12.76 s in all)
 	.if PASSN>16
 	.error "the pass's hold: 16 parts at most (Y's positions 16-31)"
 	.endif

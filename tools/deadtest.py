@@ -2652,9 +2652,9 @@ CHECKS = {
     # the show bank: each row's line chosen by the display-list pointer,
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
     # START to go on from a fault
-    # (a pass: 14.89 s from the results' first frame to the next round
+    # (a pass: 14.96 s from the results' first frame to the next round
     # (the flow-first plan's Task 2: it was the suite's start; main.asm's
-    # round, DEADBK, the RAM test again), 13.68 s of them on the screen:
+    # round, DEADBK, the RAM test again), 13.75 s of them on the screen:
     # 2.46-3.45 s with the charge, off while "dead
     # test pass" is spoken (3.45-4.66 s), 4.66-17.35 s the hold, show.asm's
     # spdone; the console bank sends the pass's nine lines first, 2.11-2.46
@@ -2677,7 +2677,7 @@ CHECKS = {
                   [(4, 'BANK 1 $0000-$3FFF  OK'), (4, 'BANK 2 $4000-$7FFF  OK'),
                    (4, 'BANK 3 $8000-$9FFF  OK'), (4, 'ZERO PAGE  OK'), (4, 'STACK      OK'),
                    (4, 'DEAD TEST -- PASS'), (16, 16.5, 'DEAD TEST -- PASS'),
-                   shown(13.67, 13.72, 14.89, end=DEADBK), (17.5, 18.5, '!DEAD TEST -- PASS'),
+                   shown(13.73, 13.78, 14.96, end=DEADBK), (17.5, 18.5, '!DEAD TEST -- PASS'),
                    (19.5, 21, 'DEAD TEST -- PASS'), ('out', '!hand-over at', 21)]),
     # a good machine's stage A on time with its second reads in (FX7, D3
     # Task 4; the plan's Review Focus 3): stage A's bank from 1.26 s to
