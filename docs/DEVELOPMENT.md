@@ -478,7 +478,7 @@ turn's number (`T_<T>`; XBANK keeps A, as Y), and the go bank's dispatch
 picks its steps: `cmp #T_<T> / bne *+5 / jmp go_<T>` for six of them, the
 seventh (OF0) what is left, its steps straight after the compares (42
 bytes; no table to jump through: an indirect jump needs RAM; 5 cycles a
-turn passed over, 35 at most, once a turn before its first read). Four
+turn passed over, 32 at most, once a turn before its first read). Four
 callers load A: `logic.asm`'s `RMKEY` (`rm_x`) and `RMC0` (`rm_8`,
 `rm_x`), the machine test's ways to the first turn (`lda #RID1XLT`,
 `#RID1800T`), and `rspeak.asm`'s `rv_t`, the way from one turn to the

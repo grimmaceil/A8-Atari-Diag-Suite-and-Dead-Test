@@ -16,7 +16,7 @@ name, and every screen shows it at the right of the title bar.
       bank now: the turn's number picks its steps. The steps themselves
       are the same instructions. They take up to 3 ms more or less than
       before (where they sit in a page), so on an XL/XE a line can come
-      up one frame later; on a 400/800 every frame is as it was (the
+      up one frame later; on a 400/800 the kernel show's frames are as they were (the
       simulator, 32 runs against v0.16.17).
     - Twelve banks are free (116-127; six before), and every bank after
       the shared one moved down by six.

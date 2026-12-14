@@ -200,7 +200,7 @@ def gosource(gos: list[tuple[str, str]]) -> str:
     """The go bank as MADS source: gos [(turn, its Go step's macro)], in
     order. Entered at $A003 with A = the turn's number: a compare for each
     but the last (no table to jump through: an indirect jump needs RAM;
-    5 cycles a turn passed over, 35 at most: a third of a scan line, once
+    5 cycles a turn passed over, 32 at most: a third of a scan line, once
     a turn, before its first read), which is what is left (A comes from a
     constant in ROM, RID1XLT, RID1800T or rspeak.asm's rid_nt: no other
     number is sent) and follows the compares; then the others' steps. Each
