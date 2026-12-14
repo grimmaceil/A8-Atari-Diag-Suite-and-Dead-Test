@@ -1210,7 +1210,8 @@ def check_vcount_top():
     Task V1 such a run failed its try (TRIES 2 or 3)."""
     from concurrent.futures import ThreadPoolExecutor
     build = ROOT / 'build'
-    spans = [(sa['RA.CHIPS'], sa['RA.CH_G']) for sa in (labels(build / f'dead{b}.lab') for b in (7, 8, 9))]
+    spans = [(sa['RA.CHIPS'], sa['RA.CH_G']) for sa in (labels(build / f'dead{b}.lab')
+                                                       for b in stagea_banks(build))]
     jobs = [(xl, k) for xl in (False, True) for k in range(VT_HOLDS)]
     with ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 2) // 2))) as ex:
         runs = dict(zip(jobs, ex.map(lambda j: vt_run(*j), jobs)))
@@ -1231,6 +1232,14 @@ def check_vcount_top():
     for b in bad:
         print('  ' + b)
     return not bad, f'{len(bad)} differ' if bad else '; '.join(said)
+
+
+def stagea_banks(build):
+    """Stage A's three banks, DEADBK + 2 to + 4 (build.py's: 7-9 before the
+    bank-budget study's BB1, 6-8 since), DEADBK from bank 1's label file's
+    MADS command line (cart8m-sysa.lab: -d:DEADBK=N)."""
+    m = re.search(r' -d:DEADBK=(\d+)', (build / 'cart8m-sysa.lab').read_text(encoding='latin-1')[:4096])
+    return [int(m[1]) + k for k in (2, 3, 4)]
 
 
 def labels(lab):
@@ -1277,13 +1286,14 @@ def vt_cases():
 
 def vt_read_cases():
     build = ROOT / 'build'
-    sa, ck = labels(build / 'dead7.lab'), labels(build / 'cart8m-chip.lab')
-    dead = (build / 'dead7.bin').read_bytes()        # (bank 7, at $A000)
+    a = stagea_banks(build)[0]                       # (stage A's first bank, at $A000;
+    sa, ck = labels(build / f'dead{a}.lab'), labels(build / 'cart8m-syskb.lab')   # chipchk:
+    dead = (build / f'dead{a}.bin').read_bytes()     # test 2's bank since BB1)
     return (("stage A's chips", sa['RA.RBEG'], dead[sa['RA.TMPL'] - 0xA000:][:sa['RA.REND'] - sa['RA.RBEG']],
              sa['RA.CHIPS'], {sa['RA.R_ROMBAD']: 0},
              {sa['RA.CH_GC']: 'ok', sa['RA.CH_GB']: 'GTIA bad', sa['RA.CH_GK']: 'ANTIC bad'},
              sa['RA.R_TRY'], sa['RA.R_VTOP'], sa['RA.R_VCNT'], sa['RA.R_WRAP']),
-            ('chipchk', 0xA000, (build / 'cart8m-chip.bin').read_bytes(), ck['CHIPCHK'], {ck['DISPOK']: 1},
+            ('chipchk', 0xA000, (build / 'cart8m-syskb.bin').read_bytes(), ck['CHIPCHK'], {ck['DISPOK']: 1},
              {ck['CK_GC']: 'ok', ck['CK_GB']: 'GTIA bad', ck['CK_P']: 'ANTIC bad'}, ck['CKTRY'], ck['CKTOP'],
              ck['CKCNT'], ck['CKWRAP']))
 
@@ -1334,9 +1344,10 @@ def vt_code_run(job):
 def check_vcount_top_code():
     """cyc-vcount-top-code: the two checks' own code, alone on cycles.Antic
     (antic_machine: no OS), each as it runs: stage A's chips (its RAM code,
-    from bank 7's template, at RB $0400) with DMA off (stage A turns it
-    off), started VT_PHASES clocks apart; the suite's chipchk (the chips'
-    bank at $A000, DISPOK 1) with the suite's screen up (VT_SCREEN: its 24
+    from stage A's first bank's template, at RB $0400) with DMA off (stage
+    A turns it off), started VT_PHASES clocks apart; the suite's chipchk
+    (the chips' bank, test 2's since BB1, at $A000, DISPOK 1) with the
+    suite's screen up (VT_SCREEN: its 24
     mode 2 rows' DMA make a try 3.9-4.0 frames on NTSC, where chipchk's
     count of a good chip's one-cycle tops reaches 4, its frames and one at
     most), started at every 3rd line pair of the frame, VT_SCREEN_D cycles

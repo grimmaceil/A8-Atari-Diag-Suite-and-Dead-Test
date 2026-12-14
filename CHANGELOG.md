@@ -7,6 +7,24 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Three cartridge banks freed** (the bank-budget study's BB1): room
+    for a natural voice, D3's new words and the flow-first plan's Task 12.
+    Nothing the cartridge shows, says or plays changes; only where things
+    sit in it:
+    - The "hello" (test 6's recording) moved from a bank of its own into
+      the end of the dead test's speech bank.
+    - The suite's chip probes after the RAM test (and their copy of the
+      font) moved from a bank of their own into test 2's bank, at the same
+      place in a page, so their timing is the same.
+    - The ROM lines' plain banks went from seven to six (two groups of
+      turns joined).
+    - So the dead test starts at bank 4 (was 5) and every bank after it
+      moved down: six banks are free (122-127; three before). Test 1's
+      self-check still counts 90 banks in the same time (test 2's bank,
+      which now holds the chip probes, counted twice).
+    - Checks: every check that names a moved bank reads it from the
+      build (`deadtest.py --layout` now checks that bank 0 calls the chip
+      probes in test 2's bank); the whole suite as before.
   - **The bad-PIA round's results hold about 6 s; the standalone has no
     ANTIC check; `NO GO (PIA)`** (Mike's rulings of 2026-12-13, task MR).
     - With the PIA the only bad part, the 8 Mbit cartridge's round holds

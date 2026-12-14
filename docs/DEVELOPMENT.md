@@ -262,8 +262,9 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run to bank 119, the chips' bank is 120, test 2's 121 and
-the dead test's speaker bank 122 in this build; banks 123-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+test's banks run from bank 4 to bank 117, test 2's, with the chip probes,
+is 118, the dead test's speaker bank 119 and the bad-PIA round's two 120
+and 121 in this build; banks 122-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
 simulator runs (`deadtest.py --layout` checks its type and that the two
@@ -278,8 +279,8 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   and tests it (`src/cart/undercart.asm`: the cartridge switches itself
   off from a routine in low RAM). Its screens' font is the suite's own,
   in this bank at $BC00. After the RAM test's last bank it runs the
-  dead test's quick chip probes again, in the chips' bank (`chipchk`: see
-  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 602 bytes are
+  dead test's quick chip probes again, in test 2's bank (`chipchk`: see
+  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 171 bytes are
   left before the font.
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with test
   1 and tests 3-7 (and test 2 in a bank of its own, below). Each has the
@@ -300,22 +301,29 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   `OWNFONT`: its font in the image), which
   `src/cart/ldmem.asm` copies to $0800 before switching the cartridge off;
   at its end it switches bank 0 back in and the cartridge skips straight
-  to the menu (two marker bytes at $07FE). After it: the "hello" sample in
-  a bank of its own (`HELLOBK`), played from low RAM.
-- **The chips' bank** (`src/cart/chipbank.asm`, `CHIPBK`: 120 in this
-  build, the first bank after the word banks, so no other bank's number
-  moved when it came): `chipchk`,
-  which bank 0's stage 2 calls after its RAM test through a stub in low
-  RAM (D3's FX5, ruling R58); 6,459 bytes are left before its copy of the
-  font.
-- **Test 2's bank** (`KBBK`: 121 in this build, the one after the chips',
-  so again no other number moved when it came): `system/main.asm` a third
-  time, with test 2 alone
-  (`WANT_KB`), the menu and everything a system bank has, as banks 1 and
-  2 (`mkcar.py --kbbank`). Test 1's self-check counts it, the last bank.
-  Bytes free: bank 1 999, bank 2 143, test 2's 3,106. (Both move with the
-  word banks: the build prints their numbers, and every check reads them
-  from the build's labels.)
+  to the menu (two marker bytes at $07FE). After it, from bank 4, the
+  dead test (below). The "hello" sample (`hello_pak`, test 6's) is in the
+  ROM phase's speech bank (`HELLOBK` = `RIDSP`, 86 in this build), from
+  `HELLOADR` ($B000) to the bank's end, after the speech bank's code
+  (1,479 bytes free between them), played from low RAM. Up to v0.16.16 it
+  had a bank of its own, 4, before the dead test's (the bank-budget
+  study's BB1 moved it, and every bank after it down by one).
+- **Test 2's bank** (`KBBK`: 118 in this build, the first after the word
+  banks): `system/main.asm` a third time, with test 2 alone (`WANT_KB`),
+  the menu and everything a system bank has, as banks 1 and 2 (`mkcar.py
+  --kbbank`), and with `CHIPIN` the chip probes (`chipchk`: `CHIPBK` =
+  `KBBK`), which bank 0's stage 2 calls after its RAM test through a stub
+  in low RAM at `CHIPAT` (`chipchk`'s address there, from this bank's
+  labels: `build_car` assembles this bank first; D3's FX5, ruling R58),
+  with their copy of the font at $BC00. Up to v0.16.16 `chipchk` had a
+  bank of its own (the chips' bank, `src/cart/chipbank.asm`, 120, entered
+  at $A006); the bank-budget study's BB1 put it here, unchanged, at the
+  place in its page it had there (`CHIPOFF`, $09), so its loops take the
+  cycles they took. Test 1's self-check counts this bank twice, as the
+  chips' bank and as test 2's (90 banks, as before), then the speaker's.
+  Bytes free: bank 1 998, bank 2 142, test 2's 1,560 before the font. (It
+  moves with the word banks: the build prints its number, and every check
+  reads it from the build's labels.)
 
 BSS is one page of RAM at $0800 shared by all the banks, so results travel
 with a bank switch. Every bank ends with the same 32 bytes (mkcar's
@@ -327,11 +335,12 @@ CRC32 at $BFF6, and the cartridge header.
 
 ### The dead test
 
-The cartridge's banks from `DEADBK` (5) on are the dead test
+The cartridge's banks from `DEADBK` (4; 5 up to v0.16.16, before the
+bank-budget study's BB1 took the "hello"'s bank out) on are the dead test
 (`src/deadtest/`, design `docs/superpowers/specs/2026-11-20-dead-test-design.md`,
 plan `docs/superpowers/plans/2026-11-20-dead-test.md`). Every other bank's
 tail carries the OS's diagnostic flag ($BFFD = $80) and an init address
-($BFE8) that selects bank 5 and jumps to its $A000; the dead banks carry an
+($BFE8) that selects bank `DEADBK` and jumps to its $A000; the dead banks carry an
 ordinary header (init: the `rts` at $A006). So at power-on, in whichever
 bank the cartridge starts, the OS jumps to the dead test before it reads
 RAM or sets a chip (checked in all seven OS ROMs: rev B's $F125 path writes
@@ -423,9 +432,12 @@ the font (`font.txt`, `tools/mkfont.py`: characters 0-63, our own) at
 
 | Bank | What |
 |---|---|
-| 5 | each round's start: the PIA's probe (`probe.asm`'s `P_PIAF`), then stage B (`stageb.asm`): the RAM test with no RAM (with the PIA bad, `sbns`: bank 1 alone, nothing stored in the PIA) |
-| 6 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`); the probes (`probe.asm`) and, with POKEY out, the speaker; every word comes back to its `spk_n` (with the PIA bad on to `NOPIABK`: the flow-first plan's Task 8) |
-| 7, 8, 9 | stage A (`stagea.asm`, `ramcode.asm`, `chips.asm`), one per good page: $0400, $4000, $8000 |
+| 4 | each round's start (`DEADBK`): the PIA's probe (`probe.asm`'s `P_PIAF`), then stage B (`stageb.asm`): the RAM test with no RAM (with the PIA bad, `sbns`: bank 1 alone, nothing stored in the PIA) |
+| 5 | the show bank (`show.asm`): the results, the beeps, the keys, the hand-over; the spoken phrases (`build/speech.asm`); the probes (`probe.asm`) and, with POKEY out, the speaker; every word comes back to its `spk_n` (with the PIA bad on to `NOPIABK`: the flow-first plan's Task 8) |
+| 6, 7, 8 | stage A (`stagea.asm`, `ramcode.asm`, `chips.asm`), one per good page: $0400, $4000, $8000 |
+
+(Each a bank lower than up to v0.16.16: the bank-budget study's BB1. The
+checks take them from the build: `deadtest.py`'s `DEADBK`, `deadbk()`.)
 
 After them come the ROM phase and the words (`ROMID`, `SPEECH`: every
 dead bank of the cartridge is built with both; the standalone with neither)
@@ -435,25 +447,31 @@ tail):
 | Banks (8 Mbit) | What |
 |---|---|
 | 0-2 | the suite's code |
-| 3-4 | the long memory test's image, and the "hello" |
-| 5-9 | the dead test (above) |
-| 10-20 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
-| 21-86 | its read banks (`tools/mkrread.py`, `RIDB_<name>`; the last five, 82-86, the machine test's, `RIDB_MCH_<i>`) |
-| 87 | its speech bank (`romid/rspeak.asm`, `RIDSP`) |
-| 88 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last bank test 1's own CRC32 check covers (`DEADCODE`) |
-| 89-95 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; the seventh, 95, POKEY's and the PIA's, since POKEY's turn has 15 lines: the specific-diagnoses plan's Task D2). The ROM phase's last (`RIDN` counts them); not yet in test 1's CRC32 check (`build.py`'s `build_car` says why) |
-| 96-119 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 137,319 bytes in 554 pages, in 24 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 120 | the suite's chips bank (`src/cart/chipbank.asm`, `CHIPBK`: `chipchk`, D3's FX5; not a dead bank): the first after the words |
-| 121 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank) |
-| 122 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 123 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 124 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 125-127 | free (3) |
+| 3 | the long memory test's image |
+| 4-8 | the dead test (above) |
+| 9-19 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
+| 20-85 | its read banks (`tools/mkrread.py`, `RIDB_<name>`; the last five, 81-85, the machine test's, `RIDB_MCH_<i>`) |
+| 86 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
+| 87 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console. The last bank test 1's own CRC32 check covers (`DEADCODE`) |
+| 88-93 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0+ANT+GTI, 46 lines, and OF0+POK+PIA, 45). The ROM phase's last (`RIDN` counts them); not yet in test 1's CRC32 check (`build.py`'s `build_car` says why) |
+| 94-117 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 137,319 bytes in 554 pages, in 24 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 118 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 119 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 120 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 121 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 122-127 | free (6) |
 
-The banks from the words on move when the words do: every check reads
-their numbers from the build's labels (`build/ridbanks.asm`'s `RIDWB`,
-`RIDWN`, `SPKBK`, `NOPIABK`, `SPKNPBK`; `chipbank()`, `kbbank()`), never
-from this table.
+The bank-budget study's BB1 freed three banks with no
+change to what anything does: the "hello" went from bank 4 into the
+speech bank, `chipchk` and its font from the chips' bank (120) into test
+2's, and the plain banks from seven (OD8+OE0, OF0+ANT+GTI, POK+PIA) to
+six; every bank from the dead test's on moved down (by one to the
+console bank, two for the plain banks and the words, three for test 2's
+and the three after it). The banks move whenever the banks before them
+change: every check reads their numbers from the build's labels
+(`build/ridbanks.asm`'s `RIDWB`, `RIDWN`, `RIDSP`, `CONBK`, `RIDPB_<n>`,
+`SPKBK`, `NOPIABK`, `SPKNPBK`; `deadtest.py`'s `deadbk()`, `chipbank()`,
+`kbbank()`, `conbank()`), never from this table.
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
 but the unrolled test's own (`tools/deadtest.py --static` checks
@@ -1320,7 +1338,7 @@ font, and the flow-first plan's later tasks need about 1,100 there. Its
 speaker section (`spk_loop` to `sp_dl`, 1,105 bytes: POKEY out's round,
 below) needs no frame kernel, so it went to a bank of its own,
 `SPKBK` (`spkbank.asm`, assembled by `main.asm` with `DTBANK` =
-`SPKBK`; bank 122 now, after test 2's: `build.py`'s `build_car`, the plan's
+`SPKBK`; bank 119 now, after test 2's: `build.py`'s `build_car`, the plan's
 C15, `build/ridbanks.asm`'s number, `mkcar.py`'s `--deadafter`: a dead
 bank's tail and CRC32), with a copy of the tune's position logic: the
 show bank's `skind` is now `skind.asm`, the same file in both banks (the
@@ -1683,7 +1701,7 @@ not use the disk drive"). Every line the dead test shows goes out of
 the SIO port's DATA OUT as text at 9600 baud, 8N1, each line ended CR
 LF, for PuTTY on an SIO2PC adapter. `console.asm` has the macros; A
 carries the byte, X indexes the text, Y is never touched. Two kinds of
-bank send: the console bank (`conbank.asm`, bank 88) a round's lines,
+bank send: the console bank (`conbank.asm`, `CONBK`: bank 87) a round's lines,
 and each display bank of the ROM phase its own line.
 
 - **The port** (`CONON`; each value checked against the AHRM's section
@@ -2403,8 +2421,9 @@ R_VTOP`: it let through four stuck-bit faults, below.)
   NTSC  TRIES 1`, and on each machine some run whose ANTIC check (`chips`
   to `ch_g`, any of stage A's banks) read 131. And `cyc-vcount-top-code`,
   the two checks' own code alone on `cycles.Antic`, each as it runs:
-  stage A's RAM code (from bank 7's template) with DMA off, started 40
-  clocks apart; `chipchk` (the chips' bank) with the suite's screen up
+  stage A's RAM code (from its first bank's template) with DMA off, started 40
+  clocks apart; `chipchk` (the chips' bank: test 2's since BB1, at the
+  same place in its page) with the suite's screen up
   (`scr_on`'s list, DMACTL $22: the fix round 2, after the re-review's
   I2), started at every 3rd line pair of the frame and 5 offsets in it
   (220 starts on NTSC, 260 on PAL). NTSC and PAL (PAL: the same Antic
@@ -3092,14 +3111,15 @@ before the hold).
   A node its page hasn't (`rsw` 0: never sent) ends the ROM phase
   (`RIDEND`). The build stops if a turn doesn't fit a page, if there are
   more than four pages, if a line has no phrase or a word is missing.
-- **Test 1's self-check** covers the dead banks 5-88 (`DEADCODE` = 5 +
-  `RIDN` less the seven plain banks: the ROM phase's banks to the console
-  bank; the plain banks, 89-95, are not counted yet: 0.23 s each would
+- **Test 1's self-check** covers the dead banks 4-87 (`DEADCODE` = 5 +
+  `RIDN` less the six plain banks: the ROM phase's banks to the console
+  bank; the plain banks, 88-93, are not counted yet: 0.23 s each would
   move the looks of fourteen checks timed after it, `build_car`'s note;
-  the words are data, as the "hello"
-  is): 90 banks with the suite's three, the chips' bank (120 in this
-  build: D3's FX5),
-  test 2's (121: D3's FX9) and the dead test's speaker bank (122, SPKBK,
+  the words are data; the "hello" is in the speech bank since BB1, so
+  inside its CRC32): 90 banks with the suite's three, the chips' bank
+  (`CHIPBK`, D3's FX5: test 2's since BB1, 118 in this build, so read
+  twice),
+  test 2's (118: D3's FX9) and the dead test's speaker bank (119, SPKBK,
   the last checked: the flow-first plan's Task 1), 20 s of them on the
   8 Mbit (its line from 76.15 s after power-on in the simulator,
   measured with SPKBK counted), with
@@ -3123,7 +3143,8 @@ the tables its code names. `python tools/mkrread.py --check` tests the
 splitting rules on made-up turns.
 
 **The standalone** (`STANDALONE`, `carts/diag-deadtest.car`/`.rom`, CAR
-type 1): banks 5 and 6 in one, no stage A, no speech, no bank switching,
+type 1): the 8 Mbit's banks 4 and 5 (stage B's and the show bank's) in
+one, no stage A, no speech, no bank switching,
 no hand-over (`mkcar.py --std8k`).
 
 ### The ROM map
@@ -3332,21 +3353,27 @@ charge. Nothing is carried over (the bank's tail at $BFE0 uses A, and
 the suite clears its BSS page). The cartridge's suite finds the chip again
 by running the probes, never by a remembered flag:
 
-- `src/common/chipchk.asm`, in the chips' bank (`src/cart/chipbank.asm`,
-  `CHIPBK`, bank 120 in this build: ruling R58 moved it out of bank 0, which had 107
-  bytes left and gets FX9's boot changes; the cartridge's banks are free).
-  Bank 0's `stage2.asm` (with `ROM`, which defines `CHIPCK`) calls it
-  after the RAM test's last bank (after `xebanks`, with or without a
-  picture), before the summary, by `chips`: a 10-byte stub copied to low
-  RAM ($0600, where `undercart` runs from), which writes $D500+`CHIPBK`,
-  JSRs the bank's $A006 (`jmp chipchk`; its $A000 and $A003 lead to bank
-  0, as the tail does) and writes $D500 (A kept: a bank is picked by the
-  address written). The bank carries a copy of the suite's font,
-  characters 0-63, at $BC00 where bank 0's is: the RAM test's screen
-  stays up while it is in, and ANTIC fetches the title bar's characters
-  from there, which GTIA's collision probe needs lit (`--layout` checks
-  the copy). Test 1's self-check covers its CRC32 (and then test 2's
-  bank's: FX9; the last of 90 is SPKBK's). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
+- `src/common/chipchk.asm`, in the chips' bank, `CHIPBK`: test 2's bank
+  (`KBBK`, 118 in this build: `system/main.asm` with `CHIPIN`). Ruling R58
+  moved it out of bank 0, which had 107 bytes left and gets FX9's boot
+  changes, into a bank of its own (`src/cart/chipbank.asm`, 120 up to
+  v0.16.16); the bank-budget study's BB1 into test 2's, unchanged, at the
+  place in its page it had there (`CHIPOFF`: $B309 for $A009, so every
+  branch crosses a page where it did and `cyc-vcount-top-code` measures
+  the same). Bank 0's `stage2.asm` (with `ROM`, which defines `CHIPCK`)
+  calls it after the RAM test's last bank (after `xebanks`, with or
+  without a picture), before the summary, by `chips`: a 10-byte stub
+  copied to low RAM ($0600, where `undercart` runs from), which writes
+  $D500+`CHIPBK`, JSRs `chipchk` there (`CHIPAT`, from test 2's bank's
+  labels; up to v0.16.16 the chips' bank's $A006, a `jmp chipchk`) and
+  writes $D500 (A kept: a bank is picked by the address written). The
+  bank carries a copy of the suite's font, characters 0-63, at $BC00
+  where bank 0's is: the RAM test's screen stays up while it is in, and
+  ANTIC fetches the title bar's characters from there, which GTIA's
+  collision probe needs lit (`--layout` checks the copy; test 2's own
+  screens use the copy in RAM, as banks 1 and 2). Test 1's self-check
+  covers its CRC32 (as the chips' bank's, and again as test 2's bank's:
+  FX9; the last of 90 is SPKBK's). Stage A's checks (`deadtest/chips.asm`) with RAM and the stack,
   the work bytes in zero page ($86-$8B, `CK*`): ANTIC (2): VCOUNT's top
   over 12 x 256 reads, 130 or 155, a read of 131 or 156 above it counted
   and 4 such at most ([VCOUNT's one-cycle top](#vcounts-one-cycle-top)),
@@ -3820,7 +3847,9 @@ and BASIC reads too. The CRC32s are the same ones.
   $F7), and the build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
   m` before each bank is read (m = `SKBANKS`: `CODEBK` + `DEADCODE` + 3, the
-  chips' bank, test 2's and SPKBK; the checks read it from the build's labels), row 6 `START
+  chips' bank, test 2's and SPKBK; the chips' bank is test 2's since the
+  bank-budget study's BB1, so that bank is read twice and m stays 90; the
+  checks read it from the build's labels), row 6 `START
   SKIPS THIS CHECK` (see [The skip](#the-skip-the-cartridges-count)), and
   `t_rom` clears both rows for the ROM lines. Without a picture, no
   counter.
@@ -4783,13 +4812,13 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
-| `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `chipbank.asm` (the chips' bank: `chipchk` after the RAM test, D3's FX5), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
+| `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
 | `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `lineshow.asm` (the two ways to show a ROM-phase line: `KSETUP`, `KTIMER`, `KBEAT`, and the plain show's `PSTURN` and `PS_KEYS`), `romid/plain.asm` (a plain bank), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_FRAME`, `P_LINE`, `P_PIAF` (the suite's `piachk` and the cartridge's boot use it too); and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
-| `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank) |
+| `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank; the suite's "hello" after its code since BB1) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
 | `src/common/signals.txt` | the signals: every sound and colour, and every code, one row each; the tone tables and the checks' expectations are made from it (see [The signals file](#the-signals-file)) |
@@ -5979,10 +6008,15 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   makes them; `static_tables` (ruling R75), the tone tables as built, in
   every image, the show bank and the standalone, unit for unit as
   `build/signals.json` has them.
-- `--layout`: every bank's tail in the 8 Mbit image, the dead
-  banks a run from bank 5 (5-119: the word banks' count is the build's,
-  and each has its CRC32 in its tail) and the speaker's, and the `.car`
-  type 75 with the `.bin`'s 1 MB after its header.
+- `--layout`: every bank's tail in the 8 Mbit image (the diag tail's
+  $BFE8 selecting `DEADBK`), the dead banks a run from `DEADBK` (4-117
+  since the bank-budget study's BB1, 5-119 before: the count is the
+  build's, and each has its CRC32 in its tail) and the speaker's and the
+  bad-PIA round's two after test 2's bank; the chips' bank test 2's and
+  bank 0's stub calling its `chipchk` (`STA $D500+KBBK`, `JSR CHIPCHK`,
+  `STA $D500`, `RTS`); the font in bank 0, test 2's bank and the dead
+  program banks; and the `.car` type 75 with the `.bin`'s 1 MB after its
+  header.
 - `--words`: every word's file decoded (its holds by `mkwords.py`'s
   rules): its samples whole pages, its first and last level 0,
   its ramps stepping by 1; and every word played from the build's banks
@@ -6193,7 +6227,7 @@ banks Y bit 6 is free (`static_ybit6`, call C2: no `LDY #` or `CPY #` of
 a value with it set but a phrase's node or a named question, and after a
 `TYA` nothing sets, flips or tests it); that NOPIABK and SPKNPBK touch no
 PIA register at all (`static_nopia`); and `--layout` that the dead banks
-are a run from bank 5 and SPKBK, NOPIABK and SPKNPBK after test 2's, each
+are a run from `DEADBK` and SPKBK, NOPIABK and SPKNPBK after test 2's, each
 with a dead bank's tail and CRC32, and that the font is where the
 screens take it from (bank 0, the dead program banks, SPKBK, NOPIABK,
 SPKNPBK).

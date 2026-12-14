@@ -89,7 +89,7 @@ rest of the cartridge.
                                       unit as build/signals.json has them
                                       (R75)
   python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image
-                                      (the dead banks a run from 5 and
+                                      (the dead banks a run from DEADBK and
                                       SPKBK), and its .car is type 75, the
                                       .bin after a header; the suite's font
                                       in bank 0 and the dead program banks
@@ -138,8 +138,10 @@ from carttest import notes_span, sig_items   # noqa: E402 (several faults' notes
 from carttest import sig_audf, sig_beeps, sig_notes, sig_span, sig_speaker   # noqa: E402
 #   (each code's sound from src/common/signals.txt: the signals' Task 14a, G11)
 B2D4 = dict(n=2, d=4)           # (bank 2, D4: the beep checks' code, row 20's n and d)
-DEADBK = 5                      # the first dead bank: the cold start and each round's start
-                                # (main.asm's round: rounds(); SHOWBK, the show bank, after it)
+DEADBK = 4                      # the first dead bank: the cold start and each round's start
+                                # (main.asm's round: rounds(); SHOWBK, the show bank, after it):
+                                # the build's (deadbk(), below), this with no build yet (bank 4
+                                # since the bank-budget study's BB1 took the hello's bank out)
 PROW = {'PIA': 26, 'POKEY': 27, 'ANTIC': 28, 'GTIA': 29}   # (each part's code, the design's
 #   row: the cartridge suite's chip probes play the dead test's, the ho-* checks)
 # The cartridge's RAM summary with the RAM bad and GTIA bad (ho-ramgtia: bank
@@ -165,18 +167,21 @@ BUILD = carttest.BUILD
 
 
 def deadbk():
-    """DEADBK as the build has it: each dead bank's .lab names it on its
-    MADS command line (build.py's build_dead: -d:DEADBK=N); with no build,
-    DEADBK above."""
-    for f in sorted(BUILD.glob('dead*.lab')):
-        with open(f, encoding='latin-1') as fh:
-            m = re.search(r'-d:DEADBK=(\d+)', fh.readline() + fh.readline())
+    """DEADBK as the build has it: bank 1's .lab names it on its MADS
+    command line (build.py's build_car: -d:DEADBK=N; read there, not from a
+    dead bank's .lab, which an older layout may have left in build/); with
+    no build, DEADBK above."""
+    path = BUILD / 'cart8m-sysa.lab'
+    if path.exists():
+        with open(path, encoding='latin-1') as fh:
+            m = re.search(r' -d:DEADBK=(\d+)', fh.read(4096))
         if m:
             return int(m[1])
     return DEADBK
 
 
-DB = str(deadbk())               # (sim.py --storewatch DB: the RAM test's bank sets the store)
+DEADBK = deadbk()                # (every check takes the build's: the plan's bank-number rule)
+DB = str(DEADBK)                 # (sim.py --storewatch DB: the RAM test's bank sets the store)
 SCRATCH = BUILD / 'scratch'
 TRC0 = SCRATCH / 'tr-e0c0.rom'    # (trc0(): mach-tr-c0e0-settle's OS ROM)
 XGAME = SCRATCH / 'xegs-game.rom'  # (xgame(): game-parts' game ROM)
@@ -476,7 +481,7 @@ def skbanks():
 
 def kbbank():
     """Test 2's bank's number (build.py's KBBK, D3's FX9: the bank after the
-    chips'), from the build: the -d:KBBK of bank 1's assembly, on its label
+    words), from the build: the -d:KBBK of bank 1's assembly, on its label
     file's command line; None with no build yet."""
     path = BUILD / 'cart8m-sysa.lab'
     if not path.exists():
@@ -495,15 +500,31 @@ def spkbank():
 
 
 def chipbank():
-    """The chips' bank's number (src/cart/chipbank.asm's CHIPBANK, build.py's
-    CHIPBK: the first bank after the word banks), from the build's labels;
-    None with no build yet (a check that pokes it can't be made then). (Read
-    here, not by labels_of(): the checks' table calls it as it is made.)"""
-    path = BUILD / 'cart8m-chip.lab'
+    """The chips' bank's number (build.py's CHIPBK: test 2's bank since the
+    bank-budget study's BB1, system/main.asm's CHIPIN, its label CHIPBANK),
+    from the build's labels (cart8m-syskb.lab); None with no build yet (a
+    check that pokes it can't be made then). (Read here, not by labels_of():
+    the checks' table calls it as it is made.)"""
+    return syskb_labels().get('CHIPBANK')
+
+
+def syskb_labels():
+    """Test 2's bank's labels (build/cart8m-syskb.lab: its chipchk's, CHIPCHK,
+    CHIPBANK, since BB1); {} with no build yet."""
+    path = BUILD / 'cart8m-syskb.lab'
     if not path.exists():
-        return None
+        return {}
     return {p[2].upper(): int(p[1], 16) for p in (ln.split() for ln in
-            lines_of(path)) if len(p) == 3}.get('CHIPBANK')
+            lines_of(path)) if len(p) == 3}
+
+
+def conbank():
+    """The console bank's number (CONBK, build/ridbanks.asm: the last of the
+    dead test's program banks test 1's self-check counts), from the build;
+    None with no build yet."""
+    if not (BUILD / 'ridbanks.asm').exists():
+        return None
+    return ridsyms().get('CONBK')
 
 
 def _counter(n, t1, screens, events, out):
@@ -5176,19 +5197,22 @@ CHECKS = {
     # by 186.0 s).
     'self-ok': ('diag-cart-8mbit.car', GO8M, [(76.5, 'DIAG CART  SELF-CHECK OK'),
                                             (73.5, '!DIAG CART  SELF-CHECK OK')]),
-    # a byte changed in bank 9 (stage A), and in bank 88 (the console
-    # bank, the last of the dead test's banks)
-    'self-poke': ('diag-cart-8mbit.car', ['--carpoke', '9:A800=00', *GO8M],
+    # a byte changed in stage A's last bank (DEADBK + 4: 9 before the
+    # bank-budget study's BB1, 8 since), and in the console bank (CONBK,
+    # the last of the dead test's banks it counts: 88, then 87; both from
+    # the build)
+    'self-poke': ('diag-cart-8mbit.car', ['--carpoke', f'{DEADBK + 4}:A800=00', *GO8M],
                   [(76.5, 'DIAG CART  self-check#failed'),
                    (73.5, '!DIAG CART  self-check#failed')]),
-    'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', '88:A000=00', *GO8M],
+    'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', f'{conbank()}:A000=00', *GO8M],
                       [(76.5, 'DIAG CART  self-check#failed'),
                        (73.5, '!DIAG CART  self-check#failed')]),
-    # ... and in the chips' bank (the last one checked; its number from the
-    # build, chipbank()): a byte of its font copy, $BC08 (character 1's top
-    # row: not on the title bar under the GTIA probe's player 0, columns
-    # 13-14, and no code), so only test 1's count can see it (1c88b5d had
-    # no chips' bank: its bank 115 was empty and not checked)
+    # ... and in the chips' bank (its number from the build, chipbank():
+    # test 2's since BB1, read twice by the count): a byte of its font copy,
+    # $BC08 (character 1's top row: not on the title bar under the GTIA
+    # probe's player 0, columns 13-14, and no code), so only test 1's count
+    # can see it (1c88b5d had no chips' bank: its bank 115 was empty and
+    # not checked)
     'self-poke-chip': ('diag-cart-8mbit.car', ['--carpoke', f'{chipbank()}:BC08=00', *GO8M],
                        [(76.5, 'DIAG CART  self-check#failed'),
                         (73.5, '!DIAG CART  self-check#failed')]),
@@ -5461,7 +5485,8 @@ CHECKS = {
 # RAM screen's heartbeat ends a pass's hold whose POKEY is gone): none.
 # Task 11's fix round 1 pinned two (timer 4 dying mid-count, no RAM), which
 # the flow-first plan's Task 15 cures (the coordinator's ruling T11-4).
-ONEROUND = 'by {} s: DEADBK (bank 5) entered 1 times (0.0 s): not 1 rounds after the first'
+ONEROUND = ('by {} s: DEADBK (bank ' + str(DEADBK)
+            + ') entered 1 times (0.0 s): not 1 rounds after the first')
 KNOWN_GAPS = {
     # Task 11's fix round 1 (ruling T11-3): timer 4 dying alone in the middle
     # of a count with bank 1 not proved: the count's watchdog needs a byte of
@@ -5742,7 +5767,8 @@ def words():
     return len(bad)
 
 TAIL_RUN = bytes.fromhex('A2009D00D54C00A0')     # $BFE0: bank 0's cold start
-TAIL_DIAG = bytes.fromhex('8D05D54C00A0')        # $BFE8: sta $D505, jmp $A000
+TAIL_DIAG = bytes.fromhex('8D')                  # $BFE8: sta $D500+DEADBK (the build's),
+TAIL_DIAG2 = bytes.fromhex('D54C00A0')          # jmp $A000
 TAIL_XBANK = bytes.fromhex('9D00D54C03A0')       # $BFF0
 HEAD_SUITE = bytes.fromhex('E0BF0080E8BF')       # $BFFA: run, in, diag, init $BFE8
 HEAD_DEAD = bytes.fromhex('E0BF000406A0')        # dead banks: ordinary, init $A006
@@ -5750,50 +5776,56 @@ HEAD_DEAD = bytes.fromhex('E0BF000406A0')        # dead banks: ordinary, init $A
 
 def layout(raw, name):
     """Every bank's tail as the plan's table says; the dead banks (jmp at
-    $A000 and $A003, rts at $A006: a run from bank 5, and after test 2's
-    bank the speaker's, SPKBK, the flow-first plan's Task 1, then the
-    bad-PIA round's NOPIABK and SPKNPBK, its Task 8, and nothing
+    $A000 and $A003, rts at $A006: a run from DEADBK, the build's, and
+    after test 2's bank the speaker's, SPKBK, the flow-first plan's Task 1,
+    then the bad-PIA round's NOPIABK and SPKNPBK, its Task 8, and nothing
     else) carry the ordinary header and a right CRC32, every other bank the
-    diag header; every sum right; the code banks (0-2), the chips' bank
-    (chipbank(), D3's FX5: its $A000 and $A003 a JMP $BFE0, its $A006 a
-    JMP) and test 2's (kbbank(), D3's FX9: a system bank's JMP $BFE0, then
-    JMP warm) a right CRC32 too."""
+    diag header, whose $BFE8 selects DEADBK; every sum right; the code
+    banks (0-2) and test 2's (kbbank(), D3's FX9: a system bank's JMP
+    $BFE0, then JMP warm) a right CRC32 too. The chips' bank (chipbank(),
+    D3's FX5) is test 2's since the bank-budget study's BB1, and bank 0's
+    stub calls its chipchk there: STA $D500+KBBK, JSR CHIPCHK (test 2's
+    bank's label), STA $D500, RTS."""
     import zlib
     bad = []
     banks = [raw[i:i + 0x2000] for i in range(0, len(raw), 0x2000)]
-    chip = chipbank()
-    if chip is None or banks[chip][:7] != bytes.fromhex('4CE0BF4CE0BF4C'):
-        bad.append(f"the chips' bank {chip}: not chipbank.asm's entries (JMP $BFE0 twice, "
-                   f'then a JMP)')
-    kb = kbbank()
+    chip, kb, ckat = chipbank(), kbbank(), syskb_labels().get('CHIPCHK')
+    stub = (bytes([0x8D, kb, 0xD5, 0x20, ckat & 0xFF, ckat >> 8, 0x8D, 0x00, 0xD5, 0x60])
+            if None not in (kb, ckat) else None)
+    if chip is None or chip != kb:
+        bad.append(f"the chips' bank {chip}: not test 2's ({kb}: system/main.asm's CHIPIN)")
+    if stub is None or stub not in banks[0]:
+        bad.append(f"bank 0: no stub calling test 2's bank's chipchk (stage2.asm's ck_src: "
+                   f"STA $D500+{kb}, JSR {ckat if ckat is None else f'${ckat:04X}'}, STA $D500, "
+                   f'RTS)')
     if kb is None or banks[kb][:4] != bytes.fromhex('4CE0BF4C'):
         bad.append(f"test 2's bank {kb}: not a system bank's entries (JMP $BFE0, then a JMP)")
     dead = [i for i, b in enumerate(banks)
-            if i >= 5 and b[0] == 0x4C and b[3] == 0x4C and b[6] == 0x60]
+            if i >= 3 and b[0] == 0x4C and b[3] == 0x4C and b[6] == 0x60]
     run = [i for i in dead if kb is None or i < kb]
     syms = ridsyms()
     late = [i for i in dead if i not in run]
     want_late = [syms.get(k) for k in ('SPKBK', 'NOPIABK', 'SPKNPBK')]
-    if not run or run != list(range(5, 5 + len(run))):
-        bad.append(f'dead banks {run}: want a run from bank 5')
+    if not run or run != list(range(DEADBK, DEADBK + len(run))):
+        bad.append(f'dead banks {run}: want a run from bank {DEADBK} (DEADBK)')
     if None in want_late or late != want_late:
         bad.append(f"dead banks after test 2's {late}: want the speaker's, SPKBK, and the "
                    f"bad-PIA round's, NOPIABK and SPKNPBK ({want_late}: the flow-first plan's "
                    f'Task 8), alone')
     for i, b in enumerate(banks):
         want = HEAD_DEAD if i in dead else HEAD_SUITE
-        for at, exp in ((0x1FE0, TAIL_RUN), (0x1FE8, TAIL_DIAG), (0x1FF0, TAIL_XBANK),
-                        (0x1FFA, want)):
+        for at, exp in ((0x1FE0, TAIL_RUN), (0x1FE8, TAIL_DIAG + bytes([DEADBK]) + TAIL_DIAG2),
+                        (0x1FF0, TAIL_XBANK), (0x1FFA, want)):
             if b[at:at + len(exp)] != exp:
                 bad.append(f'bank {i} ${0xA000 + at:04X}: {b[at:at + len(exp)].hex()} != {exp.hex()}')
         if (sum(b) - b[0x1FEE] - b[0x1FEF]) & 0xFFFF != b[0x1FEE] | b[0x1FEF] << 8:
             bad.append(f'bank {i}: sum wrong')
-        if ((i < 3 or i in dead or i in (chip, kb))
+        if ((i < 3 or i in dead or i == kb)
                 and struct.unpack('<I', b[0x1FF6:0x1FFA])[0] != zlib.crc32(b[:0x1F00])):
             bad.append(f'bank {i}: CRC32 wrong')
     print(f'{name}: {len(banks)} banks, dead banks {run[0] if run else "-"}-'
           f"{run[-1] if run else '-'} and {', '.join(map(str, late)) or '-'}, the chips' bank "
-          f"{chip}, test 2's {kb}: "
+          f"{chip} (test 2's), test 2's {kb}: "
           f"{'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
@@ -5804,9 +5836,10 @@ def font_layout(banks, dead, chip):
     """The suite's own font where its screens take it from (build.py's
     fonts(), build/sfont.bin): bank 0's at $BC00 (characters 0-63), and
     after it at $BE00 the keyboard test's arrows ($5C-$5F) and bar ($7C) for
-    the system banks' copy in RAM; the chips' bank's at $BC00 (characters
-    0-63: the RAM test's screen while that bank is in, whose title bar
-    GTIA's collision probe needs lit; chipbank.asm); every dead program
+    the system banks' copy in RAM; the chips' bank's (test 2's since BB1)
+    at $BC00 (characters 0-63: the RAM test's screen while that bank is in,
+    whose title bar GTIA's collision probe needs lit; system/main.asm's
+    CHIPIN); every dead program
     bank's at $BC00 (the first five, and SPKBK: the speaker's screen's
     title row)."""
     sfont = (BUILD / 'sfont.bin').read_bytes()
@@ -5830,16 +5863,17 @@ STACKOPS = {0x00: 'BRK', 0x08: 'PHP', 0x20: 'JSR', 0x28: 'PLP', 0x40: 'RTI', 0x4
 
 
 def static():
-    """Stage B (SBBEG-SBEND in bank 5) uses no stack, no zero-page or
-    indirect addressing, no unknown opcode, and reads nothing at
-    $C000-$FFFF but the chips ($D000-$D7FF): every instruction, in order."""
+    """Stage B (SBBEG-SBEND in the first dead bank, DEADBK) uses no stack,
+    no zero-page or indirect addressing, no unknown opcode, and reads
+    nothing at $C000-$FFFF but the chips ($D000-$D7FF): every instruction,
+    in order."""
     from py65.devices.mpu6502 import MPU
     lab = {}
-    for line in lines_of(BUILD / 'dead5.lab'):
+    for line in lines_of(BUILD / f'dead{DEADBK}.lab'):
         p = line.split()
         if len(p) == 3:
             lab[p[2].upper()] = int(p[1], 16)
-    code = (BUILD / 'dead5.bin').read_bytes()
+    code = (BUILD / f'dead{DEADBK}.bin').read_bytes()
     table = MPU().disassemble
     pc, n, bad = lab['SBBEG'], 0, []
     while pc < lab['SBEND']:
@@ -6025,14 +6059,14 @@ def static_handover(table):
 
 def dead_stems():
     """The dead test's banks as this build makes them (build.py's
-    build_dead: the program banks from 5, the ROM phase's, the word banks
-    to RIDWB + RIDWN - 1, the speaker's bank SPKBK after test 2's and the
-    bad-PIA round's NOPIABK and SPKNPBK after it; and the standalone): their
-    files' stems in build/, dead5 to dead<N>, dead<SPKBK>, dead<NOPIABK>,
-    dead<SPKNPBK> and deadstd (not a bank number an older layout left
-    there)."""
+    build_dead: the program banks from DEADBK, the ROM phase's, the word
+    banks to RIDWB + RIDWN - 1, the speaker's bank SPKBK after test 2's and
+    the bad-PIA round's NOPIABK and SPKNPBK after it; and the standalone):
+    their files' stems in build/, dead<DEADBK> to dead<N>, dead<SPKBK>,
+    dead<NOPIABK>, dead<SPKNPBK> and deadstd (not a bank number an older
+    layout left there)."""
     syms = ridsyms()
-    return ([f'dead{b}' for b in range(5, syms['RIDWB'] + syms['RIDWN'])]
+    return ([f'dead{b}' for b in range(DEADBK, syms['RIDWB'] + syms['RIDWN'])]
             + [f'dead{syms[k]}' for k in ('SPKBK', 'NOPIABK', 'SPKNPBK') if k in syms]
             + ['deadstd'])
 
@@ -6172,7 +6206,7 @@ def site_of(labels, pc):
 
 
 def static_deadbk(table):
-    """The first dead bank (DEADBK, dead5), from its listing: its writes
+    """The first dead bank (DEADBK: dead<DEADBK>), from its listing: its writes
     below $A000 are stage B's (each page's STA abs,X in wrall, the two
     passes' writes: WRALL to WDONE), the 8K check's STA $3F00 in sbdone
     (two: $55, $AA) and in sbns (cns: CN_C's two and CN_E's, the pass's
@@ -6183,14 +6217,14 @@ def static_deadbk(table):
     sbns lies inside SBBEG-SBEND, which static() walks (no stack, zero
     page, indirect use or OS ROM read)."""
     bad = []
-    path = BUILD / 'dead5.lab'
+    path = BUILD / f'dead{DEADBK}.lab'
     lab = labels_of(path)
     labels = code_labels(lab)
     need = ('SBBEG', 'SBEND', 'WRALL', 'WDONE', 'SBDONE', 'SBNS', 'CNS', 'CN_C', 'CN_E',
             'SN_OK', 'SN_F', 'C1U', 'SB_8F', 'SBDONE_NP')
     if any(n not in lab for n in need):
         print(f"the first dead bank's writes below $A000 and its TXS: FAIL")
-        print(f"  dead5.lab has no {', '.join(n for n in need if n not in lab)}")
+        print(f"  {path.name} has no {', '.join(n for n in need if n not in lab)}")
         return 1
     if not lab['SBBEG'] <= lab['SBNS'] < lab['SBEND']:
         bad.append(f"SBNS ${lab['SBNS']:04X} outside SBBEG-SBEND "
@@ -8192,7 +8226,7 @@ def static_serial():
 
 
 XBANK = 0xBFF0                    # the tail's bank switch (main.asm)
-SHOWBK = 6                        # the show bank (DEADBK + 1): its rid_go
+SHOWBK = DEADBK + 1               # the show bank: its rid_go
 # logic.asm's RMC0 (the machine test's look at $C000-$CFFF): its write
 # test at $C000 (RAM there: a 400/800), the
 # byte read back and put back: lda $C000 / tax / eor #$FF / sta $C000 /
@@ -8222,8 +8256,9 @@ def static_rid(table):
     which puts
     the byte back); the chips at $D000-$D7FF may be written. Its jumps stay
     in the bank's code: up to the font ($A000-$BBFF: a display bank, a
-    plain bank), in a read bank, the speech bank or the console bank (no
-    font) up to $BEFF, in a word bank up to its
+    plain bank), in a read bank or the console bank (no font) up to $BEFF,
+    in the speech bank up to the suite's "hello" (its label RS_HELLO: the
+    bank-budget study's BB1 put it there, data), in a word bank up to its
     words (its label WDATA: the samples follow the code). (The OS ROM at $C000-$FFFF may be read: the ROM
     phase reads the ROM.)
     The ROM phase's kernel show runs only with no RAM anywhere: DDRA, DDRB
@@ -8257,8 +8292,10 @@ def static_rid(table):
         nl = labels_of(BUILD / f'dead{syms[key]}.lab')
         walks.append((syms[key], [nl[e] for e in entries], 0xBC00, {nl[t] for t in stops}))
     pb = plainbanks()                  # (a plain bank has the font too: romid/plain.asm)
-    walks += [(bank, [0xA000, 0xA003], 0xBF00 if bank >= rb and bank not in pb else 0xBC00,
-               set()) for bank in range(first, first + count)]
+    hello = labels_of(BUILD / f"dead{syms['RIDSP']}.lab")['RS_HELLO']   # (BB1: data after it)
+    walks += [(bank, [0xA000, 0xA003],
+               hello if bank == syms['RIDSP'] else 0xBF00 if bank >= rb and bank not in pb
+               else 0xBC00, set()) for bank in range(first, first + count)]
     for bank in range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN']):
         wdata = next(int(p[1], 16) for ln in lines_of(BUILD / f'dead{bank}.lab')
                      for p in [ln.split()] if len(p) == 3 and p[2].upper() == 'WDATA')

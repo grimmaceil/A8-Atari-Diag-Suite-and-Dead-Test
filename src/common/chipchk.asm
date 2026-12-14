@@ -1,9 +1,10 @@
 ; chipchk: the dead test's quick chip probes again, in the cartridge's suite
 ; (D3's FX5; Mike's A 4: with a chip the dead test called bad a key still
 ; goes on to the suite, so the suite finds the chip again by running the
-; probes, never by a remembered flag). In the chips' bank (cart/chipbank.asm,
-; ruling R58), which bank 0's stage 2 (tape1/stage2.asm) calls after the RAM
-; test's last bank, before its summary. Stage A's checks (deadtest/chips.asm),
+; probes, never by a remembered flag). In test 2's bank (system/main.asm's
+; CHIPIN: ruling R58 moved it out of bank 0, the bank-budget study's BB1
+; into that bank), which bank 0's stage 2 (tape1/stage2.asm) calls after the
+; RAM test's last bank, before its summary. Stage A's checks (deadtest/chips.asm),
 ; with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155
 ;     (PAL) and goes back down; up to three tries (one glitch isn't a bad
@@ -33,8 +34,8 @@
 ;     replaces, 1 in 256: R56). It needs the picture and ANTIC's frames: with
 ;     DISPOK 0 or ANTIC bad it is skipped, not BAD (stage A skips it with
 ;     ANTIC bad). The screen's font is this bank's own copy at the same
-;     address as bank 0's (chipbank.asm), so the title bar's lit pixels are
-;     there while this bank is in.
+;     address as bank 0's (system/main.asm's CHIPIN), so the title bar's
+;     lit pixels are there while this bank is in.
 ;   POKEY (8): the dead test's probes (deadtest/probe.asm: P_POKEY0, then
 ;     P_TIMER), then P_POKEY1: RANDOM gives more than one value in 16 reads,
 ;     then timer 1 runs out (IRQST bit 0, polled: interrupts stay off) across

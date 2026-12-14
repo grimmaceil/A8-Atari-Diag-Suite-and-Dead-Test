@@ -624,7 +624,7 @@ fi_lp	lda BADMASK,x		; ROMs and the RAM (report.asm)
 	dex
 	bne fi_lp
 	.ifdef ROM		; a chip the RAM test's own probes found bad
-	lda CHIPBAD		; (chipchk, the chips' bank: D3's FX5): a fault,
+	lda CHIPBAD		; (chipchk, in test 2's bank: D3's FX5): a fault,
 	bne fi_bad		; never the charge
 	.elseif .def PIACHK	; the PIA its boot found bad (boot.asm's piachk,
 	lda PIABAD		; PIABAD: the machine line's FOUND: ? (PIA BAD)):

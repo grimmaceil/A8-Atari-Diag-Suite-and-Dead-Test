@@ -494,8 +494,8 @@ pn_ok
 ; on. So a VCOUNT that never reads 0, or never leaves it (a bad ANTIC),
 ; ends it all the same, in about the time X frames take: P_POKEY1 times
 ; its timer across it. Uses A, X and Y. Stage A's FRAMES n (stagea.asm) is
-; LDX #n and this; the cartridge suite's chipchk (common/chipchk.asm, the
-; chips' bank) has it as a subroutine, ck_frames (D3's FX5: one copy of
+; LDX #n and this; the cartridge suite's chipchk (common/chipchk.asm, in
+; test 2's bank) has it as a subroutine, ck_frames (D3's FX5: one copy of
 ; the wait, ruling R56's follow-up).
 .macro FRAMESX
 fm_f	ldy #0			; (Z set: the first read at once)

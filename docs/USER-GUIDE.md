@@ -2219,8 +2219,9 @@ the video chip borrows the processor on every line it draws, which would
 make the samples late and uneven. Every version plays the same recording
 (a public-domain one; see [DEVELOPMENT.md](DEVELOPMENT.md#attributions)),
 a sample every scan line (15.7 kHz), packed to half its size and unpacked
-as it plays: the cartridge from a bank of its own, the disks and the tapes
-from RAM, which is why they need 16K for it.
+as it plays: the cartridge from one of its banks (the end of the dead
+test's speech bank), the disks and the tapes from RAM, which is why they
+need 16K for it.
 
 **GTIA/ANTIC.** One screen: eight brightness steps, sixteen colours (in
 bands bigger than the gray steps), and under them the sprites: the word

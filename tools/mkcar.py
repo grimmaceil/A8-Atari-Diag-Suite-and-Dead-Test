@@ -10,14 +10,13 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
   the next banks    the long memory test's boot image (the same kind
                     mkcas.py wraps as a tape), DATAPG pages to a bank; the
                     menu's loader copies it to RAM (src/cart/ldmem.asm)
-  then              data banks (--data): one file each, from $A000, read
-                    while that bank is switched in (src/cart/hello.asm)
   then              the dead test's banks (--deadbank, from --dead-at:
                     src/deadtest/main.asm), each a whole program at $A000
-  then              the chips' bank (--chipbank at --chip-at, after the
-                    dead test's: src/cart/chipbank.asm), a code bank
-  then              test 2's bank (--kbbank at --kb-at, after the chips':
-                    D3's FX9), a system bank as 1 and 2 are
+                    (the ROM phase's speech bank holds the suite's "hello"
+                    too, src/cart/hello.asm: the bank-budget study's BB1)
+  then              test 2's bank (--kbbank at --kb-at, after the dead
+                    test's: D3's FX9), a system bank as 1 and 2 are, with
+                    the chip probes (chipchk, D3's FX5: BB1)
   then              the dead test's banks after it (--deadafter, from
                     --deadafter-at: the speaker's bank, SPKBK, the
                     flow-first plan's Task 1, then the bad-PIA round's
@@ -95,22 +94,15 @@ def main():
     ap.add_argument('--bank', action='append', metavar='BIN',
                     help='a code bank, assembled at $A000 (in bank order)')
     ap.add_argument('--mem', nargs=2, metavar=('BIN', 'LAB'))
-    ap.add_argument('--data', action='append', default=[], metavar='BIN',
-                    help='a data bank, after the memory test')
-    ap.add_argument('--data-at', type=int, help='the bank the first --data must land in')
     ap.add_argument('--raw8m', metavar='BIN', help="the raw 1 MB image (the .car's 128 banks "
                     'without its header)')
     ap.add_argument('--deadbank', action='append', default=[], metavar='BIN',
                     help="a dead test bank, assembled at $A000 (in bank order)")
     ap.add_argument('--dead-at', type=int, help='the bank the first --deadbank must land in')
-    ap.add_argument('--chipbank', metavar='BIN', help="the chips' bank, a code bank assembled "
-                    'at $A000 (src/cart/chipbank.asm)')
-    ap.add_argument('--chip-at', type=int, help="the bank --chipbank goes in (after the dead "
-                    "test's banks; the banks between are empty)")
     ap.add_argument('--kbbank', metavar='BIN', help="test 2's bank, a system bank assembled at "
                     '$A000 (src/system/main.asm with WANT_KB)')
-    ap.add_argument('--kb-at', type=int, help="the bank --kbbank goes in (after the chips' bank; "
-                    'the banks between are empty)')
+    ap.add_argument('--kb-at', type=int, help="the bank --kbbank goes in (after the dead test's "
+                    "banks; the banks between are empty)")
     ap.add_argument('--deadafter', action='append', default=[], metavar='BIN',
                     help="a dead test bank after test 2's (in bank order: the speaker's, "
                     'SPKBK, then NOPIABK and SPKNPBK), a dead bank as --deadbank\'s')
@@ -141,13 +133,6 @@ def main():
     for i in range(0, len(img), DATAPG * 256):
         part = img[i:i + DATAPG * 256]
         banks.append(bytearray(part + b'\xff' * (TAILAT - len(part))))
-    if a.data and a.data_at is not None and a.data_at != len(banks):
-        sys.exit(f'the first data bank is {len(banks)}, the code was built for {a.data_at}')
-    for path in a.data:
-        d = Path(path).read_bytes()
-        if len(d) > TAILAT:
-            sys.exit(f'{path}: {len(d)} bytes, a bank holds {TAILAT}')
-        banks.append(bytearray(d + b'\xff' * (TAILAT - len(d))))
     deadbk = len(banks)
     if a.deadbank and a.dead_at is not None and a.dead_at != deadbk:
         sys.exit(f'the first dead bank is {deadbk}, the code was built for {a.dead_at}')
@@ -157,17 +142,6 @@ def main():
             sys.exit(f'{path}: {len(code)} bytes, a dead bank holds {CODEMAX}')
         banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     dead = range(deadbk, deadbk + len(a.deadbank))
-    chipbk = None
-    if a.chipbank:
-        if a.chip_at is None or a.chip_at < len(banks):
-            sys.exit(f"--chip-at {a.chip_at}: the chips' bank goes after bank {len(banks) - 1}")
-        code = Path(a.chipbank).read_bytes()
-        if len(code) > CODEMAX:
-            sys.exit(f'{a.chipbank}: {len(code)} bytes, a code bank holds {CODEMAX}')
-        while len(banks) < a.chip_at:
-            banks.append(bytearray(b'\xff' * TAILAT))
-        chipbk = len(banks)
-        banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     kbbk = None
     if a.kbbank:
         if a.kb_at is None or a.kb_at < len(banks):
@@ -197,7 +171,7 @@ def main():
         banks.append(bytearray(b'\xff' * TAILAT))
     for i, b in enumerate(banks):
         b += tail(deadbk, i in dead) if a.deadbank else TAIL
-        if i < ncode or i in dead or i in (chipbk, kbbk):
+        if i < ncode or i in dead or i == kbbk:
             b[CRCAT:CRCAT + 4] = struct.pack('<I', zlib.crc32(bytes(b[:CODEMAX])))
         sm = sum(b) & 0xFFFF           # (the sum's own two bytes are 0 here)
         b[0x1FEE:0x1FF0] = struct.pack('<H', sm)
@@ -209,10 +183,6 @@ def main():
     print(f'{a.raw8m}: 8 Mbit MaxFlash (1 MB raw), code banks 0-{membk - 1} ('
           + ', '.join(f'{len(Path(p).read_bytes())} bytes' for p in a.bank)
           + f' of {CODEMAX}), memtest {len(img) // 256} pages from bank {membk}'
-          + ''.join(f', {Path(p).name} in bank {membk + -(-len(img) // 256 // DATAPG) + i}'
-                    for i, p in enumerate(a.data))
-          + (f", the chips' bank {chipbk} ({len(Path(a.chipbank).read_bytes())} bytes of "
-             f'{CODEMAX})' if chipbk is not None else '')
           + (f", test 2's bank {kbbk} ({len(Path(a.kbbank).read_bytes())} bytes of "
              f'{CODEMAX})' if kbbk is not None else '')
           + ''.join(f', {Path(p).name} in bank {a.deadafter_at + i} '

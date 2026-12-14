@@ -1,5 +1,6 @@
 ; The ROM phase's speech bank (romid/common.asm; build.py's RIDSPEECH,
-; RIDSP): the turns' spoken phrases, with no RAM. A turn's display bank
+; RIDSP): the turns' spoken phrases, with no RAM; after its code, the
+; suite's "hello" as data (at the end, below). A turn's display bank
 ; starts its own phrase when its time is up (turn.asm's rd_n: its first
 ; word, Y the node after it); each word bank (speak.asm) hands Y back to the
 ; show bank, whose spk_n sends it on to here in the ROM phase (PACTL bit 1
@@ -112,6 +113,19 @@ rid_nx	RIDNXT			; the turn list
 	.if RIDN0<>RIDD0+RIDTN
 	.error "rspeak.asm: a turn's end node for each turn, then the words"
 	.endif
+RS_END				; (build.py: the room left before the "hello")
+
+; The suite's "hello" (cart/hello.asm: build.py's hello_pak, HELLOPG pages),
+; from HELLOADR (build.py's, given here and to bank 2) to this bank's end:
+; data the suite's test 6 plays from low RAM with this bank in (HELLOBK =
+; RIDSP; the bank-budget study's BB1: it had a bank of its own). Never run,
+; and inside this bank's CRC32, as the code is.
+	.if *>HELLOADR
+	.error "the speech bank runs into the hello (HELLOADR)"
+	.endif
+	:HELLOADR-* dta $FF
+RS_HELLO
+	ins '../../build/hello-pak.bin'
 	.if *>$BF00
 	.error "the speech bank: past $BEFF (a dead bank's code: mkcar.py's CODEMAX)"
 	.endif

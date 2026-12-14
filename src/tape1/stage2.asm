@@ -8,7 +8,7 @@
 ;                   $D800-$FFFF; $D000-$D7FF is always I/O), as bank 4
 ;   130XE banks     the four extended 16K banks, as banks 5-8
 ;   the chips       the cartridge (ROM): the dead test's quick probes again
-;                   (common/chipchk.asm, in the chips' bank: D3's FX5), into
+;                   (common/chipchk.asm, in test 2's bank: D3's FX5), into
 ;                   CHIPBAD
 ;   summary         every test on the tape, with the first failure's detail
 ;
@@ -55,7 +55,7 @@ SHLIB	= 1			; one-load image: stage 1's library (lib.asm)
 SROW	= BSS+$DB		; summary: row of the item being printed
 	.ifdef ROM		; the cartridge: the dead test's quick chip probes
 CHIPCK	= 1			; again after the RAM test (chipchk.asm, in the
-	.endif			; chips' bank CHIPBK: D3's FX5), into CHIPBAD
+	.endif			; chips' bank CHIPBK = KBBK: D3's FX5), into CHIPBAD
 	.ifdef PIACHK		; RAMPIA: a tape's or a disk's RAM test with the
 	.ifndef CHIPCK		; boot's PIA check (D3's FX9; not the cartridge,
 RAMPIA	= 1			; whose chip probes name the PIA: CHIPBAD). The
@@ -799,12 +799,14 @@ DLFETCH	= 1			; (the RAM pieces: the whole loader)
 	.endif
 	.endif
 	.ifdef CHIPCK
-; chips: chipchk (common/chipchk.asm), in the chips' bank (CHIPBK:
-; cart/chipbank.asm, ruling R58), by a stub in low RAM (CKAT, as undercart
-; runs from there: this bank's code is gone while the other is in), which
-; switches that bank in, calls its $A006 and switches this one back. A =
-; the parts found bad (R_ROMBAD's bits), as chipchk returns it. Uses A, X
-; and Y.
+; chips: chipchk (common/chipchk.asm), in test 2's bank (CHIPBK = KBBK:
+; system/main.asm's CHIPIN; ruling R58 moved it out of this bank, the
+; bank-budget study's BB1 into that one), by a stub in low RAM (CKAT, as
+; undercart runs from there: this bank's code is gone while the other is
+; in), which switches that bank in, calls its chipchk (CHIPAT: build.py
+; reads it from that bank's labels) and switches this one back. A = the
+; parts found bad (R_ROMBAD's bits), as chipchk returns it. Uses A, X and
+; Y.
 CKAT	= $0600			; low RAM (tested; undercart.asm's UCAT, done with)
 chips	ldx #ck_len-1
 ck_cp	lda ck_src,x
@@ -812,8 +814,8 @@ ck_cp	lda ck_src,x
 	dex
 	bpl ck_cp
 	jmp CKAT
-ck_src	sta $D500+CHIPBK	; the chips' bank in
-	jsr $A006		; its chipchk
+ck_src	sta $D500+CHIPBK	; the chips' bank in (test 2's)
+	jsr CHIPAT		; its chipchk
 	sta $D500		; bank 0 back (A kept: a bank is picked by the
 	rts			; address written, not the value)
 ck_len	= *-ck_src

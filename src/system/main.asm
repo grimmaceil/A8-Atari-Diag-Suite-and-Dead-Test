@@ -497,6 +497,40 @@ NORAMT	= 1			; (no RAM test here)
 	icl '../cart/hello.asm'
 	.endif
 
+	.ifdef CHIPIN		; the cartridge's test 2 bank (build.py's build_car)
+; holds chipchk (common/chipchk.asm, D3's FX5: CHIPBK = KBBK), the dead
+; test's quick chip probes again, which bank 0's stage 2 calls after its RAM
+; test (tape1/stage2.asm's chips, by a stub in low RAM, at CHIPAT: this
+; bank's CHIPCHK, from its labels). Ruling R58 moved it out of bank 0 into a
+; bank of its own; the bank-budget study's BB1 into this one, unchanged. It
+; runs with the RAM test's screen up (its display list and text in RAM), so
+; its font is here too, at the address bank 0's is (SFONT, characters 0-63,
+; all the RAM test's screen shows): ANTIC fetches it from this bank while it
+; is in, the screen stays readable across the switch, and GTIA's collision
+; probe finds the title bar's lit pixels (with no font there they would read
+; as $FF bytes: inverse, unlit). The system tests here use the copy in RAM,
+; as banks 1 and 2 do. deadtest.py --layout checks the font; test 1's
+; self-check (t_rom.asm's selfchk) covers this bank's CRC32. It starts at
+; the place in its page it had in its own bank (CHIPOFF: $A009, after that
+; bank's three JMPs), so each of its branches and indexed reads crosses a
+; page where it did and its loops take the cycles they took (its VCOUNT
+; loop, ck_v, across a page would take one more a read: cyclestest.py's
+; cyc-vcount-top-code measures them).
+CHIPBANK = CHIPBK		; (this bank's number: deadtest.py's chipbank())
+CHIPOFF	= $09
+	:[[CHIPOFF-*]&$FF] dta $FF
+	icl '../common/chipchk.asm'
+	.if [chipchk&$FF]<>CHIPOFF
+	.error "test 2's bank: chipchk not at its place in the page (CHIPOFF)"
+	.endif
+CHIPEND				; (build.py's font_report: the room left)
+	.if *>SFONT
+	.error "test 2's bank with chipchk runs into its font (SFONT)"
+	.endif
+	:SFONT-* dta $FF
+	ins '../../build/sfont.bin',0,$200
+	.endif
+
 	.ifdef ROM
 	.if *>$BFE0
 	.error "this cartridge bank is over 8K (the tail starts at $BFE0)"

@@ -810,7 +810,9 @@ xg_end
 ; meanwhile (sk_show): the 8 Mbit has 90 (the code banks, the dead test's
 ; program banks, the chips' bank, CHIPBK, D3's FX5, test 2's, KBBK, D3's
 ; FX9, and last the dead test's speaker bank, SPKBK, the flow-first plan's
-; Task 1: SKBANKS), about 20 s of them. Row 6 says
+; Task 1: SKBANKS), about 20 s of them. (Since the bank-budget study's BB1
+; the chips' bank is test 2's, CHIPBK = KBBK: that bank is read twice, so
+; the count and its time stayed. A later bank can take that place.) Row 6 says
 ; START SKIPS THIS CHECK: START or fire (either stick) between two banks
 ; ends it there (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy
@@ -829,7 +831,7 @@ sk_bk	stx MTMP
 	bpl sk_bk
 	.ifdef DEADBK
 	ldx #DEADBK+DEADCODE-1	; the dead test's program banks too (its word
-sk_db	stx MTMP		; banks are data, as the hello's bank)
+sk_db	stx MTMP		; banks are data, not counted)
 	jsr sk_show
 	ldx MTMP
 	jsr BWAT+bk_src-bw_src
@@ -837,8 +839,8 @@ sk_db	stx MTMP		; banks are data, as the hello's bank)
 	dex
 	cpx #DEADBK-1
 	bne sk_db
-	.ifdef CHIPBK		; and the chips' bank (cart/chipbank.asm: the
-	ldx #CHIPBK		; suite's chip probes after its RAM test)
+	.ifdef CHIPBK		; and the chips' bank (chipchk: the suite's chip
+	ldx #CHIPBK		; probes after its RAM test; test 2's since BB1)
 	stx MTMP
 	jsr sk_show
 	ldx MTMP

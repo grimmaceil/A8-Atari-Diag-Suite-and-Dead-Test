@@ -9,10 +9,12 @@
 ; A sample every scan line (15.7 kHz), each a level 0-30 (tools/mkhello.py),
 ; packed (build.py's hello_pak): a 4-bit step from the level before, + 8,
 ; two to a byte, high first; hnext adds them up as it plays. Every format
-; has the same packed recording: the cartridge in a bank of its own
-; (HELLOBK), so the player runs from low RAM while that bank is in; the boot
-; disk as a piece of its own, loaded at HELLOAT; the 16K tapes and the disk
-; set's sound disk in the image.
+; has the same packed recording: the cartridge in the ROM phase's speech
+; bank (HELLOBK, at HELLOADR to its end: build.py's build_car, the
+; bank-budget study's BB1; it had a bank of its own), so the player runs
+; from low RAM while that bank is in; the boot disk as a piece of its own,
+; loaded at HELLOAT; the 16K tapes and the disk set's sound disk in the
+; image.
 ;
 ; Then the question; no answer in about 3 s plays them all again. Not
 ; heard: POKEY item 7. An answer counts while it plays too (looked at after
@@ -33,7 +35,7 @@ HHALF	= $8F			; 1: its low half is next
 HWHO	= TSCR+$08		; which play, 0-6
 HLINES	= 1
 	.ifdef ROM
-HDATA	= $A000			; (bank HELLOBK, HELLOPG pages: build.py)
+HDATA	= HELLOADR		; (bank HELLOBK, HELLOPG pages: build.py)
 HPAGES	= HELLOPG
 	.elseif .def DISK
 HDATA	= HELLOAT		; (the boot disk: a piece of its own, HELLOPG

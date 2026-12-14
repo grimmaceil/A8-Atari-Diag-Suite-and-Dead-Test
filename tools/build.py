@@ -186,6 +186,8 @@ MEMDEFS = dict(BOUNCE=1, BIGSTAGE=1, OWNTEST=1)
 CAR8M = 'diag-cart-8mbit'       # the 8 Mbit MaxFlash: a raw 1 MB .bin (and a .car)
 CARMEMBK = 3                    # the memory test's image: from this bank on
 CARDATAPG = 0x1F                # (mkcar.DATAPG)
+HELLOADR = 0xB000               # the "hello" (15 pages) in the speech bank: to its end
+                                # ($BEFF; romid/rspeak.asm, cart/hello.asm: BB1)
 # The ROM map (src/rommap/, build_rommap): a cartridge of its own, built and
 # deployed, but not a release file (not in carts/).
 ROMMAP = 'diag-rommap'
@@ -464,8 +466,8 @@ def build_one32(name, defines, label):
 def build_car(fast):
     """The cartridge, the 8 Mbit MaxFlash (128 banks of 8K; its off switch
     is $D580, romsum.asm's CARTOFF): its three code banks, the memory
-    test's image, the "hello", the dead test's banks (build_dead: with the
-    ROM phase and the words), as the raw 1 MB image its flasher writes
+    test's image, the dead test's banks (build_dead: with the ROM phase and
+    the words), as the raw 1 MB image its flasher writes
     (returned), and beside it the .car (type 75: the same 1 MB after a
     header), for emulators, the MiSTer and the simulator; both are release
     files (R36).
@@ -473,23 +475,30 @@ def build_car(fast):
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
     system tests, each with the menu: test 1 in bank 1, 3-7 in bank 2
     (test 3 moved there in 0.16 to make room for test 1's double read and
-    its skip: the coordinator's ruling R27). The chips' bank
-    (src/cart/chipbank.asm, CHIPBK: D3's FX5, ruling R58), the chip probes
-    bank 0's stage 2 runs after its RAM test: the first bank after the
-    word banks, so no other bank's number moved. Test 2's bank (KBBK, a
+    its skip: the coordinator's ruling R27). Test 2's bank (KBBK, a
     system bank with the menu, as 1 and 2: D3's FX9 moved test 2 there to
-    make room in bank 1 for test 1's live-port checks), the one after the
-    chips', so again no other number moved. mkcar.py stops the build if
-    the banks don't fit.
+    make room in bank 1 for test 1's live-port checks), the first after the
+    word banks. It holds the chip probes too (CHIPBK = KBBK: chipchk, D3's
+    FX5, and its font at SFONT, system/main.asm's CHIPIN), which bank 0's
+    stage 2 runs after its RAM test at CHIPAT, read from this bank's
+    labels: so it is assembled first. (Ruling R58 moved chipchk out of bank
+    0 into a bank of its own, the bank-budget study's BB1 into test 2's.)
+    The "hello" (hello_pak, played by bank 2's test 6) is in the ROM
+    phase's speech bank (HELLOBK = RIDSP), from HELLOADR to its end (BB1:
+    it had a bank of its own, the one after the memory test's, so BB1
+    moved every bank from the dead test's on down by one). mkcar.py stops
+    the build if the banks don't fit.
     Test 1's self-check (DEADCODE: t_rom.asm) runs from DEADBK to the
     console bank, as before the plain banks (the flow-first plan's Task
-    10): they are the ROM phase's last six and not yet counted. Each has
-    its CRC32 in its tail as every dead bank (mkcar.py; deadtest.py
+    10): they are the ROM phase's last six (RIDPLAIN) and not yet counted.
+    Each has its CRC32 in its tail as every dead bank (mkcar.py; deadtest.py
     --layout checks it), but counting them makes the self-check 1.4 s
     longer (0.23 s a bank) and moves the looks of fourteen checks that
     are timed after it (deadtest.py's self-*, game-*, ho-gtiadead-final;
     carttest.py's t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl):
-    left for a round of its own.
+    left for a round of its own. Since BB1 the chips' bank is test 2's
+    (CHIPBK = KBBK): the self-check reads that bank twice, its count (90)
+    and its time as before.
     The screens' font is the suite's own (fonts(); no OS ROM routine or
     font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
     bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM
@@ -500,20 +509,37 @@ def build_car(fast):
     fonts()
     me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, OWNFONT=1, **f), '', img=True)
     mempg = -(-len(me[0].read_bytes()) // 256)
-    hellobk = CARMEMBK + -(-mempg // CARDATAPG)                  # after the memory test
-    deadbk = hellobk + 1                  # the dead test: after the "hello"
-    ridn = len(rid_layout(deadbk)[0])     # (the ROM phase's banks)
+    deadbk = CARMEMBK + -(-mempg // CARDATAPG)   # the dead test: after the memory test
+    rbanks, rsyms = rid_layout(deadbk)
+    ridn = len(rbanks)                    # (the ROM phase's banks)
+    hellobk = rsyms['RIDSP']              # the "hello": in the speech bank (BB1)
     wordbk = deadbk + DEADN + ridn        # (its words: build_dead's word_layout)
-    chipbk = wordbk + len(word_layout(wordbk)[0])    # the chips' bank: after the words
-    kbbk = chipbk + 1                     # test 2's bank (D3's FX9): after the chips'
+    kbbk = wordbk + len(word_layout(wordbk)[0])    # test 2's bank (D3's FX9): after the words
+    chipbk = kbbk                         # the chip probes: in test 2's bank (BB1)
     spkbk = kbbk + 1                      # the speaker's (flow-first C15): after test 2's;
                                           # then the bad-PIA round's two (Task 8: NOPIABK,
                                           # SPKNPBK; build_dead)
-    mads('cart', 'chipbank.asm', BUILD / f'{pre}-chip', dict(f, CHIPBK=chipbk))
+    for old in BUILD.glob(f'{pre}-chip.*'):      # (the chips' bank of its own before BB1:
+        old.unlink()                             # no check reads an old one)
+    hello = hello_pak()
+    hellopg = len(hello.read_bytes()) // 256
+    common = dict(f, **PIA, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
+                  DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
+                  HELLOADR=f'${HELLOADR:04X}',
+                  CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
+                  DEADBK=deadbk,             # the dead test's program banks, to the
+                  DEADCODE=DEADN + ridn - len(RIDPLAIN),  # console bank (not yet the plain
+                                             # banks after it: build_car's note),
+                  CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's and the
+                  SPKBK=spkbk)               # dead test's speaker bank)
+    mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1, CHIPIN=1))
+    kb = labels(BUILD / f'{pre}-syskb.lab')    # (test 2's bank first: its chipchk's
+    if kb.get('CHIPBANK') != chipbk:           # address, CHIPAT, for bank 0's stub)
+        sys.exit(f"build_car: test 2's bank's CHIPBANK is {kb.get('CHIPBANK')}, not {chipbk}")
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
-    d1 = dict(f, **PIA, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk)
+    d1 = dict(f, **PIA, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}")
     mads('tape1', 'main.asm', out, d1)
     s1 = labels(f'{out}.lab')
     for _ in range(4):
@@ -530,22 +556,11 @@ def build_car(fast):
     else:
         sys.exit('build_car: did not settle')
     rot('tape1', 'main.asm', f'{pre}-ram', d1)     # (its stage 2 as built: only assembled)
-    hello = hello_pak()
-    hellopg = len(hello.read_bytes()) // 256
-    common = dict(f, **PIA, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
-                  DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
-                  CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
-                  DEADBK=deadbk,             # the dead test's program banks, to the
-                  DEADCODE=DEADN + ridn - len(RIDPLAIN),  # console bank (not yet the plain
-                                             # banks after it: build_car's note),
-                  CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank, test 2's and the dead
-                  SPKBK=spkbk)               # test's speaker bank)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
     rot('system', 'main.asm', f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
          dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1,
               HASLDR=1))
-    mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1))
     for k in ('ROMHAVE', 'RH_NP'):
         have = {b: labels(BUILD / f'{pre}-{b}.lab').get(k) for b in ('sysa', 'sysb', 'syskb')}
         if have['sysa'] is None or have['sysa'] != have['sysb'] or have['sysa'] != have['syskb']:
@@ -555,39 +570,51 @@ def build_car(fast):
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     dead, after = build_dead(fast, deadbk, speech=True, romid=True, spkbk=spkbk)
+    keep = {*range(deadbk, kbbk), *range(spkbk, spkbk + 3)}     # (this build's dead banks)
+    for old in BUILD.glob('dead[0-9]*.*'):     # a dead bank an older layout left in build/
+        if old.stem[4:].isdigit() and int(old.stem[4:]) not in keep:     # (BB1 moved them:
+            old.unlink()                       # sim.py --cpustop @label and the checks read
+                                               # every dead<N>.lab there)
+    sp = Path(f'{BUILD}/dead{hellobk}.bin').read_bytes()
+    if sp[HELLOADR - 0xA000:] != hello.read_bytes():
+        sys.exit(f'build_car: the speech bank ({hellobk}) from ${HELLOADR:04X} is not the '
+                 f'"hello" (build/hello-pak.bin): romid/rspeak.asm')
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcar.py'), str(car),
                     *[x for b in ('ram', 'sysa', 'sysb')
                       for x in ('--bank', str(BUILD / f'{pre}-{b}.bin'))],
-                    '--mem', *map(str, me), '--data', str(hello), '--data-at', str(hellobk),
+                    '--mem', *map(str, me),
                     *[x for d in dead for x in ('--deadbank', str(d))],
                     '--dead-at', str(deadbk),
-                    '--chipbank', str(BUILD / f'{pre}-chip.bin'), '--chip-at', str(chipbk),
                     '--kbbank', str(BUILD / f'{pre}-syskb.bin'), '--kb-at', str(kbbk),
                     *[x for d in after for x in ('--deadafter', str(d))],
                     '--deadafter-at', str(spkbk),
                     '--raw8m', str(raw)],
                    check=True)
     font_report(pre, me[1], kbbk)
+    lab = labels(BUILD / f'dead{hellobk}.lab')
+    print(f'the "hello": {len(hello.read_bytes())} bytes in the speech bank ({hellobk}) at '
+          f"${HELLOADR:04X}-${HELLOADR + len(hello.read_bytes()) - 1:04X}, "
+          f"{HELLOADR - lab['RS_END']} bytes to spare before it (the speech bank's code)")
     return raw
 
 
 def font_report(pre, memlab, kbbk):
     """build_car's font, printed: bank 0's in its ROM (the room left before
-    it), the system banks' copy in RAM (their room: no 1K; test 2's bank is
-    kbbk), the long memory test's in its image."""
+    it), the system banks' copy in RAM (their room: no 1K), test 2's bank's
+    (kbbk) at SFONT for its chip probes (the room left before it), the long
+    memory test's in its image."""
     import mkcar
     lab = labels(BUILD / f'{pre}-ram.lab')
     free = {b: mkcar.CODEMAX - (BUILD / f'{pre}-{b}.bin').stat().st_size
-            for b in ('sysa', 'sysb', 'syskb')}
+            for b in ('sysa', 'sysb')}
     mem = labels(memlab)
-    chip = labels(BUILD / f'{pre}-chip.lab')
+    kb = labels(BUILD / f'{pre}-syskb.lab')
     print(f"the suite's font: bank 0 in ROM at ${lab['SFONT']:04X} "
           f"({lab['SFONT'] - lab['CODEEND']} bytes to spare before it); banks 1-2 and test 2's "
-          f"({kbbk}: the system tests) the copy in RAM bank 0 makes at tomenu (they have "
-          f"{free['sysa']}, {free['sysb']} and {free['syskb']} bytes free: no 1K); the chips' "
-          f"bank ({chip['CHIPBANK']}) a copy at "
-          f"${chip['SFONT']:04X} ({chip['SFONT'] - chip['CODEEND']} bytes to spare before it); "
-          f"the long memory test in its image at ${mem['MFONT']:04X} (copy A)")
+          f"({kbbk}: the system tests) the copy in RAM bank 0 makes at tomenu (banks 1-2 have "
+          f"{free['sysa']} and {free['sysb']} bytes free: no 1K); test 2's bank a copy at "
+          f"${kb['SFONT']:04X} for its chip probes ({kb['SFONT'] - kb['CHIPEND']} bytes to "
+          f"spare before it); the long memory test in its image at ${mem['MFONT']:04X} (copy A)")
 
 
 DEADN = 5                       # the dead test's banks: start + stage B, the show,
@@ -620,10 +647,12 @@ RIDCON = 'conbank.asm'
 # lines (plain_asm: build/ptext.asm), after the console bank, RIDPB_<n>.
 # The groups by room: a line is its 40 bytes, its display list and four
 # table bytes, and an XL/XE turn has 35 lines; POKEY's turn has 15 (its
-# parts: the specific-diagnoses plan's Task D2), a bank of its own with the
-# PIA's.
-RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0'],
-            ['OF0', 'ANT', 'GTI'], ['POK', 'PIA']]
+# parts: the specific-diagnoses plan's Task D2). Six banks since the
+# bank-budget study's BB1 (seven before: OD8+OE0, OF0+ANT+GTI, POK+PIA):
+# OD8+OE0+ANT+GTI 46 lines, OF0+POK+PIA 45. (A turn can't be split between
+# two: OE0+OF0 together is about 50 bytes over.)
+RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0', 'ANT', 'GTI'],
+            ['OF0', 'POK', 'PIA']]
 RIDPLAINSRC = 'romid/plain.asm'     # (a line: 40 + 20 + 35 + 6 bytes with POKEY out's list)
 PLAINMAX = 128                  # a plain bank's lines: Y is the line, bit 7 the hold
 
@@ -1378,8 +1407,9 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                  dict(f, DTBANK=n, DEADBK=deadbk, RIDPLAIN=grp,
                       DTOPAT=f"${next(iter(dtops.values())):04X}"))
         else:
-            if src in (RIDSPEECH, RIDCON):
-                mads('deadtest', src, out, dict(f, DTBANK=n, DEADBK=deadbk))
+            if src in (RIDSPEECH, RIDCON):     # (HELLOADR: the speech bank's "hello", BB1)
+                mads('deadtest', src, out, dict(f, DTBANK=n, DEADBK=deadbk,
+                                                HELLOADR=f'${HELLOADR:04X}'))
             else:
                 asm = BUILD / f'rread-{t}.asm'
                 asm.write_text(src, encoding='latin-1')
@@ -1418,8 +1448,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
               f'({wordbk}-{wordbk + len(wbanks) - 1}; {sum(len(b) for b in wbanks) - len(wb)} '
               f'bank changes inside words), {sum(size)} bytes of {len(size) * mkrread.CODEMAX}; '
               f'after them {mkcar_banks() - wordbk - len(wbanks)} banks '
-              + ("(the chips', test 2's, the speaker's, NOPIABK and SPKNPBK are five of "
-                 "them)" if romid
+              + ("(test 2's, with the chip probes, the speaker's, NOPIABK and SPKNPBK are "
+                 "four of them)" if romid
                  else 'free'))
     after = []
     if romid:                          # the speaker's bank, after test 2's, then the
@@ -2037,11 +2067,11 @@ def speaker_report():
 
 
 # The flow-first plan's Task 3: every image or piece with a suite test that
-# paints its part's crumb, by build/'s name (CODEIMGS', and the cartridge's
-# chips bank), and the label that marks it: the RAM test (tape1/main.asm's
-# ramtest, stage2.asm's entry2), test 1's reads (t_rom.asm's tr_rd), the
-# chip probes (chipchk.asm's chipchk)
-CRUMBIMGS = {**CODEIMGS, 'cart8m-chip': "the cartridge's chips bank"}
+# paints its part's crumb, by build/'s name (CODEIMGS': the cartridge's chip
+# probes are in its test 2 bank since BB1), and the label that marks it: the
+# RAM test (tape1/main.asm's ramtest, stage2.asm's entry2), test 1's reads
+# (t_rom.asm's tr_rd), the chip probes (chipchk.asm's chipchk)
+CRUMBIMGS = CODEIMGS
 CRUMBTESTS = {'RAMTEST': 'the RAM test', 'ENTRY2': 'the RAM test', 'TR_RD': 'test 1',
               'CHIPCHK': 'the chip probes'}
 

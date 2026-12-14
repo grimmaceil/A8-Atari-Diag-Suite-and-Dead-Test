@@ -305,9 +305,10 @@ def _suite_safe(span, screens, events, out):
 
 
 def chipbank():
-    """The cartridge's chips bank (src/cart/chipbank.asm's CHIPBANK, build.py's
-    CHIPBK), from build/cart8m-chip.lab; None with no build."""
-    path = BUILD / 'cart8m-chip.lab'
+    """The cartridge's chips bank (build.py's CHIPBK: test 2's bank since the
+    bank-budget study's BB1, system/main.asm's CHIPIN, its label CHIPBANK),
+    from build/cart8m-syskb.lab; None with no build."""
+    path = BUILD / 'cart8m-syskb.lab'
     if not path.exists():
         return None
     return {p[2].upper(): int(p[1], 16) for p in (ln.split() for ln in
