@@ -212,7 +212,8 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   check's one) against the CRC32 stored in it. On an XL/XE it also checks
   the built-in BASIC, switching itself off for the moment it takes to
   read it. It checks the dead test's no-RAM banks too, the bank with its
-  speaker round (POKEY out) among them (90 banks in all).
+  speaker round (POKEY out) and the banks of the plain screens (the ROM
+  and chip lines with POKEY out) among them (90 banks in all).
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
   OF 90`. That takes about 20 s; then the ROM lines take the counter's
   place.

@@ -14,7 +14,10 @@
 ;                     (turn.asm's rid_hd), the line on the screen again
 ;   RIDD0 + T         turn T is over (its hold's end, from its display
 ;                     bank): on to the next turn's first bank with Y = 0
-;                     (rid_nx), after the last RIDEND (the next round:
+;                     (rid_nx) and A = its number (rid_nt: a ROM turn's
+;                     first bank is the go bank, the seven's one, which
+;                     picks the turn by A), after the last RIDEND (the
+;                     next round:
 ;                     the RAM test again, then the tune)
 ;   1                 a key (keyboard, START or fire) stopped the word (node
 ;                     1 says it: speak.asm, since the flow-first plan's
@@ -92,6 +95,7 @@ rv_w	iny			; a word: the node after it
 	jmp XBANK
 rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
 	beq rv_e
+	lda rid_nt-RIDD0,y	; and its number, for its first bank
 	ldy #0
 	jmp XBANK
 rv_e	P_PIAF rv_eg,rv_eb,rv_eb	; (after the last; or no such node: the page
@@ -108,6 +112,7 @@ rv_1b	RIDGO 0			; (the PIA bad: no flag set in it either)
 rv_on	GOON			; (common.asm: by the console bank's routing)
 
 rid_nx	RIDNXT			; the turn list
+rid_nt	RIDNTT			; (the same, as turn numbers)
 	icl '../../build/rspeech.asm'	; the phrases' nodes: rsw<p>, rsn<p>
 
 	.if RIDN0<>RIDD0+RIDTN

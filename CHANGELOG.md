@@ -7,6 +7,28 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Six more cartridge banks freed; the self-check covers the plain
+    banks** (the bank-budget study's BB2). Nothing the cartridge shows,
+    says or plays changes.
+    - The first steps of each ROM line's turn with no RAM (is the chip
+      there, does it read the same twice, has it a dead bit) sat in a
+      bank of their own for each of the seven ROM turns. They share one
+      bank now: the turn's number picks its steps. The steps themselves
+      are the same instructions. They take up to 3 ms more or less than
+      before (where they sit in a page), so on an XL/XE a line can come
+      up one frame later; on a 400/800 every frame is as it was (the
+      simulator, 32 runs against v0.16.17).
+    - Twelve banks are free (116-127; six before), and every bank after
+      the shared one moved down by six.
+    - Test 1's self-check (`DIAG CART`) now checks the six banks of the
+      plain screens too (the ROM and chip lines as shown with POKEY out
+      or its clock timer dead). Six banks left its count and six joined:
+      still 90 banks in the same time.
+    - Checks: `go-<turn>` for each of the seven ROM turns (its own bank
+      entered straight from the shared one, after the turn before it and
+      before its own line); `self-poke-plain` (a changed byte in a plain
+      bank fails the self-check); `mkrread.py --check`'s shared-bank
+      case.
   - **Three cartridge banks freed** (the bank-budget study's BB1): room
     for a natural voice, D3's new words and the flow-first plan's Task 12.
     Nothing the cartridge shows, says or plays changes; only where things

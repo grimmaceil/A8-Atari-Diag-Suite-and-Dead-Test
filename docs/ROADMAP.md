@@ -36,6 +36,7 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   - D4, row 22 with bank 1 bad: built, for the next deploy. The keys row says `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` (the design's `BANK 1 BAD: NO GO ON  SELECT=TONES` had no room for `OPTION=FLASH`); `NO RAM` only with no RAM anywhere. A 16K machine with bank 1 bad says it too;
   - D3, ANTIC's, GTIA's and the PIA's faults named by part (after D4: its words and speech nodes wait on room).
   - BB1, room for the voice, D3's words and Task 12 (the bank-budget study, `.superpowers/sdd/2026-12-12-specific-diagnoses/bank-budget-findings.md`): built, for the next deploy. Three relocations, nothing anyone sees or hears changes: the "hello" into the dead test's speech bank, the suite's chip probes into test 2's bank, the plain banks seven into six. Six banks are free (122-127), three more than before; the dead test starts at bank 4 now (was 5).
+  - BB2, six more banks (the same study): built, for the next deploy. The first steps of the seven ROM turns, each in a bank of its own until now, share one bank (the turn's number picks them); nothing anyone sees or hears changes. Twelve banks are free (116-127). Test 1's self-check now covers the plain screens' banks too, still 90 banks in the same time.
 
   Then the flow-first plan's Tasks 8-22. Task 8, the bad-PIA round, is built for the next deploy:
   with the PIA bad the dead test's round reads nothing of it (bank 1 on its own, banks 2 and 3

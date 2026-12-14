@@ -6,7 +6,9 @@
 ; with Y = r, the line to show, or in the next read bank by XBANK (A kept).
 ;
 ; A 400/800 ROM turn T (OD8, OE0, OF0; socket R: D8, E0, F0), its banks:
-;   R8GO       its first bank: p1 (CRC-8, polynomial $07) of the socket in
+;   R8GO       its first steps (in the go bank, the seven ROM turns' one,
+;              picked there by A = the turn's number: mkrread.py's Go;
+;              common.asm): p1 (CRC-8, polynomial $07) of the socket in
 ;              the ROM's own byte order: a floating bus's (RFL_R), with the
 ;              socket not full (OR $FF and AND $00: never a floating bus's,
 ;              always a chip's), is NOT THERE (RGCHK); every byte read
@@ -26,7 +28,8 @@
 ;
 ; An XL/XE ROM turn T (XC0, XD8, XE0, XF0, turns 0-3; region R: C0, D8,
 ; E0, F0 of the one 16K chip), its banks:
-;   RXGO       its first bank: R's own reads as R8GO's (RGCHK: NOT THERE,
+;   RXGO       its first steps (in the go bank): R's own reads as R8GO's
+;              (RGCHK: NOT THERE,
 ;              UNSTABLE, BAD BIT n), then p1 of the key region, $C000;
 ;              on with Y = that p1, A = 0, to
 ;   the p2 chain of $C000, the turn's own (Y holds a CRC: the bank, not Y,
@@ -86,7 +89,7 @@
 ; always has), UNSTABLE, BAD BIT n. Falls through with X = p1 of R; a
 ; result goes on with Y = its line to rg_sh, or to rg_un (UNSTABLE): both
 ; are the using macro's, rg_sh within a branch of the end. First the
-; border in the OS's crumb: a ROM turn's first bank starts its test (the
+; border in the OS's crumb: a ROM turn's first steps start its test (the
 ; flow-first plan's Task 3; its display bank puts the status back).
 .macro RGCHK
 	RIDNEED rid_t1
@@ -145,8 +148,8 @@ rg_a	lsr
 	bne rg_a
 .endm
 
-; R8GO T, R, address, pages, next: turn T's first bank (R its socket, at
-; address, pages long).
+; R8GO T, R, address, pages, next: turn T's first steps (R its socket, at
+; address, pages long; next: the turn's own first bank, RIDB_<T>_1).
 .macro R8GO
 	RGCHK :1, :2, :3, :4
 	txa			; on to the p2 chain: Y = p1, A = 0
@@ -241,7 +244,7 @@ rw_sh	ldx #RIDTB_:1
 	jmp XBANK
 .endm
 
-; RXGO T, R, address, pages, key, kpages, next: XL/XE turn T's first bank
+; RXGO T, R, address, pages, key, kpages, next: XL/XE turn T's first steps
 ; (R its region, at address, pages long): RGCHK on R, then p1 of the key
 ; region (at key, kpages long: $C000, whose CRC-8s name the chip; R's own
 ; p1 if R is it), and on with Y = that p1, A = 0, to the key region's p2
@@ -368,7 +371,8 @@ re_k	and #$1F		; line k
 
 ; RMKEY next: the end of the machine test's p2 chain (A = p2, Y = p1 of
 ; $F000-$F7FF), the $F000 chip: the pair a listed XL/XE image's (romid.asm's
-; rm_x_*): an XL/XE, on to its first turn's first bank (RID1XL) with Y = 0.
+; rm_x_*): an XL/XE, on to its first turn's first bank (RID1XL) with Y = 0
+; and A = its number (RID1XLT: the go bank's dispatch).
 ; Else on to next (RMC0) with Y = 1 if it is a listed 400/800 $F000 chip's
 ; lower half (rm_8_*), Y = 0 if no listed chip's. (No pair is in both
 ; lists: mkromid.py --check.)
@@ -380,7 +384,8 @@ re_k	and #$1F		; line k
 rm_l	ldy #1			; a listed 400/800 $F000 chip's
 rm_c	ldx #:1
 	jmp XBANK
-rm_x	ldx #RID1XL		; an XL/XE
+rm_x	lda #RID1XLT		; an XL/XE
+	ldx #RID1XL
 	ldy #0
 	jmp XBANK
 .endm
@@ -430,7 +435,8 @@ rb_y	ldx #0
 ; RMC0 next: the machine test's last bank (Y = 1: $F000-$F7FF is a listed
 ; 400/800 $F000 chip's lower half; Y = 0: no listed chip's): the machine by
 ; $C000-$CFFF, and on to its first turn's first bank (RID1800 or RID1XL)
-; with Y = 0. (next: 0, the chain's last bank.) A 400/800 only when
+; with Y = 0 and A = its number (RID1800T or RID1XLT). (next: 0, the
+; chain's last bank.) A 400/800 only when
 ; $C000-$CFFF reads one of these, asked in this order:
 ;   a. RAM (the byte at $C000 takes a write; it is put back): a 400/800
 ;      with a 64K upgrade. ROM takes no write, and an XL/XE has its ROM
@@ -504,10 +510,12 @@ rm_k	ldx #0			; is this a listed $E000 chip (in the math
 	RMCRC $C000, 16, $1D	; p2 (Y = p1 kept)
 	R8FIND r8_E0_1, r8_E0_2, R8_E0_N, rm_8
 	jmp rm_x		; no: an XL/XE
-rm_8	ldx #RID1800		; a 400/800
+rm_8	lda #RID1800T		; a 400/800
+	ldx #RID1800
 	ldy #0
 	jmp XBANK
-rm_x	ldx #RID1XL		; an XL/XE
+rm_x	lda #RID1XLT		; an XL/XE
+	ldx #RID1XL
 	ldy #0
 	jmp XBANK
 .endm

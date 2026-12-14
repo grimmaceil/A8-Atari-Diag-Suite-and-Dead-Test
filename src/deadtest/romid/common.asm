@@ -24,22 +24,28 @@
 ; (DEADBK+DEADN: after the dead test's program banks, before the word
 ; banks) and RIDN their count; for each turn built, RIDFB_<T> its first
 ; bank and RIDTB_<T> its display bank. The display banks come first, then
-; from RIDRB the ROM turns' read banks (tools/mkrread.py, romid/logic.asm;
-; RIDB_<T>_<i>, i = 0 the turn's first bank; the XL/XE turns' shared
-; chains, no turn of their own, RIDB_XSH_<i> from RIDFB_XSH; the machine
-; test's, RIDB_MCH_<i> from RIDFB_MCH), and last
+; from RIDRB the ROM turns' read banks (tools/mkrread.py, romid/logic.asm):
+; first the go bank, RIDB_GO: the first steps of all seven ROM turns
+; (R8GO, RXGO), so RIDFB_<T> of each of them is this one bank and the
+; turn's number, in A, says whose steps to run (its dispatch: mkrread.py's
+; gosource; the bank-budget study's BB2: each turn had a bank of its own
+; for them, RIDB_<T>_0); then each turn's own, RIDB_<T>_<i>, i from 1; the
+; XL/XE turns' shared chains, no turn of their own, RIDB_XSH_<i> from
+; RIDFB_XSH; the machine test's, RIDB_MCH_<i> from RIDFB_MCH), and last
 ; the speech bank, RIDSP (romid/rspeak.asm). Every ROM-phase bank is
 ; entered only at its $A003 (main.asm's phase, or a read bank's or the
 ; speech bank's own), by XBANK:
-;   a turn's first bank      with Y = 0: it works out the result r (a ROM
-;                            turn's in its read banks, ending in its display
-;                            bank);
+;   a turn's first bank      with Y = 0 and A = the turn's number (T_<T>:
+;                            a register, as Y; XBANK keeps it): it works
+;                            out the result r (a ROM turn's in the go bank
+;                            and its read banks, ending in its display bank);
 ;   a turn's display bank    with Y = r, the line it shows (romtext.txt's
 ;                            R<T> L<r>, romidsym.asm's RT_<T>_*), and Y stays
 ;                            r while it shows it; or with Y = $80 + r, its
 ;                            phrase over: the hold (line r again, ~3 s);
 ;   a chip turn              its first bank is its display bank: entered
-;                            with Y = 0, it checks the chip (romid/chips.asm)
+;                            with Y = 0 (A is not read: turn.asm's rid_in),
+;                            it checks the chip (romid/chips.asm)
 ;                            and then shows line r (Y = $80 + r: its hold,
 ;                            no check);
 ;   the speech bank          with Y = a node of the turns' phrases
@@ -47,7 +53,8 @@
 ;
 ;   the machine test        its first bank (RIDFB_MCH) with A = 0 (RIDGO):
 ;                            it ends in the machine's first turn's first
-;                            bank, with Y = 0.
+;                            bank, with Y = 0 and A = that turn's number
+;                            (RID1XLT, RID1800T).
 ;
 ; The machine test (the MCH chain: build.py's RIDREAD, logic.asm's RMP1,
 ; RMKEY and RMC0) tells a 400/800 from an XL/XE before the first turn,
@@ -84,10 +91,11 @@
 ; RAM, and their order.)
 ;
 ; The turn list lives here: RID1XL and RID1800 (the first turn's first bank
-; on each machine) and RIDNX_<T> for every turn number (the next turn's
-; first bank; 0: the last turn, the next round). To put turns in front of
-; ANT, point RID1XL / RID1800 at the new first turn and chain the new
-; turns' RIDNX_<T> on to RIDFB_ANT.
+; on each machine; RID1XLT and RID1800T its number, for A) and for every
+; turn number RIDNX_<T> (the next turn's first bank; 0: the last turn, the
+; next round) and RIDNT_<T> (the next turn's number, for A). To put turns
+; in front of ANT, point RID1XL / RID1800 (and their numbers) at the new
+; first turn and chain the new turns' RIDNX_<T> and RIDNT_<T> on to ANT's.
 ;
 ; How a turn says "next": its display bank, when its time is up (Y = r),
 ; speaks line r (turn.asm's rd_n: the phrase's first word, then the speech
@@ -96,7 +104,8 @@
 ; + r, the hold: line r on the screen again for ~3 s (turn.asm's rid_hd).
 ; When that is up, the display bank sends the turn's end node, RIDD0 + T
 ; (RIDTD), to the speech bank, which goes on to the next turn's first bank
-; with Y = 0 (rid_nx), or after the last, RIDEND. A key that stops a word
+; with Y = 0 (rid_nx) and A = its number (rid_nt), or after the last,
+; RIDEND. A key that stops a word
 ; starts the turns again from the first (RIDGO); one held already when the
 ; phrase would start skips it (rd_h: straight to the hold, no words), so a
 ; stuck key can't hold the turns back. The word banks (RIDWB on, RIDWN of
@@ -122,9 +131,11 @@
 ; read the floating bus; a stuck bit), no phrase, as with a key held:
 ; straight to the hold, and the turns go on.
 
-; the first turn
+; the first turn: its first bank, and its number (for A: the go bank)
 RID1XL	= RIDFB_XC0		; XL/XE
+RID1XLT	= T_XC0
 RID1800	= RIDFB_OD8		; 400/800
+RID1800T = T_OD8
 
 ; RIDNX_<T>: after turn T, the next turn's first bank (0: the last turn,
 ; then RIDEND)
@@ -140,6 +151,20 @@ RIDNX_GTI = RIDFB_POK
 RIDNX_POK = RIDFB_PIA
 RIDNX_PIA = 0			; the last
 
+; RIDNT_<T>: after turn T, the next turn's number, as RIDNX_<T> its first
+; bank (after the last, 0: not used)
+RIDNT_XC0 = T_XD8
+RIDNT_XD8 = T_XE0
+RIDNT_XE0 = T_XF0
+RIDNT_XF0 = T_ANT
+RIDNT_OD8 = T_OE0
+RIDNT_OE0 = T_OF0
+RIDNT_OF0 = T_ANT
+RIDNT_ANT = T_GTI
+RIDNT_GTI = T_POK
+RIDNT_POK = T_PIA
+RIDNT_PIA = 0			; the last
+
 ; rid_nx RIDNXT: the turn list as a table, by turn number: the next turn's
 ; first bank, 0 after the last (the label on the macro's line names it;
 ; the speech bank's, after each turn's phrase).
@@ -149,6 +174,18 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 	dta RIDNX_ANT,RIDNX_GTI,RIDNX_POK,RIDNX_PIA
 	.if *-nx_0<>RIDTN
 	.error "RIDNXT: one entry for each turn number"
+	.endif
+.endm
+
+; rid_nt RIDNTT: the same list's turn numbers, by turn number: the next
+; turn's number (the speech bank's, with rid_nx: A for the next turn's
+; first bank, which for a ROM turn is the go bank).
+.macro RIDNTT
+nt_0	dta RIDNT_XC0,RIDNT_XD8,RIDNT_XE0,RIDNT_XF0
+	dta RIDNT_OD8,RIDNT_OE0,RIDNT_OF0
+	dta RIDNT_ANT,RIDNT_GTI,RIDNT_POK,RIDNT_PIA
+	.if *-nt_0<>RIDTN
+	.error "RIDNTT: one entry for each turn number"
 	.endif
 .endm
 

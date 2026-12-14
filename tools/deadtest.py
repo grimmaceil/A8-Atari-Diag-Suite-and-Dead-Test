@@ -519,8 +519,9 @@ def syskb_labels():
 
 
 def conbank():
-    """The console bank's number (CONBK, build/ridbanks.asm: the last of the
-    dead test's program banks test 1's self-check counts), from the build;
+    """The console bank's number (CONBK, build/ridbanks.asm: the last
+    before the plain banks, which test 1's self-check counts too since
+    BB2), from the build;
     None with no build yet."""
     if not (BUILD / 'ridbanks.asm').exists():
         return None
@@ -1237,23 +1238,73 @@ def turns(out):
     None)]. A turn starts when its first bank (RIDFB_<T>, build/
     ridbanks.asm) is entered while another turn, or none, is on; it ends
     at the next turn's start, at the round's start (DEADBK) or at the
-    machine test's (RIDFB_MCH: the turns from the first again)."""
+    machine test's (RIDFB_MCH: the turns from the first again). The seven
+    ROM turns' first bank is one, the go bank (RIDB_GO: the bank-budget
+    study's BB2), whose every entry starts a turn: which, the bank it
+    hands on to says (the turn's own RIDB_<T>_1, or its display bank
+    straight away: NOT THERE, UNSTABLE, BAD BIT n); None if the log ends
+    in the go bank."""
     syms = ridsyms()
     names = [k[2:] for k in syms if k.startswith('T_')]
-    first = {syms[f'RIDFB_{t}']: t for t in names if f'RIDFB_{t}' in syms}
+    go = syms.get('RIDB_GO')
+    first = {syms[f'RIDFB_{t}']: t for t in names if syms.get(f'RIDFB_{t}', go) != go}
     disp = {t: syms[f'RIDTB_{t}'] for t in names if f'RIDTB_{t}' in syms}
+    own = {syms[k]: t for t in names for k in (f'RIDB_{t}_1', f'RIDTB_{t}') if k in syms}
     stop = {deadbk(), syms.get('RIDFB_MCH')}
     res, cur = [], None
     for t, b in carlog(out):
-        if b in stop or b in first and (cur is None or first[b] != cur[0]):
+        if cur is not None and cur[0] is None:      # (the go bank's turn: named by the next bank)
+            cur[0] = own.get(b)
+        if b == go or b in stop or b in first and (cur is None or first[b] != cur[0]):
             if cur is not None:
                 res.append((*cur, t))
-            cur = [first[b], None] if b in first else None
+            cur = [first.get(b), None] if b == go or b in first else None
         if cur is not None and cur[1] is None and b == disp.get(cur[0]):
             cur[1] = t
     if cur is not None:
         res.append((*cur, None))
     return res
+
+
+def go_hands(turn, prev, t1):
+    """('fn', ...): ROM turn's first steps run from the go bank and hand on
+    to its own bank (the bank-budget study's BB2: one bank, RIDB_GO, for
+    the seven ROM turns' first steps, picked there by A = the turn's
+    number). By t1 s of sim.py's cartridge: line the turn's own first bank
+    (RIDB_<turn>_1) is entered, each time straight from the go bank; the
+    display bank (RIDTB_<T>) entered last before that go-bank entry is
+    turn prev's (None: none yet, the round's first turn), the first one
+    after it the turn's own. A dispatch that picks another turn's steps
+    hands on to that turn's bank, with that turn's region and line. The
+    bank numbers from build/ridbanks.asm (C15)."""
+    return ('fn', t1, functools.partial(_go_hands, turn, prev, t1))
+
+
+def _go_hands(turn, prev, t1, screens, events, out):
+    syms = ridsyms()
+    keys = ('RIDB_GO', f'RIDB_{turn}_1', f'RIDTB_{turn}') + ((f'RIDTB_{prev}',) if prev else ())
+    if any(k not in syms for k in keys):
+        return [f'no {", ".join(k for k in keys if k not in syms)} in build/ridbanks.asm']
+    go, own = syms['RIDB_GO'], syms[f'RIDB_{turn}_1']
+    disp = {v: k for k, v in syms.items() if k.startswith('RIDTB_')}
+    log = [(s, b) for s, b in carlog(out) if s <= t1]
+    at = [i for i, (s, b) in enumerate(log) if b == own]
+    miss = [] if at else [f'by {t1} s: RIDB_{turn}_1 (bank {own}) never entered']
+    for i in at:
+        s = log[i][0]
+        if i == 0 or log[i - 1][1] != go:
+            miss.append(f'{s} s: RIDB_{turn}_1 entered from bank '
+                        f'{log[i - 1][1] if i else "none"}, not the go bank ({go})')
+            continue
+        before = [disp[b] for _, b in log[:i - 1] if b in disp]
+        after = [disp[b] for _, b in log[i:] if b in disp]
+        if (before[-1] if before else None) != (f'RIDTB_{prev}' if prev else None):
+            miss.append(f'{s} s: the go bank entered after {before[-1] if before else "no turn"}, '
+                        f'not {f"RIDTB_{prev}" if prev else "as the first turn"}')
+        if after[:1] != [f'RIDTB_{turn}']:
+            miss.append(f'{s} s: then {after[0] if after else "no display bank"}, '
+                        f'not RIDTB_{turn}')
+    return miss[:4]
 
 
 def least_on(t0, t1, secs):
@@ -3895,6 +3946,15 @@ CHECKS = {
        for x, m, c, tp, osl in (('', [], OUT800, T_PG, 'OS $F000   REV B NTSC'),
                                 ('-xl', XL3, OUTXL, T_PGXL, 'OS XL/XE   REV 3'),
                                 ('-xe', XE3, OUTXE, T_PGXL, 'OS XL/XE   REV 3'))},
+    # the go bank (the bank-budget study's BB2: one bank for the seven ROM
+    # turns' first steps, the turn's number in A): each ROM turn, with no
+    # RAM, enters its own first bank straight from the go bank, after the
+    # turn before it and before its own line (go_hands(); a 400/800's
+    # varying bus, an XL/XE; t1 from the turn's phrase: measured, OD8's
+    # line from 10.01 s, XC0's 10.21 s, a turn 5.5-5.8 s)
+    **{f'go-{t}': ('diag-cart-8mbit.car', m + ['--ram', '0'], [go_hands(t, prev, t1)])
+       for m, ts in ((BUS800, ('OD8', 'OE0', 'OF0')), (XL3, ('XC0', 'XD8', 'XE0', 'XF0')))
+       for t, prev, t1 in zip(ts, (None,) + ts, (12, 17.5, 23.5, 29.5))},
     # with no RAM (a 400/800's varying bus; an XL/XE; a 130XE): the same
     # cycle, the RAM's line NO RAM; with bank 2 D4 bad its line
     **{f'pk-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nopokey'],
@@ -5198,9 +5258,9 @@ CHECKS = {
     'self-ok': ('diag-cart-8mbit.car', GO8M, [(76.5, 'DIAG CART  SELF-CHECK OK'),
                                             (73.5, '!DIAG CART  SELF-CHECK OK')]),
     # a byte changed in stage A's last bank (DEADBK + 4: 9 before the
-    # bank-budget study's BB1, 8 since), and in the console bank (CONBK,
-    # the last of the dead test's banks it counts: 88, then 87; both from
-    # the build)
+    # bank-budget study's BB1, 8 since), and in the console bank (CONBK:
+    # 88, then 87, 81 since BB2; the last it counted up to BB2, the plain
+    # banks after it now: self-poke-plain; both from the build)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', f'{DEADBK + 4}:A800=00', *GO8M],
                   [(76.5, 'DIAG CART  self-check#failed'),
                    (73.5, '!DIAG CART  self-check#failed')]),
@@ -5224,6 +5284,15 @@ CHECKS = {
     'self-poke-spk': ('diag-cart-8mbit.car', ['--carpoke', f'{spkbank()}:A010=00', *GO8M],
                       [(76.5, 'DIAG CART  self-check#failed'),
                        (73.5, '!DIAG CART  self-check#failed')]),
+    # ... and in a plain bank, the last one (the bank-budget study's BB2: the
+    # plain banks, RIDPB_<n>, are counted since: the ROM phase's last six,
+    # after the console bank; its number from the build): a byte of its
+    # code. Only test 1's count can see it on a good machine (the plain
+    # show runs with POKEY out or the clock's timer dead)
+    'self-poke-plain': ('diag-cart-8mbit.car',
+                        ['--carpoke', f'{max(plainbanks(), default=DEADBK)}:A010=00', *GO8M],
+                        [(76.5, 'DIAG CART  self-check#failed'),
+                         (73.5, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
     'self-count': ('diag-cart-8mbit.car', GO8M, [counter(None, 81)]),

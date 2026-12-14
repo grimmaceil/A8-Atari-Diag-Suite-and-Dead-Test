@@ -48,7 +48,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import mkrread                      # noqa: E402
-from mkrread import U1, U2, End     # noqa: E402
+from mkrread import U1, U2, End, Go     # noqa: E402
 from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS, CHIP_TURNS   # noqa: E402  (the ROM phase's
 from mkromid import chipline, label, line                    # noqa: E402   turns and lines)
 from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 (POKEY's parts: Task D2)
@@ -489,16 +489,19 @@ def build_car(fast):
     moved every bank from the dead test's on down by one). mkcar.py stops
     the build if the banks don't fit.
     Test 1's self-check (DEADCODE: t_rom.asm) runs from DEADBK to the
-    console bank, as before the plain banks (the flow-first plan's Task
-    10): they are the ROM phase's last six (RIDPLAIN) and not yet counted.
-    Each has its CRC32 in its tail as every dead bank (mkcar.py; deadtest.py
-    --layout checks it), but counting them makes the self-check 1.4 s
-    longer (0.23 s a bank) and moves the looks of fourteen checks that
-    are timed after it (deadtest.py's self-*, game-*, ho-gtiadead-final;
-    carttest.py's t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl):
-    left for a round of its own. Since BB1 the chips' bank is test 2's
-    (CHIPBK = KBBK): the self-check reads that bank twice, its count (90)
-    and its time as before.
+    last plain bank: every program bank of the dead test and its ROM phase
+    (DEADN + RIDN; the word banks after them are data, not counted). The
+    plain banks (the flow-first plan's Task 10: the ROM phase's last six,
+    RIDPLAIN; each with its CRC32 in its tail as every dead bank, mkcar.py)
+    are counted since the bank-budget study's BB2, the task that took six
+    banks out of the ROM phase (the go bank: one for the seven ROM turns'
+    first steps, rid_layout): six out, six in, so DEADCODE stayed 84, the
+    count 90 and the time (0.23 s a bank) with them, and with it the
+    looks of the fourteen checks that are timed after the self-check
+    (deadtest.py's self-*, game-*, ho-gtiadead-final; carttest.py's
+    t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl). Since BB1 the
+    chips' bank is test 2's (CHIPBK = KBBK): the self-check reads that
+    bank twice.
     The screens' font is the suite's own (fonts(); no OS ROM routine or
     font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
     bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM
@@ -528,8 +531,8 @@ def build_car(fast):
                   HELLOADR=f'${HELLOADR:04X}',
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk,             # the dead test's program banks, to the
-                  DEADCODE=DEADN + ridn - len(RIDPLAIN),  # console bank (not yet the plain
-                                             # banks after it: build_car's note),
+                  DEADCODE=DEADN + ridn,     # last plain bank: every ROM-phase bank,
+                                             # build_car's note),
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's and the
                   SPKBK=spkbk)               # dead test's speaker bank)
     mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1, CHIPIN=1))
@@ -658,9 +661,10 @@ PLAINMAX = 128                  # a plain bank's lines: Y is the line, bit 7 the
 
 
 def rgo(macro, t, r):
-    """Turn t's first bank on region r: End('MACRO t,r,$address,pages')."""
+    """Turn t's first steps on region r, in the go bank (mkrread's Go: the
+    bank-budget study's BB2): Go('MACRO t,r,$address,pages')."""
     lo, n = REGIONS[r]
-    return End(f'{macro} {t},{r},${lo:04X},{n // 256}')
+    return Go(f'{macro} {t},{r},${lo:04X},{n // 256}')
 
 
 def reads(u, r):
@@ -670,10 +674,10 @@ def reads(u, r):
 
 
 def xgo(t, r):
-    """XL/XE turn t's first bank on region r, then p1 of the key region:
-    End('RXGO t,r,$address,pages,$key,pages')."""
+    """XL/XE turn t's first steps on region r, then p1 of the key region:
+    Go('RXGO t,r,$address,pages,$key,pages')."""
     klo, kn = REGIONS[XKEY]
-    return End(f'{rgo("RXGO", t, r).macro},${klo:04X},{kn // 256}')
+    return Go(f'{rgo("RXGO", t, r).macro},${klo:04X},{kn // 256}')
 
 
 def xsh():
@@ -717,8 +721,9 @@ def rid_layout(deadbk):
     read bank name, its source)], [(bank, 'SP', RIDSPEECH)], [(bank,
     'CON', RIDCON)] and [(bank, 'PL<n>', RIDPLAINSRC)] in one list; and the build
     symbols (RIDBK the first bank, RIDN their count, RIDRB the first read
-    bank, RIDTN the number of turns, RIDFB_<T> turn T's first bank (and
-    XSH's), RIDTB_<T> its display bank, RIDB_<name> each read bank, RIDSP
+    bank, RIDTN the number of turns, RIDFB_<T> turn T's first bank (a ROM
+    turn's the go bank, RIDB_GO, one for the seven: mkrread's Go; XSH's and
+    MCH's their own), RIDTB_<T> its display bank, RIDB_<name> each read bank, RIDSP
     the speech bank, CONBK the console bank, RIDPB_<n> plain bank n)."""
     ridbk = deadbk + DEADN
     shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
@@ -744,8 +749,9 @@ def rid_layout(deadbk):
             syms[f'RIDPB_{t[2:]}'] = n
         else:
             syms[f'RIDB_{t}'] = n
-    for t in RIDREAD:
-        syms[f'RIDFB_{t}'] = syms[f'RIDB_{t}_0']
+    for t, steps in RIDREAD.items():   # (a turn's first steps: in the go bank, RIDB_GO)
+        syms[f'RIDFB_{t}'] = syms[f'RIDB_{mkrread.GOBANK}' if isinstance(steps[0], Go)
+                                  else f'RIDB_{t}_0']
     return banks, syms
 
 
