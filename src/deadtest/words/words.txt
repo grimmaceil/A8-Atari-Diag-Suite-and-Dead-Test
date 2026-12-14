@@ -1,12 +1,13 @@
-# The dead test's spoken words (8 Mbit cartridge): tools/mkwords.py makes
-# each with espeak-ng 1.52.0 and these settings, cleaned up as the "hello"
-# is, and packs it to <name>.bin (committed). A <name>.wav here is used
-# instead of the synthesizer (a recording of one's own).
-# espeak-ng: -v en-us -s 140 -p 45 -a 180
+# The dead test's spoken words (8 Mbit cartridge), in the order build.py
+# packs them: each is <name>.wav here, Kokoro-82M's voice af_heart saying
+# the text (tools/mkvoice.py; committed), which tools/mkwords.py cleans up
+# as the "hello" is and packs to <name>.bin (committed). A recording of
+# one's own may take a word's .wav. D3's words' .wav are here too, not
+# listed (not spoken yet: mkvoice.py's D3).
 # The gate (mkwords.py: stretches that only flicker between levels 7 and 8
-# made level 8 before the holds; 18 word banks in place of 22): on or off. Off
-# until Mike has listened to it. After a change: mkwords.py, the build,
-# deadtest.py --words, and rid-speak's count of AUDC1 writes measured again.
+# made level 8 before the holds): on or off. Off (Mike, 2026-12-13: the
+# plain words). After a change: mkwords.py, the build, deadtest.py --words,
+# and rid-speak's count of AUDC1 writes measured again.
 # gate: off
 dead_test: dead test
 pass: pass

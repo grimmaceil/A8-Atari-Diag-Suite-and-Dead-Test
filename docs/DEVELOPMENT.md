@@ -66,7 +66,8 @@ How a change is tested:
 | Python | 3.12 | |
 | [py65](https://github.com/mnaberez/py65) | 1.x | `pip install py65`: the 6502 core in the simulator |
 | [Pillow](https://python-pillow.org/) | 13 | `pip install pillow`: the documentation pictures |
-| [NumPy](https://numpy.org/), [soundfile](https://github.com/bastibe/python-soundfile) | | only `tools/mkhello.py`, to remake the "hello" sample |
+| [NumPy](https://numpy.org/), [soundfile](https://github.com/bastibe/python-soundfile) | | only `tools/mkhello.py` and `tools/mkwords.py`, to remake the "hello" sample and the words' bytes |
+| [Kokoro](https://github.com/hexgrad/kokoro) (Kokoro-82M) | 0.9.4 | only `tools/mkvoice.py`, to remake the words' recordings: in a venv of its own, outside the repo (`pip install kokoro==0.9.4`: torch, misaki, spaCy; the weights from Hugging Face on first use) |
 | MiSTer Atari800 core | | the hardware tests (with an SIO adapter for real machines) |
 
 ## Building
@@ -455,7 +456,7 @@ tail):
 | 80 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
 | 81 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
 | 82-87 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0+ANT+GTI, 46 lines, and OF0+POK+PIA, 45). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
-| 88-111 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 137,319 bytes in 554 pages, in 24 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 88-111 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 137,529 bytes in 554 pages (Kokoro's voice; espeak's 137,319), in 24 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
 | 112 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
 | 113 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
 | 114 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
@@ -1461,13 +1462,15 @@ bits, as D0: `SG_BANK1NORAM_V16`); the 8K standalone takes all three
 image is byte-identical (763fc278...).
 
 **A pass** (the cartridge): the charge with the results up (1.0 s),
-"dead test pass" spoken with the screen off (1.3 s), then the hold
-(`spdone`, `ph_t`): the results again for 12.7 s, so the next round
-starts 15.0 s after they first showed (Mike, 2026-11-27: "hold the dead
-test pass 15s total"; 13.7 s of it on the screen; held so in every round,
-his answer 4 of 2026-11-27): at 17.44 s from power-on in the simulator,
-18.19 s on an XL/XE (until the flow-first plan's Task 2 that was the
-hand-over's time; 17.45 s and 18.20 s before FX8's order, a frame later;
+"dead test pass" spoken with the screen off (1.2 s; espeak's 1.3 s),
+then the hold (`spdone`, `ph_t`): the results again for 12.7 s, so the
+next round starts 14.9 s after they first showed (Mike, 2026-11-27:
+"hold the dead test pass 15s total", 15.0 s with espeak's words; 13.7 s
+of it on the screen; held so in every round, his answer 4 of
+2026-11-27): at 17.35 s from power-on in the simulator, 18.09 s on an
+XL/XE (17.44 s and 18.19 s with espeak's words; until the flow-first
+plan's Task 2 that was the hand-over's time; 17.45 s and 18.20 s before
+FX8's order, a frame later;
 17.19 s and 17.70 s before stage A's second reads, FX7; 16.87 s before
 the serial console, whose nine lines go out first, 0.35 s; 4.17 s with
 no hold, 9.18 s with the 6 s one of a commit before). The hold is
@@ -1502,12 +1505,15 @@ the PIA's A0 at 0 from 30 s), and a good machine loops until a fresh
 press (`loop-good`, `go-pass-key`). Y bit 7 (a release seen) starts clear
 each round, so a key held across rounds goes on only once let go and
 pressed again. A round, `DEADBK` to `DEADBK` in the simulator: a pass
-17.44 s (XL3 18.19 s), bank 2 D4 17.84 s (18.57 s), POKEY out 18.13 s
-(18.99 s), no RAM 49.69 s (55.82 s); each with its title screen for the
+17.35 s (XL3 18.09 s), bank 2 D4 17.70 s (18.45 s), POKEY out 18.13 s
+(18.99 s), no RAM 49.48 s (55.65 s) (with Kokoro's words; espeak's made
+them 17.44, 18.19, 17.84, 18.57, 49.69 and 55.82 s; POKEY out speaks
+none); each with its title screen for the
 RAM test (1.26 s) and the screen off for stage A and the console. Every
 check that reaches the full diag on a passing machine now presses a key
 in the first round's hold, `GO8M` (`carttest.py`: `3F` at `T_GO` 17.34 s
-for 0.1 s, the old hand-over less 0.1 s; the hand-over at 17.35 s, and
+for 0.1 s, the old hand-over less 0.1 s, since Kokoro's words the hold's
+last frame on a 400/800; the hand-over at 17.35 s, and
 the suite, its key still down for its first 0.1 s, 0.2-0.3 s slower to
 its summary, so its times are about 0.1 s later than before on a 400/800
 and 0.55 s sooner on an XL/XE; the checks that pressed at 20 s in a
@@ -1842,8 +1848,9 @@ and each display bank of the ROM phase its own line.
   hand-over, and anything from the standalone, the tapes and the disks.
 - **Time:** 2,178 cycles a byte at least.
   - A pass's nine lines: 282 bytes, 0.35 s, before the results show.
-    The hold is 14.98 s from the results' first frame (15.00 before:
-    its four parts end on frames) and 13.68 s on the screen.
+    The hold is 14.89 s from the results' first frame (14.98 with
+    espeak's longer "dead test"; 15.00 before the console: its four parts
+    end on frames) and 13.68 s on the screen.
   - A fault with RAM: 0.36 s more of its words' dark spell, a round.
   - No RAM: the round's three lines 0.05 s, a ROM line or a chip line
     0.02 to 0.05 s (43 bytes at most). A 400/800's round is 0.3 s
@@ -1856,19 +1863,43 @@ and each display bank of the ROM phase its own line.
   the word banks moved up one, and 13 banks are free.
 - **Checks:** `con-*` (below); `sim.py`'s `serial:` lines.
 
-**The words** (`tools/mkwords.py`, espeak-ng 1.52.0, the settings in
-`words/words.txt`; a `<name>.wav` there replaces a word) are 4-bit levels
-at 15.7 kHz (a sample a scan line; low-passed at 0.45 x that), stored
-with holds (below). A word's samples are whole pages of 512 (33 ms), the
-padding at level 0. `mkwords.py` also
+**The words** (`tools/mkwords.py`, from each word's recording,
+`words/<name>.wav`: Kokoro-82M's voice af_heart, **The voice** below; a
+recording of one's own may take a word's place) are 4-bit levels at 15.7
+kHz (a sample a scan line; low-passed at 0.45 x that), stored with holds
+(below). A word's samples are whole pages of 512 (33 ms), the padding at
+level 0. `mkwords.py` also
 writes `build/words-preview.wav`: every word as the Atari plays it,
 decoded from the files. 36
-words: v0.15's 22, the ROM phase's 10 (the letters C-F, "not atari",
+words (`words/words.txt`, in the order they are packed): v0.15's 22, the ROM phase's 10 (the letters C-F, "not atari",
 "unknown", "unstable", "swapped", "wrong set", "not checked"),
 over-voltage's "check the power supply" (one word, `check_supply`: see
 [Over-voltage first](#over-voltage-first)) and POKEY's parts' "random",
 "timer" and "and" (see [POKEY's parts named](#pokeys-parts-named)).
 
+- **The voice** (2026-12-14; espeak-ng 1.52.0 before, which Mike heard as
+  "1970's texas instruments"): Kokoro-82M (hexgrad, Apache-2.0 weights and
+  library; its G2P misaki, Apache-2.0, tags with spaCy's
+  `en_core_web_sm`, MIT; every word is in misaki's dictionary, so its
+  espeak-ng fallback is never used), the voice af_heart: Mike's pick by
+  ear of seven, for clarity, through `mkwords.py`'s own chain (the
+  "hello"'s was tried and not taken), plain (the gate off). The voice's
+  own tempo (speed 1.0: "the tool makes the tempo, not us").
+  `tools/mkvoice.py` makes the 44 recordings, `words.txt`'s 36 and D3's
+  8 (in `words/`, not in `words.txt` until D3 speaks them), the same
+  bytes every time (the seed 0 before every utterance; kokoro 0.9.4):
+  run it under a Python with kokoro (a venv of its own, kept outside the
+  repo: torch and the weights are about 1.4 GB), then `mkwords.py`.
+  Three are made their own way: "zero page" from its phonemes
+  (`[zero](/zˈɪɹO/) [page](/pˈAdʒ/)`: said as words, page's j is faint
+  and the 4 bits cut it, "zero pay"; the d and the zh as two sounds are
+  what Mike heard as "page"); "not atari" from "not" and "atari" each
+  said alone, joined 40 ms apart (in the phrase the t of "not" flaps,
+  "nadda-tari"; "atari" pinned to /ətˈɑɹi/); "six" cut from its first s
+  to its last (Kokoro murmurs before and after it). The words are 0.1
+  s shorter than espeak's as a rule (`check_supply` 0.39 s, "six" 0.23
+  s; "not atari" 0.13 s longer), their bytes about the same: 137,529
+  against 137,319, 24 banks either way.
 - **No clicks.** Every word's own samples start and end at level 0, the
   level of a voice that is off, with a 5 ms ramp to and from the middle
   (8), as the "hello" does. The player sets AUDC1 to $10 (volume-only,
@@ -1881,12 +1912,15 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   closure the level sits still for 50 to 2,000 samples, and a word's
   padding is level 0. A word's file (`words/<name>.bin`) is bytes of two
   samples, high nibble first, or a hold: `$F0` (`WHOLD`: a step from
-  level 15 to 0, which no word has; the largest step is 11), then a
+  level 15 to 0, which no word has; the largest step is 14, random's d), then a
   count, 1-255: the level stays that many scan lines. The samples that
   come out are the same as stored plain, one for one, on the same scan
   lines, and a word lasts exactly as long (its padding is kept, as
-  holds), so no timed check moved. 108,324 of the 336,384 samples are in
-  6,763 holds: 127,556 bytes where plain storage took 168,192.
+  holds), so no timed check moved. 108,324 of the 336,384 samples were in
+  6,763 holds: 127,556 bytes where plain storage took 168,192 (espeak's
+  33 words). Kokoro's 36: 60,398 of 317,952 samples in 4,376 holds,
+  137,529 bytes for 158,976 plain (its quiet flickers between levels 7
+  and 8, the gate's work, below).
   `mkwords.py`'s `encode` writes the fewest bytes these rules allow, and
   `build.py`'s `word_holds` stops the build on a file that breaks one the
   player rests on:
@@ -1900,11 +1934,11 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
 - **The gate** (built, off): before the holds, `mkwords.py` can set
   every stretch of 16 samples or more that stays within levels 7-8 to
   level 8, the ramps left alone. The faint flicker between a vowel's
-  pulses goes quiet: 42,979 samples change, each by one level, and the
-  33 words take 18 banks in place of 22 (built and played by `--words`
-  once, 2026-12-12). It is off until Mike has listened
-  (`A-today-15k7.wav` against `B-gated-15k7.wav`, the bank plan's
-  previews). To turn it on: `# gate: on` in `words/words.txt` (the one
+  pulses goes quiet: on espeak's 33 words 42,979 samples changed, each
+  by one level, 18 banks in place of 22 (built and played by `--words`
+  once, 2026-12-12); on Kokoro's 36, 22 banks in place of 24 (2026-12-14,
+  `word_layout` on the gated files). Off: Mike took the plain words
+  with the voice (2026-12-13). To turn it on: `# gate: on` in `words/words.txt` (the one
   line), `python tools/mkwords.py`, the build; then `deadtest.py --words`
   and `rid-speak`'s count of AUDC1 writes measured again (it will be
   lower: fewer changes of level). `mkwords.py --gate` and `--no-gate` try
@@ -2034,8 +2068,9 @@ set bit shifted out, any left is a second part).
   screen is the loop's first (below); the turns' plain screens don't
   carry it.
 
-**The words.** "check the power supply" is one word, `check_supply` (1.57
-s, 9,764 bytes with its holds, `words.txt`'s last). Two things are its own:
+**The words.** "check the power supply" is one word, `check_supply` (1.17
+s, 7,556 bytes with its holds, Kokoro's; espeak's 1.57 s, 9,764 bytes).
+Two things are its own:
 
 - **No key stops it** (`build.py`'s `NOKEY_WORDS`; `speak.asm`'s
   `WPAGEQ`, `WPAGE` without the keys' look). With GTIA out CONSOL and
@@ -3035,8 +3070,9 @@ before the hold).
         fault's phrase, then `spdone` as for `SPK_PICK`); passing, the tune
         as before. Checks: `ov-pokeyt4` (`firstword('check_supply')`, then
         "gtia bad"), `ov-pokeyt4-noram`, `-xl` (then "bank one no ram").
-        Such a round is 1.6 s longer, so `ho-ramchips-row12`, `-xl`
-        (GTIA dead and timer 4 dead) press at `T_T4OVGO`, 24.5 s.
+        Such a round is 1.6 s longer (1.2 s with Kokoro's shorter
+        word), so `ho-ramchips-row12`, `-xl` (GTIA dead and timer 4 dead)
+        press at `T_T4OVGO`, 24.5 s.
       - **The counts' watchdog** (T11-3). The heartbeat is timer 2, so a
         timer 4 dying alone in the middle of a count left its wait for
         good (older than this task). Each count (`skret`'s notes and gaps,
@@ -4867,7 +4903,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `lineshow.asm` (the two ways to show a ROM-phase line: `KSETUP`, `KTIMER`, `KBEAT`, and the plain show's `PSTURN` and `PS_KEYS`), `romid/plain.asm` (a plain bank), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_FRAME`, `P_LINE`, `P_PIAF` (the suite's `piachk` and the cartridge's boot use it too); and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/`; made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `lineshow.asm` (the two ways to show a ROM-phase line: `KSETUP`, `KTIMER`, `KBEAT`, and the plain show's `PSTURN` and `PS_KEYS`), `romid/plain.asm` (a plain bank), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_FRAME`, `P_LINE`, `P_PIAF` (the suite's `piachk` and the cartridge's boot use it too); and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/` (each word's recording, `.wav`, and its bytes, `.bin`; `words.txt`); made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/deadtest/romid/` | the 8 Mbit's ROM phase (see [The ROM phase](#the-rom-phase-8-mbit-no-ram)): `common.asm` (the turn list, `RIDGO`, `RIDEND`), `logic.asm` (the read steps, the machine test), `turn.asm` (a display bank), `chips.asm` (the chip checks in registers), `rspeak.asm` (the speech bank; the suite's "hello" after its code since BB1) |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
@@ -4875,7 +4911,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cosimproof.py` and `cosimtable.py` (the lockstep run against the A8PicoCart fork's hardware log, row by row, on the bench, and its table: [the proof](#cycle-exact-mode)), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkwords.py`, `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cosimproof.py` and `cosimtable.py` (the lockstep run against the A8PicoCart fork's hardware log, row by row, on the bench, and its table: [the proof](#cycle-exact-mode)), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkvoice.py` (the words' recordings, Kokoro's: outside the build), `mkwords.py` (the words' bytes), `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -6670,6 +6706,14 @@ everything, the same test numbers everywhere.
     for dates, systems and part numbers.
 - **The "hello" recording:** `En-us-hello.ogg` by Dvortygirl, on
   Wikimedia Commons, public domain; prepared by `tools/mkhello.py`.
+- **The spoken words' voice:** [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+  by hexgrad, the voice af_heart (the weights and the
+  [kokoro](https://github.com/hexgrad/kokoro) library, Apache-2.0), its
+  G2P [misaki](https://github.com/hexgrad/misaki) (Apache-2.0) and
+  spaCy's [en_core_web_sm](https://github.com/explosion/spacy-models)
+  (MIT): generation-time tools only (`tools/mkvoice.py` makes
+  `src/deadtest/words/<name>.wav` with them; nothing of theirs is in the
+  release files). The words were espeak-ng's before 2026-12-14.
 - **Tools:** [MADS](https://github.com/tebe6502/Mad-Assembler) by Tomasz
   Biela (Tebe); [py65](https://github.com/mnaberez/py65) by Mike
   Naberezny; [Pillow](https://python-pillow.org/).

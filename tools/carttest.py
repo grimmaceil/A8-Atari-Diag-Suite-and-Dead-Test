@@ -59,7 +59,12 @@ KEYS4 = ['--kb', '3F:20:0.2,3F:25:0.2,3F:30:0.2,3F:35:0.2']
 # 400/800 are about 0.1 s later than they were, on the XL/XE about 0.55 s
 # sooner (the RAM summary's charge at 32.79 s and 37.59 s, ho-none: 32.69
 # s and 38.14 s before). Measured on the build of Task 2;
-# a task that moves the pass measures it again (the plan's Tasks 2, 16). A
+# a task that moves the pass measures it again (the plan's Tasks 2, 16).
+# Kokoro's words (task HW) end the pass 0.09 s sooner, 17.35 s and 18.09 s
+# (its "dead test" 0.10 s shorter): the key now comes in the 400/800's
+# hold's last frame, still seen there (the hand-over at 17.35 s as
+# before, measured), so T_GO stays and no suite time moves; a pass a frame
+# shorter would need it 0.1 s sooner and the suite's times again. A
 # check with a --kb of its own puts GO8M's key in front of its keys (one
 # --kb: the simulator takes the last).
 T_GO = 17.34

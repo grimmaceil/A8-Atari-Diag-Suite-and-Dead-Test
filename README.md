@@ -312,6 +312,12 @@ screen and the beeps said.
     *Atari 8-bit Operating Systems* (OSROMS.TXT);
   - the "hello" recording: `En-us-hello.ogg` by Dvortygirl, Wikimedia
     Commons, public domain;
+  - the dead test's spoken words: the voice af_heart of
+    [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad
+    (its weights and the `kokoro` library Apache-2.0), with its G2P
+    [misaki](https://github.com/hexgrad/misaki) (Apache-2.0) and spaCy's
+    `en_core_web_sm` (MIT): tools used once, on a PC, to make the words'
+    recordings (`tools/mkvoice.py`); none of them is in the release files;
   - the [MiSTer Atari800 core](https://github.com/MiSTer-devel/Atari800_MiSTer)
     and [AspeQt](https://sourceforge.net/projects/aspeqt/), which the
     testing relies on;

@@ -448,7 +448,10 @@ RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "E
 unstable" (an unstable OS chip, by its letter: D, E or F, C on an XL/XE;
 the first one, and before "ROM not there"), "antic bad", "G T I A bad",
 "pokey random and timer one bad" (POKEY by its parts: see **POKEY's
-part**, above), "P I A bad".
+part**, above), "P I A bad". The voice is a natural one, recorded once
+on a PC (Kokoro-82M's "Heart" voice) and played by POKEY as 4-bit sound,
+at its own pace; "zero page" ends in the "j" of "page", made clear so
+the Atari's 16 levels keep it.
 
 **One fault a round.** A round beeps and speaks one fault, the first
 that failed in this order: bank 1 (with zero page, the stack page, or no
@@ -1646,6 +1649,10 @@ data sheets.
   the next: the Altirra Hardware Reference Manual's section 4.10, "End-of-
   frame anomaly" (p 78),
   <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
+- **The voice.** The spoken words are Kokoro-82M's voice af_heart (an
+  open text-to-speech model, Apache-2.0):
+  <https://huggingface.co/hexgrad/Kokoro-82M>; it turns text into sounds
+  with misaki: <https://github.com/hexgrad/misaki>.
 - **The one-bit speaker.** The Atari's keyboard speaker (ROM magazine,
   1984): <https://www.atarimagazines.com/rom/issue4/keyboard_speaker.php>.
   CONSOL bit 3, and the XL/XE's through the TV:

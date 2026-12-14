@@ -7,6 +7,38 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **A natural voice** (task HW; Mike, of espeak's words: "This sounds
+    like 1970's texas instruments. Do better!"). The 8 Mbit cartridge's
+    spoken words are now Kokoro-82M's voice af_heart (an open model,
+    Apache-2.0), his pick by ear, at the voice's own pace, through the
+    words' own filter and stored as before (4 bits, a sample a scan
+    line, with holds; the gate off).
+    - "zero page" is said from its phonemes, the d and the zh of "page"
+      as two sounds (as words Kokoro's j was too faint for 4 bits: "zero
+      pay"); "not atari" is its two words said alone and joined (in the
+      phrase the t of "not" became "nadda-tari"); "six" is cut from its
+      first s to its last (the voice murmurs before and after it).
+    - Their bytes are about the same (137,529 against 137,319): 24 word
+      banks as before, twelve banks free (116-127).
+    - `tools/mkvoice.py` makes the 44 recordings (`words/<name>.wav`:
+      the 36 words and D3's 8, not spoken yet) the same, byte for byte,
+      every time, under a Python with kokoro 0.9.4 kept outside the repo;
+      `tools/mkwords.py` makes the words' bytes from them (espeak-ng is
+      gone from it).
+    - The words are about 0.1 s shorter than espeak's, so what follows
+      them comes sooner: a pass's next round 0.09 s ("dead test" 0.10 s
+      shorter; the hold itself as long), a round with no RAM 0.2 s.
+    - Checks, re-timed by measurement: "check the power supply" whole at
+      1.1 s of its 1.17 (`ov-*`; 1.5 s of espeak's 1.57); `show-pass`
+      14.89 s from the results to the next round (14.98);
+      `np-pia-code-noram`'s window 0.6 s sooner (its words before the
+      turns 0.59 s shorter); `rid-speak`'s count of the middle level
+      9,800 (10,918 measured; 9,700 of 10,811); `deadtest.py --words`'
+      largest step 14 (the d of "random"; espeak's words had 11).
+      `np-a0-b1bad` fails on a stray row 9-14 at two looks running, not
+      one: a look now falls in the frame a turn's screen comes on in,
+      which the simulator reads from the pointer as it is then
+      (`outcycle`'s rule).
   - **Six more cartridge banks freed; the self-check covers the plain
     banks** (the bank-budget study's BB2). Nothing the cartridge shows,
     says or plays changes.

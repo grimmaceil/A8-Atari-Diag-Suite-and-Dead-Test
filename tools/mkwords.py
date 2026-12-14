@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""The dead test's spoken words (8 Mbit cartridge): each word made once with
-the espeak-ng speech synthesizer (its output is free to use), cleaned up as
-the "hello" recording is (tools/mkhello.py: high-pass, the word only,
-presence, compression), low-passed at 0.45 x the rate and resampled to one
-sample a scan line (15.7 kHz), rounded to 4 bits (a POKEY voice's volume,
-0-15), stored with holds (encode(), below), and committed:
+"""The dead test's spoken words (8 Mbit cartridge): each word's recording,
+src/deadtest/words/<name>.wav (Kokoro-82M's voice af_heart: tools/mkvoice.py;
+or one's own), cleaned up as the "hello" recording is (tools/mkhello.py:
+high-pass, the word only, presence, compression), low-passed at 0.45 x the
+rate and resampled to one sample a scan line (15.7 kHz), rounded to 4 bits
+(a POKEY voice's volume, 0-15), stored with holds (encode(), below), and
+committed:
 
-  python tools/mkwords.py            all the words, with espeak-ng
+  python tools/mkwords.py            all the words (words.txt's)
   python tools/mkwords.py bank       just these (the preview: just these)
   python tools/mkwords.py --gate     with the gate on, whatever words.txt
   python tools/mkwords.py --no-gate  says, or off (to try it, to compare)
@@ -25,7 +26,7 @@ sample a scan line (15.7 kHz), rounded to 4 bits (a POKEY voice's volume,
 The holds (run lengths: Task W of the specific-diagnoses plan). Speech is
 mostly waiting: between a vowel's pulses and in a stop's closure the level
 sits still for 50 to 2,000 samples. A byte value no pair of samples makes,
-$F0 (a step from level 15 to 0: the largest step in any word is 11), says
+$F0 (a step from level 15 to 0: the largest step in any word is 14), says
 "the next byte is a count, 1-255: hold the level that many scan lines". The
 samples that come out are the same, one for one, on the same scan lines.
 encode()'s rules, which the player (src/deadtest/speak.asm), the build
@@ -41,18 +42,17 @@ encode()'s rules, which the player (src/deadtest/speak.asm), the build
     player looks at the keys after a plain byte only, so a key is seen 257
     scan lines (16 ms) after it went down at most.
 
-The gate ("# gate: on" in words.txt; off as committed: Mike has not
-listened to it yet): before the holds, every stretch of GATE_RUN samples or
+The gate ("# gate: on" in words.txt; off as committed: Mike took the
+plain words with the voice, 2026-12-13): before the holds, every stretch of GATE_RUN samples or
 more that stays within levels 7-8 becomes level 8 (the middle: silence),
 the ramps left alone. The faint flicker between a vowel's pulses and in a
-closure goes quiet; about 13% of the samples change, each by one level, and
-the words take 18 banks in place of 22. To turn it on: that one line in
+closure goes quiet (on espeak's words 13% of the samples changed, each
+by one level, 18 banks in place of 22; on Kokoro's 36, 22 in place of
+24). To turn it on: that one line in
 words.txt, this tool, the build; then measure deadtest.py's rid-speak count
 of AUDC1 writes again (fewer) and run --words.
 
-A word's WAV may be put at src/deadtest/words/<name>.wav to use instead of
-the synthesizer (Mike's own recording, say): it is cleaned up the same way.
-The word list and the synthesizer's settings are src/deadtest/words/words.txt.
+The word list is src/deadtest/words/words.txt.
 
 Every word starts and ends at level 0, the level of a voice that is off,
 with a 5 ms ramp to and from the middle (8: silence) in its own samples, as
@@ -61,9 +61,7 @@ player (src/deadtest/speak.asm) never steps the level by itself.
 tools/build.py packs the words into the word banks (word_layout).
 Needs numpy (mkhello.py's own needs; the build needs neither).
 """
-import subprocess
 import sys
-import tempfile
 import wave
 from pathlib import Path
 
@@ -74,7 +72,6 @@ from mkhello import clean, lowpass, resample   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 WORDS = ROOT / 'src' / 'deadtest' / 'words'
-ESPEAK = Path(r'C:\Program Files\eSpeak NG\espeak-ng.exe')
 RATE = 15700.0                  # a sample every scan line (NTSC)
 MID = 8                         # the middle level: silence
 PAGE = 512                      # a word's samples: whole pages of this many
@@ -85,29 +82,18 @@ PREV = 3                        # the preview: each sample this many times (47.1
 
 
 def wordlist():
-    """words.txt: '# espeak-ng: ...' (the synthesizer's settings), '# gate:
-    on' or 'off', then 'name: text' lines. Returns the words, the settings,
-    the gate."""
-    out, opts, gated = [], [], False
+    """words.txt: '# gate: on' or 'off', then 'name: text' lines. Returns
+    the names, the gate."""
+    out, gated = [], False
     for line in (WORDS / 'words.txt').read_text(encoding='utf-8').splitlines():
-        if line.startswith('# espeak-ng:'):
-            opts = line.split(':', 1)[1].split()
-        elif line.startswith('# gate:'):
+        if line.startswith('# gate:'):
             word = line.split(':', 1)[1].strip()
             if word not in ('on', 'off'):
                 sys.exit(f"words.txt: '# gate: {word}': on or off")
             gated = word == 'on'
         elif line.strip() and not line.startswith('#'):
-            name, text = (s.strip() for s in line.split(':', 1))
-            out.append((name, text))
-    return out, opts, gated
-
-
-def synth(text, opts):
-    with tempfile.TemporaryDirectory() as tmp:
-        f = Path(tmp) / 'w.wav'
-        subprocess.run([str(ESPEAK), *opts, '-w', str(f), text], check=True)
-        return readwav(f)
+            out.append(line.split(':', 1)[0].strip())
+    return out, gated
 
 
 def readwav(f):
@@ -209,17 +195,15 @@ def make(d, sr, gated=False):
 
 
 def main():
-    words, opts, gated = wordlist()
+    words, gated = wordlist()
     args = sys.argv[1:]
     gated = '--gate' in args or gated and '--no-gate' not in args
     pick = {a for a in args if a not in ('--gate', '--no-gate')}
     preview, total = [], 0
-    for name, text in words:
+    for name in words:
         if pick and name not in pick:
             continue
-        own = WORDS / f'{name}.wav'
-        d, sr = readwav(own) if own.exists() else synth(text, opts)
-        packed, q = make(d, sr, gated)
+        packed, q = make(*readwav(WORDS / f'{name}.wav'), gated)
         (WORDS / f'{name}.bin').write_bytes(packed)
         preview.append(np.array(decode(packed)))
         total += len(packed)
