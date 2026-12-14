@@ -31,7 +31,7 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 - **Now:** the specific diagnoses (`docs/superpowers/plans/2026-12-12-specific-diagnoses.md`):
   - D1, over-voltage first ("MANY FAULTS: CHECK THE POWER SUPPLY"): done, v0.16.7;
   - Task W, room for D2-D3's words: the words stored with holds (run lengths): done, v0.16.8. The same samples on the same scan lines; the 33 words take 22 banks in place of 28, so 8 banks were free (120-127) where 2 were;
-  - the gate (it quiets the faint flicker between a vowel's pulses: Kokoro's 36 words 22 banks in place of 24): built and off; Mike took the plain words with the voice (2026-12-13). One line in `src/deadtest/words/words.txt` turns it on;
+  - the gate (it quiets the faint flicker between a vowel's pulses: Kokoro's 36 words 22 banks in place of 24): built and off; Mike took the plain words with the voice (2026-12-13). Gone since the flow-first plan's Task 12: its pin does the same at level 7, for the console speaker;
   - D2, POKEY's fault named by part (`POKEY      BAD: RANDOM, TIMER 1`; "pokey timer four bad"): done, v0.16.9. Its three words and POKEY's plain bank took three banks: five are free (123-127);
   - D4, row 22 with bank 1 bad: built, for the next deploy. The keys row says `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` (the design's `BANK 1 BAD: NO GO ON  SELECT=TONES` had no room for `OPTION=FLASH`); `NO RAM` only with no RAM anywhere. A 16K machine with bank 1 bad says it too;
   - D3, ANTIC's, GTIA's and the PIA's faults named by part (after D4: its words and speech nodes wait on room).
@@ -73,11 +73,17 @@ words on the speaker, the final review), and takes their colour table and the sp
   F13), P1 (the PIA's probe reads what it keeps there twice before it puts it back: one
   misread can't pass a bad bank 2 any more; deployed, v0.16.14), 11 (POKEY out shows every
   result while its code plays, then the lines; POKEY lost in a round's wait starts the round again
-  at once, the last known gap; timer 4 dead keeps the keyboard and the words; built and checked,
-  not yet deployed). Task 10 was built early, as the POKEY-out plan's P1.
+  at once, the last known gap; timer 4 dead keeps the keyboard and the words; deployed,
+  v0.16.15), 12 (the words on the console speaker too, so POKEY out still talks: d3's Task 19
+  and the gap roadmap's D20, pulled forward; only a keyboard key stops a word now, START and fire
+  act between words; the words pinned so the speaker rests in a silence, 22 word banks in place
+  of 24; the speaker's round's end in a second bank, room for Tasks 13-15; built and checked, for
+  the next deploy). Task 10 was built early, as the POKEY-out plan's P1.
 - **On `_diag`:** v0.16.14 (Task P1).
-- **Next:** Task 11's review, then Tasks 12-22: the words on the speaker, the inputs, the ROM
-  stability (16 passes), the suite.
+- **Next:** Task 12's review, then Tasks 13-22: the inputs, the ROM stability (16 passes), the
+  suite. For Mike's ear (Task 12): the words on the 800's own speaker and in the 800XL's TV sound
+  with POKEY good and with "POKEY out" on the MiSTer; POKEY's words with the pin against v0.16.19's
+  (`word-previews/speaker/`).
 - **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
   (`python tools/bench.py --build`: every suite in about 5 minutes, was 73; `--deploy` too to deploy),
   and the MiSTer fault core's GHDL simulation runs there too, many cases at once. See `docs/DEVELOPMENT.md`,

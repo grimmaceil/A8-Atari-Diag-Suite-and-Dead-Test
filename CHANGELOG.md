@@ -7,6 +7,47 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The words on the console speaker too: POKEY bad still talks**
+    (the flow-first plan's Task 12, F7; d3's Task 19 and the gap
+    roadmap's D20 pulled forward; Mike: "if pokey is bad can you still
+    talk in the console instead"). The 8 Mbit cartridge's dead test plays
+    every word on POKEY and, at the same time, on the console speaker: a
+    one-bit copy (each sample's top bit to CONSOL bit 3), the 400/800's
+    speaker in the case, the XL/XE's in the TV's sound beside POKEY's.
+    - With POKEY out the words are heard on the speaker alone: at the
+      code's end the fault ("pokey bad"; with no RAM "bank one no ram",
+      after "check the power supply": POKEY out and no RAM are two
+      parts), and with no RAM every test's line. They need the machine's
+      line clock: checked first by ANTIC's line counter (a new probe,
+      `P_WSYNC`). The words come at the code's end, not its first pause,
+      so its pauses stay as they were (with no RAM and many faults, the
+      RAM's screen). A round is longer by its words (with RAM about
+      1.4 s; with no RAM about 10 s, every line spoken).
+    - Only a keyboard key without SHIFT stops a word (SKSTAT reading
+      exactly $FB three times running: Mike's F2, call C7). START and fire
+      act between words: they no longer cut a word short, nor skip a
+      line's words when held (so GTIA out, reading them pressed at random,
+      can't cut the words either).
+    - The words are pinned for the speaker: every faint stretch (levels
+      7-8 for 1 ms or more) is held at 7, the speaker's rest, so its copy
+      doesn't chatter in a silence, and the ramps go to 7. On POKEY 11.4%
+      of the samples move by one level, all in those stretches (the old
+      gate's rule, at 7: the gate is gone). 12% fewer bytes: 22 word banks
+      in place of 24. Previews for the ear in `word-previews/speaker/`.
+    - The speaker's round's end moved to a second bank (`SPKBK2`, ruling
+      T11-2: room for Tasks 13-15 in the speaker's bank, 559 -> 1,040
+      bytes free). 13 banks free (115-127).
+    - `build.py --nospkwords` builds POKEY alone (its build stays in
+      `build/`).
+    - Checks: `wd-spk`, `-xl`, `wd-spk-quiet`, `wd-nopokey`, `-xl`,
+      `wd-nopokey-ram`, `-xl`, `wd-start-noskip`, `-xl`, `wd-fire-noskip`,
+      `wd-key-stops`, `-xl`; `--words` (the speaker's bit on each sample's
+      scan line, the pin, C7's one read), `--static`'s `static_spkbk2`;
+      `wd-nogtia-words`, `-xe` are known gaps until Task 13 (with GTIA out
+      the tune restarts on SELECT's noise). Re-measured: POKEY out's
+      cycles, `ov-pokeyout-*` (their words now), `spk-goodpokey*` (the
+      speaker set only inside words), `rid-keyword` (a keyboard key),
+      `rid-held-fire`, `-start` (every line spoken).
   - **A natural voice** (task HW; Mike, of espeak's words: "This sounds
     like 1970's texas instruments. Do better!"). The 8 Mbit cartridge's
     spoken words are now Kokoro-82M's voice af_heart (an open model,

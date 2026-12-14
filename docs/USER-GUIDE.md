@@ -404,8 +404,9 @@ to read them (they are on the screen for nearly 14 s of it). Then it
 tests again: the next round (see **Round after round**, below). It
 doesn't go on by itself: its keys row says `ANY KEY=GO ON
 SELECT=TONES OPTION=FLASH`, and a key, START or fire goes on to the RAM
-test at once, any time the results are up. A key pressed while "dead test
-pass" is spoken only cuts the words short; the next press goes on. (The
+test at once, any time the results are up. A keyboard key pressed while
+"dead test pass" is spoken only cuts the words short, and START or fire
+then does nothing (they don't stop a word); the next press goes on. (The
 standalone dead test's pass stays on its screen, with no keys row.) On a
 fault it turns red, plays its code and says it, round after round:
 
@@ -542,8 +543,8 @@ test's border stays black while it tests (no room).
   them (each part's line, as with no RAM: see [With no RAM at
   all](#with-no-ram-at-all)), but not while the PIA's code plays at the
   last line (about 11 s): press once the next line or the next round's
-  results show. A key while "P I A bad" is spoken stops it and starts the
-  lines again from the first, where the next press goes on. (Up to
+  results show. A keyboard key while "P I A bad" is spoken stops it and
+  starts the lines again from the first, where the next press goes on. (Up to
   version 0.16.12 a key in those lines did nothing.)
   A PIA whose select line lets go only after the round checked it (a
   contact that lets go once the machine is warm) is met at the fault's
@@ -565,16 +566,25 @@ tests run; test 1 then names the chip's fault again.
 Either way, **SELECT** or down plays the code again from the start, and
 **OPTION** or up turns the screen off while held (the whole screen is the
 border's flashes). Neither ever goes on. On the 8 Mbit cartridge a key
-(a keyboard key, START or fire) also stops the spoken fault at once: with
+without SHIFT on the keyboard also stops the spoken fault at once: with
 the RAM good a new press then goes on (with the PIA bad, a press in the
 next round's results: nothing is kept in a bad PIA, so the round carries
 on as if the words had ended), with it bad the round carries on as if
 the words had ended. A key held down stops each word as it starts, so
-you hear nothing of it.
+you hear nothing of it. START and fire don't stop a word (v0.16.20):
+they act between words, as SELECT and OPTION do, so a GTIA that is out
+and reads START or fire as pressed can't cut the words short.
+
+**The words on the speaker too** (the 8 Mbit cartridge, v0.16.20). Every
+spoken word plays on POKEY and, at the same time, on the console speaker
+(below): a one-bit copy of it, rougher than POKEY's voice but still the
+words. On a 400 or 800 that is the speaker inside the case; on an XL/XE
+it is in the TV's sound beside POKEY's. So with POKEY out the words are
+still heard, on the speaker alone.
 
 **With POKEY out: beeps on the speaker, then every test on its own
-screen, by itself.** The tune, the words and the
-timing of the screens are all POKEY's, the sound chip's. So before them
+screen, by itself.** The tune and the timing of the screens are
+POKEY's, the sound chip's. So before them
 the cartridge's dead test checks that POKEY is there (its random-number
 register held still reads $FF eight times running) and that its timer
 runs (its flag up, then down in time, then up again). If either fails,
@@ -627,20 +637,27 @@ round after round:
    `RAM: STACK BAD` or the first bad bit) and the same bottom line. (With
    no RAM and another part bad as well, `MANY FAULTS: CHECK THE POWER
    SUPPLY` comes first and the RAM's screen after the code's notes.)
-3. Every other test on a screen of its own, about 4.7 s each: the OS
+3. The fault spoken, on the console speaker alone (v0.16.20; the screen
+   is dark while the words play): with RAM, "pokey bad"; with no RAM,
+   "bank one no ram" (or the first bad bit); with another part bad as
+   well (no RAM with POKEY out is two parts) "check the power supply"
+   first. They need the machine's line clock (ANTIC's): it is checked
+   first, and with it bad there are no words.
+4. Every other test on a screen of its own, about 4.7 s each: the OS
    ROM's parts (`OS $D800`, `OS $E000`, `OS $F000` on a 400/800; `OS
    $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
    says `BAD: NOT THERE`) and `PIA`. These are the lines of [With no RAM at
    all](#with-no-ram-at-all), and with POKEY out they come with the RAM
    good too. Each screen is the title, the line, and the same bottom
    line; the line shows 1.5 s, blinks once, and stays 3 s more. With no
-   RAM they start at the code's second pause, a few seconds sooner.
-4. The next round. A round takes about 52 s on a 400/800 and 58 s on an
-   XL/XE (about 42 s and 48 s with no RAM).
+   RAM they start at the code's second pause, a few seconds sooner, and
+   each line is spoken too, on the speaker (5.5 to 6 s a line); with RAM
+   they are silent, as they are with POKEY good.
+5. The next round. A round takes about 53 s on a 400/800 and 60 s on an
+   XL/XE (about 52 s and 59 s with no RAM, the lines spoken).
 
-Nothing is spoken (the words are POKEY's; words on the console speaker
-come in a later build) and nothing goes out on the serial console (POKEY
-is the serial port). To leave, turn the machine off. If the PIA is bad as
+The words are on the speaker alone, and nothing goes out on the serial
+console (POKEY is the serial port). To leave, turn the machine off. If the PIA is bad as
 well, the round is the bad-PIA round's (see [The PIA's register
 selects](#the-pias-register-selects)): with
 bank 1 good the same results screen, its RAM line `RAM: BANK 1 PASS, 2-3
@@ -659,7 +676,7 @@ else `START=GO ON  SELECT=TONES  OPTION=FLASH`. Between the beeps a key
 keys are looked at once a beep, so hold the key until it goes on (a
 second or so). After the code the fault is spoken, as with a good POKEY
 ("pokey timer four bad": its voice needs only its other timers), then the
-next round; a key while the words play only stops them. With bank 1,
+next round; a keyboard key while the words play only stops them. With bank 1,
 zero page or the stack bad it never goes on. With no RAM anywhere, after
 the words come the lines of [With no RAM at all](#with-no-ram-at-all):
 each on the plain screen, spoken, POKEY's naming its part, then the next
@@ -671,8 +688,11 @@ another part is bad as well, the words begin with "check the power
 supply" (see [Many faults at once: check the power supply
 first](#many-faults-at-once-check-the-power-supply-first)). A POKEY whose
 timer 2 is dead goes the same way (the
-tune and the lines need it too), with no words (they need it) and
-`START=GO ON  SELECT=TONES  OPTION=FLASH` (its keyboard isn't trusted).
+tune and the lines need it too), with no words after the code (POKEY's
+voice is checked on timers 1 and 2) and
+`START=GO ON  SELECT=TONES  OPTION=FLASH` (its keyboard isn't trusted);
+with no RAM its lines are spoken all the same (a line's words need only
+the line clock, which the machine's line counter proves too: v0.16.20).
 
 A POKEY that goes out in the middle of a round is caught within a frame
 when the round is timing a note, a pass's hold or a fault's quiet on it
@@ -766,15 +786,18 @@ line stuck on the whole bus, for one. The power supply is still the
 first thing to check, because it is the cheapest check and the one that
 keeps doing harm.
 
-**With POKEY out too** there are no words (they are POKEY's). With RAM
+**With POKEY out too** the words come on the console speaker alone,
+after the code (v0.16.20; before, none): "check the power supply", then
+the first bad part. With RAM
 that passed, the results screen of **With POKEY out** above has the
 verdict under its title all round: `MANY FAULTS: CHECK THE POWER
 SUPPLY`, then `POKEY BAD: BEEPS ON THE SPEAKER`, the RAM's line and the
 rest. With no RAM the round's first screen is the verdict's: the title,
 `MANY FAULTS: CHECK THE POWER SUPPLY`, `POKEY BAD: BEEPS ON THE SPEAKER`
 and the bottom line, while the code beeps on the speaker; after its
-notes the screen with the RAM's line follows, and then every other test
-on a screen of its own. With POKEY there but a part of it bad, the
+notes the screen with the RAM's line follows, then the words ("check the
+power supply", "bank one no ram"), and then every other test on a screen
+of its own, each spoken. With POKEY there but a part of it bad, the
 verdict is under the title all round too (the results screen with RAM,
 the speaker's screen without), and after the code "check the power
 supply" is spoken first, then the first bad part (POKEY's voice needs only
@@ -783,7 +806,7 @@ its other timers).
 **With GTIA out** a 400/800 or a 130XE reads its console keys at random:
 the screen flickers, and the code starts again and again (the machine
 takes SELECT for pressed). The words at the start of the round are the
-part to listen for.
+part to listen for. (They play whole: START and fire stop no word.)
 
 The standalone dead test doesn't have this.
 
@@ -867,8 +890,9 @@ runs, and looks at the timer again every frame while the line is up. If
 either fails, the line goes on a plain screen: the title row and the
 line alone, drawn by ANTIC by itself, without the RAM rows above it,
 for a time the processor counts. It stays about 1.5 s, is spoken if
-POKEY's voice and the line clock still work, then stays about 3 s more
-(about 4.7 s in all when it isn't spoken). That covers:
+the line clock works (timed on POKEY's timers, or, failing that, by
+ANTIC's line counter: with POKEY out on the speaker alone), then stays
+about 3 s more (about 4.7 s in all when it isn't spoken). That covers:
 
 - POKEY going out in the middle of a round (the round starts again on
   the speaker, within a frame where it was timing a note or a hold on
@@ -915,15 +939,17 @@ aren't read while the PIA fails its check (they would read as held).
 **The keys with no RAM.** Nothing goes on to the RAM test: the tests
 can't run without RAM.
 
-- A keyboard key, START or fire **while a line is being spoken** stops
-  the word and starts the lines again from the first (one during the
-  spoken fault stops it and goes straight to the first line). While a
-  line is on the screen, before its words or after them, these keys do
-  nothing: they work for the 1 to 2 s the words take.
-- One **already held down** when a line would be spoken leaves that line
-  unspoken, and the lines go on: a stuck key can't hold them up. They
-  still show, one by one, each for the same 4.5 s, and the tune still
-  plays between rounds; the spoken fault is not heard.
+- A keyboard key (one without SHIFT) **while a line is being spoken**
+  stops the word and starts the lines again from the first (one during
+  the spoken fault stops it and goes straight to the first line). While
+  a line is on the screen, before its words or after them, it does
+  nothing: it works for the 1 to 2 s the words take. START and fire don't
+  stop a word (v0.16.20; before, they did as a key).
+- A keyboard key **already held down** when a line would be spoken leaves
+  that line unspoken, and the lines go on: a stuck key can't hold them
+  up. They still show, one by one, each for the same 4.5 s, and the tune
+  still plays between rounds; the spoken fault is not heard. START or
+  fire held down changes nothing: every line is spoken.
 - **SELECT** or down, while a line is on the screen (before its words or
   after them), starts the round again (the RAM test, then the tune); while
   the tune plays, the tune again from its start.
@@ -1632,7 +1658,12 @@ data sheets.
   read 1 while their interrupts are disabled (p 123: how the dead test
   tells a POKEY's keyboard it can trust, with timer 4 dead, from a bus
   that reads anything); the serial port (section 5.6), whose output goes
-  only out of the SIO jack, so the machine itself can't check it.
+  only out of the SIO jack, so the machine itself can't check it; the
+  keyboard's status, SKSTAT ($D20F: bit 2 low while a key is down, bit 3
+  while SHIFT is, the serial port's and the keyboard's error bits latched
+  low), whose exact $FB, read three times running, is the only thing that
+  stops a spoken word (a key without SHIFT; a bus with no POKEY reads $FF
+  or anything).
 - **The power supply.** The 800XL's resin-filled supply ("ingot",
   C061982) failing high and taking chips with it, as owners report it:
   <https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,
@@ -1649,6 +1680,11 @@ data sheets.
   the next: the Altirra Hardware Reference Manual's section 4.10, "End-of-
   frame anomaly" (p 78),
   <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
+  Its line sync, WSYNC, lets the processor go on at cycle 105 of the line
+  and VCOUNT steps at cycle 111 (the same manual; Altirra's own kernel
+  notes it), so a read right after a sync sees the line's count: how the
+  dead test checks the words' clock with POKEY out (VCOUNT standing and
+  stepping by one, line after line).
 - **The voice.** The spoken words are Kokoro-82M's voice af_heart (an
   open text-to-speech model, Apache-2.0):
   <https://huggingface.co/hexgrad/Kokoro-82M>; it turns text into sounds

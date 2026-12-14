@@ -394,6 +394,9 @@ GTIA's speaker (CONSOL bit 3, $D01F) is in the sound log: each write that
 changes CONSOL is an event (--events), and the speaker: line at the end
 gives the beeps it made (changes of bit 3 no more than 10 ms apart are one
 beep; its pitch from their count over its length).
+A cartridge's bank switch is an event too, $D500 (CCTL) with the bank or
+$80 for off, at its scan line (the cartridge: line's, to the line: the
+checks' word spans, the flow-first plan's Task 12).
 POKEY's serial output (SEROUT, $D20D) is a stream: every byte written
 there is kept, and at the end each line of it (ended CR LF) is printed as
 "serial: <text>", in the order sent, a byte that isn't printable ASCII (or
@@ -912,6 +915,9 @@ class Atari:
             on, bank = (not a & 0x80, a & 0x7F) if big else (not a & 0x10, a & 0x0F)
             if (on, bank) != (self.caron, self.carbank):
                 self.carlog.append((self.line, f'bank {bank}' if on else 'off'))
+                # (and in the events, CCTL's: the bank, $80 off, to the scan
+                # line: the checks' word spans, the flow-first plan's Task 12)
+                self.events.append((self.line, 0xD500, bank if on else 0x80))
                 if on and v is not None:
                     self.carwr.append((self.line, bank, v))
                 elif on and self.cycle_sink is not None:   # (--cycles: a read switched it
@@ -2572,7 +2578,8 @@ def _main():
                     help='.atr: SECTOR[:TIMES],... sectors that fail to read (once, or TIMES times)')
     ap.add_argument('--bss', type=lambda x: int(x, 0),
                     help='where the program keeps its BSS page, for the end report (the 32k+ image: its BSS label)')
-    ap.add_argument('--events', help='write every logged register write (line, register, value) to this file')
+    ap.add_argument('--events', help='write every logged register write (line, register, value) to this '
+                    'file; a bank switch as $D500, the bank ($80 off)')
     ap.add_argument('--font', help="the suite's own font (1K, tools/mkfont.py's build/sfont.bin): "
                     'a font: line for every character shown whose glyph differs from it '
                     "(where the screen's font isn't the OS ROM's)")

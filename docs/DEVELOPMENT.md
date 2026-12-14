@@ -263,9 +263,9 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run from bank 4 to bank 111, test 2's, with the chip probes,
-is 112, the dead test's speaker bank 113 and the bad-PIA round's two 114
-and 115 in this build; banks 116-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+test's banks run from bank 4 to bank 109, test 2's, with the chip probes,
+is 110, the dead test's speaker bank 111, the bad-PIA round's two 112
+and 113 and the speaker's second 114 in this build; banks 115-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
 simulator runs (`deadtest.py --layout` checks its type and that the two
@@ -456,12 +456,13 @@ tail):
 | 80 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
 | 81 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
 | 82-87 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0+ANT+GTI, 46 lines, and OF0+POK+PIA, 45). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
-| 88-111 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), 137,529 bytes in 554 pages (Kokoro's voice; espeak's 137,319), in 24 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 112 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 113 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 114 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 115 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 116-127 | free (12) |
+| 88-109 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 22 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 110 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 111 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 112 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 113 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 114 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2). No font, no display list: entered with the screen off |
+| 115-127 | free (13) |
 
 The bank-budget study's BB1 freed three banks with no
 change to what anything does: the "hello" went from bank 4 into the
@@ -1883,7 +1884,8 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   `en_core_web_sm`, MIT; every word is in misaki's dictionary, so its
   espeak-ng fallback is never used), the voice af_heart: Mike's pick by
   ear of seven, for clarity, through `mkwords.py`'s own chain (the
-  "hello"'s was tried and not taken), plain (the gate off). The voice's
+  "hello"'s was tried and not taken), plain (the gate off; since the
+  flow-first plan's Task 12 pinned for the console speaker, below). The voice's
   own tempo (speed 1.0: "the tool makes the tempo, not us").
   `tools/mkvoice.py` makes the 44 recordings, `words.txt`'s 36 and D3's
   8 (in `words/`, not in `words.txt` until D3 speaks them), the same
@@ -1899,13 +1901,16 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   to its last (Kokoro murmurs before and after it). The words are 0.1
   s shorter than espeak's as a rule (`check_supply` 0.39 s, "six" 0.23
   s; "not atari" 0.13 s longer), their bytes about the same: 137,529
-  against 137,319, 24 banks either way.
+  against 137,319, 24 banks either way (22 since the pin, the flow-first
+  plan's Task 12: below).
 - **No clicks.** Every word's own samples start and end at level 0, the
-  level of a voice that is off, with a 5 ms ramp to and from the middle
-  (8), as the "hello" does. The player sets AUDC1 to $10 (volume-only,
-  level 0) before a word and leaves it there after: it never steps the
-  level itself. A key that stops a word brings the level down a step
-  every 10 scan lines from where it was (`sp_key`).
+  level of a voice that is off, with a 5 ms ramp to and from level 7 (the
+  middle before the flow-first plan's Task 12, 8: now 7, so the console
+  speaker's bit stays clear through the ramps), as the "hello" does. The
+  player sets AUDC1 to $10 (volume-only, level 0) before a word and leaves
+  it there after: it never steps the level itself. A key that stops a
+  word brings the level down a step every 10 scan lines from where it was
+  (`sp_key`), the speaker at rest at once.
 - **The holds** (run lengths; the specific-diagnoses plan's Task W,
   2026-12-12, which made room for D2-D3's words: 28 word banks to 22).
   Speech is mostly waiting: between a vowel's pulses and in a stop's
@@ -1920,7 +1925,8 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   6,763 holds: 127,556 bytes where plain storage took 168,192 (espeak's
   33 words). Kokoro's 36: 60,398 of 317,952 samples in 4,376 holds,
   137,529 bytes for 158,976 plain (its quiet flickers between levels 7
-  and 8, the gate's work, below).
+  and 8); pinned (Task 12, below), 92,148 in 4,050 holds, 121,002 bytes:
+  22 banks.
   `mkwords.py`'s `encode` writes the fewest bytes these rules allow, and
   `build.py`'s `word_holds` stops the build on a file that breaks one the
   player rests on:
@@ -1931,31 +1937,61 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
     from the word's end;
   - a plain byte follows every hold, never another hold (the keys,
     below).
-- **The gate** (built, off): before the holds, `mkwords.py` can set
-  every stretch of 16 samples or more that stays within levels 7-8 to
-  level 8, the ramps left alone. The faint flicker between a vowel's
-  pulses goes quiet: on espeak's 33 words 42,979 samples changed, each
-  by one level, 18 banks in place of 22 (built and played by `--words`
-  once, 2026-12-12); on Kokoro's 36, 22 banks in place of 24 (2026-12-14,
-  `word_layout` on the gated files). Off: Mike took the plain words
-  with the voice (2026-12-13). To turn it on: `# gate: on` in `words/words.txt` (the one
-  line), `python tools/mkwords.py`, the build; then `deadtest.py --words`
-  and `rid-speak`'s count of AUDC1 writes measured again (it will be
-  lower: fewer changes of level). `mkwords.py --gate` and `--no-gate` try
-  it whatever the line says.
+- **The pin** (the flow-first plan's Task 12, 2026-12-14; d3's design,
+  "Both outputs at once": "the word files are made with near-middle
+  samples pinned to 7, so the top bit doesn't chatter in a silence"). The
+  player copies each sample's top bit to the console speaker (below). The
+  levels are rounded straight to 16, so silence sits on the line between
+  7 and 8, and every faint stretch (between a vowel's pulses, in a
+  closure, a word's lead-in) flickers 7, 8, 7: on the speaker a chatter in
+  every silence (8,191 of the 36 words' 60,812 changes of bit 3 came
+  where the word is under 1/25 of full scale). So before the holds
+  `mkwords.py` sets every stretch of 16 samples (1 ms) or more that stays
+  within levels 7-8 to 7, and the ramps go to and from 7: 7 such changes
+  are left. On POKEY 11.4% of the samples move by one level (the
+  stretches' 8s, and the ramps' tops), none where the word is louder: its
+  faint flicker goes quiet too. It is the old gate's rule (the
+  specific-diagnoses plan's Task W: the same stretches made 8, built and
+  left off, Mike taking the plain words, 2026-12-13) at 7, so the gate
+  went (`# gate:` in `words.txt`, `--gate`, `--no-gate`). The bytes 12%
+  fewer, 22 banks in place of 24. Previews for the ear: POKEY before and
+  after, the speaker without and with the pin
+  (`word-previews/speaker/`, not in git). `deadtest.py --words` checks
+  it: the ramps under 8, no 8 in a stretch of 16 or more within 7-8.
 - **The player** (`speak.asm`, in every word bank) runs with no RAM and
   the screen off: without a pointer every page of 256 bytes has its own
-  loop (`WPAGE`, 78 bytes: X the index, a WSYNC before each sample, the
-  keys after each plain byte), so a whole page costs 334 bytes and a bank
-  holds 23. A word's first page is the short one: its loop starts X
+  loop (`WPAGE`, 90 bytes: X the index, a WSYNC before each sample, its
+  top bit to the speaker after it, the key after each plain byte), so a
+  whole page costs 346 bytes and a bank holds 22. A word's first page is
+  the short one: its loop starts X
   part-way (`WPAGE address,start`), from an address that much before its
   bytes. A hold is the loop's `wp_h`: its count in A (no register is
   free: X the index, Y the next node, S bank 1's result), a WSYNC write
-  for each scan line, AUDC1 untouched. The player stops on a
-  keyboard key, START or fire (SKSTAT bit 2, CONSOL bit 0, TRIG0:
-  `ANYKEY`'s inputs), ending the phrase with node 1 (Y = 1), which says
-  it: no PIA bit since the flow-first plan's Task 8 (PBCTL bit 1 before).
-  **A key during a hold is seen after it:** the keys are looked at after
+  for each scan line, AUDC1 and CONSOL untouched.
+  **Both outputs** (the flow-first plan's Task 12, F7; d3's design, "Both
+  outputs at once"; Mike: "if pokey is bad can you still talk in the
+  console instead"): after each sample's AUDC1 write, `and #8` /
+  `sta CONSOL`: the level's top bit (8 or more) on the console speaker,
+  bits 0-2 written 0 (the console keys' lines let go: the AHRM, p 436).
+  Two instructions, 6 cycles, A alone; 10 bytes a page loop. A one-bit
+  copy of the word: on a 400/800 the speaker in the case, on an XL/XE in
+  the TV's sound with POKEY's. Timed by WSYNC alone, so with POKEY out
+  the word plays on the speaker by itself. `build.py --nospkwords` builds
+  the player without it (`SPKWORDS` 0, POKEY alone, d3's P8; its build
+  stays in `build/`, `--deploy` refuses it), the banks packed as for that
+  loop (`W_SPK`, `W_SPKFIX`).
+  **A key without SHIFT stops a word** (call C7; Mike's F2: only a probed
+  keyboard key; START and fire act between words): SKSTAT read exactly
+  $FB (a key down, no SHIFT, no serial error latched, the port idle) on
+  three reads running, one read when it isn't. A bus with no POKEY on it
+  can't give it: an XL/XE's reads $FF, a 400/800's floating one $D2 or
+  anything (three $FB running about 1 time in 2^24 a look). A held SHIFT
+  or a latched serial error stops no word. Before Task 12 the player
+  stopped on a keyboard key, START or fire (`ANYKEY`'s inputs: GTIA out
+  on a 400/800 cut every word at random). A stop ends the phrase with
+  node 1 (Y = 1), which says it: no PIA bit since the flow-first plan's
+  Task 8 (PBCTL bit 1 before).
+  **A key during a hold is seen after it:** the key is looked at after
   a plain byte's two samples, so a key that goes down in a hold is seen
   when the hold is over and the plain byte after it is played, 257 scan
   lines (16 ms) later at most.
@@ -1969,8 +2005,9 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   start (`WSTART`, then its pages) or, entry 0, a word going on from the
   bank before. The
   bank change inside a word is an ordinary XBANK to the next bank's $A003
-  (`WNEXT`), and the next sample still comes on the next scan line: 82
-  cycles from one WSYNC to the next at most, of a line's 105
+  (`WNEXT`), and the next sample still comes on the next scan line: 76
+  cycles from one WSYNC to the next at most (82 before Task 12's key
+  look: one SKSTAT read with no key, three reads before), of a line's 105
   (`deadtest.py --words` counts them). A bank's words start at $A100 or
   later (`W_CODEMIN`), so a short first page's address is never below the
   cartridge.
@@ -2084,8 +2121,9 @@ Two things are its own:
   that flag reads anything), and goes on to the tune (`sh_ovn`).
 
 The fault's own phrase follows at the first pause as before (`spkf`:
-"G T I A bad"). With POKEY out nothing is spoken: the words are timed on
-POKEY, and the speaker has none yet (the flow-first plan's Task 12).
+"G T I A bad"). With POKEY out the code's end speaks, on the speaker
+alone (the flow-first plan's Task 12): "check the power supply", then the
+fault's phrase.
 
 **The speaker's bank** (POKEY bad, so one part): with bank 1 bad always
 over-voltage; with the RAM passed, any second bit. So POKEY out with any
@@ -2880,10 +2918,11 @@ before the hold).
     takes a turn's nodes for its own phrases' and PACTL bit 1, the ROM
     phase's flag, for "START released"; a POKEY that came back in a
     POKEY-out round's turns with the RAM good played wrong words, and a
-    press then handed over. A turn with RAM is silent until Task 12
-    gives it words; no simulator model brings POKEY back, so no check
-    runs it), `P_POKEY0`, then
-    `P_LINE`, then no input held (`ANYKEY`), then the PIA good
+    press then handed over. A turn with RAM stays silent: Task 12 gave
+    the turns the speaker's voice with no RAM only; no simulator model
+    brings POKEY back, so no check runs it), `P_POKEY0`, then
+    `P_LINE` (or, either failing, `P_WSYNC`: Task 12, below), then no key
+    without SHIFT held (C7's read; `ANYKEY` before Task 12), then the PIA good
     (`P_PIAF`, since the flow-first plan's Task 8: every word comes back
     through the show bank's `spk_n`, which sends it on to `NOPIABK` with
     the PIA bad, where a turn's node would be taken for its own; the PIA's
@@ -2952,10 +2991,10 @@ before the hold).
   - **A known gap until Task 11** (`pk-late-pass-xl-nokey`): on an
     XL/XE's $FF bus a POKEY lost in a pass's hold left the pass up until
     START or fire. Task 11's heartbeat cured it (below).
-  - **Not built here:** the words on the console speaker (Task 12); a
-    bad-PIA round's `RAM: SEE THE PIA LINE`; F4's warnings. (Stage A's
-    results page, the RAM screen's heartbeat and the bad-PIA round's
-    turns came with Tasks 8, 9 and 11.)
+  - **Not built here:** a bad-PIA round's `RAM: SEE THE PIA LINE`; F4's
+    warnings. (Stage A's results page, the RAM screen's heartbeat and the
+    bad-PIA round's turns came with Tasks 8, 9 and 11; the words on the
+    console speaker with Task 12, below.)
   - **The rest of Task 11** (the flow-first plan's; 2026-12-13):
     - **The results page** (call C16; review I4). `conbank.asm`, at a
       round's start (Y 0): POKEY's probes first now (`cb_go`:
@@ -3122,7 +3161,108 @@ before the hold).
     the same to the hundredth. (Since Task 11 the rounds with no RAM reach
     their turns at the code's second pause, about 2 s sooner: 42.19 s,
     48.26 s and 47.57 s, the first turn at 9.02 s, 9.38 s and 9.22 s; with
-    RAM as before.)
+    RAM as before. Since Task 12, below, the code's end speaks first:
+    with RAM 52.80 s, 59.77 s and 58.90 s, the first turn at 19.64 s,
+    20.92 s and 20.53 s; with none, the lines spoken too, 52.25 s, 59.32 s
+    and 58.56 s, the first turn at 11.67 s, 12.06 s and 11.86 s.)
+  - **The words on the speaker** (the flow-first plan's Task 12, F7,
+    2026-12-14; d3's Task 19 moved in; Mike: "if pokey is bad can you
+    still talk in the console instead"). The word player writes each
+    sample's top bit to the console speaker too (`speak.asm`: **The
+    words**, its player and its pin, above), so where POKEY is out the words
+    still play, on the speaker alone. Where they are spoken:
+    - **The code's end** (`SPKBK2`, `spkbank2.asm`): with POKEY out (the
+      out rule, `P_POKEYOUT`, asked there) and ANTIC's line sync (`P_WSYNC`,
+      below) the show bank's phase 0 with A `SPK_PICK` (its `spkf`: the
+      fault's phrase from the results; through the console bank, whose
+      lines go to no POKEY), or `SPK_OV` in an over-voltage round ("check
+      the power supply" first: with no RAM always, POKEY out and the RAM
+      being two parts). The show bank's `spdone` then finds POKEY's timer
+      out (`P_TIMER`): with no RAM anywhere the ROM phase (`rid_go`), else
+      back to `SPKBK2` with Y 1 (`sd_nr`; before, the next round), whose
+      out rule sends it on to the turns (F14), with no words again. At the
+      code's end, not at its first pause where POKEY's own voice speaks
+      (`sk_pa`, unchanged): so the code's pauses stay as they were (with no
+      RAM in an over-voltage round the RAM's screen, the specific-diagnoses
+      plan's Task D1), and the voice is asked in one place. A POKEY that is
+      there with its timers 1 and 2 dead (`--pokeyt2dead`) speaks nothing
+      after its code, as before: its `spdone` would find timer 4 running and
+      wait on timer 2's heartbeat, which can't come.
+    - **The turns** (`romid/turn.asm`'s `rd_v`): POKEY's voice probe
+      (`P_POKEY0`, `P_LINE`), or, either failing, `P_WSYNC`: the line clock
+      by VCOUNT. Nothing after a turn's phrase waits on POKEY's timers, so
+      there one rule serves POKEY out (the speaker alone) and a POKEY with
+      its timers dead (its volume-only voice needs no timer). Then the key
+      look before a phrase is C7's (a key without SHIFT, three reads), not
+      `ANYKEY` (START and fire stop no word now, so they don't skip a
+      phrase either). Still with no RAM anywhere only: a turn with RAM is
+      silent (the show bank's `spk_n` can't tell a turn's node from its
+      own phrases' with RAM; F14's turns with RAM good stay silent: for a
+      ruling, not built).
+    - **`P_WSYNC fail`** (A, X; `probe.asm`; call C6): one line sync a try
+      and VCOUNT read right after it, before its step at cycle 111 (VCOUNT
+      counts lines in twos, so from line to line it stands and steps by
+      one in turn): the phase found in two or three syncs, then 16 stands
+      and 16 steps of exactly one (at the frame's end 131 or 156 reads 0),
+      else fail; 35 syncs, 2.2 ms. A WSYNC that doesn't hold the CPU (no
+      ANTIC), a stuck VCOUNT, a bus of $FF or $D4 fail; a varying one about
+      1 time in 2^256. One sync a try (not two) and every read the
+      instruction right after its sync (the `inx` before it), so with the
+      MiSTer's turbo, where the read can come before the wait, it is still
+      on the sync's own line before cycle 111 (`sim.py --realline
+      --turbo`: one line a try at 1x to 4x).
+    - **The bank move** (ruling T11-2: `SPKBK`'s 1K floor stands for new
+      work): the speaker's round's end (`spk_end`'s out rule and masks,
+      `sq_eo`'s `P_PIAF`, `RIDGO`) went from `SPKBK` to `SPKBK2`, the
+      bank after `SPKNPBK` (C15), with the speaker's words. `SPKBK`'s
+      `spk_end` is now the screen off and XBANK to it (Y 0), and its second
+      pause with no RAM goes there too. Its pass way (three pauses) went:
+      the speaker's round is always a fault (FX1's guard). `SPKNPBK` keeps
+      its own end, byte for byte. `SPKBK2` shows nothing (no font, no
+      display list); `deadtest.py --static`'s `static_spkbk2` walks it.
+    - **Room** (bytes free; before -> after): `SPKBK` 559 -> 1,040,
+      `SPKBK2` 7,308 (276 instructions); the show bank 332 (one operand:
+      `sd_nr`'s bank); the XL/XE display banks 834 -> 754, the 400/800's
+      2,751 -> 2,683 and 1,549 -> 1,469, the chips' turns 40 to 80 fewer
+      (`P_WSYNC`, C7's look); the word banks 24 -> 22 (the pin); banks free
+      12 -> 13 (115-127). The XL/XE display banks were under the plan's 1K
+      floor before (834).
+    - **Measured** (above): every POKEY-out round is longer by its words
+      (with no RAM by every line's: a turn 4.7 s and its words, 5.5 to 6.1
+      s), so `outcycle()` takes a turn's words out of its length and its
+      looks (the screen is off while they play), and the cycles `OUT800`,
+      `OUT800N`, `OUTXL`, `OUTXE`, `NORAM800`, `NORAMXL`, `NORAMXE` were
+      measured again.
+    - **Checks:** `wd-spk`, `-xl` (CONSOL bit 3 changes 200 times or more in
+      every word with no RAM: 484 at the fewest, "e"), `wd-spk-quiet` (none
+      in a word's first and last 8 ms from its sound's start and end: the
+      ramps; the speech starts 11.4 ms in at the soonest), `wd-nopokey`,
+      `-xl` (the PIA's line on the speaker alone), `wd-nopokey-ram`, `-xl`
+      ("pokey bad" at the code's end), `wd-start-noskip`, `-xl`,
+      `wd-fire-noskip` (START or fire in the first ROM line's first word,
+      `T_WORD` 11.45 s, `T_WORDXL` 11.65 s: the word whole), `wd-key-stops`,
+      `-xl` (a key cuts it: covers); helpers `wordspans()` (a word's span
+      to the scan line: `sim.py` logs every bank switch as a `$D500` event
+      now), `spk_in_words()`, `spk_ramps_quiet()`, `word_whole()`,
+      `word_cut()`, `spk_only_words()`; `carttest.py`'s `spkevents()` takes
+      the words' CONSOL writes out of every `sim.speaker()` reader, so the
+      beeps' checks see beeps alone. `wd-nogtia-words`, `-xe` are known gaps
+      for Task 13 (with GTIA out on a varying bus the tune restarts on
+      SELECT's noise before any turn). Re-measured, each with its reason in
+      its comment: the cycles above, `ov-pokeyout-*` (their words; with
+      GTIA out too `spoken()` alone: the speaker is GTIA's),
+      `spk-goodpokey*` (CONSOL set only inside words), `pd-out-*-noram`
+      (POKEY's line later), `rid-speak` (the middle level's writes, 8,053
+      with the pin: 7,200 at least), `rid-keyword` (a keyboard key, not
+      START), `rid-held-fire`, `-start` and `con-held` (every line spoken),
+      `plainshow()` (row 9 at two looks running, as `outcycle()`: a turn's
+      first frame). `--static`: `static_spkbk2`, `static_pia_writes`
+      (`P_PIAF` once in `SPKBK`, once in `SPKBK2`), `dead_stems()`;
+      `--layout`: `SPKBK2` after `SPKNPBK`, no font.
+    - **Mutants** (`--nodeploy`, then restored): the CONSOL write dropped in
+      one word bank (101's: d and e): `wd-spk`, `-xl` fail; the old key
+      look back (START stopping a word): `wd-start-noskip` and `--words`
+      fail.
   - Checks: `pk-out`, `-xl`, `-xe`, `pk-noram`, `-xl`, `-xe`,
     `pk-out-b2d4`, `pk-out-allheld`, `-xl`, `-noram`, `pk-out-start`,
     `pk-out-noise-s1` to `-s3`, `pk-t4-key`, `-xl`, `pk-dead-t4-key`,

@@ -23,12 +23,15 @@
 ; past it).
 ; With POKEY out (the POKEY-out plan's Task P2) every show is the plain
 ; one (P_TIMER fails), the plain bank reads no input, and here none is
-; read either: rd_v's P_POKEY0 or P_LINE fails before its ANYKEY, and
-; rdisp's keys are the kernel show's.
-; A key, START or fire held when the phrase would start: no phrase, the
-; line just stays for the hold's ~3 s (so every line is on the screen ~4.5
-; s, spoken or not). The same when the page (below) doesn't read back
-; from the PIA: no phrase, so a machine with no PIA still gets every line.
+; read either but the word player's own key (rd_v), and rdisp's keys are
+; the kernel show's. Since the flow-first plan's Task 12 its line is spoken
+; all the same, on the console speaker alone (rd_vs: ANTIC's line sync by
+; VCOUNT, P_WSYNC).
+; A key without SHIFT held when the phrase would start (C7's read, the one
+; the word player stops on; START and fire no longer stop a word, Mike's
+; F2): no phrase, the line just stays for the hold's ~3 s. The same when
+; the page (below) doesn't read back from the PIA: no phrase, so a machine
+; with no PIA still gets every line.
 ; In both, OPTION or up turns the screen off while held, and SELECT or
 ; down starts the round again (RIDEND: the RAM test, then the tune); a
 ; fresh key, START or fire goes on to the suite with bank 1 proved (rdisp:
@@ -242,15 +245,21 @@ rd_t	KBEAT rs_pl,4,2,frame
 ; rd_v: the line's ~1.5 s are up (Y = r; from the plain show too, ri_v):
 ; its phrase, if the voice probe passes (probe.asm; call C6): P_POKEY0
 ; (POKEY is there), P_LINE (WSYNC gives the line clock the samples are
-; paced by: timed on POKEY's timers 1+2), and no key, START or fire held
-; (asked last: with POKEY out nothing is read). Else straight to the hold.
+; paced by: timed on POKEY's timers 1+2); or, either failing, P_WSYNC
+; (the same line clock by ANTIC's VCOUNT: the flow-first plan's Task 12,
+; F7: the words on both outputs, so with POKEY out on the speaker alone;
+; and a POKEY there with its timers 1 and 2 dead still has its volume-only
+; voice, which needs no timer: nothing after a turn's phrase waits on
+; them); and no key without SHIFT held (C7's read, asked last; START and
+; fire stop no word). Else straight to the hold.
 ; And only with no RAM anywhere (every bank's mask nonzero): the show bank's
 ; spk_n sends a turn's nodes on to the speech bank on that condition alone,
 ; and with a bank good would take them for its own phrases' and PACTL bit
 ; 1, the ROM phase's flag, for "START released" (a POKEY that comes back
 ; in the turns of a POKEY-out round with the RAM good: fix round 1 of P2,
-; finding 4). So with RAM a turn has no words, until Task 12 gives it
-; them.
+; finding 4). So with RAM a turn has no words (the flow-first plan's Task
+; 12 gave the turns the speaker's voice with no RAM only: with RAM a turn's
+; node would need a mark the show bank's spk_n can tell, a ruling).
 ; And only with the PIA good (probe.asm's P_PIAF, before banks 2 and 3's
 ; masks are read from it: the flow-first plan's Task 8, its Task 9's rd_n
 ; rule brought forward): every word comes back to the show bank, whose
@@ -277,10 +286,19 @@ rd_v0
 	B1MASK
 	bne rd_vn
 rd_vr	jmp rd_h		; (bank 1 passed: no words)
-rd_vn	P_POKEY0 rd_h
-	P_LINE rd_h
-	ANYKEY rd_h		; a key, START or fire held already: no phrase
-	P_PIAF rd_vp,rd_vb,rd_vb
+rd_vn	P_POKEY0 rd_vs		; POKEY's voice (else rd_vs: the speaker's?)
+	P_LINE rd_vs
+rd_vk	lda SKSTAT		; a key without SHIFT held already (C7: SKSTAT $FB
+	cmp #$FB		; on three reads running): no phrase, which it
+	bne rd_vf		; would stop at once (and a stopped word starts the
+	lda SKSTAT		; turns again: held, they would never go on)
+	cmp #$FB
+	bne rd_vf
+	lda SKSTAT
+	cmp #$FB
+	bne rd_vf
+	jmp rd_h
+rd_vf	P_PIAF rd_vp,rd_vb,rd_vb
 rd_vb
 	.if RIDTURN=T_PIA
 	lda #0			; (the screen off: the words would turn it off,
@@ -324,16 +342,21 @@ rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 	ldx #RIDW1		; the speech bank (romid/rspeak.asm) plays the
 	jmp XBANK		; rest, then the hold
 rd_b	RIDPG0			; (the page out again, if it went in at all)
-rd_h	tya			; (the word player stops on what ANYKEY tests, and
-	ora #$80		; a stopped word starts the turns again: held, it
-	tay			; would never let them on): straight to the hold,
-	jmp rid_sh		; the line still on the screen
+rd_h	tya			; (no voice, or a key held: rd_vk) straight to the
+	ora #$80		; hold, the line still on the screen
+	tay
+	jmp rid_sh
 rd_x	lda #0			; the hold is over: the screen off, as a word leaves
 	sta DMACTL		; it (the next turn's first bank may be a read bank:
 	SETDL dtop		; no display list there), and the turn's end node:
 	ldy #RIDTD		; the speech bank goes on to the next turn
 	ldx #RIDSP
 	jmp XBANK
+; rd_vs: POKEY's voice probe failed (rd_v; the flow-first plan's Task 12):
+; ANTIC's line sync stepping VCOUNT (P_WSYNC), the phrase all the same (on
+; the speaker alone with POKEY out); no line sync: no words, the hold.
+rd_vs	P_WSYNC rd_h
+	jmp rd_vk
 
 	.if [RIDTURN=T_ANT] .or [RIDTURN=T_GTI]	; ANTIC's check: A against Y
 rid_id					; (romid/chips.asm)

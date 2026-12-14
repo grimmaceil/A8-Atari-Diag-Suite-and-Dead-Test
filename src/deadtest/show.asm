@@ -766,12 +766,15 @@ sd_f1	B1MASK
 ; timers 3+4: the flow-first plan's Task 11): the pass's hold and the
 ; fault's quiet wait are timed on it, so neither comes. A phrase the
 ; speaker's bank picked (its first pause, POKEY's voice working with its
-; timer 4 dead: spkbank.asm's sk_pa), or POKEY's timer lost while the
-; words played: with no RAM anywhere the ROM phase (rid_go: its turns on
-; the plain show, spoken: their voice probe is P_LINE, timers 1+2), else
-; the next round (main.asm's round: the RAM test again, then the
-; speaker's bank's code). The screen stays off (the words left it so;
-; neither way has this bank's display list).
+; timer 4 dead: spkbank.asm's sk_pa; or since the flow-first plan's Task
+; 12 POKEY out's, on the speaker alone at its code's end: spkbank2.asm),
+; or POKEY's timer lost while the words played: with no RAM anywhere the
+; ROM phase (rid_go: its turns on the plain show, spoken: their voice
+; probe is P_LINE, timers 1+2, or P_WSYNC), else the speaker's second bank
+; with Y 1 (SPKBK2: POKEY out, its turns after the code, F14; else the
+; next round, main.asm's round: the RAM test again, then the speaker's
+; bank's code). The screen stays off (the words left it so; neither way
+; has this bank's display list).
 sd_nt	B1MASK
 	beq sd_nr
 	B2MASK
@@ -779,8 +782,8 @@ sd_nt	B1MASK
 	B3MASK
 	beq sd_nr
 	jmp rid_go
-sd_nr	ldx #DEADBK
-	ldy #0
+sd_nr	ldx #SPKBK2
+	ldy #1
 	jmp XBANK
 sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 	ora #RS_Y

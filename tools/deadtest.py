@@ -330,6 +330,18 @@ def _firstword(name, t1, least, screens, events, out):
     return []
 
 
+def firstword_at(name, t, t0):
+    """('fn', ...): the first word from t0 s on is name, started at t s
+    (the cartridge A: line's hundredth, within 0.02 s)."""
+    return ('fn', t + 1, functools.partial(_firstword_at, name, t, t0))
+
+
+def _firstword_at(name, t, t0, screens, events, out):
+    got = [(a, w) for a, w in wordlog(out) if a >= t0]
+    return [] if got and got[0][1] == name and abs(got[0][0] - t) <= 0.02 else [
+        f'from {t0} s: the first word {got[0] if got else "none"}, not {name} at {t} s']
+
+
 def nowords(t1):
     """('fn', ...): no word started by t1 s (POKEY out: nothing is spoken)."""
     return ('fn', t1, functools.partial(_nowords, t1))
@@ -364,6 +376,151 @@ def wordcount(name, n, t1):
 def _wordcount(name, n, t1, screens, events, out):
     c = sum(1 for t, w in wordlog(out) if t <= t1 and w == name)
     return [] if c >= n else [f'by {t1} s: {name} started {c} times, not {n}']
+
+
+# The words on the console speaker too (the flow-first plan's Task 12, F7):
+# the word player writes each sample's top bit (bit 3 of its level) to
+# CONSOL bit 3 after its AUDC1 write. A word's span is the word banks'
+# time, to the scan line (sim.py's $D500 events: a bank switched in).
+LPS = carttest.LINES_PER_S
+
+
+def wordspans(events, out, t1):
+    """[(word name, first scan line, last)]: each word started by t1 s, from
+    the switch into its first word bank (from a bank that isn't one) to the
+    switch out of the word banks (a word that goes on in the next word bank
+    is one span); its name from the cartridge A: line (its bank and entry,
+    printed to the hundredth: the entry within 6 ms of the span's start;
+    None if none)."""
+    syms, words = ridsyms(), carttest.wordbanks()
+    word = {(v, syms[f'RIDWI_{k[5:]}']): k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
+    m = re.search(r'^cartridge A: (.*)$', out, re.M)
+    log = [(float(t), int(b), int(a)) for t, b, a in
+           re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')]
+    spans, at = [], None
+    for ln, r, v in events:
+        if r != 0xD500:
+            continue
+        if v in words and at is None:
+            at = (ln, v)
+        elif v not in words and at is not None:
+            if at[0] <= t1 * LPS:
+                hit = [(b, a) for t, b, a in log if b == at[1] and abs(t - at[0] / LPS) <= 0.006]
+                spans.append((word.get(hit[0]) if hit else None, at[0], ln))
+            at = None
+    return spans
+
+
+def spkchanges(events, l0, l1):
+    """The console speaker's changes (CONSOL bit 3) from scan line l0 to l1."""
+    bit, n = None, 0
+    for ln, r, v in events:
+        if r == 0xD01F:
+            if l0 <= ln <= l1 and bit is not None and v & 8 != bit:
+                n += 1
+            bit = v & 8
+    return n
+
+
+def spk_in_words(n, t1, words=None, t0=0):
+    """('fn', ...): every word started from t0 to t1 s (with words: those of
+    that phrase, where they are spoken one after another) is on the console
+    speaker too: CONSOL bit 3 changes n times or more inside its span
+    (wordspans()); at least one word."""
+    return ('fn', t1, functools.partial(_spk_in_words, n, t1, words, t0))
+
+
+def _spk_in_words(n, t1, words, t0, screens, events, out):
+    sp = [s for s in wordspans(events, out, t1) if s[1] >= t0 * LPS]
+    if words:
+        names = [s[0] for s in sp]
+        i = next((i for i in range(len(sp)) if names[i:i + len(words)] == list(words)), None)
+        if i is None:
+            return [f'{t0}-{t1} s: never spoken: {" ".join(words)} (spoken: '
+                    f'{" ".join(str(x) for x in names[:12])})']
+        sp = sp[i:i + len(words)]
+    if not sp:
+        return [f'{t0}-{t1} s: no word spoken']
+    few = [(w, a, spkchanges(events, a, b)) for w, a, b in sp if spkchanges(events, a, b) < n]
+    return [f'{w} at {a / LPS:.2f} s: the speaker changed {c} times in it, not {n} or more'
+            for w, a, c in few[:4]]
+
+
+def spk_ramps_quiet(secs, t1):
+    """('fn', ...): no click on the console speaker as a word starts or
+    ends: in every word started by t1 s (wordspans()), CONSOL bit 3 does
+    not change in its first secs from its sound's start (the first AUDC1
+    write of a level above 0: its ramp up from 0, mkwords.py) nor in its
+    last secs to its sound's end (the last AUDC1 write of level 0: its ramp
+    down), and changes in between (not quiet for want of a voice); at least
+    one word."""
+    return ('fn', t1, functools.partial(_spk_ramps_quiet, secs, t1))
+
+
+def _spk_ramps_quiet(secs, t1, screens, events, out):
+    sp, miss, k = wordspans(events, out, t1), [], round(secs * LPS)
+    if not sp:
+        return [f'by {t1} s: no word spoken']
+    for w, l0, l1 in sp:
+        lv = [(ln, v) for ln, r, v in events if r == AUDC1 and l0 <= ln <= l1 and v & 0xF0 == 0x10]
+        a = next((ln for ln, v in lv if v & 15), None)
+        z = next((ln for ln, v in reversed(lv) if v == 0x10), None)
+        if a is None or z is None:
+            miss.append(f'{w} at {l0 / LPS:.2f} s: no level written')
+        elif not spkchanges(events, a, z):
+            miss.append(f'{w} at {l0 / LPS:.2f} s: the speaker never changed in it')
+        elif spkchanges(events, a, a + k) or spkchanges(events, z - k, z):
+            miss.append(f'{w} at {l0 / LPS:.2f} s: the speaker changed in its first or last '
+                        f'{secs * 1000:.0f} ms')
+    return miss[:4]
+
+
+def wordlen(name):
+    """Word name's scan lines: its file's samples (levels())."""
+    return len(levels(name)[0])
+
+
+def word_whole(t):
+    """('fn', ...): the word playing at t s plays whole: its span
+    (wordspans()) as long as its file's samples, one a scan line, within 2
+    lines."""
+    return ('fn', t + 2, functools.partial(_word_whole, t, True))
+
+
+def word_cut(t):
+    """('fn', ...): the word playing at t s is cut short: its span ends
+    within 50 ms of t (a key without SHIFT: C7's read; then its level down
+    a step every WRAMP scan lines, 10 x 15 at most: 10 ms), well short of
+    its file's samples."""
+    return ('fn', t + 2, functools.partial(_word_whole, t, False))
+
+
+def _word_whole(t, whole, screens, events, out):
+    sp = [s for s in wordspans(events, out, t + 2) if s[1] <= t * LPS <= s[2]]
+    if not sp:
+        return [f'{t} s: no word playing']
+    w, a, b = sp[0]
+    n = wordlen(w) if w else None
+    if whole:
+        return [] if n is not None and abs(b - a - n) <= 2 else [
+            f'{w} at {a / LPS:.2f} s: {b - a} scan lines, not its {n}']
+    return [] if b <= (t + 0.05) * LPS and (n is None or b - a < n - 2) else [
+        f'{w} at {a / LPS:.2f} s: over at {b / LPS:.3f} s ({b - a} lines of {n}): not cut by '
+        f'{t + 0.05:.2f} s']
+
+
+def spk_only_words(t0, t1):
+    """('fn', ...): from t0 to t1 s the console speaker (CONSOL bit 3) is
+    set only by the words (inside a word bank's span: carttest.spkevents
+    leaves those out): a good POKEY never takes the speaker for its round."""
+    return ('fn', t1, functools.partial(_spk_only_words, t0, t1))
+
+
+def _spk_only_words(t0, t1, screens, events, out):
+    hit = [ln for ln, r, v in carttest.spkevents(events)
+           if r == 0xD01F and v & 8 and t0 * LPS <= ln < t1 * LPS]
+    return [f'{t0}-{t1} s: CONSOL bit 3 set outside the words at {hit[0] / LPS:.2f} s '
+            f'({len(hit)} times)'] if hit else []
 
 
 
@@ -880,7 +1037,7 @@ def beeps(t0, t1, want):
 
 def _beeps(t0, t1, want, screens, events, out):
     import sim
-    got = [f for t, n, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    got = [f for t, n, f in sim.speaker(carttest.spkevents(events)) if t0 * 1000 <= t < t1 * 1000]
     c = {hz: sum(1 for f in got if abs(f / hz - 1) <= 0.06) for hz in want}
     other = [round(f) for f in got if all(abs(f / hz - 1) > 0.06 for hz in want)]
     if c == want and not other:
@@ -898,7 +1055,7 @@ def spkbeep(t0, t1, hz, secs):
 
 def _spkbeep(t0, t1, hz, secs, screens, events, out):
     import sim
-    got = [(f, n / 1000) for t, n, f in sim.speaker(events)
+    got = [(f, n / 1000) for t, n, f in sim.speaker(carttest.spkevents(events))
            if t0 * 1000 <= t < t1 * 1000 and abs(f / hz - 1) <= 0.03]
     if len(got) == 1 and abs(got[0][1] - secs) <= 2 * carttest.FRAME_S:
         return []
@@ -930,7 +1087,7 @@ def nocharge(t0, t1):
 
 def _nocharge(t0, t1, charge, screens, events, out):
     import sim
-    got = [(t, f) for t, n, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    got = [(t, f) for t, n, f in sim.speaker(carttest.spkevents(events)) if t0 * 1000 <= t < t1 * 1000]
     for i in range(len(got) - len(charge) + 1):
         if all(abs(got[i + k][1] / hz - 1) <= 0.06 for k, hz in enumerate(charge)):
             return [f'{got[i][0] / 1000:.2f} s: the speaker played the charge '
@@ -1088,10 +1245,15 @@ def plainbanks():
 
 def plainshow(t0, t1):
     """('fn', ...): the plain show (the flow-first plan's Task 10: the
-    title and the line from a display list in ROM, ANTIC alone): every
-    screen from t0 to t1 s that shows an OS or chip line (LINEROW) has no
-    ZERO PAGE row (the kernel show's RAM rows), and one at least shows a
-    line."""
+    title and the line from a display list in ROM, ANTIC alone): no two
+    screens running (0.5 s apart) from t0 to t1 s that show an OS or chip
+    line (LINEROW) have it in row 9 (the kernel show's), and one at least
+    shows a line. (Two looks, as outcycle()'s row-9 rule: one look can fall
+    in a turn's first frame, where sim.py walks the bank's bytes from the
+    pointer as it is then and can print a line at row 9: the flow-first
+    plan's Task 12 moved the turns, and the bench met it at XL3's ANTIC
+    turn, 35.0 s in pl-pokeyat-xl, 35.5 s in pk-noram-xl, the screen
+    garbage around it; the kernel show has it in every frame.)"""
     return ('fn', t1, functools.partial(_show, False, t0, t1, 1))
 
 
@@ -1116,6 +1278,8 @@ def _show(kernel, t0, t1, least, screens, events, out):
     looks = [(t, sc) for t, sc in sorted(screens.items()) if t0 <= t <= t1 and LINEROW.search(sc)]
     wrong = [(t, LINEROW.search(sc)[1]) for t, sc in looks
              if bool(KERNELROW.search(sc)) != kernel and (least or not kernel)]
+    if not kernel:                      # (the plain show: two looks running, its docstring)
+        wrong = [(b, x) for (a, _), (b, x) in zip(wrong, wrong[1:]) if b - a <= 0.5]
     miss = [f'{t} s: {text!r} {"not" if kernel else ""} in row 9: not the '
             f'{"kernel" if kernel else "plain"} show' for t, text in wrong[:3]]
     if kernel:
@@ -1349,6 +1513,11 @@ POKEYOUT = 'POKEY OUT: NO KEYS, IT LOOPS BY ITSELF'
 # build), on the checks' 0.5 s looks; stage A's chips row with POKEY out
 T_PG = 3.5
 T_PGXL = 4.5
+# Inside the first ROM turn's first word with no RAM (the flow-first plan's
+# Task 12: wd-start-noskip, wd-key-stops): OD8's d, 11.28-11.67 s, on a
+# 400/800; XC0's c, 11.45-11.87 s, on XL3 (measured: wordspans())
+T_WORD = 11.45
+T_WORDXL = 11.65
 CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
 T_T4GO = 22.5           # (spk-t4dead-fault, ho-t4*: START inside the second round's code,
@@ -1371,16 +1540,25 @@ def cyc(lines, starts, length):
     return lines, starts, length
 
 
-OUT800 = cyc(O8 + CHIPS4, [18.27, 23.12, 27.96, 32.65, 37.34, 42.09, 46.76], 51.41)
-OUT800N = cyc(O8 + CHIPS4, [18.24, 23.08, 27.93, 32.62, 37.31, 42.06, 46.72], 51.39)    # (BUS800)
-OUTXL = cyc(OX + CHIPS4, [19.60, 24.60, 29.64, 34.68, 39.43, 44.18, 49.00, 53.74], 58.47)
-OUTXE = cyc(OX + CHIPS4, [19.28, 24.20, 29.18, 34.16, 38.85, 43.54, 48.30, 52.96], 57.63)
-NORAM800 = cyc(O8 + CHIPS4, [9.02, 13.87, 18.72, 23.40, 28.10, 32.85, 37.52], 42.19)  # (Task 11:
+OUT800 = cyc(O8 + CHIPS4, [19.64, 24.48, 29.33, 34.02, 38.71, 43.46, 48.14], 52.80)
+OUT800N = cyc(O8 + CHIPS4, [19.60, 24.45, 29.30, 33.98, 38.68, 43.43, 48.10], 52.77)    # (BUS800)
+OUTXL = cyc(OX + CHIPS4, [20.92, 25.90, 30.95, 35.99, 40.73, 45.48, 50.31, 55.06], 59.77)
+OUTXE = cyc(OX + CHIPS4, [20.53, 25.46, 30.44, 35.42, 40.11, 44.80, 49.55, 54.23], 58.90)
+#   (the flow-first plan's Task 12, measured: with the RAM good the code's end
+#   speaks first, "pokey bad" on the speaker alone, with the console bank's lines
+#   sent to no POKEY before it, so the turns come 1.37 s later on a 400/800,
+#   1.32 s on the XL, 1.25 s on the XE (before: 18.27 s, round 51.41; XL 19.60,
+#   58.47; XE 19.28, 57.63); its turns are silent, as a turn with RAM is)
+NORAM800 = cyc(O8 + CHIPS4, [11.67, 17.40, 23.13, 28.73, 34.47, 40.56, 46.45], 52.25)  # (Task 11:
 #   the turns from the code's second pause, 1.99 s sooner: 11.01 s and 44.16 s before)
-NORAMXL = cyc(OX + CHIPS4, [9.38, 14.37, 19.41, 24.45, 29.20, 33.95, 38.77, 43.53], 48.26)
-NORAMXE = cyc(OX + CHIPS4, [9.22, 14.14, 19.12, 24.10, 28.78, 33.48, 38.24, 42.92], 47.57)
+NORAMXL = cyc(OX + CHIPS4, [12.06, 17.97, 23.90, 29.83, 35.49, 41.29, 47.47, 53.44], 59.32)
+NORAMXE = cyc(OX + CHIPS4, [11.86, 17.70, 23.57, 29.43, 35.03, 40.77, 46.87, 52.76], 58.56)
 #   (Task 11: the turns from the code's second pause, about 2 s sooner; before,
-#   XL 11.38 s and 50.24 s, XE 11.20 s and 49.55 s; every input held: the same)
+#   XL 11.38 s and 50.24 s, XE 11.20 s and 49.55 s; every input held: the same.
+#   Task 12, measured: the code's end speaks first, "check the power supply"
+#   and "bank one no ram" (POKEY out and no RAM are two parts), on the speaker
+#   alone, then every turn's line, 4.7 s and its words (before: 400/800 9.02 s,
+#   round 42.19; XL 9.38, 48.26; XE 9.22, 47.57))
 
 
 def outcycle(cycle, t1, t0=0.0, tol=0.5):
@@ -1390,10 +1568,13 @@ def outcycle(cycle, t1, t0=0.0, tol=0.5):
     - each turn's display bank first entered within tol s of its time
       (turns(): sim.py's cartridge: line), the turns in order, none left
       out, none twice (a skip or a restart moves or drops one);
-    - each turn 4.5 to 5.0 s long;
+    - each turn 4.5 to 5.0 s long, less its words (since the flow-first
+      plan's Task 12 a POKEY-out turn's line is spoken, on the speaker
+      alone: wordspans());
     - its line on the plain show with row 22's notice (POKEYOUT) at every
       0.5 s look while it is up, but one (the title row alone for a frame
-      or two between the line's 1.5 s and its hold): never a blank screen;
+      or two between the line's 1.5 s and its hold) and those in its words
+      (the screen off) or within 0.1 s after them: never a blank screen;
     - no line under the RAM rows (in row 9: the kernel show) and none
       without the notice, either at two looks running (one look can fall
       in the frame the display list is changed in, between a line's 1.5 s
@@ -1406,6 +1587,7 @@ def outcycle(cycle, t1, t0=0.0, tol=0.5):
 def _outcycle(cycle, t1, t0, tol, screens, events, out):
     lines, starts, length = cycle
     got = [(n, a, b) for n, a, b in turns(out) if a is not None and a >= t0]
+    spoke = [(a / LPS, b / LPS) for _, a, b in wordspans(events, out, t1)]
     want = [(n, text, t0 + s + k * length) for k in range(int((t1 - t0) / length) + 1)
             for (n, text), s in zip(lines, starts) if t0 + s + k * length + 5.0 <= t1]
     miss = []
@@ -1419,9 +1601,13 @@ def _outcycle(cycle, t1, t0, tol, screens, events, out):
         if gn != n or abs(ga - a) > tol:
             miss.append(f'turn {i + 1}: {gn} at {ga} s, not {n} at {a:.2f} s')
             break
-        if gb is None or not 4.5 <= gb - ga <= 5.0:
-            miss.append(f'turn {n} at {ga} s: over at {gb} s, not 4.5 to 5.0 s long')
-        looks = [t for t in sorted(screens) if ga + 0.2 <= t <= (gb or ga) - 0.1]
+        said = [(a, b) for a, b in spoke if ga <= a < (gb or ga)]
+        talk = sum(b - a for a, b in said)
+        if gb is None or not 4.5 <= gb - ga - talk <= 5.0:
+            miss.append(f'turn {n} at {ga} s: over at {gb} s, not 4.5 to 5.0 s long '
+                        f'(less its words, {talk:.2f} s)')
+        looks = [t for t in sorted(screens) if ga + 0.2 <= t <= (gb or ga) - 0.1
+                 and not any(a <= t <= b + 0.1 for a, b in said)]
         seen = [t for t in looks if text in screens[t] and POKEYOUT in screens[t]
                 and not KERNELROW.search(screens[t])]
         if len(seen) < max(len(looks) - 1, 7):
@@ -1430,7 +1616,8 @@ def _outcycle(cycle, t1, t0, tol, screens, events, out):
                         f'{", ".join(str(t) for t in looks if t not in seen)[:60]})')
     first = t0 + starts[0]
     looks = [(t, sc) for t, sc in sorted(screens.items()) if first <= t <= t1]
-    bare = [t for t, sc in looks if LINEROW.search(sc) and POKEYOUT not in sc]
+    bare = [t for t, sc in looks if LINEROW.search(sc) and POKEYOUT not in sc
+            and not any(a <= t <= b + 0.1 for a, b in spoke)]
     # (a line in row 9 at two looks running: the kernel show puts it there in
     # every frame of a turn. One look alone can be a turn's first frame, the
     # plain show's screen coming on mid-frame: its blank lines and title from
@@ -4153,6 +4340,59 @@ CHECKS = {
     'spkbk-enter': ('diag-cart-8mbit.car', ['--nopokey'], [('fn', 6, enters(0, 6, 'SPKBK'))]),
     'spkbk-enter-xl': ('diag-cart-8mbit.car', XL3 + ['--nopokey'],
                        [('fn', 6, enters(0, 6, 'SPKBK'))]),
+    # The words on the console speaker too (the flow-first plan's Task 12,
+    # d3's Task 19; F7: both outputs always): each sample's top bit goes to
+    # CONSOL bit 3 after its AUDC1 write. With no RAM (the fault's phrase,
+    # then each turn's) every word by 60 s changes the speaker 200 times or
+    # more (measured on Task 12's build: 484 at the fewest, the letter e;
+    # 0 on Task 11's, the speaker never written in a word)
+    **{f'wd-spk{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'], [spk_in_words(200, 60)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # no click: each word's sound starts and ends with the speaker still
+    # (mkwords.py's ramps go to and from 7, the speaker's rest, and its
+    # pin keeps the faint stretches there). 8 ms, not the plan's 20: the
+    # speech itself starts 11.4 ms into a word at the soonest (d5) and ends
+    # 10.5 ms before its end (bank), measured; a ramp to 8 would change
+    # the speaker 4.9 ms in. (No XL twin: the ramps are the word files',
+    # the same on every machine; wd-spk-xl plays the XL's words)
+    'wd-spk-quiet': ('diag-cart-8mbit.car', ['--ram', '0'], [spk_ramps_quiet(0.008, 60)]),
+    # POKEY out with no RAM (a 400/800's varying bus, an XL's $FF): the
+    # words on the speaker alone (POKEY's voice probe fails, the out rule
+    # says out, P_WSYNC passes: spkbank2.asm, romid/turn.asm's rd_v): the
+    # PIA's turn's line, the round's last, spoken (before Task 12 a POKEY-out
+    # turn had no words)
+    **{f'wd-nopokey{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nopokey'],
+                          [spk_in_words(200, 260, ['pia', 'pass'])])
+       for x, m in (('', BUS800), ('-xl', XL3))},
+    # ... with the RAM good: the speaker's first pause speaks the fault on
+    # the speaker ("pokey bad": stage A's POKEY parts, all of them out),
+    # then the turns (F14)
+    **{f'wd-nopokey-ram{x}': ('diag-cart-8mbit.car', m + ['--nopokey'],
+                              [spk_in_words(200, 60, ['pokey', 'bad'])])
+       for x, m in (('', []), ('-xl', XL3))},
+    # START or fire doesn't stop a word (C7, Mike's F2: only a probed
+    # keyboard key does; START and fire act between words): START down 0.3
+    # s in the first word of the first ROM turn's line (OD8's d, 11.28-11.67
+    # s; XC0's c on the XL, 11.45-11.87 s: measured), the word plays whole;
+    # a key without SHIFT (the A key, KBCODE $3F) cuts it (a cover: it did
+    # before too)
+    **{f'wd-start-noskip{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--con', f'START:{t}:0.3'],
+                               [word_whole(t)])
+       for x, m, t in (('', [], T_WORD), ('-xl', XL3, T_WORDXL))},
+    'wd-fire-noskip': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', f'FIRE:{T_WORD}:0.3'],
+                       [word_whole(T_WORD)]),     # (fire: TRIG0, the same rule; no twin: START's has)
+    **{f'wd-key-stops{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--kb', f'3F:{t}:0.3'],
+                            [word_cut(t)])
+       for x, m, t in (('', [], T_WORD), ('-xl', XL3, T_WORDXL))},
+    # GTIA out with no RAM on a varying bus (a 400/800's, a 130XE's): CONSOL
+    # and TRIG0 read START and fire down at random, which stopped every word
+    # (and rd_v's look before a phrase skipped most): now GTIA's own line
+    # would be spoken whole, but the round never comes to its turns: the
+    # tune reads SELECT down at random and starts again (a known gap,
+    # Task 13's: KNOWN_GAPS)
+    **{f'wd-nogtia-words{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nogtia'],
+                               [said(chipline('GTIA', 'BAD'), ['gtia', 'bad'], 260)])
+       for x, m in (('', BUS800), ('-xe', XE3))},
     # POKEY out (sim.py's --nopokey: $D200-$D2FF read the empty bus, $D2 on
     # a 400/800, $FF on an XL/XE, anything with --emptyread noise; no sound,
     # no timer): the show bank's probes at phase 0's start (probe.asm's
@@ -4224,7 +4464,8 @@ CHECKS = {
                            spkbeep(0, round1(20, **B2D4), *sig_speaker(6, 'dead')[0][:2])])
        for x, m in (('', []), ('-xl', XL3))},
     # a good POKEY never takes the speaker (no SPKLINE, CONSOL never
-    # written $08): P_POKEY0's first RANDOM read must come 9 POKEY cycles
+    # written $08 but by the words, which since the flow-first plan's Task
+    # 12 play on both outputs: spk_only_words): P_POKEY0's first RANDOM read must come 9 POKEY cycles
     # or more after SKCTL 0 (the AHRM, p 112: 1s come in a bit a cycle).
     # v0.16's first build read it 6 cycles after: $FC on Altirra's 800, and
     # the speaker on Mike's real 800 and 800XL, both with good POKEYs. And
@@ -4242,7 +4483,7 @@ CHECKS = {
     # since the flow-first plan's Task 2 a pass reads the keys, so it went
     # on to the suite, whose own beeps sound on the speaker
     **{f'spk-goodpokey{x}': ('diag-cart-8mbit.car', args,
-                             [(12, '!' + SPKLINE), ('ev', 0, 12, 0xD01F, 8, 'max', 0),
+                             [(12, '!' + SPKLINE), spk_only_words(0, 12),
                               ('out', 'serial: ' + TITLE, 12),
                               ('out', 'serial: DEAD TEST -- '
                                + ('FAULT' if '--ram' in args else 'PASS'), 12)])
@@ -4615,7 +4856,7 @@ CHECKS = {
     'ov-nokey': ('diag-cart-8mbit.car', ['--gtiadead', '--piaa0', '0', '--con', 'START:0:999'],
                  [ever(MANYROW, 20), firstword('check_supply', 20, OVWHOLE),
                   ('out', '!hand-over at', 20)]),
-    # POKEY out and another part (F14: no words). With a RAM page that
+    # POKEY out and another part (F14). With a RAM page that
     # passed (the flow-first plan's Task 11: the results page, conbank.asm's
     # PGB) the verdict is the first line under the title all round, over
     # SPKLINE and the RAM's line, row 22's notice at the bottom (sim.py
@@ -4625,27 +4866,41 @@ CHECKS = {
     # are two; the page in bank 2's), and bank 2's D4 (the RAM passed: its
     # line the bit's). (Before Task 11 these had no page: the verdict's
     # screen first, then the RAM's from the code's first pause; that
-    # sequence is now the no-RAM round's: -noram below.)
+    # sequence is now the no-RAM round's: -noram below.) Since the
+    # flow-first plan's Task 12 (F7) the code's end speaks, on the speaker
+    # alone: "check the power supply" first, then the fault (stage A's
+    # lowest part: gtia bad; the zero page; bank 2's bit 4), measured: 19.2
+    # s, 15.0 s and 17.0 s (XL) in (before, no word: nowords). With GTIA
+    # out too the speaker is out with it (CONSOL is GTIA's): the words play
+    # to no output, so spoken() alone there
     **{f'ov-pokeyout-{k}{t}': ('diag-cart-8mbit.car', m + ['--nopokey'] + f,
                                [ever(r'^ 1\|' + re.escape(MANYLINE) + r'\n 2\|' + re.escape(SPKLINE)
                                      + r'\n 3\|' + re.escape(line) + r'\n', 6),
                                 (6, POKEYOUT), never(r'^ 1\|' + re.escape(SPKLINE), 30),
-                                nowords(30), plainshow(20, 30)])
-       for k, f, line in (('gtia', ['--nogtia'], 'RAM PASS'),
-                          ('ram', ['--stuck', '1:5:0'], 'RAM: ZERO PAGE BAD'),
-                          ('b2d4', ['--stuck', '2:5:0'], 'RAM: BANK 2 BAD, BIT 4'))
+                                spoken(['check_supply'] + said_, 30) if k == 'gtia'
+                                else spk_in_words(200, 30, ['check_supply'] + said_),
+                                plainshow(20, 30)])
+       for k, f, line, said_ in (('gtia', ['--nogtia'], 'RAM PASS', ['gtia', 'bad']),
+                                 ('ram', ['--stuck', '1:5:0'], 'RAM: ZERO PAGE BAD',
+                                  ['zero_page', 'bad']),
+                                 ('b2d4', ['--stuck', '2:5:0'], 'RAM: BANK 2 BAD, BIT 4',
+                                  ['bank', 'd2', 'bit', 'd4', 'bad']))
        for t, m in (('-800', BUS800), ('-xl', XL3))},
     # ... with no RAM at all (POKEY out and no RAM: two parts; no page):
     # the verdict's screen is the loop's first (the verdict over SPKLINE,
     # row 22's notice, no RAM line) while the code plays; then, from the
     # code's first pause, the RAM's screen (its line, no verdict), and the
-    # turns from the second pause (Task 11; before, after the third)
+    # turns from the second pause (Task 11; before, after the third); since
+    # Task 12 the words first there, on the speaker alone: "check the power
+    # supply", "bank one no ram" (8.9 s on a 400/800, 9.1 s on the XL,
+    # measured), then the turns, each line spoken too
     **{f'ov-pokeyout-noram{t}': ('diag-cart-8mbit.car', m + ['--nopokey', '--ram', '0'],
                                  [after(r'^ 1\|' + re.escape(MANYLINE) + r'\n 2\|' + re.escape(SPKLINE)
                                         + r'\n 3\|' + re.escape(POKEYOUT),
                                         r'^ 1\|' + re.escape(SPKLINE) + r'\n 2\|NO RAM'
                                         + r'\n 3\|' + re.escape(POKEYOUT), 30),
-                                  never(r'\|MANY FAULTS.*\n(?:.*\n)*.*\|NO RAM', 30), nowords(30),
+                                  never(r'\|MANY FAULTS.*\n(?:.*\n)*.*\|NO RAM', 30),
+                                  spk_in_words(200, 30, ['check_supply', 'bank', 'd1', 'no_ram']),
                                   plainshow(20, 30)])
        for t, m in (('-800', BUS800), ('-xl', XL3))},
     # POKEY there with its timer 4 dead (the speaker's screen with its keys)
@@ -4706,12 +4961,16 @@ CHECKS = {
     # a timer: on a 400/800's varying bus P_POKEY0 fails; on an XL's $FF bus
     # it passes and RANDOM, timer 2 and timers 3+4 are all dead (Review
     # Focus 2: P_POKEYOUT's out rule, not three parts). Stage A's page read
-    # at the run's end, in the PIA's turn (the POKEY turn at 42 s and 49 s)
+    # at the run's end, in the PIA's turn (the POKEY turn at 42 s and 49 s).
+    # With no RAM the POKEY turn comes at 40.56 s on a 400/800's varying bus
+    # and 47.47 s on the XL since the flow-first plan's Task 12 (the code's
+    # end and every line before it spoken, on the speaker: NORAM800,
+    # NORAMXL, measured): t1 47 and 54 (40 and 46 before)
     **{f'pd-out-{m}{t}': ('diag-cart-8mbit.car',
                           bus + ['--nopokey'] + (['--ram', '0'] if t else PAGEPEEK),
                           [exact(pokline(0), t1), never(r'POKEY .*TIMER', t1)]
                           + ([] if t else [pokpage(0, t1)]))
-       for m, bus, t1, t1n in (('800', BUS800, 50, 40), ('xl', XL3, 55, 46))
+       for m, bus, t1, t1n in (('800', BUS800, 50, 47), ('xl', XL3, 55, 54))
        for t, t1 in (('', t1), ('-noram', t1n))},
     # timer 4 dead (--pokeyt4dead: the show's P_TIMER fails, the speaker's
     # round): with the RAM good the speaker's screen has stage A's detail
@@ -4897,22 +5156,27 @@ CHECKS = {
     # bank writes it; the simulator logs a write that changes the register)
     # through the turns, not only in v0.15's fault phrase (14-47 s, the
     # first round from OE0's words to the PIA's: 10811 writes measured at
-    # 15.7 kHz, 10918 with Kokoro's words (task HW: 16.92-46.43 s), the
-    # count nine tenths of that; at 7.85 kHz, 9288e21, 7341;
+    # 15.7 kHz, 10918 with Kokoro's words (task HW: 16.92-46.43 s), 8053
+    # with them pinned for the speaker (the flow-first plan's Task 12: the
+    # faint stretches held at 7, so fewer changes to 8), the count nine
+    # tenths of that; at 7.85 kHz, 9288e21, 7341;
     # 9283799, with the fault phrase alone, 3094 there). And no click
     # (quiet(): 9288e21's player stepped from off to the middle and back
     # at every word).
-    # START during a word (43.5 s: the PIA's, the last turn's, 42.8-44.0;
-    # 45.1 s, in 44.4-45.6, since the signals' Task 13)
+    # A key during a word (43.5 s: the PIA's, the last turn's, 42.8-44.0;
+    # 45.1 s, in 44.4-45.6, since the signals' Task 13; 45.9 s since Kokoro)
     # starts the turns again from the first (OD8 at once, 43.7-45.1 s, not
     # after the tune: 53.4 s; then the round goes on: OE0 at 49.3) and never
     # goes on; without it, no OD8 line then (rid-keyword-0; before the hold
     # 43.5 s was in GTIA's line, where START does nothing: no OD8 either).
+    # A keyboard key (the A key, no SHIFT) since the flow-first plan's Task
+    # 12: only it stops a word (C7, Mike's F2), START and fire no longer
+    # (wd-start-noskip)
     # Which words a line is spoken with, in order: said() on the rid-*,
     # rid8-* and ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
-                  [('ev', 14, 47, 0xD201, 0x18, 'min', 9800), quiet(2, 47)]),
-    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:45.9'],
+                  [('ev', 14, 47, 0xD201, 0x18, 'min', 7200), quiet(2, 47)]),
+    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:45.9'],
                     [(45.9, 47.4, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                      (51.8, 52.9, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:'),
                      quiet(2, 52.4)]),
@@ -4933,8 +5197,18 @@ CHECKS = {
     # 9288e21's player wrote the middle, $18, once there; held, fc01e2d's
     # ROM phase stayed on OD8)
     'rid-held-key': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:10.6:999'], HELD),
-    'rid-held-fire': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'FIRE:10.6:999'], HELD),
-    'rid-held-start': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:10.6:999'], HELD),
+    # START or fire held so (the flow-first plan's Task 12: they stop no word,
+    # C7, Mike's F2, and a turn's phrase waits only on a key without SHIFT):
+    # nothing changes, every line spoken at its time as with nothing held
+    # (measured: the same words at the same hundredths, OD8's d at 11.28 s
+    # to the PIA's pass at 45.96 s); no hand-over (no RAM). (Before, HELD:
+    # every phrase skipped)
+    **{f'rid-held-{k}': ('diag-cart-8mbit.car', ['--ram', '0', o, f'{v}:10.6:999'],
+                         [spoken(['d', 'pass', 'e', 'pass', 'f', 'pass', 'antic', 'pass', 'gtia',
+                                  'pass', 'pokey', 'pass', 'pia', 'pass'], 47, 10.7),
+                          firstword_at('d', 11.28, 10.7), firstword_at('pia', 45.31, 41),
+                          ('out', '!hand-over at', 60)])
+       for k, o, v in (('fire', '--joy', 'FIRE'), ('start', '--con', 'START'))},
 
     # the 400/800's OS chips, a turn each before the other chips' (OD8, OE0,
     # OF0: romid/logic.asm, tools/mkrread.py): each chip named by its two
@@ -5503,15 +5777,19 @@ CHECKS = {
     'con-antic': ('diag-cart-8mbit.car', ['--ram', '0', '--vcounttop', '128'],
                   [console_matches(59, 7), console_count(chipline('ANTIC', 'BAD'), 1, 59),
                    console_count(chipline('GTIA', '--'), 1, 59)]),
-    # a key held (START, 9 to 39 s: no phrase, each line straight to its
-    # hold): each line still once a turn, in order
+    # a key held (START, 9 to 39 s): each line still once a turn, in order.
+    # Before the flow-first plan's Task 12 START skipped every phrase (each
+    # line straight to its hold) and the next round's title came well
+    # before 50 s; START stops no word now (C7), so the round is a plain
+    # no-RAM round, its next title at the round's length, 49.5 s, and a
+    # little: 51 s
     'con-held': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:9:30'],
                  [console_is([TITLE, 'NO RAM', 'DEAD TEST -- FAULT',
                               line('OS $D800', 'REV A/B, ANY', 'PASS'),
                               line('OS $E000', 'REV B NTSC', 'PASS'),
                               line('OS $F000', 'REV B NTSC', 'PASS'),
                               chipline('ANTIC', 'OK'), chipline('GTIA', 'OK'),
-                              chipline('POKEY', 'OK'), chipline('PIA', 'OK'), TITLE], 50),
+                              chipline('POKEY', 'OK'), chipline('PIA', 'OK'), TITLE], 51),
                   console_matches(45, 7)]),
     # POKEY out: the speaker loop, and nothing sent, round after round (a
     # dead POKEY's port can't send; no wait on it either)
@@ -5600,6 +5878,18 @@ KNOWN_GAPS = {
            [ONEROUND.format(60),
             "by 60 s: never a line matching " + repr(re.escape(chipline('PIA', 'OK')))])
        for n in ('pk-t4from-noram', 'pk-t4from-noram-xl')},
+    # The flow-first plan's Task 12: GTIA out with no RAM on a varying bus.
+    # The words no longer read CONSOL or TRIG0 (C7), but the round never
+    # comes to the turns: the tune's tick reads SELECT (CONSOL bit 1) down at
+    # random and starts the code again, frame after frame (OPTION too: the
+    # screen off), with no chip probe in front of it. Pinned to its miss;
+    # Task 13 cures it (each input read only after its chip answers:
+    # P_GTIA)
+    **{n: ('Task 13: the tune reads CONSOL only after P_GTIA (each input after its chip '
+           'answers)',
+           "GTIA out on a varying bus with no RAM: the tune restarts on SELECT's noise, no turn",
+           [f"by 260 s: never {chipline('GTIA', 'BAD')!r}, so not heard"])
+       for n in ('wd-nogtia-words', 'wd-nogtia-words-xe')},
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
@@ -5610,7 +5900,9 @@ HOLD = 0xF0             # a hold in a word's bytes: this, then its count (speak.
 HOLD_MIN = 6            # the shortest hold (tools/mkwords.py)
 KEYLATE = 257           # scan lines from a key down to the player's look at most: a hold
                         # (255) and the plain byte after it
-RAMP = 78               # its ramps: 5 ms of samples (tools/mkwords.py)
+RAMP = 78               # its ramps: 5 ms of samples (tools/mkwords.py), to and from PIN
+PIN, PIN_RUN = 7, 16    # mkwords.py's pin: a stretch within levels 7-8 this long is 7 (the
+                        # console speaker's rest: the flow-first plan's Task 12)
 STEP = 14               # the largest step between two samples in any word (measured: Kokoro's
                         # af_heart, random's d burst, 15 then 1; espeak's words had 11)
 LINE = 100              # cycles between two samples at most (a scan line has 105
@@ -5655,14 +5947,30 @@ def levels(name):
     return q, plain, holds, why
 
 
+def pinruns(q):
+    """[(start, end)]: the stretches of PIN_RUN samples or more within
+    levels 7-8 (mkwords.py's pin makes them all PIN)."""
+    out, i = [], 0
+    while i < len(q):
+        j = i
+        while j < len(q) and 7 <= q[j] <= 8:
+            j += 1
+        if j - i >= PIN_RUN:
+            out.append((i, j))
+        i = max(j, i + 1)
+    return out
+
+
 class WordRun:
     """The word banks as py65 runs them (the build's banks, build/dead<N>.bin):
     a word from its bank's $A003 with A its entry, Y a node, as XBANK enters
     it, to the bank switch that leaves the word banks. Reads: the cartridge,
-    and SKSTAT, CONSOL, TRIG0 (a key down once keyat scan lines have
-    started, WSYNC writes, if given) and PBCTL; writes: WSYNC, AUDC1, DMACTL, AUDCTL, PBCTL; any other
-    is a miss. The bank switch itself ($BFF0: XBANK) is done here, as the
-    cartridge does it: bank X, then $A003."""
+    SKSTAT ($FB, a key without SHIFT, once keyat scan lines have started,
+    WSYNC writes, if given; else $FF) and PBCTL; writes: WSYNC, AUDC1,
+    CONSOL (the speaker: the flow-first plan's Task 12), DMACTL, AUDCTL,
+    PBCTL; any other is a miss (CONSOL and TRIG0 read too: since Task 12
+    START and fire stop no word, C7). The bank switch itself ($BFF0:
+    XBANK) is done here, as the cartridge does it: bank X, then $A003."""
 
     def __init__(self, syms):
         self.syms = syms
@@ -5673,11 +5981,9 @@ class WordRun:
         if 0xA000 <= a < 0xC000:
             d = self.img[self.bank]
             return d[a - 0xA000] if a - 0xA000 < len(d) else 0xFF
-        if a in (SKSTAT, CONSOL, TRIG0):
+        if a == SKSTAT:
             self.keyreads += 1
-            key = self.keyat is not None and len(self.lines) >= self.keyat
-            return {SKSTAT: 0xFB if key else 0xFF, CONSOL: 6 if key else 7,
-                    TRIG0: 0 if key else 1}[a]
+            return 0xFB if self.keyat is not None and len(self.lines) >= self.keyat else 0xFF
         if a == PBCTL:
             return self.pbctl
         self.miss.add(f'a read of ${a:04X}')
@@ -5688,6 +5994,8 @@ class WordRun:
             self.lines.append(self.mpu.processorCycles)
         elif a == AUDC1:
             self.out.append((len(self.lines), v))
+        elif a == CONSOL:
+            self.spk.append((len(self.lines), v))
         elif a == PBCTL:
             self.pbctl = v
         elif a not in (0xD400, 0xD208):
@@ -5696,9 +6004,11 @@ class WordRun:
     def run(self, bank, entry, keyat=None):
         """(its misses, the AUDC1 writes [(the WSYNC writes before it, the
         value)], the most cycles between two WSYNC writes, PBCTL at the
-        end ($3C at the start), the banks it went through)."""
+        end ($3C at the start), the banks it went through); the CONSOL
+        writes the same way in self.spk."""
         from py65.devices.mpu6502 import MPU
         self.bank, self.keyat, self.out, self.lines, self.miss = bank, keyat, [], [], set()
+        self.spk = []
         self.pbctl, self.keyreads, banks = 0x3C, 0, [bank]
         m = self.mpu = MPU(memory=self, pc=0xA003)
         m.a, m.x, m.y, m.sp = entry, bank, NODE, 0xFF
@@ -5727,8 +6037,12 @@ def words():
     Every word's file (src/deadtest/words/*.bin, decoded: levels()): its
     holds by mkwords.py's rules; its samples whole pages; its first and
     last level 0, a voice that is off; the 5 ms after its first and before
-    its last level 0 (its ramps) step by 1 at most, and no two samples
-    anywhere by more than STEP (the most the words have: the speech's own).
+    its last level 0 (its ramps) step by 1 at most and stay under 8 (the
+    console speaker's bit clear: no click there either), and no two samples
+    anywhere by more than STEP (the most the words have: the speech's own);
+    pinned (mkwords.py's pin: no stretch of PIN_RUN samples or more within
+    levels 7-8 holds an 8, so the speaker rests in a silence: the
+    flow-first plan's Task 12).
     Every word played from the build's banks (WordRun: the bank and entry
     that build/ridbanks.asm gives it), with no key: AUDC1 first written
     $10 (level 0) before any scan line, then written for exactly its
@@ -5737,12 +6051,17 @@ def words():
     staying), no other write, and as many scan lines in all as the file
     has samples (a hold at the end too: the word lasts as long as it did
     stored plain); LINE cycles at most between two WSYNC writes (so none is
-    late, where a word goes on in the next bank too); the level left at 0,
-    the node handed back in Y to the show bank, PBCTL untouched; the keys
-    read after every plain byte and not otherwise (three reads each).
+    late, where a word goes on in the next bank too); each sample's top bit
+    written to CONSOL right after it, on its scan line (the build's
+    SPKWORDS, the word banks' MADS line: none with --nospkwords); the level
+    left at 0, the node handed back in Y to the show bank, PBCTL untouched;
+    the key read after every plain byte and not otherwise (SKSTAT once
+    with none down: C7, a key without SHIFT, $FB on three reads running;
+    CONSOL and TRIG0 never read).
     With a key down from a loud sample on (its first of level 12 or more,
     or its loudest): the word plays to the first plain byte that ends at
-    or after the key, then the level comes down a step at a time to 0,
+    or after the key, then the speaker at rest (one CONSOL write of 0) and
+    the level comes down a step at a time to 0,
     PBCTL untouched and Y = 1 goes back (node 1 itself says a key stopped
     it: since the flow-first plan's Task 8 no PIA bit, ruling F5: a bad
     PIA keeps nothing; before, PBCTL bit 1 said it). And with a key
@@ -5760,11 +6079,15 @@ def words():
         most = max(most, max(steps, default=0))
         nholds += len(holds)
         held += sum(k for _, k in holds)
+        eight = next((i for i, j in pinruns(q) if 8 in q[i:j]), None)
         why = (rules[0] if rules else
                'not whole pages of samples' if len(q) % PAGE or not q else
                f'starts at level {q[0]}' if q[0] else f'ends at level {q[-1]}' if q[-1] else
                'a ramp steps by more than 1' if max(steps[:RAMP] + steps[end - RAMP:end]) > 1 else
-               f'a step of {max(steps)}' if max(steps) > STEP else None)
+               'a ramp reaches 8 (the speaker set)' if max(q[:RAMP] + q[end - RAMP:end]) > PIN else
+               f'a step of {max(steps)}' if max(steps) > STEP else
+               f'not pinned: an 8 in a stretch of levels 7-8 from sample {eight}'
+               if eight is not None else None)
         if why:
             bad.append(f'{name}.bin: {why}')
     total = sum(len(q) for q, _, _, _ in lev.values())
@@ -5779,6 +6102,8 @@ def words():
         print("word banks: FAIL\n  build/ridbanks.asm has no RIDWI_<name>: not this build's")
         return 1
     run, cut, inhold, gaps, through, whole = WordRun(syms), 0, 0, 0, set(), 0
+    m = re.search(r' -d:SPKWORDS=(\d)', head_of(BUILD / f"dead{syms['RIDWB']}.lab", 4096))
+    spkw = bool(m and int(m[1]))        # (build.py's SPKWORDS: --nospkwords, 0)
 
     def stopped(q, plain, at, miss, out, pbctl):
         """A key down from scan line at on: what is wrong with the run."""
@@ -5794,6 +6119,9 @@ def words():
                 'played on with a key down, or not to the look that sees it'
                 if got[:n] != want[0] or [v for _, v in got[n:]] != want[1] else
                 'the way down: not volume-only' if any(v & 0xF0 != 0x10 for _, v in out) else
+                'the speaker: not each sample\'s top bit, then one 0 at the key'
+                if [(k - 1, v) for k, v in run.spk] != ([(i, x & 8) for i, x in want[0]]
+                                                       + [(want[0][-1][0], 0)]) * spkw else
                 f'Y ${run.mpu.y:02X}, not 1' if run.mpu.y != 1 else
                 f'PBCTL ${pbctl:02X}, not $3C (untouched: node 1 says a key stopped it)'
                 if pbctl != 0x3C else None)
@@ -5807,10 +6135,13 @@ def words():
         got = [(k - 1, v & 15) for k, v in out[1:]]     # (the sample's index, its level)
         diff = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b),
                     min(len(got), len(want)))
-        keys = 0 if name in NOKEY else 3 * len(plain)
+        keys = 0 if name in NOKEY else len(plain)
         why = (miss[0] if miss else
                f'AUDC1 first ${out[0][1]:02X}, not $10' if not out or out[0] != (0, 0x10) else
                'a write not volume-only' if any(v & 0xF0 != 0x10 for _, v in out) else
+               ('the speaker: not each sample\'s top bit on its scan line'
+                + (' (no SPKWORDS: none)' if not spkw else ''))
+               if run.spk != [(k, v & 8) for k, v in out[1:]] * spkw else
                (f"a write for sample {got[diff][0]}, level {got[diff][1]}: the file's next "
                 f'plain sample is {want[diff][0]}, level {want[diff][1]} (each AUDC1 write on '
                 f"its sample's scan line)") if diff < min(len(got), len(want)) else
@@ -5821,7 +6152,7 @@ def words():
                f'{gap} cycles between two scan lines' if gap > LINE else
                f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
                f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else
-               f'{run.keyreads} key reads, not {keys} (three after each plain byte'
+               f'{run.keyreads} key reads, not {keys} (SKSTAT once after each plain byte'
                f'{", none in a word no key stops" if name in NOKEY else ""})'
                if run.keyreads != keys else None)
         if why:
@@ -5832,7 +6163,7 @@ def words():
         if name in NOKEY:                   # a key down: it plays on, whole, as with none
             why = (miss[0] if miss else
                    'a key stopped it' if [(k - 1, v & 15) for k, v in out[1:]] != want
-                   or len(run.lines) != len(q) else
+                   or len(run.lines) != len(q) or len(run.spk) != len(out[1:]) * spkw else
                    f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
                    f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else None)
             whole += 1
@@ -5859,8 +6190,9 @@ def words():
     if not inhold:
         bad.append('no word with a hold to press a key in')
     print(f"word banks {run.wbanks[0]}-{run.wbanks[-1]} ({len(run.wbanks)}): {len(lev)} words "
-          f"played, each its own file's samples on their scan lines, {gaps} cycles at most "
-          f"between two; {cut} cut by a key, {inhold} again by a key during a hold, {whole} "
+          f"played, each its own file's samples on their scan lines"
+          f"{', on the speaker too' if spkw else ' (POKEY alone: --nospkwords)'}, {gaps} cycles "
+          f"at most between two; {cut} cut by a key, {inhold} again by a key during a hold, {whole} "
           f"({', '.join(sorted(NOKEY))}) played whole with a key down: "
           f"{'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
@@ -5906,13 +6238,13 @@ def layout(raw, name):
     run = [i for i in dead if kb is None or i < kb]
     syms = ridsyms()
     late = [i for i in dead if i not in run]
-    want_late = [syms.get(k) for k in ('SPKBK', 'NOPIABK', 'SPKNPBK')]
+    want_late = [syms.get(k) for k in ('SPKBK', 'NOPIABK', 'SPKNPBK', 'SPKBK2')]
     if not run or run != list(range(DEADBK, DEADBK + len(run))):
         bad.append(f'dead banks {run}: want a run from bank {DEADBK} (DEADBK)')
     if None in want_late or late != want_late:
-        bad.append(f"dead banks after test 2's {late}: want the speaker's, SPKBK, and the "
+        bad.append(f"dead banks after test 2's {late}: want the speaker's, SPKBK, the "
                    f"bad-PIA round's, NOPIABK and SPKNPBK ({want_late}: the flow-first plan's "
-                   f'Task 8), alone')
+                   f"Task 8), and the speaker's second, SPKBK2 (its Task 12), alone")
     for i, b in enumerate(banks):
         want = HEAD_DEAD if i in dead else HEAD_SUITE
         for at, exp in ((0x1FE0, TAIL_RUN), (0x1FE8, TAIL_DIAG + bytes([DEADBK]) + TAIL_DIAG2),
@@ -5930,7 +6262,7 @@ def layout(raw, name):
           f"{'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
-    return len(bad) + font_layout(banks, run[:5] + late, chip)
+    return len(bad) + font_layout(banks, run[:5] + late[:3], chip)    # (SPKBK2 shows nothing)
 
 
 def font_layout(banks, dead, chip):
@@ -6002,7 +6334,8 @@ def static():
             + static_serial()
             + static_speaker(table)
             + static_stagea_timer() + static_pokparts()
-            + static_conbank(table) + static_handover(table) + static_show_stores(table)
+            + static_conbank(table) + static_spkbk2(table)
+            + static_handover(table) + static_show_stores(table)
             + static_deadbk(table) + static_pia_writes(table) + static_nopia(table)
             + static_ybit6()
             + static_suite_vcount() + static_suite_piachk() + static_signals()
@@ -6161,14 +6494,15 @@ def static_handover(table):
 def dead_stems():
     """The dead test's banks as this build makes them (build.py's
     build_dead: the program banks from DEADBK, the ROM phase's, the word
-    banks to RIDWB + RIDWN - 1, the speaker's bank SPKBK after test 2's and
-    the bad-PIA round's NOPIABK and SPKNPBK after it; and the standalone):
+    banks to RIDWB + RIDWN - 1, the speaker's bank SPKBK after test 2's,
+    the bad-PIA round's NOPIABK and SPKNPBK after it and the speaker's
+    second, SPKBK2 (the flow-first plan's Task 12); and the standalone):
     their files' stems in build/, dead<DEADBK> to dead<N>, dead<SPKBK>,
-    dead<NOPIABK>, dead<SPKNPBK> and deadstd (not a bank number an older
-    layout left there)."""
+    dead<NOPIABK>, dead<SPKNPBK>, dead<SPKBK2> and deadstd (not a bank
+    number an older layout left there)."""
     syms = ridsyms()
     return ([f'dead{b}' for b in range(DEADBK, syms['RIDWB'] + syms['RIDWN'])]
-            + [f'dead{syms[k]}' for k in ('SPKBK', 'NOPIABK', 'SPKNPBK') if k in syms]
+            + [f'dead{syms[k]}' for k in ('SPKBK', 'NOPIABK', 'SPKNPBK', 'SPKBK2') if k in syms]
             + ['deadstd'])
 
 
@@ -6395,8 +6729,9 @@ def static_pia_writes(table):
     PIA write table lists (PIA_SITES), and P_PIAF (probe.asm: the flow-first
     plan's Task 6) is in the first dead bank (the round's probe), the show
     bank (spk_n's, every word's way back: the flow-first plan's Task 8),
-    SPKBK (before POKEY out's RAM line and before its turns: the POKEY-out
-    plan's Task P2), the PIA turn's display bank (its check), every display
+    SPKBK (before POKEY out's RAM line: the POKEY-out plan's Task P2),
+    SPKBK2 (before the speaker's turns: SPKBK's, until the flow-first
+    plan's Task 12 moved it), the PIA turn's display bank (its check), every display
     bank (rd_v's, before a turn speaks: Task 8), the console bank (its
     routing: Task 8; twice since Task 11, the round's start with POKEY's
     probes failed taking its own way, cb_pk, the results page), and, in
@@ -6420,8 +6755,8 @@ def static_pia_writes(table):
                      if re.search(rf'-d:RIDTURN={syms.get("T_PIA", -1)}\b',
                                   head_of(f, 600))), None)
     turnbks = {v for k, v in syms.items() if k.startswith('RIDTB_')}   # (the display banks)
-    want_pf = {f'dead{b}' for b in {DEADBK, SHOWBK, syms.get('SPKBK'), pia_turn,
-                                    syms.get('CONBK'), syms.get('RIDSP')} | turnbks}
+    want_pf = {f'dead{b}' for b in {DEADBK, SHOWBK, syms.get('SPKBK'), syms.get('SPKBK2'),
+                                    pia_turn, syms.get('CONBK'), syms.get('RIDSP')} | turnbks}
     for stem in dead_stems():
         path = BUILD / f'{stem}.lab'
         labels = code_labels(labels_of(path))
@@ -6455,8 +6790,8 @@ def static_pia_writes(table):
             pfb.append(stem)
             got = sorted(f'{m} ${a:04X}' for m, a in pf)
             one = ['STA $D303'] + ['STA $D301'] * 5 + ['STX $D301'] * 2 + ['STX $D303'] * 2
-            k, rest = divmod(len(got), len(one))     # (SPKBK: the hand-over's gate and
-            pfn[stem] = k                            # POKEY out's two, sq_o and sq_eo)
+            k, rest = divmod(len(got), len(one))
+            pfn[stem] = k
             if rest or got != sorted(one * k):
                 bad.append(f'{stem}: P_PIAF writes {got}, not (each time it is there) $D303 '
                            f'$00 once, $D301 $04 and $00 '
@@ -6467,13 +6802,15 @@ def static_pia_writes(table):
                    f'{", ".join(sorted(want_pf))} (the round, spk_n, the routing, rd_v, the '
                    f"speaker's, the PIA turn, OVERVOLT's in the kernel and the console bank)")
     turns = {f'dead{b}' for b in turnbks}
-    want_n = {f'dead{DEADBK}': 1, f'dead{SHOWBK}': 2, f"dead{syms.get('SPKBK')}": 2,
+    want_n = {f'dead{DEADBK}': 1, f'dead{SHOWBK}': 2, f"dead{syms.get('SPKBK')}": 1,
+              f"dead{syms.get('SPKBK2')}": 1,
               f"dead{syms.get('CONBK')}": 3, f"dead{syms.get('RIDSP')}": 2,
               **{t: 4 for t in turns}, f'dead{pia_turn}': 5}
     odd = {s: k for s, k in pfn.items() if k != want_n.get(s)}
     if odd:
-        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), twice in '
-                   f"the show bank (the kernel's OVERVOLT, spk_n), SPKBK (sq_o, sq_eo) and "
+        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), SPKBK '
+                   f'(sq_o) and SPKBK2 (sq_eo: the flow-first plan\'s Task 12), twice in '
+                   f"the show bank (the kernel's OVERVOLT, spk_n) and "
                    f"each display bank (the kernel's OVERVOLT, rd_v), three times in the "
                    f"console bank (the routing, the verdict's OVERVOLT, and the results "
                    f"page's way, cb_pk: the flow-first plan's Task 11) and the PIA turn's "
@@ -7486,6 +7823,42 @@ def static_conbank(table):
     print(f'the console bank ({bank}) with RAM: {n} instructions, no stack or zero page, '
           f"no RAM but stage A's rows, a length byte and the results page (B+$280-$3BF: "
           f"{sum(pages.values())} stores): {'PASS' if not bad else 'FAIL'}")
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+def static_spkbk2(table):
+    """The speaker's second bank (spkbank2.asm, SPKBK2: the flow-first
+    plan's Task 12): every instruction from its entry (S2_GO) to its end
+    (S2_END), in order: no stack, no TXS, no zero-page or indirect use, no
+    unknown opcode, and no operand but the chips ($D000-$D7FF), the
+    cartridge ($A000-$BFFF) and OVERVOLT's LDA $0813 and $082C (stage A's
+    R_ROMBAD and R_UNST, behind its B1MASK: bank 1 proved); every JMP stays
+    in the code or is XBANK."""
+    bank = ridsyms().get('SPKBK2')
+    if bank is None:
+        print("the speaker's second bank: FAIL\n  no SPKBK2 in build/ridbanks.asm")
+        return 1
+    lab = labels_of(BUILD / f'dead{bank}.lab')
+    code = (BUILD / f'dead{bank}.bin').read_bytes()
+    bad, n, pc = [], 0, lab['S2_GO']
+    while pc < lab['S2_END']:
+        op = code[pc - 0xA000]
+        mnem, mode = table[op]
+        size = SIZES[mode]
+        arg = int.from_bytes(code[pc - 0xA000 + 1:pc - 0xA000 + size], 'little')
+        if (op in STACKOPS or mnem in ('???', 'TXS')
+                or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
+                or mode in ('abs', 'abx', 'aby') and not (
+                    0xD000 <= arg < 0xD800 or 0xA000 <= arg < 0xC000
+                    or arg in (R_ROMBAD0, R_UNST0) and mnem == 'LDA' and mode == 'abs')
+                or mnem == 'JMP' and arg != XBANK and not lab['S2_GO'] <= arg < lab['S2_END']):
+            bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
+        n += 1
+        pc += size
+    print(f"the speaker's second bank ({bank}): {n} instructions, no stack or zero page, no RAM "
+          f"but OVERVOLT's look at stage A's page: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -8665,7 +9038,8 @@ def static_bankrule():
 def static_known_gaps():
     """The known gaps (KNOWN_GAPS, ruling F16): each a check of CHECKS and
     cured by Task 8 or 9 (the PIA's), Task 11 (the RAM screen's heartbeat:
-    pk-late-pass-xl-nokey) or Task 15 (timer 4 dying mid-count with bank 1
+    pk-late-pass-xl-nokey), Task 13 (an input read before its chip answers:
+    wd-nogtia-words, -xe) or Task 15 (timer 4 dying mid-count with bank 1
     not proved: pk-t4from-noram, -xl; ruling T11-4); and run()'s mechanism,
     on checks with no image
     (no simulator: their fn only): a known gap that PASSes is a FAIL; one
@@ -8675,8 +9049,8 @@ def static_known_gaps():
     import contextlib
     import io
     bad = [f'{n}: not a check' for n in KNOWN_GAPS if n not in CHECKS]
-    bad += [f'{n}: names no cure by Task 8, 9, 11 or 15 ({e[0]!r})'
-            for n, e in KNOWN_GAPS.items() if not re.search(r'\bTask (8|9|11|15)\b', e[0])]
+    bad += [f'{n}: names no cure by Task 8, 9, 11, 13 or 15 ({e[0]!r})'
+            for n, e in KNOWN_GAPS.items() if not re.search(r'\bTask (8|9|11|13|15)\b', e[0])]
     ok, no = (None, [], [('fn', 0, gap_pass)]), (None, [], [('fn', 0, gap_fail)])
     gaps = {'g-pass': ('Task 9', 'test'), 'g-fail': ('Task 9', 'test'),
             'g-only': ('Task 9', 'test', ['a miss']), 'g-beyond': ('Task 9', 'test', ['b miss'])}
@@ -8693,7 +9067,7 @@ def static_known_gaps():
         if got != want or not buf.getvalue().startswith(head):
             bad.append(f'{name} ({"listed" if gapped else "not listed"}): counted {got}, '
                        f'not {want}; {buf.getvalue().splitlines()[0]!r}')
-    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9, 11 or 15; a known gap '
+    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9, 11, 13 or 15; a known gap '
           f'that PASSes a FAIL, one that FAILs KNOWN GAP (not counted), a miss beyond its '
           f'only misses a FAIL, any other check as it is: {"PASS" if not bad else "FAIL"}')
     for m in bad:

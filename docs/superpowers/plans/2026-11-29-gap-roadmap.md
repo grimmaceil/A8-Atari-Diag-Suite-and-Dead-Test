@@ -83,7 +83,7 @@ the gap table below.
 | 21 | **D17. P1** | diag | the facts page: the CPU's name, DMA `FAST`, the 130XE's banks (M5), the light pen; the cassette motor | B-1a, B-3i, CID-4, MC-20, MC-22, MC-23, SM-PEN | D16; D5 | the facts page on his 800, 800XL and the MiSTer's 130XE |
 | 22 | **D18. The diag's CPU test and chip page** | diag | Mike's opcode test as the menu's last item, with RAM and the stack; the chips identified with RAM | MR-3, CID-5 | D17; `chip-id-section.md` | the cart's and boot disk's menus on his 800 and 800XL |
 | 23 | **D19. P2** | diag | the modes page and the players page | MC-24, SM-GTIA | D18 | by eye |
-| 24 | **D20. P3** | diag | words on the speaker, one bit: kept or dropped on Mike's word | MC-25 | D19 | Mike listens |
+| 24 | **D20. P3** | diag | words on the speaker, one bit: kept or dropped on Mike's word. **Pulled forward and built** in the flow-first plan's Task 12 (2026-12-14; F7: both outputs always; `build.py --nospkwords` keeps POKEY alone) | MC-25 | D19 | Mike listens |
 | 25 | **D21. Tree phase 6** | diag | the A0-A10 tables for the XL/XE OS chip | T6-1 | D20 | his 800XL as it stands |
 | 26 | **D22. Final review and release prep** | diag | the held whole-branch review (every deferred minor left, the triage list, the flags for Mike); the release notes; local only, never pushed without Mike's word | M0-27, TR-07, TR-20, LS-1, LS-2 | D21; F4 | the release candidate |
 
@@ -329,7 +329,7 @@ each does its part. "—" means no dependency beyond the plan's own order.
 | MC-22 | The light pen | more check 22 | diag | D17 | SM-PEN |
 | MC-23 | The cassette motor, on 1 s in a round that passed | more check 23; more "Mike's answers" 5 | diag | D17 | SM-CB2 |
 | MC-24 | Modes, scrolling, artifacts; players by DMA (B5, B6) | more check 24 | diag | D19 | SM-GTIA |
-| MC-25 | Words on the speaker, one bit (an experiment; Mike keeps or drops it) | more check 25 | diag | D20 | — |
+| MC-25 | Words on the speaker, one bit (an experiment; Mike keeps or drops it): built, the flow-first plan's Task 12 | more check 25 | diag | D20 | — |
 | MC-T | The round's three time limits as build checks: the finding within 85 s, a round with a finding under 95 s, a passed round under 2 minutes | more "The time budget" | diag | D9 (then each later plan) | — |
 | MORE-CALLS | The more design's calls still for Mike to check (all but 8, 10, 19, 20, 23, 24): each plan confirms the calls it builds on, D4 first | more "Calls I made (Mike to check)" | diag | D4 (and each later plan) | — |
 | SM-STICK | A stick direction or trigger held from before power-on; TRIG1-3 and stick 2 (today the sim's PORTA returns ORA with DDRA $FF) | more "Models `sim.py` lacks"; triage Task 6 | diag | D4 | — |

@@ -610,6 +610,33 @@ def _notegap(t0, t1, i, secs, screens, events, out):
         f'{t0}-{t1} s: {q:.3f} s of quiet after note {i}, not {secs:.3f} s']
 
 
+@functools.lru_cache(maxsize=None)
+def wordbanks():
+    """The 8 Mbit cartridge's word banks (build/ridbanks.asm's RIDWB on,
+    RIDWN of them); none without that file."""
+    try:
+        syms = dict(ln.split()[::2] for ln in (BUILD / 'ridbanks.asm').read_text(
+            encoding='latin-1').splitlines() if len(ln.split()) == 3 and ln.split()[1] == '=')
+    except FileNotFoundError:
+        return frozenset()
+    return frozenset(range(int(syms['RIDWB']), int(syms['RIDWB']) + int(syms['RIDWN'])))
+
+
+def spkevents(events):
+    """events less the console speaker's writes the words make (the
+    flow-first plan's Task 12, F7: the word player writes each sample's top
+    bit to CONSOL too): every CONSOL write while a word bank is in (sim.py's
+    $D500 events, a bank switched in; wordbanks()), so that sim.py's
+    speaker() finds the beeps alone."""
+    words, inw, out = wordbanks(), False, []
+    for e in events:
+        if e[1] == 0xD500:
+            inw = e[2] in words
+        elif not (inw and e[1] == 0xD01F):
+            out.append(e)
+    return out
+
+
 def spknotes(t0, t1, want):
     """('fn', ...): the speaker's beeps that start from t0 to t1 s (sim.py's
     speaker()) are want's, [(Hz, s, the quiet after it s)] (sig_speaker's),
@@ -623,7 +650,7 @@ def spknotes(t0, t1, want):
 
 def _spknotes(t0, t1, want, screens, events, out):
     import sim
-    got = [(t / 1000, f, n / 1000) for t, n, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    got = [(t / 1000, f, n / 1000) for t, n, f in sim.speaker(spkevents(events)) if t0 * 1000 <= t < t1 * 1000]
     fr = 2 * FRAME_S
     ok = len(got) == len(want) and all(
         abs(f / wh - 1) <= 0.06 and abs(n - wn) <= fr for (_, f, n), (wh, wn, _) in zip(got, want))
@@ -651,7 +678,7 @@ def spkticks(t0, t1, n, span):
 
 def _spkticks(t0, t1, n, span, screens, events, out):
     import sim
-    got = [(t / 1000, m / 1000) for t, m, _ in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    got = [(t / 1000, m / 1000) for t, m, _ in sim.speaker(spkevents(events)) if t0 * 1000 <= t < t1 * 1000]
     ok = (len(got) == n and all(m <= TICK_S for _, m in got)
           and got[-1][0] + got[-1][1] - got[0][0] <= span)
     gave = ', '.join(f'{t:.3f} s {m * 1000:.1f} ms' for t, m in got) or 'nothing'
@@ -670,7 +697,7 @@ def spkaspokey(t0, t1):
 def _spkaspokey(t0, t1, screens, events, out):
     import sim
     ns = [(t, hz, n) for t, hz, n in voice1_notes(events) if t0 <= t < t1]
-    bs = [(t / 1000, f, m / 1000) for t, m, f in sim.speaker(events) if t0 * 1000 <= t < t1 * 1000]
+    bs = [(t / 1000, f, m / 1000) for t, m, f in sim.speaker(spkevents(events)) if t0 * 1000 <= t < t1 * 1000]
     fr = 2 * FRAME_S
     ok = ns and len(ns) == len(bs) and all(
         n is not None and abs(bt - t) <= fr and abs(bt + bn - t - n) <= fr

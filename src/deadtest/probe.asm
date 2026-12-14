@@ -9,7 +9,8 @@
 ; results and the ROM phase's flags); P_PIAF writes the register $D301
 ; reaches (DDRB on a good PIA) and puts it back. The first dead bank (each
 ; round's P_PIAF), the show bank (its probes, and spk_n's P_PIAF), the
-; speaker's bank, the console bank (its routing: the flow-first plan's Task
+; speaker's bank and its second (SPKBK2: the code's end, the speaker's
+; voice, P_WSYNC; the flow-first plan's Task 12), the console bank (its routing: the flow-first plan's Task
 ; 8), the bad-PIA round's NOPIABK and SPKNPBK (the POKEY probes and the
 ; hand-over's P_POKEYOUT; no P_PIAF: no PIA access at all), stage A's
 ; banks (chips.asm's POKEY check), the PIA turn's display bank
@@ -486,6 +487,61 @@ pn_f	lda #0
 	sta AUDCTL
 	jmp :1
 pn_ok
+.endm
+
+; P_WSYNC fail: does ANTIC's line sync give the line clock, by ANTIC's own
+; count? (The voice probe with POKEY out, where P_LINE, timed on POKEY's
+; timers, can't run: the flow-first plan's Task 12, call C6; the words are
+; then on the console speaker alone, paced by WSYNC alone.) One line sync a
+; try and VCOUNT read right after it, before it steps (the CPU goes on at
+; cycle 105, VCOUNT steps at 111: P_FRAME's notes and sources). VCOUNT
+; counts scan lines in twos, so from line to line it must stand and step by
+; one in turn:
+;   1. a sync and X = VCOUNT; a sync: VCOUNT the same (it stood: one more
+;      sync, and it must differ) or not (it stepped); then X = VCOUNT, the
+;      count of a line it stepped on (steady to the next line's cycle 111);
+;   2. 16 times: a sync, VCOUNT = X (it stands); a sync, VCOUNT = X + 1 (it
+;      steps), or 0 where X + 1 is 131 or more (the frame's end: NTSC's
+;      130, PAL's 155, then 0).
+; A miss anywhere jumps to fail. (The inx comes before its sync, so every
+; read is the instruction right after one: with the MiSTer's turbo the
+; read may come before the wait, the sync's line, at cycle 105-110 all the
+; same, sim.py's --realline: one line a try at 1x to 4x.)
+; - The rule: a stand and a step of one in turn, 32 line syncs running,
+;   each sync a scan line. No
+;   ANTIC (WSYNC returns at once: VCOUNT stands try after try; it reads the
+;   bus), VCOUNT stuck, a bus that reads $FF (X + 1 is 0) or the address's
+;   high byte ($D4: it stands) fail; a varying bus passes about 1 time in
+;   2^256 (32 reads exact).
+; - Uses A and X. The limit: 35 line syncs, 2.2 ms.
+.macro P_WSYNC
+	sta WSYNC
+	ldx VCOUNT		; 1. X: this line's count
+	sta WSYNC
+	cpx VCOUNT
+	bne pw_1		; it stepped
+	sta WSYNC		; it stood: the next line steps
+	cpx VCOUNT
+	beq pw_f
+pw_1	ldx VCOUNT		; (a line it stepped on: its count)
+	lda #16
+pw_l	sta WSYNC		; 2. it stands
+	cpx VCOUNT
+	bne pw_f
+	inx			; it steps: X + 1
+	sta WSYNC
+	cpx VCOUNT
+	beq pw_n
+	cpx #131		; (not X + 1: the frame's end only, 131 or 156 read
+	bcc pw_f		; as 0, steady all that line)
+	ldx VCOUNT
+	bne pw_f
+pw_n	sec
+	sbc #1
+	bne pw_l
+	beq pw_ok
+pw_f	jmp :1
+pw_ok
 .endm
 
 ; FRAMESX: X frames (VCOUNT back to 0 X times). Every wait is counted:

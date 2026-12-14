@@ -10,6 +10,11 @@
 ; went with the flow-first plan's Task 8); after the
 ; code the next round (spk_end: main.asm's round, the RAM test again; the
 ; flow-first plan's Task 2). It never comes back to the show bank.
+; The code's end is in the speaker's second bank (SPKBK2: spkbank2.asm;
+; the flow-first plan's Task 12, ruling T11-2: this bank's 1K floor stands
+; for new work, so it moved, a bank move), which shows nothing: the screen
+; off on the way. With POKEY out the fault's words are spoken there first,
+; on the speaker alone (Task 12).
 ; Assembled again with NOPIA as SPKNPBK (the bad-PIA round's speaker, the
 ; flow-first plan's Task 8: NOPIABK's sh_spk): the same round reading no
 ; PIA (framemac.asm's NOPIA forms: the store by S alone, ISFAULT always a
@@ -21,7 +26,9 @@
 ; POKEY-out plan's Task P2) the round reads no input and never goes on:
 ; its own screen (sq_o: the RAM's line, row 22's notice), no key looked at
 ; between beeps (spk_k, sq_ko), and after the code the ROM phase's turns,
-; with the RAM good too (spk_end, sq_eo: RIDGO), then the next round.
+; with the RAM good too (spk_end: SPKBK2's sq_eo, RIDGO), then the next
+; round; and since the flow-first plan's Task 12 the fault's words before
+; them, on the speaker alone (SPKBK2: P_POKEYOUT and P_WSYNC).
 ; "Out" is kept nowhere: each of those places asks the probe again. With
 ; over-voltage (POKEY and another unrelated part bad: framemac.asm's
 ; OVERVOLT) the verdict comes first (sq_m; with POKEY out its own screen,
@@ -41,7 +48,7 @@
 ; static_handover, static_show_stores).
 	icl 'framemac.asm'	; (ISFAULT, RAMOK, SETDL)
 	icl 'probe.asm'		; (P_POKEYOUT: main.asm's handover, its POKEY gate;
-				; P_PIAF: sq_o's and sq_eo's)
+				; P_PIAF: sq_o's; P_POKEY0, P_LINE: sk_pa's)
 	icl 'kinds.asm'		; (the kinds' numbers, the signals' tables, V16_*)
 
 ; SPRBIT first: X = first + the lowest set bit's number in A (not 0): a
@@ -77,12 +84,15 @@ sk_col	SG_SK_COL
 ; supply" first, then the fault's phrase (Mike's D1; the fix round's ruling
 ; T11-1). The START-released bit (Y bit 7) isn't carried: a
 ; key while the words play only stops them, and the next round's code
-; reads the keys again. With no voice (POKEY out) it is a pause, and in an
-; over-voltage round the screen is chosen again (sq_p3, below). The
+; reads the keys again. With no voice (POKEY out: its words come at the
+; code's end, on the speaker alone, SPKBK2's; the flow-first plan's Task
+; 12) it is a pause, and in an over-voltage round the screen is chosen
+; again (sq_p3, below: with no RAM the RAM's screen for the pauses). The
 ; bad-PIA round's speaker (SPKNPBK) has no words (NOPIABK's phase 0 has
 ; many ways in: no SPK_PICK there). The second and third pauses, with no
-; RAM anywhere, run the ROM phase's turns (sq_eo: rid_go), as the show
-; bank's pauses do; with RAM they are pauses.
+; RAM anywhere, run the ROM phase's turns (spk_end: SPKBK2, its words first
+; with POKEY out; SPKNPBK's own sq_eo), as the show bank's pauses do; with
+; RAM they are pauses.
 sk_pa	cmp #1
 	beq sk_p1
 	jmp sk_p2
@@ -116,7 +126,11 @@ sk_p2	tya
 	beq sk_pp
 	B3MASK
 	beq sk_pp
+	.ifdef NOPIA
 	jmp sq_eo
+	.else
+	jmp spk_end		; (SPKBK2: the turns, POKEY out's words first)
+	.endif
 sk_pp	ldx #T_PAUSE
 	jmp skret
 
@@ -259,9 +273,9 @@ sq_c0	jmp skind		; the code from the start
 ; the code's first pause (sk_pa: sq_p3 comes round to sq_scr again, Y not
 ; 0), the RAM's screen as before for the three pauses (a RAM line's list
 ; has no room for the verdict too: 28 more lists don't fit this bank).
-; Asked at the round's start and at that pause, and kept nowhere. No
-; words: the speaker can't say them yet (the flow-first plan's Task 12),
-; and the show bank's "check the power supply" is timed on POKEY.
+; Asked at the round's start and at that pause, and kept nowhere. The
+; words, "check the power supply" first, come at the code's end, on the
+; speaker alone (SPKBK2: the flow-first plan's Task 12).
 sq_o	cpy #0			; the first pause: the RAM's screen (below)
 	bne sq_o2
 	OVERVOLT sq_mo,1	; the round's start: over-voltage, the verdict's
@@ -339,37 +353,27 @@ sq_rs	lda sp_rl,x
 	.endif
 
 ; spk_end: past the code's end (skind's sdone). A fault: its code is
-; over (its three pauses are in it): the next round (main.asm's round: the
-; RAM test again, then this bank again while POKEY is out; the flow-first
-; plan's Task 2). A pass: three pauses (positions 4-6, kind T_PAUSE), then
-; the next round; since FX1's guard (spk_loop) the speaker never has a
-; pass, and it has no tones for the charge (spk_note).
-; With POKEY out, or with no RAM anywhere (POKEY there, a part of it bad:
-; its timer 4 dead, say), the ROM phase's turns after the code (sq_eo), as
-; the show bank's fault with no RAM goes to them (show.asm's rid_go): the
-; specific-diagnoses plan's Task D2, so that POKEY's turn names the part
-; with no RAM (before it the speaker played round after round, and with no
-; RAM no line came). The turns' screens are the plain show then (the clock
-; probe's P_TIMER fails), and their words play (the voice probe's P_LINE
-; is on timers 1+2). Since the flow-first plan's Task 11 a round with no
-; RAM anywhere comes to the turns sooner: after the first pause's words
-; (sk_pa, the show bank's spdone: P_TIMER fails) or at the second pause
-; (sk_p2); this end's no-RAM way stays for a code with no pauses (none
-; has: every fault's code ends in three).
+; over (its three pauses are in it): in this bank the speaker's second
+; (SPKBK2: the flow-first plan's Task 12, ruling T11-2), the screen off
+; (its display list is this bank's): with POKEY out the fault's words on
+; the speaker alone, then the ROM phase's turns after the code (its
+; sq_eo); with no RAM anywhere (POKEY there, a part of it bad: its timer 4
+; dead, say) the turns too, as the show bank's fault with no RAM goes to
+; them (show.asm's rid_go: the specific-diagnoses plan's Task D2); else
+; the next round (main.asm's round: the RAM test again, then this bank
+; again while POKEY is out; the flow-first plan's Task 2). Since the flow-first plan's Task 11 a round with no RAM
+; anywhere comes to the turns sooner: after the first pause's words (sk_pa,
+; the show bank's spdone: P_TIMER fails) or at the second pause (sk_p2);
+; this end's no-RAM way stays for a code with no pauses (none has: every
+; fault's code ends in three). Since FX1's guard (spk_loop) the speaker
+; never has a pass, and it has no tones for the charge (spk_note).
+; The bad-PIA round's speaker (SPKNPBK) keeps its own end here: the turns
+; always (F3: stage A can't read the OS with the PIA bad), a pass's three
+; pauses (never: ISFAULT is always a fault with NOPIA).
 sdone
 spk_end
 	.ifdef NOPIA		; (SPKNPBK, the bad-PIA round: the turns always,
 	jmp sq_eo		; F3: stage A can't read the OS with the PIA bad)
-	.else
-	P_POKEYOUT sq_eo	; POKEY out: the ROM phase's turns after the code
-	B1MASK			; no RAM anywhere: the turns too
-	beq sq_ef
-	B2MASK
-	beq sq_ef
-	B3MASK
-	beq sq_ef
-	jmp sq_eo
-	.endif
 sq_ef	ISFAULT sq_rd
 	tya
 	lsr
@@ -382,24 +386,20 @@ sq_rd	ldx #DEADBK
 	ldy #0
 	jmp XBANK
 
-; sq_eo: POKEY out, the code over (its three pauses in it): the ROM
-; phase's turns, with the RAM good too (the POKEY-out design: one test a
-; screen, on the plain show, by itself; its gate "no RAM anywhere" is the
-; show bank's, for a round with POKEY there, and spk_end's for POKEY there
-; with a part bad: Task D2). Each turn's display bank finds POKEY's timer
-; out (or its timer 4 dead) and goes to its plain bank, which asks
-; P_POKEYOUT again and reads no input with POKEY out; after the last turn
-; the next round (RIDEND), never the suite. Only with the PIA good (P_PIAF): RIDGO and
-; the turns keep flags in it, and a bad-PIA round keeps none there (F5):
-; then the next round, as before. The bad-PIA round's (SPKNPBK, NOPIA: the
-; flow-first plan's Task 8) always, with no probe: its RIDGO sets no PIA
-; flag (romid/common.asm), and no turn speaks with the PIA bad
-; (romid/turn.asm's rd_v; the PIA's turn hands its phrase to NOPIABK).
+; sq_eo: the code over (its three pauses in it): the ROM phase's turns, the
+; bad-PIA round's (SPKNPBK, NOPIA: the flow-first plan's Task 8) always,
+; with no probe: its RIDGO sets no PIA flag (romid/common.asm), and no turn
+; speaks with the PIA bad (romid/turn.asm's rd_v; the PIA's turn hands its
+; phrase to NOPIABK). (SPKBK's: SPKBK2's sq_eo, its P_PIAF first.)
 sq_eo
-	.ifndef NOPIA
-	P_PIAF rid_go,sq_rd,sq_rd
-	.endif
 rid_go	RIDGO
+	.else
+	lda #0			; SPKBK: the end in SPKBK2 (Y 0), the screen off
+	sta DMACTL
+	tay
+	ldx #SPKBK2
+	jmp XBANK
+	.endif
 
 ; SPKK kind, units, audf, tone: kind's beep, units long at AUDF audf's
 ; pitch: X its periods (0: 256), then the tone's loop.

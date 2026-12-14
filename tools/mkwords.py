@@ -9,8 +9,6 @@ committed:
 
   python tools/mkwords.py            all the words (words.txt's)
   python tools/mkwords.py bank       just these (the preview: just these)
-  python tools/mkwords.py --gate     with the gate on, whatever words.txt
-  python tools/mkwords.py --no-gate  says, or off (to try it, to compare)
 
   src/deadtest/words/<name>.bin      the word's bytes: two samples a byte
                                      (high nibble first), or a hold ($F0
@@ -42,22 +40,30 @@ encode()'s rules, which the player (src/deadtest/speak.asm), the build
     player looks at the keys after a plain byte only, so a key is seen 257
     scan lines (16 ms) after it went down at most.
 
-The gate ("# gate: on" in words.txt; off as committed: Mike took the
-plain words with the voice, 2026-12-13): before the holds, every stretch of GATE_RUN samples or
-more that stays within levels 7-8 becomes level 8 (the middle: silence),
-the ramps left alone. The faint flicker between a vowel's pulses and in a
-closure goes quiet (on espeak's words 13% of the samples changed, each
-by one level, 18 banks in place of 22; on Kokoro's 36, 22 in place of
-24). To turn it on: that one line in
-words.txt, this tool, the build; then measure deadtest.py's rid-speak count
-of AUDC1 writes again (fewer) and run --words.
+The pin (the flow-first plan's Task 12: the words on the console speaker
+too, F7). The player writes each sample's top bit (bit 3: level 8 or more)
+to the speaker, CONSOL bit 3, after its AUDC1 write: a one-bit copy of the
+word. The levels are rounded straight to 16, so silence sits on the line
+between 7 and 8, and a word's faint stretches (between a vowel's pulses,
+in a closure, its lead-in) flicker 7, 8, 7: on the speaker that is a
+chatter in every silence (8,191 of the 36 words' 60,812 changes came
+where the word is below 1/25 of full scale, measured). So, before the
+holds, every stretch of PIN_RUN samples (1 ms) or more that stays within
+levels 7-8 is pinned to 7 (the speaker's rest, its bit 3 clear; 7 changes
+left there), and the ramps go to and from 7. POKEY plays those stretches
+steady too: 11.4% of the samples change by one level (the stretches' 8s
+made 7, and the ramps' tops), none where the word is louder; the bytes
+12% fewer (the holds take the steady stretches). The gate of the specific-diagnoses
+plan's Task W (the same stretches made 8, off since Mike took the plain
+words) went with it: the pin does what it did, at 7.
 
 The word list is src/deadtest/words/words.txt.
 
 Every word starts and ends at level 0, the level of a voice that is off,
-with a 5 ms ramp to and from the middle (8: silence) in its own samples, as
-the "hello" does (mkhello.py), so it starts and stops without a click: the
-player (src/deadtest/speak.asm) never steps the level by itself.
+with a 5 ms ramp to and from 7 in its own samples, as the "hello" does
+(mkhello.py), so it starts and stops without a click, on POKEY and on the
+speaker (the ramps stay under 8: its bit never set): the player
+(src/deadtest/speak.asm) never steps the level by itself.
 tools/build.py packs the words into the word banks (word_layout).
 Needs numpy (mkhello.py's own needs; the build needs neither).
 """
@@ -73,27 +79,19 @@ from mkhello import clean, lowpass, resample   # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 WORDS = ROOT / 'src' / 'deadtest' / 'words'
 RATE = 15700.0                  # a sample every scan line (NTSC)
-MID = 8                         # the middle level: silence
+PIN = 7                         # the speaker's rest (bit 3 clear): the ramps' top, the pin's level
 PAGE = 512                      # a word's samples: whole pages of this many
 HOLD = 0xF0                     # a hold: this byte, then its count (speak.asm's WHOLD)
 HOLD_MIN = 6                    # the shortest run stored as a hold
-GATE_LO, GATE_HI, GATE_RUN = 7, 8, 16   # the gate: a stretch this long within these levels
+PIN_LO, PIN_HI, PIN_RUN = 7, 8, 16      # the pin: a stretch this long within these levels
 PREV = 3                        # the preview: each sample this many times (47.1 kHz)
 
 
 def wordlist():
-    """words.txt: '# gate: on' or 'off', then 'name: text' lines. Returns
-    the names, the gate."""
-    out, gated = [], False
-    for line in (WORDS / 'words.txt').read_text(encoding='utf-8').splitlines():
-        if line.startswith('# gate:'):
-            word = line.split(':', 1)[1].strip()
-            if word not in ('on', 'off'):
-                sys.exit(f"words.txt: '# gate: {word}': on or off")
-            gated = word == 'on'
-        elif line.strip() and not line.startswith('#'):
-            out.append(line.split(':', 1)[0].strip())
-    return out, gated
+    """words.txt's 'name: text' lines: the names."""
+    return [line.split(':', 1)[0].strip()
+            for line in (WORDS / 'words.txt').read_text(encoding='utf-8').splitlines()
+            if line.strip() and not line.startswith('#')]
 
 
 def readwav(f):
@@ -107,18 +105,18 @@ def readwav(f):
     return d / np.abs(d).max(), sr
 
 
-def gate(q, ramp):
-    """The gate: every stretch of GATE_RUN samples or more within levels
-    GATE_LO-GATE_HI set to the middle, but in the first and last ramp
-    samples of the word (its way up from 0 and back)."""
+def pin(q):
+    """The pin: every stretch of PIN_RUN samples or more within levels
+    PIN_LO-PIN_HI set to PIN (a stretch that runs into a ramp too: the
+    ramps' own samples there are PIN already)."""
     q = [int(x) for x in q]
-    i, end = 0, len(q) - ramp
-    while i < end:
+    i = 0
+    while i < len(q):
         j = i
-        while j < end and GATE_LO <= q[j] <= GATE_HI:
+        while j < len(q) and PIN_LO <= q[j] <= PIN_HI:
             j += 1
-        if j - i >= GATE_RUN and i > ramp and j < end:
-            q[i:j] = [MID] * (j - i)
+        if j - i >= PIN_RUN:
+            q[i:j] = [PIN] * (j - i)
         i = max(j, i + 1)
     return q
 
@@ -171,22 +169,21 @@ def decode(data):
     return q
 
 
-def make(d, sr, gated=False):
-    """4-bit levels at RATE: from 0 up to the middle, the word, and back
-    down to 0; whole pages; gated if asked. Returns the word's bytes
-    (encode) and its samples."""
+def make(d, sr):
+    """4-bit levels at RATE: from 0 up to PIN, the word, and back down to 0;
+    pinned (pin()); whole pages. Returns the word's bytes (encode) and its
+    samples."""
     y = clean(d, sr)
     y = resample(lowpass(y, 0.45 * RATE, sr), sr, RATE)
     y = y / np.abs(y).max()
     y = np.tanh(1.3 * y) / np.tanh(1.3)
     q = np.clip(np.round((y + 1) * 7.5), 0, 15).astype(int)
     n = int(RATE * 0.005)
-    q = np.concatenate([np.round(np.linspace(0, MID, n)).astype(int),
-                        np.round(np.linspace(MID, q[0], 4)).astype(int)[1:-1], q,
-                        np.round(np.linspace(q[-1], MID, 4)).astype(int)[1:-1],
-                        np.round(np.linspace(MID, 0, n)).astype(int)])
-    if gated:
-        q = np.array(gate(q, n + 2))
+    q = np.concatenate([np.round(np.linspace(0, PIN, n)).astype(int),
+                        np.round(np.linspace(PIN, q[0], 4)).astype(int)[1:-1], q,
+                        np.round(np.linspace(q[-1], PIN, 4)).astype(int)[1:-1],
+                        np.round(np.linspace(PIN, 0, n)).astype(int)])
+    q = np.array(pin(q))
     q = np.concatenate([q, np.zeros(-len(q) % PAGE, int)])    # whole pages, at 0
     packed = encode(q.tolist())
     if decode(packed) != q.tolist():
@@ -195,21 +192,18 @@ def make(d, sr, gated=False):
 
 
 def main():
-    words, gated = wordlist()
-    args = sys.argv[1:]
-    gated = '--gate' in args or gated and '--no-gate' not in args
-    pick = {a for a in args if a not in ('--gate', '--no-gate')}
+    pick = set(sys.argv[1:])
     preview, total = [], 0
-    for name in words:
+    for name in wordlist():
         if pick and name not in pick:
             continue
-        packed, q = make(*readwav(WORDS / f'{name}.wav'), gated)
+        packed, q = make(*readwav(WORDS / f'{name}.wav'))
         (WORDS / f'{name}.bin').write_bytes(packed)
         preview.append(np.array(decode(packed)))
         total += len(packed)
         print(f'{name:12s} {len(q) / RATE:.2f} s  {len(q) // 2:6d} bytes plain, '
               f'{len(packed):6d} with holds')
-    print(f"{len(preview)} words, {total} bytes, the gate {'on' if gated else 'off'}")
+    print(f'{len(preview)} words, {total} bytes, pinned')
     if preview:
         # level 0 is the wave's 0: a voice that is off, so the gaps are silent
         gap = np.zeros(int(RATE * 0.3), int)

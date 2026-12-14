@@ -4,11 +4,11 @@
 # as the "hello" is and packs to <name>.bin (committed). A recording of
 # one's own may take a word's .wav. D3's words' .wav are here too, not
 # listed (not spoken yet: mkvoice.py's D3).
-# The gate (mkwords.py: stretches that only flicker between levels 7 and 8
-# made level 8 before the holds): on or off. Off (Mike, 2026-12-13: the
-# plain words). After a change: mkwords.py, the build, deadtest.py --words,
-# and rid-speak's count of AUDC1 writes measured again.
-# gate: off
+# mkwords.py pins every faint stretch (levels 7-8, 1 ms or more) to 7, the
+# console speaker's rest, so its one-bit copy of a word doesn't chatter in
+# a silence (the flow-first plan's Task 12). After a change: mkwords.py,
+# the build, deadtest.py --words, and rid-speak's count of AUDC1 writes
+# measured again.
 dead_test: dead test
 pass: pass
 bank: bank
