@@ -447,6 +447,23 @@ This is a scratch model's result: GTIA out is not in sim.py, and the model doesn
 
 **Proof.** With FX2's GTIA-out model: `go-gtiaout-noise` (400/800 and `--xe`, RAM good, no key, 12 seeds, 30 s): no `hand-over at`. Fails on v0.16 (if the MiSTer agrees). `go-gtiaout-key` (the 400/800's default bus): a keyboard key goes on; fails on v0.16 (START reads down for ever). `go-gtiaout-800-round`: the round plays GTIA's code and never hands over. (Revision 2.1) Whether stage A's GTIA check can pass by chance on a random bus: the plan's `a-nogtia-noise` runs it over 12 seeds. **Answered (D3 Task 1, ruling R45):** it can't; stage A's `R_ROMBAD` has GTIA's bit set on all 12 seeds (`a-nogtia-noise-s1..12`, read from the simulator's hand-over line, since on v0.16 the random START hands over before row 12 shows).
 
+**As built (superseded by the flow-first plan's Task 13, v0.16.21).** Not
+by stage A's bit, which only a RAM page keeps, but by a probe of GTIA's
+console port each frame (`probe.asm`'s `P_GTIA`: CONSOL 7, the lines read
+0 on 8 reads; CONSOL 0, one comes up within 8; asked by the frame kernel
+in row 21, its answer carried in V to `tick` and a turn's `rdisp`; asked at
+each look in the speaker's `spk_k`, the plain show's `PS_KEYS` and between
+a phrase's words). Failing, no START, fire, SELECT or OPTION is read: a
+keyboard key goes on (where POKEY's keyboard is trusted), the stick gives
+SELECT and OPTION, the keys row says `KEY=GO ON  SELECT=TONES
+OPTION=FLASH`; the words were already safe (Task 12's C7). With POKEY's
+keyboard untrusted too, a stick left or right goes on (the last resort).
+Checks: `in-nogtia-{800,xe}-s1..12` (no hand-over), `in-nogtia-key`,
+`-800`, `-xl`, `in-nogtia-keys-row-xl`, `in-nogtia-noram`, `-xe` (the round
+comes round), `in-nogtia-down`, `in-nogtia-plain`, `nopress-nogtia-*`,
+`noreset-nogtia-*`, `wd-nogtia-words`, `-xe`; `--static`'s
+`static_inputs`.
+
 ### FX11. `WRONG SET` for a good chip whose partner is out or flaky (new)
 
 **Today.** With no RAM on a 400/800, the $E000 and $F000 turns end in `R8WSET` (`src/deadtest/romid/logic.asm:210-221`): with this chip named as Atari set k, the other socket's CRC-8 is compared with set k's, and anything else is `WRONG SET`. With the $E000 chip out or flaky, the good $F000 chip reads `REV B NTSC      WRONG SET`, "f wrong set"; with $F000 flaky, the good $E000 chip does. On both buses. The guide's meaning is a mixed board, "the other one is from another set" (`USER-GUIDE.md:428`); here the board isn't mixed.

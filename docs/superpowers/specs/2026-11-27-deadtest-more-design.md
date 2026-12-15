@@ -425,6 +425,21 @@ are added.
 - With the RAM bad nothing goes on, as before (Mike). The keys are free
   then, and the keys page uses them.
 
+
+**As built (the flow-first plan's Task 13, v0.16.21).** Each group is read
+only after its chip's probe passed at that frame or look: the keyboard
+after `P_POKEYQ` (with `P_TIMER2`, or a kernel show's heartbeat: call C5),
+START and fire on either stick (TRIG0, TRIG1) and SELECT and OPTION after
+`P_GTIA` (GTIA's console port: CONSOL 7 reads 0, CONSOL 0 comes up), the
+sticks after `P_PIAF`; the last resort, a stick left or right, only where
+the keyboard and the console both fail (the speaker's round: POKEY there,
+its keyboard untrusted), never with POKEY out (F14). Point 1's three
+fresh bits are not built: Y bit 7 is the go-on groups' one (as the tree
+design's), Y bit 6 SELECT's and OPTION's (a fresh press only); in the
+speaker's round with GTIA failing bit 7 goes out (the beeps' looks read
+nothing) and bit 6 serves every input left. A group never seen up is held
+by it, not ignored: that is the flow-first plan's Task 14 (a stuck input
+dropped). The static proof is `deadtest.py --static`'s `static_inputs`.
 ### What each check needs
 
 "Line" is the screen line it reports on. A blank need means the CPU and

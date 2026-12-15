@@ -654,9 +654,13 @@ RIDCON = 'conbank.asm'
 # parts: the specific-diagnoses plan's Task D2). Six banks since the
 # bank-budget study's BB1 (seven before: OD8+OE0, OF0+ANT+GTI, POK+PIA):
 # OD8+OE0+ANT+GTI 46 lines, OF0+POK+PIA 45. (A turn can't be split between
-# two: OE0+OF0 together is about 50 bytes over.)
-RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0', 'ANT', 'GTI'],
-            ['OF0', 'POK', 'PIA']]
+# two: OE0+OF0 together is about 50 bytes over.) Seven since the flow-first
+# plan's Task 13: the plain show's keys read the console after its probe
+# (lineshow.asm's PS_KEYS: P_GTIA, twelve copies, about 400 bytes a bank),
+# and OD8+OE0+ANT+GTI no longer fit (about 260 bytes over): OD8+OE0 41
+# lines, OF0+ANT+GTI+PIA 35, POK 15 (a bank move: banks are free).
+RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0'], ['OF0', 'ANT', 'GTI', 'PIA'],
+            ['POK']]
 RIDPLAINSRC = 'romid/plain.asm'     # (a line: 40 + 20 + 35 + 6 bytes with POKEY out's list)
 PLAINMAX = 128                  # a plain bank's lines: Y is the line, bit 7 the hold
 
@@ -834,7 +838,8 @@ NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (
 # A ROM-phase turn's screen (the flow-first plan's Task 9, call C9: the
 # title, its line, row 20's over-voltage verdict alone and the keys row;
 # frame.asm's RIDTURN form): the kernel's lines a display bank uses
-TURNLINES = ('DT_BLANK', 'DT_VERDICT_MANY', 'DT_KEYS', 'DT_KEYS_NORAM', 'DT_KEYS_B1')
+TURNLINES = ('DT_BLANK', 'DT_VERDICT_MANY', 'DT_KEYS', 'DT_KEYS_NORAM', 'DT_KEYS_B1',
+             'DT_KEYS_KEY')     # (KEY: GTIA's probe failed, the flow-first plan's Task 13)
 
 
 def rid_texts(turn=None, show=False, spk=False, nopia=False):
@@ -1177,10 +1182,16 @@ def speech_asm(wb):
     out = ['; made by build.py (speech_asm): the spoken phrases; do not edit']
     out += [f'{k}\t= {v}' for k, v in eq.items()]
     out.append(f"SN_OV\t= {SN_OV}\t\t; the over-voltage line's next node (show.asm): no phrase's")
+    # (the fault's phrase tables only where spkf is, spkf.asm: NOPIABK, SPKBK2;
+    # the words' tables only where spk_n is: the show bank, NOPIABK; the
+    # flow-first plan's Task 13 moved spkf out of the show bank, ruling T11-5)
+    out += ['\t.if .def spkf']
     out += rows('st_ram', st_ram) + rows('st_none', st_none) + rows('st_unst', st_unst)
     out += rows('st_pok', st_pok)
+    out += ['\t.endif', '\t.if .def spk_n']
     out += rows('nword', [0, 0] + [w for w, _ in nodes])
     out += rows('nwidx', [0, 0] + [i for _, i in nodes])
+    out += ['\t.endif']
     return '\n'.join(out) + '\n', eq
 
 

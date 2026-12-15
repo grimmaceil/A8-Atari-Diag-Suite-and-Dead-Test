@@ -1625,6 +1625,23 @@ T_PGXL = 4.5
 # 400/800; XC0's c, 11.45-11.87 s, on XL3 (measured: wordspans())
 T_WORD = 11.45
 T_WORDXL = 11.65
+# The flow-first plan's Task 13 (each input read only after its chip
+# answers): T_R2, T_R2XL NOPIABK's entry in round 2 with --stuck 2:5:0 and
+# A1 at 1 from 6 s (in-a1-late: the first round a bad-PIA round from 6 s,
+# its turns, the PIA's code last; round 2 from 53.79 s, NOPIABK 54.81 s on
+# a 400/800; 59.05 s, 60.07 s on XL3: Task 13's build; the plan's T_R2, the
+# round's start with the PIA good, 17.70 s and 18.45 s, came before ruling
+# I-N1 made the rest of the round NOPIABK's); T_LONG inside the first round's long beeps with GTIA out and
+# the RAM good (GTIA's code: doom, the marker, seven long), where no doom is
+# due (measured on Task 13's build); T_BANK, T_BANKXL inside the first word
+# of the first round's fault phrase with --stuck 2:5:0 ("bank", 13.48-13.94
+# s on a 400/800, 14.22-14.68 s on XL3: BASE's cartridge: line)
+T_R2 = 54.81
+T_R2XL = 60.07
+T_LONG = 7.0           # (GTIA's seven long beeps 5.79-11.11 s, the second 6.61-7.21 s: Task 13's build)
+T_BANK = 13.6
+T_BANKXL = 14.3
+KEYKEY = 'KEY=GO ON  SELECT=TONES  OPTION=FLASH'   # (C18: GTIA's probe failed)
 CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
 T_T4GO = 22.5           # (spk-t4dead-fault, ho-t4*: START inside the second round's code,
@@ -1647,19 +1664,29 @@ def cyc(lines, starts, length):
     return lines, starts, length
 
 
-OUT800 = cyc(O8 + CHIPS4, [19.64, 24.48, 29.33, 34.02, 38.71, 43.46, 48.14], 52.80)
-OUT800N = cyc(O8 + CHIPS4, [19.60, 24.45, 29.30, 33.98, 38.68, 43.43, 48.10], 52.77)    # (BUS800)
-OUTXL = cyc(OX + CHIPS4, [20.92, 25.90, 30.95, 35.99, 40.73, 45.48, 50.31, 55.06], 59.77)
-OUTXE = cyc(OX + CHIPS4, [20.53, 25.46, 30.44, 35.42, 40.11, 44.80, 49.55, 54.23], 58.90)
+OUT800 = cyc(O8 + CHIPS4, [19.64, 24.45, 29.26, 33.91, 38.57, 43.27, 47.92], 52.53)
+OUT800N = cyc(O8 + CHIPS4, [19.60, 24.42, 29.23, 33.88, 38.53, 43.26, 47.90], 52.52)    # (BUS800)
+OUTXL = cyc(OX + CHIPS4, [20.92, 25.87, 30.88, 35.89, 40.59, 45.32, 50.11, 54.83], 59.51)
+OUTXE = cyc(OX + CHIPS4, [20.53, 25.42, 30.37, 35.32, 39.96, 44.62, 49.33, 53.97], 58.60)
+#   (the flow-first plan's Task 13, measured on the bench: every turn about
+#   37 ms shorter, a round 0.26-0.30 s: the plain banks' code moved, Task 13's
+#   room, and the POKEY-out line's four counted turns, romid/plain.asm's
+#   pl_os, no longer have one whose inner branch crosses a page: before, the
+#   copy at $A400 took a cycle more a step, 65,280 steps, 36.5 ms. Before:
+#   OD8 19.64 24.48 29.33 34.02 38.71 43.46 48.14, round 52.80; BUS800 52.77;
+#   XL 59.77; XE 58.90)
 #   (the flow-first plan's Task 12, measured: with the RAM good the code's end
 #   speaks first, "pokey bad" on the speaker alone, with the console bank's lines
 #   sent to no POKEY before it, so the turns come 1.37 s later on a 400/800,
 #   1.32 s on the XL, 1.25 s on the XE (before: 18.27 s, round 51.41; XL 19.60,
 #   58.47; XE 19.28, 57.63); its turns are silent, as a turn with RAM is)
-NORAM800 = cyc(O8 + CHIPS4, [11.67, 17.40, 23.13, 28.73, 34.47, 40.56, 46.45], 52.25)  # (Task 11:
+NORAM800 = cyc(O8 + CHIPS4, [11.67, 17.36, 23.06, 28.62, 34.33, 40.38, 46.23], 51.99)  # (Task 11:
 #   the turns from the code's second pause, 1.99 s sooner: 11.01 s and 44.16 s before)
-NORAMXL = cyc(OX + CHIPS4, [12.06, 17.97, 23.90, 29.83, 35.49, 41.29, 47.47, 53.44], 59.32)
-NORAMXE = cyc(OX + CHIPS4, [11.86, 17.70, 23.57, 29.43, 35.03, 40.77, 46.87, 52.76], 58.56)
+NORAMXL = cyc(OX + CHIPS4, [12.06, 17.94, 23.84, 29.73, 35.35, 41.13, 47.25, 53.19], 59.03)
+NORAMXE = cyc(OX + CHIPS4, [11.86, 17.67, 23.49, 29.32, 34.89, 40.59, 46.65, 52.50], 58.27)
+#   (the flow-first plan's Task 13, measured on the bench, as OUT800's note
+#   says: each turn about 37 ms shorter; before, 400/800 17.40 ... 46.45,
+#   round 52.25; XL round 59.32; XE 58.56)
 #   (Task 11: the turns from the code's second pause, about 2 s sooner; before,
 #   XL 11.38 s and 50.24 s, XE 11.20 s and 49.55 s; every input held: the same.
 #   Task 12, measured: the code's end speaks first, "check the power supply"
@@ -2607,9 +2634,12 @@ CHECKS = {
     # until the flow-first plan's Task 9: np-turn-key*.) No XL twin: the console bank's
     # drop is the same code on both machines; the XL/XE's PIA letting go
     # mid-round, then a key in the bad-PIA round, is go-pia-late-key-xl
+    # (Since the flow-first plan's Task 13 the show bank's tick asks the PIA
+    # every frame, before the sticks: it fails at 6.00 s, and NOPIABK takes
+    # the rest of the round from there, ruling I-N1: measured, 13.11 s before)
     'np-die-ram': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--piaa0', '1', '--piaaat', '6',
                                            '--kb', '3F:16:0.3'] + NOPICK,
-                   [('fn', 14, enters(13, 0.5, 'NOPIABK')), handed(16, 17)]),
+                   [('fn', 7, enters(6, 0.1, 'NOPIABK')), handed(16, 17)]),
     'np-die-zp': ('diag-cart-8mbit.car', ['--stuck', '0000-0100:4:1', '--piaa0', '1', '--piaaat', '6',
                                           '--kb', '3F:16:0.3'] + NOPICK,
                   [('out', '!hand-over at', 60)]),
@@ -4494,9 +4524,9 @@ CHECKS = {
     # GTIA out with no RAM on a varying bus (a 400/800's, a 130XE's): CONSOL
     # and TRIG0 read START and fire down at random, which stopped every word
     # (and rd_v's look before a phrase skipped most): now GTIA's own line
-    # would be spoken whole, but the round never comes to its turns: the
-    # tune reads SELECT down at random and starts again (a known gap,
-    # Task 13's: KNOWN_GAPS)
+    # is spoken whole; and since the flow-first plan's Task 13 the round
+    # comes to its turns (the tune read SELECT down at random and started
+    # again: a known gap until then)
     **{f'wd-nogtia-words{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nogtia'],
                                [said(chipline('GTIA', 'BAD'), ['gtia', 'bad'], 260)])
        for x, m in (('', BUS800), ('-xe', XE3))},
@@ -4530,6 +4560,113 @@ CHECKS = {
                       [nowords(60), turnwords(k, 60, False)])
        for c, flag in (('noantic', '--noantic'), ('vc0', '--vcountstuck=0'))
        for x, m, k in (('', ['--ram', '0'], 7), ('-ram', [], 7), ('-xl', XL3 + ['--ram', '0'], 8))},
+    # The flow-first plan's Task 13: each input is read only after its chip
+    # answers, at that frame or that beep (probe.asm: the keyboard after
+    # P_POKEYQ, with P_TIMER2 or a kernel show's heartbeat, call C5; START,
+    # SELECT, OPTION and fire after P_GTIA; the sticks after P_PIAF), and the
+    # last resort, a stick left or right, where neither the keyboard nor the
+    # console is trusted (the speaker's round alone: its keyboard untrusted
+    # with POKEY there, as with timer 2 dead). GTIA out on a random bus
+    # (BUS800, XE3) with the RAM good: no hand-over (audit #5: a random START
+    # went on); a key still goes on (20 s: the second round's code, as the
+    # first's is over), on a 400/800, BUS800 and XL3; row 22 by the groups
+    # (C18) on the XL3, whose $FF bus fails P_GTIA (a GTIA that's there with
+    # its console port dead shows this row in a picture); with no RAM the
+    # round comes round (the tune no longer restarts on SELECT's noise); the
+    # stick's down still gives SELECT (the code again: doom within a second)
+    **{f'in-nogtia-{b}-s{n}': ('diag-cart-8mbit.car', bus + ['--nogtia', '--seed', str(n)],
+                               [('out', '!hand-over at', 45)])
+       for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
+    **{f'in-nogtia-key{x}': ('diag-cart-8mbit.car', m + ['--nogtia', '--kb', '3F:20:0.5'],
+                             [handed(20, 20.6)])
+       for x, m in (('', []), ('-800', BUS800), ('-xl', XL3))},
+    'in-nogtia-keys-row-xl': ('diag-cart-8mbit.car', XL3 + ['--nogtia'], [(10, KEYKEY)]),
+    **{f'in-nogtia-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nogtia'],
+                               [rounds(2, 260)])
+       for x, m in (('', BUS800), ('-xe', XE3))},
+    'in-nogtia-down': ('diag-cart-8mbit.car', ['--nogtia', '--joy', f'DOWN:{T_LONG}:0.3'],
+                       [('ev', T_LONG, T_LONG + 1, 0xD200, 121, 'min', 1)]),
+    # ... and with ANTIC out too, no RAM (the turns' plain show: its keys,
+    # lineshow.asm's PS_KEYS, read SELECT and OPTION only after P_GTIA): no
+    # line ends early on SELECT's noise
+    'in-nogtia-plain': ('diag-cart-8mbit.car', BUS800 + ['--ram', '0', '--nogtia', '--noantic'],
+                        [least_on(10, 260, 4.0)]),
+    # The last resort. With POKEY out nothing is read at all (ruling F14,
+    # the POKEY-out design's D9: in-last's plan form went on, POKEY and GTIA
+    # out, at a stick left): no hand-over. With POKEY there and its keyboard
+    # untrusted (timer 2 dead: P_TIMER2 fails, the speaker's round) and GTIA
+    # out, a stick left goes on (in-last-t2); with the keyboard trusted
+    # (POKEY good, the show bank; timer 4 dead, the speaker's round) a stick
+    # left is no go-on (in-last-pokeyok, in-last-t4), and a key goes on in
+    # the speaker's round with GTIA out (in-nogtia-t4key)
+    **{f'in-last{x}': ('diag-cart-8mbit.car', m + ['--nopokey', '--nogtia', '--joy', 'LEFT:30:1.6'],
+                       [('out', '!hand-over at', 60)])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'in-last-t2{x}': ('diag-cart-8mbit.car', m + ['--pokeyt2dead', '--nogtia', '--joy', 'LEFT:30:1.6'],
+                          [handed(30, 31.6)])
+       for x, m in (('', []), ('-xl', XL3))},
+    'in-last-pokeyok': ('diag-cart-8mbit.car', ['--nogtia', '--joy', 'LEFT:30:1.6'],
+                        [('out', '!hand-over at', 60)]),
+    **{f'in-last-t4{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--nogtia', '--joy', 'LEFT:30:1.6'],
+                          [('out', '!hand-over at', 60)])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'in-nogtia-t4key{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--nogtia', '--kb', '3F:30:1.6'],
+                               [handed(30, 31.6)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # GTIA out in the speaker's round (timer 4 dead) on a random bus: the
+    # beeps' own looks (spkbank.asm's SPKTONE, spk_sil) read START and fire
+    # with Y bit 7 set alone, which spk_k sets only where P_GTIA passed at
+    # that look: no hand-over (RED on BASE: spk_k read START and fire from
+    # the bus, and set bit 7)
+    **{f'in-spk-nogtia-s{n}': ('diag-cart-8mbit.car',
+                               BUS800 + ['--pokeyt4dead', '--nogtia', '--seed', str(n)],
+                               [('out', '!hand-over at', 45)])
+       for n in range(1, 13)},
+    # re-review R3: A1 failing late in a fault round, pinned after the fault.
+    # tick's per-frame P_PIAF fails (A1 at 1: its sel way), and by ruling
+    # I-N1 (Task 9's fix round 2: a probe that fails at any point of a
+    # PIA-good round makes the rest of it a bad-PIA round) the round goes on
+    # in NOPIABK at once (6.00 s): its rows (banks 2 and 3 NOT CHECKED (PIA))
+    # after the fault, no held doom note in 8-20 s, the turns from 12 s with
+    # the PIA named in its own (the round's last), and the next round a
+    # bad-PIA round too (the plan's form, BANK 2 BAD at 12 and 20 s, came
+    # before I-N1; RED on BASE: the stick read A1's PACTL, up and down held,
+    # the screen off and the code restarting every frame)
+    **{f'in-a1-late{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--piaa1', '1', '--piaaat', '6'],
+                          [(6.5, 12, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                           ('ev', 8, 20, 0xD200, 121, 'max', 2),
+                           (12, r2 - 1, PIALINE),
+                           (r2 + 0.1, r2 + 1.5, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)')])
+       for x, m, r2 in (('', [], T_R2), ('-xl', XL3, T_R2XL))},
+    # A dead chip's bus is never a press (Review Focus 1): POKEY, GTIA or the
+    # PIA out on a random bus, the RAM good: no hand-over; with no RAM the
+    # round comes round and no line ends early (never a restart)
+    **{f'nopress-{c}-{b}-s{n}': ('diag-cart-8mbit.car', bus + [flag, '--seed', str(n)],
+                                 [('out', '!hand-over at', 45)])
+       for c, flag in (('nopokey', '--nopokey'), ('nogtia', '--nogtia'), ('nopia', '--nopia'))
+       for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
+    **{f'noreset-{c}-{b}-s{n}': ('diag-cart-8mbit.car', bus + ['--ram', '0', flag, '--seed', str(n)],
+                                 [rounds(2, 260), least_on(10, 260, 4.0)])
+       for c, flag in (('nopokey', '--nopokey'), ('nogtia', '--nogtia'), ('nopia', '--nopia'))
+       for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
+    # A good machine passes every probe at 1x, 2x and 4x (Review Focus 2;
+    # covers): START goes on, bank 2's D5 stuck: at 20 s, the second round's
+    # code on a 400/800 (its show from 19.88 s); on XL3 at 17 s, the first
+    # round's quiet wait after its words (16.44-18.45 s: at 20 s its second
+    # round's stage A runs, no key read); NOPICK, sim.py's START at 1 s off
+    # (at 4x the show comes before it and it went on)
+    **{f'in-good{x}': ('diag-cart-8mbit.car',
+                       m + NOPICK + ['--stuck', '2:5:0', '--con', f'START:{t0}:0.5'] + t,
+                       [handed(t0, t0 + 0.6)])
+       for x, m, t, t0 in (('', [], [], 20), ('-xl', XL3, [], 17), ('-turbo2', [], ['--turbo', '2'], 20),
+                           ('-turbo4', [], ['--turbo', '4'], 20))},
+    # START or fire between a phrase's words (Task 12's review M4: F2, C7):
+    # read behind P_GTIA in spk_n, it stops the phrase as a key stops a
+    # word, and with START let go since the round began, goes on: START
+    # held across the first word's end ("bank", RAM good)
+    **{f'wd-start-words{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--con', f'START:{t}:0.6'],
+                              [handed(t, t + 0.7)])
+       for x, m, t in (('', [], T_BANK), ('-xl', XL3, T_BANKXL))},
     # POKEY out (sim.py's --nopokey: $D200-$D2FF read the empty bus, $D2 on
     # a 400/800, $FF on an XL/XE, anything with --emptyread noise; no sound,
     # no timer): the show bank's probes at phase 0's start (probe.asm's
@@ -5268,7 +5405,10 @@ CHECKS = {
     # no key: never on. The pass path's discriminating check (R51). (df531bf:
     # the pass again every 15 s, charge and all, row 22 blank; v0.16 went on
     # at the hold's end.) Its -key twins: a key 4 s into that round, in the
-    # PIA's code, goes on, and the suite's machine line names the PIA
+    # PIA's code, goes on, and the suite's machine line names the PIA. (Since
+    # the flow-first plan's Task 13 the pass's hold asks the PIA every frame:
+    # the fault is met at 5.00 s, 6.00 s, the rest of the round NOPIABK's;
+    # these windows pass as they were, re-run on its build)
     **{f'go-pia-late{t}': ('diag-cart-8mbit.car', m + ['--piaa0', '1', '--piaaat', lg],
                            [(4, 'DEAD TEST -- PASS'), (at, e, 'DEAD TEST -- FAULT'),
                             (at, e, DTEXT['DT_KEYS']),
@@ -5286,7 +5426,13 @@ CHECKS = {
                                m + ['--piaa0', '1', '--piaaat', lg, '--kb', f'3F:{at + 4}:0.2'],
                                [(at, at + 4, 'DEAD TEST -- FAULT'), handed(at + 4, at + 4.5),
                                 (at + 45, 'FOUND: ? (PIA BAD)')])
-       for t, m, at, lg in (('-800', [], 17.4, '5'), ('-xl', XL3, 18.15, '6'))},
+       for t, m, at, lg in (('-800', [], 5.0, '5'), ('-xl', XL3, 6.0, '6'))},
+    # (the -key twins since the flow-first plan's Task 13: the pass's hold
+    # asks the PIA every frame, tick's P_PIAF, so the fault is met where it
+    # starts, 5.00 s and 6.00 s, measured, and the rest of the round is
+    # NOPIABK's, ruling I-N1: its results, DEAD TEST -- FAULT, hold 6 s, and a
+    # key 4 s in goes on; before, the next round's probe met it, 17.4 s and
+    # 18.15 s)
     # each turn's line spoken after it (romid/rspeak.asm: its region's
     # letter or its chip, then its result; the screen off meanwhile, as for
     # every word): the word player's middle level (AUDC1 = $18, only a word
@@ -6015,18 +6161,10 @@ KNOWN_GAPS = {
            [ONEROUND.format(60),
             "by 60 s: never a line matching " + repr(re.escape(chipline('PIA', 'OK')))])
        for n in ('pk-t4from-noram', 'pk-t4from-noram-xl')},
-    # The flow-first plan's Task 12: GTIA out with no RAM on a varying bus.
-    # The words no longer read CONSOL or TRIG0 (C7), but the round never
-    # comes to the turns: the tune's tick reads SELECT (CONSOL bit 1) down at
-    # random and starts the code again, frame after frame (OPTION too: the
-    # screen off), with no chip probe in front of it. Pinned to its miss;
-    # Task 13 cures it (each input read only after its chip answers:
-    # P_GTIA)
-    **{n: ('Task 13: the tune reads CONSOL only after P_GTIA (each input after its chip '
-           'answers)',
-           "GTIA out on a varying bus with no RAM: the tune restarts on SELECT's noise, no turn",
-           [f"by 260 s: never {chipline('GTIA', 'BAD')!r}, so not heard"])
-       for n in ('wd-nogtia-words', 'wd-nogtia-words-xe')},
+    # (The flow-first plan's Task 12 pinned two more, GTIA out with no RAM on
+    # a varying bus, wd-nogtia-words and -xe: the tune's tick read SELECT's
+    # noise and restarted the code every frame, no turn. Task 13 cured them:
+    # the tune reads CONSOL only after P_GTIA.)
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
@@ -6474,7 +6612,7 @@ def static():
             + static_conbank(table) + static_spkbk2(table)
             + static_handover(table) + static_show_stores(table)
             + static_deadbk(table) + static_pia_writes(table) + static_nopia(table)
-            + static_ybit6()
+            + static_ybit6() + static_inputs(table)
             + static_suite_vcount() + static_suite_piachk() + static_signals()
             + static_tables() + static_os_part() + static_bankrule() + static_known_gaps())
 
@@ -6855,7 +6993,7 @@ def static_deadbk(table):
 PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.)?P_PIAF\d+\.', 'P_PIAF'), (r'RD_SET$', 'W1'), (r'C_PK$', 'W1'),
              (r'STAGEB$', 'W2-W4'), (r'C(1|23|3|21)[BC]$', 'W5'), (r'C(1|3)U$', 'W6'),
              (r'SB_8F$', 'sbdone'), (r'RA\.(RMACH|MACHTEST\d+\.)', 'W8'), (r'RA\.MXL$', 'W9'),
-             (r'(TK_O|LIVE\d+\..*|RDISP|RD_PG|SQ_SL)$', 'W10'), (r'(SPKF|SF_C)$', 'W11'),
+             (r'(TK_O|TK_SO|LIVE\d+\..*|RDISP|RD_PG|SQ_SL|SQ_SO)$', 'W10'), (r'(SPKF|SF_C)$', 'W11'),
              (r'SP_V$', 'W12'), (r'SK_X$', 'W13'), (r'SD_FF$', 'W14'), (r'RID_GO$', 'W16'),
              (r'(RD_N|RD_B|RID_HD)$', 'W17'), (r'(RV_E|RV_END|RV_1G|RV_EG)$', 'W18')]
 
@@ -6865,8 +7003,10 @@ def static_pia_writes(table):
     standalone (dead_stems(); their listings: lst_stores) is at a site the
     PIA write table lists (PIA_SITES), and P_PIAF (probe.asm: the flow-first
     plan's Task 6) is in the first dead bank (the round's probe), the show
-    bank (spk_n's, every word's way back: the flow-first plan's Task 8),
-    SPKBK (before POKEY out's RAM line: the POKEY-out plan's Task P2),
+    bank (spk_n's, every word's way back: the flow-first plan's Task 8;
+    tick's, each frame before the sticks: Task 13), SPKBK (before POKEY
+    out's RAM line: the POKEY-out plan's Task P2; spk_k's, each beep
+    before the sticks: Task 13),
     SPKBK2 (before the speaker's turns: SPKBK's, until the flow-first
     plan's Task 12 moved it), the PIA turn's display bank (its check), every display
     bank (rd_v's, before a turn speaks: Task 8), the console bank (its
@@ -6939,16 +7079,18 @@ def static_pia_writes(table):
                    f'{", ".join(sorted(want_pf))} (the round, spk_n, the routing, rd_v, the '
                    f"speaker's, the PIA turn, OVERVOLT's in the kernel and the console bank)")
     turns = {f'dead{b}' for b in turnbks}
-    want_n = {f'dead{DEADBK}': 1, f'dead{SHOWBK}': 2, f"dead{syms.get('SPKBK')}": 1,
+    want_n = {f'dead{DEADBK}': 1, f'dead{SHOWBK}': 3, f"dead{syms.get('SPKBK')}": 2,
               f"dead{syms.get('SPKBK2')}": 1,
               f"dead{syms.get('CONBK')}": 3, f"dead{syms.get('RIDSP')}": 2,
               **{t: 4 for t in turns}, f'dead{pia_turn}': 5}
     odd = {s: k for s, k in pfn.items() if k != want_n.get(s)}
     if odd:
-        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), SPKBK '
-                   f'(sq_o) and SPKBK2 (sq_eo: the flow-first plan\'s Task 12), twice in '
-                   f"the show bank (the kernel's OVERVOLT, spk_n) and "
-                   f"each display bank (the kernel's OVERVOLT, rd_v), three times in the "
+        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round) and '
+                   f'SPKBK2 (sq_eo: the flow-first plan\'s Task 12), twice in SPKBK (sq_o, '
+                   f"and spk_k's sticks: the flow-first plan's Task 13), three times in "
+                   f"the show bank (the kernel's OVERVOLT, spk_n, tick's sticks: Task 13), "
+                   f"four in each display bank (the kernel's OVERVOLT and row 22, rdisp, "
+                   f"rd_v), three times in the "
                    f"console bank (the routing, the verdict's OVERVOLT, and the results "
                    f"page's way, cb_pk: the flow-first plan's Task 11) and the PIA turn's "
                    f'(its check too)')
@@ -7011,10 +7153,12 @@ YASK = ('#OV_ASK', '#SN_OV', '#NP_PIAE', '#SN_GO',  # (show.asm: Task D1; NOPIAB
 
 
 def static_ybit6():
-    """Y bit 6 free in the show bank and SPKBK, and in the bad-PIA round's
-    NOPIABK and SPKNPBK (Task 8) (the flow-first plan's call
-    C2, the interface Task 13 takes for its fresh press; review of Task 1):
-    no instruction there sets or tests it. From their listings (as lst_code
+    """Y bit 6 in the show bank and SPKBK, and in the bad-PIA round's
+    NOPIABK and SPKNPBK (Task 8): free since the flow-first plan's call C2
+    for the inputs' fresh bit, which Task 13 made it (SELECT's and OPTION's;
+    in spk_k with GTIA failing every input's): set, tested and cleared only
+    in the inputs' code, tick to tk_t (the show banks) and spk_k to sq_ko
+    (the speaker's), and outside it no instruction sets or tests it. From their listings (as lst_code
     reads them, with each line's bytes): no LDY # or CPY # of a value with
     bit 6 set, but an LDY # straight before a JMP to spk_n or spk_c (a
     phrase's node, YNODE: ST_PASS's $C2, not the round's state) and the
@@ -7037,6 +7181,11 @@ def static_ybit6():
         path = BUILD / f'dead{bank}.lst'
         lab = labels_of(path.with_suffix('.lab'))
         nodes = {lab[k] for k in YNODE if k in lab}
+        lo, hi = (('TICK', 'TK_T') if 'TICK' in lab else ('SPK_K', 'SQ_KO'))
+        if lo not in lab or hi not in lab:
+            bad.append(f'dead{bank}: no {lo} or no {hi} (the inputs\' code, Task 13)')
+            continue
+        inputs = range(lab[lo], lab[hi])           # (the fresh bit's own code: Task 13)
         code = []
         for ln in lines_of(path):
             m = LSTLINE.match(ln.rstrip('\n'))
@@ -7070,14 +7219,153 @@ def static_ybit6():
                 if len(b2) != 2 or b2[0] not in (0x29, 0x09, 0x49, 0xC9) or not 0 <= at <= 7:
                     continue
                 hit = b2[1] >> at & 1
-                if hit and (m2 in ('ORA', 'EOR') or live):
+                if hit and (m2 in ('ORA', 'EOR') or live) and pc2 not in inputs:
                     bad.append(f'dead{bank} ${pc2:04X} {src2} (after TYA at ${pc:04X}): '
                                f'Y bit 6')
                 if m2 == 'AND' and not hit:
                     live = False
-    print(f'Y bit 6 free in the show bank, SPKBK, NOPIABK and SPKNPBK (C2: no LDY or CPY # '
-          f'of it but a '
-          f'phrase\'s node, nothing after a TYA sets or tests it; {n} instructions): '
+    print(f'Y bit 6 in the show bank, SPKBK, NOPIABK and SPKNPBK the inputs\' fresh bit alone '
+          f'(Task 13; C2 kept it free: no LDY or CPY # of it but a phrase\'s node, nothing '
+          f'after a TYA sets or tests it outside tick and spk_k; {n} instructions): '
+          f'{"PASS" if not bad else "FAIL"}')
+    for m in bad[:20]:
+        print(' ', m)
+    return len(bad)
+
+
+INREGS = {0xD20F: 'K', 0xD01F: 'G', 0xD010: 'G', 0xD011: 'G', 0xD300: 'P'}   # SKSTAT, CONSOL, TRIG0-1, PORTA
+INPASS = (('.PQ_OK', 'K'), ('.GT_OK', 'G'), ('.PF_OK2', 'P'))       # probe.asm's ok ways
+INFAIL = (('.PQ_F', 'K'), ('.GT_F', 'G'), ('.PF_S', 'P'), ('.PF_B0', 'P'), ('.PF_B', 'P'))
+INREAD = {'LDA', 'LDX', 'LDY', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT', 'ADC', 'SBC'}
+# reads read as they are, each by its byte pattern from its first byte (the
+# flow-first plan's Task 13): C7's look (a key without SHIFT, SKSTAT exactly
+# $FB three reads running: its own probe, no bus gives it, F2: speak.asm's
+# word player, romid/turn.asm's rd_vk); LIVE's console digit (shown, never
+# acted on: the live row shows what each input reads); the speaker's beeps'
+# and quiet's looks (spkbank.asm's SPKTONE, spk_sil: START or stick 1's fire
+# read only with Y bit 7 set, TYA, BPL before them, which spk_k sets only
+# where P_GTIA passed at that look, checked below, and clears where it fails)
+INEXEMPT = ((bytes.fromhex('AD0FD2C9FB'), 'C7: a key without SHIFT'),
+            (bytes.fromhex('AD1FD0290709 10'.replace(' ', '')), "LIVE's console digit, shown"),
+            (bytes.fromhex('AD1FD02D10D04A'), "a beep's look, behind Y bit 7"))
+
+
+def static_inputs(table):
+    """The flow-first plan's Task 13: no read of SKSTAT, CONSOL, TRIG0-1 or
+    PORTA in a dead-test bank except after its probe on that path, at that
+    frame or that look: every dead bank's code (dead_stems(): the standalone
+    alone left out, its bytes kept, md5 763fc278; it never goes on), walked
+    from its entries ($A000, $A003) along every path with what is known
+    there: K, P_POKEYQ passed (the keyboard: call C5); G, P_GTIA passed
+    (START, SELECT, OPTION, fire; P_GTIA's own reads aside); P, P_PIAF
+    passed (the sticks; $D300 read as DDRA, the store, is no port A); and
+    the V, C and Z flags where a set, a clear, a BIT of a known byte or a
+    load of a value gives them, so that a branch on a carried answer (the
+    kernel's row-21 P_GTIA in V for tick and rdisp; spk_k's keyboard in C)
+    or an always-taken one keeps only its own paths. A probe's
+    ok way adds its fact, its fail and sel ways take it away, and the
+    kernel's frame (FRAME) and the speaker's look between beeps (SPK_K)
+    forget them all (a new frame or a new look asks again). Each read needs
+    its fact on every path that reaches it, but the reads INEXEMPT names
+    (their byte patterns). And in SPKBK and SPKNPBK Y bit 7 (the beeps'
+    looks' gate: TYA, ORA #$80) is set only where G holds."""
+    bad, n, reads = [], 0, 0
+    for stem in dead_stems():
+        if stem == 'deadstd':
+            continue
+        path = BUILD / f'{stem}.lst'
+        lab = labels_of(path.with_suffix('.lab'))
+        names = {}
+        for k, a in lab.items():
+            names.setdefault(a, []).append(k)
+        raw = (BUILD / f'{stem}.bin').read_bytes()
+        code = {}
+        for ln in lines_of(path):
+            m = LSTLINE.match(ln.rstrip('\n'))
+            if not m:
+                continue
+            b = bytes.fromhex(m[2].replace(' ', ''))
+            mnem, mode = table[b[0]]
+            words = [re.sub(r'\.[WB]$', '', w.upper()) for w in m[3].split(';')[0].split()[:3]]
+            if mnem in words and len(b) == SIZES[mode]:
+                arg = int.from_bytes(b[1:], 'little')
+                if arg == 0xD300 and 'PORTA' not in words:
+                    arg = -1                    # ($D300 as DDRA: the store, not port A)
+                code[int(m[1], 16)] = (b, mnem, mode, arg)
+        order = sorted(code)
+        nxt = {a: b for a, b in zip(order, order[1:])}
+        spk = 'SPK_K' in lab
+
+        def facts_at(pc, st):
+            for k in names.get(pc, ()):
+                if k in ('FRAME', 'SPK_K'):
+                    st = st - {'K', 'G', 'P'}
+                st = st | {f for s, f in INPASS if k.endswith(s)}
+                st = st - {f for s, f in INFAIL if k.endswith(s)}
+            return st
+
+        todo = [(pc, frozenset()) for pc in (0xA000, 0xA003) if pc in code]
+        seen = set(todo)
+        while todo:
+            pc, st = todo.pop()
+            st = facts_at(pc, st)
+            b, mnem, mode, arg = code[pc]
+            n += 1
+            if mnem in INREAD and mode in ('abs', 'abx', 'aby') and arg in INREGS:
+                reads += 1
+                need = INREGS[arg]
+                img = [raw[pc - 0xA000 - k:pc - 0xA000 - k + 7] for k in (0, 3)]   # (its own, or
+                own = any(k.endswith(('.GT_1', '.GT_2')) for k in names.get(pc, ()))  # a pattern's
+                if (need not in st and not own                                         # second read)
+                        and not any(i.startswith(p) for p, _ in INEXEMPT for i in img)):
+                    where = sorted(names.get(max((a for a in names if a <= pc), default=pc), []))
+                    bad.append(f'{stem} ${pc:04X} {mnem} ${arg:04X} at {",".join(where[:2])}: '
+                               f'read with no {need} on a path')
+            if spk and mnem == 'ORA' and mode == 'imm' and arg == 0x80 and 'G' not in st:
+                bad.append(f'{stem} ${pc:04X} ORA #$80: Y bit 7 set with no G on a path')
+            if mnem == 'CLV':
+                st = st - {'V1'} | {'V0'}
+            elif mnem == 'BIT' and 0xA000 <= arg < 0xC000:
+                st = st - {'V0', 'V1'} | {'V1' if raw[arg - 0xA000] & 0x40 else 'V0'}
+            elif mnem in ('BIT', 'ADC', 'SBC', 'PLP', 'RTI'):
+                st = st - {'V0', 'V1'}
+            if mnem in ('LDA', 'LDX', 'LDY') and mode == 'imm':
+                st = st - {'Z0', 'Z1'} | {'Z1' if arg == 0 else 'Z0'}
+            elif (mnem not in ('STA', 'STX', 'STY', 'SEC', 'CLC', 'CLV', 'SEI', 'CLI', 'NOP')
+                  and mnem not in JUMPOPS.values()):
+                st = st - {'Z0', 'Z1'}
+            if mnem == 'SEC':
+                st = st - {'C0'} | {'C1'}
+            elif mnem == 'CLC':
+                st = st - {'C1'} | {'C0'}
+            elif mnem in ('CMP', 'CPX', 'CPY', 'ADC', 'SBC', 'ASL', 'LSR', 'ROL', 'ROR', 'PLP', 'RTI'):
+                st = st - {'C0', 'C1'}
+            outs = []
+            if mnem in JUMPOPS.values() and mnem != 'JMP':
+                tgt = (pc + 2 + (b[1] ^ 0x80) - 0x80) & 0xFFFF
+                flag = {'BVC': ('V', '0'), 'BVS': ('V', '1'), 'BCC': ('C', '0'),
+                        'BCS': ('C', '1'), 'BNE': ('Z', '0'), 'BEQ': ('Z', '1')}.get(mnem)
+                for to, taken in ((tgt, True), (nxt.get(pc), False)):
+                    s = st
+                    if flag:
+                        f, v = flag
+                        want = f + (v if taken else '1' if v == '0' else '0')
+                        other = f + ('1' if want[1] == '0' else '0')
+                        if other in s:
+                            continue
+                        s = s | {want}
+                    outs.append((to, s))
+            elif mnem == 'JMP' and mode == 'abs':
+                outs.append((arg, st))
+            elif mnem not in ('JMP', 'RTS', 'RTI', 'BRK'):
+                outs.append((nxt.get(pc), st))
+            for to, s in outs:
+                if to in code and (to, s) not in seen:
+                    seen.add((to, s))
+                    todo.append((to, s))
+    print(f'the dead banks read SKSTAT, CONSOL, TRIG0-1 and PORTA only after their probe on '
+          f'every path, at that frame or look (Task 13; C7\'s look, LIVE\'s digit and the beeps\' '
+          f'looks behind Y bit 7, which only G sets, as they are: {reads} reads, {n} steps): '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
@@ -7601,7 +7889,9 @@ PAGE_LO, PAGE_HI = 0x27F, 0x3BF   # the page's bytes from B (B+$27F: PGB's blank
 
 def static_speaker(table):
     """The show bank's probes (show to sh_tune: probe.asm's P_POKEY0 and
-    P_TIMER) and the speaker's bank, SPKBK (spkbank.asm, the flow-first
+    P_TIMER; since the flow-first plan's Task 13 the PIA-good show bank's
+    are SPKBK2's, static_spkbk2: show to sh_tune is its crumb and the bank
+    switch, NOPIABK's its own probes as before) and the speaker's bank, SPKBK (spkbank.asm, the flow-first
     plan's Task 1: call C2), run with no RAM: in SPKBK its copy of the
     tune's position logic (skind.asm: skind to spk_loop, with its sk_pa),
     its speaker loop (spk_loop to its gap table sp_gq, and spk_sil to its
@@ -7781,10 +8071,11 @@ def static_pokparts():
     - stage A's detail row (ch_6 to ch_6x) for each R_POKPARTS byte, 0-31:
       row 15 (line 6, at $04F0) blank for 0, NOT THERE with bit 0, else the
       parts' line, and its fragment (R_FRAG+24: $42, $04F0);
-    - the show bank's st_pok: each byte's phrase (nword, nwidx: each word
-      by its bank and entry, build/ridbanks.asm) is "pokey", the parts'
-      words and "bad" for build.py's POK_SPOKEN, "pokey bad" for any
-      other."""
+    - spkf's st_pok (in SPKBK2 since the flow-first plan's Task 13: spkf.asm,
+      a bank move out of the show bank): each byte's phrase (the show
+      bank's nword, nwidx, spk_n's: each word by its bank and entry,
+      build/ridbanks.asm) is "pokey", the parts' words and "bad" for
+      build.py's POK_SPOKEN, "pokey bad" for any other."""
     import sim
     import build
     from py65.devices.mpu6502 import MPU
@@ -7822,7 +8113,8 @@ def static_pokparts():
     if 'RIDTB_POK' in syms:
         need['the POKEY turn'] = (labels_of(BUILD / f'dead{syms["RIDTB_POK"]}.lab'),
                                   ('RI_T', 'RID_SH'))
-    need['the show bank'] = (labels_of(BUILD / f'dead{SHOWBK}.lab'), ('ST_POK', 'NWORD', 'NWIDX'))
+    need['the show bank'] = (labels_of(BUILD / f'dead{SHOWBK}.lab'), ('NWORD', 'NWIDX'))
+    need['SPKBK2'] = (labels_of(BUILD / f'dead{syms.get("SPKBK2")}.lab'), ('ST_POK',))
     miss = [f'{w}: no {k}' for w, (lab, ks) in need.items() for k in ks if k not in lab]
     if miss or 'RIDTB_POK' not in syms:
         print("POKEY's parts (Task D2): FAIL")
@@ -7873,10 +8165,12 @@ def static_pokparts():
                        f"(or its fragment wrong)")
     shlab = labels_of(BUILD / f'dead{SHOWBK}.lab')
     shcode = (BUILD / f'dead{SHOWBK}.bin').read_bytes()
+    s2lab = labels_of(BUILD / f'dead{syms["SPKBK2"]}.lab')
+    s2code = (BUILD / f'dead{syms["SPKBK2"]}.bin').read_bytes()
     word = {(v, syms[f'RIDWI_{k[5:]}']): k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
     rd = lambda label, i: shcode[shlab[label] - 0xA000 + i]
     for p in range(32):
-        node, said_ = rd('ST_POK', p), []
+        node, said_ = s2code[s2lab['ST_POK'] - 0xA000 + p], []
         while rd('NWORD', node) and len(said_) < 12:
             said_.append(word.get((rd('NWORD', node), rd('NWIDX', node)), '?'))
             node += 1
@@ -7885,10 +8179,10 @@ def static_pokparts():
                 else ['pokey', 'bad'])
         n += 1
         if said_ != want:
-            bad.append(f"the show bank's st_pok, R_POKPARTS ${p:02X}: {' '.join(said_)}, not "
+            bad.append(f"SPKBK2's st_pok, R_POKPARTS ${p:02X}: {' '.join(said_)}, not "
                        f"{' '.join(want)}")
     print(f"POKEY's parts (Task D2): stage A's check and the POKEY turn's for every set of "
-          f"dead parts and POKEY out, stage A's detail row and the show bank's phrase for "
+          f"dead parts and POKEY out, stage A's detail row and spkf's phrase (SPKBK2) for "
           f"every R_POKPARTS: {n} looks: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
@@ -7971,8 +8265,11 @@ def static_spkbk2(table):
     (S2_END), in order: no stack, no TXS, no zero-page or indirect use, no
     unknown opcode, and no operand but the chips ($D000-$D7FF), the
     cartridge ($A000-$BFFF) and OVERVOLT's LDA $0813 and $082C (stage A's
-    R_ROMBAD and R_UNST, behind its B1MASK: bank 1 proved); every JMP stays
-    in the code or is XBANK."""
+    R_ROMBAD and R_UNST, behind its B1MASK: bank 1 proved), and since the
+    flow-first plan's Task 13 spkf's (spkf.asm, moved here from the show
+    bank: ruling T11-5) LDA or LDX of stage A's page with the RAM fine:
+    R_ROMBAD, R_UNST, R_IDS ($0810-$0812) and R_POKPARTS ($0828); every
+    JMP stays in the code or is XBANK."""
     bank = ridsyms().get('SPKBK2')
     if bank is None:
         print("the speaker's second bank: FAIL\n  no SPKBK2 in build/ridbanks.asm")
@@ -7989,13 +8286,14 @@ def static_spkbk2(table):
                 or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
                 or mode in ('abs', 'abx', 'aby') and not (
                     0xD000 <= arg < 0xD800 or 0xA000 <= arg < 0xC000
-                    or arg in (R_ROMBAD0, R_UNST0) and mnem == 'LDA' and mode == 'abs')
+                    or arg in (R_ROMBAD0, R_UNST0, 0x0810, 0x0811, 0x0812, 0x0828)
+                    and mnem in ('LDA', 'LDX') and mode == 'abs')
                 or mnem == 'JMP' and arg != XBANK and not lab['S2_GO'] <= arg < lab['S2_END']):
             bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
         n += 1
         pc += size
     print(f"the speaker's second bank ({bank}): {n} instructions, no stack or zero page, no RAM "
-          f"but OVERVOLT's look at stage A's page: {'PASS' if not bad else 'FAIL'}")
+          f"but OVERVOLT's and spkf's looks at stage A's page: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -9176,7 +9474,7 @@ def static_known_gaps():
     """The known gaps (KNOWN_GAPS, ruling F16): each a check of CHECKS and
     cured by Task 8 or 9 (the PIA's), Task 11 (the RAM screen's heartbeat:
     pk-late-pass-xl-nokey), Task 13 (an input read before its chip answers:
-    wd-nogtia-words, -xe) or Task 15 (timer 4 dying mid-count with bank 1
+    wd-nogtia-words, -xe, cured there) or Task 15 (timer 4 dying mid-count with bank 1
     not proved: pk-t4from-noram, -xl; ruling T11-4); and run()'s mechanism,
     on checks with no image
     (no simulator: their fn only): a known gap that PASSes is a FAIL; one

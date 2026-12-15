@@ -1,7 +1,9 @@
 ; The frame kernel, shared by the dead test's display banks: one frame of the
 ; results screen (frame .. djvb), ending in a jump to rdisp. It uses A and X
 ; (and the V flag: the verdict's colour across its wait) only; Y is passed
-; through to rdisp (the including bank's state, and ROW9 may read it).
+; through to rdisp (the including bank's state, and ROW9 may read it). The
+; cartridge's kernel leaves V for rdisp: GTIA's console port answering, its
+; row 21's P_GTIA (the flow-first plan's Task 13).
 ;
 ; Include order: icl 'framemac.asm' before any macro use, and icl 'frame.asm'
 ; where the kernel goes in the bank.
@@ -384,7 +386,16 @@ fr_kf
 ; a bad-PIA round alike, and shared banks can't tell which by the code
 ; that runs); failing, DT_KEYS_B1 as NOPIABK's (M6). With S 0 a fresh key
 ; goes on from a turn too (romid/turn.asm's rdisp).
-	RAMOK fr_ko
+; First GTIA's console port, asked afresh each frame here, in row 21's time
+; (probe.asm's P_GTIA: the flow-first plan's Task 13): its answer in V, for
+; row 22's line below and for the inputs after the frame (show.asm's tick,
+; romid/turn.asm's rdisp: nothing in the rows' waits, B1MASK-B3MASK or
+; P_PIAF changes V), which read START, SELECT, OPTION and fire only with it
+; set: one look a frame, about 200 cycles.
+	clv
+	P_GTIA fr_g
+	bit dtop		; (V 1: GTIA answers; dtop's first byte, $70)
+fr_g	RAMOK fr_ko
 	.ifndef NOPIA
 	.ifdef RIDTURN
 	P_PIAF fr_kp,fr_kb,fr_kb
@@ -404,9 +415,21 @@ fr_kp
 	.endif
 fr_kb	SETDL DT_KEYS_B1
 	jmp fr_k
-fr_ko
+; With the RAM passed, by the groups (the flow-first plan's Task 13, C18):
+; GTIA's console port answering (V), ANY KEY=GO ON ...; else KEY=GO ON
+; ...: a key goes on, and the sticks give SELECT and OPTION (show.asm's
+; tick, romid/turn.asm's rdisp; the bad-PIA round's banks read no stick,
+; but with GTIA out there is no picture to show it). The keyboard is
+; trusted wherever the kernel runs (a probe that fails takes the round
+; elsewhere: tick's hb_m, rdisp's plain show), so its line, START=GO ON, is
+; the results page's alone (conbank.asm's KEYPICK).
+fr_ko	bvc fr_kk
 	.endif
 	SETDL DT_KEYS
+	.ifndef STANDALONE
+	jmp fr_k
+fr_kk	SETDL DT_KEYS_KEY
+	.endif
 fr_k	PLAIN 22,DT_BLANK
 	PLAIN 23,djvb		; then the jump back to the top
 	jmp rdisp

@@ -11,6 +11,13 @@
 ;           a RAM page good (sd_nt: the words above, or POKEY's voice at
 ;           SPKBK's first pause with its timer 4 dead, or POKEY's timer
 ;           lost while the show bank's words played).
+; And since the flow-first plan's Task 13 (ruling T11-5: a bank move, out of
+; the show bank to give it room; A as XBANK keeps it, 0 from the two above):
+;   A = SPK_PICK   a fault's phrase, picked here (spkf.asm): the show
+;           bank's first pause (sk_pf, Y its state) and its sh_ovp, and
+;           SPKBK's first pause (sk_go, Y 0); POKEY out's at the code's end
+;           comes here from s2_v;
+;   A = SPK_SHOW   the show bank's round-start probes (show, Y 0).
 ; Then by the out rule (probe.asm's P_POKEYOUT, asked here, kept nowhere:
 ; the POKEY-out design's D1):
 ;   - POKEY out, Y = 0: its words first, if ANTIC's line sync paces them
@@ -56,7 +63,37 @@ DDRB	= $D301			; probe.asm's P_PIAF)
 	jmp s2_go		; $A003: the only entry (XBANK)
 	rts			; $A006: the OS's init
 
-s2_go	P_POKEYOUT s2_o		; POKEY out: below
+s2_go	cmp #SPK_PICK		; A SPK_PICK: a fault's phrase (spkf, below: the
+	bne s2_s		; flow-first plan's Task 13, out of the show bank)
+	jmp spkf
+s2_s	cmp #SPK_P1		; A SPK_P1: the speaker's bank's first pause (sk_p1n,
+	beq s2_1		; Y its state): POKEY's voice there, and its line
+	jmp s2_h		; clock (timers 1+2: the turns' voice probe,
+s2_1	P_POKEY0 s2_nv
+	P_LINE s2_nv		; romid/turn.asm): the fault's phrase (its timer 4
+	OVERVOLT s2_ov,1	; dead, say), over-voltage's "check the power supply"
+	ldy #0			; first (D1, ruling T11-1); else the phrase alone,
+	jmp spkf		; picked here (Y 0: the START-released bit not carried)
+s2_nv	OVERVOLT s2_nvo,1	; no voice: back to the pause (Y as it came), the
+	lda #SPK_NV		; screen chosen again in an over-voltage round
+	bne s2_nb
+s2_nvo	lda #SPK_NVO
+s2_nb	ldx #SPKBK
+	jmp XBANK
+s2_h	cmp #SPK_SHOW		; A SPK_SHOW: the show bank's round-start probes
+	beq s2_p		; (show.asm's show; framemac.asm: Task 13, out of the
+	jmp s2_g		; show bank): POKEY there, its timer (timers 3+4)
+s2_p	P_POKEY0 s2_spk
+	P_TIMER s2_spk		; and its timer 2 (the tune's heartbeat, HBEAT: with
+	P_TIMER2 s2_spk		; it dead every look would miss, the flow-first
+	lda #SPK_TUNE		; plan's Task 11): all pass, back to the show bank,
+	ldy #0			; its tune (main.asm's phase: sh_tune)
+	ldx #DEADBK+1
+	jmp XBANK
+s2_spk	ldy #0			; one fails: the speaker's round (spkbank.asm, SPKBK:
+	ldx #SPKBK		; show.asm's sh_spk), from its start
+	jmp XBANK
+s2_g	P_POKEYOUT s2_o		; POKEY out: below
 	B1MASK			; POKEY there: no RAM anywhere, the turns too
 	beq sq_rd
 	B2MASK
@@ -72,10 +109,10 @@ s2_o	cpy #0			; POKEY out: after its words (Y 1), the turns
 	jmp sq_eo
 s2_v	P_WSYNC sq_eo		; the code's end: its words, if the line sync paces
 	OVERVOLT s2_ov,1	; them (over-voltage: "check the power supply" first)
-	lda #SPK_PICK
-	bne s2_w		; (always)
+	ldy #0			; (the phrase alone: picked here, spkf)
+	jmp spkf
 s2_ov	lda #SPK_OV
-s2_w	ldy #0
+	ldy #0
 	ldx #DEADBK+1
 	jmp XBANK
 
@@ -89,7 +126,11 @@ s2_w	ldy #0
 ; SPKNPBK, keeps its own end: spkbank.asm with NOPIA.)
 sq_eo	P_PIAF rid_go,sq_rd,sq_rd
 rid_go	RIDGO
+
+	icl 'spkf.asm'		; (spkf, spk_c: a fault's phrase, the flow-first plan's
+				; Task 13: out of the show bank, ruling T11-5)
 s2_end				; (deadtest.py --static: the code ends here)
+	icl '../../build/speech.asm'	; (ST_*, the st_ tables: spkf's)
 
 	.if *>$BF00
 	.error "the speaker's second bank: past $BEFF (a dead bank's code: mkcar.py's CODEMAX)"

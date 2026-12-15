@@ -199,6 +199,25 @@ SPK_PICK = $5C
 ; fault's phrase (sh_ovn: P_TIMER fails, so spkf); Mike's D1 (the flow-
 ; first plan's Task 11, fix round 1, ruling T11-1).
 SPK_OV	= $6B
+; SPK_SHOW, SPK_TUNE: the show bank's round-start probes (P_POKEY0, P_TIMER,
+; P_TIMER2: does POKEY's tune have its timers?) run in the speaker's second
+; bank (spkbank2.asm, SPKBK2: the flow-first plan's Task 13, ruling T11-5:
+; a bank move, out of the show bank to give it room; the screen is off
+; there, as the console bank leaves it): the show bank's show enters it
+; with A SPK_SHOW, Y 0; all passing, it comes back to the show bank's phase
+; 0 with A SPK_TUNE (its sh_tune: the tune); failing, the speaker's round
+; (SPKBK). (NOPIABK asks its own, as before.)
+SPK_SHOW = $7A
+SPK_TUNE = $3D
+; SPK_P1, SPK_NV, SPK_NVO: the speaker's bank's first pause (spkbank.asm's
+; sk_pa) asks POKEY's voice in SPKBK2 (A SPK_P1, Y the state; the
+; flow-first plan's Task 13, ruling T11-2: a bank move, out of SPKBK); with
+; no voice SPKBK2 comes back to SPKBK's phase with Y as it came (never 0 at
+; a pause): A SPK_NV, the pause plays (sk_nv); A SPK_NVO, an over-voltage
+; round, the screen chosen again (sq_p3).
+SPK_P1	= $2E
+SPK_NV	= $27
+SPK_NVO	= $19
 
 ; The results page (the flow-first plan's Task 11, call C16; review I4): with
 ; POKEY's probes failed at a round's start (POKEY out, or its timer 4 dead)
@@ -406,7 +425,9 @@ on_n
 
 ; ANYKEY target: to target (a jmp away) when a key is down: a keyboard key,
 ; START or a joystick button. SELECT and OPTION are not (they have their
-; own jobs). Uses A.
+; own jobs). Uses A. The 8K standalone's alone (its bytes, md5 763fc278):
+; the cartridge's banks read each group only after its chip answers
+; (CONDOWN, SEENUP and PRESS below: the flow-first plan's Task 13).
 .macro ANYKEY
 	lda SKSTAT
 	and #4
@@ -418,6 +439,51 @@ on_n
 	bne @+1
 @	jmp :1
 @
+.endm
+
+; The inputs' groups (the flow-first plan's Task 13; call C5): each read
+; only after its chip's probe passed at that frame or that beep (probe.asm):
+;   the keyboard   SKSTAT bit 2: P_POKEYQ, and P_TIMER2 or a kernel show's
+;                  heartbeat (KBEAT): POKEY's;
+;   the console    START and fire on either stick (CONSOL bit 0, TRIG0,
+;                  TRIG1), SELECT and OPTION (CONSOL bits 1, 2): P_GTIA;
+;   the sticks     port A's up (OPTION) and down (SELECT), and left or right
+;                  as the last resort (spkbank.asm's spk_k: where neither the
+;                  keyboard nor the console is trusted): P_PIAF; never in
+;                  the bad-PIA round's banks (NOPIA).
+; A key, START or fire goes on: PRESS with Y bit 7, which SEENUP sets when
+; every trusted one of them reads up (the RAM passed: RAMOK). SELECT and
+; OPTION act on a fresh press only: Y bit 6, set when none of them is held
+; (show.asm's tick, spkbank.asm's spk_k; a turn's rdisp keeps bit 6 for its
+; own fresh press, romid/turn.asm).
+
+; CONDOWN target: to target when START or fire on either stick is down (C
+; clear there; else C set). Uses A. Only after P_GTIA passed.
+.macro CONDOWN
+	lda CONSOL
+	and TRIG0
+	and TRIG1
+	lsr
+	bcc :1
+.endm
+
+; SEENUP target: every trusted go-on input reads up: Y bit 7 set with the
+; RAM passed (RAMOK's rule, S 0), then to target. Uses X; C and V kept.
+.macro SEENUP
+	tsx
+	bne su_n
+	tya
+	ora #$80
+	tay
+su_n	jmp :1
+.endm
+
+; PRESS target: a trusted go-on input is down: with Y bit 7 set (seen up
+; since, the RAM passed) on (main.asm's handover); else to target. C kept.
+.macro PRESS
+	tya
+	bpl :1
+	jmp handover
 .endm
 
 ; DIGIT: A (0-15) as a hex digit's screen code ('0' $10, 'A' $21).

@@ -158,16 +158,21 @@ pt_s	cmp #PS_SEED
 ; plain bank writes nothing to the PIA. Uses A. With POKEY out no input is
 ; read (every input may read as pressed: the POKEY-out design's D2): the
 ; plain bank's turns for it are PSTURN alone, no PS_KEYS (romid/plain.asm's
-; pl_o: which code runs is the "no input" way).
+; pl_o: which code runs is the "no input" way). The console keys only after
+; GTIA's console port answers, at each look (probe.asm's P_GTIA: the
+; flow-first plan's Task 13); failing, none is read: the screen on (before,
+; GTIA out on a random bus ended a line at random on SELECT's noise). Uses
+; A and X (PSTURN sets X afresh).
 .macro PS_KEYS
+	P_GTIA pk_1
 	lda CONSOL
 	and #2
-	bne pk_1
+	bne pk_2
 	jmp :1
-pk_1	lda CONSOL
+pk_2	lda CONSOL
 	and #4
 	beq pk_o
-	lda #$22
+pk_1	lda #$22
 	bne pk_d
 pk_o	lda #0
 pk_d	sta DMACTL

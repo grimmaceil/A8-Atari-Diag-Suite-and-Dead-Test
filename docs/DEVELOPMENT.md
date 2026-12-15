@@ -1612,6 +1612,112 @@ with `RAMOK`, else (the cartridge) `DT_KEYS_NORAM` with no RAM anywhere
 Task D4: see "Row 22 with bank 1 bad"); on the cartridge on a pass too
 (call C14: a pass has `RAMOK` and no PIA BAD), on the standalone on a
 fault only (its bytes as they were). The standalone has no hand-over.
+(`ANYKEY` is the standalone's alone since the flow-first plan's Task 13:
+the cartridge's banks read each input only after its chip answers, below.)
+
+**Each input read only after its chip answers** (the flow-first plan's
+Task 13; p1's 6a-6c; d3's Task 7 superseded). Before it `tick`, the
+speaker's `spk_k`, a turn's `rdisp` and the plain show's `PS_KEYS` read
+SKSTAT, CONSOL, TRIG0 and port A with no probe: GTIA out on a random bus
+went on by itself (audit #5) and with no RAM restarted the code every
+frame on SELECT's noise (the known gaps `wd-nogtia-words`, `-xe`: cured);
+a PIA whose A1 let go mid-round gave port A as PACTL, up and down held
+(review I2: the screen off, the code restarting every frame). Now the
+groups (`framemac.asm`), each read only after its probe passed at that
+frame or that look:
+- **the keyboard** (SKSTAT bit 2): `P_POKEYQ` (call C5), with `P_TIMER2`
+  in the speaker's `spk_k`, or a kernel show's heartbeat (`KBEAT`, timer
+  2's in the show bank, timer 4's in a turn) where the timers run the
+  frames. `P_POKEYQ hb_m,1`'s second argument keeps IRQEN (the heartbeat
+  and the count live in its bits 1-2; no dead-test code sets bits 4-7). In
+  a kernel show a failing `P_POKEYQ` is POKEY lost: the show bank's round
+  again from the console bank (`hb_m`), a turn's plain show (`rs_pl`);
+- **the console**: START and fire on either stick (`CONDOWN`: CONSOL bit 0,
+  TRIG0, TRIG1), SELECT and OPTION (CONSOL bits 1, 2): `P_GTIA` (probe.asm:
+  CONSOL 7, then CONSOL AND 7 reads 0 on 8 reads; CONSOL 0, then nonzero
+  within 8 reads; an XL's $FF bus fails the first rule, a bus that reads
+  $D0 or $00 the second, a varying one passes about 1 time in 2^24; the
+  AHRM pp 158, 436; the MiSTer core's `gtia.vhdl:2081`, `not(CONSOL_IN)
+  and not(consol_output_reg)`, which `sim.py` now models always, not only
+  under `--cycles`: CONSOL as a port, bit 3 too). It
+  keeps C and V, so the callers carry its answer: the frame kernel asks it
+  in row 21 (`frame.asm`, one look a frame) and leaves it in V for row
+  22's line and for `tick` and `rdisp` after the frame;
+- **the sticks**: up = OPTION, down = SELECT, and left or right as the last
+  resort: `P_PIAF` (`tick`'s each frame: failing, `pialost`, the rest of
+  the round a bad-PIA round, ruling I-N1; `spk_k`'s each look: `sq_pl`,
+  SPKNPBK; `rdisp`'s as before). Never in NOPIABK or SPKNPBK.
+
+A key, START or fire goes on with Y bit 7 (`PRESS`: seen up since, the RAM
+passed); none down sets it (`SEENUP`, `tsx`/`bne` as `RAMOK`). SELECT and
+OPTION act on a fresh press only: Y bit 6 (the show bank's and SPKBK's,
+free since call C2) set when none of them is held, cleared by SELECT's
+restart (else a held or stuck SELECT restarted the code for ever: more
+call 8, review I13). A turn's `rdisp` has no free Y bit for it (bits 0-5
+the line, 6 its go-on fresh bit, 7 the hold): SELECT and OPTION act as
+read there and in the plain show, as before (a held SELECT ends each
+round's first turn at its first frame; the tune before it plays whole).
+
+**The speaker's round** (`spk_k`, between beeps; SPKBK and SPKNPBK) carries
+two modes in Y, because the beeps' own looks (`SPKTONE`, `spk_sil`: START
+and stick 1's fire, 17 cycles, with Y bit 7 set) can't probe:
+- GTIA answering: bit 7 the go-on bit (SEENUP), bit 6 SELECT's and
+  OPTION's; a go-on input held with bit 7 clear takes bit 6 out too;
+- GTIA failing: bit 7 out (the beeps' looks read nothing), and bit 6 the
+  fresh bit of every input left: a key where the keyboard is trusted, else
+  the last resort, a stick left or right (`bit sp_dl` sets V for it: the
+  keyboard and the console both untrusted, POKEY there with its timer 2
+  dead, say), goes on with bit 6 and `RAMOK`. The rule above makes bit 6
+  set with bit 7 clear mean nothing was held at the last look, so the
+  change of mode keeps it right. With POKEY out nothing is read (F14; the
+  POKEY-out design's D9: the last resort too).
+A GTIA that dies in the middle of a beep is met at the next look: until
+then that beep's looks read the bus (bounded: one note or gap).
+
+**Row 22 by the groups** (C18): with the RAM passed `DT_KEYS` (`ANY
+KEY=GO ON ...`) with GTIA's port answering, else `DT_KEYS_KEY` (`KEY=GO
+ON  SELECT=TONES  OPTION=FLASH`: in the bad-PIA round's banks the sticks
+aren't read, but with GTIA out there is no picture). The keyboard is
+trusted wherever the kernel runs (a failing probe takes the round
+elsewhere), so `START=GO ON` is the results page's alone (`conbank.asm`'s
+`KEYPICK`, untouched: ruling T11-2). The last resort's line, `STICK LEFT
+OR RIGHT=GO ON`, has no screen: its round is the speaker's, whose screens
+have no keys row but the results page, and with GTIA out no picture shows
+(the guide says "plug a joystick in").
+
+**START or fire between a phrase's words** (Task 12's review M4): the
+show bank's `spk_n` reads them behind `P_GTIA` where PACTL bit 1 says START
+was let go since the round began (spkf's flag: a fresh press, the RAM
+passed): one down ends the phrase as a key's stop does (node 1: `spdone`
+goes on). NOPIABK keeps no such flag (F5): there they wait for the
+phrase's end. The turns' phrases go to the speech bank before it: as
+before.
+
+**`--static`'s `static_inputs`**: every dead bank but the standalone walked
+from its entries along every path with what is known there (`K`, `G`, `P`:
+each probe's ok way adds it, its fail and sel ways take it away, `FRAME`
+and `SPK_K` forget all; V, C and Z where a set, a clear, a `BIT` of a known
+byte or a load gives them, so a branch on a carried answer, or an
+always-taken one, keeps only its own paths): each read of SKSTAT, CONSOL,
+TRIG0-1 or port A ($D300 read as DDRA, the store, is no port A) needs its
+fact on every path, but C7's look (a key without SHIFT: its own probe),
+LIVE's console digit (shown, never acted on) and the beeps' looks (behind
+Y bit 7, which the walk checks only G sets in SPKBK and SPKNPBK).
+`static_ybit6`: bit 6 set, tested and cleared only in `tick` and `spk_k`.
+
+**Room** (the bank moves: ruling T11-5 for the show bank, T11-2 for SPKBK;
+banks are free): `spkf` and `spk_c` (`spkf.asm`) and the show bank's
+round-start probes (`P_POKEY0`, `P_TIMER`, `P_TIMER2`: A `SPK_SHOW`, back
+with `SPK_TUNE`) moved to SPKBK2, and SPKBK's first-pause voice look (A
+`SPK_P1`; back with `SPK_NV` or `SPK_NVO`, `main.asm`'s phase with Y not 0)
+too; the speech tables' `st_*` only where `spkf` is (`build.py`'s
+speech_asm: `.if .def spkf`), `nword`/`nwidx` only where `spk_n` is; the
+plain banks seven, not six (`PS_KEYS`'s twelve `P_GTIA`s: `OD8`+`OE0`,
+`OF0`+`ANT`+`GTI`+`PIA`, `POK`), their hold and POKEY-out ways after
+`dtop`. Bytes free, before -> after: the show bank 332 -> 483 (floor 300),
+the XL/XE display banks 754 -> 634 (floor 600, ruling T12-1), SPKBK 1,040
+-> 1,030 (floor 1K), NOPIABK 1,730 -> 1,606, SPKNPBK 1,805 -> 1,694, SPKBK2
+7,302 -> 6,536; 12 banks free (was 13).
 
 **The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
 phase 1): **gone since the flow-first plan's Task 8** (call C11). It
@@ -3270,9 +3376,9 @@ before the hold).
       now), `spk_in_words()`, `spk_ramps_quiet()`, `word_whole()`,
       `word_cut()`, `spk_only_words()`; `carttest.py`'s `spkevents()` takes
       the words' CONSOL writes out of every `sim.speaker()` reader, so the
-      beeps' checks see beeps alone. `wd-nogtia-words`, `-xe` are known gaps
-      for Task 13 (with GTIA out on a varying bus the tune restarts on
-      SELECT's noise before any turn). Re-measured, each with its reason in
+      beeps' checks see beeps alone. `wd-nogtia-words`, `-xe` were known
+      gaps for Task 13 (with GTIA out on a varying bus the tune restarted on
+      SELECT's noise before any turn; cured there). Re-measured, each with its reason in
       its comment: the cycles above, `ov-pokeyout-*` (their words; with
       GTIA out too `spoken()` alone: the speaker is GTIA's),
       `spk-goodpokey*` (CONSOL set only inside words), `pd-out-*-noram`
@@ -5833,7 +5939,9 @@ cured by Tasks 8 and 9 (see the PIA first, above); after Task 9 one was
 left, `pk-late-pass-xl-nokey`, which Task 11 cured (the RAM screen's
 heartbeat). Task 11's fix round 1 pinned two, `pk-t4from-noram`, `-xl`
 (timer 4 dying in the middle of a count with bank 1 not proved), which the
-flow-first plan's Task 15 cures (the coordinator's ruling T11-4).
+flow-first plan's Task 15 cures (the coordinator's ruling T11-4). Task 12
+pinned two more, `wd-nogtia-words`, `-xe` (GTIA out with no RAM: the tune
+restarted on SELECT's noise), which Task 13 cured (P_GTIA): two left.
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.

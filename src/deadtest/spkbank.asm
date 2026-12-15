@@ -2,9 +2,11 @@
 ; test 2's bank, build/ridbanks.asm's number; main.asm assembles it with
 ; DTBANK = SPKBK): the dead test's round with POKEY out, moved out of the
 ; show bank to give that bank room (the flow-first plan's Task 1, call C2;
-; review I6). The show bank's probes (show: P_POKEY0, P_TIMER) fail and it
+; review I6). The show bank's probes (show: P_POKEY0, P_TIMER; since the
+; flow-first plan's Task 13 asked in SPKBK2, its s2_spk) fail and it
 ; comes here, to $A003 with Y = 0 (show.asm's sh_spk), main.asm's phase
 ; then spk_loop: the round as it was in the show bank, the same code.
+; (With Y not 0, SPKBK2's first-pause look comes back: sk_nv, sq_p3.)
 ; From here it goes on to the suite (main.asm's handover, with its POKEY
 ; gate: ruling R52, every bank that can go on carries it; its PIA gate
 ; went with the flow-first plan's Task 8); after the
@@ -93,6 +95,12 @@ sk_col	SG_SK_COL
 ; RAM anywhere, run the ROM phase's turns (spk_end: SPKBK2, its words first
 ; with POKEY out; SPKNPBK's own sq_eo), as the show bank's pauses do; with
 ; RAM they are pauses.
+; Since the flow-first plan's Task 13 (ruling T11-2: this bank's 1K floor
+; for new work, so a bank move) the first pause's look is SPKBK2's
+; (spkbank2.asm's s2_1, A SPK_P1, Y the state): the screen off first (no
+; display list there), and with no voice it comes back here (main.asm's
+; phase, Y not 0): A SPK_NV, the pause plays, the screen on again (sk_nv);
+; A SPK_NVO, an over-voltage round, the screen chosen again (sq_p3).
 sk_pa	cmp #1
 	beq sk_p1
 	jmp sk_p2
@@ -102,21 +110,18 @@ sk_p1	tya
 	jmp sk_pp		; (its gap)
 sk_p1n
 	.if [.def SPEECH] .and [.not .def NOPIA]
-	P_POKEY0 sk_nv		; POKEY's voice: there, and its line clock (timers
-	P_LINE sk_nv		; 1+2: the turns' voice probe, romid/turn.asm)
-	lda #0			; (the screen off: the show bank's display list is
-	sta DMACTL		; not this bank's; the words keep it off)
-	OVERVOLT sk_ov,1	; over-voltage: "check the power supply" first (D1:
-	lda #SPK_PICK		; SPK_OV, its fix round 1, ruling T11-1)
-	bne sk_go		; (always)
-sk_ov	lda #SPK_OV
-sk_go	ldy #0
-	ldx #DEADBK+1
+	lda #0			; the screen off: POKEY's voice is asked in SPKBK2
+	sta DMACTL		; (its s2_1, Y the state), and the words keep it off
+	lda #SPK_P1
+	ldx #SPKBK2
 	jmp XBANK
-sk_nv
-	.endif
+sk_nv	lda #$22		; (SPKBK2's A SPK_NV: no voice) the screen on again,
+	sta DMACTL		; the pause plays
+	jmp sk_pp
+	.else
 	OVERVOLT sq_p3,1
 	jmp sk_pp
+	.endif
 sk_p2	tya
 	lsr
 	bcs sk_pp		; (its gap)
@@ -145,14 +150,16 @@ sk_pp	ldx #T_PAUSE
 ; logic (skind.asm, this bank's copy): skret plays kind X here (spk_note),
 ; a pause position is sk_pa's (the first pause's words; the second's turns
 ; with no RAM), and past the end (sdone) is spk_end. Y as the tune's: bit
-; 7 START or fire seen up since the loop began (with the RAM passed only;
-; the keyboard too where it is trusted), bits 1-5 the position, bit 0
-; the note (0) or the gap after it (1); bit 6 free (call C2). A fresh press
-; (START or fire with bit 7 set) goes on (handover), looked at once a
-; period of a tone and once a half unit of quiet. Between beeps (spk_k,
-; after each note): bit 7; a key where C5 trusts the keyboard as START;
-; SELECT or down the code from the start; OPTION or up the
-; screen off. With the RAM bad it never goes on: round after round.
+; 7 every trusted go-on input seen up since the loop began, GTIA's console
+; port answering at the last look (with the RAM passed only), bit 6 the
+; fresh bit (spk_k: SELECT's and OPTION's, or with GTIA failing every
+; input's), bits 1-5 the position, bit 0 the note (0) or the gap after it
+; (1). A fresh press (START or fire with bit 7 set) goes on (handover),
+; looked at once a period of a tone and once a half unit of quiet (stick
+; 1's fire: their 17 cycles; both sticks' at spk_k). Between beeps (spk_k,
+; after each note): the inputs, each read only after its chip answers (the
+; flow-first plan's Task 13). With the RAM bad it never goes on: round
+; after round.
 ; The tones: AUDF n's pitch, POKEY's 63921 / 2(n + 1) Hz, a half period of
 ; 28 x (n + 1) CPU cycles; the lengths: the tune's, in its units (256 scan
 ; lines, 16.3 ms), a tone's 256 periods at most (a long beep's 0.58 s, not
@@ -551,68 +558,124 @@ sq_nf	lda #C_RED
 sq_nc	sta COLBK
 
 ; spk_k: between beeps. After a note (Y bit 0 clear), and only with POKEY
-; there (P_POKEYOUT: the POKEY-out plan's Task P2): START or fire down, or
-; a key where the keyboard is trusted (call C5: P_POKEYQ and P_TIMER2,
-; asked here each time, kept nowhere: the flow-first plan's Task 11; its
-; look is here alone, once a note: the tones' and the quiet's counted
-; looks keep their cycles): with Y bit 7 set, on; none
-; down, with the RAM passed, bit 7 (a press from then on is a fresh one).
-; SELECT or down: the code again from the start; OPTION or up: the screen
-; off while held. Then the next position. (Before Task P2 the keys were
+; there (P_POKEYOUT: the POKEY-out plan's Task P2), the inputs, each read
+; only after its chip answers at this look (the flow-first plan's Task 13;
+; framemac.asm's groups; kept nowhere but Y): P_PIAF for the sticks (the
+; bad-PIA round, NOPIA, reads none; failing, the rest of the round is a
+; bad-PIA round: sq_pl, ruling I-N1); P_POKEYQ and P_TIMER2 for the
+; keyboard (call C5: about 1 ms more a note), its answer in C, which
+; P_GTIA keeps; P_GTIA for START, fire (either stick), SELECT and OPTION.
+;   GTIA answers: a key (where trusted), START or fire down goes on with Y
+;   bit 7 (PRESS; held while bit 7 is clear, the fresh bit 6 goes out too:
+;   below); none down sets it (SEENUP).
+;   GTIA fails: bit 7 goes out (so the tones' and the quiet's looks,
+;   SPKTONE and spk_sil, read no CONSOL or TRIG0 until a look where GTIA
+;   answers again), and bit 6 is the fresh bit of every input left: a key
+;   (where trusted), else the last resort, a stick left or right (the
+;   keyboard and the console both untrusted: POKEY there, its timer 2 dead,
+;   say; never in SPKNPBK), goes on with bit 6 set and the RAM passed. The
+;   bit 6 it starts from is safe so: GTIA answering, bit 6 goes out
+;   whenever a go-on input is held with bit 7 clear, so bit 6 set with bit
+;   7 clear means none was held at the last look.
+; Then SELECT (CONSOL, or a stick's down) plays the code again from the
+; start, and OPTION (or up) turns the screen off while held, each on a
+; fresh press only (Y bit 6: set when none is held, cleared by SELECT's
+; restart; before, a SELECT held, or stuck, restarted the code at every
+; note, review I13). Then the next position. (Before Task P2 the keys were
 ; read after the gap too.)
 spk_k	tya			; after a gap (Y bit 0 set): on to the next note,
 	lsr			; nothing looked at here: the keys are read once a
 	bcc sq_kn		; position, after its note (the probe in front of
 	jmp sq_ko		; them takes 17 ms on a bus that reads $FF: once,
 sq_kn	P_POKEYOUT sq_ko	; a gap keeps its length within a frame)
-	P_POKEYQ sq_kc		; the keyboard, where it is trusted (call C5: IRQST's
-	P_TIMER2 sq_kc		; interrupt bits POKEY's own, timer 2 alone runs
-	lda SKSTAT		; out: about 1 ms more a note): a key down as START
+	.ifndef NOPIA
+	P_PIAF sq_kp,sq_pl,sq_pl
+sq_kp
+	.endif
+	P_POKEYQ sq_kq		; the keyboard (C5): C 1 where trusted
+	P_TIMER2 sq_kq
+	sec
+	bcs sq_kg
+sq_kq	clc
+sq_kg	clv			; (V 0: no last resort; P_GTIA keeps C and V)
+	P_GTIA sq_ku		; GTIA's console port
+	bcc sq_kc		; (the keyboard untrusted)
+	lda SKSTAT		; a key
 	and #4
 	beq sq_kd
-sq_kc	lda CONSOL
-	and TRIG0
-	lsr
-	bcs sq_up
-sq_kd	tya
-	bpl sq_sl
-	jmp handover
-sq_up	RAMOK sq_rl
-	jmp sq_sl
-sq_rl	tya
-	ora #$80
+sq_kc	CONDOWN sq_kd		; START, or fire on either stick
+	SEENUP sq_so		; none down: Y bit 7 (with the RAM passed)
+sq_ku	tya			; GTIA failed: bit 7 out (the beeps' looks read
+	and #$7F		; nothing)
 	tay
-sq_sl
-	.ifdef NOPIA		; (SPKNPBK, the bad-PIA round: port A not read, none
-	ldx #$FF		; held; A1's DDRA or PACTL read as up and down held)
+	bcc sq_kl		; (the keyboard untrusted: the last resort)
+	lda SKSTAT		; a key
+	and #4
+	beq sq_kv
+	clc			; (none: on, GTIA failed)
+	bcc sq_so
+sq_kl
+	.ifndef NOPIA		; (SPKNPBK: no stick, no last resort)
+	bit sp_dl		; V 1 (sp_dl's first byte, $70): a stick left or
+				; right goes on (sq_so); C 0
+	.endif
+	bcc sq_so		; (always)
+sq_kv	tya			; one down: on, if fresh (bit 6) and the RAM passed
+	and #$40
+	beq sq_kx
+	RAMOK handover
+sq_kd	PRESS sq_kx		; one down: on, if Y bit 7 (clear here with GTIA
+				; failing)
+sq_kx	tya			; held, bit 7 clear: the fresh bit out too (above)
+	and #$BF
+	tay
+	jmp sq_sn
+sq_so				; SELECT and OPTION (C: GTIA answers)
+	.ifdef NOPIA		; (SPKNPBK: port A not read, none held)
+	ldx #$FF
 	.else
-	lda PACTL		; the sticks (port A): up = OPTION, down = SELECT
-	ora #4
+	lda PACTL		; the sticks (port A, the probe passed above): up =
+	ora #4			; OPTION, down = SELECT; left, right
 	sta PACTL
 	ldx PORTA
 	lda PACTL
 	and #$FB
 	sta PACTL
+	bvc sq_sx		; the last resort (V): left or right held, on
+	txa
+	and #$0C
+	eor #$0C
+	bne sq_kv
 	.endif
-	txa
-	and #1
-	beq sq_off
-	lda CONSOL
-	and #4
-	beq sq_off
-	lda #$22
+sq_sx	txa			; the sticks' down and up ...
+	and #3
+	eor #3
+	bne sq_h
+	bcc sq_n
+	lda CONSOL		; ... and CONSOL's
+	and #6
+	eor #6
+	bne sq_h
+sq_n	tya			; none held: a press from now is fresh (Y bit 6)
+	ora #$40
+	tay
+sq_sn	lda #$22		; the screen on
 	bne sq_dm
-sq_off	lda #0
-sq_dm	sta DMACTL
+sq_h	tya			; one held: as none, unless fresh
+	and #$40
+	beq sq_sn
 	txa
 	and #2
-	beq sq_st
+	beq sq_st		; the stick's down: SELECT
+	bcc sq_off		; (GTIA failed: so its up)
 	lda CONSOL
 	and #2
 	beq sq_st
+sq_off	lda #0			; OPTION or up: the screen off while held
+sq_dm	sta DMACTL
 	iny
 	jmp skind
-sq_st	tya			; SELECT or down: from the start
+sq_st	tya			; SELECT or down: from the start, the fresh bit out
 	and #$80
 	tay
 	jmp skind

@@ -59,6 +59,21 @@ pl_r	SETDL dtop
 	ora #$40
 	tay
 	jmp XBANK
+pl_end	RIDEND			; SELECT: the next round (the RAM test, the tune)
+
+
+; dtop: the title row alone, at the display banks' dtop's address (the way
+; back leaves ANTIC on it, and so does a display bank before a phrase).
+	.if *>DTOPAT
+	.error "the plain bank's code runs into dtop (the display banks' address: DTOPAT)"
+	.endif
+	org DTOPAT
+dtop	dta $70,$70,$70,$42,a(scr)
+	dta $41,a(dtop)
+
+; After dtop (the flow-first plan's Task 13: PS_KEYS's probe, P_GTIA, made
+; the code longer than the room before DTOPAT): the hold, and POKEY out's
+; two ways.
 pl_h	lda pll-$80,y		; the hold: the same list
 	sta DLISTL
 	lda plh-$80,y
@@ -74,8 +89,6 @@ pl_rh	SETDL dtop
 	ora #$C0
 	tay
 	jmp XBANK
-pl_end	RIDEND			; SELECT: the next round (the RAM test, the tune)
-
 ; pl_o, pl_oh: POKEY out: the line and row 22's notice, the counted time,
 ; no input read (no PS_KEYS: the POKEY-out design's D2); then as pl_r, pl_rh.
 pl_o	tya
@@ -100,12 +113,3 @@ pl_oh	lda pol-$80,y
 	.endr
 	jmp pl_rh
 pl_x				; (deadtest.py --static: the code ends here)
-
-; dtop: the title row alone, at the display banks' dtop's address (the way
-; back leaves ANTIC on it, and so does a display bank before a phrase).
-	.if *>DTOPAT
-	.error "the plain bank's code runs into dtop (the display banks' address: DTOPAT)"
-	.endif
-	org DTOPAT
-dtop	dta $70,$70,$70,$42,a(scr)
-	dta $41,a(dtop)

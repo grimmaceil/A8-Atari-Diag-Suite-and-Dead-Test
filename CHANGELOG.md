@@ -7,6 +7,43 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The dead test reads a key only after its chip answers** (v0.16.21;
+    the flow-first plan's Task 13, p1's 6a-6c, d3's Task 7 superseded).
+    The keyboard is POKEY's, START, SELECT, OPTION and fire are GTIA's, the
+    sticks come through the PIA, and a chip that is out reads as anything.
+    Every frame (in the speaker's round, every beep) the 8 Mbit
+    cartridge's dead test now checks each chip and reads a key only when
+    its chip answers: the keyboard after POKEY's interrupt flags read as a
+    POKEY's (and its timer 2 runs), the console keys and fire after a new
+    probe of GTIA's console port (`P_GTIA`: its lines pulled low read 0,
+    let go they come up), the sticks after the PIA's probe.
+    - GTIA out no longer goes on by itself on a 400/800's or a 130XE's bus
+      (audit #5), and with no RAM no longer plays the code's start over and
+      over on SELECT's noise: the round comes to its lines, and GTIA's own
+      line is spoken (the known gaps `wd-nogtia-words`, `-xe` cured). A
+      keyboard key goes on, and the stick gives SELECT and OPTION; the keys
+      row says `KEY=GO ON  SELECT=TONES  OPTION=FLASH`.
+    - POKEY bad (its keyboard untrusted) and GTIA bad too: a stick pushed
+      left or right goes on (the last resort: plug a joystick in). With
+      POKEY out nothing is read, as before (F14).
+    - A PIA whose select line lets go in the middle of a round is caught at
+      the next frame: the rest of the round is the bad-PIA round (ruling
+      I-N1; before, the stick read its control register, up and down held:
+      the screen dark and the code restarting every frame).
+    - SELECT and OPTION act on a new press only (a held or stuck SELECT no
+      longer plays the code's start for ever); START or fire during the
+      fault's words, with the RAM good, goes on at the end of the word
+      (Task 12's review M4).
+    - Room (bank moves): the fault's phrase pick and the round's POKEY
+      probes from the show bank, the speaker's first-pause voice check from
+      its bank, into `SPKBK2`; the plain screens in 7 banks (6 before). 12
+      banks free.
+    - Checks: `in-nogtia-*`, `in-last*`, `in-spk-nogtia-*`, `in-a1-late*`
+      (after ruling I-N1: the bad-PIA round from the fault on),
+      `in-nogtia-plain`, `nopress-*`, `noreset-*`, `in-good*` (covers at
+      1x, 2x, 4x), `wd-start-words`, `-xl`; `--static`'s `static_inputs`
+      (every read of SKSTAT, CONSOL, TRIG0-1 or port A after its probe on
+      every path).
   - **The words on the console speaker too: POKEY bad still talks**
     (the flow-first plan's Task 12, F7; d3's Task 19 and the gap
     roadmap's D20 pulled forward; Mike: "if pokey is bad can you still

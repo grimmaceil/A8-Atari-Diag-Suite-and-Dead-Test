@@ -35,6 +35,10 @@ VERDICT FAULT DEAD TEST -- FAULT
 # only: not in the standalone)
 VERDICT MANY  MANY FAULTS: CHECK THE POWER SUPPLY
 KEYS   -      ANY KEY=GO ON SELECT=TONES OPTION=FLASH
+# GTIA's console port failed its probe (probe.asm's P_GTIA; the flow-first
+# plan's Task 13, its call C18's row): a key goes on, and the sticks give
+# SELECT and OPTION (frame.asm; the cartridge's only: not in the standalone)
+KEYS   KEY    KEY=GO ON  SELECT=TONES  OPTION=FLASH
 KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
 # bank 1 bad (S not 0) with RAM somewhere: nothing goes on without bank 1, so
 # row 22 says so (frame.asm; the specific-diagnoses plan's Task D4). NORAM's

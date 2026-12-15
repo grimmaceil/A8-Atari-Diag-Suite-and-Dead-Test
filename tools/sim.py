@@ -1296,9 +1296,11 @@ class Atari:
                 v = 0x0F
                 for bit in self.active('CON'):
                     v &= ~bit
-                if self.cycle_sink is not None:   # --cycles: a 1 in GTIA's latch pulls
-                    v &= ~self.regs.get(0xD01F, 0)   # its line low (bit 3, the speaker's, too)
-                return v
+                # CONSOL as a port (the flow-first plan's Task 13, P_GTIA): a 1 in
+                # GTIA's latch pulls its line low, so it reads 0 (the fault core's
+                # gtia.vhdl:2081, not(CONSOL_IN) and not(consol_output_reg); the
+                # AHRM pp 158, 436), bit 3, the speaker's, too
+                return v & ~self.regs.get(0xD01F, 0) & 0x0F
             if self.cycle_sink is not None and 0xD012 <= a < 0xD01F and a not in (0xD013, 0xD014):
                 # --cycles (the bytes a dummy read puts on the bus): TRIG2, nothing
                 # plugged in; $D015-$D01E, no register: $0F (Altirra 4.40's gtia.cpp,

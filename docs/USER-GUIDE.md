@@ -86,8 +86,10 @@ for a machine with no keyboard (an XEGS without one, or a dead one): fire
 = START, down = SELECT, up = OPTION. Only a new press counts: a stick held
 down, or a stuck one, counts once and never holds anything up (see
 [A stuck joystick](#a-stuck-joystick)). Left and right do nothing: they
-are the paddles' triggers. `diag-8k-memtest` takes fire only (no room for
-more).
+are the paddles' triggers (but in the 8 Mbit cartridge's dead test, with
+POKEY's keyboard and GTIA both bad, left or right goes on: see **A key
+counts only when its chip answers** under [The dead test](#the-dead-test)).
+`diag-8k-memtest` takes fire only (no room for more).
 
 **Nothing moves on by itself**, with one exception: the RAM summary where
 the ROM test comes next (the boot disk, the cartridge and the 32k+ tape).
@@ -565,15 +567,42 @@ tests run; test 1 then names the chip's fault again.
 
 Either way, **SELECT** or down plays the code again from the start, and
 **OPTION** or up turns the screen off while held (the whole screen is the
-border's flashes). Neither ever goes on. On the 8 Mbit cartridge a key
+border's flashes). Neither ever goes on. On the 8 Mbit cartridge (v0.16.21)
+each acts on a new press only: one held from before, or stuck, does
+nothing until it is let go (before, a held SELECT played the code's start
+over and over, so it never finished). On the 8 Mbit cartridge a key
 without SHIFT on the keyboard also stops the spoken fault at once: with
 the RAM good a new press then goes on (with the PIA bad, a press in the
 next round's results: nothing is kept in a bad PIA, so the round carries
 on as if the words had ended), with it bad the round carries on as if
 the words had ended. A key held down stops each word as it starts, so
 you hear nothing of it. START and fire don't stop a word (v0.16.20):
-they act between words, as SELECT and OPTION do, so a GTIA that is out
-and reads START or fire as pressed can't cut the words short.
+they act between words, so a GTIA that is out and reads START or fire as
+pressed can't cut the words short. Pressed during the fault's words, with
+the RAM good, they go on at the end of the word (v0.16.21; a START held
+since before the round's results only waits). With the PIA bad they wait
+for the words' end.
+
+**A key counts only when its chip answers** (the 8 Mbit cartridge,
+v0.16.21). The keyboard is POKEY's, START, SELECT, OPTION and the fire
+buttons are GTIA's, and the sticks come through the PIA: a chip that is
+out reads as anything, so its keys could press themselves (before, a
+400/800 with GTIA out went on by itself, or with no RAM played the code's
+start over and over). So every frame the dead test checks each chip
+first, and reads a key only when its chip answers:
+- **GTIA bad** (its console port doesn't answer): a keyboard key goes on,
+  and the stick gives SELECT (down) and OPTION (up). The keys row says
+  `KEY=GO ON  SELECT=TONES  OPTION=FLASH`. With GTIA out there is no
+  picture to show it, but the keys work all the same;
+- **POKEY bad** (its keyboard can't be trusted, but POKEY is there: its
+  timer 2 dead, say): START or fire goes on (see **POKEY there, a part of
+  it bad**, below). With POKEY out nothing is read at all (see **With
+  POKEY out**);
+- **both bad** (POKEY's keyboard and GTIA's port): **plug a joystick in**
+  and push the stick **left or right**: that goes on (the last resort). No
+  screen says so: with GTIA out there is no picture.
+A chip that answers again counts again at once; one that fails in the
+middle of a round counts no more from that frame on.
 
 **The words on the speaker too** (the 8 Mbit cartridge, v0.16.20). Every
 spoken word plays on POKEY and, at the same time, on the console speaker
@@ -674,7 +703,10 @@ trusted (its interrupt flags read as a POKEY's and its timer 2 runs),
 else `START=GO ON  SELECT=TONES  OPTION=FLASH`. Between the beeps a key
 (any key, START or fire), once let go first, goes on to the tests: the
 keys are looked at once a beep, so hold the key until it goes on (a
-second or so). After the code the fault is spoken, as with a good POKEY
+second or so). Each only when its chip answers (v0.16.21, see **A key
+counts only when its chip answers** above): with GTIA bad too a keyboard
+key goes on where POKEY's keyboard is trusted, and where it isn't, a stick
+pushed left or right (plug a joystick in). After the code the fault is spoken, as with a good POKEY
 ("pokey timer four bad": its voice needs only its other timers), then the
 next round; a keyboard key while the words play only stops them. With bank 1,
 zero page or the stack bad it never goes on. With no RAM anywhere, after
@@ -907,7 +939,9 @@ about 3 s more (about 4.7 s in all when it isn't spoken). That covers:
 
 On the plain screen SELECT and OPTION do what they do elsewhere, looked
 at about every 0.4 s, so hold them a moment; the sticks don't stand in
-for them there.
+for them there. They are read only when GTIA's console port answers
+(v0.16.21): with GTIA out they do nothing (before, its noise ended lines
+early).
 
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E
@@ -1664,6 +1698,14 @@ data sheets.
   low), whose exact $FB, read three times running, is the only thing that
   stops a spoken word (a key without SHIFT; a bus with no POKEY reads $FF
   or anything).
+- **GTIA's console keys.** CONSOL's bits 0-2 are a port: a 1 written
+  there pulls the key's line low, so it reads pressed whatever the key,
+  and a 0 lets it go (the Altirra Hardware Reference Manual, pp 158 and
+  436,
+  <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>):
+  how the dead test checks that GTIA answers before it reads START,
+  SELECT, OPTION or a fire button (its lines pulled low must read 0, let
+  go one must come up; a bus with no GTIA does neither).
 - **The power supply.** The 800XL's resin-filled supply ("ingot",
   C061982) failing high and taking chips with it, as owners report it:
   <https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,

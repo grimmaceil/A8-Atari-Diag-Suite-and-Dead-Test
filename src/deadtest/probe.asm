@@ -216,9 +216,17 @@ p2_ok
 ;   can't be passed so. A key's own interrupt can't clear bit 6 with IRQEN
 ;   0, so a key held passes.
 ; - Uses A and X. The limit: 8 reads.
+; P_POKEYQ fail, 1: the same with IRQEN as it is (the flow-first plan's Task
+; 13: each frame's look at the keyboard in a kernel show, show.asm's tick and
+; romid/turn.asm's rdisp, whose IRQEN bits 1 and 2 hold the heartbeat and
+; the count KBEAT looks at: an IRQEN write would let a fallen bit go). No
+; dead-test code ever sets IRQEN bits 4-7, so bits 4-7 read 1 there all the
+; same.
 .macro P_POKEYQ
+	.if :0<2
 	lda #0
 	sta IRQEN
+	.endif
 	ldx #8
 pq_r	lda IRQST
 	ora #$0F
@@ -303,6 +311,48 @@ pg_n	dex
 	beq pg_ok
 pg_f	jmp :1
 pg_ok
+.endm
+
+; P_GTIA fail: does GTIA's console port answer? (The flow-first plan's Task
+; 13: START, SELECT, OPTION and the sticks' fire, TRIG0 and TRIG1, are read
+; only after this passes at that frame or that beep; a GTIA that isn't there
+; reads the bus, and a 400/800's varies: START or SELECT down at random.)
+; CONSOL's bits 0-2 are a port: a 1 written pulls its line low, so it reads
+; 0 whatever the key; a 0 lets it go, and it reads the key (1 up) (the
+; Altirra Hardware Reference Manual, pp 158, 436; the MiSTer core's
+; gtia.vhdl:2081, not(CONSOL_IN) and not(consol_output_reg)).
+;   1. CONSOL 7: CONSOL AND 7 reads 0 on 8 reads running.
+;   2. CONSOL 0 (bit 3, the speaker, at the dead test's rest, 0): CONSOL
+;      AND 7 reads nonzero within 8 reads (a line comes up: some key is
+;      not held; all three held is a fail, as no GTIA).
+; A miss jumps to fail; CONSOL is left 0 either way.
+; - The rule: an XL/XE's $FF bus fails 1 at once; a bus that reads the
+;   address's high byte ($D0), or steady $00, fails 2; a varying one passes
+;   1 about 1 time in 2^24 (eight 3-bit zeros).
+; - Uses A and X; Y, C and V untouched (the callers carry what they found in
+;   C and V: show.asm's tick, spkbank.asm's spk_k, romid/turn.asm's rdisp).
+;   The limit: 16 reads, about 200 cycles.
+.macro P_GTIA
+	lda #7
+	sta CONSOL		; 1. its lines pulled low ...
+	ldx #8
+gt_1	lda CONSOL		; ... read 0, 8 reads running
+	and #7
+	bne gt_x		; (a miss: X not 0)
+	dex
+	bne gt_1
+gt_x	lda #0			; 2. let go
+	sta CONSOL
+	txa
+	bne gt_f		; (1 missed)
+	ldx #8
+gt_2	lda CONSOL		; ... a line comes up within 8 reads
+	and #7
+	bne gt_ok
+	dex
+	bne gt_2
+gt_f	jmp :1
+gt_ok
 .endm
 
 ; P_FRAME fail: does ANTIC count lines and frames? (The clock probe's

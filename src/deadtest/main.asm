@@ -301,13 +301,14 @@ phase
 	cpy #0
 	.if [.def SPEECH] .and [.not .def NOPIA]
 	bne pz_n		; 0: phase 0 from the console bank (A 0, its cb_out),
-	cmp #SPK_PICK		; or from the speaker's bank's first pause (A
-	bne pz_o		; SPK_PICK: spkbank.asm's sk_pa, POKEY's voice
-	jmp spkf		; working, its timer not: the fault's phrase now,
-pz_o	cmp #SPK_OV		; the flow-first plan's Task 11; SPK_OV: an
-	bne pz_s		; over-voltage round, "check the power supply"
-	jmp sh_ovy		; first, its fix round 1, ruling T11-1)
-pz_s	jmp show
+	cmp #SPK_OV		; or from the speaker's bank's first pause (A
+	bne pz_t		; SPK_OV: spkbank.asm's sk_pa, POKEY's voice
+	jmp sh_ovy		; working, its timer not, in an over-voltage round:
+pz_t	cmp #SPK_TUNE		; "check the power supply" first, the flow-first
+	bne pz_s		; plan's Task 11, fix round 1, ruling T11-1; its
+	jmp sh_tune		; SPK_PICK, the fault's phrase alone, goes to SPKBK2's
+pz_s	jmp show		; spkf since Task 13), or from SPKBK2 with the round's
+				; probes passed (A SPK_TUNE: framemac.asm, Task 13)
 pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 	.else
 	bne *+5
@@ -335,6 +336,12 @@ pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 	cpy #0
 	bne *+5
 	jmp spk_loop		; the speaker's round (show.asm's sh_spk)
+	.ifndef NOPIA		; Y not 0: SPKBK2's first-pause look found no voice
+	cmp #SPK_NVO		; (framemac.asm, the flow-first plan's Task 13): an
+	bne *+5			; over-voltage round's screen chosen again, or the
+	jmp sq_p3		; pause plays
+	jmp sk_nv
+	.endif
 	.endif
 	.endif
 	jmp *			; (no other phase)

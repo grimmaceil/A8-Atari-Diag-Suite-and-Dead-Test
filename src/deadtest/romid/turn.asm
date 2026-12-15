@@ -190,13 +190,27 @@ rs_pl	tya
 ; A fresh press goes on (the flow-first plan's Task 9, review I5; call
 ; C14's ANY KEY=GO ON): with bank 1 proved (RAMOK: S 0, which no PIA can
 ; change), a frame with no key, START or fire down sets Y bit 6, the
-; turn's fresh bit (ANYKEY: tick's rule, show.asm), and one down with it
+; turn's fresh bit (tick's rule, show.asm), and one down with it
 ; set goes on (common.asm's GOON: the console bank's routing, the show
 ; bank's or NOPIABK's hand-over). Bit 6 is clear at every way into the
 ; kernel show (rid_sh) and goes out at every way from it (rs_pl, the time
 ; up), so a key held from before a turn's line, or across its words, is
-; never a press until it is let go. ROW9 masks it.
-rdisp	P_PIAF rd_pg,rd_pn,rd_pn
+; never a press until it is let go. ROW9 masks it. (SELECT and OPTION act
+; as read, here as in the plain show: no Y bit is left for their fresh
+; press, bits 0-5 the line, 6 the go-on's, 7 the hold. A SELECT held ends
+; each round's first turn at its first frame; the tune before it plays
+; whole, show.asm's tick.)
+; Each input is read only after its chip answers, at this frame (the
+; flow-first plan's Task 13; framemac.asm's groups): first P_POKEYQ
+; (IRQST's interrupt bits POKEY's own; IRQEN kept: KBEAT's), failing: the
+; plain show (rs_pl, as a missed heartbeat; the keyboard is C5's with it and
+; the clock probe's P_TIMER2 and the heartbeat), then P_PIAF (the sticks);
+; GTIA's console port is the kernel's look in row 21 of this frame
+; (frame.asm's P_GTIA: its answer in V): SELECT, OPTION, START and fire
+; are read only with it set (with GTIA failing, the sticks give SELECT and
+; OPTION alone).
+rdisp	P_POKEYQ rs_pl,1
+	P_PIAF rd_pg,rd_pn,rd_pn
 rd_pn	ldx #$FF		; the PIA bad: port A not read (none held)
 	bne rd_st
 rd_pg	lda PACTL
@@ -209,22 +223,28 @@ rd_pg	lda PACTL
 rd_st	txa
 	and #1			; OPTION or up: the screen off while held
 	beq rd_oo
+	bvc rd_on		; (GTIA failed: up alone)
 	lda CONSOL
 	and #4
 	beq rd_oo
-	lda #$22
+rd_on	lda #$22
 	bne rd_od
 rd_oo	lda #0
 rd_od	sta DMACTL
 	txa			; SELECT or down: the round again (the tune)
 	and #2
 	beq rd_s
+	bvc rd_k
 	lda CONSOL
 	and #2
 	bne rd_k
 rd_s	RIDEND
-rd_k	ANYKEY rd_kd		; a key, START or fire down: on, if fresh
-	RAMOK rd_ku		; none: with bank 1 proved, the fresh bit
+rd_k	lda SKSTAT		; a key (C5's keyboard), START or fire down: on, if
+	and #4			; fresh
+	beq rd_kd
+	bvc rd_up		; (GTIA failed: no START or fire)
+	CONDOWN rd_kd
+rd_up	RAMOK rd_ku		; none: with bank 1 proved, the fresh bit
 	jmp rd_t
 rd_ku	tya
 	ora #$40
