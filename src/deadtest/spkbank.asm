@@ -195,7 +195,11 @@ SPK_HK	= 247			; a half unit (14592 cycles): turns of 59 (27 nops)
 spk_loop RAMOK sq_pk
 	jmp sq_go
 sq_pk	lda $0400+$413		; (R_ROMBAD)
-	ora #8
+	.ifdef NOPIA		; (SPKNPBK: with it the bad-PIA round's mark, bit 5,
+	ora #$28		; as NOPIABK's show sets it: the next round's door
+	.else			; reads it, spkbank2.asm's s2_dr: the flow-first
+	ora #8			; plan's Task 15, ruling I-N1)
+	.endif
 	sta $0400+$413
 sq_go	lda #0
 	sta DMACTL

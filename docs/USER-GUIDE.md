@@ -406,9 +406,10 @@ cartridge then says "dead test pass" (the screen is dark for that second)
 and shows the results again, until 15 s after they first came up: time
 to read them (they are on the screen for nearly 14 s of it). Then it
 tests again: the next round (see **Round after round**, below). It
-doesn't go on by itself: its keys row says `ANY KEY=GO ON
-SELECT=TONES OPTION=FLASH`, and a key, START or fire goes on to the RAM
-test at once, any time the results are up. A keyboard key pressed while
+doesn't go on by itself (but with every key and button that could go on
+held down: see **Going on by itself**, below): its keys row says `ANY
+KEY=GO ON SELECT=TONES OPTION=FLASH`, and a key, START or fire goes on to
+the RAM test at once, any time the results are up. A keyboard key pressed while
 "dead test pass" is spoken only cuts the words short, and START or fire
 then does nothing (they don't stop a word); the next press goes on. (The
 standalone dead test's pass stays on its screen, with no keys row.) On a
@@ -632,9 +633,31 @@ nothing is heard while it is held. Let go: the next round looks again.
 With no RAM nothing goes on anyway, and SELECT and OPTION act on a new
 press only. With POKEY out nothing is read and nothing warns (every input
 may read as pressed there). With every input that could go on held, or
-gone with its chip, nothing goes on yet: switch off, free the stuck key
-or button, and switch on again (a later version goes on by itself then).
+gone with its chip, the dead test goes on by itself (next).
 See also [A key or button held down](#a-key-or-button-held-down).
+
+**Going on by itself** (the 8 Mbit cartridge, v0.16.23). The dead test
+waits for a key, START or fire before it goes on to the full diagnostic,
+and tests again round after round until then. Two machines can't give it
+one, so there it goes on by itself, at a round's end, with bank 1 of the
+RAM good:
+- **no input left that could go on**: the keyboard held or not to be
+  trusted (POKEY's timer 2 dead, say), START and fire held or GTIA's
+  console port not answering, and no joystick to fall back on (the last
+  resort above: only where the code beeps on the speaker, with the PIA good
+  and stick 1 not held). The keys row says `NO KEYS: IT GOES ON BY ITSELF`
+  (where there is a picture, and a key and START or fire are held). It
+  plays the fault's code once, says it, and goes on; a pass goes on after
+  its 15 s;
+- **GTIA out** (its console port doesn't answer; no picture to say what to
+  press) with a key still left: it plays the code and its words **three
+  times**, about a minute, then goes on. A keyboard key still goes on at
+  once (or a stick left or right, where the keyboard can't be trusted
+  either). The second and third times come with no RAM test between.
+It never goes on with bank 1 of the RAM bad (nothing does), and never
+with POKEY out (see **With POKEY out**: that round reads nothing and loops
+by itself). The full diagnostic then starts with its RAM test, as after a
+key.
 
 **The words on the speaker too** (the 8 Mbit cartridge, v0.16.20). Every
 spoken word plays on POKEY and, at the same time, on the console speaker
@@ -869,9 +892,12 @@ its other timers).
 
 **With GTIA out** the console keys and the fire buttons count for nothing
 (v0.16.21: see **A key counts only when its chip answers**, above): the
-round plays through, its words whole, and comes round again by itself. A
-keyboard key still goes on (POKEY there, the RAM good), and a joystick's
-down and up still give SELECT and OPTION. (Before v0.16.21 a 400/800 or
+round plays through, its words whole. With the RAM good the code and its
+words then play twice more and the dead test goes on to the full
+diagnostic by itself (v0.16.23: see **Going on by itself**, above; with
+bank 1 bad it comes round again, as ever). A keyboard key still goes on
+at once (POKEY there, the RAM good), and a joystick's down and up still
+give SELECT and OPTION. (Before v0.16.21 a 400/800 or
 a 130XE read its console keys at random: the screen flickered, and the
 code started again and again, the machine taking SELECT for pressed.)
 
@@ -1344,7 +1370,8 @@ START, a fire button or stick 1, each only when its chip answers (not with
 POKEY out), on the TV's sound and the console speaker together. With
 bank 1 good, row 13 says `HELD:` and which, and that input is ignored for
 the round while any other goes on (see **A key or button held down at the
-start** under [The dead test](#the-dead-test)).
+start** under [The dead test](#the-dead-test)); with none left it goes on
+by itself at the round's end (**Going on by itself**, there).
 
 In the suite, a joystick: every
 program looks for that before anything else (the boot disk as it boots):

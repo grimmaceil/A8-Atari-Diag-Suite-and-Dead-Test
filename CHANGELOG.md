@@ -7,6 +7,30 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **With no key left, or GTIA out, the dead test goes on by itself**
+    (v0.16.23; the flow-first plan's Task 15: Mike's F1, ruling F6).
+    Before, the 8 Mbit cartridge's dead test with every input that could
+    go on held or gone with its chip tested round after round for ever, and
+    so did one with GTIA out, where no picture says which key to press.
+    - At each round's end, with bank 1 of the RAM good: when no input is
+      left that could go on (the keyboard held or not to be trusted, START
+      and fire held or GTIA's console port not answering, and no joystick
+      as the last resort), it goes on to the full diagnostic by itself,
+      after the one play of the code and its words (a pass: after its
+      15 s). Row 22 says `NO KEYS: IT GOES ON BY ITSELF` meanwhile.
+    - With GTIA's console port not answering (GTIA out) and a key still
+      left, it plays the code three times, then goes on by itself (about a
+      minute). A keyboard key still goes on at once (or, where the keyboard
+      can't be trusted either, a stick left or right). The second and third
+      plays come with no RAM test between (the count of plays is kept in
+      the RAM this round proved).
+    - Never with bank 1 not proved (nothing goes on on RAM that failed),
+      and never with POKEY out (that round reads no input and loops by
+      itself: Mike's ruling F14).
+    - Still a known gap: POKEY's timer 4 dying in the middle of a note with
+      bank 1 not proved (the round stays on its note). No bound that keeps
+      nothing was found for it (no register is free, and there is no
+      second long timer while a note sounds): asked for a ruling.
   - **A key or button held at the start is shown and skipped, never a
     block** (v0.16.22; the flow-first plan's Task 14, F4). Before, a key,
     START or fire held from power-on on the 8 Mbit cartridge kept every

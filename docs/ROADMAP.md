@@ -86,11 +86,19 @@ words on the speaker, the final review), and takes their colour table and the sp
   fire or the stick held at a round's start: the friendly warning, orange and three pews, row 13
   `HELD:` and which, and that input dropped for the round, so any other goes on; with no RAM
   SELECT and OPTION on a new press only in the lines too, each told by the one read that found
-  it; built, reviewed and fixed (round 1), for the next deploy, v0.16.22). Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.21 (Task 13: each input read only after its chip answers; Task 14 is
-  built, not yet deployed).
-- **Next:** Task 14's re-review and deploy (v0.16.22), then Tasks 15-22: going on by itself, the ROM
-  stability (16 passes), the suite. For Mike's hands (Task 14): on the 800 and the 800XL, switch
+  it; deployed, v0.16.22), 15 (going on by itself, at the next round's door, with bank 1 good: no
+  input left that could go on, after the one play of the code; GTIA out, after three; never with
+  POKEY out; row 22 `NO KEYS: IT GOES ON BY ITSELF`; built, for the next deploy, v0.16.23; the
+  no-RAM timer-4 gap it was to cure stays: no bound that keeps nothing exists, a ruling asked).
+  Task 10 was built early, as the POKEY-out plan's P1.
+- **On `_diag`:** v0.16.22 (Task 14: a key or button held at the start shown and skipped; Task 15
+  is built, not yet deployed).
+- **Next:** Task 15's review and deploy (v0.16.23) and the ruling on the no-RAM timer-4 gap, then
+  Tasks 16-22: the ROM stability (16 passes), the suite. For Mike's hands (Task 15): on the MiSTer
+  with "GTIA out" and RAM good, the dead test plays its code three times (about a minute) and the
+  full diagnostic starts by itself, a key still goes on at once; with START and a key held from
+  switch-on, row 22 says `NO KEYS: IT GOES ON BY ITSELF` and it goes on after one round.
+  For Mike's hands (Task 14): on the 800 and the 800XL, switch
   on with START held (or a key, or the stick): the orange and the three pews at once, `HELD: START`
   on row 13, and a key (or START) still goes on; the pews on the 800's own speaker and in the
   800XL's TV sound. For Mike's hands (Task 13): on the 800 and the

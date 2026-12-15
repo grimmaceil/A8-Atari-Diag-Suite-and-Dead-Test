@@ -727,7 +727,8 @@ hold, timed on POKEY), and the flow-first plan's Task 11 cured it (the RAM
 screen's heartbeat). Task 11's fix round 1 pinned two new ones,
 `pk-t4from-noram`, `-xl` (timer 4 dying in the middle of a count with
 bank 1 not proved: see "The rest of Task 11"), for Task 15 to cure
-(ruling T11-4).
+(ruling T11-4); Task 15 found no bound that keeps nothing (see "Going on
+by itself: the next round's door"): they stay, a ruling asked.
 Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
 `ridx-pia-a0` (its C and D turns' words rewritten to call C10: no turn
 speaks its own phrase in a bad-PIA round). Task 9 took off the other
@@ -1862,7 +1863,8 @@ needs it: Task 13's review M3), so SELECT and OPTION wait while it is held;
 the plain show (`PS_KEYS`) still takes SELECT and OPTION as read (no Y bit
 free there). The results page's row 22 (`conbank.asm`'s `KEYPICK`) doesn't
 follow `R_STUCK` (the console bank stays untouched, ruling T11-2). With every
-go-on group held or untrusted nothing goes on yet: Task 15's F1. With
+go-on group held or untrusted the round goes on by itself at its end (Task
+15's F1, below). With
 POKEY's timer 2 dead the round's sample reads no key (C5) and its warning
 still comes for START, fire or the stick.
 
@@ -1878,6 +1880,119 @@ screen's alignment in steps: OD8 2,555 -> 2,531 -> 2,547, OE0 and OF0
 -> 2,819, POK 2,032, PIA 2,409 -> 2,369; the XL/XE four 634, a 4K-boundary
 fill before their lines taking it: T12-1's 600 floor); 12 banks free, as
 before.
+
+**Going on by itself: the next round's door** (the flow-first plan's Task
+15; Mike's F1, the coordinator's F6; the POKEY-out design's line for it:
+neither applies with POKEY out, F14). Before it a round with no go-on
+input left (every one held, or gone with its chip), or with GTIA out and
+no picture to say what to press, came round for ever. Now:
+- **One place.** Every way to the next round is a jump to the first dead
+  bank's phase with Y 0 (the show bank's `ph_n` and `rn_e`, SPKBK2's
+  `sq_rd`, the turns' `RIDEND`, `hb_m`, `ho_out`, `spk_n`'s refused
+  `SN_GO`), and nothing between stage B and there moves S. So the door is
+  `main.asm`'s `phase` in that bank: Y 0 and S 0 (the round that just ended
+  proved bank 1: `RAMOK`'s rule, R31), the screen off (`sty DMACTL`), then
+  the speaker's second bank with A `SPK_DOOR` (`$35`, `framemac.asm`'s;
+  `main.asm` writes the same value, `static_spkbk2` holds the two and the
+  door's bytes); bank 1 not proved, or Y 1 (the door's answer), `round`.
+  A bank move: the first dead bank has its 1K floor, and the answer needs
+  five probes. Nothing of the round is lost at the door: stage A's page
+  (`R_STUCK`, `R_ROMBAD`, `R_PLAYS`) and the PIA's store are as the round
+  left them (`round` itself clears the chips and sets the PIA up only
+  after it).
+- **The answer** (`spkbank2.asm`'s `s2_dr`). No input is read there: only
+  the probes (Task 13's rule) and `R_STUCK`, the groups the round's own
+  readers dropped. `P_POKEYOUT` first: out, the round, always (F14). Then
+  the go-on groups the round had: the keyboard (not `STK_KEY`, and
+  `P_POKEYQ` and `P_TIMER2` passing now: C5), the console (`P_GTIA` passing
+  now, not `STK_CON`), and the last resort, a stick left or right, which
+  only the speaker's round reads (`R_ROMBAD` bit 3: stage A's or FX1's),
+  with the PIA good and not `STK_STICK`. "The PIA good" is: not a bad-PIA
+  round (`R_ROMBAD` bit 4, stage A's, or bit 5, the mark) and `P_PIAF`
+  passing now (Y bit 7; Y bit 0: the keyboard or the last resort left).
+  - The console there: the round. Held, with the keyboard or the last
+    resort left: the round.
+  - **F1**: none left: on, after the one play (a pass's hold alike).
+  - **F6**: `P_GTIA` failing with the keyboard or the last resort left:
+    `inc R_PLAYS`; 3: on; else the code again.
+- **On** is the hand-over of a bank that has one (ruling R52): the show
+  bank's phase with Y `SN_GO`, or in a bad-PIA round NOPIABK's: `spk_n`'s
+  "go on" entry (Task 9's `GOON` node), which asks `RAMOK` again and then
+  POKEY's gate. No new entry in either bank.
+- **The code again** is the round from its results on, with no RAM test
+  between (the count is in RAM, and the RAM test rewrites it): the console
+  bank's routing (SHOW0, Y 0, as `hb_m`'s round again: its probes, the
+  show bank or the speaker's round; a fault with a good page sends no
+  serial lines there, they go with its words), or in a bad-PIA round
+  NOPIABK from its round's start (Y 0, as `pialost`), never the routing
+  again: its probe could pass an intermittent PIA, and the show bank would
+  read the store a failed probe left at its own $00 or $04 (ruling I-N1).
+  For that the mark, `R_ROMBAD` bit 5, is now set on every way into a
+  bad-PIA round's start with bank 1 proved: NOPIABK's `show` (12 bytes,
+  as its `spk_n`'s) and SPKNPBK's FX1 store (`ora #$28`: no byte more);
+  before, only NOPIABK's `spk_n` set it, with a word.
+- **`R_PLAYS`** (`$0400+$42E`, `ramcode.asm`'s map; `framemac.asm`): set 0
+  by `s2_hd` each round bank 1 is proved (stage A's sample: no byte in
+  stage A's banks, which are under their floor), raised and read only at
+  `s2_d6`: the plan's named write, behind the door's `RAMOK`
+  (`static_spkbk2`).
+- **Row 22** (`frame.asm`, the show bank and NOPIABK; `text.txt`'s `KEYS
+  NONE`, C18): `NO KEYS: IT GOES ON BY ITSELF` where the kernel's V is
+  clear (GTIA's port failing, or START or fire held) and a key is held:
+  those two banks read no last resort. The turns' rows and the results
+  page (`KEYPICK`) don't have it (the XL/XE display banks are 34 bytes from
+  their floor; the console bank untouched, ruling T11-2).
+- The PIA-good show bank's `sh_spk` (no caller since Task 13) is under
+  `.ifdef NOPIA` now (Task 14's review M3: 7 bytes).
+
+Times (sim.py, this build): every input held with bank 2's D5 stuck, the
+hand-over at the first round's end, 16.24 s (XL3 16.97 s); a pass with
+START and a key held, 16.94 s; GTIA out, doom.3 at 2.82 s, 21.04 s and
+39.26 s, the hand-over at 56.77 s (XL3 57.31 s); in the speaker's round
+with timer 4 dead 53.62 s, with timer 2 dead (the last resort left) 54.31
+s, and with stick 1 held too, F1, 20.24 s; timer 2 dead with GTIA and the
+PIA out (nothing left), the bad-PIA round's end, 60.68 s (XL3 66.17 s);
+GTIA and the PIA out with POKEY good, NOPIABK three times, 177.72 s.
+
+Checks (`deadtest.py`): `in-stuck-all`, `-xl`, `-pass`, `in-stuck-key-start`
+(rewritten: Task 14 pinned its rounds), `two-t2-alone`, `-xl`,
+`in-nogtia-alone`, `-xl` (`plays_then_on(3)`: the hand-over after the third
+doom.3 on voice 1), `-t4`, `-t2`, `in-nogtia-t2-stick`, `-alone-nopia`
+(`again()`: the door's three answers NOPIABK's): RED on BASE; covers:
+`two-none-alone`, `-xl` (the plan's set-up, POKEY out with GTIA and the
+PIA: no hand-over, by the POKEY-out design) and `in-nogtia-alone-noram`.
+Task 14's review 2 m1: `np-option`, `nr-down`, `nr-up` (covers). `--static`:
+`static_spkbk2` (the door's bytes, `SPK_DOOR`, `R_PLAYS`'s three
+instructions), `static_show_stores` and `static_spk_guard` (NOPIABK's two
+marks, SPKNPBK's `ORA #$28`), `static_pia_writes` (SPKBK2's third
+`P_PIAF`).
+
+What is bounded, not closed: the door goes by `R_STUCK`, the round's own
+sample: a key held at the round's start and let go since still counts as
+gone for that round. A way to the next round that cuts a play short (a
+heartbeat miss in NOPIABK, SELECT in a bad-PIA round's line) passes the
+door too: with no input left it goes on there, with GTIA out it counts a
+play. A pass whose GTIA port stops answering during its hold shows its
+results three times before it goes on (F6 asks the probe, not the
+verdict). `--gtiadead` (GTIA's chip test failing, its console port
+answering) is no F6: START still goes on. **Still a known gap:**
+`pk-t4from-noram`, `-xl` (timer 4 dying in the middle of a count with
+bank 1 not proved): ruling T11-4 gave it to this task as "a stateless
+bound", and none exists: the look comes once a frame, a bound needs a
+count of frames or a second long timer; with bank 1 not proved there is
+no RAM, A and X are the kernel's each frame, Y's free bit 7 is one bit and
+S is bank 1's mask; POKEY's only spare timer while a note sounds is 8 bits
+(16 ms at most: voice 1 takes timer 1, the heartbeat timer 2, the count
+timers 3+4; a second 16-bit count needs both pairs and leaves no voice);
+and a count kept in a chip's latch is flow state in a chip under test
+(the plan's constraint; the PIA's port A reads its pins, port B is the
+XL's memory controller). Asked for a ruling; the entries say so.
+
+Room (bytes free, before -> after): the first dead bank 1,048 -> 1,035
+(floor 1K), the show bank 363 -> 303 (floor 300: row 22's line, 44 bytes,
+and its pick, less `sh_spk`), NOPIABK 1,438 -> 1,394, SPKBK2 5,765 -> 5,070
+(the door: five probes), SPKBK 1,252, SPKNPBK 1,657, stage A's banks 69, 71,
+71 and every display bank as before; 12 banks free, as before.
 
 Checks: `in-stuck-start`, `-xl` (START held: the orange at 0-3 s, `HELD:
 START` row 13 exactly, row 22 `KEY=GO ON ...`, a key at 10 s goes on),
@@ -3435,7 +3550,8 @@ before the hold).
         (`static_show_stores`: `WDOG`). With bank 1 not proved there is no
         free state (Y the tune's, A and X the kernel's every frame): a
         known gap, `pk-t4from-noram`, `-xl` (`--ram 0 --pokeyt4from 4`),
-        for the flow-first plan's Task 15 (ruling T11-4). Checks:
+        for the flow-first plan's Task 15 (ruling T11-4), which found no
+        bound that keeps nothing: still a gap, a ruling asked. Checks:
         `pk-t4from-pass`, `-xl` (`--pokeyt4from 6`, in the pass's hold).
       - `hb_m` in `NOPIABK` goes to the next round (DEADBK), not to the
         console bank's routing again, where an intermittent PIA could pass
@@ -6149,10 +6265,12 @@ its re-review thirteen (A1 at 1 with no RAM), each pinned to its misses,
 cured by Tasks 8 and 9 (see the PIA first, above); after Task 9 one was
 left, `pk-late-pass-xl-nokey`, which Task 11 cured (the RAM screen's
 heartbeat). Task 11's fix round 1 pinned two, `pk-t4from-noram`, `-xl`
-(timer 4 dying in the middle of a count with bank 1 not proved), which the
-flow-first plan's Task 15 cures (the coordinator's ruling T11-4). Task 12
-pinned two more, `wd-nogtia-words`, `-xe` (GTIA out with no RAM: the tune
-restarted on SELECT's noise), which Task 13 cured (P_GTIA): two left.
+(timer 4 dying in the middle of a count with bank 1 not proved), given to
+the flow-first plan's Task 15 (the coordinator's ruling T11-4), which
+found no stateless bound for them (its section above): a ruling asked.
+Task 12 pinned two more, `wd-nogtia-words`, `-xe` (GTIA out with no RAM:
+the tune restarted on SELECT's noise), which Task 13 cured (P_GTIA): two
+left.
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.

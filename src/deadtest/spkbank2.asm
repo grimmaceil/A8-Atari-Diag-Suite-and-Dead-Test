@@ -18,6 +18,9 @@
 ;           SPKBK's first pause (sk_go, Y 0); POKEY out's at the code's end
 ;           comes here from s2_v;
 ;   A = SPK_SHOW   the show bank's round-start probes (show, Y 0).
+; And (A SPK_HELD) stage A's sample of the held inputs (s2_hd: Task 14), and
+; (A SPK_DOOR: the flow-first plan's Task 15) the next round's door, where
+; the run goes on by itself (s2_dr: F1, F6).
 ; Then by the out rule (probe.asm's P_POKEYOUT, asked here, kept nowhere:
 ; the POKEY-out design's D1):
 ;   - POKEY out, Y = 0: its words first, if ANTIC's line sync paces them
@@ -83,7 +86,10 @@ s2_h	cmp #SPK_SHOW		; A SPK_SHOW: the show bank's round-start probes
 	cmp #SPK_HELD		; show bank); A SPK_HELD: stage A's sample of the
 	bne s2_hg		; held inputs (s2_hd, below: the flow-first plan's
 	jmp s2_hd		; Task 14)
-s2_hg	jmp s2_g
+s2_hg	cmp #SPK_DOOR		; A SPK_DOOR: the next round's door (s2_dr, below:
+	bne s2_hq		; the flow-first plan's Task 15)
+	jmp s2_dr
+s2_hq	jmp s2_g
 s2_p	P_POKEY0 s2_spk		; POKEY there, its timer (timers 3+4)
 	P_TIMER s2_spk		; and its timer 2 (the tune's heartbeat, HBEAT: with
 	P_TIMER2 s2_spk		; it dead every look would miss, the flow-first
@@ -153,6 +159,9 @@ s2_ov	lda #SPK_OV
 ; before. No RAM but stage A's page: its R_POKPARTS and R_ROMBAD read,
 ; R_STUCK and row 13 written (deadtest.py --static, static_spkbk2).
 s2_hd	ldy #0			; Y: the inputs held (R_STUCK's bits)
+	sty R_PLAYS		; (the round's plays with GTIA's port not answering,
+				; none yet: s2_dr's count, the flow-first plan's Task
+				; 15, F6; the RAM test left its last pattern there)
 	lda $0400+$413		; (R_ROMBAD) the bad-PIA round: no PIA access
 	and #$10
 	beq s2_ha
@@ -234,6 +243,99 @@ s2_hx	ldy #0
 s2_hy	and #$0F		; (the PIA failed: bit 7 out again) NOPIABK from
 	sta R_STUCK		; its round's start (Y 0), as the show bank's
 	ldx #NOPIABK		; pialost
+	jmp XBANK
+
+; s2_dr: the next round's door (the flow-first plan's Task 15: Mike's F1,
+; the coordinator's F6; a bank move, the first dead bank has its 1K floor).
+; Every way to the next round passes main.asm's phase in the first dead
+; bank, which comes here (A SPK_DOOR, Y 0, the screen off) when the round
+; that just ended proved bank 1 (S 0: RAMOK's rule, R31: nothing goes on
+; without it, and stage A's page, read and counted in here, is RAM that
+; round's test proved). Nothing of that round is lost yet: its page, the
+; PIA's store. No input is read here: only the probes (Task 13's rule) and
+; what the round's own sample found held (R_STUCK, s2_hd: the groups the
+; round's readers dropped).
+; POKEY out (P_POKEYOUT, the out rule): the round, always (ruling F14, the
+; POKEY-out design: neither F1 nor F6 applies; nothing goes on).
+; The go-on groups the round had, as its readers took them (show.asm's
+; tick, spkbank.asm's spk_k, romid/turn.asm's rdisp):
+;   the keyboard     not held, and trusted now (P_POKEYQ and P_TIMER2: C5);
+;   the console      START and fire: GTIA's port answering now (P_GTIA),
+;                    neither held;
+;   the last resort  a stick left or right: only the speaker's round reads
+;                    it (stage A's or FX1's R_ROMBAD bit 3: POKEY bad), with
+;                    the PIA good and stick 1 not held.
+; The PIA good: not a bad-PIA round (stage A's R_ROMBAD bit 4, the round's
+; probe; bit 5, NOPIABK's and SPKNPBK's mark from their round's start: a
+; PIA that failed any probe of the round, ruling I-N1) and P_PIAF passing
+; now; Y bit 7. Y bit 0: the keyboard or the last resort is left.
+;   The console there: the round (a press goes on; with it held, the
+;   keyboard or the last resort does).
+;   F1: none of the three left: on now, after the one play of the code (a
+;   pass's hold alike): the hand-over, by the show bank's spk_n with SN_GO
+;   (NOPIABK's in a bad-PIA round: the banks that go on, ruling R52; its
+;   RAMOK again, then POKEY's gate).
+;   F6: GTIA's port not answering (GTIA out: no picture to say what to
+;   press) with the keyboard or the last resort left: R_PLAYS counts the
+;   plays (s2_hd set it 0 after this round's stage A): the third: on; else
+;   the code again with no RAM test between (the count is in RAM): the
+;   console bank's routing (SHOW0, Y 0: its probes, then the show bank's or
+;   the speaker's round, as hb_m's round again), or in a bad-PIA round
+;   NOPIABK from its round's start (as pialost: never the routing again,
+;   whose probe an intermittent PIA could pass, I-N1). A key (or the stick)
+;   still goes on at once in any play.
+s2_dr	P_POKEYOUT s2_rn
+	ldy #0
+	lda $0400+$413		; (R_ROMBAD) a bad-PIA round: no PIA access, no
+	and #$30		; last resort
+	beq s2_dp
+	jmp s2_dk
+s2_dp	P_PIAF s2_dg,s2_dk,s2_dk
+s2_dg	ldy #$80		; the PIA good
+	lda $0400+$413		; the last resort: the speaker's round's, stick 1
+	and #8			; not held
+	beq s2_dk
+	lda R_STUCK
+	and #STK_STICK
+	bne s2_dk
+	iny
+s2_dk	lda R_STUCK		; the keyboard: not held, trusted now
+	and #STK_KEY
+	beq s2_dq
+	jmp s2_dc
+s2_dq	P_POKEYQ s2_dc
+	P_TIMER2 s2_dc
+	tya
+	ora #1
+	tay
+s2_dc	P_GTIA s2_d6		; the console: GTIA's port
+	lda R_STUCK
+	and #STK_CON
+	beq s2_rn		; START and fire there: the round
+	tya			; held: the keyboard or the last resort left: the
+	lsr			; round; none: on (F1)
+	bcc s2_on
+s2_rn	ldx #DEADBK		; the round (main.asm's phase: Y 1, past the door)
+	ldy #1
+	jmp XBANK
+s2_d6	tya			; GTIA's port not answering: none left: on (F1)
+	lsr
+	bcc s2_on
+	inc R_PLAYS		; F6: the third play: on
+	lda R_PLAYS
+	cmp #3
+	bcs s2_on
+	ldx #CONBK		; the code again: SHOW0 (main.asm: the console
+	tya			; bank), or the bad-PIA round's NOPIABK
+	bmi s2_da
+	ldx #NOPIABK
+s2_da	ldy #0
+	jmp XBANK
+s2_on	ldx #DEADBK+1		; on: the show bank's spk_n, or the bad-PIA
+	tya			; round's NOPIABK's, with SN_GO: its hand-over
+	bmi s2_og
+	ldx #NOPIABK
+s2_og	ldy #SN_GO
 	jmp XBANK
 
 ; sq_eo: the ROM phase's turns (the POKEY-out design: one test a screen, on

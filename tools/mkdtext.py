@@ -57,7 +57,8 @@ def main():
     hand-over's PIA gate there), nor the keys line with GTIA's probe failed
     (KEYS KEY: the flow-first plan's Task 13; the standalone has no
     probes), nor the keys lines for an input held at the round's start
-    (KEYS START, KEYS KEYNP: Task 14). The cartridge's
+    (KEYS START, KEYS KEYNP: Task 14), nor the line for no go-on input
+    left (KEYS NONE: Task 15). The cartridge's
     lines are build.py's rid_texts, from lines() and asm() here."""
     args = [a for a in sys.argv[1:] if a != '--std']
     entries = lines(Path(args[0]).read_text(encoding='utf-8'))
@@ -66,7 +67,7 @@ def main():
                                                       'DT_KEYS_OUT', 'DT_VERDICT_MANY',
                                                       'DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC',
                                                       'DT_KEYS_KEY', 'DT_KEYS_START',
-                                                      'DT_KEYS_KEYNP')]
+                                                      'DT_KEYS_KEYNP', 'DT_KEYS_NONE')]
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 
 

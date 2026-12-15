@@ -65,6 +65,10 @@ R_STUCK	= RB+$42D		; the inputs held at the round's start, a bit each
 				; 14, F4): not stage A's code's, written after it by
 				; SPKBK2's s2_hd with bank 1 proved (framemac.asm's
 				; R_STUCK, this page's at $0400)
+R_PLAYS	= RB+$42E		; the round's plays of its code with GTIA's port not
+				; answering (the flow-first plan's Task 15, F6): not
+				; stage A's code's either: SPKBK2's, set 0 by its s2_hd,
+				; raised by its s2_dr (framemac.asm's R_PLAYS)
 
 tmpl
 	org r:RB+$500
@@ -503,5 +507,6 @@ rend
 	WORKSPAN R_VCNT,1,R_TRY
 	WORKSPAN R_TRY,1,R_UNST
 	WORKSPAN R_UNST,1,R_STUCK
-	WORKSPAN R_STUCK,1,rbeg
+	WORKSPAN R_STUCK,1,R_PLAYS
+	WORKSPAN R_PLAYS,1,rbeg
 	org tmpl+[rend-rbeg]

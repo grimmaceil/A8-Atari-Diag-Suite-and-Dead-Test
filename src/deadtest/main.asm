@@ -26,7 +26,8 @@
 ;   $A000  cold start (the tail's stub, from whichever bank the cartridge
 ;          powered up in)
 ;   $A003  a phase, Y saying which (from another dead bank, by XBANK; the
-;          first dead bank's with Y = 0, the 8 Mbit's: the next round, round)
+;          first dead bank's, the 8 Mbit's: Y = 0 the next round's door,
+;          phase below, then round; Y = 1 round)
 ;   $A006  rts: the dead banks' init address (their ordinary header's: an
 ;          OS start with a dead bank in calls it; the hand-over runs no OS
 ;          start, it jumps to the bank's tail at $BFE0: handover)
@@ -59,7 +60,8 @@ P0PF	= $D004			; player 0's playfield collisions
 	.endif
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
 	icl 'probe.asm'		; (macros: each round's P_PIAF)
-	.endif
+SPK_DOOR = $35			; (framemac.asm's, which this bank doesn't include:
+	.endif			; deadtest.py --static, static_spkbk2)
 
 ; SHOWB, SPKB: this bank is the show bank (DEADBK+1, or with NOPIA NOPIABK)
 ; or the speaker's (SPKBK, or with NOPIA SPKNPBK).
@@ -100,7 +102,9 @@ dtrts	rts
 ; words and its quiet, the no-RAM machine's ROM phase runs its turns: then
 ; this again (show.asm's ph_n and rn_e, spkbank.asm's spk_end,
 ; romid/common.asm's RIDEND), until a fresh press with the RAM passed goes
-; on to the suite. Nothing of a round is kept for the next: the chips set
+; on to the suite, or the run goes on by itself at the next round's door
+; (phase, below: no input left, or GTIA out; the flow-first plan's Task
+; 15). Nothing of a round is kept for the next: the chips set
 ; as at the cold start, no OS ROM routine.
 ; The PIA first (the 8 Mbit; the flow-first plan's Task 6, call C4): no
 ; PIA write before its probe, probe.asm's P_PIAF, whose writes can't move
@@ -388,12 +392,31 @@ SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 ; phase: Y says which: 0 the results (the show bank), 1 stage A; in a
 ; ROM-phase bank, its turn (Y: romid/common.asm; a plain bank's line:
 ; romid/plain.asm); in the speaker's bank, 0
-; its round; in the first dead bank (the 8 Mbit's), 0 the next round.
+; its round; in the first dead bank (the 8 Mbit's), 0 the next round, by its
+; door, and 1 the round itself (the door's answer).
 phase
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
+; The next round's door (the flow-first plan's Task 15; Mike's F1 and the
+; coordinator's F6): every way to the next round comes here with Y = 0 (the
+; show bank's ph_n and rn_e, SPKBK2's sq_rd, RIDEND, hb_m, ho_out) and S
+; still the last round's bank 1 (nothing between stage B and here moves S).
+; With it proved (S 0: RAMOK's rule, R31) the round that just ended may go
+; on by itself: asked in the speaker's second bank (spkbank2.asm's s2_dr, A
+; SPK_DOOR: a bank move, this bank has its 1K floor), before anything of
+; the last round is lost (its page: R_STUCK, R_ROMBAD, R_PLAYS; the PIA's
+; store). The screen off first (Y is 0: no display list there). It answers
+; with the hand-over (the show bank's or NOPIABK's spk_n, SN_GO), the code
+; again (SHOW0 or NOPIABK, Y 0), or the round: here again with Y 1. Bank 1
+; not proved: the round (nothing goes on, nothing to count in).
 	cpy #0
-	bne *+5
-	jmp round
+	bne ph_r
+	tsx
+	bne ph_r
+	sty DMACTL
+	lda #SPK_DOOR
+	ldx #SPKBK2
+	jmp XBANK
+ph_r	jmp round
 	.endif
 	.if [SHOWB] .or [.def STANDALONE]
 	cpy #0

@@ -223,6 +223,11 @@ SPK_NVO	= $19
 ; speaker's second bank takes the inputs held at the round's start into
 ; R_STUCK (spkbank2.asm's s2_hd: the flow-first plan's Task 14), then SHOW0.
 SPK_HELD = $48
+; SPK_DOOR: the next round's door (main.asm's phase in the first dead bank,
+; Y 0, with the last round's bank 1 proved: its own SPK_DOOR, the same
+; value): the speaker's second bank says whether the run goes on by itself
+; (spkbank2.asm's s2_dr: the flow-first plan's Task 15, F1 and F6).
+SPK_DOOR = $35
 
 ; R_STUCK: the inputs held at the round's start (the flow-first plan's Task
 ; 14, F4, call C8: a held input is a finding, never a block): a bit each
@@ -239,6 +244,13 @@ STK_FIRE = 2			; fire on either stick (TRIG0, TRIG1)
 STK_KEY	= 4			; a key (SKSTAT bit 2)
 STK_STICK = 8			; stick 1 (port A's bits 0-3)
 STK_CON	= STK_START|STK_FIRE	; (the console's go-on group: START and fire)
+; R_PLAYS: the round's plays of its code with GTIA's console port not
+; answering (the flow-first plan's Task 15, ruling F6: no picture, so after
+; three the run goes on by itself): in bank 1's page beside R_STUCK
+; (ramcode.asm's work map, B+$42E), set 0 each round by SPKBK2's s2_hd after
+; stage A, raised and read only by its s2_dr, the next round's door, behind
+; the door's RAMOK (S 0: the count lives in RAM this round's test proved).
+R_PLAYS	= $0400+$42E
 
 ; The results page (the flow-first plan's Task 11, call C16; review I4): with
 ; POKEY's probes failed at a round's start (POKEY out, or its timer 4 dead)

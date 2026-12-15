@@ -909,6 +909,17 @@ Today a key, START or fire held from power-on blocks every press, and a held SEL
   - Mutant: `R_PLAYS` not cleared by stage A (`in-nogtia-alone` FAILs on round 2).
 - [ ] **Step 5: Docs, deploy, commit.** guide "The keys on a fault": with nothing that can be pressed, it goes on by itself after one code; with GTIA out (no picture) after three. dev; `CHANGELOG.md`. Commit: `0.16: with no key left, or GTIA out, the dead test goes on by itself`.
 
+**As built (2026-12-15).**
+- One place, not `sdone` and `spk_end`: every way to the next round passes the first dead bank's
+  phase (the door), which with S 0 asks the speaker's second bank (`s2_dr`: a bank move). `R_PLAYS`
+  is set 0 by `s2_hd` (stage A's sample in SPKBK2: no byte in stage A's banks) and raised at the door.
+  F6's second and third plays skip the RAM test (the count is in RAM).
+- `two-none-alone` (POKEY, GTIA and the PIA out) expects **no** hand-over: the POKEY-out design's
+  line for this task (F14). Its F1 form is `two-t2-alone` (timer 2 dead, GTIA and the PIA out).
+- The carried-in gap is **not cured**: no stateless bound exists for `KBEAT`'s wait on timer 4 with
+  bank 1 not proved (dev, "Going on by itself: the next round's door"). `pk-t4from-noram`, `-xl`
+  stay in `KNOWN_GAPS`; a ruling is asked.
+
 **Model:** Opus (Fable from Dec 6, 5 pm).
 
 ### Task 16: ROM stability: 16 passes with RAM

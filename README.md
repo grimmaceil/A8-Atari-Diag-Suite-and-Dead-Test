@@ -97,7 +97,9 @@ stuck joystick (a short) gets three "pew" beeps and orange flashes at
 switch-on, and is then ignored: only a new press counts. The 8 Mbit
 cartridge's dead test does the same at each round's start for a key,
 START, fire or the stick held down: `HELD:` on its screen, and any other
-input goes on.
+input goes on. With none left that could, or with GTIA out (no picture),
+it goes on to the full diagnostic by itself (bank 1 of the RAM good; never
+with POKEY out).
 
 **Dirty contacts cause a lot of "faults".** An unpaid recommendation from
 the author: DeoxIT contact cleaner (CAIG Laboratories) on the cartridge

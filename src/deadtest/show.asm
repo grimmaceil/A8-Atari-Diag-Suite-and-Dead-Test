@@ -173,7 +173,19 @@ show
 	lda #CRUMB_POKEY	; the probes' crumb (the flow-first plan's Task 3:
 	sta COLBK		; the tune's first note takes the border back)
 	.ifdef NOPIA
-	P_POKEY0 sh_spk
+; (NOPIABK's round's start, with bank 1 proved: its mark that the rest of
+; the round is a bad-PIA round, R_ROMBAD bit 5 in stage A's page, as its
+; spk_n sets it below (sp_n0), here for every way in: the console bank's
+; routing, the show bank's pialost, SPKBK2's s2_hd. The next round's door
+; reads it (spkbank2.asm's s2_dr: the flow-first plan's Task 15): a PIA
+; that failed a probe in the round and passes the door's is still this
+; round's bad PIA, ruling I-N1, and its code again is this bank's.)
+	B1MASK
+	bne sh_nm
+	lda $0400+$413
+	ora #$20
+	sta $0400+$413
+sh_nm	P_POKEY0 sh_spk
 	P_TIMER sh_spk
 	P_TIMER2 sh_spk		; (the tune's heartbeat, HBEAT: the flow-first
 				; plan's Task 11; with timer 2 dead every look would
@@ -913,17 +925,16 @@ pialost	lda #0
 	.endif
 
 ; sh_spk: POKEY out (show's probes failed; the design's check 3): the
-; speaker's round, in a bank of its own (spkbank.asm, SPKBK: the flow-first
-; plan's Task 1, call C2), from its start (Y = 0); in the bad-PIA round
-; (NOPIA) its own, SPKNPBK (Task 8).
-sh_spk
+; speaker's round, in a bank of its own (spkbank.asm: the flow-first plan's
+; Task 1, call C2), from its start (Y = 0): the bad-PIA round's (NOPIA),
+; SPKNPBK (Task 8). (The PIA-good round's probes are SPKBK2's since Task 13,
+; its s2_spk: this bank's copy, with no caller since, went with Task 15:
+; Task 14's review M3.)
 	.ifdef NOPIA
-	ldx #SPKNPBK
-	.else
-	ldx #SPKBK
-	.endif
+sh_spk	ldx #SPKNPBK
 	ldy #0
 	jmp XBANK
+	.endif
 
 	.endif
 	icl 'frame.asm'

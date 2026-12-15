@@ -46,6 +46,11 @@ KEYS   KEY    KEY=GO ON  SELECT=TONES  OPTION=FLASH
 # M2; NOPIABK's only). The cartridge's only: not in the standalone
 KEYS   START  START=GO ON  SELECT=TONES  OPTION=FLASH
 KEYS   KEYNP  KEY=GO ON
+# no go-on input left in the round (the flow-first plan's Task 15, F1; C18's
+# row): a key held and START or fire held, or GTIA's port failing: the run
+# goes on by itself at the round's end (the show bank and NOPIABK; the
+# cartridge's only: not in the standalone)
+KEYS   NONE   NO KEYS: IT GOES ON BY ITSELF
 KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
 # bank 1 bad (S not 0) with RAM somewhere: nothing goes on without bank 1, so
 # row 22 says so (frame.asm; the specific-diagnoses plan's Task D4). NORAM's

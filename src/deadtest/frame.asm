@@ -435,7 +435,9 @@ fr_kb	SETDL DT_KEYS_B1
 ; Task 14): the keyboard not read (tick), START=GO ON ... (C18's line for
 ; the keyboard untrusted). The bad-PIA round (NOPIA) with GTIA's port
 ; failing (or START or fire held): KEY=GO ON alone, NOPIABK reads no stick
-; (Task 13's review M2).
+; (Task 13's review M2). Both out, the key held and GTIA's port failing or
+; START or fire held: NO KEYS: IT GOES ON BY ITSELF (the flow-first plan's
+; Task 15, F1: the show bank and NOPIABK read no last resort).
 fr_ko	bvc fr_kk
 	.ifndef RIDTURN
 	lda R_STUCK
@@ -451,6 +453,14 @@ fr_ks	SETDL DT_KEYS_START
 	jmp fr_k
 	.endif
 fr_kk
+	.ifndef RIDTURN		; (a key held too, R_STUCK: no go-on input is left in
+	lda R_STUCK		; this round: NO KEYS: IT GOES ON BY ITSELF, C18: at
+	and #STK_KEY		; the round's end, the next round's door, spkbank2.asm's
+	beq fr_kn		; s2_dr: the flow-first plan's Task 15, F1)
+	SETDL DT_KEYS_NONE
+	jmp fr_k
+fr_kn
+	.endif
 	.ifdef NOPIA
 	SETDL DT_KEYS_KEYNP
 	.else

@@ -440,6 +440,17 @@ speaker's round with GTIA failing bit 7 goes out (the beeps' looks read
 nothing) and bit 6 serves every input left. A group never seen up is held
 by it, not ignored: that is the flow-first plan's Task 14 (a stuck input
 dropped). The static proof is `deadtest.py --static`'s `static_inputs`.
+
+**As built (the flow-first plan's Task 15, v0.16.23): going on by itself.**
+Every way to the next round passes one door (the first dead bank's phase;
+its answer in the speaker's second bank, `s2_dr`), and with the round's
+bank 1 proved: no go-on group left (the keyboard held or untrusted, the
+console held or GTIA's port not answering, no last resort), on after the
+one play (Mike's F1); GTIA's port not answering with a key or the last
+resort left, the code three times (the count in bank 1's page, `R_PLAYS`),
+then on (ruling F6). Never with POKEY out (F14), never with bank 1 not
+proved. Row 22 then: `NO KEYS: IT GOES ON BY ITSELF` (the show bank and
+NOPIABK).
 ### What each check needs
 
 "Line" is the screen line it reports on. A blank need means the CPU and
