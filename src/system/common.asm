@@ -232,7 +232,8 @@ YNFRM	= BSS+$F6		; frame in the on/off cycle
 ; its group is trusted (with the sticks alone, left or right is yes: joyc);
 ; with none (NOIN, F1 per wait) the sound plays three times (AUTON's count)
 ; and the question is not answered: its test is left with no result, as X
-; leaves it (tskip; the stack from the test's top again, as tnoclk).
+; leaves it (tskip; the stack from the test's top again, as tnoclk), and
+; the menu's line moves on, as after a test (tend).
 yesno	jsr waitrel
 	jsr joyc		; (a stick held now doesn't answer)
 	lda #C_PURPLE
@@ -273,7 +274,10 @@ yn_f	jsr vsync
 	jsr ynoff
 	ldx #$FF
 	txs
-	jmp tskip
+	lda MMODE		; from the menu: its line on, as tend's (else
+	bne yn_sk		; the menu's NOIN ran this test again for ever:
+	inc MSEL		; Task 17's review, C1), the next test, then
+yn_sk	jmp tskip		; the results
 	.endif
 yn_k
 	.ifdef ROM		; (the keyboard: INOK bit 0)

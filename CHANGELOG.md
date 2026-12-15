@@ -22,14 +22,17 @@ name, and every screen shows it at the right of the title bar.
     - With only the sticks left, left or right goes on.
     - A key, console key, fire button or stick still down two seconds
       after the suite starts (the press that left the dead test is let go
-      by then) is held: three pews and orange flashes (signals.txt row 9),
+      by then; with ANTIC out about 1.4 s, counted in cycles: WSYNC holds
+      nothing there) is held: three pews and orange flashes (signals.txt row 9),
       `HELD:` and which on the RAM test's row 21, and its group ignored
       from then on (START or a key held from power-on hung the suite
       before test 1).
     - With nothing left to press (F1 per wait): each result plays its sound
       three times and goes on, a yes/no question goes unanswered (its test
-      has no result) and the menu runs the tests in order. The tests' own
-      endings are Task 18's.
+      has no result) and the next test follows, and the menu runs the tests
+      in order. The tests' own endings are Task 18's: test 5's "press a
+      key" on a 400/800 and test 2's ending on an XL/XE still wait (the
+      known gaps `two-alone-final`, `-xl`: the results page).
     - The PAL flag is GTIA's: with GTIA's port not answering, PAL is told
       by VCOUNT's top.
     - The long memory test's loader moved from bank 2 to bank 1 (bank 2's
@@ -38,6 +41,15 @@ name, and every screen shows it at the right of the title bar.
       `si-stuck-start`, `-key` and their `-xl` twins, `two-sticks`,
       `two-alone`, `-xl`, `si-good`, `-xl` (covers); the simulator's
       `--nopiaat`.
+    - Its review's fix round: an unanswered question no longer sends the
+      menu round to the same test for ever (with no input the run looped
+      on test 3); the held-key sample counts its time with ANTIC out too
+      (a normal press that left the dead test was taken for held there, and
+      START or the keyboard was ignored for the run); checks
+      `si-noantic-start`, `-xl`, `si-chk-pokey`, `-gtia`, `-pia` and their
+      `-xl` twins (the chip check's drops), `two-sticks`, `-xl` and
+      `two-alone`, `-xl` made to fail without what they are named for, and
+      the known gaps `two-alone-final`, `-xl` (Task 18's).
   - **With RAM every OS chip is read 16 times, each after a different
     wait** (v0.16.24; the flow-first plan's Task 16, ruling R7). Mike:
     "harden the redundant crc8 test in the first pass of the dead test and

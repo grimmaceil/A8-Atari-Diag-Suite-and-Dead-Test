@@ -327,7 +327,8 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   place in its page it had there (`CHIPOFF`, $09), so its loops take the
   cycles they took. Test 1's self-check counts this bank twice, as the
   chips' bank and as test 2's (90 banks, as before), then the speaker's.
-  Bytes free: bank 1 998, bank 2 142, test 2's 1,560 before the font. (It
+  Bytes free: bank 1 711, bank 2 29, test 2's 868 before the font (the
+  flow-first plan's Task 17 and its fix round 1). (It
   moves with the word banks: the build prints its number, and every check
   reads it from the build's labels.)
 
@@ -732,8 +733,11 @@ screen's heartbeat). Task 11's fix round 1 pinned two new ones,
 bank 1 not proved: see "The rest of Task 11"), for Task 15 to cure
 (ruling T11-4); Task 15 found no bound that keeps nothing (see "Going on
 by itself: the next round's door"), and its fix round 1 cured them by
-hand (ruling T15-1: with bank 1 not proved SELECT is the next round): none
-is left.
+hand (ruling T15-1: with bank 1 not proved SELECT is the next round). Task
+17's fix round 1 pinned two, `two-alone-final`, `-xl` (no input left: the
+suite's own waits go on, but test 5's "press a key" on the 400/800 and test
+2's ending on an XL wait for their own keys), for Task 18 to cure (every
+test's own wait ends by an input the fault leaves).
 Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
 `ridx-pia-a0` (its C and D turns' words rewritten to call C10: no turn
 speaks its own phrase in a bad-PIA round). Task 9 took off the other
@@ -5273,9 +5277,16 @@ flow audit's #9) or walked the menu; with GTIA out a random CONSOL
 pressed START; a bus that reads a key or START down for ever, or a START
 or key held from power-on, hung the first `waitrel` for good (the
 re-review's R1). On the cartridge (`ROM`; the tapes and disks keep
-v0.16's reads until Task 19, byte for byte) every read now goes by
-`INOK` (`vars.asm`, BSS $D7: `S2PAGES`' place, which only the 8k tapes'
-loader uses; the long memory test's `mtagain` leaves it alone):
+v0.16's reads until Task 19, byte for byte) the suite's own reads (below)
+now go by `INOK` (`vars.asm`, BSS $D7: `S2PAGES`' place, which only the 8k
+tapes' loader uses; the long memory test's `mtagain` leaves it alone).
+Not yet: the tests' own reads (Task 18's: test 2's ending, tests 4 and 5's
+"a key", ...); test 1's `basread` and `gameread` (bank 1), which read TRIG3
+raw for "a cartridge in the slot" (on the cartridge that is this one, and
+a random TRIG3 with GTIA out costs nothing: the cartridge covers $A000
+either way, `BASIC NONE` and `TEST 1 PASS` on a 130XE with GTIA out, six
+seeds, Task 17's review M2); the long memory test (tape 2's image, Task
+19's):
 
 | Bit | Group | Trusted when |
 |---|---|---|
@@ -5297,9 +5308,17 @@ loader uses; the long memory test's `mtagain` leaves it alone):
   stack is in use there). The 2 s are for the dead test's go-on press: it
   hands over on the press, still down as `inboot` runs (0.86 s after the
   hand-over, measured), so a press let go within 2.9 s of the hand-over is
-  never taken for held. Nothing before `inboot` reads an input (the start's
-  short check is left out on the cartridge: `NOSHORT`'s place in
-  `boot.asm`, `.ifndef ROM`). `again` (the RAM test from the menu) and
+  never taken for held. With no ANTIC, WSYNC holds nothing (123 x 256 bare
+  stores took 0.16 s and the go-on press was held: Task 17's review, I1),
+  so each line is also 80 counted cycles to the next store's write (with
+  ANTIC they end inside the line: 105 for the CPU from the release, less
+  refresh; a page crossing adds 14): 1.4 s at 1x, `inboot` 0.72 s after
+  the hand-over there (2.1 s in all; `si-noantic-start`, `-xl`; a held
+  START measured 1.47 s in test 2's bank, the warning in it). With ANTIC a
+  look's first store comes a line later (its reads after the 80 cycles):
+  257 lines a look, 8 ms more in all. Nothing before `inboot` reads an
+  input (the start's short check is left out on the cartridge: `NOSHORT`'s
+  place in `boot.asm`, `.ifndef ROM`). `again` (the RAM test from the menu) and
   `backcart` (back from the long memory test) pass the boot again: a fresh
   `INOK` and sample (the menu's 0 or the key that left the long test is
   let go within the 2 s).
@@ -5331,20 +5350,33 @@ loader uses; the long memory test's `mtagain` leaves it alone):
   RAM summary does (`RPAUTO`, now in the cartridge's system banks too);
   `yesno` counts its plays and leaves the question unanswered (`tskip`:
   the test has no result, as X leaves it; the stack from the test's top,
-  as `tnoclk`); the menu runs the highlighted line at once, so after each
-  test the next runs (the tests in order, then the results). The tests'
-  own endings (test 2 on a stick, tests 4 and 5 by `NOIN`, `NOT TESTED`)
-  are Task 18's.
+  as `tnoclk`) and, from the menu (`MMODE` 0), moves the menu's line on
+  as `tend` does (fix round 1, the review's C1: the menu's `NOIN` ran test
+  3 again for ever); the menu runs the highlighted line at once, so after
+  each test the next runs (the tests in order, then the results). The
+  tests' own endings (test 2 on a stick, tests 4 and 5 by `NOIN`, `NOT
+  TESTED`) are Task 18's: with no input at all, test 5's "press a key" on
+  a 400/800 (its $D2 bus reads a key down) and test 2's ending on an XL
+  (CONSOL $FF) still wait, so the results page is a known gap
+  (`two-alone-final`, `-xl`) until then.
 - **Room.** Bank 2 had 142 bytes and the reads take 202 there: the long
   memory test's loader (`HASLDR`, `ldmem`) moved to bank 1 (`xgobk`'s
   8th entry; a bank switch to it either way, so no time moves). Bytes free
   after (BASE): bank 0 96 before its font (171) and 92 after it (216);
-  bank 1 711 (963); bank 2 37 (142); test 2's bank 920 (1,560: `chipchk`
+  bank 1 711 (963); bank 2 29 (142; 37 before fix round 1's 8 for C1);
+  test 2's bank 868 (1,560; 878 before fix round 1's 10 for I1: `chipchk`
   keeps its place in its page, `CHIPOFF`, so the growth before it moved it
   a page on).
 - **The simulator:** `--nopiaat SECS` (the PIA out from SECS, as
   `--nogtiaat`). Checks (`deadtest.py`): `si-nopokey-*`, `si-nogtia-*`,
   `si-t4-key*`, `si-stuck-*`, `two-sticks*`, `two-alone*`, `si-good*`;
+  fix round 1's `si-chk-pokey`, `-gtia`, `-pia` and their `-xl` twins (a
+  part out at 25 s, between `inboot` and `chipchk`: `chipchk`'s clears),
+  `si-noantic-start`, `-xl` (ANTIC out, a 1.2 s go-on press: `INOK` 7),
+  `two-sticks*` rewritten (two waits only the stick ends: test 1's result
+  and the menu), `two-alone` (test 4's result and test 5's title: past
+  test 3's question), `two-alone-xl` (test 2's title), and the known gaps
+  `two-alone-final`, `-xl` (the results page: Task 18);
   `SUITEPEEK` and `T_HO` (a part out just after GO8M's hand-over, 17.35
   s, before `inboot`, 18.21 s on both machines). POKEY out from power-on
   never reaches the suite (F14), so `si-nopokey-*` take POKEY out after the
@@ -6540,8 +6572,10 @@ found no stateless bound for them (its section above); its fix round 1
 cured them by hand (ruling T15-1: the checks press SELECT, which with
 bank 1 not proved is the next round).
 Task 12 pinned two more, `wd-nogtia-words`, `-xe` (GTIA out with no RAM:
-the tune restarted on SELECT's noise), which Task 13 cured (P_GTIA): none
-left.
+the tune restarted on SELECT's noise), which Task 13 cured (P_GTIA). Task
+17's fix round 1 pinned `two-alone-final`, `-xl` (the run with no input
+left reaches the results page), for Task 18 (tests 2 and 5's own waits):
+two now.
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.

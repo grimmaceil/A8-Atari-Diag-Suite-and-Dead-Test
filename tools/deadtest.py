@@ -4374,18 +4374,63 @@ CHECKS = {
     # POKEY and GTIA out after the hand-over (the empty bus: SKSTAT $D2, a
     # key down for ever; CONSOL $D0, every console key down): only the
     # sticks are left (INOK 4), where left or right goes on; BASE waited
-    # on them in mgo's waitrel for ever
+    # on them in mgo's waitrel for ever. (Fix round 1, the review's I2: the
+    # RAM summary goes on by itself, AUTON, so TEST 1 alone proved nothing;
+    # now two waits only the stick ends: test 1's result, up from 116 s on
+    # the 400/800 and 124 s on XL3, measured, waits for the stick (no NOIN:
+    # a group is left), LEFT at TS leaves it for the menu, and LEFT at TS +
+    # 10 runs the menu's highlighted line, test 2. The review's mutant C,
+    # left or right never going on: neither comes.)
     **{f'two-sticks{x}': ('diag-cart-8mbit.car',
                           m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
-                                      '--joy', 'LEFT:60:0.5,LEFT:90:0.5'],
-                          [ever('TEST 1 ', 150)])
-       for x, m in (('', []), ('-xl', XL3))},
+                                      '--joy', f'LEFT:{ts}:0.5,LEFT:{ts + 10}:0.5'],
+                          [never('##menu#', ts), (ts, ts + 5, '##menu#'),
+                           never('##2#keyboard#', ts + 10), (ts + 10, ts + 15, '##2#keyboard#')])
+       for x, m, ts in (('', [], 130), ('-xl', XL3, 140))},
     # ... and the PIA too (--nopiaat): no input at all (INOK 0): every wait
-    # goes on by itself (NOIN, F1 per wait)
-    **{f'two-alone{x}': ('diag-cart-8mbit.car',
-                         m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
-                                     '--nopiaat', str(T_HO)],
-                         [ever('TEST 1 ', 300)])
+    # goes on by itself (NOIN, F1 per wait). Fix round 1 (the review's C1,
+    # I2): test 3's question, left unanswered, moves the menu's line on as a
+    # test's end does, so test 4 follows (a893d4b ran test 3 again for ever);
+    # on the 400/800 test 4's result by 200 s and test 5's title (measured:
+    # test 3 at 145 s, test 4 at 150 s, test 5 at 160 s). XL3: test 2 (the
+    # menu's NOIN after test 1's result, its arm's count) by 140 s
+    # (measured 129 s); test 2 then waits on its own ending, CONSOL reading
+    # $FF there (the 400/800's $D0 ends it): Task 18's (its C2 line), as
+    # test 5's "press a key" on the 400/800 (its R4 line): the results page
+    # is two-alone-final's, a known gap until Task 18. The review's mutant D
+    # (no NOIN in arm, yesno, the menu): both FAIL (test 1's result waits)
+    'two-alone': ('diag-cart-8mbit.car',
+                  GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO), '--nopiaat', str(T_HO)],
+                  [ever('TEST 4 ', 200), ever('##5#paddles#', 200)]),
+    'two-alone-xl': ('diag-cart-8mbit.car',
+                     XL3 + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
+                                   '--nopiaat', str(T_HO)],
+                     [ever('TEST 1 ', 140), ever('##2#keyboard#', 140)]),
+    # ... to the results page (F1: "the tests in order, then the results"):
+    # a known gap (KNOWN_GAPS) until Task 18 ends tests 2 and 5's own waits
+    **{f'two-alone-final{x}': ('diag-cart-8mbit.car',
+                               m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
+                                           '--nopiaat', str(T_HO)],
+                               [ever('##results#', 600)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # The review's I3: chipchk clears a part's bit when it finds it bad (the
+    # si-* above take their part out before inboot, which already leaves it
+    # clear: its mutant E, chipchk clearing nothing, passed them all). Here
+    # the part goes out at 25 s, after inboot (18.21 s) and before chipchk
+    # (the chips' bank at 32.48 s on the 400/800, 37.18 s on XL3): INOK 7
+    # at the boot, then 6 (POKEY), 5 (GTIA's console port), 3 (the PIA)
+    **{f'si-chk-{p}{x}': ('diag-cart-8mbit.car',
+                          m + SUITEPEEK + GO8M + [f'--no{p}at', '25'],
+                          [suitebss(60, {'INOK': v})])
+       for p, v in (('pokey', 0x06), ('gtia', 0x05), ('pia', 0x03)) for x, m in (('', []), ('-xl', XL3))},
+    # The review's I1: with ANTIC out WSYNC holds nothing, and the sample's
+    # 123 x 256 lines took 0.16 s: the dead test's go-on press (START, 1.2
+    # s from 12 s: hand-over at 12.04 s, inboot at 12.76 s, measured) was
+    # still down and taken for held (INOK $0D, START dropped for the run).
+    # Each line is now 80 counted cycles too (1.4 s at 1x): INOK 7
+    **{f'si-noantic-start{x}': ('diag-cart-8mbit.car',
+                                m + SUITEPEEK + ['--noantic', '--con', 'START:12:1.2'],
+                                [handed(12, 12.1), suitebss(40, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
     # (covers) a good machine trusts all three (Review Focus 2)
     **{f'si-good{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + GO8M, [suitebss(60, {'INOK': 0x07})])
@@ -6912,6 +6957,18 @@ KNOWN_GAPS = {
     # a varying bus, wd-nogtia-words and -xe: the tune's tick read SELECT's
     # noise and restarted the code every frame, no turn. Task 13 cured them:
     # the tune reads CONSOL only after P_GTIA.)
+    # Task 17's fix round 1 (its review's C1): with no input left (INOK 0)
+    # the suite's own waits go on (NOIN: each result, each question, the
+    # menu), but two tests' own endings read their inputs raw and wait: test
+    # 5's "press a key" on the 400/800 (the $D2 bus: a key down for ever),
+    # test 2's console key or fire on XL3 (CONSOL $FF). Pinned to that one
+    # miss; the flow-first plan's Task 18 cures it (every test's wait ends
+    # by an input the fault leaves, else NOIN: its R4 and C2 lines)
+    **{n: ("Task 18: every test's own wait ends by an input the fault leaves, else NOIN "
+           "(the plan's R4, C2)",
+           "no input left: test 5's (400/800) or test 2's (XL) own wait never ends",
+           ["by 600 s: never a line matching '##results#'"])
+       for n in ('two-alone-final', 'two-alone-final-xl')},
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
@@ -10380,9 +10437,10 @@ def static_known_gaps():
     """The known gaps (KNOWN_GAPS, ruling F16): each a check of CHECKS and
     cured by Task 8 or 9 (the PIA's), Task 11 (the RAM screen's heartbeat:
     pk-late-pass-xl-nokey), Task 13 (an input read before its chip answers:
-    wd-nogtia-words, -xe, cured there) or Task 15 (timer 4 dying mid-count with bank 1
-    not proved: pk-t4from-noram, -xl; cured by hand, ruling T15-1: none
-    listed now);
+    wd-nogtia-words, -xe, cured there), Task 15 (timer 4 dying mid-count with bank 1
+    not proved: pk-t4from-noram, -xl; cured by hand, ruling T15-1) or Task
+    18 (a test's own wait with no input left: two-alone-final, -xl, Task
+    17's fix round 1);
     and run()'s mechanism,
     on checks with no image
     (no simulator: their fn only): a known gap that PASSes is a FAIL; one
@@ -10392,8 +10450,8 @@ def static_known_gaps():
     import contextlib
     import io
     bad = [f'{n}: not a check' for n in KNOWN_GAPS if n not in CHECKS]
-    bad += [f'{n}: names no cure by Task 8, 9, 11, 13 or 15 ({e[0]!r})'
-            for n, e in KNOWN_GAPS.items() if not re.search(r'\bTask (8|9|11|13|15)\b', e[0])]
+    bad += [f'{n}: names no cure by Task 8, 9, 11, 13, 15 or 18 ({e[0]!r})'
+            for n, e in KNOWN_GAPS.items() if not re.search(r'\bTask (8|9|11|13|15|18)\b', e[0])]
     ok, no = (None, [], [('fn', 0, gap_pass)]), (None, [], [('fn', 0, gap_fail)])
     gaps = {'g-pass': ('Task 9', 'test'), 'g-fail': ('Task 9', 'test'),
             'g-only': ('Task 9', 'test', ['a miss']), 'g-beyond': ('Task 9', 'test', ['b miss'])}
@@ -10410,7 +10468,7 @@ def static_known_gaps():
         if got != want or not buf.getvalue().startswith(head):
             bad.append(f'{name} ({"listed" if gapped else "not listed"}): counted {got}, '
                        f'not {want}; {buf.getvalue().splitlines()[0]!r}')
-    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9, 11, 13 or 15; a known gap '
+    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9, 11, 13, 15 or 18; a known gap '
           f'that PASSes a FAIL, one that FAILs KNOWN GAP (not counted), a miss beyond its '
           f'only misses a FAIL, any other check as it is: {"PASS" if not bad else "FAIL"}')
     for m in bad:

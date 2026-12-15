@@ -233,8 +233,9 @@ ip_f	sec
 ; again (the keyboard latch for S: the probes leave it 0).
 ; Then the sample (F4, ruling on the re-review's R1): each trusted group
 ; down now is read again every 256 scan lines, up to 123 times (2.0 s: the
-; dead test hands over on a press, still down as this runs, 0.5-0.6 s on;
-; a long one is let go within that), and one still down then is held: its
+; dead test hands over on a press, still down as this runs, 0.86 s on;
+; a long one is let go within that; with no ANTIC 1.4 s, 0.72 s on: the
+; lines counted in cycles too), and one still down then is held: its
 ; bit cleared (nothing waits on it or takes it: report.asm's inputs and
 ; waitrel), its names in bits 3-7 (bank 0's held shows them on the RAM
 ; test's screen), and the friendly warning plays: stuck.asm's three "pew"
@@ -242,7 +243,8 @@ ip_f	sec
 ; in MTMP (stuck.asm keeps it in S, with no RAM; here the stack is in use).
 ; Read: SKSTAT bit 2 (a key), CONSOL bits 0-2 (START, SELECT, OPTION),
 ; TRIG0 and TRIG1 (fire), PORTA (either stick, any direction). Uses A, X,
-; Y, INB and MTMP (free at the boot).
+; Y, INB and MTMP (free at the boot: the looks left, then the warning's
+; step).
 inboot	ldy #0
 	lda PIABAD
 	bne ib_k
@@ -256,7 +258,8 @@ ib_g	P_GTIA ib_t
 ib_t	sty INOK
 	lda #$40
 	sta IRQEN
-	ldy #123
+	lda #123		; the looks left
+	sta MTMP
 ib_lp	ldx #0			; X: the groups down now (INOK's bits)
 	stx INB			; INB: their names (INOK's bits 3-7)
 	lda INOK
@@ -303,11 +306,15 @@ ib_s	lda INOK
 ib_e	txa
 	beq ib_x		; none down
 	ldx #0
-ib_w	sta WSYNC
-	dex
-	bne ib_w
-	dey
-	bne ib_lp
+ib_w	sta WSYNC		; a line: ANTIC holds the CPU to its end. With
+	ldy #14			; no ANTIC nothing holds it (Task 17's review,
+ib_d	dey			; I1: 123 x 256 bare stores took 0.16 s, and
+	bne ib_d		; the go-on press, still down, was held), so a
+	dex			; line is also these 80 cycles to the next
+	bne ib_w		; store's write: 1.4 s in all at 1x. With ANTIC
+	dec MTMP		; they end inside the line (105 for the CPU
+	bne ib_lp		; from the release, refresh's 9 out; a page
+				; crossing adds 14)
 	eor #$FF		; still down: held
 	and INOK
 	ora INB

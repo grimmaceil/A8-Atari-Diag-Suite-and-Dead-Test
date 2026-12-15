@@ -1089,7 +1089,10 @@ The results:
 - F1 per wait: `arm` sets `AUTON` 3 with no input left (`RPAUTO` now in the cartridge's system
   banks; `partial` counts too); `yesno` leaves an unanswered question by `tskip`; the menu runs
   the highlighted line. The "hello" needs none (test 6's voices ask first).
-- The TRIG3 sites (`cartchk`, `basread`, `gameread`) are the tapes' and disks' only: Task 19.
+- The TRIG3 sites: `cartchk` is the tapes' and disks' only (Task 19); `basread` and `gameread` are
+  on the cartridge too (bank 1), read raw (fix round 1, the review's M2: the cartridge is the one
+  in the slot, and with GTIA out a random TRIG3 costs nothing, as the cartridge covers $A000
+  either way: `BASIC NONE`, `TEST 1 PASS` on a 130XE, six seeds).
 - Bank 2's room (142 bytes; the reads take 202): the long memory test's loader moved to bank 1.
 - The checks as built: `si-nopokey-*` take POKEY out just after GO8M's hand-over (F14: POKEY out
   from power-on never reaches the suite), `never('##menu#')` added (the plan's mutant hid behind
@@ -1097,6 +1100,13 @@ The results:
   `si-stuck-*` the go-on press at 10 s (the plan's 20 s fell in the second round's RAM test) and
   `HELD:` on row 21 after the hand-over (the dead test's row 13 says it too); one `T_HO`, 17.44 s,
   for both machines (GO8M hands over at 17.35 s on both).
+- Fix round 1 (the review's C1, I1-I3): an unanswered question from the menu moves its line on (as
+  `tend`), so with no input the tests run on in order; the sample's lines are also 80 counted
+  cycles each (with ANTIC out WSYNC holds nothing: 1.4 s at 1x); checks `two-sticks*` (two waits
+  only the stick ends), `two-alone*` (past test 3), `si-chk-*` (`chipchk`'s clears),
+  `si-noantic-start*`; the results page with no input (`two-alone-final*`) is a known gap until
+  this plan's Task 18 (test 5's "press a key" on a 400/800 and test 2's ending on an XL wait for
+  their own keys: its R4 and C2 lines).
 
 **Model:** Opus.
 
@@ -1135,6 +1145,10 @@ These tests can't end, or can't run, with a part out:
   - every other "go on" by the same rule.
 - `tframe` with `NOCLK`: a CPU-counted frame (review I11), never a fail.
 - Consumes: Task 17's `INOK`, `NOIN`.
+- **Carried in** (Task 17's fix round 1, its review's C1): cure `two-alone-final`, `-xl`
+  (`KNOWN_GAPS`): with no input at all (POKEY, GTIA and the PIA out after the hand-over) the
+  suite's own waits go on, but test 5's "press a key" on a 400/800 (its $D2 bus: a key down for
+  ever) and test 2's ending on an XL (CONSOL $FF) wait for good, so the results page never comes.
 
 - [ ] **Step 1: Write the failing checks.** The press lists `WALK_*` are measured; `--auto` presses START and Y, which POKEY or GTIA out loses.
 

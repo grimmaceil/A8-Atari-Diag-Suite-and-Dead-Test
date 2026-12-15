@@ -114,7 +114,10 @@ keys are left alone:
   (see [A key or button held down](#a-key-or-button-held-down));
 - with nothing left to press, each result plays its sound three times and
   goes on by itself, a question goes unanswered (its test has no result,
-  `-`, as if you had pressed X), and the menu runs the tests in order.
+  `-`, as if you had pressed X) and the next test follows, and the menu
+  runs the tests in order. Not yet every test: the keyboard test with
+  GTIA's port reading no key (an XL/XE) and the paddle test's "press a
+  key" still wait for their own keys (a later 0.16 build ends them too).
 The chip check before the RAM summary asks again, and drops the keys of a
 chip it finds bad from then on. The tapes and disks read their keys as
 before.
@@ -1419,7 +1422,8 @@ The cartridge's suite does it as it starts, after asking each chip (see
 **On the cartridge, a key counts only when its chip answers** under
 [Keys](#keys)): a key, START, SELECT, OPTION, a fire button or a stick,
 each only when its chip answers. One still down two seconds on (the press
-that left the dead test is let go by then) is held: the same three pews
+that left the dead test is let go by then; with no picture at all, ANTIC
+out, about one and a half) is held: the same three pews
 and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
 START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
 console keys and the fire buttons; the sticks), is ignored for the rest of

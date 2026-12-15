@@ -99,11 +99,14 @@ words on the speaker, the final review), and takes their colour table and the sp
   keyboard and the sticks drive it; with both out a stick, left or right going on; a key or
   button held as the suite starts is shown, `HELD:` on the RAM test's row 21, and skipped; with
   nothing to press each result goes on by itself after three plays, a question goes unanswered
-  and the menu runs the tests in order; built, for the next deploy, v0.16.25).
+  and the menu runs the tests in order (its fix round: past an unanswered question; the sample
+  timed with ANTIC out too; tests 2 and 5's own waits are Task 18's, the known gaps
+  `two-alone-final`, `-xl`); built, for the next deploy, v0.16.25).
   Task 10 was built early, as the POKEY-out plan's P1.
 - **On `_diag`:** v0.16.24 (Task 16: with RAM every OS chip read 16 times). Task 17 is built, not
   yet deployed: the next deploy is v0.16.25.
-- **Next:** Task 17's review and deploy (v0.16.25), then Tasks 18-22: the suite. For Mike's hands
+- **Next:** Task 17's re-review and deploy (v0.16.25: its known gaps 2, `two-alone-final`, `-xl`,
+  Task 18's), then Tasks 18-22: the suite. For Mike's hands
   (Task 17, the cartridge on his 800 and 800XL): hold START, then a key, from switching on; the
   dead test goes on by the other, and the suite's RAM test shows `HELD: START` (or `HELD: KEY`)
   on row 21 after three pews and orange flashes, and runs on to the ROM test by itself; a short
