@@ -93,16 +93,20 @@ words on the speaker, the final review), and takes their colour table and the sp
   SELECT or stick down starts the whole round again, not the tune alone; no known gap left;
   built, for the next deploy, v0.16.23).
   Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.22 (Task 14: a key or button held at the start shown and skipped). Task 15
-  and its fix round 1 (ruling T15-1) are built, not yet deployed: the next deploy is v0.16.23.
-- **Next:** Task 15's review and deploy (v0.16.23), then
+- **On `_diag`:** v0.16.22 (Task 14: a key or button held at the start shown and skipped). Task 15,
+  its fix round 1 (ruling T15-1) and fix round 2 (review 1's findings) are built, not yet deployed:
+  the next deploy is v0.16.23.
+- **Next:** Task 15's re-review and deploy (v0.16.23), then
   Tasks 16-22: the ROM stability (16 passes), the suite. For Mike's hands (Task 15): on the MiSTer
   with "GTIA out" and RAM good, the dead test plays its code three times (about a minute) and the
   full diagnostic starts by itself, a key still goes on at once; with START and a key held from
   switch-on, row 22 says `NO KEYS: IT GOES ON BY ITSELF` and it goes on after one round. And the
   one change to what he has tested (ruling T15-1): with no RAM (or bank 1 bad) SELECT or stick
   down while the tune plays starts the whole round again, a second or two dark for the RAM test,
-  then the code, not the tune alone; with the RAM good SELECT is as before.
+  then the code, not the tune alone; with the RAM good SELECT is as before. Also by design: when
+  GTIA's console port fails while the picture still shows (all three console keys held, or the
+  port's lines dead), row 22 says `KEY=GO ON  SELECT=TONES  OPTION=FLASH`, and after three plays
+  the full diagnostic starts by itself (the review's M4).
   For Mike's hands (Task 14): on the 800 and the 800XL, switch
   on with START held (or a key, or the stick): the orange and the three pews at once, `HELD: START`
   on row 13, and a key (or START) still goes on; the pews on the 800's own speaker and in the

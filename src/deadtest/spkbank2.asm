@@ -263,8 +263,10 @@ s2_hy	and #$0F		; (the PIA failed: bit 7 out again) NOPIABK from
 ;   the console      START and fire: GTIA's port answering now (P_GTIA),
 ;                    neither held;
 ;   the last resort  a stick left or right: only the speaker's round reads
-;                    it (stage A's or FX1's R_ROMBAD bit 3: POKEY bad), with
-;                    the PIA good and stick 1 not held.
+;                    it (R_ROMBAD bit 6, its spk_loop's own mark: not bit
+;                    3, any POKEY part bad, whose round can be the show
+;                    bank's, which reads no stick: Task 15's review I1),
+;                    with the PIA good and stick 1 not held.
 ; The PIA good: not a bad-PIA round (stage A's R_ROMBAD bit 4, the round's
 ; probe; bit 5, NOPIABK's and SPKNPBK's mark from their round's start: a
 ; PIA that failed any probe of the round, ruling I-N1) and P_PIAF passing
@@ -292,8 +294,8 @@ s2_dr	P_POKEYOUT s2_rn
 	jmp s2_dk
 s2_dp	P_PIAF s2_dg,s2_dk,s2_dk
 s2_dg	ldy #$80		; the PIA good
-	lda $0400+$413		; the last resort: the speaker's round's, stick 1
-	and #8			; not held
+	lda $0400+$413		; the last resort: the speaker's round's (bit 6:
+	and #$40		; SPKBK's spk_loop), stick 1 not held
 	beq s2_dk
 	lda R_STUCK
 	and #STK_STICK

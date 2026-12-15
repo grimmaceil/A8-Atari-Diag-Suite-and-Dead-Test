@@ -191,14 +191,18 @@ SPK_HK	= 247			; a half unit (14592 cycles): turns of 59 (27 nops)
 ; screen is red and plays POKEY's code (doom, six long, one short), never
 ; the charge. (The speaker loop's one store to RAM: deadtest.py --static
 ; checks it is this one, behind the RAMOK.) With the RAM bad its fault is
-; the RAM's.
+; the RAM's. With it bit 6, this round's own mark: the round that reads
+; the last resort (spk_k's stick left or right), which the next round's
+; door counts (spkbank2.asm's s2_dg: the flow-first plan's Task 15, review
+; I1). Not bit 3: stage A sets that for any POKEY part bad (RANDOM stuck,
+; timer 1 dead), whose round is the show bank's, and reads no stick.
 spk_loop RAMOK sq_pk
 	jmp sq_go
 sq_pk	lda $0400+$413		; (R_ROMBAD)
 	.ifdef NOPIA		; (SPKNPBK: with it the bad-PIA round's mark, bit 5,
 	ora #$28		; as NOPIABK's show sets it: the next round's door
 	.else			; reads it, spkbank2.asm's s2_dr: the flow-first
-	ora #8			; plan's Task 15, ruling I-N1)
+	ora #$48		; plan's Task 15, ruling I-N1; SPKBK: bit 6, above)
 	.endif
 	sta $0400+$413
 sq_go	lda #0

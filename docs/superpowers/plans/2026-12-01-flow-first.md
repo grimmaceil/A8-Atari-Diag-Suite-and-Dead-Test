@@ -922,6 +922,12 @@ Today a key, START or fire held from power-on blocks every press, and a held SEL
   0) SELECT or stick down in the tune is the next round, not the code alone (`show.asm`'s `tk_s`:
   `tsx`, `bne rn_e`; the show bank and NOPIABK). `pk-t4from-noram`, `-xl` press SELECT at 8 s and
   pass: off `KNOWN_GAPS` (none left). With the RAM passed SELECT is as before (`in-select-ram`).
+- **Fix round 2 (review 1, 2026-12-15):** the door's last resort is the speaker's round's own mark,
+  `R_ROMBAD` bit 6 (SPKBK's `spk_loop`, `ora #$48`), not stage A's bit 3 (any POKEY part bad, whose
+  round can be the show bank's, which reads no stick): with POKEY a part bad and START and a key
+  held the run came round for ever (`in-stuck-pokeydead`, `-xl`, `in-nogtia-pokeydead-key`).
+  Checks added for NOPIABK's `tk_s` with no RAM, the two bad-PIA marks (`np-glitch-door`, `-spk`)
+  and the door's RAMOK with no RAM (`nodoor`).
 
 **Model:** Opus (Fable from Dec 6, 5 pm).
 

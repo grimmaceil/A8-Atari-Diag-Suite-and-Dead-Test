@@ -1236,6 +1236,21 @@ def _again(sym, n, t1, screens, events, out):
     return miss
 
 
+def nodoor(t1):
+    """('fn', t1, ...): the next round's door (DEADBK, then SPKBK2: only its
+    phase's door goes there) never asked by t1 s: with bank 1 not proved
+    (S not 0) the round, nothing counted or gone on from (RAMOK's rule,
+    R31; Task 15's review M3: a door with its RAMOK out ping-pongs and
+    never hands over, which no-hand-over checks can't tell)."""
+    return ('fn', t1, functools.partial(_nodoor, t1))
+
+
+def _nodoor(t1, screens, events, out):
+    s2, log = ridsyms().get('SPKBK2'), [(t, b) for t, b in carlog(out) if t <= t1]
+    at = [log[k][0] for k in range(len(log) - 1) if log[k][1] == DEADBK and log[k + 1][1] == s2]
+    return [f'the door asked at {at[:6]} s (DEADBK, then SPKBK2, bank {s2})'] if at else []
+
+
 def in_dead(t1):
     """('fn', ...): up to t1 s the cartridge never leaves the dead test's
     banks (sim.py's cartridge: line: every bank entered DEADBK or above,
@@ -1741,6 +1756,12 @@ T_F6T4 = 53.62
 T_F6T2 = 54.31
 T_F1T2S = 20.24          # (the held stick's warning first, 0.75 s)
 T_F6NP = 177.72
+# Task 15's review fix round (I1): --pokeydead (POKEY a part bad, the show
+# bank's round) with START and a key held, F1's hand-over after the one
+# play (T_F1PD, T_F1PDXL); with GTIA out (BUS800) and a key held (T_F1PDG)
+T_F1PD = 18.56
+T_F1PDXL = 19.31
+T_F1PDG = 20.89
 STARTKEY = 'START=GO ON  SELECT=TONES  OPTION=FLASH'   # (C18: the keyboard untrusted, or a key held: Task 14)
 CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
@@ -4567,6 +4588,15 @@ CHECKS = {
                              ['--ram', '0', '--pokeyt4from', '4', '--joy', 'DOWN:8:0.3'],
                              [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
                               ever(re.escape(SPKLINE), 12.5)]),
+    # ... and NOPIABK's tick, the same source (Task 15's review M1: the
+    # five above are all the show bank's): no PIA, NOPIABK from 1.45 s; the
+    # round at the press (8.01 s), whose probes find timer 4 dead: the
+    # bad-PIA round's speaker, SPKNPBK (8.19 s). On 2f98f9c (no tk_s way):
+    # no round, the note hangs
+    'pk-t4from-noram-nopia': ('diag-cart-8mbit.car',
+                              ['--ram', '0', '--nopia', '--pokeyt4from', '4', '--con', 'SELECT:8'],
+                              [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
+                               ('fn', 10, enters(8, 1, 'SPKNPBK'))]),
     'in-select-noram-held': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:8:999'],
                              [roundsin(8, 8.5, 1), roundsin(8.5, 50, 0),
                               ('ev', 8.5, 16, 0xD200, 72, 'min', 1)]),
@@ -5011,17 +5041,40 @@ CHECKS = {
     'in-stuck-all-pass': ('diag-cart-8mbit.car', ['--con', 'START:0:999', '--kb', '3F:0:999'],
                           [ever(r'^22\|' + re.escape(NOKEYS) + '$', 10),
                            handed(T_F1P - 0.3, T_F1P + 0.3)]),
+    # ... POKEY a part bad, its round the show bank's (--pokeydead: RANDOM
+    # stuck, stage A's R_ROMBAD bit 3; the round's probes pass), START and a
+    # key held: no last resort either (the show bank's tick reads no stick),
+    # so on after the one play (T_F1PD, T_F1PDXL). Task 15's review I1: the
+    # door took bit 3 for the speaker's round, counted a last resort nobody
+    # read, and the run came round for ever under NO KEYS (f7ced60: the door
+    # answered the round at 18.56, 37.11, 55.67 s, no hand-over); now the
+    # speaker's round's own mark, bit 6 (SPKBK's spk_loop). With GTIA out
+    # too and a key held (BUS800): F1's one play, not F6's three (f7ced60:
+    # doom.3 at 4.67, 22.78, 40.88 s, the hand-over 57.11 s; T_F1PDG)
+    **{f'in-stuck-pokeydead{x}': ('diag-cart-8mbit.car',
+                                  m + ['--pokeydead', '--con', 'START:0:999', '--kb', '3F:0:999'],
+                                  [ever(r'^13\|HELD: START KEY$', 10),
+                                   ever(r'^22\|' + re.escape(NOKEYS) + '$', 10),
+                                   handed(t - 0.3, t + 0.3), ('fn', t + 1, plays_then_on(1))])
+       for x, m, t in (('', [], T_F1PD), ('-xl', XL3, T_F1PDXL))},
+    'in-nogtia-pokeydead-key': ('diag-cart-8mbit.car',
+                                BUS800 + ['--pokeydead', '--nogtia', '--kb', '3F:0:999'],
+                                [handed(T_F1PDG - 0.3, T_F1PDG + 0.3),
+                                 ('fn', T_F1PDG + 1, plays_then_on(1))]),
     # GTIA out, the RAM good (BUS800's random bus, XL3's $FF): the code three
     # times (the second and third with no RAM test between: the count is in
     # RAM; doom.3 at 2.82 s, 21.04 s, 39.26 s on BUS800), then on by itself
     # (F6: 56.77 s; 57.31 s on XL3; BASE: a round every 20.26 s, for ever); a key still goes on at once (in-nogtia-key
     # above, 20 s: in the second play). With no RAM never (a cover: nothing
-    # goes on with bank 1 not proved, and there is nowhere to count)
+    # goes on with bank 1 not proved, and there is nowhere to count): the
+    # door is never asked (nodoor: Task 15's review M3, the door's RAMOK out
+    # ping-ponged with no hand-over and passed), and the rounds come (a
+    # round about every 50.5 s)
     **{f'in-nogtia-alone{x}': ('diag-cart-8mbit.car', m + ['--nogtia'],
                                [('fn', 150, plays_then_on(3))])
        for x, m in (('', BUS800), ('-xl', XL3))},
     'in-nogtia-alone-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--nogtia'],
-                              [('out', '!hand-over at', 200)]),
+                              [('out', '!hand-over at', 200), nodoor(200), rounds(2, 200)]),
     # ... in the speaker's round (POKEY there, a timer dead: no voice-1 doom
     # to count, so by the hand-over's time, measured). Timer 4 dead: the
     # keyboard trusted, three plays (T_F6T4). Timer 2 dead: the keyboard
@@ -5042,6 +5095,23 @@ CHECKS = {
     # its spk_n's hand-over; measured 59.70 s, 118.71 s, 177.72 s)
     'in-nogtia-alone-nopia': ('diag-cart-8mbit.car', ['--nogtia', '--nopia'],
                               [handed(T_F6NP - 0.5, T_F6NP + 0.5), again('NOPIABK', 3, T_F6NP + 1)]),
+    # ... and the bad-PIA round's two marks of Task 15 (R_ROMBAD bit 5 on the
+    # ways into its start that speak nothing, where spk_n's sp_n0 never sets
+    # it: NOPIABK's show, SPKNPBK's FX1 store, ORA #$28), each with a run of
+    # its own (Task 15's review M2: --static alone had them). One misread
+    # (--piaglitch: the $04 read-back) sends the rest of the round to
+    # NOPIABK (a pass: its tick's probe at 3 s, NOPIABK from 3.00 s, nothing
+    # to say: the PIA alone) or to SPKNPBK (timer 4 dead: the speaker's
+    # spk_k probe at 5 s, SPKNPBK from 5.16 s, no words there); GTIA lost at
+    # 8 s, or out. At the door P_PIAF passes (one misread), so the mark alone
+    # tells a bad-PIA round, and F6's code again is NOPIABK's (41.54 s, 55.89
+    # s), never the console bank's routing (ruling I-N1); with either mark
+    # out (a mutant) the door answered CONBK
+    'np-glitch-door': ('diag-cart-8mbit.car', ['--piaglitch', '3', '--nogtiaat', '8'] + NOPICK,
+                       [('fn', 4, enters(3, 0.5, 'NOPIABK')), again('NOPIABK', 1, 45)]),
+    'np-glitch-door-spk': ('diag-cart-8mbit.car',
+                           ['--pokeyt4dead', '--nogtia', '--piaglitch', '5'] + NOPICK,
+                           [('fn', 6, enters(5, 0.5, 'SPKNPBK')), again('NOPIABK', 1, 58)]),
     # Task 14's review 2, m1 (no dynamic check had them): OPTION in a
     # bad-PIA round's turn with bank 1 proved never goes on and starts no
     # round (the turns from about 7.1 s); and the stick in a no-RAM line
@@ -8346,9 +8416,10 @@ def static_speaker(table):
     R_STUCK ($082D) in spk_k right behind a RAMOK's TSX, BNE (the inputs
     held at the round's start: Task 14) and one STA $0813 (FX1, call P1). That store is the
     speaker loop's only write below $A000, and it is FX1's guard: R_ROMBAD's
-    bit 3 set (LDA $0813, ORA #$08, STA $0813; SPKNPBK's ORA #$28: with it
-    bit 5, the bad-PIA round's mark for the next round's door, the
-    flow-first plan's Task 15), reached only through a
+    bit 3 set (LDA $0813, ORA #$48, STA $0813: with it bit 6, the speaker's
+    round's own mark, the round that reads the last resort, for the next
+    round's door, the flow-first plan's Task 15, its review I1; SPKNPBK's
+    ORA #$28: bit 5, the bad-PIA round's mark), reached only through a
     RAMOK's pass (its TSX, BNE: S, bank 1's mask, 0; the BNE and the jump
     after its JMP go round it), before the loop's first ISFAULT (its TSX,
     TXA, BNE, LDA DDRB: bank 1's mask, then bank 2's): so the
@@ -8424,7 +8495,8 @@ def static_spk_guard(walks, nopia=None):
         #                         flow-first plan's Task 15; static_show_stores names it)
         marks = [s for s in stores if s[0] == 'SHOW']
         stores = [s for s in stores if s[0] != 'SHOW']
-    bit = 0x28 if nopia is not None else 8      # (SPKNPBK: bit 5 with it, the same mark)
+    bit = 0x28 if nopia is not None else 0x48   # (bit 3, with SPKNPBK's bit 5, the bad-PIA round's
+    #   mark, or SPKBK's bit 6, the speaker's round's, the door's last resort: Task 15's review I1)
     w = walks['SPK_LOOP']
     if nopia is not None:                               # ISFAULT: JMP SQ_LF (always a fault)
         isf = next((i for i in range(len(w)) if w[i][1] == 'JMP' and w[i][3] == nopia.get('SQ_LF')),
@@ -8459,7 +8531,8 @@ def static_spk_guard(walks, nopia=None):
                 bad.append(f'${w[i][0]:04X} STA ${R_ROMBAD0:04X}: RAMOK\'s BNE not to '
                            f'${jround:04X}, its JMP not to the LDA, or the jump round not past '
                            f'the store')
-    print(f'the speaker loop\'s one store below $A000: R_ROMBAD bit 3 behind a RAMOK, before '
+    print(f'the speaker loop\'s one store below $A000: R_ROMBAD bit 3 (and its mark, ORA #${bit:02X}) '
+          f'behind a RAMOK, before '
           f'its first ISFAULT (FX1): {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)

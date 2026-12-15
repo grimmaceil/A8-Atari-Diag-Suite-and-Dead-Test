@@ -1908,8 +1908,14 @@ no picture to say what to press, came round for ever. Now:
   the go-on groups the round had: the keyboard (not `STK_KEY`, and
   `P_POKEYQ` and `P_TIMER2` passing now: C5), the console (`P_GTIA` passing
   now, not `STK_CON`), and the last resort, a stick left or right, which
-  only the speaker's round reads (`R_ROMBAD` bit 3: stage A's or FX1's),
-  with the PIA good and not `STK_STICK`. "The PIA good" is: not a bad-PIA
+  only the speaker's round reads (`R_ROMBAD` bit 6, set by SPKBK's
+  `spk_loop` alone, with its FX1 bit 3: `ora #$48`, no byte more), with
+  the PIA good and not `STK_STICK`. Not bit 3 (Task 15's review I1): stage
+  A sets it for any POKEY part bad (RANDOM stuck, timer 1 dead), whose
+  round is the show bank's, which reads no stick; with START and a key held
+  there the door counted a last resort nobody read, and the run came round
+  for ever under `NO KEYS: IT GOES ON BY ITSELF` (with GTIA out and a key
+  held, three plays for F1's one). "The PIA good" is: not a bad-PIA
   round (`R_ROMBAD` bit 4, stage A's, or bit 5, the mark) and `P_PIAF`
   passing now (Y bit 7; Y bit 0: the keyboard or the last resort left).
   - The console there: the round. Held, with the keyboard or the last
@@ -1954,7 +1960,10 @@ START and a key held, 16.94 s; GTIA out, doom.3 at 2.82 s, 21.04 s and
 with timer 4 dead 53.62 s, with timer 2 dead (the last resort left) 54.31
 s, and with stick 1 held too, F1, 20.24 s; timer 2 dead with GTIA and the
 PIA out (nothing left), the bad-PIA round's end, 60.68 s (XL3 66.17 s);
-GTIA and the PIA out with POKEY good, NOPIABK three times, 177.72 s.
+GTIA and the PIA out with POKEY good, NOPIABK three times, 177.72 s;
+POKEY a part bad (`--pokeydead`, the show bank's round) with START and a
+key held, 18.56 s (XL3 19.31 s), and with GTIA out and a key held, 20.89
+s (both F1's one play: review I1).
 
 Checks (`deadtest.py`): `in-stuck-all`, `-xl`, `-pass`, `in-stuck-key-start`
 (rewritten: Task 14 pinned its rounds), `two-t2-alone`, `-xl`,
@@ -1966,8 +1975,19 @@ PIA: no hand-over, by the POKEY-out design) and `in-nogtia-alone-noram`.
 Task 14's review 2 m1: `np-option`, `nr-down`, `nr-up` (covers). `--static`:
 `static_spkbk2` (the door's bytes, `SPK_DOOR`, `R_PLAYS`'s three
 instructions), `static_show_stores` and `static_spk_guard` (NOPIABK's two
-marks, SPKNPBK's `ORA #$28`), `static_pia_writes` (SPKBK2's third
-`P_PIAF`).
+marks, SPKNPBK's `ORA #$28`, SPKBK's `ORA #$48`), `static_pia_writes`
+(SPKBK2's third `P_PIAF`).
+The review's round (I1, M1-M3): `in-stuck-pokeydead`, `-xl`,
+`in-nogtia-pokeydead-key` (RED on f7ced60: no hand-over, or three plays);
+`pk-t4from-noram-nopia` (NOPIABK's `tk_s` with no RAM: RED on 2f98f9c);
+`np-glitch-door`, `-spk` (one misread sends the rest of the round to
+NOPIABK at its tick, or to SPKNPBK at SPKBK's `spk_k`; GTIA lost or out;
+the door's P_PIAF passes, so only the mark, bit 5, makes F6's code again
+NOPIABK's: before, `--static` alone held the two marks set on the ways
+that speak nothing); `in-nogtia-alone-noram` gained `nodoor` (the door
+never asked with bank 1 not proved) and `rounds`. A mutant with both
+marks out and the door's RAMOK out (`tsx`, `bne` as three `nop`s) fails
+all four, and `--static`.
 
 What is bounded, not closed: the door goes by `R_STUCK`, the round's own
 sample: a key held at the round's start and let go since still counts as
@@ -2140,8 +2160,9 @@ and no more; `sdone` is `spk_end`: the code again). The speaker's
 screen is always a fault (FX1, ruling R41: R39 reversed): with the RAM
 passed, `spk_loop` first sets `R_ROMBAD` bit 3, POKEY's, at $0813
 (behind a `RAMOK`, before its first `ISFAULT`: the speaker loop's one
-store to RAM, call P1), so its border is red and it
-plays doom, POKEY's code (the marker, 4 + 2 long, one short), or, if stage A also
+store to RAM, call P1; with it bit 6, the round's own mark for the next
+round's door, and in SPKNPBK bit 5, the bad-PIA round's: Task 15), so
+its border is red and it plays doom, POKEY's code (the marker, 4 + 2 long, one short), or, if stage A also
 found an OS chip, ANTIC or GTIA bad, that part's code in its place (one
 part a round: `skr` plays `R_ROMBAD`'s lowest set bit's, so POKEY's
 never follows), and the end; with the RAM bad, the RAM's code. It has

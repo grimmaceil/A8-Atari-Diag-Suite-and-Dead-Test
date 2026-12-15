@@ -45,6 +45,21 @@ name, and every screen shows it at the right of the title bar.
         known gaps: none left), `pk-t4from-noram-down`,
         `in-select-noram-held`, `in-select-b1bad`, `in-select-ram` (a
         cover: with the RAM good, the code alone).
+    - **POKEY with one part bad and every key held now goes on too** (fix
+      round 2, the review's I1). With POKEY there but a part of it bad
+      (RANDOM stuck, say) its code plays as POKEY's tune, where no stick
+      is read, yet the round's end counted a stick left or right as still
+      left: with START and a key held it tested round after round for
+      ever under `NO KEYS: IT GOES ON BY ITSELF`, and with GTIA out and a
+      key held it played three times for the one. Now only the round that
+      beeps on the speaker counts the stick (a mark of its own, no byte
+      more).
+      - Checks: `in-stuck-pokeydead`, `-xl`, `in-nogtia-pokeydead-key`;
+        and for what was not run before: `pk-t4from-noram-nopia` (SELECT
+        with no RAM in a bad-PIA round), `np-glitch-door`, `-spk` (a PIA
+        that failed once in the round keeps it a bad-PIA round at its
+        end), and `in-nogtia-alone-noram` now checks that with no RAM the
+        round's end asks nothing.
   - **A key or button held at the start is shown and skipped, never a
     block** (v0.16.22; the flow-first plan's Task 14, F4). Before, a key,
     START or fire held from power-on on the 8 Mbit cartridge kept every

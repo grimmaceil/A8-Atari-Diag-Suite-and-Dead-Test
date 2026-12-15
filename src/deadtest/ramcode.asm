@@ -43,8 +43,14 @@ R_ROMBAD = RB+$413		; the faults, 0 at rstart: bit 0 an OS chip shown
 				; of the round is its own (show.asm's spk_n, the
 				; flow-first plan's Task 9, fix round 2: set only
 				; with bank 1 proved, read by the show bank's
-				; spk_n). Every reader masks it out but ISFAULT,
-				; which takes the whole byte (any bit a fault): its
+				; spk_n; since Task 15 also by the next round's
+				; door, SPKBK2's s2_dr); bit 6 the speaker's
+				; round's mark (SPKBK's spk_loop, with bit 3, bank
+				; 1 proved: the round that reads the last resort,
+				; which s2_dr counts; Task 15's review I1). Every
+				; reader masks them out but ISFAULT (bit 6 never
+				; without bit 3, a fault already), which takes the
+				; whole byte (any bit a fault): its
 				; PIA-good form, in the show bank, the console bank
 				; and SPKBK alone. Of those only the console bank's
 				; CB_NP way (CONRAMNP: OVERVOLTNP, no ISFAULT) and
