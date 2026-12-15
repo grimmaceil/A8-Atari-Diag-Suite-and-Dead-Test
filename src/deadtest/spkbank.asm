@@ -361,7 +361,8 @@ sq_rs	lda sp_rl,x
 ; dead, say) the turns too, as the show bank's fault with no RAM goes to
 ; them (show.asm's rid_go: the specific-diagnoses plan's Task D2); else
 ; the next round (main.asm's round: the RAM test again, then this bank
-; again while POKEY is out; the flow-first plan's Task 2). Since the flow-first plan's Task 11 a round with no RAM
+; again while POKEY is out; the flow-first plan's Task 2). Since the
+; flow-first plan's Task 11 a round with no RAM
 ; anywhere comes to the turns sooner: after the first pause's words (sk_pa,
 ; the show bank's spdone: P_TIMER fails) or at the second pause (sk_p2);
 ; this end's no-RAM way stays for a code with no pauses (none has: every

@@ -79,11 +79,12 @@ words on the speaker, the final review), and takes their colour table and the sp
   act between words; the words pinned so the speaker rests in a silence, 22 word banks in place
   of 24; the speaker's round's end in a second bank, room for Tasks 13-15; built and checked, for
   the next deploy). Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.14 (Task P1).
-- **Next:** Task 12's review, then Tasks 13-22: the inputs, the ROM stability (16 passes), the
-  suite. For Mike's ear (Task 12): the words on the 800's own speaker and in the 800XL's TV sound
-  with POKEY good and with "POKEY out" on the MiSTer; POKEY's words with the pin against v0.16.19's
-  (`word-previews/speaker/`).
+- **On `_diag`:** v0.16.19 (the words in Kokoro's Heart voice; Task 12 is built, not yet
+  deployed).
+- **Next:** Task 12's two open rulings (its review's I2, I3) and its deploy, then Tasks 13-22: the
+  inputs, the ROM stability (16 passes), the suite. For Mike's ear (Task 12): the words on the
+  800's own speaker and in the 800XL's TV sound with POKEY good and with "POKEY out" on the
+  MiSTer; POKEY's words with the pin against v0.16.19's (`word-previews/speaker/`).
 - **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
   (`python tools/bench.py --build`: every suite in about 5 minutes, was 73; `--deploy` too to deploy),
   and the MiSTer fault core's GHDL simulation runs there too, many cases at once. See `docs/DEVELOPMENT.md`,

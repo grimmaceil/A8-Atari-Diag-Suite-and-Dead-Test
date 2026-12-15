@@ -47,7 +47,12 @@ name, and every screen shows it at the right of the title bar.
       the tune restarts on SELECT's noise). Re-measured: POKEY out's
       cycles, `ov-pokeyout-*` (their words now), `spk-goodpokey*` (the
       speaker set only inside words), `rid-keyword` (a keyboard key),
-      `rid-held-fire`, `-start` (every line spoken).
+      `rid-held-fire`, `-start` (every line spoken). Its review's fix
+      round: `P_WSYNC` reads one line a try at every CPU speed it is
+      checked at (a good line counter failed it now and then on a faster
+      CPU), checked alone from every bank's own bytes (`wd-wsync-turbo`)
+      and in the round (`wd-turns-*`: every line spoken), its fail side
+      too (no ANTIC, VCOUNT stuck: `wd-noantic*`, `wd-vc0*`).
   - **A natural voice** (task HW; Mike, of espeak's words: "This sounds
     like 1970's texas instruments. Do better!"). The 8 Mbit cartridge's
     spoken words are now Kokoro-82M's voice af_heart (an open model,

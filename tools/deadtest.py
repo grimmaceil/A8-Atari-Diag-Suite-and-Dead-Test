@@ -523,6 +523,28 @@ def _spk_only_words(t0, t1, screens, events, out):
             f'({len(hit)} times)'] if hit else []
 
 
+def turnwords(n, t1, spoken=True):
+    """('fn', ...): the round's first n turns (turns(): its seven ROM and
+    chip turns on a 400/800, eight on an XL/XE) start and end by t1 s, and
+    a word starts in each (wordlog(): its line spoken; with POKEY out on
+    the speaker alone); with spoken False none starts in any (no voice:
+    the turns come all the same). A probe that fails some lines fails it
+    (the review of Task 12, I1: wd-nopokey asks for the PIA's line only)."""
+    return ('fn', t1, functools.partial(_turnwords, n, t1, spoken))
+
+
+def _turnwords(n, t1, spoken, screens, events, out):
+    tu = [(x, a, b) for x, a, b in turns(out) if b is not None and b <= t1][:n]
+    if len(tu) < n:
+        return [f'by {t1} s: {len(tu)} turns over, not {n}: {[x for x, _, _ in tu]}']
+    words = wordlog(out)
+    miss = [f'{x} ({a}-{b} s): {"no word" if spoken else "spoken: " + w[0][1]}'
+            for x, a, b in tu
+            for w in [[(t, v) for t, v in words if a is not None and a <= t < b]]
+            if bool(w) != spoken]
+    return miss[:4]
+
+
 
 AUDC1 = 0xD201
 EDGE = 1                # a word's level next to a voice that is off: 0 or this
@@ -1401,6 +1423,91 @@ def pframe_turbo(screens, events, out):
                 miss.append(f'bank {n}, {turbo}x {tv}: step 2\'s count left {least[0]} of 256 '
                             f'from line {least[1]}, cycle {least[2]} (+{least[3]}): under a '
                             f'quarter')
+    return miss
+
+
+def pwsync_banks():
+    """Every bank with P_WSYNC (probe.asm's voice probe with POKEY out: the
+    flow-first plan's Task 12): [(bank, its 8K at $A000, its labels, the
+    macro's first label)]: the display banks' rd_vs (romid/turn.asm) and
+    SPKBK2's s2_v (spkbank2.asm)."""
+    got = []
+    for n in sorted(int(f.stem[4:]) for f in BUILD.glob('dead*.lab') if f.stem[4:].isdigit()):
+        lab = {}
+        for ln in lines_of(BUILD / f'dead{n}.lab'):
+            q = ln.split()
+            if len(q) == 3:
+                lab[q[2].upper()] = int(q[1], 16)
+        go = next((k for k in ('RD_VS', 'S2_V') if k in lab), None)
+        if 'P_WSYNC0.PW_OK' in lab and go and (BUILD / f'dead{n}.bin').exists():
+            got.append((n, (BUILD / f'dead{n}.bin').read_bytes(), lab, go))
+    return got
+
+
+def pwsync_run(code, lab, go, turbo, start, pal=False, **chip):
+    """P_WSYNC alone, its bank's bytes as RAM at $A000, from label go on
+    sim.py's --realline model with --turbo turbo, from CPU cycle start
+    (chip: sim.Atari's noantic, vstuck, emptyread): 'ok' (it leaves the
+    macro through its end, P_WSYNC0.PW_OK), 'fail' (anywhere else: its
+    fail label's jump) or 'hang'. Judged by where it goes, not by a label
+    it passes: a fail way that jumps on to the end is a pass (the fix
+    round's mutant A)."""
+    import sim
+    from py65.devices.mpu6502 import MPU
+    hw = sim.Atari(0xC000, None, False, False, pal, [])
+    hw.mpu = MPU(memory=hw)
+    hw.skctl = 3
+    hw.realline, hw.turbo = True, turbo
+    for k, v in chip.items():
+        setattr(hw, k, v)
+    hw.ram[0xA000:0xA000 + len(code)] = code
+    hw.mpu.pc, hw.mpu.processorCycles = lab[go], start
+    ok = lab['P_WSYNC0.PW_OK']
+    for _ in range(20_000):
+        if not lab[go] <= hw.mpu.pc < ok:
+            return 'ok' if hw.mpu.pc == ok else 'fail'
+        hw.mpu.step()
+    return 'hang'
+
+
+def pwsync_turbo(screens, events, out):
+    """P_WSYNC alone (pwsync_run) in every bank that has it, at 1x, 2x and
+    4x (R19; 8x and up: the dead test wants the turbo off, R11), NTSC and
+    PAL: a good ANTIC passes from every start: each line of the frame's
+    last 44 and its first 4 (the probe's 38 lines cross the frame's end
+    from each of its tries), at ANTIC cycles 0, 30, 60, 90 and every one
+    from 100 to 113 (a line sync written from cycle 104 waits for the next
+    line's), at every CPU cycle within one. And it fails with no ANTIC (the
+    bus read: the address's high byte $D4, an XL's $FF, noise) and with
+    VCOUNT stuck at 0, from a start mid-frame. (The review of Task 12, I1:
+    at 4x the first two line syncs were one now and then, two reads on one
+    line, and the frame's end arm read past VCOUNT's step at 111: a good
+    ANTIC failed.)"""
+    got = pwsync_banks()
+    if len(got) < 2:
+        return [f'{len(got)} banks with P_WSYNC (P_WSYNC0.PW_OK and rd_vs or s2_v in '
+                f'build/dead<n>.lab): not the display banks and SPKBK2']
+    miss = []
+    for n, code, lab, go in got:
+        for pal in (False, True):
+            lines = 312 if pal else 262
+            for turbo in (1, 2, 4):
+                starts = [(ln, c, k) for ln in [*range(lines - 44, lines), *range(4)]
+                          for c in (0, 30, 60, 90, *range(100, 114)) for k in range(turbo)]
+                fails = [(ln, c, k, r) for ln, c, k in starts
+                         if (r := pwsync_run(code, lab, go, turbo,
+                                             (ln * 114 + c) * turbo + k, pal)) != 'ok']
+                if fails:
+                    miss.append(f'bank {n}, {turbo}x {"PAL" if pal else "NTSC"}: P_WSYNC failed '
+                                f'from {len(fails)} of {len(starts)} starts (line, ANTIC cycle, '
+                                f'CPU cycle): {fails[:3]}')
+        for why, chip in (('no ANTIC, $D4', {'noantic': True}),
+                          ('no ANTIC, $FF', {'noantic': True, 'emptyread': 'ff'}),
+                          ('no ANTIC, noise', {'noantic': True, 'emptyread': 'noise'}),
+                          ('VCOUNT stuck at 0', {'vstuck': 0})):
+            r = pwsync_run(code, lab, go, 1, 100 * 114 + 50, **chip)
+            if r != 'fail':
+                miss.append(f'bank {n}, {why}: P_WSYNC {r}, not fail')
     return miss
 
 
@@ -4393,6 +4500,36 @@ CHECKS = {
     **{f'wd-nogtia-words{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nogtia'],
                                [said(chipline('GTIA', 'BAD'), ['gtia', 'bad'], 260)])
        for x, m in (('', BUS800), ('-xe', XE3))},
+    # P_WSYNC, the speaker's voice probe with POKEY out, at the MiSTer's
+    # turbo on the chip's line timing (the review of Task 12, I1; R19:
+    # Mike's 2x, and 4x): alone from every bank's own bytes, a good ANTIC
+    # passes from starts across the frame's end at 1x, 2x and 4x, and no
+    # ANTIC or VCOUNT stuck fails it (pwsync_turbo). RED on 44aeac3: at 4x
+    # its first two line syncs were one now and then (two reads on one
+    # line), and the frame's end arm read past VCOUNT's step at 111
+    'wd-wsync-turbo': (None, [], [('fn', 0, pwsync_turbo)]),
+    # ... and in the flow: POKEY out, no RAM, --realline at 2x and 4x: the
+    # code's end's phrase and every line of the round spoken (turnwords:
+    # each turn a word; the speaker alone). RED at 4x on 44aeac3 (XL3:
+    # XD8's line unspoken; the 400/800's fixed bus: the code's end and
+    # three lines; BUS800: about half); covers at 2x. The round's turns are
+    # over by t1 (measured: 2x 31.2 s on a 400/800, 35.2 s on XL3; 4x 20.7
+    # s, 23.2 s), the code's end's phrase by t1 / 2 (6.6 s, 4.3 s)
+    **{f'wd-turns{x}-t{n}': ('diag-cart-8mbit.car',
+                             m + ['--ram', '0', '--nopokey', '--realline', '--turbo', str(n)],
+                             [spoken(['check_supply', 'bank', 'd1', 'no_ram'], t1 / 2),
+                              turnwords(k, t1)])
+       for x, m, k in (('', [], 7), ('-800', BUS800, 7), ('-xl', XL3, 8))
+       for n, t1 in ((2, 40), (4, 30))},
+    # ... and its fail side (covers: no check had it): POKEY out with no
+    # ANTIC (WSYNC returns at once, VCOUNT reads the bus) or VCOUNT stuck:
+    # no word at all, and every turn comes (rd_vs: no line sync, the hold;
+    # SPKBK2: no words at the code's end, the turns): the round's turns over
+    # by 60 s (measured: 42.3 s with no RAM, 52.3 s with RAM, 48.7 s on XL3)
+    **{f'wd-{c}{x}': ('diag-cart-8mbit.car', m + ['--nopokey', flag],
+                      [nowords(60), turnwords(k, 60, False)])
+       for c, flag in (('noantic', '--noantic'), ('vc0', '--vcountstuck=0'))
+       for x, m, k in (('', ['--ram', '0'], 7), ('-ram', [], 7), ('-xl', XL3 + ['--ram', '0'], 8))},
     # POKEY out (sim.py's --nopokey: $D200-$D2FF read the empty bus, $D2 on
     # a 400/800, $FF on an XL/XE, anything with --emptyread noise; no sound,
     # no timer): the show bank's probes at phase 0's start (probe.asm's

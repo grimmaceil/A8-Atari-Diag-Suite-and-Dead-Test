@@ -1381,7 +1381,8 @@ font, and the flow-first plan's later tasks need about 1,100 there. Its
 speaker section (`spk_loop` to `sp_dl`, 1,105 bytes: POKEY out's round,
 below) needs no frame kernel, so it went to a bank of its own,
 `SPKBK` (`spkbank.asm`, assembled by `main.asm` with `DTBANK` =
-`SPKBK`; bank 113 now, after test 2's: `build.py`'s `build_car`, the plan's
+`SPKBK`; after test 2's bank, 111 in this build: `build.py`'s
+`build_car`, the plan's
 C15, `build/ridbanks.asm`'s number, `mkcar.py`'s `--deadafter`: a dead
 bank's tail and CRC32), with a copy of the tune's position logic: the
 show bank's `skind` is now `skind.asm`, the same file in both banks (the
@@ -3200,17 +3201,30 @@ before the hold).
       own phrases' with RAM; F14's turns with RAM good stay silent: for a
       ruling, not built).
     - **`P_WSYNC fail`** (A, X; `probe.asm`; call C6): one line sync a try
-      and VCOUNT read right after it, before its step at cycle 111 (VCOUNT
-      counts lines in twos, so from line to line it stands and steps by
-      one in turn): the phase found in two or three syncs, then 16 stands
-      and 16 steps of exactly one (at the frame's end 131 or 156 reads 0),
-      else fail; 35 syncs, 2.2 ms. A WSYNC that doesn't hold the CPU (no
-      ANTIC), a stuck VCOUNT, a bus of $FF or $D4 fail; a varying one about
-      1 time in 2^256. One sync a try (not two) and every read the
-      instruction right after its sync (the `inx` before it), so with the
-      MiSTer's turbo, where the read can come before the wait, it is still
-      on the sync's own line before cycle 111 (`sim.py --realline
-      --turbo`: one line a try at 1x to 4x).
+      and VCOUNT read by the instruction right after it, before its step at
+      cycle 111 (VCOUNT counts lines in twos, so from line to line it
+      stands and steps by one in turn): a first sync to start from, the
+      phase found in two or three more, then 16 stands and 16 steps of
+      exactly one (at the frame's end 131 or 156 reads 0: that pair not
+      counted), else fail; 38 syncs at most, 2.4 ms. A WSYNC that doesn't
+      hold the CPU (no ANTIC), a stuck VCOUNT, a bus of $FF or $D4 fail; a
+      varying one about 1 time in 2^256. One line a try at 1x, 2x and 4x
+      (`sim.py --realline --turbo`; fix round 1, the review's I1). The core
+      holds the CPU from the second ANTIC cycle after the WSYNC write
+      (`antic.vhdl`), so 1 CPU cycle runs first at 1x, 2-3 at 2x, 4-7 at
+      4x: at 1x and 2x the read comes after the wait, at cycle 105-107 of
+      the sync's line; at 4x before it, on the line the store ran on, which
+      is the line the last sync let go on only if a sync let go before the
+      store (the first sync, read by nothing: its store may run anywhere in
+      a line), the store writes 9 CPU cycles or more after the last one
+      (5 cycles of code between them, the `nop`s: else the two are one
+      sync), and the read starts within 20 CPU cycles of the wait's end
+      (the frame's end arm, the longest, now 18: it was 23, past the
+      step). Task 12's first build broke the first two at 4x: a good ANTIC
+      failed from 2,549 of 3,456 starts in `wd-wsync-turbo`, and in the
+      flow XL3 lost XD8's line, a 400/800 the code's end and three lines.
+      At 8x and up two stores can still be one sync (the dead test wants
+      the turbo off, R11).
     - **The bank move** (ruling T11-2: `SPKBK`'s 1K floor stands for new
       work): the speaker's round's end (`spk_end`'s out rule and masks,
       `sq_eo`'s `P_PIAF`, `RIDGO`) went from `SPKBK` to `SPKBK2`, the
@@ -3226,7 +3240,9 @@ before the hold).
       2,751 -> 2,683 and 1,549 -> 1,469, the chips' turns 40 to 80 fewer
       (`P_WSYNC`, C7's look); the word banks 24 -> 22 (the pin); banks free
       12 -> 13 (115-127). The XL/XE display banks were under the plan's 1K
-      floor before (834).
+      floor before (834). Fix round 1's `P_WSYNC` (6 bytes more a copy):
+      `SPKBK2` 7,302, OD8's bank 2,679, ANTIC's 3,168, POKEY's 2,152 (the
+      screen's alignment), the XL/XE display banks still 754.
     - **Measured** (above): every POKEY-out round is longer by its words
       (with no RAM by every line's: a turn 4.7 s and its words, 5.5 to 6.1
       s), so `outcycle()` takes a turn's words out of its length and its
@@ -3241,7 +3257,15 @@ before the hold).
       ("pokey bad" at the code's end), `wd-start-noskip`, `-xl`,
       `wd-fire-noskip` (START or fire in the first ROM line's first word,
       `T_WORD` 11.45 s, `T_WORDXL` 11.65 s: the word whole), `wd-key-stops`,
-      `-xl` (a key cuts it: covers); helpers `wordspans()` (a word's span
+      `-xl` (a key cuts it: covers); fix round 1's `wd-wsync-turbo`
+      (`P_WSYNC` alone from every bank's own bytes at 1x, 2x and 4x, NTSC
+      and PAL, from starts across the frame's end: it passes; no ANTIC and
+      VCOUNT stuck fail it), `wd-turns-t2`, `-t4`, `-800-t2`, `-800-t4`,
+      `-xl-t2`, `-xl-t4` (POKEY out, no RAM, `--realline --turbo`: the
+      code's end's phrase and every line of the round spoken,
+      `turnwords()`), `wd-noantic`, `-ram`, `-xl`, `wd-vc0`, `-ram`, `-xl`
+      (POKEY out with no ANTIC or VCOUNT stuck: no word, every turn: covers);
+      helpers `wordspans()` (a word's span
       to the scan line: `sim.py` logs every bank switch as a `$D500` event
       now), `spk_in_words()`, `spk_ramps_quiet()`, `word_whole()`,
       `word_cut()`, `spk_only_words()`; `carttest.py`'s `spkevents()` takes
@@ -3340,10 +3364,11 @@ before the hold).
   `self-poke-plain` changes a byte of the last plain bank;
   the words are data; the "hello" is in the speech bank since BB1, so
   inside its CRC32): 90 banks with the suite's three, the chips' bank
-  (`CHIPBK`, D3's FX5: test 2's since BB1, 112 in this build, so read
+  (`CHIPBK`, D3's FX5: test 2's since BB1, 110 in this build, so read
   twice),
-  test 2's (112: D3's FX9) and the dead test's speaker bank (113, SPKBK,
-  the last checked: the flow-first plan's Task 1), 20 s of them on the
+  test 2's (`KBBK`, 110: D3's FX9) and the dead test's speaker bank
+  (`SPKBK`, 111, the last checked: the flow-first plan's Task 1), 20 s
+  of them on the
   8 Mbit (its line from 76.15 s after power-on in the simulator,
   measured with SPKBK counted), with
   the cartridge's
