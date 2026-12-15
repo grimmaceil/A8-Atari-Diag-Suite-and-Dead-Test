@@ -39,6 +39,13 @@ KEYS   -      ANY KEY=GO ON SELECT=TONES OPTION=FLASH
 # plan's Task 13, its call C18's row): a key goes on, and the sticks give
 # SELECT and OPTION (frame.asm; the cartridge's only: not in the standalone)
 KEYS   KEY    KEY=GO ON  SELECT=TONES  OPTION=FLASH
+# an input held at the round's start (the flow-first plan's Task 14, F4: its
+# group dropped, R_STUCK; C18's rows): a key held, START or fire goes on (the
+# show bank and NOPIABK); and the bad-PIA round with GTIA's port failing (or
+# START or fire held): a key alone, NOPIABK reads no stick (Task 13's review
+# M2; NOPIABK's only). The cartridge's only: not in the standalone
+KEYS   START  START=GO ON  SELECT=TONES  OPTION=FLASH
+KEYS   KEYNP  KEY=GO ON
 KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
 # bank 1 bad (S not 0) with RAM somewhere: nothing goes on without bank 1, so
 # row 22 says so (frame.asm; the specific-diagnoses plan's Task D4). NORAM's

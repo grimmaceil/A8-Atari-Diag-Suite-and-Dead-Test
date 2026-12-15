@@ -218,6 +218,27 @@ SPK_TUNE = $3D
 SPK_P1	= $2E
 SPK_NV	= $27
 SPK_NVO	= $19
+; SPK_HELD: stage A's RAM code with bank 1 proved is over (stagea.asm's
+; sa_ret, its bank-1 build, Y 0: its own SPK_HELD, the same value): the
+; speaker's second bank takes the inputs held at the round's start into
+; R_STUCK (spkbank2.asm's s2_hd: the flow-first plan's Task 14), then SHOW0.
+SPK_HELD = $48
+
+; R_STUCK: the inputs held at the round's start (the flow-first plan's Task
+; 14, F4, call C8: a held input is a finding, never a block): a bit each
+; (STK_*), in bank 1's page (ramcode.asm's work map, B+$42D), written each
+; round by SPKBK2's s2_hd after stage A, with bank 1 proved, and read only
+; behind RAMOK (S 0): there the readers drop the held ones' groups (show.asm's
+; tick, spkbank.asm's spk_k, romid/turn.asm's rdisp, frame.asm's rows 21-22):
+; START or fire held takes the console's group out (as GTIA's port failing:
+; a key goes on), a key the keyboard (START or fire goes on), stick 1 the
+; sticks; and LIVE leaves row 13, which says HELD: and their names.
+R_STUCK	= $0400+$42D
+STK_START = 1			; START (CONSOL bit 0)
+STK_FIRE = 2			; fire on either stick (TRIG0, TRIG1)
+STK_KEY	= 4			; a key (SKSTAT bit 2)
+STK_STICK = 8			; stick 1 (port A's bits 0-3)
+STK_CON	= STK_START|STK_FIRE	; (the console's go-on group: START and fire)
 
 ; The results page (the flow-first plan's Task 11, call C16; review I4): with
 ; POKEY's probes failed at a round's start (POKEY out, or its timer 4 dead)
@@ -451,8 +472,10 @@ on_n
 ;                  as the last resort (spkbank.asm's spk_k: where neither the
 ;                  keyboard nor the console is trusted): P_PIAF; never in
 ;                  the bad-PIA round's banks (NOPIA).
-; A key, START or fire goes on: PRESS with Y bit 7, which SEENUP sets when
-; every trusted one of them reads up (the RAM passed: RAMOK). SELECT and
+; A group held at the round's start is dropped as untrusted (R_STUCK,
+; below: the flow-first plan's Task 14). A key, START or fire goes on: PRESS
+; with Y bit 7, which SEENUP sets when every trusted one of them reads up
+; (the RAM passed: RAMOK). SELECT and
 ; OPTION act on a fresh press only: Y bit 6, set when none of them is held
 ; (show.asm's tick, spkbank.asm's spk_k; a turn's rdisp keeps bit 6 for its
 ; own fresh press, romid/turn.asm).
@@ -535,25 +558,31 @@ su_n	jmp :1
 .endm
 
 ; LIVE: LIVEB for the first good bank's page; with none, nothing. (NOPIA:
-; bank 1's alone, the one proved.)
+; bank 1's alone, the one proved.) With bank 1 proved and an input held at
+; the round's start (R_STUCK: the flow-first plan's Task 14) row 13 says
+; HELD: and their names (spkbank2.asm's s2_hd), and LIVE leaves it.
 .macro LIVE
 	.ifdef NOPIA
 	B1MASK
-	bne @+
+	bne lv_x
+	lda R_STUCK
+	bne lv_x
 	LIVEB $0400
-@
+lv_x
 	.else
 	B1MASK
-	bne @+
-	LIVEB $0400
-	jmp @+2
-@	B2MASK
-	bne @+
+	bne lv_2
+	lda R_STUCK
+	bne lv_s
+lv_1	LIVEB $0400		; (a label for its PIA writes' site: deadtest.py's
+lv_s	jmp lv_x		; PIA_SITES, W10)
+lv_2	B2MASK
+	bne lv_3
 	LIVEB $4000
-	jmp @+1
-@	B3MASK
-	bne @+
+	jmp lv_x
+lv_3	B3MASK
+	bne lv_x
 	LIVEB $8000
-@
+lv_x
 	.endif
 .endm

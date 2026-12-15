@@ -93,7 +93,7 @@ green        $C8    #009B58  8     # alive; a pass (steady)
 greenflash   $CC    #4CE5AB  12    # a pass's beep
 yellow       $1C    #F0C55A  12    # testing; not complete (steady)
 purple       $56    #AD3C9F  6     # waiting for you: a question
-orange       $28    #C06A22  8     # a stuck joystick: the pews' flash
+orange       $28    #C06A22  8     # an input held at the start (a stuck joystick, key or button): the pews' flash
 white        $0E    #F2EAF7  14    # a cartridge in the way: the typing's flash
 black        $00    #000000  0     # the suite's quiet between beeps; the menu
 grey         $04    #353336  4     # the dead test: a bank with no RAM
@@ -165,7 +165,7 @@ part    RAM     redflash     ramcrumb
 6  | The end of a code | dead: closer15; suite: closer | red | - | - | - | - | all
 7  | Not complete: nothing failed, but not every test ran, or a count was skipped | suite: notice | yellow | - | - | - | - | every image with a "not complete" result but diag-8k-03-input (no room: the start-up chirp; build.py's NONOTE)
 8  | A cartridge in the way | (the typing: nine noise clicks, unevenly spaced; on the speaker the same nine clicks, about 980 Hz: report.asm) | white | - | - | - | - | the suite's RAM test (the speaker's clicks: every one)
-9  | An input held at start | (three pews: a falling glide, 1.9 kHz to 250 Hz, each quicker) | orange | - | - | - | - | every suite image but diag-8k-memtest
+9  | An input held at start (the dead test: at each round's start, a key, START, fire or stick 1, read only where its chip answers, POKEY not out) | (three pews: a falling glide, 1.9 kHz to 250 Hz, each quicker; the dead test's on POKEY's voice and the console speaker together, the first 0.24 s, the second 0.12, the third 0.08, each with 0.1 s quiet after: main.asm's pw_go) | orange | - | - | the dead test, bank 1 proved: row 13 HELD: and the names (START FIRE KEY STICK, those held) | the dead test: row 13 as shown | every suite image but diag-8k-memtest; the 8 Mbit dead test
 10 | Waiting for an answer | (the sound being asked about, or none) | purple | - | - | - | - | the suite
 11 | Too little RAM for this tape | (220 Hz, 0.6 s on and 0.6 s off, for ever; on the speaker 218 Hz with it: boot.asm) | red | RAM | - | - | - | the 16K and 32K tapes (the speaker's: every one)
 12 | A disk sector won't read | (220 Hz, steady, until a key; on the speaker about 240 Hz with it, VCOUNT's bit 4: the disk loader) | red | - | - | - | - | the boot disk and the disk set's boot (the speaker's: every loader but the boot disk's ROM piece's, as it loads the next piece, POKEY's alone: no room, build.py's NOSPKERR)
@@ -263,7 +263,7 @@ colours | ![](img/color-yellow.png) | yellow | `{yellow.rgb}` | testing (a test 
 colours | ![](img/color-red.png) | red | `{red.rgb}` | a fault; the beep code follows
 colours | ![](img/color-red-flash.png) | bright red flash | `{redflash.rgb}` | a fault beep (see the beep code below)
 colours | ![](img/color-purple.png) | purple | `{purple.rgb}` | waiting for you: a question to answer
-colours | ![](img/color-orange.png) | bright orange flash | `{orange.rgb}` | at switch-on, with a "pew" beep: a stuck joystick (see [A stuck joystick](#a-stuck-joystick))
+colours | ![](img/color-orange.png) | bright orange flash | `{orange.rgb}` | at switch-on (the 8 Mbit dead test: at each round's start), with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down))
 colours | ![](img/color-white.png) | white flash | `{white.rgb}` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way))
 colours | ![](img/color-black.png) | black | `{black.rgb}` | the short gap between two flashes, and the moment after you answer a question
 colours | ![](img/color-text.png) | light grey on black | `{text.rgb}` | the text screens

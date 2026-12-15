@@ -690,8 +690,9 @@ p1_f
 ; main.asm's round, before anything is stored in the PIA; the ROM phase's
 ; PIA turn, romid/chips.asm; Task 8's: the console bank's routing, the show
 ; bank's spk_n and a turn's rd_v, before it speaks (the hand-over's gate,
-; FX2, until Task 8); and Task 7: the suite's, the cartridge's boot and
-; common/piachk.asm.) Port B
+; FX2, until Task 8); Task 7: the suite's, the cartridge's boot and
+; common/piachk.asm; and Task 14: stage A's sample of the held inputs,
+; spkbank2.asm's s2_hd, before stick 1.) Port B
 ; is the XL/XE's MMU (PB0 the OS ROM, PB1 BASIC, PB7 the self-test, a
 ; 130XE's PB2-PB5 its banks, an XEGS's PB6 its game): with address line A0
 ; or A1 not reaching the PIA (its RS1, pin 35; RS0, pin 36: open or stuck

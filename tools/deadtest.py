@@ -817,8 +817,10 @@ HELD = [(12.0, 13.6, line('OS $D800', 'REV A/B, ANY', 'PASS')),
         (27.7, 29.1, chipline('GTIA', 'OK')),
         (35.2, 36.6, chipline('POKEY', 'OK')),
         (39.7, 41.1, chipline('PIA', 'OK')),
-        (49.6, 51.2, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-        nolevel(10.7, 51.7)]
+        (50.35, 51.95, line('OS $D800', 'REV A/B, ANY', 'PASS')),   # (49.6-51.2 before the
+        nolevel(10.7, 51.7)]          # flow-first plan's Task 14: the second round's start meets the
+                                      # key held since 10.6 s, the friendly warning, 0.75 s more:
+                                      # the line from 51.5 s, 51.0 s on BASE, measured)
 
 
 # The serial console (console.asm): sim.py's serial: lines. A flag there
@@ -1642,6 +1644,7 @@ T_LONG = 7.0           # (GTIA's seven long beeps 5.79-11.11 s, the second 6.61-
 T_BANK = 13.6
 T_BANKXL = 14.3
 KEYKEY = 'KEY=GO ON  SELECT=TONES  OPTION=FLASH'   # (C18: GTIA's probe failed)
+STARTKEY = 'START=GO ON  SELECT=TONES  OPTION=FLASH'   # (C18: the keyboard untrusted, or a key held: Task 14)
 CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
 T_T4GO = 22.5           # (spk-t4dead-fault, ho-t4*: START inside the second round's code,
@@ -1839,10 +1842,13 @@ def _last_colbk(v, screens, events, out):
 def passcrumb(part, t1):
     """('fn', ...): a passing round's border paints no crumb of part from its
     first green (C_GREEN, the charge's status after its first note) to the
-    next round's RAM crumb, at least once by t1 s (ruling F9, Mike's
-    friendly signals: nothing on a good machine looks like a fault; POKEY's
-    crumb $44 is next to the fault red $34, and the pass's words painted it
-    until Task 4)."""
+    next round's first crumb, the PIA's probe's (or its RAM crumb), at
+    least once by t1 s (ruling F9, Mike's friendly signals: nothing on a
+    good machine looks like a fault; POKEY's crumb $44 is next to the fault
+    red $34, and the pass's words painted it until Task 4). (The next
+    round's own crumbs are its tests': since the flow-first plan's Task 14
+    its sample of the held inputs paints POKEY's and GTIA's between the
+    PIA's and the RAM test's, about 1.5 ms on a good machine.)"""
     return ('fn', t1, functools.partial(_passcrumb, part, t1))
 
 
@@ -1857,7 +1863,7 @@ def _passcrumb(part, t1, screens, events, out):
             continue
         if v == c_green and start is None:
             start = ln
-        elif v == CRUMB_RAM and start is not None:
+        elif v in (CRUMB_RAM, CRUMB.get('PIA')) and start is not None:
             spans, start = spans + 1, None
         elif v == CRUMB[part] and start is not None:
             bad.append(f'{ln / lps:.2f} s')
@@ -2868,8 +2874,12 @@ CHECKS = {
     # there was written back as the truth for the rest of the round. Now
     # step 1 reads each twice and a difference takes the bad way, nothing
     # written yet (rulings M-a, I-N1: the rest of the round a bad-PIA
-    # round). The misread at the console bank's round-start probe (cb_pr,
-    # bank 1 proved: it decides the whole round), pinned there (glitched),
+    # round). The misread at the round's first probe after the RAM test,
+    # with bank 1 proved (it decides the whole round): the console bank's
+    # round-start probe (cb_pr) until the flow-first plan's Task 14, whose
+    # stage A sample of the held inputs (SPKBK2's s2_hd, its P_PIAF at
+    # S2_HA, 1 ms before cb_pr) now asks first and on its bad way sends the
+    # round to NOPIABK the same way (I-N1); pinned there (glitched),
     # --piaglitch 2:store / 2:ctl:
     # - store: bank 2's D4 stuck (--stuck 2:5:0, its mask $10) and the store
     #   read $00: 2b78aab put the $00 back, BANK 2 OK and DEAD TEST -- PASS
@@ -2886,7 +2896,7 @@ CHECKS = {
     #   machine test switches PB0, as every PIA-good XL round's, and which
     #   2b78aab reached at 18.2 s).
     **{f'np-glitch-{k}{x}': ('diag-cart-8mbit.car', mach + stuck + ['--piaglitch', f'2:{k}'] + NOPICK,
-                             [glitched(what, 'CONBK', 'CB_PR', 2, g1),
+                             [glitched(what, 'SPKBK2', 'S2_HA', 2, g1),
                               ('fn', g1 + 0.5, enters(2, g1 - 1.5, 'NOPIABK')),
                               (g1, g1 + 3, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
                               (g1, g1 + 3, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
@@ -2954,8 +2964,9 @@ CHECKS = {
            ('', ['--piaa0', '0'], 35.9, 47.4, [notes(1, 35.9, [])]),
            ('-xl', XL3 + ['--piaa0', '0'], 41.3, 52.9, [notes(1, 41.3, [])]),
            ('-noram', ['--ram', '0', '--piaa0', '0'], 38.4, 49.9, []))},
-    # the crumbs in a bad-PIA round: the round's (the PIA's probe, the RAM
-    # test, stage A's chips, NOPIABK's probes), then the turns', the PIA's
+    # the crumbs in a bad-PIA round: the round's (the PIA's probe, the held
+    # inputs' POKEY and GTIA probes: Task 14, the RAM test, stage A's chips,
+    # NOPIABK's probes), then the turns', the PIA's
     # last (measured: 32.67 s on a 400/800, 37.9 s on the XL; with no RAM
     # 38.0 s, 37.39 s with Kokoro's words; the RAM-good ones 35.08 s and
     # 40.30 s since task MR, the
@@ -2966,12 +2977,12 @@ CHECKS = {
     **{f'crumb-order-np{x}': ('diag-cart-8mbit.car', m + NOPICK,
                               [('fn', 45, crumbs(0, 45, parts))])
        for x, m, parts in (
-           ('', ['--piaa0', '0'], ['PIA', 'RAM', 'ANTIC', 'GTIA', 'POKEY', 'OS', 'ANTIC', 'GTIA',
-                                   'POKEY', 'PIA']),
-           ('-xl', XL3 + ['--piaa0', '0'], ['PIA', 'RAM', 'ANTIC', 'GTIA', 'POKEY', 'OS', 'ANTIC',
-                                           'GTIA', 'POKEY', 'PIA']),
-           ('-noram', ['--ram', '0', '--piaa0', '0'], ['PIA', 'RAM', 'POKEY', 'OS', 'ANTIC',
-                                                        'GTIA', 'POKEY', 'PIA']))},
+           ('', ['--piaa0', '0'], ['PIA', 'POKEY', 'GTIA', 'RAM', 'ANTIC', 'GTIA', 'POKEY', 'OS',
+                                   'ANTIC', 'GTIA', 'POKEY', 'PIA']),
+           ('-xl', XL3 + ['--piaa0', '0'], ['PIA', 'POKEY', 'GTIA', 'RAM', 'ANTIC', 'GTIA',
+                                           'POKEY', 'OS', 'ANTIC', 'GTIA', 'POKEY', 'PIA']),
+           ('-noram', ['--ram', '0', '--piaa0', '0'], ['PIA', 'POKEY', 'GTIA', 'RAM', 'POKEY',
+                                                        'OS', 'ANTIC', 'GTIA', 'POKEY', 'PIA']))},
 
     # the show bank: each row's line chosen by the display-list pointer,
     # bit boxes (player 0 written directly: GRAFP0 $D00D), the verdict,
@@ -3093,15 +3104,18 @@ CHECKS = {
     # OS turns (OS), ANTIC's, GTIA's, POKEY's and the PIA's turns (the
     # words between them POKEY). The CPU stopped at stage B's first
     # instruction (sim.py's --cpustop @SBBEG: a RAM test that hangs): the
-    # border keeps RAM's crumb. Tasks 9 and 14 change the order again (the
-    # PIA's verdict last, the stuck sample). Each with its XL/XE twin
+    # border keeps RAM's crumb. Task 9 changed the order again (the PIA's
+    # verdict last); Task 14 puts the round's sample of the held inputs
+    # after the PIA's probe, before the RAM test: POKEY's probes, then
+    # GTIA's (main.asm's rd_in; RED on BASE). Each with its XL/XE twin
     **{f'crumb-order{x}': ('diag-cart-8mbit.car', m,
-                           [('fn', 6, crumbs(0, 6, ['PIA', 'RAM', 'OS', 'ANTIC', 'GTIA',
-                                                    'POKEY']))])
+                           [('fn', 6, crumbs(0, 6, ['PIA', 'POKEY', 'GTIA', 'RAM', 'OS', 'ANTIC',
+                                                    'GTIA', 'POKEY']))])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'crumb-order-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'],
-                                 [('fn', 60, crumbs(0, 60, ['PIA', 'RAM', 'POKEY', 'OS', 'ANTIC',
-                                                            'GTIA', 'POKEY', 'PIA']))])
+                                 [('fn', 60, crumbs(0, 60, ['PIA', 'POKEY', 'GTIA', 'RAM', 'POKEY',
+                                                            'OS', 'ANTIC', 'GTIA', 'POKEY',
+                                                            'PIA']))])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'crumb-stop-ram{x}': ('diag-cart-8mbit.car', m + ['--cpustop', '@SBBEG'],
                               [('ev', 0, 5, 0xD01A, CRUMB_RAM, 'min', 1),
@@ -3109,8 +3123,11 @@ CHECKS = {
        for x, m in (('', []), ('-xl', XL3))},
     # a pass paints no crumb (ruling F9: the pass's words, "dead test pass",
     # painted POKEY's, $44, next to the fault red, for 1-2 s each round):
-    # green from the charge to the next round's RAM crumb (17.35 s; 18.09 s
-    # on the XL/XE; 17.44 s and 18.19 s with espeak's words)
+    # green from the charge to the next round's first crumb, its PIA probe's
+    # (17.35 s; 18.09 s on the XL/XE; 17.44 s and 18.19 s with espeak's
+    # words; the RAM crumb's until the flow-first plan's Task 14, whose
+    # round-start sample of the held inputs paints POKEY's and GTIA's between
+    # them, at 17.42 s and 18.15 s: the next round's tests, not the pass's)
     **{f'pass-nocrumb{x}': ('diag-cart-8mbit.car', m, [passcrumb('POKEY', 20)])
        for x, m in (('', []), ('-xl', XL3))},
     # the suite's crumbs (defs.asm's CRUMB, where the image has room:
@@ -3421,7 +3438,14 @@ CHECKS = {
                                    ('bit1-0-pal', [], ['--pal', '--vcountbit', '1=0'], 153, 'PAL '),
                                    ('stuck131', [], ['--vcountstuck', '131'], 131, 'NTSC'),
                                    ('stuck156-pal', [], ['--pal', '--vcountstuck', '156'], 156, 'PAL '))},
-    'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (held: a key goes on once released)
+    # the live input row (LIVE): the last key's code (KBCODE keeps it). The
+    # key tapped at 0.5 s, in the RAM test (no input read there), after the
+    # round's sample of the held inputs (main.asm's, 0 s) and let go before
+    # stage A's (SPKBK2's s2_hd, 2.17 s, measured). Held from power-on
+    # (3F:0:999 before the flow-first plan's Task 14) it is a held input
+    # now: row 13 HELD: KEY (in-stuck-key), which LIVE leaves; pressed after
+    # the samples it is a fresh press, which goes on
+    'c-live': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0.5:0.3'],
                [(4, 'ANTIC OK  GTIA OK  POKEY OK  PIA OK'), (7, 'INPUT  KEY $3F')]),
     # GTIA out on a 400/800's random bus (sim.py's --nogtia with BUS800): a
     # cover check (ruling R45). Stage A's GTIA check (chips.asm) passes a
@@ -4643,6 +4667,20 @@ CHECKS = {
        + [('', [], 'SPKBK', 12.4, 13.2), ('-xe', XE3, 'SPKBK', 12.4, 13.2),
           ('-xl', XL3, 'SPKBK', 12.4, 13.2), ('-np', ['--nopia'], 'SPKNPBK', 15.3, 16.2),
           ('-np-800', BUS800 + ['--nopia'], 'SPKNPBK', 15.3, 16.2)]},
+    # ... the other look each way (Task 13's round-2 review, m1: at 9 s
+    # SPKBK is in a pause, its words, and SPKNPBK in a tone, so each of the
+    # above tries one look's jump): SPKBK with GTIA lost inside a tone (6.0
+    # s: the first rlong, 5.82-6.42 s; the beep cut at 6.00 s, the stay
+    # 12.66 s, 13.09 with GTIA good, measured on Task 14's build) and
+    # SPKNPBK inside a pause (14.5 s: the first of its three, after the
+    # closer; the stay 15.72 s, 16.08 good). Covers since 9b92fcd (the
+    # fix); the review's mutant A (SPKTONE's look straight to handover)
+    # fails the first, spk_sil's the second
+    'in-spk-gtia-late-tone': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--nogtiaat', '6.0'],
+                              [('out', '!hand-over at', 45), stay('SPKBK', 12.4, 13.2, 45)]),
+    'in-spk-gtia-late-np-pause': ('diag-cart-8mbit.car',
+                                  ['--nopia', '--pokeyt4dead', '--nogtiaat', '14.5'],
+                                  [('out', '!hand-over at', 45), stay('SPKNPBK', 15.3, 16.2, 45)]),
     # re-review R3: A1 failing late in a fault round, pinned after the fault.
     # tick's per-frame P_PIAF fails (A1 at 1: its sel way), and by ruling
     # I-N1 (Task 9's fix round 2: a probe that fails at any point of a
@@ -4688,6 +4726,68 @@ CHECKS = {
     **{f'wd-start-words{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--con', f'START:{t}:0.6'],
                               [handed(t, t + 0.7)])
        for x, m, t in (('', [], T_BANK), ('-xl', XL3, T_BANKXL))},
+    # The flow-first plan's Task 14 (F4, C8): a key, START, fire or stick 1
+    # held at a round's start is a finding, never a block. The round's
+    # start (main.asm) asks each group's chip and samples only the groups
+    # that answer: one held plays the friendly warning (the border orange,
+    # $28, and three pews on POKEY's voice and the speaker: signals.txt's
+    # row 9), never red or the buzz. Stage A's sample (SPKBK2's s2_hd, with
+    # bank 1 proved) keeps the held ones in R_STUCK and row 13 says HELD:
+    # ...; the show, speaker and turn banks drop R_STUCK's groups, so any
+    # other input goes on. START held from power-on (bank 2's D5 stuck: RAM
+    # good): the warning, HELD: START, and a key goes on. The press at 10 s,
+    # inside the first round's code (measured: the show from 2.93 s, 3.76 s
+    # on XL3, to 13.87 s, 14.70 s; the plan's 20 s falls in the second
+    # round's RAM test and stage A, 18.44-20.5 s, no key read there: every
+    # round starts 0.75 s later with the warning)
+    **{f'in-stuck-start{x}': ('diag-cart-8mbit.car',
+                              m + ['--stuck', '2:5:0', '--con', 'START:0:999', '--kb', '3F:10:0.5'],
+                              [('ev', 0, 3, 0xD01A, 0x28, 'min', 1),
+                               ever(r'^13\|HELD: START$', 10), ever(r'^22\|' + re.escape(KEYKEY) + '$', 10),
+                               handed(10, 10.6)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... a key held so: HELD: KEY, row 22 START=GO ON (C18's line for the
+    # keyboard untrusted), START goes on (at 10 s: the second round's stage
+    # A runs at 19.03-20.71 s on XL3)
+    **{f'in-stuck-key{x}': ('diag-cart-8mbit.car',
+                            m + ['--stuck', '2:5:0', '--kb', '3F:0:999', '--con', 'START:10:0.5'],
+                            [ever(r'^13\|HELD: KEY$', 10), ever(r'^22\|' + re.escape(STARTKEY) + '$', 10),
+                             handed(10, 10.6)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... and in the speaker's round (POKEY's timer 4 dead, RAM good: SPKBK
+    # from 2.88 s, 3.71 s on XL3, to 15.95 s, 16.79 s, measured): START held,
+    # a key goes on (spk_k: START and fire out as GTIA's port failing, the
+    # key by its fresh bit); a key held, START goes on. Presses inside the
+    # code, held 1.6 s (the speaker reads keys once a position)
+    **{f'in-stuck-spk-{k}{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead'] + held + go,
+                                [handed(8, 9.6)])
+       for k, held, go in (('start', ['--con', 'START:0:999'], ['--kb', '3F:8:1.6']),
+                           ('key', ['--kb', '3F:0:999'], ['--con', 'START:8:1.6']))
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... and in a bad-PIA round's turns with bank 1 proved (the PIA's A0
+    # stuck: NOPIABK's code, then the turns, OD8's from 7.88 s to 12.46 s,
+    # XC0's from 8.04 s to 12.63 s, measured): a key held, START in the line
+    # goes on (rdisp: the keyboard not read, so the fresh bit comes)
+    **{f'in-stuck-np-key{x}': ('diag-cart-8mbit.car',
+                               m + ['--piaa0', '0', '--kb', '3F:0:999', '--con', 'START:9:0.3'] + NOPICK,
+                               [handed(9, 10)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # Task 13's review M2: NOPIABK with GTIA's console port failing (XL3's
+    # $FF bus) offered the stick's SELECT and OPTION, which it never reads:
+    # its row 22 is KEY=GO ON alone (NOPIABK's results, from 1.75 s)
+    'np-nogtia-keys-row-xl': ('diag-cart-8mbit.car', XL3 + ['--piaa0', '0', '--nogtia'] + NOPICK,
+                              [ever(r'^22\|KEY=GO ON$', 7)]),
+    # ... SELECT held so with no RAM: the turns go on (SELECT acts on a
+    # fresh press only), every line of the round shown, the rounds come
+    'in-stuck-select-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:0:999'],
+                              [rounds(2, 260), ever(re.escape(chipline('PIA', 'OK')), 200)]),
+    # re-review R8: a dead chip's bus is never a stuck finding: GTIA, the
+    # PIA or POKEY out on a random bus (BUS800, XE3), nothing held: no HELD:
+    # line, never the warning's orange
+    **{f'in-stuck-noise-{c}-{b}-s{n}': ('diag-cart-8mbit.car', bus + [flag, '--seed', str(n)],
+                                        [never('HELD:', 120), ('ev', 0, 120, 0xD01A, 0x28, 'max', 0)])
+       for c, flag in (('nogtia', '--nogtia'), ('nopia', '--nopia'), ('nopokey', '--nopokey'))
+       for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
     # POKEY out (sim.py's --nopokey: $D200-$D2FF read the empty bus, $D2 on
     # a 400/800, $FF on an XL/XE, anything with --emptyread noise; no sound,
     # no timer): the show bank's probes at phase 0's start (probe.asm's
@@ -6943,7 +7043,10 @@ def static_deadbk(table):
     (two: $55, $AA) and in sbns (cns: CN_C's two and CN_E's, the pass's
     byte put back), no other; its TXS are bank 1's mask to S (C1U, stage
     B), the hole's $FF (SB_8F, sbdone) and sbns's two verdicts (SN_OK, S 0;
-    SN_F, S $FF), no other (the flow-first plan's Task 6, the store-free
+    SN_F, S $FF) and the held inputs' warning's pitch before the RAM test
+    (PW_S, PW_I: main.asm's pw_go, the flow-first plan's Task 14; S is set
+    again by stage B's C1U or sbns's verdict before anything reads it), no
+    other (the flow-first plan's Task 6, the store-free
     RAM test, call C13: "sbns joins the RAM-writing and txs lists"); and
     sbns lies inside SBBEG-SBEND, which static() walks (no stack, zero
     page, indirect use or OS ROM read)."""
@@ -6952,7 +7055,7 @@ def static_deadbk(table):
     lab = labels_of(path)
     labels = code_labels(lab)
     need = ('SBBEG', 'SBEND', 'WRALL', 'WDONE', 'SBDONE', 'SBNS', 'CNS', 'CN_C', 'CN_E',
-            'SN_OK', 'SN_F', 'C1U', 'SB_8F', 'SBDONE_NP')
+            'SN_OK', 'SN_F', 'C1U', 'SB_8F', 'SBDONE_NP', 'PW_S', 'PW_I', 'RD_GO')
     if any(n not in lab for n in need):
         print(f"the first dead bank's writes below $A000 and its TXS: FAIL")
         print(f"  {path.name} has no {', '.join(n for n in need if n not in lab)}")
@@ -6980,7 +7083,9 @@ def static_deadbk(table):
         bad.append(f'the STA $3F00s by site {k3f}, not sbdone 2, sbns 3 (CN_C 2, CN_E 1)')
     if nwr != 2 * 160:
         bad.append(f"{nwr} STA abs,X in wrall, not 320 (each page, both passes' orders)")
-    txs = {'C1U': 0, 'SB_8F': 0, 'SN_OK': 0, 'SN_F': 0}
+    if not lab['PW_S'] < lab['PW_I'] < lab['RD_GO'] < lab['SBBEG']:
+        bad.append(f"the warning (PW_S-RD_GO) not before stage B (SBBEG ${lab['SBBEG']:04X})")
+    txs = {'C1U': 0, 'SB_8F': 0, 'SN_OK': 0, 'SN_F': 0, 'PW_S': 0, 'PW_I': 0}
     for pc, mnem, _ in lst_code(path.with_suffix('.lst')):
         if mnem != 'TXS':
             continue
@@ -6994,7 +7099,8 @@ def static_deadbk(table):
         bad.append(f'the TXS by site {txs}, not one each')
     print(f"the first dead bank's writes below $A000 (stage B's {nwr}, the 8K check's "
           f"{sum(k3f.values())}: sbdone's and sbns's) and its TXS (stage B's, sbdone's, sbns's "
-          f'two), no other; sbns inside SBBEG-SBEND: {"PASS" if not bad else "FAIL"}')
+          f"two, the held inputs' warning's two before them), no other; sbns inside "
+          f'SBBEG-SBEND: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -7014,7 +7120,8 @@ def static_deadbk(table):
 PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.)?P_PIAF\d+\.', 'P_PIAF'), (r'RD_SET$', 'W1'), (r'C_PK$', 'W1'),
              (r'STAGEB$', 'W2-W4'), (r'C(1|23|3|21)[BC]$', 'W5'), (r'C(1|3)U$', 'W6'),
              (r'SB_8F$', 'sbdone'), (r'RA\.(RMACH|MACHTEST\d+\.)', 'W8'), (r'RA\.MXL$', 'W9'),
-             (r'(TK_O|TK_SO|LIVE\d+\..*|RDISP|RD_PG|SQ_SL|SQ_SO)$', 'W10'), (r'(SPKF|SF_C)$', 'W11'),
+             (r'(TK_O|TK_SO|TK_P|LIVE\d+\..*|RDISP|RD_PG|SQ_SL|SQ_SO|SQ_SP|S2_HP)$', 'W10'),
+             (r'(SPKF|SF_C)$', 'W11'),
              (r'SP_V$', 'W12'), (r'SK_X$', 'W13'), (r'SD_FF$', 'W14'), (r'RID_GO$', 'W16'),
              (r'(RD_N|RD_B|RID_HD)$', 'W17'), (r'(RV_E|RV_END|RV_1G|RV_EG)$', 'W18')]
 
@@ -7029,7 +7136,8 @@ def static_pia_writes(table):
     out's RAM line: the POKEY-out plan's Task P2; spk_k's, each beep
     before the sticks: Task 13),
     SPKBK2 (before the speaker's turns: SPKBK's, until the flow-first
-    plan's Task 12 moved it), the PIA turn's display bank (its check), every display
+    plan's Task 12 moved it; and before stage A's sample of stick 1,
+    s2_hd: Task 14), the PIA turn's display bank (its check), every display
     bank (rd_v's, before a turn speaks: Task 8), the console bank (its
     routing: Task 8; twice since Task 11, the round's start with POKEY's
     probes failed taking its own way, cb_pk, the results page), and, in
@@ -7101,13 +7209,14 @@ def static_pia_writes(table):
                    f"speaker's, the PIA turn, OVERVOLT's in the kernel and the console bank)")
     turns = {f'dead{b}' for b in turnbks}
     want_n = {f'dead{DEADBK}': 1, f'dead{SHOWBK}': 3, f"dead{syms.get('SPKBK')}": 2,
-              f"dead{syms.get('SPKBK2')}": 1,
+              f"dead{syms.get('SPKBK2')}": 2,
               f"dead{syms.get('CONBK')}": 3, f"dead{syms.get('RIDSP')}": 2,
               **{t: 4 for t in turns}, f'dead{pia_turn}': 5}
     odd = {s: k for s, k in pfn.items() if k != want_n.get(s)}
     if odd:
-        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round) and '
-                   f'SPKBK2 (sq_eo: the flow-first plan\'s Task 12), twice in SPKBK (sq_o, '
+        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), twice in '
+                   f'SPKBK2 (sq_eo: the flow-first plan\'s Task 12; s2_hd\'s stick 1: Task '
+                   f'14), twice in SPKBK (sq_o, '
                    f"and spk_k's sticks: the flow-first plan's Task 13), three times in "
                    f"the show bank (the kernel's OVERVOLT, spk_n, tick's sticks: Task 13), "
                    f"four in each display bank (the kernel's OVERVOLT and row 22, rdisp, "
@@ -7917,6 +8026,7 @@ def static_os_part():
 R_ROMBAD0 = 0x0400 + 0x413       # stage A's R_ROMBAD with its page at $0400 (ISFAULT's look)
 WD_AT0 = 0x0400 + 0x40C          # the counts' watchdog, bank 1's page (show.asm's WD_AT: Task 11)
 R_UNST0 = 0x0400 + 0x42C         # stage A's R_UNST there (OVERVOLT's look, with R_ROMBAD's: Task D1)
+R_STUCK0 = 0x0400 + 0x42D        # R_STUCK there (the inputs held at the round's start: Task 14)
 
 
 SKR_READS = (0x0400 + 3, 0x0400 + 0x410, 0x0400 + 0x411)    # skr's: row 9's OS line, R_IDS
@@ -7943,8 +8053,9 @@ def static_speaker(table):
     RAM passed), LDA $082C in the speaker loop and in sk_pa (OVERVOLT's
     look at stage A's R_UNST, only with the RAM passed: Task D1), the
     results page's marker in the speaker loop (LDA $07BF, $43BF, $83BF:
-    sq_scr, each behind its bank's mask 0; the flow-first plan's Task 11)
-    and one STA $0813 (FX1, call P1). That store is the
+    sq_scr, each behind its bank's mask 0; the flow-first plan's Task 11),
+    R_STUCK ($082D) in spk_k right behind a RAMOK's TSX, BNE (the inputs
+    held at the round's start: Task 14) and one STA $0813 (FX1, call P1). That store is the
     speaker loop's only write below $A000, and it is FX1's guard: R_ROMBAD's
     bit 3 set (LDA $0813, ORA #$08, STA $0813), reached only through a
     RAMOK's pass (its TSX, BNE: S, bank 1's mask, 0; the BNE and the jump
@@ -7991,7 +8102,10 @@ def static_speaker(table):
                             or arg in SKR_READS and mnem == 'LDA' and mode == 'abs'
                             and lo == 'SKIND'
                             or arg in PGMK_READS and mnem == 'LDA' and mode == 'abs'
-                            and lo == 'SPK_LOOP')):
+                            and lo == 'SPK_LOOP'
+                            or arg == R_STUCK0 and mnem == 'LDA' and mode == 'abs'
+                            and lo == 'SPK_SIL' and len(walks[lo]) > 2
+                            and [w[1] for w in walks[lo][-3:-1]] == ['TSX', 'BNE'])):
                     bad.append(f'dead{bank} ${pc:04X} {mnem} ${arg:04X} ({mode})')
                 n += 1
                 pc += size
@@ -8308,8 +8422,15 @@ def static_spkbk2(table):
     R_ROMBAD and R_UNST, behind its B1MASK: bank 1 proved), and since the
     flow-first plan's Task 13 spkf's (spkf.asm, moved here from the show
     bank: ruling T11-5) LDA or LDX of stage A's page with the RAM fine:
-    R_ROMBAD, R_UNST, R_IDS ($0810-$0812) and R_POKPARTS ($0828); every
-    JMP stays in the code or is XBANK."""
+    R_ROMBAD, R_UNST, R_IDS ($0810-$0812) and R_POKPARTS ($0828); and since
+    Task 14 stage A's sample of the held inputs (s2_hd, entered with A
+    SPK_HELD, which stage A's bank-1 build loads at its sa_ret: the same
+    value, both labels read here) writing R_STUCK ($082D, its LDA and AND
+    there too) and row 13 (STA $04A0,Y); every JMP stays in the code or is
+    XBANK. And the out rule's answer SPKBK2 hands SPKBK in V (s2_spk,
+    s2_nvo: Task 14's bank move, SPKBK's sq_np BVS): nothing in SPKBK from
+    its round's start (SPK_LOOP) or SQ_P3 to SQ_NP changes V (no ADC, SBC,
+    BIT, CLV, PLP, RTI), and SPKBK's phase entry (PHASE) neither."""
     bank = ridsyms().get('SPKBK2')
     if bank is None:
         print("the speaker's second bank: FAIL\n  no SPKBK2 in build/ridbanks.asm")
@@ -8327,13 +8448,32 @@ def static_spkbk2(table):
                 or mode in ('abs', 'abx', 'aby') and not (
                     0xD000 <= arg < 0xD800 or 0xA000 <= arg < 0xC000
                     or arg in (R_ROMBAD0, R_UNST0, 0x0810, 0x0811, 0x0812, 0x0828)
-                    and mnem in ('LDA', 'LDX') and mode == 'abs')
+                    and mnem in ('LDA', 'LDX') and mode == 'abs'
+                    or arg == R_STUCK0 and mnem in ('LDA', 'AND', 'STA', 'STY')
+                    and mode == 'abs' and lab['S2_HD'] <= pc < lab['S_HD']
+                    or arg == 0x0400 + 160 and mnem == 'STA' and mode == 'aby'
+                    and lab['S2_HD'] <= pc < lab['S_HD'])
                 or mnem == 'JMP' and arg != XBANK and not lab['S2_GO'] <= arg < lab['S2_END']):
             bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
         n += 1
         pc += size
+    held = labels_of(BUILD / f'dead{DEADBK + 2}.lab').get('SPK_HELD')
+    if held is None or held != lab.get('SPK_HELD'):
+        bad.append(f"SPK_HELD: stage A's bank-1 build's {held}, SPKBK2's {lab.get('SPK_HELD')}")
+    spk = ridsyms().get('SPKBK')
+    sl = labels_of(BUILD / f'dead{spk}.lab')
+    sc = (BUILD / f'dead{spk}.bin').read_bytes()
+    for lo, hi in (('SPK_LOOP', 'SQ_NP'), ('SQ_P3', 'SQ_OR'), ('PHASE', 'HANDOVER')):
+        pc, end = sl[lo], sl[hi]
+        while pc < end:
+            op = sc[pc - 0xA000]
+            mnem, mode = table[op]
+            if mnem in ('ADC', 'SBC', 'BIT', 'CLV', 'PLP', 'RTI'):
+                bad.append(f'SPKBK ${pc:04X} {mnem}: V changed between {lo} and SQ_NP')
+            pc += SIZES[mode]
     print(f"the speaker's second bank ({bank}): {n} instructions, no stack or zero page, no RAM "
-          f"but OVERVOLT's and spkf's looks at stage A's page: {'PASS' if not bad else 'FAIL'}")
+          f"but OVERVOLT's and spkf's looks at stage A's page and s2_hd's R_STUCK and row 13; "
+          f"SPK_HELD stage A's; SPKBK keeps V to sq_np: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -9211,8 +9351,10 @@ def static_rid(table):
     words (its label WDATA: the samples follow the code). (The OS ROM at $C000-$FFFF may be read: the ROM
     phase reads the ROM.)
     The ROM phase's kernel show runs only with no RAM anywhere: DDRA, DDRB
-    and S are nonzero, so a BNE or BEQ right after LDA DDRA, LDA DDRB or
-    TSX, TXA goes one way along that path (the frame kernel's RAM-passed
+    and S are nonzero, so a BNE or BEQ right after LDA DDRA, LDA DDRB,
+    TSX, TXA or TSX (RAMOK's: rdisp's look at R_STUCK, the inputs held at
+    the round's start, behind it since the flow-first plan's Task 14) goes
+    one way along that path (the frame kernel's RAM-passed
     rows, shared with the show bank, are not reached, nor OVERVOLT's look
     at stage A's results, framemac.asm: its B1MASK, BNE). With POKEY out the
     turns run with the RAM good too (the POKEY-out plan's Task P2, from
@@ -9298,7 +9440,7 @@ def static_rid(table):
                     todo.append((arg, None))
             elif mode == 'rel':
                 to = (pc + 2 + (arg ^ 0x80) - 0x80) & 0xFFFF
-                if st == 'nz' and mnem in ('BNE', 'BEQ'):
+                if st in ('nz', 'x') and mnem in ('BNE', 'BEQ'):
                     todo.append((to if mnem == 'BNE' else pc + 2, None))   # (nonzero)
                 else:
                     todo += [(pc + 2, None), (to, None)]

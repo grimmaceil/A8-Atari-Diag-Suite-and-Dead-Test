@@ -187,19 +187,25 @@ rs_pl	tya
 ; alone): with it failing port A isn't read (none held; before, A1's DDRA
 ; or PACTL read as up and down held, review I15: the round began again at
 ; the first frame of every turn after a bad-PIA round).
-; A fresh press goes on (the flow-first plan's Task 9, review I5; call
-; C14's ANY KEY=GO ON): with bank 1 proved (RAMOK: S 0, which no PIA can
-; change), a frame with no key, START or fire down sets Y bit 6, the
-; turn's fresh bit (tick's rule, show.asm), and one down with it
-; set goes on (common.asm's GOON: the console bank's routing, the show
-; bank's or NOPIABK's hand-over). Bit 6 is clear at every way into the
-; kernel show (rid_sh) and goes out at every way from it (rs_pl, the time
-; up), so a key held from before a turn's line, or across its words, is
-; never a press until it is let go. ROW9 masks it. (SELECT and OPTION act
-; as read, here as in the plain show: no Y bit is left for their fresh
-; press, bits 0-5 the line, 6 the go-on's, 7 the hold. A SELECT held ends
-; each round's first turn at its first frame; the tune before it plays
-; whole, show.asm's tick.)
+; Every press acts only when fresh: Y bit 6, the turn's fresh bit, set on a
+; frame with nothing held that acts here: SELECT, OPTION (the sticks' down
+; and up, CONSOL's), and with bank 1 proved (RAMOK: S 0, which no PIA can
+; change) a key, START or fire. One down with it set acts: SELECT (or down)
+; the round again, OPTION (or up) the screen off while held, a key, START
+; or fire on (the flow-first plan's Task 9, review I5; call C14's ANY
+; KEY=GO ON: common.asm's GOON, the console bank's routing, the show bank's
+; or NOPIABK's hand-over); one down with it clear does nothing. Bit 6 is
+; clear at every way into the kernel show (rid_sh) and goes out at every
+; way from it (rs_pl, the time up), so an input held from before a turn's
+; line, or across its words, acts only once let go and pressed again. ROW9
+; masks it. With no RAM nothing goes on, so only SELECT and OPTION keep it
+; clear, and one held from the round's start (or stuck) never ends a turn
+; (the flow-first plan's Task 14, F4: before, a SELECT held ended each
+; round's first turn at its first frame, the round's other turns never
+; shown); with bank 1 proved a group held at the round's start is not read
+; (R_STUCK: stage A's page; spkbank2.asm's s2_hd), so it keeps no fresh
+; press of another out. (The plain show still takes SELECT and OPTION as
+; read: lineshow.asm's PS_KEYS, no Y bit free there.)
 ; Each input is read only after its chip answers, at this frame (the
 ; flow-first plan's Task 13; framemac.asm's groups): first P_POKEYQ
 ; (IRQST's interrupt bits POKEY's own; IRQEN kept: KBEAT's), failing: the
@@ -220,40 +226,55 @@ rd_pg	lda PACTL
 	lda PACTL
 	and #$FB
 	sta PACTL
-rd_st	txa
-	and #1			; OPTION or up: the screen off while held
-	beq rd_oo
-	bvc rd_on		; (GTIA failed: up alone)
-	lda CONSOL
+rd_st	txa			; the sticks' down (SELECT) and up (OPTION) ...
+	and #3
+	eor #3
+	bne rd_1
+	bvc rd_g
+	lda CONSOL		; ... CONSOL's, with GTIA answering
+	and #6
+	eor #6
+	bne rd_1
+rd_g	txa			; ... and with bank 1 proved (RAMOK) a key, START or
+	tsx			; fire, but a group held at the round's start
+	bne rd_0		; (the sticks kept in A meanwhile: TSX takes X)
+	tax
+	lda R_STUCK		; (R_STUCK: the flow-first plan's Task 14, F4): a
+	and #STK_KEY		; key held so, the keyboard not read
+	bne rd_gc
+	lda SKSTAT		; a key (C5's keyboard)
 	and #4
-	beq rd_oo
-rd_on	lda #$22
+	beq rd_1
+rd_gc	bvc rd_0		; (GTIA failed: no START or fire)
+	lda R_STUCK		; START or fire held so: their group not read
+	and #STK_CON
+	bne rd_0
+	CONDOWN rd_1
+rd_0	tya			; none held: a press from now is fresh (bit 6)
+	ora #$40
+	tay
+rd_on	lda #$22		; the screen on
 	bne rd_od
-rd_oo	lda #0
-rd_od	sta DMACTL
+rd_1	tya			; one held: as none, unless fresh
+	and #$40
+	beq rd_on
 	txa			; SELECT or down: the round again (the tune)
 	and #2
 	beq rd_s
-	bvc rd_k
+	bvc rd_o
 	lda CONSOL
 	and #2
-	bne rd_k
-rd_s	RIDEND
-rd_k	lda SKSTAT		; a key (C5's keyboard), START or fire down: on, if
-	and #4			; fresh
-	beq rd_kd
-	bvc rd_up		; (GTIA failed: no START or fire)
-	CONDOWN rd_kd
-rd_up	RAMOK rd_ku		; none: with bank 1 proved, the fresh bit
-	jmp rd_t
-rd_ku	tya
-	ora #$40
-	tay
-	jmp rd_t
-rd_kd	tya
-	and #$40
-	beq rd_t
-	GOON			; (common.asm: on to the suite)
+	beq rd_s
+	lda CONSOL		; OPTION or up: the screen off while held
+	and #4
+	beq rd_oo
+rd_o	txa
+	and #1
+	beq rd_oo
+	GOON			; else a key, START or fire (bank 1 proved): on
+rd_s	RIDEND			; (common.asm's GOON: on to the suite)
+rd_oo	lda #0
+rd_od	sta DMACTL
 rd_t	KBEAT rs_pl,4,2,frame
 	lda #0			; the time is up (the timers quiet)
 	sta IRQEN

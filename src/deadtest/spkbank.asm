@@ -247,7 +247,13 @@ sq_g3	B3MASK
 	SETDL [$8000+PG_DL]
 	jmp sq_on
 	.endif
-sq_np	P_POKEYOUT sq_o		; POKEY out (the out rule): its own screen
+sq_np				; POKEY out (the out rule): its own screen
+	.ifdef NOPIA
+	P_POKEYOUT sq_o
+	.else
+	bvs sq_o		; (asked in SPKBK2 as it came here, its answer in V:
+	.endif			; spkbank2.asm's s2_spk, s2_nvo; the flow-first plan's
+				; Task 14, a bank move to give this bank room)
 	OVERVOLT sq_m,1		; over-voltage (below): the verdict over SPKLINE
 	RAMOK sq_dp		; POKEY there, a part of it bad: the title and
 	SETDL sp_dl		; SPKLINE; with the RAM passed stage A's detail row
@@ -597,19 +603,29 @@ spk_k	tya			; after a gap (Y bit 0 set): on to the next note,
 	lsr			; nothing looked at here: the keys are read once a
 	bcc sq_kn		; position, after its note (the probe in front of
 	jmp sq_ko		; them takes 17 ms on a bus that reads $FF: once,
-sq_kn	P_POKEYOUT sq_ko	; a gap keeps its length within a frame)
+sq_kn	P_POKEYOUT sq_kb	; a gap keeps its length within a frame)
 	.ifndef NOPIA
 	P_PIAF sq_kp,sq_pl,sq_pl
 sq_kp
 	.endif
 	P_POKEYQ sq_kq		; the keyboard (C5): C 1 where trusted
 	P_TIMER2 sq_kq
-	sec
+	tsx			; and with bank 1 proved (RAMOK) not held at the
+	bne sq_ky		; round's start (R_STUCK: the flow-first plan's Task
+	lda R_STUCK		; 14, F4: a held one's group dropped, here and
+	and #STK_KEY		; below)
+	bne sq_kq
+sq_ky	sec
 	bcs sq_kg
 sq_kq	clc
 sq_kg	clv			; (V 0: no last resort; P_GTIA keeps C and V)
 	P_GTIA sq_ku		; GTIA's console port
-	bcc sq_kc		; (the keyboard untrusted)
+	tsx			; START or fire held at the round's start (R_STUCK,
+	bne sq_kz		; RAMOK): the console's group out, as GTIA's port
+	lda R_STUCK		; failing (sq_ku: a key goes on, or with the keyboard
+	and #STK_CON		; untrusted too the last resort)
+	bne sq_ku
+sq_kz	bcc sq_kc		; (the keyboard untrusted)
 	lda SKSTAT		; a key
 	and #4
 	beq sq_kd
@@ -644,7 +660,14 @@ sq_so				; SELECT and OPTION (C: GTIA answers)
 	.ifdef NOPIA		; (SPKNPBK: port A not read, none held)
 	ldx #$FF
 	.else
-	lda PACTL		; the sticks (port A, the probe passed above): up =
+	tsx			; stick 1 held at the round's start (R_STUCK, RAMOK):
+	bne sq_sp		; not read (none held: no last resort either)
+	lda R_STUCK
+	and #STK_STICK
+	beq sq_sp
+	ldx #$FF
+	bne sq_sx
+sq_sp	lda PACTL		; the sticks (port A, the probe passed above): up =
 	ora #4			; OPTION, down = SELECT; left, right
 	sta PACTL
 	ldx PORTA
@@ -689,6 +712,10 @@ sq_st	tya			; SELECT or down: from the start, the fresh bit out
 	and #$80
 	tay
 	jmp skind
+sq_kb	tya			; POKEY out at this look (lost since the round's
+	and #$7F		; start): bit 7 out too, so the beeps' own looks read
+	tay			; nothing more (Task 13's review 2, m2: a START held
+				; then cut every beep at its first look)
 sq_ko	iny			; after a gap; or POKEY out (D2): the next
 	jmp skind		; position, nothing read: not START or fire (no
 				; hand-over), not SELECT, OPTION or the sticks

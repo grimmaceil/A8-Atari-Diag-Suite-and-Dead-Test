@@ -60,6 +60,11 @@ R_C8S	= RB+$421		; 3 CRC-8s of the first reads, by slot: R_C8S + X/4
 				; (chips.asm: RB+$424-$42A; Task 17's R_PCOL RB+$42B)
 R_UNST	= RB+$42C		; the first unstable chip's part, 0-3 for C, D, E,
 				; F ($FF none): the show bank's words (unst)
+R_STUCK	= RB+$42D		; the inputs held at the round's start, a bit each
+				; (framemac.asm's STK_*: the flow-first plan's Task
+				; 14, F4): not stage A's code's, written after it by
+				; SPKBK2's s2_hd with bank 1 proved (framemac.asm's
+				; R_STUCK, this page's at $0400)
 
 tmpl
 	org r:RB+$500
@@ -497,5 +502,6 @@ rend
 	WORKSPAN R_POKPARTS,1,R_VCNT
 	WORKSPAN R_VCNT,1,R_TRY
 	WORKSPAN R_TRY,1,R_UNST
-	WORKSPAN R_UNST,1,rbeg
+	WORKSPAN R_UNST,1,R_STUCK
+	WORKSPAN R_STUCK,1,rbeg
 	org tmpl+[rend-rbeg]

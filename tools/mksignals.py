@@ -1113,7 +1113,10 @@ def partcols(sig):
             *[f'PC_{k}\t= ${cols[p["flash"]]["value"]:02X}\t; {p["flash"]}'
               for k, p in parts.items()],
             *[f'CRUMB_{k}\t= ${cols[p["crumb"]]["value"]:02X}\t; {p["crumb"]}'
-              for k, p in parts.items()], '']
+              for k, p in parts.items()],
+            '; the friendly warning\'s flash ([codes]\' row 9, an input held at the start:',
+            '; the dead test\'s round start, main.asm\'s pw_go; the flow-first plan\'s Task 14)',
+            f'SG_ORANGE\t= ${cols["orange"]["value"]:02X}\t; orange', '']
 
 
 def asm(sig, alt, std):

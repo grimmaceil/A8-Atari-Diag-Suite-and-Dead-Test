@@ -60,7 +60,7 @@ DDRB	= $D301			; probe.asm's P_PIAF)
 	opt h-f+
 	org $A000
 	jmp *			; $A000: never (the tail starts the first dead bank)
-	jmp s2_go		; $A003: the only entry (XBANK)
+s2_jv	jmp s2_go		; $A003: the only entry (XBANK; its $4C: s2_vo's V)
 	rts			; $A006: the OS's init
 
 s2_go	cmp #SPK_PICK		; A SPK_PICK: a fault's phrase (spkf, below: the
@@ -76,22 +76,36 @@ s2_1	P_POKEY0 s2_nv
 	jmp spkf		; picked here (Y 0: the START-released bit not carried)
 s2_nv	OVERVOLT s2_nvo,1	; no voice: back to the pause (Y as it came), the
 	lda #SPK_NV		; screen chosen again in an over-voltage round
-	bne s2_nb
-s2_nvo	lda #SPK_NVO
-s2_nb	ldx #SPKBK
+	ldx #SPKBK		; (s2_nvo, below)
 	jmp XBANK
 s2_h	cmp #SPK_SHOW		; A SPK_SHOW: the show bank's round-start probes
 	beq s2_p		; (show.asm's show; framemac.asm: Task 13, out of the
-	jmp s2_g		; show bank): POKEY there, its timer (timers 3+4)
-s2_p	P_POKEY0 s2_spk
+	cmp #SPK_HELD		; show bank); A SPK_HELD: stage A's sample of the
+	bne s2_hg		; held inputs (s2_hd, below: the flow-first plan's
+	jmp s2_hd		; Task 14)
+s2_hg	jmp s2_g
+s2_p	P_POKEY0 s2_spk		; POKEY there, its timer (timers 3+4)
 	P_TIMER s2_spk		; and its timer 2 (the tune's heartbeat, HBEAT: with
 	P_TIMER2 s2_spk		; it dead every look would miss, the flow-first
 	lda #SPK_TUNE		; plan's Task 11): all pass, back to the show bank,
 	ldy #0			; its tune (main.asm's phase: sh_tune)
 	ldx #DEADBK+1
 	jmp XBANK
-s2_spk	ldy #0			; one fails: the speaker's round (spkbank.asm, SPKBK:
-	ldx #SPKBK		; show.asm's sh_spk), from its start
+; s2_spk: one fails: the speaker's round (spkbank.asm, SPKBK) from its start
+; (Y 0); s2_nvo: the first pause of an over-voltage round with no voice, its
+; screen chosen again (Y as it came: SPKBK's sq_p3). Both go to SPKBK's
+; screen choice (sq_scr), whose POKEY-out screen hangs on the out rule
+; (probe.asm's P_POKEYOUT): asked here, its answer in V, set for out (a bank
+; move: SPKBK's own copy of the probe went to give that bank room for the
+; flow-first plan's Task 14; nothing from XBANK to sq_scr's sq_np, where it
+; is read, changes V: deadtest.py's static_spkbk2).
+s2_spk	ldy #0
+s2_nvo	P_POKEYOUT s2_vo
+	clv
+	bvc s2_vb
+s2_vo	bit s2_jv		; (V 1: s2_jv's JMP, $4C)
+s2_vb	lda #SPK_NVO		; (Y 0: SPKBK's phase takes its round's start)
+	ldx #SPKBK
 	jmp XBANK
 s2_g	P_POKEYOUT s2_o		; POKEY out: below
 	B1MASK			; POKEY there: no RAM anywhere, the turns too
@@ -116,6 +130,112 @@ s2_ov	lda #SPK_OV
 	ldx #DEADBK+1
 	jmp XBANK
 
+; s2_hd: stage A's sample of the inputs held at the round's start (the
+; flow-first plan's Task 14, F4, call C8; the round's own warning is
+; main.asm's, before the RAM test): stage A's RAM code is over with bank 1
+; proved (stagea.asm's sa_ret, its bank-1 build: A SPK_HELD, Y 0; a bank
+; move, stage A's banks have 71 bytes, under their 100 floor), the screen
+; off. Each group read only after its chip answers (Task 13's rule, and
+; deadtest.py's static_inputs): stick 1 after P_PIAF, asked again here, but
+; in a bad-PIA round (stage A's R_ROMBAD bit 4: the round's probe failed),
+; which reads no PIA (F5); P_PIAF failing now makes the rest of the round a
+; bad-PIA round (ruling I-N1: its bad way leaves DDRB, bank 2's result, at
+; its own $00 or $04): NOPIABK after this, not SHOW0 (Y bit 7, R_STUCK's
+; bit 7 meanwhile). POKEY, by stage A's own finding (its page, this round's:
+; proved RAM): not there (R_POKPARTS bit 0, P_POKEYOUT's rule; ruling F14,
+; every input may read as held there): no key, START or fire read; its timer
+; 2 dead (bit 3): the keyboard untrusted, else after P_POKEYQ (C5). START
+; and fire after P_GTIA. Kept in R_STUCK (framemac.asm: a bit each) for the
+; readers, behind RAMOK; and with one held, row 13 (stage A's line 4, the
+; live input row, which LIVE then leaves) says HELD: and their names (C18:
+; HELD: START FIRE KEY STICK, those held), on the screen, the serial console
+; and the results page alike. Then SHOW0 (the console bank), as stage A went
+; before. No RAM but stage A's page: its R_POKPARTS and R_ROMBAD read,
+; R_STUCK and row 13 written (deadtest.py --static, static_spkbk2).
+s2_hd	ldy #0			; Y: the inputs held (R_STUCK's bits)
+	lda $0400+$413		; (R_ROMBAD) the bad-PIA round: no PIA access
+	and #$10
+	beq s2_ha
+	jmp s2_hk
+s2_ha	P_PIAF s2_hp,s2_hl,s2_hl
+s2_hl	ldy #$80		; (failing: NOPIABK after, I-N1)
+	bne s2_hk
+s2_hp	lda PACTL		; stick 1 (port A: PACTL bit 2 for the read, as
+	ora #4			; LIVE reads it)
+	sta PACTL
+	ldx PORTA
+	lda PACTL
+	and #$FB
+	sta PACTL
+	txa
+	and #$0F
+	eor #$0F
+	beq s2_hk
+	ldy #STK_STICK
+s2_hk	lda $0400+$428		; (R_POKPARTS) POKEY not there: none read
+	lsr
+	bcs s2_hw
+	and #4			; (bit 3: its timer 2 dead) the keyboard untrusted
+	bne s2_hc
+	P_POKEYQ s2_hc
+	lda SKSTAT		; a key
+	and #4
+	bne s2_hc
+	tya
+	ora #STK_KEY
+	tay
+s2_hc	P_GTIA s2_hw
+	lda CONSOL		; START
+	lsr
+	bcs s2_hf
+	tya
+	ora #STK_START
+	tay
+s2_hf	lda TRIG0		; fire on either stick
+	and TRIG1
+	lsr
+	bcs s2_hw
+	tya
+	ora #STK_FIRE
+	tay
+s2_hw	sty R_STUCK
+	tya
+	and #$0F
+	beq s2_hx
+	ldx #0			; row 13: the pieces (s_hd) whose bit is held, the
+	ldy #0			; first (HELD:) always: each its bit, its text, $FF
+s2_hp2	lda s_hd,x
+	inx
+	and R_STUCK
+	beq s2_hn		; (not held: past it)
+s2_hc2	lda s_hd,x
+	inx
+	cmp #$FF
+	beq s2_he
+	sta $0400+160,y
+	iny
+	bne s2_hc2
+s2_hn	lda s_hd,x
+	inx
+	cmp #$FF
+	bne s2_hn
+s2_he	cpx #s_hde-s_hd
+	bcc s2_hp2
+	lda #0			; the rest of the row blank
+s2_hb	sta $0400+160,y
+	iny
+	cpy #40
+	bcc s2_hb
+s2_hx	ldy #0
+	lda R_STUCK
+	bmi s2_hy
+	ldx #CONBK		; on: SHOW0 (main.asm: the console bank)
+	jmp XBANK
+s2_hy	and #$0F		; (the PIA failed: bit 7 out again) NOPIABK from
+	sta R_STUCK		; its round's start (Y 0), as the show bank's
+	ldx #NOPIABK		; pialost
+	jmp XBANK
+
 ; sq_eo: the ROM phase's turns (the POKEY-out design: one test a screen, on
 ; the plain show, by itself). Each turn's display bank finds POKEY's timer
 ; out (or its timer 4 dead) and goes to its plain bank, which asks
@@ -130,6 +250,14 @@ rid_go	RIDGO
 	icl 'spkf.asm'		; (spkf, spk_c: a fault's phrase, the flow-first plan's
 				; Task 13: out of the show bank, ruling T11-5)
 s2_end				; (deadtest.py --static: the code ends here)
+; s2_hd's pieces of row 13 (after the code: data): each its R_STUCK bit
+; (HELD:'s $FF, any), its text (screen codes), $FF
+s_hd	dta $FF,d'HELD:',$FF
+	dta STK_START,d' START',$FF
+	dta STK_FIRE,d' FIRE',$FF
+	dta STK_KEY,d' KEY',$FF
+	dta STK_STICK,d' STICK',$FF
+s_hde
 	icl '../../build/speech.asm'	; (ST_*, the st_ tables: spkf's)
 
 	.if *>$BF00

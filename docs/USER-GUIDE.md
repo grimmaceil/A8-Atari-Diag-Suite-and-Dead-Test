@@ -43,7 +43,7 @@ still reads a cartridge left in (see [BASIC cartridges](#basic-cartridges)).
 ## Contents
 
 1. [Keys](#keys)
-2. [Starting up: the boot disk, the cartridge and its dead test, its log on a PC, a stuck joystick](#starting-up)
+2. [Starting up: the boot disk, the cartridge and its dead test, its log on a PC, a key or button held down](#starting-up)
 3. [Every test, and where to find it](#every-test-and-where-to-find-it)
 4. [Reading the results: the screen, colours, beeps, items, where to read more](#reading-the-results)
 5. [The tests, screen by screen](#the-tests-screen-by-screen)
@@ -85,7 +85,7 @@ Elsewhere:
 for a machine with no keyboard (an XEGS without one, or a dead one): fire
 = START, down = SELECT, up = OPTION. Only a new press counts: a stick held
 down, or a stuck one, counts once and never holds anything up (see
-[A stuck joystick](#a-stuck-joystick)). Left and right do nothing: they
+[A key or button held down](#a-key-or-button-held-down)). Left and right do nothing: they
 are the paddles' triggers (but in the 8 Mbit cartridge's dead test, with
 POKEY's keyboard and GTIA both bad, left or right goes on: see **A key
 counts only when its chip answers** under [The dead test](#the-dead-test)).
@@ -384,7 +384,9 @@ round (see **Round after round**, below):
   silent.
 - **The keys and sticks**, live, on the `INPUT` row while the results
   are up, a fault's or a pass's: the last key (its code), the console
-  keys, the sticks.
+  keys, the sticks. With one held down since the round started (the 8
+  Mbit cartridge, v0.16.22) the row says `HELD:` and which instead (see
+  **A key or button held down at the start**, below).
 
 ![The dead test: bank 2, bit 4 bad](img/dead-02-fault.png)
 
@@ -571,8 +573,10 @@ border's flashes). Neither ever goes on. On the 8 Mbit cartridge (v0.16.21)
 each acts on a new press only: one held from before, or stuck, does
 nothing until it is let go (before, a held SELECT played the code's start
 over and over, so it never finished). That holds for the results and the
-code; the lines that follow with no RAM (the ROM phase's) still take a
-held SELECT at once, so it ends each round's first line. On the 8 Mbit
+code, and since v0.16.22 for the lines that follow with no RAM too (the
+ROM phase's: before, a held SELECT ended each round's first line, so the
+others never showed), but for the lines shown plainly (with ANTIC's or
+POKEY's clock failing), which still take a held SELECT. On the 8 Mbit
 cartridge a key without SHIFT on the keyboard also stops the spoken
 fault at once: with the RAM good a new press then goes on (with the PIA
 bad, a press in the next round's results: nothing is kept in a bad PIA,
@@ -608,6 +612,29 @@ A chip that answers again counts again at once; one that fails in the
 middle of a round counts no more from that frame on, or while the code
 beeps on the speaker from that beep on: a START or fire read between
 two of its checks is checked with GTIA first (v0.16.21).
+
+**A key or button held down at the start** (the 8 Mbit cartridge,
+v0.16.22) is a finding, never a block: a key, START, a fire button or
+stick 1 held as a round starts (stuck, shorted, or a hand on it). At each
+round's start, before the RAM test, the dead test checks each input's
+chip (as above) and looks at the inputs whose chip answers; one held
+down gets the friendly warning: the screen bright orange and three "pew"
+beeps, on the TV's sound and the console speaker at once, each quicker
+(about three quarters of a second), never red or the fault buzz. Then the
+round runs as ever. With bank 1 of the RAM good, row 13 (the `INPUT` row)
+says `HELD:` and which (`START`, `FIRE`, `KEY`, `STICK`), on the PC's log
+too, and that input is ignored for the round, so any other one goes on:
+with a key held, START or fire (the keys row says `START=GO ON
+SELECT=TONES  OPTION=FLASH`); with START or fire held, a keyboard key
+(`KEY=GO ON  SELECT=TONES  OPTION=FLASH`: the stick gives SELECT and
+OPTION). A key held also stops each spoken word as it starts (above), so
+nothing is heard while it is held. Let go: the next round looks again.
+With no RAM nothing goes on anyway, and SELECT and OPTION act on a new
+press only. With POKEY out nothing is read and nothing warns (every input
+may read as pressed there). With every input that could go on held, or
+gone with its chip, nothing goes on yet: switch off, free the stuck key
+or button, and switch on again (a later version goes on by itself then).
+See also [A key or button held down](#a-key-or-button-held-down).
 
 **The words on the speaker too** (the 8 Mbit cartridge, v0.16.20). Every
 spoken word plays on POKEY and, at the same time, on the console speaker
@@ -1302,10 +1329,24 @@ AUDF + 7 cycles, p 105; the send clock is timer 4, at half its rate, p
 115; a byte starts up to one bit's time after it is written, p 119; the
 drives and the COMMAND line, p 118.)
 
-### A stuck joystick
+### A key or button held down
 
-A joystick switch connects its line to ground, so a switch that sticks, a
-pinched cable or a bad port pin reads as a press that never ends. Every
+A key, a console key or a joystick switch that sticks reads as a press that
+never ends (a joystick switch connects its line to ground, so a pinched
+cable or a bad port pin does the same). Nobody holds one while the machine
+starts, so each program looks for one held then, and warns in the same
+friendly way: three short "pew" beeps, like a toy ray gun, each with the
+whole screen flashing bright orange, a little quicker each time. Never red,
+never the fault buzz: it is a warning, not a fault.
+
+The 8 Mbit cartridge's dead test does it at each round's start: a key,
+START, a fire button or stick 1, each only when its chip answers (not with
+POKEY out), on the TV's sound and the console speaker together. With
+bank 1 good, row 13 says `HELD:` and which, and that input is ignored for
+the round while any other goes on (see **A key or button held down at the
+start** under [The dead test](#the-dead-test)).
+
+In the suite, a joystick: every
 program looks for that before anything else (the boot disk as it boots):
 a direction or the button in port 1 or 2 already active gets three short
 "pew" beeps, like a toy ray gun, each with the whole screen flashing
@@ -1414,7 +1455,7 @@ unreadable or the screen is switched off:
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
-| ![](img/color-orange.png) | bright orange flash | `#C06A22` | at switch-on, with a "pew" beep: a stuck joystick (see [A stuck joystick](#a-stuck-joystick)) |
+| ![](img/color-orange.png) | bright orange flash | `#C06A22` | at switch-on (the 8 Mbit dead test: at each round's start), with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down)) |
 | ![](img/color-white.png) | white flash | `#F2EAF7` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | ![](img/color-black.png) | black | `#000000` | the short gap between two flashes, and the moment after you answer a question |
 | ![](img/color-text.png) | light grey on black | `#CBC3D0` | the text screens |
@@ -1714,6 +1755,12 @@ data sheets.
   how the dead test checks that GTIA answers before it reads START,
   SELECT, OPTION or a fire button (its lines pulled low must read 0, let
   go one must come up; a bus with no GTIA does neither).
+- **A key or button held down.** The dead test's `HELD:` reads the
+  keyboard's "a key is down" bit (SKSTAT bit 2: POKEY's parts, above),
+  START (CONSOL bit 0) and the
+  triggers (TRIG0, TRIG1: pp 158 and 436, above), and stick 1 as port A's
+  pins (the R6520 data sheet, above: a port A read gives the pins, so a
+  switch closed to ground reads 0 whatever the port's register holds).
 - **The power supply.** The 800XL's resin-filled supply ("ingot",
   C061982) failing high and taking chips with it, as owners report it:
   <https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,
@@ -2449,7 +2496,7 @@ What each one covers:
   a 400/800 has. It can't reach an XL/XE's extra RAM, so on an XL/XE it
   stops at once rather than run an incomplete test. With no room to spare
   in 8K, it takes only fire from a joystick (not down or up) and has no
-  [stuck joystick](#a-stuck-joystick) check; a stuck one still can't hold
+  [held-down](#a-key-or-button-held-down) check; a stuck one still can't hold
   it up.
 
 ![The 8K memory test on an XL/XE](img/memtest-04-xl.png)

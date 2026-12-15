@@ -153,11 +153,109 @@ c_pk	sta $D200,x
 	.ifndef STANDALONE
 	lda #CRUMB_PIA		; the PIA's probe first, its crumb (Task 3's
 	sta COLBK		; scheme): a machine that stops in it shows it
-	P_PIAF rd_set,sbns,sbns
+	P_PIAF rd_set,rd_np,rd_np
 rd_set	lda #$3C		; proved: the port registers; motor off, command
 	sta PACTL		; high (then stage B's start: the latch $FF, then
 	sta PBCTL		; the direction registers)
-	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)
+	lda PORTA		; stick 1 (port A, $3C: its register), the PIA proved:
+	ora #$F0		; Y bits 0-3 (0: held), bit 7 the PIA proved (on to
+	tay			; stage B); the PIA bad: none held, bit 7 clear (on
+	bne rd_in		; to sbns, which writes none)
+rd_np	ldy #$0F
+; The inputs held at the round's start (the flow-first plan's Task 14, F4,
+; calls C8 and C5, re-review R8: a dead chip's bus is never a held input):
+; each group read only after its chip answers, by the probes Task 13's
+; readers ask (registers only): the keyboard (SKSTAT bit 2) after P_POKEYQ
+; and P_TIMER2; START and fire on either stick (CONSOL bit 0, TRIG0, TRIG1)
+; after P_GTIA; stick 1 (port A's bits 0-3: PACTL $3C here) right after
+; the round's P_PIAF passed, above. With POKEY out (P_POKEYOUT, the out
+; rule) no key, START or fire is read and nothing warns (ruling F14: there
+; every input may read as held). One held: the friendly warning (pw_go,
+; below), then the RAM test as ever. Nothing is kept (no RAM yet): stage A's sample (spkbank2.asm's
+; s2_hd) reads them again after it, where bank 1 is proved, and keeps them
+; there (R_STUCK) for the readers, which drop those groups; with no RAM
+; nothing goes on anyway, and SELECT and OPTION act on a fresh press only.
+; Each probe paints its part's crumb (Task 3's scheme).
+rd_in	lda #CRUMB_POKEY
+	sta COLBK
+	P_POKEYOUT rd_go
+	P_POKEYQ rd_c
+	P_TIMER2 rd_c
+	lda SKSTAT		; a key down
+	and #4
+	beq pw_go
+rd_c	lda #CRUMB_GTIA
+	sta COLBK
+	P_GTIA rd_s
+	lda CONSOL		; START, or fire on either stick (0: down)
+	and TRIG0
+	and TRIG1
+	lsr
+	bcc pw_go
+rd_s	tya			; stick 1 (read above)
+	and #$0F
+	eor #$0F
+	beq rd_go
+; pw_go: the friendly warning (signals.txt's row 9, its dead-test shape;
+; Mike, 2026-11-18: a warning must not sound or look like a fault: the
+; border bright orange, three "pew" beeps, never red or the buzz;
+; common/stuck.asm's, the suite's): three shots, each a glide down from
+; AUDF 16 (1.9 kHz) to 127 (250 Hz), on POKEY's voice 1 (a pure tone) and,
+; at about its pitch, the console speaker (CONSOL bit 3, a period a step:
+; F7's both outputs), the border orange; the first a step of one AUDF a
+; period (0.24 s), the second two (0.12 s), the third three (0.08 s): each
+; quicker; then 0.1 s quiet and dark. About 0.75 s, counted: no timer, no
+; WSYNC (S the pitch, free until stage B sets it; X a half period's count,
+; 27 cycles a turn, against AUDF n's 28(n + 1); A the speaker's bit, then
+; the quiet's count; Y's bit 7 kept, bits 0-1 the shot's step).
+pw_go	tya
+	and #$80
+	ora #1
+	tay
+pw_s	lda #SG_ORANGE		; a shot: the border orange, the voice on
+	sta COLBK
+	lda #$AA		; (a pure tone, volume 10: stuck.asm's)
+	sta AUDC1
+	ldx #16
+	txs
+pw_p	tsx			; a step: the pitch on POKEY, a period on the
+	stx AUDF1		; speaker, high then low
+	lda #8
+pw_h	sta CONSOL
+	tsx
+pw_d	:11 nop
+	dex
+	bne pw_d
+	eor #8
+	beq pw_h
+	tsx			; the next pitch: the shot's step on
+	tya
+	and #3
+pw_i	inx
+	sec
+	sbc #1
+	bne pw_i
+	txs
+	cpx #128
+	bcc pw_p
+	lda #AUD_OFF		; the quiet after it, the border dark (stuck.asm's
+	sta AUDC1		; $A0)
+	sta COLBK
+	lda #140		; (140 x 1,289 cycles: 0.1 s)
+pw_q	ldx #0
+pw_w	dex
+	bne pw_w
+	sec
+	sbc #1
+	bne pw_q
+	iny			; the next shot, a step more; three
+	tya
+	and #3
+	bne pw_s
+rd_go	tya			; on: the RAM test, with the PIA proved its store
+	bmi rd_b		; in the PIA (stage B), else none (sbns)
+	jmp sbns
+rd_b	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)
 	sta COLBK
 	.endif
 	jmp stageb		; the RAM test (stageb.asm), then sbdone

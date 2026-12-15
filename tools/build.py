@@ -836,7 +836,8 @@ def plain_asm(n, tb):
     return '\n'.join(out) + '\n'
 
 
-NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (NOPIABK's)
+NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC',  # the bad-PIA round's RAM rows (NOPIABK's)
+           'DT_KEYS_KEYNP')     # (and its KEY=GO ON alone: the flow-first plan's Task 14)
 # A ROM-phase turn's screen (the flow-first plan's Task 9, call C9: the
 # title, its line, row 20's over-voltage verdict alone and the keys row;
 # frame.asm's RIDTURN form): the kernel's lines a display bank uses

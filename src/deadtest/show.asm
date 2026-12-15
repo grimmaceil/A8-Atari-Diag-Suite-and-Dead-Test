@@ -321,10 +321,15 @@ tick	P_POKEYQ hb_m,1
 	.ifndef NOPIA
 	P_PIAF tk_o,pialost,pialost
 	.endif
-tk_o	lda SKSTAT		; a key (C5's keyboard, above)
+tk_o	tsx			; a key held at the round's start (R_STUCK, read
+	bne tk_k		; with bank 1 proved, RAMOK: the flow-first plan's
+	lda R_STUCK		; Task 14, F4): the keyboard not read (START or fire
+	and #STK_KEY		; still go on; held START or fire: V, frame.asm)
+	bne tk_c
+tk_k	lda SKSTAT		; a key (C5's keyboard, above)
 	and #4
 	beq tk_d
-	bvc tk_u		; (GTIA failed: no START or fire)
+tk_c	bvc tk_u		; (GTIA failed: no START or fire)
 	CONDOWN tk_d		; START, or fire on either stick
 tk_u	SEENUP tk_so		; none down: Y bit 7 (with the RAM passed)
 tk_d	PRESS tk_so		; one down: on, if Y bit 7
@@ -332,7 +337,14 @@ tk_so				; SELECT and OPTION (after SEENUP: it takes X)
 	.ifdef NOPIA		; the bad-PIA round: port A not read (none held)
 	ldx #$FF
 	.else
-	lda PACTL		; the sticks (port A, the probe passed): up =
+	tsx			; stick 1 held at the round's start (R_STUCK,
+	bne tk_p		; RAMOK): not read (none held: CONSOL's SELECT and
+	lda R_STUCK		; OPTION still fresh)
+	and #STK_STICK
+	beq tk_p
+	ldx #$FF
+	bne tk_x
+tk_p	lda PACTL		; the sticks (port A, the probe passed): up =
 	ora #4			; OPTION, down = SELECT
 	sta PACTL
 	ldx PORTA
@@ -340,7 +352,7 @@ tk_so				; SELECT and OPTION (after SEENUP: it takes X)
 	and #$FB
 	sta PACTL
 	.endif
-	txa			; the sticks' down and up ...
+tk_x	txa			; the sticks' down and up ...
 	and #3
 	eor #3
 	bne tk_h
@@ -645,6 +657,11 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	lda PACTL
 	and #2
 	beq sp_w
+	tsx			; (RAMOK, as bit 1's Y bit 7 had) START or fire held
+	bne sp_w		; at the round's start (R_STUCK: the flow-first
+	lda R_STUCK		; plan's Task 14): not read
+	and #STK_CON
+	bne sp_w
 	P_GTIA sp_w
 	CONDOWN sp_st
 	bcs sp_w		; (always: none down)
@@ -716,6 +733,11 @@ sd_ff	lda #C_RED
 	lda PACTL		; released before (PACTL bit 1: the PIA-good
 	and #2			; round's flag)
 	beq sd_f0
+	tsx			; but not a key held at the round's start (R_STUCK,
+	bne sd_f0		; RAMOK: the flow-first plan's Task 14): it stops
+	lda R_STUCK		; every word (C7), and is no press
+	and #STK_KEY
+	bne sd_f0
 	jmp handover
 sd_f0	ldy #0
 	lda PACTL

@@ -7,6 +7,31 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **A key or button held at the start is shown and skipped, never a
+    block** (v0.16.22; the flow-first plan's Task 14, F4). Before, a key,
+    START or fire held from power-on on the 8 Mbit cartridge kept every
+    other press from going on, a stick held kept SELECT and OPTION out,
+    and with no RAM a SELECT held ended each round's first line, so the
+    other lines never showed.
+    - At each round's start, before the RAM test, the dead test looks at
+      the keyboard, START, the fire buttons and stick 1, each only when its
+      chip answers (not with POKEY out: there every input may read as
+      pressed). One held gets the friendly warning: the screen bright
+      orange and three "pew" beeps, on the TV's sound and the console
+      speaker together, about 0.75 s, never red or the fault buzz.
+    - With bank 1 good it looks again after the RAM test: row 13 (the
+      `INPUT` row) says `HELD:` and which (`START`, `FIRE`, `KEY`,
+      `STICK`), on the PC's log too, and that input is ignored for the
+      round while any other goes on: a key held, START or fire (row 22
+      `START=GO ON  SELECT=TONES  OPTION=FLASH`); START or fire held, a
+      key (row 22 `KEY=GO ON ...`); in the results, the speaker's round
+      and the lines after a bad-PIA round alike.
+    - With no RAM, SELECT and OPTION act on a new press only in the lines
+      after the code too: a SELECT held no longer ends their first line.
+    - The bad-PIA round with GTIA's console port failing says `KEY=GO ON`
+      alone (it reads no stick: Task 13's review M2).
+    - A POKEY lost at a look between the speaker's beeps no longer leaves a
+      held START cutting every later beep (Task 13's review 2, m2).
   - **The dead test reads a key only after its chip answers** (v0.16.21;
     the flow-first plan's Task 13, p1's 6a-6c, d3's Task 7 superseded).
     The keyboard is POKEY's, START, SELECT, OPTION and fire are GTIA's, the

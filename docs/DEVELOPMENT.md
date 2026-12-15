@@ -1597,7 +1597,9 @@ then the OS), each with its XL/XE twin; `deadtest.py`'s `crumbs` (the crumbs
 in that order among the border's writes) and `last_colbk`. `--static` (and
 the build) checks that no crumb is a status colour (`mksignals.py`'s
 `STATUS`: green $C8, yellow $1C, red $34, orange $28, purple $56) and that
-no two parts share one. The cost: the show bank 1,723 -> 1,683 bytes free,
+no two parts share one. Since the flow-first plan's Task 14 the round's
+sample of the held inputs paints POKEY's and GTIA's crumbs between the
+PIA's and RAM's (`crumb-order*` take them). The cost: the show bank 1,723 -> 1,683 bytes free,
 the first dead bank 2,691 -> 2,686, stage A's banks 310 -> 285 (its RAM code
 4,318 bytes of $1700), the chip turns' display banks 12-16 less, OD8's 47
 less (`main.asm` now starts a title row, `scr`, that would cross a 4K
@@ -1662,10 +1664,12 @@ passed); none down sets it (`SEENUP`, `tsx`/`bne` as `RAMOK`). SELECT and
 OPTION act on a fresh press only: Y bit 6 (the show bank's and SPKBK's,
 free since call C2) set when none of them is held, cleared by SELECT's
 restart (else a held or stuck SELECT restarted the code for ever: more
-call 8, review I13). A turn's `rdisp` has no free Y bit for it (bits 0-5
-the line, 6 its go-on fresh bit, 7 the hold): SELECT and OPTION act as
-read there and in the plain show, as before (a held SELECT ends each
-round's first turn at its first frame; the tune before it plays whole).
+call 8, review I13). A turn's `rdisp` had no free Y bit for it (bits 0-5
+the line, 6 its go-on fresh bit, 7 the hold): SELECT and OPTION acted as
+read there and in the plain show, so a held SELECT ended each round's first
+turn at its first frame; since the flow-first plan's Task 14 its bit 6 is
+the fresh bit of every input that acts there (below), the plain show's
+`PS_KEYS` as before.
 
 **The speaker's round** (`spk_k`, between beeps; SPKBK and SPKNPBK) carries
 two modes in Y, because the beeps' own looks (`SPKTONE`, `spk_sil`: START
@@ -1704,8 +1708,10 @@ KEY=GO ON ...`) with GTIA's port answering, else `DT_KEYS_KEY` (`KEY=GO
 ON  SELECT=TONES  OPTION=FLASH`: in the bad-PIA round's banks the sticks
 aren't read, but with GTIA out there is no picture). The keyboard is
 trusted wherever the kernel runs (a failing probe takes the round
-elsewhere), so `START=GO ON` is the results page's alone (`conbank.asm`'s
-`KEYPICK`, untouched: ruling T11-2). The last resort's line, `STICK LEFT
+elsewhere), so `START=GO ON` was the results page's alone (`conbank.asm`'s
+`KEYPICK`, untouched: ruling T11-2) until the flow-first plan's Task 14:
+the kernel's too, `DT_KEYS_START`, with a key held at the round's start
+(below). The last resort's line, `STICK LEFT
 OR RIGHT=GO ON`, has no screen: its round is the speaker's, whose screens
 have no keys row but the results page, and with GTIA out no picture shows
 (the guide says "plug a joystick in").
@@ -1747,6 +1753,128 @@ the XL/XE display banks 754 -> 634 (floor 600, ruling T12-1), SPKBK 1,040
 -> 1,030 (floor 1K), NOPIABK 1,730 -> 1,606, SPKNPBK 1,805 -> 1,694, SPKBK2
 7,302 -> 6,473 (the build's own line: `$BF00` less the bank's end, the
 speech tables `st_*` after `s2_end` included); 12 banks free (was 13).
+
+**Inputs held at the round's start: shown, dropped, never a block** (the
+flow-first plan's Task 14, F4; calls C8, C5; re-review R8). Before it a
+key, START or fire held from power-on kept Y bit 7 (`SEENUP`: every
+trusted go-on input up) from ever being set, so no other press went on;
+a stick held kept the fresh bit 6 out, so CONSOL's SELECT and OPTION never
+acted; and with no RAM a SELECT held ended each round's first turn at its
+first frame (`rdisp` read it as read), the other turns never shown. Now:
+- **The round's sample** (`main.asm`'s `rd_in`, each round, before the
+  RAM test): each group only where its chip answers, by the probes the
+  readers ask (registers only): stick 1 (port A's bits 0-3, PACTL $3C)
+  right after the round's `P_PIAF` passed, kept in Y with bit 7 (the PIA
+  proved: then stage B; else `sbns`); then `P_POKEYOUT` (out: nothing more
+  read, nothing warns: ruling F14), the keyboard (SKSTAT bit 2) after
+  `P_POKEYQ` and `P_TIMER2`, START and fire (CONSOL bit 0, TRIG0, TRIG1)
+  after `P_GTIA`. Each probe paints its crumb (PIA, POKEY, GTIA, then
+  RAM's). One held: **the friendly warning** (`pw_go`; `signals.txt`'s row
+  9, its dead-test shape; Mike's friendly signal: orange, the pews, never
+  red or the buzz): three shots, each a glide down AUDF 16 to 127 (1.9 kHz
+  to 250 Hz, the suite's `stuck.asm`'s) on POKEY's voice 1 (a pure tone,
+  volume 10) and, at about its pitch, the console speaker (a period a step:
+  a half of 27 CPU cycles a count against AUDF n's 28(n + 1)), the border
+  `SG_ORANGE` ($28, `mksignals.py` from the file's orange); the steps one,
+  two and three AUDF a period (0.24, 0.12, 0.08 s: each quicker), each with
+  0.1 s quiet, the border dark ($A0, `stuck.asm`'s); about 0.75 s, counted
+  (S the pitch, free until stage B or `sbns` sets it: `static_deadbk`
+  names its two `TXS`, before `SBBEG`). Nothing is kept: no RAM yet.
+- **Stage A's sample** (`spkbank2.asm`'s `s2_hd`, a bank move: stage A's
+  banks have 71 bytes, under their 100 floor): stage A's RAM code with bank
+  1 proved ends at its bank-1 build's `sa_ret` with A `SPK_HELD` (`$48`,
+  `framemac.asm`'s; `stagea.asm` writes the same value and `static_spkbk2`
+  holds the two together), Y 0, SPKBK2 then SHOW0 (from `$4000` and
+  `$8000` stage A goes to SHOW0 as before: no bank 1, nothing goes on).
+  There: stick 1 after `P_PIAF` asked again (not in a bad-PIA round:
+  `R_ROMBAD` bit 4, F5; failing now, the rest of the round NOPIABK's, ruling
+  I-N1: `R_STUCK` bit 7 meanwhile, cleared before the bank switch); POKEY
+  by stage A's own finding (`R_POKPARTS` bit 0, not there: nothing read, F14;
+  bit 3, timer 2 dead: the keyboard untrusted, else `P_POKEYQ`); START and
+  fire after `P_GTIA`. Kept in **`R_STUCK`** (`$0400+$42D`, `ramcode.asm`'s
+  map: bit 0 START, 1 FIRE, 2 KEY, 3 STICK; `STK_CON` the console's two),
+  and with one held row 13 (stage A's line 4, `R_LINES+160`, the live input
+  row) is `HELD:` and the names (C18: `HELD: START FIRE KEY STICK`, those
+  held; the pieces `s_hd`, each its bit, after `s2_end`), so the screen, the
+  serial console (`CONROWS`) and the results page (`conbank.asm`'s list of
+  stage A's rows) all say it.
+- **The readers**, each behind `RAMOK` (S 0: `R_STUCK` is written every
+  round bank 1 is proved): the frame kernel's row 21 (`frame.asm`, the show
+  bank and NOPIABK) clears V where START or fire is held (the console's
+  group out, as GTIA's port failing: a key goes on, the sticks give SELECT
+  and OPTION; row 22 `DT_KEYS_KEY`), and row 22 says `DT_KEYS_START`
+  (`START=GO ON  SELECT=TONES  OPTION=FLASH`, C18's line for the keyboard
+  untrusted) where a key is held; NOPIABK with GTIA's port failing (or the
+  console held) says `DT_KEYS_KEYNP` (`KEY=GO ON` alone: it reads no stick;
+  Task 13's review M2). `tick` reads no key where one is held and no stick
+  where stick 1 is (CONSOL's SELECT and OPTION fresh again). `LIVE` leaves
+  row 13 while `R_STUCK` isn't 0 (bank 1's page: it writes its digits over
+  the line). `spk_n`'s START-or-fire look between words (M4) and `spdone`'s
+  "a key stopped the word: on" (`sd_ff`) skip the held groups (a held key
+  stops every word, C7: that is no press). `spk_k` (SPKBK, SPKNPBK): a key
+  held, the keyboard untrusted (C clear); START or fire held, `sq_ku` (as
+  GTIA failing: bit 7 out, the key by its fresh bit, or with the keyboard
+  untrusted too the last resort); stick 1 held, port A not read (no last
+  resort either). A turn's `rdisp`: Y bit 6 is now the fresh bit of every
+  input that acts there, set on a frame with nothing held: SELECT, OPTION,
+  and with bank 1 proved a key, START or fire but the held groups; one down
+  with it set acts (SELECT the round again, OPTION the screen off while
+  held, a go-on input `GOON`), one down with it clear does nothing. With no
+  RAM nothing goes on, so a SELECT held from the start never ends a turn
+  (`in-stuck-select-noram`: RED on BASE, the PIA's line never shown). (Its
+  `TSX` keeps the sticks in A: a first build lost them, X = S = 0 read as
+  the stick's down, and a START in a bad-PIA round's turn started the round
+  again: `in-stuck-np-key`.)
+- **The bank move for SPKBK** (its 1K floor, ruling T11-2: 1,030 bytes,
+  the drops and Task 13's review 2 m2 needed 38): SPKBK's round-start
+  screen choice asked `P_POKEYOUT` (`sq_np`); SPKBK2 now asks it as it
+  enters SPKBK (`s2_spk`, `s2_nvo`: the two ways to `sq_scr`) and hands the
+  answer in V (set: out; `bit s2_jv`, the `JMP` at $A003, $4C); nothing from
+  the bank switch to `sq_np`'s `BVS` changes V (`static_spkbk2` walks
+  SPKBK's `PHASE`, `SPK_LOOP` to `SQ_NP` and `SQ_P3`). SPKNPBK keeps its own
+  probe. And m2: a POKEY lost at `spk_k`'s look (`P_POKEYOUT`'s out way,
+  `sq_kb`) takes bit 7 out too, so a START held then no longer cuts every
+  later beep.
+
+What is bounded, not closed: `R_STUCK` exists only with bank 1 proved (bank
+1 bad: the warning, no `HELD:` row; nothing goes on anyway). The two
+samples are about 2 s apart (the round's before the RAM test, stage A's
+after it): an input pressed in between is taken as held for that round (no
+warning), and one let go in between warns but isn't dropped. A key held
+stops every word (C7): no words while it is held. With no RAM in the
+speaker's round a held go-on input still keeps bit 6 out (the mode switch
+needs it: Task 13's review M3), so SELECT and OPTION wait while it is held;
+the plain show (`PS_KEYS`) still takes SELECT and OPTION as read (no Y bit
+free there). The results page's row 22 (`conbank.asm`'s `KEYPICK`) doesn't
+follow `R_STUCK` (the console bank stays untouched, ruling T11-2). With every
+go-on group held or untrusted nothing goes on yet: Task 15's F1. With
+POKEY's timer 2 dead the round's sample reads no key (C5) and its warning
+still comes for START, fire or the stick.
+
+Room (bytes free, before -> after; FONTAT less the code's end): the first
+dead bank 1,607 -> 1,048 (floor 1K: the sample's probes, `P_POKEYOUT` the
+most, and the warning), the show bank 483 -> 363 (floor 300), NOPIABK 1,606
+-> 1,438, SPKBK 1,030 -> 1,252 (floor 1K: the move), SPKNPBK 1,694 -> 1,657,
+SPKBK2 6,473 -> 5,765 (the build's own line), stage A's bank-1 build 71 ->
+69 (`sa_ret`'s `LDA #`; the other two 71), the display banks' `rdisp` 21
+bytes more (OD8 2,555 -> 2,531, OE0 and OF0 1,349 -> 1,309, ANT 3,044 ->
+3,024, GTI 2,819 -> 2,779, POK 2,032, PIA 2,409 -> 2,369; the XL/XE four
+634 by this measure, a 4K-boundary fill before their lines taking the 21:
+T12-1's 600 floor); 12 banks free, as before.
+
+Checks: `in-stuck-start`, `-xl` (START held: the orange at 0-3 s, `HELD:
+START` row 13 exactly, row 22 `KEY=GO ON ...`, a key at 10 s goes on),
+`in-stuck-key`, `-xl` (`HELD: KEY`, row 22 `START=GO ON ...`, START at 10
+s goes on), `in-stuck-spk-start`, `-key` and their `-xl` (the speaker's
+round, POKEY's timer 4 dead), `in-stuck-np-key`, `-xl` (a bad-PIA round's
+turn with bank 1 proved), `in-stuck-select-noram` (SELECT held, no RAM:
+the turns go on, the PIA's line by 200 s), `np-nogtia-keys-row-xl` (M2),
+`in-stuck-noise-{nogtia,nopia,nopokey}-{800,xe}-s1..12` (a dead chip's bus
+is never a held input: no `HELD:`, never the orange; covers, the raw sample
+their mutant), and Task 13's round-2 review's m1: `in-spk-gtia-late-tone`
+(SPKBK, GTIA lost inside a tone) and `-np-pause` (SPKNPBK, inside a pause).
+`crumb-order*` take the sample's crumbs (PIA, POKEY, GTIA, RAM). `c-live`
+taps its key in the RAM test now (held from power-on it is `HELD: KEY`).
 
 **The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
 phase 1): **gone since the flow-first plan's Task 8** (call C11). It

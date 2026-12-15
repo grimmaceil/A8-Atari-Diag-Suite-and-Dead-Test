@@ -394,6 +394,14 @@ fr_kf
 ; set: one look a frame, about 200 cycles.
 	clv
 	P_GTIA fr_g
+	.ifndef RIDTURN		; (the show bank, NOPIABK: a turn's rdisp drops it
+	tsx			; itself) START or fire held at the round's start
+	bne fr_gv		; (R_STUCK, read with bank 1 proved, RAMOK: the
+	lda R_STUCK		; flow-first plan's Task 14, F4): their group out, as
+	and #STK_CON		; GTIA's port failing (V clear: a key goes on, the
+	bne fr_g		; sticks give SELECT and OPTION; row 22 says so)
+fr_gv
+	.endif
 	bit dtop		; (V 1: GTIA answers; dtop's first byte, $70)
 fr_g	RAMOK fr_ko
 	.ifndef NOPIA
@@ -423,12 +431,31 @@ fr_kb	SETDL DT_KEYS_B1
 ; trusted wherever the kernel runs (a probe that fails takes the round
 ; elsewhere: tick's hb_m, rdisp's plain show), so its line, START=GO ON, is
 ; the results page's alone (conbank.asm's KEYPICK).
+; A key held at the round's start (R_STUCK, RAMOK: the flow-first plan's
+; Task 14): the keyboard not read (tick), START=GO ON ... (C18's line for
+; the keyboard untrusted). The bad-PIA round (NOPIA) with GTIA's port
+; failing (or START or fire held): KEY=GO ON alone, NOPIABK reads no stick
+; (Task 13's review M2).
 fr_ko	bvc fr_kk
+	.ifndef RIDTURN
+	lda R_STUCK
+	and #STK_KEY
+	bne fr_ks
+	.endif
 	.endif
 	SETDL DT_KEYS
 	.ifndef STANDALONE
 	jmp fr_k
-fr_kk	SETDL DT_KEYS_KEY
+	.ifndef RIDTURN
+fr_ks	SETDL DT_KEYS_START
+	jmp fr_k
+	.endif
+fr_kk
+	.ifdef NOPIA
+	SETDL DT_KEYS_KEYNP
+	.else
+	SETDL DT_KEYS_KEY
+	.endif
 	.endif
 fr_k	PLAIN 22,DT_BLANK
 	PLAIN 23,djvb		; then the jump back to the top

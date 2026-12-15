@@ -220,8 +220,19 @@ stagea	lda #0			; (no display list for ANTIC in this bank: the
 	COPYRUN ra.tmpl,SABASE+$500,ra.rend-ra.rbeg
 
 ; sa_ret: the RAM code's end: on to the show bank (SHOW0, main.asm: through
-; the console bank on the 8 Mbit).
-sa_ret	ldx #SHOW0
+; the console bank on the 8 Mbit). From bank 1's page (bank 1 proved) first
+; the inputs held at the round's start, sampled again and kept in R_STUCK
+; with row 13's HELD: (the flow-first plan's Task 14), in the speaker's
+; second bank (spkbank2.asm's s2_hd, A SPK_HELD: a bank move, these banks
+; have 71 bytes, under their 100 floor), which then goes on to SHOW0.
+SPK_HELD = $48			; (framemac.asm's: deadtest.py --static, static_spkbk2)
+sa_ret
+	.if SABASE=$0400
+	lda #SPK_HELD
+	ldx #SPKBK2
+	.else
+	ldx #SHOW0
+	.endif
 	ldy #0
 	jmp XBANK
 

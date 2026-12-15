@@ -82,12 +82,18 @@ words on the speaker, the final review), and takes their colour table and the sp
   restarts the code on SELECT's noise, a keyboard key goes on and the stick gives SELECT and
   OPTION; POKEY's keyboard and GTIA both bad, a stick left or right goes on; a PIA that lets go
   mid-round is caught at the next frame, and a GTIA lost in the middle of the speaker's beeps at
-  the next beep; SELECT and OPTION on a new press only; built and checked, for the next deploy,
-  v0.16.21). Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.20 (Task 12: the words on the console speaker too; Task 13 is built, not
-  yet deployed).
-- **Next:** Task 13's review and deploy (v0.16.21), then Tasks 14-22: stuck inputs, going on by
-  itself, the ROM stability (16 passes), the suite. For Mike's hands (Task 13): on the 800 and the
+  the next beep; SELECT and OPTION on a new press only; deployed, v0.16.21), 14 (a key, START,
+  fire or the stick held at a round's start: the friendly warning, orange and three pews, row 13
+  `HELD:` and which, and that input dropped for the round, so any other goes on; with no RAM
+  SELECT and OPTION on a new press only in the lines too; built and checked, for the next deploy,
+  v0.16.22). Task 10 was built early, as the POKEY-out plan's P1.
+- **On `_diag`:** v0.16.21 (Task 13: each input read only after its chip answers; Task 14 is
+  built, not yet deployed).
+- **Next:** Task 14's review and deploy (v0.16.22), then Tasks 15-22: going on by itself, the ROM
+  stability (16 passes), the suite. For Mike's hands (Task 14): on the 800 and the 800XL, switch
+  on with START held (or a key, or the stick): the orange and the three pews at once, `HELD: START`
+  on row 13, and a key (or START) still goes on; the pews on the 800's own speaker and in the
+  800XL's TV sound. For Mike's hands (Task 13): on the 800 and the
   800XL, the dead test's row 22 says `ANY KEY=GO ON SELECT=TONES OPTION=FLASH` (a good GTIA
   passes the new console-port check; `KEY=GO ON ...` there would mean a console line rises too
   slowly for it), and START, SELECT, OPTION, fire, the stick and a key still work; on the MiSTer

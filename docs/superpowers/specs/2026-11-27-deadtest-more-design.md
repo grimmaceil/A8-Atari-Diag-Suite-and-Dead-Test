@@ -867,6 +867,18 @@ to U1 pin 1): the guide's K1 section says so.
 - **OPTION or SELECT held from power-on (my call)** shows as a held
   input, friendly like any other. OPTION's screen-off and SELECT's
   restart act only on a fresh press, so a held one does nothing.
+- **As built** (the flow-first plan's Task 14, F4, C8, C18; v0.16.22):
+  the groups the dead test reads, each sampled only where its chip
+  answers (a key: P_POKEYQ and P_TIMER2; START and fire: P_GTIA; stick 1:
+  P_PIAF; nothing with POKEY out, F14), at each round's start (`main.asm`'s
+  `rd_in`: one held plays the orange and the three pews, on POKEY and the
+  speaker, about 0.75 s) and again after stage A where bank 1 is proved
+  (`spkbank2.asm`'s `s2_hd`: `R_STUCK`, and row 13, the live input row,
+  `HELD: START FIRE KEY STICK`, those held, C18's wording: no key names,
+  no `INPUT HELD:` line of its own, no finding page). The held groups are
+  dropped for the round (any other input goes on; row 22 says which); a
+  held SELECT or OPTION is no finding (a fresh press only, the turns too).
+  No words, as designed: a held key stops every word (C7).
 
 ### 7. The video standard
 
