@@ -570,13 +570,16 @@ Either way, **SELECT** or down plays the code again from the start, and
 border's flashes). Neither ever goes on. On the 8 Mbit cartridge (v0.16.21)
 each acts on a new press only: one held from before, or stuck, does
 nothing until it is let go (before, a held SELECT played the code's start
-over and over, so it never finished). On the 8 Mbit cartridge a key
-without SHIFT on the keyboard also stops the spoken fault at once: with
-the RAM good a new press then goes on (with the PIA bad, a press in the
-next round's results: nothing is kept in a bad PIA, so the round carries
-on as if the words had ended), with it bad the round carries on as if
-the words had ended. A key held down stops each word as it starts, so
-you hear nothing of it. START and fire don't stop a word (v0.16.20):
+over and over, so it never finished). That holds for the results and the
+code; the lines that follow with no RAM (the ROM phase's) still take a
+held SELECT at once, so it ends each round's first line. On the 8 Mbit
+cartridge a key without SHIFT on the keyboard also stops the spoken
+fault at once: with the RAM good a new press then goes on (with the PIA
+bad, a press in the next round's results: nothing is kept in a bad PIA,
+so the round carries on as if the words had ended), with it bad the
+round carries on as if the words had ended. A key held down stops each
+word as it starts, so you hear nothing of it. START and fire don't stop
+a word (v0.16.20):
 they act between words, so a GTIA that is out and reads START or fire as
 pressed can't cut the words short. Pressed during the fault's words, with
 the RAM good, they go on at the end of the word (v0.16.21; a START held
@@ -602,7 +605,9 @@ first, and reads a key only when its chip answers:
   and push the stick **left or right**: that goes on (the last resort). No
   screen says so: with GTIA out there is no picture.
 A chip that answers again counts again at once; one that fails in the
-middle of a round counts no more from that frame on.
+middle of a round counts no more from that frame on, or while the code
+beeps on the speaker from that beep on: a START or fire read between
+two of its checks is checked with GTIA first (v0.16.21).
 
 **The words on the speaker too** (the 8 Mbit cartridge, v0.16.20). Every
 spoken word plays on POKEY and, at the same time, on the console speaker
@@ -835,10 +840,13 @@ the speaker's screen without), and after the code "check the power
 supply" is spoken first, then the first bad part (POKEY's voice needs only
 its other timers).
 
-**With GTIA out** a 400/800 or a 130XE reads its console keys at random:
-the screen flickers, and the code starts again and again (the machine
-takes SELECT for pressed). The words at the start of the round are the
-part to listen for. (They play whole: START and fire stop no word.)
+**With GTIA out** the console keys and the fire buttons count for nothing
+(v0.16.21: see **A key counts only when its chip answers**, above): the
+round plays through, its words whole, and comes round again by itself. A
+keyboard key still goes on (POKEY there, the RAM good), and a joystick's
+down and up still give SELECT and OPTION. (Before v0.16.21 a 400/800 or
+a 130XE read its console keys at random: the screen flickered, and the
+code started again and again, the machine taking SELECT for pressed.)
 
 The standalone dead test doesn't have this.
 

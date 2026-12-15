@@ -4622,6 +4622,27 @@ CHECKS = {
                                BUS800 + ['--pokeyt4dead', '--nogtia', '--seed', str(n)],
                                [('out', '!hand-over at', 45)])
        for n in range(1, 13)},
+    # ... and GTIA lost in the middle of the speaker's round (Task 13's
+    # review I3: --nogtiaat 9, after spk_k's looks found it answering and
+    # set Y bit 7): a beep's own look that reads START or fire down goes to
+    # spk_k's look first (P_GTIA fails: bit 7 out), never straight on. No
+    # hand-over, and the code plays on: SPKBK's stay 12.67 s on BUS800 and
+    # a 400/800's fixed bus (one beep cut short at the look: 13.09 s with
+    # GTIA good), 13.05 s on XE3, 13.09 s on XL3 (its $FF reads START up).
+    # RED on 2a575a8: the hand-over at 9.01 s on BUS800 and the fixed bus
+    # (a 400/800's $D0 reads START down), its stay 6.88 s; a look that cut
+    # every beep (bit 7 kept when P_GTIA fails) ends the stay seconds early.
+    # The bad-PIA round's speaker (SPKNPBK, the same source; bank 1 proved
+    # with no store sets bit 7 too) the same: its stay 15.60 s (16.08 s with
+    # GTIA good)
+    **{f'in-spk-gtia-late{x}': ('diag-cart-8mbit.car',
+                                m + ['--pokeyt4dead', '--nogtiaat', '9'],
+                                [('out', '!hand-over at', 45), stay(bk, lo, hi, 45)])
+       for x, m, bk, lo, hi in [(f'-800-s{n}', BUS800 + ['--seed', str(n)], 'SPKBK', 12.4, 13.2)
+                                for n in range(1, 7)]
+       + [('', [], 'SPKBK', 12.4, 13.2), ('-xe', XE3, 'SPKBK', 12.4, 13.2),
+          ('-xl', XL3, 'SPKBK', 12.4, 13.2), ('-np', ['--nopia'], 'SPKNPBK', 15.3, 16.2),
+          ('-np-800', BUS800 + ['--nopia'], 'SPKNPBK', 15.3, 16.2)]},
     # re-review R3: A1 failing late in a fault round, pinned after the fault.
     # tick's per-frame P_PIAF fails (A1 at 1: its sel way), and by ruling
     # I-N1 (Task 9's fix round 2: a probe that fails at any point of a
@@ -7244,7 +7265,10 @@ INREAD = {'LDA', 'LDX', 'LDY', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT', 
 # acted on: the live row shows what each input reads); the speaker's beeps'
 # and quiet's looks (spkbank.asm's SPKTONE, spk_sil: START or stick 1's fire
 # read only with Y bit 7 set, TYA, BPL before them, which spk_k sets only
-# where P_GTIA passed at that look, checked below, and clears where it fails)
+# where P_GTIA passed at that look, checked below, and clears where it fails;
+# and their down way, BCS past a JMP, reaches handover only after a P_GTIA
+# asked since, the review's I3, checked below too: a GTIA lost between two
+# looks of spk_k reads the bus there)
 INEXEMPT = ((bytes.fromhex('AD0FD2C9FB'), 'C7: a key without SHIFT'),
             (bytes.fromhex('AD1FD0290709 10'.replace(' ', '')), "LIVE's console digit, shown"),
             (bytes.fromhex('AD1FD02D10D04A'), "a beep's look, behind Y bit 7"))
@@ -7268,7 +7292,12 @@ def static_inputs(table):
     forget them all (a new frame or a new look asks again). Each read needs
     its fact on every path that reaches it, but the reads INEXEMPT names
     (their byte patterns). And in SPKBK and SPKNPBK Y bit 7 (the beeps'
-    looks' gate: TYA, ORA #$80) is set only where G holds."""
+    looks' gate: TYA, ORA #$80) is set only where G holds, and a beep's
+    look's down way (the JMP after its BCS) reaches HANDOVER on no path
+    before a P_GTIA has been asked again (its ok or its fail way: L, a
+    look's read not confirmed; Task 13's review I3: the looks went straight
+    to handover, so a GTIA lost between two of spk_k's looks went on on
+    the bus's START)."""
     bad, n, reads = [], 0, 0
     for stem in dead_stems():
         if stem == 'deadstd':
@@ -7302,6 +7331,8 @@ def static_inputs(table):
                     st = st - {'K', 'G', 'P'}
                 st = st | {f for s, f in INPASS if k.endswith(s)}
                 st = st - {f for s, f in INFAIL if k.endswith(s)}
+                if k.endswith(('.GT_OK', '.GT_F')):
+                    st = st - {'L'}             # (a look's read: GTIA asked since)
             return st
 
         todo = [(pc, frozenset()) for pc in (0xA000, 0xA003) if pc in code]
@@ -7323,6 +7354,14 @@ def static_inputs(table):
                                f'read with no {need} on a path')
             if spk and mnem == 'ORA' and mode == 'imm' and arg == 0x80 and 'G' not in st:
                 bad.append(f'{stem} ${pc:04X} ORA #$80: Y bit 7 set with no G on a path')
+            look = (f"{stem}: a beep's look reads START or fire down and reaches HANDOVER "
+                    f'with no P_GTIA since (I3)')
+            if 'L' in st and 'HANDOVER' in names.get(pc, ()) and look not in bad:
+                bad.append(look)
+            o = pc - 0xA000                         # (a look's down way: BCS, then this JMP)
+            if spk and mnem == 'JMP' and o >= 9 and raw[o - 9:o] == INEXEMPT[2][0] + raw[o - 2:o] \
+                    and raw[o - 2] == 0xB0:
+                st = st - {'G'} | {'L'}
             if mnem == 'CLV':
                 st = st - {'V1'} | {'V0'}
             elif mnem == 'BIT' and 0xA000 <= arg < 0xC000:
@@ -7365,7 +7404,8 @@ def static_inputs(table):
                     todo.append((to, s))
     print(f'the dead banks read SKSTAT, CONSOL, TRIG0-1 and PORTA only after their probe on '
           f'every path, at that frame or look (Task 13; C7\'s look, LIVE\'s digit and the beeps\' '
-          f'looks behind Y bit 7, which only G sets, as they are: {reads} reads, {n} steps): '
+          f'looks behind Y bit 7, which only G sets, as they are, their down way to handover '
+          f'only through a P_GTIA again: {reads} reads, {n} steps): '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)

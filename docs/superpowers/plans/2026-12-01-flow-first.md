@@ -194,7 +194,7 @@ Free = FONTAT less the code's end. Each task records its banks' figures; a task 
 | DEADBK (stage B) | 2,698 | | 2: -30; 3: -20; 6: `P_PIAF`, `sbns` -700; 14: stuck sample and warning -150 | 1K |
 | stage A's banks 7-9 | 310 | | 3: -20; 6: `ch_pia` out +80; 14: `R_STUCK`, row 13 -40; 15: `R_PLAYS` -10; 16: 16 passes -100 | 100 (d3 17's `R_PCOL`) |
 | the console bank | about 5.5K | | 8: routing -100; 11: results page -400 (it took -2,000) | 2K (ruling T11-2: was 3K; no later task here touches it) |
-| a turn's display bank | 3K+ | | 3: -20; 9: `P_PIAF`, the PIA's code -300; 10: `lineshow.asm` -500; 13: -150 | 1K |
+| a turn's display bank | 3K+ | | 3: -20; 9: `P_PIAF`, the PIA's code -300; 10: `lineshow.asm` -500; 13: -150 | 1K; the four XL/XE display banks (`RIDTB_XC0`-`RIDTB_XF0`) 600 (ruling T12-1: a bank move only if Tasks 13-15 need more than ~150 there) |
 | the word banks | (full) | | 12: +5 bytes a page; C7's stop is today's size | if they grow, `CHIPBK` and `KBBK` move (C15) |
 | cartridge bank 0; the system banks; KBBK | 354; 130, 73; 2,994 | | 7, 17-21: move code to new banks rather than shave | |
 
@@ -742,7 +742,7 @@ Mike: "if pokey is bad can you still talk in the console instead". The word play
 
 **Interfaces:**
 - Each sample goes to both outputs (F7).
-- With POKEY out the phrases play on the speaker: the speaker's pause 1, and the turns' lines.
+- With POKEY out the phrases play on the speaker: at the code's end (SPKBK2), and the turns' lines with no RAM (ruling T12-2: with the RAM good the turns' lines are not spoken; a follow-up task designs it).
 - A word stops only on C7's read; START and fire are read between words.
 - `P_WSYNC fail` (A, X): VCOUNT steps once per two WSYNCs on 16 tries, counted.
 

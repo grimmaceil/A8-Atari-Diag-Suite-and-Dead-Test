@@ -23,6 +23,12 @@ name, and every screen shows it at the right of the title bar.
       line is spoken (the known gaps `wd-nogtia-words`, `-xe` cured). A
       keyboard key goes on, and the stick gives SELECT and OPTION; the keys
       row says `KEY=GO ON  SELECT=TONES  OPTION=FLASH`.
+    - A GTIA lost in the middle of the speaker's round (POKEY there, its
+      timer 4 dead, say) no longer goes on by itself either: the beeps'
+      own quick looks at START and fire, read between two of the chip
+      checks, now hand a press to the next check first (the beep cut
+      short), which finds GTIA gone (Task 13's review I3; before, a
+      400/800 went on at once, every time).
     - POKEY bad (its keyboard untrusted) and GTIA bad too: a stick pushed
       left or right goes on (the last resort: plug a joystick in). With
       POKEY out nothing is read, as before (F14).

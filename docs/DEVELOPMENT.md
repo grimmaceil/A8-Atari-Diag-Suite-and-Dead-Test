@@ -263,9 +263,11 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run from bank 4 to bank 109, test 2's, with the chip probes,
-is 110, the dead test's speaker bank 111, the bad-PIA round's two 112
-and 113 and the speaker's second 114 in this build; banks 115-127 hold the tail alone) and writes a `.car` of type 75 beside the `.bin`, the same
+test's banks run from bank 4 to bank 110, test 2's (`KBBK`), with the
+chip probes, is 111, the dead test's speaker bank (`SPKBK`) 112, the
+bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 113 and 114 and the speaker's
+second (`SPKBK2`) 115 in this build; banks 116-127 hold the tail alone)
+and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
 simulator runs (`deadtest.py --layout` checks its type and that the two
@@ -455,14 +457,14 @@ tail):
 | 21-79 | its other read banks (`tools/mkrread.py`, `RIDB_<name>`: each ROM turn's own from `RIDB_<T>_1`, the XL/XE turns' shared chains, `RIDB_XSH_<i>`; the last five, 75-79, the machine test's, `RIDB_MCH_<i>`) |
 | 80 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
 | 81 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
-| 82-87 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0+ANT+GTI, 46 lines, and OF0+POK+PIA, 45). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
-| 88-109 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 22 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 110 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 111 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 112 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 113 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 114 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2). No font, no display list: entered with the screen off |
-| 115-127 | free (13) |
+| 82-88 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0, 41 lines, OF0+ANT+GTI+PIA, 35, and POK, 15: seven since the flow-first plan's Task 13, `PS_KEYS`'s `P_GTIA`s; six from BB1 to then). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
+| 89-110 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 22 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 111 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 112 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 113 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 114 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 115 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2). No font, no display list: entered with the screen off |
+| 116-127 | free (12) |
 
 The bank-budget study's BB1 freed three banks with no
 change to what anything does: the "hello" went from bank 4 into the
@@ -974,6 +976,13 @@ failing.
   `NOPIA`), or a bit that says "this round's PIA failed" carried through
   the turns, which have none free (Y: the line, the fresh bit, the hold;
   S: bank 1's result).
+  GTIA's console port the same way (the flow-first plan's Task 13): one
+  that passes `P_GTIA` by chance (a varying bus, 1 time in 2^24 a probe) is
+  taken for good for that frame's or that look's reads only; one lost
+  between two of the speaker's looks costs one beep, cut short at the
+  beep's look that read the bus's START (since Task 13's review I3 that
+  look asks `spk_k` first, never `handover`: **The speaker's round**, in
+  the Task 13 section).
 Checks (`deadtest.py`; NOPICK with the RAM good): `np-rom-a0`, `-a1` and
 `-xl` (the RAM good, A0 or A1 at 0: the OS named, `PIA        BAD:
 REGISTER SELECT` spoken "pia bad" right after it, before the next round,
@@ -1671,8 +1680,24 @@ and stick 1's fire, 17 cycles, with Y bit 7 set) can't probe:
   set with bit 7 clear mean nothing was held at the last look, so the
   change of mode keeps it right. With POKEY out nothing is read (F14; the
   POKEY-out design's D9: the last resort too).
-A GTIA that dies in the middle of a beep is met at the next look: until
-then that beep's looks read the bus (bounded: one note or gap).
+A GTIA that dies between two of `spk_k`'s looks (bit 7 set at the last)
+reads the bus at the beeps' own looks, a 400/800's START down every time
+and a varying bus's 3 times in 4: before the fix round of Task 13's
+review (I3) such a look went straight to `handover`, and the round went on
+by itself (`--pokeyt4dead --nogtiaat 9`: at 9.01 s, every BUS800 seed and
+the fixed bus; an XL's $FF reads START up). Now a look that reads START or
+fire down jumps to `spk_k`'s look at once (`SPKTONE`'s to `spk_nd`, the
+border back first; `spk_sil`'s to `sq_kn`, from a gap or a pause alike):
+the note or gap cut short, `P_GTIA` asked, failing takes bit 7 out (the
+next position: the code plays on, one beep shorter), answering goes on by
+`CONDOWN` and `PRESS` as before (a real press about 1 ms later). The
+looks keep their 17 cycles and their bytes (a jump's target, no room
+taken). Checks `in-spk-gtia-late*` (BUS800 seeds 1-6, a 400/800's fixed
+bus, XE3, XL3 a cover, and SPKNPBK's `-np`, `-np-800`): no hand-over and
+the speaker bank's stay as a round whose code plays through (12.4-13.2 s;
+SPKNPBK 15.3-16.2 s), which also catches a `spk_k` that kept bit 7 with
+GTIA failing (every later beep cut at its first look: the stay ends near
+9.1 s).
 
 **Row 22 by the groups** (C18): with the RAM passed `DT_KEYS` (`ANY
 KEY=GO ON ...`) with GTIA's port answering, else `DT_KEYS_KEY` (`KEY=GO
@@ -1702,7 +1727,10 @@ always-taken one, keeps only its own paths): each read of SKSTAT, CONSOL,
 TRIG0-1 or port A ($D300 read as DDRA, the store, is no port A) needs its
 fact on every path, but C7's look (a key without SHIFT: its own probe),
 LIVE's console digit (shown, never acted on) and the beeps' looks (behind
-Y bit 7, which the walk checks only G sets in SPKBK and SPKNPBK).
+Y bit 7, which the walk checks only G sets in SPKBK and SPKNPBK; and their
+down way, the `JMP` after the look's `BCS`, marks the path `L`, which only
+a `P_GTIA` asked since, its ok or its fail way, takes away: `L` at
+`HANDOVER` fails, the review's I3, RED on 2a575a8 in SPKBK and SPKNPBK).
 `static_ybit6`: bit 6 set, tested and cleared only in `tick` and `spk_k`.
 
 **Room** (the bank moves: ruling T11-5 for the show bank, T11-2 for SPKBK;
@@ -1717,7 +1745,8 @@ plain banks seven, not six (`PS_KEYS`'s twelve `P_GTIA`s: `OD8`+`OE0`,
 `dtop`. Bytes free, before -> after: the show bank 332 -> 483 (floor 300),
 the XL/XE display banks 754 -> 634 (floor 600, ruling T12-1), SPKBK 1,040
 -> 1,030 (floor 1K), NOPIABK 1,730 -> 1,606, SPKNPBK 1,805 -> 1,694, SPKBK2
-7,302 -> 6,536; 12 banks free (was 13).
+7,302 -> 6,473 (the build's own line: `$BF00` less the bank's end, the
+speech tables `st_*` after `s2_end` included); 12 banks free (was 13).
 
 **The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
 phase 1): **gone since the flow-first plan's Task 8** (call C11). It
@@ -1815,8 +1844,10 @@ and the quiet (`spk_sil`, half units: doom's 1.4 s is 172 of them, past
 a quarter count's 255) are counted loops in A and X,
 each kept inside one page (`NOCROSS`: a branch to another page costs a
 cycle); Y keeps the position. A fresh START or fire (Y bit 7, set between
-beeps when none is down and `RAMOK`) goes on (SPKBK's own `handover`),
-looked at once a period and once a half unit. No RAM: after the code
+beeps when none is down and `RAMOK`), looked at once a period and once a
+half unit, ends the beep at `spk_k`'s look, which asks GTIA again before
+it goes on (SPKBK's own `handover`; the flow-first plan's Task 13, its
+review's I3). No RAM: after the code
 the ROM phase's turns (`spk_end`, as with POKEY out: the specific-diagnoses
 plan's Task D2, see [POKEY's parts named](#pokeys-parts-named); before it,
 round after round, never the ROM phase, "its lines are timed on POKEY
@@ -2253,13 +2284,17 @@ RAM fault is over-voltage, and the RAM's line must stay on the screen.
 - With POKEY out and the PIA bad the first screen is `sp_dvo` too (two
   parts), then `sp_dlo` as before.
 
-**What it doesn't cure** (the flow-first plan's Tasks 8-9, the bad-PIA
-round): with GTIA or the PIA out on a varying bus SELECT, OPTION and the
-sticks read pressed at random. The screen is off three frames in four
-and the tune starts again and again, so the round never reaches its
-pause or its next round (`ov-800-*` look for row 20 for 60 s). The line
-is spoken once, at power-on, and the fault core's GTIA-out screen is
-blank: there the words are all there is.
+**What it didn't cure** (when Task D1 was built): with GTIA or the PIA
+out on a varying bus SELECT, OPTION and the sticks read pressed at
+random. The screen was off three frames in four and the tune started
+again and again, so the round never reached its pause or its next round
+(`ov-800-*` look for row 20 for 60 s). The line was spoken once, at
+power-on, and the fault core's GTIA-out screen is blank: there the words
+are all there is. Cured since: the PIA's part by the flow-first plan's
+Tasks 8-9 (a bad PIA's round reads no stick: NOPIABK), GTIA's by its
+Task 13 (START, SELECT, OPTION and fire read only after `P_GTIA` passes
+at that frame or look: the round plays through, `in-nogtia-*`,
+`nopress-nogtia-*`, `noreset-nogtia-*`).
 
 **Room** (bytes free before the font, before and after):
 
@@ -3073,8 +3108,14 @@ before the hold).
     - `spk_k`, between beeps, asks `P_POKEYOUT` before any read: out,
       `sq_ko`, the next position, nothing read. Y bit 7 is then never
       set, so the beeps' own looks (SPKTONE, `spk_sil`) read nothing
-      either. (Y bit 6 stays free for Task 13, so "out" is not kept in
-      Y: `static_ybit6`.) It asks, and reads the keys, once a position,
+      either. (A POKEY lost in the middle of a round keeps a bit 7 set
+      before: a look that then reads START or fire down comes to `spk_k`
+      since Task 13's review I3, whose `P_POKEYOUT` sends it to `sq_ko`,
+      the beep cut and nothing read, so a START held there cuts each
+      beep at its first look until it is let go; before, the look went to
+      `handover`, whose gate sent it to the next round. The code's end
+      asks again: SPKBK2.) (Y bit 6 stays free for Task 13, so "out" is
+      not kept in Y: `static_ybit6`.) It asks, and reads the keys, once a position,
       after the note (before Task P2 the keys were read after the gap
       too): on a $FF bus the probe takes 17 ms, and twice a position it
       made each gap 35 ms longer, past `spknotes`' two frames
@@ -3304,8 +3345,9 @@ before the hold).
       `ANYKEY` (START and fire stop no word now, so they don't skip a
       phrase either). Still with no RAM anywhere only: a turn with RAM is
       silent (the show bank's `spk_n` can't tell a turn's node from its
-      own phrases' with RAM; F14's turns with RAM good stay silent: for a
-      ruling, not built).
+      own phrases' with RAM; F14's turns with RAM good stay silent: ruling
+      T12-2, "no RAM only" is the design for now, a follow-up task after
+      Task 13 designs a mark in proved RAM for it).
     - **`P_WSYNC fail`** (A, X; `probe.asm`; call C6): one line sync a try
       and VCOUNT read by the instruction right after it, before its step at
       cycle 111 (VCOUNT counts lines in twos, so from line to line it
@@ -3326,7 +3368,7 @@ before the hold).
       (5 cycles of code between them, the `nop`s: else the two are one
       sync), and the read starts within 20 CPU cycles of the wait's end
       (the frame's end arm, the longest, now 18: it was 23, past the
-      step). Task 12's first build broke the first two at 4x: a good ANTIC
+      step). Task 12's first build broke all three at 4x: a good ANTIC
       failed from 2,549 of 3,456 starts in `wd-wsync-turbo`, and in the
       flow XL3 lost XD8's line, a 400/800 the code's end and three lines.
       At 8x and up two stores can still be one sync (the dead test wants
@@ -3462,21 +3504,24 @@ before the hold).
   A node its page hasn't (`rsw` 0: never sent) ends the ROM phase
   (`RIDEND`). The build stops if a turn doesn't fit a page, if there are
   more than four pages, if a line has no phrase or a word is missing.
-- **Test 1's self-check** covers the dead banks 4-87 (`DEADCODE` = 5 +
-  `RIDN`: every bank of the dead test and its ROM phase, the six plain
-  banks, 82-87, with them since BB2, which took six read banks out in
-  the same task: 84 before and after, so its time and the looks of the
-  fourteen checks timed after it stayed, `build_car`'s note;
-  `self-poke-plain` changes a byte of the last plain bank;
+- **Test 1's self-check** covers the dead banks 4-88 (`DEADCODE` = 5 +
+  `RIDN`: every bank of the dead test and its ROM phase, the plain
+  banks, `RIDPB_0`-`RIDPB_6` (82-88), with them since BB2, which took six
+  read banks out in the same task: 84 before and after, so its time and
+  the looks of the fourteen checks timed after it stayed, `build_car`'s
+  note; the flow-first plan's Task 13 made the plain banks seven:
+  `DEADCODE` 85, one bank's time more, 0.23 s, and the bench passed with
+  it; `self-poke-plain` changes a byte of the last plain bank;
   the words are data; the "hello" is in the speech bank since BB1, so
-  inside its CRC32): 90 banks with the suite's three, the chips' bank
-  (`CHIPBK`, D3's FX5: test 2's since BB1, 110 in this build, so read
+  inside its CRC32): 91 banks with the suite's three, the chips' bank
+  (`CHIPBK`, D3's FX5: test 2's since BB1, 111 in this build, so read
   twice),
-  test 2's (`KBBK`, 110: D3's FX9) and the dead test's speaker bank
-  (`SPKBK`, 111, the last checked: the flow-first plan's Task 1), 20 s
+  test 2's (`KBBK`, 111: D3's FX9) and the dead test's speaker bank
+  (`SPKBK`, 112, the last checked: the flow-first plan's Task 1), 20 s
   of them on the
   8 Mbit (its line from 76.15 s after power-on in the simulator,
-  measured with SPKBK counted), with
+  measured with SPKBK counted, before Task 13's seventh plain bank: a
+  bank's 0.23 s later now), with
   the cartridge's
   table CRC32 and its bank counter (see
   [The ROM test's self-check](#the-rom-tests-self-check)).

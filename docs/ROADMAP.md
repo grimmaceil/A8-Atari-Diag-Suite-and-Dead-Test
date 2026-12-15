@@ -81,17 +81,19 @@ words on the speaker, the final review), and takes their colour table and the sp
   13 (each input read only after its chip answers: GTIA out no longer goes on by itself or
   restarts the code on SELECT's noise, a keyboard key goes on and the stick gives SELECT and
   OPTION; POKEY's keyboard and GTIA both bad, a stick left or right goes on; a PIA that lets go
-  mid-round is caught at the next frame; SELECT and OPTION on a new press only; built and
-  checked, for the next deploy, v0.16.21). Task 10 was built early, as the POKEY-out plan's P1.
+  mid-round is caught at the next frame, and a GTIA lost in the middle of the speaker's beeps at
+  the next beep; SELECT and OPTION on a new press only; built and checked, for the next deploy,
+  v0.16.21). Task 10 was built early, as the POKEY-out plan's P1.
 - **On `_diag`:** v0.16.20 (Task 12: the words on the console speaker too; Task 13 is built, not
   yet deployed).
 - **Next:** Task 13's review and deploy (v0.16.21), then Tasks 14-22: stuck inputs, going on by
   itself, the ROM stability (16 passes), the suite. For Mike's hands (Task 13): on the 800 and the
-  800XL, START, SELECT, OPTION, fire, the stick and a key still work in the dead test (a good
-  GTIA passes the new console-port check); on the MiSTer with "GTIA out", a key goes on. For
-  Mike's ear (Task 12): the words on the 800's own speaker and in the 800XL's TV sound with POKEY
-  good and with "POKEY out" on the MiSTer; POKEY's words with the pin against v0.16.19's
-  (`word-previews/speaker/`).
+  800XL, the dead test's row 22 says `ANY KEY=GO ON SELECT=TONES OPTION=FLASH` (a good GTIA
+  passes the new console-port check; `KEY=GO ON ...` there would mean a console line rises too
+  slowly for it), and START, SELECT, OPTION, fire, the stick and a key still work; on the MiSTer
+  with "GTIA out", a key goes on. For Mike's ear (Task 12): the words on the 800's own speaker and
+  in the 800XL's TV sound with POKEY good and with "POKEY out" on the MiSTer (the pin stays on
+  both: his ruling T12-3).
 - **The bench (2026-12-06 to 12-11):** the build and every suite run on a pool of machines
   (`python tools/bench.py --build`: every suite in about 5 minutes, was 73; `--deploy` too to deploy),
   and the MiSTer fault core's GHDL simulation runs there too, many cases at once. See `docs/DEVELOPMENT.md`,

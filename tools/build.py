@@ -491,7 +491,7 @@ def build_car(fast):
     Test 1's self-check (DEADCODE: t_rom.asm) runs from DEADBK to the
     last plain bank: every program bank of the dead test and its ROM phase
     (DEADN + RIDN; the word banks after them are data, not counted). The
-    plain banks (the flow-first plan's Task 10: the ROM phase's last six,
+    plain banks (the flow-first plan's Task 10: the ROM phase's last,
     RIDPLAIN; each with its CRC32 in its tail as every dead bank, mkcar.py)
     are counted since the bank-budget study's BB2, the task that took six
     banks out of the ROM phase (the go bank: one for the seven ROM turns'
@@ -499,9 +499,11 @@ def build_car(fast):
     count 90 and the time (0.23 s a bank) with them, and with it the
     looks of the fourteen checks that are timed after the self-check
     (deadtest.py's self-*, game-*, ho-gtiadead-final; carttest.py's
-    t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl). Since BB1 the
-    chips' bank is test 2's (CHIPBK = KBBK): the self-check reads that
-    bank twice.
+    t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl). The flow-first
+    plan's Task 13 made the plain banks seven (RIDPLAIN, below): DEADCODE
+    85, the count 91, one bank's time more (the bench passed with it).
+    Since BB1 the chips' bank is test 2's (CHIPBK = KBBK): the self-check
+    reads that bank twice.
     The screens' font is the suite's own (fonts(); no OS ROM routine or
     font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
     bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM

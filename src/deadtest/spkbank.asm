@@ -154,12 +154,14 @@ sk_pp	ldx #T_PAUSE
 ; port answering at the last look (with the RAM passed only), bit 6 the
 ; fresh bit (spk_k: SELECT's and OPTION's, or with GTIA failing every
 ; input's), bits 1-5 the position, bit 0 the note (0) or the gap after it
-; (1). A fresh press (START or fire with bit 7 set) goes on (handover),
-; looked at once a period of a tone and once a half unit of quiet (stick
-; 1's fire: their 17 cycles; both sticks' at spk_k). Between beeps (spk_k,
-; after each note): the inputs, each read only after its chip answers (the
-; flow-first plan's Task 13). With the RAM bad it never goes on: round
-; after round.
+; (1). A fresh press (START or fire with bit 7 set) is looked at once a
+; period of a tone and once a half unit of quiet (stick 1's fire: their 17
+; cycles; both sticks' at spk_k), and one read down cuts the beep short
+; for spk_k's look, which asks GTIA again before it goes on (a GTIA that
+; failed since the last look reads the bus there: Task 13's review I3).
+; Between beeps (spk_k, after each note): the inputs, each read only after
+; its chip answers (the flow-first plan's Task 13). With the RAM bad it
+; never goes on: round after round.
 ; The tones: AUDF n's pitch, POKEY's 63921 / 2(n + 1) Hz, a half period of
 ; 28 x (n + 1) CPU cycles; the lengths: the tune's, in its units (256 scan
 ; lines, 16.3 ms), a tone's 256 periods at most (a long beep's 0.58 s, not
@@ -461,8 +463,10 @@ sp_gq	SG_SP_GQ
 	.endif
 
 ; spk_sil: X half units (128 scan lines' time, 8.2 ms) of quiet, a
-; counted loop in A; a fresh press goes on, looked at once a half unit.
-; Then spk_k. Uses A and X. (In one page: SPK_SILN bytes.)
+; counted loop in A; a fresh press, looked at once a half unit, ends it at
+; spk_k's look (sq_kn: GTIA asked again before START or fire goes on; from
+; a gap or a pause alike, Y's bit 0 as it is). Then spk_k. Uses A and X.
+; (In one page: SPK_SILN bytes.)
 SPK_SILN = 55
 spk_sil	NOCROSS SPK_SILN
 sq_s0	sec			; (sbc #1 from 1 up never borrows: C stays set)
@@ -476,7 +480,7 @@ sq_1	:27 nop
 	and TRIG0
 	lsr
 	bcs sq_qn
-	jmp handover
+	jmp sq_kn		; (one down: spk_k's look, P_GTIA first)
 sq_qn	dex
 	bne sq_q
 	jmp spk_k
@@ -486,9 +490,10 @@ sq_qn	dex
 
 ; SPKTONE audf: the speaker's tone at AUDF audf's pitch, X periods (0:
 ; 256): CONSOL bit 3 high, then low, each half a counted loop in A
-; (SPK_IT cycles a turn). After each period a fresh press goes on (the
-; keys' look takes SPK_KEY cycles of the low half). Then spk_nd. Uses A
-; and X. (In one page: SPK_TN bytes.)
+; (SPK_IT cycles a turn). After each period a fresh press is looked at (the
+; keys' look takes SPK_KEY cycles of the low half): one down ends the note
+; there (spk_nd: the border back, then spk_k's look, P_GTIA before START or
+; fire goes on). Then spk_nd. Uses A and X. (In one page: SPK_TN bytes.)
 SPK_TN	= 56
 .macro SPKTONE
 	.if [28*[:1+1]-7]/SPK_IT>255 .or [28*[:1+1]-12-SPK_KEY]/SPK_IT<1
@@ -519,13 +524,13 @@ st_2	nop
 	nop
 	sbc #1
 	bne st_2
-	tya			; a fresh press: on
+	tya			; a fresh press: the note over, spk_k's look
 	bpl st_n
 	lda CONSOL
 	and TRIG0
 	lsr
 	bcs st_n
-	jmp handover
+	jmp spk_nd
 st_n	dex
 	bne st_p
 	jmp spk_nd
@@ -577,6 +582,11 @@ sq_nc	sta COLBK
 ;   bit 6 it starts from is safe so: GTIA answering, bit 6 goes out
 ;   whenever a go-on input is held with bit 7 clear, so bit 6 set with bit
 ;   7 clear means none was held at the last look.
+; A beep's own look that reads START or fire down (bit 7 set) comes in at
+; sq_kn at once, the note or gap cut short, never to handover: a GTIA lost
+; since this look last passed reads the bus there (a 400/800's START down
+; every time), so P_GTIA is asked here before either goes on (Task 13's
+; review I3; deadtest.py --static: static_inputs).
 ; Then SELECT (CONSOL, or a stick's down) plays the code again from the
 ; start, and OPTION (or up) turns the screen off while held, each on a
 ; fresh press only (Y bit 6: set when none is held, cleared by SELECT's
