@@ -133,7 +133,8 @@ def deploy_bumps():
     want, got = released(t, '0.16.2'), set(files(dep))
     if not want or got != want:
         bad.append(f'deployed {sorted(got)}, not the -v0.16.2 release files {sorted(want)}')
-    gaps = f'KNOWN GAPS ({len(KNOWN_GAPS)}): {" ".join(KNOWN_GAPS)}'
+    gaps = (f'KNOWN GAPS ({len(KNOWN_GAPS)}): {" ".join(KNOWN_GAPS)}' if KNOWN_GAPS
+            else 'KNOWN GAPS (0)')    # (build.py's own line with none listed)
     for line in (gaps, 'v0.16.2 deployed'):
         if line not in out.splitlines():
             bad.append(f'never the line {line!r}')

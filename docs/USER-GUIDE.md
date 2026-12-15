@@ -570,8 +570,14 @@ tests run; test 1 then names the chip's fault again.
 
 Either way, **SELECT** or down plays the code again from the start, and
 **OPTION** or up turns the screen off while held (the whole screen is the
-border's flashes). Neither ever goes on. On the 8 Mbit cartridge (v0.16.21)
-each acts on a new press only: one held from before, or stuck, does
+border's flashes). Neither ever goes on. On the 8 Mbit cartridge with
+bank 1 not proved (the keys row says `NO GO (BANK 1)` or `NO RAM`) SELECT
+or down while the tune plays starts the whole round again instead
+(v0.16.23): the RAM test, a second or two with the screen dark, then the
+code. Nothing is lost by it (nothing goes on there anyway), and it is the
+way out of a note that hangs (see **With POKEY out**, below). On the
+speaker's beeps it is the beeps again, as before. On the 8 Mbit cartridge
+(v0.16.21) each acts on a new press only: one held from before, or stuck, does
 nothing until it is let go (before, a held SELECT played the code's start
 over and over, so it never finished). That holds for the results and the
 code, and since v0.16.22 for the lines that follow with no RAM too (the
@@ -791,9 +797,13 @@ from before POKEY went: it can still say `POKEY OK` until the next round.
 A timer 4 that dies alone in the middle of such a count (POKEY still
 there) is caught after about 4 s with bank 1 good (the count is bounded
 in frames, kept in bank 1's RAM): the round starts again on the speaker,
-and the next round names `POKEY      BAD: TIMER 4`. **A known gap in this
-build:** with bank 1 not proved there is nowhere to keep that count, and
-the round stays on its note until the machine is turned off.
+and the next round names `POKEY      BAD: TIMER 4`. With bank 1 not proved
+there is nowhere to keep that count, and nothing ends the note by itself:
+press **SELECT** (or stick 1 down). There it starts the whole round again
+(v0.16.23; the keys row says `SELECT=TONES`): the note stops, the RAM is
+tested again, and the round finds timer 4 dead and plays on the speaker,
+its lines after it. (Up to v0.16.22 SELECT played the tune again there,
+the first note hung the same way, and only switching off ended it.)
 
 The beeps come out a little lower and longer than the tune's
 (the speaker's are timed by counting, and the machine's own memory
@@ -990,8 +1000,8 @@ about 3 s more (about 4.7 s in all when it isn't spoken). That covers:
 - POKEY going out in the middle of a round (the round starts again on
   the speaker, within a frame where it was timing a note or a hold on
   POKEY, else at the next round), or its timer 4 dying (with bank 1 good
-  within about 4 s; see **With POKEY out** above, and its known gap with
-  bank 1 not proved); with POKEY out altogether these lines are every
+  within about 4 s; with bank 1 not proved SELECT is the way out: see
+  **With POKEY out** above); with POKEY out altogether these lines are every
   round's, with their own bottom line, and no key is read;
 - an ANTIC whose line counter is stuck: the lines are readable now,
   and still spoken;
@@ -1047,7 +1057,8 @@ can't run without RAM.
   fire held down changes nothing: every line is spoken.
 - **SELECT** or down, while a line is on the screen (before its words or
   after them), starts the round again (the RAM test, then the tune); while
-  the tune plays, the tune again from its start.
+  the tune plays, the round again too (v0.16.23; before, the tune alone
+  from its start); while the speaker's beeps play, the beeps again.
   **OPTION** or up turns the screen off while held.
 
 **On an 800 with its boards out:** pull the RAM boards and switch on:

@@ -916,9 +916,12 @@ Today a key, START or fire held from power-on blocks every press, and a held SEL
   F6's second and third plays skip the RAM test (the count is in RAM).
 - `two-none-alone` (POKEY, GTIA and the PIA out) expects **no** hand-over: the POKEY-out design's
   line for this task (F14). Its F1 form is `two-t2-alone` (timer 2 dead, GTIA and the PIA out).
-- The carried-in gap is **not cured**: no stateless bound exists for `KBEAT`'s wait on timer 4 with
-  bank 1 not proved (dev, "Going on by itself: the next round's door"). `pk-t4from-noram`, `-xl`
-  stay in `KNOWN_GAPS`; a ruling is asked.
+- The carried-in gap has no automatic cure: no stateless bound exists for `KBEAT`'s wait on timer 4
+  with bank 1 not proved (dev, "Going on by itself: the next round's door").
+- **Fix round 1 (ruling T15-1, 2026-12-15):** its way out is by hand. With bank 1 not proved (S not
+  0) SELECT or stick down in the tune is the next round, not the code alone (`show.asm`'s `tk_s`:
+  `tsx`, `bne rn_e`; the show bank and NOPIABK). `pk-t4from-noram`, `-xl` press SELECT at 8 s and
+  pass: off `KNOWN_GAPS` (none left). With the RAM passed SELECT is as before (`in-select-ram`).
 
 **Model:** Opus (Fable from Dec 6, 5 pm).
 

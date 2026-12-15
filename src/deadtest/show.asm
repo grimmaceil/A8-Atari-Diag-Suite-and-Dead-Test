@@ -388,10 +388,38 @@ tk_h	tya			; one held: as none, unless fresh
 	lda CONSOL
 	and #2
 	bne tk_of
-tk_s	tya			; SELECT or down: the code again from the start,
+; (Ruling T15-1, the flow-first plan's Task 15, fix round 1: with bank 1 not
+; proved, S not 0, SELECT or down is the next round, rn_e, not the code alone.
+; There the counts have no watchdog (wd_in: nowhere to count), so a note or
+; gap whose timer 4 died in the middle of its count stays for good, the
+; heartbeat, timer 2, still beating: this press is its way out by hand (a
+; fault is never a dead end). The next round clears POKEY (main.asm's round:
+; the stuck voice off), tests the RAM again, and its P_TIMER finds timer 4
+; dead: the speaker's round. Nothing to lose with S not 0: no press goes on,
+; Y bit 7 is never set, and the ROM phase's lines take SELECT the same way
+; (romid/turn.asm, plain.asm: RIDEND). The fresh bit as before: Y is 0 at
+; the next round's tune, so a SELECT held is one round, not round after
+; round. rsnd and rn_e are here for the branch's reach: no jmp, 3 bytes, the
+; show bank at its floor.)
+tk_s	tsx
+	bne rn_e
+	tya			; SELECT or down: the code again from the start,
 	and #$80		; the fresh bit out (until all are let go)
 	tay
 	jmp skind
+; rsnd: spdone's ~2 s wait after a frame (and the keys; the heartbeat
+; first, as snd's, hb_m): when the time is
+; up, the next round (main.asm's round: the RAM test again, the code from
+; its start; Task 2). Y's position meanwhile is RS_Y's, 31: no
+; code reaches it (mksignals.py --positions: 31 positions at most, 0-30;
+; skind goes on to sdone past a code's end before any frame), so tick
+; tells the wait from the tune by it, not by a bit of its own (Y bit 6 is
+; tick's fresh bit: the flow-first plan's Task 13).
+RS_Y	= $3E			; (Y bits 0-5: position 31, the note)
+rsnd	KBEAT hb_m,2,4,wd_in	; (the heartbeat first, then the time: snd's look)
+rn_e	ldx #DEADBK		; done: the next round
+	ldy #0
+	jmp XBANK
 tk_of	lda #0			; OPTION or up: the screen off while held
 tk_od	sta DMACTL
 	LIVE			; the live input row, with a good page (its sticks
@@ -804,21 +832,9 @@ sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 ; spdone's quiet wait, rsnd: tick tells them apart by Y's position).
 rdisp	jmp tick
 
-	.ifndef STANDALONE	; (the standalone has no room for it)
-; rsnd: spdone's ~2 s wait after a frame (and the keys; the heartbeat
-; first, as snd's, hb_m): when the time is
-; up, the next round (main.asm's round: the RAM test again, the code from
-; its start; Task 2). Y's position meanwhile is RS_Y's, 31: no
-; code reaches it (mksignals.py --positions: 31 positions at most, 0-30;
-; skind goes on to sdone past a code's end before any frame), so tick
-; tells the wait from the tune by it, not by a bit of its own (Y bit 6 is
-; tick's fresh bit: the flow-first plan's Task 13).
-RS_Y	= $3E			; (Y bits 0-5: position 31, the note)
-rsnd	KBEAT hb_m,2,4,wd_in	; (the heartbeat first, then the time: snd's look)
-rn_e	ldx #DEADBK		; done: the next round
-	ldy #0
-	jmp XBANK
-
+	.ifndef STANDALONE	; (the standalone has no room for it; rsnd and rn_e,
+				; the wait after a round and the next round, are
+				; in tick, next to tk_s's branch)
 ; hb_m: the heartbeat missed (snd's or rsnd's KBEAT: timer 2's bit didn't
 ; fall since the last look, or the time's bit read wrong): POKEY's timers
 ; are gone in the middle of a count (POKEY lost: an XL/XE's bus reads $FF,
@@ -855,9 +871,10 @@ hb_m	lda #AUD_OFF
 ; taken as dead for the rest of the round, as a miss (hb_m: the round again
 ; from the console bank, whose P_TIMER then fails: the speaker's round).
 ; With bank 1 not proved there is nowhere to count (no register is free: Y
-; the tune's state, A and X the kernel's each frame): that wait stays
-; unbounded, a known gap (deadtest.py's KNOWN_GAPS: pk-t4from-noram,
-; -xl). Uses X.
+; the tune's state, A and X the kernel's each frame; no stateless bound
+; exists, Task 15's finding): that wait has no end of its own, and its way
+; out is by hand, SELECT or stick down: the next round (tick's tk_s, ruling
+; T15-1; deadtest.py's pk-t4from-noram, -xl, -down). Uses X.
 WD_AT	= $0400+$40C
 wd_go	RAMOK wg_y
 	jmp frame

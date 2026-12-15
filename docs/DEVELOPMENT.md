@@ -728,7 +728,9 @@ screen's heartbeat). Task 11's fix round 1 pinned two new ones,
 `pk-t4from-noram`, `-xl` (timer 4 dying in the middle of a count with
 bank 1 not proved: see "The rest of Task 11"), for Task 15 to cure
 (ruling T11-4); Task 15 found no bound that keeps nothing (see "Going on
-by itself: the next round's door"): they stay, a ruling asked.
+by itself: the next round's door"), and its fix round 1 cured them by
+hand (ruling T15-1: with bank 1 not proved SELECT is the next round): none
+is left.
 Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
 `ridx-pia-a0` (its C and D turns' words rewritten to call C10: no turn
 speaks its own phrase in a bad-PIA round). Task 9 took off the other
@@ -1975,7 +1977,7 @@ door too: with no input left it goes on there, with GTIA out it counts a
 play. A pass whose GTIA port stops answering during its hold shows its
 results three times before it goes on (F6 asks the probe, not the
 verdict). `--gtiadead` (GTIA's chip test failing, its console port
-answering) is no F6: START still goes on. **Still a known gap:**
+answering) is no F6: START still goes on. **No automatic way out of**
 `pk-t4from-noram`, `-xl` (timer 4 dying in the middle of a count with
 bank 1 not proved): ruling T11-4 gave it to this task as "a stateless
 bound", and none exists: the look comes once a frame, a bound needs a
@@ -1986,7 +1988,43 @@ S is bank 1's mask; POKEY's only spare timer while a note sounds is 8 bits
 timers 3+4; a second 16-bit count needs both pairs and leaves no voice);
 and a count kept in a chip's latch is flow state in a chip under test
 (the plan's constraint; the PIA's port A reads its pins, port B is the
-XL's memory controller). Asked for a ruling; the entries say so.
+XL's memory controller).
+
+**The way out by hand** (fix round 1, the coordinator's ruling T15-1: a
+fault is never a dead end, and a manual out is the only one F5 allows).
+With bank 1 not proved (S not 0) SELECT, or stick 1 down, in the tune is
+the next round, not the code alone: `show.asm`'s `tk_s` begins `tsx`, `bne
+rn_e` (the show bank and NOPIABK, the same source), and `rn_e` is the
+round's own end (DEADBK's phase with Y 0, where the door, S not 0, goes
+straight to `round`). `round` clears POKEY, so the stuck voice stops; the
+RAM is tested again; the round's `P_TIMER` finds timer 4 dead and the
+speaker's round plays, its turns after it. Nothing is lost with S not 0:
+no press goes on there, Y bit 7 is never set, and the ROM phase's lines
+already take SELECT as the next round (`RIDEND`). The fresh bit holds as
+before (Y is 0 at the next round's tune): a SELECT held is one round. With
+S 0 the two instructions fall through to the code as it was: the code
+alone. The speaker's rounds (SPKBK, SPKNPBK: `sq_st`) are untouched: no
+count there waits on timer 4, and SELECT is the beeps again with or
+without RAM.
+- `rsnd` and `rn_e` moved up into `tick`, after `tk_s`'s `jmp skind`, for
+  the branch's reach: 3 bytes, where a `jmp` would be 6. The show bank's
+  room stays 303 (the 3 bytes came out of the 4-byte alignment before the
+  `DT_` table, which was 3 and is 0: the next byte there costs 4), NOPIABK
+  1,394; every other bank byte-identical (126 of 128; the two differ
+  widely, by the move's addresses).
+- Measured (sim.py, `--ram 0 --pokeyt4from 4`, SELECT at 8 s): no round
+  before the press, the round at 8.01 s, the speaker's round from 9.60 s
+  (its line by 10.0 s), the PIA's line at 55.0 s (XL3 61.0 s). Bank 1 bad
+  under good RAM (`--stuck 1:5:0`): the round at 8.01 s. With the RAM
+  passed (`--stuck 2:5:0`): doom.3 at 8.71 s and no round before the
+  code's own at 23.53 s, the same on 2f98f9c's image (screens, bank log
+  and voice 1 identical).
+- Checks: `pk-t4from-noram`, `-xl` (off `KNOWN_GAPS`: none left; they
+  press SELECT: `roundsin()`, the speaker's line, the PIA's),
+  `pk-t4from-noram-down`, `in-select-noram-held` (one round, then the code
+  and no round by 50 s), `in-select-b1bad`, and the cover `in-select-ram`.
+  Mutant: `tk_s` without the two instructions: the first five FAIL (no
+  round at the press), the cover passes.
 
 Room (bytes free, before -> after): the first dead bank 1,048 -> 1,035
 (floor 1K), the show bank 363 -> 303 (floor 300: row 22's line, 44 bytes,
@@ -3549,9 +3587,10 @@ before the hold).
         round's stage A names `BAD: TIMER 4`. A named write below $A000
         (`static_show_stores`: `WDOG`). With bank 1 not proved there is no
         free state (Y the tune's, A and X the kernel's every frame): a
-        known gap, `pk-t4from-noram`, `-xl` (`--ram 0 --pokeyt4from 4`),
-        for the flow-first plan's Task 15 (ruling T11-4), which found no
-        bound that keeps nothing: still a gap, a ruling asked. Checks:
+        known gap then, `pk-t4from-noram`, `-xl` (`--ram 0 --pokeyt4from
+        4`), for the flow-first plan's Task 15 (ruling T11-4), which found
+        no bound that keeps nothing; its fix round 1 gave it a way out by
+        hand (ruling T15-1: SELECT there is the next round). Checks:
         `pk-t4from-pass`, `-xl` (`--pokeyt4from 6`, in the pass's hold).
       - `hb_m` in `NOPIABK` goes to the next round (DEADBK), not to the
         console bank's routing again, where an intermittent PIA could pass
@@ -6267,9 +6306,11 @@ left, `pk-late-pass-xl-nokey`, which Task 11 cured (the RAM screen's
 heartbeat). Task 11's fix round 1 pinned two, `pk-t4from-noram`, `-xl`
 (timer 4 dying in the middle of a count with bank 1 not proved), given to
 the flow-first plan's Task 15 (the coordinator's ruling T11-4), which
-found no stateless bound for them (its section above): a ruling asked.
+found no stateless bound for them (its section above); its fix round 1
+cured them by hand (ruling T15-1: the checks press SELECT, which with
+bank 1 not proved is the next round).
 Task 12 pinned two more, `wd-nogtia-words`, `-xe` (GTIA out with no RAM:
-the tune restarted on SELECT's noise), which Task 13 cured (P_GTIA): two
+the tune restarted on SELECT's noise), which Task 13 cured (P_GTIA): none
 left.
 
 Four suites run built images in the simulator: `disktest.py`,

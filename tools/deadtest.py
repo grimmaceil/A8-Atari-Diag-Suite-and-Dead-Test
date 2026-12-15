@@ -1313,6 +1313,18 @@ LINEROW = re.compile(r'^ ?\d+\|((?:OS \$[0-9A-F]{4} |(?:ANTIC|GTIA|POKEY|PIA) {2
 KERNELROW = re.compile(r'^ 9\|(?:OS \$[0-9A-F]{4} |(?:ANTIC|GTIA|POKEY|PIA) {2,})', re.M)
 
 
+def roundsin(t0, t1, n):
+    """('fn', ...): from t0 to t1 s the cartridge enters DEADBK (the round's
+    start: rounds()'s log) n times, no more and no fewer."""
+    return ('fn', t1, functools.partial(_roundsin, t0, t1, n))
+
+
+def _roundsin(t0, t1, n, screens, events, out):
+    at = [t for t, b in carlog(out) if b == DEADBK and t0 <= t <= t1]
+    return [] if len(at) == n else [
+        f'from {t0} to {t1} s: DEADBK (bank {DEADBK}) entered {len(at)} times ({at}), not {n}']
+
+
 def carlog(out):
     """sim.py's cartridge: line as [(s, bank)] (a bank switched in)."""
     m = re.search(r'^cartridge: (.*)$', out, re.M)
@@ -4525,15 +4537,43 @@ CHECKS = {
     # good, timer 4 dead from 6 s in the pass's hold, the round starts again
     # as the speaker's (POKEY's timer 4 taken as dead), and the next round's
     # stage A names it (BAD: TIMER 4); no hand-over. With no RAM (timer 4
-    # dead from 4 s, in the code's tune) there is nowhere to count: a known
-    # gap (KNOWN_GAPS)
+    # dead from 4 s, in the code's tune) there is nowhere to count, and no
+    # stateless bound exists (Task 15's finding, ruling F5): the note stays
+    # (no round by 7.9 s), and the way out is by hand (ruling T15-1, Task
+    # 15's fix round 1; until then a known gap): with bank 1 not proved
+    # SELECT, or stick 1 down, is the next round, not the code alone
+    # (show.asm's tk_s). Pressed at 8 s: the round at once (8.01 s; main.asm's
+    # round turns the stuck voice off), its probes find timer 4 dead: the
+    # speaker's round (its line by 10.0 s; -down 10.5 s), its turns, the
+    # PIA's line (55.0 s; XL3 61.0 s). SELECT held from there
+    # (in-select-noram-held): the one round, then the code (bank 1's long
+    # beep, 72) and no round again by 50 s (the fresh bit: Y 0 at the next
+    # tune's start). Bank 1 bad with RAM above it (in-select-b1bad: S not 0
+    # too): the round at the press. With the RAM passed (in-select-ram, a
+    # cover: bank 2's D5 stuck) SELECT is the code alone as before: the
+    # doom's third note (172) at 8.71 s, no round before the code's own
+    # (23.53 s)
     **{f'pk-t4from-pass{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4from', '6'],
                               [rounds(1, 60), ever(re.escape(pokline(8)), 60),
                                ('out', '!hand-over at', 60)])
        for x, m in (('', []), ('-xl', XL3))},
-    **{f'pk-t4from-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeyt4from', '4'],
-                               [rounds(1, 60), ever(re.escape(chipline('PIA', 'OK')), 60)])
+    **{f'pk-t4from-noram{x}': ('diag-cart-8mbit.car',
+                               m + ['--ram', '0', '--pokeyt4from', '4', '--con', 'SELECT:8'],
+                               [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
+                                ever(re.escape(SPKLINE), 12),
+                                ever(re.escape(chipline('PIA', 'OK')), 70)])
        for x, m in (('', []), ('-xl', XL3))},
+    'pk-t4from-noram-down': ('diag-cart-8mbit.car',
+                             ['--ram', '0', '--pokeyt4from', '4', '--joy', 'DOWN:8:0.3'],
+                             [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
+                              ever(re.escape(SPKLINE), 12.5)]),
+    'in-select-noram-held': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:8:999'],
+                             [roundsin(8, 8.5, 1), roundsin(8.5, 50, 0),
+                              ('ev', 8.5, 16, 0xD200, 72, 'min', 1)]),
+    'in-select-b1bad': ('diag-cart-8mbit.car', ['--stuck', '1:5:0', '--con', 'SELECT:8'],
+                        [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1)]),
+    'in-select-ram': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--con', 'SELECT:8'],
+                      [roundsin(0.1, 20, 0), ('ev', 8, 9.5, 0xD200, 172, 'min', 1)]),
     # ... with no RAM (a cover since the specific-diagnoses plan's Task D2:
     # the turns after the code; since Task 11 after the first pause's words,
     # spdone's P_TIMER): every line, the PIA's spoken, the rounds go on
@@ -6501,29 +6541,15 @@ CHECKS = {
 # rows blank), and rid-pia's store line is S's alone (a bad PIA keeps no
 # result). One left, Task 11's, which it cured (pk-late-pass-xl-nokey: the
 # RAM screen's heartbeat ends a pass's hold whose POKEY is gone): none.
-# Task 11's fix round 1 pinned two (timer 4 dying mid-count, no RAM), given
-# to the flow-first plan's Task 15 (the coordinator's ruling T11-4), which
-# found no stateless bound for them: still listed, a ruling asked.
-ONEROUND = ('by {} s: DEADBK (bank ' + str(DEADBK)
-            + ') entered 1 times (0.0 s): not 1 rounds after the first')
+# Task 11's fix round 1 pinned two (timer 4 dying mid-count, no RAM:
+# pk-t4from-noram, -xl), given to the flow-first plan's Task 15 (the
+# coordinator's ruling T11-4), which found no stateless bound for them
+# (the look is once a frame: a bound is a count of frames, or a second long
+# timer, and while a note sounds POKEY's only spare timer is 8 bits, 16 ms;
+# a count in a chip's latch is flow state in a chip under test). Ruling
+# T15-1 (Task 15's fix round 1) cured them by hand: with bank 1 not proved
+# SELECT, or stick down, is the next round; the two checks press it: none.
 KNOWN_GAPS = {
-    # Task 11's fix round 1 (ruling T11-3): timer 4 dying alone in the middle
-    # of a count with bank 1 not proved: the count's watchdog needs a byte of
-    # RAM (show.asm's wd_go, wd_in; with bank 1 proved cured: pk-t4from-pass),
-    # and no register is free (Y the tune's state, A and X the kernel's every
-    # frame). Pinned to its misses. The coordinator's ruling T11-4 gave it to
-    # the flow-first plan's Task 15 as "a stateless bound": Task 15 found
-    # none (the look is once a frame: a bound is a count of frames, or a
-    # second long timer, and while a note sounds POKEY's only spare timer is
-    # 8 bits, 16 ms; a count in a chip's latch is flow state in a chip under
-    # test): it stays, and Task 15 asks for a ruling (DEVELOPMENT.md, "Going
-    # on by itself: the next round's door")
-    **{n: ("Task 15 found no stateless bound on KBEAT's wait on timer 4 with bank 1 not "
-           "proved (rulings T11-3, T11-4, F5): a ruling asked",
-           'timer 4 dying in the middle of a count with no RAM: the round stays on its note',
-           [ONEROUND.format(60),
-            "by 60 s: never a line matching " + repr(re.escape(chipline('PIA', 'OK')))])
-       for n in ('pk-t4from-noram', 'pk-t4from-noram-xl')},
     # (The flow-first plan's Task 12 pinned two more, GTIA out with no RAM on
     # a varying bus, wd-nogtia-words and -xe: the tune's tick read SELECT's
     # noise and restarted the code every frame, no turn. Task 13 cured them:
@@ -9968,8 +9994,8 @@ def static_known_gaps():
     cured by Task 8 or 9 (the PIA's), Task 11 (the RAM screen's heartbeat:
     pk-late-pass-xl-nokey), Task 13 (an input read before its chip answers:
     wd-nogtia-words, -xe, cured there) or Task 15 (timer 4 dying mid-count with bank 1
-    not proved: pk-t4from-noram, -xl; ruling T11-4: Task 15 found no
-    stateless bound and asks for a ruling, so the entries still name it);
+    not proved: pk-t4from-noram, -xl; cured by hand, ruling T15-1: none
+    listed now);
     and run()'s mechanism,
     on checks with no image
     (no simulator: their fn only): a known gap that PASSes is a FAIL; one

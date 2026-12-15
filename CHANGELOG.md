@@ -27,10 +27,24 @@ name, and every screen shows it at the right of the title bar.
     - Never with bank 1 not proved (nothing goes on on RAM that failed),
       and never with POKEY out (that round reads no input and loops by
       itself: Mike's ruling F14).
-    - Still a known gap: POKEY's timer 4 dying in the middle of a note with
-      bank 1 not proved (the round stays on its note). No bound that keeps
-      nothing was found for it (no register is free, and there is no
-      second long timer while a note sounds): asked for a ruling.
+    - **With no RAM, SELECT starts the whole round again** (fix round 1,
+      the coordinator's ruling T15-1). With bank 1 not proved (the keys row
+      `NO GO (BANK 1)` or `NO RAM`) SELECT or stick down while the tune
+      plays is the next round now: the RAM test (a second or two dark),
+      then the code. Before, it played the tune alone from its start. With
+      the RAM good it is as before, and so are the speaker's beeps.
+      - Why: POKEY's timer 4 dying in the middle of a note with bank 1 not
+        proved left the round on that note for good (the last known gap,
+        `pk-t4from-noram`, `-xl`). No bound that keeps nothing exists for
+        it (no register is free, and there is no second long timer while a
+        note sounds), so its way out is by hand: SELECT stops the note,
+        and the next round finds timer 4 dead and plays on the speaker.
+      - A SELECT held is one round, not round after round (a new press
+        only, as before).
+      - Checks: `pk-t4from-noram`, `-xl` (they press SELECT at 8 s; off the
+        known gaps: none left), `pk-t4from-noram-down`,
+        `in-select-noram-held`, `in-select-b1bad`, `in-select-ram` (a
+        cover: with the RAM good, the code alone).
   - **A key or button held at the start is shown and skipped, never a
     block** (v0.16.22; the flow-first plan's Task 14, F4). Before, a key,
     START or fire held from power-on on the 8 Mbit cartridge kept every
@@ -264,7 +278,8 @@ name, and every screen shows it at the right of the title bar.
       fault's quiet no longer leaves the round there for good: with bank 1
       good each wait is bounded (about 4 s), the round starts again on the
       speaker and the next names `BAD: TIMER 4`. With bank 1 not proved it
-      still stays: a known gap (`pk-t4from-noram`, `-xl`).
+      still stayed: a known gap (`pk-t4from-noram`, `-xl`) until Task 15's
+      fix round 1, above: SELECT is its way out.
     - With no RAM at all and POKEY out, the lines start at the code's
       second pause, a few seconds sooner.
     - A POKEY whose timer 2 is dead takes the speaker's round too, and
@@ -275,7 +290,7 @@ name, and every screen shows it at the right of the title bar.
       `pk-t4-noram`, `pk-late-pass-xl-nokey`, `pk-late-b2d4-xl`,
       `two-pia-pokey`, `pk-t2dead`, `-xl`, `pk-t2dead-noram`, `-xl`
       (`sim.py --pokeyt2dead`), `ov-pokeyt4` (its words), `-noram`, `-xl`,
-      `pk-t4from-pass`, `-xl`, `pk-t4from-noram`, `-xl` (known gaps).
+      `pk-t4from-pass`, `-xl`, `pk-t4from-noram`, `-xl` (known gaps then).
   - **One misread of the PIA can't pass a bad bank** (the flow-first
     plan's Task P1). On the 8 Mbit cartridge the dead test keeps bank 2's
     and bank 3's RAM results in the PIA while it is good, and the PIA's
