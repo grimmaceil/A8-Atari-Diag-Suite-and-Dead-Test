@@ -103,7 +103,10 @@ words on the speaker, the final review), and takes their colour table and the sp
   (Task 16): the dead test with the RAM good comes up about 2.6 s later on a 400/800 and 3.2 s
   later on an XL/XE (its OS reads); test 1 takes about 4.4 s longer on the cartridge on a
   400/800, 7 s on an XL/XE; a chip found `UNSTABLE` only now and then before should be found
-  more often. For Mike's hands (Task 15): on the MiSTer
+  more often; on the 32k+ tape (`diag-32k-xl-xe`) test 1's screen goes off for a moment at each
+  of its 16 reads of the OS (twice before: the OS's self-test part is read where the tape's
+  screen is): not a fault. For Mike's hands
+  (Task 15): on the MiSTer
   with "GTIA out" and RAM good, the dead test plays its code three times (about a minute) and the
   full diagnostic starts by itself, a key still goes on at once; with START and a key held from
   switch-on, row 22 says `NO KEYS: IT GOES ON BY ITSELF` and it goes on after one round. And the

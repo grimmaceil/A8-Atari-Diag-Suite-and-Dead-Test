@@ -3227,14 +3227,15 @@ CHECKS = {
     # none 1.00 s on the screen, the suite at 4.17 s. shown() counts both.
     # Since the flow-first plan's Task 16 every round's stage A is SA16
     # longer: the show bank from 5.08 s, the next round at 20.04 s, its pass
-    # from 25.05 s; the show's own times the same)
+    # from 25.05 s, its look 2 x SA16 later and as wide as before, 1.5 s;
+    # the show's own times the same)
     'show-pass': ('diag-cart-8mbit.car', [],
                   [(T_A, 'BANK 1 $0000-$3FFF  OK'), (T_A, 'BANK 2 $4000-$7FFF  OK'),
                    (T_A, 'BANK 3 $8000-$9FFF  OK'), (T_A, 'ZERO PAGE  OK'), (T_A, 'STACK      OK'),
                    (T_A, 'DEAD TEST -- PASS'), (16 + SA16, 16.5 + SA16, 'DEAD TEST -- PASS'),
                    shown(13.73, 13.78, 14.96, 18 + SA16, end=DEADBK),
                    (17.5 + SA16, 18.5 + SA16, '!DEAD TEST -- PASS'),
-                   (19.5 + 2 * SA16, 23 + 2 * SA16, 'DEAD TEST -- PASS'),
+                   (19.5 + 2 * SA16, 21 + 2 * SA16, 'DEAD TEST -- PASS'),
                    ('out', '!hand-over at', 23 + 2 * SA16)]),
     # a good machine's stage A on time with its second reads in (FX7, D3
     # Task 4; the plan's Review Focus 3): stage A's bank from 1.26 s to
@@ -3655,6 +3656,21 @@ CHECKS = {
     # the time, measured (two reads 29-54%); st-slow-d, -e, -f there
     'st-each-xl': ('diag-cart-8mbit.car', XL3 + ['--romflaky', 'D800-E000:1:@300'],
                    [each_round(r'OS XL/XE +UNSTABLE', 3, 75)]),
+    # The $E000 and $F000 chips' own passes (Task 16's review I2: st-slow-e,
+    # -f pass with two reads too, the rounds giving them tries). A stretch's
+    # coin is drawn as the chip's reads first meet it; on seed 3 the first
+    # two a chip's reads meet hold one value and a later one the other, so
+    # two reads close together (one or two stretches) agree, and 16 over
+    # 1.3 s (four or more) don't: UNSTABLE in the first round, measured 4.0 s
+    # and 4.5 s. RED (none in round 1; first at 50.0 s and 68.0 s with two
+    # reads) on BASE, with STABN = 2, and with those two chips' passes cut
+    # to one (the review's mutant, which no other stability check caught;
+    # seeds 1-12 on the four, .superpowers/results/task16/f1/seeds-1.txt:
+    # only seed 3 parts them on both chips)
+    **{f'st-round1-{c}': ('diag-cart-8mbit.car', ['--romflaky', f'{r}:1:@300', '--seed', '3'],
+                          [each_round(want, 1, 25)])
+       for c, r, want in (('e', 'E000-F000', r'OS \$E000 +UNSTABLE'),
+                          ('f', 'F000-10000', r'OS \$F000 +UNSTABLE'))},
     # the 16 passes' budget (Mike: "10 seconds a chip or 30 seconds total"):
     # a good machine's OS reads (the OS crumb's spans) take at most 30 s a
     # round, on a 400/800 and the XL/XE (covers: two reads before)
@@ -5269,14 +5285,20 @@ CHECKS = {
     # tells a bad-PIA round, and F6's code again is NOPIABK's (41.54 s, 55.89
     # s), never the console bank's routing (ruling I-N1); with either mark
     # out (a mutant) the door answered CONBK
-    # (Task 16: the misread and GTIA's loss SA16 later, as the pass's show)
+    # (Task 16: the misread and GTIA's loss SA16 later, as the pass's show;
+    # in -spk the misread SA16 later too (its review's M2), so it meets
+    # spk_k's P_PIAF at the same point of the speaker's round, 3.08 s into
+    # SPKBK, as on BASE: measured 7.762 s, SPKBK from 4.68 s, SPKNPBK from
+    # 7.76 s, the door's answer 58.49 s; at 5 s it met that probe too, 0.59
+    # s in, at 5.267 s, the answer 56.00 s)
     'np-glitch-door': ('diag-cart-8mbit.car',
                        ['--piaglitch', f'{3 + SA16:.3f}', '--nogtiaat', f'{8 + SA16:.3f}'] + NOPICK,
                        [('fn', 4 + SA16, enters(3 + SA16, 0.5, 'NOPIABK')),
                         again('NOPIABK', 1, 45 + SA16)]),
     'np-glitch-door-spk': ('diag-cart-8mbit.car',
-                           ['--pokeyt4dead', '--nogtia', '--piaglitch', '5'] + NOPICK,
-                           [('fn', 6, enters(5, 0.5, 'SPKNPBK')), again('NOPIABK', 1, 58)]),
+                           ['--pokeyt4dead', '--nogtia', '--piaglitch', f'{5 + SA16:.3f}'] + NOPICK,
+                           [('fn', 6 + SA16, enters(5 + SA16, 0.5, 'SPKNPBK')),
+                            again('NOPIABK', 1, 58 + SA16)]),
     # Task 14's review 2, m1 (no dynamic check had them): OPTION in a
     # bad-PIA round's turn with bank 1 proved never goes on and starts no
     # round (the turns from about 7.1 s); and the stick in a no-RAM line

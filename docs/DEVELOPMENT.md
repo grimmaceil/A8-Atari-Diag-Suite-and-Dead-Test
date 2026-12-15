@@ -1220,7 +1220,8 @@ machine a frame sooner (17.44 s, 18.19 s on an XL/XE; `a-t4early`'s T
 POKEY check is a frame later again, T 2.103 s and 2.937 s, and its RAM
 code 4,318 bytes).
 
-Each chip is **read twice** (FX7, D3 Task 4, Mike's A 3): `crcpg` makes
+Each chip was **read twice** (FX7, D3 Task 4, Mike's A 3; 16 times since
+the flow-first plan's Task 16: **Sixteen reads a chip**, below): `crcpg` makes
 a CRC-8 (`R_C8`, B+$420: polynomial $07, init 0, crc = table[crc EOR
 byte], with the no-RAM reader's table, `romid.asm`'s `rid_t1`, which
 stage A's banks assemble by its `RID_NEED_RID_T1` guard) beside the
@@ -1304,12 +1305,21 @@ stays in `R_C8`, so `ident`'s compare (unchanged) gives `$FD`.
   bit `UNSTABLE` by 120 s; on the default seed two reads missed only
   $D800 in 120 s, the rounds giving them six tries: the others are covers),
   `st-each-xl` (each of the first three rounds: RED with two reads, rounds
-  2 and 3; no 400/800 twin, by the rates above), `st-budget`, `-xl` (the
+  1 and 2 missed; no 400/800 twin, by the rates above), `st-round1-e`, `-f`
+  (the $E000 and $F000 chips' own passes, the review's I2: on seed 3 the
+  first two stretches a chip's reads meet hold one value and a later one
+  the other, so `UNSTABLE` in the first round, 4.0 s and 4.5 s; two reads
+  agree there: none in round 1, the first at 50.0 s and 68.0 s; seeds 1-12
+  measured on four builds, `.superpowers/results/task16/f1/seeds-1.txt`:
+  only seed 3 parts them on both chips), `st-budget`, `-xl` (the
   OS reads at most 30 s a round, `os_reads_within`: covers); test 1's in
   [The OS read 16 times](#the-os-read-16-times-the-flow-first-plans-task-16).
-  The mutant `STABN = 2` fails `st-slow-d`, `st-each-xl` and test 1's
-  `t1-slow-d`, `-xl`, `rom-16k-slow`, `-xl`, `rom-32k-slow`; the others pass
-  as with two reads.
+  The mutant `STABN = 2` fails `st-slow-d`, `st-each-xl`, `st-round1-e`,
+  `-f` and test 1's `t1-slow-d`, `-xl`, `rom-16k-slow`, `-xl`,
+  `rom-32k-slow`; the others pass as with two reads. The review's mutant
+  (the $E000 and $F000 chips' passes cut to one, $D800's kept) fails only
+  `st-round1-e`, `-f` of the stability checks (and stage A's clock:
+  `stagea-time`, `show-pass`).
 - **The checks' times:** every RAM-good round's events after stage A come
   `SA16` (2.618 s) or `SA16XL` (3.204 s) later each round (`deadtest.py`'s
   constants; `T_A`, `T_AXL` the first round's results; the POKEY-out cycles,
@@ -1545,9 +1555,11 @@ then the hold (`spdone`, `ph_t`): the results again for 12.7 s, so the
 next round starts 14.9 s after they first showed (Mike, 2026-11-27:
 "hold the dead test pass 15s total", 15.0 s with espeak's words; 13.7 s
 of it on the screen; held so in every round, his answer 4 of
-2026-11-27): at 17.35 s from power-on in the simulator, 18.09 s on an
-XL/XE (17.44 s and 18.19 s with espeak's words; until the flow-first
-plan's Task 2 that was the hand-over's time; 17.45 s and 18.20 s before
+2026-11-27): at 20.04 s from power-on in the simulator, 21.36 s on an
+XL/XE, since the flow-first plan's Task 16's 16 reads a chip in stage A
+(`SA16`, `SA16XL` later: the show bank from 5.08 s and 6.40 s); 17.35 s
+and 18.09 s before (17.44 s and 18.19 s with espeak's words; until the
+flow-first plan's Task 2 that was the hand-over's time; 17.45 s and 18.20 s before
 FX8's order, a frame later;
 17.19 s and 17.70 s before stage A's second reads, FX7; 16.87 s before
 the serial console, whose nine lines go out first, 0.35 s; 4.17 s with
@@ -1583,15 +1595,22 @@ the PIA's A0 at 0 from 30 s), and a good machine loops until a fresh
 press (`loop-good`, `go-pass-key`). Y bit 7 (a release seen) starts clear
 each round, so a key held across rounds goes on only once let go and
 pressed again. A round, `DEADBK` to `DEADBK` in the simulator: a pass
-17.35 s (XL3 18.09 s), bank 2 D4 17.70 s (18.45 s), POKEY out 18.13 s
-(18.99 s), no RAM 49.48 s (55.65 s) (with Kokoro's words; espeak's made
-them 17.44, 18.19, 17.84, 18.57, 49.69 and 55.82 s; POKEY out speaks
-none); each with its title screen for the
-RAM test (1.26 s) and the screen off for stage A and the console. Every
+20.04 s (XL3 21.36 s), bank 2 D4 20.32 s (21.66 s), POKEY out 55.15 s
+(62.71 s: `deadtest.py`'s `OUT800`, `OUTXL`), no RAM 49.48 s (55.65 s),
+measured since the flow-first plan's Task 16
+(`.superpowers/results/task16/f1/roundlen.txt`; every round with the RAM
+good is `SA16`, `SA16XL` longer, its stage A's 16 reads a chip; before:
+17.35, 18.09, 17.70 and 18.45 s; with Kokoro's words, espeak's made them
+17.44, 18.19, 17.84 and 18.57 s, no RAM 49.69 s and 55.82 s; POKEY out's
+18.13 s and 18.99 s were Task 2's); each with its title screen for the RAM test
+(1.26 s) and the screen off for stage A (to 4.73 s, 6.14 s on an XL/XE)
+and the console. Every
 check that reaches the full diag on a passing machine now presses a key
 in the first round's hold, `GO8M` (`carttest.py`: `3F` at `T_GO` 17.34 s
-for 0.1 s, the old hand-over less 0.1 s, since Kokoro's words the hold's
-last frame on a 400/800; the hand-over at 17.35 s, and
+for 0.1 s, the old hand-over less 0.1 s, with Kokoro's words the hold's
+last frame on a 400/800 until the flow-first plan's Task 16, since then
+2.7 s inside the hold, 7.28-20.04 s, 8.60-21.36 s on an XL/XE; the
+hand-over at 17.35 s, and
 the suite, its key still down for its first 0.1 s, 0.2-0.3 s slower to
 its summary, so its times are about 0.1 s later than before on a 400/800
 and 0.55 s sooner on an XL/XE; the checks that pressed at 20 s in a

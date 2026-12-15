@@ -989,8 +989,9 @@ Mike: "The 'unstable' roms are passing crc ... harden the redundant crc8 test in
   passes end at the first that differs (a 400/800's other chips then have that many reads).
 - `--romflaky`'s `@MS`: each MS-ms stretch's value on a coin (the plan's "passes two reads 0.25 s
   apart most of the time"). Measured: the rounds give two reads six tries in 120 s, so the plan's
-  `st-slow-*` fail on BASE only for $D800 (the others covers); `st-each-xl` (every round, an XL/XE)
-  and test 1's `t1-slow-d`, `-xl`, `rom-16k-slow`, `-xl`, `rom-32k-slow` are RED on BASE.
+  `st-slow-*` fail on BASE only for $D800 (the others covers); `st-each-xl` (every round, an XL/XE),
+  `st-round1-e`, `-f` (the $E000 and $F000 chips in the first round, seed 3: the review's I2, fix
+  round 1) and test 1's `t1-slow-d`, `-xl`, `rom-16k-slow`, `-xl`, `rom-32k-slow` are RED on BASE.
 - With the plan's k x 2.3 ms waits a 400/800 chip's 16 reads span 0.8-1.3 s (an XL/XE's 4.7 s):
   one round finds a 300 ms bit 63-92% of the time there (two reads 29-54%), 100% on an XL/XE.
 - Every RAM-good round's events after stage A 2.618 s (3.204 s) later, test 1 4.4 s (7.0 s) longer:

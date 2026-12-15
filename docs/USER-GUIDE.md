@@ -181,8 +181,8 @@ Switch on with it in:
 1. The dead test runs first, with no RAM needed (see [The
    dead test](#the-dead-test)). On a good machine it shows `DEAD TEST --
    PASS` and holds its results for 15 s, then tests again, round after
-   round, until you press a key, START or fire (a round is about 17 s,
-   18 s on an XL/XE); on a fault it says what is wrong, round after
+   round, until you press a key, START or fire (a round is about 20 s,
+   21 s on an XL/XE); on a fault it says what is wrong, round after
    round too.
 2. The RAM test starts (green border and a chirp, then darkest red, the
    RAM's crumb, while it tests: see [The crumbs](#the-crumbs)) and ends
@@ -486,16 +486,17 @@ no RAM at all](#with-no-ram-at-all); shows and sounds what it found; and
 starts the next round. So a fault that starts after power-on (a chip
 that fails once it is warm, a contact that lets go) shows on a later
 round: a RAM bit that goes bad turns its bank's row red, a PIA that lets
-go turns its line to `PIA BAD`. A round is about 17 s on a good 400/800
-and 18 s on an XL/XE (the tests 2.5 s, then the pass's 15 s), about 18 s
-with a RAM fault (its code, its words and 2 s of quiet), about 50 s with
-no RAM (56 s on an XL/XE: the code, then a line for each part), and with
-POKEY out about 52 s (58 s on an XL/XE; 44 and 50 s with no RAM: the
-speaker's code, then a screen for each test, see **With POKEY out**
-below). Between rounds the title
+go turns its line to `PIA BAD`. A round is about 20 s on a good 400/800
+and 21 s on an XL/XE (the tests 5 s, 6.4 s on an XL/XE, then the pass's
+15 s), about 20 s with a RAM fault (22 s on an XL/XE: its code, its words
+and 2 s of quiet), about 50 s with no RAM (56 s on an XL/XE: the code,
+then a line for each part), and with POKEY out about 55 s (63 s on an
+XL/XE; 52 and 59 s with no RAM: the speaker's code, then a screen for
+each test, see **With POKEY out** below). Between rounds the title
 shows for a second while the RAM is tested, then (with a good RAM page)
-the screen is dark for about a second while the OS chips and the other
-chips are read. A good machine loops until you press a key, START or fire;
+the screen is dark for about 4 s (5 s on an XL/XE) while the OS chips,
+each read 16 times, and the other chips are read. A good machine loops
+until you press a key, START or fire;
 nothing is read while the RAM is tested, so a press in that second
 isn't seen: press again once the results are up. With the RAM bad it
 never goes on. (The full tests after the dead test still run once each;
@@ -750,7 +751,7 @@ round after round:
    RAM they start at the code's second pause, a few seconds sooner, and
    each line is spoken too, on the speaker (5.5 to 6 s a line); with RAM
    they are silent, as they are with POKEY good.
-5. The next round. A round takes about 53 s on a 400/800 and 60 s on an
+5. The next round. A round takes about 55 s on a 400/800 and 63 s on an
    XL/XE (about 52 s and 59 s with no RAM, the lines spoken).
 
 The words are on the speaker alone, and nothing goes out on the serial
@@ -1263,7 +1264,8 @@ or any serial terminal:
 5. Click Open, then switch the Atari on with the cartridge in.
 
 **What you get.** Each line ends with a carriage return and a line feed.
-A good machine sends this once, about two seconds after power-on:
+A good machine sends this about 5 s after power-on (6 s on an XL/XE),
+and again each round:
 
 ```
 DEAD TEST V0.16.1
@@ -1308,14 +1310,15 @@ DEAD TEST -- PASS
 
 **When they come:**
 
-- **A pass:** once, before the results first show. The screen is dark
-  for a third of a second longer while they go out.
+- **A pass:** every round, before its results first show. The screen
+  is dark for a third of a second longer while they go out.
 - **A fault with RAM** (a bad bank with another one good, a missing OS
   chip, a bad chip): every round, right before the fault is spoken. The
   screen is dark while the words play anyway; the lines go out at the
   start of that dark spell, which makes it a third of a second longer
-  (2.7 s, say, where it was 2.4). So the first lines come about 6.5 to
-  11 seconds after power-on, and again about every 8 to 13 seconds. The
+  (2.7 s, say, where it was 2.4). So the first lines come about 14 s
+  (an OS chip missing) to 16 s (a bad bank) after power-on, and again
+  each round, about every 18 to 20 s (measured in the simulator). The
   screen never goes dark just for the console. No key is read while the
   lines go out: a tap that begins and ends inside that third of a second
   is missed, so press again.
@@ -1712,7 +1715,7 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 | Test | Items |
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
-| 1 ROMs | 1 the OS reads differently twice; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
+| 1 ROMs | 1 the OS reads differently from one read to the next; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
 | 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed; 8 no frame clock (below) |
 | 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard; 8 no frame clock |
 | 4 Joysticks | the port, 1-4: a line was already active at the start (stuck); 8 no frame clock |

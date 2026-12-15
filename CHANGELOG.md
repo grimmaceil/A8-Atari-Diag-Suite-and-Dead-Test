@@ -30,8 +30,12 @@ name, and every screen shows it at the right of the title bar.
       take about 528 banks), and every round reads every chip again.
     - The guide now says that a flaky OS chip on an XL/XE can stop the
       machine before the cartridge starts (a black screen).
-    - Checks: `st-slow-d`, `-e`, `-f`, `-d-xl`, `st-each-xl`, `st-budget`,
-      `-xl` (the dead test); `t1-slow-d`, `-e`, `-f`, `-xl`, `rom-16k-slow`,
+    - The dead test's round on a good machine is about 20 s now (21 s on
+      an XL/XE), with POKEY out about 55 s (63 s); the guide's times and
+      the serial console's say so.
+    - Checks: `st-slow-d`, `-e`, `-f`, `-d-xl`, `st-each-xl`, `st-round1-e`,
+      `-f`, `st-budget`, `-xl` (the dead test); `t1-slow-d`, `-e`, `-f`,
+      `-xl`, `rom-16k-slow`,
       `-xl`, `rom-32k-slow` (test 1), with the simulator's new slow flaky
       bit (`--romflaky LO-HI:BIT:@MS`: its value held MS ms at a time) and
       a bit flaky by chance (`LO-HI:BIT:P`).
