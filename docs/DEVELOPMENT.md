@@ -1144,7 +1144,11 @@ its mask $10; `--piaglitch 2:store`: the store read $00 at `cb_pr`) and
 `np-glitch-ctl`, `-xl` (the RAM good; `--piaglitch 2:ctl`: PBCTL read
 with bit 2 set at `cb_pr`), each pinned where it falls (`glitched`: the
 `pia glitch:` line's text, time, bank `CONBK` and `CB_PR`'s first 32
-bytes): NOPIABK entered from that probe, its rows (`NOT CHECKED (PIA)`),
+bytes; since the flow-first plan's Task 14 the misread at 2 s meets
+stage A's sample's probe first, SPKBK2's `S2_HA`, 3 ms before `cb_pr`,
+and is pinned there; its fix round's `-cb` twins, `np-glitch-store-cb`,
+`np-glitch-ctl-cb` and their `-xl`, take it 1.5 ms after that one, at
+`cb_pr` again, so both probes keep a check): NOPIABK entered from that probe, its rows (`NOT CHECKED (PIA)`),
 never `DEAD TEST -- PASS` nor `BANK 2 ... OK` (store), never a bank row
 `NO RAM` or `BAD` (ctl), the next round's own results (`BANK 2 BAD` and
 `FAULT`; `BANK 2 OK` and `PASS`); on the XL `pb_safe` from the probe to
@@ -1737,6 +1741,11 @@ Y bit 7, which the walk checks only G sets in SPKBK and SPKNPBK; and their
 down way, the `JMP` after the look's `BCS`, marks the path `L`, which only
 a `P_GTIA` asked since, its ok or its fail way, takes away: `L` at
 `HANDOVER` fails, the review's I3, RED on 2a575a8 in SPKBK and SPKNPBK).
+And `GOON` (a turn's go-on: `LDY #SN_GO`, `LDX #CONBK`, `JMP`) is reached
+on no path whose last input read is CONSOL or port A (SELECT, OPTION, the
+sticks; a SKSTAT, TRIG0 or TRIG1 read, the go-on groups', `CONDOWN`'s
+last, ends it): Task 14's review I1, RED on 8c9eac5 in the 11 display
+banks (12 `GOON`s walked, the speech bank's `rv_on` too).
 `static_ybit6`: bit 6 set, tested and cleared only in `tick` and `spk_k`.
 
 **Room** (the bank moves: ruling T11-5 for the show bank, T11-2 for SPKBK;
@@ -1821,10 +1830,16 @@ first frame (`rdisp` read it as read), the other turns never shown. Now:
   with it set acts (SELECT the round again, OPTION the screen off while
   held, a go-on input `GOON`), one down with it clear does nothing. With no
   RAM nothing goes on, so a SELECT held from the start never ends a turn
-  (`in-stuck-select-noram`: RED on BASE, the PIA's line never shown). (Its
-  `TSX` keeps the sticks in A: a first build lost them, X = S = 0 read as
-  the stick's down, and a START in a bad-PIA round's turn started the round
-  again: `in-stuck-np-key`.)
+  (`in-stuck-select-noram`: RED on BASE, the PIA's line never shown).
+  Which one acts is the read that found it, in A (the sticks' bits, or one
+  CONSOL read's: SELECT bit 1, OPTION bit 2), and `GOON` stands on the
+  key's and `CONDOWN`'s own way alone: the task's first build read CONSOL
+  again to tell SELECT from OPTION and went on when that read found
+  neither, so a SELECT contact bouncing, or a line let go between the
+  reads, started the suite (its review's I1; `in-bounce-select`,
+  `static_inputs`). (That build also lost the sticks to `TSX`, X = S = 0
+  read as the stick's down: `in-stuck-np-key` caught it; nothing after the
+  `TSX` needs X now.)
 - **The bank move for SPKBK** (its 1K floor, ruling T11-2: 1,030 bytes,
   the drops and Task 13's review 2 m2 needed 38): SPKBK's round-start
   screen choice asked `P_POKEYOUT` (`sq_np`); SPKBK2 now asks it as it
@@ -1857,10 +1872,12 @@ most, and the warning), the show bank 483 -> 363 (floor 300), NOPIABK 1,606
 -> 1,438, SPKBK 1,030 -> 1,252 (floor 1K: the move), SPKNPBK 1,694 -> 1,657,
 SPKBK2 6,473 -> 5,765 (the build's own line), stage A's bank-1 build 71 ->
 69 (`sa_ret`'s `LDA #`; the other two 71), the display banks' `rdisp` 21
-bytes more (OD8 2,555 -> 2,531, OE0 and OF0 1,349 -> 1,309, ANT 3,044 ->
-3,024, GTI 2,819 -> 2,779, POK 2,032, PIA 2,409 -> 2,369; the XL/XE four
-634 by this measure, a 4K-boundary fill before their lines taking the 21:
-T12-1's 600 floor); 12 banks free, as before.
+bytes more, 6 after the fix round's one CONSOL read (by this measure, the
+screen's alignment in steps: OD8 2,555 -> 2,531 -> 2,547, OE0 and OF0
+1,349 -> 1,309 -> 1,349, ANT 3,044 -> 3,020 -> 3,036, GTI 2,819 -> 2,779
+-> 2,819, POK 2,032, PIA 2,409 -> 2,369; the XL/XE four 634, a 4K-boundary
+fill before their lines taking it: T12-1's 600 floor); 12 banks free, as
+before.
 
 Checks: `in-stuck-start`, `-xl` (START held: the orange at 0-3 s, `HELD:
 START` row 13 exactly, row 22 `KEY=GO ON ...`, a key at 10 s goes on),
@@ -1875,6 +1892,22 @@ their mutant), and Task 13's round-2 review's m1: `in-spk-gtia-late-tone`
 (SPKBK, GTIA lost inside a tone) and `-np-pause` (SPKNPBK, inside a pause).
 `crumb-order*` take the sample's crumbs (PIA, POKEY, GTIA, RAM). `c-live`
 taps its key in the RAM test now (held from power-on it is `HELD: KEY`).
+The task's fix round: `in-bounce-select`, `-xl` (a bad-PIA round's turn,
+bank 1 proved, SELECT bouncing for 50 ms, `sim.py --conbounce`: the round
+again, never the hand-over; RED on 8c9eac5, which went on at 9.03 s);
+`in-stuck-stick`, `-xl` (stick 1 down held: the orange, `HELD: STICK`, row
+22 `ANY KEY=GO ON ...`, START at 10 s goes on), `in-stuck-fire`, `-xl`
+(`HELD: FIRE`, row 22 `KEY=GO ON ...`, a key goes on),
+`in-stuck-stick-noram` (the orange, every line of the round, the next at
+50 s: 9.8 s on BASE): RED with stick 1 never sampled and fire never kept
+(the review's mutant C, which every check before passed);
+`in-stuck-stick-spk` (the speaker's round: START goes on) and
+`in-stuck-key-start` (both held: `HELD: START KEY`, no hand-over, the
+rounds come round), covers. `kernelshow()` judges row 9 at two looks
+running now, as `plainshow()` and `outcycle()` do: the shorter no-RAM
+`rdisp` (two cycles a frame) put `pl-good-xl`'s 127.0 s look on XD8's
+first frame (sim.py's picture of it the bank's text table, from the
+pointer as it was; the next frames the kernel's).
 
 **The hand-over's PIA gate** (0.16, D3's FX2; ruling R42, interim until
 phase 1): **gone since the flow-first plan's Task 8** (call C11). It
@@ -5421,6 +5454,11 @@ cycles a scan line and a floating bus. It models:
   though the core's goes blank. `--nogtiaat SECS` (D3's FX5, ruling R56)
   is the same from SECS on: GTIA out after the suite's RAM test, so a
   random CONSOL can't press START first, as `--nopokeyat` for POKEY
+- a console key's contact bouncing (`--conbounce KEY:SECS:MS`, the
+  flow-first plan's Task 14, review I1): for MS ms from SECS each CONSOL
+  read finds that key's line the other way from the read before (down
+  first), so two reads a few cycles apart disagree; after, as `--con`
+  has it (`in-bounce-select*`)
 - GTIA's collisions: P0PF-P3PF read $04, PF2's bit, once that player's
   GRAFPn is written nonzero with ANTIC's DMA on (every screen here is
   ANTIC mode 2 text, which is hi-res: Altirra's `gtia.cpp`, its sprite
@@ -6508,7 +6546,9 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   130XE, `--nopokey`'s RANDOM the same on an XL/XE and a 130XE,
   `--nogtia`'s CONSOL $D0 on a 400/800 and $FF on an XL/XE with a write
   to COLBK kept and logged nowhere, `--nogtiaat` only from its line
-  (CONSOL $0F and a COLBK write kept and logged before it); GTIA's
+  (CONSOL $0F and a COLBK write kept and logged before it);
+  `--conbounce` (its key's line flips at each read in its time, down
+  first, as the presses have it outside); GTIA's
   collisions, PF2 ($04) with player 0 on, 0 after HITCLR, and
   `--gtiadead`'s 0; port B's pins (DDRB $00, the latch
   $FE: the OS in; DDRB $FF: out; DDRB $55, the latch $FF: in; DDRB $0F,

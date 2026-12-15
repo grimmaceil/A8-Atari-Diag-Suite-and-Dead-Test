@@ -194,7 +194,12 @@ rs_pl	tya
 ; the round again, OPTION (or up) the screen off while held, a key, START
 ; or fire on (the flow-first plan's Task 9, review I5; call C14's ANY
 ; KEY=GO ON: common.asm's GOON, the console bank's routing, the show bank's
-; or NOPIABK's hand-over); one down with it clear does nothing. Bit 6 is
+; or NOPIABK's hand-over); one down with it clear does nothing. Which one
+; is the read that found it (A: CONSOL read once for SELECT and OPTION),
+; and GOON is on the key's and START/fire's own way alone (Task 14's
+; review I1: a second CONSOL read that found the line changed, a contact
+; bouncing or let go, went on: deadtest.py's static_inputs and
+; in-bounce-select). Bit 6 is
 ; clear at every way into the kernel show (rid_sh) and goes out at every
 ; way from it (rs_pl, the time up), so an input held from before a turn's
 ; line, or across its words, acts only once let go and pressed again. ROW9
@@ -229,50 +234,43 @@ rd_pg	lda PACTL
 rd_st	txa			; the sticks' down (SELECT) and up (OPTION) ...
 	and #3
 	eor #3
-	bne rd_1
+	bne rd_1		; (A: bit 1 down, bit 0 up)
 	bvc rd_g
-	lda CONSOL		; ... CONSOL's, with GTIA answering
-	and #6
-	eor #6
-	bne rd_1
-rd_g	txa			; ... and with bank 1 proved (RAMOK) a key, START or
-	tsx			; fire, but a group held at the round's start
-	bne rd_0		; (the sticks kept in A meanwhile: TSX takes X)
-	tax
+	lda CONSOL		; ... CONSOL's, with GTIA answering, read once
+	and #6			; (A: bit 1 SELECT, bit 2 OPTION; a second read
+	eor #6			; could find the line changed, a contact bouncing
+	bne rd_1		; or let go: Task 14's review I1)
+rd_g	tsx			; ... and with bank 1 proved (RAMOK) a key, START or
+	bne rd_0		; fire, but a group held at the round's start
 	lda R_STUCK		; (R_STUCK: the flow-first plan's Task 14, F4): a
 	and #STK_KEY		; key held so, the keyboard not read
 	bne rd_gc
 	lda SKSTAT		; a key (C5's keyboard)
 	and #4
-	beq rd_1
+	beq rd_1g
 rd_gc	bvc rd_0		; (GTIA failed: no START or fire)
 	lda R_STUCK		; START or fire held so: their group not read
 	and #STK_CON
 	bne rd_0
-	CONDOWN rd_1
+	CONDOWN rd_1g
 rd_0	tya			; none held: a press from now is fresh (bit 6)
 	ora #$40
 	tay
 rd_on	lda #$22		; the screen on
 	bne rd_od
-rd_1	tya			; one held: as none, unless fresh
+rd_1	tax			; SELECT, OPTION or a stick held (A, the one read):
+	tya			; as none, unless fresh
 	and #$40
 	beq rd_on
 	txa			; SELECT or down: the round again (the tune)
 	and #2
-	beq rd_s
-	bvc rd_o
-	lda CONSOL
-	and #2
-	beq rd_s
-	lda CONSOL		; OPTION or up: the screen off while held
-	and #4
-	beq rd_oo
-rd_o	txa
-	and #1
-	beq rd_oo
-	GOON			; else a key, START or fire (bank 1 proved): on
-rd_s	RIDEND			; (common.asm's GOON: on to the suite)
+	bne rd_s
+	beq rd_oo		; OPTION or up: the screen off while held
+rd_1g	tya			; a key, START or fire held (bank 1 proved): as
+	and #$40		; none, unless fresh: on (common.asm's GOON: on
+	beq rd_on		; to the suite; only on these reads' own way)
+	GOON
+rd_s	RIDEND
 rd_oo	lda #0
 rd_od	sta DMACTL
 rd_t	KBEAT rs_pl,4,2,frame

@@ -85,11 +85,11 @@ words on the speaker, the final review), and takes their colour table and the sp
   the next beep; SELECT and OPTION on a new press only; deployed, v0.16.21), 14 (a key, START,
   fire or the stick held at a round's start: the friendly warning, orange and three pews, row 13
   `HELD:` and which, and that input dropped for the round, so any other goes on; with no RAM
-  SELECT and OPTION on a new press only in the lines too; built and checked, for the next deploy,
-  v0.16.22). Task 10 was built early, as the POKEY-out plan's P1.
+  SELECT and OPTION on a new press only in the lines too, each told by the one read that found
+  it; built, reviewed and fixed (round 1), for the next deploy, v0.16.22). Task 10 was built early, as the POKEY-out plan's P1.
 - **On `_diag`:** v0.16.21 (Task 13: each input read only after its chip answers; Task 14 is
   built, not yet deployed).
-- **Next:** Task 14's review and deploy (v0.16.22), then Tasks 15-22: going on by itself, the ROM
+- **Next:** Task 14's re-review and deploy (v0.16.22), then Tasks 15-22: going on by itself, the ROM
   stability (16 passes), the suite. For Mike's hands (Task 14): on the 800 and the 800XL, switch
   on with START held (or a key, or the stick): the orange and the three pews at once, `HELD: START`
   on row 13, and a key (or START) still goes on; the pews on the 800's own speaker and in the

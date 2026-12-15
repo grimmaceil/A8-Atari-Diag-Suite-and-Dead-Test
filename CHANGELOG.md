@@ -28,6 +28,10 @@ name, and every screen shows it at the right of the title bar.
       and the lines after a bad-PIA round alike.
     - With no RAM, SELECT and OPTION act on a new press only in the lines
       after the code too: a SELECT held no longer ends their first line.
+    - In those lines a SELECT or OPTION is told by the one read that found
+      it: a SELECT whose contact bounces, or one let go at that moment,
+      starts the round again and never goes on to the full diagnostic
+      (the task's review, I1).
     - The bad-PIA round with GTIA's console port failing says `KEY=GO ON`
       alone (it reads no stick: Task 13's review M2).
     - A POKEY lost at a look between the speaker's beeps no longer leaves a

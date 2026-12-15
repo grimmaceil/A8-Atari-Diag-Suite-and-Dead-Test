@@ -1294,7 +1294,14 @@ def kernelshow(t0, t1, least=1):
     line on the console says the turns ran. Under --turbo the picture is
     the bank's bytes read as a display list, a line in it at no fixed row;
     before Task 9 it held the RAM rows' fragments beside the line, which
-    the old rule took for the kernel's.)"""
+    the old rule took for the kernel's.) A line out of row 9 counts at two
+    looks running, as plainshow()'s and outcycle()'s: one look can fall in
+    a turn's first frame, where sim.py walks the bank's bytes from the
+    pointer as it is then (the flow-first plan's Task 14, fix round 1:
+    rdisp's no-RAM way two cycles a frame shorter put pl-good-xl's 127.0 s
+    look on XD8's first frame, the bank's text table on the screen, the
+    next frames the kernel's); the plain show in a turn's place holds for
+    its whole line, every look."""
     return ('fn', t1, functools.partial(_show, True, t0, t1, least))
 
 
@@ -1302,8 +1309,8 @@ def _show(kernel, t0, t1, least, screens, events, out):
     looks = [(t, sc) for t, sc in sorted(screens.items()) if t0 <= t <= t1 and LINEROW.search(sc)]
     wrong = [(t, LINEROW.search(sc)[1]) for t, sc in looks
              if bool(KERNELROW.search(sc)) != kernel and (least or not kernel)]
-    if not kernel:                      # (the plain show: two looks running, its docstring)
-        wrong = [(b, x) for (a, _), (b, x) in zip(wrong, wrong[1:]) if b - a <= 0.5]
+    # (two looks running: one can fall in a turn's first frame, the docstrings)
+    wrong = [(b, x) for (a, _), (b, x) in zip(wrong, wrong[1:]) if b - a <= 0.5]
     miss = [f'{t} s: {text!r} {"not" if kernel else ""} in row 9: not the '
             f'{"kernel" if kernel else "plain"} show' for t, text in wrong[:3]]
     if kernel:
@@ -2878,7 +2885,7 @@ CHECKS = {
     # with bank 1 proved (it decides the whole round): the console bank's
     # round-start probe (cb_pr) until the flow-first plan's Task 14, whose
     # stage A sample of the held inputs (SPKBK2's s2_hd, its P_PIAF at
-    # S2_HA, 1 ms before cb_pr) now asks first and on its bad way sends the
+    # S2_HA, 3 ms before cb_pr) now asks first and on its bad way sends the
     # round to NOPIABK the same way (I-N1); pinned there (glitched),
     # --piaglitch 2:store / 2:ctl:
     # - store: bank 2's D4 stuck (--stuck 2:5:0, its mask $10) and the store
@@ -2895,22 +2902,29 @@ CHECKS = {
     #   wrote nothing to it either; not to the next round, whose stage A's
     #   machine test switches PB0, as every PIA-good XL round's, and which
     #   2b78aab reached at 18.2 s).
-    **{f'np-glitch-{k}{x}': ('diag-cart-8mbit.car', mach + stuck + ['--piaglitch', f'2:{k}'] + NOPICK,
-                             [glitched(what, 'SPKBK2', 'S2_HA', 2, g1),
-                              ('fn', g1 + 0.5, enters(2, g1 - 1.5, 'NOPIABK')),
-                              (g1, g1 + 3, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
-                              (g1, g1 + 3, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
-                              *never_k, rounds(1, r2 + 3),
-                              (r2, r2 + 3, after), (r2, r2 + 3, verdict)]
-                             + ([pb_safe(2.9, 18)] if x and k == 'ctl' else []))
-       for x, mach, g1, r2 in (('', [], 2.5, 41), ('-xl', XL3, 3.3, 48))
+    # The same misread at the console bank's cb_pr (-cb: Task 14's review
+    # M2, its case kept: s2_hd's probe passed, cb_pr's 3 ms on fails),
+    # --piaglitch 1.5 ms after s2_hd's read (measured: 2.172 s and 2.175 s,
+    # store; 2.105 s, 2.108 s, ctl; on XL3 3.006 s, 3.009 s; 2.939 s, 2.942 s)
+    **{f'np-glitch-{k}{c}{x}': ('diag-cart-8mbit.car',
+                                mach + stuck + ['--piaglitch', f'{at}:{k}'] + NOPICK,
+                                [glitched(what, sym, site, at, g1),
+                                 ('fn', g1 + 0.5, enters(2, g1 - 1.5, 'NOPIABK')),
+                                 (g1, g1 + 3, 'BANK 2 $4000-$7FFF  NOT CHECKED (PIA)'),
+                                 (g1, g1 + 3, 'BANK 3 $8000-$9FFF  NOT CHECKED (PIA)'),
+                                 *never_k, rounds(1, r2 + 3),
+                                 (r2, r2 + 3, after), (r2, r2 + 3, verdict)]
+                                + ([pb_safe(2.9, 18)] if x and k == 'ctl' else []))
+       for x, mach, g1, r2, cb in (('', [], 2.5, 41, {'store': 2.1735, 'ctl': 2.1065}),
+                                   ('-xl', XL3, 3.3, 48, {'store': 3.0075, 'ctl': 2.9405}))
        for k, stuck, what, never_k, after, verdict in (
            ('store', ['--stuck', '2:5:0'], 'DDRB read $00 (holds $10)',
             [never('DEAD TEST -- PASS', 70), never(r'BANK 2 \$4000-\$7FFF  OK', 70)],
             'BANK 2 $4000-$7FFF  BAD', 'DEAD TEST -- FAULT'),
            ('ctl', [], 'PBCTL read $3C (holds $38)',
             [never(r'^ ?\d+\|BANK [123] \$[0-9A-F]{4}-\$[0-9A-F]{4}  (NO RAM|BAD)', 70)],
-            'BANK 2 $4000-$7FFF  OK', 'DEAD TEST -- PASS'))},
+            'BANK 2 $4000-$7FFF  OK', 'DEAD TEST -- PASS'))
+       for c, sym, site, at in (('', 'SPKBK2', 'S2_HA', 2), ('-cb', 'CONBK', 'CB_PR', cb[k]))},
     # A1 at 0 or 1 from power-on with no RAM (FX12; the folded
     # rid-pia-a1-noram*, Task 6's known gaps): the round comes round, the
     # PIA's line shows and is heard every round: on a 400/800's varying bus
@@ -4777,10 +4791,59 @@ CHECKS = {
     # its row 22 is KEY=GO ON alone (NOPIABK's results, from 1.75 s)
     'np-nogtia-keys-row-xl': ('diag-cart-8mbit.car', XL3 + ['--piaa0', '0', '--nogtia'] + NOPICK,
                               [ever(r'^22\|KEY=GO ON$', 7)]),
+    # Task 14's review I1: rdisp found SELECT or OPTION down at one CONSOL
+    # read, read CONSOL again to tell which, and went on to the suite when
+    # neither read down there (a contact bouncing as it makes, or let go
+    # between the reads): GOON stood after every read. Now one read decides
+    # (its bits in A, the sticks' alike) and GOON stands behind the key's
+    # and START/fire's reads alone (static_inputs walks every bank for it).
+    # In the bad-PIA round's turns (the PIA's A0 stuck, bank 1 proved: the
+    # turns from about 7.1 s), SELECT bouncing for 50 ms from 9 s (sim.py's
+    # --conbounce: each CONSOL read the line the other way; a frame's first
+    # rdisp read down, its second up): the round again (DEADBK), never the
+    # hand-over (8c9eac5: GOON, the hand-over at 9.03 s on a 400/800).
+    # (OPTION's bounce can't show it: its second look was the read after
+    # next, down again; a release between the reads is static_inputs' case)
+    **{f'in-bounce-select{x}': ('diag-cart-8mbit.car',
+                                m + ['--piaa0', '0', '--conbounce', 'SELECT:9:50'] + NOPICK,
+                                [('out', '!hand-over at', 20), rounds(1, 9.2)])
+       for x, m in (('', []), ('-xl', XL3))},
     # ... SELECT held so with no RAM: the turns go on (SELECT acts on a
     # fresh press only), every line of the round shown, the rounds come
     'in-stuck-select-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:0:999'],
                               [rounds(2, 260), ever(re.escape(chipline('PIA', 'OK')), 200)]),
+    # Task 14's review I2: stick 1 and fire held, half of R_STUCK (its
+    # mutant C, neither sampled, passed every check above). Stick 1 down
+    # held from power-on (RAM good, bank 2's D5 stuck): the warning's orange,
+    # HELD: STICK alone, the line that offers any key (the stick gives
+    # SELECT, not a go-on), START at 10 s goes on; fire held: HELD: FIRE, the
+    # console's group dropped (row 22 KEY=GO ON ...), a key at 10 s goes on.
+    # Measured: the hand-over 10.01 s, the orange from 0.00 s
+    **{f'in-stuck-{k}{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--joy', f'{j}:0:999'] + go,
+                            [('ev', 0, 3, 0xD01A, 0x28, 'min', 1), ever(rf'^13\|HELD: {k.upper()}$', 10),
+                             ever(r'^22\|' + re.escape(row) + '$', 10), handed(10, 10.6)])
+       for k, j, go, row in (('stick', 'DOWN', ['--con', 'START:10:0.5'],
+                              'ANY KEY=GO ON SELECT=TONES OPTION=FLASH'),
+                             ('fire', 'FIRE', ['--kb', '3F:10:0.5'], KEYKEY))
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... stick 1 down held in the speaker's round (POKEY's timer 4 dead):
+    # START in the code goes on (spk_k reads no port A: the stick's
+    # SELECT, and the last resort, out); with no RAM (no R_STUCK): the
+    # warning, and the stick's SELECT, never fresh, ends no turn: every line
+    # of the round, the PIA's last, then the next round (50.23 s; 9.8 s on
+    # 97d3beb, the held stick ending each round at its first turn)
+    'in-stuck-stick-spk': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--joy', 'DOWN:0:999',
+                                                   '--con', 'START:8:1.6'], [handed(8, 9.6)]),
+    'in-stuck-stick-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'DOWN:0:999'],
+                             [('ev', 0, 3, 0xD01A, 0x28, 'min', 1),
+                              ever(re.escape(chipline('PIA', 'OK')), 52), rounds(1, 52)]),
+    # ... a key and START both held: HELD: START KEY, no go-on group left:
+    # no hand-over, and the rounds come round (16.22 s, 32.44 s: never a
+    # dead end; Task 15's F1 goes on by itself)
+    'in-stuck-key-start': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--con', 'START:0:999',
+                                                   '--kb', '3F:0:999'],
+                           [ever(r'^13\|HELD: START KEY$', 10), ('out', '!hand-over at', 40),
+                            rounds(2, 40)]),
     # re-review R8: a dead chip's bus is never a stuck finding: GTIA, the
     # PIA or POKEY out on a random bus (BUS800, XE3), nothing held: no HELD:
     # line, never the warning's orange
@@ -7406,8 +7469,16 @@ def static_inputs(table):
     before a P_GTIA has been asked again (its ok or its fail way: L, a
     look's read not confirmed; Task 13's review I3: the looks went straight
     to handover, so a GTIA lost between two of spk_k's looks went on on
-    the bus's START)."""
-    bad, n, reads = [], 0, 0
+    the bus's START). And a turn's go-on (common.asm's GOON: LDY #SN_GO, LDX
+    #CONBK, JMP) is reached on no path whose last input read is CONSOL or
+    PORTA (N: SELECT, OPTION, the sticks; SKSTAT, TRIG0 or TRIG1, the go-on
+    groups' reads, CONDOWN's last, clear it): Task 14's review I1, rdisp
+    read CONSOL again after the look that found SELECT or OPTION down and
+    went on when the second read matched neither (a line bouncing, or let
+    go between the reads)."""
+    syms = ridsyms()
+    goon = bytes([0xA0, syms['SN_GO'], 0xA2, syms['CONBK'], 0x4C])
+    bad, n, reads, gos = [], 0, 0, {}
     for stem in dead_stems():
         if stem == 'deadstd':
             continue
@@ -7461,13 +7532,18 @@ def static_inputs(table):
                     where = sorted(names.get(max((a for a in names if a <= pc), default=pc), []))
                     bad.append(f'{stem} ${pc:04X} {mnem} ${arg:04X} at {",".join(where[:2])}: '
                                f'read with no {need} on a path')
+            if mnem in INREAD and mode in ('abs', 'abx', 'aby') and arg in INREGS:
+                st = st | {'N'} if arg in (0xD01F, 0xD300) else st - {'N'}
+            o = pc - 0xA000
+            if mnem == 'LDY' and raw[o:o + 5] == goon:      # (GOON: N on a path, I1)
+                gos[stem, pc] = gos.get((stem, pc), False) or 'N' in st
             if spk and mnem == 'ORA' and mode == 'imm' and arg == 0x80 and 'G' not in st:
                 bad.append(f'{stem} ${pc:04X} ORA #$80: Y bit 7 set with no G on a path')
             look = (f"{stem}: a beep's look reads START or fire down and reaches HANDOVER "
                     f'with no P_GTIA since (I3)')
             if 'L' in st and 'HANDOVER' in names.get(pc, ()) and look not in bad:
                 bad.append(look)
-            o = pc - 0xA000                         # (a look's down way: BCS, then this JMP)
+            # (a look's down way: BCS, then this JMP)
             if spk and mnem == 'JMP' and o >= 9 and raw[o - 9:o] == INEXEMPT[2][0] + raw[o - 2:o] \
                     and raw[o - 2] == 0xB0:
                 st = st - {'G'} | {'L'}
@@ -7511,10 +7587,13 @@ def static_inputs(table):
                 if to in code and (to, s) not in seen:
                     seen.add((to, s))
                     todo.append((to, s))
+    bad += [f'{stem} ${pc:04X}: GOON reached with CONSOL or PORTA the last input read on a '
+            f'path (I1)' for (stem, pc), nb in gos.items() if nb]
     print(f'the dead banks read SKSTAT, CONSOL, TRIG0-1 and PORTA only after their probe on '
           f'every path, at that frame or look (Task 13; C7\'s look, LIVE\'s digit and the beeps\' '
           f'looks behind Y bit 7, which only G sets, as they are, their down way to handover '
-          f'only through a P_GTIA again: {reads} reads, {n} steps): '
+          f'only through a P_GTIA again; GOON never right after a CONSOL or PORTA read, '
+          f'{len(gos)} GOONs: {reads} reads, {n} steps): '
           f'{"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)
@@ -8805,7 +8884,10 @@ def static_bus():
     leaves GTIA's register as it was, logged nowhere. --nogtiaat (D3's FX5,
     ruling R56): GTIA answers until its line (CONSOL $0F, a COLBK write kept
     and logged), and from it on reads $D0 and keeps and logs nothing, as
-    --nogtia. GTIA's collisions: with ANTIC's DMA on, GRAFP0 nonzero gives
+    --nogtia. --conbounce (Task 14's review I1): from its line each CONSOL
+    read finds the key's line the other way from the read before, down
+    first, and after its time as the presses have it. GTIA's collisions:
+    with ANTIC's DMA on, GRAFP0 nonzero gives
     P0PF $04 (PF2: a hi-res text screen's lit pixels), HITCLR then 0, and
     --gtiadead 0 either way. Port B on an XL/XE:
     each pin the latch's bit where DDRB's is 1, else 1: DDRB $00 and the
@@ -8868,6 +8950,15 @@ def static_bus():
     if early != (0x0F, 0x12, 1) or late != (0xD0, 0x12, 1):
         bad.append(f'--nogtiaat (line 100): before it CONSOL $0F, COLBK kept and logged '
                    f'{early}; from it $D0, nothing kept or logged {late}')
+    hw = atari()                                     # --conbounce SELECT:line 100:3 lines
+    hw.conbounce = [100, 103, 2, 0]
+    got = []
+    for ln in (99, 100, 100, 100, 102, 103):
+        hw.mpu.processorCycles = ln * 114
+        got.append(hw[0xD01F])
+    if got != [0x0F, 0x0D, 0x0F, 0x0D, 0x0F, 0x0F]:
+        bad.append(f'--conbounce SELECT (lines 100-102): CONSOL read '
+                   f'{" ".join(f"${v:02X}" for v in got)}, not $0F $0D $0F $0D $0F $0F')
     got = []                                         # the collisions: PF2, HITCLR, --gtiadead
     for dead in (False, True):
         hw = atari()

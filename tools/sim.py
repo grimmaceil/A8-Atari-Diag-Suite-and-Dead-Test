@@ -253,7 +253,15 @@ The other chips' faults (the dead test's chip checks):
                            before): a chip that goes out after the suite's
                            RAM test, so a random CONSOL can't press START
                            first (the cartridge's chip probes, FX5)
-  --piaa0 LEVEL            address line A0 doesn't reach the PIA (its RS1,
+  --conbounce KEY:SECS:MS  a console key's contact bouncing (START, SELECT
+                           or OPTION): for MS ms from SECS, each CONSOL read
+                           finds its line the other way from the read
+                           before (down first), so two reads a few cycles
+                           apart disagree; after, as --con has it (the
+                           flow-first plan's Task 14, review I1: rdisp took a
+                           SELECT down at one read and up at the next for a
+                           go-on press)
+  --piaa0 LEVEL           address line A0 doesn't reach the PIA (its RS1,
                            pin 35, open or stuck): the pin is at LEVEL, 0 or
                            1, whatever A0 is, so $D300 = $D301 and $D302 =
                            $D303: port A's registers and port B's are one
@@ -787,6 +795,7 @@ class Atari:
         self.nopokeyline = 0     # --nopokeyat: from this line on (0: power-on)
         self.nogtialine = 0      # --nogtiaat: the same for GTIA
         self.piadead = False
+        self.conbounce = None    # --conbounce: [first line, end line, the key's bit, down now]
         self.piaglitch = None    # --piaglitch: the line from which its one misread comes
         self.piaglitchk = 'back'     # (and which read: back, store or ctl)
         self.ddrb4 = None        # (--piaglitch: the CPU cycle of DDRB's last write of $04)
@@ -1296,6 +1305,10 @@ class Atari:
                 v = 0x0F
                 for bit in self.active('CON'):
                     v &= ~bit
+                b = self.conbounce       # --conbounce: the key's line flips at each read
+                if b and b[0] <= self.line < b[1]:
+                    b[3] ^= 1
+                    v = v & ~b[2] if b[3] else v | b[2]
                 # CONSOL as a port (the flow-first plan's Task 13, P_GTIA): a 1 in
                 # GTIA's latch pulls its line low, so it reads 0 (the fault core's
                 # gtia.vhdl:2081, not(CONSOL_IN) and not(consol_output_reg); the
@@ -2524,6 +2537,9 @@ def _main():
                     "the core's goes blank)")
     ap.add_argument('--nogtiaat', type=float, default=None, metavar='SECS',
                     help='as --nogtia from SECS seconds on (GTIA answers before)')
+    ap.add_argument('--conbounce', default=None, metavar='KEY:SECS:MS',
+                    help="a console key's contact bouncing: for MS ms from SECS each CONSOL "
+                    'read finds its line flipped from the read before (down first)')
     ap.add_argument('--piaa0', type=int, default=None, choices=(0, 1), metavar='LEVEL',
                     help="A0 doesn't reach the PIA (its RS1, pin 35, at LEVEL 0 or 1): "
                     '$D300 = $D301, $D302 = $D303')
@@ -2786,6 +2802,10 @@ def _main():
         if a.nogtia:
             ap.error('--nogtiaat: GTIA out from SECS on; --nogtia is from power-on')
         hw.nogtialine = to_line(a.nogtiaat)
+    if a.conbounce:
+        key, at, ms = a.conbounce.split(':')
+        hw.conbounce = [to_line(at), to_line(at) + to_line(float(ms) / 1000),
+                        {'START': 1, 'SELECT': 2, 'OPTION': 4}[key.upper()], 0]
     if a.piareset == 'real':               # (the docstring: a cartridge's power-on;
         if car is None:                    # a tape, a disk or a program starts as the OS
             ap.error('--piareset real: a .car only (a tape, a disk or an executable starts '
