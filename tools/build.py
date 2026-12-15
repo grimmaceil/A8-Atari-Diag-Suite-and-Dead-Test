@@ -552,7 +552,8 @@ def build_car(fast):
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
-    d1 = dict(f, **PIA, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}")
+    d1 = dict(f, **PIA, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
+              INBAT=f"${kb['INBOOT']:04X}")     # (its inboot: the boot's inputs, Task 17)
     mads('tape1', 'main.asm', out, d1)
     s1 = labels(f'{out}.lab')
     for _ in range(4):
@@ -569,11 +570,13 @@ def build_car(fast):
     else:
         sys.exit('build_car: did not settle')
     rot('tape1', 'main.asm', f'{pre}-ram', d1)     # (its stage 2 as built: only assembled)
-    mads('system', 'main.asm', BUILD / f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2))
-    rot('system', 'main.asm', f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2))
+    # (the long memory test's loader, HASLDR, in bank 1 since the flow-first
+    # plan's Task 17: bank 2 had no room for the inputs' checks, INOK)
+    mads('system', 'main.asm', BUILD / f'{pre}-sysa',
+         dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
+    rot('system', 'main.asm', f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
-         dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1,
-              HASLDR=1))
+         dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1))
     for k in ('ROMHAVE', 'RH_NP'):
         have = {b: labels(BUILD / f'{pre}-{b}.lab').get(k) for b in ('sysa', 'sysb', 'syskb')}
         if have['sysa'] is None or have['sysa'] != have['sysb'] or have['sysa'] != have['syskb']:

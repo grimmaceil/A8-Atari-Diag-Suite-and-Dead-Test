@@ -1075,6 +1075,29 @@ The results:
   - dev: `INOK`, F1 per wait; Sources: the AHRM pages; `CHANGELOG.md`.
   - Commit: `0.16: the suite reads a key only after its chip answers, skips held keys, and never waits on a key that can't come`.
 
+**As built (2026-12-15).**
+- The probes, `INOK`, the sample and the warning are test 2's bank's `inboot` (`chipchk.asm`),
+  called from `boot.asm` right after the PIA's probe by a stub in low RAM, as stage 2 calls
+  `chipchk`: bank 0 had 171 bytes. Bit 0 by C5's rule (`P_POKEYQ` and `P_TIMER2`, the dead test's),
+  not "`P_POKEY0` and `P_TIMER2`". `INOK` is BSS $D7 (`S2PAGES`' place: the 8k tapes' loader alone).
+- The sample waits up to 2 s for a group to come up: the dead test hands over on the press, still
+  down at the boot (0.86 s on), and the plan's own `si-nopokey`/`si-t4-key` hold START 1.6 s
+  there. Held names: C18's START FIRE KEY STICK and SELECT, OPTION (a held SELECT or OPTION also
+  kept every `hold` from arming); the RAM test's row 21 (bank 0's `held`, after its font).
+- `chipchk` clears bit 1 by `P_GTIA` (the console port), not by its collision check: a GTIA whose
+  collisions fail keeps a working START (`ho-gtiadead-final`, `ho-ramgtia`, `ho-ramchips-row12`).
+- F1 per wait: `arm` sets `AUTON` 3 with no input left (`RPAUTO` now in the cartridge's system
+  banks; `partial` counts too); `yesno` leaves an unanswered question by `tskip`; the menu runs
+  the highlighted line. The "hello" needs none (test 6's voices ask first).
+- The TRIG3 sites (`cartchk`, `basread`, `gameread`) are the tapes' and disks' only: Task 19.
+- Bank 2's room (142 bytes; the reads take 202): the long memory test's loader moved to bank 1.
+- The checks as built: `si-nopokey-*` take POKEY out just after GO8M's hand-over (F14: POKEY out
+  from power-on never reaches the suite), `never('##menu#')` added (the plan's mutant hid behind
+  the menu's own gate); `si-t4-key*` START at 8 s (the plan's 25 s fell between rounds);
+  `si-stuck-*` the go-on press at 10 s (the plan's 20 s fell in the second round's RAM test) and
+  `HELD:` on row 21 after the hand-over (the dead test's row 13 says it too); one `T_HO`, 17.44 s,
+  for both machines (GO8M hands over at 17.35 s on both).
+
 **Model:** Opus.
 
 ### Task 18: The suite's tests with a part out: an ending that works, NOT TESTED, a counted frame, timer 4, test 7

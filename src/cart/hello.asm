@@ -132,11 +132,22 @@ hl_ans	lda SLATCH		; START during a pause
 	bcs an_y
 	lsr
 	bcs an_n
-	lda CONSOL
+	.ifdef ROM		; (the cartridge: the console keys and the
+	lda #2			; keyboard only while INOK trusts them, the
+	bit INOK		; flow-first plan's Task 17. No count to going
+	beq an_kb		; on by itself here: test 6's voices asked first,
+	.endif			; and with no input left their question left
+	lda CONSOL		; the test, system/common.asm's yesno)
 	lsr
 	bcc an_y		; START
 	lsr
 	bcc an_n		; SELECT
+an_kb
+	.ifdef ROM
+	lda INOK
+	lsr
+	bcc an_0
+	.endif
 	lda SKSTAT
 	and #4
 	beq an_k		; a key held now

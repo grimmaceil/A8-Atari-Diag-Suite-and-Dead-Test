@@ -362,7 +362,13 @@ redraw	= summary		; scrtoggle's text screen
 
 	.ifdef SKIPKEY
 ; skip2: S, between this stage's parts (as stage 1's skipchk).
-skip2	lda SKSTAT
+skip2
+	.ifdef ROM		; (the cartridge: only while the keyboard is
+	lda INOK		; trusted, INOK bit 0, as skipchk)
+	lsr
+	bcc s2_x
+	.endif
+	lda SKSTAT
 	and #4
 	beq s2_key
 	lda IRQST

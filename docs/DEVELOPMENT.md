@@ -283,14 +283,17 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   off from a routine in low RAM). Its screens' font is the suite's own,
   in this bank at $BC00. After the RAM test's last bank it runs the
   dead test's quick chip probes again, in test 2's bank (`chipchk`: see
-  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 171 bytes are
-  left before the font.
+  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 96 bytes are
+  left before the font (171 before the flow-first plan's Task 17), and 92
+  after it (`held`, the RAM test's `HELD:` row: [The cartridge's
+  inputs](#the-cartridges-inputs-inok-the-flow-first-plans-task-17)).
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with test
   1 and tests 3-7 (and test 2 in a bank of its own, below). Each has the
   menu and lists all seven; a test in another bank is a thunk that sets
   `XREQ` and switches to the bank `xgobk` names (`KBBK` for test 2; the
   results, 9, are bank 1's, which has the ROM names; the long memory
-  test's loader, 8, bank 2's). Their font is the copy in RAM bank 0 makes
+  test's loader, 8, bank 1's too since the flow-first plan's Task 17,
+  bank 2's before: bank 2's room for the inputs' reads). Their font is the copy in RAM bank 0 makes
   as it goes on to them (`tomenu`). Test 3 (the console keys) was in bank
   1 up to 0.16's Task 5: it moved to bank 2, `yesno` with it (test 3 was
   bank 1's only test that asks), to make room in bank 1 for test 1's
@@ -5258,7 +5261,94 @@ only: no RAM has been tested yet, so the step lives in the stack pointer
 (nothing is pushed until low RAM passes and `lr_pass` sets S). It is 62
 bytes; `diag-8k-03-input`, the fullest tape, has 2 bytes left (0.12). `joyc` keeps the
 line from blocking anything. `NOSHORT` leaves it out (`diag-8k-memtest`:
-no room).
+no room). The cartridge doesn't run it at its start: its inputs are read
+only after their chips answer (`inboot`, below), which then plays the
+same shots.
+
+### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
+
+The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:
+with POKEY out a random bus pressed S (the RAM test skipped: FX5-S, the
+flow audit's #9) or walked the menu; with GTIA out a random CONSOL
+pressed START; a bus that reads a key or START down for ever, or a START
+or key held from power-on, hung the first `waitrel` for good (the
+re-review's R1). On the cartridge (`ROM`; the tapes and disks keep
+v0.16's reads until Task 19, byte for byte) every read now goes by
+`INOK` (`vars.asm`, BSS $D7: `S2PAGES`' place, which only the 8k tapes'
+loader uses; the long memory test's `mtagain` leaves it alone):
+
+| Bit | Group | Trusted when |
+|---|---|---|
+| 0 | the keyboard (SKSTAT, KBCODE, IRQST's latch) | POKEY's IRQST reads its idle bits (`P_POKEYQ`) and timer 2 runs out (`P_TIMER2`): call C5, the dead test's rule (a dead timer 4 keeps it) |
+| 1 | the console keys and fire (CONSOL, TRIG0-1) | GTIA's console port answers (`P_GTIA`, Task 13's) |
+| 2 | the sticks (PORTA) | the PIA's boot probe passed (`PIABAD` 0) |
+| 3-7 | held at the boot: START, SELECT, OPTION, FIRE, KEY | (a stick held: bit 2 clear with `PIABAD` 0, until `chipchk`) |
+
+- **Set at the boot.** Bank 0's `boot.asm`, right after its PIA probe
+  (`bp_x`), calls test 2's bank's `inboot` (`chipchk.asm`, where the
+  probes are; `INBAT`, from that bank's labels, `build.py`) by a stub in
+  low RAM ($0600), as stage 2's `chips` calls `chipchk` (bank 0 had 171
+  bytes left; `KBBK` has the room). `inboot` asks the three chips, sets
+  IRQEN $40 again (the keyboard latch for S: the probes leave it 0), then
+  samples the trusted groups (F4): one down is read again every 256 scan
+  lines, up to 123 times (2.0 s), and one still down then is held: its bit
+  cleared, its names in bits 3-7, and the friendly warning plays
+  (`stuck.asm`'s three shots, signals.txt row 9, the step in `MTMP`: the
+  stack is in use there). The 2 s are for the dead test's go-on press: it
+  hands over on the press, still down as `inboot` runs (0.86 s after the
+  hand-over, measured), so a press let go within 2.9 s of the hand-over is
+  never taken for held. Nothing before `inboot` reads an input (the start's
+  short check is left out on the cartridge: `NOSHORT`'s place in
+  `boot.asm`, `.ifndef ROM`). `again` (the RAM test from the menu) and
+  `backcart` (back from the long memory test) pass the boot again: a fresh
+  `INOK` and sample (the menu's 0 or the key that left the long test is
+  let go within the 2 s).
+- **The held line.** The RAM test's screen (`ramscreen`) shows row 21
+  `HELD: START SELECT OPTION FIRE KEY STICK` (those held; C18's line with
+  the console keys' own names): bank 0's `held`, after its font
+  ($BE28-$BEFF: the room before the font is 96 bytes).
+- **Cleared by `chipchk`** for a part it finds bad: bit 0 when `inpok`
+  (C5's rule) fails then (POKEY lost after the boot: `ho-nopokey-*`; its
+  timer 4 dead keeps it), bit 1 when GTIA's console port fails then
+  (`P_GTIA`, asked whatever the picture: its collision check, which needs
+  the picture and ANTIC, can call GTIA bad while the port works, the
+  simulator's `--gtiadead`, and START then still goes on:
+  `ho-gtiadead-final`, `ho-ramgtia`, `ho-ramchips-row12`), bit 2 for the
+  PIA.
+- **The reads.** `inputs` (every result's `hold`, `rpkey`, `arm`,
+  `waitrel`), `joyc` (fire by bit 1, the sticks by bit 2; with bits 0 and
+  1 clear, left or right goes on: the only input left), `delay`'s START
+  latch (`SLATCH`), `yesno`, the menu, `gans` (test 7), the "hello"'s
+  answer (test 6), `skipchk` and `skip2` (S: bit 0), test 1's skip
+  (`sk_keys`: bit 1, else all up) and the PAL flag (`detect`: bit 1, else
+  `dprereq` takes PAL from VCOUNT's top, 155 against NTSC's 130). A held
+  or untrusted group is never read, so `waitrel` never waits on it and
+  `HARMED` (all released) comes.
+- **F1 per wait (`NOIN`, ruling on R4).** A wait whose inputs are all
+  untrusted or held (`INOK` AND 7 is 0) goes on by itself after its sound
+  plays three times: `arm` sets `AUTON` to 3 (where `CONTVEC` is set), so
+  `pass`, `report` and `partial` (its loop counts too now) go on as the
+  RAM summary does (`RPAUTO`, now in the cartridge's system banks too);
+  `yesno` counts its plays and leaves the question unanswered (`tskip`:
+  the test has no result, as X leaves it; the stack from the test's top,
+  as `tnoclk`); the menu runs the highlighted line at once, so after each
+  test the next runs (the tests in order, then the results). The tests'
+  own endings (test 2 on a stick, tests 4 and 5 by `NOIN`, `NOT TESTED`)
+  are Task 18's.
+- **Room.** Bank 2 had 142 bytes and the reads take 202 there: the long
+  memory test's loader (`HASLDR`, `ldmem`) moved to bank 1 (`xgobk`'s
+  8th entry; a bank switch to it either way, so no time moves). Bytes free
+  after (BASE): bank 0 96 before its font (171) and 92 after it (216);
+  bank 1 711 (963); bank 2 37 (142); test 2's bank 920 (1,560: `chipchk`
+  keeps its place in its page, `CHIPOFF`, so the growth before it moved it
+  a page on).
+- **The simulator:** `--nopiaat SECS` (the PIA out from SECS, as
+  `--nogtiaat`). Checks (`deadtest.py`): `si-nopokey-*`, `si-nogtia-*`,
+  `si-t4-key*`, `si-stuck-*`, `two-sticks*`, `two-alone*`, `si-good*`;
+  `SUITEPEEK` and `T_HO` (a part out just after GO8M's hand-over, 17.35
+  s, before `inboot`, 18.21 s on both machines). POKEY out from power-on
+  never reaches the suite (F14), so `si-nopokey-*` take POKEY out after the
+  hand-over (the POKEY-out design's Tasks 17-18 line).
 
 ### The fixed signals on the speaker too (the signals' Task 16b)
 

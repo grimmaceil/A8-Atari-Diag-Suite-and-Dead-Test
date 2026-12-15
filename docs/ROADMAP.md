@@ -94,12 +94,21 @@ words on the speaker, the final review), and takes their colour table and the sp
   deployed, v0.16.23), 16 (with RAM every OS chip read 16 times, read k after a wait of k x 2.3
   ms, in the dead test and in test 1 where there is room: a bit that holds a value for a while
   is caught where two quick reads miss it; the dead test's rounds about 3 s longer, test 1 about
-  4-7 s; built, for the next deploy, v0.16.24).
+  4-7 s; deployed, v0.16.24), 17 (the cartridge's suite reads a key only after its chip
+  answers: with POKEY out the keyboard is ignored, S can't skip the RAM test; with GTIA out the
+  keyboard and the sticks drive it; with both out a stick, left or right going on; a key or
+  button held as the suite starts is shown, `HELD:` on the RAM test's row 21, and skipped; with
+  nothing to press each result goes on by itself after three plays, a question goes unanswered
+  and the menu runs the tests in order; built, for the next deploy, v0.16.25).
   Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.23 (Task 15: going on by itself with no key left or GTIA out; with no RAM
-  SELECT starts the whole round again). Task 16 is built, not yet deployed: the next deploy is
-  v0.16.24.
-- **Next:** Task 16's review and deploy (v0.16.24), then Tasks 17-22: the suite. For Mike's hands
+- **On `_diag`:** v0.16.24 (Task 16: with RAM every OS chip read 16 times). Task 17 is built, not
+  yet deployed: the next deploy is v0.16.25.
+- **Next:** Task 17's review and deploy (v0.16.25), then Tasks 18-22: the suite. For Mike's hands
+  (Task 17, the cartridge on his 800 and 800XL): hold START, then a key, from switching on; the
+  dead test goes on by the other, and the suite's RAM test shows `HELD: START` (or `HELD: KEY`)
+  on row 21 after three pews and orange flashes, and runs on to the ROM test by itself; a short
+  press of START or a key to leave the dead test is not taken for held (it is let go within 2 s).
+  For Mike's hands
   (Task 16): the dead test with the RAM good comes up about 2.6 s later on a 400/800 and 3.2 s
   later on an XL/XE (its OS reads); test 1 takes about 4.4 s longer on the cartridge on a
   400/800, 7 s on an XL/XE; a chip found `UNSTABLE` only now and then before should be found

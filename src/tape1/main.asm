@@ -362,6 +362,11 @@ br_e	sta RBE
 ; A key held now, or pressed since the last look (the latch). Only A is used.
 skipchk	lda INRT
 	beq sk_x
+	.ifdef ROM		; (the cartridge: only while the keyboard is
+	lda INOK		; trusted, INOK bit 0: with POKEY out a random
+	lsr			; bus reads S, FX5-S; the flow-first plan's
+	bcc sk_x		; Task 17)
+	.endif
 	lda SKSTAT
 	and #4
 	beq sk_key
@@ -380,6 +385,14 @@ sk_key	lda KBCODE
 	jmp RAMEND		; (stage 2 sets the stack up again; RAM8: ramhand)
 sk_x	rts
 	.endif
+	.ifdef ROM
+IBAT	= $0600			; boot.asm's stub, in low RAM: test 2's bank's
+ib_src	sta $D500+CHIPBK	; inboot (chipchk.asm; INBAT: build.py, from
+	jsr INBAT		; that bank's labels), then bank 0 back (A kept:
+	sta $D500		; a bank is picked by the address written)
+	rts
+ib_len	= *-ib_src
+	.endif
 
 ramscreen jsr scr_on
 	lda #C_YELLOW
@@ -391,6 +404,9 @@ ramscreen jsr scr_on
 	jsr machinfo
 	.ifdef SKIPKEY
 	PRINT 23, 0, s_skip
+	.endif
+	.ifdef ROM
+	jsr held		; (after the font)
 	.endif
 	lda #3
 	jmp chinfo
@@ -704,6 +720,53 @@ CODEEND				; (build.py: the room left before the font)
 	ins '../../build/sfont.bin',0,$200
 	ins '../../build/sfont.bin',+$2E0,$20
 	ins '../../build/sfont.bin',+$3E0,8
+; held (ramscreen, after the font: the bank's room is here, $BE28-$BEFF;
+; the flow-first plan's Task 17): the RAM test's row 21 HELD: and the
+; inputs the boot's sample found held (F4, C18's line; test 2's bank's
+; inboot): INOK bits 3-7 START, SELECT, OPTION, FIRE, KEY, and a stick
+; (the sticks' bit clear with the PIA proved: so until chipchk, which may
+; clear it for the PIA, after this screen). None held: nothing. Uses A,
+; X, Y and INB (inputs' byte: none is read meanwhile).
+held	lda INOK
+	lsr
+	lsr
+	lsr
+	sta INB			; bits 0-4: START SELECT OPTION FIRE KEY
+	lda INOK
+	and #4
+	ora PIABAD
+	bne hh_ns
+	lda #$20		; bit 5: STICK
+	ora INB
+	sta INB
+hh_ns	lda INB
+	beq hh_x
+	PRINT 21, 0, s_held
+	ldx #0
+hh_lp	lsr INB
+	bcc hh_n
+	txa
+	pha
+	lda hh_lo,x
+	ldy #>s_hst
+	jsr puts
+	pla
+	tax
+hh_n	inx
+	cpx #6
+	bne hh_lp
+hh_x	rts
+hh_lo	.byte <s_hst, <s_hse, <s_hop, <s_hfi, <s_hke, <s_hsk
+s_held	dta d'HELD:',$FF
+s_hst	dta d' START',$FF
+s_hse	dta d' SELECT',$FF
+s_hop	dta d' OPTION',$FF
+s_hfi	dta d' FIRE',$FF
+s_hke	dta d' KEY',$FF
+s_hsk	dta d' STICK',$FF
+	.if >s_hst<>>[*-1]
+	.error "held: its names in one page (hh_lo's low bytes, #>s_hst)"
+	.endif
 	.if *>$BF00
 	.error "the cartridge's RAM bank is over $BEFF (its CRC32's end)"
 	.endif

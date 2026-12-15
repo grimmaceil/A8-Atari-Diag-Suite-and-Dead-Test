@@ -99,6 +99,26 @@ on at once; T or OPTION stops the count, and then it waits. Every question
 waits too, with a purple border, and a test that asks about a sound keeps
 playing it until you answer.
 
+**On the cartridge, a key counts only when its chip answers.** As the
+suite starts it asks each chip once: the keyboard is read only if POKEY
+answers (its keyboard status and a timer: a POKEY with only its timer 4
+dead still counts), START, SELECT, OPTION and the fire buttons only if
+GTIA's console port answers, the sticks only if the PIA does. A chip that
+doesn't answer reads as random presses or a key held for ever, so its
+keys are left alone:
+- with POKEY out the keyboard is ignored: S can't skip the RAM test, and
+  the console keys and a stick drive everything;
+- with GTIA out the keyboard and the sticks drive it;
+- with both out, a stick: left or right goes on (down and up as ever);
+- a key or button held down as the suite starts is shown and skipped
+  (see [A key or button held down](#a-key-or-button-held-down));
+- with nothing left to press, each result plays its sound three times and
+  goes on by itself, a question goes unanswered (its test has no result,
+  `-`, as if you had pressed X), and the menu runs the tests in order.
+The chip check before the RAM summary asks again, and drops the keys of a
+chip it finds bad from then on. The tapes and disks read their keys as
+before.
+
 ## Starting up
 
 ### From the boot disk
@@ -581,8 +601,9 @@ Either way, **SELECT** or down plays the code again from the start, and
 border's flashes). Neither ever goes on. On the 8 Mbit cartridge with
 bank 1 not proved (the keys row says `NO GO (BANK 1)` or `NO RAM`) SELECT
 or down while the tune plays starts the whole round again instead
-(v0.16.23): the RAM test, a second or two with the screen dark, then the
-code. Nothing is lost by it (nothing goes on there anyway), and it is the
+(v0.16.23): the RAM test, a few seconds with the screen dark (with no RAM
+a second or two; with another bank good, its OS reads too, about 3.5 s,
+5 s on an XL/XE), then the code. Nothing is lost by it (nothing goes on there anyway), and it is the
 way out of a note that hangs (see **With POKEY out**, below). On the
 speaker's beeps it is the beeps again, as before. On the 8 Mbit cartridge
 (v0.16.21) each acts on a new press only: one held from before, or stuck, does
@@ -1394,7 +1415,18 @@ the round while any other goes on (see **A key or button held down at the
 start** under [The dead test](#the-dead-test)); with none left it goes on
 by itself at the round's end (**Going on by itself**, there).
 
-In the suite, a joystick: every
+The cartridge's suite does it as it starts, after asking each chip (see
+**On the cartridge, a key counts only when its chip answers** under
+[Keys](#keys)): a key, START, SELECT, OPTION, a fire button or a stick,
+each only when its chip answers. One still down two seconds on (the press
+that left the dead test is let go by then) is held: the same three pews
+and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
+START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
+console keys and the fire buttons; the sticks), is ignored for the rest of
+the run, so it never holds up a screen. Another key, or a stick, goes on;
+with none left, each wait goes on by itself.
+
+On the tapes and disks, a joystick: every
 program looks for that before anything else (the boot disk as it boots):
 a direction or the button in port 1 or 2 already active gets three short
 "pew" beeps, like a toy ray gun, each with the whole screen flashing
@@ -1786,9 +1818,9 @@ data sheets.
   its random numbers held at $FF while SKCTL is 0 (p 103), from nine
   cycles after (p 112); its four timers, 3 and 4 joined, and their
   interrupt bits, which STIMER doesn't clear (pp 108-109, 123), and which
-  read 1 while their interrupts are disabled (p 123: how the dead test
-  tells a POKEY's keyboard it can trust, with timer 4 dead, from a bus
-  that reads anything); the serial port (section 5.6), whose output goes
+  read 1 while their interrupts are disabled (p 123: how the dead test,
+  and the cartridge's suite as it starts, tell a POKEY's keyboard they
+  can trust, with timer 4 dead, from a bus that reads anything); the serial port (section 5.6), whose output goes
   only out of the SIO jack, so the machine itself can't check it; the
   keyboard's status, SKSTAT ($D20F: bit 2 low while a key is down, bit 3
   while SHIFT is, the serial port's and the keyboard's error bits latched
@@ -1800,9 +1832,10 @@ data sheets.
   and a 0 lets it go (the Altirra Hardware Reference Manual, pp 158 and
   436,
   <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>):
-  how the dead test checks that GTIA answers before it reads START,
-  SELECT, OPTION or a fire button (its lines pulled low must read 0, let
-  go one must come up; a bus with no GTIA does neither).
+  how the dead test, and the cartridge's suite as it starts, check that
+  GTIA answers before they read START, SELECT, OPTION or a fire button
+  (its lines pulled low must read 0, let go one must come up; a bus with
+  no GTIA does neither).
 - **A key or button held down.** The dead test's `HELD:` reads the
   keyboard's "a key is down" bit (SKSTAT bit 2: POKEY's parts, above),
   START (CONSOL bit 0) and the
@@ -1864,7 +1897,10 @@ keeps flashing and beeping until you press a key (or START, or a joystick
 button), and pressing it says you can see it.
 
 **Testing.** Each 16K bank is tested in turn; the screen says which. On a
-machine with a lot of RAM this takes a few minutes.
+machine with a lot of RAM this takes a few minutes. On the cartridge, S
+skips it only while POKEY's keyboard answers, and row 21 says `HELD:` and
+which key or button was down as the suite started (see [A key or button
+held down](#a-key-or-button-held-down)).
 
 ![RAM test running](img/ram-02-testing.png)
 

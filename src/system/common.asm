@@ -228,6 +228,11 @@ tframe	= vsync			; (BAREVC: no room for the fail, nor the count)
 YNSND	= BSS+$F4
 YNV	= BSS+$F5		; POKEY voice times 2 (its AUDF/AUDC offset)
 YNFRM	= BSS+$F6		; frame in the on/off cycle
+; The cartridge (INOK: the flow-first plan's Task 17): each input only while
+; its group is trusted (with the sticks alone, left or right is yes: joyc);
+; with none (NOIN, F1 per wait) the sound plays three times (AUTON's count)
+; and the question is not answered: its test is left with no result, as X
+; leaves it (tskip; the stack from the test's top again, as tnoclk).
 yesno	jsr waitrel
 	jsr joyc		; (a stick held now doesn't answer)
 	lda #C_PURPLE
@@ -236,6 +241,13 @@ yesno	jsr waitrel
 	sta IRQEN
 	lda #0
 	sta YNFRM
+	.ifdef ROM
+	lda INOK
+	and #7
+	bne yn_lp
+	lda #3			; (waitrel above cleared it)
+	sta AUTON
+	.endif
 yn_lp	lda YNFRM
 	bne yn_s1
 	jsr ynon
@@ -253,7 +265,23 @@ yn_f	jsr vsync
 	bne yn_k
 	lda #0
 	sta YNFRM
-yn_k	lda IRQST		; a key since the last look?
+	.ifdef ROM		; NOIN: the third play done, not answered
+	lda AUTON
+	beq yn_k
+	dec AUTON
+	bne yn_k
+	jsr ynoff
+	ldx #$FF
+	txs
+	jmp tskip
+	.endif
+yn_k
+	.ifdef ROM		; (the keyboard: INOK bit 0)
+	lda INOK
+	lsr
+	bcc yn_con
+	.endif
+	lda IRQST		; a key since the last look?
 	and #$40
 	bne yn_con
 	lda #0
@@ -271,12 +299,17 @@ yn_con	jsr joyc		; a joystick: fire = yes, down = no
 	bcs yn_yes
 	lsr
 	bcs yn_no
+	.ifdef ROM		; (the console keys: INOK bit 1)
+	lda #2
+	bit INOK
+	beq yn_n
+	.endif
 	lda CONSOL
 	lsr			; START
 	bcc yn_yes
 	lsr			; SELECT
 	bcc yn_no
-	jmp yn_lp
+yn_n	jmp yn_lp
 yn_no	clc
 	bcc yn_x
 yn_yes	sec
@@ -694,6 +727,13 @@ pt_lp	lda #50
 	lda #C_YELLOW
 	sta HOLDC
 	NCALL RET1, hold
+	.ifdef ROM		; (NOIN, NOTICE's arm: no input left, three rounds
+	lda AUTON		; and on by itself, as pass and report: the
+	beq pt_lp		; flow-first plan's Task 17)
+	dec AUTON
+	bne pt_lp
+	jmp (CONTVEC)
+	.endif
 	jmp pt_lp
 	.endif
 
@@ -724,14 +764,37 @@ menu	lda #0
 	jsr mdraw
 	jsr joyc		; (a stick held now doesn't count)
 mn_rel	jsr waitrel
+	.ifdef ROM		; NOIN (INOK: no input left, F1 per wait, the
+	lda INOK		; flow-first plan's Task 17): the highlighted
+	and #7			; line runs, as START: after each test the next,
+	bne mn_lp		; so the tests run in order, then the results
+	jmp mgo
+	.endif
 mn_lp	jsr vsync
 	jsr joyc		; a joystick as the console keys: fire runs,
 	sta MTMP		; down and up move
+	.ifdef ROM		; (the console keys: INOK bit 1)
+	lda #2
+	bit INOK
+	beq mn_nc
 	lda CONSOL
 	eor #7
 	and #7
 	ora MTMP
+	sta MTMP
+mn_nc	lda MTMP
+	.else
+	lda CONSOL
+	eor #7
+	and #7
+	ora MTMP
+	.endif
 	bne mn_con
+	.ifdef ROM		; (the keyboard: INOK bit 0)
+	lda INOK
+	lsr
+	bcc mn_lp
+	.endif
 	lda SKSTAT		; a key: 1-7 runs that test
 	and #4
 	bne mn_lp
@@ -1284,6 +1347,11 @@ gans	jsr joyc
 	bcs ga_y
 	lsr
 	bcs ga_n
+	.ifdef ROM		; (the cartridge: the keyboard and the console
+	lda INOK		; keys only while INOK trusts them, the flow-first
+	lsr			; plan's Task 17)
+	bcc ga_c
+	.endif
 	lda SKSTAT
 	and #4
 	bne ga_c
@@ -1293,12 +1361,18 @@ gans	jsr joyc
 	beq ga_y
 	cmp #$23		; N
 	beq ga_n
-ga_c	lda CONSOL
+ga_c
+	.ifdef ROM
+	lda #2
+	bit INOK
+	beq ga_0
+	.endif
+	lda CONSOL
 	lsr
 	bcc ga_y		; START
 	lsr
 	bcc ga_n		; SELECT
-	lda #0
+ga_0	lda #0
 	rts
 ga_y	lda #1
 	rts

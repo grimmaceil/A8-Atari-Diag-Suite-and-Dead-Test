@@ -7,6 +7,37 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The cartridge's suite reads a key only after its chip answers,
+    skips held keys, and never waits on a key that can't come** (v0.16.25;
+    the flow-first plan's Task 17: the flow audit's #5 and #9, the
+    re-review's R1 and R4). As it starts the suite asks each chip once:
+    the keyboard is read only if POKEY's keyboard status and timer 2 answer
+    (timer 4 dead keeps it), START, SELECT, OPTION and fire only if GTIA's
+    console port answers, the sticks only if the PIA does; the chip check
+    before the RAM summary drops a part it finds bad from then on.
+    - With POKEY out a random bus no longer presses S (the RAM test
+      skipped) or walks the menu; with GTIA out a random CONSOL no longer
+      presses START (test 1's count skipped); a bus that reads a key or
+      START down for ever no longer hangs the first wait.
+    - With only the sticks left, left or right goes on.
+    - A key, console key, fire button or stick still down two seconds
+      after the suite starts (the press that left the dead test is let go
+      by then) is held: three pews and orange flashes (signals.txt row 9),
+      `HELD:` and which on the RAM test's row 21, and its group ignored
+      from then on (START or a key held from power-on hung the suite
+      before test 1).
+    - With nothing left to press (F1 per wait): each result plays its sound
+      three times and goes on, a yes/no question goes unanswered (its test
+      has no result) and the menu runs the tests in order. The tests' own
+      endings are Task 18's.
+    - The PAL flag is GTIA's: with GTIA's port not answering, PAL is told
+      by VCOUNT's top.
+    - The long memory test's loader moved from bank 2 to bank 1 (bank 2's
+      room for the reads). The tapes and disks are unchanged (Task 19).
+    - Checks: `si-nopokey-*`, `si-nogtia-*`, `si-t4-key`, `-xl`,
+      `si-stuck-start`, `-key` and their `-xl` twins, `two-sticks`,
+      `two-alone`, `-xl`, `si-good`, `-xl` (covers); the simulator's
+      `--nopiaat`.
   - **With RAM every OS chip is read 16 times, each after a different
     wait** (v0.16.24; the flow-first plan's Task 16, ruling R7). Mike:
     "harden the redundant crc8 test in the first pass of the dead test and

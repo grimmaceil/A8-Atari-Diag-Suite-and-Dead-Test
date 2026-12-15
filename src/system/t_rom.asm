@@ -985,8 +985,15 @@ ss_x	rts
 ; sk_keys: A = the keys up now, 1 = up: bit 0 START (CONSOL bit 0), bit 1
 ; fire on stick 1 (TRIG0), bit 2 fire on stick 2 (TRIG1: a stick in port 1
 ; or 2 is the console keys on every screen). Read directly: interrupts are
-; off. Keeps X and Y.
-sk_keys	lda TRIG1
+; off. Keeps X and Y. Only while GTIA's console port is trusted and none
+; was held at the boot (INOK bit 1, the flow-first plan's Task 17): else
+; all up, nothing skips.
+sk_keys	lda #2
+	bit INOK
+	bne sk_rd
+	lda #7
+	rts
+sk_rd	lda TRIG1
 	lsr
 	rol SKT
 	lda TRIG0

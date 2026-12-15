@@ -151,6 +151,16 @@ B2D4 = dict(n=2, d=4)           # (bank 2, D4: the beep checks' code, row 20's n
 # from 5.2 s now, an XL/XE's from 6.5 s, on the checks' 0.5 s screens).
 SA16, SA16XL = 2.618, 3.204
 T_A, T_AXL = round(4 + SA16, 3), round(4 + SA16XL, 3)
+# The flow-first plan's Task 17 (the suite's inputs, INOK): T_HO, a part
+# out from just after GO8M's hand-over (17.35 s on the 400/800 and XL3)
+# and before the suite's boot asks its chips (test 2's bank's inboot,
+# entered at 18.21 s on both: measured on Task 17's build); T_SUM, T_SUMXE
+# the RAM summary up (the chips' bank at 32.47 s on the 48K 400/800, 62.36
+# s on the 130XE, the summary drawn ~0.15 s on; looked at a little later);
+# SUITEPEEK: the cartridge suite's BSS bytes for suitebss (the plan's
+# helper: CHIPBAD $40, INOK $D7, NOCLK $EC)
+T_HO, T_SUM, T_SUMXE = 17.44, 34, 66
+SUITEPEEK = ['--bss', '0x0800', '--peek', '40-EC']
 DEADBK = 4                      # the first dead bank: the cold start and each round's start
                                 # (main.asm's round: rounds(); SHOWBK, the show bank, after it):
                                 # the build's (deadbk(), below), this with no build yet (bank 4
@@ -4304,6 +4314,82 @@ CHECKS = {
                      [handed(20, 20.5), rombad(2, 21), (70, 'RAM PASSED  GTIA BAD'),
                       (70, '!ALL PASSED'), notecount(39.8, 51.8, 96, 7),
                       ('ev', 39.8, 70, 0xD200, 81, 'max', 0), suitebss(70, {'CHIPBAD': 4})]),
+
+    # The flow-first plan's Task 17: the suite reads an input group only
+    # after its chip answered (INOK, vars.asm: bit 0 the keyboard, P_POKEYQ
+    # and P_TIMER2; bit 1 the console keys and fire, P_GTIA; bit 2 the
+    # sticks, the PIA proved), set at bank 0's boot by test 2's bank's
+    # inboot, which then samples the trusted groups: one still down 2 s on
+    # is held (F4: its bit cleared, HELD: on the RAM test's row 21, the
+    # friendly warning); chipchk clears the bits of the parts it finds bad.
+    # A part goes out at T_HO, just after the hand-over (GO8M's, 17.35 s on
+    # both machines) and before the suite's boot asks its chips (inboot,
+    # test 2's bank entered at 18.21 s on both; measured): a POKEY out from
+    # power-on never reaches the suite (F14: the POKEY-out design moves
+    # these checks to a POKEY lost after the hand-over). POKEY out on a
+    # random bus (BUS800, XE3): the keyboard untrusted (INOK 6), so S never
+    # skips the RAM test (FX5-S, audit #9), the summary names POKEY (T_SUM:
+    # 34 s on the 48K 400/800, 66 s on the 130XE, measured), and no random
+    # key runs a test (BASE: random keys skip the RAM test or walk the menu),
+    # nor leaves test 1's result for the menu (its result from about 118 s
+    # on the 400/800, 126 s on the 130XE, waits for START or fire: the
+    # catch for inputs reading the keyboard whatever INOK says, the plan's
+    # mutant, which the menu's own gate hides from never('TEST [2-7] '))
+    **{f'si-nopokey-{b}-s{n}': ('diag-cart-8mbit.car',
+                                bus + SUITEPEEK + GO8M + ['--nopokeyat', str(T_HO), '--seed', str(n)],
+                                [handed(17.3, 17.4), (ts, 'RAM PASSED  POKEY BAD'),
+                                 never('RAM NOT TESTED', 150), never('TEST [2-7] ', 150),
+                                 never('##menu#', 150), suitebss(150, {'INOK': 0x06})])
+       for b, bus, ts in (('800', BUS800, T_SUM), ('xe', XE3, T_SUMXE)) for n in range(1, 13)},
+    # GTIA out so (audit #5): a random CONSOL and TRIG no longer press
+    # START or fire (test 1's count never SKIPPED, no test walked into by a
+    # random press); the console keys untrusted (INOK 5)
+    **{f'si-nogtia-{b}-s{n}': ('diag-cart-8mbit.car',
+                               bus + SUITEPEEK + GO8M + ['--nogtiaat', str(T_HO), '--seed', str(n)],
+                               [never('TEST 3 PASS', 200), never('TEST 7 PASS', 200),
+                                never(re.escape('DIAG CART  SKIPPED'), 200),
+                                suitebss(200, {'INOK': 0x05})])
+       for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
+    # Timer 4 dead keeps the keyboard (C5: timer 2 runs; chipchk's POKEY
+    # BAD does not clear bit 0). START goes on at 8 s, held 1.6 s, inside
+    # the speaker's round's code (in-stuck-spk-*'s press, measured there;
+    # the plan's 25 s fell between rounds): still down as the suite's boot
+    # samples (0.86 s after the hand-over), it is let go within the
+    # sample's 2 s, so it is not held (INOK 7)
+    **{f'si-t4-key{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + ['--pokeyt4dead', '--con', 'START:8:1.6'],
+                         [handed(8, 9.6), suitebss(80, {'INOK': 0x07})]) for x, m in (('', []), ('-xl', XL3))},
+    # Re-review R1 (F4 in the suite): START, or a key, held from power-on
+    # (bank 2's D5 stuck: the dead test shows its fault, round after round)
+    # used to hang the suite's first waitrel for good (mgo's, before test 1).
+    # The dead test drops the held group and goes on by the other at 10 s
+    # (in-stuck-*'s press, measured there: the plan's 20 s falls in the
+    # second round's RAM test); the suite's boot finds it held: HELD: on its
+    # RAM test's row 21 (after the hand-over: the dead test's row 13 says
+    # HELD: too), and the summary's code goes on by itself to test 1
+    **{f'si-stuck-{k}{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0'] + held + go,
+                            [handed(10, 10.6), (10.6, 60, f'21|HELD: {name}'), ever('TEST 1 ', 200)])
+       for k, name, held, go in (('start', 'START', ['--con', 'START:0:999'], ['--kb', '3F:10:0.5']),
+                                 ('key', 'KEY', ['--kb', '3F:0:999'], ['--con', 'START:10:0.5']))
+       for x, m in (('', []), ('-xl', XL3))},
+    # POKEY and GTIA out after the hand-over (the empty bus: SKSTAT $D2, a
+    # key down for ever; CONSOL $D0, every console key down): only the
+    # sticks are left (INOK 4), where left or right goes on; BASE waited
+    # on them in mgo's waitrel for ever
+    **{f'two-sticks{x}': ('diag-cart-8mbit.car',
+                          m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
+                                      '--joy', 'LEFT:60:0.5,LEFT:90:0.5'],
+                          [ever('TEST 1 ', 150)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... and the PIA too (--nopiaat): no input at all (INOK 0): every wait
+    # goes on by itself (NOIN, F1 per wait)
+    **{f'two-alone{x}': ('diag-cart-8mbit.car',
+                         m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
+                                     '--nopiaat', str(T_HO)],
+                         [ever('TEST 1 ', 300)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # (covers) a good machine trusts all three (Review Focus 2)
+    **{f'si-good{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + GO8M, [suitebss(60, {'INOK': 0x07})])
+       for x, m in (('', []), ('-xl', XL3))},
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),

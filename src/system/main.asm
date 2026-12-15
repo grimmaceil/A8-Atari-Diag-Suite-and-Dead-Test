@@ -224,13 +224,14 @@ wm_go	txa
 ; xgobk: the bank that has each (build.py's build_car): test 1 and the
 ; results bank 1 (the ROM names), test 2 its own bank (KBBK: D3's FX9 moved
 ; it out of bank 1 to make room for test 1's live-port checks), tests 3-7
-; and the long memory test's loader bank 2.
+; bank 2, the long memory test's loader bank 1 (the flow-first plan's Task
+; 17 moved it out of bank 2 to make room for the inputs' checks, INOK).
 xgo	sta XREQ		; A = 1-9
 	tax
 	lda xgobk-1,x
 	tax
 	jmp XBANK
-xgobk	.byte 1, KBBK, 2, 2, 2, 2, 2, 2, 1
+xgobk	.byte 1, KBBK, 2, 2, 2, 2, 2, 1, 1
 xram	ldx #0
 	jmp XBANK
 	.ifndef WANT_ROM	; the results are the ROM test's bank's

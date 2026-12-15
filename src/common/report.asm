@@ -35,6 +35,8 @@ RPEND	= 1
 	.endif
 	.ifdef RAMPC		; the boot disk's RAM8: its results go on by
 RPAUTO	= 1			; themselves (AUTON)
+	.elseif .def ROM	; the cartridge's system banks: a result with no
+RPAUTO	= 1			; input left goes on by itself (arm's NOIN)
 	.endif
 	.endif
 
@@ -173,6 +175,11 @@ dl_lp	sta WSYNC
 	txa
 	and #7
 	bne dl_nt
+	.ifdef ROM		; (the cartridge: START only while GTIA's console
+	lda #2			; port is trusted, INOK bit 1; the flow-first
+	bit INOK		; plan's Task 17)
+	beq dl_ns
+	.endif
 	lda CONSOL
 	lsr
 	bcs dl_ns
@@ -941,6 +948,16 @@ arm	lda #0
 	sta HARMED
 	sta SLATCH
 	sta HSEL
+	.ifdef ROM		; NOIN (the cartridge, INOK: the flow-first plan's
+	lda INOK		; Task 17, F1 per wait): no input left that can
+	and #7			; go on (every group untrusted or held), so the
+	bne am_in		; result goes on by itself after three rounds of
+	ldx CONTVEC+1		; its sound, AUTON's count (pass, report, partial);
+	beq am_in		; not at an end with nowhere to go (CONTVEC 0)
+	lda #3
+	sta AUTON
+am_in
+	.endif
 	jsr inputs
 	bne am_x
 	inc HARMED
@@ -964,11 +981,22 @@ inputs	lda TRIG0
 inputs	jsr joyc
 	.endif
 	sta INB
+	.ifdef ROM		; (the cartridge: each group only while INOK trusts
+	lda #2			; it, the flow-first plan's Task 17: the console
+	bit INOK		; keys while GTIA's console port answered at the
+	beq in_nc		; boot and none was held, bit 1)
+	.endif
 	lda CONSOL		; 0 = pressed
 	eor #7
 	and #7
 	ora INB
 	sta INB
+in_nc
+	.ifdef ROM		; (the keyboard while POKEY's IRQST and timer 2
+	lda INOK		; answered and no key was held, bit 0: with POKEY
+	lsr			; out SKSTAT and KBCODE read the bus)
+	bcc in_x
+	.endif
 	lda SKSTAT		; bit 2 = 0 while a key is held
 	and #4
 	bne in_x
@@ -995,6 +1023,49 @@ in_kb	.byte 1, 2, 4, 8
 ; where a held stick must not count. Left and right are left out: they are
 ; the paddles' triggers. Keeps X.
 	.ifndef FIREONLY
+	.ifdef ROM
+; (The cartridge, INOK: the flow-first plan's Task 17. The sticks are read
+; only while the PIA is proved and none was held, bit 2; fire while GTIA's
+; console port is trusted, bit 1. With neither the keyboard nor the
+; console keys left, bits 0 and 1 clear, left or right goes on: the
+; paddles' triggers or not, it is the only input left.)
+joyc	ldy #$0F		; (the sticks not read: none down)
+	lda INOK
+	and #4
+	beq jc_t
+	lda PORTA		; stick 1: bits 0-3, stick 2: 4-7 (0 = pressed)
+	lsr
+	lsr
+	lsr
+	lsr
+	and PORTA		; either stick: bits 0-3 up, down, left, right
+	tay
+jc_t	lda jc_map,y		; 1 = pressed: bit 0 left or right, 1 down, 2 up
+	tay
+	lda INOK
+	and #3
+	beq jc_f		; (a key or a console key left: left and right
+	tya			; do nothing)
+	and #6
+	tay
+jc_f	lda #2
+	bit INOK
+	beq jc_c
+	lda TRIG0
+	and TRIG1
+	lsr			; C clear: fire (go on: Y's bit 0 is 0, bit 1
+	bcs jc_c		; of INOK being set)
+	iny
+jc_c	tya			; now
+	eor JPREV
+	sty JPREV
+	and JPREV		; changed, and pressed now
+	rts
+jc_map	.byte 7, 3, 5, 1, 7, 3, 5, 1, 7, 3, 5, 1, 6, 2, 4, 0	; by the
+				; stick's bits (0 = pressed): up and down as
+				; below, left or right down (all but the last
+				; four): bit 0
+	.else
 joyc	lda PORTA		; stick 1: bits 0-3, stick 2: 4-7 (0 = pressed)
 	lsr
 	lsr
@@ -1016,9 +1087,12 @@ jc_nf	tay			; now
 	rts
 jc_map	.byte 6, 2, 4, 0	; down+up, down, up, neither (0 = pressed)
 	.endif
+	.endif
 
 ; waitrel: wait until every control is released. (RPAUTO: whatever was
-; pressed, someone is there: a count to going on by itself stops.)
+; pressed, someone is there: a count to going on by itself stops.) (The
+; cartridge: every control INOK trusts, inputs': a group held at the boot
+; is not waited on, the flow-first plan's Task 17, F4.)
 waitrel	jsr inputs
 	bne waitrel
 	sta SLATCH		; (0)

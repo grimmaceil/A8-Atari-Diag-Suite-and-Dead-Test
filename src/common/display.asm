@@ -31,7 +31,13 @@ detect	lda #0
 	iny			; $FF: all outputs
 	bne dt_pal
 	inc MACHINE
-dt_pal	lda PAL			; bits 1-3 are 0 on PAL
+dt_pal
+	.ifdef ROM		; (the cartridge: GTIA's flag only while INOK trusts
+	lda #2			; its console port, bit 1, the flow-first plan's
+	bit INOK		; Task 17: a GTIA that isn't there reads the bus;
+	beq dt_x		; else dprereq judges PAL by VCOUNT's top)
+	.endif
+	lda PAL			; bits 1-3 are 0 on PAL
 	and #$0E
 	bne dt_x
 	inc ISPAL
@@ -58,6 +64,16 @@ dp_v2	dex
 	bne dp_vc
 	dey
 	bne dp_vc
+	.ifdef ROM		; GTIA's PAL flag not read (detect, INOK bit 1
+	lda #2			; clear): PAL by VCOUNT's top, 155 (NTSC 130)
+	bit INOK
+	bne dp_pf
+	lda VCMAX
+	cmp #143
+	bcc dp_pf
+	inc ISPAL
+dp_pf
+	.endif
 
 	.ifndef NOFONT
 	jsr fontsum		; read the font twice: a flaky ROM or bus differs

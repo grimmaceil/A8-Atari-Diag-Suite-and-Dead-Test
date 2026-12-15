@@ -93,9 +93,14 @@ rm_ok
 ; chirp's next, so nothing is put back after; lr_pass sets S. NOSHORT:
 ; left out (no room). The boot disk does it in its boot sectors
 ; (disk/boot.asm), before the RAM piece loads.
+; ROM: not here (the cartridge reads no input before its chip answers:
+; test 2's bank's inboot, after the PIA's probe below; the flow-first
+; plan's Task 17).
 	.ifndef NOSHORT
 	.ifndef DISK
+	.ifndef ROM
 	icl '../common/stuck.asm'
+	.endif
 	.endif
 	.endif
 
@@ -500,6 +505,20 @@ bp_ok	lda #$3C		; the ports
 	bne bp_x		; (always: X $3C)
 bp_no	inc PIABAD		; (BSS cleared: now 1)
 bp_x
+; The inputs (the flow-first plan's Task 17): INOK (vars.asm), each group
+; trusted only once its chip answers (POKEY's IRQST and timer 2, GTIA's
+; console port, the PIA just proved), then the groups held now sampled
+; (F4: the friendly warning, a held group dropped): test 2's bank's inboot
+; (chipchk.asm, where its probes are; INBAT from that bank's labels,
+; build.py), by a stub in low RAM as stage 2's chips calls chipchk (low
+; RAM is tested; undercart's and chips' $0600, both later). Nothing before
+; this reads an input; detect (PAL) and every read after it go by INOK.
+	ldx #ib_len-1
+ib_cp	lda ib_src,x
+	sta IBAT,x
+	dex
+	bpl ib_cp
+	jsr IBAT
 	.elseif .def PIACHK
 ; The PIA first (common/piachk.asm, D3's FX9), just before the machine:
 ; detect reads port B's direction register through PBCTL, which a select

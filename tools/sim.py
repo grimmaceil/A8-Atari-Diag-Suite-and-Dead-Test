@@ -256,6 +256,9 @@ The other chips' faults (the dead test's chip checks):
                            and writes there are lost (no colour logged, the
                            speaker silent). The text screen here still
                            draws; the fault core's goes blank
+  --nopiaat SECS           as --nopia, from SECS seconds on (the PIA answers
+                           before: the flow-first plan's Task 17, a PIA lost
+                           after the dead test's hand-over)
   --nogtiaat SECS          as --nogtia, from SECS seconds on (GTIA answers
                            before): a chip that goes out after the suite's
                            RAM test, so a random CONSOL can't press START
@@ -803,6 +806,7 @@ class Atari:
         self.nopokey = False     # --nopokey: no POKEY, $D200-$D2FF the empty bus
         self.nopokeyline = 0     # --nopokeyat: from this line on (0: power-on)
         self.nogtialine = 0      # --nogtiaat: the same for GTIA
+        self.nopialine = 0       # --nopiaat: the same for the PIA
         self.piadead = False
         self.conbounce = None    # --conbounce: [first line, end line, the key's bit, down now]
         self.piaglitch = None    # --piaglitch: the line from which its one misread comes
@@ -1305,7 +1309,8 @@ class Atari:
             return [self[i] for i in range(*a.indices(0x10000))]
         if self.wshalt:
             self._wsync()
-        if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
+        if (self.nopia and 0xD300 <= a < 0xD400 and self.line >= self.nopialine
+                or self.nopokey and 0xD200 <= a < 0xD300
                 and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
                 and self.line >= self.nogtialine or self.noantic and 0xD400 <= a < 0xD500):
             return self.iobus(a)     # the chip not there: the machine's empty bus
@@ -1507,7 +1512,8 @@ class Atari:
             e = self.pialog.setdefault(k, [0, set()])
             e[0] += 1
             e[1].add(int(self.line / LINES_PER_MS / 1000))
-        if (self.nopia and 0xD300 <= a < 0xD400 or self.nopokey and 0xD200 <= a < 0xD300
+        if (self.nopia and 0xD300 <= a < 0xD400 and self.line >= self.nopialine
+                or self.nopokey and 0xD200 <= a < 0xD300
                 and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
                 and self.line >= self.nogtialine or self.noantic and 0xD400 <= a < 0xD500):
             return               # the chip not there: nothing keeps it (nor logs it, nor a sound;
@@ -2553,6 +2559,8 @@ def _main():
                     help="no GTIA: $D000-$D0FF read the machine's empty bus (as --nopia) and "
                     "writes there are lost (the speaker too; the screen still draws here, "
                     "the core's goes blank)")
+    ap.add_argument('--nopiaat', type=float, default=None, metavar='SECS',
+                    help='as --nopia from SECS seconds on (the PIA answers before)')
     ap.add_argument('--nogtiaat', type=float, default=None, metavar='SECS',
                     help='as --nogtia from SECS seconds on (GTIA answers before)')
     ap.add_argument('--conbounce', default=None, metavar='KEY:SECS:MS',
@@ -2815,7 +2823,11 @@ def _main():
     hw.realline = a.realline
     hw.turbo = a.turbo
     hw.seed(a.seed)
-    hw.nopia, hw.nogtia = a.nopia, a.nogtia or a.nogtiaat is not None
+    hw.nopia, hw.nogtia = a.nopia or a.nopiaat is not None, a.nogtia or a.nogtiaat is not None
+    if a.nopiaat is not None:
+        if a.nopia:
+            ap.error('--nopiaat: the PIA out from SECS on; --nopia is from power-on')
+        hw.nopialine = to_line(a.nopiaat)
     if a.nogtiaat is not None:
         if a.nogtia:
             ap.error('--nogtiaat: GTIA out from SECS on; --nogtia is from power-on')

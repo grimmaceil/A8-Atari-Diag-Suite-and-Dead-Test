@@ -169,14 +169,29 @@ ck_gb	lda #4
 ck_gk	lda #0
 	sta GRAFP0
 
-ck_p	CRUMB POKEY
+; The console keys and fire (INOK bit 1, the flow-first plan's Task 17): by
+; GTIA's console port (P_GTIA, as inboot asks it at the boot), not by the
+; collisions above: a GTIA whose collisions fail (BAD here) may still have
+; its port, and a picture or ANTIC this check can't use doesn't keep the
+; port from being asked. Failing: untrusted from now (CONSOL left 0).
+ck_p	P_GTIA ck_gn
+	bne ck_pc		; (passed: Z clear)
+ck_gn	lda INOK
+	and #$FD
+	sta INOK
+ck_pc	CRUMB POKEY
 	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
 	P_TIMER ck_pb
 	P_POKEY1 ck_pk, CKRND
 ck_pb	lda CKBAD
 	ora #8
 	sta CKBAD
-ck_pk	lda #$40		; IRQEN and AUDCTL as the suite has them
+ck_pk	jsr inpok		; the keyboard by C5's rule (INOK bit 0: a dead
+	bcc ck_pq		; timer 4 keeps it; the flow-first plan's Task 17)
+	lda INOK
+	and #$FE
+	sta INOK
+ck_pq	lda #$40		; IRQEN and AUDCTL as the suite has them
 	sta IRQEN
 	lda #0
 	sta AUDCTL
@@ -193,8 +208,135 @@ ck_pk	lda #$40		; IRQEN and AUDCTL as the suite has them
 	lda CKBAD
 	ora #16
 	sta CKBAD
+	lda INOK		; (the sticks untrusted from now: INOK bit 2)
+	and #$FB
+	sta INOK
 ck_x	lda CKBAD
 	rts
+
+; inpok: C clear if the keyboard may be read (C5: POKEY's IRQST reads its
+; idle bits, P_POKEYQ, IRQEN 0 first, and timer 2 runs out, P_TIMER2; the
+; dead test's rule, its Task 13). IRQEN and AUDCTL left 0. Uses A and X.
+inpok	P_POKEYQ ip_f
+	P_TIMER2 ip_f
+	clc
+	rts
+ip_f	sec
+	rts
+
+; inboot: the suite's input groups (INOK, vars.asm; the flow-first plan's
+; Task 17), from bank 0's boot (boot.asm, by its stub in low RAM: interrupts
+; off, ANTIC off, low RAM tested, the PIA's probe just run). Each group is
+; trusted only once its chip answers: the keyboard (bit 0) by inpok, the
+; console keys and fire (bit 1) by GTIA's console port (probe.asm's P_GTIA:
+; Task 13's), the sticks (bit 2) by the PIA's probe (PIABAD 0). IRQEN $40
+; again (the keyboard latch for S: the probes leave it 0).
+; Then the sample (F4, ruling on the re-review's R1): each trusted group
+; down now is read again every 256 scan lines, up to 123 times (2.0 s: the
+; dead test hands over on a press, still down as this runs, 0.5-0.6 s on;
+; a long one is let go within that), and one still down then is held: its
+; bit cleared (nothing waits on it or takes it: report.asm's inputs and
+; waitrel), its names in bits 3-7 (bank 0's held shows them on the RAM
+; test's screen), and the friendly warning plays: stuck.asm's three "pew"
+; shots with the whole screen bright orange (signals.txt row 9), its step
+; in MTMP (stuck.asm keeps it in S, with no RAM; here the stack is in use).
+; Read: SKSTAT bit 2 (a key), CONSOL bits 0-2 (START, SELECT, OPTION),
+; TRIG0 and TRIG1 (fire), PORTA (either stick, any direction). Uses A, X,
+; Y, INB and MTMP (free at the boot).
+inboot	ldy #0
+	lda PIABAD
+	bne ib_k
+	ldy #4
+ib_k	jsr inpok
+	bcs ib_g
+	iny
+ib_g	P_GTIA ib_t
+	iny
+	iny
+ib_t	sty INOK
+	lda #$40
+	sta IRQEN
+	ldy #123
+ib_lp	ldx #0			; X: the groups down now (INOK's bits)
+	stx INB			; INB: their names (INOK's bits 3-7)
+	lda INOK
+	lsr
+	bcc ib_c
+	lda SKSTAT
+	and #4			; (0: a key down)
+	bne ib_c
+	inx
+	lda #$80		; KEY
+	sta INB
+ib_c	lda #2
+	bit INOK
+	beq ib_s
+	lda CONSOL
+	eor #7
+	and #7
+	asl
+	asl
+	asl			; START, SELECT, OPTION: bits 3-5
+	ora INB
+	sta INB
+	lda TRIG0
+	and TRIG1
+	lsr			; C clear: fire
+	lda INB
+	bcs ib_f
+	ora #$40		; FIRE
+	sta INB
+ib_f	and #$78
+	beq ib_s
+	inx
+	inx
+ib_s	lda INOK
+	and #4
+	beq ib_e
+	lda PORTA
+	cmp #$FF
+	beq ib_e
+	inx
+	inx
+	inx
+	inx
+ib_e	txa
+	beq ib_x		; none down
+	ldx #0
+ib_w	sta WSYNC
+	dex
+	bne ib_w
+	dey
+	bne ib_lp
+	eor #$FF		; still down: held
+	and INOK
+	ora INB
+	sta INOK
+	lda #16			; the warning: stuck.asm's shots, its step (scan
+	sta MTMP		; lines) 16, 12, then 8
+iw_sh	lda #SG_ORANGE
+	sta COLBK
+	lda #$AA		; (stuck.asm's SC_TONE: pure, volume 10)
+	ldy #$10		; (SC_F0: the first pitch, 1.9 kHz)
+iw_gp	sta AUDC1
+iw_sw	sty AUDF1		; (in the gap too: silent)
+	ldx MTMP
+iw_w	sta WSYNC
+	dex
+	bne iw_w
+	iny
+	beq iw_nx		; Y round to 0: the shot and its gap done
+	bpl iw_sw		; below $80: the beep
+	lda #AUD_OFF		; $80-$FF: the gap, quiet, and near black
+	sta COLBK
+	bmi iw_gp
+iw_nx	lda MTMP
+	sec
+	sbc #4
+	sta MTMP
+	cmp #4
+	bne iw_sh
+ib_x	rts
 
 ; ck_frames: X frames, each wait counted (probe.asm's FRAMESX: stage A's
 ; FRAMES' own). Uses A, X and Y.
