@@ -31,6 +31,16 @@
 ;     compares the two CRC-8s (CRC1+4n and CRC1+4n+1). The CRC32 named and
 ;     shown is the first read's. (A CRC-8 misses no change of one bit, nor
 ;     of any odd number of bits; Mike: "crc8 is sufficient".)
+; PASSES (build.py's flag, where it fits: the cartridge, the 16k system
+; tape, the 32k+ tape; the flow-first plan's Task 16, ruling R7; Mike:
+; "harden the redundant crc8 test ... in the diag later. for roms only maybe
+; more passes"): the OS chips are read STABN (16) times, not twice, pass k
+; after a counted wait of k x 2.3 ms (hw.asm's STWAIT), each later read the
+; second read's way and against the first; the first that differs ends
+; them, left for crcid (UNSTABLE). A real chip's marginal bit can hold a
+; value for seconds, and the reads spread over seconds catch it. BASIC and
+; the game stay twice. The images with no room (the 8K ROM tape and its
+; disk, the boot disk's ROM piece) read the OS twice (twice_report).
 ;
 ; The cartridge's count of its banks (selfchk, about 20 s) can be skipped
 ; (Mike: "the cart check takes a lot of time so it should have a skip"):
@@ -205,6 +215,9 @@ CRCSV	= TSCR+$00		; 16: basread's and gameread's looks at RAM
 CRC1	= TSCR+$14		; 20: each slot's first read (slot n at CRC1+4n, as
 				; at OSCRC+4n): crcid's other read
 PGLEFT	= $8A			; crcpg: pages to go (zero page: see osread)
+	.ifdef PASSES
+STK	= TSCR+$2C		; the pass under way, k (t_rom; build.py's
+	.endif			; twice_report reads this label)
 RTAB	= TSCR+$11		; crcid: the table's entries left
 CIENT	= TSCR+$12		; crcid: offset of the entry being compared
 
@@ -241,21 +254,55 @@ tr_ram
 	.endif
 tr_rd	CRUMB OS		; the reads' crumb (defs.asm's CRUMB: the result
 				; takes the border back)
-	.ifdef C8RIDE		; the OS, twice: the CRC32 and a CRC-8 beside it,
-	lsr C8ONLY		; then the CRC-8 alone (crcid: RN_UNST where the
-	jsr osread		; two CRC-8s differ)
+	.ifdef C8RIDE		; the OS: the CRC32 and a CRC-8 beside it, then
+	lsr C8ONLY		; the CRC-8 alone (crcid: RN_UNST where the two
+	jsr osread		; CRC-8s differ)
 	sec
 	ror C8ONLY
-	jsr osread
-	lsr C8ONLY		; (the CRC32 again: selfchk's, BASIC's first)
 	.else
-	jsr osread		; the OS, twice: the first read kept (CRC1),
-	ldx #11			; the second named (crcid: RN_UNST where the two
-tr_sv	lda OSCRC,x		; differ)
+	jsr osread		; the OS: the first read kept (CRC1), the last
+	ldx #11			; named (crcid: RN_UNST where the two differ)
+tr_sv	lda OSCRC,x
 	sta CRC1,x
 	dex
 	bpl tr_sv
-	jsr osread
+	.endif
+	.ifdef PASSES		; (build.py's flag, where it fits) STABN reads in
+	ldy #1			; all (the flow-first plan's Task 16, ruling R7):
+tr_pl	sty STK			; pass k (1 to STABN-1) after STWAIT's k x 2.3 ms,
+	STWAIT			; each against the first read; the first that
+	jsr osread		; differs ends them (crcid: RN_UNST)
+	.ifdef C8RIDE		; each slot osread fills: the first read's
+	ldx #8			; CRC-8 and this pass's (CRC1+n, CRC1+n+1)
+	lda MACHINE
+	beq tr_pc
+	ldx #4			; (an XL/XE: the image and its $C000 half)
+tr_pc	lda CRC1,x
+	cmp CRC1+1,x
+	bne tr_px
+	dex
+	dex
+	dex
+	dex
+	bpl tr_pc
+	.else
+	ldx #11			; the three CRC32s (an XL/XE's slot 8, the $E000
+tr_pc	lda OSCRC,x		; half, osids' own: the same in both)
+	cmp CRC1,x
+	bne tr_px
+	dex
+	bpl tr_pc
+	.endif
+	ldy STK
+	iny
+	cpy #STABN
+	bne tr_pl
+tr_px
+	.else
+	jsr osread		; (no room: the second read alone)
+	.endif
+	.ifdef C8RIDE
+	lsr C8ONLY		; (the CRC32 again: selfchk's, BASIC's first)
 	.endif
 	.ifdef PIACHK		; the self-test's switch failed (osread: RH_NP):
 	lda ROMHAVE		; the OS not checked either

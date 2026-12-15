@@ -112,6 +112,13 @@ N16 = {'NEEDPG': '$40'}
 # prints their bytes free). Not the cartridge: its table CRC32 is the
 # quicker way twice.
 C8 = {'C8RIDE': 1}
+# PASSES (the flow-first plan's Task 16, ruling R7): test 1 reads the OS
+# chips STABN (16) times, each later read after its own counted wait and
+# against the first (t_rom.asm), where it fits: the cartridge, the 16k
+# system tape and the 32k+ tape. The 8K ROM tape (and its disk) and the boot
+# disk's ROM piece have no room (15 and 0 bytes free): they read it twice,
+# as before (twice_report prints which).
+STAB = {'PASSES': 1}
 # PIACHK (D3's FX9, plan call P13): the suite's PIA check (common/piachk.asm)
 # just before its machine line (boot.asm, display.asm's detect, info.asm's
 # FOUND: ? (PIA BAD)), test 1's port B as a live port (t_rom.asm) and the
@@ -162,7 +169,7 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: mai
          ('system', 'diag-8k-06-video', ['main.asm'], dict(S8, TAPENO=6, WANT_GTIA=1)),  # (no PIACHK)
          ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
          ('system', 'diag-16k-02-system', ['main.asm'],
-          dict(ALL7, **N16, **C8, **PIA, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
+          dict(ALL7, **N16, **C8, **STAB, **PIA, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
          ('system', 'diag-16k-03-hello', ['main.asm'],     # the sampled sound: too big
           dict(N16, **PIA, SETNO=1, TAPENO=3, WANT_POK=1, HELLO16=1, BIGSTAGE=1)),   # for 8K
          ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80', **PIA}),
@@ -446,7 +453,7 @@ def build_one32(name, defines, label):
         d2['SYS32'] = f'${sysat:04X}'
         mads('tape1', 'stage2.asm', s2, d2)
         b2 = Path(f'{s2}.bin').read_bytes()
-        dsy = dict(ALL7, **C8, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
+        dsy = dict(ALL7, **C8, **STAB, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
                    SHAREBSS=f"${s1['BSS']:04X}", RAMAGAIN=f"${s1['AGAIN']:04X}",
                    SELFAT=f"${s1['PAYAT']:04X}",       # the ROM test's self-check:
                    SELFPG=(s1['IMGEND'] - s1['PAYAT']) // 256,  # stage 1's CRCAT on
@@ -562,8 +569,8 @@ def build_car(fast):
     else:
         sys.exit('build_car: did not settle')
     rot('tape1', 'main.asm', f'{pre}-ram', d1)     # (its stage 2 as built: only assembled)
-    mads('system', 'main.asm', BUILD / f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
-    rot('system', 'main.asm', f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2))
+    mads('system', 'main.asm', BUILD / f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2))
+    rot('system', 'main.asm', f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
          dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1,
               HASLDR=1))
@@ -1787,14 +1794,18 @@ def twice_report():
     where it fits, a CRC-8 riding the CRC32's pass and one more pass of the
     CRC-8 alone (C8RIDE, Task 5b: the images build.py gives it; CRC8 is
     its label)."""
-    way = {}
+    way, n16 = {}, {}
     for n, (w, _) in T1IMGS.items():
         lab = labels(BUILD / f'{n}.lab')
         k = 'a CRC-8 riding the CRC32 (C8RIDE)' if 'CRC8' in lab else (
             'the CRC32 twice' if 'C32TWICE' in lab else 'ONCE (no C32TWICE: check t_rom.asm)')
         way.setdefault(k, []).append(f'{w} {t1_room(n)} free')
+        n16.setdefault('STK' in lab, []).append(w)   # (STK: PASSES's pass, t_rom.asm)
     print("test 1 reads every ROM twice (bytes free): " + '; '.join(f'{k}: {", ".join(v)}'
                                                                   for k, v in way.items()))
+    print(f"test 1 reads the OS chips 16 times (PASSES, the flow-first plan's Task 16): "
+          f"{', '.join(n16.get(True, [])) or 'none'}; twice (no room): "
+          f"{', '.join(n16.get(False, [])) or 'none'}")
 
 
 def make_disk(out, bins):

@@ -977,6 +977,25 @@ Mike: "The 'unstable' roms are passing crc ... harden the redundant crc8 test in
   - dev; `CHANGELOG.md`.
   - Commit: `0.16: with RAM every OS chip is read 16 times, each after a different wait`.
 
+**As built (2026-12-15).**
+- `STABN` and the wait (`STWAIT`, k x 256 x 15 cycles) are in `hw.asm`, not `defs.asm`: the dead
+  test includes `hw.asm` but not `defs.asm` (whose `signals.asm` it includes itself).
+- Stage A: `c8pass` (the wait, then the CRC-8 from 0) before `crc8pg`; a 400/800 chip's 15 passes
+  by `stagea.asm`'s `PASSES`, an XL/XE's around its whole image (`mx_p`); the first pass that
+  differs ends them (`ident` unchanged). Room: `s_nchk` and rows 12-14's texts moved after the font
+  (`detail.asm`): stage A's banks 69/71/71 -> 108/110/110 (their 100 floor met).
+- Test 1: `build.py`'s `PASSES` where it fits (the cartridge, the 16k system tape, the 32k+ tape);
+  the 8K ROM tape, its disk and the boot disk's ROM piece keep two reads (`twice_report`). The
+  passes end at the first that differs (a 400/800's other chips then have that many reads).
+- `--romflaky`'s `@MS`: each MS-ms stretch's value on a coin (the plan's "passes two reads 0.25 s
+  apart most of the time"). Measured: the rounds give two reads six tries in 120 s, so the plan's
+  `st-slow-*` fail on BASE only for $D800 (the others covers); `st-each-xl` (every round, an XL/XE)
+  and test 1's `t1-slow-d`, `-xl`, `rom-16k-slow`, `-xl`, `rom-32k-slow` are RED on BASE.
+- With the plan's k x 2.3 ms waits a 400/800 chip's 16 reads span 0.8-1.3 s (an XL/XE's 4.7 s):
+  one round finds a 300 ms bit 63-92% of the time there (two reads 29-54%), 100% on an XL/XE.
+- Every RAM-good round's events after stage A 2.618 s (3.204 s) later, test 1 4.4 s (7.0 s) longer:
+  `T_GO` stays inside both holds; the checks after them re-timed by `SA16`, `SA16XL`, `T1X`, `T1XXL`.
+
 **Model:** Opus.
 
 ### Task 17: The suite's inputs: read only after their chip answers, stuck groups dropped, F1 per wait

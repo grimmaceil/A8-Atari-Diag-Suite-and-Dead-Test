@@ -91,13 +91,19 @@ words on the speaker, the final review), and takes their colour table and the sp
   POKEY out; row 22 `NO KEYS: IT GOES ON BY ITSELF`; the no-RAM timer-4 gap it was to cure has no
   bound that keeps nothing, so by ruling T15-1 its way out is by hand: with bank 1 not proved
   SELECT or stick down starts the whole round again, not the tune alone; no known gap left;
-  built, for the next deploy, v0.16.23).
+  deployed, v0.16.23), 16 (with RAM every OS chip read 16 times, read k after a wait of k x 2.3
+  ms, in the dead test and in test 1 where there is room: a bit that holds a value for a while
+  is caught where two quick reads miss it; the dead test's rounds about 3 s longer, test 1 about
+  4-7 s; built, for the next deploy, v0.16.24).
   Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.22 (Task 14: a key or button held at the start shown and skipped). Task 15,
-  its fix round 1 (ruling T15-1) and fix round 2 (review 1's findings) are built, not yet deployed:
-  the next deploy is v0.16.23.
-- **Next:** Task 15's re-review and deploy (v0.16.23), then
-  Tasks 16-22: the ROM stability (16 passes), the suite. For Mike's hands (Task 15): on the MiSTer
+- **On `_diag`:** v0.16.23 (Task 15: going on by itself with no key left or GTIA out; with no RAM
+  SELECT starts the whole round again). Task 16 is built, not yet deployed: the next deploy is
+  v0.16.24.
+- **Next:** Task 16's review and deploy (v0.16.24), then Tasks 17-22: the suite. For Mike's hands
+  (Task 16): the dead test with the RAM good comes up about 2.6 s later on a 400/800 and 3.2 s
+  later on an XL/XE (its OS reads); test 1 takes about 4.4 s longer on the cartridge on a
+  400/800, 7 s on an XL/XE; a chip found `UNSTABLE` only now and then before should be found
+  more often. For Mike's hands (Task 15): on the MiSTer
   with "GTIA out" and RAM good, the dead test plays its code three times (about a minute) and the
   full diagnostic starts by itself, a key still goes on at once; with START and a key held from
   switch-on, row 22 says `NO KEYS: IT GOES ON BY ITSELF` and it goes on after one round. And the

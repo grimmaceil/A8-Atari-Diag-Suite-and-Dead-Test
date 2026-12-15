@@ -1171,7 +1171,7 @@ stack (calls through `R_RET`, pointers as self-modified operands). The
 code may run to B+$1BFF, $1700 bytes (call P10; it was $F00): stage B
 passed the whole bank, and bank 1's $0900-$1FFF is all an 8K machine
 has. It starts with a `jmp rstart` and then the CRC routines (`crcnew`,
-`crcpg`, `crc8pg`), so that what runs while an XL/XE's self-test ROM
+`crcpg`, `c8pass`, `crc8pg`), so that what runs while an XL/XE's self-test ROM
 covers $5000-$57FF (those and both of `mxl`'s switches) stays below
 $5000 in the bank-2 build: an `.error` at `rend` for the CRC routines,
 and the switch is one macro, `stagea.asm`'s `STREAD routine`, whose own
@@ -1256,6 +1256,66 @@ hand-over 0.26 s later on a 400/800 (17.45 s), 0.50 s on an XL/XE
 map's bytes, here and in `chips.asm`, are checked in the page's order
 at `rend` (`WORKSPAN`: none runs into the next; the gap
 at B+$42B is Task 17's `R_PCOL`).
+
+**Sixteen reads a chip** (the flow-first plan's Task 16, ruling R7; Mike:
+"harden the redundant crc8 test in the first pass of the dead test and in
+the diag later. for roms only maybe more passes ... 10 seconds a chip or 30
+seconds total is acceptable"). Stage A reads each OS chip `STABN` (16,
+`hw.asm`) times: the first as above (the CRC32 and its CRC-8), then 15
+passes of the CRC-8 alone. `c8pass` waits pass k's `STWAIT` (`hw.asm`'s
+macro: k x 256 x 15 cycles, about k x 2.3 ms, so no two passes start at
+one point of anything periodic; `R_K`, B+$42F, counts the passes left, k
+= 16 - `R_K`), starts `R_C8` from 0 and reads the first part; a 400/800
+chip is one part (`stagea.asm`'s `PASSES`, three uses), an XL/XE's pass
+goes on through `STREAD crc8pg` and the rest of its image (`mx_p`, past a
+branch's reach: a `jmp`). After each pass its CRC-8 is compared with the
+first's (the slot's `R_C8S`): the first that differs ends the passes and
+stays in `R_C8`, so `ident`'s compare (unchanged) gives `$FD`.
+- **Why:** the MiSTer diffs' section 1. The core's flaky bit is a fair coin
+  each read, which two reads catch 255 times in 256; a real chip's
+  marginal bit can hold one value for seconds, and two reads a fraction
+  of a second apart then agree. Reads spread in time catch it. The no-RAM
+  reader keeps its byte-twice check (16 there would take about 528
+  banks), and every round reads again (Task 2's loop).
+- **The time** (the simulator, which takes no DMA cycles; a real machine's
+  refresh adds about 9%, ANTIC's DMA being off in stage A): the OS reads
+  (the OS crumb's span) 3.29 s on a 400/800 (0.67 s before) and 4.71 s on
+  an XL/XE (1.50 s). Every RAM-good round's timeline after stage A moves
+  2.62 s and 3.20 s: a good 400/800's pass is up from 7.28 s and its hold
+  ends (the next round) at 20.04 s (4.66-17.42 s before), an XL/XE's
+  8.60-21.36 s (5.39-18.15 s). `T_GO` (17.34 s) is inside both holds, so
+  `GO8M`'s hand-over is still at 17.35 s and no suite time moves.
+- **How far apart a chip's reads are:** a 400/800's $D800 chip's 16 span
+  about 0.8 s, its $E000 and $F000 chips' 1.3 s, an XL/XE's image's 4.7
+  s. With `sim.py`'s slow flaky bit (`--romflaky ...:@300`: each 300 ms
+  stretch's value on a coin) one round finds it, measured over six seeds
+  of four rounds (`.superpowers/results/task16/adhoc/rounds-1.txt`): $D800
+  63% (two reads 29%), $E000 92% (54%), $F000 83% (38%), the XL/XE's image
+  100% (42%). Longer waits would spread a 400/800 chip's reads further
+  (k x 23 ms: $D800's over about 3.5 s, the OS reads about 11 s a round,
+  inside Mike's 30): the plan's k x 2.3 ms is built.
+- **The cost:** 4,611 bytes of RAM code (86 more: `c8pass` 31, `PASSES`
+  three times, `mx_p`; 1,277 under $1700), the bank-2 build's `cp_end` at
+  $45BC and its second `STREAD` (in `mx_p`, $4C70-$4D0F) below $5000; each
+  stage A ROM bank 108, 110 and 110 bytes free before its font (69, 71 and
+  71 before: `s_nchk` and rows 12-14's texts, 136 bytes, moved after the
+  font into `detail.asm`, which now fills $BE00-$BEFF).
+- **The checks** (`deadtest.py`): `st-slow-d`, `-e`, `-f`, `-d-xl` (the slow
+  bit `UNSTABLE` by 120 s; on the default seed two reads missed only
+  $D800 in 120 s, the rounds giving them six tries: the others are covers),
+  `st-each-xl` (each of the first three rounds: RED with two reads, rounds
+  2 and 3; no 400/800 twin, by the rates above), `st-budget`, `-xl` (the
+  OS reads at most 30 s a round, `os_reads_within`: covers); test 1's in
+  [The OS read 16 times](#the-os-read-16-times-the-flow-first-plans-task-16).
+  The mutant `STABN = 2` fails `st-slow-d`, `st-each-xl` and test 1's
+  `t1-slow-d`, `-xl`, `rom-16k-slow`, `-xl`, `rom-32k-slow`; the others pass
+  as with two reads.
+- **The checks' times:** every RAM-good round's events after stage A come
+  `SA16` (2.618 s) or `SA16XL` (3.204 s) later each round (`deadtest.py`'s
+  constants; `T_A`, `T_AXL` the first round's results; the POKEY-out cycles,
+  `T_PG`, the `T_F1*` and `T_T4*` hand-overs re-timed by them, measured), and
+  test 1 `T1X` (4.4 s) or `T1XXL` (7.0 s) longer (`carttest.py`); `T_GO`
+  stays.
 
 **The PIA's check before 0.16's flow-first Task 6** (stage A's `chips.asm`, `ch_pia`, run first: above; and, in the same order,
 `probe.asm`'s macro `P_PIAX ok, sel, bad` that the ROM phase's PIA turn,
@@ -4667,7 +4727,9 @@ Mike (2026-11-27): "in crc32 it should also check stability crc8 is
 sufficient but if it's faster do the crc32 twice instead to check
 stability since we have some ram." Test 1 reads every ROM it names twice:
 the OS (each 400/800 chip; the XL/XE image and its halves), BASIC (a
-cartridge or built in) and the XEGS's game. Before 0.16's Task 5 only an
+cartridge or built in) and the XEGS's game; the OS chips 16 times where
+the image has room, since the flow-first plan's Task 16 ([The OS read 16
+times](#the-os-read-16-times-the-flow-first-plans-task-16)). Before 0.16's Task 5 only an
 unknown OS was read again, and its line was named from the first read.
 
 - **The reads:** each reader runs twice (`osread`, `basread`,
@@ -4826,6 +4888,44 @@ rides it (`C8RIDE`, t_rom.asm):
 - **Not checked:** a cartridge or a game gone by the second read (the
   simulator can't take one out mid-test); by the code, its slot keeps the
   first read's complement, so `UNSTABLE`.
+
+### The OS read 16 times (the flow-first plan's Task 16)
+
+Ruling R7 (Mike: "harden the redundant crc8 test ... and in the diag
+later. for roms only maybe more passes"): where it fits (`build.py`'s
+`PASSES`: the cartridge's bank 1, `diag-16k-02-system`, `diag-32k-xl-xe`'s
+system part) test 1 reads the OS chips `STABN` (16) times, not twice; the
+dead test's stage A does the same ([Stage A](#the-dead-test), "Sixteen
+reads a chip"). BASIC and the game stay twice.
+
+- **The passes** (`t_rom`, after the first read: `CRC1` kept as before):
+  pass k (`STK`, TSCR+$2C, 1 to 15) waits `STWAIT`'s k x 2.3 ms (`hw.asm`),
+  calls `osread` the second read's way (the cartridge: the CRC32s again;
+  `C8RIDE`: the CRC-8 alone), and compares: the cartridge the 12 bytes of
+  `OSCRC` with `CRC1` (an XL/XE's slot 8, the $E000 half, `osids`' own,
+  the same in both), the rider each slot `osread` fills, `CRC1`+n with
+  `CRC1`+n+1 (an XL/XE: the image and its $C000 half; its slot 8 isn't
+  `osread`'s). The first pass that differs ends them, left for `crcid`
+  (`RN_UNST`), so a chip found unstable costs one more pass, not fifteen;
+  on a 400/800 that also leaves the other chips that pass's reads.
+- **The images with no room** read the OS twice, as before: `diag-8k-02-rom`
+  and its disk (15 bytes free), the boot disk's ROM piece (0). `twice_report`
+  prints both lists; `PASSES` takes 35 bytes on the cartridge (998 -> 963
+  free), 45 on the tapes (1,508 -> 1,463; 12,881 -> 12,836).
+- **Times** (the simulator, test 1's page to its result line, a good
+  machine, two reads / 16): the cartridge 21.8 / 26.2 s on a 400/800, 22.6
+  / 29.6 s on an XL/XE with BASIC, 23.1 / 30.0 s on an XEGS;
+  `diag-16k-02-system` 8.9 / 15.1 s and `diag-32k-xl-xe` 9.0 / 15.8 s on an
+  XL/XE with BASIC (`.superpowers/results/task16/adhoc/t1time-1.txt`; this
+  way reads Task 5's 20.7, 21.6, 22.0, 8.7 and 8.8 s about 0.2 s longer).
+  The cartridge's 20 s of it are its count of its banks. The 32k+ tape's
+  screen goes off for each pass's self-test window (`osread`'s `CHAIN`
+  switch): fifteen short blinks in place of one.
+- **The checks** (`carttest.py`): `t1-slow-d`, `-e`, `-f`, `-xl` (the
+  cartridge; `--romflaky ...:@300`), `rom-16k-slow`, `-xl`,
+  `rom-32k-slow` (the tapes): `UNSTABLE`, item 1. RED with two reads on
+  the default seed: `t1-slow-d`, `-xl` and every tape's (test 1 said PASS);
+  `t1-slow-e`, `-f` covers (two reads 0.3 s apart caught those).
 
 ### The skip (the cartridge's count)
 

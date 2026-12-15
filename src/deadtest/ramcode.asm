@@ -16,7 +16,7 @@
 ;           bank 2's $4500-$5BFF and bank 3's $8500-$9BFF are inside
 ;           what stage B tests). Its first bytes are the CRC routines,
 ;           behind a jmp: what runs while the XL's self-test ROM covers
-;           $5000-$57FF (crcpg, crc8pg, and mxl's two switches, the
+;           $5000-$57FF (crcpg, c8pass, crc8pg, and mxl's two switches, the
 ;           macro STREAD in stagea.asm) stays below $5000 in the bank-2
 ;           build (the .error at rend; each STREAD checks its own).
 ; No two work labels overlap, here or in chips.asm (WORKSPAN, at rend).
@@ -60,7 +60,7 @@ R_ROMBAD = RB+$413		; the faults, 0 at rstart: bit 0 an OS chip shown
 				; neither reaches it (Task 9's re-review 3)
 R_CRCS	= RB+$414		; 3 CRC32s, low byte first
 R_C8	= RB+$420		; the CRC-8 being made (FX7: crcpg's, beside the
-				; CRC32; crc8pg's, the second read's)
+				; CRC32; c8pass's and crc8pg's, the later reads')
 R_C8S	= RB+$421		; 3 CRC-8s of the first reads, by slot: R_C8S + X/4
 				; (X 0, 4, 8: R_CRCS's slot)
 				; (chips.asm: RB+$424-$42A; Task 17's R_PCOL RB+$42B)
@@ -75,6 +75,8 @@ R_PLAYS	= RB+$42E		; the round's plays of its code with GTIA's port not
 				; answering (the flow-first plan's Task 15, F6): not
 				; stage A's code's either: SPKBK2's, set 0 by its s2_hd,
 				; raised by its s2_dr (framemac.asm's R_PLAYS)
+R_K	= RB+$42F		; the passes left of a chip's STABN reads (the
+				; flow-first plan's Task 16: c8pass)
 
 tmpl
 	org r:RB+$500
@@ -133,8 +135,27 @@ cp_b	lda #0			; (the byte: this operand)
 	bne cp_pg
 	jmp (R_RET)
 
-; crc8pg: X pages from page A into the CRC-8 R_C8 only (as crcpg makes
-; it): a chip's second read (FX7), which ident compares with the first's.
+; c8pass: one of a chip's reads after its first (FX7's second read, STABN-1
+; of them since the flow-first plan's Task 16, ruling R7: a marginal bit can
+; hold a value for seconds, so the reads are spread out). Pass k (R_K =
+; STABN-k, from STABN-1 down to 1) waits k x 2.3 ms first (hw.asm's STWAIT:
+; each pass at another time), then reads X pages from page A into R_C8 from
+; 0, as crc8pg does; the XL/XE's pass goes on through crc8pg (its self-test
+; window and the rest). The caller compares each pass's CRC-8 with the
+; first read's: the first that differs ends the passes, left in R_C8 for
+; ident (UNSTABLE).
+c8pass	sta c8_rd+2
+	stx R_N
+	lda #STABN
+	sec
+	sbc R_K
+	tay
+	STWAIT
+	sty R_C8		; (0: STWAIT leaves Y 0 and Z set)
+	beq c8_pg		; (always)
+; crc8pg: X pages from page A into the CRC-8 R_C8 only (as crcpg makes it):
+; the XL/XE's passes after their first part (c8pass's), which ident
+; compares with the first read's.
 crc8pg	sta c8_rd+2
 	stx R_N
 c8_pg	ldx #0
@@ -185,21 +206,18 @@ rmach	lda #CRUMB_OS		; the OS reads' crumb (the flow-first plan's Task 3:
 	beq m800
 	jmp mxl
 
-; The 400/800: each chip on its own, read twice (FX7): the CRC32 and a
-; CRC-8 from the first read, a CRC-8 alone from the second, then ident.
+; The 400/800: each chip on its own, read STABN times (FX7; the flow-first
+; plan's Task 16): the CRC32 and a CRC-8 from the first read, a CRC-8 alone
+; from each later one (PASSES), then ident.
 m800	CALL crcnew
 	lda #$D8
 	ldx #8
 	CALL crcpg
 	ldy #0
 	CALL crcput
-	lda R_C8		; the first read's CRC-8 kept, the second read's
+	lda R_C8		; the first read's CRC-8 kept, the later reads'
 	sta R_C8S		; made
-	lda #0
-	sta R_C8
-	lda #$D8
-	ldx #8
-	CALL crc8pg
+	PASSES $D8,8,R_C8S
 	ldx #0
 	lda #<tab_d8
 	ldy #>tab_d8
@@ -213,11 +231,7 @@ m800	CALL crcnew
 	CALL crcput
 	lda R_C8
 	sta R_C8S+1
-	lda #0
-	sta R_C8
-	lda #$E0
-	ldx #16
-	CALL crc8pg
+	PASSES $E0,16,R_C8S+1
 	ldx #4
 	lda #<tab_e0
 	ldy #>tab_e0
@@ -231,11 +245,7 @@ m800	CALL crcnew
 	CALL crcput
 	lda R_C8
 	sta R_C8S+2
-	lda #0
-	sta R_C8
-	lda #$F0
-	ldx #16
-	CALL crc8pg
+	PASSES $F0,16,R_C8S+2
 	ldx #8
 	lda #<tab_f0
 	ldy #>tab_f0
@@ -258,9 +268,10 @@ mb_n	dex
 ; The XL/XE: the 16K image as test 1 reads it ($C000-$CFFF, the self-test
 ; ROM for $D000-$D7FF, $D800-$FFFF); the $C000 half (to $DFFF) and the
 ; $E000 half on their own, shown when the image is unknown. Then the
-; image read again, by CRC-8 only (FX7): the chip is one, so the halves'
-; slots keep the image's first CRC-8 too, and ident calls all three
-; unstable or none.
+; image read again STABN-1 times, by CRC-8 only (FX7; the flow-first plan's
+; Task 16: pass k after c8pass's wait, the first that differs from the
+; first read's ends them): the chip is one, so the halves' slots keep the
+; image's first CRC-8 too, and ident calls all three unstable or none.
 mxl	CALL crcnew
 	lda #$C0
 	ldx #16
@@ -286,11 +297,11 @@ mxl	CALL crcnew
 	CALL crcpg
 	ldy #8			; the $E000 half
 	CALL crcput
-	lda #0			; the image's second read: as the first, the
-	sta R_C8		; self-test ROM in for $5000-$57FF
-	lda #$C0
+	lda #STABN-1		; the image's later reads: as the first, the
+	sta R_K			; self-test ROM in for $5000-$57FF
+mx_p	lda #$C0
 	ldx #16
-	CALL crc8pg
+	CALL c8pass
 	STREAD crc8pg
 	lda #$D8
 	ldx #8
@@ -298,7 +309,13 @@ mxl	CALL crcnew
 	lda #$E0
 	ldx #32
 	CALL crc8pg
-	lda #1			; (an XL/XE's ROM is there: the reset ran in it)
+	lda R_C8
+	cmp R_C8S
+	bne mx_px		; differs: no more (ident: UNSTABLE)
+	dec R_K
+	beq mx_px
+	jmp mx_p		; (past a branch's reach: STREAD's switches)
+mx_px	lda #1			; (an XL/XE's ROM is there: the reset ran in it)
 	sta R_FLT
 	ldx #0
 	lda #<tab_xl
@@ -374,8 +391,9 @@ cu_lp	lda R_CRC,x
 
 ; ident: A = the name number of slot X's CRC in the table at A/Y (romtab:
 ; a count, then entries of 4 CRC bytes and a name number); $FD if the
-; chip's two reads differ (FX7: its first CRC-8, R_C8S + X/4, isn't the
-; second's, R_C8: unstable), first, so a chip out on a random bus reads
+; chip's reads differ (FX7: its first CRC-8, R_C8S + X/4, isn't the last
+; pass's, R_C8, the first pass that differed: unstable), first, so a chip
+; out on a random bus reads
 ; UNSTABLE as it does with no RAM; $FF if none matches, $FE if the chip
 ; read as a floating bus (R_FLT 0: not there).
 ident	stx R_SLOT
@@ -514,5 +532,6 @@ rend
 	WORKSPAN R_TRY,1,R_UNST
 	WORKSPAN R_UNST,1,R_STUCK
 	WORKSPAN R_STUCK,1,R_PLAYS
-	WORKSPAN R_PLAYS,1,rbeg
+	WORKSPAN R_PLAYS,1,R_K
+	WORKSPAN R_K,1,rbeg
 	org tmpl+[rend-rbeg]

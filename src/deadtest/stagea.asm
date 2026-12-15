@@ -7,8 +7,10 @@
 ; plan's Task 6, call C4) and is kept to rstart. ramcode.asm, assembled
 ; for B, is copied to B+$500 and run: with the PIA bad (Y 2) the OS isn't
 ; judged (FX8: OS NOT CHECKED), else each OS chip's CRC32, named from test 1's
-; table (romtab.asm), or UNSTABLE when a second read's CRC-8 isn't the
-; first's (FX7), and the OS rows' lines and display-list fragments
+; table (romtab.asm), or UNSTABLE when a later read's CRC-8 isn't the
+; first's (FX7; STABN reads a chip since the flow-first plan's Task 16, each
+; after its own wait: about 3.4 s on a 400/800, 4.6 s on an XL/XE), and the
+; OS rows' lines and display-list fragments
 ; left in B for the show bank (rows 9-11); then the other chips
 ; (chips.asm). Then on to the show bank.
 ; ramcode.asm's macros and strings are here; its labels are local (ra).
@@ -60,6 +62,24 @@
 	sta PBCTL
 	lda R_SAVB
 	sta DDRB
+.endm
+
+; PASSES page, pages, first: a 400/800 chip's reads after its first
+; (the flow-first plan's Task 16): c8pass's STABN-1 passes over it, each
+; pass's CRC-8 against first, the first read's (R_C8S's slot); the first
+; that differs ends them, left in R_C8 (ident: UNSTABLE).
+.macro PASSES
+	lda #STABN-1
+	sta R_K
+ps_lp	lda #:1
+	ldx #:2
+	CALL c8pass
+	lda R_C8
+	cmp :3
+	bne ps_x
+	dec R_K
+	bne ps_lp
+ps_x
 .endm
 
 ; DEST addr: puts writes there. HEXDEST addr: hex writes there.
@@ -246,14 +266,8 @@ s_rev	dta d'REV ',$FF
 s_unk	dta d'UNKNOWN'*,$FF
 s_nt	dta d'NOT THERE',$FF
 s_unst	dta d'UNSTABLE',$FF
-s_nchk	dta d'NOT CHECKED',$FF	; (onchk: row 9, OS        NOT CHECKED)
-s_chips	dta d'ANTIC OK  GTIA OK  POKEY OK  PIA OK'	; rows 12 and 13
-	:5 dta 0
-s_live	dta d'INPUT  KEY $--  CONSOL -  STICKS $--'
-	:4 dta 0
-s_vc	dta d'VCOUNT TOP ---  GTIA FLAG NTSC  TRIES -'	; row 14
-	:1 dta 0
-s_pal	dta d'PAL '
+				; (s_nchk and rows 12-14's texts, s_chips to s_pal:
+				; after the font, detail.asm)
 
 	icl 'probe.asm'		; (macros: chips.asm's POKEY check: P_POKEY0, P_TIMER,
 				; P_TIMER2)

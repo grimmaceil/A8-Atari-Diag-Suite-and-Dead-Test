@@ -88,3 +88,32 @@ F_D2	= 172		; ~185 Hz
 ; the 15 kHz clock, f = 15700 / (2 * (N + 1)), AUDF 35 for 218 Hz; and on
 ; its speaker, whose tone is 256 periods at most, at 213 Hz, AUDF 149:
 ; signals.txt's closer15.)
+
+; The OS chips' stability (the flow-first plan's Task 16, ruling R7; Mike:
+; "harden the redundant crc8 test in the first pass of the dead test and in
+; the diag later. for roms only maybe more passes ... 10 seconds a chip or
+; 30 seconds total is acceptable"): with RAM every OS chip is read STABN
+; times, in the dead test's stage A (ramcode.asm) and in test 1 (t_rom.asm,
+; where the image has room: build.py's PASSES), each read after the first
+; against the first. A real chip's marginal bit can hold a value for
+; seconds (the MiSTer diffs' section 1), so reads spread in time catch what
+; two quick ones miss. The no-RAM reader keeps its byte-twice check (16
+; there would take about 528 banks), and every round reads again.
+STABN	= 16
+; STWAIT: pass k's counted wait before its read (Y = k, 1 to STABN-1): k x
+; 256 x 15 cycles, about k x 2.3 ms on a 1.79 MHz 6502 with ANTIC's refresh
+; taking 9 of a line's 114 cycles (longer with its DMA on), so no two
+; passes start at one point of anything periodic. Uses X and Y, both left
+; 0, Z set; A kept.
+.macro STWAIT
+sw_o	ldx #0
+sw_i	nop
+	nop
+	nop
+	nop
+	nop
+	dex
+	bne sw_i
+	dey
+	bne sw_o
+.endm

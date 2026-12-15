@@ -94,7 +94,9 @@ sizing is checked with a plain 8K cartridge made here: a write to the
 first byte of each 4K from $1000 up, the complement then the byte back,
 to $A000, where the cartridge is (a write to it too), then the
 cartridge's init through ($BFFE) and its start through ($BFFA).
-cyc-car: the build's 8 Mbit cartridge for 3 s, with --cycles and without:
+cyc-car: the build's 8 Mbit cartridge for 5.5 s (stage A, bank 6, to 4.73 s
+since its 16 reads a chip: the flow-first plan's Task 16; 3 s before), with
+--cycles and without:
 the banks of the cartridge: line are the same, in order, and cartridge A:
 has every one of them (the write after sta $D500,x's own dummy read).
 cyc-vcount-top, cyc-vcount-top-code (the specific-diagnoses plan's Task
@@ -1126,7 +1128,7 @@ def banks(out, label):
 def check_car():
     rom = sysrom(OS800)
     run = lambda *x: subprocess.run([sys.executable, str(TOOLS / 'sim.py'), str(DIAG), '--osrom', str(rom),
-                                     '--until', '3', *x], capture_output=True, text=True, timeout=900)
+                                     '--until', '5.5', *x], capture_output=True, text=True, timeout=900)
     plain, cyc = run(), run('--cycles')
     if plain.returncode or cyc.returncode:
         return False, f'sim.py exit {plain.returncode}, with --cycles {cyc.returncode}: {cyc.stderr.strip()[-300:]}'

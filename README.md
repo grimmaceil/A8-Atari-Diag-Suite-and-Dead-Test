@@ -121,9 +121,9 @@ in that 800 (with its first RAM board out too: the fault, round after
 round) and in a real 800XL. In 0.16 the dead test's naming of the OS
 chips, ANTIC, GTIA, POKEY and the PIA with no RAM at all has run in that
 800 with no RAM, and the speaker's part in the 800 and the 800XL. Not on
-a real machine yet: test 1's skip and double read, the serial console,
+a real machine yet: test 1's skip and repeated reads, the serial console,
 the dead test's newer checks with RAM (the PIA before the OS chips, and
-the round of its own with the PIA bad; an OS chip read twice for
+the round of its own with the PIA bad; an OS chip read 16 times for
 `UNSTABLE`), the
 cartridge's check of the chips after its RAM test (its GTIA check rests
 on emulators alone), the PIA checked before the machine line on the
@@ -216,8 +216,10 @@ longer made.
   text at 9600 baud, for PuTTY on a PC with an SIO2PC adapter. It helps
   most on a machine with no picture, and it leaves a log.
 - **Test 1 (ROMs):**
-  - every ROM is read twice, and a chip that reads differently the second
-    time says `UNSTABLE`;
+  - every ROM is read again, the OS chips 16 times where there is room
+    (the cartridge, the 16k and 32k+ tapes), each read after its own
+    wait, BASIC and the game twice, and a chip whose reads differ says
+    `UNSTABLE`;
   - where the RAM test runs in the same load (the cartridge, the boot
     disk, the 32k+ tape), the checksum is only trusted on RAM that
     passed: after a RAM fault the lines say `NOT JUDGED: RAM FAULT`;

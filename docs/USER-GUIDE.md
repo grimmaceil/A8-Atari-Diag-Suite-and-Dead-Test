@@ -313,21 +313,28 @@ round (see **Round after round**, below):
 - **The OS ROM chips:** with any good RAM page (anywhere: zero page may be
   the bad one), each chip's CRC32 and its name, as the ROM test shows
   them; a chip that reads as an empty socket is `NOT THERE`. Each chip is
-  read twice, and one whose two reads differ is `UNSTABLE`, with no
-  CRC32, letter for letter as with no RAM: `OS $E000   UNSTABLE`, and on
-  an XL/XE, whose OS is one chip, `OS XL/XE   UNSTABLE`. That is a failing
-  chip or a bad contact. A chip pulled from a real 800 almost always reads
-  `UNSTABLE` too, as its empty socket reads a different byte each time
-  (the two reads agree by chance about 1 time in 256, and then it is
-  `UNKNOWN`); a socket that reads the same both times is `NOT THERE`. An
-  unknown, unstable or missing chip is a fault, and so is a known
-  replacement OS: its name shows in inverse, as `UNKNOWN` does. The two
-  ways of finding `UNSTABLE` aren't the same yet: with no RAM each byte is
-  read twice in a row, with RAM the whole chip is read and then read
-  again, so a byte's two reads are up to a quarter of a second apart
-  (more than a second on an XL/XE). So a fault that comes and goes
-  slowly can read `UNSTABLE` one way and not the other, until a
-  later version reads every 2K twice in both (D7 on the roadmap). With no
+  read 16 times, each read after a short wait of its own, and one whose
+  reads don't all agree is `UNSTABLE`, with no CRC32, letter for letter as
+  with no RAM: `OS $E000   UNSTABLE`, and on an XL/XE, whose OS is one
+  chip, `OS XL/XE   UNSTABLE`. That is a failing chip or a bad contact. A
+  failing chip's bit can hold one value for a while and then the other,
+  so two reads close together can agree; reads spread in time catch it.
+  The 16 reads take about 3.3 s on a 400/800 (its three chips: the
+  $D800 chip's reads spread over about 0.8 s, the $E000 and $F000 chips'
+  over 1.3 s) and 4.7 s on an XL/XE (its one chip's over all of it), in
+  every round, before the round's screen comes up. A chip pulled from a
+  real 800 almost always reads `UNSTABLE` too, as its empty socket reads
+  a different byte each time (a read agrees with the first by chance about
+  1 time in 256, and if all of them do it is `UNKNOWN`); a socket that
+  reads the same every time is `NOT THERE`. An unknown, unstable or
+  missing chip is a fault, and so is a known replacement OS: its name
+  shows in inverse, as `UNKNOWN` does. The two ways of finding `UNSTABLE`
+  aren't the same: with no RAM each byte is read twice in a row (16 reads
+  there would take far more of the cartridge than it has), and every round
+  reads every chip again; with RAM the whole chip is read 16 times as
+  above. So a fault that comes and goes slowly can read `UNSTABLE` one way
+  and not the other, until a later version reads every 2K twice with no
+  RAM too (D7 on the roadmap). With no
   good RAM at all, see [With no RAM at all](#with-no-ram-at-all). The PIA
   is checked before the OS chips, and with the PIA bad they aren't read:
   the row says `OS        NOT CHECKED` (see
@@ -2027,19 +2034,26 @@ On an XL/XE the OS is one 16K chip, named as a whole:
 4. The character set's checksum.
 5. The result.
 
-#### Every chip read twice
+#### Every chip read 16 times (with RAM)
 
-Mike: "in crc32 it should also check stability". The test reads every
-ROM twice: each OS chip, BASIC and an XEGS's game. Two reads that don't
-agree mean the chip doesn't give the same bytes twice in a row: a failing
-chip, a dirty or loose socket, or a bad data line.
+Mike: "in crc32 it should also check stability", and later: "harden the
+redundant crc8 test ... for roms only maybe more passes". The test reads
+each OS chip 16 times, each read after a short wait of its own (the
+cartridge, the 16k system tape and the 32k+ tape; the 8K ROM tape, its
+disk and the boot disk have no room for it and read the OS twice), and
+BASIC and an XEGS's game twice. Reads that don't agree mean the chip
+doesn't give the same bytes every time: a failing chip, a dirty or loose
+socket, or a bad data line. A failing chip's bit can hold one value for a
+second or more and then the other, so two reads close together can agree;
+16 spread over several seconds catch it. With no RAM (the dead test) each
+byte is read twice in a row instead, and every round reads again.
 
 - That chip's line says `UNSTABLE` (in inverse) in place of its name,
-  even when one of the two reads matched a known ROM. The other chips keep
+  even when one of the reads matched a known ROM. The other chips keep
   their names, for example on an 800: `OS $D800   REV A/B, ANY`, `OS
-  $E000   UNSTABLE`, `OS $F000   REV B NTSC`. The CRC32 shown is the
-  second read's on the cartridge, the first read's on a tape or a disk
-  (below).
+  $E000   UNSTABLE`, `OS $F000   REV B NTSC`. The first read that
+  doesn't agree ends the reads. The CRC32 shown is the last read's on the
+  cartridge, the first read's on a tape or a disk (below).
 - The items are the ones an unknown chip gets: an OS chip item 1, BASIC
   item 2, the game item 7. The beep codes don't change.
 - On an XL/XE an unstable OS shows its two halves as well (`OS $C000` and
@@ -2050,34 +2064,34 @@ chip, a dirty or loose socket, or a bad data line.
 - A chip that reads the same twice but matches no ROM in the table is
   `UNKNOWN`, as before.
 
-How each program reads twice (the build prints it, with the bytes each
+How each program reads again (the build prints it, with the bytes each
 has free):
 
-- **The cartridge reads the CRC32 twice.** Its table makes the CRC32
-  quick, so a second one is the faster way.
+- **The cartridge reads the CRC32 again.** Its table makes the CRC32
+  quick, so another one is the faster way.
 - **The tapes and the disks** work the CRC32 out a bit at a time, which
   is slow. There the first read also makes a CRC-8 of the same bytes,
-  and the second read makes only the CRC-8, in about a sixth of the
-  time; the two CRC-8s are compared (Mike: "crc8 is sufficient"). A
-  CRC-8 never misses one flaky bit, and misses a jumble of changes only
-  once in 256.
+  and each later read makes only the CRC-8, in about a sixth of the
+  time; the CRC-8s are compared (Mike: "crc8 is sufficient"). A CRC-8
+  never misses one flaky bit, and misses a jumble of changes only once in
+  256.
 
-| Program, machine | Test 1 before (a known chip read once) | Test 1 now |
+| Program, machine | Test 1, the OS read twice | Test 1 now |
 |---|---|---|
-| the cartridge (the CRC32 twice), a 400/800 | 20.4 s | 20.7 s |
-| the cartridge, an XL/XE with BASIC | 21.1 s | 21.6 s |
-| the cartridge, an XEGS (its game too) | 21.3 s | 22.0 s |
-| `diag-8k-02-rom` (tape or disk; a CRC-8 riding the CRC32), a 400/800 | 3.1 s | 3.8 s |
-| `diag-8k-02-rom`, an XL/XE with BASIC | 7.7 s | 7.5 s |
-| `diag-16k-02-system` (a CRC-8 riding the CRC32), an XL/XE with BASIC | 8.9 s | 8.7 s |
-| `diag-32k-xl-xe` (a CRC-8 riding the CRC32), an XL/XE with BASIC | 9.3 s | 8.8 s |
-| the boot disk (a CRC-8 riding the CRC32), an XL/XE with BASIC | 7.7 s | 7.3 s |
+| the cartridge (the CRC32 16 times), a 400/800 | 21.8 s | 26.2 s |
+| the cartridge, an XL/XE with BASIC | 22.6 s | 29.6 s |
+| the cartridge, an XEGS (its game too) | 23.1 s | 30.0 s |
+| `diag-16k-02-system` (a CRC-8 riding the CRC32, 16 times), an XL/XE with BASIC | 8.9 s | 15.1 s |
+| `diag-32k-xl-xe` (a CRC-8 riding the CRC32, 16 times), an XL/XE with BASIC | 9.0 s | 15.8 s |
+| `diag-8k-02-rom` (tape or disk; a CRC-8 riding the CRC32, twice), a 400/800 | 3.8 s | 3.8 s |
+| `diag-8k-02-rom`, an XL/XE with BASIC | 7.5 s | 7.5 s |
+| the boot disk (a CRC-8 riding the CRC32, twice), an XL/XE with BASIC | 7.3 s | 7.3 s |
 
-(Measured in the simulator, from test 1's page to its result line; a
-tape's or disk's own load is not in them. On an XL/XE the tapes and disks
-are now a little quicker than with one read: the OS's last 8K, which the
-test used to read twice in each read, is read only when the OS is unknown
-or unstable, to show its halves.)
+(Measured in the simulator, a good machine, from test 1's page to its
+result line; a tape's or disk's own load is not in them. The OS reads are
+under 10 s a chip and 30 s in all, Mike's limit. The 32k+ tape's screen
+blinks off once for each of the XL/XE's reads, while it reads the
+self-test part.)
 
 The cartridge's 20 s is its own count (above), which START or fire skips
 (the result then reads `TEST 1 SKIPPED`).
@@ -2501,9 +2515,9 @@ One tape, one load, for any machine with 32K or more:
 4. The keys, joystick included, as on every menu (0-8 run a line).
 
 During the ROM test the screen goes blank for about a third of a
-second, then once more for a moment: the test is reading the XL/XE's
-self-test ROM (every ROM is read twice, the second time more quickly),
-which sits where this tape keeps its screen.
+second, then for a moment fifteen times more: the test is reading the
+XL/XE's self-test ROM (the OS is read 16 times, every read after the
+first more quickly), which sits where this tape keeps its screen.
 
 ### Controls only (`diag-controls`)
 
@@ -2655,6 +2669,11 @@ blaming a chip.
   connection.
 - **An OS chip `UNKNOWN`, `NOT THERE` or `UNSTABLE`:** the ROM map
   (below) shows what the machine really reads there.
+- **An XL/XE that shows nothing at all with the cartridge in** (a black
+  screen, no sound): a flaky OS chip can stop the machine before the
+  cartridge starts, as the OS's own start-up code runs from it (its
+  $C000 part every time, its $F000 part at times). No program can run
+  then; clean and reseat the OS chip and the cartridge first.
 
 ### The ROM map
 
@@ -2964,10 +2983,11 @@ page or stack) and in a real 800XL. Its naming of the OS chips and of
 ANTIC, GTIA, POKEY and the PIA with no RAM at all (0.16) has run in that
 800 with no RAM: the three OS chips and the four chips all pass. The
 speaker with POKEY's checks (0.16) is good in the 800 and the 800XL. Not
-yet on a real machine in 0.16: test 1's skip and double read, the
+yet on a real machine in 0.16: test 1's skip and repeated reads, the
 serial console, and the dead test's newer checks with RAM (the PIA
 checked before a key goes on and before the OS chips are read, and an
-OS chip read twice for `UNSTABLE`); the cartridge's check of the chips
+OS chip read 16 times for `UNSTABLE`, in the dead test and test 1); the
+cartridge's check of the chips
 after its RAM test (its GTIA check rests on emulators alone: a good
 machine showing `GTIA BAD` there would be the check's fault, not the
 chip's); the PIA checked before the machine line on the tapes and disks;

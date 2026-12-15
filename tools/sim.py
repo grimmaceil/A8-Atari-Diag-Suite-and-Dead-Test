@@ -69,6 +69,13 @@ its high-res case's active_pf2_collision_live). Bits 4-7 read 0.
   --romflaky LO-HI:BIT     that bit (1-based) reads inverted, half the reads
   --romflaky LO-HI:BIT:N   that bit reads inverted on the first N reads there,
                            then right (a bit that settles: no chance in it)
+  --romflaky LO-HI:BIT:P   inverted with chance P (a decimal point: 0.1) a read
+  --romflaky LO-HI:BIT:@MS a slow flaky bit, as real chips have one (the
+                           MiSTer diffs' section 1: a marginal bit can hold a
+                           value for seconds): its value held MS ms at a time,
+                           each MS-ms stretch of the clock inverted or not on
+                           a fair coin (romrand), the same for every read in
+                           it (the flow-first plan's Task 16)
   --romalias LO-HI:LINE    address line A<LINE> (decimal) reads 0 in the range
   --swapchips              400/800: $E000-$EFFF reads the $F000 chip, and back
   --romchip ADDR=FILE      400/800: the chip at D800, E000 or F000 comes from
@@ -759,7 +766,9 @@ class Atari:
         self.nochip = []         # --nochip: (lo, hi), a 400/800 OS chip pulled
         self.romstuck = []       # --romstuck: (lo, hi, andmask, ormask)
         self.romfill = []        # --romfill: (lo, hi, value)
-        self.romflaky = []       # --romflaky: (lo, hi, mask)
+        self.romflaky = []       # --romflaky: (lo, hi, mask, chance a read)
+        self.romslow = []        # --romflaky ...:@MS: [lo, hi, mask, lines a stretch,
+                                 # the stretch last drawn, inverted in it]
         self.basicflaky = []     # --basicflaky: (lo, hi, mask), the --basic ROM's
         self.romsettle = []      # --romflaky ...:N: [lo, hi, mask, reads left]
         self.romalias = []       # --romalias: (lo, hi, address mask)
@@ -1263,9 +1272,16 @@ class Atari:
             if f[0] <= a < f[1] and f[3]:
                 f[3] -= 1
                 v ^= f[2]
-        for lo, hi, m in self.romflaky:
-            if lo <= a < hi and self.romrand.random() < 0.5:
+        for lo, hi, m, p in self.romflaky:
+            if lo <= a < hi and self.romrand.random() < p:
                 v ^= m
+        for f in self.romslow:
+            if f[0] <= a < f[1]:
+                w = self.line // f[3]
+                if w != f[4]:            # a new stretch: its coin
+                    f[4], f[5] = w, self.romrand.random() < 0.5
+                if f[5]:
+                    v ^= f[2]
         return v
 
     def _wsync(self, k=0, write=False):
@@ -2469,7 +2485,9 @@ def _main():
     ap.add_argument('--romfill', action='append', default=[], help='LO-HI:VAL (hex)')
     ap.add_argument('--romflaky', action='append', default=[],
                     help='LO-HI:BIT (1-based), inverted half the reads; LO-HI:BIT:N, '
-                    'inverted on the first N reads there, then right')
+                    'inverted on the first N reads there, then right; LO-HI:BIT:P (0.1), '
+                    'inverted with chance P a read; LO-HI:BIT:@MS, held MS ms a stretch, '
+                    'each stretch inverted on a fair coin')
     ap.add_argument('--romalias', action='append', default=[], help='LO-HI:LINE, address line A<LINE> reads 0')
     ap.add_argument('--basicflaky', action='append', default=[],
                     help='LO-HI:BIT (1-based): that bit of the --basic ROM inverted half the reads')
@@ -2834,10 +2852,15 @@ def _main():
         hw.romfill.append((*rng(w), int(val, 16)))
     for spec in a.romflaky:
         w, bit, *n = spec.split(':')
-        if n:
-            hw.romsettle.append([*rng(w), 1 << (int(bit) - 1), int(n[0])])
-        else:
-            hw.romflaky.append((*rng(w), 1 << (int(bit) - 1)))
+        m = 1 << (int(bit) - 1)
+        if not n:
+            hw.romflaky.append((*rng(w), m, 0.5))
+        elif n[0].startswith('@'):           # held MS ms a stretch
+            hw.romslow.append([*rng(w), m, max(1, round(float(n[0][1:]) * LINES_PER_MS)), -1, False])
+        elif '.' in n[0]:                    # chance P a read
+            hw.romflaky.append((*rng(w), m, float(n[0])))
+        else:                                # the first N reads
+            hw.romsettle.append([*rng(w), m, int(n[0])])
     for spec in a.basicflaky:
         w, bit = spec.split(':')
         hw.basicflaky.append((*rng(w), 1 << (int(bit) - 1)))

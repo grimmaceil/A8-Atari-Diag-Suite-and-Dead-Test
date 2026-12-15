@@ -7,6 +7,34 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **With RAM every OS chip is read 16 times, each after a different
+    wait** (v0.16.24; the flow-first plan's Task 16, ruling R7). Mike:
+    "harden the redundant crc8 test in the first pass of the dead test and
+    in the diag later. for roms only maybe more passes ... 10 seconds a
+    chip or 30 seconds total is acceptable". A failing chip's bit can hold
+    one value for a second or more and then the other, so two reads close
+    together can agree.
+    - The dead test (the 8 Mbit cartridge, RAM good): every round reads
+      each OS chip 16 times, read k after a counted wait of k x 2.3 ms,
+      each against the first; the first that differs ends them: `UNSTABLE`
+      as before. The reads take about 3.3 s on a 400/800 (0.7 s before)
+      and 4.7 s on an XL/XE (1.5 s), so each round's screen comes up about
+      2.6 s (3.2 s) later; a key in a pass's hold goes on as before.
+    - Test 1 reads the OS chips 16 times the same way where there is room:
+      the cartridge (a 400/800 26.2 s, was 21.8 s; an XL/XE with BASIC
+      29.6 s, was 22.6 s), the 16k system tape (15.1 s, was 8.9 s) and the
+      32k+ tape (15.8 s, was 9.0 s); BASIC and the game twice as before. The
+      8K ROM tape, its disk and the boot disk have no room: twice, as
+      before (the build prints which).
+    - With no RAM each byte is still read twice in a row (16 there would
+      take about 528 banks), and every round reads every chip again.
+    - The guide now says that a flaky OS chip on an XL/XE can stop the
+      machine before the cartridge starts (a black screen).
+    - Checks: `st-slow-d`, `-e`, `-f`, `-d-xl`, `st-each-xl`, `st-budget`,
+      `-xl` (the dead test); `t1-slow-d`, `-e`, `-f`, `-xl`, `rom-16k-slow`,
+      `-xl`, `rom-32k-slow` (test 1), with the simulator's new slow flaky
+      bit (`--romflaky LO-HI:BIT:@MS`: its value held MS ms at a time) and
+      a bit flaky by chance (`LO-HI:BIT:P`).
   - **With no key left, or GTIA out, the dead test goes on by itself**
     (v0.16.23; the flow-first plan's Task 15: Mike's F1, ruling F6).
     Before, the 8 Mbit cartridge's dead test with every input that could
