@@ -4,7 +4,12 @@
 ; and CONTROL show with it, BREAK through its own interrupt latch. Any
 ; console key (START, SELECT, OPTION) ends the test; a key not pressed by then fails item 2. HELP and F1-F4
 ; (XL) show but aren't required. It times by frames (the blink): with no
-; frame clock it fails at once, item 8 (common.asm's tframe).
+; frame clock it fails at once, item 8 (common.asm's tframe; the cartridge:
+; a frame the CPU counts, never a fail).
+; The cartridge (the flow-first plan's Task 18): POKEY's keyboard out (INOK
+; bit 0, no key held: ntpart), NOT TESTED (POKEY); with GTIA's console port
+; out (bit 1) a stick up or down ends it (plug a joystick in: review C2),
+; and with the sticks out too nothing can: NOIN, on by itself (tnoin).
 
 KBSEEN	= TSCR+$00		; 8: KBCODEs seen, one bit each
 KBX	= TSCR+$08		; bit 0 SHIFT, 1 CONTROL, 2 BREAK seen
@@ -43,6 +48,9 @@ kb_clr	sta KBSEEN,x
 	lda #<s_t2
 	ldy #>s_t2
 	jsr tpage
+	.ifdef ROM
+	jsr ntchk		; POKEY's keyboard out: NOT TESTED (POKEY)
+	.endif
 	lda #KBNREQ+3		; + SHIFT, CONTROL, BREAK
 	sta KBLEFT
 	lda DISPOK
@@ -143,13 +151,28 @@ kb_brk	lda IRQST
 	lda #20
 	sta BRKT
 	jsr click
-kb_st	jsr joyc		; joystick fire ends it too (no keyboard)
+kb_st
+	.ifdef ROM		; (GTIA's console port, INOK bit 1: else kb_sk)
+	lda #2
+	bit INOK
+	beq kb_sk
+	.endif
+	jsr joyc		; joystick fire ends it too (no keyboard)
 	lsr
 	bcs kb_done
 	lda CONSOL		; any console key ends it (the keys are what is
 	and #7			; being tested)
 	cmp #7
 	bne kb_done
+	.ifdef ROM
+	beq kb_nx
+kb_sk	jsr joyc		; GTIA's port out: a stick up or down (joyc's,
+	bne kb_done		; INOK bit 2); the sticks out too, NOIN
+	lda #4
+	jsr tnoin
+	bcs kb_done
+kb_nx
+	.endif
 	jmp kb_lp
 kb_done
 

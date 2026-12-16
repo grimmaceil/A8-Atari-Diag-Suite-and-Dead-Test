@@ -265,8 +265,9 @@ the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
 test's banks run from bank 4 to bank 110, test 2's (`KBBK`), with the
 chip probes, is 111, the dead test's speaker bank (`SPKBK`) 112, the
-bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 113 and 114 and the speaker's
-second (`SPKBK2`) 115 in this build; banks 116-127 hold the tail alone)
+bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 113 and 114, the speaker's
+second (`SPKBK2`) 115 and test 7's (`SYSCBK`) 116 in this build; banks
+117-127 hold the tail alone)
 and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
@@ -288,9 +289,14 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   after it (`held`, the RAM test's `HELD:` row: [The cartridge's
   inputs](#the-cartridges-inputs-inok-the-flow-first-plans-task-17)).
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with test
-  1 and tests 3-7 (and test 2 in a bank of its own, below). Each has the
+  1 and tests 3-6 (and test 2 in a bank of its own, below, and test 7 in
+  another, `SYSCBK`, 116, after the speaker's second: the flow-first
+  plan's Task 18 moved it out of bank 2, which had 29 bytes and needed
+  about 300 for the tests' endings and `NOT TESTED`; bank 2 has 1,146
+  now, test 7's bank 2,209). Each has the
   menu and lists all seven; a test in another bank is a thunk that sets
-  `XREQ` and switches to the bank `xgobk` names (`KBBK` for test 2; the
+  `XREQ` and switches to the bank `xgobk` names (`KBBK` for test 2, `SYSCBK`
+  for test 7; the
   results, 9, are bank 1's, which has the ROM names; the long memory
   test's loader, 8, bank 1's too since the flow-first plan's Task 17,
   bank 2's before: bank 2's room for the inputs' reads). Their font is the copy in RAM bank 0 makes
@@ -325,10 +331,12 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   bank of its own (the chips' bank, `src/cart/chipbank.asm`, 120, entered
   at $A006); the bank-budget study's BB1 put it here, unchanged, at the
   place in its page it had there (`CHIPOFF`, $09), so its loops take the
-  cycles they took. Test 1's self-check counts this bank twice, as the
-  chips' bank and as test 2's (90 banks, as before), then the speaker's.
-  Bytes free: bank 1 711, bank 2 29, test 2's 868 before the font (the
-  flow-first plan's Task 17 and its fix round 1). (It
+  cycles they took. Test 1's self-check counted this bank twice, as the
+  chips' bank and as test 2's (90 banks, as before), then the speaker's;
+  since the flow-first plan's Task 18 test 7's bank (`SYSCBK`) takes the
+  chips' bank's place in the count. Bytes free: bank 1 541, bank 2 1,146,
+  test 2's 612 before the font, test 7's 2,209 (Task 18: test 7 out of bank
+  2, `chipchk` a page on here; 711, 29 and 868 after Task 17). (It
   moves with the word banks: the build prints its number, and every check
   reads it from the build's labels.)
 
@@ -468,7 +476,8 @@ tail):
 | 113 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
 | 114 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
 | 115 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2). No font, no display list: entered with the screen off |
-| 116-127 | free (12) |
+| 116 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 91, and its time as before) |
+| 117-127 | free (11) |
 
 The bank-budget study's BB1 freed three banks with no
 change to what anything does: the "hello" went from bank 4 into the
@@ -737,7 +746,9 @@ hand (ruling T15-1: with bank 1 not proved SELECT is the next round). Task
 17's fix round 1 pinned two, `two-alone-final`, `-xl` (no input left: the
 suite's own waits go on, but test 5's "press a key" on the 400/800 and test
 2's ending on an XL wait for their own keys), for Task 18 to cure (every
-test's own wait ends by an input the fault leaves).
+test's own wait ends by an input the fault leaves): it did (see [The
+suite's tests with a part out](#the-suites-tests-with-a-part-out-the-flow-first-plans-task-18)),
+and the list is empty.
 Task 8 took `rid-pia-a0` and `rid-pia-a0h` off (they pass) and
 `ridx-pia-a0` (its C and D turns' words rewritten to call C10: no turn
 speaks its own phrase in a bad-PIA round). Task 9 took off the other
@@ -4168,6 +4179,12 @@ stack). What a missing clock means is the caller's:
   tests 2-6, `TEST` 8 and `NOCLK` 1, read by `suitebss()`), `vc-top110`
   and `-xl` (`--vcounttop 110`: the picture up, `TEST 2 fail, NO FRAME
   CLOCK`), and `--static`'s `static_suite_vcount`.
+- **The cartridge since the flow-first plan's Task 18** (see [The suite's
+  tests with a part out](#the-suites-tests-with-a-part-out-the-flow-first-plans-task-18)):
+  no `CLKFAIL`; `vsync` counts a frame by the CPU once `NOCLK` is set
+  (`vs_cpu`), so tests 2-6 (and `yesno`, the menu) run on with no clock,
+  test 7 is `NOT TESTED (NO PICTURE)`, and the `vc-*` checks above say so
+  (rewritten there). The tapes and disks as above until Task 19.
 
 ### The chips again (D3's FX5)
 
@@ -5280,8 +5297,8 @@ re-review's R1). On the cartridge (`ROM`; the tapes and disks keep
 v0.16's reads until Task 19, byte for byte) the suite's own reads (below)
 now go by `INOK` (`vars.asm`, BSS $D7: `S2PAGES`' place, which only the 8k
 tapes' loader uses; the long memory test's `mtagain` leaves it alone).
-Not yet: the tests' own reads (Task 18's: test 2's ending, tests 4 and 5's
-"a key", ...); test 1's `basread` and `gameread` (bank 1), which read TRIG3
+The tests' own reads since Task 18 (below: test 2's ending, tests 3-5's
+keys and START, test 4's fire, test 5's triggers). Not: test 1's `basread` and `gameread` (bank 1), which read TRIG3
 raw for "a cartridge in the slot" (on the cartridge that is this one, and
 a random TRIG3 with GTIA out costs nothing: the cartridge covers $A000
 either way, `BASIC NONE` and `TEST 1 PASS` on a 130XE with GTIA out, six
@@ -5355,9 +5372,9 @@ seeds, Task 17's review M2); the long memory test (tape 2's image, Task
   3 again for ever); the menu runs the highlighted line at once, so after
   each test the next runs (the tests in order, then the results). The
   tests' own endings (test 2 on a stick, tests 4 and 5 by `NOIN`, `NOT
-  TESTED`) are Task 18's: with no input at all, test 5's "press a key" on
-  a 400/800 (its $D2 bus reads a key down) and test 2's ending on an XL
-  (CONSOL $FF) still wait, so the results page is a known gap
+  TESTED`) are Task 18's (below): with no input at all, test 5's "press a
+  key" on a 400/800 (its $D2 bus reads a key down) and test 2's ending on
+  an XL (CONSOL $FF) waited, so the results page was a known gap
   (`two-alone-final`, `-xl`) until then.
 - **Room.** Bank 2 had 142 bytes and the reads take 202 there: the long
   memory test's loader (`HASLDR`, `ldmem`) moved to bank 1 (`xgobk`'s
@@ -5381,6 +5398,108 @@ seeds, Task 17's review M2); the long memory test (tape 2's image, Task
   s, before `inboot`, 18.21 s on both machines). POKEY out from power-on
   never reaches the suite (F14), so `si-nopokey-*` take POKEY out after the
   hand-over (the POKEY-out design's Tasks 17-18 line).
+
+### The suite's tests with a part out (the flow-first plan's Task 18)
+
+Tests 2-7 read their own inputs raw and timed by frames: test 2 ended
+only on fire or a console key (GTIA out: never, review C2), tests 4 and 5
+only on START or a key (POKEY and GTIA out: never, re-review R4), tests
+2-6 failed at once with no frame clock, test 6 asked timer 1 alone, test
+7 passed with no picture. On the cartridge (`ROM`; the tapes and disks
+keep v0.16's ways, byte for byte, until Task 19):
+
+- **Each test's part** (`system/common.asm`'s `ntpart`, by `INOK`): tests
+  2 and 5 POKEY's keyboard and POT (bit 0, unless a key was held at the
+  boot, bit 7: test 2 finds a stuck key); test 3 GTIA's console port (bit
+  1, unless a console key or fire was held, bits 3-6); test 4 the PIA
+  (`PIABAD`, or `chipchk`'s PIA BAD, `CHIPBAD` bit 4: a held stick leaves
+  the PIA proved); test 7 the picture (`DISPOK`); tests 1 and 6 none (6 is
+  POKEY's own test: it runs and fails). A test whose part is out leaves at
+  its page's title (`ntchk`, S from its top): no item, not counted as run
+  (`tendnr`), its line `TEST n NOT TESTED (PART)` (`tline`, `putnr`: the
+  names info.asm's `s_pokey`, `s_gtia`, `s_pia` past their blank, and
+  `NO PICTURE`), the notice (`tresult`'s `partial`: `HASPART` and the
+  notice's kinds, `RPNOTE`, now in every system bank). The menu and the
+  results page show the same for a test not run whose part is out (`-`
+  otherwise); `NOT TESTED (NO PICTURE)` is 23 columns, past the results
+  page's 40 by one and the menu's by three, where neither is seen
+  (`DISPOK` 0). The final result counts such a test as not run (partial,
+  or a fault with a chip bad).
+- **Every wait ends by an input the fault leaves (F1 per wait).** `tnoin`
+  (A: the `INOK` bits whose inputs can end the wait, less what the test
+  tests): one trusted, the wait goes on as ever; none, `NOIN`: 256 frames
+  (`AUTON`, from the 0 `waitrel` leaves; about 4 s) and on. Test 2: a
+  console key or fire (bit 1); else a stick up or down (`joyc`'s, bit 2:
+  plug a joystick in); else `NOIN`. Test 3: all three console keys, fire,
+  or a key (bit 0, gated now); else `NOIN`. Tests 4 and 5's live part:
+  START (bit 1) or a key (bit 0); else `NOIN` (the sticks and the paddles'
+  triggers are what they test). Test 5's "press a key": with nothing left
+  (`NOIN`) the open-input check is skipped (nobody can say the paddles are
+  out). Test 7's questions (`gans`: 3, not answered, after 256 frames):
+  the sprites and the modes off, then `tnoans`. `tnoans` (yesno's too):
+  out of the test from any depth, the keyboard latch off; an item already
+  found is its result (`tend`: test 6's timer with POKEY out, a fail
+  kept), else no result (`tskip`) and the menu's line on (Task 17's C1).
+- **Fire and the triggers by their chip.** Test 4's `jread` shows fire
+  only while GTIA's port answers (bit 1). Test 5's triggers (PORTA, the
+  PIA's) aren't read with the PIA out (`PTNT`, `ntpart` of test 4): row 6
+  `TRIGGERS NOT TESTED (PIA)`, no `T`; the paddles are tested as ever.
+- **No frame clock** (review I11): `vsync` counts a frame by the CPU once
+  `NOCLK` is set (`vs_cpu`: 24 x (256 x 5 + 7) cycles, about 30,900: an
+  NTSC frame is 29,868), so every frame wait (`tframe` is `vsync` now:
+  `CLKFAIL` is not the cartridge's, no `tnoclk`, no `NO FRAME CLOCK`)
+  keeps about its pace, with VCOUNT stuck and with no ANTIC at all (WSYNC
+  holds nothing there, so the old 256 tries a side took 2 ms). `NOCLK` is
+  never cleared: once the clock was missed every frame is counted.
+- **Test 6 asks timer 4** (item 8, the old no-clock item's bit): the dead
+  test's `P_TIMER` (probe.asm, in `t_pok.asm`; voices 3 and 4 joined at
+  64 kHz, IRQEN bit 2, IRQEN and AUDCTL left 0), after timer 1. A dead
+  timer 4 fails test 6 as `chipchk` already calls POKEY bad; timer 2 dead
+  is the keyboard's (`INOK` bit 0: tests 2 and 5 `NOT TESTED (POKEY)`).
+- **`partial`'s notice each round** (Task 17's M6): with `NOIN` (`AUTON`
+  counting) the notice plays again each of its three rounds (not when
+  quiet: the text on screen says it), as `pass` and `report` play theirs
+  (`NOTICET`: `NOTICE` without its `arm`, defs.asm).
+- **Room: test 7 in a bank of its own** (`SYSCBK`, 116: banks are free).
+  Bank 2 had 29 bytes; moving test 4 into test 2's bank left it 156 short
+  (and shifted `chipchk` a page: test 2's bank 356). Test 7
+  (`t_gtia.asm`, `t_gtia2.asm`, `gans`, `gwave`: about 1.6 K) went to a new
+  system bank after `SPKBK2` (C15), placed by `mkcar.py`'s `--sysbank`,
+  its CRC32 in its tail; test 1's own check reads it in the chips' bank's
+  second place (`CHIPBK` = `KBBK` was read twice: the count, 91, and its
+  time are as before). Bytes free (BASE -> HEAD): bank 0 96 before its
+  font (its stub's `CHIPAT` and `INBAT` moved a page: 8 bytes differ);
+  bank 1 711 -> 541; bank 2 29 -> 1,146; test 2's 868 -> 612 (`chipchk`
+  a page on); test 7's 2,209; 11 banks free (117-127). Every tape, disk,
+  disk-set disk and the standalone byte-identical; the 8 Mbit's banks 0,
+  1, 2, 111 and 116 only (123 of 128 identical).
+- **Checks** (`deadtest.py`; the walks `WALK_*`, `LEFTS`, `vc0keys()`
+  measured on this build): `st-t2-nopokey`, `st-t5-nopokey` (POKEY out:
+  `NOT TESTED (POKEY)`), `st-t6-t4` (timer 4 dead: `TEST 6 FAIL, ITEMS 8`),
+  `st-t3-nogtia` (`NOT TESTED (GTIA)`), `st-t2-ends-nogtia` (test 2 ends
+  by the stick, not before; the run on to test 7), `st-t4-ends-two` (POKEY
+  and GTIA out: test 4 ends by its `NOIN`, 3 s or more after its page,
+  `lasts()`; the results page),
+  `st-t4-piabad` (`NOT TESTED (PIA)`), `st-vc0` (VCOUNT stuck: tests 2-6
+  run, none with item 8, `noclk_nofail`), `st-t7-nopic` (test 7 not run,
+  its notice, no charge: with no picture its line can't be seen),
+  `st-noin-nopic` (no picture and START, a key and the stick held from
+  power-on: every wait goes on by itself, tests 2-4 keep the fails they
+  found, test 6's question unanswered, test 7's notice three times: nine
+  tones, M6), each with its `-xl` twin; `self-poke-sysc` (test 7's bank in
+  test 1's check). Mutants (whole builds): test 2's stick ending out
+  (`st-t2-ends-nogtia*`), test 4's `NOIN` out (`st-t4-ends-two*`),
+  `CLKFAIL` on the cartridge again (`st-vc0*`, `vc-stuck0`, `vc-top110`),
+  `ntchk` a no-op (every `NOT TESTED` check, `two-alone-final`), test 6's
+  `P_TIMER` out (`st-t6-t4*`), the self-check's slot back to `CHIPBK`
+  (`self-poke-sysc`), `tnoans` keeping no item (`two-alone-final*`),
+  `partial`'s replay out (`st-noin-nopic*`): each fails its checks. Rewritten: `vc-stuck0`, `-200` (test 2 runs on, ends by START
+  as a fail, item 2), `vc-stuck0-final` (the walk to the final: test 7's
+  notice, BADMASK $02 $07, MRUN $3F), `vc-top110` (test 2's page, its fail
+  by START, never `NO FRAME CLOCK`), and their `-xl` twins;
+  `two-sticks*`'s presses 150 s, 160 s (Task 17's review 2, m1: past three
+  plays of test 1's result); `two-alone-final`, `-xl` off `KNOWN_GAPS`
+  (the results page at 224 s on both: 300 s, was 600).
 
 ### The fixed signals on the speaker too (the signals' Task 16b)
 
@@ -6574,8 +6693,8 @@ bank 1 not proved is the next round).
 Task 12 pinned two more, `wd-nogtia-words`, `-xe` (GTIA out with no RAM:
 the tune restarted on SELECT's noise), which Task 13 cured (P_GTIA). Task
 17's fix round 1 pinned `two-alone-final`, `-xl` (the run with no input
-left reaches the results page), for Task 18 (tests 2 and 5's own waits):
-two now.
+left reaches the results page), for Task 18 (tests 2 and 5's own waits),
+which cured them: none now.
 
 Four suites run built images in the simulator: `disktest.py`,
 `carttest.py`, `deadtest.py` (and its `--all-roms`) and `rommaptest.py`.

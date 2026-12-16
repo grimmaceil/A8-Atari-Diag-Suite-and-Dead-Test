@@ -3,7 +3,12 @@
 ;              a keyboard key or joystick fire when one of them is dead)
 ;   item 4: the speaker tone not heard (it repeats until the answer)
 ;   item 8: no frame clock: the keys are looked at a frame at a time, so
-;           without one it fails at once (common.asm's tframe)
+;           without one it fails at once (common.asm's tframe; the
+;           cartridge: a frame the CPU counts, never a fail)
+; The cartridge (the flow-first plan's Task 18): GTIA's console port out
+; (INOK bit 1, none held: ntpart), NOT TESTED (GTIA); a key goes on only
+; while POKEY's keyboard answers (bit 0), and with no input left to go on
+; with, NOIN (tnoin).
 CONSEEN	= TSCR+$00		; console keys seen (CONSOL bits, 1 = seen)
 
 t_con	lda #3
@@ -11,6 +16,9 @@ t_con	lda #3
 	lda #<s_t3
 	ldy #>s_t3
 	jsr tpage
+	.ifdef ROM
+	jsr ntchk		; GTIA's console port out: NOT TESTED (GTIA)
+	.endif
 	PRINT 5, 0, s_con1
 	PRINT 6, 0, s_con2
 	PRINT 8, 0, s_cons
@@ -44,14 +52,29 @@ co_t	lda CONSEEN
 	jsr joyc		; joystick fire: as a key (no keyboard)
 	lsr
 	bcs co_spk
+	.ifdef ROM		; (POKEY's keyboard: INOK bit 0)
+	lda INOK
+	lsr
+	bcc co_n
+	.endif
 	lda SKSTAT		; a keyboard key: one of them is dead; X: skip
 	and #4			; the test (no result)
+	.ifdef ROM
+	bne co_n
+	.else
 	bne co_lp
+	.endif
 	lda KBCODE
 	and #$3F
 	cmp #$16		; X
 	bne co_spk
 	jmp tskip
+	.ifdef ROM
+co_n	lda #7			; nothing left to go on with: NOIN
+	jsr tnoin
+	bcs co_spk
+	jmp co_lp
+	.endif
 co_spk	lda CONSEEN		; the keys never seen are items 1-3
 	eor #7
 	sta BADMASK+3

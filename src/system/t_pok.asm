@@ -4,7 +4,16 @@
 ;   items 3-6: voice 1-4 not heard: a rising scale of pure tones, then
 ;              noise (a hiss: the 17-bit polynomial counter, which the pure
 ;              tones don't use), over and over (common.asm's ynnote)
+;   item 7: the sampled "hello" not heard (cart/hello.asm, where there is
+;           room for it)
+;   item 8 (the cartridge): timer 4's interrupt doesn't come: the dead
+;           test's probe, P_TIMER (voices 3 and 4 joined at 64 kHz, IRQEN
+;           bit 2; deadtest/probe.asm), the serial port's clock (the
+;           flow-first plan's Task 18: test 6 asked timer 1 only)
 VOICE	= TSCR+$00		; voice being played (0-3)
+	.ifdef ROM
+	icl '../deadtest/probe.asm'	; (P_TIMER: macros only)
+	.endif
 
 t_pok	lda #6
 	sta TEST
@@ -35,6 +44,14 @@ pk_irq	lda IRQST
 	sta BADMASK+6
 pk_ok	lda #0
 	sta IRQEN
+	.ifdef ROM		; timer 4 (it leaves IRQEN and AUDCTL 0): item 8
+	P_TIMER pk_t4
+	beq pk_r		; (its pass: Z set)
+pk_t4	lda #$80
+	ora BADMASK+6
+	sta BADMASK+6
+pk_r
+	.endif
 
 	lda RANDOM		; RANDOM: at least 8 changes in 16 reads
 	ldx #16

@@ -1174,6 +1174,39 @@ These tests can't end, or can't run, with a part out:
   - Mutants: test 2's stick ending removed (`st-t2-ends-nogtia` FAILs); test 4's `NOIN` removed (`st-t4-ends-two` FAILs); `tframe` failing on `NOCLK` (`st-vc0` FAILs).
 - [ ] **Step 5: Docs, deploy, commit.** guide: the tests' sections (2-7), "Failed item numbers", the ANTIC paragraph of "The dead test" (`:325-340`); with GTIA out, test 2 ends by a stick ("plug a joystick in"). dev; signals FX3: As built; `CHANGELOG.md`. Commit: `0.16: every test ends by an input that works; a test that needs a failed part says NOT TESTED; tests 2-6 run with no frame clock`.
 
+**As built (2026-12-15).**
+- The cartridge only (`ROM`): every tape, disk and the standalone byte-identical; Task 19 carries
+  the same to the tapes and disks where they have room (its Carried-in line).
+- Each test's part (`ntpart`, by `INOK`): a held key or console key keeps its test running (it
+  finds it), so tests 2 and 5 are out when bit 0 is clear and no key was held (bit 7), test 3
+  when bit 1 is clear and no console key or fire was held (bits 3-6); test 4 by the PIA itself
+  (`PIABAD` or `chipchk`'s PIA bit: a held stick leaves it proved). Test 5's triggers
+  `TRIGGERS NOT TESTED (PIA)` on row 6, the pots tested as ever.
+- `NOIN` in a test's own wait (`tnoin`): 256 frames (about 4 s: AUTON's byte, which `waitrel`
+  leaves 0), counted from the wait's start; the "plays three times" rule has no sound to count
+  there. Test 5's "press a key" with nothing left skips the open-input check (nobody can say the
+  paddles are out). Test 7's questions likewise (`gans`: 3, then `tnoans`).
+- `tnoans` (yesno's and test 7's unanswered question): an item already found is the test's
+  result (`tend`), else no result (`tskip`): test 6 with POKEY out and no input fails on its
+  timer rather than vanish.
+- The counted frame is `vsync`'s (`vs_cpu`, once `NOCLK` is set), not `tframe`'s alone: the
+  questions and the menu keep their pace too (with no ANTIC, WSYNC holds nothing).
+- Test 6's timer 4 is item 8 (the old no-clock item's bit; item 7 is the "hello").
+- Room: test 7 moved to a bank of its own, `SYSCBK` (116, after SPKBK2: C15), which test 1's
+  self-check reads in place of the chips' bank's second read of test 2's bank (the count and its
+  time unchanged). Moving test 4 to test 2's bank instead left bank 2 156 bytes short.
+- The checks as built: every plan check with an `-xl` twin (and a 400/800 one where the plan has
+  XL3 alone); GO8M's key inside the walks' `--kb` (sim.py takes one `--kb`); `never('TEST 2
+  fail')` (FAIL is inverse: the simulator shows it lower case); `st-t4-ends-two*` press LEFT
+  every 6 s (INOK 4: the sticks go on everywhere but test 4, Task 17's design; the plan's check
+  pressed nothing), results by 400 s (about 250 s), test 4's own run 3 s or more by the looks
+  (`lasts()`: its result not at once, as BASE's on the 400/800); `st-t7-nopic*` by test 7's notice,
+  no charge and `MRUN` (with no picture its line can't be seen); `st-vc0*` and `st-t7-nopic*` on
+  `vc0keys()`'s START and Y walk.
+- Carried in and done: Task 17's review 2 m1 (`two-sticks*` at 150/160 s), round 1's M6
+  (`partial`'s notice each `NOIN` round). Round 1's M4 (the hint rows naming dropped keys) is
+  not here: see the ledger.
+
 **Model:** Opus.
 
 ### Task 19: The suite on tapes and disks
@@ -1183,6 +1216,8 @@ Tapes and disks loaded through POKEY, so their keyboard bit is set. GTIA can be 
 - tape 2's memory test's IRQST bit 6 stop (`tape2/main.asm:592-595`).
 
 The BAREVC images (`diag-8k-03-input`, `diag-8k-memtest`) still hang with VCOUNT stuck; `diag-8k-03-input` now has 92 bytes free (R85).
+
+- **Carried in** (Task 18, built for the cartridge alone): its test-level changes where the tapes and disks have room: `NOT TESTED (PART)` and the notice (`ntpart`, `putnr`, `ntchk`; `partial` and `RPNOTE` where an image lacks them), the tests' endings by an input the fault leaves (`tnoin`), the counted frame (`vsync`'s `vs_cpu`), test 6's timer 4 (`P_TIMER`, item 8), test 7 `NOT TESTED (NO PICTURE)` (a tape's or disk's test 7 still passes with no picture); `frame_report` names the cartridge's way.
 
 **Files:** the tapes' and disks' `INOK` (GTIA's probe and the stuck sample where there is room); `disk/dload.asm`; `tape2/main.asm`; `diag-8k-03-input`'s counted waits; `tools/build.py` (`input_report`: images keeping v0.16's reads, `NOINOK`; `frame_report` updated); `tools/carttest.py`, `tools/disktest.py`.
 

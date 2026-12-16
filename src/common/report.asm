@@ -59,9 +59,11 @@ RPNOTE	= 1
 	.endif
 	.endif
 	.elseif .def SYSCODES	; the system tests: partial, where it is in
-	.ifndef XFINAL		; this program (system/common.asm's HASPART)
+	.ifndef XFINAL		; this program (system/common.asm's HASPART:
+RPNOTE	= 1			; the cartridge's test banks too, a test NOT
+	.elseif .def RAMRULE	; TESTED, the flow-first plan's Task 18)
 RPNOTE	= 1
-	.elseif .def RAMRULE
+	.elseif .def ROM
 RPNOTE	= 1
 	.endif
 	.endif

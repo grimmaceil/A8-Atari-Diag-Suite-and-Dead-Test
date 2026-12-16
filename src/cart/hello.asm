@@ -105,7 +105,9 @@ hl_off	sta AUDC1,x
 	sta DMACTL
 	ldx #180		; the answer: about 3 s, then all of it again
 hl_key	jsr tframe		; (timed by frames: with no frame clock, test 6
-				; fails here, item 8: common.asm's tframe)
+				; fails here, item 8: common.asm's tframe; the
+				; cartridge: frames the CPU counts, the flow-first
+				; plan's Task 18)
 	jsr hl_ans
 	bne hl_got
 	dex

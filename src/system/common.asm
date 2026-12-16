@@ -157,9 +157,19 @@ vs_2	lda VCOUNT
 ; every second line (each value once), 256 tries (510 lines: a PAL frame
 ; is 312), then on, with NOCLK set: the frame clock is missing (ANTIC's
 ; VCOUNT stuck, or never reaching 124), and the caller decides (tframe).
+; The cartridge (the flow-first plan's Task 18, review I11): with NOCLK
+; set, every frame from then on is one the CPU counts (vs_cpu, about 30,900
+; cycles: an NTSC frame is 29,868, 262 lines of 114), so every wait on
+; frames, a test's, a question's, the menu's, keeps about its pace with
+; VCOUNT stuck and with no ANTIC at all (where WSYNC holds nothing), and
+; tframe is vsync: nothing fails for want of the clock.
 ; Uses A only (X kept on the stack).
 vsync	txa
 	pha
+	.ifdef ROM
+	lda NOCLK
+	bne vs_cpu
+	.endif
 	ldx #0			; to the bottom: 256 tries
 vs_1	lda VCOUNT
 	cmp #124
@@ -182,6 +192,16 @@ vs_nc	lda #1			; a side ran out: no frame clock
 vs_x	pla
 	tax
 	rts
+	.ifdef ROM
+vs_cpu	lda #24			; 24 x (256 x 5 + 7) cycles (the bne crossing a
+	ldx #0			; page: a cycle more a turn)
+vs_c	dex
+	bne vs_c
+	sec
+	sbc #1
+	bne vs_c
+	beq vs_x
+	.endif
 	.endif
 	.endif
 
@@ -211,7 +231,58 @@ tnoclk	ldx #$FF
 	sta BADMASK,x
 	jmp tend
 	.else
-tframe	= vsync			; (BAREVC: no room for the fail, nor the count)
+tframe	= vsync			; (BAREVC: no room for the fail, nor the count;
+	.endif			; the cartridge: vsync's frame counted by the
+	.endif			; CPU, never a fail)
+
+	.ifdef ROM
+	.if [.def NEEDNC] .or [.def WANT_GTIA]	; (the test banks: 2's, 2, 7's)
+; tnoin: a test's wait, once a frame (the flow-first plan's Task 18, F1 per
+; wait): A the INOK bits whose inputs can end it, less what the test is
+; testing. One of them trusted: C clear. None: NOIN, and C set once 256
+; frames have gone (about 4 s, AUTON's count from the 0 waitrel left it),
+; the wait over by itself.
+tnoin	and INOK
+	clc
+	bne ti_x
+	dec AUTON
+	bne ti_x
+	sec
+ti_x	rts
+
+; ntchk: test TEST's part out (ntpart): out of the test from any depth (S
+; from the test's top, as each bank's warm sets it), no item and not counted
+; as run (tendnr): its line says NOT TESTED and the part (tline), the notice
+; plays (tresult's partial). After its page's title (tpage), so the screen
+; says which test.
+ntchk	ldx TEST
+	jsr ntpart
+	beq nk_x
+	ldx #$FF
+	txs
+	jmp tendnr
+nk_x	rts
+	.endif
+	.if [.def NEEDYN] .or [.def WANT_GTIA]	; (yesno's, test 7's gans)
+; tnoans: a question nobody can answer (NOIN, F1 per wait: yesno's, test
+; 7's gans): out of its test from any depth (S from the test's top again,
+; as each bank's warm sets it), the keyboard latch off; an item it already
+; found is its result (tend: test 6's timer with POKEY out, the flow-first
+; plan's Task 18), else none, as X leaves it (tskip), the menu's line moved
+; on as a test's end moves it (tend's; else the menu's NOIN ran the test
+; again for ever: Task 17's review, C1), the next test, then the results.
+tnoans	ldx #$FF
+	txs
+	lda #0
+	sta IRQEN
+	ldx TEST
+	lda BADMASK,x
+	beq tq_sk
+	jmp tend
+tq_sk	lda MMODE
+	bne tq_x
+	inc MSEL
+tq_x	jmp tskip
 	.endif
 	.endif
 
@@ -231,9 +302,9 @@ YNFRM	= BSS+$F6		; frame in the on/off cycle
 ; The cartridge (INOK: the flow-first plan's Task 17): each input only while
 ; its group is trusted (with the sticks alone, left or right is yes: joyc);
 ; with none (NOIN, F1 per wait) the sound plays three times (AUTON's count)
-; and the question is not answered: its test is left with no result, as X
-; leaves it (tskip; the stack from the test's top again, as tnoclk), and
-; the menu's line moves on, as after a test (tend).
+; and the question is not answered (tnoans): its test is left with no
+; result, as X leaves it, and the menu's line moves on, as after a test; or,
+; with an item it already found, with that (its Task 18: test 6's timer).
 yesno	jsr waitrel
 	jsr joyc		; (a stick held now doesn't answer)
 	lda #C_PURPLE
@@ -272,12 +343,7 @@ yn_f	jsr vsync
 	dec AUTON
 	bne yn_k
 	jsr ynoff
-	ldx #$FF
-	txs
-	lda MMODE		; from the menu: its line on, as tend's (else
-	bne yn_sk		; the menu's NOIN ran this test again for ever:
-	inc MSEL		; Task 17's review, C1), the next test, then
-yn_sk	jmp tskip		; the results
+	jmp tnoans
 	.endif
 yn_k
 	.ifdef ROM		; (the keyboard: INOK bit 0)
@@ -327,6 +393,7 @@ yn_x	php
 	jsr waitrel
 	plp
 	rts
+
 
 ; ynon/ynoff: YNSND's sound on, off. The console speaker has no hardware
 ; tone: ynon makes 0.7 s of it then and there (WAITMS toggles the speaker).
@@ -432,6 +499,15 @@ tr_ps
 	sta CONTVEC
 	lda NEXTVEC+1
 	sta CONTVEC+1
+	.ifdef ROM
+	.ifndef WANT_ROM	; (tests 2-7) one ntchk left, not run: "not
+	lda bitn-1,x		; complete", yellow and the notice (partial),
+	and MRUN		; never the charge (the flow-first plan's Task
+	bne tr_pp		; 18)
+	jmp partial
+tr_pp
+	.endif
+	.endif
 	jmp pass
 tr_fail	ldx #8
 tf_st	lda BADMASK,x
@@ -536,7 +612,9 @@ te_x	pla
 ; tline: on row A, "TEST n PASS" or "TEST n FAIL, ITEMS 1 3" for test TEST
 ; (a tape without a menu: SKIPPED for one left with X). CLKFAIL: "TEST n
 ; FAIL, NO FRAME CLOCK" for one that failed for want of it (tnoclk: item
-; 8, with NOCLK set), in place of its items.
+; 8, with NOCLK set), in place of its items. The cartridge's tests 2-7:
+; "TEST n NOT TESTED (POKEY)" for one its part kept from running (ntchk:
+; not counted as run; putnr names the part, the flow-first plan's Task 18).
 tline	pha
 	jsr clrrow
 	pla
@@ -567,6 +645,12 @@ tl_ran
 	lda #<s_nj
 	ldy #>s_nj
 	jmp puts
+tl_ran
+	.elseif .def ROM	; (tests 2-7: one ntchk left, not run)
+	lda bitn-1,x
+	and MRUN
+	bne tl_ran
+	jmp putnr
 tl_ran
 	.endif
 	lda BADMASK,x
@@ -706,7 +790,9 @@ fi_bad	jmp report
 
 	.ifndef XFINAL		; partial: final's, and test 1's own result's
 HASPART	= 1			; (tresult, RAMRULE), also where final is in
-	.elseif .def RAMRULE	; another piece (the boot disk's ROM piece)
+	.elseif .def RAMRULE	; another piece (the boot disk's ROM piece); the
+HASPART	= 1			; cartridge's test banks too: a test NOT TESTED
+	.elseif .def ROM	; (tresult, the flow-first plan's Task 18)
 HASPART	= 1
 	.endif
 	.ifdef HASPART
@@ -733,10 +819,13 @@ pt_lp	lda #50
 	NCALL RET1, hold
 	.ifdef ROM		; (NOIN, NOTICE's arm: no input left, three rounds
 	lda AUTON		; and on by itself, as pass and report: the
-	beq pt_lp		; flow-first plan's Task 17)
-	dec AUTON
-	bne pt_lp
+	beq pt_lp		; flow-first plan's Task 17; each round with the
+	dec AUTON		; notice again, as theirs play, but quiet, the
+	bne pt_ag		; text on the screen: its Task 18, Task 17's M6)
 	jmp (CONTVEC)
+pt_ag	lda QUIET
+	bne pt_lp
+	NOTICET
 	.endif
 	jmp pt_lp
 	.endif
@@ -972,9 +1061,15 @@ md_inv	sta INV
 	lda bitn-1,y
 	and MRUN
 	bne md_ran
+	.ifdef ROM		; (not run: NOT TESTED with its part where that
+	tya			; is out, putnr: the flow-first plan's Task 18)
+	tax
+	jsr putnr
+	.else
 	lda #<s_notrun
 	ldy #>s_notrun
 	jsr puts
+	.endif
 	jmp md_nx
 md_ran	lda BADMASK,y
 	bne md_f
@@ -1176,9 +1271,15 @@ rz_lp	stx CNT
 	lda bitn-1,y		; not run (from the menu)
 	and MRUN
 	bne rz_ran
+	.ifdef ROM		; (NOT TESTED with its part where that is out,
+	tya			; putnr: the flow-first plan's Task 18)
+	tax
+	jsr putnr
+	.else
 	lda #<s_notrun
 	ldy #>s_notrun
 	jsr puts
+	.endif
 	jmp rz_n
 rz_ran
 	.endif
@@ -1341,19 +1442,83 @@ putpass	cmp #1
 pp_p	lda #<s_pass
 	ldy #>s_pass
 	jmp puts
+
+; ntpart: is test X's part out (the flow-first plan's Task 18)? Z clear: it
+; is, A/Y its name (putnr's); Z set (Y 0): the test can run. Each test's
+; part by INOK (vars.asm; Task 17's): tests 2 and 5, the keyboard and the
+; paddles' POT, POKEY's (bit 0), unless a key was held at the boot (bit 7:
+; test 2 finds a stuck key, POKEY answers); test 3, the console keys,
+; GTIA's port (bit 1), unless one was held (bits 3-6); test 4, the sticks,
+; the PIA (PIABAD, the boot's probe; chipchk's PIA BAD, CHIPBAD's 16: a
+; held stick leaves it proved, and test 4 finds it); test 7, the picture
+; (DISPOK). Tests 1 and 6 none (POKEY's own test runs, and fails). Keeps X.
+ntpart	cpx #4
+	beq np_4
+	cpx #7
+	beq np_7
+	lda ntin-1,x		; (1, 6: none)
+	beq np_ok
+	and INOK
+	bne np_ok
+np_out	lda ntnl-2,x
+	ldy ntnh-2,x		; (Z clear: a high byte)
+	rts
+np_4	lda PIABAD
+	bne np_out
+	lda CHIPBAD
+	and #16
+	bne np_out
+	beq np_ok
+np_7	lda DISPOK
+	beq np_out
+np_ok	ldy #0
+	rts
+ntin	.byte 0, $81, $7A, 0, $81, 0	; 1-6: the group's bit and its held names
+ntnl	.byte <[s_pokey+1], <[s_gtia+1], <[s_pia+1], <[s_pokey+1], 0, <s_npic	; 2-7
+ntnh	.byte >[s_pokey+1], >[s_gtia+1], >[s_pia+1], >[s_pokey+1], 0, >s_npic
+
+; putnr: test X not run (the menu's line, the results page's; tline's for
+; one ntchk left): NOT TESTED (PART) where its part is out (ntpart: info.asm's
+; names, past their blank), else "-". "NOT TESTED (NO PICTURE)" is 23
+; columns: past the results page's 40 by one, the menu's by three, where
+; neither is seen (DISPOK 0). Uses A, X, Y.
+putnr	jsr ntpart
+	bne pn_nt
+	lda #<s_notrun
+	ldy #>s_notrun
+	jmp puts
+pn_nt	pha
+	tya
+	pha
+	lda #<s_ntst
+	ldy #>s_ntst
+	jsr puts
+	pla
+	tay
+	pla
+	jsr puts
+	lda #9			; ")"
+	jmp putc
+s_ntst	dta d'NOT TESTED (',$FF
+s_npic	dta d'NO PICTURE',$FF
 	.endif
 
 	.ifdef WANT_GTIA	; (test 7)
 ; gans: the answer: A = 1 yes (Y, START, fire), 2 no (N, SELECT, stick
-; down), 0 none (Z set). (The caller primes joyc first.)
+; down), 0 none (Z set). (The caller primes joyc first.) The cartridge: 3,
+; not answered: no input left, 256 frames (NOIN, tnoin: the flow-first
+; plan's Task 18), the caller's tnoans.
 gans	jsr joyc
 	lsr
 	bcs ga_y
 	lsr
 	bcs ga_n
 	.ifdef ROM		; (the cartridge: the keyboard and the console
-	lda INOK		; keys only while INOK trusts them, the flow-first
-	lsr			; plan's Task 17)
+	lda #7			; keys only while INOK trusts them, the flow-first
+	jsr tnoin		; plan's Task 17; with no input left, NOIN)
+	bcs ga_u
+	lda INOK
+	lsr
 	bcc ga_c
 	.endif
 	lda SKSTAT
@@ -1380,6 +1545,10 @@ ga_0	lda #0
 	rts
 ga_y	lda #1
 	rts
+	.ifdef ROM
+ga_u	lda #3
+	rts
+	.endif
 ga_n	lda #2
 	rts
 

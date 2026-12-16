@@ -102,9 +102,14 @@ T_MK1	= 16		; the marker, "a chip, not RAM": two blips, before a
 ; chirp plays here still where the image has no room for the notice
 ; (NONOTE, build.py) or the build takes it back (signals.txt's
 ; notcomplete.v16: SG_NOTCOMPLETE_V16), byte for byte v0.16's. Each user
-; keeps its own wait after it. Clobbers A, X, Y.
+; keeps its own wait after it. Clobbers A, X, Y. NOTICET: the same, not
+; armed: the cartridge's partial plays it again each round it counts to
+; going on by itself (NOIN: the flow-first plan's Task 18, Task 17's M6).
 .macro NOTICE
 	jsr arm
+	NOTICET
+.endm
+.macro NOTICET
 	lda #C_YELLOW
 	sta COLBK
 	.if [.def NONOTE] .or [SG_NOTCOMPLETE_V16<>0]

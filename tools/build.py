@@ -532,6 +532,8 @@ def build_car(fast):
                                           # then the bad-PIA round's two (Task 8: NOPIABK,
                                           # SPKNPBK) and the speaker's second (Task 12:
                                           # SPKBK2; build_dead)
+    syscbk = spkbk + 4                    # test 7's bank (the flow-first plan's Task 18, C15:
+                                          # after the last, SPKBK2)
     for old in BUILD.glob(f'{pre}-chip.*'):      # (the chips' bank of its own before BB1:
         old.unlink()                             # no check reads an old one)
     hello = hello_pak()
@@ -543,8 +545,9 @@ def build_car(fast):
                   DEADBK=deadbk,             # the dead test's program banks, to the
                   DEADCODE=DEADN + ridn,     # last plain bank: every ROM-phase bank,
                                              # build_car's note),
-                  CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's and the
-                  SPKBK=spkbk)               # dead test's speaker bank)
+                  CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's, the
+                  SPKBK=spkbk,               # dead test's speaker bank and test 7's (its
+                  SYSCBK=syscbk)             # Task 18: xgobk; the self-check's second slot)
     mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1, CHIPIN=1))
     kb = labels(BUILD / f'{pre}-syskb.lab')    # (test 2's bank first: its chipchk's
     if kb.get('CHIPBANK') != chipbk:           # address, CHIPAT, for bank 0's stub)
@@ -576,13 +579,17 @@ def build_car(fast):
          dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
     rot('system', 'main.asm', f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
-         dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, WANT_GTIA=1, OTHER=1))
+         dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, OTHER=1))
+    mads('system', 'main.asm', BUILD / f'{pre}-sysc', dict(common, WANT_GTIA=1))  # (test 7:
+    # the flow-first plan's Task 18 moved it out of bank 2, which had no room for the
+    # tests' endings and NOT TESTED; build_car's note)
     for k in ('ROMHAVE', 'RH_NP'):
-        have = {b: labels(BUILD / f'{pre}-{b}.lab').get(k) for b in ('sysa', 'sysb', 'syskb')}
-        if have['sysa'] is None or have['sysa'] != have['sysb'] or have['sysa'] != have['syskb']:
+        have = {b: labels(BUILD / f'{pre}-{b}.lab').get(k) for b in ('sysa', 'sysb', 'syskb', 'sysc')}
+        if have['sysa'] is None or len(set(have.values())) != 1:
             sys.exit(f"build_car: test 1's {k} (t_rom.asm) is {have['sysa']} in bank 1, "
-                     f"{have['sysb']} in bank 2 and {have['syskb']} in test 2's (common.asm's "
-                     f"own equate, for putpass and final): make them agree")
+                     f"{have['sysb']} in bank 2, {have['syskb']} in test 2's and {have['sysc']} "
+                     f"in test 7's (common.asm's own equate, for putpass and final): make them "
+                     f"agree")
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     dead, after = build_dead(fast, deadbk, speech=True, romid=True, spkbk=spkbk)
@@ -604,9 +611,10 @@ def build_car(fast):
                     '--kbbank', str(BUILD / f'{pre}-syskb.bin'), '--kb-at', str(kbbk),
                     *[x for d in after for x in ('--deadafter', str(d))],
                     '--deadafter-at', str(spkbk),
+                    '--sysbank', str(BUILD / f'{pre}-sysc.bin'), '--sys-at', str(syscbk),
                     '--raw8m', str(raw)],
                    check=True)
-    font_report(pre, me[1], kbbk)
+    font_report(pre, me[1], kbbk, syscbk)
     lab = labels(BUILD / f'dead{hellobk}.lab')
     print(f'the "hello": {len(hello.read_bytes())} bytes in the speech bank ({hellobk}) at '
           f"${HELLOADR:04X}-${HELLOADR + len(hello.read_bytes()) - 1:04X}, "
@@ -614,21 +622,23 @@ def build_car(fast):
     return raw
 
 
-def font_report(pre, memlab, kbbk):
+def font_report(pre, memlab, kbbk, syscbk):
     """build_car's font, printed: bank 0's in its ROM (the room left before
     it), the system banks' copy in RAM (their room: no 1K), test 2's bank's
     (kbbk) at SFONT for its chip probes (the room left before it), the long
-    memory test's in its image."""
+    memory test's in its image; test 7's bank (syscbk: the flow-first plan's
+    Task 18) a system bank as 1 and 2."""
     import mkcar
     lab = labels(BUILD / f'{pre}-ram.lab')
     free = {b: mkcar.CODEMAX - (BUILD / f'{pre}-{b}.bin').stat().st_size
-            for b in ('sysa', 'sysb')}
+            for b in ('sysa', 'sysb', 'sysc')}
     mem = labels(memlab)
     kb = labels(BUILD / f'{pre}-syskb.lab')
     print(f"the suite's font: bank 0 in ROM at ${lab['SFONT']:04X} "
-          f"({lab['SFONT'] - lab['CODEEND']} bytes to spare before it); banks 1-2 and test 2's "
-          f"({kbbk}: the system tests) the copy in RAM bank 0 makes at tomenu (banks 1-2 have "
-          f"{free['sysa']} and {free['sysb']} bytes free: no 1K); test 2's bank a copy at "
+          f"({lab['SFONT'] - lab['CODEEND']} bytes to spare before it); banks 1-2, test 2's "
+          f"({kbbk}) and test 7's ({syscbk}: the system tests) the copy in RAM bank 0 "
+          f"makes at tomenu (banks 1-2 and test 7's have {free['sysa']}, {free['sysb']} and "
+          f"{free['sysc']} bytes free: no 1K); test 2's bank a copy at "
           f"${kb['SFONT']:04X} for its chip probes ({kb['SFONT'] - kb['CHIPEND']} bytes to "
           f"spare before it); the long memory test in its image at ${mem['MFONT']:04X} (copy A)")
 
@@ -1517,7 +1527,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
               f'{mkrread.CODEMAX - Path(f"{out}.bin").stat().st_size} (the flow-first plan\'s '
               f"Task 12); the bad-PIA round's banks (Task 8): NOPIABK ({spkbk + 1}) "
               f"{0xBC00 - nb[1]['SCR'] - 120}, SPKNPBK ({spkbk + 2}) "
-              f"{0xBC00 - nb[2]['SCR'] - 120}; after them {mkcar_banks() - spkbk - 4} banks free")
+              f"{0xBC00 - nb[2]['SCR'] - 120}; after them test 7's bank ({spkbk + 4}: the "
+              f"flow-first plan's Task 18, build_car) and {mkcar_banks() - spkbk - 5} banks free")
     return outs, after
 
 
@@ -1901,6 +1912,8 @@ FRAMEIMGS = {'diag-8k-03-input': 'diag-8k-03-input', 'diag-8k-04-ports': 'diag-8
              'dset-sound16': "the disk set's sound disk (16K)",
              'disk-input': "the boot disk's INPUT", 'disk-ports': 'PORTS', 'disk-sound': 'SOUND',
              'cart8m-syskb': "the cartridge's test 2 bank", 'cart8m-sysb': 'bank 2'}
+# (the cartridge's: VS_CPU, vsync's frame counted by the CPU with no clock, never a fail:
+# the flow-first plan's Task 18)
 
 
 def frame_report():
@@ -1911,11 +1924,14 @@ def frame_report():
     line (tnoclk in its labels), and any that don't."""
     bare = [n for _, n, _, d in TAPES if d.get('BAREVC')]
     have = {n: 'TNOCLK' in labels(BUILD / f'{n}.lab') for n in FRAMEIMGS}
+    cpu = {n: 'VS_CPU' in labels(BUILD / f'{n}.lab') for n in FRAMEIMGS}
     print("the frame waits counted (FX3): every image but " + ' and '.join(bare)
           + " (and their disks in the disk set): no room, the old waits; a test with no frame "
           'clock fails, NO FRAME CLOCK on its result line: '
           + ', '.join(w for n, w in FRAMEIMGS.items() if have[n])
-          + ''.join(f'; not {w}' for n, w in FRAMEIMGS.items() if not have[n]))
+          + '; a frame counted by the CPU instead, never a fail (the flow-first plan\'s Task '
+          '18): ' + ', '.join(w for n, w in FRAMEIMGS.items() if cpu[n])
+          + ''.join(f'; neither: {w}' for n, w in FRAMEIMGS.items() if not have[n] and not cpu[n]))
 
 
 # D3's FX9 (PIACHK, above): the images whose own boot (boot.asm) draws the
@@ -1945,8 +1961,9 @@ PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
            'disk-mem': "the boot disk's long memory test"}
 NOPIA = {'diag-memtest-cart', 'diag-8k-01-ram', 'dset-ram', 'diag-8k-02-rom', 'diag-8k-03-input',
          'diag-8k-06-video', 'diag-8k-memtest', 'disk-ram8'}
-PIAPARTS = ('cart8m-sysa', 'cart8m-sysb', 'cart8m-syskb', 'diag-32k-xl-xe.sys', 'disk-menu',
-            'disk-rom', 'disk-results', 'disk-input', 'disk-ports', 'disk-sound', 'disk-video')
+PIAPARTS = ('cart8m-sysa', 'cart8m-sysb', 'cart8m-syskb', 'cart8m-sysc', 'diag-32k-xl-xe.sys',
+            'disk-menu', 'disk-rom', 'disk-results', 'disk-input', 'disk-ports', 'disk-sound',
+            'disk-video')
 
 
 def pia_report():
@@ -1974,6 +1991,7 @@ def pia_report():
 NOTEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
+            'cart8m-sysc': "test 7's bank",
             'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
             'disk-menu': 'MENU', 'disk-input': 'INPUT', 'disk-ports': 'PORTS',
             'disk-sound': 'SOUND', 'disk-video': 'VIDEO'}
@@ -2022,6 +2040,7 @@ CODEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8
             'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': "the cartridge's bank 2", 'cart8m-syskb': "the cartridge's test 2 bank",
+            'cart8m-sysc': "the cartridge's test 7 bank",
             'diag-memtest-cart': "the cartridge's long memory test",
             **{f'disk-{p.lower()}': f"the boot disk's {p}"
                for p in ('RAM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'PORTS', 'SOUND',

@@ -7,6 +7,46 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Every test ends by an input that works; a test that needs a failed
+    part says NOT TESTED; tests 2-6 run with no frame clock** (v0.16.26;
+    the flow-first plan's Task 18: the review's C2 and I11, the re-review's
+    R4). The cartridge's suite (the tapes and disks are unchanged: Task 19):
+    - A test whose own part is out doesn't run: `TEST n NOT TESTED (PART)`
+      on its line, the menu and the results page, and the notice (yellow),
+      never an item: the keyboard test and the paddles with POKEY out
+      (`POKEY`), the console keys with GTIA's console port out (`GTIA`),
+      the joysticks with the PIA bad (`PIA`), the video test with no
+      picture (`NO PICTURE`; it passed before). A key or button held at
+      the start isn't a part out: that test runs and finds it.
+    - Every test's own wait ends by an input the fault leaves: the keyboard
+      test by a stick, up or down, with GTIA out (it ended only on a
+      console key or fire: with GTIA out never); the joystick and paddle
+      tests by START or a key, and with neither (POKEY and GTIA out) by
+      themselves after about four seconds; the console key test's "any
+      key" only while POKEY's keyboard answers; with nothing left at all,
+      the paddle test's open-input check is skipped and the video test's
+      questions are left (no result). With no input at all the run now
+      reaches the results page (the known gaps `two-alone-final`, `-xl`:
+      cured, none left).
+    - The joysticks' fire buttons shown only while GTIA's console port
+      answers; the paddles' buttons (the PIA's) not read with it bad (row
+      6 `TRIGGERS NOT TESTED (PIA)`).
+    - With no frame clock (VCOUNT stuck, or no ANTIC) a frame is counted
+      by the processor instead: tests 2-6 run, never `NO FRAME CLOCK`.
+    - Test 6 asks timer 4 too, as the dead test does: item 8 (it asked
+      timer 1 alone).
+    - A question left unanswered for want of any input keeps a fail its
+      test already found (test 6's timer with POKEY out).
+    - "Not complete" plays its notice in each of its three rounds when it
+      goes on by itself (once before).
+    - Test 7 moved to a bank of its own (116; bank 2 had no room), which
+      test 1's own check reads in place of a second read of test 2's bank:
+      the count and its time as before.
+    - Checks: `st-t2-nopokey`, `st-t5-nopokey`, `st-t6-t4`, `st-t3-nogtia`,
+      `st-t2-ends-nogtia`, `st-t4-ends-two`, `st-t4-piabad`, `st-vc0`,
+      `st-t7-nopic`, `st-noin-nopic` and their `-xl` twins, `self-poke-sysc`; `vc-stuck*`,
+      `vc-top110*` rewritten; `two-sticks*`' presses later (past three plays
+      of test 1's result).
   - **The cartridge's suite reads a key only after its chip answers,
     skips held keys, and never waits on a key that can't come** (v0.16.25;
     the flow-first plan's Task 17: the flow audit's #5 and #9, the
@@ -30,9 +70,10 @@ name, and every screen shows it at the right of the title bar.
     - With nothing left to press (F1 per wait): each result plays its sound
       three times and goes on, a yes/no question goes unanswered (its test
       has no result) and the next test follows, and the menu runs the tests
-      in order. The tests' own endings are Task 18's: test 5's "press a
-      key" on a 400/800 and test 2's ending on an XL/XE still wait (the
-      known gaps `two-alone-final`, `-xl`: the results page).
+      in order. The tests' own endings were Task 18's (v0.16.26, above):
+      test 5's "press a key" on a 400/800 and test 2's ending on an XL/XE
+      still waited here (the known gaps `two-alone-final`, `-xl`: the
+      results page).
     - The PAL flag is GTIA's: with GTIA's port not answering, PAL is told
       by VCOUNT's top.
     - The long memory test's loader moved from bank 2 to bank 1 (bank 2's

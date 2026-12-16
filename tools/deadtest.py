@@ -129,7 +129,7 @@ from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 
 import mkdtext   # noqa: E402 (text.txt's lines: Task D4's keys rows)
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
-from carttest import GO8M, T_GO   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
+from carttest import GO8M, GO8M_KEY, T_GO   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
 from carttest import T1X, T1XXL   # noqa: E402 (test 1's 16 passes: the flow-first plan's Task 16)
 from carttest import PINLOG, pb_safe, _pb_safe   # noqa: E402, F401 (port B's pins: Tasks 5-7)
 from carttest import notegap, notes   # noqa: E402 (voice 1's notes: the signals' Task 13)
@@ -161,6 +161,59 @@ T_A, T_AXL = round(4 + SA16, 3), round(4 + SA16XL, 3)
 # helper: CHIPBAD $40, INOK $D7, NOCLK $EC)
 T_HO, T_SUM, T_SUMXE = 17.44, 34, 66
 SUITEPEEK = ['--bss', '0x0800', '--peek', '40-EC']
+# The flow-first plan's Task 18 (every test ends by an input the fault
+# leaves; NOT TESTED; tests 2-6 with no frame clock): its walks, measured on
+# its build (the presses after test 1's result, up from about 116 s on the
+# 400/800 and 124 s on XL3 with a part out at T_HO, 111 s with timer 4 dead
+# and the hand-over at 8 s, 101 s with the PIA bad). A list of keys holds
+# GO8M's key too (sim.py takes one --kb: a second would drop the first).
+# WALK_NOPOKEY: POKEY out (INOK 6: the console keys and the sticks): START
+# leaves test 1's result for the menu, START runs test 2 (NOT TESTED), START
+# back to the menu (test 3's line), SELECT twice (test 5's), START.
+WALK_NOPOKEY = ['--con', 'START:125,START:131,START:145,SELECT:149,SELECT:151,START:155']
+# WALK_T4: timer 4 dead from power-on: START at 8 s held 1.6 s hands over
+# (si-t4-key's); START to the menu, SELECT four times (test 6's line),
+# START; each of its four voices and the "hello" a START (yes): its result
+# about 171 s (XL3)
+WALK_T4 = ['--con', 'START:8:1.6,START:115,SELECT:120,SELECT:122,SELECT:124,SELECT:126,'
+           'START:130,START:136,START:140,START:144,START:148,START:160,START:170']
+# WALK_NOGTIA(_XL): GTIA out (INOK 5: the keyboard and the sticks): a key
+# leaves test 1's result for the menu, 2 runs test 2, a key in it, the
+# stick down ends it (TDOWN: its result's look 1 s on), a key to the menu,
+# 3 (NOT TESTED), a key, 7, Y, Y (test 7's two pages: the sim still draws
+# with GTIA out)
+WALK_NOGTIA, TDOWN = ['--kb', f'{GO8M_KEY},3F:118,1E:124,3F:128,3F:140,1A:145,3F:152,33:157,'
+                      '2B:162,2B:167', '--joy', 'DOWN:133'], 133
+WALK_NOGTIA_XL, TDOWN_XL = ['--kb', f'{GO8M_KEY},3F:126,1E:132,3F:136,3F:148,1A:153,3F:160,'
+                            '33:165,2B:170,2B:175', '--joy', 'DOWN:141'], 141
+# WALK_PIA: the PIA bad from the hand-over (A0 at 0: INOK 3): a key to the
+# menu, 4 (NOT TESTED)
+WALK_PIA = ['--kb', f'{GO8M_KEY},3F:110,18:116']
+# LEFTS: POKEY and GTIA out (INOK 4: the sticks alone, where left or right
+# goes on): LEFT every 6 s from 125 s, after test 1's result on both
+# machines: each result, the menu's lines in order, the questions (yes);
+# test 4's own wait none of them ends (the sticks are what it tests): its
+# NOIN does (about 4.3 s). The results page about 250 s on both
+LEFTS = ['--joy', ','.join(f'LEFT:{t}:0.3' for t in range(125, 400, 6))]
+FINAL_RE = '##results#'         # (the results page's title bar: the final result's)
+
+
+def vc0keys(S, n=11):
+    """The flow-first plan's Task 18: the walk with VCOUNT stuck (no frame
+    clock, no picture: no menu, the tests in order), S(k) a time of the
+    vc-* checks' (round 2's show, test 1's 16 passes): a key at S(25) hands
+    over, START at S(50) leaves the RAM summary's fault; from S(100), test 1's
+    result up, START every 4 s and Y every 4 s between: test 2 runs and START
+    ends it (S(104): item 2, the keys not pressed); test 3, Y (a key: its
+    console keys not seen, items 1-3), START to its speaker's question; test
+    4, Y ends it; test 5, Y to the check, START ends it; test 6, four voices
+    and the "hello" each a START or a Y; test 7, NOT TESTED (NO PICTURE)
+    from about S(140); START at S(144) leaves its notice: the final result
+    (a fault: ANTIC). n + 1 STARTs and n Ys: none after the final."""
+    return ['--kb', ','.join([f'3F:{S(25):.3f}:0.2'] + [f'2B:{S(102) + 4 * k:.3f}'
+                                                        for k in range(n)]),
+            '--con', ','.join([f'START:{S(50):.3f}'] + [f'START:{S(100) + 4 * k:.3f}'
+                                                        for k in range(n + 1)])]
 DEADBK = 4                      # the first dead bank: the cold start and each round's start
                                 # (main.asm's round: rounds(); SHOWBK, the show bank, after it):
                                 # the build's (deadbk(), below), this with no build yet (bank 4
@@ -697,6 +750,17 @@ def kbbank():
     if not path.exists():
         return None
     m = re.search(r' -d:KBBK=(\d+)', head_of(path, 4096))
+    return int(m[1]) if m else None
+
+
+def sysbank():
+    """Test 7's bank's number (build.py's SYSCBK: the flow-first plan's
+    Task 18, after SPKBK2), from the build: the -d:SYSCBK of bank 1's
+    assembly, as kbbank(); None with no build yet."""
+    path = BUILD / 'cart8m-sysa.lab'
+    if not path.exists():
+        return None
+    m = re.search(r' -d:SYSCBK=(\d+)', head_of(path, 4096))
     return int(m[1]) if m else None
 
 
@@ -2114,6 +2178,53 @@ def noclk(t1):
     waiting for a frame) is 1 at the run's end (suitebss(): the check gives
     --bss 0x0800 --peek EC-EC, or a range that holds $EC)."""
     return suitebss(t1, {'NOCLK': 1})
+
+
+def lasts(title, line, dmin, t1):
+    """('fn', ...): the flow-first plan's Task 18: a test runs dmin s or
+    more by the looks: the first screen whose text has title (a regex: the
+    test's page) to the first after it with line (a regex: its result), by
+    t1 s (a test that ends at once, its result at the page's look or the
+    next, fails)."""
+    return ('fn', t1, functools.partial(_lasts, title, line, dmin, t1))
+
+
+def _lasts(title, line, dmin, t1, screens, events, out):
+    looks = sorted(t for t in screens if t <= t1)
+    a = next((t for t in looks if re.search(title, screens[t], re.M)), None)
+    b = next((t for t in looks if a is not None and t >= a and re.search(line, screens[t], re.M)),
+             None)
+    if a is None or b is None:
+        return [f'by {t1} s: no {title!r} then {line!r}']
+    return [] if b - a >= dmin else [f'{line!r} {b - a:.1f} s after {title!r} ({a} s), not {dmin} s']
+
+
+def noclk_nofail(lo, hi, t1):
+    """('fn', ...): the flow-first plan's Task 18: with no frame clock
+    (NOCLK 1 at the run's end) tests lo-hi all ran (MRUN's bits) and none
+    has item 8, the old NO FRAME CLOCK fail (BADMASK's bit 7: sim.py's
+    BADMASK line). The check gives --bss 0x0800 and a --peek that holds
+    $EC-$F0."""
+    return ('fn', t1, functools.partial(_noclk_nofail, lo, hi, t1))
+
+
+def _noclk_nofail(lo, hi, t1, screens, events, out):
+    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
+           lines_of(BUILD / 'cart8m-sysa.lab')) if len(p) == 3}
+    m = re.search(r'^BSS \$0800 \+([0-9A-F]{2}):((?: [0-9A-F]{2})+)', out, re.M)
+    b = re.search(r'^BADMASK\[1\.\.9\]((?: \$[0-9A-F]{2})+)', out, re.M)
+    if not m or not b:
+        return ['no BSS peek of $0800 or no BADMASK line in the output']
+    lo8, got = 0x0800 + int(m[1], 16), [int(v, 16) for v in m[2].split()]
+    peek = {n: got[lab[n] - lo8] for n in ('NOCLK', 'MRUN') if 0 <= lab[n] - lo8 < len(got)}
+    if len(peek) < 2:
+        return [f'NOCLK or MRUN not in the peek (${lo8:04X}-${lo8 + len(got) - 1:04X})']
+    bm = [int(v[1:], 16) for v in b[1].split()]
+    return (([] if peek['NOCLK'] == 1 else [f"NOCLK ${peek['NOCLK']:02X} at the end, not $01"])
+            + [f'test {n} not run (MRUN ${peek["MRUN"]:02X})' for n in range(lo, hi + 1)
+               if not peek['MRUN'] >> (n - 1) & 1]
+            + [f'test {n} has item 8 (BADMASK ${bm[n - 1]:02X}): a fail for want of the clock'
+               for n in range(lo, hi + 1) if bm[n - 1] & 0x80])
 
 
 def suitebss(t1, want):
@@ -3877,89 +3988,62 @@ CHECKS = {
     # display.asm), so it runs blind, no picture. Its RAM test passes;
     # since FX5 (D3 Task 10) its chip probes find ANTIC bad again (VCOUNT
     # never tops out), so the summary is a fault, ANTIC's code on POKEY and
-    # the speaker, and START at 50 s goes on from it (by itself it would
-    # go on after three codes, at 83.9 s); test 1 passes (no frame waits
-    # there) and its pass waits for a key. START at 100 s: test 2, whose
-    # first frame (system/common.asm's tframe) gives up (vsync: 256 tries
-    # of two lines a side), so it fails at once: the
-    # doom on POKEY (AUDF1 F_D1, 121) and the speaker, red, waiting; START
-    # at 110 s test 3 the same, at 120 s test 4. So from 100 to 125 s the
-    # speaker's beeps are those tests' doom (three beeps of 981 Hz each, at
-    # 101.3 and 106.3 s, 111.4 and 116.4 s, 121.3 s: measured, the same on
-    # both machines and at 0 and 200), the writes go on (about 2,700 every
-    # 5 s: not stopped in a wait), and the flag NOCLK is 1 at the end.
-    # (The final result needs more presses, tests 5 and 6 waiting too:
-    # vc-stuck0-final, below.)
-    # v0.16 sat in vsync from START at 100 s on, its last write at 95.8 s
-    # ($B67D stuck at 0, $B681 at 200: no write, no beep after 100 s). On
-    # the XL/XE too
-    # (the flow-first plan's Task 16: each round's stage A SA16 longer, so
+    # the speaker, and START at 50 s goes on from it; test 1 passes (no
+    # frame waits there) and its pass waits for a key. Until the flow-first
+    # plan's Task 18 START at 100 s ran test 2, which failed at its first
+    # frame (item 8, NO FRAME CLOCK: tframe gave up), and so did tests 3-6.
+    # Since then a frame with no clock is one the CPU counts (vsync's
+    # vs_cpu): START at 100 s runs test 2, which runs on (no doom: no fail
+    # at once) until START at 104 s ends it, a fail for its keys not pressed
+    # (item 2, not 8: BADMASK $02), its doom on POKEY (AUDF1 F_D1, 121) and
+    # on the speaker (three beeps of 981 Hz), the writes going on, NOCLK 1
+    # at the end. The same on both machines and at 0 and 200 (vsync gives
+    # up on its other side there). v0.16 sat in vsync from START at 100 s
+    # on, its last write at 95.8 s.
+    # (The flow-first plan's Task 16: each round's stage A SA16 longer, so
     # the key comes 2 x SA16 later, at the same point of round 2's show,
     # and the suite's presses after it so much later, those after test 1
-    # its 16 passes' T1X later again)
+    # its 16 passes' T1X later again: S())
     **{f'vc-stuck{v}{t}': ('diag-cart-8mbit.car',
-                           m + ['--vcountstuck', v, '--kb', f'3F:{25 + 2 * d:.3f}:0.2',
-                                '--con', f'START:{50 + 2 * d:.3f},START:{100 + 2 * d + x:.3f},'
-                                f'START:{110 + 2 * d + x:.3f},START:{120 + 2 * d + x:.3f}',
+                           m + ['--vcountstuck', v, '--kb', f'3F:{S(25):.3f}:0.2',
+                                '--con', f'START:{S(50):.3f},START:{S(100):.3f},START:{S(104):.3f}',
                                 '--bss', '0x0800', '--peek', 'EC-EC'],
-                           [handed(25 + 2 * d, 25.5 + 2 * d),
-                            ('ev', 100 + 2 * d + x, 125 + 2 * d + x, 0xD200, 121, 'min', 1),
-                            beeps(100 + 2 * d + x, 125 + 2 * d + x, {981: 15}),
-                            writes(110 + 2 * d + x, 125 + 2 * d + x, 1000), noclk(125 + 2 * d + x)])
-       for v in ('0', '200') for t, m, d, x in (('', [], SA16, T1X), ('-xl', XL3, SA16XL, T1XXL))},
-    # ... and on to the final result (FX3's review, fix round 1): VCOUNT
-    # stuck at 0, START at 50 s from the RAM summary's fault (FX5: ANTIC
-    # found bad again, CHIPBAD 2 at the end), then START every 5 s from
-    # 100 s, so tests 2, 3 and 4 fail in
-    # turn (doom at 101.28, 106.40, 111.28 s), and test 5 at 115 s (doom at
-    # 116.28: its first frame, pd_w's tframe). START at 120 s: test 6, its
-    # timer and RANDOM pass, then its four voices are asked (yesno: plain
-    # vsync, so each question waits for its answer with no frame clock,
-    # the border purple from 120.26 s), START at 122, 124, 126 and 128 s
-    # each a yes; then the "hello" plays its seven words (the fifth on the
-    # speaker, its one bit read as a beep of about 783 Hz at 131.42 s), and
-    # its answer's wait (hello.asm's hl_key, tframe at depth 2: t_pok, then
-    # hello) gives up: tnoclk puts S back to $FF and goes to tend, so test 6
-    # fails from inside hello (red at 133.81 s, doom at 134.81), no doom
-    # before it. START at 140 s: test 7, skipped with no picture, passes
-    # (green, the charge, then the pass's wait, no doom); START at 144 s:
-    # the final result, a fault (red at 144.39 s, the doom at 145.39 and
-    # 151.38: three beeps of 981 Hz each; 150.38 before the signals' Task
-    # 13's 1.4 s of quiet after the doom, so the look is by 152.5 s, was
-    # 152), the writes going on. At the end
-    # BADMASK is $80 (item 8 alone) for tests 2-6, nothing for 1 and 7, and
-    # TEST is 8 (final's) with NOCLK 1. Measured, the same on both machines
-    # to the hundredth of a second after 100 s. (VCOUNT stuck at 200 gives
-    # up on vsync's other side, the same NOCLK: vc-stuck200 has it.) RED on
-    # 985ba66's build (v0.16 before FX3): every part after the hand-over (it
-    # sat in vsync from START at 100 s on, TEST 2). Mutant, hl_key's tframe
-    # made plain vsync: no doom for test 6 (the press at 140 s answers the
-    # "hello", a pass), no final. tnoclk's stack reset itself isn't seen
-    # (with its ldx #$FF/txs made NOPs this passes: nothing after tnoclk
-    # returns past the test's top, and the 2-4 bytes a fail leaves don't
-    # fill page 1 in one walk): what is pinned is the exit from depth 2 to
-    # tend, test 7 and the final. On the XL/XE too
-    # (the flow-first plan's Task 16: the times as vc-stuck's, S(): the key
-    # 2 x SA16 later, after test 1 its T1X later again)
+                           [handed(S(25), S(25.5)),
+                            ('ev', S(100), S(104), 0xD200, 121, 'max', 0),    # test 2 runs on
+                            ('ev', S(104), S(110), 0xD200, 121, 'min', 1),    # its end: a fail
+                            beeps(S(104), S(110), {981: 3}), writes(S(105), S(110), 1000),
+                            ('out', 'BADMASK[1..9] $00 $02 $00', S(110)), noclk(S(110))])
+       for v in ('0', '200')
+       for t, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
+                       ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
+    # ... and on to the final result (FX3's review, fix round 1; the walk
+    # since the flow-first plan's Task 18: vc0keys(), its tests run with no
+    # clock): VCOUNT stuck at 0, START at 50 s from the RAM summary's fault
+    # (FX5: ANTIC found bad again, CHIPBAD 2 at the end), then from 100 s
+    # START every 4 s and Y every 4 s between: tests 2-6 run in turn (no
+    # picture: no menu, the tests in order), test 7 is NOT TESTED (NO
+    # PICTURE: the notice, yellow, from about S(140)), START at S(144) leaves
+    # it: the final result, a fault (red, the doom twice: six beeps of 981 Hz),
+    # the writes going on. At the end BADMASK is test 2's $02 (its keys not
+    # pressed) and test 3's $07 (Y ended it before any console key), none
+    # with item 8; every test but 7 ran (MRUN $3F); TEST 8 (final's), NOCLK
+    # 1. Measured on the 400/800 (test 7's notice 150.0 s, the final's red
+    # 154.0 s); the XL/XE by S() (its round 2's show and test 1's passes).
+    # (Until Task 18: tests 2-6 each failed at once, item 8, and test 7,
+    # skipped with no picture, passed.)
     **{f'vc-stuck0-final{t}': ('diag-cart-8mbit.car',
-                               m + ['--vcountstuck', '0', '--kb', f'3F:{S(25):.3f}:0.2',
-                                    '--con', ','.join(f'START:{S(k):.3f}' for k in (
-                                        50, 100, 105, 110, 115, 120, 122, 124, 126, 128, 140, 144)),
-                                    '--bss', '0x0800', '--peek', '40-EC'],
+                               m + ['--vcountstuck', '0'] + vc0keys(S)
+                               + ['--bss', '0x0800', '--peek', '40-F0'],
                                [handed(S(25), S(25.5)),
-                                ('ev', S(100), S(115), 0xD200, 121, 'min', 3),    # tests 2, 3, 4
-                                ('ev', S(115), S(120), 0xD200, 121, 'min', 1),    # test 5
-                                ('ev', S(120), S(134), 0xD200, 121, 'max', 0),    # 6 asks, plays
-                                beeps(S(128), S(134), {783: 1}),                  # the hello's speaker
-                                ('ev', S(134), S(140), 0xD200, 121, 'min', 1),    # test 6 fails
-                                ('ev', S(140), S(144), 0xD200, 121, 'max', 0),    # test 7 passes
-                                ('ev', S(140), S(144), 0xD01A, 0xC8, 'min', 1),
+                                ('ev', S(100), S(104), 0xD200, 121, 'max', 0),    # test 2 runs
+                                ('ev', S(140.2), S(144), 0xD01A, 0x1C, 'min', 1),  # 7: the notice
                                 ('ev', S(144), S(152.5), 0xD200, 121, 'min', 1),  # the final: a fault
                                 ('ev', S(144), S(152.5), 0xD01A, 0x34, 'min', 1),
                                 beeps(S(144), S(152.5), {981: 6}), writes(S(145), S(152.5), 1000),
-                                ('out', 'BADMASK[1..9] $00 $80 $80 $80 $80 $80 $00 $00 $00',
+                                ('out', 'BADMASK[1..9] $00 $02 $07 $00 $00 $00 $00 $00 $00',
                                  S(152.5)),
-                                suitebss(S(152.5), {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2})])
+                                suitebss(S(152.5), {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2,
+                                                    'MRUN': 0x3F})])
        for t, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
                        ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
     # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
@@ -3972,17 +4056,21 @@ CHECKS = {
     # its chip probes find ANTIC bad again (VCOUNT's top 110, not 130), so
     # the summary says RAM PASSED  ANTIC BAD, a fault, and START at 50 s
     # goes on from it; test 1 passes; START at 98 s, the menu; START at
-    # 103 s, test 2 (highlighted after test 1), which fails at its first
-    # frame: its result line says so (P12). v0.16 sat in the menu's vsync from 96 s
-    # on: the menu stayed, START at 103 s did nothing. On the XL/XE too
-    # (the flow-first plan's Task 16: S() as vc-stuck0-final's, test 1's
-    # end, the menu's START, after its 16 passes)
+    # 103 s, test 2 (highlighted after test 1). Until the flow-first plan's
+    # Task 18 it failed at its first frame (P12: TEST 2 FAIL, NO FRAME
+    # CLOCK); now its frames are counted by the CPU: its page, PRESS EVERY
+    # KEY, and START at 110 s ends it, a fail for its keys not pressed, never
+    # NO FRAME CLOCK. v0.16 sat in the menu's vsync from 96 s on. On the
+    # XL/XE too (the flow-first plan's Task 16: S() as vc-stuck0-final's,
+    # test 1's end, the menu's START, after its 16 passes)
     **{f'vc-top110{t}': ('diag-cart-8mbit.car',
                          m + ['--vcounttop', '110', '--kb', f'3F:{S(25):.3f}:0.2',
-                              '--con', f'START:{S(50):.3f},START:{S(98):.3f},START:{S(103):.3f}'],
+                              '--con', f'START:{S(50):.3f},START:{S(98):.3f},START:{S(103):.3f},'
+                              f'START:{S(110):.3f}'],
                          [rombad(1, S(30)), handed(S(25), S(25.5)), (S(50), 'RAM PASSED  ANTIC BAD'),
                           (S(60), found), (S(98), 'TEST 1 PASS'), (S(98), S(103), '#menu#'),
-                          (S(103), S(108), 'TEST 2 fail, NO FRAME CLOCK')])
+                          (S(104), S(110), '##2#keyboard#'), (S(104), S(110), 'PRESS EVERY KEY'),
+                          (S(111), S(116), 'TEST 2 fail, ITEMS 2'), never('NO FRAME CLOCK', S(116))])
        for t, m, found, S in (('', [], FOUND48, lambda k: k + 2 * SA16 + (T1X if k >= 98 else 0)),
                               ('-xl', XL3, 'FOUND: XL/XE  RAM 64K',
                                lambda k: k + 2 * SA16XL + (T1XXL if k >= 98 else 0)))},
@@ -4380,13 +4468,16 @@ CHECKS = {
     # the 400/800 and 124 s on XL3, measured, waits for the stick (no NOIN:
     # a group is left), LEFT at TS leaves it for the menu, and LEFT at TS +
     # 10 runs the menu's highlighted line, test 2. The review's mutant C,
-    # left or right never going on: neither comes.)
+    # left or right never going on: neither comes. Review 2's m1 (the
+    # flow-first plan's Task 18): TS 34 s after the result, past three plays
+    # of its sound (about 17 s), so a result that left by itself with the
+    # stick trusted would reach the menu before TS: 150 s, 160 s on XL3.)
     **{f'two-sticks{x}': ('diag-cart-8mbit.car',
                           m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
                                       '--joy', f'LEFT:{ts}:0.5,LEFT:{ts + 10}:0.5'],
                           [never('##menu#', ts), (ts, ts + 5, '##menu#'),
                            never('##2#keyboard#', ts + 10), (ts + 10, ts + 15, '##2#keyboard#')])
-       for x, m, ts in (('', [], 130), ('-xl', XL3, 140))},
+       for x, m, ts in (('', [], 150), ('-xl', XL3, 160))},
     # ... and the PIA too (--nopiaat): no input at all (INOK 0): every wait
     # goes on by itself (NOIN, F1 per wait). Fix round 1 (the review's C1,
     # I2): test 3's question, left unanswered, moves the menu's line on as a
@@ -4397,8 +4488,10 @@ CHECKS = {
     # (measured 129 s); test 2 then waits on its own ending, CONSOL reading
     # $FF there (the 400/800's $D0 ends it): Task 18's (its C2 line), as
     # test 5's "press a key" on the 400/800 (its R4 line): the results page
-    # is two-alone-final's, a known gap until Task 18. The review's mutant D
-    # (no NOIN in arm, yesno, the menu): both FAIL (test 1's result waits)
+    # is two-alone-final's, a known gap until Task 18 (which cured it). The
+    # review's mutant D (no NOIN in arm, yesno, the menu): both FAIL (test
+    # 1's result waits). (Since Task 18 tests 2-5 are NOT TESTED there, each
+    # its part out: their titles and lines, by the same times.)
     'two-alone': ('diag-cart-8mbit.car',
                   GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO), '--nopiaat', str(T_HO)],
                   [ever('TEST 4 ', 200), ever('##5#paddles#', 200)]),
@@ -4407,11 +4500,22 @@ CHECKS = {
                                    '--nopiaat', str(T_HO)],
                      [ever('TEST 1 ', 140), ever('##2#keyboard#', 140)]),
     # ... to the results page (F1: "the tests in order, then the results"):
-    # a known gap (KNOWN_GAPS) until Task 18 ends tests 2 and 5's own waits
+    # a known gap (KNOWN_GAPS) until the flow-first plan's Task 18, which
+    # cured it: tests 2-5 NOT TESTED (POKEY, GTIA, the PIA, POKEY), each its
+    # notice three times by itself (about 18 s: Task 17's M6), test 6 run
+    # (its timer: POKEY's bus) and its first question unanswered (NOIN: its
+    # fail kept, tnoans), test 7's question unanswered (256 frames: no
+    # result), the menu's NOIN on to the results: measured 224 s on both
+    # machines (600 s before). The results page names each part (NOT
+    # TESTED) and test 6's fail (tnoans keeps it: with it a plain tskip,
+    # test 6 would read -)
     **{f'two-alone-final{x}': ('diag-cart-8mbit.car',
                                m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
                                            '--nopiaat', str(T_HO)],
-                               [ever('##results#', 600)])
+                               [ever('##results#', 300),
+                                ever(r'2 KEYBOARD +NOT TESTED \(POKEY\)', 300),
+                                ever(r'4 JOYSTICKS +NOT TESTED \(PIA\)', 300),
+                                ever(r'6 POKEY +fail', 300)])
        for x, m in (('', []), ('-xl', XL3))},
     # The review's I3: chipchk clears a part's bit when it finds it bad (the
     # si-* above take their part out before inboot, which already leaves it
@@ -4435,6 +4539,106 @@ CHECKS = {
     # (covers) a good machine trusts all three (Review Focus 2)
     **{f'si-good{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + GO8M, [suitebss(60, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
+
+    # The flow-first plan's Task 18: the suite's tests with a part out. A
+    # test whose part is out says TEST n NOT TESTED (PART) (its line, the
+    # menu's, the results page's) and plays the notice, never an item:
+    # tests 2 and 5 POKEY's keyboard and POT (INOK bit 0, no key held), 3
+    # GTIA's console port (bit 1), 4 the PIA, 7 the picture (DISPOK);
+    # every test's own wait ends by an input the fault leaves (test 2 by a
+    # stick with GTIA's port out; tests 4 and 5 by START or a key, else NOIN:
+    # 256 frames); tests 2-6 run with no frame clock (a frame the CPU counts,
+    # never a fail); test 6 asks timer 4 too (item 8). The walks: above.
+    # POKEY out after the hand-over (F14: from power-on it never reaches the
+    # suite): test 2 NOT TESTED (POKEY), never run (BASE ran it on POKEY's
+    # bus and failed it), and test 5 the same, from the menu by START and
+    # SELECT; on the 400/800 too (the plan's XL3 alone: its $FF bus; the
+    # 400/800's $D2 the other way)
+    **{f'st-t2-nopokey{x}': ('diag-cart-8mbit.car', m + GO8M + ['--nopokeyat', str(T_HO)] + WALK_NOPOKEY,
+                             [ever(re.escape('TEST 2 NOT TESTED (POKEY)'), 250),
+                              never('TEST 2 fail', 250), never('TEST 2 PASS', 250)])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'st-t5-nopokey{x}': ('diag-cart-8mbit.car', m + GO8M + ['--nopokeyat', str(T_HO)] + WALK_NOPOKEY,
+                             [ever(re.escape('TEST 5 NOT TESTED (POKEY)'), 300)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # timer 4 dead (POKEY there: the keyboard kept, C5): test 6 fails on it,
+    # item 8 (BASE asked timer 1 alone: a PASS), every voice and the "hello"
+    # heard
+    **{f'st-t6-t4{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead'] + WALK_T4,
+                        [ever(re.escape('TEST 6 fail, ITEMS 8'), 300), never('TEST 6 PASS', 300)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # GTIA out after the hand-over (INOK 5): test 3 NOT TESTED (GTIA), its
+    # console keys never read (BASE read GTIA's bus)
+    **{f'st-t3-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO)] + w,
+                            [ever(re.escape('TEST 3 NOT TESTED (GTIA)'), 250)])
+       for x, m, w in (('', [], WALK_NOGTIA), ('-xl', XL3, WALK_NOGTIA_XL))},
+    # ... and test 2 ends by the stick, down (review C2: with GTIA out it
+    # read the console keys and fire, on XL3's $FF bus never, so the run
+    # stopped there): not before the press, its result (a fail, keys not
+    # pressed) a second after, and the run goes on to test 7. The plan's
+    # mutant, the stick's ending out: never TEST 2, nor 7
+    **{f'st-t2-ends-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO)] + w,
+                                 [never('TEST 2 ', td), ever('TEST 2 fail, ITEMS 2', td + 3),
+                                  ever('TEST 7 ', 400)])
+       for x, m, w, td in (('', [], WALK_NOGTIA, TDOWN), ('-xl', XL3, WALK_NOGTIA_XL, TDOWN_XL))},
+    # re-review R4: POKEY and GTIA out (INOK 4, the sticks alone): tests 4
+    # and 5 end (5 NOT TESTED; 4 by its NOIN: left or right is what it
+    # tests), the run reaches the results page (about 250 s; the plan's
+    # 600, here 400). Test 4 runs from a LEFT to its NOIN about 4.3 s on,
+    # so its result line 3 s or more after its page by the looks (lasts():
+    # an absolute time fell foul of the presses' phase on the bench): BASE
+    # ended it at once on the 400/800 (its SKSTAT on POKEY's $D2 bus reads a
+    # key down: 0.0 s), and on XL3 never ($FF). The plan's mutant, test 4's
+    # NOIN out: it never ends, no results page
+    **{f'st-t4-ends-two{x}': ('diag-cart-8mbit.car',
+                              m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO)] + LEFTS,
+                              [lasts('##4#joysticks#', re.escape('TEST 4 '), 3, 300),
+                               ever(FINAL_RE, 400)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # the PIA bad from the hand-over (A0 at 0: the boot's probe fails,
+    # PIABAD): test 4 NOT TESTED (PIA) (BASE read the sticks through it)
+    **{f'st-t4-piabad{x}': ('diag-cart-8mbit.car', m + ['--piaa0', '0', '--piaaat', str(T_HO)] + WALK_PIA,
+                            [ever(re.escape('TEST 4 NOT TESTED (PIA)'), 250)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # VCOUNT stuck at 0 (no frame clock, no picture): tests 2-6 all run,
+    # none with item 8 (BASE: each failed at once, NO FRAME CLOCK), NOCLK 1
+    # (vc0keys(); vc-stuck0-final has the same walk's sounds). The plan's
+    # mutant, tframe failing on NOCLK: items 8
+    **{f'st-vc0{x}': ('diag-cart-8mbit.car',
+                      m + ['--vcountstuck', '0'] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
+                      [noclk_nofail(2, 6, S(152.5))])
+       for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
+                       ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
+    # ... with no picture and nothing to press (START, a key and the stick
+    # held from power-on: dropped, INOK AND 7 = 0; POKEY and GTIA there, so
+    # the sound can be read): the run goes on by itself through every test
+    # (tests 2-4 by their NOIN, each keeping the fail it found: the stuck
+    # key, START seen but SELECT and OPTION not, the stuck stick: BADMASK $03
+    # $06 $01; test 6, nothing found, its first question unanswered: no
+    # result, MRUN $1F), to test 7's NOT TESTED (its bank from 247.6 s, XL3 256.4 s)
+    # and the final (bank 1 at 272.3 s, 281.1 s). With no picture nothing is
+    # quiet, so "not complete" plays its notice in each of its three rounds
+    # (Task 17's M6): nine tones on POKEY (AUDC1 on), once before (three)
+    **{f'st-noin-nopic{x}': ('diag-cart-8mbit.car',
+                             m + ['--vcountstuck', '0', '--kb', '3F:0:999', '--con', 'START:0:999',
+                                  '--joy', 'LEFT:0:999', '--bss', '0x0800', '--peek', '40-F0'],
+                             [('ev', t7, tf - 0.1, AUDC1, 0xA8, 'min', 9),
+                              ('out', 'BADMASK[1..9] $00 $03 $06 $01 $00 $00 $00 $00 $00', tf + 0.4),
+                              suitebss(tf + 0.4, {'MRUN': 0x1F})])
+       for x, m, t7, tf in (('', [], 247.7, 272.3), ('-xl', XL3, 256.5, 281.1))},
+    # ... and test 7 NOT TESTED (NO PICTURE): not run (MRUN's bit 6 clear),
+    # its notice (yellow) and never the charge (BASE: skipped with no
+    # picture, it PASSED: the charge). Its line can't be seen with no
+    # picture (the plan's ever('TEST 7 NOT TESTED (NO PICTURE)'): the screen
+    # is the dead test's to the end), so its sound and the BSS judge it
+    **{f'st-t7-nopic{x}': ('diag-cart-8mbit.car',
+                           m + ['--vcountstuck', '0'] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
+                           [('ev', S(140.2), S(144), 0xD01A, 0x1C, 'min', 1),
+                            ('ev', S(140.2), S(144), 0xD01A, 0xC8, 'max', 0),
+                            ('ev', S(140.2), S(144), 0xD01A, 0xCC, 'max', 0),
+                            suitebss(S(152.5), {'MRUN': 0x3F})])
+       for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
+                       ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
@@ -6676,6 +6880,14 @@ CHECKS = {
                         ['--carpoke', f'{max(plainbanks(), default=DEADBK)}:A010=00', *GO8M],
                         [(76.5 + T1X, 'DIAG CART  self-check#failed'),
                          (73.5 + T1X, '!DIAG CART  self-check#failed')]),
+    # ... and in test 7's bank (SYSCBK: the flow-first plan's Task 18 moved
+    # test 7 there, out of bank 2; its number from the build, sysbank()): a
+    # byte of its code, $A010; it takes the place in the count of the chips'
+    # bank's second read (test 2's: read in its own place too), so the count
+    # and its time are as before
+    'self-poke-sysc': ('diag-cart-8mbit.car', ['--carpoke', f'{sysbank() or 0}:A010=00', *GO8M],
+                       [(76.5 + T1X, 'DIAG CART  self-check#failed'),
+                        (73.5 + T1X, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
     'self-count': ('diag-cart-8mbit.car', GO8M, [counter(None, 81)]),
@@ -6957,18 +7169,13 @@ KNOWN_GAPS = {
     # a varying bus, wd-nogtia-words and -xe: the tune's tick read SELECT's
     # noise and restarted the code every frame, no turn. Task 13 cured them:
     # the tune reads CONSOL only after P_GTIA.)
-    # Task 17's fix round 1 (its review's C1): with no input left (INOK 0)
-    # the suite's own waits go on (NOIN: each result, each question, the
-    # menu), but two tests' own endings read their inputs raw and wait: test
-    # 5's "press a key" on the 400/800 (the $D2 bus: a key down for ever),
-    # test 2's console key or fire on XL3 (CONSOL $FF). Pinned to that one
-    # miss; the flow-first plan's Task 18 cures it (every test's wait ends
-    # by an input the fault leaves, else NOIN: its R4 and C2 lines)
-    **{n: ("Task 18: every test's own wait ends by an input the fault leaves, else NOIN "
-           "(the plan's R4, C2)",
-           "no input left: test 5's (400/800) or test 2's (XL) own wait never ends",
-           ["by 600 s: never a line matching '##results#'"])
-       for n in ('two-alone-final', 'two-alone-final-xl')},
+    # (Task 17's fix round 1, its review's C1, pinned two more: with no
+    # input left (INOK 0) the suite's own waits went on (NOIN) but two
+    # tests' own endings read their inputs raw and waited, test 5's "press
+    # a key" on the 400/800, test 2's console key or fire on XL3:
+    # two-alone-final, -xl. Task 18 cured them: every test's own wait ends by
+    # an input the fault leaves, else NOIN, and a test whose part is out is
+    # NOT TESTED.)
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
@@ -7293,8 +7500,9 @@ def layout(raw, name):
     then the bad-PIA round's NOPIABK and SPKNPBK, its Task 8, and nothing
     else) carry the ordinary header and a right CRC32, every other bank the
     diag header, whose $BFE8 selects DEADBK; every sum right; the code
-    banks (0-2) and test 2's (kbbank(), D3's FX9: a system bank's JMP
-    $BFE0, then JMP warm) a right CRC32 too. The chips' bank (chipbank(),
+    banks (0-2), test 2's (kbbank(), D3's FX9: a system bank's JMP $BFE0,
+    then JMP warm) and test 7's (sysbank(), the flow-first plan's Task 18:
+    a system bank's too) a right CRC32 too. The chips' bank (chipbank(),
     D3's FX5) is test 2's since the bank-budget study's BB1, and bank 0's
     stub calls its chipchk there: STA $D500+KBBK, JSR CHIPCHK (test 2's
     bank's label), STA $D500, RTS."""
@@ -7302,6 +7510,7 @@ def layout(raw, name):
     bad = []
     banks = [raw[i:i + 0x2000] for i in range(0, len(raw), 0x2000)]
     chip, kb, ckat = chipbank(), kbbank(), syskb_labels().get('CHIPCHK')
+    sc = sysbank()
     stub = (bytes([0x8D, kb, 0xD5, 0x20, ckat & 0xFF, ckat >> 8, 0x8D, 0x00, 0xD5, 0x60])
             if None not in (kb, ckat) else None)
     if chip is None or chip != kb:
@@ -7312,6 +7521,8 @@ def layout(raw, name):
                    f'RTS)')
     if kb is None or banks[kb][:4] != bytes.fromhex('4CE0BF4C'):
         bad.append(f"test 2's bank {kb}: not a system bank's entries (JMP $BFE0, then a JMP)")
+    if sc is None or banks[sc][:4] != bytes.fromhex('4CE0BF4C'):
+        bad.append(f"test 7's bank {sc}: not a system bank's entries (JMP $BFE0, then a JMP)")
     dead = [i for i, b in enumerate(banks)
             if i >= 3 and b[0] == 0x4C and b[3] == 0x4C and b[6] == 0x60]
     run = [i for i in dead if kb is None or i < kb]
@@ -7332,12 +7543,12 @@ def layout(raw, name):
                 bad.append(f'bank {i} ${0xA000 + at:04X}: {b[at:at + len(exp)].hex()} != {exp.hex()}')
         if (sum(b) - b[0x1FEE] - b[0x1FEF]) & 0xFFFF != b[0x1FEE] | b[0x1FEF] << 8:
             bad.append(f'bank {i}: sum wrong')
-        if ((i < 3 or i in dead or i == kb)
+        if ((i < 3 or i in dead or i in (kb, sc))
                 and struct.unpack('<I', b[0x1FF6:0x1FFA])[0] != zlib.crc32(b[:0x1F00])):
             bad.append(f'bank {i}: CRC32 wrong')
     print(f'{name}: {len(banks)} banks, dead banks {run[0] if run else "-"}-'
           f"{run[-1] if run else '-'} and {', '.join(map(str, late)) or '-'}, the chips' bank "
-          f"{chip} (test 2's), test 2's {kb}: "
+          f"{chip} (test 2's), test 2's {kb}, test 7's {sc}: "
           f"{'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)

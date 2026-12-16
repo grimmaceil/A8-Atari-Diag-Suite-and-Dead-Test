@@ -101,12 +101,22 @@ words on the speaker, the final review), and takes their colour table and the sp
   nothing to press each result goes on by itself after three plays, a question goes unanswered
   and the menu runs the tests in order (its fix round: past an unanswered question; the sample
   timed with ANTIC out too; tests 2 and 5's own waits are Task 18's, the known gaps
-  `two-alone-final`, `-xl`); built, for the next deploy, v0.16.25).
+  `two-alone-final`, `-xl`; deployed, v0.16.25), 18 (every test ends by an input that works,
+  the keyboard test by a stick with GTIA out, the joystick and paddle tests by themselves
+  with neither START nor a key left; a test whose part is out says `NOT TESTED (PART)` with the
+  notice; tests 2-6 run with no frame clock, a frame counted by the processor; test 6 asks
+  timer 4 too, item 8; test 7 `NOT TESTED (NO PICTURE)` with no picture, and in a bank of its own,
+  116: no known gap left; built, for the next deploy, v0.16.26).
   Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.24 (Task 16: with RAM every OS chip read 16 times). Task 17 is built, not
-  yet deployed: the next deploy is v0.16.25.
-- **Next:** Task 17's re-review and deploy (v0.16.25: its known gaps 2, `two-alone-final`, `-xl`,
-  Task 18's), then Tasks 18-22: the suite. For Mike's hands
+- **On `_diag`:** v0.16.25 (Task 17: the suite reads a key only after its chip answers). Task 18
+  is built, not yet deployed: the next deploy is v0.16.26.
+- **Next:** Task 18's review and deploy (v0.16.26: no known gap), then Tasks 19-22: the tapes
+  and disks (Task 18's ways there where they have room), test 1 with the PIA bad, the suite's
+  picture and GTIA, done. For Mike's hands (Task 18, the cartridge): on the MiSTer with "POKEY
+  out" after the dead test, tests 2 and 5 say `NOT TESTED (POKEY)` with the notice, 3, 4 and 7
+  run by START, SELECT and the stick, 6 fails; with "GTIA out" (no picture) the keyboard test
+  ends by a joystick pushed up or down; with "VCOUNT stuck" (no picture) tests 2-6 run by sound
+  and answer their keys, never `NO FRAME CLOCK`, and test 7 plays the notice. For Mike's hands
   (Task 17, the cartridge on his 800 and 800XL): hold START, then a key, from switching on; the
   dead test goes on by the other, and the suite's RAM test shows `HELD: START` (or `HELD: KEY`)
   on row 21 after three pews and orange flashes, and runs on to the ROM test by itself; a short

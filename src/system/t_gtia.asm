@@ -14,7 +14,11 @@
 ;     written again at their new heights every frame.
 ;   item 2 (page 2, t_gtia2.asm): the display modes look wrong.
 ; The video standard is shown. Without a picture there is nothing to judge:
-; the test is skipped.
+; the test is skipped (the cartridge: NOT TESTED (NO PICTURE), ntchk, the
+; flow-first plan's Task 18; before, a PASS). On the cartridge with no
+; input left to answer (NOIN), each question goes unanswered after 256
+; frames (gans: 3): the sprites and the modes off, then out with no result
+; (tnoans), or with item 1 if page 1 said no.
 GL_ROW	= 5			; first text row of the luminance ramp: 8 steps of
 				; 3 lines, rows 5-7
 GH_ROW	= 9			; first text row of the hue ramp: 16 steps of 4
@@ -24,6 +28,7 @@ GROW	= 18			; the letters' zone: rows 18-21, in the middle of
 GPX	= TSCR+$00		; the word's left edge, color clocks
 GBASE	= TSCR+$01		; the rainbow's first color, 0-15
 GPH	= TSCR+$02		; the snake's wave, 0-63
+GTANS	= TSCR+$03		; the cartridge: the answer (3: none, NOIN)
 GPM	= $04			; P/M block: missiles $0580, players $0600-$07FF
 GY	= 16+GROW*4		; P/M byte of row GROW (double-line): the zone's top
 
@@ -32,9 +37,13 @@ t_gtia	lda #7
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage
+	.ifdef ROM
+	jsr ntchk		; no picture: NOT TESTED (NO PICTURE)
+	.else
 	lda DISPOK
 	bne gt_go
 	jmp tend
+	.endif
 gt_go	PRINT 4, 0, s_glum
 	PRINT 8, 0, s_ghue
 	PRINT 23, 0, s_gq
@@ -194,7 +203,11 @@ gs_hp	sta HPOSP0,x		; P0-P3, 20 color clocks apart
 	jsr gans		; the answer, polled once a frame
 	bne gt_ans
 	jmp gt_lp
-gt_ans	cmp #2
+gt_ans
+	.ifdef ROM
+	sta GTANS
+	.endif
+	cmp #2
 	bne gt_yes
 	lda #1			; no: item 1
 	sta BADMASK+7
@@ -207,6 +220,13 @@ gs_off	sta HPOSP0,x
 	bpl gs_off
 	lda #$22
 	sta DMACTL
+	.ifdef ROM		; not answered (NOIN): out (tnoans)
+	lda GTANS
+	cmp #3
+	bne gt_p2
+	jmp tnoans
+gt_p2
+	.endif
 	jsr waitrel
 	jmp gmodes		; page 2
 

@@ -122,7 +122,8 @@ NEEDYN	= 1
 	.endif
 	.ifdef WANT_KB		; common.asm's tframe: the tests that time by
 NEEDNC	= 1			; frames (2-5, and 6's sampled "hello"): with no
-	.elseif .def WANT_CON	; frame clock they fail (vsync's NOCLK)
+	.elseif .def WANT_CON	; frame clock they fail (vsync's NOCLK; on the
+				; cartridge a frame counted by the CPU instead)
 NEEDNC	= 1
 	.elseif .def WANT_JOY
 NEEDNC	= 1
@@ -140,8 +141,10 @@ NEEDVS	= 1
 	.endif
 	.ifdef NEEDNC		; and where the image has room for the counts (not
 	.ifndef BAREVC		; BAREVC, build.py's: diag-8k-03-input), the
-CLKFAIL	= 1			; fail and its NO FRAME CLOCK (tnoclk, tline)
-	.endif
+	.ifndef ROM		; fail and its NO FRAME CLOCK (tnoclk, tline). Not
+CLKFAIL	= 1			; the cartridge: its vsync counts a frame by the CPU
+	.endif			; with no clock, never a fail (common.asm; the
+	.endif			; flow-first plan's Task 18)
 	.endif
 	.ifdef WANT_ROM		; the ROM test checks this program's own copy too
 	.ifndef ROM		; (t_rom.asm's selfchk): a tape or disk piece on its
@@ -223,15 +226,17 @@ wm_go	txa
 ; The other banks' tests, the RAM test (bank 0) and the long memory test.
 ; xgobk: the bank that has each (build.py's build_car): test 1 and the
 ; results bank 1 (the ROM names), test 2 its own bank (KBBK: D3's FX9 moved
-; it out of bank 1 to make room for test 1's live-port checks), tests 3-7
-; bank 2, the long memory test's loader bank 1 (the flow-first plan's Task
-; 17 moved it out of bank 2 to make room for the inputs' checks, INOK).
+; it out of bank 1 to make room for test 1's live-port checks), tests 3-6
+; bank 2, test 7 a bank of its own (SYSCBK: the flow-first plan's Task 18
+; moved it out of bank 2 to make room for the tests' endings and NOT
+; TESTED), the long memory test's loader bank 1 (its Task 17 moved it out of
+; bank 2 to make room for the inputs' checks, INOK).
 xgo	sta XREQ		; A = 1-9
 	tax
 	lda xgobk-1,x
 	tax
 	jmp XBANK
-xgobk	.byte 1, KBBK, 2, 2, 2, 2, 2, 1, 1
+xgobk	.byte 1, KBBK, 2, 2, 2, 2, SYSCBK, 1, 1
 xram	ldx #0
 	jmp XBANK
 	.ifndef WANT_ROM	; the results are the ROM test's bank's

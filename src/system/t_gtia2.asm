@@ -159,6 +159,9 @@ gm_wx	inc GPX
 gm_vs	sta VSCROL
 	jsr gans
 	beq gm_lp
+	.ifdef ROM
+	sta GTANS
+	.endif
 	cmp #2
 	bne gm_end
 	lda #2			; no: item 2
@@ -172,6 +175,13 @@ gm_end	lda #0
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage		; the test's page again, for the result
+	.ifdef ROM		; not answered (NOIN): out (tnoans: with page 1's
+	lda GTANS		; no, its item 1)
+	cmp #3
+	bne gm_t
+	jmp tnoans
+gm_t
+	.endif
 	jmp tend
 
 ; gat: CUR = the screen block + Y:A, for puts.

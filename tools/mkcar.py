@@ -20,8 +20,11 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
   then              the dead test's banks after it (--deadafter, from
                     --deadafter-at: the speaker's bank, SPKBK, the
                     flow-first plan's Task 1, then the bad-PIA round's
-                    NOPIABK and SPKNPBK, its Task 8), dead banks as the
+                    NOPIABK and SPKNPBK, its Task 8, and the speaker's
+                    second, SPKBK2, its Task 12), dead banks as the
                     others
+  then              test 7's bank (--sysbank at --sys-at: the flow-first
+                    plan's Task 18), a system bank as 1 and 2 are
   every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
                     powers up in bank 0, or bank 127 on older ones): the
                     power-on jump to bank 0, the bank's sum, the bank
@@ -108,6 +111,10 @@ def main():
                     'SPKBK, then NOPIABK and SPKNPBK), a dead bank as --deadbank\'s')
     ap.add_argument('--deadafter-at', type=int, help='the bank the first --deadafter goes in '
                     "(after test 2's; the banks between are empty)")
+    ap.add_argument('--sysbank', metavar='BIN', help="test 7's bank, a system bank assembled "
+                    'at $A000 (src/system/main.asm with WANT_GTIA: the flow-first plan\'s Task 18)')
+    ap.add_argument('--sys-at', type=int, help="the bank --sysbank goes in (after the dead "
+                    "banks after test 2's; the banks between are empty)")
     ap.add_argument('--std8k', metavar='ROM', help='the standalone dead test: the .car (type '
                     '1) and this raw 8K, from the one --deadbank')
     a = ap.parse_args()
@@ -165,13 +172,24 @@ def main():
             if len(code) > CODEMAX:
                 sys.exit(f'{path}: {len(code)} bytes, a dead bank holds {CODEMAX}')
             banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
+    sysbk = None
+    if a.sysbank:
+        if a.sys_at is None or a.sys_at < len(banks):
+            sys.exit(f"--sys-at {a.sys_at}: test 7's bank goes after bank {len(banks) - 1}")
+        code = Path(a.sysbank).read_bytes()
+        if len(code) > CODEMAX:
+            sys.exit(f'{a.sysbank}: {len(code)} bytes, a code bank holds {CODEMAX}')
+        while len(banks) < a.sys_at:
+            banks.append(bytearray(b'\xff' * TAILAT))
+        sysbk = len(banks)
+        banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     if len(banks) > nbanks:
         sys.exit(f'the programs take {len(banks)} banks, the cartridge has {nbanks}')
     while len(banks) < nbanks:
         banks.append(bytearray(b'\xff' * TAILAT))
     for i, b in enumerate(banks):
         b += tail(deadbk, i in dead) if a.deadbank else TAIL
-        if i < ncode or i in dead or i == kbbk:
+        if i < ncode or i in dead or i in (kbbk, sysbk):
             b[CRCAT:CRCAT + 4] = struct.pack('<I', zlib.crc32(bytes(b[:CODEMAX])))
         sm = sum(b) & 0xFFFF           # (the sum's own two bytes are 0 here)
         b[0x1FEE:0x1FF0] = struct.pack('<H', sm)
@@ -187,7 +205,9 @@ def main():
              f'{CODEMAX})' if kbbk is not None else '')
           + ''.join(f', {Path(p).name} in bank {a.deadafter_at + i} '
                     f'({len(Path(p).read_bytes())} bytes of {CODEMAX})'
-                    for i, p in enumerate(a.deadafter)))
+                    for i, p in enumerate(a.deadafter))
+          + (f", test 7's bank {sysbk} ({len(Path(a.sysbank).read_bytes())} bytes of "
+             f'{CODEMAX})' if sysbk is not None else ''))
 
 
 if __name__ == '__main__':
