@@ -76,6 +76,16 @@ C_GFLASH = C_GREEN+4
 	.endif
 .endm
 
+; INOKS: this program reads its inputs by INOK (vars.asm: each group only
+; once its chip answered, a group held at the boot dropped; the flow-first
+; plan's Task 17 on the cartridge, its Task 19 on the tapes and disks), its
+; tests say NOT TESTED with their part out and end by an input the fault
+; leaves (Task 18). NOINOK (build.py's input_report: an image with no room)
+; keeps v0.16's reads there.
+	.ifndef NOINOK
+INOKS	= 1
+	.endif
+
 ; Tone table (report.asm): frequency, flash color, length, the pause after.
 T_ALONG	= 0		; group A: long, red
 T_BSHORT = 1		; group B: short, red

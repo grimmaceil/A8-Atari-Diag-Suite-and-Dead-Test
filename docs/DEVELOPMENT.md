@@ -181,10 +181,10 @@ from the disk when it is needed. Design and reasons:
 
 | Piece | Built from | Load | Sectors (0.16) |
 |---|---|---|---|
-| boot | `src/disk/boot.asm`: the short check, then the RAM piece for this machine | $0600-$07FF | 1-4 |
+| boot | `src/disk/boot.asm`: the RAM piece for this machine (its short check went in the flow-first plan's Task 19: RAM16's and the menu's `inset` sample the held inputs) | $0600-$07FF | 1-4 |
 | RAM8 | tape 1's stage 1 with `DISK` (no ONE16): RAM above it, then its own RAM page by page (`ownram`) | $0900-$1BFF | 38 |
 | RAM16 | tape 1 with `ONE16` and `DISK` (`build_one16(disk=True)`) | $0900-$25FF | 58 |
-| MENU, ROM, INPUT, PORTS, SOUND, VIDEO | `src/system/main.asm` with `DISK` and the `WANT_*` of each (the menu: `MENUPC`) | $0900, at most $1BFF | 30-38 |
+| MENU, ROM, INPUT, PORTS, SOUND, VIDEO, CONSOLE | `src/system/main.asm` with `DISK` and the `WANT_*` of each (the menu: `MENUPC`; INPUT test 2, CONSOLE test 3 since the flow-first plan's Task 19, the 12th piece) | $0900, at most $1BFF | 30-38 |
 | HELLO | the recording packed (`build/hello-pak.bin`, `hello_pak`), data | $1C00-$2AFF | 30 |
 | MEM | tape 2 with `BOUNCE`, `CART` and `DISK` | $0800 | 60 |
 | RESULTS | `src/system/main.asm` with `DISK` and `RESPC`: the results page and the final, with test 1's ROM lines (`t_rom.asm`'s `rominfo`, not its readers; `NOXLREPL` as the ROM piece, for the same name numbers) | $0900, at most $1BFF | 34 |
@@ -4135,7 +4135,9 @@ second line (each value once), 256 tries, then on, with `NOCLK`
 page at the suite's entry) set to 1. It still uses A only (X kept on the
 stack). What a missing clock means is the caller's:
 
-- `tframe`, the frame wait of tests 2-5 and of test 6's sampled "hello"
+- (Up to v0.16.26 on the tapes and disks; the cartridge's since Task 18,
+  everyone's since the flow-first plan's Task 19: see the last bullet.)
+  `tframe`, the frame wait of tests 2-5 and of test 6's sampled "hello"
   (its wait for the answer): `vsync`, then with `NOCLK` set `tnoclk`: the
   stack back to $FF (S is $FF at every test's top: the boot, each bank's
   or piece's warm), the keyboard latches off, item 8 (`NCITEM`, bit 7) in
@@ -4168,7 +4170,10 @@ stack). What a missing clock means is the caller's:
   have no room, so build.py gives them `BAREVC`, which keeps the old
   waits there byte for byte (`tframe` is `vsync`); their disks in the
   disk set are the same programs. `frame_report` prints them, and the
-  images whose tests say `NO FRAME CLOCK`.
+  images whose tests say `NO FRAME CLOCK`. Since the flow-first plan's
+  Task 19 `diag-8k-03-input` counts its frames (`BAREVC` off it: the
+  system programs have no `BAREVC` way now) and no test says `NO FRAME
+  CLOCK`; `diag-8k-memtest`'s sweep keeps it.
 - The checks (the cartridge's, as the flow-first plan's Task 18 rewrote
   them: the next bullet): `deadtest.py`'s `vc-stuck0`, `vc-stuck200` and
   their `-xl` twins (VCOUNT stuck, a key at 25 s, START at 50 s from the
@@ -4184,7 +4189,7 @@ stack). What a missing clock means is the caller's:
   `-xl` (`--vcounttop 110`: the picture up, test 2 runs, START ends it,
   `TEST 2 fail, ITEMS 2`, never `NO FRAME CLOCK`), and `--static`'s
   `static_suite_vcount`. Up to v0.16.25 they pinned the way the tapes and
-  disks still have (until Task 19): tests 2-4 failing at their first
+  disks had until Task 19: tests 2-4 failing at their first
   frame (item 8, 15 beeps from 100 to 125 s), test 6 failing from inside
   `hello` (`tnoclk` at depth 2), test 7 skipped with no picture as a
   pass, `BADMASK` $80 for tests 2-6, `TEST 2 fail, NO FRAME CLOCK`.
@@ -4193,7 +4198,8 @@ stack). What a missing clock means is the caller's:
   no `CLKFAIL`; `vsync` counts a frame by the CPU once `NOCLK` is set
   (`vs_cpu`), so tests 2-6 (and `yesno`, the menu) run on with no clock,
   test 7 is `NOT TESTED (NO PICTURE)`, as the checks above say. The tapes
-  and disks as above until Task 19.
+  and disks the same since Task 19 (see [The tapes' and disks' inputs and
+  tests](#the-tapes-and-disks-inputs-and-tests-the-flow-first-plans-task-19)).
 
 ### The chips again (D3's FX5)
 
@@ -5293,7 +5299,8 @@ bytes; `diag-8k-03-input`, the fullest tape, has 2 bytes left (0.12). `joyc` kee
 line from blocking anything. `NOSHORT` leaves it out (`diag-8k-memtest`:
 no room). The cartridge doesn't run it at its start: its inputs are read
 only after their chips answer (`inboot`, below), which then plays the
-same shots.
+same shots; nor, since the flow-first plan's Task 19, a tape or disk with
+`INOKS` (`inset`, the same sample), nor the boot disk's boot sectors.
 
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
@@ -5302,8 +5309,8 @@ with POKEY out a random bus pressed S (the RAM test skipped: FX5-S, the
 flow audit's #9) or walked the menu; with GTIA out a random CONSOL
 pressed START; a bus that reads a key or START down for ever, or a START
 or key held from power-on, hung the first `waitrel` for good (the
-re-review's R1). On the cartridge (`ROM`; the tapes and disks keep
-v0.16's reads until Task 19, byte for byte) the suite's own reads (below)
+re-review's R1). On the cartridge (`ROM`; the tapes and disks since Task
+19, where they have room: below) the suite's own reads (below)
 now go by `INOK` (`vars.asm`, BSS $D7: `S2PAGES`' place, which only the 8k
 tapes' loader uses; the long memory test's `mtagain` leaves it alone).
 The tests' own reads since Task 18 (below: test 2's ending, tests 3-5's
@@ -5311,8 +5318,8 @@ keys and START, test 4's fire, test 5's triggers). Not: test 1's `basread` and `
 raw for "a cartridge in the slot" (on the cartridge that is this one, and
 a random TRIG3 with GTIA out costs nothing: the cartridge covers $A000
 either way, `BASIC NONE` and `TEST 1 PASS` on a 130XE with GTIA out, six
-seeds, Task 17's review M2); the long memory test (tape 2's image, Task
-19's):
+seeds, Task 17's review M2); the long memory test (tape 2's image: Task
+19, below):
 
 | Bit | Group | Trusted when |
 |---|---|---|
@@ -5415,7 +5422,7 @@ only on fire or a console key (GTIA out: never, review C2), tests 4 and 5
 only on START or a key (POKEY and GTIA out: never, re-review R4), tests
 2-6 failed at once with no frame clock, test 6 asked timer 1 alone, test
 7 passed with no picture. On the cartridge (`ROM`; the tapes and disks
-keep v0.16's ways, byte for byte, until Task 19):
+since Task 19, where they have room: below):
 
 - **Each test's part** (`system/common.asm`'s `ntpart`, by `INOK`): tests
   2 and 5 POKEY's keyboard and POT (bit 0, unless a key was held at the
@@ -5522,6 +5529,118 @@ keep v0.16's ways, byte for byte, until Task 19):
   `two-sticks*`'s presses 150 s, 160 s (Task 17's review 2, m1: past three
   plays of test 1's result); `two-alone-final`, `-xl` off `KNOWN_GAPS`
   (the results page at 224 s on both: 300 s, was 600).
+
+### The tapes' and disks' inputs and tests (the flow-first plan's Task 19)
+
+Tasks 17 and 18 were the cartridge's alone (`ROM`). The tapes and disks
+read SKSTAT, CONSOL, TRIG0-1 and PORTA with no probe (review I10): with
+GTIA out a 400/800's bus ($D0) reads all three console keys held, so the
+32k+ tape's and the boot disk's RAM summary never armed (a press stops
+its count) and stopped there for good, and test 3 passed on the bus; a
+START held from power-on did the same; the boot disk's loader (`dload.asm`'s
+`dl_in`, on a sector that won't read) took a varying bus's fire or START
+as a press; the long memory test's `tick` read IRQST's key latch and
+SKSTAT, so POKEY lost in a pass stopped it on a 400/800's $D2 bus; and
+`diag-8k-03-input` (`BAREVC`) waited for good at its first frame with
+VCOUNT stuck. Now, one way, as on the cartridge:
+
+- **`INOKS`** (`defs.asm`: every program but `NOINOK`'s) takes Tasks 17
+  and 18's code where it was `.ifdef ROM`: `report.asm`'s reads (`delay`'s
+  START latch, `arm`'s `NOIN`, `inputs`, `joyc`; `RPAUTO` in the system
+  programs, `[.def INOKS] .and [.def SYSCODES]`), `system/common.asm`'s
+  (`yesno`, the menu, `gans`, `tnoin`, `ntchk`, `tnoans`, `ntpart`,
+  `putnr`, `partial`'s round notice), the tests' (`t_kb`, `t_con`,
+  `t_joy`, `t_pad`, `t_pok`'s timer 4, `t_gtia`'s `NOT TESTED (NO
+  PICTURE)`), the "hello"'s answer, `display.asm`'s PAL flag, `skipchk`,
+  `skip2`, and `held` (the RAM test's row 21). `NTTST` (tests 2-5 or 7 in
+  the program: the tests that can be `NOT TESTED`) and `NEEDNT` (those, or
+  the menu, or the results page) put `ntpart`, `putnr`, `tnoin`, `ntchk`,
+  `HASPART` and `RPNOTE` only where they can run (each format carries only
+  code it can run: test 6's programs and test 1's have none of them). The
+  cartridge's banks assemble byte for byte as before (`INOKS` with `ROM`).
+- **Set at the boot: `inset`** (`common/inset.asm`, from `display.asm`;
+  `boot.asm` calls it after its PIA check, before `detect`): bit 0 the
+  keyboard set (POKEY loaded the image: no probe), bit 2 the sticks by
+  `PIABAD` (where the image has `PIACHK`; else set), bit 1 by `P_GTIA`
+  (probe.asm, Task 13's); then `insamp.asm`, the cartridge's `inboot`'s
+  sample and friendly warning, moved to a file both include (the
+  cartridge's test 2 bank byte for byte as before). The start's short
+  check (`stuck.asm`, which read the sticks' fire and PORTA raw) only
+  under `NOINOK` now. The boot disk: RAM16's boot on 16K and up; RAM8 (an
+  8K machine) has no room, so the menu's piece sets it at its power-on
+  start (`XREQ` $80, `RAMTOP` under $40: `inset` included there with
+  probe.asm's macros); the boot sectors' short check is gone (the sample
+  is RAM16's or the menu's). The 32k+ tape's system tests and the boot
+  disk's pieces take the BSS page's `INOK` from the part that set it.
+- **The boot disk's loader** (`dload.asm`, `DLOK`: a piece's copy, not the
+  boot's, where `INOK` isn't set yet): `dl_in` reads START and fire through
+  `dl_okc` (1 or 0) and the keyboard through `dl_okk` (4 or 0), two bytes
+  at the loader's end that `dchain` sets from `INOK`'s bits 1 and 0 (page
+  7 had 5 bytes to spare in the longest loader, RAM16's and the sound
+  piece's: an operand byte twice and the two bytes; the gates as
+  branches took 14). With neither trusted no press retries a sector (a
+  disk error with no input left: the report's concern).
+- **The long memory test** (`tape2`'s `tick`): the keyboard (IRQST's latch,
+  and `inputs`' SKSTAT) only while POKEY answers (`tk_pq`): IRQST's
+  disabled bits 4, 5 and 7 (IRQEN holds only the key's, 6) read 1 on 8
+  reads running (`P_POKEYQ`'s rule with the key's bit kept); once they
+  don't, `INOK` bit 0 is cleared for the rest of the run; and asked again
+  after a press the keyboard was read for, so a key read as POKEY went
+  (between the look and `inputs`' SKSTAT: the check's POKEY out came at
+  `rwait`'s end, where `tick` runs five times at once) is none. `tk_pq`
+  counts in Y: `ps_lr` counts its ticks in X across `jsr tick` (bench 1:
+  with X, `tick` returned X 0 and the low RAM step ran on for good; the
+  long test's checks, `mem-*`, failed by the clock). `rwait`'s console
+  keys and fire by bit 1.
+- **The frame waits everywhere** (D3's FX3 finished): `vsync`'s count and
+  `vs_cpu` in every system program, `CLKFAIL`, `tnoclk`, `NCITEM` and `NO
+  FRAME CLOCK` gone, `BAREVC` off `diag-8k-03-input` (37 bytes left
+  there); `diag-8k-memtest`'s sweep keeps `BAREVC` (4 bytes).
+  `frame_report` stops the build if a test's program lacks `VS_CPU`.
+- **`cartchk`** (tape 1, a cartridge over the RAM on an XL/XE): TRIG3 only
+  with bit 1, else the slot judged by its ROM (`slotrom`), as on a 400/800.
+- **The room** (`NOINOK`, `input_report` prints which): the 8K tapes
+  `diag-8k-01-ram` (6 bytes free), `-02-rom` (15), `-03-input` (37 after
+  the frame count: `INOKS` takes about 400), `-04-ports` (523 to its limit;
+  it takes about 600), `-06-video` (219), `diag-8k-memtest` (4), the disk
+  set's `diag-8k-01-ram` (7), the boot disk's RAM8 (4) and ROM piece (it
+  takes 173 bytes, it had 69 after the next bullet: test 1's result there
+  reads as v0.16 did, so with GTIA out on a 400/800's bus it waits for
+  good: the report's question), and the cartridge's long memory test (its
+  image would grow 4 pages, its 1K-aligned font, past its bank: every bank
+  after it would move). `diag-8k-05-sound` has it (401 bytes left).
+- **The boot disk's pieces:** a piece without the menu or the results page
+  carries only its own tests' names (`tnames`: `MENUCODE` or `RESPAGE` for
+  the others), and test 3 is a piece of its own, `CONSOLE` (`mkatr.py`'s
+  12th, after `RESULTS`, so no piece's number moved; `tpiece`'s test 3):
+  INPUT with both tests took 142 bytes more than it had (INPUT 507 left,
+  CONSOLE about 1K). RAM8 takes the 12th piece's four table bytes (4 left,
+  0 now).
+- **Checks** (`carttest.py`): `si-tape32-nogtia`, `-xl` (GTIA out from
+  power-on: the summary goes on, test 1, then 3 every 10 s from 60 s:
+  `TEST 3 NOT TESTED (GTIA)`, never `PASS`), `si-tape32-stuck`, `-xl`
+  (START held from power-on: `HELD: START` on row 21 by 10 s, `TEST 1` by
+  60 s), `si-tape-good`, `-xl` (covers: `INOK` 7), `si-tape-memtest-nopokeyat`,
+  `-xl` (diag-16k-memtest, POKEY out from 20 s: `PASSES 2`, never `ENDING
+  AFTER PASS`; the XL's $FF bus a cover), `vc-stuck0-8k03` (VCOUNT stuck:
+  test 2's doom at 21.25 s, the final's from 56.25 s); `disktest.py`:
+  `si-disk-nogtia` (an XL/XE: the 400/800 waits at the ROM piece's test 1),
+  `si-disk-stuck`, `-xl`, `si-disk-good`, `-xl`, `-8k` (covers: `INOK` 7,
+  the 8K one set by the menu's piece), `si-disk-err-nogtia` (the menu's
+  piece's sector failing once on a varying bus with GTIA out: `DISK ERROR`
+  until the key at 60 s, never a retry by the bus).
+- **Re-timed by measure** (bench 1): `disktest.py`'s `t1-skipram`,
+  `t1-rerun`, `cartskip` (S at 10 s for 1 s, in RAM16's RAM test from 9 s:
+  S held from 2 s for 8 s, as before, is held through RAM16's boot, `HELD:
+  KEY`, and never read), `stuckfire` (fire stuck from power-on drops the
+  console keys with it, `INOK` bit 1, Task 17's M3: a key, A at 80 s and
+  85 s, goes on from test 1's result to the menu, where `--auto`'s START
+  did; `HELD: FIRE` on row 21); `carttest.py`'s `rep-items-3-spk` (the
+  32k+ tape with POKEY out from power-on: the sample reads POKEY's bus as a
+  key held, 2 s and the warning: the speaker's doom from 26.09 s, 23.53 s
+  before, measured); bench 2: `mem-xe-scr7c` (the stuck range from $2A00,
+  the page above `TSTART`: the image two pages longer put its BSS page at
+  $2800, inside the old $2800-$3FFF).
 
 ### The fixed signals on the speaker too (the signals' Task 16b)
 
@@ -5888,8 +6007,9 @@ against the bytes MADS shows), and from the bytes the show bank's
   that have made room: shorter strings, inlining a routine called once,
   tail calls (`jmp` for `jsr`/`rts`), and leaving out of a format what it
   can't use. `diag-8k-memtest` is the fullest: it builds with `FIREONLY`
-  and `NOSHORT`. It and `diag-8k-03-input` build with `BAREVC` too: no
-  room for the counted frame waits (D3's FX3), so the old ones stay there.
+  and `NOSHORT`. It builds with `BAREVC` too: no room for the counted
+  sweep (D3's FX3), so the old one stays there (`diag-8k-03-input` did
+  until the flow-first plan's Task 19: its frames counted now).
   The boot disk's RAM8 ($0900-$1BFF, 12 bytes left) and the page-7
   loader (the RAM pieces' copy, `DLFETCH`, 249 of its 254 bytes since the
   signals' Task 16b's speaker tone) are close too. Five 8K images and

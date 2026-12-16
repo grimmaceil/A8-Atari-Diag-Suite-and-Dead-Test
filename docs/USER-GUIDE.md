@@ -72,10 +72,13 @@ Elsewhere:
 - menus: START or fire runs the highlighted line, SELECT or stick down
   moves down, OPTION or stick up moves up, and a number key runs its line;
 - the keyboard test ends on a console key or fire (the keys are what it
-  tests; on the cartridge with GTIA out, a stick up or down); the console
-  key test goes on with any key or fire, and X skips it;
+  tests; with GTIA out, a stick up or down); the console key test goes on
+  with any key or fire, and X skips it;
 - S skips the RAM test on the boot disk, the cartridge and the 32k+ tape:
-  a tap any time from switching on (line 0 then shows `SKIPPED`);
+  a tap any time from switching on (line 0 then shows `SKIPPED`); held
+  down through the start (about two seconds as the RAM test begins), it
+  is a key held and ignored (see [A key or button held down](#a-key-or-button-held-down)):
+  tap it once the RAM test shows;
 - START or fire (a stick in port 1 or 2) skips the cartridge's count of
   its own banks in test 1 (`START SKIPS THIS CHECK`: see [From the
   cartridge](#from-the-cartridge));
@@ -99,10 +102,12 @@ on at once; T or OPTION stops the count, and then it waits. Every question
 waits too, with a purple border, and a test that asks about a sound keeps
 playing it until you answer.
 
-**On the cartridge, a key counts only when its chip answers.** As the
-suite starts it asks each chip once: the keyboard is read only if POKEY
-answers (its keyboard status and a timer: a POKEY with only its timer 4
-dead still counts), START, SELECT, OPTION and the fire buttons only if
+**A key counts only when its chip answers** (the cartridge; since version
+0.16.27 the tapes and disks too, but those named below). As the suite
+starts it asks each chip once: the keyboard is read only if POKEY answers
+(its keyboard status and a timer: a POKEY with only its timer 4 dead
+still counts; a tape or disk loaded through POKEY, so its keyboard is
+taken as answering), START, SELECT, OPTION and the fire buttons only if
 GTIA's console port answers, the sticks only if the PIA does. A chip that
 doesn't answer reads as random presses or a key held for ever, so its
 keys are left alone:
@@ -128,9 +133,17 @@ keys are left alone:
   (`PIA`), 7 with no picture (`NO PICTURE`). The menu and the results
   page say the same. A key or button held at the start isn't a part
   out: that test runs and finds it.
-The chip check before the RAM summary asks again, and drops the keys of a
-chip it finds bad from then on. The tapes and disks read their keys as
-before.
+The cartridge's chip check before the RAM summary asks again, and drops
+the keys of a chip it finds bad from then on; the memory test stops
+reading the keyboard once POKEY stops answering (so a POKEY lost in a pass
+doesn't stop it). Images with no room for this read their keys as in
+version 0.16.26 (a 400/800 with GTIA out reads START held there, and the
+screen waits): `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
+`diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest` (tape and
+disk), the boot disk's RAM test on an 8K machine (its menu's piece then
+asks the chips) and its ROM test's piece (test 1's result: an XL/XE with
+GTIA out reads no key held there and goes on; a 400/800's bus waits), and
+the cartridge's memory test.
 
 ## Starting up
 
@@ -400,19 +413,16 @@ round (see **Round after round**, below):
   is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
   says `BAD`. A key still goes on with the RAM good, but the tests after
   it run blind, with no picture (their own display check needs VCOUNT to
-  sweep the frame). On the cartridge each test that times by frames (2
-  to 5, and the sampled "hello" in 6) counts a frame with the processor
-  instead, about a frame's time, so every one of them runs, by sound,
-  and takes its keys as ever; test 7 says `NOT TESTED (NO PICTURE)` (the
-  notice, yellow: there is nothing to look at), and the final result is
-  a fault (ANTIC). On the tapes and disks such a test fails at once with
-  its sound, the doom, and the final result is a fault; keys are still
-  answered there, START goes on from each, and `NO FRAME CLOCK` on a
-  test's result line shows where there is a picture (a VCOUNT that counts
-  but stops short of the frame's end). `diag-8k-03-input` (on tape and on its disk in the
-  disk set) has no room for this: with VCOUNT stuck it stops at its first
-  wait for a frame, as in version 0.15. (`diag-8k-memtest` keeps its old
-  waits too, for the same reason; they run only with a picture.) The 8K
+  sweep the frame). Each test that times by frames (2 to 5, and the
+  sampled "hello" in 6) counts a frame with the processor instead, about
+  a frame's time, so every one of them runs, by sound, and takes its keys
+  as ever: on the cartridge, and since version 0.16.27 on every tape and
+  disk too (`diag-8k-03-input` included, which stopped at its first wait
+  for a frame; before, a tape's or disk's test failed at once, `NO FRAME
+  CLOCK`). Test 7 says `NOT TESTED (NO PICTURE)` (the notice, yellow:
+  there is nothing to look at) where there is room (not `diag-8k-06-video`),
+  and the final result is a fault on the cartridge (ANTIC). (`diag-8k-memtest`
+  keeps its old waits, no room; they run only with a picture.) The 8K
   standalone dead test still stops at its first screen: it has no room for
   its own counts (see the standalone dead test, below).
 - **POKEY's part** (the 8 Mbit cartridge; row 15, under what ANTIC and
@@ -1435,7 +1445,7 @@ start** under [The dead test](#the-dead-test)); with none left it goes on
 by itself at the round's end (**Going on by itself**, there).
 
 The cartridge's suite does it as it starts, after asking each chip (see
-**On the cartridge, a key counts only when its chip answers** under
+**A key counts only when its chip answers** under
 [Keys](#keys)): a key, START, SELECT, OPTION, a fire button or a stick,
 each only when its chip answers. One still down two seconds on (the press
 that left the dead test is let go by then; with no picture at all, ANTIC
@@ -1446,21 +1456,26 @@ console keys and the fire buttons; the sticks), is ignored for the rest of
 the run, so it never holds up a screen. Another key, or a stick, goes on;
 with none left, each wait goes on by itself.
 
-On the tapes and disks, a joystick: every
-program looks for that before anything else (the boot disk as it boots):
-a direction or the button in port 1 or 2 already active gets three short
-"pew" beeps, like a toy ray gun, each with the whole screen flashing
-bright orange, a little quicker each time (half a second in all), before
-the usual green chirp. Then the tests run as normal, and the stuck line is
-ignored everywhere (only a new press counts), so it can't hold up a
-screen; the keyboard, the console keys and the rest of the stick still
-work. Test 4 (joysticks) shows which line it is: it stays inverse with
-your hands off, and the test fails with that port's number.
+The tapes and disks do the same since version 0.16.27, as each program
+starts, after its PIA check (the boot disk: its RAM test's piece on 16K
+and up, its menu's piece on an 8K machine): the same pews and orange
+flashes, `HELD:` on the RAM test's row 21 where there is one (the 16k and
+32k+ RAM tapes, the boot disk on 16K and up), and the held key or group
+ignored for the rest of the program. A key held while a tape loads is
+let go by then.
+
+The images with no room for that (named under [Keys](#keys)) look for a
+stuck joystick only, before anything else: a direction or the button in
+port 1 or 2 already active gets the three pews before the usual green
+chirp; then the stuck line is ignored everywhere (only a new press
+counts), so it can't hold up a screen, though a key or console key held
+down still does there. Test 4 (joysticks) shows which line it is: it
+stays inverse with your hands off, and the test fails with that port's
+number.
 
 Don't hold a stick while switching on: that sets it off too, and so does a
 controller that holds a line by itself (a driving controller, a
-trackball). `diag-8k-memtest` has no room for the check; every other
-tape, the disks and the cartridge have it.
+trackball). `diag-8k-memtest` has no room for either check.
 
 ## Every test, and where to find it
 
@@ -1768,26 +1783,25 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
 | 1 ROMs | 1 the OS reads differently from one read to the next; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
-| 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed; 8 no frame clock (tapes and disks: below) |
-| 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard; 8 no frame clock (tapes and disks) |
-| 4 Joysticks | the port, 1-4: a line was already active at the start (stuck); 8 no frame clock (tapes and disks) |
-| 5 Paddles | the paddle, 1-8: it didn't read as unplugged in the open-input check; 8 also no frame clock (tapes and disks: the result line says which) |
-| 6 POKEY | 1 timer 1's interrupt; 2 random numbers; 3-6 voice 1-4 (scale and hiss); 7 the sampled "hello" (cartridge; with 16K the boot disk and the disk set's sound disk; `diag-16k-03-hello`); 8 on the cartridge timer 4's interrupt (the timer the serial port's clock runs on, voices 3 and 4 joined), on the tapes and disks no frame clock (the "hello"'s wait for the answer) |
+| 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed |
+| 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard |
+| 4 Joysticks | the port, 1-4: a line was already active at the start (stuck) |
+| 5 Paddles | the paddle, 1-8: it didn't read as unplugged in the open-input check |
+| 6 POKEY | 1 timer 1's interrupt; 2 random numbers; 3-6 voice 1-4 (scale and hiss); 7 the sampled "hello" (cartridge; with 16K the boot disk and the disk set's sound disk; `diag-16k-03-hello`); 8 timer 4's interrupt (the timer the serial port's clock runs on, voices 3 and 4 joined) |
 | 7 GTIA/ANTIC | 1 the ramps or the sprites look wrong; 2 the display modes look wrong |
 
-A test that couldn't run because its part is out has no items: on the
-cartridge its line says `NOT TESTED` and the part (see **On the
-cartridge, a key counts only when its chip answers** under
-[Keys](#keys)), and the final result counts it as not run.
+A test that couldn't run because its part is out has no items: its line
+says `NOT TESTED` and the part (see **A key counts only when its chip
+answers** under [Keys](#keys); not on the images named there), and the
+final result counts it as not run.
 
-**Item 8, no frame clock** (tests 2 to 6, the tapes and disks): the test
-times itself by frames, counted by ANTIC's line counter (VCOUNT), and a
-frame never came round (ANTIC's fault, or what feeds it). The test fails
-at once with its sound rather than wait for ever, and its result line
-says `TEST n FAIL, NO FRAME CLOCK` where there is a picture. Not in
-`diag-8k-03-input`, which has no room: there such a test waits for ever,
-as in version 0.15. The cartridge counts each such frame with the
-processor instead and runs the test: never a fail for the clock.
+**No frame clock** (tests 2 to 6): the test times itself by frames,
+counted by ANTIC's line counter (VCOUNT); when a frame never comes round
+(ANTIC's fault, or what feeds it) the processor counts each frame instead
+and the test runs: never a fail for the clock. (Up to version 0.16.26 a
+tape's or disk's test failed then, item 8, `TEST n FAIL, NO FRAME CLOCK`,
+and `diag-8k-03-input` waited for ever; item 8 of test 6 was that
+there.)
 
 ### Where to read more
 
@@ -2405,7 +2419,8 @@ so the missing ones stand out:
    start, a stuck key; item 2: keys never pressed).
 5. The keys.
 
-On the cartridge, with POKEY's keyboard out the test doesn't run: `TEST 2
+On the cartridge (and the tapes and disks named under [Keys](#keys) as
+having the room), with POKEY's keyboard out the test doesn't run: `TEST 2
 NOT TESTED (POKEY)`. With GTIA out the console keys and fire can't be
 read, so a stick pushed up or down ends it: plug a joystick in (there is
 no picture then: the keys click as you press them). With the sticks out
@@ -2422,8 +2437,8 @@ plays a tone over and over until you answer.
 3. The question about the speaker: Y or START = yes, N or SELECT = no. The
    border is purple while it waits.
 
-On the cartridge, with GTIA's console port out the test doesn't run:
-`TEST 3 NOT TESTED (GTIA)`. A key goes on only while POKEY's keyboard
+With GTIA's console port out the test doesn't run (the cartridge, and
+the tapes and disks with room): `TEST 3 NOT TESTED (GTIA)`. A key goes on only while POKEY's keyboard
 answers; with no key, fire or stick left it goes on by itself after about
 four seconds.
 
@@ -2437,8 +2452,8 @@ the button show inverse while active. START or any key ends the test.
 1. One line per port: four on a 400/800, two on an XL/XE. Something
    already active at the start counts as stuck (item = port).
 
-On the cartridge, with the PIA bad the sticks can't be read: `TEST 4 NOT
-TESTED (PIA)`. The fire buttons are GTIA's: with its console port out
+With the PIA bad the sticks can't be read (the cartridge, and the tapes
+and disks with room): `TEST 4 NOT TESTED (PIA)`. The fire buttons are GTIA's: with its console port out
 they aren't shown. With neither START nor a key left (POKEY and GTIA out:
 the sticks are what it tests, so they can't end it) the test ends by
 itself after about four seconds.
@@ -2458,8 +2473,8 @@ one. START or any key ends the test.
    still: a large jitter means a dirty or worn paddle. A `T` at the end
    means the paddle's button is pressed.
 
-On the cartridge, with POKEY out the paddles can't be read: `TEST 5 NOT
-TESTED (POKEY)`. The buttons are the PIA's: with it bad, row 6 says
+With POKEY out the paddles can't be read (the cartridge, and the tapes
+and disks with room): `TEST 5 NOT TESTED (POKEY)`. The buttons are the PIA's: with it bad, row 6 says
 `TRIGGERS NOT TESTED (PIA)` and no `T` shows; the paddles are tested as
 ever. With neither START nor a key left the test ends by itself after
 about four seconds, and with nothing at all left the open-input check is
@@ -2492,7 +2507,8 @@ notes wrong, or no hiss, counts as not heard.
 2. The voice playing now.
 3. The question: Y or START = yes, N or SELECT = no.
 
-On the cartridge the automatic checks ask timer 4 too (item 8): the timer
+The automatic checks ask timer 4 too (item 8; the cartridge, and the
+tapes and disks with room: every one with test 6): the timer
 the serial port's clock runs on, voices 3 and 4 joined, read as the dead
 test reads it. With POKEY out the test runs and fails (timer 4, and timer
 1 or the random numbers as POKEY's empty bus reads); with no key left to
@@ -2520,8 +2536,9 @@ taken from the character ROM, scrolling from right to left in rainbow
 colours that move down the letters. Each letter rides a wave up and down,
 a little behind the one before, so the word snakes as it goes. Answer
 whether it all looks right (item 1). Without a working screen the test is
-skipped: on the cartridge its line says `TEST 7 NOT TESTED (NO PICTURE)`
-and the notice plays (it used to pass). On the cartridge, with no key,
+skipped: its line says `TEST 7 NOT TESTED (NO PICTURE)` and the notice
+plays (it used to pass; `diag-8k-06-video`, with no room, still passes it).
+With no key,
 console key or stick left to answer, each page's question is left after
 about four seconds (the test has no result, `-`, or item 1 if page 1 was
 answered no).
@@ -2944,7 +2961,11 @@ question.
 For the keyboard, joysticks and paddles only: `diag-controls` (16K or
 more). **When a machine won't get through its own set**, use the 8k set:
 it needs only the first 8K of RAM to work, so it's the fallback for every
-machine.
+machine. With a chip bad or a key held, the 16k set and the 32k+ tape
+are the better tapes: they read a key only once its chip answers, skip
+a key held from the start and say `NOT TESTED` for a test whose part is
+out (see **A key counts only when its chip answers** under [Keys](#keys)).
+The 8k tapes have no room for that but `diag-8k-05-sound`.
 
 How much RAM the models came with (an upgraded machine counts what it has
 now):
@@ -3092,9 +3113,9 @@ cartridge's check of the chips
 after its RAM test (its GTIA check rests on emulators alone: a good
 machine showing `GTIA BAD` there would be the check's fault, not the
 chip's); the PIA checked before the machine line on the tapes and disks;
-and the frame waits that give up when the frame clock stops
-(`NO FRAME CLOCK`; on the cartridge, since version 0.16.26, a frame
-counted by the processor instead: so far in the simulator only).
+and the frame waits counted by the processor when the frame clock stops
+(on the cartridge since version 0.16.26, on the tapes and disks since
+0.16.27: so far in the simulator only).
 Every format has also run on the
 author's development set-up, the MiSTer's Atari800 core, as a 400/800
 and as an XL/XE (64K and a 128K 130XE). Not tried yet: a physical disk

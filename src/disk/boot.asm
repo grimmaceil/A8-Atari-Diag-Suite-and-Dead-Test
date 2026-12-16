@@ -19,26 +19,12 @@ RAMTOP_OS = $6A
 	.byte 0, 4		; flags, sectors
 	.word $0600, bt_rts	; load, init
 
-; The short check (common/stuck.asm), here so it comes at switch-on, before
-; the RAM piece loads (the pieces leave it out). It needs the OS quiet: no
-; VBI (it would put the shadows back in COLBK and DMACTL), ANTIC off, POKEY
-; out of SIO's serial state, the other voices off. dchain turns the VBI
-; and the interrupts back on; SIOV sets POKEY up again.
+; (No short check here since the flow-first plan's Task 19: an input is
+; read only once its chip answers, so the held inputs are sampled after
+; the probes, by RAM16's boot (display.asm's inset) on 16K and up, by the
+; menu's piece at its power-on start on an 8K machine (RAM8 has no room);
+; common/stuck.asm read the sticks' fire and the PIA's port raw here.)
 	sei
-	lda #0
-	sta NMIEN
-	sta DMACTL
-	sta AUDCTL
-	sta SKCTL
-	lda #3
-	sta SKCTL
-	lda #AUD_OFF
-	sta AUDC1+2
-	sta AUDC1+4
-	sta AUDC1+6
-	icl '../common/stuck.asm'
-	ldx #$FF		; S again (the OS's frames: never returned to)
-	txs
 
 	lda #0			; no screen of ours yet: no text while it loads
 	sta SCRON

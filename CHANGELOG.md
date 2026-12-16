@@ -7,6 +7,44 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The tapes and disks read a key only after its chip answers, where
+    they have room** (v0.16.27; the flow-first plan's Task 19: review I10,
+    Tasks 17 and 18 carried to them). As each program starts it asks GTIA's
+    console port and the PIA (POKEY loaded it: its keyboard counts), then
+    looks for a key or button held (the same pews and orange flashes, and
+    `HELD:` on the RAM test's screen), and from then on:
+    - With GTIA out the console keys and fire are left alone: the 32k+
+      tape's and the boot disk's RAM summary goes on by itself again (a
+      400/800's bus read START held: the run stopped there for good), and
+      test 3 says `NOT TESTED (GTIA)` (it passed on that bus). A START held
+      from power-on no longer stops a run.
+    - Every test as on the cartridge (v0.16.26): `NOT TESTED (PART)` with
+      the notice, each wait ended by an input the fault leaves, test 6's
+      timer 4 (item 8), test 7 `NOT TESTED (NO PICTURE)`.
+    - With no frame clock every tape and disk counts a frame by the
+      processor: tests 2-6 run, never `NO FRAME CLOCK`; `diag-8k-03-input`
+      no longer stops at its first frame.
+    - The memory test (tape and disk) reads the keyboard only while POKEY
+      answers: POKEY lost in a pass doesn't stop it.
+    - A key held through a program's start (about two seconds) is a key
+      held, as on the cartridge: S held while the boot disk boots no longer
+      skips the RAM test (tap it once the RAM test shows), and a fire button
+      stuck from power-on drops START, SELECT and OPTION with it (one group,
+      as the cartridge's): a key goes on.
+    - The boot disk's loader tries a sector again only on a press whose
+      chip answers; test 3 is a disk piece of its own (no room for both
+      tests in one); the boot sectors' stuck-stick check is the RAM test's
+      or the menu's now.
+    - No room (`build.py`'s input_report): `diag-8k-01-ram`, `-02-rom`,
+      `-03-input`, `-04-ports`, `-06-video`, `diag-8k-memtest`, the boot
+      disk's RAM test on an 8K machine (its menu's piece asks the chips
+      then) and its ROM test's piece, and the cartridge's memory test keep
+      v0.16.26's reads. With GTIA out on a 400/800 the boot disk still
+      waits at test 1's result.
+    - Checks: `si-tape32-nogtia`, `si-tape32-stuck`, `si-tape-good`,
+      `si-tape-memtest-nopokeyat` and their `-xl` twins, `vc-stuck0-8k03`
+      (carttest); `si-disk-nogtia`, `si-disk-stuck`, `si-disk-good` (and
+      `-xl`, `-8k`), `si-disk-err-nogtia` (disktest).
   - **Every test ends by an input that works; a test that needs a failed
     part says NOT TESTED; tests 2-6 run with no frame clock** (v0.16.26;
     the flow-first plan's Task 18: the review's C2 and I11, the re-review's

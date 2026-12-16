@@ -5,10 +5,8 @@
 ;   live: value bar, min/max seen (a full turn reaches about 1 and 228),
 ;   jitter (spread over 16 frames: big with the knob still = dirty pot),
 ;   the paddle trigger. START or a keyboard key ends it.
-;   No frame clock: a scan is a frame, so it fails at once, item 8
-;   (common.asm's tframe; on a 400/800 paddle 8's item too: its result
-;   line says which, NO FRAME CLOCK; the cartridge: a frame the CPU
-;   counts, never a fail). (No fast scan,
+;   No frame clock: a scan is a frame, one the CPU counts, never a fail
+;   (common.asm's vsync: the flow-first plan's Tasks 18, 19). (No fast scan,
 ;   SKCTL bit 2: it can't read paddles. The counts come out 114 times too
 ;   high and it turns off the transistors that empty the capacitors:
 ;   Altirra Hardware Reference Manual, 5.9.)
@@ -19,9 +17,8 @@ WMIN	= TSCR+$18		; 8: this 16-frame window, for the jitter
 WMAX	= TSCR+$20		; 8
 PJIT	= TSCR+$28		; 8: the last window's spread
 PFRM	= TSCR+$30		; frame count in the window
-PTNT	= TSCR+$31		; the cartridge: not 0, the triggers not read (the
-				; PIA out)
-; The cartridge (the flow-first plan's Task 18): POKEY's POT out (INOK bit 0,
+PTNT	= TSCR+$31		; INOKS: not 0, the triggers not read (the PIA out)
+; INOKS (the flow-first plan's Tasks 18, 19): POKEY's POT out (INOK bit 0,
 ; no key held: ntpart), NOT TESTED (POKEY); the triggers are the sticks'
 ; lines, the PIA's (test 4's part): with it out they say NOT TESTED (PIA),
 ; row 6, and aren't read. A key ends it only while POKEY's keyboard answers
@@ -35,7 +32,7 @@ t_pad	lda #5
 	lda #<s_tpad
 	ldy #>s_tpad
 	jsr tpage
-	.ifdef ROM
+	.ifdef INOKS
 	jsr ntchk		; POKEY's POT out: NOT TESTED (POKEY)
 	.endif
 	lda DISPOK
@@ -48,7 +45,7 @@ pd_w	jsr tframe		; a key (START, fire): check, SELECT: skip it
 	lsr
 	bcs pd_chk
 	lsr
-	.ifdef ROM
+	.ifdef INOKS
 	bcs pd_sk
 	lda #7			; no input left: NOIN, the check skipped
 	jsr tnoin
@@ -72,7 +69,7 @@ pd_cok	inx
 	bne pd_c
 
 pd_live	jsr waitrel
-	.ifdef ROM
+	.ifdef INOKS
 	ldx #4			; the triggers: the PIA's (test 4's part)
 	jsr ntpart
 	sty PTNT
@@ -84,7 +81,7 @@ pd_live	jsr waitrel
 	lda #6
 	jsr clrrow
 	PRINT 5, 0, s_pd3
-	.ifdef ROM
+	.ifdef INOKS
 	lda PTNT		; out: TRIGGERS NOT TESTED (PIA)
 	beq pd_l0
 	PRINT 6, 0, s_trig
@@ -139,7 +136,7 @@ pd_j1	sta PJIT,x
 	dex
 	bpl pd_j
 pd_sh	jsr potshow
-	.ifdef ROM		; (POKEY's keyboard, INOK bit 0)
+	.ifdef INOKS		; (POKEY's keyboard, INOK bit 0)
 	lda INOK
 	lsr
 	bcc pd_k
@@ -147,14 +144,14 @@ pd_sh	jsr potshow
 	lda SKSTAT		; a key ends it too (START may be dead)
 	and #4
 	beq pd_end
-	.ifdef ROM		; (GTIA's port, bit 1)
+	.ifdef INOKS		; (GTIA's port, bit 1)
 pd_k	lda #2
 	bit INOK
 	beq pd_n
 	.endif
 	lda CONSOL
 	lsr
-	.ifdef ROM
+	.ifdef INOKS
 	bcc pd_end
 pd_n	lda #3			; neither: NOIN
 	jsr tnoin
@@ -253,7 +250,7 @@ pw_x	rts
 ; ptrig: C set if paddle X's trigger is pressed. Paddles 0-1 are PORTA bits
 ; 2-3, 2-3 bits 6-7; 4-7 the same in PORTB (400/800).
 ptrig
-	.ifdef ROM		; (the PIA out: none read, C clear)
+	.ifdef INOKS		; (the PIA out: none read, C clear)
 	clc
 	lda PTNT
 	bne pt_x
@@ -309,6 +306,6 @@ s_pd1	dta d'UNPLUG ALL PADDLES, THEN PRESS A KEY',$FF
 s_pd2	dta d'(SELECT SKIPS THE OPEN-INPUT CHECK)',$FF
 s_pd3	dta d'TURN EACH. START OR A KEY ENDS.',$FF
 s_pdh	dta d'                       VAL MIN MAX JIT',$FF
-	.ifdef ROM
+	.ifdef INOKS
 s_trig	dta d'TRIGGERS ',$FF
 	.endif

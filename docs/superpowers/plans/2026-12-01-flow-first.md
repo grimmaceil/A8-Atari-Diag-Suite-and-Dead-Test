@@ -1236,6 +1236,40 @@ The BAREVC images (`diag-8k-03-input`, `diag-8k-memtest`) still hang with VCOUNT
 - [ ] **Step 4: Run the checks again**, `disktest.py` alone, `carttest.py`. Expected: all PASS; unchanged images keep their md5. Mutant: `dl_in` reading CONSOL whatever `INOK` says (`si-disk-nogtia` FAILs).
 - [ ] **Step 5: Docs, deploy, commit.** guide "Which tapes for which machine" and the images paragraph; dev; `CHANGELOG.md`. Commit: `0.16: the tapes and disks read a key only after its chip answers, where they have room`.
 
+**As built (2026-12-15).**
+- One define, `INOKS` (`defs.asm`; build.py's `NOINOK` for no room), takes Tasks 17-18's `.ifdef
+  ROM` code to every program: the cartridge assembles byte for byte as before. `NTTST` (tests 2-5
+  or 7 here) and `NEEDNT` put `ntpart`/`putnr`/`ntchk`/`tnoin`/`partial` only where they run.
+- `INOK` on a tape or disk: `inset` (`common/inset.asm`, from `display.asm`; `boot.asm` after its
+  PIA check): bit 0 set (POKEY loaded it), bit 2 by `PIABAD`, bit 1 by `P_GTIA`, then the
+  cartridge's sample and warning (`common/insamp.asm`, out of `inboot`). `stuck.asm` only under
+  `NOINOK`; the boot disk's boot sectors' short check gone; RAM8 has no room, so the menu's
+  piece sets `INOK` at its power-on start on an 8K machine.
+- `dl_in`: two page-7 bytes (`dl_okc`, `dl_okk`) `dchain` sets from `INOK` (5 bytes to spare in
+  the longest loader); `tape2`'s `tick`: the keyboard only while IRQST's disabled bits read 1
+  (8 reads; once not, `INOK` bit 0 cleared); `rwait` by bit 1; `cartchk`'s TRIG3 by bit 1.
+- The counted frame (`vs_cpu`) everywhere: `CLKFAIL`, `tnoclk`, `NO FRAME CLOCK` gone; `BAREVC`
+  off `diag-8k-03-input` (its waits counted: `vc-stuck0-8k03`), left on `diag-8k-memtest`.
+- Room: `NOINOK` on `diag-8k-01-ram`, `-02-rom`, `-03-input`, `-04-ports`, `-06-video`,
+  `diag-8k-memtest`, the disk set's `diag-8k-01-ram`, the boot disk's RAM8 and ROM piece (173
+  bytes for 69), the cartridge's long memory test (4 pages more would move every bank after it).
+  Test 3 on the boot disk is a piece of its own (`CONSOLE`, `mkatr.py`'s 12th: INPUT 142 bytes
+  short with both); a disk piece carries only its own tests' names but the menu's and the
+  results'.
+- The checks as built: `si-tape32-*` and `si-disk-*` with `-xl` twins; `si-tape32-nogtia*` and
+  `si-disk-nogtia` walk on to test 3 by `3` every 10 s and want `NOT TESTED (GTIA)` (the plan's
+  `never TEST 3 PASS` alone passed with the run stopped short); `si-disk-nogtia` on the XL/XE
+  only (the 400/800's bus holds the ROM piece's test 1 result: the report's question);
+  `si-tape-memtest-nopokeyat` on `diag-16k-memtest` (the 8K one has no room); the plan's mutant
+  (`dl_in` reading CONSOL whatever `INOK` says) is caught by `si-disk-err-nogtia` (a disk error
+  on a varying bus with GTIA out), which `si-disk-nogtia` can't reach (no disk error in it).
+- Bench 1's findings: `tk_pq` counted in X (`ps_lr` counts its ticks in X): the long test's low
+  RAM step ran on for good (`mem-*`); fixed (Y), and the keyboard asked again after a press it
+  read. Re-timed by measure: `t1-skipram`, `t1-rerun`, `cartskip` (S tapped at 10 s: held through
+  RAM16's boot it is a key held), `stuckfire` (a stuck fire drops START with it: a key goes on),
+  `rep-items-3-spk` (POKEY's bus read as a key held at the boot: 2.56 s later); bench 2:
+  `mem-xe-scr7c`'s stuck range from $2A00 (the image two pages longer: its BSS at $2800).
+
 **Model:** Opus.
 
 ### Task 20: Test 1 with the PIA bad names a 400/800's OS

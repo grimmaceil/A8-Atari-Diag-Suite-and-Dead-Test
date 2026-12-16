@@ -569,7 +569,18 @@ vbios	jsr tick
 	.endif
 
 ; tick: one frame. Also latches a stop press (after a release, so a stuck
-; key doesn't stop it). Uses A, X, Y.
+; key doesn't stop it). INOKS (the flow-first plan's Task 19, review I10):
+; the keyboard, POKEY's IRQST latch and SKSTAT, only while POKEY answers:
+; IRQST's disabled bits (4, 5 and 7: IRQEN has only the key's, bit 6) read
+; 1 on 8 reads running (P_POKEYQ's rule, probe.asm, with the key's bit
+; kept: tk_pq), and again after a press the keyboard was read for (a key
+; read as POKEY went, between the two, is none: the check's POKEY out came
+; at rwait's end, tick five times at once); once they don't, the keyboard
+; is untrusted from then on (INOK bit 0: report.asm's inputs leave SKSTAT
+; alone), so a POKEY lost in a pass never stops the test by its bus (a
+; 400/800's $D2 reads a key latched and one held); the console keys and
+; fire only while INOK trusts GTIA's port (bit 1: inputs, rwait). Uses A,
+; X, Y.
 tick	dec TFRM
 	bne tk_in
 	lda FPSV
@@ -589,6 +600,13 @@ tick	dec TFRM
 	inc THRS
 tk_in	lda STOPREQ
 	bne tk_x
+	.ifdef INOKS
+	jsr tk_pq		; POKEY there? (Z clear: not, the keyboard left
+	bne tk_ni		; alone from now)
+	lda INOK		; (the keyboard trusted: a key held at the boot
+	lsr			; isn't)
+	bcc tk_ni
+	.endif
 	lda IRQST		; a keypress POKEY latched: also seen when it fell
 	and #$40		; in the low RAM test, when the clock isn't kept
 	bne tk_ni
@@ -601,8 +619,34 @@ tk_ni	jsr inputs
 	rts
 tk_dn	lda TARM
 	beq tk_x
+	.ifdef INOKS		; the keyboard read (INOK bit 0): POKEY asked again,
+	lda INOK		; so a key read as POKEY went (its bus between
+	lsr			; the look above and inputs' SKSTAT) is no press
+	bcc tk_s
+	jsr tk_pq
+	bne tk_x
+tk_s
+	.endif
 	inc STOPREQ
 tk_x	rts
+	.ifdef INOKS
+; tk_pq: Z set if POKEY answers (IRQST's disabled bits 4, 5 and 7 read 1, 8
+; reads running); else INOK bit 0 cleared, Z clear. Uses A and Y (not X:
+; ps_lr counts its ticks in X, and inputs keeps X with no key down).
+tk_pq	ldy #8
+tq_r	lda IRQST
+	ora #$4F
+	cmp #$FF
+	bne tq_f
+	dey
+	bne tq_r
+	rts
+tq_f	lda INOK
+	and #$FE
+	sta INOK
+	lda #1
+	rts
+	.endif
 
 	.ifdef BOUNCE
 ; ---------------------------------------------------------------------------
@@ -662,6 +706,11 @@ rw_1	lda VCOUNT
 	bne rw_1
 rw_k	lda TARM
 	beq rw_n
+	.ifdef INOKS		; (GTIA's: while INOK trusts its port, bit 1)
+	lda #2
+	bit INOK
+	beq rw_n
+	.endif
 	lda TRIG0
 	and TRIG1
 	beq rw_st

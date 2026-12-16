@@ -4,9 +4,9 @@
 ; and CONTROL show with it, BREAK through its own interrupt latch. Any
 ; console key (START, SELECT, OPTION) ends the test; a key not pressed by then fails item 2. HELP and F1-F4
 ; (XL) show but aren't required. It times by frames (the blink): with no
-; frame clock it fails at once, item 8 (common.asm's tframe; the cartridge:
-; a frame the CPU counts, never a fail).
-; The cartridge (the flow-first plan's Task 18): POKEY's keyboard out (INOK
+; frame clock a frame the CPU counts, never a fail (common.asm's vsync:
+; the flow-first plan's Tasks 18, 19).
+; INOKS (the flow-first plan's Tasks 18, 19): POKEY's keyboard out (INOK
 ; bit 0, no key held: ntpart), NOT TESTED (POKEY); with GTIA's console port
 ; out (bit 1) a stick up or down ends it (plug a joystick in: review C2),
 ; and with the sticks out too nothing can: NOIN, on by itself (tnoin).
@@ -48,7 +48,7 @@ kb_clr	sta KBSEEN,x
 	lda #<s_t2
 	ldy #>s_t2
 	jsr tpage
-	.ifdef ROM
+	.ifdef INOKS
 	jsr ntchk		; POKEY's keyboard out: NOT TESTED (POKEY)
 	.endif
 	lda #KBNREQ+3		; + SHIFT, CONTROL, BREAK
@@ -96,7 +96,7 @@ kb_go	lda #$80		; BREAK: latched by POKEY's IRQ status (masked)
 	jsr waitrel
 	jsr joyc		; (a stick held now doesn't count)
 
-kb_lp	jsr tframe		; (no frame clock: a fail, out of here)
+kb_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	jsr showleft
 	jsr kbblink
 	lda SKSTAT		; a new key down?
@@ -152,7 +152,7 @@ kb_brk	lda IRQST
 	sta BRKT
 	jsr click
 kb_st
-	.ifdef ROM		; (GTIA's console port, INOK bit 1: else kb_sk)
+	.ifdef INOKS		; (GTIA's console port, INOK bit 1: else kb_sk)
 	lda #2
 	bit INOK
 	beq kb_sk
@@ -164,7 +164,7 @@ kb_st
 	and #7			; being tested)
 	cmp #7
 	bne kb_done
-	.ifdef ROM
+	.ifdef INOKS
 	beq kb_nx
 kb_sk	jsr joyc		; GTIA's port out: a stick up or down (joyc's,
 	bne kb_done		; INOK bit 2); the sticks out too, NOIN

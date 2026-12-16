@@ -159,7 +159,7 @@ gm_wx	inc GPX
 gm_vs	sta VSCROL
 	jsr gans
 	beq gm_lp
-	.ifdef ROM
+	.ifdef INOKS
 	sta GTANS
 	.endif
 	cmp #2
@@ -175,7 +175,7 @@ gm_end	lda #0
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage		; the test's page again, for the result
-	.ifdef ROM		; not answered (NOIN): out (tnoans: with page 1's
+	.ifdef INOKS		; not answered (NOIN): out (tnoans: with page 1's
 	lda GTANS		; no, its item 1)
 	cmp #3
 	bne gm_t

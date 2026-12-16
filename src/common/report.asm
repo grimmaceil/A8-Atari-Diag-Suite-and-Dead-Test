@@ -35,9 +35,10 @@ RPEND	= 1
 	.endif
 	.ifdef RAMPC		; the boot disk's RAM8: its results go on by
 RPAUTO	= 1			; themselves (AUTON)
-	.elseif .def ROM	; the cartridge's system banks: a result with no
-RPAUTO	= 1			; input left goes on by itself (arm's NOIN)
-	.endif
+	.elseif [.def INOKS] .and [.def SYSCODES]	; the system tests (the
+RPAUTO	= 1			; cartridge's banks, a tape's, a disk's pieces):
+	.endif			; a result with no input left goes on by itself
+				; (arm's NOIN; the flow-first plan's Tasks 17, 19)
 	.endif
 
 ; RPNOTE: the notice ("not complete", defs.asm's NOTICE: T_N1-T_N3) is in
@@ -61,9 +62,9 @@ RPNOTE	= 1
 	.elseif .def SYSCODES	; the system tests: partial, where it is in
 	.ifndef XFINAL		; this program (system/common.asm's HASPART:
 RPNOTE	= 1			; the cartridge's test banks too, a test NOT
-	.elseif .def RAMRULE	; TESTED, the flow-first plan's Task 18)
-RPNOTE	= 1
-	.elseif .def ROM
+	.elseif .def RAMRULE	; TESTED, the flow-first plan's Task 18; a
+RPNOTE	= 1			; tape's or disk's, its Task 19)
+	.elseif .def NTTST	; (system/main.asm)
 RPNOTE	= 1
 	.endif
 	.endif
@@ -177,9 +178,9 @@ dl_lp	sta WSYNC
 	txa
 	and #7
 	bne dl_nt
-	.ifdef ROM		; (the cartridge: START only while GTIA's console
-	lda #2			; port is trusted, INOK bit 1; the flow-first
-	bit INOK		; plan's Task 17)
+	.ifdef INOKS		; (START only while GTIA's console port is
+	lda #2			; trusted, INOK bit 1; the flow-first plan's
+	bit INOK		; Tasks 17, 19)
 	beq dl_ns
 	.endif
 	lda CONSOL
@@ -950,8 +951,8 @@ arm	lda #0
 	sta HARMED
 	sta SLATCH
 	sta HSEL
-	.ifdef ROM		; NOIN (the cartridge, INOK: the flow-first plan's
-	lda INOK		; Task 17, F1 per wait): no input left that can
+	.ifdef INOKS		; NOIN (INOK: the flow-first plan's Tasks 17,
+	lda INOK		; 19, F1 per wait): no input left that can
 	and #7			; go on (every group untrusted or held), so the
 	bne am_in		; result goes on by itself after three rounds of
 	ldx CONTVEC+1		; its sound, AUTON's count (pass, report, partial);
@@ -983,8 +984,8 @@ inputs	lda TRIG0
 inputs	jsr joyc
 	.endif
 	sta INB
-	.ifdef ROM		; (the cartridge: each group only while INOK trusts
-	lda #2			; it, the flow-first plan's Task 17: the console
+	.ifdef INOKS		; (each group only while INOK trusts it, the
+	lda #2			; flow-first plan's Tasks 17, 19: the console
 	bit INOK		; keys while GTIA's console port answered at the
 	beq in_nc		; boot and none was held, bit 1)
 	.endif
@@ -994,7 +995,7 @@ inputs	jsr joyc
 	ora INB
 	sta INB
 in_nc
-	.ifdef ROM		; (the keyboard while POKEY's IRQST and timer 2
+	.ifdef INOKS		; (the keyboard while POKEY's IRQST and timer 2
 	lda INOK		; answered and no key was held, bit 0: with POKEY
 	lsr			; out SKSTAT and KBCODE read the bus)
 	bcc in_x
@@ -1025,8 +1026,8 @@ in_kb	.byte 1, 2, 4, 8
 ; where a held stick must not count. Left and right are left out: they are
 ; the paddles' triggers. Keeps X.
 	.ifndef FIREONLY
-	.ifdef ROM
-; (The cartridge, INOK: the flow-first plan's Task 17. The sticks are read
+	.ifdef INOKS
+; (INOK: the flow-first plan's Tasks 17, 19. The sticks are read
 ; only while the PIA is proved and none was held, bit 2; fire while GTIA's
 ; console port is trusted, bit 1. With neither the keyboard nor the
 ; console keys left, bits 0 and 1 clear, left or right goes on: the

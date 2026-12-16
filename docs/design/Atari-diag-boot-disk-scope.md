@@ -139,7 +139,8 @@ Every piece loads at $0900 and ends by $1BFF unless it says otherwise.
 | `ROM` | test 1 (until 0.16 the results page too, as on the cartridge) | 8K | 4.5K |
 | `RESULTS` | the results page and the final code, with test 1's ROM lines (0.16) | 8K | 4.25K |
 | `MENU` | the menu | 8K | 2.5K |
-| `INPUT` | tests 2 and 3, keyboard and console keys | 8K | 4.5K |
+| `INPUT` | test 2, the keyboard (tests 2 and 3 until 0.16.27) | 8K | 4.5K |
+| `CONSOLE` | test 3, the console keys (0.16.27: the 12th piece, after `RESULTS`; `INPUT` had no room for INOK's reads with both) | 8K | 4K |
 | `PORTS` | tests 4 and 5, joysticks and paddles | 8K | 3.5K |
 | `SOUND` | test 6, POKEY; with 16K or more it also loads `HELLO` for item 7 | 8K | 3.5K |
 | `HELLO` | the "hello" recording (7.25K of data) | 16K | 7.25K, above $2000 |

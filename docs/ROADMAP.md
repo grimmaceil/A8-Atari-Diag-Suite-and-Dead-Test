@@ -106,14 +106,21 @@ words on the speaker, the final review), and takes their colour table and the sp
   with neither START nor a key left; a test whose part is out says `NOT TESTED (PART)` with the
   notice; tests 2-6 run with no frame clock, a frame counted by the processor; test 6 asks
   timer 4 too, item 8; test 7 `NOT TESTED (NO PICTURE)` with no picture, and in a bank of its own,
-  116: no known gap left; built, for the next deploy, v0.16.26).
+  116: no known gap left; deployed, v0.16.26), 19 (the tapes and disks read a key only after its
+  chip answers, skip a key held from the start and say `NOT TESTED` with a part out, where they
+  have room: the 16k and 32k+ tapes, `diag-8k-05-sound`, `diag-controls`, the memory test, the
+  boot disk but its ROM test's piece; frames counted by the processor with no clock on every
+  tape and disk; test 3 a disk piece of its own; built, for the next deploy, v0.16.27).
   Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.25 (Task 17: the suite reads a key only after its chip answers). Task 18
-  is built, with its review's fix round 1 (checks and docs; the image as built), not yet
-  deployed: the next deploy is v0.16.26.
-- **Next:** Task 18's re-review and deploy (v0.16.26: no known gap), then Tasks 19-22: the tapes
-  and disks (Task 18's ways there where they have room), test 1 with the PIA bad, the suite's
-  picture and GTIA, done. For Mike's hands (Task 18, the cartridge): on the MiSTer with "POKEY
+- **On `_diag`:** v0.16.26 (Task 18: every test ends by an input that works). Task 19 is built,
+  not yet deployed: the next deploy is v0.16.27.
+- **Next:** Task 19's review and deploy (v0.16.27), then Tasks 20-22: test 1 with the PIA bad,
+  the suite's picture and GTIA, done. For Mike's hands (Task 19, the tapes and disks; the
+  MiSTer, or his 800 and 800XL by SIO2PC): the 32k+ tape with "GTIA out" on a 400/800 setting:
+  the RAM summary goes on by itself (it stopped there), test 3 says `NOT TESTED (GTIA)`; the boot
+  disk there: the RAM summary goes on, then test 1's result waits (its piece has no room: the
+  coordinator's question); hold START from switching on (32k+ tape, boot disk): three pews and
+  orange flashes, `HELD: START` on the RAM test's row 21, and the run goes on to test 1. For Mike's hands (Task 18, the cartridge): on the MiSTer with "POKEY
   out" after the dead test, tests 2 and 5 say `NOT TESTED (POKEY)` with the notice, 3, 4 and 7
   run by START, SELECT and the stick, 6 fails; with "GTIA out" (no picture) the keyboard test
   ends by a joystick pushed up or down; with "VCOUNT stuck" (no picture) tests 2-6 run by sound
@@ -226,7 +233,7 @@ Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test scr
 - **D3, before v0.16 ships:**
   - **FX1, a dead timer 4 with good RAM:** POKEY BAD with the pass tune; stage A tests timer 4 (R39 reversed, decided).
   - **FX2, a hand-over with bad RAM when the PIA is out:** on a random bus a key, or GTIA out's random START, hands a bad-RAM machine to the suite, even with no RAM at all. One PIA check at `handover`; safe on an XL/XE. Until phase 1, a bad PIA means no key goes on (decided).
-  - **FX3, the suite with VCOUNT stuck:** its frame wait never ends. Confirmed on the XL/XE. Built (Task 8): every frame wait counted; a test that times by frames fails with its sound, `NO FRAME CLOCK` where there is a picture; `diag-8k-03-input` and `diag-8k-memtest` have no room and keep the old waits (gap row FX3).
+  - **FX3, the suite with VCOUNT stuck:** its frame wait never ends. Confirmed on the XL/XE. Built (Task 8): every frame wait counted; a test that times by frames fails with its sound, `NO FRAME CLOCK` where there is a picture; `diag-8k-03-input` and `diag-8k-memtest` have no room and keep the old waits (gap row FX3). Since the flow-first plan's Tasks 18-19 a frame counted by the processor instead, never a fail, on every image (`diag-8k-03-input` too); `diag-8k-memtest`'s sweep keeps its old wait.
   - **FX5, the suite after a dead-test chip fault:** it says ALL PASSED. Wider than first seen (POKEY out, timer 4, the PIA). Built (Task 10): the cartridge's suite runs the quick chip probes again after its RAM test, from a bank of their own; a bad one is `RAM PASSED  <part> BAD` (named with the RAM failed too), its code, `FAIL` on the menu's line 0, and a fault at the end; GTIA's probe can't be passed by a GTIA that isn't there; the RAM formats keep what they have (gap rows FX5, FX5-S).
   - **FX6, the fault core's docs:** rows that promise what the default core doesn't do, per machine.
   - **FX7, the with-RAM CRC-8 second pass** (decided: now).

@@ -93,12 +93,13 @@ rm_ok
 ; chirp's next, so nothing is put back after; lr_pass sets S. NOSHORT:
 ; left out (no room). The boot disk does it in its boot sectors
 ; (disk/boot.asm), before the RAM piece loads.
-; ROM: not here (the cartridge reads no input before its chip answers:
-; test 2's bank's inboot, after the PIA's probe below; the flow-first
-; plan's Task 17).
+; INOKS: not here (no input is read before its chip answers: the sample,
+; insamp.asm, after the probes below: the cartridge's test 2 bank's inboot,
+; the flow-first plan's Task 17; a tape's or disk's inset, display.asm, its
+; Task 19).
 	.ifndef NOSHORT
 	.ifndef DISK
-	.ifndef ROM
+	.ifndef INOKS
 	icl '../common/stuck.asm'
 	.endif
 	.endif
@@ -535,6 +536,11 @@ ib_cp	lda ib_src,x
 	rol
 	sta PIABAD
 	.endif
+	.ifndef ROM		; a tape's or disk's INOK and the inputs held now
+	.ifdef INOKS		; (display.asm's inset: the flow-first plan's Task
+	jsr inset		; 19; the cartridge's: its inboot, above). Nothing
+	.endif			; before this reads an input; detect's PAL flag
+	.endif			; and every read after it go by INOK
 	jsr detect		; the machine (display.asm)
 	.ifndef NORAMK		; (the 8K memory test: main RAM is all there is)
 	lda MACHINE		; a 400/800: no more RAM, and port B is joystick

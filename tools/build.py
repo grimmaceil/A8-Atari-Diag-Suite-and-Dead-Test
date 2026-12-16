@@ -126,9 +126,14 @@ STAB = {'PASSES': 1}
 # image but those pia_report names (no room), which keep v0.16's way.
 PIA = {'PIACHK': 1}
 # BAREVC: an image with no room for the counted frame waits (D3's FX3:
-# system/common.asm's vsync and a test's fail with no frame clock, tape2's
-# sweep) keeps the old ones, which never end with VCOUNT stuck; frame_report
-# prints which.
+# tape2's sweep; the system tests' vsync counts its frames everywhere since
+# the flow-first plan's Task 19, and with no frame clock a frame the CPU
+# counts, never a fail) keeps the old one, which never ends with VCOUNT
+# stuck; frame_report prints which.
+# NOINOK (the flow-first plan's Task 19): an image or piece with no room
+# for INOK's reads (each input read only once its chip answered, a group
+# held at the boot dropped, the tests' NOT TESTED and endings: Tasks 17-18)
+# keeps v0.16's reads; input_report prints which.
 # NONOTE: an image with no room for the notice, "not complete" (long,
 # short, long: defs.asm's NOTICE, its three kinds in report.asm's tone
 # table: the signals' Task 13) keeps v0.16's start-up chirp there;
@@ -155,18 +160,20 @@ PIA = {'PIACHK': 1}
 # an interrupt enabled just before its cli; 8 bytes) keeps v0.16's PORTB
 # $FF; pbchk_report prints which.
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: main RAM; no PIACHK:
-          {'NORAMK': 1, 'NOTICKS': 1}),                   # no room, nor the chirp's ticks)
+          {'NORAMK': 1, 'NOTICKS': 1, 'NOINOK': 1}),      # no room, nor the chirp's ticks,
+                                                          # nor INOK)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
           dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,     # XL/XE replacements' names, nor
-               V16CODES=1, NOTICKS=1)),                 # PIACHK, nor the new codes, nor the
-                                                        # chirp's ticks)
-         ('system', 'diag-8k-03-input', ['main.asm'],     # (8K: no room for the
-          dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1, BAREVC=1,     # counted frame waits, nor
-               NONOTE=1)),                                        # PIACHK, nor the notice)
-         ('system', 'diag-8k-04-ports', ['main.asm'],
-          dict(S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
+               V16CODES=1, NOTICKS=1, NOINOK=1)),       # PIACHK, nor the new codes, nor the
+                                                        # chirp's ticks, nor INOK)
+         ('system', 'diag-8k-03-input', ['main.asm'],     # (8K: no room for
+          dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1,       # PIACHK, nor the notice,
+               NONOTE=1, NOINOK=1)),                     # nor INOK)
+         ('system', 'diag-8k-04-ports', ['main.asm'],     # (8K: no room for INOK)
+          dict(S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1, NOINOK=1)),
          ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1)),
-         ('system', 'diag-8k-06-video', ['main.asm'], dict(S8, TAPENO=6, WANT_GTIA=1)),  # (no PIACHK)
+         ('system', 'diag-8k-06-video', ['main.asm'],     # (no PIACHK, nor INOK)
+          dict(S8, TAPENO=6, WANT_GTIA=1, NOINOK=1)),
          ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
          ('system', 'diag-16k-02-system', ['main.asm'],
           dict(ALL7, **N16, **C8, **STAB, **PIA, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
@@ -179,7 +186,8 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: mai
                                                   'FIREONLY': 1, 'NOSHORT': 1,
                                                   'BAREVC': 1,     # (8K: no room, nor PIACHK,
                                                   'V16CODES': 1,   # nor the new codes, nor
-                                                  'NOTICKS': 1}),  # the chirp's ticks)
+                                                  'NOTICKS': 1,    # the chirp's ticks, nor
+                                                  'NOINOK': 1}),   # INOK)
          ('bounce', 'diag-16k-memtest', [], dict(N16, **PIA, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
 # CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines. (Not
@@ -527,7 +535,10 @@ def build_car(fast):
     f = {'FAST': 1} if fast else {}
     pre = 'cart8m'                  # (the code banks' names in build/)
     fonts()
-    me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, OWNFONT=1, **f), '', img=True)
+    me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, OWNFONT=1, NOINOK=1, **f),
+                      '', img=True)     # (NOINOK: its image a bank, 31 pages; INOK's reads
+                                        # take 4 more, the 1K font's alignment, and move every
+                                        # bank after it: the flow-first plan's Task 19)
     mempg = -(-len(me[0].read_bytes()) // 256)
     deadbk = CARMEMBK + -(-mempg // CARDATAPG)   # the dead test: after the memory test
     rbanks, rsyms = rid_layout(deadbk)
@@ -1725,15 +1736,16 @@ def build_disk(fast, out=None):
     def pieces():
         mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1,  # (no
                                                             V16CODES=1,    # PIACHK, nor the new
-                                                            NOPBCHK=1))    # codes, nor the
-        return {'RAM8': BUILD / 'disk-ram8.bin',                           # loader's port B
-                                                                           # check: no room)
+                                                            NOPBCHK=1,     # codes, nor the
+                                                            NOINOK=1))     # loader's port B check,
+        return {'RAM8': BUILD / 'disk-ram8.bin',                           # nor INOK: no room)
                 'RAM16': build_one16('disk-ram16', dict(f, **PIA, DISK=1), '',
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
                 'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (8K: no room for the
                               V16CODES=1, NOSPKERR=1,   # XL/XE replacements' names, nor
-                              NOCRUMB=1, NOPBCHK=1),    # the new codes: 3 bytes free; they
+                              NOCRUMB=1, NOPBCHK=1,     # INOK's reads, 173 bytes for 69,
+                              NOINOK=1),                # nor the new codes: 3 bytes free; they
                                                         # take 112 more; nor its loader's
                                                         # low tone on the speaker, 9; nor
                                                         # test 1's crumb, 5; nor the
@@ -1743,7 +1755,11 @@ def build_disk(fast, out=None):
                                                         # codes: it has the room, so test 1's
                                                         # own result, ROM's, and the final's
                                                         # differ on the boot disk)
-                'INPUT': system('INPUT', WANT_KB=1, WANT_CON=1),
+                'INPUT': system('INPUT', WANT_KB=1),
+                'CONSOLE': system('CONSOLE', WANT_CON=1),   # (test 3: out of INPUT, the
+                                                        # flow-first plan's Task 19: its
+                                                        # INOK reads with test 2 took 142
+                                                        # bytes more than it had)
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),
                 'VIDEO': system('VIDEO', WANT_GTIA=1),
@@ -1865,7 +1881,7 @@ def build_diskset(fast):
         mkatr.plain(BUILD / f'{n}.atr', [tape(n)])
         out.append(BUILD / f'{n}.atr')
     build('tape1', 'dset-ram', ['main.asm', 'stage2.asm'],      # (as the tape's: no room for
-          dict(f, NORAMK=1, DSKLD=1, NOTICKS=1), '',            # the chirp's ticks; nor, its
+          dict(f, NORAMK=1, DSKLD=1, NOTICKS=1, NOINOK=1), '',  # the chirp's ticks, nor INOK; nor, its
           first={'NOVER2': 1})          # part 1 full at v0.16.1, for a two-digit build number:
                                         # from v0.16.10 its title leaves the version out)
     s2 = tape('dset-ram-part2')
@@ -1918,28 +1934,58 @@ FRAMEIMGS = {'diag-8k-03-input': 'diag-8k-03-input', 'diag-8k-04-ports': 'diag-8
              'diag-16k-02-system': 'diag-16k-02-system', 'diag-16k-03-hello': 'diag-16k-03-hello',
              'diag-controls': 'diag-controls', 'diag-32k-xl-xe.sys': 'diag-32k-xl-xe',
              'dset-sound16': "the disk set's sound disk (16K)",
-             'disk-input': "the boot disk's INPUT", 'disk-ports': 'PORTS', 'disk-sound': 'SOUND',
+             'disk-input': "the boot disk's INPUT", 'disk-console': 'CONSOLE',
+             'disk-ports': 'PORTS', 'disk-sound': 'SOUND',
              'cart8m-syskb': "the cartridge's test 2 bank", 'cart8m-sysb': 'bank 2'}
-# (the cartridge's: VS_CPU, vsync's frame counted by the CPU with no clock, never a fail:
-# the flow-first plan's Task 18)
 
 
 def frame_report():
-    """D3's FX3, printed: the images given BAREVC (TAPES: no room) keep
-    the old frame waits (and the disk set's disks of them: the same
-    programs); every other counts them. And of FRAMEIMGS, those where a
-    test fails with no frame clock and says NO FRAME CLOCK on its result
-    line (tnoclk in its labels), and any that don't."""
+    """D3's FX3 and the flow-first plan's Tasks 18-19, printed: every image
+    with a test that times by frames (FRAMEIMGS) counts its frame waits
+    and, with no frame clock (VCOUNT stuck, no ANTIC), counts a frame by the
+    CPU (system/common.asm's vsync, VS_CPU): never a fail, never a wait for
+    ever (until Task 19 a tape's or disk's test failed, NO FRAME CLOCK, and
+    BAREVC's diag-8k-03-input waited for good). The long memory test's sweep
+    (tape2) counts its waits but where TAPES gives BAREVC (no room). Stops
+    the build if one of FRAMEIMGS lacks VS_CPU."""
     bare = [n for _, n, _, d in TAPES if d.get('BAREVC')]
-    have = {n: 'TNOCLK' in labels(BUILD / f'{n}.lab') for n in FRAMEIMGS}
-    cpu = {n: 'VS_CPU' in labels(BUILD / f'{n}.lab') for n in FRAMEIMGS}
-    print("the frame waits counted (FX3): every image but " + ' and '.join(bare)
-          + " (and their disks in the disk set): no room, the old waits; a test with no frame "
-          'clock fails, NO FRAME CLOCK on its result line: '
-          + ', '.join(w for n, w in FRAMEIMGS.items() if have[n])
-          + '; a frame counted by the CPU instead, never a fail (the flow-first plan\'s Task '
-          '18): ' + ', '.join(w for n, w in FRAMEIMGS.items() if cpu[n])
-          + ''.join(f'; neither: {w}' for n, w in FRAMEIMGS.items() if not have[n] and not cpu[n]))
+    no = [w for n, w in FRAMEIMGS.items() if 'VS_CPU' not in labels(BUILD / f'{n}.lab')]
+    if no:
+        sys.exit(f"frame_report: no CPU-counted frame (vsync's VS_CPU) in {', '.join(no)}")
+    print("the frame waits counted, with no frame clock a frame counted by the CPU, never a fail "
+          "(D3's FX3; the flow-first plan's Tasks 18, 19): " + ', '.join(FRAMEIMGS.values())
+          + "; the long memory test's sweep counted but in " + ' and '.join(bare)
+          + ' (no room: the old wait, which never ends with VCOUNT stuck; and its disk)')
+
+
+# The flow-first plan's Task 19: every image or piece with the reporter
+# (CODEIMGS, report.asm's inputs: every wait reads through it), by build/'s
+# name. NOINOK (TAPES, build_disk, build_car's long memory test: no room)
+# keeps v0.16's reads; each that has INOK sets it at its boot (the
+# cartridge's test 2 bank's inboot; a tape's or disk's inset, display.asm,
+# the boot disk's menu piece on an 8K machine) or takes it from the part
+# that did (the 32k+ tape's system tests, the boot disk's pieces).
+
+
+def input_report():
+    """The flow-first plan's Task 19, printed: the images and pieces that
+    read each input only once its chip answered and drop a group held at
+    the boot, whose tests say NOT TESTED with their part out and end by an
+    input the fault leaves (INOK: INOKS in their labels; Tasks 17-18), and
+    those given NOINOK, which keep v0.16's reads (the console keys and fire
+    read with GTIA out: a 400/800's bus reads START held; a key held from
+    power-on waits for good). And the boot disk's loader's dl_in (DLOK).
+    Stops the build if a piece of the boot disk reads INOK (DLOK) without
+    INOKS, or the two disagree."""
+    have, old = [], []
+    for n, w in CODEIMGS.items():
+        lab = labels(BUILD / f'{n}.lab')
+        (have if 'INOKS' in lab else old).append(w)
+        if ('DLOK' in lab) != ('INOKS' in lab and 'DL_SRC' in lab):
+            sys.exit(f"input_report: {n}: its loader's DLOK and INOKS disagree")
+    print("each input read only once its chip answered, a held one dropped (INOK: the flow-first "
+          "plan's Tasks 17, 19): " + ', '.join(have) + "; not (no room, v0.16's reads): "
+          + ', '.join(old) + ' (and their disks in the disk set)')
 
 
 # D3's FX9 (PIACHK, above): the images whose own boot (boot.asm) draws the
@@ -1970,8 +2016,8 @@ PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
 NOPIA = {'diag-memtest-cart', 'diag-8k-01-ram', 'dset-ram', 'diag-8k-02-rom', 'diag-8k-03-input',
          'diag-8k-06-video', 'diag-8k-memtest', 'disk-ram8'}
 PIAPARTS = ('cart8m-sysa', 'cart8m-sysb', 'cart8m-syskb', 'cart8m-sysc', 'diag-32k-xl-xe.sys',
-            'disk-menu', 'disk-rom', 'disk-results', 'disk-input', 'disk-ports', 'disk-sound',
-            'disk-video')
+            'disk-menu', 'disk-rom', 'disk-results', 'disk-input', 'disk-console', 'disk-ports',
+            'disk-sound', 'disk-video')
 
 
 def pia_report():
@@ -2001,8 +2047,8 @@ NOTEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-sound16': "the disk set's so
             'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
             'cart8m-sysc': "test 7's bank",
             'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
-            'disk-menu': 'MENU', 'disk-input': 'INPUT', 'disk-ports': 'PORTS',
-            'disk-sound': 'SOUND', 'disk-video': 'VIDEO'}
+            'disk-menu': 'MENU', 'disk-input': 'INPUT', 'disk-console': 'CONSOLE',
+            'disk-ports': 'PORTS', 'disk-sound': 'SOUND', 'disk-video': 'VIDEO'}
 
 
 def note_report():
@@ -2051,8 +2097,8 @@ CODEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8
             'cart8m-sysc': "the cartridge's test 7 bank",
             'diag-memtest-cart': "the cartridge's long memory test",
             **{f'disk-{p.lower()}': f"the boot disk's {p}"
-               for p in ('RAM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'PORTS', 'SOUND',
-                         'VIDEO', 'MEM')}}
+               for p in ('RAM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'CONSOLE', 'PORTS',
+                         'SOUND', 'VIDEO', 'MEM')}}
 
 
 def codes_report():
@@ -2090,8 +2136,8 @@ SPKIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k
            'diag-memtest-cart': "the cartridge's long memory test",
            'disk-boot': "the boot disk's boot", 'dset-boot': "the disk set's boot",
            **{f'disk-{p.lower()}': f"the boot disk's {p}"
-              for p in ('RAM8', 'RAM16', 'MENU', 'ROM', 'RESULTS', 'INPUT', 'PORTS', 'SOUND',
-                        'VIDEO', 'MEM')}}
+              for p in ('RAM8', 'RAM16', 'MENU', 'ROM', 'RESULTS', 'INPUT', 'CONSOLE', 'PORTS',
+                        'SOUND', 'VIDEO', 'MEM')}}
 
 
 def pbchk_report():
@@ -2305,6 +2351,7 @@ def make(a):
     clock_report()
     twice_report()
     frame_report()
+    input_report()
     pia_report()
     note_report()
     codes_report()

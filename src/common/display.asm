@@ -32,9 +32,9 @@ detect	lda #0
 	bne dt_pal
 	inc MACHINE
 dt_pal
-	.ifdef ROM		; (the cartridge: GTIA's flag only while INOK trusts
-	lda #2			; its console port, bit 1, the flow-first plan's
-	bit INOK		; Task 17: a GTIA that isn't there reads the bus;
+	.ifdef INOKS		; (GTIA's flag only while INOK trusts its console
+	lda #2			; port, bit 1, the flow-first plan's Tasks 17,
+	bit INOK		; 19: a GTIA that isn't there reads the bus;
 	beq dt_x		; else dprereq judges PAL by VCOUNT's top)
 	.endif
 	lda PAL			; bits 1-3 are 0 on PAL
@@ -64,7 +64,7 @@ dp_v2	dex
 	bne dp_vc
 	dey
 	bne dp_vc
-	.ifdef ROM		; GTIA's PAL flag not read (detect, INOK bit 1
+	.ifdef INOKS		; GTIA's PAL flag not read (detect, INOK bit 1
 	lda #2			; clear): PAL by VCOUNT's top, 155 (NTSC 130)
 	bit INOK
 	bne dp_pf
@@ -262,12 +262,20 @@ pagebank rol
 	rts
 	.endif
 
-	.ifdef PIACHK		; boot.asm's PIA check (D3's FX9): P_PIAF's macro
-	icl '../deadtest/probe.asm'	; (piachk.asm needs it first; the
-	.ifdef ROM		; cartridge's boot uses it itself, before
-DDRA	= $D300			; its set-up: no piachk in its bank 0)
+	.if [.def PIACHK] .or [.def INOKS]	; the probes' macros: P_PIAF
+	icl '../deadtest/probe.asm'	; (piachk.asm), P_GTIA (inset), P_TIMER
+	.endif				; (a tape's test 6, t_pok.asm)
+	.ifdef PIACHK		; boot.asm's PIA check (D3's FX9; the cartridge's
+	.ifdef ROM		; boot uses P_PIAF itself, before its set-up: no
+DDRA	= $D300			; piachk in its bank 0)
 DDRB	= $D301
 	.else
 	icl '../common/piachk.asm'
+	.endif
+	.endif
+
+	.ifdef INOKS
+	.ifndef ROM		; (the cartridge: test 2's bank's inboot)
+	icl '../common/inset.asm'
 	.endif
 	.endif

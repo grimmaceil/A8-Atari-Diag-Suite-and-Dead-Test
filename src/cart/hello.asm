@@ -104,10 +104,9 @@ hl_off	sta AUDC1,x
 	lda SCRON		; the screen back ($22 if the text is on)
 	sta DMACTL
 	ldx #180		; the answer: about 3 s, then all of it again
-hl_key	jsr tframe		; (timed by frames: with no frame clock, test 6
-				; fails here, item 8: common.asm's tframe; the
-				; cartridge: frames the CPU counts, the flow-first
-				; plan's Task 18)
+hl_key	jsr tframe		; (timed by frames: with no frame clock frames the
+				; CPU counts, common.asm's vsync: the flow-first
+				; plan's Tasks 18, 19)
 	jsr hl_ans
 	bne hl_got
 	dex
@@ -134,9 +133,9 @@ hl_ans	lda SLATCH		; START during a pause
 	bcs an_y
 	lsr
 	bcs an_n
-	.ifdef ROM		; (the cartridge: the console keys and the
-	lda #2			; keyboard only while INOK trusts them, the
-	bit INOK		; flow-first plan's Task 17. No count to going
+	.ifdef INOKS		; (the console keys and the keyboard only while
+	lda #2			; INOK trusts them, the flow-first plan's Tasks
+	bit INOK		; 17, 19. No count to going
 	beq an_kb		; on by itself here: test 6's voices asked first,
 	.endif			; and with no input left their question left
 	lda CONSOL		; the test, system/common.asm's yesno)
@@ -145,7 +144,7 @@ hl_ans	lda SLATCH		; START during a pause
 	lsr
 	bcc an_n		; SELECT
 an_kb
-	.ifdef ROM
+	.ifdef INOKS
 	lda INOK
 	lsr
 	bcc an_0

@@ -122,9 +122,8 @@ NEEDYN	= 1
 	.endif
 	.ifdef WANT_KB		; common.asm's tframe: the tests that time by
 NEEDNC	= 1			; frames (2-5, and 6's sampled "hello"): with no
-	.elseif .def WANT_CON	; frame clock they fail (vsync's NOCLK; on the
-				; cartridge a frame counted by the CPU instead)
-NEEDNC	= 1
+	.elseif .def WANT_CON	; frame clock, a frame counted by the CPU (vsync's
+NEEDNC	= 1			; NOCLK; the flow-first plan's Tasks 18, 19)
 	.elseif .def WANT_JOY
 NEEDNC	= 1
 	.elseif .def WANT_PAD
@@ -139,12 +138,16 @@ NEEDVS	= 1
 	.elseif .def MENUCODE
 NEEDVS	= 1
 	.endif
-	.ifdef NEEDNC		; and where the image has room for the counts (not
-	.ifndef BAREVC		; BAREVC, build.py's: diag-8k-03-input), the
-	.ifndef ROM		; fail and its NO FRAME CLOCK (tnoclk, tline). Not
-CLKFAIL	= 1			; the cartridge: its vsync counts a frame by the CPU
-	.endif			; with no clock, never a fail (common.asm; the
-	.endif			; flow-first plan's Task 18)
+	.ifdef INOKS		; common.asm's ntpart and putnr: a test whose part
+	.if [.def WANT_KB] .or [.def WANT_CON] .or [.def WANT_JOY] .or [.def WANT_PAD] .or [.def WANT_GTIA]
+NTTST	= 1			; is out says NOT TESTED (PART) (the flow-first
+NEEDNT	= 1			; plan's Tasks 18, 19): where a test that can be
+	.elseif .def MENUCODE	; (2-5, 7: NTTST), and the menu's and the results
+				; page's lines
+NEEDNT	= 1
+	.elseif .def RESPAGE
+NEEDNT	= 1
+	.endif
 	.endif
 	.ifdef WANT_ROM		; the ROM test checks this program's own copy too
 	.ifndef ROM		; (t_rom.asm's selfchk): a tape or disk piece on its
@@ -306,6 +309,13 @@ wm_ok	lda DISPOK		; (a key at the RAM summary: the picture is seen)
 	lda XREQ
 	.ifdef MENUPC
 	bpl wm_m
+	.ifdef INOKS		; (an 8K machine: RAM8 has no room to set INOK,
+	lda RAMTOP		; so it is set here, the held inputs sampled: the
+	cmp #$40		; flow-first plan's Task 19; 16K and up, RAM16's
+	bcs wm_p		; boot did, display.asm's inset)
+	jsr inset
+wm_p
+	.endif
 	jmp trun		; $80: the power-on start
 wm_m	bne wm_t
 	jmp menu		; 0: the menu
@@ -331,7 +341,7 @@ xgo	sta XREQ		; A = 1-9: the piece that has it, at LOAD+6
 	tax
 	lda #6
 	jmp dchain
-tpiece	.byte P_ROM, P_INPUT, P_INPUT, P_PORTS, P_PORTS, P_SOUND, P_VIDEO
+tpiece	.byte P_ROM, P_INPUT, P_CONS, P_PORTS, P_PORTS, P_SOUND, P_VIDEO
 	.byte P_MEM, P_RESULTS
 xram	ldx #P_RAM8		; the RAM piece for this machine, again (its
 	lda RAMTOP		; LOAD+9)
@@ -480,6 +490,12 @@ ch_nk
 DLFETCH	= 1
 	.endif
 	icl '../disk/dload.asm'
+	.ifdef MENUPC		; (INOK on an 8K machine: warm, above)
+	.ifdef INOKS
+	icl '../deadtest/probe.asm'	; (P_GTIA: macros only)
+	icl '../common/inset.asm'
+	.endif
+	.endif
 	.elseif .not .def CHAIN
 	icl '../common/display.asm'
 

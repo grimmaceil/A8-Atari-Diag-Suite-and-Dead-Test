@@ -37,14 +37,15 @@ t_gtia	lda #7
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage
-	.ifdef ROM
+	.ifdef INOKS
 	jsr ntchk		; no picture: NOT TESTED (NO PICTURE)
 	.else
 	lda DISPOK
 	bne gt_go
 	jmp tend
+gt_go
 	.endif
-gt_go	PRINT 4, 0, s_glum
+	PRINT 4, 0, s_glum
 	PRINT 8, 0, s_ghue
 	PRINT 23, 0, s_gq
 	lda #<s_vntsc
@@ -204,7 +205,7 @@ gs_hp	sta HPOSP0,x		; P0-P3, 20 color clocks apart
 	bne gt_ans
 	jmp gt_lp
 gt_ans
-	.ifdef ROM
+	.ifdef INOKS
 	sta GTANS
 	.endif
 	cmp #2
@@ -220,7 +221,7 @@ gs_off	sta HPOSP0,x
 	bpl gs_off
 	lda #$22
 	sta DMACTL
-	.ifdef ROM		; not answered (NOIN): out (tnoans)
+	.ifdef INOKS		; not answered (NOIN): out (tnoans)
 	lda GTANS
 	cmp #3
 	bne gt_p2

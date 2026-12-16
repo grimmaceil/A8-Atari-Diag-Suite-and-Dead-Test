@@ -8612,8 +8612,11 @@ def static_suite_piachk():
     machine line (build.py's PIABOOT), where build.py gives it PIACHK (all
     but NOPIA's, no room), the suite's PIA check (common/piachk.asm) comes
     just before the machine test: JSR PIACHK, then only its carry's store
-    (LDA #0, ROL, STA PIABAD), then JSR DETECT, each JSR to its label's
-    address; and in NOPIA's images no JSR PIACHK at all. The cartridge's
+    (LDA #0, ROL, STA PIABAD), then (an image with INOK: the flow-first
+    plan's Task 19) JSR INSET (display.asm: INOK and the inputs held, no
+    PIA write: PORTA read only with the PIA proved), then JSR DETECT, each
+    JSR to its label's address; and in NOPIA's images no JSR PIACHK at
+    all. The cartridge's
     bank 0 (the flow-first plan's Task 7: static_cart_pia) has its own.
     Read from each image's listing (build/<name>.lst, lst_code)."""
     import build
@@ -8634,12 +8637,13 @@ def static_suite_piachk():
                 bad.append(f'{n}: JSR PIACHK at ${code[calls[0]][0]:04X}, but build.py has no '
                            f'room for it there (NOPIA)')
             continue
-        want = [('JSR', 'PIACHK'), ('LDA', '#0'), ('ROL', ''), ('STA', 'PIABAD'), ('JSR', 'DETECT')]
+        want = [('JSR', 'PIACHK'), ('LDA', '#0'), ('ROL', ''), ('STA', 'PIABAD'),
+                *([('JSR', 'INSET')] if 'INSET' in lab else []), ('JSR', 'DETECT')]
         if len(calls) != 1 or len(dets) != 1:
             bad.append(f'{n}: {len(calls)} JSR PIACHK and {len(dets)} JSR DETECT, not one each')
             continue
-        got = [(m, a.upper()) for _, m, a in code[calls[0]:calls[0] + 5]]
-        if got != want or dets[0] != calls[0] + 4:
+        got = [(m, a.upper()) for _, m, a in code[calls[0]:calls[0] + len(want)]]
+        if got != want or dets[0] != calls[0] + len(want) - 1:
             bad.append(f'{n}: after JSR PIACHK {got[1:]}, not {want[1:]}')
             continue
         img = (BUILD / f'{n}.bin').read_bytes()
@@ -8651,7 +8655,8 @@ def static_suite_piachk():
                 bad.append(f'{n}: ${pc:04X} is {op.hex()}, not JSR {name} (${lab[name]:04X})')
         have.append(n)
     print(f"the suite's PIA check just before its machine test (FX9: JSR PIACHK, its carry to "
-          f"PIABAD, JSR DETECT; the cartridge's bank 0: P_PIAF before any write but PACTL's, "
+          f"PIABAD, INOK's JSR INSET where it is, JSR DETECT; the cartridge's bank 0: P_PIAF "
+          f"before any write but PACTL's, "
           f"the set-up and the machine test on its ok way): {len(have)} images, none in the "
           f'{len(build.NOPIA)} without room: {"PASS" if not bad else "FAIL"}')
     for m in bad:

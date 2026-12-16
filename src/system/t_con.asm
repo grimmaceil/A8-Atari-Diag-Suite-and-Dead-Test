@@ -2,10 +2,10 @@
 ;   items 1-3: START, SELECT, OPTION not seen (it waits for all three, or for
 ;              a keyboard key or joystick fire when one of them is dead)
 ;   item 4: the speaker tone not heard (it repeats until the answer)
-;   item 8: no frame clock: the keys are looked at a frame at a time, so
-;           without one it fails at once (common.asm's tframe; the
-;           cartridge: a frame the CPU counts, never a fail)
-; The cartridge (the flow-first plan's Task 18): GTIA's console port out
+;   (the keys are looked at a frame at a time: with no frame clock a frame
+;   the CPU counts, never a fail: common.asm's vsync, the flow-first plan's
+;   Tasks 18, 19; before, item 8, NO FRAME CLOCK)
+; INOKS (the flow-first plan's Tasks 18, 19): GTIA's console port out
 ; (INOK bit 1, none held: ntpart), NOT TESTED (GTIA); a key goes on only
 ; while POKEY's keyboard answers (bit 0), and with no input left to go on
 ; with, NOIN (tnoin).
@@ -16,7 +16,7 @@ t_con	lda #3
 	lda #<s_t3
 	ldy #>s_t3
 	jsr tpage
-	.ifdef ROM
+	.ifdef INOKS
 	jsr ntchk		; GTIA's console port out: NOT TESTED (GTIA)
 	.endif
 	PRINT 5, 0, s_con1
@@ -26,7 +26,7 @@ t_con	lda #3
 	sta CONSEEN
 	jsr waitrel
 	jsr joyc		; (a stick held now doesn't count)
-co_lp	jsr tframe		; (no frame clock: a fail, out of here)
+co_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	lda CONSOL		; seen = pressed at least once
 	eor #7
 	and #7
@@ -52,14 +52,14 @@ co_t	lda CONSEEN
 	jsr joyc		; joystick fire: as a key (no keyboard)
 	lsr
 	bcs co_spk
-	.ifdef ROM		; (POKEY's keyboard: INOK bit 0)
+	.ifdef INOKS		; (POKEY's keyboard: INOK bit 0)
 	lda INOK
 	lsr
 	bcc co_n
 	.endif
 	lda SKSTAT		; a keyboard key: one of them is dead; X: skip
 	and #4			; the test (no result)
-	.ifdef ROM
+	.ifdef INOKS
 	bne co_n
 	.else
 	bne co_lp
@@ -69,7 +69,7 @@ co_t	lda CONSEEN
 	cmp #$16		; X
 	bne co_spk
 	jmp tskip
-	.ifdef ROM
+	.ifdef INOKS
 co_n	lda #7			; nothing left to go on with: NOIN
 	jsr tnoin
 	bcs co_spk

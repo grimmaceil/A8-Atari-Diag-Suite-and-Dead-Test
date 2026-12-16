@@ -93,8 +93,12 @@ full-screen flashes, any other key (START, a joystick button) goes on.
 **S** skips the RAM test on the boot disk, the cartridge and the 32k+
 tape. With no keyboard, a joystick in port 1 or 2 stands in for the
 console keys on every screen: fire = START, down = SELECT, up = OPTION. A
-stuck joystick (a short) gets three "pew" beeps and orange flashes at
-switch-on, and is then ignored: only a new press counts. The 8 Mbit
+key, console key, fire button or stick held from switch-on gets three
+"pew" beeps and orange flashes as the program starts and is then ignored
+(`HELD:` on the RAM test's screen), and each key is read only once its
+chip answers (the cartridge, and the tapes and disks with room; the 8k
+tapes but the sound one have none: there a stuck joystick alone is found,
+and ignored: only a new press counts). The 8 Mbit
 cartridge's dead test does the same at each round's start for a key,
 START, fire or the stick held down: `HELD:` on its screen, and any other
 input goes on. With none left that could, or with GTIA out (no picture),
@@ -127,7 +131,8 @@ the round of its own with the PIA bad; an OS chip read 16 times for
 `UNSTABLE`), the
 cartridge's check of the chips after its RAM test (its GTIA check rests
 on emulators alone), the PIA checked before the machine line on the
-tapes and disks, and the frame waits that give up (`NO FRAME CLOCK`).
+tapes and disks, and the frame waits counted by the processor when the
+frame clock stops.
 Every format has also
 run on the author's development set-up, the MiSTer's Atari800 core, as a
 400/800 and as an XL/XE (64K, and a 128K 130XE). Not tried yet: a

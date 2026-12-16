@@ -15,6 +15,11 @@
 ; (dtpg); every piece loads at a page start and is entered at LOAD+6 (or
 ; LOAD+9: a RAM piece's "again").
 
+	.ifdef INOKS		; (dl_in by INOK: a piece's, not the boot's)
+	.ifndef DLBOOT
+DLOK	= 1
+	.endif
+	.endif
 DLDR	= $0700			; the loader runs here (page 7: free once booted;
 DMARK	= $07FE			; $07FE-$07FF: "back from the long test", $5A $A5)
 DLOAD	= $0900			; where the pieces load (the results page: $0800)
@@ -30,6 +35,8 @@ P_VIDEO	= 7
 P_HELLO	= 8
 P_MEM	= 9
 P_RESULTS = 10			; (the results page and the final: system/main.asm)
+P_CONS	= 11			; (test 3: INPUT had no room for INOK's reads with
+				; both tests, the flow-first plan's Task 19)
 XREQ	= BSS+$FC		; why a piece was loaded: 0 the menu, 1-7 that
 				; test, 8 the long test, 9 the results,
 XPWRON	= $80			; and the RAM piece's power-on hand-over
@@ -77,6 +84,17 @@ dc_cp	lda dl_src,x
 	inx
 	cpx #DLLEN
 	bne dc_cp
+	.endif
+	.ifdef DLOK		; dl_in's trust, from INOK (bit 1 the console
+	lda INOK		; keys and fire: dl_okc 1; bit 0 the keyboard:
+	and #2			; dl_okk 4; else 0)
+	lsr
+	sta DLDR+[dl_okc-dl_src]
+	lda INOK
+	and #1
+	asl
+	asl
+	sta DLDR+[dl_okk-dl_src]
 	.endif
 	pla
 	tax
@@ -247,6 +265,15 @@ dl_wp	jsr DLDR+[dl_in-dl_src]
 ; where bit 4 sets it too.
 ; CONSOL's key bits (0-2) clear. NOSPKERR (build.py: no room in the
 ; piece): POKEY's alone, v0.16's.
+; DLOK (a piece's, INOKS: not the boot's, where INOK isn't set yet; the
+; flow-first plan's Task 19, review I10): START and fire only while INOK
+; trusts GTIA's console port (bit 1: a GTIA that isn't there reads the bus,
+; a press at random), the keyboard only while it trusts that (bit 0: a key
+; held at the boot would hold dl_wr's wait for good), by dl_okc and dl_okk,
+; which dchain sets from INOK (page 7 has 5 bytes to spare in the longest
+; loader, RAM16's and the sound piece's: an operand and a byte each). With
+; neither, nothing tries the sector again (a disk error with no input
+; left).
 dl_in
 	.ifndef NOSPKERR
 dl_spk	lda VCOUNT
@@ -257,15 +284,24 @@ dl_spk	lda VCOUNT
 	lda TRIG0		; bit 0: 0 while fire or START is down
 	and TRIG1
 	and CONSOL
+	.ifdef DLOK
+	and DLDR+[dl_okc-dl_src]	; (0: untrusted, always down: no new press)
+	.else
 	and #1
+	.endif
 	tax
 	eor #1			; down now,
 	and DLDR+[dl_fup-dl_src]	; and up at the last look
 	stx DLDR+[dl_fup-dl_src]
 	bne dl_ix		; a new press
 	lda SKSTAT		; bit 2: 0 while a key is down
+	.ifdef DLOK
+	and DLDR+[dl_okk-dl_src]	; (0: untrusted, never down)
+	eor DLDR+[dl_okk-dl_src]
+	.else
 	and #4
 	eor #4
+	.endif
 dl_ix	rts
 
 	.ifndef DLBOOT
@@ -294,6 +330,10 @@ dl_cnt	.byte 0			; sectors left
 dl_buf	.word 0			; where it goes
 dl_vec	.word 0			; the entry ($FF: come back)
 dl_fup	.byte 0			; dl_in: 1 if fire and START were up at the last look
+	.ifdef DLOK
+dl_okc	.byte 1			; dl_in: 1 while INOK trusts START and fire (dchain)
+dl_okk	.byte 4			; dl_in: 4 while INOK trusts the keyboard (dchain)
+	.endif
 dl_end
 DLLEN	= dl_end-dl_src
 	.if DLLEN>DMARK-DLDR

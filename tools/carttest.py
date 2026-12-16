@@ -755,6 +755,33 @@ def _rcleared(screens, events, out):
             + ', '.join(bad[:12]) + (' ...' if len(bad) > 12 else '')] if bad else []
 
 
+def imgbss(stem):
+    """An image's BSS page from the build's labels (the 32k+ tape: in its
+    image, ONE32's BSS label); 0 with no build yet (a check then peeks the
+    wrong page and fails), as membss()."""
+    path = BUILD / f'{stem}.lab'
+    if not path.exists():
+        return 0
+    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
+           path.read_text(encoding='latin-1').splitlines()) if len(p) == 3}
+    return lab.get('BSS', 0)
+
+
+def inok(t, want):
+    """('fn', t, f): INOK (vars.asm: BSS $D7) at the run's end is want (the
+    flow-first plan's Tasks 17, 19: bit 0 the keyboard, 1 the console keys
+    and fire, 2 the sticks; 3-7 held at the boot). The check gives --bss
+    and --peek D7-D7."""
+    return ('fn', t, functools.partial(_inok, want))
+
+
+def _inok(want, screens, events, out):
+    m = re.search(r'^BSS \$([0-9A-F]{4}) \+D7: ([0-9A-F]{2})', out, re.M)
+    if not m:
+        return ['no peek of BSS $D7 in the output (--bss, --peek D7-D7)']
+    return [] if int(m[2], 16) == want else [f'INOK ${m[2]} at the end, not ${want:02X}']
+
+
 def notes_span(want):
     """A run of notes' length, s, from its first's start to its last's
     end ([(Hz, s, the quiet after it s)], sig_notes' or sig_items'): so a
@@ -799,9 +826,13 @@ CHECKS = {
     'rom-builtin': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC', '--auto'],
                     [(38, 'BASIC      REV A'), (38, 'RAM 64K')]),
 
-    # the long test on a 130XE whose screen fell back to $7C00 ($2800-$3FFF
-    # bad): only the injected B1 fault, no B8 (review item 1). Slow: ~4 min.
-    'mem-xe-scr7c': ('diag-16k-memtest.cas', ['--xe', '--stuck', '2800-4000:1:1'],
+    # the long test on a 130XE whose screen fell back to $7C00 ($2A00-$3FFF
+    # bad: from the page above TSTART, both of the screen's first candidates,
+    # SCR1 $2C00 and $3C00; $2800 before the flow-first plan's Task 19 made
+    # the image two pages longer, its BSS page at $2800, which the fault then
+    # hit: the build's TSTART-1 is BSS): only the injected B1 fault, no B8
+    # (review item 1). Slow: ~4 min.
+    'mem-xe-scr7c': ('diag-16k-memtest.cas', ['--xe', '--stuck', '2A00-4000:1:1'],
                      [(198, 'PASSES 1'), (198, 'B1 D0'), (198, '!B8 ')]),
     # the long test on a 16K 600XL (no RAM under the OS): it runs (item 3)
     'mem-600xl': ('diag-16k-memtest.cas', ['--xl', '--ram', '0x4000'],
@@ -1605,12 +1636,14 @@ CHECKS = {
     # same rhythm on the console speaker, at its one pitch (about 980 Hz:
     # report.asm's delay), each beep's length and the quiet between them
     # as POKEY's (G1: the lengths are the code there). The speaker's doom
-    # from 23.76 s, as POKEY's. No -xl twin: the speaker is the suite's own
-    # on both machines (report.asm's delay, CONSOL bit 3), and
+    # from 26.09 s (23.53 s before the flow-first plan's Task 19: the boot's
+    # sample, inset, reads POKEY's bus, SKSTAT $D2, as a key held: 2 s, the
+    # warning, the keyboard dropped; measured). No -xl twin: the speaker is
+    # the suite's own on both machines (report.asm's delay, CONSOL bit 3), and
     # rep-items-3-xl holds the XL/XE's rhythm
     'rep-items-3-spk': ('diag-32k-xl-xe.cas', ['--nopokey', '--stuck', '3:5:0', '--stuck', '3:6:0',
                                                '--stuck', '3:7:0'],
-                        [spknotes(23, round(24 + notes_span(RI3), 2),
+                        [spknotes(25.5, round(26.5 + notes_span(RI3), 2),
                                   sig_speaker_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]))]),
     # rep-items-cap: five items, the screen has the rest (G13: at most four
     # a round): the 130XE's bank 3 and its extended banks (5-8: 4+1 to 4+4
@@ -1832,6 +1865,60 @@ CHECKS = {
                            [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'KEY: END AFTER PASS'),
                             ('fn', t1, _rcleared)])
        for c, m, r, t0, t1 in (('xl', XL3, 49.5, 44, 60), ('800', [], 42, 36, 52.5))},
+    # The flow-first plan's Task 19: the tapes and disks read a key only once
+    # its chip answers, as the cartridge since its Task 17 (INOK, vars.asm:
+    # the boot's inset, display.asm, after its PIA check: the keyboard
+    # trusted, POKEY loaded the image; the console keys and fire by
+    # probe.asm's P_GTIA; the sticks by the PIA's check; then the inputs held
+    # now, insamp.asm), and their tests say NOT TESTED with their part out
+    # (Task 18's, carried in). The 32k+ tape on a machine with GTIA out from
+    # power-on: its RAM summary goes on by itself (up by 20 s, measured; a
+    # 400/800's bus reads the console keys held, so before the count never
+    # started and the run stopped there), test 1 (its result by 50 s), then
+    # 3 (a key every 10 s from 60 s: test 1's result, the menu, test 3):
+    # TEST 3 NOT TESTED (GTIA), never PASS (the 400/800's bus read as all
+    # three keys seen; the XL/XE's $FF bus as none: before, test 3 waited,
+    # a fail at best)
+    **{f'si-tape32-nogtia{x}': ('diag-32k-xl-xe.cas',
+                                m + ['--nogtia', '--kb', ','.join(f'1A:{t}:0.3'
+                                                                   for t in range(60, 151, 10))],
+                                [(160, 'TEST 3 NOT TESTED (GTIA)'), (160, '!TEST 3 PASS')])
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... START held from power-on (the plan's re-review R1 on a tape): the
+    # warning and HELD: START on the RAM test's screen (row 21, by 5 s), the
+    # summary goes on by itself (START dropped: before, held, it stopped the
+    # count and the run for good), test 1's page by 50 s (from 40 s)
+    **{f'si-tape32-stuck{x}': ('diag-32k-xl-xe.cas', m + ['--con', 'START:0:999'],
+                               [(10, '21|HELD: START'), (50, '#1#roms#')])
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... a good machine (covers): INOK 7, every group trusted, none held
+    **{f'si-tape-good{x}': ('diag-32k-xl-xe.cas', m + ['--bss', hex(imgbss('diag-32k-xl-xe')),
+                                                      '--peek', 'D7-D7'],
+                            [(30, 'summary'), (30, '!HELD:'), inok(30, 0x07)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # The long memory test (tape 2: diag-16k-memtest) with POKEY out from 20
+    # s, in its first pass: its keyboard read only while POKEY answers
+    # (tick: IRQST's disabled bits 1, 8 reads running; INOK bit 0 cleared
+    # once they don't), so a 400/800's bus ($D2: a key latched and held)
+    # doesn't stop it: it goes on pass after pass (before: ENDING AFTER PASS
+    # from 20 s, the summary after its first pass). The XL/XE's $FF bus
+    # reads no key either way (a cover)
+    # diag-8k-03-input with VCOUNT stuck at 0 (no picture: its tests by
+    # sound): its frame waits counted, a frame by the CPU with no clock
+    # (D3's FX3 gave it BAREVC, no room, and it hung at its first wait,
+    # silent; the flow-first plan's Task 19 took BAREVC out: system/
+    # common.asm's vsync everywhere). START at 20 s ends test 2 (keys never
+    # pressed: its doom at 21.25 s, measured), START at 30 s goes on, test
+    # 3's START, SELECT, OPTION and START's yes at 55 s: the final's doom
+    # (test 2's fail) from 56.25 s, by 120 s
+    'vc-stuck0-8k03': ('diag-8k-03-input.cas',
+                       ['--vcountstuck', '0', '--con',
+                        'START:20,START:30,START:40,SELECT:42,OPTION:44,START:55'],
+                       [('ev', 20, 25, 0xD200, 121, 'min', 1),
+                        ('ev', 55, 120, 0xD200, 172, 'min', 1)]),
+    **{f'si-tape-memtest-nopokeyat{x}': ('diag-16k-memtest.cas', m + ['--nopokeyat', '20'],
+                                         [(T, 'PASSES 2'), (T, '!ENDING AFTER PASS')])
+       for x, m, T in (('', [], 150), ('-xl', XL3, 150))},
 }
 
 

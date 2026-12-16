@@ -1,10 +1,10 @@
 ; Test 4: joysticks and triggers, live: a direction or fire shows inverse
 ; while it is active. One already active at the start is stuck: item = port.
 ; START ends it, or a keyboard key (in case START is dead). Shown a frame at
-; a time: with no frame clock it fails at once, item 8 (common.asm's
-; tframe; the cartridge: a frame the CPU counts, never a fail).
-; The cartridge (the flow-first plan's Task 18; bank 2, as tests 3, 5 and
-; 6): the PIA out (ntpart), NOT TESTED (PIA); fire only while GTIA's
+; a time: with no frame clock a frame the CPU counts, never a fail
+; (common.asm's vsync: the flow-first plan's Tasks 18, 19).
+; INOKS (the flow-first plan's Tasks 18, 19; the cartridge's bank 2, as
+; tests 3, 5 and 6): the PIA out (ntpart), NOT TESTED (PIA); fire only while GTIA's
 ; port answers (INOK bit 1), START only then too, a key only while POKEY's
 ; keyboard does (bit 0), and with neither, NOIN: on by itself (tnoin; the
 ; sticks and fire are what it tests: re-review R4).
@@ -16,7 +16,7 @@ t_joy	lda #4
 	lda #<s_tjoy
 	ldy #>s_tjoy
 	jsr tpage
-	.ifdef ROM
+	.ifdef INOKS
 	jsr ntchk		; the PIA out: NOT TESTED (PIA)
 	.endif
 	lda DISPOK
@@ -32,7 +32,7 @@ jy_sn	inx
 	cpx NPORT
 	bne jy_st
 	jsr waitrel
-jy_lp	jsr tframe		; (no frame clock: a fail, out of here)
+jy_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	ldx #0
 jy_port	stx CNT
 	jsr jread
@@ -41,7 +41,7 @@ jy_port	stx CNT
 	inx
 	cpx NPORT
 	bne jy_port
-	.ifdef ROM		; (GTIA's port, INOK bit 1)
+	.ifdef INOKS		; (GTIA's port, INOK bit 1)
 	lda #2
 	bit INOK
 	beq jy_k
@@ -49,14 +49,14 @@ jy_port	stx CNT
 	lda CONSOL		; START ends it, or a key if START is dead
 	lsr
 	bcc jy_end
-	.ifdef ROM		; (POKEY's keyboard, bit 0)
+	.ifdef INOKS		; (POKEY's keyboard, bit 0)
 jy_k	lda INOK
 	lsr
 	bcc jy_n
 	.endif
 	lda SKSTAT
 	and #4
-	.ifdef ROM
+	.ifdef INOKS
 	beq jy_end
 jy_n	lda #3			; neither: NOIN
 	jsr tnoin
@@ -85,7 +85,7 @@ jr_lo	lda MTMP
 	eor #$0F		; 0 = pressed
 	and #$0F
 	sta MTMP
-	.ifdef ROM		; (fire, GTIA's: while its port answers, INOK
+	.ifdef INOKS		; (fire, GTIA's: while its port answers, INOK
 	lda #2			; bit 1)
 	bit INOK
 	beq jr_x

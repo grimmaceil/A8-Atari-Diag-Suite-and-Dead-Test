@@ -159,6 +159,21 @@ def _piasafe(t0, t1, screens, log, out):
             + carttest._ctl_safe(t0, t1, screens, log, out))
 
 
+def inok(t, want):
+    """('fnout', t, f): INOK (vars.asm: BSS $D7, the boot disk's results
+    page $0800) at the run's end is want (the flow-first plan's Task 19:
+    bit 0 the keyboard, 1 the console keys and fire, 2 the sticks). The
+    check gives --bss 0x0800 --peek D7-D7."""
+    return ('fnout', t, functools.partial(_inok, want))
+
+
+def _inok(want, screens, log, out):
+    m = re.search(r'^BSS \$0800 \+D7: ([0-9A-F]{2})', out, re.M)
+    if not m:
+        return ['no peek of BSS $08D7 in the output (--bss 0x0800 --peek D7-D7)']
+    return [] if int(m[1], 16) == want else [f'INOK ${m[1]} at the end, not ${want:02X}']
+
+
 # name: (image maker, simulator options, [(time s, text that must be on the
 # screen or its header line by then)]; (after s, time s, text): seen between;
 # ('fn', time s, f): the sound to that time, sectortone's)
@@ -246,13 +261,18 @@ CHECKS = {
                      (52, 62, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
                      (52, 62, 'THE DEAD TEST JUDGES THE ROM WITH NO RAM'),
                      (56, 64, 'COLBK $34')]),
-    # S in the RAM test (CTRL+S from 2 s): test 1 names the chip (its page
-    # from 15.9 s, its result from 21.1 s since 0.16's Task 5b: 26.9 s
-    # with the CRC32 twice, 21.9 s with one read), row 20 RAM NOT TESTED,
+    # S in the RAM test (CTRL+S at 10 s for 1 s, in the RAM test proper:
+    # since the flow-first plan's Task 19 a key held through RAM16's boot,
+    # held from 2 s for 8 s as here before, is a key held, HELD: KEY, never
+    # read: a tap once the RAM test shows; RAM16's RAM test from 9 s,
+    # measured, so its skip about a second later than BASE's): test 1 names
+    # the chip (its page from 15.9 s, its result from 21.1 s since 0.16's
+    # Task 5b: 26.9 s with the CRC32 twice, 21.9 s with one read; about 1 s
+    # later now), row 20 RAM NOT TESTED,
     # yellow, never green;
     # START at 30 the menu, 8 at 36 the results: line 0 SKIPPED and row 20
     # there too
-    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:2:8,35:36:0.3',
+    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:10:1,35:36:0.3',
                                '--con', 'START:30'],
                    [(28, 'OS XL/XE   REV 2             $1F9CD270'), (28, 'RAM NOT TESTED'),
                     (27, 30, 'COLBK $1C'), (3, 36, '!COLBK $C8'),
@@ -261,13 +281,14 @@ CHECKS = {
     # test 1 run again after the RAM test, run again from the menu through
     # the RAM piece (0: xram), found a fault: NOT JUDGED, and its earlier
     # run's PASS gone, on its line and the menu's (carttest.py's t1-rerun,
-    # the cartridge's). S at 2 s, test 1 judged (its result from 21.1 s
+    # the cartridge's). S at 10 s (t1-skipram's: the flow-first plan's Task
+    # 19), test 1 judged (its result from 21.1 s
     # since 0.16's Task 5b; the presses after it were set for Task 5's
     # 26.9 s, which stays inside them); START at 29 the menu; 0 at 35 the RAM test again, bank 2
     # D4 (its summary by 59 s); START at 61 the menu; 1 at 71 test 1;
     # START at 85 the menu
     't1-rerun': (real_disk, ['--xl', '--osrom', OSXL, '--stuck', '2:5:0',
-                             '--kb', 'BE:2:8,32:35:0.3,1F:71:0.3',
+                             '--kb', 'BE:10:1,32:35:0.3,1F:71:0.3',
                              '--con', 'START:29,START:61,START:85'],
                  [(16, 29, 'TEST 1 PASS'), (29, 35, ' 1 ROMS             PASS'),
                   (61, 71, ' 0 RAM              fail 2'),
@@ -318,9 +339,15 @@ CHECKS = {
                            (T1UB, 'BASIC      unstable'), (T1UB, '!BASIC      unknown'),
                            (T1UB, 'TEST 1 fail, ITEMS 2')]),
     # a joystick button stuck from power-on (a short): it holds nothing up,
-    # the keys still go on from the ROM test's result to the menu
-    'stuckfire': (real_disk, ['--xl', '--auto', '--joy', 'FIRE:0:9999'],
-                  [(110, '|START=RUN'), (110, ' 1 ROMS  ')]),
+    # the keys still go on from the ROM test's result to the menu. Since the
+    # flow-first plan's Task 19 RAM16's boot finds it held (HELD: FIRE on
+    # its RAM test's row 21) and drops its group, the console keys with it
+    # (INOK bit 1, Task 17's M3: one bit holds START and fire), so the
+    # summary goes on by itself and a key (A at 80 s, 85 s: test 1's result
+    # from about 70 s, measured; --auto's START no longer counts on the
+    # menu) goes on to the menu
+    'stuckfire': (real_disk, ['--xl', '--joy', 'FIRE:0:9999', '--kb', '3F:80:0.3,3F:85:0.3'],
+                  [(20, '21|HELD: FIRE'), (110, '|START=RUN'), (110, ' 1 ROMS  ')]),
     # the stick as the console keys on a result screen too: up = OPTION,
     # the full-screen flashes (the ROM test's result waits from ~75 s)
     'stickup': (real_disk, ['--xl', '--key', '12', '--joy', 'UP:85:0.5'],
@@ -331,7 +358,8 @@ CHECKS = {
                 [(110, ' 0 RAM              CART IN WAY'), (110, '|START=RUN')]),
     'cartres': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--walk', '8'],
                 [(40, 70, '0 RAM, BANKS      CART IN WAY')]),
-    'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:2:8'],
+    # (cartskip: S at 10 s, t1-skipram's: the flow-first plan's Task 19)
+    'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:10:1'],
                  [(110, ' 0 RAM              SKIPPED')]),
     # a 130XE (--xe; --xejunk: its extended RAM full of random bytes, as at
     # power-on): found as 128K, the four extended banks tested (line 8 of
@@ -404,6 +432,42 @@ CHECKS = {
        for f, v, late, at in (('a1', '0', '', []), ('a0', '1', '', []), ('a1', '1', '', []),
                               ('a1', '0', '-late', ['--piaaat', '0.01']))
        for m, mach in (('xl', XL3), ('xe', XE3))},
+    # The flow-first plan's Task 19: the boot disk reads a key only once its
+    # chip answers (INOK, vars.asm: RAM16's boot's inset, display.asm, after
+    # its PIA check; on an 8K machine the menu's piece at its power-on
+    # start), and its tests say NOT TESTED with their part out (Task 18's,
+    # carried in; test 3 in a piece of its own, CONSOLE: INPUT had no room
+    # for both). GTIA out from power-on on an XL/XE: the RAM summary goes on
+    # (by 22 s), test 1's result (by 40 s), then 3 (a key every 10 s from 45
+    # s: test 1's result, the menu, test 3): TEST 3 NOT TESTED (GTIA), never
+    # PASS (before: the $FF bus read as no key seen, test 3 waited, a fail at
+    # best). Not the 400/800: its bus reads the console keys held, and the
+    # ROM piece (no room for INOK's reads: build.py's input_report) then
+    # holds test 1's result for good (the task's report)
+    'si-disk-nogtia': (real_disk, XL3 + ['--nogtia', '--kb', ','.join(f'1A:{t}:0.3'
+                                                                     for t in range(45, 136, 10))],
+                       [(150, 'TEST 3 NOT TESTED (GTIA)'), (150, '!TEST 3 PASS')]),
+    # ... START held from power-on (the plan's re-review R1 on a disk): the
+    # warning and HELD: START on RAM16's screen, the summary goes on by itself,
+    # the menu's piece (its waitrel held for good before), test 1
+    **{f'si-disk-stuck{x}': (real_disk, m + ['--con', 'START:0:999'],
+                             [(14, '21|HELD: START'), (80, 'TEST 1 ')])
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... a good machine (covers): INOK 7 on RAM16 (16K and up) and on the
+    # menu's piece on an 8K 400/800 (RAM8 sets none)
+    **{f'si-disk-good{x}': (real_disk, m + ['--bss', '0x0800', '--peek', 'D7-D7'],
+                            [(t, '!HELD:'), inok(t, 0x07)])
+       for x, m, t in (('', [], 30), ('-xl', XL3, 30), ('-8k', ['--ram', '0x2000'], 120))},
+    # ... the loader's dl_in (review I10): START and fire only while INOK
+    # trusts GTIA's port. GTIA out on a 400/800 whose bus varies (BUS800),
+    # the menu's piece's first sector failing once (the chain from RAM16's
+    # summary by itself, about 44 s): the disk error waits for the key at
+    # 60 s (DISK ERROR on row 23; its red is GTIA's, out), never tried
+    # again by the bus's random START or fire before it; then the menu's
+    # piece loads (test 1's page by 80 s)
+    'si-disk-err-nogtia': (real_disk, ['--emptyread', 'noise', '--floatnoise', '--nogtia',
+                                       '--diskerr', '@MENU:1', '--kb', '3F:60:0.3'],
+                           [(56, 58, 'DISK ERROR'), (58, '!#1#roms#'), (80, '#1#roms#')]),
 }
 
 

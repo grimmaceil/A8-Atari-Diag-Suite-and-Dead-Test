@@ -78,19 +78,24 @@ CONTVEC	= BSS+$D3	; 2: where a press in the result pauses goes on to (0 = end)
 BANKOVR	= BSS+$D5	; nonzero: charge address-test errors here, not by page
 S2LEFT	= BSS+$D6	; stage 2 load: records left
 S2PAGES	= BSS+$D7	; stage 2 size in pages
-INOK	= BSS+$D7	; the cartridge: the input groups the suite may read
-			; (the flow-first plan's Task 17), set at the boot by
-			; test 2's bank's inboot (chipchk.asm) after each
-			; group's chip answered; chipchk clears the bits of the
-			; parts it finds bad. Bit 0 the keyboard (P_POKEYQ and
-			; P_TIMER2, C5), bit 1 the console keys and fire
-			; (P_GTIA), bit 2 the sticks (the PIA proved: PIABAD
-			; 0). A group held at the boot's sample (F4) has its
-			; bit clear and its names in bits 3-7: START, SELECT,
-			; OPTION, FIRE, KEY (a stick held: bit 2 clear with
-			; PIABAD 0, until chipchk). S2PAGES' place: the 8k
-			; tapes' loader alone uses that; the long memory
-			; test's mtagain leaves it alone
+INOK	= BSS+$D7	; the input groups the program may read (INOKS,
+			; defs.asm: the flow-first plan's Task 17 on the
+			; cartridge, its Task 19 on the tapes and disks), set
+			; at the boot after each group's chip answered: the
+			; cartridge's by test 2's bank's inboot (chipchk.asm),
+			; whose chipchk clears the bits of the parts it finds
+			; bad; a tape's or disk's by display.asm's inset. Bit 0
+			; the keyboard (the cartridge: P_POKEYQ and P_TIMER2,
+			; C5; a tape or disk: set, POKEY loaded it; the long
+			; memory test clears it when POKEY stops answering),
+			; bit 1 the console keys and fire (P_GTIA), bit 2 the
+			; sticks (the PIA proved: PIABAD 0). A group held at
+			; the boot's sample (F4) has its bit clear and its
+			; names in bits 3-7: START, SELECT, OPTION, FIRE, KEY
+			; (a stick held: bit 2 clear with PIABAD 0, until
+			; chipchk). S2PAGES' place: the 8k tapes' loader alone
+			; uses that (NOINOK there); the long memory test's
+			; mtagain leaves it alone
 L2MSG	= BSS+$D8	; 2: why stage 2 didn't run (0 = it did / not tried)
 L2STAT	= BSS+$DA	; SIO status of a failed stage 2 read
 PBSAVE	= BSS+$DC	; PORTB as the OS left it (xlram.asm)
