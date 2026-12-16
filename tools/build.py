@@ -480,16 +480,23 @@ def build_car(fast):
     files (R36).
     Bank 0, the RAM test: tape 1's stage 1 with stage 2 in the same image,
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
-    system tests, each with the menu: test 1 in bank 1, 3-7 in bank 2
+    system tests, each with the menu: test 1 in bank 1, 3-6 in bank 2
     (test 3 moved there in 0.16 to make room for test 1's double read and
-    its skip: the coordinator's ruling R27). Test 2's bank (KBBK, a
-    system bank with the menu, as 1 and 2: D3's FX9 moved test 2 there to
-    make room in bank 1 for test 1's live-port checks), the first after the
-    word banks. It holds the chip probes too (CHIPBK = KBBK: chipchk, D3's
-    FX5, and its font at SFONT, system/main.asm's CHIPIN), which bank 0's
-    stage 2 runs after its RAM test at CHIPAT, read from this bank's
-    labels: so it is assembled first. (Ruling R58 moved chipchk out of bank
-    0 into a bank of its own, the bank-budget study's BB1 into test 2's.)
+    its skip: the coordinator's ruling R27). Test 7's bank (SYSCBK, a
+    system bank with the menu too: the flow-first plan's Task 18 moved
+    test 7 out of bank 2, which had no room for the tests' endings and
+    NOT TESTED), the one after the speaker's second (SPKBK2, C15): mkcar.py
+    --sysbank places it with its CRC32, xgobk's seventh entry goes there,
+    and test 1's self-check reads it in the chips' bank's second slot
+    (the chips' bank was read twice: the count stays 91). Test 2's bank
+    (KBBK, a system bank with the menu, as 1 and 2: D3's FX9 moved test 2
+    there to make room in bank 1 for test 1's live-port checks), the first
+    after the word banks. It holds the chip probes too (CHIPBK = KBBK:
+    chipchk, D3's FX5, and its font at SFONT, system/main.asm's CHIPIN),
+    which bank 0's stage 2 runs after its RAM test at CHIPAT, read from
+    this bank's labels: so it is assembled first. (Ruling R58 moved
+    chipchk out of bank 0 into a bank of its own, the bank-budget study's
+    BB1 into test 2's.)
     The "hello" (hello_pak, played by bank 2's test 6) is in the ROM
     phase's speech bank (HELLOBK = RIDSP), from HELLOADR to its end (BB1:
     it had a bank of its own, the one after the memory test's, so BB1
@@ -510,7 +517,8 @@ def build_car(fast):
     plan's Task 13 made the plain banks seven (RIDPLAIN, below): DEADCODE
     85, the count 91, one bank's time more (the bench passed with it).
     Since BB1 the chips' bank is test 2's (CHIPBK = KBBK): the self-check
-    reads that bank twice.
+    read that bank twice until Task 18, which reads test 7's bank (SYSCBK)
+    in its second slot.
     The screens' font is the suite's own (fonts(); no OS ROM routine or
     font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
     bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM

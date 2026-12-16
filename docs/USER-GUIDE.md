@@ -243,14 +243,16 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   menu. The earlier results are gone by then (the test used that RAM), and
   line 0 shows `SKIPPED`.
 - **The ROM test's `DIAG CART` line** is the cartridge checking each of
-  its program banks (the tests' four, the dead test's six and the chip
-  check's one) against the CRC32 stored in it. On an XL/XE it also checks
-  the built-in BASIC, switching itself off for the moment it takes to
-  read it. It checks the dead test's no-RAM banks too, the bank with its
-  speaker round (POKEY out) and the banks of the plain screens (the ROM
-  and chip lines with POKEY out) among them (90 banks in all).
+  its program banks (the suite's five: the RAM test's, the ROM test's,
+  tests 3-6's, the keyboard test's with the chip check, the video
+  test's; and the dead test's) against the CRC32 stored in it. On an
+  XL/XE it also checks the built-in BASIC, switching itself off for the
+  moment it takes to read it. It checks the dead test's no-RAM banks
+  too, the bank with its speaker round (POKEY out) and the banks of the
+  plain screens (the ROM and chip lines with POKEY out) among them (91
+  banks in all).
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 90`. That takes about 20 s; then the ROM lines take the counter's
+  OF 91`. That takes about 20 s; then the ROM lines take the counter's
   place.
 - **START or fire skips that count** (Mike: "the cart check takes a lot
   of time so it should have a skip"). The row under the counter says

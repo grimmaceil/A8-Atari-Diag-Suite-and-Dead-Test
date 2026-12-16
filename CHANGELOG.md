@@ -46,7 +46,11 @@ name, and every screen shows it at the right of the title bar.
       `st-t2-ends-nogtia`, `st-t4-ends-two`, `st-t4-piabad`, `st-vc0`,
       `st-t7-nopic`, `st-noin-nopic` and their `-xl` twins, `self-poke-sysc`; `vc-stuck*`,
       `vc-top110*` rewritten; `two-sticks*`' presses later (past three plays
-      of test 1's result).
+      of test 1's result). The review's fix round: `st-t4-nogtia`,
+      `st-t3-nopokey`, `st-t5-nopia` and their `-xl` twins (each test reads
+      another chip's input only while that chip answers: fire, the
+      keyboard, the paddles' buttons), and `vc-stuck0-final*` hears the
+      "hello"'s word on the speaker again.
   - **The cartridge's suite reads a key only after its chip answers,
     skips held keys, and never waits on a key that can't come** (v0.16.25;
     the flow-first plan's Task 17: the flow audit's #5 and #9, the

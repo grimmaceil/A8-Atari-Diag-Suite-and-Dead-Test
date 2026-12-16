@@ -3,8 +3,8 @@
 ; START ends it, or a keyboard key (in case START is dead). Shown a frame at
 ; a time: with no frame clock it fails at once, item 8 (common.asm's
 ; tframe; the cartridge: a frame the CPU counts, never a fail).
-; The cartridge (the flow-first plan's Task 18; in test 2's bank since then,
-; xgobk): the PIA out (ntpart), NOT TESTED (PIA); fire only while GTIA's
+; The cartridge (the flow-first plan's Task 18; bank 2, as tests 3, 5 and
+; 6): the PIA out (ntpart), NOT TESTED (PIA); fire only while GTIA's
 ; port answers (INOK bit 1), START only then too, a key only while POKEY's
 ; keyboard does (bit 0), and with neither, NOIN: on by itself (tnoin; the
 ; sticks and fire are what it tests: re-review R4).

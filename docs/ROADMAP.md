@@ -109,8 +109,9 @@ words on the speaker, the final review), and takes their colour table and the sp
   116: no known gap left; built, for the next deploy, v0.16.26).
   Task 10 was built early, as the POKEY-out plan's P1.
 - **On `_diag`:** v0.16.25 (Task 17: the suite reads a key only after its chip answers). Task 18
-  is built, not yet deployed: the next deploy is v0.16.26.
-- **Next:** Task 18's review and deploy (v0.16.26: no known gap), then Tasks 19-22: the tapes
+  is built, with its review's fix round 1 (checks and docs; the image as built), not yet
+  deployed: the next deploy is v0.16.26.
+- **Next:** Task 18's re-review and deploy (v0.16.26: no known gap), then Tasks 19-22: the tapes
   and disks (Task 18's ways there where they have room), test 1 with the PIA bad, the suite's
   picture and GTIA, done. For Mike's hands (Task 18, the cartridge): on the MiSTer with "POKEY
   out" after the dead test, tests 2 and 5 say `NOT TESTED (POKEY)` with the notice, 3, 4 and 7

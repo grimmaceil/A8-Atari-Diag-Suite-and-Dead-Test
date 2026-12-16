@@ -4021,7 +4021,13 @@ CHECKS = {
     # clock): VCOUNT stuck at 0, START at 50 s from the RAM summary's fault
     # (FX5: ANTIC found bad again, CHIPBAD 2 at the end), then from 100 s
     # START every 4 s and Y every 4 s between: tests 2-6 run in turn (no
-    # picture: no menu, the tests in order), test 7 is NOT TESTED (NO
+    # picture: no menu, the tests in order; test 6's "hello" plays its
+    # seven words and waits for its answer with no clock, the fifth on the
+    # speaker, its one bit a beep of about 783 Hz at S(137.42) on both
+    # machines, alone from S(136.5) to S(138): Task 18's review, M5, the
+    # look its rewrite had lost; its mutant, that word silent with its
+    # timing kept, hello.asm's hl_md 1 -> 0, fails it and nothing else
+    # here), test 7 is NOT TESTED (NO
     # PICTURE: the notice, yellow, from about S(140)), START at S(144) leaves
     # it: the final result, a fault (red, the doom twice: six beeps of 981 Hz),
     # the writes going on. At the end BADMASK is test 2's $02 (its keys not
@@ -4036,6 +4042,7 @@ CHECKS = {
                                + ['--bss', '0x0800', '--peek', '40-F0'],
                                [handed(S(25), S(25.5)),
                                 ('ev', S(100), S(104), 0xD200, 121, 'max', 0),    # test 2 runs
+                                beeps(S(136.5), S(138), {783: 1}),                # the hello's speaker
                                 ('ev', S(140.2), S(144), 0xD01A, 0x1C, 'min', 1),  # 7: the notice
                                 ('ev', S(144), S(152.5), 0xD200, 121, 'min', 1),  # the final: a fault
                                 ('ev', S(144), S(152.5), 0xD01A, 0x34, 'min', 1),
@@ -4600,6 +4607,40 @@ CHECKS = {
     **{f'st-t4-piabad{x}': ('diag-cart-8mbit.car', m + ['--piaa0', '0', '--piaaat', str(T_HO)] + WALK_PIA,
                             [ever(re.escape('TEST 4 NOT TESTED (PIA)'), 250)])
        for x, m in (('', []), ('-xl', XL3))},
+    # A test reads another chip's input only while INOK trusts that chip
+    # (Task 18's review, I1: each gate below had no check that fails
+    # without it; measured on Task 18's build). GTIA out after the
+    # hand-over (INOK 5): a key to the menu, 4 runs test 4, a key ends it:
+    # TEST 4 PASS (the key at 132 s, 140 s on XL3; its line 0.5 s on), never
+    # a fail. Its fire read on GTIA's bus (the review's mutant X, t_joy.asm's
+    # jread with no INOK bit 1 look): the 400/800's $D0 reads fire down on
+    # every port, items 1-4 stuck. XL3's $FF reads none: a cover there
+    **{f'st-t4-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO), '--kb', f'{GO8M_KEY},{w}'],
+                            [ever(re.escape('TEST 4 PASS'), t), never('TEST 4 fail', t)])
+       for x, m, w, t in (('', [], '3F:118,18:124,3F:132', 140), ('-xl', XL3, '3F:126,18:132,3F:140', 148))},
+    # ... POKEY out after the hand-over (INOK 6): START to the menu, START
+    # runs test 2 (NOT TESTED), START back to the menu (test 3's line),
+    # START runs test 3; START, SELECT, OPTION seen, the speaker's question
+    # answered by START: TEST 3 PASS, never a fail. Its key read on POKEY's
+    # bus (mutant Y, t_con.asm's SKSTAT with no INOK bit 0 look): the
+    # 400/800's $D2 reads a key down at once, the question at once, START's
+    # yes a fail, items 1-3 (the console keys not seen). XL3 a cover ($FF)
+    **{f'st-t3-nopokey{x}': ('diag-cart-8mbit.car', m + GO8M + ['--nopokeyat', str(T_HO), '--con', w],
+                             [ever(re.escape('TEST 3 PASS'), t), never('TEST 3 fail', t)])
+       for x, m, w, t in (('', [], 'START:125,START:131,START:145,START:149,START:156,SELECT:158,'
+                           'OPTION:160,START:166', 175),
+                          ('-xl', XL3, 'START:133,START:139,START:153,START:157,START:164,SELECT:166,'
+                           'OPTION:168,START:174', 183))},
+    # ... the PIA out after the hand-over (INOK 3): a key to the menu, 5 runs
+    # test 5, a key to its open-input check, then its live part: row 6
+    # TRIGGERS NOT TESTED (PIA), the paddles' rows (P8 the last), and never a
+    # trigger's T (inverse: lower case here) at a row's end. The triggers
+    # read on the PIA's bus (mutant Z, t_pad.asm's ptrig with no PTNT look):
+    # the 400/800's $D3 reads paddles 1, 2, 5 and 6's down. XL3 a cover ($FF)
+    **{f'st-t5-nopia{x}': ('diag-cart-8mbit.car', m + ['--nopiaat', str(T_HO), '--kb', f'{GO8M_KEY},{w}'],
+                           [ever(re.escape('TRIGGERS NOT TESTED (PIA)'), t), ever(r'^ ?\d+\|P8 ', t),
+                            never(r'^ ?\d+\|P[1-8] .*\d [tT]$', t)])
+       for x, m, w, t in (('', [], '3F:118,1D:124,3F:130', 138), ('-xl', XL3, '3F:126,1D:132,3F:138', 146))},
     # VCOUNT stuck at 0 (no frame clock, no picture): tests 2-6 all run,
     # none with item 8 (BASE: each failed at once, NO FRAME CLOCK), NOCLK 1
     # (vc0keys(); vc-stuck0-final has the same walk's sounds). The plan's

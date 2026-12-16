@@ -1202,7 +1202,11 @@ These tests can't end, or can't run, with a part out:
   pressed nothing), results by 400 s (about 250 s), test 4's own run 3 s or more by the looks
   (`lasts()`: its result not at once, as BASE's on the 400/800); `st-t7-nopic*` by test 7's notice,
   no charge and `MRUN` (with no picture its line can't be seen); `st-vc0*` and `st-t7-nopic*` on
-  `vc0keys()`'s START and Y walk.
+  `vc0keys()`'s START and Y walk. The review's fix round 1 added `st-t4-nogtia*`,
+  `st-t3-nopokey*`, `st-t5-nopia*` (each test reads another chip's input only while `INOK`
+  trusts it: test 4's fire, test 3's key, test 5's triggers; RED by the review's mutants X, Y, Z
+  on the 400/800, the XL3 twins covers) and `vc-stuck0-final*`'s "hello" on the speaker again
+  (M5).
 - Carried in and done: Task 17's review 2 m1 (`two-sticks*` at 150/160 s), round 1's M6
   (`partial`'s notice each `NOIN` round). Round 1's M4 (the hint rows naming dropped keys) is
   not here: see the ledger.

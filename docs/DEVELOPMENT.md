@@ -332,9 +332,10 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   at $A006); the bank-budget study's BB1 put it here, unchanged, at the
   place in its page it had there (`CHIPOFF`, $09), so its loops take the
   cycles they took. Test 1's self-check counted this bank twice, as the
-  chips' bank and as test 2's (90 banks, as before), then the speaker's;
-  since the flow-first plan's Task 18 test 7's bank (`SYSCBK`) takes the
-  chips' bank's place in the count. Bytes free: bank 1 541, bank 2 1,146,
+  chips' bank and as test 2's (BB1 kept the count as it was), then the
+  speaker's; since the flow-first plan's Task 18 test 7's bank (`SYSCBK`)
+  takes the chips' bank's place in the count (91 banks, as since Task 13's
+  seventh plain bank). Bytes free: bank 1 541, bank 2 1,146,
   test 2's 612 before the font, test 7's 2,209 (Task 18: test 7 out of bank
   2, `chipchk` a page on here; 711, 29 and 868 after Task 17). (It
   moves with the word banks: the build prints its number, and every check
@@ -4168,23 +4169,31 @@ stack). What a missing clock means is the caller's:
   waits there byte for byte (`tframe` is `vsync`); their disks in the
   disk set are the same programs. `frame_report` prints them, and the
   images whose tests say `NO FRAME CLOCK`.
-- The checks: `deadtest.py`'s `vc-stuck0`, `vc-stuck200` and their `-xl`
-  twins (VCOUNT stuck, a key at 25 s, START at 100, 110 and 120 s: tests
-  2, 3 and 4 fail, the doom on POKEY and 15 beeps on the speaker from 100
-  to 125 s, the writes going on, `carttest.writes`, and `NOCLK` 1 at the
-  end, `--peek`), `vc-stuck0-final` and `-xl` (presses on to the final
-  result: test 5's doom, test 6's four questions and its "hello", then
-  its fail from inside `hello`, `tnoclk` at depth 2; test 7 skipped with
-  no picture, a pass; the final a fault; at the end `BADMASK` $80 for
-  tests 2-6, `TEST` 8 and `NOCLK` 1, read by `suitebss()`), `vc-top110`
-  and `-xl` (`--vcounttop 110`: the picture up, `TEST 2 fail, NO FRAME
-  CLOCK`), and `--static`'s `static_suite_vcount`.
+- The checks (the cartridge's, as the flow-first plan's Task 18 rewrote
+  them: the next bullet): `deadtest.py`'s `vc-stuck0`, `vc-stuck200` and
+  their `-xl` twins (VCOUNT stuck, a key at 25 s, START at 50 s from the
+  RAM summary's fault, START at 100 s: test 2 runs on with no clock until
+  START at 104 s ends it, a fail for its keys not pressed (item 2, never
+  8), its doom on POKEY and three beeps on the speaker, the writes going
+  on, `carttest.writes`, and `NOCLK` 1 at the end, `--peek`),
+  `vc-stuck0-final` and `-xl` (`vc0keys()`: START and Y in turn from 100
+  s through tests 2-6, the "hello"'s word on the speaker, test 7 `NOT
+  TESTED (NO PICTURE)` with its notice, the final a fault; at the end
+  `BADMASK` $02 for test 2 and $07 for test 3, none with item 8, `MRUN`
+  $3F, `TEST` 8 and `NOCLK` 1, read by `suitebss()`), `vc-top110` and
+  `-xl` (`--vcounttop 110`: the picture up, test 2 runs, START ends it,
+  `TEST 2 fail, ITEMS 2`, never `NO FRAME CLOCK`), and `--static`'s
+  `static_suite_vcount`. Up to v0.16.25 they pinned the way the tapes and
+  disks still have (until Task 19): tests 2-4 failing at their first
+  frame (item 8, 15 beeps from 100 to 125 s), test 6 failing from inside
+  `hello` (`tnoclk` at depth 2), test 7 skipped with no picture as a
+  pass, `BADMASK` $80 for tests 2-6, `TEST 2 fail, NO FRAME CLOCK`.
 - **The cartridge since the flow-first plan's Task 18** (see [The suite's
   tests with a part out](#the-suites-tests-with-a-part-out-the-flow-first-plans-task-18)):
   no `CLKFAIL`; `vsync` counts a frame by the CPU once `NOCLK` is set
   (`vs_cpu`), so tests 2-6 (and `yesno`, the menu) run on with no clock,
-  test 7 is `NOT TESTED (NO PICTURE)`, and the `vc-*` checks above say so
-  (rewritten there). The tapes and disks as above until Task 19.
+  test 7 is `NOT TESTED (NO PICTURE)`, as the checks above say. The tapes
+  and disks as above until Task 19.
 
 ### The chips again (D3's FX5)
 
@@ -4973,7 +4982,7 @@ reads a chip"). BASIC and the game stay twice.
 ### The skip (the cartridge's count)
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 90 banks, about 20 s) stops at
+cartridge's count of its banks (`selfchk`, 91 banks, about 20 s) stops at
 START or fire, on a stick in port 1 or 2.
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
@@ -5487,7 +5496,20 @@ keep v0.16's ways, byte for byte, until Task 19):
   power-on: every wait goes on by itself, tests 2-4 keep the fails they
   found, test 6's question unanswered, test 7's notice three times: nine
   tones, M6), each with its `-xl` twin; `self-poke-sysc` (test 7's bank in
-  test 1's check). Mutants (whole builds): test 2's stick ending out
+  test 1's check). The review's fix round (I1: the gates of another chip's
+  input had no failing check): `st-t4-nogtia` (GTIA out: test 4 ended by a
+  key, `TEST 4 PASS`, never a fail: fire on the 400/800's $D0 bus read
+  down on every port), `st-t3-nopokey` (POKEY out: test 3 by START,
+  SELECT, OPTION and START's yes, `TEST 3 PASS`: a key on its $D2 bus
+  read down at once, items 1-3), `st-t5-nopia` (the PIA out: test 5's
+  live part, row 6 `TRIGGERS NOT TESTED (PIA)` and no `T` on the paddles'
+  rows: its $D3 bus read paddles 1, 2, 5 and 6's buttons down), each with
+  its `-xl` twin (XL3's $FF bus reads nothing down: covers), each RED
+  under its gate taken out (the review's mutants X, Y, Z); and
+  `vc-stuck0-final*`'s "hello" on the speaker again (M5: a beep of about
+  783 Hz at S(137.42), alone from S(136.5) to S(138); RED with the
+  "hello"'s speaker word played on POKEY's AUDF1 instead, silent, its
+  timing as before, `hello.asm`'s `hl_md`). Mutants (whole builds): test 2's stick ending out
   (`st-t2-ends-nogtia*`), test 4's `NOIN` out (`st-t4-ends-two*`),
   `CLKFAIL` on the cartridge again (`st-vc0*`, `vc-stuck0`, `vc-top110`),
   `ntchk` a no-op (every `NOT TESTED` check, `two-alone-final`), test 6's
