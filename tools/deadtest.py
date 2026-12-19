@@ -5129,7 +5129,7 @@ CHECKS = {
     # says START=GO ON (C18's line: conbank.asm's KEYPICK, C5 failing). The
     # turns after the code read nothing, as F14 had them (pk-out-start).
     # Presses at 10 s, held 1.6 s: inside the code (SPKBK from 4.69 s on a
-    # 400/800, 6.21 s on XL3, to 17.8 s and 19.3 s, measured); the hand-over
+    # 400/800, 6.21 s on XL3, to 17.77 s and 19.51 s, measured); the hand-over
     # at 10.00 s (START, fire: the beep's own look), 10.58 s (the stick: the
     # look after the beep), 10.02 and 10.60 s on XL3. RED on 69f6975 (F14:
     # no input read with POKEY out, the hand-over's own gate besides)
