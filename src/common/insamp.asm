@@ -11,16 +11,17 @@
 ; it, bit 0 the keyboard, 1 the console keys, 2 either stick, and the names
 ; of the keys seen down in bits 3-7 (the RAM test's row 21: tape1's held,
 ; which names a group held before and let go since from INSTAT).
-; The window (ruling T2b-1, 2026-12-19): 32 looks, 64 scan lines apart
-; (0.13 s; with no ANTIC, where WSYNC holds nothing, each line is also 80
-; counted cycles: 0.09 s), always, and a group with an input down at ANY
-; of them is held: so a contact that makes and breaks (a worn stick; Mike:
-; "joy 1 could be worn out") is caught whatever it reads at the first look,
-; and a press made on purpose in the window drops its group too, named on
-; row 21, with the other ways left. (Before it: looks only while something
-; was down, up to 2 s, and held only if down at every one: the dead test's
-; go-on press, 0.86 s before, was let go in that; now one still down here
-; is held.) A held group's bit is cleared (nothing waits on it or takes it:
+; First the wait (ruling T2b-3, 2026-12-19): until every input looked at is
+; up, at most 123 looks 256 scan lines apart (2.0 s; with no ANTIC, where
+; WSYNC holds nothing, each line is also 80 counted cycles: 1.4 s; no frame
+; clock is asked): the dead test hands over on a press, still down as this
+; runs, 0.86 s on (0.72 s with no ANTIC), and a finger still on it is off by
+; then; a good machine waits for nothing. Then the sample (ruling T2b-1):
+; 32 looks, 64 scan lines apart (0.13 s; no ANTIC: 0.09 s), always, and a
+; group with an input down at ANY of them is held: a stuck input is down
+; after the wait, and a contact that makes and breaks (a worn stick; Mike:
+; "joy 1 could be worn out") ends the wait at a look where it is open and
+; is down again in the sample. A held group's bit is cleared (nothing waits on it or takes it:
 ; report.asm's inputs and waitrel, joyc), and with one held, now or by the
 ; dead test's finding (ruling T2b-2: every group INSTAT drops is told), the
 ; friendly warning plays: stuck.asm's three "pew" shots with the whole
@@ -30,11 +31,92 @@
 ; PORTA (bits 0-3 stick 1, 4-7 stick 2, any direction).
 ; Uses A, X, Y, INB and MTMP (free at the boot: the looks left, then the
 ; warning's step). Ends with rts.
-	lda #32			; the looks left
-	sta MTMP
+	lda #123		; the wait (ruling T2b-3): every input up, or 123
+	sta MTMP		; looks 256 lines apart (2.0 s; no ANTIC: 1.4 s)
+ib_wt	jsr ib_look
+	txa
+	beq ib_go
+	ldx #0
+	jsr ib_ln
+	dec MTMP
+	bne ib_wt
+ib_go	lda #32			; the sample (ruling T2b-1): 32 looks, 64 lines
+	sta MTMP		; apart
 	lda #0
 	sta INB			; INB: the names seen down (INOK's bits 3-7)
-ib_lp	ldx #0			; X: the groups down at this look (INSTAT's bits 0-3)
+ib_lp	jsr ib_look
+	txa			; down at this look: kept in INOK's bits 4-7
+	asl
+	asl
+	asl
+	asl
+	ora INOK
+	sta INOK
+	ldx #64
+	jsr ib_ln
+	dec MTMP
+	bne ib_lp
+ib_h	lda INOK		; the groups seen down: their held bits (4-7)
+	and #$F0		; set,
+	ora INSTAT
+	sta INSTAT
+	lda INOK
+	lsr
+	lsr
+	lsr
+	lsr
+	eor #$FF		; their trust gone (bits 0-3)
+	and INSTAT
+	sta INSTAT
+	and #$F0		; none held, now or before: no warning
+	beq ib_x
+	lda #16			; the warning: stuck.asm's shots, its step (scan
+	sta MTMP		; lines) 16, 12, then 8
+iw_sh	lda #SG_ORANGE
+	sta COLBK
+	lda #$AA		; (stuck.asm's SC_TONE: pure, volume 10)
+	ldy #$10		; (SC_F0: the first pitch, 1.9 kHz)
+iw_gp	sta AUDC1
+iw_sw	sty AUDF1		; (in the gap too: silent)
+	ldx MTMP
+iw_w	sta WSYNC
+	dex
+	bne iw_w
+	iny
+	beq iw_nx		; Y round to 0: the shot and its gap done
+	bpl iw_sw		; below $80: the beep
+	lda #AUD_OFF		; $80-$FF: the gap, quiet, and near black
+	sta COLBK
+	bmi iw_gp
+iw_nx	lda MTMP
+	sec
+	sbc #4
+	sta MTMP
+	cmp #4
+	bne iw_sh
+ib_x	lda INSTAT		; INOK from the groups still trusted: the
+	and #$0F		; keyboard, the console keys, bit 2 either stick
+	cmp #8			; (stick 2 alone: bit 3 to bit 2); the names of
+	bcc ib_y		; the keys seen down (INB: 0 with none)
+	ora #4
+ib_y	and #7
+	ora INB
+	sta INOK
+	rts
+; ib_ln: X scan lines (0: 256). A line: ANTIC holds the CPU to its end
+; (WSYNC); with no ANTIC nothing holds it (Task 17's review, I1), so a line
+; is also these 80 cycles to the next store's write (with ANTIC they end
+; inside the line). Uses X and Y.
+ib_ln	sta WSYNC
+	ldy #14
+ib_d	dey
+	bne ib_d
+	dex
+	bne ib_ln
+	rts
+; ib_look: X = the groups to look at (INOK's bits 0-3) with an input down
+; now (INSTAT's bits 0-3), their keys' names ORed into INB. Uses A and X.
+ib_look	ldx #0
 	lda INOK
 	lsr
 	bcc ib_c
@@ -89,67 +171,4 @@ ib_2	lda #8
 	txa
 	ora #8
 	tax
-ib_e	txa			; down at this look: kept in INOK's bits 4-7
-	asl
-	asl
-	asl
-	asl
-	ora INOK
-	sta INOK
-	ldx #64			; 64 lines to the next look
-ib_w	sta WSYNC		; a line: ANTIC holds the CPU to its end. With
-	ldy #14			; no ANTIC nothing holds it (Task 17's review,
-ib_d	dey			; I1), so a line is also these 80 cycles to the
-	bne ib_d		; next store's write; with ANTIC they end inside
-	dex			; the line
-	bne ib_w
-	dec MTMP
-	beq ib_h
-	jmp ib_lp
-ib_h	lda INOK		; the groups seen down: their held bits (4-7)
-	and #$F0		; set,
-	ora INSTAT
-	sta INSTAT
-	lda INOK
-	lsr
-	lsr
-	lsr
-	lsr
-	eor #$FF		; their trust gone (bits 0-3)
-	and INSTAT
-	sta INSTAT
-	and #$F0		; none held, now or before: no warning
-	beq ib_x
-	lda #16			; the warning: stuck.asm's shots, its step (scan
-	sta MTMP		; lines) 16, 12, then 8
-iw_sh	lda #SG_ORANGE
-	sta COLBK
-	lda #$AA		; (stuck.asm's SC_TONE: pure, volume 10)
-	ldy #$10		; (SC_F0: the first pitch, 1.9 kHz)
-iw_gp	sta AUDC1
-iw_sw	sty AUDF1		; (in the gap too: silent)
-	ldx MTMP
-iw_w	sta WSYNC
-	dex
-	bne iw_w
-	iny
-	beq iw_nx		; Y round to 0: the shot and its gap done
-	bpl iw_sw		; below $80: the beep
-	lda #AUD_OFF		; $80-$FF: the gap, quiet, and near black
-	sta COLBK
-	bmi iw_gp
-iw_nx	lda MTMP
-	sec
-	sbc #4
-	sta MTMP
-	cmp #4
-	bne iw_sh
-ib_x	lda INSTAT		; INOK from the groups still trusted: the
-	and #$0F		; keyboard, the console keys, bit 2 either stick
-	cmp #8			; (stick 2 alone: bit 3 to bit 2); the names of
-	bcc ib_y		; the keys seen down (INB: 0 with none)
-	ora #4
-ib_y	and #7
-	ora INB
-	sta INOK
-	rts
+ib_e	rts

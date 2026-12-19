@@ -288,7 +288,7 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   dead test's quick chip probes again, in test 2's bank (`chipchk`: see
   [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 54 bytes are
   left before the font (171 before the flow-first plan's Task 17, 96 before
-  the three-ways plan's Task 2b), and 46
+  the three-ways plan's Task 2b), and 40
   after it (`held`, the RAM test's `HELD:` row: [The cartridge's
   inputs](#the-cartridges-inputs-inok-the-flow-first-plans-task-17)).
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with test
@@ -5507,10 +5507,13 @@ the disk version".
   looks at it, never to trust it again; let go since or not it is told
   (ruling T2b-2): the warning plays for any held bit, and `held`
   (`tape1/held.asm`, the RAM test's row 21) names it from `INSTAT`: `KEY`
-  (bit 4), `STICK` and `STICK2` (bits 6, 7), and for the console's group
+  (bit 4), `STK1` and `STK2` (bits 6, 7), and for the console's group
   (bit 5) with none of its keys seen down `START/FIRE`, the two the dead
   test samples (`3w-handoff-key`, `-con`, `-stick1`, `-stick2` ask the
-  row). R at the RAM test's results (`again`, `tape1/main.asm`,
+  row). The row's longest is 38 of its 40 columns (`HELD: SELECT OPTION
+  FIRE KEY STK1 STK2`, `3w-start-32k-allheld`: all three console keys down
+  is `P_GTIA` failing, so none of them is read or named). The dead test's
+  own row 13 keeps `STICK` and `STICK2` (33 columns at most). R at the RAM test's results (`again`, `tape1/main.asm`,
   which clears BSS but the system tests' bytes) keeps the byte on the
   cartridge: a group dropped at the first start stays dropped until the
   machine is switched off and on. Back from the long memory test
@@ -5530,34 +5533,35 @@ the disk version".
   `diag-8k-memtest`, their disk-set copies, the boot disk's RAM8 and ROM
   pieces, the cartridge's long memory test), which read as before: the
   three-ways plan's Tasks 6-8 make that room.
-- **The sample** (`insamp.asm`, shared by `inboot` and `inset`). Ruling
-  T2b-1 (2026-12-19): a group is held if an input of it is down at ANY
-  look of the window. The window is 32 looks, 64 scan lines apart (0.13
-  s; with no ANTIC each line is also 80 counted cycles, 0.09 s), always:
-  each start is that much longer. (Before: looks only while something was
-  down, up to 123 of them, 2 s, and held only if down at every one, so the
-  dead test's go-on press was let go in it; a worn contact open at the
-  first look was missed.) In: `INSTAT`, and `INOK`'s bits 0-3 the groups to
-  look at. Out: `INSTAT` less the groups seen down, their held bits set,
-  and `INOK` from it (bit 0 the keyboard, 1 the console keys, 2 either
-  stick; the names of the keys seen down in bits 3-7). The warning plays
-  for any held bit. Consequences: a worn stick is caught whatever it reads
-  first; a press still down when the window runs (the go-on press held
-  0.86 s or more past the hand-over; S held through a tape's start) drops
-  its group for the run, named on row 21, the other ways left
-  (`si-t4-key`, `si-noantic-start`: INOK $0D now).
+- **The sample** (`insamp.asm`, shared by `inboot` and `inset`), two
+  steps over one look (`ib_look`: the groups down now, by `INOK`'s bits).
+  **The wait** (ruling T2b-3): until every input looked at is up, at most
+  123 looks 256 scan lines apart (2.0 s; with no ANTIC each line is also 80
+  counted cycles, 1.4 s; `ib_ln`): the dead test's go-on press, still down
+  0.86 s after the hand-over, is let go in it (`3w-handoff-lean-key`,
+  `-con`: held 1.0 s, its group trusted; `si-t4-key`, `si-noantic-start`);
+  a good machine waits for nothing. **The 32 looks** (ruling T2b-1), 64
+  lines apart (0.13 s; no ANTIC 0.09 s), always: a group with an input down
+  at ANY of them is held. A stuck input is down after the wait; a contact
+  that makes and breaks (a worn stick) ends the wait at a look where it is
+  open and is down again in the 32. (Before: held only if down at every one
+  of the 123 looks, so a worn contact open at one was missed.) In:
+  `INSTAT`, and `INOK`'s bits 0-3 the groups to look at. Out: `INSTAT` less
+  the groups seen down, their held bits set, and `INOK` from it (bit 0 the
+  keyboard, 1 the console keys, 2 either stick; the names of the keys seen
+  down in the 32 looks in bits 3-7). The warning plays for any held bit.
 - **The readers.** `joyc` (`report.asm`, every prompt's stick) reads the
   sticks while `INOK` bit 2 is set, and each port only while its own
   `INSTAT` bit is: a held or worn stick is dropped alone, the other still
-  answers. `held` (the RAM test's row 21) says `STICK` for either port's
-  held bit. The long memory test's R (`mtagain`) clears BSS $40-$CD, keeping
+  answers. `held` (the RAM test's row 21) says `STK1` or `STK2` by the
+  port's held bit. The long memory test's R (`mtagain`) clears BSS $40-$CD, keeping
   `INSTAT` and `PIABAD`.
 - **Rooms** (bytes free, before -> after): the cartridge's bank 0 96 -> 54
-  before its font (46 after it, 92 before: `held`'s names), bank 1 541
-  -> 525, bank 2 1,146 -> 1,130, test 2's 612 -> 508 (`inboot`, the
+  before its font (40 after it, 92 before: `held`'s names), bank 1 541
+  -> 525, bank 2 1,146 -> 1,130, test 2's 612 -> 482 (`inboot`, the
   sample), test 7's 2,209 -> 2,193; SPKBK2 1,978 -> 1,882. A tape or disk
-  image with the start test takes about 215 bytes more (`P_TIMER2` most of
-  it; `diag-16k-02-system` 566 -> 352 free), which is one page more in each
+  image with the start test takes about 240 bytes more (`P_TIMER2` most of
+  it; `diag-16k-02-system` 566 -> 326 free), which is one page more in each
   (`diag-8k-05-sound`, the 16k tapes, `diag-32k-xl-xe`, `diag-controls`,
   the disk set's 16K sound disk: a tape record, about 5 s of tape; the boot
   disk's RAM16, MENU and MEM pieces 2 sectors each, 496 of its 720 in use);
@@ -5611,8 +5615,8 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
   bytes left; `KBBK` has the room). `inboot` asks the three chips, sets
   IRQEN $40 again (the keyboard latch for S: the probes leave it 0), then
   samples the trusted groups (F4; since the three-ways plan's Task 2b's
-  ruling T2b-1 by another window, 32 looks in 0.13 s and held if down at
-  any: [The input status](#the-input-status-instat-the-three-ways-plans-task-2b);
+  rulings T2b-1 and T2b-3 a wait for every input to be up, 2 s at most,
+  then 32 looks in 0.13 s, held if down at any: [The input status](#the-input-status-instat-the-three-ways-plans-task-2b);
   what follows is the window until then): one down is read again every 256 scan
   lines, up to 123 times (2.0 s), and one still down then is held: its bit
   cleared, its names in bits 3-7, and the friendly warning plays

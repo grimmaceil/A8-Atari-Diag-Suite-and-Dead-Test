@@ -6,9 +6,11 @@
 ; its sample saw down, INOK bits 3-7 START, SELECT, OPTION, FIRE, KEY; and
 ; by INSTAT's held bits (the three-ways plan's Task 2b, ruling T2b-2: a
 ; group the dead test found held is dropped though let go since, and is
-; named all the same) KEY (bit 4), STICK and STICK2 (bits 6, 7: each port),
+; named all the same) KEY (bit 4), STK1 and STK2 (bits 6, 7: each port),
 ; and for the console's group (bit 5) with none of its keys seen down
-; START/FIRE, the two the dead test samples. None held: nothing. Uses A,
+; START/FIRE, the two the dead test samples. The row's longest is 38
+; columns (HELD: SELECT OPTION FIRE KEY STK1 STK2: all three console keys
+; down is P_GTIA failing, none of them read). None held: nothing. Uses A,
 ; X, Y and INB (inputs' byte: none is read meanwhile).
 held	lda INOK
 	lsr
@@ -40,8 +42,8 @@ hh_lp	lsr INB
 	bcc hh_n
 	txa
 	pha
+	ldy hh_hi,x
 	lda hh_lo,x
-	ldy #>s_hst
 	jsr puts
 	pla
 	tax
@@ -50,15 +52,14 @@ hh_n	inx
 	bne hh_lp
 hh_x	rts
 hh_lo	.byte <s_hst, <s_hse, <s_hop, <s_hfi, <s_hke, <s_hsk, <s_hs2, <s_hsf
+hh_hi	.byte >s_hst, >s_hse, >s_hop, >s_hfi, >s_hke, >s_hsk, >s_hs2, >s_hsf	; (the
+				; eight names cross a page in some images)
 s_held	dta d'HELD:',$FF
 s_hst	dta d' START',$FF
 s_hse	dta d' SELECT',$FF
 s_hop	dta d' OPTION',$FF
 s_hfi	dta d' FIRE',$FF
 s_hke	dta d' KEY',$FF
-s_hsk	dta d' STICK',$FF
-s_hs2	dta d' STICK2',$FF
+s_hsk	dta d' STK1',$FF
+s_hs2	dta d' STK2',$FF
 s_hsf	dta d' START/FIRE',$FF
-	.if >s_hst<>>[*-1]
-	.error "held: its names in one page (hh_lo's low bytes, #>s_hst)"
-	.endif

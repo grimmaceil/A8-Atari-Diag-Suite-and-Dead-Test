@@ -553,8 +553,8 @@ PEEK = ['--peek', 'CE-D7']
 # or not; the console's, with none of its keys down now, by the two the dead test samples)
 HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^21\|HELD: KEY *$'),
            'con': (('--con', 'START:0:8'), ('gtia',), 'con', 'key', 0x2D, 0x05, r'^21\|HELD: START/FIRE *$'),
-           'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07, r'^21\|HELD: STICK *$'),
-           'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07, r'^21\|HELD: STICK2 *$')}
+           'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07, r'^21\|HELD: STK1 *$'),
+           'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07, r'^21\|HELD: STK2 *$')}
 # the images with the start test (the walks' names): where the BSS label is (build/NAME.lab;
 # None: $0800, the boot disk's results page), the seconds its start test is over by
 STARTS = {'8k05': ('diag-8k-05-sound', 10), '16k01': ('diag-16k-01-ram', 10),
@@ -619,6 +619,16 @@ def status(suite):
                 'diag-cart-8mbit.car',
                 merged(NOPICK + list(held) + ['--bss', '0x0800'] + PEEK + walked(steps, 2, out) + taps + ['--onend', '1.3']),
                 [(F, bound(['--kb'], steps) + 20, functools.partial(_status, instat, inok, 4, True, row))])
+        # ruling T2b-3: the go-on press still down as the suite starts (held 1.0 s: the hand-over
+        # is at the press, the suite's sample 0.86 s on) is waited out, up to 2 s, before the
+        # sample: its group stays trusted, nothing is held
+        lean = [('D2', 'DEAD TEST -- PASS', 'on'), ('S1', '##ram#test#', None), ('S2', '##summary#', None, 90)]
+        for g, a in (('key', 'KB:21:1.0'), ('con', 'CON:START:1.0')):
+            C[f'3w-handoff-lean-{g}'] = (
+                'diag-cart-8mbit.car',
+                merged(NOPICK + ['--bss', '0x0800'] + PEEK + ['--on', cond(lean, 0, True), a]
+                       + walked(lean, 2, ())[3:] + ['--on', cond(lean, 2, False), '-', '--onend', '3']),
+                [(F, bound(['--kb'], lean) + 20, functools.partial(_status, 0x0F, 0x07, 3, False, None))])
         # the dead test's own sample (ruling T2b-1: down at any of its looks is held): stick 1
         # worn, its status in bank 1's page while the pass holds
         C['3w-worn-stick1-held'] = ('diag-cart-8mbit.car', merged(NOPICK + list(WORN['stick1'][0]) + ['--bss', '0x0800'] + PEEK),
@@ -654,6 +664,14 @@ def status(suite):
         peek = args + ['--bss', bssof(stem)] + PEEK
         C[f'3w-start-{key}'] = (image, peek + ['--joy', 'DOWN:0:999'],
                                 [(F, secs, functools.partial(_status, 0x4B, 0x07, 0, False, None))])
+        if key == '32k':                # every group held, the row's longest: the two longer
+            # console keys (all three down is GTIA's port not answering: P_GTIA's rule, none of
+            # them read), fire, a key and both sticks: row 21 names them all in 38 of its 40 columns
+            C['3w-start-32k-allheld'] = (
+                image, peek + ['--kb', '3F:0:999', '--con', 'SELECT:0:999,OPTION:0:999',
+                               '--joy', 'FIRE:0:999,DOWN:0:999,S2DOWN:0:999'],
+                [(F, secs + 4, functools.partial(_status, 0xF0, 0xF0, 0, False,
+                                                 r'^21\|HELD: SELECT OPTION FIRE KEY STK1 STK2$'))])
         if key == HELDWALKS[suite]:     # stick 1 worn: seen down at a look of the sample, held
             C['3w-worn-stick1-held'] = (image, peek + list(WORN['stick1'][0]),
                                         [(F, secs, functools.partial(_status, 0x4B, 0x07, 0, False, None))])

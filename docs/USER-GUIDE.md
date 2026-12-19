@@ -75,9 +75,8 @@ Elsewhere:
   tests; with GTIA out, a stick up or down); the console key test goes on
   with any key or fire, and X skips it;
 - S skips the RAM test on the boot disk, the cartridge and the 32k+ tape:
-  a tap any time from switching on (line 0 then shows `SKIPPED`); down
-  at the very start (the eighth of a second after the start-up chirp,
-  when the inputs are looked at), it
+  a tap any time from switching on (line 0 then shows `SKIPPED`); held
+  down through the start (about two seconds as the RAM test begins), it
   is a key held and ignored (see [A key or button held down](#a-key-or-button-held-down)):
   tap it once the RAM test shows;
 - START or fire (a stick in port 1 or 2) skips the cartridge's count of
@@ -1488,10 +1487,10 @@ by itself at the round's end (**Going on by itself**, there).
 The cartridge's suite does it as it starts, after asking each chip (see
 **A key counts only when its chip answers** under
 [Keys](#keys)): a key, START, SELECT, OPTION, a fire button or a stick,
-each only when its chip answers. The look lasts about an eighth of a
-second, 32 looks, and an input down at any of them is held (so let go of
-the key that left the dead test at once: one still down here, most of a
-second later, is taken for held): the same three pews
+each only when its chip answers. It first waits, up to two seconds, for
+every input to be let go (the key that left the dead test may still be
+down), then looks 32 times in an eighth of a second, and an input down at
+any of those looks is held: the same three pews
 and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
 START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
 console keys and the fire buttons; the stick in that port), is ignored for the rest of
@@ -1501,9 +1500,10 @@ the dead test found: an input held there, or on a chip that didn't answer
 there, stays ignored though it has been let go. Each stick is looked at
 by itself, so one held, or worn (its switch making and breaking: down at
 any of the looks), is dropped alone and the stick in the other port is
-still read. An input the dead test found held is named on row 21 and
-warned of like the rest, let go or not (`KEY`, `STICK`, `STICK2`; for
-START or a fire button `START/FIRE`).
+still read (row 21 says `STK1` for port 1's, `STK2` for port 2's). An
+input the dead test found held is named on row 21 and warned of like the
+rest, let go or not (`KEY`, `STK1`, `STK2`; for START or a fire button
+`START/FIRE`).
 
 The tapes and disks do the same since version 0.16.27, as each program
 starts, after its PIA check (the boot disk: its RAM test's piece on 16K

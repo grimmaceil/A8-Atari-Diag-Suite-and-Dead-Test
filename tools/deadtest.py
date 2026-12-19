@@ -4515,14 +4515,12 @@ CHECKS = {
     # BAD does not clear bit 0). START goes on at 8 s, held 1.6 s, inside
     # the speaker's round's code (in-stuck-spk-*'s press, measured there;
     # the plan's 25 s fell between rounds): still down as the suite's boot
-    # samples (0.86 s after the hand-over). Until the three-ways plan's Task
-    # 2b's fix round it was let go within the sample's 2 s and so not held
-    # (INOK 7); by ruling T2b-1 (down at any look of the sample is held: a
-    # worn contact is caught, and a press still down then drops its group,
-    # named on row 21, the other ways left) START is held: the console's
-    # group dropped, the keyboard and the sticks trusted (INOK $0D, measured)
+    # samples (0.86 s after the hand-over), it is let go within the 2 s the
+    # sample waits for every input to be up (ruling T2b-3, the three-ways
+    # plan's Task 2b: the wait, then the 32 looks of T2b-1), so it is not
+    # held (INOK 7)
     **{f'si-t4-key{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + ['--pokeyt4dead', '--con', 'START:8:1.6'],
-                         [handed(8, 9.6), suitebss(80, {'INOK': 0x0D})]) for x, m in (('', []), ('-xl', XL3))},
+                         [handed(8, 9.6), suitebss(80, {'INOK': 0x07})]) for x, m in (('', []), ('-xl', XL3))},
     # Re-review R1 (F4 in the suite): START, or a key, held from power-on
     # (bank 2's D5 stuck: the dead test shows its fault, round after round)
     # used to hang the suite's first waitrel for good (mgo's, before test 1).
@@ -4608,13 +4606,12 @@ CHECKS = {
     # 123 x 256 lines took 0.16 s: the dead test's go-on press (START, 1.2
     # s from 12 s: hand-over at 12.04 s, inboot at 12.76 s, measured) was
     # still down and taken for held (INOK $0D, START dropped for the run).
-    # Each line was then 80 counted cycles too (1.4 s at 1x): INOK 7. Since
-    # ruling T2b-1 (the three-ways plan's Task 2b's fix round: down at any
-    # look is held) a press still down at the sample is held with ANTIC or
-    # without: INOK $0D again, now by the rule (si-t4-key's twin)
+    # Each line is now 80 counted cycles too (1.4 s at 1x; since the
+    # three-ways plan's Task 2b the wait before the sample, ruling T2b-3,
+    # counted the same way): INOK 7
     **{f'si-noantic-start{x}': ('diag-cart-8mbit.car',
                                 m + SUITEPEEK + ['--noantic', '--con', 'START:12:1.2'],
-                                [handed(12, 12.1), suitebss(40, {'INOK': 0x0D})])
+                                [handed(12, 12.1), suitebss(40, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
     # (covers) a good machine trusts all three (Review Focus 2)
     **{f'si-good{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + GO8M, [suitebss(60, {'INOK': 0x07})])

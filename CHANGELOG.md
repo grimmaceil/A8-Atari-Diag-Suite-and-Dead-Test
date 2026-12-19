@@ -26,17 +26,17 @@ name, and every screen shows it at the right of the title bar.
       still read. The dead test's row 13 says `STICK2` for port 2's;
       before, the suite dropped both sticks for one, and the dead test
       never looked at port 2.
-    - Held is now "down at any look" (ruling T2b-1): the suite looks 32
-      times in an eighth of a second at every start (before: only while
-      something was down, up to 2 s, and held only if down throughout),
-      the dead test 256 times at each round's start. A worn contact is
-      caught whatever it reads first; a press still down when the suite
-      looks (the key that left the dead test held most of a second) drops
-      its group, named on row 21. Every start is 0.13 s longer, every
-      dead-test round 19 ms.
+    - Held is now "down at any look" (rulings T2b-1, T2b-3): the suite
+      first waits, up to 2 s, for every input to be up (the key that left
+      the dead test), then looks 32 times in an eighth of a second (before:
+      held only if down for the whole 2 s); the dead test looks 256 times at
+      each round's start. A stuck input is still down after the wait; a
+      worn contact is caught whatever it reads first. Every start is 0.13 s
+      longer, every dead-test round 19 ms.
     - Every group the dead test dropped is named on the suite's `HELD:`
       row and warned of (the pews), let go since or not (ruling T2b-2):
-      `KEY`, `STICK`, `STICK2`, and `START/FIRE` for the console's.
+      `KEY`, `STK1`, `STK2` (the sticks: the row fits its 40 columns with
+      every group held), and `START/FIRE` for the console's.
     - Every tape and disk that reads its inputs by their chips (all but
       the 8K images named under Keys in the guide, the boot disk's RAM8
       and ROM pieces and the cartridge's long memory test: no room yet)
@@ -47,7 +47,7 @@ name, and every screen shows it at the right of the title bar.
       cartridge's menu, keep the status; back from the cartridge's long
       memory test the suite looks afresh (that test's image lies over the
       byte). Rooms: the cartridge's bank 0 96 -> 54 bytes before its font,
-      bank 1 541 -> 525, bank 2 1,146 -> 1,130, test 2's 612 -> 508, test
+      bank 1 541 -> 525, bank 2 1,146 -> 1,130, test 2's 612 -> 482, test
       7's 2,209 -> 2,193, SPKBK2 1,978 -> 1,882; each tape and disk image
       with the start test one page longer (a tape about 5 s; the boot disk
       6 sectors).
@@ -55,8 +55,9 @@ name, and every screen shows it at the right of the title bar.
       `-memback`; `3w-start-<image>` and `-gtiaout` for 11 images;
       `3w-worn-stick1`, `3w-worn-stick1-held` (the period pinned, 4 ms:
       open at the old first look in all three formats),
-      `3w-start-16kmem-retest` (R keeps the status); `si-t4-key` and
-      `si-noantic-start` now expect START held (INOK $0D);
+      `3w-start-16kmem-retest` (R keeps the status), `3w-handoff-lean-key`,
+      `-con` (the go-on press held a second: its group trusted),
+      `3w-start-32k-allheld` (the row with every group held);
       `st-noin-nopic` holds both sticks now (one alone leaves the other to
       press); `mem-*-retest` reads $40-$CD.
   - **With POKEY out, START, fire or the stick goes on; the keyboard is
