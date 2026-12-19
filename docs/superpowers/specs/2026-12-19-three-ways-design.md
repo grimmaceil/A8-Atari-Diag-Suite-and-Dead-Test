@@ -88,6 +88,11 @@ input on all."
   only, by their three ways.
 - POKEY out: the keyboard is never read (F14-2); START and right go on.
 
+- One screen has four functions for three console keys: the 8K RAM tape's stage 1 summary on a
+  16K+ machine (go on, tones, flash, retest): retest takes R, OPTION and left; flash there takes
+  F and up only.
+- A short tap (0.5 s) must be taken at every prompt, as a held press is.
+
 ## Room
 
 Every image that today reads raw (NOINOK) or has no room gets the gates and the
