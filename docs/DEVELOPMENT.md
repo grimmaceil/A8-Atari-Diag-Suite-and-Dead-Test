@@ -7061,8 +7061,8 @@ It builds on the hub, runs every suite on the machines in the hosts file
 (`.superpowers/bench-hosts.json`, outside git), and copies the results back: a line per
 suite as it ends, the totals at the end, each suite's output in
 `build/suites/<name>.txt`, the built images in `carts/`, `cassettes/`, `disks/`,
-`disk-set/` and `build/`. On a few machines every suite takes about 5 minutes (73 on
-one). A single check still runs here as before (`python tools/deadtest.py NAME`); every
+`disk-set/` and `build/`. On the three bench machines every suite takes about 16 minutes
+(2026-12-19). A single check still runs here as before (`python tools/deadtest.py NAME`); every
 suite at once needs a lot of memory (a notebook ran out). To leave a machine out, take
 its entry out of the hosts file; one that doesn't answer is left out by itself. A
 one-line script of your own can run the first command with a double-click.
@@ -7106,9 +7106,29 @@ out of memory with every suite at once):
   first slots never came back and every check waited.)
   `python tools/simpool.py --selfcheck` (more checks than slots, from a
   pool of processes) runs before every pooled run.
-- **The longest checks first:** `suitepool.each` keeps each check's last
-  time (`build/check-times/`) and starts the longest first, so the run
-  ends with short checks, not one long one.
+- **The least time: the longest first, each to the slot that finishes it
+  soonest.** Every suite asks for its checks longest first, and each ask
+  carries the check's work (`GET work tag/name`; `simpool.CHECK`, set by
+  `suitepool.each`); the broker serves the longest waiting across every
+  suite (ties: first come) and gives it the free slot that finishes it
+  soonest: the fastest machine with one free (`allsuites.py` lists the
+  machines by speed). A check's work is its time in the last bench run
+  over its machine's slowness (`simpool.slowness`: that machine's median
+  check over every check's median; every machine runs the same mix, since
+  a check takes whichever slot frees, and the median leaves out the few
+  longest, which start the run on the fastest machine). A check that run
+  doesn't know is placed by its suite's own last time (`build/check-times/`,
+  kept on the machine that runs the suites, the machine unknown: on average
+  the same units); one never timed counts as the longest. At the end the
+  broker writes each check's time and machine to `build/suites/durations.json`;
+  `bench.py` keeps it as `.superpowers/bench-durations.json` (outside git and
+  `build/`, beside the hosts file) and puts it on the hub before the next run.
+  The run's end line, `makespan S s, idle I slot-min, per machine: NAME busy
+  B s of S (slots, checks, mean s each), ...; all slots busy: T s; the
+  longest check NAME s on MACHINE`, sets the makespan (the broker's start
+  to its last slot back) against the work over the slots (T) and names the
+  floor (the longest check). The simulator counts cycles, not the clock, so
+  the order and the machine change no result.
 - **`allsuites.py --verify`** runs every remote run here too and compares
   them (exit status, output, the files written) byte for byte: the
   simulator counts time in CPU cycles, not by the clock, so a check's
@@ -7136,10 +7156,17 @@ out of memory with every suite at once):
   same output) with `ATARI_SHARE` naming its copy of the ROM share (the
   variable `carttest.py`, `disktest.py`, `mkromid.py` and `sim.py`'s
   `--palette` read in place of the share's network path).
-- **Sizing the bench:** one slot per physical core. A simulator on a core shared
-  by two threads runs at half speed, so extra hardware threads add nothing (and
-  slow the fault core's GHDL runs). The fastest machine goes first in the hosts
-  file: it takes the longest checks. A Windows machine works too (its OpenSSH
+- **Sizing the bench:** each machine's physical cores less one (one core left for
+  the machine's own work: the hub's suites and ssh, the remotes' ssh; 2026-12-19:
+  the fastest machine 15 of its 16, the hub 27 of 28, a virtual machine 19 of its 20).
+  A simulator on a core shared by two threads runs at half speed, so extra
+  hardware threads add nothing (and slow the fault core's GHDL runs). The slots
+  are busy nearly all run long (98-99% in each run of 2026-12-15 to 12-19), so a
+  run's length is its work over the slots' speed: the count is what moves it. A
+  machine's slots move by one only on the end line's evidence: its mean seconds a
+  check against its slots, run after run. The machines go in order of their measured
+  speed; one not yet timed keeps its place in the hosts file (list the fastest
+  first). A Windows machine works too (its OpenSSH
   server, PyPy for Windows, the same output); its CR LF comes back as LF, as a
   local run's (`simpool.remote`). A check's time (`build/check-times/`) is the
   time its simulators ran (`simpool.RUNTIME`), not its wait for a slot.

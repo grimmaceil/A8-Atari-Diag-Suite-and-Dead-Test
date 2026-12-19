@@ -24,13 +24,20 @@ FAIL lines counted, its time. Exit 1 if a suite failed (or a build did).
 With a bench hosts file (simpool.py: .superpowers/bench-hosts.json, outside
 git), every suite's simulators share one pool of slots: this machine's and
 each remote's, handed out by a broker (simpool.serve) as each check asks,
-the longest checks first (suitepool.each's times); tools/ and build/ are
-copied to each remote first. Without one (or with --local) the cores are
-shared out among the suites by SUITES' shares, each its part of --jobs as
-its own --jobs. The suites of share 0 (one process each: those with no
-simulator, a few seconds, and cyclestest.py, its simulator in its own
-process, about a minute) are not counted.
+the longest waiting first across every suite, each to the free slot that
+finishes it soonest (the machines in order of their speed: simpool.slowness
+of the last run's times, .superpowers/bench-durations.json); tools/ and
+build/ are copied to each remote first. At the end the broker's line
+(makespan, idle slot-minutes, each machine's busy time, checks and speed,
+the longest check) and each check's time and machine in
+build/suites/durations.json (bench.py keeps it for the next run). Without
+a hosts file (or with --local) the cores are shared out among the suites
+by SUITES' shares, each its part of --jobs as its own --jobs. The suites
+of share 0 (one process each: those with no simulator, a few seconds, and
+cyclestest.py, its simulator in its own process, about a minute) are not
+counted.
 """
+import json
 import os
 import re
 import subprocess
@@ -126,6 +133,8 @@ def main():
                 if m['name'] == 'local':
                     m['slots'] = total
         machines = [m for m in machines if m['name'] == 'local' or synced(m)]
+        slow = simpool.slowness(simpool.durations())
+        machines.sort(key=lambda m: slow.get(m['name'], 1))    # the fastest first (not timed: the median's)
         step('the slots', ['simpool.py', '--selfcheck'])
         broker, addr = simpool.serve(machines)
         env.update(SIMPOOL=addr, SIMPOOL_HOSTS=str(simpool.HOSTSFILE),
@@ -171,7 +180,9 @@ def main():
                   + ('' if ok else f'   (exit {p.returncode}: see {name}.txt)'), flush=True)
         time.sleep(0.1)
     if broker:
-        print(f'slots used: {broker.report()}')
+        print(broker.report())
+        if not verify:          # (--verify runs each remote run here too: no machine's time)
+            (OUT / 'durations.json').write_text(json.dumps(broker.done, indent=0, sort_keys=True))
     if verify:
         lines = [ln for f in (OUT / 'verify').glob('*.txt')
                  for ln in f.read_text(encoding='utf-8').splitlines()] \

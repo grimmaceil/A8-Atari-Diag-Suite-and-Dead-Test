@@ -23,12 +23,15 @@ is this machine's; a build or a deploy that fails puts the number back).
 Without --deploy nothing is deployed (--nodeploy is still taken: it changes
 nothing);
 the hub's own hosts file written (its slots as "local", the other bench
-machines after it); then allsuites.py started on the hub DETACHED (setsid,
+machines after it) with the last run's times (.superpowers/bench-durations.json:
+the longest checks first, each machine by its speed); then allsuites.py
+started on the hub DETACHED (setsid,
 nohup: it goes on if this machine restarts or the network drops), under the
 hub's Python (PyPy where it gives the same output: allsuites.py --verify).
 This machine then follows the hub's log (build/bench-run.log there) and,
 when the run ends, copies the hub's build/suites/ back to build/suites/
-here. Exit status: allsuites.py's.
+here, its durations.json kept as .superpowers/bench-durations.json (outside
+git and build/: the next run's). Exit status: allsuites.py's.
 
 The machines: simpool.py's hosts file (.superpowers/bench-hosts.json, not in
 git), with "hub": the name of the machine that runs the suites.
@@ -196,14 +199,17 @@ def start(hub, cfg, verify):
     """The run started on the hub, detached."""
     if state(hub) == 'running':
         sys.exit(f'a run is already going on {hub["name"]}: python tools/bench.py --attach')
-    # the hosts file's order (the broker fills the first machine first: list the fastest
-    # first, so the longest checks, asked for first, get its cores), the hub as "local"
+    # the hosts file, the hub as "local" (allsuites.py orders the machines by their
+    # speed in the last run; one not yet timed keeps its place: list the fastest first),
+    # and the last run's times (simpool.DURFILE: the longest checks first, {} before the first)
     mine = json.dumps({'hosts': [{'name': 'local', 'slots': hub['slots']} if h['name'] == hub['name'] else h
                                  for h in cfg['hosts'] if h['name'] != 'local']})
     root = hub['root']
+    dur = simpool.DURFILE.read_bytes() if simpool.DURFILE.exists() else b'{}'
     if on(hub, f'mkdir -p {root}/.superpowers && cat > {root}/.superpowers/bench-hosts.json',
-          mine.encode()).returncode:
-        sys.exit(f'{hub["name"]}: its hosts file not written')
+          mine.encode()).returncode or \
+            on(hub, f'cat > {root}/.superpowers/{simpool.DURFILE.name}', dur).returncode:
+        sys.exit(f'{hub["name"]}: its hosts file or times not written')
     env = f"ATARI_SHARE={hub['share']} PYTHONPATH={hub.get('pythonpath', '')}"
     run = (f"{env} {hub['python']} tools/allsuites.py"
            + (' --verify' if verify else ''))
@@ -258,7 +264,8 @@ def build_on(hub):
 
 
 def fetch(hub):
-    """The hub's build/suites/ copied back here."""
+    """The hub's build/suites/ copied back here; its durations.json (each
+    check's time and machine) kept as simpool.DURFILE for the next run."""
     got = on(hub, f"cd {hub['root']}/build && tar cf - suites")
     if got.returncode:
         print(f'build/suites/ NOT copied back from {hub["name"]}', file=sys.stderr)
@@ -267,6 +274,8 @@ def fetch(hub):
     shutil.rmtree(out / 'suites', ignore_errors=True)
     with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
         tar.extractall(out, filter='data')
+    if (out / 'suites' / 'durations.json').exists():     # (none until a run's broker has ended)
+        shutil.copyfile(out / 'suites' / 'durations.json', simpool.DURFILE)
     print(f'build/suites/ copied back from {hub["name"]}')
 
 

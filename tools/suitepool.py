@@ -47,12 +47,14 @@ def ended(proc):
     return miss
 
 
-def _timed(fn, item):
+def _timed(fn, item, check):
     """(seconds, fn(item)): a pool's job, timed where it ran: the time its
     simulators ran (simpool.RUNTIME, not the time spent waiting for a
-    broker's slot), or its whole time if it ran none."""
+    broker's slot), or its whole time if it ran none. check: 'work
+    tag/name', sent with each of its slots' GET (simpool.CHECK)."""
     import time
     import simpool
+    simpool.CHECK = check
     r0, t0 = simpool.RUNTIME[0], time.monotonic()
     r = fn(item)
     return (simpool.RUNTIME[0] - r0) or (time.monotonic() - t0), r
@@ -73,11 +75,17 @@ def each(fn, items, jobs=None):
     done. fn: at its module's top level; it and the items picklable. One
     job, or one item: no pool, in this process.
 
-    The pool starts the items that took longest last time first (an item
-    whose [0] is its name; build/check-times/), so the run's tail is short;
-    with a broker's slots (simpool.py, from allsuites.py) every suite's
-    checks share every bench machine's slots."""
+    The pool starts the longest items first (an item whose [0] is its
+    name), so the run's tail is short, and each tells the broker its work
+    (simpool.py, from allsuites.py: every suite's checks share every bench
+    machine's slots, the longest waiting first). Its work: its time in the
+    last bench run (simpool.durations()) over its machine's slowness; else
+    its last time in this suite (build/check-times/: the machine unknown,
+    on average the same; all a bench has before its first durations.json);
+    else the longest (never timed)."""
     import json
+    import math
+    import simpool
     items = list(items)
     n = min(jobs or os.cpu_count() or 1, MAXJOBS, len(items))
     if n <= 1:
@@ -93,12 +101,16 @@ def each(fn, items, jobs=None):
     def name(i):
         it = items[i]
         return it[0] if isinstance(it, tuple) and it and isinstance(it[0], str) else None
-    big = max(last.values(), default=0) + 1         # never timed: first
-    order = sorted(range(len(items)), key=lambda i: -last.get(name(i), big))
+    dur = simpool.durations()
+    slow = simpool.slowness(dur)
+    keys = [f'{tf.stem}/{name(i)}' for i in range(len(items))]
+    work = [dur[k][0] / slow[dur[k][1]] if k in dur else last.get(name(i), math.inf)
+            for i, k in enumerate(keys)]
+    order = sorted(range(len(items)), key=lambda i: -work[i])
     with ProcessPoolExecutor(max_workers=n) as ex:
         futs = [None] * len(items)
         for i in order:
-            futs[i] = ex.submit(_timed, fn, items[i])
+            futs[i] = ex.submit(_timed, fn, items[i], f'{work[i]:.2f} {keys[i]}')
         times = {}
         for i, f in enumerate(futs):
             secs, r = f.result()

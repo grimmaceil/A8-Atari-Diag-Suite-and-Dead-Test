@@ -18,21 +18,31 @@ the clock, so its output is the same wherever it runs: allsuites.py
 --verify checks that, check by check.
 
 The machines are in a file outside git (.superpowers/bench-hosts.json; no
-network names in the repo):
+network names in the repo), each with its physical cores less one as its
+slots (one core left for the machine's own work: the hub's suites, ssh):
 
   {"hosts": [
-    {"name": "local", "slots": 22},
-    {"name": "NAME", "ssh": "SSH-HOST", "slots": 28,
+    {"name": "local", "slots": 11},
+    {"name": "NAME", "ssh": "SSH-HOST", "slots": 27,
      "root": "/remote/copy/of/the/repo", "share": "/remote/copy/of/the/ROM/share",
      "python": "/path/to/pypy3 or python3", "pythonpath": "/dir/with/py65",
      "helper": "python3"}]}
+
+The least time: every check asks for its slot with its work (suitepool.each:
+the longest first, from the last run's durations.json), the broker serves
+the longest waiting first across every suite and gives it the free slot that
+finishes it soonest (the machines in order of their measured speed), and
+writes each check's time and machine for the next run (allsuites.py).
 """
 import base64
+import heapq
+import itertools
 import json
 import os
 import shutil
 import socket
 import socketserver
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -43,6 +53,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SHARE = os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')
 HOSTSFILE = ROOT / '.superpowers' / 'bench-hosts.json'
+# the last bench run's build/suites/durations.json, kept beside the hosts file
+# (outside git, outside build/): bench.py brings it back after a run and puts it
+# on the hub before the next
+DURFILE = ROOT / '.superpowers' / 'bench-durations.json'
 
 
 def hosts(path=None):
@@ -51,39 +65,83 @@ def hosts(path=None):
     return json.loads(p.read_text())['hosts'] if p.is_file() else []
 
 
+def durations():
+    """The last run's times: {check (its suite's tag/its name): [seconds, machine]}."""
+    return json.loads(DURFILE.read_text()) if DURFILE.exists() else {}
+
+
+def slowness(d):
+    """{machine: its seconds a check over the median machine's}: its median
+    check's time over every check's median. The broker gives each check
+    whichever slot frees, so every machine runs the same mix of checks; the
+    median, not the mean, so the few longest, which start the run on the
+    fastest machine, don't count."""
+    if not d:
+        return {}
+    med = statistics.median(s for s, _ in d.values())
+    return {m: statistics.median(s for s, n in d.values() if n == m) / med
+            for m in {n for _, n in d.values()}}
+
+
 # ---------------------------------------------------------------- the broker
 
 class Broker:
-    """The slots: take() blocks until one is free and names its machine,
-    the first in the hosts file's order with a slot free (list the fastest
-    first); give() returns it. Counts each machine's jobs and busy time."""
+    """The slots. take(work) blocks until its check is the longest waiting
+    (work: its seconds on the median machine, inf if never timed; ties:
+    first come) and a slot is free, then gives it the free slot that
+    finishes it soonest: the first machine in order with one free (machines
+    listed fastest first: allsuites.py sorts them by slowness()). give()
+    returns the slot and keeps the check's time and machine (done: the
+    next durations.json). Counts each machine's checks and busy time."""
 
     def __init__(self, machines):
         self.order = [h['name'] for h in machines]
-        self.free = {h['name']: int(h['slots']) for h in machines}
+        self.slots = {h['name']: int(h['slots']) for h in machines}
+        self.free = dict(self.slots)
         self.jobs = {n: 0 for n in self.order}
         self.busy = {n: 0.0 for n in self.order}
+        self.done = {}                      # check: [seconds, machine]
+        self.wait = []                      # heap: (-work, arrival) of each waiting check
+        self.seq = itertools.count()
         self.cv = threading.Condition()
+        self.t0 = self.t1 = time.monotonic()    # the broker's start, the last slot back
 
-    def take(self):
+    def take(self, work):
         with self.cv:
-            while True:
-                for n in self.order:
-                    if self.free[n] > 0:
-                        self.free[n] -= 1
-                        self.jobs[n] += 1
-                        return n
+            me = (-work, next(self.seq))
+            heapq.heappush(self.wait, me)
+            while self.wait[0] != me or not any(self.free.values()):
                 self.cv.wait()
+            heapq.heappop(self.wait)
+            n = next(n for n in self.order if self.free[n])
+            self.free[n] -= 1
+            self.jobs[n] += 1
+            self.cv.notify_all()            # the next longest: another free slot?
+            return n
 
-    def give(self, n, secs):
+    def give(self, n, secs, check):
         with self.cv:
             self.free[n] += 1
             self.busy[n] += secs
-            self.cv.notify()
+            if check:                       # a check's runs add up (one run each, so far)
+                self.done[check] = [round(self.done.get(check, [0])[0] + secs, 2), n]
+            self.t1 = time.monotonic()
+            self.cv.notify_all()
 
     def report(self):
-        return ', '.join(f'{n} {self.jobs[n]} runs, {self.busy[n] / 60:.0f} slot-min'
-                         for n in self.order)
+        """The run's end line: the makespan (the broker's start to its last
+        slot back) against all slots busy (the work over the slots), the
+        slot-minutes idle, each machine's busy seconds a slot, its checks and
+        their mean (its speed: whether its slots move by one), the longest
+        check (the floor on the makespan)."""
+        span, cap, work = self.t1 - self.t0, sum(self.slots.values()), sum(self.busy.values())
+        c, (s, m) = max(self.done.items(), key=lambda x: x[1][0], default=('-', (0, '-')))
+        return (f'makespan {span:.0f} s, idle {(cap * span - work) / 60:.0f} slot-min, per machine: '
+                + ', '.join(f'{n} busy {self.busy[n] / self.slots[n]:.0f} s of {span:.0f} '
+                            f'({self.slots[n]} slots, {self.jobs[n]} checks, '
+                            f'{self.jobs[n] and self.busy[n] / self.jobs[n]:.1f} s each)'
+                            for n in self.order)
+                + f'; all slots busy: {work / cap:.0f} s; the longest check {c} {s:.0f} s on {m}')
 
 
 def serve(machines):
@@ -93,16 +151,17 @@ def serve(machines):
 
     class Slot(socketserver.StreamRequestHandler):
         def handle(self):
-            if self.rfile.readline().strip() != b'GET':
+            got = self.rfile.readline().decode().strip().split(maxsplit=2)    # GET work [check]
+            if got[:1] != ['GET']:
                 return
-            name = broker.take()
+            name = broker.take(float(got[1]))
             t0 = time.monotonic()
             try:
                 self.wfile.write(name.encode() + b'\n')
                 self.wfile.flush()
                 self.rfile.read()           # until the client closes: done
             finally:
-                broker.give(name, time.monotonic() - t0)
+                broker.give(name, time.monotonic() - t0, ''.join(got[2:]))
 
     class Server(socketserver.ThreadingTCPServer):
         daemon_threads = True
@@ -119,6 +178,8 @@ def serve(machines):
 _DOWN = set()                               # remotes that failed in this process
 RUNTIME = [0.0]     # seconds this process's simulators ran (not waiting for a slot):
                     # suitepool.each times a check by it
+CHECK = 'inf'       # 'work check' of the check this process runs, sent with its GET
+                    # (suitepool.each sets it; else inf: the longest, not kept)
 
 
 def run(cmd):
@@ -135,7 +196,7 @@ def run(cmd):
     host, port = addr.rsplit(':', 1)
     s = socket.create_connection((host, int(port)))
     try:
-        s.sendall(b'GET\n')
+        s.sendall(f'GET {CHECK}\n'.encode())
         name = _line(s)
         t0 = time.monotonic()                   # the slot's: from here it runs
         machine = next((h for h in hosts() if h['name'] == name), None)
