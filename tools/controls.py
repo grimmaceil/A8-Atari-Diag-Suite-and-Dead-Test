@@ -273,8 +273,12 @@ HELD = {
     'stick1': (('--joy', 'DOWN:0:999'), 's2'), 'stick2': (('--joy', 'S2DOWN:0:999'), 's1'),
 }
 # a worn stick 1 (Mike: "joy 1 could be worn out"; the fault scout's IN11): a direction held
-# from power-on whose contact opens at random, the choice new every 8 ms: stick 2's right
-WORN = {'stick1': (('--joy', 'DOWN:0:999', '--joybounce', '1:8'), 's2')}
+# from power-on whose contact opens at random, the choice new every 4 ms: stick 2's right.
+# (4 ms: the period whose contact is open at the first look of the sample in all three
+# formats, measured on a7acced with 1, 2, 4, 16, 32 and 64 ms: the dead test's, the 32k+ tape's
+# and the boot disk's INSTAT all $0F there, so a rule that goes by the first look misses it;
+# ruling T2b-1's, down at any look, holds it: 3w-worn-stick1-held)
+WORN = {'stick1': (('--joy', 'DOWN:0:999', '--joybounce', '1:4'), 's2')}
 HELDWALKS = {'deadtest': 'dpass', 'carttest': '32k', 'disktest': 'disk'}    # each format's
 OUTS = {'deadtest': ('diag-cart-8mbit.car', NOPICK, 420),       # 3w-out-*: image, options, by
         'carttest': ('diag-16k-02-system.cas', [], 300), 'disktest': ('diag-disk-fast.atr', [], 360)}
@@ -544,11 +548,13 @@ PEEK = ['--peek', 'CE-D7']
 # group: its press held from power-on to 8 s (past the dead test's first sample: its pass is up
 # by 6 s; let go long before the pass hold's end, 14.96 s, and the suite's start), the chip a
 # go-on way must not be read on (its own), its way, the other way that still plays the tones,
-# INSTAT and INOK after the suite's boot (trusted less this group, its held bit)
-HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06),
-           'con': (('--con', 'START:0:8'), ('gtia',), 'con', 'key', 0x2D, 0x05),
-           'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07),
-           'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07)}
+# INSTAT and INOK after the suite's boot (trusted less this group, its held bit), and the
+# suite's RAM test's row 21 (ruling T2b-2: every group INSTAT dropped is named there, let go
+# or not; the console's, with none of its keys down now, by the two the dead test samples)
+HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^21\|HELD: KEY *$'),
+           'con': (('--con', 'START:0:8'), ('gtia',), 'con', 'key', 0x2D, 0x05, r'^21\|HELD: START/FIRE *$'),
+           'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07, r'^21\|HELD: STICK *$'),
+           'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07, r'^21\|HELD: STICK2 *$')}
 # the images with the start test (the walks' names): where the BSS label is (build/NAME.lab;
 # None: $0800, the boot disk's results page), the seconds its start test is over by
 STARTS = {'8k05': ('diag-8k-05-sound', 10), '16k01': ('diag-16k-01-ram', 10),
@@ -568,16 +574,29 @@ def bssof(stem):
                      if len(p) == 3 and p[2] == 'BSS'), 0))
 
 
-def _status(instat, inok, need, taps, screens, events, out):
-    """A status check's misses: INSTAT and INOK at the run's end; every one of its need --on's
-    made (a walk: it came to its end); taps (a hand-off's): the --on before last (the dropped
-    group's way) brings no sound within 1 s, the last (another way) does."""
+def membss():
+    """diag-16k-memtest's copy B's BSS page on a 400/800, hex (carttest.membss's: copy A's BSS
+    label plus BOFF pages, from the build's labels; no build yet: 0)."""
+    path = BUILD / 'diag-16k-memtest.lab'
+    if not path.exists():
+        return '0'
+    text = path.read_text(encoding='latin-1')
+    return hex(int(bssof('diag-16k-memtest'), 16) + 256 * int(re.search(r' -d:BOFF=\$([0-9A-Fa-f]+)', text)[1], 16))
+
+
+def _status(instat, inok, need, taps, row, screens, events, out):
+    """A status check's misses: INSTAT and INOK (None: not asked, the dead test's page) at the
+    run's end; every one of its need --on's made (a walk: it came to its end); taps (a
+    hand-off's): the --on before last (the dropped group's way) brings no sound within 1 s, the
+    last (another way) does; row: that text on a screen of the run (the suite's HELD: row)."""
     m = re.search(r'^BSS \$[0-9A-F]{4} \+CE:((?: [0-9A-F]{2}){10})', out, re.M)
     if not m:
         return ['no peek of BSS $CE-$D7 in the output (--bss, --peek CE-D7)']
     got = [int(x, 16) for x in m[1].split()]
     miss = [f'{n} ${g:02X} at the end, not ${w:02X}' for n, g, w in (('INSTAT', got[0], instat), ('INOK', got[9], inok))
-            if g != w]
+            if w is not None and g != w]
+    if row and not any(re.search(row, sc, re.M) for sc in screens.values()):
+        miss.append(f'never on a screen: {row!r}')
     on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
     if len(on) < need:
         return miss + [f'the walk stopped after {len(on)} of its {need} steps']
@@ -594,12 +613,16 @@ def status(suite):
     C, F = {}, FN[suite]
     if suite == 'deadtest':
         steps = [('D2', 'DEAD TEST -- PASS', 'on'), ('S1', '##ram#test#', None), ('S2', '##summary#', 'tones', 90)]
-        for g, (held, out, way, other, instat, inok) in HANDOFF.items():
+        for g, (held, out, way, other, instat, inok, row) in HANDOFF.items():
             taps = [x for w in (way, other) for x in ('--on', cond(steps, 2, True), act('S2', 'tones', w))]
             C[f'3w-handoff-{g}'] = (
                 'diag-cart-8mbit.car',
                 merged(NOPICK + list(held) + ['--bss', '0x0800'] + PEEK + walked(steps, 2, out) + taps + ['--onend', '1.3']),
-                [(F, bound(['--kb'], steps) + 20, functools.partial(_status, instat, inok, 4, True))])
+                [(F, bound(['--kb'], steps) + 20, functools.partial(_status, instat, inok, 4, True, row))])
+        # the dead test's own sample (ruling T2b-1: down at any of its looks is held): stick 1
+        # worn, its status in bank 1's page while the pass holds
+        C['3w-worn-stick1-held'] = ('diag-cart-8mbit.car', merged(NOPICK + list(WORN['stick1'][0]) + ['--bss', '0x0800'] + PEEK),
+                                    [(F, 12, functools.partial(_status, 0x4B, None, 0, False, r'^13\|HELD: STICK *$'))])
         return C
     if suite == 'carttest':
         # the cartridge's status kept where its page is cleared or lost: 0 on the menu (the RAM
@@ -614,17 +637,29 @@ def status(suite):
             C[f'3w-handoff-{name}'] = (
                 image, merged(args + ['--bss', '0x0800'] + PEEK + walked(steps, n, ())
                               + ['--on', cond(steps, n, False), '-', '--onend', '3']),
-                [(F, bound(args, steps) + 20, functools.partial(_status, 0x0F, 0x07, n + 1, False))])
+                [(F, bound(args, steps) + 20, functools.partial(_status, 0x0F, 0x07, n + 1, False, None))])
+        # the long memory test's R (tape2's mtagain clears its results, BSS $40 up) keeps the
+        # status: stick 1 held at the start is still dropped after the test again (the walk to
+        # its end: a key ends it after its pass, R at its summary, the test up again)
+        _, image, args, steps = WALKS['16kmem']
+        steps = steps[:1] + [('S3', '##summary#', 'retest', 90), ('S16', 'END AFTER PASS', None)]
+        C['3w-start-16kmem-retest'] = (
+            image, merged(args + ['--joy', 'DOWN:0:999', '--bss', membss()] + PEEK + walked(steps, 2, ())
+                          + ['--on', cond(steps, 2, False), '-', '--onend', '3']),
+            [(F, bound(args, steps) + 20, functools.partial(_status, 0x4B, 0x07, 3, False, None))])
     for key, (stem, secs) in STARTS.items():
         st, image, args, _ = WALKS[key]
         if st != suite:
             continue
         peek = args + ['--bss', bssof(stem)] + PEEK
         C[f'3w-start-{key}'] = (image, peek + ['--joy', 'DOWN:0:999'],
-                                [(F, secs, functools.partial(_status, 0x4B, 0x07, 0, False))])
+                                [(F, secs, functools.partial(_status, 0x4B, 0x07, 0, False, None))])
+        if key == HELDWALKS[suite]:     # stick 1 worn: seen down at a look of the sample, held
+            C['3w-worn-stick1-held'] = (image, peek + list(WORN['stick1'][0]),
+                                        [(F, secs, functools.partial(_status, 0x4B, 0x07, 0, False, None))])
         tag, bus = ('-xl', []) if '--xl' in args else ('', BUS800)
         C[f'3w-start-{key}-gtiaout{tag}'] = (image, peek + bus + ['--nogtia'],
-                                             [(F, secs, functools.partial(_status, 0x0D, 0x05, 0, False))])
+                                             [(F, secs, functools.partial(_status, 0x0D, 0x05, 0, False, None))])
     return C
 
 

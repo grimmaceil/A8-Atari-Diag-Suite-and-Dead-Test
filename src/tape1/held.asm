@@ -1,24 +1,38 @@
 ; held (ramscreen; the cartridge's after the font in bank 0, where the
 ; bank's room is, $BE28-$BEFF: the flow-first plan's Task 17; a tape's and
-; a disk's RAM test, its Task 19): the RAM test's row 21 HELD: and the
-; inputs the boot's sample found held (F4, C18's line; common/insamp.asm,
-; the cartridge's test 2 bank's inboot, a tape's or disk's display.asm's
-; inset): INOK bits 3-7 START, SELECT, OPTION, FIRE, KEY, and a stick
-; (either port's held bit, INSTAT's 6 and 7: the three-ways plan's Task
-; 2b; the cartridge's: the dead test's finding too). None held: nothing.
-; Uses A, X, Y and INB (inputs' byte: none is read meanwhile).
+; a disk's RAM test, its Task 19): the RAM test's row 21 HELD: and every
+; input group the start dropped as held (F4, C18's line; common/insamp.asm,
+; the cartridge's test 2 bank's inboot, a tape's or disk's inset): the keys
+; its sample saw down, INOK bits 3-7 START, SELECT, OPTION, FIRE, KEY; and
+; by INSTAT's held bits (the three-ways plan's Task 2b, ruling T2b-2: a
+; group the dead test found held is dropped though let go since, and is
+; named all the same) KEY (bit 4), STICK and STICK2 (bits 6, 7: each port),
+; and for the console's group (bit 5) with none of its keys seen down
+; START/FIRE, the two the dead test samples. None held: nothing. Uses A,
+; X, Y and INB (inputs' byte: none is read meanwhile).
 held	lda INOK
 	lsr
 	lsr
 	lsr
 	sta INB			; bits 0-4: START SELECT OPTION FIRE KEY
 	lda INSTAT
-	and #$C0
-	beq hh_ns
-	lda #$20		; bit 5: STICK
+	and #$10		; the keyboard held (INSTAT bit 4): KEY, bit 4
 	ora INB
 	sta INB
-hh_ns	lda INB
+	lda INSTAT
+	lsr
+	and #$60		; the sticks (INSTAT bits 6, 7): bits 5, 6
+	ora INB
+	sta INB
+	and #$0F
+	bne hh_c
+	lda #$20		; the console's group held, none of its keys
+	bit INSTAT		; seen down: bit 7
+	beq hh_c
+	lda INB
+	ora #$80
+	sta INB
+hh_c	lda INB
 	beq hh_x
 	PRINT 21, 0, s_held
 	ldx #0
@@ -32,10 +46,10 @@ hh_lp	lsr INB
 	pla
 	tax
 hh_n	inx
-	cpx #6
+	cpx #8
 	bne hh_lp
 hh_x	rts
-hh_lo	.byte <s_hst, <s_hse, <s_hop, <s_hfi, <s_hke, <s_hsk
+hh_lo	.byte <s_hst, <s_hse, <s_hop, <s_hfi, <s_hke, <s_hsk, <s_hs2, <s_hsf
 s_held	dta d'HELD:',$FF
 s_hst	dta d' START',$FF
 s_hse	dta d' SELECT',$FF
@@ -43,6 +57,8 @@ s_hop	dta d' OPTION',$FF
 s_hfi	dta d' FIRE',$FF
 s_hke	dta d' KEY',$FF
 s_hsk	dta d' STICK',$FF
+s_hs2	dta d' STICK2',$FF
+s_hsf	dta d' START/FIRE',$FF
 	.if >s_hst<>>[*-1]
 	.error "held: its names in one page (hh_lo's low bytes, #>s_hst)"
 	.endif

@@ -237,7 +237,9 @@ ip_f	sec
 ; INSTAT's bits 0-3: the sticks' two, 2 and 3, by the one PIA), so the
 ; suite never reads one the dead test found bad or held; a group it found
 ; held keeps its held bit (4-7) while its chip answers, and is looked at
-; with the trusted ones (INOK, insamp's in: its name, the warning).
+; with the trusted ones (INOK, insamp's in); let go since or not it is told:
+; the warning (insamp), its name on the RAM test's row 21 (tape1's held,
+; from INSTAT: ruling T2b-2).
 ; Then the sample and the friendly warning (insamp.asm, a tape's and a
 ; disk's inset's too: the flow-first plan's Task 19). Uses A, X, Y, INB
 ; and MTMP.

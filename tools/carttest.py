@@ -1847,7 +1847,7 @@ CHECKS = {
        for c, m, f in (('xl', XL3, 'XL/XE  RAM 64K'), ('800', [], '400/800  RAM 48K'))},
     # R at the end (mtagain) starts afresh: it clears the results and first
     # errors, BSS $40-$CD, keeping the boot's INSTAT and PIABAD ($CE, the
-    # three-ways plan's Task 2b: 3w-start-16kmem; $CF: mem-*-pia-a0). A
+    # three-ways plan's Task 2b: 3w-start-16kmem-retest; $CF: mem-*-pia-a0). A
     # stuck bit at $B000-$B0FF (bank 3; clear of copy B, the screen and BSS
     # on both machines) fills bank 3's entries in the first pass (a key at
     # 20 s: B3 D4 on the summary, up from 37.0 s on the 400/800, 44.5 s on

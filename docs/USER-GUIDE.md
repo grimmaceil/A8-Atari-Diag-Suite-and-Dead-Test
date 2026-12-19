@@ -75,8 +75,9 @@ Elsewhere:
   tests; with GTIA out, a stick up or down); the console key test goes on
   with any key or fire, and X skips it;
 - S skips the RAM test on the boot disk, the cartridge and the 32k+ tape:
-  a tap any time from switching on (line 0 then shows `SKIPPED`); held
-  down through the start (about two seconds as the RAM test begins), it
+  a tap any time from switching on (line 0 then shows `SKIPPED`); down
+  at the very start (the eighth of a second after the start-up chirp,
+  when the inputs are looked at), it
   is a key held and ignored (see [A key or button held down](#a-key-or-button-held-down)):
   tap it once the RAM test shows;
 - START or fire (a stick in port 1 or 2) skips the cartridge's count of
@@ -90,7 +91,7 @@ for a machine with no keyboard (an XEGS without one, or a dead one): fire
 down, or a stuck one, counts once and never holds anything up (see
 [A key or button held down](#a-key-or-button-held-down)). Each port is
 looked at by itself: a stick found held or worn as the program starts is
-dropped alone, and the one in the other port still answers (so with a
+dropped alone, and the one in the other port is still read (so with a
 worn stick in port 1, plug a good one into port 2). Left and right do nothing: they
 are the paddles' triggers (but in the 8 Mbit cartridge's dead test, with
 POKEY's keyboard and GTIA both bad, left or right goes on: see **A key
@@ -1487,9 +1488,10 @@ by itself at the round's end (**Going on by itself**, there).
 The cartridge's suite does it as it starts, after asking each chip (see
 **A key counts only when its chip answers** under
 [Keys](#keys)): a key, START, SELECT, OPTION, a fire button or a stick,
-each only when its chip answers. One still down two seconds on (the press
-that left the dead test is let go by then; with no picture at all, ANTIC
-out, about one and a half) is held: the same three pews
+each only when its chip answers. The look lasts about an eighth of a
+second, 32 looks, and an input down at any of them is held (so let go of
+the key that left the dead test at once: one still down here, most of a
+second later, is taken for held): the same three pews
 and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
 START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
 console keys and the fire buttons; the stick in that port), is ignored for the rest of
@@ -1498,9 +1500,10 @@ with none left, each wait goes on by itself. The suite starts from what
 the dead test found: an input held there, or on a chip that didn't answer
 there, stays ignored though it has been let go. Each stick is looked at
 by itself, so one held, or worn (its switch making and breaking: down at
-the start and again in the last half second of the two), is dropped
-alone and the stick in the other port still answers. A worn stick that
-happens to read open at the start is not caught: use the other port.
+any of the looks), is dropped alone and the stick in the other port is
+still read. An input the dead test found held is named on row 21 and
+warned of like the rest, let go or not (`KEY`, `STICK`, `STICK2`; for
+START or a fire button `START/FIRE`).
 
 The tapes and disks do the same since version 0.16.27, as each program
 starts, after its PIA check (the boot disk: its RAM test's piece on 16K

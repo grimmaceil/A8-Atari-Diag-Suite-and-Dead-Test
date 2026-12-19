@@ -1,41 +1,40 @@
-; insamp: the inputs held now (F4, ruling on the re-review's R1): the
-; cartridge's inboot (chipchk.asm) and a tape's or disk's inset
-; (inset.asm) include it after their probes (the flow-first plan's Tasks
-; 17, 19). In: INSTAT (vars.asm; the three-ways plan's Task 2b), bits 0-3
-; the groups the probes trust (the keyboard, the console keys and fire,
-; stick 1, stick 2: each port by itself), bits 4-7 those held before (the
-; cartridge's: the dead test's); INOK's bits 0-3 the groups to look at
-; (the trusted ones, and those the dead test found held, whose chip still
-; answers: looked at for their names and the warning, never trusted again).
-; Out: INSTAT less the groups held now, their held bits set; INOK from it,
-; bit 0 the keyboard, 1 the console keys, 2 either stick, and the names of
-; those down at the last look in bits 3-7.
-; Each group to look at that is down now is read again every 256 scan lines,
-; up to 123 times (2.0 s: the dead test hands over on a press, still down
-; as this runs, 0.86 s on; a long one is let go within that; with no ANTIC
-; 1.4 s, 0.72 s on: the lines counted in cycles too), and one still down
-; then is held: its bit cleared (nothing waits on it or takes it:
-; report.asm's inputs and waitrel), its names in bits 3-7 (the RAM test's
-; screen shows them: tape1's held), and the friendly warning plays:
-; stuck.asm's three "pew" shots with the whole screen bright orange
-; (signals.txt row 9), its step in MTMP (stuck.asm keeps it in S, with no
-; RAM; here the stack is in use). Read: SKSTAT bit 2 (a key), CONSOL bits
-; 0-2 (START, SELECT, OPTION), TRIG0 and TRIG1 (fire), PORTA (bits 0-3
-; stick 1, 4-7 stick 2, any direction).
-; A stick's contact that opens and makes again (a worn one; Mike: "joy 1
-; could be worn out"): a port seen down keeps the looks going, though
-; nothing is down at one, to the closing 31 (0.5 s), and down in one of
-; those it is held too. A press let go (the go-on one) is not down in
-; them: the looks end at the 32nd from the end. A worn one whose contact
-; is open at the first look is not seen here (nothing down: no looks, a
-; good machine's boot takes no longer): its presses come and go, the
-; other port still answers.
+; insamp: the inputs held as the program starts (F4, ruling on the
+; re-review's R1): the cartridge's inboot (chipchk.asm) and a tape's or
+; disk's inset (inset.asm) include it after their probes (the flow-first
+; plan's Tasks 17, 19). In: INSTAT (vars.asm; the three-ways plan's Task
+; 2b), bits 0-3 the groups the probes trust (the keyboard, the console keys
+; and fire, stick 1, stick 2: each port by itself), bits 4-7 those held
+; before (the cartridge's: the dead test's); INOK's bits 0-3 the groups to
+; look at (the trusted ones, and those the dead test found held, whose chip
+; still answers: their names if still down, never trusted again), its bits
+; 4-7 0. Out: INSTAT less the groups held, their held bits set; INOK from
+; it, bit 0 the keyboard, 1 the console keys, 2 either stick, and the names
+; of the keys seen down in bits 3-7 (the RAM test's row 21: tape1's held,
+; which names a group held before and let go since from INSTAT).
+; The window (ruling T2b-1, 2026-12-19): 32 looks, 64 scan lines apart
+; (0.13 s; with no ANTIC, where WSYNC holds nothing, each line is also 80
+; counted cycles: 0.09 s), always, and a group with an input down at ANY
+; of them is held: so a contact that makes and breaks (a worn stick; Mike:
+; "joy 1 could be worn out") is caught whatever it reads at the first look,
+; and a press made on purpose in the window drops its group too, named on
+; row 21, with the other ways left. (Before it: looks only while something
+; was down, up to 2 s, and held only if down at every one: the dead test's
+; go-on press, 0.86 s before, was let go in that; now one still down here
+; is held.) A held group's bit is cleared (nothing waits on it or takes it:
+; report.asm's inputs and waitrel, joyc), and with one held, now or by the
+; dead test's finding (ruling T2b-2: every group INSTAT drops is told), the
+; friendly warning plays: stuck.asm's three "pew" shots with the whole
+; screen bright orange (signals.txt row 9), its step in MTMP (stuck.asm
+; keeps it in S, with no RAM; here the stack is in use). Read: SKSTAT bit 2
+; (a key), CONSOL bits 0-2 (START, SELECT, OPTION), TRIG0 and TRIG1 (fire),
+; PORTA (bits 0-3 stick 1, 4-7 stick 2, any direction).
 ; Uses A, X, Y, INB and MTMP (free at the boot: the looks left, then the
 ; warning's step). Ends with rts.
-	lda #123		; the looks left
+	lda #32			; the looks left
 	sta MTMP
-ib_lp	ldx #0			; X: the groups down now (INSTAT's bits 0-3)
-	stx INB			; INB: their names (INOK's bits 3-7)
+	lda #0
+	sta INB			; INB: the names seen down (INOK's bits 3-7)
+ib_lp	ldx #0			; X: the groups down at this look (INSTAT's bits 0-3)
 	lda INOK
 	lsr
 	bcc ib_c
@@ -44,6 +43,7 @@ ib_lp	ldx #0			; X: the groups down now (INSTAT's bits 0-3)
 	bne ib_c
 	inx
 	lda #$80		; KEY
+	ora INB
 	sta INB
 ib_c	lda #2
 	bit INOK
@@ -51,22 +51,25 @@ ib_c	lda #2
 	lda CONSOL
 	eor #7
 	and #7
+	beq ib_u
 	asl
 	asl
 	asl			; START, SELECT, OPTION: bits 3-5
 	ora INB
 	sta INB
-	lda TRIG0
+	txa
+	ora #2
+	tax
+ib_u	lda TRIG0
 	and TRIG1
 	lsr			; C clear: fire
-	lda INB
-	bcs ib_f
-	ora #$40		; FIRE
+	bcs ib_s
+	lda #$40		; FIRE
+	ora INB
 	sta INB
-ib_f	and #$78
-	beq ib_s
-	inx
-	inx
+	txa
+	ora #2
+	tax
 ib_s	lda #4
 	bit INOK
 	beq ib_2
@@ -74,10 +77,9 @@ ib_s	lda #4
 	and #$0F
 	cmp #$0F
 	beq ib_2
-	inx
-	inx
-	inx
-	inx
+	txa
+	ora #4
+	tax
 ib_2	lda #8
 	bit INOK
 	beq ib_e
@@ -87,53 +89,37 @@ ib_2	lda #8
 	txa
 	ora #8
 	tax
-ib_e	txa			; a stick down at this look: kept (INOK's bits
-	asl			; 6, 7, free while this runs)
+ib_e	txa			; down at this look: kept in INOK's bits 4-7
 	asl
 	asl
 	asl
-	and #$C0
+	asl
 	ora INOK
 	sta INOK
-	lda MTMP		; the closing looks' start (31 left): the
-	cmp #32			; sticks seen down before them forgotten
-	bne ib_q
-	lda INOK
-	and #$0F
-	sta INOK
-ib_q	txa
-	bne ib_r		; one down now: on
-	bit INOK		; none: done, but with a stick seen down (N, V:
-	bmi ib_r		; bits 7, 6) on to the closing looks (a worn
-	bvc ib_x		; one's contact makes again)
-ib_r	ldx #0
+	ldx #64			; 64 lines to the next look
 ib_w	sta WSYNC		; a line: ANTIC holds the CPU to its end. With
 	ldy #14			; no ANTIC nothing holds it (Task 17's review,
-ib_d	dey			; I1: 123 x 256 bare stores took 0.16 s, and
-	bne ib_d		; the go-on press, still down, was held), so a
-	dex			; line is also these 80 cycles to the next
-	bne ib_w		; store's write: 1.4 s in all at 1x. With ANTIC
-	dec MTMP		; they end inside the line (105 for the CPU
-	beq ib_h		; from the release, refresh's 9 out; a page
-	jmp ib_lp		; crossing adds 14)
-ib_h	sta MTMP		; (0 now) the groups down at the last look, and
-	lda INOK		; the sticks down in a closing look: held
-	lsr
-	lsr
-	lsr
-	lsr
-	ora MTMP
-	tax
-	asl
-	asl
-	asl
-	asl
-	ora INSTAT		; their held bits (4-7) set,
+ib_d	dey			; I1), so a line is also these 80 cycles to the
+	bne ib_d		; next store's write; with ANTIC they end inside
+	dex			; the line
+	bne ib_w
+	dec MTMP
+	beq ib_h
+	jmp ib_lp
+ib_h	lda INOK		; the groups seen down: their held bits (4-7)
+	and #$F0		; set,
+	ora INSTAT
 	sta INSTAT
-	txa
+	lda INOK
+	lsr
+	lsr
+	lsr
+	lsr
 	eor #$FF		; their trust gone (bits 0-3)
 	and INSTAT
 	sta INSTAT
+	and #$F0		; none held, now or before: no warning
+	beq ib_x
 	lda #16			; the warning: stuck.asm's shots, its step (scan
 	sta MTMP		; lines) 16, 12, then 8
 iw_sh	lda #SG_ORANGE
@@ -161,7 +147,7 @@ iw_nx	lda MTMP
 ib_x	lda INSTAT		; INOK from the groups still trusted: the
 	and #$0F		; keyboard, the console keys, bit 2 either stick
 	cmp #8			; (stick 2 alone: bit 3 to bit 2); the names of
-	bcc ib_y		; those down at the last look (INB: 0 with none)
+	bcc ib_y		; the keys seen down (INB: 0 with none)
 	ora #4
 ib_y	and #7
 	ora INB

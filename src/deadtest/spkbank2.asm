@@ -189,8 +189,11 @@ s2_ov	lda #SPK_OV
 ; fire, stick 1, stick 2) where its probe passed and nothing of it is held,
 ; held (bits 4-7) where one is; neither where its chip didn't answer. Each
 ; stick by its own port (stick 2: port A's bits 4-7, STK_STICK2, HELD:
-; STICK2), so one held is dropped alone. One look, as before: a worn stick
-; whose contact is open at it is not held here.
+; STICK2), so one held is dropped alone. Each input is looked at 256 times
+; (ruling T2b-1, 2026-12-19: down at ANY look of the sample is held, so a
+; contact that makes and breaks is caught): the sticks 100 cycles apart
+; (14 ms: a worn switch's chatter), a key, START and fire back to back
+; (about 1.5 ms each); the round is 19 ms longer for it.
 s2_hd	ldy #0			; Y: the inputs held (R_STUCK's bits)
 	sty R_PLAYS		; (the round's plays with GTIA's port not answering,
 				; none yet: s2_dr's count, the flow-first plan's Task
@@ -206,7 +209,15 @@ s2_hl	ldy #$80		; (failing: NOPIABK after, I-N1)
 s2_hp	lda PACTL		; stick 1 (port A: PACTL bit 2 for the read, as
 	ora #4			; LIVE reads it)
 	sta PACTL
-	ldx PORTA
+	lda #$FF		; 256 looks, 100 cycles apart: A the lines never
+	ldx #0			; seen down (Y the wait: 0 again after)
+s2_hq2	and PORTA
+	ldy #18
+s2_hq3	dey
+	bne s2_hq3
+	dex
+	bne s2_hq2
+	tax
 	lda PACTL
 	and #$FB
 	sta PACTL
@@ -232,8 +243,11 @@ s2_hk	lda $0400+$428		; (R_POKPARTS) POKEY not there: no key read
 	and #4			; (bit 3: its timer 2 dead) the keyboard untrusted
 	bne s2_hc
 	P_POKEYQ s2_hc
-	lda SKSTAT		; a key
-	and #4
+	lda #4			; a key (SKSTAT bit 2 at 0), at any of 256 looks
+	ldx #0
+s2_hk2	and SKSTAT
+	dex
+	bne s2_hk2
 	cmp #4			; (C set: none)
 	lda #1			; INSTAT: the keyboard trusted,
 	bcs s2_ht
@@ -244,14 +258,22 @@ s2_hk	lda $0400+$428		; (R_POKPARTS) POKEY not there: no key read
 s2_ht	ora INSTAT
 	sta INSTAT
 s2_hc	P_GTIA s2_hw
-	lda CONSOL		; START
+	lda #1			; START (CONSOL bit 0 at 0), at any of 256 looks
+	ldx #0
+s2_hc3	and CONSOL
+	dex
+	bne s2_hc3
 	lsr
 	bcs s2_hf
 	tya
 	ora #STK_START
 	tay
-s2_hf	lda TRIG0		; fire on either stick
+s2_hf	lda #1			; fire on either stick, at any of 256 looks
+	ldx #0
+s2_hf2	and TRIG0
 	and TRIG1
+	dex
+	bne s2_hf2
 	lsr
 	bcs s2_hv
 	tya
