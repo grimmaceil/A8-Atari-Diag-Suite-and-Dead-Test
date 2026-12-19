@@ -458,9 +458,10 @@ for a PC to show and save: see [Logging the dead test on a PC
 (SIO2PC)](#logging-the-dead-test-on-a-pc-sio2pc).
 
 On a pass it shows `DEAD TEST -- PASS` and plays the charge. The 8 Mbit
-cartridge then says "dead test pass" (the screen is dark for that second)
-and shows the results again, until 15 s after they first came up: time
-to read them (they are on the screen for nearly 14 s of it). Then it
+cartridge then says "dead test pass", on POKEY and then on the console
+speaker (the screen is dark for those 2.4 s), and shows the results
+again, until 15 s after they first came up: time to read them (they are
+on the screen for nearly 13 s of it). Then it
 tests again: the next round (see **Round after round**, below). It
 doesn't go on by itself (but with every key and button that could go on
 held down: see **Going on by itself**, below): its keys row says `ANY
@@ -537,9 +538,10 @@ that fails once it is warm, a contact that lets go) shows on a later
 round: a RAM bit that goes bad turns its bank's row red, a PIA that lets
 go turns its line to `PIA BAD`. A round is about 20 s on a good 400/800
 and 21 s on an XL/XE (the tests 5 s, 6.4 s on an XL/XE, then the pass's
-15 s), about 20 s with a RAM fault (22 s on an XL/XE: its code, its words
-and 2 s of quiet), about 50 s with no RAM (56 s on an XL/XE: the code,
-then a line for each part), and with POKEY out about 55 s (63 s on an
+15 s), about 22 s with a RAM fault (23 s on an XL/XE: its code, its words
+on POKEY and then on the speaker, and 2 s of quiet), about 59 s with no
+RAM (68 s on an XL/XE: the code, then a line for each part, each spoken
+twice), and with POKEY out about 55 s (63 s on an
 XL/XE; 52 and 59 s with no RAM: the speaker's code, then a screen for
 each test, see **With POKEY out** below). Between rounds the title
 shows for a second while the RAM is tested, then (with a good RAM page)
@@ -723,12 +725,21 @@ with POKEY out (see **With POKEY out**: that round reads nothing and loops
 by itself). The full diagnostic then starts with its RAM test, as after a
 key.
 
-**The words on the speaker too** (the 8 Mbit cartridge, v0.16.20). Every
-spoken word plays on POKEY and, at the same time, on the console speaker
-(below): a one-bit copy of it, rougher than POKEY's voice but still the
-words. On a 400 or 800 that is the speaker inside the case; on an XL/XE
-it is in the TV's sound beside POKEY's. So with POKEY out the words are
-still heard, on the speaker alone.
+**The words on POKEY, then on the speaker** (the 8 Mbit cartridge,
+v0.16.28). Every spoken phrase plays first on POKEY's voice (the TV's
+sound), then the same words again on the console speaker (below): a
+one-bit copy of it, rougher than POKEY's voice but still the words.
+Never both at once: from v0.16.20 to v0.16.27 they played together,
+which sounded rough where the two are mixed (an XL/XE's TV sound, the
+MiSTer). On a 400 or 800 the speaker is inside the case; on an XL/XE it
+is in the TV's sound. Each phrase takes twice as long, so a round with
+no RAM is about 9 s longer than before; each line still stays 3 s after
+its words, and a pass still holds its results 15 s in all. With POKEY
+out its voice is skipped and the words are heard on the speaker alone.
+A POKEY that answers every check but makes no sound (its sound output,
+or the TV's or amplifier's audio, dead) can't be told from a good one:
+the speaker's copy is the one you hear then, after a silence as long as
+the phrase.
 
 **With POKEY out: beeps on the speaker, then every test on its own
 screen, by itself.** The tune and the timing of the screens are
@@ -999,11 +1010,12 @@ nothing goes on. Only the title, the line and the keys show (the round's
 own screen before the lines has the RAM rows: zero page, the stack and
 the banks, `NO RAM`).
 
-Each line stays about 1.5 s, then it is spoken, then it comes back for
-about 3 s more so there is time to read it, and the next comes. After
-the last, the next round: the RAM test again, then the tune, the code,
-the spoken fault, the lines. A line takes about 5.5 to 6.5 s in all, a
-round about 50 s (about 56 s on an XL/XE).
+Each line stays about 1.5 s, then it is spoken on POKEY and then on the
+console speaker, then it comes back for about 3 s more so there is time
+to read it, and the next comes. After the last, the next round: the RAM
+test again, then the tune, the code, the spoken fault, the lines. A line
+takes about 6.5 to 7.5 s in all, a round about 59 s (about 68 s on an
+XL/XE).
 
 | An OS line | Means |
 |---|---|
@@ -1079,8 +1091,8 @@ swapped", "D unknown", "E not there", "E unstable", "D bad bit three",
 "pokey not there", "G T I A not checked" (and "P I A bad" for
 `BAD: REGISTER SELECT` too). The names (a
 revision, a replacement's name) are on the screen only. The screen goes
-dark while the words play, about 1 to 2 s a line, then the line is back
-for its 3 s. Between the OS lines the screen is dark for a moment more
+dark while the words play, on POKEY and then on the speaker, about 2 to
+3 s a line, then the line is back for its 3 s. Between the OS lines the screen is dark for a moment more
 (up to about 0.3 s) while the next part is read.
 
 The words need the PIA to keep their place. With the PIA bad (missing,

@@ -471,14 +471,14 @@ tail):
 | 24 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
 | 25 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
 | 26-32 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0, 41 lines, OF0+ANT+GTI+PIA, 35, and POK, 15: seven since the flow-first plan's Task 13, `PS_KEYS`'s `P_GTIA`s; six from BB1 to then). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
-| 33-54 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 22 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 55 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 56 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 57 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 58 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 59 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2). No font, no display list: entered with the screen off |
-| 60 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task) |
-| 61-127 | free (67) |
+| 33-60 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 28 banks (22 before Task PO: each page's loop for each output, and each start's out rule; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 61 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 62 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 63 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 64 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 65 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
+| 66 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task) |
+| 67-127 | free (61) |
 
 The ROM-loop task (branch `romloop`) freed 56 banks. The ROM phase's
 read banks held each ROM byte's read as its own three instructions,
@@ -2560,26 +2560,71 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   it: the ramps under 8, no 8 in a stretch of 16 or more within 7-8.
 - **The player** (`speak.asm`, in every word bank) runs with no RAM and
   the screen off: without a pointer every page of 256 bytes has its own
-  loop (`WPAGE`, 90 bytes: X the index, a WSYNC before each sample, its
-  top bit to the speaker after it, the key after each plain byte), so a
-  whole page costs 346 bytes and a bank holds 22. A word's first page is
-  the short one: its loop starts X
-  part-way (`WPAGE address,start`), from an address that much before its
-  bytes. A hold is the loop's `wp_h`: its count in A (no register is
-  free: X the index, Y the next node, S bank 1's result), a WSYNC write
-  for each scan line, AUDC1 and CONSOL untouched.
-  **Both outputs** (the flow-first plan's Task 12, F7; d3's design, "Both
-  outputs at once"; Mike: "if pokey is bad can you still talk in the
-  console instead"): after each sample's AUDC1 write, `and #8` /
-  `sta CONSOL`: the level's top bit (8 or more) on the console speaker,
-  bits 0-2 written 0 (the console keys' lines let go: the AHRM, p 436).
-  Two instructions, 6 cycles, A alone; 10 bytes a page loop. A one-bit
-  copy of the word: on a 400/800 the speaker in the case, on an XL/XE in
-  the TV's sound with POKEY's. Timed by WSYNC alone, so with POKEY out
-  the word plays on the speaker by itself. `build.py --nospkwords` builds
-  the player without it (`SPKWORDS` 0, POKEY alone, d3's P8; its build
-  stays in `build/`, `--deploy` refuses it), the banks packed as for that
-  loop (`W_SPK`, `W_SPKFIX`).
+  loops (`WPAGE address,start,out,nokey`: X the index, a WSYNC before
+  each sample, the key after each plain byte), one for each output: 80
+  bytes for POKEY's, 75 for the speaker's, so a whole page costs 411
+  bytes. A word's first page is the short one: its loops start X
+  part-way, from an address that much before its bytes. A hold is the
+  loop's `wp_h`: its count in A (no register is free: X the index, Y the
+  next node, S bank 1's result), a WSYNC write for each scan line, the
+  output untouched.
+  **Two passes, never both outputs at once** (Task PO; Mike, 2026-12-18:
+  "pokey only no console by default", then each phrase "alternating" on
+  the two, the phrase straight after POKEY's, the delays as they were).
+  From v0.16.20 to v0.16.27 (the flow-first plan's Task 12, F7) each
+  sample went to both: its AUDC1 write, then `and #8` / `sta CONSOL`. In
+  the XL/XE's TV sound and the MiSTer's the two are summed, and on the
+  MiSTer the speaker (`GTIA_SOUND <= not CONSOL_OUT(3)`, +-5120, added
+  raw, against POKEY's volume table, about 2,900 a level mid-range, and
+  its DC blocker) is in opposite phase to POKEY's voice and about 3.5 of
+  its levels tall: Mike heard it rough (previews:
+  `word-previews/mix/`, not in git). Now each part of a word has two
+  entries: POKEY's, n (each sample's level to AUDC1 volume-only, CONSOL
+  never written), and the speaker's, $80 + n (each sample's top bit, a
+  level of 8 or more, to CONSOL bit 3, bits 0-2 written 0, the console
+  keys' lines let go: the AHRM, p 436; POKEY never written, its voice
+  left at level 0, its timers counting on). A phrase is walked on POKEY
+  as before (the show bank's `spk_n`, NOPIABK's, the speech bank's
+  pages, a turn's first word from its display bank); at its end node the
+  speaker's pass starts: from `spk_n` (its `sp_e`, A `SPK_SWGO`) in the
+  speaker's second bank (`spkbank2.asm`'s `sw_go`: the end node's
+  `nwidx` is the phrase's first node, `build.py`'s `speech_asm`; the
+  over-voltage line's `SN_OV`, `SN_OVNP`: its one word), from a turn's
+  display bank at its hold (`turn.asm`'s `ri_h`: its first word's
+  speaker entry, Y `rtsp`'s node, the page still in the PIA). Every
+  speaker's word comes back to SPKBK2 (`sp_bs`, A `SPK_SW`), whose `sw_w`
+  walks the same tables (`build/speech.asm`'s `nword`/`nwidx`,
+  `build/rspeech.asm`'s pages) and tells whose phrase it is as `spk_n`
+  does (NOPIABK's own nodes or its round's mark, no PIA probe; else
+  `P_PIAF`, failing: NOPIABK from its round's start; the ROM phase by
+  PACTL bit 1 and no RAM anywhere), with no START look and no hand-over.
+  At its end it goes where POKEY's end went: the show bank's phase 0 with
+  A `SPK_E` (`spdone`) or `SPK_OVE` (the over-voltage line: `sh_ovn`, the
+  tune; its `P_TIMER`, which was `sh_ovn`'s, is `sw_ov`'s now: a bank
+  move, the show bank at its floor); NOPIABK with Y 1 (its `spdone`: it
+  keeps nothing, the same as its end node) or `SN_OV` (its `sh_ovn`); the
+  PIA turn's phrase (`NP_PIAE`) to the next round (`RIDEND`); a turn's
+  line to its display bank with Y $80 + r and A `SPK_SWE` (under $80: on
+  POKEY's end the speech bank's A is Y, $80 on), the hold. A key's node 1
+  ends the phrase with no speaker's pass; a key in the speaker's pass
+  (`sp_kes`: the speaker at rest at once) is node 1 too, to the show
+  bank as on POKEY. The pass keeps its 15 s: its hold's parts are 0.30 s
+  shorter each (`T_PASSH` 45302, was 50012: the speaker's 1.20 s,
+  measured). Every other delay is as it was, after both passes: a no-RAM
+  round is 8.7 s longer on a 400/800 (58.7 s, was 50.0), 9.6 s on XL3
+  (67.7 s, was 58.1); a RAM fault round its phrase longer (bank 2 D3: 21.8
+  s, was 19.5).
+  **POKEY out: the speaker alone.** Each word's start on POKEY (`WSTART`)
+  asks the out rule (`probe.asm`'s `P_POKEYOUT`, 265 bytes, 0.1 ms with
+  POKEY there, about 17 ms on an XL/XE's empty bus, at once on a
+  400/800's): out, the word is skipped, its node back to the walker at
+  once, so POKEY's pass takes no time and the speaker's plays alone, as
+  before. One rule wherever a phrase starts (the code's end in SPKBK2,
+  the turns' `P_WSYNC` way, a POKEY lost in a round). A POKEY that
+  answers its probes but makes no sound (its output, or the TV's audio)
+  can't be told by the CPU: there POKEY's pass is a silence as long as
+  the phrase, then the speaker's. `--nospkwords` (`SPKWORDS` 0) went: one
+  path.
   **A key without SHIFT stops a word** (call C7; Mike's F2: only a probed
   keyboard key; START and fire act between words): SKSTAT read exactly
   $FB (a key down, no SHIFT, no serial error latched, the port idle) on
@@ -2595,22 +2640,23 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   a plain byte's two samples, so a key that goes down in a hold is seen
   when the hold is over and the plain byte after it is played, 257 scan
   lines (16 ms) later at most.
-  `check_supply`'s pages are `WPAGEQ`, the same loop with no look at the
-  keys (`build.py`'s `NOKEY_WORDS`): no key stops that word.
+  `check_supply`'s pages are `WPAGE` with nokey 1, the same loops with no
+  look at the keys (`build.py`'s `NOKEY_WORDS`): no key stops that word.
 - **The packing** (`build.py`'s `word_layout`, which writes each bank's
   `build/wbank.asm`): the words one after another in `words.txt`'s order,
   by bytes, every bank filled; a word that doesn't fit what is left of a
   bank goes on in the next, between two of its pages (so the pages are
-  the same wherever a bank ends). A bank's entries are numbered: a word's
-  start (`WSTART`, then its pages) or, entry 0, a word going on from the
+  the same wherever a bank ends). A bank's entries are numbered, each
+  part twice: POKEY's n, the speaker's $80 + n; a word's start (on POKEY
+  `WSTART`, then its pages) or, entry 0 and $80, a word going on from the
   bank before. The
   bank change inside a word is an ordinary XBANK to the next bank's $A003
-  (`WNEXT`), and the next sample still comes on the next scan line: 76
-  cycles from one WSYNC to the next at most (82 before Task 12's key
-  look: one SKSTAT read with no key, three reads before), of a line's 105
-  (`deadtest.py --words` counts them). A bank's words start at $A100 or
-  later (`W_CODEMIN`), so a short first page's address is never below the
-  cartridge.
+  (`WNEXT`), and the next sample still comes on the next scan line: 84
+  cycles from one WSYNC to the next at most (76 before Task PO), of a
+  line's 105 (`deadtest.py --words` counts them). A bank's words start at
+  $A100 or later (`W_CODEMIN`), so a short first page's address is never
+  below the cartridge. Since Task PO the words fill 28 banks (22 before:
+  each page's second loop, 75 bytes, and each start's out rule, 265).
 - **A node reaches its word** as a bank and an entry: XBANK
   (`sta $D500,x` / `jmp $A003`) keeps A, so the sender loads X = the
   bank, A = the entry, Y = the next node, and the word bank's `wgo`

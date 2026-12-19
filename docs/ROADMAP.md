@@ -112,11 +112,18 @@ words on the speaker, the final review), and takes their colour table and the sp
   boot disk but its ROM test's piece; frames counted by the processor with no clock on every
   tape and disk; test 3 a disk piece of its own; built, for the next deploy, v0.16.27).
   Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.26 (Task 18: every test ends by an input that works). Task 19 is built,
-  not yet deployed: the next deploy is v0.16.27.
-- **Branch `romloop` (bench work, not deployed):** the ROM phase reads in a loop a page: 59 read
-  banks are three, 67 banks free (Mike's "It's a lookup table!", for the audio's room); report `.superpowers/sdd/2026-12-01-flow-first/task-RL-report.md` (in that worktree).
-- **Next:** Task 19's review and deploy (v0.16.27), then Tasks 20-22: test 1 with the PIA bad,
+- **On `_diag`:** v0.16.28 (branch `romloop`, Task PO: each phrase on POKEY, then on the console
+  speaker, never both at once), on v0.16.27 (the ROM phase's loop). Task 19 is in both.
+- **Branch `romloop`:** the ROM phase reads in a loop a page: 59 read banks are three (Mike's
+  "It's a lookup table!", for the audio's room; v0.16.27); then Task PO (Mike, 2026-12-18, after
+  v0.16.27 on the MiSTer sounded rough: the speaker's copy was mixed on top of POKEY's voice): every
+  phrase on POKEY, then again on the speaker; the no-RAM rounds about 9 s longer (Mike's choice),
+  the pass's 15 s kept; with POKEY out the speaker alone. 61 banks free. Reports
+  `.superpowers/sdd/2026-12-01-flow-first/task-RL-report.md`, `task-PO-report.md` (in that
+  worktree). The timed checks the longer rounds moved wait to be re-timed after Mike's listen.
+- **Next:** Mike's listen to v0.16.28 on the MiSTer (the words on POKEY, then on the speaker;
+  "POKEY out": the speaker alone), then re-time the checks the longer rounds moved; Task 19's
+  review, then Tasks 20-22: test 1 with the PIA bad,
   the suite's picture and GTIA, done. For Mike's hands (Task 19, the tapes and disks; the
   MiSTer, or his 800 and 800XL by SIO2PC): the 32k+ tape with "GTIA out" on a 400/800 setting:
   the RAM summary goes on by itself (it stopped there), test 3 says `NOT TESTED (GTIA)`; the boot

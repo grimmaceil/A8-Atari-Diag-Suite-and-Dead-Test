@@ -150,7 +150,9 @@ longer made.
   cartridge): each OS chip by its region, then ANTIC, GTIA, POKEY and the
   PIA, each on its own line, shown and spoken, round after round, on a
   machine with no working RAM. The words are clearer (15.7 kHz, no
-  clicks). A pass is held 15 s so it can be read.
+  clicks), each phrase on POKEY's voice and then on the console speaker
+  (never both at once), so a machine with POKEY out still talks. A pass is
+  held 15 s so it can be read.
 - **Many faults at once: check the power supply first** (the
   cartridge): when two or more unrelated parts fail in one round, the
   mark of a supply whose 5 V has gone high, the dead test says "check

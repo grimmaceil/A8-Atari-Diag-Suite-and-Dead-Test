@@ -454,37 +454,103 @@ def _wordcount(name, n, t1, screens, events, out):
     return [] if c >= n else [f'by {t1} s: {name} started {c} times, not {n}']
 
 
-# The words on the console speaker too (the flow-first plan's Task 12, F7):
-# the word player writes each sample's top bit (bit 3 of its level) to
-# CONSOL bit 3 after its AUDC1 write. A word's span is the word banks'
-# time, to the scan line (sim.py's $D500 events: a bank switched in).
+# The words on POKEY, then on the console speaker (Task PO; Mike,
+# 2026-12-18: never both at once): each part of a word has a POKEY entry,
+# n, and a speaker one, $80 + n (speak.asm). A word's span is the word
+# banks' time, to the scan line (sim.py's $D500 events: a bank switched
+# in).
 LPS = carttest.LINES_PER_S
 
 
-def wordspans(events, out, t1):
+def wordspans(events, out, t1, passes=False):
     """[(word name, first scan line, last)]: each word started by t1 s, from
     the switch into its first word bank (from a bank that isn't one) to the
     switch out of the word banks (a word that goes on in the next word bank
-    is one span); its name from the cartridge A: line (its bank and entry,
-    printed to the hundredth: the entry within 6 ms of the span's start;
-    None if none)."""
+    is one span); its name by its bank and entry (the A that switch wrote:
+    the cartridge A: line's entries are the events' bank switches, one for
+    one, in order; the speaker's entry, $80 on, the same word; None if the
+    two lists differ). passes: [(name, 'P' POKEY's entry or 'S' the
+    speaker's, first, last)]."""
     syms, words = ridsyms(), carttest.wordbanks()
     word = {(v, syms[f'RIDWI_{k[5:]}']): k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
-    m = re.search(r'^cartridge A: (.*)$', out, re.M)
-    log = [(float(t), int(b), int(a)) for t, b, a in
-           re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')]
-    spans, at = [], None
+    log = carloga(out)
+    sw = [(ln, v) for ln, r, v in events if r == 0xD500 and v != 0x80]
+    ok = len(sw) == len(log) and all(b == v for (_, b, _), (_, v) in zip(log, sw))
+    spans, at, k = [], None, -1
     for ln, r, v in events:
         if r != 0xD500:
             continue
+        if v != 0x80:
+            k += 1
         if v in words and at is None:
-            at = (ln, v)
+            at = (ln, v, log[k][2] if ok else None)
         elif v not in words and at is not None:
             if at[0] <= t1 * LPS:
-                hit = [(b, a) for t, b, a in log if b == at[1] and abs(t - at[0] / LPS) <= 0.006]
-                spans.append((word.get(hit[0]) if hit else None, at[0], ln))
+                a = at[2]
+                name = word.get((at[1], a & 0x7F)) if a is not None else None
+                spans.append((name, '?' if a is None else 'PS'[a >> 7], at[0], ln) if passes
+                             else (name, at[0], ln))
             at = None
     return spans
+
+
+def twopass(t1, t0=0, phrases=(), n=100, pokey=True):
+    """('fn', ...): from t0 to t1 s every phrase plays on POKEY, then the
+    same words again on the console speaker, never both at once
+    (wordspans' passes): each run of POKEY's words is followed by a run of
+    the speaker's with the same names in the same order; in a POKEY word
+    CONSOL bit 3 never changes, and AUDC1 is written (pokey False, POKEY
+    out: never written, the word skipped by WSTART's out rule, under 30 ms);
+    in a speaker's word AUDC1 is never written and CONSOL bit 3 changes n
+    times or more. phrases: each of these word lists is one such phrase.
+    At least one phrase."""
+    return ('fn', t1, functools.partial(_twopass, t1, t0, [list(x) for x in phrases], n, pokey))
+
+
+def _twopass(t1, t0, phrases, n, pokey, screens, events, out):
+    sp = [s for s in wordspans(events, out, t1, True) if s[2] >= t0 * LPS]
+    aud = [ln for ln, r, v in events if r == AUDC1]
+    def writes(a, b):
+        return sum(1 for ln in aud if a <= ln <= b)
+    miss = []
+    for w, ps, a, b in sp:
+        at = f'{w} ({ps}) at {a / LPS:.2f} s'
+        if ps == 'P' and spkchanges(events, a, b):
+            miss.append(f'{at}: the speaker changed {spkchanges(events, a, b)} times on POKEY\'s pass')
+        elif ps == 'P' and pokey and not writes(a, b):
+            miss.append(f'{at}: no AUDC1 write on POKEY\'s pass')
+        elif ps == 'P' and not pokey and (writes(a, b) or b - a > 0.03 * LPS):
+            miss.append(f'{at}: POKEY out, but its word played ({writes(a, b)} AUDC1 writes, '
+                        f'{(b - a) / LPS:.3f} s)')
+        elif ps == 'S' and writes(a, b):
+            miss.append(f'{at}: {writes(a, b)} AUDC1 writes on the speaker\'s pass')
+        elif ps == 'S' and spkchanges(events, a, b) < n:
+            miss.append(f'{at}: the speaker changed {spkchanges(events, a, b)} times, not {n}')
+        elif ps == '?':
+            miss.append(f'{at}: an entry the cartridge log didn\'t name')
+    runs = []                           # [(pass, [names])]
+    for w, ps, _, _ in sp:
+        if runs and runs[-1][0] == ps:
+            runs[-1][1].append(w)
+        else:
+            runs.append((ps, [w]))
+    if runs and runs[-1][0] == 'P' and sp[-1][3] > (t1 - 4) * LPS:
+        runs.pop()                      # (a phrase still on POKEY at t1: its speaker's to come)
+    got = []
+    for i, (ps, ws) in enumerate(runs):
+        if ps == 'S' and (i == 0 or runs[i - 1][0] != 'P'):
+            miss.append(f'on the speaker with no POKEY pass before it: {" ".join(map(str, ws))}')
+        elif ps == 'P':
+            nxt = runs[i + 1][1] if i + 1 < len(runs) else None
+            if nxt != ws:
+                miss.append(f'on POKEY: {" ".join(map(str, ws))}; then on the speaker: '
+                            f'{" ".join(map(str, nxt)) if nxt else "nothing"}')
+            got.append(ws)
+    miss += [f'never one phrase on POKEY then the speaker: {" ".join(x)} (heard: '
+             f'{"; ".join(" ".join(map(str, g)) for g in got[:6])})' for x in phrases if x not in got]
+    if not sp:
+        miss.append(f'{t0}-{t1} s: no word spoken')
+    return miss[:6]
 
 
 def spkchanges(events, l0, l1):
@@ -498,54 +564,25 @@ def spkchanges(events, l0, l1):
     return n
 
 
-def spk_in_words(n, t1, words=None, t0=0):
-    """('fn', ...): every word started from t0 to t1 s (with words: those of
-    that phrase, where they are spoken one after another) is on the console
-    speaker too: CONSOL bit 3 changes n times or more inside its span
-    (wordspans()); at least one word."""
-    return ('fn', t1, functools.partial(_spk_in_words, n, t1, words, t0))
-
-
-def _spk_in_words(n, t1, words, t0, screens, events, out):
-    sp = [s for s in wordspans(events, out, t1) if s[1] >= t0 * LPS]
-    if words:
-        names = [s[0] for s in sp]
-        i = next((i for i in range(len(sp)) if names[i:i + len(words)] == list(words)), None)
-        if i is None:
-            return [f'{t0}-{t1} s: never spoken: {" ".join(words)} (spoken: '
-                    f'{" ".join(str(x) for x in names[:12])})']
-        sp = sp[i:i + len(words)]
-    if not sp:
-        return [f'{t0}-{t1} s: no word spoken']
-    few = [(w, a, spkchanges(events, a, b)) for w, a, b in sp if spkchanges(events, a, b) < n]
-    return [f'{w} at {a / LPS:.2f} s: the speaker changed {c} times in it, not {n} or more'
-            for w, a, c in few[:4]]
-
-
 def spk_ramps_quiet(secs, t1):
     """('fn', ...): no click on the console speaker as a word starts or
-    ends: in every word started by t1 s (wordspans()), CONSOL bit 3 does
-    not change in its first secs from its sound's start (the first AUDC1
-    write of a level above 0: its ramp up from 0, mkwords.py) nor in its
-    last secs to its sound's end (the last AUDC1 write of level 0: its ramp
-    down), and changes in between (not quiet for want of a voice); at least
-    one word."""
+    ends: in every word on the speaker's pass started by t1 s (wordspans'
+    passes), CONSOL bit 3 does not change in its first secs (its ramp up
+    from level 0, mkwords.py's, the speaker at rest) nor in its last secs
+    (its ramp down and its padding), and changes in between (not quiet for
+    want of a voice); at least one word."""
     return ('fn', t1, functools.partial(_spk_ramps_quiet, secs, t1))
 
 
 def _spk_ramps_quiet(secs, t1, screens, events, out):
-    sp, miss, k = wordspans(events, out, t1), [], round(secs * LPS)
+    sp = [s for s in wordspans(events, out, t1, True) if s[1] == 'S']
+    miss, k = [], round(secs * LPS)
     if not sp:
-        return [f'by {t1} s: no word spoken']
-    for w, l0, l1 in sp:
-        lv = [(ln, v) for ln, r, v in events if r == AUDC1 and l0 <= ln <= l1 and v & 0xF0 == 0x10]
-        a = next((ln for ln, v in lv if v & 15), None)
-        z = next((ln for ln, v in reversed(lv) if v == 0x10), None)
-        if a is None or z is None:
-            miss.append(f'{w} at {l0 / LPS:.2f} s: no level written')
-        elif not spkchanges(events, a, z):
+        return [f'by {t1} s: no word spoken on the speaker']
+    for w, _, l0, l1 in sp:
+        if not spkchanges(events, l0, l1):
             miss.append(f'{w} at {l0 / LPS:.2f} s: the speaker never changed in it')
-        elif spkchanges(events, a, a + k) or spkchanges(events, z - k, z):
+        elif spkchanges(events, l0, l0 + k) or spkchanges(events, l1 - k, l1):
             miss.append(f'{w} at {l0 / LPS:.2f} s: the speaker changed in its first or last '
                         f'{secs * 1000:.0f} ms')
     return miss[:4]
@@ -558,8 +595,9 @@ def wordlen(name):
 
 def word_whole(t):
     """('fn', ...): the word playing at t s plays whole: its span
-    (wordspans()) as long as its file's samples, one a scan line, within 2
-    lines."""
+    (wordspans()) as long as its file's samples, one a scan line, within 4
+    lines (on POKEY's pass WSTART's out rule comes first: 3 scan lines,
+    measured; Task PO)."""
     return ('fn', t + 2, functools.partial(_word_whole, t, True))
 
 
@@ -578,7 +616,7 @@ def _word_whole(t, whole, screens, events, out):
     w, a, b = sp[0]
     n = wordlen(w) if w else None
     if whole:
-        return [] if n is not None and abs(b - a - n) <= 2 else [
+        return [] if n is not None and abs(b - a - n) <= 4 else [
             f'{w} at {a / LPS:.2f} s: {b - a} scan lines, not its {n}']
     return [] if b <= (t + 0.05) * LPS and (n is None or b - a < n - 2) else [
         f'{w} at {a / LPS:.2f} s: over at {b / LPS:.3f} s ({b - a} lines of {n}): not cut by '
@@ -1824,10 +1862,12 @@ POKEYOUT = 'POKEY OUT: NO KEYS, IT LOOPS BY ITSELF'
 T_PG = round(3.5 + SA16, 3)        # (+ SA16: the flow-first plan's Task 16's stage A)
 T_PGXL = round(4.5 + SA16XL, 3)
 # Inside the first ROM turn's first word with no RAM (the flow-first plan's
-# Task 12: wd-start-noskip, wd-key-stops): OD8's d, 11.28-11.67 s, on a
-# 400/800; XC0's c, 11.45-11.87 s, on XL3 (measured: wordspans())
-T_WORD = 11.45
-T_WORDXL = 11.65
+# Task 12: wd-start-noskip, wd-key-stops), on POKEY: OD8's d, 12.90-13.29 s,
+# on a 400/800; XC0's c, 13.60-14.03 s, on XL3 (measured: wordspans(); Task
+# PO: after "bank one no ram" on the speaker, 1.47 s; v0.16.27 11.43 s and
+# 12.13 s)
+T_WORD = 12.92
+T_WORDXL = 13.62
 # The flow-first plan's Task 13 (each input read only after its chip
 # answers): T_R2, T_R2XL NOPIABK's entry in round 2 with --stuck 2:5:0 and
 # A1 at 1 from 6 s (in-a1-late: the first round a bad-PIA round from 6 s,
@@ -3365,12 +3405,15 @@ CHECKS = {
     # Since the flow-first plan's Task 16 every round's stage A is SA16
     # longer: the show bank from 5.08 s, the next round at 20.04 s, its pass
     # from 25.05 s, its look 2 x SA16 later and as wide as before, 1.5 s;
-    # the show's own times the same)
+    # the show's own times the same. Task PO: "dead test pass" on POKEY,
+    # then on the speaker, inside the 14.96 s, which stays, the hold's
+    # parts 0.30 s shorter; the results on the screen 12.54 s, measured, 1.2
+    # s less: the speaker's pass, the screen dark)
     'show-pass': ('diag-cart-8mbit.car', [],
                   [(T_A, 'BANK 1 $0000-$3FFF  OK'), (T_A, 'BANK 2 $4000-$7FFF  OK'),
                    (T_A, 'BANK 3 $8000-$9FFF  OK'), (T_A, 'ZERO PAGE  OK'), (T_A, 'STACK      OK'),
                    (T_A, 'DEAD TEST -- PASS'), (16 + SA16, 16.5 + SA16, 'DEAD TEST -- PASS'),
-                   shown(13.73, 13.78, 14.96, 18 + SA16, end=DEADBK),
+                   shown(12.52, 12.57, 14.96, 18 + SA16, end=DEADBK),
                    (17.5 + SA16, 18.5 + SA16, '!DEAD TEST -- PASS'),
                    (19.5 + 2 * SA16, 21 + 2 * SA16, 'DEAD TEST -- PASS'),
                    ('out', '!hand-over at', 23 + 2 * SA16)]),
@@ -5229,15 +5272,16 @@ CHECKS = {
     'spkbk-enter': ('diag-cart-8mbit.car', ['--nopokey'], [('fn', 6, enters(0, 6, 'SPKBK'))]),
     'spkbk-enter-xl': ('diag-cart-8mbit.car', XL3 + ['--nopokey'],    # (6.22 s since Task 16's
                        [('fn', 6 + SA16XL, enters(0, 6 + SA16XL, 'SPKBK'))]),   # stage A)
-    # The words on the console speaker too (the flow-first plan's Task 12,
-    # d3's Task 19; F7: both outputs always): each sample's top bit goes to
-    # CONSOL bit 3 after its AUDC1 write. With no RAM (the fault's phrase,
-    # then each turn's) every word by 60 s changes the speaker 200 times or
-    # more (measured on Task 12's build: 484 at the fewest, the letter e;
-    # 0 on Task 11's, the speaker never written in a word)
-    **{f'wd-spk{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'], [spk_in_words(200, 60)])
+    # The words on POKEY, then on the console speaker (Task PO; Mike,
+    # 2026-12-18: never both at once; before, since the flow-first plan's
+    # Task 12, each sample on both): with no RAM (the fault's phrase, then
+    # each turn's) every phrase by 60 s on POKEY with the speaker still,
+    # then again on the speaker with POKEY still, each speaker's word
+    # changing it 200 times or more (measured: 484 at the fewest, the
+    # letter e). RED on v0.16.27: no speaker's pass, the speaker in POKEY's
+    **{f'wd-spk{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'], [twopass(60, n=200)])
        for x, m in (('', []), ('-xl', XL3))},
-    # no click: each word's sound starts and ends with the speaker still
+    # no click: each speaker's word starts and ends with the speaker still
     # (mkwords.py's ramps go to and from 7, the speaker's rest, and its
     # pin keeps the faint stretches there). 8 ms, not the plan's 20: the
     # speech itself starts 11.4 ms into a word at the soonest (d5) and ends
@@ -5245,19 +5289,45 @@ CHECKS = {
     # the speaker 4.9 ms in. (No XL twin: the ramps are the word files',
     # the same on every machine; wd-spk-xl plays the XL's words)
     'wd-spk-quiet': ('diag-cart-8mbit.car', ['--ram', '0'], [spk_ramps_quiet(0.008, 60)]),
+    # Every way a phrase is spoken, on POKEY, then the same words on the
+    # console speaker (Task PO; Mike, 2026-12-18: never both at once;
+    # twopass): the no-RAM round's fault phrase and every turn's line (the
+    # 400/800's seven, XL3's eight, to 70 s: the rounds 58.7 s and 67.7 s,
+    # measured; v0.16.27 50.0 s and 58.1 s); a RAM fault's (bank 2, D3: the
+    # 2 s wait after both); the pass's (inside its 15 s: show-pass); the
+    # bad-PIA round's (NOPIABK: with no RAM "bank one bad", then the PIA
+    # turn's "pia bad", the round's last, then the next round, SPKBK2's
+    # sw_n; with the RAM good the PIA turn's alone); over-voltage's line
+    # first, then the fault's (GTIA's collisions dead and POKEY's RANDOM:
+    # SN_OV's way, POKEY there, its timers 3+4 the tune's). RED on v0.16.27
+    # (one pass, the speaker in POKEY's words)
+    **{f'po-{k}': ('diag-cart-8mbit.car', m, [twopass(t1, phrases=ph, n=200)])
+       for k, m, t1, ph in (
+           ('noram', ['--ram', '0'], 70,
+            [['bank', 'd1', 'no_ram']] + [[x, 'pass'] for x in ('d', 'e', 'f', 'antic', 'gtia',
+                                                                'pokey', 'pia')]),
+           ('noram-xl', XL3 + ['--ram', '0'], 70,
+            [['bank', 'd1', 'no_ram']] + [[x, 'pass'] for x in ('c', 'd', 'e', 'f', 'antic',
+                                                                'gtia', 'pokey', 'pia')]),
+           ('fault', ['--stuck', '4000-8000:4:0'], 25, [['bank', 'd2', 'bit', 'd3', 'bad']]),
+           ('pass', [], 20, [['dead_test', 'pass']]),
+           ('nopia', ['--nopia'], 55, [['pia', 'bad']]),
+           ('nopia-noram', ['--nopia', '--ram', '0'], 60, [['bank', 'd1', 'bad'], ['pia', 'bad']]),
+           ('ov', ['--gtiadead', '--pokeydead'], 30, [['check_supply'], ['gtia', 'bad']]))},
     # POKEY out with no RAM (a 400/800's varying bus, an XL's $FF): the
     # words on the speaker alone (POKEY's voice probe fails, the out rule
-    # says out, P_WSYNC passes: spkbank2.asm, romid/turn.asm's rd_v): the
+    # says out, P_WSYNC passes: spkbank2.asm, romid/turn.asm's rd_v; each
+    # POKEY word skipped at its start, speak.asm's WSTART: Task PO): the
     # PIA's turn's line, the round's last, spoken (before Task 12 a POKEY-out
     # turn had no words)
     **{f'wd-nopokey{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nopokey'],
-                          [spk_in_words(200, 260, ['pia', 'pass'])])
+                          [twopass(260, phrases=[['pia', 'pass']], n=200, pokey=False)])
        for x, m in (('', BUS800), ('-xl', XL3))},
     # ... with the RAM good: the speaker's first pause speaks the fault on
     # the speaker ("pokey bad": stage A's POKEY parts, all of them out),
     # then the turns (F14)
     **{f'wd-nopokey-ram{x}': ('diag-cart-8mbit.car', m + ['--nopokey'],
-                              [spk_in_words(200, 60, ['pokey', 'bad'])])
+                              [twopass(60, phrases=[['pokey', 'bad']], n=200, pokey=False)])
        for x, m in (('', []), ('-xl', XL3))},
     # START or fire doesn't stop a word (C7, Mike's F2: only a probed
     # keyboard key does; START and fire act between words): START down 0.3
@@ -6195,13 +6265,15 @@ CHECKS = {
     # lowest part: gtia bad; the zero page; bank 2's bit 4), measured: 19.2
     # s, 15.0 s and 17.0 s (XL) in (before, no word: nowords). With GTIA
     # out too the speaker is out with it (CONSOL is GTIA's): the words play
-    # to no output, so spoken() alone there
+    # to no output (sim.py logs no CONSOL write: twopass with n 0). Since
+    # Task PO each phrase's POKEY pass is skipped word by word (POKEY out)
+    # and the speaker's plays
     **{f'ov-pokeyout-{k}{t}': ('diag-cart-8mbit.car', m + ['--nopokey'] + f,
                                [ever(r'^ 1\|' + re.escape(MANYLINE) + r'\n 2\|' + re.escape(SPKLINE)
                                      + r'\n 3\|' + re.escape(line) + r'\n', 6 + d),
                                 (6 + d, POKEYOUT), never(r'^ 1\|' + re.escape(SPKLINE), 30),
-                                spoken(['check_supply'] + said_, 30) if k == 'gtia'
-                                else spk_in_words(200, 30, ['check_supply'] + said_),
+                                twopass(30, phrases=[['check_supply'], said_],
+                                        n=0 if k == 'gtia' else 200, pokey=False),
                                 plainshow(20, 30)])
        for k, f, line, said_ in (('gtia', ['--nogtia'], 'RAM PASS', ['gtia', 'bad']),
                                  ('ram', ['--stuck', '1:5:0'], 'RAM: ZERO PAGE BAD',
@@ -6223,7 +6295,8 @@ CHECKS = {
                                         r'^ 1\|' + re.escape(SPKLINE) + r'\n 2\|NO RAM'
                                         + r'\n 3\|' + re.escape(POKEYOUT), 30),
                                   never(r'\|MANY FAULTS.*\n(?:.*\n)*.*\|NO RAM', 30),
-                                  spk_in_words(200, 30, ['check_supply', 'bank', 'd1', 'no_ram']),
+                                  twopass(30, phrases=[['check_supply'], ['bank', 'd1', 'no_ram']],
+                                          n=200, pokey=False),
                                   plainshow(20, 30)])
        for t, m in (('-800', BUS800), ('-xl', XL3))},
     # POKEY there with its timer 4 dead (the speaker's screen with its keys)
@@ -6498,7 +6571,9 @@ CHECKS = {
     # tenths of that; at 7.85 kHz, 9288e21, 7341;
     # 9283799, with the fault phrase alone, 3094 there). And no click
     # (quiet(): 9288e21's player stepped from off to the middle and back
-    # at every word).
+    # at every word). Task PO: each line on POKEY, then on the speaker, so
+    # the same turns' POKEY words reach 56 s (OE0's 19.61 s to the PIA's
+    # 54.56 s, measured; 5,600 writes by 47 s).
     # A key during a word (43.5 s: the PIA's, the last turn's, 42.8-44.0;
     # 45.1 s, in 44.4-45.6, since the signals' Task 13; 45.9 s since Kokoro)
     # starts the turns again from the first (OD8 at once, 43.7-45.1 s, not
@@ -6511,7 +6586,7 @@ CHECKS = {
     # Which words a line is spoken with, in order: said() on the rid-*,
     # rid8-* and ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
-                  [('ev', 14, 47, 0xD201, 0x18, 'min', 7200), quiet(2, 47)]),
+                  [('ev', 14, 56, 0xD201, 0x18, 'min', 7200), quiet(2, 56)]),
     'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '3F:45.9'],
                     [(45.9, 47.4, line('OS $D800', 'REV A/B, ANY', 'PASS')),
                      (51.8, 52.9, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:'),
@@ -7309,11 +7384,17 @@ class WordRun:
     a word from its bank's $A003 with A its entry, Y a node, as XBANK enters
     it, to the bank switch that leaves the word banks. Reads: the cartridge,
     SKSTAT ($FB, a key without SHIFT, once keyat scan lines have started,
-    WSYNC writes, if given; else $FF) and PBCTL; writes: WSYNC, AUDC1,
-    CONSOL (the speaker: the flow-first plan's Task 12), DMACTL, AUDCTL,
-    PBCTL; any other is a miss (CONSOL and TRIG0 read too: since Task 12
-    START and fire stop no word, C7). The bank switch itself ($BFF0:
-    XBANK) is done here, as the cartridge does it: bank X, then $A003."""
+    WSYNC writes, if given; else $FF), PBCTL, and POKEY's RANDOM and IRQST
+    (WSTART's out rule, P_POKEYOUT: Task PO): with POKEY there RANDOM
+    reads $FF while SKCTL is 0 and steps at every read else; out (an
+    XL/XE's empty bus) both read $FF. Writes: WSYNC, AUDC1, CONSOL (the
+    speaker), DMACTL, AUDCTL, PBCTL, SKCTL and the out rule's timers (IRQEN,
+    STIMER, AUDF2-4, AUDC2-4); any other is a miss (CONSOL and TRIG0 read
+    too: since Task 12 START and fire stop no word, C7). The bank switch
+    itself ($BFF0: XBANK) is done here, as the cartridge does it: bank X,
+    then $A003."""
+
+    OUTRULE = {0xD202, 0xD203, 0xD204, 0xD205, 0xD206, 0xD207, 0xD209, 0xD20E}
 
     def __init__(self, syms):
         self.syms = syms
@@ -7329,6 +7410,11 @@ class WordRun:
             return 0xFB if self.keyat is not None and len(self.lines) >= self.keyat else 0xFF
         if a == PBCTL:
             return self.pbctl
+        if a == 0xD20A:                 # RANDOM (P_POKEY0, P_POKEYOUT)
+            self.rnd = (self.rnd + 37) & 0xFF
+            return 0xFF if self.out or not self.skctl else self.rnd
+        if a == 0xD20E:                 # IRQST: out, the empty bus
+            return 0xFF
         self.miss.add(f'a read of ${a:04X}')
         return 0xFF
 
@@ -7336,22 +7422,25 @@ class WordRun:
         if a == WSYNC:
             self.lines.append(self.mpu.processorCycles)
         elif a == AUDC1:
-            self.out.append((len(self.lines), v))
+            self.aud.append((len(self.lines), v))
         elif a == CONSOL:
             self.spk.append((len(self.lines), v))
         elif a == PBCTL:
             self.pbctl = v
-        elif a not in (0xD400, 0xD208):
+        elif a == 0xD20F:
+            self.skctl = v
+        elif a not in (0xD400, 0xD208) and a not in self.OUTRULE:
             self.miss.add(f'a write of ${a:04X}')
 
-    def run(self, bank, entry, keyat=None):
+    def run(self, bank, entry, keyat=None, out=False):
         """(its misses, the AUDC1 writes [(the WSYNC writes before it, the
         value)], the most cycles between two WSYNC writes, PBCTL at the
-        end ($3C at the start), the banks it went through); the CONSOL
-        writes the same way in self.spk."""
+        end ($3C at the start), the banks it went through, the bank it
+        left for); the CONSOL writes the same way in self.spk. out: POKEY
+        out (RANDOM and IRQST read $FF)."""
         from py65.devices.mpu6502 import MPU
-        self.bank, self.keyat, self.out, self.lines, self.miss = bank, keyat, [], [], set()
-        self.spk = []
+        self.bank, self.keyat, self.aud, self.lines, self.miss = bank, keyat, [], [], set()
+        self.spk, self.out, self.skctl, self.rnd = [], out, 3, 0
         self.pbctl, self.keyreads, banks = 0x3C, 0, [bank]
         m = self.mpu = MPU(memory=self, pc=0xA003)
         m.a, m.x, m.y, m.sp = entry, bank, NODE, 0xFF
@@ -7369,10 +7458,8 @@ class WordRun:
             self.miss.add('never left the word banks')
         if m.sp != 0xFF:
             self.miss.add(f'S ${m.sp:02X}')
-        if m.x != SHOWBK:
-            self.miss.add(f'left for bank {m.x}, not the show bank')
         gap = max((b - a for a, b in zip(self.lines, self.lines[1:])), default=0)
-        return sorted(self.miss), self.out, gap, self.pbctl, banks
+        return sorted(self.miss), self.aud, gap, self.pbctl, banks, m.x
 
 
 def words():
@@ -7387,32 +7474,38 @@ def words():
     levels 7-8 holds an 8, so the speaker rests in a silence: the
     flow-first plan's Task 12).
     Every word played from the build's banks (WordRun: the bank and entry
-    that build/ridbanks.asm gives it), with no key: AUDC1 first written
-    $10 (level 0) before any scan line, then written for exactly its
-    file's plain bytes' samples, each on its own scan line (sample i after
-    i + 1 WSYNC writes: a hold's scan lines pass with no write, the level
-    staying), no other write, and as many scan lines in all as the file
-    has samples (a hold at the end too: the word lasts as long as it did
-    stored plain); LINE cycles at most between two WSYNC writes (so none is
-    late, where a word goes on in the next bank too); each sample's top bit
-    written to CONSOL right after it, on its scan line (the build's
-    SPKWORDS, the word banks' MADS line: none with --nospkwords); the level
-    left at 0, the node handed back in Y to the show bank, PBCTL untouched;
-    the key read after every plain byte and not otherwise (SKSTAT once
-    with none down: C7, a key without SHIFT, $FB on three reads running;
-    CONSOL and TRIG0 never read).
+    that build/ridbanks.asm gives it), with no key, on each pass (Task PO:
+    speak.asm's two entries a part). POKEY's (its entry): AUDC1 first
+    written $10 (level 0) before any scan line, then written for exactly
+    its file's plain bytes' samples, each on its own scan line (sample i
+    after i + 1 WSYNC writes: a hold's scan lines pass with no write, the
+    level staying), CONSOL never written, and as many scan lines in all as
+    the file has samples (a hold at the end too: the word lasts as long as
+    it did stored plain); LINE cycles at most between two WSYNC writes (so
+    none is late, where a word goes on in the next bank too); the level
+    left at 0, the node handed back in Y to the show bank, PBCTL untouched.
+    The speaker's (its entry + $80): each of those samples' top bit (bit 3)
+    written to CONSOL on the same scan line, AUDC1 never written, the same
+    scan lines, the node handed back in Y to SPKBK2 (its speaker walk).
+    POKEY out (RANDOM and IRQST $FF: an XL/XE's empty bus): POKEY's entry
+    skips the word, no scan line, no AUDC1 or CONSOL write, the node back
+    to the show bank at once (WSTART's out rule). On both passes the key
+    read after every plain byte and not otherwise (SKSTAT once with none
+    down: C7, a key without SHIFT, $FB on three reads running; CONSOL and
+    TRIG0 never read).
     With a key down from a loud sample on (its first of level 12 or more,
     or its loudest): the word plays to the first plain byte that ends at
-    or after the key, then the speaker at rest (one CONSOL write of 0) and
-    the level comes down a step at a time to 0,
-    PBCTL untouched and Y = 1 goes back (node 1 itself says a key stopped
-    it: since the flow-first plan's Task 8 no PIA bit, ruling F5: a bad
-    PIA keeps nothing; before, PBCTL bit 1 said it). And with a key
-    down from the middle of a hold (the word's longest with a plain byte
-    after it): the same, the hold played out first, KEYLATE scan lines at
-    most after the key. But NOKEY's words (build.py's NOKEY_WORDS: the
-    over-voltage line, speak.asm's WPAGEQ; Task D1) read no key at all, and
-    with one down play whole, the node handed back."""
+    or after the key, then on POKEY the level comes down a step at a time
+    to 0 (CONSOL never written), on the speaker it rests at once (one
+    CONSOL write of 0, AUDC1 never written); PBCTL untouched and Y = 1 goes
+    back to the show bank (node 1 itself says a key stopped it: since the
+    flow-first plan's Task 8 no PIA bit, ruling F5: a bad PIA keeps
+    nothing; before, PBCTL bit 1 said it). And with a key down from the
+    middle of a hold (the word's longest with a plain byte after it): the
+    same, the hold played out first, KEYLATE scan lines at most after the
+    key. But NOKEY's words (build.py's NOKEY_WORDS: the over-voltage line,
+    speak.asm's WPAGE with nokey; Task D1) read no key at all, and with one
+    down play whole on both passes, the node handed back."""
     bad, files = [], sorted(WORDDIR.glob('*.bin'))
     lev = {f.stem: levels(f.stem) for f in files}
     most = nholds = held = 0
@@ -7445,99 +7538,119 @@ def words():
         print("word banks: FAIL\n  build/ridbanks.asm has no RIDWI_<name>: not this build's")
         return 1
     run, cut, inhold, gaps, through, whole = WordRun(syms), 0, 0, 0, set(), 0
-    m = re.search(r' -d:SPKWORDS=(\d)', head_of(BUILD / f"dead{syms['RIDWB']}.lab", 4096))
-    spkw = bool(m and int(m[1]))        # (build.py's SPKWORDS: --nospkwords, 0)
+    spkbk2 = syms['SPKBK2']
 
-    def stopped(q, plain, at, miss, out, pbctl):
-        """A key down from scan line at on: what is wrong with the run."""
+    def played(q, plain, spk, miss, aud, gap, pbctl, left, home, keys):
+        """A whole word's run on POKEY's pass (spk False) or the speaker's:
+        what is wrong with it."""
+        want = [(p - 1 + k, q[p - 1 + k]) for p in plain for k in (0, 1)]
+        got = ([(k - 1, v & 15) for k, v in aud[1:]] if not spk else
+               [(k - 1, v) for k, v in run.spk])
+        if spk:
+            want = [(i, x & 8) for i, x in want]
+        diff = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b),
+                    min(len(got), len(want)))
+        return (miss[0] if miss else
+                f'left for bank {left}, not {home}' if left != home else
+                (f'AUDC1 first ${aud[0][1]:02X}, not $10' if not aud or aud[0] != (0, 0x10) else
+                 'a write not volume-only' if any(v & 0xF0 != 0x10 for _, v in aud) else
+                 f'{len(run.spk)} CONSOL writes on POKEY\'s pass, not 0' if run.spk else None)
+                if not spk else
+                f'{len(aud)} AUDC1 writes on the speaker\'s pass, not 0' if aud else None) or (
+                (f"a write for sample {got[diff][0]}: {got[diff][1]}, the file's next plain "
+                 f'sample is {want[diff][0]}: {want[diff][1]} (each write on its sample\'s scan '
+                 f'line)') if diff < min(len(got), len(want)) else
+                f"{len(got)} samples written, the file's plain bytes have {len(want)}"
+                if len(got) != len(want) else
+                f'{len(run.lines)} scan lines, the file has {len(q)} samples'
+                if len(run.lines) != len(q) else
+                f'{gap} cycles between two scan lines' if gap > LINE else
+                f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
+                f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else
+                f'{run.keyreads} key reads, not {keys} (SKSTAT once after each plain byte'
+                f'{", none in a word no key stops" if not keys else ""})'
+                if run.keyreads != keys else None)
+
+    def stopped(q, plain, at, spk, miss, aud, pbctl, left):
+        """A key down from scan line at on, on POKEY's pass (spk False) or
+        the speaker's: what is wrong with the run."""
         e = next((p for p in plain if p + 1 >= at), None)   # the look that sees it
         if e is None:
             return 'no plain byte after the key (the check, not the build)'
-        want = ([(p - 1 + k, q[p - 1 + k]) for p in plain if p <= e for k in (0, 1)],
-                list(range(q[e] - 1, -1, -1)))
-        got = [(k - 1, v & 15) for k, v in out[1:]]
-        n = len(want[0])
+        want = [(p - 1 + k, q[p - 1 + k]) for p in plain if p <= e for k in (0, 1)]
+        n = len(want)
+        if spk:
+            got = [(k - 1, v) for k, v in run.spk]
+            ok = got == [(i, x & 8) for i, x in want] + [(want[-1][0], 0)] and not aud
+        else:
+            got = [(k - 1, v & 15) for k, v in aud[1:]]
+            ok = (got[:n] == want and [v for _, v in got[n:]] == list(range(q[e] - 1, -1, -1))
+                  and not run.spk and all(v & 0xF0 == 0x10 for _, v in aud))
         return (miss[0] if miss else
                 f'the key at scan line {at}, seen {e + 1 - at} later' if e + 1 - at > KEYLATE else
-                'played on with a key down, or not to the look that sees it'
-                if got[:n] != want[0] or [v for _, v in got[n:]] != want[1] else
-                'the way down: not volume-only' if any(v & 0xF0 != 0x10 for _, v in out) else
-                'the speaker: not each sample\'s top bit, then one 0 at the key'
-                if [(k - 1, v) for k, v in run.spk] != ([(i, x & 8) for i, x in want[0]]
-                                                       + [(want[0][-1][0], 0)]) * spkw else
+                ('the speaker: not each sample\'s top bit to the look that sees it, then one 0'
+                 if spk else 'played on with a key down, or not to the look that sees it, or '
+                 'not down a step at a time on POKEY alone') if not ok else
+                f'left for bank {left}, not the show bank' if left != SHOWBK else
                 f'Y ${run.mpu.y:02X}, not 1' if run.mpu.y != 1 else
                 f'PBCTL ${pbctl:02X}, not $3C (untouched: node 1 says a key stopped it)'
                 if pbctl != 0x3C else None)
 
     for name, (q, plain, holds, _) in lev.items():
         bank, entry = syms[f'RIDW_{name}'], syms[f'RIDWI_{name}']
-        miss, out, gap, pbctl, banks = run.run(bank, entry)
-        gaps = max(gaps, gap)
-        through.update(banks)
-        want = [(p - 1 + k, q[p - 1 + k]) for p in plain for k in (0, 1)]
-        got = [(k - 1, v & 15) for k, v in out[1:]]     # (the sample's index, its level)
-        diff = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b),
-                    min(len(got), len(want)))
         keys = 0 if name in NOKEY else len(plain)
-        why = (miss[0] if miss else
-               f'AUDC1 first ${out[0][1]:02X}, not $10' if not out or out[0] != (0, 0x10) else
-               'a write not volume-only' if any(v & 0xF0 != 0x10 for _, v in out) else
-               ('the speaker: not each sample\'s top bit on its scan line'
-                + (' (no SPKWORDS: none)' if not spkw else ''))
-               if run.spk != [(k, v & 8) for k, v in out[1:]] * spkw else
-               (f"a write for sample {got[diff][0]}, level {got[diff][1]}: the file's next "
-                f'plain sample is {want[diff][0]}, level {want[diff][1]} (each AUDC1 write on '
-                f"its sample's scan line)") if diff < min(len(got), len(want)) else
-               f"{len(got)} samples written, the file's plain bytes have {len(want)}"
-               if len(got) != len(want) else
-               f'{len(run.lines)} scan lines, the file has {len(q)} samples'
-               if len(run.lines) != len(q) else
-               f'{gap} cycles between two scan lines' if gap > LINE else
-               f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
-               f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else
-               f'{run.keyreads} key reads, not {keys} (SKSTAT once after each plain byte'
-               f'{", none in a word no key stops" if name in NOKEY else ""})'
-               if run.keyreads != keys else None)
+        why = None
+        for spk in (0, 1):
+            miss, aud, gap, pbctl, banks, left = run.run(bank, entry | 0x80 * spk)
+            gaps = max(gaps, gap)
+            through.update(banks)
+            why = why or played(q, plain, spk, miss, aud, gap, pbctl, left,
+                                spkbk2 if spk else SHOWBK, keys)
+        miss, aud, gap, pbctl, banks, left = run.run(bank, entry, out=True)
+        why = why or (miss[0] if miss else
+                      'POKEY out: played' if aud or run.spk or run.lines else
+                      f'POKEY out: left for bank {left}, not the show bank' if left != SHOWBK else
+                      f'POKEY out: Y ${run.mpu.y:02X} handed back, not the node'
+                      if run.mpu.y != NODE else None)
         if why:
             bad.append(f'{name} (bank {bank}, entry {entry}): {why}')
             continue
         at = next((i for i, x in enumerate(q) if x >= 12), q.index(max(q))) | 1
-        miss, out, gap, pbctl, _ = run.run(bank, entry, at)
-        if name in NOKEY:                   # a key down: it plays on, whole, as with none
-            why = (miss[0] if miss else
-                   'a key stopped it' if [(k - 1, v & 15) for k, v in out[1:]] != want
-                   or len(run.lines) != len(q) or len(run.spk) != len(out[1:]) * spkw else
-                   f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
-                   f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else None)
-            whole += 1
-            if why:
-                bad.append(f'{name} (bank {bank}, entry {entry}), a key at scan line {at}: {why}')
-            continue
-        why = stopped(q, plain, at, miss, out, pbctl)
-        cut += 1
-        if why:
-            bad.append(f'{name} (bank {bank}, entry {entry}), a key at scan line {at}: {why}')
-            continue
         mid = max(((k, i) for i, k in holds if any(p > i for p in plain)), default=None)
-        if mid is None:
-            continue
-        at = mid[1] + mid[0] // 2 + 1       # (the hold's middle scan line)
-        miss, out, gap, pbctl, _ = run.run(bank, entry, at)
-        why = stopped(q, plain, at, miss, out, pbctl)
-        inhold += 1
-        if why:
-            bad.append(f'{name} (bank {bank}, entry {entry}), a key at scan line {at}, in a '
-                       f'hold of {mid[0]}: {why}')
+        for spk in (0, 1):
+            miss, aud, gap, pbctl, _, left = run.run(bank, entry | 0x80 * spk, at)
+            if name in NOKEY:               # a key down: it plays on, whole, as with none
+                why = played(q, plain, spk, miss, aud, gap, pbctl, left,
+                             spkbk2 if spk else SHOWBK, 0)
+                whole += 1
+                if why:
+                    bad.append(f'{name} (bank {bank}, entry {entry | 0x80 * spk}), a key at scan '
+                               f'line {at}: {why} (no key stops it)')
+                continue
+            why = stopped(q, plain, at, spk, miss, aud, pbctl, left)
+            cut += 1
+            if why:
+                bad.append(f'{name} (bank {bank}, entry {entry | 0x80 * spk}), a key at scan '
+                           f'line {at}: {why}')
+                continue
+            if mid is None:
+                continue
+            k = mid[1] + mid[0] // 2 + 1        # (the hold's middle scan line)
+            miss, aud, gap, pbctl, _, left = run.run(bank, entry | 0x80 * spk, k)
+            why = stopped(q, plain, k, spk, miss, aud, pbctl, left)
+            inhold += 1
+            if why:
+                bad.append(f'{name} (bank {bank}, entry {entry | 0x80 * spk}), a key at scan '
+                           f'line {k}, in a hold of {mid[0]}: {why}')
     if through != set(run.wbanks):
         bad.append(f'banks {sorted(set(run.wbanks) - through)}: no word')
     if not inhold:
         bad.append('no word with a hold to press a key in')
     print(f"word banks {run.wbanks[0]}-{run.wbanks[-1]} ({len(run.wbanks)}): {len(lev)} words "
-          f"played, each its own file's samples on their scan lines"
-          f"{', on the speaker too' if spkw else ' (POKEY alone: --nospkwords)'}, {gaps} cycles "
-          f"at most between two; {cut} cut by a key, {inhold} again by a key during a hold, {whole} "
-          f"({', '.join(sorted(NOKEY))}) played whole with a key down: "
-          f"{'PASS' if not bad else 'FAIL'}")
+          f"played on POKEY, then on the speaker, each its own file's samples on their scan "
+          f"lines, and skipped with POKEY out; {gaps} cycles at most between two; {cut} cut by a "
+          f"key, {inhold} again by a key during a hold, {whole} ({', '.join(sorted(NOKEY))}) "
+          f"played whole with a key down: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad)
@@ -8165,14 +8278,15 @@ def static_pia_writes(table):
                    f"speaker's, the PIA turn, OVERVOLT's in the kernel and the console bank)")
     turns = {f'dead{b}' for b in turnbks}
     want_n = {f'dead{DEADBK}': 1, f'dead{SHOWBK}': 3, f"dead{syms.get('SPKBK')}": 2,
-              f"dead{syms.get('SPKBK2')}": 3,
+              f"dead{syms.get('SPKBK2')}": 4,
               f"dead{syms.get('CONBK')}": 3, f"dead{syms.get('RIDSP')}": 2,
               **{t: 4 for t in turns}, f'dead{pia_turn}': 5}
     odd = {s: k for s, k in pfn.items() if k != want_n.get(s)}
     if odd:
-        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), three '
+        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), four '
                    f'times in SPKBK2 (sq_eo: the flow-first plan\'s Task 12; s2_hd\'s stick 1: '
-                   f'Task 14; s2_dr, the next round\'s door: Task 15), twice in SPKBK (sq_o, '
+                   f'Task 14; s2_dr, the next round\'s door: Task 15; sw_w, the speaker\'s '
+                   f'pass: Task PO), twice in SPKBK (sq_o, '
                    f"and spk_k's sticks: the flow-first plan's Task 13), three times in "
                    f"the show bank (the kernel's OVERVOLT, spk_n, tick's sticks: Task 13), "
                    f"four in each display bank (the kernel's OVERVOLT and row 22, rdisp, "

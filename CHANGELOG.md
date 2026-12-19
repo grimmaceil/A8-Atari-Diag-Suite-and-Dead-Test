@@ -7,8 +7,41 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Each phrase on POKEY, then again on the console speaker, never both
+    at once** (v0.16.28, branch `romloop`; Mike, 2026-12-18, after v0.16.27
+    on the MiSTer: "it sounds rough", then "pokey only no console by
+    default" and each output "alternating"). Since v0.16.20 every word
+    played on POKEY's voice and the console speaker together; where the two
+    are mixed (an XL/XE's TV sound, the MiSTer) the speaker's one-bit copy
+    sat on top of POKEY's voice, on the MiSTer in opposite phase and about
+    3.5 of POKEY's 16 levels tall: the roughness. Now:
+    - Every phrase plays on POKEY's voice, the speaker still, then the same
+      words on the console speaker, POKEY still: the fault's phrase, each
+      line of the no-RAM turns, "dead test pass", "check the power supply"
+      (still first, before the tune), the bad-PIA round's.
+    - The delays are as they were, after both: a round with no RAM is about
+      8.7 s longer on a 400/800 (58.7 s), 9.6 s on an XL/XE (67.7 s); a RAM
+      fault's round its phrase longer (bank 2's bit: 21.8 s, was 19.5); the
+      pass keeps its 15 s (its hold's four parts 0.3 s shorter each: the
+      results on the screen 12.5 s of them).
+    - With POKEY out each word on POKEY is skipped as it starts (the out
+      rule asked there), so the speaker speaks alone, as before. A POKEY
+      that answers every check but makes no sound can't be told: its pass
+      is a silence as long as the phrase, then the speaker's.
+    - `build.py --nospkwords` went (one path). The words fill 28 banks
+      (22): each page has a loop for each output. 61 banks free. Bank moves
+      for room: `sh_ovn`'s POKEY timer probe to `SPKBK2` (the show bank),
+      a turn's display-list reset at its end to the speech bank (the XL/XE
+      display banks).
+    - Checks: `po-noram`, `-xl`, `po-fault`, `po-pass`, `po-nopia`,
+      `po-nopia-noram`, `po-ov` (new), `wd-spk`, `-xl`, `wd-spk-quiet`,
+      `wd-nopokey*`, `ov-pokeyout-*` (each phrase on POKEY, then on the
+      speaker), `--words` (both passes and POKEY out); `show-pass` (12.5 s
+      on the screen), `wd-start-noskip`, `wd-key-stops`, `wd-fire-noskip`
+      (the first turn's word 1.47 s later). Previews:
+      `word-previews/mix/` (not in git).
   - **The ROM phase reads each ROM page in a loop: 56 cartridge banks
-    free** (branch `romloop`, bench work, not yet deployed; Mike: "It's a
+    free** (branch `romloop`, v0.16.27; Mike: "It's a
     lookup table!"). The no-RAM ROM phase read every OS ROM byte with
     three instructions of its own, 59 banks of them; it reads each 256-byte
     page in a loop now, three banks for every turn. Every line, every word

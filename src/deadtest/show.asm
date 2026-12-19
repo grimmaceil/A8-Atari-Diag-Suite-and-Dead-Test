@@ -202,12 +202,13 @@ sh_tune				; (deadtest.py --static: the probes end here)
 ; own copy, frame.asm's fr_ov, asked with Y = OV_ASK, which answers at
 ; sh_ovy or sh_ovn), and "check the power supply" is spoken before the
 ; tune, before any other word, every round: its word (check_supply: no key
-; stops it, speak.asm's WPAGEQ: with GTIA out a 400/800's bus reads START
-; pressed at random) with SN_OV for its next node, which the word bank
-; hands back to spk_n: on to the tune (sh_ovn). The screen is off while it
-; plays (the word bank's), 1.6 s. Then the results, whose row 20 says it
-; (frame.asm), and the code; the fault's own phrase follows at the first
-; pause as before (spkf).
+; stops it, speak.asm's WPAGE with nokey: with GTIA out a 400/800's bus
+; reads START pressed at random) with SN_OV for its next node, which the
+; word bank hands back to spk_n: then the same word on the console speaker
+; (sp_e: SPKBK2's sw_go) and on to the tune (sh_ovn). The screen is off
+; while it plays (the word bank's), 1.2 s a pass. Then the results, whose
+; row 20 says it (frame.asm), and the code; the fault's own phrase follows
+; at the first pause as before (spkf).
 	ldy #OV_ASK
 	jmp fr_ov
 sh_ovy	ldx #RIDW_check_supply
@@ -218,18 +219,18 @@ sh_ovy	ldx #RIDW_check_supply
 	ldy #SN_OV
 	.endif
 	jmp XBANK
-; sh_ovn: the over-voltage line is over (spk_n with SN_OV, NOPIABK's
-; SN_OVNP). The speaker's bank also asks for it (its first pause with
-; POKEY's voice working and its timer 4 dead: main.asm's phase 0 with A
-; SPK_OV; the flow-first plan's Task 11, fix round 1, ruling T11-1: Mike's
-; D1, "check the power supply" the first words): there the tune, timed on
-; timer 4, can't come, so with POKEY's timer failing (P_TIMER) the fault's
-; own phrase now (spkf, Y 0: SPKBK2's since the flow-first plan's Task 13,
-; sh_ovp), then spdone as for SPK_PICK.
+; sh_ovn: no over-voltage (fr_ov), or its line is over on both outputs
+; (SPKBK2's sw_ov, A SPK_OVE: main.asm's phase 0; NOPIABK's spk_n with
+; SN_OV): the tune. The speaker's bank also asks for the line (its first
+; pause with POKEY's voice working and its timer 4 dead: main.asm's phase 0
+; with A SPK_OV; the flow-first plan's Task 11, fix round 1, ruling T11-1:
+; Mike's D1, "check the power supply" the first words): there the tune,
+; timed on timer 4, can't come, so the line's end asks POKEY's timer
+; (P_TIMER, failing: the fault's own phrase now, spkf, Y 0). Since Task PO
+; that probe is SPKBK2's sw_ov (a bank move: this bank at its floor);
+; fr_ov's way here has none (SPKBK2's s2_p asked it a moment before, and
+; the tune's own looks catch a timer lost since).
 sh_ovn
-	.ifndef NOPIA
-	P_TIMER sh_ovp
-	.endif
 	.endif
 	KSETUP			; (lineshow.asm: the font, player 0, the screen on)
 	ldy #Y_TUNE		; the tune from the start
@@ -574,8 +575,10 @@ sd_f	tya
 	.ifdef SPEECH
 ; The spoken results (8 Mbit): a phrase is a run of nodes (build.py's
 ; build/speech.asm: nword = the word's bank, nwidx = its entry there; the
-; next node is the one after; a node with no bank, nword 0, ends it, and
-; so does node 1: a key stopped the word). spk_n plays node Y's word: to
+; next node is the one after; a node with no bank, nword 0, ends it on
+; POKEY, its nwidx the phrase's first node, for the same words again on
+; the console speaker: sp_e, Task PO; node 1 ends it too: a key stopped the
+; word). spk_n plays node Y's word: to
 ; its bank with A = its entry and Y = the next node, which the word bank
 ; (wordbank.asm) hands back (main.asm's phase). A fault's phrase is
 ; picked once (spkf), from the results; the START-released bit waits in
@@ -628,12 +631,14 @@ sp_n0
 	lda $0400+$413
 	ora #$20
 	sta $0400+$413
-sp_nm	cpy #SN_OVNP		; the over-voltage line is over: on to the tune
-	beq sp_ov
-	cpy #SN_OV		; (the show bank's own line, handed on by its sp_nf
-	bne sp_o		; with bank 1 proved, the probe failing as it came
-sp_ov	jmp sh_ovn		; back: the same line, so on to this bank's tune;
-				; Task 9's fix round 3: build.py's nodeguard)
+sp_nm	cpy #SN_OVNP		; the over-voltage line is over on POKEY: its
+	bne sp_m1		; speaker's pass (SPKBK2, which comes back with
+	jmp sp_e		; SN_OV)
+sp_m1	cpy #SN_OV		; (the speaker's pass over; or the show bank's own
+	bne sp_o		; line, handed on by its sp_nf with bank 1 proved,
+	jmp sh_ovn		; the probe failing as it came back: the same line,
+				; so on to this bank's tune; Task 9's fix round 3:
+				; build.py's nodeguard)
 sp_o	cpy #SN_KNP		; a key stopped one of its own phrase's words
 	bne sp_o1		; (speak.asm's sp_key): node 1
 	ldy #1
@@ -669,10 +674,11 @@ sp_m	B1MASK
 sp_p	P_PIAF sp_g,sp_nf,sp_nf
 sp_g
 	.ifdef ROMID		; (deadtest.py --static walks this, up to sp_v)
-	cpy #SN_OV		; the over-voltage line is over (show's sh_ovy; no
-	bne sp_o		; phrase has this node, build.py's speech_asm and
-	jmp sh_ovn		; rid_speech_asm: asked first, as with no PIA the
-sp_o				; flag below reads anything): on to the tune
+	cpy #SN_OV		; the over-voltage line is over on POKEY (show's
+	bne sp_o		; sh_ovy; no phrase has this node, build.py's
+	jmp sp_e		; speech_asm and rid_speech_asm: asked first, as
+sp_o				; with no PIA the flag below reads anything): its
+				; speaker's pass, then the tune (SPKBK2's sw_ov)
 	lda PACTL
 	and #2
 	beq sp_v
@@ -710,10 +716,20 @@ sp_w
 	.endif
 	cpy #1
 	beq spdone
-	ldx nword,y		; the word's bank (0: the phrase is over)
-	beq spdone
+	ldx nword,y		; the word's bank (0: the phrase is over on POKEY)
+	beq sp_e
 	lda nwidx,y		; its entry there (XBANK keeps A)
 	iny			; the next node
+	jmp XBANK
+; sp_e: a phrase is over on POKEY (Y its end node, or the over-voltage
+; line's SN_OV, SN_OVNP): the same words again on the console speaker, in
+; the speaker's second bank (spkbank2.asm's sw_go: Mike, 2026-12-18, each
+; phrase on POKEY, then on the speaker, never both at once). It comes back
+; to spdone (the PIA-good bank's phase 0, A SPK_E; NOPIABK's spk_n, node
+; 1) or to the tune (A SPK_OVE; NOPIABK's, SN_OV). A key's node 1 has no
+; speaker's pass: the phrase is over.
+sp_e	lda #SPK_SWGO
+	ldx #SPKBK2
 	jmp XBANK
 
 ; spdone: first (the PIA good) POKEY's timer (P_TIMER: the flow-first
@@ -726,17 +742,19 @@ sp_w
 ; 4 of 2026-11-27): 15 s from the results' first frame to the next round
 ; (deadtest.py's show-pass measures 14.96 s: where in a frame the hold
 ; begins). They show for 1.0 s while the charge
-; plays, the screen is off while "dead test pass" is spoken (1.3 s), and
-; then they stay 12.7 s more: PASSN parts of T_PASSH each (the timer
-; counts 4.17 s at most), Y's positions 16 to 16 + PASSN - 1 (bit 5: past
-; any note's; sdone tells them from the tune's end). A fresh key, START
-; or fire (tick: Y bit 7, a release seen with the RAM passed) ends the
-; hold: on to the suite. A key while the words play only cuts them short
-; (speak.asm), so the total can come up to 1.3 s under 15 s; the next
-; press goes on.
+; plays, the screen is off while "dead test pass" is spoken, on POKEY and
+; then on the console speaker (1.2 s each: Task PO, Mike's 2026-12-18
+; ruling, the speaker's pass inside the 15 s), and then they stay 11.6 s
+; more: PASSN parts of T_PASSH each (the timer counts 4.17 s at most), Y's
+; positions 16 to 16 + PASSN - 1 (bit 5: past any note's; sdone tells them
+; from the tune's end). A fresh key, START or fire (tick: Y bit 7, a
+; release seen with the RAM passed) ends the hold: on to the suite. A key
+; while the words play only cuts them short (speak.asm), so the total can
+; come up to 2.4 s under 15 s; the next press goes on.
 PASSN	= 4			; the hold's parts (positions 16-31 at most)
-T_PASSH	= 50012			; a part: 3.19 s at 15.7 kHz, 3.20 s to the end of its
-				; frame (measured: 12.76 s in all)
+T_PASSH	= 45302			; a part: 2.89 s at 15.7 kHz, to the end of its frame
+				; (Task PO: 0.30 s less a part, the speaker's pass's
+				; 1.20 s measured; before, 50012: 12.76 s in all)
 	.if PASSN>16
 	.error "the pass's hold: 16 parts at most (Y's positions 16-31)"
 	.endif
@@ -888,16 +906,12 @@ wi_y	inc WD_AT
 	jmp frame
 wi_x	jmp hb_m		; (256 looks: timer 4's count never came)
 
-; sh_ovp: the over-voltage line was the speaker's bank's (sh_ovn's
-; P_TIMER failed): the fault's phrase, picked as at a pause (Y 0: no
-; START-released bit; the PIA-good bank only, the speaker's SPK_OV).
 ; sk_pf: the first pause's phrase, picked in the speaker's second bank
 ; (SPKBK2's spkf, spkf.asm: the flow-first plan's Task 13, ruling T11-5),
 ; with A = SPK_PICK and Y as it is (bit 7: START let go since the round
 ; began); the screen off first (this bank's display list isn't there; the
 ; console bank would turn it off for the words anyway).
 	.ifndef NOPIA
-sh_ovp	ldy #0
 sk_pf	lda #0
 	sta DMACTL
 	lda #SPK_PICK

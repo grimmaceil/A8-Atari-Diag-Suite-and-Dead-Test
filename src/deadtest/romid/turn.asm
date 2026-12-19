@@ -6,10 +6,12 @@
 ; screen is the show bank's (the frame kernel, frame.asm, from this bank's
 ; own copy of the lines) with line r in row 9, for ~1.5 s (POKEY's timers
 ; 1+2: lineshow.asm's KTIMER); then line r is spoken (rd_v, rd_n; the
-; screen is off while
-; the words play), and the speech bank comes back here with Y = $80 + r
-; (the phrase's end node: rspeak.asm): the hold, line r on the screen again
-; for ~3 s (rid_hd), and then the next turn (the speech bank's node RIDTD).
+; screen is off while the words play), on POKEY, and the speech bank comes
+; back here with Y = $80 + r (the phrase's end node: rspeak.asm); then again
+; on the console speaker (ri_h: Task PO, never both at once), SPKBK2
+; coming back with Y = $80 + r and A SPK_SWE: the hold, line r on the
+; screen again for ~3 s (rid_hd), and then the next turn (the speech bank's
+; node RIDTD).
 ; The two ways to show the line (the flow-first plan's Task 10;
 ; lineshow.asm): before each show (rid_sh) the clock probe, probe.asm's
 ; P_FRAME (ANTIC counts lines and frames) and P_TIMER (POKEY's timer
@@ -98,17 +100,37 @@ TCRUMB	= CRUMB_PIA
 	.error "turn.asm: a chip turn with no crumb (TCRUMB)"
 	.endif
 
-rid_in	tya			; Y = $80 + r: the phrase is over, the hold
-	bmi ri_h
+rid_in	cpy #$80		; Y = $80 + r: the phrase is over, the hold
+	bcs ri_h
+	tya
 	and #$40		; $40 + r: the plain show's ~1.5 s are up (this
 	beq ri_t		; turn's plain bank's way back): the voice
 	tya
 	and #$3F
 	tay
 	jmp rd_v
-ri_h	and #$40		; $C0 + r: the plain show's hold is over: the
-	bne ri_x		; next turn
+ri_h	cmp #SPK_SWE		; (A SPK_SWE: over on the speaker too, SPKBK2's
+	bne ri_p		; sw_w; on POKEY the speech bank's A is Y, $80 on)
 	jmp rid_hd
+ri_p	tya
+	and #$40		; $C0 + r: the plain show's hold is over: the
+	bne ri_x		; next turn
+; Over on POKEY (Task PO; Mike, 2026-12-18: each phrase on POKEY, then the
+; same words on the console speaker, never both at once): line r's phrase
+; again, its first word's speaker entry (+ $80: speak.asm), Y the node after
+; it, the page still in the PIA (rd_n's RIDPGSET); the speaker's words come
+; back to SPKBK2 (spkbank2.asm's sw_w), which walks the speech bank's page
+; and comes back here at the line's last node with A SPK_SWE: the hold,
+; ~3 s as before, after both passes. With POKEY out its pass was skipped
+; word by word (speak.asm's WSTART), so this plays alone.
+	tya
+	and #$3F
+	tay
+	lda rtsp,y
+	tay
+	lda #RIDW1I+$80
+	ldx #RIDW1
+	jmp XBANK
 ri_x	jmp rd_x
 ri_t
 	.if RIDTURN>=T_ANT
@@ -286,7 +308,8 @@ rd_t	KBEAT rs_pl,4,2,frame
 ; (POKEY is there), P_LINE (WSYNC gives the line clock the samples are
 ; paced by: timed on POKEY's timers 1+2); or, either failing, P_WSYNC
 ; (the same line clock by ANTIC's VCOUNT: the flow-first plan's Task 12,
-; F7: the words on both outputs, so with POKEY out on the speaker alone;
+; F7: the words on POKEY, then on the speaker, so with POKEY out on the
+; speaker alone, its POKEY words skipped: speak.asm's WSTART, Task PO;
 ; and a POKEY there with its timers 1 and 2 dead still has its volume-only
 ; voice, which needs no timer: nothing after a turn's phrase waits on
 ; them); and no key without SHIFT held (C7's read, asked last; START and
@@ -387,10 +410,9 @@ rd_h	tya			; (no voice, or a key held: rd_vk) straight to the
 	jmp rid_sh
 rd_x	lda #0			; the hold is over: the screen off, as a word leaves
 	sta DMACTL		; it (the next turn's first bank may be a read bank:
-	SETDL dtop		; no display list there), and the turn's end node:
-	ldy #RIDTD		; the speech bank goes on to the next turn
-	ldx #RIDSP
-	jmp XBANK
+	ldy #RIDTD		; no display list there), and the turn's end node:
+	ldx #RIDSP		; the speech bank goes on to the next turn (and
+	jmp XBANK		; points ANTIC at dtop: rspeak.asm's rv_t, Task PO)
 ; rd_vs: POKEY's voice probe failed (rd_v; the flow-first plan's Task 12):
 ; ANTIC's line sync stepping VCOUNT (P_WSYNC), the phrase all the same (on
 ; the speaker alone with POKEY out); no line sync: no words, the hold.

@@ -4,7 +4,11 @@
 ; starts its own phrase when its time is up (turn.asm's rd_n: its first
 ; word, Y the node after it); each word bank (speak.asm) hands Y back to the
 ; show bank, whose spk_n sends it on to here in the ROM phase (PACTL bit 1
-; set, no RAM anywhere). Node Y (build.py's rid_speech_asm: build/
+; set, no RAM anywhere). That is POKEY's pass; the speaker's (Task PO: each
+; phrase on POKEY, then on the console speaker) walks the same pages from
+; the speaker's second bank (spkbank2.asm's sw_w, its SWPAGE), started by
+; the display bank at the line's end (turn.asm's ri_h). Node Y (build.py's
+; rid_speech_asm: build/
 ; rspeech.asm):
 ;   RIDN0 on          the page's (below): to bank rsw. A word (rsw a word
 ;                     bank, RIDWB on): its bank, with A = rsn, its entry
@@ -93,7 +97,13 @@ rv_23	lda PACTL
 rv_3	RVPAGE 3
 rv_w	iny			; a word: the node after it
 	jmp XBANK
-rv_t	ldx rid_nx-RIDD0,y	; turn Y - RIDD0's phrase is over: the next turn
+rv_t	SETDL DTOPAT		; turn Y - RIDD0's hold is over (turn.asm's rd_x,
+				; the screen off): ANTIC at the title row alone,
+				; at its one address in every display bank and
+				; plain bank (build.py's DTOPAT), for the next
+				; turn's first frame (a bank move from rd_x, Task
+				; PO: the XL/XE display banks at their floor)
+	ldx rid_nx-RIDD0,y	; the next turn
 	beq rv_e
 	lda rid_nt-RIDD0,y	; and its number, for its first bank
 	ldy #0

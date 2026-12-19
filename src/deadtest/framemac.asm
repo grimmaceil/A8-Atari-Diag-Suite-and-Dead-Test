@@ -228,6 +228,24 @@ SPK_HELD = $48
 ; value): the speaker's second bank says whether the run goes on by itself
 ; (spkbank2.asm's s2_dr: the flow-first plan's Task 15, F1 and F6).
 SPK_DOOR = $35
+; The speaker's pass (Mike, 2026-12-18: each phrase on POKEY, then again on
+; the console speaker, never both at once; speak.asm's two entries a part):
+; SPK_SWGO, a phrase's POKEY pass is over (the show bank's or NOPIABK's
+; spk_n at its end node, Y that node, or the over-voltage line's SN_OV,
+; SN_OVNP): SPKBK2 starts the speaker's pass from the phrase's first node
+; (spkbank2.asm's sw_go). SPK_SW, a word on the speaker is over (the word
+; bank's sp_bs, Y the next node): SPKBK2 walks on (sw_w). At the end, SPKBK2
+; comes back with Y 0 to the show bank's phase 0 with A SPK_E (spdone) or
+; SPK_OVE (the over-voltage line's: sh_ovn, the tune), to NOPIABK with Y 1
+; (its spdone: no PIA, no other flag) or SN_OV (its sh_ovn), or to a turn's
+; display bank with Y $80 + r and A SPK_SWE (the hold: turn.asm's rid_in;
+; under $80, so no other way in there has it: those have A = Y, $80 on).
+SPK_SWGO = $56
+SPK_SW	= $63			; (speak.asm's own copy: the word banks don't
+				; include this file)
+SPK_E	= $71
+SPK_OVE	= $2A
+SPK_SWE	= $14
 
 ; R_STUCK: the inputs held at the round's start (the flow-first plan's Task
 ; 14, F4, call C8: a held input is a finding, never a block): a bit each

@@ -7,10 +7,16 @@
 ; phase's speech bank (romid/rspeak.asm) and a turn's display bank
 ; (romid/turn.asm) send a word's bank and entry (build/speech.asm,
 ; build/rspeech.asm, build/rtext.asm); a word bank sends on a word that
-; goes on in the next. Assembled from src/deadtest on its own, as the
-; speech bank: no cold start, no font.
+; goes on in the next; SPKBK2's speaker walk (spkbank2.asm) and a turn's
+; display bank send a word's speaker entry ($80 + n: speak.asm's two
+; passes). Assembled from src/deadtest on its own, as the speech bank: no
+; cold start, no font. build.py gives DEADBK, SPKBK2 (the banks a word
+; goes back to), NPNODE and SN_KNP.
 	icl '../common/hw.asm'
+	icl 'probe.asm'		; (P_POKEYOUT: WSTART's out rule; macros alone)
 XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
+SPK_SW	= $63			; (framemac.asm's, which the word banks don't
+				; include: a speaker's word is over, sp_bs)
 
 	opt h-f+
 	org $A000

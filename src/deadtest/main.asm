@@ -428,8 +428,13 @@ ph_r	jmp round
 pz_t	cmp #SPK_TUNE		; "check the power supply" first, the flow-first
 	bne pz_s		; plan's Task 11, fix round 1, ruling T11-1; its
 	jmp sh_tune		; SPK_PICK, the fault's phrase alone, goes to SPKBK2's
-pz_s	jmp show		; spkf since Task 13), or from SPKBK2 with the round's
-				; probes passed (A SPK_TUNE: framemac.asm, Task 13)
+pz_s	cmp #SPK_E		; spkf since Task 13), or from SPKBK2 with the round's
+	bne pz_o		; probes passed (A SPK_TUNE: framemac.asm, Task 13);
+	jmp spdone		; or from SPKBK2 after a phrase's speaker's pass (A
+pz_o	cmp #SPK_OVE		; SPK_E: spdone; SPK_OVE, the over-voltage line's:
+	bne pz_w		; the tune; Task PO, framemac.asm)
+	jmp sh_ovn
+pz_w	jmp show
 pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 	.else
 	bne *+5
