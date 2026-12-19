@@ -32,7 +32,8 @@ checks(suite) makes, in that suite's own check format:
                                       other function's letter: nothing happens
   3w-<ID>[.<walk>]-<fn>-<way>-early   the prompt's first function, each way, tapped as its
                                       text shows (no wait, no quiet second: before or in its
-                                      code): a short tap is taken there too (ruling T2-5)
+                                      code): a short tap is taken there too (ruling T2-5), its
+                                      effect there by 1 s after the code's end (T2-7)
   3w-held-<input>                     that input held from power-on: another chip's way
                                       still goes on (stick1, stick2: the other stick's)
   3w-out-<chip>[-<chip>][-xl]         the chip (or two) out from power-on: the ways left,
@@ -356,10 +357,12 @@ def _line(sc):
     return int(m[1]) if m else None
 
 
-def judge(n, labels, marker, eff, nxt, dead, nothing, screens, events, out):
+def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, out):
     """A check's misses. sim.py's 'on K: T s' lines say when each --on was made, and its
     screens at T and T + 1: every --on made (else the walk stopped: at which step), then the
-    press n's effect (nothing: each press from n on a noalias one, nothing happens)."""
+    press n's effect (nothing: each press from n on a noalias one, nothing happens), looked
+    for 1 s after the press; early (ruling T2-7): 1 s after the --on after it, made when the
+    prompt's code is over (a tap kept and acted on after the code is taken)."""
     on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
     stop = [] if len(on) >= len(labels) else [
         f'the walk stopped: {labels[len(on)]} never came (the presses made: '
@@ -372,7 +375,8 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, screens, events, out):
     up = lambda sc: (marker[1:] not in sc) if marker[0] == '!' else marker in sc
     miss = stop
     for T in on[n:] if nothing else on[n:n + 1]:
-        a, b, say = scr(T), scr(T + 1), f'the press at {T:g} s: '
+        W = on[n + 1] if early else T           # (the window's end, less its last second)
+        a, b, say = scr(T), scr(W + 1), f'the press at {T:g} s: '
         new = lambda text: text in b and text not in a
         if nothing:
             bad = [w for w, x in (('the prompt gone', not up(b) and not nothing[0]),
@@ -390,7 +394,7 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, screens, events, out):
               'round': not up(b) and not handed(0, T + 1),
               'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
               'off': _dark(T, T + 1, events) and not handed(0, T + 1),
-              'handed': handed(T, T + (arg if isinstance(arg, (int, float)) else 1)),
+              'handed': handed(T, W + (arg if isinstance(arg, (int, float)) else 1)),
               'down': None not in (la, lb) and (lb == la + 1 or lb < la - 1),
               'up': None not in (la, lb) and (lb == la - 1 or lb > la + 1),
               'to': bool(arg) and new(str(arg)), 'not': not up(b) and str(arg) not in b}[kind]
@@ -465,18 +469,21 @@ def checks(suite):
                     end = next((k for k in range(i + 1, len(steps)) if re.match(r'TEST \d |DONE\.', str(steps[k][1]))),
                                i) if not nothing and eff[0] == 'result' else i
                     on = ['--on', '~' + marker if early else cond(steps, i, True), action[0]]
+                    if early:                   # the prompt's code over: 1.5 s on, a quiet second
+                        on += ['--on', '~ @1' if pid in LOUD else ' @1.5', '-']   # (' ': any screen)
                     for more in action[1:]:
                         on += ['--on', cond(steps, i, True), more]
                     if end > i:
                         on += walked(steps, end, out, i + 1) + ['--on', cond(steps, end, False), '-']
                     if eff[0] == 'again' or eff == 'again':
                         on += ['--on', f'~!{marker}@1.5', '-', '--on', '~' + ('#diag-' if eff == 'again' else eff[1]), '-']
-                    said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + labels[i + 1:end + 1]
+                    said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * early
+                            + labels[i + 1:end + 1]
                             + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * (eff == 'again' or eff[0] == 'again'))
                     wait = eff[1] if not nothing and eff[0] == 'handed' and len(eff) == 2 else 1
                     return (image, merged(pre + on + ['--onend', str(wait + 0.3)]),
                             [(F, bound(vargs, steps[:end + 1]) + 10 * len(action),
-                              functools.partial(judge, i, said, marker, eff, nxt, suite == 'deadtest', nothing))])
+                              functools.partial(judge, i, said, marker, eff, nxt, suite == 'deadtest', nothing, early))])
                 if held:
                     if f'3w-{var}' in C:        # (the walk's first go-on only)
                         continue
@@ -488,8 +495,9 @@ def checks(suite):
                         C[f'3w-{tag}-{fn}-{w}{sfx}'] = check([act(pid, fn, w)], eff)
                 fn, eff = next(iter(_P[pid][0].items()))     # ruling T2-5: the first function's tap
                 if not var and eff not in ('sound', 'off') and marker[0] != '!':   # as the text shows (a
-                    for w in ways(pid, fn, out)[:3]:    # sound's cause can't be told in a code; words
-                        #                                 have no text; stick 1 for the stick)
+                    for w in ways(pid, fn, out)[:1 if piece and pid in ('S4', 'S6') else 3]:
+                        # (a sound's cause can't be told in a code; words have no text; stick 1 for
+                        # the stick; ruling T2-6: a bank's or piece's own copy of S4 and S6 by key)
                         C[f'3w-{tag}-{fn}-{w}-early'] = check([act(pid, fn, w)], eff, early=True)
                 if others(pid) and pid not in ('S1', 'S10'):    # (a shortcut while a test runs: its
                     #   end by itself and a skip look the same; MOVES: only a hand-over is told)
