@@ -172,10 +172,10 @@ s2_ov	lda #SPK_OV
 ; bad-PIA round (ruling I-N1: its bad way leaves DDRB, bank 2's result, at
 ; its own $00 or $04): NOPIABK after this, not SHOW0 (Y bit 7, R_STUCK's
 ; bit 7 meanwhile). POKEY, by stage A's own finding (its page, this round's:
-; proved RAM): not there (R_POKPARTS bit 0, P_POKEYOUT's rule; ruling F14,
-; every input may read as held there): no key, START or fire read; its timer
-; 2 dead (bit 3): the keyboard untrusted, else after P_POKEYQ (C5). START
-; and fire after P_GTIA. Kept in R_STUCK (framemac.asm: a bit each) for the
+; proved RAM): not there (R_POKPARTS bit 0, P_POKEYOUT's rule): no key read
+; (Mike's ruling F14-2: its registers read the empty bus, keys at random);
+; its timer 2 dead (bit 3): the keyboard untrusted, else after P_POKEYQ
+; (C5). START and fire after P_GTIA, POKEY there or not. Kept in R_STUCK (framemac.asm: a bit each) for the
 ; readers, behind RAMOK; and with one held, row 13 (stage A's line 4, the
 ; live input row, which LIVE then leaves) says HELD: and their names (C18:
 ; HELD: START FIRE KEY STICK, those held), on the screen, the serial console
@@ -205,9 +205,9 @@ s2_hp	lda PACTL		; stick 1 (port A: PACTL bit 2 for the read, as
 	eor #$0F
 	beq s2_hk
 	ldy #STK_STICK
-s2_hk	lda $0400+$428		; (R_POKPARTS) POKEY not there: none read
+s2_hk	lda $0400+$428		; (R_POKPARTS) POKEY not there: no key read
 	lsr
-	bcs s2_hw
+	bcs s2_hc
 	and #4			; (bit 3: its timer 2 dead) the keyboard untrusted
 	bne s2_hc
 	P_POKEYQ s2_hc
@@ -280,7 +280,9 @@ s2_hy	and #$0F		; (the PIA failed: bit 7 out again) NOPIABK from
 ; what the round's own sample found held (R_STUCK, s2_hd: the groups the
 ; round's readers dropped).
 ; POKEY out (P_POKEYOUT, the out rule): the round, always (ruling F14, the
-; POKEY-out design: neither F1 nor F6 applies; nothing goes on).
+; POKEY-out design: neither F1 nor F6 applies; nothing goes on by itself,
+; and since Mike's ruling F14-2 START, fire or the stick goes on by a press:
+; with all three gone, the loop).
 ; The go-on groups the round had, as its readers took them (show.asm's
 ; tick, spkbank.asm's spk_k, romid/turn.asm's rdisp):
 ;   the keyboard     not held, and trusted now (P_POKEYQ and P_TIMER2: C5);

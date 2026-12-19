@@ -121,6 +121,11 @@ words on the speaker, the final review), and takes their colour table and the sp
   the pass's 15 s kept; with POKEY out the speaker alone. 61 banks free. Reports
   `.superpowers/sdd/2026-12-01-flow-first/task-RL-report.md`, `task-PO-report.md` (in that
   worktree). The timed checks the longer rounds moved wait to be re-timed after Mike's listen.
+  Then task POG (Mike's ruling F14-2, 2026-12-19; built and committed, not deployed, no bench:
+  Mike holds the bench and his testing for his "three ways" rule, every prompt answerable by the
+  keyboard, START/fire and the stick): with POKEY out the keyboard is never read, but START, fire
+  or the stick left or right goes on from the code's beeps with bank 1 proved; the turns after the
+  code still read nothing (for the three-ways design). Report `task-POG-report.md` (that worktree).
 - **Next:** Mike's listen to v0.16.28 on the MiSTer (the words on POKEY, then on the speaker;
   "POKEY out": the speaker alone), then re-time the checks the longer rounds moved; Task 19's
   review, then Tasks 20-22: test 1 with the PIA bad,

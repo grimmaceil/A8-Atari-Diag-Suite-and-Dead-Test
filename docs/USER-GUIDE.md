@@ -213,10 +213,11 @@ below their text (seen on the Atari800 core as a 130XE, 2026-11-27). Its
 POKEY checks still pass at 2x and 4x: each counts its wait for POKEY with
 room for a CPU up to four times as fast. At 8x that is too close to
 call, and at 16x they fail: a good POKEY is then taken for out, and
-since v0.16.2 the dead test with POKEY out never goes on to the tests,
-so a good machine can loop in the POKEY-out screens (its beeps higher
-and shorter by the turbo's factor). Turn the turbo off (1x) for the
-dead test. The image for
+since v0.16.2 the dead test with POKEY out never goes on to the tests by
+itself, so a good machine can loop in the POKEY-out screens (its beeps
+higher and shorter by the turbo's factor) until START, fire or the stick
+is pressed while the code beeps. Turn the turbo off (1x) for the dead
+test. The image for
 the smaller 1 Mbit (128K) MaxFlash is no longer made: the cartridge is
 8 Mbit only. The cartridge holds only
 the diag tests, with no Maxflash menu in front. The tests run from the
@@ -670,8 +671,9 @@ first, and reads a key only when its chip answers:
   picture to show it, but the keys work all the same;
 - **POKEY bad** (its keyboard can't be trusted, but POKEY is there: its
   timer 2 dead, say): START or fire goes on (see **POKEY there, a part of
-  it bad**, below). With POKEY out nothing is read at all (see **With
-  POKEY out**);
+  it bad**, below). With POKEY out the keyboard is never read; START or
+  fire goes on, and so does the stick left or right, while the code beeps
+  (see **With POKEY out**);
 - **both bad** (POKEY's keyboard and GTIA's port): **plug a joystick in**
   and push the stick **left or right**: that goes on (the last resort). No
   screen says so: with GTIA out there is no picture.
@@ -697,8 +699,9 @@ SELECT=TONES  OPTION=FLASH`); with START or fire held, a keyboard key
 OPTION). A key held also stops each spoken word as it starts (above), so
 nothing is heard while it is held. Let go: the next round looks again.
 With no RAM nothing goes on anyway, and SELECT and OPTION act on a new
-press only. With POKEY out nothing is read and nothing warns (every input
-may read as pressed there). With every input that could go on held, or
+press only. With POKEY out the keyboard is never looked at (with POKEY
+gone it reads as anything), so it is never warned of or shown held;
+START, fire and the stick are, as here. With every input that could go on held, or
 gone with its chip, the dead test goes on by itself (next).
 See also [A key or button held down](#a-key-or-button-held-down).
 
@@ -720,10 +723,10 @@ RAM good:
   times**, about a minute, then goes on. A keyboard key still goes on at
   once (or a stick left or right, where the keyboard can't be trusted
   either). The second and third times come with no RAM test between.
-It never goes on with bank 1 of the RAM bad (nothing does), and never
-with POKEY out (see **With POKEY out**: that round reads nothing and loops
-by itself). The full diagnostic then starts with its RAM test, as after a
-key.
+It never goes on with bank 1 of the RAM bad (nothing does), and never by
+itself with POKEY out (see **With POKEY out**: there START, fire or the
+stick goes on, and with none of them it loops). The full diagnostic then
+starts with its RAM test, as after a key.
 
 **The words on POKEY, then on the speaker** (the 8 Mbit cartridge,
 v0.16.28). Every spoken phrase plays first on POKEY's voice (the TV's
@@ -771,14 +774,22 @@ What happens then depends on whether POKEY is out altogether or only
 partly bad (v0.16.2).
 
 **POKEY out** (it isn't there, or nothing of it answers: its random
-numbers stand still and neither its timer 4 nor its timer 2 runs): the
-dead test **never goes on to the tests, and no key does anything**. Not
-START, SELECT or OPTION, not a fire button or a stick, not the keyboard.
-With POKEY out any input may read as pressed (the keyboard is POKEY's,
-and on a 400/800 a missing chip reads as anything), and the tests'
-keyboard would be driven by noise: random keys skipping the RAM test and
-walking the menu. So it stays in the dead test and loops by itself,
-round after round:
+numbers stand still and neither its timer 4 nor its timer 2 runs): **the
+keyboard is ignored** (the 8 Mbit cartridge, since the build after
+v0.16.28; Mike, 2026-12-19). The keyboard is POKEY's, and with POKEY gone
+its keys read as anything (on a 400/800 a missing chip's bus reads at
+random: the keys would press themselves). The other inputs are on other
+chips and still work: with bank 1 of the RAM good, **START or a fire
+button goes on** to the full diagnostic (GTIA's, checked first), and so
+does **the stick pushed left or right** (the PIA's, checked first), while
+the code beeps on the speaker (step 2 below; the keys row says
+`START=GO ON  SELECT=TONES  OPTION=FLASH`); the stick down replays the
+code and up turns the screen off while held, as SELECT and OPTION do.
+The diagnostic then runs with POKEY out: its tests that need POKEY say
+`NOT TESTED (POKEY)`. One held from switch-on (stuck) is warned of
+(orange, three pews) and ignored, as above. With no RAM, or with GTIA's
+port and the PIA out as well (no input left), or if nothing is pressed,
+it stays in the dead test and loops by itself, round after round:
 
 1. `TESTING THE RAM`, as always.
 2. The code on the console speaker (about 16 s with RAM, 7 s with none).
@@ -790,10 +801,12 @@ round after round:
    first fault, `RAM: BANK 2 BAD, BIT 4`: the same fault the code beeps),
    the OS chips with their CRC32s, the chips' row (`ANTIC OK  GTIA OK
    POKEY BAD PIA OK`), the input row, what ANTIC and GTIA measured,
-   `POKEY      BAD: NOT THERE`, and at the bottom `POKEY OUT: NO KEYS, IT
-   LOOPS BY ITSELF`. With no RAM the screen is the title, `POKEY BAD:
+   `POKEY      BAD: NOT THERE`, and at the bottom `START=GO ON
+   SELECT=TONES  OPTION=FLASH` (START, fire or the stick goes on now).
+   With no RAM the screen is the title, `POKEY BAD:
    BEEPS ON THE SPEAKER`, the RAM's line (`NO RAM`, `RAM: ZERO PAGE BAD`,
-   `RAM: STACK BAD` or the first bad bit) and the same bottom line. (With
+   `RAM: STACK BAD` or the first bad bit) and at the bottom `POKEY OUT: NO
+   KEYS, IT LOOPS BY ITSELF` (nothing goes on, no key is read). (With
    no RAM and another part bad as well, `MANY FAULTS: CHECK THE POWER
    SUPPLY` comes first and the RAM's screen after the code's notes.)
 3. The fault spoken, on the console speaker alone (v0.16.20; the screen
@@ -807,8 +820,10 @@ round after round:
    $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
    says `BAD: NOT THERE`) and `PIA`. These are the lines of [With no RAM at
    all](#with-no-ram-at-all), and with POKEY out they come with the RAM
-   good too. Each screen is the title, the line, and the same bottom
-   line; the line shows 1.5 s, blinks once, and stays 3 s more. With no
+   good too. Each screen is the title, the line, and at the bottom
+   `POKEY OUT: NO KEYS, IT LOOPS BY ITSELF`: these screens read no key
+   (press START while the code beeps, in the next round); the line
+   shows 1.5 s, blinks once, and stays 3 s more. With no
    RAM they start at the code's second pause, a few seconds sooner, and
    each line is spoken too, on the speaker (5.5 to 6 s a line); with RAM
    they are silent, as they are with POKEY good.
@@ -816,12 +831,14 @@ round after round:
    XL/XE (about 52 s and 59 s with no RAM, the lines spoken).
 
 The words are on the speaker alone, and nothing goes out on the serial
-console (POKEY is the serial port). To leave, turn the machine off. If the PIA is bad as
+console (POKEY is the serial port). To leave with the RAM bad, turn the
+machine off. If the PIA is bad as
 well, the round is the bad-PIA round's (see [The PIA's register
 selects](#the-pias-register-selects)): with
 bank 1 good the same results screen, its RAM line `RAM: BANK 1 PASS, 2-3
 NOT CHECKED (PIA)` and the verdict `MANY FAULTS: CHECK THE POWER SUPPLY`
-(two parts are bad), then the lines, the PIA's last.
+(two parts are bad), then the lines, the PIA's last; START or fire goes on
+there while the code beeps, the stick not (the PIA isn't read).
 
 **POKEY there, a part of it bad** (its timer 4 dead, say, while its
 random numbers or another timer still work): the code on the speaker,

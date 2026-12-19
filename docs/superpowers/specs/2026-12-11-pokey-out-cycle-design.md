@@ -21,6 +21,17 @@ code.
   timer dead, RANDOM working".
 - A turn's screen is on for 4.6 s (1.54 s, then 3.07 s), a turn 4.7 s.
 
+**Revised by Mike's ruling F14-2 (2026-12-19, task POG on `romloop`):**
+D2 ("no input is read") now covers the keyboard alone: POKEY's registers
+read the empty bus, so its keys are never read, but START and fire
+(behind `P_GTIA`) and the stick (behind `P_PIAF`) are, and with bank 1
+proved a press between the code's beeps goes on to the suite (a stick's
+left or right whatever GTIA says: D9's last resort widened for POKEY
+out); the results page's row 22 is C18's `START=GO ON  SELECT=TONES
+OPTION=FLASH`; the hand-over's POKEY gate went. Unchanged: no RAM, or no
+trusted input left, loops by itself; the turns read nothing; the door
+never goes on by itself (no F1, no F6). docs/DEVELOPMENT.md, "POKEY out".
+
 **As built later (the flow-first plan's Task 11, 2026-12-13):** the
 results page (C16) while the code plays where RAM passed (D8's "with bank
 1 good the results page shows stage A's rows"), row 22's notice on it

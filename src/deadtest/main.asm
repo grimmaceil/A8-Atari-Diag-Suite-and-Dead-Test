@@ -173,8 +173,10 @@ rd_np	ldy #$0F
 ; and P_TIMER2; START and fire on either stick (CONSOL bit 0, TRIG0, TRIG1)
 ; after P_GTIA; stick 1 (port A's bits 0-3: PACTL $3C here) right after
 ; the round's P_PIAF passed, above. With POKEY out (P_POKEYOUT, the out
-; rule) no key, START or fire is read and nothing warns (ruling F14: there
-; every input may read as held). One held: the friendly warning (pw_go,
+; rule) the keyboard is not read (Mike's ruling F14-2, 2026-12-19: its
+; registers read the empty bus, keys at random), START, fire and the stick
+; are, as with POKEY there (a START or fire held from power-on is warned of
+; and dropped: Task 14). One held: the friendly warning (pw_go,
 ; below), then the RAM test as ever. Nothing is kept (no RAM yet): stage A's sample (spkbank2.asm's
 ; s2_hd) reads them again after it, where bank 1 is proved, and keeps them
 ; there (R_STUCK) for the readers, which drop those groups; with no RAM
@@ -182,7 +184,7 @@ rd_np	ldy #$0F
 ; Each probe paints its part's crumb (Task 3's scheme).
 rd_in	lda #CRUMB_POKEY
 	sta COLBK
-	P_POKEYOUT rd_go
+	P_POKEYOUT rd_c		; (out: no key read, F14-2)
 	P_POKEYQ rd_c
 	P_TIMER2 rd_c
 	lda SKSTAT		; a key down
@@ -398,7 +400,7 @@ phase
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
 ; The next round's door (the flow-first plan's Task 15; Mike's F1 and the
 ; coordinator's F6): every way to the next round comes here with Y = 0 (the
-; show bank's ph_n and rn_e, SPKBK2's sq_rd, RIDEND, hb_m, ho_out) and S
+; show bank's ph_n and rn_e, SPKBK2's sq_rd, RIDEND, hb_m) and S
 ; still the last round's bank 1 (nothing between stage B and here moves S).
 ; With it proved (S 0: RAMOK's rule, R31) the round that just ended may go
 ; on by itself: asked in the speaker's second bank (spkbank2.asm's s2_dr, A
@@ -486,13 +488,15 @@ pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 ; ruling R52: each format carries only code it can run, every bank that can
 ; go on has its own; not the standalone, which never goes on, nor a
 ; ROM-phase bank, which never hands over).
-; POKEY's gate (ruling F14, the POKEY-out design: with POKEY out the
-; dead test never goes on to the suite, whose keyboard would read the empty
-; bus): probe.asm's P_POKEYOUT (the out rule, D1); out, ho_out: the next
-; round, which reads no input. (A POKEY-out round never comes here by
-; itself: spkbank.asm reads no input then. This is for a POKEY lost in the
-; middle of a round, between the round's probes and a press.) POKEY there,
-; whatever part of it is bad: on (ho_go). Every way here is a fresh press
+; No POKEY gate (Mike's ruling F14-2, 2026-12-19, which took F14's out: with
+; POKEY out START, fire or the stick goes on, and the suite runs with it out:
+; its own sample, inboot, trusts the keyboard only by C5, and tests 2 and 5
+; say NOT TESTED (POKEY), the flow-first plan's Tasks 17-18). No way here
+; is a keyboard read with POKEY out: every key read asks C5 (P_POKEYQ and
+; P_TIMER2, or a kernel show's heartbeat) at that look, which an empty bus
+; fails (an XL/XE's $FF fails P_TIMER2; a varying one passes both about 1
+; time in 2^64, the out rule's own odds), and the speaker's round asks the
+; out rule before it (spkbank.asm's spk_k). Every way here is a fresh press
 ; with this round's RAM test's bank 1 proved (S 0: RAMOK; "halt on RAM
 ; failure", ruling R31), the PIA good or bad: the PIA's gate (FX2, ruling
 ; R42's interim) and its refusal naming the PIA (ho_pia, R50) went with the
@@ -500,7 +504,7 @@ pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 ; it (NOPIABK), and the suite proves the PIA again at its boot (its own
 ; P_PIAF: Task 7) and names it there (FOUND: ? (PIA BAD)).
 	.ifdef GOESON
-handover P_POKEYOUT ho_out
+handover
 ho_go	lda #0
 	sta DMACTL		; (the screen off while the suite starts)
 	sta $033D
@@ -511,9 +515,6 @@ ho_gt	sta $D000,x
 	dex
 	bpl ho_gt
 	jmp $BFE0		; the tail: bank 0, its $A000
-ho_out	ldx #DEADBK		; POKEY out: nothing goes on (F14): the next round
-	ldy #0			; (main.asm's round: the RAM test again, then the
-	jmp XBANK		; speaker's bank's round by itself)
 	.endif
 
 	.ifndef STANDALONE

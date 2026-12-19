@@ -79,27 +79,29 @@ pt_l	lda :1,x
 pt_x
 .endm
 
-; KEYPICK: Y = row 22's keys line, its offset in pgt: with POKEY out (the
-; out rule, probe.asm's P_POKEYOUT: the POKEY-out design's D5) POKEY OUT:
-; NO KEYS, IT LOOPS BY ITSELF (the round reads no input); with bank 1 not
+; KEYPICK: Y = row 22's keys line, its offset in pgt: with bank 1 not
 ; proved, NO GO (BANK 1) (nothing goes on without it: the specific-
-; diagnoses plan's D4); with the keyboard trusted (call C5: P_POKEYQ, the
-; interrupt bits POKEY's own, and P_TIMER2, timer 2 alone runs out) ANY
-; KEY=GO ON; else START=GO ON (C18's line: the speaker's bank reads START
-; and fire, and the keyboard only where C5 trusts it, spk_k). Uses A and
-; X.
+; diagnoses plan's D4), or with POKEY out (the out rule, probe.asm's
+; P_POKEYOUT: the POKEY-out design's D5) POKEY OUT: NO KEYS, IT LOOPS BY
+; ITSELF (that round reads no input: spkbank.asm's sq_kb); with bank 1
+; proved and the keyboard trusted (call C5: P_POKEYQ, the interrupt bits
+; POKEY's own, and P_TIMER2, timer 2 alone runs out) ANY KEY=GO ON; else
+; START=GO ON (C18's line: the speaker's bank reads START and fire, and the
+; keyboard only where C5 trusts it, spk_k; with POKEY out, which C5 never
+; trusts, the keyboard is never read and a stick's left or right goes on
+; too: Mike's ruling F14-2). Uses A and X.
 .macro KEYPICK
-	P_POKEYOUT kp_o
 	B1MASK
-	bne kp_b
+	bne kp_1
 	P_POKEYQ kp_s
 	P_TIMER2 kp_s
 	ldy #pg_kany-pgt
-	bne kp_x		; (always)
+	jmp kp_x
 kp_s	ldy #pg_kst-pgt
-	bne kp_x
-kp_b	ldy #pg_kb1-pgt
-	bne kp_x
+	jmp kp_x
+kp_1	P_POKEYOUT kp_o
+	ldy #pg_kb1-pgt
+	bne kp_x		; (always)
 kp_o	ldy #pg_kout-pgt
 kp_x
 .endm

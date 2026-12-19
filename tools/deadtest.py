@@ -48,12 +48,12 @@ rest of the cartridge.
                                       cartridge log); and
                                       the hand-over, in the show bank,
                                       SPKBK and the bad-PIA round's NOPIABK
-                                      and SPKNPBK alone (R52): POKEY's gate
-                                      first, no PIA gate (gone with the
-                                      flow-first plan's Task 8), then JMP
-                                      $BFE0 (its bank's tail), no OS ROM
-                                      routine; every jump there at the
-                                      gate; no other JMP $BFE0; and the
+                                      and SPKNPBK alone (R52): no gate (the
+                                      PIA's gone with the flow-first plan's
+                                      Task 8, POKEY's with Mike's ruling
+                                      F14-2), JMP $BFE0 (its bank's tail),
+                                      no OS ROM routine; every jump there
+                                      at its start; no other JMP $BFE0; and the
                                       writes below $A000 of those four
                                       banks, each named (to stage A's
                                       results only FX1's); NOPIABK and
@@ -1999,7 +1999,9 @@ def outcycle(cycle, t1, t0=0.0, tol=0.5):
       or two between the line's 1.5 s and its hold) and those in its words
       (the screen off) or within 0.1 s after them: never a blank screen;
     - no line under the RAM rows (in row 9: the kernel show) and none
-      without the notice, either at two looks running (one look can fall
+      without the notice but on the code's own screens (SPKLINE's: the
+      results page, START=GO ON since Mike's ruling F14-2), either at two
+      looks running (one look can fall
       in the frame the display list is changed in, between a line's 1.5 s
       and its hold, or the frame a turn's screen comes on in mid-frame:
       sim.py reads such a frame row by row from the pointer as it was).
@@ -2040,7 +2042,10 @@ def _outcycle(cycle, t1, t0, tol, screens, events, out):
     first = t0 + starts[0]
     looks = [(t, sc) for t, sc in sorted(screens.items()) if first <= t <= t1]
     bare = [t for t, sc in looks if LINEROW.search(sc) and POKEYOUT not in sc
-            and not any(a <= t <= b + 0.1 for a, b in spoke)]
+            and SPKLINE not in sc and not any(a <= t <= b + 0.1 for a, b in spoke)]
+    # (not the code's screens, SPKLINE's, whose results page has the OS and
+    # POKEY rows: its row 22 is START=GO ON since Mike's ruling F14-2, a
+    # press goes on there; F14's notice before it)
     # (a line in row 9 at two looks running: the kernel show puts it there in
     # every frame of a turn. One look alone can be a turn's first frame, the
     # plain show's screen coming on mid-frame: its blank lines and title from
@@ -4196,7 +4201,8 @@ CHECKS = {
     # summary comes on a 16K 400/800, maybe before 30 s.) RED on 546d886's
     # build: ALL PASSED at T and the charge, in every case. The XL/XE's
     # twins too. Since the POKEY-out plan's Task P2 (ruling F14) POKEY out
-    # from power-on never reaches the suite (pk-out*): ho-nopokey's POKEY
+    # from power-on never reaches the suite by itself (pk-out*; since Mike's
+    # ruling F14-2 a press in the code does, pog-suite-*): ho-nopokey's POKEY
     # goes out after the hand-over instead, 0.05 s before T (--nopokeyat,
     # as the ho-nopokey-*-s sweeps'; the pass goes on by GO8M's key): the
     # summary's code on the console speaker with POKEY out is still looked
@@ -4479,8 +4485,9 @@ CHECKS = {
     # A part goes out at T_HO, just after the hand-over (GO8M's, 17.35 s on
     # both machines) and before the suite's boot asks its chips (inboot,
     # test 2's bank entered at 18.21 s on both; measured): a POKEY out from
-    # power-on never reaches the suite (F14: the POKEY-out design moves
-    # these checks to a POKEY lost after the hand-over). POKEY out on a
+    # power-on never reached the suite (F14: the POKEY-out design moved
+    # these checks to a POKEY lost after the hand-over; since Mike's ruling
+    # F14-2 a press in the code takes it there: pog-suite-*). POKEY out on a
     # random bus (BUS800, XE3): the keyboard untrusted (INOK 6), so S never
     # skips the RAM test (FX5-S, audit #9), the summary names POKEY (T_SUM:
     # 34 s on the 48K 400/800, 66 s on the 130XE, measured), and no random
@@ -4615,8 +4622,8 @@ CHECKS = {
     # stick with GTIA's port out; tests 4 and 5 by START or a key, else NOIN:
     # 256 frames); tests 2-6 run with no frame clock (a frame the CPU counts,
     # never a fail); test 6 asks timer 4 too (item 8). The walks: above.
-    # POKEY out after the hand-over (F14: from power-on it never reaches the
-    # suite): test 2 NOT TESTED (POKEY), never run (BASE ran it on POKEY's
+    # POKEY out after the hand-over (F14: from power-on it never reached the
+    # suite; F14-2: by a press now, pog-suite-*): test 2 NOT TESTED (POKEY), never run (BASE ran it on POKEY's
     # bus and failed it), and test 5 the same, from the menu by START and
     # SELECT; on the 400/800 too (the plan's XL3 alone: its $FF bus; the
     # 400/800's $D2 the other way)
@@ -5040,15 +5047,17 @@ CHECKS = {
     # spkbank.asm's sq_scr): at T_PG (1 s into the speaker's round, on the
     # 0.5 s looks: SPKBK from 2.07 s on a 400/800, 2.96 s on XL3,
     # measured) the title, DEAD TEST -- FAULT, SPKLINE, RAM PASS, stage A's
-    # OS row and chips row, and row 22's notice (POKEY out: the out rule).
+    # OS row and chips row, and row 22's keys (since Mike's ruling F14-2
+    # START=GO ON: the keyboard never read, START, fire or the stick go on
+    # between the code's beeps; F14's notice before it, now the turns' alone).
     # never(): no kernel show (ZERO PAGE) and never a pass (before the page
     # it was never 'DEAD TEST -- ' at all: the page's verdict is FAULT)
     **{f'pk-out{x}': ('diag-cart-8mbit.car', m + ['--nopokey'],
                       [('out', '!hand-over at', 150), rounds(2, 150), outcycle(c, 150),
                        (tp - 0.5, tp, 'DEAD TEST -- FAULT'), (tp - 0.5, tp, SPKLINE),
                        (tp - 0.5, tp, 'RAM PASS'), (tp - 0.5, tp, CHIPSPOUT),
-                       (tp - 0.5, tp, osl), (tp - 0.5, tp, POKEYOUT),
-                       (9, SPKLINE), (9, 'RAM PASS'), (9, POKEYOUT),
+                       (tp - 0.5, tp, osl), (tp - 0.5, tp, STARTKEY),
+                       (9, SPKLINE), (9, 'RAM PASS'), (9, STARTKEY),
                        never(r'DEAD TEST -- PASS|ZERO PAGE ', 150)])
        for x, m, c, tp, osl in (('', [], OUT800, T_PG, 'OS $F000   REV B NTSC'),
                                 ('-xl', XL3, OUTXL, T_PGXL, 'OS XL/XE   REV 3'),
@@ -5076,38 +5085,114 @@ CHECKS = {
     # screen came first and the RAM's line only from the first pause)
     'pk-out-b2d4': ('diag-cart-8mbit.car', ['--nopokey', '--stuck', '2:5:0'],
                     [(T_PG - 0.5, T_PG, 'RAM: BANK 2 BAD, BIT 4'), (T_PG - 0.5, T_PG, MANYLINE),
-                     (9, MANYLINE), (12.5 + SA16, 16 + SA16, 'RAM: BANK 2 BAD, BIT 4'), (9, POKEYOUT),
+                     (9, MANYLINE), (12.5 + SA16, 16 + SA16, 'RAM: BANK 2 BAD, BIT 4'), (9, STARTKEY),
                      (9, SPKLINE),
                      ('out', '!hand-over at', 60), ever(re.escape(chipline('PIA', 'OK')), 60)]),
     # every input held from power-on (START, SELECT, OPTION, fire and every
-    # stick direction: with POKEY out any of them may read as pressed): the
-    # same lines at the same times as with none held (the same cycles,
-    # outcycle(), within 0.5 s; measured: to the hundredth), each line on
-    # at every look: no skip, no restart (SELECT), no blank screen
-    # (OPTION), no hand-over (START, fire), every chip line as with no
-    # input (GTIA OK, PIA OK)
+    # stick direction): the same lines as with none held (the same cycles,
+    # outcycle(), within 0.5 s), each line on at every look: no skip, no
+    # restart (SELECT), no blank screen (OPTION), no hand-over (START, fire,
+    # the stick: held from the round's start, dropped, Task 14), every chip
+    # line as with no input (GTIA OK, PIA OK). Since Mike's ruling F14-2
+    # START, fire and the stick are read with POKEY out, so the round's start
+    # warns (about 0.75 s more a round: the cycles' times by that, the
+    # RAM-good forms' first turn 0.75 s later, so outside outcycle()'s 0.5 s)
+    # and, with the RAM good, the results page says HELD: STICK (START,
+    # SELECT and OPTION all held fail P_GTIA's rule 2, as no GTIA: the
+    # console not sampled) and START=GO ON; with no RAM nothing is read
+    # (F14's notice)
     **{f'pk-out-allheld{x}': ('diag-cart-8mbit.car', m + ['--nopokey'] + ALLHELD,
-                              [('out', '!hand-over at', 150), rounds(2, 150), outcycle(c, 150),
-                               (9, POKEYOUT)])
+                              [('out', '!hand-over at', 150), rounds(2, 150), outcycle(c, 150)]
+                              + ([(9, POKEYOUT)] if 'noram' in x else
+                                 [(9, STARTKEY), ever(r'HELD: STICK$', 9.5)]))
        for x, m, c in (('', [], OUT800), ('-xl', XL3, OUTXL), ('-xe', XE3, OUTXE),
                        ('-noram', BUS800 + ['--ram', '0'], NORAM800),
                        ('-xl-noram', XL3 + ['--ram', '0'], NORAMXL))},
-    # START at 8 s, while the code plays, and at 30 s, in a turn, held 1.6
-    # s each (a press in the code went on at once before): nothing changes,
-    # the same cycle, no hand-over. (With spk_k still reading its keys the
-    # press at 8 s is taken: the hand-over's gate refuses it, the round
-    # starts again and every turn comes late: the plan's mutant.)
-    'pk-out-start': ('diag-cart-8mbit.car', ['--nopokey', '--con', 'START:8:1.6,START:30:1.6'],
-                     [('out', '!hand-over at', 150), rounds(2, 150), outcycle(OUT800, 150)]),
-    # its XL twin (Task 11: the plan's pk-out-start-xl, a cover; the plan's
-    # handed() is F14's no hand-over now): the same on XL3's $FF bus
-    'pk-out-start-xl': ('diag-cart-8mbit.car',
-                        XL3 + ['--nopokey', '--con', 'START:8:1.6,START:30:1.6'],
-                        [('out', '!hand-over at', 150), rounds(2, 150), outcycle(OUTXL, 150)]),
+    # START at 30 s, in a turn, held 1.6 s (Mike's ruling F14-2 left the
+    # turns as F14 had them: the plain bank reads no input with POKEY out,
+    # romid/plain.asm's pl_o; a press goes on only between the code's
+    # beeps, pog-*): nothing changes, no hand-over, the next round comes
+    # (the press long let go: by 65 s on a 400/800, after it on XL3, whose
+    # turns read 24K each since v0.16.27), the turn's notice on screen while
+    # it is held. (Before F14-2 a press at 8 s, in the code, changed nothing
+    # either, and outcycle() timed every turn: that press now goes on,
+    # pog-start.)
+    **{f'pk-out-start{x}': ('diag-cart-8mbit.car', m + ['--nopokey', '--con', 'START:30:1.6'],
+                            [('out', '!hand-over at', 80), rounds(1, 80), (30.5, 31.5, POKEYOUT)])
+       for x, m in (('', []), ('-xl', XL3))},
+    # Mike's ruling F14-2 (2026-12-19: "with pokey out the floating buss
+    # makes the keyboard go crazy and can't go forward without checking
+    # that"): with POKEY out the keyboard is never read, but START or fire
+    # (GTIA's, after P_GTIA) and a stick's left or right (the PIA's, after
+    # P_PIAF) go on to the suite, with bank 1 proved, between the speaker's
+    # code's beeps (spkbank.asm's spk_k, sq_kb), whose results page's row 22
+    # says START=GO ON (C18's line: conbank.asm's KEYPICK, C5 failing). The
+    # turns after the code read nothing, as F14 had them (pk-out-start).
+    # Presses at 10 s, held 1.6 s: inside the code (SPKBK from 4.69 s on a
+    # 400/800, 6.21 s on XL3, to 17.8 s and 19.3 s, measured); the hand-over
+    # at 10.00 s (START, fire: the beep's own look), 10.58 s (the stick: the
+    # look after the beep), 10.02 and 10.60 s on XL3. RED on 69f6975 (F14:
+    # no input read with POKEY out, the hand-over's own gate besides)
+    **{f'pog-{k}{x}': ('diag-cart-8mbit.car', m + ['--nopokey'] + press,
+                       [handed(10, 11.7), ever(re.escape(STARTKEY), 9.5)])
+       for k, press in (('start', ['--con', 'START:10:1.6']), ('fire', ['--joy', 'FIRE:10:1.6']),
+                        ('left', ['--joy', 'LEFT:10:1.6']), ('right', ['--joy', 'RIGHT:10:1.6']))
+       for x, m in (('', []), ('-xl', XL3))},
+    # ... START and fire held from power-on: the round's start warns (the
+    # border orange, $28, and the pews: main.asm's rd_in, P_GTIA first) and
+    # stage A's sample keeps them (HELD: START FIRE on the results page,
+    # spkbank2.asm's s2_hd), dropped from the go-on groups (Task 14, F4): no
+    # hand-over; the stick still goes on (LEFT at 10 s). RED on 69f6975 (no
+    # sample with POKEY out: no warning, no HELD:)
+    **{f'pog-held{x}': ('diag-cart-8mbit.car',
+                        m + ['--nopokey', '--con', 'START:0:999', '--joy', 'FIRE:0:999' + go],
+                        [('ev', 0, 3, 0xD01A, 0x28, 'min', 1), ever(r'HELD: START FIRE$', 9.5)]
+                        + ([handed(10, 11.7)] if go else [('out', '!hand-over at', 40)]))
+       for x, m, go in (('', [], ''), ('-xl', XL3, ''), ('-left', [], ',LEFT:10:1.6'),
+                        ('-left-xl', XL3, ',LEFT:10:1.6'))},
+    # ... the keyboard's empty bus (a 400/800's varying one, BUS800; a
+    # 130XE's, XE3) with nothing pressed (NOPICK: no START at 1 s): never a
+    # hand-over by itself in a round and more, never a key held (no HELD:,
+    # no warning: rd_in and s2_hd read no key with POKEY out). Covers on
+    # 69f6975 (F14 read nothing); the mutant (the keyboard trusted at sq_kb)
+    # goes on by itself here
+    **{f'pog-float-{b}-s{n}': ('diag-cart-8mbit.car', bus + ['--nopokey', '--seed', str(n)] + NOPICK,
+                               [('out', '!hand-over at', 60), never('HELD:', 60),
+                                ('ev', 0, 60, 0xD01A, 0x28, 'max', 0)])
+       for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 4)},
+    # ... GTIA out too, on a random bus (BUS800: CONSOL and TRIG read
+    # anything), nothing pressed: no hand-over by itself (START and fire read
+    # only behind P_GTIA; the mutant, sq_kb's way past it, goes on), and the
+    # stick goes on (in-last)
+    **{f'pog-nogtia-noise-s{n}': ('diag-cart-8mbit.car',
+                                  BUS800 + ['--nopokey', '--nogtia', '--seed', str(n)] + NOPICK,
+                                  [('out', '!hand-over at', 45)])
+       for n in range(1, 4)},
+    # ... with no trusted input left (POKEY, GTIA and the PIA out) or no RAM
+    # (bank 1 not proved: nothing goes on, R31), START, the stick and fire
+    # pressed in the code (10, 12, 14 s): the loop, as F14 has it (covers on
+    # 69f6975)
+    **{f'pog-{k}{x}': ('diag-cart-8mbit.car',
+                       m + ['--nopokey'] + f + ['--con', 'START:10:1.6', '--joy', 'LEFT:12:1.6,FIRE:14:1.6'],
+                       [('out', '!hand-over at', t), rounds(1, t)])
+       for k, f, t in (('none', ['--nogtia', '--nopia'], 80), ('noram', ['--ram', '0'], 75))
+       for x, m in (('', BUS800), ('-xl', XL3))},
+    # ... and the suite after it: POKEY out from power-on, START at 10 s,
+    # inboot's sample trusts the keyboard only by C5 (INOK 6: the flow-first
+    # plan's Task 17), the RAM summary names POKEY, and no key from the bus
+    # skips the RAM test, runs a test or walks the menu (si-nopokey-*'s, with
+    # POKEY out from power-on: their T_HO's 17.44 s here 10 s, the summary
+    # about 7 s sooner). RED on 69f6975 (no hand-over)
+    **{f'pog-suite-{b}-s{n}': ('diag-cart-8mbit.car',
+                               bus + SUITEPEEK + ['--nopokey', '--con', 'START:10:1.6', '--seed', str(n)],
+                               [handed(10, 11.7), ever('RAM PASSED  POKEY BAD', ts),
+                                never('RAM NOT TESTED', 140), never('TEST [2-7] ', 140),
+                                never('##menu#', 140), suitebss(140, {'INOK': 0x06})])
+       for b, bus, ts in (('800', BUS800, 30), ('xe', XE3, 62)) for n in range(1, 4)},
     # a 400/800's varying bus (BUS800), three seeds: as pk-out
     **{f'pk-out-noise-s{n}': ('diag-cart-8mbit.car', BUS800 + ['--nopokey', '--seed', str(n)],
                               [('out', '!hand-over at', 150), rounds(2, 150),
-                               outcycle(OUT800N, 150), (9, 'RAM PASS'), (9, POKEYOUT)])
+                               outcycle(OUT800N, 150), (9, 'RAM PASS'), (9, STARTKEY)])
        for n in range(1, 4)},
     # POKEY there, a part of it bad: not out, the round as before: its code
     # on the speaker and the keys read: START (down 1.6 s from 25 s) goes
@@ -5241,8 +5326,10 @@ CHECKS = {
                          (9, SPKLINE), ever('RAM: BANK 2 BAD, BIT 4', 12)]),
     # a 400/800's varying bus, POKEY out from 6 s (in the pass's hold), no
     # key: the hold's timer bit and the keys read anything, but nothing
-    # hands over (the hand-over's gate), the rounds go on, and they are
-    # POKEY out's
+    # hands over (each key read behind its probe at that frame: tick's
+    # P_POKEYQ fails on the bus, the heartbeat misses; the hand-over's own
+    # POKEY gate went with Mike's ruling F14-2), the rounds go on, and they
+    # are POKEY out's
     'pk-late-pass': ('diag-cart-8mbit.car', BUS800 + ['--nopokeyat', '6'],
                      [('out', '!hand-over at', 120), rounds(2, 120),
                       ever(re.escape(POKEYOUT), 120),
@@ -5250,8 +5337,9 @@ CHECKS = {
     # (with START at 40 s: before Task 11 the pass stayed up to it, DEAD
     # TEST -- PASS at 30-36 s, and the press's refused hand-over began the
     # next round by 45 s; now the heartbeat ends the hold at 6 s, and START
-    # at 40 s meets POKEY out's round, which reads no input: never a pass
-    # from 9 s, the next round about 61.6 s, rounds(1, 70))
+    # at 40 s meets POKEY out's round's turns, which read no input (since
+    # Mike's ruling F14-2 its code's beeps take START: pog-start): never a
+    # pass from 9 s, the next round about 61.6 s, rounds(1, 70))
     'pk-late-pass-xl': ('diag-cart-8mbit.car', XL3 + ['--nopokeyat', '6', '--con', 'START:40:1.6'],
                         [('out', '!hand-over at', 120), rounds(1, 70),
                          (8.5, 40, '!DEAD TEST -- PASS'), ever(re.escape(POKEYOUT), 50),
@@ -5413,9 +5501,11 @@ CHECKS = {
     # line ends early on SELECT's noise
     'in-nogtia-plain': ('diag-cart-8mbit.car', BUS800 + ['--ram', '0', '--nogtia', '--noantic'],
                         [least_on(10, 260, 4.0)]),
-    # The last resort. With POKEY out nothing is read at all (ruling F14,
-    # the POKEY-out design's D9: in-last's plan form went on, POKEY and GTIA
-    # out, at a stick left): no hand-over. With POKEY there and its keyboard
+    # The last resort. With POKEY out (Mike's ruling F14-2, which revised
+    # F14's "nothing read", the POKEY-out design's D9) and GTIA out, the PIA
+    # good: a stick left in the code (10 s: SPKBK from 4.63 s, 6.21 s on
+    # XL3) goes on (the hand-over at 10.50 s, 10.59 s on XL3, measured; RED
+    # on 69f6975: no hand-over). With POKEY there and its keyboard
     # untrusted (timer 2 dead: P_TIMER2 fails, the speaker's round) and GTIA
     # out, a stick left goes on (in-last-t2); with the keyboard trusted
     # (POKEY good, the show bank; timer 4 dead, the speaker's round) a stick
@@ -5425,9 +5515,9 @@ CHECKS = {
     # GTIA out goes on by itself after its third play, F6: 56.77 s with
     # POKEY good, 53.62 s with timer 4 dead, measured, in-nogtia-alone*: so
     # to 50 s, 18 s past the stick's 1.6 s; bench 1 of Task 15 met them)
-    **{f'in-last{x}': ('diag-cart-8mbit.car', m + ['--nopokey', '--nogtia', '--joy', 'LEFT:30:1.6'],
-                       [('out', '!hand-over at', 60)])
-       for x, m in (('', []), ('-xl', XL3))},
+    **{f'in-last{x}': ('diag-cart-8mbit.car', m + ['--nopokey', '--nogtia', '--joy', 'LEFT:10:1.6'],
+                       [handed(10, 11.7)])
+       for x, m in (('', BUS800), ('-xl', XL3))},
     **{f'in-last-t2{x}': ('diag-cart-8mbit.car', m + ['--pokeyt2dead', '--nogtia', '--joy', 'LEFT:30:1.6'],
                           [handed(30, 31.6)])
        for x, m in (('', []), ('-xl', XL3))},
@@ -5797,9 +5887,12 @@ CHECKS = {
     # were timed on POKEY): an OS line by 30 s (60 s), the store as the RAM
     # test left it (PACTL bit 1: in the turns). pk-out* have the cycle
     # itself. --pokeydead (rid-pokey: RANDOM $FF,
-    # timers 3 and 4 alive) passes both probes: the tune and the words
-    'spk-nopokey-ram': ('diag-cart-8mbit.car', ['--nopokey', '--con', f'START:{T_GO}'],
-                        [(15, SPKLINE), (15, POKEYOUT), toggles(2, 15, 200),
+    # timers 3 and 4 alive) passes both probes: the tune and the words.
+    # Since Mike's ruling F14-2 (pog-*) a press in the code goes on with the
+    # RAM good (row 22 START=GO ON): none pressed here (its START at T_GO,
+    # in F14's time a press that changed nothing, gone)
+    'spk-nopokey-ram': ('diag-cart-8mbit.car', ['--nopokey'],
+                        [(15, SPKLINE), (15, STARTKEY), toggles(2, 15, 200),
                          ('out', '!hand-over at', 30),
                          ('out', 'dead: ddra=$00 ddrb=$00 s=$00 pactl=$3A pbctl=$38', 30)]),
     'spk-nopokey-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--nopokey'],
@@ -6267,11 +6360,14 @@ CHECKS = {
     # out too the speaker is out with it (CONSOL is GTIA's): the words play
     # to no output (sim.py logs no CONSOL write: twopass with n 0). Since
     # Task PO each phrase's POKEY pass is skipped word by word (POKEY out)
-    # and the speaker's plays
+    # and the speaker's plays. Row 22 since Mike's ruling F14-2: START=GO ON
+    # with bank 1 proved, F14's notice with it bad (the zero page: nothing
+    # goes on, nothing read: conbank.asm's KEYPICK)
     **{f'ov-pokeyout-{k}{t}': ('diag-cart-8mbit.car', m + ['--nopokey'] + f,
                                [ever(r'^ 1\|' + re.escape(MANYLINE) + r'\n 2\|' + re.escape(SPKLINE)
                                      + r'\n 3\|' + re.escape(line) + r'\n', 6 + d),
-                                (6 + d, POKEYOUT), never(r'^ 1\|' + re.escape(SPKLINE), 30),
+                                (6 + d, POKEYOUT if k == 'ram' else STARTKEY),
+                                never(r'^ 1\|' + re.escape(SPKLINE), 30),
                                 twopass(30, phrases=[['check_supply'], said_],
                                         n=0 if k == 'gtia' else 200, pokey=False),
                                 plainshow(20, 30)])
@@ -7844,25 +7940,20 @@ def static_handover(table):
     (go_banks(): the show bank, SPKBK, NOPIABK and SPKNPBK; ruling R52: no
     other bank goes on, so no other carries it): of every dead bank's labels
     (the program banks, the ROM phase's, the word banks, the banks after
-    test 2's and the standalone) only theirs have HANDOVER. In each it opens
-    with POKEY's gate (the POKEY-out plan's Task P2, ruling F14: probe.asm's
-    P_POKEYOUT, whose first instructions are P_POKEY0's LDA #0, STA SKCTL),
-    whose one jump out of the gate goes to HO_OUT, LDX #DEADBK, LDY #0, JMP
-    XBANK (POKEY out: the next round, never the suite); the rest of its
-    jumps stay inside it or go on to HO_GO (HANDOVER to HO_GO, one at
-    least: POKEY there). The gate uses no stack, zero
-    page, indirect mode or RAM (no operand but the chips, $D000-$D7FF, and
-    its own jumps) and touches no PIA register ($D300-$D3FF): the PIA's gate
-    (FX2, ruling R42's interim) and its refusal naming the PIA (ho_pia,
-    R50) went with the flow-first plan's Task 8 (call C11), so no bank has
-    HO_PIA, SQ_SHOW or HP_PIA. From HO_GO it runs no OS ROM routine: to its
+    test 2's and the standalone) only theirs have HANDOVER. It has no gate:
+    HANDOVER is HO_GO (POKEY's gate, the POKEY-out plan's Task P2's for
+    ruling F14, went with Mike's ruling F14-2: with POKEY out START, fire or
+    the stick goes on; no bank has HO_OUT); the PIA's gate (FX2, ruling
+    R42's interim) and its refusal naming the PIA (ho_pia, R50) went with
+    the flow-first plan's Task 8 (call C11), so no bank has HO_PIA, SQ_SHOW
+    or HP_PIA. From HO_GO it runs no OS ROM routine: to its
     first jump no stack, zero-page or indirect use and no read of
     $C000-$FFFF but the chips, and that jump is JMP $BFE0, the bank's own
     tail (Mike, 2026-11-27: "don't use the roms use your own routines").
     And from the listings (lst_jumps): every jump or branch into handover
-    (HANDOVER to that JMP $BFE0) from outside it lands on HANDOVER, so none
-    skips the gate, and there is one at least; and no dead bank has a JMP
-    $BFE0 but a HO_GO's own."""
+    (HANDOVER to that JMP $BFE0) from outside it lands on HANDOVER, and
+    there is one at least; and no dead bank has a JMP $BFE0 but a HO_GO's
+    own."""
     bad, ours = [], set()
     goers = go_banks()
     syms = ridsyms()
@@ -7874,46 +7965,19 @@ def static_handover(table):
         bad.append(f'HANDOVER in {", ".join(has) or "no bank"}, not '
                    + ' and '.join(f'dead{b}' for b in goers) + ' alone')
     for stem in dead_stems():
-        gone = [k for k in ('HO_PIA', 'HP_PIA', 'SQ_SHOW') if k in labels_of(BUILD / f'{stem}.lab')]
+        gone = [k for k in ('HO_PIA', 'HP_PIA', 'SQ_SHOW', 'HO_OUT')
+                if k in labels_of(BUILD / f'{stem}.lab')]
         if gone:
-            bad.append(f"{stem}: {', '.join(gone)}: the PIA's gate's refusal (C11: gone)")
+            bad.append(f"{stem}: {', '.join(gone)}: a gate's (C11, F14-2: gone)")
     for bank in goers:
         path = BUILD / f'dead{bank}.lab'
         lab = labels_of(path)
         code = path.with_suffix('.bin').read_bytes()
         at = lambda a, k: code[a - 0xA000:a - 0xA000 + k]
         ho, go = lab.get('HANDOVER'), lab.get('HO_GO')
-        if ho is None or go is None or not ho < go:
-            bad.append(f'dead{bank}: no HANDOVER, or no HO_GO after it')
+        if ho is None or go is None or ho != go:
+            bad.append(f'dead{bank}: no HANDOVER, or not HO_GO (no gate: F14-2)')
             continue
-        if at(ho, 5) != bytes.fromhex('A9008D0FD2'):
-            bad.append(f'dead{bank} ${ho:04X}: handover opens with {at(ho, 5).hex()}, '
-                       f"not P_POKEYOUT's LDA #0, STA SKCTL (P_POKEY0's)")
-        hout = lab.get('HO_OUT')
-        if hout is None or at(hout, 7) != bytes([0xA2, DEADBK, 0xA0, 0, 0x4C,
-                                                 XBANK & 0xFF, XBANK >> 8]):
-            bad.append(f'dead{bank}: no HO_OUT, or not LDX #{DEADBK}, LDY #0, JMP XBANK (the '
-                       f'next round)')
-        pc, jmps = ho, []                            # the gate
-        while pc < go:
-            op = at(pc, 1)[0]
-            mnem, mode = table[op]
-            size = SIZES[mode]
-            arg = int.from_bytes(at(pc + 1, size - 1), 'little')
-            if mnem == 'JMP':
-                jmps.append(arg)
-            if (op in STACKOPS or mnem == '???'
-                    or mode in ('zpg', 'zpx', 'zpy', 'inx', 'iny', 'ind')
-                    or mode in ('abs', 'abx', 'aby') and (
-                        not 0xD000 <= arg < 0xD800 or 0xD300 <= arg < 0xD400)
-                    and not (mnem == 'JMP' and 0xA000 <= arg < 0xC000)):
-                bad.append(f'dead{bank} ${pc:04X} {mnem} ${arg:04X} ({mode}): in the gate')
-            pc += size
-        away = [a for a in jmps if not ho <= a <= go]
-        if away != [hout] or go not in jmps:
-            bad.append(f'dead{bank}: the gate jumps to '
-                       f'{", ".join(f"${a:04X}" for a in jmps)}: not one jump out to HO_OUT '
-                       f'(POKEY out), the rest inside or on to HO_GO ${go:04X}')
         pc = go                                      # on: to the tail
         while True:
             op = at(pc, 1)[0]
@@ -7934,7 +7998,7 @@ def static_handover(table):
         span = range(ho, pc + 3)
         into = [(f, m, t) for f, m, t in lst_jumps(path.with_suffix('.lst'))
                 if t in span and f not in span]
-        bad += [f'dead{bank} ${f:04X}: {m} ${t:04X}, into handover past its gate (${ho:04X})'
+        bad += [f'dead{bank} ${f:04X}: {m} ${t:04X}, into handover past its start (${ho:04X})'
                 for f, m, t in into if t != ho]
         if not into:
             bad.append(f'dead{bank}: no jump to handover')
@@ -7942,9 +8006,9 @@ def static_handover(table):
         path, b = BUILD / f'{stem}.lst', stem[4:]
         bad += [f"{path.stem} ${f:04X}: JMP $BFE0, not ho_go's" for f, m, t in lst_jumps(path)
                 if m == 'JMP' and t == 0xBFE0 and (int(b) if b.isdigit() else b, f) not in ours]
-    print(f"the hand-over in the show bank, SPKBK, NOPIABK and SPKNPBK alone: POKEY's gate "
-          f"first (out: the next round), no PIA gate (C11: no PIA register in the gate, no "
-          f'ho_pia), then JMP $BFE0, no OS ROM routine; every jump there at the gate; no other '
+    print(f"the hand-over in the show bank, SPKBK, NOPIABK and SPKNPBK alone: no gate (no "
+          f"POKEY gate since F14-2, no PIA gate since C11: no ho_out, no ho_pia), then JMP "
+          f'$BFE0, no OS ROM routine; every jump there at its start; no other '
           f'JMP $BFE0: {"PASS" if not bad else "FAIL"}')
     for m in bad[:20]:
         print(' ', m)

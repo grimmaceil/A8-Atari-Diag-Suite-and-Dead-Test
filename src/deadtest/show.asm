@@ -155,8 +155,11 @@ sk_gph	SG_SK_GPH
 ; SPKBK). (Since the flow-first plan's Task 13 the PIA-good round asks them
 ; in SPKBK2, a bank move: framemac.asm's SPK_SHOW, SPK_TUNE.) That bank asks the out rule (P_POKEYOUT: the POKEY-out plan's
 ; Task P2): POKEY there with a part bad, the round as before, its keys
-; read; POKEY out, no input is read, the ROM phase's turns follow the code
-; with the RAM good too (on the plain show), and nothing hands over.
+; read; POKEY out, the ROM phase's turns follow the code with the RAM good
+; too (on the plain show, reading no input), and nothing goes on by
+; itself; between the code's beeps, with bank 1 proved, START, fire or a
+; stick's left or right goes on, the keyboard never read (Mike's ruling
+; F14-2).
 ; (The serial console's lines are the console bank's, conbank.asm: every
 ; way to this phase 0 goes through it, SHOW0, and a fault's phrase does,
 ; spk_c.)

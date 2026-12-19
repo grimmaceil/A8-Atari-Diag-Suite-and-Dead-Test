@@ -28,8 +28,9 @@
 ; The keys (PS_KEYS, after each outer turn): SELECT, the round again
 ; (RIDEND); OPTION, the screen off while held.
 ; With POKEY out (probe.asm's P_POKEYOUT, asked at each entry: the
-; POKEY-out design's D1, D2, D5, D8; ruling F14) no input is read: every
-; input may read as pressed. The same line from its other list (pol, poh:
+; POKEY-out design's D1, D2, D5, D8; ruling F14) no input is read (Mike's
+; ruling F14-2 left the turns so: there a press goes on only between the
+; code's beeps, spkbank.asm's sq_kb). The same line from its other list (pol, poh:
 ; the title, the line in row 9, and in row 22 POKEY OUT: NO KEYS, IT LOOPS
 ; BY ITSELF), for the same counted time, with no PS_KEYS: pl_o, pl_oh.
 ; This is every screen of a POKEY-out round's turns, with the RAM good or

@@ -25,12 +25,17 @@
 ; (F3: stage A can't read the OS with the PIA bad), RIDGO setting no PIA
 ; flag.
 ; With POKEY out (probe.asm's P_POKEYOUT, the out rule; ruling F14, the
-; POKEY-out plan's Task P2) the round reads no input and never goes on:
-; its own screen (sq_o: the RAM's line, row 22's notice), no key looked at
-; between beeps (spk_k, sq_ko), and after the code the ROM phase's turns,
-; with the RAM good too (spk_end: SPKBK2's sq_eo, RIDGO), then the next
-; round; and since the flow-first plan's Task 12 the fault's words before
-; them, on the speaker alone (SPKBK2: P_POKEYOUT and P_WSYNC).
+; POKEY-out plan's Task P2) the round never goes on by itself: after the
+; code the ROM phase's turns, with the RAM good too (spk_end: SPKBK2's
+; sq_eo, RIDGO), then the next round; and since the flow-first plan's Task
+; 12 the fault's words before them, on the speaker alone (SPKBK2:
+; P_POKEYOUT and P_WSYNC). Since Mike's ruling F14-2 (2026-12-19) a press
+; goes on with bank 1 proved: the keyboard is never read (POKEY's registers
+; read the empty bus), but START or fire (P_GTIA) and a stick's left or
+; right (P_PIAF) are, between beeps (spk_k's sq_kb), with the results page
+; on screen (row 22 START=GO ON: conbank.asm's KEYPICK). With bank 1 not
+; proved nothing is read, F14's loop (its own screen, sq_o: the RAM's
+; line, row 22's notice).
 ; "Out" is kept nowhere: each of those places asks the probe again. With
 ; over-voltage (POKEY and another unrelated part bad: framemac.asm's
 ; OVERVOLT) the verdict comes first (sq_m; with POKEY out its own screen,
@@ -576,13 +581,13 @@ spk_nd	ISFAULT sq_nf
 sq_nf	lda #C_RED
 sq_nc	sta COLBK
 
-; spk_k: between beeps. After a note (Y bit 0 clear), and only with POKEY
-; there (P_POKEYOUT: the POKEY-out plan's Task P2), the inputs, each read
+; spk_k: between beeps. After a note (Y bit 0 clear) the inputs, each read
 ; only after its chip answers at this look (the flow-first plan's Task 13;
 ; framemac.asm's groups; kept nowhere but Y): P_PIAF for the sticks (the
 ; bad-PIA round, NOPIA, reads none; failing, the rest of the round is a
-; bad-PIA round: sq_pl, ruling I-N1); P_POKEYQ and P_TIMER2 for the
-; keyboard (call C5: about 1 ms more a note), its answer in C, which
+; bad-PIA round: sq_pl, ruling I-N1); the out rule (P_POKEYOUT: POKEY out,
+; no key read, sq_kb below: Mike's ruling F14-2); P_POKEYQ and P_TIMER2 for
+; the keyboard (call C5: about 1 ms more a note), its answer in C, which
 ; P_GTIA keeps; P_GTIA for START, fire (either stick), SELECT and OPTION.
 ;   GTIA answers: a key (where trusted), START or fire down goes on with Y
 ;   bit 7 (PRESS; held while bit 7 is clear, the fresh bit 6 goes out too:
@@ -592,7 +597,8 @@ sq_nc	sta COLBK
 ;   answers again), and bit 6 is the fresh bit of every input left: a key
 ;   (where trusted), else the last resort, a stick left or right (the
 ;   keyboard and the console both untrusted: POKEY there, its timer 2 dead,
-;   say; never in SPKNPBK), goes on with bit 6 set and the RAM passed. The
+;   say; with POKEY out, GTIA's port answering or not: sq_kb; never in
+;   SPKNPBK), goes on with bit 6 set and the RAM passed. The
 ;   bit 6 it starts from is safe so: GTIA answering, bit 6 goes out
 ;   whenever a go-on input is held with bit 7 clear, so bit 6 set with bit
 ;   7 clear means none was held at the last look.
@@ -609,13 +615,14 @@ sq_nc	sta COLBK
 ; read after the gap too.)
 spk_k	tya			; after a gap (Y bit 0 set): on to the next note,
 	lsr			; nothing looked at here: the keys are read once a
-	bcc sq_kn		; position, after its note (the probe in front of
-	jmp sq_ko		; them takes 17 ms on a bus that reads $FF: once,
-sq_kn	P_POKEYOUT sq_kb	; a gap keeps its length within a frame)
+	bcc sq_kn		; position, after its note (the out rule's probe
+	jmp sq_ko		; takes 17 ms on a bus that reads $FF: once, a gap
+sq_kn				; keeps its length within a frame)
 	.ifndef NOPIA
 	P_PIAF sq_kp,sq_pl,sq_pl
 sq_kp
 	.endif
+	P_POKEYOUT sq_kb	; POKEY out: no key read (sq_kb, below)
 	P_POKEYQ sq_kq		; the keyboard (C5): C 1 where trusted
 	P_TIMER2 sq_kq
 	tsx			; and with bank 1 proved (RAMOK) not held at the
@@ -627,7 +634,7 @@ sq_ky	sec
 	bcs sq_kg
 sq_kq	clc
 sq_kg	clv			; (V 0: no last resort; P_GTIA keeps C and V)
-	P_GTIA sq_ku		; GTIA's console port
+sq_kw	P_GTIA sq_ku		; GTIA's console port
 	tsx			; START or fire held at the round's start (R_STUCK,
 	bne sq_kz		; RAMOK): the console's group out, as GTIA's port
 	lda R_STUCK		; failing (sq_ku: a key goes on, or with the keyboard
@@ -720,16 +727,28 @@ sq_st	tya			; SELECT or down: from the start, the fresh bit out
 	and #$80
 	tay
 	jmp skind
-sq_kb	tya			; POKEY out at this look (lost since the round's
-	and #$7F		; start): bit 7 out too, so the beeps' own looks read
-	tay			; nothing more (Task 13's review 2, m2: a START held
-				; then cut every beep at its first look)
-sq_ko	iny			; after a gap; or POKEY out (D2): the next
-	jmp skind		; position, nothing read: not START or fire (no
-				; hand-over), not SELECT, OPTION or the sticks
-				; (every input may read as pressed). With POKEY
-				; out Y bit 7 is never set, so the beeps' own
-				; looks (SPKTONE, spk_sil) read nothing either
+; sq_kb: POKEY out at this look (P_POKEYOUT; Mike's ruling F14-2,
+; 2026-12-19, which revised F14's "no input"): the keyboard is never read
+; (its registers read the empty bus: keys at random), so C 0, as untrusted;
+; START and fire after P_GTIA and the sticks after P_PIAF (above) as with
+; POKEY there, and a stick's left or right goes on (V 1: the last resort's
+; own way, here with GTIA's port answering too: with no keyboard the stick
+; stands in for it). Only with bank 1 proved (S 0: RAMOK): with it not
+; proved nothing would go on, so nothing is read, F14's loop as before
+; (sq_ko; row 22 POKEY OUT: NO KEYS, IT LOOPS BY ITSELF), and Y bit 7 is
+; never set there (SEENUP's RAMOK), so the beeps' own looks read nothing
+; either. (The bad-PIA round's speaker, SPKNPBK, reads no stick: START and
+; fire alone.)
+sq_kb	tsx
+	beq sq_kr
+	jmp sq_ko
+sq_kr	clc			; (the keyboard untrusted)
+	.ifndef NOPIA
+	bit sp_dl		; (V 1: sp_dl's first byte, $70)
+	.endif
+	jmp sq_kw
+sq_ko	iny			; after a gap; or POKEY out with bank 1 not proved
+	jmp skind		; (sq_kb): the next position, nothing read
 
 ; sp_dl: the speaker's screen: the title row, a blank row, the line.
 ; (ANTIC's display-list counter counts within 1K: kept inside one.) With

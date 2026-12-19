@@ -366,10 +366,11 @@ one zero-page byte and two stack bytes, reads none).
 $E000 chip out, a key after the dead test gave a black screen and a halt;
 "don't use the roms use your own routines"). Up to 0.16's first build it
 was `jmp ($FFFC)`, the OS's cold start, which on a rev B 400/800 needs the
-$E000 chip (its vectors, handlers and font). Now `handover` first checks
-POKEY (F14's gate: with it out the next round, never the suite; the PIA's
-gate, FX2, went with the flow-first plan's Task 8: see the dead test's
-keys and "The bad-PIA round"), then (`ho_go`) turns the
+$E000 chip (its vectors, handlers and font). Now `handover` has no gate
+(POKEY's, F14's, went with Mike's ruling F14-2: with POKEY out START, fire
+or the stick goes on, the keyboard never read; the PIA's, FX2, went with
+the flow-first plan's Task 8: see the dead test's keys and "The bad-PIA
+round"): `handover` (`ho_go`) turns the
 screen off, clears $033D-$033F (the XL/XE OS's warm-start magic, for a
 RESET later), clears GTIA (player 0 drew the bit boxes; the OS's start
 used to) and jumps to its own bank's tail at $BFE0, which switches to bank
@@ -828,7 +829,7 @@ its own after SPKBK (C15), assembled from the same sources with `NOPIA`:
   runs the ROM phase (`rid_go`) with bank 1 proved too (F3: with the PIA
   bad stage A can't read the OS), its `RIDGO` setting no PIA bit
   (`romid/common.asm`). POKEY out: `SPKNPBK`. A fresh key with S 0 goes on
-  (`handover`, POKEY's gate alone).
+  (`handover`, no gate since F14-2).
 - **`SPKNPBK`** (`main.asm` with `NOPIA`, `DTBANK = SPKNPBK`:
   `spkbank.asm`): SPKBK with the same fences: no sticks; POKEY out's
   screen with no RAM line (`sp_dlo`: no probe, no bank 2 or 3 result);
@@ -947,7 +948,7 @@ failing.
   off, Y = `SN_GO`, 254, A 0, to the console bank, whose routing, C12,
   asks `P_PIAF` and goes on to the show bank or NOPIABK with Y as it
   came; their `spk_n` takes `SN_GO` for "go on": `RAMOK` again, then
-  `handover`, POKEY's gate first). Bit 6 is clear at every way into the
+  `handover`). Bit 6 is clear at every way into the
   kernel show and goes out at every way from it (`rs_pl`, the time's
   end), so a key held from before a line, or across its words, never goes
   on until it is let go; `ROW9` masks it (Y's bits 0-5 in X). `SN_GO` is
@@ -1816,8 +1817,12 @@ and stick 1's fire, 17 cycles, with Y bit 7 set) can't probe:
   keyboard and the console both untrusted, POKEY there with its timer 2
   dead, say), goes on with bit 6 and `RAMOK`. The rule above makes bit 6
   set with bit 7 clear mean nothing was held at the last look, so the
-  change of mode keeps it right. With POKEY out nothing is read (F14; the
-  POKEY-out design's D9: the last resort too).
+  change of mode keeps it right. With POKEY out (`sq_kb`, Mike's ruling
+  F14-2, which revised F14's "nothing read", the POKEY-out design's D9)
+  the keyboard is never read (C 0) and a stick's left or right goes on
+  whatever GTIA says (V 1: the last resort's own way, with no keyboard the
+  stick stands in for it), START and fire as above, with bank 1 proved;
+  with it not proved nothing is read (`sq_ko`, F14's loop).
 A GTIA that dies between two of `spk_k`'s looks (bit 7 set at the last)
 reads the bus at the beeps' own looks, a 400/800's START down every time
 and a varying bus's 3 times in 4: before the fix round of Task 13's
@@ -1904,10 +1909,10 @@ first frame (`rdisp` read it as read), the other turns never shown. Now:
   RAM test): each group only where its chip answers, by the probes the
   readers ask (registers only): stick 1 (port A's bits 0-3, PACTL $3C)
   right after the round's `P_PIAF` passed, kept in Y with bit 7 (the PIA
-  proved: then stage B; else `sbns`); then `P_POKEYOUT` (out: nothing more
-  read, nothing warns: ruling F14), the keyboard (SKSTAT bit 2) after
-  `P_POKEYQ` and `P_TIMER2`, START and fire (CONSOL bit 0, TRIG0, TRIG1)
-  after `P_GTIA`. Each probe paints its crumb (PIA, POKEY, GTIA, then
+  proved: then stage B; else `sbns`); then `P_POKEYOUT` (out: the keyboard
+  not read, Mike's ruling F14-2; before it, F14, nothing more read), the
+  keyboard (SKSTAT bit 2) after `P_POKEYQ` and `P_TIMER2`, START and fire
+  (CONSOL bit 0, TRIG0, TRIG1) after `P_GTIA`, POKEY out or not. Each probe paints its crumb (PIA, POKEY, GTIA, then
   RAM's). One held: **the friendly warning** (`pw_go`; `signals.txt`'s row
   9, its dead-test shape; Mike's friendly signal: orange, the pews, never
   red or the buzz): three shots, each a glide down AUDF 16 to 127 (1.9 kHz
@@ -1928,9 +1933,9 @@ first frame (`rdisp` read it as read), the other turns never shown. Now:
   There: stick 1 after `P_PIAF` asked again (not in a bad-PIA round:
   `R_ROMBAD` bit 4, F5; failing now, the rest of the round NOPIABK's, ruling
   I-N1: `R_STUCK` bit 7 meanwhile, cleared before the bank switch); POKEY
-  by stage A's own finding (`R_POKPARTS` bit 0, not there: nothing read, F14;
-  bit 3, timer 2 dead: the keyboard untrusted, else `P_POKEYQ`); START and
-  fire after `P_GTIA`. Kept in **`R_STUCK`** (`$0400+$42D`, `ramcode.asm`'s
+  by stage A's own finding (`R_POKPARTS` bit 0, not there: no key read,
+  F14-2; before it, F14, nothing; bit 3, timer 2 dead: the keyboard
+  untrusted, else `P_POKEYQ`); START and fire after `P_GTIA`. Kept in **`R_STUCK`** (`$0400+$42D`, `ramcode.asm`'s
   map: bit 0 START, 1 FIRE, 2 KEY, 3 STICK; `STK_CON` the console's two),
   and with one held row 13 (stage A's line 4, `R_LINES+160`, the live input
   row) is `HELD:` and the names (C18: `HELD: START FIRE KEY STICK`, those
@@ -2017,7 +2022,7 @@ input left (every one held, or gone with its chip), or with GTIA out and
 no picture to say what to press, came round for ever. Now:
 - **One place.** Every way to the next round is a jump to the first dead
   bank's phase with Y 0 (the show bank's `ph_n` and `rn_e`, SPKBK2's
-  `sq_rd`, the turns' `RIDEND`, `hb_m`, `ho_out`, `spk_n`'s refused
+  `sq_rd`, the turns' `RIDEND`, `hb_m`, `ho_out` until F14-2, `spk_n`'s refused
   `SN_GO`), and nothing between stage B and there moves S. So the door is
   `main.asm`'s `phase` in that bank: Y 0 and S 0 (the round that just ended
   proved bank 1: `RAMOK`'s rule, R31), the screen off (`sty DMACTL`), then
@@ -2031,7 +2036,9 @@ no picture to say what to press, came round for ever. Now:
   after it).
 - **The answer** (`spkbank2.asm`'s `s2_dr`). No input is read there: only
   the probes (Task 13's rule) and `R_STUCK`, the groups the round's own
-  readers dropped. `P_POKEYOUT` first: out, the round, always (F14). Then
+  readers dropped. `P_POKEYOUT` first: out, the round, always (F14: nothing
+  goes on by itself; since Mike's ruling F14-2 a press does, between the
+  speaker's code's beeps, `spk_k`'s `sq_kb`). Then
   the go-on groups the round had: the keyboard (not `STK_KEY`, and
   `P_POKEYQ` and `P_TIMER2` passing now: C5), the console (`P_GTIA` passing
   now, not `STK_CON`), and the last resort, a stick left or right, which
@@ -2266,8 +2273,9 @@ then IRQST bit 2 must read 1 16 times, 0 inside 256 tries of 56 cycles
 ends at 4x: at 8x `P_TIMER`'s tries are about the count itself (too
 close to call), and at 16x both fail (87 cycles are 5.4 POKEY cycles,
 and the tries half the count). A good POKEY is then taken for out, and
-since v0.16.2 the dead test with POKEY out never goes on, so a good
-machine can loop in the POKEY-out screens: the guide says to run with
+since v0.16.2 the dead test with POKEY out never goes on by itself, so
+a good machine can loop in the POKEY-out screens (since F14-2 until START,
+fire or the stick is pressed in the code): the guide says to run with
 the turbo off. Their limits stay (fix round 3's ruling R11): they keep
 the POKEY-out loop's timing on an XL/XE's $FF bus, where every gap
 between beeps asks `P_POKEYOUT`. A steady bus fails
@@ -3592,7 +3600,68 @@ before the hold).
   `docs/superpowers/specs/2026-12-11-pokey-out-cycle-design.md`, built
   cut down by the POKEY-out plan's Task P2, v0.16.2). With POKEY out the
   suite's keyboard reads the empty bus, and every input may read as
-  pressed.
+  pressed. **Revised by Mike's ruling F14-2** (2026-12-19, task POG on
+  `romloop`: "with pokey out the floating buss makes the keyboard go
+  crazy and can't go forward without checking that"): only the keyboard
+  is never read; START and fire (GTIA's, behind `P_GTIA`) and the stick
+  (the PIA's, behind `P_PIAF`) are, and with bank 1 proved a press goes
+  on to the suite, which runs with POKEY out (its `inboot` trusts the
+  keyboard only by C5: `INOK` 6; tests 2 and 5 `NOT TESTED (POKEY)`).
+  Every way an input is read with POKEY out, as built:
+  - **The round's start** (`main.asm`'s `rd_in`): `P_POKEYOUT rd_c`: out,
+    no key read; START, fire (`P_GTIA`) and stick 1 (the round's `P_PIAF`)
+    sampled as with POKEY there: one held, the friendly warning.
+  - **Stage A's sample** (`spkbank2.asm`'s `s2_hd`, bank 1 proved):
+    `R_POKPARTS` bit 0 (not there): `bcs s2_hc`, no key; START and fire
+    after `P_GTIA`, stick 1 after `P_PIAF`, into `R_STUCK` and `HELD:`.
+  - **The speaker's round** (`spkbank.asm`'s `spk_k`, between beeps):
+    `P_PIAF` (the sticks), then `P_POKEYOUT sq_kb`: out, with bank 1
+    proved, C 0 (the keyboard untrusted: no SKSTAT read) and V 1 (`bit
+    sp_dl`: a stick's left or right goes on, the last resort's own way,
+    GTIA answering or not), then `P_GTIA` as with POKEY there: START or
+    fire goes on (`PRESS`, Y bit 7: seen up since), held ones dropped by
+    `R_STUCK`; the stick's down and up SELECT and OPTION as before. With
+    bank 1 not proved nothing is read (`sq_ko`: F14's loop, row 22's
+    notice). SPKNPBK (the PIA bad) the same with no stick. The beeps' own
+    looks need Y bit 7, which only a look where `P_GTIA` passed sets.
+  - **The results page** (`conbank.asm`'s `KEYPICK`): bank 1 proved and
+    POKEY out: C5 fails, so C18's `START=GO ON  SELECT=TONES
+    OPTION=FLASH`; bank 1 not proved: `P_POKEYOUT`, out: F14's notice,
+    there: `NO GO (BANK 1)`.
+  - **The turns** (the plain show, `romid/plain.asm`'s `pl_o`): read
+    nothing, as F14 had them, with its notice (`POKEY OUT: NO KEYS, IT
+    LOOPS BY ITSELF`): a press goes on only in the code (the next round's,
+    from the turns). `rd_vk`'s C7 look before a no-RAM phrase reads SKSTAT
+    (three $FB running: about 1 time in 2^24 a look on a varying bus): a
+    phrase left out, never a press.
+  - **The words** (`speak.asm`'s `WPAGE`, the speaker's pass): C7's look
+    after each plain byte reads SKSTAT on POKEY's bus: on a varying bus
+    (a 400/800's, a 130XE's) three $FB running about 1 time in 2^24 a
+    look, so now and then a word stops; with RAM that only cuts the
+    phrase (`spdone`'s `P_TIMER` fails: `sd_nt`, no go-on), with no RAM a
+    turn's stopped word starts the turns again (`rspeak.asm`'s `rv_k`):
+    bounded, never a go-on; an XL/XE's $FF never. (The word banks have
+    28-1,000 bytes free; a look of its own with POKEY out is a word-bank
+    change, left for Mike's three-ways rule.)
+  - **The hand-over** (`main.asm`): no gate (POKEY's went: no `ho_out`;
+    `static_handover`). Every key read on the way there asks C5 at that
+    look (an empty bus fails it: an XL/XE's $FF fails `P_TIMER2`, a varying
+    one passes both about 1 time in 2^64, the out rule's own odds), the
+    speaker's round the out rule before it.
+  - **The door** (`s2_dr`): `P_POKEYOUT` first, the round always: nothing
+    goes on by itself with POKEY out (no F1, no F6).
+  - Checks: `pog-start`, `-fire`, `-left`, `-right` (and `-xl`: a press at
+    10 s in the code goes on, RED on v0.16.28), `pog-held`, `-left` (START
+    and fire held from power-on: the warning, `HELD: START FIRE`, no
+    hand-over; the stick still goes on), `in-last` (GTIA out too, BUS800:
+    the stick goes on), `pog-float-800-s1..3`, `-xe-s1..3` (the keyboard's
+    bus, nothing pressed: no hand-over, no `HELD:`, no warning),
+    `pog-nogtia-noise-s1..3` (GTIA out too, BUS800: no hand-over),
+    `pog-none` (all three out: the loop), `pog-noram` (no RAM: the loop),
+    `pog-suite-800-s1..3`, `-xe-s1..3` (the suite after it: `INOK` 6, no
+    menu walked, no test run by the bus), `pk-out-start` (a press in a
+    turn: nothing). Mutants: the keyboard read with POKEY out (`sq_kr`'s
+    `clc` -> `sec`), START read before `P_GTIA` (`sq_kb` past it).
   - **The out rule** (`probe.asm`'s `P_POKEYOUT out`, A and X; call D1):
     out when `P_POKEY0` fails; out too when it passes but RANDOM reads
     the same 17 times with SKCTL 3, `P_TIMER` fails and `P_TIMER2`
@@ -3638,12 +3707,12 @@ before the hold).
     before its `ANYKEY`, so no input is read there either; `rdisp`'s
     keys are the kernel show's, never reached. After the last turn
     `RIDEND`: the next round.
-  - **The hand-over's gate** (`main.asm`'s `handover`, in the show bank,
-    `SPKBK`, `NOPIABK` and `SPKNPBK`): `P_POKEYOUT ho_out` (the PIA's
-    gate after it went with the flow-first plan's Task 8).
-    `ho_out` is the next round. A POKEY-out round never reaches it; it
-    is for a POKEY lost between the round's probes and a press
-    (`pk-late-pass-xl`).
+  - **The hand-over's gate** (until F14-2; `main.asm`'s `handover`, in
+    the show bank, `SPKBK`, `NOPIABK` and `SPKNPBK`): `P_POKEYOUT ho_out`
+    (the PIA's gate after it went with the flow-first plan's Task 8).
+    `ho_out` was the next round, for a POKEY lost between the round's
+    probes and a press (`pk-late-pass-xl`). Gone with Mike's ruling F14-2
+    (above).
   - **A known gap until Task 11** (`pk-late-pass-xl-nokey`): on an
     XL/XE's $FF bus a POKEY lost in a pass's hold left the pass up until
     START or fire. Task 11's heartbeat cured it (below).
@@ -3657,8 +3726,9 @@ before the hold).
       `P_POKEY0`, `P_TIMER`; before, after the PIA's probe); they fail
       (`cb_pk`): nothing sent (POKEY is the serial port, timer 4 its
       clock), and with a good page the page is built there (`PGB base,
-      np, dl`): `KEYPICK` picks row 22 (POKEY out by `P_POKEYOUT`: its
-      notice; bank 1 not proved: `NO GO (BANK 1)`; the keyboard trusted
+      np, dl`): `KEYPICK` picks row 22 (bank 1 not proved: POKEY out by
+      `P_POKEYOUT`, its notice, else `NO GO (BANK 1)`, since F14-2; before
+      it POKEY out's notice whatever bank 1; the keyboard trusted
       by C5, `P_POKEYQ` and `P_TIMER2`: `ANY KEY=GO ON`; else C18's
       `START=GO ON  SELECT=TONES  OPTION=FLASH`), the verdict by
       `OVERVOLT x,1` (`OVERVOLTNP` with the PIA bad: MANY FAULTS or
@@ -3949,8 +4019,8 @@ before the hold).
     `pk-out-b2d4`, `pk-out-allheld`, `-xl`, `-noram`, `pk-out-start`,
     `pk-out-noise-s1` to `-s3`, `pk-t4-key`, `-xl`, `pk-dead-t4-key`,
     `pk-pokeydead-go`, `pk-late-pass-xl`; `deadtest.py`'s `outcycle()`.
-    `--static`: the hand-over opens with POKEY's gate; `P_PIAF` three
-    times in `SPKBK`.
+    `--static`: the hand-over opened with POKEY's gate (until F14-2);
+    `P_PIAF` three times in `SPKBK`.
   - **POKEY's turn** (`romid/chips.asm`): `P_POKEY0` first (a miss is
     `BAD: NOT THERE`: a varying bus passed the older check about one time
     in two), then `P_TIMER`; then RANDOM; then timer 1 (STIMER before
@@ -5492,8 +5562,9 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
   `two-alone-final`, `-xl` (the results page: Task 18);
   `SUITEPEEK` and `T_HO` (a part out just after GO8M's hand-over, 17.35
   s, before `inboot`, 18.21 s on both machines). POKEY out from power-on
-  never reaches the suite (F14), so `si-nopokey-*` take POKEY out after the
-  hand-over (the POKEY-out design's Tasks 17-18 line).
+  never reached the suite (F14), so `si-nopokey-*` take POKEY out after the
+  hand-over (the POKEY-out design's Tasks 17-18 line); since Mike's ruling
+  F14-2 a press in the dead test's code takes it there (`pog-suite-*`).
 
 ### The suite's tests with a part out (the flow-first plan's Task 18)
 
@@ -7548,13 +7619,12 @@ check the long memory test's clock against the simulated time:
 `clock()`), `--static` checks that only the show bank, SPKBK and the
 bad-PIA round's NOPIABK and SPKNPBK have `handover` (every bank's
 labels, `build/dead<N>.lab`, the banks this build makes: R52), that in
-each it opens with POKEY's gate (`P_POKEYOUT`: no stack, zero page, RAM
-or PIA register in it; one jump out, to `ho_out`, the rest inside or on
-to `ho_go`), that no bank has `ho_pia`, `hp_pia` or `sq_show` (the PIA's
-gate and R50's naming went with the flow-first plan's Task 8), and that
-its code from `ho_go` ends in `JMP $BFE0` with no OS ROM read;
+each it has no gate (`handover` is `ho_go`: POKEY's gate went with Mike's
+ruling F14-2), that no bank has `ho_out`, `ho_pia`, `hp_pia` or `sq_show`
+(the PIA's gate and R50's naming went with the flow-first plan's Task 8),
+and that its code from `ho_go` ends in `JMP $BFE0` with no OS ROM read;
 from the listings (`build/dead<N>.lst`) that every jump into `handover`
-lands on the gate, and that no dead bank has another `JMP $BFE0`; that
+lands on its start, and that no dead bank has another `JMP $BFE0`; that
 every write below $A000 in those four banks' listings is a named one (to
 stage A's results only FX1's in the two speaker banks' `spk_loop`; the
 others the two show banks' live input row's numbers, `LIVE`, their 8K

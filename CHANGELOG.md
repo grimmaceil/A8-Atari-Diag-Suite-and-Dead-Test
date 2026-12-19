@@ -7,6 +7,34 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **With POKEY out, START, fire or the stick goes on; the keyboard is
+    ignored** (branch `romloop`, task POG, built after v0.16.28, not yet
+    deployed: Mike, 2026-12-19, ruling F14-2: "with pokey out the floating
+    buss makes the keyboard go crazy and can't go forward without checking
+    that"). Since v0.16.2 (F14) a POKEY-out round read no input at all and
+    never went on. Now only the keyboard is never read (POKEY's registers
+    read the empty bus: keys at random); the inputs on other chips are:
+    - With bank 1 of the RAM good, START or a fire button (GTIA's, checked
+      first) or the stick left or right (the PIA's, checked first) goes on
+      to the full diagnostic while the code beeps on the speaker; the
+      results page's bottom row says `START=GO ON  SELECT=TONES
+      OPTION=FLASH`, and the stick's down and up are SELECT and OPTION. The
+      diagnostic runs with POKEY out (tests 2 and 5 `NOT TESTED (POKEY)`).
+    - START, fire or the stick held from switch-on is warned of (orange,
+      the pews) and shown (`HELD: ...`), and dropped, as with POKEY there.
+    - The ROM and chip lines after the code (the turns) still read nothing;
+      with no RAM, or with GTIA's port and the PIA out too, it loops by
+      itself as before. A bad PIA as well: START or fire, no stick.
+    - The hand-over's POKEY gate went (every key read asks POKEY's own
+      probes at that look). Rooms: the show bank, SPKBK, NOPIABK and
+      SPKNPBK about 270 bytes more each (the gate's probe out).
+    - Checks: `pog-start`, `-fire`, `-left`, `-right` (and `-xl`),
+      `pog-held`, `-left`, `in-last` (now: GTIA out too, the stick goes
+      on), `pog-float-*` (the keyboard's empty bus: never on, never held),
+      `pog-nogtia-noise-*`, `pog-none`, `pog-noram` (the loop),
+      `pog-suite-*` (the suite after it), `pk-out-start` (a press in a turn:
+      nothing); `pk-out*`, `ov-pokeyout-*`, `spk-nopokey-ram` take the
+      results page's new row; `--static`'s `static_handover` (no gate).
   - **Each phrase on POKEY, then again on the console speaker, never both
     at once** (v0.16.28, branch `romloop`; Mike, 2026-12-18, after v0.16.27
     on the MiSTer: "it sounds rough", then "pokey only no console by

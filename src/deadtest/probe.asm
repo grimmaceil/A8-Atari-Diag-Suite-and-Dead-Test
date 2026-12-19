@@ -12,8 +12,7 @@
 ; speaker's bank and its second (SPKBK2: the code's end, the speaker's
 ; voice, P_WSYNC; the flow-first plan's Task 12), the console bank (its
 ; routing: the flow-first plan's Task 8), the bad-PIA round's NOPIABK and
-; SPKNPBK (the POKEY probes and the
-; hand-over's P_POKEYOUT; no P_PIAF: no PIA access at all), stage A's
+; SPKNPBK (the POKEY probes; no P_PIAF: no PIA access at all), stage A's
 ; banks (chips.asm's POKEY check), the PIA turn's display bank
 ; (romid/chips.asm), the cartridge suite's chips bank (common/chipchk.asm:
 ; D3's FX5; its piachk) and every suite boot with PIACHK (display.asm: the
@@ -241,8 +240,10 @@ pq_ok
 
 ; P_POKEYOUT out: is POKEY out? (The POKEY-out design's call D1,
 ; docs/superpowers/specs/2026-12-11-pokey-out-cycle-design.md; ruling F14:
-; with POKEY out the dead test stays, reads no input and loops its tests
-; by itself.) The rule rests only on checks that a bus can't pass:
+; with POKEY out the dead test loops its tests by itself; Mike's ruling
+; F14-2, 2026-12-19: its keyboard is never read, START, fire or the stick
+; still goes on with bank 1 proved.) The rule rests only on checks that a
+; bus can't pass:
 ;   1. P_POKEY0 fails (RANDOM not $FF with SKCTL 0): out. A 400/800's
 ;      varying bus, a bus that reads the address's high byte.
 ;   2. P_POKEY0 passes, but nothing else of POKEY answers: RANDOM reads
