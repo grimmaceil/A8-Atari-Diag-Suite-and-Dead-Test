@@ -1875,11 +1875,11 @@ LIVE's console digit (shown, never acted on) and the beeps' looks (behind
 Y bit 7, which the walk checks only G sets in SPKBK and SPKNPBK; and their
 down way, the `JMP` after the look's `BCS`, marks the path `L`, which only
 a `P_GTIA` asked since, its ok or its fail way, takes away: `L` at
-`HANDOVER` fails, the review's I3, RED on 2a575a8 in SPKBK and SPKNPBK).
+`HANDOVER` fails, the review's I3, RED on 95efcdf in SPKBK and SPKNPBK).
 And `GOON` (a turn's go-on: `LDY #SN_GO`, `LDX #CONBK`, `JMP`) is reached
 on no path whose last input read is CONSOL or port A (SELECT, OPTION, the
 sticks; a SKSTAT, TRIG0 or TRIG1 read, the go-on groups', `CONDOWN`'s
-last, ends it): Task 14's review I1, RED on 8c9eac5 in the 11 display
+last, ends it): Task 14's review I1, RED on 86fa147 in the 11 display
 banks (12 `GOON`s walked, the speech bank's `rv_on` too).
 `static_ybit6`: bit 6 set, tested and cleared only in `tick` and `spk_k`.
 
@@ -2112,8 +2112,8 @@ instructions), `static_show_stores` and `static_spk_guard` (NOPIABK's two
 marks, SPKNPBK's `ORA #$28`, SPKBK's `ORA #$48`), `static_pia_writes`
 (SPKBK2's third `P_PIAF`).
 The review's round (I1, M1-M3): `in-stuck-pokeydead`, `-xl`,
-`in-nogtia-pokeydead-key` (RED on f7ced60: no hand-over, or three plays);
-`pk-t4from-noram-nopia` (NOPIABK's `tk_s` with no RAM: RED on 2f98f9c);
+`in-nogtia-pokeydead-key` (RED on 9c3ceba: no hand-over, or three plays);
+`pk-t4from-noram-nopia` (NOPIABK's `tk_s` with no RAM: RED on 8d3a816);
 `np-glitch-door`, `-spk` (one misread sends the rest of the round to
 NOPIABK at its tick, or to SPKNPBK at SPKBK's `spk_k`; GTIA lost or out;
 the door's P_PIAF passes, so only the mark, bit 5, makes F6's code again
@@ -2171,7 +2171,7 @@ without RAM.
   (its line by 10.0 s), the PIA's line at 55.0 s (XL3 61.0 s). Bank 1 bad
   under good RAM (`--stuck 1:5:0`): the round at 8.01 s. With the RAM
   passed (`--stuck 2:5:0`): doom.3 at 8.71 s and no round before the
-  code's own at 23.53 s, the same on 2f98f9c's image (screens, bank log
+  code's own at 23.53 s, the same on 8d3a816's image (screens, bank log
   and voice 1 identical).
 - Checks: `pk-t4from-noram`, `-xl` (off `KNOWN_GAPS`: none left; they
   press SELECT: `roundsin()`, the speaker's line, the PIA's),
@@ -2201,7 +2201,7 @@ their mutant), and Task 13's round-2 review's m1: `in-spk-gtia-late-tone`
 taps its key in the RAM test now (held from power-on it is `HELD: KEY`).
 The task's fix round: `in-bounce-select`, `-xl` (a bad-PIA round's turn,
 bank 1 proved, SELECT bouncing for 50 ms, `sim.py --conbounce`: the round
-again, never the hand-over; RED on 8c9eac5, which went on at 9.03 s);
+again, never the hand-over; RED on 86fa147, which went on at 9.03 s);
 `in-stuck-stick`, `-xl` (stick 1 down held: the orange, `HELD: STICK`, row
 22 `ANY KEY=GO ON ...`, START at 10 s goes on), `in-stuck-fire`, `-xl`
 (`HELD: FIRE`, row 22 `KEY=GO ON ...`, a key goes on),

@@ -4554,7 +4554,7 @@ CHECKS = {
     # ... and the PIA too (--nopiaat): no input at all (INOK 0): every wait
     # goes on by itself (NOIN, F1 per wait). Fix round 1 (the review's C1,
     # I2): test 3's question, left unanswered, moves the menu's line on as a
-    # test's end does, so test 4 follows (a893d4b ran test 3 again for ever);
+    # test's end does, so test 4 follows (0db0226 ran test 3 again for ever);
     # on the 400/800 test 4's result by 200 s and test 5's title (measured:
     # test 3 at 145 s, test 4 at 150 s, test 5 at 160 s). XL3: test 2 (the
     # menu's NOIN after test 1's result, its arm's count) by 140 s
@@ -5131,7 +5131,7 @@ CHECKS = {
     # Presses at 10 s, held 1.6 s: inside the code (SPKBK from 4.69 s on a
     # 400/800, 6.21 s on XL3, to 17.77 s and 19.51 s, measured); the hand-over
     # at 10.00 s (START, fire: the beep's own look), 10.58 s (the stick: the
-    # look after the beep), 10.02 and 10.60 s on XL3. RED on 69f6975 (F14:
+    # look after the beep), 10.02 and 10.60 s on XL3. RED on 7fa822c (F14:
     # no input read with POKEY out, the hand-over's own gate besides)
     **{f'pog-{k}{x}': ('diag-cart-8mbit.car', m + ['--nopokey'] + press,
                        [handed(10, 11.7), ever(re.escape(STARTKEY), 9.5)])
@@ -5142,7 +5142,7 @@ CHECKS = {
     # border orange, $28, and the pews: main.asm's rd_in, P_GTIA first) and
     # stage A's sample keeps them (HELD: START FIRE on the results page,
     # spkbank2.asm's s2_hd), dropped from the go-on groups (Task 14, F4): no
-    # hand-over; the stick still goes on (LEFT at 10 s). RED on 69f6975 (no
+    # hand-over; the stick still goes on (LEFT at 10 s). RED on 7fa822c (no
     # sample with POKEY out: no warning, no HELD:)
     **{f'pog-held{x}': ('diag-cart-8mbit.car',
                         m + ['--nopokey', '--con', 'START:0:999', '--joy', 'FIRE:0:999' + go],
@@ -5154,7 +5154,7 @@ CHECKS = {
     # 130XE's, XE3) with nothing pressed (NOPICK: no START at 1 s): never a
     # hand-over by itself in a round and more, never a key held (no HELD:,
     # no warning: rd_in and s2_hd read no key with POKEY out). Covers on
-    # 69f6975 (F14 read nothing); the mutant (the keyboard trusted at sq_kb)
+    # 7fa822c (F14 read nothing); the mutant (the keyboard trusted at sq_kb)
     # goes on by itself here
     **{f'pog-float-{b}-s{n}': ('diag-cart-8mbit.car', bus + ['--nopokey', '--seed', str(n)] + NOPICK,
                                [('out', '!hand-over at', 60), never('HELD:', 60),
@@ -5171,7 +5171,7 @@ CHECKS = {
     # ... with no trusted input left (POKEY, GTIA and the PIA out) or no RAM
     # (bank 1 not proved: nothing goes on, R31), START, the stick and fire
     # pressed in the code (10, 12, 14 s): the loop, as F14 has it (covers on
-    # 69f6975)
+    # 7fa822c)
     **{f'pog-{k}{x}': ('diag-cart-8mbit.car',
                        m + ['--nopokey'] + f + ['--con', 'START:10:1.6', '--joy', 'LEFT:12:1.6,FIRE:14:1.6'],
                        [('out', '!hand-over at', t), rounds(1, t)])
@@ -5182,7 +5182,7 @@ CHECKS = {
     # plan's Task 17), the RAM summary names POKEY, and no key from the bus
     # skips the RAM test, runs a test or walks the menu (si-nopokey-*'s, with
     # POKEY out from power-on: their T_HO's 17.44 s here 10 s, the summary
-    # about 7 s sooner). RED on 69f6975 (no hand-over)
+    # about 7 s sooner). RED on 7fa822c (no hand-over)
     **{f'pog-suite-{b}-s{n}': ('diag-cart-8mbit.car',
                                bus + SUITEPEEK + ['--nopokey', '--con', 'START:10:1.6', '--seed', str(n)],
                                [handed(10, 11.7), ever('RAM PASSED  POKEY BAD', ts),
@@ -5284,7 +5284,7 @@ CHECKS = {
     # ... and NOPIABK's tick, the same source (Task 15's review M1: the
     # five above are all the show bank's): no PIA, NOPIABK from 1.45 s; the
     # round at the press (8.01 s), whose probes find timer 4 dead: the
-    # bad-PIA round's speaker, SPKNPBK (8.19 s). On 2f98f9c (no tk_s way):
+    # bad-PIA round's speaker, SPKNPBK (8.19 s). On 8d3a816 (no tk_s way):
     # no round, the note hangs
     'pk-t4from-noram-nopia': ('diag-cart-8mbit.car',
                               ['--ram', '0', '--nopia', '--pokeyt4from', '4', '--con', 'SELECT:8'],
@@ -5444,13 +5444,13 @@ CHECKS = {
     # turbo on the chip's line timing (the review of Task 12, I1; R19:
     # Mike's 2x, and 4x): alone from every bank's own bytes, a good ANTIC
     # passes from starts across the frame's end at 1x, 2x and 4x, and no
-    # ANTIC or VCOUNT stuck fails it (pwsync_turbo). RED on 44aeac3: at 4x
+    # ANTIC or VCOUNT stuck fails it (pwsync_turbo). RED on 33c3848: at 4x
     # its first two line syncs were one now and then (two reads on one
     # line), and the frame's end arm read past VCOUNT's step at 111
     'wd-wsync-turbo': (None, [], [('fn', 0, pwsync_turbo)]),
     # ... and in the flow: POKEY out, no RAM, --realline at 2x and 4x: the
     # code's end's phrase and every line of the round spoken (turnwords:
-    # each turn a word; the speaker alone). RED at 4x on 44aeac3 (XL3:
+    # each turn a word; the speaker alone). RED at 4x on 33c3848 (XL3:
     # XD8's line unspoken; the 400/800's fixed bus: the code's end and
     # three lines; BUS800: about half); covers at 2x. The round's turns are
     # over by t1 (measured: 2x 31.2 s on a 400/800, 35.2 s on XL3; 4x 20.7
@@ -5505,7 +5505,7 @@ CHECKS = {
     # F14's "nothing read", the POKEY-out design's D9) and GTIA out, the PIA
     # good: a stick left in the code (10 s: SPKBK from 4.63 s, 6.21 s on
     # XL3) goes on (the hand-over at 10.50 s, 10.59 s on XL3, measured; RED
-    # on 69f6975: no hand-over). With POKEY there and its keyboard
+    # on 7fa822c: no hand-over). With POKEY there and its keyboard
     # untrusted (timer 2 dead: P_TIMER2 fails, the speaker's round) and GTIA
     # out, a stick left goes on (in-last-t2); with the keyboard trusted
     # (POKEY good, the show bank; timer 4 dead, the speaker's round) a stick
@@ -5545,7 +5545,7 @@ CHECKS = {
     # hand-over, and the code plays on: SPKBK's stay 12.67 s on BUS800 and
     # a 400/800's fixed bus (one beep cut short at the look: 13.09 s with
     # GTIA good), 13.05 s on XE3, 13.09 s on XL3 (its $FF reads START up).
-    # RED on 2a575a8: the hand-over at 9.01 s on BUS800 and the fixed bus
+    # RED on 95efcdf: the hand-over at 9.01 s on BUS800 and the fixed bus
     # (a 400/800's $D0 reads START down), its stay 6.88 s; a look that cut
     # every beep (bit 7 kept when P_GTIA fails) ends the stay seconds early.
     # The bad-PIA round's speaker (SPKNPBK, the same source; bank 1 proved
@@ -5565,7 +5565,7 @@ CHECKS = {
     # s: the first rlong, 5.82-6.42 s; the beep cut at 6.00 s, the stay
     # 12.66 s, 13.09 with GTIA good, measured on Task 14's build) and
     # SPKNPBK inside a pause (14.5 s: the first of its three, after the
-    # closer; the stay 15.72 s, 16.08 good). Covers since 9b92fcd (the
+    # closer; the stay 15.72 s, 16.08 good). Covers since a315167 (the
     # fix); the review's mutant A (SPKTONE's look straight to handover)
     # fails the first, spk_sil's the second
     'in-spk-gtia-late-tone': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--nogtiaat', '6.0'],
@@ -5683,7 +5683,7 @@ CHECKS = {
     # turns from about 7.1 s), SELECT bouncing for 50 ms from 9 s (sim.py's
     # --conbounce: each CONSOL read the line the other way; a frame's first
     # rdisp read down, its second up): the round again (DEADBK), never the
-    # hand-over (8c9eac5: GOON, the hand-over at 9.03 s on a 400/800).
+    # hand-over (86fa147: GOON, the hand-over at 9.03 s on a 400/800).
     # (OPTION's bounce can't show it: its second look was the read after
     # next, down again; a release between the reads is static_inputs' case)
     **{f'in-bounce-select{x}': ('diag-cart-8mbit.car',
@@ -5713,7 +5713,7 @@ CHECKS = {
     # SELECT, and the last resort, out); with no RAM (no R_STUCK): the
     # warning, and the stick's SELECT, never fresh, ends no turn: every line
     # of the round, the PIA's last, then the next round (50.23 s; 9.8 s on
-    # 97d3beb, the held stick ending each round at its first turn)
+    # d594318, the held stick ending each round at its first turn)
     'in-stuck-stick-spk': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--joy', 'DOWN:0:999',
                                                    '--con', 'START:8:1.6'], [handed(8, 9.6)]),
     'in-stuck-stick-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'DOWN:0:999'],
@@ -5776,10 +5776,10 @@ CHECKS = {
     # key held: no last resort either (the show bank's tick reads no stick),
     # so on after the one play (T_F1PD, T_F1PDXL). Task 15's review I1: the
     # door took bit 3 for the speaker's round, counted a last resort nobody
-    # read, and the run came round for ever under NO KEYS (f7ced60: the door
+    # read, and the run came round for ever under NO KEYS (9c3ceba: the door
     # answered the round at 18.56, 37.11, 55.67 s, no hand-over); now the
     # speaker's round's own mark, bit 6 (SPKBK's spk_loop). With GTIA out
-    # too and a key held (BUS800): F1's one play, not F6's three (f7ced60:
+    # too and a key held (BUS800): F1's one play, not F6's three (9c3ceba:
     # doom.3 at 4.67, 22.78, 40.88 s, the hand-over 57.11 s; T_F1PDG)
     **{f'in-stuck-pokeydead{x}': ('diag-cart-8mbit.car',
                                   m + ['--pokeydead', '--con', 'START:0:999', '--kb', '3F:0:999'],
