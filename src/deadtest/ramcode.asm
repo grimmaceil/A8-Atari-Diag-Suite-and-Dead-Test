@@ -77,6 +77,11 @@ R_PLAYS	= RB+$42E		; the round's plays of its code with GTIA's port not
 				; raised by its s2_dr (framemac.asm's R_PLAYS)
 R_K	= RB+$42F		; the passes left of a chip's STABN reads (the
 				; flow-first plan's Task 16: c8pass)
+				; (B+$4CE in bank 1's page, $08CE: INSTAT, the input
+				; status handed to the suite, not stage A's code's:
+				; SPKBK2's s2_hd's, framemac.asm; the three-ways
+				; plan's Task 2b. The .error at rend keeps the work
+				; bytes below it and the code at B+$500 above)
 
 tmpl
 	org r:RB+$500
@@ -533,5 +538,6 @@ rend
 	WORKSPAN R_UNST,1,R_STUCK
 	WORKSPAN R_STUCK,1,R_PLAYS
 	WORKSPAN R_PLAYS,1,R_K
-	WORKSPAN R_K,1,rbeg
+	WORKSPAN R_K,1,RB+$400+INSTATO	; (INSTAT, framemac.asm: bank 1's page's,
+	WORKSPAN RB+$400+INSTATO,1,rbeg	; SPKBK2's s2_hd's)
 	org tmpl+[rend-rbeg]

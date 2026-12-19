@@ -266,7 +266,12 @@ ag_cl	cpx #$E0		; (not $E0-$F3: the system tests' state and their
 	bcc ag_c		; results, which wait there while this runs)
 	cpx #$F4
 	bcc ag_n
-ag_c	sta BSS,x
+ag_c
+	.ifdef ROM		; (nor the dead test's input status, INSTAT: the boot
+	cpx #INSTATO		; again starts from it, inboot; a tape's or disk's
+	beq ag_n		; inset fills its own afresh: the three-ways plan's
+	.endif			; Task 2b)
+	sta BSS,x
 ag_n	inx
 	bne ag_cl
 	lda #$08

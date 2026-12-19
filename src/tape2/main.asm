@@ -505,7 +505,8 @@ mtagain	sei
 	txs
 	lda #0
 	.ifdef PIACHK		; the results and first errors, BSS $40 up to
-	ldx #PIABAD-[BSS+$40]	; PIABAD (BSS $CF, kept): $40-$CE, X $8F
+	ldx #INSTAT-[BSS+$40]	; INSTAT and PIABAD (BSS $CE, $CF, the boot's,
+				; kept: the three-ways plan's Task 2b): $40-$CD, X $8E
 mg_c1	sta BSS+$3F,x		; down to 1 (BNE: BPL would end at once with
 	dex			; X >= $80, as it did before D3 Task 12b's
 	bne mg_c1		; review: one store, R cleared nothing else)

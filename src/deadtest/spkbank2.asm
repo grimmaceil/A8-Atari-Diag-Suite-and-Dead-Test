@@ -182,10 +182,20 @@ s2_ov	lda #SPK_OV
 ; and the results page alike. Then SHOW0 (the console bank), as stage A went
 ; before. No RAM but stage A's page: its R_POKPARTS and R_ROMBAD read,
 ; R_STUCK and row 13 written (deadtest.py --static, static_spkbk2).
+; The hand-off (the three-ways plan's Task 2b; Mike, 2026-12-19: "the dead
+; test needs to hand off to the diag suite the input status"): the same
+; sample fills INSTAT (framemac.asm; the suite's byte, vars.asm) in that
+; page, a group a bit: trusted (bits 0-3: the keyboard, the console keys and
+; fire, stick 1, stick 2) where its probe passed and nothing of it is held,
+; held (bits 4-7) where one is; neither where its chip didn't answer. Each
+; stick by its own port (stick 2: port A's bits 4-7, STK_STICK2, HELD:
+; STICK2), so one held is dropped alone. One look, as before: a worn stick
+; whose contact is open at it is not held here.
 s2_hd	ldy #0			; Y: the inputs held (R_STUCK's bits)
 	sty R_PLAYS		; (the round's plays with GTIA's port not answering,
 				; none yet: s2_dr's count, the flow-first plan's Task
 				; 15, F6; the RAM test left its last pattern there)
+	sty INSTAT		; (no group trusted yet)
 	lda $0400+$413		; (R_ROMBAD) the bad-PIA round: no PIA access
 	and #$10
 	beq s2_ha
@@ -200,11 +210,22 @@ s2_hp	lda PACTL		; stick 1 (port A: PACTL bit 2 for the read, as
 	lda PACTL
 	and #$FB
 	sta PACTL
+	lda #$0C		; INSTAT: both sticks trusted,
+	cpx #$F0
+	bcs s2_h1
+	lda #$84		; or stick 2 held (a bit of port A's 4-7 at 0),
+	ldy #STK_STICK2
+s2_h1	sta INSTAT
 	txa
 	and #$0F
-	eor #$0F
+	cmp #$0F
 	beq s2_hk
-	ldy #STK_STICK
+	tya
+	ora #STK_STICK
+	tay
+	lda INSTAT		; or stick 1: its trust (bit 2) to its held bit (6)
+	eor #$44
+	sta INSTAT
 s2_hk	lda $0400+$428		; (R_POKPARTS) POKEY not there: no key read
 	lsr
 	bcs s2_hc
@@ -213,10 +234,15 @@ s2_hk	lda $0400+$428		; (R_POKPARTS) POKEY not there: no key read
 	P_POKEYQ s2_hc
 	lda SKSTAT		; a key
 	and #4
-	bne s2_hc
+	cmp #4			; (C set: none)
+	lda #1			; INSTAT: the keyboard trusted,
+	bcs s2_ht
 	tya
 	ora #STK_KEY
 	tay
+	lda #$10		; or held
+s2_ht	ora INSTAT
+	sta INSTAT
 s2_hc	P_GTIA s2_hw
 	lda CONSOL		; START
 	lsr
@@ -227,13 +253,21 @@ s2_hc	P_GTIA s2_hw
 s2_hf	lda TRIG0		; fire on either stick
 	and TRIG1
 	lsr
-	bcs s2_hw
+	bcs s2_hv
 	tya
 	ora #STK_FIRE
 	tay
+s2_hv	tya
+	and #STK_CON
+	cmp #1			; (C set: START or fire held)
+	lda #2			; INSTAT: the console keys and fire trusted,
+	bcc s2_hs
+	lda #$20		; or held
+s2_hs	ora INSTAT
+	sta INSTAT
 s2_hw	sty R_STUCK
 	tya
-	and #$0F
+	and #$1F
 	beq s2_hx
 	ldx #0			; row 13: the pieces (s_hd) whose bit is held, the
 	ldy #0			; first (HELD:) always: each its bit, its text, $FF
@@ -264,7 +298,7 @@ s2_hx	ldy #0
 	bmi s2_hy
 	ldx #CONBK		; on: SHOW0 (main.asm: the console bank)
 	jmp XBANK
-s2_hy	and #$0F		; (the PIA failed: bit 7 out again) NOPIABK from
+s2_hy	and #$1F		; (the PIA failed: bit 7 out again) NOPIABK from
 	sta R_STUCK		; its round's start (Y 0), as the show bank's
 	ldx #NOPIABK		; pialost
 	jmp XBANK
@@ -502,6 +536,7 @@ s_hd	dta $FF,d'HELD:',$FF
 	dta STK_FIRE,d' FIRE',$FF
 	dta STK_KEY,d' KEY',$FF
 	dta STK_STICK,d' STICK',$FF
+	dta STK_STICK2,d' STICK2',$FF
 s_hde
 	icl '../../build/speech.asm'	; (ST_*, the st_ tables: spkf's; nword, nwidx:
 					; sw_go's and sw_w's)

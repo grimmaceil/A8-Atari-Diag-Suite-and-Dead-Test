@@ -4,18 +4,17 @@
 ; inputs the boot's sample found held (F4, C18's line; common/insamp.asm,
 ; the cartridge's test 2 bank's inboot, a tape's or disk's display.asm's
 ; inset): INOK bits 3-7 START, SELECT, OPTION, FIRE, KEY, and a stick
-; (the sticks' bit clear with the PIA proved: so until chipchk, which may
-; clear it for the PIA, after this screen). None held: nothing. Uses A,
-; X, Y and INB (inputs' byte: none is read meanwhile).
+; (either port's held bit, INSTAT's 6 and 7: the three-ways plan's Task
+; 2b; the cartridge's: the dead test's finding too). None held: nothing.
+; Uses A, X, Y and INB (inputs' byte: none is read meanwhile).
 held	lda INOK
 	lsr
 	lsr
 	lsr
 	sta INB			; bits 0-4: START SELECT OPTION FIRE KEY
-	lda INOK
-	and #4
-	ora PIABAD
-	bne hh_ns
+	lda INSTAT
+	and #$C0
+	beq hh_ns
 	lda #$20		; bit 5: STICK
 	ora INB
 	sta INB

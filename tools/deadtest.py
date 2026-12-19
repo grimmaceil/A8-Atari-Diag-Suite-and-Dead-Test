@@ -4716,21 +4716,23 @@ CHECKS = {
                       [noclk_nofail(2, 6, S(152.5))])
        for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
                        ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
-    # ... with no picture and nothing to press (START, a key and the stick
-    # held from power-on: dropped, INOK AND 7 = 0; POKEY and GTIA there, so
+    # ... with no picture and nothing to press (START, a key and both sticks
+    # held from power-on: dropped, INOK AND 7 = 0; one stick alone, since the
+    # three-ways plan's Task 2b, leaves the other to press; POKEY and GTIA there, so
     # the sound can be read): the run goes on by itself through every test
     # (tests 2-4 by their NOIN, each keeping the fail it found: the stuck
-    # key, START seen but SELECT and OPTION not, the stuck stick: BADMASK $03
-    # $06 $01; test 6, nothing found, its first question unanswered: no
+    # key, START seen but SELECT and OPTION not, the stuck sticks, ports 1
+    # and 2 (test 4's item is the port): BADMASK $03 $06 $03, measured ($01
+    # with port 1's alone, before Task 2b); test 6, nothing found, its first question unanswered: no
     # result, MRUN $1F), to test 7's NOT TESTED (its bank from 247.6 s, XL3 256.4 s)
     # and the final (bank 1 at 272.3 s, 281.1 s). With no picture nothing is
     # quiet, so "not complete" plays its notice in each of its three rounds
     # (Task 17's M6): nine tones on POKEY (AUDC1 on), once before (three)
     **{f'st-noin-nopic{x}': ('diag-cart-8mbit.car',
                              m + ['--vcountstuck', '0', '--kb', '3F:0:999', '--con', 'START:0:999',
-                                  '--joy', 'LEFT:0:999', '--bss', '0x0800', '--peek', '40-F0'],
+                                  '--joy', 'LEFT:0:999,S2LEFT:0:999', '--bss', '0x0800', '--peek', '40-F0'],
                              [('ev', t7, tf - 0.1, AUDC1, 0xA8, 'min', 9),
-                              ('out', 'BADMASK[1..9] $00 $03 $06 $01 $00 $00 $00 $00 $00', tf + 0.4),
+                              ('out', 'BADMASK[1..9] $00 $03 $06 $03 $00 $00 $00 $00 $00', tf + 0.4),
                               suitebss(tf + 0.4, {'MRUN': 0x1F})])
        for x, m, t7, tf in (('', [], 247.7, 272.3), ('-xl', XL3, 256.5, 281.1))},
     # ... and test 7 NOT TESTED (NO PICTURE): not run (MRUN's bit 6 clear),
@@ -9602,7 +9604,10 @@ def static_spkbk2(table):
     Task 14 stage A's sample of the held inputs (s2_hd, entered with A
     SPK_HELD, which stage A's bank-1 build loads at its sa_ret: the same
     value, both labels read here) writing R_STUCK ($082D, its LDA and AND
-    there too) and row 13 (STA $04A0,Y); and since Task 15 the next round's
+    there too) and row 13 (STA $04A0,Y), and since the three-ways plan's
+    Task 2b INSTAT in the same page (the input status handed to the suite:
+    framemac.asm's label, hw.asm's INSTATO, $08CE: s2_hd's STY, STA, LDA
+    and ORA, nowhere else); and since Task 15 the next round's
     door (s2_dr, entered with A SPK_DOOR from the first dead bank's phase,
     whose bytes are checked here: Y 0 and S 0, RAMOK's rule, else the round)
     reading R_STUCK and counting in R_PLAYS ($082E: s2_hd's STY, its second
@@ -9632,6 +9637,8 @@ def static_spkbk2(table):
                     or arg in (R_ROMBAD0, R_UNST0, 0x0810, 0x0811, 0x0812, 0x0828)
                     and mnem in ('LDA', 'LDX') and mode == 'abs'
                     or arg == R_STUCK0 and mnem in ('LDA', 'AND', 'STA', 'STY')
+                    and mode == 'abs' and lab['S2_HD'] <= pc < lab['S2_DR']
+                    or arg == lab['INSTAT'] == 0x08CE and mnem in ('STY', 'STA', 'LDA', 'ORA')
                     and mode == 'abs' and lab['S2_HD'] <= pc < lab['S2_DR']
                     or arg == 0x0400 + 160 and mnem == 'STA' and mode == 'aby'
                     and lab['S2_HD'] <= pc < lab['S2_DR']
@@ -9673,7 +9680,7 @@ def static_spkbk2(table):
                 bad.append(f'SPKBK ${pc:04X} {mnem}: V changed between {lo} and SQ_NP')
             pc += SIZES[mode]
     print(f"the speaker's second bank ({bank}): {n} instructions, no stack or zero page, no RAM "
-          f"but OVERVOLT's and spkf's looks at stage A's page, s2_hd's R_STUCK and row 13 and "
+          f"but OVERVOLT's and spkf's looks at stage A's page, s2_hd's R_STUCK, INSTAT and row 13 and "
           f"the door's R_PLAYS (behind the first dead bank's RAMOK); SPK_HELD stage A's, "
           f"SPK_DOOR the first dead bank's; SPKBK keeps V to sq_np: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:

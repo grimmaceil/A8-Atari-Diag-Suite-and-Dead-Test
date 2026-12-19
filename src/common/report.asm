@@ -1028,7 +1028,10 @@ in_kb	.byte 1, 2, 4, 8
 	.ifndef FIREONLY
 	.ifdef INOKS
 ; (INOK: the flow-first plan's Tasks 17, 19. The sticks are read
-; only while the PIA is proved and none was held, bit 2; fire while GTIA's
+; only while the PIA is proved, bit 2, and each port only while its own
+; bit of INSTAT trusts it (2 stick 1, 3 stick 2; the three-ways plan's Task
+; 2b: one held or worn at the boot, or found so by the dead test, is
+; dropped alone, the other still answers); fire while GTIA's
 ; console port is trusted, bit 1. With neither the keyboard nor the
 ; console keys left, bits 0 and 1 clear, left or right goes on: the
 ; paddles' triggers or not, it is the only input left.)
@@ -1036,12 +1039,20 @@ joyc	ldy #$0F		; (the sticks not read: none down)
 	lda INOK
 	and #4
 	beq jc_t
-	lda PORTA		; stick 1: bits 0-3, stick 2: 4-7 (0 = pressed)
+	lda #8
+	bit INSTAT
+	beq jc_1		; (stick 2 not read: Y its four bits up)
+	lda PORTA		; stick 2: bits 4-7 (0 = pressed)
 	lsr
 	lsr
 	lsr
 	lsr
-	and PORTA		; either stick: bits 0-3 up, down, left, right
+	tay
+jc_1	lda #4
+	bit INSTAT
+	beq jc_t		; (stick 1 not read)
+	tya
+	and PORTA		; stick 1: bits 0-3; either: up, down, left, right
 	tay
 jc_t	lda jc_map,y		; 1 = pressed: bit 0 left or right, 1 down, 2 up
 	tay

@@ -7,6 +7,44 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The dead test hands its input status to the suite; each stick on its
+    own; the same input test at every tape's and disk's start** (the
+    three-ways plan's Task 2b, built after v0.16.28, not yet deployed; Mike,
+    2026-12-19: "the dead test needs to hand off to the diag suite the
+    input status and the diag able to ignore bad inputs"; "joy 1 could be
+    worn out ... reading joy 2 seems like a good compromise"; "disk and
+    cassette could employ a similar test at the beginning of each tape and
+    the start of the disk version").
+    - The dead test's sample of the held inputs now also keeps, per group
+      (the keyboard, the console keys and fire, stick 1, stick 2), trusted
+      or held, in one byte of bank 1's page (`INSTAT`). The cartridge's
+      suite starts from it, ANDed with its own probes: an input the dead
+      test found held or on a chip that didn't answer is never read by the
+      suite, even if let go since.
+    - Each joystick port by itself: a stick held (or worn: making and
+      breaking) at the start is dropped alone and the other port's still
+      answers every prompt. The dead test's row 13 says `STICK2` for port
+      2's; before, the suite dropped both sticks for one, and the dead
+      test never looked at port 2.
+    - Every tape and disk that reads its inputs by their chips (all but
+      the 8K images named under Keys in the guide, the boot disk's RAM8
+      and ROM pieces and the cartridge's long memory test: no room yet)
+      now starts with the same input test: the three chips asked (the
+      keyboard's POKEY too, by its timer 2: before, it was trusted for
+      having loaded the program), then every input looked at.
+    - R at the long memory test's end, and the RAM test again from the
+      cartridge's menu, keep the status; back from the cartridge's long
+      memory test the suite looks afresh (that test's image lies over the
+      byte). Rooms: the cartridge's bank 0 96 -> 54 bytes before its font,
+      bank 1 541 -> 525, bank 2 1,146 -> 1,130, test 2's 612 -> 487, test
+      7's 2,209 -> 2,193, SPKBK2 1,978 -> 1,914; each tape and disk image
+      with the start test one page longer (a tape about 5 s; the boot disk
+      6 sectors).
+    - Checks: `3w-handoff-key`, `-con`, `-stick1`, `-stick2`, `-again`,
+      `-memback`; `3w-start-<image>` and `-gtiaout` for 11 images;
+      `3w-worn-stick1`;
+      `st-noin-nopic` holds both sticks now (one alone leaves the other to
+      press); `mem-*-retest` reads $40-$CD.
   - **With POKEY out, START, fire or the stick goes on; the keyboard is
     ignored** (branch `romloop`, task POG, built after v0.16.28, not yet
     deployed: Mike, 2026-12-19, ruling F14-2: "with pokey out the floating

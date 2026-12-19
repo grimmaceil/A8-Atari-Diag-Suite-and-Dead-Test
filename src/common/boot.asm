@@ -106,11 +106,27 @@ rm_ok
 	.endif
 	.endif
 
+	.ifdef ROM		; (the dead test's input status, INSTAT, vars.asm:
+	ldy INSTAT		; carried over the clear in Y, the three-ways plan's
+				; Task 2b; the cartridge's suite starts only by the
+				; dead test's hand-over, which filled it this round.
+	lda $07FE		; But back from the long memory test (tape2's
+	cmp #$5A		; backcart: its mark, which tape1/main.asm takes
+	bne clr0		; after this) its image lay over this page, and the
+	lda $07FF		; status went with it: every group its probe passes
+	cmp #$A5		; now, none held, as before Task 2b (the long test
+	bne clr0		; has no room to keep the byte: the plan's Task 6)
+	ldy #$0F
+clr0
+	.endif
 	ldx #0			; clear BSS (absolute,X: no zero page needed;
 	txa			; NOCLK too: the suite's frame clock not yet missed)
 clr	sta BSS,x
 	inx
 	bne clr
+	.ifdef ROM
+	sty INSTAT
+	.endif
 	lda #$08
 	sta SPKPH
 

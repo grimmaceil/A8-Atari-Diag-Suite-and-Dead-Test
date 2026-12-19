@@ -231,20 +231,42 @@ ip_f	sec
 ; console keys and fire (bit 1) by GTIA's console port (probe.asm's P_GTIA:
 ; Task 13's), the sticks (bit 2) by the PIA's probe (PIABAD 0). IRQEN $40
 ; again (the keyboard latch for S: the probes leave it 0).
+; The dead test's hand-off (the three-ways plan's Task 2b; INSTAT, vars.asm:
+; its s2_hd's status of this round, carried over the boot's clear): a group
+; is trusted only if the dead test trusted it and its probe passes now (Y,
+; INSTAT's bits 0-3: the sticks' two, 2 and 3, by the one PIA), so the
+; suite never reads one the dead test found bad or held; a group it found
+; held keeps its held bit (4-7) while its chip answers, and is looked at
+; with the trusted ones (INOK, insamp's in: its name, the warning).
 ; Then the sample and the friendly warning (insamp.asm, a tape's and a
 ; disk's inset's too: the flow-first plan's Task 19). Uses A, X, Y, INB
 ; and MTMP.
 inboot	ldy #0
 	lda PIABAD
 	bne ib_k
-	ldy #4
+	ldy #$0C
 ib_k	jsr inpok
 	bcs ib_g
 	iny
 ib_g	P_GTIA ib_t
 	iny
 	iny
-ib_t	sty INOK
+ib_t	sty INB			; the groups whose chips answer now,
+	tya
+	asl
+	asl
+	asl
+	asl
+	ora INB			; as trusted and as held,
+	and INSTAT		; of the dead test's
+	sta INSTAT
+	lsr
+	lsr
+	lsr
+	lsr
+	ora INSTAT
+	and #$0F
+	sta INOK		; (to look at: trusted or held)
 	lda #$40
 	sta IRQEN
 	icl '../common/insamp.asm'	; (the sample and the warning)

@@ -503,6 +503,13 @@ pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 ; flow-first plan's Task 8 (call C11): a bad PIA's round reads nothing of
 ; it (NOPIABK), and the suite proves the PIA again at its boot (its own
 ; P_PIAF: Task 7) and names it there (FOUND: ? (PIA BAD)).
+; The input status goes with it (the three-ways plan's Task 2b): INSTAT, in
+; bank 1's page (framemac.asm; SPKBK2's s2_hd wrote it this round, after the
+; RAM test proved that page, and every bank with this code is entered after
+; it), which the suite's boot keeps over its clear and ANDs with its own
+; probes (boot.asm, chipchk.asm's inboot). Nothing is written here: this is
+; in four banks, none with a status of its own to add, and a chip lost since
+; the sample fails the suite's probe.
 	.ifdef GOESON
 handover
 ho_go	lda #0

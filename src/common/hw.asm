@@ -117,3 +117,15 @@ sw_i	nop
 	dey
 	bne sw_o
 .endm
+
+; INSTATO: the input status byte's place in the page above low RAM (the
+; three-ways plan's Task 2b; Mike: "the dead test needs to hand off to the
+; diag suite the input status"): the one equate both sides use. The dead
+; test's page there is stage A's work page, bank 1's, proved before anything
+; goes on (framemac.asm's INSTAT, $0800 + this: past its work bytes, $42F,
+; and below its RAM code, $500; ruling F5: state only in proved RAM); the
+; suite's is its BSS (vars.asm's INSTAT, BSS + this: the cartridge's BSS is
+; $0800, the same byte). AIABAD's entry 14, which no bank uses (1-9).
+; Bit 0 the keyboard trusted, 1 the console keys and fire, 2 stick 1, 3
+; stick 2; bits 4-7 the same four held (or, a stick, worn) at the sample.
+INSTATO	= $CE

@@ -88,7 +88,10 @@ Elsewhere:
 for a machine with no keyboard (an XEGS without one, or a dead one): fire
 = START, down = SELECT, up = OPTION. Only a new press counts: a stick held
 down, or a stuck one, counts once and never holds anything up (see
-[A key or button held down](#a-key-or-button-held-down)). Left and right do nothing: they
+[A key or button held down](#a-key-or-button-held-down)). Each port is
+looked at by itself: a stick found held or worn as the program starts is
+dropped alone, and the one in the other port still answers (so with a
+worn stick in port 1, plug a good one into port 2). Left and right do nothing: they
 are the paddles' triggers (but in the 8 Mbit cartridge's dead test, with
 POKEY's keyboard and GTIA both bad, left or right goes on: see **A key
 counts only when its chip answers** under [The dead test](#the-dead-test)).
@@ -106,9 +109,11 @@ playing it until you answer.
 0.16.27 the tapes and disks too, but those named below). As the suite
 starts it asks each chip once: the keyboard is read only if POKEY answers
 (its keyboard status and a timer: a POKEY with only its timer 4 dead
-still counts; a tape or disk loaded through POKEY, so its keyboard is
-taken as answering), START, SELECT, OPTION and the fire buttons only if
-GTIA's console port answers, the sticks only if the PIA does. A chip that
+still counts; a tape or disk asks the same since the three ways' work:
+loading through POKEY proves its serial port, not its keyboard), START,
+SELECT, OPTION and the fire buttons only if
+GTIA's console port answers, the sticks only if the PIA does, each port
+then by itself. A chip that
 doesn't answer reads as random presses or a key held for ever, so its
 keys are left alone:
 - with POKEY out the keyboard is ignored: S can't skip the RAM test, and
@@ -684,14 +689,16 @@ two of its checks is checked with GTIA first (v0.16.21).
 
 **A key or button held down at the start** (the 8 Mbit cartridge,
 v0.16.22) is a finding, never a block: a key, START, a fire button or
-stick 1 held as a round starts (stuck, shorted, or a hand on it). At each
+a stick, in port 1 or port 2, held as a round starts (stuck, shorted, or a
+hand on it). At each
 round's start, before the RAM test, the dead test checks each input's
 chip (as above) and looks at the inputs whose chip answers; one held
 down gets the friendly warning: the screen bright orange and three "pew"
 beeps, on the TV's sound and the console speaker at once, each quicker
 (about three quarters of a second), never red or the fault buzz. Then the
 round runs as ever. With bank 1 of the RAM good, row 13 (the `INPUT` row)
-says `HELD:` and which (`START`, `FIRE`, `KEY`, `STICK`), on the PC's log
+says `HELD:` and which (`START`, `FIRE`, `KEY`, `STICK` for port 1's,
+`STICK2` for port 2's), on the PC's log
 too, and that input is ignored for the round, so any other one goes on:
 with a key held, START or fire (the keys row says `START=GO ON
 SELECT=TONES  OPTION=FLASH`); with START or fire held, a keyboard key
@@ -703,6 +710,10 @@ press only. With POKEY out the keyboard is never looked at (with POKEY
 gone it reads as anything), so it is never warned of or shown held;
 START, fire and the stick are, as here. With every input that could go on held, or
 gone with its chip, the dead test goes on by itself (next).
+What the dead test found goes with it to the full diagnostic: an input it
+found held, or whose chip didn't answer, is not read there either, even
+if it has been let go since (switch off and on to have it looked at
+afresh).
 See also [A key or button held down](#a-key-or-button-held-down).
 
 **Going on by itself** (the 8 Mbit cartridge, v0.16.23). The dead test
@@ -1466,7 +1477,7 @@ whole screen flashing bright orange, a little quicker each time. Never red,
 never the fault buzz: it is a warning, not a fault.
 
 The 8 Mbit cartridge's dead test does it at each round's start: a key,
-START, a fire button or stick 1, each only when its chip answers (not with
+START, a fire button or a stick (each port by itself), each only when its chip answers (not with
 POKEY out), on the TV's sound and the console speaker together. With
 bank 1 good, row 13 says `HELD:` and which, and that input is ignored for
 the round while any other goes on (see **A key or button held down at the
@@ -1481,13 +1492,23 @@ that left the dead test is let go by then; with no picture at all, ANTIC
 out, about one and a half) is held: the same three pews
 and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
 START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
-console keys and the fire buttons; the sticks), is ignored for the rest of
+console keys and the fire buttons; the stick in that port), is ignored for the rest of
 the run, so it never holds up a screen. Another key, or a stick, goes on;
-with none left, each wait goes on by itself.
+with none left, each wait goes on by itself. The suite starts from what
+the dead test found: an input held there, or on a chip that didn't answer
+there, stays ignored though it has been let go. Each stick is looked at
+by itself, so one held, or worn (its switch making and breaking: down at
+the start and again in the last half second of the two), is dropped
+alone and the stick in the other port still answers. A worn stick that
+happens to read open at the start is not caught: use the other port.
 
 The tapes and disks do the same since version 0.16.27, as each program
 starts, after its PIA check (the boot disk: its RAM test's piece on 16K
-and up, its menu's piece on an 8K machine): the same pews and orange
+and up, its menu's piece on an 8K machine). It is the dead test's input
+test at the start of every tape and disk: each of the three chips is
+asked first (POKEY for the keyboard, GTIA for the console keys and fire,
+the PIA for the sticks), then every input is looked at, each stick by
+itself: the same pews and orange
 flashes, `HELD:` on the RAM test's row 21 where there is one (the 16k and
 32k+ RAM tapes, the boot disk on 16K and up), and the held key or group
 ignored for the rest of the program. A key held while a tape loads is

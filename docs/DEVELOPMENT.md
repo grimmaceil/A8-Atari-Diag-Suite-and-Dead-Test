@@ -286,8 +286,9 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   off from a routine in low RAM). Its screens' font is the suite's own,
   in this bank at $BC00. After the RAM test's last bank it runs the
   dead test's quick chip probes again, in test 2's bank (`chipchk`: see
-  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 96 bytes are
-  left before the font (171 before the flow-first plan's Task 17), and 92
+  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 54 bytes are
+  left before the font (171 before the flow-first plan's Task 17, 96 before
+  the three-ways plan's Task 2b), and 95
   after it (`held`, the RAM test's `HELD:` row: [The cartridge's
   inputs](#the-cartridges-inputs-inok-the-flow-first-plans-task-17)).
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with test
@@ -1938,7 +1939,10 @@ first frame (`rdisp` read it as read), the other turns never shown. Now:
   by stage A's own finding (`R_POKPARTS` bit 0, not there: no key read,
   F14-2; before it, F14, nothing; bit 3, timer 2 dead: the keyboard
   untrusted, else `P_POKEYQ`); START and fire after `P_GTIA`. Kept in **`R_STUCK`** (`$0400+$42D`, `ramcode.asm`'s
-  map: bit 0 START, 1 FIRE, 2 KEY, 3 STICK; `STK_CON` the console's two),
+  map: bit 0 START, 1 FIRE, 2 KEY, 3 STICK, and since the three-ways plan's
+  Task 2b bit 4 STICK2, port 2's, with `INSTAT` beside it: [The input
+  status](#the-input-status-instat-the-three-ways-plans-task-2b);
+  `STK_CON` the console's two),
   and with one held row 13 (stage A's line 4, `R_LINES+160`, the live input
   row) is `HELD:` and the names (C18: `HELD: START FIRE KEY STICK`, those
   held; the pieces `s_hd`, each its bit, after `s2_end`), so the screen, the
@@ -5455,6 +5459,108 @@ only after their chips answer (`inboot`, below), which then plays the
 same shots; nor, since the flow-first plan's Task 19, a tape or disk with
 `INOKS` (`inset`, the same sample), nor the boot disk's boot sectors.
 
+### The input status (`INSTAT`; the three-ways plan's Task 2b)
+
+Mike, 2026-12-19: "The dead test needs to hand off to the diag suite the
+input status and the diag able to ignore bad inputs"; "joy 1 could be worn
+out ... reading joy 2 seems like a good compromise"; "disk and cassette
+could employ a similar test at the beginning of each tape and the start of
+the disk version".
+
+- **The byte.** `INSTAT`, one byte in the page above low RAM, at `INSTATO`
+  ($CE, `src/common/hw.asm`: the one equate both sides use). The suite's
+  is `BSS+INSTATO` (`vars.asm`: `AIABAD`'s entry 14, which no bank uses, as
+  `PIABAD` is its 15); the dead test's is `$0800+INSTATO` (`framemac.asm`):
+  bank 1's page, stage A's work page, past its work bytes ($42F) and below
+  its RAM code ($500; `ramcode.asm`'s `WORKSPAN` lines keep it clear). The
+  cartridge's BSS is $0800, so they are the same byte (`vars.asm` stops the
+  build otherwise): proved RAM, ruling F5.
+
+  | Bit | Group | |
+  |---|---|---|
+  | 0 | the keyboard | trusted |
+  | 1 | the console keys and fire | trusted |
+  | 2 | stick 1 (PORTA bits 0-3) | trusted |
+  | 3 | stick 2 (PORTA bits 4-7) | trusted |
+  | 4-7 | the same four | held at a sample |
+
+  A group is trusted where its chip's probe passed and nothing of it was
+  held; held where one was; neither where its chip did not answer.
+- **The dead test fills it** each round in `s2_hd` (`spkbank2.asm`, SPKBK2:
+  stage A's sample of the held inputs, bank 1 proved), with `R_STUCK`: the
+  sticks after `P_PIAF` (not in a bad-PIA round), each port by itself
+  (`STK_STICK2`, `R_STUCK` bit 4: row 13 says `HELD: ... STICK2`); the
+  keyboard by stage A's own POKEY finding and `P_POKEYQ` (C5); the console
+  keys and fire after `P_GTIA`. The hand-over (`main.asm`'s `handover`, in
+  four banks) writes nothing: every bank that goes on is entered after
+  `s2_hd` in its round, and a chip lost since fails the suite's own probe.
+  SPKBK2 has 1,914 bytes free (1,978 before).
+- **The cartridge's suite starts from it.** `boot.asm` (`ROM`) carries the
+  byte over its clear of BSS in Y; `inboot` (`chipchk.asm`) ANDs it with
+  its own three probes: a group is trusted only if the dead test trusted it
+  and its chip answers now, so the suite never reads one the dead test found
+  bad or held, though it has been let go since. A group the dead test found
+  held keeps its held bit while its chip answers, and the sample still
+  looks at it (its name on the RAM test's `HELD:` row, the warning), never
+  to trust it again. R at the RAM test's results (`again`, `tape1/main.asm`,
+  which clears BSS but the system tests' bytes) keeps the byte on the
+  cartridge: a group dropped at the first start stays dropped until the
+  machine is switched off and on. Back from the long memory test
+  (`backcart`'s mark at $07FE) the byte is gone, the long test's image
+  having lain over the page: the boot then starts from its own probes
+  alone, none held (`LDY #$0F`), as before this task, until the long test
+  carries the byte (it has no room: the three-ways plan's Task 6).
+- **A tape's and a disk's start test** (`inset`, `src/common/inset.asm`):
+  the same three probes, then the same sample: the keyboard by `P_POKEYQ`
+  and `P_TIMER2` (C5; before this the keyboard was trusted because POKEY
+  had loaded the image, which proves its serial port only), the console
+  keys by `P_GTIA`, the sticks by `PIABAD` (`piachk`). Run at each image's
+  boot (`boot.asm`) and by the boot disk's menu piece at its power-on start
+  on an 8K machine; the boot disk's pieces carry the byte in their shared
+  page ($0800). Not in the images with no room (`NOINOK`: `diag-8k-01-ram`
+  and its part 2, `-02-rom`, `-03-input`, `-04-ports`, `-06-video`,
+  `diag-8k-memtest`, their disk-set copies, the boot disk's RAM8 and ROM
+  pieces, the cartridge's long memory test), which read as before: the
+  three-ways plan's Tasks 6-8 make that room.
+- **The sample** (`insamp.asm`, shared by `inboot` and `inset`): as before
+  (every 256 lines, up to 123 looks, the friendly warning), each stick by
+  its own port. In: `INSTAT`, and `INOK`'s bits 0-3 the groups to look at.
+  Out: `INSTAT` less the groups held now, their held bits set, and `INOK`
+  from it (bit 0 the keyboard, 1 the console keys, 2 either stick; the
+  names of those down in bits 3-7). **A worn stick**: a port seen down
+  keeps the looks going, though nothing is down at one, to the closing 31
+  (0.5 s); down in one of those it is held. A press let go is not down in
+  them (the looks end at the 32nd from the end, so a stick's go-on press
+  costs up to 1.5 s there). A worn stick whose contact is open at the first
+  look is not seen (nothing down: no looks, a good machine's start takes no
+  longer), and the dead test's sample is one look: those the readers meet.
+- **The readers.** `joyc` (`report.asm`, every prompt's stick) reads the
+  sticks while `INOK` bit 2 is set, and each port only while its own
+  `INSTAT` bit is: a held or worn stick is dropped alone, the other still
+  answers. `held` (the RAM test's row 21) says `STICK` for either port's
+  held bit. The long memory test's R (`mtagain`) clears BSS $40-$CD, keeping
+  `INSTAT` and `PIABAD`.
+- **Rooms** (bytes free, before -> after): the cartridge's bank 0 96 -> 54
+  before its font (95 after it, 92 before: `held` is shorter), bank 1 541
+  -> 525, bank 2 1,146 -> 1,130, test 2's 612 -> 487 (`inboot`, the
+  sample), test 7's 2,209 -> 2,193; SPKBK2 1,978 -> 1,914. A tape or disk
+  image with the start test takes about 235 bytes more (`P_TIMER2` most of
+  it; `diag-16k-02-system` 566 -> 331 free), which is one page more in each
+  (`diag-8k-05-sound`, the 16k tapes, `diag-32k-xl-xe`, `diag-controls`,
+  the disk set's 16K sound disk: a tape record, about 5 s of tape; the boot
+  disk's RAM16, MENU and MEM pieces 2 sectors each, 496 of its 720 in use);
+  a piece without it 16 (`joyc`).
+- **Checks** (`tools/controls.py`'s `status`): `3w-handoff-key`, `-con`,
+  `-stick1`, `-stick2` (the group held as the dead test samples it and let
+  go at 8 s, before the hand-over: at the suite's RAM summary its way does
+  nothing, another's plays the tones, the other stick's for a stick;
+  `INSTAT` and `INOK` as handed); `3w-start-<image>` and `-gtiaout` for
+  each image with the start test (stick 1 held, or GTIA out: `INSTAT` $4B
+  or $0D, `INOK` $07 or $05); `3w-worn-stick1` (stick 2's way with stick 1
+  worn: green with the readers' tasks, as `3w-held-stick1` and `-stick2`).
+  The mutant, `inboot` without its `AND INSTAT`: the four `3w-handoff-*`
+  fail.
+
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
 The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:
@@ -5478,8 +5584,8 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
 |---|---|---|
 | 0 | the keyboard (SKSTAT, KBCODE, IRQST's latch) | POKEY's IRQST reads its idle bits (`P_POKEYQ`) and timer 2 runs out (`P_TIMER2`): call C5, the dead test's rule (a dead timer 4 keeps it) |
 | 1 | the console keys and fire (CONSOL, TRIG0-1) | GTIA's console port answers (`P_GTIA`, Task 13's) |
-| 2 | the sticks (PORTA) | the PIA's boot probe passed (`PIABAD` 0) |
-| 3-7 | held at the boot: START, SELECT, OPTION, FIRE, KEY | (a stick held: bit 2 clear with `PIABAD` 0, until `chipchk`) |
+| 2 | the sticks (PORTA), either port | the PIA's boot probe passed (`PIABAD` 0); each port's own bit is `INSTAT`'s 2 and 3 (above) |
+| 3-7 | held at the boot: START, SELECT, OPTION, FIRE, KEY | (a stick held: `INSTAT`'s bits 6 and 7) |
 
 - **Set at the boot.** Bank 0's `boot.asm`, right after its PIA probe
   (`bp_x`), calls test 2's bank's `inboot` (`chipchk.asm`, where the

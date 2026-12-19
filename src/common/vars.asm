@@ -92,8 +92,9 @@ INOK	= BSS+$D7	; the input groups the program may read (INOKS,
 			; sticks (the PIA proved: PIABAD 0). A group held at
 			; the boot's sample (F4) has its bit clear and its
 			; names in bits 3-7: START, SELECT, OPTION, FIRE, KEY
-			; (a stick held: bit 2 clear with PIABAD 0, until
-			; chipchk). S2PAGES' place: the 8k tapes' loader alone
+			; (a stick held: INSTAT's bits 6-7). Bit 2 is either
+			; stick: each port's own bit is INSTAT's (below; the
+			; three-ways plan's Task 2b). S2PAGES' place: the 8k tapes' loader alone
 			; uses that (NOINOK there); the long memory test's
 			; mtagain leaves it alone
 L2MSG	= BSS+$D8	; 2: why stage 2 didn't run (0 = it did / not tried)
@@ -163,6 +164,24 @@ PIABAD	= AIABAD+$0F	; 1: the suite's PIA check at its boot found the PIA
 			; merr writes, by bank (1-9): cleared with BSS (the
 			; boot, again) and set again there. (Not a byte of its
 			; own: every other byte of the page is some program's)
+INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
+			; plan's Task 2b), a group a bit: bit 0 the keyboard
+			; trusted, 1 the console keys and fire, 2 stick 1, 3 stick
+			; 2 (each port by itself: a held or worn stick is dropped
+			; alone, the other still answers: joyc); bits 4-7 the same
+			; four held at a sample. The cartridge's comes from the
+			; dead test (its s2_hd; the same byte, BSS $0800: boot.asm
+			; carries it over its clear), ANDed with the boot's own
+			; probes (inboot), so the suite never reads a group the
+			; dead test found bad or held; a tape's or disk's is its
+			; own start test's (inset). Then the sample (insamp.asm)
+			; drops what is held now and sets INOK from it. AIABAD's
+			; entry 14 (as PIABAD its 15): tape 2's R keeps both
+	.ifdef ROM
+	.if INSTAT<>$0800+INSTATO
+	.error "INSTAT: the cartridge's BSS is not the dead test's page ($0800)"
+	.endif
+	.endif
 
 ; Zero page, used only after low RAM passes.
 PTR	= $80

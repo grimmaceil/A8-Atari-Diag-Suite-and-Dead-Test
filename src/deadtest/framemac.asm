@@ -261,7 +261,23 @@ STK_START = 1			; START (CONSOL bit 0)
 STK_FIRE = 2			; fire on either stick (TRIG0, TRIG1)
 STK_KEY	= 4			; a key (SKSTAT bit 2)
 STK_STICK = 8			; stick 1 (port A's bits 0-3)
+STK_STICK2 = $10		; stick 2 (port A's bits 4-7; the three-ways plan's
+				; Task 2b: each port by itself)
 STK_CON	= STK_START|STK_FIRE	; (the console's go-on group: START and fire)
+; INSTAT: the input status the suite starts from (the three-ways plan's Task
+; 2b; Mike: "the dead test needs to hand off to the diag suite the input
+; status and the diag able to ignore bad inputs"): in bank 1's page too
+; (hw.asm's INSTATO: $08CE, past the work map's bytes and below stage A's
+; RAM code, which ramcode.asm's WORKSPAN lines keep clear; the suite's BSS
+; byte, vars.asm), written each round with R_STUCK by SPKBK2's s2_hd, bank 1
+; proved (F5), and not again: a hand-over is always later in that round
+; (every bank that goes on is entered after s2_hd), and a chip lost since is
+; the suite's boot's own probes' to find (chipchk.asm's inboot ANDs them in).
+; Bit 0 the keyboard trusted (POKEY there, its timer 2 running, P_POKEYQ:
+; C5), 1 the console keys and fire (P_GTIA), 2 stick 1, 3 stick 2 (P_PIAF,
+; not a bad-PIA round); a group held at the sample has its held bit, 4-7,
+; and not its trust.
+INSTAT	= $0800+INSTATO
 ; R_PLAYS: the round's plays of its code with GTIA's console port not
 ; answering (the flow-first plan's Task 15, ruling F6: no picture, so after
 ; three the run goes on by itself): in bank 1's page beside R_STUCK
