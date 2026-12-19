@@ -271,6 +271,21 @@ The other chips' faults (the dead test's chip checks):
                            flow-first plan's Task 14, review I1: rdisp took a
                            SELECT down at one read and up at the next for a
                            go-on press)
+  --joybounce PORT:MS      a worn stick in port PORT (1 or 2), as the fault
+                           core's: a pressed contact (--joy) opens at
+                           random, each of the port's four lines for itself,
+                           the choice new every MS ms (a power of two, 1 to
+                           128); a worn stick never presses by itself. The
+                           choice comes from the time alone (no generator's
+                           state: a run's other noise is as without it).
+                           The three-ways plan's Task 2 (the fault scout's
+                           IN11, IN12: stick 2 answers for a worn stick 1)
+  --kbdead                 the keyboard dead, POKEY answering (its cable
+                           out, the scout's IN3): no --kb, --key or --auto
+                           press ever comes (SKSTAT, KBCODE and IRQST as
+                           with no key)
+  --condead                the console keys dead, GTIA answering (IN5): no
+                           --con or --pick press comes; fire is not theirs
   --piaa0 LEVEL           address line A0 doesn't reach the PIA (its RS1,
                            pin 35, open or stuck): the pin is at LEVEL, 0 or
                            1, whatever A0 is, so $D300 = $D301 and $D302 =
@@ -809,6 +824,8 @@ class Atari:
         self.nopialine = 0       # --nopiaat: the same for the PIA
         self.piadead = False
         self.conbounce = None    # --conbounce: [first line, end line, the key's bit, down now]
+        self.joybounce = None    # --joybounce: (lines a choice holds, the port's PORTA shift: 0 or 4)
+        self.deadin = ()         # --kbdead, --condead: the kinds of press that never come
         self.piaglitch = None    # --piaglitch: the line from which its one misread comes
         self.piaglitchk = 'back'     # (and which read: back, store or ctl)
         self.ddrb4 = None        # (--piaglitch: the CPU cycle of DDRB's last write of $04)
@@ -1133,6 +1150,8 @@ class Atari:
         return out
 
     def press(self, at, kind, value=None, secs=0.25):
+        if kind in self.deadin:  # --kbdead, --condead: the contact never makes
+            return
         self.presses.append((at, at + int(secs * 1000 * LINES_PER_MS), kind, value))
 
     @property
@@ -1345,7 +1364,7 @@ class Atari:
                 last = [e for e in self.presses if e[2] == 'KB' and e[0] <= ln]
                 if last:
                     self.kbcode = max(last)[3]
-                return self.kbcode
+                return self.kbcode | (0x80 if self.active('CONTROL') else 0)   # (--kb CONTROL)
             if a == 0xD20A:
                 if self.pokeydead:
                     return 0xFF
@@ -1382,6 +1401,9 @@ class Atari:
                 v = 0xFF
                 for bit in self.active('JOY'):
                     v &= ~bit
+                b = self.joybounce       # --joybounce: the worn port's pressed contacts open
+                if b:                    # at random, the choice from the time alone
+                    v |= ((self.line // b[0]) * 2654435761 >> 13 & 15) << b[1]
                 # port A by its pins (the docstring): a held direction reads 0
                 # whatever DDRA and the output register hold; an output
                 # driving 0 reads 0
@@ -2465,7 +2487,9 @@ def _main():
     ap.add_argument('--xejunk', action='store_true',
                     help='130XE: extended RAM holds random bytes at power-on, as real RAM does')
     ap.add_argument('--pal', action='store_true')
-    ap.add_argument('--kb', default='', help='CODE:SECS[:HOLD],...  a key by its KBCODE (hex), e.g. BE:2:8 = CTRL+S from 2 s for 8 s')
+    ap.add_argument('--kb', default='', help='CODE:SECS[:HOLD],...  a key by its KBCODE (hex), e.g. BE:2:8 = CTRL+S from 2 s for 8 s; '
+                    'SHIFT, CONTROL or BREAK for CODE: that key alone (SKSTAT bit 3; bit 7 of the '
+                    "KBCODE that comes meanwhile; IRQST's BREAK bit, at its press)")
     ap.add_argument('--busnoise', action='store_true',
                     help='400/800: $C000-$CFFF (nothing there) reads back random bytes')
     ap.add_argument('--key', default='', help='seconds at which a key is pressed, e.g. 3,30')
@@ -2566,6 +2590,13 @@ def _main():
     ap.add_argument('--conbounce', default=None, metavar='KEY:SECS:MS',
                     help="a console key's contact bouncing: for MS ms from SECS each CONSOL "
                     'read finds its line flipped from the read before (down first)')
+    ap.add_argument('--joybounce', default=None, metavar='PORT:MS',
+                    help='a worn stick in port PORT (1 or 2): a pressed contact opens at random, '
+                    'the choice new every MS ms (a power of two, 1 to 128); it never presses by itself')
+    ap.add_argument('--kbdead', action='store_true',
+                    help='the keyboard dead, POKEY answering: no key press ever comes')
+    ap.add_argument('--condead', action='store_true',
+                    help='the console keys dead, GTIA answering: no --con or --pick press comes')
     ap.add_argument('--piaa0', type=int, default=None, choices=(0, 1), metavar='LEVEL',
                     help="A0 doesn't reach the PIA (its RS1, pin 35, at LEVEL 0 or 1): "
                     '$D300 = $D301, $D302 = $D303')
@@ -2617,7 +2648,8 @@ def _main():
                     help='console keys pressed, e.g. START:52,SELECT:60 (seconds)')
     ap.add_argument('--joy', default='',
                     help='joystick 1, e.g. DOWN:52,FIRE:60 (UP, DOWN, LEFT, RIGHT, FIRE; seconds[:hold]); '
-                    "FIRE2: stick 2's fire (TRIG1)")
+                    "FIRE2: stick 2's fire (TRIG1); S2UP, S2DOWN, S2LEFT, S2RIGHT: stick 2 "
+                    "(PORTA bits 4-7)")
     ap.add_argument('--diskerr', default='',
                     help='.atr: SECTOR[:TIMES],... sectors that fail to read (once, or TIMES times)')
     ap.add_argument('--bss', type=lambda x: int(x, 0),
@@ -2832,6 +2864,14 @@ def _main():
         if a.nogtia:
             ap.error('--nogtiaat: GTIA out from SECS on; --nogtia is from power-on')
         hw.nogtialine = to_line(a.nogtiaat)
+    if a.joybounce:
+        port, ms = a.joybounce.split(':')
+        if int(ms) not in (1, 2, 4, 8, 16, 32, 64, 128):
+            ap.error('--joybounce PORT:MS: MS a power of two, 1 to 128')
+        hw.joybounce = (to_line(int(ms) / 1000), {'1': 0, '2': 4}[port])
+    hw.deadin = ('KB', 'SHIFT', 'CONTROL', 'BREAK') * a.kbdead + ('CON',) * a.condead
+    if a.kbdead:
+        hw.keys.clear()                    # (--key's)
     if a.conbounce:
         key, at, ms = a.conbounce.split(':')
         hw.conbounce = [to_line(at), to_line(at) + to_line(float(ms) / 1000),
@@ -2907,6 +2947,9 @@ def _main():
         hw.skctl = 0x03                    # no SIO before a cartridge: the OS's 3
     for k in (x for x in a.kb.split(',') if x):
         c, t, *h = k.split(':')
+        if c.upper() in ('SHIFT', 'CONTROL', 'BREAK'):     # that key alone (active()'s kinds)
+            hw.press(to_line(t), c.upper(), None, float(h[0]) if h else 0.25)
+            continue
         hw.press(to_line(t), 'KB', int(c, 16), float(h[0]) if h else 0.25)
     if a.osrom:
         hw.osrom = Path(a.osrom).read_bytes()
@@ -3141,7 +3184,8 @@ def _main():
         key, at, *h = kv.split(':')        # KEY:SECS[:HOLD]
         key = key.upper()
         hw.press(to_line(at), key if key in ('FIRE', 'FIRE2') else 'JOY',
-                 {'UP': 1, 'DOWN': 2, 'LEFT': 4, 'RIGHT': 8, 'FIRE': 1, 'FIRE2': 1}[key],
+                 {'UP': 1, 'DOWN': 2, 'LEFT': 4, 'RIGHT': 8, 'FIRE': 1, 'FIRE2': 1,
+                  'S2UP': 0x10, 'S2DOWN': 0x20, 'S2LEFT': 0x40, 'S2RIGHT': 0x80}[key],   # stick 2: bits 4-7
                  float(h[0]) if h else 0.25)
     diskerr = {}
     for kv in (x for x in a.diskerr.split(',') if x):

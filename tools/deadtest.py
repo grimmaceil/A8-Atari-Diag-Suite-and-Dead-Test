@@ -7392,6 +7392,13 @@ CHECKS = {
 # a count in a chip's latch is flow state in a chip under test). Ruling
 # T15-1 (Task 15's fix round 1) cured them by hand: with bank 1 not proved
 # SELECT, or stick down, is the next round; the two checks press it: none.
+# The three ways (ruling R-3W): the checks tools/controls.py makes from its one table (the
+# dead test's prompts D1-D10, a held input, a chip or two out): 3w-..., none named above
+import controls   # noqa: E402
+_3W = controls.checks('deadtest')
+assert not set(_3W) & set(CHECKS)
+CHECKS.update(_3W)
+
 KNOWN_GAPS = {
     # (The flow-first plan's Task 12 pinned two more, GTIA out with no RAM on
     # a varying bus, wd-nogtia-words and -xe: the tune's tick read SELECT's

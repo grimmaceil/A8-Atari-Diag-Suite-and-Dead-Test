@@ -6224,7 +6224,7 @@ These came from the author's direction over the sessions:
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
 | `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
-| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cosimproof.py` and `cosimtable.py` (the lockstep run against the A8PicoCart fork's hardware log, row by row, on the bench, and its table: [the proof](#cycle-exact-mode)), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkvoice.py` (the words' recordings, Kokoro's: outside the build), `mkwords.py` (the words' bytes), `docshots.py`, `gen_kbmap.py` |
+| `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `controls.py` and `controls_times.json` ([the three ways' checks](#the-three-ways-checks-toolscontrolspy)), `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cosimproof.py` and `cosimtable.py` (the lockstep run against the A8PicoCart fork's hardware log, row by row, on the bench, and its table: [the proof](#cycle-exact-mode)), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkvoice.py` (the words' recordings, Kokoro's: outside the build), `mkwords.py` (the words' bytes), `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |
 | `docs/design/Atari-diag-cassette-scope.md` | the design: constraints, feedback, sets, the ROM table, open items |
 | `docs/design/Atari-diag-disk-scope.md` | the disk set's design (and, at the tag `v0.11`, the executables') |
@@ -6295,6 +6295,19 @@ cycles a scan line and a floating bus. It models:
   read finds that key's line the other way from the read before (down
   first), so two reads a few cycles apart disagree; after, as `--con`
   has it (`in-bounce-select*`)
+- the inputs the fault scout found unmodelled (the three-ways plan's Task
+  2; `docs/superpowers/specs/2026-12-19-fault-core-scout.md`): stick 2's
+  directions (`--joy S2UP|S2DOWN|S2LEFT|S2RIGHT:SECS[:HOLD]`, PORTA bits
+  4-7); a worn stick, as the fault core's (`--joybounce PORT:MS`: a
+  pressed contact of that port opens at random, each line for itself, the
+  choice new every MS ms, a power of two from 1 to 128; it never presses
+  by itself; the choice comes from the time alone, so a run's other noise
+  is as without it); SHIFT, CONTROL or BREAK alone (`--kb
+  SHIFT|CONTROL|BREAK:SECS[:HOLD]`: SKSTAT bit 3; bit 7 of the KBCODE that
+  comes meanwhile; IRQST's BREAK bit at its press); the keyboard dead
+  with POKEY answering (`--kbdead`: no key press ever comes) and the
+  console keys dead with GTIA answering (`--condead`: no `--con` or
+  `--pick` press; fire is not theirs)
 - GTIA's collisions: P0PF-P3PF read $04, PF2's bit, once that player's
   GRAFPn is written nonzero with ANTIC's DMA on (every screen here is
   ANTIC mode 2 text, which is hi-res: Altirra's `gtia.cpp`, its sprite
@@ -7755,6 +7768,44 @@ no RAM. The 8 Mbit image: `map-8mbit-layout` checks every bank is the
 from bank 127 as an older 8 Mbit MaxFlash does (`.car` type 42, made
 before the checks). Its own file, so the dead test's suite stays as it
 was.
+
+### The three ways' checks (`tools/controls.py`)
+
+Ruling R-3W (`docs/superpowers/specs/2026-12-19-three-ways-design.md`):
+every function a prompt offers is answered by one key, one console key and
+one stick direction on either port. `tools/controls.py` holds that as one
+table and makes the checks from it; `deadtest.py`, `carttest.py` and
+`disktest.py` each add `controls.checks('<suite>')` to their `CHECKS`.
+
+- `MAP`: function -> (KBCODE, CONSOL bit, PORTA nibble bit), the spec's
+  table. `PROMPTS`: the inventory's 27 prompt places (D1-D10, S1-S17), each
+  with the functions it offers, the effect a check looks for, and the ways
+  the spec's "Where three can't be" leaves out. `NEVER`: the fault scout's
+  never-run combinations (not simulated).
+- `WALKS`: how a prompt is reached: an image, its simulator options and
+  the steps to it, each (prompt, the text that says it is up, the function
+  or digit that leaves it). The times are measured, not written:
+  `python tools/controls.py --times [WALK ...]` runs each walk step by step,
+  finds when each step's text first shows, picks the press time (the text
+  still up, no sound and no screen-off write from 0.5 s before to 1.6 s
+  after, so a sound or a dark screen after the press is the press's; an
+  odd second for the suites' 2 s looks) and notes what the walk's own
+  press did within 1 s. They are kept in `tools/controls_times.json`.
+  **A task that moves a prompt in time (a longer boot, a new input test, a
+  moved piece) measures its walks again** and commits the file; a walk
+  with no times makes no checks, and `python tools/controls.py --list`
+  names it, with every prompt's walks and the checks counted by kind.
+- The checks: `3w-<ID>[.<walk>]-<fn>-<way>` (one way of one function: the
+  press and its effect within 1 s; way `key`, `con`, `s1`, `s2`);
+  `...-<chip>out[-xl|-xe]` (another chip out, this way still acts: the
+  400/800's random bus, `--emptyread noise`, and the XL/XE's $FF one; the
+  image's first prompt only, the rest being the same code); `...-noalias`
+  (every input the prompt has no function for, pressed together: a plain
+  key, fire 1 and 2, the other console keys and directions: nothing
+  happens); `3w-held-<input>` (held from power-on, another chip's way
+  still goes on; `stick1`, `stick2`: the other stick's); `3w-out-<chip>
+  [-<chip>][-xl]` (the chips out from power-on, the ways left pressed in
+  turn: the results page).
 
 ## The MiSTer fault core
 

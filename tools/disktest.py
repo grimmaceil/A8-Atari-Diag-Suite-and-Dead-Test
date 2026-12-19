@@ -484,6 +484,25 @@ STEP = 2
 IMAGES = {stub_disk: BUILD / 'disktest-stub.atr', real_disk: BUILD / 'diag-disk-fast.atr'}
 
 
+def built(name):
+    """The maker of build/NAME for a generated check: the boot disk's, or one that makes
+    nothing (a disk of the set: build.py's own, as it is in build/)."""
+    path = BUILD / name
+    for make, p in IMAGES.items():
+        if p == path:
+            return make
+    IMAGES[make := lambda: path] = path
+    return make
+
+
+# The three ways (ruling R-3W): the checks tools/controls.py makes from its one table (the
+# boot disk, the disk set), each image by its name in build/
+import controls   # noqa: E402
+_3W = controls.checks('disktest')
+assert not set(_3W) & set(CHECKS)
+CHECKS.update({n: (built(i), a, w) for n, (i, a, w) in _3W.items()})
+
+
 def one(name, image, args, want):
     """Run one check on its image and print its block: the misses, counted.
     An option '@PIECE:...' names a piece's first sector (piece_sector).

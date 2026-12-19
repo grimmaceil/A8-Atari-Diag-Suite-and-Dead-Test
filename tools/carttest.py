@@ -1927,6 +1927,12 @@ CHECKS = {
     'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'],
                                [(150, 'PASSES 2'), (150, '!ENDING AFTER PASS')]),
 }
+# The three ways (ruling R-3W): the checks tools/controls.py makes from its one table (the
+# cartridge's suite, the tapes): 3w-..., none named as a check above
+import controls   # noqa: E402
+_3W = controls.checks('carttest')
+assert not set(_3W) & set(CHECKS)
+CHECKS.update(_3W)
 
 
 
