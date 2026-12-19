@@ -114,6 +114,8 @@ words on the speaker, the final review), and takes their colour table and the sp
   Task 10 was built early, as the POKEY-out plan's P1.
 - **On `_diag`:** v0.16.26 (Task 18: every test ends by an input that works). Task 19 is built,
   not yet deployed: the next deploy is v0.16.27.
+- **Branch `romloop` (bench work, not deployed):** the ROM phase reads in a loop a page: 59 read
+  banks are three, 67 banks free (Mike's "It's a lookup table!", for the audio's room); report `.superpowers/sdd/2026-12-01-flow-first/task-RL-report.md` (in that worktree).
 - **Next:** Task 19's review and deploy (v0.16.27), then Tasks 20-22: test 1 with the PIA bad,
   the suite's picture and GTIA, done. For Mike's hands (Task 19, the tapes and disks; the
   MiSTer, or his 800 and 800XL by SIO2PC): the 32k+ tape with "GTIA out" on a 400/800 setting:

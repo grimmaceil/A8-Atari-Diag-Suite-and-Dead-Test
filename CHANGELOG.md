@@ -7,6 +7,17 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The ROM phase reads each ROM page in a loop: 56 cartridge banks
+    free** (branch `romloop`, bench work, not yet deployed; Mike: "It's a
+    lookup table!"). The no-RAM ROM phase read every OS ROM byte with
+    three instructions of its own, 59 banks of them; it reads each 256-byte
+    page in a loop now, three banks for every turn. Every line, every word
+    and every chip it names are as they were (the same CRC-8s: the loop
+    works them out bit by bit, which gives the tables' values for every
+    byte). It takes longer: each XL/XE ROM line comes about 0.6 s later
+    than before (the screen off while it reads), a 400/800's 0.1-0.35 s.
+    Test 1's own check of the cartridge counts 35 banks (91 before), about
+    8 s. 67 banks are free (11 before).
   - **The tapes and disks read a key only after its chip answers, where
     they have room** (v0.16.27; the flow-first plan's Task 19: review I10,
     Tasks 17 and 18 carried to them). As each program starts it asks GTIA's

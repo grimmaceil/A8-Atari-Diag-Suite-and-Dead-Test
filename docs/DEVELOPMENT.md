@@ -263,11 +263,11 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run from bank 4 to bank 110, test 2's (`KBBK`), with the
-chip probes, is 111, the dead test's speaker bank (`SPKBK`) 112, the
-bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 113 and 114, the speaker's
-second (`SPKBK2`) 115 and test 7's (`SYSCBK`) 116 in this build; banks
-117-127 hold the tail alone)
+test's banks run from bank 4 to bank 54, test 2's (`KBBK`), with the
+chip probes, is 55, the dead test's speaker bank (`SPKBK`) 56, the
+bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 57 and 58, the speaker's
+second (`SPKBK2`) 59 and test 7's (`SYSCBK`) 60 in this build; banks
+61-127 hold the tail alone: the ROM-loop task, below)
 and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
@@ -334,8 +334,8 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   cycles they took. Test 1's self-check counted this bank twice, as the
   chips' bank and as test 2's (BB1 kept the count as it was), then the
   speaker's; since the flow-first plan's Task 18 test 7's bank (`SYSCBK`)
-  takes the chips' bank's place in the count (91 banks, as since Task 13's
-  seventh plain bank). Bytes free: bank 1 541, bank 2 1,146,
+  takes the chips' bank's place in the count (35 banks since the ROM-loop
+  task's three read banks; 91 from Task 13's seventh plain bank to then). Bytes free: bank 1 541, bank 2 1,146,
   test 2's 612 before the font, test 7's 2,209 (Task 18: test 7 out of bank
   2, `chipchk` a page on here; 711, 29 and 868 after Task 17). (It
   moves with the word banks: the build prints its number, and every check
@@ -467,18 +467,47 @@ tail):
 | 4-8 | the dead test (above) |
 | 9-19 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
 | 20 | the go bank (`RIDB_GO`, `mkrread.py`'s `gosource`): the first steps of all seven ROM turns, picked by A = the turn's number (BB2, below); `RIDFB_<T>` of each of them. 6,065 bytes, 1,871 free |
-| 21-79 | its other read banks (`tools/mkrread.py`, `RIDB_<name>`: each ROM turn's own from `RIDB_<T>_1`, the XL/XE turns' shared chains, `RIDB_XSH_<i>`; the last five, 75-79, the machine test's, `RIDB_MCH_<i>`) |
-| 80 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
-| 81 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
-| 82-88 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0, 41 lines, OF0+ANT+GTI+PIA, 35, and POK, 15: seven since the flow-first plan's Task 13, `PS_KEYS`'s `P_GTIA`s; six from BB1 to then). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
-| 89-110 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 22 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 111 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 112 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 113 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 114 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 115 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2). No font, no display list: entered with the screen off |
-| 116 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 91, and its time as before) |
-| 117-127 | free (11) |
+| 21-23 | its other read banks, R0-R2 (`tools/mkrread.py`: the ROM-loop task, below): the units of every ROM turn, the XL/XE turns' shared ones (`XSH`) and the machine test's (`MCH`, R0's first: RIDGO's way in), several to a bank, each picked by A = its number (`RIDB_<unit>` its bank, `RIDU_<unit>` its number; a unit `<T>_<i>`, from `<T>_1` after the go bank). 6,640, 6,190 and 6,736 bytes of 7,936 |
+| 24 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
+| 25 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
+| 26-32 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OD8+OE0, 41 lines, OF0+ANT+GTI+PIA, 35, and POK, 15: seven since the flow-first plan's Task 13, `PS_KEYS`'s `P_GTIA`s; six from BB1 to then). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
+| 33-54 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 22 banks (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 55 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 56 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 57 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 58 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 59 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2). No font, no display list: entered with the screen off |
+| 60 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task) |
+| 61-127 | free (67) |
+
+The ROM-loop task (branch `romloop`) freed 56 banks. The ROM phase's
+read banks held each ROM byte's read as its own three instructions,
+`EOR $hhll / TAX / LDA table,X`, 7 bytes for one byte of ROM, 1,090 a
+bank: 59 banks (21-79). A loop needs a register more than those three
+take, and with no RAM all four are in use: A the CRC, Y what the turn
+keeps (p1, a candidate k, turn and k), S bank 1's mask (the RAM test's,
+read again by the turns and the next round), X the table's index. So the
+loops run the CRC by its bits, A alone (`logic.asm`'s `RMCRC`, the
+machine test's since D3: `eor page,x`, eight `asl / bcc / eor #poly`,
+`inx / bne`), X the byte index, Y and S untouched: 46 bytes a 256-byte
+page. The bits are the tables' CRC for any byte (`rid_t1`, `rid_t2` are
+the bit-wise CRC of their index: `mkrread.py --check` compares all 256
+entries of each), so every candidate's CRC-8s in `romid.asm` and every
+line and word stay as they were. The cost is time: about 53 cycles a
+byte against about 10, with the screen off as before: an XL/XE turn
+reads 24K (its key region's p2 and the shared units' six) and its line
+comes about 0.6 s later than it did (the round's four XL/XE turns 0.68,
+1.26, 1.85 and 2.44 s later, simulator, XL3); a 400/800 turn 0.14-0.35 s
+(BUS800). The units are packed several to a bank, so a bank is entered
+with A = the unit's number there (XBANK keeps A): the end macros
+(`R8GO`, `RXGO`, `R8KEY2`, `RXKEY`, `RXCMP`, `RMP1`, `RMKEY`) load
+`RIDU_<next>` and `RIDB_<next>` where they loaded 0 and the next bank;
+the machine test's first unit is R0's unit 0, entered by RIDGO with A = 0
+as before. Test 1's self-check covers 35 banks (91 before): about 13 s
+shorter. A build for bench work can use a shorter ROM list
+(`ATARI_ROMLIST=<file> python tools/mkromid.py`, then build; the
+whole list's tables back by running it again without it, byte for byte,
+before any commit or deploy).
 
 The bank-budget study's BB1 freed three banks with no
 change to what anything does: the "hello" went from bank 4 into the
@@ -3948,11 +3977,13 @@ before the hold).
   `DEADCODE` 85, one bank's time more, 0.23 s, and the bench passed with
   it; `self-poke-plain` changes a byte of the last plain bank;
   the words are data; the "hello" is in the speech bank since BB1, so
-  inside its CRC32): 91 banks with the suite's three, the chips' bank
-  (`CHIPBK`, D3's FX5: test 2's since BB1, 111 in this build, so read
-  twice),
-  test 2's (`KBBK`, 111: D3's FX9) and the dead test's speaker bank
-  (`SPKBK`, 112, the last checked: the flow-first plan's Task 1), 20 s
+  inside its CRC32): 35 banks with the suite's three since the ROM-loop
+  task (91 before: its 59 read banks are three now), the chips' bank
+  (`CHIPBK`, D3's FX5: test 2's since BB1, 55 in this build, so read
+  twice; test 7's in that place since Task 18),
+  test 2's (`KBBK`, 55: D3's FX9) and the dead test's speaker bank
+  (`SPKBK`, 56, the last checked: the flow-first plan's Task 1), about
+  8 s since the ROM-loop task (20 s before)
   of them on the
   8 Mbit (its line from 76.15 s after power-on in the simulator,
   measured with SPKBK counted, before Task 13's seventh plain bank: a
@@ -3962,22 +3993,24 @@ before the hold).
   [The ROM test's self-check](#the-rom-tests-self-check)).
 
 `tools/mkrread.py` makes the read banks from `build.py`'s `RIDREAD`
-(each ROM turn's steps, and `XSH`, the XL/XE turns' shared chains, and
-`MCH`, the machine test, which have no turn of their own): `Go(macro)`, a
-ROM turn's first steps, all of them in the go bank behind its dispatch
-(`gosource`; the turn's own banks are numbered from 1 then);
-`U1(lo, hi)` and `U2(lo, hi)`, p1 or p2 of the
-ROM bytes lo..hi-1, unrolled; `End(macro, room)`, a `logic.asm` macro run
-after the bank's reads, room its bytes (its code and the tables it
-names). One MADS source per bank, `build/rread-<name>.asm`: up to `CAP`
-(1090) ROM bytes a bank, fewer before an end step; a bank ends `ldx
-#<next> / jmp XBANK` with A, the CRC, kept. A change of polynomial needs
-an end step between (A starts from $00 only after one); a bank must fit
+(`MCH`, the machine test, first, then each ROM turn's steps, and `XSH`,
+the XL/XE turns' shared units; `MCH` and `XSH` have no turn of their
+own): `Go(macro)`, a ROM turn's first steps, all of them in the go bank
+behind its dispatch (`gosource`; the turn's own units are numbered from 1
+then); `U1(lo, hi)` and `U2(lo, hi)`, p1 or p2 of the ROM bytes lo..hi-1,
+whole pages, a loop a page (`RMCRC`); `End(macro, room)`, a `logic.asm`
+macro run after the unit's reads, room its bytes (its code and the tables
+it names). A unit is a run of reads of one polynomial and its end step
+(or an end step alone: `RMC0`), `<T>_<i>`; the units are packed in order,
+as many to a bank as fit, `build/rread-R<j>.asm`, each bank's dispatch a
+compare for each unit but its first. A change of polynomial needs an end
+step between (A starts from $00 only after one); a bank must fit
 $A000-$BEFF (`CODEMAX`, the self-check's range), or the build stops. Each
 bank includes `romid.asm`, whose tables are each under a guard
 (`RID_NEED_<label>`, set by `RIDNEED` in the macros), so it holds only
 the tables its code names. `python tools/mkrread.py --check` tests the
-splitting rules on made-up turns.
+splitting and packing rules on made-up turns, and the bits against both
+tables.
 
 **The standalone** (`STANDALONE`, `carts/diag-deadtest.car`/`.rom`, CAR
 type 1): the 8 Mbit's banks 4 and 5 (stage B's and the show bank's) in
@@ -4988,7 +5021,8 @@ reads a chip"). BASIC and the game stay twice.
 ### The skip (the cartridge's count)
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 91 banks, about 20 s) stops at
+cartridge's count of its banks (`selfchk`, 35 banks, about 8 s since the
+ROM-loop task; 91, about 20 s, before) stops at
 START or fire, on a stick in port 1 or 2.
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys

@@ -1439,6 +1439,15 @@ def carlog(out):
             re.findall(r'([\d.]+) s bank (\d+)', m.group(1) if m else '')]
 
 
+def carloga(out):
+    """sim.py's cartridge A: line as [(s, bank, A)] (each bank a write
+    switched in, A the byte written: XBANK's A, which picks a read bank's
+    unit, RIDU_<unit>: the ROM-loop task's packing, tools/mkrread.py)."""
+    m = re.search(r'^cartridge A: (.*)$', out, re.M)
+    return [(float(t), int(b), int(a)) for t, b, a in
+            re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')]
+
+
 def plainbanks():
     """The plain show's banks (build.py's RIDPB_<n>, build/ridbanks.asm:
     the flow-first plan's Task 10); none on a build before it."""
@@ -1707,21 +1716,26 @@ def turns(out):
     machine test's (RIDFB_MCH: the turns from the first again). The seven
     ROM turns' first bank is one, the go bank (RIDB_GO: the bank-budget
     study's BB2), whose every entry starts a turn: which, the bank it
-    hands on to says (the turn's own RIDB_<T>_1, or its display bank
-    straight away: NOT THERE, UNSTABLE, BAD BIT n); None if the log ends
-    in the go bank."""
+    hands on to says (the turn's own first unit, RIDB_<T>_1 with A =
+    RIDU_<T>_1: read banks hold several turns' units since the ROM-loop
+    task; or its display bank straight away: NOT THERE, UNSTABLE, BAD BIT
+    n); None if the log ends in the go bank. The machine test's start is
+    its bank with A = RIDU_MCH_0."""
     syms = ridsyms()
     names = [k[2:] for k in syms if k.startswith('T_')]
     go = syms.get('RIDB_GO')
     first = {syms[f'RIDFB_{t}']: t for t in names if syms.get(f'RIDFB_{t}', go) != go}
     disp = {t: syms[f'RIDTB_{t}'] for t in names if f'RIDTB_{t}' in syms}
-    own = {syms[k]: t for t in names for k in (f'RIDB_{t}_1', f'RIDTB_{t}') if k in syms}
-    stop = {deadbk(), syms.get('RIDFB_MCH')}
+    own = {(syms[f'RIDB_{t}_1'], syms[f'RIDU_{t}_1']): t for t in names
+           if f'RIDB_{t}_1' in syms}
+    own.update({(syms[f'RIDTB_{t}'], None): t for t in names if f'RIDTB_{t}' in syms})
+    mch = (syms.get('RIDFB_MCH'), syms.get('RIDU_MCH_0'))
     res, cur = [], None
-    for t, b in carlog(out):
-        if cur is not None and cur[0] is None:      # (the go bank's turn: named by the next bank)
-            cur[0] = own.get(b)
-        if b == go or b in stop or b in first and (cur is None or first[b] != cur[0]):
+    for t, b, a in carloga(out):
+        if cur is not None and cur[0] is None:      # (the go bank's turn: named by the next unit)
+            cur[0] = own.get((b, a), own.get((b, None)))
+        if (b == go or b == deadbk() or (b, a) == mch
+                or b in first and (cur is None or first[b] != cur[0])):
             if cur is not None:
                 res.append((*cur, t))
             cur = [first.get(b), None] if b == go or b in first else None
@@ -1748,13 +1762,15 @@ def go_hands(turn, prev, t1):
 
 def _go_hands(turn, prev, t1, screens, events, out):
     syms = ridsyms()
-    keys = ('RIDB_GO', f'RIDB_{turn}_1', f'RIDTB_{turn}') + ((f'RIDTB_{prev}',) if prev else ())
+    keys = ('RIDB_GO', f'RIDB_{turn}_1', f'RIDU_{turn}_1', f'RIDTB_{turn}') + (
+        (f'RIDTB_{prev}',) if prev else ())
     if any(k not in syms for k in keys):
         return [f'no {", ".join(k for k in keys if k not in syms)} in build/ridbanks.asm']
-    go, own = syms['RIDB_GO'], syms[f'RIDB_{turn}_1']
+    go, own = syms['RIDB_GO'], (syms[f'RIDB_{turn}_1'], syms[f'RIDU_{turn}_1'])
     disp = {v: k for k, v in syms.items() if k.startswith('RIDTB_')}
-    log = [(s, b) for s, b in carlog(out) if s <= t1]
-    at = [i for i, (s, b) in enumerate(log) if b == own]
+    log = [(s, b) for s, b, a in carloga(out) if s <= t1]
+    at = [i for i, (s, b, a) in enumerate((s, b, a) for s, b, a in carloga(out) if s <= t1)
+          if (b, a) == own]
     miss = [] if at else [f'by {t1} s: RIDB_{turn}_1 (bank {own}) never entered']
     for i in at:
         s = log[i][0]

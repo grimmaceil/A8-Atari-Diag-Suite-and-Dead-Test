@@ -670,9 +670,10 @@ DEADN = 5                       # the dead test's banks: start + stage B, the sh
 # XL turn's number is kept in two bits); a turn's lines are romtext.txt's
 # R<T>. RIDCHIPS: the chip turns (their first bank is their display bank).
 # RIDREAD: the ROM turns' reads (tools/mkrread.py's steps; the macros are
-# src/deadtest/romid/logic.asm's), in banks of their own, and XSH, the XL/XE
-# turns' shared chains, and MCH, the machine test (no turn: no display
-# bank, no T_). Each region's
+# src/deadtest/romid/logic.asm's), as units packed several to a read bank
+# (the ROM-loop task: a loop a page), and XSH, the XL/XE turns' shared
+# units, and MCH, the machine test (no turn: no display bank, no T_),
+# first. Each region's
 # address and length is mkromid.py's REGIONS (rgo, reads); an end step
 # after reads gives its room in bytes (its code and the tables it names,
 # measured, with margin: a bank that overflows still stops the build).
@@ -743,6 +744,12 @@ def xsh():
 # and up to 32 candidates at 15 bytes (24: 886)
 XKEY = 'C0'
 RIDREAD = {
+    # the machine test first (no turn: RIDGO's way in with A = 0, so its first
+    # unit is the first read bank's unit 0: mkrread.chains): p1 and p2 of
+    # $F000-$F7FF (mkromid.py's MACH), RMKEY (the $F000 chip), then RMC0
+    # ($C000-$CFFF, a unit with no reads): the machine's first turn
+    'MCH': [U1(MACH[0], sum(MACH)), End('RMP1', 16),                               # (8)
+            U2(MACH[0], sum(MACH)), End('RMKEY', 128), End('RMC0', 4160)],         # (105, 4128)
     **{t: [xgo(t, r), reads(U2, XKEY), End(f'RXKEY {t},{XKEY}', 1024)] for t, r in XL_TURNS},
     'XSH': xsh(),
     'OD8': [rgo('R8GO', 'OD8', 'D8'), reads(U2, 'D8'), End('R8KEY1 OD8,D8', 64)],   # (40)
@@ -750,11 +757,6 @@ RIDREAD = {
             reads(U1, 'F0'), End('R8WSET OE0,F0', 48)],                             # (33)
     'OF0': [rgo('R8GO', 'OF0', 'F0'), reads(U2, 'F0'), End('R8KEY2 OF0,F0,E0', 128),
             reads(U1, 'E0'), End('R8WSET OF0,E0', 48)],
-    # the machine test (no turn: RIDGO's way in, RIDFB_MCH): p1 and p2 of
-    # $F000-$F7FF (mkromid.py's MACH), RMKEY (the $F000 chip), then RMC0 in
-    # a bank of its own ($C000-$CFFF): the machine's first turn
-    'MCH': [U1(MACH[0], sum(MACH)), End('RMP1', 16),                               # (8)
-            U2(MACH[0], sum(MACH)), End('RMKEY', 128), End('RMC0')],               # (105)
 }
 
 
@@ -775,7 +777,8 @@ def rid_layout(deadbk):
     shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
     banks = [(ridbk + i, t, None) for i, t in enumerate(shown)]
     rb = ridbk + len(banks)
-    banks += [(rb + i, name, src) for i, (name, src) in enumerate(mkrread.chains(RIDREAD))]
+    chain, units = mkrread.chains(RIDREAD)
+    banks += [(rb + i, name, src) for i, (name, src) in enumerate(chain)]
     banks.append((ridbk + len(banks), 'SP', RIDSPEECH))
     banks.append((ridbk + len(banks), 'CON', RIDCON))
     if sorted(t for g in RIDPLAIN for t in g) != sorted(shown):
@@ -795,6 +798,8 @@ def rid_layout(deadbk):
             syms[f'RIDPB_{t[2:]}'] = n
         else:
             syms[f'RIDB_{t}'] = n
+    for u, (i, k) in units.items():   # each unit: its bank, its number there (A)
+        syms[f'RIDB_{u}'], syms[f'RIDU_{u}'] = rb + i, k
     for t, steps in RIDREAD.items():   # (a turn's first steps: in the go bank, RIDB_GO)
         syms[f'RIDFB_{t}'] = syms[f'RIDB_{mkrread.GOBANK}' if isinstance(steps[0], Go)
                                   else f'RIDB_{t}_0']

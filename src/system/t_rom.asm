@@ -854,10 +854,11 @@ xg_end
 ; selfchk, on the cartridge: each code bank's CRC32 of $A000-$BEFF against
 ; the one mkcar.py put in its tail ($BFF6, RCRCAT), by bk_src in low RAM,
 ; which switches the bank in. C set: one fails. Row 5 counts the banks
-; meanwhile (sk_show): the 8 Mbit has 90 (the code banks, the dead test's
+; meanwhile (sk_show): the 8 Mbit has 35 (the code banks, the dead test's
 ; program banks, the chips' bank, CHIPBK, D3's FX5, test 2's, KBBK, D3's
 ; FX9, and last the dead test's speaker bank, SPKBK, the flow-first plan's
-; Task 1: SKBANKS), about 20 s of them. (Since the bank-budget study's BB1
+; Task 1: SKBANKS), about 8 s of them (91 and 20 s until the ROM-loop task
+; made the ROM phase's 59 read banks three). (Since the bank-budget study's BB1
 ; the chips' bank is test 2's, CHIPBK = KBBK: that bank was read twice, so
 ; the count and its time stayed. Test 7's bank, SYSCBK, took that place in
 ; the flow-first plan's Task 18: the count and its time the same.) Row 6 says

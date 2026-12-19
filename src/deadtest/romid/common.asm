@@ -29,10 +29,13 @@
 ; (R8GO, RXGO), so RIDFB_<T> of each of them is this one bank and the
 ; turn's number, in A, says whose steps to run (its dispatch: mkrread.py's
 ; gosource; the bank-budget study's BB2: each turn had a bank of its own
-; for them, RIDB_<T>_0); then each turn's own, RIDB_<T>_<i>, i from 1; the
-; XL/XE turns' shared chains, no turn of their own, RIDB_XSH_<i> from
-; RIDFB_XSH; the machine test's, RIDB_MCH_<i> from RIDFB_MCH), and last
-; the speech bank, RIDSP (romid/rspeak.asm). Every ROM-phase bank is
+; for them, RIDB_<T>_0); then the read banks R0, R1, ... (the ROM-loop
+; task: 59 banks of unrolled reads made three), each holding several
+; units: each turn's own, <T>_<i>, i from 1; the XL/XE turns' shared
+; ones, no turn of their own, XSH_<i>; the machine test's, MCH_<i>, the
+; first: R0's unit 0, RIDFB_MCH), a unit in bank RIDB_<unit> picked there
+; by A = RIDU_<unit>; and last the speech bank, RIDSP
+; (romid/rspeak.asm). Every ROM-phase bank is
 ; entered only at its $A003 (main.asm's phase, or a read bank's or the
 ; speech bank's own), by XBANK:
 ;   a turn's first bank      with Y = 0 and A = the turn's number (T_<T>:
@@ -212,8 +215,9 @@ nt_0	dta RIDNT_XC0,RIDNT_XD8,RIDNT_XE0,RIDNT_XF0
 ; RIDGO: the ROM phase from its first turn: PACTL bit 1 set (in the ROM
 ; phase), then the machine test's first bank (RIDFB_MCH: a read bank, so
 ; the screen off first, as RGCHK does: its display list is not there),
-; with A = 0 (the chain's CRC from $00) and Y = 0. The machine test goes on
+; with A = 0 (unit 0 there: mkrread.py) and Y = 0. The machine test goes on
 ; to the machine's first turn's first bank (logic.asm's RMKEY and RMC0).
+; (A = 0 picks the machine test's first unit: unit 0 of its read bank.)
 ; The border in the OS's crumb as the machine test starts (it reads the OS
 ; ROM: the flow-first plan's Task 3; each turn paints its own, and its
 ; display bank puts the status back when its line shows: turn.asm).

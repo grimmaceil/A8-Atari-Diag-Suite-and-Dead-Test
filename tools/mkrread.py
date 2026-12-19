@@ -1,49 +1,60 @@
 #!/usr/bin/env python3
 """The ROM phase's read banks (the 8 Mbit, no RAM anywhere:
-src/deadtest/romid/common.asm): each ROM turn's steps, as one MADS source per
-cartridge bank. build.py lists the steps (RIDREAD), numbers the banks
-(build/ridbanks.asm: RIDB_<bank name>) and assembles each source.
+src/deadtest/romid/common.asm): each ROM turn's steps as units, packed
+several to a cartridge bank, one MADS source per bank. build.py lists the
+steps (RIDREAD), numbers the banks and units (build/ridbanks.asm: RIDB_<unit>
+the bank a unit is in, RIDU_<unit> its number there) and assembles each
+source.
 
 A turn's steps, in order:
   Go(macro)    a turn's first steps (logic.asm's R8GO, RXGO: the region's own
-               checks, no chain's reads before them), in the go bank: one
-               bank, GO, for every turn's (the bank-budget study's BB2; each
-               had a bank of its own, <turn>_0, mostly empty). The go bank
-               is entered with A = the turn's number (T_<turn>, build/
-               ridbanks.asm) and its dispatch picks the turn's steps
+               checks, no reads of a chain before them), in the go bank: one
+               bank, GO, for every turn's (the bank-budget study's BB2). The
+               go bank is entered with A = the turn's number (T_<turn>,
+               build/ridbanks.asm) and its dispatch picks the turn's steps
                (gosource below); the macro's last argument is added here, the
-               turn's own next bank, RIDB_<turn>_1. Only as a turn's first
-               step; RIDFB_<turn> of every such turn is the go bank.
+               turn's first unit, <turn>_1. Only as a turn's first step.
   U1(lo, hi)   the CRC-8 with polynomial $07 (p1) of the ROM at lo..hi-1,
-  U2(lo, hi)   or with $1D (p2), unrolled: per ROM byte, in the ROM's own
-               order, EOR $hhll / TAX / LDA table,X (7 bytes; the table
-               romid.asm's rid_t1 or rid_t2). A runs the CRC from $00; X
-               is scratch; Y is the turn's to keep (never touched). Up to
-               CAP bytes to a bank; a bank ends ldx #<next bank> / jmp
-               XBANK (A kept).
+  U2(lo, hi)   or with $1D (p2), whole pages, in the ROM's own order: a loop
+               per page (logic.asm's RMCRC: eor page,x, eight shifts with the
+               polynomial in at each bit out, inx, bne; 46 bytes a page, about
+               53 cycles a byte). A runs the CRC from $00, X the byte index,
+               Y the turn's to keep (never touched), S bank 1's mask (never
+               touched): the four registers there are, so no table lookup (it
+               takes an index register more: X, while X counts the page). The
+               bits give the tables' CRC for every byte (crc = table[crc EOR
+               byte] is eight such shifts: rid_t1 and rid_t2 are the bit-wise
+               CRC of their index, mkromid.py's T1, T2: --check proves it), so
+               the candidates' CRC-8s (romid.asm) stay as they are. Until the
+               ROM-loop task each ROM byte had its own EOR $hhll / TAX / LDA
+               table,X (7 bytes), 1,090 bytes of ROM to a bank: 59 banks.
   End(macro, room)
-               an end step: macro ('MACRO args') of
-               src/deadtest/romid/logic.asm, run after the bank's reads (a
-               step with no reads before it gets a bank of its own: the
-               machine test's last). Its last argument is added here: the bank after
-               it (RIDB_<turn>_<i+1>), 0 after the turn's last. It ends in a
-               display bank or in that bank. room: the bytes its code and
-               the tables it names take (an upper bound), so the bank's
-               reads leave it room (fits); an end step after reads must
-               give it.
-A U step after an end step starts a new bank. A turn's last step is an
-end step, and an end step comes between two polynomials (A holds the CRC:
-the next one starts from $00 only in an end step's next bank); a change
-of polynomial with no end step between stops the build.
+               an end step: macro ('MACRO args') of src/deadtest/romid/
+               logic.asm, run after its unit's reads (or alone: the machine
+               test's last). Its last argument is added here: the next unit
+               of the turn (<turn>_<i+1>), 0 after the turn's last. It ends in
+               a display bank or in a unit by XBANK with A = that unit's
+               number and X its bank (RIDU_<unit>, RIDB_<unit>). room: the
+               bytes its code and the tables it names take (an upper bound),
+               for the packing; the bank's own .error stops an overflow.
+A unit is a run of reads of one polynomial and the end step after it (an
+end step comes between two polynomials: A holds the CRC; a change of
+polynomial with no end step between stops the build), or an end step alone.
 
-Each bank is entered only at $A003 (by XBANK, from another bank). It
-includes src/deadtest/romid.asm, whose every table is under its own guard:
-the bank defines RID_NEED_<table> (logic.asm's RIDNEED) for each table its
-code names, so it holds only those. A bank must fit a dead bank, $A000-$BEFF
-(mkcar.py's CODEMAX, the range the self-check's CRC32 covers): the source
-stops the assembly (.error) if it doesn't.
+The units are packed in order, as many to a bank as fit (CODEMAX), the go
+bank first. Each bank is entered only at $A003 (by XBANK, from another bank
+or itself) with A = the unit's number there: a compare for each unit but the
+first (no table to jump through: an indirect jump needs RAM), unit 0 straight
+after them. The first turn's first unit is unit 0 of the first read bank:
+common.asm's RIDGO enters the machine test there with A = 0 (build.py's
+RIDREAD lists MCH first). A bank includes src/deadtest/romid.asm, whose every
+table is under its own guard: the bank defines RID_NEED_<table> (logic.asm's
+RIDNEED) for each table its code names, so it holds only those. A bank must
+fit a dead bank, $A000-$BEFF (mkcar.py's CODEMAX, the range the self-check's
+CRC32 covers): the source stops the assembly (.error) if it doesn't.
 
-  python tools/mkrread.py --check    the splitting rules, on made-up turns
+  python tools/mkrread.py --check    the splitting and packing rules, on
+                                     made-up turns; the bits against the tables
 """
 import sys
 from pathlib import Path
@@ -52,10 +63,10 @@ from typing import NamedTuple, Union
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mkcar import CODEMAX   # noqa: E402  (a dead bank's code: $A000-$BEFF)
 
-CAP = 1090          # ROM bytes per bank: a 7-byte header, 7 per byte, a
-                    # 256-byte table and a 5-byte exit fit CODEMAX (7898 of 7936)
 HEAD = 7            # a bank's header: jmp *, jmp rr_go, rts
-TABSIZE = 256       # the chain's CRC-8 table (rid_t1 or rid_t2)
+PAGE = 46           # RMCRC's code a ROM page: eor 3, eight shifts 40, inx 1, bne 2
+UHEAD = 3           # a unit with reads: lda #0, tax (the CRC and the index from 0)
+DISP = 7            # the dispatch, each unit of a bank but its first: cmp, bne, jmp
 
 
 class U1(NamedTuple):
@@ -69,33 +80,23 @@ class U2(NamedTuple):
 
 
 class Go(NamedTuple):
-    macro: str                  # 'MACRO args' (logic.asm); the turn's next bank is added
+    macro: str                  # 'MACRO args' (logic.asm); the turn's first unit is added
 
 
 class End(NamedTuple):
-    macro: str                  # 'MACRO args' (logic.asm); the next bank is added
+    macro: str                  # 'MACRO args' (logic.asm); the next unit is added
     room: Union[int, None] = None   # bytes: its code and the tables it names
 
 
 Step = Union[U1, U2, End, Go]
 GOBANK = 'GO'                   # the go bank's name (RIDB_GO): every turn's Go step
-TABLE = {U1: 'rid_t1', U2: 'rid_t2'}
+POLY = {U1: 0x07, U2: 0x1D}
 
 
-Bank = tuple[list[tuple[type, int, int]], Union[End, None]]
-
-
-def fits(room: int) -> int:
-    """The most ROM bytes a bank holds before an end step of room bytes:
-    its header, 7 a byte, the chain's table and the step within CODEMAX."""
-    return min(CAP, (CODEMAX - HEAD - TABSIZE - room) // 7)
-
-
-def split(turn: str, steps: list[Step]) -> list[Bank]:
-    """Turn's steps as banks: [(reads, end)], reads [(U1 or U2, lo, hi)] in
-    order (one polynomial), end an end step or None (on to the next bank).
-    A Go step (the turn's first only) is not one of them: its code is in
-    the go bank (chains)."""
+def split(turn: str, steps: list[Step]) -> list[tuple[list, End]]:
+    """Turn's steps as units: [(reads, end)], reads [(U1 or U2, lo, hi)] of
+    one polynomial (none: an end step alone), end the end step. A Go step
+    (the turn's first only) is not one of them: its code is in the go bank."""
     if not steps or not isinstance(steps[-1], End):
         sys.exit(f'mkrread: turn {turn} must end with an end step')
     bad = [s for s in steps if not isinstance(s, (U1, U2, End, Go))]
@@ -105,67 +106,52 @@ def split(turn: str, steps: list[Step]) -> list[Bank]:
         sys.exit(f"mkrread: turn {turn}: a Go step is a turn's first step only")
     if isinstance(steps[0], Go):
         steps = steps[1:]
-    banks = []
-    i = 0
-    while i < len(steps):
-        if isinstance(steps[i], End):           # an end step with no reads
-            banks.append(([], steps[i]))
-            i += 1
+    units, run = [], []
+    for s in steps:
+        if isinstance(s, End):
+            if s.room is None:
+                sys.exit(f'mkrread: turn {turn}: end step {s.macro!r}: give its room')
+            units.append((run, s))
+            run = []
             continue
-        kind = type(steps[i])                   # a run of one polynomial
-        run = []
-        while i < len(steps) and type(steps[i]) is kind:
-            s = steps[i]
-            if not 0xC000 <= s.lo < s.hi <= 0x10000:
-                sys.exit(f'mkrread: turn {turn}: {s} is not a range of the OS ROM')
-            run.append(s)
-            i += 1
-        if i < len(steps) and not isinstance(steps[i], End):
-            sys.exit(f'mkrread: turn {turn}: {steps[i]} follows {run[-1]} with no end step '
-                     'between (A would carry the one CRC into the other)')
-        end = steps[i]
-        i += 1
-        total = sum(s.hi - s.lo for s in run)
-        if end.room is None:
-            sys.exit(f'mkrread: turn {turn}: end step {end.macro!r} follows reads: give its room')
-        room = fits(end.room)                   # the last bank's share
-        if room < 1:
-            sys.exit(f'mkrread: turn {turn}: end step {end.macro!r}: room {end.room} bytes '
-                     'leaves no room for a read in its bank')
-        sizes = []                              # whole banks first, then
-        while total > room:                     # the last bank its share
-            take = CAP if total > CAP else total - room
-            sizes.append(take)
-            total -= take
-        sizes.append(total)
-        cut = [(kind, a) for s in run for a in range(s.lo, s.hi)]
-        at = 0
-        for n, size in enumerate(sizes):
-            part, at = cut[at:at + size], at + size
-            reads = []                          # back into ranges
-            for k, a in part:
-                if reads and reads[-1][2] == a:
-                    reads[-1] = (k, reads[-1][1], a + 1)
-                else:
-                    reads.append((k, a, a + 1))
-            banks.append((reads, end if n == len(sizes) - 1 else None))
-    return banks
+        if not (0xC000 <= s.lo < s.hi <= 0x10000 and s.lo % 256 == 0 and s.hi % 256 == 0):
+            sys.exit(f'mkrread: turn {turn}: {s} is not whole pages of the OS ROM')
+        if run and run[-1][0] is not type(s):
+            sys.exit(f'mkrread: turn {turn}: {s} follows a read of the other polynomial '
+                     'with no end step between (A would carry the one CRC into the other)')
+        run.append((type(s), s.lo, s.hi))
+    for reads, end in units:
+        if size(reads, end) + HEAD > CODEMAX:
+            sys.exit(f'mkrread: turn {turn}: end step {end.macro!r}: its unit '
+                     f'({size(reads, end)} bytes) is more than a bank')
+    return units
 
 
-def source(turn: str, i: int, count: int, reads, end, nxt: str) -> str:
-    """Bank i of turn's count banks as MADS source (assembled from
-    src/deadtest, as main.asm is)."""
-    name = f'{turn}_{i}'
-    what = []
-    for k, lo, hi in reads:
-        what.append(f'p{1 if k is U1 else 2} of ${lo:04X}-${hi - 1:04X}')
-    if end:
-        what.append(end.macro.split()[0])
-    if not end:
-        what.append(f'on to {turn}_{i + 1}')
+def size(reads, end: End) -> int:
+    """A unit's bytes (an upper bound: its end step's room is one)."""
+    pages = sum((hi - lo) // 256 for _, lo, hi in reads)
+    return (UHEAD + PAGE * pages if reads else 0) + end.room
+
+
+def unit(name: str, reads, end: End, nxt: str) -> list[str]:
+    """Unit name's code (its label ru_<name>)."""
+    L = [f'ru_{name}']
+    if reads:
+        L += ['\tlda #0\t\t\t; the CRC from $00, X the byte index', '\ttax']
+        for k, lo, hi in reads:
+            L.append(f'\tRMCRC ${lo:04X},{(hi - lo) // 256},${POLY[k]:02X}'
+                     f'\t; p{1 if k is U1 else 2} of ${lo:04X}-${hi - 1:04X}')
+    m = end.macro
+    L.append(f'\t{m}{"," if " " in m.strip() else " "}{nxt}')
+    return L
+
+
+def source(name: str, units: list) -> str:
+    """Read bank name as MADS source: units [(unit name, reads, end, next)],
+    unit 0 first (assembled from src/deadtest, as main.asm is)."""
     L = ['; made by tools/mkrread.py (build.py: RIDREAD): do not edit',
-         f"; The ROM phase's read bank {name}, turn {turn}'s {i + 1} of {count}: "
-         + ', '.join(what) + '.',
+         f"; The ROM phase's read bank {name}: units "
+         + ', '.join(u for u, *_ in units) + ', each picked by A = its number (RIDU_<unit>).',
          "\ticl '../common/hw.asm'",
          'XBANK\t= $BFF0\t\t\t; the tail\'s bank switch (main.asm, mkcar.py)',
          "\ticl '../../build/ridbanks.asm'",
@@ -176,19 +162,13 @@ def source(turn: str, i: int, count: int, reads, end, nxt: str) -> str:
          '\topt h-f+',
          '\torg $A000',
          '\tjmp *\t\t\t; $A000: never (the tail starts the first dead bank)',
-         '\tjmp rr_go\t\t; $A003: the only entry (XBANK)',
+         '\tjmp rr_go\t\t; $A003: the only entry (XBANK), A = the unit\'s number',
          '\trts\t\t\t; $A006: the OS\'s init',
          'rr_go']
-    for k in sorted({k for k, _, _ in reads}, key=lambda k: TABLE[k]):
-        L.append(f'\tRIDNEED {TABLE[k]}')
-    for k, lo, hi in reads:
-        for a in range(lo, hi):
-            L += [f'\teor ${a:04X}', '\ttax', f'\tlda {TABLE[k]},x']
-    if end:
-        m = end.macro
-        L.append(f'\t{m}{"," if " " in m.strip() else " "}{nxt}')
-    else:
-        L += [f'\tldx #{nxt}', '\tjmp XBANK']
+    for i, (u, *_) in enumerate(units[1:], 1):  # (once a unit: 5 cycles a unit passed over)
+        L += [f'\tcmp #{i}', '\tbne *+5', f'\tjmp ru_{u}']
+    for u, reads, end, nxt in units:
+        L += unit(u, reads, end, nxt)
     L += ["\ticl 'romid.asm'\t\t; (only the tables named above: RIDNEED)",
           f'\t.if *>$A000+${CODEMAX:04X}',
           f'\t.error "read bank {name}: past $BEFF (a dead bank\'s CODEMAX: mkrread.py)"',
@@ -204,8 +184,8 @@ def gosource(gos: list[tuple[str, str]]) -> str:
     a turn, before its first read), which is what is left (A comes from a
     constant in ROM, RID1XLT, RID1800T or rspeak.asm's rid_nt: no other
     number is sent) and follows the compares; then the others' steps. Each
-    ends in the turn's own next bank (RIDB_<turn>_1) or its display bank.
-    MADS keeps each macro call's labels local (RGCHK's rg_sh, rg_un)."""
+    ends in the turn's first unit (<turn>_1) or its display bank. MADS
+    keeps each macro call's labels local (RGCHK's rg_sh, rg_un)."""
     L = ['; made by tools/mkrread.py (build.py: RIDREAD): do not edit',
          "; The ROM phase's go bank: the first steps of turns "
          + ', '.join(t for t, _ in gos) + ', each picked by A = its number (T_<turn>).',
@@ -225,7 +205,7 @@ def gosource(gos: list[tuple[str, str]]) -> str:
     for t, _ in gos[:-1]:
         L += [f'\tcmp #T_{t}', '\tbne *+5', f'\tjmp go_{t}']
     for t, m in gos[-1:] + gos[:-1]:       # (the last: no compare, straight on)
-        L.append(f'go_{t}\t{m}{"," if " " in m.strip() else " "}RIDB_{t}_1')
+        L.append(f'go_{t}\t{m}{"," if " " in m.strip() else " "}{t}_1')
     L += ["\ticl 'romid.asm'\t\t; (only the tables named above: RIDNEED)",
           f'\t.if *>$A000+${CODEMAX:04X}',
           '\t.error "the go bank: past $BEFF (a dead bank\'s CODEMAX: mkrread.py)"',
@@ -233,69 +213,79 @@ def gosource(gos: list[tuple[str, str]]) -> str:
     return '\n'.join(L) + '\n'
 
 
-def chains(turns: dict[str, list[Step]]) -> list[tuple[str, str]]:
-    """Every read bank, in order: [(bank name, MADS source)]. First the go
-    bank, GO (gosource: the first steps of every turn that starts with a Go
-    step), if any turn has one; then each turn's banks, <turn>_<i>: i from
-    1 after a Go step (its <turn>_0 is the go bank's part), else from 0."""
+def chains(turns: dict[str, list[Step]]):
+    """Every read bank, in order, and where each unit is: ([(bank name, MADS
+    source)], {unit: (the bank's place in that list, its number there)}).
+    First the go bank, GO (gosource: the first steps of every turn that
+    starts with a Go step), if any turn has one; then the read banks R0,
+    R1, ..., the units <turn>_<i> (i from 1 after a Go step, else from 0)
+    packed in order, a new bank when the next unit doesn't fit. The first
+    turn starts with no Go step: its first unit is R0's unit 0 (RIDGO)."""
     gos = [(turn, steps[0].macro) for turn, steps in turns.items()
            if steps and isinstance(steps[0], Go)]
     if any(turn == GOBANK for turn in turns):
         sys.exit(f'mkrread: no turn may be named {GOBANK} (the go bank)')
-    out = [(GOBANK, gosource(gos))] if gos else []
+    first = next(iter(turns), None)
+    if first is not None and isinstance(turns[first][0], Go):
+        sys.exit(f'mkrread: the first turn, {first}, must start with no Go step '
+                 '(its first unit is entered with A = 0: RIDGO)')
+    out = [(GOBANK, None)] if gos else []
+    banks, used, where = [], CODEMAX, {}
     for turn, steps in turns.items():
-        banks = split(turn, steps)
-        i0 = 1 if steps and isinstance(steps[0], Go) else 0
-        if i0 and not banks:
-            sys.exit(f'mkrread: turn {turn}: a Go step hands on to a bank of its own')
-        for i, (reads, end) in enumerate(banks, i0):
-            nxt = f'RIDB_{turn}_{i + 1}' if i + 1 < i0 + len(banks) else '0'
-            out.append((f'{turn}_{i}', source(turn, i, i0 + len(banks), reads, end, nxt)))
-    return out
+        us = split(turn, steps)
+        i0 = 1 if isinstance(steps[0], Go) else 0
+        for i, (reads, end) in enumerate(us, i0):
+            nxt = f'{turn}_{i + 1}' if i + 1 < i0 + len(us) else '0'
+            n = size(reads, end)
+            if used + DISP + n > CODEMAX:            # a new bank (its unit 0: no compare)
+                banks.append([])
+                used = HEAD - DISP
+            banks[-1].append((f'{turn}_{i}', reads, end, nxt))
+            where[f'{turn}_{i}'] = (len(out) + len(banks) - 1, len(banks[-1]) - 1)
+            used += DISP + n
+    if gos:
+        out[0] = (GOBANK, gosource(gos))
+    out += [(f'R{j}', source(f'R{j}', b)) for j, b in enumerate(banks)]
+    return out, where
 
 
 def check():
-    """The splitting rules: every byte read once, in order; no bank over CAP,
-    none ending with an end step over fits(its room), each bank's code
-    within CODEMAX; one polynomial a bank. And what must stop the build: a
-    change of polynomial with no end step between, an end step after reads
-    with no room, a room that leaves no read, a Go step that is not a
-    turn's first. The go bank: one for every turn that starts with a Go
-    step, the first bank; its dispatch a compare for each such turn but
-    the last, in order, the last's steps straight after them, each turn's
-    steps handing on to its own bank 1; a turn with no Go step numbered
-    from 0 as before."""
+    """The splitting rules: every byte read once, in order, one polynomial
+    a unit, whole pages; what must stop the build: a change of polynomial
+    with no end step between, an end step with no room, a unit over a bank,
+    a range not whole pages, a Go step that is not a turn's first, a first
+    turn that starts with a Go step. The packing: units in order, each bank
+    within CODEMAX by the sizes, the first turn's first unit R0's unit 0,
+    each unit's dispatch and next unit. The go bank: one for every turn that
+    starts with a Go step, the first bank; its dispatch a compare for each
+    such turn but the last, in order, the last's steps straight after them,
+    each turn's steps handing on to its own first unit. And the bits: the
+    loop's eight shifts give rid_t1's and rid_t2's every entry (mkromid.py's
+    T1, T2), so a region's CRC-8 is the tables' for any bytes."""
     R = 448                                     # (an end step's room, bytes)
     cases = {
-        'A': [End('GO'), U2(0xE000, 0xF000), End('KEY', 128), U1(0xF000, 0x10000),
+        'A': [End('GO', 8), U2(0xE000, 0xF000), End('KEY', 128), U1(0xF000, 0x10000),
               End('SET', 32)],
-        'B': [End('GO'), U2(0xD800, 0xE000), End('KEY', 64)],
-        'C': [U1(0xC000, 0xC000 + 2 * CAP + fits(R)), End('END', R)],      # (exactly fits)
-        'D': [U1(0xC000, 0xC000 + 2 * CAP + fits(R) + 1), End('END', R)],
-        # an XL key step naming two 256-byte tables: its own, bigger room
-        'F': [U2(0xC000, 0xC000 + 3 * CAP + fits(1024) + 1), End('KEY', 1024)],
+        'B': [U2(0xD800, 0xE000), End('KEY', 64)],
+        'C': [U1(0xC000, 0xD000), U1(0xD800, 0xE000), End('END', R)],
     }
     rejected = {
         # p1 into p2 with no end step: A would carry p1's CRC into p2's
-        'E': [U1(0xD800, 0xE000), U1(0xE000, 0xE010), U2(0xF000, 0xF010), End('END', R)],
-        'G': [U1(0xD800, 0xE000), End('END')],              # after reads, no room
-        'H': [U1(0xD800, 0xE000), End('END', CODEMAX)],     # a room that leaves no read
-        'I': [U1(0xD800, 0xE000), End('END', R), Go('GO I'), End('END')],   # Go not first
+        'E': [U1(0xD800, 0xE000), U1(0xE000, 0xE100), U2(0xF000, 0xF100), End('END', R)],
+        'G': [U1(0xD800, 0xE000), End('END')],              # no room
+        'H': [U1(0xD800, 0xE000), End('END', CODEMAX)],     # a unit over a bank
+        'I': [U1(0xD800, 0xE000), End('END', R), Go('GO I'), End('END', 8)],   # Go not first
+        'J': [U1(0xD800, 0xD880), End('END', R)],           # not whole pages
     }
     bad = 0
     for turn, steps in cases.items():
-        banks = split(turn, steps)
+        us = split(turn, steps)
         want = [(type(s), a) for s in steps if not isinstance(s, End) for a in range(s.lo, s.hi)]
-        got = [(k, a) for reads, _ in banks for k, lo, hi in reads for a in range(lo, hi)]
-        ends = [e for _, e in banks if e]
-        n = [sum(hi - lo for _, lo, hi in r) for r, _ in banks]
-        ok = (got == want and ends == [s for s in steps if isinstance(s, End)]
-              and all(m <= (fits(e.room) if e and m else CAP) for m, (_, e) in zip(n, banks))
-              and all(HEAD + TABSIZE + 7 * m + (e.room if e else 5) <= CODEMAX
-                      for m, (_, e) in zip(n, banks) if m)
-              and all(len({k for k, _, _ in r}) <= 1 for r, _ in banks))
-        print(f'{turn}: {len(banks)} banks, '
-              + ' '.join(f'{m}{"+" + e.macro if e else ""}' for m, (_, e) in zip(n, banks))
+        got = [(k, a) for reads, _ in us for k, lo, hi in reads for a in range(lo, hi)]
+        ok = (got == want and [e for _, e in us] == [s for s in steps if isinstance(s, End)]
+              and all(len({k for k, _, _ in r}) <= 1 for r, _ in us))
+        print(f'{turn}: {len(us)} units, '
+              + ' '.join(f'{sum(hi - lo for _, lo, hi in r)}+{e.macro}' for r, e in us)
               + f': {"PASS" if ok else "FAIL"}')
         bad += not ok
     for turn, steps in rejected.items():
@@ -306,28 +296,57 @@ def check():
             why = str(e.code)
         print(f'{turn}: stops the build ({why or "it did not"}): {"PASS" if why else "FAIL"}')
         bad += not why
-    names = [n for n, _ in chains({'A': cases['A']})]
-    ok = names == [f'A_{i}' for i in range(9)] and HEAD + TABSIZE + 7 * CAP + 5 <= CODEMAX
-    print(f'a full bank: {HEAD + TABSIZE + 7 * CAP + 5} of {CODEMAX} bytes; turn A: banks '
-          f'{names[0]}-{names[-1]}: {"PASS" if ok else "FAIL"}')
-    bad += not ok
-    go = {'P': [Go('PGO P,1'), U2(0xD800, 0xE000), End('KEY', 64)],
-          'Q': [U1(0xF000, 0xF010), End('END', R), End('LAST')],
-          'S': [Go('SGO S'), U2(0xE000, 0xE010), End('KEY', 64)],
-          'V': [Go('VGO V'), U2(0xE000, 0xE010), End('KEY', 64)]}
-    ch = chains(go)
+    try:
+        chains({'P': [Go('PGO P'), U2(0xD800, 0xE000), End('KEY', 64)]})
+        why = None
+    except SystemExit as e:
+        why = str(e.code)
+    print(f'a first turn with a Go step stops the build ({why or "it did not"}): '
+          f'{"PASS" if why else "FAIL"}')
+    bad += not why
+    # the packing: 2,000-byte units, three to a bank (3 x (7 + 2,000) + 7 <= 7,936 < 4 x)
+    big = {'Q': [End(f'E{i}', 2000) for i in range(7)]}
+    ch, where = chains(big)
     names = [n for n, _ in ch]
-    src = dict(ch)[GOBANK].split('\n')
-    at = src.index('rr_go')
-    want = ['\tcmp #T_P', '\tbne *+5', '\tjmp go_P', '\tcmp #T_S', '\tbne *+5', '\tjmp go_S',
-            'go_V\tVGO V,RIDB_V_1', 'go_P\tPGO P,1,RIDB_P_1', 'go_S\tSGO S,RIDB_S_1']
-    ok = (names == ['GO', 'P_1', 'P_2', 'Q_0', 'Q_1', 'S_1', 'V_1']
-          and src[at + 1:at + 10] == want
-          and 'ldx #RIDB_P_2' in dict(ch)['P_1'] and '\tKEY 0' in dict(ch)['P_2']
-          and '\tLAST 0' in dict(ch)['Q_1'] and [n for n, _ in chains({'Q': go['Q']})] == ['Q_0', 'Q_1'])
-    print(f"the go bank: {', '.join(names)}; its dispatch P, S, then V's steps, each on to its bank 1: "
+    src = dict(ch)
+    ok = (names == ['R0', 'R1', 'R2']
+          and [where[f'Q_{i}'] for i in range(7)] == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1),
+                                                     (1, 2), (2, 0)]
+          and '\tcmp #1\n\tbne *+5\n\tjmp ru_Q_1' in src['R0'] and 'cmp #3' not in src['R0']
+          and '\tE0 Q_1' in src['R0'] and '\tE2 Q_3' in src['R0'] and '\tE6 0' in src['R2'])
+    print(f'the packing: {", ".join(f"{u} {b}.{k}" for u, (b, k) in where.items())}: '
           f'{"PASS" if ok else "FAIL"}')
-    return bad + (not ok)
+    bad += not ok
+    go = {'Q': [U1(0xF000, 0xF100), End('END', R), End('LAST', 8)],
+          'P': [Go('PGO P,1'), U2(0xD800, 0xE000), End('KEY', 64)],
+          'S': [Go('SGO S'), U2(0xE000, 0xE100), End('KEY', 64)],
+          'V': [Go('VGO V'), U2(0xE000, 0xE100), End('KEY', 64)]}
+    ch, where = chains(go)
+    names = [n for n, _ in ch]
+    s = dict(ch)[GOBANK].split('\n')
+    at = s.index('rr_go')
+    want = ['\tcmp #T_P', '\tbne *+5', '\tjmp go_P', '\tcmp #T_S', '\tbne *+5', '\tjmp go_S',
+            'go_V\tVGO V,V_1', 'go_P\tPGO P,1,P_1', 'go_S\tSGO S,S_1']
+    r0 = dict(ch)['R0']
+    ok = (names == ['GO', 'R0'] and s[at + 1:at + 10] == want
+          and where == {'Q_0': (1, 0), 'Q_1': (1, 1), 'P_1': (1, 2), 'S_1': (1, 3), 'V_1': (1, 4)}
+          and '\tEND Q_1' in r0 and '\tLAST 0' in r0 and '\tKEY 0' in r0
+          and '\tRMCRC $D800,8,$1D\t; p2 of $D800-$DFFF' in r0
+          and '\tRMCRC $F000,1,$07\t; p1 of $F000-$F0FF' in r0)
+    print(f"the go bank: {', '.join(names)}; its dispatch P, S, then V's steps, each on to its "
+          f'first unit: {"PASS" if ok else "FAIL"}')
+    bad += not ok
+    import mkromid
+    for k, tab in ((U1, mkromid.T1), (U2, mkromid.T2)):
+        def bits(c):
+            for _ in range(8):
+                c = (c << 1 ^ POLY[k]) & 0xFF if c & 0x80 else c << 1 & 0xFF
+            return c
+        miss = [i for i in range(256) if bits(i) != tab[i]]
+        print(f'the bits (${POLY[k]:02X}) against rid_t{1 if k is U1 else 2}: '
+              f'{256 - len(miss)} of 256 entries: {"PASS" if not miss else "FAIL"}')
+        bad += bool(miss)
+    return bad
 
 
 if __name__ == '__main__':

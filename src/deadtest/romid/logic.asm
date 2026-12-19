@@ -3,7 +3,10 @@
 ; RIDREAD, each bank entered at $A003 only. Registers only: A, X and Y, and
 ; the chips; S, DDRA, DDRB and PACTL/PBCTL bit 0 keep the RAM test's results
 ; (never written here). Every step ends in its turn's display bank (RIDTB_<T>)
-; with Y = r, the line to show, or in the next read bank by XBANK (A kept).
+; with Y = r, the line to show, or in the next unit by XBANK: X its bank,
+; RIDB_<unit>, and A its number there, RIDU_<unit> (the ROM-loop task: the
+; units, several to a read bank, each a loop a page, RMCRC; a "chain" below
+; is a unit's reads, the CRC from $00 set by the unit itself).
 ;
 ; A 400/800 ROM turn T (OD8, OE0, OF0; socket R: D8, E0, F0), its banks:
 ;   R8GO       its first steps (in the go bank, the seven ROM turns' one,
@@ -14,12 +17,12 @@
 ;              always a chip's), is NOT THERE (RGCHK); every byte read
 ;              twice: UNSTABLE if they differ; the OR
 ;              and the AND of the socket: BAD BIT n (the lowest bit never 1,
-;              else the lowest never 0); then on with Y = p1, A = 0
-;   the p2 chain  (mkrread: polynomial $1D, A the CRC, Y kept), ending in
+;              else the lowest never 0); then on with Y = p1, A = the unit's number
+;   the p2 unit (mkrread: a loop a page, RMCRC, polynomial $1D, A the CRC, Y kept), ending in
 ;   R8KEY1/2   (p1, p2) names candidate k of the socket's list (romid.asm's
 ;              r8_R_*): line k, PASS or NOT ATARI; on OE0/OF0 a chip of the
 ;              other socket's list is SWAP; anything else UNKNOWN. OE0/OF0
-;              with k an Atari set: on with Y = k, A = 0 to
+;              with k an Atari set: on with Y = k, A = the unit's number, to
 ;   the p1 chain of the other socket, ending in
 ;   R8WSET     the other socket holds set k's chip: PASS (line k); another
 ;              Atari set's (its p1 is one of theirs): WRONG SET (set k), a
@@ -31,11 +34,11 @@
 ;   RXGO       its first steps (in the go bank): R's own reads as R8GO's
 ;              (RGCHK: NOT THERE,
 ;              UNSTABLE, BAD BIT n), then p1 of the key region, $C000;
-;              on with Y = that p1, A = 0, to
+;              on with Y = that p1, A = the unit's number, to
 ;   the p2 chain of $C000, the turn's own (Y holds a CRC: the bank, not Y,
 ;              says which turn), ending in
 ;   RXKEY      (p1, p2) of $C000 names candidate k (romid.asm's rx_C0_*,
-;              Atari first): on with Y = turn<<5 | k, A = 0, to the shared
+;              Atari first): on with Y = turn<<5 | k, A = the unit's number, to the shared
 ;              chains (XSH, the four turns'); else UNKNOWN
 ;   XSH        p1 and p2 of $D800, $E000 and $F000, each ending in RXCMP:
 ;              not candidate k's (rx_<R>_<p>, entry Y), Y bit 7 set (bad);
@@ -46,8 +49,8 @@
 ;
 ; The machine test (MCH: no turn, RIDGO's way in; common.asm tells why and
 ; in what order), its banks:
-;   the p1 chain of $F000-$F7FF (entered with A = 0), ending in
-;   RMP1       on with Y = p1, A = 0 to
+;   the p1 chain of $F000-$F7FF (R0's unit 0: entered with A = 0), ending in
+;   RMP1       on with Y = p1, A = the unit's number, to
 ;   the p2 chain of $F000-$F7FF, ending in
 ;   RMKEY      (p1, p2) a listed XL/XE image's: the XL/XE's first turn;
 ;              else on with Y = 1 (a listed 400/800 $F000 chip's lower
@@ -152,10 +155,10 @@ rg_a	lsr
 ; address, pages long; next: the turn's own first bank, RIDB_<T>_1).
 .macro R8GO
 	RGCHK :1, :2, :3, :4
-	txa			; on to the p2 chain: Y = p1, A = 0
+	txa			; on to the p2 unit: Y = p1, A = its number there
 	tay
-	lda #0
-	ldx #:5
+	lda #RIDU_:5
+	ldx #RIDB_:5
 	jmp XBANK
 rg_un	ldy #RT_:1_UNST
 rg_sh	ldx #RIDTB_:1		; line Y
@@ -209,8 +212,8 @@ rk_k	txa			; line k
 	tay
 	cpx #RT_:1_SWAP0-RT_:1_WSET0	; (the Atari sets: k below their count)
 	bcs rk_sh		; a replacement: NOT ATARI
-	lda #0			; an Atari set: is O's chip the same set's?
-	ldx #:4
+	lda #RIDU_:4		; an Atari set: is O's chip the same set's?
+	ldx #RIDB_:4
 	jmp XBANK
 rk_sh	ldx #RIDTB_:1
 	jmp XBANK
@@ -269,9 +272,9 @@ rx_k
 	bne *-8			; (eor 3, tax 1, lda 3, iny 1)
 	.endr
 	.endif
-	tay			; on to the key region's p2 chain: Y = p1, A = 0
-	lda #0
-	ldx #:7
+	tay			; on to the key region's p2 unit: Y = p1, A = its
+	lda #RIDU_:7		; number there
+	ldx #RIDB_:7
 	jmp XBANK
 .endm
 
@@ -298,8 +301,8 @@ rx_k
 	ldy #RT_:1_UNK		; no candidate's: UNKNOWN
 	ldx #RIDTB_:1
 	jmp XBANK
-rk_go	lda #0
-	ldx #RIDFB_XSH
+rk_go	lda #RIDU_XSH_0		; (the shared units' first)
+	ldx #RIDB_XSH_0
 	jmp XBANK
 .endm
 
@@ -313,8 +316,8 @@ rk_go	lda #0
 	tya
 	ora #$80
 	tay
-rc_on	lda #0
-	ldx #:2
+rc_on	lda #RIDU_:2
+	ldx #RIDB_:2
 	jmp XBANK
 .endm
 
@@ -364,8 +367,8 @@ re_k	and #$1F		; line k
 ; $F000-$F7FF): on to its p2 chain with Y = p1, A = 0.
 .macro RMP1
 	tay
-	lda #0
-	ldx #:1
+	lda #RIDU_:1
+	ldx #RIDB_:1
 	jmp XBANK
 .endm
 
@@ -382,7 +385,8 @@ re_k	and #$1F		; line k
 	ldy #0			; no listed chip's
 	jmp rm_c
 rm_l	ldy #1			; a listed 400/800 $F000 chip's
-rm_c	ldx #:1
+rm_c	lda #RIDU_:1		; (RMC0's unit: A its number, not the CRC)
+	ldx #RIDB_:1
 	jmp XBANK
 rm_x	lda #RID1XLT		; an XL/XE
 	ldx #RID1XL
