@@ -1,27 +1,23 @@
 #!/usr/bin/env python3
 """The three ways (ruling R-3W) as one table, and the checks it makes.
 
-  python tools/controls.py --list           the prompts, each walk's steps and times, the
-                                            checks counted per suite and kind
-  python tools/controls.py --times [WALK..] measure the walks' press times again (every walk,
-                                            or the named ones and their variants) and write
-                                            tools/controls_times.json; --jobs N simulators
-                                            at once (10)
+  python tools/controls.py --list     the prompts and their walks, the checks counted per
+                                      suite and kind
 
 MAP is the spec's mapping (docs/superpowers/specs/2026-12-19-three-ways-design.md): each
 function's one key (KBCODE), one console key (its CONSOL bit) and one stick direction (its
-PORTA nibble bit, read on stick 1 and on stick 2). PROMPTS is every prompt place of the
-inventory (D1-D10 the dead test, S1-S17 the suite): the functions it offers, each with the
-effect a check looks for, and the ways the spec's "Where three can't be" leaves out.
+PORTA nibble bit, read on stick 1 and on stick 2); WAYX the two screens with a row of their
+own. PROMPTS is every prompt place of the inventory (D1-D10 the dead test, S1-S17 the
+suite): the functions it offers, each with the effect a check looks for, and the ways the
+spec's "Where three can't be" leaves out.
 
 A prompt is reached by a walk (WALKS): an image, its simulator options and the steps to it,
-each (prompt, the text that says it is up, the function or key that leaves it). The times
-are measured, not written here: --times runs each walk in the simulator step by step, finds
-when each step's text first shows, picks the press time (one second with no sound and no
-screen-off write around it, so a sound or a dark screen after the press is the press's) and
-notes what the walk's own press did within 1 s (the next step's text up, or this one's gone).
-They are kept in controls_times.json and measured again whenever a task moves a prompt in
-time (a walk with no times makes no checks: --list names it).
+each (prompt, the text that says it is up, the function or key that leaves it). No time is
+written or measured (ruling T2-2): every press is sim.py's --on, made when the step's text
+is on the screen and the second before had no sound and no screen-off write (so a sound or
+a dark screen after the press is the press's), each step after the one before; sim.py
+prints when each was made and the screen then and 1 s later, and the check's one look
+(judge) reads those. A press is a 0.5 s tap (ruling T2-4: a short tap must be taken).
 
 checks(suite) makes, in that suite's own check format:
   3w-<ID>[.<walk>]-<fn>-<way>         one way of one function at one prompt: the press, and
@@ -30,45 +26,40 @@ checks(suite) makes, in that suite's own check format:
   ...-<chip>out[-xl|-xe]              the same with another chip out (its inputs ignored,
                                       this way still acts), on the 400/800's random bus
                                       (--emptyread noise) and the 64K XL/XE's $FF one
-  3w-<ID>[.<walk>]-noalias            every input the prompt has no function for, pressed
-                                      together (a plain key, fire 1, fire 2, the other
-                                      console keys and directions): nothing happens
+  3w-<ID>[.<walk>]-noalias[-...out]   every input the prompt has no function for: a plain
+                                      key (A), SHIFT, CONTROL, BREAK, fire 1, fire 2, the
+                                      other console keys and directions together, then each
+                                      other function's letter: nothing happens
+  3w-S4[.<walk>]-on-key-early         SPACE as a result's text shows, before its code and
+                                      with no wait for quiet: a short tap is taken there too
   3w-held-<input>                     that input held from power-on: another chip's way
                                       still goes on (stick1, stick2: the other stick's)
   3w-out-<chip>[-<chip>][-xl]         the chip (or two) out from power-on: the ways left,
                                       pressed in turn, bring the results page
 NEVER lists what is not run (the fault scout's never-run combinations).
-
-A press is held HOLD s. The suites look at the screen every 2 s (the dead test's every 0.5
-s), so a suite's press is at an odd second and its effect is looked for at the next look, 1 s
-on.
 """
 import functools
-import json
 import re
-import sys
 from collections import namedtuple
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-TIMEFILE = HERE / 'controls_times.json'
 LPS = 15700                     # scan lines a second (carttest.LINES_PER_S: the events' clock)
-HOLD = 0.5                      # s: a press
 
 # function: (KBCODE, CONSOL bit, PORTA nibble bit): SPACE/START/right, Y, N/SELECT/down, T,
 # F/OPTION/up, R, the menu's down and up (no key: a digit runs its line), S/SELECT/left
 MAP = {'on': (0x21, 1, 8), 'yes': (0x2B, 1, 8), 'no': (0x23, 2, 2), 'tones': (0x2D, 2, 2),
        'flash': (0x38, 4, 1), 'retest': (0x28, 1, 8), 'down': (None, 2, 2), 'up': (None, 4, 1),
        'skip': (0x3E, 2, 4)}
+# ... but: test 3's skip is X; the one screen with four functions for three console keys (the
+# 8K RAM tape's stage 1 summary on 16K+): retest R / OPTION / left, flash F and up only
+WAYX = {('S12', 'skip'): (0x16, 2, 4), ('S2b', 'retest'): (0x28, 4, 4), ('S2b', 'flash'): (0x38, None, 1)}
 WAYS = ('key', 'con', 's1', 's2')
 CHIP = {'key': 'pokey', 'con': 'gtia', 's1': 'pia', 's2': 'pia'}    # the chip a way is read on
 COL = {'key': 0, 'con': 1, 's1': 2, 's2': 2}
 CON = {1: 'START', 2: 'SELECT', 4: 'OPTION'}
 DIR = {1: 'UP', 2: 'DOWN', 4: 'LEFT', 8: 'RIGHT'}
-KEYX = {('S12', 'skip'): 0x16}  # test 3's skip is X (the spec's table)
 
 # The fault scout's never-run combinations (its "Left out" list): not simulated; for them
-# only the held inputs are checked. variants() and outs() read the last three.
+# only the held inputs are checked.
 NEVER = {
     'never runs (held inputs only)': ('C1', 'C2', 'C3', 'O2 (400/800)', 'O3 (XL/XE)',
                                       'O6 on the whole OS', 'A2', 'G2', 'PW3', 'IN15 (XL/XE)'),
@@ -79,18 +70,22 @@ NEVER = {
 }
 LOADS = ('gtia',)               # the one input chip a tape or a disk still loads without
 
-# Prompt: images (the walks it is in), reach (walk: (simulator options, press time), from
-# the measured times), functions (function: effect) and exceptions (function: the ways the
-# spec leaves out, of key, con, stick). Effects: next (what the walk's own press did, as
-# measured: the next step's text, or this one's gone), gone (this prompt's text gone), sound
-# (a sound starts, the prompt stays), off (the screen off: DMACTL 0), handed (the dead test's
-# hand-over), round (the dead test's next round: the text gone, no hand-over), down, up (the
-# menu's line), ('to', text), ('handed', s): within s seconds, not 1.
+# Prompt: images (the walks it is in), reach (walk: its simulator options with the --on
+# presses that bring it up), functions (function: effect) and exceptions (function: the ways
+# the spec leaves out, of key, con, stick). Effects, each 1 s after the press: next (the next
+# step's text up, or this prompt's gone, or a piece LOADING), gone (this prompt's text gone, a screen up),
+# sound (a sound starts, the prompt stays), off (the screen off: DMACTL 0), handed (the dead
+# test's hand-over), round (the dead test's next round: the text gone, no hand-over), down,
+# up (the menu's line), ('to', text), ('not', text): this prompt's gone and text not up,
+# ('handed', s): within s seconds, not 1, again (the test again: this prompt's text gone for 1.5 s, then a suite
+# screen up, in the time the test takes; a flash leaves the screen off), ('result', regex): next, and the walk gone on
+# by its own presses to the test's result, whose screen has regex (a function told from the
+# prompt's other one: yes from no, the check from its skip).
 Prompt = namedtuple('Prompt', 'id images reach functions exceptions')
 HOLDS = {'on': 'next', 'tones': 'sound', 'flash': 'off'}
 DEADHOLD = {'on': 'handed', 'tones': 'sound', 'flash': 'off'}
 TURN = {'on': 'handed', 'tones': 'round', 'flash': 'off'}
-ASK = {'yes': 'next', 'no': 'next'}
+ASK = lambda n: {'yes': ('result', f'TEST {n} PASS'), 'no': ('result', f'TEST {n} fail')}
 ALL = ('key', 'con', 'stick')
 _P = {
     # the dead test (8 Mbit banks 4-65; D10 the 8K standalone)
@@ -102,26 +97,31 @@ _P = {
     'D6': (DEADHOLD, {}),                       # the speaker's round
     'D7': (TURN, {'on': ALL}),                  # a ROM-phase turn (kernel show): reached with no
                                                 # RAM only (R31: no go-on; with bank 1 proved a turn
-                                                # goes on: no walk reaches one yet)
-    'D8': (TURN, {}),                           # a turn on the plain show (dplain: no times yet,
-                                                # sim.py reads no text off a screen with VCOUNT stuck)
+                                                # goes on: no walk reaches one yet, Task 5's)
+    'D8': (TURN, {}),                           # a turn on the plain show (dplain never comes up:
+                                                # sim.py reads no text off a screen with VCOUNT
+                                                # stuck; Task 5's)
     'D9': ({'on': 'handed'}, {'on': ('key',)}),     # POKEY out: the keyboard is never read
     'D10': ({'tones': 'sound', 'flash': 'off'}, {}),    # the standalone: no suite to go on to
     # the suite
     'S1': ({'skip': 'gone'}, {}),               # the RAM test running
     'S2': (HOLDS, {}),                          # the RAM summary that goes on
-    'S2b': ({**HOLDS, 'retest': 'gone'},        # ... with a retest too (8k-01-ram on 16K+): go
-            {'retest': ('con', 'stick')}),      # on has START and right, so the retest is R's
-    'S3': ({'retest': 'gone', 'tones': 'sound', 'flash': 'off'}, {}),   # an end
+    'S2b': ({**HOLDS, 'retest': 'again'}, {'flash': ('con',)}),  # ... with a retest too (WAYX)
+    'S3': ({'retest': 'again', 'tones': 'sound', 'flash': 'off'}, {}),   # an end
     'S4': (HOLDS, {}),                          # a test's result
     'S5': (HOLDS, {}),                          # the results page; the memtest's summary
     'S6': ({'on': 'next', 'down': 'down', 'up': 'up'}, {}),     # the menu
-    'S7': (ASK, {}), 'S8': (ASK, {}), 'S9': (ASK, {}),          # heard it? all 7? looks right?
+    'S7': ({'yes': 'next', 'no': 'next'}, {}),  # test 3's speaker: heard it? (test 3 fails by
+                                                # its unseen keys either way: yes and no not
+                                                # told apart there; test 6's voices are S7v)
+    'S7v': (ASK(6), {}), 'S8': (ASK(6), {}), 'S9': (ASK(7), {}),    # a voice? all 7? looks right?
     'S10': ({'skip': 'gone'}, {}),              # test 1's count of the cartridge
     'S11': ({'on': 'next'}, {'on': ('key',)}),  # test 2: the keyboard is under test
-    'S12': ({'on': 'next', 'skip': 'next'}, {'on': ('con',), 'skip': ('con',)}),   # test 3
+    'S12': ({'on': ('to', 'CONSOLE SPEAKER'), 'skip': ('not', 'CONSOLE SPEAKER')},  # test 3
+            {'on': ('con',), 'skip': ('con',)}),
     'S13': ({'on': 'next'}, {'on': ('stick',)}),    # test 4: the sticks
-    'S14': ({'on': 'next', 'skip': 'next'}, {}),    # test 5: unplug, then check or skip
+    'S14': ({'on': ('result', 'TEST 5 fail'), 'skip': ('result', 'TEST 5 PASS')}, {}),  # test 5:
+                                                # unplug, then check or skip (ARGX: a paddle in)
     'S15': ({'on': 'next'}, {'on': ('stick',)}),    # test 5's live part: the triggers' lines
     'S16': ({'on': ('to', 'ENDING AFTER PASS')}, {}),   # the long memory test
     'S17': ({'on': 'gone'}, {}),                # a sector won't read: try again
@@ -129,6 +129,13 @@ _P = {
 # the inputs a prompt's test reads as its subject: a noalias check leaves them alone
 UNDER = {'S11': ('key',), 'S12': ('con',), 'S13': ('stick', 'fire'), 'S15': ('stick',),
          'S14': ('stick',)}
+# prompts whose screen moves on by itself (the no-RAM turns, words): a noalias check there
+# can only say that nothing went on
+MOVES = ('D3', 'D4', 'D5', 'D7')
+LOUD = ('S7', 'S7v', 'S17')     # a question (or the disk error) whose sound plays on while it waits
+# S14's checks run with a paddle in every port (sim.py --pot): the open-input check then
+# fails test 5, its skip doesn't
+ARGX = {'S14': ['--pot', '100']}
 
 # The machines. T_GO: the key in the 8 Mbit's pass hold (carttest.T_GO, its hand-over at
 # 17.35 s); T_HO: a chip out from just after it, before the suite's boot asks (deadtest.T_HO)
@@ -136,17 +143,18 @@ T_GO, T_HO = 17.34, 17.44
 NOPICK = ['--pick', 'START:999']                # (no START at sim.py's .car default, 1 s)
 GO8M = NOPICK + ['--kb', f'21:{T_GO}:0.1']
 BUS800 = ['--emptyread', 'noise', '--floatnoise']
-XL3, XE3 = ['--xl', '--osrom', '@29F133F7'], ['--xe', '--osrom', '@29F133F7']
+XL3 = ['--xl', '--osrom', '@29F133F7']          # (@CRC: each suite puts the ROM's file)
 DIGIT = dict(zip('1234567890', ('1F', '1E', '1A', '18', '1D', '1B', '33', '35', '30', '32')))
 
 # Steps: (prompt, the text that says it is up ('!text': gone; a number: that many seconds
-# after the step before), the press that leaves it: a function, a digit's KBCODE, or None
-# (it passes by itself, or the walk ends here)[, the seconds to wait for it, if over 40]).
+# into the step before's text, words playing), the press that leaves it: a function, a
+# digit's KBCODE, or None (it passes by itself, or the walk ends here)[, the seconds it may
+# take to come, if over 40: a check's run is bounded by their sum]).
 T2 = [('S11', 'PRESS EVERY KEY', 'on')]
 T3 = [('S12', 'ONE DEAD?', 'on'), ('S7', 'CONSOLE SPEAKER', 'yes')]
 T4 = [('S13', 'MOVE EACH STICK', 'on')]
 T5 = [('S14', 'UNPLUG ALL', 'on'), ('S15', 'TURN EACH', 'on')]
-T6 = [('S7', f'VOICE {n}:', 'yes') for n in (1, 2, 3, 4)]
+T6 = [('S7v', f'VOICE {n}:', 'yes') for n in (1, 2, 3, 4)]
 T6H = T6 + [('S8', 'HEARD ALL 7?', 'yes', 60)]
 T7 = [('S9', '#7#gtia/antic', 'yes'), ('S9', '#7#video#modes', 'yes')]
 END = [('S3', 'DONE.', None)]
@@ -200,8 +208,8 @@ WALKS = {
        for d, s in menu(BOOT, '234567890', T6H, [('S16', 'END AFTER PASS', 'on'),
                                                  ('S5', '##summary#', 'on', 90),
                                                  ('S6', '##menu#', None, 60)]).items()},
-    'disk8': ('disktest', 'diag-disk-fast.atr', ['--ram', '0x2000'],
-              [('S1', 'SKIP', None), ('S2', 'RESULT:', 'on')]),
+    'diskram8': ('disktest', 'diag-disk-fast.atr', ['--ram', '0x2000'],
+                 [('S1', 'SKIP', None), ('S2', 'RESULT:', 'on'), ('S4', 'TEST 1 ', None, 60)]),
     'diskerr': ('disktest', 'diag-disk-fast.atr', ['--xl', '--diskerr', '@MENU:1'],
                 [('S2', '##summary#', 'on', 90), ('S17', 'DISK ERROR', 'on', 60),
                  ('S4', 'TEST 1 ', None, 60)]),
@@ -222,15 +230,16 @@ WALKS = {
                [('D8', 'OS $D800', None, 90)]),
     'dnopokey': ('deadtest', 'diag-cart-8mbit.car', NOPICK + XL3 + ['--nopokey'],
                  [('D9', 'POKEY OUT', None)]),
-    'dalone': ('deadtest', 'diag-deadtest.car', NOPICK, [('D10', 'DEAD TEST -- PASS', None)]),
+    'dalone': ('deadtest', 'diag-deadtest.car', NOPICK, [('D10', 'DEAD TEST --', None)]),
 }
-# A menu line's own copy of the suite's code: the cartridge's bank, the boot disk's piece (a
-# tape is one program). A prompt is checked once in each: after its line's key the walk is
-# in that copy (the disk's menu is one piece: once).
-PIECE = {**{f'cart{d}': b for d, b in zip('23456789', ('61', '2', '2', '2', '2', '66', '1', '3'))},
-         **{f'disk{d}': b for d, b in zip('23456789', ('INPUT', 'CONSOLE', 'PORTS', 'PORTS', 'SOUND',
-                                                        'VIDEO', 'RESULTS', 'MEM'))}}
-SUITE_STEP = {'deadtest': 0.5, 'carttest': 2, 'disktest': 2}
+# A copy of the suite's code of its own: (label, the step it starts at; None: after the menu
+# line's key): the cartridge's bank, the boot disk's piece, the 8K machine's RAM piece, the 8K
+# RAM tape's part 2. A prompt is checked once in each (the disk's menu is one piece: once).
+PIECE = {**{f'cart{d}': (b, None) for d, b in zip('23456789', ('61', '2', '2', '2', '2', '66', '1', '3'))},
+         **{f'disk{d}': (b, None) for d, b in zip('23456789', ('INPUT', 'CONSOLE', 'PORTS', 'PORTS', 'SOUND',
+                                                                'VIDEO', 'RESULTS', 'MEM'))},
+         'diskram8': ('RAM8', 0), '8k01x': ('part2', 1), 'd8k01x': ('part2', 1)}
+FN = {'deadtest': 'fn', 'carttest': 'fn', 'disktest': 'fnout'}     # each suite's f(screens, events, out)
 # a held input: its sim.py press from power-on, and the way that must still go on (another
 # chip's; stick1 and stick2: one direction held, the other stick's right)
 HELD = {
@@ -265,85 +274,67 @@ def merged(args):
     return out
 
 
-def press(pid, fn, way, t, hold=HOLD):
-    """One way of a function (or a key's KBCODE, two hex digits) as sim.py's option."""
+def act(pid, fn, way):
+    """One way of a function (or a key's KBCODE, two hex digits) as an --on action."""
     if fn not in MAP:
-        return ['--kb', f'{fn}:{t}:{hold}']
-    k, c, d = MAP[fn]
-    if way == 'key':
-        return ['--kb', f'{KEYX.get((pid, fn), k):02X}:{t}:{hold}']
-    return ['--con', f'{CON[c]}:{t}:{hold}'] if way == 'con' else \
-        ['--joy', f'{"S2" * (way == "s2")}{DIR[d]}:{t}:{hold}']
+        return f'KB:{fn}'
+    k, c, d = WAYX.get((pid, fn), MAP[fn])
+    return f'KB:{k:02X}' if way == 'key' else f'CON:{CON[c]}' if way == 'con' else \
+        f'JOY:{"S2" * (way == "s2")}{DIR[d]}'
 
 
 def ways(pid, fn, out=()):
     """The ways of a function at a prompt: not the spec's exceptions, not a chip that is out."""
     exc = _P[pid][1].get(fn, ())
-    return [w for w in WAYS if MAP[fn][COL[w]] is not None and CHIP[w] not in out
+    return [w for w in WAYS if WAYX.get((pid, fn), MAP[fn])[COL[w]] is not None and CHIP[w] not in out
             and ('stick' if w[0] == 's' else w) not in exc]
 
 
+def cond(steps, i, quiet):
+    """Step i's --on condition: its text ('!text': gone; a number: that long into the step
+    before's). A press (quiet) waits 1.2 s more and for a quiet second: a result's code
+    starts up to a second after its text, and today a tap before or in it is lost (hold reads
+    the controls only in the pause after: ruling T2-4's finding, kept by the -early checks)."""
+    m = steps[i][1]
+    if not isinstance(m, str):
+        return f'~{steps[i - 1][1]}@{m}'
+    if quiet and steps[i][0] in LOUD:           # (its sound repeats: no quiet second comes)
+        return f'~{m}@1.2'
+    return f'{m}@1.2' if quiet and m[0] != '!' else '~' + m
+
+
+def walked(steps, n, out, m=0):
+    """The --on's that bring a walk from its step m to its step n: each step's own press (the
+    first way the prompt and the chips there leave), or none where it passes by itself."""
+    return [x for i in range(m, n) for pid, _, fn, *_ in [steps[i]]
+            for x in ('--on', cond(steps, i, bool(fn)),
+                      act(pid, fn, ways(pid, fn, out)[0] if fn in MAP else 'key') if fn else '-')]
+
+
 def variants(key):
-    """A walk's other runs, {name: (more options, the chips out)}: each input chip it runs
+    """A walk's other runs, {name: (its options, the chips out)}: each input chip it runs
     without (NEVER: a tape or a disk loads only without GTIA; the cartridge's suite loses a
-    chip at T_HO, the dead test's fault show from power-on), on the 400/800's random bus
-    and the XL/XE's $FF one (a walk on an XL/XE: that and the 130XE's random one); and for
-    each format's HELDWALKS walk every held input. The first walk of an image only (the
-    others share its code); the dead test: its fault show (POKEY out is D9, its own walk)."""
+    chip at T_HO, the dead test's fault show and the standalone from power-on), on the
+    400/800's random bus and the XL/XE's $FF one (a walk on an XL/XE: that and the 130XE's
+    random one); and for each format's HELDWALKS walk every held input. The first walk of an
+    image only (the others share its code); the dead test's POKEY out is D9, its own walk."""
     suite, image, args, steps = WALKS[key]
     v = {}
     first = next(k for k, w in WALKS.items() if w[1] == image and w[0] == suite)
     cart = image == 'diag-cart-8mbit.car'
     if key == first or key == 'dfault':
         for chip in (('gtia', 'pia') if key == 'dfault' else ('pokey', 'gtia', 'pia') if cart
-                     else LOADS if suite != 'deadtest' else ()):
+                     or key == 'dalone' else LOADS if suite != 'deadtest' else ()):
             how = [f'--no{chip}at', str(T_HO)] if suite != 'deadtest' and cart else [f'--no{chip}']
             for tag, bus in (('-xl', []), ('-xe', ['--xe'])) if '--xl' in args else \
                     (('', BUS800),) if '--ram' in args else (('', BUS800), ('-xl', XL3)):
-                v[f'{chip}out{tag}'] = (how + bus, (chip,))
+                v[f'{chip}out{tag}'] = ([x for x in args if x != '--xl' or '--xe' not in bus] + how + bus, (chip,))
     if HELDWALKS[suite] == key:
-        v.update({f'held-{k}': (list(h[0]), ()) for k, h in HELD.items()})
+        v.update({f'held-{k}': (args + list(h[0]), ()) for k, h in HELD.items()})
     return v
 
 
-def configs():
-    """Every run that needs times, {name: (suite, image, options, steps, the chips out)}: each
-    walk, and each of its variants as 'walk|variant' (a chip-out variant: the walk up to its
-    first press, one prompt of the image and those that pass before it: further on the same
-    code reads the inputs; a held one: to its first go-on)."""
-    c = {}
-    for key, (suite, image, args, steps) in WALKS.items():
-        c[key] = (suite, image, args, steps, ())
-        for name, (more, out) in variants(key).items():
-            n = next((i + 1 for i, s in enumerate(steps) if s[2]), len(steps))
-            if name.startswith('held-'):
-                n = next(i for i, s in enumerate(steps) if 'on' in _P[s[0]][0]) + 1
-            c[f'{key}|{name}'] = (suite, image, [x for x in args if x != '--xl' or '--xe' not in more] + more,
-                                  steps[:n], out)
-    return c
-
-
-def times():
-    return json.loads(TIMEFILE.read_text()) if TIMEFILE.exists() else {}
-
-
-def walkway(pid, fn, out):
-    """The way a walk's own press takes: the first the prompt and the chips there leave."""
-    return ways(pid, fn, out)[0] if fn in MAP else 'key'
-
-
-def walked(steps, ts, n, out):
-    """The presses that bring a walk to its step n (the steps before it, at their times)."""
-    return [x for (pid, _, fn, *_), t in zip(steps[:n], ts) if fn
-            for x in press(pid, fn, walkway(pid, fn, out), t['t'])]
-
-
-# ---- the checks' own looks (carttest.one's 'fn': f(screens, events, output)) ----
-
-def _wrote(lo, hi, vals, t0, t1, events):
-    return any(lo <= r <= hi and (vals is None or v in vals) and t0 * LPS <= ln < t1 * LPS
-               for ln, r, v in events)
-
+# ---- the checks' one look (carttest.one's 'fn': f(screens, events, output)) ----
 
 def _loud(t0, t1, events):
     """A sound from t0 to t1 s: a voice's AUDC written with a volume, or the speaker's bit
@@ -352,38 +343,58 @@ def _loud(t0, t1, events):
                                              or r == 0xD01F and v & 8) for ln, r, v in events)
 
 
-def _noise(t0, t1, events):
-    """A sound, or the screen's off (DMACTL 0), from t0 to t1 s."""
-    return _loud(t0, t1, events) or _wrote(0xD400, 0xD400, (0,), t0, t1, events)
+def _dark(t0, t1, events):
+    return any(t0 * LPS <= ln < t1 * LPS and r == 0xD400 and not v for ln, r, v in events)
 
 
-def _sound(t0, t1, want, screens, events, out):
-    return [] if _loud(t0, t1, events) == want else [f'{t0}-{t1} s: {"no sound" if want else "a sound"}']
-
-
-def _off(t0, t1, want, screens, events, out):
-    got = _wrote(0xD400, 0xD400, (0,), t0, t1, events)
-    return [] if got == want else [f'{t0}-{t1} s: the screen {"not" if want else ""} off (DMACTL 0)']
-
-
-def _handed(t0, t1, want, screens, events, out):
-    m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
-    at = float(m[1]) if m else None
-    if want:
-        return [] if at is not None and t0 <= at <= t1 else [f'the hand-over at {at} s, not {t0}-{t1} s']
-    return [] if at is None or at > t1 else [f'a hand-over at {at} s (none due by {t1} s)']
-
-
-def _line(screens, t):
-    """The menu's highlighted line (its inverse number) at the look at t s."""
-    m = re.search(r'^ ?\d+\|#(\d)#', screens.get(t, ''), re.M)
+def _line(sc):
+    """The menu's highlighted line (its inverse number) on a screen."""
+    m = re.search(r'^ ?\d+\|#(\d)#', sc, re.M)
     return int(m[1]) if m else None
 
 
-def _moved(t0, t1, down, screens, events, out):
-    a, b = _line(screens, t0), _line(screens, t1)
-    ok = None not in (a, b) and a != b and ((b == a + 1 or b < a - 1) if down else (b == a - 1 or b > a + 1))
-    return [] if ok else [f'the menu\'s line {a} at {t0} s, {b} at {t1} s: not one {"down" if down else "up"}']
+def judge(n, labels, marker, eff, nxt, dead, nothing, screens, events, out):
+    """A check's misses. sim.py's 'on K: T s' lines say when each --on was made, and its
+    screens at T and T + 1: every --on made (else the walk stopped: at which step), then the
+    press n's effect (nothing: each press from n on a noalias one, nothing happens)."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    stop = [] if len(on) >= len(labels) else [
+        f'the walk stopped: {labels[len(on)]} never came (the presses made: '
+        f'{", ".join(f"{a} {t:g} s" for a, t in zip(labels, on)) or "none"})']
+    if stop and not (nothing and len(on) > n):  # (a noalias check: the presses made are judged)
+        return stop
+    scr = lambda t: min(screens.items(), key=lambda kv: abs(kv[0] - t), default=(0, ''))[1]
+    m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
+    handed = lambda t0, t1: bool(m) and t0 <= float(m[1]) <= t1
+    up = lambda sc: (marker[1:] not in sc) if marker[0] == '!' else marker in sc
+    miss = stop
+    for T in on[n:] if nothing else on[n:n + 1]:
+        a, b, say = scr(T), scr(T + 1), f'the press at {T:g} s: '
+        new = lambda text: text in b and text not in a
+        if nothing:
+            bad = [w for w, x in (('the prompt gone', not up(b) and not nothing[0]),
+                                  ('the next one up', nxt and new(nxt) and not nothing[0]),
+                                  ('a sound', _loud(T, T + 1, events) and not nothing[0]),
+                                  ('the screen off', _dark(T, T + 1, events) and not nothing[0]),
+                                  ('a hand-over', handed(0, T + 1.5))) if x]
+            miss += [say + ', '.join(bad)] * bool(bad)
+            continue
+        kind, arg = (eff, None) if isinstance(eff, str) else eff
+        went = bool(nxt) and new(nxt) or not up(b) or 'LOADING' in b
+        la, lb = _line(a), _line(b)
+        ok = {'next': went, 'result': went, 'again': True, 'gone': not up(b) and 'DMA off' not in b,     # (not a flash: that leaves the screen off)
+              'round': not up(b) and not handed(0, T + 1),
+              'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
+              'off': _dark(T, T + 1, events) and not handed(0, T + 1),
+              'handed': handed(T, T + (arg if isinstance(arg, (int, float)) else 1)),
+              'down': None not in (la, lb) and (lb == la + 1 or lb < la - 1),
+              'up': None not in (la, lb) and (lb == la - 1 or lb > la + 1),
+              'to': bool(arg) and new(str(arg)), 'not': not up(b) and str(arg) not in b}[kind]
+        miss += [] if ok else [say + f'not {kind}' + (f' {arg!r}' if arg else '')
+                               + (f' (the next step: {nxt!r})' if kind in ('next', 'result') else '')]
+        if kind == 'result' and not re.search(arg, scr(on[-1])):
+            miss.append(f'the result at {on[-1]:g} s: no {arg!r}')
+    return miss
 
 
 def _results(t1, screens, events, out):
@@ -391,120 +402,91 @@ def _results(t1, screens, events, out):
         [f'by {t1} s: never the results page ({FINAL})']
 
 
-def effect(suite, eff, marker, t, t1):
-    """A check's asserts for an effect of a press at t s (t1: the measured step's record)."""
-    lb = SUITE_STEP[suite]
-    F = 'fnout' if suite == 'disktest' else 'fn'
-    fn = lambda f, *a, by=1: (F, t + by, functools.partial(f, *a))
-    gone = [(t + 1 - lb, t + 1, '!' + marker)] if marker[0] != '!' else []
-    dead = [fn(_handed, t, t + 1, False)] if suite == 'deadtest' else []
-    stays = dead or [(t + 1 - lb, t + 1, marker)]
-    if eff == 'next':
-        eff = tuple(t1.get('eff') or ('gone',))
-        eff = eff[0] if len(eff) == 1 else eff
-    if eff == 'gone':
-        return gone
-    if eff == 'round':
-        return gone + dead
-    if eff == 'sound':
-        return [fn(_sound, t, t + 1, True)] + stays
-    if eff == 'off':
-        return [fn(_off, t, t + 1, True)] + dead
-    if eff == 'handed':
-        return [fn(_handed, t, t + 1, True)]
-    if eff in ('down', 'up'):
-        return [fn(_moved, t - 1, t + 1, eff == 'down')]
-    if eff[0] == 'handed':
-        return [fn(_handed, t, t + eff[1], True, by=eff[1])]
-    if eff[0] == 'late':                        # (measured: the next step's text, by then)
-        return [(t, t + int(-(-eff[2] // 1)), eff[1])]
-    return [(t + 1 - lb, t + 1, eff[1])]        # ('to', text)
-
-
-def nothing(suite, pid, marker, t, t1):
-    """A noalias check's asserts: the prompt as it was 1 s after the press."""
-    lb = SUITE_STEP[suite]
-    F = 'fnout' if suite == 'disktest' else 'fn'
-    fns = _P[pid][0]
-    want = [(t + 1 - lb, t + 1, marker)] if marker[0] != '!' else []
-    nxt = t1.get('eff') or ()
-    if nxt and nxt[0] == 'to':
-        want.append((t + 1 - lb, t + 1, '!' + nxt[1]))
-    if 'tones' in fns:
-        want.append((F, t + 1, functools.partial(_sound, t, t + 1, False)))
-    if 'flash' in fns:
-        want.append((F, t + 1, functools.partial(_off, t, t + 1, False)))
-    if suite == 'deadtest':
-        want.append((F, t + 1.5, functools.partial(_handed, t, t + 1.5, False)))
-    return want
-
-
-def others(pid, t):
-    """Every input a prompt has no function for (noalias), pressed at t: a plain key (A),
-    fire 1 and 2, the console keys and the directions of both sticks no function of its has;
-    not the inputs its test reads as its subject (UNDER)."""
+def others(pid):
+    """A noalias check's presses, as --on actions: first, together, a plain key (A), SHIFT,
+    CONTROL, BREAK, fire 1 and 2, the console keys and the directions of both sticks no
+    function of the prompt has; then, one by one, the letter of each function it has not;
+    never the inputs its test reads as its subject (UNDER)."""
     fns, exc = _P[pid]
     under = UNDER.get(pid, ())
-    used = lambda col, kind: {MAP[f][col] for f in fns if kind not in exc.get(f, ())}
-    a = []
+    used = lambda col, kind: {WAYX.get((pid, f), MAP[f])[col] for f in fns if kind not in exc.get(f, ())}
+    a, keys = [], []
     if 'key' not in under:
-        a += ['--kb', f'3F:{t}:{HOLD}']
+        a += ['KB:3F', 'KB:SHIFT', 'KB:CONTROL', 'KB:BREAK']
+        keys = sorted({r[0] for r in (*MAP.values(), *WAYX.values()) if r[0]} - used(0, 'key'))
     if 'fire' not in under:
-        a += ['--joy', f'FIRE:{t}:{HOLD},FIRE2:{t}:{HOLD}']
+        a += ['JOY:FIRE', 'JOY:FIRE2']
     if 'con' not in under:
-        a += [x for b, k in CON.items() if b not in used(1, 'con') for x in ('--con', f'{k}:{t}:{HOLD}')]
+        a += [f'CON:{k}' for b, k in CON.items() if b not in used(1, 'con')]
     if 'stick' not in under:
-        a += [x for b, d in DIR.items() if b not in used(2, 'stick') for s in ('', 'S2')
-              for x in ('--joy', f'{s}{d}:{t}:{HOLD}')]
-    return a
+        a += [f'JOY:{s}{d}' for b, d in DIR.items() if b not in used(2, 'stick') for s in ('', 'S2')]
+    return [','.join(a)] * bool(a) + [f'KB:{k:02X}' for k in keys]
 
 
-def before(suite, marker, t):
-    lb = SUITE_STEP[suite]                      # (the last look before the press)
-    at = t - min(lb, 1)
-    return [(at - lb, at, marker)] if isinstance(marker, str) and marker[0] != '!' else []
-
-
-def entry(suite, image, args, want):
-    """A check: (image in build/, options, asserts); disktest.py puts its maker for the name."""
-    return (image, merged(args), want)
+def bound(args, steps):
+    """A check's longest run, s: its steps' waits (40 s where none is given), and the dead
+    test before the cartridge's suite."""
+    return 30 + 20 * ('--kb' in args) + sum(s[3] if len(s) > 3 else 40 for s in steps)
 
 
 def checks(suite):
-    """The suite's generated checks, {name: its check}, sorted by name."""
-    T, C, seen = times(), {}, set()
-    for name, (st, image, args, steps, out) in configs().items():
-        ts = T.get(name)
-        if st != suite or not ts:
+    """The suite's generated checks, {name: (image in build/, options, asserts)}, sorted."""
+    C, seen = {}, set()
+    F = FN[suite]
+    first = {pid: next((k for k, w in WALKS.items() if any(s[0] == pid for s in w[3])), None) for pid in _P}
+    for walk, (st, image, args, steps) in WALKS.items():
+        if st != suite:
             continue
-        walk, _, var = name.partition('|')
         digit = next((i for i, s in enumerate(steps) if s[2] not in MAP and s[2]), len(steps))
-        for i, ((pid, marker, *_), t1) in enumerate(zip(steps, ts)):
-            piece = PIECE.get(walk, '') if i > digit and (pid, suite) != ('S6', 'disktest') else ''
-            if (image, pid, var, piece) in seen:    # (a prompt once in an image's copy of the
-                continue                            # code, and variant: the same code further on)
-            seen.add((image, pid, var, piece))
-            t, pre = t1['t'], args + walked(steps, ts, i, out)
-            t = t if suite == 'deadtest' else int(t)    # (disktest.py counts its looks in whole s)
-            if 'eff' not in t1 and var:         # (a variant ends at its press: what the walk's did)
-                t1 = {**t1, **{k: v for k, v in T.get(walk, [{}] * (i + 1))[i].items() if k == 'eff'}}
-            marker = marker if isinstance(marker, str) else '!'
-            tag = pid if walk == next(k for k, w in WALKS.items() if any(s[0] == pid for s in w[3])) \
-                else f'{pid}.{walk}'
-            if var.startswith('held-'):
-                if 'on' in _P[pid][0]:          # the first go-on: the answering way's
-                    w = HELD[var[5:]][1]
-                    C[f'3w-{var}'] = entry(suite, image, pre + press(pid, 'on', w, t), before(suite, marker, t)
-                                           + effect(suite, _P[pid][0]['on'], marker, t, t1))
-                continue
-            for fn, eff in _P[pid][0].items():
-                for w in ways(pid, fn, out):
-                    C[f'3w-{tag}-{fn}-{w}' + f'-{var}' * bool(var)] = entry(
-                        suite, image, pre + press(pid, fn, w, t),
-                        before(suite, marker, t) + effect(suite, eff, marker, t, t1))
-            if not var:
-                C[f'3w-{tag}-noalias'] = entry(suite, image, pre + others(pid, t),
-                                               before(suite, marker, t) + nothing(suite, pid, marker, t, t1))
+        press1 = next((i for i, s in enumerate(steps) if s[2]), len(steps) - 1)
+        label, frm = PIECE.get(walk, ('', 0))
+        labels = [f'step {k} ({s[0]} {s[1]!r})' for k, s in enumerate(steps)]
+        for var, (vargs, out) in {'': (args, ()), **variants(walk)}.items():
+            for i, (pid, marker, *_) in enumerate(steps):
+                piece = label if i >= (digit + 1 if frm is None else frm) and (pid, suite) != ('S6', 'disktest') else ''
+                held = var.startswith('held-')
+                if (image, pid, var, piece) in seen or var and (
+                        i > press1 and not held or held and 'on' not in _P[pid][0]):
+                    continue        # (a prompt once in an image's copy of the code, and variant; a
+                seen.add((image, pid, var, piece))  # variant: the image's first pressed prompt and
+                #                                     those before it; a held one: its first go-on)
+                marker = marker if isinstance(marker, str) else '!' + steps[i - 1][1].lstrip('!')
+                nxt = next((s[1] for s in steps[i + 1:i + 2] if isinstance(s[1], str) and s[1][0] != '!'), None)
+                tag = pid if walk == first[pid] else f'{pid}.{walk}'
+                pre = vargs + ARGX.get(pid, []) + walked(steps, i, out)
+
+                def check(action, eff, nothing=False, early=False):
+                    # the walk to the prompt, the press (a noalias check's: each after a look), and
+                    # for a result the walk on, by its own presses, to the result's step
+                    end = next((k for k in range(i + 1, len(steps)) if re.match(r'TEST \d |DONE\.', str(steps[k][1]))),
+                               i) if not nothing and eff[0] == 'result' else i
+                    on = ['--on', '~' + marker if early else cond(steps, i, True), action[0]]
+                    for more in action[1:]:
+                        on += ['--on', cond(steps, i, True), more]
+                    if end > i:
+                        on += walked(steps, end, out, i + 1) + ['--on', cond(steps, end, False), '-']
+                    if eff == 'again':
+                        on += ['--on', f'~!{marker}@1.5', '-', '--on', '~#diag-', '-']
+                    said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + labels[i + 1:end + 1]
+                            + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * (eff == 'again'))
+                    wait = eff[1] if not nothing and eff[0] == 'handed' and len(eff) == 2 else 1
+                    return (image, merged(pre + on + ['--onend', str(wait + 0.3)]),
+                            [(F, bound(vargs, steps[:end + 1]) + 10 * len(action),
+                              functools.partial(judge, i, said, marker, eff, nxt, suite == 'deadtest', nothing))])
+                if held:
+                    if f'3w-{var}' in C:        # (the walk's first go-on only)
+                        continue
+                    C[f'3w-{var}'] = check([act(pid, 'on', HELD[var[5:]][1])], _P[pid][0]['on'])
+                    continue
+                sfx = f'-{var}' * bool(var)
+                for fn, eff in _P[pid][0].items():
+                    for w in ways(pid, fn, out):
+                        C[f'3w-{tag}-{fn}-{w}{sfx}'] = check([act(pid, fn, w)], eff)
+                if pid == 'S4' and not var:     # a tap as the result comes up, before its code
+                    C[f'3w-{tag}-on-key-early'] = check([act(pid, 'on', 'key')], 'next', early=True)
+                if others(pid) and pid not in ('S1', 'S10'):    # (a shortcut while a test runs: its
+                    #   end by itself and a skip look the same; MOVES: only a hand-over is told)
+                    C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next', (pid in MOVES,))
     C.update(outs(suite))
     return dict(sorted(C.items()))
 
@@ -518,106 +500,25 @@ def outs(suite):
     sets = [(c,) for c in one] + [(a, b) for i, a in enumerate(one) for b in one[i + 1:]]
     rot = (('key', '--kb', '21', 0), ('key', '--kb', '2B', 2), ('con', '--con', 'START', 4),
            ('s1', '--joy', 'RIGHT', 6))
-    F = 'fnout' if suite == 'disktest' else 'fn'
     C = {}
     for out in sets:
         acts = [x for w, opt, k, at in rot if CHIP[w] not in out
                 for x in (opt, ','.join(f'{k}:{t + at}:1' for t in range(4, end, 8)))]
         for tag, bus in (('', BUS800), ('-xl', XL3)):
-            C[f'3w-out-{"-".join(out)}{tag}'] = entry(
-                suite, image, args + bus + [f'--no{c}' for c in out] + acts,
-                [(F, end, functools.partial(_results, end))])
+            C[f'3w-out-{"-".join(out)}{tag}'] = (
+                image, merged(args + bus + [f'--no{c}' for c in out] + acts),
+                [(FN[suite], end, functools.partial(_results, end))])
     return C
 
 
-# ---- the times (--times) ----
-
-def measure(names, jobs=10):
-    """Measure the named runs' steps (configs(); none: all) and write TIMEFILE. Each step's
-    text is looked for on 1 s looks (the dead test's: 0.5 s) in a run with the presses of
-    the steps before it; a run is shared by every walk that begins the same way."""
-    import threading
-    from concurrent.futures import ThreadPoolExecutor
-    import carttest
-    import disktest
-    cfg, T = configs(), times()
-    names = [n for n in cfg if not names or n.partition('|')[0] in names or n in names]
-    sims, memo, lock = ThreadPoolExecutor(jobs), {}, threading.Lock()
-
-    def run(image, args, end, step):       # (a run as long or longer serves)
-        key = (image, tuple(args), step)
-        with lock:
-            if key not in memo or memo[key][0] < end:
-                memo[key] = (end, sims.submit(carttest.sim, image, args, end, step))
-        return memo[key][1].result()
-
-    def one(name):
-        suite, image, args, steps, out = cfg[name]
-        step = 0.5 if suite == 'deadtest' else 1
-        args = [re.sub(r'^@([A-Z]+[0-9]*)(?=:)', lambda m: str(disktest.piece_sector(
-            carttest.BUILD / image, m[1])), x) for x in args]
-        ts, m0 = [], 0
-        for i, (pid, marker, fn, *wait) in enumerate(steps):
-            base = merged(args + walked(steps, ts, i, out))
-            start = ts[-1]['t'] + HOLD if ts and steps[i - 1][2] else m0
-            for end in (start + (wait[0] if wait else 40) + 4, start + 150):
-                screens, events, _, died = run(image, base, end, step)
-                looks = sorted(t for t in screens if t > start)
-                if not isinstance(marker, str):
-                    m = m0 + marker
-                else:
-                    up = lambda t: (marker[1:] not in screens[t]) if marker[0] == '!' else marker in screens[t]
-                    m = next((a for a, b in zip(looks, looks[1:]) if up(a) and up(b)), None)
-                if m is not None:
-                    if max(screens) < m + 12:   # (room to find the press's quiet second)
-                        screens, events, _, died = run(image, base, m + 34, step)
-                    break
-            if m is None:
-                last = max(screens, default=None)
-                return name, f'step {i} ({pid} {marker!r}) never up by {end} s; the last screen:\n' \
-                    + ''.join(ln for ln in (screens.get(last) or '').splitlines(True) if ln.rstrip()[-1:] != '|')
-            if ts and steps[i - 1][2]:          # what the walk's press before did within 1 s
-                p, pm = ts[-1]['t'], steps[i - 1][1]
-                if isinstance(marker, str) and marker in screens.get(p + 1, '') and marker not in screens.get(p - 1, ''):
-                    ts[-1]['eff'] = ['to', marker]
-                elif isinstance(pm, str) and pm not in screens.get(p + 1, pm):
-                    ts[-1]['eff'] = ['gone']
-                else:
-                    ts[-1]['eff'] = ['late', marker, round(m - p + 2, 1)]
-            # the press: the first second (odd, for the suites' 2 s looks) from 1 s after the
-            # text, the text still up, with no sound or screen-off write from 0.5 s before to 1.6 s after; words
-            # (a '!' or timed step) are sound: 0.5 s in. None found in 30 s: 3 s after
-            if not isinstance(marker, str) or marker[0] == '!':
-                t = m + 0.5
-            else:
-                grid = [m + 1 + k for k in range(31) if suite == 'deadtest' or (m + 1 + k) % 2 == 1]
-                t = next((g for g in grid if g + 1.6 <= max(screens) and marker in screens.get(g, '')
-                          and marker in screens.get(g - step, '')
-                          and not _noise(g - 0.5, g + 1.6, events)), grid[1])
-            ts.append({'t': t, 'up': m})
-            m0 = m
-        return name, ts
-
-    with ThreadPoolExecutor(64) as pool:
-        for name, ts in pool.map(one, names):
-            if isinstance(ts, str):
-                print(f'{name}: {ts}')
-                T.pop(name, None)
-            else:
-                T[name] = ts
-                print(f'{name}:', ' '.join(f'{s[0]}@{t["t"]:g}' + ('>' + t['eff'][0] if 'eff' in t else '')
-                                           for s, t in zip(cfg[name][3], ts)))
-            sys.stdout.flush()
-    TIMEFILE.write_text(json.dumps({k: T[k] for k in sorted(T) if k in cfg}, indent=0) + '\n')
-
-
 def prompts():
-    """PROMPTS: each prompt with its walks and, where measured, its reach."""
-    T, P = times(), {}
+    """PROMPTS: each prompt with its walks and the options that reach it in each."""
+    P = {}
     for pid, (fns, exc) in _P.items():
         at = {k: i for k, w in WALKS.items() for i, s in reversed(list(enumerate(w[3]))) if s[0] == pid}
-        P[pid] = Prompt(pid, tuple(at), {k: (merged(WALKS[k][2] + walked(WALKS[k][3], T[k], i, ())), T[k][i]['t'])
-                                         for k, i in at.items() if len(T.get(k, ())) > i}, fns, exc)
+        P[pid] = Prompt(pid, tuple(at), {k: merged(WALKS[k][2] + walked(WALKS[k][3], i, ())
+                                                   + ['--on', cond(WALKS[k][3], i, True), '-'])
+                                         for k, i in at.items()}, fns, exc)
     return P
 
 
@@ -625,26 +526,15 @@ PROMPTS = prompts()
 
 
 def main():
-    args = sys.argv[1:]
-    jobs = 10
-    if '--jobs' in args:
-        i = args.index('--jobs')
-        jobs = int(args[i + 1])
-        del args[i:i + 2]
-    if '--times' in args:
-        return measure([a for a in args if a != '--times'], jobs)
-    T = times()
     for pid, p in PROMPTS.items():
         print(f'{pid}: {" ".join(f"{f}={e}" for f, e in p.functions.items())}'
               + (f'  but {p.exceptions}' if p.exceptions else ''))
-        print('   ', ' '.join(f'{k}@{p.reach[k][1]:g}' if k in p.reach else f'{k}@?' for k in p.images))
-    missing = [n for n in configs() if n not in T]
-    print(f'{len(missing)} runs with no times (no checks): {" ".join(missing)}')
+        print('   ', ' '.join(p.images) or '(no walk)')
     total = 0
-    for suite in SUITE_STEP:
+    for suite in FN:
         c = checks(suite)
         kind = lambda n: ('held' if n.startswith('3w-held') else 'out' if n.startswith('3w-out') else
-                          'noalias' if n.endswith('noalias') else 'chip out' if 'out' in n else 'way')
+                          'noalias' if 'noalias' in n else 'chip out' if 'out' in n else 'way')
         by = {}
         for n in c:
             by[kind(n)] = by.get(kind(n), 0) + 1

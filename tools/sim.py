@@ -280,6 +280,29 @@ The other chips' faults (the dead test's chip checks):
                            state: a run's other noise is as without it).
                            The three-ways plan's Task 2 (the fault scout's
                            IN11, IN12: stick 2 answers for a worn stick 1)
+  --on COND ACTIONS        a press when the screen says so, not at a time
+                           (given again: each waits for the one before to
+                           have fired, so a walk is a list of them). COND is
+                           [~][!]TEXT[&&[!]TEXT..][@SECS]: each TEXT in the
+                           screen's text at three looks running (0.1 s apart:
+                           the reader has started; !TEXT: not there), no sound write (a
+                           voice's AUDC with a volume, the speaker's bit) and
+                           no screen-off write (DMACTL 0) in the second
+                           before (so what comes after is the press's; ~: not
+                           asked, a press into words), and SECS more if
+                           given. ACTIONS: KB:CODE, CON:KEY or JOY:DIR as
+                           --kb, --con and --joy name them, each [:HOLD]
+                           (0.5 s), several with commas (together), or -
+                           (none: a place the walk passes). Each prints
+                           'on N: SECS s COND' and the screen then and 1 s
+                           later ('--- screen at' as --snap's, to 1 ms).
+                           Ruling T2-2 of the three-ways plan (tools/
+                           controls.py's checks: no measured times)
+  --onend SECS             stop SECS after the last --on has fired
+  --pot VAL                POT0-7 read VAL (0-228), a paddle in every port,
+                           not 228 (nothing plugged in): test 5's open-input
+                           check then finds them (the check and its skip
+                           told apart: controls.py's S14)
   --kbdead                 the keyboard dead, POKEY answering (its cable
                            out, the scout's IN3): no --kb, --key or --auto
                            press ever comes (SKSTAT, KBCODE and IRQST as
@@ -824,6 +847,7 @@ class Atari:
         self.nopialine = 0       # --nopiaat: the same for the PIA
         self.piadead = False
         self.conbounce = None    # --conbounce: [first line, end line, the key's bit, down now]
+        self.pot = 228           # --pot: what POT0-7 read
         self.joybounce = None    # --joybounce: (lines a choice holds, the port's PORTA shift: 0 or 4)
         self.deadin = ()         # --kbdead, --condead: the kinds of press that never come
         self.piaglitch = None    # --piaglitch: the line from which its one misread comes
@@ -1459,7 +1483,7 @@ class Atari:
                     v &= ~0x80
                 return v & ~self._timers_down()    # timers 1, 2 and 4
             if 0xD200 <= a < 0xD208:
-                return 228       # POTn: nothing plugged in
+                return self.pot  # POTn: 228, nothing plugged in (--pot: a paddle's value)
             if a == 0xD20F:      # SKSTAT: bit 2 low while a key is held, 3 SHIFT
                 ln = self.line
                 v = 0xFF
@@ -2593,6 +2617,14 @@ def _main():
     ap.add_argument('--joybounce', default=None, metavar='PORT:MS',
                     help='a worn stick in port PORT (1 or 2): a pressed contact opens at random, '
                     'the choice new every MS ms (a power of two, 1 to 128); it never presses by itself')
+    ap.add_argument('--on', action='append', nargs=2, default=[], metavar=('COND', 'ACTIONS'),
+                    help="a press when the screen says so: COND [~][!]TEXT[@SECS] (TEXT on the screen, "
+                    "!: not; quiet for a second, ~: not asked; SECS more), ACTIONS KB:CODE, CON:KEY, "
+                    "JOY:DIR each [:HOLD], with commas, or -; given again: in turn")
+    ap.add_argument('--pot', type=int, default=228, metavar='VAL',
+                    help='POT0-7 read VAL, a paddle in every port (228: nothing plugged in)')
+    ap.add_argument('--onend', type=float, default=None, metavar='SECS',
+                    help='stop SECS after the last --on has fired')
     ap.add_argument('--kbdead', action='store_true',
                     help='the keyboard dead, POKEY answering: no key press ever comes')
     ap.add_argument('--condead', action='store_true',
@@ -2864,10 +2896,11 @@ def _main():
         if a.nogtia:
             ap.error('--nogtiaat: GTIA out from SECS on; --nogtia is from power-on')
         hw.nogtialine = to_line(a.nogtiaat)
+    hw.pot = a.pot
     if a.joybounce:
         port, ms = a.joybounce.split(':')
-        if int(ms) not in (1, 2, 4, 8, 16, 32, 64, 128):
-            ap.error('--joybounce PORT:MS: MS a power of two, 1 to 128')
+        if port not in ('1', '2') or int(ms) not in (1, 2, 4, 8, 16, 32, 64, 128):
+            ap.error('--joybounce PORT:MS: PORT 1 or 2, MS a power of two, 1 to 128')
         hw.joybounce = (to_line(int(ms) / 1000), {'1': 0, '2': 4}[port])
     hw.deadin = ('KB', 'SHIFT', 'CONTROL', 'BREAK') * a.kbdead + ('CON',) * a.condead
     if a.kbdead:
@@ -2989,6 +3022,14 @@ def _main():
             sys.exit('--shoton needs --osrom (the screen font comes from it)')
         font = hw.osrom[0x2000:0x2400] if len(hw.osrom) == 0x4000 else hw.osrom[0x800:0xC00]
     next_look = 0
+    # --on: [[(text, absent)], quiet, more lines, actions] in turn; on_n the one waited for, on_ok
+    # its looks running with the text right, on_at the line it fired at, on_snap the looks due
+    ons = [[[(t.lstrip('!'), t[:1] == '!') for t in c.lstrip('~').split('@')[0].split('&&')], c[:1] != '~',
+            to_line(c.split('@')[1]) if '@' in c else 0, acts] for c, acts in a.on]
+    on_n = on_ok = on_look = on_since = 0
+    on_at, on_snap = None, []
+    JOYBIT = {'UP': 1, 'DOWN': 2, 'LEFT': 4, 'RIGHT': 8, 'FIRE': 1, 'FIRE2': 1,
+              'S2UP': 0x10, 'S2DOWN': 0x20, 'S2LEFT': 0x40, 'S2RIGHT': 0x80}
     if a.forge:
         forge(hw, a.forge)
     hw.xealias = a.xealias
@@ -3303,6 +3344,48 @@ def _main():
                     hw.render(w[2], palette, font)
                     print(f'shot {w[2]} at {hw.line / LINES_PER_MS / 1000:.1f} s')
                     w[3] = -1
+        if on_n < len(ons) and hw.line >= on_look:      # --on: a look every 0.1 s
+            on_look = hw.line + 1570
+            texts, quiet, more, acts = ons[on_n]
+            scr = hw.screen()
+            on_ok = on_ok + 1 if all((t in scr) != absent for t, absent in texts) else 0
+            if on_ok == 1:
+                on_since = hw.line
+            loud = False
+            if quiet and on_ok >= 3:       # (the last second's writes, from the log's end)
+                for ln, r, v in reversed(hw.events):
+                    if ln < hw.line - 15700:
+                        break
+                    if (r in (0xD201, 0xD203, 0xD205, 0xD207) and v & 15 or r == 0xD01F and v & 8
+                            or r == 0xD400 and not v):
+                        loud = True
+                        break
+            if on_ok >= 3 and not loud and hw.line >= on_since + more:
+                now = hw.line / LINES_PER_MS / 1000
+                print(f'on {on_n}: {now:.3f} s {a.on[on_n][0]}')
+                for act in (x for x in acts.split(',') if x != '-'):
+                    kind, val, *h = act.split(':')
+                    kind, val = kind.upper(), val.upper()
+                    if kind == 'KB':
+                        hw.press(hw.line, *((val, None) if val in ('SHIFT', 'CONTROL', 'BREAK')
+                                            else ('KB', int(val, 16))), float(h[0]) if h else 0.5)
+                    elif kind == 'CON':
+                        hw.press(hw.line, 'CON', {'START': 1, 'SELECT': 2, 'OPTION': 4}[val],
+                                 float(h[0]) if h else 0.5)
+                    else:
+                        hw.press(hw.line, val if val in ('FIRE', 'FIRE2') else 'JOY', JOYBIT[val],
+                                 float(h[0]) if h else 0.5)
+                on_snap = sorted(on_snap + [hw.line, hw.line + 15700])
+                on_n, on_ok, on_at = on_n + 1, 0, hw.line
+        if on_snap and hw.line >= on_snap[0]:
+            print(f'--- screen at {on_snap.pop(0) / LINES_PER_MS / 1000:.3f} s'
+                  f'  COLBK ${hw.regs.get(0xD01A, 0):02X}')
+            print(hw.screen())
+        if a.onend is not None and on_n == len(ons) and on_at is not None \
+                and hw.line > on_at + to_line(a.onend):
+            if limit is None:
+                t_done = 0
+            break
         if snaps and hw.line >= snaps[0]:
             print(f'--- screen at {snaps.pop(0) / LINES_PER_MS / 1000:.1f} s'
                   f'  COLBK ${hw.regs.get(0xD01A, 0):02X}')

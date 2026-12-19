@@ -500,7 +500,8 @@ def built(name):
 import controls   # noqa: E402
 _3W = controls.checks('disktest')
 assert not set(_3W) & set(CHECKS)
-CHECKS.update({n: (built(i), a, w) for n, (i, a, w) in _3W.items()})
+CHECKS.update({n: (built(i), [str(sysrom(x[1:])) if re.fullmatch('@[0-9A-F]{8}', x) else x for x in a], w)
+               for n, (i, a, w) in _3W.items()})      # (@CRC: the ROM's file; one()'s @ is a piece's)
 
 
 def one(name, image, args, want):
