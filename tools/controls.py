@@ -30,8 +30,9 @@ checks(suite) makes, in that suite's own check format:
                                       key (A), SHIFT, CONTROL, BREAK, fire 1, fire 2, the
                                       other console keys and directions together, then each
                                       other function's letter: nothing happens
-  3w-S4[.<walk>]-on-key-early         SPACE as a result's text shows, before its code and
-                                      with no wait for quiet: a short tap is taken there too
+  3w-<ID>[.<walk>]-<fn>-<way>-early   the prompt's first function, each way, tapped as its
+                                      text shows (no wait, no quiet second: before or in its
+                                      code): a short tap is taken there too (ruling T2-5)
   3w-held-<input>                     that input held from power-on: another chip's way
                                       still goes on (stick1, stick2: the other stick's)
   3w-out-<chip>[-<chip>][-xl]         the chip (or two) out from power-on: the ways left,
@@ -78,7 +79,8 @@ LOADS = ('gtia',)               # the one input chip a tape or a disk still load
 # test's hand-over), round (the dead test's next round: the text gone, no hand-over), down,
 # up (the menu's line), ('to', text), ('not', text): this prompt's gone and text not up,
 # ('handed', s): within s seconds, not 1, again (the test again: this prompt's text gone for 1.5 s, then a suite
-# screen up, in the time the test takes; a flash leaves the screen off), ('result', regex): next, and the walk gone on
+# screen up, in the time the test takes; a flash leaves the screen off; ('again', cond): that
+# screen, where going on would bring a suite screen too), ('result', regex): the walk gone on
 # by its own presses to the test's result, whose screen has regex (a function told from the
 # prompt's other one: yes from no, the check from its skip).
 Prompt = namedtuple('Prompt', 'id images reach functions exceptions')
@@ -106,14 +108,15 @@ _P = {
     # the suite
     'S1': ({'skip': 'gone'}, {}),               # the RAM test running
     'S2': (HOLDS, {}),                          # the RAM summary that goes on
-    'S2b': ({**HOLDS, 'retest': 'again'}, {'flash': ('con',)}),  # ... with a retest too (WAYX)
+    'S2b': ({**HOLDS, 'retest': ('again', '##ram#test#&&!RESULT:&&!LOADING')}, {}),  # ... with a
+                                                # retest too (WAYX): stage 1's test again, no loading
     'S3': ({'retest': 'again', 'tones': 'sound', 'flash': 'off'}, {}),   # an end
     'S4': (HOLDS, {}),                          # a test's result
     'S5': (HOLDS, {}),                          # the results page; the memtest's summary
     'S6': ({'on': 'next', 'down': 'down', 'up': 'up'}, {}),     # the menu
-    'S7': ({'yes': 'next', 'no': 'next'}, {}),  # test 3's speaker: heard it? (test 3 fails by
-                                                # its unseen keys either way: yes and no not
-                                                # told apart there; test 6's voices are S7v)
+    'S7': ({'yes': ('result', r'(?m)TEST 3 fail, ITEMS 1 2 3 *$'),     # test 3's speaker: heard it?
+            'no': ('result', 'TEST 3 fail, ITEMS 1 2 3 4')}, {}),      # (the walk leaves its keys
+                                                # unseen, items 1-3; a no is item 4: t_con.asm)
     'S7v': (ASK(6), {}), 'S8': (ASK(6), {}), 'S9': (ASK(7), {}),    # a voice? all 7? looks right?
     'S10': ({'skip': 'gone'}, {}),              # test 1's count of the cartridge
     'S11': ({'on': 'next'}, {'on': ('key',)}),  # test 2: the keyboard is under test
@@ -376,13 +379,14 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, screens, events, out):
                                   ('the next one up', nxt and new(nxt) and not nothing[0]),
                                   ('a sound', _loud(T, T + 1, events) and not nothing[0]),
                                   ('the screen off', _dark(T, T + 1, events) and not nothing[0]),
+                                  ('a piece loading', new('LOADING')),
                                   ('a hand-over', handed(0, T + 1.5))) if x]
             miss += [say + ', '.join(bad)] * bool(bad)
             continue
         kind, arg = (eff, None) if isinstance(eff, str) else eff
         went = bool(nxt) and new(nxt) or not up(b) or 'LOADING' in b
         la, lb = _line(a), _line(b)
-        ok = {'next': went, 'result': went, 'again': True, 'gone': not up(b) and 'DMA off' not in b,     # (not a flash: that leaves the screen off)
+        ok = {'next': went, 'result': True, 'again': True,     # (those two: the walk's later steps) 'gone': not up(b) and 'DMA off' not in b,     # (not a flash)
               'round': not up(b) and not handed(0, T + 1),
               'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
               'off': _dark(T, T + 1, events) and not handed(0, T + 1),
@@ -465,10 +469,10 @@ def checks(suite):
                         on += ['--on', cond(steps, i, True), more]
                     if end > i:
                         on += walked(steps, end, out, i + 1) + ['--on', cond(steps, end, False), '-']
-                    if eff == 'again':
-                        on += ['--on', f'~!{marker}@1.5', '-', '--on', '~#diag-', '-']
+                    if eff[0] == 'again' or eff == 'again':
+                        on += ['--on', f'~!{marker}@1.5', '-', '--on', '~' + ('#diag-' if eff == 'again' else eff[1]), '-']
                     said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + labels[i + 1:end + 1]
-                            + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * (eff == 'again'))
+                            + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * (eff == 'again' or eff[0] == 'again'))
                     wait = eff[1] if not nothing and eff[0] == 'handed' and len(eff) == 2 else 1
                     return (image, merged(pre + on + ['--onend', str(wait + 0.3)]),
                             [(F, bound(vargs, steps[:end + 1]) + 10 * len(action),
@@ -482,8 +486,11 @@ def checks(suite):
                 for fn, eff in _P[pid][0].items():
                     for w in ways(pid, fn, out):
                         C[f'3w-{tag}-{fn}-{w}{sfx}'] = check([act(pid, fn, w)], eff)
-                if pid == 'S4' and not var:     # a tap as the result comes up, before its code
-                    C[f'3w-{tag}-on-key-early'] = check([act(pid, 'on', 'key')], 'next', early=True)
+                fn, eff = next(iter(_P[pid][0].items()))     # ruling T2-5: the first function's tap
+                if not var and eff not in ('sound', 'off') and marker[0] != '!':   # as the text shows (a
+                    for w in ways(pid, fn, out)[:3]:    # sound's cause can't be told in a code; words
+                        #                                 have no text; stick 1 for the stick)
+                        C[f'3w-{tag}-{fn}-{w}-early'] = check([act(pid, fn, w)], eff, early=True)
                 if others(pid) and pid not in ('S1', 'S10'):    # (a shortcut while a test runs: its
                     #   end by itself and a skip look the same; MOVES: only a hand-over is told)
                     C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next', (pid in MOVES,))
