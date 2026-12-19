@@ -208,9 +208,11 @@ from the disk when it is needed. Design and reasons:
   (the boot: no screen yet, the loader already in place at $0700, one
   way) has no messages, no copy, and none of the screen's or the VBI's
   set-up.
-- The boot sectors give the short check (`src/common/stuck.asm`) before
-  anything loads, with the OS's VBI off, ANTIC off and POKEY out of SIO's
-  serial state, and S set back to $FF after it; the pieces leave it out
+- No short check (`src/common/stuck.asm`) on the boot disk since the
+  flow-first plan's Task 19 (the boot sectors' one read the sticks' fire
+  and the PIA's port raw): the held inputs are sampled once their chips
+  answer, by RAM16's boot (`inset`) on 16K and up, by the menu's piece at
+  its power-on start on an 8K machine; the pieces leave `stuck.asm` out
   (`DISK`).
 - `XREQ` says why a piece was loaded, as on the cartridge (0 the menu, 1-7
   that test, 8 the long test, 9 the results; $80 the RAM piece's power-on
@@ -5434,9 +5436,10 @@ same way. `FIREONLY` (`diag-8k-memtest`, no room for `joyc`): `inputs`
 takes fire only, also as a new press.
 
 **The short check** (`src/common/stuck.asm`, included by `boot.asm`
-right after the hardware is reset, in every build's start; on the boot
-disk, by its boot sectors instead): a joystick line in port 1 or 2
-already active at power-on is stuck (a switch shorts its line to ground).
+right after the hardware is reset, in every build's start but the boot
+disk's pieces' (`DISK`) and those this paragraph's end names): a joystick
+line in port 1 or 2 already active at power-on is stuck (a switch shorts
+its line to ground).
 It gives a signal, not an alarm: three shots, each a pure-tone beep
 falling from 1.9 kHz to 250 Hz with COLBK bright orange ($28), then a gap,
 quiet and near black ($A0 in both AUDC1 and COLBK). Each shot and its gap
@@ -5770,16 +5773,20 @@ VCOUNT stuck. Now, one way, as on the cartridge:
 - **Checks** (`carttest.py`): `si-tape32-nogtia`, `-xl` (GTIA out from
   power-on: the summary goes on, test 1, then 3 every 10 s from 60 s:
   `TEST 3 NOT TESTED (GTIA)`, never `PASS`), `si-tape32-stuck`, `-xl`
-  (START held from power-on: `HELD: START` on row 21 by 10 s, `TEST 1` by
-  60 s), `si-tape-good`, `-xl` (covers: `INOK` 7), `si-tape-memtest-nopokeyat`,
+  (START held from power-on: `HELD: START` on row 21 by 10 s, test 1's
+  page by 50 s), `si-tape-good`, `-xl` (covers: `INOK` 7), `si-tape-memtest-nopokeyat`,
   `-xl` (diag-16k-memtest, POKEY out from 20 s: `PASSES 2`, never `ENDING
-  AFTER PASS`; the XL's $FF bus a cover), `vc-stuck0-8k03` (VCOUNT stuck:
-  test 2's doom at 21.25 s, the final's from 56.25 s); `disktest.py`:
+  AFTER PASS`; the XL's $FF bus a cover), `si-tape-memtest-nogtia` (GTIA
+  out from power-on on a 400/800: the same; `rwait`'s gate, the review's
+  I2), `vc-stuck0-8k03` (VCOUNT stuck: test 2's doom at 21.25 s, the
+  final's from 56.25 s); `disktest.py`:
   `si-disk-nogtia` (an XL/XE: the 400/800 waits at the ROM piece's test 1),
   `si-disk-stuck`, `-xl`, `si-disk-good`, `-xl`, `-8k` (covers: `INOK` 7,
   the 8K one set by the menu's piece), `si-disk-err-nogtia` (the menu's
   piece's sector failing once on a varying bus with GTIA out: `DISK ERROR`
-  until the key at 60 s, never a retry by the bus).
+  until the key at 60 s, never a retry by the bus), `si-disk-err-keyheld`
+  (the same sector with a key held from power-on: `DISK ERROR` until START
+  at 60 s; `dl_okk`'s gate, the review's I2).
 - **Re-timed by measure** (bench 1): `disktest.py`'s `t1-skipram`,
   `t1-rerun`, `cartskip` (S at 10 s for 1 s, in RAM16's RAM test from 9 s:
   S held from 2 s for 8 s, as before, is held through RAM16's boot, `HELD:

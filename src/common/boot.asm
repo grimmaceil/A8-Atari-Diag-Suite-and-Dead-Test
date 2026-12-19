@@ -91,8 +91,9 @@ rm_ok
 ; The short check (common/stuck.asm): a stuck joystick at power-on gets
 ; three orange flashes and beeps. Voice 1 and the border are the alive
 ; chirp's next, so nothing is put back after; lr_pass sets S. NOSHORT:
-; left out (no room). The boot disk does it in its boot sectors
-; (disk/boot.asm), before the RAM piece loads.
+; left out (no room). DISK: the boot disk's pieces leave it out (its boot
+; sectors' went in the flow-first plan's Task 19: RAM16's inset samples
+; the held inputs, on an 8K machine the menu's piece).
 ; INOKS: not here (no input is read before its chip answers: the sample,
 ; insamp.asm, after the probes below: the cartridge's test 2 bank's inboot,
 ; the flow-first plan's Task 17; a tape's or disk's inset, display.asm, its

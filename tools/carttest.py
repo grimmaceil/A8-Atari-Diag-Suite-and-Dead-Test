@@ -1919,6 +1919,13 @@ CHECKS = {
     **{f'si-tape-memtest-nopokeyat{x}': ('diag-16k-memtest.cas', m + ['--nopokeyat', '20'],
                                          [(T, 'PASSES 2'), (T, '!ENDING AFTER PASS')])
        for x, m, T in (('', [], 150), ('-xl', XL3, 150))},
+    # ... and its console keys and fire (rwait's, by INOK bit 1: Task 19's
+    # review I2, R): GTIA out from power-on on a 400/800, whose bus reads a
+    # console key down: pass after pass (PASSES 4 at 150 s, measured); with
+    # the gate out the bus ends it (ENDING AFTER PASS at 30 s, the summary
+    # at 60 s). The XL/XE's $FF bus reads none either way: no twin
+    'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'],
+                               [(150, 'PASSES 2'), (150, '!ENDING AFTER PASS')]),
 }
 
 

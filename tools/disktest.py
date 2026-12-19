@@ -468,6 +468,14 @@ CHECKS = {
     'si-disk-err-nogtia': (real_disk, ['--emptyread', 'noise', '--floatnoise', '--nogtia',
                                        '--diskerr', '@MENU:1', '--kb', '3F:60:0.3'],
                            [(56, 58, 'DISK ERROR'), (58, '!#1#roms#'), (80, '#1#roms#')]),
+    # ... and the keyboard (Task 19's review I2, K): a key held from power-on
+    # (INOK bit 0 clear, dl_okk 0), the same sector failing once: DISK ERROR
+    # (from 50 s, measured) waits for START at 60 s, test 1's page by 80 s
+    # (at 70 s); with dl_okk 4 the held key held dl_wr's wait for its
+    # release for good (DISK ERROR still at 80 s)
+    'si-disk-err-keyheld': (real_disk, ['--kb', '3F:0:999', '--diskerr', '@MENU:1',
+                                        '--con', 'START:60'],
+                            [(56, 58, 'DISK ERROR'), (80, '#1#roms#')]),
 }
 
 

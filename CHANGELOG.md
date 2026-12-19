@@ -116,7 +116,9 @@ name, and every screen shows it at the right of the title bar.
     - Checks: `si-tape32-nogtia`, `si-tape32-stuck`, `si-tape-good`,
       `si-tape-memtest-nopokeyat` and their `-xl` twins, `vc-stuck0-8k03`
       (carttest); `si-disk-nogtia`, `si-disk-stuck`, `si-disk-good` (and
-      `-xl`, `-8k`), `si-disk-err-nogtia` (disktest).
+      `-xl`, `-8k`), `si-disk-err-nogtia` (disktest). The review's two
+      more: `si-tape-memtest-nogtia` (carttest), `si-disk-err-keyheld`
+      (disktest).
   - **Every test ends by an input that works; a test that needs a failed
     part says NOT TESTED; tests 2-6 run with no frame clock** (v0.16.26;
     the flow-first plan's Task 18: the review's C2 and I11, the re-review's
