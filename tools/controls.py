@@ -81,7 +81,8 @@ LOADS = ('gtia',)               # the one input chip a tape or a disk still load
 # up (the menu's line), ('to', text), ('not', text): this prompt's gone and text not up,
 # ('handed', s): within s seconds, not 1, again (the test again: this prompt's text gone for 1.5 s, then a suite
 # screen up, in the time the test takes; a flash leaves the screen off; ('again', cond): that
-# screen, where going on would bring a suite screen too), ('result', regex): the walk gone on
+# screen, where going on would bring a suite screen too), ('then', cond): that screen comes, in the walk's time (what only this function
+# brings: a skip's own word, the loading a retest never starts), ('result', regex): the walk gone on
 # by its own presses to the test's result, whose screen has regex (a function told from the
 # prompt's other one: yes from no, the check from its skip).
 Prompt = namedtuple('Prompt', 'id images reach functions exceptions')
@@ -107,9 +108,10 @@ _P = {
     'D9': ({'on': 'handed'}, {'on': ('key',)}),     # POKEY out: the keyboard is never read
     'D10': ({'tones': 'sound', 'flash': 'off'}, {}),    # the standalone: no suite to go on to
     # the suite
-    'S1': ({'skip': 'gone'}, {}),               # the RAM test running
+    'S1': ({'skip': ('then', 'RAM NOT TESTED')}, {}),   # the RAM test running (its own end
+                                                # never says that)
     'S2': (HOLDS, {}),                          # the RAM summary that goes on
-    'S2b': ({**HOLDS, 'retest': ('again', '##ram#test#&&!RESULT:&&!LOADING')}, {}),  # ... with a
+    'S2b': ({**HOLDS, 'on': ('then', 'LOADING'), 'retest': ('again', '##ram#test#&&!RESULT:&&!LOADING')}, {}),  # ... with a
                                                 # retest too (WAYX): stage 1's test again, no loading
     'S3': ({'retest': 'again', 'tones': 'sound', 'flash': 'off'}, {}),   # an end
     'S4': (HOLDS, {}),                          # a test's result
@@ -119,7 +121,7 @@ _P = {
             'no': ('result', 'TEST 3 fail, ITEMS 1 2 3 4')}, {}),      # (the walk leaves its keys
                                                 # unseen, items 1-3; a no is item 4: t_con.asm)
     'S7v': (ASK(6), {}), 'S8': (ASK(6), {}), 'S9': (ASK(7), {}),    # a voice? all 7? looks right?
-    'S10': ({'skip': 'gone'}, {}),              # test 1's count of the cartridge
+    'S10': ({'skip': ('then', 'TEST 1 SKIPPED')}, {}),  # test 1's count of the cartridge
     'S11': ({'on': 'next'}, {'on': ('key',)}),  # test 2: the keyboard is under test
     'S12': ({'on': ('to', 'CONSOLE SPEAKER'), 'skip': ('not', 'CONSOLE SPEAKER')},  # test 3
             {'on': ('con',), 'skip': ('con',)}),
@@ -304,6 +306,8 @@ def cond(steps, i, quiet):
         return f'~{steps[i - 1][1]}@{m}'
     if quiet and steps[i][0] in LOUD:           # (its sound repeats: no quiet second comes)
         return f'~{m}@1.2'
+    if steps[i][0] in ('S1', 'S10'):            # (a shortcut while a test runs: no wait, the 8K
+        return '~' + m                          # machine's RAM test is over a second after its text)
     return f'{m}@1.2' if quiet and m[0] != '!' else '~' + m
 
 
@@ -390,7 +394,8 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
         kind, arg = (eff, None) if isinstance(eff, str) else eff
         went = bool(nxt) and new(nxt) or not up(b) or 'LOADING' in b
         la, lb = _line(a), _line(b)
-        ok = {'next': went, 'result': True, 'again': True,     # (those two: the walk's later steps) 'gone': not up(b) and 'DMA off' not in b,     # (not a flash)
+        ok = {'next': went, 'result': True, 'again': True, 'then': True,   # (those three: the walk's
+              'gone': not up(b) and 'DMA off' not in b,                    # later steps; gone: no flash)
               'round': not up(b) and not handed(0, T + 1),
               'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
               'off': _dark(T, T + 1, events) and not handed(0, T + 1),
@@ -475,14 +480,17 @@ def checks(suite):
                         on += ['--on', cond(steps, i, True), more]
                     if end > i:
                         on += walked(steps, end, out, i + 1) + ['--on', cond(steps, end, False), '-']
+                    if not nothing and eff[0] == 'then':
+                        on += ['--on', '~' + eff[1], '-']
                     if eff[0] == 'again' or eff == 'again':
                         on += ['--on', f'~!{marker}@1.5', '-', '--on', '~' + ('#diag-' if eff == 'again' else eff[1]), '-']
                     said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * early
                             + labels[i + 1:end + 1]
+                            + [f'{eff[1]!r}'] * (not nothing and eff[0] == 'then')
                             + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * (eff == 'again' or eff[0] == 'again'))
                     wait = eff[1] if not nothing and eff[0] == 'handed' and len(eff) == 2 else 1
                     return (image, merged(pre + on + ['--onend', str(wait + 0.3)]),
-                            [(F, bound(vargs, steps[:end + 1]) + 10 * len(action),
+                            [(F, bound(vargs, steps[:end + 2]) + 10 * len(action),     # (the next step's time too)
                               functools.partial(judge, i, said, marker, eff, nxt, suite == 'deadtest', nothing, early))])
                 if held:
                     if f'3w-{var}' in C:        # (the walk's first go-on only)
