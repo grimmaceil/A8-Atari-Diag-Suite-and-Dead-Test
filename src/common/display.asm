@@ -46,7 +46,8 @@ dt_x	rts
 ; ---------------------------------------------------------------------------
 ; Display prerequisites. DISPOK needs all of:
 ;   VCOUNT sweeps the frame (ANTIC is generating lines),
-;   a 1K screen block passes the march test.
+;   a 1K screen block passes the march test,
+;   INOKS: GTIA's console port answered at the start (INSTAT: ruling T2c-1).
 ; The character ROM sum is only shown: the video check screen is the real
 ; font test, and the sum identifies the ROM once we have a table.
 dprereq	lda #$FF
@@ -100,6 +101,11 @@ dp_scr	jsr findscr
 	bcc dp_x
 	lda SCRPG
 	beq dp_x
+	.ifdef INOKS		; and GTIA there: it makes the video signal, so
+	lda INSTAT		; with its port not answering at the start (INSTAT
+	and #$22		; bits 1, 5: trusted or held; the three-ways plan's
+	beq dp_x		; ruling T2c-1) no picture, as with ANTIC out
+	.endif
 	inc DISPOK
 dp_x	rts
 

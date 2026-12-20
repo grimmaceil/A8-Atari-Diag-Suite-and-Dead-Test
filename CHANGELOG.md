@@ -7,6 +7,52 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The suite's prompts take one key, one console key and one stick way
+    each** (the three-ways plan's Task 3, built after v0.16.28, not yet
+    deployed; Mike, 2026-12-19: "Every prompt will need 3 options ... Only
+    map one key, one console key and one joy for each function").
+    - Every prompt of the suite and the menu, in the images with the room
+      (the cartridge's banks 0-2, test 2's and test 7's; the 16K and 32k+
+      tapes, `diag-8k-05-sound`, `diag-controls`, `diag-16k-memtest`; the
+      boot disk's pieces but its 8K RAM test and its ROM test's): go on
+      SPACE/START/right, yes Y/START/right, no N/SELECT/down, tones
+      T/SELECT/down, flash F/OPTION/up, re-test at an end R/START/right,
+      the menu SELECT/OPTION/down/up with its number keys, skip S (X in
+      test 3)/SELECT/left. One reader (`report.asm`'s `rdfn`), each way
+      only while its chip answers, either stick by its own held bit. No
+      other input acts: not "any key", not fire, not left where it isn't a
+      skip. The tests' own endings: test 2 START or right, test 3 SPACE or
+      right (X or left skips), tests 4 and 5 SPACE or START.
+    - A short tap counts as the prompt shows and while a sound plays: the
+      console speaker's tone in test 3, the "hello"s in test 6 and a result's
+      first second are looked at in slices; the menu and the questions wait
+      for the last press to be let go before they show, not after. (Inside a
+      beep code's long notes and gaps only START is kept, as before.)
+    - A key group the dead test found held, let go since, no longer makes
+      tests 2, 5 (or 3) `NOT TESTED`: its chip answered.
+    - Every hint row names its three ways (two rows at most, the stick's
+      arrows from the font: `SPACE/START/→=GO ON`, `T/SELECT/↓=TONES
+      F/OPTION/↑=FLASH`); a tape's last screen puts what to load next on
+      row 21 and the re-test's ways under it.
+    - GTIA out is no picture (ruling T2c-1: GTIA makes the video signal), as
+      ANTIC out: no menu, the tests in order, test 7 `NOT TESTED (GTIA)`;
+      the cartridge's chip check then calls GTIA bad by its console port.
+    - Rooms (bytes free, before -> after): bank 0 54 -> 40 before its font
+      and 40 -> 1 after it (its RAM test's three strings moved after the
+      font); bank 1 525 -> 422; bank 2 1130 -> 1110; test 7's bank 2193 ->
+      2178; test 2's 613 -> 578; `diag-8k-05-sound` 161 -> 60;
+      `diag-16k-02-system` 326 -> 332; `-03-hello` 3903 -> 3838;
+      `diag-controls` 6611 -> 6471; the 32k+ tape's system part 11477 ->
+      11519; the boot disk's MENU 401 -> 361, RESULTS 113 -> 19, INPUT 491
+      -> 441, CONSOLE 1029 -> 969, PORTS 598 -> 496, SOUND 644 -> 646, VIDEO
+      58 -> 17; `diag-16k-01-ram` a page longer. The 8K tapes, the boot
+      disk's RAM8 and ROM pieces and the cartridge's memory test unchanged
+      (their old reads: the plan's Tasks 6-8).
+    - Checks: the generated `3w-S*` (tools/controls.py) for these images;
+      `3w-both`; the GTIA-out walks become the no-picture judge
+      (`3w-out-gtia`: the tests in order to the results page, an out part's
+      never run, by a peek); the dead test's chip-out checks with ANTIC or
+      GTIA out ask the results page and every present part's tests.
   - **The dead test reaches the suite with any chip out but bank 1** (the
     three-ways plan's Task 2c, built after v0.16.28, not yet deployed; Mike,
     2026-12-19: "Hopefully we can go to diag suite with any of the chips out

@@ -5,9 +5,10 @@
 ; (common.asm's vsync: the flow-first plan's Tasks 18, 19).
 ; INOKS (the flow-first plan's Tasks 18, 19; the cartridge's bank 2, as
 ; tests 3, 5 and 6): the PIA out (ntpart), NOT TESTED (PIA); fire only while GTIA's
-; port answers (INOK bit 1), START only then too, a key only while POKEY's
-; keyboard does (bit 0), and with neither, NOIN: on by itself (tnoin; the
-; sticks and fire are what it tests: re-review R4).
+; port answers (INOK bit 1), START only then too, SPACE (the three-ways
+; plan: one key) only while POKEY's keyboard does (bit 0), and with
+; neither, NOIN: on by itself (tnoin; the sticks and fire are what it
+; tests: re-review R4).
 JX	= TSCR+$00		; jshow: label being printed
 JBITS	= TSCR+$01		; jshow: the port's active bits
 
@@ -57,6 +58,10 @@ jy_k	lda INOK
 	lda SKSTAT
 	and #4
 	.ifdef INOKS
+	bne jy_n
+	lda KBCODE		; SPACE (one key: the three-ways plan; the sticks
+	and #$3F		; and fire are what it tests)
+	cmp #$21
 	beq jy_end
 jy_n	lda #3			; neither: NOIN
 	jsr tnoin
@@ -143,7 +148,11 @@ js_n	lda JX
 js_x	rts
 jlabels	.word s_up, s_down, s_left, s_right, s_fire
 
+	.ifdef INOKS		; (the three-ways plan)
+s_joy1	dta d'MOVE EACH STICK, FIRE. SPACE/START ENDS',$FF
+	.else
 s_joy1	dta d'MOVE EACH STICK, FIRE. START/A KEY ENDS',$FF
+	.endif
 s_stick	dta d'STICK ',$FF
 s_up	dta d'UP',$FF
 s_down	dta d'DOWN',$FF

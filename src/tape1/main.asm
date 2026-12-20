@@ -34,6 +34,11 @@
 	icl '../common/vars.asm'
 	icl '../common/faults.asm'
 	icl '../common/defs.asm'
+	.ifdef ROM		; the hint rows' arrows (defs.asm's AR_*): bank 0's
+ARB	= $40			; font in ROM has them at SFONTX, $40-$43 (up,
+	.else			; down, left, right); the OS's at $5C-$5F
+ARB	= AR_UP
+	.endif
 	.ifdef ONE16		; a one-load image: its later parts use this
 SHLIB	= 1			; part's library (lib.asm)
 	.endif
@@ -365,19 +370,33 @@ br_e	sta RBE
 ; and goes straight on (at power on: the ROM test; from the menu: the menu),
 ; and the menu shows the RAM as SKIPPED.
 ; A key held now, or pressed since the last look (the latch). Only A is used.
+; INOKS (the three-ways plan): S, SELECT or a stick's left (rdfn's KD_GO,
+; its bit 3), each only while its chip answers (with POKEY out a random bus
+; reads S, FX5-S; a key held at the boot; the flow-first plan's Tasks 17,
+; 19), and an S POKEY latched since the last look (a tap where none looks:
+; the address test). Uses A, X; Y 0 after (m_up's).
 skipchk	lda INRT
 	beq sk_x
-	.ifdef INOKS		; (only while the keyboard is trusted, INOK bit 0:
-	lda INOK		; with POKEY out a random bus reads S, FX5-S; a
-	lsr			; key held at the boot; the flow-first plan's
-	bcc sk_x		; Tasks 17, 19)
-	.endif
+	.ifdef INOKS
+	ldx #KD_GO
+	jsr rdfn
+	ldy #0
+	and #8
+	bne sk_s
+	lda INOK
+	lsr
+	bcc sk_x
+	lda IRQST
+	and #$40
+	bne sk_x
+	.else
 	lda SKSTAT
 	and #4
 	beq sk_key
 	lda IRQST
 	and #$40
 	bne sk_x
+	.endif
 	lda #0			; (the latch: off and on again clears it)
 	sta IRQEN
 	lda #$40
@@ -386,7 +405,7 @@ sk_key	lda KBCODE
 	and #$3F		; (with or without SHIFT, CONTROL)
 	cmp #$3E		; S
 	bne sk_x
-	inc SKIPRAM
+sk_s	inc SKIPRAM
 	jmp RAMEND		; (stage 2 sets the stack up again; RAM8: ramhand)
 sk_x	rts
 	.endif
@@ -631,12 +650,19 @@ rs_bad	lda #<s_somefail
 	.endif
 
 ; ---------------------------------------------------------------------------
-; Strings, in screen codes ($FF ends).
+; Strings, in screen codes ($FF ends). (ROM: the RAM test's three are after
+; the font, below: room before it, the three-ways plan's Task 3.)
+	.ifndef ROM
 s_hram	dta d'RAM TEST',$FF
 	.ifdef SKIPKEY
+	.ifdef INOKS		; (the three ways: the three-ways plan; ARB: this
+s_skip	dta d'S/SELECT/',ARB+2,d'=SKIP',$FF	; image's font's left arrow)
+	.else
 s_skip	dta d'S = SKIP',$FF
 	.endif
+	.endif
 s_testing dta d'TESTING BANK ',$FF
+	.endif
 	.ifndef ONE16
 s_legend dta d'CODE: LONG=BANK, SHORT=BIT (D0=1)',$FF
 s_bank	dta d'BANK ',$FF
@@ -737,6 +763,9 @@ CODEEND				; (build.py: the room left before the font)
 	ins '../../build/sfont.bin',+$2E0,$20
 	ins '../../build/sfont.bin',+$3E0,8
 	icl 'held.asm'		; (ramscreen's row 21: HELD:)
+s_hram	dta d'RAM TEST',$FF	; (the RAM test's strings: room before the font)
+s_skip	dta d'S/SELECT/',ARB+2,d'=SKIP',$FF
+s_testing dta d'TESTING BANK ',$FF
 	.if *>$BF00
 	.error "the cartridge's RAM bank is over $BEFF (its CRC32's end)"
 	.endif

@@ -1164,19 +1164,19 @@ CHECKS = {
     # "skipped"'): TEST 1 SKIPPED on the result line, 1 ROMS SKIPPED on the
     # menu and on the results page (t1-skip, t1-skip-menu; the other skips
     # check the result line)
-    't1-skip': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
+    't1-skip': ('diag-cart-8mbit.car', ['--con', f'START:40,SELECT:{T1SK},START:{T1SK + 7}',
                                         '--kb', f'{GO8M_KEY},35:{T1SK + 11}:0.3'],
-                [(T1SK - 3, T1SK - 1, 'START SKIPS THIS CHECK'),
+                [(T1SK - 3, T1SK - 1, 'S/SELECT/[ SKIPS THIS CHECK'),
                  (T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
                  ('fn', T1SK + 3, functools.partial(_skipat, T1SK, T1SK + 3)),
                  (T1SK + 1, T1SK + 5, '!CHECKING CARTRIDGE'),
                  (T1SK, T1SK + 3, 'TEST 1 SKIPPED'), (T1SK + 2, T1SK + 3, 'TEST 1 SKIPPED'),
                  (T1SK, T1SK + 7, '!TEST 1 PASS'),
-                 (T1SK, T1SK + 7, '!START=RUN'), (T1SK, T1SK + 3, 'COLBK $1C'),
+                 (T1SK, T1SK + 7, '!SPACE/START/]=RUN'), (T1SK, T1SK + 3, 'COLBK $1C'),
                  (T1SK, T1SK + 7, '!COLBK $C8'), ('ev', T1SK, T1SK + 7, 0xD200, 81, 'max', 0),
                  (T1SK + 11, T1SK + 15, '|NUMBERS AFTER FAIL'),
                  (T1SK + 11, T1SK + 15, 'DIAG CART  SKIPPED AT BANK ')]),
-    't1-skip-menu': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
+    't1-skip-menu': ('diag-cart-8mbit.car', ['--con', f'START:40,SELECT:{T1SK},START:{T1SK + 7}',
                                              '--kb', f'{GO8M_KEY},35:{T1SK + 11}:0.3'],
                      [(T1SK + 7, T1SK + 11, ' 1 ROMS             SKIPPED'),
                       (T1SK + 7, T1SK + 11, '! 1 ROMS             PASS'),
@@ -1201,12 +1201,12 @@ CHECKS = {
     # at the RAM summary (up from 38 s) goes on at once (a stick counts as
     # a new press) and stays down 40 s: the count from about 43.6 s
     't1-skip-held': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
-                                             '--con', f'START:{T1SKD}:30', *GO8M],
+                                             '--con', f'SELECT:{T1SKD}:30', *GO8M],
                      [(T1SKH + T1XXL, 'DIAG CART  SELF-CHECK OK'), (T1SKH + T1XXL, 'TEST 1 PASS'),
                       (T1SKH + T1XXL, T1SKH + T1XXL + 4, 'COLBK $C8'),
                       (T1SKH + T1XXL + 4, '!SKIPPED AT BANK')]),
-    't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
-                                             *GO8M],
+    't1-skip-fire': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--con', 'START:42',
+                                             '--joy', 'LEFT:42:40', *GO8M],
                      [(T1SKF + T1XXL, 'DIAG CART  SELF-CHECK OK'), (T1SKF + T1XXL, 'TEST 1 PASS'),
                       (T1SKF + T1XXL, T1SKF + T1XXL + 4, 'COLBK $C8'),
                       (T1SKF + T1XXL + 4, '!SKIPPED AT BANK')]),
@@ -1229,9 +1229,9 @@ CHECKS = {
     # (START at 45 s skips test 1's count: from 45 + T1X since its OS's 16
     # passes, the flow-first plan's Task 16; all after so much later)
     't3-xskip': ('diag-cart-8mbit.car',
-                 ['--con', f'START:40,START:{45 + T1X},START:{50 + T1X}',
+                 ['--con', f'START:40,SELECT:{45 + T1X},START:{50 + T1X}',
                   '--kb', f'{GO8M_KEY},' + ','.join(f'{k}:{t + T1X:.1f}:0.3' for k, t in (
-                      ('1A', 53), ('3F', 56), ('23', 59), ('3F', 64), ('1A', 67), ('16', 70),
+                      ('1A', 53), ('21', 56), ('23', 59), ('21', 64), ('1A', 67), ('16', 70),
                       ('35', 74)))],
                  [(64.5 + T1X, 66.5 + T1X, ' 3 CONSOLE KEYS     fail 1 2 3 4'),
                   (70.5 + T1X, 73.5 + T1X, '#3#console#keys     -'),
@@ -1247,8 +1247,8 @@ CHECKS = {
     # t1-skip-startstuck: START down from T1SKD (as t1-skip-held), fire at
     # T1SKT. t1-skip-fire2: fire on stick 2
     # (TRIG1, sim.py's FIRE2) in a 400/800's count, as t1-skip's START
-    't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'FIRE:42:40',
-                                                  '--con', f'START:{T1SKS + T1XXL}', *GO8M],
+    't1-skip-firestuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', '--joy', 'LEFT:42:40',
+                                                  '--con', f'START:42,SELECT:{T1SKS + T1XXL}', *GO8M],
                           [(T1SKS + T1XXL, T1SKS + T1XXL + 3, 'DIAG CART  SKIPPED AT BANK '),
                            (T1SKS + T1XXL, T1SKS + T1XXL + 3, 'TEST 1 SKIPPED'),
                            ('fn', T1SKS + T1XXL + 3,
@@ -1256,13 +1256,13 @@ CHECKS = {
                            (T1SKS + T1XXL, T1SKS + T1XXL + 3, 'COLBK $1C'),
                            (T1SKS + T1XXL, T1SKS + T1XXL + 5, '!COLBK $C8')]),
     't1-skip-startstuck': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC',
-                                                   '--con', f'START:{T1SKD}:30',
-                                                   '--joy', f'FIRE:{T1SKT}', *GO8M],
+                                                   '--con', f'SELECT:{T1SKD}:30',
+                                                   '--joy', f'LEFT:{T1SKT}', *GO8M],
                            [(T1SKT, T1SKT + 3, 'DIAG CART  SKIPPED AT BANK '),
                             (T1SKT, T1SKT + 3, 'TEST 1 SKIPPED'),
                             ('fn', T1SKT + 3, functools.partial(_skipat, T1SKT, T1SKT + 3)),
                             (T1SKT, T1SKT + 5, '!COLBK $C8')]),
-    't1-skip-fire2': ('diag-cart-8mbit.car', ['--con', 'START:40', '--joy', f'FIRE2:{T1SK}',
+    't1-skip-fire2': ('diag-cart-8mbit.car', ['--con', 'START:40', '--joy', f'S2LEFT:{T1SK}',
                                               *GO8M],
                       [(T1SK, T1SK + 3, 'DIAG CART  SKIPPED AT BANK '),
                        (T1SK, T1SK + 3, 'TEST 1 SKIPPED'),
@@ -1600,13 +1600,13 @@ CHECKS = {
                                  sig_notes(20, 'suite', n=3, d=4)),
                            notegap(t, t + 10, 2, sig_notes(20, 'suite', n=3, d=4)[2][2])])
        for x, m, t in (('', [], 21), ('-xl', XL3, 25.5))},
-    'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,START:{T1SK},START:{T1SK + 7}',
+    'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,SELECT:{T1SK},START:{T1SK + 7}',
                                            '--kb', f'{GO8M_KEY},35:{T1SK + 11}:0.3'],
                    [('ev', T1SK, T1SK + 7, 0xD200, 79, 'min', 1)] if sig_sound(7) else
                    [notes(T1SK, T1SK + 4, sig_notes(7)),
                     ('ev', T1SK, T1SK + 7, 0xD200, 79, 'max', 0),
                     ('ev', T1SK, T1SK + 4, 0xD01A, 0x00, 'max', 0)]),
-    'rep-notice-xl': ('diag-cart-8mbit.car', XL3 + ['--con', f'START:{T1SKXL}'] + GO8M,
+    'rep-notice-xl': ('diag-cart-8mbit.car', XL3 + ['--con', f'SELECT:{T1SKXL}'] + GO8M,
                       ([('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'min', 1)] if sig_sound(7) else
                        [notes(T1SKXL, T1SKXL + 4, sig_notes(7)),
                         ('ev', T1SKXL, T1SKXL + 7, 0xD200, 79, 'max', 0),
@@ -1810,7 +1810,7 @@ CHECKS = {
     # the XL/XE, its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s:
     # one pass)
     **{f'mem-{c}-pia-a0': ('diag-16k-memtest.cas',
-                           m + ['--piaa0', '0', '--key', '40', '--kb', '28:80:0.2'],
+                           m + ['--piaa0', '0', '--kb', '21:40:0.25,28:80:0.2'],
                            [(72, 'FOUND: ? (PIA BAD)'), (88, '!FOUND: 400/800'),
                             (70, 80, 'PASSES 2'), (70, 80, 'RESULT: NO ERRORS'),
                             (70, 80, 'RAM PASSED  PIA BAD'), (88, '!ALL PASSED'),
@@ -1820,7 +1820,7 @@ CHECKS = {
                             ('ev', 1, 88, 0xD01A, 0xC8, 'max', 0),
                             ('ev', 1, 88, 0xD01A, 0xCC, 'max', 0),
                             ('ev', 1, 88, 0xD200, 81, 'max', 0),
-                            (81, 88, 'KEY: END AFTER PASS'), (81, 88, 'FOUND: ? (PIA BAD)')])
+                            (81, 88, 'SPACE/START/]: END AFTER PASS'), (81, 88, 'FOUND: ? (PIA BAD)')])
        for c, m in (('xl', XL3), ('800', []))},
     # ... and with no picture (--vcounttop 90: VCOUNT never reaches 100, so
     # the display checks fail, DISPOK 0; its wrap still keeps the clock), so
@@ -1830,7 +1830,7 @@ CHECKS = {
     # AUDF1 81), then the doom (its last note, AUDF1 172 at 37.06 s).
     # b15cc2b: the green pulse (35.20 s), then the charge twice and green
     **{f'mem-{c}-pia-a0-nopic': ('diag-16k-memtest.cas',
-                                 m + ['--piaa0', '0', '--vcounttop', '90', '--key', '20'],
+                                 m + ['--piaa0', '0', '--vcounttop', '90', '--kb', '21:20:0.25'],
                                  [('ev', 1, 3, 0xD01A, 0x34, 'min', 1),
                                   ('ev', 34.5, 36, 0xD01A, 0x38, 'min', 1),
                                   ('ev', 34.5, 36, 0xD200, 121, 'min', 1),
@@ -1839,7 +1839,7 @@ CHECKS = {
                                   ('ev', 1, 45, 0xD01A, 0xCC, 'max', 0),
                                   ('ev', 1, 45, 0xD200, 81, 'max', 0)])
        for c, m in (('xl', XL3), ('800', []))},
-    **{f'mem-{c}-good': ('diag-16k-memtest.cas', m + ['--key', '20'],
+    **{f'mem-{c}-good': ('diag-16k-memtest.cas', m + ['--kb', '21:20:0.25'],
                          [(50, f'FOUND: {f}'), (50, 'ALL PASSED'), (50, '!PIA BAD'),
                           (46, 50, 'COLBK $C8'),
                           ('ev', 36, 50, 0xD200, 81, 'min', 1),
@@ -1863,9 +1863,9 @@ CHECKS = {
     # X >= $80: BPL ended it at once), so bank 3's bits, count, first
     # address and values stayed (D3 Task 12b's review)
     **{f'mem-{c}-retest': ('diag-16k-memtest.cas',
-                           m + ['--stuck', 'B000-B100:5:0', '--key', '20', '--kb', f'28:{r}:3',
+                           m + ['--stuck', 'B000-B100:5:0', '--kb', f'21:20:0.25,28:{r}:3',
                                 '--bss', hex(membss(c == 'xl')), '--peek', '40-CD'],
-                           [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'KEY: END AFTER PASS'),
+                           [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'SPACE/START/]: END AFTER PASS'),
                             ('fn', t1, _rcleared)])
        for c, m, r, t0, t1 in (('xl', XL3, 49.5, 44, 60), ('800', [], 42, 36, 52.5))},
     # The flow-first plan's Task 19: the tapes and disks read a key only once

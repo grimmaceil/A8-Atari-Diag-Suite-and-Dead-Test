@@ -25,7 +25,11 @@ t_con	lda #3
 	lda #0
 	sta CONSEEN
 	jsr waitrel
+	.ifdef INOKS
+	jsr rdfn		; (a stick held now doesn't count)
+	.else
 	jsr joyc		; (a stick held now doesn't count)
+	.endif
 co_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	lda CONSOL		; seen = pressed at least once
 	eor #7
@@ -49,31 +53,38 @@ co_3	lda CONSEEN
 co_t	lda CONSEEN
 	cmp #7
 	beq co_spk
+	.ifdef INOKS		; one of them dead: SPACE or right goes on, X or
+	lda INOK		; left skips the test (no result): rdfn's KD_RUN,
+	pha			; the console keys not read as controls (they are
+	and #$FD		; what it tests: INOK bit 1 off meanwhile; the
+	sta INOK		; three-ways plan)
+	ldx #KD_RUN
+	jsr rdfn
+	tay
+	pla
+	sta INOK
+	tya
+	lsr
+	bcs co_spk
+	and #4			; (bit 3)
+	beq co_n
+	jmp tskip
+co_n	lda #5			; neither the keyboard nor a stick left: NOIN
+	jsr tnoin
+	bcs co_spk
+	jmp co_lp
+	.else
 	jsr joyc		; joystick fire: as a key (no keyboard)
 	lsr
 	bcs co_spk
-	.ifdef INOKS		; (POKEY's keyboard: INOK bit 0)
-	lda INOK
-	lsr
-	bcc co_n
-	.endif
 	lda SKSTAT		; a keyboard key: one of them is dead; X: skip
 	and #4			; the test (no result)
-	.ifdef INOKS
-	bne co_n
-	.else
 	bne co_lp
-	.endif
 	lda KBCODE
 	and #$3F
 	cmp #$16		; X
 	bne co_spk
 	jmp tskip
-	.ifdef INOKS
-co_n	lda #7			; nothing left to go on with: NOIN
-	jsr tnoin
-	bcs co_spk
-	jmp co_lp
 	.endif
 co_spk	lda CONSEEN		; the keys never seen are items 1-3
 	eor #7
@@ -109,6 +120,10 @@ lc_lp	lda (CUR),y
 lc_x	rts
 
 s_con1	dta d'PRESS START, SELECT, OPTION.',$FF
+	.ifdef INOKS		; (the three-ways plan: its console keys under test)
+s_con2	dta d'ONE DEAD? SPACE/',AR_RT,d'=GO ON  X/',AR_LT,d'=SKIP',$FF
+	.else
 s_con2	dta d'ONE DEAD? KEY/FIRE=GO ON. X=SKIP',$FF
+	.endif
 s_cons	dta d'START  SELECT  OPTION',$FF
 s_spk	dta d'LISTEN: THE CONSOLE SPEAKER',$FF

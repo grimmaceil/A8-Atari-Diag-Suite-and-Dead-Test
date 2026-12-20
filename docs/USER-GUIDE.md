@@ -53,49 +53,59 @@ still reads a cartridge left in (see [BASIC cartridges](#basic-cartridges)).
 
 ## Keys
 
-Every result screen, and every pause in a beep code, takes these keys.
-Each action has a console key and a keyboard key, so one dead key never
-traps you. (The dead test's fault screen is the one exception: there T, F
-and R are keys like any other and go on to the RAM test; SELECT and
-OPTION, or the stick, are the tones and the flashes. See [The keys on a
-fault](#the-dead-test), under the dead test.)
+Every prompt in the diagnostic takes each of its functions three ways: one
+keyboard key (POKEY), one console key (GTIA) and one stick direction, on
+either stick (the PIA). So a dead chip never traps you: the other two still
+answer. Nothing else acts on a prompt: not "any key", not fire, not the
+paddles. (The dead test's screens and the images named at the end of this
+section still read their keys the older way: see below.)
 
-| Key | Does |
-|---|---|
-| **R** | re-test, wherever there is no menu to pick the test again from: the last screen of a tape without a menu (all its tests again, no reloading), the RAM tapes' summaries (the whole RAM test again) and the memory tests' summary |
-| **T**, SELECT or stick down | the tones (the beep code, or the pass tune) again |
-| **F**, OPTION or stick up | full-screen flashes on and off: the whole screen flashes with the code, easier to see when the picture is garbled |
-| START, any other key, or fire | go on: to the next test, or back to the menu (where a test is simply picked again). At the end of a tape without a menu, with nothing to go on to: the tones again |
+| Function | Key | Console | Stick (1 or 2) |
+|---|---|---|---|
+| go on: a result, the next test, back to the menu, run the menu's line, test 3's "one dead" | SPACE | START | right |
+| yes | Y | START | right |
+| no | N | SELECT | down |
+| the tones (the beep code or the pass tune) again | T | SELECT | down |
+| full-screen flashes on and off (easier to see when the picture is garbled) | F | OPTION | up |
+| re-test, at an end with nothing to go on to (the last screen of a tape without a menu, the RAM tapes' summary, the memory test's summary) | R | START | right |
+| menu down / up | (a number key runs its line) | SELECT / OPTION | down / up |
+| skip (the RAM test, test 1's count of the cartridge's banks, test 5's open-input check; test 3) | S (X in test 3) | SELECT | left |
 
-Elsewhere:
-- questions: Y, START or fire = yes; N, SELECT or stick down = no;
-- menus: START or fire runs the highlighted line, SELECT or stick down
-  moves down, OPTION or stick up moves up, and a number key runs its line;
-- the keyboard test ends on a console key or fire (the keys are what it
-  tests; with GTIA out, a stick up or down); the console key test goes on
-  with any key or fire, and X skips it;
-- S skips the RAM test on the boot disk, the cartridge and the 32k+ tape:
-  a tap any time from switching on (line 0 then shows `SKIPPED`); held
-  down through the start (about two seconds as the RAM test begins), it
-  is a key held and ignored (see [A key or button held down](#a-key-or-button-held-down)):
-  tap it once the RAM test shows;
-- START or fire (a stick in port 1 or 2) skips the cartridge's count of
-  its own banks in test 1 (`START SKIPS THIS CHECK`: see [From the
-  cartridge](#from-the-cartridge));
-- the memory test stops after its pass on any key.
+Each screen's bottom rows name its three ways, the stick's as an arrow
+(for example `SPACE/START/→=GO ON` and `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`).
 
-**A joystick** in port 1 or 2 works as the console keys on every screen,
-for a machine with no keyboard (an XEGS without one, or a dead one): fire
-= START, down = SELECT, up = OPTION. Only a new press counts: a stick held
-down, or a stuck one, counts once and never holds anything up (see
-[A key or button held down](#a-key-or-button-held-down)). Each port is
-looked at by itself: a stick found held or worn as the program starts is
-dropped alone, and the one in the other port is still read (so with a
-worn stick in port 1, plug a good one into port 2). Left and right do nothing: they
-are the paddles' triggers (but in the 8 Mbit cartridge's dead test, with
-POKEY's keyboard and GTIA both bad, left or right goes on: see **A key
-counts only when its chip answers** under [The dead test](#the-dead-test)).
-`diag-8k-memtest` takes fire only (no room for more).
+Where three ways can't be:
+- **the input under test**: the keyboard test (2) ends by START or right;
+  the console key test (3) goes on by SPACE or right and is skipped by X
+  or left; the joystick test (4: every direction and fire) ends by SPACE
+  or START, and the paddle test (5) by SPACE or START;
+- **one screen with four functions** (the 8K RAM tape's first summary on a
+  16K machine: go on, tones, flash and re-test): re-test there is R,
+  OPTION or left, and the flashes F or up.
+
+S skips the RAM test on the boot disk, the cartridge and the 32k+ tape (a
+tap any time from switching on: line 0 then shows `SKIPPED`; held down
+through the start it is a key held and ignored: see [A key or button held
+down](#a-key-or-button-held-down)), and S, SELECT or left skips the
+cartridge's count of its own banks in test 1 (`S/SELECT/← SKIPS THIS
+CHECK`: see [From the cartridge](#from-the-cartridge)); each of the three
+skips on its own once it was seen up as the count began, so one held or
+stuck keeps no other from skipping. The memory test stops after its pass
+on SPACE, START or right.
+
+**A short tap counts** as a prompt shows, and while its sound plays: the
+console speaker's tone in test 3 and the "hello"s in test 6 are looked at
+in slices, and a result's first second too. Inside a beep code's long
+notes and gaps only START is kept for the pause after them; a key or a
+stick press there needs to last into the pause (or be pressed again).
+
+**The sticks**: a direction counts as a new press only: a stick held down,
+or a stuck one, counts once and never holds anything up (see [A key or
+button held down](#a-key-or-button-held-down)). Each port is looked at by
+itself: a stick found held or worn as the program starts is dropped
+alone, and the one in the other port is still read (so with a worn stick
+in port 1, plug a good one into port 2). Left and right are the stick's:
+a paddle's button, on the same lines, is not considered.
 
 **Nothing moves on by itself**, with one exception: the RAM summary where
 the ROM test comes next (the boot disk, the cartridge and the 32k+ tape).
@@ -111,15 +121,14 @@ starts it asks each chip once: the keyboard is read only if POKEY answers
 (its keyboard status and a timer: a POKEY with only its timer 4 dead
 still counts; a tape or disk asks the same since the three ways' work:
 loading through POKEY proves its serial port, not its keyboard), START,
-SELECT, OPTION and the fire buttons only if
-GTIA's console port answers, the sticks only if the PIA does, each port
-then by itself. A chip that
-doesn't answer reads as random presses or a key held for ever, so its
-keys are left alone:
-- with POKEY out the keyboard is ignored: S can't skip the RAM test, and
-  the console keys and a stick drive everything;
-- with GTIA out the keyboard and the sticks drive it;
-- with both out, a stick: left or right goes on (down and up as ever);
+SELECT and OPTION only if GTIA's console port answers, the sticks only if
+the PIA does, each port then by itself. A chip that doesn't answer reads
+as random presses or a key held for ever, so its keys are left alone, and
+the other two ways of every function answer:
+- with POKEY out the keyboard is ignored: S can't skip the RAM test;
+- with GTIA out there is no picture (GTIA makes the video signal), as with
+  ANTIC out: no menu, the tests run in order, test 7 says `NOT TESTED
+  (GTIA)`, and the keyboard and the sticks drive it;
 - a key or button held down as the suite starts is shown and skipped
   (see [A key or button held down](#a-key-or-button-held-down));
 - with nothing left to press, each result plays its sound three times and
@@ -127,28 +136,27 @@ keys are left alone:
   `-`, as if you had pressed X, or, with an item it already found bad,
   that fail) and the next test follows, and the menu runs the tests in
   order;
-- each test ends by a key its fault leaves: the keyboard test by a
-  console key or fire, and with GTIA out by a stick pushed up or down
-  (plug a joystick in); the joystick and paddle tests by START or a key;
-  a test with nothing left to end it goes on by itself after about four
+- a test with nothing left to end it goes on by itself after about four
   seconds;
 - a test whose own part is out doesn't run: its line says `TEST n NOT
   TESTED (PART)`, with the notice (yellow): tests 2 and 5 with POKEY out
   (`POKEY`), 3 with GTIA's console port out (`GTIA`), 4 with the PIA bad
-  (`PIA`), 7 with no picture (`NO PICTURE`). The menu and the results
-  page say the same. A key or button held at the start isn't a part
-  out: that test runs and finds it.
+  (`PIA`), 7 with no picture (`GTIA`, or `NO PICTURE` with ANTIC out).
+  The menu and the results page say the same. A key or button held at
+  the start isn't a part out: that test runs and finds it.
 The cartridge's chip check before the RAM summary asks again, and drops
-the keys of a chip it finds bad from then on; the memory test stops
-reading the keyboard once POKEY stops answering (so a POKEY lost in a pass
-doesn't stop it). Images with no room for this read their keys as in
-version 0.16.26 (a 400/800 with GTIA out reads START held there, and the
+the keys of a chip it finds bad from then on (with no picture GTIA's
+console port not answering is GTIA BAD); the memory test stops reading
+the keyboard once POKEY stops answering (so a POKEY lost in a pass
+doesn't stop it). Images with no room for this yet read their keys as in
+version 0.16.26 (any key goes on, fire is START, a stick's down and up are
+SELECT and OPTION; a 400/800 with GTIA out reads START held there, and the
 screen waits): `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
 `diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest` (tape and
 disk), the boot disk's RAM test on an 8K machine (its menu's piece then
-asks the chips) and its ROM test's piece (test 1's result: an XL/XE with
-GTIA out reads no key held there and goes on; a 400/800's bus waits), and
-the cartridge's memory test.
+asks the chips) and its ROM test's piece (test 1's result), the
+cartridge's memory test, and the dead test's own screens (T, F and R are
+keys like any other there and go on: see [The keys on a fault](#the-dead-test)).
 
 ## Starting up
 
@@ -273,9 +281,9 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
   OF 35`. That takes about 8 s; then the ROM lines take the counter's
   place.
-- **START or fire skips that count** (Mike: "the cart check takes a lot
-  of time so it should have a skip"). The row under the counter says
-  `START SKIPS THIS CHECK`. The count stops after the bank it is on, and
+- **S, SELECT or a stick's left skips that count** (Mike: "the cart check takes a lot
+  of time so it should have a skip"; the three ways of a skip). The row under the counter says
+  `S/SELECT/← SKIPS THIS CHECK`. The count stops after the bank it is on, and
   the line says `DIAG CART  SKIPPED AT BANK 12` (the banks it checked).
   Hold the key for a moment: the keys are looked at between two banks,
   about four times a second, so a very quick tap can be missed.
@@ -1640,7 +1648,7 @@ unreadable or the screen is switched off:
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
 | ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed (in fours), again every 5 s |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing (a test that paints its part's crumb shows that instead: see [The crumbs](#the-crumbs)). If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (START or fire), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing (a test that paints its part's crumb shows that instead: see [The crumbs](#the-crumbs)). If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (S, SELECT or left), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
@@ -2118,7 +2126,8 @@ moment), testing it and putting it back:
 2. Every bank, and the area the tape itself ran in.
 3. The number of failures and the next tape. A failure shows its first bad
    address and bits, with a hint (one bit: one RAM chip).
-4. R runs the whole RAM test again; any other key plays the tones again.
+4. R, START or right runs the whole RAM test again; T, SELECT or down
+   plays the tones again; F, OPTION or up the flashes.
 
 ### A cartridge in the way
 
@@ -2248,7 +2257,7 @@ under 10 s a chip and 30 s in all, Mike's limit. The 32k+ tape's screen
 blinks off once for each of the XL/XE's reads, while it reads the
 self-test part.)
 
-The cartridge's 20 s is its own count (above), which START or fire skips
+The cartridge's 20 s is its own count (above), which S, SELECT or left skips
 (the result then reads `TEST 1 SKIPPED`).
 
 #### Only on RAM that passed
@@ -2467,7 +2476,8 @@ The reference CRCs are MAME's (`hash/a800.xml`): A `4BEC4DE2`, B
 
 ### Keyboard and console keys (tests 2 and 3)
 
-**Keyboard.** Press every key; a console key or fire ends the test. Each
+**Keyboard.** Press every key; START or a stick's right ends the test (no
+key can: the keys are what it tests). Each
 key on the map shows one of three states, without needing colour, so
 this works on a black-and-white screen too:
 
@@ -2495,31 +2505,33 @@ so the missing ones stand out:
 
 On the cartridge (and the tapes and disks named under [Keys](#keys) as
 having the room), with POKEY's keyboard out the test doesn't run: `TEST 2
-NOT TESTED (POKEY)`. With GTIA out the console keys and fire can't be
-read, so a stick pushed up or down ends it: plug a joystick in (there is
-no picture then: the keys click as you press them). With the sticks out
-too it ends by itself about four seconds after it starts.
+NOT TESTED (POKEY)`. With GTIA out START can't be read, so the stick's
+right ends it: plug a joystick in (there is no picture then: the keys
+click as you press them). With the sticks out too it ends by itself about
+four seconds after it starts.
 
 **Console keys.** Press START, SELECT and OPTION. Then the console speaker
 plays a tone over and over until you answer.
 
 ![Console keys](img/input-02-console.png)
 
-1. What to do. If one of the three keys is dead, any other key or fire
-   goes on (and that key is marked failed); X skips the test.
+1. What to do. If one of the three keys is dead, SPACE or a stick's right
+   goes on (and that key is marked failed); X or left skips the test (the
+   console keys are what it tests, so none of them does either).
 2. The keys seen so far, in inverse.
-3. The question about the speaker: Y or START = yes, N or SELECT = no. The
-   border is purple while it waits.
+3. The question about the speaker: Y, START or right = yes, N, SELECT or
+   down = no. The border is purple while it waits.
 
 With GTIA's console port out the test doesn't run (the cartridge, and
-the tapes and disks with room): `TEST 3 NOT TESTED (GTIA)`. A key goes on only while POKEY's keyboard
-answers; with no key, fire or stick left it goes on by itself after about
-four seconds.
+the tapes and disks with room): `TEST 3 NOT TESTED (GTIA)`. SPACE goes on only while POKEY's keyboard
+answers, right while a stick does; with neither left it goes on by itself
+after about four seconds.
 
 ### Joysticks and paddles (tests 4 and 5)
 
 **Joysticks.** Move each joystick and press its button. Each direction and
-the button show inverse while active. START or any key ends the test.
+the button show inverse while active. SPACE or START ends the test (the
+sticks and their buttons are what it tests).
 
 ![Joysticks](img/ports-01-joysticks.png)
 
@@ -2528,14 +2540,14 @@ the button show inverse while active. START or any key ends the test.
 
 With the PIA bad the sticks can't be read (the cartridge, and the tapes
 and disks with room): `TEST 4 NOT TESTED (PIA)`. The fire buttons are GTIA's: with its console port out
-they aren't shown. With neither START nor a key left (POKEY and GTIA out:
+they aren't shown. With neither START nor SPACE left (POKEY and GTIA out:
 the sticks are what it tests, so they can't end it) the test ends by
 itself after about four seconds.
 
-**Paddles.** First the screen asks you to unplug all paddles and press a
-key: with nothing plugged in, every paddle input must read 228 (SELECT
-skips this open-input check). Then plug the paddles back in and turn each
-one. START or any key ends the test.
+**Paddles.** First the screen asks you to unplug all paddles, then SPACE,
+START or a stick's right checks: with nothing plugged in, every paddle
+input must read 228 (S, SELECT or left skips this open-input check). Then
+plug the paddles back in and turn each one. SPACE or START ends the test.
 
 ![Paddles](img/ports-02-paddles.png)
 
@@ -2550,7 +2562,7 @@ one. START or any key ends the test.
 With POKEY out the paddles can't be read (the cartridge, and the tapes
 and disks with room): `TEST 5 NOT TESTED (POKEY)`. The buttons are the PIA's: with it bad, row 6 says
 `TRIGGERS NOT TESTED (PIA)` and no `T` shows; the paddles are tested as
-ever. With neither START nor a key left the test ends by itself after
+ever. With neither START nor SPACE left the test ends by itself after
 about four seconds, and with nothing at all left the open-input check is
 skipped (nobody can say the paddles are unplugged).
 
@@ -2563,8 +2575,9 @@ the pass or fail sound plays once, for the whole tape.
 ![The end of a tape](img/ports-03-end.png)
 
 1. A line for each test on the tape.
-2. What to load next. R runs the tape's tests again; any other key plays
-   the tones again. Nothing needs a press: you can leave it here.
+2. What to load next, then the keys: R, START or right runs the tape's
+   tests again; T, SELECT or down plays the tones again; F, OPTION or up
+   the flashes. Nothing needs a press: you can leave it here.
 
 ### Sound and video (tests 6 and 7)
 
@@ -2579,7 +2592,7 @@ notes wrong, or no hiss, counts as not heard.
 
 1. The automatic checks are done.
 2. The voice playing now.
-3. The question: Y or START = yes, N or SELECT = no.
+3. The question: Y, START or right = yes, N, SELECT or down = no.
 
 The automatic checks ask timer 4 too (item 8; the cartridge, and the
 tapes and disks with room: every one with test 6): the timer
@@ -2690,8 +2703,8 @@ One tape, one load, for any machine with 32K or more:
    OS as bank 4.
 3. The result and what's next.
 4. It goes on to the ROM test, then the menu: by itself after its code
-   has played three times (`LEFT ALONE, IT GOES ON AFTER 3 CODES`), or at
-   once on a key. T or OPTION stops the count.
+   has played three times (`SPACE/START/→=GO ON OR WAIT 3 CODES`), or at
+   once on SPACE, START or right. T, SELECT, down, F, OPTION or up stops the count.
 
 5. The seven tests, with the menu:
 
@@ -2803,9 +2816,10 @@ before.)
 
 1. The passes done, the time and the result. Under the log, what to do
    (`FIX SOLID FIRST`, or `ALL PASSED`; `RAM PASSED  PIA BAD` with the PIA
-   found bad, above). R starts the memory test again;
-   any other key plays the tones again (on the cartridge and the boot
-   disk: T the tones, any other key the menu).
+   found bad, above). R, START or right starts the memory test again
+   (the boot disk's: SPACE, START or right back to the menu); T, SELECT or
+   down plays the tones again; F, OPTION or up the flashes (the
+   cartridge's: T the tones, any other key the menu).
 2. The log.
 
 The memory test also tests the RAM it runs in:

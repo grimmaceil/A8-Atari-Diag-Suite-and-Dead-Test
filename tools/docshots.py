@@ -80,30 +80,30 @@ RUNS = {
     # later, after the self-check's 20 s: START at 50 s), the menu
     'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--con', 'START:26:0.4,START:50:0.4',
                                      '--until', '56'], [   # (no --auto: it would run ALL)
-        ('^START=RUN', 1, 'cart-01-menu')]),
+        ('^SPACE/START/]=RUN', 1, 'cart-01-menu')]),
     # the boot disk's menu (--walk 8: --auto's first press at the menu is a
     # second after it shows, and runs line 8, not ALL)
     'disk': ('diag-disk.atr', ['--ram', '0x4000', '--auto', '--walk', '8', '--until', '200'], [
-        ('^START=RUN', 0.5, 'disk-01-menu')]),
+        ('^SPACE/START/]=RUN', 0.5, 'disk-01-menu')]),
     # the menu runs: tests 1-6 by their keys, then 8, the results (test 7's
     # video modes page can't be read in the simulator, so --auto can't answer it)
     'menu': ('diag-16k-02-system', ['--ram', '0x8000', '--auto', '--walk', '1234568',
                                     '--until', '1200'], [
-        ('^START=RUN', 0.5, 'system-01-menu'),
+        ('^SPACE/START/]=RUN', 0.5, 'system-01-menu'),
         ('^NUMBERS AFTER FAIL', 0.1, 'system-02-results')]),   # (--auto: menu at +0.25 s)
     '16k': ('build/t16-fast', ['--ram', '0x4000', '--key', '10', '--until', '400'], [
-        ('^R=RETEST  ANY OTHER KEY', 2, '16k-01-summary')]),
+        ('^R/START/]=RETEST', 2, '16k-01-summary')]),
     # a 48K 800 with BASIC in: the cartridge in the way (white, CART IN WAY)
     'cartway': ('build/t16-fast', ['--basic', '@BASIC', '--key', '10', '--until', '400'], [
         ('^CARTRIDGE IN: $A000', 2, 'ram-06-cartway')]),
     '32k-sum': ('build/t32-fast', ['--xl', '--auto', '--basic', '@BASIC', '--key', '10',
                                    '--until', '600'], [   # (--auto: past stage 1's result;
-        ('^T=TONES AND WAIT', 0.1, '32k-01-summary')]),   # it goes on at +0.25 s)
+        ('^SPACE/START/]=GO ON', 0.1, '32k-01-summary')]),   # it goes on at +0.25 s)
     '32k': ('build/t32-fast', ['--xl', '--auto', '--basic', '@BASIC', '--key', '10',
                                '--until', '420'], [
-        ('^START=RUN', 0.5, '32k-02-menu')]),   # (its results page: as the 16k tape's)
+        ('^SPACE/START/]=RUN', 0.5, '32k-02-menu')]),   # (its results page: as the 16k tape's)
     'memtest': ('diag-16k-memtest', ['--ram', '0x8000', '--stuck', '6FFC-6FFF:3:1',
-                                 '--key', '100', '--until', '220'], [
+                                 '--kb', '21:100:0.25', '--until', '220'], [
         ('PASSES 3', 3, 'memtest-01-running'),
         ('FIX SOLID', 1, 'memtest-02-summary')]),
     # the screen sweep is timed, not text-triggered: at 9.4 s on 8K its bar is

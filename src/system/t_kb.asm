@@ -7,9 +7,10 @@
 ; frame clock a frame the CPU counts, never a fail (common.asm's vsync:
 ; the flow-first plan's Tasks 18, 19).
 ; INOKS (the flow-first plan's Tasks 18, 19): POKEY's keyboard out (INOK
-; bit 0, no key held: ntpart), NOT TESTED (POKEY); with GTIA's console port
-; out (bit 1) a stick up or down ends it (plug a joystick in: review C2),
-; and with the sticks out too nothing can: NOIN, on by itself (tnoin).
+; bit 0, no key held: ntpart), NOT TESTED (POKEY); it ends by START or a
+; stick's right (the three-ways plan: one console key, one direction; no
+; key, the keys being what it tests), each while its chip answers, and
+; with neither left nothing can: NOIN, on by itself (tnoin).
 
 KBSEEN	= TSCR+$00		; 8: KBCODEs seen, one bit each
 KBX	= TSCR+$08		; bit 0 SHIFT, 1 CONTROL, 2 BREAK seen
@@ -94,7 +95,11 @@ kb_go	lda #$80		; BREAK: latched by POKEY's IRQ status (masked)
 	lda #$FF
 	sta KACT
 	jsr waitrel
+	.ifdef INOKS
+	jsr rdfn		; (a stick held now doesn't count)
+	.else
 	jsr joyc		; (a stick held now doesn't count)
+	.endif
 
 kb_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	jsr showleft
@@ -152,11 +157,15 @@ kb_brk	lda IRQST
 	sta BRKT
 	jsr click
 kb_st
-	.ifdef INOKS		; (GTIA's console port, INOK bit 1: else kb_sk)
-	lda #2
-	bit INOK
-	beq kb_sk
-	.endif
+	.ifdef INOKS		; START or right ends it (no key: the keys are
+	ldx #KD_NONE		; what it tests; the three-ways plan), each while
+	jsr rdfn		; its chip answers; neither left: NOIN
+	lsr
+	bcs kb_done
+	lda #6
+	jsr tnoin
+	bcs kb_done
+	.else
 	jsr joyc		; joystick fire ends it too (no keyboard)
 	lsr
 	bcs kb_done
@@ -164,14 +173,6 @@ kb_st
 	and #7			; being tested)
 	cmp #7
 	bne kb_done
-	.ifdef INOKS
-	beq kb_nx
-kb_sk	jsr joyc		; GTIA's port out: a stick up or down (joyc's,
-	bne kb_done		; INOK bit 2); the sticks out too, NOIN
-	lda #4
-	jsr tnoin
-	bcs kb_done
-kb_nx
 	.endif
 	jmp kb_lp
 kb_done
@@ -402,7 +403,11 @@ click	lda #F_SHORT		; (and on POKEY: one of the two may be dead)
 	icl 'kbmap.asm'
 kbrtab	.word kbrow0, kbrow1, kbrow2, kbrow3, kbrow4
 
+	.ifdef INOKS		; (the three-ways plan)
+s_kb1	dta d'PRESS EVERY KEY. START/',AR_RT,d' ENDS.',$FF
+	.else
 s_kb1	dta d'PRESS EVERY KEY. CONSOLE KEY/FIRE ENDS.',$FF
+	.endif
 s_logo	.byte $0F, $7C, $3C, $FF	; /|\ (three columns, as INV: same key cell)
 s_kb2	dta d'PLAIN=TO DO  INVERSE=DONE  BLINK=HELD',$FF
 s_kb3	dta d'INVERSE = PRESSED',$FF

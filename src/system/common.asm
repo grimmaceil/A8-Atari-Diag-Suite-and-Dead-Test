@@ -261,24 +261,39 @@ YNSND	= BSS+$F4
 YNV	= BSS+$F5		; POKEY voice times 2 (its AUDF/AUDC offset)
 YNFRM	= BSS+$F6		; frame in the on/off cycle
 ; INOK (the flow-first plan's Tasks 17, 19): each input only while
-; its group is trusted (with the sticks alone, left or right is yes: joyc);
-; with none (NOIN, F1 per wait) the sound plays three times (AUTON's count)
-; and the question is not answered (tnoans): its test is left with no
-; result, as X leaves it, and the menu's line moves on, as after a test; or,
-; with an item it already found, with that (its Task 18: test 6's timer).
+; its group is trusted; with none (NOIN, F1 per wait) the sound plays three
+; times (AUTON's count) and the question is not answered (tnoans): its test
+; is left with no result, as X leaves it, and the menu's line moves on, as
+; after a test; or, with an item it already found, with that (its Task 18:
+; test 6's timer). INOKS (the three-ways plan): yes Y/START/right, no
+; N/SELECT/down (rdfn's KD_YN), nothing else; a press while the speaker's
+; tone keeps the CPU busy counts too: the tone in slices, rdfn between
+; them into SLATCH (where delay keeps START). No release wait first: the
+; callers wait before they print the question (a short tap as it shows is
+; taken: the three-ways plan's ruling T2-4).
+	.ifdef INOKS
+yesno	lda #0
+	sta SLATCH
+	sta AUTON		; (no count: NOIN sets it, below)
+	ldx #KD_YN
+	jsr rdfn		; (a stick held now doesn't answer)
+	lda #C_PURPLE
+	sta COLBK
+	.else
 yesno	jsr waitrel
 	jsr joyc		; (a stick held now doesn't answer)
 	lda #C_PURPLE
 	sta COLBK
 	lda #$40		; the keyboard IRQ latch (the CPU masks the IRQ)
 	sta IRQEN
+	.endif
 	lda #0
 	sta YNFRM
 	.ifdef INOKS
 	lda INOK
 	and #7
 	bne yn_lp
-	lda #3			; (waitrel above cleared it)
+	lda #3
 	sta AUTON
 	.endif
 yn_lp	lda YNFRM
@@ -307,11 +322,15 @@ yn_f	jsr vsync
 	jmp tnoans
 	.endif
 yn_k
-	.ifdef INOKS		; (the keyboard: INOK bit 0)
-	lda INOK
+	.ifdef INOKS
+	ldx #KD_YN		; yes: Y, START, right; no: N, SELECT, down
+	jsr rdfn
+	ora SLATCH		; (or one in the speaker's tone: yo_spk)
 	lsr
-	bcc yn_con
-	.endif
+	bcs yn_yes
+	lsr
+	bcs yn_no
+	.else
 	lda IRQST		; a key since the last look?
 	and #$40
 	bne yn_con
@@ -330,16 +349,12 @@ yn_con	jsr joyc		; a joystick: fire = yes, down = no
 	bcs yn_yes
 	lsr
 	bcs yn_no
-	.ifdef INOKS		; (the console keys: INOK bit 1)
-	lda #2
-	bit INOK
-	beq yn_n
-	.endif
 	lda CONSOL
 	lsr			; START
 	bcc yn_yes
 	lsr			; SELECT
 	bcc yn_no
+	.endif
 yn_n	jmp yn_lp
 yn_no	clc
 	bcc yn_x
@@ -371,7 +386,19 @@ ynon	lda YNSND
 yo_x	rts
 yo_spk	lda #$08
 	sta SPKMASK
+	.ifdef INOKS
+	lda #7			; 0.7 s in seven slices, a look after each (the
+	sta YNFRM		; CPU makes the tone: nothing else looks)
+yo_sl	WAITMS 100
+	ldx #KD_YN
+	jsr rdfn
+	ora SLATCH
+	sta SLATCH
+	dec YNFRM
+	bne yo_sl
+	.else
 	WAITMS 700
+	.endif
 	lda #0
 	sta SPKMASK
 	lda #42			; that was the on time: on to the gap
@@ -527,6 +554,10 @@ ts_t
 	jsr header
 ts_on	lda #23
 	jsr clrrow
+	.ifdef INOKS
+	lda #22
+	jsr clrrow
+	.endif
 	.ifndef MENU
 	lda ENDING
 	cmp #2
@@ -534,6 +565,22 @@ ts_on	lda #23
 	.endif
 	lda #21			; (every result waits for a key: time to read it)
 	jsr tline
+	.ifdef INOKS		; the three ways (the three-ways plan): row 22 go
+	lda #22			; on (one test from the menu: back to it), 23
+	ldx #0			; the tones and the flash
+	jsr at
+	lda #<s_goon
+	ldy #>s_goon
+	.ifdef MENU
+	ldx MMODE
+	bne ts_ng
+	lda #<s_toggle3
+	ldy #>s_toggle3
+ts_ng
+	.endif
+	jsr puts
+	PRINT 23, 0, s_tfl
+	.else
 	.ifdef MENU
 	lda MMODE		; one test from the menu: back to it
 	bne ts_ng
@@ -542,11 +589,15 @@ ts_on	lda #23
 ts_ng
 	.endif
 	PRINT 23, 0, s_goon
+	.endif
 ts_x	rts
 
 	.ifndef MENU
 ; tsend: the end of a tape without a menu: a line for each test on it (two
-; at most: rows 21-22), then what to load next. Nothing to press.
+; at most: rows 21-22), then what to load next. Nothing to press. INOKS:
+; the tests' lines over row 21's, what to load next, then the three ways
+; of the test again (R/START/right: the three-ways plan's C3) on row 22
+; and of the tones and the flash on row 23.
 tsend	lda TEST
 	pha
 	ldx #0
@@ -556,14 +607,26 @@ te_lp	stx CNT
 	sta TEST
 	txa
 	clc
+	.ifdef INOKS
+	adc #21-NTT		; (NTT: tlist.asm's count of them)
+	.else
 	adc #21
+	.endif
 	jsr tline
 	ldx CNT
 	inx
 	bne te_lp
 te_x	pla
 	sta TEST
+	.ifdef INOKS
+	lda #21
+	jsr clrrow
+	PRINT 21, 0, s_next
+	PRINT 22, 0, s_rt
+	PRINT 23, 0, s_tfl
+	.else
 	PRINT 23, 0, s_next
+	.endif
 	rts
 	.endif
 
@@ -812,39 +875,39 @@ menu	lda #0
 	sta MMODE
 	lda #C_BLACK		; a steady border, whatever the last test left
 	sta COLBK
+	.ifdef INOKS		; (no release wait after the screen: the one
+	jsr waitrel		; before it; a short tap as it shows is taken:
+	jsr mdraw		; the three-ways plan's ruling T2-4)
+	ldx #KD_RUN
+	jsr rdfn		; (a stick held now doesn't count)
+	.else
 	jsr mdraw
 	jsr joyc		; (a stick held now doesn't count)
-mn_rel	jsr waitrel
+	.endif
+mn_rel
 	.ifdef INOKS		; NOIN (INOK: no input left, F1 per wait, the
 	lda INOK		; flow-first plan's Task 17): the highlighted
 	and #7			; line runs, as START: after each test the next,
 	bne mn_lp		; so the tests run in order, then the results
 	jmp mgo
-	.endif
+mn_lp	jsr vsync
+	ldx #KD_RUN		; run: SPACE, START, right; down: SELECT, down;
+	jsr rdfn		; up: OPTION, up (the three-ways plan; X, S, left:
+	and #7			; nothing)
+	bne mn_con
+	lda INOK		; (the digits: the keyboard, INOK bit 0)
+	lsr
+	bcc mn_lp
+	.else
+	jsr waitrel
 mn_lp	jsr vsync
 	jsr joyc		; a joystick as the console keys: fire runs,
 	sta MTMP		; down and up move
-	.ifdef INOKS		; (the console keys: INOK bit 1)
-	lda #2
-	bit INOK
-	beq mn_nc
 	lda CONSOL
 	eor #7
 	and #7
 	ora MTMP
-	sta MTMP
-mn_nc	lda MTMP
-	.else
-	lda CONSOL
-	eor #7
-	and #7
-	ora MTMP
-	.endif
 	bne mn_con
-	.ifdef INOKS		; (the keyboard: INOK bit 0)
-	lda INOK
-	lsr
-	bcc mn_lp
 	.endif
 	lda SKSTAT		; a key: 1-7 runs that test
 	and #4
@@ -916,6 +979,9 @@ mn_up	ldx MSEL		; OPTION: up, round to the bottom
 	.endif
 mn_set	stx MSEL
 	jsr mlines		; just the lines: no blanking, no flicker
+	.ifdef INOKS		; (the move's press let go first)
+	jsr waitrel
+	.endif
 	jmp mn_rel
 
 ; mgo: run the highlighted line: a test or the results.
@@ -984,8 +1050,13 @@ mdraw	jsr scr_on
 	lda #2
 	jsr machinfo
 	PRINT 18, 0, s_m1
+	.ifdef INOKS		; (the three ways: the three-ways plan)
+	PRINT 19, 0, s_m3
+	PRINT 20, 0, s_m2
+	.else
 	PRINT 19, 0, s_m2
 	PRINT 20, 0, s_m3
+	.endif
 ; mlines: the menu's lines, the highlighted one in inverse (over the old).
 mlines	ldx #0
 md_lp	stx CNT
@@ -1167,8 +1238,13 @@ s_hmenu	dta d'MENU',$FF
 s_notrun dta d'-',$FF
 	.ifdef MENUCODE
 s_mres	dta d'8 RESULTS AND THE FINAL CODE',$FF
+	.ifdef INOKS		; (the stick's arrows: defs.asm's AR_*)
+s_m1	dta d'SPACE/START/',AR_RT,d'=RUN',$FF
+s_m3	dta d'SELECT/',AR_DN,d'=DOWN  OPTION/',AR_UP,d'=UP',$FF
+	.else
 s_m1	dta d'START=RUN  SELECT=DOWN  OPTION=UP',$FF
 s_m3	dta d'OR A JOYSTICK: FIRE=RUN, DOWN, UP',$FF
+	.endif
 	.ifdef LONGT
 s_m2	dta d'OR PRESS 0-9 FOR THAT LINE',$FF
 s_mram	dta d'0 RAM',$FF
@@ -1181,7 +1257,11 @@ s_mram	dta d'0 RAM',$FF
 s_m2	dta d'OR PRESS 1-8 FOR THAT LINE',$FF
 	.endif
 	.endif
+	.ifdef INOKS
+s_toggle3 dta d'SPACE/START/',AR_RT,d'=MENU',$FF
+	.else
 s_toggle3 dta d'T=TONES  ANY OTHER KEY=MENU',$FF
+	.endif
 	.endif
 
 	.ifdef RESPAGE
@@ -1347,7 +1427,12 @@ rz_rd	inc CNT
 	jsr rominfo
 	.endif
 	PRINT 18, 0, s_items2
+	.ifdef INOKS		; back to the menu, the tones, the flash: the
+	PRINT 22, 0, s_toggle3	; three ways (the three-ways plan)
+	PRINT 23, 0, s_tfl
+	.else
 	PRINT 23, 0, s_toggle3	; START: back to the menu
+	.endif
 	rts
 s_items2 dta d'NUMBERS AFTER FAIL = FAILED ITEMS',$FF
 s_hres	dta d'RESULTS',$FF
@@ -1407,11 +1492,13 @@ pp_p	lda #<s_pass
 ; is, A/Y its name (putnr's); Z set (Y 0): the test can run. Each test's
 ; part by INOK (vars.asm; Task 17's): tests 2 and 5, the keyboard and the
 ; paddles' POT, POKEY's (bit 0), unless a key was held at the boot (bit 7:
-; test 2 finds a stuck key, POKEY answers); test 3, the console keys,
-; GTIA's port (bit 1), unless one was held (bits 3-6); test 4, the sticks,
+; test 2 finds a stuck key, POKEY answers) or at the dead test's sample
+; (INSTAT bit 4: POKEY answered at the boot); test 3, the console keys,
+; GTIA's port (bit 1), unless one was held (bits 3-6; INSTAT bit 5); test 4, the sticks,
 ; the PIA (PIABAD, the boot's probe; chipchk's PIA BAD, CHIPBAD's 16: a
 ; held stick leaves it proved, and test 4 finds it); test 7, the picture
-; (DISPOK). Tests 1 and 6 none (POKEY's own test runs, and fails). Keeps X.
+; (DISPOK: GTIA's, its port not answering at the start, ruling T2c-1, else
+; NO PICTURE). Tests 1 and 6 none (POKEY's own test runs, and fails). Keeps X.
 ntpart	cpx #4
 	beq np_4
 	cpx #7
@@ -1419,6 +1506,14 @@ ntpart	cpx #4
 	lda ntin-1,x		; (1, 6: none)
 	beq np_ok
 	and INOK
+	bne np_ok
+	lda ntin-1,x		; held at the dead test's sample (INSTAT bits 4,
+	and #3			; 5: its chip answered at the boot, the three-ways
+	asl			; plan's Task 2b; let go since, it is dropped but
+	asl			; not out): the test runs
+	asl
+	asl
+	and INSTAT
 	bne np_ok
 np_out	lda ntnl-2,x
 	ldy ntnh-2,x		; (Z clear: a high byte)
@@ -1430,7 +1525,13 @@ np_4	lda PIABAD
 	bne np_out
 	beq np_ok
 np_7	lda DISPOK
-	beq np_out
+	bne np_ok
+	lda INSTAT		; no picture: GTIA's port not answering at the
+	and #$22		; start (INSTAT bits 1, 5: the three-ways plan's
+	bne np_out		; ruling T2c-1, display.asm's dprereq) is GTIA's,
+	lda #<[s_gtia+1]	; else NO PICTURE (ANTIC's)
+	ldy #>[s_gtia+1]	; (Z clear: a high byte)
+	rts
 np_ok	ldy #0
 	rts
 ntin	.byte 0, $81, $7A, 0, $81, 0	; 1-6: the group's bit and its held names
@@ -1474,20 +1575,32 @@ s_pia	dta d' PIA',$FF
 ; gans: the answer: A = 1 yes (Y, START, fire), 2 no (N, SELECT, stick
 ; down), 0 none (Z set). (The caller primes joyc first.) INOKS: 3, not
 ; answered: no input left, 256 frames (NOIN, tnoin: the flow-first plan's
-; Tasks 18, 19), the caller's tnoans.
+; Tasks 18, 19), the caller's tnoans; yes Y/START/right, no N/SELECT/down
+; (rdfn's KD_YN: the three-ways plan), each way while its chip answers.
+	.ifdef INOKS
+gans	ldx #KD_YN
+	jsr rdfn
+	lsr
+	bcs ga_y
+	lsr
+	bcs ga_n
+	lda #7			; (no input left: NOIN)
+	jsr tnoin
+	bcs ga_u
+	lda #0
+	rts
+ga_y	lda #1
+	rts
+ga_u	lda #3
+	rts
+ga_n	lda #2
+	rts
+	.else
 gans	jsr joyc
 	lsr
 	bcs ga_y
 	lsr
 	bcs ga_n
-	.ifdef INOKS		; (the keyboard and the console keys only while
-	lda #7			; INOK trusts them, the flow-first plan's Tasks
-	jsr tnoin		; 17, 19; with no input left, NOIN)
-	bcs ga_u
-	lda INOK
-	lsr
-	bcc ga_c
-	.endif
 	lda SKSTAT
 	and #4
 	bne ga_c
@@ -1497,27 +1610,18 @@ gans	jsr joyc
 	beq ga_y
 	cmp #$23		; N
 	beq ga_n
-ga_c
-	.ifdef INOKS
-	lda #2
-	bit INOK
-	beq ga_0
-	.endif
-	lda CONSOL
+ga_c	lda CONSOL
 	lsr
 	bcc ga_y		; START
 	lsr
 	bcc ga_n		; SELECT
-ga_0	lda #0
+	lda #0
 	rts
 ga_y	lda #1
 	rts
-	.ifdef INOKS
-ga_u	lda #3
-	rts
-	.endif
 ga_n	lda #2
 	rts
+	.endif
 
 ; gwave: A = 0-63, a point on the wave -> A = 4 + 4 sin, 0-8. The table is
 ; a quarter of it (gqsin, 16 steps); the rest by symmetry: the second
@@ -1546,7 +1650,11 @@ gw_up	lda gqsin,y		; the first half: 4 + it
 	rts
 
 gqsin	.byte 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4	; 4 sin, a quarter
+	.ifdef INOKS		; (page 2 has it from column 1: 39 at most)
+s_gq	dta d'LOOKS OK? Y/START/',AR_RT,d'=YES  N/SELECT/',AR_DN,d'=NO',$FF
+	.else
 s_gq	dta d'LOOKS RIGHT? Y/START=YES, N/SELECT=NO',$FF
+	.endif
 	.endif
 
 
@@ -1625,13 +1733,46 @@ s_test	dta d'TEST ',$FF
 s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
 s_items	dta d', ITEMS',$FF
+	.ifdef INOKS		; the three ways (the three-ways plan): a result
+s_goon	dta d'SPACE/START/',AR_RT,d'=GO ON',$FF	; goes on (row 22), the tones
+s_tfl	dta d'T/SELECT/',AR_DN,d'=TONES  F/OPTION/',AR_UP,d'=FLASH',$FF	; and the
+	.ifndef MENU		; flash (23); an end's test again (22)
+s_rt	dta d'R/START/',AR_RT,d'=RETEST',$FF
+	.endif
+	.ifdef NEEDYN
+s_heard	dta d'HEARD IT? Y/START/',AR_RT,d'=YES  N/SELECT/',AR_DN,d'=NO',$FF
+	.endif
+	.else
 s_goon	dta d'T=TONES  ANY OTHER KEY=GO ON',$FF
 	.ifdef NEEDYN
 s_heard	dta d'HEARD IT? Y/START=YES, N/SELECT=NO',$FF
 	.endif
+	.endif
 	.ifndef MENU
-; s_next: the end of a tape without a menu: what to load next.
+; s_next: the end of a tape without a menu: what to load next (INOKS: the
+; test again's three ways on the row after: s_rt).
+	.ifdef INOKS
 	.if SETNO=0
+	.if TAPENO=6
+s_next	dta d'DONE. LAST 8K TAPE',$FF
+	.else
+s_next	dta d'DONE. NEXT: DIAG-8K-0',[TAPENO+$11]
+	.if TAPENO=2
+	dta d'-INPUT',$FF
+	.elseif TAPENO=3
+	dta d'-PORTS',$FF
+	.elseif TAPENO=4
+	dta d'-SOUND',$FF
+	.else
+	dta d'-VIDEO',$FF
+	.endif
+	.endif
+	.elseif SETNO=1
+s_next	dta d'DONE. LAST 16K TAPE',$FF
+	.else
+s_next	dta d'DONE.',$FF
+	.endif
+	.elseif SETNO=0
 	.if TAPENO=6
 s_next	dta d'DONE. R=RETEST. LAST 8K TAPE',$FF
 	.else

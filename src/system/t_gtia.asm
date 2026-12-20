@@ -92,7 +92,11 @@ gs_sz	lda #1			; players double width
 	lda #3
 	sta GRACTL
 	jsr waitrel
+	.ifdef INOKS
+	jsr rdfn		; (a stick held now doesn't answer)
+	.else
 	jsr joyc		; (a stick held now doesn't answer)
+	.endif
 
 ; The three waits below are raster-timed: an exact VCOUNT, then the bands
 ; cut with WSYNC. So each keeps its bare poll, inside a two-byte count (X

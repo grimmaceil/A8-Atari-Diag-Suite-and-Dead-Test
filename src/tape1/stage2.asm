@@ -27,6 +27,11 @@
 	icl '../common/vars.asm'
 	icl '../common/faults.asm'
 	icl '../common/defs.asm'
+	.ifdef ROM		; the hint rows' arrows (defs.asm's AR_*): bank 0's
+ARB	= $40			; font in ROM has them at SFONTX, $40-$43 (up,
+	.else			; down, left, right); the OS's at $5C-$5F
+ARB	= AR_UP
+	.endif
 
 LDRFOLD	= 1			; report.asm: fold the loader area into bank 1
 	.ifndef ROM		; a cartridge over the RAM (as stage 1: CARTIN):
@@ -363,14 +368,19 @@ redraw	= summary		; scrtoggle's text screen
 	.ifdef SKIPKEY
 ; skip2: S, between this stage's parts (as stage 1's skipchk).
 skip2
-	.ifdef INOKS		; (only while the keyboard is trusted, INOK bit
-	lda INOK		; 0, as skipchk)
+	.ifdef INOKS		; S, SELECT or left (rdfn's KD_GO, its bit 3: the
+	ldx #KD_GO		; three-ways plan), each while its chip answers,
+	jsr rdfn		; or an S POKEY latched since the last look, as
+	and #8			; skipchk
+	bne s2_s
+	lda INOK
 	lsr
 	bcc s2_x
-	.endif
+	.else
 	lda SKSTAT
 	and #4
 	beq s2_key
+	.endif
 	lda IRQST
 	and #$40
 	bne s2_x
@@ -382,7 +392,7 @@ s2_key	lda KBCODE
 	and #$3F
 	cmp #$3E		; S
 	bne s2_x
-	inc SKIPRAM
+s2_s	inc SKIPRAM
 	ldx #$FF
 	txs
 	jmp SKIPTO
@@ -721,6 +731,18 @@ su_dd	lda #16
 	jsr faildetail
 	PRINT 21, 0, s_nextbad
 su_end
+	.ifdef INOKS		; the three ways (the three-ways plan): row 22 go
+	PRINT 22, 0, s_go22	; on (GOMENU; while it counts, by itself after
+	.ifdef GOMENU		; three codes) or the test again, row 23 the
+	lda AUTON		; tones and the flash (the count gone after a
+	beq su_na		; press: OPTION's redraw)
+	lda #<s_auto
+	ldy #>s_auto
+	jsr puts
+su_na
+	.endif
+	PRINT 23, 0, s_toggle2
+	.else
 	.ifdef GOMENU
 	lda AUTON		; (gone after a press: OPTION's redraw)
 	beq su_na
@@ -728,6 +750,7 @@ su_end
 su_na
 	.endif
 	PRINT 23, 0, s_toggle2
+	.endif
 	rts
 
 ; bankhi: A = bank-1 (0-3) -> A = its first page ($00/$40/$80/$C0).
@@ -873,7 +896,15 @@ s_nextbad dta d'FIX THIS FIRST',$FF
 s_nextok dta d'ALL PASSED. NEXT: DIAG-8K-02-ROM',$FF
 s_nextbad dta d'FIX THIS FIRST',$FF
 	.endif
-	.ifdef GOMENU
+	.ifdef INOKS		; (ARB: this image's font's up arrow, then down,
+	.ifdef GOMENU		; left, right)
+s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON',$FF
+s_auto	dta d' OR WAIT 3 CODES',$FF
+	.else
+s_go22	dta d'R/START/',ARB+3,d'=RETEST',$FF
+	.endif
+s_toggle2 dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF
+	.elseif .def GOMENU
 s_toggle2 dta d'T=TONES AND WAIT  ANY OTHER KEY=GO ON',$FF
 s_auto	dta d'LEFT ALONE, IT GOES ON AFTER 3 CODES',$FF
 	.else

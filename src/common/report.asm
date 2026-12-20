@@ -301,9 +301,17 @@ report	lda #AUD_OFF
 	beq rp_na		; and there is no stack for arm)
 	jsr arm
 rp_na
+	.ifdef INOKS		; the first second red, the controls looked at
+	lda #10			; (hold: a tap as the result shows is taken, the
+	sta RCNT		; three-ways plan's ruling T2-4; before low RAM
+	lda #C_RED		; passed, none: STACKOK)
+	sta HOLDC
+	NCALL RET1, hold
+	.else
 	lda #C_RED
 	sta COLBK
 	WAITMS 1000
+	.endif
 
 rp_top	lda #T_DM1		; impending doom (C4 C4 F#3), then the code
 	sta RCNT
@@ -897,6 +905,10 @@ s_cartln dta d'CARTRIDGE IN: $A000-$BFFF NOT TESTED',$FF
 ;   R                      the test again (RETESTV, if one is set)
 ; With no CONTVEC (the end of a tape) a key plays the tones again, as
 ; SELECT does.
+; INOKS (the three-ways plan's spec, R-3W): one key, one console key, one
+; direction a function (inputs, rdfn): go on SPACE/START/right; tones
+; T/SELECT/down; flash F/OPTION/up; at an end (no CONTVEC) the test again
+; R/START/right (its C3: RETESTV). Fire, another key, left: nothing.
 ; (HARMED, "seen released", is cleared by whoever starts a result: pass,
 ; report. Not here: a pause is entered over and over, and a tap
 ; that began just then was lost.)
@@ -920,8 +932,12 @@ ho_in	ora SLATCH
 	beq ho_n
 	lsr			; bit 0: go on
 	bcc ho_sel
-	ldx CONTVEC+1		; (none: the end: the tones again)
+	ldx CONTVEC+1		; (none: the end: INOKS the test again, else the
+	.ifdef INOKS		; tones again)
+	beq ho_rt
+	.else
 	beq ho_tn
+	.endif
 	jsr waitrel
 	jmp (CONTVEC)
 ho_sel	lsr			; bit 1: SELECT or T: the tones again
@@ -931,7 +947,11 @@ ho_tn	jsr waitrel
 	sta HSEL
 	jmp (RET1)
 ho_opt	lsr			; bit 2: OPTION or F: the flashes
+	.ifdef INOKS		; (INOKS: bit 3, SELECT or left, nothing here)
+	bcc ho_n
+	.else
 	bcc ho_rt
+	.endif
 	ldx DISPOK
 	beq ho_n
 	jsr scrtoggle		; (returns with Z set)
@@ -966,12 +986,128 @@ am_in
 	inc HARMED
 am_x	rts
 
+	.ifdef INOKS
+; inputs: what a result's pause takes (hold, rpkey, arm): rdfn with the keys
+; of a result that goes on (KD_GO: SPACE, T, F) or, at an end with nothing
+; to go on to (CONTVEC 0), of the test again (KD_END: R, T, F; the three-
+; ways plan's C3: START and right retest there, as R does). Uses A, X, Y.
+inputs	ldx #KD_GO
+	lda CONTVEC+1
+	bne rdfn
+	ldx #KD_END
+; rdfn: the functions pressed, by the three ways (the three-ways plan's
+; spec, ruling R-3W: one key, one console key, one stick direction a
+; function), A (Z set: none): bit 0 START, right or the kind's first key
+; (go on, yes, the test again, run, check); bit 1 SELECT, down or its
+; second (tones, no, menu down); bit 2 OPTION, up or its third (flash, menu
+; up); bit 3 SELECT, left or its fourth (skip: SELECT is the skip's console
+; key too, and no prompt has both). Each way only once its chip answered:
+; the console keys while INOK trusts GTIA's port (bit 1), the keyboard
+; POKEY's (bit 0: a key held now, KBCODE less SHIFT and CONTROL), the
+; sticks the PIA (bit 2), each port only while its own bit of INSTAT trusts
+; it (2 stick 1, 3 stick 2: a held or worn one dropped alone, Task 2b). Fire
+; acts on nothing, nor any other key. The keys and the console keys count
+; while held, a direction only as a new press (JPREV): one held, or stuck
+; since the boot's sample, counts once; a caller primes it (one call) where
+; a held one must not count. Left and right are the stick's (the paddles'
+; triggers on those lines are not considered: the spec). X: the prompt's
+; kind (KD_*: its keys in rf_k0-rf_k3). Uses A, Y and INB; keeps X.
+rdfn	lda INOK
+	and #2
+	beq rf_k		; (A 0: the console keys not read)
+	lda CONSOL		; 0 = pressed
+	eor #7
+	and #7
+	tay
+	lda rf_con,y
+rf_k	sta INB
+	lda INOK
+	lsr
+	bcc rf_s
+	lda SKSTAT		; bit 2 = 0 while a key is held
+	and #4
+	bne rf_s
+	lda KBCODE
+	and #$3F
+	ldy #1
+	cmp rf_k0,x
+	beq rf_kh
+	ldy #2
+	cmp rf_k1,x
+	beq rf_kh
+	ldy #4
+	cmp rf_k2,x
+	beq rf_kh
+	ldy #8
+	cmp rf_k3,x
+	bne rf_s
+rf_kh	tya
+	ora INB
+	sta INB
+rf_s	ldy #$0F		; (the sticks not read: none down)
+	lda INOK
+	and #4
+	beq rf_t
+	lda #8
+	bit INSTAT
+	beq rf_1		; (stick 2 not read: Y its four bits up)
+	lda PORTA		; stick 2: bits 4-7 (0 = pressed)
+	lsr
+	lsr
+	lsr
+	lsr
+	tay
+rf_1	lda #4
+	bit INSTAT
+	beq rf_t		; (stick 1 not read)
+	tya
+	and PORTA		; stick 1: bits 0-3; either: up, down, left, right
+	tay
+rf_t	lda rf_dir,y		; down now, as A's bits
+	tay
+	eor JPREV
+	sty JPREV
+	and JPREV		; changed, and down now
+	ora INB
+	rts
+; CONSOL's START, SELECT, OPTION (1 = down) as A's bits 0, 1 and 3, 2
+rf_con	.byte 0, 1, $0A, $0B, 4, 5, $0E, $0F
+; a stick's four bits as PORTA has them (0 = down: up, down, left, right)
+; as A's: right 1, down 2, up 4, left 8
+rf_dir	.byte $0F, $0B, $0D, 9, 7, 3, 5, 1, $0E, $0A, $0C, 8, 6, 2, 4, 0
+; the kinds' keys (KBCODE; $FF none), A's bits 0-3 (defs.asm's KD_*)
+rf_k0	.byte $21, $28, $2B, $21, $FF
+rf_k1	.byte $2D, $2D, $23, $FF, $FF
+rf_k2	.byte $38, $38, $FF, $FF, $FF
+rf_k3	.byte $3E, $FF, $FF, $16, $FF
+
+; waitrel: wait until every control is released: rdfn's console keys and
+; sticks (a direction counts once: one held holds nothing up), and any key
+; (the next prompt's may be another). (RPAUTO: whatever was pressed,
+; someone is there: a count to going on by itself stops.) A group INOK
+; doesn't trust is not waited on (the flow-first plan's Task 17, F4).
+waitrel	ldx #KD_NONE
+	jsr rdfn
+	bne waitrel
+	lda INOK
+	lsr
+	bcc wr_x
+	lda SKSTAT
+	and #4
+	beq waitrel
+wr_x	lda #0
+	sta SLATCH
+	.ifdef RPAUTO
+	sta AUTON
+	.endif
+	rts
+	.else
 ; inputs: A = bit 0 go on (START, a key, fire), bit 1 SELECT, T or stick
 ; down, bit 2 OPTION, F or stick up, bit 3 R. Zero (Z set) when nothing is
 ; pressed. The console keys and the keyboard count while held, a joystick
 ; only as a new press (joyc): a stuck one (a short) holds nothing up.
 ; Uses A, X, Y. FIREONLY (the 8K memtest: no room for joyc): fire only,
-; also only as a new press.
+; also only as a new press. (NOINOK: v0.16's reads, every input raw.)
 	.ifdef FIREONLY
 inputs	lda TRIG0
 	and TRIG1
@@ -984,22 +1120,11 @@ inputs	lda TRIG0
 inputs	jsr joyc
 	.endif
 	sta INB
-	.ifdef INOKS		; (each group only while INOK trusts it, the
-	lda #2			; flow-first plan's Tasks 17, 19: the console
-	bit INOK		; keys while GTIA's console port answered at the
-	beq in_nc		; boot and none was held, bit 1)
-	.endif
 	lda CONSOL		; 0 = pressed
 	eor #7
 	and #7
 	ora INB
 	sta INB
-in_nc
-	.ifdef INOKS		; (the keyboard while POKEY's IRQST and timer 2
-	lda INOK		; answered and no key was held, bit 0: with POKEY
-	lsr			; out SKSTAT and KBCODE read the bus)
-	bcc in_x
-	.endif
 	lda SKSTAT		; bit 2 = 0 while a key is held
 	and #4
 	bne in_x
@@ -1026,60 +1151,6 @@ in_kb	.byte 1, 2, 4, 8
 ; where a held stick must not count. Left and right are left out: they are
 ; the paddles' triggers. Keeps X.
 	.ifndef FIREONLY
-	.ifdef INOKS
-; (INOK: the flow-first plan's Tasks 17, 19. The sticks are read
-; only while the PIA is proved, bit 2, and each port only while its own
-; bit of INSTAT trusts it (2 stick 1, 3 stick 2; the three-ways plan's Task
-; 2b: one held or worn at the boot, or found so by the dead test, is
-; dropped alone, the other still answers); fire while GTIA's
-; console port is trusted, bit 1. With neither the keyboard nor the
-; console keys left, bits 0 and 1 clear, left or right goes on: the
-; paddles' triggers or not, it is the only input left.)
-joyc	ldy #$0F		; (the sticks not read: none down)
-	lda INOK
-	and #4
-	beq jc_t
-	lda #8
-	bit INSTAT
-	beq jc_1		; (stick 2 not read: Y its four bits up)
-	lda PORTA		; stick 2: bits 4-7 (0 = pressed)
-	lsr
-	lsr
-	lsr
-	lsr
-	tay
-jc_1	lda #4
-	bit INSTAT
-	beq jc_t		; (stick 1 not read)
-	tya
-	and PORTA		; stick 1: bits 0-3; either: up, down, left, right
-	tay
-jc_t	lda jc_map,y		; 1 = pressed: bit 0 left or right, 1 down, 2 up
-	tay
-	lda INOK
-	and #3
-	beq jc_f		; (a key or a console key left: left and right
-	tya			; do nothing)
-	and #6
-	tay
-jc_f	lda #2
-	bit INOK
-	beq jc_c
-	lda TRIG0
-	and TRIG1
-	lsr			; C clear: fire (go on: Y's bit 0 is 0, bit 1
-	bcs jc_c		; of INOK being set)
-	iny
-jc_c	tya			; now
-	eor JPREV
-	sty JPREV
-	and JPREV		; changed, and pressed now
-	rts
-jc_map	.byte 7, 3, 5, 1, 7, 3, 5, 1, 7, 3, 5, 1, 6, 2, 4, 0	; by the
-				; stick's bits (0 = pressed): up and down as
-				; below, left or right down (all but the last
-				; four): bit 0
-	.else
 joyc	lda PORTA		; stick 1: bits 0-3, stick 2: 4-7 (0 = pressed)
 	lsr
 	lsr
@@ -1101,12 +1172,9 @@ jc_nf	tay			; now
 	rts
 jc_map	.byte 6, 2, 4, 0	; down+up, down, up, neither (0 = pressed)
 	.endif
-	.endif
 
 ; waitrel: wait until every control is released. (RPAUTO: whatever was
-; pressed, someone is there: a count to going on by itself stops.) (The
-; cartridge: every control INOK trusts, inputs': a group held at the boot
-; is not waited on, the flow-first plan's Task 17, F4.)
+; pressed, someone is there: a count to going on by itself stops.)
 waitrel	jsr inputs
 	bne waitrel
 	sta SLATCH		; (0)
@@ -1114,6 +1182,7 @@ waitrel	jsr inputs
 	sta AUTON
 	.endif
 	rts
+	.endif
 
 ; scrtoggle: text results <-> full-screen flashes (ANTIC off, easier to
 ; read when the picture is garbled). redraw is the stage's results screen.

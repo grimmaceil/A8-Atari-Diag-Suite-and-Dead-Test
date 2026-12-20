@@ -611,9 +611,31 @@ tk_in	lda STOPREQ
 	lda IRQST		; a keypress POKEY latched: also seen when it fell
 	and #$40		; in the low RAM test, when the clock isn't kept
 	bne tk_ni
+	.ifdef INOKS		; (SPACE: one key, the three-ways plan; another
+	lda #0			; key's latch cleared, nothing)
+	sta IRQEN
+	lda #$40
+	sta IRQEN
+	lda KBCODE
+	and #$3F
+	cmp #$21
+	bne tk_ni
+	.endif
 	inc STOPREQ
 	rts
+	.ifdef INOKS		; SPACE, START, right (rdfn's KD_GO, its bit 0:
+tk_ni	txa			; the three-ways plan), each while its chip
+	pha			; answers (X kept: ps_lr, bo_t, ot_t count in it)
+	ldx #KD_GO
+	jsr rdfn
+	tay
+	pla
+	tax
+	tya
+	and #1
+	.else
 tk_ni	jsr inputs
+	.endif
 	bne tk_dn
 	lda #1
 	sta TARM
@@ -673,6 +695,7 @@ rt_one	sta MWRITE
 ; refresh fault; the screen's DMA would refresh the rows it reads.) A stop
 ; press is still seen: START, SELECT, OPTION or fire after a release, as
 ; tick takes it; a key, POKEY latches. The clock gets the time after.
+; (INOKS: START or right, SPACE latched: the three-ways plan.)
 ; Also the 130XE banks' (xlram.asm).
 ; A frame is VCOUNT through 0, each side counted as the suite's vsync
 ; (system/common.asm): read at once, then every second line, 256 tries,
@@ -685,6 +708,28 @@ RWCNT	= CLKVC
 rwait	lda #<s_ref
 	ldy #>s_ref
 	jsr step
+	.ifdef INOKS		; the stop's START and right (the three-ways plan),
+	ldy #$FF		; each while its chip answers: the loop's masks,
+	lda #2			; written into it here (it reads no RAM of its own
+	bit INOK		; for them): CONSOL's bit 0 while GTIA's port is
+	beq rw_c0		; trusted (INOK bit 1),
+	ldy #$FE
+rw_c0	sty rw_cm+1
+	ldy #$FF		; PORTA's bit 3 (stick 1) and 7 (stick 2) while the
+	lda #4			; PIA is (bit 2) and each port by INSTAT's own bit
+	bit INOK
+	beq rw_s0
+	bit INSTAT
+	beq rw_s1
+	ldy #$F7
+rw_s1	lda #8
+	bit INSTAT
+	beq rw_s0
+	tya
+	and #$7F
+	tay
+rw_s0	sty rw_sm+1
+	.endif
 	lda #0
 	sta DMACTL
 	ldy #RWSECS
@@ -707,11 +752,16 @@ rw_1	lda VCOUNT
 	bne rw_1
 rw_k	lda TARM
 	beq rw_n
-	.ifdef INOKS		; (GTIA's: while INOK trusts its port, bit 1)
-	lda #2
-	bit INOK
+	.ifdef INOKS
+	lda CONSOL
+rw_cm	ora #$FF		; (START: rwait's mask)
+	cmp #$FF
+	bne rw_st
+	lda PORTA
+rw_sm	ora #$FF		; (right: rwait's mask)
+	cmp #$FF
 	beq rw_n
-	.endif
+	.else
 	lda TRIG0
 	and TRIG1
 	beq rw_st
@@ -719,6 +769,7 @@ rw_k	lda TARM
 	and #7
 	cmp #7
 	beq rw_n
+	.endif
 rw_st	lda #1
 	sta STOPREQ
 rw_n	dex
@@ -1080,7 +1131,11 @@ su_bad	lda NSOLID
 	PRINT 8, 0, s_legend
 	jsr showlog
 	PRINT 21, 0, s_nextbad
-su_end	PRINT 23, 0, s_toggle2
+su_end
+	.ifdef INOKS
+	PRINT 22, 0, s_rt
+	.endif
+	PRINT 23, 0, s_toggle2
 	rts
 
 
@@ -1529,7 +1584,11 @@ NPAT	= *-pats
 s_hburn	dta d'MEMTEST',$FF
 s_hsum	dta d'SUMMARY',$FF
 s_legend dta d'BANK BIT  FIRST  FAILED/PASSES',$FF
+	.ifdef INOKS		; (the three-ways plan)
+s_stop	dta d'SPACE/START/',AR_RT,d': END AFTER PASS',$FF
+	.else
 s_stop	dta d'KEY: END AFTER PASS',$FF
+	.endif
 	.ifdef NOXL
 s_use16	dta d'XL/XE: USE DIAG-16K-MEMTEST',$FF
 	.endif
@@ -1563,7 +1622,14 @@ s_nextok dta d'ALL PASSED',$FF
 s_piabad dta d'RAM PASSED  PIA BAD',$FF
 	.endif
 s_nextbad dta d'FIX SOLID FIRST',$FF
-	.ifdef CART
+	.ifdef INOKS		; the three ways (the three-ways plan): back to
+	.ifdef CART		; the menu (the boot disk's: CART) or the test
+s_rt	dta d'SPACE/START/',AR_RT,d'=MENU',$FF	; again (row 22), the tones
+	.else			; and the flash (23)
+s_rt	dta d'R/START/',AR_RT,d'=RETEST',$FF
+	.endif
+s_toggle2 dta d'T/SELECT/',AR_DN,d'=TONES  F/OPTION/',AR_UP,d'=FLASH',$FF
+	.elseif .def CART
 s_toggle2 dta d'T=TONES  ANY OTHER KEY=MENU',$FF
 	.else
 s_toggle2 dta d'R=RETEST  ANY OTHER KEY=TONES',$FF

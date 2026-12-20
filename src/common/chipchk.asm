@@ -188,6 +188,11 @@ ck_p	P_GTIA ck_gn
 ck_gn	lda INOK
 	and #$FD
 	sta INOK
+	lda DISPOK		; no picture: the collisions above weren't asked
+	bne ck_pc		; (GTIA's port not answering at the boot makes it
+	lda #4			; so: dprereq, the three-ways plan's ruling T2c-1),
+	ora CKBAD		; so its port's failure is GTIA's verdict: BAD (its
+	sta CKBAD		; code, the summary's RAM PASSED  GTIA BAD)
 ck_pc	CRUMB POKEY
 	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
 	P_TIMER ck_pb

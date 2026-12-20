@@ -112,7 +112,11 @@ gm_cl	lda gmcols,x
 	lda #0
 	sta GPX
 	jsr waitrel
+	.ifdef INOKS
+	jsr rdfn		; (a stick held now doesn't answer)
+	.else
 	jsr joyc		; (a stick held now doesn't answer)
+	.endif
 gm_lp	ldx #0			; (raster-timed: the bare poll in a two-byte count,
 	ldy #0			; as t_gtia.asm's gt_lp; X and Y are set after)
 gm_vl	lda VCOUNT		; GTIA 9, 10, 11: PRIOR and COLBK on the blank

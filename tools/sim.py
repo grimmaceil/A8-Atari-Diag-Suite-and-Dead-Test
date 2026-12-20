@@ -2294,7 +2294,7 @@ class Auto:
     PROMPTS = ['HEARD ALL', 'PRESS EVERY KEY', 'PRESS START, SELECT AND OPTION',
                'PRESS START, SELECT, OPTION', 'HEARD IT?',
                'MOVE EACH STICK', 'UNPLUG ALL PADDLES', 'TURN EACH', 'LOOKS RIGHT?',
-               'LOOKS RIGHT?']
+               'LOOKS OK?']        # (the three-ways plan's rows: LOOKS OK?)
 
     def __init__(self, hw, deny, skip, menuwalk=False, walk=None, skiponce=False):
         self.hw, self.deny, self.skip, self.seen = hw, deny, skip, set()
@@ -2306,7 +2306,8 @@ class Auto:
         text = self.hw.screen()
         # the menu: its key line at a row's start (the RAM tapes' page test
         # shows the program's own pages, strings and all, as a jumble on top)
-        if '|START=RUN  SELECT=DOWN' in text:   # (rows are 'NN|text')
+        if '|START=RUN  SELECT=DOWN' in text or '|SPACE/START/]=RUN' in text:   # (rows are 'NN|text';
+            # the three-ways plan's menu: its stick's right arrow read as ']')
             sel = [l for l in text.splitlines() if any(c.islower() for c in l[3:])]
             sig = 'MENU|' + '|'.join(sel)
             if sig not in self.seen:
@@ -2323,7 +2324,9 @@ class Auto:
             return                           # (the flow-first plan's C14): left alone,
                                              # as a person watching it would (GO8M presses)
         if ('START = GO ON' in text or 'START=GO ON' in text or 'ANY KEY=GO ON' in text or 'ANY OTHER KEY=GO ON' in text
-                or 'ANY OTHER KEY=MENU' in text):   # a result that waits: one
+                or 'ANY OTHER KEY=MENU' in text or re.search(r'\|SPACE/START/.=(GO ON|MENU)', text)):
+            # a result that waits (the three-ways plan's row 22: SPACE/START/right, the arrow any
+            # glyph: bank 0's own font has it where this reads '~'): one
             ln = self.hw.line        # press, as a person would (a tap during a tone
             lines = text.splitlines()  # counts, and a second could leak into the next test)
             sig = 'GOON|' + lines[0] + '|' + '|'.join(l for l in lines if 'TEST ' in l or 'PASS' in l)
@@ -2361,7 +2364,7 @@ class Auto:
         else:
             yes = not any(d in text for d in self.deny)
             when = t + int(2.5 * 1000 * LINES_PER_MS)
-            if p in ('HEARD IT?', 'LOOKS RIGHT?', 'HEARD ALL'):
+            if p in ('HEARD IT?', 'LOOKS RIGHT?', 'LOOKS OK?', 'HEARD ALL'):
                 hw.press(when, 'KB', 0x2B if yes else 0x23)
             else:
                 hw.press(when, 'CON', 1)        # START

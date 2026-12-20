@@ -86,6 +86,26 @@ C_GFLASH = C_GREEN+4
 INOKS	= 1
 	.endif
 
+; The prompts' kinds (INOKS: report.asm's rdfn, X; its keys in rf_k0-rf_k3,
+; A's bits 0-3 as the three-ways plan's spec maps them; $FF none).
+KD_GO	= 0		; a result that goes on (hold), the RAM test's and test
+			; 1's count's skip, test 5's check or skip, the long
+			; test's stop: SPACE, T, F, S
+KD_END	= 1		; an end (no CONTVEC): R (the test again), T, F
+KD_YN	= 2		; a question: Y, N
+KD_RUN	= 3		; the menu's run, test 3's go on or skip: SPACE, X
+KD_NONE	= 4		; no key: test 2's end (the keyboard under test), waitrel
+
+; The stick's directions in the hint rows (the three-ways plan's spec: the
+; font's own arrows): the OS's font and the copy of the suite's the
+; cartridge's system banks show (tomenu) have them at internal $5C-$5F (the
+; keyboard test's -, =, +, * keys: up, down, left, right). (Bank 0's font
+; in ROM has them at SFONTX, $40-$43: tape1's ARB.)
+AR_UP	= $5C
+AR_DN	= $5D
+AR_LT	= $5E
+AR_RT	= $5F
+
 ; Tone table (report.asm): frequency, flash color, length, the pause after.
 T_ALONG	= 0		; group A: long, red
 T_BSHORT = 1		; group B: short, red

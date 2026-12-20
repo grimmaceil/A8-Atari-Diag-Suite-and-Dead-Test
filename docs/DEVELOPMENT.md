@@ -5651,6 +5651,77 @@ place in the page kept) and `deadtest.py --static` pass.
   and passes with `chipchk`'s `DISPOK`; `ntpart` off then fails
   `3w-out-antic-pokey` and `-antic-gtia` (a test whose chip is out ran).
 
+### The suite's readers: three ways (the three-ways plan's Task 3)
+
+Spec: `docs/superpowers/specs/2026-12-19-three-ways-design.md` (its one
+table). Every INOK image (`INOKS`) reads its prompts through one routine,
+`report.asm`'s `rdfn`; NOINOK images (the 8K tapes, the boot disk's RAM8
+and ROM pieces, the cartridge's memory test) keep v0.16's `inputs` and
+`joyc`, byte for byte, for the plan's Tasks 6-8.
+
+- **`rdfn`** (X: the prompt's kind, `defs.asm`'s `KD_*`; A: the functions,
+  Z set none). Bit 0: START, right, the kind's first key (go on, yes, the
+  test again, run, check); bit 1: SELECT, down, its second (tones, no, menu
+  down); bit 2: OPTION, up, its third (flash, menu up); bit 3: SELECT, left,
+  its fourth (skip; SELECT is the skip's console key too and no prompt has
+  both). The console keys while `INOK` bit 1, the keyboard (held now,
+  KBCODE less SHIFT/CONTROL) while bit 0, the sticks while bit 2 and each
+  port by its `INSTAT` bit (2, 3): either stick. Keys and console keys count
+  while held; a direction as a new press (`JPREV`, now in A's bits: a held
+  or stuck one counts once). Fire and every other key act on nothing.
+  Kinds (`rf_k0`-`rf_k3`, $FF none): `KD_GO` SPACE T F S (a result that
+  goes on, the skips, test 5's check, the memory test's stop), `KD_END` R T
+  F (an end: no `CONTVEC`; `inputs` picks it, so START and right re-test
+  there, C3), `KD_YN` Y N, `KD_RUN` SPACE X (the menu, test 3), `KD_NONE`
+  (test 2's end, `waitrel`). `waitrel` waits for rdfn's console keys and
+  sticks and any key at all. 48 bytes of tables, about 16 of code more
+  than `inputs` and `joyc`.
+- **The callers.** `hold` (bit 0 go on, or at an end the test again; bit 1
+  tones; bit 2 flash; bit 3 nothing), `rpkey`, `arm` through `inputs`;
+  `yesno`, `gans`, `hl_ans` (`KD_YN`); the menu (`KD_RUN`, `and #7`, its
+  digits as before); `skipchk` and `skip2` (`KD_GO`'s bit 3, and POKEY's
+  latch for an S tapped where nothing looks); `sk_keys` (test 1's count:
+  SELECT, S and left each on its own, R28/R29: left by rdfn with the
+  console keys off for the call); test 2 `KD_NONE` bit 0; test 3 `KD_RUN`
+  with `INOK` bit 1 off for the call (its console keys under test), bit 0
+  go on, bit 3 skip, NOIN on keys and sticks (`tnoin #5`); tests 4 and 5's
+  live end SPACE (KBCODE $21) or START inline; test 5's question `KD_GO`
+  bits 0 (check) and 3 (skip); the memory test's `tick` `KD_GO` bit 0 with
+  X kept (its callers count in it) and its key latch SPACE only, `rwait`
+  START and right by two immediates it writes before its loop (no RAM of its
+  own read: its rows).
+- **A short tap** (ruling T2-4): the menu waits for release before it
+  draws, not after; `yesno` no longer waits at all (its callers wait before
+  they print); the console speaker's tone runs in seven 0.1 s slices with a
+  look between (into `SLATCH`), the "hello"'s pause in four looks; a
+  fault's first red second is `hold` (its looks) where it was `WAITMS 1000`.
+  Not yet: inside a code's long notes and its 1.4 s gaps (`delay`, `WAITLN`)
+  only START is latched (`SLATCH`); a key or a stick's tap there is lost
+  unless it lasts into a look (after each note, the round's 3 s hold).
+- **NOT TESTED's part** (`ntpart`): a group the dead test found held (INSTAT
+  bits 4, 5) and let go since is dropped but its chip answered: tests 2, 5
+  (POKEY) and 3 (GTIA) run (before: `NOT TESTED (POKEY)` with POKEY there).
+- **Room**: bank 0's RAM test strings (`s_hram`, `s_skip`, `s_testing`) moved
+  after its font (bank 0: 40 bytes before the font, 1 after it).
+- **The hint rows**: `defs.asm`'s `AR_UP`-`AR_RT` (the font's arrows,
+  $5C-$5F; bank 0's ROM font has them at SFONTX, $40-$43: tape1's and
+  stage 2's `ARB`); results row 22 go on (or back to the menu), row 23
+  tones and flash; a tape's end row 21 what next, 22 the re-test, 23 tones
+  and flash (`tsend`: the tests' lines above, `tlist.asm`'s `NTT`).
+- **GTIA out is no picture** (ruling T2c-1): `dprereq`'s `DISPOK` needs
+  `INSTAT` bit 1 or 5 (GTIA's console port answered); `ntpart` names test 7's
+  part GTIA then; `chipchk` with no picture calls GTIA bad by its port
+  (the collisions can't be asked). The checks' walks can't run with GTIA
+  out (no text): `controls.py`'s `DARK` leaves those variants out, and
+  `3w-out-gtia` (tapes, disks, the cartridge) and the dead test's
+  GTIA-after-hand-over checks judge by a peek (`_nopic`: TEST 8, every
+  present part's test run, none of an out part's).
+- **Checks**: one generated `3w-S*` check per prompt, RED on 1c7ed9d and
+  GREEN after; `3w-both` (SPACE and down together at test 1's result: the
+  menu, no tones). The judge's noalias window for a hand-over starts at its
+  first press (the cartridge's own hand-over came before every suite
+  prompt) and S16's own screen-off (`DARKS`) is no press's.
+
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
 The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:

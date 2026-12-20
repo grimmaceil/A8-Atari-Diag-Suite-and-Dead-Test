@@ -188,13 +188,44 @@ WALK_NOGTIA_XL, TDOWN_XL = ['--kb', f'{GO8M_KEY},3F:126,1E:132,3F:136,3F:148,1A:
                             '33:165,2B:170,2B:175', '--joy', 'DOWN:141'], 141
 # WALK_PIA: the PIA bad from the hand-over (A0 at 0: INOK 3): a key to the
 # menu, 4 (NOT TESTED)
-WALK_PIA = ['--kb', f'{GO8M_KEY},3F:110,18:116']
-# LEFTS: POKEY and GTIA out (INOK 4: the sticks alone, where left or right
-# goes on): LEFT every 6 s from 125 s, after test 1's result on both
-# machines: each result, the menu's lines in order, the questions (yes);
-# test 4's own wait none of them ends (the sticks are what it tests): its
-# NOIN does (about 4.3 s). The results page about 250 s on both
-LEFTS = ['--joy', ','.join(f'LEFT:{t}:0.3' for t in range(125, 400, 6))]
+WALK_PIA = ['--kb', f'{GO8M_KEY},21:110,18:116']     # (SPACE: the three-ways plan's go-on key)
+# RIGHTS: POKEY and GTIA out (INOK 4: the sticks alone; since the three-ways
+# plan's Task 3 right goes on, is yes and ends test 2, left only skips): RIGHT,
+# a 0.5 s tap (the spec's), every 5 s from 125 s, after test 1's result on both
+# machines: each result, the questions (yes); test 4's own wait none of them
+# ends (the sticks are what it tests): its NOIN does (about 4.3 s). (Every 6 s,
+# 0.3 s, as the old LEFTS: a fault's round with POKEY out is about 6 s too, and
+# the taps fell in its doom's quiet, where only START is kept: never seen.)
+# NOPIC: the no-picture judge's peek (GTIA out is no picture: ruling T2c-1,
+# controls.py's _nopic: the tests in order to the results page, an out part's
+# never run); GOS: SPACE and right in turn, every 5 s from 118 s
+RIGHTS = ['--joy', ','.join(f'RIGHT:{t}:0.5' for t in range(125, 400, 5))]
+NOPIC = ['--bss', '0x0800', '--peek', 'E0-F0']
+GOS = ['--kb', f'{GO8M_KEY},' + ','.join(f'21:{t}:0.3' for t in range(118, 400, 10)),
+       '--joy', ','.join(f'RIGHT:{t}:0.3' for t in range(123, 400, 10))]
+
+
+def _testmin(t1, n, screens, events, out):
+    """('fn', ...): TEST (BSS $08E0) n or more at the end (the check gives NOPIC's peek)."""
+    m = re.search(r'^BSS \$0800 \+E0: ([0-9A-F]{2})', out, re.M)
+    return [] if m and int(m[1], 16) >= n else [f'by {t1} s: TEST under {n} (or no peek of $08E0)']
+
+
+def _ranwith(t1, test, mask, bad, screens, events, out):
+    """('fn', ...): test test run (MRUN, $08F0), its items (BADMASK+test) in mask bad at
+    the end (the check gives --bss 0x0800 --peek 40-F0)."""
+    m = re.search(r'^BSS \$0800 \+40:((?: [0-9A-F]{2})+)', out, re.M)
+    b = [int(x, 16) for x in m[1].split()] if m else []
+    return [] if len(b) > 0xB0 and b[test] & mask == bad and b[0xB0] & 1 << (test - 1) else \
+        [f'by {t1} s: test {test} not run with items ${bad:02X} of ${mask:02X} (BADMASK+{test}, MRUN; or no peek)']
+
+
+def nopic(t1, nt, final=True):
+    """('fn', t1, f): no picture (controls.py's _nopic): the results page reached by t1 (final),
+    every test whose part is there run, none of nt's (MRUN's bits; 7's, $40, always: it
+    needs the picture). The check gives NOPIC's peek."""
+    import controls
+    return ('fn', t1, functools.partial(controls._nopic, t1, nt | 0x40, final=final))
 FINAL_RE = '##results#'         # (the results page's title bar: the final result's)
 
 
@@ -4471,8 +4502,7 @@ CHECKS = {
     # (the simulator logs no COLBK write). A cover: 0ca65d3 does all this
     'ho-nogtia-xl': ('diag-cart-8mbit.car',
                      XL3 + ['--nogtia', '--kb', '3F:20:0.2', '--bss', '0x0800', '--peek', '40-40'],
-                     [handed(20, 20.5), rombad(2, 21), (70, 'RAM PASSED  GTIA BAD'),
-                      (70, '!ALL PASSED'), notecount(39.8, 51.8, 96, 7),
+                     [handed(20, 20.5), rombad(2, 21), notecount(39.8, 51.8, 96, 7),
                       ('ev', 39.8, 70, 0xD200, 81, 'max', 0), suitebss(70, {'CHIPBAD': 4})]),
 
     # The flow-first plan's Task 17: the suite reads an input group only
@@ -4547,12 +4577,13 @@ CHECKS = {
     # flow-first plan's Task 18): TS 34 s after the result, past three plays
     # of its sound (about 17 s), so a result that left by itself with the
     # stick trusted would reach the menu before TS: 150 s, 160 s on XL3.)
+    # (The three-ways plan's Task 3: right goes on, left only skips; GTIA out is no picture,
+    # ruling T2c-1: no menu, the tests in order. So: the stick's right alone, RIGHTS, takes
+    # the run to the results page, tests 1, 4 and 6 run, the out parts' never: nopic)
     **{f'two-sticks{x}': ('diag-cart-8mbit.car',
-                          m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
-                                      '--joy', f'LEFT:{ts}:0.5,LEFT:{ts + 10}:0.5'],
-                          [never('##menu#', ts), (ts, ts + 5, '##menu#'),
-                           never('##2#keyboard#', ts + 10), (ts + 10, ts + 15, '##2#keyboard#')])
-       for x, m, ts in (('', [], 150), ('-xl', XL3, 160))},
+                          m + GO8M + NOPIC + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO)] + RIGHTS,
+                          [nopic(400, 0x16)])
+       for x, m in (('', []), ('-xl', XL3))},
     # ... and the PIA too (--nopiaat): no input at all (INOK 0): every wait
     # goes on by itself (NOIN, F1 per wait). Fix round 1 (the review's C1,
     # I2): test 3's question, left unanswered, moves the menu's line on as a
@@ -4567,13 +4598,13 @@ CHECKS = {
     # review's mutant D (no NOIN in arm, yesno, the menu): both FAIL (test
     # 1's result waits). (Since Task 18 tests 2-5 are NOT TESTED there, each
     # its part out: their titles and lines, by the same times.)
-    'two-alone': ('diag-cart-8mbit.car',
-                  GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO), '--nopiaat', str(T_HO)],
-                  [ever('TEST 4 ', 200), ever('##5#paddles#', 200)]),
-    'two-alone-xl': ('diag-cart-8mbit.car',
-                     XL3 + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
-                                   '--nopiaat', str(T_HO)],
-                     [ever('TEST 1 ', 140), ever('##2#keyboard#', 140)]),
+    # (The three-ways plan's Task 3: GTIA out is no picture, ruling T2c-1: by 200 s past
+    # test 4, TEST 5 or more, the tests in order by NOIN; peeked)
+    **{f'two-alone{x}': ('diag-cart-8mbit.car',
+                         m + GO8M + NOPIC + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
+                                             '--nopiaat', str(T_HO)],
+                         [('fn', 200, functools.partial(_testmin, 200, 5))])
+       for x, m in (('', []), ('-xl', XL3))},
     # ... to the results page (F1: "the tests in order, then the results"):
     # a known gap (KNOWN_GAPS) until the flow-first plan's Task 18, which
     # cured it: tests 2-5 NOT TESTED (POKEY, GTIA, the PIA, POKEY), each its
@@ -4584,13 +4615,10 @@ CHECKS = {
     # machines (600 s before). The results page names each part (NOT
     # TESTED) and test 6's fail (tnoans keeps it: with it a plain tskip,
     # test 6 would read -)
-    **{f'two-alone-final{x}': ('diag-cart-8mbit.car',
-                               m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
-                                           '--nopiaat', str(T_HO)],
-                               [ever('##results#', 300),
-                                ever(r'2 KEYBOARD +NOT TESTED \(POKEY\)', 300),
-                                ever(r'4 JOYSTICKS +NOT TESTED \(PIA\)', 300),
-                                ever(r'6 POKEY +fail', 300)])
+    **{f'two-alone-final{x}': ('diag-cart-8mbit.car',     # (no picture: nopic, peeked; the
+                               m + GO8M + NOPIC + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
+                                                   '--nopiaat', str(T_HO)],     # three-ways plan's Task 3)
+                               [nopic(300, 0x1E, final=False)])   # (NOIN: on round again)
        for x, m in (('', []), ('-xl', XL3))},
     # The review's I3: chipchk clears a part's bit when it finds it bad (the
     # si-* above take their part out before inboot, which already leaves it
@@ -4646,18 +4674,22 @@ CHECKS = {
        for x, m in (('', []), ('-xl', XL3))},
     # GTIA out after the hand-over (INOK 5): test 3 NOT TESTED (GTIA), its
     # console keys never read (BASE read GTIA's bus)
-    **{f'st-t3-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO)] + w,
-                            [ever(re.escape('TEST 3 NOT TESTED (GTIA)'), 250)])
-       for x, m, w in (('', [], WALK_NOGTIA), ('-xl', XL3, WALK_NOGTIA_XL))},
+    # (The three-ways plan's Task 3: GTIA out is no picture, ruling T2c-1: no menu, the tests
+    # in order, SPACE and right going on: test 3 never run, the results page: nopic)
+    **{f'st-t3-nogtia{x}': ('diag-cart-8mbit.car', m + NOPIC + ['--nogtiaat', str(T_HO)] + GOS,
+                            [nopic(400, 0x04)])
+       for x, m in (('', []), ('-xl', XL3))},
     # ... and test 2 ends by the stick, down (review C2: with GTIA out it
     # read the console keys and fire, on XL3's $FF bus never, so the run
     # stopped there): not before the press, its result (a fail, keys not
     # pressed) a second after, and the run goes on to test 7. The plan's
     # mutant, the stick's ending out: never TEST 2, nor 7
-    **{f'st-t2-ends-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO)] + w,
-                                 [never('TEST 2 ', td), ever('TEST 2 fail, ITEMS 2', td + 3),
-                                  ever('TEST 7 ', 400)])
-       for x, m, w, td in (('', [], WALK_NOGTIA, TDOWN), ('-xl', XL3, WALK_NOGTIA_XL, TDOWN_XL))},
+    # (The three-ways plan's Task 3: test 2 ends by START or right, START GTIA's: right here;
+    # no picture: test 2 run and failed, item 2, its keys left: BADMASK+2, $42)
+    **{f'st-t2-ends-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO), '--bss', '0x0800',
+                                                           '--peek', '40-F0'] + GOS,
+                                 [('fn', 400, functools.partial(_ranwith, 400, 2, 0xFF, 2))])
+       for x, m in (('', []), ('-xl', XL3))},
     # re-review R4: POKEY and GTIA out (INOK 4, the sticks alone): tests 4
     # and 5 end (5 NOT TESTED; 4 by its NOIN: left or right is what it
     # tests), the run reaches the results page (about 250 s; the plan's
@@ -4668,9 +4700,8 @@ CHECKS = {
     # key down: 0.0 s), and on XL3 never ($FF). The plan's mutant, test 4's
     # NOIN out: it never ends, no results page
     **{f'st-t4-ends-two{x}': ('diag-cart-8mbit.car',
-                              m + GO8M + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO)] + LEFTS,
-                              [lasts('##4#joysticks#', re.escape('TEST 4 '), 3, 300),
-                               ever(FINAL_RE, 400)])
+                              m + GO8M + NOPIC + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO)] + RIGHTS,
+                              [nopic(400, 0x16)])     # (no picture: the three-ways plan's Task 3)
        for x, m in (('', []), ('-xl', XL3))},
     # the PIA bad from the hand-over (A0 at 0: the boot's probe fails,
     # PIABAD): test 4 NOT TESTED (PIA) (BASE read the sticks through it)
@@ -4685,9 +4716,13 @@ CHECKS = {
     # a fail. Its fire read on GTIA's bus (the review's mutant X, t_joy.asm's
     # jread with no INOK bit 1 look): the 400/800's $D0 reads fire down on
     # every port, items 1-4 stuck. XL3's $FF reads none: a cover there
-    **{f'st-t4-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO), '--kb', f'{GO8M_KEY},{w}'],
-                            [ever(re.escape('TEST 4 PASS'), t), never('TEST 4 fail', t)])
-       for x, m, w, t in (('', [], '3F:118,18:124,3F:132', 140), ('-xl', XL3, '3F:126,18:132,3F:140', 148))},
+    # (The three-ways plan's Task 3: no picture, ruling T2c-1: the tests in order, SPACE and
+    # right going on; test 4 run, ports 3 and 4 not stuck, BADMASK+4's bits 2-3: no fire read
+    # on GTIA's bus, which marks every port; port 1 is stuck if a right is down as it starts)
+    **{f'st-t4-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO), '--bss', '0x0800',
+                                                      '--peek', '40-F0'] + GOS,
+                            [('fn', 300, functools.partial(_ranwith, 300, 4, 0x0C, 0))])
+       for x, m in (('', []), ('-xl', XL3))},
     # ... POKEY out after the hand-over (INOK 6): START to the menu, START
     # runs test 2 (NOT TESTED), START back to the menu (test 3's line),
     # START runs test 3; START, SELECT, OPTION seen, the speaker's question

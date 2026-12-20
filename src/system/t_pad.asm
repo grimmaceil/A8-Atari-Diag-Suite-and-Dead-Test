@@ -21,11 +21,12 @@ PTNT	= TSCR+$31		; INOKS: not 0, the triggers not read (the PIA out)
 ; INOKS (the flow-first plan's Tasks 18, 19): POKEY's POT out (INOK bit 0,
 ; no key held: ntpart), NOT TESTED (POKEY); the triggers are the sticks'
 ; lines, the PIA's (test 4's part): with it out they say NOT TESTED (PIA),
-; row 6, and aren't read. A key ends it only while POKEY's keyboard answers
+; row 6, and aren't read. SPACE ends it only while POKEY's keyboard answers
 ; (bit 0), START while GTIA's port does (bit 1); with neither, NOIN, on by
 ; itself (tnoin: the triggers are what it tests, re-review R4); and with no
 ; input left at the open-input check's question, that check is skipped
-; (nobody can say the paddles are out).
+; (nobody can say the paddles are out). The question takes the three ways
+; (the three-ways plan): check SPACE/START/right, skip S/SELECT/left.
 
 t_pad	lda #5
 	sta TEST
@@ -40,18 +41,24 @@ t_pad	lda #5
 	PRINT 5, 0, s_pd1
 	PRINT 6, 0, s_pd2
 pd_s0	jsr waitrel
-pd_w	jsr tframe		; a key (START, fire): check, SELECT: skip it
-	jsr inputs
+	.ifdef INOKS		; SPACE, START, right: check; S, SELECT, left: skip
+pd_w	jsr tframe		; it (rdfn's KD_GO: bits 0 and 3; the three-ways
+	ldx #KD_GO		; plan)
+	jsr rdfn
 	lsr
 	bcs pd_chk
-	lsr
-	.ifdef INOKS
-	bcs pd_sk
+	and #4
+	bne pd_sk
 	lda #7			; no input left: NOIN, the check skipped
 	jsr tnoin
 	bcc pd_w
 pd_sk
 	.else
+pd_w	jsr tframe		; a key (START, fire): check, SELECT: skip it
+	jsr inputs
+	lsr
+	bcs pd_chk
+	lsr
 	bcc pd_w
 	.endif
 	jmp pd_live
@@ -143,6 +150,12 @@ pd_sh	jsr potshow
 	.endif
 	lda SKSTAT		; a key ends it too (START may be dead)
 	and #4
+	.ifdef INOKS
+	bne pd_k
+	lda KBCODE		; SPACE (one key: the three-ways plan; the sticks'
+	and #$3F		; lines are the triggers it shows)
+	cmp #$21
+	.endif
 	beq pd_end
 	.ifdef INOKS		; (GTIA's port, bit 1)
 pd_k	lda #2
@@ -302,9 +315,15 @@ p3_o	pha
 	adc #$10
 	jmp putc
 
+	.ifdef INOKS		; (the three-ways plan)
+s_pd1	dta d'UNPLUG ALL PADDLES. SPACE/START/',AR_RT,d'=CHECK',$FF
+s_pd2	dta d'S/SELECT/',AR_LT,d'=SKIP THE OPEN-INPUT CHECK',$FF
+s_pd3	dta d'TURN EACH. SPACE/START ENDS.',$FF
+	.else
 s_pd1	dta d'UNPLUG ALL PADDLES, THEN PRESS A KEY',$FF
 s_pd2	dta d'(SELECT SKIPS THE OPEN-INPUT CHECK)',$FF
 s_pd3	dta d'TURN EACH. START OR A KEY ENDS.',$FF
+	.endif
 s_pdh	dta d'                       VAL MIN MAX JIT',$FF
 	.ifdef INOKS
 s_trig	dta d'TRIGGERS ',$FF

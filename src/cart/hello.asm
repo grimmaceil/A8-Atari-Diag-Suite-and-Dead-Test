@@ -72,7 +72,11 @@ hl_cl	lda hp_src,x		; bytes, past what DEX/BPL can count)
 	lda #$40		; the keyboard latch (the CPU masks the IRQ)
 	sta IRQEN
 hl_all	jsr waitrel
+	.ifdef INOKS
+	jsr rdfn		; (a stick held now doesn't answer)
+	.else
 	jsr joyc		; (a stick held now doesn't answer)
+	.endif
 	lda #0
 	sta DMACTL
 	sta HWHO
@@ -94,9 +98,21 @@ hl_off	sta AUDC1,x
 	bpl hl_off
 	lda #8
 	sta CONSOL
+	.ifdef INOKS		; the pause, 0.3 s: a look after the word (a tap
+	lda #4			; in it is still down) and after each 0.1 s (one
+	sta HPN			; in the pause: the three-ways plan's ruling T2-4)
+hl_p	jsr hl_ans		; answered already?
+	bne hl_got
+	dec HPN			; (free between the plays)
+	beq hl_nx
+	WAITMS 100
+	jmp hl_p
+hl_nx
+	.else
 	WAITMS 300
 	jsr hl_ans		; answered already?
 	bne hl_got
+	.endif
 	inc HWHO
 	lda HWHO
 	cmp #7
@@ -125,7 +141,30 @@ hl_got	tax
 hl_yes	jmp waitrel
 
 ; hl_ans: A = 1 yes (Y, START, fire), 2 no (N, SELECT, stick down), 0 none
-; (Z set). Keeps X.
+; (Z set). Keeps X. INOKS: yes Y/START/right, no N/SELECT/down (rdfn's
+; KD_YN: the three-ways plan), each way while its chip answers, and a START
+; delay latched (SLATCH); what it sees stays there till the answer's
+; release (a stick's press counts once). No count to going on by itself
+; here: test 6's voices asked first, and with no input left their question
+; left the test (system/common.asm's yesno).
+	.ifdef INOKS
+hl_ans	txa
+	pha
+	ldx #KD_YN
+	jsr rdfn
+	ora SLATCH
+	sta SLATCH
+	tay
+	pla
+	tax
+	tya
+	lsr
+	bcs an_y
+	lsr
+	bcs an_n
+	lda #0
+	rts
+	.else
 hl_ans	lda SLATCH		; START during a pause
 	bne an_y
 	jsr joyc		; a joystick (system/common.asm)
@@ -133,22 +172,11 @@ hl_ans	lda SLATCH		; START during a pause
 	bcs an_y
 	lsr
 	bcs an_n
-	.ifdef INOKS		; (the console keys and the keyboard only while
-	lda #2			; INOK trusts them, the flow-first plan's Tasks
-	bit INOK		; 17, 19. No count to going
-	beq an_kb		; on by itself here: test 6's voices asked first,
-	.endif			; and with no input left their question left
-	lda CONSOL		; the test, system/common.asm's yesno)
+	lda CONSOL
 	lsr
 	bcc an_y		; START
 	lsr
 	bcc an_n		; SELECT
-an_kb
-	.ifdef INOKS
-	lda INOK
-	lsr
-	bcc an_0
-	.endif
 	lda SKSTAT
 	and #4
 	beq an_k		; a key held now
@@ -167,6 +195,7 @@ an_k	lda KBCODE
 	beq an_n
 an_0	lda #0
 	rts
+	.endif
 an_y	lda #1
 	rts
 an_n	lda #2
@@ -277,7 +306,11 @@ hp_len	= *-hp_src
 
 s_hl1	dta d'HELLO 7 TIMES: VOICES 1-4, SPEAKER,',$FF
 s_hl2	dta d'VOICES 1+2 AND 3+4. SCREEN OFF MEANWHILE',$FF
+	.ifdef INOKS		; (the three-ways plan)
+s_hl3	dta d'HEARD ALL 7? Y/START/',AR_RT,d'=YES N/SELECT/',AR_DN,d'=NO',$FF
+	.else
 s_hl3	dta d'HEARD ALL 7? Y/START=YES, N/SELECT=NO',$FF
+	.endif
 	.ifdef ROM
 	.elseif .def DISK
 	.else

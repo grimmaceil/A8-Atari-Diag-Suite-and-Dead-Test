@@ -25,7 +25,11 @@ checks(suite) makes, in that suite's own check format:
                                       walk a prompt is in has the bare ID)
   ...-<chip>out[-xl|-xe]              the same with another chip out (its inputs ignored,
                                       this way still acts), on the 400/800's random bus
-                                      (--emptyread noise) and the 64K XL/XE's $FF one
+                                      (--emptyread noise) and the 64K XL/XE's $FF one (not
+                                      GTIA in the suite: no picture, ruling T2c-1, no text
+                                      to walk by: 3w-out-gtia judges it)
+  3w-both                             SPACE and down together at test 1's result (the
+                                      cartridge): go on, never the tones too
   3w-<ID>[.<walk>]-noalias[-...out]   every input the prompt has no function for: a plain
                                       key (A), SHIFT, CONTROL, BREAK, fire 1, fire 2, the
                                       other console keys and directions together, then each
@@ -93,6 +97,9 @@ NEVER = {
     'three input chips out': ('Mike asked for two at most',),
 }
 LOADS = ('gtia',)               # the one input chip a tape or a disk still loads without
+# the chips whose out means no picture (the suite's DISPOK 0: no screen text to walk by, no
+# menu, the tests in order): ANTIC, and GTIA, which makes the video signal (ruling T2c-1)
+DARK = ('antic', 'gtia')
 
 # Prompt: images (the walks it is in), reach (walk: its simulator options with the --on
 # presses that bring it up), functions (function: effect) and exceptions (function: the ways
@@ -160,6 +167,9 @@ UNDER = {'S11': ('key',), 'S12': ('con',), 'S13': ('stick', 'fire'), 'S15': ('st
 # prompts whose screen moves on by itself (the no-RAM turns, words): a noalias check there
 # can only say that nothing went on
 MOVES = ('D3', 'D4', 'D5', 'D7')
+# prompts whose screen goes off by itself while they wait (the long memory test's refresh
+# check, 5 s twice a pass): a noalias check there takes the screen off as no press's
+DARKS = ('S16',)
 LOUD = ('S7', 'S7v', 'S17')     # a question (or the disk error) whose sound plays on while it waits
 # S14's checks run with a paddle in every port (sim.py --pot): the open-input check then
 # fails test 5, its skip doesn't
@@ -371,6 +381,8 @@ def variants(key):
     if key == first or key == 'dfault':
         for chip in (('gtia', 'pia') if key == 'dfault' else ('pokey', 'gtia', 'pia') if cart
                      or key == 'dalone' else LOADS if suite != 'deadtest' else ()):
+            if chip in DARK and suite != 'deadtest':    # (the suite then shows no text to walk
+                continue                                # by: 3w-out-*, 3w-nopicture judge it)
             how = [f'--no{chip}at', str(T_HO)] if suite != 'deadtest' and cart else [f'--no{chip}']
             for tag, bus in (('-xl', []), ('-xe', ['--xe'])) if '--xl' in args else \
                     (('', BUS800),) if '--ram' in args else (('', BUS800), ('-xl', XL3)):
@@ -388,6 +400,22 @@ def _loud(t0, t1, events):
     (CONSOL bit 3) written 1 (the dead test writes CONSOL's other bits every frame: P_GTIA)."""
     return any(t0 * LPS <= ln < t1 * LPS and (r in (0xD201, 0xD203, 0xD205, 0xD207) and v & 15
                                              or r == 0xD01F and v & 8) for ln, r, v in events)
+
+
+def _alias(t0, t1, events):
+    """A noalias press's tones from t0 to t1 s: voice 1 starting the charge's first note
+    (AUDF1 81, 390 Hz: a pass) or the doom's (121, 262 Hz: a fault), as the tones again
+    start a result's sound from its top; or another voice. Not a result's sound running on
+    by itself (a RAM summary's pass beeps, a round every 6 s while VIDEOOK isn't set yet; a
+    fault's code, its items 1.4 s apart, gs: a press's quiet second can fall in either), nor
+    the speaker (delay drives it with every tone)."""
+    f, hit = 0, False
+    for ln, r, v in events:
+        if r == 0xD200:
+            f = v
+        elif t0 * LPS <= ln < t1 * LPS and r in (0xD201, 0xD203, 0xD205, 0xD207) and v & 15:
+            hit = hit or r != 0xD201 or f in (81, 121)
+    return hit
 
 
 def _dark(t0, t1, events):
@@ -422,12 +450,13 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
         a, b, say = scr(T), scr(W + 1), f'the press at {T:g} s: '
         new = lambda text: text in b and text not in a
         if nothing:
-            bad = [w for w, x in (('the prompt gone', not up(b) and not nothing[0]),
+            dark = nothing[0] or nothing[1] and 'DMA off' in b     # (DARKS: its own screen-off)
+            bad = [w for w, x in (('the prompt gone', not up(b) and not dark),
                                   ('the next one up', nxt and new(nxt) and not nothing[0]),
-                                  ('a sound', _loud(T, T + 1, events) and not nothing[0]),
-                                  ('the screen off', _dark(T, T + 1, events) and not nothing[0]),
+                                  ('a sound', _alias(T, T + 0.5, events) and not nothing[0] and not nothing[2]),
+                                  ('the screen off', _dark(T, T + 1, events) and not nothing[0] and not nothing[1]),
                                   ('a piece loading', new('LOADING')),
-                                  ('a hand-over', handed(0, T + 1.5))) if x]
+                                  ('a hand-over', handed(on[n], T + 1.5))) if x]
             miss += [say + ', '.join(bad)] * bool(bad)
             continue
         kind, arg = (eff, None) if isinstance(eff, str) else eff
@@ -441,7 +470,9 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
               'handed': handed(T, W + (arg if isinstance(arg, (int, float)) else 1)),
               'down': None not in (la, lb) and (lb == la + 1 or lb < la - 1),
               'up': None not in (la, lb) and (lb == la - 1 or lb > la + 1),
-              'to': bool(arg) and new(str(arg)), 'not': not up(b) and str(arg) not in b}[kind]
+              'to': bool(arg) and new(str(arg)),
+              'not': (not up(b) or 'LOADING' in b) and str(arg) not in b}[kind]   # (a disk's next piece
+                                                                                 # loads under the old screen)
         miss += [] if ok else [say + f'not {kind}' + (f' {arg!r}' if arg else '')
                                + (f' (the next step: {nxt!r})' if kind in ('next', 'result') else '')]
         if kind == 'result' and not re.search(arg, scr(on[-1])):
@@ -452,6 +483,26 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
 def _results(t1, screens, events, out):
     return [] if any(FINAL in sc for t, sc in screens.items() if t <= t1) else \
         [f'by {t1} s: never the results page ({FINAL})']
+
+
+def _nopic(t1, nt, screens, events, out, final=True):
+    """No picture (a DARK chip out: DISPOK 0, ruling T2c-1; the plan's 3w-nopicture-S4, -S6,
+    -S7): the tests in order (no menu to pick from), the results reached at the end (TEST,
+    BSS $E0, 8: final's; a press there goes to the menu, whose highlighted line is the
+    results again, so TEST stays 8 and MMODE says nothing: Task 2c's measurement), every
+    test whose part is there run (its results went on, its questions answered: MRUN, BSS
+    $F0, tests 1-6 less nt) and none whose part is out (nt: NTRUN's, and 7, which needs the
+    picture). From --peek E0-F0. final False: no TEST 8 asked (with no input left at all the
+    results go on by themselves to the menu, whose NOIN runs the tests again: TEST at the
+    end says nothing)."""
+    m = re.search(r'^BSS \$[0-9A-F]{4} \+E0:((?: [0-9A-F]{2}){17})', out, re.M)
+    if not m:
+        return ['no peek of BSS $E0-$F0 in the output (--bss, --peek E0-F0)']
+    t = [int(x, 16) for x in m[1].split()]
+    need = 0x3F & ~nt
+    return ([f'by {t1} s: not the results page (TEST {t[0]}, not 8)'] * (final and t[0] != 8)
+            + [f'a test whose part is out ran (MRUN ${t[16]:02X}, those ${nt:02X})'] * bool(t[16] & nt)
+            + [f'a test whose part is there never ran (MRUN ${t[16]:02X}, those ${need:02X})'] * (t[16] & need != need))
 
 
 def others(pid):
@@ -549,9 +600,10 @@ def checks(suite):
                         C[f'3w-{tag}-{fn}-{w}-early'] = check([act(pid, fn, w)], eff, early=True)
                 if others(pid) and pid not in ('S1', 'S10'):    # (a shortcut while a test runs: its
                     #   end by itself and a skip look the same; MOVES: only a hand-over is told)
-                    C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next', (pid in MOVES,))
+                    C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next', (pid in MOVES, pid in DARKS, pid in LOUD))
     C.update(outs(suite))
     C.update(status(suite))
+    C.update(both(suite))
     return dict(sorted(C.items()))
 
 
@@ -699,23 +751,19 @@ def status(suite):
 
 def _suite(t1, chips, loop, screens, events, out):
     """The dead test's chip-out misses: the hand-over, then the suite. With a picture (ANTIC
-    there) its menu, and on it each test whose part is out NOT TESTED (PART) (NTMENU: the
-    suite runs what it can, Task 18's rule); with none (DISPOK 0: no menu, its tests in
-    order, system/common.asm's trun) at the end test 2 over (TEST, BSS $E0, 3 or more: tests
-    3-6 wait on inputs the presses here don't all give until the suite's readers take the
-    three ways, the plan's Task 3; measured on c7b545d, every ANTIC set got there) and no
-    test whose chip is out ran (MRUN, BSS $F0: NTRUN). loop (bank 1 not proved, R31): never
-    a hand-over."""
+    and GTIA there) its menu, and on it each test whose part is out NOT TESTED (PART)
+    (NTMENU: the suite runs what it can, Task 18's rule); with none (DISPOK 0: no menu, its
+    tests in order, system/common.asm's trun) _nopic: the results page reached, every
+    present part's tests run, none of an out one's (the plan's Task 3: its readers take the
+    three ways, so tests 3-6 go on by the inputs left; Task 2c's deferred minor). loop (bank
+    1 not proved, R31): never a hand-over."""
     m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
     if loop:
         return [f'a hand-over at {m[1]} s (bank 1 not proved: the loop, R31)'] if m else []
     if not m:
         return [f'by {t1} s: no hand-over (the dead test never reached the suite)']
-    if 'antic' in chips:                # (TEST, BSS $E0; MRUN, $F0: the peek's 1st and 17th)
-        t = [int(x, 16) for x in re.findall(r'^BSS \$0800 \+E0:((?: [0-9A-F]{2}){17})', out, re.M)[0].split()]
-        nt = sum(NTRUN[c] for c in chips)
-        return [f'the hand-over at {m[1]} s, then by {t1} s test 2 not over (TEST {t[0]})'] * (t[0] < 3) + [
-            f'a test whose chip is out ran (MRUN ${t[16]:02X}, those ${nt:02X})'] * bool(t[16] & nt)
+    if set(chips) & set(DARK):          # (no picture: _nopic's peek)
+        return _nopic(t1, sum(NTRUN[c] for c in chips) | NTRUN['antic'], screens, events, out)
     menus = [sc for at, sc in screens.items() if at > float(m[1]) and MENU in sc]
     return [f'never on the menu: {rx!r}' for c in chips for rx in NTMENU.get(c, ())
             if not any(re.search(rx, sc) for sc in menus)] if menus else [
@@ -725,10 +773,13 @@ def _suite(t1, chips, loop, screens, events, out):
 def outs(suite):
     """3w-out-<chip>[-<chip>]: the chips out from power-on, on both buses; every 8 s the ways
     left are pressed in turn (SPACE, Y two seconds on, START, right), each 1 s. A tape or a
-    disk (LOADS): the results page. The cartridge (the dead test first; the three-ways plan's
-    Task 2c: on to the suite with any chip out but bank 1's RAM): POKEY, GTIA, the PIA and
-    ANTIC, each alone and every pair (the scout's six), reach the suite (_suite); and each
-    alone with no RAM (3w-out-<chip>-noram): the loop, never the suite (R31)."""
+    disk (LOADS: GTIA, no picture since ruling T2c-1): _nopic, the plan's 3w-nopicture-S4,
+    -S6, -S7 (every result went on, the tests in order with no menu to pick from, every
+    question answered: the results page, every present part's test run). The cartridge (the
+    dead test first; the three-ways plan's Task 2c: on to the suite with any chip out but
+    bank 1's RAM): POKEY, GTIA, the PIA and ANTIC, each alone and every pair (the scout's
+    six), reach the suite (_suite); and each alone with no RAM (3w-out-<chip>-noram): the
+    loop, never the suite (R31)."""
     image, args, end = OUTS[suite]
     one = ('antic', 'pokey', 'gtia', 'pia') if suite == 'deadtest' else LOADS
     sets = [(c,) for c in one] + [(a, b) for i, a in enumerate(one) for b in one[i + 1:]]
@@ -738,17 +789,43 @@ def outs(suite):
                             for x in (opt, ','.join(f'{k}:{t + at}:1' for t in range(4, by, 8)))]
     flags = lambda out: [f'--no{c}' for c in out]
     C = {}
+    bss = '0x0800' if suite != 'carttest' else bssof(Path(image).stem)
     for out in sets:
+        dark = bool(set(out) & set(DARK))
         for tag, bus in (('', BUS800), ('-xl', XL3)):
             C[f'3w-out-{"-".join(out)}{tag}'] = (
-                image, merged(args + bus + flags(out) + acts(out, end)
-                              + ['--bss', '0x0800', '--peek', 'E0-F0'] * ('antic' in out)),
+                image, merged(args + bus + flags(out) + acts(out, end) + ['--bss', bss, '--peek', 'E0-F0'] * dark),
                 [(FN[suite], end, functools.partial(_suite, end, out, False) if suite == 'deadtest'
+                  else functools.partial(_nopic, end, sum(NTRUN[c] for c in out) | NTRUN['antic']) if dark
                   else functools.partial(_results, end))])
         if suite == 'deadtest' and len(out) == 1:
             C[f'3w-out-{out[0]}-noram'] = (image, merged(args + BUS800 + flags(out) + ['--ram', '0'] + acts(out, NORAM)),
                                            [(FN[suite], NORAM, functools.partial(_suite, NORAM, out, True))])
     return C
+
+
+def _both(screens, events, out):
+    """3w-both's misses: the press made, the menu up 1 s on, and no sound in that second."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    if len(on) < 4:
+        return [f'the walk stopped after {len(on)} of its 4 presses']
+    T = on[-1]
+    b = min(screens.items(), key=lambda kv: abs(kv[0] - T - 1), default=(0, ''))[1]
+    return [f'the press at {T:g} s: not the menu 1 s on'] * (MENU not in b) + \
+        [f'the press at {T:g} s: a sound (the tones too)'] * _loud(T, T + 1, events)
+
+
+def both(suite):
+    """3w-both (the cartridge, carttest): SPACE and down together at test 1's result: the
+    prompt takes the first function in its fixed order (report.asm's hold: go on), never the
+    other too (the plan's Review Focus: no tones)."""
+    if suite != 'carttest':
+        return {}
+    _, image, args, steps = WALKS['cart']
+    i = next(k for k, s in enumerate(steps) if s[0] == 'S4')
+    return {'3w-both': (image, merged(args + walked(steps, i, ()) + ['--on', cond(steps, i, True), 'KB:21,JOY:DOWN',
+                                                                        '--onend', '1.3']),
+                        [(FN[suite], bound(args, steps[:i + 2]), _both)])}
 
 
 def prompts():

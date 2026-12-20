@@ -44,11 +44,12 @@
 ;
 ; The cartridge's count of its banks (selfchk, about 20 s) can be skipped
 ; (Mike: "the cart check takes a lot of time so it should have a skip"):
-; START or fire (a stick in port 1 or 2), looked at between banks, each
-; key on its own once it was seen up since the count began (rulings R28,
-; R29: held from before, or stuck, a key never skips, and it keeps no
-; other key from skipping). Row 6 says
-; START SKIPS THIS CHECK; the self-check's line says SKIPPED AT BANK n
+; S, SELECT or a stick's left (the three-ways plan: the skip's three
+; ways), looked at between banks, each on its own once it was seen up
+; since the count began (rulings R28, R29: held from before, or stuck, one
+; never skips, and it keeps no other from skipping; a stick's left is a new
+; press, so a held one reads up). Row 6 says
+; S/SELECT/left SKIPS THIS CHECK; the self-check's line says SKIPPED AT BANK n
 ; (SKAT), and the result is "not every test ran" (tresult, final: partial),
 ; unless something failed.
 ;
@@ -417,7 +418,7 @@ tr_show
 	lda #5
 	jsr clrrow
 	.ifdef ROM
-	lda #6			; (selfchk's START SKIPS THIS CHECK)
+	lda #6			; (selfchk's S/SELECT/left SKIPS THIS CHECK)
 	jsr clrrow
 	.endif
 	lda #5
@@ -862,7 +863,7 @@ xg_end
 ; the chips' bank is test 2's, CHIPBK = KBBK: that bank was read twice, so
 ; the count and its time stayed. Test 7's bank, SYSCBK, took that place in
 ; the flow-first plan's Task 18: the count and its time the same.) Row 6 says
-; START SKIPS THIS CHECK: START or fire (either stick) between two banks
+; S/SELECT/left SKIPS THIS CHECK: S, SELECT or a stick's left between two banks
 ; ends it there (sk_show, ss_sk; C set if a bank checked so far failed).
 selfchk	jsr bwcopy
 	lda #0
@@ -984,32 +985,57 @@ ss_dec	sta DVAL
 	sta DVAL+1
 	jmp putdec
 ss_x	rts
-; sk_keys: A = the keys up now, 1 = up: bit 0 START (CONSOL bit 0), bit 1
-; fire on stick 1 (TRIG0), bit 2 fire on stick 2 (TRIG1: a stick in port 1
-; or 2 is the console keys on every screen). Read directly: interrupts are
-; off. Keeps X and Y. Only while GTIA's console port is trusted and none
-; was held at the boot (INOK bit 1, the flow-first plan's Task 17): else
-; all up, nothing skips.
-sk_keys	lda #2
-	bit INOK
-	bne sk_rd
-	lda #7
-	rts
-sk_rd	lda TRIG1
+; sk_keys: A = the skip's ways up now, 1 = up (the three-ways plan: S,
+; SELECT, a stick's left), each on its own (rulings R28, R29) and each
+; while its chip answers: bit 0 SELECT (CONSOL bit 1, INOK bit 1), bit 1 S
+; (held now, KBCODE, INOK bit 0), bit 2 left (rdfn's bit 3 with the console
+; keys not read: INOK bit 1 off meanwhile; either stick by its own INSTAT
+; bit; a new press, so one held reads up). Read directly: interrupts are
+; off. Keeps X and Y (ss_w counts in them).
+sk_keys	txa
+	pha
+	tya
+	pha
+	lda INOK
+	pha
+	and #$FD
+	sta INOK
+	ldx #KD_NONE
+	jsr rdfn
+	lsr			; (left: bit 3 to bit 2)
+	and #4
+	sta SKT
+	pla
+	sta INOK
+	and #2
+	beq sk_k
+	lda CONSOL		; SELECT
+	and #2
+	bne sk_k
+	inc SKT
+sk_k	lda INOK
 	lsr
-	rol SKT
-	lda TRIG0
-	lsr
-	rol SKT
-	lda CONSOL
-	lsr
-	rol SKT
+	bcc sk_x
+	lda SKSTAT		; S
+	and #4
+	bne sk_x
+	lda KBCODE
+	and #$3F
+	cmp #$3E
+	bne sk_x
+	lda #2
+	ora SKT
+	sta SKT
+sk_x	pla
+	tay
+	pla
+	tax
 	lda SKT
-	and #7
+	eor #7
 	rts
 s_skrun	dta d'CHECKING CARTRIDGE: BANK ',$FF
 s_skof	dta d' OF ',$FF
-s_skkey	dta d'START SKIPS THIS CHECK',$FF
+s_skkey	dta d'S/SELECT/',AR_LT,d' SKIPS THIS CHECK',$FF
 s_skat	dta d'SKIPPED AT BANK ',$FF
 
 ; crctab: the CRC32 table into CRCT0-CRCT3: entry n is n shifted right 8

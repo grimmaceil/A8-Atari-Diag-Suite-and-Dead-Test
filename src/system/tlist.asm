@@ -74,3 +74,4 @@ ttests
 	.byte 7
 	.endif
 	.byte 0
+NTT	= *-ttests-1		; (the tests on it: tsend's rows)
