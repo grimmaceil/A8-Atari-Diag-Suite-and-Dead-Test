@@ -72,6 +72,9 @@ tst_nt	stx MNT
 	.endif
 	rts
 
+	.ifndef RESPC		; (the boot disk's results piece runs no test: the
+				; final alone; room for its three ways, the
+				; three-ways plan's Task 3)
 ; tend: the end of a test: its result, then the next one on the list (from
 ; the menu: back to the menu, the next test highlighted). tendnr: the same,
 ; the test not counted as run (test 1 after a RAM fault: t_rom.asm).
@@ -108,6 +111,7 @@ tskip
 tk_go
 	.endif
 	jmp (NEXTVEC)
+	.endif
 
 	.ifndef MENU
 ; trestart: R at the end of a tape without a menu: its tests again from the
@@ -275,8 +279,9 @@ YNFRM	= BSS+$F6		; frame in the on/off cycle
 yesno	lda #0
 	sta SLATCH
 	sta AUTON		; (no count: NOIN sets it, below)
-	ldx #KD_YN
-	jsr rdfn		; (a stick held now doesn't answer)
+	sta IRQEN		; (POKEY's key latch cleared and on: rdfn; the
+	lda #$40		; sticks primed by the callers' waitrel)
+	sta IRQEN
 	lda #C_PURPLE
 	sta COLBK
 	.else
@@ -440,6 +445,7 @@ ynoff
 yf_x	rts
 	.endif
 
+	.ifndef RESPC		; (the results piece runs no test: tsend's)
 ; tresult: the end of test TEST. A pass gives the charge and goes on after
 ; ~2 s (OPTION holds it). A fail: report.asm's doom and a steady red border,
 ; waiting for START, a key or fire; the ROM test plays its code too. Only
@@ -514,6 +520,7 @@ tf_rs	lda STASH-1,x
 	dex
 	bne tf_rs
 	jmp (NEXTVEC)
+	.endif
 
 ; tpage: a fresh page for test TEST, titled A/Y.
 tpage	ldx DISPOK
@@ -876,10 +883,12 @@ menu	lda #0
 	lda #C_BLACK		; a steady border, whatever the last test left
 	sta COLBK
 	.ifdef INOKS		; (no release wait after the screen: the one
-	jsr waitrel		; before it; a short tap as it shows is taken:
-	jsr mdraw		; the three-ways plan's ruling T2-4)
-	ldx #KD_RUN
-	jsr rdfn		; (a stick held now doesn't count)
+	jsr waitrel		; before it, which primes the sticks; a short tap
+	lda #0			; as it shows is taken: the three-ways plan's
+	sta IRQEN		; ruling T2-4; POKEY's key latch cleared and on)
+	lda #$40
+	sta IRQEN
+	jsr mdraw
 	.else
 	jsr mdraw
 	jsr joyc		; (a stick held now doesn't count)

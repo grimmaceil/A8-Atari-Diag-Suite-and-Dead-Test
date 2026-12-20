@@ -220,12 +220,12 @@ def _ranwith(t1, test, mask, bad, screens, events, out):
         [f'by {t1} s: test {test} not run with items ${bad:02X} of ${mask:02X} (BADMASK+{test}, MRUN; or no peek)']
 
 
-def nopic(t1, nt, final=True):
-    """('fn', t1, f): no picture (controls.py's _nopic): the results page reached by t1 (final),
-    every test whose part is there run, none of nt's (MRUN's bits; 7's, $40, always: it
-    needs the picture). The check gives NOPIC's peek."""
+def nopic(t1, nt):
+    """('fn', t1, f): no picture (controls.py's _nopic): the results page reached by t1, every
+    test whose part is there run, none of nt's (MRUN's bits; 7's, $40, always: it needs the
+    picture). The check gives NOPIC's peek."""
     import controls
-    return ('fn', t1, functools.partial(controls._nopic, t1, nt | 0x40, final=final))
+    return ('fn', t1, functools.partial(controls._nopic, t1, nt | 0x40))
 FINAL_RE = '##results#'         # (the results page's title bar: the final result's)
 
 
@@ -4618,7 +4618,7 @@ CHECKS = {
     **{f'two-alone-final{x}': ('diag-cart-8mbit.car',     # (no picture: nopic, peeked; the
                                m + GO8M + NOPIC + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
                                                    '--nopiaat', str(T_HO)],     # three-ways plan's Task 3)
-                               [nopic(300, 0x1E, final=False)])   # (NOIN: on round again)
+                               [nopic(300, 0x1E)])
        for x, m in (('', []), ('-xl', XL3))},
     # The review's I3: chipchk clears a part's bit when it finds it bad (the
     # si-* above take their part out before inboot, which already leaves it

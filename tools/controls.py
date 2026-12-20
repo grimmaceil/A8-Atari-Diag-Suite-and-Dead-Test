@@ -287,7 +287,10 @@ HELD = {
     'fire1': (('--joy', 'FIRE:0:999'), 'key'), 'fire2': (('--joy', 'FIRE2:0:999'), 'key'),
     **{f's{p}{d.lower()}': (('--joy', f'{"S2" * (p == 2)}{d}:0:999'), 'key')
        for p in (1, 2) for d in DIR.values()},
-    'stick1': (('--joy', 'DOWN:0:999'), 's2'), 'stick2': (('--joy', 'S2DOWN:0:999'), 's1'),
+    # (stick1, stick2: right held, the other stick's right goes on: read held, the held one's
+    # right would be in every look, so the other's never a new press: the per-port gate's
+    # check, the review's M6)
+    'stick1': (('--joy', 'RIGHT:0:999'), 's2'), 'stick2': (('--joy', 'S2RIGHT:0:999'), 's1'),
 }
 # a worn stick 1 (Mike: "joy 1 could be worn out"; the fault scout's IN11): a direction held
 # from power-on whose contact opens at random, the choice new every 4 ms: stick 2's right.
@@ -485,22 +488,23 @@ def _results(t1, screens, events, out):
         [f'by {t1} s: never the results page ({FINAL})']
 
 
-def _nopic(t1, nt, screens, events, out, final=True):
+def _nopic(t1, nt, screens, events, out):
     """No picture (a DARK chip out: DISPOK 0, ruling T2c-1; the plan's 3w-nopicture-S4, -S6,
     -S7): the tests in order (no menu to pick from), the results reached at the end (TEST,
     BSS $E0, 8: final's; a press there goes to the menu, whose highlighted line is the
     results again, so TEST stays 8 and MMODE says nothing: Task 2c's measurement), every
     test whose part is there run (its results went on, its questions answered: MRUN, BSS
     $F0, tests 1-6 less nt) and none whose part is out (nt: NTRUN's, and 7, which needs the
-    picture). From --peek E0-F0. final False: no TEST 8 asked (with no input left at all the
-    results go on by themselves to the menu, whose NOIN runs the tests again: TEST at the
-    end says nothing)."""
+    picture). The results reached: TEST 8, or the menu since (MMODE 0: with no picture the
+    menu comes only after the results, final's go-on; with no input left at all its NOIN
+    runs the tests again). From --peek E0-F0."""
     m = re.search(r'^BSS \$[0-9A-F]{4} \+E0:((?: [0-9A-F]{2}){17})', out, re.M)
     if not m:
         return ['no peek of BSS $E0-$F0 in the output (--bss, --peek E0-F0)']
     t = [int(x, 16) for x in m[1].split()]
     need = 0x3F & ~nt
-    return ([f'by {t1} s: not the results page (TEST {t[0]}, not 8)'] * (final and t[0] != 8)
+    return ([f'by {t1} s: never the results page (TEST {t[0]}, not 8; MMODE {t[15]}, not 0)']
+            * (t[0] != 8 and t[15] != 0)
             + [f'a test whose part is out ran (MRUN ${t[16]:02X}, those ${nt:02X})'] * bool(t[16] & nt)
             + [f'a test whose part is there never ran (MRUN ${t[16]:02X}, those ${need:02X})'] * (t[16] & need != need))
 
@@ -523,7 +527,9 @@ def others(pid):
         a += [f'CON:{k}' for b, k in CON.items() if b not in used(1, 'con')]
     if 'stick' not in under:
         a += [f'JOY:{s}{d}' for b, d in DIR.items() if b not in used(2, 'stick') for s in ('', 'S2')]
-    return [','.join(a)] * bool(a) + [f'KB:{k:02X}' for k in keys]
+    # (each a 0.2 s tap: a key's or a console key's alias to the tones replays after its
+    # release, waitrel's, and so inside the judge's 0.5 s: the review's I1)
+    return [','.join(f'{x}:0.2' for x in a)] * bool(a) + [f'KB:{k:02X}:0.2' for k in keys]
 
 
 def bound(args, steps):
@@ -604,6 +610,8 @@ def checks(suite):
     C.update(outs(suite))
     C.update(status(suite))
     C.update(both(suite))
+    C.update(nopics(suite))
+    C.update(midcode(suite))
     return dict(sorted(C.items()))
 
 
@@ -826,6 +834,100 @@ def both(suite):
     return {'3w-both': (image, merged(args + walked(steps, i, ()) + ['--on', cond(steps, i, True), 'KB:21,JOY:DOWN',
                                                                         '--onend', '1.3']),
                         [(FN[suite], bound(args, steps[:i + 2]), _both)])}
+
+
+def _peek(out, lo):
+    """The --peek's bytes from BSS+lo on (sim.py's 'BSS $XXXX +LO:' line), or []."""
+    m = re.search(rf'^BSS \$[0-9A-F]{{4}} \+{lo:02X}:((?: [0-9A-F]{{2}})+)', out, re.M)
+    return [int(x, 16) for x in m[1].split()] if m else []
+
+
+def _nps4(t1, screens, events, out):
+    """3w-nopicture-S4's misses (--peek E0-F0): test 1 run (MRUN bit 0) and its result gone on
+    by the one way pressed (TEST 2 or more: S4), with no menu (MMODE 1: the tests in order,
+    S6's no-picture case)."""
+    t = _peek(out, 0xE0)
+    if len(t) < 17:
+        return ['no peek of BSS $E0-$F0 in the output (--bss, --peek E0-F0)']
+    return ([f'by {t1} s: test 1 never ran (MRUN ${t[16]:02X})'] * (not t[16] & 1)
+            + [f'by {t1} s: test 1\'s result never went on (TEST {t[0]})'] * (t[0] < 2)
+            + [f'a menu (MMODE {t[15]}): with no picture the tests run in order'] * (t[15] != 1))
+
+
+def _nps7(t1, purple, screens, events, out):
+    """3w-nopicture-S7's misses (--peek 40-F0): test 6 run (MRUN bit 5) with its four voices
+    heard (BADMASK+6's items 3-6, $3C, clear: each question's yes by the one way pressed);
+    purple: a COLBK write of the question's purple ($56; with GTIA out its writes are lost)."""
+    b = _peek(out, 0x40)
+    if len(b) < 0xB1:
+        return ['no peek of BSS $40-$F0 in the output (--bss, --peek 40-F0)']
+    return ([f'by {t1} s: test 6 never ran (MRUN ${b[0xB0]:02X})'] * (not b[0xB0] & 0x20)
+            + [f'by {t1} s: a voice not heard (BADMASK+6 ${b[6]:02X}): a yes not taken'] * bool(b[6] & 0x3C)
+            + ['no purple border (COLBK $56) while a question waited']
+            * (purple and not any(r == 0xD01A and v == 0x56 for ln, r, v in events)))
+
+
+def nopics(suite):
+    """3w-nopicture-S4-<way>-<chip>, -S7-<way>-<chip>: no picture (ANTIC out; GTIA out, ruling
+    T2c-1), each live way on its own (the plan's Review Focus: every prompt still answers
+    by its live ways): ANTIC out all three, GTIA out the key and the stick (its console keys
+    are GTIA's). S4 (and S6's no-picture case) on the cartridge (deadtest.py: the dead test
+    first; ANTIC out from power-on, the hand-over by that way's own press at 8 s, the
+    stick's by SPACE, the dead test's own readers being the plan's Task 4; GTIA lost after
+    GO8M's hand-over): that way's go-on, a 0.5 s tap every 4 s from 20 s; _nps4. S7 on
+    diag-8k-05-sound (carttest.py: test 6 at once, its four voices' questions): that way's
+    yes every 3 s from 5 s; _nps7."""
+    tap = lambda w, ts: (['--kb', ','.join(f'{MAP["on"][0]:02X}:{t}:0.5' for t in ts)] if w == 'key' else
+                         ['--con', ','.join(f'START:{t}:0.5' for t in ts)] if w == 'con' else
+                         ['--joy', ','.join(f'RIGHT:{t}:0.5' for t in ts)])
+    C = {}
+    if suite == 'deadtest':
+        for chip, ws, base in (('antic', ('key', 'con', 's1'), NOPICK + BUS800 + ['--noantic']),
+                               ('gtia', ('key', 's1'), GO8M + BUS800 + ['--nogtiaat', str(T_HO)])):
+            for w in ws:
+                ho = (tap(w, [8]) if w != 's1' else ['--kb', '21:8:0.5']) if chip == 'antic' else []
+                C[f'3w-nopicture-S4-{w}-{chip}'] = (
+                    'diag-cart-8mbit.car',
+                    merged(base + ho + tap(w, range(20, 200, 4)) + ['--bss', '0x0800', '--peek', 'E0-F0']),
+                    [(FN[suite], 200, functools.partial(_nps4, 200))])
+    if suite == 'carttest':
+        yes = lambda w, ts: (['--kb', ','.join(f'{MAP["yes"][0]:02X}:{t}:0.5' for t in ts)] if w == 'key'
+                             else tap(w, ts))
+        for chip, ws, base in (('antic', ('key', 'con', 's1'), BUS800 + ['--noantic']),
+                               ('gtia', ('key', 's1'), BUS800 + ['--nogtia'])):
+            for w in ws:
+                C[f'3w-nopicture-S7-{w}-{chip}'] = (
+                    'diag-8k-05-sound.cas',
+                    merged(base + yes(w, range(5, 60, 3)) + ['--bss', bssof('diag-8k-05-sound'), '--peek', '40-F0']),
+                    [(FN[suite], 60, functools.partial(_nps7, 60, chip == 'antic'))])
+    return C
+
+
+def _midcode(screens, events, out):
+    """3w-midcode's misses: the press made with the summary up, and 3 s on the summary gone
+    (gone on: the tap was latched inside the code's note or gap, ruling T3-1)."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    if len(on) < 2:
+        return [f'the walk stopped after {len(on)} of its 2 presses']
+    at = lambda t: min(screens.items(), key=lambda kv: abs(kv[0] - t), default=(0, ''))[1]
+    T = on[-1]
+    return [f'the tap at {T:g} s: the summary not up'] * ('##summary#' not in at(T)) + \
+        [f'the tap at {T:g} s: the summary still up 3 s on (the tap inside the code lost)'] * ('##summary#' in at(T + 3))
+
+
+def midcode(suite):
+    """3w-midcode-key, -s1 (ruling T3-1): a fault's code at a result that goes on (the 32k+
+    tape's RAM summary, bank 3's bit 5 stuck: the doom, then its items), a 0.5 s SPACE or
+    right tap 2.5 s after the summary shows (in the doom's last note or the 1.4 s quiet
+    after it, where nothing looks): taken (delay's latch, POKEY's key latch) at the next
+    look, the summary gone 3 s on. (Before T3-1 only START was kept there.)"""
+    if suite != 'carttest':
+        return {}
+    _, image, args, steps = WALKS['32k']
+    return {f'3w-midcode-{w}': (image, merged(args + ['--stuck', '3:5:0', '--on', '~##ram#test#', '-',
+                                                      '--on', '~##summary#@2.5', act('S2', 'on', w), '--onend', '3.5']),
+                                [(FN[suite], 120, _midcode)])
+            for w in ('key', 's1')}
 
 
 def prompts():

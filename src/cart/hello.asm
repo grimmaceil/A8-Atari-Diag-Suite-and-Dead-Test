@@ -20,6 +20,10 @@
 ; heard: POKEY item 7. An answer counts while it plays too (looked at after
 ; each word): Y or N through POKEY's keyboard latch, START through SLATCH
 ; (report.asm's delay notes it during the pauses), SELECT if still held.
+; INOKS (the three-ways plan): Y/START/right yes, N/SELECT/down no, by rdfn,
+; which reads POKEY's latch too (a Y or N tapped inside a word); the pause
+; after each word looked at four times (a stick's or a console key's tap
+; that ends in the word is still down there, or delay latched it).
 ;
 ; The screen is off while it plays (DMACTL 0): ANTIC takes CPU time on every
 ; line it draws, which would make the samples come late and unevenly. With
@@ -71,10 +75,8 @@ hl_cl	lda hp_src,x		; bytes, past what DEX/BPL can count)
 	bne hl_cl
 	lda #$40		; the keyboard latch (the CPU masks the IRQ)
 	sta IRQEN
-hl_all	jsr waitrel
-	.ifdef INOKS
-	jsr rdfn		; (a stick held now doesn't answer)
-	.else
+hl_all	jsr waitrel		; (INOKS: it primes the sticks: a stick held
+	.ifndef INOKS		; now doesn't answer)
 	jsr joyc		; (a stick held now doesn't answer)
 	.endif
 	lda #0
@@ -142,9 +144,10 @@ hl_yes	jmp waitrel
 
 ; hl_ans: A = 1 yes (Y, START, fire), 2 no (N, SELECT, stick down), 0 none
 ; (Z set). Keeps X. INOKS: yes Y/START/right, no N/SELECT/down (rdfn's
-; KD_YN: the three-ways plan), each way while its chip answers, and a START
-; delay latched (SLATCH); what it sees stays there till the answer's
-; release (a stick's press counts once). No count to going on by itself
+; KD_YN: the three-ways plan), each way while its chip answers (a key
+; POKEY latched inside a word too), and what delay latched (SLATCH); what
+; it sees stays there till the answer's release (a stick's press counts
+; once). No count to going on by itself
 ; here: test 6's voices asked first, and with no input left their question
 ; left the test (system/common.asm's yesno).
 	.ifdef INOKS

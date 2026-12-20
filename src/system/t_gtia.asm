@@ -91,10 +91,8 @@ gs_sz	lda #1			; players double width
 	sta DMACTL
 	lda #3
 	sta GRACTL
-	jsr waitrel
-	.ifdef INOKS
-	jsr rdfn		; (a stick held now doesn't answer)
-	.else
+	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
+	.ifndef INOKS		; doesn't answer)
 	jsr joyc		; (a stick held now doesn't answer)
 	.endif
 

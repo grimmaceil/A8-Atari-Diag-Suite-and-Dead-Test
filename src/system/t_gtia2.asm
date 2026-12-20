@@ -111,10 +111,8 @@ gm_cl	lda gmcols,x
 	jsr gdlist		; the display list, and ANTIC on
 	lda #0
 	sta GPX
-	jsr waitrel
-	.ifdef INOKS
-	jsr rdfn		; (a stick held now doesn't answer)
-	.else
+	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
+	.ifndef INOKS		; doesn't answer)
 	jsr joyc		; (a stick held now doesn't answer)
 	.endif
 gm_lp	ldx #0			; (raster-timed: the bare poll in a two-byte count,

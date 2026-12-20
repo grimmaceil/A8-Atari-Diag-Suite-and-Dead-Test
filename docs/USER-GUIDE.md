@@ -93,11 +93,10 @@ skips on its own once it was seen up as the count began, so one held or
 stuck keeps no other from skipping. The memory test stops after its pass
 on SPACE, START or right.
 
-**A short tap counts** as a prompt shows, and while its sound plays: the
-console speaker's tone in test 3 and the "hello"s in test 6 are looked at
-in slices, and a result's first second too. Inside a beep code's long
-notes and gaps only START is kept for the pause after them; a key or a
-stick press there needs to last into the pause (or be pressed again).
+**A short tap counts** as a prompt shows, and while its sound plays: a
+tap of any of the three ways inside a beep code's notes and gaps, the
+console speaker's tone in test 3 or a "hello" in test 6 is kept and taken
+at the next pause.
 
 **The sticks**: a direction counts as a new press only: a stick held down,
 or a stuck one, counts once and never holds anything up (see [A key or

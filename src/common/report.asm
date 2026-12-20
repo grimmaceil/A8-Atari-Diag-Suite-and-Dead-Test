@@ -172,28 +172,42 @@ tt_gap	SG_TT_GAP
 ; drives the console speaker at ~980 Hz, so a beep is still heard if POKEY is
 ; dead. (The OS keyclick drives CONSOL the same way.) It also notes START
 ; held down (SLATCH), so a short tap during a tone isn't lost: hold and
-; rpkey take it as a press. Returns via RET2.
+; rpkey take it as a press. INOKS (ruling T3-1): every 256 lines (16 ms,
+; about 2 lines longer each: 0.8%) rdfn's console keys and sticks (no key:
+; their bits are every prompt's) into SLATCH, once low RAM passed (rdfn
+; needs the stack), so a tap inside a code's long notes and its gaps is
+; taken as START's always was; a key's tap POKEY latches (IRQST), read
+; with the prompt's own keys at its next look (rdfn). Returns via RET2.
 delay
 dl_lp	sta WSYNC
 	txa
 	and #7
 	bne dl_nt
-	.ifdef INOKS		; (START only while GTIA's console port is
-	lda #2			; trusted, INOK bit 1; the flow-first plan's
-	bit INOK		; Tasks 17, 19)
-	beq dl_ns
-	.endif
+	.ifndef INOKS
 	lda CONSOL
 	lsr
 	bcs dl_ns
 	lda #1
 	sta SLATCH
+	.endif
 dl_ns	lda SPKPH
 	eor SPKMASK
 	sta SPKPH
 	sta CONSOL
 dl_nt	dex
 	bne dl_lp
+	.ifdef INOKS
+	lda STACKOK
+	beq dl_nk
+	tya
+	pha
+	jsr rdfn		; (X 0: KD_NONE, and kept)
+	ora SLATCH
+	sta SLATCH
+	pla
+	tay
+dl_nk
+	.endif
 	dey
 	bne dl_lp
 	jmp (RET2)
@@ -971,6 +985,10 @@ arm	lda #0
 	sta HARMED
 	sta SLATCH
 	sta HSEL
+	.ifdef INOKS		; (POKEY's key latch on: a key tapped from now is
+	lda #$40		; taken, rdfn; one from before waitrel cleared)
+	sta IRQEN
+	.endif
 	.ifdef INOKS		; NOIN (INOK: the flow-first plan's Tasks 17,
 	lda INOK		; 19, F1 per wait): no input left that can
 	and #7			; go on (every group untrusted or held), so the
@@ -1024,10 +1042,12 @@ rf_k	sta INB
 	lda INOK
 	lsr
 	bcc rf_s
-	lda SKSTAT		; bit 2 = 0 while a key is held
+	lda SKSTAT		; bit 2 = 0 while a key is held,
 	and #4
-	bne rf_s
-	lda KBCODE
+	beq rf_kd
+	bit IRQST		; or one POKEY latched since (V: bit 6, 0 latched;
+	bvs rf_s		; arm turns it on, waitrel clears it): a tap
+rf_kd	lda KBCODE		; between looks (a code's notes, a word: T3-1)
 	and #$3F
 	ldy #1
 	cmp rf_k0,x
@@ -1076,10 +1096,10 @@ rf_con	.byte 0, 1, $0A, $0B, 4, 5, $0E, $0F
 ; as A's: right 1, down 2, up 4, left 8
 rf_dir	.byte $0F, $0B, $0D, 9, 7, 3, 5, 1, $0E, $0A, $0C, 8, 6, 2, 4, 0
 ; the kinds' keys (KBCODE; $FF none), A's bits 0-3 (defs.asm's KD_*)
-rf_k0	.byte $21, $28, $2B, $21, $FF
-rf_k1	.byte $2D, $2D, $23, $FF, $FF
-rf_k2	.byte $38, $38, $FF, $FF, $FF
-rf_k3	.byte $3E, $FF, $FF, $16, $FF
+rf_k0	.byte $FF, $21, $28, $2B, $21
+rf_k1	.byte $FF, $2D, $2D, $23, $FF
+rf_k2	.byte $FF, $38, $38, $FF, $FF
+rf_k3	.byte $FF, $3E, $FF, $FF, $16
 
 ; waitrel: wait until every control is released: rdfn's console keys and
 ; sticks (a direction counts once: one held holds nothing up), and any key
@@ -1097,6 +1117,10 @@ waitrel	ldx #KD_NONE
 	beq waitrel
 wr_x	lda #0
 	sta SLATCH
+	sta IRQEN		; (POKEY's key latch cleared, and on: a key the
+	lda #$40		; press just taken latched, or one tapped before,
+	sta IRQEN		; isn't the next prompt's)
+	lda #0
 	.ifdef RPAUTO
 	sta AUTON
 	.endif

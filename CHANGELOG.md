@@ -23,11 +23,12 @@ name, and every screen shows it at the right of the title bar.
       other input acts: not "any key", not fire, not left where it isn't a
       skip. The tests' own endings: test 2 START or right, test 3 SPACE or
       right (X or left skips), tests 4 and 5 SPACE or START.
-    - A short tap counts as the prompt shows and while a sound plays: the
-      console speaker's tone in test 3, the "hello"s in test 6 and a result's
-      first second are looked at in slices; the menu and the questions wait
-      for the last press to be let go before they show, not after. (Inside a
-      beep code's long notes and gaps only START is kept, as before.)
+    - A short tap counts as the prompt shows and while a sound plays: a
+      tap of any of the three ways inside a beep code's notes and gaps (ruling
+      T3-1: before, START alone), the console speaker's tone in test 3 or a
+      "hello" in test 6 is kept and taken at the next pause; the menu and the
+      questions wait for the last press to be let go before they show, not
+      after. Every suite tone and gap about 0.8% longer (the look).
     - A key group the dead test found held, let go since, no longer makes
       tests 2, 5 (or 3) `NOT TESTED`: its chip answered.
     - Every hint row names its three ways (two rows at most, the stick's
@@ -37,17 +38,18 @@ name, and every screen shows it at the right of the title bar.
     - GTIA out is no picture (ruling T2c-1: GTIA makes the video signal), as
       ANTIC out: no menu, the tests in order, test 7 `NOT TESTED (GTIA)`;
       the cartridge's chip check then calls GTIA bad by its console port.
-    - Rooms (bytes free, before -> after): bank 0 54 -> 40 before its font
+    - Rooms (bytes free, before -> after): bank 0 54 -> 20 before its font
       and 40 -> 1 after it (its RAM test's three strings moved after the
-      font); bank 1 525 -> 422; bank 2 1130 -> 1110; test 7's bank 2193 ->
-      2178; test 2's 613 -> 578; `diag-8k-05-sound` 161 -> 60;
-      `diag-16k-02-system` 326 -> 332; `-03-hello` 3903 -> 3838;
-      `diag-controls` 6611 -> 6471; the 32k+ tape's system part 11477 ->
-      11519; the boot disk's MENU 401 -> 361, RESULTS 113 -> 19, INPUT 491
-      -> 441, CONSOLE 1029 -> 969, PORTS 598 -> 496, SOUND 644 -> 646, VIDEO
-      58 -> 17; `diag-16k-01-ram` a page longer. The 8K tapes, the boot
-      disk's RAM8 and ROM pieces and the cartridge's memory test unchanged
-      (their old reads: the plan's Tasks 6-8).
+      font); bank 1 525 -> 397; bank 2 1130 -> 1088; test 7's bank 2193 ->
+      2159; test 2's 613 -> 551; `diag-8k-05-sound` 161 -> 37;
+      `diag-16k-02-system` 326 -> 311; `-03-hello` 3903 -> 3818;
+      `diag-controls` 6611 -> 6449; the 32k+ tape's system part 11477 ->
+      11518; the boot disk's MENU 401 -> 336, RESULTS 113 -> 131 (no test
+      code there now: it runs the final alone), INPUT 491 -> 419, CONSOLE
+      1029 -> 949, PORTS 598 -> 476, SOUND 644 -> 626, VIDEO 58 -> 3;
+      `diag-16k-01-ram`, `-16k-memtest` and the disk's MEM a page longer.
+      The 8K tapes, the boot disk's RAM8 and ROM pieces and the cartridge's
+      memory test unchanged (their old reads: the plan's Tasks 6-8).
     - Checks: the generated `3w-S*` (tools/controls.py) for these images;
       `3w-both`; the GTIA-out walks become the no-picture judge
       (`3w-out-gtia`: the tests in order to the results page, an out part's

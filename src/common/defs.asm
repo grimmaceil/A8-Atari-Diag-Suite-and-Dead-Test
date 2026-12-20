@@ -88,13 +88,14 @@ INOKS	= 1
 
 ; The prompts' kinds (INOKS: report.asm's rdfn, X; its keys in rf_k0-rf_k3,
 ; A's bits 0-3 as the three-ways plan's spec maps them; $FF none).
-KD_GO	= 0		; a result that goes on (hold), the RAM test's and test
+KD_NONE	= 0		; no key: test 2's end (the keyboard under test), waitrel,
+			; delay's latch (0: delay's X is 0 there, and rdfn keeps X)
+KD_GO	= 1		; a result that goes on (hold), the RAM test's and test
 			; 1's count's skip, test 5's check or skip, the long
 			; test's stop: SPACE, T, F, S
-KD_END	= 1		; an end (no CONTVEC): R (the test again), T, F
-KD_YN	= 2		; a question: Y, N
-KD_RUN	= 3		; the menu's run, test 3's go on or skip: SPACE, X
-KD_NONE	= 4		; no key: test 2's end (the keyboard under test), waitrel
+KD_END	= 2		; an end (no CONTVEC): R (the test again), T, F
+KD_YN	= 3		; a question: Y, N
+KD_RUN	= 4		; the menu's run, test 3's go on or skip: SPACE, X
 
 ; The stick's directions in the hint rows (the three-ways plan's spec: the
 ; font's own arrows): the OS's font and the copy of the suite's the

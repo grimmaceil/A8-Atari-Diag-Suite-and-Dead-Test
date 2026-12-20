@@ -5690,19 +5690,42 @@ and ROM pieces, the cartridge's memory test) keep v0.16's `inputs` and
   X kept (its callers count in it) and its key latch SPACE only, `rwait`
   START and right by two immediates it writes before its loop (no RAM of its
   own read: its rows).
-- **A short tap** (ruling T2-4): the menu waits for release before it
-  draws, not after; `yesno` no longer waits at all (its callers wait before
-  they print); the console speaker's tone runs in seven 0.1 s slices with a
-  look between (into `SLATCH`), the "hello"'s pause in four looks; a
-  fault's first red second is `hold` (its looks) where it was `WAITMS 1000`.
-  Not yet: inside a code's long notes and its 1.4 s gaps (`delay`, `WAITLN`)
-  only START is latched (`SLATCH`); a key or a stick's tap there is lost
-  unless it lasts into a look (after each note, the round's 3 s hold).
+- **A short tap** (rulings T2-4, T3-1): the menu waits for release before
+  it draws, not after, and no prime after a `waitrel` (waitrel's rdfn has
+  primed the sticks: a prime after drawing ate a stick's tap as the prompt
+  showed); `yesno` no longer waits at all (its callers wait before they
+  print); the console speaker's tone runs in seven 0.1 s slices with a look
+  between, the "hello"'s pause in four looks; a fault's first red second is
+  `hold` where it was `WAITMS 1000`. `delay` (every tone, gap and WAITMS)
+  calls rdfn with `KD_NONE` (0: X is 0 there and rdfn keeps it) every 256
+  lines once STACKOK, ORed into `SLATCH`: the console keys' and the sticks'
+  bits are every prompt's, so a tap anywhere in a code is taken at the next
+  look (about 2 lines more per 256: +0.8% on every suite tone and gap,
+  inside the checks' 2 frames); its old START-only latch every 8 lines is
+  gone. A key: POKEY's latch (IRQEN bit 6), turned on by `arm`, cleared by
+  `waitrel` after every press taken (so a key latched before is not the
+  next prompt's) and by `yesno` and the menu as they start; rdfn reads a
+  key held now or latched since (`bit IRQST`: V, bit 6) with the prompt's
+  own keys (test 2 puts its $80, BREAK's, back after its waitrel).
 - **NOT TESTED's part** (`ntpart`): a group the dead test found held (INSTAT
   bits 4, 5) and let go since is dropped but its chip answered: tests 2, 5
   (POKEY) and 3 (GTIA) run (before: `NOT TESTED (POKEY)` with POKEY there).
 - **Room**: bank 0's RAM test strings (`s_hram`, `s_skip`, `s_testing`) moved
-  after its font (bank 0: 40 bytes before the font, 1 after it).
+  after its font (bank 0: 20 bytes before the font, 1 after it). The boot
+  disk's RESULTS piece runs no test (the final alone): `tend`, `tendnr`,
+  `tskip`, `tresult` left out there (`RESPC`).
+- **Checks of the fix round**: `3w-held-stick1`/`-stick2` hold a stick's RIGHT
+  and press the other stick's RIGHT (read with no gate the held one's right
+  is in every look: the other's never a new press); noalias taps are 0.2 s
+  (a key's alias to the tones replays after its release, inside the 0.5 s);
+  `3w-nopicture-S4-<way>-<chip>` (the cartridge: ANTIC out key, con, s1;
+  GTIA out key, s1; that way alone takes test 1's result on, no menu) and
+  `3w-nopicture-S7-<way>-<chip>` (diag-8k-05-sound: that way alone answers
+  test 6's four questions; with ANTIC out the purple border);
+  `3w-midcode-key`/`-s1` (a tap 2.5 s into the 32k+ tape's RAM fault code,
+  inside the doom's last note or its quiet: the summary gone 3 s on);
+  `_nopic`'s "results reached" is TEST 8 or MMODE 0 (with no picture the
+  menu comes only after the results).
 - **The hint rows**: `defs.asm`'s `AR_UP`-`AR_RT` (the font's arrows,
   $5C-$5F; bank 0's ROM font has them at SFONTX, $40-$43: tape1's and
   stage 2's `ARB`); results row 22 go on (or back to the menu), row 23

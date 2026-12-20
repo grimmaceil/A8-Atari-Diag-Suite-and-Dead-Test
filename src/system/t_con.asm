@@ -24,10 +24,8 @@ t_con	lda #3
 	PRINT 8, 0, s_cons
 	lda #0
 	sta CONSEEN
-	jsr waitrel
-	.ifdef INOKS
-	jsr rdfn		; (a stick held now doesn't count)
-	.else
+	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
+	.ifndef INOKS		; doesn't count)
 	jsr joyc		; (a stick held now doesn't count)
 	.endif
 co_lp	jsr tframe		; (no frame clock: a frame the CPU counts)

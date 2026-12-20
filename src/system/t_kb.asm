@@ -94,9 +94,10 @@ kb_go	lda #$80		; BREAK: latched by POKEY's IRQ status (masked)
 	sta KBPREV
 	lda #$FF
 	sta KACT
-	jsr waitrel
-	.ifdef INOKS
-	jsr rdfn		; (a stick held now doesn't count)
+	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
+	.ifdef INOKS		; doesn't count; it leaves IRQEN $40, POKEY's key
+	lda #$80		; latch: BREAK's again)
+	sta IRQEN
 	.else
 	jsr joyc		; (a stick held now doesn't count)
 	.endif
