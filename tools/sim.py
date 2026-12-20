@@ -761,7 +761,12 @@ class Atari:
         self.leak = None         # (lo, hi, lines): --leak, a refresh fault
         self.ltouch = {}         # --leak: page -> the line of its last access
         self.nmis = 0
-        self.irqen, self.irqen_line = 0, 0
+        self.irqen = 0
+        # IRQST's key (bit 6) and BREAK (bit 7) latch a press from the line their IRQEN bit
+        # went from 0 to 1: only a 0 written lets the status go (the AHRM, p 123, as the
+        # timers' below); a 1 written over a 1 keeps a press latched (fix round 2 of the
+        # three-ways plan's Task 3: before, any IRQEN write let it go, which hid C1)
+        self.irq_on = {0x40: 0, 0x80: 0}
         self.stimer = None
         self.presses = []        # (start_line, end_line, kind, value)
         self.kbcode = 0xFF
@@ -1474,11 +1479,12 @@ class Atari:
                            self.mpu.processorCycles // self.turbo - self.ser[-1][0] < SER_BYTE)
                 if not sending:
                     v &= ~0x08
-                if self.irqen & 0x40 and (any(self.irqen_line <= s <= ln for s, e in self.keys)
-                                          or any(self.irqen_line <= e[0] <= ln
+                k0, b0 = self.irq_on[0x40], self.irq_on[0x80]
+                if self.irqen & 0x40 and (any(k0 <= s <= ln for s, e in self.keys)
+                                          or any(k0 <= e[0] <= ln
                                                  for e in self.presses if e[2] == 'KB')):
                     v &= ~0x40
-                if self.irqen & 0x80 and any(self.irqen_line <= e[0] <= ln
+                if self.irqen & 0x80 and any(b0 <= e[0] <= ln
                                              for e in self.presses if e[2] == 'BREAK'):
                     v &= ~0x80
                 return v & ~self._timers_down()    # timers 1, 2 and 4
@@ -1600,7 +1606,10 @@ class Atari:
                         self.t12latch[b] = False
                 if v & 4 and not self.irqen & 4:
                     self.irqen_cyc = self.mpu.processorCycles
-                self.irqen, self.irqen_line = v, self.line
+                for b in (0x40, 0x80):
+                    if v & b and not self.irqen & b:
+                        self.irq_on[b] = self.line
+                self.irqen = v
             if a == 0xD209:
                 # STIMER restarts the counts and lets no IRQST bit go that has
                 # already fallen: only clearing its IRQEN bit does (the AHRM,

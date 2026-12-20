@@ -5702,16 +5702,20 @@ and ROM pieces, the cartridge's memory test) keep v0.16's `inputs` and
   bits are every prompt's, so a tap anywhere in a code is taken at the next
   look (about 2 lines more per 256: +0.8% on every suite tone and gap,
   inside the checks' 2 frames); its old START-only latch every 8 lines is
-  gone. A key: POKEY's latch (IRQEN bit 6), turned on by `arm`, cleared by
-  `waitrel` after every press taken (so a key latched before is not the
-  next prompt's) and by `yesno` and the menu as they start; rdfn reads a
-  key held now or latched since (`bit IRQST`: V, bit 6) with the prompt's
-  own keys (test 2 puts its $80, BREAK's, back after its waitrel).
+  gone. A key: POKEY's latch (IRQEN bit 6), cleared and turned on by `arm`
+  (a result: else a key latched before it, test 1's count's S or a SPACE
+  tapped in a test, read as held for good and the result never armed:
+  fix round 2's C1, `3w-latch-skip-s`, `-space-t1`), by `waitrel` after
+  every press taken, and by `yesno` and the menu as they start; rdfn reads
+  a key held now or latched since (`bit IRQST`: V, bit 6) with the prompt's
+  own keys (test 2 puts its $80, BREAK's, back after its waitrel). Readers
+  that don't go through SLATCH OR it in (test 2's end, the memory test's
+  tick): a right that delay took in a click or a tone counts there too.
 - **NOT TESTED's part** (`ntpart`): a group the dead test found held (INSTAT
   bits 4, 5) and let go since is dropped but its chip answered: tests 2, 5
   (POKEY) and 3 (GTIA) run (before: `NOT TESTED (POKEY)` with POKEY there).
 - **Room**: bank 0's RAM test strings (`s_hram`, `s_skip`, `s_testing`) moved
-  after its font (bank 0: 20 bytes before the font, 1 after it). The boot
+  after its font (bank 0: 17 bytes before the font, 1 after it). The boot
   disk's RESULTS piece runs no test (the final alone): `tend`, `tendnr`,
   `tskip`, `tresult` left out there (`RESPC`).
 - **Checks of the fix round**: `3w-held-stick1`/`-stick2` hold a stick's RIGHT
@@ -5720,8 +5724,8 @@ and ROM pieces, the cartridge's memory test) keep v0.16's `inputs` and
   (a key's alias to the tones replays after its release, inside the 0.5 s);
   `3w-nopicture-S4-<way>-<chip>` (the cartridge: ANTIC out key, con, s1;
   GTIA out key, s1; that way alone takes test 1's result on, no menu) and
-  `3w-nopicture-S7-<way>-<chip>` (diag-8k-05-sound: that way alone answers
-  test 6's four questions; with ANTIC out the purple border);
+  `3w-nopicture-S7v-<way>-<chip>` (diag-8k-05-sound: that way alone
+  answers test 6's four voice questions; with ANTIC out the purple border);
   `3w-midcode-key`/`-s1` (a tap 2.5 s into the 32k+ tape's RAM fault code,
   inside the doom's last note or its quiet: the summary gone 3 s on);
   `_nopic`'s "results reached" is TEST 8 or MMODE 0 (with no picture the
@@ -6887,7 +6891,10 @@ written before the OS writes it.
   instruction boundary while I is clear, through `($FFFE)`. The timers
   are looked at every instruction; the keyboard's and BREAK's, which the
   simulator counts by the scan line, once a line and after an IRQEN
-  write.
+  write. A key or BREAK latches from the line its IRQEN bit went from 0
+  to 1, and only a 0 written to that bit lets it go (the AHRM, p 123): a 1
+  written over a 1 keeps it (before the three-ways plan's Task 3 fix
+  round 2 any IRQEN write let it go, which hid `arm`'s held latch).
 
 **Where each figure comes from:**
 

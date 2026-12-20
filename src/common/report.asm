@@ -985,10 +985,11 @@ arm	lda #0
 	sta HARMED
 	sta SLATCH
 	sta HSEL
-	.ifdef INOKS		; (POKEY's key latch on: a key tapped from now is
-	lda #$40		; taken, rdfn; one from before waitrel cleared)
-	sta IRQEN
-	.endif
+	.ifdef INOKS		; (POKEY's key latch cleared and on: a key tapped
+	sta IRQEN		; from now is taken, rdfn; one latched before, as
+	lda #$40		; test 1's count's S or a SPACE in a test, would
+	sta IRQEN		; read as held for good and keep the result from
+	.endif			; arming: fix round 2's C1)
 	.ifdef INOKS		; NOIN (INOK: the flow-first plan's Tasks 17,
 	lda INOK		; 19, F1 per wait): no input left that can
 	and #7			; go on (every group untrusted or held), so the
@@ -1118,8 +1119,8 @@ waitrel	ldx #KD_NONE
 wr_x	lda #0
 	sta SLATCH
 	sta IRQEN		; (POKEY's key latch cleared, and on: a key the
-	lda #$40		; press just taken latched, or one tapped before,
-	sta IRQEN		; isn't the next prompt's)
+	lda #$40		; press just taken latched isn't the next
+	sta IRQEN		; prompt's; arm, yesno and the menu clear it too)
 	lda #0
 	.ifdef RPAUTO
 	sta AUTON

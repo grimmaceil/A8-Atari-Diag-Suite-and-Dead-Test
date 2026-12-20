@@ -571,7 +571,9 @@ def checks(suite):
                                i) if not nothing and eff[0] == 'result' else i
                     on = ['--on', '~' + marker if early else cond(steps, i, True), action[0]]
                     if early:                   # the prompt's code over: 1.5 s on, a quiet second
-                        on += ['--on', '~ @1' if pid in LOUD else ' @1.5', '-']   # (' ': any screen)
+                        on += ['--on', '~ @1' if pid in LOUD or eff == 'again' and steps[0][0] in LOUD
+                               else ' @1.5', '-']   # (' ': any screen; a re-test into a question
+                        #                             that sounds as it waits: none, 16k03, d8k05)
                     for more in action[1:]:
                         on += ['--on', cond(steps, i, True), more]
                     if end > i:
@@ -612,6 +614,7 @@ def checks(suite):
     C.update(both(suite))
     C.update(nopics(suite))
     C.update(midcode(suite))
+    C.update(latch(suite))
     return dict(sorted(C.items()))
 
 
@@ -855,7 +858,7 @@ def _nps4(t1, screens, events, out):
 
 
 def _nps7(t1, purple, screens, events, out):
-    """3w-nopicture-S7's misses (--peek 40-F0): test 6 run (MRUN bit 5) with its four voices
+    """3w-nopicture-S7v's misses (--peek 40-F0): test 6 run (MRUN bit 5) with its four voices
     heard (BADMASK+6's items 3-6, $3C, clear: each question's yes by the one way pressed);
     purple: a COLBK write of the question's purple ($56; with GTIA out its writes are lost)."""
     b = _peek(out, 0x40)
@@ -868,7 +871,7 @@ def _nps7(t1, purple, screens, events, out):
 
 
 def nopics(suite):
-    """3w-nopicture-S4-<way>-<chip>, -S7-<way>-<chip>: no picture (ANTIC out; GTIA out, ruling
+    """3w-nopicture-S4-<way>-<chip>, -S7v-<way>-<chip>: no picture (ANTIC out; GTIA out, ruling
     T2c-1), each live way on its own (the plan's Review Focus: every prompt still answers
     by its live ways): ANTIC out all three, GTIA out the key and the stick (its console keys
     are GTIA's). S4 (and S6's no-picture case) on the cartridge (deadtest.py: the dead test
@@ -896,7 +899,7 @@ def nopics(suite):
         for chip, ws, base in (('antic', ('key', 'con', 's1'), BUS800 + ['--noantic']),
                                ('gtia', ('key', 's1'), BUS800 + ['--nogtia'])):
             for w in ws:
-                C[f'3w-nopicture-S7-{w}-{chip}'] = (
+                C[f'3w-nopicture-S7v-{w}-{chip}'] = (
                     'diag-8k-05-sound.cas',
                     merged(base + yes(w, range(5, 60, 3)) + ['--bss', bssof('diag-8k-05-sound'), '--peek', '40-F0']),
                     [(FN[suite], 60, functools.partial(_nps7, 60, chip == 'antic'))])
@@ -928,6 +931,30 @@ def midcode(suite):
                                                       '--on', '~##summary#@2.5', act('S2', 'on', w), '--onend', '3.5']),
                                 [(FN[suite], 120, _midcode)])
             for w in ('key', 's1')}
+
+
+def _latch(screens, events, out):
+    """3w-latch-*'s misses: every press made, and the menu up within 3 s of SPACE at test 1's
+    result (its arm cleared the key latched in the count: else it read as held for good)."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    if len(on) < 5:
+        return [f'the walk stopped after {len(on)} of its 5 steps (the result never left?)']
+    return [f'the menu {on[4] - on[3]:.1f} s after SPACE at the result, not within 3 s'] * (on[4] - on[3] > 3)
+
+
+def latch(suite):
+    """3w-latch-skip-s, -space-t1 (fix round 2's C1): a key POKEY latched before a result is no
+    press there and doesn't block it: S skips test 1's count (its result then partial, the
+    notice), or SPACE tapped 2 s into the count (latched, no function there); then SPACE at
+    test 1's result goes on to the menu."""
+    if suite != 'carttest':
+        return {}
+    _, image, args, steps = WALKS['cart']
+    return {f'3w-latch-{n}': (image, merged(args + walked(steps, 2, ()) + ['--on', cnd, key,
+                                                                           '--on', cond(steps, 3, True), 'KB:21',
+                                                                           '--on', '~' + MENU, '-', '--onend', '1.3']),
+                              [(FN[suite], bound(args, steps), _latch)])
+            for n, cnd, key in (('skip-s', '~SKIPS THIS CHECK', 'KB:3E'), ('space-t1', '~SKIPS THIS CHECK@2', 'KB:21'))}
 
 
 def prompts():

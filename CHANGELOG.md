@@ -38,15 +38,15 @@ name, and every screen shows it at the right of the title bar.
     - GTIA out is no picture (ruling T2c-1: GTIA makes the video signal), as
       ANTIC out: no menu, the tests in order, test 7 `NOT TESTED (GTIA)`;
       the cartridge's chip check then calls GTIA bad by its console port.
-    - Rooms (bytes free, before -> after): bank 0 54 -> 20 before its font
+    - Rooms (bytes free, before -> after): bank 0 54 -> 17 before its font
       and 40 -> 1 after it (its RAM test's three strings moved after the
-      font); bank 1 525 -> 397; bank 2 1130 -> 1088; test 7's bank 2193 ->
-      2159; test 2's 613 -> 551; `diag-8k-05-sound` 161 -> 37;
-      `diag-16k-02-system` 326 -> 311; `-03-hello` 3903 -> 3818;
-      `diag-controls` 6611 -> 6449; the 32k+ tape's system part 11477 ->
-      11518; the boot disk's MENU 401 -> 336, RESULTS 113 -> 131 (no test
-      code there now: it runs the final alone), INPUT 491 -> 419, CONSOLE
-      1029 -> 949, PORTS 598 -> 476, SOUND 644 -> 626, VIDEO 58 -> 3;
+      font); bank 1 525 -> 394; bank 2 1130 -> 1085; test 7's bank 2193 ->
+      2156; test 2's 613 -> 545; `diag-8k-05-sound` 161 -> 34;
+      `diag-16k-02-system` 326 -> 305; `-03-hello` 3903 -> 3815;
+      `diag-controls` 6611 -> 6443; the 32k+ tape's system part 11477 ->
+      11515; the boot disk's MENU 401 -> 333, RESULTS 113 -> 128 (no test
+      code there now: it runs the final alone), INPUT 491 -> 413, CONSOLE
+      1029 -> 946, PORTS 598 -> 473, SOUND 644 -> 623, VIDEO 58 -> 0;
       `diag-16k-01-ram`, `-16k-memtest` and the disk's MEM a page longer.
       The 8K tapes, the boot disk's RAM8 and ROM pieces and the cartridge's
       memory test unchanged (their old reads: the plan's Tasks 6-8).
@@ -54,7 +54,12 @@ name, and every screen shows it at the right of the title bar.
       `3w-both`; the GTIA-out walks become the no-picture judge
       (`3w-out-gtia`: the tests in order to the results page, an out part's
       never run, by a peek); the dead test's chip-out checks with ANTIC or
-      GTIA out ask the results page and every present part's tests.
+      GTIA out ask the results page and every present part's tests;
+      `3w-latch-skip-s`, `-space-t1` (a key latched before a result, S
+      skipping test 1's count or SPACE in a test, doesn't block it: each
+      result clears POKEY's key latch as it arms). The simulator keeps a
+      latched key or BREAK until its IRQEN bit is written 0, as POKEY does
+      (a 1 over a 1 had let it go).
   - **The dead test reaches the suite with any chip out but bank 1** (the
     three-ways plan's Task 2c, built after v0.16.28, not yet deployed; Mike,
     2026-12-19: "Hopefully we can go to diag suite with any of the chips out

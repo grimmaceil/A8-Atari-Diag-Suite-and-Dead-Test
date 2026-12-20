@@ -160,7 +160,8 @@ kb_brk	lda IRQST
 kb_st
 	.ifdef INOKS		; START or right ends it (no key: the keys are
 	ldx #KD_NONE		; what it tests; the three-ways plan), each while
-	jsr rdfn		; its chip answers; neither left: NOIN
+	jsr rdfn		; its chip answers; neither left: NOIN (and a
+	ora SLATCH		; right delay took in a key's click: SLATCH)
 	lsr
 	bcs kb_done
 	lda #6

@@ -628,6 +628,7 @@ tk_ni	txa			; the three-ways plan), each while its chip
 	pha			; answers (X kept: ps_lr, bo_t, ot_t count in it)
 	ldx #KD_GO
 	jsr rdfn
+	ora SLATCH		; (and one delay took in a tone: SLATCH)
 	tay
 	pla
 	tax
