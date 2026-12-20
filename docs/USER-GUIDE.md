@@ -754,7 +754,9 @@ The full diagnostic then runs what it can: a test whose chip is out says
 `NOT TESTED (POKEY)` (tests 2 and 5), `NOT TESTED (GTIA)` (test 3) or
 `NOT TESTED (PIA)` (test 4) on the menu and the results page. With ANTIC
 out there is no menu: the tests come one after another, each answered as
-ever, then the results (test 7 `NOT TESTED (NO PICTURE)`). With GTIA out
+ever, then the results (test 7 `NOT TESTED (NO PICTURE)`); on a 400/800
+or a 130XE too, whose floating bus the full diagnostic took for ANTIC's
+picture until the three ways' work (its menu drawn unseen). With GTIA out
 there is no picture on the TV either, but the menu is there and waits for
 its keys, unseen.
 

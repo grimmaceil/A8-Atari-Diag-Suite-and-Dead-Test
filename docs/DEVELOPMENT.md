@@ -4389,7 +4389,10 @@ by running the probes, never by a remembered flag:
   the work bytes in zero page ($86-$8B, `CK*`): ANTIC (2): VCOUNT's top
   over 12 x 256 reads, 130 or 155, a read of 131 or 156 above it counted
   and 4 such at most ([VCOUNT's one-cycle top](#vcounts-one-cycle-top)),
-  and a wrap, up to three tries; GTIA
+  and a wrap, up to three tries (bad with a top of 160 or more, VCOUNT is
+  the empty bus, ANTIC not there: `DISPOK` 0 too, [the three-ways plan's
+  Task 2c](#on-to-the-suite-with-any-chip-out-the-three-ways-plans-task-2c));
+  GTIA
   (4): a rule a random bus can't meet (ruling R56: a GTIA that isn't there
   reads a varying byte on a real 800 and on the fault core's 400/800 and
   130XE settings): its PAL flag agrees with ANTIC's frame (stage A's rule,
@@ -5588,7 +5591,8 @@ Mike, 2026-12-19: "Hopefully we can go to diag suite with any of the chips
 out except bank 1 ram of course." With bank 1 proved the 8 Mbit's dead test
 reaches the suite with POKEY, GTIA, the PIA or ANTIC out, and with any two
 of them (the fault scout's six pairs); with bank 1 not proved it loops
-(R31). Each case's way on was already built, so no code changed here:
+(R31). Each case's way on was already built; one thing in the suite was not
+(ANTIC out on a random bus, below):
 
 | Out | The way on (bank, reader) | The suite |
 |---|---|---|
@@ -5605,6 +5609,24 @@ of them (the fault scout's six pairs); with bank 1 not proved it loops
 `display.asm`'s `dprereq`), so with GTIA out (no picture on the TV) the
 suite still draws its menu and waits on it, unseen.
 
+**ANTIC out on a random bus** (a 400/800's or a 130XE's; the review's I1,
+fix round 1). `dprereq`'s sweep (VCOUNT under 10 and up to 100 or more)
+took the floating bus for ANTIC's lines: `DISPOK` 1, so the suite drew its
+menu, unseen, and ran test 7 with no picture (`3w-out-antic-gtia` and
+`-antic-pia` on c7b545d: `MRUN` $69 and $77 at 420 s, test 7's $40 in
+both; their XL3 twins, whose $FF bus fails the sweep, $29 and $37). Now
+`chipchk` (test 2's bank, after the RAM test, before the summary and
+`trun`) clears `DISPOK` when its ANTIC check fails with a top of 160 or
+more: no frame has one (PAL's 155, 156 at its blip, 159 with bits 0-4 of
+VCOUNT's reads stuck high; bits 5-7 stuck high already fail the sweep),
+only the bus. Then no menu, the tests in order and test 7 `NOT TESTED (NO
+PICTURE)`, as on the XL/XE. (Not in `dprereq`: it is in every system
+bank and image, and only the cartridge runs with ANTIC out, the OS's VBI
+being ANTIC's NMI.) Test 2's bank 482 -> 471 bytes free; bank 0's stub's
+pointer to `inboot`, which follows `chipchk`, moved; every tape and disk
+byte-identical. `cyclestest.py cyc-vcount-top-code` (chipchk's loop, its
+place in the page kept) and `deadtest.py --static` pass.
+
 - **Checks** (`tools/controls.py`'s `outs`, in `deadtest.py`): `3w-out-<chip>`
   and `3w-out-<chip>-<chip>`, ANTIC, POKEY, GTIA and the PIA alone and every
   pair, each on the 400/800's random bus (`--emptyread noise`) and XL3's $FF
@@ -5612,14 +5634,22 @@ suite still draws its menu and waits on it, unseen.
   in turn for 1 s each (SPACE, Y 2 s on, START, stick 1 right). The judge
   (`_suite`): the hand-over, then with a picture the suite's menu with each
   test whose part is out `NOT TESTED (PART)` on it (`NTMENU`: `putnr`'s
-  line); with ANTIC out test 1 over and the run gone on (`TEST`, BSS $E0, 2
-  or more at 420 s). `3w-out-<chip>-noram` (one chip, `--ram 0`): no
-  hand-over in 150 s. 24 checks (12 before: no ANTIC, the results page).
+  line); with ANTIC out (no screen to read) BSS $E0-$F0 at 420 s: test 2
+  over (`TEST` 3 or more: tests 3-6 wait on inputs these presses don't all
+  give until the suite's readers take the three ways, Task 3; measured on
+  c7b545d, every ANTIC set gets there, `antic` and `antic-pokey` stay in
+  test 3, the others reach the results) and no test whose chip is out run
+  (`MRUN`'s bits, `NTRUN`: POKEY 2 and 5, GTIA 3, the PIA 4, ANTIC 7).
+  `3w-out-<chip>-noram` (one chip, `--ram 0`): no hand-over in 150 s. 24
+  checks (12 before: no ANTIC, the results page).
 - **RED/GREEN.** On c7b545d every one passes (the ways above predate the
   task); the mutants: POKEY out's way removed (`sq_kb` straight to the next
   position) fails `3w-out-pokey`, `-pokey-pia-xl` (no hand-over); the
   suite's `ntpart` saying every part can run fails `3w-out-gtia`, `-pia-xl`
-  (no `NOT TESTED` line on the menu).
+  (no `NOT TESTED` line on the menu). Fix round 1: the ANTIC sets' judge
+  above fails `3w-out-antic-gtia` and `-antic-pia` on c7b545d (test 7 ran)
+  and passes with `chipchk`'s `DISPOK`; `ntpart` off then fails
+  `3w-out-antic-pokey` and `-antic-gtia` (a test whose chip is out ran).
 
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 

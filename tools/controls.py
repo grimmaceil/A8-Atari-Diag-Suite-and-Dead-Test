@@ -55,7 +55,8 @@ checks(suite) makes, in that suite's own check format:
                                       page; the cartridge's dead test (POKEY, GTIA, the PIA,
                                       ANTIC and each pair) reaches the suite: its menu, each
                                       test whose chip is out NOT TESTED (PART) on it, or with
-                                      ANTIC out its tests run in order (Task 2c)
+                                      ANTIC out (no menu) test 2 over and none of those run
+                                      (MRUN) (Task 2c)
   3w-out-<chip>-noram                 ... with no RAM (bank 1 not proved): the dead test's
                                       loop, never the suite (R31)
 NEVER lists what is not run (the fault scout's never-run combinations).
@@ -295,6 +296,9 @@ NORAM = 150                                     # 3w-out-*-noram: the loop watch
 # state at column 20; ntpart's parts: tests 2 and 5 POKEY's, 3 GTIA's port, 4 the PIA)
 NTMENU = {'pokey': (r'2 KEYBOARD +NOT TESTED \(POKEY\)', r'5 PADDLES +NOT TESTED \(POKEY\)'),
           'gtia': (r'3 CONSOLE KEYS +NOT TESTED \(GTIA\)',), 'pia': (r'4 JOYSTICKS +NOT TESTED \(PIA\)',)}
+# ... with no picture (ANTIC out: no menu), MRUN's bits (BSS $F0, a test's bit set by tend,
+# never by NOT TESTED's tendnr): the same tests, and test 7 (NO PICTURE)
+NTRUN = {'pokey': 0x12, 'gtia': 0x04, 'pia': 0x08, 'antic': 0x40}
 
 
 def merged(args):
@@ -697,17 +701,21 @@ def _suite(t1, chips, loop, screens, events, out):
     """The dead test's chip-out misses: the hand-over, then the suite. With a picture (ANTIC
     there) its menu, and on it each test whose part is out NOT TESTED (PART) (NTMENU: the
     suite runs what it can, Task 18's rule); with none (DISPOK 0: no menu, its tests in
-    order, system/common.asm's trun) test 1 over and the run gone on (TEST, BSS $E0, 2 or
-    more at the end). loop (bank 1 not proved, R31): never a hand-over."""
+    order, system/common.asm's trun) at the end test 2 over (TEST, BSS $E0, 3 or more: tests
+    3-6 wait on inputs the presses here don't all give until the suite's readers take the
+    three ways, the plan's Task 3; measured on c7b545d, every ANTIC set got there) and no
+    test whose chip is out ran (MRUN, BSS $F0: NTRUN). loop (bank 1 not proved, R31): never
+    a hand-over."""
     m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
     if loop:
         return [f'a hand-over at {m[1]} s (bank 1 not proved: the loop, R31)'] if m else []
     if not m:
         return [f'by {t1} s: no hand-over (the dead test never reached the suite)']
-    if 'antic' in chips:
-        t = re.search(r'^BSS \$0800 \+E0: ([0-9A-F]{2})', out, re.M)
-        return [] if t and int(t[1], 16) >= 2 else [
-            f'the hand-over at {m[1]} s, then by {t1} s no test past test 1 (TEST ${t[1] if t else "??"})']
+    if 'antic' in chips:                # (TEST, BSS $E0; MRUN, $F0: the peek's 1st and 17th)
+        t = [int(x, 16) for x in re.findall(r'^BSS \$0800 \+E0:((?: [0-9A-F]{2}){17})', out, re.M)[0].split()]
+        nt = sum(NTRUN[c] for c in chips)
+        return [f'the hand-over at {m[1]} s, then by {t1} s test 2 not over (TEST {t[0]})'] * (t[0] < 3) + [
+            f'a test whose chip is out ran (MRUN ${t[16]:02X}, those ${nt:02X})'] * bool(t[16] & nt)
     menus = [sc for at, sc in screens.items() if at > float(m[1]) and MENU in sc]
     return [f'never on the menu: {rx!r}' for c in chips for rx in NTMENU.get(c, ())
             if not any(re.search(rx, sc) for sc in menus)] if menus else [
@@ -734,7 +742,7 @@ def outs(suite):
         for tag, bus in (('', BUS800), ('-xl', XL3)):
             C[f'3w-out-{"-".join(out)}{tag}'] = (
                 image, merged(args + bus + flags(out) + acts(out, end)
-                              + ['--bss', '0x0800', '--peek', 'E0-E0'] * ('antic' in out)),
+                              + ['--bss', '0x0800', '--peek', 'E0-F0'] * ('antic' in out)),
                 [(FN[suite], end, functools.partial(_suite, end, out, False) if suite == 'deadtest'
                   else functools.partial(_results, end))])
         if suite == 'deadtest' and len(out) == 1:

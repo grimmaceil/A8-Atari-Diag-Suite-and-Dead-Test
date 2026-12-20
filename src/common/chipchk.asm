@@ -19,7 +19,9 @@
 ;     DMA) a try is 3.3-3.7 frames on NTSC, 2.7-2.9 on PAL (2.4-2.5 on NTSC
 ;     with DMA off); the loop before the fix round's (~24 cycles a read)
 ;     made it 3.9-4.0, locked to the frame and read the blip in each one, 4
-;     times: so no fixed bound, the frames (the re-review's I2).
+;     times: so no fixed bound, the frames (the re-review's I2). Bad with a
+;     top of 160 or more, VCOUNT is the empty bus (ANTIC not there): DISPOK
+;     0 too (the three-ways plan's Task 2c).
 ;   GTIA (4): a rule a random bus can't meet (ruling R56: a chip that isn't
 ;     there reads a varying byte on a real 800 and on the fault core's
 ;     400/800 and 130XE settings). Its PAL flag agrees with ANTIC's frame
@@ -118,6 +120,13 @@ ck_vb	lda CKTRY		; again, up to three times
 	bcc ck_try
 	lda #2
 	sta CKBAD
+	lda CKTOP		; a top no frame has (PAL's 155, 156 at its blip,
+	cmp #160		; 159 with bits 0-4 stuck high): no ANTIC, the
+	bcc ck_g		; empty bus (a 400/800's or 130XE's random byte,
+	lda #0			; which dprereq's sweep took for one: the
+	sta DISPOK		; three-ways plan's Task 2c): no picture, so no
+				; menu, the tests in order, test 7 NOT TESTED
+				; (NO PICTURE)
 
 ck_g	CRUMB GTIA
 	lda DISPOK		; GTIA: the picture up (the RAM test's screen,

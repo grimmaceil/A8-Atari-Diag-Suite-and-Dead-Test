@@ -189,7 +189,9 @@ longer made.
   as pressed, and shows every test on its own screen by itself, round
   after round, every result on screen while its code plays where RAM
   passed; with bank 1 of the RAM good START, fire or the stick goes on to
-  the tests (with no RAM: `POKEY OUT: NO KEYS, IT LOOPS BY ITSELF`). With
+  the tests while the code beeps (the test screens after it read no key:
+  `POKEY OUT: NO KEYS, IT LOOPS BY ITSELF`), and with bank 1 not proved
+  nothing goes on. With
   bank 1 good it goes on with any one or two of POKEY, GTIA, the PIA and
   ANTIC out, and the tests say `NOT TESTED` for what the missing chip
   holds; with only POKEY's timer 4 dead the
