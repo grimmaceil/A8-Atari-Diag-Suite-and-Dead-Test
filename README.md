@@ -185,11 +185,14 @@ longer made.
   ANTIC line counter scrambles the screen but the test goes on and says
   `ANTIC BAD`. With POKEY out, the beep code plays on the console speaker
   (`POKEY BAD: BEEPS ON THE SPEAKER`), and a floating bus can't pass for
-  a POKEY. With POKEY out the dead test then stays (v0.16.2): it reads no
-  key, since any input may read as pressed, never starts the tests, and
-  shows every test on its own screen by itself, round after round (`POKEY
-  OUT: NO KEYS, IT LOOPS BY ITSELF`), every result on screen while its
-  code plays where RAM passed; with only POKEY's timer 4 dead the
+  a POKEY. With POKEY out the dead test reads no key, since any may read
+  as pressed, and shows every test on its own screen by itself, round
+  after round, every result on screen while its code plays where RAM
+  passed; with bank 1 of the RAM good START, fire or the stick goes on to
+  the tests (with no RAM: `POKEY OUT: NO KEYS, IT LOOPS BY ITSELF`). With
+  bank 1 good it goes on with any one or two of POKEY, GTIA, the PIA and
+  ANTIC out, and the tests say `NOT TESTED` for what the missing chip
+  holds; with only POKEY's timer 4 dead the
   keyboard and the words still work; with POKEY's timer or ANTIC's frame
   clock out the no-RAM lines still come, on a plain screen. A PIA whose address lines A0 or A1 don't reach it is caught,
   and with RAM it is checked before the OS: with the PIA bad the OS row

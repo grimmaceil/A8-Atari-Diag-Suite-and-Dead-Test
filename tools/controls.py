@@ -50,8 +50,14 @@ checks(suite) makes, in that suite's own check format:
                                       it; diskram8: the boot disk on an 8K machine): stick 1
                                       held from power-on, or GTIA out, is in INSTAT, and INOK
                                       is made from it
-  3w-out-<chip>[-<chip>][-xl]         the chip (or two) out from power-on: the ways left,
-                                      pressed in turn, bring the results page
+  3w-out-<chip>[-<chip>][-xl]         the chip (or two) out from power-on, the ways left
+                                      pressed in turn: a tape or a disk comes to the results
+                                      page; the cartridge's dead test (POKEY, GTIA, the PIA,
+                                      ANTIC and each pair) reaches the suite: its menu, each
+                                      test whose chip is out NOT TESTED (PART) on it, or with
+                                      ANTIC out its tests run in order (Task 2c)
+  3w-out-<chip>-noram                 ... with no RAM (bank 1 not proved): the dead test's
+                                      loop, never the suite (R31)
 NEVER lists what is not run (the fault scout's never-run combinations).
 """
 import functools
@@ -283,6 +289,12 @@ HELDWALKS = {'deadtest': 'dpass', 'carttest': '32k', 'disktest': 'disk'}    # ea
 OUTS = {'deadtest': ('diag-cart-8mbit.car', NOPICK, 420),       # 3w-out-*: image, options, by
         'carttest': ('diag-16k-02-system.cas', [], 300), 'disktest': ('diag-disk-fast.atr', [], 360)}
 FINAL = '##results#'                            # the results page's title bar
+MENU = '##menu#'                                # the menu's
+NORAM = 150                                     # 3w-out-*-noram: the loop watched that long, s
+# a chip out: its tests' lines on the suite's menu, not run (system/common.asm's putnr, its
+# state at column 20; ntpart's parts: tests 2 and 5 POKEY's, 3 GTIA's port, 4 the PIA)
+NTMENU = {'pokey': (r'2 KEYBOARD +NOT TESTED \(POKEY\)', r'5 PADDLES +NOT TESTED \(POKEY\)'),
+          'gtia': (r'3 CONSOLE KEYS +NOT TESTED \(GTIA\)',), 'pia': (r'4 JOYSTICKS +NOT TESTED \(PIA\)',)}
 
 
 def merged(args):
@@ -681,23 +693,53 @@ def status(suite):
     return C
 
 
+def _suite(t1, chips, loop, screens, events, out):
+    """The dead test's chip-out misses: the hand-over, then the suite. With a picture (ANTIC
+    there) its menu, and on it each test whose part is out NOT TESTED (PART) (NTMENU: the
+    suite runs what it can, Task 18's rule); with none (DISPOK 0: no menu, its tests in
+    order, system/common.asm's trun) test 1 over and the run gone on (TEST, BSS $E0, 2 or
+    more at the end). loop (bank 1 not proved, R31): never a hand-over."""
+    m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
+    if loop:
+        return [f'a hand-over at {m[1]} s (bank 1 not proved: the loop, R31)'] if m else []
+    if not m:
+        return [f'by {t1} s: no hand-over (the dead test never reached the suite)']
+    if 'antic' in chips:
+        t = re.search(r'^BSS \$0800 \+E0: ([0-9A-F]{2})', out, re.M)
+        return [] if t and int(t[1], 16) >= 2 else [
+            f'the hand-over at {m[1]} s, then by {t1} s no test past test 1 (TEST ${t[1] if t else "??"})']
+    menus = [sc for at, sc in screens.items() if at > float(m[1]) and MENU in sc]
+    return [f'never on the menu: {rx!r}' for c in chips for rx in NTMENU.get(c, ())
+            if not any(re.search(rx, sc) for sc in menus)] if menus else [
+        f'the hand-over at {m[1]} s, then by {t1} s never the menu ({MENU})']
+
+
 def outs(suite):
-    """3w-out-<chip>[-<chip>]: the chips out from power-on (the cartridge: each input chip
-    and every pair; a tape or a disk: LOADS), on both buses; every 8 s the ways left are
-    pressed in turn (SPACE, Y two seconds on, START, right), each 1 s: the results page."""
+    """3w-out-<chip>[-<chip>]: the chips out from power-on, on both buses; every 8 s the ways
+    left are pressed in turn (SPACE, Y two seconds on, START, right), each 1 s. A tape or a
+    disk (LOADS): the results page. The cartridge (the dead test first; the three-ways plan's
+    Task 2c: on to the suite with any chip out but bank 1's RAM): POKEY, GTIA, the PIA and
+    ANTIC, each alone and every pair (the scout's six), reach the suite (_suite); and each
+    alone with no RAM (3w-out-<chip>-noram): the loop, never the suite (R31)."""
     image, args, end = OUTS[suite]
-    one = ('pokey', 'gtia', 'pia') if suite == 'deadtest' else LOADS
+    one = ('antic', 'pokey', 'gtia', 'pia') if suite == 'deadtest' else LOADS
     sets = [(c,) for c in one] + [(a, b) for i, a in enumerate(one) for b in one[i + 1:]]
     rot = (('key', '--kb', '21', 0), ('key', '--kb', '2B', 2), ('con', '--con', 'START', 4),
            ('s1', '--joy', 'RIGHT', 6))
+    acts = lambda out, by: [x for w, opt, k, at in rot if CHIP[w] not in out
+                            for x in (opt, ','.join(f'{k}:{t + at}:1' for t in range(4, by, 8)))]
+    flags = lambda out: [f'--no{c}' for c in out]
     C = {}
     for out in sets:
-        acts = [x for w, opt, k, at in rot if CHIP[w] not in out
-                for x in (opt, ','.join(f'{k}:{t + at}:1' for t in range(4, end, 8)))]
         for tag, bus in (('', BUS800), ('-xl', XL3)):
             C[f'3w-out-{"-".join(out)}{tag}'] = (
-                image, merged(args + bus + [f'--no{c}' for c in out] + acts),
-                [(FN[suite], end, functools.partial(_results, end))])
+                image, merged(args + bus + flags(out) + acts(out, end)
+                              + ['--bss', '0x0800', '--peek', 'E0-E0'] * ('antic' in out)),
+                [(FN[suite], end, functools.partial(_suite, end, out, False) if suite == 'deadtest'
+                  else functools.partial(_results, end))])
+        if suite == 'deadtest' and len(out) == 1:
+            C[f'3w-out-{out[0]}-noram'] = (image, merged(args + BUS800 + flags(out) + ['--ram', '0'] + acts(out, NORAM)),
+                                           [(FN[suite], NORAM, functools.partial(_suite, NORAM, out, True))])
     return C
 
 

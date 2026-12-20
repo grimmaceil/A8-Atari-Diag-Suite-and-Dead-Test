@@ -7,6 +7,21 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The dead test reaches the suite with any chip out but bank 1** (the
+    three-ways plan's Task 2c, built after v0.16.28, not yet deployed; Mike,
+    2026-12-19: "Hopefully we can go to diag suite with any of the chips out
+    except bank 1 ram of course").
+    - Checked, not changed: with bank 1 of the RAM good the 8 Mbit's dead test
+      already goes on to the suite with POKEY, GTIA, the PIA or ANTIC out, and
+      with any two of them (START, fire or the stick with POKEY out; a key, or
+      by itself, with GTIA out; a key, START or fire with the PIA out; the
+      inputs the other chips leave for a pair), and the suite says `NOT
+      TESTED (PART)` for each test whose chip is out; with bank 1 bad it loops.
+      The guide says so in one place.
+    - Checks: `3w-out-<chip>` and `-<chip>-<chip>` (ANTIC added, every pair of
+      the four, both buses): the hand-over, then the suite's menu with its
+      `NOT TESTED` lines, or with ANTIC out its tests run on; `3w-out-<chip>-noram`:
+      the loop. 24 checks (12 before, which asked the results page).
   - **The dead test hands its input status to the suite; each stick on its
     own; the same input test at every tape's and disk's start** (the
     three-ways plan's Task 2b, built after v0.16.28, not yet deployed; Mike,

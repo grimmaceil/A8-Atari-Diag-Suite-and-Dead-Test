@@ -5582,6 +5582,45 @@ the disk version".
   The mutant, `inboot` without its `AND INSTAT`: the four `3w-handoff-*`
   fail.
 
+### On to the suite with any chip out (the three-ways plan's Task 2c)
+
+Mike, 2026-12-19: "Hopefully we can go to diag suite with any of the chips
+out except bank 1 ram of course." With bank 1 proved the 8 Mbit's dead test
+reaches the suite with POKEY, GTIA, the PIA or ANTIC out, and with any two
+of them (the fault scout's six pairs); with bank 1 not proved it loops
+(R31). Each case's way on was already built, so no code changed here:
+
+| Out | The way on (bank, reader) | The suite |
+|---|---|---|
+| POKEY | START or fire (after `P_GTIA`), a stick left or right (after `P_PIAF`), in the speaker's round's code (SPKBK's `sq_kb`, ruling F14-2); never by itself (F14) | tests 2, 5 `NOT TESTED (POKEY)`; 6 runs and fails |
+| GTIA | a key (the show bank's `tick`, the speaker's `spk_k`); none: on after the third play (SPKBK2's `s2_dr`, F6) | test 3 `NOT TESTED (GTIA)` |
+| the PIA | a key, START or fire in the bad-PIA round (NOPIABK, SPKNPBK: R52's hand-over) | test 4 `NOT TESTED (PIA)`, test 5's triggers |
+| ANTIC | any, as ever (no picture: words on POKEY and the speaker) | no menu (`DISPOK` 0, `trun`): its tests in order, test 7 `NOT TESTED (NO PICTURE)` |
+| POKEY, GTIA | a stick left or right (`sq_kb`'s V: the last resort's way) | 2, 5 (POKEY), 3 (GTIA) |
+| POKEY, the PIA | START or fire (SPKNPBK's `sq_kb`) | 2, 5 (POKEY), 4 (PIA) |
+| GTIA, the PIA | a key (NOPIABK); none: NOPIABK's third play (F6) | 3 (GTIA), 4 (PIA) |
+| ANTIC and one | the other chip's row above | that chip's, in order, 7 (NO PICTURE) |
+
+`DISPOK` is ANTIC's (VCOUNT sweeps, a screen block passes its march:
+`display.asm`'s `dprereq`), so with GTIA out (no picture on the TV) the
+suite still draws its menu and waits on it, unseen.
+
+- **Checks** (`tools/controls.py`'s `outs`, in `deadtest.py`): `3w-out-<chip>`
+  and `3w-out-<chip>-<chip>`, ANTIC, POKEY, GTIA and the PIA alone and every
+  pair, each on the 400/800's random bus (`--emptyread noise`) and XL3's $FF
+  one (`-xl`): from 4 s, every 8 s, the ways the chips out leave are pressed
+  in turn for 1 s each (SPACE, Y 2 s on, START, stick 1 right). The judge
+  (`_suite`): the hand-over, then with a picture the suite's menu with each
+  test whose part is out `NOT TESTED (PART)` on it (`NTMENU`: `putnr`'s
+  line); with ANTIC out test 1 over and the run gone on (`TEST`, BSS $E0, 2
+  or more at 420 s). `3w-out-<chip>-noram` (one chip, `--ram 0`): no
+  hand-over in 150 s. 24 checks (12 before: no ANTIC, the results page).
+- **RED/GREEN.** On c7b545d every one passes (the ways above predate the
+  task); the mutants: POKEY out's way removed (`sq_kb` straight to the next
+  position) fails `3w-out-pokey`, `-pokey-pia-xl` (no hand-over); the
+  suite's `ntpart` saying every part can run fails `3w-out-gtia`, `-pia-xl`
+  (no `NOT TESTED` line on the menu).
+
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
 The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:
@@ -7943,7 +7982,8 @@ table and makes the checks from it; `deadtest.py`, `carttest.py` and
   together, then each other function's letter: nothing happens); `3w-held-<input>` (held from power-on, another chip's way
   still goes on; `stick1`, `stick2`: the other stick's); `3w-out-<chip>
   [-<chip>][-xl]` (the chips out from power-on, the ways left pressed in
-  turn: the results page).
+  turn: a tape or a disk, the results page; the cartridge, the suite reached,
+  and `-noram` the loop: [On to the suite with any chip out](#on-to-the-suite-with-any-chip-out-the-three-ways-plans-task-2c)).
 
 ## The MiSTer fault core
 

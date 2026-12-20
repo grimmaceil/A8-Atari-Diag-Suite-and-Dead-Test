@@ -739,6 +739,25 @@ itself with POKEY out (see **With POKEY out**: there START, fire or the
 stick goes on, and with none of them it loops). The full diagnostic then
 starts with its RAM test, as after a key.
 
+**Any chip out but the RAM's bank 1: on to the full diagnostic** (the 8
+Mbit cartridge). With bank 1 of the RAM good, the dead test always has a
+way on to the full diagnostic with POKEY, GTIA, the PIA or ANTIC out, or
+any two of them: the inputs the chips left, or by itself as above:
+- POKEY out: START, fire, or the stick left or right (never by itself);
+- GTIA out: a key, or by itself after three plays;
+- the PIA out: a key, START or fire;
+- ANTIC out (no picture): any of them, as ever;
+- two out: what the other chips leave: POKEY and GTIA, the stick left or
+  right; POKEY and the PIA, START or fire; GTIA and the PIA, a key (or by
+  itself after three plays); ANTIC and another, as that one alone.
+The full diagnostic then runs what it can: a test whose chip is out says
+`NOT TESTED (POKEY)` (tests 2 and 5), `NOT TESTED (GTIA)` (test 3) or
+`NOT TESTED (PIA)` (test 4) on the menu and the results page. With ANTIC
+out there is no menu: the tests come one after another, each answered as
+ever, then the results (test 7 `NOT TESTED (NO PICTURE)`). With GTIA out
+there is no picture on the TV either, but the menu is there and waits for
+its keys, unseen.
+
 **The words on POKEY, then on the speaker** (the 8 Mbit cartridge,
 v0.16.28). Every spoken phrase plays first on POKEY's voice (the TV's
 sound), then the same words again on the console speaker (below): a
