@@ -5706,16 +5706,22 @@ and ROM pieces, the cartridge's memory test) keep v0.16's `inputs` and
   (a result: else a key latched before it, test 1's count's S or a SPACE
   tapped in a test, read as held for good and the result never armed:
   fix round 2's C1, `3w-latch-skip-s`, `-space-t1`), by `waitrel` after
-  every press taken, and by `yesno` and the menu as they start; rdfn reads
-  a key held now or latched since (`bit IRQST`: V, bit 6) with the prompt's
-  own keys (test 2 puts its $80, BREAK's, back after its waitrel). Readers
-  that don't go through SLATCH OR it in (test 2's end, the memory test's
-  tick): a right that delay took in a click or a tone counts there too.
+  every press taken, and by `yesno` and the menu as they start; a result's
+  pause not yet armed (something was down) calls `arm` again at each look,
+  so a key latched while something was down goes too (re-review 2's I1:
+  START held as the result armed, T tapped; `3w-latch-held-t`; it took the
+  old not-armed lines' place, 9 bytes fewer); rdfn reads a key held now or
+  latched since (`bit IRQST`: V, bit 6) with the prompt's own keys (test 2
+  puts its $80, BREAK's, back after its waitrel). Readers that don't go
+  through SLATCH OR it in (test 2's end, the memory test's tick): a right
+  that delay took in a click or a tone counts there too, and the memory
+  test's tick clears SLATCH while it isn't armed (re-review 2's M1: a
+  START held through a pass's tone kept the stop from ever arming).
 - **NOT TESTED's part** (`ntpart`): a group the dead test found held (INSTAT
   bits 4, 5) and let go since is dropped but its chip answered: tests 2, 5
   (POKEY) and 3 (GTIA) run (before: `NOT TESTED (POKEY)` with POKEY there).
 - **Room**: bank 0's RAM test strings (`s_hram`, `s_skip`, `s_testing`) moved
-  after its font (bank 0: 17 bytes before the font, 1 after it). The boot
+  after its font (bank 0: 26 bytes before the font, 1 after it). The boot
   disk's RESULTS piece runs no test (the final alone): `tend`, `tendnr`,
   `tskip`, `tresult` left out there (`RESPC`).
 - **Checks of the fix round**: `3w-held-stick1`/`-stick2` hold a stick's RIGHT

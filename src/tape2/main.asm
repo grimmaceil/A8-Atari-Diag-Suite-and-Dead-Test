@@ -642,7 +642,14 @@ tk_ni	jsr inputs
 	sta TARM
 	rts
 tk_dn	lda TARM
+	.ifdef INOKS		; (not armed: what delay took in goes too, or a
+	bne tk_ar		; START held through a pass's tone, in SLATCH,
+	sta SLATCH		; kept the stop from ever arming: re-review 2's
+	rts			; M1)
+tk_ar
+	.else
 	beq tk_x
+	.endif
 	.ifdef INOKS		; the keyboard read (INOK bit 0): POKEY asked again,
 	lda INOK		; so a key read as POKEY went (its bus between
 	lsr			; the look above and inputs' SKSTAT) is no press

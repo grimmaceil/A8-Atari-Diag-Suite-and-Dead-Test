@@ -933,28 +933,36 @@ def midcode(suite):
             for w in ('key', 's1')}
 
 
-def _latch(screens, events, out):
-    """3w-latch-*'s misses: every press made, and the menu up within 3 s of SPACE at test 1's
-    result (its arm cleared the key latched in the count: else it read as held for good)."""
+def _latch(n, screens, events, out):
+    """3w-latch-*'s misses: every one of its n steps made, the last (the menu) within 3 s of
+    SPACE at test 1's result (a key POKEY latched before the result armed blocked it for good:
+    fix round 2's C1, re-review 2's I1)."""
     on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
-    if len(on) < 5:
-        return [f'the walk stopped after {len(on)} of its 5 steps (the result never left?)']
-    return [f'the menu {on[4] - on[3]:.1f} s after SPACE at the result, not within 3 s'] * (on[4] - on[3] > 3)
+    if len(on) < n:
+        return [f'the walk stopped after {len(on)} of its {n} steps (the result never left?)']
+    return [f'the menu {on[n - 1] - on[n - 2]:.1f} s after SPACE at the result, not within 3 s'] * (
+        on[n - 1] - on[n - 2] > 3)
 
 
 def latch(suite):
-    """3w-latch-skip-s, -space-t1 (fix round 2's C1): a key POKEY latched before a result is no
-    press there and doesn't block it: S skips test 1's count (its result then partial, the
-    notice), or SPACE tapped 2 s into the count (latched, no function there); then SPACE at
-    test 1's result goes on to the menu."""
+    """3w-latch-skip-s, -space-t1 (fix round 2's C1), -held-t (re-review 2's I1): a key POKEY
+    latched before a result armed is no press there and doesn't block it: S skips test 1's
+    count (its result then partial, the notice), or SPACE tapped 2 s into the count (latched,
+    no function there), or START held from late in the count until 2.3 s into the result (so
+    it isn't armed) with T tapped 1 s in (latched while START is down); then SPACE at test
+    1's result goes on to the menu."""
     if suite != 'carttest':
         return {}
     _, image, args, steps = WALKS['cart']
-    return {f'3w-latch-{n}': (image, merged(args + walked(steps, 2, ()) + ['--on', cnd, key,
-                                                                           '--on', cond(steps, 3, True), 'KB:21',
-                                                                           '--on', '~' + MENU, '-', '--onend', '1.3']),
-                              [(FN[suite], bound(args, steps), _latch)])
-            for n, cnd, key in (('skip-s', '~SKIPS THIS CHECK', 'KB:3E'), ('space-t1', '~SKIPS THIS CHECK@2', 'KB:21'))}
+    go = (cond(steps, 3, True), 'KB:21')
+    L = {'skip-s': [('~SKIPS THIS CHECK', 'KB:3E'), go],
+         'space-t1': [('~SKIPS THIS CHECK@2', 'KB:21'), go],
+         'held-t': [('~SKIPS THIS CHECK@6', 'CON:START:5'), ('~TEST 1 @1', 'KB:2D:0.2'),
+                    ('~TEST 1 @2.5', 'KB:21')]}
+    return {f'3w-latch-{n}': (image, merged(args + walked(steps, 2, ()) + sum((['--on', c, a] for c, a in L[n]), [])
+                                            + ['--on', '~' + MENU, '-', '--onend', '1.3']),
+                              [(FN[suite], bound(args, steps), functools.partial(_latch, len(L[n]) + 3))])
+            for n in L}
 
 
 def prompts():

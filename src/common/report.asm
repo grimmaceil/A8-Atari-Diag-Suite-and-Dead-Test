@@ -936,12 +936,19 @@ ho_lp	lda HOLDC
 	jsr inputs
 	ldx HARMED
 	bne ho_in
+	.ifdef INOKS		; not seen released yet: nothing counts; arm
+	jsr arm			; again (POKEY's latch cleared, a fresh look):
+	bne ho_n		; else a key latched while something was down
+				; read as held for good (re-review 2's I1; Z
+				; clear: arm's look, or its inc of HARMED)
+	.else
 	ldx #0			; not seen released yet: nothing counts
 	stx SLATCH
 	cmp #0
 	bne ho_n
 	inc HARMED		; all released
 	bne ho_n
+	.endif
 ho_in	ora SLATCH
 	beq ho_n
 	lsr			; bit 0: go on
