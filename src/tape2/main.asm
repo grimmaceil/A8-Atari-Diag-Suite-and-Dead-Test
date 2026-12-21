@@ -189,7 +189,11 @@ LOAD	= $0800
 				; bad load's code
 	icl '../common/p2entry.asm'
 	jsr LINSET
-	jmp mtinit
+	lda #1			; tick armed: LINSET's release wait and sample
+	sta TARM		; drop what is held now (INSTAT), so START or
+	jmp mtinit		; right tapped as the screen comes is a stop
+				; (ruling T2-5: unarmed, tick took it for one
+				; held through; Task 9b)
 	.endif
 	icl '../common/boot.asm'
 
