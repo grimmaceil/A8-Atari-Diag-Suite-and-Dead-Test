@@ -26,8 +26,22 @@ RAMTOP_OS = $6A
 ; sticks' fire and the PIA's port raw here. A sector that won't read
 ; while this loader runs is tried again by SPACE, START or a stick's right
 ; read raw: dload.asm's dl_in under DLBOOT.)
-	sei
+	jmp bt_st		; ($0606; the start is after the loader's table, page
+				; 7's end: page 6 has the room for wlsrc)
+bt_rts	rts
+wlsrc	ins '../../build/wrlow-disk.bin'	; (wrlow.asm, for WRLOW: bt_wl)
+	.if *-wlsrc>WRLEN
+	.error "wrlow: over WRLEN"
+	.endif
 
+	icl 'dload.asm'
+
+bt_st	sei
+	ldx #WRLEN		; the wait for release's time-out into low RAM
+bt_wl	lda wlsrc-1,x		; (WRLOW: every piece's waitrel calls it there; the
+	sta WRLOW-1,x		; long test, with a BSS of its own, has its own.
+	dex			; WRLEN: a few bytes past it, of the loader's)
+	bne bt_wl
 	lda #0			; no screen of ours yet: no text while it loads
 	sta SCRON
 	ldx #P_RAM16
@@ -37,10 +51,6 @@ RAMTOP_OS = $6A
 	ldx #P_RAM8
 bt_go	lda #6			; the power-on entry
 	jmp dchain
-bt_rts	rts
-
-	icl 'dload.asm'
-
 	.if *>DMARK
 	.error "the boot runs into the long test's mark ($07FE)"
 	.endif

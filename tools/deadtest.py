@@ -4737,25 +4737,34 @@ CHECKS = {
                                 m + SUITEPEEK + ['--noantic', '--con', 'START:12:1.2'],
                                 [handed(12, 12.1), suitebss(40, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
-    # Ruling T9b-1 (2026-12-21): every wait for release is bounded. An input
-    # that goes down after the boot's sample and stays (stuck; test 1's
-    # result is up from 42 s, waiting): its press is taken (the result goes
-    # on), and report.asm's waitrel, 2 s on, drops its group and names it
-    # (INOK: bit 1 off and START SELECT OPTION, $3D; bit 0 off and KEY, $86;
-    # bit 2 off, INSTAT's STK1 STK2, $CF). From 40 s, at the RAM summary
-    # (up from 33 s, its three codes to 50.5 s; bank 0: its waitrel is test
-    # 2's bank's, by the stub in low RAM): test 1's page by 46 s. BASE: START
-    # and SPACE held the wait for good (the summary still up, INOK 7); the
-    # stick, a new press only, went on with nothing dropped (INOK 7).
-    # -t1: START from 80 s, at test 1's result (up from 72 s; bank 1's own
-    # waitrel): the menu by 86 s (BASE: the result for good)
+    # Ruling T9b-1 (2026-12-21), and FW-1 on it: every wait for release is
+    # bounded, at 8 s (5.2 s here: the simulator steals no DMA cycles). An
+    # input that goes down after the boot's sample and stays (stuck): its
+    # press is taken, and report.asm's waitrel, at its time-out, drops only
+    # the group that is down, names it alone (wrdrop.asm: START, INOK $0D;
+    # a key, $86; stick 1's right, INSTAT $4B, stick 2 still read, INOK 7)
+    # and plays the friendly warning (the border orange, $28). From 40 s,
+    # at the RAM summary (up from 33 s, its three codes to 50.5 s; bank 0:
+    # its waitrel is test 2's bank's, by the stub in low RAM): test 1's page
+    # by 48 s. BASE: START and SPACE held the wait for good (the summary
+    # still up, INOK 7); the stick, a new press only, went on with nothing
+    # dropped. -t1: START from 80 s, at test 1's result (bank 1's own
+    # waitrel): the menu by 88 s (BASE: the result for good).
+    # wr-held-3s: START held 3 s there and let go: nothing dropped (INOK 7),
+    # no warning (the wave's first build dropped it at 1.3 s); wr-held-9s:
+    # dropped, warned, named alone
     **{f'wr-stuck-{k}': ('diag-cart-8mbit.car', SUITEPEEK + a,
-                         [ever('#1#roms#', 46), suitebss(50, v)])
-       for k, a, v in (('start', GO8M + ['--con', 'START:40:999'], {'INOK': 0x3D}),
+                         [ever('#1#roms#', 48), ('ev', 40, 48, 0xD01A, 0x28, 'min', 1), suitebss(52, v)])
+       for k, a, v in (('start', GO8M + ['--con', 'START:40:999'], {'INOK': 0x0D}),
                        ('key', ['--kb', f'{GO8M_KEY},21:40:999'], {'INOK': 0x86}),
-                       ('stick', GO8M + ['--joy', 'RIGHT:40:999'], {'INOK': 0x03, 'INSTAT': 0xCF}))},
+                       ('stick', GO8M + ['--joy', 'RIGHT:40:999'], {'INOK': 0x07, 'INSTAT': 0x4B}))},
     'wr-stuck-start-t1': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'START:80:999'],
-                          [ever('#menu#', 86), suitebss(90, {'INOK': 0x3D})]),
+                          [ever('#menu#', 88), ('ev', 80, 88, 0xD01A, 0x28, 'min', 1),
+                           suitebss(92, {'INOK': 0x0D})]),
+    'wr-held-3s': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'START:40:3'],
+                   [ever('#1#roms#', 45), ('ev', 40, 52, 0xD01A, 0x28, 'max', 0), suitebss(52, {'INOK': 0x07})]),
+    'wr-held-9s': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'SELECT:40:9'],
+                   [('ev', 40, 48, 0xD01A, 0x28, 'min', 1), suitebss(52, {'INOK': 0x15, 'INSTAT': 0x0F})]),
     # Ruling FR-2: test 4 always reads the triggers. Fire on stick 1 held
     # from power-on: the dead test's pass goes on by GO8M's key, the suite's
     # start test names it (row 21 HELD: FIRE) and drops nothing; SPACE to
@@ -9231,7 +9240,9 @@ def static_suite_piachk():
             code[calls[0] + 4:dets[0] - 1] = []
             dets[0] -= len(copy)
             other = [(m, a) for _, m, a in copy if not (
-                m in ('LDX', 'LDA', 'INX', 'BNE', 'BPL') or m == 'STA' and a.upper().startswith('LOWAT'))]
+                m in ('LDX', 'LDA', 'INX', 'DEX', 'BNE', 'BPL')
+                or m == 'STA' and a.upper().startswith(('LOWAT', 'WRLOW')))]     # (WRLOW: wrlow.asm's
+            #   copy down, the wait for release's time-out, ruling FW-1)
             if other:
                 bad.append(f'{n}: between STA PIABAD and JSR LINSET {other}, not the copy down alone')
                 continue

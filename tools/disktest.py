@@ -189,6 +189,22 @@ def _noteat(q0, t0, t1, log):
     return [] if ns and min(ns) >= t0 else [f'{q0}-{t1} s: notes start at {ns}, not only from {t0} s']
 
 
+def dmembss0():
+    path = BUILD / 'disk-mem.lab'
+    return next((int(p[1], 16) for p in (ln.split() for ln in path.read_text(encoding='latin-1').splitlines())
+                 if len(p) == 3 and p[2] == 'BSS'), 0) if path.exists() else 0
+
+
+def _ramhalt(t0, log):
+    """The RAM halt (boot.asm's rm_red: signals.txt's row 11) from t0 s: COLBK red and voice
+    1 turned on six times at least (its tone, on and off every 1.2 s)."""
+    import carttest
+    late = [(r, v) for ln, r, v in log if ln >= t0 * carttest.LINES_PER_S]
+    red = sum(1 for r, v in late if r == 0xD01A and v == 0x34)
+    on = sum(1 for r, v in late if r == 0xD201 and v == 0xA8)
+    return [] if red and on >= 6 else [f'no RAM halt from {t0} s: red {red}, AUDC1 $A8 {on} times']
+
+
 def inok(t, want):
     """('fnout', t, f): INOK (vars.asm: BSS $D7, the boot disk's results
     page $0800) at the run's end is want (the flow-first plan's Task 19:
@@ -264,6 +280,20 @@ CHECKS = {
     # SKIPPED), the menu
     'mem': (real_disk, ['--xl', '--auto', '--walk', '9', '--kb', '21:150:0.25'],
             [(140, 'PASSES '), (400, ' 0 RAM              SKIPPED')]),
+    # ... ruling FW-2: the long test's own BSS page (the page above its image: disk-mem's
+    # BSS label) with a bit stuck from 75 s (after RAM16's RAM test: --stuckat; the screen
+    # may be in that RAM, so the walk is by keys at their times, not --auto's reading:
+    # SPACE at 85 s from test 1's result to the menu, 9 at 90 s): the RAM halt as it
+    # starts (from 98 s: red, POKEY's 220 Hz on and off), never a pass counted. Before: it
+    # hung there, silent (voice 1 on once, no red)
+    'mem-bss-bad': (real_disk, ['--xl', '--kb', '21:85,30:90', '--stuck',
+                                '%04X-%04X:1:1' % (dmembss0(), dmembss0() + 0x100), '--stuckat', '75'],
+                    [(130, '!PASSES 1'), ('fn', 130, functools.partial(_ramhalt, 90))]),
+    # ruling FW-1 on the boot disk (its pieces' waitrel calls wrdrop in low RAM, WRLOW, which
+    # the boot sectors put there): START stuck from 80 s, at test 1's result (the CONSOLE
+    # piece's): the menu by 92 s, the console keys dropped and START named (INOK $0D)
+    'wr-stuck-start': (real_disk, ['--xl', '--con', 'START:80:999', '--bss', '0x0800', '--peek', 'D7-D7'],
+                       [(92, '|SPACE/START/]=RUN'), inok(96, 0x0D)]),
     # 8K: test 6 without the "hello" recording (it needs 16K)
     'hello8k': (real_disk, ['--ram', '0x2000', '--auto', '--walk', '6'],
                 [(300, 'TEST 6 PASS'), (300, '!HELLO 7 TIMES')]),

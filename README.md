@@ -102,8 +102,8 @@ stick held from switch-on gets three "pew" beeps and orange flashes as
 the program starts and is then ignored (`HELD:` on the RAM test's
 screen; each stick by itself, so a worn one in port 1 leaves port 2's;
 a fire button is named and nothing else is ignored for it). One that
-sticks later is ignored about two seconds after its press was taken,
-so let go of a key once it has acted.
+sticks later gets the same warning about eight seconds after its press
+was taken and is ignored from then on.
 The 8 Mbit cartridge's dead test does the same at each round's start,
 and the other ways still go on; what it found goes with it to the full
 diagnostic. With none left that could go on, or with GTIA out (no

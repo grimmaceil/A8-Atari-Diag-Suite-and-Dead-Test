@@ -733,6 +733,13 @@ def membss0():
                  if len(p) == 3 and p[2] == 'BSS'), 0) if path.exists() else 0
 
 
+def cmembss0():
+    """The cartridge's long test's own BSS page as it starts (diag-memtest-cart's BSS label)."""
+    path = BUILD / 'diag-memtest-cart.lab'
+    return next((int(p[1], 16) for p in (ln.split() for ln in path.read_text(encoding='latin-1').splitlines())
+                 if len(p) == 3 and p[2] == 'BSS'), 0) if path.exists() else 0
+
+
 def membss(xl):
     """diag-16k-memtest's copy B's BSS page, where the long test runs from
     at a pass's end (BOUNCE: copy A's BSS label plus the distance to copy B,
@@ -852,6 +859,17 @@ CHECKS = {
                     ['--stuck', '%04X-%04X:1:1' % (membss0(), membss0() + 0x100)],
                     [('ev', 0, 20, 0xD01A, 0x34, 'min', 1), ('ev', 0, 20, 0xD200, 144, 'min', 1),
                      ('ev', 0, 20, 0xD201, 0xA8, 'min', 3), (20, '!PASSES 1')]),
+    # ... ruling FW-2: the cartridge's long test too. Its BSS page's bit
+    # sticks from 55 s, after the suite's RAM test (--stuckat; the suite's
+    # font copy is in that RAM, so its text is unreadable from then: the walk
+    # by keys at their times, not by the screen: SPACE at 80 s from test 1's
+    # result, up from 72 s, to the menu, 9 at 84 s): the same halt as the
+    # long test starts, never a pass counted
+    'mem-bss-bad-cart': ('diag-cart-8mbit.car',
+                         ['--kb', f'{GO8M_KEY},21:80,30:84', '--stuck',
+                          '%04X-%04X:1:1' % (cmembss0(), cmembss0() + 0x100), '--stuckat', '55'],
+                         [('ev', 84, 100, 0xD01A, 0x34, 'min', 1), ('ev', 84, 100, 0xD200, 144, 'min', 1),
+                          ('ev', 84, 100, 0xD201, 0xA8, 'min', 3), (100, '!PASSES 1')]),
     # the long test on a 16K 600XL (no RAM under the OS): it runs (item 3)
     'mem-600xl': ('diag-16k-memtest.cas', ['--xl', '--ram', '0x4000'],
                   [(60, 'PASSES 1'), (60, '!B4 ')]),
@@ -1979,10 +1997,12 @@ CHECKS = {
 # their times as from the program's start, as they were measured; _late adds the load to
 # each: an assert's times (a window from 0 stays from 0) and the presses' in the options
 # (--key, --kb, --con, --joy; one held from 0 stays)
-# (The ROM tape's 88.7: 83.8 until the final review's fix wave, whose bounded waitrel, 49 bytes,
-# took its program 13 bytes over a page: 36 records for 34, 2 x 2.46 s more; test 1's result
-# from 94.4 s, measured on that wave's bench pass.)
-PARTOFF = {'diag-8k-01-ram.cas': 95.4, 'diag-8k-02-rom.cas': 88.7, 'diag-8k-03-input.cas': 89.1}
+# (The ROM tape's was 88.7 in the final review's fix wave's first form, whose bounded waitrel, 49
+# bytes in the program, took it 13 bytes over a page: 36 records for 34. With ruling FW-1 the
+# time-out's code is in low RAM, the program 28 bytes shorter: 34 records and 83.8 again (its
+# start part two records longer for wrlow: test 1's result from 89.4 s, measured, inside every
+# window as it is).)
+PARTOFF = {'diag-8k-01-ram.cas': 95.4, 'diag-8k-02-rom.cas': 83.8, 'diag-8k-03-input.cas': 89.1}
 
 
 def _late(off, args, want):
@@ -2018,6 +2038,18 @@ def _nostop(screens, events, out):
     return [] if sr == '00' else [f'STOPREQ {sr} at the end, not 00 (a stop from the bus)']
 
 
+# Ruling FW-1 on the tapes (the cartridge's: deadtest.py's wr-stuck-*): an input stuck after the
+# start test is dropped at waitrel's time-out (5.2 s here), alone, INSTAT and INOK peeked at the
+# end. wr-stuck-8k02: the 8K ROM tape's program (a part: wrdrop in low RAM, WRLOW, which its
+# start part put there), START from 95 s, at its end's result (from 89.4 s: the test again):
+# the console keys dropped, START named (INOK $0D). wr-stuck-8k05: the 8K sound tape (WRSAMP:
+# its start test's sample again), START from 105 s: INSTAT's console bit held ($2D), INOK $0D.
+# wr-stuck-16k03: the 16k hello tape (wrdrop in the image), the same
+CHECKS.update({
+    f'wr-stuck-{k}': (f'{stem}.cas', ['--con', f'START:{t}:999', '--bss', controls.bssof(stem)] + controls.PEEK,
+                      [('fn', t + 15, functools.partial(controls._status, st, 0x0D, 0, False, None))])
+    for k, stem, t, st in (('8k02', 'diag-8k-02-rom', 95, 0x0F), ('8k05', 'diag-8k-05-sound', 105, 0x2D),
+                           ('16k03', 'diag-16k-03-hello', 190, 0x0F))})
 _3W = controls.checks('carttest')
 assert not set(_3W) & set(CHECKS)
 CHECKS.update(_3W)

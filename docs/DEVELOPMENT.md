@@ -6530,39 +6530,62 @@ times (`_late`).
 
 **The final review's fix wave** (2026-12-21; rulings T9b-1, T9b-2,
 FR-1 to FR-4 in the plan's ledger):
-- **Every wait for release is bounded** (T9b-1; `report.asm`'s `waitrel`).
-  It loops on `rdfn` until the console keys, the sticks' directions
-  (`JPREV`: of the ports it reads) and every key are up, as before, but
-  counts its looks in `SLATCH` and `AUTON` (both 0 at its end anyway; so
-  `AUTON` is cleared in every image now, not `RPAUTO`'s alone): `WR_N`
-  (52) x 256 looks of about 175 cycles, 1.3 s with the screen off or no
-  ANTIC, 2.0 s under a text screen's DMA; no `WSYNC`, no frame clock. What
-  is still down then is stuck, or its chip went after the boot's probe:
-  one group a time-out, a stick's direction first (both sticks: `INOK`
-  bit 2 off, `INSTAT`'s held bits 6 and 7, `STK1 STK2`), else a console
-  key (bit 1 off, bits 3-5, `START SELECT OPTION`), else the keyboard (bit
-  0 off, bit 7, `KEY`); the RAM test's row 21 names it. `ntpart` takes
-  those names for held, not out, so tests 2, 3 and 4 still run and find
-  the stuck input. It waits on a stick now (it didn't: a direction counts
-  once), so a go-on by the stick comes at its release, as a key's does.
-  The cartridge's bank 0 had 20 bytes for the 49: its `waitrel` is a stub
-  in low RAM (`$0600`, as `chips` and `inboot`) into test 2's bank's
-  (`WRAT`, `build.py`), the same BSS, 15 bytes to the good. Room for it
-  That bank's font copy has the hint rows' arrows now (they were $FF
-  there: solid blocks on the summary's rows while a press was down in
-  bank 0's wait, `go-xl-romtrap`'s `font:` line in the wave's first bench
-  pass). The 8K ROM tape's program is a page longer for the 49 bytes (13
-  over): 36 records for 34, 4.9 s more tape (`carttest.py`'s `PARTOFF`).
-  Room elsewhere, by leaving out what an image can't run: the boot disk's
-  VIDEO piece and the 8K video tape take `ntpart`'s test 7 alone (`NT7`:
-  the other tests' tables out); a tape's or disk's `held` reads no
-  dead-test hand-off (`ROM` only: `INSTAT`'s bits 4 and 5, the `CONSOLE`
-  name); the system tapes' start test doesn't sample fire (`NOFIRES`,
-  below). Free after it: RAM8 16 bytes, VIDEO 35, the 8K sound tape 5, the
-  8K memory test's program 0, the cartridge's bank 0 35 before its font.
+- **Every wait for release is bounded** (T9b-1, and FW-1 on it: 8 s;
+  `report.asm`'s `waitrel`). It loops on `rdfn` until the console keys,
+  the sticks' directions (`JPREV`: of the ports it reads) and every key
+  are up, as before, but counts its looks in `SLATCH` and `AUTON` (both 0
+  at its end anyway; so `AUTON` is cleared in every image now, not
+  `RPAUTO`'s alone): `WR_N` (208) x 256 looks of about 175 cycles, 5.2 s
+  with the screen off or no ANTIC (and in the simulator, which steals no
+  DMA cycles), 8 s under a text screen; no `WSYNC`, no frame clock. (The
+  wave's first form was 2 s, as the start test's wait, T2b-3, which stays:
+  too short for a hand that lingers.) It waits on a stick now (it didn't:
+  a direction counts once), so a go-on by the stick comes at its release,
+  as a key's does. At the time-out **`wrdrop`** (`common/wrdrop.asm`):
+  only what is down is dropped and named for the RAM test's row 21: a
+  stick by its own port (`INSTAT`'s trust bit 2 or 3 to its held bit 6 or
+  7; `INOK` bit 2 off with neither port read), the console keys (`INOK`
+  bit 1 off, the keys down in bits 3-5), the keyboard (bit 0 off, bit 7);
+  then **the friendly warning** (`pew`: `insamp.asm`'s three shots).
+  `ntpart` takes those names for held, not out, so tests 2, 3 and 4 still
+  run and find the stuck input.
+  Where it is (143 bytes; 49 was already too much for five images):
+  - in the image, after `waitrel`: the cartridge's banks 1, 2, test 2's
+    and test 7's, and the one-part tapes with the room;
+  - **in low RAM, `WRLOW` ($0320-$03BF**: the OS's handler table and
+    IOCBs, CIO's alone, which nothing here calls; below the retry's
+    masks): `common/wrlow.asm`, assembled with the BSS page its callers
+    share. The boot disk's sectors copy `wrlow-disk.bin` down (`disk/
+    boot.asm`: its start moved behind the loader's table in page 7, for
+    the room in page 6), and every piece but the long test calls it; an 8K
+    tape's start part copies `wrlow-parts.bin` (`boot.asm`'s `lw_c3`) for
+    its program (and the disk set's copies). The pieces and programs are
+    28 bytes shorter than with the first form's drop in them: the 8K
+    memory test's program has 28 free (0), VIDEO 63, RAM8 44; the start
+    parts of `diag-8k-01-ram`, `-02-rom` and `-memtest` are two records
+    longer (the ROM tape's program is back to 34: its 36 of the wave's
+    first pass);
+  - **`WRSAMP`**: where the start test is in the image and room is short
+    (the 8K sound tape, 12 bytes free; the long tests, whose 1K-aligned
+    font a few bytes more push a block on), the time-out runs the start
+    test's sample again (`insamp.asm`'s `ib_go`, over the groups trusted
+    now): the same drop, names and warning, 24 bytes;
+  - the cartridge's bank 0 (20 bytes free): its whole `waitrel` is a stub
+    in low RAM (`$0600`, as `chips` and `inboot`) into test 2's bank's
+    (`WRAT`, `build.py`), the same BSS. That bank's font copy has the hint
+    rows' arrows now (they were $FF there: solid blocks on the summary's
+    rows while a press was down in bank 0's wait, `go-xl-romtrap`'s
+    `font:` line in the wave's first bench pass).
+  Room made besides, by leaving out what an image can't run: the boot
+  disk's VIDEO piece and the 8K video tape take `ntpart`'s test 7 alone
+  (`NT7`); a tape's or disk's `held` reads no dead-test hand-off (`ROM`
+  only: `INSTAT`'s bits 4 and 5, the `CONSOLE` name); the system tapes'
+  start test doesn't sample fire (`NOFIRES`, below).
   `wr-stuck-start`, `-key`, `-stick` (stuck from 40 s, at the RAM summary:
   bank 0's stub; BASE: the wait for good, the stick going on undropped),
-  `wr-stuck-start-t1` (at test 1's result: bank 1's own).
+  `wr-stuck-start-t1` (bank 1's own), `wr-held-3s` (held 3 s and let go:
+  nothing dropped, no warning), `wr-held-9s` (SELECT: dropped, warned,
+  named alone); `disktest.py`'s `wr-stuck-start` (`WRLOW`).
 - **All three console keys down, and a stick's left with its right or up
   with its down, are no press** (`rdfn`'s tables `rf_con`, `rf_c2`,
   `rf_dir`: those entries 0, no code). They are what a 400/800's empty
@@ -6620,8 +6643,10 @@ FR-1 to FR-4 in the plan's ledger):
   function's three ways whatever `INOK` says, and row 21's `HELD:` says
   what is dropped; the dead test's rows name only the ways read now. No
   code.
-- **The 16K long test checks its own BSS page first** (T9b-2;
-  `boot.asm`, `BOUNCE`): the page above its image, which nothing had
+- **The long test checks its own BSS page first** (T9b-2, and FW-2: the
+  cartridge's and the boot disk's too, which get the halt's 40 bytes;
+  `boot.asm`, `BOUNCE`; `mem-bss-bad`, `mem-bss-bad-cart`, `disktest.py`'s
+  `mem-bss-bad`): the page above its image, which nothing had
   tested and the reporter keeps its return addresses in. Every byte takes
   $55 and $AA, no stack, no RAM; a miss is the tape's RAM halt
   (`signals.txt`'s row 11: red, the low tone on and off), not a silent

@@ -181,7 +181,9 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: mai
                NONOTE=1)),
          ('system', 'diag-8k-04-ports', ['main.asm'],
           dict(P2, **S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
-         ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1)),
+         ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1,
+                                                           WRSAMP=1)),   # (report.asm's waitrel:
+         #   its time-out by the start test's sample, in the image: 5 bytes free)
          ('system', 'diag-8k-06-video', ['main.asm'],     # (as before: no PIACHK)
           dict(P2, **S8, TAPENO=6, WANT_GTIA=1)),
          ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
@@ -354,6 +356,8 @@ def low_block():
     """The 8K tapes' block for low RAM (src/common/low.asm: the next part's
     loader and the start test), which each start part has in its image: a
     tape's, build/low-tape.bin, and the disk set's copies', low-disk.bin."""
+    mads('common', 'wrlow.asm', BUILD / 'wrlow-parts', {'WLPARTS': 1})   # (the wait for release's
+    #   time-out in low RAM: the parts' BSS; the boot disk's: build_disk)
     mads('common', 'low.asm', BUILD / 'low-tape', {})
     mads('common', 'low.asm', BUILD / 'low-disk', {'DSKLD': 1})
 
@@ -1999,6 +2003,7 @@ def make_disk(out, bins):
     pieces = {n: Path(b).read_bytes() for n, b in bins.items()}
     tab = mkatr.layout(pieces)
     (BUILD / 'disktab.asm').write_text(mkatr.disktab(tab))
+    mads('common', 'wrlow.asm', BUILD / 'wrlow-disk', {})   # (wrdrop.asm in low RAM, the pieces' BSS)
     mads('disk', 'boot.asm', BUILD / 'disk-boot', {})
     mkatr.atr(out, (BUILD / 'disk-boot.bin').read_bytes(), pieces, tab)
     return Path(out)

@@ -174,6 +174,9 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; own start test's (inset). Then the sample (insamp.asm)
 			; drops what is held now and sets INOK from it. AIABAD's
 			; entry 14 (as PIABAD its 15): tape 2's R keeps both
+WRLOW	= $0320		; the wait for release's time-out, in low RAM for the boot
+			; disk's pieces and the 8K tapes' parts (wrlow.asm)
+WRLEN	= $A0		; (its room: to the masks below; boot.asm's copies)
 DLOKK	= $03C0		; the boot disk's loader's retry (disk/dload.asm's dl_in:
 DLOKC	= $03C1		; SPACE, START, a stick's right, the three-ways plan's
 DLOKS	= $03C2		; Task 7): each way's mask, which a piece's start test

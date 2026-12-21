@@ -91,6 +91,8 @@ NPAT	= *-pats
 
 	icl '../common/lib.asm'
 
+wlsrc	ins '../../build/wrlow-parts.bin'	; (wrlow.asm at WRLOW: boot.asm's lw_c3)
+wllen	= *-wlsrc
 ; The block for low RAM (low.asm, assembled at LOWAT: build.py), which
 ; boot.asm copies down once low RAM passed: $0480-$07FF.
 lowsrc

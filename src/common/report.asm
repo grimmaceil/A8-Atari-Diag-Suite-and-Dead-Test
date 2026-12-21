@@ -1138,24 +1138,21 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 ; is there: a count to going on by itself stops, AUTON 0; tnoin's and
 ; yesno's start from it.) A group INOK doesn't trust is not waited on (the
 ; flow-first plan's Task 17, F4).
-; Never for long (ruling T9b-1, 2026-12-21: every wait for release is
-; bounded, as the start test's, T2b-3): WR_N x 256 looks, counted in SLATCH
+; Never for ever (ruling T9b-1, 2026-12-21, and FW-1 on it: 8 s, not the
+; start test's 2: a person rarely holds a button that long once it has
+; acted, a stuck one is still caught): WR_N x 256 looks, counted in SLATCH
 ; and AUTON (both 0 at the end anyway; each look rdfn and this loop, about
-; 175 cycles: 1.3 s with the screen off or no ANTIC, 2.0 s under a text
+; 175 cycles: 5.2 s with the screen off or no ANTIC, 8 s under a text
 ; screen's DMA; nothing but the CPU asked: no WSYNC, no frame clock). What
-; is still down then is stuck, or its chip went after the boot's probe (a
-; 400/800's empty bus reads CONSOL's and port A's lines down for good: with
-; GTIA or the PIA lost in the RAM test this loop never ended, 9b's five
-; FAILs): its group is read no more, and the RAM test's row 21 names it
-; (tape1's held): a stick's direction, both sticks (INOK bit 2 off;
-; INSTAT's bits 6, 7: STK1 STK2); else a console key, the console keys
-; (bit 1 off; bits 3-5: START SELECT OPTION); else the keyboard (bit 0 off;
-; bit 7: KEY). One group a time-out: another down as well is the next
-; wait's. So a lost chip may act once (the ruling: a false press, the RAM
-; test skipped, shown as RAM NOT TESTED), and nothing waits on a line that
-; never comes up. The tests still run on a dropped group (ntpart: its names
-; say held, not out), so test 2, 3 or 4 finds the stuck input. Uses A, X, Y
-; and INB.
+; is still down then is stuck, or its chip went after the boot's probe:
+; only its group is read no more, named for the RAM test's row 21, with
+; the friendly warning (wrdrop.asm; in this image, or in low RAM, WRLOW,
+; for the boot disk's pieces and the 8K tapes' parts; WRSAMP, build.py:
+; the 8K sound tape, 5 bytes free, runs its start test's own sample again,
+; insamp.asm's ib_go, in its image: the groups it trusts looked at 32
+; times, those down dropped, named and warned of the same way). The tests
+; still run on a dropped group (ntpart: its names say held, not out), so
+; test 2, 3 or 4 finds the stuck input. Uses A, X, Y, INB and MTMP.
 ;   The cartridge's bank 0 (WRAT: build.py, test 2's bank's waitrel; the
 ; bank has no room for the loop): by a stub in low RAM, as its chips and
 ; inboot go to that bank (stage2.asm's CKAT; this bank's code is gone
@@ -1174,7 +1171,15 @@ wq_src	sta $D500+CHIPBK	; test 2's bank in
 wq_len	= *-wq_src
 WQAT	= $0600			; low RAM (tested; stage2.asm's CKAT, done with)
 	.else
-WR_N	= 52
+	.ifdef BOUNCE		; (the long tests: the start test is in the image,
+WRSAMP	= 1			; as the 8K sound tape's; the cartridge's, with
+	.endif			; wrdrop, grew a 1K block for its font's place)
+	.ifdef PARTS		; (wrdrop in low RAM: wrlow.asm)
+WRLOWU	= 1
+	.elseif [.def DISK] .and [.not .def BOUNCE]
+WRLOWU	= 1
+	.endif
+WR_N	= 208
 waitrel	ldx #KD_NONE
 	jsr rdfn
 	ora JPREV
@@ -1191,19 +1196,22 @@ wr_dn	inc SLATCH
 	lda AUTON
 	cmp #WR_N
 	bcc waitrel
-	ldy #$81		; the time-out: Y the bits INOK loses and gains:
-	lda INB			; the keyboard's,
-	beq wr_j
-	ldy #$3A		; the console keys',
-wr_j	lda JPREV
-	beq wr_e
-	lda INSTAT		; or the sticks'
-	ora #$C0
-	sta INSTAT
-	ldy #4
-wr_e	tya
-	eor INOK
+	.ifdef WRSAMP		; the time-out: the start test's sample again,
+	lda INOK		; the names it had kept
+	and #$F8
+	pha
+	lda INSTAT
+	and #$0F
 	sta INOK
+	jsr ib_go
+	pla
+	ora INOK
+	sta INOK
+	.elseif .def WRLOWU
+	jsr WRLOW
+	.else
+	jsr wrdrop
+	.endif
 wr_x	lda #0
 	sta SLATCH
 	sta AUTON
@@ -1212,6 +1220,9 @@ wr_x	lda #0
 	sta IRQEN		; prompt's; arm, yesno and the menu clear it too)
 	lda #0
 	rts
+	.if [.not .def WRSAMP] .and [.not .def WRLOWU]
+	icl '../common/wrdrop.asm'
+	.endif
 	.endif
 
 ; scrtoggle: text results <-> full-screen flashes (ANTIC off, easier to

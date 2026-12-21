@@ -52,7 +52,7 @@ entry	sei
 	icl '../common/machtest.asm'
 	.endif
 
-	.ifdef NEEDPG
+	.if [.def NEEDPG] .or [.def BOUNCE]
 ; Too little RAM for this tape (NEEDPG pages; build.py): the OS loaded part
 ; of the image into RAM that isn't there, so nothing past this point can
 ; run. The OS sized the RAM at power-on (RAMTOP, $6A: a cartridge counts
@@ -66,8 +66,12 @@ entry	sei
 	.if [AUD_ON^AUD_OFF]<>8 .or [AUD_ON&7]<>0 .or [AUD_OFF&7]<>0
 	.error "rm_tone: AUD_ON and AUD_OFF must differ only in bit 3, bits 0-2 clear"
 	.endif
+	.ifdef NEEDPG
 	lda $6A
 	cmp #NEEDPG
+	.else			; (the cartridge's and the boot disk's long test:
+	sec			; no RAM size asked, their suite ran in it; the
+	.endif			; halt is here for their BSS page's check, below)
 	bcs rm_ok
 rm_red	lda #C_RED
 	sta COLBK
@@ -96,7 +100,9 @@ rm_wx	sta WSYNC
 	beq rm_tone
 rm_ok
 	.ifdef BOUNCE
-; The long test's own BSS page first (ruling T9b-2, 2026-12-21): the page
+; The long test's own BSS page first (ruling T9b-2, 2026-12-21; FW-2: the
+; cartridge's and the boot disk's too, their suite's RAM test's verdict on
+; that page notwithstanding: it may be skipped, or the page gone since): the page
 ; above its image, which nothing has tested and everything from here keeps
 ; its state in (the reporter's return addresses among it: with a bit of the
 ; page stuck the program hung silent at its first call back, 9b's
@@ -591,6 +597,11 @@ lw_c2	lda lowsrc+$300,x
 	sta LOWAT+$300,x
 	inx
 	bpl lw_c2
+	ldx #wllen		; and the wait for release's time-out (wrlow.asm,
+lw_c3	lda wlsrc-1,x		; WRLOW: every part's waitrel calls it there)
+	sta WRLOW-1,x
+	dex
+	bne lw_c3
 	.endif
 	.ifdef PARTS
 	jsr LINSET

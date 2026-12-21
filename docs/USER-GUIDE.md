@@ -82,16 +82,17 @@ fails it as stuck.
 
 **Let go of a key once it has acted.** After a press is taken the
 diagnostic waits for the key, console key or stick to be let go before it
-shows the next screen. It waits about two seconds at most (since the
-build after v0.16.28; before, for ever, so a key that stuck, or a chip
-that died, in the middle of a run stopped everything). An input still
-down then is taken for stuck: its group (the keyboard; START, SELECT and
-OPTION; the sticks) is ignored from then on, the other ways still answer,
-and the RAM test's row 21 names it (`HELD: KEY`, `HELD: START SELECT
-OPTION`, `HELD: STK1 STK2`) the next time that screen shows. The tests of
-those inputs (2, 3 and 4) still run, and find the stuck one. So don't
-hold a key down for seconds once the screen has answered; switch off and
-on to have everything read afresh. Two things no real hand does are
+shows the next screen. It waits about eight seconds at most (five with
+the screen off; since the build after v0.16.28; before, for ever, so a key
+that stuck, or a chip that died, in the middle of a run stopped
+everything). An input still down then is taken for stuck: you get the
+same friendly warning as at the start (the screen orange, three "pew"
+beeps), and only what is down is ignored from then on (the keyboard; the
+console keys; the stick in that port), the other ways still answer, and
+the RAM test's row 21 names it (`HELD: KEY`, `HELD: SELECT`, `HELD: STK1`)
+the next time that screen shows. The tests of those inputs (2, 3 and 4)
+still run, and find the stuck one. Switch off and on to have everything
+read afresh. Two things no real hand does are
 never a press at all: START, SELECT and OPTION all down together, and a
 stick's left with its right or up with its down (that is a chip that
 stopped answering, not a press).
@@ -2018,9 +2019,10 @@ one long beep, then the closer means the tape didn't load into RAM
 correctly (a bad image checksum; see [When something
 fails](#when-something-fails)),
 and only a low beep (220 Hz), on and off (on the console speaker too),
-means it needs more RAM than the machine has; from `diag-16k-memtest` it
-can also mean the page of RAM the test keeps its own notes in is bad
-(since the build after v0.16.28; before, it hung there, silent).
+means it needs more RAM than the machine has; from the long memory test
+(`diag-16k-memtest`, the cartridge's and the boot disk's line 9) it means
+the page of RAM the test keeps its own notes in is bad (since the build
+after v0.16.28; before, it hung there, silent).
 
 The test numbers are the same on every tape, disk and the cartridge: 0
 RAM, 1 ROMs, 2 keyboard, 3 console keys, 4 joysticks, 5 paddles, 6 POKEY,
@@ -3060,9 +3062,10 @@ blaming a chip.
     it was in: see [The crumbs](#the-crumbs), and silent) partway through
 - **Red border and the low tone on and off, right after loading:** not a
   fault. The tape needs more RAM than the machine has; use a smaller set.
-  From `diag-16k-memtest` on a machine that has the RAM it is a fault:
-  the page just above the program (about $2A00), where the test keeps its
-  own counts, has a bad bit, so it can't run there. Use `diag-16k-01-ram`
+  From the long memory test (`diag-16k-memtest`, or line 9 of the
+  cartridge or the boot disk) on a machine that has the RAM it is a fault:
+  the page just above the program (about $2A00 to $2C00), where the test
+  keeps its own counts, has a bad bit, so it can't run there. Use `diag-16k-01-ram`
   (or the 8k RAM tape) to find the chip.
 - **A tape or disk that won't load at all**, or a BOOT ERROR: first load
   it again (one failed load means nothing). If it fails every time, it

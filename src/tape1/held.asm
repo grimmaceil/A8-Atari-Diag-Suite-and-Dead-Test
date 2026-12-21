@@ -2,7 +2,7 @@
 ; bank's room is, $BE28-$BEFF: the flow-first plan's Task 17; a tape's and
 ; a disk's RAM test, its Task 19): the RAM test's row 21 HELD: and every
 ; input the start found held, or a wait for release since (report.asm's
-; waitrel, ruling T9b-1) found still down (F4, C18's line; common/
+; waitrel, wrdrop.asm: rulings T9b-1, FW-1) found still down (F4, C18's line; common/
 ; insamp.asm, the cartridge's test 2 bank's inboot, a tape's or disk's
 ; inset): the keys seen down, INOK bits 3-7 START, SELECT, OPTION, FIRE,
 ; KEY (fire is named and no more: it acts on no prompt, so one held drops
@@ -16,7 +16,7 @@
 ; now CONSOLE (the dead test names which, its row 13; only the group's bit
 ; is handed over). The row's longest is 38 columns (HELD: SELECT OPTION
 ; FIRE KEY STK1 STK2: all three console keys down is P_GTIA failing, none
-; of them read; by waitrel START SELECT OPTION KEY STK1 STK2, 39). None
+; of them read, and no press to waitrel). None
 ; held: nothing. Uses A, X, Y and INB (inputs' byte: none is read
 ; meanwhile).
 held	lda INOK
