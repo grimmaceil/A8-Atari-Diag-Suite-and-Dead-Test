@@ -17,6 +17,9 @@
 ; SKIPKEY's keyboard latch (boot.asm's entry: S skips the RAM test) on
 ; again. Then the groups held now (insamp.asm: the sample and the friendly
 ; warning). Uses A, X, Y, INB and MTMP.
+; The cartridge's long memory test (CART without DISK; the three-ways plan's
+; Task 6) trusts a group only if the suite that loaded it did too (INSTKP):
+; its sticks' trust is the suite's P_PIAF's, this image having no PIACHK.
 inset	ldy #$0C
 	.ifdef PIACHK
 	lda PIABAD
@@ -30,7 +33,13 @@ is_k
 is_g	P_GTIA is_t
 	iny
 	iny
-is_t	sty INSTAT
+is_t
+	.if [.def CART] .and [.not .def DISK]
+	tya			; the cartridge's long memory test: only the groups
+	and INSTKP		; its suite trusted too (hw.asm's INSTKP: the dead
+	tay			; test's hand-off, carried on; a group it found held
+	.endif			; was told there: no warning again here)
+	sty INSTAT
 	sty INOK		; (insamp's: the groups to look at)
 	.ifdef SKIPKEY
 	lda #$40

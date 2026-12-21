@@ -53,9 +53,13 @@
 ;   yellow border    an intermittent error has been seen
 ;   red border       solid errors only
 ;   bright pulse     end of a pass
-; Any key, START, SELECT, OPTION or fire stops after the pass in progress;
-; then the summary, and the beep code for every bank with a bad bit (steady
-; yellow between repeats when all of them were intermittent).
+; SPACE, START or a stick's right stops after the pass in progress (INOKS:
+; the three ways, each read only while its chip answers; the cartridge's too
+; since the three-ways plan's Task 6, its image two banks for it, its start
+; test's groups those its suite trusted as well: inset.asm, hw.asm's INSTKP.
+; NOINOK, the 8k tape: any key, START, SELECT, OPTION or fire); then the
+; summary, and the beep code for every bank with a bad bit (steady yellow
+; between repeats when all of them were intermittent).
 ; PIACHK (D3's FX9; diag-16k-memtest and the boot disk's, not the
 ; cartridge's): the PIA its boot found bad (boot.asm's piachk, PIABAD; the
 ; machine line FOUND: ? (PIA BAD)) is a fault (D3's R72, G10): the border
@@ -1600,7 +1604,11 @@ s_stop	dta d'KEY: END AFTER PASS',$FF
 	.ifdef NOXL
 s_use16	dta d'XL/XE: USE DIAG-16K-MEMTEST',$FF
 	.endif
+	.ifdef INOKS		; (over s_stop, all of it: its three ways make it
+s_stopping dta d'ENDING AFTER PASS            ',$FF	; 29 columns; it left AFTER PASS
+	.else			; twice on the row)
 s_stopping dta d'ENDING AFTER PASS  ',$FF
+	.endif
 s_now	dta d'NOW: ',$FF
 s_low	dta d'LOW RAM',$FF
 	.ifdef BOUNCE

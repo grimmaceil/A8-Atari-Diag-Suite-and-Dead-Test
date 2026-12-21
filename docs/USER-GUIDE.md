@@ -58,9 +58,10 @@ keyboard key (POKEY), one console key (GTIA) and one stick direction, on
 either stick (the PIA). So a dead chip never traps you: the other two still
 answer. Nothing else acts on a prompt: not "any key", not fire, not the
 paddles. The cartridge's dead test takes them the same way on its results
-(see [The keys on a fault](#the-dead-test)). (Its lines one at a time
-after a fault with no RAM, the 8K standalone dead test and the images
-named at the end of this section still read their keys the older way: see
+and on its lines one at a time (see [The keys on a fault](#the-dead-test)),
+and so does the 8K standalone dead test for its two functions, the code
+again and the screen off (it has nothing to go on to). (The images named
+at the end of this section still read their keys the older way: see
 below.)
 
 | Function | Key | Console | Stick (1 or 2) |
@@ -150,16 +151,16 @@ The cartridge's chip check before the RAM summary asks again, and drops
 the keys of a chip it finds bad from then on (with no picture GTIA's
 console port not answering is GTIA BAD); the memory test stops reading
 the keyboard once POKEY stops answering (so a POKEY lost in a pass
-doesn't stop it). Images with no room for this yet read their keys as in
+doesn't stop it). The cartridge's memory test reads only the keys the
+cartridge trusted when it was started (a key or stick the dead test found
+held or bad stays ignored there), and back at the menu the same ones are
+still ignored. Images with no room for this yet read their keys as in
 version 0.16.26 (any key goes on, fire is START, a stick's down and up are
 SELECT and OPTION; a 400/800 with GTIA out reads START held there, and the
 screen waits): `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
 `diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest` (tape and
 disk), the boot disk's RAM test on an 8K machine (its menu's piece then
-asks the chips) and its ROM test's piece (test 1's result), the
-cartridge's memory test, the dead test's lines one at a time (the ROM
-lines after a fault with no RAM: any key goes on there with bank 1 good)
-and the 8K standalone dead test.
+asks the chips) and its ROM test's piece (test 1's result).
 
 ## Starting up
 
@@ -187,7 +188,7 @@ an XL/XE. Switch on with it in drive 1:
    (see [A cartridge in the way](#a-cartridge-in-the-way)).
 2. Tests 1 to 7.
 3. `8`: the results and the final code.
-4. `9 LONG RAM TEST`: the memory test, pass after pass until a key. It
+4. `9 LONG RAM TEST`: the memory test, pass after pass until SPACE, START or right. It
    needs 16K (on less, the line says `NEEDS 16K`). A key at its end goes
    back to the menu, through the start-up without the RAM test (line 0
    shows `SKIPPED`); the other results are gone, as on the cartridge.
@@ -268,9 +269,11 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   64K on an XL/XE) even when the RAM test is skipped, and the RAM test
   tests that 8K too, with a fault there reported in bank 3.
 - **Line 9, the memory test,** copies itself into RAM and switches the
-  cartridge off while it runs, so it tests all of the RAM. At its summary
-  a key (other than T) switches the cartridge back on and returns to the
-  menu. The earlier results are gone by then (the test used that RAM), and
+  cartridge off while it runs, so it tests all of the RAM. SPACE, START
+  or a stick's right ends it after the pass in progress (the bottom row
+  says `ENDING AFTER PASS` at the pass's next step); at its summary
+  SPACE, START or right switches the cartridge back on and returns to the
+  menu (T, SELECT or down the tones; F, OPTION or up the flashes). The earlier results are gone by then (the test used that RAM), and
   line 0 shows `SKIPPED`.
 - **The ROM test's `DIAG CART` line** is the cartridge checking each of
   its program banks (the suite's five: the RAM test's, the ROM test's,
@@ -1264,7 +1267,12 @@ cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
 the dead test on its own for any 8K cartridge: the RAM test with no RAM,
 its screen and its beeps. It has no suite to go on to: it tests once and
 stays on its result (a fault's code round after round), and no key goes
-on. Its waits on ANTIC's line counter (VCOUNT)
+on. On a fault its row 22 says `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`: T,
+SELECT or a stick's down (either port) plays the code again from its
+start, and F, OPTION or up turns the screen off while held; each way is
+read only while its chip answers, a held one acts once, and nothing else
+acts (before 0.16 the row said `ANY KEY=GO ON`, though nothing went on,
+and no keyboard key did either). A pass reads no key. Its waits on ANTIC's line counter (VCOUNT)
 aren't counted, as the 8 Mbit cartridge's are (it has no room): with
 VCOUNT stuck the standalone still stops at its first screen and shows no
 result. That is ANTIC's fault, or what feeds it, not a dead machine; the
@@ -2791,7 +2799,8 @@ doesn't.
 
 ### Memory test (line 9)
 
-The memory test (a burn-in) repeats the RAM tests until you press a key:
+The memory test (a burn-in) repeats the RAM tests until you press SPACE,
+START or a stick's right (the 8K tape's: any key):
 leave it running for an hour or a day to catch faults that only show when
 the machine is warm. It keeps a clock (`diag-16k-memtest`, the
 cartridge's and the boot disk's count the screen's frames themselves, with
@@ -2866,17 +2875,18 @@ always. With no picture, each pass ends with a red flash and one low note
 note. At the end, with no RAM error, the summary says
 `RAM PASSED  PIA BAD` in place of `ALL PASSED`, and the doom plays, never
 the charge; R keeps the PIA's result for the next run. (The cartridge's
-long memory test has no room for the PIA check: it names the machine as
-before.)
+long memory test has no PIA check of its own: it names the machine as
+before, and reads the sticks only where the cartridge's own start found
+the PIA good.)
 
 ![Memory test summary](img/memtest-02-summary.png)
 
 1. The passes done, the time and the result. Under the log, what to do
    (`FIX SOLID FIRST`, or `ALL PASSED`; `RAM PASSED  PIA BAD` with the PIA
    found bad, above). R, START or right starts the memory test again
-   (the boot disk's: SPACE, START or right back to the menu); T, SELECT or
-   down plays the tones again; F, OPTION or up the flashes (the
-   cartridge's: T the tones, any other key the menu).
+   (the cartridge's and the boot disk's: SPACE, START or right back to
+   the menu); T, SELECT or down plays the tones again; F, OPTION or up the
+   flashes.
 2. The log.
 
 The memory test also tests the RAM it runs in:

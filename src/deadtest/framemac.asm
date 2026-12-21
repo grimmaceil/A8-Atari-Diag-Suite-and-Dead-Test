@@ -519,36 +519,18 @@ on_n
 ; RAMOK target: to target (a jmp away) when the RAM passed: bank 1 good,
 ; zero page and the stack with it (S 0: they are inside bank 1's mask).
 ; It reads no PIA (call C1): once the RAM test has set S, a PIA that goes
-; bad can neither open the gate nor shut it. Uses X.
+; bad can neither open the gate nor shut it. Uses X. (Not the standalone's:
+; it never goes on.)
 .macro RAMOK
-	.ifdef STANDALONE	; (it never goes on, and has no room: always "ok")
-	jmp :1
-	.else
 	tsx
 	bne @+
 	jmp :1
 @
-	.endif
 .endm
 
-; ANYKEY target: to target (a jmp away) when a key is down: a keyboard key,
-; START or a joystick button. SELECT and OPTION are not (they have their
-; own jobs). Uses A. The 8K standalone's alone (its bytes, md5 763fc278):
-; the cartridge's banks read each group only after its chip answers
-; (KFN, INLINES and PRESS below: the flow-first plan's Task 13, the
-; three-ways plan's Task 4).
-.macro ANYKEY
-	lda SKSTAT
-	and #4
-	beq @+
-	lda CONSOL
-	and #1
-	beq @+
-	lda TRIG0
-	bne @+1
-@	jmp :1
-@
-.endm
+; (ANYKEY, the 8K standalone's any key, START or fire, read with no chip
+; asked, went with the three-ways plan's Task 6: its tick takes KFN and
+; FNTABS from here, and its own gates: show.asm.)
 
 ; The inputs' groups (the flow-first plan's Task 13; call C5): each read
 ; only after its chip's probe passed at that frame or that beep (probe.asm):
@@ -576,7 +558,8 @@ on_n
 ; from here: romid/rkeys.asm, romid/plain.asm.) Go on: with Y bit 7 (the
 ; go-on lines seen up since, the RAM passed: RAMOK), main.asm's handover.
 ; The code again and the screen off act on a fresh press only: Y bit 6, set
-; when none of their lines is down.
+; when none of their lines is down. (The standalone, show.asm's tick: the
+; code again and the screen off alone, the same lines; it never goes on.)
 
 ; FNTABS: KFN's and INLINES's tables, once in a bank that reads the three
 ; ways, as fnk FNTABS (a macro's own labels stay inside it): fnk, a key's

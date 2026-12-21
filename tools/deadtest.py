@@ -2460,8 +2460,15 @@ def nobit1(t0, t1):
 
 
 # The standalone's md5 with its title row's fill and version masked (D2 of
-# the build-number design): e4ed5e6's build (763fc278 whole), so masked
-STD_MASKED = '6bcf0c47908787d16bb90a3a567ddb75'
+# the build-number design). Re-based on purpose by the three-ways plan's
+# Task 6 (ruling R-3W: every prompt by its three ways, each read only once
+# its chip answers): its tick takes T/SELECT/down for the code again and
+# F/OPTION/up for the screen off behind P_GTIA, P_POKEYQ and the PIA's
+# read-back, any key and fire no longer read; row 22 names them (it said
+# ANY KEY=GO ON, and nothing goes on); the arrows after its font, the
+# tune's tables moved after them, v0.15's NEEDRAM line out. Before: e4ed5e6's
+# build, 763fc278 whole, masked 6bcf0c47908787d16bb90a3a567ddb75
+STD_MASKED = 'd77f207ada0938f674801641572fd694'
 
 
 def standalone_masked(screens, events, out):
@@ -2789,9 +2796,10 @@ CHECKS = {
     # point from 10), at 1 s; the serial's first line is the title with it
     'title-ver': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [(1, carttest.titlerow('#dead#test')), console_is([TITLE], 12)]),
-    # the standalone (diag-deadtest.car) as e4ed5e6 built it, but for its
-    # title row's version (D2): row 0's 30 bytes after ' DEAD TEST' (the
-    # fill and the version) set to $80, its md5 (no simulator run)
+    # the standalone (diag-deadtest.car) as the three-ways plan's Task 6
+    # built it (STD_MASKED's note), but for its title row's version (D2):
+    # row 0's 30 bytes after ' DEAD TEST' (the fill and the version) set to
+    # $80, its md5 (no simulator run)
     'static_standalone_masked': (None, [], [('fn', 0, standalone_masked)]),
 
     # stage B, the RAM test with no RAM: its results, the store (the
@@ -8415,11 +8423,11 @@ PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.|(TKEYS\d+\.)?WAYS3\d+\.)?P_PIAF\d+
              (r'RD_SET$', 'W1'), (r'C_PK$', 'W1'),
              (r'STAGEB$', 'W2-W4'), (r'C(1|23|3|21)[BC]$', 'W5'), (r'C(1|3)U$', 'W6'),
              (r'SB_8F$', 'sbdone'), (r'RA\.(RMACH|MACHTEST\d+\.)', 'W8'), (r'RA\.(MXL|MX_P)$', 'W9'),
-             (r'(TK_O|TK_L|INLINES\d+\.IL_P|SP_SR|SW_SR|LIVE\d+\..*|(TKEYS\d+\.)?WAYS3\d+\.W3_P|S2_HP|S2_HQ3'   # (S2_HQ3: s2_hd's put-back,
+             (r'(TK_L|TK_PA|INLINES\d+\.IL_P|SP_SR|SW_SR|LIVE\d+\..*|(TKEYS\d+\.)?WAYS3\d+\.W3_P|S2_HP|S2_HQ3'   # (S2_HQ3: s2_hd's put-back,
               r'|SQ_KR|SQ_NT|SPK_SIL|SQ_QX|SPK_ND)$', 'W10'),   # after its 256 looks' loop: ruling T2b-1; TK_L,
              #   WAYS3's: a turn's three ways, the reader's bank's (romid/rkeys.asm) and a plain bank's (the
              #   three-ways plan's Task 5: lineshow.asm; the plain show's old rule, no PIA write, gone);
-             #   SQ_KR and INLINES's: the three ways' read (TK_O: the standalone's own tick) (framemac.asm's INLINES: the three-ways plan's Task 4);
+             #   SQ_KR and INLINES's: the three ways' read (TK_L and TK_PA: also the standalone's own tick, the three-ways plan's Task 6) (framemac.asm's INLINES: the three-ways plan's Task 4);
              #   SP_SR, SW_SR: a stick's right between a phrase's words (show.asm's spk_n, spkbank2.asm's sw_s);
              #   SQ_NT, SPK_SIL, SQ_QX, SPK_ND: the speaker's beeps' looks' port A, on and off (spkbank.asm's PAON, PAOFF)
              (r'(SPKF|SF_C)$', 'W11'),

@@ -129,3 +129,12 @@ sw_i	nop
 ; Bit 0 the keyboard trusted, 1 the console keys and fire, 2 stick 1, 3
 ; stick 2; bits 4-7 the same four held (or, a stick, worn) at the sample.
 INSTATO	= $CE
+; INSTKP: the cartridge's suite's status kept across its long memory test
+; (the three-ways plan's Task 6), whose image lies over the suite's BSS page
+; ($0800 up): the loader (cart/ldmem.asm) leaves INSTAT here, in low RAM
+; (tested, and every low RAM test puts each byte back), the long test's
+; start test takes its trusted groups from it (inset.asm: it never reads a
+; group the dead test or the suite found bad or held), and back in the
+; cartridge the boot starts from it (boot.asm), as from the dead test's
+; hand-over. Under tape2's backcart's two marks ($07FE, $07FF).
+INSTKP	= $07FD

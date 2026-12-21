@@ -112,11 +112,11 @@ rm_ok
 				; dead test's hand-over, which filled it this round.
 	lda $07FE		; But back from the long memory test (tape2's
 	cmp #$5A		; backcart: its mark, which tape1/main.asm takes
-	bne clr0		; after this) its image lay over this page, and the
-	lda $07FF		; status went with it: every group its probe passes
-	cmp #$A5		; now, none held, as before Task 2b (the long test
-	bne clr0		; has no room to keep the byte: the plan's Task 6)
-	ldy #$0F
+	bne clr0		; after this) its image lay over this page: the
+	lda $07FF		; status as its loader kept it in low RAM (hw.asm's
+	cmp #$A5		; INSTKP: the three-ways plan's Task 6), so a group
+	bne clr0		; the dead test dropped stays dropped
+	ldy INSTKP
 clr0
 	.endif
 	ldx #0			; clear BSS (absolute,X: no zero page needed;

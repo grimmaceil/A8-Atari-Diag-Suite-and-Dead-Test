@@ -12,13 +12,13 @@
 ; (rdisp): no stack.
 ; Rows: 0 title, 2 zero page, 3 stack, 5-7 banks 1-3, 20 the verdict, 22
 ; the keys (the cartridge: on a pass too, call C14; the standalone: on a
-; fault); the rest blank.
+; fault, its two functions' three ways, text.txt's KEYS); the rest blank.
 	icl 'framemac.asm'
 	icl 'lineshow.asm'	; (C_NONE, PMCOL; KSETUP: the kernel's chip set-up,
 				; shared with the ROM phase's display banks)
-	.ifndef STANDALONE
-	icl 'probe.asm'		; (the standalone has no room for the speaker)
-	.endif
+	icl 'probe.asm'		; (macros: the cartridge's probes; the standalone's
+				; tick takes P_GTIA and P_POKEYQ, and has no room
+				; for the speaker)
 	.if [.not .def STANDALONE] .and [.not .def ROMID]
 	.error "the show bank is the cartridge's (ROMID: the ROM phase) or the standalone's (STANDALONE)"
 	.endif
@@ -34,13 +34,9 @@ OVLOSTF	= 1			; (framemac.asm's OVERVOLT: a failed probe to pialost)
 ; The 8K standalone has no room for the longer closer's code (sk_ctl, the
 ; 15 kHz count): its tables are v0.16's sounds, the file's alternates
 ; closer.v16, doomgap.v16 and passbeep.v16 (mksignals.py's STANDALONE),
-; every note and gap at 64 kHz.
-sk_frq	SG_STD_FRQ
-sk_col	SG_STD_COL
-sk_lnl	SG_STD_LNL
-sk_lnh	SG_STD_LNH
-sk_gpl	SG_STD_GPL
-sk_gph	SG_STD_GPH
+; every note and gap at 64 kHz. (The tables themselves: after its font,
+; main.asm, since the three-ways plan's Task 6: a move, to make room before
+; the font for tick's gates.)
 
 ; TIMERX tlo, thi: POKEY's voices 3 and 4 joined, 64 kHz, counting table
 ; entry X (tlo,x and thi,x): IRQST bit 2 goes to 0 when it runs out (polled;
@@ -148,9 +144,8 @@ sk_gph	SG_SK_GPH
 ; code's end: spdone's quiet wait, rsnd, RS_Y), bit 0 the note (0) or the
 ; gap after it (1). Bit 6 the fresh bit of the code again's and the screen
 ; off's lines (tick: the flow-first
-; plan's Task 13; free before it, call C2; the standalone still sets it at
-; the tune's start, unread, Y_TUNE: its bytes as they were, md5
-; 763fc278).
+; plan's Task 13; free before it, call C2; the standalone's too since the
+; three-ways plan's Task 6).
 ; First (the cartridge) the probes (probe.asm): with POKEY out (not there,
 ; or its timer 4 not running, or its timer 2, the tune's heartbeat since
 ; the flow-first plan's Task 11) the tune and the words, timed on POKEY,
@@ -242,12 +237,9 @@ sh_ovn
 	jmp skind
 
 ; Y_TUNE: Y at the tune's start (show; tk_s's and sd_f's restarts keep bit
-; 7 with it, tk_s's without bit 6, tick's fresh bit): 0; the standalone's
-; $40, its bytes.
-	.ifdef STANDALONE
-Y_TUNE	= $40
-	.else
+; 7 with it, tk_s's without bit 6, tick's fresh bit): 0.
 Y_TUNE	= 0
+	.ifndef STANDALONE
 ; OV_ASK: Y when show asks the kernel's OVERVOLT (frame.asm's fr_ov) before
 ; the tune: position 31's gap and bit 6, which no frame has (no position
 ; reaches 31's gap: RS_Y is position 31's note; tick's fresh bit, Y bit 6
@@ -266,48 +258,88 @@ OV_ASK	= $7F
 ; cartridge: its pass loops, held 15 s a round, until a press; Task 2);
 ; the standalone's pass reads none (it never goes on).
 	.ifdef STANDALONE
-; (The standalone's, its bytes as they were, md5 763fc278: the keys read as
-; they are, a fresh press by Y bit 7; it never goes on.)
+; The standalone's (the three-ways plan's Task 6; before it the keys were
+; read as they are, no chip asked: its bytes of v0.15, md5 763fc278, given
+; up on purpose, ruling R-3W). On a fault two functions, each by its three
+; ways (framemac.asm's table: fnk, fnc), a way read only once its chip
+; answers at this frame:
+;   the code again              T       SELECT   down
+;   the screen off while held   F       OPTION   up
+; No go on: there is no suite here (SPACE, START and right do nothing: their
+; lines, bits 3 and 7, are never looked at). The gates:
+; - the console keys: P_GTIA (its answer in V across the rest: KFN and the
+;   PIA's reads keep V);
+; - the keyboard: P_POKEYQ with IRQEN as it is (the tune's count, bit 2).
+;   No P_TIMER2 beside it (C5's second half: no room): an XL/XE's $FF bus
+;   passes P_POKEYQ, and SKSTAT read from it has bit 2 up, no key down, so
+;   nothing is taken from it; the tune's own count never ends there;
+; - the sticks, both ports: PACTL, bit 2 set for the port (the rest of the
+;   time $D300 is DDRA, bank 1's mask), must read its $3C back (bits 1-5:
+;   bit 0 is zero page's flag, 6 and 7 its interrupt flags), and port A
+;   three times alike. Not P_PIAF (170 bytes, and its bad way leaves DDRB,
+;   bank 2's mask, at the probe's own value: the cartridge then runs the
+;   round in NOPIABK, which the 8K has not): a bus that reads $FF or the
+;   address's high byte fails the $3C at once, a varying one passes about 1
+;   time in 2^21. The standalone's store is the PIA itself, never probed:
+;   with the PIA out its rows read the bus anyway.
+; Both act on a fresh press only (Y bit 6, set with none of their lines
+; down, cleared by the restart: a SELECT held or stuck restarted the code
+; every frame before). No other input acts. A pass reads none (it has
+; nothing to play again and never goes on; row 22 is blank there).
 tick	ISFAULT tk_f
 	jmp snd			; (a pass: no keys)
-tk_f	ANYKEY tk_sd		; any key: on, once released (noted only with the
-	RAMOK tk_rl		; RAM passed, so a failed RAM never goes on)
-	jmp tk_o
-tk_rl	tya
-	ora #$80
-	tay
-	jmp tk_o
-tk_sd	tya
-	bpl tk_o
-tk_o	lda PACTL		; the sticks (port A): up = OPTION, down = SELECT
+tk_q	ldx #0			; (POKEY not answering: no key)
+	beq tk_l
+tk_f	clv			; V: GTIA's console port answers
+	P_GTIA tk_g
+	bit dtop		; (set: dtop's first byte, $70, has bit 6 set)
+tk_g	P_POKEYQ tk_q,1		; (passed: X 0, KFN's none)
+	KFN			; X: the key's function (fnk's index)
+tk_l	lda PACTL		; the sticks: port A's register in,
 	ora #4
 	sta PACTL
-	ldx PORTA
-	lda PACTL
+	lda PACTL		; read back (the gate, above),
+	and #$3E
+	cmp #$3C
+	bne tk_np
+	lda PORTA		; the port three times alike
+	cmp PORTA
+	bne tk_np
+	cmp PORTA
+	beq tk_pa
+tk_np	lda #$FF		; (the PIA not answering: no stick)
+tk_pa	and fnk,x		; the key's lines with them
+	tax
+	lda PACTL		; DDRA back: the store
 	and #$FB
 	sta PACTL
 	txa
-	and #1			; OPTION or up: the screen off while held
-	beq tk_oo
-	lda CONSOL
-	and #4
-	beq tk_oo
-	lda #$22
-	bne tk_od
-tk_oo	lda #0
-tk_od	sta DMACTL
-	txa			; SELECT or down: the code again from the start
-	and #2
-	beq tk_s
-	lda CONSOL
-	and #2
-	bne tk_t
-tk_s	tya
-	and #$80
-	ora #Y_TUNE
+	bvc tk_c
+	ldx CONSOL		; the console keys' (V: P_GTIA passed)
+	and fnc,x
+tk_c	tax			; A and X: the functions' lines
+	and #$33		; the code again's and the screen off's
+	eor #$33
+	bne tk_h
+	tya			; none down: a press from now is fresh (Y bit 6)
+	ora #$40
 	tay
-	jmp skind
-tk_t	jmp snd
+tk_on	lda #$22		; the screen on
+	bne tk_od
+tk_h	tya			; one down: as none, unless fresh
+	and #$40
+	beq tk_on
+	txa
+	and #$22
+	eor #$22
+	beq tk_of		; (not the code again: the screen off)
+	ldy #Y_TUNE		; T, SELECT or down: the code again from the start,
+	jmp skind		; the fresh bit out (until all are let go)
+tk_of	lda #0			; F, OPTION or up: the screen off while held
+tk_od	sta DMACTL
+	jmp snd
+fnk	FNTABS			; (framemac.asm's: a key's lines, the console keys')
+fnc	= fnk+4
 	.else
 ; The cartridge (the flow-first plan's Task 13: each input read only after
 ; its chip answers, at this frame; framemac.asm's groups). The probes, each

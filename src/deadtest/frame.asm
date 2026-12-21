@@ -20,7 +20,7 @@
 ;   DT_*    the text fragments: DT_BLANK, DT_ZP_OK/BAD, DT_STACK_OK/BAD,
 ;           DT_B1_OK/BAD/NONE/OK8, DT_B2_*, DT_B3_*, DT_VERDICT_PASS/FAULT,
 ;           (not STANDALONE) DT_VERDICT_MANY (over-voltage: row 20),
-;           (STANDALONE) DT_KEYS, and DT_NEEDRAM, row
+;           (STANDALONE) DT_KEYS, and (not STANDALONE) DT_NEEDRAM, row
 ;           12's with no RAM: show.asm and romid/turn.asm make it
 ;           DT_BLANK; with NOPIA (NOPIABK) DT_B1_NP, DT_B2_NC, DT_B3_NC;
 ;           the 8 Mbit's show bank, NOPIABK and display banks, in the KEYS

@@ -191,9 +191,10 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: mai
          ('bounce', 'diag-16k-memtest', [], dict(N16, **PIA, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
 # CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines. (Not
-# PIACHK on the cartridge: its image would take a second bank, its font
-# being 1K-aligned, and move every bank number after it; the boot disk's
-# has it.)
+# PIACHK on the cartridge: its PIA-bad end, R72, is not the cartridge's
+# long test's as built, and its sticks are trusted by its suite's status,
+# hw.asm's INSTKP; the boot disk's has it. Its image is two banks since
+# the three-ways plan's Task 6, so room is no longer why.)
 MEMDEFS = dict(BOUNCE=1, BIGSTAGE=1, OWNTEST=1)
 # The cartridge (mkcar.py, src/cart/romsum.asm): the tests run from ROM,
 # one program to an 8K bank (build_car), and need 8K of RAM. Only the long
@@ -539,10 +540,11 @@ def build_car(fast):
     f = {'FAST': 1} if fast else {}
     pre = 'cart8m'                  # (the code banks' names in build/)
     fonts()
-    me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, OWNFONT=1, NOINOK=1, **f),
-                      '', img=True)     # (NOINOK: its image a bank, 31 pages; INOK's reads
-                                        # take 4 more, the 1K font's alignment, and move every
-                                        # bank after it: the flow-first plan's Task 19)
+    me = build_bounce('diag-memtest-cart', dict(MEMDEFS, CART=1, OWNFONT=1, **f),
+                      '', img=True)     # (with INOK's reads, the three ways, since the
+                                        # three-ways plan's Task 6: 35 pages, 4 more for its 1K
+                                        # font's alignment, so two banks from CARMEMBK, and every
+                                        # bank after them one further on, each by its label)
     mempg = -(-len(me[0].read_bytes()) // 256)
     deadbk = CARMEMBK + -(-mempg // CARDATAPG)   # the dead test: after the memory test
     rbanks, rsyms = rid_layout(deadbk)
@@ -2047,7 +2049,7 @@ def frame_report():
 
 # The flow-first plan's Task 19: every image or piece with the reporter
 # (CODEIMGS, report.asm's inputs: every wait reads through it), by build/'s
-# name. NOINOK (TAPES, build_disk, build_car's long memory test: no room)
+# name. NOINOK (TAPES, build_disk: no room)
 # keeps v0.16's reads; each that has INOK sets it at its boot (the
 # cartridge's test 2 bank's inboot; a tape's or disk's inset, display.asm,
 # the boot disk's menu piece on an 8K machine) or takes it from the part

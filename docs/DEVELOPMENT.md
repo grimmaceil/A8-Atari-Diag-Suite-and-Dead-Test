@@ -313,12 +313,14 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   took 173 bytes, and bank 1 had 130 (see [The PIA before the machine
   line (D3's FX9)](#the-pia-before-the-machine-line-d3s-fx9)).
 - **From bank 3:** the long memory test's image (`CARMEMBK`, built with
-  `OWNFONT`: its font in the image), which
+  `OWNFONT`: its font in the image; two banks, 35 pages, since the
+  three-ways plan's Task 6: [The long memory test and the standalone:
+  three ways](#the-long-memory-test-and-the-standalone-three-ways-the-three-ways-plans-task-6)), which
   `src/cart/ldmem.asm` copies to $0800 before switching the cartridge off;
   at its end it switches bank 0 back in and the cartridge skips straight
-  to the menu (two marker bytes at $07FE). After it, from bank 4, the
-  dead test (below). The "hello" sample (`hello_pak`, test 6's) is in the
-  ROM phase's speech bank (`HELLOBK` = `RIDSP`, 80 in this build), from
+  to the menu (two marker bytes at $07FE). After it, from bank 5
+  (`DEADBK`, by its label), the dead test (below). The "hello" sample (`hello_pak`, test 6's) is in the
+  ROM phase's speech bank (`HELLOBK` = `RIDSP`, 25 in this build), from
   `HELLOADR` ($B000) to the bank's end, after the speech bank's code
   (1,465 bytes free between them), played from low RAM. Up to v0.16.16 it
   had a bank of its own, 4, before the dead test's (the bank-budget
@@ -467,23 +469,23 @@ tail):
 | Banks (8 Mbit) | What |
 |---|---|
 | 0-2 | the suite's code |
-| 3 | the long memory test's image |
-| 4-8 | the dead test (above) |
-| 9-19 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
-| 20 | the go bank (`RIDB_GO`, `mkrread.py`'s `gosource`): the first steps of all seven ROM turns, picked by A = the turn's number (BB2, below); `RIDFB_<T>` of each of them. 6,065 bytes, 1,871 free |
-| 21-23 | its other read banks, R0-R2 (`tools/mkrread.py`: the ROM-loop task, below): the units of every ROM turn, the XL/XE turns' shared ones (`XSH`) and the machine test's (`MCH`, R0's first: RIDGO's way in), several to a bank, each picked by A = its number (`RIDB_<unit>` its bank, `RIDU_<unit>` its number; a unit `<T>_<i>`, from `<T>_1` after the go bank). 6,640, 6,190 and 6,736 bytes of 7,936 |
-| 24 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
-| 25 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
-| 26 | the turns' key reader's bank (`romid/rkeys.asm`, `RIDKB`: the three-ways plan's Task 5; what a turn's kernel show reads after each frame, a copy a turn, picked by A = the turn's number; 6,247 bytes) |
-| 27-47 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `plain_banks`: the turns' lines in order, `PLAINLINES`, 11, to a bank, each line with a display list for every set of ways, `PLAINSETS`, 18: 21 banks since the three-ways plan's Task 5, ruling T5-2; seven before, the turns grouped by room). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`) |
-| 48-75 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 28 banks (22 before Task PO: each page's loop for each output, and each start's out rule; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 76 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 77 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 78 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 79 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 80 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
-| 81 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 50 with the reader's bank and the 21 plain banks) |
-| 82-127 | free (46) |
+| 3-4 | the long memory test's image (35 pages, 31 to a bank: two banks since the three-ways plan's Task 6, its `INOK` reads) |
+| 5-9 | the dead test (above) |
+| 10-20 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
+| 21 | the go bank (`RIDB_GO`, `mkrread.py`'s `gosource`): the first steps of all seven ROM turns, picked by A = the turn's number (BB2, below); `RIDFB_<T>` of each of them. 6,065 bytes, 1,871 free |
+| 22-24 | its other read banks, R0-R2 (`tools/mkrread.py`: the ROM-loop task, below): the units of every ROM turn, the XL/XE turns' shared ones (`XSH`) and the machine test's (`MCH`, R0's first: RIDGO's way in), several to a bank, each picked by A = its number (`RIDB_<unit>` its bank, `RIDU_<unit>` its number; a unit `<T>_<i>`, from `<T>_1` after the go bank). 6,640, 6,190 and 6,736 bytes of 7,936 |
+| 25 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
+| 26 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
+| 27 | the turns' key reader's bank (`romid/rkeys.asm`, `RIDKB`: the three-ways plan's Task 5; what a turn's kernel show reads after each frame, a copy a turn, picked by A = the turn's number; 6,247 bytes) |
+| 28-48 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `plain_banks`: the turns' lines in order, `PLAINLINES`, 11, to a bank, each line with a display list for every set of ways, `PLAINSETS`, 18: 21 banks since the three-ways plan's Task 5, ruling T5-2; seven before, the turns grouped by room). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`) |
+| 49-76 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 28 banks (22 before Task PO: each page's loop for each output, and each start's out rule; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 77 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 78 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 79 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 80 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 81 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
+| 82 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 50 with the reader's bank and the 21 plain banks) |
+| 83-127 | free (45) |
 
 The ROM-loop task (branch `romloop`) freed 56 banks. The ROM phase's
 read banks held each ROM byte's read as its own three instructions,
@@ -594,7 +596,8 @@ reader takes a bank's mask by
 name (`ISFAULT`, `LIVE`, `OSROW`, the rows, `skind`, `spkf`, the console
 bank's `GOODPG` and `CONRAM1`); `sbdone` picks stage A's page by S, DDRB,
 DDRA. The standalone keeps its own order (bank 3 first, into S; DDRA
-bank 1's, DDRB bank 2's), fenced `.ifdef STANDALONE`, its md5 763fc278;
+bank 1's, DDRB bank 2's), fenced `.ifdef STANDALONE` (its md5 was
+763fc278 until the three-ways plan's Task 6 re-based it: its keys);
 the macros give it its old instructions. `sim.py --storewatch DEADBK`
 prints the store as the RAM test's bank is left (`store set:`) and any
 change to it as another bank is left (`store: changed`): `deadtest.py`'s
@@ -1511,8 +1514,9 @@ v0.15's chip phase in its place (`rphase`: each OS chip by a CRC-8,
 Atari's chips only) went with the 128K cartridge, the only build that
 still had it; its table (`romcrc8.asm`, which `mkromid.py` still makes)
 stayed in the show bank, unread, until 0.16's room (below: no image
-assembles it now), and `text.txt`'s `NEEDRAM` line stays in the
-standalone's image (taking it out would move that image's bytes).
+assembles it now), and `text.txt`'s `NEEDRAM` line stayed in the
+standalone's image for its md5 until the three-ways plan's Task 6 took it
+out (`mkdtext.py --std`).
 
 **The room: the speaker's bank** (0.16, the flow-first plan's Task 1,
 call C2; its review's I6). The show bank had 206 bytes free before its
@@ -1535,8 +1539,9 @@ by Y's position, 31 (`RS_Y`, $3E with bit 7: no code reaches position
 31, `mksignals.py --positions` stops the build past 31 positions, and
 `skind` goes on to `sdone` past a code's end before any frame); the
 pass's hold is positions 16 on with bit 6 clear (Y $20, was $60); and
-the tune starts with bit 6 clear (`Y_TUNE` 0; the standalone's $40, its
-bytes as they were, read by nothing). `--static` checks it
+the tune starts with bit 6 clear (`Y_TUNE` 0; the standalone's was $40,
+read by nothing, until the three-ways plan's Task 6 made bit 6 its fresh
+bit too). `--static` checks it
 (`static_ybit6`: in the show bank and SPKBK no `LDY #` or `CPY #` of a
 value with bit 6 set but a phrase's node before `JMP spk_n`, and after a
 `TYA` nothing sets, flips or tests Y's bit 6). `romcrc8.asm`'s table (277 bytes) and
@@ -1762,8 +1767,10 @@ with `RAMOK`, else (the cartridge) `DT_KEYS_NORAM` with no RAM anywhere
 Task D4: see "Row 22 with bank 1 bad"); on the cartridge on a pass too
 (call C14: a pass has `RAMOK` and no PIA BAD), on the standalone on a
 fault only (its bytes as they were). The standalone has no hand-over.
-(`ANYKEY` is the standalone's alone since the flow-first plan's Task 13:
-the cartridge's banks read each input only after its chip answers, below.)
+(`ANYKEY` was the standalone's alone from the flow-first plan's Task 13
+and went with the three-ways plan's Task 6: the cartridge's banks read
+each input only after its chip answers, below, and the standalone's
+`tick` now does too; its row says `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`.)
 
 **Each input read only after its chip answers** (the flow-first plan's
 Task 13; p1's 6a-6c; d3's Task 7 superseded). Before it `tick`, the
@@ -5535,10 +5542,11 @@ the disk version".
   which clears BSS but the system tests' bytes) keeps the byte on the
   cartridge: a group dropped at the first start stays dropped until the
   machine is switched off and on. Back from the long memory test
-  (`backcart`'s mark at $07FE) the byte is gone, the long test's image
-  having lain over the page: the boot then starts from its own probes
-  alone, none held (`LDY #$0F`), as before this task, until the long test
-  carries the byte (it has no room: the three-ways plan's Task 6).
+  (`backcart`'s mark at $07FE) the page is gone, the long test's image
+  having lain over it: since the three-ways plan's Task 6 the loader
+  (`ldmem`) leaves the byte in low RAM first (`INSTKP`, $07FD, `hw.asm`),
+  the long test's start test trusts only the groups in it, and the boot
+  starts from it (`LDY INSTKP`; `LDY #$0F`, none held, before).
 - **A tape's and a disk's start test** (`inset`, `src/common/inset.asm`):
   the same three probes, then the same sample: the keyboard by `P_POKEYQ`
   and `P_TIMER2` (C5; before this the keyboard was trusted because POKEY
@@ -5549,8 +5557,8 @@ the disk version".
   page ($0800). Not in the images with no room (`NOINOK`: `diag-8k-01-ram`
   and its part 2, `-02-rom`, `-03-input`, `-04-ports`, `-06-video`,
   `diag-8k-memtest`, their disk-set copies, the boot disk's RAM8 and ROM
-  pieces, the cartridge's long memory test), which read as before: the
-  three-ways plan's Tasks 6-8 make that room.
+  pieces), which read as before: the three-ways plan's Tasks 7-8 make
+  that room (Task 6 made the cartridge's long memory test's).
 - **The sample** (`insamp.asm`, shared by `inboot` and `inset`), two
   steps over one look (`ib_look`: the groups down now, by `INOK`'s bits).
   **The wait** (ruling T2b-3): until every input looked at is up, at most
@@ -6064,6 +6072,83 @@ nothing.
   with I1's fault, a second read to tell which and on when neither, hands
   over there: the check and `--static` FAIL, a mutant).
 
+### The long memory test and the standalone: three ways (the three-ways plan's Task 6)
+
+**The cartridge's long memory test** (`tape2/main.asm` with `CART`,
+`build.py`'s `build_car`) is built without `NOINOK` now: `tick` and
+`rwait` stop it by SPACE (POKEY's latch, `tk_pq` asking POKEY each
+frame), START or a stick's right (`rdfn`'s `KD_GO`; `rwait`'s masks),
+each by `INOK`, and its summary is the reporter's `hold` with `rdfn`
+(SPACE/START/right back to the menu, T/SELECT/down the tones,
+F/OPTION/up the flashes), as the boot disk's `MEM` piece has had them
+since Task 3: the source was ready, only the room was missing. Its image
+is 35 pages (31 before: `inset`, `insamp`, `rdfn`, and its 1K-aligned
+font moving up 1K), two banks from `CARMEMBK` (31 pages to a bank,
+`CARDATAPG`), so `DEADBK` and every bank after are one further on, each
+by its label (`ldmem` copies `MEMPG` pages across banks as before; test
+1's self-check starts at `DEADBK` and counts the same 50 banks: the long
+test's image has its own sum). 45 banks free.
+
+Its start test (`inset`) trusts a group only if the suite that loaded it
+did (`INSTKP`, above: `tya / and INSTKP / tay`, `CART` without `DISK`),
+so a key or stick the dead test found held or bad is not read in the
+long test, and the PIA's trust is the suite's `P_PIAF`'s (no `PIACHK`
+here). A group found held before is not told again there (its held bit
+is not carried in: the suite told it). The stop line: `s_stopping` is as
+long as `s_stop` with its three ways (it left `AFTER PASS` twice on the
+row in every `INOKS` build since Task 3). It still comes up only at the
+pass's next step (`step`), up to a march later.
+
+**The reporter's `pass`** (`report.asm`, every `INOKS` image, 5 bytes):
+T, SELECT or down taken in the 2 s after the charge (its first `hold`)
+plays the charge again at once (`lda HSEL / bne pass`). Before, nothing
+read `HSEL` until `pa_hold`'s 5 s were over: the tones came 5 s late,
+and with `QUIET` (the long memory test's summary: the picture confirmed)
+in silence. The boot disk's VIDEO piece has 4 bytes left with it (9).
+
+**The 8K standalone** (`show.asm`'s `tick` with `STANDALONE`): on a
+fault T/SELECT/down plays the code again and F/OPTION/up turns the
+screen off while held, by `framemac.asm`'s `KFN` and `FNTABS` (the
+cartridge's lines; go on's are never looked at: there is no suite), each
+on a fresh press (Y bit 6: a SELECT held restarted the code every frame
+before). Its gates, each frame: `P_GTIA` for the console keys (its
+answer in V), `P_POKEYQ` with IRQEN as it is for the keyboard (no
+`P_TIMER2`: an XL/XE's $FF bus passes `P_POKEYQ` but reads SKSTAT with
+no key down), and for the sticks PACTL read back $3C with bit 2 set
+(bits 1-5) and port A three times alike. Not `P_PIAF`: 170 bytes of the
+image's 8K, and its bad way leaves DDRB, the standalone's bank 2 mask,
+at the probe's value, which the cartridge answers by running the round
+in NOPIABK. A bus reading $FF or the address's high byte fails the $3C;
+a varying one passes about once in 2^21 frames. `ANYKEY` (any key, START
+or fire, read with no chip asked and acting on nothing) is gone; a pass
+reads nothing, as before. Row 22 on a fault is `T/SELECT/↓=TONES
+F/OPTION/↑=FLASH` (`text.txt`'s `KEYS`; it said `ANY KEY=GO ON`): one
+line whatever answers, not ruling T4-2's line a set of ways (six lines,
+240 bytes: no room). The room: the arrows' 32 bytes after its font
+(screen codes $40, $41, as the cartridge's banks), the tune's six tables
+(84 bytes) moved after the start-up screen there, v0.15's `NEEDRAM` line
+out; 30 bytes free before the font, 9 after. Its md5 pin
+(`STD_MASKED`, `static_standalone_masked`) is re-based on purpose, the
+reason in its comment.
+
+**Checked** (`controls.py`): `3w-S16-*` and `3w-S5.cart9-*` (the
+cartridge's long test and its summary: each way of each function,
+`-noalias`), `3w-D10-*` (the standalone, on a fault: bank 2's D5 stuck;
+its code plays round after round by itself, so the code again is told by
+the doom's first note started in the code's middle, effect `top`),
+`3w-handoff-memback` and `-memback-stick1` (stick 1 held at the dead
+test's sample is still dropped on the menu after the long test: INSTAT
+$4B), `3w-handoff-memin-stick1` (and not trusted in the long test: its
+INSTAT $0B). `--static`: `PIA_SITES` has the standalone's `TK_L` and
+`TK_PA` (W10). Mutants: the standalone's `tick` without `P_GTIA`
+(`3w-D10-noalias-gtiaout`, `3w-D10-flash-key-gtiaout` FAIL), without the
+PIA's read-back (`3w-D10-noalias-piaout`), without `P_POKEYQ`
+(`3w-D10-noalias-pokeyout`), each the md5 pin too; the long test's
+`inset` without `INSTKP` (`3w-handoff-memin-stick1`).
+`judge`'s `off` no longer counts the dead test's own hand-over against a
+suite prompt of the cartridge's image (it failed every flash check
+there; none had been run).
+
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
 The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:
@@ -6372,9 +6457,10 @@ VCOUNT stuck. Now, one way, as on the cartridge:
   set's `diag-8k-01-ram` (7), the boot disk's RAM8 (4) and ROM piece (it
   takes 173 bytes, it had 69 after the next bullet: test 1's result there
   reads as v0.16 did, so with GTIA out on a 400/800's bus it waits for
-  good: the report's question), and the cartridge's long memory test (its
-  image would grow 4 pages, its 1K-aligned font, past its bank: every bank
-  after it would move). `diag-8k-05-sound` has it (401 bytes left).
+  good: the report's question), and until the three-ways plan's Task 6
+  the cartridge's long memory test (its image grew 4 pages, its 1K-aligned
+  font, past its bank: every bank after it moved by one).
+  `diag-8k-05-sound` has it (401 bytes left).
 - **The boot disk's pieces:** a piece without the menu or the results page
   carries only its own tests' names (`tnames`: `MENUCODE` or `RESPAGE` for
   the others), and test 3 is a piece of its own, `CONSOLE` (`mkatr.py`'s
@@ -6784,7 +6870,9 @@ against the bytes MADS shows), and from the bytes the show bank's
   loader (the RAM pieces' copy, `DLFETCH`, 249 of its 254 bytes since the
   signals' Task 16b's speaker tone) are close too. Five 8K images and
   RAM8 have no room for D3's FX9 (`PIACHK`, about 190 bytes: `build.py`'s
-  `NOPIA`), nor does the cartridge's long memory test (its one bank); the
+  `NOPIA`); the cartridge's long memory test is built without it (two
+  banks now, so room is no longer why: its PIA-bad end, R72, was never
+  the cartridge's, and its sticks go by its suite's status, `INSTKP`); the
   boot disk's ROM piece has 3 bytes left (`V16CODES`, `NOSPKERR`).
   `diag-8k-01-ram` (14 bytes left), `diag-8k-02-rom` (23) and
   `diag-8k-memtest` (7) have no room for the chirp's ticks on the
@@ -8435,6 +8523,12 @@ table and makes the checks from it; `deadtest.py`, `carttest.py` and
   test's readers](#the-dead-tests-readers-three-ways-the-three-ways-plans-task-4)),
   `3w-D6n-*`, `3w-D7-nogo`, `3w-D8-nogo` ([The turns'
   readers](#the-turns-readers-three-ways-the-three-ways-plans-task-5)).
+  The standalone's (`D10`, walk `dalone`: a fault, as its keys are read on
+  one only) code again has the effect `top`: its code plays round after
+  round by itself, so a sound after the press says nothing; the press is
+  made 3.5 s after the text, in the code's beeps, and the doom's first
+  note must start within 1 s ([The long memory test and the
+  standalone](#the-long-memory-test-and-the-standalone-three-ways-the-three-ways-plans-task-6)).
 
 ## The MiSTer fault core
 

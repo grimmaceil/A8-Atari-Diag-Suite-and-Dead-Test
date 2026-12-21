@@ -621,9 +621,22 @@ DT_KEYS_OUT_L
 	.endif
 	.endif
 	.endif
-	.ifdef STANDALONE	; (no room before the font)
+	.ifdef STANDALONE
+; The standalone, after its font (no room before it): the arrows (the suite's
+; font's up and down, screen codes $40 and $41 of the four, as the
+; cartridge's banks have them above: its keys row's stick ways, text.txt's
+; KEYS; the three-ways plan's Task 6), the start-up screen, and the tune's
+; tables (show.asm's, v0.16's sounds: moved here to make room before the
+; font for tick's gates).
+	ins '../../build/sfont.bin',$5C*8,32
 	icl 'screen0.asm'
-	.if *>$BFE0
-	.error "the standalone's start-up screen runs into its header"
+sk_frq	SG_STD_FRQ
+sk_col	SG_STD_COL
+sk_lnl	SG_STD_LNL
+sk_lnh	SG_STD_LNH
+sk_gpl	SG_STD_GPL
+sk_gph	SG_STD_GPH
+	.if *>$BF00
+	.error "the standalone's data after its font: past $BEFF"
 	.endif
 	.endif

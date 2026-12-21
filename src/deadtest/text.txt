@@ -34,7 +34,11 @@ VERDICT FAULT DEAD TEST -- FAULT
 # FAULT's place; in the speaker's bank row 1, over SPK (the cartridge's
 # only: not in the standalone)
 VERDICT MANY  MANY FAULTS: CHECK THE POWER SUPPLY
-KEYS   -      ANY KEY=GO ON SELECT=TONES OPTION=FLASH
+# The standalone's row 22, on a fault (show.asm's tick, STANDALONE; the
+# three-ways plan's Task 6): its two functions' three ways, one line whatever
+# answers (no room for a line a set of ways); nothing goes on there, so no
+# go-on way is named (it said ANY KEY=GO ON before). The standalone's only
+KEYS   -      T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 # POKEY out (show.asm's probes): the speaker's screen, with the title row
 # (the show bank's only; not in the ROM phase's banks or the standalone)
 SPK    -      POKEY BAD: BEEPS ON THE SPEAKER
@@ -60,8 +64,7 @@ KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
 # suite's bank 0 has them). The cartridge's show bank, NOPIABK and (the
 # three-ways plan's Task 5: their reader, romid/rkeys.asm) the ROM phase's
 # display banks (turn.asm's fq_*: with bank 1 not proved and the PIA failing
-# B1 over KCTF, or over K from its T); the standalone keeps KEYS above until
-# Task 6. (The rows' older lines went with it: KEYS KEY, START, KEYNP, NONE,
+# B1 over KCTF, or over K from its T); the standalone has KEYS above. (The rows' older lines went with it: KEYS KEY, START, KEYNP, NONE,
 # NORAM and B1, C18's and D4's: NO RAM only with no RAM anywhere, every
 # bank's row NO RAM, else NO GO (BANK 1); Mike, 2026-12-13, task MR's ruling
 # MR-2: a PIA line of this kind, should one come back, reads NO GO (PIA).)
@@ -88,6 +91,6 @@ K3     NONE.  NO KEYS: IT GOES ON BY ITSELF
 # row says why. The plain banks' only
 PLAIN  OUTGO. POKEY OUT: START/→=GO ON
 # v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
-# is blank there: the ROM phase), but the standalone's image still holds the
-# line: taking it out moves its bytes
+# is blank there: the ROM phase; the standalone's image held the line until
+# the three-ways plan's Task 6, for its md5)
 NEEDRAM -     OTHER CHIPS NEED RAM

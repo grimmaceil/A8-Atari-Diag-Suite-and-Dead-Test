@@ -41,7 +41,8 @@ def lines(text, two=None):
 
 
 ARROWS = '↑↓←→'      # the four characters after the font's 64 (screen codes $40-$43:
-                     # main.asm puts them there in the cartridge's dead banks)
+                     # main.asm puts them there in the cartridge's dead banks and the
+                     # standalone)
 
 
 def dta(body):
@@ -85,13 +86,14 @@ def main():
     speaker bank and plain banks), nor the over-voltage verdict (VERDICT
     MANY: the cartridge's), nor the bad-PIA round's RAM rows (B1 NP, B2 NC,
     B3 NC: the cartridge's NOPIABK, the flow-first plan's Task 8), nor the
-    three ways' rows (K3, PLAIN: Task 6's). The cartridge's lines are
-    build.py's rid_texts, from lines() and asm() here."""
+    cartridge's three ways' rows (K3, PLAIN: its own is KEYS), nor v0.15's
+    NEEDRAM (no build shows it). The cartridge's lines are build.py's
+    rid_texts, from lines() and asm() here."""
     args = [a for a in sys.argv[1:] if a != '--std']
     entries = lines(Path(args[0]).read_text(encoding='utf-8'))
     if '--std' in sys.argv:
         entries = [e for e in entries if e[0] not in ('DT_SPK', 'DT_KEYS_OUT', 'DT_VERDICT_MANY',
-                                                      'DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')
+                                                      'DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC', 'DT_NEEDRAM')
                    and not e[0].startswith(('DT_K3', 'DT_PLAIN'))]
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 

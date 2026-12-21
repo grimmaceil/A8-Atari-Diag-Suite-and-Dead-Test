@@ -16,6 +16,8 @@ COLDST	= $0244			; nonzero: RESET starts the machine from cold
 GINTLK	= $03FA			; XL/XE OS: TRIG3 as at power-on
 
 ldmem	sei
+	lda INSTAT		; the input status, out of the image's way (hw.asm's
+	sta INSTKP		; INSTKP: the long test's start, and the way back)
 	lda #0
 	sta NMIEN
 	sta DMACTL

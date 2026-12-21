@@ -7,6 +7,46 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The cartridge's long memory test and the 8K standalone dead test
+    take the three ways** (the three-ways plan's Task 6, built after
+    v0.16.28, not yet deployed).
+    - The cartridge's long memory test (menu line 9): SPACE, START or a
+      stick's right ends it after the pass in progress, and at its summary
+      goes back to the menu; T, SELECT or down the tones; F, OPTION or up
+      the flashes; either port's stick; each way read only while its chip
+      answers, a key or button held at its start dropped (before: any key,
+      any console key, fire or stick 1's up or down stopped it, with no
+      chip asked; its summary took `T=TONES  ANY OTHER KEY=MENU`). Its
+      bottom row says `SPACE/START/→: END AFTER PASS`.
+    - It keeps the dead test's finding: a key or stick the dead test found
+      held or bad is not read in the long test either, and is still
+      ignored back at the menu (before, coming back from it every key was
+      trusted afresh).
+    - At a pass's result (every image that takes the three ways), T,
+      SELECT or down in the 2 s after the charge plays it again at once
+      (before, 5 s later; at the long memory test's summary those 5 s
+      were silent).
+    - `ENDING AFTER PASS` no longer leaves `AFTER PASS` a second time on
+      its row (the 16k tape's, the boot disk's and the cartridge's long
+      test; there since the row's three ways).
+    - The 8K standalone dead test, on a fault: T, SELECT or a stick's down
+      plays the code again; F, OPTION or up turns the screen off while
+      held; either port's stick; a held one acts once (a SELECT held or
+      stuck restarted the code every frame before). The console keys are
+      read only while GTIA's port answers, the keyboard while POKEY's
+      status reads its own, the sticks while the PIA's control register
+      reads back (not the cartridge's full PIA probe: no room in 8K). No
+      other input acts. Its row 22 says `T/SELECT/↓=TONES
+      F/OPTION/↑=FLASH` (it said `ANY KEY=GO ON SELECT=TONES OPTION=FLASH`,
+      and nothing goes on there). One row whatever answers: it has no room
+      for a row a set of ways. A pass still reads no key.
+    - Inside: the long test's image is 35 pages (31), two cartridge banks,
+      so every bank after it is one further on (by its label; test 1's
+      self-check counts the same 50); 45 banks free. The suite's input
+      status crosses the long test in low RAM ($07FD). The standalone's
+      image changed on purpose (its md5 pin re-based): the arrows after
+      its font, its tune's tables moved after them, v0.15's unused
+      `OTHER CHIPS NEED RAM` line out.
   - **The dead test's lines one at a time take the three ways too** (the
     three-ways plan's Task 5, built after v0.16.28, not yet deployed; the
     8 Mbit cartridge: the ROM phase's turns, on the full screen and on the

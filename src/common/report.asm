@@ -784,6 +784,10 @@ pa_jin	ldx RCNT
 	lda #C_GREEN
 	sta HOLDC
 	NCALL RET1, hold
+	.ifdef INOKS		; T, SELECT or down taken in these first 2 s: the
+	lda HSEL		; charge again now (the three-ways plan's Task 6:
+	bne pass		; it waited out pa_hold's 5 s first, silent with
+	.endif			; QUIET: the long memory test's summary)
 pa_top	lda QUIET
 	bne pa_hold
 	.ifdef V16CODES

@@ -49,7 +49,9 @@ checks(suite) makes, in that suite's own check format:
                                       tones; the other stick's for a stick), INSTAT as handed
   3w-handoff-again, -memback          the cartridge's status after the RAM test again (0 on
                                       the menu: kept) and back from the long memory test (its
-                                      image lay over the page: the boot's own probes alone)
+                                      image lay over the page: kept in low RAM, Task 6;
+                                      -memback-stick1: stick 1 the dead test found held is
+                                      still dropped there; -memin-stick1: and in the long test)
   3w-start-<image>[-gtiaout[-xl]]     a tape's and a disk's start test (each image that has
                                       it; diskram8: the boot disk on an 8K machine): stick 1
                                       held from power-on, or GTIA out, is in INSTAT, and INOK
@@ -111,7 +113,8 @@ DARK = ('antic', 'gtia')
 # presses that bring it up), functions (function: effect) and exceptions (function: the ways
 # the spec leaves out, of key, con, stick). Effects, each 1 s after the press: next (the next
 # step's text up, or this prompt's gone, or a piece LOADING), gone (this prompt's text gone, a screen up),
-# sound (a sound starts, the prompt stays), off (the screen off: DMACTL 0), handed (the dead
+# sound (a sound starts, the prompt stays), top (the code from its top: its first note starts,
+# the prompt stays), off (the screen off: DMACTL 0), handed (the dead
 # test's hand-over), round (the dead test's next round: the text gone, no hand-over), down,
 # up (the menu's line), ('to', text), ('not', text): this prompt's gone and text not up,
 # ('handed', s): within s seconds, not 1, again (the test again: this prompt's text gone for 1.5 s, then a suite
@@ -154,7 +157,13 @@ _P = {
                                                 # bank 1 proved (F14-2): the console keys and the
                                                 # sticks; not proved they read none (T4-8:
                                                 # deadtest.py's pk-out-allheld-noram)
-    'D10': ({'tones': 'sound', 'flash': 'off'}, {}),    # the standalone: no suite to go on to
+    'D10': ({'tones': 'top', 'flash': 'off'}, {}),      # the standalone: no suite to go on to;
+                                                # its fault's code plays round after round by
+                                                # itself, so the code again is told by its top
+                                                # (the doom's first note) started in the code's
+                                                # middle (check's press: 3.5 s after the text, in
+                                                # its beeps; the other presses in the quiet second
+                                                # after its closer, 0.9 s before the next doom)
     # the suite
     'S1': ({'skip': ('then', 'RAM NOT TESTED')}, {}),   # the RAM test running (its own end
                                                 # never says that)
@@ -295,7 +304,10 @@ WALKS = {
                  [('D9', '=GO ON', None),            # (the results page's row 22, START/right=GO ON, while
                   #   the code plays: there the round reads; then its turns, on the plain show)
                   ('D9t', 'OS $C000   REV', None, 90)]),
-    'dalone': ('deadtest', 'diag-deadtest.car', NOPICK, [('D10', 'DEAD TEST --', None)]),
+    # (the standalone reads its keys on a fault only: a pass has no code to play again and row
+    # 22 is blank there; bank 2's D5 stuck, as dfault's)
+    'dalone': ('deadtest', 'diag-deadtest.car', NOPICK + ['--stuck', '2:5:0'],
+               [('D10', 'DEAD TEST -- FAULT', None)]),
 }
 # A copy of the suite's code of its own: (label, the step it starts at; None: after the menu
 # line's key): the cartridge's bank, the boot disk's piece, the 8K machine's RAM piece, the 8K
@@ -505,7 +517,10 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
               'restart': began(T, T + 1) and not handed(0, T + 1),
               'offnow': _dark(T, T + 0.45, events) and not handed(0, T + 1) and not began(T, T + 1),
               'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
-              'off': _dark(T, T + 1, events) and not handed(0, T + 1),
+              'top': _alias(T, T + 1, events) and up(b),
+              'off': _dark(T, T + 1, events) and not (dead and handed(0, T + 1)),   # (the cartridge's
+              #   suite: its dead test's hand-over is before every prompt of it; with it counted every
+              #   flash check on the cartridge's image failed: found by Task 6, none had been run)
               'handed': handed(T, W + (arg if isinstance(arg, (int, float)) else 1)),
               'down': None not in (la, lb) and (lb == la + 1 or lb < la - 1),
               'up': None not in (la, lb) and (lb == la - 1 or lb > la + 1),
@@ -610,7 +625,8 @@ def checks(suite):
                     # for a result the walk on, by its own presses, to the result's step
                     end = next((k for k in range(i + 1, len(steps)) if re.match(r'TEST \d |DONE\.', str(steps[k][1]))),
                                i) if not nothing and eff[0] == 'result' else i
-                    on = ['--on', '~' + marker if early else cond(steps, i, True), action[0]]
+                    on = ['--on', '~' + marker if early else f'~{marker}@3.5' if eff == 'top'    # (top: in the
+                          else cond(steps, i, True), action[0]]     # code's beeps, 4 s before its next round)
                     if early:                   # the prompt's code over: 1.5 s on, a quiet second
                         on += ['--on', '~ @1' if pid in LOUD or eff == 'again' and steps[0][0] in LOUD
                                else ' @1.5', '-']   # (' ': any screen; a re-test into a question
@@ -642,10 +658,14 @@ def checks(suite):
                     if (pid, fn) == ('D1', 'tones') and 'pia' in out:
                         continue    # (... and plays no code there, its results held silent: the code
                         #             again has no sound to show)
+                    if (pid, fn) == ('D10', 'tones') and 'pokey' in out:
+                        continue    # (the standalone's code is POKEY's, its notes and their times:
+                        #             with POKEY out there is no top to hear; its screen off's ways
+                        #             and its noalias are checked there)
                     for w in ways(pid, fn, out):
                         C[f'3w-{tag}-{fn}-{w}{sfx}'] = check([act(pid, fn, w)], eff)
                 fn, eff = next(iter(_P[pid][0].items()))     # ruling T2-5: the first function's tap
-                if not var and eff not in ('sound', 'off') and marker[0] != '!':   # as the text shows (a
+                if not var and eff not in ('sound', 'top', 'off') and marker[0] != '!':   # as the text shows (a
                     for w in ways(pid, fn, out)[:1 if piece and pid in ('S4', 'S6') else 3]:
                         # (a sound's cause can't be told in a code; words have no text; stick 1 for
                         # the stick; ruling T2-6: a bank's or piece's own copy of S4 and S6 by key)
@@ -762,8 +782,9 @@ def status(suite):
     if suite == 'carttest':
         # the cartridge's status kept where its page is cleared or lost: 0 on the menu (the RAM
         # test again: tape1's again clears BSS) keeps it; back from the long memory test (its
-        # image lay over the page: tape2's backcart) the boot starts from its probes alone. A
-        # good machine: every group trusted both times, the walk to its end
+        # image lay over the page: tape2's backcart) the boot starts from the byte its loader
+        # kept in low RAM (hw.asm's INSTKP: Task 6). A good machine: every group trusted both
+        # times, the walk to its end
         for name, key, more in (('again', 'cart', [('S6', '##menu#', DIGIT['0']), ('S1', '##ram#test#', None),
                                                    ('S2', '##summary#', None, 90)]), ('memback', 'cart9', [])):
             _, image, args, steps = WALKS[key]
@@ -773,6 +794,23 @@ def status(suite):
                 image, merged(args + ['--bss', '0x0800'] + PEEK + walked(steps, n, ())
                               + ['--on', cond(steps, n, False), '-', '--onend', '3']),
                 [(F, bound(args, steps) + 20, functools.partial(_status, 0x0F, 0x07, n + 1, False, None))])
+        # ... and with stick 1 held as the dead test samples it (let go at 8 s, long before the
+        # suite): back on the menu after the long memory test it is still dropped, its held bit
+        # kept (INSTAT $4B; $0F before Task 6: lost with the page); in the long test itself (the
+        # walk stopped there, the status peeked in its own BSS page, copy A's) $0B, trusted less it: its
+        # start test trusts only what the suite did
+        _, image, args, steps = WALKS['cart9']
+        held = list(HANDOFF['stick1'][0])
+        n = len(steps) - 1
+        C['3w-handoff-memback-stick1'] = (
+            image, merged(args + held + ['--bss', '0x0800'] + PEEK + walked(steps, n, ())
+                          + ['--on', cond(steps, n, False), '-', '--onend', '3']),
+            [(F, bound(args, steps) + 20, functools.partial(_status, 0x4B, 0x07, n + 1, False, None))])
+        i = next(k for k, st in enumerate(steps) if st[0] == 'S16')
+        C['3w-handoff-memin-stick1'] = (
+            image, merged(args + held + ['--bss', bssof('diag-memtest-cart')] + PEEK + walked(steps, i, ())
+                          + ['--on', cond(steps, i, False), '-', '--onend', '3']),
+            [(F, bound(args, steps[:i + 1]) + 20, functools.partial(_status, 0x0B, 0x07, i + 1, False, None))])
         # the long memory test's R (tape2's mtagain clears its results, BSS $40 up) keeps the
         # status: stick 1 held at the start is still dropped after the test again (the walk to
         # its end: a key ends it after its pass, R at its summary, the test up again)
