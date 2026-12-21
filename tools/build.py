@@ -2123,7 +2123,8 @@ def pia_report():
         sys.exit(f"pia_report: PIACHK isn't as NOPIA says in {', '.join(bad)}")
     print('the PIA checked before the machine line, test 1 and bank 4 checking port B as a '
           'live port (FX9, PIACHK): ' + ', '.join(w for n, w in PIABOOT.items() if have[n])
-          + ', and every system bank or piece they hand over to; not (no room, v0.16\'s way): '
+          + ', and every system bank or piece they hand over to; not (no room, v0.16\'s way; '
+          "the cartridge's long memory test: its sticks by its suite's status): "
           + ', '.join(w for n, w in PIABOOT.items() if not have[n]))
 
 
@@ -2302,7 +2303,7 @@ def crumb_report():
     (build_disk: no room), which keep v0.16's yellow "testing" there (and
     their disks in the disk set: the same programs). The 8 Mbit dead test
     paints a crumb at every test's start; the 8K standalone none (no room:
-    its md5 kept, main.asm)."""
+    main.asm)."""
     have, none = [], []
     for n, w in CRUMBIMGS.items():
         what = []
@@ -2315,7 +2316,7 @@ def crumb_report():
     print("the crumbs (a test paints the border with its part's crumb while it runs): the "
           "8 Mbit dead test's tests; the suite's in " + ', '.join(have)
           + " (and their disks in the disk set); not (no room, v0.16's yellow): "
-          + ', '.join(none + ['the 8K standalone dead test (its md5 kept)']))
+          + ', '.join(none + ['the 8K standalone dead test']))
 
 
 def signals_report():

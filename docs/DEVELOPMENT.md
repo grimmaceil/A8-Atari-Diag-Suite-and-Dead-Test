@@ -6087,7 +6087,10 @@ font moving up 1K), two banks from `CARMEMBK` (31 pages to a bank,
 `CARDATAPG`), so `DEADBK` and every bank after are one further on, each
 by its label (`ldmem` copies `MEMPG` pages across banks as before; test
 1's self-check starts at `DEADBK` and counts the same 50 banks: the long
-test's image has its own sum). 45 banks free.
+test's image has its own sum, `boot.asm`'s `ck_go`, every byte from
+$0800 to `IMGEND` less the sum's two, all 35 pages as `ldmem` copied
+them from both banks, each time line 9 is run; a miss is `LOADERR`'s
+code. `mkcar.py` writes it, `patch_boot`). 45 banks free.
 
 Its start test (`inset`) trusts a group only if the suite that loaded it
 did (`INSTKP`, above: `tya / and INSTKP / tay`, `CART` without `DISK`),
@@ -6111,10 +6114,15 @@ fault T/SELECT/down plays the code again and F/OPTION/up turns the
 screen off while held, by `framemac.asm`'s `KFN` and `FNTABS` (the
 cartridge's lines; go on's are never looked at: there is no suite), each
 on a fresh press (Y bit 6: a SELECT held restarted the code every frame
-before). Its gates, each frame: `P_GTIA` for the console keys (its
-answer in V), `P_POKEYQ` with IRQEN as it is for the keyboard (no
-`P_TIMER2`: an XL/XE's $FF bus passes `P_POKEYQ` but reads SKSTAT with
-no key down), and for the sticks PACTL read back $3C with bit 2 set
+before; the code's own restart, `sd_f`, every 7.3 s, keeps the bit, so
+a screen off held stays off through it: `3w-D10-flash-<way>-held`, 20 s
+across two restarts). Its gates, each frame: `P_GTIA` for the console
+keys (its answer in V), `P_POKEYQ` with IRQEN as it is for the keyboard
+(no `P_TIMER2`, C5's second half: its 90 bytes don't fit the 30 free,
+and it clears IRQEN and AUDCTL and restarts the timers, which are the
+tune's running count, timer 4's; the cartridge's kernel shows have the
+heartbeat in its place, no room for that either. An XL/XE's $FF bus
+passes `P_POKEYQ` but reads SKSTAT with no key down), and for the sticks PACTL read back $3C with bit 2 set
 (bits 1-5) and port A three times alike. Not `P_PIAF`: 170 bytes of the
 image's 8K, and its bad way leaves DDRB, the standalone's bank 2 mask,
 at the probe's value, which the cartridge answers by running the round
@@ -6133,7 +6141,12 @@ reason in its comment.
 
 **Checked** (`controls.py`): `3w-S16-*` and `3w-S5.cart9-*` (the
 cartridge's long test and its summary: each way of each function,
-`-noalias`), `3w-D10-*` (the standalone, on a fault: bank 2's D5 stuck;
+`-noalias`; S16's effect is `stop`: `STOPREQ`, BSS + $E2, peeked at the
+run's end in the page of the copy that runs then, `sim.py --bssb`, 1
+after a stop's press and 0 after the noalias presses: the row's text
+comes a march late, so by it a wrong stop was never seen and a press
+inside a march failed falsely; with it `3w-S16.8kmem-noalias` FAILs, the
+8k tape's any key: Task 7's), `3w-D10-*` (the standalone, on a fault: bank 2's D5 stuck;
 its code plays round after round by itself, so the code again is told by
 the doom's first note started in the code's middle, effect `top`),
 `3w-handoff-memback` and `-memback-stick1` (stick 1 held at the dead

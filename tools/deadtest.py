@@ -2467,8 +2467,10 @@ def nobit1(t0, t1):
 # read-back, any key and fire no longer read; row 22 names them (it said
 # ANY KEY=GO ON, and nothing goes on); the arrows after its font, the
 # tune's tables moved after them, v0.15's NEEDRAM line out. Before: e4ed5e6's
-# build, 763fc278 whole, masked 6bcf0c47908787d16bb90a3a567ddb75
-STD_MASKED = 'd77f207ada0938f674801641572fd694'
+# build, 763fc278 whole, masked 6bcf0c47908787d16bb90a3a567ddb75 (and
+# Task 6's first build d77f207a...: its fix round 1 changed one byte, sd_f's
+# mask, the screen off held through the code's own restart)
+STD_MASKED = 'f4b7b9a60cacc2d8f95e7ae872176909'
 
 
 def standalone_masked(screens, events, out):

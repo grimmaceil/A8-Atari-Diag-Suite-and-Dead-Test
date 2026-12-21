@@ -2702,6 +2702,8 @@ def _main():
                     help='.atr: SECTOR[:TIMES],... sectors that fail to read (once, or TIMES times)')
     ap.add_argument('--bss', type=lambda x: int(x, 0),
                     help='where the program keeps its BSS page, for the end report (the 32k+ image: its BSS label)')
+    ap.add_argument('--bssb', type=lambda x: int(x, 0),
+                    help="the long memory test's copy B's BSS page: --peek prints it too (BSSB)")
     ap.add_argument('--events', help='write every logged register write (line, register, value) to this '
                     'file; a bank switch as $D500, the bank ($80 off)')
     ap.add_argument('--font', help="the suite's own font (1K, tools/mkfont.py's build/sfont.bin): "
@@ -3531,6 +3533,8 @@ def _main():
     if a.peek:                           # BSS offsets, e.g. E0-F3
         lo, hi = (int(x, 16) for x in a.peek.split('-'))
         print(f'BSS ${bss:04X} +{lo:02X}:', ' '.join(f'{hw.ram[bss + i]:02X}' for i in range(lo, hi + 1)))
+        if a.bssb is not None:           # (which copy runs: the end line's PC; controls.py's _stopreq)
+            print(f'BSSB ${a.bssb:04X} +{lo:02X}:', ' '.join(f'{hw.ram[a.bssb + i]:02X}' for i in range(lo, hi + 1)))
     print('BADMASK[1..9]', ' '.join(f'${b:02X}' for b in bad[1:]),
           ' RAMTOP $%02X00' % hw.ram[bss + 0x12], ' NBANKS', hw.ram[bss + 0x11])
     for b in range(1, 10):

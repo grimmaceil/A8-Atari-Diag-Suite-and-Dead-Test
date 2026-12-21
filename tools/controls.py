@@ -113,7 +113,7 @@ DARK = ('antic', 'gtia')
 # presses that bring it up), functions (function: effect) and exceptions (function: the ways
 # the spec leaves out, of key, con, stick). Effects, each 1 s after the press: next (the next
 # step's text up, or this prompt's gone, or a piece LOADING), gone (this prompt's text gone, a screen up),
-# sound (a sound starts, the prompt stays), top (the code from its top: its first note starts,
+# stop (the long memory test's STOPREQ 1 at the run's end), sound (a sound starts, the prompt stays), top (the code from its top: its first note starts,
 # the prompt stays), off (the screen off: DMACTL 0), handed (the dead
 # test's hand-over), round (the dead test's next round: the text gone, no hand-over), down,
 # up (the menu's line), ('to', text), ('not', text): this prompt's gone and text not up,
@@ -186,7 +186,9 @@ _P = {
     'S14': ({'on': ('result', 'TEST 5 fail'), 'skip': ('result', 'TEST 5 PASS')}, {}),  # test 5:
                                                 # unplug, then check or skip (ARGX: a paddle in)
     'S15': ({'on': 'next'}, {'on': ('stick',)}),    # test 5's live part: the triggers' lines
-    'S16': ({'on': ('to', 'ENDING AFTER PASS')}, {}),   # the long memory test
+    'S16': ({'on': 'stop'}, {}),                # the long memory test: its stop is taken at the
+                                                # press (STOPREQ, peeked: MEMBSS), the row's
+                                                # ENDING AFTER PASS only at the pass's next step
     'S17': ({'on': 'gone'}, {}),                # a sector won't read: try again
 }
 # the inputs a prompt's test reads as its subject: a noalias check leaves them alone
@@ -201,6 +203,38 @@ MOVES = ('D1', 'D3', 'D4', 'D5', 'D7', 'D7g', 'D8', 'D8g', 'D9', 'D9t')   # (D1,
 # check, 5 s twice a pass): a noalias check there takes the screen off as no press's
 DARKS = ('S16',)
 LOUD = ('S7', 'S7v', 'S17')     # a question (or the disk error) whose sound plays on while it waits
+# S16's checks peek the long test's STOPREQ (tape2/main.asm: BSS + $E2) at their end: 1 after
+# a stop's press, 0 after a noalias check's (Task 6's fix round 1: the row's text comes up to
+# a march later, so a wrong stop was never seen and a press inside a march failed falsely).
+# In the page of the copy that runs then (_stopreq: copy A's, or, the run's last PC in copy B,
+# its: the other's page is under test, any value). The walk's image's labels (build/NAME.lab;
+# the disk set's 8K disk loads the 16k one on the walk's 48K; the 8k tape has no copy B)
+MEMBSS = {'cart9': 'diag-memtest-cart', '8kmem': 'diag-8k-memtest', '16kmem': 'diag-16k-memtest',
+          'disk9': 'disk-mem', 'd8kmem': 'diag-16k-memtest', 'd16kmem': 'diag-16k-memtest'}
+
+
+def mempeek(walk, xl):
+    """An S16 check's options: its long test's BSS page, copy A's and copy B's (BOFF pages on,
+    on an XL/XE BOFFXL: the build's labels; no build yet: 0, the check fails)."""
+    path = BUILD / f'{MEMBSS[walk]}.lab'
+    a = int(bssof(MEMBSS[walk]), 16)
+    text = path.read_text(encoding='latin-1') if path.exists() else ''
+    off = re.search(r' -d:BOFF=\$([0-9A-Fa-f]+)', text)
+    xo = re.search(r'^00\s+([0-9A-F]{4})\s+BOFFXL$', text, re.M)
+    off = int((xo if xl and xo else off)[1], 16) if off else 0
+    return ['--bss', hex(a), '--peek', 'E2-E2'] + (['--bssb', hex(a + 256 * off)] if off else [])
+
+
+def _stopreq(out):
+    """STOPREQ at a run's end, two hex digits (None: no peek): the running copy's."""
+    a = re.search(r'^BSS \$([0-9A-F]{4}) \+E2: ([0-9A-F]{2})', out, re.M)
+    b = re.search(r'^BSSB \$([0-9A-F]{4}) \+E2: ([0-9A-F]{2})', out, re.M)
+    pc = re.search(r'ended at \d+ s, PC \$([0-9A-F]{4})', out)
+    if not a:
+        return None
+    if b and pc and 0x0800 + int(b[1], 16) - int(a[1], 16) <= int(pc[1], 16) < int(b[1], 16) + 0x100:
+        return b[2]
+    return a[2]
 # S14's checks run with a paddle in every port (sim.py --pot): the open-input check then
 # fails test 5, its skip doesn't
 ARGX = {'S14': ['--pot', '100']}
@@ -492,7 +526,8 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
               if dead and int(b) == _deadbk()]
     began = lambda t0, t1: any(t0 <= t <= t1 for t in rounds)
     up = lambda sc: (marker[1:] not in sc) if marker[0] == '!' else marker in sc
-    miss = stop
+    sr = _stopreq(out)          # (S16's: STOPREQ at the end)
+    miss = stop + [f'a stop taken (STOPREQ {sr} at the end)'] * bool(nothing and sr not in (None, '00'))
     for T in on[n:] if nothing else on[n:n + 1]:
         W = on[n + 1] if early else T           # (the window's end, less its last second)
         a, b, say = scr(T), scr(W + 1), f'the press at {T:g} s: '
@@ -518,6 +553,7 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
               'offnow': _dark(T, T + 0.45, events) and not handed(0, T + 1) and not began(T, T + 1),
               'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
               'top': _alias(T, T + 1, events) and up(b),
+              'stop': sr == '01',
               'off': _dark(T, T + 1, events) and not (dead and handed(0, T + 1)),   # (the cartridge's
               #   suite: its dead test's hand-over is before every prompt of it; with it counted every
               #   flash check on the cartridge's image failed: found by Task 6, none had been run)
@@ -618,7 +654,8 @@ def checks(suite):
                 marker = marker if isinstance(marker, str) else '!' + steps[i - 1][1].lstrip('!')
                 nxt = next((s[1] for s in steps[i + 1:i + 2] if isinstance(s[1], str) and s[1][0] != '!'), None)
                 tag = pid if walk == first[pid] else f'{pid}.{walk}'
-                pre = vargs + ARGX.get(pid, []) + walked(steps, i, out)
+                pre = vargs + ARGX.get(pid, []) + walked(steps, i, out) + (
+                    mempeek(walk, '--xl' in vargs or '--xe' in vargs) if pid == 'S16' else [])
 
                 def check(action, eff, nothing=False, early=False):
                     # the walk to the prompt, the press (a noalias check's: each after a look), and
@@ -674,6 +711,16 @@ def checks(suite):
                     #   end by itself and a skip look the same; MOVES: only a hand-over is told)
                     C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next',
                                                         (pid in MOVES, pid in DARKS, pid in LOUD, pid in TURNS))
+    if suite == 'deadtest':
+        # the standalone's screen off while held (Task 6's fix round 1): F, OPTION or up held
+        # 20 s from 3 s, across two of the code's own restarts (every 7.3 s: 8.7 s, 16.0 s): off
+        # by 4 s, never on again to 22 s (DMACTL $22 not written), on again at the release (23 s)
+        _, image, args, _ = WALKS['dalone']
+        for w, a in (('key', ['--kb', '38:3:20']), ('con', ['--con', 'OPTION:3:20']),
+                     ('s1', ['--joy', 'UP:3:20']), ('s2', ['--joy', 'S2UP:3:20'])):
+            C[f'3w-D10-flash-{w}-held'] = (image, merged(args + a),
+                                           [('ev', 3, 4, 0xD400, 0, 'min', 1), ('ev', 4, 22, 0xD400, 0x22, 'max', 0),
+                                            ('ev', 22.9, 25, 0xD400, 0x22, 'min', 1)])
     C.update(outs(suite))
     C.update(status(suite))
     C.update(both(suite))

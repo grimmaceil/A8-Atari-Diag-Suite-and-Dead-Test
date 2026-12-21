@@ -41,7 +41,7 @@
 ; Task 3: each test paints the border with its part's crumb as it starts,
 ; so a machine that stops shows where; the status colours and the code's
 ; flashes take the border back when a result shows). Not the standalone's:
-; no room, its md5 kept (build.py prints it).
+; no room (build.py prints it).
 	icl '../../build/signals.asm'
 
 FONTAT	= $BC00			; 1K-aligned for CHBASE; chars 0-63 = 512 bytes

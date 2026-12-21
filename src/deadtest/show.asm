@@ -236,8 +236,9 @@ sh_ovn
 	ldy #Y_TUNE		; the tune from the start
 	jmp skind
 
-; Y_TUNE: Y at the tune's start (show; tk_s's and sd_f's restarts keep bit
-; 7 with it, tk_s's without bit 6, tick's fresh bit): 0.
+; Y_TUNE: Y at the tune's start (show): 0. tk_s's restart (a press's) keeps
+; bit 7 and clears bit 6, tick's fresh bit; sd_f's (the code's own) keeps bit
+; 7, and in the standalone bit 6 too (a screen off held goes on through it).
 Y_TUNE	= 0
 	.ifndef STANDALONE
 ; OV_ASK: Y when show asks the kernel's OVERVOLT (frame.asm's fr_ov) before
@@ -588,9 +589,10 @@ ph_t	lda #$09		; POKEY's voices 3 and 4 joined at 15 kHz (TIMERX's
 	jmp handover
 	.endif
 sd_f	tya
-	and #$80
-	.if Y_TUNE
-	ora #Y_TUNE
+	.ifdef STANDALONE	; (the code's own restart, every 7.3 s, keeps tick's
+	and #$C0		; fresh bit: F, OPTION or up held keeps the screen
+	.else			; off through it; Task 6's fix round 1: with it
+	and #$80		; cleared the screen came back at the restart)
 	.endif
 	tay
 	jmp skind
