@@ -75,7 +75,28 @@ the screen off (it has nothing to go on to). One table for all of them:
 | skip (the RAM test, test 1's count of the cartridge's banks, test 5's open-input check; test 3) | S (X in test 3) | SELECT | left |
 
 Fire acts on no prompt: it is still tested (test 4), and looked at as
-held at the start. Each screen's bottom rows name its three ways, the
+held at the start: a fire button held is warned of and named (`HELD:
+FIRE`) and costs you no other key (since the build after v0.16.28;
+before, START, SELECT and OPTION were ignored with it); the joystick test
+fails it as stuck.
+
+**Let go of a key once it has acted.** After a press is taken the
+diagnostic waits for the key, console key or stick to be let go before it
+shows the next screen. It waits about two seconds at most (since the
+build after v0.16.28; before, for ever, so a key that stuck, or a chip
+that died, in the middle of a run stopped everything). An input still
+down then is taken for stuck: its group (the keyboard; START, SELECT and
+OPTION; the sticks) is ignored from then on, the other ways still answer,
+and the RAM test's row 21 names it (`HELD: KEY`, `HELD: START SELECT
+OPTION`, `HELD: STK1 STK2`) the next time that screen shows. The tests of
+those inputs (2, 3 and 4) still run, and find the stuck one. So don't
+hold a key down for seconds once the screen has answered; switch off and
+on to have everything read afresh. Two things no real hand does are
+never a press at all: START, SELECT and OPTION all down together, and a
+stick's left with its right or up with its down (that is a chip that
+stopped answering, not a press).
+
+Each screen's bottom rows name its three ways, the
 stick's as an arrow (for example `SPACE/START/→=GO ON` and
 `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`). The dead test's rows name only the
 ways it reads right now: a chip that doesn't answer, or an input held at
@@ -100,7 +121,9 @@ Where three ways can't be:
   bad) can't keep a tap: hold the press to the end of a beep (1.4 s at
   most);
 - **POKEY out**: the keyboard is never read; START and a stick's right go
-  on (bank 1 proved). With bank 1 not proved as well, the round loops by
+  on (bank 1 proved; with neither left, START held or GTIA out and no
+  stick to read, the dead test goes on by itself after one play, since the
+  build after v0.16.28). With bank 1 not proved as well, the round loops by
   itself and reads nothing;
 - **the 8K standalone dead test**: its row 22 is one fixed line,
   `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`, whatever answers (8K has no room
@@ -258,7 +281,11 @@ after it: a few seconds each on an 810 or 1050, with `LOADING...` on row
   stick; each only while its chip answers and unless it was held at
   switch-on; fire and the other keys do nothing, since the build after
   v0.16.28). With none of the three left (all held, or their chips
-  out) it reads the sector again by itself within about 4 seconds.
+  out) it reads the sector again by itself within about 4 seconds (5 on
+  a PAL machine). A SPACE that is down already (stuck since the disk
+  started) reads it again at once, over and over until it reads: before
+  the build after v0.16.28 the error waited for SPACE to be let go first,
+  for ever.
   Before the RAM test has started (the first part's load) nothing has
   been asked yet and the three are read as they are.
 
@@ -767,8 +794,8 @@ T/↓=TONES  F/↑=FLASH`, with the PIA bad `SPACE/START=GO ON` over
 `T/SELECT=TONES  F/OPTION=FLASH`, and so on for whatever is left.
 
 **A key or button held down at the start** (the 8 Mbit cartridge,
-v0.16.22) is a finding, never a block: a key, START, a fire button or
-a stick, in port 1 or port 2, held as a round starts (stuck, shorted, or a
+v0.16.22) is a finding, never a block: a key, START, SELECT, OPTION, a
+fire button or a stick, in port 1 or port 2, held as a round starts (stuck, shorted, or a
 hand on it). At each
 round's start, before the RAM test, the dead test checks each input's
 chip (as above) and looks at the inputs whose chip answers; one held
@@ -776,23 +803,31 @@ down gets the friendly warning: the screen bright orange and three "pew"
 beeps, on the TV's sound and the console speaker at once, each quicker
 (about three quarters of a second), never red or the fault buzz. Then the
 round runs as ever. With bank 1 of the RAM good, row 13 (the `INPUT` row)
-says `HELD:` and which (`START`, `FIRE`, `KEY`, `STK1` for port 1's
-stick, `STK2` for port 2's), on the PC's log
+says `HELD:` and which (`START`, `SELECT`, `OPTION`, `FIRE`, `KEY`,
+`STK1` for port 1's stick, `STK2` for port 2's), on the PC's log
 too, and that input's group is ignored for the round, so the other ways
 still answer: with a key held, START, SELECT and OPTION and the sticks;
-with START or a fire button held, the keyboard and the sticks; with one
-stick held, the other port's and the rest. Rows 22 and 23 then name only
+with START, SELECT or OPTION held, the keyboard and the sticks; with one
+stick held, the other port's and the rest. A fire button held is named
+and nothing is ignored for it (fire answers no prompt). Up to v0.16.28
+only START was looked at of the three console keys, so a stuck SELECT or
+OPTION took "the code again" or "screen off" away from every way and
+nothing said so, and a held fire button took START, SELECT and OPTION
+with it. Rows 22 and 23 then name only
 what is still read (a key held: `START/→=GO ON` over `SELECT/↓=TONES
-OPTION/↑=FLASH`; START or fire held: `SPACE/→=GO ON  T/↓=TONES
+OPTION/↑=FLASH`; a console key held: `SPACE/→=GO ON  T/↓=TONES
 F/↑=FLASH`; both sticks held: no arrows). Held means down at two looks about a
 second apart (since the build after v0.16.28): a key you tap while the dead test starts
 is not taken for a stuck one, so it costs you nothing later. A key held
 also stops each spoken word as it starts (above), so
 nothing is heard while it is held. Let go: the next round looks again.
 With no RAM nothing goes on anyway, and SELECT and OPTION act on a new
-press only. With POKEY out the keyboard is never looked at (with POKEY
+press only. (There T, SELECT or the stick's down starts the next round,
+and the press is still down as that round begins: it gets the three pews
+too. T and the stick always did; SELECT does since the build after
+v0.16.28, now that it is looked at.) With POKEY out the keyboard is never looked at (with POKEY
 gone it reads as anything), so it is never warned of or shown held;
-START, fire and the sticks are, as here. With every input that could go on held, or
+the console keys, fire and the sticks are, as here. With every input that could go on held, or
 gone with its chip, the dead test goes on by itself (next).
 What the dead test found goes with it to the full diagnostic: an input it
 found held, or whose chip didn't answer, is not read there either, even
@@ -805,9 +840,10 @@ waits for SPACE, START or a stick's right before it goes on to the full
 diagnostic, and tests again round after round until then. Two machines
 can't give it one, so there it goes on by itself, at a round's end, with
 bank 1 of the RAM good:
-- **no way on left**: the keyboard held or not to be trusted (POKEY's
-  timer 2 dead, say), START or fire held or GTIA's console port not
-  answering, and no stick to read (the PIA bad, or both sticks held).
+- **no way on left**: the keyboard held, not to be trusted (POKEY's
+  timer 2 dead, say) or gone with POKEY, a console key held or GTIA's
+  console port not answering, and no stick to read (the PIA bad, or both
+  sticks held).
   Row 22 says `NO KEYS: IT GOES ON BY ITSELF` (where there is a picture).
   It plays the fault's code once, says it, and goes on; a pass goes on
   after its 15 s. (Since the build after v0.16.28 a stick is a way on in every round, so
@@ -819,22 +855,26 @@ bank 1 of the RAM good:
   its words **three times**, about a minute, then goes on. SPACE or a
   stick's right still goes on at once. The second and third times come
   with no RAM test between.
-It never goes on with bank 1 of the RAM bad (nothing does), and never by
-itself with POKEY out (see **With POKEY out**: there START or a stick's
-right goes on, and with none of them it loops). The full diagnostic then
+It never goes on with bank 1 of the RAM bad (nothing does). With POKEY
+out (see **With POKEY out**) START or a stick's right goes on, and it
+never goes on by itself while one of those two is left; with neither left
+(START held or GTIA out, and the PIA bad or both sticks held) it goes on
+by itself after the one play, as the first case above (since the build
+after v0.16.28; before, it came round for ever). The full diagnostic then
 starts with its RAM test, as after a key.
 
 **Any chip out but the RAM's bank 1: on to the full diagnostic** (the 8
 Mbit cartridge). With bank 1 of the RAM good, the dead test always has a
 way on to the full diagnostic with POKEY, GTIA, the PIA or ANTIC out, or
 any two of them: the inputs the chips left, or by itself as above:
-- POKEY out: START, or a stick's right (never by itself);
+- POKEY out: START, or a stick's right (by itself only with neither left);
 - GTIA out: SPACE or a stick's right, or by itself after three plays;
 - the PIA out: SPACE or START;
 - ANTIC out (no picture): any of the three, as ever;
 - two out: what the other chips leave: POKEY and GTIA, a stick's right;
   POKEY and the PIA, START; GTIA and the PIA, SPACE (or by itself after
-  three plays); ANTIC and another, as that one alone.
+  three plays); ANTIC and another, as that one alone;
+- all three of POKEY, GTIA and the PIA out: by itself, after one play.
 The full diagnostic then runs what it can: a test whose chip is out says
 `NOT TESTED (POKEY)` (tests 2 and 5), `NOT TESTED (GTIA)` (test 3) or
 `NOT TESTED (PIA)` (test 4) on the menu and the results page. With ANTIC
@@ -908,8 +948,11 @@ with no job (any but SPACE, T and F where the keyboard is read) changes
 nothing, in a beep or between them.
 The diagnostic then runs with POKEY out: its tests that need POKEY say
 `NOT TESTED (POKEY)`. One held from switch-on (stuck) is warned of
-(orange, three pews) and ignored, as above. With no RAM, or with GTIA's
-port and the PIA out as well (no input left), or if nothing is pressed,
+(orange, three pews) and ignored, as above. With no way left to go on by
+(START held or GTIA's port out, and the PIA out or both sticks held) and
+bank 1 of the RAM good, it goes on to the full diagnostic by itself after
+the one play (since the build after v0.16.28; before, it came round for
+ever). With no RAM, or if nothing is pressed while a way is left,
 it stays in the dead test and loops by itself, round after round:
 
 1. `TESTING THE RAM`, as always.
@@ -1624,7 +1667,7 @@ whole screen flashing bright orange, a little quicker each time. Never red,
 never the fault buzz: it is a warning, not a fault.
 
 The 8 Mbit cartridge's dead test does it at each round's start: a key,
-START, a fire button or a stick (each port by itself), each only when its chip answers (not with
+START, SELECT, OPTION, a fire button or a stick (each port by itself), each only when its chip answers (not with
 POKEY out), on the TV's sound and the console speaker together. With
 bank 1 good, row 13 says `HELD:` and which, and that input is ignored for
 the round while any other goes on (see **A key or button held down at the
@@ -1640,8 +1683,12 @@ down), then looks 32 times in an eighth of a second, and an input down at
 any of those looks is held: the same three pews
 and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
 START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
-console keys and the fire buttons; the stick in that port), is ignored for the rest of
-the run, so it never holds up a screen. Another key, or a stick, goes on;
+console keys; the stick in that port), is ignored for the rest of
+the run, so it never holds up a screen. A fire button held is warned of
+and named (`HELD: FIRE`) and nothing is ignored for it: fire answers no
+prompt, and the joystick test (4) then fails it as stuck (since the build
+after v0.16.28; before, START, SELECT and OPTION went with it and test 4
+never read it, so it passed). Another key, or a stick, goes on;
 with none left, each wait goes on by itself. The suite starts from what
 the dead test found: an input held there, or on a chip that didn't answer
 there, stays ignored though it has been let go. Each stick is looked at
@@ -1649,15 +1696,18 @@ by itself, so one held, or worn (its switch making and breaking: down at
 any of the looks), is dropped alone and the stick in the other port is
 still read (row 21 says `STK1` for port 1's, `STK2` for port 2's). An
 input the dead test found held is named on row 21 and warned of like the
-rest, let go or not (`KEY`, `STK1`, `STK2`; for START or a fire button
-`START/FIRE`).
+rest, let go or not (`KEY`, `STK1`, `STK2`; for a console key let go
+since `CONSOLE`: the dead test's own row 13 said which).
+An input that sticks later in the run is caught at the next wait for its
+release: see **Let go of a key once it has acted** under [Keys](#keys).
 
 The tapes and disks do the same since version 0.16.27, as each program
 starts, after its PIA check (the boot disk: its RAM test's part, on an
 8K machine too since the build after v0.16.28). It is the dead test's input
 test at the start of every tape and disk: each of the three chips is
 asked first (POKEY for the keyboard, GTIA for the console keys and fire,
-the PIA for the sticks), then every input is looked at, each stick by
+the PIA for the sticks; the sound, hello and controls tapes, which have
+no RAM test screen to name it on, don't look at fire), then every input is looked at, each stick by
 itself: the same pews and orange
 flashes, `HELD:` on the RAM test's row 21 where there is one (the 16k and
 32k+ RAM tapes, the boot disk), and the held key or group
@@ -1968,7 +2018,9 @@ one long beep, then the closer means the tape didn't load into RAM
 correctly (a bad image checksum; see [When something
 fails](#when-something-fails)),
 and only a low beep (220 Hz), on and off (on the console speaker too),
-means it needs more RAM than the machine has.
+means it needs more RAM than the machine has; from `diag-16k-memtest` it
+can also mean the page of RAM the test keeps its own notes in is bad
+(since the build after v0.16.28; before, it hung there, silent).
 
 The test numbers are the same on every tape, disk and the cartridge: 0
 RAM, 1 ROMs, 2 keyboard, 3 console keys, 4 joysticks, 5 paddles, 6 POKEY,
@@ -2667,7 +2719,9 @@ sticks and their buttons are what it tests).
 
 With the PIA bad the sticks can't be read (every format): `TEST 4 NOT
 TESTED (PIA)`. The fire buttons are GTIA's: with its console port out
-they aren't shown. With neither START nor SPACE left (POKEY and GTIA out:
+they aren't shown. They are read with a console key held at the start
+too, and a fire button held no longer has the console keys ignored
+(since the build after v0.16.28), so a stuck fire button fails the test. With neither START nor SPACE left (POKEY and GTIA out:
 the sticks are what it tests, so they can't end it) the test ends by
 itself after about four seconds.
 
@@ -3006,6 +3060,10 @@ blaming a chip.
     it was in: see [The crumbs](#the-crumbs), and silent) partway through
 - **Red border and the low tone on and off, right after loading:** not a
   fault. The tape needs more RAM than the machine has; use a smaller set.
+  From `diag-16k-memtest` on a machine that has the RAM it is a fault:
+  the page just above the program (about $2A00), where the test keeps its
+  own counts, has a bad bit, so it can't run there. Use `diag-16k-01-ram`
+  (or the 8k RAM tape) to find the chip.
 - **A tape or disk that won't load at all**, or a BOOT ERROR: first load
   it again (one failed load means nothing). If it fails every time, it
   points at the first part of RAM, or the cassette, disk or SIO
@@ -3152,7 +3210,8 @@ won't read there turns the screen red with a low tone, and SPACE, START
 or a stick's right tries again. A second part (or the RAM disk's third)
 that won't read does the same, with `DISK ERROR. SPACE/START/→=AGAIN` on
 the bottom row; there each of the three is read only while its chip
-answers, and with none left it tries again by itself.
+answers, and with none left, or with SPACE stuck down, it tries again by
+itself.
 
 The memory test has a disk of its own too, in the `disks` folder:
 `diag-16k-memtest.atr` boots straight into it.

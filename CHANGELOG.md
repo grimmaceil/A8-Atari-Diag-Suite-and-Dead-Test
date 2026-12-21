@@ -12,6 +12,36 @@ name, and every screen shows it at the right of the title bar.
     2026-12-19: "Every prompt will need 3 options"; built after v0.16.28,
     not yet deployed; one bench pass for all of it comes next, then the
     review and a deploy). The entries below are its parts, newest first.
+    - **After the whole-branch review** (2026-12-21, the fix wave; not yet
+      deployed):
+      - A key, console key or stick still down two seconds after its press
+        was taken is ignored from then on and named on the RAM test's row
+        21 (`HELD: KEY`, `START SELECT OPTION`, `STK1 STK2`); the other
+        ways still answer, and tests 2, 3 and 4 still find it. Before, the
+        wait for its release never ended: a key that stuck, or a chip that
+        died, in the middle of a run stopped everything.
+      - START, SELECT and OPTION all down together, and a stick's left
+        with its right or up with its down, are no press: that is GTIA or
+        the PIA gone, not a hand (a chip lost during the RAM test skipped
+        it and then hung the run).
+      - The dead test looks at SELECT and OPTION as held too (it looked at
+        START alone: a stuck SELECT or OPTION took "the code again" or
+        "screen off" from every way, with no word of it): the warning, row
+        13 `HELD: SELECT` or `OPTION`, and the other ways answer.
+      - A fire button held is warned of and named, and costs no other key
+        (START, SELECT and OPTION were ignored with it, though fire answers
+        no prompt); the joystick test reads the fire buttons wherever GTIA
+        answers, so a stuck one always fails it (it could pass).
+      - The dead test with POKEY out and no way left to go on (START held
+        or GTIA out, and no stick to read) goes on to the full diagnostic
+        by itself after one play; it came round for ever.
+      - A disk or tape error with SPACE stuck down reads again by itself;
+        it waited for SPACE to be let go, for ever.
+      - `diag-16k-memtest` with a bad bit in the page it keeps its own
+        counts in stops red with the low tone on and off; it hung silent.
+      - The full diagnostic's bottom rows keep naming all three ways (row
+        21's `HELD:` says what is ignored); only the dead test's rows name
+        just the ways read now.
     - Every function of every prompt, in the dead test, the suite, the
       menu and every format, answers to exactly three inputs, one per
       chip: SPACE, START or right goes on; Y, START or right is yes; N,

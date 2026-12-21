@@ -111,6 +111,16 @@ input on all."
   always reads the triggers.
 - With bank 1 proved and no go-on way left (POKEY out included), the dead test goes on to the suite
   by itself after one play (F1).
+- A free stick is a way left (ruling T4-1): with the keyboard and the console keys dropped and the
+  PIA good, F1 waits for a stick's right, a joystick plugged in or not.
+- Two of the dead test's results pages keep one fixed pick of rows (ruling T4-7): the bad-PIA
+  round's (its stick is never read, its console keys depend on GTIA) and a bank 2 or 3 page with
+  bank 1 not proved (nothing goes on there).
+- Every wait for release is bounded (ruling T9b-1, 2026-12-21): an input still down about 2 s after
+  its press was taken is stuck, or its chip went after the start test: its group is dropped and
+  named on the HELD row. All three console keys down, and a stick's left with its right or up with
+  its down, are never a press (a chip gone, not a hand). The loaders' retry waits for no release:
+  a SPACE stuck down tries again by itself.
 
 ## Room
 

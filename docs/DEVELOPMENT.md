@@ -1982,7 +1982,8 @@ first frame (`rdisp` read it as read), the other turns never shown. Now:
   map: bit 0 START, 1 FIRE, 2 KEY, 3 STICK, and since the three-ways plan's
   Task 2b bit 4 STICK2, port 2's, with `INSTAT` beside it: [The input
   status](#the-input-status-instat-the-three-ways-plans-task-2b);
-  `STK_CON` the console's two; since its Task 4 held is down at two looks
+  `STK_CON` the console's two, since the fix wave its three keys, bits 0,
+  5 and 6, fire named only; since its Task 4 held is down at two looks
   1.1 s apart and `R_STKM` is the sticks' mask: [The dead test's
   readers](#the-dead-tests-readers-three-ways-the-three-ways-plans-task-4)),
   and with one held row 13 (stage A's line 4, `R_LINES+160`, the live input
@@ -2086,7 +2087,9 @@ no picture to say what to press, came round for ever. Now:
   the probes (Task 13's rule) and `R_STUCK`, the groups the round's own
   readers dropped. `P_POKEYOUT` first: out, the round, always (F14: nothing
   goes on by itself; since Mike's ruling F14-2 a press does, between the
-  speaker's code's beeps, `spk_k`'s `sq_kb`). Then
+  speaker's code's beeps, `spk_k`'s `sq_kb`; since ruling FR-3 POKEY out
+  is asked at the keyboard's place and F1 applies with no way left: the
+  fix wave). Then
   the go-on groups the round had: the keyboard (not `STK_KEY`, and
   `P_POKEYQ` and `P_TIMER2` passing now: C5), the console (`P_GTIA` passing
   now, not `STK_CON`), and the last resort, a stick left or right (since
@@ -5547,7 +5550,7 @@ the disk version".
   | Bit | Group | |
   |---|---|---|
   | 0 | the keyboard | trusted |
-  | 1 | the console keys and fire | trusted |
+  | 1 | the console keys (not fire: ruling FR-2) | trusted |
   | 2 | stick 1 (PORTA bits 0-3) | trusted |
   | 3 | stick 2 (PORTA bits 4-7) | trusted |
   | 4-7 | the same four | held at a sample |
@@ -5576,8 +5579,8 @@ the disk version".
   (ruling T2b-2): the warning plays for any held bit, and `held`
   (`tape1/held.asm`, the RAM test's row 21) names it from `INSTAT`: `KEY`
   (bit 4), `STK1` and `STK2` (bits 6, 7), and for the console's group
-  (bit 5) with none of its keys seen down `START/FIRE`, the two the dead
-  test samples (`3w-handoff-key`, `-con`, `-stick1`, `-stick2` ask the
+  (bit 5) with none of its keys seen down `CONSOLE` (the cartridge alone;
+  `START/FIRE` before the fix wave, when the dead test sampled those two) (`3w-handoff-key`, `-con`, `-stick1`, `-stick2` ask the
   row). The row's longest is 38 of its 40 columns (`HELD: SELECT OPTION
   FIRE KEY STK1 STK2`, `3w-start-32k-allheld`: all three console keys down
   is `P_GTIA` failing, so none of them is read or named). The dead test's
@@ -5743,7 +5746,8 @@ image reads by `rdfn` since; that source went with Task 8's fix round).
   F (an end: no `CONTVEC`; `inputs` picks it, so START and right re-test
   there, C3), `KD_YN` Y N, `KD_RUN` SPACE X (the menu, test 3), `KD_NONE`
   (test 2's end, `waitrel`). `waitrel` waits for rdfn's console keys and
-  sticks and any key at all. 48 bytes of tables, about 16 of code more
+  sticks and any key at all (2 s at most since ruling T9b-1: [the fix
+  wave](#the-one-bench-pass-and-the-final-reviews-fix-wave-the-three-ways-plans-task-9b-and-after)). 48 bytes of tables, about 16 of code more
   than `inputs` and `joyc`.
 - **The callers.** `hold` (bit 0 go on, or at an end the test again; bit 1
   tones; bit 2 flash; bit 3 nothing), `rpkey`, `arm` through `inputs`;
@@ -6290,7 +6294,8 @@ up. Room by moving code, no tested code shaved:
   table bytes paid). Not in page 7: test 1's CRC table and test 7's
   players lie there between loads. With no way left (`DLANY` 0) the
   loader tries the sector again by itself when the OS's frame count's low
-  byte ($14) comes round to 0, within 4.3 s, the tone heard meanwhile
+  byte ($14) comes round to 0, within 256 frames (4.3 s at 60 Hz, 5.1 s
+  at 50), the tone heard meanwhile
   (ruling T7-1: never a dead end; `si-disk-err-noway`; 7 of page 7's 9
   bytes: 252 of 254 in its longest copy).
   `sim.py`'s stand-in for the OS's VBI counts the frames too now (`RTCLOK`
@@ -6494,6 +6499,139 @@ times (`_late`).
   22 and 23 where the keys moved there. Every picture the simulator takes
   is remade from this build (`V0.16.28` in its title).
 
+### The one bench pass and the final review's fix wave (the three-ways plan's Task 9b and after)
+
+**Task 9b's fixes** (each RED in its bench pass, then GREEN):
+- **A result with not every test run takes its tones** (`system/common.asm`'s
+  `partial`: the results page, test 1's own): row 23 offered
+  T/SELECT/down and nothing looked at `hold`'s `HSEL`; now the notice
+  again, as stage 2's `notdone` (`3w-S5-tones-*`).
+- **The 8K memory test's stop is armed from its start** (`tape2/main.asm`,
+  PART2): its screen is up before `tick`'s first look, so START or right
+  tapped as the text showed was taken for one held through (`TARM` 0).
+  `TARM` 1 right after `LINSET`, whose release wait and sample drop what
+  is really held (`3w-S16.8kmem-on-con-early`, `-s1-early`).
+- **The 8K RAM tape's test again keeps stage 1's page** (`tape1/stage2.asm`,
+  `S1KEEP`): its stage 2 (part 3) retook stage 1's BSS page at each entry,
+  the test again's too, after its loader-area march had filled it: `XL/XE
+  RAM 27K PAL, FAILURES: 9` on a good 48K 400/800. A copy is kept in the
+  page above its BSS (RAM stage 1 proved) and put back (`ram8k-again`).
+- **A ROM turn's screen comes on at its title row** (`romid/turn.asm`):
+  `KSETUP` turned ANTIC on mid-frame with DLIST still the last list
+  written, so every candidate's line showed for most of a frame. `SETDL
+  dtop` first (10 bytes a display bank; `all-E386004E`, `all-C07687B2`;
+  `sim.py`'s frame reconstruction reads a DLIST write as made).
+- **The bench machines' `build/` is a mirror** (`simremote.py`): the untar
+  at each sync removes every file under the machine's `build/` that the
+  hub's lacks (stale `.lab` files of banks since renumbered gave
+  `--cpustop @SBBEG` two banks). So sync only from a whole build: one
+  from a half-built tree empties the machine's `build/` of what it lacks
+  (not `suites/`, `scratch/`, `check-times/`, which are kept).
+
+**The final review's fix wave** (2026-12-21; rulings T9b-1, T9b-2,
+FR-1 to FR-4 in the plan's ledger):
+- **Every wait for release is bounded** (T9b-1; `report.asm`'s `waitrel`).
+  It loops on `rdfn` until the console keys, the sticks' directions
+  (`JPREV`: of the ports it reads) and every key are up, as before, but
+  counts its looks in `SLATCH` and `AUTON` (both 0 at its end anyway; so
+  `AUTON` is cleared in every image now, not `RPAUTO`'s alone): `WR_N`
+  (52) x 256 looks of about 175 cycles, 1.3 s with the screen off or no
+  ANTIC, 2.0 s under a text screen's DMA; no `WSYNC`, no frame clock. What
+  is still down then is stuck, or its chip went after the boot's probe:
+  one group a time-out, a stick's direction first (both sticks: `INOK`
+  bit 2 off, `INSTAT`'s held bits 6 and 7, `STK1 STK2`), else a console
+  key (bit 1 off, bits 3-5, `START SELECT OPTION`), else the keyboard (bit
+  0 off, bit 7, `KEY`); the RAM test's row 21 names it. `ntpart` takes
+  those names for held, not out, so tests 2, 3 and 4 still run and find
+  the stuck input. It waits on a stick now (it didn't: a direction counts
+  once), so a go-on by the stick comes at its release, as a key's does.
+  The cartridge's bank 0 had 20 bytes for the 49: its `waitrel` is a stub
+  in low RAM (`$0600`, as `chips` and `inboot`) into test 2's bank's
+  (`WRAT`, `build.py`), the same BSS, 15 bytes to the good. Room for it
+  elsewhere, by leaving out what an image can't run: the boot disk's
+  VIDEO piece and the 8K video tape take `ntpart`'s test 7 alone (`NT7`:
+  the other tests' tables out); a tape's or disk's `held` reads no
+  dead-test hand-off (`ROM` only: `INSTAT`'s bits 4 and 5, the `CONSOLE`
+  name); the system tapes' start test doesn't sample fire (`NOFIRES`,
+  below). Free after it: RAM8 16 bytes, VIDEO 35, the 8K sound tape 5, the
+  8K memory test's program 0, the cartridge's bank 0 35 before its font.
+  `wr-stuck-start`, `-key`, `-stick` (stuck from 40 s, at the RAM summary:
+  bank 0's stub; BASE: the wait for good, the stick going on undropped),
+  `wr-stuck-start-t1` (at test 1's result: bank 1's own).
+- **All three console keys down, and a stick's left with its right or up
+  with its down, are no press** (`rdfn`'s tables `rf_con`, `rf_c2`,
+  `rf_dir`: those entries 0, no code). They are what a 400/800's empty
+  bus reads when GTIA or the PIA goes after the boot's probe ($D0, $D3),
+  and what port A reads with a select line gone ($3C): the RAM test's
+  skip (SELECT, left) took them for a press, so `chipchk` never ran and
+  `waitrel` then hung: 9b's five FAILs (`si-chk-gtia`, `si-chk-pia`,
+  `ho-pia-a1h-30-xl`, `t1-xl-pia-a1h-30`, `t1-32k-xl-pia-a1h-8`), which
+  pass again with their judges as they were: no false press at all (the
+  ruling allowed one). All three keys down is `P_GTIA`'s own rule for a
+  port that doesn't answer.
+- **The loaders' retry has no wait for "all let go"** (the review's I6;
+  `disk/dload.asm`'s `dl_wr`, `common/low.asm`'s `ln_wr`, gone): a SPACE
+  stuck since the start test, or at the boot's own loader, held it for
+  good, and the retry by itself behind it never ran. A SPACE down tries
+  again at once, sector after sector, as with no way left
+  (`si-disk-err-keystuck`). The retry by itself is within 256 frames: 4.3
+  s at 60 Hz, 5.1 s at 50.
+- **The dead test samples SELECT and OPTION too** (FR-1; `spkbank2.asm`'s
+  `s2_hd`, `main.asm`'s `rd_in`): CONSOL's three bits at each of its 256
+  looks, `R_STUCK` bits 5 and 6 (`STK_SELECT`, `STK_OPTION`; `STK_CON` is
+  the three keys), row 13 `HELD: SELECT`, `OPTION`. One of them stuck was
+  dropped nowhere: its line down at every look, the code again (or the
+  screen off) answered by no way. A SELECT that starts the next round (no
+  RAM) is down at that round's `rd_in`, so it gets the warning there, 0.75
+  s, as T and the stick's down always did (`pk-t4from-noram-nopia`'s bank
+  0.77 s later). `in-stuck-select`, `-option`;
+  `controls.py`'s held checks ask every function now, not the first go-on
+  alone (`3w-held-<input>-tones`, `-flash`: each by a way the held input
+  leaves).
+- **Fire is no group's** (FR-2). A held fire is named (`STK_FIRE`, row 13;
+  the suite's `INOK` bit 6, row 21, with the friendly warning) and drops
+  no console key: `s2_hd`'s `INSTAT` bit 5 and the readers' `STK_CON`
+  don't count it, `insamp.asm`'s `ib_look` no longer adds it to the
+  console's group. Test 4 reads the triggers while GTIA's port answers
+  (`t_joy.asm`'s `jread`: `INOK` bit 1) and also where it answered at the
+  start with a console key held (`INSTAT` bit 5), so a stuck console key
+  doesn't hide a stuck trigger; never from a GTIA that isn't there, or
+  that `chipchk` found gone since, whose bus reads every trigger down. A
+  fire held alone fails it (`st-t4-fire-stuck`; BASE: the console keys
+  dropped with it, fire never read, `TEST 4 PASS`). `ntpart`'s test 3 goes by
+  START, SELECT and OPTION alone (`ntin` $3A). `NOFIRES` (`inset.asm`: a
+  system tape, the sound, hello and controls tapes): no RAM test's row 21
+  there to name it on, so their start test doesn't sample it (17 bytes
+  the 8K sound tape needed). A console key the dead test found held and
+  let go since is `CONSOLE` on row 21 (it was `START/FIRE`).
+- **POKEY out with no way on left goes on by itself** (FR-3; `s2_dr`): the
+  door asked `P_POKEYOUT` first and sent every POKEY-out round back. Now
+  POKEY out is no keyboard and no F6 (Y bit 6), and F1 applies: START
+  held or GTIA's port out, with the PIA bad or both sticks held: on after
+  the one play (`pk-out-allheld`, `-xl`, `-xe`, `two-none-alone`). With a
+  way left the round, as F14 has it; bank 1 not proved never comes to the
+  door.
+- **The suite keeps its legends** (FR-4): its hint rows name each
+  function's three ways whatever `INOK` says, and row 21's `HELD:` says
+  what is dropped; the dead test's rows name only the ways read now. No
+  code.
+- **The 16K long test checks its own BSS page first** (T9b-2;
+  `boot.asm`, `BOUNCE`): the page above its image, which nothing had
+  tested and the reporter keeps its return addresses in. Every byte takes
+  $55 and $AA, no stack, no RAM; a miss is the tape's RAM halt
+  (`signals.txt`'s row 11: red, the low tone on and off), not a silent
+  hang (`mem-bss-bad`).
+- **The cartridge's long test has no `mtagain`** (the review's M2): R is
+  its menu's, and the branch it carried, never run, stored one byte where
+  it meant $90.
+- **The checks' judge** (`controls.py`, the review's I5): `next` is the
+  next step's text new on the screen (or a piece loading); this prompt's
+  text merely gone no longer passes a go-on that flashed, re-tested or
+  skipped. `3w-S8*-noflash`: the inputs with no function at `HEARD ALL
+  7?`, 0.3 s after its text, the screen-off judged (S8 is in `DARKS`: its
+  own screen-off 3.0 s in hid a wrong flash alias from its noalias
+  check).
+
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
 The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:
@@ -6517,7 +6655,7 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
 | Bit | Group | Trusted when |
 |---|---|---|
 | 0 | the keyboard (SKSTAT, KBCODE, IRQST's latch) | POKEY's IRQST reads its idle bits (`P_POKEYQ`) and timer 2 runs out (`P_TIMER2`): call C5, the dead test's rule (a dead timer 4 keeps it) |
-| 1 | the console keys and fire (CONSOL, TRIG0-1) | GTIA's console port answers (`P_GTIA`, Task 13's) |
+| 1 | the console keys (CONSOL; fire, TRIG0-1, is named in bit 6 and is no group's since ruling FR-2) | GTIA's console port answers (`P_GTIA`, Task 13's) |
 | 2 | the sticks (PORTA), either port | the PIA's boot probe passed (`PIABAD` 0); each port's own bit is `INSTAT`'s 2 and 3 (above) |
 | 3-7 | held at the boot: START, SELECT, OPTION, FIRE, KEY | (a stick held: `INSTAT`'s bits 6 and 7) |
 
