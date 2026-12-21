@@ -86,12 +86,15 @@ input on all."
   phrase's end (F2, PO). Words are not prompts.
 - No RAM (bank 1 not proved): nothing goes on (R31); the next round and screen off
   only, by their three ways.
-- POKEY out: the keyboard is never read (F14-2); START and right go on.
+- POKEY out: the keyboard is never read (F14-2); START and right go on. POKEY out with bank 1 not
+  proved: the round loops by itself and reads nothing (F14).
 
 - One screen has four functions for three console keys: the 8K RAM tape's stage 1 summary on a
   16K+ machine (go on, tones, flash, retest): retest takes R, OPTION and left; flash there takes
   F and up only.
-- A short tap (0.5 s) must be taken at every prompt, as a held press is.
+- A short tap (0.5 s) must be taken at every prompt, as a held press is; one exception: with bank 1
+  not proved the speaker's round's beeps have no look (no RAM for a latch), so a press there must
+  last to the beep's end (1.4 s at most).
 
 ## Room
 
