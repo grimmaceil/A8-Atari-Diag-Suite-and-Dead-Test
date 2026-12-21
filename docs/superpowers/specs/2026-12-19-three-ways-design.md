@@ -96,6 +96,10 @@ input on all."
   not proved the speaker's round's beeps have no look (no RAM for a latch), so a press there must
   last to the beep's end (1.4 s at most).
 
+- The 8K standalone dead test (one 8K image, no bank to move to): its stick is gated by a read-only
+  probe (no PIA write over its store), and its row 22 is one fixed line naming its functions'
+  ways (it has no go-on).
+
 ## Room
 
 Every image that today reads raw (NOINOK) or has no room gets the gates and the
