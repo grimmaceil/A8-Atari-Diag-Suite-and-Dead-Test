@@ -1146,11 +1146,13 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 ; screen's DMA; nothing but the CPU asked: no WSYNC, no frame clock). What
 ; is still down then is stuck, or its chip went after the boot's probe:
 ; only its group is read no more, named for the RAM test's row 21, with
-; the friendly warning (wrdrop.asm; in this image, or in low RAM, WRLOW,
-; for the boot disk's pieces and the 8K tapes' parts; WRSAMP, build.py:
-; the 8K sound tape, 5 bytes free, runs its start test's own sample again,
-; insamp.asm's ib_go, in its image: the groups it trusts looked at 32
-; times, those down dropped, named and warned of the same way). The tests
+; the friendly warning: wrdrop.asm, in the cartridge's system banks'
+; images; in low RAM, WRLOW, for the boot disk's pieces and the 8K tapes'
+; parts; WRSAMP, every one-part tape and the long tests, whose start test
+; is in the image: its own sample again (insamp.asm's ib_go: the groups
+; trusted now looked at 32 times, those down dropped, named and warned of
+; the same way), 24 bytes where wrdrop's 143 made three tapes two records
+; longer and the cartridge's long test a 1K block. The tests
 ; still run on a dropped group (ntpart: its names say held, not out), so
 ; test 2, 3 or 4 finds the stuck input. Uses A, X, Y, INB and MTMP.
 ;   The cartridge's bank 0 (WRAT: build.py, test 2's bank's waitrel; the
@@ -1171,13 +1173,12 @@ wq_src	sta $D500+CHIPBK	; test 2's bank in
 wq_len	= *-wq_src
 WQAT	= $0600			; low RAM (tested; stage2.asm's CKAT, done with)
 	.else
-	.ifdef BOUNCE		; (the long tests: the start test is in the image,
-WRSAMP	= 1			; as the 8K sound tape's; the cartridge's, with
-	.endif			; wrdrop, grew a 1K block for its font's place)
 	.ifdef PARTS		; (wrdrop in low RAM: wrlow.asm)
 WRLOWU	= 1
 	.elseif [.def DISK] .and [.not .def BOUNCE]
 WRLOWU	= 1
+	.elseif .not .def ROM	; (a one-part tape, a long test: the start test is
+WRSAMP	= 1			; in the image, inset.asm: its sample again)
 	.endif
 WR_N	= 208
 waitrel	ldx #KD_NONE

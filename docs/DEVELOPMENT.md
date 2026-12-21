@@ -6551,7 +6551,7 @@ FR-1 to FR-4 in the plan's ledger):
   run and find the stuck input.
   Where it is (143 bytes; 49 was already too much for five images):
   - in the image, after `waitrel`: the cartridge's banks 1, 2, test 2's
-    and test 7's, and the one-part tapes with the room;
+    and test 7's;
   - **in low RAM, `WRLOW` ($0320-$03BF**: the OS's handler table and
     IOCBs, CIO's alone, which nothing here calls; below the retry's
     masks): `common/wrlow.asm`, assembled with the BSS page its callers
@@ -6565,11 +6565,13 @@ FR-1 to FR-4 in the plan's ledger):
     parts of `diag-8k-01-ram`, `-02-rom` and `-memtest` are two records
     longer (the ROM tape's program is back to 34: its 36 of the wave's
     first pass);
-  - **`WRSAMP`**: where the start test is in the image and room is short
-    (the 8K sound tape, 12 bytes free; the long tests, whose 1K-aligned
-    font a few bytes more push a block on), the time-out runs the start
-    test's sample again (`insamp.asm`'s `ib_go`, over the groups trusted
-    now): the same drop, names and warning, 24 bytes;
+  - **`WRSAMP`**: where the start test is in the image (every one-part
+    tape; the three long tests), the time-out runs the start test's sample
+    again (`insamp.asm`'s `ib_go`, over the groups trusted now): the same
+    drop, names and warning, 24 bytes for `wrdrop`'s 143, which made the
+    16k system, 32k+ and controls tapes two records longer, the
+    cartridge's long test a 1K block (its font's alignment), and didn't
+    fit the 8K sound tape at all;
   - the cartridge's bank 0 (20 bytes free): its whole `waitrel` is a stub
     in low RAM (`$0600`, as `chips` and `inboot`) into test 2's bank's
     (`WRAT`, `build.py`), the same BSS. That bank's font copy has the hint

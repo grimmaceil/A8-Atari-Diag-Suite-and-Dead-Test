@@ -2042,14 +2042,14 @@ def _nostop(screens, events, out):
 # start test is dropped at waitrel's time-out (5.2 s here), alone, INSTAT and INOK peeked at the
 # end. wr-stuck-8k02: the 8K ROM tape's program (a part: wrdrop in low RAM, WRLOW, which its
 # start part put there), START from 95 s, at its end's result (from 89.4 s: the test again):
-# the console keys dropped, START named (INOK $0D). wr-stuck-8k05: the 8K sound tape (WRSAMP:
-# its start test's sample again), START from 105 s: INSTAT's console bit held ($2D), INOK $0D.
-# wr-stuck-16k03: the 16k hello tape (wrdrop in the image), the same
+# the console keys dropped, START named (INOK $0D). wr-stuck-8k05, -16k03: the 8K sound tape and
+# the 16k hello tape (one-part tapes, WRSAMP: the start test's sample again), START from 105 s
+# and 190 s, after their start tests: INSTAT's console bit held ($2D), INOK $0D
 CHECKS.update({
     f'wr-stuck-{k}': (f'{stem}.cas', ['--con', f'START:{t}:999', '--bss', controls.bssof(stem)] + controls.PEEK,
                       [('fn', t + 15, functools.partial(controls._status, st, 0x0D, 0, False, None))])
     for k, stem, t, st in (('8k02', 'diag-8k-02-rom', 95, 0x0F), ('8k05', 'diag-8k-05-sound', 105, 0x2D),
-                           ('16k03', 'diag-16k-03-hello', 190, 0x0F))})
+                           ('16k03', 'diag-16k-03-hello', 190, 0x2D))})
 _3W = controls.checks('carttest')
 assert not set(_3W) & set(CHECKS)
 CHECKS.update(_3W)

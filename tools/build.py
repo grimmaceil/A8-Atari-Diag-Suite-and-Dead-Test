@@ -181,9 +181,7 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: mai
                NONOTE=1)),
          ('system', 'diag-8k-04-ports', ['main.asm'],
           dict(P2, **S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
-         ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1,
-                                                           WRSAMP=1)),   # (report.asm's waitrel:
-         #   its time-out by the start test's sample, in the image: 5 bytes free)
+         ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1)),
          ('system', 'diag-8k-06-video', ['main.asm'],     # (as before: no PIACHK)
           dict(P2, **S8, TAPENO=6, WANT_GTIA=1)),
          ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
