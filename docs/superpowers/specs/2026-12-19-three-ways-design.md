@@ -97,7 +97,8 @@ input on all."
   last to the beep's end (1.4 s at most).
 
 - The 8K standalone dead test (one 8K image, no bank to move to): its stick is gated by a read-only
-  probe (no PIA write over its store), and its row 22 is one fixed line naming its functions'
+  probe (no PIA write over its store), its keyboard by P_POKEYQ alone (P_TIMER2 would restart the
+  tune's own timers every frame and needs ~90 B of its 30), and its row 22 is one fixed line naming its functions'
   ways (it has no go-on).
 
 ## Room
