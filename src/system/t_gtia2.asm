@@ -112,9 +112,7 @@ gm_cl	lda gmcols,x
 	lda #0
 	sta GPX
 	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
-	.ifndef INOKS		; doesn't answer)
-	jsr joyc		; (a stick held now doesn't answer)
-	.endif
+				; doesn't answer)
 gm_lp	ldx #0			; (raster-timed: the bare poll in a two-byte count,
 	ldy #0			; as t_gtia.asm's gt_lp; X and Y are set after)
 gm_vl	lda VCOUNT		; GTIA 9, 10, 11: PRIOR and COLBK on the blank
@@ -161,9 +159,7 @@ gm_wx	inc GPX
 gm_vs	sta VSCROL
 	jsr gans
 	beq gm_lp
-	.ifdef INOKS
 	sta GTANS
-	.endif
 	cmp #2
 	bne gm_end
 	lda #2			; no: item 2
@@ -177,13 +173,12 @@ gm_end	lda #0
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage		; the test's page again, for the result
-	.ifdef INOKS		; not answered (NOIN): out (tnoans: with page 1's
+				; not answered (NOIN): out (tnoans: with page 1's
 	lda GTANS		; no, its item 1)
 	cmp #3
 	bne gm_t
 	jmp tnoans
 gm_t
-	.endif
 	jmp tend
 
 ; gat: CUR = the screen block + Y:A, for puts.

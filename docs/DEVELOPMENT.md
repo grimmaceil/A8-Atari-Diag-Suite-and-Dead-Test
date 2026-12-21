@@ -5491,16 +5491,18 @@ once. The menu, `yesno`, `gans` (test 7), the "hello"'s answer and the
 keyboard and console key tests call `joyc` directly. `inputs` now uses Y,
 so the memory test's clock look (`clkpoll`, from inside the march) saves X
 and Y.
-The boot disk's loader (`dl_in`) takes fire and START as a new press the
-same way. `FIREONLY` (`diag-8k-memtest`, no room for `joyc`): `inputs`
-takes fire only, also as a new press.
+(This paragraph is v0.16's raw readers, `inputs`, `joyc` and
+`diag-8k-memtest`'s `FIREONLY`: every program reads by `rdfn` now, [The
+suite's readers](#the-suites-readers-three-ways-the-three-ways-plans-task-3),
+and their source went with the three-ways plan's Task 8, fix round 1.)
 
-**The short check** (`src/common/stuck.asm`, included by `boot.asm`
-right after the hardware is reset, in every build's start but the boot
-disk's pieces' (`DISK`) and those this paragraph's end names): a joystick
-line in port 1 or 2 already active at power-on is stuck (a switch shorts
+**The short check** (v0.16's `src/common/stuck.asm`, gone since the
+three-ways plan's Task 8 with the last image that had it: the held inputs
+are sampled after the chips' probes, `insamp.asm`, which plays the same
+shots; kept here for the sound's description): a joystick
+line in port 1 or 2 already active at power-on was stuck (a switch shorts
 its line to ground).
-It gives a signal, not an alarm: three shots, each a pure-tone beep
+It gave a signal, not an alarm: three shots, each a pure-tone beep
 falling from 1.9 kHz to 250 Hz with COLBK bright orange ($28), then a gap,
 quiet and near black ($A0 in both AUDC1 and COLBK). Each shot and its gap
 is one count of Y ($10-$7F the beep, AUDF1 = Y; $80-$FF the gap), a step
@@ -5508,12 +5510,10 @@ every S scan lines: S is 16, 12, then 8, so the shots get quicker and the
 two gaps differ (0.13 s, 0.1 s); about half a second in all. Registers
 only: no RAM has been tested yet, so the step lives in the stack pointer
 (nothing is pushed until low RAM passes and `lr_pass` sets S). It is 62
-bytes; `diag-8k-03-input`, the fullest tape, has 2 bytes left (0.12). `joyc` keeps the
-line from blocking anything. `NOSHORT` leaves it out (`diag-8k-memtest`:
-no room). The cartridge doesn't run it at its start: its inputs are read
+bytes. The cartridge never ran it at its start: its inputs are read
 only after their chips answer (`inboot`, below), which then plays the
-same shots; nor, since the flow-first plan's Task 19, a tape or disk with
-`INOKS` (`inset`, the same sample), nor the boot disk's boot sectors.
+same shots; nor, since the flow-first plan's Task 19, a tape or disk that
+read by `INOK` (`inset`, the same sample), nor the boot disk's boot sectors.
 
 ### The input status (`INSTAT`; the three-ways plan's Task 2b)
 
@@ -6398,10 +6398,14 @@ split is the boot from the rest, and the rest loads over the boot:
   only the start part differs (`DSKLD`). The memory test's disk, a
   two-program disk: its 8K program is the start part (`DSKAT` 5) with
   the program behind it (`mkatr.settab` counts each program's parts).
-- **Gone**: `NOINOK` and `FIREONLY` from every build (`report.asm`'s raw
-  readers have no user left; `FIREONLY`'s code is removed),
-  `common/loader.asm`, the disk set's `dset-ram` build and `NOVER2`'s
-  use. Not changed: what else these tapes lacked for room (`V16CODES`,
+- **Gone**: `NOINOK` and `FIREONLY` from every build, and (fix round 1)
+  everything only they assembled: the `INOKS` switch itself (every
+  `.ifdef INOKS` resolved, every `.ifndef INOKS` branch and `.else`
+  removed: `report.asm`'s raw `inputs`, `joyc`, `waitrel` and `delay`'s
+  START latch, the tests' old endings and rows), `common/stuck.asm` and
+  `NOSHORT`, `NOVER2`, `common/loader.asm` and its variables (`S2LEFT`,
+  `S2PAGES`, `L2STAT`), the disk set's `dset-ram` build. Every image's md5
+  is the same before and after that removal. Not changed: what else these tapes lacked for room (`V16CODES`,
   `NOTICKS`, `NOXLREPL`, `NONOTE`, no `PIACHK`, `BAREVC`): the programs
   have the room now (above), a task of its own.
 - **Cost**: the start part's records on every 8K tape but the sound
@@ -6678,7 +6682,9 @@ SKSTAT, so POKEY lost in a pass stopped it on a 400/800's $D2 bus; and
 `diag-8k-03-input` (`BAREVC`) waited for good at its first frame with
 VCOUNT stuck. Now, one way, as on the cartridge:
 
-- **`INOKS`** (`defs.asm`: every program but `NOINOK`'s) takes Tasks 17
+- **`INOKS`** (`defs.asm`: every program but `NOINOK`'s; no switch any
+  more since the three-ways plan's Task 8, fix round 1: every program, its
+  conditionals resolved) takes Tasks 17
   and 18's code where it was `.ifdef ROM`: `report.asm`'s reads (`delay`'s
   START latch, `arm`'s `NOIN`, `inputs`, `joyc`; `RPAUTO` in the system
   programs, `[.def INOKS] .and [.def SYSCODES]`), `system/common.asm`'s
@@ -7207,7 +7213,7 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `dsum.asm` (a later part's or a disk piece's own sum), `stuck.asm` (the short check: v0.16's, no image has it now), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `dsum.asm` (a later part's or a disk piece's own sum), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |

@@ -24,9 +24,9 @@
 ; is down again in the sample. A held group's bit is cleared (nothing waits on it or takes it:
 ; report.asm's inputs and waitrel, joyc), and with one held, now or by the
 ; dead test's finding (ruling T2b-2: every group INSTAT drops is told), the
-; friendly warning plays: stuck.asm's three "pew" shots with the whole
-; screen bright orange (signals.txt row 9), its step in MTMP (stuck.asm
-; keeps it in S, with no RAM; here the stack is in use). Read: SKSTAT bit 2
+; friendly warning plays: three "pew" shots with the whole screen bright
+; orange (signals.txt row 9; the dead test's pw_go is the same sound), its
+; step in MTMP. Read: SKSTAT bit 2
 ; (a key), CONSOL bits 0-2 (START, SELECT, OPTION), TRIG0 and TRIG1 (fire),
 ; PORTA (bits 0-3 stick 1, 4-7 stick 2, any direction).
 ; Uses A, X, Y, INB and MTMP (free at the boot: the looks left, then the
@@ -72,12 +72,12 @@ ib_h	lda INOK		; the groups seen down: their held bits (4-7)
 	sta INSTAT
 	and #$F0		; none held, now or before: no warning
 	beq ib_x
-	lda #16			; the warning: stuck.asm's shots, its step (scan
+	lda #16			; the warning's shots, their step (scan
 	sta MTMP		; lines) 16, 12, then 8
 iw_sh	lda #SG_ORANGE
 	sta COLBK
-	lda #$AA		; (stuck.asm's SC_TONE: pure, volume 10)
-	ldy #$10		; (SC_F0: the first pitch, 1.9 kHz)
+	lda #$AA		; (a pure tone, volume 10)
+	ldy #$10		; (the first pitch, 1.9 kHz)
 iw_gp	sta AUDC1
 iw_sw	sty AUDF1		; (in the gap too: silent)
 	ldx MTMP

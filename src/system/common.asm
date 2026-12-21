@@ -219,7 +219,6 @@ vs_c	dex
 tframe	= vsync			; sampled "hello": a frame counted by the CPU with
 	.endif			; no clock, never a fail)
 
-	.ifdef INOKS
 	.ifdef NTTST		; (where a test can be NOT TESTED: 2-5, 7)
 ; tnoin: a test's wait, once a frame (the flow-first plan's Tasks 18, 19, F1 per
 ; wait): A the INOK bits whose inputs can end it, less what the test is
@@ -271,7 +270,6 @@ tq_sk
 	.endif
 tq_x	jmp tskip
 	.endif
-	.endif
 
 	.ifdef NEEDYN
 ; yesno: wait for the answer, as long as it takes. C set: Y or START. C
@@ -297,7 +295,6 @@ YNFRM	= BSS+$F6		; frame in the on/off cycle
 ; them into SLATCH (where delay keeps START). No release wait first: the
 ; callers wait before they print the question (a short tap as it shows is
 ; taken: the three-ways plan's ruling T2-4).
-	.ifdef INOKS
 yesno	lda #0
 	sta SLATCH
 	sta AUTON		; (no count: NOIN sets it, below)
@@ -306,23 +303,13 @@ yesno	lda #0
 	sta IRQEN
 	lda #C_PURPLE
 	sta COLBK
-	.else
-yesno	jsr waitrel
-	jsr joyc		; (a stick held now doesn't answer)
-	lda #C_PURPLE
-	sta COLBK
-	lda #$40		; the keyboard IRQ latch (the CPU masks the IRQ)
-	sta IRQEN
-	.endif
 	lda #0
 	sta YNFRM
-	.ifdef INOKS
 	lda INOK
 	and #7
 	bne yn_lp
 	lda #3
 	sta AUTON
-	.endif
 yn_lp	lda YNFRM
 	bne yn_s1
 	jsr ynon
@@ -340,16 +327,14 @@ yn_f	jsr vsync
 	bne yn_k
 	lda #0
 	sta YNFRM
-	.ifdef INOKS		; NOIN: the third play done, not answered
+				; NOIN: the third play done, not answered
 	lda AUTON
 	beq yn_k
 	dec AUTON
 	bne yn_k
 	jsr ynoff
 	jmp tnoans
-	.endif
 yn_k
-	.ifdef INOKS
 	ldx #KD_YN		; yes: Y, START, right; no: N, SELECT, down
 	jsr rdfn
 	ora SLATCH		; (or one in the speaker's tone: yo_spk)
@@ -357,31 +342,6 @@ yn_k
 	bcs yn_yes
 	lsr
 	bcs yn_no
-	.else
-	lda IRQST		; a key since the last look?
-	and #$40
-	bne yn_con
-	lda #0
-	sta IRQEN
-	lda #$40
-	sta IRQEN
-	lda KBCODE
-	and #$3F
-	cmp #$2B		; Y
-	beq yn_yes
-	cmp #$23		; N
-	beq yn_no
-yn_con	jsr joyc		; a joystick: fire = yes, down = no
-	lsr
-	bcs yn_yes
-	lsr
-	bcs yn_no
-	lda CONSOL
-	lsr			; START
-	bcc yn_yes
-	lsr			; SELECT
-	bcc yn_no
-	.endif
 yn_n	jmp yn_lp
 yn_no	clc
 	bcc yn_x
@@ -413,7 +373,6 @@ ynon	lda YNSND
 yo_x	rts
 yo_spk	lda #$08
 	sta SPKMASK
-	.ifdef INOKS
 	lda #7			; 0.7 s in seven slices, a look after each (the
 	sta YNFRM		; CPU makes the tone: nothing else looks)
 yo_sl	WAITMS 100
@@ -423,9 +382,6 @@ yo_sl	WAITMS 100
 	sta SLATCH
 	dec YNFRM
 	bne yo_sl
-	.else
-	WAITMS 700
-	.endif
 	lda #0
 	sta SPKMASK
 	lda #42			; that was the on time: on to the gap
@@ -587,10 +543,8 @@ ts_t
 	jsr header
 ts_on	lda #23
 	jsr clrrow
-	.ifdef INOKS
 	lda #22
 	jsr clrrow
-	.endif
 	.ifndef MENU
 	lda ENDING
 	cmp #2
@@ -598,7 +552,7 @@ ts_on	lda #23
 	.endif
 	lda #21			; (every result waits for a key: time to read it)
 	jsr tline
-	.ifdef INOKS		; the three ways (the three-ways plan): row 22 go
+				; the three ways (the three-ways plan): row 22 go
 	lda #22			; on (one test from the menu: back to it), 23
 	ldx #0			; the tones and the flash
 	jsr at
@@ -613,16 +567,6 @@ ts_ng
 	.endif
 	jsr puts
 	PRINT 23, 0, s_tfl
-	.else
-	.ifdef MENU
-	lda MMODE		; one test from the menu: back to it
-	bne ts_ng
-	PRINT 23, 0, s_toggle3
-	rts
-ts_ng
-	.endif
-	PRINT 23, 0, s_goon
-	.endif
 ts_x	rts
 
 	.ifndef MENU
@@ -640,26 +584,18 @@ te_lp	stx CNT
 	sta TEST
 	txa
 	clc
-	.ifdef INOKS
 	adc #21-NTT		; (NTT: tlist.asm's count of them)
-	.else
-	adc #21
-	.endif
 	jsr tline
 	ldx CNT
 	inx
 	bne te_lp
 te_x	pla
 	sta TEST
-	.ifdef INOKS
 	lda #21
 	jsr clrrow
 	PRINT 21, 0, s_next
 	PRINT 22, 0, s_rt
 	PRINT 23, 0, s_tfl
-	.else
-	PRINT 23, 0, s_next
-	.endif
 	rts
 	.endif
 
@@ -875,7 +811,7 @@ pt_lp	lda #50
 	lda #C_YELLOW
 	sta HOLDC
 	NCALL RET1, hold
-	.ifdef INOKS		; (NOIN, NOTICE's arm: no input left, three rounds
+				; (NOIN, NOTICE's arm: no input left, three rounds
 	lda AUTON		; and on by itself, as pass and report: the
 	beq pt_lp		; flow-first plan's Task 17; each round with the
 	dec AUTON		; notice again, as theirs play, but quiet, the
@@ -884,7 +820,6 @@ pt_lp	lda #50
 pt_ag	lda QUIET
 	bne pt_lp
 	NOTICET
-	.endif
 	jmp pt_lp
 	.endif
 
@@ -912,19 +847,15 @@ menu	lda #0
 	sta MMODE
 	lda #C_BLACK		; a steady border, whatever the last test left
 	sta COLBK
-	.ifdef INOKS		; (no release wait after the screen: the one
+				; (no release wait after the screen: the one
 	jsr waitrel		; before it, which primes the sticks; a short tap
 	lda #0			; as it shows is taken: the three-ways plan's
 	sta IRQEN		; ruling T2-4; POKEY's key latch cleared and on)
 	lda #$40
 	sta IRQEN
 	jsr mdraw
-	.else
-	jsr mdraw
-	jsr joyc		; (a stick held now doesn't count)
-	.endif
 mn_rel
-	.ifdef INOKS		; NOIN (INOK: no input left, F1 per wait, the
+				; NOIN (INOK: no input left, F1 per wait, the
 	lda INOK		; flow-first plan's Task 17): the highlighted
 	and #7			; line runs, as START: after each test the next,
 	bne mn_lp		; so the tests run in order, then the results
@@ -937,17 +868,6 @@ mn_lp	jsr vsync
 	lda INOK		; (the digits: the keyboard, INOK bit 0)
 	lsr
 	bcc mn_lp
-	.else
-	jsr waitrel
-mn_lp	jsr vsync
-	jsr joyc		; a joystick as the console keys: fire runs,
-	sta MTMP		; down and up move
-	lda CONSOL
-	eor #7
-	and #7
-	ora MTMP
-	bne mn_con
-	.endif
 	lda SKSTAT		; a key: 1-7 runs that test
 	and #4
 	bne mn_lp
@@ -1018,9 +938,8 @@ mn_up	ldx MSEL		; OPTION: up, round to the bottom
 	.endif
 mn_set	stx MSEL
 	jsr mlines		; just the lines: no blanking, no flicker
-	.ifdef INOKS		; (the move's press let go first)
+				; (the move's press let go first)
 	jsr waitrel
-	.endif
 	jmp mn_rel
 
 ; mgo: run the highlighted line: a test or the results.
@@ -1089,13 +1008,9 @@ mdraw	jsr scr_on
 	lda #2
 	jsr machinfo
 	PRINT 18, 0, s_m1
-	.ifdef INOKS		; (the three ways: the three-ways plan)
+				; (the three ways: the three-ways plan)
 	PRINT 19, 0, s_m3
 	PRINT 20, 0, s_m2
-	.else
-	PRINT 19, 0, s_m2
-	PRINT 20, 0, s_m3
-	.endif
 ; mlines: the menu's lines, the highlighted one in inverse (over the old).
 mlines	ldx #0
 md_lp	stx CNT
@@ -1277,13 +1192,9 @@ s_hmenu	dta d'MENU',$FF
 s_notrun dta d'-',$FF
 	.ifdef MENUCODE
 s_mres	dta d'8 RESULTS AND THE FINAL CODE',$FF
-	.ifdef INOKS		; (the stick's arrows: defs.asm's AR_*)
+				; (the stick's arrows: defs.asm's AR_*)
 s_m1	dta d'SPACE/START/',AR_RT,d'=RUN',$FF
 s_m3	dta d'SELECT/',AR_DN,d'=DOWN  OPTION/',AR_UP,d'=UP',$FF
-	.else
-s_m1	dta d'START=RUN  SELECT=DOWN  OPTION=UP',$FF
-s_m3	dta d'OR A JOYSTICK: FIRE=RUN, DOWN, UP',$FF
-	.endif
 	.ifdef LONGT
 s_m2	dta d'OR PRESS 0-9 FOR THAT LINE',$FF
 s_mram	dta d'0 RAM',$FF
@@ -1296,11 +1207,7 @@ s_mram	dta d'0 RAM',$FF
 s_m2	dta d'OR PRESS 1-8 FOR THAT LINE',$FF
 	.endif
 	.endif
-	.ifdef INOKS
 s_toggle3 dta d'SPACE/START/',AR_RT,d'=MENU',$FF
-	.else
-s_toggle3 dta d'T=TONES  ANY OTHER KEY=MENU',$FF
-	.endif
 	.endif
 
 	.ifdef RESPAGE
@@ -1466,12 +1373,9 @@ rz_rd	inc CNT
 	jsr rominfo
 	.endif
 	PRINT 18, 0, s_items2
-	.ifdef INOKS		; back to the menu, the tones, the flash: the
+				; back to the menu, the tones, the flash: the
 	PRINT 22, 0, s_toggle3	; three ways (the three-ways plan)
 	PRINT 23, 0, s_tfl
-	.else
-	PRINT 23, 0, s_toggle3	; START: back to the menu
-	.endif
 	rts
 s_items2 dta d'NUMBERS AFTER FAIL = FAILED ITEMS',$FF
 s_hres	dta d'RESULTS',$FF
@@ -1616,7 +1520,6 @@ s_pia	dta d' PIA',$FF
 ; answered: no input left, 256 frames (NOIN, tnoin: the flow-first plan's
 ; Tasks 18, 19), the caller's tnoans; yes Y/START/right, no N/SELECT/down
 ; (rdfn's KD_YN: the three-ways plan), each way while its chip answers.
-	.ifdef INOKS
 gans	ldx #KD_YN
 	jsr rdfn
 	lsr
@@ -1634,33 +1537,6 @@ ga_u	lda #3
 	rts
 ga_n	lda #2
 	rts
-	.else
-gans	jsr joyc
-	lsr
-	bcs ga_y
-	lsr
-	bcs ga_n
-	lda SKSTAT
-	and #4
-	bne ga_c
-	lda KBCODE
-	and #$3F
-	cmp #$2B		; Y
-	beq ga_y
-	cmp #$23		; N
-	beq ga_n
-ga_c	lda CONSOL
-	lsr
-	bcc ga_y		; START
-	lsr
-	bcc ga_n		; SELECT
-	lda #0
-	rts
-ga_y	lda #1
-	rts
-ga_n	lda #2
-	rts
-	.endif
 
 ; gwave: A = 0-63, a point on the wave -> A = 4 + 4 sin, 0-8. The table is
 ; a quarter of it (gqsin, 16 steps); the rest by symmetry: the second
@@ -1689,11 +1565,8 @@ gw_up	lda gqsin,y		; the first half: 4 + it
 	rts
 
 gqsin	.byte 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4	; 4 sin, a quarter
-	.ifdef INOKS		; (page 2 has it from column 1: 39 at most)
+				; (page 2 has it from column 1: 39 at most)
 s_gq	dta d'LOOKS OK? Y/START/',AR_RT,d'=YES  N/SELECT/',AR_DN,d'=NO',$FF
-	.else
-s_gq	dta d'LOOKS RIGHT? Y/START=YES, N/SELECT=NO',$FF
-	.endif
 	.endif
 
 
@@ -1777,8 +1650,7 @@ s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
 s_items	dta d', ITEMS',$FF
 	.endif
-	.ifdef T1OUT
-	.elseif .def INOKS	; the three ways (the three-ways plan): a result
+	.ifndef T1OUT		; the three ways (the three-ways plan): a result
 s_goon	dta d'SPACE/START/',AR_RT,d'=GO ON',$FF	; goes on (row 22), the tones
 s_tfl	dta d'T/SELECT/',AR_DN,d'=TONES  F/OPTION/',AR_UP,d'=FLASH',$FF	; and the
 	.ifndef MENU		; flash (23); an end's test again (22)
@@ -1787,16 +1659,10 @@ s_rt	dta d'R/START/',AR_RT,d'=RETEST',$FF
 	.ifdef NEEDYN
 s_heard	dta d'HEARD IT? Y/START/',AR_RT,d'=YES  N/SELECT/',AR_DN,d'=NO',$FF
 	.endif
-	.else
-s_goon	dta d'T=TONES  ANY OTHER KEY=GO ON',$FF
-	.ifdef NEEDYN
-s_heard	dta d'HEARD IT? Y/START=YES, N/SELECT=NO',$FF
-	.endif
 	.endif
 	.ifndef MENU
 ; s_next: the end of a tape without a menu: what to load next (INOKS: the
 ; test again's three ways on the row after: s_rt).
-	.ifdef INOKS
 	.if SETNO=0
 	.if TAPENO=6
 s_next	dta d'DONE. LAST 8K TAPE',$FF
@@ -1816,25 +1682,5 @@ s_next	dta d'DONE. NEXT: DIAG-8K-0',[TAPENO+$11]
 s_next	dta d'DONE. LAST 16K TAPE',$FF
 	.else
 s_next	dta d'DONE.',$FF
-	.endif
-	.elseif SETNO=0
-	.if TAPENO=6
-s_next	dta d'DONE. R=RETEST. LAST 8K TAPE',$FF
-	.else
-s_next	dta d'DONE. R=RETEST. NEXT: DIAG-8K-0',[TAPENO+$11]
-	.if TAPENO=2
-	dta d'-INPUT',$FF
-	.elseif TAPENO=3
-	dta d'-PORTS',$FF
-	.elseif TAPENO=4
-	dta d'-SOUND',$FF
-	.else
-	dta d'-VIDEO',$FF
-	.endif
-	.endif
-	.elseif SETNO=1
-s_next	dta d'DONE. R=RETEST. LAST 16K TAPE',$FF
-	.else
-s_next	dta d'DONE. R=RETEST',$FF
 	.endif
 	.endif

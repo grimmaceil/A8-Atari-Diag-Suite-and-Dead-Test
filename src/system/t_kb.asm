@@ -49,9 +49,7 @@ kb_clr	sta KBSEEN,x
 	lda #<s_t2
 	ldy #>s_t2
 	jsr tpage
-	.ifdef INOKS
 	jsr ntchk		; POKEY's keyboard out: NOT TESTED (POKEY)
-	.endif
 	lda #KBNREQ+3		; + SHIFT, CONTROL, BREAK
 	sta KBLEFT
 	lda DISPOK
@@ -95,12 +93,9 @@ kb_go	lda #$80		; BREAK: latched by POKEY's IRQ status (masked)
 	lda #$FF
 	sta KACT
 	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
-	.ifdef INOKS		; doesn't count; it leaves IRQEN $40, POKEY's key
+				; doesn't count; it leaves IRQEN $40, POKEY's key
 	lda #$80		; latch: BREAK's again)
 	sta IRQEN
-	.else
-	jsr joyc		; (a stick held now doesn't count)
-	.endif
 
 kb_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	jsr showleft
@@ -158,7 +153,7 @@ kb_brk	lda IRQST
 	sta BRKT
 	jsr click
 kb_st
-	.ifdef INOKS		; START or right ends it (no key: the keys are
+				; START or right ends it (no key: the keys are
 	ldx #KD_NONE		; what it tests; the three-ways plan), each while
 	jsr rdfn		; its chip answers; neither left: NOIN (and a
 	ora SLATCH		; right delay took in a key's click: SLATCH)
@@ -167,15 +162,6 @@ kb_st
 	lda #6
 	jsr tnoin
 	bcs kb_done
-	.else
-	jsr joyc		; joystick fire ends it too (no keyboard)
-	lsr
-	bcs kb_done
-	lda CONSOL		; any console key ends it (the keys are what is
-	and #7			; being tested)
-	cmp #7
-	bne kb_done
-	.endif
 	jmp kb_lp
 kb_done
 
@@ -405,11 +391,8 @@ click	lda #F_SHORT		; (and on POKEY: one of the two may be dead)
 	icl 'kbmap.asm'
 kbrtab	.word kbrow0, kbrow1, kbrow2, kbrow3, kbrow4
 
-	.ifdef INOKS		; (the three-ways plan)
+				; (the three-ways plan)
 s_kb1	dta d'PRESS EVERY KEY. START/',AR_RT,d' ENDS.',$FF
-	.else
-s_kb1	dta d'PRESS EVERY KEY. CONSOLE KEY/FIRE ENDS.',$FF
-	.endif
 s_logo	.byte $0F, $7C, $3C, $FF	; /|\ (three columns, as INV: same key cell)
 s_kb2	dta d'PLAIN=TO DO  INVERSE=DONE  BLINK=HELD',$FF
 s_kb3	dta d'INVERSE = PRESSED',$FF

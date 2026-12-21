@@ -391,7 +391,7 @@ redraw	= summary		; scrtoggle's text screen
 	.ifdef SKIPKEY
 ; skip2: S, between this stage's parts (as stage 1's skipchk).
 skip2
-	.ifdef INOKS		; S, SELECT or left (rdfn's KD_GO, its bit 3: the
+				; S, SELECT or left (rdfn's KD_GO, its bit 3: the
 	ldx #KD_GO		; three-ways plan), each while its chip answers,
 	jsr rdfn		; or an S POKEY latched since the last look, as
 	and #8			; skipchk
@@ -399,11 +399,6 @@ skip2
 	lda INOK
 	lsr
 	bcc s2_x
-	.else
-	lda SKSTAT
-	and #4
-	beq s2_key
-	.endif
 	lda IRQST
 	and #$40
 	bne s2_x
@@ -754,7 +749,7 @@ su_dd	lda #16
 	jsr faildetail
 	PRINT 21, 0, s_nextbad
 su_end
-	.ifdef INOKS		; the three ways (the three-ways plan): row 22 go
+				; the three ways (the three-ways plan): row 22 go
 	PRINT 22, 0, s_go22	; on (GOMENU; while it counts, by itself after
 	.ifdef GOMENU		; three codes) or the test again, row 23 the
 	lda AUTON		; tones and the flash (the count gone after a
@@ -765,15 +760,6 @@ su_end
 su_na
 	.endif
 	PRINT 23, 0, s_toggle2
-	.else
-	.ifdef GOMENU
-	lda AUTON		; (gone after a press: OPTION's redraw)
-	beq su_na
-	PRINT 22, 0, s_auto
-su_na
-	.endif
-	PRINT 23, 0, s_toggle2
-	.endif
 	rts
 
 ; bankhi: A = bank-1 (0-3) -> A = its first page ($00/$40/$80/$C0).
@@ -923,7 +909,7 @@ s_nextbad dta d'FIX THIS FIRST',$FF
 s_nextok dta d'ALL PASSED. NEXT: DIAG-8K-02-ROM',$FF
 s_nextbad dta d'FIX THIS FIRST',$FF
 	.endif
-	.ifdef INOKS		; (ARB: this image's font's up arrow, then down,
+				; (ARB: this image's font's up arrow, then down,
 	.ifdef GOMENU		; left, right)
 s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON',$FF
 s_auto	dta d' OR WAIT 3 CODES',$FF
@@ -931,12 +917,6 @@ s_auto	dta d' OR WAIT 3 CODES',$FF
 s_go22	dta d'R/START/',ARB+3,d'=RETEST',$FF
 	.endif
 s_toggle2 dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF
-	.elseif .def GOMENU
-s_toggle2 dta d'T=TONES AND WAIT  ANY OTHER KEY=GO ON',$FF
-s_auto	dta d'LEFT ALONE, IT GOES ON AFTER 3 CODES',$FF
-	.else
-s_toggle2 dta d'R=RETEST  ANY OTHER KEY=TONES',$FF
-	.endif
 
 	.ifndef ROM		; (in ROM every byte counts: no page alignment)
 PADTO	= [[*+2+$FF]/$100]*$100

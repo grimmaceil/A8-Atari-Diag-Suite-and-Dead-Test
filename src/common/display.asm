@@ -32,11 +32,10 @@ detect	lda #0
 	bne dt_pal
 	inc MACHINE
 dt_pal
-	.ifdef INOKS		; (GTIA's flag only while INOK trusts its console
+				; (GTIA's flag only while INOK trusts its console
 	lda #2			; port, bit 1, the flow-first plan's Tasks 17,
 	bit INOK		; 19: a GTIA that isn't there reads the bus;
 	beq dt_x		; else dprereq judges PAL by VCOUNT's top)
-	.endif
 	lda PAL			; bits 1-3 are 0 on PAL
 	and #$0E
 	bne dt_x
@@ -65,7 +64,7 @@ dp_v2	dex
 	bne dp_vc
 	dey
 	bne dp_vc
-	.ifdef INOKS		; GTIA's PAL flag not read (detect, INOK bit 1
+				; GTIA's PAL flag not read (detect, INOK bit 1
 	lda #2			; clear): PAL by VCOUNT's top, 155 (NTSC 130)
 	bit INOK
 	bne dp_pf
@@ -74,7 +73,6 @@ dp_v2	dex
 	bcc dp_pf
 	inc ISPAL
 dp_pf
-	.endif
 
 	.ifndef NOFONT
 	jsr fontsum		; read the font twice: a flaky ROM or bus differs
@@ -101,11 +99,10 @@ dp_scr	jsr findscr
 	bcc dp_x
 	lda SCRPG
 	beq dp_x
-	.ifdef INOKS		; and GTIA there: it makes the video signal, so
+				; and GTIA there: it makes the video signal, so
 	lda INSTAT		; with its port not answering at the start (INSTAT
 	and #$22		; bits 1, 5: trusted or held; the three-ways plan's
 	beq dp_x		; ruling T2c-1) no picture, as with ANTIC out
-	.endif
 	inc DISPOK
 dp_x	rts
 
@@ -268,9 +265,9 @@ pagebank rol
 	rts
 	.endif
 
-	.if [.def PIACHK] .or [.def INOKS]	; the probes' macros: P_PIAF
-	icl '../deadtest/probe.asm'	; (piachk.asm), P_GTIA (inset), P_TIMER
-	.endif				; (a tape's test 6, t_pok.asm)
+	icl '../deadtest/probe.asm'	; the probes' macros: P_PIAF (piachk.asm),
+					; P_GTIA (inset), P_TIMER (a tape's test 6,
+					; t_pok.asm)
 	.ifdef PIACHK		; boot.asm's PIA check (D3's FX9; the cartridge's
 	.ifdef ROM		; boot uses P_PIAF itself, before its set-up: no
 DDRA	= $D300			; piachk in its bank 0)
@@ -280,10 +277,8 @@ DDRB	= $D301
 	.endif
 	.endif
 
-	.ifdef INOKS
 	.ifndef ROM		; (the cartridge: test 2's bank's inboot)
 	.ifndef PARTS		; (an 8K tape in parts: in its block in low RAM,
 	icl '../common/inset.asm'	; LINSET, low.asm)
-	.endif
 	.endif
 	.endif

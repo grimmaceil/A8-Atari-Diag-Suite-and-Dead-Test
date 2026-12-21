@@ -76,10 +76,8 @@ HARMED	= BSS+$D1	; hold: controls seen released
 INB	= BSS+$D2	; inputs: result being built
 CONTVEC	= BSS+$D3	; 2: where a press in the result pauses goes on to (0 = end)
 BANKOVR	= BSS+$D5	; nonzero: charge address-test errors here, not by page
-S2LEFT	= BSS+$D6	; stage 2 load: records left
-S2PAGES	= BSS+$D7	; stage 2 size in pages
-INOK	= BSS+$D7	; the input groups the program may read (INOKS,
-			; defs.asm: the flow-first plan's Task 17 on the
+INOK	= BSS+$D7	; the input groups the program may read (defs.asm:
+			; the flow-first plan's Task 17 on the
 			; cartridge, its Task 19 on the tapes and disks), set
 			; at the boot after each group's chip answered: the
 			; cartridge's by test 2's bank's inboot (chipchk.asm),
@@ -94,8 +92,7 @@ INOK	= BSS+$D7	; the input groups the program may read (INOKS,
 			; names in bits 3-7: START, SELECT, OPTION, FIRE, KEY
 			; (a stick held: INSTAT's bits 6-7). Bit 2 is either
 			; stick: each port's own bit is INSTAT's (below; the
-			; three-ways plan's Task 2b). S2PAGES' place: the 8k tapes' loader alone
-			; uses that (NOINOK there); the long memory test's
+			; three-ways plan's Task 2b). The long memory test's
 			; mtagain leaves it alone
 L2MSG	= BSS+$D8	; 2: why stage 2 didn't run (0 = it did / not tried)
 L2STAT	= BSS+$DA	; SIO status of a failed stage 2 read

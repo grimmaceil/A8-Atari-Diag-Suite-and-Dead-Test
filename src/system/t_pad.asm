@@ -33,15 +33,13 @@ t_pad	lda #5
 	lda #<s_tpad
 	ldy #>s_tpad
 	jsr tpage
-	.ifdef INOKS
 	jsr ntchk		; POKEY's POT out: NOT TESTED (POKEY)
-	.endif
 	lda DISPOK
 	beq pd_s0
 	PRINT 5, 0, s_pd1
 	PRINT 6, 0, s_pd2
 pd_s0	jsr waitrel
-	.ifdef INOKS		; SPACE, START, right: check; S, SELECT, left: skip
+				; SPACE, START, right: check; S, SELECT, left: skip
 pd_w	jsr tframe		; it (rdfn's KD_GO: bits 0 and 3; the three-ways
 	ldx #KD_GO		; plan)
 	jsr rdfn
@@ -53,14 +51,6 @@ pd_w	jsr tframe		; it (rdfn's KD_GO: bits 0 and 3; the three-ways
 	jsr tnoin
 	bcc pd_w
 pd_sk
-	.else
-pd_w	jsr tframe		; a key (START, fire): check, SELECT: skip it
-	jsr inputs
-	lsr
-	bcs pd_chk
-	lsr
-	bcc pd_w
-	.endif
 	jmp pd_live
 pd_chk	jsr potscan		; one scan to start, one to read
 	jsr potscan
@@ -76,11 +66,9 @@ pd_cok	inx
 	bne pd_c
 
 pd_live	jsr waitrel
-	.ifdef INOKS
 	ldx #4			; the triggers: the PIA's (test 4's part)
 	jsr ntpart
 	sty PTNT
-	.endif
 	lda DISPOK
 	beq pd_l0
 	lda #5
@@ -88,13 +76,11 @@ pd_live	jsr waitrel
 	lda #6
 	jsr clrrow
 	PRINT 5, 0, s_pd3
-	.ifdef INOKS
 	lda PTNT		; out: TRIGGERS NOT TESTED (PIA)
 	beq pd_l0
 	PRINT 6, 0, s_trig
 	ldx #4
 	jsr putnr
-	.endif
 pd_l0	ldx #7
 pd_i	lda #228
 	sta PMIN,x
@@ -143,36 +129,28 @@ pd_j1	sta PJIT,x
 	dex
 	bpl pd_j
 pd_sh	jsr potshow
-	.ifdef INOKS		; (POKEY's keyboard, INOK bit 0)
+				; (POKEY's keyboard, INOK bit 0)
 	lda INOK
 	lsr
 	bcc pd_k
-	.endif
 	lda SKSTAT		; a key ends it too (START may be dead)
 	and #4
-	.ifdef INOKS
 	bne pd_k
 	lda KBCODE		; SPACE (one key: the three-ways plan; the sticks'
 	and #$3F		; lines are the triggers it shows)
 	cmp #$21
-	.endif
 	beq pd_end
-	.ifdef INOKS		; (GTIA's port, bit 1)
+				; (GTIA's port, bit 1)
 pd_k	lda #2
 	bit INOK
 	beq pd_n
-	.endif
 	lda CONSOL
 	lsr
-	.ifdef INOKS
 	bcc pd_end
 pd_n	lda #3			; neither: NOIN
 	jsr tnoin
 	bcs pd_end
 	jmp pd_lp
-	.else
-	bcs pd_lp
-	.endif
 pd_end	jsr waitrel
 	jmp tend
 
@@ -263,11 +241,10 @@ pw_x	rts
 ; ptrig: C set if paddle X's trigger is pressed. Paddles 0-1 are PORTA bits
 ; 2-3, 2-3 bits 6-7; 4-7 the same in PORTB (400/800).
 ptrig
-	.ifdef INOKS		; (the PIA out: none read, C clear)
+				; (the PIA out: none read, C clear)
 	clc
 	lda PTNT
 	bne pt_x
-	.endif
 	txa
 	and #3
 	tay
@@ -315,16 +292,9 @@ p3_o	pha
 	adc #$10
 	jmp putc
 
-	.ifdef INOKS		; (the three-ways plan)
+				; (the three-ways plan)
 s_pd1	dta d'UNPLUG ALL PADDLES. SPACE/START/',AR_RT,d'=CHECK',$FF
 s_pd2	dta d'S/SELECT/',AR_LT,d'=SKIP THE OPEN-INPUT CHECK',$FF
 s_pd3	dta d'TURN EACH. SPACE/START ENDS.',$FF
-	.else
-s_pd1	dta d'UNPLUG ALL PADDLES, THEN PRESS A KEY',$FF
-s_pd2	dta d'(SELECT SKIPS THE OPEN-INPUT CHECK)',$FF
-s_pd3	dta d'TURN EACH. START OR A KEY ENDS.',$FF
-	.endif
 s_pdh	dta d'                       VAL MIN MAX JIT',$FF
-	.ifdef INOKS
 s_trig	dta d'TRIGGERS ',$FF
-	.endif

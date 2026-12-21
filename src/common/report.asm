@@ -35,7 +35,7 @@ RPEND	= 1
 	.endif
 	.ifdef RAMPC		; the boot disk's RAM8: its results go on by
 RPAUTO	= 1			; themselves (AUTON)
-	.elseif [.def INOKS] .and [.def SYSCODES]	; the system tests (the
+	.elseif .def SYSCODES	; the system tests (the
 RPAUTO	= 1			; cartridge's banks, a tape's, a disk's pieces):
 	.endif			; a result with no input left goes on by itself
 				; (arm's NOIN; the flow-first plan's Tasks 17, 19)
@@ -190,20 +190,12 @@ dl_lp	sta WSYNC
 	txa
 	and #7
 	bne dl_nt
-	.ifndef INOKS
-	lda CONSOL
-	lsr
-	bcs dl_ns
-	lda #1
-	sta SLATCH
-	.endif
 dl_ns	lda SPKPH
 	eor SPKMASK
 	sta SPKPH
 	sta CONSOL
 dl_nt	dex
 	bne dl_lp
-	.ifdef INOKS
 	lda STACKOK
 	beq dl_nk
 	tya
@@ -214,7 +206,6 @@ dl_nt	dex
 	pla
 	tay
 dl_nk
-	.endif
 	dey
 	bne dl_lp
 	jmp (RET2)
@@ -322,17 +313,12 @@ report	lda #AUD_OFF
 	beq rp_na		; and there is no stack for arm)
 	jsr arm
 rp_na
-	.ifdef INOKS		; the first second red, the controls looked at
+				; the first second red, the controls looked at
 	lda #10			; (hold: a tap as the result shows is taken, the
 	sta RCNT		; three-ways plan's ruling T2-4; before low RAM
 	lda #C_RED		; passed, none: STACKOK)
 	sta HOLDC
 	NCALL RET1, hold
-	.else
-	lda #C_RED
-	sta COLBK
-	WAITMS 1000
-	.endif
 
 rp_top	lda #T_DM1		; impending doom (C4 C4 F#3), then the code
 	sta RCNT
@@ -798,10 +784,10 @@ pa_jin	ldx RCNT
 	lda #C_GREEN
 	sta HOLDC
 	NCALL RET1, hold
-	.ifdef INOKS		; T, SELECT or down taken in these first 2 s: the
+				; T, SELECT or down taken in these first 2 s: the
 	lda HSEL		; charge again now (the three-ways plan's Task 6:
 	bne pass		; it waited out pa_hold's 5 s first, silent with
-	.endif			; QUIET: the long memory test's summary)
+				; QUIET: the long memory test's summary)
 pa_top	lda QUIET
 	bne pa_hold
 	.ifdef V16CODES
@@ -960,29 +946,18 @@ ho_lp	lda HOLDC
 	jsr inputs
 	ldx HARMED
 	bne ho_in
-	.ifdef INOKS		; not seen released yet: nothing counts; arm
+				; not seen released yet: nothing counts; arm
 	jsr arm			; again (POKEY's latch cleared, a fresh look):
 	bne ho_n		; else a key latched while something was down
 				; read as held for good (re-review 2's I1; Z
 				; clear: arm's look, or its inc of HARMED)
-	.else
-	ldx #0			; not seen released yet: nothing counts
-	stx SLATCH
-	cmp #0
-	bne ho_n
-	inc HARMED		; all released
-	bne ho_n
-	.endif
 ho_in	ora SLATCH
 	beq ho_n
 	lsr			; bit 0: go on
 	bcc ho_sel
 	ldx CONTVEC+1		; (none: the end: INOKS the test again, else the
-	.ifdef INOKS		; tones again)
+				; tones again)
 	beq ho_rt
-	.else
-	beq ho_tn
-	.endif
 	jsr waitrel
 	jmp (CONTVEC)
 ho_sel	lsr			; bit 1: SELECT or T: the tones again
@@ -1000,10 +975,8 @@ ho_opt	lsr			; bit 2: OPTION or F: the flashes
 	beq ho_n
 	bne ho_rt
 ho_fl
-	.elseif .def INOKS	; (INOKS: bit 3, SELECT or left, nothing here)
+	.else			; (bit 3, SELECT or left: nothing here)
 	bcc ho_n
-	.else
-	bcc ho_rt
 	.endif
 	ldx DISPOK
 	beq ho_n
@@ -1024,12 +997,12 @@ arm	lda #0
 	sta HARMED
 	sta SLATCH
 	sta HSEL
-	.ifdef INOKS		; (POKEY's key latch cleared and on: a key tapped
+				; (POKEY's key latch cleared and on: a key tapped
 	sta IRQEN		; from now is taken, rdfn; one latched before, as
 	lda #$40		; test 1's count's S or a SPACE in a test, would
 	sta IRQEN		; read as held for good and keep the result from
-	.endif			; arming: fix round 2's C1)
-	.ifdef INOKS		; NOIN (INOK: the flow-first plan's Tasks 17,
+				; arming: fix round 2's C1)
+				; NOIN (INOK: the flow-first plan's Tasks 17,
 	lda INOK		; 19, F1 per wait): no input left that can
 	and #7			; go on (every group untrusted or held), so the
 	bne am_in		; result goes on by itself after three rounds of
@@ -1038,13 +1011,11 @@ arm	lda #0
 	lda #3
 	sta AUTON
 am_in
-	.endif
 	jsr inputs
 	bne am_x
 	inc HARMED
 am_x	rts
 
-	.ifdef INOKS
 ; inputs: what a result's pause takes (hold, rpkey, arm): rdfn with the keys
 ; of a result that goes on (KD_GO: SPACE, T, F) or, at an end with nothing
 ; to go on to (CONTVEC 0), of the test again (KD_END: R, T, F; the three-
@@ -1179,77 +1150,6 @@ wr_x	lda #0
 	sta AUTON
 	.endif
 	rts
-	.else
-; inputs: A = bit 0 go on (START, a key, fire), bit 1 SELECT, T or stick
-; down, bit 2 OPTION, F or stick up, bit 3 R. Zero (Z set) when nothing is
-; pressed. The console keys and the keyboard count while held, a joystick
-; only as a new press (joyc): a stuck one (a short) holds nothing up.
-; Uses A, X, Y. (NOINOK: v0.16's reads, every input raw; no image has it
-; since the three-ways plan's Task 8, which took the 8K memtest's FIREONLY,
-; fire alone for want of room, with it.)
-inputs	jsr joyc
-	sta INB
-	lda CONSOL		; 0 = pressed
-	eor #7
-	and #7
-	ora INB
-	sta INB
-	lda SKSTAT		; bit 2 = 0 while a key is held
-	and #4
-	bne in_x
-	lda KBCODE
-	and #$3F
-	ldx #3
-in_k	cmp in_kc-1,x		; T, F, R
-	beq in_kx
-	dex
-	bne in_k
-in_kx	lda in_kb,x		; (X = 0: another key: go on)
-	ora INB
-	sta INB
-in_x	lda INB
-	rts
-in_kc	.byte $2D, $38, $28	; T, F, R (KBCODE)
-in_kb	.byte 1, 2, 4, 8
-
-; joyc: a joystick in port 1 or 2 as the console keys, on every screen,
-; for a machine with no keyboard (or a dead one): fire = START, down =
-; SELECT, up = OPTION. A = the ones pressed since the last look, as
-; CONSOL's bits but 1 = pressed (Z set: none), so one held down, or stuck
-; (boot.asm's short check), counts once; a caller primes it (one call)
-; where a held stick must not count. Left and right are left out: they are
-; the paddles' triggers. Keeps X.
-joyc	lda PORTA		; stick 1: bits 0-3, stick 2: 4-7 (0 = pressed)
-	lsr
-	lsr
-	lsr
-	lsr
-	and PORTA		; either stick
-	and #3			; up, down
-	tay
-	lda TRIG0
-	and TRIG1
-	lsr			; C clear: fire
-	lda jc_map,y
-	bcs jc_nf
-	ora #1
-jc_nf	tay			; now
-	eor JPREV
-	sty JPREV
-	and JPREV		; changed, and pressed now
-	rts
-jc_map	.byte 6, 2, 4, 0	; down+up, down, up, neither (0 = pressed)
-
-; waitrel: wait until every control is released. (RPAUTO: whatever was
-; pressed, someone is there: a count to going on by itself stops.)
-waitrel	jsr inputs
-	bne waitrel
-	sta SLATCH		; (0)
-	.ifdef RPAUTO
-	sta AUTON
-	.endif
-	rts
-	.endif
 
 ; scrtoggle: text results <-> full-screen flashes (ANTIC off, easier to
 ; read when the picture is garbled). redraw is the stage's results screen.

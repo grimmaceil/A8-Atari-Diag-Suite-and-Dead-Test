@@ -22,7 +22,7 @@ RAMTOP_OS = $6A
 ; (No short check here since the flow-first plan's Task 19: an input is
 ; read only once its chip answers, so the held inputs are sampled after
 ; the probes, by the RAM piece's boot (display.asm's inset: RAM16's, and
-; RAM8's since the three-ways plan's Task 7); common/stuck.asm read the
+; RAM8's since the three-ways plan's Task 7); v0.16's short check read the
 ; sticks' fire and the PIA's port raw here. A sector that won't read
 ; while this loader runs is tried again by SPACE, START or a stick's right
 ; read raw: dload.asm's dl_in under DLBOOT.)

@@ -97,24 +97,11 @@ rm_wx	sta WSYNC
 rm_ok
 	.endif
 
-; The short check (common/stuck.asm): a stuck joystick at power-on gets
-; three orange flashes and beeps. Voice 1 and the border are the alive
-; chirp's next, so nothing is put back after; lr_pass sets S. NOSHORT:
-; left out (no room). DISK: the boot disk's pieces leave it out (its boot
-; sectors' went in the flow-first plan's Task 19: the RAM piece's inset
-; samples the held inputs, RAM16's and, since the three-ways plan's Task
-; 7, RAM8's).
-; INOKS: not here (no input is read before its chip answers: the sample,
-; insamp.asm, after the probes below: the cartridge's test 2 bank's inboot,
-; the flow-first plan's Task 17; a tape's or disk's inset, display.asm, its
-; Task 19).
-	.ifndef NOSHORT
-	.ifndef DISK
-	.ifndef INOKS
-	icl '../common/stuck.asm'
-	.endif
-	.endif
-	.endif
+; (No input is read here, before its chip answers: the inputs held at the
+; start are sampled after the probes below, insamp.asm: the cartridge's
+; test 2 bank's inboot, a tape's or disk's inset. v0.16's short check of the
+; sticks, read raw at this point, went with its last image, the three-ways
+; plan's Task 8.)
 
 	.ifdef ROM		; (the dead test's input status, INSTAT, vars.asm:
 	ldy INSTAT		; carried over the clear in Y, the three-ways plan's
@@ -568,7 +555,7 @@ ib_cp	lda ib_src,x
 	sta PIABAD
 	.endif
 	.ifndef ROM		; a tape's or disk's INOK and the inputs held now
-	.ifdef INOKS		; (display.asm's inset: the flow-first plan's Task
+				; (display.asm's inset: the flow-first plan's Task
 	.ifdef PART1		; 19; the cartridge's: its inboot, above). Nothing
 	ldx #0			; before this reads an input; detect's PAL flag
 lw_cp	lda lowsrc,x		; and every read after it go by INOK.
@@ -588,7 +575,6 @@ lw_c2	lda lowsrc+$300,x
 	jsr LINSET
 	.else
 	jsr inset
-	.endif
 	.endif
 	.endif
 	jsr detect		; the machine (display.asm)

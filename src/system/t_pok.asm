@@ -11,10 +11,9 @@
 ;           bit 2; deadtest/probe.asm), the serial port's clock (the
 ;           flow-first plan's Task 18: test 6 asked timer 1 only)
 VOICE	= TSCR+$00		; voice being played (0-3)
-	.ifdef INOKS		; (P_TIMER: macros only; a tape's display.asm has
+				; (P_TIMER: macros only; a tape's display.asm has
 	.if [.def ROM] .or [.def DISK] .or [.def CHAIN]	; them, for its
 	icl '../deadtest/probe.asm'	; boot's inset)
-	.endif
 	.endif
 
 t_pok	lda #6
@@ -46,14 +45,13 @@ pk_irq	lda IRQST
 	sta BADMASK+6
 pk_ok	lda #0
 	sta IRQEN
-	.ifdef INOKS		; timer 4 (it leaves IRQEN and AUDCTL 0): item 8
+				; timer 4 (it leaves IRQEN and AUDCTL 0): item 8
 	P_TIMER pk_t4
 	beq pk_r		; (its pass: Z set)
 pk_t4	lda #$80
 	ora BADMASK+6
 	sta BADMASK+6
 pk_r
-	.endif
 
 	lda RANDOM		; RANDOM: at least 8 changes in 16 reads
 	ldx #16

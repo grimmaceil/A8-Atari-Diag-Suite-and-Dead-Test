@@ -53,11 +53,11 @@
 ;   yellow border    an intermittent error has been seen
 ;   red border       solid errors only
 ;   bright pulse     end of a pass
-; SPACE, START or a stick's right stops after the pass in progress (INOKS:
-; the three ways, each read only while its chip answers; the cartridge's too
+; SPACE, START or a stick's right stops after the pass in progress (the
+; three ways, each read only while its chip answers; the cartridge's too
 ; since the three-ways plan's Task 6, its image two banks for it, its start
-; test's groups those its suite trusted as well: inset.asm, hw.asm's INSTKP.
-; NOINOK, the 8k tape: any key, START, SELECT, OPTION or fire); then the
+; test's groups those its suite trusted as well: inset.asm, hw.asm's INSTKP;
+; the 8k tape's since its Task 8, in parts for it); then the
 ; summary, and the beep code for every bank with a bad bit (steady yellow
 ; between repeats when all of them were intermittent).
 ; PIACHK (D3's FX9; diag-16k-memtest and the boot disk's, not the
@@ -153,8 +153,8 @@ NSOLID	= BSS+$EE		; summary: solid and intermittent log entries
 NINT	= BSS+$EF
 LOGIX	= BSS+$F0		; log printing: entry index
 	.ifdef POLLCLK
-CLKVC	= BSS+$D6		; clkpoll: VCOUNT at the last look (S2LEFT's place:
-				; tape 1's stage 2 loader, not here)
+CLKVC	= BSS+$D6		; clkpoll: VCOUNT at the last look (a byte no other
+				; part of this program uses)
 	.else
 VVBLKI	= $0222			; OS immediate VBI vector
 XITVBV	= $E462			; OS VBI exit: restores the registers, RTI
@@ -634,17 +634,15 @@ tick	dec TFRM
 	inc THRS
 tk_in	lda STOPREQ
 	bne tk_x
-	.ifdef INOKS
 	jsr tk_pq		; POKEY there? (Z clear: not, the keyboard left
 	bne tk_ni		; alone from now)
 	lda INOK		; (the keyboard trusted: a key held at the boot
 	lsr			; isn't)
 	bcc tk_ni
-	.endif
 	lda IRQST		; a keypress POKEY latched: also seen when it fell
 	and #$40		; in the low RAM test, when the clock isn't kept
 	bne tk_ni
-	.ifdef INOKS		; (SPACE: one key, the three-ways plan; another
+				; (SPACE: one key, the three-ways plan; another
 	lda #0			; key's latch cleared, nothing)
 	sta IRQEN
 	lda #$40
@@ -653,10 +651,9 @@ tk_in	lda STOPREQ
 	and #$3F
 	cmp #$21
 	bne tk_ni
-	.endif
 	inc STOPREQ
 	rts
-	.ifdef INOKS		; SPACE, START, right (rdfn's KD_GO, its bit 0:
+				; SPACE, START, right (rdfn's KD_GO, its bit 0:
 tk_ni	txa			; the three-ways plan), each while its chip
 	pha			; answers (X kept: ps_lr, bo_t, ot_t count in it)
 	ldx #KD_GO
@@ -667,33 +664,25 @@ tk_ni	txa			; the three-ways plan), each while its chip
 	tax
 	tya
 	and #1
-	.else
-tk_ni	jsr inputs
-	.endif
 	bne tk_dn
 	lda #1
 	sta TARM
 	rts
 tk_dn	lda TARM
-	.ifdef INOKS		; (not armed: what delay took in goes too, or a
+				; (not armed: what delay took in goes too, or a
 	bne tk_ar		; START held through a pass's tone, in SLATCH,
 	sta SLATCH		; kept the stop from ever arming: re-review 2's
 	rts			; M1)
 tk_ar
-	.else
-	beq tk_x
-	.endif
-	.ifdef INOKS		; the keyboard read (INOK bit 0): POKEY asked again,
+				; the keyboard read (INOK bit 0): POKEY asked again,
 	lda INOK		; so a key read as POKEY went (its bus between
 	lsr			; the look above and inputs' SKSTAT) is no press
 	bcc tk_s
 	jsr tk_pq
 	bne tk_x
 tk_s
-	.endif
 	inc STOPREQ
 tk_x	rts
-	.ifdef INOKS
 ; tk_pq: Z set if POKEY answers (IRQST's disabled bits 4, 5 and 7 read 1, 8
 ; reads running); else INOK bit 0 cleared, Z clear. Uses A and Y (not X:
 ; ps_lr counts its ticks in X, and inputs keeps X with no key down).
@@ -710,7 +699,6 @@ tq_f	lda INOK
 	sta INOK
 	lda #1
 	rts
-	.endif
 
 	.ifdef BOUNCE
 ; ---------------------------------------------------------------------------
@@ -749,7 +737,7 @@ RWCNT	= CLKVC
 rwait	lda #<s_ref
 	ldy #>s_ref
 	jsr step
-	.ifdef INOKS		; the stop's START and right (the three-ways plan),
+				; the stop's START and right (the three-ways plan),
 	ldy #$FF		; each while its chip answers: the loop's masks,
 	lda #2			; written into it here (it reads no RAM of its own
 	bit INOK		; for them): CONSOL's bit 0 while GTIA's port is
@@ -770,7 +758,6 @@ rw_s1	lda #8
 	and #$7F
 	tay
 rw_s0	sty rw_sm+1
-	.endif
 	lda #0
 	sta DMACTL
 	ldy #RWSECS
@@ -793,7 +780,6 @@ rw_1	lda VCOUNT
 	bne rw_1
 rw_k	lda TARM
 	beq rw_n
-	.ifdef INOKS
 	lda CONSOL
 rw_cm	ora #$FF		; (START: rwait's mask)
 	cmp #$FF
@@ -802,15 +788,6 @@ rw_cm	ora #$FF		; (START: rwait's mask)
 rw_sm	ora #$FF		; (right: rwait's mask)
 	cmp #$FF
 	beq rw_n
-	.else
-	lda TRIG0
-	and TRIG1
-	beq rw_st
-	lda CONSOL
-	and #7
-	cmp #7
-	beq rw_n
-	.endif
 rw_st	lda #1
 	sta STOPREQ
 rw_n	dex
@@ -1173,9 +1150,7 @@ su_bad	lda NSOLID
 	jsr showlog
 	PRINT 21, 0, s_nextbad
 su_end
-	.ifdef INOKS
 	PRINT 22, 0, s_rt
-	.endif
 	PRINT 23, 0, s_toggle2
 	rts
 
@@ -1629,19 +1604,13 @@ NPAT	= *-pats
 s_hburn	dta d'MEMTEST',$FF
 s_hsum	dta d'SUMMARY',$FF
 s_legend dta d'BANK BIT  FIRST  FAILED/PASSES',$FF
-	.ifdef INOKS		; (the three-ways plan)
+				; (the three-ways plan)
 s_stop	dta d'SPACE/START/',AR_RT,d': END AFTER PASS',$FF
-	.else
-s_stop	dta d'KEY: END AFTER PASS',$FF
-	.endif
 	.ifdef NOXL
 s_use16	dta d'XL/XE: USE DIAG-16K-MEMTEST',$FF
 	.endif
-	.ifdef INOKS		; (over s_stop, all of it: its three ways make it
+				; (over s_stop, all of it: its three ways make it
 s_stopping dta d'ENDING AFTER PASS            ',$FF	; 29 columns; it left AFTER PASS
-	.else			; twice on the row)
-s_stopping dta d'ENDING AFTER PASS  ',$FF
-	.endif
 s_now	dta d'NOW: ',$FF
 s_low	dta d'LOW RAM',$FF
 	.ifdef BOUNCE
@@ -1671,18 +1640,13 @@ s_nextok dta d'ALL PASSED',$FF
 s_piabad dta d'RAM PASSED  PIA BAD',$FF
 	.endif
 s_nextbad dta d'FIX SOLID FIRST',$FF
-	.ifdef INOKS		; the three ways (the three-ways plan): back to
+				; the three ways (the three-ways plan): back to
 	.ifdef CART		; the menu (the boot disk's: CART) or the test
 s_rt	dta d'SPACE/START/',AR_RT,d'=MENU',$FF	; again (row 22), the tones
 	.else			; and the flash (23)
 s_rt	dta d'R/START/',AR_RT,d'=RETEST',$FF
 	.endif
 s_toggle2 dta d'T/SELECT/',AR_DN,d'=TONES  F/OPTION/',AR_UP,d'=FLASH',$FF
-	.elseif .def CART
-s_toggle2 dta d'T=TONES  ANY OTHER KEY=MENU',$FF
-	.else
-s_toggle2 dta d'R=RETEST  ANY OTHER KEY=TONES',$FF
-	.endif
 
 	.ifdef DISK		; (the boot disk: the way back, src/disk)
 	icl '../disk/dload.asm'

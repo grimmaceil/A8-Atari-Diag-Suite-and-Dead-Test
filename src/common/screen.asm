@@ -252,10 +252,6 @@ hd_x	lda #0
 	.if VMAJ>9 .or VMIN>99 .or VPAT>99
 	.error 'the version is one digit, a point, one or two digits (and the build number: a point and one or two digits)'
 	.endif
-	.if [VPAT>9] .and [.def NOVER2]	; no room for the build number's second
-s_ver	dta $FF			; digit (build.py's NOVER2: the disk set's RAM
-VERLEN	= 0			; disk, full at v0.16.1): the version left out
-	.else
 s_ver	dta d'V',[VMAJ+$10],d'.'
 	.if VMIN>9
 	dta [VMIN/10+$10]
@@ -274,7 +270,6 @@ s_ver	dta d'V',[VMAJ+$10],d'.'
 	dta $FF
 VERLEN	= 5+[VPAT>0]*2+[VPAT>9]	; 7 or 8 places with the build number: the
 				; longest titles, on the 16k tapes, then leave the version out
-	.endif
 
 ; clrrow: blank row A.
 clrrow	ldx #0

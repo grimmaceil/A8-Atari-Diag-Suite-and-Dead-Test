@@ -37,14 +37,7 @@ t_gtia	lda #7
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage
-	.ifdef INOKS
 	jsr ntchk		; no picture: NOT TESTED (NO PICTURE)
-	.else
-	lda DISPOK
-	bne gt_go
-	jmp tend
-gt_go
-	.endif
 	PRINT 4, 0, s_glum
 	PRINT 8, 0, s_ghue
 	PRINT 23, 0, s_gq
@@ -92,9 +85,7 @@ gs_sz	lda #1			; players double width
 	lda #3
 	sta GRACTL
 	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
-	.ifndef INOKS		; doesn't answer)
-	jsr joyc		; (a stick held now doesn't answer)
-	.endif
+				; doesn't answer)
 
 ; The three waits below are raster-timed: an exact VCOUNT, then the bands
 ; cut with WSYNC. So each keeps its bare poll, inside a two-byte count (X
@@ -207,9 +198,7 @@ gs_hp	sta HPOSP0,x		; P0-P3, 20 color clocks apart
 	bne gt_ans
 	jmp gt_lp
 gt_ans
-	.ifdef INOKS
 	sta GTANS
-	.endif
 	cmp #2
 	bne gt_yes
 	lda #1			; no: item 1
@@ -223,13 +212,12 @@ gs_off	sta HPOSP0,x
 	bpl gs_off
 	lda #$22
 	sta DMACTL
-	.ifdef INOKS		; not answered (NOIN): out (tnoans)
+				; not answered (NOIN): out (tnoans)
 	lda GTANS
 	cmp #3
 	bne gt_p2
 	jmp tnoans
 gt_p2
-	.endif
 	jsr waitrel
 	jmp gmodes		; page 2
 

@@ -139,11 +139,10 @@ PIA = {'PIACHK': 1}
 # the flow-first plan's Task 19, and with no frame clock a frame the CPU
 # counts, never a fail) keeps the old one, which never ends with VCOUNT
 # stuck; frame_report prints which.
-# NOINOK (the flow-first plan's Task 19): an image or piece with no room
-# for INOK's reads (each input read only once its chip answered, a group
-# held at the boot dropped, the tests' NOT TESTED and endings: Tasks 17-18)
-# keeps v0.16's reads; input_report prints which. None since the three-ways
-# plan's Task 8 (the 8K tapes in parts, PART2).
+# (NOINOK, the flow-first plan's Task 19: an image or piece with no room
+# for INOK's reads kept v0.16's raw ones. The last went in parts with the
+# three-ways plan's Task 8, PART2, and the switch and those readers with
+# them: every program reads by INOK.)
 # NONOTE: an image with no room for the notice, "not complete" (long,
 # short, long: defs.asm's NOTICE, its three kinds in report.asm's tone
 # table: the signals' Task 13) keeps v0.16's start-up chirp there;
@@ -2108,8 +2107,7 @@ def frame_report():
 
 # The flow-first plan's Task 19: every image or piece with the reporter
 # (CODEIMGS, report.asm's inputs: every wait reads through it), by build/'s
-# name. NOINOK (no room) kept v0.16's reads: none has it since the
-# three-ways plan's Task 8 (the 8K tapes in parts). Each sets INOK at its
+# name, reads by INOK (RDFN in its labels). Each sets INOK at its
 # boot (the cartridge's test 2 bank's inboot; a tape's or disk's inset,
 # display.asm: the boot disk's RAM pieces, RAM8 too since the three-ways
 # plan's Task 7; an 8K tape in parts: its start part's and each later
@@ -2121,23 +2119,22 @@ def input_report():
     """The flow-first plan's Task 19, printed: the images and pieces that
     read each input only once its chip answered and drop a group held at
     the boot, whose tests say NOT TESTED with their part out and end by an
-    input the fault leaves (INOK: INOKS in their labels; Tasks 17-18), and
-    those given NOINOK, which keep v0.16's reads (the console keys and fire
-    read with GTIA out: a 400/800's bus reads START held; a key held from
-    power-on waits for good). And the boot disk's loader's dl_in (DLOK: a
+    input the fault leaves (INOK: report.asm's rdfn, RDFN in their labels;
+    Tasks 17-18): all of them. And the boot disk's loader's dl_in (DLOK: a
     piece's retry reads by the start test's masks, vars.asm's DLOKK, DLOKC
-    and DLOKS). Stops the build if a piece of the boot disk has that loader
-    without INOKS (no start test fills the masks), or the two disagree."""
-    have, old = [], []
+    and DLOKS). Stops the build if an image has no rdfn, or a piece of the
+    boot disk has that loader without DLOK."""
+    have = []
     for n, w in CODEIMGS.items():
         lab = labels(BUILD / f'{n}.lab')
-        (have if 'INOKS' in lab else old).append(w)
-        if ('DLOK' in lab) != ('INOKS' in lab and 'DL_SRC' in lab):
-            sys.exit(f"input_report: {n}: its loader's DLOK and INOKS disagree")
+        if 'RDFN' not in lab and not (BUILD / f'{n}.s2.lab').exists():
+            sys.exit(f'input_report: {n}: no rdfn (its inputs not read by INOK)')
+        have.append(w)
+        if ('DLOK' in lab) != ('DL_SRC' in lab):
+            sys.exit(f"input_report: {n}: its loader has no DLOK")
     print("each input read only once its chip answered, a held one dropped (INOK: the flow-first "
-          "plan's Tasks 17, 19): " + ', '.join(have) + "; not (no room, v0.16's reads): "
-          + (', '.join(old) or 'none') + "; in parts for it (PART2, the three-ways plan's Task 8, "
-          "and their disks in the disk set): "
+          "plan's Tasks 17, 19): " + ', '.join(have) + "; in parts for it (PART2, the three-ways "
+          "plan's Task 8, and their disks in the disk set): "
           + ', '.join(n for _, n, _, d in TAPES if 'PART2' in d))
 
 

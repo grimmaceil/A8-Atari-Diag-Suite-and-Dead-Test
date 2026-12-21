@@ -76,17 +76,15 @@ C_GFLASH = C_GREEN+4
 	.endif
 .endm
 
-; INOKS: this program reads its inputs by INOK (vars.asm: each group only
-; once its chip answered, a group held at the boot dropped; the flow-first
-; plan's Task 17 on the cartridge, its Task 19 on the tapes and disks), its
-; tests say NOT TESTED with their part out and end by an input the fault
-; leaves (Task 18). NOINOK (build.py's input_report: an image with no room)
-; keeps v0.16's reads there.
-	.ifndef NOINOK
-INOKS	= 1
-	.endif
+; Every program reads its inputs by INOK (vars.asm: each group only once
+; its chip answered, a group held at the boot dropped; the flow-first plan's
+; Task 17 on the cartridge, its Task 19 on the tapes and disks), its tests
+; say NOT TESTED with their part out and end by an input the fault leaves
+; (Task 18). (INOKS, where a comment names it: the switch this was while the
+; images with no room, NOINOK, kept v0.16's raw reads; the last of them
+; went in parts with the three-ways plan's Task 8, and the switch with it.)
 
-; The prompts' kinds (INOKS: report.asm's rdfn, X; its keys in rf_k0-rf_k3,
+; The prompts' kinds (report.asm's rdfn, X; its keys in rf_k0-rf_k3,
 ; A's bits 0-3 as the three-ways plan's spec maps them; $FF none).
 KD_NONE	= 0		; no key: test 2's end (the keyboard under test), waitrel,
 			; delay's latch (0: delay's X is 0 there, and rdfn keeps X)

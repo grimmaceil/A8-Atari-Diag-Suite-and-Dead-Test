@@ -497,7 +497,6 @@ br_e	sta RBE
 ; the address test). Uses A, X; Y 0 after (m_up's).
 skipchk	lda INRT
 	beq sk_x
-	.ifdef INOKS
 	ldx #KD_GO
 	jsr rdfn
 	ldy #0
@@ -509,14 +508,6 @@ skipchk	lda INRT
 	lda IRQST
 	and #$40
 	bne sk_x
-	.else
-	lda SKSTAT
-	and #4
-	beq sk_key
-	lda IRQST
-	and #$40
-	bne sk_x
-	.endif
 	lda #0			; (the latch: off and on again clears it)
 	sta IRQEN
 	lda #$40
@@ -549,15 +540,11 @@ ramscreen jsr scr_on
 	.ifdef SKIPKEY
 	PRINT 23, 0, s_skip
 	.endif
-	.ifdef INOKS
 	jsr held		; (the cartridge's: after the font)
-	.endif
 	lda #3
 	jmp chinfo
-	.ifdef INOKS
 	.ifndef ROM
 	icl 'held.asm'
-	.endif
 	.endif
 
 	.ifdef CARTRAM
@@ -574,11 +561,10 @@ cartchk	lda RAMTOP
 	bne cc_x
 	lda MACHINE
 	beq cc_800
-	.ifdef INOKS		; (TRIG3 is GTIA's: while INOK trusts its port,
+				; (TRIG3 is GTIA's: while INOK trusts its port,
 	lda #2			; bit 1; else the slot judged by its ROM, as a
 	bit INOK		; 400/800's: the flow-first plan's Task 19)
 	beq cc_800
-	.endif
 	lda $D013		; TRIG3: 1 = a cartridge in the slot
 	lsr
 	bcc cc_x
@@ -782,11 +768,8 @@ rs_bad	lda #<s_somefail
 	.ifndef ROM
 s_hram	dta d'RAM TEST',$FF
 	.ifdef SKIPKEY
-	.ifdef INOKS		; (the three ways: the three-ways plan; ARB: this
+				; (the three ways: the three-ways plan; ARB: this
 s_skip	dta d'S/SELECT/',ARB+2,d'=SKIP',$FF	; image's font's left arrow)
-	.else
-s_skip	dta d'S = SKIP',$FF
-	.endif
 	.endif
 	.ifndef SUM8
 s_testing dta d'TESTING BANK ',$FF

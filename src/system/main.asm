@@ -156,7 +156,7 @@ NEEDVS	= 1
 	.elseif .def MENUCODE
 NEEDVS	= 1
 	.endif
-	.ifdef INOKS		; common.asm's ntpart and putnr: a test whose part
+				; common.asm's ntpart and putnr: a test whose part
 	.if [.def WANT_KB] .or [.def WANT_CON] .or [.def WANT_JOY] .or [.def WANT_PAD] .or [.def WANT_GTIA]
 NTTST	= 1			; is out says NOT TESTED (PART) (the flow-first
 NEEDNT	= 1			; plan's Tasks 18, 19): where a test that can be
@@ -165,7 +165,6 @@ NEEDNT	= 1			; plan's Tasks 18, 19): where a test that can be
 NEEDNT	= 1
 	.elseif .def RESPAGE
 NEEDNT	= 1
-	.endif
 	.endif
 	.ifdef WANT_ROM		; the ROM test checks this program's own copy too
 	.ifndef ROM		; (t_rom.asm's selfchk): a tape or disk piece on its

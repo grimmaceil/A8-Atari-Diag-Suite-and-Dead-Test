@@ -76,9 +76,7 @@ hl_cl	lda hp_src,x		; bytes, past what DEX/BPL can count)
 	lda #$40		; the keyboard latch (the CPU masks the IRQ)
 	sta IRQEN
 hl_all	jsr waitrel		; (INOKS: it primes the sticks: a stick held
-	.ifndef INOKS		; now doesn't answer)
-	jsr joyc		; (a stick held now doesn't answer)
-	.endif
+				; now doesn't answer)
 	lda #0
 	sta DMACTL
 	sta HWHO
@@ -100,7 +98,7 @@ hl_off	sta AUDC1,x
 	bpl hl_off
 	lda #8
 	sta CONSOL
-	.ifdef INOKS		; the pause, 0.3 s: a look after the word (a tap
+				; the pause, 0.3 s: a look after the word (a tap
 	lda #4			; in it is still down) and after each 0.1 s (one
 	sta HPN			; in the pause: the three-ways plan's ruling T2-4)
 hl_p	jsr hl_ans		; answered already?
@@ -110,11 +108,6 @@ hl_p	jsr hl_ans		; answered already?
 	WAITMS 100
 	jmp hl_p
 hl_nx
-	.else
-	WAITMS 300
-	jsr hl_ans		; answered already?
-	bne hl_got
-	.endif
 	inc HWHO
 	lda HWHO
 	cmp #7
@@ -150,7 +143,6 @@ hl_yes	jmp waitrel
 ; once). No count to going on by itself
 ; here: test 6's voices asked first, and with no input left their question
 ; left the test (system/common.asm's yesno).
-	.ifdef INOKS
 hl_ans	txa
 	pha
 	ldx #KD_YN
@@ -167,38 +159,6 @@ hl_ans	txa
 	bcs an_n
 	lda #0
 	rts
-	.else
-hl_ans	lda SLATCH		; START during a pause
-	bne an_y
-	jsr joyc		; a joystick (system/common.asm)
-	lsr
-	bcs an_y
-	lsr
-	bcs an_n
-	lda CONSOL
-	lsr
-	bcc an_y		; START
-	lsr
-	bcc an_n		; SELECT
-	lda SKSTAT
-	and #4
-	beq an_k		; a key held now
-	lda IRQST
-	and #$40
-	bne an_0		; none since the last look
-	lda #0			; (the latch: off and on again clears it)
-	sta IRQEN
-	lda #$40
-	sta IRQEN
-an_k	lda KBCODE
-	and #$3F
-	cmp #$2B		; Y
-	beq an_y
-	cmp #$23		; N
-	beq an_n
-an_0	lda #0
-	rts
-	.endif
 an_y	lda #1
 	rts
 an_n	lda #2
@@ -309,11 +269,8 @@ hp_len	= *-hp_src
 
 s_hl1	dta d'HELLO 7 TIMES: VOICES 1-4, SPEAKER,',$FF
 s_hl2	dta d'VOICES 1+2 AND 3+4. SCREEN OFF MEANWHILE',$FF
-	.ifdef INOKS		; (the three-ways plan)
+				; (the three-ways plan)
 s_hl3	dta d'HEARD ALL 7? Y/START/',AR_RT,d'=YES N/SELECT/',AR_DN,d'=NO',$FF
-	.else
-s_hl3	dta d'HEARD ALL 7? Y/START=YES, N/SELECT=NO',$FF
-	.endif
 	.ifdef ROM
 	.elseif .def DISK
 	.else

@@ -16,18 +16,14 @@ t_con	lda #3
 	lda #<s_t3
 	ldy #>s_t3
 	jsr tpage
-	.ifdef INOKS
 	jsr ntchk		; GTIA's console port out: NOT TESTED (GTIA)
-	.endif
 	PRINT 5, 0, s_con1
 	PRINT 6, 0, s_con2
 	PRINT 8, 0, s_cons
 	lda #0
 	sta CONSEEN
 	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
-	.ifndef INOKS		; doesn't count)
-	jsr joyc		; (a stick held now doesn't count)
-	.endif
+				; doesn't count)
 co_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	lda CONSOL		; seen = pressed at least once
 	eor #7
@@ -51,7 +47,7 @@ co_3	lda CONSEEN
 co_t	lda CONSEEN
 	cmp #7
 	beq co_spk
-	.ifdef INOKS		; one of them dead: SPACE or right goes on, X or
+				; one of them dead: SPACE or right goes on, X or
 	lda INOK		; left skips the test (no result): rdfn's KD_RUN,
 	pha			; the console keys not read as controls (they are
 	and #$FD		; what it tests: INOK bit 1 off meanwhile; the
@@ -71,19 +67,6 @@ co_n	lda #5			; neither the keyboard nor a stick left: NOIN
 	jsr tnoin
 	bcs co_spk
 	jmp co_lp
-	.else
-	jsr joyc		; joystick fire: as a key (no keyboard)
-	lsr
-	bcs co_spk
-	lda SKSTAT		; a keyboard key: one of them is dead; X: skip
-	and #4			; the test (no result)
-	bne co_lp
-	lda KBCODE
-	and #$3F
-	cmp #$16		; X
-	bne co_spk
-	jmp tskip
-	.endif
 co_spk	lda CONSEEN		; the keys never seen are items 1-3
 	eor #7
 	sta BADMASK+3
@@ -118,10 +101,7 @@ lc_lp	lda (CUR),y
 lc_x	rts
 
 s_con1	dta d'PRESS START, SELECT, OPTION.',$FF
-	.ifdef INOKS		; (the three-ways plan: its console keys under test)
+				; (the three-ways plan: its console keys under test)
 s_con2	dta d'ONE DEAD? SPACE/',AR_RT,d'=GO ON  X/',AR_LT,d'=SKIP',$FF
-	.else
-s_con2	dta d'ONE DEAD? KEY/FIRE=GO ON. X=SKIP',$FF
-	.endif
 s_cons	dta d'START  SELECT  OPTION',$FF
 s_spk	dta d'LISTEN: THE CONSOLE SPEAKER',$FF

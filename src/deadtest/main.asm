@@ -210,7 +210,7 @@ rd_s	tya			; the sticks (read above)
 ; pw_go: the friendly warning (signals.txt's row 9, its dead-test shape;
 ; Mike, 2026-11-18: a warning must not sound or look like a fault: the
 ; border bright orange, three "pew" beeps, never red or the buzz;
-; common/stuck.asm's, the suite's): three shots, each a glide down from
+; common/insamp.asm's, the suite's): three shots, each a glide down from
 ; AUDF 16 (1.9 kHz) to 127 (250 Hz), on POKEY's voice 1 (a pure tone) and,
 ; at about its pitch, the console speaker (CONSOL bit 3, a period a step:
 ; F7's both outputs), the border orange; the first a step of one AUDF a
@@ -225,7 +225,7 @@ pw_go	tya
 	tay
 pw_s	lda #SG_ORANGE		; a shot: the border orange, the voice on
 	sta COLBK
-	lda #$AA		; (a pure tone, volume 10: stuck.asm's)
+	lda #$AA		; (a pure tone, volume 10: the suite's)
 	sta AUDC1
 	ldx #16
 	txs
@@ -249,7 +249,7 @@ pw_i	inx
 	txs
 	cpx #128
 	bcc pw_p
-	lda #AUD_OFF		; the quiet after it, the border dark (stuck.asm's
+	lda #AUD_OFF		; the quiet after it, the border dark (the suite's
 	sta AUDC1		; $A0)
 	sta COLBK
 	lda #140		; (140 x 1,289 cycles: 0.1 s)
