@@ -1989,6 +1989,7 @@ T_F1P, T_F1PDG = 19.52, 25.87
 # too, Task PO, and the three-ways looks: the bad-PIA round's and the speaker's round's plays
 # longer): before, 60.68, 66.17, 56.24 (53.62 + SA16), 177.72 s
 T_F1T2, T_F1T2XL, T_F6T4, T_F6NP = 62.93, 70.40, 63.80, 190.09
+T_F1PO, T_F1POXL = 60.55, 69.54     # (POKEY, GTIA and the PIA out: ruling FR-3's F1, two-none-alone; measured)
 STARTKEY = '|START/~=GO ON'    # (the results page's row with the keyboard not read: above)
 CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
@@ -4735,6 +4736,34 @@ CHECKS = {
                                 m + SUITEPEEK + ['--noantic', '--con', 'START:12:1.2'],
                                 [handed(12, 12.1), suitebss(40, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
+    # Ruling T9b-1 (2026-12-21): every wait for release is bounded. An input
+    # that goes down after the boot's sample and stays (stuck; test 1's
+    # result is up from 42 s, waiting): its press is taken (the result goes
+    # on), and report.asm's waitrel, 2 s on, drops its group and names it
+    # (INOK: bit 1 off and START SELECT OPTION, $3D; bit 0 off and KEY, $86;
+    # bit 2 off, INSTAT's STK1 STK2, $CF). From 40 s, at the RAM summary
+    # (up from 33 s, its three codes to 50.5 s; bank 0: its waitrel is test
+    # 2's bank's, by the stub in low RAM): test 1's page by 46 s. BASE: START
+    # and SPACE held the wait for good (the summary still up, INOK 7); the
+    # stick, a new press only, went on with nothing dropped (INOK 7).
+    # -t1: START from 80 s, at test 1's result (up from 72 s; bank 1's own
+    # waitrel): the menu by 86 s (BASE: the result for good)
+    **{f'wr-stuck-{k}': ('diag-cart-8mbit.car', SUITEPEEK + a,
+                         [ever('#1#roms#', 46), suitebss(50, v)])
+       for k, a, v in (('start', GO8M + ['--con', 'START:40:999'], {'INOK': 0x3D}),
+                       ('key', ['--kb', f'{GO8M_KEY},21:40:999'], {'INOK': 0x86}),
+                       ('stick', GO8M + ['--joy', 'RIGHT:40:999'], {'INOK': 0x03, 'INSTAT': 0xCF}))},
+    'wr-stuck-start-t1': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'START:80:999'],
+                          [ever('#menu#', 86), suitebss(90, {'INOK': 0x3D})]),
+    # Ruling FR-2: test 4 always reads the triggers. Fire on stick 1 held
+    # from power-on: the dead test's pass goes on by GO8M's key, the suite's
+    # start test names it (row 21 HELD: FIRE) and drops nothing; SPACE to
+    # the menu (110 s), 4 runs test 4 (116 s), SPACE ends it (126 s): TEST 4
+    # fail, its stuck fire an item, never PASS. BASE: the console keys
+    # dropped with it, fire then never read: TEST 4 PASS
+    'st-t4-fire-stuck': ('diag-cart-8mbit.car',
+                         ['--joy', 'FIRE:0:999', '--kb', f'{GO8M_KEY},21:110,18:116,21:126'],
+                         [ever(r'^21\|HELD: FIRE$', 60), ever('TEST 4 fail', 135), never('TEST 4 PASS', 135)]),
     # (covers) a good machine trusts all three (Review Focus 2)
     **{f'si-good{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + GO8M, [suitebss(60, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
@@ -5271,13 +5300,18 @@ CHECKS = {
     # and, with the RAM good, the results page says HELD: STK1 (START,
     # SELECT and OPTION all held fail P_GTIA's rule 2, as no GTIA: the
     # console not sampled) and START=GO ON; with no RAM nothing is read
-    # (F14's notice)
+    # (F14's notice).
+    # Ruling FR-3 (2026-12-21): with the RAM good and no way on left (the
+    # keyboard gone with POKEY, the console not answering, both sticks
+    # held) F1 applies with POKEY out too: the one round, every turn's line
+    # to the PIA's, then on, the hand-over where the second round began
+    # (the cycle's length, measured: 57.64, 67.96, 66.19 s; BASE: round after
+    # round, no hand-over by 150 s). With no RAM the loop stays (R31)
     **{f'pk-out-allheld{x}': ('diag-cart-8mbit.car', m + ['--nopokey'] + ALLHELD,
                               [('out', '!hand-over at', 150), rounds(2, 150),
-                               outcycle(c, 150, notice=None if 'noram' in x else NOKEYS)]   # (with the RAM
-                              #   good every group is held or fails its probe: the plain rows' set with no way)
-                              + ([(9, POKEYOUT)] if 'noram' in x else
-                                 [(9, '!=GO ON'), ever(r'HELD: STK1 STK2$', 9.5)]))   # (both sticks
+                               outcycle(c, 150), (9, POKEYOUT)] if 'noram' in x else
+                              [handed(c[2] - 0.3, c[2] + 0.3), ever(re.escape(chipline('PIA', 'OK')), c[2]),
+                               (9, '!=GO ON'), ever(r'HELD: STK1 STK2$', 9.5)])   # (both sticks
        # held, Task 9b: no way left, no row 22; HELD: STK1 STK2, measured)
        for x, m, c in (('', [], HELD800), ('-xl', XL3, HELDXL), ('-xe', XE3, HELDXE),
                        ('-noram', BUS800 + ['--ram', '0'], HELDNR800),
@@ -5478,12 +5512,15 @@ CHECKS = {
     # ... and NOPIABK's tick, the same source (Task 15's review M1: the
     # five above are all the show bank's): no PIA, NOPIABK from 1.45 s; the
     # round at the press (8.01 s), whose probes find timer 4 dead: the
-    # bad-PIA round's speaker, SPKNPBK (8.19 s). On 8d3a816 (no tk_s way):
-    # no round, the note hangs
+    # bad-PIA round's speaker, SPKNPBK (8.19 s; 8.96 s since ruling FR-1,
+    # the fix wave: SELECT, still down as the round it started begins, is
+    # sampled there now and gets the friendly warning, 0.75 s, as T and
+    # the stick's down always did: the window 1.5 s, measured). On 8d3a816
+    # (no tk_s way): no round, the note hangs
     'pk-t4from-noram-nopia': ('diag-cart-8mbit.car',
                               ['--ram', '0', '--nopia', '--pokeyt4from', '4', '--con', 'SELECT:8'],
                               [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
-                               ('fn', 10, enters(8, 1, 'SPKNPBK'))]),
+                               ('fn', 10, enters(8, 1.5, 'SPKNPBK'))]),
     'in-select-noram-held': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:8:999'],
                              [roundsin(8, 8.5, 1), roundsin(8.5, 50, 0),
                               ('ev', 8.5, 16, 0xD200, 72, 'min', 1)]),
@@ -5913,9 +5950,11 @@ CHECKS = {
     # Task 14's review I2: stick 1 and fire held, half of R_STUCK (its
     # mutant C, neither sampled, passed every check above). Stick 1 down
     # held from power-on (RAM good, bank 2's D5 stuck): the warning's orange,
-    # HELD: STK1 alone, START at 10 s goes on; fire held: HELD: FIRE, the
-    # console's group dropped, SPACE at 10 s goes on (row 22 the three ways'
-    # either time: the three-ways plan's Task 4).
+    # HELD: STK1 alone, START at 10 s goes on; fire held: HELD: FIRE, and no
+    # more (ruling FR-2, the final review's I2: fire acts on no prompt, so
+    # one held drops no console key: START at 10 s goes on, row 22 names all
+    # three ways; before, the console keys went with it, START did nothing
+    # and the row named SPACE and the stick alone).
     # Measured: the hand-over 10.01 s, the orange from 0.00 s
     **{f'in-stuck-{k}{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0', '--joy', f'{j}:0:999'] + go,
                             [('ev', 0, 3, 0xD01A, 0x28, 'min', 1), ever(rf'^13\|HELD: {name}$', 10),
@@ -5923,8 +5962,20 @@ CHECKS = {
        # (both sticks held: no stick named; one alone leaves the other's ways, in-stuck-stick1)
        for k, name, j, go, row in (('stick', 'STK1 STK2', 'DOWN:0:999,S2DOWN', ['--con', 'START:10:0.5'], K3KC),
                                    ('stick1', 'STK1', 'DOWN', ['--con', 'START:10:0.5'], K3GO),
-                                   ('fire', 'FIRE', 'FIRE', ['--kb', '21:10:0.5'], K3KS))
+                                   ('fire', 'FIRE', 'FIRE', ['--con', 'START:10:0.5'], K3GO))
        for x, m in (('', []), ('-xl', XL3))},
+    # ... SELECT or OPTION held so (ruling FR-1, the final review's I1: the
+    # sample took START's bit alone, so one of these stuck was dropped
+    # nowhere, its line down at every look, and the code again or the screen
+    # off answered by no way at all, with no word of it): the warning, HELD:
+    # and its name, the console keys' group dropped (row 22 the keyboard's
+    # and the sticks' ways), SPACE at 10 s goes on. Their functions by the
+    # other ways: controls.py's 3w-held-select-tones, 3w-held-option-flash
+    **{f'in-stuck-{k.lower()}{x}': ('diag-cart-8mbit.car',
+                                   m + ['--stuck', '2:5:0', '--con', f'{k}:0:999', '--kb', '21:10:0.5'],
+                                   [('ev', 0, 3, 0xD01A, 0x28, 'min', 1), ever(rf'^13\|HELD: {k}$', 10),
+                                    ever(r'^22\|' + re.escape(K3KS) + '$', 10), handed(10, 10.6)])
+       for k in ('SELECT', 'OPTION') for x, m in (('', []), ('-xl', XL3))},
     # ... stick 1 down held in the speaker's round (POKEY's timer 4 dead):
     # START in the code goes on (spk_k reads no port A: the stick's
     # SELECT, and the last resort, out); with no RAM (no R_STUCK): the
@@ -5964,20 +6015,21 @@ CHECKS = {
     # F6: GTIA's port not answering (no picture) with a key or the last
     # resort left: the code again, and on after the third play (R_PLAYS, in
     # bank 1's page, set 0 each round by stage A's sample, s2_hd).
-    # two-none-alone (the plan's: POKEY, GTIA and the PIA out) never goes on
-    # (F14: a cover, the rounds come: the second round's speaker, SPKNPBK,
-    # entered again from 50 s on, 60.6 s on a 400/800 and 66.1 s on XL3 on
-    # BASE; rounds() alone passed a door with no POKEY gate, which sent the
-    # run to the hand-over, whose own gate sent it back, for ever: the first
-    # dead bank entered each time, no round played); its F1 form is POKEY there with its
+    # two-none-alone (the plan's: POKEY, GTIA and the PIA out): no way on
+    # left, and since ruling FR-3 (2026-12-21, the final review's I3: the
+    # spec's "always has a way on" with any chip out but bank 1's RAM) F1
+    # applies with POKEY out too: the bad-PIA round's speaker, its turns,
+    # then on, the hand-over at the round's end (T_F1PO, T_F1POXL,
+    # measured, 60.55 s and 69.54 s: where BASE's next round came, round
+    # after round for ever under F14: the door's P_POKEYOUT went first and
+    # sent every POKEY-out round back, a way left or not); its older F1 form is POKEY there with its
     # timer 2 dead (the keyboard untrusted, C5), GTIA and the PIA out: the
     # bad-PIA round's speaker, its turns, the PIA's code, then on (T_F1T2,
     # T_F1T2XL: the hand-over, measured on Task 15's build; BASE: the next
     # round at 60.7 s, 66.2 s on XL3, for ever)
     **{f'two-none-alone{x}': ('diag-cart-8mbit.car', m + ['--nopokey', '--nogtia', '--nopia'],
-                              [('out', '!hand-over at', 120), rounds(1, 120),
-                               ('fn', 120, enters(50, 70, 'SPKNPBK'))])
-       for x, m in (('', []), ('-xl', XL3))},
+                              [handed(t - 0.3, t + 0.3)])
+       for x, m, t in (('', [], T_F1PO), ('-xl', XL3, T_F1POXL))},
     **{f'two-t2-alone{x}': ('diag-cart-8mbit.car', m + ['--pokeyt2dead', '--nogtia', '--nopia'],
                             [handed(t - 0.3, t + 0.3)])
        for x, m, t in (('', [], T_F1T2), ('-xl', XL3, T_F1T2XL))},

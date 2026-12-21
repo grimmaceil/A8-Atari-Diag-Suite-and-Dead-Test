@@ -726,6 +726,13 @@ def _spkaspokey(t0, t1, screens, events, out):
     return [] if ok else [f'{t0}-{t1} s: POKEY {fmt(ns)}; the speaker {fmt(bs)}']
 
 
+def membss0():
+    """diag-16k-memtest's own BSS page as it starts (copy A's BSS label; 0 with no build yet)."""
+    path = BUILD / 'diag-16k-memtest.lab'
+    return next((int(p[1], 16) for p in (ln.split() for ln in path.read_text(encoding='latin-1').splitlines())
+                 if len(p) == 3 and p[2] == 'BSS'), 0) if path.exists() else 0
+
+
 def membss(xl):
     """diag-16k-memtest's copy B's BSS page, where the long test runs from
     at a pass's end (BOUNCE: copy A's BSS label plus the distance to copy B,
@@ -836,6 +843,15 @@ CHECKS = {
     # (review item 1). Slow: ~4 min.
     'mem-xe-scr7c': ('diag-16k-memtest.cas', ['--xe', '--stuck', '2B00-4000:1:1'],   # (Task 9b: BSS at $2A00 now, the image longer since Task 6: TSTART $2B00)
                      [(198, 'PASSES 1'), (198, 'B1 D0'), (198, '!B8 ')]),
+    # Ruling T9b-2 (2026-12-21): the long test's own BSS page (the page above
+    # its image: membss0) with a bit stuck: the tape's RAM halt (signals.txt's
+    # row 11: red, POKEY's 220 Hz, AUDF1 144, on and off) from its start,
+    # never a pass counted. BASE: it hung silent in its first call back
+    # through the page (Task 9b's mem-xe-scr7c at $1CC2): no red, no tone
+    'mem-bss-bad': ('diag-16k-memtest.cas',
+                    ['--stuck', '%04X-%04X:1:1' % (membss0(), membss0() + 0x100)],
+                    [('ev', 0, 20, 0xD01A, 0x34, 'min', 1), ('ev', 0, 20, 0xD200, 144, 'min', 1),
+                     ('ev', 0, 20, 0xD201, 0xA8, 'min', 3), (20, '!PASSES 1')]),
     # the long test on a 16K 600XL (no RAM under the OS): it runs (item 3)
     'mem-600xl': ('diag-16k-memtest.cas', ['--xl', '--ram', '0x4000'],
                   [(60, 'PASSES 1'), (60, '!B4 ')]),

@@ -373,9 +373,10 @@ CHECKS = {
     # a joystick button stuck from power-on (a short): it holds nothing up,
     # the keys still go on from the ROM test's result to the menu. Since the
     # flow-first plan's Task 19 RAM16's boot finds it held (HELD: FIRE on
-    # its RAM test's row 21) and drops its group, the console keys with it
-    # (INOK bit 1, Task 17's M3: one bit holds START and fire), so the
-    # summary goes on by itself and SPACE (at 80 s, 85 s: test 1's result
+    # its RAM test's row 21); since ruling FR-2 (2026-12-21) it drops
+    # nothing for it (fire is no group's; before, the console keys went with
+    # it, INOK bit 1). The summary goes on by itself (its three codes) and
+    # SPACE (at 80 s, 85 s: test 1's result
     # from about 70 s, measured; --auto's START no longer counts on the
     # menu; any key went on until the three-ways plan's Task 7 gave test 1's
     # result the three ways) goes on to the menu
@@ -533,6 +534,14 @@ CHECKS = {
     'si-disk-err-keyheld': (real_disk, ['--kb', '21:0:999', '--diskerr', '@MENU:1',
                                         '--con', 'START:60'],
                             [(56, 58, 'DISK ERROR'), (80, '#1#roms#')]),
+    # ... SPACE stuck after the start test (the final review's I6; from 45 s: the chain from
+    # RAM16's summary is under way, the sector fails at 46 s): its mask is SPACE's, and the
+    # retry's wait for "all let go" (dl_wr) held for good, the retry by itself never reached
+    # (DISK ERROR still at 80 s). No such wait now: a SPACE down tries again, the piece loads,
+    # test 1's page by 80 s (the keyboard then dropped at the menu's first wait for release,
+    # ruling T9b-1)
+    'si-disk-err-keystuck': (real_disk, ['--kb', '21:45:999', '--diskerr', '@MENU:1'],
+                             [(80, '#1#roms#')]),
     # ... and the sticks (the three-ways plan's Task 7: the retry's stick way, each port by
     # its own bit of INSTAT, the mask DLOKS): stick 1's right worn from power-on (held, its
     # contact opening at random: controls.py's WORN), dropped by the start test: the error's

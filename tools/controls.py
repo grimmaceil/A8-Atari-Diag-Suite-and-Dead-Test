@@ -467,6 +467,13 @@ def ways(pid, fn, out=()):
             and ('stick' if w[0] == 's' else w) not in exc]
 
 
+def heldway(k):
+    """The way a held input (HELD's, WORN's key) takes with it: its group's, a stick's its own
+    port's; fire none (ruling FR-2: it is no group's)."""
+    return ('key' if k in ('key', 'shift', 'control', 'break') else 'con' if k in ('start', 'select', 'option')
+            else None if k.startswith('fire') else 's2' if k.startswith(('s2', 'stick2')) else 's1')
+
+
 def cond(steps, i, quiet):
     """Step i's --on condition: its text ('!text': gone; a number: that long into the step
     before's). A press (quiet) waits 1.2 s more and for a quiet second: a result's code
@@ -595,7 +602,16 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
             miss += [say + ', '.join(bad)] * bool(bad)
             continue
         kind, arg = (eff, None) if isinstance(eff, str) else eff
-        went = bool(nxt) and new(nxt) or not up(b) or 'LOADING' in b
+        # next: the next step's text new on the screen, or a piece loading under the old one,
+        # or this prompt's text gone and another title bar up (the next step's own text can
+        # be seconds away: test 1's first line after the summary). Never with the screen off,
+        # and never this prompt's text merely gone under its own title: a go-on way that
+        # flashed or ran the test again took the text away too, and passed (the final review's
+        # I5; a flash: DMA off; the test again: the same title). (Where a go-on's own way is
+        # through a dark screen, the long test's summary's, check asks the next step itself.)
+        bar = lambda sc: next((ln for ln in sc.splitlines() if ln.startswith(' 0|')), '')
+        went = 'DMA off' not in b and (bool(nxt) and new(nxt) or 'LOADING' in b
+                                       or not up(b) and bar(a) != bar(b))
         la, lb = _line(a), _line(b)
         ok = {'next': went, 'result': True, 'again': True, 'then': True,   # (those three: the walk's
               'gone': not up(b) and 'DMA off' not in b,                    # later steps; gone: no flash)
@@ -711,6 +727,10 @@ def checks(suite):
                     mempeek(walk, '--xl' in vargs or '--xe' in vargs) if pid == 'S16' else [])
 
                 def check(action, eff, nothing=False, early=False):
+                    if eff == 'next' and not nothing and pid == 'S5' and i and steps[i - 1][0] == 'S16' and nxt:
+                        eff = ('then', nxt)     # (the long test's summary goes on through the
+                        #   cartridge's or the disk's boot, its screen off a second on: the menu
+                        #   itself is asked, not the second after the press: judge's next)
                     # the walk to the prompt, the press (a noalias check's: each after a look), and
                     # for a result the walk on, by its own presses, to the result's step
                     end = next((k for k in range(i + 1, len(steps)) if re.match(r'TEST \d |DONE\.', str(steps[k][1]))),
@@ -746,10 +766,21 @@ def checks(suite):
                             [(F, bound(vargs, steps[:end + 2]) + 10 * len(action),     # (the next step's time too)
                               functools.partial(judge, i, said, marker, eff, nxt, suite == 'deadtest', nothing, early))])
                 if held:
-                    if f'3w-{var}' in C:        # (the walk's first go-on only)
+                    if f'3w-{var}' in C:        # (the walk's first go-on's prompt only)
                         continue
-                    C[f'3w-{var}'] = check([act(pid, 'on', (WORN if var[0] == 'w' else HELD)[var[5:]][1])],
-                                           _P[pid][0]['on'])
+                    h = (WORN if var[0] == 'w' else HELD)[var[5:]][1]
+                    C[f'3w-{var}'] = check([act(pid, 'on', h)], _P[pid][0]['on'])
+                    # ... and its every other function (ruling FR-1, the final review's I1: a
+                    # stuck SELECT took the code again from all three ways, its line down at
+                    # every look, and the go-on alone was asked): each by a way the held input
+                    # leaves, the tones by one, the flash by another (one a function: the
+                    # simulation's budget)
+                    gone = heldway(var[5:])
+                    for fn, eff in _P[pid][0].items():
+                        left = [w for w in ways(pid, fn) if w != gone]
+                        if fn != 'on' and left:
+                            w = left[-1] if fn == 'flash' else left[left[0] == h and len(left) > 1]
+                            C[f'3w-{var}-{fn}'] = check([act(pid, fn, w)], eff)
                     continue
                 sfx = f'-{var}' * bool(var)
                 for fn, eff in _P[pid][0].items():
@@ -778,6 +809,16 @@ def checks(suite):
                     C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next',
                                                         (pid in MOVES, pid in DARKS, pid in LOUD, pid in TURNS,
                                                          pid in ('D4', 'D5') and 'gtia' in out))
+                if pid == 'S8' and not var:
+                    # S8 is in DARKS (its own screen-off, 3.0 s after it shows, hides a wrong
+                    # flash alias from the noalias check: Task 9b's limit): so the inputs with no
+                    # function there, together, 0.3 s after the text, and the second after judged
+                    # with the screen-off counted (it ends 1.7 s before the question's own)
+                    C[f'3w-{tag}-noflash'] = (
+                        image, merged(pre + ['--on', f'~{marker}@0.3', others(pid)[0], '--onend', '1.3']),
+                        [(F, bound(vargs, steps[:i + 2]),
+                          functools.partial(judge, i, labels[:i + 1], marker, 'next', nxt, False, (False, False, False),
+                                            False))])
     if suite == 'deadtest':
         # the standalone's screen off while held (Task 6's fix round 1): F, OPTION or up held
         # 20 s from 3 s, across two of the code's own restarts (every 7.3 s: 8.7 s, 16.0 s): off
@@ -801,7 +842,7 @@ def checks(suite):
 
 # ---- the input status (Task 2b): the dead test's hand-off, a tape's and a disk's start test ----
 # INSTAT (src/common/hw.asm's INSTATO: the BSS page's $CE): bits 0-3 the keyboard, the console
-# keys and fire, stick 1, stick 2 trusted; bits 4-7 the same four held. INOK (vars.asm: $D7):
+# keys (not fire: ruling FR-2), stick 1, stick 2 trusted; bits 4-7 the same four held. INOK (vars.asm: $D7):
 # bit 0 the keyboard, 1 the console keys, 2 either stick. A check peeks both at its end.
 BUILD = Path(__file__).resolve().parent.parent / 'build'
 PEEK = ['--peek', 'CE-D7']
@@ -810,9 +851,10 @@ PEEK = ['--peek', 'CE-D7']
 # go-on way must not be read on (its own), its way, the other way that still plays the tones,
 # INSTAT and INOK after the suite's boot (trusted less this group, its held bit), and the
 # suite's RAM test's row 21 (ruling T2b-2: every group INSTAT dropped is named there, let go
-# or not; the console's, with none of its keys down now, by the two the dead test samples)
+# or not; the console keys', with none of them down now, as CONSOLE: the dead test's row 13
+# said which, START, SELECT or OPTION, ruling FR-1, and hands over the group's bit alone)
 HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^21\|HELD: KEY *$'),
-           'con': (('--con', 'START:0:8'), ('gtia',), 'con', 'key', 0x2D, 0x05, r'^21\|HELD: START/FIRE *$'),
+           'con': (('--con', 'START:0:8'), ('gtia',), 'con', 'key', 0x2D, 0x05, r'^21\|HELD: CONSOLE *$'),
            'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07, r'^21\|HELD: STK1 *$'),
            'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07, r'^21\|HELD: STK2 *$')}
 # the images with the start test (the walks' names): where the BSS label is (build/NAME.lab;
