@@ -79,30 +79,34 @@ pt_l	lda :1,x
 pt_x
 .endm
 
-; KEYPICK: Y = row 22's keys line, its offset in pgt: with bank 1 not
-; proved, NO GO (BANK 1) (nothing goes on without it: the specific-
-; diagnoses plan's D4), or with POKEY out (the out rule, probe.asm's
-; P_POKEYOUT: the POKEY-out design's D5) POKEY OUT: NO KEYS, IT LOOPS BY
-; ITSELF (that round reads no input: spkbank.asm's sq_kb); with bank 1
-; proved and the keyboard trusted (call C5: P_POKEYQ, the interrupt bits
-; POKEY's own, and P_TIMER2, timer 2 alone runs out) ANY KEY=GO ON; else
-; START=GO ON (C18's line: the speaker's bank reads START and fire, and the
-; keyboard only where C5 trusts it, spk_k; with POKEY out, which C5 never
-; trusts, the keyboard is never read and a stick's left or right goes on
-; too: Mike's ruling F14-2). Uses A and X.
+; KEYPICK: Y = rows 22 and 23's lines, their pair in pg_k (the speaker's
+; banks' own lines, framemac.asm's SPK3: the three-ways plan's Task 4): with
+; bank 1 not proved, NO GO (BANK 1) over the code again's and the screen
+; off's ways (nothing goes on without it: the specific-diagnoses plan's D4),
+; or with POKEY out (the out rule, probe.asm's P_POKEYOUT: the POKEY-out
+; design's D5) POKEY OUT: NO KEYS, IT LOOPS BY ITSELF alone (that round reads
+; no input: spkbank.asm's sq_kb); with bank 1 proved and the keyboard
+; trusted (call C5: P_POKEYQ, the interrupt bits POKEY's own, and P_TIMER2,
+; timer 2 alone runs out) the three ways, SPACE/START/right=GO ON and
+; T/SELECT/down=TONES  F/OPTION/up=FLASH; else the two without the keyboard,
+; START/right=GO ON and SELECT/down=TONES  OPTION/up=FLASH (the speaker's
+; bank reads the keyboard only where C5 trusts it, spk_k; with POKEY out,
+; which C5 never trusts, it is never read: Mike's ruling F14-2). The
+; bad-PIA round's page gets SPKNPBK's lines at the same places: no stick
+; named. Uses A and X.
 .macro KEYPICK
 	B1MASK
 	bne kp_1
 	P_POKEYQ kp_s
 	P_TIMER2 kp_s
-	ldy #pg_kany-pgt
+	ldy #0
 	jmp kp_x
-kp_s	ldy #pg_kst-pgt
+kp_s	ldy #2
 	jmp kp_x
 kp_1	P_POKEYOUT kp_o
-	ldy #pg_kb1-pgt
+	ldy #6
 	bne kp_x		; (always)
-kp_o	ldy #pg_kout-pgt
+kp_o	ldy #4
 kp_x
 .endm
 
@@ -141,15 +145,18 @@ pb_v	PGTEXT ca,:1+PG_VD
 	.else
 	WRAM1 :1+PG_RM
 	.endif
-	lda :1+PG_MK		; row 22's keys
-	and #$7F
-	tax
-	PGTEXT pgt,:1+PG_KY
 	ldx #PGDLN-1		; the display list (its addresses this page's)
 pb_d	lda :3,x
 	sta :1+PG_DL,x
 	dex
 	bpl pb_d
+	lda :1+PG_MK		; rows 22 and 23: KEYPICK's pair of the speaker's
+	and #$7F		; banks' lines (SPK3: their low bytes into the list)
+	tax
+	lda pg_k,x
+	sta :1+PG_DL+PGKO
+	lda pg_k+1,x
+	sta :1+PG_DL+PGKO+3
 	lda #PG_MARK		; the marker, last: the page is whole
 	sta :1+PG_MK
 .endm
@@ -212,7 +219,10 @@ wr_e
 ; from RAM while the speaker's bank is in: so every address is the
 ; page's): rows 0 the title, 1 the verdict, 2 SPKLINE, 4 the RAM's line,
 ; 9-15 stage A's (R_LINES, base+$000: seven rows of 40 one after another),
-; 22 the keys.
+; 22 and 23 the keys: the speaker's banks' own lines, in ROM (framemac.asm's
+; SPK3: ANTIC reads them from whichever of SPKBK and SPKNPBK shows the
+; page), their low bytes, PGKO and PGKO+3 into the list, PGB's from pg_k.
+PGKO	= 36
 .macro PGDL
 	dta $70,$70,$70
 	dta $42,a(:1+PG_TI)
@@ -223,7 +233,7 @@ wr_e
 	dta $70,$70,$70,$70
 	dta $42,a(:1),$02,$02,$02,$02,$02,$02
 	dta $70,$70,$70,$70,$70,$70
-	dta $42,a(:1+PG_KY)
+	dta $42,a(SPK3),$42,a(SPK3)
 	dta $41,a(:1+PG_DL)
 .endm
 
@@ -406,21 +416,20 @@ cb_end				; (deadtest.py --static: the code ends here)
 
 	icl 'conram.asm'
 
-; The results page's own lines (PGB; not sent on the serial console, so
-; outside conram.asm's page): SPKLINE and row 22's keys lines, as text.txt
-; has them (SPK, KEYS OUT, KEYS -, KEYS B1, and C18's keys line with the
-; keyboard untrusted), ASCII, each ended by a 0. Within 256 bytes of pgt.
+; The results page's own line (PGB; not sent on the serial console, so
+; outside conram.asm's page): SPKLINE, as text.txt has it (SPK), ASCII, ended
+; by a 0. Rows 22 and 23 are the speaker's banks' own lines (framemac.asm's
+; SPK3; the three-ways plan's Task 4: out of this bank, a data move, it is at
+; its 2K floor): pg_k, KEYPICK's pairs, each line's low byte (one page: the
+; list has the high byte).
 pgt
-pg_kout	dta c'POKEY OUT: NO KEYS, IT LOOPS BY ITSELF',0
-pg_kany	dta c'ANY KEY=GO ON SELECT=TONES OPTION=FLASH',0
-pg_kst	dta c'START=GO ON  SELECT=TONES  OPTION=FLASH',0
-pg_kb1	dta c'NO GO (BANK 1) SELECT=TONES OPTION=FLASH',0
 pg_spk	dta c'POKEY BAD: BEEPS ON THE SPEAKER',0
-	.if *-pgt>256
-	.error "the results page's lines: more than a page"
-	.endif
-	.if pg_kb1-pgt>$7F
-	.error "the results page's keys lines: their offsets under $80 (Y bit 7 is the verdict's)"
+pg_k	dta <SPK3_GO,<SPK3_TF	; 0: the three ways
+	dta <SPK3_ST,<SPK3_SO	; 2: the keyboard not read
+	dta <SPK3_OUT,<SPK3_NO	; 4: POKEY out, bank 1 not proved: no input read
+	dta <SPK3_B1,<SPK3_TF	; 6: bank 1 not proved
+	.if [SPK3^[SPK3_NO+39]]&$FF00
+	.error "the speaker's lines (SPK3): more than a page"
 	.endif
 ; The page's display list for each good page (PGDL), PGDLN bytes.
 pgdl1	PGDL $0400
@@ -429,6 +438,9 @@ pgdl2	PGDL $4000
 pgdl3	PGDL $8000
 	.if PG_DL+PGDLN>PG_MK
 	.error "the results page's display list runs into its marker"
+	.endif
+	.if PGDLN<>PGKO+8
+	.error "PGKO: rows 22 and 23's place in the results page's display list"
 	.endif
 ; The title row (screen0.asm's scr: the page copies it; its own display
 ; list, dl, unused here).

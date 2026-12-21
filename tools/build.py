@@ -880,8 +880,7 @@ def plain_asm(n, tb):
     return '\n'.join(out) + '\n'
 
 
-NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC',  # the bad-PIA round's RAM rows (NOPIABK's)
-           'DT_KEYS_KEYNP')     # (and its KEY=GO ON alone: the flow-first plan's Task 14)
+NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (NOPIABK's)
 # A ROM-phase turn's screen (the flow-first plan's Task 9, call C9: the
 # title, its line, row 20's over-voltage verdict alone and the keys row;
 # frame.asm's RIDTURN form): the kernel's lines a display bank uses
@@ -900,9 +899,12 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False):
     plan's Task 9, call C9: no RAM row, no verdict but over-voltage's);
     with nopia NOPIABK's, the show bank's and NPLINES (bank 1 NOT PROVED,
     banks 2 and 3 NOT CHECKED (PIA): Task 8; build/dtextnp.asm); with spk
-    the speaker's bank's lines, SPK, KEYS OUT (POKEY out's notice) and
-    VERDICT MANY (over-voltage), and the RAM lines of its POKEY-out screen
-    (spk_ram_asm) (spkbank.asm, SPKBK and SPKNPBK; build/dtextspk.asm);
+    the speaker's bank's lines, SPK and VERDICT MANY (over-voltage), and the
+    RAM lines of its POKEY-out screen (spk_ram_asm) (spkbank.asm, SPKBK and
+    SPKNPBK; build/dtextspk.asm; POKEY out's notice, KEYS OUT, is with the
+    results page's rows after their font: main.asm's SPK3, the three-ways
+    plan's Task 4); the show bank's and NOPIABK's rows 22 and 23 are the
+    three ways' (K3, K3NP), no KEYS line;
     with a turn, its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's
     order) and the tables of their fragments by r, rtfl and rtfh (row 9:
     romid/turn.asm). (show: kept for its callers; the display banks' and
@@ -910,13 +912,15 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False):
     import mkdtext
     if turn is None:
         src = ROOT / 'src' / 'deadtest'
-        keep = ((lambda n: n in ('DT_SPK', 'DT_KEYS_OUT', 'DT_VERDICT_MANY')) if spk else
+        keep = ((lambda n: n in ('DT_SPK', 'DT_VERDICT_MANY')) if spk else
                 (lambda n: n in TURNLINES) if not (show or nopia) else
-                (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK', 'DT_KEYS_OUT')
-                 and (nopia or n not in NPLINES)))
-        e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'))
+                (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK') and (nopia or n not in NPLINES)
+                 and not n.startswith('DT_KEYS')
+                 and not n.startswith('DT_K3_' if nopia else 'DT_K3NP_')))
+        two = {}
+        e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'), two)
              if keep(x[0])]
-        return mkdtext.asm(e) + (spk_ram_asm() if spk else '')
+        return mkdtext.asm(e, two) + (spk_ram_asm() if spk else '')
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
            mkdtext.asm(e).split('\n', 1)[1]]

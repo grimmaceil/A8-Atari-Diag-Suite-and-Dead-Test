@@ -1793,7 +1793,9 @@ frame or that look:
   in row 21 (`frame.asm`, one look a frame) and leaves it in V for row
   22's line and for `tick` and `rdisp` after the frame;
 - **the sticks**: up = OPTION, down = SELECT, and left or right as the last
-  resort: `P_PIAF` (`tick`'s each frame: failing, `pialost`, the rest of
+  resort (since the three-ways plan's Task 4 right is go on, always, and
+  left nothing; SPACE, T and F the keyboard's three, fire nothing:
+  [The dead test's readers](#the-dead-tests-readers-three-ways-the-three-ways-plans-task-4)): `P_PIAF` (`tick`'s each frame: failing, `pialost`, the rest of
   the round a bad-PIA round, ruling I-N1; `spk_k`'s each look: `sq_pl`,
   SPKNPBK; `rdisp`'s as before). Never in NOPIABK or SPKNPBK.
 
@@ -1845,7 +1847,9 @@ SPKNPBK 15.3-16.2 s), which also catches a `spk_k` that kept bit 7 with
 GTIA failing (every later beep cut at its first look: the stay ends near
 9.1 s).
 
-**Row 22 by the groups** (C18): with the RAM passed `DT_KEYS` (`ANY
+**Row 22 by the groups** (C18; in the show bank and NOPIABK replaced by
+the three ways' rows 22 and 23, the same whichever group is dropped:
+[The dead test's readers](#the-dead-tests-readers-three-ways-the-three-ways-plans-task-4); a turn's as here until Task 5): with the RAM passed `DT_KEYS` (`ANY
 KEY=GO ON ...`) with GTIA's port answering, else `DT_KEYS_KEY` (`KEY=GO
 ON  SELECT=TONES  OPTION=FLASH`: in the bad-PIA round's banks the sticks
 aren't read, but with GTIA out there is no picture). The keyboard is
@@ -1942,9 +1946,11 @@ first frame (`rdisp` read it as read), the other turns never shown. Now:
   map: bit 0 START, 1 FIRE, 2 KEY, 3 STICK, and since the three-ways plan's
   Task 2b bit 4 STICK2, port 2's, with `INSTAT` beside it: [The input
   status](#the-input-status-instat-the-three-ways-plans-task-2b);
-  `STK_CON` the console's two),
+  `STK_CON` the console's two; since its Task 4 held is down at two looks
+  1.1 s apart and `R_STKM` is the sticks' mask: [The dead test's
+  readers](#the-dead-tests-readers-three-ways-the-three-ways-plans-task-4)),
   and with one held row 13 (stage A's line 4, `R_LINES+160`, the live input
-  row) is `HELD:` and the names (C18: `HELD: START FIRE KEY STICK`, those
+  row) is `HELD:` and the names (C18: `HELD: START FIRE KEY STK1 STK2`, those
   held; the pieces `s_hd`, each its bit, after `s2_end`), so the screen, the
   serial console (`CONROWS`) and the results page (`conbank.asm`'s list of
   stage A's rows) all say it.
@@ -2047,7 +2053,9 @@ no picture to say what to press, came round for ever. Now:
   speaker's code's beeps, `spk_k`'s `sq_kb`). Then
   the go-on groups the round had: the keyboard (not `STK_KEY`, and
   `P_POKEYQ` and `P_TIMER2` passing now: C5), the console (`P_GTIA` passing
-  now, not `STK_CON`), and the last resort, a stick left or right, which
+  now, not `STK_CON`), and the last resort, a stick left or right (since
+  the three-ways plan's Task 4 a stick's right, in every round, with the
+  PIA good and a stick not held, `R_STKM`; bit 6 gone: [The dead test's readers](#the-dead-tests-readers-three-ways-the-three-ways-plans-task-4)), which
   only the speaker's round reads (`R_ROMBAD` bit 6, set by SPKBK's
   `spk_loop` alone, with its FX1 bit 3: `ora #$48`, no byte more), with
   the PIA good and not `STK_STICK`. Not bit 3 (Task 15's review I1): stage
@@ -5594,15 +5602,15 @@ of them (the fault scout's six pairs); with bank 1 not proved it loops
 (R31). Each case's way on was already built; one thing in the suite was not
 (ANTIC out on a random bus, below):
 
-| Out | The way on (bank, reader) | The suite |
+| Out | The way on (bank, reader; since the three-ways plan's Task 4: SPACE, START, a stick's right) | The suite |
 |---|---|---|
-| POKEY | START or fire (after `P_GTIA`), a stick left or right (after `P_PIAF`), in the speaker's round's code (SPKBK's `sq_kb`, ruling F14-2); never by itself (F14) | tests 2, 5 `NOT TESTED (POKEY)`; 6 runs and fails |
-| GTIA | a key (the show bank's `tick`, the speaker's `spk_k`); none: on after the third play (SPKBK2's `s2_dr`, F6) | test 3 `NOT TESTED (GTIA)` |
-| the PIA | a key, START or fire in the bad-PIA round (NOPIABK, SPKNPBK: R52's hand-over) | test 4 `NOT TESTED (PIA)`, test 5's triggers |
+| POKEY | START (after `P_GTIA`), a stick's right (after `P_PIAF`), in the speaker's round's code (SPKBK's `sq_kb`, ruling F14-2); never by itself (F14) | tests 2, 5 `NOT TESTED (POKEY)`; 6 runs and fails |
+| GTIA | SPACE or a stick's right (the show bank's `tick`, the speaker's `spk_k`); none: on after the third play (SPKBK2's `s2_dr`, F6) | test 3 `NOT TESTED (GTIA)` |
+| the PIA | SPACE or START in the bad-PIA round (NOPIABK, SPKNPBK: R52's hand-over) | test 4 `NOT TESTED (PIA)`, test 5's triggers |
 | ANTIC | any, as ever (no picture: words on POKEY and the speaker) | no menu (`DISPOK` 0, `trun`): its tests in order, test 7 `NOT TESTED (NO PICTURE)` |
-| POKEY, GTIA | a stick left or right (`sq_kb`'s V: the last resort's way) | 2, 5 (POKEY), 3 (GTIA) |
-| POKEY, the PIA | START or fire (SPKNPBK's `sq_kb`) | 2, 5 (POKEY), 4 (PIA) |
-| GTIA, the PIA | a key (NOPIABK); none: NOPIABK's third play (F6) | 3 (GTIA), 4 (PIA) |
+| POKEY, GTIA | a stick's right (`sq_kb`) | 2, 5 (POKEY), 3 (GTIA) |
+| POKEY, the PIA | START (SPKNPBK's `sq_kb`) | 2, 5 (POKEY), 4 (PIA) |
+| GTIA, the PIA | SPACE (NOPIABK); none: NOPIABK's third play (F6) | 3 (GTIA), 4 (PIA) |
 | ANTIC and one | the other chip's row above | that chip's, in order, 7 (NO PICTURE) |
 
 `DISPOK` is ANTIC's (VCOUNT sweeps, a screen block passes its march:
@@ -5754,6 +5762,130 @@ and ROM pieces, the cartridge's memory test) keep v0.16's `inputs` and
   menu, no tones). The judge's noalias window for a hand-over starts at its
   first press (the cartridge's own hand-over came before every suite
   prompt) and S16's own screen-off (`DARKS`) is no press's.
+
+### The dead test's readers: three ways (the three-ways plan's Task 4)
+
+The same table as the suite's, for the 8 Mbit's dead test: go on
+SPACE/START/right; the code again (with bank 1 not proved the next round,
+ruling T15-1) T/SELECT/down; the screen off while held F/OPTION/up; either
+stick; no other input (not any key, not fire, not left). Not yet: a
+ROM-phase turn's `rdisp` and the plain show (Task 5: their bytes and their
+`KEYS` lines are as they were), the standalone (Task 6: its image is byte
+for byte the same, md5 09129fe4).
+
+- **The functions' lines** (`framemac.asm`): one byte in port A's own form,
+  0 down, both sticks' bits: 3 and 7 go on, 1 and 5 the code again, 0 and 4
+  the screen off. `KFN` gives X the key's function (SKSTAT bit 2, then
+  KBCODE less SHIFT and CONTROL: 1 SPACE, 2 T, 3 F; EOR, no CMP: C and V
+  kept), `INLINES` the byte in A and X: port A (PACTL bit 2 for the read),
+  ORed with `R_STKM` where bank 1 is proved (C clear: the caller's `TSX`,
+  `CPX #1`), ANDed with the key's lines (`fnk,x`) and, where the console's
+  port answers (V), the console keys' (`fnc`, by CONSOL's value). The
+  tables are `FNTABS`, 20 bytes a bank. No RAM, no stack: A, X, C and V. The
+  readers take a function from its two bits, whichever way pulled them
+  down: `show.asm`'s `tick` (each frame, after `P_POKEYQ` and `P_PIAF`, V
+  the kernel's row-21 `P_GTIA`) and `spkbank.asm`'s `spk_k` (each look, C
+  the keyboard's probes, V `P_GTIA`). Go on is looked at first, so SPACE
+  and down together go on (`3w-both`). Y bit 7 is go on's lines seen up
+  since (RAMOK alone sets it), bit 6 the fresh bit of the other two.
+- **`R_STKM`** (`$0400+$430`, bank 1's page; `ramcode.asm`'s `R_3W`): the
+  sticks' lines not read, written each round by `s2_hd` with `R_STUCK`:
+  $44 (left: no function, and the paddles' triggers' line), with $0F a held
+  stick 1, $F0 a held stick 2. Each port by itself: a worn or held stick 1
+  leaves stick 2 every way (`3w-held-stick1`, `3w-worn-stick1`).
+- **The sample's second look** (ruling T2c-2: a tap during the dead test
+  must not cost the group for the session). `s2_hd`'s sample is a look;
+  with an input down it keeps the look's findings in the page (`R_STUCK`,
+  `R_STKM`'s byte for `INSTAT`; `R_PLAYS` says which look), waits a counted
+  1.1 s and looks again: held is down at both, a group trusted where it
+  answered and was up at either, the PIA failing at either a bad-PIA round.
+  A good machine with nothing down has one look, no time added; a round
+  with a held input is 1.12 s longer (`deadtest.py`'s `T_LOOK2`). The
+  ruling sketched "at the round-start sample and at `s2_hd`'s": nothing
+  carries a finding across the RAM test between the two (no register: stage
+  B takes them all; no RAM; the PIA's bits are its store), so both looks
+  are `s2_hd`'s. `3w-tap-key`, `-con`, `-stick1`, `-stick2`: a 0.5 s tap
+  at 4.5 s, on the first look, is no held input (RED on 7ffadf3: `INSTAT`
+  $1E, $2D, $4B, $87). `main.asm`'s `rd_in` (the warning) looks at both
+  sticks now (stick 2's nibble ANDed over stick 1's).
+- **The speaker's beeps' looks** (`spkbank.asm`'s `LOOK`, in `SPKTONE` and
+  `spk_sil`; ruling T2-4: a 0.5 s tap must be taken, and a closer is 1.2 s,
+  a pause longer). Once a period and once a half unit of quiet: CONSOL,
+  port A and SKSTAT, each ORed with its mask (`R_LC`, `R_LS`, `R_LK`,
+  `$0831`-`$0833`), must read $FF, else the beep is cut short for `spk_k`'s
+  look, which asks every chip again and reads which (so the look decides
+  nothing: `static_inputs` checks its way is to `spk_nd` or `sq_qx` alone).
+  `spk_k` writes the masks at each look with bank 1 proved: a trusted
+  group's lines let through ($F8, `R_STKM`, $FB), $FF for a group whose
+  chip didn't answer or one held, and $FF for all while a line is down (a
+  held OPTION, its screen off, would cut every beep). Only with Y bit 7
+  set (bank 1 proved: the masks are this round's); port A through PACTL bit
+  2, on before the beep and off after it (`PAON`, `PAOFF`: the same gate).
+  The look takes 40 cycles of a period's low half (28 in SPKNPBK, no port
+  A; 17 before, START and stick 1's fire alone), counted in the pitch
+  (`SPK_KEY`); a quiet's half unit is 23 cycles longer (0.16%). At the
+  code's first look (position 0) a go-on input down goes on without Y bit 7:
+  the round's sample, 20 ms before the first beep, found it up
+  (`3w-D6-on-*-early`). With bank 1 not proved there is no look (nowhere
+  for the masks): T, SELECT or down is read between beeps, as before.
+- **Words.** A key without SHIFT stops a word as before (C7); only SPACE
+  then goes on (`spdone`: KBCODE, the key C7's look took). START and a
+  stick's right act between a phrase's words, on POKEY (`spk_n`, straight
+  to the hand-over) and on the speaker's pass (`spkbank2.asm`'s `sw_s`, by
+  the show bank's `spk_n` with `SN_GO`: SPKBK2 has no hand-over, R52),
+  with spkf's flag (PACTL bit 1: go on's lines let go since the round
+  began) and bank 1 proved. NOPIABK's phrases as before (no flag, F5).
+- **The next round's door** (`s2_dr`): a stick's right is a way in every
+  round (not the speaker's round's last resort alone: `spk_loop`'s
+  `R_ROMBAD` bit 6 mark is gone), with the PIA good and a stick not held.
+  So F1 (on by itself after the one play) needs the keyboard, the console
+  and both sticks gone; with a key and START held and the PIA good the
+  round comes again until a stick's right (as the speaker's round did).
+  Row 22's `NO KEYS: IT GOES ON BY ITSELF` asks the same three
+  (`frame.asm`'s `fr_ko`).
+- **Rows 22 and 23** (`text.txt`'s `K3`, NOPIABK's `K3NP`: no stick). A
+  variant `A+B` is a two-row fragment (`mkdtext.py`: `$42,L(A),$42,L(B)`,
+  8-aligned): the kernel sets no row after row 22 and ANTIC reads on, so
+  one row 23 (`T/SELECT/↓=TONES  F/OPTION/↑=FLASH`) serves every row 22
+  (`SPACE/START/→=GO ON`, `NO RAM`, `NO GO (BANK 1)`, `NO KEYS: IT GOES ON
+  BY ITSELF`). The arrows are the suite's font's four after the dead
+  bank's 64 characters (`main.asm`: `sfont.bin`'s $5C-$5F at FONTAT+$200,
+  screen codes $40-$43, as bank 0's `ARB`): no room taken before the font.
+  The rows name the ways the bank reads, not this round's: C18's lines
+  for a dropped group (`KEY=GO ON ...`, `START=GO ON ...`) are gone from
+  the show bank and NOPIABK (seven lines with the stick a third way; row
+  13's `HELD:` names what is dropped). Mike rules the wording (Task 10).
+- **The results page's rows 22 and 23** are the speaker's banks' own
+  lines, in ROM after their font at one address in SPKBK and SPKNPBK
+  (`framemac.asm`'s `SPK3`, $BE20: five lines; a row can start inside the
+  last, `START/→=GO ON`, and the blank row is its tail): the page's display
+  list (`PGDL`) points ANTIC at them, `KEYPICK`'s pair's low bytes patched
+  in (`pg_k`). A data move out of the console bank, which was at its 2K
+  floor (2,016 -> 2,191 free), and the bad-PIA round's page names no stick.
+- **Rooms** (bytes free before the font; the floors): show bank 668
+  (659; 300), SPKBK 1,226 (1,522; 1K), NOPIABK 1,785 (1,624; 1K), SPKNPBK
+  1,853 (1,927), SPKBK2 1,674 (1,882), DEADBK 1,028 (1,035; 1K), the
+  console bank 2,191 (2,016; 2K). The turn, plain, stage A and speech banks
+  are the same to their fonts' ends. No floor crossed, so no code moved.
+- **Checks** (`controls.py`): the generated `3w-D1`..`D6`, `D9` (D9's
+  prompt is the results page's `=GO ON` row while the code plays: its
+  turns, `plain.asm`'s `pl_o`, read nothing until Task 5; D1 and D9 are in
+  `MOVES`: their screen goes off for the words by itself; the bad-PIA
+  variants of D4, D5 and D1's tones are not made: that round speaks no
+  phrase and plays no code); `dead()`: `3w-lost-pia` (the PIA out from 10
+  s, in the pass's hold, on the random bus: no hand-over before SPACE at 13
+  s, then the suite's RAM summary stays 5 s, `INOK` $03), `3w-lost-gtia`
+  (a stick's right goes on), `3w-both`, `3w-tap-*`, `3w-D6-key-untrusted`
+  (timer 2 dead: SPACE is no press, START goes on). Mutants, each FAIL:
+  `spk_k`'s keyboard without `P_POKEYQ` and `P_TIMER2`
+  (`3w-D6-key-untrusted`), Y bit 7 without RAMOK (`3w-D3-noalias`),
+  `tick`'s sticks without `P_PIAF` (`3w-lost-pia`), the suite's `rdfn`
+  reading the sticks with the PIA lost (`3w-lost-pia`; dropping `INOK`
+  bit 2's test alone changes nothing: `INSTAT`'s two bits, ANDed with the
+  boot's probe, drop the sticks first). `--static`: `PIA_SITES` W10
+  (`INLINES`, `PAON`/`PAOFF`, the looks between words), `static_inputs`
+  (KBCODE needs K; the looks by their patterns), `static_speaker` and
+  `static_show_stores` (the masks' reads and stores), `static_spkbk2`.
 
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
@@ -8120,7 +8252,10 @@ table and makes the checks from it; `deadtest.py`, `carttest.py` and
   still goes on; `stick1`, `stick2`: the other stick's); `3w-out-<chip>
   [-<chip>][-xl]` (the chips out from power-on, the ways left pressed in
   turn: a tape or a disk, the results page; the cartridge, the suite reached,
-  and `-noram` the loop: [On to the suite with any chip out](#on-to-the-suite-with-any-chip-out-the-three-ways-plans-task-2c)).
+  and `-noram` the loop: [On to the suite with any chip out](#on-to-the-suite-with-any-chip-out-the-three-ways-plans-task-2c));
+  the dead test's own, `dead()`: `3w-lost-pia`, `3w-lost-gtia`, the dead
+  test's `3w-both`, `3w-tap-<group>`, `3w-D6-key-untrusted` ([The dead
+  test's readers](#the-dead-tests-readers-three-ways-the-three-ways-plans-task-4)).
 
 ## The MiSTer fault core
 

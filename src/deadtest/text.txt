@@ -75,6 +75,25 @@ SPK    -      POKEY BAD: BEEPS ON THE SPEAKER
 # proved the results page says START=GO ON: Mike's ruling F14-2. Not in the
 # show bank, the display banks or the standalone)
 KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
+# The three ways (ruling R-3W, the three-ways plan's Task 4): rows 22 and 23
+# of the show bank's screen, K3 (a prompt's functions, each by its one key,
+# its one console key and its one stick direction, either port: frame.asm's
+# row 22), and of NOPIABK's, K3NP (the bad-PIA round reads no stick). A
+# variant "A+B" is a two-row fragment: row 22 this line, row 23 line B of the
+# same name (one row 23 for them all); the arrows are the font's four after
+# its 64 characters (main.asm: screen codes $40-$43, up, down, left, right,
+# as the suite's bank 0 has them). The cartridge's only: the ROM phase's
+# display banks keep the lines above until their reader takes the three ways
+# (Task 5), the standalone until Task 6.
+K3     TF     T/SELECT/↓=TONES  F/OPTION/↑=FLASH
+K3     GO+TF  SPACE/START/→=GO ON
+K3     NORAM+TF NO RAM
+K3     B1+TF  NO GO (BANK 1)
+K3     NONE+TF NO KEYS: IT GOES ON BY ITSELF
+K3NP   TF     T/SELECT=TONES  F/OPTION=FLASH
+K3NP   GO+TF  SPACE/START=GO ON
+K3NP   B1+TF  NO GO (BANK 1)
+K3NP   NONE+TF NO KEYS: IT GOES ON BY ITSELF
 # v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
 # is blank there: the ROM phase), but the standalone's image still holds the
 # line: taking it out moves its bytes

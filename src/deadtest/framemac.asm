@@ -247,6 +247,25 @@ SPK_E	= $71
 SPK_OVE	= $2A
 SPK_SWE	= $14
 
+; SPK3: the results page's rows 22 and 23 (the three-ways plan's Task 4): the
+; speaker's banks' own lines, after their font at one address in SPKBK and
+; SPKNPBK (main.asm: five lines of 40, each bank's own ways), which the
+; page's display list points ANTIC at (conbank.asm's PGDL and KEYPICK: the
+; page is shown only while one of the two is in, spkbank.asm's sq_scr). In
+; ROM, so the console bank carries no keys line (a data move: it is at its
+; 2K floor), and the bad-PIA round's page names no stick. One page: the
+; list's two addresses share the high byte.
+SPK3	= $BE20
+SPK3_TF	= SPK3			; T/SELECT/down=TONES  F/OPTION/up=FLASH
+SPK3_SO	= SPK3+40		; ... without T and F (the keyboard not read)
+SPK3_OUT = SPK3+80		; POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
+SPK3_B1	= SPK3+120		; NO GO (BANK 1)
+SPK3_GO	= SPK3+160		; SPACE/START/right=GO ON (SPKNPBK: SPACE/START), the
+				; last: blank after it to $BEFF, so a row can start
+				; inside it:
+SPK3_ST	= SPK3_GO+6		; ... from its START (the keyboard not read),
+SPK3_NO	= SPK3_GO+19		; and a blank row
+
 ; R_STUCK: the inputs held at the round's start (the flow-first plan's Task
 ; 14, F4, call C8: a held input is a finding, never a block): a bit each
 ; (STK_*), in bank 1's page (ramcode.asm's work map, B+$42D), written each
@@ -260,10 +279,32 @@ R_STUCK	= $0400+$42D
 STK_START = 1			; START (CONSOL bit 0)
 STK_FIRE = 2			; fire on either stick (TRIG0, TRIG1)
 STK_KEY	= 4			; a key (SKSTAT bit 2)
-STK_STICK = 8			; stick 1 (port A's bits 0-3)
+STK_STICK = 8			; stick 1 (port A's bits 0-3: its R_STKM $0F)
 STK_STICK2 = $10		; stick 2 (port A's bits 4-7; the three-ways plan's
 				; Task 2b: each port by itself)
-STK_CON	= STK_START|STK_FIRE	; (the console's go-on group: START and fire)
+STK_CON	= STK_START|STK_FIRE	; (the console's group: START and fire; fire acts on
+				; no prompt since the three-ways plan's Task 4, but
+				; one held still drops the group, as in the suite)
+; R_STKM: the sticks' lines not read (the three-ways plan's Task 4), ORed
+; into port A's byte by every reader (INLINES below; the speaker's looks'
+; R_LS): $44 always (left, bits 2 and 6: no function of the dead test's, and
+; the paddles' triggers' line), with $0F a held stick 1 (STK_STICK), $F0 a
+; held stick 2 (STK_STICK2): each port by itself, so a worn or held stick 1
+; leaves stick 2 its right, down and up. Beside R_PLAYS in bank 1's page
+; (ramcode.asm's work map, B+$430), written each round with R_STUCK by
+; SPKBK2's s2_hd, read only behind RAMOK.
+R_STKM	= $0400+$430
+; R_LC, R_LS, R_LK: the masks of the speaker's beeps' own looks
+; (spkbank.asm's SPKTONE and spk_sil: CONSOL, port A and SKSTAT, each ORed
+; with its mask, must read $FF, else the beep is cut short for spk_k's
+; look): a trusted group's mask lets its lines through ($F8 START, SELECT
+; and OPTION; R_STKM; $FB a key), $FF hides them (its chip didn't answer at
+; spk_k's last look, or one is held, or a line was down there). Bank 1's
+; page (B+$431-$433), written by spk_k with bank 1 proved, read by the looks
+; only with Y bit 7 set, which only RAMOK sets.
+R_LC	= $0400+$431
+R_LS	= $0400+$432
+R_LK	= $0400+$433
 ; INSTAT: the input status the suite starts from (the three-ways plan's Task
 ; 2b; Mike: "the dead test needs to hand off to the diag suite the input
 ; status and the diag able to ignore bad inputs"): in bank 1's page too
@@ -510,24 +551,45 @@ on_n
 
 ; The inputs' groups (the flow-first plan's Task 13; call C5): each read
 ; only after its chip's probe passed at that frame or that beep (probe.asm):
-;   the keyboard   SKSTAT bit 2: P_POKEYQ, and P_TIMER2 or a kernel show's
-;                  heartbeat (KBEAT): POKEY's;
-;   the console    START and fire on either stick (CONSOL bit 0, TRIG0,
-;                  TRIG1), SELECT and OPTION (CONSOL bits 1, 2): P_GTIA;
-;   the sticks     port A's up (OPTION) and down (SELECT), and left or right
-;                  as the last resort (spkbank.asm's spk_k: where neither the
-;                  keyboard nor the console is trusted): P_PIAF; never in
-;                  the bad-PIA round's banks (NOPIA).
-; A group held at the round's start is dropped as untrusted (R_STUCK,
-; below: the flow-first plan's Task 14). A key, START or fire goes on: PRESS
-; with Y bit 7, which SEENUP sets when every trusted one of them reads up
-; (the RAM passed: RAMOK). SELECT and
-; OPTION act on a fresh press only: Y bit 6, set when none of them is held
-; (show.asm's tick, spkbank.asm's spk_k; a turn's rdisp keeps bit 6 for its
-; own fresh press, romid/turn.asm).
+;   the keyboard   SKSTAT bit 2 and KBCODE: P_POKEYQ, and P_TIMER2 or a
+;                  kernel show's heartbeat (KBEAT): POKEY's;
+;   the console    START, SELECT and OPTION (CONSOL bits 0-2): P_GTIA;
+;   the sticks     port A, either port: P_PIAF; never in the bad-PIA round's
+;                  banks (NOPIA).
+; A group held at the round's start is dropped as untrusted (R_STUCK, R_STKM:
+; the flow-first plan's Task 14; each stick by itself).
+; The three ways (ruling R-3W, Mike, 2026-12-19: "only map one key, one
+; console key and one joy for each function"; the three-ways plan's Task 4):
+; each function a prompt offers has one input of each group, and no other
+; input acts (not any key, not fire, not left):
+;   go on                       SPACE   START    right
+;   the code again (bank 1 not
+;   proved: the next round)     T       SELECT   down
+;   the screen off while held   F       OPTION   up
+; KFN and INLINES below make one byte of them, the functions' lines, in
+; port A's own form (0: down; both sticks' bits): bits 3 and 7 go on, 1 and 5
+; the code again, 0 and 4 the screen off; the readers (show.asm's tick,
+; spkbank.asm's spk_k; romid/turn.asm's rdisp from Task 5) take each function
+; from its two bits, whichever way pulled them down. Go on: with Y bit 7 (the
+; go-on lines seen up since, the RAM passed: RAMOK), main.asm's handover.
+; The code again and the screen off act on a fresh press only: Y bit 6, set
+; when none of their lines is down.
+
+; FNTABS: KFN's and INLINES's tables, once in a bank that reads the three
+; ways, as fnk FNTABS (a macro's own labels stay inside it): fnk, a key's
+; function's lines by KFN's X (none, SPACE, T, F); after it fnc, the console
+; keys' by CONSOL's value (bits 0-2: 0 down; bit 3, the speaker's, either
+; way: GTIA's high four read 0): START right's lines, SELECT down's, OPTION
+; up's.
+.macro FNTABS
+	dta $FF,$77,$DD,$EE
+	dta $44,$CC,$66,$EE,$55,$DD,$77,$FF,$44,$CC,$66,$EE,$55,$DD,$77,$FF
+.endm
 
 ; CONDOWN target: to target when START or fire on either stick is down (C
-; clear there; else C set). Uses A. Only after P_GTIA passed.
+; clear there; else C set). Uses A. Only after P_GTIA passed. (A ROM-phase
+; turn's rdisp's, with SEENUP, until it takes the three ways: the three-ways
+; plan's Task 5.)
 .macro CONDOWN
 	lda CONSOL
 	and TRIG0
@@ -545,6 +607,64 @@ on_n
 	ora #$80
 	tay
 su_n	jmp :1
+.endm
+
+; KFN: X = the function of the key that is down (fnk's index): 1 SPACE (go
+; on), 2 T (the code again), 3 F (the screen off); none down, or any other
+; key: X as it came, 0. KBCODE's bits 6 and 7 (SHIFT, CONTROL) are left out,
+; as the suite's readers leave them (SHIFT + SPACE is SPACE; alone they are
+; no key: SKSTAT bit 2 stays up). Only after P_POKEYQ passed (and P_TIMER2 or
+; the heartbeat: C5) at this frame or look, and not with a key held at the
+; round's start. Uses A; C and V kept (EOR, no CMP: the callers carry what
+; they found there).
+.macro KFN
+	lda SKSTAT		; a key down (bit 2 at 0)
+	and #4
+	bne kf_x
+	lda KBCODE		; which
+	and #$3F
+	inx
+	eor #$21		; SPACE
+	beq kf_x
+	inx
+	eor #$21^$2D		; T
+	beq kf_x
+	inx
+	eor #$2D^$38		; F
+	beq kf_x
+	ldx #0			; (another: no function)
+kf_x
+.endm
+
+; INLINES: A and X = the functions' lines (above), from the three groups.
+; In: X KFN's (0: the keyboard not read), C set with bank 1 not proved (the
+; caller's TSX, CPX #1: nothing is known held, R_STKM not read), V set where
+; the console's port answers (P_GTIA at this frame or look, START and fire
+; not held: the callers' rule). The sticks, both ports, after the caller's
+; P_PIAF at this frame or look (PACTL bit 2 for the read, then back: $D300 is
+; DDRA, the store, the rest of the time); none in the bad-PIA round's banks
+; (NOPIA). V kept (the callers' row 22, their looks' masks); C kept.
+.macro INLINES
+	.ifdef NOPIA
+	lda fnk,x		; (no stick: the key's lines alone)
+	.else
+	lda PACTL
+	ora #4
+	sta PACTL
+	lda PORTA
+	bcs il_p
+	ora R_STKM		; (bank 1 proved: a held stick's lines up, left's)
+il_p	and fnk,x		; the key's
+	tax
+	lda PACTL
+	and #$FB
+	sta PACTL
+	txa
+	.endif
+	bvc il_c
+	ldx CONSOL		; the console keys'
+	and fnc,x
+il_c	tax
 .endm
 
 ; PRESS target: a trusted go-on input is down: with Y bit 7 set (seen up

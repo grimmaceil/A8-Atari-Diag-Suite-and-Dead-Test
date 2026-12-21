@@ -161,18 +161,23 @@ c_pk	sta $D200,x
 rd_set	lda #$3C		; proved: the port registers; motor off, command
 	sta PACTL		; high (then stage B's start: the latch $FF, then
 	sta PBCTL		; the direction registers)
-	lda PORTA		; stick 1 (port A, $3C: its register), the PIA proved:
-	ora #$F0		; Y bits 0-3 (0: held), bit 7 the PIA proved (on to
-	tay			; stage B); the PIA bad: none held, bit 7 clear (on
-	bne rd_in		; to sbns, which writes none)
+	lda PORTA		; the sticks (port A, $3C: its register), the PIA
+	lsr			; proved: a line down on either (stick 2's nibble
+	lsr			; over stick 1's: the three-ways plan's Task 4, each
+	lsr			; port's lines sampled) in Y bits 0-3 (0: held), bit
+	lsr			; 7 the PIA proved (on to stage B); the PIA bad: none
+	and PORTA		; held, bit 7 clear (on to sbns, which writes none)
+	ora #$F0
+	tay
+	bne rd_in
 rd_np	ldy #$0F
 ; The inputs held at the round's start (the flow-first plan's Task 14, F4,
 ; calls C8 and C5, re-review R8: a dead chip's bus is never a held input):
 ; each group read only after its chip answers, by the probes Task 13's
 ; readers ask (registers only): the keyboard (SKSTAT bit 2) after P_POKEYQ
 ; and P_TIMER2; START and fire on either stick (CONSOL bit 0, TRIG0, TRIG1)
-; after P_GTIA; stick 1 (port A's bits 0-3: PACTL $3C here) right after
-; the round's P_PIAF passed, above. With POKEY out (P_POKEYOUT, the out
+; after P_GTIA; the sticks (port A, both ports' lines: PACTL $3C here) right
+; after the round's P_PIAF passed, above. With POKEY out (P_POKEYOUT, the out
 ; rule) the keyboard is not read (Mike's ruling F14-2, 2026-12-19: its
 ; registers read the empty bus, keys at random), START, fire and the stick
 ; are, as with POKEY there (a START or fire held from power-on is warned of
@@ -198,7 +203,7 @@ rd_c	lda #CRUMB_GTIA
 	and TRIG1
 	lsr
 	bcc pw_go
-rd_s	tya			; stick 1 (read above)
+rd_s	tya			; the sticks (read above)
 	and #$0F
 	eor #$0F
 	beq rd_go
@@ -548,6 +553,47 @@ ho_gt	sta $D000,x
 	icl 'detail.asm'	; stage A's data after the font: the detail row's
 	.if *>$BF00		; pieces (the specific-diagnoses plan's Task D2),
 	.error "stage A's data after the font: past $BEFF"	; rows 12-14's texts (Task 16)
+	.endif
+	.elseif .not .def STANDALONE
+; The arrows (the three-ways plan's Task 4: the hint rows' stick ways, as the
+; suite's rows have them): the suite's font's four (font.txt's $5C-$5F: up,
+; down, left, right) after the 64, screen codes $40-$43, as the suite's bank
+; 0 has them (tape1's ARB): text.txt's arrows (mkdtext.py), the results
+; page's rows. No room taken before the font.
+	ins '../../build/sfont.bin',$5C*8,32
+	.ifdef ROMID
+	.if SPKB
+; The results page's rows 22 and 23 (framemac.asm's SPK3: one address in
+; SPKBK and SPKNPBK; conbank.asm's KEYPICK picks the two rows): this bank's
+; own ways (SPKNPBK, NOPIA, reads no stick), and POKEY out's notice
+; (text.txt's KEYS OUT: also this bank's own POKEY-out screens',
+; build/dtextspk.asm's lists). Each line 40 bytes.
+	.if *<>SPK3
+	.error "the speaker's lines: not at framemac.asm's SPK3"
+	.endif
+	.ifdef NOPIA
+	dta d'T/SELECT=TONES  F/OPTION=FLASH'
+	:40-30 dta 0
+	dta d'SELECT=TONES  OPTION=FLASH'
+	:40-26 dta 0
+	.else
+	dta d'T/SELECT/',$41,d'=TONES  F/OPTION/',$40,d'=FLASH'
+	:40-34 dta 0
+	dta d'SELECT/',$41,d'=TONES  OPTION/',$40,d'=FLASH'
+	:40-30 dta 0
+	.endif
+DT_KEYS_OUT_L
+	dta d'POKEY OUT: NO KEYS, IT LOOPS BY ITSELF'
+	:40-38 dta 0
+	dta d'NO GO (BANK 1)'
+	:40-14 dta 0
+	.ifdef NOPIA		; (the last: a row may start inside it, SPK3_ST, and
+	dta d'SPACE/START=GO ON'	; the blank row is its tail, SPK3_NO)
+	.else
+	dta d'SPACE/START/',$43,d'=GO ON'
+	.endif
+	:$BF00-* dta 0
+	.endif
 	.endif
 	.endif
 	.ifdef STANDALONE	; (no room before the font)

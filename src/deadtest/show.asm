@@ -135,16 +135,19 @@ sk_gph	SG_SK_GPH
 ; its words, then waits ~2 s quiet (rsnd; with no RAM anywhere the ROM
 ; phase's lines in its place, rid_go); then (the cartridge) the next
 ; round (main.asm's round: the RAM test again, the flow-first plan's Task
-; 2), round after round, until any key (after a release; with the RAM
-; passed) goes on, on a pass as on a fault (tick). (The standalone: a
-; fault's code again, round after round, and a pass stays.)
-; SELECT or down plays the code again from the start; OPTION or up turns
-; the screen off while held, so the whole screen is the border's flashes.
+; 2), round after round, until SPACE, START or a stick's right (after a
+; release; with the RAM passed) goes on, on a pass as on a fault (tick: the
+; three ways, the three-ways plan's Task 4; the standalone: a fault's code
+; again, round after round, and a pass stays).
+; T, SELECT or down plays the code again from the start; F, OPTION or up
+; turns the screen off while held, so the whole screen is the border's
+; flashes.
 ;
-; Y carries the state from frame to frame: bit 7 START released since the
-; fault began, bits 1-5 the position in the tune (31, past any code's end:
-; spdone's quiet wait, rsnd, RS_Y), bit 0 the note (0) or the gap after it
-; (1). Bit 6 the fresh bit of SELECT and OPTION (tick: the flow-first
+; Y carries the state from frame to frame: bit 7 go on's lines seen up
+; since the round began, bits 1-5 the position in the tune (31, past any
+; code's end: spdone's quiet wait, rsnd, RS_Y), bit 0 the note (0) or the
+; gap after it (1). Bit 6 the fresh bit of the code again's and the screen
+; off's lines (tick: the flow-first
 ; plan's Task 13; free before it, call C2; the standalone still sets it at
 ; the tune's start, unread, Y_TUNE: its bytes as they were, md5
 ; 763fc278).
@@ -157,9 +160,8 @@ sk_gph	SG_SK_GPH
 ; Task P2): POKEY there with a part bad, the round as before, its keys
 ; read; POKEY out, the ROM phase's turns follow the code with the RAM good
 ; too (on the plain show, reading no input), and nothing goes on by
-; itself; between the code's beeps, with bank 1 proved, START, fire or a
-; stick's left or right goes on, the keyboard never read (Mike's ruling
-; F14-2).
+; itself; in the code, with bank 1 proved, START or a stick's right goes
+; on, the keyboard never read (Mike's ruling F14-2; the three ways).
 ; (The serial console's lines are the console bank's, conbank.asm: every
 ; way to this phase 0 goes through it, SHOW0, and a fault's phrase does,
 ; spk_c.)
@@ -322,76 +324,62 @@ tk_t	jmp snd
 ; no START, fire, SELECT or OPTION is read (before, GTIA out on a random bus
 ; went on by itself, audit #5, and with no RAM SELECT's noise restarted the
 ; code every frame).
-; Then a key, START or fire down goes on with Y bit 7 (PRESS: seen up since,
-; with the RAM passed), and none down sets it (SEENUP). Then SELECT
-; (CONSOL, or a stick's down) plays the code again from the start, and
-; OPTION (or up) turns the screen off while held, each on a fresh press
-; only: Y bit 6, set when none of them is held (the 8 Mbit's show bank kept
-; it free for this: call C2), cleared by SELECT's restart (else a SELECT
-; held, or stuck, restarted the code for ever: more call 8, review I13).
-; With GTIA failing the sticks give SELECT and OPTION alone (row 22 says
-; KEY=GO ON: frame.asm). Then the live row (LIVE: after V is read, its
-; digits' ADC sets V). The probes take about 300 cycles, in the frame's
-; blank.
+; Then the three ways (ruling R-3W, the three-ways plan's Task 4;
+; framemac.asm's KFN and INLINES: one byte, the functions' lines): SPACE,
+; START or a stick's right goes on with Y bit 7 (PRESS: its lines seen up
+; since, with the RAM passed), and all up sets it. T, SELECT or a stick's
+; down plays the code again from the start, and F, OPTION or up turns the
+; screen off while held, each on a fresh press only: Y bit 6, set when none
+; of their lines is down (the 8 Mbit's show bank kept it free for this: call
+; C2), cleared by the restart (else a SELECT held, or stuck, restarted the
+; code for ever: more call 8, review I13). No other input acts: not any
+; other key, not fire, not left. Go on is looked at first: SPACE and down
+; together go on, never the code again too. With GTIA failing (V clear) the
+; keyboard and the sticks give all three. Then the live row (LIVE: after V
+; is read, its digits' ADC sets V). The probes take about 300 cycles, in the
+; frame's blank.
 tick	P_POKEYQ hb_m,1
 	.ifndef NOPIA
 	P_PIAF tk_o,pialost,pialost
 	.endif
-tk_o	tsx			; a key held at the round's start (R_STUCK, read
-	bne tk_k		; with bank 1 proved, RAMOK: the flow-first plan's
-	lda R_STUCK		; Task 14, F4): the keyboard not read (START or fire
-	and #STK_KEY		; still go on; held START or fire: V, frame.asm)
-	bne tk_c
-tk_k	lda SKSTAT		; a key (C5's keyboard, above)
-	and #4
-	beq tk_d
-tk_c	bvc tk_u		; (GTIA failed: no START or fire)
-	CONDOWN tk_d		; START, or fire on either stick
-tk_u	SEENUP tk_so		; none down: Y bit 7 (with the RAM passed)
-tk_d	PRESS tk_so		; one down: on, if Y bit 7
-tk_so				; SELECT and OPTION (after SEENUP: it takes X)
-	.ifdef NOPIA		; the bad-PIA round: port A not read (none held)
-	ldx #$FF
-	.else
-	tsx			; stick 1 held at the round's start (R_STUCK,
-	bne tk_p		; RAMOK): not read (none held: CONSOL's SELECT and
-	lda R_STUCK		; OPTION still fresh)
-	and #STK_STICK
-	beq tk_p
-	ldx #$FF
-	bne tk_x
-tk_p	lda PACTL		; the sticks (port A, the probe passed): up =
-	ora #4			; OPTION, down = SELECT
-	sta PACTL
-	ldx PORTA
-	lda PACTL
-	and #$FB
-	sta PACTL
-	.endif
-tk_x	txa			; the sticks' down and up ...
-	and #3
-	eor #3
+tk_o	tsx			; C: bank 1 not proved (nothing is known held: INLINES)
+	cpx #1
+	ldx #0			; (KFN's: no key)
+	bcs tk_k
+	lda R_STUCK		; a key held at the round's start (R_STUCK, read
+	and #STK_KEY		; with bank 1 proved: the flow-first plan's Task 14,
+	bne tk_l		; F4): the keyboard not read
+tk_k	KFN			; the key's function (C5's keyboard, above)
+tk_l	INLINES			; A and X: the functions' lines
+	and #$88		; go on's
+	eor #$88
+	beq tk_u
+	PRESS tk_so		; down: on, if Y bit 7
+tk_u	txa			; up: Y bit 7, with the RAM passed (S: the lines in
+	tsx			; A meanwhile)
+	bne tk_v
+	tax
+	tya
+	ora #$80
+	tay
+	txa
+tk_v	tax
+tk_so	txa			; the code again's and the screen off's
+	and #$33
+	eor #$33
 	bne tk_h
-	bvc tk_n
-	lda CONSOL		; ... and CONSOL's, with GTIA answering
-	and #6
-	eor #6
-	bne tk_h
-tk_n	tya			; none held: a press from now is fresh (Y bit 6)
+	tya			; none down: a press from now is fresh (Y bit 6)
 	ora #$40
 	tay
 tk_on	lda #$22		; the screen on
 	bne tk_od
-tk_h	tya			; one held: as none, unless fresh
+tk_h	tya			; one down: as none, unless fresh
 	and #$40
 	beq tk_on
 	txa
-	and #2
-	beq tk_s		; the stick's down: SELECT
-	bvc tk_of		; (GTIA failed: so its up)
-	lda CONSOL
-	and #2
-	bne tk_of
+	and #$22
+	eor #$22
+	beq tk_of		; (not the code again: the screen off)
 ; (Ruling T15-1, the flow-first plan's Task 15, fix round 1: with bank 1 not
 ; proved, S not 0, SELECT or down is the next round, rn_e, not the code alone.
 ; There the counts have no watchdog (wd_in: nowhere to count), so a note or
@@ -407,7 +395,7 @@ tk_h	tya			; one held: as none, unless fresh
 ; show bank at its floor.)
 tk_s	tsx
 	bne rn_e
-	tya			; SELECT or down: the code again from the start,
+	tya			; T, SELECT or down: the code again from the start,
 	and #$80		; the fresh bit out (until all are let go)
 	tay
 	jmp skind
@@ -424,7 +412,7 @@ rsnd	KBEAT hb_m,2,4,wd_in	; (the heartbeat first, then the time: snd's look)
 rn_e	ldx #DEADBK		; done: the next round
 	ldy #0
 	jmp XBANK
-tk_of	lda #0			; OPTION or up: the screen off while held
+tk_of	lda #0			; F, OPTION or up: the screen off while held
 tk_od	sta DMACTL
 	LIVE			; the live input row, with a good page (its sticks
 				; after P_PIAF; its console digit as read: shown,
@@ -695,26 +683,43 @@ sp_o				; with no PIA the flag below reads anything): its
 	jmp XBANK
 sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 	.endif			; romid/common.asm, never left in the PIA)
-; START or fire between a phrase's words (the flow-first plan's Task 13,
-; Task 12's review M4; F2: START and fire act between words, a key stops
-; one, C7): with START let go since the round began (PACTL bit 1, spkf's
-; flag: a fresh press, the RAM passed) and GTIA's console port answering
-; (P_GTIA), one down ends the phrase as a key's stop does (node 1: spdone
-; goes on, handover). A held one, not fresh, lets the phrase play. (NOPIABK
-; keeps no such flag, F5: there START and fire wait for the phrase's end;
-; a pass's phrase has none either: the next press goes on.)
+; START or a stick's right between a phrase's words (the flow-first plan's
+; Task 13, Task 12's review M4; F2: they act between words, a key stops one,
+; C7; the three-ways plan's Task 4: the stick's right in fire's place, fire
+; acts on no prompt): with go on's lines let go since the round began (PACTL
+; bit 1, spkf's flag: a fresh press, the RAM passed), a stick's right (the
+; probe passed above, sp_p; a held stick's lines up, R_STKM) or, GTIA's
+; console port answering (P_GTIA), START: on (handover; before, by node 1
+; and spdone, as a key's stop). One held from before the round's sample
+; lets the phrase play. (NOPIABK keeps no such flag, F5: there they wait for
+; the phrase's end; a pass's phrase has none either: the next press goes
+; on.)
 	lda PACTL
 	and #2
 	beq sp_w
-	tsx			; (RAMOK, as bit 1's Y bit 7 had) START or fire held
-	bne sp_w		; at the round's start (R_STUCK: the flow-first
-	lda R_STUCK		; plan's Task 14): not read
-	and #STK_CON
+	tsx			; (RAMOK, as bit 1's Y bit 7 had)
+	bne sp_w
+sp_sr	lda PACTL		; the sticks (port A)
+	ora #4
+	sta PACTL
+	lda PORTA
+	ora R_STKM
+	tax
+	lda PACTL
+	and #$FB
+	sta PACTL
+	txa
+	and #$88		; right's lines
+	eor #$88
+	bne sp_st
+	lda R_STUCK		; START or fire held at the round's start (R_STUCK:
+	and #STK_CON		; the flow-first plan's Task 14): START not read
 	bne sp_w
 	P_GTIA sp_w
-	CONDOWN sp_st
-	bcs sp_w		; (always: none down)
-sp_st	ldy #1
+	lda CONSOL		; START
+	lsr
+	bcs sp_w
+sp_st	jmp handover
 sp_w
 	.endif
 	cpy #1
@@ -750,8 +755,8 @@ sp_e	lda #SPK_SWGO
 ; ruling, the speaker's pass inside the 15 s), and then they stay 11.6 s
 ; more: PASSN parts of T_PASSH each (the timer counts 4.17 s at most), Y's
 ; positions 16 to 16 + PASSN - 1 (bit 5: past any note's; sdone tells them
-; from the tune's end). A fresh key, START or fire (tick: Y bit 7, a
-; release seen with the RAM passed) ends the hold: on to the suite. A key
+; from the tune's end). A fresh SPACE, START or stick's right (tick: Y bit
+; 7, a release seen with the RAM passed) ends the hold: on to the suite. A key
 ; while the words play only cuts them short (speak.asm), so the total can
 ; come up to 2.4 s under 15 s; the next press goes on.
 PASSN	= 4			; the hold's parts (positions 16-31 at most)
@@ -799,6 +804,10 @@ sd_ff	lda #C_RED
 	lda R_STUCK		; every word (C7), and is no press
 	and #STK_KEY
 	bne sd_f0
+	lda KBCODE		; and only SPACE (the three ways: any other key stops
+	and #$3F		; the word and no more; KBCODE keeps the key that
+	cmp #$21		; stopped it, C7's own probe: no bus gives its $FB
+	bne sd_f0		; three reads running)
 	jmp handover
 sd_f0	ldy #0
 	lda PACTL
@@ -852,6 +861,10 @@ sd_w	tya			; (the wait's position: RS_Y, tick's sign of rsnd)
 ; rdisp: after a frame: tick (the keys, then the tune's note or gap, or
 ; spdone's quiet wait, rsnd: tick tells them apart by Y's position).
 rdisp	jmp tick
+	.ifndef STANDALONE
+fnk	FNTABS			; (tick's: framemac.asm's)
+fnc	= fnk+4
+	.endif
 
 	.ifndef STANDALONE	; (the standalone has no room for it; rsnd and rn_e,
 				; the wait after a round and the next round, are

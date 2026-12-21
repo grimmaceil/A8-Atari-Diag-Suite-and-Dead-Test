@@ -22,7 +22,10 @@
 ;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_KEYS_B1 (row 22
 ;           with bank 1 bad and RAM somewhere) and DT_NEEDRAM, row
 ;           12's with no RAM: show.asm and romid/turn.asm make it
-;           DT_BLANK; with NOPIA (NOPIABK) DT_B1_NP, DT_B2_NC, DT_B3_NC.
+;           DT_BLANK; with NOPIA (NOPIABK) DT_B1_NP, DT_B2_NC, DT_B3_NC;
+;           the 8 Mbit's show bank and NOPIABK, in the KEYS lines' place,
+;           rows 22 and 23's two-row fragments DT_K3_* (NOPIABK:
+;           DT_K3NP_*: the three ways, text.txt).
 ; It reads the RAM test's results (the store: framemac.asm's B1MASK-B3MASK
 ; and the control registers' bit 0s) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
@@ -398,8 +401,8 @@ fr_kf
 	tsx			; itself) START or fire held at the round's start
 	bne fr_gv		; (R_STUCK, read with bank 1 proved, RAMOK: the
 	lda R_STUCK		; flow-first plan's Task 14, F4): their group out, as
-	and #STK_CON		; GTIA's port failing (V clear: a key goes on, the
-	bne fr_g		; sticks give SELECT and OPTION; row 22 says so)
+	and #STK_CON		; GTIA's port failing (V clear: the keyboard and the
+	bne fr_g		; sticks are the ways left)
 fr_gv
 	.endif
 	bit dtop		; (V 1: GTIA answers; dtop's first byte, $70)
@@ -418,56 +421,78 @@ fr_kp
 	B3MASK
 	cmp #$FF
 	bne fr_kb
+	.ifdef RIDTURN
 	SETDL DT_KEYS_NORAM
+	.else
+	SETDL DT_K3_NORAM
+	.endif
 	jmp fr_k
 	.endif
-fr_kb	SETDL DT_KEYS_B1
+fr_kb
+	.ifdef RIDTURN
+	SETDL DT_KEYS_B1
+	.elseif .def NOPIA
+	SETDL DT_K3NP_B1
+	.else
+	SETDL DT_K3_B1
+	.endif
 	jmp fr_k
-; With the RAM passed, by the groups (the flow-first plan's Task 13, C18):
-; GTIA's console port answering (V), ANY KEY=GO ON ...; else KEY=GO ON
-; ...: a key goes on, and the sticks give SELECT and OPTION (show.asm's
-; tick, romid/turn.asm's rdisp; the bad-PIA round's banks read no stick,
-; but with GTIA out there is no picture to show it). The keyboard is
-; trusted wherever the kernel runs (a probe that fails takes the round
-; elsewhere: tick's hb_m, rdisp's plain show), so its line, START=GO ON, is
-; the results page's alone (conbank.asm's KEYPICK).
-; A key held at the round's start (R_STUCK, RAMOK: the flow-first plan's
-; Task 14): the keyboard not read (tick), START=GO ON ... (C18's line for
-; the keyboard untrusted). The bad-PIA round (NOPIA) with GTIA's port
-; failing (or START or fire held): KEY=GO ON alone, NOPIABK reads no stick
-; (Task 13's review M2). Both out, the key held and GTIA's port failing or
-; START or fire held: NO KEYS: IT GOES ON BY ITSELF (the flow-first plan's
-; Task 15, F1: the show bank and NOPIABK read no last resort).
-fr_ko	bvc fr_kk
-	.ifndef RIDTURN
+; With the RAM passed, rows 22 and 23 name the three ways (ruling R-3W, the
+; three-ways plan's Task 4: text.txt's K3; show.asm's tick reads them):
+; SPACE/START/right=GO ON and under it T/SELECT/down=TONES
+; F/OPTION/up=FLASH, the same whichever group is dropped this round (GTIA's
+; port failing; a group held at the round's start, which row 13 names:
+; HELD: KEY): the ways the bank reads, not this round's (before, C18's lines,
+; KEY=GO ON and START=GO ON, one line a group: seven with the stick a third
+; way, no room). The bad-PIA round (NOPIA) names no stick: it reads none
+; (K3NP). No way on left (F1, the flow-first plan's Task 15: the next
+; round's door, spkbank2.asm's s2_dr, by the same three): the console out (V
+; clear: its port failing, or START or fire held), a key held, and no stick
+; (the bad-PIA round; both held, R_STKM $FF): NO KEYS: IT GOES ON BY ITSELF.
+; A ROM-phase turn's (RIDTURN) keeps its lines until its reader takes the
+; three ways (Task 5): ANY KEY=GO ON ..., or with GTIA's port failing
+; KEY=GO ON ... (the flow-first plan's Task 13, C18).
+fr_ko
+	.ifdef RIDTURN
+	bvc fr_kk
+	.endif
+	.endif
+	.if [.def STANDALONE] .or [.def RIDTURN]
+	SETDL DT_KEYS
+	.endif
+	.ifndef STANDALONE
+	.ifdef RIDTURN
+	jmp fr_k
+fr_kk	SETDL DT_KEYS_KEY
+	.else
+	bvs fr_kg		; the console's keys: a way on
 	lda R_STUCK
 	and #STK_KEY
-	bne fr_ks
-	.endif
-	.endif
-	SETDL DT_KEYS
-	.ifndef STANDALONE
-	jmp fr_k
-	.ifndef RIDTURN
-fr_ks	SETDL DT_KEYS_START
-	jmp fr_k
-	.endif
-fr_kk
-	.ifndef RIDTURN		; (a key held too, R_STUCK: no go-on input is left in
-	lda R_STUCK		; this round: NO KEYS: IT GOES ON BY ITSELF, C18: at
-	and #STK_KEY		; the round's end, the next round's door, spkbank2.asm's
-	beq fr_kn		; s2_dr: the flow-first plan's Task 15, F1)
-	SETDL DT_KEYS_NONE
-	jmp fr_k
-fr_kn
-	.endif
+	beq fr_kg		; the keyboard
 	.ifdef NOPIA
-	SETDL DT_KEYS_KEYNP
+	SETDL DT_K3NP_NONE
+	jmp fr_k
+fr_kg	SETDL DT_K3NP_GO
 	.else
-	SETDL DT_KEYS_KEY
+	lda R_STKM
+	cmp #$FF
+	bne fr_kg		; a stick
+	SETDL DT_K3_NONE
+	jmp fr_k
+fr_kg	SETDL DT_K3_GO
 	.endif
 	.endif
-fr_k	PLAIN 22,DT_BLANK
+	.endif
+fr_k
+	.if [.def STANDALONE] .or [.def RIDTURN]
+	PLAIN 22,DT_BLANK
+	.else
+	WAITROW 22		; row 22: no row set after it: its fragment has row
+	lda #0			; 23's line too (mkdtext.py's two-row fragments:
+	sta COLPF2		; ANTIC reads on in it)
+	sta GRAFP0
+	sta WSYNC
+	.endif
 	PLAIN 23,djvb		; then the jump back to the top
 	jmp rdisp
 

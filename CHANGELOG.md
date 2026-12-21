@@ -7,6 +7,45 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The dead test's prompts take one key, one console key and one stick
+    way each** (the three-ways plan's Task 4, built after v0.16.28, not yet
+    deployed; the 8 Mbit cartridge).
+    - Its results (a pass's hold, a fault's, the speaker's round with POKEY
+      out or a part of it bad, the bad-PIA round's): go on SPACE/START/a
+      stick's right, the code again T/SELECT/down (the next round with bank
+      1 not proved), the screen off while held F/OPTION/up, either port's
+      stick, each way only when its chip answers. No other input acts: any
+      other key, a fire button and the stick's left do nothing (before, any
+      key and fire went on, and left or right only as the last resort).
+      Not yet: its lines one at a time after a fault with no RAM (Task 5)
+      and the 8K standalone (Task 6: its file is byte for byte the same).
+    - Rows 22 and 23 name the three ways (`SPACE/START/→=GO ON`,
+      `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`; the bad-PIA round's without the
+      stick; the results page's `START/→=GO ON` where the keyboard isn't
+      read), the same whichever group is dropped this round: row 13's
+      `HELD:` names what is ignored (`KEY=GO ON ...` and `START=GO ON ...`
+      are gone). `HELD:` says `STK1` and `STK2`, as the suite's row.
+    - A tap is enough in the speaker's round: with bank 1 good the keys are
+      looked at through every beep and gap, not once a beep (a 0.5 s tap
+      inside the 1.2 s closer was lost; ruling T2-4), and a tap in the
+      round's first beep counts.
+    - A key, START or a stick tapped while the dead test starts is no
+      longer taken for a stuck one (ruling T2c-2: held is down at two looks
+      1.1 s apart; before, a tap that fell on the one look cost its group
+      for the whole session, in the suite too). A round with an input held
+      is 1.1 s longer.
+    - START or a stick's right between a fault's spoken words goes on
+      during the console speaker's turn too (before, only between the words
+      on the TV's sound); a key that stops a word goes on only if it is
+      SPACE.
+    - A stick's right is a way on in every round, so with a key and START
+      both stuck and the PIA good the dead test waits for a stick (plug
+      one into either port) instead of going on by itself after one play;
+      it still goes on by itself with no way left at all (the PIA bad or
+      both sticks held too) and after three plays with GTIA out.
+    - No floor crossed, no code moved: show bank 668 B free (659), SPKBK
+      1,226 (1,522), the console bank 2,191 (2,016: its keys lines went to
+      the speaker's banks, after their font).
   - **The suite's prompts take one key, one console key and one stick way
     each** (the three-ways plan's Task 3, built after v0.16.28, not yet
     deployed; Mike, 2026-12-19: "Every prompt will need 3 options ... Only

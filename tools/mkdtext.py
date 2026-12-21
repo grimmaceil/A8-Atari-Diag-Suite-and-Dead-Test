@@ -5,17 +5,21 @@
 
 For each line: 40 bytes of screen codes (dta d'...', padded with blanks)
 and a display-list fragment, DT_<NAME>_<VARIANT> (or DT_<NAME> for the
-variant '-'): $42 (mode 2, LMS) and the line's address. The show bank
+variant '-'): $42 (mode 2, LMS) and the line's address (a variant "A+B":
+two rows, line A's and then line B's of the same name). The show bank
 points ANTIC at one fragment per row (show.asm); ANTIC's display-list
 counter only counts within 1K, so the fragments are aligned to 4 (a 3-byte
 fragment never crosses a 1K boundary), and its memory-scan counter only
 within 4K, so no line crosses a 4K boundary.
 """
+import re
 import sys
 from pathlib import Path
 
 
-def lines(text):
+def lines(text, two=None):
+    """[(label, text)]; two (a dict): filled with {label: its row 2's label} for the
+    "A+B" variants."""
     out = []
     for ln, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith('#'):
@@ -24,25 +28,44 @@ def lines(text):
         body = rest[0].rstrip() if rest else ''
         if len(body) > 40:
             sys.exit(f'line {ln}: {len(body)} columns, a line holds 40')
-        if any(not 0x20 <= ord(c) < 0x60 for c in body):
-            sys.exit(f'line {ln}: only space to underscore (the font\'s 64 characters)')
+        if any(not 0x20 <= ord(c) < 0x60 and c not in ARROWS for c in body):
+            sys.exit(f'line {ln}: only space to underscore (the font\'s 64 characters) and the arrows')
+        variant, _, row2 = variant.partition('+')
         label = f'DT_{name}' if variant == '-' else f'DT_{name}_{variant}'
         out.append((label, body))
+        if row2 and two is not None:
+            two[label] = f'DT_{name}_{row2}'
     return out
 
 
-def asm(entries):
+ARROWS = '↑↓←→'      # the four characters after the font's 64 (screen codes $40-$43:
+                     # main.asm puts them there in the cartridge's dead banks)
+
+
+def dta(body):
+    """A line's text as MADS dta arguments: its characters, an arrow by its screen code."""
+    parts = re.split(f'([{ARROWS}])', body)
+    return ','.join(f'${0x40 + ARROWS.index(p):02X}' if p in ARROWS else "d'" + p.replace("'", "''") + "'"
+                    for p in parts if p)
+
+
+def asm(entries, two={}):
     src = ['; made by tools/mkdtext.py from src/deadtest/text.txt: do not edit']
     for label, body in entries:
         src += ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif',
                 f'{label}_L']
         if body:
-            src.append("\tdta d'" + body.replace("'", "''") + "'")
+            src.append('\tdta ' + dta(body))
         if 40 - len(body):
             src.append(f'\t:{40 - len(body)} dta 0')
     src.append('\t.align 4')
     for label, _ in entries:
-        src += [f'{label}\tdta $42,a({label}_L)', '\tdta 0']
+        row2 = two.get(label)
+        if row2:        # two rows: this line, then row2's (ANTIC reads on in the fragment: the
+            # kernel sets no row after it; 7 bytes, inside 1K from a multiple of 8)
+            src += ['\t.align 8', f'{label}\tdta $42,a({label}_L),$42,a({row2}_L)', '\tdta 0']
+        else:
+            src += [f'{label}\tdta $42,a({label}_L)', '\tdta 0']
     return '\n'.join(src) + '\n'
 
 
@@ -67,7 +90,8 @@ def main():
                                                       'DT_KEYS_OUT', 'DT_VERDICT_MANY',
                                                       'DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC',
                                                       'DT_KEYS_KEY', 'DT_KEYS_START',
-                                                      'DT_KEYS_KEYNP', 'DT_KEYS_NONE')]
+                                                      'DT_KEYS_KEYNP', 'DT_KEYS_NONE')
+                   and not e[0].startswith('DT_K3')]    # (nor the three ways' rows: Task 6's)
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 
 

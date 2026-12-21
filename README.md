@@ -100,8 +100,8 @@ chip answers (the cartridge, and the tapes and disks with room; the 8k
 tapes but the sound one have none: there a stuck joystick alone is found,
 and ignored: only a new press counts). The 8 Mbit
 cartridge's dead test does the same at each round's start for a key,
-START, fire or the stick held down: `HELD:` on its screen, and any other
-input goes on. With none left that could, or with GTIA out (no picture),
+START, fire or a stick held down: `HELD:` on its screen, and the other
+ways still go on (SPACE, START or a stick's right). With none left that could, or with GTIA out (no picture),
 it goes on to the full diagnostic by itself (bank 1 of the RAM good; never
 with POKEY out).
 
@@ -172,7 +172,8 @@ longer made.
   the OS chips and the other chips again and shows and sounds what it
   found, so a fault that starts once the machine is warm (a contact that
   lets go) is caught on a later round. A good machine holds its pass
-  15 s each round and loops until you press a key, START or fire; a RAM
+  15 s each round and loops until you press SPACE, START or a stick's
+  right; a RAM
   fault still never goes on.
 - **If it stops, the border says where:** each test paints the border
   with its part's colour (a dark shade: the RAM darkest red, the OS dark
@@ -188,7 +189,7 @@ longer made.
   a POKEY. With POKEY out the dead test reads no key, since any may read
   as pressed, and shows every test on its own screen by itself, round
   after round, every result on screen while its code plays where RAM
-  passed; with bank 1 of the RAM good START, fire or the stick goes on to
+  passed; with bank 1 of the RAM good START or a stick's right goes on to
   the tests while the code beeps (the test screens after it read no key:
   `POKEY OUT: NO KEYS, IT LOOPS BY ITSELF`), and with bank 1 not proved
   nothing goes on. With

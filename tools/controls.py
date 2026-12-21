@@ -63,6 +63,8 @@ checks(suite) makes, in that suite's own check format:
                                       (MRUN) (Task 2c)
   3w-out-<chip>-noram                 ... with no RAM (bank 1 not proved): the dead test's
                                       loop, never the suite (R31)
+  3w-lost-pia, -gtia, 3w-tap-<group>, 3w-D6-key-untrusted, the dead test's 3w-both
+                                      the dead test's own (dead(), Task 4)
 NEVER lists what is not run (the fault scout's never-run combinations).
 """
 import functools
@@ -166,7 +168,9 @@ UNDER = {'S11': ('key',), 'S12': ('con',), 'S13': ('stick', 'fire'), 'S15': ('st
          'S14': ('stick',)}
 # prompts whose screen moves on by itself (the no-RAM turns, words): a noalias check there
 # can only say that nothing went on
-MOVES = ('D3', 'D4', 'D5', 'D7')
+MOVES = ('D1', 'D3', 'D4', 'D5', 'D7', 'D9')   # (D1, D9: a fault's screen goes off for its words by
+#   itself, 11 s into each round and at the speaker's code's end; D2, the pass's hold, is the same
+#   reader's full check: show.asm's tick; D6 the speaker's, spkbank.asm's spk_k)
 # prompts whose screen goes off by itself while they wait (the long memory test's refresh
 # check, 5 s twice a pass): a noalias check there takes the screen off as no press's
 DARKS = ('S16',)
@@ -267,7 +271,9 @@ WALKS = {
     'dplain': ('deadtest', 'diag-cart-8mbit.car', NOPICK + ['--nochip', 'D800', '--vcountstuck', '0'],
                [('D8', 'OS $D800', None, 90)]),
     'dnopokey': ('deadtest', 'diag-cart-8mbit.car', NOPICK + XL3 + ['--nopokey'],
-                 [('D9', 'POKEY OUT', None)]),
+                 [('D9', '=GO ON', None)]),          # (the results page's row 22, START/right=GO ON, while
+    #   the code plays: there the round reads; its turns after the code, on the plain show, say POKEY OUT:
+    #   NO KEYS, IT LOOPS BY ITSELF and read none until Task 5)
     'dalone': ('deadtest', 'diag-deadtest.car', NOPICK, [('D10', 'DEAD TEST --', None)]),
 }
 # A copy of the suite's code of its own: (label, the step it starts at; None: after the menu
@@ -554,6 +560,9 @@ def checks(suite):
             for i, (pid, marker, *_) in enumerate(steps):
                 piece = label if i >= (digit + 1 if frm is None else frm) and (pid, suite) != ('S6', 'disktest') else ''
                 held = var.startswith(('held-', 'worn-'))
+                if pid in ('D4', 'D5') and 'pia' in out:
+                    continue        # (the bad-PIA round with the PIA its only bad part, this walk's,
+                    #                 speaks no phrase in its round, NOPIABK: no words to press in)
                 if (image, pid, var, piece) in seen or var and (
                         i > press1 and not held or held and 'on' not in _P[pid][0]):
                     continue        # (a prompt once in an image's copy of the code, and variant; a
@@ -598,6 +607,9 @@ def checks(suite):
                     continue
                 sfx = f'-{var}' * bool(var)
                 for fn, eff in _P[pid][0].items():
+                    if (pid, fn) == ('D1', 'tones') and 'pia' in out:
+                        continue    # (... and plays no code there, its results held silent: the code
+                        #             again has no sound to show)
                     for w in ways(pid, fn, out):
                         C[f'3w-{tag}-{fn}-{w}{sfx}'] = check([act(pid, fn, w)], eff)
                 fn, eff = next(iter(_P[pid][0].items()))     # ruling T2-5: the first function's tap
@@ -612,6 +624,7 @@ def checks(suite):
     C.update(outs(suite))
     C.update(status(suite))
     C.update(both(suite))
+    C.update(dead(suite))
     C.update(nopics(suite))
     C.update(midcode(suite))
     C.update(latch(suite))
@@ -711,7 +724,7 @@ def status(suite):
         # the dead test's own sample (ruling T2b-1: down at any of its looks is held): stick 1
         # worn, its status in bank 1's page while the pass holds
         C['3w-worn-stick1-held'] = ('diag-cart-8mbit.car', merged(NOPICK + list(WORN['stick1'][0]) + ['--bss', '0x0800'] + PEEK),
-                                    [(F, 12, functools.partial(_status, 0x4B, None, 0, False, r'^13\|HELD: STICK *$'))])
+                                    [(F, 12, functools.partial(_status, 0x4B, None, 0, False, r'^13\|HELD: STK1 *$'))])
         return C
     if suite == 'carttest':
         # the cartridge's status kept where its page is cleared or lost: 0 on the menu (the RAM
@@ -837,6 +850,119 @@ def both(suite):
     return {'3w-both': (image, merged(args + walked(steps, i, ()) + ['--on', cond(steps, i, True), 'KB:21,JOY:DOWN',
                                                                         '--onend', '1.3']),
                         [(FN[suite], bound(args, steps[:i + 2]), _both)])}
+
+
+def _ho(out):
+    """The dead test's hand-over's time, s (sim.py's line), or None."""
+    m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
+    return float(m[1]) if m else None
+
+
+def _lost(t0, summary, inok, screens, events, out):
+    """3w-lost-*'s misses: no hand-over before the live way's tap at t0 (the lost chip's bus
+    is no press), one within 1 s of it; summary: then the suite's RAM summary came and is
+    still up 5 s on (the bus is no press there either), INOK inok at the end (--peek CE-D7)."""
+    ho = _ho(out)
+    miss = [f'a hand-over at {ho} s, before the tap at {t0} s (the lost chip\'s bus read as a press)'] * (
+        ho is not None and ho < t0) + [f'no hand-over within 1 s of the tap at {t0} s ({ho})'] * (
+        ho is None or ho > t0 + 1)
+    if not summary or miss:
+        return miss
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    if not on:
+        return ['the RAM summary never came']
+    at = min(screens.items(), key=lambda kv: abs(kv[0] - on[0] - 5), default=(0, ''))[1]
+    got = _peek(out, 0xCE)
+    return ([f'the summary gone 5 s after it came ({on[0]:g} s): a press by the bus'] * ('##summary#' not in at)
+            + [f'INOK ${got[9]:02X} at the end, not ${inok:02X}' if len(got) > 9 else 'no peek of BSS $CE-$D7']
+            * (len(got) < 10 or got[9] != inok))
+
+
+def _bothdead(screens, events, out):
+    """3w-both's misses (the dead test's): the hand-over within 1 s of the press, and no
+    sound between them (the charge again: the code again's way taken too)."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    ho = _ho(out)
+    if not on:
+        return ['the pass never came']
+    T = on[-1]
+    return [f'the press at {T:g} s: no hand-over within 1 s ({ho})'] * (ho is None or not T <= ho <= T + 1) + \
+        [f'the press at {T:g} s: a sound before the hand-over (the code again too)'] * (
+            ho is not None and _loud(T, ho, events))
+
+
+def _sym(name):
+    """A label of build/ridbanks.asm (the dead test's banks), or None with no build yet."""
+    path = BUILD / 'ridbanks.asm'
+    m = path.exists() and re.search(rf'^{name}\t= (\d+)', path.read_text(encoding='latin-1'), re.M)
+    return int(m[1]) if m else None
+
+
+def _tap(screens, events, out):
+    """3w-tap-*'s misses (ruling T2c-2): the tap fell on the sample's first look (the speaker's
+    second bank, SPKBK2, stayed over 1 s: its second look), nothing is held (INSTAT $0F, no
+    HELD: row) and the pass's hold came."""
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    log = [(float(t), int(b)) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m[1])] if m else []
+    b2 = _sym('SPKBK2')
+    stay = next((log[i + 1][0] - t for i, (t, b) in enumerate(log[:-1]) if b == b2), 0)
+    return (_status(0x0F, None, 0, False, r'DEAD TEST -- PASS', screens, events, out)
+            + [f'the sample took {stay:.2f} s, not over 1 s: the tap missed its first look (the check\'s timing)']
+            * (stay < 1)
+            + ['HELD: on a screen: the tap taken for a held input'] * any('HELD:' in sc for sc in screens.values()))
+
+
+def _untrusted(screens, events, out):
+    """3w-D6-key-untrusted's misses: SPACE with the keyboard untrusted (POKEY's timer 2 dead:
+    C5) is no press, START after it goes on; row 22 names no key."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    ho = _ho(out)
+    if len(on) < 2:
+        return [f'the walk stopped after {len(on)} of its 2 presses'
+                + (f': a hand-over at {ho} s (SPACE read with the keyboard untrusted?)' if ho else '')]
+    return ([f'a hand-over at {ho} s, before START at {on[1]:g} s: SPACE read with the keyboard untrusted']
+            * (ho is not None and ho < on[1])
+            + [f'no hand-over within 1 s of START at {on[1]:g} s ({ho})'] * (ho is None or ho > on[1] + 1)
+            + ['row 22 not START/right=GO ON alone'] * (not any(re.search(r'^\d+\|START/.=GO ON *$', sc, re.M)
+                                                               for sc in screens.values())))
+
+
+def dead(suite):
+    """The dead test's own (the three-ways plan's Task 4), with deadtest.py's checks:
+    3w-lost-pia, -gtia (the plan's Review Focus: a chip that answers at the boot and fails
+    later, its way stops counting at the next look, no false press): the chip out from 10 s, in
+    the pass's hold (its words are over by 8.2 s: there the frames' own probes, show.asm's
+    tick's, meet it), on the 400/800's random bus (its lines read as pressed at random); the
+    live way's 0.5 s tap at 13 s goes on, nothing before it. The PIA's: SPACE; then the
+    suite (its boot's own probe: INOK without the stick, $03, though the dead test's status
+    trusted both sticks) keeps its RAM summary 5 s: the bus's "right" is no go-on there. GTIA's:
+    a stick's right.
+    3w-both: SPACE and down together in the pass's hold: on, the charge not again too.
+    3w-tap-<group> (ruling T2c-2): a 0.5 s tap that falls on the sample of the held inputs
+    (spkbank2.asm's s2_hd, 4.8 s in) is no held input: its second look 1.1 s on finds it up.
+    3w-D6-key-untrusted: the speaker's round with POKEY's timer 2 dead (the keyboard
+    untrusted: C5): SPACE is not read, START goes on."""
+    if suite != 'deadtest':
+        return {}
+    F, image = FN[suite], 'diag-cart-8mbit.car'
+    peek = ['--bss', '0x0800'] + PEEK
+    C = {
+        '3w-lost-pia': (image, merged(NOPICK + BUS800 + ['--nopiaat', '10', '--kb', '21:13:0.5'] + peek
+                                      + ['--on', '~##summary#', '-', '--onend', '5.3']),
+                        [(F, 130, functools.partial(_lost, 13, True, 0x03))]),
+        '3w-lost-gtia': (image, merged(NOPICK + BUS800 + ['--nogtiaat', '10', '--joy', 'RIGHT:13:0.5']),
+                         [(F, 15, functools.partial(_lost, 13, False, None))]),
+        '3w-both': (image, merged(NOPICK + ['--on', 'DEAD TEST -- PASS@1.2', 'KB:21,JOY:DOWN', '--onend', '1.3']),
+                    [(F, 30, _bothdead)]),
+        '3w-D6-key-untrusted': (image, merged(NOPICK + ['--pokeyt2dead', '--on', 'BEEPS ON THE SPEAKER@1.2', 'KB:21',
+                                                        '--on', '~BEEPS ON THE SPEAKER@3', 'CON:START',
+                                                        '--onend', '1.3']),
+                                [(F, 40, _untrusted)]),
+    }
+    for g, press in (('key', ('--kb', '21:4.5:0.5')), ('con', ('--con', 'START:4.5:0.5')),
+                     ('stick1', ('--joy', 'RIGHT:4.5:0.5')), ('stick2', ('--joy', 'S2DOWN:4.5:0.5'))):
+        C[f'3w-tap-{g}'] = (image, merged(NOPICK + list(press) + peek), [(F, 12, _tap)])
+    return C
 
 
 def _peek(out, lo):
