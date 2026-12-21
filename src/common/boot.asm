@@ -69,7 +69,7 @@ entry	sei
 	lda $6A
 	cmp #NEEDPG
 	bcs rm_ok
-	lda #C_RED
+rm_red	lda #C_RED
 	sta COLBK
 	lda #F_END
 	sta AUDF1
@@ -95,6 +95,27 @@ rm_wx	sta WSYNC
 	bne rm_wy
 	beq rm_tone
 rm_ok
+	.ifdef BOUNCE
+; The long test's own BSS page first (ruling T9b-2, 2026-12-21): the page
+; above its image, which nothing has tested and everything from here keeps
+; its state in (the reporter's return addresses among it: with a bit of the
+; page stuck the program hung silent at its first call back, 9b's
+; mem-xe-scr7c at $1CC2, Task 19's before it). Every byte takes $55 and
+; $AA and reads them back, no stack, no RAM; a miss: the tape's RAM halt
+; above (signals.txt's row 11: red, the low tone on and off, for good: the
+; one RAM signal that needs no RAM), never a dead end with no sign.
+	ldx #0
+bp_lp	lda #$55
+	sta BSS,x
+	cmp BSS,x
+	bne rm_red
+	asl
+	sta BSS,x
+	cmp BSS,x
+	bne rm_red
+	inx
+	bne bp_lp
+	.endif
 	.endif
 
 ; (No input is read here, before its chip answers: the inputs held at the

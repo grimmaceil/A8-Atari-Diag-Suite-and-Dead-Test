@@ -528,7 +528,12 @@ redraw	= summary		; scrtoggle's text screen
 ; and pass count. Without BOUNCE: the boot again (the image is intact: its
 ; own pages are tested and put back). With it the copy running now may be
 ; B, at another address: a fresh start in place (what the boot found stays:
-; PIACHK, its PIABAD too, BSS $CF, so the machine line and R72's red).
+; its PIABAD, BSS $CF, so the machine line and R72's red).
+; Not in the cartridge's or the boot disk's (CART: R is their menu's, stop
+; points RETESTV nowhere; the cartridge's copy, never run, stored one byte
+; where it meant $90, kept until the final review's M2 "so the image is
+; unchanged", which the three-ways plan's Task 6 changed anyway).
+	.ifndef CART
 	.if [.not .def BOUNCE] .and [.not .def PART2]
 mtagain	= LOAD+6
 	.else			; (PART2, the 8K tape's program: in place too: it
@@ -536,24 +541,19 @@ mtagain	sei			; has no boot of its own)
 	ldx #$FF
 	txs
 	lda #0
-	.if [.def PIACHK] .or [.def PART2]	; the results and first errors, BSS $40 up to
+				; the results and first errors, BSS $40 up to
 	ldx #INSTAT-[BSS+$40]	; INSTAT and PIABAD (BSS $CE, $CF, the boot's,
 				; kept: the three-ways plan's Task 2b): $40-$CD, X $8E
 mg_c1	sta BSS+$3F,x		; down to 1 (BNE: BPL would end at once with
 	dex			; X >= $80, as it did before D3 Task 12b's
 	bne mg_c1		; review: one store, R cleared nothing else)
-	.else			; (only the cartridge's long test, CART: stop
-	ldx #$8F		; never points RETESTV here, so it never runs.
-mg_c1	sta BSS+$40,x		; As written it stores BSS+$CF alone: X >= $80,
-	dex			; BPL ends it at once. Kept as it was, so the
-	bpl mg_c1		; cartridge's image is unchanged: a gap)
-	.endif
 	ldx #LOGIX-PASSNO	; this tape's state, PASSNO-LOGIX
 mg_c2	sta PASSNO,x
 	dex
 	bpl mg_c2
 	sta ENDING
 	jmp mtinit
+	.endif
 	.endif
 
 	.ifdef CART
@@ -721,9 +721,9 @@ rt_one	sta MWRITE
 ; in this loop alone: only ANTIC's refresh keeps the RAM. (Any other read or
 ; write refreshes the row it touches, so the march itself can't see a
 ; refresh fault; the screen's DMA would refresh the rows it reads.) A stop
-; press is still seen: START, SELECT, OPTION or fire after a release, as
-; tick takes it; a key, POKEY latches. The clock gets the time after.
-; (INOKS: START or right, SPACE latched: the three-ways plan.)
+; press is still seen, as tick takes it: START or a stick's right after a
+; release, SPACE latched by POKEY (the three-ways plan: nothing else stops
+; it, not fire, not another key). The clock gets the time after.
 ; Also the 130XE banks' (xlram.asm).
 ; A frame is VCOUNT through 0, each side counted as the suite's vsync
 ; (system/common.asm): read at once, then every second line, 256 tries,
