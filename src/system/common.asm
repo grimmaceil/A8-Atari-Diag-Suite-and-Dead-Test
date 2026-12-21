@@ -272,9 +272,9 @@ tq_x	jmp tskip
 	.endif
 
 	.ifdef NEEDYN
-; yesno: wait for the answer, as long as it takes. C set: Y or START. C
-; clear: N or SELECT. Console keys too, so a dead keyboard can answer, and
-; a joystick (joyc: fire = START, down = SELECT). The
+; yesno: wait for the answer, as long as it takes. C set: yes (Y, START or
+; a stick's right). C clear: no (N, SELECT or down): rdfn's KD_YN, so a
+; dead keyboard or console can still answer. The
 ; border is purple while it waits, so a question shows without a picture.
 ; YNSND: the sound being asked about, repeated until the answer: 0 none,
 ; 1 POKEY voice YNV/2 (a scale, then noise: 1 s on, 0.2 s off), 2 the
@@ -426,8 +426,8 @@ yf_x	rts
 	.if [.not .def RESPC] .and [.not .def T1OUT]	; (the results piece
 				; runs no test: tsend's; T1OUT: tend, above)
 ; tresult: the end of test TEST. A pass gives the charge and goes on after
-; ~2 s (OPTION holds it). A fail: report.asm's doom and a steady red border,
-; waiting for START, a key or fire; the ROM test plays its code too. Only
+; ~2 s. A fail: report.asm's doom and a steady red border, waiting for a
+; go-on (SPACE, START or a stick's right); the ROM test plays its code too. Only
 ; this test's result is in BADMASK meanwhile (the others wait in STASH), so
 ; no other test's code plays. Then the flow goes on at NEXTVEC.
 ; A tape without a menu: after its last test, straight to final (the end:
@@ -828,9 +828,9 @@ pt_ag	lda QUIET
 	.ifdef MENU
 ; ---------------------------------------------------------------------------
 ; The test menu (16k and 32k+ tapes): every test on the tape with its state, then
-; the results. START runs the highlighted
-; line, SELECT moves down, OPTION up; keys 1-7 run that test. A joystick
-; works too (joyc): fire runs, down and up move. After a test
+; the results. SPACE, START or a stick's right runs the highlighted
+; line, SELECT or down moves down, OPTION or up moves up (rdfn's KD_RUN);
+; keys 0-9 run that line. After a test
 ; it comes back here with the next one highlighted, so START, START...
 ; walks the tests forward. It waits as long as it takes: no timeouts.
 MSEL	= BSS+$EE		; highlighted line: a ttests index, MNT = the
@@ -1439,12 +1439,17 @@ pp_p	lda #<s_pass
 ; paddles' POT, POKEY's (bit 0), unless a key was held at the boot (bit 7:
 ; test 2 finds a stuck key, POKEY answers) or at the dead test's sample
 ; (INSTAT bit 4: POKEY answered at the boot); test 3, the console keys,
-; GTIA's port (bit 1), unless one was held (bits 3-6; INSTAT bit 5); test 4, the sticks,
+; GTIA's port (bit 1), unless one was held (bits 3-5; INSTAT bit 5); test 4, the sticks,
 ; the PIA (PIABAD, the boot's probe; chipchk's PIA BAD, CHIPBAD's 16: a
 ; held stick leaves it proved, and test 4 finds it); test 7, the picture
 ; (DISPOK: GTIA's, its port not answering at the start, ruling T2c-1, else
 ; NO PICTURE). Tests 1 and 6 none (POKEY's own test runs, and fails). Keeps X.
-ntpart	cpx #4
+; NT7 (main.asm: test 7 alone, the boot disk's VIDEO piece and the 8K video
+; tape): only test 7's part (the piece had no room for waitrel's bound,
+; ruling T9b-1, with the other tests' tables it never asks).
+ntpart
+	.ifndef NT7
+	cpx #4
 	beq np_4
 	cpx #7
 	beq np_7
@@ -1469,6 +1474,7 @@ np_4	lda PIABAD
 	and #16
 	bne np_out
 	beq np_ok
+	.endif
 np_7	lda DISPOK
 	bne np_ok
 	lda INSTAT		; no picture: GTIA's port not answering at the
@@ -1479,9 +1485,16 @@ np_7	lda DISPOK
 	rts
 np_ok	ldy #0
 	rts
-ntin	.byte 0, $81, $7A, 0, $81, 0	; 1-6: the group's bit and its held names
+	.ifdef NT7
+np_out	lda #<s_npic
+	ldy #>s_npic		; (Z clear: a high byte)
+	rts
+	.else
+ntin	.byte 0, $81, $3A, 0, $81, 0	; 1-6: the group's bit and its held names
+				; (test 3: START, SELECT, OPTION; not fire, ruling FR-2)
 ntnl	.byte <[s_pokey+1], <[s_gtia+1], <[s_pia+1], <[s_pokey+1], 0, <s_npic	; 2-7
 ntnh	.byte >[s_pokey+1], >[s_gtia+1], >[s_pia+1], >[s_pokey+1], 0, >s_npic
+	.endif
 
 ; putnr: test X not run (the menu's line, the results page's; tline's for
 ; one ntchk left): NOT TESTED (PART) where its part is out (ntpart: info.asm's
@@ -1517,8 +1530,8 @@ s_pia	dta d' PIA',$FF
 	.endif
 
 	.ifdef WANT_GTIA	; (test 7)
-; gans: the answer: A = 1 yes (Y, START, fire), 2 no (N, SELECT, stick
-; down), 0 none (Z set). (The caller primes joyc first.) INOKS: 3, not
+; gans: the answer: A = 1 yes, 2 no, 0 none (Z set). (The caller's waitrel
+; primes the sticks first.) 3, not
 ; answered: no input left, 256 frames (NOIN, tnoin: the flow-first plan's
 ; Tasks 18, 19), the caller's tnoans; yes Y/START/right, no N/SELECT/down
 ; (rdfn's KD_YN: the three-ways plan), each way while its chip answers.

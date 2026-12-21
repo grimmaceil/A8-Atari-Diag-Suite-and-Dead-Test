@@ -2,8 +2,8 @@
 ; re-review's R1): the cartridge's inboot (chipchk.asm) and a tape's or
 ; disk's inset (inset.asm) include it after their probes (the flow-first
 ; plan's Tasks 17, 19). In: INSTAT (vars.asm; the three-ways plan's Task
-; 2b), bits 0-3 the groups the probes trust (the keyboard, the console keys
-; and fire, stick 1, stick 2: each port by itself), bits 4-7 those held
+; 2b), bits 0-3 the groups the probes trust (the keyboard, the console
+; keys, stick 1, stick 2: each port by itself), bits 4-7 those held
 ; before (the cartridge's: the dead test's); INOK's bits 0-3 the groups to
 ; look at (the trusted ones, and those the dead test found held, whose chip
 ; still answers: their names if still down, never trusted again), its bits
@@ -21,10 +21,12 @@
 ; group with an input down at ANY of them is held: a stuck input is down
 ; after the wait, and a contact that makes and breaks (a worn stick; Mike:
 ; "joy 1 could be worn out") ends the wait at a look where it is open and
-; is down again in the sample. A held group's bit is cleared (nothing waits on it or takes it:
-; report.asm's inputs and waitrel, joyc), and with one held, now or by the
-; dead test's finding (ruling T2b-2: every group INSTAT drops is told), the
-; friendly warning plays: three "pew" shots with the whole screen bright
+; is down again in the sample. A held group's bit is cleared (nothing waits
+; on it or takes it: report.asm's rdfn and waitrel), and with one held, now
+; or by the dead test's finding (ruling T2b-2: every group INSTAT drops is
+; told), or fire held (no group's since ruling FR-2, 2026-12-21: named in
+; INOK's bit 6, never a console key dropped for it), the friendly warning
+; plays: three "pew" shots with the whole screen bright
 ; orange (signals.txt row 9; the dead test's pw_go is the same sound), its
 ; step in MTMP. Read: SKSTAT bit 2
 ; (a key), CONSOL bits 0-2 (START, SELECT, OPTION), TRIG0 and TRIG1 (fire),
@@ -70,8 +72,15 @@ ib_h	lda INOK		; the groups seen down: their held bits (4-7)
 	eor #$FF		; their trust gone (bits 0-3)
 	and INSTAT
 	sta INSTAT
-	and #$F0		; none held, now or before: no warning
+	and #$F0		; none held, now or before, nor fire (INB bit 6):
+	.ifndef NOFIRES		; no warning
+	bne ib_w
+	bit INB
+	bvc ib_x
+ib_w
+	.else
 	beq ib_x
+	.endif
 	lda #16			; the warning's shots, their step (scan
 	sta MTMP		; lines) 16, 12, then 8
 iw_sh	lda #SG_ORANGE
@@ -166,16 +175,16 @@ ib_c	lda #2
 	txa
 	ora #2
 	tax
-ib_u	lda TRIG0
-	and TRIG1
-	lsr			; C clear: fire
-	bcs ib_s
+ib_u
+	.ifndef NOFIRES		; fire: named, and no more (ruling FR-2: it acts
+	lda TRIG0		; on no prompt, so one held drops no console key
+	and TRIG1		; and is no group's; test 4 finds it). NOFIRES: a
+	lsr			; system tape (inset.asm): no row to name it on.
+	bcs ib_s		; (C clear: fire)
 	lda #$40		; FIRE
 	ora INB
 	sta INB
-	txa
-	ora #2
-	tax
+	.endif
 ib_s	lda #4
 	bit INOK
 	beq ib_2

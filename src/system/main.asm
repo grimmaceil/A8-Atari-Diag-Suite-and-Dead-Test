@@ -17,9 +17,10 @@
 ; tape 1 tests RAM. The image must fit an 8K 400 (display.asm checks).
 ;
 ; A test that passes plays the jingle and goes on by itself (~2 s). One that
-; fails shows which items failed, with one low tone, and waits for START, a
-; key or fire. Only the ROM test also plays a code (one long tone, then
-; item = short tones); OPTION switches to full-screen flashes. After the
+; fails shows which items failed, with one low tone, and waits for a go-on
+; (SPACE, START or a stick's right). Only the ROM test also plays a code (one
+; long tone, then item = short tones); F, OPTION or up switches to
+; full-screen flashes. After the
 ; last test, the tape's results; the final code is for ROM and RAM faults.
 ;
 ; CHAIN (the 32k+ tape): not a boot file but part of tape 1's image, at
@@ -165,6 +166,11 @@ NEEDNT	= 1			; plan's Tasks 18, 19): where a test that can be
 NEEDNT	= 1
 	.elseif .def RESPAGE
 NEEDNT	= 1
+	.endif
+	.ifdef NTTST		; common.asm's ntpart: test 7's part alone where it
+	.if [.not .def WANT_KB] .and [.not .def WANT_CON] .and [.not .def WANT_JOY] .and [.not .def WANT_PAD] .and [.not .def MENUCODE] .and [.not .def RESPAGE]
+NT7	= 1			; is the one test (the VIDEO piece, the 8K video
+	.endif			; tape: the others' names and tables left out)
 	.endif
 	.ifdef WANT_ROM		; the ROM test checks this program's own copy too
 	.ifndef ROM		; (t_rom.asm's selfchk): a tape or disk piece on its

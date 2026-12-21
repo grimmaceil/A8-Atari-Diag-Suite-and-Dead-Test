@@ -82,10 +82,14 @@ jr_lo	lda MTMP
 	eor #$0F		; 0 = pressed
 	and #$0F
 	sta MTMP
-				; (fire, GTIA's: while its port answers, INOK
-	lda #2			; bit 1)
-	bit INOK
-	beq jr_x
+				; (fire, GTIA's: while its port answers, INOK bit
+	lda #2			; 1, or answered at the start with a console key
+	bit INOK		; held, INSTAT bit 5: fire is the input under
+	bne jr_f		; test, so a stuck console key doesn't hide a stuck
+	lda #$20		; trigger, ruling FR-2; never from a GTIA that isn't
+	bit INSTAT		; there, or that chipchk found gone since, whose bus
+	beq jr_x		; reads every trigger down)
+jr_f
 	lda TRIG0,x
 	and #1
 	bne jr_x

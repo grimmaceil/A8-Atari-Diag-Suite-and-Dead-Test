@@ -135,8 +135,8 @@ hl_got	tax
 	sta BADMASK+6
 hl_yes	jmp waitrel
 
-; hl_ans: A = 1 yes (Y, START, fire), 2 no (N, SELECT, stick down), 0 none
-; (Z set). Keeps X. INOKS: yes Y/START/right, no N/SELECT/down (rdfn's
+; hl_ans: A = 1 yes, 2 no, 0 none
+; (Z set). Keeps X. Yes Y/START/right, no N/SELECT/down (rdfn's
 ; KD_YN: the three-ways plan), each way while its chip answers (a key
 ; POKEY latched inside a word too), and what delay latched (SLATCH); what
 ; it sees stays there till the answer's release (a stick's press counts

@@ -719,9 +719,10 @@ rn_x	jmp (RET3)
 	.endif
 
 ; rpkey: the controls, after a tone (JSR: only once STACKOK is set). A
-; press of START, a key or fire, after all were seen released, goes on to
-; CONTVEC (if one is set) and doesn't come back. The others wait in SLATCH
-; for the next pause (hold): a stick's press is only seen once.
+; go-on (inputs' bit 0: SPACE, START or a stick's right), after all were
+; seen released, goes on to CONTVEC (if one is set) and doesn't come back.
+; The other functions wait in SLATCH for the next pause (hold): a stick's
+; press is only seen once.
 rpkey	jsr inputs
 	ldx HARMED
 	bne rq_in
@@ -915,19 +916,16 @@ s_cartln dta d'CARTRIDGE IN: $A000-$BFFF NOT TESTED',$FF
 ; hold: border = HOLDC for RCNT tenths of a second (set HOLDC before the
 ; NCALL: NCALL itself clobbers A). Once low RAM has passed (STACKOK) it
 ; also reads the controls; a press only counts after all of them have been
-; seen released, so a stuck key does nothing:
-;   START, any key, fire   go on to CONTVEC (if one is set)
-;   SELECT                 end the pause: replay the code now
-;   OPTION                 text <-> full-screen flashes (if the display
-;                          checks passed); holding it holds the result
-;   (each with a key too, for a dead console key: T = SELECT, F = OPTION)
-;   R                      the test again (RETESTV, if one is set)
-; With no CONTVEC (the end of a tape) a key plays the tones again, as
-; SELECT does.
-; INOKS (the three-ways plan's spec, R-3W): one key, one console key, one
-; direction a function (inputs, rdfn): go on SPACE/START/right; tones
-; T/SELECT/down; flash F/OPTION/up; at an end (no CONTVEC) the test again
-; R/START/right (its C3: RETESTV). Fire, another key, left: nothing.
+; seen released, so a stuck key does nothing. The three-ways plan's spec
+; (R-3W): one key, one console key, one direction a function (inputs,
+; rdfn):
+;   SPACE, START, right    go on to CONTVEC (if one is set)
+;   T, SELECT, down        end the pause: replay the code now
+;   F, OPTION, up          text <-> full-screen flashes (if the display
+;                          checks passed)
+;   R, START, right        at an end (no CONTVEC): the test again (its C3:
+;                          RETESTV, if one is set)
+; Fire, another key, left: nothing.
 ; S2B (the 8K RAM tape's program, tape1/main.asm; the spec's one screen
 ; with four functions for three console keys, its stage 1 summary on 16K
 ; and up: a go-on and a test again, CONTVEC and RETESTV both set): the test
@@ -1108,14 +1106,22 @@ rf_t	lda rf_dir,y		; down now, as A's bits
 	and JPREV		; changed, and down now
 	ora INB
 	rts
-; CONSOL's START, SELECT, OPTION (1 = down) as A's bits 0, 1 and 3, 2
-rf_con	.byte 0, 1, $0A, $0B, 4, 5, $0E, $0F
+; CONSOL's START, SELECT, OPTION (1 = down) as A's bits 0, 1 and 3, 2. All
+; three down: none (the last entry: P_GTIA's own rule, all three low is GTIA
+; not answering: a GTIA lost after the boot's probe reads so on a 400/800's
+; empty bus, $D0, and its SELECT skipped the RAM test before chipchk could
+; drop the port: ruling T9b-1's false press, which this spares)
+rf_con	.byte 0, 1, $0A, $0B, 4, 5, $0E, 0
 	.ifdef S2B		; ... as bits 0, 1 and 3 (S2b: OPTION the test again)
-rf_c2	.byte 0, 1, 2, 3, 8, 9, $0A, $0B
+rf_c2	.byte 0, 1, 2, 3, 8, 9, $0A, 0
 	.endif
 ; a stick's four bits as PORTA has them (0 = down: up, down, left, right)
-; as A's: right 1, down 2, up 4, left 8
-rf_dir	.byte $0F, $0B, $0D, 9, 7, 3, 5, 1, $0E, $0A, $0C, 8, 6, 2, 4, 0
+; as A's: right 1, down 2, up 4, left 8. Left with right, or up with down:
+; none (no stick's switches close both: it is the PIA lost after the boot's
+; probe, port A reading the empty bus, $D3, or with a select line gone its
+; control register, $3C, whose left skipped the RAM test: 9b's FAILs; two
+; sticks pushed against each other read so too, and ask for nothing)
+rf_dir	.byte 0, 0, 0, 0, 0, 3, 5, 1, 0, $0A, $0C, 8, 0, 2, 4, 0
 ; the kinds' keys (KBCODE; $FF none), A's bits 0-3 (defs.asm's KD_*)
 rf_k0	.byte $FF, $21, $28, $2B, $21
 rf_k1	.byte $FF, $2D, $2D, $23, $FF
@@ -1127,29 +1133,86 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 	.endif
 
 ; waitrel: wait until every control is released: rdfn's console keys and
-; sticks (a direction counts once: one held holds nothing up), and any key
-; (the next prompt's may be another). (RPAUTO: whatever was pressed,
-; someone is there: a count to going on by itself stops.) A group INOK
-; doesn't trust is not waited on (the flow-first plan's Task 17, F4).
+; sticks (INB; JPREV: a direction of a port it reads, down now), and any
+; key (the next prompt's may be another). (Whatever was pressed, someone
+; is there: a count to going on by itself stops, AUTON 0; tnoin's and
+; yesno's start from it.) A group INOK doesn't trust is not waited on (the
+; flow-first plan's Task 17, F4).
+; Never for long (ruling T9b-1, 2026-12-21: every wait for release is
+; bounded, as the start test's, T2b-3): WR_N x 256 looks, counted in SLATCH
+; and AUTON (both 0 at the end anyway; each look rdfn and this loop, about
+; 175 cycles: 1.3 s with the screen off or no ANTIC, 2.0 s under a text
+; screen's DMA; nothing but the CPU asked: no WSYNC, no frame clock). What
+; is still down then is stuck, or its chip went after the boot's probe (a
+; 400/800's empty bus reads CONSOL's and port A's lines down for good: with
+; GTIA or the PIA lost in the RAM test this loop never ended, 9b's five
+; FAILs): its group is read no more, and the RAM test's row 21 names it
+; (tape1's held): a stick's direction, both sticks (INOK bit 2 off;
+; INSTAT's bits 6, 7: STK1 STK2); else a console key, the console keys
+; (bit 1 off; bits 3-5: START SELECT OPTION); else the keyboard (bit 0 off;
+; bit 7: KEY). One group a time-out: another down as well is the next
+; wait's. So a lost chip may act once (the ruling: a false press, the RAM
+; test skipped, shown as RAM NOT TESTED), and nothing waits on a line that
+; never comes up. The tests still run on a dropped group (ntpart: its names
+; say held, not out), so test 2, 3 or 4 finds the stuck input. Uses A, X, Y
+; and INB.
+;   The cartridge's bank 0 (WRAT: build.py, test 2's bank's waitrel; the
+; bank has no room for the loop): by a stub in low RAM, as its chips and
+; inboot go to that bank (stage2.asm's CKAT; this bank's code is gone
+; while the other is in): the same bytes of BSS, that bank's rdfn.
+	.ifdef WRAT
+waitrel	ldx #wq_len-1
+wq_cp	lda wq_src,x
+	sta WQAT,x
+	dex
+	bpl wq_cp
+	jmp WQAT
+wq_src	sta $D500+CHIPBK	; test 2's bank in
+	jsr WRAT		; its waitrel
+	sta $D500		; bank 0 back (a bank is picked by the address
+	rts			; written, not the value)
+wq_len	= *-wq_src
+WQAT	= $0600			; low RAM (tested; stage2.asm's CKAT, done with)
+	.else
+WR_N	= 52
 waitrel	ldx #KD_NONE
 	jsr rdfn
-	bne waitrel
+	ora JPREV
+	bne wr_dn
 	lda INOK
 	lsr
 	bcc wr_x
 	lda SKSTAT
 	and #4
-	beq waitrel
+	bne wr_x
+wr_dn	inc SLATCH
+	bne waitrel
+	inc AUTON
+	lda AUTON
+	cmp #WR_N
+	bcc waitrel
+	ldy #$81		; the time-out: Y the bits INOK loses and gains:
+	lda INB			; the keyboard's,
+	beq wr_j
+	ldy #$3A		; the console keys',
+wr_j	lda JPREV
+	beq wr_e
+	lda INSTAT		; or the sticks'
+	ora #$C0
+	sta INSTAT
+	ldy #4
+wr_e	tya
+	eor INOK
+	sta INOK
 wr_x	lda #0
 	sta SLATCH
+	sta AUTON
 	sta IRQEN		; (POKEY's key latch cleared, and on: a key the
 	lda #$40		; press just taken latched isn't the next
 	sta IRQEN		; prompt's; arm, yesno and the menu clear it too)
 	lda #0
-	.ifdef RPAUTO
-	sta AUTON
-	.endif
 	rts
+	.endif
 
 ; scrtoggle: text results <-> full-screen flashes (ANTIC off, easier to
 ; read when the picture is garbled). redraw is the stage's results screen.

@@ -68,7 +68,8 @@ ISPAL	= BSS+$38
 LEAD	= BSS+$39	; putdec: still in leading zeros
 SCRERR	= BSS+$3A	; 2: error count before a screen-block test
 RROW	= BSS+$3C	; results: current row
-JPREV	= BSS+$3D	; joyc: the joysticks at the last look (system/common.asm)
+JPREV	= BSS+$3D	; rdfn: the sticks' directions down at the last look
+		; (report.asm: a direction counts as a new press only)
 HOLDC	= BSS+$3E	; hold: border color
 SCRON	= BSS+$3F	; nonzero while the text screen is on
 STACKOK	= BSS+$D0	; low RAM passed: stack/zero page usable, controls read
@@ -86,7 +87,7 @@ INOK	= BSS+$D7	; the input groups the program may read (defs.asm:
 			; the keyboard (the cartridge: P_POKEYQ and P_TIMER2,
 			; C5; a tape or disk: set, POKEY loaded it; the long
 			; memory test clears it when POKEY stops answering),
-			; bit 1 the console keys and fire (P_GTIA), bit 2 the
+			; bit 1 the console keys (P_GTIA), bit 2 the
 			; sticks (the PIA proved: PIABAD 0). A group held at
 			; the boot's sample (F4) has its bit clear and its
 			; names in bits 3-7: START, SELECT, OPTION, FIRE, KEY
@@ -162,9 +163,9 @@ PIABAD	= AIABAD+$0F	; 1: the suite's PIA check at its boot found the PIA
 			; own: every other byte of the page is some program's)
 INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; plan's Task 2b), a group a bit: bit 0 the keyboard
-			; trusted, 1 the console keys and fire, 2 stick 1, 3 stick
+			; trusted, 1 the console keys, 2 stick 1, 3 stick
 			; 2 (each port by itself: a held or worn stick is dropped
-			; alone, the other still answers: joyc); bits 4-7 the same
+			; alone, the other still answers: rdfn); bits 4-7 the same
 			; four held at a sample. The cartridge's comes from the
 			; dead test (its s2_hd; the same byte, BSS $0800: boot.asm
 			; carries it over its clear), ANDed with the boot's own

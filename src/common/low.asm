@@ -141,8 +141,9 @@ ln_go	jmp $FF06		; (its page: ln_pg's)
 ; by hand), red, the low tone (on the console speaker too: ln_in) and the
 ; message; SPACE, START or a stick's right tries again; with no way left
 ; (DLANY 0: every group out or held at the start) by itself when the OS's
-; frame count's low byte comes round to 0 (within 4.3 s: dload.asm's
-; ruling T7-1, a load error is never a dead end).
+; frame count's low byte comes round to 0 (within 256 frames, 4.3 s at 60
+; Hz, 5.1 s at 50: dload.asm's ruling T7-1, a load error is never a dead
+; end).
 ln_err	lda #$3C
 	sta PACTL
 	lda #C_RED
@@ -153,9 +154,8 @@ ln_err	lda #$3C
 	sta AUDC1
 	ldx #lt_err-ln_txt
 	jsr ln_msg
-ln_wr	jsr ln_in		; all let go, then a press
-	bne ln_wr
-ln_wp	jsr ln_in
+ln_wp	jsr ln_in		; a press (no wait for "all let go" first: a stuck
+				; SPACE held it for good, dload.asm's dl_wp)
 	bne ln_ag
 	lda DLANY
 	ora RTCLOK

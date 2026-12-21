@@ -232,15 +232,21 @@ dl_err	lda #C_RED
 	ldx #dt_err-dl_txt
 	jsr DLDR+[dl_msg-dl_src]
 	.endif
-dl_wr	jsr DLDR+[dl_in-dl_src]	; all let go, then a press
-	bne dl_wr
-dl_wp	jsr DLDR+[dl_in-dl_src]
+				; (No wait for "all let go" first, v0.16's dl_wr: a
+				; SPACE stuck since the start test, or held at the
+				; boot's own loader, held it for good, and the
+				; retry by itself below never ran: ruling T9b-1,
+				; the final review's I6. A SPACE still down from
+				; the press that began the load tries once more;
+				; one stuck tries again by itself, sector after
+				; sector, as with no way left.)
+dl_wp	jsr DLDR+[dl_in-dl_src]	; a press
 	.ifdef DLOK		; with no way left (DLANY 0: every group out or held
 	bne dl_ag		; at the start) the sector is tried again by itself
 	lda DLANY		; when the OS's frame count's low byte ($14, its VBI
-	ora $14			; runs here) comes round to 0: within 4.3 s, the tone
-	bne dl_wp		; heard meanwhile (ruling T7-1: a disk error is never
-dl_ag				; a dead end)
+	ora $14			; runs here) comes round to 0: within 256 frames (4.3
+	bne dl_wp		; s at 60 Hz, 5.1 s at 50), the tone heard meanwhile
+dl_ag				; (ruling T7-1: a disk error is never a dead end)
 	.else
 	beq dl_wp
 	.endif
@@ -254,7 +260,7 @@ dl_ag				; a dead end)
 ; go on = SPACE, START, a stick's right; its Task 7: fire and any other key
 ; act on nothing). A nonzero (Z clear) while SPACE is down, or when START
 ; or a right has just gone down: those two only as a new press (dl_fup),
-; so one stuck (a short) never holds dl_wr's wait. Its callers loop on it,
+; so one stuck (a short) tries nothing again. Its caller loops on it,
 ; so it also plays dl_err's low tone on the console speaker (G7, the
 ; design's row 12; the signals' Task 16b): the speaker's bit is VCOUNT's
 ; bit 4, flipped every 32 scan lines (about 240 Hz: four periods a frame),
@@ -266,7 +272,7 @@ dl_ag				; a dead end)
 ; (DLOK: a piece's): by the start test's three masks in low RAM
 ; (vars.asm's DLOKS, DLOKC, DLOKK: insamp.asm makes them from INSTAT, so a
 ; chip that isn't there, whose bus reads a press at random, or a key held
-; from switch-on, which would hold dl_wr's wait for good, is never read;
+; from switch-on, is never read;
 ; the flow-first plan's Task 19, review I10). The masks are ORed in: all
 ; ones is a way never down. With none left the sector is tried again by
 ; itself (dl_wp). The boot's own and the disk set's (DLBOOT: before any

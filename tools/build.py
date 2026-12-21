@@ -621,7 +621,8 @@ def build_car(fast):
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
     d1 = dict(f, **PIA, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
-              INBAT=f"${kb['INBOOT']:04X}")     # (its inboot: the boot's inputs, Task 17)
+              INBAT=f"${kb['INBOOT']:04X}",     # (its inboot: the boot's inputs, Task 17)
+              WRAT=f"${kb['WAITREL']:04X}")     # (its waitrel: report.asm, ruling T9b-1)
     mads('tape1', 'main.asm', out, d1)
     s1 = labels(f'{out}.lab')
     for _ in range(4):
