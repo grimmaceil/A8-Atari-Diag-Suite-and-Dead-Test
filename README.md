@@ -108,7 +108,8 @@ The 8 Mbit cartridge's dead test does the same at each round's start,
 and the other ways still go on; what it found goes with it to the full
 diagnostic. With none left that could go on, or with GTIA out (no
 picture), it goes on to the full diagnostic by itself (bank 1 of the RAM
-good; never with POKEY out). Every tape and disk runs the same check of
+good, also with POKEY out when bank 1 is proved, by START or the stick's
+right, or by itself with no way left; with bank 1 not proved it loops). Every tape and disk runs the same check of
 the keys as it starts (the 8k tapes but the sound one load in two parts
 to have the room for it).
 

@@ -5746,7 +5746,7 @@ image reads by `rdfn` since; that source went with Task 8's fix round).
   F (an end: no `CONTVEC`; `inputs` picks it, so START and right re-test
   there, C3), `KD_YN` Y N, `KD_RUN` SPACE X (the menu, test 3), `KD_NONE`
   (test 2's end, `waitrel`). `waitrel` waits for rdfn's console keys and
-  sticks and any key at all (2 s at most since ruling T9b-1: [the fix
+  sticks and any key at all (8 s at most since ruling FW-1; the 2 s release wait before the start sample, T2b-3, stays: [the fix
   wave](#the-one-bench-pass-and-the-final-reviews-fix-wave-the-three-ways-plans-task-9b-and-after)). 48 bytes of tables, about 16 of code more
   than `inputs` and `joyc`.
 - **The callers.** `hold` (bit 0 go on, or at an end the test again; bit 1
@@ -6555,7 +6555,11 @@ FR-1 to FR-4 in the plan's ledger):
   - **in low RAM, `WRLOW` ($0320-$03BF**: the OS's handler table and
     IOCBs, CIO's alone, which nothing here calls; below the retry's
     masks): `common/wrlow.asm`, assembled with the BSS page its callers
-    share. The boot disk's sectors copy `wrlow-disk.bin` down (`disk/
+    share. On the boot disk and the 8K tapes this code sits where the
+    OS's handler table and IOCBs are, which the diag never uses through the
+    OS; so on an XL/XE a RESET during these programs now does a cold start
+    (the OS finds $033D-$033F changed) instead of a warm start. The diag
+    never relied on RESET re-entering it. The boot disk's sectors copy `wrlow-disk.bin` down (`disk/
     boot.asm`: its start moved behind the loader's table in page 7, for
     the room in page 6), and every piece but the long test calls it; an 8K
     tape's start part copies `wrlow-parts.bin` (`boot.asm`'s `lw_c3`) for

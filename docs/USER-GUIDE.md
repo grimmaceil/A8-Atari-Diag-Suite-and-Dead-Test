@@ -307,8 +307,9 @@ below their text (seen on the Atari800 core as a 130XE, 2026-11-27). Its
 POKEY checks still pass at 2x and 4x: each counts its wait for POKEY with
 room for a CPU up to four times as fast. At 8x that is too close to
 call, and at 16x they fail: a good POKEY is then taken for out, and
-since v0.16.2 the dead test with POKEY out never goes on to the tests by
-itself, so a good machine can loop in the POKEY-out screens (its beeps
+the dead test with POKEY out goes on to the tests only by START or a
+stick's right (by itself only with no way left), so a good machine can
+loop in the POKEY-out screens (its beeps
 higher and shorter by the turbo's factor) until START or a stick's right
 is pressed while the code beeps. Turn the turbo off (1x) for the dead
 test. The image for
@@ -1355,7 +1356,10 @@ confirmed the result names the bank and the bit.
 but with bad RAM a program that was running may leave an interrupt on that
 fires before the dead test can stop it. On a 400/800 the RESET key works
 through the OS ROM itself: with an OS chip missing or failing it may not
-recover at all. Switch off and on instead.
+recover at all. Switch off and on instead. On the boot disk and the 8K
+tapes, a RESET on an XL/XE now does a cold start (the disk boots again),
+not a warm start: the diagnostic's code sits in low RAM where the OS keeps
+its warm-start bytes.
 
 **The standalone dead test**, `carts/diag-deadtest.car` (a standard 8K
 cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
