@@ -247,24 +247,24 @@ s2_ov	lda #SPK_OV
 ; proved RAM): not there (R_POKPARTS bit 0, P_POKEYOUT's rule): no key read
 ; (Mike's ruling F14-2: its registers read the empty bus, keys at random);
 ; its timer 2 dead (bit 3): the keyboard untrusted, else after P_POKEYQ
-; (C5). START and fire after P_GTIA, POKEY there or not. Kept in R_STUCK (framemac.asm: a bit each) for the
+; (C5). START, SELECT, OPTION and fire after P_GTIA, POKEY there or not. Kept in R_STUCK (framemac.asm: a bit each) for the
 ; readers, behind RAMOK; and with one held, row 13 (stage A's line 4, the
 ; live input row, which LIVE then leaves) says HELD: and their names (C18:
-; HELD: START FIRE KEY STK1 STK2, those held), on the screen, the serial console
+; HELD: START SELECT OPTION FIRE KEY STK1 STK2, those held), on the screen, the serial console
 ; and the results page alike. Then SHOW0 (the console bank), as stage A went
 ; before. No RAM but stage A's page: its R_POKPARTS and R_ROMBAD read,
 ; R_STUCK and row 13 written (deadtest.py --static, static_spkbk2).
 ; The hand-off (the three-ways plan's Task 2b; Mike, 2026-12-19: "the dead
 ; test needs to hand off to the diag suite the input status"): the same
 ; sample fills INSTAT (framemac.asm; the suite's byte, vars.asm) in that
-; page, a group a bit: trusted (bits 0-3: the keyboard, the console keys and
-; fire, stick 1, stick 2) where its probe passed and nothing of it is held,
+; page, a group a bit: trusted (bits 0-3: the keyboard, the console keys,
+; stick 1, stick 2) where its probe passed and nothing of it is held,
 ; held (bits 4-7) where one is; neither where its chip didn't answer. Each
 ; stick by its own port (stick 2: port A's bits 4-7, STK_STICK2, HELD:
 ; STK2), so one held is dropped alone (R_STKM: the readers' mask). Each input is looked at 256 times
 ; (ruling T2b-1, 2026-12-19: down at ANY look of the sample is held, so a
 ; contact that makes and breaks is caught): the sticks 100 cycles apart
-; (14 ms: a worn switch's chatter), a key, START and fire back to back
+; (14 ms: a worn switch's chatter), a key, the console keys and fire back to back
 ; (about 1.5 ms each); the round is 19 ms longer for it.
 ; Held is down at both of two looks 1.1 s apart (ruling T2c-2, the three-ways
 ; plan's Task 4: "a user tapping keys during the dead test must not lose the
@@ -347,15 +347,15 @@ s2_hk2	and SKSTAT
 s2_ht	ora INSTAT
 	sta INSTAT
 s2_hc	P_GTIA s2_hw
-	lda #1			; START (CONSOL bit 0 at 0), at any of 256 looks
-	ldx #0
-s2_hc3	and CONSOL
+	lda #7			; START, SELECT, OPTION (CONSOL bits 0-2 at 0), each
+	ldx #0			; at any of 256 looks (ruling FR-1; all three down
+s2_hc3	and CONSOL		; is P_GTIA failing, above)
 	dex
 	bne s2_hc3
-	lsr
-	bcs s2_hf
+	eor #7			; (1: seen down) as R_STUCK's bits (s2_ct)
+	tax
 	tya
-	ora #STK_START
+	ora s2_ct,x
 	tay
 s2_hf	lda #1			; fire on either stick, at any of 256 looks
 	ldx #0
@@ -370,8 +370,9 @@ s2_hf2	and TRIG0
 	tay
 s2_hv	tya
 	and #STK_CON
-	cmp #1			; (C set: START or fire held)
-	lda #2			; INSTAT: the console keys and fire trusted,
+	cmp #1			; (C set: one of them held; fire is no group's,
+				; ruling FR-2: named, s_hd, and no more)
+	lda #2			; INSTAT: the console keys trusted,
 	bcc s2_hs
 	lda #$20		; or held
 s2_hs	ora INSTAT
@@ -379,7 +380,7 @@ s2_hs	ora INSTAT
 s2_hw	lda R_PLAYS		; the second look's?
 	bne s2_h2
 	tya			; the first: none down, none held
-	and #$1F
+	and #$7F
 	beq s2_h3
 	sty R_STUCK		; one down: this look's findings and status kept,
 	lda INSTAT
@@ -404,7 +405,7 @@ s2_h2	lda #0			; (s2_dr's count: none yet)
 	tax
 	tya			; an input held: down at both
 	and R_STUCK
-	and #$1F
+	and #$7F
 	stx R_STUCK
 	ora R_STUCK
 	tay
@@ -433,7 +434,7 @@ s2_m1	tya
 	tax
 s2_m2	stx R_STKM
 	tya
-	and #$1F
+	and #$7F
 	beq s2_hx
 	ldx #0			; row 13: the pieces (s_hd) whose bit is held, the
 	ldy #0			; first (HELD:) always: each its bit, its text, $FF
@@ -464,7 +465,7 @@ s2_hx	ldy #0
 	bmi s2_hy
 	ldx #CONBK		; on: SHOW0 (main.asm: the console bank)
 	jmp XBANK
-s2_hy	and #$1F		; (the PIA failed: bit 7 out again) NOPIABK from
+s2_hy	and #$7F		; (the PIA failed: bit 7 out again) NOPIABK from
 	sta R_STUCK		; its round's start (Y 0), as the show bank's
 	ldx #NOPIABK		; pialost
 	jmp XBANK
@@ -479,15 +480,21 @@ s2_hy	and #$1F		; (the PIA failed: bit 7 out again) NOPIABK from
 ; PIA's store. No input is read here: only the probes (Task 13's rule) and
 ; what the round's own sample found held (R_STUCK, s2_hd: the groups the
 ; round's readers dropped).
-; POKEY out (P_POKEYOUT, the out rule): the round, always (ruling F14, the
-; POKEY-out design: neither F1 nor F6 applies; nothing goes on by itself,
-; and since Mike's ruling F14-2 START, fire or the stick goes on by a press:
-; with all three gone, the loop).
+; POKEY out (P_POKEYOUT, the out rule): no keyboard (Mike's ruling F14-2:
+; START or a stick's right goes on by a press), and with one of those two
+; left the round, always (ruling F14, the POKEY-out design: no F6, nothing
+; goes on by itself while a way is left). With neither left F1 applies
+; (ruling FR-3, 2026-12-21, the final review's I3: the spec's "always has a
+; way on" with any chip out but bank 1's RAM; before, POKEY out with START
+; held and both sticks held, or with GTIA and the PIA out too, came round
+; for ever): on after the one play. (Bank 1 not proved never comes here:
+; F14's loop stays, the spec's exception.)
 ; The go-on groups the round had, as its readers took them (show.asm's
 ; tick, spkbank.asm's spk_k, a turn's, lineshow.asm's WAYS3):
 ;   the keyboard     not held, and trusted now (P_POKEYQ and P_TIMER2: C5);
-;   the console      START and fire: GTIA's port answering now (P_GTIA),
-;                    neither held;
+;                    never with POKEY out;
+;   the console      START: GTIA's port answering now (P_GTIA), no console
+;                    key held (STK_CON; fire is no way: ruling FR-2);
 ;   the sticks       a stick's right, either port (every round's reader
 ;                    takes it since the three-ways plan's Task 4; before, the
 ;                    speaker's round's last resort alone, its R_ROMBAD bit 6
@@ -505,14 +512,14 @@ s2_hy	and #$1F		; (the PIA failed: bit 7 out again) NOPIABK from
 ;   F6: GTIA's port not answering (GTIA out: no picture to say what to
 ;   press) with the keyboard or a stick left: R_PLAYS counts the
 ;   plays (s2_hd set it 0 after this round's stage A): the third: on; else
-;   the code again with no RAM test between (the count is in RAM): the
+;   the code again with no RAM test between (the count is in RAM; never
+;   with POKEY out, Y bit 6: the round): the
 ;   console bank's routing (SHOW0, Y 0: its probes, then the show bank's or
 ;   the speaker's round, as hb_m's round again), or in a bad-PIA round
 ;   NOPIABK from its round's start (as pialost: never the routing again,
 ;   whose probe an intermittent PIA could pass, I-N1). A key (or the stick)
 ;   still goes on at once in any play.
-s2_dr	P_POKEYOUT s2_rn
-	ldy #0
+s2_dr	ldy #0
 	lda $0400+$413		; (R_ROMBAD) a bad-PIA round: no PIA access, no
 	and #$30		; last resort
 	beq s2_dp
@@ -523,9 +530,14 @@ s2_dg	ldy #$80		; the PIA good
 	cmp #$FF
 	beq s2_dk
 	iny
-s2_dk	lda R_STUCK		; the keyboard: not held, trusted now
+s2_dk	P_POKEYOUT s2_do
+	lda R_STUCK		; the keyboard: not held, trusted now
 	and #STK_KEY
 	beq s2_dq
+	jmp s2_dc
+s2_do	tya			; POKEY out: no keyboard (F14-2), and Y bit 6: no
+	ora #$40		; F6 (ruling F14: the round, by itself)
+	tay
 	jmp s2_dc
 s2_dq	P_POKEYQ s2_dc
 	P_TIMER2 s2_dc
@@ -535,7 +547,7 @@ s2_dq	P_POKEYQ s2_dc
 s2_dc	P_GTIA s2_d6		; the console: GTIA's port
 	lda R_STUCK
 	and #STK_CON
-	beq s2_rn		; START and fire there: the round
+	beq s2_rn		; START there: the round
 	tya			; held: the keyboard or a stick left: the
 	lsr			; round; none: on (F1)
 	bcc s2_on
@@ -545,6 +557,8 @@ s2_rn	ldx #DEADBK		; the round (main.asm's phase: Y 1, past the door)
 s2_d6	tya			; GTIA's port not answering: none left: on (F1)
 	lsr
 	bcc s2_on
+	and #$20		; (Y bit 6) POKEY out: the round (no F6)
+	bne s2_rn
 	inc R_PLAYS		; F6: the third play: on
 	lda R_PLAYS
 	cmp #3
@@ -689,7 +703,7 @@ sw_sr	lda PACTL		; the sticks (port A; a held stick's lines up)
 	and #$88		; right's lines
 	eor #$88
 	bne sw_on
-	lda R_STUCK		; (START or fire held at the round's start: START
+	lda R_STUCK		; (a console key held at the round's start: START
 	and #STK_CON		; not read)
 	bne sw_t
 	P_GTIA sw_t
@@ -732,11 +746,16 @@ s2_end				; (deadtest.py --static: the code ends here)
 ; (HELD:'s $FF, any), its text (screen codes), $FF
 s_hd	dta $FF,d'HELD:',$FF
 	dta STK_START,d' START',$FF
+	dta STK_SELECT,d' SELECT',$FF	; (two of the three at most, P_GTIA: the
+	dta STK_OPTION,d' OPTION',$FF	; longest row 38 columns, as the suite's)
 	dta STK_FIRE,d' FIRE',$FF
 	dta STK_KEY,d' KEY',$FF
 	dta STK_STICK,d' STK1',$FF	; (the suite's HELD row's names: insamp.asm)
 	dta STK_STICK2,d' STK2',$FF
 s_hde
+; s2_hd's console keys seen down (CONSOL's bits 0-2, 1 = down) as R_STUCK's bits
+s2_ct	dta 0,STK_START,STK_SELECT,STK_START|STK_SELECT,STK_OPTION,STK_START|STK_OPTION
+	dta STK_SELECT|STK_OPTION,STK_CON
 ; s2_spk's rows: krs, each item its group (KR_G's bit; 0: a function's end)
 ; and its text's place in krp (ASCII, the arrows $60-$63 for the font's
 ; $40-$43: up, down, left, right; a 0 after each)

@@ -175,17 +175,20 @@ rd_np	ldy #$0F
 ; calls C8 and C5, re-review R8: a dead chip's bus is never a held input):
 ; each group read only after its chip answers, by the probes Task 13's
 ; readers ask (registers only): the keyboard (SKSTAT bit 2) after P_POKEYQ
-; and P_TIMER2; START and fire on either stick (CONSOL bit 0, TRIG0, TRIG1)
-; after P_GTIA; the sticks (port A, both ports' lines: PACTL $3C here) right
-; after the round's P_PIAF passed, above. With POKEY out (P_POKEYOUT, the out
-; rule) the keyboard is not read (Mike's ruling F14-2, 2026-12-19: its
-; registers read the empty bus, keys at random), START, fire and the stick
-; are, as with POKEY there (a START or fire held from power-on is warned of
-; and dropped: Task 14). One held: the friendly warning (pw_go,
-; below), then the RAM test as ever. Nothing is kept (no RAM yet): stage A's sample (spkbank2.asm's
-; s2_hd) reads them again after it, where bank 1 is proved, and keeps them
-; there (R_STUCK) for the readers, which drop those groups; with no RAM
-; nothing goes on anyway, and SELECT and OPTION act on a fresh press only.
+; and P_TIMER2; START, SELECT, OPTION and fire on either stick (CONSOL bits
+; 0-2, TRIG0, TRIG1) after P_GTIA; the sticks (port A, both ports' lines:
+; PACTL $3C here) right after the round's P_PIAF passed, above. With POKEY
+; out (P_POKEYOUT, the out rule) the keyboard is not read (Mike's ruling
+; F14-2, 2026-12-19: its registers read the empty bus, keys at random), the
+; console keys, fire and the sticks are, as with POKEY there. One held: the
+; friendly warning (pw_go, below), then the RAM test as ever. Nothing is
+; kept (no RAM yet): stage A's sample (spkbank2.asm's s2_hd) reads them
+; again after it, where bank 1 is proved, and keeps them there (R_STUCK) for
+; the readers, which drop a held console key's, key's or stick's group (a
+; held fire is named and no more: ruling FR-2); with no RAM nothing goes on
+; anyway, and the code again and the screen off act on a fresh press only.
+; (SELECT and OPTION: ruling FR-1, 2026-12-21; the sample took START's bit
+; alone, and one of them stuck was dropped nowhere and warned of nowhere.)
 ; Each probe paints its part's crumb (Task 3's scheme).
 rd_in	lda #CRUMB_POKEY
 	sta COLBK
@@ -198,11 +201,14 @@ rd_in	lda #CRUMB_POKEY
 rd_c	lda #CRUMB_GTIA
 	sta COLBK
 	P_GTIA rd_s
-	lda CONSOL		; START, or fire on either stick (0: down)
-	and TRIG0
+	lda TRIG0		; fire on either stick (0: down),
 	and TRIG1
 	lsr
 	bcc pw_go
+	lda CONSOL		; or START, SELECT or OPTION
+	and #7
+	eor #7
+	bne pw_go
 rd_s	tya			; the sticks (read above)
 	and #$0F
 	eor #$0F
@@ -495,14 +501,16 @@ pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 ; go on has its own; not the standalone, which never goes on, nor a
 ; ROM-phase bank, which never hands over).
 ; No POKEY gate (Mike's ruling F14-2, 2026-12-19, which took F14's out: with
-; POKEY out START, fire or the stick goes on, and the suite runs with it out:
+; POKEY out START or a stick's right goes on, and the suite runs with it out:
 ; its own sample, inboot, trusts the keyboard only by C5, and tests 2 and 5
 ; say NOT TESTED (POKEY), the flow-first plan's Tasks 17-18). No way here
 ; is a keyboard read with POKEY out: every key read asks C5 (P_POKEYQ and
 ; P_TIMER2, or a kernel show's heartbeat) at that look, which an empty bus
 ; fails (an XL/XE's $FF fails P_TIMER2; a varying one passes both about 1
 ; time in 2^64, the out rule's own odds), and the speaker's round asks the
-; out rule before it (spkbank.asm's spk_k). Every way here is a fresh press
+; out rule before it (spkbank.asm's spk_k). Every way here is a fresh press,
+; or the door's F1 (spkbank2.asm's s2_dr: no way to press left; with POKEY
+; out too since ruling FR-3),
 ; with this round's RAM test's bank 1 proved (S 0: RAMOK; "halt on RAM
 ; failure", ruling R31), the PIA good or bad: the PIA's gate (FX2, ruling
 ; R42's interim) and its refusal naming the PIA (ho_pia, R50) went with the

@@ -272,19 +272,24 @@ SPK3_NO	= SPK3_GO+19		; and a blank row
 ; round by SPKBK2's s2_hd after stage A, with bank 1 proved, and read only
 ; behind RAMOK (S 0): there the readers drop the held ones' groups (show.asm's
 ; tick, spkbank.asm's spk_k, lineshow.asm's WAYS3, frame.asm's rows 21-22):
-; START or fire held takes the console's group out (as GTIA's port failing:
-; a key goes on), a key the keyboard (START or fire goes on), stick 1 the
-; sticks; and LIVE leaves row 13, which says HELD: and their names.
+; START, SELECT or OPTION held takes the console keys' group out (as GTIA's
+; port failing: a key or a stick goes on), a key the keyboard, a stick its
+; own port (R_STKM); and LIVE leaves row 13, which says HELD: and their
+; names. Fire is named there and no more (ruling FR-2, 2026-12-21: it acts
+; on no prompt since the three-ways plan's Task 4, so one held drops no
+; console key; the suite's test 4 finds it).
 R_STUCK	= $0400+$42D
 STK_START = 1			; START (CONSOL bit 0)
-STK_FIRE = 2			; fire on either stick (TRIG0, TRIG1)
+STK_FIRE = 2			; fire on either stick (TRIG0, TRIG1): named only
 STK_KEY	= 4			; a key (SKSTAT bit 2)
 STK_STICK = 8			; stick 1 (port A's bits 0-3: its R_STKM $0F)
 STK_STICK2 = $10		; stick 2 (port A's bits 4-7; the three-ways plan's
 				; Task 2b: each port by itself)
-STK_CON	= STK_START|STK_FIRE	; (the console's group: START and fire; fire acts on
-				; no prompt since the three-ways plan's Task 4, but
-				; one held still drops the group, as in the suite)
+STK_SELECT = $20		; SELECT and OPTION (CONSOL bits 1, 2; ruling FR-1:
+STK_OPTION = $40		; one stuck took the code again or the screen off
+				; from every way, its line down at every look, and
+				; nothing said so)
+STK_CON	= STK_START|STK_SELECT|STK_OPTION	; (the console keys' group)
 ; R_STKM: the sticks' lines not read (the three-ways plan's Task 4), ORed
 ; into port A's byte by every reader (INLINES below; the speaker's looks'
 ; R_LS): $44 always (left, bits 2 and 6: no function of the dead test's, and

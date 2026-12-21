@@ -746,7 +746,7 @@ sp_sr	lda PACTL		; the sticks (port A)
 	and #$88		; right's lines
 	eor #$88
 	bne sp_st
-	lda R_STUCK		; START or fire held at the round's start (R_STUCK:
+	lda R_STUCK		; a console key held at the round's start (R_STUCK:
 	and #STK_CON		; the flow-first plan's Task 14): START not read
 	bne sp_w
 	P_GTIA sp_w

@@ -24,7 +24,8 @@
 ; Y: bits 1-5 the position (31 at most), bit 0 the note or its gap; skind
 ; reads Y and never changes it (bits 7 and 6 are the including bank's: in
 ; the 8 Mbit's two the inputs' fresh bits, the flow-first plan's Task 13; the
-; standalone's show bank sets bit 6, unread, its bytes as they were).
+; standalone's show bank sets bit 6 too: its tick's fresh bit for the code
+; again and the screen off, the three-ways plan's Task 6).
 
 ; skind: X = the kind at Y's position; then the note (Y bit 0 clear) or
 ; its gap (set) starts. Past the tune's end: sdone. A pass: the charge

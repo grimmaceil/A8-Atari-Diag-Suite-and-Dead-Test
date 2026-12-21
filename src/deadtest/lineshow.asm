@@ -234,7 +234,7 @@ w3_g	clv
 	.endif
 	tsx
 	bne w3_c
-	lda R_STUCK		; START or fire held at the round's start: their
+	lda R_STUCK		; a console key held at the round's start: their
 	and #STK_CON		; group not read
 	bne w3_k
 w3_c	ldx CONSOL		; the console keys' lines (framemac.asm's fnc)

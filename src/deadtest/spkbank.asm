@@ -729,7 +729,7 @@ sq_ky	sec
 sq_kq	clc
 sq_kg	clv			; V 1 where the console's port answers (P_GTIA keeps
 	P_GTIA sq_ku		; C and V)
-	tsx			; and START or fire not held at the round's start
+	tsx			; and no console key held at the round's start
 	bne sq_kz
 	lda R_STUCK
 	and #STK_CON

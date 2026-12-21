@@ -401,7 +401,7 @@ fr_kf
 	clv
 	P_GTIA fr_g
 	.ifndef RIDTURN		; (the show bank, NOPIABK: a turn's reader drops it
-	tsx			; itself) START or fire held at the round's start
+	tsx			; itself) a console key held at the round's start
 	bne fr_gv		; (R_STUCK, read with bank 1 proved, RAMOK: the
 	lda R_STUCK		; flow-first plan's Task 14, F4): their group out, as
 	and #STK_CON		; GTIA's port failing (V clear: the keyboard and the
@@ -418,7 +418,7 @@ fr_g
 ; (the reader asks it again before it reads port A: F5). Bank 1 proved (S
 ; 0): X the groups read, as the show bank's below (the keyboard 4 unless a
 ; key was held at the round's start, the console keys 2 where their port
-; answers, V, and neither START nor fire was held, a stick 1 where the PIA
+; answers, V, and no console key was held, a stick 1 where the PIA
 ; answers and not both were held): fr_ql. Not proved: nothing goes on, and
 ; row 22 says why: NO RAM with every bank's row NO RAM (S, DDRB and DDRA
 ; $FF: read only with the PIA's probe passing, F5; the specific-diagnoses
@@ -505,7 +505,7 @@ fr_kc	SETDL fq_b1g
 ; information, C18's per-group rows with the stick a third way; show.asm's
 ; tick reads them): the keyboard (SPACE, T, F) unless a key was held at the
 ; round's start (R_STUCK); the console keys (START, SELECT, OPTION) where
-; their port answers and neither START nor fire was held (V); a stick
+; their port answers and none of the three was held (V); a stick
 ; (right, down, up) unless both were held (R_STKM $FF; never in the bad-PIA
 ; round, NOPIA: it reads none). X counts them, a bit each, and fr_ql/fr_qh
 ; give the set's fragment (show.asm's fq_*, text.txt's K3 lines: all three
