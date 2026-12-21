@@ -2573,7 +2573,7 @@ DTEXT = dict(mkdtext.lines((carttest.ROOT / 'src' / 'deadtest' / 'text.txt')
 K3B1, K3NORAM = DTEXT['DT_K3_B1'], DTEXT['DT_K3_NORAM']
 # the plain show's row 22 where it reads (romid/plain.asm; the three-ways plan's Task 5; sim.py
 # prints an arrow as ~), over K3SO; with POKEY out and bank 1 not proved, POKEYOUT
-PLAINGO = re.sub('[↑↓←→]', '~', DTEXT['DT_PLAIN_GO'])
+PLAINGO = re.sub('[↑↓←→]', '~', DTEXT['DT_PLAIN_OUTGO'])
 
 
 def keysrow(text):
@@ -5056,6 +5056,30 @@ CHECKS = {
     # reaches 100): every line on the plain show, the words still heard
     # (the voice probe's P_LINE times WSYNC on POKEY's 15 kHz clock, not on
     # VCOUNT: call C6), round after round
+    # The plain show's rows name only the ways read (rulings T4-2 and T5-2, the
+    # three-ways plan's Task 5: a display list for each set of ways, picked at
+    # the plain bank's entry; sim.py numbers a plain screen's text rows 0 the
+    # title, 1 the line, 2 and 3 the rows): VCOUNT stuck (the clock probe
+    # fails: every turn on the plain show), and: no RAM: NO GO (BANK 1) over
+    # the three ways' next round and screen off, no go-on way; GTIA out too:
+    # no START, SELECT or OPTION; the PIA out (the bad-PIA round's turns, bank
+    # 1 proved): no stick; a key held from power-on as well: the console keys
+    # alone; POKEY out with the RAM good: POKEY OUT: START/right=GO ON over
+    # SELECT/down, OPTION/up, no key; with no RAM: the notice (nothing read).
+    # Each FAILs on 07dfbe4's one pair for every line (START/right=GO ON
+    # (NEEDS BANK 1) over SELECT/down=TONES  OPTION/up=FLASH)
+    **{f'pl-rows-{k}': ('diag-cart-8mbit.car', m + NOPICK,
+                        [ever(r'^ 1\|OS \$[0-9A-F]{4} .*\n 2\|' + re.escape(ra) + r' *\n 3\|' + re.escape(rb) + ' *$', t)]
+                        + [never(r'^ 1\|OS \$[0-9A-F]{4} .*\n 2\|(?:.*(?:' + no + r')|.*\n 3\|.*(?:' + no + '))', t)])
+       for k, m, ra, rb, no, t in (
+           ('noram', ['--ram', '0', '--vcountstuck', '0'], K3B1, K3TF, 'GO ON', 40),
+           ('nogtia', BUS800 + ['--ram', '0', '--vcountstuck', '0', '--nogtia'], K3B1, 'T/~=TONES  F/~=FLASH',
+            'START|SELECT|OPTION', 40),
+           ('nopia', ['--nopia', '--vcountstuck', '0'], K3NPGO, 'T/SELECT=TONES  F/OPTION=FLASH', '~', 40),
+           ('key-held', ['--nopia', '--vcountstuck', '0', '--kb', '3F:0:999'],
+            'START=GO ON  SELECT=TONES  OPTION=FLASH', '', 'SPACE|/|~', 40),
+           ('nopokey', XL3 + ['--nopokey'], PLAINGO, K3SO, 'SPACE|  F/', 50),
+           ('nopokey-noram', XL3 + ['--nopokey', '--ram', '0'], POKEYOUT, '', 'START|SELECT|OPTION|~', 50))},
     'pl-vc0': ('diag-cart-8mbit.car', ['--ram', '0', '--vcountstuck', '0'],
                [plainshow(10, 220), rounds(2, 220),
                 said(chipline('PIA', 'OK'), ['pia', 'pass'], 220)]),
@@ -5168,7 +5192,8 @@ CHECKS = {
     # (F14's notice)
     **{f'pk-out-allheld{x}': ('diag-cart-8mbit.car', m + ['--nopokey'] + ALLHELD,
                               [('out', '!hand-over at', 150), rounds(2, 150),
-                               outcycle(c, 150, notice=None if 'noram' in x else PLAINGO)]
+                               outcycle(c, 150, notice=None if 'noram' in x else NOKEYS)]   # (with the RAM
+                              #   good every group is held or fails its probe: the plain rows' set with no way)
                               + ([(9, POKEYOUT)] if 'noram' in x else
                                  [(9, STARTKEY), ever(r'HELD: STK1$', 9.5)]))
        for x, m, c in (('', [], OUT800), ('-xl', XL3, OUTXL), ('-xe', XE3, OUTXE),
@@ -5773,19 +5798,19 @@ CHECKS = {
     # In the bad-PIA round's turns (the PIA's A0 stuck, bank 1 proved: the
     # turns from about 7.1 s), SELECT bouncing for 50 ms from 9 s (sim.py's
     # --conbounce: each CONSOL read the line the other way; a frame's first
-    # rdisp read down, its second up): never the hand-over (86fa147: GOON,
-    # the hand-over at 9.03 s on a 400/800). (Until the three-ways plan's
-    # Task 5 also the round again by 9.2 s: its reader's one CONSOL read a
-    # frame, after the kernel's P_GTIA's nine, meets the bounce's up phase in
-    # each of its three frames here, so the tap is not seen: a contact that
-    # bounces for 50 ms and stays up is no press; static_inputs holds that
-    # every WAYS3 reads CONSOL once, and 3w-D7g-tones-con that SELECT there
-    # is the next round.)
+    # rdisp read down, its second up): the round again (DEADBK), never the
+    # hand-over (86fa147: GOON, the hand-over at 9.03 s on a 400/800).
+    # Since the three-ways plan's Task 5 the reader (romid/rkeys.asm) reads
+    # CONSOL once a frame, after the kernel's P_GTIA's nine reads, so the
+    # bounce's other phase (--conbounce's UP: up at the first read) is the
+    # one whose tenth read, the reader's, is down: the round again by 9.2 s
+    # from that one read; a reader that looked again would find it up and
+    # take neither way or the wrong one.
     # (OPTION's bounce can't show it: its second look was the read after
     # next, down again; a release between the reads is static_inputs' case)
     **{f'in-bounce-select{x}': ('diag-cart-8mbit.car',
-                                m + ['--piaa0', '0', '--conbounce', 'SELECT:9:50'] + NOPICK,
-                                [('out', '!hand-over at', 20)])
+                                m + ['--piaa0', '0', '--conbounce', 'SELECT:9:50:UP'] + NOPICK,
+                                [('out', '!hand-over at', 20), rounds(1, 9.2)])
        for x, m in (('', []), ('-xl', XL3))},
     # ... SELECT held so with no RAM: the turns go on (SELECT acts on a
     # fresh press only), every line of the round shown, the rounds come
@@ -8417,7 +8442,8 @@ def static_pia_writes(table):
     bank (rd_v's, before a turn speaks: Task 8; the kernel's row 21, which
     names the sticks' ways only where it passes: the three-ways plan's Task
     5), the turns' key reader's bank (RIDKB: each turn's copy, before port
-    A) and every plain bank (each of its three looks: Task 5), the console bank (its
+    A) and every plain bank (its rows' pick at the entry and its look: Task
+    5), the console bank (its
     routing: Task 8; twice since Task 11, the round's start with POKEY's
     probes failed taking its own way, cb_pk, the results page), and, in
     framemac.asm's OVERVOLT (over-voltage's fresh
@@ -8493,7 +8519,7 @@ def static_pia_writes(table):
               f"dead{syms.get('SPKBK2')}": 4,
               f"dead{syms.get('CONBK')}": 3, f"dead{syms.get('RIDSP')}": 2,
               **{t: 3 for t in turns}, f'dead{pia_turn}': 4,
-              f"dead{syms.get('RIDKB')}": len(turns), **{f'dead{b}': 3 for b in plains}}
+              f"dead{syms.get('RIDKB')}": len(turns), **{f'dead{b}': 2 for b in plains}}
     odd = {s: k for s, k in pfn.items() if k != want_n.get(s)}
     if odd:
         bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), four '
@@ -8503,8 +8529,8 @@ def static_pia_writes(table):
                    f"and spk_k's sticks: the flow-first plan's Task 13), three times in "
                    f"the show bank (the kernel's OVERVOLT, spk_n, tick's sticks: Task 13), "
                    f"three in each display bank (the kernel's OVERVOLT and row 21, "
-                   f"rd_v), once a turn in the reader's bank, three times in a plain bank (its "
-                   f"looks: the three-ways plan's Task 5), three times in the "
+                   f"rd_v), once a turn in the reader's bank, twice in a plain bank (its rows' "
+                   f"pick and its look: the three-ways plan's Task 5), three times in the "
                    f"console bank (the routing, the verdict's OVERVOLT, and the results "
                    f"page's way, cb_pk: the flow-first plan's Task 11) and the PIA turn's "
                    f'(its check too)')
@@ -8704,8 +8730,9 @@ def static_inputs(table):
     looks once went straight to handover, so a GTIA lost between two of
     spk_k's looks went on on the bus's START).
     A turn's three ways (the three-ways plan's Task 5: lineshow.asm's WAYS3,
-    in the reader's bank, RIDKB, once a turn, and in a plain bank, once a
-    look): GTIA's answer comes to the reader's bank in V from the display
+    in the reader's bank, RIDKB, once a turn, and in a plain bank, once: its
+    look's, in a counted loop; its rows' pick at the entry reads no input,
+    the probes alone): GTIA's answer comes to the reader's bank in V from the display
     bank's frame, so each display bank reaches its rdisp only with V known,
     and set only with G; the reader's bank is walked from $A003 with V clear
     and with V set and G; a plain bank's look forgets every fact at its
@@ -8840,9 +8867,9 @@ def static_inputs(table):
                 if to in code and (to, s) not in seen:
                     seen.add((to, s))
                     todo.append((to, s))
-    if w3s != len(turnbks) + 3 * len(plainbanks()):
-        bad.append(f"{w3s} WAYS3s, not one a turn in the reader's bank and three in each plain bank "
-                   f'({len(turnbks)} + 3 x {len(plainbanks())})')
+    if w3s != len(turnbks) + len(plainbanks()):
+        bad.append(f"{w3s} WAYS3s, not one a turn in the reader's bank and one in each plain bank "
+                   f'({len(turnbks)} + {len(plainbanks())})')
     print(f'the dead banks read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA only after their probe on '
           f'every path, at that frame or look (Task 13; KBCODE with them: Task 4; C7\'s look and the key '
           f'it took, LIVE\'s digits and the beeps\' looks behind their masks and Y bit 7 as they are, a '

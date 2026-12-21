@@ -62,8 +62,8 @@ T_HOLD	= 47099			; and after them, the hold: ~3 s
 	icl 'probe.asm'		; (macros: P_FRAME, P_TIMER, P_POKEY0, P_LINE; the
 				; PIA turn's P_PIAF, the POKEY turn's: chips.asm)
 	icl 'lineshow.asm'	; (C_NONE, PMCOL; KSETUP, KTIMER, KBEAT)
-	.if RIDPOFF>=64		; (bit 6 of the plain bank's Y is its count's)
-	.error "turn.asm: the turn's lines' place in its plain bank, RIDPOFF: under 64"
+	.if [PLN>16] .or [RIDPOFF>=PLN]	; (a plain bank's Y: bits 0-3 the line)
+	.error "turn.asm: a plain bank's lines, PLN: 16 at most, and RIDPOFF under it"
 	.endif
 	icl 'console.asm'
 	icl 'kinds.asm'		; (the tune's kinds and V16_*: the PIA's code,
@@ -197,23 +197,33 @@ rs_nc	lda #C_RED		; the line shows: the border's status again (the
 rs_h	KTIMER T_HOLD
 	jmp frame
 
-; rs_pl: the plain show: to this turn's plain bank (RIDPB, build/rtext.asm;
-; romid/plain.asm) with Y the line's number there, RIDPOFF + r (a plain
-; bank holds several turns' lines), bit 7 as it is (the hold). It shows the
-; line for its counted time and comes back to rid_in with Y = $40 + r, or
-; $C0 + r after the hold. (RIDPOFF + r is under 64, build.py's PLAINMAX:
-; the sum never reaches bit 6, the plain bank's count's, nor bit 7, which
-; stays as it was.) The kernel's fresh bit (rdisp: Y bit 6) goes out first:
-; the plain show takes its ways as read, and the way back's bit 6 is the
-; plain bank's own ($40 + r).
+; rs_pl: the plain show: to line r's plain bank (romid/plain.asm) with Y its
+; number there, g, bit 7 as it is (the hold). The plain banks hold PLN lines
+; each, the turns' one after another (build.py's plain_banks: since the
+; three-ways plan's Task 5 a line has a display list for every set of ways,
+; and a turn's lines no longer fit one bank): this turn's first line is line
+; RIDPOFF of bank RIDPB, and its lines run on into the banks after it
+; (build/rtext.asm), so the bank is counted up from there, PLN lines a bank
+; (a loop of four turns at most: SBC with the carry set takes PLN exactly,
+; and ADC with it clear gives the last back). It shows the line for its
+; counted time and comes back to rid_in with Y = $40 + r, or $C0 + r after
+; the hold. The kernel's fresh bit (rdisp: Y bit 6) goes out first: the
+; plain show takes its ways as read, and the way back's bit 6 is the plain
+; bank's own ($40 + r).
 rs_pl	tya
-	and #$BF
-	.if RIDPOFF
+	and #$3F
 	clc
 	adc #RIDPOFF
-	.endif
-	tay
-	ldx #RIDPB
+	ldx #RIDPB-1
+	sec
+rs_pb	inx
+	sbc #PLN
+	bcs rs_pb
+	adc #PLN
+	cpy #$80
+	bcc rs_pg
+	ora #$80
+rs_pg	tay
 	jmp XBANK
 
 ; rdisp: after each frame (frame.asm): the keys, in the reader's bank

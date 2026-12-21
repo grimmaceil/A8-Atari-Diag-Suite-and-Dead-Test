@@ -574,6 +574,12 @@ ho_gt	sta $D000,x
 	.endif
 	:15 dta 0		; (blank: a row that starts inside the last line)
 	.endif
+	.ifdef RIDPLAIN		; (a plain bank: five of its rows' lines, build.py's
+	icl '../../build/ptext2.asm'	; PLAINTAIL: the three-ways plan's Task 5)
+	.if *>$BF00
+	.error "a plain bank's lines after its font: past $BEFF"
+	.endif
+	.endif
 	.ifdef RIDTURN		; (a turn's display bank: the same, build.py's
 	icl '../../build/dtextrid2.asm'	; TURNTAIL: the three-ways plan's Task 5)
 	.if *+15>$BF00

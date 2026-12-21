@@ -77,14 +77,16 @@ K3     S.     →=GO ON  ↓=TONES  ↑=FLASH
 K3     NORAM. NO RAM
 K3     B1.    NO GO (BANK 1)
 K3     NONE.  NO KEYS: IT GOES ON BY ITSELF
-# The plain show's rows 22 and 23 (romid/plain.asm; the three-ways plan's
-# Task 5): PLAIN GO over K3 SO, one pair for every plain line (a list in ROM
-# that ANTIC runs by itself: no row picked a frame): the console keys' and
-# the sticks' ways, which it reads with POKEY out too; go on only with bank
-# 1 proved, and the row says so; the keyboard's ways (SPACE, T, F) are read
-# as well where POKEY and its timer 2 answer, and not named. With POKEY out
-# and bank 1 not proved it reads none: KEYS OUT. The plain banks' only
-PLAIN  GO.    START/→=GO ON (NEEDS BANK 1)
+# The plain show's rows under its line (romid/plain.asm; the three-ways
+# plan's Task 5, ruling T5-2): the K3 lines above, picked at the plain bank's
+# entry by the ways read then (build.py's PLAINSETS: a display list a set for
+# every line, since ANTIC runs it by itself); with bank 1 not proved B1 over
+# the next round's and the screen off's ways (the stick's, the console
+# keys' and the keyboard's alone start inside S, C and K); with POKEY out
+# and bank 1 not proved, where it reads none, KEYS OUT; and with POKEY out
+# and bank 1 proved this line over K3 SO: the keyboard is not read, and the
+# row says why. The plain banks' only
+PLAIN  OUTGO. POKEY OUT: START/→=GO ON
 # v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
 # is blank there: the ROM phase), but the standalone's image still holds the
 # line: taking it out moves its bytes

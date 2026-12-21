@@ -263,14 +263,18 @@ The other chips' faults (the dead test's chip checks):
                            before): a chip that goes out after the suite's
                            RAM test, so a random CONSOL can't press START
                            first (the cartridge's chip probes, FX5)
-  --conbounce KEY:SECS:MS  a console key's contact bouncing (START, SELECT
+  --conbounce KEY:SECS:MS[:UP]
+                           a console key's contact bouncing (START, SELECT
                            or OPTION): for MS ms from SECS, each CONSOL read
                            finds its line the other way from the read
                            before (down first), so two reads a few cycles
                            apart disagree; after, as --con has it (the
                            flow-first plan's Task 14, review I1: rdisp took a
                            SELECT down at one read and up at the next for a
-                           go-on press)
+                           go-on press). UP: the first read finds it up (the
+                           other phase: a reader's one read a frame after
+                           P_GTIA's nine then finds it down: the three-ways
+                           plan's Task 5)
   --joybounce PORT:MS      a worn stick in port PORT (1 or 2), as the fault
                            core's: a pressed contact (--joy) opens at
                            random, each of the port's four lines for itself,
@@ -2623,9 +2627,9 @@ def _main():
                     help='as --nopia from SECS seconds on (the PIA answers before)')
     ap.add_argument('--nogtiaat', type=float, default=None, metavar='SECS',
                     help='as --nogtia from SECS seconds on (GTIA answers before)')
-    ap.add_argument('--conbounce', default=None, metavar='KEY:SECS:MS',
+    ap.add_argument('--conbounce', default=None, metavar='KEY:SECS:MS[:UP]',
                     help="a console key's contact bouncing: for MS ms from SECS each CONSOL "
-                    'read finds its line flipped from the read before (down first)')
+                    'read finds its line flipped from the read before (down first; UP: up first)')
     ap.add_argument('--joybounce', default=None, metavar='PORT:MS',
                     help='a worn stick in port PORT (1 or 2): a pressed contact opens at random, '
                     'the choice new every MS ms (a power of two, 1 to 128); it never presses by itself')
@@ -2918,9 +2922,11 @@ def _main():
     if a.kbdead:
         hw.keys.clear()                    # (--key's)
     if a.conbounce:
-        key, at, ms = a.conbounce.split(':')
+        key, at, ms, *up = a.conbounce.split(':')
+        if up not in ([], ['UP']):
+            ap.error('--conbounce KEY:SECS:MS[:UP]')
         hw.conbounce = [to_line(at), to_line(at) + to_line(float(ms) / 1000),
-                        {'START': 1, 'SELECT': 2, 'OPTION': 4}[key.upper()], 0]
+                        {'START': 1, 'SELECT': 2, 'OPTION': 4}[key.upper()], len(up)]
     if a.piareset == 'real':               # (the docstring: a cartridge's power-on;
         if car is None:                    # a tape, a disk or a program starts as the OS
             ap.error('--piareset real: a .car only (a tape, a disk or an executable starts '

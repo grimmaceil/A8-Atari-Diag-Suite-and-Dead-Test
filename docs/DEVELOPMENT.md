@@ -338,7 +338,7 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   chips' bank and as test 2's (BB1 kept the count as it was), then the
   speaker's; since the flow-first plan's Task 18 test 7's bank (`SYSCBK`)
   takes the chips' bank's place in the count (35 banks since the ROM-loop
-  task's three read banks; 91 from Task 13's seventh plain bank to then). Bytes free: bank 1 541, bank 2 1,146,
+  task's three read banks, 50 since the three-ways plan's Task 5: the reader's bank and 14 plain banks more; 91 from Task 13's seventh plain bank to then). Bytes free: bank 1 541, bank 2 1,146,
   test 2's 612 before the font, test 7's 2,209 (Task 18: test 7 out of bank
   2, `chipchk` a page on here; 711, 29 and 868 after Task 17). (It
   moves with the word banks: the build prints its number, and every check
@@ -475,15 +475,15 @@ tail):
 | 24 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
 | 25 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
 | 26 | the turns' key reader's bank (`romid/rkeys.asm`, `RIDKB`: the three-ways plan's Task 5; what a turn's kernel show reads after each frame, a copy a turn, picked by A = the turn's number; 6,247 bytes) |
-| 27-33 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `RIDPLAIN`: XC0, XD8, XE0, XF0 one each, then OE0, 27 lines, OF0+ANT+GTI+PIA, 35, and OD8+POK, 29: seven since the flow-first plan's Task 13, the keys' `P_GTIA`s; six from BB1 to then; OD8's lines with OE0's until the three-ways plan's Task 5, whose rows 22 and 23 are 16 bytes a line more). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`: since BB2) |
-| 34-61 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 28 banks (22 before Task PO: each page's loop for each output, and each start's out rule; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 62 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 63 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 64 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 65 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 66 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
-| 67 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 36 with the reader's bank) |
-| 68-127 | free (60) |
+| 27-47 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `plain_banks`: the turns' lines in order, `PLAINLINES`, 11, to a bank, each line with a display list for every set of ways, `PLAINSETS`, 18: 21 banks since the three-ways plan's Task 5, ruling T5-2; seven before, the turns grouped by room). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`) |
+| 48-75 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 28 banks (22 before Task PO: each page's loop for each output, and each start's out rule; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
+| 76 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 77 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 78 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 79 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 80 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
+| 81 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 50 with the reader's bank and the 21 plain banks) |
+| 82-127 | free (46) |
 
 The ROM-loop task (branch `romloop`) freed 56 banks. The ROM phase's
 read banks held each ROM byte's read as its own three instructions,
@@ -509,7 +509,7 @@ with A = the unit's number there (XBANK keeps A): the end macros
 `RIDU_<next>` and `RIDB_<next>` where they loaded 0 and the next bank;
 the machine test's first unit is R0's unit 0, entered by RIDGO with A = 0
 as before. Test 1's self-check covers 35 banks (91 before): about 13 s
-shorter. A build for bench work can use a shorter ROM list
+shorter (50 banks since the three-ways plan's Task 5, about 3.5 s of it back). A build for bench work can use a shorter ROM list
 (`ATARI_ROMLIST=<file> python tools/mkromid.py`, then build; the
 whole list's tables back by running it again without it, byte for byte,
 before any commit or deploy).
@@ -3582,7 +3582,7 @@ before the hold).
       The console keys only: a plain bank writes nothing to the PIA.
       (Since the three-ways plan's Task 5 the look is `WAYS3`, the three
       ways with their probes, the PIA's too, in a loop of four turns
-      counted in Y's bits 6 and 7, and with bank 1 proved it goes on:
+      counted in Y's bits 4-7, and with bank 1 proved it goes on:
       [The turns' readers](#the-turns-readers-three-ways-the-three-ways-plans-task-5).)
     - **POKEY out** (the POKEY-out plan's Task P2): `pl_in` asks
       `P_POKEYOUT` first. Out: the line's other list (`pol`/`poh`: the
@@ -4115,7 +4115,7 @@ before the hold).
   it; `self-poke-plain` changes a byte of the last plain bank;
   the words are data; the "hello" is in the speech bank since BB1, so
   inside its CRC32): 35 banks with the suite's three since the ROM-loop
-  task (91 before: its 59 read banks are three now), the chips' bank
+  task, 50 since the three-ways plan's Task 5 (91 before: its 59 read banks are three now), the chips' bank
   (`CHIPBK`, D3's FX5: test 2's since BB1, 55 in this build, so read
   twice; test 7's in that place since Task 18),
   test 2's (`KBBK`, 55: D3's FX9) and the dead test's speaker bank
@@ -5161,8 +5161,8 @@ reads a chip"). BASIC and the game stay twice.
 ### The skip (the cartridge's count)
 
 Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 35 banks, about 8 s since the
-ROM-loop task; 91, about 20 s, before) stops at
+cartridge's count of its banks (`selfchk`, 50 banks, about 11.5 s, since the
+three-ways plan's Task 5; 35, about 8 s, from the ROM-loop task; 91, about 20 s, before) stops at
 START or fire, on a stick in port 1 or 2.
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
@@ -5969,41 +5969,63 @@ nothing.
   s), then `WAYS3` with its own probes: `P_POKEYQ` and `P_TIMER2` first
   (C5: no heartbeat there), their verdict in C across `P_GTIA` and the
   console keys (`P_TIMER2`'s SBC takes V); then `P_PIAF` and port A. The
-  look is 518 bytes, so not 12 copies: the count is Y's bits 6 and 7
-  (`PSNEXT`: four turns a loop; a plain bank's lines are under 64,
-  `PLAINMAX`), one loop for the line, two for the hold: three copies.
-  A press acts as read (no bit left for a fresh one); a look every 0.38 s
-  sees a 0.5 s tap. The old rule, a plain bank writes nothing to the PIA,
-  gave way to the standard probe (the plan's Step 3: Mike's list). A look
-  costs 1.5 ms with POKEY's timer running; on an XL/XE with POKEY out
-  8 ms (`P_TIMER2`'s 256 tries on a bus that reads $FF): 0.1 s a turn
-  (measured: the chips' turns 4.82 s, 4.73 pinned; a 400/800's bus fails
-  `P_POKEYQ` at its first read: 2 ms a turn, `pk-out`'s OD8 22.47 s,
-  22.46 on Task 4's build).
+  look is 518 bytes, so not 12 copies but one: the count is Y's bits 4-7
+  (`PSNEXT`; a plain bank's lines are under 16, `PLAINLINES`), and it
+  starts as the entry's Y: 0 for the line (four turns, to 4), 8 for
+  the hold (bit 7: eight turns, to the carry). A press acts as read
+  (nothing is kept across a look); a look every 0.38 s sees a 0.5 s tap.
+  The old rule, a plain bank writes nothing to the PIA, gave way to the
+  standard probe (the plan's Step 3: Mike's list). A look costs 1.5 ms
+  with POKEY's timer running; on an XL/XE with POKEY out 8 ms
+  (`P_TIMER2`'s 256 tries on a bus that reads $FF): 0.1 s a turn; a
+  400/800's bus fails `P_POKEYQ` at its first read: 2 ms a turn.
 - **POKEY out** (`pl_o`): with bank 1 proved the same looks (F14-2: START
   or right goes on, SELECT/down, OPTION/up; the keyboard stays unread: C5
-  fails on an empty bus at each look); with it not proved no look at all,
-  the old twelve counted turns and the notice (ruling T4-8).
+  fails on an empty bus at each look); with it not proved no look at all:
+  the counted turns and the notice (ruling T4-8).
 - **The rows.** A turn's kernel screen names the ways read now (ruling
   T4-2), by `frame.asm`'s row 21: `P_GTIA` (V), then `P_PIAF` (its answer
   in C), then, bank 1 proved, the groups as the show bank counts them
   (`fr_ql`), or, not proved, `NO RAM` / `NO GO (BANK 1)` over the next
   round's and the screen off's ways (`fr_nl`: six fragments, with or
   without the console keys and the sticks; `turn.asm`'s `fq_*`). The
-  lines are text.txt's K3 (`TURNLINES` before the font, K with 13 blanks
-  after it for the row that starts at its T; `TURNTAIL`, five, after the
-  font: no room taken). The plain show's display list is in ROM, one for
-  a line, so one pair serves every line: `PLAIN GO`, `START/→=GO ON
-  (NEEDS BANK 1)`, over K3 SO (16 bytes a line more); with POKEY out and
-  bank 1 not proved the second list, the notice. The old `KEYS` lines
-  (KEY, START, KEYNP, NONE, NORAM, B1) are gone from text.txt.
-- **Room** (bytes free before the font): the display banks as before
-  (XL/XE 634, OD8 2,535, OE0 and OF0 1,309, ANT 3,028, GTI 2,779, POK
-  2,032, PIA 2,337: their ASCII pages' alignment takes up the change);
-  the reader's bank 6,247 of 7,936; the plain banks 257 (the four XL/XE
-  ones and OF0+ANT+GTI+PIA; 826 before), OE0 1,189, OD8+POK 967: OD8's 14
-  lines moved from OE0's bank to POKEY's (41 lines no longer fit, 488
-  bytes over). One bank more: test 1's self-check counts 36.
+  lines are text.txt's K3 (`TURNLINES` before the font: NORAM's six bytes
+  right before BLANK, whose blanks are its row's rest; K and GO with
+  blanks after them for the rows that start inside; `TURNTAIL`, five,
+  after the font: no room taken). The old `KEYS` lines (KEY, START, KEYNP,
+  NONE, NORAM, B1) are gone from text.txt.
+- **The plain show's rows** (ruling T5-2: only the ways read, as the
+  kernel's). ANTIC runs a plain line's list by itself, and its jump back
+  must return to that line's own list, so nothing can be shared between
+  lines or picked a frame: every line has a list for each set of ways
+  (`PLAINSETS`, 18; 19 bytes: the title, the line, a blank row, the set's
+  two rows, the jump back; the rows sit under the line, since twelve
+  blank rows down to rows 22 and 23 would be 216 bytes a line more). The
+  set is picked once, at the bank's entry (`pl_in` to `pl_set`), by the
+  look's own probes and rules, their answers in Y's bits 4-6 (free there):
+  the keyboard (`P_POKEYQ`, `P_TIMER2`), the console keys (`P_GTIA`), a
+  stick (`P_PIAF`), each not with its group held at the round's start,
+  and 8 with bank 1 proved; `plset` and `pll`/`plh` give the list. Sets
+  0-7 (bank 1 not proved) are `NO GO (BANK 1)` over the next round's and
+  screen off's ways (no go-on way named; the plain show says NO GO (BANK
+  1) with no RAM anywhere too: it reads no store), 8-15 the kernel's
+  eight; 16 the notice (POKEY out, bank 1 not proved: nothing read); 17
+  `POKEY OUT: START/→=GO ON` over `SELECT/↓=TONES  OPTION/↑=FLASH` (POKEY
+  out, bank 1 proved, the console keys and a stick read: V carries "POKEY
+  out" over the pick; with one of those two out as well the set is the
+  K-less one of 8-15, without the words POKEY OUT). A chip that fails
+  between the pick and a look is not read at that look; its ways stay
+  named until the next entry (twice a turn). A line is 40 + 18 x 19 + 36
+  bytes, 418: 11 to a bank (`PLAINLINES`), the turns' lines one after
+  another, so a turn's lines run across two to four banks and its display
+  bank counts up to the right one (`rs_pl`: `RIDPB`, `RIDPOFF`, a loop of
+  SBC `PLN`). 21 plain banks (7 before): ruling T5-2 reckoned about 8
+  more; with the bank's code (1.5K) beside the lists it is 14.
+- **Room** (bytes free before the font): the XL/XE display banks 634 (as
+  before), OD8 2,547, OE0 and OF0 1,349, ANT 3,040, GTI 2,819, POK 2,032,
+  PIA 2,365; the reader's bank 6,247 of 7,936; each plain bank 168 (five
+  of its rows' lines sit after its font). Fifteen banks more in all: test
+  1's self-check counts 50 (35), about 3.5 s longer; 46 banks free (61).
 - **Times.** A turn's kernel timeline is BASE's to 0.01 s (`rid-hold`'s
   bank log against 5b3d99a's, 152 bank changes: the hold 14.66-17.69 s on
   both). The checks `rid-hold`, `ridx-hold`, `rid-hold-option` and
@@ -6025,7 +6047,7 @@ nothing.
   `3w-D7g-tones-con`, `3w-D8g-on-con`, `3w-D8g-noalias`,
   `3w-D8g-flash-key` FAIL, and `--static` twice (`P_PIAF`'s banks; port A
   read with no P); `FNACT` without its RAMOK: `3w-D7-nogo`, `3w-D8-nogo`.
-  `--static`: `PIA_SITES` (`WAYS3`'s `P_PIAF` and its W10), `static_inputs`
+  `--static`: `PIA_SITES` (`WAYS3`'s `P_PIAF` and its W10; a plain bank's pick's), `static_inputs`
   (V carried to the reader's bank: each display bank reaches `rdisp` with
   V known, and set only with G; a plain look forgets its facts at each
   counted turn; each `WAYS3` reads CONSOL, PORTA, SKSTAT and KBCODE once:
@@ -6033,7 +6055,14 @@ nothing.
   reader). `deadtest.py`'s own: the turns' rows (`turnkeys(K3NORAM)`,
   `K3B1`), `outcycle()`'s notice (`PLAINGO` with the RAM good),
   `pk-out-start` and `pk-late-pass-xl` (START in a POKEY-out turn goes on
-  now), `pk-late-pass*`'s row.
+  now), `pk-late-pass*`'s row; `pl-rows-*` (the plain show's rows: no RAM,
+  GTIA out, the PIA out, a key held with it, POKEY out with the RAM good
+  and with none: each the set's two rows and none of the ways not read;
+  each FAILs on the build with one pair for every line); `in-bounce-select`
+  (`--conbounce SELECT:9:50:UP`: the phase whose tenth CONSOL read of a
+  frame, the reader's one, is down: the round again by 9.2 s; a reader
+  with I1's fault, a second read to tell which and on when neither, hands
+  over there: the check and `--static` FAIL, a mutant).
 
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 

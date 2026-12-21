@@ -514,7 +514,7 @@ def build_car(fast):
     last plain bank: every program bank of the dead test and its ROM phase
     (DEADN + RIDN; the word banks after them are data, not counted). The
     plain banks (the flow-first plan's Task 10: the ROM phase's last,
-    RIDPLAIN; each with its CRC32 in its tail as every dead bank, mkcar.py)
+    plain_banks(); each with its CRC32 in its tail as every dead bank, mkcar.py)
     are counted since the bank-budget study's BB2, the task that took six
     banks out of the ROM phase (the go bank: one for the seven ROM turns'
     first steps, rid_layout): six out, six in, so DEADCODE stayed 84, the
@@ -522,8 +522,12 @@ def build_car(fast):
     looks of the fourteen checks that are timed after the self-check
     (deadtest.py's self-*, game-*, ho-gtiadead-final; carttest.py's
     t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl). The flow-first
-    plan's Task 13 made the plain banks seven (RIDPLAIN, below): DEADCODE
-    85, the count 91, one bank's time more (the bench passed with it).
+    plan's Task 13 made the plain banks seven: DEADCODE
+    85, the count 91, one bank's time more (the bench passed with it). The
+    three-ways plan's Task 5 added the turns' key reader's bank and made
+    the plain banks 21 (a display list for every line and set of ways):
+    fifteen banks, about 3.5 s more: the checks timed after the self-check
+    move by that.
     Since BB1 the chips' bank is test 2's (CHIPBK = KBBK): the self-check
     read that bank twice until Task 18, which reads test 7's bank (SYSCBK)
     in its second slot.
@@ -695,27 +699,38 @@ RIDCON = 'conbank.asm'
 # bank, RIDKB.
 RIDKEYS = 'romid/rkeys.asm'
 # The plain banks (src/deadtest/romid/plain.asm, by main.asm with RIDPLAIN:
-# the flow-first plan's Task 10): the plain show of each group of turns'
-# lines (plain_asm: build/ptext.asm), after the console bank, RIDPB_<n>.
-# The groups by room: a line is its 40 bytes, its display list and four
-# table bytes, and an XL/XE turn has 35 lines; POKEY's turn has 15 (its
-# parts: the specific-diagnoses plan's Task D2). Six banks since the
-# bank-budget study's BB1 (seven before: OD8+OE0, OF0+ANT+GTI, POK+PIA):
-# OD8+OE0+ANT+GTI 46 lines, OF0+POK+PIA 45. (A turn can't be split between
-# two: OE0+OF0 together is about 50 bytes over.) Seven since the flow-first
-# plan's Task 13: the plain show's keys read the console after its probe
-# (lineshow.asm's PS_KEYS: P_GTIA, twelve copies, about 400 bytes a bank),
-# and OD8+OE0+ANT+GTI no longer fit (about 260 bytes over): OD8+OE0 41
-# lines, OF0+ANT+GTI+PIA 35, POK 15 (a bank move: banks are free). Since
-# the three-ways plan's Task 5 a line's first list has rows 22 and 23 too
-# (16 bytes a line more: the ways the plain show reads), and OD8+OE0's 41
-# lines no longer fit (488 bytes over): OD8's 14 moved to POK's bank (OE0
-# 27, OF0+ANT+GTI+PIA 35, OD8+POK 29: a move, no bank more; 35 lines fit).
-RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OE0'], ['OF0', 'ANT', 'GTI', 'PIA'],
-            ['OD8', 'POK']]
-RIDPLAINSRC = 'romid/plain.asm'     # (a line: 40 + 36 + 35 + 6 bytes with POKEY out's list)
-PLAINMAX = 64                   # a plain bank's lines: Y is the line, bits 6 and 7 its show's
-#                                 count of looks (romid/plain.asm; bit 7 the hold at its entry)
+# the flow-first plan's Task 10): the plain show of the turns' lines
+# (plain_asm: build/ptext.asm), after the reader's bank, RIDPB_<n>. Since the
+# three-ways plan's Task 5 (ruling T5-2: the plain show's rows name only the
+# ways read now, as a turn's kernel screen's; ANTIC runs the list by itself,
+# so no row is picked a frame) every line has a display list for each set of
+# ways (PLAINSETS: 18), picked at the bank's entry: a line is its 40 bytes
+# and 18 lists of 19 and their 36 table bytes, 418, and PLAINLINES of them
+# fit a bank beside its code and its rows' 19 lines (five after its font). So the lines are packed
+# PLAINLINES to a bank in the turns' order, a turn's across two to four
+# banks (turn.asm's rs_pl counts on from its first: RIDPB, RIDPOFF):
+# 21 banks (7 before: a list a line and POKEY out's, the turns grouped by
+# room; banks are free).
+PLAINLINES = 11                 # a plain bank's lines: Y's bits 0-3 are the line there (under 16),
+#                                 4-7 its show's count of looks (romid/plain.asm)
+RIDPLAINSRC = 'romid/plain.asm'
+# A set of ways: its rows 22 and 23, by romid/plain.asm's pick: bit 3 bank 1
+# proved (a go-on way is named only then: R31), 2 the keyboard read (POKEY
+# and its timer 2 answer, no key held at the round's start), 1 the console
+# keys (GTIA's port answers, START and fire not held), 0 a stick (the PIA's
+# probe passes, not both held); 16 POKEY out with bank 1 not proved (nothing
+# read: ruling T4-8), 17 POKEY out with bank 1 proved and the console keys
+# and a stick read. A row: text.txt's line and the column it starts at.
+PLAINROWS = {'BL': ('DT_BLANK', 0), 'GO': ('DT_K3_GO', 0), 'TF': ('DT_K3_TF', 0), 'KC': ('DT_K3_KC', 0),
+             'KCTF': ('DT_K3_KCTF', 0), 'KS': ('DT_K3_KS', 0), 'K': ('DT_K3_K', 0), 'G6': ('DT_K3_GO', 6),
+             'SO': ('DT_K3_SO', 0), 'C': ('DT_K3_C', 0), 'S': ('DT_K3_S', 0), 'NONE': ('DT_K3_NONE', 0),
+             'B1': ('DT_K3_B1', 0), 'KS15': ('DT_K3_KS', 15), 'K13': ('DT_K3_K', 13), 'C13': ('DT_K3_C', 13),
+             'S9': ('DT_K3_S', 9), 'OUT': ('DT_KEYS_OUT', 0), 'OUTGO': ('DT_PLAIN_OUTGO', 0)}
+PLAINSETS = [('B1', 'BL'), ('B1', 'S9'), ('B1', 'C13'), ('B1', 'SO'),          # not proved: -, S, C, CS
+             ('B1', 'K13'), ('B1', 'KS15'), ('B1', 'KCTF'), ('B1', 'TF'),      # K, KS, KC, KCS
+             ('NONE', 'BL'), ('S', 'BL'), ('C', 'BL'), ('G6', 'SO'),           # proved: -, S, C, CS
+             ('K', 'BL'), ('KS', 'BL'), ('KC', 'KCTF'), ('GO', 'TF'),          # K, KS, KC, KCS
+             ('OUT', 'BL'), ('OUTGO', 'SO')]                                   # POKEY out
 
 
 def rgo(macro, t, r):
@@ -776,7 +791,7 @@ def rid_layout(deadbk):
     program banks, before the word banks): each built turn's display bank,
     in turn order, then the read banks (mkrread.chains(RIDREAD)), then the
     speech bank, then the console bank, then the turns' key reader's bank,
-    then the plain banks (RIDPLAIN's groups), as [(bank, turn, None)], [(bank,
+    then the plain banks (plain_banks()), as [(bank, turn, None)], [(bank,
     read bank name, its source)], [(bank, 'SP', RIDSPEECH)], [(bank,
     'CON', RIDCON)], [(bank, 'RK', RIDKEYS)] and [(bank, 'PL<n>', RIDPLAINSRC)]
     in one list; and the build
@@ -795,9 +810,7 @@ def rid_layout(deadbk):
     banks.append((ridbk + len(banks), 'SP', RIDSPEECH))
     banks.append((ridbk + len(banks), 'CON', RIDCON))
     banks.append((ridbk + len(banks), 'RK', RIDKEYS))
-    if sorted(t for g in RIDPLAIN for t in g) != sorted(shown):
-        sys.exit('rid_layout: RIDPLAIN: each turn in one plain bank')
-    banks += [(ridbk + len(banks) + i, f'PL{i}', RIDPLAINSRC) for i in range(len(RIDPLAIN))]
+    banks += [(ridbk + len(banks) + i, f'PL{i}', RIDPLAINSRC) for i in range(len(plain_banks()))]
     syms = {'RIDBK': ridbk, 'RIDN': len(banks), 'RIDRB': rb, 'RIDTN': len(RIDTURNS)}
     for n, t, src in banks:
         if src is None:
@@ -838,67 +851,78 @@ def rid_lines(turn):
     return e
 
 
+def plain_banks():
+    """The plain banks' lines: [[(turn, r)]], every built turn's lines in the
+    turns' order, PLAINLINES to a bank."""
+    rows = [(t, r) for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD
+            for r in range(len(rid_lines(t)))]
+    return [rows[i:i + PLAINLINES] for i in range(0, len(rows), PLAINLINES)]
+
+
 def plain_at(turn):
-    """Turn turn's place in the plain banks (RIDPLAIN): (its group's
-    number, its first line's number there: the lines of the turns before
-    it in the group)."""
-    for i, group in enumerate(RIDPLAIN):
-        if turn in group:
-            return i, sum(len(rid_lines(t)) for t in group[:group.index(turn)])
-    sys.exit(f'plain_at: turn {turn} is in no plain bank (RIDPLAIN)')
+    """Turn turn's place in the plain banks: (its first line's bank's number
+    there, that line's number in it); its other lines follow, on into the
+    next banks (turn.asm's rs_pl)."""
+    return next((n, b.index((turn, 0))) for n, b in enumerate(plain_banks()) if (turn, 0) in b)
 
 
-def plain_asm(n, tb):
+PLAINTAIL = ('KS15', 'K13', 'C13', 'S9', 'OUTGO')   # the rows' lines after a plain bank's font
+
+
+def plain_asm(n, tb, tail=False):
     """Plain bank n's lines as MADS source (build/ptext.asm; romid/
-    plain.asm shows them): for each line of each of its turns (RIDPLAIN[n],
-    in order: line g), its 40 bytes of screen codes (no line across a 4K
-    boundary: ANTIC's memory-scan counter) and its display list (none
+    plain.asm shows them): the rows 22 and 23 of every set of ways
+    (PLAINROWS: PR_<row>, 40 bytes each), then for each of its lines (line
+    g) its 40 bytes of screen codes (no line across a 4K boundary: ANTIC's
+    memory-scan counter) and a display list for each set (PLAINSETS; none
     across a 1K boundary: its display-list counter): three blank-line
-    groups, the title row (main.asm's scr), eight blank rows, the line in
-    row 9, twelve blank rows, rows 22 and 23, the ways the plain show reads
-    (pkway: text.txt's PLAIN GO over its K3 SO; the three-ways plan's Task
-    5), and the jump back to its own start; and a second list, for POKEY
-    out with bank 1 not proved, where it reads none (the POKEY-out design's
-    D5; ruling T4-8): the same with row 22's notice alone (text.txt's KEYS
-    OUT, pkout: the bank's own copy). Then the tables by g: pll
-    and plh (the list's address), pol and poh (the POKEY-out list's), plb
-    (the turn's display bank: tb) and plr (the line's number there, r)."""
+    groups, the title row (main.asm's scr), the line, a blank row, the
+    set's two rows, and the jump back to its own start (19 bytes; the rows
+    sit under the line, not in rows 22 and 23: twelve blank rows more would
+    be 216 bytes a line). With tail the rows' lines that sit after the
+    bank's font (PLAINTAIL: build/ptext2.asm, no room taken before it), alone.
+    Then the tables: pll and plh, the
+    list's address by set * PLAINLINES + g for sets 0-15 (plset: a set's
+    place there), plnl/plnh and plol/ploh by g for sets 16 and 17, and by g
+    plb (the turn's display bank: tb) and plr (the line's number there, r)."""
     import mkdtext
     dt = dict(mkdtext.lines((ROOT / 'src' / 'deadtest' / 'text.txt').read_text(encoding='utf-8')))
-    notice = dt['DT_KEYS_OUT']
+    lines = plain_banks()[n]
     out = [f"; made by build.py (plain_asm) from src/deadtest/romtext.txt: plain bank {n}'s "
-           f"lines (turns {', '.join(RIDPLAIN[n])}); do not edit",
-           '\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', 'pkout',
-           "\tdta d'" + notice + "'", f'\t:{40 - len(notice)} dta 0',
-           '\t.if [*&$FFF]+80>$1000', '\t.align $1000', '\t.endif', 'pkway']
-    for way in (dt['DT_PLAIN_GO'], dt['DT_K3_SO']):
-        out += ['\tdta ' + mkdtext.dta(way), f'\t:{40 - len(way)} dta 0']
-    rows = []                          # (list label, display bank, r)
-    for t in RIDPLAIN[n]:
-        for r, (_, text) in enumerate(rid_lines(t)):
-            out += ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', f'PT_{t}_{r:02d}']
-            if text:
-                out.append("\tdta d'" + text.replace("'", "''") + "'")
-            if 40 - len(text):
-                out.append(f'\t:{40 - len(text)} dta 0')
-            rows.append((f'PA_{t}_{r:02d}', f'PT_{t}_{r:02d}', tb[t], r))
-    if len(rows) > PLAINMAX:
-        sys.exit(f'plain_asm: plain bank {n}: {len(rows)} lines, Y holds {PLAINMAX}')
-    for pa, pt, _, _ in rows:
-        out += ['\t.if [*&$3FF]+36>$400', '\t.align $400', '\t.endif',
-                f'{pa}\tdta $70,$70,$70,$42,a(scr)', '\t:8 dta $70',
-                f'\tdta $42,a({pt})', '\t:12 dta $70', f'\tdta $42,a(pkway),$02,$41,a({pa})']
-    for pa, pt, _, _ in rows:          # (POKEY out's: PB_<T>_<r>)
-        pb = 'PB' + pa[2:]
-        out += ['\t.if [*&$3FF]+35>$400', '\t.align $400', '\t.endif',
-                f'{pb}\tdta $70,$70,$70,$42,a(scr)', '\t:8 dta $70',
-                f'\tdta $42,a({pt})', '\t:12 dta $70', f'\tdta $42,a(pkout),$41,a({pb})']
-    for name, vals in (('pll', [f'<{r[0]}' for r in rows]), ('plh', [f'>{r[0]}' for r in rows]),
-                       ('pol', [f'<PB{r[0][2:]}' for r in rows]),
-                       ('poh', [f'>PB{r[0][2:]}' for r in rows]),
-                       ('plb', [str(r[2]) for r in rows]), ('plr', [str(r[3]) for r in rows])):
+           f"lines ({', '.join(f'{t} {r}' for t, r in (lines[0], lines[-1]))}); do not edit",
+           f'PLN	= {PLAINLINES}']
+
+    def text(label, body):
+        o = ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', label]
+        if body:
+            o.append('\tdta ' + mkdtext.dta(body))
+        if 40 - len(body):
+            o.append(f'\t:{40 - len(body)} dta 0')
+        return o
+    if tail:
+        return '\n'.join(x for row in PLAINTAIL
+                         for x in text(f'PR_{row}', dt[PLAINROWS[row][0]][PLAINROWS[row][1]:])[3:]) + '\n'
+    for row, (label, col) in PLAINROWS.items():
+        if row not in PLAINTAIL:
+            out += text(f'PR_{row}', dt[label][col:])
+    for g, (t, r) in enumerate(lines):
+        out += text(f'PT_{g}', rid_lines(t)[r][1])
+    for g in range(len(lines)):
+        for s, (a, b) in enumerate(PLAINSETS):
+            out += ['\t.if [*&$3FF]+19>$400', '\t.align $400', '\t.endif',
+                    f'PL_{g}_{s}\tdta $70,$70,$70,$42,a(scr),$42,a(PT_{g}),$70',
+                    f'\tdta $42,a(PR_{a}),$42,a(PR_{b}),$41,a(PL_{g}_{s})']
+    tabs = [('pll', '<', [(g, s) for s in range(16) for g in range(PLAINLINES)]),
+            ('plh', '>', [(g, s) for s in range(16) for g in range(PLAINLINES)]),
+            ('plnl', '<', [(g, 16) for g in range(len(lines))]), ('plnh', '>', [(g, 16) for g in range(len(lines))]),
+            ('plol', '<', [(g, 17) for g in range(len(lines))]), ('ploh', '>', [(g, 17) for g in range(len(lines))])]
+    for name, part, cells in tabs:      # (a short last bank: its missing lines' cells 0, never read)
+        vals = [f'{part}PL_{g}_{s}' if g < len(lines) else '0' for g, s in cells]
         out += [(name if i == 0 else '') + '\tdta ' + ','.join(vals[i:i + 8])
                 for i in range(0, len(vals), 8)]     # (8 to a line: MADS's line length)
+    out += ['plset\tdta ' + ','.join(str(s * PLAINLINES) for s in range(16)),
+            'plb\tdta ' + ','.join(str(tb[t]) for t, _ in lines),
+            'plr\tdta ' + ','.join(str(r) for _, r in lines)]
     return '\n'.join(out) + '\n'
 
 
@@ -906,14 +930,15 @@ NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (
 # A ROM-phase turn's screen (the flow-first plan's Task 9, call C9: the
 # title, its line, row 20's over-voltage verdict alone and the keys row;
 # frame.asm's RIDTURN form): the kernel's lines a display bank uses
-TURNLINES = ('DT_BLANK', 'DT_VERDICT_MANY', 'DT_K3_GO', 'DT_K3_TF', 'DT_K3_KCTF', 'DT_K3_NORAM',
-             'DT_K3_B1', 'DT_K3_NONE', 'DT_K3_K')
+TURNLINES = ('DT_K3_NORAM', 'DT_BLANK', 'DT_VERDICT_MANY', 'DT_K3_K', 'DT_K3_GO', 'DT_K3_TF',
+             'DT_K3_KCTF', 'DT_K3_B1', 'DT_K3_NONE')
 #   ... and its rows 22 and 23, the three ways' (the three-ways plan's Task 5; turn.asm's fq_*):
-#   those before the font, GO before BLANK (a row starts inside it), K with TURNPAD blanks after
-#   it (the same); TURNTAIL those after the font (main.asm: no room taken before it), in this
-#   order: the last has blanks after it there
+#   those before the font, in this order: NORAM's own 6 bytes right before BLANK, whose blanks
+#   are its row's rest (TURNPAD -34: the XL/XE display banks' floor); K and GO with TURNPAD
+#   blanks after them (a row starts inside each and reads on); TURNTAIL those after the font
+#   (main.asm: no room taken before it), in this order: the last has blanks after it there
 TURNTAIL = ('DT_K3_SO', 'DT_K3_C', 'DT_K3_S', 'DT_K3_KC', 'DT_K3_KS')
-TURNPAD = {'DT_K3_K': 13}
+TURNPAD = {'DT_K3_NORAM': -34, 'DT_K3_K': 13, 'DT_K3_GO': 6}
 
 
 K3TAIL = ('DT_K3_SO', 'DT_K3_C', 'DT_K3_S', 'DT_K3_K', 'DT_K3_KS')   # the three ways' lines after
@@ -965,7 +990,10 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False, tail=False):
              if keep(x[0]) and (not tail or x[0].startswith('DT_K3_'))]
         if tail:
             e.sort(key=lambda x: order.index(x[0]))
-        e.sort(key=lambda x: x[0] != 'DT_K3_GO')    # (first: BLANK's 40 blanks after it)
+        if rid and not tail:
+            e.sort(key=lambda x: TURNLINES.index(x[0]))
+        else:
+            e.sort(key=lambda x: x[0] != 'DT_K3_GO')    # (first: BLANK's 40 blanks after it)
         return mkdtext.asm(e, two, not tail, TURNPAD if rid else {}) + (spk_ram_asm() if spk else '')
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
@@ -1429,11 +1457,11 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
     (build/rread-<name>.asm, tools/mkrread.py), then the speech bank
     (RIDSPEECH, its phrases build/rspeech.asm) and the console bank
     (RIDCON), each of these three kinds within a dead bank (mkcar.py's
-    CODEMAX), then the plain banks (RIDPLAIN: main.asm with RIDPLAIN = the
-    group's number, build/ptext.asm its lines, plain_asm, and DTOPAT the
-    display banks' dtop's address: the build stops if they differ; a
-    turn's display bank gets RIDPB, its plain bank, and RIDPOFF, its first
-    line's number there). With speech (the 8 Mbit), the
+    CODEMAX), then the plain banks (plain_banks(): main.asm with RIDPLAIN =
+    the bank's number among them, build/ptext.asm and ptext2.asm its lines,
+    plain_asm, and DTOPAT the display banks' dtop's address: the build stops
+    if they differ; a turn's display bank gets RIDPB, its first line's
+    plain bank, RIDPOFF, that line's number there, and PLN, a bank's lines). With speech (the 8 Mbit), the
     word banks follow (src/deadtest/wordbank.asm, each with its
     build/wbank.asm: src/deadtest/words/ packed by word_layout: RIDWB on,
     RIDWN of them, RIDW_<name> the bank each word starts in and
@@ -1514,9 +1542,10 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
             (BUILD / 'rtext.asm').write_text(
                 rid_texts(t) + asc + rphrases[t]
                 + f"; made by build.py (build_dead): turn {t}'s plain bank\n"
-                f"RIDPB\t= {syms[f'RIDPB_{grp}']}\t\t; the plain show of its lines "
-                f"(romid/plain.asm)\n"
-                f"RIDPOFF\t= {off}\t\t; its first line's number there\n", encoding='latin-1')
+                f"RIDPB\t= {syms[f'RIDPB_{grp}']}\t\t; the plain show of its lines: its first "
+                f"line's bank (romid/plain.asm)\n"
+                f"RIDPOFF\t= {off}\t\t; that line's number there\n"
+                f"PLN\t= {PLAINLINES}\t\t; a plain bank's lines\n", encoding='latin-1')
             mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
                                                      RIDTURN=RIDTURNS.index(t), CONNP=pages))
             if t == 'PIA':             # (the PIA's code, romid/pcode.asm: the flow-first
@@ -1530,9 +1559,9 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                          + '): the title row alone must be at one address in every display '
                          'bank and every plain bank (romid/turn.asm, romid/plain.asm)')
             grp = int(t[2:])
-            (BUILD / 'ptext.asm').write_text(
-                plain_asm(grp, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')}),
-                encoding='latin-1')
+            tb = {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')}
+            (BUILD / 'ptext.asm').write_text(plain_asm(grp, tb), encoding='latin-1')
+            (BUILD / 'ptext2.asm').write_text(plain_asm(grp, tb, True), encoding='latin-1')
             mads('deadtest', 'main.asm', out,
                  dict(f, DTBANK=n, DEADBK=deadbk, RIDPLAIN=grp,
                       DTOPAT=f"${next(iter(dtops.values())):04X}"))

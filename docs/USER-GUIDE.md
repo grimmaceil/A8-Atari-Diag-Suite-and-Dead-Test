@@ -279,10 +279,10 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   XL/XE it also checks the built-in BASIC, switching itself off for the
   moment it takes to read it. It checks the dead test's no-RAM banks
   too, the bank with its speaker round (POKEY out) and the banks of the
-  plain screens (the ROM and chip lines with POKEY out) among them (36
+  plain screens (the ROM and chip lines with POKEY out) among them (50
   banks in all; 35 before the build after v0.16.28).
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 36`. That takes about 8 s; then the ROM lines take the counter's
+  OF 50`. That takes about 11 s; then the ROM lines take the counter's
   place.
 - **S, SELECT or a stick's left skips that count** (Mike: "the cart check takes a lot
   of time so it should have a skip"; the three ways of a skip). The row under the counter says
@@ -887,8 +887,8 @@ it stays in the dead test and loops by itself, round after round:
    $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
    says `BAD: NOT THERE`) and `PIA`. These are the lines of [With no RAM at
    all](#with-no-ram-at-all), and with POKEY out they come with the RAM
-   good too. Each screen is the title, the line, and at the bottom
-   `START/→=GO ON (NEEDS BANK 1)` over `SELECT/↓=TONES  OPTION/↑=FLASH`:
+   good too. Each screen is the title, the line, and under it
+   `POKEY OUT: START/→=GO ON` over `SELECT/↓=TONES  OPTION/↑=FLASH`:
    since the build after v0.16.28 START or a stick's right goes on from
    these screens too (with bank 1 good), SELECT or down starts the next
    round and OPTION or up turns the screen off while held; the keyboard is
@@ -1173,10 +1173,16 @@ build after v0.16.28): T, SELECT or a stick's down starts the next round,
 F, OPTION or up turns the screen off while held, and with bank 1 good
 SPACE, START or a stick's right goes on to the tests. It looks about
 every 0.4 s, so a tap is enough, and a press held from before counts
-there (the full screen wants a new one). The bottom rows are the same
-for every plain line: `START/→=GO ON (NEEDS BANK 1)` over
-`SELECT/↓=TONES  OPTION/↑=FLASH`; the keyboard's three work too where
-POKEY and its timer 2 answer. Each is read only when its chip answers at
+there (the full screen wants a new one). The two rows under the line
+name the ways that work right now, as on the full screen: all three
+(`SPACE/START/→=GO ON` over `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`), or
+without a group whose chip doesn't answer or that was held at the
+round's start; with bank 1 bad `NO GO (BANK 1)` in the first row and no
+go-on way. They are chosen each time the line comes up (twice a line).
+(On any line's screen, two different functions pressed at once on two
+kinds of control go by the control: console keys first, then the
+keyboard, then the stick.)
+Each is read only when its chip answers at
 that look: the console keys with GTIA's port (v0.16.21: with GTIA out
 they do nothing; before, its noise ended lines early), the sticks with
 the PIA's check passing (before this build the plain screen read no

@@ -33,18 +33,20 @@ name, and every screen shows it at the right of the title bar.
       results' rows do (ruling T4-2): `SPACE/START/→=GO ON` over
       `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`; with no RAM `NO RAM` or `NO GO
       (BANK 1)` over the second; a group whose chip doesn't answer, or held
-      at the round's start, is not named. The plain screen has one pair for
-      every line: `START/→=GO ON (NEEDS BANK 1)` over `SELECT/↓=TONES
-      OPTION/↑=FLASH` (the keyboard's ways work there too where POKEY
-      answers; the wording is for Mike).
+      at the round's start, is not named. The plain screen names them the
+      same way, under its line: the set of ways is picked each time the
+      line comes up (`NO GO (BANK 1)` over the second row with bank 1 bad;
+      with POKEY out and the RAM good `POKEY OUT: START/→=GO ON` over
+      `SELECT/↓=TONES  OPTION/↑=FLASH`).
     - Inside: the lines' key reader left their 11 display banks for one bank
       of its own (`RIDKB`, `src/deadtest/romid/rkeys.asm`), entered after
-      each frame's last row; the plain banks look in a loop (three copies of
-      the look, not twelve) and OD8's plain lines moved to POKEY's bank; one
-      bank more in the cartridge (test 1's self-check counts 36). A line's
-      times are as they were (the hold 3.03 s, measured against the build
-      before; the plain one's looks add 1.5 ms each, 8 ms on an XL/XE with
-      POKEY out: 0.1 s a line).
+      each frame's last row; the plain banks look in a loop (one copy of
+      the look, not twelve) and hold a display list for every line and set
+      of ways (18), so they are 21 banks now, not 7. Fifteen banks more in
+      the cartridge: test 1's self-check counts 50 (35), about 3.5 s
+      longer; 46 banks are free. A line's times are as they were (the hold
+      3.03 s, measured against the build before; the plain one's looks add
+      1.5 ms each, 8 ms on an XL/XE with POKEY out: 0.1 s a line).
   - **The dead test's prompts take one key, one console key and one stick
     way each** (the three-ways plan's Task 4, built after v0.16.28, not yet
     deployed; the 8 Mbit cartridge).

@@ -53,11 +53,12 @@ def dta(body):
 
 def asm(entries, two={}, frags=True, pad={}):
     """frags False: the lines alone, one after another (a block at a fixed place). pad
-    {label: n}: n blanks more after that line (a row that starts inside it reads on)."""
+    {label: n}: n blanks more after that line (a row that starts inside it reads on), or,
+    n under 0, so many fewer: the line's last blanks are the next line's first bytes (BLANK's)."""
     src = ['; made by tools/mkdtext.py from src/deadtest/text.txt: do not edit']
     for label, body in entries:
         n = 40 + pad.get(label, 0)
-        src += [f'\t.if [*&$FFF]+{n}>$1000', '\t.align $1000', '\t.endif'] * frags + [
+        src += [f'\t.if [*&$FFF]+{40 + abs(pad.get(label, 0))}>$1000', '\t.align $1000', '\t.endif'] * frags + [
                 f'{label}_L']
         if body:
             src.append('\tdta ' + dta(body))

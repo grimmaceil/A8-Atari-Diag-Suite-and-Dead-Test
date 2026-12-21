@@ -300,7 +300,7 @@ WALKS = {
 # A copy of the suite's code of its own: (label, the step it starts at; None: after the menu
 # line's key): the cartridge's bank, the boot disk's piece, the 8K machine's RAM piece, the 8K
 # RAM tape's part 2. A prompt is checked once in each (the disk's menu is one piece: once).
-PIECE = {**{f'cart{d}': (b, None) for d, b in zip('23456789', ('62', '2', '2', '2', '2', '67', '1', '3'))},
+PIECE = {**{f'cart{d}': (b, None) for d, b in zip('23456789', ('KBBK', '2', '2', '2', '2', 'SYSCBK', '1', '3'))},
          **{f'disk{d}': (b, None) for d, b in zip('23456789', ('INPUT', 'CONSOLE', 'PORTS', 'PORTS', 'SOUND',
                                                                 'VIDEO', 'RESULTS', 'MEM'))},
          'diskram8': ('RAM8', 0), '8k01x': ('part2', 1), 'd8k01x': ('part2', 1)}
@@ -477,7 +477,7 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
     handed = lambda t0, t1: bool(m) and t0 <= float(m[1]) <= t1
     cart = re.search(r'^cartridge: (.*)$', out, re.M)       # the dead test's next round: its first
     rounds = [float(t) for t, b in re.findall(r'([\d.]+) s bank (\d+)', cart[1] if cart else '')   # bank
-              if dead and int(b) == _sym('RIDBK') - 5]       # (DEADBK: build.py's DEADN before RIDBK)
+              if dead and int(b) == _deadbk()]
     began = lambda t0, t1: any(t0 <= t <= t1 for t in rounds)
     up = lambda sc: (marker[1:] not in sc) if marker[0] == '!' else marker in sc
     miss = stop
@@ -931,6 +931,14 @@ def _sym(name):
     return int(m[1]) if m else None
 
 
+def _deadbk():
+    """DEADBK, the first dead bank, as the build has it (bank 1's MADS command line in its .lab:
+    deadtest.py's deadbk()), or None with no build yet."""
+    path = BUILD / 'cart8m-sysa.lab'
+    m = path.exists() and re.search(r' -d:DEADBK=(\d+)', path.read_text(encoding='latin-1')[:4096])
+    return int(m[1]) if m else None
+
+
 def _tap(screens, events, out):
     """3w-tap-*'s misses (ruling T2c-2): the tap fell on the sample's first look (the speaker's
     second bank, SPKBK2, stayed over 1 s: its second look), nothing is held (INSTAT $0F, no
@@ -989,8 +997,7 @@ def _spkn(fn, screens, events, out):
             if abs(int(hz) - 264) <= 4 and T < float(t) <= T + 2.5]
     m = re.search(r'^cartridge: (.*)$', out, re.M)
     rnd = [float(t) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m[1] if m else '')
-           if int(b) == _sym('RIDBK') - 5 and T <= float(t) <= T + 2.5]   # (DEADBK: build.py's DEADN banks
-    #                                                                       before the ROM phase's)
+           if int(b) == _deadbk() and T <= float(t) <= T + 2.5]
     dark = _dark(T, T + 2.5, events)
     say = f'the press at {T:g} s: '
     return ([f'a hand-over at {_ho(out)} s'] * (_ho(out) is not None)
