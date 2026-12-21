@@ -271,7 +271,7 @@ SPK3_NO	= SPK3_GO+19		; and a blank row
 ; (STK_*), in bank 1's page (ramcode.asm's work map, B+$42D), written each
 ; round by SPKBK2's s2_hd after stage A, with bank 1 proved, and read only
 ; behind RAMOK (S 0): there the readers drop the held ones' groups (show.asm's
-; tick, spkbank.asm's spk_k, romid/turn.asm's rdisp, frame.asm's rows 21-22):
+; tick, spkbank.asm's spk_k, lineshow.asm's WAYS3, frame.asm's rows 21-22):
 ; START or fire held takes the console's group out (as GTIA's port failing:
 ; a key goes on), a key the keyboard (START or fire goes on), stick 1 the
 ; sticks; and LIVE leaves row 13, which says HELD: and their names.
@@ -535,7 +535,8 @@ on_n
 ; START or a joystick button. SELECT and OPTION are not (they have their
 ; own jobs). Uses A. The 8K standalone's alone (its bytes, md5 763fc278):
 ; the cartridge's banks read each group only after its chip answers
-; (CONDOWN, SEENUP and PRESS below: the flow-first plan's Task 13).
+; (KFN, INLINES and PRESS below: the flow-first plan's Task 13, the
+; three-ways plan's Task 4).
 .macro ANYKEY
 	lda SKSTAT
 	and #4
@@ -569,8 +570,10 @@ on_n
 ; KFN and INLINES below make one byte of them, the functions' lines, in
 ; port A's own form (0: down; both sticks' bits): bits 3 and 7 go on, 1 and 5
 ; the code again, 0 and 4 the screen off; the readers (show.asm's tick,
-; spkbank.asm's spk_k; romid/turn.asm's rdisp from Task 5) take each function
-; from its two bits, whichever way pulled them down. Go on: with Y bit 7 (the
+; spkbank.asm's spk_k) take each function from its two bits, whichever way
+; pulled them down. (A ROM-phase turn's readers, Task 5's, take a group at a
+; time in the same form: lineshow.asm's WAYS3 and FNACT, with KFN and FNTABS
+; from here: romid/rkeys.asm, romid/plain.asm.) Go on: with Y bit 7 (the
 ; go-on lines seen up since, the RAM passed: RAMOK), main.asm's handover.
 ; The code again and the screen off act on a fresh press only: Y bit 6, set
 ; when none of their lines is down.
@@ -584,29 +587,6 @@ on_n
 .macro FNTABS
 	dta $FF,$77,$DD,$EE
 	dta $44,$CC,$66,$EE,$55,$DD,$77,$FF,$44,$CC,$66,$EE,$55,$DD,$77,$FF
-.endm
-
-; CONDOWN target: to target when START or fire on either stick is down (C
-; clear there; else C set). Uses A. Only after P_GTIA passed. (A ROM-phase
-; turn's rdisp's, with SEENUP, until it takes the three ways: the three-ways
-; plan's Task 5.)
-.macro CONDOWN
-	lda CONSOL
-	and TRIG0
-	and TRIG1
-	lsr
-	bcc :1
-.endm
-
-; SEENUP target: every trusted go-on input reads up: Y bit 7 set with the
-; RAM passed (RAMOK's rule, S 0), then to target. Uses X; C and V kept.
-.macro SEENUP
-	tsx
-	bne su_n
-	tya
-	ora #$80
-	tay
-su_n	jmp :1
 .endm
 
 ; KFN: X = the function of the key that is down (fnk's index): 1 SPACE (go

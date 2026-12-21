@@ -388,7 +388,8 @@ SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 	.endif
 	.ifdef RIDTURN		; a ROM-phase turn's display bank: its lines
 	icl 'romid/turn.asm'	; (build.py: build/rtext.asm, this turn's)
-	icl '../../build/dtextrid.asm'	; (text.txt without NEEDRAM and SPK)
+	icl '../../build/dtextrid.asm'	; (text.txt's lines of a turn's screen: build.py's
+					; TURNLINES)
 	icl '../../build/rtext.asm'
 	.endif
 	.ifdef RIDPLAIN		; a ROM-phase plain bank: its turns' lines, plain
@@ -572,6 +573,13 @@ ho_gt	sta $D000,x
 	.error "a show bank's lines after its font: past $BEFF"
 	.endif
 	:15 dta 0		; (blank: a row that starts inside the last line)
+	.endif
+	.ifdef RIDTURN		; (a turn's display bank: the same, build.py's
+	icl '../../build/dtextrid2.asm'	; TURNTAIL: the three-ways plan's Task 5)
+	.if *+15>$BF00
+	.error "a display bank's lines after its font: past $BEFF"
+	.endif
+	:15 dta 0
 	.endif
 	.if SPKB
 ; The results page's rows 22 and 23 (framemac.asm's SPK3: one address in

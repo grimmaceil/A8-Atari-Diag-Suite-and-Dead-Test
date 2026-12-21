@@ -51,16 +51,18 @@ def dta(body):
                     for p in parts if p)
 
 
-def asm(entries, two={}, frags=True):
-    """frags False: the lines alone, one after another (a block at a fixed place)."""
+def asm(entries, two={}, frags=True, pad={}):
+    """frags False: the lines alone, one after another (a block at a fixed place). pad
+    {label: n}: n blanks more after that line (a row that starts inside it reads on)."""
     src = ['; made by tools/mkdtext.py from src/deadtest/text.txt: do not edit']
     for label, body in entries:
-        src += ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif'] * frags + [
+        n = 40 + pad.get(label, 0)
+        src += [f'\t.if [*&$FFF]+{n}>$1000', '\t.align $1000', '\t.endif'] * frags + [
                 f'{label}_L']
         if body:
             src.append('\tdta ' + dta(body))
-        if 40 - len(body):
-            src.append(f'\t:{40 - len(body)} dta 0')
+        if n - len(body):
+            src.append(f'\t:{n - len(body)} dta 0')
     if not frags:
         return '\n'.join(src) + '\n'
     src.append('\t.align 4')
@@ -77,28 +79,19 @@ def asm(entries, two={}, frags=True):
 
 
 def main():
-    """--std (the standalone): without the no-RAM keys line and bank 1's
-    (Task D4: it never goes on) and the speaker's (it has no room for the
-    speaker: show.asm), nor POKEY out's
-    notice (KEYS OUT: the cartridge's speaker bank and plain banks), nor the
-    over-voltage verdict (VERDICT MANY: the cartridge's), nor the bad-PIA
-    round's RAM rows (B1 NP, B2 NC, B3 NC: the cartridge's NOPIABK, the
-    flow-first plan's Task 8; the PIA's keys line, KEYS PIA, went with the
-    hand-over's PIA gate there), nor the keys line with GTIA's probe failed
-    (KEYS KEY: the flow-first plan's Task 13; the standalone has no
-    probes), nor the keys lines for an input held at the round's start
-    (KEYS START, KEYS KEYNP: Task 14), nor the line for no go-on input
-    left (KEYS NONE: Task 15). The cartridge's
-    lines are build.py's rid_texts, from lines() and asm() here."""
+    """--std (the standalone): without the speaker's line (it has no room for
+    the speaker: show.asm), nor POKEY out's notice (KEYS OUT: the cartridge's
+    speaker bank and plain banks), nor the over-voltage verdict (VERDICT
+    MANY: the cartridge's), nor the bad-PIA round's RAM rows (B1 NP, B2 NC,
+    B3 NC: the cartridge's NOPIABK, the flow-first plan's Task 8), nor the
+    three ways' rows (K3, PLAIN: Task 6's). The cartridge's lines are
+    build.py's rid_texts, from lines() and asm() here."""
     args = [a for a in sys.argv[1:] if a != '--std']
     entries = lines(Path(args[0]).read_text(encoding='utf-8'))
     if '--std' in sys.argv:
-        entries = [e for e in entries if e[0] not in ('DT_KEYS_NORAM', 'DT_KEYS_B1', 'DT_SPK',
-                                                      'DT_KEYS_OUT', 'DT_VERDICT_MANY',
-                                                      'DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC',
-                                                      'DT_KEYS_KEY', 'DT_KEYS_START',
-                                                      'DT_KEYS_KEYNP', 'DT_KEYS_NONE')
-                   and not e[0].startswith('DT_K3')]    # (nor the three ways' rows: Task 6's)
+        entries = [e for e in entries if e[0] not in ('DT_SPK', 'DT_KEYS_OUT', 'DT_VERDICT_MANY',
+                                                      'DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')
+                   and not e[0].startswith(('DT_K3', 'DT_PLAIN'))]
     Path(args[1]).write_text(asm(entries), encoding='latin-1')
 
 

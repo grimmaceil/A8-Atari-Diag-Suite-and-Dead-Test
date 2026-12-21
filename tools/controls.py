@@ -65,6 +65,10 @@ checks(suite) makes, in that suite's own check format:
                                       loop, never the suite (R31)
   3w-lost-pia, -gtia, 3w-tap-<group>, 3w-D6-key-untrusted, 3w-D6-other-key, the dead test's 3w-both
                                       the dead test's own (dead(), Task 4)
+  3w-D6n-<fn>-<way>, 3w-D6n-noalias   the speaker's round with bank 1 not proved (ruling T4-8),
+                                      each way held 1.5 s in the round itself (dead(), Task 5)
+  3w-D7-nogo, 3w-D8-nogo              a turn with no RAM, the go-on's three ways: the turn
+                                      stays the dead test's (R31; dead(), Task 5)
 NEVER lists what is not run (the fault scout's never-run combinations).
 """
 import functools
@@ -120,6 +124,12 @@ Prompt = namedtuple('Prompt', 'id images reach functions exceptions')
 HOLDS = {'on': 'next', 'tones': 'sound', 'flash': 'off'}
 DEADHOLD = {'on': 'handed', 'tones': 'sound', 'flash': 'off'}
 TURN = {'on': 'handed', 'tones': 'round', 'flash': 'off'}
+# ... a ROM-phase turn's (the three-ways plan's Task 5): its screen goes off for its words by
+# itself, 1.5 s after it comes, so the effects that only a press brings: the next round begun
+# (restart: the first dead bank entered within 1 s) and the screen off while the tap is down
+# (offnow: within 0.45 s); the press 0.3 s after the line shows, in its first 1.5 s (cond)
+TURNK = {'on': 'handed', 'tones': 'restart', 'flash': 'offnow'}
+TURNS = ('D7', 'D7g', 'D8', 'D8g', 'D9t')
 ASK = lambda n: {'yes': ('result', f'TEST {n} PASS'), 'no': ('result', f'TEST {n} fail')}
 ALL = ('key', 'con', 'stick')
 _P = {
@@ -130,13 +140,20 @@ _P = {
     'D4': ({'on': ('handed', 8)}, {}),          # words on POKEY: a key stops the word, START
     'D5': ({'on': ('handed', 8)}, {}),          # and right act at the phrase's end; the speaker's
     'D6': (DEADHOLD, {}),                       # the speaker's round
-    'D7': (TURN, {'on': ALL}),                  # a ROM-phase turn (kernel show): reached with no
-                                                # RAM only (R31: no go-on; with bank 1 proved a turn
-                                                # goes on: no walk reaches one yet, Task 5's)
-    'D8': (TURN, {}),                           # a turn on the plain show (dplain never comes up:
-                                                # sim.py reads no text off a screen with VCOUNT
-                                                # stuck; Task 5's)
+    'D7': (TURNK, {'on': ALL}),                 # a ROM-phase turn (kernel show), no RAM (R31: no
+                                                # go-on: 3w-D7-nogo)
+    'D7g': (TURNK, {f: ('stick',) for f in TURN}),  # ... with bank 1 proved: a bad-PIA round's
+                                                # turns (NOPIABK's pause runs the ROM phase; a
+                                                # PIA-good round with it proved has none): the
+                                                # PIA is out there, so no stick
+    'D8': (TURNK, {'on': ALL}),                 # a turn on the plain show (VCOUNT stuck: the
+                                                # clock probe's P_FRAME fails), no RAM (3w-D8-nogo)
+    'D8g': (TURNK, {f: ('stick',) for f in TURN}),  # ... with bank 1 proved (a bad-PIA round's)
     'D9': ({'on': 'handed'}, {'on': ('key',)}),     # POKEY out: the keyboard is never read
+    'D9t': (TURNK, {f: ('key',) for f in TURN}),    # ... its turns after the code (the plain show),
+                                                # bank 1 proved (F14-2): the console keys and the
+                                                # sticks; not proved they read none (T4-8:
+                                                # deadtest.py's pk-out-allheld-noram)
     'D10': ({'tones': 'sound', 'flash': 'off'}, {}),    # the standalone: no suite to go on to
     # the suite
     'S1': ({'skip': ('then', 'RAM NOT TESTED')}, {}),   # the RAM test running (its own end
@@ -168,7 +185,7 @@ UNDER = {'S11': ('key',), 'S12': ('con',), 'S13': ('stick', 'fire'), 'S15': ('st
          'S14': ('stick',)}
 # prompts whose screen moves on by itself (the no-RAM turns, words): a noalias check there
 # can only say that nothing went on
-MOVES = ('D1', 'D3', 'D4', 'D5', 'D7', 'D9')   # (D1, D9: a fault's screen goes off for its words by
+MOVES = ('D1', 'D3', 'D4', 'D5', 'D7', 'D7g', 'D8', 'D8g', 'D9', 'D9t')   # (D1, D9: a fault's screen goes off for its words by
 #   itself, 11 s into each round and at the speaker's code's end; D2, the pass's hold, is the same
 #   reader's full check: show.asm's tick; D6 the speaker's, spkbank.asm's spk_k)
 # prompts whose screen goes off by itself while they wait (the long memory test's refresh
@@ -268,18 +285,22 @@ WALKS = {
                [('D3', 'ZERO PAGE  BAD', None), ('D7', 'OS $D800   REV', None)]),
     'dspk': ('deadtest', 'diag-cart-8mbit.car', NOPICK + ['--pokeyt4dead'],
              [('D6', 'BEEPS ON THE SPEAKER', None)]),
-    'dplain': ('deadtest', 'diag-cart-8mbit.car', NOPICK + ['--nochip', 'D800', '--vcountstuck', '0'],
-               [('D8', 'OS $D800', None, 90)]),
+    'dnopia': ('deadtest', 'diag-cart-8mbit.car', NOPICK + ['--nopia'],
+               [('D7g', 'OS $D800   REV', None, 90)]),
+    'dplain': ('deadtest', 'diag-cart-8mbit.car', NOPICK + ['--ram', '0', '--vcountstuck', '0'],
+               [('D8', 'OS $D800   REV', None, 90)]),
+    'dplaing': ('deadtest', 'diag-cart-8mbit.car', NOPICK + ['--nopia', '--vcountstuck', '0'],
+                [('D8g', 'OS $D800   REV', None, 90)]),
     'dnopokey': ('deadtest', 'diag-cart-8mbit.car', NOPICK + XL3 + ['--nopokey'],
-                 [('D9', '=GO ON', None)]),          # (the results page's row 22, START/right=GO ON, while
-    #   the code plays: there the round reads; its turns after the code, on the plain show, say POKEY OUT:
-    #   NO KEYS, IT LOOPS BY ITSELF and read none until Task 5)
+                 [('D9', '=GO ON', None),            # (the results page's row 22, START/right=GO ON, while
+                  #   the code plays: there the round reads; then its turns, on the plain show)
+                  ('D9t', 'OS $C000   REV', None, 90)]),
     'dalone': ('deadtest', 'diag-deadtest.car', NOPICK, [('D10', 'DEAD TEST --', None)]),
 }
 # A copy of the suite's code of its own: (label, the step it starts at; None: after the menu
 # line's key): the cartridge's bank, the boot disk's piece, the 8K machine's RAM piece, the 8K
 # RAM tape's part 2. A prompt is checked once in each (the disk's menu is one piece: once).
-PIECE = {**{f'cart{d}': (b, None) for d, b in zip('23456789', ('61', '2', '2', '2', '2', '66', '1', '3'))},
+PIECE = {**{f'cart{d}': (b, None) for d, b in zip('23456789', ('62', '2', '2', '2', '2', '67', '1', '3'))},
          **{f'disk{d}': (b, None) for d, b in zip('23456789', ('INPUT', 'CONSOLE', 'PORTS', 'PORTS', 'SOUND',
                                                                 'VIDEO', 'RESULTS', 'MEM'))},
          'diskram8': ('RAM8', 0), '8k01x': ('part2', 1), 'd8k01x': ('part2', 1)}
@@ -361,6 +382,8 @@ def cond(steps, i, quiet):
     m = steps[i][1]
     if not isinstance(m, str):
         return f'~{steps[i - 1][1]}@{m}'
+    if quiet and steps[i][0] in TURNS:          # (a turn's line: 1.5 s, then its words: the press
+        return f'~{m}@0.3'                      # in its first second, no quiet second to wait for)
     if quiet and steps[i][0] in LOUD:           # (its sound repeats: no quiet second comes)
         return f'~{m}@1.2'
     if steps[i][0] in ('S1', 'S10'):            # (a shortcut while a test runs: no wait, the 8K
@@ -452,6 +475,10 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
     scr = lambda t: min(screens.items(), key=lambda kv: abs(kv[0] - t), default=(0, ''))[1]
     m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
     handed = lambda t0, t1: bool(m) and t0 <= float(m[1]) <= t1
+    cart = re.search(r'^cartridge: (.*)$', out, re.M)       # the dead test's next round: its first
+    rounds = [float(t) for t, b in re.findall(r'([\d.]+) s bank (\d+)', cart[1] if cart else '')   # bank
+              if dead and int(b) == _sym('RIDBK') - 5]       # (DEADBK: build.py's DEADN before RIDBK)
+    began = lambda t0, t1: any(t0 <= t <= t1 for t in rounds)
     up = lambda sc: (marker[1:] not in sc) if marker[0] == '!' else marker in sc
     miss = stop
     for T in on[n:] if nothing else on[n:n + 1]:
@@ -465,6 +492,7 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
                                   ('a sound', _alias(T, T + 0.5, events) and not nothing[0] and not nothing[2]),
                                   ('the screen off', _dark(T, T + 1, events) and not nothing[0] and not nothing[1]),
                                   ('a piece loading', new('LOADING')),
+                                  ('the next round', len(nothing) > 3 and nothing[3] and began(T, T + 1)),
                                   ('a hand-over', handed(on[n], T + 1.5))) if x]
             miss += [say + ', '.join(bad)] * bool(bad)
             continue
@@ -474,6 +502,8 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
         ok = {'next': went, 'result': True, 'again': True, 'then': True,   # (those three: the walk's
               'gone': not up(b) and 'DMA off' not in b,                    # later steps; gone: no flash)
               'round': not up(b) and not handed(0, T + 1),
+              'restart': began(T, T + 1) and not handed(0, T + 1),
+              'offnow': _dark(T, T + 0.45, events) and not handed(0, T + 1) and not began(T, T + 1),
               'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
               'off': _dark(T, T + 1, events) and not handed(0, T + 1),
               'handed': handed(T, W + (arg if isinstance(arg, (int, float)) else 1)),
@@ -534,8 +564,10 @@ def others(pid):
     if 'stick' not in under:
         a += [f'JOY:{s}{d}' for b, d in DIR.items() if b not in used(2, 'stick') for s in ('', 'S2')]
     # (each a 0.2 s tap: a key's or a console key's alias to the tones replays after its
-    # release, waitrel's, and so inside the judge's 0.5 s: the review's I1)
-    return [','.join(f'{x}:0.2' for x in a)] * bool(a) + [f'KB:{k:02X}:0.2' for k in keys]
+    # release, waitrel's, and so inside the judge's 0.5 s: the review's I1; a turn's: 0.5 s,
+    # the plain show looks every 0.38 s)
+    tap = 0.5 if pid in TURNS else 0.2
+    return [','.join(f'{x}:{tap}' for x in a)] * bool(a) + [f'KB:{k:02X}:{tap}' for k in keys]
 
 
 def bound(args, steps):
@@ -620,7 +652,8 @@ def checks(suite):
                         C[f'3w-{tag}-{fn}-{w}-early'] = check([act(pid, fn, w)], eff, early=True)
                 if others(pid) and pid not in ('S1', 'S10'):    # (a shortcut while a test runs: its
                     #   end by itself and a skip look the same; MOVES: only a hand-over is told)
-                    C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next', (pid in MOVES, pid in DARKS, pid in LOUD))
+                    C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next',
+                                                        (pid in MOVES, pid in DARKS, pid in LOUD, pid in TURNS))
     C.update(outs(suite))
     C.update(status(suite))
     C.update(both(suite))
@@ -939,6 +972,51 @@ def _nocut(screens, events, out):
             + [f'a hand-over at {_ho(out)} s'] * (_ho(out) is not None))
 
 
+def _spkn(fn, screens, events, out):
+    """3w-D6n-*'s misses (ruling T4-8: the speaker's round with bank 1 not proved, its own
+    reader, spkbank.asm's spk_k): the press, held 1.5 s from the code's first pause (no look
+    in a beep there, no RAM for its masks: the read is at the next beep's end, ruling T4-7),
+    by its function: tones: the code again from its start (the doom's first note, 264 Hz, on
+    the speaker again within 2.5 s) with no round between (the first dead bank not entered);
+    flash: the screen off within 2.5 s, the code not again; none (the go-on's inputs and
+    those with no function: R31, nothing goes on): neither. Never a hand-over."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    if not on:
+        return ["the speaker's round never came"]
+    T = on[0]
+    m = re.search(r'^speaker: .*$', out, re.M)
+    doom = [float(t) for t, hz in re.findall(r'([\d.]+) s (\d+) Hz', m[0] if m else '')
+            if abs(int(hz) - 264) <= 4 and T < float(t) <= T + 2.5]
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    rnd = [float(t) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m[1] if m else '')
+           if int(b) == _sym('RIDBK') - 5 and T <= float(t) <= T + 2.5]   # (DEADBK: build.py's DEADN banks
+    #                                                                       before the ROM phase's)
+    dark = _dark(T, T + 2.5, events)
+    say = f'the press at {T:g} s: '
+    return ([f'a hand-over at {_ho(out)} s'] * (_ho(out) is not None)
+            + [say + f'a round at {rnd[:1]} s (the first dead bank entered)'] * bool(rnd)
+            + [say + 'the code not again (no 264 Hz beep within 2.5 s)'] * (fn == 'tones' and not doom)
+            + [say + f'the code again at {doom[:1]} s'] * (fn != 'tones' and bool(doom))
+            + [say + 'the screen not off within 2.5 s'] * (fn == 'flash' and not dark)
+            + [say + 'the screen off'] * (fn != 'flash' and dark))
+
+
+def _nogo(screens, events, out):
+    """3w-D7-nogo's and 3w-D8-nogo's misses (R31: with bank 1 not proved a turn's go-on
+    inputs do nothing): no hand-over, and the console bank (the go-on's routing: common.asm's
+    GOON) not entered within 1.5 s of the press (a noalias check there sees a hand-over only,
+    and the show bank's own RAMOK refuses that: a turn that left for the routing would pass)."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    if not on:
+        return ["the turn's line never came"]
+    m = re.search(r'^cartridge: (.*)$', out, re.M)
+    con = [float(t) for t, b in re.findall(r'([\d.]+) s bank (\d+)', m[1] if m else '')
+           if int(b) == _sym('CONBK') and on[0] <= float(t) <= on[0] + 1.5]
+    return ([f'a hand-over at {_ho(out)} s'] * (_ho(out) is not None)
+            + [f'the press at {on[0]:g} s: the console bank entered at {con[:1]} s (a go-on with bank 1 not proved)']
+            * bool(con))
+
+
 def dead(suite):
     """The dead test's own (the three-ways plan's Task 4), with deadtest.py's checks:
     3w-lost-pia, -gtia (the plan's Review Focus: a chip that answers at the boot and fails
@@ -974,6 +1052,26 @@ def dead(suite):
     # no unmapped input acts on a beep (fix round 1): the A key held from 6 s (after the round's
     # sample) to 21 s in the speaker's round cuts no beep short and goes nowhere
     C['3w-D6-other-key'] = (image, merged(NOPICK + ['--pokeyt4dead', '--kb', '3F:6:15']), [(F, 21, _nocut)])
+    # ruling T4-8 (Task 5): the speaker's round with bank 1 not proved (timer 4 dead, no RAM):
+    # each way of the code again and of the screen off, pressed in the round itself; and the
+    # go-on's three with fire, left and a plain key: nothing
+    for fn in ('tones', 'flash'):
+        for w in WAYS:
+            C[f'3w-D6n-{fn}-{w}'] = (image, merged(NOPICK + ['--ram', '0', '--pokeyt4dead', '--on', 'BEEPS ON THE SPEAKER@1.2',
+                                                             act('D6', fn, w) + ':1.5', '--onend', '3']),
+                                     [(F, 30, functools.partial(_spkn, fn))])
+    C['3w-D6n-noalias'] = (image, merged(NOPICK + ['--ram', '0', '--pokeyt4dead', '--on', 'BEEPS ON THE SPEAKER@1.2',
+                                                   ','.join(f'{a}:1.5' for a in ('KB:21', 'CON:START', 'JOY:RIGHT', 'JOY:S2RIGHT',
+                                                                                 'JOY:FIRE', 'JOY:FIRE2', 'JOY:LEFT', 'JOY:S2LEFT')),
+                                                   '--onend', '3']),
+                           [(F, 30, functools.partial(_spkn, None))])
+    # R31 at a turn (Task 5): the go-on's three ways, bank 1 not proved, on the kernel show and
+    # the plain one: the turn stays the dead test's (its reader's own gate: lineshow.asm's FNACT)
+    for pid, more in (('D7', []), ('D8', ['--vcountstuck', '0'])):
+        C[f'3w-{pid}-nogo'] = (image, merged(NOPICK + ['--ram', '0'] + more
+                                             + ['--on', '~OS $D800   REV@0.3', 'KB:21,CON:START,JOY:RIGHT,JOY:S2RIGHT',
+                                                '--onend', '1.8']),
+                               [(F, 130, _nogo)])
     for g, press in (('key', ('--kb', '21:4.5:0.5')), ('con', ('--con', 'START:4.5:0.5')),
                      ('stick1', ('--joy', 'RIGHT:4.5:0.5')), ('stick2', ('--joy', 'S2DOWN:4.5:0.5'))):
         C[f'3w-tap-{g}'] = (image, merged(NOPICK + list(press) + peek), [(F, 12, _tap)])

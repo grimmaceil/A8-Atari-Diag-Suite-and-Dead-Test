@@ -24,9 +24,10 @@
 ; the next turn). So r is under 64 (build.py's rid_lines stops the build
 ; past it).
 ; With POKEY out (the POKEY-out plan's Task P2) every show is the plain
-; one (P_TIMER fails), the plain bank reads no input, and here none is
-; read either but the word player's own key (rd_v), and rdisp's keys are
-; the kernel show's. Since the flow-first plan's Task 12 its line is spoken
+; one (P_TIMER fails), whose bank reads its ways only with bank 1 proved
+; (romid/plain.asm's pl_o: F14-2, ruling T4-8), and here none is read but
+; the word player's own key (rd_v): rdisp's keys are the kernel show's.
+; Since the flow-first plan's Task 12 its line is spoken
 ; all the same, on the console speaker alone (rd_vs: ANTIC's line sync by
 ; VCOUNT, P_WSYNC).
 ; A key without SHIFT held when the phrase would start (C7's read, the one
@@ -34,13 +35,17 @@
 ; F2): no phrase, the line just stays for the hold's ~3 s. The same when
 ; the page (below) doesn't read back from the PIA: no phrase, so a machine
 ; with no PIA still gets every line.
-; In both, OPTION or up turns the screen off while held, and SELECT or
-; down starts the round again (RIDEND: the RAM test, then the tune); a
-; fresh key, START or fire goes on to the suite with bank 1 proved (rdisp:
-; the flow-first plan's Task 9), never without it. The sticks are read
-; only after the PIA's probe passes, every frame (rdisp: ruling F5).
+; In both, the three ways (ruling R-3W; the three-ways plan's Task 5;
+; lineshow.asm's WAYS3): F, OPTION or up turns the screen off while held, T,
+; SELECT or down starts the round again (RIDEND: the RAM test, then the
+; tune), and SPACE, START or a stick's right goes on to the suite with bank
+; 1 proved (the flow-first plan's Task 9), never without it; no other input
+; acts. Each group is read only after its chip's probe passes, at that frame
+; or look (the sticks' P_PIAF: ruling F5). The kernel show's reader is in a
+; bank of its own (rdisp; romid/rkeys.asm).
 ; The screen is the title, line r in row 9, over-voltage's verdict in row
-; 20 and the keys row: no RAM row (frame.asm's RIDTURN form: call C9).
+; 20 and the ways' rows 22 and 23: no RAM row (frame.asm's RIDTURN form:
+; call C9).
 ; Y = r while the line waits to be spoken, $80 + r in the hold (bit 7 is
 ; all that tells them apart: no RAM); the kernel passes Y through, and ROW9
 ; reads it.
@@ -57,6 +62,9 @@ T_HOLD	= 47099			; and after them, the hold: ~3 s
 	icl 'probe.asm'		; (macros: P_FRAME, P_TIMER, P_POKEY0, P_LINE; the
 				; PIA turn's P_PIAF, the POKEY turn's: chips.asm)
 	icl 'lineshow.asm'	; (C_NONE, PMCOL; KSETUP, KTIMER, KBEAT)
+	.if RIDPOFF>=64		; (bit 6 of the plain bank's Y is its count's)
+	.error "turn.asm: the turn's lines' place in its plain bank, RIDPOFF: under 64"
+	.endif
 	icl 'console.asm'
 	icl 'kinds.asm'		; (the tune's kinds and V16_*: the PIA's code,
 				; romid/pcode.asm; no bytes)
@@ -100,7 +108,15 @@ TCRUMB	= CRUMB_PIA
 	.error "turn.asm: a chip turn with no crumb (TCRUMB)"
 	.endif
 
-rid_in	cpy #$80		; Y = $80 + r: the phrase is over, the hold
+rid_in	cpy #RK_T		; back from the reader's bank (romid/rkeys.asm): Y
+	bne ri_k		; its mark, A this turn's Y: the clock's look, or
+	tay			; (RK_PL: POKEY lost at its look) the plain show
+	jmp rd_t
+ri_k	cpy #RK_PL
+	bne ri_0
+	tay
+	jmp rs_pl
+ri_0	cpy #$80		; Y = $80 + r: the phrase is over, the hold
 	bcs ri_h
 	tya
 	and #$40		; $40 + r: the plain show's ~1.5 s are up (this
@@ -185,10 +201,11 @@ rs_h	KTIMER T_HOLD
 ; romid/plain.asm) with Y the line's number there, RIDPOFF + r (a plain
 ; bank holds several turns' lines), bit 7 as it is (the hold). It shows the
 ; line for its counted time and comes back to rid_in with Y = $40 + r, or
-; $C0 + r after the hold. (RIDPOFF + r is under 128, build.py's PLAINMAX:
-; the sum never reaches bit 7, which stays as it was.) The kernel's fresh
-; bit (rdisp: Y bit 6) goes out first: the plain show reads no key that
-; goes on, and the way back's bit 6 is the plain bank's own ($40 + r).
+; $C0 + r after the hold. (RIDPOFF + r is under 64, build.py's PLAINMAX:
+; the sum never reaches bit 6, the plain bank's count's, nor bit 7, which
+; stays as it was.) The kernel's fresh bit (rdisp: Y bit 6) goes out first:
+; the plain show takes its ways as read, and the way back's bit 6 is the
+; plain bank's own ($40 + r).
 rs_pl	tya
 	and #$BF
 	.if RIDPOFF
@@ -199,102 +216,67 @@ rs_pl	tya
 	ldx #RIDPB
 	jmp XBANK
 
-; rdisp: after each frame (frame.asm): the PIA's probe, then the sticks
-; (port A: up = OPTION, down = SELECT) and the console keys, then a fresh
-; press, then the clock (lineshow.asm's KBEAT): the heartbeat missed, rs_pl
+; rdisp: after each frame (frame.asm): the keys, in the reader's bank
+; (romid/rkeys.asm, RIDKB: one bank for the eleven turns, a bank move: the
+; three-ways plan's Task 5; the XL/XE display banks are at their floor),
+; then the clock (rd_t; lineshow.asm's KBEAT): the heartbeat missed, rs_pl
 ; (the plain show, the line's time from its start); the time not up,
 ; another frame.
-; The sticks only after probe.asm's P_PIAF passes, every frame (the
-; flow-first plan's Task 9; ruling F5: a bad PIA is written by P_PIAF
-; alone): with it failing port A isn't read (none held; before, A1's DDRA
-; or PACTL read as up and down held, review I15: the round began again at
-; the first frame of every turn after a bad-PIA round).
-; Every press acts only when fresh: Y bit 6, the turn's fresh bit, set on a
-; frame with nothing held that acts here: SELECT, OPTION (the sticks' down
-; and up, CONSOL's), and with bank 1 proved (RAMOK: S 0, which no PIA can
-; change) a key, START or fire. One down with it set acts: SELECT (or down)
-; the round again, OPTION (or up) the screen off while held, a key, START
-; or fire on (the flow-first plan's Task 9, review I5; call C14's ANY
-; KEY=GO ON: common.asm's GOON, the console bank's routing, the show bank's
-; or NOPIABK's hand-over); one down with it clear does nothing. Which one
-; is the read that found it (A: CONSOL read once for SELECT and OPTION),
-; and GOON is on the key's and START/fire's own way alone (Task 14's
-; review I1: a second CONSOL read that found the line changed, a contact
-; bouncing or let go, went on: deadtest.py's static_inputs and
-; in-bounce-select). Bit 6 is
-; clear at every way into the kernel show (rid_sh) and goes out at every
-; way from it (rs_pl, the time up), so an input held from before a turn's
-; line, or across its words, acts only once let go and pressed again. ROW9
-; masks it. With no RAM nothing goes on, so only SELECT and OPTION keep it
-; clear, and one held from the round's start (or stuck) never ends a turn
-; (the flow-first plan's Task 14, F4: before, a SELECT held ended each
-; round's first turn at its first frame, the round's other turns never
-; shown); with bank 1 proved a group held at the round's start is not read
-; (R_STUCK: stage A's page; spkbank2.asm's s2_hd), so it keeps no fresh
-; press of another out. (The plain show still takes SELECT and OPTION as
-; read: lineshow.asm's PS_KEYS, no Y bit free there.)
-; Each input is read only after its chip answers, at this frame (the
-; flow-first plan's Task 13; framemac.asm's groups): first P_POKEYQ
-; (IRQST's interrupt bits POKEY's own; IRQEN kept: KBEAT's), failing: the
-; plain show (rs_pl, as a missed heartbeat; the keyboard is C5's with it and
-; the clock probe's P_TIMER2 and the heartbeat), then P_PIAF (the sticks);
-; GTIA's console port is the kernel's look in row 21 of this frame
-; (frame.asm's P_GTIA: its answer in V): SELECT, OPTION, START and fire
-; are read only with it set (with GTIA failing, the sticks give SELECT and
-; OPTION alone).
-rdisp	P_POKEYQ rs_pl,1
-	P_PIAF rd_pg,rd_pn,rd_pn
-rd_pn	ldx #$FF		; the PIA bad: port A not read (none held)
-	bne rd_st
-rd_pg	lda PACTL
-	ora #4
-	sta PACTL
-	ldx PORTA
-	lda PACTL
-	and #$FB
-	sta PACTL
-rd_st	txa			; the sticks' down (SELECT) and up (OPTION) ...
-	and #3
-	eor #3
-	bne rd_1		; (A: bit 1 down, bit 0 up)
-	bvc rd_g
-	lda CONSOL		; ... CONSOL's, with GTIA answering, read once
-	and #6			; (A: bit 1 SELECT, bit 2 OPTION; a second read
-	eor #6			; could find the line changed, a contact bouncing
-	bne rd_1		; or let go: Task 14's review I1)
-rd_g	tsx			; ... and with bank 1 proved (RAMOK) a key, START or
-	bne rd_0		; fire, but a group held at the round's start
-	lda R_STUCK		; (R_STUCK: the flow-first plan's Task 14, F4): a
-	and #STK_KEY		; key held so, the keyboard not read
-	bne rd_gc
-	lda SKSTAT		; a key (C5's keyboard)
-	and #4
-	beq rd_1g
-rd_gc	bvc rd_0		; (GTIA failed: no START or fire)
-	lda R_STUCK		; START or fire held so: their group not read
-	and #STK_CON
-	bne rd_0
-	CONDOWN rd_1g
-rd_0	tya			; none held: a press from now is fresh (bit 6)
-	ora #$40
-	tay
-rd_on	lda #$22		; the screen on
-	bne rd_od
-rd_1	tax			; SELECT, OPTION or a stick held (A, the one read):
-	tya			; as none, unless fresh
-	and #$40
-	beq rd_on
-	txa			; SELECT or down: the round again (the tune)
-	and #2
-	bne rd_s
-	beq rd_oo		; OPTION or up: the screen off while held
-rd_1g	tya			; a key, START or fire held (bank 1 proved): as
-	and #$40		; none, unless fresh: on (common.asm's GOON: on
-	beq rd_on		; to the suite; only on these reads' own way)
-	GOON
-rd_s	RIDEND
-rd_oo	lda #0
-rd_od	sta DMACTL
+; The reader takes the three ways (ruling R-3W; lineshow.asm's WAYS3): SPACE,
+; START or a stick's right on to the suite with bank 1 proved (S 0, which no
+; PIA can change), never without it; T, SELECT or down the next round
+; (RIDEND); F, OPTION or up the screen off while held; no other input (not
+; any key, not fire, not left). Each group is read only after its chip
+; answers at this frame: P_POKEYQ and the heartbeat (C5's keyboard; failing:
+; the plain show, it comes back with Y RK_PL), P_PIAF (the sticks; ruling
+; F5), and GTIA's console port by the kernel's look in row 21 of this frame
+; (frame.asm's P_GTIA: its answer in V, kept to there: the wait, the load
+; and XBANK change no V); with bank 1 proved a group held at the round's
+; start is not read (R_STUCK, R_STKM: stage A's page; spkbank2.asm's s2_hd).
+; Every press acts only when fresh: Y bit 6, the turn's fresh bit, set there
+; on a frame with none of them down. It is clear at every way into the
+; kernel show (rid_sh) and goes out at every way from it (rs_pl, the time
+; up), so an input held from before a turn's line, or across its words, acts
+; only once let go and pressed again. ROW9 masks it. (The plain show takes
+; its ways as read: lineshow.asm's WAYS3, no Y bit free there.)
+; Row 23's last scan line first (WAITROW 24: its two tries of VCOUNT are
+; counted): the row's text and the font are this bank's, so ANTIC has drawn
+; them before the reader's bank is in; its jump back to the top is the same
+; bytes at the same place there (dtop), and the reader is back within ten
+; scan lines, long before the top. A = this turn's number: which copy of
+; the reader runs is the bank it comes back to (rid_in: Y RK_T, A this Y).
+rdisp	WAITROW 24
+	lda #RIDTURN
+	ldx #RIDKB
+	jmp XBANK
+; Rows 22 and 23's fragments (frame.asm's fr_g, a turn's; text.txt's K3
+; lines; ruling T4-2: only the ways read now are named), as the show bank's
+; (show.asm): two rows each, or a row and a blank one, since the kernel sets
+; no row after row 22 and ANTIC reads on; some start inside a line. 8 bytes
+; apart from a multiple of 8, so none crosses 1K. fr_ql, fr_qh: with bank 1
+; proved, by the groups read (bit 2 the keyboard, the console keys 2, a
+; stick 1). fr_nl, fr_nh: with it not proved (nothing goes on): NO RAM, then
+; NO GO (BANK 1), then that with the PIA failing (no stick); each again
+; without the console keys (GTIA's port failing).
+	.align 8
+fq_0	dta $42,a(DT_K3_NONE_L),$70,0,0,0,0
+fq_s	dta $42,a(DT_K3_S_L),$70,0,0,0,0
+fq_c	dta $42,a(DT_K3_C_L),$70,0,0,0,0
+fq_cs	dta $42,a(DT_K3_GO_L+6),$42,a(DT_K3_SO_L),0,0	; (START/right=GO ON)
+fq_k	dta $42,a(DT_K3_K_L),$70,0,0,0,0
+fq_ks	dta $42,a(DT_K3_KS_L),$70,0,0,0,0
+fq_kc	dta $42,a(DT_K3_KC_L),$42,a(DT_K3_KCTF_L),0,0
+fq_kcs	dta $42,a(DT_K3_GO_L),$42,a(DT_K3_TF_L),0,0
+fq_nr	dta $42,a(DT_K3_NORAM_L),$42,a(DT_K3_TF_L),0,0
+fq_nrg	dta $42,a(DT_K3_NORAM_L),$42,a(DT_K3_KS_L+15),0,0	; (T/down=TONES  F/up=FLASH)
+fq_b1	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_TF_L),0,0
+fq_b1g	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_KS_L+15),0,0
+fq_b1p	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_KCTF_L),0,0
+fq_b1q	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_K_L+13),0,0	; (T=TONES  F=FLASH)
+fr_ql	dta <fq_0,<fq_s,<fq_c,<fq_cs,<fq_k,<fq_ks,<fq_kc,<fq_kcs
+fr_qh	dta >fq_0,>fq_s,>fq_c,>fq_cs,>fq_k,>fq_ks,>fq_kc,>fq_kcs
+fr_nl	dta <fq_nr,<fq_nrg,<fq_b1,<fq_b1g,<fq_b1p,<fq_b1q
+fr_nh	dta >fq_nr,>fq_nrg,>fq_b1,>fq_b1g,>fq_b1p,>fq_b1q
 rd_t	KBEAT rs_pl,4,2,frame
 	lda #0			; the time is up (the timers quiet)
 	sta IRQEN

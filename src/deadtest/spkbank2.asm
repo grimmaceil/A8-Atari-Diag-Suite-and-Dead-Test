@@ -484,7 +484,7 @@ s2_hy	and #$1F		; (the PIA failed: bit 7 out again) NOPIABK from
 ; and since Mike's ruling F14-2 START, fire or the stick goes on by a press:
 ; with all three gone, the loop).
 ; The go-on groups the round had, as its readers took them (show.asm's
-; tick, spkbank.asm's spk_k, romid/turn.asm's rdisp):
+; tick, spkbank.asm's spk_k, a turn's, lineshow.asm's WAYS3):
 ;   the keyboard     not held, and trusted now (P_POKEYQ and P_TIMER2: C5);
 ;   the console      START and fire: GTIA's port answering now (P_GTIA),
 ;                    neither held;

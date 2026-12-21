@@ -2,7 +2,7 @@
 ; anywhere (DDRA, DDRB and S all nonzero), in v0.15's rphase's place, and
 ; with POKEY out with the RAM good too (after the speaker's code:
 ; spkbank.asm's sq_eo; the POKEY-out plan's Task P2: then always on the
-; plain show, no input read, no words), a
+; plain show, the keyboard not read, its words on the speaker alone), a
 ; list of turns, each one region of the OS ROM or one chip, shown one at a
 ; time in row 9: about 1.5 s, then its words (the screen off), then about
 ; 3 s more (the hold); after the last, the next round (RIDEND: the RAM
@@ -53,6 +53,11 @@
 ;                            no check);
 ;   the speech bank          with Y = a node of the turns' phrases
 ;                            (romid/rspeak.asm).
+;   the key reader's bank    (RIDKB, romid/rkeys.asm: after the console
+;                            bank; the three-ways plan's Task 5) with A = the
+;                            turn's number and Y the turn's own: it comes
+;                            back to that turn's display bank with Y RK_T or
+;                            RK_PL (below) and A that Y.
 ;
 ;   the machine test        its first bank (RIDFB_MCH) with A = 0 (RIDGO):
 ;                            it ends in the machine's first turn's first
@@ -127,7 +132,8 @@
 ; off, the command line high), bit 4 clear makes the line a strobe: still
 ; high, low for one cycle only after a read of port A (CA2) or a write to
 ; port B (CB2). Nothing reads port A or writes port B while a phrase plays
-; (rdisp reads port A: the hold puts the bits back first; so does every
+; (a turn's looks read port A, on the kernel show, romid/rkeys.asm, and on
+; the plain one: the hold puts the bits back first; so does every
 ; other way out of a phrase: the speech bank's node 1 and its RIDEND, and
 ; the show bank's sp_v). rd_n reads the page back from the PIA before it
 ; starts the phrase: if the bits don't hold it (no PIA: $D302 and $D303
@@ -244,7 +250,8 @@ nt_0	dta RIDNT_XC0,RIDNT_XD8,RIDNT_XE0,RIDNT_XF0
 .endm
 
 ; GOON: a fresh press with bank 1 proved goes on to the suite (the
-; flow-first plan's Task 9: a turn's, romid/turn.asm's rdisp, and a key that
+; flow-first plan's Task 9: a turn's, SPACE, START or a stick's right at its
+; look, romid/rkeys.asm and romid/plain.asm, and a key that
 ; stopped a turn's word, romid/rspeak.asm's node 1): the screen off (the
 ; console bank has no display list), then the console bank with Y = SN_GO
 ; (build/ridbanks.asm: no phrase's node, build.py) and A = 0 (not CB_NP):
@@ -260,6 +267,17 @@ nt_0	dta RIDNT_XC0,RIDNT_XD8,RIDNT_XE0,RIDNT_XF0
 	ldx #CONBK
 	jmp XBANK
 .endm
+
+; RK_T, RK_PL: Y when the turns' key reader (romid/rkeys.asm: RIDKB, one
+; bank for the eleven turns; the three-ways plan's Task 5) comes back to a
+; turn's display bank, with A the turn's own Y (r, the fresh bit, the hold's
+; bit 7): RK_T on to the clock's look (turn.asm's rd_t), RK_PL POKEY lost
+; (rs_pl, the plain show). Line 63 of a turn, with bit 6 or without: no
+; turn has one (build.py's rid_lines stops the build at 63 lines), so no
+; other way into a display bank brings either (a read bank's A is whatever
+; its last read left: only Y can tell).
+RK_T	= $3F
+RK_PL	= $7F
 
 ; RIDEND: out of the ROM phase: the next round (DEADBK's phase 0,
 ; main.asm's round: the chips set as at the cold start, PACTL's bit 1

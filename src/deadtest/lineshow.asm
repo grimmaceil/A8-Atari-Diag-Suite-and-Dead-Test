@@ -9,7 +9,7 @@
 ;                     looks at the time once a frame with KBEAT.
 ;   The plain show    the title row and the line, from a display list in
 ;                     ROM that ANTIC runs by itself, the time counted by the
-;                     CPU: PSON, PSTURN and PS_KEYS, in a plain bank
+;                     CPU: PSON, PSTURN and WAYS3 (its keys), in a plain bank
 ;                     (romid/plain.asm), which a display bank goes to when
 ;                     its clock probe (probe.asm's P_FRAME, then P_TIMER)
 ;                     fails or the kernel's heartbeat misses.
@@ -152,28 +152,132 @@ pt_s	cmp #PS_SEED
 	sta DMACTL
 .endm
 
-; PS_KEYS again: the plain show's keys, after each outer turn (every 0.38
-; s): SELECT, the round again (a jump to again); OPTION, the screen off
-; while it is held. The console keys only (GTIA's CONSOL): no stick, so a
-; plain bank writes nothing to the PIA. Uses A. With POKEY out no input is
-; read (every input may read as pressed: the POKEY-out design's D2): the
-; plain bank's turns for it are PSTURN alone, no PS_KEYS (romid/plain.asm's
-; pl_o: which code runs is the "no input" way). The console keys only after
-; GTIA's console port answers, at each look (probe.asm's P_GTIA: the
-; flow-first plan's Task 13); failing, none is read: the screen on (before,
-; GTIA out on a random bus ended a line at random on SELECT's noise). Uses
-; A and X (PSTURN sets X afresh).
-.macro PS_KEYS
-	P_GTIA pk_1
-	lda CONSOL
-	and #2
-	bne pk_2
+; The turns' three ways (ruling R-3W, the three-ways plan's Task 5; the
+; mapping and the functions' lines: framemac.asm): a ROM-phase turn takes
+;   go on (bank 1 proved)       SPACE   START    right
+;   the next round              T       SELECT   down
+;   the screen off while held   F       OPTION   up
+; on its kernel show (romid/rkeys.asm, the reader's bank) and on its plain
+; show (romid/plain.asm), by WAYS3 below: no other input acts (not any key,
+; not fire, not left).
+;
+; FNACT go, next[, stale]: one group's lines in A (port A's form, 0 down:
+; bits 3 and 7 go on, 1 and 5 the next round, 0 and 4 the screen off) act:
+; go on: a jump to go, only with bank 1 proved (S 0: RAMOK's rule, R31; else
+; its lines count as up); the next round: a jump to next; the screen off: V
+; set (the caller writes DMACTL once every group is read: bit dtop, whose
+; first byte, $70, has bit 6). With stale (the kernel show) only on a fresh
+; press: Y bit 6 clear and a line down: a jump to stale, nothing acts.
+; Uses A and X; C kept (the plain show carries timer 2's verdict in it), V
+; only set.
+.macro FNACT
+	tsx
+	beq fa_p
+	ora #$88		; (bank 1 not proved: nothing goes on)
+fa_p	ora #$44		; (left: no function)
+	eor #$FF		; (1: down)
+	beq fa_x
+	tax
+	.if :0>2
+	tya			; one down: as none, unless fresh
+	and #$40
+	bne fa_f
+	jmp :3
+fa_f
+	.endif
+	txa
+	and #$88
+	beq fa_n
 	jmp :1
-pk_2	lda CONSOL
-	and #4
-	beq pk_o
-pk_1	lda #$22
-	bne pk_d
-pk_o	lda #0
-pk_d	sta DMACTL
+fa_n	txa
+	and #$22
+	beq fa_o
+	jmp :2
+fa_o	bit dtop
+fa_x
+.endm
+
+; WAYS3 go, next[, stale]: a turn's look at its three ways, the console keys,
+; then the keyboard, then the sticks, each read only after its chip answers
+; at this look and each acting by FNACT (so two functions pressed at once on
+; two groups: the first group's). With bank 1 proved (S 0) a group held at
+; the round's start is not read (R_STUCK, R_STKM: the flow-first plan's Task
+; 14, F4; each stick by itself). After it V set: a screen-off input is down
+; (the caller's DMACTL). Uses A and X; Y kept.
+;   The kernel show (three arguments; romid/rkeys.asm): V in, GTIA's console
+;   port answered in this frame's row 21 (frame.asm's P_GTIA); the keyboard
+;   after the caller's P_POKEYQ, with the heartbeat (C5); the sticks after
+;   P_PIAF here.
+;   The plain show (two; romid/plain.asm, after each outer turn, every 0.38
+;   s, so a 0.5 s tap is seen; a press acts as read: no fresh bit, Y is the
+;   line and the count): its own probes, P_GTIA, P_PIAF, and for the keyboard
+;   P_POKEYQ and P_TIMER2 (C5: no heartbeat here). Those two first, their
+;   verdict in C across the console keys (P_TIMER2's SBC takes V; P_GTIA and
+;   FNACT keep C): with POKEY out, or its timers the reason for the plain
+;   show, no key is read (a 400/800's bus fails P_POKEYQ at its first read;
+;   an XL/XE's passes it, never P_TIMER2: 8 ms a look there, its 256
+;   tries, 0.1 s a turn; a timer that runs: 1.2 ms). The plain show's
+;   old rule, nothing written to the PIA, gave way to the standard probe:
+;   P_PIAF's failsafe writes, then PACTL bit 2 for the read and back.
+.macro WAYS3
+	.if :0<3
+	P_POKEYQ w3_t
+	P_TIMER2 w3_t
+	clc
+	bcc w3_g
+w3_t	sec
+w3_g	clv
+	P_GTIA w3_k
+	.else
+	bvc w3_k
+	clv			; (V from here: the screen off)
+	.endif
+	tsx
+	bne w3_c
+	lda R_STUCK		; START or fire held at the round's start: their
+	and #STK_CON		; group not read
+	bne w3_k
+w3_c	ldx CONSOL		; the console keys' lines (framemac.asm's fnc)
+	lda fnc,x
+	.if :0<3
+	FNACT :1,:2
+	.else
+	FNACT :1,:2,:3
+	.endif
+w3_k
+	.if :0<3
+	bcs w3_s		; (no POKEY, or its timer 2 dead)
+	.endif
+	tsx
+	bne w3_r
+	lda R_STUCK		; a key held at the round's start: the keyboard not
+	and #STK_KEY		; read
+	bne w3_s
+w3_r	ldx #0
+	KFN			; (framemac.asm: X 1 SPACE, 2 T, 3 F; V kept)
+	lda fnk,x
+	.if :0<3
+	FNACT :1,:2
+	.else
+	FNACT :1,:2,:3
+	.endif
+w3_s	P_PIAF w3_p,w3_e,w3_e	; (failing: port A not read, nothing more written)
+w3_p	lda PACTL		; the sticks, both ports (PACTL bit 2 for the read,
+	ora #4			; then back: $D300 is DDRA, the store, the rest of
+	sta PACTL		; the time)
+	ldx PORTA
+	lda PACTL
+	and #$FB
+	sta PACTL
+	txa
+	tsx
+	bne w3_n
+	ora R_STKM		; (bank 1 proved: a held stick's lines up)
+w3_n
+	.if :0<3
+	FNACT :1,:2
+	.else
+	FNACT :1,:2,:3
+	.endif
+w3_e
 .endm

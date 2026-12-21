@@ -7,6 +7,44 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The dead test's lines one at a time take the three ways too** (the
+    three-ways plan's Task 5, built after v0.16.28, not yet deployed; the
+    8 Mbit cartridge: the ROM phase's turns, on the full screen and on the
+    plain one).
+    - While a line is on the screen: SPACE, START or a stick's right goes on
+      to the suite with bank 1 good (never without it); T, SELECT or down
+      starts the next round; F, OPTION or up turns the screen off while
+      held; either port's stick; each way only when its chip answers at
+      that look. No other input acts (before: any key, START or fire went
+      on; no key did the other two).
+    - On the plain screen (ANTIC's frame clock or POKEY's timer failing) a
+      line takes the same three ways, and with the RAM good it goes on too
+      (before: SELECT and OPTION alone, and nothing went on from there). It
+      looks every 0.38 s, so a tap is enough. It now asks the PIA's probe
+      and reads the sticks (its old rule, nothing written to the PIA, gave
+      way to the standard probe: for Mike's list).
+    - With POKEY out and the RAM good the lines after the code take START
+      or right (go on), SELECT or down (the next round) and OPTION or up
+      (before, they read nothing and said `POKEY OUT: NO KEYS, IT LOOPS BY
+      ITSELF`; a press went on only between the code's beeps). The keyboard
+      is still never read. With bank 1 bad too they read nothing, as before,
+      and say so.
+    - Rows 22 and 23 of a line's screen name the ways read right now, as the
+      results' rows do (ruling T4-2): `SPACE/START/→=GO ON` over
+      `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`; with no RAM `NO RAM` or `NO GO
+      (BANK 1)` over the second; a group whose chip doesn't answer, or held
+      at the round's start, is not named. The plain screen has one pair for
+      every line: `START/→=GO ON (NEEDS BANK 1)` over `SELECT/↓=TONES
+      OPTION/↑=FLASH` (the keyboard's ways work there too where POKEY
+      answers; the wording is for Mike).
+    - Inside: the lines' key reader left their 11 display banks for one bank
+      of its own (`RIDKB`, `src/deadtest/romid/rkeys.asm`), entered after
+      each frame's last row; the plain banks look in a loop (three copies of
+      the look, not twelve) and OD8's plain lines moved to POKEY's bank; one
+      bank more in the cartridge (test 1's self-check counts 36). A line's
+      times are as they were (the hold 3.03 s, measured against the build
+      before; the plain one's looks add 1.5 ms each, 8 ms on an XL/XE with
+      POKEY out: 0.1 s a line).
   - **The dead test's prompts take one key, one console key and one stick
     way each** (the three-ways plan's Task 4, built after v0.16.28, not yet
     deployed; the 8 Mbit cartridge).

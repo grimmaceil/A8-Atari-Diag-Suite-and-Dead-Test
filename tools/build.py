@@ -688,6 +688,12 @@ RIDSPEECH = 'romid/rspeak.asm'
 # (after the speech bank: a program bank, so inside the cartridge's own
 # CRC32 check, DEADCODE).
 RIDCON = 'conbank.asm'
+# The turns' key reader's bank (src/deadtest/romid/rkeys.asm, assembled from
+# src/deadtest; the three-ways plan's Task 5): what a turn's kernel show
+# reads after each frame, one bank for the eleven turns (a bank move out of
+# their display banks: the XL/XE ones at their floor), after the console
+# bank, RIDKB.
+RIDKEYS = 'romid/rkeys.asm'
 # The plain banks (src/deadtest/romid/plain.asm, by main.asm with RIDPLAIN:
 # the flow-first plan's Task 10): the plain show of each group of turns'
 # lines (plain_asm: build/ptext.asm), after the console bank, RIDPB_<n>.
@@ -700,11 +706,16 @@ RIDCON = 'conbank.asm'
 # plan's Task 13: the plain show's keys read the console after its probe
 # (lineshow.asm's PS_KEYS: P_GTIA, twelve copies, about 400 bytes a bank),
 # and OD8+OE0+ANT+GTI no longer fit (about 260 bytes over): OD8+OE0 41
-# lines, OF0+ANT+GTI+PIA 35, POK 15 (a bank move: banks are free).
-RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OD8', 'OE0'], ['OF0', 'ANT', 'GTI', 'PIA'],
-            ['POK']]
-RIDPLAINSRC = 'romid/plain.asm'     # (a line: 40 + 20 + 35 + 6 bytes with POKEY out's list)
-PLAINMAX = 128                  # a plain bank's lines: Y is the line, bit 7 the hold
+# lines, OF0+ANT+GTI+PIA 35, POK 15 (a bank move: banks are free). Since
+# the three-ways plan's Task 5 a line's first list has rows 22 and 23 too
+# (16 bytes a line more: the ways the plain show reads), and OD8+OE0's 41
+# lines no longer fit (488 bytes over): OD8's 14 moved to POK's bank (OE0
+# 27, OF0+ANT+GTI+PIA 35, OD8+POK 29: a move, no bank more; 35 lines fit).
+RIDPLAIN = [['XC0'], ['XD8'], ['XE0'], ['XF0'], ['OE0'], ['OF0', 'ANT', 'GTI', 'PIA'],
+            ['OD8', 'POK']]
+RIDPLAINSRC = 'romid/plain.asm'     # (a line: 40 + 36 + 35 + 6 bytes with POKEY out's list)
+PLAINMAX = 64                   # a plain bank's lines: Y is the line, bits 6 and 7 its show's
+#                                 count of looks (romid/plain.asm; bit 7 the hold at its entry)
 
 
 def rgo(macro, t, r):
@@ -764,15 +775,17 @@ def rid_layout(deadbk):
     """The ROM phase's banks, from deadbk + DEADN (after the dead test's
     program banks, before the word banks): each built turn's display bank,
     in turn order, then the read banks (mkrread.chains(RIDREAD)), then the
-    speech bank, then the console bank, then the plain banks (RIDPLAIN's
-    groups), as [(bank, turn, None)], [(bank,
+    speech bank, then the console bank, then the turns' key reader's bank,
+    then the plain banks (RIDPLAIN's groups), as [(bank, turn, None)], [(bank,
     read bank name, its source)], [(bank, 'SP', RIDSPEECH)], [(bank,
-    'CON', RIDCON)] and [(bank, 'PL<n>', RIDPLAINSRC)] in one list; and the build
+    'CON', RIDCON)], [(bank, 'RK', RIDKEYS)] and [(bank, 'PL<n>', RIDPLAINSRC)]
+    in one list; and the build
     symbols (RIDBK the first bank, RIDN their count, RIDRB the first read
     bank, RIDTN the number of turns, RIDFB_<T> turn T's first bank (a ROM
     turn's the go bank, RIDB_GO, one for the seven: mkrread's Go; XSH's and
     MCH's their own), RIDTB_<T> its display bank, RIDB_<name> each read bank, RIDSP
-    the speech bank, CONBK the console bank, RIDPB_<n> plain bank n)."""
+    the speech bank, CONBK the console bank, RIDKB the reader's, RIDPB_<n>
+    plain bank n)."""
     ridbk = deadbk + DEADN
     shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
     banks = [(ridbk + i, t, None) for i, t in enumerate(shown)]
@@ -781,6 +794,7 @@ def rid_layout(deadbk):
     banks += [(rb + i, name, src) for i, (name, src) in enumerate(chain)]
     banks.append((ridbk + len(banks), 'SP', RIDSPEECH))
     banks.append((ridbk + len(banks), 'CON', RIDCON))
+    banks.append((ridbk + len(banks), 'RK', RIDKEYS))
     if sorted(t for g in RIDPLAIN for t in g) != sorted(shown):
         sys.exit('rid_layout: RIDPLAIN: each turn in one plain bank')
     banks += [(ridbk + len(banks) + i, f'PL{i}', RIDPLAINSRC) for i in range(len(RIDPLAIN))]
@@ -794,6 +808,8 @@ def rid_layout(deadbk):
             syms['RIDSP'] = n
         elif src == RIDCON:
             syms['CONBK'] = n
+        elif src == RIDKEYS:
+            syms['RIDKB'] = n
         elif src == RIDPLAINSRC:
             syms[f'RIDPB_{t[2:]}'] = n
         else:
@@ -816,8 +832,9 @@ def rid_lines(turn):
                key=lambda x: int(x[0][len(pre):]))
     if not e or [int(x[0][len(pre):]) for x in e] != list(range(len(e))):
         sys.exit(f"romtext.txt: turn {turn}'s lines are not L00 on, one each")
-    if len(e) > 64:                    # (romid/turn.asm's rid_in: Y = $40 + r, $C0 + r)
-        sys.exit(f"romtext.txt: turn {turn}: {len(e)} lines, a turn's display bank takes 64")
+    if len(e) > 63:                    # (romid/turn.asm's rid_in: Y = $40 + r, $C0 + r; line 63
+        #                                is the reader's bank's mark: romid/common.asm's RK_T, RK_PL)
+        sys.exit(f"romtext.txt: turn {turn}: {len(e)} lines, a turn's display bank takes 63")
     return e
 
 
@@ -838,19 +855,24 @@ def plain_asm(n, tb):
     boundary: ANTIC's memory-scan counter) and its display list (none
     across a 1K boundary: its display-list counter): three blank-line
     groups, the title row (main.asm's scr), eight blank rows, the line in
-    row 9, and the jump back to its own start; and a second list, for
-    POKEY out (the POKEY-out design's D5): the same, then twelve blank
-    rows and row 22's notice (text.txt's KEYS OUT, pkout: the bank's own
-    copy). Then the tables by g: pll
+    row 9, twelve blank rows, rows 22 and 23, the ways the plain show reads
+    (pkway: text.txt's PLAIN GO over its K3 SO; the three-ways plan's Task
+    5), and the jump back to its own start; and a second list, for POKEY
+    out with bank 1 not proved, where it reads none (the POKEY-out design's
+    D5; ruling T4-8): the same with row 22's notice alone (text.txt's KEYS
+    OUT, pkout: the bank's own copy). Then the tables by g: pll
     and plh (the list's address), pol and poh (the POKEY-out list's), plb
     (the turn's display bank: tb) and plr (the line's number there, r)."""
     import mkdtext
-    notice = dict(mkdtext.lines((ROOT / 'src' / 'deadtest' / 'text.txt')
-                                .read_text(encoding='utf-8')))['DT_KEYS_OUT']
+    dt = dict(mkdtext.lines((ROOT / 'src' / 'deadtest' / 'text.txt').read_text(encoding='utf-8')))
+    notice = dt['DT_KEYS_OUT']
     out = [f"; made by build.py (plain_asm) from src/deadtest/romtext.txt: plain bank {n}'s "
            f"lines (turns {', '.join(RIDPLAIN[n])}); do not edit",
            '\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', 'pkout',
-           "\tdta d'" + notice + "'", f'\t:{40 - len(notice)} dta 0']
+           "\tdta d'" + notice + "'", f'\t:{40 - len(notice)} dta 0',
+           '\t.if [*&$FFF]+80>$1000', '\t.align $1000', '\t.endif', 'pkway']
+    for way in (dt['DT_PLAIN_GO'], dt['DT_K3_SO']):
+        out += ['\tdta ' + mkdtext.dta(way), f'\t:{40 - len(way)} dta 0']
     rows = []                          # (list label, display bank, r)
     for t in RIDPLAIN[n]:
         for r, (_, text) in enumerate(rid_lines(t)):
@@ -863,9 +885,9 @@ def plain_asm(n, tb):
     if len(rows) > PLAINMAX:
         sys.exit(f'plain_asm: plain bank {n}: {len(rows)} lines, Y holds {PLAINMAX}')
     for pa, pt, _, _ in rows:
-        out += ['\t.if [*&$3FF]+20>$400', '\t.align $400', '\t.endif',
+        out += ['\t.if [*&$3FF]+36>$400', '\t.align $400', '\t.endif',
                 f'{pa}\tdta $70,$70,$70,$42,a(scr)', '\t:8 dta $70',
-                f'\tdta $42,a({pt}),$41,a({pa})']
+                f'\tdta $42,a({pt})', '\t:12 dta $70', f'\tdta $42,a(pkway),$02,$41,a({pa})']
     for pa, pt, _, _ in rows:          # (POKEY out's: PB_<T>_<r>)
         pb = 'PB' + pa[2:]
         out += ['\t.if [*&$3FF]+35>$400', '\t.align $400', '\t.endif',
@@ -884,8 +906,14 @@ NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (
 # A ROM-phase turn's screen (the flow-first plan's Task 9, call C9: the
 # title, its line, row 20's over-voltage verdict alone and the keys row;
 # frame.asm's RIDTURN form): the kernel's lines a display bank uses
-TURNLINES = ('DT_BLANK', 'DT_VERDICT_MANY', 'DT_KEYS', 'DT_KEYS_NORAM', 'DT_KEYS_B1',
-             'DT_KEYS_KEY')     # (KEY: GTIA's probe failed, the flow-first plan's Task 13)
+TURNLINES = ('DT_BLANK', 'DT_VERDICT_MANY', 'DT_K3_GO', 'DT_K3_TF', 'DT_K3_KCTF', 'DT_K3_NORAM',
+             'DT_K3_B1', 'DT_K3_NONE', 'DT_K3_K')
+#   ... and its rows 22 and 23, the three ways' (the three-ways plan's Task 5; turn.asm's fq_*):
+#   those before the font, GO before BLANK (a row starts inside it), K with TURNPAD blanks after
+#   it (the same); TURNTAIL those after the font (main.asm: no room taken before it), in this
+#   order: the last has blanks after it there
+TURNTAIL = ('DT_K3_SO', 'DT_K3_C', 'DT_K3_S', 'DT_K3_KC', 'DT_K3_KS')
+TURNPAD = {'DT_K3_K': 13}
 
 
 K3TAIL = ('DT_K3_SO', 'DT_K3_C', 'DT_K3_S', 'DT_K3_K', 'DT_K3_KS')   # the three ways' lines after
@@ -903,7 +931,9 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False, tail=False):
     flow-first plan's Task 8 the hand-over's PIA gate and its KEYS PIA gone;
     KEYS B1, row 22 with bank 1 bad, Task D4); for every display bank
     (build/dtextrid.asm) only TURNLINES, the turns' screen's (the flow-first
-    plan's Task 9, call C9: no RAM row, no verdict but over-voltage's);
+    plan's Task 9, call C9: no RAM row, no verdict but over-voltage's; its
+    rows 22 and 23 the three ways', Task 5), with tail TURNTAIL
+    (build/dtextrid2.asm);
     with nopia NOPIABK's, the show bank's and NPLINES (bank 1 NOT PROVED,
     banks 2 and 3 NOT CHECKED (PIA): Task 8; build/dtextnp.asm); with spk
     the speaker's bank's lines, SPK and VERDICT MANY (over-voltage), and the
@@ -924,15 +954,19 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False, tail=False):
         keep = ((lambda n: n in ('DT_SPK', 'DT_VERDICT_MANY')) if spk else
                 (lambda n: n in TURNLINES) if not (show or nopia) else
                 (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK') and (nopia or n not in NPLINES)
-                 and not n.startswith('DT_KEYS')
+                 and not n.startswith(('DT_KEYS', 'DT_PLAIN'))
                  and (not n.startswith('DT_K3_') or (n in K3TAIL) == tail and (not nopia or n in K3NP))))
         two = {}
+        rid = not (spk or show or nopia)
+        order = TURNTAIL if rid else K3TAIL
+        if rid and tail:
+            keep = lambda n: n in TURNTAIL
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'), two)
              if keep(x[0]) and (not tail or x[0].startswith('DT_K3_'))]
         if tail:
-            e.sort(key=lambda x: K3TAIL.index(x[0]))
+            e.sort(key=lambda x: order.index(x[0]))
         e.sort(key=lambda x: x[0] != 'DT_K3_GO')    # (first: BLANK's 40 blanks after it)
-        return mkdtext.asm(e, two, not tail) + (spk_ram_asm() if spk else '')
+        return mkdtext.asm(e, two, not tail, TURNPAD if rid else {}) + (spk_ram_asm() if spk else '')
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
            mkdtext.asm(e).split('\n', 1)[1]]
@@ -1452,6 +1486,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
             + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))
             + ''.join(f'{k}\t= {v}\n' for k, v in syms.items()), encoding='latin-1')
         (BUILD / 'dtextrid.asm').write_text(rid_texts(), encoding='latin-1')
+        (BUILD / 'dtextrid2.asm').write_text(rid_texts(tail=True), encoding='latin-1')
         (BUILD / 'dtextshow.asm').write_text(rid_texts(show=True), encoding='latin-1')
         (BUILD / 'dtextnp.asm').write_text(rid_texts(nopia=True), encoding='latin-1')
         (BUILD / 'dtextshow2.asm').write_text(rid_texts(show=True, tail=True), encoding='latin-1')
@@ -1502,7 +1537,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                  dict(f, DTBANK=n, DEADBK=deadbk, RIDPLAIN=grp,
                       DTOPAT=f"${next(iter(dtops.values())):04X}"))
         else:
-            if src in (RIDSPEECH, RIDCON):     # (HELLOADR: the speech bank's "hello", BB1;
+            if src in (RIDSPEECH, RIDCON, RIDKEYS):    # (HELLOADR: the speech bank's "hello", BB1;
                 mads('deadtest', src, out, dict(f, DTBANK=n, DEADBK=deadbk,   # DTOPAT: its rv_t)
                                                 HELLOADR=f'${HELLOADR:04X}',
                                                 DTOPAT=f"${next(iter(dtops.values())):04X}"))

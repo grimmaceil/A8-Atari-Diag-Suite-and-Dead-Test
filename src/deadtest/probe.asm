@@ -217,7 +217,7 @@ p2_ok
 ; - Uses A and X. The limit: 8 reads.
 ; P_POKEYQ fail, 1: the same with IRQEN as it is (the flow-first plan's Task
 ; 13: each frame's look at the keyboard in a kernel show, show.asm's tick and
-; romid/turn.asm's rdisp, whose IRQEN bits 1 and 2 hold the heartbeat and
+; a turn's reader (romid/rkeys.asm), whose IRQEN bits 1 and 2 hold the heartbeat and
 ; the count KBEAT looks at: an IRQEN write would let a fallen bit go). No
 ; dead-test code ever sets IRQEN bits 4-7, so bits 4-7 read 1 there all the
 ; same.
@@ -331,7 +331,7 @@ pg_ok
 ;   address's high byte ($D0), or steady $00, fails 2; a varying one passes
 ;   1 about 1 time in 2^24 (eight 3-bit zeros).
 ; - Uses A and X; Y, C and V untouched (the callers carry what they found in
-;   C and V: show.asm's tick, spkbank.asm's spk_k, romid/turn.asm's rdisp).
+;   C and V: show.asm's tick, spkbank.asm's spk_k, lineshow.asm's WAYS3).
 ;   The limit: 16 reads, about 200 cycles.
 .macro P_GTIA
 	lda #7

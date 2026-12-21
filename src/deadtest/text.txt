@@ -35,36 +35,6 @@ VERDICT FAULT DEAD TEST -- FAULT
 # only: not in the standalone)
 VERDICT MANY  MANY FAULTS: CHECK THE POWER SUPPLY
 KEYS   -      ANY KEY=GO ON SELECT=TONES OPTION=FLASH
-# GTIA's console port failed its probe (probe.asm's P_GTIA; the flow-first
-# plan's Task 13, its call C18's row): a key goes on, and the sticks give
-# SELECT and OPTION (frame.asm; the cartridge's only: not in the standalone)
-KEYS   KEY    KEY=GO ON  SELECT=TONES  OPTION=FLASH
-# an input held at the round's start (the flow-first plan's Task 14, F4: its
-# group dropped, R_STUCK; C18's rows): a key held, START or fire goes on (the
-# show bank and NOPIABK); and the bad-PIA round with GTIA's port failing (or
-# START or fire held): a key alone, NOPIABK reads no stick (Task 13's review
-# M2; NOPIABK's only). The cartridge's only: not in the standalone
-KEYS   START  START=GO ON  SELECT=TONES  OPTION=FLASH
-KEYS   KEYNP  KEY=GO ON
-# no go-on input left in the round (the flow-first plan's Task 15, F1; C18's
-# row): a key held and START or fire held, or GTIA's port failing: the run
-# goes on by itself at the round's end (the show bank and NOPIABK; the
-# cartridge's only: not in the standalone)
-KEYS   NONE   NO KEYS: IT GOES ON BY ITSELF
-KEYS   NORAM  NO RAM  SELECT=TONES  OPTION=FLASH
-# bank 1 bad (S not 0) with RAM somewhere: nothing goes on without bank 1, so
-# row 22 says so (frame.asm; the specific-diagnoses plan's Task D4). NORAM's
-# only with no RAM anywhere: every bank's row NO RAM. The design's `BANK 1
-# BAD: NO GO ON  SELECT=TONES` leaves OPTION=FLASH out: this keeps both keys
-# in 40 columns (the cartridge's only: not in the standalone). The bad-PIA
-# round's row 22 with bank 1 not proved too (NOPIABK: banks 2 and 3 can't be
-# read there, so NO RAM can't be told: Task 8). (KEYS PIA, NO GO ON (PIA),
-# the hand-over's PIA gate's, went with the gate: the flow-first plan's
-# Task 8, call C11: with the PIA bad and bank 1 proved a fresh key goes on,
-# so no row says the PIA stops it. Mike, 2026-12-13, task MR's ruling MR-2:
-# a PIA line of this kind, should one come back, reads NO GO (PIA), this
-# line's shape)
-KEYS   B1     NO GO (BANK 1) SELECT=TONES OPTION=FLASH
 # POKEY out (show.asm's probes): the speaker's screen, with the title row
 # (the show bank's only; not in the ROM phase's banks or the standalone)
 SPK    -      POKEY BAD: BEEPS ON THE SPEAKER
@@ -87,9 +57,14 @@ KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
 # rows each, or a row and a blank one: the kernel sets no row after row 22),
 # some starting inside a line. The arrows are the font's four after its 64
 # characters (main.asm: screen codes $40-$43, up, down, left, right, as the
-# suite's bank 0 has them). The cartridge's show bank and NOPIABK only: the
-# ROM phase's display banks keep the lines above until their reader takes
-# the three ways (Task 5), the standalone until Task 6.
+# suite's bank 0 has them). The cartridge's show bank, NOPIABK and (the
+# three-ways plan's Task 5: their reader, romid/rkeys.asm) the ROM phase's
+# display banks (turn.asm's fq_*: with bank 1 not proved and the PIA failing
+# B1 over KCTF, or over K from its T); the standalone keeps KEYS above until
+# Task 6. (The rows' older lines went with it: KEYS KEY, START, KEYNP, NONE,
+# NORAM and B1, C18's and D4's: NO RAM only with no RAM anywhere, every
+# bank's row NO RAM, else NO GO (BANK 1); Mike, 2026-12-13, task MR's ruling
+# MR-2: a PIA line of this kind, should one come back, reads NO GO (PIA).)
 K3     GO.    SPACE/START/→=GO ON
 K3     TF.    T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 K3     SO.    SELECT/↓=TONES  OPTION/↑=FLASH
@@ -102,6 +77,14 @@ K3     S.     →=GO ON  ↓=TONES  ↑=FLASH
 K3     NORAM. NO RAM
 K3     B1.    NO GO (BANK 1)
 K3     NONE.  NO KEYS: IT GOES ON BY ITSELF
+# The plain show's rows 22 and 23 (romid/plain.asm; the three-ways plan's
+# Task 5): PLAIN GO over K3 SO, one pair for every plain line (a list in ROM
+# that ANTIC runs by itself: no row picked a frame): the console keys' and
+# the sticks' ways, which it reads with POKEY out too; go on only with bank
+# 1 proved, and the row says so; the keyboard's ways (SPACE, T, F) are read
+# as well where POKEY and its timer 2 answer, and not named. With POKEY out
+# and bank 1 not proved it reads none: KEYS OUT. The plain banks' only
+PLAIN  GO.    START/→=GO ON (NEEDS BANK 1)
 # v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
 # is blank there: the ROM phase), but the standalone's image still holds the
 # line: taking it out moves its bytes

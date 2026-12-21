@@ -3,7 +3,8 @@
 ; (and the V flag: the verdict's colour across its wait) only; Y is passed
 ; through to rdisp (the including bank's state, and ROW9 may read it). The
 ; cartridge's kernel leaves V for rdisp: GTIA's console port answering, its
-; row 21's P_GTIA (the flow-first plan's Task 13).
+; row 21's P_GTIA (the flow-first plan's Task 13; a turn's rdisp takes it on
+; to the reader's bank, romid/rkeys.asm).
 ;
 ; Include order: icl 'framemac.asm' before any macro use, and icl 'frame.asm'
 ; where the kernel goes in the bank.
@@ -19,13 +20,14 @@
 ;   DT_*    the text fragments: DT_BLANK, DT_ZP_OK/BAD, DT_STACK_OK/BAD,
 ;           DT_B1_OK/BAD/NONE/OK8, DT_B2_*, DT_B3_*, DT_VERDICT_PASS/FAULT,
 ;           (not STANDALONE) DT_VERDICT_MANY (over-voltage: row 20),
-;           DT_KEYS, DT_KEYS_NORAM, (not STANDALONE) DT_KEYS_B1 (row 22
-;           with bank 1 bad and RAM somewhere) and DT_NEEDRAM, row
+;           (STANDALONE) DT_KEYS, and DT_NEEDRAM, row
 ;           12's with no RAM: show.asm and romid/turn.asm make it
 ;           DT_BLANK; with NOPIA (NOPIABK) DT_B1_NP, DT_B2_NC, DT_B3_NC;
-;           the 8 Mbit's show bank and NOPIABK, in the KEYS lines' place,
-;           rows 22 and 23's fragments fq_* and their table fr_ql, fr_qh,
-;           (show.asm: the three ways' lines, text.txt's K3).
+;           the 8 Mbit's show bank, NOPIABK and display banks, in the KEYS
+;           line's place, rows 22 and 23's fragments fq_* and their table
+;           fr_ql, fr_qh (show.asm, romid/turn.asm: the three ways' lines,
+;           text.txt's K3), a display bank's fr_nl, fr_nh too (bank 1 not
+;           proved).
 ; It reads the RAM test's results (the store: framemac.asm's B1MASK-B3MASK
 ; and the control registers' bit 0s) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
@@ -372,32 +374,33 @@ fr_kf
 	.endif
 	.ifndef STANDALONE
 ; With the RAM failed (S not 0) nothing goes on, and the row says why (the
-; specific-diagnoses plan's Task D4): DT_KEYS_NORAM only with no RAM
-; anywhere, every bank's row NO RAM (S, DDRB and DDRA $FF, as rows 5-7 read
-; them), else DT_KEYS_B1, bank 1 is why: under banks 2 and 3 OK, or with
+; specific-diagnoses plan's Task D4): NO RAM (text.txt's K3 NORAM) only
+; with no RAM anywhere, every bank's row NO RAM (S, DDRB and DDRA $FF, as
+; rows 5-7 read them), else NO GO (BANK 1), bank 1 is why: under banks 2 and
+; 3 OK, or with
 ; nothing above it (a 16K machine: RAM, but bank 1 bad), or bank 1 with
 ; none at all under RAM. Nothing kept: the store as rows 5-7 read it, and
 ; only to pick between two lines that both say nothing goes on: no gate
 ; reads it. In the bad-PIA round (NOPIA: the flow-first plan's Task 8;
-; Task 6's review M6) by S alone: DT_KEYS_B1 (bank 1 not proved: nothing
+; Task 6's review M6) by S alone: NO GO (BANK 1) (bank 1 not proved: nothing
 ; goes on; NO RAM can't be told there, banks 2 and 3 unread). With the RAM
-; passed DT_KEYS, the PIA good or bad: a fresh key goes on (the hand-over's
+; passed the ways' rows, the PIA good or bad: a fresh press goes on (the hand-over's
 ; PIA gate, FX2, and its NO GO ON (PIA) went with Task 8: call C11). A
 ; ROM-phase turn's (RIDTURN: the flow-first plan's Task 9, call C9, row 22
 ; by S) asks probe.asm's P_PIAF before DDRB and DDRA: they are read only
 ; with it passing (ruling F5; the turns follow a PIA-good no-RAM round and
 ; a bad-PIA round alike, and shared banks can't tell which by the code
-; that runs); failing, DT_KEYS_B1 as NOPIABK's (M6). With S 0 a fresh key
-; goes on from a turn too (romid/turn.asm's rdisp).
+; that runs); failing, NO GO (BANK 1) as NOPIABK's (M6). With S 0 a fresh
+; press goes on from a turn too (romid/rkeys.asm).
 ; First GTIA's console port, asked afresh each frame here, in row 21's time
 ; (probe.asm's P_GTIA: the flow-first plan's Task 13): its answer in V, for
 ; row 22's line below and for the inputs after the frame (show.asm's tick,
-; romid/turn.asm's rdisp: nothing in the rows' waits, B1MASK-B3MASK or
+; a turn's reader, romid/rkeys.asm: nothing in the rows' waits, B1MASK-B3MASK or
 ; P_PIAF changes V), which read START, SELECT, OPTION and fire only with it
 ; set: one look a frame, about 200 cycles.
 	clv
 	P_GTIA fr_g
-	.ifndef RIDTURN		; (the show bank, NOPIABK: a turn's rdisp drops it
+	.ifndef RIDTURN		; (the show bank, NOPIABK: a turn's reader drops it
 	tsx			; itself) START or fire held at the round's start
 	bne fr_gv		; (R_STUCK, read with bank 1 proved, RAMOK: the
 	lda R_STUCK		; flow-first plan's Task 14, F4): their group out, as
@@ -406,12 +409,76 @@ fr_kf
 fr_gv
 	.endif
 	bit dtop		; (V 1: GTIA answers; dtop's first byte, $70)
-fr_g	RAMOK fr_ko
-	.ifndef NOPIA
+fr_g
 	.ifdef RIDTURN
-	P_PIAF fr_kp,fr_kb,fr_kb
-fr_kp
-	.endif
+; A ROM-phase turn's rows 22 and 23 (the three-ways plan's Task 5: its
+; reader, romid/rkeys.asm, takes the three ways; ruling T4-2: only the ways
+; read now are named; the fragments and their tables are turn.asm's). The
+; sticks' chip first, P_PIAF at this frame, its answer in C across S's look
+; (the reader asks it again before it reads port A: F5). Bank 1 proved (S
+; 0): X the groups read, as the show bank's below (the keyboard 4 unless a
+; key was held at the round's start, the console keys 2 where their port
+; answers, V, and neither START nor fire was held, a stick 1 where the PIA
+; answers and not both were held): fr_ql. Not proved: nothing goes on, and
+; row 22 says why: NO RAM with every bank's row NO RAM (S, DDRB and DDRA
+; $FF: read only with the PIA's probe passing, F5; the specific-diagnoses
+; plan's Task D4), else NO GO (BANK 1); row 23 the next round's and the
+; screen off's ways, the keyboard's always (nothing is known held), the
+; console keys' by V, the sticks' by the PIA: fr_nl. V is kept for the
+; reader (no CMP after C is read but the masks', no BIT).
+	P_PIAF fr_tp,fr_tn,fr_tn
+fr_tp	clc
+	bcc fr_tc
+fr_tn	sec
+fr_tc	tsx
+	beq fr_to
+	bcs fr_tb		; (the PIA failed: banks 2 and 3 not read)
+	B1MASK
+	cmp #$FF
+	bne fr_tg
+	B2MASK
+	cmp #$FF
+	bne fr_tg
+	B3MASK
+	cmp #$FF
+	bne fr_tg
+	ldx #0			; NO RAM
+	beq fr_tv
+fr_tg	ldx #2			; NO GO (BANK 1)
+	bne fr_tv
+fr_tb	ldx #4			; ... with no stick
+fr_tv	bvs fr_tx
+	inx			; (the console's port not answering: no SELECT, OPTION)
+fr_tx	lda fr_nl,x
+	sta DLISTL
+	lda fr_nh,x
+	sta DLISTH
+	jmp fr_k
+fr_to	ldx #0
+	bcs fr_o1
+	lda R_STKM
+	eor #$FF
+	beq fr_o1
+	inx			; a stick
+fr_o1	bvc fr_o2
+	lda R_STUCK
+	and #STK_CON
+	bne fr_o2
+	inx			; the console keys
+	inx
+fr_o2	lda R_STUCK
+	and #STK_KEY
+	bne fr_o3
+	txa			; the keyboard
+	ora #4
+	tax
+fr_o3	lda fr_ql,x
+	sta DLISTL
+	lda fr_qh,x
+	sta DLISTH
+	.else
+	RAMOK fr_ko
+	.ifndef NOPIA
 	B1MASK
 	cmp #$FF
 	bne fr_kb
@@ -421,25 +488,17 @@ fr_kp
 	B3MASK
 	cmp #$FF
 	bne fr_kb
-	.ifdef RIDTURN
-	SETDL DT_KEYS_NORAM
-	.else
 	bvc fr_kn		; (the console's port not answering: row 23 without
 	SETDL fq_nr		; SELECT and OPTION)
 	jmp fr_k
 fr_kn	SETDL fq_nrg
-	.endif
 	jmp fr_k
 	.endif
 fr_kb
-	.ifdef RIDTURN
-	SETDL DT_KEYS_B1
-	.else
 	bvc fr_kc
 	SETDL fq_b1
 	jmp fr_k
 fr_kc	SETDL fq_b1g
-	.endif
 	jmp fr_k
 ; Rows 22 and 23 name the ways that are read now, and only those (ruling
 ; R-3W, the three-ways plan's Task 4; ruling T4-2: the rows are diagnostic
@@ -457,22 +516,8 @@ fr_kc	SETDL fq_b1g
 ; s2_dr, by the same three). With bank 1 not proved (above) the keyboard
 ; and the sticks are always read (nothing is known held): NO RAM or NO GO
 ; (BANK 1) over the code again's and the screen off's ways, the console's
-; by V. A ROM-phase turn's (RIDTURN) keeps its lines until its reader takes
-; the three ways (Task 5): ANY KEY=GO ON ..., or with GTIA's port failing
-; KEY=GO ON ... (the flow-first plan's Task 13, C18).
+; by V. (A ROM-phase turn's, RIDTURN: above.)
 fr_ko
-	.ifdef RIDTURN
-	bvc fr_kk
-	.endif
-	.endif
-	.if [.def STANDALONE] .or [.def RIDTURN]
-	SETDL DT_KEYS
-	.endif
-	.ifndef STANDALONE
-	.ifdef RIDTURN
-	jmp fr_k
-fr_kk	SETDL DT_KEYS_KEY
-	.else
 	ldx #0			; X: the groups read (CPX, INX: V kept for tick)
 	lda R_STUCK
 	and #STK_KEY
@@ -499,9 +544,11 @@ fr_q2
 	lda fr_qh,x
 	sta DLISTH
 	.endif
+	.else			; (the standalone: its keys line)
+	SETDL DT_KEYS
 	.endif
 fr_k
-	.if [.def STANDALONE] .or [.def RIDTURN]
+	.ifdef STANDALONE
 	PLAIN 22,DT_BLANK
 	.else
 	WAITROW 22		; row 22: no row set after it: its fragment has row

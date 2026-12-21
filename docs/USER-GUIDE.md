@@ -279,10 +279,10 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   XL/XE it also checks the built-in BASIC, switching itself off for the
   moment it takes to read it. It checks the dead test's no-RAM banks
   too, the bank with its speaker round (POKEY out) and the banks of the
-  plain screens (the ROM and chip lines with POKEY out) among them (35
-  banks in all).
+  plain screens (the ROM and chip lines with POKEY out) among them (36
+  banks in all; 35 before the build after v0.16.28).
   While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 35`. That takes about 8 s; then the ROM lines take the counter's
+  OF 36`. That takes about 8 s; then the ROM lines take the counter's
   place.
 - **S, SELECT or a stick's left skips that count** (Mike: "the cart check takes a lot
   of time so it should have a skip"; the three ways of a skip). The row under the counter says
@@ -664,7 +664,11 @@ over and over, so it never finished). That holds for the results and the
 code, and since v0.16.22 for the lines that follow with no RAM too (the
 ROM phase's: before, a held SELECT ended each round's first line, so the
 others never showed), but for the lines shown plainly (with ANTIC's or
-POKEY's clock failing), which still take a held SELECT. On the 8 Mbit
+POKEY's clock failing), which still take a held SELECT. Those lines take
+the same three ways since the build after v0.16.28 (see **The keys with
+no RAM**, below): T, SELECT or down the next round, F, OPTION or up the
+screen off, and with the RAM good SPACE, START or a stick's right goes
+on from them too. On the 8 Mbit
 cartridge a key without SHIFT on the keyboard also stops the spoken
 fault at once (SPACE, with the RAM good, goes on with it; START or a
 stick's right goes on between two of its words, on the TV's sound and on
@@ -884,8 +888,13 @@ it stays in the dead test and loops by itself, round after round:
    says `BAD: NOT THERE`) and `PIA`. These are the lines of [With no RAM at
    all](#with-no-ram-at-all), and with POKEY out they come with the RAM
    good too. Each screen is the title, the line, and at the bottom
-   `POKEY OUT: NO KEYS, IT LOOPS BY ITSELF`: these screens read no key
-   (press START while the code beeps, in the next round); the line
+   `START/→=GO ON (NEEDS BANK 1)` over `SELECT/↓=TONES  OPTION/↑=FLASH`:
+   since the build after v0.16.28 START or a stick's right goes on from
+   these screens too (with bank 1 good), SELECT or down starts the next
+   round and OPTION or up turns the screen off while held; the keyboard is
+   still never read. They look about every 0.4 s, so a tap is enough.
+   (Before, they read no key and said `POKEY OUT: NO KEYS, IT LOOPS BY
+   ITSELF`: they still do, and say it, with bank 1 bad too.) The line
    shows 1.5 s, blinks once, and stays 3 s more. With no
    RAM they start at the code's second pause, a few seconds sooner, and
    each line is spoken too, on the speaker (5.5 to 6 s a line); with RAM
@@ -1153,17 +1162,25 @@ about 3 s more (about 4.7 s in all when it isn't spoken). That covers:
   POKEY, else at the next round), or its timer 4 dying (with bank 1 good
   within about 4 s; with bank 1 not proved SELECT is the way out: see
   **With POKEY out** above); with POKEY out altogether these lines are every
-  round's, with their own bottom line, and no key is read;
+  round's, and the keyboard is not read;
 - an ANTIC whose line counter is stuck: the lines are readable now,
   and still spoken;
 - no ANTIC at all: no picture, but every line still takes its time,
   goes out on the serial console, and the rounds go on.
 
-On the plain screen SELECT and OPTION do what they do elsewhere, looked
-at about every 0.4 s, so hold them a moment; the sticks don't stand in
-for them there. They are read only when GTIA's console port answers
-(v0.16.21): with GTIA out they do nothing (before, its noise ended lines
-early).
+On the plain screen the three ways work as on the full one (since the
+build after v0.16.28): T, SELECT or a stick's down starts the next round,
+F, OPTION or up turns the screen off while held, and with bank 1 good
+SPACE, START or a stick's right goes on to the tests. It looks about
+every 0.4 s, so a tap is enough, and a press held from before counts
+there (the full screen wants a new one). The bottom rows are the same
+for every plain line: `START/→=GO ON (NEEDS BANK 1)` over
+`SELECT/↓=TONES  OPTION/↑=FLASH`; the keyboard's three work too where
+POKEY and its timer 2 answer. Each is read only when its chip answers at
+that look: the console keys with GTIA's port (v0.16.21: with GTIA out
+they do nothing; before, its noise ended lines early), the sticks with
+the PIA's check passing (before this build the plain screen read no
+stick and wrote nothing to the PIA), the keyboard with POKEY's.
 
 Each line is spoken as the part's letter (C, D, E or F) and its result,
 or the chip and its result: "C pass", "E not atari", "F wrong set", "E
@@ -1186,7 +1203,7 @@ bad"), then the lines, each for 4.5 s, unspoken, and the PIA's own line,
 `BAD` or `BAD: REGISTER SELECT`, last: its code (four long, one short,
 on POKEY and the console speaker together) and "P I A bad", then the
 next round. With the RAM good the same lines follow the round's results,
-with any key going on (see [The PIA's register
+with SPACE or START going on (see [The PIA's register
 selects](#the-pias-register-selects)). The lines' screens read nothing
 from the PIA: each shows the title, its line, the keys row and, with
 several parts bad, `MANY FAULTS: CHECK THE POWER SUPPLY`; the sticks
@@ -1206,11 +1223,21 @@ can't run without RAM.
   up. They still show, one by one, each for the same 4.5 s, and the tune
   still plays between rounds; the spoken fault is not heard. START or
   fire held down changes nothing: every line is spoken.
-- **SELECT** or down, while a line is on the screen (before its words or
-  after them), starts the round again (the RAM test, then the tune); while
-  the tune plays, the round again too (v0.16.23; before, the tune alone
-  from its start); while the speaker's beeps play, the beeps again.
-  **OPTION** or up turns the screen off while held.
+- **T, SELECT** or a stick's down, while a line is on the screen (before
+  its words or after them), starts the round again (the RAM test, then the
+  tune); while the tune plays, the round again too (v0.16.23; before, the
+  tune alone from its start); while the speaker's beeps play, the beeps
+  again (hold it to the end of a beep there: with no RAM the beeps can't
+  remember a tap). **F, OPTION** or up turns the screen off while held.
+  Either port's stick; T and F since the build after v0.16.28. The bottom
+  rows say `NO RAM` (or `NO GO (BANK 1)`) over `T/SELECT/↓=TONES
+  F/OPTION/↑=FLASH`, and name only the ways read right now (a chip that
+  doesn't answer: its names gone).
+- Where these lines come with bank 1 good (after a round with the PIA bad,
+  or with POKEY out) **SPACE, START** or a stick's right goes on to the
+  tests from them, and the rows say so (`SPACE/START/→=GO ON`); any other
+  key, a fire button and the stick's left do nothing (before, any key,
+  START or fire went on).
 
 **On an 800 with its boards out:** pull the RAM boards and switch on:
 with the first slot's board out, bank 1 reads `NO RAM` (a fault) and
