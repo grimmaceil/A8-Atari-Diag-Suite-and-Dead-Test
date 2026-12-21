@@ -862,8 +862,9 @@ CHECKS = {
                        (50, '5 BANK 3 $8000-$BFFF      CART IN WAY'),
                        (50, '!ALL PASSED'), (50, '!FIX THIS FIRST'),
                        ('ev', 0, 50, 0xD01A, 0xCC, 'max', 0)]),
-    # the 8k RAM tape's part 2 (its own copy of the library), a key at 20 s
-    'ram8k-part2': ('diag-8k-01-ram.cas', ['--basic', '@BASIC', '--key', '20'],
+    # the 8k RAM tape's stage 2 (its own copy of the library; the tape's part 3 since the
+    # three-ways plan's Task 8), SPACE, the go-on's key, at 20 s
+    'ram8k-part2': ('diag-8k-01-ram.cas', ['--basic', '@BASIC', '--kb', '21:20:0.25'],
                     [(140, '5 BANK 3 $8000-$BFFF      CART IN WAY'),
                      (140, 'CARTRIDGE IN: $A000-$BFFF NOT TESTED'),
                      (140, 'NEXT: DIAG-8K-02-ROM'), (140, '!ALL PASSED'),
@@ -1930,6 +1931,41 @@ CHECKS = {
     'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'],
                                [(150, 'PASSES 2'), (150, '!ENDING AFTER PASS')]),
 }
+# An 8K tape in parts (the three-ways plan's Task 8: every 8K tape but the sound tape): its
+# program runs only once its start part has loaded it, PARTOFF seconds later than when the
+# tape was one part (the start part's boot, 2.0 s to its first read, and the program's
+# records, 2.46 s each, less what the program's own start no longer does; measured: each
+# program's first screen or result against the build before, 2126853). The checks above keep
+# their times as from the program's start, as they were measured; _late adds the load to
+# each: an assert's times (a window from 0 stays from 0) and the presses' in the options
+# (--key, --kb, --con, --joy; one held from 0 stays)
+PARTOFF = {'diag-8k-01-ram.cas': 95.4, 'diag-8k-02-rom.cas': 83.8, 'diag-8k-03-input.cas': 89.1}
+
+
+def _late(off, args, want):
+    mv = lambda t: round(t + off, 2) if t else t
+
+    def arg(flag, v):
+        if flag == '--key':
+            return ','.join(str(mv(float(t))) for t in v.split(','))
+        if flag in ('--kb', '--con', '--joy'):
+            return ','.join(':'.join([p[0], str(mv(float(p[1]))), *p[2:]]) if len(p) > 1 else x
+                            for x in v.split(',') for p in [x.split(':')])
+        return v
+
+    def late(a):
+        if a[0] == 'ev':
+            return ('ev', mv(a[1]), mv(a[2]), *a[3:])
+        if a[0] == 'fn' and isinstance(a[2], functools.partial) and a[2].func is _spkticks:
+            t0, t1, *rest = a[2].args
+            return ('fn', mv(a[1]), functools.partial(_spkticks, mv(t0), mv(t1), *rest))
+        if a[0] == 'fn':
+            return ('fn', mv(a[1]), a[2])
+        return a if a[0] == 'out' else (*[mv(t) for t in a[:-1]], a[-1])
+    return [arg(args[i - 1], a) if i else a for i, a in enumerate(args)], [late(a) for a in want]
+
+
+CHECKS.update({n: (c[0], *_late(PARTOFF[c[0]], c[1], c[2])) for n, c in CHECKS.items() if c[0] in PARTOFF})
 # The three ways (ruling R-3W): the checks tools/controls.py makes from its one table (the
 # cartridge's suite, the tapes): 3w-..., none named as a check above
 import controls   # noqa: E402

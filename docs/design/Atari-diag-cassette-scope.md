@@ -208,8 +208,8 @@ or disk runs with BASIC in.
 | Boot disk | `diag-disk.atr`: everything on the cartridge's menu, each test loaded as picked; the long memory test on line 9 (16K) |
 | Cartridge | `diag-cart-8mbit.bin` (or `.car`): everything; the long memory test on menu line 9 (16K) |
 | Other disks | `diag-16k-memtest.atr` (boots into the long memory test), `diag-bascrc.atr` (boots into BASCRC; also a DOS 2 disk with `BASCRC.XEX` and `BASCRC.LST`) |
-| Disk set | the 8k tapes as disks: `diag-8k-01-ram.atr` to `diag-8k-06-video.atr`, `diag-8k-memtest.atr`; on 16K the RAM disk loads its part 2 itself, the sound disk adds the "hello", the memtest disk runs `diag-16k-memtest` |
-| 8k set | `diag-8k-01-ram` (stage 2 on 16K and up: its own RAM, the XL/XE extras), `-02-rom`, `-03-input` (2, 3), `-04-ports` (4, 5), `-05-sound` (6), `-06-video` (7), `diag-8k-memtest` |
+| Disk set | the 8k tapes as disks: `diag-8k-01-ram.atr` to `diag-8k-06-video.atr`, `diag-8k-memtest.atr`; on 16K the RAM disk loads its part 3 itself, the sound disk adds the "hello", the memtest disk runs `diag-16k-memtest` |
+| 8k set | each but the sound tape in two parts, a start part and its test (8K won't hold both since the three ways): `diag-8k-01-ram` (a part 3, its stage 2, on 16K and up: its own RAM, the XL/XE extras), `-02-rom`, `-03-input` (2, 3), `-04-ports` (4, 5), `-05-sound` (6), `-06-video` (7), `diag-8k-memtest` |
 | 16k set | `diag-16k-01-ram` (one load), `diag-16k-02-system` (1-7 with the menu), `diag-16k-03-hello`, `diag-16k-memtest` |
 | 32k+ | `diag-32k-xl-xe`: the RAM test, then 1-7 with the menu, one load |
 | Others | `diag-controls` (2, 4, 5: a companion to the SALT disks, no harness), `diag-bascrc` (BASCRC as a listing for `ENTER "C:"`) |

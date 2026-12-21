@@ -168,7 +168,7 @@ part    RAM     redflash     ramcrumb
 9  | An input held at start (the dead test: at each round's start, a key, START, fire or stick 1, read only where its chip answers, POKEY not out) | (three pews: a falling glide, 1.9 kHz to 250 Hz, each quicker; the dead test's on POKEY's voice and the console speaker together, the first 0.24 s, the second 0.12, the third 0.08, each with 0.1 s quiet after: main.asm's pw_go) | orange | - | - | the dead test, bank 1 proved: row 13 HELD: and the names (START FIRE KEY STICK, those held) | the dead test: row 13 as shown | every suite image but diag-8k-memtest; the 8 Mbit dead test
 10 | Waiting for an answer | (the sound being asked about, or none) | purple | - | - | - | - | the suite
 11 | Too little RAM for this tape | (220 Hz, 0.6 s on and 0.6 s off, for ever; on the speaker 218 Hz with it: boot.asm) | red | RAM | - | - | - | the 16K and 32K tapes (the speaker's: every one)
-12 | A disk sector won't read | (220 Hz, steady, until SPACE, START or a stick's right; on the speaker about 240 Hz with it, VCOUNT's bit 4: the disk loader) | red | - | - | - | - | the boot disk and the disk set's boot (the speaker's: every loader)
+12 | A disk sector won't read, or an 8K tape's or disk's later part | (220 Hz, steady, until SPACE, START or a stick's right; on the speaker about 240 Hz with it, VCOUNT's bit 4: the disk loader, the 8K tapes' loader in low RAM) | red | - | - | - | - | the boot disk and the disk set's boot (the speaker's: every loader); the 8K tapes in parts and their disks (low.asm)
 13 | The menu | - | black | - | - | - | - | the suite's menus
 14 | A memory-test pass finished | (the charge's first note) | green, yellow or red | RAM | - | - | - | the memory tests
 20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15 pause*3; suite n=1..8 d=0..7: doom {long*n/4 gs short*d+1/4 gs closer gs} | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths); every suite RAM test (diag-8k-memtest: v0.16's, a bank's bits one item, counts straight, every item a round: no room, V16CODES)
@@ -293,7 +293,7 @@ speaker | On POKEY (the TV's sound) | On the console speaker too | When
 speaker | the start-up chirp: one rising sweep | three quick ticks in it | a program has started: it is running
 speaker | typing: nine quick clicks, unevenly spaced | the same nine clicks | a cartridge in the way (see [A cartridge in the way](#a-cartridge-in-the-way))
 speaker | a low beep (220 Hz), on and off, 0.6 s each, for ever | the same, with it | straight after loading a tape: the machine has less RAM than the tape needs
-speaker | a low tone (220 Hz), steady, until SPACE, START or a stick's right | a low tone (about 240 Hz), with it | the boot disk: a sector that won't read (see [From the boot disk](#from-the-boot-disk))
+speaker | a low tone (220 Hz), steady, until SPACE, START or a stick's right | a low tone (about 240 Hz), with it | the boot disk: a sector that won't read (see [From the boot disk](#from-the-boot-disk)); an 8k tape's or disk's second part that won't read (see [Cassettes](#cassettes))
 speaker | the codes, the charge, the doom, the notice | each beep at one pitch, about 980 Hz: the lengths are the code | the results (the tables above and below)
 # The dead test's codes (the guide's "The dead test": "On a fault it stays ... plays its code")
 deadcode | The fault | Marker | Long beeps (in fours) | Short beeps (in fours) | Tones

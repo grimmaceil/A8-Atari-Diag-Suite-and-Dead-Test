@@ -98,6 +98,15 @@ def raised(v):
 # RAM test to the RAM stage 1 sat in, and tests the XL/XE extras where it
 # finds them. The one-load 16k and 32k+ RAM tapes are built by build_one16
 # and build_one32.
+# PART2 (the three-ways plan's Task 8; src/common/vars.asm's PARTS): an 8K
+# tape whose tests 8K won't hold together with the start test (inset) and
+# the three ways' reads (report.asm's rdfn): every 8K tape but the sound
+# tape. It is in parts (build): a start part the OS boots
+# (src/common/part1.asm: the boot, the start test, the block for low RAM,
+# src/common/low.asm, with the next part's loader), then its program
+# (stages[0] with PART2), loaded over the start part; diag-8k-01-ram's
+# stage 2 is then its part 3. The tape's file holds them all; each later
+# part is also a file of its own, -part2 (and -part3).
 ALL7 = dict(WANT_ROM=1, WANT_KB=1, WANT_CON=1, WANT_JOY=1, WANT_PAD=1,
             WANT_POK=1, WANT_GTIA=1)
 S8 = {'SETNO': 0}
@@ -133,7 +142,8 @@ PIA = {'PIACHK': 1}
 # NOINOK (the flow-first plan's Task 19): an image or piece with no room
 # for INOK's reads (each input read only once its chip answered, a group
 # held at the boot dropped, the tests' NOT TESTED and endings: Tasks 17-18)
-# keeps v0.16's reads; input_report prints which.
+# keeps v0.16's reads; input_report prints which. None since the three-ways
+# plan's Task 8 (the 8K tapes in parts, PART2).
 # NONOTE: an image with no room for the notice, "not complete" (long,
 # short, long: defs.asm's NOTICE, its three kinds in report.asm's tone
 # table: the signals' Task 13) keeps v0.16's start-up chirp there;
@@ -159,21 +169,22 @@ PIA = {'PIACHK': 1}
 # PORTB and PBCTL read differently, so A1 lost can't put the $FF in PBCTL,
 # an interrupt enabled just before its cli; 8 bytes) keeps v0.16's PORTB
 # $FF; pbchk_report prints which.
-TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: main RAM; no PIACHK:
-          {'NORAMK': 1, 'NOTICKS': 1, 'NOINOK': 1}),      # no room, nor the chirp's ticks,
-                                                          # nor INOK)
-         ('system', 'diag-8k-02-rom', ['main.asm'],     # (8K: no room for the
-          dict(S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,     # XL/XE replacements' names, nor
-               V16CODES=1, NOTICKS=1, NOINOK=1)),       # PIACHK, nor the new codes, nor the
-                                                        # chirp's ticks, nor INOK)
-         ('system', 'diag-8k-03-input', ['main.asm'],     # (8K: no room for
-          dict(S8, TAPENO=3, WANT_KB=1, WANT_CON=1,       # PIACHK, nor the notice,
-               NONOTE=1, NOINOK=1)),                     # nor INOK)
-         ('system', 'diag-8k-04-ports', ['main.asm'],     # (8K: no room for INOK)
-          dict(S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1, NOINOK=1)),
+P2 = {'PART2': 1}
+TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: main RAM; as before
+          dict(P2, NORAMK=1, NOTICKS=1)),                 # it was in parts: no PIACHK, nor
+                                                          # the chirp's ticks)
+         ('system', 'diag-8k-02-rom', ['main.asm'],     # (as before: not the
+          dict(P2, **S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,   # XL/XE replacements' names,
+               V16CODES=1, NOTICKS=1)),                 # nor PIACHK, nor the new codes, nor
+                                                        # the chirp's ticks)
+         ('system', 'diag-8k-03-input', ['main.asm'],     # (as before: not
+          dict(P2, **S8, TAPENO=3, WANT_KB=1, WANT_CON=1,   # PIACHK, nor the notice)
+               NONOTE=1)),
+         ('system', 'diag-8k-04-ports', ['main.asm'],
+          dict(P2, **S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
          ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1)),
-         ('system', 'diag-8k-06-video', ['main.asm'],     # (no PIACHK, nor INOK)
-          dict(S8, TAPENO=6, WANT_GTIA=1, NOINOK=1)),
+         ('system', 'diag-8k-06-video', ['main.asm'],     # (as before: no PIACHK)
+          dict(P2, **S8, TAPENO=6, WANT_GTIA=1)),
          ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
          ('system', 'diag-16k-02-system', ['main.asm'],
           dict(ALL7, **N16, **C8, **STAB, **PIA, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
@@ -182,12 +193,11 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: mai
          ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80', **PIA}),
          ('system', 'diag-controls', ['main.asm'],
           dict(N16, **PIA, SETNO=3, WANT_KB=1, WANT_JOY=1, WANT_PAD=1, BIGSTAGE=1)),
-         ('tape2', 'diag-8k-memtest', ['main.asm'], {'OWNTEST': 1, 'NOXL': 1, 'NORAMK': 1, 'NOFONT': 1,
-                                                  'FIREONLY': 1, 'NOSHORT': 1,
-                                                  'BAREVC': 1,     # (8K: no room, nor PIACHK,
-                                                  'V16CODES': 1,   # nor the new codes, nor
-                                                  'NOTICKS': 1,    # the chirp's ticks, nor
-                                                  'NOINOK': 1}),   # INOK)
+         ('tape2', 'diag-8k-memtest', ['main.asm'], {**P2, 'OWNTEST': 1, 'NOXL': 1, 'NORAMK': 1,
+                                                  'NOFONT': 1,
+                                                  'BAREVC': 1,     # (as before: no room; nor
+                                                  'V16CODES': 1,   # PIACHK, nor the new codes,
+                                                  'NOTICKS': 1}),  # nor the chirp's ticks)
          ('bounce', 'diag-16k-memtest', [], dict(N16, **PIA, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
 # CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines. (Not
@@ -341,26 +351,57 @@ def gen_shlib(lab_path):
     return hi - lo
 
 
-def build(src, name, stages, defines, label, first=None):
-    """first: defines for the boot stage only."""
+def low_block():
+    """The 8K tapes' block for low RAM (src/common/low.asm: the next part's
+    loader and the start test), which each start part has in its image: a
+    tape's, build/low-tape.bin, and the disk set's copies', low-disk.bin."""
+    mads('common', 'low.asm', BUILD / 'low-tape', {})
+    mads('common', 'low.asm', BUILD / 'low-disk', {'DSKLD': 1})
+
+
+def part1(name, defines, dskat=None):
+    """An 8K tape's start part (src/common/part1.asm), with the tape's own
+    defines: build/NAME.p1. dskat: the disk set's copy (DSKLD), build/
+    NAME.d1, the sectors in front of it on its disk plus one (1; 5 behind a
+    two-program boot), its sum put in. Needs low_block()."""
+    d = {k: v for k, v in defines.items() if k != 'PART2'}
+    if dskat is None:
+        out = BUILD / f'{name}.p1'
+    else:
+        out, d = BUILD / f'{name}.d1', dict(d, DSKLD=1, DSKAT=dskat)
+    mads('common', 'part1.asm', out, d)
+    if dskat is not None:
+        import mkatr
+        mkatr.patch_piece(f'{out}.bin', f'{out}.lab')
+    return out
+
+
+def build(src, name, stages, defines, label):
+    """A tape from src. With PART2 in its defines (TAPES: an 8K tape in
+    parts): the start part, then its program (stages[0]: build/NAME, as a
+    one-part tape's), then tape 1's stage 2, which is told where the
+    program keeps its BSS and where its test area starts. Each later part
+    checks its own sum (dload.asm's dsum), put in as a boot disk piece's.
+    Without: one boot image."""
     out = BUILD / name
-    mads(src, stages[0], out, dict(defines, **(first or {})))
-    s1 = labels(f'{out}.lab')
-    prev, nexts = s1, []
+    mads(src, stages[0], out, defines)
+    if 'PART2' not in defines:
+        return wrap(out, label)
+    import mkatr
+    p1, s1, parts = part1(name, defines), labels(f'{out}.lab'), [out]
     for k, asm in enumerate(stages[1:], 2):
-        # 'dir/file.asm' takes a stage from another source dir. PREVBSS: the
-        # stage before, whose results it takes over.
-        sdir, sasm = asm.split('/') if '/' in asm else (src, asm)
         d = dict(defines, S1BSS=f"${s1['BSS']:04X}", S1TSTART=f"${s1['TSTART']:02X}",
-                 PREVBSS=f"${prev['BSS']:04X}")
-        mads(sdir, sasm, Path(f'{out}.s{k}'), d)
-        prev = labels(f'{out}.s{k}.lab')
-        nexts += ['--next', f'{out}.s{k}.bin']
+                 PREVBSS=f"${s1['BSS']:04X}")
+        mads(src, asm, Path(f'{out}.s{k}'), d)
+        parts.append(Path(f'{out}.s{k}'))
+    for p in parts:
+        mkatr.patch_piece(f'{p}.bin', f'{p}.lab')
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcas.py'), f'{out}.cas',
-                    '--boot', f'{out}.bin', f'{out}.lab', *nexts, '--name', label],
+                    '--boot', f'{p1}.bin', f'{p1}.lab',
+                    *[x for p in parts for x in ('--next', f'{p}.bin')], '--name', label],
                    check=True)
     return [Path(f'{out}.cas')] + [Path(f'{out}-part{k}.cas')
-                                   for k in range(2, len(stages) + 1)]
+                                   for k in range(2, len(parts) + 2)]
 
 
 def build_bounce(name, defines, label, img=False):
@@ -1967,36 +2008,39 @@ def build_diskset(fast):
     """The disk set (disk-set/): the 8k tapes as disks, for when the boot
     disk can't help (its menu and loader need more of the machine). Each
     disk is named as its tape and holds the tape's own program, byte for
-    byte (mkatr.cas_image), so its title bar and its NEXT line name the
-    disk to load next. The OS boots it from sector 1 as from tape, except:
-      - diag-8k-01-ram: part 1 built with DSKLD (loader.asm: part 2 from the
-        disk, by itself on 16K and up), then part 2;
+    byte (a tape in parts: its later parts, build/'s; else mkatr.cas_image),
+    so its title bar and its NEXT line name the disk to load next. The OS
+    boots it from sector 1 as from tape:
+      - a tape in parts (TAPES' PART2: every 8K tape but the sound tape):
+        its start part built for the disk (part1's DSKLD: the block for low
+        RAM reads sectors), then its later parts, sector after sector;
       - diag-8k-05-sound and diag-8k-memtest: a boot (src/disk/setboot.asm)
-        that picks by the RAM: under 16K the tape's program, 16K and up the
-        sound test with the sampled "hello" (HELLO16: the recording in the
-        image) or diag-16k-memtest's.
+        that picks by the RAM: under 16K the tape's program (the memory
+        test's: its start part, which loads the rest), 16K and up the sound
+        test with the sampled "hello" (HELLO16: the recording in the image)
+        or diag-16k-memtest's.
     Also the 16k memtest's own disk, for disks/. Needs the tapes built.
     Returns (the disk set, the 16k memtest disk)."""
     import mkatr
     tape = lambda n: mkatr.cas_image(BUILD / f'{n}.cas')
     f = {'FAST': 1} if fast else {}     # (as the tapes it goes with)
+    defs = {n: dict(d, **f) for _, n, _, d in TAPES}
+
+    def parts(n, dskat):                # a tape in parts, as its disk has it
+        later = [BUILD / f'{n}.bin'] + sorted(BUILD.glob(f'{n}.s[0-9].bin'))
+        return [Path(f'{part1(n, defs[n], dskat)}.bin').read_bytes(),
+                *(p.read_bytes() for p in later)]
     out = []
-    for n in ('diag-8k-02-rom', 'diag-8k-03-input', 'diag-8k-04-ports', 'diag-8k-06-video'):
-        mkatr.plain(BUILD / f'{n}.atr', [tape(n)])
+    for n in ('diag-8k-01-ram', 'diag-8k-02-rom', 'diag-8k-03-input', 'diag-8k-04-ports',
+              'diag-8k-06-video'):
+        mkatr.plain(BUILD / f'{n}.atr', parts(n, 1))
         out.append(BUILD / f'{n}.atr')
-    build('tape1', 'dset-ram', ['main.asm', 'stage2.asm'],      # (as the tape's: no room for
-          dict(f, NORAMK=1, DSKLD=1, NOTICKS=1, NOINOK=1), '',  # the chirp's ticks, nor INOK; nor, its
-          first={'NOVER2': 1})          # part 1 full at v0.16.1, for a two-digit build number:
-                                        # from v0.16.10 its title leaves the version out)
-    s2 = tape('dset-ram-part2')
-    if s2 != tape('diag-8k-01-ram-part2'):
-        sys.exit("build_diskset: the RAM disk's part 2 isn't the tape's")
-    mkatr.plain(BUILD / 'diag-8k-01-ram.atr', [tape('dset-ram'), s2])
-    out.insert(0, BUILD / 'diag-8k-01-ram.atr')
     build('system', 'dset-sound16', ['main.asm'],
           dict(f, **N16, **PIA, SETNO=0, TAPENO=5, WANT_POK=1, HELLO16=1, BIGSTAGE=1), '')
-    for n, big in (('diag-8k-05-sound', 'dset-sound16'), ('diag-8k-memtest', 'diag-16k-memtest')):
-        imgs = [tape(n), tape(big)]
+    for n, small, big in (('diag-8k-05-sound', [tape('diag-8k-05-sound')], 'dset-sound16'),
+                          ('diag-8k-memtest', parts('diag-8k-memtest', mkatr.FIRST),
+                           'diag-16k-memtest')):
+        imgs = [small, [tape(big)]]
         (BUILD / 'settab.asm').write_text(mkatr.settab(imgs))
         mads('disk', 'setboot.asm', BUILD / 'dset-boot', {})
         mkatr.choice(BUILD / f'{n}.atr', (BUILD / 'dset-boot.bin').read_bytes(), imgs)
@@ -2064,12 +2108,13 @@ def frame_report():
 
 # The flow-first plan's Task 19: every image or piece with the reporter
 # (CODEIMGS, report.asm's inputs: every wait reads through it), by build/'s
-# name. NOINOK (TAPES, build_disk: no room)
-# keeps v0.16's reads; each that has INOK sets it at its boot (the
-# cartridge's test 2 bank's inboot; a tape's or disk's inset, display.asm:
-# the boot disk's RAM pieces, RAM8 too since the three-ways plan's Task 7)
-# or takes it from the part that did (the 32k+ tape's system tests, the
-# boot disk's other pieces: none of them NOINOK since that task).
+# name. NOINOK (no room) kept v0.16's reads: none has it since the
+# three-ways plan's Task 8 (the 8K tapes in parts). Each sets INOK at its
+# boot (the cartridge's test 2 bank's inboot; a tape's or disk's inset,
+# display.asm: the boot disk's RAM pieces, RAM8 too since the three-ways
+# plan's Task 7; an 8K tape in parts: its start part's and each later
+# part's, LINSET in its block in low RAM) or takes it from the part that
+# did (the 32k+ tape's system tests, the boot disk's other pieces).
 
 
 def input_report():
@@ -2091,7 +2136,9 @@ def input_report():
             sys.exit(f"input_report: {n}: its loader's DLOK and INOKS disagree")
     print("each input read only once its chip answered, a held one dropped (INOK: the flow-first "
           "plan's Tasks 17, 19): " + ', '.join(have) + "; not (no room, v0.16's reads): "
-          + ', '.join(old) + ' (and their disks in the disk set)')
+          + (', '.join(old) or 'none') + "; in parts for it (PART2, the three-ways plan's Task 8, "
+          "and their disks in the disk set): "
+          + ', '.join(n for _, n, _, d in TAPES if 'PART2' in d))
 
 
 # D3's FX9 (PIACHK, above): the images whose own boot (boot.asm) draws the
@@ -2105,7 +2152,7 @@ def input_report():
 # BAD), test 1's live-port checks).
 PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
            'diag-memtest-cart': "the cartridge's long memory test",
-           'diag-8k-01-ram': 'diag-8k-01-ram', 'dset-ram': "the disk set's diag-8k-01-ram",
+           'diag-8k-01-ram': 'diag-8k-01-ram (and its disk)',
            'diag-8k-02-rom': 'diag-8k-02-rom (and its disk)',
            'diag-8k-03-input': 'diag-8k-03-input (and its disk)',
            'diag-8k-04-ports': 'diag-8k-04-ports (and its disk)',
@@ -2119,7 +2166,7 @@ PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
            'diag-32k-xl-xe': 'diag-32k-xl-xe', 'diag-controls': 'diag-controls',
            'disk-ram8': "the boot disk's RAM8 (under 16K)", 'disk-ram16': "the boot disk's RAM16",
            'disk-mem': "the boot disk's long memory test"}
-NOPIA = {'diag-memtest-cart', 'diag-8k-01-ram', 'dset-ram', 'diag-8k-02-rom', 'diag-8k-03-input',
+NOPIA = {'diag-memtest-cart', 'diag-8k-01-ram', 'diag-8k-02-rom', 'diag-8k-03-input',
          'diag-8k-06-video', 'diag-8k-memtest', 'disk-ram8'}
 PIAPARTS = ('cart8m-sysa', 'cart8m-sysb', 'cart8m-syskb', 'cart8m-sysc', 'diag-32k-xl-xe.sys',
             'disk-menu', 'disk-rom', 'disk-results', 'disk-input', 'disk-console', 'disk-ports',
@@ -2197,7 +2244,7 @@ def note_report():
 # (report.asm), by build/'s name, and what codes_report calls them (each
 # by its whole name: the three lists split them). A one-load image's later
 # parts (SHLIB) take its first part's.
-CODEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k-01-ram",
+CODEIMGS = {**{n: n for _, n, _, _ in TAPES},
             'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': "the cartridge's bank 2", 'cart8m-syskb': "the cartridge's test 2 bank",
@@ -2237,7 +2284,7 @@ def codes_report():
 # The signals' Task 16b: every image or piece with the start-up chirp
 # (boot.asm) or the boot disk's loader (dload.asm), by build/'s name, and
 # what speaker_report calls them
-SPKIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k-01-ram",
+SPKIMGS = {**{n: n for _, n, _, _ in TAPES},
            'dset-sound16': "the disk set's sound disk (16K)",
            'cart8m-ram': "the cartridge's bank 0",
            'diag-memtest-cart': "the cartridge's long memory test",
@@ -2279,9 +2326,10 @@ def speaker_report():
             'the sector tone': ([], [], 'DL_ERR', 'DL_SPK', 'NOSPKERR', '')}
     bad = []
     for n, w in SPKIMGS.items():
-        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab'):     # (a one-load image's
-            if not f.exists():                                     # stage 2: RAM16's loader)
-                continue
+        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab',      # (a one-load image's stage
+                  BUILD / f'{n}.p1.lab'):                         # 2: RAM16's loader; an 8K
+            if not f.exists():                                     # tape's start part: its
+                continue                                           # chirp)
             lab = labels(f)
             head = open(f, encoding='latin-1').read(4096)
             for what, (new, old, mark, code, flag, _) in have.items():
@@ -2413,6 +2461,7 @@ def make(a):
                        + [x for s in a.signal or () for x in ('--signal', s)])
     signals()                           # the tone tables (and the checks' expectations)
     hello_pak()                         # (the tapes' hello.asm includes it)
+    low_block()                         # (the 8K tapes' start parts include it)
     cas = []
     for src, name, stages, defs in TAPES:
         d = dict(defs, FAST=1) if a.fast else dict(defs)

@@ -3,15 +3,16 @@
 
 Each image is raw (mads opt h-) and starts with the 6-byte cassette boot
 header (flags, record count, load address, init address). This script:
-  * patches each image's checksum into its last two bytes: the boot stage's
-    self-check (see main.asm), and a plain sum for a later stage, which the
-    stage before it checks after loading it;
+  * patches the boot image's checksum into its last two bytes, its
+    self-check (see main.asm); a later part comes with its own sum in
+    (build.py: mkatr.patch_piece, as a boot disk's piece; it checks itself
+    once loaded, the three-ways plan's Task 8);
   * writes FUJI / baud / data chunks, one 132-byte record per data chunk:
     $55 $55 sync, control $FC (full record), 128 data bytes, checksum.
 
-Each later stage is also written as its own tape, <name>-partN.cas, for a
-player that doesn't stop with the motor (AspeQt): play it when the stage
-before is waiting, then press START.
+Each later part is also written as its own tape, <name>-partN.cas, for a
+player that doesn't stop with the motor (AspeQt): play it when the part
+before says it can't read the tape, then press SPACE or START.
 
 Every file ends with an EOF record ($FE), as on commercial tapes: the OS
 boot reads one record past the counted ones and discards it, so without it
@@ -24,8 +25,12 @@ import zlib
 
 LEADER_MS = 15000   # mark tone before the first record (Necromancer: ~14.9 s)
 IRG_MS = 260        # gap between records
-NEXT_MS = 4000      # before a later stage: the motor was stopped, so the
-                    # deck needs time to come up to speed
+NEXT_MS = 8000      # before a later part: the motor was stopped, so the
+                    # deck needs time to come up to speed; and a player
+                    # that doesn't stop with the motor (AspeQt) plays on
+                    # while an 8K tape's start part runs, 2.0 s to its first
+                    # read, 4.5 s with an input held (its wait and warning:
+                    # insamp.asm; the simulator's times)
 
 
 def read_labels(path):
@@ -66,10 +71,6 @@ def record(data, ctrl=0xFC):
 
 def chunk(tag, aux, body=b''):
     return tag + struct.pack('<HH', len(body), aux) + body
-
-
-def plain_sum(img):
-    return sum(img[:-2]) & 0xFFFF
 
 
 def records(img, first_gap):
@@ -127,7 +128,8 @@ def main():
     ap.add_argument('cas')
     ap.add_argument('--boot', nargs=2, metavar=('BIN', 'LAB'), required=True)
     ap.add_argument('--next', action='append', default=[], metavar='BIN',
-                    help='a later stage, loaded by the stage before it')
+                    help='a later part, loaded by the part before it (its sum is in: it '
+                         'checks itself)')
     ap.add_argument('--name', default='A8 DIAG')
     a = ap.parse_args()
 
@@ -140,17 +142,12 @@ def main():
     print(f'{a.cas}: boot {nrec} records at ${load:04X}, sum ${s:04X}')
     for k, path in enumerate(a.next, 2):
         img, n, load = load_image(path)
-        if n % 2:
-            sys.exit(f'{path}: a later stage must be whole pages')
-        s = plain_sum(img)
-        img[-2:] = struct.pack('<H', s)
-        open(path, 'wb').write(img)
         out += records(img, NEXT_MS)
         part = a.cas[:-4] + f'-part{k}.cas'
         open(part, 'wb').write(chunk(b'FUJI', 0, f'{a.name} PART {k}'.encode('ascii'))
                                + chunk(b'baud', 600) + records(img, NEXT_MS))
         secs += NEXT_MS / 1000 + (n + 1) * (132 * 10 / 600 + IRG_MS / 1000)
-        print(f'  + {n} records at ${load:04X}, sum ${s:04X}')
+        print(f'  + {n} records at ${load:04X}')
     open(a.cas, 'wb').write(out)
     print(f'  ~{secs:.0f} s of tape')
 

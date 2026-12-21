@@ -84,8 +84,9 @@ Where three ways can't be:
   or left; the joystick test (4: every direction and fire) ends by SPACE
   or START, and the paddle test (5) by SPACE or START;
 - **one screen with four functions** (the 8K RAM tape's first summary on a
-  16K machine: go on, tones, flash and re-test): re-test there is R,
-  OPTION or left, and the flashes F or up.
+  machine with 16K or more: go on, tones, flash and re-test): re-test
+  there is R, OPTION or left, and the flashes F or up
+  (`SPACE/START/→=GO ON  R/OPTION/←=RETEST`, `T/SELECT/↓=TONES  F/↑=FLASH`).
 
 S skips the RAM test on the boot disk, the cartridge and the 32k+ tape (a
 tap any time from switching on: line 0 then shows `SKIPPED`; held down
@@ -154,15 +155,17 @@ the keyboard once POKEY stops answering (so a POKEY lost in a pass
 doesn't stop it). The cartridge's memory test reads only the keys the
 cartridge trusted when it was started (a key or stick the dead test found
 held or bad stays ignored there), and back at the menu the same ones are
-still ignored. Images with no room for this yet read their keys as in
-version 0.16.26 (any key goes on, fire is START, a stick's down and up are
-SELECT and OPTION; a 400/800 with GTIA out reads START held there, and the
-screen waits): `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
-`diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest` (tape and
-disk). The boot disk has no such part since the build after v0.16.28:
-every screen of it takes the three ways, on an 8K machine too, and a key
-or button held from switch-on never stops it (up to v0.16.28 it stopped
-for good at test 1's result).
+still ignored. Every program does this since the build after v0.16.28.
+Up to v0.16.28 six of the 8k tapes and their disks had no room for it
+(`diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
+`diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest`) and read
+their keys as in version 0.16.26: any key went on, fire was START, a
+stick's down and up were SELECT and OPTION, and a 400/800 with GTIA out
+read START held there, so the screen waited. Each of them now loads in
+two parts to make the room (see [Cassettes](#cassettes)). The boot disk
+had one such part too: every screen of it takes the three ways, on an 8K
+machine too, and a key or button held from switch-on never stops it (up
+to v0.16.28 it stopped for good at test 1's result).
 
 ## Starting up
 
@@ -1624,20 +1627,18 @@ itself: the same pews and orange
 flashes, `HELD:` on the RAM test's row 21 where there is one (the 16k and
 32k+ RAM tapes, the boot disk), and the held key or group
 ignored for the rest of the program. A key held while a tape loads is
-let go by then.
+let go by then. An 8k tape in two parts (every one but the sound tape)
+does it twice: its first part before it loads the second (`HELD:` on its
+`PART 1` screen), and the second as it starts, so a key or stick that got
+stuck while it loaded is dropped too. The 8k RAM tape does it again at
+each re-test, and its part 3.
 
-The images with no room for that (named under [Keys](#keys)) look for a
-stuck joystick only, before anything else: a direction or the button in
-port 1 or 2 already active gets the three pews before the usual green
-chirp; then the stuck line is ignored everywhere (only a new press
-counts), so it can't hold up a screen, though a key or console key held
-down still does there. Test 4 (joysticks) shows which line it is: it
-stays inverse with your hands off, and the test fails with that port's
-number.
+Test 4 (joysticks) shows which line of a stick it is: it stays inverse
+with your hands off, and the test fails with that port's number.
 
 Don't hold a stick while switching on: that sets it off too, and so does a
 controller that holds a line by itself (a driving controller, a
-trackball). `diag-8k-memtest` has no room for either check.
+trackball).
 
 ## Every test, and where to find it
 
@@ -1814,7 +1815,7 @@ whose POKEY is out still beeps:
 | the start-up chirp: one rising sweep | three quick ticks in it | a program has started: it is running |
 | typing: nine quick clicks, unevenly spaced | the same nine clicks | a cartridge in the way (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | a low beep (220 Hz), on and off, 0.6 s each, for ever | the same, with it | straight after loading a tape: the machine has less RAM than the tape needs |
-| a low tone (220 Hz), steady, until SPACE, START or a stick's right | a low tone (about 240 Hz), with it | the boot disk: a sector that won't read (see [From the boot disk](#from-the-boot-disk)) |
+| a low tone (220 Hz), steady, until SPACE, START or a stick's right | a low tone (about 240 Hz), with it | the boot disk: a sector that won't read (see [From the boot disk](#from-the-boot-disk)); an 8k tape's or disk's second part that won't read (see [Cassettes](#cassettes)) |
 | the codes, the charge, the doom, the notice | each beep at one pitch, about 980 Hz: the lengths are the code | the results (the tables above and below) |
 
 <!-- /signals: speaker -->
@@ -2110,8 +2111,11 @@ held down](#a-key-or-button-held-down)).
 2. The bank being tested now.
 
 **Result** (the 8k tape, and the 32k+ tape after the main RAM; the 16k
-tape goes straight on to its summary). On 16K and up a key goes on to the
-rest of the RAM test.
+tape goes straight on to its summary). On the 8k tape with 16K and up,
+SPACE, START or a stick's right goes on to the rest of the RAM test (its
+part 3, `LOADING...`), and R, OPTION or left runs this part again; on an
+8K machine it is the end (`PART 3: 16K ONLY. NEXT: DIAG-8K-02-ROM` on row
+18), and R, START or right runs it again.
 
 ![RAM test passed](img/ram-03-pass.png)
 
@@ -2136,8 +2140,8 @@ result is steady yellow with the notice, long, short, long (as when not
 every test ran), not red: the RAM isn't at fault.
 
 On the cartridge the chips' check after the last bank names the PIA
-(`RAM PASSED  PIA BAD`, below). (`diag-8k-01-ram` has no room for the
-check: on its second part a switch that fails still reads `NOT FOUND`.)
+(`RAM PASSED  PIA BAD`, below). (`diag-8k-01-ram` doesn't have the
+check: on its part 3 a switch that fails still reads `NOT FOUND`.)
 
 When a bank fails, its line shows the bad data bits:
 
@@ -2152,15 +2156,17 @@ When a bank fails, its line shows the bad data bits:
 **Summary** (machines with 16K or more). Next the tape tests the RAM it
 ran in itself (the "loader area"), then on an XL/XE the RAM under the
 operating system and, on a 130XE, the four extra banks. Then it shows
-everything. The 8k tape's second part:
+everything. The 8k tape's part 3:
 
 ![RAM summary, 8k tape](img/ram-04-summary.png)
 
 1. Low RAM and the display checks.
 2. Every bank, and the area the tape itself ran in. On an XL/XE also the
    RAM under the OS, and on a 130XE the extra banks.
-3. The number of failures and the next tape. R runs the RAM test again;
-   any other key plays the tones again.
+3. The number of failures and the next tape. R, START or a stick's right
+   runs this part's tests again; T, SELECT or down plays the tones again;
+   F, OPTION or up switches to the flashes. (The picture is from before
+   the three ways: its bottom rows said `R=RETEST  ANY OTHER KEY=TONES`.)
 
 **The chips again, on the cartridge.** After the last bank and before
 the summary, the cartridge's suite checks the chips again as
@@ -2812,7 +2818,7 @@ doesn't.
 ### Memory test (line 9)
 
 The memory test (a burn-in) repeats the RAM tests until you press SPACE,
-START or a stick's right (the 8K tape's: any key):
+START or a stick's right:
 leave it running for an hour or a day to catch faults that only show when
 the machine is warm. It keeps a clock (`diag-16k-memtest`, the
 cartridge's and the boot disk's count the screen's frames themselves, with
@@ -2829,10 +2835,14 @@ What each one covers:
   own interrupt vectors and was left out) and a 130XE's extra RAM.
 - **`diag-8k-memtest`** (8K or more): main RAM only, which is all the RAM
   a 400/800 has. It can't reach an XL/XE's extra RAM, so on an XL/XE it
-  stops at once rather than run an incomplete test. With no room to spare
-  in 8K, it takes only fire from a joystick (not down or up) and has no
-  [held-down](#a-key-or-button-held-down) check; a stuck one still can't hold
-  it up.
+  stops at once rather than run an incomplete test. It loads in two parts
+  (as the other 8k tapes: see [Cassettes](#cassettes)) and takes the same
+  three ways as the others, with the same
+  [held-down](#a-key-or-button-held-down) check (up to v0.16.28 it took any
+  key, and of a joystick only fire). At its end R, START or right starts
+  it again (up to v0.16.28 that R played a bad load's code, one long beep
+  and the closer, for good: its re-start summed a program its own first
+  pass had changed).
 
 ![The 8K memory test on an XL/XE](img/memtest-04-xl.png)
 
@@ -3064,7 +3074,7 @@ Each is named as its tape and holds the tape's own program, so it shows
 the same screens. Switch on with one in drive 1 (or mounted as D1:), with
 no DOS and no cartridge: the test starts as soon as it has loaded, a few
 seconds, and its last screen names the next disk, for example
-`DONE. R=RETEST. NEXT: DIAG-8K-04-PORTS`. They are the tapes' programs
+`DONE. NEXT: DIAG-8K-04-PORTS`. They are the tapes' programs
 unchanged, so two lines still say tape: the ROM disk's self-check line
 reads `DIAG TAPE`, and the video disk ends with `LAST 8K TAPE`.
 
@@ -3074,11 +3084,15 @@ each disk in the set loads once and runs only its own test, as a tape
 does, so a keyboard or joystick can still be tested when something else
 is failing.
 
+Like the tapes, every disk but the sound disk loads in two parts (a
+`PART 1` screen first, then `LOADING...`), a few seconds in all: the
+second part is on the same disk and loads by itself.
+
 With 16K or more, three of them do more than their tapes:
-- `diag-8k-01-ram.atr`: after its result, a key goes on to part 2, read
-  from the same disk by itself. Part 2 tests the RAM part 1 sat in, and an
-  XL/XE's extras. On 8K it ends with `STAGE 2: 16K ONLY. NEXT:
-  DIAG-8K-02-ROM`, as the tape does.
+- `diag-8k-01-ram.atr`: after its first result, SPACE, START or a stick's
+  right goes on to part 3, read from the same disk by itself. Part 3
+  tests the RAM the first parts sat in, and an XL/XE's extras. On 8K it
+  ends with `PART 3: 16K ONLY. NEXT: DIAG-8K-02-ROM`, as the tape does.
 - `diag-8k-05-sound.atr`: the sampled "hello" too (item 7), as on the boot
   disk.
 - `diag-8k-memtest.atr`: it runs `diag-16k-memtest` instead (the title bar
@@ -3087,7 +3101,10 @@ With 16K or more, three of them do more than their tapes:
 If a disk won't read, the OS shows `BOOT ERROR` and tries again. The sound
 and memory test disks pick their program after the boot: a sector that
 won't read there turns the screen red with a low tone, and SPACE, START
-or a stick's right tries again.
+or a stick's right tries again. A second part (or the RAM disk's third)
+that won't read does the same, with `DISK ERROR. SPACE/START/→=AGAIN` on
+the bottom row; there each of the three is read only while its chip
+answers, and with none left it tries again by itself.
 
 The memory test has a disk of its own too, in the `disks` folder:
 `diag-16k-memtest.atr` boots straight into it.
@@ -3117,8 +3134,9 @@ question.
 
 **Use the biggest set your machine has the RAM for**, in this order:
 - **8K or more**, the 8k set: `diag-8k-01-ram` to `diag-8k-06-video`, six
-  small tapes of about 2 minutes each; memory test `diag-8k-memtest`
-  (400/800).
+  small tapes of about 3 minutes each (the sound tape 2), each but the
+  sound tape in two parts that load one after the other by themselves;
+  memory test `diag-8k-memtest` (400/800).
 - **16K or more**, the 16k set: `diag-16k-01-ram`, `diag-16k-02-system`
   (and `diag-16k-03-hello`, the sound test with the sampled "hello"),
   about 2.5 to 3.5 minutes each; memory test `diag-16k-memtest`.
@@ -3128,11 +3146,11 @@ question.
 For the keyboard, joysticks and paddles only: `diag-controls` (16K or
 more). **When a machine won't get through its own set**, use the 8k set:
 it needs only the first 8K of RAM to work, so it's the fallback for every
-machine. With a chip bad or a key held, the 16k set and the 32k+ tape
-are the better tapes: they read a key only once its chip answers, skip
-a key held from the start and say `NOT TESTED` for a test whose part is
-out (see **A key counts only when its chip answers** under [Keys](#keys)).
-The 8k tapes have no room for that but `diag-8k-05-sound`.
+machine. With a chip bad or a key held every set does the same: a key is
+read only once its chip answers, a key held from the start is skipped,
+and a test whose part is out says `NOT TESTED` (see **A key counts only
+when its chip answers** under [Keys](#keys)). The 8k tapes do it since the
+build after v0.16.28, each in two parts for the room (below).
 
 How much RAM the models came with (an upgraded machine counts what it has
 now):
@@ -3154,13 +3172,13 @@ All the tapes:
 
 | Tape | Needs | Load time | Tests |
 |---|---|---|---|
-| `diag-8k-01-ram` | 8K | 2 min, then 1.5 min for part 2 | the display checks and all the RAM. Part 2 (machines with 16K or more): the RAM the tape itself used, the RAM under an XL/XE's OS and a 130XE's extra RAM |
-| `diag-8k-02-rom` | 8K | 2 min | test 1, the ROMs |
-| `diag-8k-03-input` | 8K | 2 min | tests 2 and 3, the keyboard and the console keys |
-| `diag-8k-04-ports` | 8K | 2 min | tests 4 and 5, the joysticks and the paddles |
-| `diag-8k-05-sound` | 8K | 1.5 min | test 6, the sound (POKEY) |
-| `diag-8k-06-video` | 8K | 2 min | test 7, the video (GTIA/ANTIC), both pages |
-| `diag-8k-memtest` | 8K | 2 min | the memory test, until you stop it (a 400/800's RAM; on an XL/XE it stops at once: use `diag-16k-memtest`) |
+| `diag-8k-01-ram` | 8K | 3 min (two parts), then 2 min for part 3 | the display checks and all the RAM. Part 3 (machines with 16K or more): the RAM the tape itself used, the RAM under an XL/XE's OS and a 130XE's extra RAM |
+| `diag-8k-02-rom` | 8K | 3 min (two parts) | test 1, the ROMs |
+| `diag-8k-03-input` | 8K | 3 min (two parts) | tests 2 and 3, the keyboard and the console keys |
+| `diag-8k-04-ports` | 8K | 3 min (two parts) | tests 4 and 5, the joysticks and the paddles |
+| `diag-8k-05-sound` | 8K | 2 min | test 6, the sound (POKEY) |
+| `diag-8k-06-video` | 8K | 3 min (two parts) | test 7, the video (GTIA/ANTIC), both pages |
+| `diag-8k-memtest` | 8K | 3 min (two parts) | the memory test, until you stop it (a 400/800's RAM; on an XL/XE it stops at once: use `diag-16k-memtest`) |
 | `diag-16k-01-ram` | 16K | 2.5 min | the whole RAM test in one load: all the RAM, the tape's own, under an XL/XE's OS, and a 130XE's extra RAM |
 | `diag-16k-02-system` | 16K | 3.5 min | tests 1-7, with a menu |
 | `diag-16k-03-hello` | 16K | 3 min | the sound test (test 6) with the sampled "hello" (item 7): too big for 8K |
@@ -3169,14 +3187,33 @@ All the tapes:
 | `diag-controls` | 16K | 2 min | tests 2, 4 and 5 only: keyboard, joysticks, paddles |
 | `diag-bascrc` | BASIC in | about 1 min | BASCRC, the BASIC check, as a listing for `ENTER "C:"` (see [BASCRC](#bascrc-the-basic-check-on-its-own)) |
 
-`diag-8k-01-ram-part2` is the second part of the 8k RAM tape as a file of
-its own. A machine with 8K never loads it (the screen says `STAGE 2: 16K
-ONLY. NEXT: DIAG-8K-02-ROM`); a bigger machine running the 8k set does.
-You only need it with a player that can't wait between the two parts (see
-[AspeQt](#from-a-pc-usb-sio-interface-and-aspeqt)).
+**The 8k tapes are in two parts** (all but `diag-8k-05-sound`; since the
+build after v0.16.28). 8K of RAM doesn't hold a tape's test together with
+the check of the keys at its start and the three ways of answering, so
+the tape's first part is only the start: the green chirp, low RAM, the
+check of the keys (`HELD:` if one is down), and a screen with the tape's
+name, `PART 1` and `PART 2 FOLLOWS`. Then it loads the test itself over
+the first part (`LOADING...` on the bottom row) and runs it. Both parts
+are in the one `.cas` file, one after the other: leave the tape playing.
+What to load:
+- from a recorder, or a player that stops when the Atari stops the motor:
+  just the tape's file, `diag-8k-02-rom.cas` and so on;
+- `diag-8k-02-rom-part2.cas` and the other `-part2` files are the second
+  parts as files of their own, for when the second part didn't load (the
+  bottom row says `TAPE ERROR. SPACE/START/→=AGAIN`, red border, a low
+  tone): play the `-part2` file (or wind the tape back to the second
+  part) and press SPACE, START or a stick's right. With none of those
+  three working it tries again by itself every few seconds.
+- `diag-8k-01-ram` has a third part, `diag-8k-01-ram-part3.cas` on its
+  own: the rest of the RAM test, for a machine with 16K or more running
+  the 8k set. A machine with 8K never loads it (the screen says `PART 3:
+  16K ONLY. NEXT: DIAG-8K-02-ROM`). It loads when you go on from the first
+  result (SPACE, START or right), the same way, with the same message if
+  it won't read. (Up to v0.16.28 this was the tape's part 2, and its file
+  `diag-8k-01-ram-part2.cas`.)
 
-On an XL/XE, `diag-8k-01-ram`'s first part shows `RAM 48K`: the main RAM
-it tests. The RAM under the OS and a 130XE's extra RAM are part 2's, on a
+On an XL/XE, `diag-8k-01-ram`'s first result shows `RAM 48K`: the main RAM
+it tests. The RAM under the OS and a 130XE's extra RAM are part 3's, on a
 machine with 16K or more.
 
 ### Loading a tape
@@ -3229,13 +3266,17 @@ To play a tape:
 3. Press a key on the Atari and confirm AspeQt's dialog at about the same
    time. The tape plays.
 
-AspeQt can't rewind or pause a tape. On a machine with 16K or more,
-`diag-8k-01-ram` is a **two-part tape**: the first part runs its RAM test
-for a few minutes before it asks for part two, and by then AspeQt has
-played past it. The screen then says `STAGE 2: NOT ON TAPE` or `STAGE 2:
-ERROR` and a number. When that happens, play `diag-8k-01-ram-part2.cas`
-and press a key on the Atari: it tries again. Every other tape is a single
-part and doesn't have this problem.
+AspeQt can't rewind or pause a tape. An 8k tape's two parts follow each
+other with 8 seconds between them, and the first part is ready for the
+second within about 5, so they load in one go. If the second part is
+missed all the same, the bottom row says `TAPE ERROR.
+SPACE/START/→=AGAIN` (after up to 35 seconds of waiting): play the tape's
+`-part2.cas` file and press SPACE or START on the Atari. On a machine
+with 16K or more, `diag-8k-01-ram` has a **third part**: its RAM test runs
+for a while before you go on to it, and by then AspeQt has played past
+it. When the same message comes, play `diag-8k-01-ram-part3.cas` and
+press SPACE or START: it tries again. Every other tape is a single part
+and doesn't have this problem.
 
 #### From a real cassette recorder
 

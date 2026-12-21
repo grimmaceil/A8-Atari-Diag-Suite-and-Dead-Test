@@ -47,7 +47,7 @@ at all.
 | **Disk set** | `disk-set/diag-8k-01-ram.atr` to `diag-8k-06-video.atr`, `diag-8k-memtest.atr` | any Atari (8K) with a disk drive or an SIO adapter | the 8k tapes as disks, the same programs: one test to a disk, no menu, no DOS. With 16K or more the RAM disk tests the rest by itself, the sound disk adds the "hello", and the memtest disk runs `diag-16k-memtest` |
 | **Memory test disk** | `disks/diag-16k-memtest.atr` | 16K; a disk drive or an SIO adapter | boots straight into the long memory test (`diag-16k-memtest`) |
 | **BASCRC disk** | `disks/diag-bascrc.atr` | the BASIC cartridge in (or an XL/XE's built-in BASIC); a disk drive or an SIO adapter | boots to the BASIC check on its own (BASCRC), no DOS; on it for DOS too: `BASCRC.XEX`, the same check, and `BASCRC.LST`, the BASIC listing |
-| **Cassette** | the 8k set: `diag-8k-01-ram` to `diag-8k-06-video` | 8K: every Atari | six small tapes, about 2 minutes each; long test `diag-8k-memtest` (400/800) |
+| **Cassette** | the 8k set: `diag-8k-01-ram` to `diag-8k-06-video` | 8K: every Atari | six small tapes, about 3 minutes each (the sound tape 2); long test `diag-8k-memtest` (400/800). Each but the sound tape loads in two parts, both in its one file; the `-part2` files (and the RAM tape's `-part3`, its 16K part) are those parts alone, for when one didn't load |
 | | the 16k set: `diag-16k-01-ram`, `diag-16k-02-system`, `diag-16k-03-hello` | 16K | about 2.5-3.5 minutes each; long test `diag-16k-memtest` |
 | | `diag-32k-xl-xe` | 32K | one tape, about 5 minutes: the RAM test, then every test with the menu |
 | | `diag-controls` | 16K | keyboard, joysticks and paddles only: goes with Atari's SALT disks, no test harness needed |
@@ -95,9 +95,8 @@ console keys on every screen: fire = START, down = SELECT, up = OPTION. A
 key, console key, fire button or stick held from switch-on gets three
 "pew" beeps and orange flashes as the program starts and is then ignored
 (`HELD:` on the RAM test's screen), and each key is read only once its
-chip answers (the cartridge, and the tapes and disks with room; the 8k
-tapes but the sound one have none: there a stuck joystick alone is found,
-and ignored: only a new press counts). The 8 Mbit
+chip answers (every program; the 8k tapes but the sound one load in two
+parts to have the room for it). The 8 Mbit
 cartridge's dead test does the same at each round's start for a key,
 START, fire or a stick held down: `HELD:` on its screen, and the other
 ways still go on (SPACE, START or a stick's right). With none left that could, or with GTIA out (no picture),

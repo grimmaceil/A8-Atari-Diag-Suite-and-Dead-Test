@@ -282,6 +282,8 @@ DDRB	= $D301
 
 	.ifdef INOKS
 	.ifndef ROM		; (the cartridge: test 2's bank's inboot)
-	icl '../common/inset.asm'
+	.ifndef PARTS		; (an 8K tape in parts: in its block in low RAM,
+	icl '../common/inset.asm'	; LINSET, low.asm)
+	.endif
 	.endif
 	.endif

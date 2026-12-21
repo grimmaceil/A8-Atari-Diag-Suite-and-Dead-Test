@@ -2209,9 +2209,12 @@ def cas_records(path):
     return out
 
 
-def siov(mpu, hw, stream, disk=None, diskerr=None):
+def siov(mpu, hw, stream, disk=None, diskerr=None, taperr=None):
     """Stand-in for the OS's SIOV, held to what the OS listing says the call
-    needs. Cassette reads: the cassette DCB as RBLOK builds it, short gaps.
+    needs. Cassette reads: the cassette DCB as RBLOK builds it, short gaps;
+    taperr [N, the tape then]: the Nth record read fails (a timeout, $8A),
+    once, and the tape is played again from where SIOV's first read found
+    it (the later part's own -partN file, put in by hand).
     Disk reads (an .atr, drive 1): command R, 128 bytes, about 0.11 s a
     sector (an 810); diskerr {sector: times} fails a sector that often
     ($90, the drive's error). Both need interrupts running (VBI timers,
@@ -2247,7 +2250,14 @@ def siov(mpu, hw, stream, disk=None, diskerr=None):
     dcb_ok = (m[0x300] == 0x60 and m[0x302] == 0x52 and m[0x303] == 0x40 and
               m[0x304] | m[0x305] << 8 == 0x3FD and m[0x308] | m[0x309] << 8 == 131
               and m[0x30B] & 0x80)
-    if dcb_ok and irq_ok and stream:
+    if taperr and dcb_ok and irq_ok:
+        taperr[1] = taperr[1] or list(stream)
+        taperr[0] -= 1
+    if taperr and not taperr[0] and dcb_ok and irq_ok:
+        stream[:] = taperr[1]
+        status = 0x8A
+        print(f'SIOV timeout (--taperr) at {hw.line / LINES_PER_MS / 1000:.1f} s')
+    elif dcb_ok and irq_ok and stream:
         rec = stream.pop(0)
         m[0x3FD:0x3FD + 131] = rec[:131]
         status = 1
@@ -2709,6 +2719,10 @@ def _main():
                     "(PORTA bits 4-7)")
     ap.add_argument('--diskerr', default='',
                     help='.atr: SECTOR[:TIMES],... sectors that fail to read (once, or TIMES times)')
+    ap.add_argument('--taperr', type=int, metavar='N',
+                    help='.cas: the Nth record a later part\'s loader reads (SIOV) fails once, a '
+                    'timeout; the tape is then played again from that first read\'s place (the '
+                    'part\'s own -partN file)')
     ap.add_argument('--bss', type=lambda x: int(x, 0),
                     help='where the program keeps its BSS page, for the end report (the 32k+ image: its BSS label)')
     ap.add_argument('--bssb', type=lambda x: int(x, 0),
@@ -3257,6 +3271,7 @@ def _main():
                  {'UP': 1, 'DOWN': 2, 'LEFT': 4, 'RIGHT': 8, 'FIRE': 1, 'FIRE2': 1,
                   'S2UP': 0x10, 'S2DOWN': 0x20, 'S2LEFT': 0x40, 'S2RIGHT': 0x80}[key],   # stick 2: bits 4-7
                  float(h[0]) if h else 0.25)
+    taperr = [a.taperr, None] if a.taperr else None
     diskerr = {}
     for kv in (x for x in a.diskerr.split(',') if x):
         sec, *n = kv.split(':')
@@ -3265,6 +3280,7 @@ def _main():
     seen, aud_on = 0, -1                   # events looked at; the last voice-1 sound in them
     steps = 0
     entered = set()
+    lowblock = False                   # SIOV was called from low RAM (an 8K tape in parts)
     insert_at = to_line(a.insert[0]) if a.insert else None
     frame = 0
     p1_s = p1_cur = None                   # the lowest S while test 1's readers were in page 1
@@ -3312,7 +3328,10 @@ def _main():
             xex_next()
             continue
         if mpu.pc == SIOV:
-            siov(mpu, hw, stream, disk, diskerr)
+            # (an 8K tape in parts: its loader is in low RAM, low.asm, $0480-$07FF)
+            lowblock |= 0x480 <= (hw.ram[0x100 + ((mpu.sp + 1) & 0xFF)]
+                                  | hw.ram[0x100 + ((mpu.sp + 2) & 0xFF)] << 8) < 0x800
+            siov(mpu, hw, stream, disk, diskerr, taperr)
             if antic is not None:          # (the shortcut skipped time: no cycles for it)
                 antic.sync()
             continue
@@ -3528,6 +3547,8 @@ def _main():
         bss = a.bss
     elif 0x2006 in entered:                # stage 2's BSS follows its image
         bss = 0x2000 + hw.ram[0x2001] * 128
+    elif lowblock:                         # an 8K tape in parts: their one BSS page
+        bss = 0x1B00                       # (vars.asm's PBSSPG)
     bad = [hw.ram[bss + 0x40 + b] for b in range(10)]
     print(f'first result at {t_done:.1f} s, {steps} steps, {hw.nmis} VBIs, '
           f'ended at {hw.line / LINES_PER_MS / 1000:.0f} s, PC ${mpu.pc:04X}, PORTB ${hw.regs.get(0xD301, 0xFF):02X}')
@@ -3561,6 +3582,9 @@ def _main():
           0x2C5, 0x2C6, 0x2C8, 0x2F3, 0x2F4, 0x4D, 0x222, 0x223} | set(range(0x500, 0x700))
     if xex is not None:                  # the loader's RUNAD/INITAD; the mover's COLDST
         sio |= {0x2E0, 0x2E1, 0x2E2, 0x2E3, 0x244}
+    if lowblock:                         # an 8K tape in parts: its block in low RAM, the
+        sio |= set(range(0x480, 0x800)) | set(range(0x3C0, 0x3C4)) | {0x12, 0x13, 0x14}   # retry's
+        #                                  masks, and the OS's frame count (its VBI ran as it loaded)
     if car is not None:                  # the cartridge's COLDST, GINTLK, message line, trampoline
         sio |= {0x244, 0x3FA} | set(range(0x600, 0x700))
     if p1_s is not None:                 # its test 1 ran (its readers did): the CRC32 table,

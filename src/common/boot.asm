@@ -8,9 +8,18 @@
 ; does page 0 by fixed addresses and pages 1-7 through a pointer in page 0,
 ; and the checksum (of this 8K bank, cart/romsum.asm) comes after it, once
 ; the stack is allowed.
+; PARTS (vars.asm: an 8K tape in parts, the three-ways plan's Task 8): the
+; start part (PART1, part1.asm) is all of this, and copies the block for low
+; RAM down before its start test, which is in it (LINSET). A program (PART2)
+; has no entry, no chirp and no image sum (it checks its sum as a disk
+; piece does, dload.asm's dsum): the RAM tape's (tape1/main.asm) comes in
+; at lowram, as its test again does, and runs the rest; the memory test's
+; (tape2/main.asm, LRONLY) has only lowram, for its passes: what the start
+; part found is in the BSS page.
 
 ; ---------------------------------------------------------------------------
 ; Nothing below may use the stack or zero page until low RAM passes.
+	.ifndef PART2
 entry	sei
 	cld
 	lda #0
@@ -221,6 +230,7 @@ ck_s1	dex
 ck_bad	inc LOADERR
 	jmp report
 	.endif
+	.endif
 
 ; ---------------------------------------------------------------------------
 ; Low RAM, $0000-$07FF: zero page, stack, OS variables, cassette buffer.
@@ -347,6 +357,9 @@ lr_d	sta $FF00,x
 	bne lr_byte
 	.endif
 
+	.ifdef LRONLY		; (the 8K memory test's program: only ever called)
+	rts
+	.else
 	.if .def LRCALL
 	lda STACKOK		; called again later (burn-in): just return
 	beq lr_boot
@@ -556,9 +569,28 @@ ib_cp	lda ib_src,x
 	.endif
 	.ifndef ROM		; a tape's or disk's INOK and the inputs held now
 	.ifdef INOKS		; (display.asm's inset: the flow-first plan's Task
-	jsr inset		; 19; the cartridge's: its inboot, above). Nothing
-	.endif			; before this reads an input; detect's PAL flag
-	.endif			; and every read after it go by INOK
+	.ifdef PART1		; 19; the cartridge's: its inboot, above). Nothing
+	ldx #0			; before this reads an input; detect's PAL flag
+lw_cp	lda lowsrc,x		; and every read after it go by INOK.
+	sta LOWAT,x		; PARTS: inset is in the block for low RAM, LINSET
+	lda lowsrc+$100,x	; (low.asm), which the start part copies down
+	sta LOWAT+$100,x	; first, $0480-$07FF (low RAM has passed)
+	lda lowsrc+$200,x
+	sta LOWAT+$200,x
+	inx
+	bne lw_cp
+lw_c2	lda lowsrc+$300,x
+	sta LOWAT+$300,x
+	inx
+	bpl lw_c2
+	.endif
+	.ifdef PARTS
+	jsr LINSET
+	.else
+	jsr inset
+	.endif
+	.endif
+	.endif
 	jsr detect		; the machine (display.asm)
 	.ifndef NORAMK		; (the 8K memory test: main RAM is all there is)
 	lda MACHINE		; a 400/800: no more RAM, and port B is joystick
@@ -609,3 +641,4 @@ rk_x	pla
 	sta PORTB
 rk_end
 	.endif
+	.endif			; (LRONLY)

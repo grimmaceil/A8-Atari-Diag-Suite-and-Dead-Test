@@ -44,7 +44,7 @@ joystick can still be tested when something else is failing.
 
 | Disk | 8K | 16K and up |
 |---|---|---|
-| `diag-8k-01-ram.atr` | the RAM test, then `16K ONLY. NEXT: DIAG-8K-02-ROM`, as the tape | after its result a key goes on to part 2, read from the same disk by itself: the RAM part 1 sat in, and an XL/XE's extras |
+| `diag-8k-01-ram.atr` | the RAM test, then `PART 3: 16K ONLY. NEXT: DIAG-8K-02-ROM`, as the tape | after its result SPACE, START or a stick's right goes on to part 3, read from the same disk by itself: the RAM the first parts sat in, and an XL/XE's extras |
 | `diag-8k-02-rom.atr` | the ROM test (1) | the same |
 | `diag-8k-03-input.atr` | keyboard and console keys (2, 3) | the same |
 | `diag-8k-04-ports.atr` | joysticks and paddles (4, 5) | the same |
@@ -68,16 +68,22 @@ $FC records, as many as the header counts) and `mkatr.plain` writes it
 from sector 1. The program sets the machine up itself (POKEY, ANTIC, the
 motor), as it does after a tape load.
 
-## 5. The RAM disk's part 2
+## 5. The disks in parts
 
-`diag-8k-01-ram` has two parts on tape: part 1 boots, and on 16K and up
-reads part 2 through the OS's SIOV, record by record. On the disk, part 1
-is built with `DSKLD`: `common/loader.asm` reads part 2 from the sectors
-after its own instead (from sector `(IMGEND-LOAD)/128+1`), a sector at a
-time into the cassette buffer, and the rest of the loader runs as for the
-tape. Part 2 itself is the tape's, byte for byte (`build_diskset` stops if
-it isn't). Where the tape's part 1 says `NOT ON TAPE` (what it read isn't
-part 2), the disk's says `NOT ON DISK`.
+Since the three-ways plan's Task 8 every 8k tape but the sound tape is in
+parts (8K won't hold a test with the start test and the three ways'
+reads): a start part, which the OS boots, then the program, loaded over
+it; `diag-8k-01-ram` has a third, its 16K part (its stage 2). On tape a
+later part is read through the OS's SIOV, record by record, by a loader
+the start part leaves in low RAM (`common/low.asm`, $0480-$07FF). On the
+disk only the start part differs: it is built with `DSKLD`, and its block
+for low RAM reads the next part from the sectors after the part before
+(from `LSEC`: the start part's sector count plus the sectors in front of
+it, then stepped on), a sector at a time into the cassette buffer. The
+later parts are the tape's, byte for byte. A part that won't read: `DISK
+ERROR. SPACE/START/→=AGAIN` on the bottom row (the tape: `TAPE ERROR.`),
+and with none of the three left it tries again by itself. (Until Task 8
+only the RAM disk had a second part, read by `common/loader.asm`.)
 
 ## 6. The two-program disks
 

@@ -9032,12 +9032,19 @@ def static_suite_piachk():
     JSR to its label's address; and in NOPIA's images no JSR PIACHK at
     all. The cartridge's
     bank 0 (the flow-first plan's Task 7: static_cart_pia) has its own.
+    An 8K tape in parts (the three-ways plan's Task 8: build/<name>.p1, its
+    start part, has its boot): there, and between the carry's store and JSR
+    LINSET (the start test, in the block for low RAM) only that block's
+    copy down (boot.asm's lw_cp: LDX, LDA, INX, the branches, and STA to
+    LOWAT on: no PIA write, nothing read).
     Read from each image's listing (build/<name>.lst, lst_code)."""
     import build
     bad, have = [], []
     for n in build.PIABOOT:
-        lab = labels_of(BUILD / f'{n}.lab')
-        code = lst_code(BUILD / f'{n}.lst')
+        parts = (BUILD / f'{n}.p1.lab').exists()
+        stem = f'{n}.p1' if parts else n
+        lab = labels_of(BUILD / f'{stem}.lab')
+        code = lst_code(BUILD / f'{stem}.lst')
         calls = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'PIACHK']
         dets = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'DETECT']
         if n == CARTBOOT:
@@ -9056,11 +9063,21 @@ def static_suite_piachk():
         if len(calls) != 1 or len(dets) != 1:
             bad.append(f'{n}: {len(calls)} JSR PIACHK and {len(dets)} JSR DETECT, not one each')
             continue
+        if parts:                       # the copy down, then JSR LINSET, JSR DETECT
+            want[4:] = [('JSR', 'LINSET'), ('JSR', 'DETECT')]
+            copy = code[calls[0] + 4:dets[0] - 1]
+            code[calls[0] + 4:dets[0] - 1] = []
+            dets[0] -= len(copy)
+            other = [(m, a) for _, m, a in copy if not (
+                m in ('LDX', 'LDA', 'INX', 'BNE', 'BPL') or m == 'STA' and a.upper().startswith('LOWAT'))]
+            if other:
+                bad.append(f'{n}: between STA PIABAD and JSR LINSET {other}, not the copy down alone')
+                continue
         got = [(m, a.upper()) for _, m, a in code[calls[0]:calls[0] + len(want)]]
         if got != want or dets[0] != calls[0] + len(want) - 1:
             bad.append(f'{n}: after JSR PIACHK {got[1:]}, not {want[1:]}')
             continue
-        img = (BUILD / f'{n}.bin').read_bytes()
+        img = (BUILD / f'{stem}.bin').read_bytes()
         base = lab['LOAD']
         for i, name in ((calls[0], 'PIACHK'), (dets[0], 'DETECT')):
             pc = code[i][0]

@@ -39,6 +39,24 @@
 ;                                     ways, the hand-over to the menu's
 ;                                     piece (ramhand). R8TOP: R8TEST's
 ;                                     TSTART (build.py, from its labels)
+;   PART2=1                           the 8K RAM tape's program (vars.asm's
+;                                     PARTS; the three-ways plan's Task 8:
+;                                     8K won't hold this stage with the
+;                                     start test and the three ways'
+;                                     reads): the tape's start part
+;                                     (common/part1.asm) boots and loads
+;                                     this over itself. No entry, chirp or
+;                                     image sum of its own (boot.asm): its
+;                                     sum by dsum, then as the test again
+;                                     (again): low RAM, the RAM's size, the
+;                                     start test (LINSET, in low RAM), the
+;                                     machine, the display, the RAM test.
+;                                     Its stage 2 (16K and up; the tape's
+;                                     part 3) is loaded by the block in low
+;                                     RAM too (LNEXT: load2). Its summary
+;                                     on 16K and up is the one screen with
+;                                     four functions (the spec's S2b: S2B,
+;                                     report.asm)
 
 	icl '../common/hw.asm'
 	icl '../common/vars.asm'
@@ -48,6 +66,10 @@
 ARB	= $40			; font in ROM has them at SFONTX, $40-$43 (up,
 	.else			; down, left, right); the OS's at $5C-$5F
 ARB	= AR_UP
+	.endif
+	.ifdef PART2
+PARTS	= 1
+S2B	= 1			; (report.asm: its summary's four functions)
 	.endif
 	.ifdef ONE16		; a one-load image: its later parts use this
 SHLIB	= 1			; part's library (lib.asm)
@@ -162,6 +184,17 @@ sm_ok	lda SKIPRAM
 	jmp ramhand
 sm_sh
 	.else
+	.ifdef PART2		; from the start part's loader (low.asm), LOAD+6,
+	sei			; interrupts off, low RAM proved by that part: this
+	cld			; program's sum, then as the test again
+	ldx #$FF
+	txs
+	jsr dsum
+	beq p2_ok
+	inc LOADERR
+	jmp report
+p2_ok	jmp again
+	.endif
 	icl '../common/boot.asm'
 	jsr dprereq
 	.ifdef ROM
@@ -260,7 +293,32 @@ redraw	= results
 
 	.ifndef ONE16
 	.ifndef DISK
-	icl '../common/loader.asm'
+; load2: a go-on at the summary, 16K and up: stage 2 (the tape's part 3),
+; into bank 1 above this program ($2000), which this stage has just tested:
+; not with bank 1 bad. By the block in low RAM (LNEXT, low.asm: its own
+; LOADING... on row 23, and its message and three ways if it won't read);
+; stage 2 checks its own sum. (loader.asm did this until the three-ways
+; plan's Task 8: no room for it here with the three ways' reads.)
+load2	lda #0			; from here on a result is final
+	sta CONTVEC+1
+	lda BADMASK+1
+	beq l2_go
+	lda #<s_l2_bad
+	sta L2MSG
+	lda #>s_l2_bad
+	sta L2MSG+1
+	lda SCRON
+	beq l2_end
+	jsr results
+l2_end	jmp final
+l2_go	lda SCRON
+	beq l2_ld
+	lda #22			; (the summary's ways are over)
+	jsr clrrow
+l2_ld
+	icl '../common/lscreen.asm'
+	lda #$20
+	jmp LNEXT
 	.endif
 	.endif
 
@@ -674,14 +732,16 @@ rs_na	PRINT 23, 0, s_toggle
 	lda #<s_bank4
 	ldy #>s_bank4
 	jsr puts
-rs_tot	lda CONTVEC+1
-	beq rs_end2
-	PRINT 23, 0, s_toggle
-	jmp rs_l2
-rs_end2	PRINT 23, 0, s_toggle2
-rs_l2	lda L2MSG+1		; why stage 2 didn't run
+rs_tot	lda CONTVEC+1		; the three ways (the three-ways plan), rows 22
+	beq rs_end2		; and 23. 16K and up, stage 2 next: the one screen
+	PRINT 22, 0, s_go22	; with four functions (the spec's S2b: go on, and
+	PRINT 23, 0, s_toggle	; the test again by R, OPTION, left; the tones;
+	jmp rs_l2		; the flash by F and up only). An end: the test
+rs_end2	PRINT 22, 0, s_rt22	; again by R, START, right
+	PRINT 23, 0, s_toggle2
+rs_l2	lda L2MSG+1		; why stage 2 didn't run (row 18: 22 is the ways')
 	beq rs_res
-	PRINT 22, 0, s_l2pre
+	PRINT 18, 0, s_l2pre
 	lda L2MSG
 	ldy L2MSG+1
 	jsr puts
@@ -741,7 +801,11 @@ s_ff	dta d'FF  ',$FF
 s_none	dta d'NOT FOUND',$FF
 s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
-s_bank4	dta d'BANK 4 $C000-$FFFF  IN STAGE 2',$FF
+	.ifdef DISK		; (SUM8 never shows it: its bytes as they were, the
+s_bank4	dta d'BANK 4 $C000-$FFFF  IN STAGE 2',$FF	; piece unchanged)
+	.else			; (the 8K RAM tape: its stage 2 is the tape's part 3)
+s_bank4	dta d'BANK 4 $C000-$FFFF  IN PART 3',$FF
+	.endif
 s_result dta d'RESULT: ',$FF
 	.ifdef DISK
 s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON',$FF	; (stage2.asm's rows)
@@ -749,20 +813,13 @@ s_auto	dta d' OR WAIT 3 CODES',$FF
 s_toggle dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF
 s_own	dta d'OWN RAM $0800-$',$FF
 	.else
-s_toggle dta d'R=RETEST  T=TONES  ANY OTHER KEY=GO ON',$FF
-s_toggle2 dta d'R=RETEST  ANY OTHER KEY=TONES',$FF
-s_l2load dta d'LOADING STAGE 2...',$FF
-s_l2pre	dta d'STAGE 2: ',$FF
+s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON  R/OPTION/',ARB+2,d'=RETEST',$FF
+s_toggle dta d'T/SELECT/',ARB+1,d'=TONES  F/',ARB,d'=FLASH',$FF
+s_rt22	dta d'R/START/',ARB+3,d'=RETEST',$FF
+s_toggle2 dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF
+s_l2pre	dta d'PART 3: ',$FF
 s_l2_8k	dta d'16K ONLY. NEXT: DIAG-8K-02-ROM',$FF
 s_l2_bad dta d'NOT LOADED, BANK 1 FAILED',$FF
-s_l2_big dta d'TOO BIG',$FF
-s_l2_sio dta d'ERROR $',$FF
-	.ifdef DSKLD		; (the disk set's RAM disk: stage 2 from the disk)
-s_l2_hdr dta d'NOT ON DISK',$FF
-	.else
-s_l2_hdr dta d'NOT ON TAPE',$FF
-	.endif
-s_l2_sum dta d'BAD CHECKSUM',$FF
 	.endif
 s_allpass dta d'ALL RAM PASSED',$FF
 s_somefail dta d'FAIL: SEE THE CODE'*,$FF
@@ -786,6 +843,9 @@ NPAT	= *-pats
 				; piece is full, its ten bytes are its room)
 	.elseif .not .def ONE16
 	icl '../common/bits.asm'
+	.ifdef PART2
+	icl '../common/dsum.asm'
+	.endif
 	.ifdef SUM8
 	icl '../disk/dload.asm'
 	icl '../disk/ramhand.asm'
@@ -880,6 +940,12 @@ TSTART	= >IMGEND		; (BSS is the page in the image, above)
 	.elseif .def DISK
 BSS	= $0800			; (the results page every disk piece shares)
 TSTART	= >IMGEND
+	.elseif .def PART2
+BSS	= PBSSPG*$100	; (the start part's, under the screen block)
+TSTART	= [>BSS]+1
+	.if IMGEND>PBSSPG*$100
+	.error "the 8K RAM tape's program runs into its BSS page (PBSSPG): it must fit 8K"
+	.endif
 	.else
 BSS	= IMGEND
 TSTART	= [>BSS]+1

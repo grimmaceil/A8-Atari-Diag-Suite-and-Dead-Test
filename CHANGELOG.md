@@ -7,6 +7,59 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The 8k tapes and their disks take the three ways, each in two
+    parts** (the three-ways plan's Task 8, built after v0.16.28, not yet
+    deployed).
+    - `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
+      `diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest` (tape
+      and disk) read every prompt by the three ways now, each way only
+      while its chip answers, a key, button or stick held at the start
+      dropped (three pews, orange): SPACE, START or a stick's right goes
+      on; Y/START/right and N/SELECT/down answer; T, SELECT or down the
+      tones; F, OPTION or up the flashes; at a tape's end R, START or
+      right runs it again; either port's stick; fire and other keys do
+      nothing. Up to v0.16.28 they read as 0.16.26 did (any key went on,
+      fire was START, no stick left or right, nothing asked of the chips:
+      a key held from switch-on or a 400/800 with GTIA out stopped them).
+      Their tests say `NOT TESTED` with their part out, as everywhere.
+    - 8K doesn't hold a tape's test with all that, so each of the six
+      loads in two parts: a start part (the chirp, low RAM, the check of
+      the keys, a screen with the tape's name, `PART 1`, `HELD:` and `PART
+      2 FOLLOWS`), which then loads the test itself over it
+      (`LOADING...`). Both are in the tape's one file; 75 to 85 seconds
+      more of tape each (about 3 minutes; the sound tape is unchanged). The second
+      part checks the keys again as it starts. New files:
+      `diag-8k-02-rom-part2.cas` and so on, the second parts alone, for
+      when one didn't load. The disks load the same two parts in a few
+      seconds.
+    - A second part that won't read: red, a low tone and `TAPE ERROR.
+      SPACE/START/→=AGAIN` (`DISK ERROR.` on a disk): put the part in
+      again and press one of the three; with none of them left it tries
+      again by itself.
+    - `diag-8k-01-ram`: its 16K part (the RAM under the tape, an XL/XE's
+      extras) is now part 3, its file `diag-8k-01-ram-part3.cas` (was
+      `-part2`), loaded the same way when you go on from the first
+      result, with the same message if it won't read (was: `STAGE 2: NOT
+      ON TAPE` or `ERROR` on the result screen). The first result on 16K
+      and up is the one screen with four functions: `SPACE/START/→=GO ON
+      R/OPTION/←=RETEST`, `T/SELECT/↓=TONES  F/↑=FLASH`; on 8K
+      `R/START/→=RETEST` and the 16K line (`PART 3: 16K ONLY. NEXT:
+      DIAG-8K-02-ROM`) on row 18. Its part 3's summary takes the three
+      ways too.
+    - `diag-8k-memtest`: SPACE, START or a stick's right ends it after
+      the pass (was: any key, any console key or fire), and it has the
+      check of the keys at its start (it had none). Fixed: R at its end
+      played a bad load's code (one long beep and the closer) for good:
+      the test starts again now.
+    - Fixed on `diag-8k-03-input`: a key tapped before test 3's speaker
+      question no longer answers it.
+    - Inside: `src/common/part1.asm` (the start part, one source),
+      `low.asm` (a block it leaves at $0480-$07FF: the next part's loader
+      and the start test, which every part calls), the programs built with
+      `PART2` (no boot of their own, the BSS page fixed at $1B00); a later
+      part checks its own sum (`dsum`); `loader.asm` is gone. No image is
+      `NOINOK` or `FIREONLY` any more. The other tapes, the boot disk and
+      the cartridge are byte for byte as before.
   - **The boot disk takes the three ways in every part** (the three-ways
     plan's Task 7, built after v0.16.28, not yet deployed).
     - A key or button held from switch-on never stops it: up to v0.16.28

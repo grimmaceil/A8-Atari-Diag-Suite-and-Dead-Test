@@ -22,6 +22,11 @@
 ; test running from low RAM (common/pagetest.asm). No display: the NOT test.
 ; ONE32 (the 32k+ tape, with ONE16): the same, then START goes on to the
 ; system tests, which are in the image too.
+; PART2 (the 8K RAM tape in parts: vars.asm's PARTS, the three-ways plan's
+; Task 8; this stage is its part 3): loaded by the block in low RAM (LNEXT,
+; low.asm), which checks no sum: its own first, once (dsum; the test again
+; comes in here too), and the start test again at each entry (LINSET, as
+; every part's start: into stage 1's BSS page, before that is taken over).
 
 	icl '../common/hw.asm'
 	icl '../common/vars.asm'
@@ -33,6 +38,11 @@ ARB	= $40			; font in ROM has them at SFONTX, $40-$43 (up,
 ARB	= AR_UP
 	.endif
 
+	.ifdef PART2
+PARTS	= 1
+LOAD	= S2LOAD		; (dsum's names)
+CKSUM	= IMGSUM
+	.endif
 LDRFOLD	= 1			; report.asm: fold the loader area into bank 1
 	.ifndef ROM		; a cartridge over the RAM (as stage 1: CARTIN):
 	.ifdef ONE16		; never a pass. Not the diag cartridge (it tests
@@ -113,12 +123,25 @@ entry2	sei
 	cld
 	ldx #$FF
 	txs
+	.ifdef PARTS
+	jsr LINSET
+	.endif
 	.ifndef ONE16		; (ONE16: the same page)
 	ldx #0			; take over stage 1's results
 tk_lp	lda S1BSS,x
 	sta BSS,x
 	inx
 	bne tk_lp
+	.endif
+	.ifdef PARTS		; this part's sum, the first time in (the test
+	lda e2_sum		; again finds its code as its tests left it)
+	bne e2_ok
+	jsr dsum
+	beq e2_s1
+	inc LOADERR
+	jmp report
+e2_s1	inc e2_sum
+e2_ok
 	.endif
 	.ifdef SHLIB
 	lda #<summary		; (OPTION's screen: report.asm)
@@ -817,6 +840,10 @@ puts_st	pha
 	icl '../common/bits.asm'
 	icl '../common/detail.asm'
 	icl '../common/xlram.asm'
+	.ifdef PARTS
+	icl '../common/dsum.asm'
+e2_sum	.byte 0			; 1: this part's sum was right as it came in
+	.endif
 	.ifdef DISK
 DLFETCH	= 1			; (the RAM pieces: the whole loader)
 	icl '../disk/dload.asm'

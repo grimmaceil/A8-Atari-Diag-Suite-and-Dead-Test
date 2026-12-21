@@ -104,9 +104,10 @@ it moves), its serial title line (`conram.asm`'s `ca`, `DEAD TEST
 V0.16.N`) and the ROM map's (`main.asm`'s `title`). The build number
 costs every suite program 2 bytes (3 from v0.16.10): the boot disk's
 ROM piece has 1 byte left at v0.16.1 and none from v0.16.10, and the
-disk set's RAM disk none at v0.16.1, so from v0.16.10 its part 1 leaves
-the version out (`NOVER2`, given to its boot stage alone, so part 2
-stays the tape's). A
+disk set's RAM disk none at v0.16.1, so from v0.16.10 its part 1 left
+the version out (`NOVER2`; no build gives it since the three-ways plan's
+Task 8 put the 8K tapes in parts: the RAM disk's start part has the
+room). A
 build removes the release files of other versions. The checks read the
 version from `build.py` (`carttest.VER`; `titlerow`, a title row as the
 simulator shows it): `title-ver` (the dead test's row and serial title),
@@ -156,17 +157,33 @@ border, the low tone on and off).
 
 | Builder | Tapes | How |
 |---|---|---|
-| `tape1` | `diag-8k-01-ram` | `src/tape1/main.asm`, stage 1 (fits 8K), then `stage2.asm` as a second file on the tape, loaded through the OS's SIOV on 16K and up. `-part2.cas` is stage 2 alone, for players that can't wait. |
-| `system` | `diag-8k-02-rom` ... `-06-video`, `diag-16k-02-system`, `diag-16k-03-hello`, `diag-controls` | `src/system/main.asm`; the `WANT_*` defines pick the tests, `MENU` adds the menu, `TAPENO`/`SETNO` the names and the "next tape" line |
+| `tape1` | `diag-8k-01-ram` | in parts (`PART2`, below): the start part, then `src/tape1/main.asm`, stage 1 (fits 8K), then `stage2.asm` as a third file on the tape, loaded through the OS's SIOV on 16K and up. `-part2.cas` is stage 1 alone and `-part3.cas` stage 2, for players that can't wait. |
+| `system` | `diag-8k-02-rom` ... `-06-video`, `diag-16k-02-system`, `diag-16k-03-hello`, `diag-controls` | `src/system/main.asm`; the `WANT_*` defines pick the tests, `MENU` adds the menu, `TAPENO`/`SETNO` the names and the "next tape" line. The 8k ones but `-05-sound` in parts (`PART2`) |
 | `build_one16` | `diag-16k-01-ram` | stage 1 (`ONE16`) with stage 2 inserted into the same image at the address it was built for, one load |
 | `build_one32` | `diag-32k-xl-xe` | stage 1 (`ONE32`), stage 2 and the system tests in one image; the addresses depend on the sizes, so a few rounds settle them |
-| `tape2` | `diag-8k-memtest` | `src/tape2/main.asm` with `OWNTEST` (page-tests its own RAM), `NOXL` |
+| `tape2` | `diag-8k-memtest` | `src/tape2/main.asm` with `OWNTEST` (page-tests its own RAM), `NOXL`; in parts (`PART2`) |
 | `build_bounce` | `diag-16k-memtest` | the same source with `BOUNCE`: two copies that take turns, each testing the other's RAM; a relocation bitmap made by assembling at $0800 and $0C00, checked byte for byte against both. `BOUNCE` sets `XSWEEP`: one March C- over a range list of all the RAM the copy reaches, cut at the bank edges so each range's errors go to its own bank (`ramtest.asm`'s `rngbank`), the RAM under an XL/XE's OS in the same sweep (`xlram.asm`'s `osout`); no address test on main RAM. Then, in copy A's half, the refresh check (`retain`, `rwait`): the list filled with $00 and with $FF, each left 5 s with the screen and NMIs off and the CPU in a frame-counting loop, then read back; the 130XE banks' cross-bank values wait the same 5 s |
+
+**An 8K tape in parts** (`PART2` in its `TAPES` defines: every 8K tape but
+the sound tape; the three-ways plan's Task 8, [The 8K tapes in
+parts](#the-8k-tapes-in-parts-three-ways-the-three-ways-plans-task-8)):
+8K won't hold its tests with the start test and the three ways' reads, so
+`build` makes a start part (`src/common/part1.asm`, one source for all,
+with the tape's defines: `build/NAME.p1`), which the OS boots and which
+has the block for low RAM in it (`src/common/low.asm`, `low_block`:
+`build/low-tape.bin`), then the tape's program (`build/NAME`, as a
+one-part tape's: the reports and the checks read its labels there), then
+tape 1's stage 2 (`NAME.s2`). Each later part gets its sum as a boot
+disk's piece does (`mkatr.patch_piece`: it checks itself, `dsum`).
 
 `tools/mkcas.py` writes the `.cas`: FUJI and baud chunks, then the boot
 records ($55 $55 sync, control byte $FC/$FA/$FE, 128 bytes, checksum),
 with the boot header in the first record. Every file on a tape ends in an
-EOF record: the OS boot reads one record past its count.
+EOF record: the OS boot reads one record past its count. A later part
+(`--next`) follows after 8 s of leader (`NEXT_MS`: the start part is at
+its first read 2.0 s after it loaded, 4.5 s with an input held, so a
+player that doesn't stop with the motor is still before the part), and is
+written as a tape of its own too, `NAME-partN.cas`.
 
 Up to 0.11 the 32k+ image and the long memory test were executables too
 (`.xex`: their design is `docs/design/Atari-diag-disk-scope.md` at the tag
@@ -242,11 +259,15 @@ piece](#the-boot-disk-three-ways-in-every-piece-the-three-ways-plans-task-7).
 ### The disk set
 
 `disk-set/` holds the 8k tapes as disks (`build_diskset`), each named as
-its tape and holding the tape's own program, byte for byte:
-`mkatr.cas_image` takes it from the tape file (the $FC records, as many as
-the header counts), so the title bars and `NEXT:` lines name the disks
-(and test 1's `DIAG TAPE` and the video disk's `LAST 8K TAPE` still say
-tape).
+its tape and holding the tape's own program, byte for byte (a tape in
+parts: its later parts as `build/` has them; the sound tape's and the 16K
+programs': `mkatr.cas_image` takes them from the tape file, the $FC
+records, as many as the header counts), so the title bars and `NEXT:`
+lines name the disks (and test 1's `DIAG TAPE` and the video disk's `LAST
+8K TAPE` still say tape). Only a tape in parts' start part is built again
+for its disk (`part1`'s `DSKLD`, `build/NAME.d1`): the block for low RAM
+in it reads sectors (`low-disk.bin`), from the sector after the part's
+own (`LSEC`, which the start part sets: its sector count plus `DSKAT`).
 A tape program boots from a disk unchanged: the OS's disk boot reads the
 same 6-byte header (flags, sectors, load, init), loads the sectors to LOAD
 and calls LOAD+6, as the cassette boot does, and the program sets up the
@@ -254,9 +275,9 @@ machine itself (`common/boot.asm`: POKEY, ANTIC, the motor).
 
 | Disk | Sectors | How |
 |---|---|---|
-| `diag-8k-02-rom`, `-03-input`, `-04-ports`, `-06-video` | the program from sector 1 (`mkatr.plain`) | booted by the OS |
-| `diag-8k-01-ram` | part 1, then part 2 | part 1 built with `DSKLD`: `loader.asm` reads part 2 from the sectors after its own (sector `(IMGEND-LOAD)/128+1` on) through SIOV, a sector at a time into the cassette buffer, instead of the tape's records; part 2 is the tape's (`build_diskset` stops if it isn't) |
-| `diag-8k-05-sound`, `diag-8k-memtest` | boot (4), the 8K program, the 16K one (`mkatr.choice`) | `src/disk/setboot.asm`: RAMTOP under $40 the tape's program, else the 16K one, loaded by `dload.asm`'s DLBOOT from `build/settab.asm` (`SETTAB`) and entered at $0806. The 16K sound program is `system` with `HELLO16` (`SAMPLED` with the recording in the image, as `diag-16k-03-hello`), named as the 8k sound tape; the 16K memtest is `diag-16k-memtest`'s |
+| `diag-8k-02-rom`, `-03-input`, `-04-ports`, `-06-video` | the start part from sector 1, then the program (`mkatr.plain`) | the start part booted by the OS; the program read by the block in low RAM (`low.asm`'s `DSKLD`: through SIOV, a sector at a time into the cassette buffer, from `LSEC` on) |
+| `diag-8k-01-ram` | the start part, stage 1, stage 2 | the same; stage 2 (16K and up) from the sector after stage 1's last, where the block's `LSEC` stands by then |
+| `diag-8k-05-sound`, `diag-8k-memtest` | boot (4), the 8K program, the 16K one (`mkatr.choice`) | `src/disk/setboot.asm`: RAMTOP under $40 the tape's program (the memory test's: its start part, `DSKAT` 5, then its program behind it), else the 16K one, loaded by `dload.asm`'s DLBOOT from `build/settab.asm` (`SETTAB`: each program's first part) and entered at $0806. The 16K sound program is `system` with `HELLO16` (`SAMPLED` with the recording in the image, as `diag-16k-03-hello`), named as the 8k sound tape; the 16K memtest is `diag-16k-memtest`'s |
 
 `disks/diag-16k-memtest.atr` is `diag-16k-memtest`'s program the same way
 (`mkatr.plain`).
@@ -6295,6 +6316,122 @@ the fault's long code, where it is kept for the code's end (ruling
 T3-1), never within the judge's second. Test 1's result comes 3.6 s
 later (the CONSOLE piece's load: `t1-stable`'s from 42.8 s, `T1Q` 44).
 
+### The 8K tapes in parts: three ways (the three-ways plan's Task 8)
+
+Six 8K images read raw until here (`NOINOK`: `diag-8k-01-ram`, `-02-rom`,
+`-03-input`, `-04-ports`, `-06-video`, `diag-8k-memtest`, and their
+disk-set copies), each full to a few bytes of $1AFE. With `INOK`'s reads
+and the start test they are 539 to 954 bytes over (the RAM tape 741, the
+memory test 787). The spec's room rule: a further load part, never a test
+dropped or tested code shaved. What a tape runs once is its boot, so the
+split is the boot from the rest, and the rest loads over the boot:
+
+- **The start part** (`src/common/part1.asm`, `PART1`; one source, built
+  with each tape's own defines: its name, `NORAMK`, `PIACHK`, test 1's
+  font sum): `boot.asm` whole (alive, its own sum, low RAM, the RAM's
+  size, the PIA where the tape checks it, the start test, the machine),
+  `dprereq` with the quick screen-block test, the library for a fault's
+  code (`NOPASS`: no result waits there), a screen (the tape's name, `PART
+  1`, the machine line, `HELD:`, `PART 2 FOLLOWS`), then `lscreen.asm`
+  and `LNEXT`. 28 to 32 records.
+- **The block in low RAM** (`src/common/low.asm`, assembled by itself at
+  `LOWAT`, $0480, into `build/low-tape.bin` and, with `DSKLD`,
+  `low-disk.bin`; the start part has it in its image and copies it down
+  once low RAM passed, `boot.asm`'s `lw_cp`): what both parts need and
+  neither holds, at a place no part loads over. $0480-$07FF is tested RAM
+  above the cassette buffer's end that no OS call it makes uses. Three
+  fixed places (`vars.asm`): `LNEXT`, the next part's loader; `LINSET`,
+  the start test (`inset.asm` and `insamp.asm`, with `DISK` for the
+  loader's retry masks `DLOKK`, `DLOKC`, `DLOKS`, `DLANY` at $03C0, as the
+  boot disk's); `LSEC` (`DSKLD`), the next part's first sector.
+  - `nextp` reads as the 8K RAM tape's old `loader.asm` did (the
+    cassette's control block as the OS's RBLOK makes it, short gaps;
+    `DSKLD` a sector), 128 bytes at a time through the cassette buffer,
+    with the OS's VBI running from the shadows the caller set
+    (`lscreen.asm`: no room for that in the block; the screen stays as it
+    is, `LOADING...` on row 23). The first record is the part's header
+    (flags 0, the record count, a page start, the page the caller asked
+    for in A, else it is not the part); a record that is not $FC is the
+    part before's EOF record (only the OS's boot reads that one):
+    skipped. No sum there: each later part checks its own once in
+    (`common/dsum.asm`, the boot disk's pieces' `dsum` in a file of its
+    own; `LOADERR` and the bad load's code if wrong).
+  - A read that fails, or a wrong header: the motor off, red, the low
+    tone (the speaker's too), `TAPE ERROR. SPACE/START/→=AGAIN` (`DISK
+    ERROR.`), then `ln_in`, `dload.asm`'s `dl_in` word for word: SPACE,
+    START, a right, each by its mask, and with none left (`DLANY` 0) by
+    itself at `RTCLOK`'s wrap. A try again starts the part over from its
+    header (`DSKLD`: its first sector), so the part's own `-partN` file
+    played then loads.
+- **The programs** (`PART2`, given in `TAPES`; `PARTS` in the sources):
+  the BSS page is fixed (`PBSSPG`, $1B: under the screen block), so what
+  the start part found is the program's. Entered at LOAD+6 with the
+  interrupts off: `dsum`, then
+  - `system/main.asm` (02, 03, 04, 06): `LINSET`, `trun`; no `boot.asm`,
+    no `display.asm` (the probes' macros alone). Its tests may use low
+    RAM after that (test 1's tables, test 7's players), as before.
+  - `tape1/main.asm` (the RAM tape): `again`, its test again's way in:
+    BSS cleared, low RAM, the size, `LINSET`, the machine, `dprereq` with
+    the march, the RAM test (`boot.asm` under `PART2` begins at `lowram`).
+    So each test again runs the start test afresh, as before, from the
+    block, which every low RAM test puts back. Its go-on on 16K and up
+    (`load2`: not with bank 1 bad) is `lscreen.asm` and `LNEXT` with page
+    $20: stage 2, the tape's part 3, which checks its sum once (`e2_sum`:
+    the test again comes in at `entry2` too) and runs `LINSET` at each
+    entry, before it takes stage 1's BSS page over.
+  - `tape2/main.asm` (the memory test): `LINSET`, `mtinit` without
+    `dprereq`; of `boot.asm` only `lowram` for its passes (`LRONLY`).
+    `mtagain` is in place, as the long test's (it was `LOAD+6`, the boot
+    again, whose image sum no longer matched once `lowram` had changed its
+    own operands: R at the 8K tape's end played the bad load's code for
+    good; found here, `3w-S3.8kmem-retest-*`).
+- **S2b, the one screen with four functions** (the RAM tape's stage 1
+  summary on 16K and up: the spec's exception): `S2B` in `report.asm`.
+  With `CONTVEC` set `rdfn` maps the console keys by `rf_c2` (OPTION bit
+  3, SELECT bit 1 alone), `KD_GO`'s fourth key is R, and `hold`'s bit 3
+  goes to `RETESTV`: go on SPACE/START/right, the test again
+  R/OPTION/left, the tones T/SELECT/down, the flash F/up. `delay`'s latch
+  maps the same way (it goes by `CONTVEC`, not the kind), so an OPTION
+  tapped in a tone is the test again too. Rows 22-23 name them; the
+  stage 2 line (`PART 3: ...`) moved to row 18.
+- **The disk set**: the same parts, sector after sector (`mkatr.plain`);
+  only the start part differs (`DSKLD`). The memory test's disk, a
+  two-program disk: its 8K program is the start part (`DSKAT` 5) with
+  the program behind it (`mkatr.settab` counts each program's parts).
+- **Gone**: `NOINOK` and `FIREONLY` from every build (`report.asm`'s raw
+  readers have no user left; `FIREONLY`'s code is removed),
+  `common/loader.asm`, the disk set's `dset-ram` build and `NOVER2`'s
+  use. Not changed: what else these tapes lacked for room (`V16CODES`,
+  `NOTICKS`, `NOXLREPL`, `NONOTE`, no `PIACHK`, `BAREVC`): the programs
+  have the room now (above), a task of its own.
+- **Cost**: the start part's records on every 8K tape but the sound
+  tape, 75 to 85 s more (185 to 190 s of tape, from 101 to 111; the RAM
+  tape with its part 3 299 s, from 211); a disk's load 3 s more.
+
+Checks (`controls.py`): the 8K walks' first step waits `PARTLOAD` (150 s:
+the program's records, 2.46 s each); `3w-start-<walk>` for each tape and
+disk in parts (stick 1 held from power-on: `INSTAT` $4B, `INOK` $07),
+`-gtiaout`, and `-part2`: stick 1 down only from after the start part's
+start test (20 s into a tape's load, 3.5 s into a disk's) is held to the
+program's, so the further part ran its own (`3w-start-8k01x-part3`: down
+from the part 3's `LOADING`); walks `8k02err` (`sim.py --taperr 3`: the
+program's third record times out, the tape played again) and `d8k02err`
+(`--diskerr`), the loader's `3w-S17.8k02err-*`, and `-keyheld` (SPACE held
+from power-on: START still tries again); `d8kmem8`, the memory test's
+disk on an 8K machine; `3w-latch-yn-8k03` (a Y tapped before test 3's
+speaker question is no answer to it: v0.16's raw `yesno` turned POKEY's
+key latch on without clearing it). Two judgements widened for these
+walks: a skip's `not` takes a tape's end (`DONE.`) under its last test's
+screen as the prompt gone, and an 8K machine's RAM test again after an
+early tap is not made to wait for "the code over" first (the test is over
+inside that quiet second).
+
+The older checks on these tapes (`carttest.py`: 22, on the RAM, ROM and
+input tapes) keep their times as from the program's start; `PARTOFF`
+there adds each image's load (95.4 s, 83.8 s, 89.1 s: the program's first
+screen or result against the build before) to their asserts' and presses'
+times (`_late`).
+
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
 The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:
@@ -7004,14 +7141,22 @@ against the bytes MADS shows), and from the bytes the show bank's
   top 1K of each 16K bank.
 - **8K images** (the 8k tapes, `diag-8k-memtest`, the 8k RAM tape's
   stage 1) load at $0800 and must end by $1AFE (the sum), with BSS at
-  $1B00 and the screen at $1C00-$1FFF. Several are within a few bytes of
-  that; `display.asm`'s `.error` stops the build when one is over. Ways
-  that have made room: shorter strings, inlining a routine called once,
-  tail calls (`jmp` for `jsr`/`rts`), and leaving out of a format what it
-  can't use. `diag-8k-memtest` is the fullest: it builds with `FIREONLY`
-  and `NOSHORT`. It builds with `BAREVC` too: no room for the counted
-  sweep (D3's FX3), so the old one stays there (`diag-8k-03-input` did
-  until the flow-first plan's Task 19: its frames counted now).
+  $1B00 and the screen at $1C00-$1FFF. Since the three-ways plan's Task 8
+  each but the sound tape is in parts ([The 8K tapes in
+  parts](#the-8k-tapes-in-parts-three-ways-the-three-ways-plans-task-8)):
+  its start part has the boot, its program everything else, and the block
+  in low RAM ($0480-$07FF: 838 of 896 bytes a tape's, 865 a disk's) the
+  start test and the next part's loader. The programs' room, bytes free:
+  `diag-8k-01-ram` 86, `-02-rom` 576, `-03-input` 273, `-04-ports` 917,
+  `-06-video` 504, `diag-8k-memtest` 84 (their `.error`s stop the build
+  when one runs into the BSS page); the sound tape, one part, 38. Ways
+  that have made room before: shorter strings, inlining a routine called
+  once, tail calls (`jmp` for `jsr`/`rts`), and leaving out of a format
+  what it can't use. `diag-8k-memtest` builds with `BAREVC`: no room for
+  the counted sweep (D3's FX3), so the old one stays there
+  (`diag-8k-03-input` did until the flow-first plan's Task 19: its frames
+  counted now). (`FIREONLY` and `NOSHORT`, which it had for want of room,
+  are gone with Task 8.)
   The boot disk's RAM8 ($0900-$1BFF, 17 bytes left after the three-ways
   plan's Task 7 moved its summary out and its start test in: the next
   room there is `ownram` and `pagetest.asm`, 266 bytes, into SUM8), its
@@ -7023,9 +7168,11 @@ against the bytes MADS shows), and from the bytes the show bank's
   the cartridge's, and its sticks go by its suite's status, `INSTKP`); the
   boot disk's ROM piece has 695 bytes free since the three-ways plan's
   Task 7 (test 1's result is CONSOLE's; `NOXLREPL` is all it keeps).
-  `diag-8k-01-ram` (14 bytes left), `diag-8k-02-rom` (23) and
-  `diag-8k-memtest` (7) have no room for the chirp's ticks on the
-  speaker (`NOTICKS`, 24 bytes).
+  `diag-8k-01-ram`, `diag-8k-02-rom` and `diag-8k-memtest` are built
+  without the chirp's ticks on the speaker (`NOTICKS`, 24 bytes: they had
+  no room while they were one part; their start parts have it now, as the
+  ROM, input and video programs have for `PIACHK`, the new codes and the
+  notice: Task 8 changed only the reads).
 - **The 130XE window:** a 130XE switches its extra banks in at
   $4000-$7FFF, so the code and BSS that test them must be below $4000.
 - **The XL/XE self-test ROM** appears at $5000-$57FF when PORTB bit 7 is 0:
@@ -7060,7 +7207,7 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `stuck.asm` (the short check), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `dsum.asm` (a later part's or a disk piece's own sum), `stuck.asm` (the short check: v0.16's, no image has it now), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
@@ -7090,7 +7237,10 @@ cycles a scan line and a floating bus. It models:
   cartridge, type 41, which the build no longer makes), with the bank
   switches and the cartridge switching itself off; an `.atr`
   (the OS's disk boot, disk reads through SIOV at an 810's pace, a sector
-  that fails with `--diskerr SECTOR[:TIMES]`, and the OS's own VBI doing
+  that fails with `--diskerr SECTOR[:TIMES]` (a tape record a later part's
+  loader reads: `--taperr N`, the Nth fails once, a timeout, and the tape
+  is then played again from that loader's first read, as the part's own
+  `-partN` file put in by hand), and the OS's own VBI doing
   its shadow copies)
 - RAMTOP as the OS sizes it (`--ram`), XL/XE banking (`--xl`), the 130XE
   (`--xe`, `--xejunk` for extended RAM full of random bytes as at

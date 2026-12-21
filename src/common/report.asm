@@ -942,6 +942,11 @@ s_cartln dta d'CARTRIDGE IN: $A000-$BFFF NOT TESTED',$FF
 ; direction a function (inputs, rdfn): go on SPACE/START/right; tones
 ; T/SELECT/down; flash F/OPTION/up; at an end (no CONTVEC) the test again
 ; R/START/right (its C3: RETESTV). Fire, another key, left: nothing.
+; S2B (the 8K RAM tape's program, tape1/main.asm; the spec's one screen
+; with four functions for three console keys, its stage 1 summary on 16K
+; and up: a go-on and a test again, CONTVEC and RETESTV both set): the test
+; again there is R, OPTION or left (bit 3), the flash F or up only (rdfn's
+; rf_c2); its end on an 8K machine (no CONTVEC) as every end.
 ; (HARMED, "seen released", is cleared by whoever starts a result: pass,
 ; report. Not here: a pause is entered over and over, and a tap
 ; that began just then was lost.)
@@ -987,7 +992,15 @@ ho_tn	jsr waitrel
 	sta HSEL
 	jmp (RET1)
 ho_opt	lsr			; bit 2: OPTION or F: the flashes
-	.ifdef INOKS		; (INOKS: bit 3, SELECT or left, nothing here)
+	.ifdef S2B		; (S2B: bit 3, R, OPTION or left, where the result
+	bcs ho_fl		; goes on too: the test again)
+	lsr
+	bcc ho_n
+	ldx CONTVEC+1
+	beq ho_n
+	bne ho_rt
+ho_fl
+	.elseif .def INOKS	; (INOKS: bit 3, SELECT or left, nothing here)
 	bcc ho_n
 	.else
 	bcc ho_rt
@@ -1064,6 +1077,13 @@ rdfn	lda INOK
 	eor #7
 	and #7
 	tay
+	.ifdef S2B		; (the four-function summary, CONTVEC set: OPTION
+	lda CONTVEC+1		; the test again, bit 3, SELECT the tones alone;
+	beq rf_cn		; rf_c2's 0, none down, is rf_con's too)
+	lda rf_c2,y
+	bne rf_k
+rf_cn
+	.endif
 	lda rf_con,y
 rf_k	sta INB
 	lda INOK
@@ -1119,6 +1139,9 @@ rf_t	lda rf_dir,y		; down now, as A's bits
 	rts
 ; CONSOL's START, SELECT, OPTION (1 = down) as A's bits 0, 1 and 3, 2
 rf_con	.byte 0, 1, $0A, $0B, 4, 5, $0E, $0F
+	.ifdef S2B		; ... as bits 0, 1 and 3 (S2b: OPTION the test again)
+rf_c2	.byte 0, 1, 2, 3, 8, 9, $0A, $0B
+	.endif
 ; a stick's four bits as PORTA has them (0 = down: up, down, left, right)
 ; as A's: right 1, down 2, up 4, left 8
 rf_dir	.byte $0F, $0B, $0D, 9, 7, 3, 5, 1, $0E, $0A, $0C, 8, 6, 2, 4, 0
@@ -1126,7 +1149,11 @@ rf_dir	.byte $0F, $0B, $0D, 9, 7, 3, 5, 1, $0E, $0A, $0C, 8, 6, 2, 4, 0
 rf_k0	.byte $FF, $21, $28, $2B, $21
 rf_k1	.byte $FF, $2D, $2D, $23, $FF
 rf_k2	.byte $FF, $38, $38, $FF, $FF
+	.ifdef S2B		; (S2b, this program's one KD_GO: its fourth key R,
+rf_k3	.byte $FF, $28, $FF, $FF, $16	; the test again; it has no skip)
+	.else
 rf_k3	.byte $FF, $3E, $FF, $FF, $16
+	.endif
 
 ; waitrel: wait until every control is released: rdfn's console keys and
 ; sticks (a direction counts once: one held holds nothing up), and any key
@@ -1157,19 +1184,10 @@ wr_x	lda #0
 ; down, bit 2 OPTION, F or stick up, bit 3 R. Zero (Z set) when nothing is
 ; pressed. The console keys and the keyboard count while held, a joystick
 ; only as a new press (joyc): a stuck one (a short) holds nothing up.
-; Uses A, X, Y. FIREONLY (the 8K memtest: no room for joyc): fire only,
-; also only as a new press. (NOINOK: v0.16's reads, every input raw.)
-	.ifdef FIREONLY
-inputs	lda TRIG0
-	and TRIG1
-	and #1			; 1: no fire now
-	tay
-	eor #1			; down now,
-	and JPREV		; and up at the last look
-	sty JPREV
-	.else
+; Uses A, X, Y. (NOINOK: v0.16's reads, every input raw; no image has it
+; since the three-ways plan's Task 8, which took the 8K memtest's FIREONLY,
+; fire alone for want of room, with it.)
 inputs	jsr joyc
-	.endif
 	sta INB
 	lda CONSOL		; 0 = pressed
 	eor #7
@@ -1201,7 +1219,6 @@ in_kb	.byte 1, 2, 4, 8
 ; (boot.asm's short check), counts once; a caller primes it (one call)
 ; where a held stick must not count. Left and right are left out: they are
 ; the paddles' triggers. Keeps X.
-	.ifndef FIREONLY
 joyc	lda PORTA		; stick 1: bits 0-3, stick 2: 4-7 (0 = pressed)
 	lsr
 	lsr
@@ -1222,7 +1239,6 @@ jc_nf	tay			; now
 	and JPREV		; changed, and pressed now
 	rts
 jc_map	.byte 6, 2, 4, 0	; down+up, down, up, neither (0 = pressed)
-	.endif
 
 ; waitrel: wait until every control is released. (RPAUTO: whatever was
 ; pressed, someone is there: a count to going on by itself stops.)

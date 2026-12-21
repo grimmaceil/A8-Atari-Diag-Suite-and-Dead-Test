@@ -77,6 +77,17 @@
 ; test (the stack is under test). The parts with no look in them (the low
 ; RAM test, the copy to the other copy, the own-RAM test) are added to the
 ; clock as fixed allowances, so the time is approximate.
+; PART2 (the 8K tape's program: vars.asm's PARTS, the three-ways plan's
+; Task 8): 8K won't hold this with the start test and the three ways'
+; reads, so the tape's start part (common/part1.asm) boots, finds the
+; machine and loads this over itself: no boot here but the low RAM test its
+; passes call (boot.asm's LRONLY), no display checks, the BSS page (PBSSPG) as
+; the start part left it. Entered at LOAD+6, interrupts off: its sum (dsum),
+; the start test again (LINSET, in low RAM: before the log and the page
+; test's copy take that), then as ever. R at its end: mtagain in place, as
+; the long test's (until then it was the boot again, whose image sum no
+; longer matched once the low RAM test had run: the end's R played the bad
+; load's code for good).
 ; OWNFONT (the cartridge's copy): the screen's font is its own, the dead
 ; test's (tools/mkfont.py), in this image 1K-aligned (MFONT: it moves with
 ; the copy), not the OS ROM's.
@@ -92,6 +103,10 @@ POLLCLK	= 1			; (ramtest.asm, xlram.asm, vars.asm); its clock
 
 BURNIN	= 1			; xlram.asm: page $FF stays out, NMI vector in RAM
 LRCALL	= 1			; boot.asm: lowram can be called again
+	.ifdef PART2
+PARTS	= 1
+LRONLY	= 1			; boot.asm: lowram alone
+	.endif
 RPCOLVAR = 1			; report.asm: steady color from RPCOL
 	.ifdef CART		; from the cartridge: START at the end goes back
 RESTART	= 1			; to its menu (report.asm: the end waits)
@@ -169,6 +184,18 @@ LOAD	= $0800
 	.word LOAD
 	.word init_rts
 
+	.ifdef PART2		; from the start part's loader (low.asm)
+	sei
+	cld
+	ldx #$FF
+	txs
+	jsr dsum
+	beq p2_ok
+	inc LOADERR
+	jmp report
+p2_ok	jsr LINSET
+	jmp mtinit
+	.endif
 	icl '../common/boot.asm'
 
 mtinit	ldx #0			; clear the log pages
@@ -177,7 +204,9 @@ cl_log	sta FIRSTLO,x
 	sta FIRSTLO+$100,x
 	inx
 	bne cl_log
+	.ifndef PART2		; (the start part's: DISPOK, SCRPG)
 	jsr dprereq
+	.endif
 	lda DISPOK		; no video check here: the display checks passing
 	sta VIDEOOK		; counts as the picture confirmed (report.asm)
 	.ifdef BOUNCE
@@ -501,14 +530,14 @@ redraw	= summary		; scrtoggle's text screen
 ; own pages are tested and put back). With it the copy running now may be
 ; B, at another address: a fresh start in place (what the boot found stays:
 ; PIACHK, its PIABAD too, BSS $CF, so the machine line and R72's red).
-	.ifndef BOUNCE
+	.if [.not .def BOUNCE] .and [.not .def PART2]
 mtagain	= LOAD+6
-	.else
-mtagain	sei
+	.else			; (PART2, the 8K tape's program: in place too: it
+mtagain	sei			; has no boot of its own)
 	ldx #$FF
 	txs
 	lda #0
-	.ifdef PIACHK		; the results and first errors, BSS $40 up to
+	.if [.def PIACHK] .or [.def PART2]	; the results and first errors, BSS $40 up to
 	ldx #INSTAT-[BSS+$40]	; INSTAT and PIABAD (BSS $CE, $CF, the boot's,
 				; kept: the three-ways plan's Task 2b): $40-$CD, X $8E
 mg_c1	sta BSS+$3F,x		; down to 1 (BNE: BPL would end at once with
@@ -1578,7 +1607,11 @@ br_e	sta RBE
 	cmp RBE
 	rts
 
+	.ifdef PART2		; (no display checks here: the start part's)
+	icl '../common/dsum.asm'
+	.else
 	icl '../common/display.asm'
+	.endif
 
 init_rts rts
 
@@ -1678,5 +1711,12 @@ PADTO	= [[*+2+$FF]/$100]*$100
 CKSUM	.word 0
 IMGEND
 NREC	= [IMGEND-LOAD]/128
+	.ifdef PART2
+BSS	= PBSSPG*$100	; (the start part's, under the screen block)
+	.if IMGEND>PBSSPG*$100
+	.error "the 8K memory test's program runs into its BSS page (PBSSPG): it must fit 8K"
+	.endif
+	.else
 BSS	= IMGEND
+	.endif
 TSTART	= [>BSS]+1

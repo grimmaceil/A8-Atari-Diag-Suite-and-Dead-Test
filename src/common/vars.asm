@@ -194,6 +194,22 @@ DLANY	= $03C3		; makes from INSTAT (insamp.asm, DISK) and every piece's
 			; and put back, which no piece loads over (they start at
 			; $0800: mkatr.py's layout stops otherwise), no test
 			; writes, and the OS writes only for P:
+; The 8K tapes in parts (PARTS, the three-ways plan's Task 8: 8K won't hold
+; a tape's tests with the start test and the three ways' reads, so each is a
+; start part the OS boots, common/part1.asm, and its program, loaded over
+; it): what the parts share. PBSSPG: their BSS page, one fixed place (under
+; the screen block, $1C00, the top 1K of 8K), so what the start part found
+; is the program's. LOWAT: the block the start part leaves in low RAM
+; (common/low.asm: tested RAM no OS read uses, above the cassette buffer's
+; end, $047F), by its three fixed places: LNEXT loads the next part and
+; enters it (A: the page it must load at), LINSET is the start test
+; (inset.asm: each part's start runs it), LSEC the next part's first sector
+; (the disk set's copies).
+PBSSPG	= $1B
+LOWAT	= $0480
+LNEXT	= LOWAT
+LINSET	= LOWAT+3
+LSEC	= LOWAT+6
 	.ifdef ROM
 	.if INSTAT<>$0800+INSTATO
 	.error "INSTAT: the cartridge's BSS is not the dead test's page ($0800)"

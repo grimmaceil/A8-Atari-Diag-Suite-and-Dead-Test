@@ -210,7 +210,8 @@ LOUD = ('S7', 'S7v', 'S17')     # a question (or the disk error) whose sound pla
 # its: the other's page is under test, any value). The walk's image's labels (build/NAME.lab;
 # the disk set's 8K disk loads the 16k one on the walk's 48K; the 8k tape has no copy B)
 MEMBSS = {'cart9': 'diag-memtest-cart', '8kmem': 'diag-8k-memtest', '16kmem': 'diag-16k-memtest',
-          'disk9': 'disk-mem', 'd8kmem': 'diag-16k-memtest', 'd16kmem': 'diag-16k-memtest'}
+          'disk9': 'disk-mem', 'd8kmem': 'diag-16k-memtest', 'd8kmem8': 'diag-8k-memtest',
+          'd16kmem': 'diag-16k-memtest'}
 
 
 def mempeek(walk, xl):
@@ -277,15 +278,29 @@ def menu(pre, lines, t6=T6, mem=None):
 RAMSUM = [('S1', '##ram#test#', None), ('S2', '##summary#', 'on', 90)]
 CART = RAMSUM + [('S10', 'SKIPS THIS CHECK', None), ('S4', 'TEST 1 ', 'on', 60), ('S6', '##menu#', None)]
 BOOT = RAMSUM + [('S4', 'TEST 1 ', 'on', 60), ('S6', '##menu#', None, 60)]
+# An 8K tape in parts (the three-ways plan's Task 8: every one but the sound tape): its
+# program loads after its start part, 34-38 records of 2.46 s (PARTLOAD: its first step's
+# wait; the RAM tape's stage 2, its part 3, 40 records after its go-on)
+PARTLOAD = 150
+late = lambda steps, s=PARTLOAD: [(*steps[0][:3], s)] + steps[1:]
+
+
+
+def _d1(name):
+    """The sectors of an 8K tape's start part on its disk (build/NAME.d1.bin; no build yet: 30)."""
+    p = Path(__file__).resolve().parent.parent / 'build' / f'{name}.d1.bin'
+    return p.stat().st_size // 128 if p.exists() else 30
+
+
 TAPE8 = {       # the 8K tapes, and their disk-set copies (the same steps)
-    '8k01': (['--ram', '0x2000'], [('S3', 'RESULT:', None)]),
-    '8k01x': ([], [('S2b', 'RESULT:', 'on'), ('S3', '##summary#', None, 90)]),
-    '8k02': ([], [('S3', 'DONE.', None)]),
-    '8k03': ([], T2 + RES(2, False) + T3 + END),
-    '8k04': ([], T4 + RES(4, False) + T5 + END),
+    '8k01': (['--ram', '0x2000'], [('S3', 'RESULT:', None, PARTLOAD)]),
+    '8k01x': ([], [('S2b', 'RESULT:', 'on', PARTLOAD), ('S3', '##summary#', None, 90 + PARTLOAD)]),
+    '8k02': ([], [('S3', 'DONE.', None, PARTLOAD)]),
+    '8k03': ([], late(T2 + RES(2, False) + T3 + END)),
+    '8k04': ([], late(T4 + RES(4, False) + T5 + END)),
     '8k05': ([], T6 + END),
-    '8k06': ([], T7 + END),
-    '8kmem': ([], [('S16', 'END AFTER PASS', 'on'), ('S3', 'RESULT', None, 90)]),
+    '8k06': ([], late(T7 + END)),
+    '8kmem': ([], [('S16', 'END AFTER PASS', 'on', PARTLOAD), ('S3', 'RESULT', None, 90)]),
 }
 # walk: (suite, image, simulator options, steps)
 WALKS = {
@@ -331,6 +346,21 @@ WALKS = {
     **{f'd{k}': ('disktest', f'diag-8k-0{k[3]}-{n}.atr' if k[2] == '0' else 'diag-8k-memtest.atr', *v)
        for (k, v), n in zip(TAPE8.items(), ('ram', 'ram', 'rom', 'input', 'ports', 'sound', 'video', ''))},
     'd8k05': ('disktest', 'diag-8k-05-sound.atr', [], T6H + END),   # (16K and up: its "hello" too)
+    # (the ROM disk with a real OS ROM, the 400/800's rev B NTSC, as the boot disk's walks: on
+    # sim.py's stand-in test 1 fails, and a flash's tap in its long code is taken at the code's
+    # end, ruling T3-1, not within the judge's second)
+    'd8k02': ('disktest', 'diag-8k-02-rom.atr', ['--osrom', '@0E86D61D'], TAPE8['8k02'][1]),
+    # an 8K tape in parts, its program's third record not read (sim.py's --taperr: a timeout,
+    # then the part played again), and its disk's copy, the program's third sector (--diskerr):
+    # the loader in low RAM's try again (low.asm's ln_in: S17's three ways)
+    '8k02err': ('carttest', 'diag-8k-02-rom.cas', ['--taperr', '3'],
+                [('S17', 'TAPE ERROR', 'on', PARTLOAD), ('S3', 'DONE.', None, PARTLOAD)]),
+    'd8k02err': ('disktest', 'diag-8k-02-rom.atr',
+                 ['--osrom', '@0E86D61D', '--diskerr', f'{_d1("diag-8k-02-rom") + 3}:1'],
+                 [('S17', 'DISK ERROR', 'on', 60), ('S3', 'DONE.', None, 60)]),
+    # (the memory test's disk under 16K: the 8K tape's own program, its two parts behind the
+    # two-program boot; d8kmem's 48K loads the 16k one)
+    'd8kmem8': ('disktest', 'diag-8k-memtest.atr', ['--ram', '0x2000'], TAPE8['8kmem'][1]),
     'd16kmem': ('disktest', 'diag-16k-memtest.atr', [], MEM),
     # the dead test
     'dfault': ('deadtest', 'diag-cart-8mbit.car', NOPICK + ['--stuck', '2:5:0'],
@@ -361,7 +391,8 @@ WALKS = {
 PIECE = {**{f'cart{d}': (b, None) for d, b in zip('23456789', ('KBBK', '2', '2', '2', '2', 'SYSCBK', '1', '3'))},
          **{f'disk{d}': (b, None) for d, b in zip('23456789', ('INPUT', 'CONSOLE', 'PORTS', 'PORTS', 'SOUND',
                                                                 'VIDEO', 'RESULTS', 'MEM'))},
-         'diskram8': ('RAM8', 0), '8k01x': ('part2', 1), 'd8k01x': ('part2', 1),
+         'diskram8': ('RAM8', 0), '8k01x': ('part3', 1), 'd8k01x': ('part3', 1),
+         'd8kmem8': ('8K', 0),      # (the disk's other program: d8kmem's is the 16k one)
          'diskerrmem': ('MENU>MEM', 4), 'diskerr8': ('RAM8>SUM8', 1)}   # (the loader's copy that
 #   reads, and what it loads)
 FN = {'deadtest': 'fn', 'carttest': 'fn', 'disktest': 'fnout'}     # each suite's f(screens, events, out)
@@ -575,8 +606,9 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
               'down': None not in (la, lb) and (lb == la + 1 or lb < la - 1),
               'up': None not in (la, lb) and (lb == la - 1 or lb > la + 1),
               'to': bool(arg) and new(str(arg)),
-              'not': (not up(b) or 'LOADING' in b) and str(arg) not in b}[kind]   # (a disk's next piece
-                                                                                 # loads under the old screen)
+              'not': (not up(b) or 'LOADING' in b or new('DONE.')) and str(arg) not in b}[kind]   # (a
+              #   disk's next piece loads under the old screen; a tape's end comes under its last
+              #   test's: the 8K input tape's test 3, skipped)
         miss += [] if ok else [say + f'not {kind}' + (f' {arg!r}' if arg else '')
                                + (f' (the next step: {nxt!r})' if kind in ('next', 'result') else '')]
         if kind == 'result' and not re.search(arg, scr(on[-1])):
@@ -678,7 +710,11 @@ def checks(suite):
                                i) if not nothing and eff[0] == 'result' else i
                     on = ['--on', '~' + marker if early else f'~{marker}@3.5' if eff == 'top'    # (top: in the
                           else cond(steps, i, True), action[0]]     # code's beeps, 4 s before its next round)
-                    if early:                   # the prompt's code over: 1.5 s on, a quiet second
+                    again = eff == 'again' or eff[0] == 'again'
+                    over = early and not (again and i == 0 and '--ram' in vargs)   # (an 8K machine's
+                    #   RAM test again is over within 3 s of the tap's code, silent: the quiet second
+                    #   to wait for is then inside it, and its text is back before the look after)
+                    if over:                    # the prompt's code over: 1.5 s on, a quiet second
                         on += ['--on', '~ @1' if pid in LOUD or eff == 'again' and steps[0][0] in LOUD
                                else ' @1.5', '-']   # (' ': any screen; a re-test into a question
                         #                             that sounds as it waits: none, 16k03, d8k05)
@@ -688,12 +724,12 @@ def checks(suite):
                         on += walked(steps, end, out, i + 1) + ['--on', cond(steps, end, False), '-']
                     if not nothing and eff[0] == 'then':
                         on += ['--on', '~' + eff[1], '-']
-                    if eff[0] == 'again' or eff == 'again':
+                    if again:
                         on += ['--on', f'~!{marker}@1.5', '-', '--on', '~' + ('#diag-' if eff == 'again' else eff[1]), '-']
-                    said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * early
+                    said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * over
                             + labels[i + 1:end + 1]
                             + [f'{eff[1]!r}'] * (not nothing and eff[0] == 'then')
-                            + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * (eff == 'again' or eff[0] == 'again'))
+                            + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * again)
                     wait = eff[1] if not nothing and eff[0] == 'handed' and len(eff) == 2 else 1
                     return (image, merged(pre + on + ['--onend', str(wait + 0.3)]),
                             [(F, bound(vargs, steps[:end + 2]) + 10 * len(action),     # (the next step's time too)
@@ -737,6 +773,7 @@ def checks(suite):
                                             ('ev', 22.9, 25, 0xD400, 0x22, 'min', 1)])
     C.update(outs(suite))
     C.update(status(suite))
+    C.update(parts(suite))
     C.update(both(suite))
     C.update(dead(suite))
     C.update(nopics(suite))
@@ -762,8 +799,16 @@ HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^
            'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07, r'^21\|HELD: STK1 *$'),
            'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07, r'^21\|HELD: STK2 *$')}
 # the images with the start test (the walks' names): where the BSS label is (build/NAME.lab;
-# None: $0800, the boot disk's results page), the seconds its start test is over by
-STARTS = {'8k05': ('diag-8k-05-sound', 10), '16k01': ('diag-16k-01-ram', 10),
+# None: $0800, the boot disk's results page), the seconds its start test is over by.
+# PARTED: the 8K tapes in parts (the three-ways plan's Task 8) and their disk-set copies: the
+# start part's start test and the program's (a further part's start runs it again) fill the one
+# BSS page (the program's label), the program's by PARTLOAD s from tape, 40 s from disk
+PARTED = {'8k01': '01-ram', '8k02': '02-rom', '8k03': '03-input', '8k04': '04-ports', '8k06': '06-video',
+          '8kmem': 'memtest'}
+STARTS = {**{k: (f'diag-8k-{n}', PARTLOAD) for k, n in PARTED.items()},
+          **{f'd{k}': (f'diag-8k-{n}', 40) for k, n in PARTED.items() if k != '8kmem'},
+          'd8kmem8': ('diag-8k-memtest', 40),
+          '8k05': ('diag-8k-05-sound', 10), '16k01': ('diag-16k-01-ram', 10),
           '16k02': ('diag-16k-02-system', 10), '16k03': ('diag-16k-03-hello', 10),
           '32k': ('diag-32k-xl-xe', 12), 'ctl': ('diag-controls', 10), '16kmem': ('diag-16k-memtest', 10),
           'disk': (None, 30), 'diskram8': (None, 30),       # (an 8K machine: RAM8's own since the
@@ -903,6 +948,39 @@ def status(suite):
         tag, bus = ('-xl', []) if '--xl' in args else ('', BUS800)
         C[f'3w-start-{key}-gtiaout{tag}'] = (image, peek + bus + ['--nogtia'],
                                              [(F, secs, functools.partial(_status, 0x0D, 0x05, 0, False, None))])
+        if key.lstrip('d').rstrip('8') in PARTED:    # a further part's start runs the start test: stick
+            # 1 down only from after the start part's (its sample is over 1.3 s in: 20 s into
+            # the tape's load, 3.5 s into the disk's) is held to the program's
+            C[f'3w-start-{key}-part2'] = (image, peek + ['--joy', f'DOWN:{20 if suite == "carttest" else 3.5}:999'],
+                                          [(F, secs, functools.partial(_status, 0x4B, 0x07, 0, False, None))])
+    return C
+
+
+def parts(suite):
+    """The 8K tapes in parts (the three-ways plan's Task 8), their own checks:
+    3w-S17.8k02err-keyheld, 3w-S17.d8k02err-keyheld: SPACE held from power-on (the start
+    test drops the keyboard: the loader in low RAM's mask, DLOKK) and a part that won't read:
+    START still tries again (read raw, the held SPACE would hold the loader's wait for a
+    release for good).
+    3w-start-8k01x-part3, -d8k01x-part3: the RAM tape's part 3 runs the start test too: stick
+    1 down only from its LOADING on is held at its summary (INSTAT in stage 2's own BSS page:
+    sim.py's, once stage 2 is entered)."""
+    C, F = {}, FN[suite]
+    for key in ('8k02err', 'd8k02err'):
+        st, image, args, steps = WALKS[key]
+        if st == suite:
+            C[f'3w-S17.{key}-keyheld'] = (
+                image, merged(args + ['--kb', '21:0:999', '--on', cond(steps, 0, True), act('S17', 'on', 'con'),
+                                      '--onend', '1.3']),
+                [(F, bound(args, steps), functools.partial(judge, 0, [f'step 0 (S17 {steps[0][1]!r})'], steps[0][1],
+                                                           'gone', None, False, False, False))])
+    for key in ('8k01x', 'd8k01x'):
+        st, image, args, steps = WALKS[key]
+        if st == suite:
+            C[f'3w-start-{key}-part3'] = (
+                image, merged(args + PEEK + walked(steps, 1, ()) + ['--on', '~LOADING', 'JOY:DOWN:999',
+                                                                     '--on', '~' + steps[1][1], '-', '--onend', '3']),
+                [(F, bound(args, steps) + 20, functools.partial(_status, 0x4B, 0x07, 3, False, None))])
     return C
 
 
@@ -1299,16 +1377,39 @@ def latch(suite):
     1's result goes on to the menu."""
     if suite != 'carttest':
         return {}
+    # 3w-latch-yn-8k03 (the three-ways plan's Task 8; Task 3's note: v0.16's raw readers'
+    # yesno turned POKEY's key latch on without clearing it): a Y tapped at test 3's ONE
+    # DEAD? (no function there) is no answer to the speaker's question after it: 3 s on the
+    # question is still up, no result
+    _, image, args, steps = WALKS['8k03']
+    i = next(k for k, s in enumerate(steps) if s[0] == 'S12')
+    yn = {'3w-latch-yn-8k03': (
+        image, merged(args + walked(steps, i, ()) + ['--on', cond(steps, i, True), 'KB:2B:0.2',
+                                                       '--on', cond(steps, i, True), act('S12', 'on', 'key'),
+                                                       '--on', '~CONSOLE SPEAKER@3', '-', '--onend', '0.3']),
+        [(FN[suite], bound(args, steps[:i + 2]), functools.partial(_ynlatch, i + 3))])}
     _, image, args, steps = WALKS['cart']
     go = (cond(steps, 3, True), 'KB:21')
     L = {'skip-s': [('~SKIPS THIS CHECK', 'KB:3E'), go],
          'space-t1': [('~SKIPS THIS CHECK@2', 'KB:21'), go],
          'held-t': [('~SKIPS THIS CHECK@6', 'CON:START:5'), ('~TEST 1 @1', 'KB:2D:0.2'),
                     ('~TEST 1 @2.5', 'KB:21')]}
-    return {f'3w-latch-{n}': (image, merged(args + walked(steps, 2, ()) + sum((['--on', c, a] for c, a in L[n]), [])
-                                            + ['--on', '~' + MENU, '-', '--onend', '1.3']),
-                              [(FN[suite], bound(args, steps), functools.partial(_latch, len(L[n]) + 3))])
-            for n in L}
+    return {**yn,
+            **{f'3w-latch-{n}': (image, merged(args + walked(steps, 2, ()) + sum((['--on', c, a] for c, a in L[n]), [])
+                                               + ['--on', '~' + MENU, '-', '--onend', '1.3']),
+                                 [(FN[suite], bound(args, steps), functools.partial(_latch, len(L[n]) + 3))])
+               for n in L}}
+
+
+def _ynlatch(need, screens, events, out):
+    """3w-latch-yn-*'s misses: every --on made, and at the last (3 s into the question) the
+    question still up and no result of its test."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    if len(on) < need:
+        return [f'the walk stopped after {len(on)} of its {need} steps']
+    sc = min(screens.items(), key=lambda kv: abs(kv[0] - on[-1]), default=(0, ''))[1]
+    return [f'the question answered by itself by {on[-1]:g} s (a key latched before it)'] * (
+        'HEARD IT?' not in sc or 'TEST 3 ' in sc)
 
 
 def prompts():

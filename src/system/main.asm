@@ -47,6 +47,14 @@
 ; the test and leaving its page up (system/common.asm's tend; the
 ; three-ways plan's Task 7: the ROM piece had no room for a result's reads
 ; by INOK, so a key held from switch-on stopped the disk there for good).
+;
+; PART2 (an 8K tape's program: vars.asm's PARTS, the three-ways plan's Task
+; 8): 8K won't hold an 8K tape's tests with the start test and the three
+; ways' reads, so its start part (common/part1.asm) boots, finds the
+; machine and loads this over itself: no boot here, the BSS page (PBSSPG) as
+; that part left it. Entered at LOAD+6, interrupts off: its sum (dsum),
+; the start test again (LINSET, in low RAM: each part's start runs it; the
+; tests may use low RAM after), then the tests.
 
 	icl '../common/hw.asm'
 	icl '../common/vars.asm'
@@ -54,6 +62,9 @@
 	icl '../common/defs.asm'
 	.ifdef CHAIN		; part of a one-load image: tape 1's library
 SHLIB	= 1			; (lib.asm)
+	.endif
+	.ifdef PART2
+PARTS	= 1
 	.endif
 
 QUICKSCR = 1			; display.asm: quick screen-block test
@@ -450,6 +461,26 @@ ch_nk
 	lda DISPOK		; START at the summary: someone sees the picture
 	sta VIDEOOK
 	jmp trun
+	.elseif .def PART2
+; The header the start part's loader reads (low.asm: the record count, the
+; load address), then the entry.
+	.byte 0
+	.byte NREC
+	.word LOAD
+	.word 0
+
+	sei
+	cld
+	ldx #$FF
+	txs
+	jsr dsum
+	beq p2_ok
+	inc LOADERR
+	jmp report
+p2_ok	jsr LINSET
+	lda DISPOK		; no video check on this tape: the display checks
+	sta VIDEOOK		; passing counts as the picture confirmed
+	jmp trun
 	.else
 ; Cassette boot header. The OS reads NREC records to LOAD, then JSRs LOAD+6.
 	.byte 0
@@ -499,6 +530,9 @@ ch_nk
 DLFETCH	= 1
 	.endif
 	icl '../disk/dload.asm'
+	.elseif .def PART2	; (no boot here: the start part did it)
+	icl '../deadtest/probe.asm'	; (the probes' macros: a test's)
+	icl '../common/dsum.asm'
 	.elseif .not .def CHAIN
 	icl '../common/display.asm'
 
@@ -609,6 +643,11 @@ IMGEND
 NREC	= [IMGEND-LOAD]/128
 	.ifdef SHAREBSS
 BSS	= SHAREBSS		; one image: tape 1's BSS page is this one's
+	.elseif .def PART2
+BSS	= PBSSPG*$100	; (the start part's, under the screen block)
+	.if IMGEND>PBSSPG*$100
+	.error "an 8K tape's program runs into its BSS page (PBSSPG): it must fit 8K"
+	.endif
 	.else
 BSS	= IMGEND
 	.endif

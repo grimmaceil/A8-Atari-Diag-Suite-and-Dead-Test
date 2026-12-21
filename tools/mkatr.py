@@ -125,10 +125,10 @@ def cas_image(path):
 
 
 def plain(out, images):
-    """A disk of programs one after another from sector 1. The OS boots the
-    first as it would from tape (its sectors to LOAD, then LOAD+6); a second
-    is read by the first (the RAM disk: part 2 from the sector after part
-    1's last, loader.asm's DSKLD)."""
+    """A disk of a program's parts one after another from sector 1. The OS
+    boots the first as it would from tape (its sectors to LOAD, then
+    LOAD+6); each later one is read by the part before it, from the sector
+    after that one's last (an 8K tape in parts: low.asm's DSKLD)."""
     disk = bytearray(SECTORS * 128)
     at = 0
     for img in images:
@@ -140,11 +140,13 @@ def plain(out, images):
 
 def settab(images):
     """build/settab.asm's text: where a two-program disk keeps its programs
-    (after the boot's four sectors), as disktab's, for dload.asm."""
+    (after the boot's four sectors), as disktab's, for dload.asm. A program
+    is its parts in a list: the boot loads the first, which reads the rest
+    from the sectors after it (an 8K tape in parts: low.asm's DSKLD)."""
     rows, sec = [], FIRST
-    for img in images:
-        rows.append((sec, len(img) // 128, img[3]))
-        sec += len(img) // 128
+    for parts in images:
+        rows.append((sec, len(parts[0]) // 128, parts[0][3]))
+        sec += sum(len(p) for p in parts) // 128
     col = lambda f: ', '.join(f(t) for t in rows)
     return ('; build.py: where a disk set disk keeps its programs (tools/mkatr.py)\n'
             f'dtsl\t.byte {col(lambda t: f"${t[0] & 0xFF:02X}")}\n'
@@ -155,16 +157,18 @@ def settab(images):
 
 def choice(out, boot, images):
     """A two-program disk: the boot (src/disk/setboot.asm, assembled with
-    settab(images)) in sectors 1-4, then the programs in that order."""
+    settab(images)) in sectors 1-4, then the programs in that order, each
+    its parts in a list."""
     assert len(boot) == 512 and boot[1] == 4
     disk = bytearray(SECTORS * 128)
     disk[:512] = boot
     at = 512
-    for img in images:
+    for img in (p for parts in images for p in parts):
         disk[at:at + len(img)] = img
         at += len(img)
     Path(out).write_bytes(header(disk) + disk)
-    print(f'{out}: boot 4, ' + ' + '.join(f'{len(i) // 128}' for i in images) + ' sectors')
+    print(f'{out}: boot 4, ' + ' + '.join(f'{len(p) // 128}' for i in images for p in i)
+          + ' sectors')
 
 
 # DOS 2.0S's single-density layout, which DOS 2.5 and MyDOS read too: the
