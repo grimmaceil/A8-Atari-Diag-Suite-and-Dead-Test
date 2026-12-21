@@ -159,8 +159,10 @@ version 0.16.26 (any key goes on, fire is START, a stick's down and up are
 SELECT and OPTION; a 400/800 with GTIA out reads START held there, and the
 screen waits): `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
 `diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest` (tape and
-disk), the boot disk's RAM test on an 8K machine (its menu's piece then
-asks the chips) and its ROM test's piece (test 1's result).
+disk). The boot disk has no such part since the build after v0.16.28:
+every screen of it takes the three ways, on an 8K machine too, and a key
+or button held from switch-on never stops it (up to v0.16.28 it stopped
+for good at test 1's result).
 
 ## Starting up
 
@@ -175,15 +177,17 @@ copier. Take any cartridge out, BASIC too (see
 an XL/XE. Switch on with it in drive 1:
 
 1. The RAM test starts at once. Its summary plays its code three times
-   and goes on by itself (a key goes on at once; T or OPTION stops the
-   count).
-2. The ROM test loads and runs, and waits on its result.
+   and goes on by itself (SPACE, START or a stick's right goes on at
+   once; T, SELECT, down, F, OPTION or up stops the count).
+2. The ROM test loads and runs; then its result loads (`LOADING...` on
+   row 23 under the test's page, a few seconds more: the result's keys
+   are in the part that has test 3) and waits.
 3. The menu:
 
 ![Boot disk menu](img/disk-01-menu.png)
 
 1. `0 RAM`: the RAM test again; its summary comes back to the menu (by
-   itself after three codes, or at a key). The other tests keep their
+   itself after three codes, or at SPACE, START or right). The other tests keep their
    results. Its line says `PASS`, `FAIL`, `SKIPPED` (S) or `CART IN WAY`
    (see [A cartridge in the way](#a-cartridge-in-the-way)).
 2. Tests 1 to 7.
@@ -201,17 +205,26 @@ Each test loads from the disk when you pick it, and the menu loads again
 after it: a few seconds each on an 810 or 1050, with `LOADING...` on row
 23 meanwhile.
 
-- **The RAM test is one part** on every machine: it tests the RAM it runs
-  in too, page by page, as the memory test does. With 16K or more it is
-  the 16k RAM tape's program, summary and all (the RAM under an XL/XE's OS
-  and a 130XE's banks included). Under 16K (only ever a 400 or 800) it is
-  a smaller one, whose results have an `OWN RAM $0800-$1BFF` line; a fault
-  there beeps as bank 1.
+- **The RAM test** tests the RAM it runs in too, page by page, as the
+  memory test does. With 16K or more it is one part, the 16k RAM tape's
+  program, summary and all (the RAM under an XL/XE's OS and a 130XE's
+  banks included). Under 16K (only ever a 400 or 800) it is a smaller one
+  in two parts: the test, then its summary, which loads after it
+  (`LOADING...`, a few seconds; since the build after v0.16.28: one part
+  had no room to ask the chips and read the three ways). Its results have
+  an `OWN RAM $0800-$1BFF` line; a fault there beeps as bank 1. It starts
+  with the same input test as every other start (see [A key or button
+  held down](#a-key-or-button-held-down)), `HELD:` on row 21, and S,
+  SELECT or a stick's left skips it while it runs.
 - **The "hello"** (POKEY item 7) needs 16K; with less it is left out.
 - **A disk error** (a bad sector, the drive door open): red border, a low
   tone (on the console speaker too, a little higher: see [The beep
-  code](#the-beep-code)) and `DISK ERROR. A KEY TRIES AGAIN` on row 23.
-  Any key, START or fire reads it again.
+  code](#the-beep-code)) and `DISK ERROR. SPACE/START/→=AGAIN` on row
+  23. SPACE, START or a stick's right reads it again (either port's
+  stick; each only while its chip answers and unless it was held at
+  switch-on; fire and the other keys do nothing, since the build after
+  v0.16.28). Before the RAM test has started (the first part's load)
+  nothing has been asked yet and the three are read as they are.
 
 The title bar says `DIAG-DISK`, and the ROM test's self-check line `DIAG
 DISK`.
@@ -1600,14 +1613,14 @@ rest, let go or not (`KEY`, `STK1`, `STK2`; for START or a fire button
 `START/FIRE`).
 
 The tapes and disks do the same since version 0.16.27, as each program
-starts, after its PIA check (the boot disk: its RAM test's piece on 16K
-and up, its menu's piece on an 8K machine). It is the dead test's input
+starts, after its PIA check (the boot disk: its RAM test's part, on an
+8K machine too since the build after v0.16.28). It is the dead test's input
 test at the start of every tape and disk: each of the three chips is
 asked first (POKEY for the keyboard, GTIA for the console keys and fire,
 the PIA for the sticks), then every input is looked at, each stick by
 itself: the same pews and orange
 flashes, `HELD:` on the RAM test's row 21 where there is one (the 16k and
-32k+ RAM tapes, the boot disk on 16K and up), and the held key or group
+32k+ RAM tapes, the boot disk), and the held key or group
 ignored for the rest of the program. A key held while a tape loads is
 let go by then.
 
@@ -1739,8 +1752,8 @@ no crumb is ever one of those. The dead test on the 8 Mbit cartridge does
 this for every test, every round (see **The border while it tests** in
 [The dead test](#the-dead-test)); the suite does it for its RAM test,
 test 1 and the cartridge's chip probes after its RAM test, wherever the
-program has room. The boot disk's ROM piece has none: its test 1 stays
-yellow. The standalone dead test has none either: its border stays black
+program has room (the boot disk's test 1 too since the build after
+v0.16.28). The standalone dead test has none: its border stays black
 while it tests.
 
 <!-- signals: parts -->
@@ -1799,7 +1812,7 @@ whose POKEY is out still beeps:
 | the start-up chirp: one rising sweep | three quick ticks in it | a program has started: it is running |
 | typing: nine quick clicks, unevenly spaced | the same nine clicks | a cartridge in the way (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | a low beep (220 Hz), on and off, 0.6 s each, for ever | the same, with it | straight after loading a tape: the machine has less RAM than the tape needs |
-| a low tone (220 Hz), steady, until a key | a low tone (about 240 Hz), with it | the boot disk: a sector that won't read (see [From the boot disk](#from-the-boot-disk)) |
+| a low tone (220 Hz), steady, until SPACE, START or a stick's right | a low tone (about 240 Hz), with it | the boot disk: a sector that won't read (see [From the boot disk](#from-the-boot-disk)) |
 | the codes, the charge, the doom, the notice | each beep at one pitch, about 980 Hz: the lengths are the code | the results (the tables above and below) |
 
 <!-- /signals: speaker -->
@@ -1809,8 +1822,7 @@ are the code. The closer (1.2 s) is twice a long beep, so it can't be
 taken for one there. Some images have no room for the start-up chirp's
 ticks and play the chirp on POKEY alone, as version 0.15 did:
 `diag-8k-01-ram`, `diag-8k-02-rom` and `diag-8k-memtest` (tapes, and
-their disks in the disk set); the boot disk's ROM test plays its sector
-tone on POKEY alone too, while it loads the next part. (The dead test
+their disks in the disk set). (The dead test
 uses the speaker only with POKEY out: see **With POKEY out** in [The
 dead test](#the-dead-test).)
 
@@ -1847,17 +1859,15 @@ after the doom, and version 0.15's codes (see [The dead
 test](#the-dead-test)), and `diag-8k-03-input` (tape, and its disk in
 the disk set) plays the start-up chirp, not the notice, when not every
 test ran. `diag-8k-02-rom` and `diag-8k-memtest` (tapes, and their disks
-in the disk set) and the boot disk's ROM test and its RAM test on an 8K
-machine play the codes as version 0.15 did: a bank's bad bits as one
-code (its long beeps once, then each bit's short ones, a pause after
-each, one closer), test 1's failed items as one code (one long beep,
-each item's number in short ones, no marker), every count straight,
+in the disk set) play the codes as version 0.15 did: a bank's bad bits
+as one code (its long beeps once, then each bit's short ones, a pause
+after each, one closer), test 1's failed items as one code (one long
+beep, each item's number in short ones, no marker), every count straight,
 every code each round, the pass beeps straight, and a bad load's code
-with 1 s before its closer, not 1.4 s. So on the boot disk
-test 1's own result plays its failed items that older way, and the
-final result (on its results page, which has the room) plays them as
-above, each its own code with the marker, as it does the bad banks and
-the pass beeps.
+with 1 s before its closer, not 1.4 s. The boot disk plays the codes as
+above everywhere since the build after v0.16.28 (test 1's own result and
+an 8K machine's RAM summary played the older ones up to v0.16.28); only
+the 8K machine's RAM test's own bad load keeps the 1 s.
 Version 0.15 also played the pass's beeps per bank long and at 440 Hz,
 the fault's "where" beep.
 
@@ -2398,10 +2408,10 @@ an interrupt, whichever register a write lands in:
   and writes nothing unless they read as the OS left them, and its own
   test values can't switch anything. The boot disk's loader, between its parts,
   switches BASIC out only where port B and its control register read
-  differently (with A1 lost they are one register). Two of the boot
-  disk's parts have no room for that and write port B as before: the ROM
-  test's (line 1) and the RAM test on an 8K machine. With A1 stuck at 1
-  that write can enable an interrupt as they load the next part.
+  differently (with A1 lost they are one register): every part of it
+  since the build after v0.16.28 (up to then the ROM test's part and the
+  8K machine's RAM test wrote port B as before, and with A1 stuck at 1
+  that write could enable an interrupt as they loaded the next part).
 - With A1 stuck at 0 on a real XL/XE the OS's own start-up switches its
   ROM out before anything of ours runs (its first writes to port B land
   in the wrong register), so no tape or disk can load: start from the
@@ -3074,8 +3084,8 @@ With 16K or more, three of them do more than their tapes:
 
 If a disk won't read, the OS shows `BOOT ERROR` and tries again. The sound
 and memory test disks pick their program after the boot: a sector that
-won't read there turns the screen red with a low tone, and a key, START or
-fire tries again.
+won't read there turns the screen red with a low tone, and SPACE, START
+or a stick's right tries again.
 
 The memory test has a disk of its own too, in the `disks` folder:
 `diag-16k-memtest.atr` boots straight into it.

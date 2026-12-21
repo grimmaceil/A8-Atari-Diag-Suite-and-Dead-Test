@@ -4,21 +4,20 @@
 ; there: it reads the piece's sectors with the OS's SIOV, turns the
 ; interrupts off again and enters the piece (or, dfetch, comes back: a data
 ; piece that loads above the caller).
-; Each has only what it uses: DLFETCH (the sound piece, for "hello"; and the
-; RAM pieces, which keep the whole loader) has dfetch; DLBOOT (the boot
+; Each has only what it uses: DLFETCH (the sound piece, for "hello"; and
+; RAM16, which keeps the whole loader) has dfetch; DLBOOT (the boot
 ; sectors: no screen yet, the loader already in place, one way) has no
 ; messages, no copy and none of the screen's or the VBI's set-up.
 ;
-; Needs from the includer: BSS (SCRON, SCRPG), hw.asm, defs.asm.
+; Needs from the includer: BSS (SCRON, SCRPG), hw.asm, defs.asm, and for a
+; piece's (not the boot's) vars.asm (the retry's masks: dl_in).
 ; The disk's layout, build/disktab.asm (tools/mkatr.py): for each piece its
 ; first sector (dtsl, dtsh), its sector count (dtcnt) and its load page
 ; (dtpg); every piece loads at a page start and is entered at LOAD+6 (or
 ; LOAD+9: a RAM piece's "again").
 
-	.ifdef INOKS		; (dl_in by INOK: a piece's, not the boot's)
-	.ifndef DLBOOT
-DLOK	= 1
-	.endif
+	.ifndef DLBOOT		; (dl_in by the start test's masks: a piece's,
+DLOK	= 1			; not the boot's, which runs before it)
 	.endif
 DLDR	= $0700			; the loader runs here (page 7: free once booted;
 DMARK	= $07FE			; $07FE-$07FF: "back from the long test", $5A $A5)
@@ -36,9 +35,16 @@ P_HELLO	= 8
 P_MEM	= 9
 P_RESULTS = 10			; (the results page and the final: system/main.asm)
 P_CONS	= 11			; (test 3: INPUT had no room for INOK's reads with
-				; both tests, the flow-first plan's Task 19)
+				; both tests, the flow-first plan's Task 19; and
+				; test 1's result, XT1RES: the three-ways plan's
+				; Task 7, the ROM piece had no room for its reads)
+P_SUM8	= 12			; (RAM8's summary: tape1/main.asm's SUM8, the
+				; three-ways plan's Task 7: RAM8 had no room for
+				; the start test and the three ways with it)
 XREQ	= BSS+$FC		; why a piece was loaded: 0 the menu, 1-7 that
 				; test, 8 the long test, 9 the results,
+XT1RES	= 10			; test 1's result (the ROM piece ran it, its page
+				; is on the screen: system/common.asm's tend),
 XPWRON	= $80			; and the RAM piece's power-on hand-over
 
 DDEVIC	= $0300			; the OS's SIO control block (SIOV changes only
@@ -85,27 +91,16 @@ dc_cp	lda dl_src,x
 	cpx #DLLEN
 	bne dc_cp
 	.endif
-	.ifdef DLOK		; dl_in's trust, from INOK (bit 1 the console
-	lda INOK		; keys and fire: dl_okc 1; bit 0 the keyboard:
-	and #2			; dl_okk 4; else 0)
-	lsr
-	sta DLDR+[dl_okc-dl_src]
-	lda INOK
-	and #1
-	asl
-	asl
-	sta DLDR+[dl_okk-dl_src]
-	.endif
-	pla
-	tax
-	lda dtsl,x
-	sta DLDR+[dl_sec-dl_src]
-	lda dtsh,x
-	sta DLDR+[dl_sec-dl_src]+1
+	pla			; the piece's first sector and its page straight
+	tax			; into the OS's control block, where the loader
+	lda dtsl,x		; steps them (SIOV changes only DSTATS: no copy
+	sta DAUX1		; of them in page 7, whose 28 bytes dl_in's three
+	lda dtsh,x		; ways took: the three-ways plan's Task 7)
+	sta DAUX1+1
 	lda dtcnt,x
 	sta DLDR+[dl_cnt-dl_src]
 	lda dtpg,x
-	sta DLDR+[dl_buf-dl_src]+1
+	sta DBUFLO+1
 	sta DLDR+[dl_vec-dl_src]+1
 	pla
 	sta DLDR+[dl_vec-dl_src]	; (the entry: LOAD+A; $FF: come back)
@@ -121,6 +116,7 @@ dc_cp	lda dl_src,x
 	sta DBYTLO
 	lda #0
 	sta DBYTLO+1
+	sta DBUFLO			; (a piece loads at a page start)
 	sta ATRACT			; the shadows, so the OS's VBI keeps the
 	sta IRQEN			; screen as it is while the piece loads
 	.ifdef DLBOOT			; (SIOV turns on the serial IRQs it needs)
@@ -193,26 +189,18 @@ dl_new
 	ldx #dt_load-dl_txt	; LOADING...
 	jsr DLDR+[dl_msg-dl_src]
 	.endif
-dl_rd	lda #$40
-	sta DSTATS
-	lda DLDR+[dl_buf-dl_src]
-	sta DBUFLO
-	lda DLDR+[dl_buf-dl_src]+1
-	sta DBUFLO+1
-	lda DLDR+[dl_sec-dl_src]
-	sta DAUX1
-	lda DLDR+[dl_sec-dl_src]+1
-	sta DAUX1+1
+dl_rd	lda #$40		; (the sector and where it goes: the control
+	sta DSTATS		; block's own DAUX1 and DBUFLO, dchain's)
 	jsr SIOV
 	bmi dl_err
-	inc DLDR+[dl_sec-dl_src]	; the next sector, 128 bytes on
+	inc DAUX1		; the next sector, 128 bytes on
 	bne dl_s1
-	inc DLDR+[dl_sec-dl_src]+1
-dl_s1	lda DLDR+[dl_buf-dl_src]
+	inc DAUX1+1
+dl_s1	lda DBUFLO
 	eor #$80
-	sta DLDR+[dl_buf-dl_src]
+	sta DBUFLO
 	bne dl_s2
-	inc DLDR+[dl_buf-dl_src]+1
+	inc DBUFLO+1
 dl_s2	dec DLDR+[dl_cnt-dl_src]
 	bne dl_rd
 	sei
@@ -231,9 +219,9 @@ dl_s2	dec DLDR+[dl_cnt-dl_src]
 dl_go	jmp (DLDR+[dl_vec-dl_src])
 
 ; A sector that won't read (the OS's SIO has tried it again already): red,
-; a low tone (on the console speaker too: dl_in) and the message; a key,
-; START or fire tries it again (the speaker's bit put back by the OS's VBI
-; within a frame).
+; a low tone (on the console speaker too: dl_in) and the message; SPACE,
+; START or a stick's right tries it again (the speaker's bit put back by
+; the OS's VBI within a frame).
 dl_err	lda #C_RED
 	sta COLOR4
 	lda #F_END
@@ -254,26 +242,32 @@ dl_wp	jsr DLDR+[dl_in-dl_src]
 	sta COLOR4
 	jmp DLDR+[dl_new-dl_src]
 
-; dl_in: A nonzero (Z clear) while a key is down, or when START or fire
-; (either stick) has just gone down: those only as a new press, so a stuck
-; one (a short) never holds this up. Its callers loop on it, so it also
-; plays dl_err's low tone on the console speaker (G7, the design's row 12;
-; the signals' Task 16b): the speaker's bit is VCOUNT's bit 4, flipped
-; every 32 scan lines (about 240 Hz: four periods a frame), counted by
-; nothing (no RAM, no register kept) and steady through the OS's VBI,
-; which sets the bit each frame from the frame's line 248, VCOUNT 124,
-; where bit 4 sets it too.
-; CONSOL's key bits (0-2) clear. NOSPKERR (build.py: no room in the
-; piece): POKEY's alone, v0.16's.
-; DLOK (a piece's, INOKS: not the boot's, where INOK isn't set yet; the
-; flow-first plan's Task 19, review I10): START and fire only while INOK
-; trusts GTIA's console port (bit 1: a GTIA that isn't there reads the bus,
-; a press at random), the keyboard only while it trusts that (bit 0: a key
-; held at the boot would hold dl_wr's wait for good), by dl_okc and dl_okk,
-; which dchain sets from INOK (page 7 has 5 bytes to spare in the longest
-; loader, RAM16's and the sound piece's: an operand and a byte each). With
-; neither, nothing tries the sector again (a disk error with no input
-; left).
+; dl_in: the retry's three ways (the three-ways plan's spec, ruling R-3W:
+; go on = SPACE, START, a stick's right; its Task 7: fire and any other key
+; act on nothing). A nonzero (Z clear) while SPACE is down, or when START
+; or a right has just gone down: those two only as a new press (dl_fup),
+; so one stuck (a short) never holds dl_wr's wait. Its callers loop on it,
+; so it also plays dl_err's low tone on the console speaker (G7, the
+; design's row 12; the signals' Task 16b): the speaker's bit is VCOUNT's
+; bit 4, flipped every 32 scan lines (about 240 Hz: four periods a frame),
+; counted by nothing (no RAM, no register kept) and steady through the
+; OS's VBI, which sets the bit each frame from the frame's line 248,
+; VCOUNT 124, where bit 4 sets it too. CONSOL's key bits (0-2) clear.
+; NOSPKERR (build.py: no room in the piece): POKEY's alone, v0.16's.
+; Each way only once its chip answered and unless it was held at the start
+; (DLOK: a piece's): by the start test's three masks in the results page
+; (vars.asm's DLOKS, DLOKC, DLOKK: insamp.asm makes them from INSTAT, so a
+; chip that isn't there, whose bus reads a press at random, or a key held
+; from switch-on, which would hold dl_wr's wait for good, is never read;
+; the flow-first plan's Task 19, review I10). The masks are ORed in: all
+; ones is a way never down. With none left nothing tries the sector again
+; (a disk error with no input left). The boot's own (DLBOOT: before any
+; start test, the results page not yet set up) reads the three raw.
+; How: right is PORTA's bit 3 (stick 1) and 7 (stick 2), 0 = down; the
+; other bits and an untrusted port's ORed to 1, so $FF is no right: C. Then
+; CONSOL's START (bit 0, 0 = down; its bits 4-7 read 0) with the rest ORed
+; to 1 is $FF up, $FE down; adding the carry in, only "START up and no
+; right" ($FF + 1) carries out: C set = both up, rolled into bit 0.
 dl_in
 	.ifndef NOSPKERR
 dl_spk	lda VCOUNT
@@ -281,27 +275,40 @@ dl_spk	lda VCOUNT
 	and #8
 	sta CONSOL
 	.endif
-	lda TRIG0		; bit 0: 0 while fire or START is down
-	and TRIG1
-	and CONSOL
+	lda PORTA
 	.ifdef DLOK
-	and DLDR+[dl_okc-dl_src]	; (0: untrusted, always down: no new press)
+	ora DLOKS		; ($77: both ports; $F7, $7F: one; $FF: neither)
 	.else
-	and #1
+	ora #$77
 	.endif
-	tax
+	cmp #$FF		; C set: no right down
+	lda CONSOL
+	.ifdef DLOK
+	ora DLOKC		; ($FE: START read; $FF: never down)
+	.else
+	ora #$FE
+	.endif
+	adc #0			; C set: START and both rights up
+	lda #0
+	rol
+	tax			; 1: all up now
 	eor #1			; down now,
 	and DLDR+[dl_fup-dl_src]	; and up at the last look
 	stx DLDR+[dl_fup-dl_src]
 	bne dl_ix		; a new press
-	lda SKSTAT		; bit 2: 0 while a key is down
-	.ifdef DLOK
-	and DLDR+[dl_okk-dl_src]	; (0: untrusted, never down)
-	eor DLDR+[dl_okk-dl_src]
-	.else
+	lda SKSTAT		; bit 2: 0 while a key is down:
 	and #4
-	eor #4
+	bne dl_i0
+	lda KBCODE		; SPACE? (with or without SHIFT, CONTROL)
+	and #$3F
+	.ifdef DLOK
+	eor DLOKK		; ($21: SPACE; $FF: the keyboard never read, no
+	.else			; code is that)
+	eor #$21
 	.endif
+	beq dl_i1
+dl_i0	lda #$FF
+dl_i1	eor #$FF		; (SPACE: $FF; else 0)
 dl_ix	rts
 
 	.ifndef DLBOOT
@@ -323,17 +330,12 @@ dm_x	rts
 
 dl_txt
 dt_load	dta d'LOADING...',$FF
-dt_err	dta d'DISK ERROR. A KEY TRIES AGAIN',$FF
+dt_err	dta d'DISK ERROR. SPACE/START/',AR_RT,d'=AGAIN',$FF	; (the stick's right:
+				; defs.asm's arrow, the OS's font)
 	.endif
-dl_sec	.word 0			; the next sector
 dl_cnt	.byte 0			; sectors left
-dl_buf	.word 0			; where it goes
 dl_vec	.word 0			; the entry ($FF: come back)
-dl_fup	.byte 0			; dl_in: 1 if fire and START were up at the last look
-	.ifdef DLOK
-dl_okc	.byte 1			; dl_in: 1 while INOK trusts START and fire (dchain)
-dl_okk	.byte 4			; dl_in: 4 while INOK trusts the keyboard (dchain)
-	.endif
+dl_fup	.byte 0			; dl_in: 1 if START and both rights were up at the last look
 dl_end
 DLLEN	= dl_end-dl_src
 	.if DLLEN>DMARK-DLDR

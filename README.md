@@ -25,9 +25,8 @@ and goes on by itself, so a machine left alone runs on to the ROM test.
 
 All of them show the same tests, screens and colours, and play the
 same beeps but where an image has no room for the newer sounds and
-keeps the older ones: the 8K standalone dead test, four 8K tapes, and
-the boot disk's ROM test and its RAM test on an 8K machine (see the
-guide's [beep
+keeps the older ones: the 8K standalone dead test and four 8K tapes
+(see the guide's [beep
 code](docs/USER-GUIDE.md#the-beep-code)); the border's colour while a
 test runs ([the crumbs](docs/USER-GUIDE.md#the-crumbs)) is missing from
 the standalone dead test and the boot disk's ROM test. **The

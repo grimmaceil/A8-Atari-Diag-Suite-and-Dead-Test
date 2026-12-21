@@ -21,8 +21,11 @@ from pathlib import Path
 import mkcas
 
 PIECES = ['RAM8', 'RAM16', 'MENU', 'ROM', 'INPUT', 'PORTS', 'SOUND', 'VIDEO',
-          'HELLO', 'MEM', 'RESULTS', 'CONSOLE']   # (CONSOLE, test 3: out of INPUT,
-                                                  # the flow-first plan's Task 19)
+          'HELLO', 'MEM', 'RESULTS', 'CONSOLE',   # (CONSOLE, test 3: out of INPUT,
+          'SUM8']                                 # the flow-first plan's Task 19; SUM8,
+                                                  # RAM8's summary: out of RAM8, the
+                                                  # three-ways plan's Task 7. dload.asm's
+                                                  # P_* are these, in this order)
 SECTORS = 720                    # single density
 FIRST = 5                        # after the boot's four
 HELLOPG = 0x1C                   # dload.asm's HELLOAT

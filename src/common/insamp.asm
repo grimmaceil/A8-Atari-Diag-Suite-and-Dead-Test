@@ -30,7 +30,9 @@
 ; (a key), CONSOL bits 0-2 (START, SELECT, OPTION), TRIG0 and TRIG1 (fire),
 ; PORTA (bits 0-3 stick 1, 4-7 stick 2, any direction).
 ; Uses A, X, Y, INB and MTMP (free at the boot: the looks left, then the
-; warning's step). Ends with rts.
+; warning's step). Ends with rts. DISK (the boot disk's RAM pieces and its
+; long test): then the loader's retry masks from INSTAT (the three-ways
+; plan's Task 7).
 	lda #123		; the wait (ruling T2b-3): every input up, or 123
 	sta MTMP		; looks 256 lines apart (2.0 s; no ANTIC: 1.4 s)
 ib_wt	jsr ib_look
@@ -102,7 +104,27 @@ ib_x	lda INSTAT		; INOK from the groups still trusted: the
 ib_y	and #7
 	ora INB
 	sta INOK
+	.ifdef DISK		; the boot disk: its loader's retry masks (vars.asm's
+	lda INSTAT		; DLOKK, DLOKC, DLOKS; dload.asm's dl_in ORs them in),
+	lsr			; a way a bit of INSTAT, as rdfn goes by it: bit 0
+	ldx #$21		; the keyboard (SPACE's code, or none's),
+	bcs id_k
+	ldx #$FF
+id_k	stx DLOKK
+	lsr			; bit 1 the console keys (START's bit let through,
+	ldx #$FE		; or not),
+	bcs id_c
+	inx
+id_c	stx DLOKC
+	and #3			; bits 2 and 3 the sticks, each port's right (PORTA
+	tax			; bits 3 and 7) by its own
+	lda id_s,x
+	sta DLOKS
+	.endif
 	rts
+	.ifdef DISK
+id_s	.byte $FF, $F7, $7F, $77
+	.endif
 ; ib_ln: X scan lines (0: 256). A line: ANTIC holds the CPU to its end
 ; (WSYNC); with no ANTIC nothing holds it (Task 17's review, I1), so a line
 ; is also these 80 cycles to the next store's write (with ANTIC they end

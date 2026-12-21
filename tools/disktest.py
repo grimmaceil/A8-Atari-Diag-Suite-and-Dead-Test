@@ -51,11 +51,16 @@ TOOLS = ROOT / 'tools'
 T1ST = 48                       # s: t1-stable's and t1-unstable's look (their result
                                 # from 39.2 s and 41.2 s since 0.16's Task 5b: test 1's
                                 # page from 34.0 s; 45.0 s with the CRC32 twice, Task 5;
-                                # t1-stable's was 40.0 s with one read)
-T1Q = 40                        # s: t1-quick's look (0.16's Task 5b: its result from
-                                # 45.0 s before, 41.6 s with the $E000 half only when shown)
-T1UO = 40                       # s: t1-unstable-os's look (its result from 33.8 s)
-T1UB = 52                       # s: t1-unstable-basic's (from 41.2 s)
+                                # t1-stable's was 40.0 s with one read; from 42.8 s since
+                                # the three-ways plan's Task 7, the result's own load)
+T1Q = 44                        # s: t1-quick's look (0.16's Task 5b: its result from
+                                # 45.0 s before, 41.6 s with the $E000 half only when shown;
+                                # each 3.6 s later since the three-ways plan's Task 7: test
+                                # 1's result is a piece of its own load, CONSOLE: from
+                                # 42.8 s, measured; 48.6 s and 45.2 s the two older ways)
+T1UO = 40                       # s: t1-unstable-os's look (its result from 33.8 s; 37.2 s
+                                # since the three-ways plan's Task 7)
+T1UB = 52                       # s: t1-unstable-basic's (from 41.2 s; 45.0 s since then)
 sys.path.insert(0, str(TOOLS))
 import simpool
 import suitepool   # noqa: E402
@@ -198,8 +203,9 @@ CHECKS = {
     # the boot loads the RAM piece for this machine and enters it
     'stub': (stub_disk, ['--ram', '0xC000'], [(3, 'COLBK $C8')]),
     'stub8k': (stub_disk, ['--ram', '0x2000'], [(3, 'COLBK $C8')]),
-    # a sector that won't read: red, the message, and a key reads it again
-    'err': (stub_disk, ['--ram', '0xC000', '--diskerr', '6:2', '--key', '4,6'],
+    # a sector that won't read: red, the message, and SPACE reads it again (the three ways,
+    # the three-ways plan's Task 7: SPACE, START, a stick's right; here the boot's own loader)
+    'err': (stub_disk, ['--ram', '0xC000', '--diskerr', '6:2', '--kb', '21:4:0.25,21:6:0.25'],
             [(3, 'COLBK $34'), (8, 'COLBK $C8')]),
     # ... its low tone on the console speaker too (the signals' Task 16b;
     # the design's row 12): the boot's loader (dload.asm's DLBOOT) on a
@@ -208,16 +214,16 @@ CHECKS = {
     # disk-sector-spk-menu: a piece's own copy of the loader, the RAM
     # piece's (RAM16, DLFETCH: the longest, 14 bytes short of page 7's end
     # before it), going on by itself from its summary to the menu's piece
-    # (from 44.03 s, measured), whose first sector fails once, until the
-    # key at 45 s; then the menu's piece, which goes on to test 1's (its
-    # page by 60 s). The XL/XE only: the code is the boot's
+    # (from 45.36 s, measured: 44.03 s before the three-ways plan's start
+    # test), whose first sector fails once, until SPACE at 48 s; then the
+    # menu's piece, which goes on to test 1's (its page by 60 s). The XL/XE only: the code is the boot's
     # (dl_in), which the stub's pair runs on both machines. v0.16: POKEY's
     # alone
-    **{f'disk-sector-spk{x}': (stub_disk, m + ['--diskerr', '6:1', '--key', '4'],
+    **{f'disk-sector-spk{x}': (stub_disk, m + ['--diskerr', '6:1', '--kb', '21:4:0.25'],
                                [sectortone(0, 4.5), (6, 'COLBK $C8')])
        for x, m in (('', ['--ram', '0xC000']), ('-xl', ['--xl']))},
-    'disk-sector-spk-menu': (real_disk, ['--xl', '--diskerr', '@MENU:1', '--key', '45'],
-                             [sectortone(40, 45.5), (60, '#1#roms#')]),
+    'disk-sector-spk-menu': (real_disk, ['--xl', '--diskerr', '@MENU:1', '--kb', '21:48:0.25'],
+                             [sectortone(40, 48.5), (60, '#1#roms#')]),
     # 16K and up: the one-part RAM test, its summary goes on by itself (the
     # third code), to the menu's piece and the ROM test
     'ram16': (real_disk, ['--xl', '--key', '12'],
@@ -233,11 +239,12 @@ CHECKS = {
              [(400, ' 2 KEYBOARD         PASS'), (400, ' 3 CONSOLE KEYS     PASS'),
               (400, ' 4 JOYSTICKS        PASS'), (400, ' 5 PADDLES          PASS'),
               (400, ' 6 POKEY            PASS')]),
-    # an 8K 400/800: RAM8, one part (its own RAM page by page), then the
-    # menu and a test, with the screen at $1C00, above every piece
+    # an 8K 400/800: RAM8 (its own RAM page by page), its summary's piece (SUM8: the
+    # three-ways plan's Task 7), then the menu and a test, with the screen at $1C00, above
+    # every piece
     'ram8': (real_disk, ['--ram', '0x2000', '--auto'],
-             [(150, '|OWN RAM $0800-$'), (150, 'ALL RAM PASSED'),
-              (150, '|LEFT ALONE, IT GOES ON AFTER 3 CODES'),
+             [(150, '|OWN RAM $0800-$1BFF'), (150, 'ALL RAM PASSED'),
+              (150, '|SPACE/START/]=GO ON OR WAIT 3 CODES'),
               (400, ' 2 KEYBOARD         PASS')]),
     # a stuck bit in RAM8's own RAM (the results page: a byte RAM8 doesn't
     # use; one in its code fails the image sum first, as on tape): its line
@@ -360,10 +367,11 @@ CHECKS = {
     # flow-first plan's Task 19 RAM16's boot finds it held (HELD: FIRE on
     # its RAM test's row 21) and drops its group, the console keys with it
     # (INOK bit 1, Task 17's M3: one bit holds START and fire), so the
-    # summary goes on by itself and a key (A at 80 s, 85 s: test 1's result
+    # summary goes on by itself and SPACE (at 80 s, 85 s: test 1's result
     # from about 70 s, measured; --auto's START no longer counts on the
-    # menu) goes on to the menu
-    'stuckfire': (real_disk, ['--xl', '--joy', 'FIRE:0:9999', '--kb', '3F:80:0.3,3F:85:0.3'],
+    # menu; any key went on until the three-ways plan's Task 7 gave test 1's
+    # result the three ways) goes on to the menu
+    'stuckfire': (real_disk, ['--xl', '--joy', 'FIRE:0:9999', '--kb', '21:80:0.3,21:85:0.3'],
                   [(20, '21|HELD: FIRE'), (110, '|SPACE/START/]=RUN'), (110, ' 1 ROMS  ')]),
     # the stick as the console keys on a result screen too: up = OPTION,
     # the full-screen flashes (the ROM test's result waits from ~75 s)
@@ -464,19 +472,33 @@ CHECKS = {
     # (ruling T2c-1: GTIA makes the video signal) GTIA out is no picture: no menu, the tests
     # in order, nothing on a screen; SPACE and the stick's right every 10 s (START is GTIA's)
     # go on from each result and answer test 6's questions: the results page reached by 420
-    # s, tests 3 and 7 never run, the others all run (controls.py's _nopic, by a peek)
-    'si-disk-nogtia': (real_disk, XL3 + ['--nogtia', '--bss', '0x0800', '--peek', 'E0-F0',
-                                         '--kb', ','.join(f'21:{t}:0.3' for t in range(30, 420, 10)),
-                                         '--joy', ','.join(f'RIGHT:{t}:0.3' for t in range(35, 420, 10))],
-                       [('fnout', 420, functools.partial(_nopic, 420, 0x44))]),
-    # ... START held from power-on (the plan's re-review R1 on a disk): the
-    # warning and HELD: START on RAM16's screen, the summary goes on by itself,
-    # the menu's piece (its waitrel held for good before), test 1
-    **{f'si-disk-stuck{x}': (real_disk, m + ['--con', 'START:0:999'],
-                             [(14, '21|HELD: START'), (80, 'TEST 1 ')])
-       for x, m in (('', []), ('-xl', XL3))},
-    # ... a good machine (covers): INOK 7 on RAM16 (16K and up) and on the
-    # menu's piece on an 8K 400/800 (RAM8 sets none)
+    # s, tests 3 and 7 never run, the others all run (controls.py's _nopic, by a peek).
+    # si-disk-nogtia-800 (the three-ways plan's Task 7): the 400/800 too, whose bus reads
+    # the console keys and fire down for good (sim.py's own 400/800 bus: the address's
+    # high byte, $D0; on the random one, BUS800, the ROM piece's raw reads went on by
+    # chance): test 1's result is the CONSOLE piece's since then, read by INOK, and no
+    # longer holds the run
+    **{f'si-disk-nogtia{x}': (real_disk, m + ['--nogtia', '--bss', '0x0800', '--peek', 'E0-F0',
+                                              '--kb', ','.join(f'21:{t}:0.3' for t in range(30, 420, 10)),
+                                              '--joy', ','.join(f'RIGHT:{t}:0.3' for t in range(35, 420, 10))],
+                              [('fnout', 420, functools.partial(_nopic, 420, 0x44))])
+       for x, m in (('', XL3), ('-800', []))},
+    # ... an input held from power-on (the plan's re-review R1 on a disk; Task 19's review
+    # I1, cured by the three-ways plan's Task 7: test 1's result out of the ROM piece, which
+    # read every input raw, into the CONSOLE piece): the warning and HELD: on RAM16's screen,
+    # the summary goes on by itself (from 48 s, measured), the menu's piece, test 1 (the
+    # ROM piece), its result (the CONSOLE piece: from 60 s on the 400/800, 66 s on the
+    # XL/XE), which another chip's way at 90 s leaves: the menu, test 1's line set, by 100 s
+    # (from 94 s). START held, SPACE goes on; a key (A) held, START; SELECT held, SPACE
+    **{f'si-disk-stuck{h}{x}': (real_disk, m + held + on,
+                                [(14, f'21|HELD: {name}'), (80, 'TEST 1 '),
+                                 (90, 100, '|SPACE/START/]=RUN'), (90, 100, ' 1 ROMS  ')])
+       for x, m in (('', []), ('-xl', XL3))
+       for h, name, held, on in (('', 'START', ['--con', 'START:0:999'], ['--kb', '21:90:0.3']),
+                                 ('-key', 'KEY', ['--kb', '3F:0:999'], ['--con', 'START:90:0.3']),
+                                 ('-select', 'SELECT', ['--con', 'SELECT:0:999'], ['--kb', '21:90:0.3']))},
+    # ... a good machine (covers): INOK 7 on RAM16 (16K and up) and on an 8K 400/800
+    # (RAM8's own start test since the three-ways plan's Task 7; the menu's piece's before)
     **{f'si-disk-good{x}': (real_disk, m + ['--bss', '0x0800', '--peek', 'D7-D7'],
                             [(t, '!HELD:'), inok(t, 0x07)])
        for x, m, t in (('', [], 30), ('-xl', XL3, 30), ('-8k', ['--ram', '0x2000'], 120))},
@@ -489,18 +511,34 @@ CHECKS = {
     # piece loads (test 1's page by 80 s). Since the three-ways plan's Task 3 GTIA out
     # is no picture (ruling T2c-1: no row 23, no page): the error's low tone on POKEY's
     # voice 1 (dload.asm's dl_err) from the failure to the key at 60 s, its one note
-    # starting by 58 s and ending within a second of the key
+    # starting by 58 s and ending within a second of the key (SPACE since the three-ways
+    # plan's Task 7: the retry's three ways)
     'si-disk-err-nogtia': (real_disk, ['--emptyread', 'noise', '--floatnoise', '--nogtia',
-                                       '--diskerr', '@MENU:1', '--kb', '3F:60:0.3'],
+                                       '--diskerr', '@MENU:1', '--kb', '21:60:0.3'],
                            [('fn', 64, functools.partial(_errwait, 30, 58, 60))]),
-    # ... and the keyboard (Task 19's review I2, K): a key held from power-on
-    # (INOK bit 0 clear, dl_okk 0), the same sector failing once: DISK ERROR
-    # (from 50 s, measured) waits for START at 60 s, test 1's page by 80 s
-    # (at 70 s); with dl_okk 4 the held key held dl_wr's wait for its
-    # release for good (DISK ERROR still at 80 s)
-    'si-disk-err-keyheld': (real_disk, ['--kb', '3F:0:999', '--diskerr', '@MENU:1',
+    # ... and the keyboard (Task 19's review I2, K): SPACE, the retry's key (the three-ways
+    # plan's Task 7), held from power-on (INSTAT bit 0 clear, so the loader's key mask
+    # DLOKK is no key's code), the same sector failing once: DISK ERROR (from 46 s,
+    # measured) waits for START at 60 s, test 1's page by 80 s (at 70 s); with the mask
+    # SPACE's the held key holds dl_wr's wait for its release for good (DISK ERROR still at
+    # 80 s)
+    'si-disk-err-keyheld': (real_disk, ['--kb', '21:0:999', '--diskerr', '@MENU:1',
                                         '--con', 'START:60'],
                             [(56, 58, 'DISK ERROR'), (80, '#1#roms#')]),
+    # ... and the sticks (the three-ways plan's Task 7: the retry's stick way, each port by
+    # its own bit of INSTAT, the mask DLOKS): stick 1's right worn from power-on (held, its
+    # contact opening at random: controls.py's WORN), dropped by the start test: the error's
+    # tone waits for SPACE at 60 s, never tried again by the bouncing right before it (read
+    # ungated, each closing is a new press)
+    'si-disk-err-wornstick': (real_disk, ['--joy', 'RIGHT:0:999', '--joybounce', '1:4',
+                                          '--diskerr', '@MENU:1', '--kb', '21:60:0.3'],
+                              [('fn', 64, functools.partial(_errwait, 30, 58, 60))]),
+    # An 8K machine's RAM piece has the start test too (the three-ways plan's Task 7: RAM8
+    # in two pieces, its S read by INOK): S held from power-on is a key held (HELD: KEY on
+    # the RAM test's row 21), never the skip: its RAM test runs to its summary (before:
+    # RAM8 read S raw and skipped, no summary, test 1's page by then)
+    'si-disk8-sheld': (real_disk, ['--ram', '0x2000', '--kb', '3E:0:999'],
+                       [(30, '21|HELD: KEY'), (30, 'RESULT: ALL RAM PASSED')]),
 }
 
 

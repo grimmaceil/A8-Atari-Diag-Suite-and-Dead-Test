@@ -28,7 +28,17 @@
 ;   DISK=1                            a boot disk's RAM piece (src/disk):
 ;                                     at $0900, BSS at $0800 (the results
 ;                                     page every piece shares); with ONE16
-;                                     RAM16 (16K and up), without it RAM8
+;                                     RAM16 (16K and up), without it RAM8,
+;                                     the 8K machine's, in two pieces (the
+;                                     three-ways plan's Task 7: one had no
+;                                     room for the start test, inset, and
+;                                     the three ways' reads): the boot and
+;                                     the tests (R8TEST), which loads
+;   SUM8=1 (with DISK)                RAM8's summary: the results screen,
+;                                     its code and its wait by the three
+;                                     ways, the hand-over to the menu's
+;                                     piece (ramhand). R8TOP: R8TEST's
+;                                     TSTART (build.py, from its labels)
 
 	icl '../common/hw.asm'
 	icl '../common/vars.asm'
@@ -41,6 +51,14 @@ ARB	= AR_UP
 	.endif
 	.ifdef ONE16		; a one-load image: its later parts use this
 SHLIB	= 1			; part's library (lib.asm)
+	.elseif .def DISK	; RAM8's two pieces (above)
+	.ifdef SUM8
+NORAMT	= 1			; (lib.asm: no RAM test engine in the summary)
+WANTDSUM = 1			; (dload.asm: it checks its own sum, as a
+	.else			; system piece does)
+R8TEST	= 1
+NOPASS	= 1			; (report.asm: no result waits here, so no pass)
+	.endif
 	.endif
 
 KEEP	= BSS+$EB		; (system/common.asm)
@@ -48,7 +66,7 @@ KEEP	= BSS+$EB		; (system/common.asm)
 SKIPKEY	= 1			; disk and the 32k+ tape (ramtest.asm
 	.elseif .def ONE32	; looks at it every page)
 SKIPKEY	= 1
-	.elseif .def DISK
+	.elseif [.def DISK] .and [.not .def SUM8]
 SKIPKEY	= 1
 	.endif
 	.ifdef ROM		; the suite's own font, in this bank (screen.asm)
@@ -76,8 +94,10 @@ CARTRAM	= 1
 	.endif
 	.ifdef ONE16		; where S and the long test's way back go on to:
 RAMEND	= PAYAT+6		; stage 2, in the image
-	.elseif .def DISK	; (RAM8: the menu's piece)
-RAMEND	= ramhand
+	.elseif .def DISK	; (RAM8: its summary's piece, which goes on to
+	.ifndef SUM8		; the menu's)
+RAMEND	= tosum
+	.endif
 STASH	= BSS+$E3		; (system/common.asm: the tests' results, kept
 				; while the RAM test runs again)
 LDRFOLD	= 1			; report.asm: its own RAM (LDRIDX) beeps as bank 1
@@ -115,12 +135,33 @@ LOAD	= $0800
 	.byte NREC
 	.word LOAD
 	.word init_rts
-	.ifdef DISK
+	.ifdef SUM8
+	jmp r8sum		; (from R8TEST, LOAD+6)
+	jmp r8sum
+	.elseif .def DISK
 	jmp entry		; power-on, or back from the long test
 	jmp again		; from the menu: the RAM test again
 	.endif
 	.endif
 
+	.ifdef SUM8
+; r8sum: RAM8's summary, from R8TEST's loader, interrupts off: everything the
+; boot and the tests found is in the results page ($0800), the screen block
+; above the pieces. This piece's sum first, as a system piece's (dsum). S
+; in the RAM test (SKIPRAM): no summary, the menu's piece.
+r8sum	sei
+	cld
+	ldx #$FF
+	txs
+	jsr dsum
+	beq sm_ok
+	inc LOADERR
+	jmp report
+sm_ok	lda SKIPRAM
+	beq sm_sh
+	jmp ramhand
+sm_sh
+	.else
 	icl '../common/boot.asm'
 	jsr dprereq
 	.ifdef ROM
@@ -153,12 +194,18 @@ rt_nb
 	beq rt_go
 	jsr ramscreen
 rt_go	jsr ramtest
+	.endif
 	.ifdef ONE16
 	jmp PAYAT+6		; no results here: stage 2's summary has them all
+	.elseif .def R8TEST	; RAM8: its own RAM too, then its summary's piece
+	jsr ownram		; (S, skipchk: straight to it)
+tosum	ldx #P_SUM8
+	lda #6
+	jmp dchain
 	.else
-	.ifdef DISK		; RAM8: its own RAM too, then the menu's piece, by
-	jsr ownram		; itself after three codes or at a key (no R: the
-	lda #<ramhand		; menu has line 0)
+	.ifdef DISK		; RAM8's summary: then the menu's piece, by itself
+				; after three codes or at a press (no R: the menu
+	lda #<ramhand		; has line 0)
 	sta CONTVEC
 	lda #>ramhand
 	sta CONTVEC+1
@@ -202,8 +249,10 @@ res_ps
 res_bad	jmp report
 	.endif
 
-	.ifndef ONE16		; (ONE16: no results here, stage 2's summary
-redraw	= results		; has them; scrtoggle's text screen)
+	.ifdef R8TEST		; (scrtoggle's text screen; R8TEST: no result
+redraw	= ramscreen		; waits in it. ONE16: no results here, stage 2's
+	.elseif .not .def ONE16	; summary has them)
+redraw	= results
 	.endif
 
 	.ifndef ONE16
@@ -212,7 +261,7 @@ redraw	= results		; has them; scrtoggle's text screen)
 	.endif
 	.endif
 
-	.ifdef DISK
+	.ifdef R8TEST
 	.ifndef ONE16
 ; ownram: RAM8's own RAM, the results page ($0800) up to TSTART, which the
 ; RAM test (from TSTART up) can't march: page by page, as the long test
@@ -220,6 +269,8 @@ redraw	= results		; has them; scrtoggle's text screen)
 ; the screen block (tested), March C- and an address-in-page test, put
 ; back. No display (no tested block to save in): the NOT test. Faults go
 ; to this piece's own entry (LDRIDX), which beeps as bank 1 (LDRFOLD).
+; (The summary's piece, SUM8, shows them: the pages it lies in are tested
+; here, before it loads; a fault there fails its sum, as RAM8's own.)
 ownram	ldx #0
 or_cp	lda pgsrc,x
 	sta PGCODE,x
@@ -243,6 +294,11 @@ or_pg	lda #0
 	sta NTERR
 	jsr PGCODE
 	jsr orbad
+	jsr skipchk		; (S, SELECT or left: no more of it. An 8K machine's
+				; bank test is over within a second of its screen,
+				; this is the test's long part: without a look
+				; here a tap after the text was never taken, the
+				; three-ways plan's Task 7)
 	inc NTPTR+1
 	lda NTPTR+1
 	cmp #TSTART
@@ -258,6 +314,8 @@ orbad	lda NTERR		; (bad bits: this piece's own entry)
 ; again: the whole RAM test once more, from the low RAM test on (R at its
 ; results, here or in stage 2's summary). The image is intact (the page test put every page
 ; back), so no reload and no image checksum: fresh results, then as at boot.
+	.ifndef SUM8		; (the boot, the display's checks and the RAM
+				; test: not in RAM8's summary)
 again	sei
 	.ifdef SKIPKEY		; the keyboard latch: S counts from now
 	lda #$40
@@ -332,6 +390,7 @@ rt_next	inc CURBANK
 	jsr aia
 	dec INAIA
 	rts
+	.endif
 
 ; bankrange: RBS/RBE = the pages of bank CURBANK to test. C set if none.
 bankrange lda CURBANK
@@ -473,6 +532,7 @@ cc_x	rts
 	icl '../common/slotrom.asm'
 	.endif
 
+	.ifndef SUM8
 showbank lda DISPOK
 	beq sb_x
 	PRINT 5, 0, s_testing
@@ -481,8 +541,9 @@ showbank lda DISPOK
 	adc #$10
 	jmp putc
 sb_x	rts
+	.endif
 
-	.ifndef ONE16
+	.if [.not .def ONE16] .and [.not .def R8TEST]
 ; results: one line per bank (plus the bad bits for a failed one), then the
 ; overall result. The full detail (first error, hint) is on stage 2's summary.
 ;   BANK 2 $4000-$7FFF  FAIL
@@ -577,7 +638,7 @@ rs_end
 	lda #<s_own
 	ldy #>s_own
 	jsr puts
-	lda #TSTART-1
+	lda #R8TOP-1		; (R8TEST's TSTART: build.py)
 	jsr puthex
 	lda #<s_ff
 	ldy #>s_ff
@@ -594,9 +655,12 @@ rs_of	lda #<s_fail
 	ldy #>s_fail
 	jsr puts
 	jsr bitsline
-rs_tot	lda AUTON		; (gone after a press: OPTION's redraw)
-	beq rs_na
-	PRINT 22, 0, s_auto
+rs_tot	PRINT 22, 0, s_go22	; the three ways (the three-ways plan), as stage
+	lda AUTON		; 2's summary: row 22 go on (while it counts, by
+	beq rs_na		; itself after three codes: gone after a press,
+	lda #<s_auto		; OPTION's redraw), row 23 the tones and the flash
+	ldy #>s_auto
+	jsr puts
 rs_na	PRINT 23, 0, s_toggle
 	.else
 	lda MACHINE
@@ -661,9 +725,11 @@ s_skip	dta d'S/SELECT/',ARB+2,d'=SKIP',$FF	; image's font's left arrow)
 s_skip	dta d'S = SKIP',$FF
 	.endif
 	.endif
+	.ifndef SUM8
 s_testing dta d'TESTING BANK ',$FF
 	.endif
-	.ifndef ONE16
+	.endif
+	.if [.not .def ONE16] .and [.not .def R8TEST]
 s_legend dta d'CODE: LONG=BANK, SHORT=BIT (D0=1)',$FF
 s_bank	dta d'BANK ',$FF
 s_dol	dta d' $',$FF
@@ -675,8 +741,9 @@ s_fail	dta d'FAIL'*,$FF
 s_bank4	dta d'BANK 4 $C000-$FFFF  IN STAGE 2',$FF
 s_result dta d'RESULT: ',$FF
 	.ifdef DISK
-s_toggle dta d'T=TONES AND WAIT  ANY OTHER KEY=GO ON',$FF
-s_auto	dta d'LEFT ALONE, IT GOES ON AFTER 3 CODES',$FF
+s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON',$FF	; (stage2.asm's rows)
+s_auto	dta d' OR WAIT 3 CODES',$FF
+s_toggle dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF
 s_own	dta d'OWN RAM $0800-$',$FF
 	.else
 s_toggle dta d'R=RETEST  T=TONES  ANY OTHER KEY=GO ON',$FF
@@ -700,18 +767,23 @@ s_somefail dta d'FAIL: SEE THE CODE'*,$FF
 
 init_rts rts
 
+	.ifndef SUM8
 ; Low-RAM patterns: solid, checkerboard, walking 1, walking 0.
 pats	.byte $00,$FF,$55,$AA
 	.byte $01,$02,$04,$08,$10,$20,$40,$80
 	.byte $FE,$FD,$FB,$F7,$EF,$DF,$BF,$7F
 NPAT	= *-pats
+	.endif
 
 	icl '../common/lib.asm'
-	.ifndef ONE16
-	icl '../common/bits.asm'
-	.ifdef DISK
+	.ifdef R8TEST
 	icl '../common/pagetest.asm'
-DLFETCH	= 1			; (the RAM pieces: the whole loader)
+	icl '../disk/dload.asm'	; (without dfetch, which only the sound piece
+				; calls, for a recording that needs 16K: this
+				; piece is full, its ten bytes are its room)
+	.elseif .not .def ONE16
+	icl '../common/bits.asm'
+	.ifdef SUM8
 	icl '../disk/dload.asm'
 	icl '../disk/ramhand.asm'
 	.endif

@@ -13,7 +13,12 @@ is sectors 1-4 at $0600-$07FF (its loader already in place at $0700); the
 menu piece is 3.75K (30 sectors); the disk error has no status number and
 a steady tone (the page-7 loader must fit 254 bytes); and since 0.16 the
 results page and the final are a piece of their own, `RESULTS`, not the
-ROM piece's (room there for test 1's rule on stable RAM). The executables
+ROM piece's (room there for test 1's rule on stable RAM); since the
+three-ways plan's Task 7 (after v0.16.28) test 1's result is the
+`CONSOLE` piece's, `RAM8` is two pieces (the test, then its summary,
+`SUM8`: 13 pieces in all) and a disk error is tried again by SPACE,
+START or a stick's right (`DISK ERROR. SPACE/START/→=AGAIN`), so every
+piece reads its inputs by the three ways. The executables
 (`.xex`, up to 0.11; gone in 0.12) had their own design,
 `Atari-diag-disk-scope.md` at the tag `v0.11` (that file is now the disk
 set's design). This disk reversed two calls made there: it is a bootable

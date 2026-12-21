@@ -42,7 +42,11 @@
 ; results' piece (XREQ 9: the results page and the final, with test 1's
 ; ROM lines, t_rom.asm's rominfo, but not its readers); the others reach
 ; it by a thunk too (final), so the ROM test's piece has the room for
-; test 1's RAM rule (t_rom.asm's RAMRULE).
+; test 1's RAM rule (t_rom.asm's RAMRULE). T1OUT (the ROM piece) and T1RES
+; (the CONSOLE piece): test 1's result is CONSOLE's, the ROM piece running
+; the test and leaving its page up (system/common.asm's tend; the
+; three-ways plan's Task 7: the ROM piece had no room for a result's reads
+; by INOK, so a key held from switch-on stopped the disk there for good).
 
 	icl '../common/hw.asm'
 	icl '../common/vars.asm'
@@ -105,6 +109,9 @@ NEEDTRUN = 1
 MENUCODE = 1
 RESPAGE	= 1
 	.endif
+	.endif
+	.ifdef T1OUT		; report.asm: no result waits in the boot disk's
+NOPASS	= 1			; ROM piece (test 1's is the CONSOLE piece's)
 	.endif
 	.ifdef WANT_POK		; cart/hello.asm: sampled sound, where there is
 	.ifdef ROM		; room: the cartridge, the boot disk (it fetches
@@ -309,17 +316,16 @@ wm_ok	lda DISPOK		; (a key at the RAM summary: the picture is seen)
 	lda XREQ
 	.ifdef MENUPC
 	bpl wm_m
-	.ifdef INOKS		; (an 8K machine: RAM8 has no room to set INOK,
-	lda RAMTOP		; so it is set here, the held inputs sampled: the
-	cmp #$40		; flow-first plan's Task 19; 16K and up, RAM16's
-	bcs wm_p		; boot did, display.asm's inset)
-	jsr inset
-wm_p
-	.endif
-	jmp trun		; $80: the power-on start
-wm_m	bne wm_t
-	jmp menu		; 0: the menu
+	jmp trun		; $80: the power-on start (INOK is the RAM piece's
+wm_m	bne wm_t		; start test's: RAM8's too since the three-ways
+	jmp menu		; plan's Task 7). 0: the menu
 wm_t
+	.endif
+	.ifdef T1RES		; 10: test 1's result (CONSOLE: the ROM piece ran
+	cmp #XT1RES		; the test, system/common.asm's tend; TEST is
+	bne wm_n1		; still 1, its page on the screen)
+	jmp tendnr
+wm_n1
 	.endif
 	ldx #0			; 1-7: that test (it is in this piece)
 wm_fd	cmp ttests,x
@@ -335,14 +341,17 @@ wm_go	txa
 
 ; The other pieces' tests, the RAM test, the long memory test, the menu,
 ; the results.
-xgo	sta XREQ		; A = 1-9: the piece that has it, at LOAD+6
-	tax
+xgo	sta XREQ		; A = 1-9: the piece that has it, at LOAD+6 (the
+	tax			; ROM piece: and 10, XT1RES, test 1's result)
 	lda tpiece-1,x
 	tax
 	lda #6
 	jmp dchain
 tpiece	.byte P_ROM, P_INPUT, P_CONS, P_PORTS, P_PORTS, P_SOUND, P_VIDEO
 	.byte P_MEM, P_RESULTS
+	.ifdef T1OUT
+	.byte P_CONS
+	.endif
 xram	ldx #P_RAM8		; the RAM piece for this machine, again (its
 	lda RAMTOP		; LOAD+9)
 	cmp #$40
@@ -490,12 +499,6 @@ ch_nk
 DLFETCH	= 1
 	.endif
 	icl '../disk/dload.asm'
-	.ifdef MENUPC		; (INOK on an 8K machine: warm, above)
-	.ifdef INOKS
-	icl '../deadtest/probe.asm'	; (P_GTIA: macros only)
-	icl '../common/inset.asm'
-	.endif
-	.endif
 	.elseif .not .def CHAIN
 	icl '../common/display.asm'
 

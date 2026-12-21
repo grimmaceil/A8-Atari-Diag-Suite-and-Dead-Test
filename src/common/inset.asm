@@ -5,8 +5,9 @@
 ; the dead test's: the three chips' probes, then the sample of every input
 ; held now, each stick by its own port; INSTAT and INOK filled (vars.asm).
 ; From boot.asm after its PIA check, before detect (the PAL flag) and
-; anything that reads an input; and from the boot disk's menu piece at its
-; power-on start on an 8K machine, whose RAM8 has no room (system/main.asm).
+; anything that reads an input (the boot disk: its RAM piece's boot, RAM8's
+; too since the three-ways plan's Task 7; the menu's piece did it for an
+; 8K machine before).
 ; INSTAT's bit 0 the keyboard: POKEY's IRQST reads its idle bits and its
 ; timer 2 runs out (probe.asm's P_POKEYQ and P_TIMER2: C5, the dead test's
 ; rule; POKEY loaded this image, but that proves its serial port, not the

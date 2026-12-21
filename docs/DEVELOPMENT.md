@@ -179,15 +179,20 @@ rebuilt for a disk: the same programs as its banks, each a "piece" loaded
 from the disk when it is needed. Design and reasons:
 [Atari-diag-boot-disk-scope.md](design/Atari-diag-boot-disk-scope.md).
 
-| Piece | Built from | Load | Sectors (0.16) |
+| Piece | Built from | Load | Sectors (0.16, after the three-ways plan's Task 7: 524 of 720) |
 |---|---|---|---|
-| boot | `src/disk/boot.asm`: the RAM piece for this machine (its short check went in the flow-first plan's Task 19: RAM16's and the menu's `inset` sample the held inputs) | $0600-$07FF | 1-4 |
-| RAM8 | tape 1's stage 1 with `DISK` (no ONE16): RAM above it, then its own RAM page by page (`ownram`) | $0900-$1BFF | 38 |
-| RAM16 | tape 1 with `ONE16` and `DISK` (`build_one16(disk=True)`) | $0900-$25FF | 58 |
-| MENU, ROM, INPUT, PORTS, SOUND, VIDEO, CONSOLE | `src/system/main.asm` with `DISK` and the `WANT_*` of each (the menu: `MENUPC`; INPUT test 2, CONSOLE test 3 since the flow-first plan's Task 19, the 12th piece) | $0900, at most $1BFF | 30-38 |
+| boot | `src/disk/boot.asm`: the RAM piece for this machine (its short check went in the flow-first plan's Task 19: the RAM piece's `inset` samples the held inputs) | $0600-$07FF | 1-4 |
+| RAM8 | tape 1's stage 1 with `DISK` (no ONE16; `R8TEST`): the boot, the start test (`inset`), the RAM above it, then its own RAM page by page (`ownram`); then it loads SUM8 | $0900-$1BFF | 38 |
+| RAM16 | tape 1 with `ONE16` and `DISK` (`build_one16(disk=True)`) | $0900-$2BFF | 70 |
+| MENU, ROM, INPUT, PORTS, SOUND, VIDEO, CONSOLE | `src/system/main.asm` with `DISK` and the `WANT_*` of each (the menu: `MENUPC`; INPUT test 2, CONSOLE test 3 since the flow-first plan's Task 19, the 12th piece, and test 1's result since the three-ways plan's Task 7: `T1RES`, the ROM piece `T1OUT`) | $0900, at most $1BFF | 32-38 |
 | HELLO | the recording packed (`build/hello-pak.bin`, `hello_pak`), data | $1C00-$2AFF | 30 |
-| MEM | tape 2 with `BOUNCE`, `CART` and `DISK` | $0800 | 60 |
-| RESULTS | `src/system/main.asm` with `DISK` and `RESPC`: the results page and the final, with test 1's ROM lines (`t_rom.asm`'s `rominfo`, not its readers; `NOXLREPL` as the ROM piece, for the same name numbers) | $0900, at most $1BFF | 34 |
+| MEM | tape 2 with `BOUNCE`, `CART` and `DISK` | $0800 | 72 |
+| RESULTS | `src/system/main.asm` with `DISK` and `RESPC`: the results page and the final, with test 1's ROM lines (`t_rom.asm`'s `rominfo`, not its readers; `NOXLREPL` as the ROM piece, for the same name numbers) | $0900, at most $1BFF | 38 |
+| SUM8 | tape 1's stage 1 with `DISK` and `SUM8`: RAM8's summary (the results screen, the RAM's code, its wait by the three ways, `ramhand`), the 13th piece, since the three-ways plan's Task 7 | $0900-$16FF | 28 |
+
+Every piece reads its inputs by `INOK` and the three ways since the
+three-ways plan's Task 7: [The boot disk: three ways in every
+piece](#the-boot-disk-three-ways-in-every-piece-the-three-ways-plans-task-7).
 
 - Every piece but HELLO has the tape image's 6-byte header (mkatr reads
   its record count and load page) and is entered at LOAD+6 (a RAM piece's
@@ -199,31 +204,34 @@ from the disk when it is needed. Design and reasons:
   offset) and `dfetch` (load and come back: HELLO) set up the OS's SIO
   control block, its VBI vectors and shadow registers, copy the loader to
   page 7 and jump there; it reads the sectors with SIOV, turns the
-  interrupts off and enters the piece. A disk error waits for a key and
+  interrupts off and enters the piece. A disk error waits for SPACE,
+  START or a stick's right (`dl_in`, by the start test's masks) and
   reads the sector again. `build/disktab.asm` (written by
   `tools/mkatr.py`) gives each piece's first sector, count and load page.
   `dsum`: a system piece's own sum, checked at its entry. Each has only
-  what it uses: `DLFETCH` (the RAM pieces, which keep the whole loader,
-  and the sound piece, for HELLO) has `dfetch` and its way back; `DLBOOT`
+  what it uses: `DLFETCH` (RAM16, which keeps the whole loader, and the
+  sound piece, for HELLO) has `dfetch` and its way back; `DLBOOT`
   (the boot: no screen yet, the loader already in place at $0700, one
   way) has no messages, no copy, and none of the screen's or the VBI's
   set-up.
 - No short check (`src/common/stuck.asm`) on the boot disk since the
   flow-first plan's Task 19 (the boot sectors' one read the sticks' fire
   and the PIA's port raw): the held inputs are sampled once their chips
-  answer, by RAM16's boot (`inset`) on 16K and up, by the menu's piece at
-  its power-on start on an 8K machine; the pieces leave `stuck.asm` out
-  (`DISK`).
+  answer, by the RAM piece's boot (`inset`: RAM16's, and RAM8's since
+  the three-ways plan's Task 7; the menu's piece did it for an 8K machine
+  before); the pieces leave `stuck.asm` out (`DISK`).
 - `XREQ` says why a piece was loaded, as on the cartridge (0 the menu, 1-7
-  that test, 8 the long test, 9 the results; $80 the RAM piece's power-on
-  hand-over, `src/disk/ramhand.asm`). In `system/main.asm`, `SPLIT` makes
+  that test, 8 the long test, 9 the results, 10 test 1's result, `XT1RES`:
+  the CONSOLE piece; $80 the RAM piece's power-on hand-over,
+  `src/disk/ramhand.asm`). In `system/main.asm`, `SPLIT` makes
   the tests of other pieces thunks (`xgo`, `tpiece`); the menu screen and
   the power-on start are only in the menu's piece (`MENUCODE`,
   `NEEDTRUN`), the results page and the final only in the results' piece
   (`RESPC`: `RESPAGE`, and `ROMLINES` for test 1's lines; the others'
   `final` is a thunk, `XFINAL`). Up to 0.15 they were in the ROM test's
   piece; 0.16 moved them out to make room there for test 1's RAM rule
-  (below): the ROM piece keeps `partial` for test 1's own yellow.
+  (below), and the three-ways plan's Task 7 test 1's own result too
+  (`tresult`, `tshow`, `tline`, `partial`: the CONSOLE piece's).
 - `build_disk` builds every piece twice: the layout table's size is
   fixed, so the second round, with the real table, settles it; then the
   sums (`mkatr.patch_piece`) and the image.
@@ -5389,8 +5397,10 @@ reach (no test 1, and no final with the RAM's results: `XFINAL` or no
 cartridge's bank 2 and test 2's bank, the boot disk's MENU, INPUT,
 PORTS, SOUND and VIDEO, the 8K and 16K tapes without test 1); and
 `V16CODES`, an image or piece with no room (`diag-8k-02-rom`,
-`diag-8k-memtest`, the boot disk's RAM8 and ROM: ROM has 3 bytes free
-and the new codes take 112 more), v0.16's code byte for byte (a bank's
+`diag-8k-memtest`, the boot disk's RAM8, whose only code since the
+three-ways plan's Task 7 is its own bad load's: 11 bytes free, the new
+codes take 112; its summary, SUM8, and test 1's result, CONSOLE, play
+the new ones, and the ROM piece is `RPDOOM`), v0.16's code byte for byte (a bank's
 bits one item, counts straight, 0.8 s between groups, no marker, every
 item a round, the pass beeps straight). The boot disk's RESULTS has
 the room (464 bytes free after them), so it plays the new codes: on
@@ -5556,9 +5566,9 @@ the disk version".
   on an 8K machine; the boot disk's pieces carry the byte in their shared
   page ($0800). Not in the images with no room (`NOINOK`: `diag-8k-01-ram`
   and its part 2, `-02-rom`, `-03-input`, `-04-ports`, `-06-video`,
-  `diag-8k-memtest`, their disk-set copies, the boot disk's RAM8 and ROM
-  pieces), which read as before: the three-ways plan's Tasks 7-8 make
-  that room (Task 6 made the cartridge's long memory test's).
+  `diag-8k-memtest`, their disk-set copies), which read as before: the
+  three-ways plan's Task 8 makes that room (Task 6 made the cartridge's
+  long memory test's, Task 7 the boot disk's RAM8's and ROM piece's).
 - **The sample** (`insamp.asm`, shared by `inboot` and `inset`), two
   steps over one look (`ib_look`: the groups down now, by `INOK`'s bits).
   **The wait** (ruling T2b-3): until every input looked at is up, at most
@@ -5678,9 +5688,9 @@ place in the page kept) and `deadtest.py --static` pass.
 
 Spec: `docs/superpowers/specs/2026-12-19-three-ways-design.md` (its one
 table). Every INOK image (`INOKS`) reads its prompts through one routine,
-`report.asm`'s `rdfn`; NOINOK images (the 8K tapes, the boot disk's RAM8
-and ROM pieces, the cartridge's memory test) keep v0.16's `inputs` and
-`joyc`, byte for byte, for the plan's Tasks 6-8.
+`report.asm`'s `rdfn`; NOINOK images (the 8K tapes; until Tasks 6 and 7
+the cartridge's memory test and the boot disk's RAM8 and ROM pieces) keep
+v0.16's `inputs` and `joyc`, byte for byte, for the plan's Task 8.
 
 - **`rdfn`** (X: the prompt's kind, `defs.asm`'s `KD_*`; A: the functions,
   Z set none). Bit 0: START, right, the kind's first key (go on, yes, the
@@ -6161,6 +6171,104 @@ PIA's read-back (`3w-D10-noalias-piaout`), without `P_POKEYQ`
 `judge`'s `off` no longer counts the dead test's own hand-over against a
 suite prompt of the cartridge's image (it failed every flash check
 there; none had been run).
+
+### The boot disk: three ways in every piece (the three-ways plan's Task 7)
+
+Up to here two pieces read raw (`NOINOK`: RAM8, 0 bytes free, and ROM, 65
+of the 173 `INOK`'s reads take), and the page-7 loader's retry had no
+stick way (0 bytes free in its longest copy). So a key, START or SELECT
+held from switch-on, or GTIA out on a 400/800 (its bus reads the console
+keys down), stopped the disk for good at test 1's result (the flow-first
+plan's Task 19's review, I1): the ROM piece's `waitrel` never saw them
+up. Room by moving code, no tested code shaved:
+
+- **Test 1's result is the CONSOLE piece's** (Task 19's costed option
+  (a)). The ROM piece (`T1OUT`) runs the test and leaves its page up; its
+  `tend`/`tendnr` set `MRUN` and load CONSOLE with `XREQ` 10 (`XT1RES`;
+  `tpiece`'s tenth entry). CONSOLE (`T1RES`) comes to `tendnr` from its
+  `warm` (TEST 1, `TIDX` and `MRUN` as the ROM piece left them in the
+  results page) and does the rest: `tnextv`, the menu's line, `tresult`
+  with test 1's branch (`ROMHAVE`'s bits, `partial`), `tline`'s `NOT
+  JUDGED`, the codes for test 1's items (it is no longer `RPDOOM`). It has
+  `ROMHAVE` and the `RH_*` bits by hand (`common.asm`, under `T1RES`):
+  `build.py`'s `t1_same` stops the build if they differ from the ROM
+  piece's (`T1RESULT`). The ROM piece has no result's code at all
+  (`tresult`, `tshow`, `tline`, `partial`, their strings; `NOPASS`:
+  `report.asm`'s `pass`; `RPDOOM`: its report is only its own sum's
+  fault, so no code's code and no `run`; `redraw` is `scr_on`), reads by
+  `INOK`, and with 702 bytes free takes what it lacked: `NOSPKERR`,
+  `NOCRUMB`, `NOPBCHK` and `V16CODES` are gone (its chain to CONSOLE
+  happens by itself now, so its port B write needed the check: the
+  `pb-safe-disk-*` window reaches it). `NOXLREPL` stays: RESULTS shows
+  the same name numbers and has no room for the names.
+  One load more in every run of test 1: ROM (34 sectors), CONSOLE (34),
+  then MENU (32); `LOADING...` under test 1's page, about 3.7 s at the
+  simulator's 0.11 s a sector. Test 1's own result plays the new codes
+  now (the marker, two long, the item), as the final's always did.
+- **RAM8 is two pieces.** `tape1/main.asm` with `DISK` and no `ONE16` is
+  `R8TEST`: the boot with `inset` (the start test, where RAM16's is: the
+  menu's piece no longer runs it for an 8K machine), the RAM test, with
+  `skipchk` by `rdfn` (S, SELECT, left), and `ownram`, which looks for the
+  skip after each page too (the 8K machine's bank test is over within a
+  second of its screen: a tap after the text was never taken); then
+  `tosum` loads piece 13, SUM8 (the same source with `SUM8`): `r8sum`
+  checks its own sum (`dsum`), goes straight to `ramhand` after a skip
+  (`SKIPRAM`), else shows `results` (rows 22-23 as stage 2's summary: the
+  three ways) and plays `pass` or `report` by `hold`, then `ramhand` to
+  the menu's piece. Everything it shows is in the results page ($0800);
+  `R8TOP` is `R8TEST`'s `TSTART` (`build.py`, from its labels) for the
+  `OWN RAM` line. The pages SUM8 lies in are tested by `ownram` before it
+  loads; a fault there fails its sum (`LOADERR`: one long and the
+  closer), as one in RAM8's own code always did. `R8TEST` has no `pass`
+  (`NOPASS`) and no `dfetch` (only the sound piece fetches, and "hello"
+  needs 16K), keeps `V16CODES` (only its own bad load's code is left to
+  it) and has the loader's port B check now: 11 bytes free in the release
+  build (the `FAST` one, without the $55/$AA pass, has 24). SUM8 plays the
+  new codes.
+- **The loader's retry** (`dload.asm`'s `dl_in`): SPACE, START, a stick's
+  right; fire and the other keys do nothing. Page 7 got its room from the
+  OS's control block: `dchain` puts the piece's first sector and page
+  straight into `DAUX1` and `DBUFLO` and the loader steps them there
+  (SIOV changes only `DSTATS`), so page 7's own copies and their four
+  stores a sector are gone (28 bytes). START and right count as a new
+  press (`dl_fup`), SPACE while held. Each way is gated by a mask ORed
+  into its read, all ones a way never down: `DLOKK` (the key's code, $21
+  or $FF), `DLOKC` (CONSOL: $FE or $FF), `DLOKS` (PORTA: bits 3 and 7
+  clear for a trusted port's right), three bytes of the results page
+  (`vars.asm`: `AIABAD`'s entries 11-13) that the start test makes from
+  `INSTAT` once (`insamp.asm`, `DISK`: RAM8's, RAM16's and MEM's boot),
+  so `dchain` no longer makes `dl_okc` and `dl_okk` in every piece (17
+  bytes less a piece: VIDEO 4 to 25 free, with the 13th piece's four
+  table bytes paid). Not in page 7: test 1's CRC table and test 7's
+  players lie there between loads. The boot's own loader (`DLBOOT`: no
+  start test yet) and the disk set's read the three raw. With no way
+  left nothing tries the sector again, as before (Task 19's M1: page 7
+  has 9 bytes free in its longest copy; reading `INOK` there would take
+  7).
+
+Rooms (bytes free, before and after): RAM8 0 / 11; SUM8 new, 181 to its
+page's end ($0900-$16FF); MENU 337 / 831; ROM 65 / 702; RESULTS 132 /
+153; INPUT 417 / 438; CONSOLE 950 / 665; PORTS 477 / 498; SOUND 627 /
+648; VIDEO 4 / 25; page 7 (longest copy) 0 / 9. The disk: 502 to 524
+sectors of 720. The tapes, the cartridge, the standalone and the ROM map
+build byte for byte as before; the disk set's two two-program disks
+change in their boot sectors (the loader).
+
+Checks (`tools/disktest.py`): `si-disk-stuck`, `-key`, `-select` (each
+`-xl` too) require the menu after the held input's other way at test 1's
+result; `si-disk-nogtia-800` the 400/800's run to the results page with
+GTIA out; `si-disk8-sheld` an 8K machine's S held from switch-on (a key
+held, never the skip); `si-disk-err-keyheld` (SPACE held),
+`si-disk-err-nogtia` and `si-disk-err-wornstick` the retry's three
+masks; `3w-start-diskram8` looks at 30 s (RAM8's own start test); the
+generated `3w-S1.diskram8-*`, `3w-S2.diskram8-*`, `3w-S4.disk-*` and
+`3w-S17-*` each way of each function. `controls.py`'s boot disk walks
+run with real OS ROMs now (`XL3`; the 400/800's rev B), as the
+cartridge's: test 1 passes there, so its result is the charge and the
+wait; on `sim.py`'s stand-in ROM it failed, and the flash's tap landed in
+the fault's long code, where it is kept for the code's end (ruling
+T3-1), never within the judge's second. Test 1's result comes 3.6 s
+later (the CONSOLE piece's load: `t1-stable`'s from 42.8 s, `T1Q` 44).
 
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
@@ -6879,14 +6987,17 @@ against the bytes MADS shows), and from the bytes the show bank's
   and `NOSHORT`. It builds with `BAREVC` too: no room for the counted
   sweep (D3's FX3), so the old one stays there (`diag-8k-03-input` did
   until the flow-first plan's Task 19: its frames counted now).
-  The boot disk's RAM8 ($0900-$1BFF, 12 bytes left) and the page-7
-  loader (the RAM pieces' copy, `DLFETCH`, 249 of its 254 bytes since the
-  signals' Task 16b's speaker tone) are close too. Five 8K images and
-  RAM8 have no room for D3's FX9 (`PIACHK`, about 190 bytes: `build.py`'s
+  The boot disk's RAM8 ($0900-$1BFF, 11 bytes left after the three-ways
+  plan's Task 7 moved its summary out and its start test in: the next
+  room there is `ownram` and `pagetest.asm`, 266 bytes, into SUM8), its
+  VIDEO piece (25) and the page-7 loader (the longest copy, `DLFETCH`:
+  RAM16's and SOUND's, 245 of its 254 bytes) are close too. Five 8K
+  images and RAM8 have no room for D3's FX9 (`PIACHK`, about 190 bytes: `build.py`'s
   `NOPIA`); the cartridge's long memory test is built without it (two
   banks now, so room is no longer why: its PIA-bad end, R72, was never
   the cartridge's, and its sticks go by its suite's status, `INSTKP`); the
-  boot disk's ROM piece has 3 bytes left (`V16CODES`, `NOSPKERR`).
+  boot disk's ROM piece has 702 bytes free since the three-ways plan's
+  Task 7 (test 1's result is CONSOLE's; `NOXLREPL` is all it keeps).
   `diag-8k-01-ram` (14 bytes left), `diag-8k-02-rom` (23) and
   `diag-8k-memtest` (7) have no room for the chirp's ticks on the
   speaker (`NOTICKS`, 24 bytes).
@@ -6935,7 +7046,7 @@ These came from the author's direction over the sessions:
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
 | `src/common/signals.txt` | the signals: every sound and colour, and every code, one row each; the tone tables and the checks' expectations are made from it (see [The signals file](#the-signals-file)) |
 | `src/common/romtab.asm` | the known ROMs' CRC32s and names (test 1 and the dead test), from `roms.txt` |
-| `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over (`ramhand.asm`); the disk set's two-program boot (`setboot.asm`) |
+| `src/disk/` | the boot disk's boot sectors (`boot.asm`), loader (`dload.asm`) and the RAM pieces' hand-over to the menu's piece (`ramhand.asm`: RAM16's stage 2 and SUM8, RAM8's summary); the disk set's two-program boot (`setboot.asm`) |
 | `src/basic/` | BASCRC: the BASIC listing and the machine code (its disk's boot, and its executable) |
 | `tools/` | `build.py`, `mkcas.py`, `mkcar.py`, `mkatr.py` (the disks), `mkbasic.py`, `mkhello.py`, `sim.py`, `controls.py` ([the three ways' checks](#the-three-ways-checks-toolscontrolspy)), `antic.py` (the simulator's picture of a screen with more than text: test 7's modes page), `cycles.py` (`sim.py --cycles`: the 6502 and ANTIC cycle by cycle, the cycle trace's writer and reader, and the lockstep's pipe to the A8PicoCart fork's bus sim, `sim.py --pico`, see [Cycle-exact mode](#cycle-exact-mode)), `cyclestest.py` (its checks), `cosimproof.py` and `cosimtable.py` (the lockstep run against the A8PicoCart fork's hardware log, row by row, on the bench, and its table: [the proof](#cycle-exact-mode)), `cyclecompare.py` (two cycle traces compared cycle for cycle) and `ghdl/` (the MiSTer fault core's cycle dump in GHDL and its runs on a bench server: the cross-check `sim.py --cycles` was held against; its two `.vhd` files, `tb_cycledump.vhd` and `cyc_probe_pkg.vhd`, are derived from Mark Watson's Atari800 core and are under his terms, non-commercial use only, not the MIT license: `LICENSE` has his notice), `disktest.py` (the boot disk's checks), `carttest.py` (a cartridge over RAM, the slot read, the long test's fixes), `deadtest.py` (the dead test's checks), `rommaptest.py` (the ROM map's), `suitepool.py` (the suites' checks several at once), `allsuites.py` (every suite at once), `simpool.py` and `simremote.py` (the bench's shared slots, here and on other machines), `bench.py` (the suites on the bench's hub), `mkfont.py`, `mkdtext.py`, `mkromid.py` (the ROM list's tables), `mkrread.py` (the ROM phase's read banks), `mksignals.py` (the tone tables and the checks' expectations, from `signals.txt`), `mkvoice.py` (the words' recordings, Kokoro's: outside the build), `mkwords.py` (the words' bytes), `docshots.py`, `gen_kbmap.py` |
 | `cassettes/`, `disks/` (the boot disk, the 16k memtest's, BASCRC's), `disk-set/` (the 8k tapes as disks), `carts/` | the release files |

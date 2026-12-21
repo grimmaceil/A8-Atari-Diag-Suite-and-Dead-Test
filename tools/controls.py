@@ -305,14 +305,18 @@ WALKS = {
        for d, s in menu(BOOT, '2345678').items()},
     'ctl': ('carttest', 'diag-controls.cas', [], T2 + RES(2, False) + T4 + RES(4, False) + T5 + END),
     '16kmem': ('carttest', 'diag-16k-memtest.cas', [], MEM),
-    # the boot disk (FAST: disktest's real_disk), 16K and up, and an 8K machine's RAM piece
-    **{f'disk{d}': ('disktest', 'diag-disk-fast.atr', ['--xl'], s)
+    # the boot disk (FAST: disktest's real_disk), 16K and up, and an 8K machine's RAM piece.
+    # With real OS ROMs (XL3; the 400/800's rev B NTSC) since the three-ways plan's Task 7,
+    # as the cartridge's walks: test 1 passes, its result the charge and the wait. On
+    # sim.py's stand-in ROM it fails, and a tap of the flash's way as a fault's long code
+    # plays is kept and taken at the code's end (ruling T3-1), not within the judge's second
+    **{f'disk{d}': ('disktest', 'diag-disk-fast.atr', XL3, s)
        for d, s in menu(BOOT, '234567890', T6H, [('S16', 'END AFTER PASS', 'on'),
                                                  ('S5', '##summary#', 'on', 90),
                                                  ('S6', '##menu#', None, 60)]).items()},
-    'diskram8': ('disktest', 'diag-disk-fast.atr', ['--ram', '0x2000'],
+    'diskram8': ('disktest', 'diag-disk-fast.atr', ['--ram', '0x2000', '--osrom', '@0E86D61D'],
                  [('S1', 'SKIP', None), ('S2', 'RESULT:', 'on'), ('S4', 'TEST 1 ', None, 60)]),
-    'diskerr': ('disktest', 'diag-disk-fast.atr', ['--xl', '--diskerr', '@MENU:1'],
+    'diskerr': ('disktest', 'diag-disk-fast.atr', XL3 + ['--diskerr', '@MENU:1'],
                 [('S2', '##summary#', 'on', 90), ('S17', 'DISK ERROR', 'on', 60),
                  ('S4', 'TEST 1 ', None, 60)]),
     # the disk set: the 8K tapes' steps
@@ -752,7 +756,8 @@ HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^
 STARTS = {'8k05': ('diag-8k-05-sound', 10), '16k01': ('diag-16k-01-ram', 10),
           '16k02': ('diag-16k-02-system', 10), '16k03': ('diag-16k-03-hello', 10),
           '32k': ('diag-32k-xl-xe', 12), 'ctl': ('diag-controls', 10), '16kmem': ('diag-16k-memtest', 10),
-          'disk': (None, 30), 'diskram8': (None, 140),      # (an 8K machine: the menu piece's)
+          'disk': (None, 30), 'diskram8': (None, 30),       # (an 8K machine: RAM8's own since the
+          #   three-ways plan's Task 7, its summary still up at 30 s; the menu piece's, 140 s, before)
           'd8k05': ('dset-sound16', 40), 'd16kmem': ('diag-16k-memtest', 40)}
 
 

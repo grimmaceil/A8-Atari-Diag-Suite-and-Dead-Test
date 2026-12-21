@@ -25,6 +25,15 @@ ROMHAVE	= T3D+$1C		; there, for putpass (RH_SK: the count skipped).
 RH_NP	= $20			; build.py stops the build if the banks' differ
 	.endif			; (and RH_NP, t_rom.asm's: final)
 	.endif
+	.ifdef T1RES		; the boot disk's CONSOLE piece: test 1's result is
+ROMHAVE	= T3D+$17		; here (the three-ways plan's Task 7: the ROM piece,
+RH_NJ	= $80			; which ran it and left its page on the screen, had
+RH_NT	= $40			; no room for a result's reads by INOK), with
+RH_SK	= $01			; t_rom.asm's ROMHAVE and its bits, which tresult
+RH_NP	= $20			; and tline go by (the ROM piece's, NOXLREPL's
+RAMRULE	= 1			; place: build.py's t1_same stops the build if the
+T1PART	= 1			; pieces' differ), and its RAMRULE and T1PART (the
+	.endif			; RAM test in this load: a result NOT JUDGED)
 TSCR	= T3D+$20		; $20-$5F: scratch, each test its own use
 	.ifdef ROM		; L0PART: line 0 (the RAM test's, RAM8) can name a
 L0PART	= 1			; part bad with the RAM passed: the cartridge's
@@ -78,11 +87,21 @@ tst_nt	stx MNT
 ; tend: the end of a test: its result, then the next one on the list (from
 ; the menu: back to the menu, the next test highlighted). tendnr: the same,
 ; the test not counted as run (test 1 after a RAM fault: t_rom.asm).
+; T1OUT (the boot disk's ROM piece, the three-ways plan's Task 7): test 1's
+; page stays on the screen and its result is the CONSOLE piece's (T1RES:
+; loaded with XREQ XT1RES, its warm comes to tendnr with TEST, TIDX and
+; MRUN as they are left here, in the results page); the ROM piece has no
+; result's code at all (tresult, tshow, tline, partial; report.asm's pass).
 tend	ldx TEST		; (run: its line says PASS or FAIL, not SKIPPED)
 	lda bitn-1,x
 	ora MRUN
 	sta MRUN
-tendnr	jsr tnextv
+tendnr
+	.ifdef T1OUT
+	lda #XT1RES
+	jmp xgo
+	.else
+	jsr tnextv
 	.ifdef MENU
 	lda MMODE
 	bne te_x
@@ -94,7 +113,9 @@ tendnr	jsr tnextv
 te_x
 	.endif
 	jmp tresult
+	.endif
 
+	.ifndef T1OUT		; (test 1 has no X)
 ; tskip: leave test TEST without a result (X): on to the next test
 ; when running them all (or without a menu), else back to the menu.
 tskip
@@ -111,6 +132,7 @@ tskip
 tk_go
 	.endif
 	jmp (NEXTVEC)
+	.endif
 	.endif
 
 	.ifndef MENU
@@ -445,7 +467,8 @@ ynoff
 yf_x	rts
 	.endif
 
-	.ifndef RESPC		; (the results piece runs no test: tsend's)
+	.if [.not .def RESPC] .and [.not .def T1OUT]	; (the results piece
+				; runs no test: tsend's; T1OUT: tend, above)
 ; tresult: the end of test TEST. A pass gives the charge and goes on after
 ; ~2 s (OPTION holds it). A fail: report.asm's doom and a steady red border,
 ; waiting for START, a key or fire; the ROM test plays its code too. Only
@@ -465,7 +488,7 @@ tr_nl
 	ldx TEST
 	lda BADMASK,x
 	bne tr_fail
-	.ifdef WANT_ROM
+	.if [.def WANT_ROM] .or [.def T1RES]
 	cpx #1			; the ROMs: a pass waits too, to read the sums
 	bne tr_ps
 	stx ENDING		; (report.asm's pass: no going on by itself)
@@ -540,6 +563,9 @@ tp_x	rts
 ; tshow: the result lines of test TEST on rows 21-23 (the test's own screen
 ; stays above). Also scrtoggle's redraw. A tape without a menu, at its end
 ; (ENDING 2): every test's line and what to load next (tsend).
+	.ifdef T1OUT		; (no result here: the screen back, blank, for
+redraw	= scr_on		; this piece's own sum's fault)
+	.else
 tshow
 	.ifdef RESPAGE
 	lda TEST		; 8: past the last test, the results
@@ -728,6 +754,7 @@ pi_nx	inx
 	rts
 
 redraw	= tshow			; scrtoggle's text screen
+	.endif
 
 ; ---------------------------------------------------------------------------
 	.ifndef XFINAL
@@ -818,10 +845,13 @@ fi_bad	jmp report
 
 	.ifndef XFINAL		; partial: final's, and test 1's own result's
 HASPART	= 1			; (tresult, RAMRULE), also where final is in
-	.elseif .def RAMRULE	; another piece (the boot disk's ROM piece); the
-HASPART	= 1			; cartridge's test banks and the boot disk's
-	.elseif .def NTTST	; pieces too: a test NOT TESTED (tresult, the
-HASPART	= 1			; flow-first plan's Tasks 18, 19)
+	.elseif .def T1OUT	; another piece (the boot disk's CONSOLE piece,
+				; T1RES; not its ROM piece, T1OUT: no result
+				; there); the cartridge's test banks and the boot
+	.elseif .def RAMRULE	; disk's pieces too: a test NOT TESTED (tresult,
+HASPART	= 1			; the flow-first plan's Tasks 18, 19)
+	.elseif .def NTTST
+HASPART	= 1
 	.endif
 	.ifdef HASPART
 ; partial: none failed, but not every test ran: "not complete", steady
@@ -1738,11 +1768,17 @@ s_cartway dta d'CART IN WAY',$FF
 	.endif
 	.endif
 	.endif
+	.ifdef T1RES		; (tline's, test 1's: t_rom.asm's in the ROM piece)
+s_nj	dta d'NOT JUDGED: RAM FAULT',$FF
+	.endif
+	.ifndef T1OUT		; (a result's: none in the boot disk's ROM piece)
 s_test	dta d'TEST ',$FF
 s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
 s_items	dta d', ITEMS',$FF
-	.ifdef INOKS		; the three ways (the three-ways plan): a result
+	.endif
+	.ifdef T1OUT
+	.elseif .def INOKS	; the three ways (the three-ways plan): a result
 s_goon	dta d'SPACE/START/',AR_RT,d'=GO ON',$FF	; goes on (row 22), the tones
 s_tfl	dta d'T/SELECT/',AR_DN,d'=TONES  F/OPTION/',AR_UP,d'=FLASH',$FF	; and the
 	.ifndef MENU		; flash (23); an end's test again (22)

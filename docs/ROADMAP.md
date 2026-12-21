@@ -268,7 +268,7 @@ Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test scr
 - the chirp's ticks, the typing's clicks and the loaders' tones on the console speaker too;
 - **v0.16's sounds are kept:** `python tools/build.py --signals v16` (or `--signal NAME=v16` for one: `closer`, `doomgap`, `passbeep`, `notcomplete`, `chipcodes`, `grouping`, `bank1noram`, `final`).
 
-The exact codes are the guide's "The beep code" tables, made from the file. Images with no room keep v0.16's sounds, and `build.py` prints which: `diag-8k-03-input` keeps the chirp for "not complete"; the 8K tapes and the boot disk's RAM8 and ROM pieces keep v0.16's codes; some 8K tapes have no speaker ticks.
+The exact codes are the guide's "The beep code" tables, made from the file. Images with no room keep v0.16's sounds, and `build.py` prints which: `diag-8k-03-input` keeps the chirp for "not complete"; the 8K tapes keep v0.16's codes (the boot disk's RAM8 and ROM pieces did until the three-ways plan's Task 7: only RAM8's own bad load still does); some 8K tapes have no speaker ticks.
 
 **Next: the listening checkpoint (Task 16c), then Tasks 17-20.** Mike listens on the MiSTer with the new cartridge (each also with Chip fault "POKEY out", which leaves the console speaker alone):
 

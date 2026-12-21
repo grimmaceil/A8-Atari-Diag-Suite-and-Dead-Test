@@ -62,8 +62,10 @@ RPNOTE	= 1
 	.elseif .def SYSCODES	; the system tests: partial, where it is in
 	.ifndef XFINAL		; this program (system/common.asm's HASPART:
 RPNOTE	= 1			; the cartridge's test banks too, a test NOT
-	.elseif .def RAMRULE	; TESTED, the flow-first plan's Task 18; a
-RPNOTE	= 1			; tape's or disk's, its Task 19)
+	.elseif .def T1OUT	; TESTED, the flow-first plan's Task 18; a
+				; tape's or disk's, its Task 19; not the boot
+	.elseif .def RAMRULE	; disk's ROM piece, T1OUT: no result there)
+RPNOTE	= 1
 	.elseif .def NTTST	; (system/main.asm)
 RPNOTE	= 1
 	.endif
@@ -85,10 +87,15 @@ RPNOTE	= 1
 ; and no final with the RAM's results: XFINAL, or no RAM8): the doom alone
 ; (row 32), the codes' own code not assembled (each format carries only
 ; code it can run). Its pass still plays its beeps in fours (run).
+; The boot disk's test 1 (the three-ways plan's Task 7): its result is the
+; CONSOLE piece's (T1RES: test 1's codes there, with test 3), not the ROM
+; piece's (T1OUT: the doom alone, for its own sum's fault).
 	.ifndef V16CODES
 	.ifdef RPSYS
 	.ifndef SHLIB
-	.ifndef WANT_ROM
+	.ifdef T1OUT
+RPDOOM	= 1
+	.elseif [.not .def WANT_ROM] .and [.not .def T1RES]
 	.ifndef RAM8
 RPDOOM	= 1
 	.elseif .def XFINAL
@@ -696,6 +703,8 @@ rp_rep	jmp rp_top
 ; signals.txt says both (none: not waited; grouping.v16 g3 0.2 s, counts
 ; straight). Returns via RET3: report's items and pass call it (the
 ; count in RNUM, not A: NCALL takes A).
+	.if [.not .def RPDOOM] .or [.not .def NOPASS]	; (neither codes nor a
+				; pass: nothing calls it)
 run	lda RNUM
 	and #$7F
 	sta RCNT
@@ -720,6 +729,7 @@ rn_end	bit RNUM
 	WAITLN SG_SU_GSL
 	.endif
 rn_x	jmp (RET3)
+	.endif
 	.endif
 
 ; rpkey: the controls, after a tone (JSR: only once STACKOK is set). A
@@ -758,6 +768,10 @@ rq_x	rts
 ; goes on (the continue vector; at the end of a tape: the tones again).
 ; AUTON set (the RAM summary where the ROM test follows): after that many
 ; rounds it goes on by itself, as report does; a press first stops the count.
+; NOPASS: a piece where no result waits (the boot disk's RAM8's test piece,
+; whose summary is another piece's, and its ROM piece, whose result is the
+; CONSOLE piece's: the three-ways plan's Task 7) has none.
+	.ifndef NOPASS
 pass	lda #C_GREEN
 	sta COLBK
 	jsr arm
@@ -821,6 +835,7 @@ pa_ch
 	beq pa_top
 	.endif
 	jmp pass
+	.endif
 
 	.ifdef CARTRAM
 ; cartend: no fault found, but a cartridge sat over the RAM (CARTIN), so 8K

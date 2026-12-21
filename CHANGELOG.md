@@ -7,6 +7,43 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The boot disk takes the three ways in every part** (the three-ways
+    plan's Task 7, built after v0.16.28, not yet deployed).
+    - A key or button held from switch-on never stops it: up to v0.16.28
+      the boot disk stopped for good at test 1's result with a key, START
+      or SELECT held (and on a 400/800 with GTIA out), right after its RAM
+      test had said `HELD:` and dropped it. Test 1's result now takes the
+      three ways like every other result: SPACE, START or a stick's right
+      goes on, T, SELECT or down the tones, F, OPTION or up the flashes,
+      each only while its chip answers. It loads as a part of its own after
+      the test (`LOADING...` under test 1's page, a few seconds more in
+      every run of test 1), and plays the newer codes (the marker, two
+      long beeps, the item's number), as the final result did.
+    - An 8K machine: the RAM test starts with the input test every other
+      start has (the chips asked, the held inputs sampled, `HELD:` on row
+      21: the menu did that before, after the RAM test), S, SELECT or a
+      stick's left skips it (a tap after its screen showed was not taken
+      before; S held from switch-on is a key held now, not the skip), and
+      its summary takes the three ways (`SPACE/START/→=GO ON OR WAIT 3
+      CODES`, `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`), with the newer
+      codes. The summary is a part of its own, loaded after the test (a
+      few seconds).
+    - A sector that won't read: SPACE, START or a stick's right reads it
+      again (`DISK ERROR. SPACE/START/→=AGAIN`), either port's stick, each
+      only while its chip answers and unless held at switch-on; fire and
+      the other keys do nothing (before: any key, START or fire, no stick).
+      The disk set's two-program disks (sound, memory test) take the same
+      three, read as they are.
+    - The ROM test's part has room again: its test 1 paints the OS's crumb
+      while it reads, its loader plays the sector tone on the speaker too
+      and checks port B before it writes it (as does the 8K machine's RAM
+      test's).
+    - Inside: 13 pieces (SUM8, RAM8's summary), 524 of 720 sectors (502);
+      test 1's result in the CONSOLE piece (`XREQ` 10); the loader keeps
+      its sector and buffer in the OS's control block, its retry's three
+      masks in the results page, made once by the start test; no piece of
+      the boot disk is `NOINOK`. The tapes, the cartridge and the
+      standalone are byte for byte as before.
   - **The cartridge's long memory test and the 8K standalone dead test
     take the three ways** (the three-ways plan's Task 6, built after
     v0.16.28, not yet deployed).

@@ -1823,32 +1823,40 @@ def build_disk(fast, out=None):
         mads('system', 'main.asm', BUILD / f'disk-{name.lower()}', dict(sysd, **want))
         return BUILD / f'disk-{name.lower()}.bin'
     def pieces():
-        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1,  # (no
-                                                            V16CODES=1,    # PIACHK, nor the new
-                                                            NOPBCHK=1,     # codes, nor the
-                                                            NOINOK=1))     # loader's port B check,
-        return {'RAM8': BUILD / 'disk-ram8.bin',                           # nor INOK: no room)
+        # RAM8, the 8K machine's RAM piece, in two (the three-ways plan's Task 7: one had
+        # no room for the start test, inset, and the three ways' reads): RAM8 the boot and
+        # the tests (tape1/main.asm's R8TEST; no PIACHK, nor the new codes for its own
+        # bad load: no room, 11 bytes free), which loads SUM8, its summary (the results
+        # screen, the RAM's code, the wait by the three ways, the hand-over to MENU; R8TOP:
+        # RAM8's TSTART, for the summary's OWN RAM line)
+        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1, V16CODES=1))
+        mads('tape1', 'main.asm', BUILD / 'disk-sum8',
+             dict(f, DISK=1, SUM8=1, R8TOP=labels(BUILD / 'disk-ram8.lab')['TSTART']))
+        return {'RAM8': BUILD / 'disk-ram8.bin', 'SUM8': BUILD / 'disk-sum8.bin',
                 'RAM16': build_one16('disk-ram16', dict(f, **PIA, DISK=1), '',
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
-                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (8K: no room for the
-                              V16CODES=1, NOSPKERR=1,   # XL/XE replacements' names, nor
-                              NOCRUMB=1, NOPBCHK=1,     # INOK's reads, 173 bytes for 69,
-                              NOINOK=1),                # nor the new codes: 3 bytes free; they
-                                                        # take 112 more; nor its loader's
-                                                        # low tone on the speaker, 9; nor
-                                                        # test 1's crumb, 5; nor the
-                                                        # loader's port B check, 8)
+                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (T1OUT: test 1's result
+                              T1OUT=1),                 # is CONSOLE's, T1RES, the three-ways
+                                                        # plan's Task 7: with it here the piece
+                                                        # had no room for INOK's reads, 173
+                                                        # bytes for 65, and a key held from
+                                                        # switch-on stopped the disk at test
+                                                        # 1's result. So it has the room for
+                                                        # what it lacked: its loader's low
+                                                        # tone on the speaker and port B
+                                                        # check, test 1's crumb. NOXLREPL: no
+                                                        # XL/XE replacements' names, as the
+                                                        # RESULTS piece, which has no room
+                                                        # for them: the same name numbers)
                 'RESULTS': system('RESULTS', RESPC=1, NOXLREPL=1),  # (test 1's name
-                                                        # numbers: the ROM piece's. The new
-                                                        # codes: it has the room, so test 1's
-                                                        # own result, ROM's, and the final's
-                                                        # differ on the boot disk)
+                                                        # numbers: the ROM piece's)
                 'INPUT': system('INPUT', WANT_KB=1),
-                'CONSOLE': system('CONSOLE', WANT_CON=1),   # (test 3: out of INPUT, the
-                                                        # flow-first plan's Task 19: its
+                'CONSOLE': system('CONSOLE', WANT_CON=1, T1RES=1),  # (test 3: out of INPUT,
+                                                        # the flow-first plan's Task 19: its
                                                         # INOK reads with test 2 took 142
-                                                        # bytes more than it had)
+                                                        # bytes more than it had; and test
+                                                        # 1's result, with the new codes)
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),
                 'VIDEO': system('VIDEO', WANT_GTIA=1),
@@ -1866,6 +1874,7 @@ def build_disk(fast, out=None):
         if n != 'HELLO':
             mkatr.patch_piece(b, b.with_suffix('.lab'))
     t1_same(BUILD / 'disk-rom.lab', BUILD / 'disk-results.lab')
+    t1_same(BUILD / 'disk-rom.lab', BUILD / 'disk-console.lab', T1RESULT)
     return make_disk(out, bins)
 
 
@@ -1876,16 +1885,22 @@ T1SHARED = ('OSCRC', 'OSID', 'BASID', 'ROMHAVE', 'ROM_REPL', 'RH_NJ', 'RH_NT', '
             'RH_NP', 'RN_PIA')
 
 
-def t1_same(rom, res):
-    """build_disk's guard: test 1's shared symbols (T1SHARED) are the same
-    in the ROM piece's labels as in the RESULTS piece's, so the two can't
-    drift apart (a stop, not a warning)."""
+# ... and those its CONSOLE piece, which shows test 1's result (T1RES, system/common.asm:
+# tresult and tline go by ROMHAVE's bits), shares with the ROM piece
+T1RESULT = ('ROMHAVE', 'RH_NJ', 'RH_NT', 'RH_SK', 'RH_NP')
+
+
+def t1_same(rom, res, shared=T1SHARED):
+    """build_disk's guard: test 1's shared symbols (T1SHARED; T1RESULT) are
+    the same in the ROM piece's labels as in the RESULTS piece's (the
+    CONSOLE piece's), so the two can't drift apart (a stop, not a
+    warning)."""
     a, b = labels(rom), labels(res)
-    bad = [f'{k} ${a.get(k, -1):04X} / ${b.get(k, -1):04X}' for k in T1SHARED
+    bad = [f'{k} ${a.get(k, -1):04X} / ${b.get(k, -1):04X}' for k in shared
            if k not in a or a.get(k) != b.get(k)]
     if bad:
-        sys.exit("build_disk: test 1's symbols differ in the ROM and RESULTS pieces: "
-                 + ', '.join(bad))
+        sys.exit(f"build_disk: test 1's symbols differ in {Path(rom).stem} and "
+                 f"{Path(res).stem}: " + ', '.join(bad))
 
 
 # Each image test 1 runs in (build/'s name: what twice_report calls it) and
@@ -2051,9 +2066,10 @@ def frame_report():
 # (CODEIMGS, report.asm's inputs: every wait reads through it), by build/'s
 # name. NOINOK (TAPES, build_disk: no room)
 # keeps v0.16's reads; each that has INOK sets it at its boot (the
-# cartridge's test 2 bank's inboot; a tape's or disk's inset, display.asm,
-# the boot disk's menu piece on an 8K machine) or takes it from the part
-# that did (the 32k+ tape's system tests, the boot disk's pieces).
+# cartridge's test 2 bank's inboot; a tape's or disk's inset, display.asm:
+# the boot disk's RAM pieces, RAM8 too since the three-ways plan's Task 7)
+# or takes it from the part that did (the 32k+ tape's system tests, the
+# boot disk's other pieces: none of them NOINOK since that task).
 
 
 def input_report():
@@ -2063,9 +2079,10 @@ def input_report():
     input the fault leaves (INOK: INOKS in their labels; Tasks 17-18), and
     those given NOINOK, which keep v0.16's reads (the console keys and fire
     read with GTIA out: a 400/800's bus reads START held; a key held from
-    power-on waits for good). And the boot disk's loader's dl_in (DLOK).
-    Stops the build if a piece of the boot disk reads INOK (DLOK) without
-    INOKS, or the two disagree."""
+    power-on waits for good). And the boot disk's loader's dl_in (DLOK: a
+    piece's retry reads by the start test's masks, vars.asm's DLOKK, DLOKC
+    and DLOKS). Stops the build if a piece of the boot disk has that loader
+    without INOKS (no start test fills the masks), or the two disagree."""
     have, old = [], []
     for n, w in CODEIMGS.items():
         lab = labels(BUILD / f'{n}.lab')
@@ -2187,8 +2204,8 @@ CODEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8
             'cart8m-sysc': "the cartridge's test 7 bank",
             'diag-memtest-cart': "the cartridge's long memory test",
             **{f'disk-{p.lower()}': f"the boot disk's {p}"
-               for p in ('RAM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'CONSOLE', 'PORTS',
-                         'SOUND', 'VIDEO', 'MEM')}}
+               for p in ('RAM8', 'SUM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'CONSOLE',
+                         'PORTS', 'SOUND', 'VIDEO', 'MEM')}}
 
 
 def codes_report():
@@ -2226,8 +2243,8 @@ SPKIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-ram': "the disk set's diag-8k
            'diag-memtest-cart': "the cartridge's long memory test",
            'disk-boot': "the boot disk's boot", 'dset-boot': "the disk set's boot",
            **{f'disk-{p.lower()}': f"the boot disk's {p}"
-              for p in ('RAM8', 'RAM16', 'MENU', 'ROM', 'RESULTS', 'INPUT', 'CONSOLE', 'PORTS',
-                        'SOUND', 'VIDEO', 'MEM')}}
+              for p in ('RAM8', 'SUM8', 'RAM16', 'MENU', 'ROM', 'RESULTS', 'INPUT', 'CONSOLE',
+                        'PORTS', 'SOUND', 'VIDEO', 'MEM')}}
 
 
 def pbchk_report():

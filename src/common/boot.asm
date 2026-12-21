@@ -92,8 +92,9 @@ rm_ok
 ; three orange flashes and beeps. Voice 1 and the border are the alive
 ; chirp's next, so nothing is put back after; lr_pass sets S. NOSHORT:
 ; left out (no room). DISK: the boot disk's pieces leave it out (its boot
-; sectors' went in the flow-first plan's Task 19: RAM16's inset samples
-; the held inputs, on an 8K machine the menu's piece).
+; sectors' went in the flow-first plan's Task 19: the RAM piece's inset
+; samples the held inputs, RAM16's and, since the three-ways plan's Task
+; 7, RAM8's).
 ; INOKS: not here (no input is read before its chip answers: the sample,
 ; insamp.asm, after the probes below: the cartridge's test 2 bank's inboot,
 ; the flow-first plan's Task 17; a tape's or disk's inset, display.asm, its
