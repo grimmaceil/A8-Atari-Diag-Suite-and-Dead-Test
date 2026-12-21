@@ -811,6 +811,8 @@ pt_lp	lda #50
 	lda #C_YELLOW
 	sta HOLDC
 	NCALL RET1, hold
+	lda HSEL		; T, SELECT or down: the notice again (as stage
+	bne partial		; 2's notdone; row 23 offers TONES: Task 9b)
 				; (NOIN, NOTICE's arm: no input left, three rounds
 	lda AUTON		; and on by itself, as pass and report: the
 	beq pt_lp		; flow-first plan's Task 17; each round with the
