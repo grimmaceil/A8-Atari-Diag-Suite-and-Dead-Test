@@ -105,9 +105,8 @@ V0.16.N`) and the ROM map's (`main.asm`'s `title`). The build number
 costs every suite program 2 bytes (3 from v0.16.10): the boot disk's
 ROM piece has 1 byte left at v0.16.1 and none from v0.16.10, and the
 disk set's RAM disk none at v0.16.1, so from v0.16.10 its part 1 left
-the version out (`NOVER2`; no build gives it since the three-ways plan's
-Task 8 put the 8K tapes in parts: the RAM disk's start part has the
-room). A
+the version out (`NOVER2`; gone since the three-ways plan's Task 8 put
+the 8K tapes in parts: the RAM disk's start part has the room). A
 build removes the release files of other versions. The checks read the
 version from `build.py` (`carttest.VER`; `titlerow`, a title row as the
 simulator shows it): `title-ver` (the dead test's row and serial title),
@@ -231,12 +230,12 @@ piece](#the-boot-disk-three-ways-in-every-piece-the-three-ways-plans-task-7).
   (the boot: no screen yet, the loader already in place at $0700, one
   way) has no messages, no copy, and none of the screen's or the VBI's
   set-up.
-- No short check (`src/common/stuck.asm`) on the boot disk since the
-  flow-first plan's Task 19 (the boot sectors' one read the sticks' fire
-  and the PIA's port raw): the held inputs are sampled once their chips
-  answer, by the RAM piece's boot (`inset`: RAM16's, and RAM8's since
-  the three-ways plan's Task 7; the menu's piece did it for an 8K machine
-  before); the pieces leave `stuck.asm` out (`DISK`).
+- No short check on the boot disk since the flow-first plan's Task 19
+  (the boot sectors' one read the sticks' fire and the PIA's port raw;
+  v0.16's `stuck.asm`, gone everywhere since the three-ways plan's Task
+  8): the held inputs are sampled once their chips answer, by the RAM
+  piece's boot (`inset`: RAM16's, and RAM8's since the three-ways plan's
+  Task 7; the menu's piece did it for an 8K machine before).
 - `XREQ` says why a piece was loaded, as on the cartridge (0 the menu, 1-7
   that test, 8 the long test, 9 the results, 10 test 1's result, `XT1RES`:
   the CONSOLE piece; $80 the RAM piece's power-on hand-over,
@@ -294,11 +293,11 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run from bank 4 to bank 54, test 2's (`KBBK`), with the
-chip probes, is 55, the dead test's speaker bank (`SPKBK`) 56, the
-bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 57 and 58, the speaker's
-second (`SPKBK2`) 59 and test 7's (`SYSCBK`) 60 in this build; banks
-61-127 hold the tail alone: the ROM-loop task, below)
+test's banks run from bank 5 to bank 76, test 2's (`KBBK`), with the
+chip probes, is 77, the dead test's speaker bank (`SPKBK`) 78, the
+bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 79 and 80, the speaker's
+second (`SPKBK2`) 81 and test 7's (`SYSCBK`) 82 in this build; banks
+83-127 hold the tail alone: the bank table, below)
 and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
@@ -315,17 +314,17 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   off from a routine in low RAM). Its screens' font is the suite's own,
   in this bank at $BC00. After the RAM test's last bank it runs the
   dead test's quick chip probes again, in test 2's bank (`chipchk`: see
-  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 54 bytes are
+  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 20 bytes are
   left before the font (171 before the flow-first plan's Task 17, 96 before
-  the three-ways plan's Task 2b), and 40
+  the three-ways plan's Task 2b, 54 before its Task 3), and 40
   after it (`held`, the RAM test's `HELD:` row: [The cartridge's
   inputs](#the-cartridges-inputs-inok-the-flow-first-plans-task-17)).
 - **Banks 1 and 2, the system tests:** `system/main.asm` twice, with test
   1 and tests 3-6 (and test 2 in a bank of its own, below, and test 7 in
-  another, `SYSCBK`, 116, after the speaker's second: the flow-first
-  plan's Task 18 moved it out of bank 2, which had 29 bytes and needed
-  about 300 for the tests' endings and `NOT TESTED`; bank 2 has 1,146
-  now, test 7's bank 2,209). Each has the
+  another, `SYSCBK`, 82 in this build, after the speaker's second: the
+  flow-first plan's Task 18 moved it out of bank 2, which had 29 bytes and
+  needed about 300 for the tests' endings and `NOT TESTED`; bank 2 has
+  1,089 now, test 7's bank 2,160). Each has the
   menu and lists all seven; a test in another bank is a thunk that sets
   `XREQ` and switches to the bank `xgobk` names (`KBBK` for test 2, `SYSCBK`
   for test 7; the
@@ -354,7 +353,7 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   (1,465 bytes free between them), played from low RAM. Up to v0.16.16 it
   had a bank of its own, 4, before the dead test's (the bank-budget
   study's BB1 moved it, and every bank after it down by one).
-- **Test 2's bank** (`KBBK`: 112 in this build, the first after the word
+- **Test 2's bank** (`KBBK`: 77 in this build, the first after the word
   banks): `system/main.asm` a third time, with test 2 alone (`WANT_KB`),
   the menu and everything a system bank has, as banks 1 and 2 (`mkcar.py
   --kbbank`), and with `CHIPIN` the chip probes (`chipchk`: `CHIPBK` =
@@ -369,8 +368,8 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   chips' bank and as test 2's (BB1 kept the count as it was), then the
   speaker's; since the flow-first plan's Task 18 test 7's bank (`SYSCBK`)
   takes the chips' bank's place in the count (35 banks since the ROM-loop
-  task's three read banks, 50 since the three-ways plan's Task 5: the reader's bank and 14 plain banks more; 91 from Task 13's seventh plain bank to then). Bytes free: bank 1 541, bank 2 1,146,
-  test 2's 612 before the font, test 7's 2,209 (Task 18: test 7 out of bank
+  task's three read banks, 50 since the three-ways plan's Task 5: the reader's bank and 14 plain banks more; 91 from Task 13's seventh plain bank to then). Bytes free (this build): bank 1 392, bank 2 1,089,
+  test 2's 460 before the font, test 7's 2,160 (Task 18: test 7 out of bank
   2, `chipchk` a page on here; 711, 29 and 868 after Task 17). (It
   moves with the word banks: the build prints its number, and every check
   reads it from the build's labels.)
@@ -1745,7 +1744,7 @@ again: the PIA's verdict last, the stuck sample):
   only with no RAM), whenever a line shows (first, and in its hold).
 Not SPKBK: it starts no test of its own (the hand-over's PIA gate, `P_PIAF`
 since Task 6, paints none: `static_handover` pins its first instruction,
-and Task 8 takes the gate out). Not the 8K standalone (no room: its md5 kept). A good
+and Task 8 takes the gate out). Not the 8K standalone (no room in its one 8K image). A good
 round's border (measured, a 48K 400/800): black, RAM's crumb for the RAM
 test (1.29 s), the PIA's, the OS's (0.68 s), ANTIC's, GTIA's, POKEY's (into
 the console bank's lines), the probes' POKEY, then the charge's green, and
@@ -1960,12 +1959,12 @@ first frame (`rdisp` read it as read), the other turns never shown. Now:
   RAM's). One held: **the friendly warning** (`pw_go`; `signals.txt`'s row
   9, its dead-test shape; Mike's friendly signal: orange, the pews, never
   red or the buzz): three shots, each a glide down AUDF 16 to 127 (1.9 kHz
-  to 250 Hz, the suite's `stuck.asm`'s) on POKEY's voice 1 (a pure tone,
+  to 250 Hz, the suite's start test's, `insamp.asm`, as v0.16's `stuck.asm`'s) on POKEY's voice 1 (a pure tone,
   volume 10) and, at about its pitch, the console speaker (a period a step:
   a half of 27 CPU cycles a count against AUDF n's 28(n + 1)), the border
   `SG_ORANGE` ($28, `mksignals.py` from the file's orange); the steps one,
   two and three AUDF a period (0.24, 0.12, 0.08 s: each quicker), each with
-  0.1 s quiet, the border dark ($A0, `stuck.asm`'s); about 0.75 s, counted
+  0.1 s quiet, the border dark ($A0, as `insamp.asm`'s); about 0.75 s, counted
   (S the pitch, free until stage B or `sbns` sets it: `static_deadbk`
   names its two `TXS`, before `SBBEG`). Nothing is kept: no RAM yet.
 - **Stage A's sample** (`spkbank2.asm`'s `s2_hd`, a bank move: stage A's
@@ -3087,8 +3086,9 @@ SELECT=TONES  OPTION=FLASH` even under banks 2 and 3 `OK`. It means
   banks 2 and 3 hold: they aren't
   read there, so `NO RAM` can't be told (Task 6's review, M6). The line is the cartridge's: the show bank's and
   the turns' display banks' (`rid_texts`); `mkdtext.py --std` leaves it
-  out, and the standalone's kernel assembles none of the choice (its
-  md5 kept). The serial console sends no keys row.
+  out, and the standalone's kernel assembles none of the choice (no
+  room: its row 22 is one fixed line since the three-ways plan's Task 6).
+  The serial console sends no keys row.
 - **Checks** (`deadtest.py`): `keys-b1bad` (a 48K 400/800), `-xl`,
   `-xe`, `-16k` (`BUS800`, `--ram 0x4000`: a turn's screen with the line
   too), `-hole`: rows 5-7 as the table says, row 22 `KEYS B1` by 6 s,
@@ -3582,11 +3582,14 @@ before the hold).
     - Either fails: **the plain show** (`rs_pl`), in the turn's plain
       bank.
   - **The plain banks** (`romid/plain.asm`, by `main.asm` with
-    `RIDPLAIN`; `build.py`'s `RIDPLAIN` groups, `plain_asm`,
+    `RIDPLAIN`; `build.py`'s `plain_banks`, `plain_asm`,
     `build/ptext.asm`; `RIDPB_<n>` in `build/ridbanks.asm`, after the
     console bank: banks 89-94, so the word banks, the chips' bank, test
     2's and SPKBK moved up by 6; 89-95 since the specific-diagnoses plan's
-    Task D2). The plan put the plain show in each
+    Task D2; 28-48 now, after the reader's bank, packed `PLAINLINES` to a
+    bank in the turns' order: the three-ways plan's Task 5, whose section
+    has the lines' lists as they are now, one a set of ways, the line
+    under the title). The plan put the plain show in each
     display bank (`rpl`/`rph` in `build/rtext.asm`); an XL/XE turn's
     display bank has 1.1K free, and its 35 lines' lists alone are 700
     bytes, so it has banks of its own (cartridge banks are free), each
@@ -3594,9 +3597,11 @@ before the hold).
     [OD8 OE0] [OF0 ANT GTI] [POK PIA]` (one XL/XE turn a bank: the
     POKEY-out plan's Task P2 adds a second list a line; POKEY's 15 lines,
     its parts', a bank with the PIA's since Task D2).
-    - A line there is its 40 bytes and a 20-byte display list: three
+    - A line there was its 40 bytes and a 20-byte display list: three
       blank groups, the title row (`scr`), eight blank rows, the line in
-      row 9, a jump back to its own start. Tables by g, the line's
+      row 9, a jump back to its own start (since the three-ways plan's
+      Task 5: 18 lists of 19 bytes, one a set of ways: the title, the
+      line, a blank row, the set's two rows). Tables by g, the line's
       number in the bank (`RIDPOFF` + r, under 128): `pll`/`plh` the
       list, `plb` the turn's display bank, `plr` r.
     - Entered at $A003 with Y = g (bit 7: the hold). `PSON`, then
@@ -4152,11 +4157,12 @@ before the hold).
   the words are data; the "hello" is in the speech bank since BB1, so
   inside its CRC32): 35 banks with the suite's three since the ROM-loop
   task, 50 since the three-ways plan's Task 5 (91 before: its 59 read banks are three now), the chips' bank
-  (`CHIPBK`, D3's FX5: test 2's since BB1, 55 in this build, so read
+  (`CHIPBK`, D3's FX5: test 2's since BB1, 77 in this build, so read
   twice; test 7's in that place since Task 18),
-  test 2's (`KBBK`, 55: D3's FX9) and the dead test's speaker bank
-  (`SPKBK`, 56, the last checked: the flow-first plan's Task 1), about
-  8 s since the ROM-loop task (20 s before)
+  test 2's (`KBBK`, 77: D3's FX9) and the dead test's speaker bank
+  (`SPKBK`, 78, the last checked: the flow-first plan's Task 1), about
+  11.5 s since the three-ways plan's Task 5 (8 s from the ROM-loop task,
+  20 s before)
   of them on the
   8 Mbit (its line from 76.15 s after power-on in the simulator,
   measured with SPKBK counted, before Task 13's seventh plain bank: a
@@ -4769,7 +4775,8 @@ As built:
   `piachk` now (`display.asm` includes `piachk.asm` only for the tapes
   and disks, and gives the cartridge `DDRA` and `DDRB`). Why not at
   `entry`: the verdict must reach `PIABAD`, and from `entry` to `lr_pass`
-  there is no RAM and S is the short check's (`stuck.asm`); after the
+  there is no RAM and S was the short check's (`stuck.asm`, gone since
+  the three-ways plan's Task 8); after the
   RAM size the stack is proved and BSS cleared. Before `P_PIAF`, the
   reads first where PBCTL reads bit 2 set (`bp_pf`, fix round 1: the
   review's I1): PACTL and PBCTL `AND #$3F` must both read $3C, else
@@ -5199,13 +5206,18 @@ reads a chip"). BASIC and the game stay twice.
 Mike: "the cart check takes a lot of time so it should have a skip." The
 cartridge's count of its banks (`selfchk`, 50 banks, about 11.5 s, since the
 three-ways plan's Task 5; 35, about 8 s, from the ROM-loop task; 91, about 20 s, before) stops at
-START or fire, on a stick in port 1 or 2.
+S, SELECT or a stick's left, either port (the three-ways plan's Task 3:
+the skip's three ways; START or fire, on a stick in port 1 or 2, before).
+The rest of this section is as it was built; Task 3's section, [The
+suite's readers](#the-suites-readers-three-ways-the-three-ways-plans-task-3),
+has the reads as they are now (`sk_keys`: bit 0 SELECT, bit 1 S, bit 2
+left by `rdfn`, each while its chip answers).
 
 - **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
   directly (interrupts are off): bit 0 START (CONSOL bit 0), bit 1 fire on
   stick 1 (TRIG0), bit 2 fire on stick 2 (TRIG1: USER-GUIDE's promise
   that a stick in port 1 or 2 is the console keys on every screen, ruling
-  R29). Row 6, under the counter, says `START SKIPS THIS CHECK` (`selfchk`
+  R29). Row 6, under the counter, says `START SKIPS THIS CHECK` (`S/SELECT/← SKIPS THIS CHECK` since Task 3; `selfchk`
   prints it once; `tr_show` clears row 6 for the ROM lines).
 - **Fresh only, each key on its own** (ruling R28): a key seen up since
   the count began is armed (`SKUP`, a bit a key, cleared at the count's
@@ -5545,14 +5557,14 @@ the disk version".
 - **The dead test fills it** each round in `s2_hd` (`spkbank2.asm`, SPKBK2:
   stage A's sample of the held inputs, bank 1 proved), with `R_STUCK`: the
   sticks after `P_PIAF` (not in a bad-PIA round), each port by itself
-  (`STK_STICK2`, `R_STUCK` bit 4: row 13 says `HELD: ... STICK2`); the
+  (`STK_STICK2`, `R_STUCK` bit 4: row 13 says `HELD: ... STK2`); the
   keyboard by stage A's own POKEY finding and `P_POKEYQ` (C5); the console
   keys and fire after `P_GTIA`. The hand-over (`main.asm`'s `handover`, in
   four banks) writes nothing: every bank that goes on is entered after
   `s2_hd` in its round, and a chip lost since fails the suite's own probe.
   Each input is looked at 256 times (ruling T2b-1: down at any look is
   held): the sticks 100 cycles apart (14 ms), a key, START and fire back
-  to back (about 1.5 ms each): a round is 19 ms longer. SPKBK2 has 1,882
+  to back (about 1.5 ms each; fire 1.9 ms, its two reads): a round is 19 ms longer. SPKBK2 has 1,882
   bytes free (1,978 before).
 - **The cartridge's suite starts from it.** `boot.asm` (`ROM`) carries the
   byte over its clear of BSS in Y; `inboot` (`chipchk.asm`) ANDs it with
@@ -5569,7 +5581,7 @@ the disk version".
   row). The row's longest is 38 of its 40 columns (`HELD: SELECT OPTION
   FIRE KEY STK1 STK2`, `3w-start-32k-allheld`: all three console keys down
   is `P_GTIA` failing, so none of them is read or named). The dead test's
-  own row 13 keeps `STICK` and `STICK2` (33 columns at most). R at the RAM test's results (`again`, `tape1/main.asm`,
+  own row 13 says `STK1` and `STK2` too since the three-ways plan's Task 4 (`STICK` and `STICK2` before). R at the RAM test's results (`again`, `tape1/main.asm`,
   which clears BSS but the system tests' bytes) keeps the byte on the
   cartridge: a group dropped at the first start stays dropped until the
   machine is switched off and on. Back from the long memory test
@@ -5586,11 +5598,12 @@ the disk version".
   boot (`boot.asm`: the boot disk's RAM pieces', RAM8's too since the
   three-ways plan's Task 7; the menu's piece ran it for an 8K machine
   before); the boot disk's pieces carry the byte in their shared page
-  ($0800). Not in the images with no room (`NOINOK`: `diag-8k-01-ram`
-  and its part 2, `-02-rom`, `-03-input`, `-04-ports`, `-06-video`,
-  `diag-8k-memtest`, their disk-set copies), which read as before: the
-  three-ways plan's Task 8 makes that room (Task 6 made the cartridge's
-  long memory test's, Task 7 the boot disk's RAM8's and ROM piece's).
+  ($0800). Not, at this task, in the images with no room (`NOINOK`:
+  `diag-8k-01-ram` and its part 2, `-02-rom`, `-03-input`, `-04-ports`,
+  `-06-video`, `diag-8k-memtest`, their disk-set copies): the three-ways
+  plan's Task 8 made that room, each in parts, and every image runs it now
+  (Task 6 made the cartridge's long memory test's, Task 7 the boot disk's
+  RAM8's and ROM piece's).
 - **The sample** (`insamp.asm`, shared by `inboot` and `inset`), two
   steps over one look (`ib_look`: the groups down now, by `INOK`'s bits).
   **The wait** (ruling T2b-3): until every input looked at is up, at most
@@ -5711,8 +5724,9 @@ place in the page kept) and `deadtest.py --static` pass.
 Spec: `docs/superpowers/specs/2026-12-19-three-ways-design.md` (its one
 table). Every INOK image (`INOKS`) reads its prompts through one routine,
 `report.asm`'s `rdfn`; NOINOK images (the 8K tapes; until Tasks 6 and 7
-the cartridge's memory test and the boot disk's RAM8 and ROM pieces) keep
-v0.16's `inputs` and `joyc`, byte for byte, for the plan's Task 8.
+the cartridge's memory test and the boot disk's RAM8 and ROM pieces) kept
+v0.16's `inputs` and `joyc`, byte for byte, until the plan's Task 8 (every
+image reads by `rdfn` since; that source went with Task 8's fix round).
 
 - **`rdfn`** (X: the prompt's kind, `defs.asm`'s `KD_*`; A: the functions,
   Z set none). Bit 0: START, right, the kind's first key (go on, yes, the
@@ -5927,7 +5941,9 @@ standalone (Task 6: its image is byte for byte the same, md5 09129fe4).
   and a page in bank 2 or 3 (bank 1 not proved: nothing goes on) keep
   `KEYPICK`'s pick of the speaker's banks' ROM lines (`SPK3`). Mike rules
   the wording (Task 10).
-- **The results page's rows 22 and 23** are the speaker's banks' own
+- **The results page's rows 22 and 23** (this task's first build; since
+  its fix round, ruling T4-5 above, only the bad-PIA round's page and a
+  page with bank 1 not proved) are the speaker's banks' own
   lines, in ROM after their font at one address in SPKBK and SPKNPBK
   (`framemac.asm`'s `SPK3`, $BE20: five lines; a row can start inside the
   last, `START/→=GO ON`, and the blank row is its tail): the page's display
@@ -5940,7 +5956,9 @@ standalone (Task 6: its image is byte for byte the same, md5 09129fe4).
   ruling T4-4, a layout move), NOPIABK 1,732 (1,624; 1K), SPKNPBK
   1,532 (1,927), SPKBK2 1,312 (1,882), DEADBK 1,028 (1,035; 1K), the
   console bank 2,201 (2,016; 2K). The turn, plain, stage A and speech banks
-  are the same to their fonts' ends. No floor crossed, so no code moved.
+  are the same to their fonts' ends. No floor crossed: `spk_nd` and
+  `sq_kb` moved byte for byte into SPKBK's NOP gaps (a layout move), and
+  the results page's rows are written by new code in SPKBK2.
 - **Checks** (`controls.py`): the generated `3w-D1`..`D6`, `D9` (D9's
   prompt is the results page's `=GO ON` row while the code plays: its
   turns, `plain.asm`'s `pl_o`, read nothing until Task 5; D1 and D9 are in
@@ -6449,6 +6467,33 @@ there adds each image's load (95.4 s, 83.8 s, 89.1 s: the program's first
 screen or result against the build before) to their asserts' and presses'
 times (`_late`).
 
+### No gap left, and the docs (the three-ways plan's Task 9)
+
+- **The hint rows' width** (`deadtest.py --static`, `static_hintrows`):
+  every screen row that names a way fits 40 columns. It reads every `dta`
+  line of `src/` but the ROM map's whose text names a key, START, SELECT,
+  OPTION, a `T/`-style key or an arrow (`AR_*`, `ARB+n`, $40-$43, $5C-$5F,
+  $60-$63: a column each; no other byte counted; $FF ends a row), plus the
+  column a `PRINT` puts it at; the dead test's `text.txt` lines (as
+  `mkdtext.py` reads them); and SPKBK2's rows 22 and 23 put together from
+  `krp`'s pieces with every group read. 71 rows, the widest 40
+  (`hello.asm`'s `HEARD ALL 7?` row); a string made one character too
+  long, or put at column 5, fails it. The known gaps: none.
+- **The docs**: the guide's Keys section is the spec's one table, with
+  every exception the spec lists; each prompt's description names its
+  ways. The stale names of Tasks 2-8 (`loader.asm`, `stuck.asm`,
+  `NOSHORT`, `NOVER2`, `FIREONLY`, `NOINOK`, `RIDPLAIN`'s groups, "its md5
+  kept", the old bank numbers) are past tense or gone here.
+- **The pictures** (`docshots.py`): the 8K tapes' runs wait for their
+  start part (the program's first screen about 85-95 s in); the RAM
+  tape's stage 1 goes on by SPACE (`--on RESULT:@4 KB:21`, after the
+  pass's shot), the 8K memory test's sweep at 103.0 s (`PASSES 2`, the
+  bar on row 14), the cartridge's walk by its suites' `GO8M` and `--on`
+  presses, `--key 10` (a key of code $FF, which nothing reads now, and
+  which could land in a start test's held sample) out; callouts on rows
+  22 and 23 where the keys moved there. Every picture the simulator takes
+  is remade from this build (`V0.16.28` in its title).
+
 ### The cartridge's inputs (`INOK`; the flow-first plan's Task 17)
 
 The suite read SKSTAT, KBCODE, CONSOL, TRIG0-1 and PORTA with no probe:
@@ -6459,7 +6504,8 @@ or key held from power-on, hung the first `waitrel` for good (the
 re-review's R1). On the cartridge (`ROM`; the tapes and disks since Task
 19, where they have room: below) the suite's own reads (below)
 now go by `INOK` (`vars.asm`, BSS $D7: `S2PAGES`' place, which only the 8k
-tapes' loader uses; the long memory test's `mtagain` leaves it alone).
+tapes' loader used, gone since the three-ways plan's Task 8; the long
+memory test's `mtagain` leaves it alone).
 The tests' own reads since Task 18 (below: test 2's ending, tests 3-5's
 keys and START, test 4's fire, test 5's triggers). Not: test 1's `basread` and `gameread` (bank 1), which read TRIG3
 raw for "a cartridge in the slot" (on the cartridge that is this one, and
@@ -6484,11 +6530,11 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
   samples the trusted groups (F4; since the three-ways plan's Task 2b's
   rulings T2b-1 and T2b-3 a wait for every input to be up, 2 s at most,
   then 32 looks in 0.13 s, held if down at any: [The input status](#the-input-status-instat-the-three-ways-plans-task-2b);
-  what follows is the window until then): one down is read again every 256 scan
+  what follows is the rule until then, kept for its history: one down throughout was held): one down is read again every 256 scan
   lines, up to 123 times (2.0 s), and one still down then is held: its bit
   cleared, its names in bits 3-7, and the friendly warning plays
-  (`stuck.asm`'s three shots, signals.txt row 9, the step in `MTMP`: the
-  stack is in use there). The 2 s are for the dead test's go-on press: it
+  (the three shots of v0.16's `stuck.asm`, now `insamp.asm`'s,
+  signals.txt row 9, the step in `MTMP`: the stack is in use there). The 2 s are for the dead test's go-on press: it
   hands over on the press, still down as `inboot` runs (0.86 s after the
   hand-over, measured), so a press let go within 2.9 s of the hand-over is
   never taken for held. With no ANTIC, WSYNC holds nothing (123 x 256 bare
@@ -6500,8 +6546,8 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
   START measured 1.47 s in test 2's bank, the warning in it). With ANTIC a
   look's first store comes a line later (its reads after the 80 cycles):
   257 lines a look, 8 ms more in all. Nothing before `inboot` reads an
-  input (the start's short check is left out on the cartridge: `NOSHORT`'s
-  place in `boot.asm`, `.ifndef ROM`). `again` (the RAM test from the menu) and
+  input (the start's short check was left out on the cartridge, `NOSHORT`;
+  both gone since the three-ways plan's Task 8). `again` (the RAM test from the menu) and
   `backcart` (back from the long memory test) pass the boot again: a fresh
   `INOK` and sample (the menu's 0 or the key that left the long test is
   let go within the 2 s).
@@ -6718,8 +6764,9 @@ VCOUNT stuck. Now, one way, as on the cartridge:
   (probe.asm, Task 13's); then `insamp.asm`, the cartridge's `inboot`'s
   sample and friendly warning, moved to a file both include (the
   cartridge's test 2 bank byte for byte as before). The start's short
-  check (`stuck.asm`, which read the sticks' fire and PORTA raw) only
-  under `NOINOK` now. The boot disk: RAM16's boot on 16K and up; RAM8 (an
+  check (`stuck.asm`, which read the sticks' fire and PORTA raw) was
+  left only under `NOINOK` (both gone since the three-ways plan's Task 8,
+  every image in parts or with the room). The boot disk: RAM16's boot on 16K and up; RAM8 (an
   8K machine) has no room, so the menu's piece sets it at its power-on
   start (`XREQ` $80, `RAMTOP` under $40: `inset` included there with
   probe.asm's macros); the boot sectors' short check is gone (the sample
@@ -6752,7 +6799,8 @@ VCOUNT stuck. Now, one way, as on the cartridge:
   `frame_report` stops the build if a test's program lacks `VS_CPU`.
 - **`cartchk`** (tape 1, a cartridge over the RAM on an XL/XE): TRIG3 only
   with bit 1, else the slot judged by its ROM (`slotrom`), as on a 400/800.
-- **The room** (`NOINOK`, `input_report` prints which): the 8K tapes
+- **The room** (`NOINOK`, `input_report` printed which; at this task: the
+  three-ways plan's Tasks 6-8 made the room, none is left): the 8K tapes
   `diag-8k-01-ram` (6 bytes free), `-02-rom` (15), `-03-input` (37 after
   the frame count: `INOKS` takes about 400), `-04-ports` (523 to its limit;
   it takes about 600), `-06-video` (219), `diag-8k-memtest` (4), the disk
@@ -6807,8 +6855,9 @@ the charge, the doom and the notice were already on the console speaker
 too (`report.asm`'s `delay`, about 980 Hz). Four of the fixed signals
 that were POKEY's alone now play there too, each with POKEY's and each
 writing CONSOL with its key bits (0-2) clear, so no key reads pressed
-(the suite's stuck-stick pews, `stuck.asm`, the design's row 9, are
-still POKEY's alone: that row's change is the dead test's, phase 1):
+(the suite's stuck-stick pews then, `stuck.asm`, gone since the
+three-ways plan's Task 8, the design's row 9, were still POKEY's alone:
+that row's change is the dead test's, phase 1):
 
 | Signal (the design's row) | Where | On the speaker |
 |---|---|---|
@@ -7226,7 +7275,7 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `dsum.asm` (a later part's or a disk piece's own sum), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `loader.asm` (a tape's second stage; `DSKLD`: from the disk set's RAM disk), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `dsum.asm` (a later part's or a disk piece's own sum), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `info.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also before a tape's or a disk's machine line: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `inset.asm` and `insamp.asm` (a tape's or disk's start test of its inputs, and the sample of the held ones it shares with the cartridge's `inboot`: `INSTAT`, `INOK`), `p2entry.asm` (a later part's entry: the block in low RAM there and its own sum, else the bad load's code), `vars.asm`, `defs.asm`, `hw.asm`, `name.asm` (the title-bar names), `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |

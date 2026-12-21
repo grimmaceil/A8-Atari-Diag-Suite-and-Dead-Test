@@ -84,24 +84,30 @@ build of 0.16. The names here leave the `-v0.16.N` out.
    blips first say a chip or the ROM test, not RAM, and a count above
    four plays in fours.
 
-Keys at every result (the dead test's fault screen has its own: the
-guide's Keys section), each with a console key and a keyboard key so one
-dead key never traps you: **R** re-test (where there is no menu to pick
-the test from again), **T** or SELECT the tones again, **F** or OPTION
-full-screen flashes, any other key (START, a joystick button) goes on.
-**S** skips the RAM test on the boot disk, the cartridge and the 32k+
-tape. With no keyboard, a joystick in port 1 or 2 stands in for the
-console keys on every screen: fire = START, down = SELECT, up = OPTION. A
-key, console key, fire button or stick held from switch-on gets three
-"pew" beeps and orange flashes as the program starts and is then ignored
-(`HELD:` on the RAM test's screen), and each key is read only once its
-chip answers (every program; the 8k tapes but the sound one load in two
-parts to have the room for it). The 8 Mbit
-cartridge's dead test does the same at each round's start for a key,
-START, fire or a stick held down: `HELD:` on its screen, and the other
-ways still go on (SPACE, START or a stick's right). With none left that could, or with GTIA out (no picture),
-it goes on to the full diagnostic by itself (bank 1 of the RAM good; never
-with POKEY out).
+Keys at every prompt, in every format, the dead test's too: each
+function three ways, one keyboard key, one console key and one stick
+direction (either port), so a dead chip never traps you. **SPACE**,
+START or right goes on; **Y**, START or right is yes, **N**, SELECT or
+down no; **T**, SELECT or down plays the tones (in the dead test the
+code) again; **F**, OPTION or up the full-screen flashes (in the dead
+test the screen off while held); **R**, START or right re-tests at an
+end with nothing to go on to; **S**, SELECT or left skips (the RAM test
+on the boot disk, the cartridge and the 32k+ tape; test 1's count of the
+cartridge's banks; test 5's open-input check). Nothing else acts: not
+any key, not fire. Each screen's bottom rows name its ways
+(`SPACE/START/→=GO ON`), and the guide's [Keys](docs/USER-GUIDE.md#keys)
+has the table and the few places where three can't be. Each way is
+read only once its chip answers. A key, console key, fire button or
+stick held from switch-on gets three "pew" beeps and orange flashes as
+the program starts and is then ignored (`HELD:` on the RAM test's
+screen; each stick by itself, so a worn one in port 1 leaves port 2's).
+The 8 Mbit cartridge's dead test does the same at each round's start,
+and the other ways still go on; what it found goes with it to the full
+diagnostic. With none left that could go on, or with GTIA out (no
+picture), it goes on to the full diagnostic by itself (bank 1 of the RAM
+good; never with POKEY out). Every tape and disk runs the same check of
+the keys as it starts (the 8k tapes but the sound one load in two parts
+to have the room for it).
 
 **Dirty contacts cause a lot of "faults".** An unpaid recommendation from
 the author: DeoxIT contact cleaner (CAIG Laboratories) on the cartridge
@@ -123,7 +129,8 @@ in that 800 (with its first RAM board out too: the fault, round after
 round) and in a real 800XL. In 0.16 the dead test's naming of the OS
 chips, ANTIC, GTIA, POKEY and the PIA with no RAM at all has run in that
 800 with no RAM, and the speaker's part in the 800 and the 800XL. Not on
-a real machine yet: test 1's skip and repeated reads, the serial console,
+a real machine yet: the three ways of every prompt and the 8k tapes in
+parts (the build after v0.16.28), test 1's skip and repeated reads, the serial console,
 the dead test's newer checks with RAM (the PIA before the OS chips, and
 the round of its own with the PIA bad; an OS chip read 16 times for
 `UNSTABLE`), the
@@ -144,6 +151,15 @@ The cartridge is now the 8 Mbit one only (`carts/diag-cart-8mbit.car`
 for emulators and the MiSTer, `.bin` for the MaxFlash); the 128K is no
 longer made.
 
+- **Every prompt takes three ways** (every format): one keyboard key,
+  one console key and one stick direction, either port, for each
+  function, each read only once its chip answers, so a dead chip never
+  traps you; fire and other keys act on no prompt. Each stick is looked
+  at by itself: a held or worn one is dropped alone. The dead test hands
+  what it found (a chip out, an input held) to the full diagnostic, and
+  goes on to it with any chip out but bank 1 of the RAM. Every tape and
+  disk checks the keys as it starts; the 8k tapes but the sound one load
+  in two parts for the room.
 - **The dead test names every ROM and chip with no RAM at all** (the
   cartridge): each OS chip by its region, then ANTIC, GTIA, POKEY and the
   PIA, each on its own line, shown and spoken, round after round, on a
@@ -162,10 +178,10 @@ longer made.
   (`POKEY      BAD: RANDOM, TIMER 1`), on the screen, in the words
   ("pokey timer four bad") and on the serial console, with RAM and
   without.
-- **The keys row says why nothing goes on** (the cartridge): with bank
-  1 bad it reads `NO GO (BANK 1) SELECT=TONES OPTION=FLASH`, also on a
-  16K machine and under good banks 2 and 3; `NO RAM` only when there is
-  no RAM anywhere.
+- **The keys rows say why nothing goes on** (the cartridge): with bank
+  1 bad row 22 reads `NO GO (BANK 1)` over the ways that still work,
+  also on a 16K machine and under good banks 2 and 3; `NO RAM` only when
+  there is no RAM anywhere.
 - **The dead test loops** (the cartridge): every round tests the RAM,
   the OS chips and the other chips again and shows and sounds what it
   found, so a fault that starts once the machine is warm (a contact that
@@ -201,14 +217,14 @@ longer made.
   says `NOT CHECKED`, so a select fault on an XL/XE isn't blamed on its
   OS. With the PIA bad the round keeps nothing in it and reads nothing
   from it: bank 1 is tested on its own (banks 2 and 3 `NOT CHECKED
-  (PIA)`), and a key goes on when bank 1 passed. Then every OS part and
-  chip still gets its line, round after round, the PIA's last, with its
-  code and "P I A bad"; a key goes on from those lines too when bank 1
-  passed.
+  (PIA)`), and SPACE or START goes on when bank 1 passed. Then every OS
+  part and chip still gets its line, round after round, the PIA's last,
+  with its code and "P I A bad"; SPACE or START goes on from those lines
+  too when bank 1 passed.
 - **Going on with an OS chip missing:** from the dead test the cartridge
   starts its tests with no routine from the OS ROM, in its own font.
 - **A chip the dead test called bad is a fault in the suite too** (the
-  cartridge): a key still goes on, and after its RAM test the suite checks
+  cartridge): SPACE, START or a stick's right still goes on, and after its RAM test the suite checks
   ANTIC, GTIA, POKEY and the PIA again: its summary says
   `RAM PASSED  POKEY BAD`, with the chip's code, never `ALL PASSED`, and
   the final result is a fault. It also catches a PIA that lets go after
@@ -235,8 +251,8 @@ longer made.
   - where the RAM test runs in the same load (the cartridge, the boot
     disk, the 32k+ tape), the checksum is only trusted on RAM that
     passed: after a RAM fault the lines say `NOT JUDGED: RAM FAULT`;
-  - the cartridge's 20 s count of its own banks shows a counter, and
-    START or fire skips it. The result then reads `TEST 1 SKIPPED`, on
+  - the cartridge's count of its own banks shows a counter, and S,
+    SELECT or a stick's left skips it. The result then reads `TEST 1 SKIPPED`, on
     yellow: a skip is not a pass;
   - the XE Game System's whole 32K chip is checked, Missile Command too.
 - **A test left with X has no result:** test 3 (console keys) failed,

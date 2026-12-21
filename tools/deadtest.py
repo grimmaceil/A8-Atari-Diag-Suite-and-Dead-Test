@@ -87,8 +87,11 @@ rest of the cartridge.
                                       bank's, SPKBK's, the standalone's),
                                       unit for
                                       unit as build/signals.json has them
-                                      (R75)
-  python tools/deadtest.py --layout   every bank's tail in the 8 Mbit image
+                                      (R75); and every hint row that
+                                      names a way within 40 columns (the
+                                      three-ways plan's Task 9:
+                                      static_hintrows)
+  python tools/deadtest.py --layout  every bank's tail in the 8 Mbit image
                                       (the dead banks a run from DEADBK and
                                       SPKBK), and its .car is type 75, the
                                       .bin after a header; the suite's font
@@ -8047,7 +8050,8 @@ def static():
             + static_deadbk(table) + static_pia_writes(table) + static_nopia(table)
             + static_ybit6() + static_inputs(table)
             + static_suite_vcount() + static_suite_piachk() + static_signals()
-            + static_tables() + static_os_part() + static_bankrule() + static_known_gaps())
+            + static_tables() + static_os_part() + static_bankrule() + static_known_gaps()
+            + static_hintrows())
 
 
 LSTLINE = re.compile(r'^\s*\d+ ([0-9A-F]{4}) ((?:[0-9A-F]{2} )*[0-9A-F]{2})(?: \+)?\s+(.*)$')
@@ -11213,6 +11217,74 @@ def static_known_gaps():
           f'only misses a FAIL, any other check as it is: {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
+    return len(bad)
+
+
+HINTWAY = re.compile(r'\b(SPACE|START|SELECT|OPTION)\b|\b[A-Z]/|\^')   # (^: an arrow, below)
+HINTSTR = re.compile(r"[dc]'(?:[^']|'')*'\*?|[^,]+")
+HINTARROW = re.compile(r'AR_(UP|DN|LT|RT)|ARB(\+[0-3])?|\$(4[0-3]|5[C-F]|6[0-3])', re.I)
+
+
+def static_hintrows():
+    """The hint rows (the three-ways spec's "The hint rows"; its plan's
+    Task 9): every screen row that names a way (a key, START, SELECT,
+    OPTION, X/ and the like, or an arrow) fits in 40 columns. The suite's,
+    the menu's and the tapes' and disks' loaders' (every dta line in
+    src/**/*.asm but the ROM map's, a tool of its own): its characters and
+    its arrows (AR_*, ARB+n, $40-$43, $5C-$5F, $60-$63: a column each; no
+    other byte, terminator or leading mask, counted; $FF ends a row), plus
+    the column a PRINT puts it at; the dead test's lines (text.txt, as
+    mkdtext.py reads them); and SPKBK2's rows 22 and 23 put together from
+    krp's pieces with every group read (s2_spk: each piece's last / under
+    its function's =GO ON, =TONES, =FLASH). The rows over 40, counted."""
+    src = carttest.ROOT / 'src'
+    rows, bad = [], []                  # (width, where, text)
+    col = {}                            # label: the widest PRINT column it is put at
+    for f in sorted(src.rglob('*.asm')):
+        if f.parent.name == 'rommap':
+            continue
+        for m in re.finditer(r'PRINT\s+[^,\n]+,\s*(\d+),\s*(\w+)', f.read_text(encoding='latin-1')):
+            col[m[2]] = max(col.get(m[2], 0), int(m[1]))
+    for f in sorted(src.rglob('*.asm')):
+        if f.parent.name == 'rommap':
+            continue
+        for n, ln in enumerate(f.read_text(encoding='latin-1').splitlines(), 1):
+            m = re.match(r"^(\w+)?\s+dta\s+((?:[^';]|'(?:[^']|'')*')*)", ln, re.I)
+            if not m or "'" not in m[2]:
+                continue
+            text = ''
+            for it in (x.strip() for x in HINTSTR.findall(m[2])):
+                if it[:2].lower() in ("d'", "c'"):
+                    text += it[2:].rstrip('*')[:-1].replace("''", "'")
+                elif HINTARROW.fullmatch(it):
+                    text += '^'
+                elif it.upper() == '$FF':
+                    text += '\n'
+            for row in text.split('\n'):
+                if HINTWAY.search(row):
+                    rows.append((len(row) + col.get(m[1], 0), f'{f.relative_to(src).as_posix()}:{n}', row))
+    for n, ln in enumerate((src / 'deadtest' / 'text.txt').read_text(encoding='utf-8').splitlines(), 1):
+        if ln.strip() and not ln.startswith('#'):
+            name, variant, *rest = ln.split(None, 2)
+            body = (rest[0].rstrip() if rest else '').translate({ord(c): '^' for c in mkdtext.ARROWS})
+            if HINTWAY.search(body):
+                rows.append((len(body), f'deadtest/text.txt:{n}', body))
+    kp = {}
+    for ln in (src / 'deadtest' / 'spkbank2.asm').read_text(encoding='latin-1').splitlines():
+        m = re.match(r"^kp_(\w\d)\s+dta\s+(.*?),0\s*(;.*)?$", ln)
+        if m:
+            kp[m[1]] = ''.join(x[2:-1] if x[:2] == "c'" else '^' for x in
+                               (y.strip() for y in HINTSTR.findall(m[2])))
+    for k in ('1', '23'):
+        row = ''.join((kp[f'k{i}'] + kp[f'c{i}'] + kp[f's{i}'])[:-1] + kp[f'e{i}'] for i in k)
+        rows.append((len(row.rstrip()), f'deadtest/spkbank2.asm krp (row {21 + len(k)})', row))
+    bad = [r for r in rows if r[0] > 40]
+    top = max(rows)
+    print(f'the hint rows: {len(rows)} rows that name a way (the suite\'s, the dead test\'s '
+          f'text.txt and SPKBK2\'s pieces), each within 40 columns with its PRINT column (the '
+          f'widest {top[0]}: {top[1]}): {"PASS" if not bad else "FAIL"}')
+    for w, where, row in bad:
+        print(f'  {where}: {w} columns: {row}')
     return len(bad)
 
 

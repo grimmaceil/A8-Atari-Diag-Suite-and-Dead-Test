@@ -7,6 +7,47 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **Every prompt takes three ways: one key, one console key, one stick
+    direction** (the three-ways plan, Tasks 2-9, after Mike's ruling of
+    2026-12-19: "Every prompt will need 3 options"; built after v0.16.28,
+    not yet deployed; one bench pass for all of it comes next, then the
+    review and a deploy). The entries below are its parts, newest first.
+    - Every function of every prompt, in the dead test, the suite, the
+      menu and every format, answers to exactly three inputs, one per
+      chip: SPACE, START or right goes on; Y, START or right is yes; N,
+      SELECT or down no; T, SELECT or down the tones (the dead test: the
+      code again, or with bank 1 not proved the next round); F, OPTION or
+      up the flashes (the dead test: the screen off while held); R, START
+      or right re-tests at an end; SELECT and OPTION, down and up move
+      the menu, a digit runs its line; S, SELECT or left skips (X in test
+      3). Each is read only once its chip answers. Fire, other keys and
+      the paddles act on no prompt (fire is still tested and looked at as
+      held). One table, the spec's, is the guide's Keys section.
+    - Either stick answers, each port with its own held check: a held or
+      worn stick is dropped alone and the other port's still answers.
+    - The dead test hands its input status (each group trusted or not,
+      held or not) to the suite, which never reads an input the dead test
+      found bad or held; with bank 1 proved it reaches the suite with any
+      chip out (POKEY, GTIA, the PIA, ANTIC, or two of them), and the
+      suite says `NOT TESTED (PART)` for what the missing chip holds.
+    - Every tape and disk runs the same input test as it starts (the
+      chips' probes, the held sample, both sticks); the 8k tapes but the
+      sound one load in two parts to have the room, the boot disk has a
+      13th piece, the cartridge's long memory test a second bank.
+    - The bottom rows name the ways (`SPACE/START/→=GO ON`,
+      `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`, at most two rows of 40
+      columns: `deadtest.py --static` checks every one); the dead test's
+      name only the ways read right now. Their wording is Mike's to rule.
+    - Where three can't be (the spec's list, and the guide's): the input
+      under test; the 8K RAM tape's one screen with four functions; the
+      dead test's words; no RAM (nothing goes on); POKEY out (no
+      keyboard); the standalone's one fixed row and lighter gates; the
+      boot disk's first load and the disk set's two-program disks, which
+      read SPACE, START and right as they are.
+    - The checks: one per prompt, function and way, each chip out alone
+      and in pairs, and a held input on every input (`tools/controls.py`,
+      generated into the three suites), leaving out the combinations
+      where the machine can never run (the fault scout's list).
   - **The 8k tapes and their disks take the three ways, each in two
     parts** (the three-ways plan's Task 8, built after v0.16.28, not yet
     deployed).
@@ -97,8 +138,9 @@ name, and every screen shows it at the right of the title bar.
       test's).
     - Inside: 13 pieces (SUM8, RAM8's summary), 524 of 720 sectors (502);
       test 1's result in the CONSOLE piece (`XREQ` 10); the loader keeps
-      its sector and buffer in the OS's control block, its retry's three
-      masks in the results page, made once by the start test; no piece of
+      its sector and buffer in the OS's control block, its retry's
+      masks at $03C0-$03C3 (the OS's printer buffer, which no piece loads
+      over), made once by the start test; no piece of
       the boot disk is `NOINOK`. The tapes, the cartridge and the
       standalone are byte for byte as before.
   - **The cartridge's long memory test and the 8K standalone dead test
@@ -218,11 +260,11 @@ name, and every screen shows it at the right of the title bar.
       one into either port) instead of going on by itself after one play;
       it still goes on by itself with no way left at all (the PIA bad or
       both sticks held too) and after three plays with GTIA out.
-    - No floor crossed, no code moved: show bank 479 B free (659; five of
-      its rows' lines sit after its font), SPKBK 1,041 (1,522; two pieces
-      moved into the room between its tone blocks), the console bank 2,201
-      (2,016: the results page's keys rows are written by the speaker's
-      second bank).
+    - No floor crossed: show bank 479 B free (659; five of its rows'
+      lines sit after its font), SPKBK 1,041 (1,522; two pieces moved,
+      byte for byte, into the room between its tone blocks), the console
+      bank 2,201 (2,016: the results page's keys rows are written by new
+      code in the speaker's second bank).
   - **The suite's prompts take one key, one console key and one stick way
     each** (the three-ways plan's Task 3, built after v0.16.28, not yet
     deployed; Mike, 2026-12-19: "Every prompt will need 3 options ... Only

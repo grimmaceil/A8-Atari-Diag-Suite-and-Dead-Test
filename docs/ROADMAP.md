@@ -1,7 +1,7 @@
 # Roadmap
 
 Where the project stands, what is next, and what comes later. Updated
-2026-11-28. The decision log for the work in progress is the SDD ledger in
+2026-12-21. The decision log for the work in progress is the SDD ledger in
 `.superpowers/sdd/` (on disk, not in git).
 
 ## Released
@@ -21,7 +21,47 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
   (128K, no longer made). Every other `-v0.16` file there matches the new build.
 
-## Now (2026-12-12, evening)
+## Now (2026-12-21): the three ways
+
+Mike, 2026-12-19: "Every prompt will need 3 options." Every function of
+every prompt, in the dead test, the suite and the menu, in every format,
+answers to one keyboard key, one console key and one stick direction
+(either port), each read only once its chip answers. Spec
+`docs/superpowers/specs/2026-12-19-three-ways-design.md`, plan
+`docs/superpowers/plans/2026-12-19-three-ways.md`.
+
+- **Built (Tasks 0-8 reviewed, Task 9 the docs; not deployed, no bench
+  run yet):** the
+  bench balanced by each suite's last time (0); the flow-first plan's
+  Task 19 review fixes (1); the
+  checks, one per prompt, function and way, each chip out alone and in
+  pairs, a held input on every input, from one table (2, 2c); the dead
+  test's input status handed to the suite, each stick on its own, the
+  same start test on every tape and disk (2b); the suite's readers (3);
+  the dead test's (4); its lines one at a time and the plain show's rows
+  (5); the cartridge's long memory test and the 8K standalone (6); the
+  boot disk (7); the 8K tapes in parts (8); the docs and pictures, and
+  `--static`'s check of every hint row's width (9).
+- **Next:** the one bench pass for all of it (Task 9b; Mike: "all of the
+  changes can be tested in one suite pass"), a fail broken down to its
+  task; then the whole-branch review and a deploy (Task 10), with Mike's
+  test list: per format, per prompt, the three ways and the exceptions.
+- **For Mike to rule at Task 10:** the hint rows' wording; fire acts on
+  no prompt; either stick answers, each dropped alone when held; the skip
+  on S, SELECT and left; the plain show's PIA probe; the standalone's
+  re-based pin; the 8K tapes' longer loads (75 to 85 s more each).
+- **Side work:** the MiSTer fault core's part 1 (the inputs, GTIA and
+  ANTIC not there, the chip-out pairs) is built and reviewed, and goes
+  out with Task 10's deploy; part 2, the rest of the fault scout
+  (`docs/superpowers/specs/2026-12-19-fault-core-scout.md`), after
+  Mike's look at part 1.
+- **Later (a plan of its own):** on the cartridge the suite speaks with
+  the dead test's words, so it works with display faults: the menu's
+  lines by their numbers (words for 8 and 9 added), test 1's CRC32
+  results with the ROM phase's phrases, the long memory test's result
+  with the dead test's pass and fault phrases.
+
+## Earlier: the state on 2026-12-12, evening
 
 - **On `_diag`:** v0.16.9 (deployed: D2); D4 is the next build. Every deploy now carries a build number: v0.16.N on the title row and in every file name. Only `build.py --deploy` deploys.
 - **Done since 2026-12-11:**
@@ -290,7 +330,7 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
 
 **What Mike checks for D3** (nothing here pulls or swaps a chip; the sounds are now the new codes above):
 
-- **On the MiSTer:** the fault core `Atari800_Faults_20261128b.rbf` with the new `diag-cart-8mbit` cartridge from `_diag`; Machine as he runs it (XL/XE), NTSC, CPU turbo off, Empty reads "Like hardware". Where a row says "each", the same pick again on Machine 400/800 with RAM 800 **48K** (16K shows banks 2 and 3 `NO RAM` first) and OS rev B. One fault at a time, Chip fault None between them.
+- **On the MiSTer:** the fault core `Atari800_Faults_20261128b.rbf` with the new `diag-cart-8mbit` cartridge from `_diag`; Machine as he runs it (XL/XE), NTSC, CPU turbo off, Empty reads "Like hardware". Where a row says "each", the same pick again on Machine 400/800 with RAM 800 **48K** (16K shows banks 2 and 3 `NO RAM` first) and OS rev B. One fault at a time, Chip fault None between them. (Since the three ways, the build after v0.16.28, "a key goes on" below reads SPACE, START or a stick's right, with the PIA bad SPACE or START, and row 22 names the ways read: the guide's Keys.)
 
   | # | Fault | What he should see and hear |
   |---|---|---|
@@ -405,7 +445,10 @@ the tree design's companion. Mike approved it, and it is in work: its phase 0 is
 - **The final whole-branch review:** done for phase 0 (above), with the triage of `.superpowers/sdd/final-review-triage.md`.
 - **The release:**
   - the version is 0.16; README "New in 0.16" and the CHANGELOG entry are written (the fix wave) and grow with each phase;
-  - the guide's pictures remade so all show `V0.16`;
+  - the guide's pictures remade so all show `V0.16`: done (the three-ways
+    plan's Task 9, at v0.16.28's screens with the three ways' rows) for
+    every one the simulator can take; `av-02-gtia` stays version 0.9's
+    (its moving sprites);
   - `git rm` the two old 128K cart files, and `git add` the 8 Mbit `.car`;
   - the GitHub About text.
 
