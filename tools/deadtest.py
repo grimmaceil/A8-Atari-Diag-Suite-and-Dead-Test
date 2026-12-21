@@ -5289,6 +5289,15 @@ CHECKS = {
                      [spoken(pokwords(8), 40), (tp - 0.5, tp, '|' + K3GO), (tp - 0.5, tp, '|' + K3TF),
                       (tp - 0.5, tp, SPKLINE), rounds(2, 60), ('out', '!hand-over at', 60)])
        for x, m, tp in (('', [], T_PG), ('-xl', XL3, T_PGXL))},
+    # (ruling T4-5: the results page's rows 22 and 23 name only the ways read now, as the
+    # kernel's: timer 4 dead with GTIA out, no START, SELECT or OPTION; with a key held, no
+    # SPACE, T or F. Each fails on a row that names them)
+    'pg-row-nogtia': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--nogtia'],
+                      [ever(r'\|' + re.escape(K3CS.replace('START', 'SPACE')) + r'\n\d+\|T/~=TONES  F/~=FLASH$', 12),
+                       never(r'START|SELECT|OPTION', 12)]),
+    'pg-row-key-held': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--kb', '3F:0:999'],
+                        [ever(r'\|' + re.escape(K3CS) + r'\n\d+\|' + re.escape(K3SO) + '$', 12),
+                         ever(r'HELD: KEY$', 12), never(r'SPACE|\|T/|  F/', 12)]),
     **{f'pk-t4-kb{x}': ('diag-cart-8mbit.car', m + ['--pokeyt4dead', '--kb', f'21:{kb}:1.6'],
                         [handed(kb, kb + 1.6)])
        for x, m, kb in (('', [], T_T4KB), ('-xl', XL3, T_T4KBXL))},
@@ -5345,6 +5354,11 @@ CHECKS = {
                                 ever(re.escape(SPKLINE), 12),
                                 ever(re.escape(chipline('PIA', 'OK')), 70)])
        for x, m in (('', []), ('-xl', XL3))},
+    # (ruling T4-6: the next round by each of its three ways: SELECT and down above and here, T)
+    'pk-t4from-noram-t': ('diag-cart-8mbit.car',
+                          ['--ram', '0', '--pokeyt4from', '4', '--kb', '2D:8:0.3'],
+                          [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
+                           ever(re.escape(SPKLINE), 12.5)]),
     'pk-t4from-noram-down': ('diag-cart-8mbit.car',
                              ['--ram', '0', '--pokeyt4from', '4', '--joy', 'DOWN:8:0.3'],
                              [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
@@ -8566,7 +8580,8 @@ def static_ybit6():
         path = BUILD / f'dead{bank}.lst'
         lab = labels_of(path.with_suffix('.lab'))
         nodes = {lab[k] for k in YNODE if k in lab}
-        lo, hi = (('TICK', 'TK_T') if 'TICK' in lab else ('SPK_K', 'SQ_KO'))
+        lo, hi = (('TICK', 'TK_T') if 'TICK' in lab else ('SPK_K', 'SP_DL'))   # (spk_k to its end: sq_kb
+        #   and sq_ko sit between the tone blocks since ruling T4-4's layout move)
         if lo not in lab or hi not in lab:
             bad.append(f'dead{bank}: no {lo} or no {hi} (the inputs\' code, Task 13)')
             continue
@@ -9794,6 +9809,14 @@ def static_spkbk2(table):
                     and (lab['S2_DG'] <= pc < lab['S2_DK'] or lab['SW_SR'] <= pc < lab['SW_ON'])
                     or arg == R_STUCK0 and mnem == 'LDA' and mode == 'abs'
                     and lab['SW_SR'] <= pc < lab['SW_ON']
+                    # (ruling T4-5: s2_spk writes the results page's rows 22 and 23 in bank 1's
+                    # page, behind its TSX and the page's marker: the marker, R_STKM and R_STUCK
+                    # read, the rows ($0720,Y) and its two bytes past them, KR_G and KR_X)
+                    or lab['S2_SPK'] <= pc < lab['S2_KX'] and (
+                        arg in (0x07BF, R_STKM0, R_STUCK0) and mnem == 'LDA' and mode == 'abs'
+                        or arg == 0x0720 and mnem == 'STA' and mode == 'aby'
+                        or arg in (0x0770, 0x0771) and mode == 'abs'
+                        and mnem in ('STY', 'STX', 'STA', 'LDA', 'LDX', 'AND', 'INC'))
                     or arg == 0x0400 + 160 and mnem == 'STA' and mode == 'aby'
                     and lab['S2_HD'] <= pc < lab['S2_DR']
                     or arg == R_STUCK0 and mnem == 'LDA' and mode == 'abs'

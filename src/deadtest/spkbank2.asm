@@ -129,7 +129,79 @@ s2_p	P_POKEY0 s2_spk		; POKEY there, its timer (timers 3+4)
 ; move: SPKBK's own copy of the probe went to give that bank room for the
 ; flow-first plan's Task 14; nothing from XBANK to sq_scr's sq_np, where it
 ; is read, changes V: deadtest.py's static_spkbk2).
-s2_spk	ldy #0
+; First, with bank 1 proved and the results page in it (its marker: the
+; console bank built it a moment ago, conbank.asm's cb_k1), the page's rows
+; 22 and 23: the ways the speaker's round reads now, and only those (ruling
+; T4-5: T4-2 on the results page; a bank move, the console bank is at its 2K
+; floor): the groups in KR_G, a bit each: a stick (4: not both held, R_STKM;
+; the PIA is good in this round), the console keys (2: P_GTIA, START and
+; fire not held), the keyboard (1: P_POKEYQ and P_TIMER2, C5, no key held;
+; never with POKEY out: its bus fails one of them). Then the rows from their
+; pieces (krs: each name with its group and a / after it; a function's
+; =GO ON, =TONES, =FLASH over its last /), row 22 go on's, row 23 the code
+; again's and the screen off's: SPACE/START/right=GO ON over
+; T/SELECT/down=TONES  F/OPTION/up=FLASH, less the groups not read. None
+; read: the rows blank. KR_G and KR_X are two bytes of the page past its
+; rows (the page is RAM this round proved). The bad-PIA round's page keeps
+; the console bank's pick of SPKNPBK's lines (the keyboard read or not).
+KR_G	= $0400+PG_KY+80
+KR_X	= $0400+PG_KY+81
+s2_spk	tsx
+	beq s2_k0
+	jmp s2_kx
+s2_k0	lda $0400+PG_MK
+	cmp #PG_MARK
+	beq s2_k1
+	jmp s2_kx
+s2_k1	ldy #4			; a stick
+	lda R_STKM
+	cmp #$FF
+	bne s2_k2
+	ldy #0
+s2_k2	sty KR_G
+	P_GTIA s2_k3		; the console keys
+	lda R_STUCK
+	and #STK_CON
+	bne s2_k3
+	lda KR_G
+	ora #2
+	sta KR_G
+s2_k3	P_POKEYQ s2_k4		; the keyboard
+	P_TIMER2 s2_k4
+	lda R_STUCK
+	and #STK_KEY
+	bne s2_k4
+	inc KR_G
+s2_k4	lda KR_G
+	beq s2_kx		; (none read: blank rows)
+	ldy #0			; Y: the column (row 23 from 40)
+	ldx #0			; X: the item
+s2_kl	lda krs,x		; its group (0: a function's end, over the last /)
+	beq s2_ke
+	and KR_G
+	beq s2_kn
+	bne s2_kc
+s2_ke	dey
+s2_kc	stx KR_X
+	lda krs+1,x		; its text, to its 0, as screen codes
+	tax
+s2_kp	lda krp,x
+	beq s2_kd
+	sec
+	sbc #$20
+	sta $0400+PG_KY,y
+	iny
+	inx
+	bne s2_kp
+s2_kd	ldx KR_X
+s2_kn	inx
+	inx
+	cpx #krs1-krs		; go on's row done: row 23
+	bne s2_kq
+	ldy #40
+s2_kq	cpx #krse-krs
+	bne s2_kl
+s2_kx	ldy #0
 s2_nvo	P_POKEYOUT s2_vo
 	clv
 	bvc s2_vb
@@ -665,6 +737,26 @@ s_hd	dta $FF,d'HELD:',$FF
 	dta STK_STICK,d' STK1',$FF	; (the suite's HELD row's names: insamp.asm)
 	dta STK_STICK2,d' STK2',$FF
 s_hde
+; s2_spk's rows: krs, each item its group (KR_G's bit; 0: a function's end)
+; and its text's place in krp (ASCII, the arrows $60-$63 for the font's
+; $40-$43: up, down, left, right; a 0 after each)
+krs	dta 1,kp_k1-krp,2,kp_c1-krp,4,kp_s1-krp,0,kp_e1-krp
+krs1	dta 1,kp_k2-krp,2,kp_c2-krp,4,kp_s2-krp,0,kp_e2-krp
+	dta 1,kp_k3-krp,2,kp_c3-krp,4,kp_s3-krp,0,kp_e3-krp
+krse
+krp
+kp_k1	dta c'SPACE/',0
+kp_c1	dta c'START/',0
+kp_s1	dta $63,c'/',0
+kp_e1	dta c'=GO ON',0
+kp_k2	dta c'T/',0
+kp_c2	dta c'SELECT/',0
+kp_s2	dta $61,c'/',0
+kp_e2	dta c'=TONES  ',0
+kp_k3	dta c'F/',0
+kp_c3	dta c'OPTION/',0
+kp_s3	dta $60,c'/',0
+kp_e3	dta c'=FLASH',0
 	icl '../../build/speech.asm'	; (ST_*, the st_ tables: spkf's; nword, nwidx:
 					; sw_go's and sw_w's)
 	icl '../../build/rspeech.asm'	; (the speech bank's pages: sw_w's turns)

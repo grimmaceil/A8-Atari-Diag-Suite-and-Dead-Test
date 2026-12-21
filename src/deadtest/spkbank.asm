@@ -631,17 +631,10 @@ st_x	jmp spk_nd
 ; jump to them by that name, so a pitch with no block here stops the build.
 sq_t72	SPKTONE 72		; long
 sq_t35	SPKTONE 35		; short
-	.if SG_CLOSER_V16	; (closer.v16: v0.16's closer, 220 Hz for 0.6 s)
-sq_t144	SPKTONE 144		; closer15
-	.else
-sq_t149	SPKTONE 149		; closer15 (213 Hz: its 256 periods are 1.2 s)
-	.endif
-sq_t47	SPKTONE 47		; rshort (the charge's third note's pitch)
-sq_t121	SPKTONE 121		; doom.1, doom.2
-sq_t172	SPKTONE 172		; doom.3
-sq_t96	SPKTONE 96		; rlong
-sq_t40	SPKTONE 40		; marker.1, marker.2 (the chip marker's blips)
-
+; (Between the tone blocks, in the room their pages leave: a block is 92
+; bytes and stays in one page, NOCROSS, two to a page, 72 bytes of NOPs
+; after them. spk_nd here and sq_kb after the next two: a layout move,
+; ruling T4-4, the bank back over its 1K floor; no byte of code changed.)
 ; spk_nd: a note over: port A's read off (PAOFF), the border back (red on a
 ; fault, green on a pass), as the tune's; then spk_k's look (sq_kn).
 spk_nd	PAOFF
@@ -651,6 +644,35 @@ spk_nd	PAOFF
 sq_nf	lda #C_RED
 sq_nc	sta COLBK
 	jmp sq_kn
+
+	.if SG_CLOSER_V16	; (closer.v16: v0.16's closer, 220 Hz for 0.6 s)
+sq_t144	SPKTONE 144		; closer15
+	.else
+sq_t149	SPKTONE 149		; closer15 (213 Hz: its 256 periods are 1.2 s)
+	.endif
+sq_t47	SPKTONE 47		; rshort (the charge's third note's pitch)
+; sq_kb: POKEY out at this look (P_POKEYOUT; Mike's ruling F14-2,
+; 2026-12-19, which revised F14's "no input"): the keyboard is never read
+; (its registers read the empty bus: keys at random), so C 0, as untrusted;
+; START, SELECT and OPTION after P_GTIA and the sticks after P_PIAF (above)
+; as with POKEY there: START or a stick's right goes on. Only with bank 1
+; proved (S 0: RAMOK): with it not proved nothing would go on, so nothing is
+; read, F14's loop as before (sq_ko; row 22 POKEY OUT: NO KEYS, IT LOOPS BY
+; ITSELF), and Y bit 7 is never set there, so the beeps' own looks read
+; nothing either. (The bad-PIA round's speaker, SPKNPBK, reads no stick:
+; START alone.)
+sq_kb	tsx
+	beq sq_kc
+	jmp sq_ko
+sq_kc	clc			; (the keyboard untrusted)
+	jmp sq_kg
+sq_ko	iny			; after a gap; or POKEY out with bank 1 not proved
+	jmp skind		; (sq_kb): the next position, nothing read
+
+sq_t121	SPKTONE 121		; doom.1, doom.2
+sq_t172	SPKTONE 172		; doom.3
+sq_t96	SPKTONE 96		; rlong
+sq_t40	SPKTONE 40		; marker.1, marker.2 (the chip marker's blips)
 
 ; spk_k: between beeps. After a note (Y bit 0 clear), or where a beep's own
 ; look cut it short (LOOK: sq_kn), the three ways (ruling R-3W, the
@@ -792,24 +814,6 @@ sq_st	tya			; from the start, the fresh bit out
 	and #$80
 	tay
 	jmp skind
-; sq_kb: POKEY out at this look (P_POKEYOUT; Mike's ruling F14-2,
-; 2026-12-19, which revised F14's "no input"): the keyboard is never read
-; (its registers read the empty bus: keys at random), so C 0, as untrusted;
-; START, SELECT and OPTION after P_GTIA and the sticks after P_PIAF (above)
-; as with POKEY there: START or a stick's right goes on. Only with bank 1
-; proved (S 0: RAMOK): with it not proved nothing would go on, so nothing is
-; read, F14's loop as before (sq_ko; row 22 POKEY OUT: NO KEYS, IT LOOPS BY
-; ITSELF), and Y bit 7 is never set there, so the beeps' own looks read
-; nothing either. (The bad-PIA round's speaker, SPKNPBK, reads no stick:
-; START alone.)
-sq_kb	tsx
-	beq sq_kc
-	jmp sq_ko
-sq_kc	clc			; (the keyboard untrusted)
-	jmp sq_kg
-sq_ko	iny			; after a gap; or POKEY out with bank 1 not proved
-	jmp skind		; (sq_kb): the next position, nothing read
-
 ; sp_dl: the speaker's screen: the title row, a blank row, the line.
 ; (ANTIC's display-list counter counts within 1K: kept inside one.) With
 ; POKEY out the screen is sq_o's: sp_dlo, or a RAM line's list

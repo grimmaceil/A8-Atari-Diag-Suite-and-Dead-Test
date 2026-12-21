@@ -24,8 +24,8 @@ name, and every screen shows it at the right of the title bar.
       now (ruling T4-2): a group whose chip doesn't answer, or held, is not
       named (GTIA's port failing: `SPACE/→=GO ON  T/↓=TONES  F/↑=FLASH`; a
       key held: `START/→=GO ON` over `SELECT/↓=TONES  OPTION/↑=FLASH`; the
-      bad-PIA round: no stick). `HELD:` says `STK1` and `STK2`, as the
-      suite's row.
+      bad-PIA round: no stick), on the speaker's round's results page too.
+      `HELD:` says `STK1` and `STK2`, as the suite's row.
     - A tap is enough in the speaker's round: with bank 1 good the keys are
       looked at through every beep and gap, not once a beep (a 0.5 s tap
       inside the 1.2 s closer was lost; ruling T2-4), and a tap in the
@@ -45,9 +45,10 @@ name, and every screen shows it at the right of the title bar.
       it still goes on by itself with no way left at all (the PIA bad or
       both sticks held too) and after three plays with GTIA out.
     - No floor crossed, no code moved: show bank 479 B free (659; five of
-      its rows' lines sit after its font), SPKBK 1,004 (1,522), the console
-      bank 2,191 (2,016: its keys lines went to the speaker's banks, after
-      their font).
+      its rows' lines sit after its font), SPKBK 1,041 (1,522; two pieces
+      moved into the room between its tone blocks), the console bank 2,201
+      (2,016: the results page's keys rows are written by the speaker's
+      second bank).
   - **The suite's prompts take one key, one console key and one stick way
     each** (the three-ways plan's Task 3, built after v0.16.28, not yet
     deployed; Mike, 2026-12-19: "Every prompt will need 3 options ... Only

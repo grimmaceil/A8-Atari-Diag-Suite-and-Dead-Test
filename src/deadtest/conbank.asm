@@ -150,6 +150,10 @@ pb_d	lda :3,x
 	sta :1+PG_DL,x
 	dex
 	bpl pb_d
+	.if :2 .or :1<>$0400	; (bank 1's page in a PIA-good round: its rows 22 and
+				; 23 are in the page, the ways read now, written by
+				; SPKBK2's s2_spk on the way to the speaker's bank:
+				; ruling T4-5; pgdl1 points there)
 	lda :1+PG_MK		; rows 22 and 23: KEYPICK's pair of the speaker's
 	and #$7F		; banks' lines (SPK3: their low bytes into the list)
 	tax
@@ -157,6 +161,12 @@ pb_d	lda :3,x
 	sta :1+PG_DL+PGKO
 	lda pg_k+1,x
 	sta :1+PG_DL+PGKO+3
+	.if :1=$0400		; (the bad-PIA round's: bank 1's page, pgdl1: SPK3's
+	lda #>SPK3		; high byte too)
+	sta :1+PG_DL+PGKO+1
+	sta :1+PG_DL+PGKO+4
+	.endif
+	.endif
 	lda #PG_MARK		; the marker, last: the page is whole
 	sta :1+PG_MK
 .endm
@@ -233,7 +243,11 @@ PGKO	= 36
 	dta $70,$70,$70,$70
 	dta $42,a(:1),$02,$02,$02,$02,$02,$02
 	dta $70,$70,$70,$70,$70,$70
+	.if :1=$0400		; (bank 1's page: its own rows, PG_KY and the row
+	dta $42,a(:1+PG_KY),$42,a(:1+PG_KY+40)	; after it: SPKBK2's s2_spk)
+	.else
 	dta $42,a(SPK3),$42,a(SPK3)
+	.endif
 	dta $41,a(:1+PG_DL)
 .endm
 

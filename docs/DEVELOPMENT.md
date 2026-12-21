@@ -5870,8 +5870,17 @@ for byte the same, md5 09129fe4).
   after the bank's font (`build.py`'s `K3TAIL`, `build/dtextshow2.asm`: 224
   bytes free there). `in-nogtia-keys-row-xl`, `np-nogtia-keys-row-xl` and
   `in-stuck-start`, `-key`, `-stick`, `-fire` pin the rows (each fails on a
-  fixed legend). The results page keeps its two forms (the keyboard read
-  or not: `KEYPICK`, as before the task). Mike rules the wording (Task 10).
+  fixed legend). The results page's rows are the same rule (ruling T4-5):
+  with bank 1 proved SPKBK2's `s2_spk`, on the way to the speaker's bank,
+  writes them into the page from their pieces (`krs`, `krp`: each name with
+  its group, a function's `=GO ON` over its last `/`), by the groups read
+  (`KR_G`: a stick by `R_STKM`, the console keys by `P_GTIA` and
+  `R_STUCK`, the keyboard by C5 and `R_STUCK`); a bank move, the console
+  bank at its 2K floor (2,201 free now), whose `pgdl1` points at the page's
+  own rows; `pg-row-nogtia`, `pg-row-key-held`. The bad-PIA round's page
+  and a page in bank 2 or 3 (bank 1 not proved: nothing goes on) keep
+  `KEYPICK`'s pick of the speaker's banks' ROM lines (`SPK3`). Mike rules
+  the wording (Task 10).
 - **The results page's rows 22 and 23** are the speaker's banks' own
   lines, in ROM after their font at one address in SPKBK and SPKNPBK
   (`framemac.asm`'s `SPK3`, $BE20: five lines; a row can start inside the
@@ -5880,9 +5889,11 @@ for byte the same, md5 09129fe4).
   in (`pg_k`). A data move out of the console bank, which was at its 2K
   floor (2,016 -> 2,191 free), and the bad-PIA round's page names no stick.
 - **Rooms** (bytes free before the font; the floors): show bank 479
-  (659; 300), SPKBK 1,004 (1,522; 1K), NOPIABK 1,732 (1,624; 1K), SPKNPBK
-  1,680 (1,927), SPKBK2 1,674 (1,882), DEADBK 1,028 (1,035; 1K), the
-  console bank 2,191 (2,016; 2K). The turn, plain, stage A and speech banks
+  (659; 300), SPKBK 1,041 (1,522; 1K = 1,024: `spk_nd` and `sq_kb` sit
+  between the tone blocks, in the 72 bytes of NOPs a page of two leaves:
+  ruling T4-4, a layout move), NOPIABK 1,732 (1,624; 1K), SPKNPBK
+  1,532 (1,927), SPKBK2 1,312 (1,882), DEADBK 1,028 (1,035; 1K), the
+  console bank 2,201 (2,016; 2K). The turn, plain, stage A and speech banks
   are the same to their fonts' ends. No floor crossed, so no code moved.
 - **Checks** (`controls.py`): the generated `3w-D1`..`D6`, `D9` (D9's
   prompt is the results page's `=GO ON` row while the code plays: its
