@@ -107,7 +107,8 @@ S1LOADPG = $08
 FONT	= $3800			; ROM font copy while the OS is switched out
 S2LOAD	= $2000
 S1LOADPG = $08
-	.endif
+S1KEEP	= BSS+$100		; (PARTS: stage 1's page kept, entry2: above this
+	.endif			; one's, RAM stage 1 proved, below the font copy)
 
 	opt h-
 	org S2LOAD
@@ -127,6 +128,15 @@ entry2	sei
 	lda LNEXT		; this part's own file booted by itself, the bad
 	cmp #$4C		; load's code (p2entry.asm says why, and what e2_bad
 	bne e2_bad		; sets up for it)
+	ldx #0			; stage 1's page: kept at S1KEEP the first time
+e2_kp	lda S1BSS,x		; in, put back from there on the test again (the
+	ldy e2_sum		; relocate test below marches it: the test again
+	beq e2_k1		; took a page of $1B's over, and named a 27K
+	lda S1KEEP,x		; XL/XE, PAL, with nine faults: Task 9b)
+	sta S1BSS,x
+e2_k1	sta S1KEEP,x
+	inx
+	bne e2_kp
 	jsr LINSET
 	.endif
 	.ifndef ONE16		; (ONE16: the same page)

@@ -872,6 +872,15 @@ CHECKS = {
                      # (the block in low RAM as it loaded stage 1, through the RAM test and
                      # stage 2's load: sim.py's "low block:" line)
                      ('out', 'low block: intact', 140)]),
+    # ... on a 48K 400/800, R at stage 2's summary (SPACE at stage 1's result, 113 s; the
+    # summary from 215.8 s; the times here from the program's start, PARTOFF below): its
+    # tests again (the loader area's march) and the summary again, the same machine and none
+    # failed. RED before Task 9b: entry2 took stage 1's page over again after the loader
+    # area's march had filled it with $1B: FOUND: XL/XE  RAM 27K  PAL, FAILURES: 9 (a page of
+    # $1B's read as the results); it keeps a copy now (S1KEEP)
+    'ram8k-again': ('diag-8k-01-ram.cas', ['--kb', '21:17.6:0.3,28:129.6:0.3'],
+                    [(130.1, 136.6, '#loader#area'), (136.6, 'FOUND: 400/800  RAM 48K  NTSC'),
+                     (136.6, 'FAILURES: 0'), (136.6, 'ALL PASSED'), (129.6, 139.6, '!XL/XE')]),
     # part-alone-*: a later part's own file booted by itself (its header is a boot's: the OS
     # loads it). The block in low RAM is not there: the bad load's code, one long beep and
     # the closer, round after round (p2entry.asm; the three-ways plan's Task 8, the review's
