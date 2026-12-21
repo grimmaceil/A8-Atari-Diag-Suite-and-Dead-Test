@@ -188,8 +188,13 @@ rs_nc	lda #C_RED		; the line shows: the border's status again (the
 	P_FRAME rs_pl
 	P_TIMER rs_pl
 	P_TIMER2 rs_pl		; (timer 2: KTIMER's line time is timers 1+2; with
-	KSETUP			; it dead the line never ended: the flow-first
+				; it dead the line never ended: the flow-first
 				; plan's Task 11)
+	SETDL dtop		; KSETUP turns ANTIC on mid-frame, the kernel
+	KSETUP			; points it at its rows from its frame's top:
+				; till then the title row, not the last list (the
+				; dead test's, $B330: in this bank its lines, all
+				; of them, shown for most of a frame: Task 9b)
 	tya
 	bmi rs_h
 	KTIMER T_SHOW

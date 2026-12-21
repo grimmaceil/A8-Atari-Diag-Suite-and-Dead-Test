@@ -1669,8 +1669,12 @@ class Atari:
                 self.pfcoll[a - 0xD00D] = 0x04     # PF2: a text screen's lit pixels (hi-res)
             if a in (0xD402, 0xD403):
                 self.dlw.append((self.line, a, v))
-                if len(self.dlw) > 400:
-                    self.dlw = [w for w in self.dlw if w[0] > self.line - 3 * self.frame_lines]
+                if len(self.dlw) > 400:      # (each register's last write before the cut kept,
+                    cut = self.line - 3 * self.frame_lines   # at line 0, as dmaw's dma0: else
+                    last = {r: (0, r, x) for ln, r, x in self.dlw if ln <= cut}   # _dl_at fell
+                    self.dlw = list(last.values()) + [w for w in self.dlw if w[0] > cut]
+                    # back to the pointer now, a frame kernel's later row's: a turn's first
+                    # frame drawn from its line table's list, the all-* checks: Task 9b)
             if a == 0xD400:
                 self.dmaw.append((self.line, v))
                 if len(self.dmaw) > 400:
@@ -2051,8 +2055,10 @@ def _rows_rewritten(self, f0):
     out, scan, last, addr = [], 8, f0 + 7, 0
     for _ in range(64):
         t = f0 + scan
-        if any(last < ln < t for ln, _, _ in self.dlw):
-            p = _dl_at(self, t - 1)
+        if any(last <= ln < t for ln, _, _ in self.dlw):    # (a write in a row's first line
+            p = _dl_at(self, t - 1)     # is after ANTIC's fetch there: from the next row on. With
+            #                             last < ln it was never taken: SETDL and DMA on in one
+            #                             line, a turn's first frame drawn from the list before)
         last = t
         op = self.peek(p)
         if op in (0x41, 0x01) or scan >= 248:
@@ -2073,7 +2079,7 @@ def _dma_at(hw, t):
     """DMACTL as the CPU had last written it by line t."""
     v = hw.dma0
     for ln, x in hw.dmaw:
-        if ln > t:
+        if ln >= t:             # (written in line t: after ANTIC's fetch there, Task 9b)
             break
         v = x
     return v
