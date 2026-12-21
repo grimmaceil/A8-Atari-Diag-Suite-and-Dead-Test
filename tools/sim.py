@@ -3025,6 +3025,11 @@ def _main():
     if a.font:
         hw.ownfont = Path(a.font).read_bytes()
         assert len(hw.ownfont) == 0x400, '--font: a 1K font (tools/mkfont.py)'
+        # the ROM fonts' arrows (the three-ways plan's Task 4: the dead banks' and bank 0's
+        # font, $BC00) at $40-$43 are the suite's $5C-$5F (deadtest/main.asm, tape1's ARB);
+        # sfont.bin, the RAM copy's, has them blank there: a RAM-font screen showing $40-$43
+        # still gets its font: line (Task 9b)
+        hw.ownfont = hw.ownfont[:0x200] + hw.ownfont[0x2E0:0x300] + hw.ownfont[0x220:]
     if car is not None:
         hw.skctl = 0x03                    # no SIO before a cartridge: the OS's 3
     for k in (x for x in a.kb.split(',') if x):

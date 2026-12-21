@@ -834,7 +834,7 @@ CHECKS = {
     # the image two pages longer, its BSS page at $2800, which the fault then
     # hit: the build's TSTART-1 is BSS): only the injected B1 fault, no B8
     # (review item 1). Slow: ~4 min.
-    'mem-xe-scr7c': ('diag-16k-memtest.cas', ['--xe', '--stuck', '2A00-4000:1:1'],
+    'mem-xe-scr7c': ('diag-16k-memtest.cas', ['--xe', '--stuck', '2B00-4000:1:1'],   # (Task 9b: BSS at $2A00 now, the image longer since Task 6: TSTART $2B00)
                      [(198, 'PASSES 1'), (198, 'B1 D0'), (198, '!B8 ')]),
     # the long test on a 16K 600XL (no RAM under the OS): it runs (item 3)
     'mem-600xl': ('diag-16k-memtest.cas', ['--xl', '--ram', '0x4000'],
@@ -1424,7 +1424,11 @@ CHECKS = {
                                           bank_safe(0, 47 + T1XXL, 6, 55 + T1XXL)])
        for m, mach in (('xl', XL3), ('xe', XE3))},
     'pb-safe-suite-memback-a1-0-xl': ('diag-cart-8mbit.car',
-                                      XL3 + GO8M + ['--auto', '--walk', '9', '--key', f'{80 + T1XXL}',
+                                      XL3 + ['--kb', f'{GO8M_KEY},21:{80 + T1XXL}:0.3',   # (SPACE:
+                                                    # since the three-ways plan's Task 6 the long
+                                                    # test's stop is SPACE, START or right, not any
+                                                    # key, --key's: Task 9b)
+                                                    '--auto', '--walk', '9',
                                                     '--piaa1', '0', '--piaaat', f'{80 + T1XXL}',
                                                     '--ctllog'],
                                       [bank_safe(0, 100 + T1XXL, 3, 115 + T1XXL)]),
@@ -1665,7 +1669,9 @@ CHECKS = {
     # rep-items-3-xl holds the XL/XE's rhythm
     'rep-items-3-spk': ('diag-32k-xl-xe.cas', ['--nopokey', '--stuck', '3:5:0', '--stuck', '3:6:0',
                                                '--stuck', '3:7:0'],
-                        [spknotes(25.5, round(26.5 + notes_span(RI3), 2),
+                        [spknotes(23.1, round(24.1 + notes_span(RI3), 2),     # (Task 9b: the doom
+                                  # at 23.60 s, measured, as before Task 19: the three-ways start
+                                  # test asks POKEY first, so its bus is no held key, no 2 s warning)
                                   sig_speaker_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]))]),
     # rep-items-cap: five items, the screen has the rest (G13: at most four
     # a round): the 130XE's bank 3 and its extended banks (5-8: 4+1 to 4+4
@@ -1715,8 +1721,11 @@ CHECKS = {
                            [(t + 2, 'TEST 1 fail, ITEMS 3'),
                             notes(t, round(t + 1 + sig_span(30, 'suite', i=3), 2),
                                   sig_notes(30, 'suite', i=3), quiet=True)])
-       for x, m, poke, k, st, t in (('', [], 'E123=00', 10, 30, 52.5 + T1X),
-                                    ('-xl', XL3, 'C123=00', 12, 36, 59.3 + T1XXL))},   # (16 passes)
+       for x, m, poke, k, st, t in (('', [], 'E123=00', 10, 30, 47.63),
+                                    ('-xl', XL3, 'C123=00', 12, 36, 57.09))},
+    # (Task 9b: the doom from 48.13 s and 57.59 s, measured, 0.5 s after t as before: test 1's
+    # self-check reads 50 banks now, not 91: RL's 35, -13 s, then the three-ways plan's Task 5,
+    # its row sets, +3.4 s; the 16 passes' T1X, T1XXL in that)
     # The boot disk's final result (its RESULTS piece, which has the room:
     # Task 16a's fix round 1) plays the suite's codes, rows 30 and 31, while
     # its ROM piece (3 bytes free: build.py's V16CODES) plays test 1's own
@@ -1752,17 +1761,20 @@ CHECKS = {
     **{f'rep-t1-final-disk{x}': ('diag-disk.atr', m + ['--romflaky', flaky, '--con', f'START:{st}',
                                                        '--kb', f'35:{st + 8}:0.3'],
                                  [(t1 + 2, f'TEST 1 fail, ITEMS {its}'),
-                                  notes(t1 - 1, round(t1 + 1 + notes_span(sig_items_v16codes(
+                                  notes(t1 - 1, round(t1 + 1 + notes_span(sig_items(
                                       30, [dict(i=i) for i in items])), 2),
-                                        sig_items_v16codes(30, [dict(i=i) for i in items]),
-                                        quiet=True),
+                                        sig_items(30, [dict(i=i) for i in items]), quiet=True),
                                   (st + 9, st + 17, f'1 ROMS            fail {its}'),
                                   notes(tf - 3, round(tf + 1 + notes_span(sig_items(
                                       30, [dict(i=i) for i in items])), 2),
                                         sig_items(30, [dict(i=i) for i in items]), quiet=True)])
        for x, m, flaky, items, its, st, t1, tf in (
-           ('', [], 'E000-E400:3', (1, 4), '1 4', 68, 57.17, 81.38),
-           ('-xl', XL3, 'CC00-D000:1', (1,), '1', 75, 66.74, 88.37))},
+           ('', [], 'E000-E400:3', (1, 4), '1 4', 81, 61.16, 94.6),
+           ('-xl', XL3, 'CC00-D000:1', (1,), '1', 81.5, 70.76, 95.1))},
+    # (Task 9b: since the three-ways plan's Task 7 test 1's result is the CONSOLE piece's, which
+    # plays the suite's codes as RESULTS does (the ROM piece's V16CODES went with it), 3.6 s
+    # later: its doom from 61.66 s, 71.26 s on the XL, measured; START after its 18.2 s (9.3 s)
+    # code, the final's doom 13.6 s after START, measured)
     # rep-passbeep-xe: "that many passed" in fours too (row 4, G5): the
     # 130XE's eight banks, four, 0.6 s, four, 2 s after the charge (from
     # 45.45 s; the beeps from 48.42 s, measured; 46.31 s and 49.27 s before
@@ -1902,11 +1914,6 @@ CHECKS = {
     # TEST 3 NOT TESTED (GTIA), never PASS (the 400/800's bus read as all
     # three keys seen; the XL/XE's $FF bus as none: before, test 3 waited,
     # a fail at best)
-    **{f'si-tape32-nogtia{x}': ('diag-32k-xl-xe.cas',
-                                m + ['--nogtia', '--kb', ','.join(f'1A:{t}:0.3'
-                                                                   for t in range(60, 151, 10))],
-                                [(160, 'TEST 3 NOT TESTED (GTIA)'), (160, '!TEST 3 PASS')])
-       for x, m in (('', []), ('-xl', XL3))},
     # ... START held from power-on (the plan's re-review R1 on a tape): the
     # warning and HELD: START on the RAM test's screen (row 21, by 5 s), the
     # summary goes on by itself (START dropped: before, held, it stopped the
@@ -1947,8 +1954,6 @@ CHECKS = {
     # console key down: pass after pass (PASSES 4 at 150 s, measured); with
     # the gate out the bus ends it (ENDING AFTER PASS at 30 s, the summary
     # at 60 s). The XL/XE's $FF bus reads none either way: no twin
-    'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'],
-                               [(150, 'PASSES 2'), (150, '!ENDING AFTER PASS')]),
 }
 # An 8K tape in parts (the three-ways plan's Task 8: every 8K tape but the sound tape): its
 # program runs only once its start part has loaded it, PARTOFF seconds later than when the
@@ -1988,9 +1993,34 @@ CHECKS.update({n: (c[0], *_late(PARTOFF[c[0]], c[1], c[2])) for n, c in CHECKS.i
 # The three ways (ruling R-3W): the checks tools/controls.py makes from its one table (the
 # cartridge's suite, the tapes): 3w-..., none named as a check above
 import controls   # noqa: E402
+def _nostop(screens, events, out):
+    """('fn'): the long memory test's STOPREQ 0 at the run's end (controls.py's _stopreq)."""
+    sr = controls._stopreq(out)
+    return [] if sr == '00' else [f'STOPREQ {sr} at the end, not 00 (a stop from the bus)']
+
+
 _3W = controls.checks('carttest')
 assert not set(_3W) & set(CHECKS)
 CHECKS.update(_3W)
+# GTIA out from power-on (the plan's si-* on a tape, above): no picture since the three-ways
+# plan's ruling T2c-1 (DISPOK 0: no text to read, no menu), so peeked (Task 9b; they read
+# the screen before, and failed). si-tape32-nogtia: the 32k+ tape, SPACE, Y and right in
+# turn every 8 s (controls.py's 3w-out-*: START is GTIA's), its RAM summary on by itself,
+# test 1, then the tests in order: by 360 s the results, every test whose part is there run,
+# test 3 (the console keys, GTIA's) and 7 (the picture) never (_nopic). si-tape-memtest-
+# nogtia: the 16k long memory test, a 400/800's bus reading a console key down: STOPREQ 0 at
+# 150 s (with rwait's gate out the bus ended it; the XL/XE's $FF bus reads none: no twin)
+CHECKS.update({
+    **{f'si-tape32-nogtia{x}': (
+        'diag-32k-xl-xe.cas',
+        controls.merged(m + ['--nogtia', '--kb', ','.join(f'21:{t}:1,2B:{t + 2}:1' for t in range(4, 360, 8)),
+                             '--joy', ','.join(f'RIGHT:{t + 6}:1' for t in range(4, 360, 8)),
+                             '--bss', hex(imgbss('diag-32k-xl-xe')), '--peek', 'E0-F0']),
+        [('fn', 360, functools.partial(controls._nopic, 360, controls.NTRUN['gtia'] | controls.NTRUN['antic']))])
+       for x, m in (('', []), ('-xl', XL3))},
+    'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'] + controls.mempeek('16kmem', False),
+                               [('fn', 150, _nostop)]),
+})
 
 
 

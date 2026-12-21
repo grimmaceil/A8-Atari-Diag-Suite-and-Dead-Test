@@ -201,7 +201,9 @@ MOVES = ('D1', 'D3', 'D4', 'D5', 'D7', 'D7g', 'D8', 'D8g', 'D9', 'D9t')   # (D1,
 #   reader's full check: show.asm's tick; D6 the speaker's, spkbank.asm's spk_k)
 # prompts whose screen goes off by itself while they wait (the long memory test's refresh
 # check, 5 s twice a pass): a noalias check there takes the screen off as no press's
-DARKS = ('S16',)
+DARKS = ('S16', 'S8')   # (S8, HEARD ALL 7?: the seven voices again with the screen off, 3.0 s
+#   after the question shows, 5.5 s each, then the question again: a noalias press's second
+#   met it, measured: Task 9b)
 LOUD = ('S7', 'S7v', 'S17')     # a question (or the disk error) whose sound plays on while it waits
 # S16's checks peek the long test's STOPREQ (tape2/main.asm: BSS + $E2) at their end: 1 after
 # a stop's press, 0 after a noalias check's (Task 6's fix round 1: the row's text comes up to
@@ -574,6 +576,10 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
     sr = _stopreq(out)          # (S16's: STOPREQ at the end)
     miss = stop + [f'a stop taken (STOPREQ {sr} at the end)'] * bool(nothing and sr not in (None, '00'))
     for T in on[n:] if nothing else on[n:n + 1]:
+        if nothing and nothing[4:5] == (True,) and m and float(m[1]) < T:
+            break       # (GTIA out at D4, D5: F6, the dead test goes on by itself after its third
+            #             play, 60.7 s, measured; a press after it is the suite's, not the prompt's:
+            #             the presses before it judged, the hand-over 1.5 s after each: Task 9b)
         W = on[n + 1] if early else T           # (the window's end, less its last second)
         a, b, say = scr(T), scr(W + 1), f'the press at {T:g} s: '
         new = lambda text: text in b and text not in a
@@ -599,7 +605,8 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
               'sound': _loud(T, T + 1, events) and (not handed(0, T + 1) if dead else up(b)),
               'top': _alias(T, T + 1, events) and up(b),
               'stop': sr == '01',
-              'off': _dark(T, T + 1, events) and not (dead and handed(0, T + 1)),   # (the cartridge's
+              'off': _dark(T, T + (arg if isinstance(arg, (int, float)) else 1), events)
+              and not (dead and handed(0, T + 1)),   # (the cartridge's
               #   suite: its dead test's hand-over is before every prompt of it; with it counted every
               #   flash check on the cartridge's image failed: found by Task 6, none had been run)
               'handed': handed(T, W + (arg if isinstance(arg, (int, float)) else 1)),
@@ -711,11 +718,15 @@ def checks(suite):
                     on = ['--on', '~' + marker if early else f'~{marker}@3.5' if eff == 'top'    # (top: in the
                           else cond(steps, i, True), action[0]]     # code's beeps, 4 s before its next round)
                     again = eff == 'again' or eff[0] == 'again'
-                    over = early and not (again and i == 0 and '--ram' in vargs)   # (an 8K machine's
-                    #   RAM test again is over within 3 s of the tap's code, silent: the quiet second
-                    #   to wait for is then inside it, and its text is back before the look after)
+                    over = early and not (again and (i == 0 and '--ram' in vargs or walk.lstrip('d') == '8k01x'))
+                    # (an 8K machine's RAM test again is over within 3 s of the tap's code, silent:
+                    #   the quiet second to wait for is then inside it, and its text is back before
+                    #   the look after; so the 8K RAM tape's stage 2 on 16K and up, 8k01x: its tests
+                    #   again about 2 s on the 48K 400/800, measured after Task 9b's fix of them)
                     if over:                    # the prompt's code over: 1.5 s on, a quiet second
                         on += ['--on', '~ @1' if pid in LOUD or eff == 'again' and steps[0][0] in LOUD
+                               or steps[i + 1:i + 2] and steps[i + 1][0] in LOUD   # (S12's go on: test
+                               #   3's speaker question, its beep every 1.2 s: no quiet second: Task 9b)
                                else ' @1.5', '-']   # (' ': any screen; a re-test into a question
                         #                             that sounds as it waits: none, 16k03, d8k05)
                     for more in action[1:]:
@@ -730,7 +741,7 @@ def checks(suite):
                             + labels[i + 1:end + 1]
                             + [f'{eff[1]!r}'] * (not nothing and eff[0] == 'then')
                             + ["the prompt's text gone for 1.5 s", 'a suite screen up again'] * again)
-                    wait = eff[1] if not nothing and eff[0] == 'handed' and len(eff) == 2 else 1
+                    wait = eff[1] if not nothing and eff[0] in ('handed', 'off') and len(eff) == 2 else 1
                     return (image, merged(pre + on + ['--onend', str(wait + 0.3)]),
                             [(F, bound(vargs, steps[:end + 2]) + 10 * len(action),     # (the next step's time too)
                               functools.partial(judge, i, said, marker, eff, nxt, suite == 'deadtest', nothing, early))])
@@ -750,7 +761,12 @@ def checks(suite):
                         #             with POKEY out there is no top to hear; its screen off's ways
                         #             and its noalias are checked there)
                     for w in ways(pid, fn, out):
-                        C[f'3w-{tag}-{fn}-{w}{sfx}'] = check([act(pid, fn, w)], eff)
+                        C[f'3w-{tag}-{fn}-{w}{sfx}'] = check(
+                            [act(pid, fn, w)], ('off', 13) if (pid, fn) == ('S2', 'flash') and out else eff)
+                        # (the RAM summary with POKEY or the PIA out: RAM PASSED, the part BAD, a
+                        #   fault: the press's quiet second falls in its code's 1.4 s gap, the tap kept
+                        #   and taken at the code's end, ruling T3-1: off 9.8 s on (the PIA), 11.9 s
+                        #   (POKEY), measured: Task 9b)
                 fn, eff = next(iter(_P[pid][0].items()))     # ruling T2-5: the first function's tap
                 if not var and eff not in ('sound', 'top', 'off') and marker[0] != '!':   # as the text shows (a
                     for w in ways(pid, fn, out)[:1 if piece and pid in ('S4', 'S6') else 3]:
@@ -760,7 +776,8 @@ def checks(suite):
                 if others(pid) and pid not in ('S1', 'S10'):    # (a shortcut while a test runs: its
                     #   end by itself and a skip look the same; MOVES: only a hand-over is told)
                     C[f'3w-{tag}-noalias{sfx}'] = check(others(pid), 'next',
-                                                        (pid in MOVES, pid in DARKS, pid in LOUD, pid in TURNS))
+                                                        (pid in MOVES, pid in DARKS, pid in LOUD, pid in TURNS,
+                                                         pid in ('D4', 'D5') and 'gtia' in out))
     if suite == 'deadtest':
         # the standalone's screen off while held (Task 6's fix round 1): F, OPTION or up held
         # 20 s from 3 s, across two of the code's own restarts (every 7.3 s: 8.7 s, 16.0 s): off

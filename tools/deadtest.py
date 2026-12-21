@@ -243,11 +243,16 @@ def vc0keys(S, n=11):
     4, Y ends it; test 5, Y to the check, START ends it; test 6, four voices
     and the "hello" each a START or a Y; test 7, NOT TESTED (NO PICTURE)
     from about S(140); START at S(144) leaves its notice: the final result
-    (a fault: ANTIC). n + 1 STARTs and n Ys: none after the final."""
-    return ['--kb', ','.join([f'21:{S(25):.3f}:0.2'] + [f'2B:{S(102) + 4 * k:.3f}'
+    (a fault: ANTIC). n + 1 STARTs and n Ys: none after the final.
+    (Task 9b: SPACE for Y: since the three-ways plan test 3's go on is SPACE or right, not any
+    key, and Y left it waiting; SPACE ends test 4 and goes on at test 5 as Y did, and is no
+    answer at test 6's questions, START answers them: test 6 from S(126.25), its hello's
+    speaker word at S(143.42), test 7's notice from S(148.37), START at S(152) leaves it,
+    measured; so n + 3 STARTs)"""
+    return ['--kb', ','.join([f'21:{S(25):.3f}:0.2'] + [f'21:{S(102) + 4 * k:.3f}'
                                                         for k in range(n)]),
             '--con', ','.join([f'START:{S(50):.3f}'] + [f'START:{S(100) + 4 * k:.3f}'
-                                                        for k in range(n + 1)])]
+                                                        for k in range(n + 3)])]
 DEADBK = 4                      # the first dead bank: the cold start and each round's start
                                 # (main.asm's round: rounds(); SHOWBK, the show bank, after it):
                                 # the build's (deadbk(), below), this with no build yet (bank 4
@@ -797,8 +802,8 @@ def _never(pattern, t1, run, screens, events, out):
 
 def counter(n, t1):
     """('fn', ...): test 1's bank counter (t_rom.asm's sk_show) in the looks
-    up to t1 s: every count OF n, never falling, 30 different ones or more
-    (a look every 0.5 s, a bank every 0.23 s), the highest n - 2 or more
+    up to t1 s: every count OF n, never falling, 20 different ones or more
+    (20: a look every 0.5 s, a bank every 0.23 s, 50 banks), the highest n - 2 or more
     (the last look before the end is within 0.5 s of it: at most two banks
     to go), and none once the SELF-CHECK line is up, which it is by t1.
     n None: the build's own count, bank 1's SKBANKS (skbanks())."""
@@ -888,7 +893,7 @@ def _counter(n, t1, screens, events, out):
             if int(m.group(2)) != n:
                 miss.append(f'{t} s: {m.group(0)!r}, not OF {n}')
             got.append(int(m.group(1)))
-    need = 30
+    need = 20                  # (Task 9b: 50 banks, 11.5 s: 23 looks; 30 for 91 banks)
     if not done:
         miss.append(f'by {t1} s: no SELF-CHECK line')
     if got != sorted(got):
@@ -921,7 +926,9 @@ def _counter(n, t1, screens, events, out):
 # $01C0): 8 bytes down from $FF
 SELFXL = 83.5
 SELFXL = round(SELFXL + T1XXL, 1)  # (the flow-first plan's Task 16: test 1's OS read 16 times)
-S_LOW = 0xF7
+SELFXL = 81.5           # (Task 9b: TEST 1 PASS from 81.0 s, measured: the self-check's 50 banks)
+S_LOW = 0xF4            # (Task 9b: $F4, 11 bytes down, measured since the three-ways readers;
+                        # the readers end at $018F, the build's stop $01C0: 52 bytes clear)
 
 
 def stack_low(t1):
@@ -951,6 +958,8 @@ GAMET = 84.0                # (the 84.0 s look since the signals' Task 13: the R
                             # before, from 86.30 s, the 86.5 s look; 74 before the pass's
                             # hold, 79 with its 6 s)
 GAMET = round(GAMET + T1XXL, 1)  # (the flow-first plan's Task 16: test 1's OS read 16 times)
+GAMEX = 82.0            # (Task 9b, game-xegs: TEST 1 PASS from 81.5 s, measured: the self-check's
+                        # 50 banks, so not yet at 81.0; the others' GAMET looks stay: they see it)
 
 
 # memtest-romtrap's and memtest-noE000's looks (measured below)
@@ -973,12 +982,12 @@ NOPASS = never(r'^ 9\|OS \$.... .*PASS')
 
 # the rid-held-* checks' wants (their comment, in CHECKS; since the signals'
 # Task 13 the key and the first round 1.6 s later, the second round 3.2 s)
-HELD = [(12.0, 13.6, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-        (26.0, 27.1, chipline('ANTIC', 'OK')),
-        (27.7, 29.1, chipline('GTIA', 'OK')),
-        (35.2, 36.6, chipline('POKEY', 'OK')),
-        (39.7, 41.1, chipline('PIA', 'OK')),
-        (50.35, 51.95, line('OS $D800', 'REV A/B, ANY', 'PASS')),   # (49.6-51.2 before the
+HELD = [(12.0, 13.6, line('OS $D800', 'REV A/B, ANY', 'PASS')),   # (Task 9b, measured: OD8
+        (26.0, 27.1, chipline('ANTIC', 'OK')),                     # 11.0-15.0 s, ANTIC 25.5,
+        (30.6, 32.0, chipline('GTIA', 'OK')),                      # GTIA 30.5, POKEY 35.0, the
+        (35.2, 36.6, chipline('POKEY', 'OK')),                     # PIA 39.5, round 2 43.82 s,
+        (39.7, 41.1, chipline('PIA', 'OK')),                       # its OD8 53.5-57.5 s)
+        (53.6, 55.2, line('OS $D800', 'REV A/B, ANY', 'PASS')),   # (49.6-51.2 before the
         nolevel(10.7, 51.7)]          # flow-first plan's Task 14: the second round's start meets the
                                       # key held since 10.6 s, the friendly warning, 0.75 s more:
                                       # the line from 51.5 s, 51.0 s on BASE, measured)
@@ -1914,7 +1923,7 @@ T_WORDXL = 13.62
 # of the first round's fault phrase with --stuck 2:5:0 ("bank", 13.48-13.94
 # s on a 400/800, 14.22-14.68 s on XL3: BASE's cartridge: line)
 T_R2 = 54.81
-T_R2XL = 60.07
+T_R2XL = 63.84          # (Task 9b, measured: Task PO's passes, the three-ways looks; 60.07)
 T_LONG = 7.0           # (GTIA's seven long beeps 5.79-11.11 s, the second 6.61-7.21 s: Task 13's build)
 T_BANK = 13.6
 T_BANKXL = 14.3
@@ -1930,6 +1939,11 @@ K3NPGO = 'SPACE/START=GO ON'
 K3KS, K3K = 'SPACE/~=GO ON  T/~=TONES  F/~=FLASH', 'SPACE=GO ON  T=TONES  F=FLASH'
 K3CS, K3SO, K3KC, K3S = 'START/~=GO ON', 'SELECT/~=TONES  OPTION/~=FLASH', K3NPGO, '~=GO ON  ~=TONES  ~=FLASH'
 NOKEYS = 'NO KEYS: IT GOES ON BY ITSELF'           # (C18: no input left: Task 15, F1)
+# VCOUNT stuck at 0 on XL3 (vc-stuck*, st-vc0, st-t7-nopic: their S()): round 2's show from
+# 31.80 s, 1.57 s later than 2 SA16XL put it (measured, Task 9b: round 1's "antic bad" on the
+# speaker, Task PO, and the three-ways looks; the key at S(25) fell in its stage A): the key
+# and every press after it so much later
+VC0XL = 1.57
 T_LOOK2 = 1.12          # the sample of the held inputs' second look (ruling T2c-2, spkbank2.asm's
 #                         s2_hd: a round whose first look finds an input down is so much longer; measured)
 # The flow-first plan's Task 15 (going on by itself): each the hand-over's
@@ -1971,6 +1985,10 @@ T_F1PD, T_F1PDXL, T_F1PDG = (round(t + T_LOOK2, 2) for t in (T_F1PD, T_F1PDXL, T
 # ... but these two, measured on Task 4's build (in-stuck-all-pass, in-nogtia-pokeydead-key, run
 # singly): their pins were stale before it (7ffadf3: 18.37 s and 24.71 s, against 19.56 and 23.51)
 T_F1P, T_F1PDG = 19.52, 25.87
+# ... and these, measured on Task 9b's bench pass and runs (each round's phrases on the speaker
+# too, Task PO, and the three-ways looks: the bad-PIA round's and the speaker's round's plays
+# longer): before, 60.68, 66.17, 56.24 (53.62 + SA16), 177.72 s
+T_F1T2, T_F1T2XL, T_F6T4, T_F6NP = 62.93, 70.40, 63.80, 190.09
 STARTKEY = '|START/~=GO ON'    # (the results page's row with the keyboard not read: above)
 CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
@@ -1983,12 +2001,18 @@ DT4OV = round(T_T4OVGO - T_GO, 2)   # round, its words 1.6 s longer, 1.2 with Ko
 # later (two stage A's of 16 reads a chip): 19.70 -> 24.94 s on a 400/800,
 # 21.27 -> 27.68 s on XL3; with GTIA dead too 26.61 s and 29.35 s, measured.
 # The presses so much later, the same point of the code, per machine
-T_T4GO, T_T4GOXL = round(T_T4GO + 2 * SA16, 2), round(T_T4GO + 2 * SA16XL, 2)
+T_T4GO, T_T4GOXL = round(T_T4GO + 2 * SA16, 2), round(T_T4GO + 2 * SA16XL + 2.02, 2)
 DT4, DT4XL = round(T_T4GO - T_GO, 2), round(T_T4GOXL - T_GO, 2)
-T_T4OVGO, T_T4OVGOXL = round(T_T4OVGO + 2 * SA16, 2), round(T_T4OVGO + 2 * SA16XL, 2)
+T_T4OVGO, T_T4OVGOXL = round(T_T4OVGO + 2 * SA16, 2), round(T_T4OVGO + 2 * SA16XL + 2.54, 2)
 DT4OV, DT4OVXL = round(T_T4OVGO - T_GO, 2), round(T_T4OVGOXL - T_GO, 2)
+#   (Task 9b: XL3's second round's SPKBK from 29.70 s, with GTIA dead too 31.89 s, measured:
+#   2.02 s and 2.54 s later than that, round 1's phrases on the speaker too, Task PO, and the
+#   three-ways looks; the 400/800's as before)
 ALLHELD = ['--con', 'START:0:999,SELECT:0:999,OPTION:0:999',     # every input held from 0 s
-           '--joy', 'UP:0:999,DOWN:0:999,LEFT:0:999,RIGHT:0:999,FIRE:0:999']
+           '--joy', 'UP:0:999,DOWN:0:999,LEFT:0:999,RIGHT:0:999,FIRE:0:999,'
+           'S2UP:0:999,S2DOWN:0:999,S2LEFT:0:999,S2RIGHT:0:999,FIRE2:0:999']   # (stick 2 too since
+#   Task 9b: since the three-ways plan's Task 2b each stick is a group of its own, so with
+#   stick 2 free its ways stayed and the rows named them, '~=GO ON': not "every input held")
 O8 = [('OD8', line('OS $D800', 'REV A/B, ANY', 'PASS')), ('OE0', line('OS $E000', 'REV B NTSC', 'PASS')),
       ('OF0', line('OS $F000', 'REV B NTSC', 'PASS'))]
 OX = [(f'X{r}', line(f'OS ${r}00', 'REV 3', 'PASS')) for r in ('C0', 'D8', 'E0', 'F0')]
@@ -2006,10 +2030,16 @@ def cyc(lines, starts, length, d=0):
     return lines, [round(t + d, 2) for t in starts], round(length + d, 2)
 
 
-OUT800 = cyc(O8 + CHIPS4, [19.64, 24.45, 29.26, 33.91, 38.57, 43.27, 47.92], 52.53, SA16)
-OUT800N = cyc(O8 + CHIPS4, [19.60, 24.42, 29.23, 33.88, 38.53, 43.26, 47.90], 52.52, SA16)    # (BUS800)
-OUTXL = cyc(OX + CHIPS4, [20.92, 25.87, 30.88, 35.89, 40.59, 45.32, 50.11, 54.83], 59.51, SA16XL)
-OUTXE = cyc(OX + CHIPS4, [20.53, 25.42, 30.37, 35.32, 39.96, 44.62, 49.33, 53.97], 58.60, SA16XL)
+OUT800 = cyc(O8 + CHIPS4, [19.85, 24.86, 29.86, 34.51, 39.18, 43.90, 48.54], 53.17, SA16)
+OUT800N = cyc(O8 + CHIPS4, [19.82, 24.82, 29.83, 34.48, 39.14, 43.86, 48.51], 53.13, SA16)    # (BUS800)
+OUTXL = cyc(OX + CHIPS4, [21.73, 27.37, 33.07, 38.76, 43.57, 48.39, 53.28, 58.10], 62.90, SA16XL)
+OUTXE = cyc(OX + CHIPS4, [21.28, 26.76, 32.29, 37.82, 42.47, 47.13, 51.86, 56.50], 61.14, SA16XL)
+#   (Task 9b, measured on its bench pass, less SA16: since the three-ways plan's Tasks 4 and 5
+#   every look of the speaker's round (spk_k) and of a plain-show turn (pl_o) asks its chips,
+#   P_PIAF and P_GTIA: the first turn 0.2 s later on a 400/800, 0.8 s on the XL/XE (its turns
+#   reread 24K since RL, v0.16.27), a round 3.3 s longer on a 400/800, 6.6 s on the XL. Before:
+#   OD8 19.64 24.45 29.26 33.91 38.57 43.27 47.92, round 52.53; BUS800 52.52; XL 20.92, 59.51;
+#   XE 20.53, 58.60)
 #   (the flow-first plan's Task 13, measured on the bench: every turn about
 #   37 ms shorter, a round 0.26-0.30 s: the plain banks' code moved, Task 13's
 #   room, and the POKEY-out line's four counted turns, romid/plain.asm's
@@ -2022,10 +2052,19 @@ OUTXE = cyc(OX + CHIPS4, [20.53, 25.42, 30.37, 35.32, 39.96, 44.62, 49.33, 53.97
 #   sent to no POKEY before it, so the turns come 1.37 s later on a 400/800,
 #   1.32 s on the XL, 1.25 s on the XE (before: 18.27 s, round 51.41; XL 19.60,
 #   58.47; XE 19.28, 57.63); its turns are silent, as a turn with RAM is)
-NORAM800 = cyc(O8 + CHIPS4, [11.67, 17.36, 23.06, 28.62, 34.33, 40.38, 46.23], 51.99)  # (Task 11:
+NORAM800 = cyc(O8 + CHIPS4, [11.80, 17.69, 23.58, 29.15, 34.85, 40.91, 46.76], 52.54)  # (Task 11:
 #   the turns from the code's second pause, 1.99 s sooner: 11.01 s and 44.16 s before)
-NORAMXL = cyc(OX + CHIPS4, [12.06, 17.94, 23.84, 29.73, 35.35, 41.13, 47.25, 53.19], 59.03)
-NORAMXE = cyc(OX + CHIPS4, [11.86, 17.67, 23.49, 29.32, 34.89, 40.59, 46.65, 52.50], 58.27)
+NORAMXL = cyc(OX + CHIPS4, [12.81, 19.31, 25.82, 32.33, 37.99, 43.80, 49.97, 55.95], 61.82)
+NORAMXE = cyc(OX + CHIPS4, [12.53, 18.92, 25.33, 31.74, 37.31, 43.01, 49.07, 54.92], 60.69)
+#   (Task 9b, measured on its bench pass: the same looks, Tasks 4-5: before, 400/800 11.67 ...
+#   46.23, round 51.99; XL 12.06, 59.03; XE 11.86, 58.27)
+# ... every input held from power-on (pk-out-allheld*): the round's start warns (0.75 s, F14-2)
+# and with the RAM good s2_hd looks twice (T_LOOK2), measured on Task 9b's bench pass
+HELD800 = cyc(O8 + CHIPS4, [24.32, 29.33, 34.34, 38.99, 43.65, 48.37, 53.01], 57.64)
+HELDXL = cyc(OX + CHIPS4, [26.78, 32.42, 38.12, 43.81, 48.62, 53.44, 58.33, 63.16], 67.96)
+HELDXE = cyc(OX + CHIPS4, [26.33, 31.81, 37.34, 42.87, 47.52, 52.19, 56.91, 61.56], 66.19)
+HELDNR800 = cyc(O8 + CHIPS4, [12.57, 18.46, 24.35, 29.92, 35.62, 41.68, 47.53], 53.30)
+HELDNRXL = cyc(OX + CHIPS4, [13.58, 20.07, 26.59, 33.10, 38.76, 44.57, 50.74, 56.71], 62.59)
 #   (the flow-first plan's Task 13, measured on the bench, as OUT800's note
 #   says: each turn about 37 ms shorter; before, 400/800 17.40 ... 46.45,
 #   round 52.25; XL round 59.32; XE 58.56)
@@ -2776,7 +2815,9 @@ PIALINE = chipline('PIA', 'BAD: REGISTER SELECT')   # (A0's or A1's: P_PIAF's se
 # the XL, 36.64 s on the 400/800, A0 at 0 or 1, the RAM good; 2.4 s later
 # than on Task 9's, 39.46 s and 34.24 s: the round's results held 6 s, not
 # 3.6, ruling MR-3)
-PIACODE = {'pia': 41.4, 'pia-800': 36.2}
+PIACODE = {'pia': 43.9, 'pia-800': 36.2}
+# (Task 9b: the XL's from 44.34 s, measured: its turns' looks since the three-ways plan's
+# Tasks 4-5 and the RL/PO rereads and speaker's passes before the PIA's turn, 2.47 s later)
 
 # NOPIABK's results with the PIA the only bad part (A0 at 0 from power-on,
 # the RAM good, NOPICK): no code of their own (skind.asm's NPHOLD silent
@@ -3269,7 +3310,9 @@ CHECKS = {
                               (12.5, 22, osl), (44, end, 'DEAD TEST -- FAULT')])
        for r, ram, g in (('noram', ['--ram', '0'], 2.5), ('b1', ['--stuck', '1:5:0'], 2.5),
                          ('con', ['--ram', '0'], 1.6))
-       for x, mach, osl, end in (('', [], 'OS $D800   REV A/B, ANY    PASS', 52),
+       for x, mach, osl, end in (('', [], 'OS $D800   REV A/B, ANY    PASS', 56),   # (Task 9b:
+                                 # round 2's FAULT from 54.5 s, measured: Task PO's speaker
+                                 # pass and the three-ways looks lengthen round 1)
                                  ('-xl', XL3, 'OS $C000   REV 3           PASS', 64))
        if not (r == 'con' and x)},
     'np-glitch-b1-xl': ('diag-cart-8mbit.car', XL3 + ['--stuck', '1:5:0', '--piaglitch', '3.5'] + NOPICK,
@@ -3316,9 +3359,12 @@ CHECKS = {
        for x, mach, osl, gl, g in (('', [], 'OS $D800   REV A/B, ANY    PASS', '2.5', 3.6),
                                    ('-xl', XL3, 'OS $C000   REV 3           PASS', '3.0', 4.5))
        for k, f in (('glitch', ['--piaglitch', gl]), ('piaaat', ['--piaa0', '0', '--piaaat', '2.5']))},
+    # (Task 9b: since the three-ways plan's Task 4 SPKBK's every look asks P_PIAF, so the
+    # glitch, the first DDRB read from 3 s, is its first look's, 3.15 s: SPKNPBK at once, the
+    # turns from 10.50 s, OD8's line 10.81-15.42 s, measured; before, a later probe's, 7-9 s)
     'pk-glitch': ('diag-cart-8mbit.car', ['--nopokey', '--ram', '0', '--piaglitch', '3'] + NOPICK,
-                  [('out', 'pia glitch: DDRB read $00', 9), ('fn', 9, enters(7, 2, 'SPKNPBK')),
-                   (17, 22, 'OS $D800   REV A/B, ANY    PASS')]),
+                  [('out', 'pia glitch: DDRB read $00', 9), ('fn', 9, enters(3, 1, 'SPKNPBK')),
+                   (11, 15, 'OS $D800   REV A/B, ANY    PASS')]),
     # The flow-first plan's Task P1 (the coordinator's ruling P1, Task 9's
     # re-review 2): P_PIAF's ok way puts back what its step 1 read, the
     # store (DDRB, at pf_d) or PBCTL (at pf_r), and read once, one misread
@@ -3363,10 +3409,13 @@ CHECKS = {
                                  *never_k, rounds(1, r2 + 3),
                                  (r2, r2 + 3, after), (r2, r2 + 3, verdict)]
                                 + ([pb_safe(2.9 + SA16XL, 18 + SA16XL)] if x and k == 'ctl' else []))
-       for x, mach, g1, r2, cb in (('', [], 2.5 + SA16, 41 + 2 * SA16,      # (s2_hd's reads
+       for x, mach, g1, r2, cb in (('', [], 2.5 + SA16, 47.0,      # (s2_hd's reads
                                     {'store': 4.7935, 'ctl': 4.7265}),         # 4.792, 4.725 s)
-                                   ('-xl', XL3, 3.3 + SA16XL, 48 + 2 * SA16XL,
+                                   ('-xl', XL3, 3.3 + SA16XL, 57.0,
                                     {'store': 3.0075 + SA16XL, 'ctl': 2.9405 + SA16XL}))
+       # (r2, Task 9b: the next round from 44.25-44.32 s, 52.45-52.82 s on XL3, its rows from
+       # 49.5 s and 59.0-59.5 s, measured: Task PO's speaker passes and the three-ways looks;
+       # 41 + 2 SA16 and 48 + 2 SA16XL before)
        for k, stuck, what, never_k, after, verdict in (
            ('store', ['--stuck', '2:5:0'], 'DDRB read $00 (holds $10)',
             [never('DEAD TEST -- PASS', 70), never(r'BANK 2 \$4000-\$7FFF  OK', 70)],
@@ -3426,8 +3475,10 @@ CHECKS = {
                             spknotes(t0, t1, sig_speaker(26, 'dead')), spkaspokey(t0, t1)] + more)
        for x, m, t0, t1, more in (
            ('', ['--piaa0', '0'], 35.9, 47.4, [notes(1, 35.9, [])]),
-           ('-xl', XL3 + ['--piaa0', '0'], 41.3, 52.9, [notes(1, 41.3, [])]),
-           ('-noram', ['--ram', '0', '--piaa0', '0'], 38.4, 49.9, []))},
+           ('-xl', XL3 + ['--piaa0', '0'], 43.8, 55.4, [notes(1, 43.8, [])]),
+           ('-noram', ['--ram', '0', '--piaa0', '0'], 41.5, 53.0, []))},
+    # (Task 9b, measured: the XL's code from 44.34 s, the no-RAM one's 42.00 s: the turns
+    # before the PIA's longer, Task PO's speaker passes and the three-ways plan's looks)
     # the crumbs in a bad-PIA round: the round's (the PIA's probe, the held
     # inputs' POKEY and GTIA probes: Task 14, the RAM test, stage A's chips,
     # NOPIABK's probes), then the turns', the PIA's
@@ -3521,8 +3572,9 @@ CHECKS = {
                  [(T_A, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!FOUND:')] + nobit1(0, 58)),
     'go-b2d4-key': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '21:10'],
                     [(T_A, 'DEAD TEST -- FAULT'), (45, 'FOUND: 400/800')]),
-    'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],
-                     [(T_A, 'DEAD TEST -- FAULT'), (45, '!FOUND:')]),
+    'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (the key
+                     [(round(T_A + T_LOOK2, 2), 'DEAD TEST -- FAULT'), (45, '!FOUND:')]),   # held:
+    # s2_hd's second look, T_LOOK2 (the show at 6.70 s, its text by 7.0 s, measured: Task 9b)
     # the round loops for every case (the flow-first plan's Task 2; Mike:
     # "pia a1 0/1 at 30 goes undetected ... This is why a looping burnin is
     # needed"): every round runs the RAM test again (main.asm's round, its
@@ -3561,7 +3613,10 @@ CHECKS = {
     **{f'loop-late-a0{x}': ('diag-cart-8mbit.car', m + ['--piaa0', '0', '--piaaat', '30'],
                             [ever('PIA BAD', 120), ('out', '!hand-over at', 120)])
        for x, m in (('', []), ('-xl', XL3))},
-    **{f'go-pass-key{x}': ('diag-cart-8mbit.car', m + ['--kb', '21:9:0.2'], [handed(9, 10)])
+    **{f'go-pass-key{x}': ('diag-cart-8mbit.car', m + ['--kb', '21:10:0.2'], [handed(10, 11)])
+       # (10 s, Task 9b: XL3's "dead test pass" on the speaker, Task PO, plays 8.11-9.32 s, and
+       # a key inside a word stops it, C7, not a go-on: the hand-over never at 9 s; 10 s is past
+       # it, in the hold on both machines)
        for x, m in (('', []), ('-xl', XL3))},
     # the breadcrumbs (the flow-first plan's Task 3; Mike: "It could change
     # the screen color for each test then if it gets stuck we know where
@@ -3591,10 +3646,11 @@ CHECKS = {
                                                             'ANTIC', 'GTIA', 'POKEY']))])
        for x, m, d in (('', [], SA16), ('-xl', XL3, SA16XL))},
     **{f'crumb-order-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'],
-                                 [('fn', 60, crumbs(0, 60, ['PIA', 'POKEY', 'GTIA', 'RAM', 'POKEY',
-                                                            'OS', 'ANTIC', 'GTIA', 'POKEY',
-                                                            'PIA']))])
-       for x, m in (('', []), ('-xl', XL3))},
+                                 [('fn', t, crumbs(0, t, ['PIA', 'POKEY', 'GTIA', 'RAM', 'POKEY',
+                                                          'OS', 'ANTIC', 'GTIA', 'POKEY',
+                                                          'PIA']))])     # (63 s: the XL's PIA
+    # turn's crumb at 60.89 s, measured, Task 9b: Task PO's speaker passes, the looks)
+       for x, m, t in (('', [], 60), ('-xl', XL3, 63))},
     **{f'crumb-stop-ram{x}': ('diag-cart-8mbit.car', m + ['--cpustop', '@SBBEG'],
                               [('ev', 0, 5, 0xD01A, CRUMB_RAM, 'min', 1),
                                ('fn', 5, last_colbk(CRUMB_RAM))])
@@ -3651,7 +3707,8 @@ CHECKS = {
                    ever(r'^ \d\|OS \$D800   unstable', 100), ('out', 'hand-over at', 12),
                    ('out', '!romtrap:', 100), ('out', '!font:', 100)]),
     'go-xl-romtrap': ('diag-cart-8mbit.car', ['--xl', '--romtrap', '--auto', *SFONT, *GO8M],
-                      [(40, 'FOUND: XL/XE  RAM 64K'), (140, 'START=RUN  SELECT=DOWN'),
+                      [(40, 'FOUND: XL/XE  RAM 64K'), (140, 'SPACE/START/]=RUN'),   # (the menu's row
+                       # since the three-ways plan: Task 9b)
                        ('out', 'hand-over at', 19), ('out', '!romtrap:', 140),
                        ('out', '!font:', 140)]),
     'memtest-romtrap': ('diag-cart-8mbit.car', ['--xl', '--auto', '--walk', '9', '--romtrap',
@@ -4144,7 +4201,7 @@ CHECKS = {
                             ('out', 'BADMASK[1..9] $00 $02 $00', S(110)), noclk(S(110))])
        for v in ('0', '200')
        for t, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
-                       ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
+                       ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
     # ... and on to the final result (FX3's review, fix round 1; the walk
     # since the flow-first plan's Task 18: vc0keys(), its tests run with no
     # clock): VCOUNT stuck at 0, START at 50 s from the RAM summary's fault
@@ -4171,17 +4228,17 @@ CHECKS = {
                                + ['--bss', '0x0800', '--peek', '40-F0'],
                                [handed(S(25), S(25.5)),
                                 ('ev', S(100), S(104), 0xD200, 121, 'max', 0),    # test 2 runs
-                                beeps(S(136.5), S(138), {783: 1}),                # the hello's speaker
-                                ('ev', S(140.2), S(144), 0xD01A, 0x1C, 'min', 1),  # 7: the notice
-                                ('ev', S(144), S(152.5), 0xD200, 121, 'min', 1),  # the final: a fault
-                                ('ev', S(144), S(152.5), 0xD01A, 0x34, 'min', 1),
-                                beeps(S(144), S(152.5), {981: 6}), writes(S(145), S(152.5), 1000),
+                                beeps(S(142.5), S(144), {783: 1}),                # the hello's speaker
+                                ('ev', S(148.3), S(152), 0xD01A, 0x1C, 'min', 1),  # 7: the notice
+                                ('ev', S(152), S(160.5), 0xD200, 121, 'min', 1),  # the final: a fault
+                                ('ev', S(152), S(160.5), 0xD01A, 0x34, 'min', 1),
+                                beeps(S(152), S(160.5), {981: 6}), writes(S(153), S(160.5), 1000),
                                 ('out', 'BADMASK[1..9] $00 $02 $07 $00 $00 $00 $00 $00 $00',
-                                 S(152.5)),
-                                suitebss(S(152.5), {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2,
+                                 S(160.5)),     # (Task 9b: vc0keys' walk, test 7 8 s later)
+                                suitebss(S(160.5), {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2,
                                                     'MRUN': 0x3F})])
        for t, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
-                       ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
+                       ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
     # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
     # the dead test calls ANTIC bad (stage A's R_ROMBAD bit 1: on the XL/XE
     # its screen isn't caught whole by a look), a key at 25 s goes on, and
@@ -4376,9 +4433,11 @@ CHECKS = {
                                   ('ev', k8, k8 + 7, 0xD200, 121, 'min', 1),
                                   ('ev', k8, k8 + 7, 0xD200, 81, 'max', 0),
                                   suitebss(k8 + 7, {'CHIPBAD': 4, 'TEST': 8})])
-       for t, m, at, s1, t1p, s2, k8 in (('', [], 35.1, 38, 59.3 + T1X, 62 + T1X, 65 + T1X),
-                                         ('-xl', XL3, 39.8, 43, 65.1 + T1XXL, 68 + T1XXL,
+       for t, m, at, s1, t1p, s2, k8 in (('', [], 35.1, 38, 56.6, 62 + T1X, 65 + T1X),
+                                         ('-xl', XL3, 39.8, 43, 64.1, 68 + T1XXL,
                                           71 + T1XXL))},    # (test 1's 16 passes: Task 16)
+    # (t1p, Task 9b: test 1's charge at 56.36 s and 63.90 s, measured: its self-check's 50
+    # banks, RL's 35 then Task 5's row sets; 0.24 s after t1p as before)
     # the RAM bad and a chip bad at once (ruling R57): bank 2's D4 stuck at
     # 0 from 19 s (after the dead test's RAM test; GTIA dead, a key at 20 s
     # hands over), so the suite's RAM test fails bank 2 and chipchk finds
@@ -4652,7 +4711,8 @@ CHECKS = {
     **{f'two-alone-final{x}': ('diag-cart-8mbit.car',     # (no picture: nopic, peeked; the
                                m + GO8M + NOPIC + ['--nopokeyat', str(T_HO), '--nogtiaat', str(T_HO),
                                                    '--nopiaat', str(T_HO)],     # three-ways plan's Task 3)
-                               [nopic(300, 0x1E)])
+                               [nopic(285, 0x1E)])     # (Task 9b: the final at 271.6 s on both,
+    # measured, and NOIN's tests again from 290.9 s, test 1's bit out: 300 s met them)
        for x, m in (('', []), ('-xl', XL3))},
     # The review's I3: chipchk clears a part's bit when it finds it bad (the
     # si-* above take their part out before inboot, which already leaves it
@@ -4786,9 +4846,9 @@ CHECKS = {
     # mutant, tframe failing on NOCLK: items 8
     **{f'st-vc0{x}': ('diag-cart-8mbit.car',
                       m + ['--vcountstuck', '0'] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
-                      [noclk_nofail(2, 6, S(152.5))])
+                      [noclk_nofail(2, 6, S(160.5))])
        for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
-                       ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
+                       ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
     # ... with no picture and nothing to press (START, a key and both sticks
     # held from power-on: dropped, INOK AND 7 = 0; one stick alone, since the
     # three-ways plan's Task 2b, leaves the other to press; POKEY and GTIA there, so
@@ -4815,12 +4875,12 @@ CHECKS = {
     # is the dead test's to the end), so its sound and the BSS judge it
     **{f'st-t7-nopic{x}': ('diag-cart-8mbit.car',
                            m + ['--vcountstuck', '0'] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
-                           [('ev', S(140.2), S(144), 0xD01A, 0x1C, 'min', 1),
-                            ('ev', S(140.2), S(144), 0xD01A, 0xC8, 'max', 0),
-                            ('ev', S(140.2), S(144), 0xD01A, 0xCC, 'max', 0),
-                            suitebss(S(152.5), {'MRUN': 0x3F})])
+                           [('ev', S(148.3), S(152), 0xD01A, 0x1C, 'min', 1),
+                            ('ev', S(148.3), S(152), 0xD01A, 0xC8, 'max', 0),
+                            ('ev', S(148.3), S(152), 0xD01A, 0xCC, 'max', 0),
+                            suitebss(S(160.5), {'MRUN': 0x3F})])
        for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
-                       ('-xl', XL3, lambda k: k + 2 * SA16XL + (T1XXL if k >= 100 else 0)))},
+                       ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
 
     # the ROM phase (8 Mbit, no RAM anywhere: src/deadtest/romid/): a turn
     # at a time in row 9: its line ~1.5 s, then spoken (the screen off),
@@ -4866,18 +4926,23 @@ CHECKS = {
     # (--); SELECT while a line is up (at 19.5 s: OF0's turn; rid-hold-select,
     # at 22.5 s: OF0's hold) starts the tune again (bank 1's long beep, 72:
     # at 21.8 s, 24.8 s; without SELECT, at 49.4 s)
+    # (Task 9b, measured on its build, the 0.5 s looks: OD8 11.5-12.5 s, its hold 15.0-17.5;
+    # OE0 18.5, 21.5-24.0; OF0 25.0, 28.5-31.0; ANTIC 31.5, 35.0-37.5; GTIA 38.5, 42.5-45.0;
+    # POKEY 45.5, 49.0-51.5; the PIA 52.0-53.0, 56.0-58.5; the next round 58.72 s, its long
+    # beep 63.39 s: every phrase twice since Task PO, each turn's looks since the three-ways
+    # plan's Tasks 4-5, RL's loops; the times in the comments above are as they were)
     'rid-chips': ('diag-cart-8mbit.car', ['--ram', '0'],
-                  [(10, 45, chipline('ANTIC', 'OK')), (10, 45, chipline('GTIA', 'OK')),
-                   (10, 45, chipline('POKEY', 'OK')), (41.4, 47, chipline('PIA', 'OK')),
+                  [(10, 48, chipline('ANTIC', 'OK')), (10, 48, chipline('GTIA', 'OK')),
+                   (10, 48, chipline('POKEY', 'OK')), (51.5, 58.5, chipline('PIA', 'OK')),
                    ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]
-                  + [said(chipline(c, 'OK'), [c.lower(), 'pass'])
+                  + [said(chipline(c, 'OK'), [c.lower(), 'pass'], 54)
                      for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]),
     'rid-antic': ('diag-cart-8mbit.car', ['--ram', '0', '--vcounttop', '128'],
                   [(10, 45, chipline('ANTIC', 'BAD')), (10, 45, chipline('GTIA', '--')),
                    said(chipline('ANTIC', 'BAD'), ['antic', 'bad']),
                    said(chipline('GTIA', '--'), ['gtia', 'skipped'])]),
-    'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:21.1'],
-                   [('ev', 21.1, 27.2, 0xD200, 72, 'min', 1)]),
+    'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:29.5'],   # (OF0's hold)
+                   [('ev', 29.5, 35.6, 0xD200, 72, 'min', 1)]),
     # the hold: after a turn's words its line is on the screen again, ~3 s,
     # then the next turn (OD8's: 10.1-13.0 s, the next line, OE0's, from
     # 13.3; the last turn's, the PIA's, 44.4-47.3, then the tune: 49.4;
@@ -4887,22 +4952,23 @@ CHECKS = {
     # (22-23.2 s) and the hold still ends at its time (24.1). (Before the
     # hold: OE0's line at 10.2-11.6 s, the tune at 28.4.)
     'rid-hold': ('diag-cart-8mbit.car', ['--ram', '0'],
-                 [(12.8, 13.9, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                  (14.4, 14.9, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                  (15.8, 17.4, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                  (15.8, 16.9, line('OS $E000', 'REV B NTSC', 'PASS')),
-                  (47.3, 49.4, chipline('PIA', 'OK')),
-                  ('ev', 49.7, 55.0, 0xD200, 72, 'min', 1)]),
+                 [(15.3, 16.4, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (16.9, 17.4, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (18.0, 19.9, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                  (18.0, 19.5, line('OS $E000', 'REV B NTSC', 'PASS')),
+                  (56.3, 58.5, chipline('PIA', 'OK')),
+                  ('ev', 59.0, 64.5, 0xD200, 72, 'min', 1)]),
     'ridx-hold': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
-                  [(12.0, 14.6, line('OS $C000', 'REV 2', 'PASS')),
-                   (15.1, 16.6, line('OS $D800', 'REV 2', 'PASS'))]),
+                  [(15.6, 18.0, line('OS $C000', 'REV 2', 'PASS')),     # (Task 9b, measured:
+                   (19.5, 21.0, line('OS $D800', 'REV 2', 'PASS'))]),    # XC0's hold 15.5-18.0 s,
+    #                                                                      XD8's line from 19.5)
     'rid-hold-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:24.9'],
                         [('ev', 24.9, 31.0, 0xD200, 72, 'min', 1)]),
-    'rid-hold-option': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'OPTION:24.4:1.2'],
-                        [(23.8, 24.4, line('OS $F000', 'REV B NTSC', 'PASS')),
-                         (24.8, 25.4, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
-                         (25.8, 26.4, line('OS $F000', 'REV B NTSC', 'PASS')),
-                         (26.8, 27.9, chipline('ANTIC', 'OK'))]),
+    'rid-hold-option': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'OPTION:29.4:1.2'],
+                        [(28.8, 29.4, line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (29.8, 30.4, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (30.8, 31.4, line('OS $F000', 'REV B NTSC', 'PASS')),
+                         (31.8, 32.9, chipline('ANTIC', 'OK'))]),
     # each chip dead (sim.py's --gtiadead, --pokeydead, --piadead): its BAD
     # line, and the next turn still runs (after the PIA, the next round's
     # first turn, OD8: since the flow-first plan's Task 2 the next round
@@ -4935,10 +5001,10 @@ CHECKS = {
                    (19.4, 23.5, line('OS $F000', 'REV B NTSC', 'PASS')),
                    (23.9, 28.0, chipline('ANTIC', 'OK')),
                    (37.9, 41.5, chipline('PIA', 'BAD')),
-                   (66.0, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
+                   (70.0, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
                    said(chipline('PIA', 'BAD'), ['pia', 'bad'], 52.0, strict=True),
-                   (61.5, 66.0, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                   (66.0, '!OS $C000')]),
+                   (66.5, 70.0, line('OS $D800', 'REV A/B, ANY', 'PASS')),   # (Task 9b: round 2
+                   (70.0, '!OS $C000')]),     # from 55.27 s, its OD8 12.5 s on, measured)
     # Since the flow-first plan's Task 8 a turn speaks only with the PIA
     # good (romid/turn.asm's rd_v: every word comes back through the show
     # bank's spk_n, which sends it on to the bad-PIA round's NOPIABK with
@@ -4952,16 +5018,17 @@ CHECKS = {
     # plan's Task 9: the PIA last), "pia bad" at 50.62 s (55.86 s), the next
     # round at 51.82 s (57.06 s), its OD8 from 61.8 s (measured)
     'ridx-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--nopia'],
-                   [(6, 11, line('OS $C000', 'REV 2', 'PASS')),
-                    (22.4, 26.5, line('OS $F000', 'REV 2', 'PASS')),
-                    (40.9, 44.5, chipline('PIA', 'BAD')),
-                    (57, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
-                    unspoken(['c', 'pass'], 57),
-                    said(chipline('PIA', 'BAD'), ['pia', 'bad'], 57.0, strict=True)]),
+                   [(12.5, 17.0, line('OS $C000', 'REV 2', 'PASS')),     # (Task 9b, measured:
+                    (29.0, 33.5, line('OS $F000', 'REV 2', 'PASS')),     # C 13.0, F 29.5, the
+                    (47.5, 51.0, chipline('PIA', 'BAD')),                # PIA 48.0 s: Task PO's
+                    (64, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),  # passes, the looks)
+                    unspoken(['c', 'pass'], 64),
+                    said(chipline('PIA', 'BAD'), ['pia', 'bad'], 64.0, strict=True)]),
     'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
                  [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
     'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
-                  [(10, 45, pokline(3)), (41.4, 49, chipline('PIA', 'OK'))]),
+                  [(10, 48, pokline(3)), (51.0, 58.5, chipline('PIA', 'OK'))]),   # (Task 9b:
+    # POKEY's line from 45.5 s, measured, the PIA's as rid-chips': 52.0 s)
     # The plain show (the flow-first plan's Task 10; the POKEY-out plan's
     # Task P1): a turn's line goes on with POKEY's timer or the frame clock
     # out. Its display bank asks the clock probe first (probe.asm's P_FRAME,
@@ -5172,7 +5239,9 @@ CHECKS = {
     # line from 10.01 s, XC0's 10.21 s, a turn 5.5-5.8 s)
     **{f'go-{t}': ('diag-cart-8mbit.car', m + ['--ram', '0'], [go_hands(t, prev, t1)])
        for m, ts in ((BUS800, ('OD8', 'OE0', 'OF0')), (XL3, ('XC0', 'XD8', 'XE0', 'XF0')))
-       for t, prev, t1 in zip(ts, (None,) + ts, (12, 17.5, 23.5, 29.5))},
+       for t, prev, t1 in zip(ts, (None,) + ts, (13, 20, 27.5, 34.5))},   # (Task 9b: a turn
+    # 7.0 s since Task PO's speaker passes and the looks; OE0's first bank 17.77 s, XC0's
+    # display 12.03 s, measured: the lines from 11.5 s and 12.5 s, 7.0 s apart)
     # with no RAM (a 400/800's varying bus; an XL/XE; a 130XE): the same
     # cycle, the RAM's line NO RAM; with bank 2 D4 bad its line
     **{f'pk-noram{x}': ('diag-cart-8mbit.car', m + ['--ram', '0', '--nopokey'],
@@ -5208,10 +5277,11 @@ CHECKS = {
                                outcycle(c, 150, notice=None if 'noram' in x else NOKEYS)]   # (with the RAM
                               #   good every group is held or fails its probe: the plain rows' set with no way)
                               + ([(9, POKEYOUT)] if 'noram' in x else
-                                 [(9, STARTKEY), ever(r'HELD: STK1$', 9.5)]))
-       for x, m, c in (('', [], OUT800), ('-xl', XL3, OUTXL), ('-xe', XE3, OUTXE),
-                       ('-noram', BUS800 + ['--ram', '0'], NORAM800),
-                       ('-xl-noram', XL3 + ['--ram', '0'], NORAMXL))},
+                                 [(9, '!=GO ON'), ever(r'HELD: STK1 STK2$', 9.5)]))   # (both sticks
+       # held, Task 9b: no way left, no row 22; HELD: STK1 STK2, measured)
+       for x, m, c in (('', [], HELD800), ('-xl', XL3, HELDXL), ('-xe', XE3, HELDXE),
+                       ('-noram', BUS800 + ['--ram', '0'], HELDNR800),
+                       ('-xl-noram', XL3 + ['--ram', '0'], HELDNRXL))},
     # START at 30 s, in a turn (the plain show: the three-ways plan's Task 5:
     # with bank 1 proved its looks take START and right, SELECT and down,
     # OPTION and up, the keyboard never read; before, F14's: no input read
@@ -5311,10 +5381,12 @@ CHECKS = {
                          [handed(go, go + 1.6), (20, SPKLINE), (20, '!' + POKEYOUT)])
        for x, m, go in (('', [], T_T4KB), ('-xl', XL3, T_T4KBXL))},    # (Task 16: round 2's code)
     'pk-dead-t4-key': ('diag-cart-8mbit.car',
-                       ['--pokeydead', '--pokeyt4dead', '--con', 'START:25:1.6'],
-                       [handed(25, 26.6), (20, SPKLINE), (20, '!' + POKEYOUT)]),
-    'pk-pokeydead-go': ('diag-cart-8mbit.car', ['--pokeydead', '--kb', f'21:{T_T4KB}:1.6'],
-                        [handed(T_T4KB, T_T4KB + 1.7), (20, '!' + POKEYOUT)]),   # (Task 16: + 2 x SA16)
+                       ['--pokeydead', '--pokeyt4dead', '--con', 'START:27.6:1.6'],
+                       [handed(27.6, 29.2), (20, SPKLINE), (20, '!' + POKEYOUT)]),
+    'pk-pokeydead-go': ('diag-cart-8mbit.car', ['--pokeydead', '--kb', '21:33.3:1.6'],
+                        [handed(33.3, 35.0), (20, '!' + POKEYOUT)]),   # (Task 16: + 2 x SA16)
+    # (Task 9b: round 2's SPKBK from 26.39 s, its show bank's round from 32.08 s, measured:
+    # round 1's phrases on the speaker too, Task PO, and the looks; the presses 1.2 s in)
     # Timer 4 dead with the RAM good (the flow-first plan's Task 11; audit
     # #4: before it the keyboard and the words were refused): the code on
     # the speaker with the results page (its keys line ANY KEY=GO ON: the
@@ -5391,7 +5463,8 @@ CHECKS = {
                                m + ['--ram', '0', '--pokeyt4from', '4', '--con', 'SELECT:8'],
                                [roundsin(0.1, 7.9, 0), roundsin(8, 8.5, 1),
                                 ever(re.escape(SPKLINE), 12),
-                                ever(re.escape(chipline('PIA', 'OK')), 70)])
+                                ever(re.escape(chipline('PIA', 'OK')), 80)])   # (Task 9b: the
+    # XL's PIA line from 74.0 s, measured: Task PO's passes, the looks)
        for x, m in (('', []), ('-xl', XL3))},
     # (ruling T4-6: the next round by each of its three ways: SELECT and down above and here, T)
     'pk-t4from-noram-t': ('diag-cart-8mbit.car',
@@ -5468,7 +5541,9 @@ CHECKS = {
     # (SPKNPBK) with the results page in bank 1's page (S proves it): its
     # RAM line C18's, at T_PG + 3 (the plan's; SPKNPBK from 0.72 s); the
     # verdict MANY FAULTS (two parts); no hand-over
-    'two-pia-pokey': ('diag-cart-8mbit.car', BUS800 + ['--nopia', '--nopokey'],
+    'two-pia-pokey': ('diag-cart-8mbit.car', BUS800 + ['--nopia', '--nopokey'] + NOPICK,   # (NOPICK:
+                      # sim.py's START at 1 s, in SPKNPBK's first beep, is a press since the
+                      # three-ways plan's Task 4: the hand-over at 1.00 s; Task 9b)
                       [(T_PG - SA16 + 2.5, T_PG - SA16 + 3, 'RAM: BANK 1 PASS, 2-3 NOT CHECKED (PIA)'),
                        (T_PG - SA16 + 2.5, T_PG - SA16 + 3, MANYLINE),    # (a bad-PIA round reads
                        ('out', '!hand-over at', 60)]),                     # no OS: no SA16)
@@ -5679,8 +5754,10 @@ CHECKS = {
     # The bad-PIA round's speaker (SPKNPBK, the same source; bank 1 proved
     # with no store sets bit 7 too) the same: its stay 15.60 s (16.08 s with
     # GTIA good)
+    # (NOPICK since Task 9b: sim.py's START at 1 s fell in SPKNPBK's first beep, 0.78-1.02 s,
+    # which since the three-ways plan's Task 4 is a press there, ruling T2-4: the hand-over)
     **{f'in-spk-gtia-late{x}': ('diag-cart-8mbit.car',
-                                m + ['--pokeyt4dead', '--nogtiaat', '9'],
+                                m + ['--pokeyt4dead', '--nogtiaat', '9'] + NOPICK,
                                 [('out', '!hand-over at', 45), stay(bk, lo, hi, 45)])
        for x, m, bk, lo, hi in [(f'-800-s{n}', BUS800 + ['--seed', str(n)], 'SPKBK', 12.4, 13.2)
                                 for n in range(1, 7)]
@@ -5699,7 +5776,7 @@ CHECKS = {
     'in-spk-gtia-late-tone': ('diag-cart-8mbit.car', ['--pokeyt4dead', '--nogtiaat', '6.0'],
                               [('out', '!hand-over at', 45), stay('SPKBK', 12.4, 13.2, 45)]),
     'in-spk-gtia-late-np-pause': ('diag-cart-8mbit.car',
-                                  ['--nopia', '--pokeyt4dead', '--nogtiaat', '14.5'],
+                                  ['--nopia', '--pokeyt4dead', '--nogtiaat', '14.5'] + NOPICK,
                                   [('out', '!hand-over at', 45), stay('SPKNPBK', 15.3, 16.2, 45)]),
     # re-review R3: A1 failing late in a fault round, pinned after the fault.
     # tick's per-frame P_PIAF fails (A1 at 1: its sel way), and by ruling
@@ -5739,7 +5816,8 @@ CHECKS = {
                        [handed(t0, t0 + 0.6)])
        for x, m, t, t0 in (('', [], [], 20), ('-xl', XL3, [], 17),
                            ('-turbo2', [], ['--turbo', '2'], round(20 + SA16, 2)),
-                           ('-turbo4', [], ['--turbo', '4'], 20))},
+                           ('-turbo4', [], ['--turbo', '4'], 21))},   # (Task 9b: at 4x round
+    # 2's show from 20.31 s, measured, so START at 20 s met its round-start sample: held)
     # (turbo 2, Task 16: each stage A SA16 / 2 longer, two of them before the
     # press: round 2's show from 20.23 s, 17.61 s before; the press at the
     # same point of it)
@@ -5792,10 +5870,13 @@ CHECKS = {
     # ... and in a bad-PIA round's turns with bank 1 proved (the PIA's A0
     # stuck: NOPIABK's code, then the turns, OD8's from 7.88 s to 12.46 s,
     # XC0's from 8.04 s to 12.63 s, measured): a key held, START in the line
-    # goes on (rdisp: the keyboard not read, so the fresh bit comes)
+    # goes on (rdisp: the keyboard not read, so the fresh bit comes). (Task 9b:
+    # the held key's second look, T_LOOK2, and the PO pass: NOPIABK to 8.89 s,
+    # OD8's display from 9.16 s, measured; START at 9 s met its read banks and
+    # its first look down: no fresh bit; now 10.5 s, in either machine's line)
     **{f'in-stuck-np-key{x}': ('diag-cart-8mbit.car',
-                               m + ['--piaa0', '0', '--kb', '3F:0:999', '--con', 'START:9:0.3'] + NOPICK,
-                               [handed(9, 10)])
+                               m + ['--piaa0', '0', '--kb', '3F:0:999', '--con', 'START:10.5:0.3'] + NOPICK,
+                               [handed(10.5, 11.5)])
        for x, m in (('', []), ('-xl', XL3))},
     # Task 13's review M2: NOPIABK with GTIA's console port failing (XL3's
     # $FF bus) offered the stick's SELECT and OPTION, which it never reads:
@@ -5854,7 +5935,8 @@ CHECKS = {
                                                    '--con', 'START:8:1.6'], [handed(8, 9.6)]),
     'in-stuck-stick-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'DOWN:0:999'],
                              [('ev', 0, 3, 0xD01A, 0x28, 'min', 1),
-                              ever(re.escape(chipline('PIA', 'OK')), 52), rounds(1, 52)]),
+                              ever(re.escape(chipline('PIA', 'OK')), 62), rounds(1, 62)]),
+    # (Task 9b: the PIA's line from 53.0 s, the next round 59.49 s, measured)
     # ... a key and START both held: HELD: START KEY, no go-on group left
     # (Task 14: the rounds came round, 16.22 s, 32.44 s, no hand-over; since
     # the flow-first plan's Task 15 F1 goes on by itself after the one play:
@@ -6007,13 +6089,13 @@ CHECKS = {
     # looks)
     'np-option': ('diag-cart-8mbit.car', ['--piaa0', '0', '--con', 'OPTION:9:1'] + NOPICK,
                   [('out', '!hand-over at', 14), ('fn', 14, norounds(14))]),
-    'nr-down': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'DOWN:21.1:0.3'],
-                [('ev', 21.1, 27.2, 0xD200, 72, 'min', 1)]),
-    'nr-up': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'UP:24.4:1.2'],
-              [(23.8, 24.4, line('OS $F000', 'REV B NTSC', 'PASS')),
-               (24.8, 25.4, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
-               (25.8, 26.4, line('OS $F000', 'REV B NTSC', 'PASS')),
-               (26.8, 27.9, chipline('ANTIC', 'OK'))]),
+    'nr-down': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'DOWN:29.5:0.3'],   # (rid-select's
+                [('ev', 29.5, 35.6, 0xD200, 72, 'min', 1)]),                        # and rid-hold-
+    'nr-up': ('diag-cart-8mbit.car', ['--ram', '0', '--joy', 'UP:29.4:1.2'],        # option's times,
+              [(28.8, 29.4, line('OS $F000', 'REV B NTSC', 'PASS')),               # Task 9b)
+               (29.8, 30.4, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
+               (30.8, 31.4, line('OS $F000', 'REV B NTSC', 'PASS')),
+               (31.8, 32.9, chipline('ANTIC', 'OK'))]),
     # re-review R8: a dead chip's bus is never a stuck finding: GTIA, the
     # PIA or POKEY out on a random bus (BUS800, XE3), nothing held: no HELD:
     # line, never the warning's orange
@@ -6188,7 +6270,8 @@ CHECKS = {
     # the part (pd-t4-noram hears it), then the next round (52.9 s)
     'spk-t4dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt4dead'],
                          [(4, SPKLINE), toggles(2, 10.5, 200), plainshow(11, 52),
-                          exact(pokline(8), 50), rounds(1, 60)]),
+                          exact(pokline(8), 50), rounds(1, 66)]),   # (Task 9b: the next round
+    # at 63.55 s, measured: the turns' phrases on the speaker too, Task PO, and the looks)
     # a dead POKEY on a real 800 reads a varying bus: never a pass by
     # chance, over five seeds of the noise: POKEY out's round each time,
     # no hand-over
@@ -6227,10 +6310,10 @@ CHECKS = {
     # dead: line's s=$FF, bank 1 not proved, is the check; its ddra=$FF
     # ddrb=$FF was the old store's, what a dead PIA once held)
     'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
-                [(37.7, 40.0, chipline('PIA', 'BAD')),
-                 (40.0, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
-                 (61.5, 66.0, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                 ('out', ' s=$FF ', 66),
+                [(40.5, 43.0, chipline('PIA', 'BAD')),     # (Task 9b: from 41.0 s, measured:
+                 (43.0, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),   # Task PO's passes,
+                 (66.5, 70.0, line('OS $D800', 'REV A/B, ANY', 'PASS')),  # the three-ways
+                 ('out', ' s=$FF ', 70),                                  # looks)
                  said(chipline('PIA', 'BAD'), ['pia', 'bad'], 52.0, strict=True)]),
     # the PIA's register selects (sim.py's --piaa0, --piaa1: address line
     # A0 or A1 not reaching the PIA, its RS1 (pin 35) or RS0 (pin 36) open
@@ -6281,11 +6364,12 @@ CHECKS = {
     # from 30 s, the line at 41.4 s, "pia bad" at 42.8, the hold 44.1-47.1
     # (the round as without it)
     'rid-pia-a0': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa0', '0'],
-                   [(34.5, 41, chipline('PIA', 'BAD: REGISTER SELECT')),
-                    said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 52.0, strict=True)]),
+                   [(40.5, 44, chipline('PIA', 'BAD: REGISTER SELECT')),   # (Task 9b: from 41.0 s,
+                    said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 60.0, strict=True)]),
     'rid-pia-a0h': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa0', '1'],
-                    [(34.5, 41, chipline('PIA', 'BAD: REGISTER SELECT')),
-                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 52.0, strict=True)]),
+                    [(40.5, 44, chipline('PIA', 'BAD: REGISTER SELECT')),   # measured; its phrase
+                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 60.0, strict=True)]),
+    # after its code: the run to 60 s)
     # (Since the flow-first plan's Task 8, the bad-PIA round: the lines
     # shown, the C and D turns' unspoken (call C10: they were spoken by luck,
     # page 0 reading back from CRA) and "pia bad" by NOPIABK. Since its Task
@@ -6293,19 +6377,19 @@ CHECKS = {
     # a 400/800 (43.24 s on the XL/XE), "pia bad" at 50.63 s (55.87 s); A1
     # at 0 from 30 s: the turn from 41.7 s, "pia bad" at 54.34 s; measured)
     'ridx-pia-a0': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--piaa0', '0'],
-                    [(43.3, 49.1, chipline('PIA', 'BAD: REGISTER SELECT')),
-                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 57.0,
-                          strict=True),
-                     (13.6, line('OS $C000', 'REV 2', 'PASS')),
-                     (16.6, line('OS $D800', 'REV 2', 'PASS')),
-                     unspoken(['c', 'pass'], 49.1), unspoken(['d', 'pass'], 49.1),
-                     unspoken(['antic', 'pass'], 49.1)]),
+                    [(47.5, 51.0, chipline('PIA', 'BAD: REGISTER SELECT')),   # (Task 9b: from
+                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 64.0,   # 48.0 s,
+                          strict=True),                          # C 13.0, D 18.5, measured)
+                     (14.0, line('OS $C000', 'REV 2', 'PASS')),
+                     (19.5, line('OS $D800', 'REV 2', 'PASS')),
+                     unspoken(['c', 'pass'], 51.0), unspoken(['d', 'pass'], 51.0),
+                     unspoken(['antic', 'pass'], 51.0)]),
     'rid-pia-a1': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa1', '0', '--piaaat', '30'],
-                   [(40.9, 47, chipline('PIA', 'BAD: REGISTER SELECT')),
-                    said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 56.0, strict=True)]),
+                   [(45.0, 48.5, chipline('PIA', 'BAD: REGISTER SELECT')),   # (Task 9b: from 45.5 s)
+                    said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 64.0, strict=True)]),
     'rid-pia-a1h': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa1', '1', '--piaaat', '30'],
-                    [(40.9, 47, chipline('PIA', 'BAD: REGISTER SELECT')),
-                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 56.0, strict=True)]),
+                    [(45.0, 48.5, chipline('PIA', 'BAD: REGISTER SELECT')),
+                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 64.0, strict=True)]),
     # FX12 (D3 Task 11, ruling R64): A1 at 0 or 1 from power-on with no RAM,
     # the PIA named every round. Its checks (rid-pia-a1-noram, -xl, -xe,
     # -quiet, -quiet-xl, rid-pia-a1h-noram, -xl: known gaps since Task 6,
@@ -6356,11 +6440,11 @@ CHECKS = {
     'a-xl-pia-a0': ('diag-cart-8mbit.car', XL3 + ['--piaa0', '0'] + NOPICK,
                     [(4, 'OS        NOT CHECKED'), never(r'unknown', 20),
                      ('out', '!UNKNOWN', 20),
-                     spoken(['pia', 'bad'], 55), unspoken(['rom', 'bad'], 55),
-                     ('ev', 44.4, 49.4, 0xD200, 96, 'min', 4),
-                     ('ev', 1, 49.4, 0xD200, 96, 'max', 4)]),
+                     spoken(['pia', 'bad'], 64), unspoken(['rom', 'bad'], 64),
+                     ('ev', 47.0, 52.0, 0xD200, 96, 'min', 4),       # (Task 9b: the PIA's four
+                     ('ev', 1, 52.0, 0xD200, 96, 'max', 4)]),        # long at 48.02-50.41 s)
     'a-xl-pia-a0h': ('diag-cart-8mbit.car', XL3 + ['--piaa0', '1'] + NOPICK,
-                     [never(r'unknown', 20), spoken(['pia', 'bad'], 55)]),
+                     [never(r'unknown', 20), spoken(['pia', 'bad'], 64)]),
     # c-pia-a1 and -a1h (above: A1 with RAM): what is seen (the run itself
     # proved): the RAM test's first screen, then the fault's red border
     # (COLBK $34 or $38). Since the flow-first plan's Task 8 the round is
@@ -6457,7 +6541,8 @@ CHECKS = {
                          never(r'^20\|DEAD TEST -- FAULT', 60)]
                         + ([('out', 'serial: ' + MANYLINE, 60),
                             ever(r'^ 9\|OS \$[0-9A-F]{4} .*\n(?:.*\n)*?20\|MANY FAULTS', 60),
-                            wordcount('check_supply', 2, 60)] if m == 'xl' else []))
+                            wordcount('check_supply', 2, 70)] if m == 'xl' else []))   # (Task 9b:
+    # round 1 to after its PIA's "pia bad" at 59.3-61 s, measured: the second word after 60 s)
        for m, bus in (('800', BUS800), ('xl', XL3), ('xe', XE3)) for n in (1, 2, 3)},
     # no RAM at all and two chips out (the PIA and GTIA): the same, by the
     # fresh probes, on the XL and on the 400/800: there with the simulator's
@@ -6514,7 +6599,9 @@ CHECKS = {
     **{f'ov-pokeyout-{k}{t}': ('diag-cart-8mbit.car', m + ['--nopokey'] + f,
                                [ever(r'^ 1\|' + re.escape(MANYLINE) + r'\n 2\|' + re.escape(SPKLINE)
                                      + r'\n 3\|' + re.escape(line) + r'\n', 6 + d),
-                                (6 + d, POKEYOUT if k == 'ram' else STARTKEY),
+                                (6 + d, POKEYOUT if k == 'ram' else '|~=GO ON\n' if k == 'gtia'
+                                 else STARTKEY),        # (GTIA out too: the stick's ways alone,
+                                #                         ruling T4-2: rows 22-23 since Task 4)
                                 never(r'^ 1\|' + re.escape(SPKLINE), 30),
                                 twopass(30, phrases=[['check_supply'], said_],
                                         n=0 if k == 'gtia' else 200, pokey=False),
@@ -6627,8 +6714,9 @@ CHECKS = {
                       pokpage(8, 8), never('NOT THERE', 8)])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'pd-t4{x}-noram': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeyt4dead'],
-                           [exact(pokline(8), 50), said(pokline(8), pokwords(8), 50)])
-       for x, m in (('', []), ('-xl', XL3))},
+                           [exact(pokline(8), t), said(pokline(8), pokwords(8), t)])
+       for x, m, t in (('', [], 60), ('-xl', XL3, 70))},   # (Task 9b: POKEY's turn from 45.5 s,
+    # its phrase on POKEY then the speaker, 49.6-53 s; the XL's ~8 s later: measured)
     # RANDOM stuck and timer 1 dead (--pokeydead, the fault core's "RANDOM+T1
     # dead": its timers 3+4 run, the show's probes pass): two parts of one
     # chip, both named within 40 columns (Review Focus 3), and one fault
@@ -6640,9 +6728,9 @@ CHECKS = {
                              spoken(pokwords(3), 20 + d), ('out', 'serial: ' + pokline(3), 15 + d)])
        for x, m, d in (('', [], SA16), ('-xl', XL3, SA16XL))},     # (+ d: Task 16's stage A)
     **{f'pd-random-t1{x}-noram': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeydead'],
-                                  [exact(pokline(3), 50), said(pokline(3), pokwords(3), 50),
-                                   ('out', 'serial: ' + pokline(3), 50)])
-       for x, m in (('', []), ('-xl', XL3))},
+                                  [exact(pokline(3), t), said(pokline(3), pokwords(3), t),
+                                   ('out', 'serial: ' + pokline(3), t)])
+       for x, m, t in (('', [], 60), ('-xl', XL3, 70))},   # (Task 9b: as pd-t4-noram's)
     # three parts (--pokeydead --pokeyt4dead: RANDOM, timers 1 and 4; timer
     # 2 alive, so POKEY is there): the speaker's detail row with the RAM
     # good, the turn's line and words with none
@@ -6651,7 +6739,7 @@ CHECKS = {
                        + re.escape(pokline(11)) + '$', 8),
                   pokpage(11, 8)]),
     'pd-three-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead', '--pokeyt4dead'],
-                       [exact(pokline(11), 50), said(pokline(11), pokwords(11), 50)]),
+                       [exact(pokline(11), 60), said(pokline(11), pokwords(11), 60)]),   # (9b)
     # the keys row (frame.asm, row 22) with the RAM passed and the PIA bad
     # (A0 at 0 from power-on: the bad-PIA round, NOPIABK): ANY KEY=GO ON,
     # never NO GO ON (PIA), nor NO GO (PIA) (the shape Mike chose for a PIA
@@ -6739,7 +6827,9 @@ CHECKS = {
                             [(T_NP, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'),
                              spoken(['pia', 'bad'], k), handed(k, k + 0.5),
                              (k + 40, 'FOUND: ? (PIA BAD)')])
-       for t, m, k in (('', XL3, 57.5), ('-800', [], 52.5))},
+       for t, m, k in (('', XL3, 61.0), ('-800', [], 52.5))},   # (Task 9b: XL3's next round's
+    # NOPIABK from 58.65 s, measured, "pia bad" on the speaker too since Task PO: at 57.5 s the
+    # key stopped that word, C7, and the turns began again; 2.35 s into the results, as before)
     # a PIA that fails after stage A passed it (A0's pin at 1 from 5 s on,
     # 6 s on the XL/XE: a contact that lets go in the pass's hold; fs branch
     # 4c) is named. (On the XL/XE at 5 s it meets "dead test pass" between
@@ -6831,13 +6921,15 @@ CHECKS = {
     # rid8-* and ridx-* checks (every result's word and every first word)
     'rid-speak': ('diag-cart-8mbit.car', ['--ram', '0'],
                   [('ev', 14, 56, 0xD201, 0x18, 'min', 7200), quiet(2, 56)]),
-    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '21:45.9'],
-                    [(45.9, 47.4, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                     (51.8, 52.9, line('OS $E000', 'REV B NTSC', 'PASS')), (80, '!FOUND:'),
+    # (Task 9b: the PIA's words now pia 53.42 s, pass 54.07 s on POKEY, measured: the key in
+    # its first, 53.6 s; OE0's line after a turn 7.0 s long, Task PO's passes)
+    'rid-keyword': ('diag-cart-8mbit.car', ['--ram', '0', '--kb', '21:53.6'],
+                    [(53.6, 55.1, line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                     (60.0, 62.5, line('OS $E000', 'REV B NTSC', 'PASS')), (90, '!FOUND:'),
                      quiet(2, 52.4)]),
     'rid-keyword-0': ('diag-cart-8mbit.car', ['--ram', '0'],
-                      [(45.9, 47.4, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                       (42.4, 45.4, chipline('PIA', 'OK'))]),
+                      [(53.6, 55.1, '!' + line('OS $D800', 'REV A/B, ANY', 'PASS')),
+                       (52.0, 53.5, chipline('PIA', 'OK'))]),
     # a key, fire or START held from 9 s (OD8's line ends at 9.04 s; 10.6
     # s and 10.64 s since the signals' Task 13): every
     # phrase skipped (rd_h: no word, which it would stop, and the turns not
@@ -6860,8 +6952,9 @@ CHECKS = {
     # every phrase skipped)
     **{f'rid-held-{k}': ('diag-cart-8mbit.car', ['--ram', '0', o, f'{v}:10.6:999'],
                          [spoken(['d', 'pass', 'e', 'pass', 'f', 'pass', 'antic', 'pass', 'gtia',
-                                  'pass', 'pokey', 'pass', 'pia', 'pass'], 47, 10.7),
-                          firstword_at('d', 11.28, 10.7), firstword_at('pia', 45.31, 41),
+                                  'pass', 'pokey', 'pass', 'pia', 'pass'], 56, 10.7),
+                          firstword_at('d', 12.90, 10.7), firstword_at('pia', 53.42, 50),
+                          # (Task 9b: as rid-chips', measured: d 12.90 s, pia 53.42 s)
                           ('out', '!hand-over at', 60)])
        for k, o, v in (('fire', '--joy', 'FIRE'), ('start', '--con', 'START'))},
 
@@ -7174,7 +7267,8 @@ CHECKS = {
     # 50.6-53.5; before the hold ANTIC's was at 19.6-20.9 s and the PIA's at
     # 27.9-29.3 and 54.8)
     'ridx-chips': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
-                   [(30.4, 36, chipline('ANTIC', 'OK')), (47.4, 53.5, chipline('PIA', 'OK'))]),
+                   [(40.0, 46.5, chipline('ANTIC', 'OK')), (60.5, 67.5, chipline('PIA', 'OK'))]),
+    # (Task 9b, measured: ANTIC's line from 40.5 s, the PIA's 61.0 s, its hold to 67.5)
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only
     # mode; the middle level, AUDC1 = $18, comes back again and again while
@@ -7218,18 +7312,20 @@ CHECKS = {
     # apart, 76.10 s still BANK 90 OF 90), inside the same looks
     # (a bit at a time it was 1.62 s a bank, 46.73 s to 185.96 s, its line
     # by 186.0 s).
-    'self-ok': ('diag-cart-8mbit.car', GO8M, [(76.5 + T1X, 'DIAG CART  SELF-CHECK OK'),
-                                            (73.5 + T1X, '!DIAG CART  SELF-CHECK OK')]),
+    # (Task 9b: the self-check's line from 71.0-71.5 s, measured: 50 banks, RL's 35 and the
+    # three-ways plan's Task 5's 15 more; 76.5 + T1X and 73.5 + T1X before, for 91)
+    'self-ok': ('diag-cart-8mbit.car', GO8M, [(72.5, 'DIAG CART  SELF-CHECK OK'),
+                                            (69.5, '!DIAG CART  SELF-CHECK OK')]),
     # a byte changed in stage A's last bank (DEADBK + 4: 9 before the
     # bank-budget study's BB1, 8 since), and in the console bank (CONBK:
     # 88, then 87, 81 since BB2; the last it counted up to BB2, the plain
     # banks after it now: self-poke-plain; both from the build)
     'self-poke': ('diag-cart-8mbit.car', ['--carpoke', f'{DEADBK + 4}:A800=00', *GO8M],
-                  [(76.5 + T1X, 'DIAG CART  self-check#failed'),
-                   (73.5 + T1X, '!DIAG CART  self-check#failed')]),
+                  [(72.5, 'DIAG CART  self-check#failed'),
+                   (69.5, '!DIAG CART  self-check#failed')]),
     'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', f'{conbank()}:A000=00', *GO8M],
-                      [(76.5 + T1X, 'DIAG CART  self-check#failed'),
-                       (73.5 + T1X, '!DIAG CART  self-check#failed')]),
+                      [(72.5, 'DIAG CART  self-check#failed'),
+                       (69.5, '!DIAG CART  self-check#failed')]),
     # ... and in the chips' bank (its number from the build, chipbank():
     # test 2's since BB1, read twice by the count): a byte of its font copy,
     # $BC08 (character 1's top row: not on the title bar under the GTIA
@@ -7237,16 +7333,16 @@ CHECKS = {
     # can see it (1c88b5d had no chips' bank: its bank 115 was empty and
     # not checked)
     'self-poke-chip': ('diag-cart-8mbit.car', ['--carpoke', f'{chipbank()}:BC08=00', *GO8M],
-                       [(76.5 + T1X, 'DIAG CART  self-check#failed'),
-                        (73.5 + T1X, '!DIAG CART  self-check#failed')]),
+                       [(72.5, 'DIAG CART  self-check#failed'),
+                        (69.5, '!DIAG CART  self-check#failed')]),
     # ... and in the dead test's speaker bank (SPKBK, the last one checked
     # since the flow-first plan's Task 1, its fix round 1; its number from
     # the build, spkbank()): a byte of its code, $A010 (POKEY out's round,
     # never run on a good machine: only test 1's count can see it; 6237873
     # moved the round there and didn't count that bank)
     'self-poke-spk': ('diag-cart-8mbit.car', ['--carpoke', f'{spkbank()}:A010=00', *GO8M],
-                      [(76.5 + T1X, 'DIAG CART  self-check#failed'),
-                       (73.5 + T1X, '!DIAG CART  self-check#failed')]),
+                      [(72.5, 'DIAG CART  self-check#failed'),
+                       (69.5, '!DIAG CART  self-check#failed')]),
     # ... and in a plain bank, the last one (the bank-budget study's BB2: the
     # plain banks, RIDPB_<n>, are counted since: the ROM phase's last six,
     # after the console bank; its number from the build): a byte of its
@@ -7254,16 +7350,16 @@ CHECKS = {
     # show runs with POKEY out or the clock's timer dead)
     'self-poke-plain': ('diag-cart-8mbit.car',
                         ['--carpoke', f'{max(plainbanks(), default=DEADBK)}:A010=00', *GO8M],
-                        [(76.5 + T1X, 'DIAG CART  self-check#failed'),
-                         (73.5 + T1X, '!DIAG CART  self-check#failed')]),
+                        [(72.5, 'DIAG CART  self-check#failed'),
+                         (69.5, '!DIAG CART  self-check#failed')]),
     # ... and in test 7's bank (SYSCBK: the flow-first plan's Task 18 moved
     # test 7 there, out of bank 2; its number from the build, sysbank()): a
     # byte of its code, $A010; it takes the place in the count of the chips'
     # bank's second read (test 2's: read in its own place too), so the count
     # and its time are as before
     'self-poke-sysc': ('diag-cart-8mbit.car', ['--carpoke', f'{sysbank() or 0}:A010=00', *GO8M],
-                       [(76.5 + T1X, 'DIAG CART  self-check#failed'),
-                        (73.5 + T1X, '!DIAG CART  self-check#failed')]),
+                       [(72.5, 'DIAG CART  self-check#failed'),
+                        (69.5, '!DIAG CART  self-check#failed')]),
     # the bank counter on row 5 while it runs (counter(): whichever looks
     # catch it, so a frame's change before test 1 changes nothing here)
     'self-count': ('diag-cart-8mbit.car', GO8M, [counter(None, 81)]),
@@ -7283,12 +7379,12 @@ CHECKS = {
     # after BASIC, the cartridge off, and named by its CRC32; the stack as
     # in self-xl. The lines at the GAMET s look.
     'game-xegs': ('diag-cart-8mbit.car', XEGS + GO8M,
-                  [(GAMET, 'OS XL/XE   REV 4             $1EAF4002'),
-                   (GAMET, 'DIAG CART  SELF-CHECK OK'),
-                   (GAMET, 'BASIC      REV C             $7D684184'),
-                   (GAMET, 'GAME       MISSILE COMMAND   $BDCA01FB'),
-                   (GAMET, 'TEST 1 PASS'), stack_low(GAMET),
-                   (GAMET - 1, '!TEST 1 PASS')]),
+                  [(GAMEX, 'OS XL/XE   REV 4             $1EAF4002'),
+                   (GAMEX, 'DIAG CART  SELF-CHECK OK'),
+                   (GAMEX, 'BASIC      REV C             $7D684184'),
+                   (GAMEX, 'GAME       MISSILE COMMAND   $BDCA01FB'),
+                   (GAMEX, 'TEST 1 PASS'), stack_low(GAMEX),
+                   (GAMEX - 1, '!TEST 1 PASS')]),
     # the same machine from its parts (--osrom the 16K, --basic, --game)
     'game-parts': ('diag-cart-8mbit.car',
                    ['--xegs', '--osrom', '@1EAF4002', '--basic', '@7D684184', '--game', str(XGAME),
@@ -7348,7 +7444,8 @@ CHECKS = {
                                chipline('ANTIC', 'OK'), chipline('GTIA', 'OK'),
                                chipline('POKEY', 'OK'), chipline('PIA', 'OK'),
                                TITLE, 'NO RAM', 'DEAD TEST -- FAULT',
-                               line('OS $D800', 'REV A/B, ANY', 'PASS')], 60),
+                               line('OS $D800', 'REV A/B, ANY', 'PASS')], 72),   # (Task 9b: round
+                # 2 from 58.72 s, its OD8 11.5 s on, measured: Task PO's passes, the looks)
                    ('out', 'serial port: 9623 baud, 8N1 (AUDCTL $28 AUDF3 $56 AUDF4 $00 '
                     'SKCTL $23)', 60),
                    console_matches(60, 7)]),
@@ -7358,7 +7455,8 @@ CHECKS = {
     # on by GO8M's key in the pass's hold (nothing after the hand-over: the
     # full diag never sends)
     'con-ram': ('diag-cart-8mbit.car', GO8M,
-                [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 40, live=True),
+                [console_round('RAM PASS', 'DEAD TEST -- PASS', 9, 40, live=True),   # (9 s, Task
+                # 9b: "dead test pass" on the speaker, Task PO, 7.28-8.49 s, the screen dark)
                  console_count('OS $E000   REV B NTSC        $D818F3E8', 1, 40),
                  console_count('ANTIC OK  GTIA OK  POKEY OK  PIA OK', 1, 40),
                  ('out', ', 9 lines at ', 40), (40, FOUND48), handed(16.5, 18)] + NOFLAGS),
@@ -7377,8 +7475,8 @@ CHECKS = {
                       [console_width(40, 12 + SA16, wide=3),
                        console_count('DEAD TEST -- FAULT', 1, 12 + SA16)] + FLAGS3),
     'con-pal': ('diag-cart-8mbit.car', ['--pal'],
-                [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 10, live=True),
-                 ('out', 'serial port: 9535 baud', 10)] + NOFLAGS),
+                [console_round('RAM PASS', 'DEAD TEST -- PASS', 9, 10, live=True),   # (9 s: as
+                 ('out', 'serial port: 9535 baud', 10)] + NOFLAGS),                # con-ram's)
     'con-xl-ram': ('diag-cart-8mbit.car', ['--xl'],    # (the 11 s screen: 8 s + SA16XL on the 0.5 s grid)
                    [console_round('RAM PASS', 'DEAD TEST -- PASS', 11, 10 + SA16XL, live=True)]
                    + NOFLAGS),
@@ -7394,7 +7492,8 @@ CHECKS = {
     # those of the page stage A ran in, bank 2's.
     'con-bank3': ('diag-cart-8mbit.car', ['--stuck', '3:5:0'],
                   [console_round('RAM: BANK 3 BAD, BIT 4', 'DEAD TEST -- FAULT', 5, 40, 2),
-                   console_first(5, 40), dark_with_words(3, 40)] + NOFLAGS),
+                   console_first(5, 40), dark_with_words(3, 45)] + NOFLAGS),   # (round 2's
+    # words from 40.02 s since Task PO's speaker pass: the round 23.48 s, measured: Task 9b)
     'con-bank2': ('diag-cart-8mbit.car', ['--stuck', '2:8:1'],
                   [console_round('RAM: BANK 2 BAD, BIT 7', 'DEAD TEST -- FAULT', 8, 16 + SA16),
                    console_first(5 + SA16, 16 + SA16)] + FLAGS3),
@@ -7406,7 +7505,7 @@ CHECKS = {
     'con-stack': ('diag-cart-8mbit.car', ['--stuck', '0100-0200:1:0'],
                   [console_round('RAM: STACK BAD', 'DEAD TEST -- FAULT', 5, 16)] + FLAGS3),
     'con-16k': ('diag-cart-8mbit.car', ['--ram', '0x4000'],
-                [console_round('RAM PASS', 'DEAD TEST -- PASS', 8, 10, live=True)] + NOFLAGS),
+                [console_round('RAM PASS', 'DEAD TEST -- PASS', 9, 10, live=True)] + NOFLAGS),   # (9 s)
     'con-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000'],
                   [console_round('NO RAM', 'DEAD TEST -- FAULT', 5, 16)] + FLAGS3),
     'con-romfault': ('diag-cart-8mbit.car', ['--nochip', 'E000'],
@@ -7434,8 +7533,9 @@ CHECKS = {
                             line('OS $C000', 'REV 2', 'PASS'), line('OS $D800', 'REV 2', 'PASS'),
                             line('OS $E000', 'REV 2', 'PASS'), line('OS $F000', 'REV 2', 'PASS'),
                             chipline('ANTIC', 'OK'), chipline('GTIA', 'OK'),
-                            chipline('POKEY', 'OK'), chipline('PIA', 'OK'), TITLE], 62),
-                console_matches(62, 8)]),
+                            chipline('POKEY', 'OK'), chipline('PIA', 'OK'), TITLE], 78),
+                console_matches(78, 8)]),     # (Task 9b: the XL's no-RAM round past 62 s, its PIA
+                #                               line from 61.0 s, measured: ridx-chips)
     'con-nochip': ('diag-cart-8mbit.car', ['--ram', '0', '--nochip', 'E000'],
                    [console_matches(60, 7), console_count('OS $E000   NOT THERE', 1, 60)]),
     # (con-antic to 59 s, not 60: the run ends half a second after its last
@@ -7460,8 +7560,9 @@ CHECKS = {
                               line('OS $E000', 'REV B NTSC', 'PASS'),
                               line('OS $F000', 'REV B NTSC', 'PASS'),
                               chipline('ANTIC', 'OK'), chipline('GTIA', 'OK'),
-                              chipline('POKEY', 'OK'), chipline('PIA', 'OK'), TITLE], 51),
-                  console_matches(45, 7)]),
+                              chipline('POKEY', 'OK'), chipline('PIA', 'OK'), TITLE], 64),
+                  console_matches(58, 7)]),   # (Task 9b: the PIA's line from 52.0 s, round 2
+                  #                             at 58.72 s, measured: Task PO's passes)
     # POKEY out: the speaker loop, and nothing sent, round after round (a
     # dead POKEY's port can't send; no wait on it either)
     'con-nopokey': ('diag-cart-8mbit.car', ['--ram', '0', '--nopokey'],
