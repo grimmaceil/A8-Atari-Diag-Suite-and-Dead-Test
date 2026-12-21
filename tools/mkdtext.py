@@ -19,7 +19,7 @@ from pathlib import Path
 
 def lines(text, two=None):
     """[(label, text)]; two (a dict): filled with {label: its row 2's label} for the
-    "A+B" variants."""
+    "A+B" variants, {label: ''} for the "A." ones (a line with no fragment)."""
     out = []
     for ln, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith('#'):
@@ -31,10 +31,12 @@ def lines(text, two=None):
         if any(not 0x20 <= ord(c) < 0x60 and c not in ARROWS for c in body):
             sys.exit(f'line {ln}: only space to underscore (the font\'s 64 characters) and the arrows')
         variant, _, row2 = variant.partition('+')
+        bare = variant.endswith('.')            # (a line alone: no fragment)
+        variant = variant.rstrip('.')
         label = f'DT_{name}' if variant == '-' else f'DT_{name}_{variant}'
         out.append((label, body))
-        if row2 and two is not None:
-            two[label] = f'DT_{name}_{row2}'
+        if (row2 or bare) and two is not None:
+            two[label] = f'DT_{name}_{row2}' if row2 else ''
     return out
 
 
@@ -49,18 +51,23 @@ def dta(body):
                     for p in parts if p)
 
 
-def asm(entries, two={}):
+def asm(entries, two={}, frags=True):
+    """frags False: the lines alone, one after another (a block at a fixed place)."""
     src = ['; made by tools/mkdtext.py from src/deadtest/text.txt: do not edit']
     for label, body in entries:
-        src += ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif',
+        src += ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif'] * frags + [
                 f'{label}_L']
         if body:
             src.append('\tdta ' + dta(body))
         if 40 - len(body):
             src.append(f'\t:{40 - len(body)} dta 0')
+    if not frags:
+        return '\n'.join(src) + '\n'
     src.append('\t.align 4')
     for label, _ in entries:
         row2 = two.get(label)
+        if row2 == '':
+            continue
         if row2:        # two rows: this line, then row2's (ANTIC reads on in the fragment: the
             # kernel sets no row after it; 7 bytes, inside 1K from a multiple of 8)
             src += ['\t.align 8', f'{label}\tdta $42,a({label}_L),$42,a({row2}_L)', '\tdta 0']

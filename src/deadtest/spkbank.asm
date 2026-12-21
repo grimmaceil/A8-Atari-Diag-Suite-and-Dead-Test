@@ -487,24 +487,25 @@ fnc	= fnk+4
 ; period of a tone and once a half unit of quiet, every line of the three
 ; ways through its group's mask (framemac.asm's R_LC, R_LS, R_LK: CONSOL's
 ; START, SELECT and OPTION, port A's right, down and up on both sticks,
-; SKSTAT's key): one down, to fire: the beep is cut short for spk_k's look,
-; which asks every chip again and reads which (so START, right or SPACE goes
-; on at once, T, SELECT or down plays the code again, and any other key only
-; cuts the beep). Only with Y bit 7 set: bank 1 proved (RAMOK alone sets
+; SKSTAT's key, and of the keys SPACE, T and F alone, by KBCODE: any other
+; key cuts no beep, no unmapped input acts on a prompt or a beep): one down,
+; to fire: the beep is cut short for spk_k's look, which asks every chip
+; again and reads which (so START, right or SPACE goes on at once, T, SELECT
+; or down plays the code again). Only with Y bit 7 set: bank 1 proved (RAMOK alone sets
 ; it), so the masks are this round's, written by spk_k's last look: a group
 ; whose chip didn't answer there, or held at the round's start, has $FF, and
 ; all have while a line is down (a held OPTION would cut every beep). Port A
 ; is read through PACTL bit 2, which PAON sets before the beep and PAOFF
 ; clears after it ($D300 is DDRA, the store, the rest of the time), both
 ; with Y bit 7 too: the PIA answered at that last look (P_PIAF). SPK_KEY
-; cycles with none down, as the pitch counts them; C set there (CMP's equal),
+; cycles with no key down, as the pitch counts them; C set after it (SEC),
 ; as the delay loops' SBC needs it. (SPKNPBK: no port A.) Uses A.
 	.ifdef NOPIA
-SPK_KEY	= 28
-SPK_KB	= 23			; (its bytes)
+SPK_KEY	= 31
+SPK_KB	= 41			; (its bytes)
 	.else
-SPK_KEY	= 40
-SPK_KB	= 33
+SPK_KEY	= 43
+SPK_KB	= 51
 	.endif
 .macro LOOK
 	tya
@@ -522,8 +523,16 @@ SPK_KB	= 33
 	lda SKSTAT
 	ora R_LK
 	cmp #$FF
-	bne :1
-lk_n
+	beq lk_n		; (no key down, or the keyboard not read)
+	lda KBCODE		; a key: SPACE, T or F
+	and #$3F
+	cmp #$21
+	beq :1
+	cmp #$2D
+	beq :1
+	cmp #$38
+	beq :1
+lk_n	sec
 .endm
 ; PAON, PAOFF: PACTL bit 2 for the looks' port A, and back (above). Use A;
 ; C kept.
@@ -560,17 +569,18 @@ sq_q	lda #SPK_HK
 sq_1	:27 nop
 	sbc #1
 	bne sq_1
-	LOOK sq_qx		; (a line down: C clear)
+	LOOK sq_qy		; (a line down)
 	dex
 	bne sq_q
-sq_qx
 	.if *-sq_s0<>SPK_SILN
 	.error "spk_sil: SPK_SILN is its size"
 	.endif
-	PAOFF
+sq_qx	PAOFF			; (C set: the quiet is over; clear: a line down)
 	bcc sq_qf
 	jmp spk_k
 sq_qf	jmp sq_kn
+sq_qy	clc
+	bcc sq_qx
 
 ; SPKTONE audf: the speaker's tone at AUDF audf's pitch, X periods (0:
 ; 256): CONSOL bit 3 high, then low, each half a counted loop in A
@@ -704,12 +714,10 @@ sq_kg	clv			; V 1 where the console's port answers (P_GTIA keeps
 	bne sq_ku
 sq_kz	bit sp_dl		; (V 1: sp_dl's first byte, $70)
 sq_ku	tsx			; the looks' masks (bank 1 proved): a trusted
-	bne sq_km		; group's lines let through; the keyboard's only
-	lda #$FF		; with no key down now (any key: the looks read
-	bcc sq_m1		; SKSTAT alone)
-	lda SKSTAT
-	eor #4
-	ora #$FB
+	bne sq_km		; group's lines let through
+	lda #$FF
+	bcc sq_m1
+	lda #$FB
 sq_m1	sta R_LK
 	lda #$FF
 	bvc sq_m2
@@ -748,7 +756,12 @@ sq_kr	INLINES			; A and X: the functions' lines
 	bmi sq_on2		; code's first look (its position 0's note: the
 	and #$3F		; round's sample, 20 ms before its first beep, found
 	bne sq_so		; this input up, so it is a press: a tap in the
-sq_on2	jmp handover		; first beep, ruling T2-4)
+sq_on2	jmp handover		; first beep, ruling T2-4. It rests on that sample,
+				; s2_hd's: a held input never comes here, its group
+				; masked by R_STUCK and R_STKM above; the code again
+				; by T or SELECT and F6's second and third plays
+				; come to position 0 with the same round's sample,
+				; up to three plays old)
 sq_kt	tax
 sq_ks	tya			; go on's lines up: Y bit 7
 	ora #$80

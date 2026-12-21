@@ -20,11 +20,12 @@ name, and every screen shows it at the right of the title bar.
       Not yet: its lines one at a time after a fault with no RAM (Task 5)
       and the 8K standalone (Task 6: its file is byte for byte the same).
     - Rows 22 and 23 name the three ways (`SPACE/START/→=GO ON`,
-      `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`; the bad-PIA round's without the
-      stick; the results page's `START/→=GO ON` where the keyboard isn't
-      read), the same whichever group is dropped this round: row 13's
-      `HELD:` names what is ignored (`KEY=GO ON ...` and `START=GO ON ...`
-      are gone). `HELD:` says `STK1` and `STK2`, as the suite's row.
+      `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`), and only the ways read right
+      now (ruling T4-2): a group whose chip doesn't answer, or held, is not
+      named (GTIA's port failing: `SPACE/→=GO ON  T/↓=TONES  F/↑=FLASH`; a
+      key held: `START/→=GO ON` over `SELECT/↓=TONES  OPTION/↑=FLASH`; the
+      bad-PIA round: no stick). `HELD:` says `STK1` and `STK2`, as the
+      suite's row.
     - A tap is enough in the speaker's round: with bank 1 good the keys are
       looked at through every beep and gap, not once a beep (a 0.5 s tap
       inside the 1.2 s closer was lost; ruling T2-4), and a tap in the
@@ -43,9 +44,10 @@ name, and every screen shows it at the right of the title bar.
       one into either port) instead of going on by itself after one play;
       it still goes on by itself with no way left at all (the PIA bad or
       both sticks held too) and after three plays with GTIA out.
-    - No floor crossed, no code moved: show bank 668 B free (659), SPKBK
-      1,226 (1,522), the console bank 2,191 (2,016: its keys lines went to
-      the speaker's banks, after their font).
+    - No floor crossed, no code moved: show bank 479 B free (659; five of
+      its rows' lines sit after its font), SPKBK 1,004 (1,522), the console
+      bank 2,191 (2,016: its keys lines went to the speaker's banks, after
+      their font).
   - **The suite's prompts take one key, one console key and one stick way
     each** (the three-ways plan's Task 3, built after v0.16.28, not yet
     deployed; Mike, 2026-12-19: "Every prompt will need 3 options ... Only

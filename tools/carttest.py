@@ -45,7 +45,7 @@ OSXL = sysrom('1F9CD270')       # XL/XE OS rev 2
 XL3 = ['--xl', '--osrom', '@29F133F7']
 XE3 = ['--xe', '--osrom', '@29F133F7']
 BUS800 = ['--emptyread', 'noise', '--floatnoise']
-KEYS4 = ['--kb', '3F:20:0.2,3F:25:0.2,3F:30:0.2,3F:35:0.2']
+KEYS4 = ['--kb', '21:20:0.2,21:25:0.2,21:30:0.2,21:35:0.2']
 # The 8 Mbit's dead test loops on a pass (the flow-first plan's Task 2: its
 # pass held 15 s, then the next round, until a fresh press): a check that
 # reaches the full diag on a machine that passes presses a key ($3F, 0.1 s)
@@ -72,7 +72,7 @@ KEYS4 = ['--kb', '3F:20:0.2,3F:25:0.2,3F:30:0.2,3F:35:0.2']
 # on XL3; T_GO is inside both, the hand-over at 17.35 s as before, so no
 # suite time moves (test 1's own passes do: T1X, T1XXL).
 T_GO = 17.34
-GO8M_KEY = f'3F:{T_GO}:0.1'
+GO8M_KEY = f'21:{T_GO}:0.1'
 GO8M = ['--kb', GO8M_KEY]
 BASIC = sysrom('4BEC4DE2')      # BASIC rev A
 LINES_PER_S = 15700
@@ -1086,7 +1086,7 @@ CHECKS = {
     # dead test's fault; START at its RAM summary, up from 26 s): the
     # lines at the T1U s look. An XL/XE with a flaky bit in its built-in
     # BASIC (sim.py's --basicflaky; START at the summary, up from 38 s)
-    't1-unstable-os': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3', '--kb', '3F:10',
+    't1-unstable-os': ('diag-cart-8mbit.car', ['--romflaky', 'E000-F000:3', '--kb', '21:10',
                                                '--con', 'START:30'],
                        [(T1U, 'OS $D800   REV A/B, ANY      $6A5D766E'),
                         (T1U, 'OS $E000   unstable'),
@@ -1137,7 +1137,7 @@ CHECKS = {
     # 8K ROM tape and the boot disk's ROM piece have no room: twice). On the
     # default seed two reads (before) missed D800, the XL/XE's image, and
     # every tape's; they caught E000 and F000 on the cartridge (covers)
-    **{f't1-slow-{c}': ('diag-cart-8mbit.car', m + ['--romflaky', f'{r}:1:@300', '--kb', '3F:10',
+    **{f't1-slow-{c}': ('diag-cart-8mbit.car', m + ['--romflaky', f'{r}:1:@300', '--kb', '21:10',
                                                     '--con', f'START:{st}'],
                         [(t, want), (t, 'TEST 1 fail, ITEMS 1')])
        for c, r, want, m, st, t in (('d', 'D800-E000', 'OS $D800   unstable', [], 30, T1SL),
@@ -1277,7 +1277,7 @@ CHECKS = {
     'rom-8k-steady': ('diag-8k-02-rom.cas', ['--rompoke', 'E123=00'],
                       [(T1U8, 'OS $E000   unknown           $FB292F73'),
                        (T1U8, '!OS $E000   unstable'), (T1U8, 'TEST 1 fail, ITEMS 3')]),
-    't1-steady': ('diag-cart-8mbit.car', ['--rompoke', 'E123=00', '--kb', '3F:10',
+    't1-steady': ('diag-cart-8mbit.car', ['--rompoke', 'E123=00', '--kb', '21:10',
                                           '--con', 'START:30'],
                   [(T1U + T1X, 'OS $E000   unknown           $FB292F73'),    # (16 passes)
                    (T1U + T1X, '!OS $E000   unstable'),
@@ -1690,7 +1690,7 @@ CHECKS = {
     # apart); this file looks every 2 s, so its look is t + 2 (the 54.0 s
     # and 60.0 s looks: t + 1, 53.3 s, left the 400/800 the 52.0 s look,
     # the line's first frame). v0.16: one long, three short, no marker
-    **{f'rep-t1-code{x}': ('diag-cart-8mbit.car', m + ['--rompoke', poke, '--kb', f'3F:{k}',
+    **{f'rep-t1-code{x}': ('diag-cart-8mbit.car', m + ['--rompoke', poke, '--kb', f'21:{k}',
                                                        '--con', f'START:{st}'],
                            [(t + 2, 'TEST 1 fail, ITEMS 3'),
                             notes(t, round(t + 1 + sig_span(30, 'suite', i=3), 2),

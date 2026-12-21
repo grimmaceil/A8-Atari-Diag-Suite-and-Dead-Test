@@ -562,6 +562,17 @@ ho_gt	sta $D000,x
 ; page's rows. No room taken before the font.
 	ins '../../build/sfont.bin',$5C*8,32
 	.ifdef ROMID
+	.if SHOWB		; (a show bank: those of its rows 22 and 23's lines
+	.ifdef NOPIA		; that sit here, build.py's K3TAIL: no room before
+	icl '../../build/dtextnp2.asm'	; the font taken)
+	.else
+	icl '../../build/dtextshow2.asm'
+	.endif
+	.if *+15>$BF00
+	.error "a show bank's lines after its font: past $BEFF"
+	.endif
+	:15 dta 0		; (blank: a row that starts inside the last line)
+	.endif
 	.if SPKB
 ; The results page's rows 22 and 23 (framemac.asm's SPK3: one address in
 ; SPKBK and SPKNPBK; conbank.asm's KEYPICK picks the two rows): this bank's

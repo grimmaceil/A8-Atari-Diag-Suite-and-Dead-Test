@@ -75,25 +75,33 @@ SPK    -      POKEY BAD: BEEPS ON THE SPEAKER
 # proved the results page says START=GO ON: Mike's ruling F14-2. Not in the
 # show bank, the display banks or the standalone)
 KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
-# The three ways (ruling R-3W, the three-ways plan's Task 4): rows 22 and 23
-# of the show bank's screen, K3 (a prompt's functions, each by its one key,
-# its one console key and its one stick direction, either port: frame.asm's
-# row 22), and of NOPIABK's, K3NP (the bad-PIA round reads no stick). A
-# variant "A+B" is a two-row fragment: row 22 this line, row 23 line B of the
-# same name (one row 23 for them all); the arrows are the font's four after
-# its 64 characters (main.asm: screen codes $40-$43, up, down, left, right,
-# as the suite's bank 0 has them). The cartridge's only: the ROM phase's
-# display banks keep the lines above until their reader takes the three ways
-# (Task 5), the standalone until Task 6.
-K3     TF     T/SELECT/↓=TONES  F/OPTION/↑=FLASH
-K3     GO+TF  SPACE/START/→=GO ON
-K3     NORAM+TF NO RAM
-K3     B1+TF  NO GO (BANK 1)
-K3     NONE+TF NO KEYS: IT GOES ON BY ITSELF
-K3NP   TF     T/SELECT=TONES  F/OPTION=FLASH
-K3NP   GO+TF  SPACE/START=GO ON
-K3NP   B1+TF  NO GO (BANK 1)
-K3NP   NONE+TF NO KEYS: IT GOES ON BY ITSELF
+# The three ways (ruling R-3W, the three-ways plan's Task 4; ruling T4-2: the
+# rows name only the ways read now): rows 22 and 23 of the show bank's screen
+# and NOPIABK's (which reads no stick), a line for each set of groups that
+# can be left, K the keyboard (SPACE, T, F), C the console keys (START,
+# SELECT, OPTION), S a stick (right, down, up): all three take two rows (GO
+# over TF), and so do C with S (GO from its START, over SO) and K with C (KC
+# over KCTF); the others one row. With bank 1 not proved NORAM or B1 over the
+# code again's and the screen off's ways. A variant ending in a point is a
+# line with no fragment of its own: show.asm's fq_* are the fragments (two
+# rows each, or a row and a blank one: the kernel sets no row after row 22),
+# some starting inside a line. The arrows are the font's four after its 64
+# characters (main.asm: screen codes $40-$43, up, down, left, right, as the
+# suite's bank 0 has them). The cartridge's show bank and NOPIABK only: the
+# ROM phase's display banks keep the lines above until their reader takes
+# the three ways (Task 5), the standalone until Task 6.
+K3     GO.    SPACE/START/→=GO ON
+K3     TF.    T/SELECT/↓=TONES  F/OPTION/↑=FLASH
+K3     SO.    SELECT/↓=TONES  OPTION/↑=FLASH
+K3     KS.    SPACE/→=GO ON  T/↓=TONES  F/↑=FLASH
+K3     KC.    SPACE/START=GO ON
+K3     KCTF.  T/SELECT=TONES  F/OPTION=FLASH
+K3     K.     SPACE=GO ON  T=TONES  F=FLASH
+K3     C.     START=GO ON  SELECT=TONES  OPTION=FLASH
+K3     S.     →=GO ON  ↓=TONES  ↑=FLASH
+K3     NORAM. NO RAM
+K3     B1.    NO GO (BANK 1)
+K3     NONE.  NO KEYS: IT GOES ON BY ITSELF
 # v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
 # is blank there: the ROM phase), but the standalone's image still holds the
 # line: taking it out moves its bytes

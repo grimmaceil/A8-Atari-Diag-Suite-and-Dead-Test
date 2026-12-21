@@ -24,8 +24,8 @@
 ;           12's with no RAM: show.asm and romid/turn.asm make it
 ;           DT_BLANK; with NOPIA (NOPIABK) DT_B1_NP, DT_B2_NC, DT_B3_NC;
 ;           the 8 Mbit's show bank and NOPIABK, in the KEYS lines' place,
-;           rows 22 and 23's two-row fragments DT_K3_* (NOPIABK:
-;           DT_K3NP_*: the three ways, text.txt).
+;           rows 22 and 23's fragments fq_* and their table fr_ql, fr_qh,
+;           (show.asm: the three ways' lines, text.txt's K3).
 ; It reads the RAM test's results (the store: framemac.asm's B1MASK-B3MASK
 ; and the control registers' bit 0s) and,
 ; when STANDALONE is not defined, stage A's lines in the work page at $0400,
@@ -424,33 +424,41 @@ fr_kp
 	.ifdef RIDTURN
 	SETDL DT_KEYS_NORAM
 	.else
-	SETDL DT_K3_NORAM
+	bvc fr_kn		; (the console's port not answering: row 23 without
+	SETDL fq_nr		; SELECT and OPTION)
+	jmp fr_k
+fr_kn	SETDL fq_nrg
 	.endif
 	jmp fr_k
 	.endif
 fr_kb
 	.ifdef RIDTURN
 	SETDL DT_KEYS_B1
-	.elseif .def NOPIA
-	SETDL DT_K3NP_B1
 	.else
-	SETDL DT_K3_B1
+	bvc fr_kc
+	SETDL fq_b1
+	jmp fr_k
+fr_kc	SETDL fq_b1g
 	.endif
 	jmp fr_k
-; With the RAM passed, rows 22 and 23 name the three ways (ruling R-3W, the
-; three-ways plan's Task 4: text.txt's K3; show.asm's tick reads them):
-; SPACE/START/right=GO ON and under it T/SELECT/down=TONES
-; F/OPTION/up=FLASH, the same whichever group is dropped this round (GTIA's
-; port failing; a group held at the round's start, which row 13 names:
-; HELD: KEY): the ways the bank reads, not this round's (before, C18's lines,
-; KEY=GO ON and START=GO ON, one line a group: seven with the stick a third
-; way, no room). The bad-PIA round (NOPIA) names no stick: it reads none
-; (K3NP). No way on left (F1, the flow-first plan's Task 15: the next
-; round's door, spkbank2.asm's s2_dr, by the same three): the console out (V
-; clear: its port failing, or START or fire held), a key held, and no stick
-; (the bad-PIA round; both held, R_STKM $FF): NO KEYS: IT GOES ON BY ITSELF.
-; A ROM-phase turn's (RIDTURN) keeps its lines until its reader takes the
-; three ways (Task 5): ANY KEY=GO ON ..., or with GTIA's port failing
+; Rows 22 and 23 name the ways that are read now, and only those (ruling
+; R-3W, the three-ways plan's Task 4; ruling T4-2: the rows are diagnostic
+; information, C18's per-group rows with the stick a third way; show.asm's
+; tick reads them): the keyboard (SPACE, T, F) unless a key was held at the
+; round's start (R_STUCK); the console keys (START, SELECT, OPTION) where
+; their port answers and neither START nor fire was held (V); a stick
+; (right, down, up) unless both were held (R_STKM $FF; never in the bad-PIA
+; round, NOPIA: it reads none). X counts them, a bit each, and fr_ql/fr_qh
+; give the set's fragment (show.asm's fq_*, text.txt's K3 lines: all three
+; SPACE/START/right=GO ON over T/SELECT/down=TONES  F/OPTION/up=FLASH; one
+; group gone, its names gone, e.g. GTIA's port failing: SPACE/right=GO ON
+; T/down=TONES  F/up=FLASH); none left, NO KEYS: IT GOES ON BY ITSELF (F1,
+; the flow-first plan's Task 15: the next round's door, spkbank2.asm's
+; s2_dr, by the same three). With bank 1 not proved (above) the keyboard
+; and the sticks are always read (nothing is known held): NO RAM or NO GO
+; (BANK 1) over the code again's and the screen off's ways, the console's
+; by V. A ROM-phase turn's (RIDTURN) keeps its lines until its reader takes
+; the three ways (Task 5): ANY KEY=GO ON ..., or with GTIA's port failing
 ; KEY=GO ON ... (the flow-first plan's Task 13, C18).
 fr_ko
 	.ifdef RIDTURN
@@ -465,22 +473,31 @@ fr_ko
 	jmp fr_k
 fr_kk	SETDL DT_KEYS_KEY
 	.else
-	bvs fr_kg		; the console's keys: a way on
+	ldx #0			; X: the groups read (CPX, INX: V kept for tick)
 	lda R_STUCK
 	and #STK_KEY
-	beq fr_kg		; the keyboard
+	bne fr_q1
 	.ifdef NOPIA
-	SETDL DT_K3NP_NONE
-	jmp fr_k
-fr_kg	SETDL DT_K3NP_GO
+	ldx #2			; the keyboard (fr_ql's order: show.asm)
 	.else
-	lda R_STKM
-	cmp #$FF
-	bne fr_kg		; a stick
-	SETDL DT_K3_NONE
-	jmp fr_k
-fr_kg	SETDL DT_K3_GO
+	ldx #4
 	.endif
+fr_q1	bvc fr_q2
+	inx			; the console keys
+	.ifndef NOPIA
+	inx
+fr_q2	lda R_STKM
+	cmp #$FF
+	beq fr_q3
+	inx			; a stick
+fr_q3
+	.else
+fr_q2
+	.endif
+	lda fr_ql,x
+	sta DLISTL
+	lda fr_qh,x
+	sta DLISTH
 	.endif
 	.endif
 fr_k

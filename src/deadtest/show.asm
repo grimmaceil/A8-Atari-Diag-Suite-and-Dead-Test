@@ -864,6 +864,40 @@ rdisp	jmp tick
 	.ifndef STANDALONE
 fnk	FNTABS			; (tick's: framemac.asm's)
 fnc	= fnk+4
+; Rows 22 and 23's fragments (frame.asm's fr_ko; text.txt's K3 lines; ruling
+; T4-2: only the ways read now are named): two rows each, or a row and a
+; blank one ($70), since the kernel sets no row after row 22 and ANTIC reads
+; on; some start inside a line (the stick alone, the keyboard's code again
+; and screen off). 8 bytes apart from a multiple of 8, so none crosses 1K.
+; fr_ql, fr_qh: the fragment by the groups read, frame.asm's X (the show
+; bank: bit 2 the keyboard, the console keys 2, a stick 1; NOPIABK,
+; which reads no stick: the keyboard 2, the console keys 1).
+	.align 8
+	.ifdef NOPIA
+fq_0	dta $42,a(DT_K3_NONE_L),$70,0,0,0,0
+fq_c	dta $42,a(DT_K3_C_L),$70,0,0,0,0
+fq_k	dta $42,a(DT_K3_K_L),$70,0,0,0,0
+fq_kc	dta $42,a(DT_K3_KC_L),$42,a(DT_K3_KCTF_L),0,0
+fq_b1	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_KCTF_L),0,0
+fq_b1g	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_K_L+13),0,0	; (T=TONES  F=FLASH)
+fr_ql	dta <fq_0,<fq_c,<fq_k,<fq_kc
+fr_qh	dta >fq_0,>fq_c,>fq_k,>fq_kc
+	.else
+fq_0	dta $42,a(DT_K3_NONE_L),$70,0,0,0,0
+fq_s	dta $42,a(DT_K3_S_L),$70,0,0,0,0
+fq_c	dta $42,a(DT_K3_C_L),$70,0,0,0,0
+fq_cs	dta $42,a(DT_K3_GO_L+6),$42,a(DT_K3_SO_L),0,0	; (START/right=GO ON)
+fq_k	dta $42,a(DT_K3_K_L),$70,0,0,0,0
+fq_ks	dta $42,a(DT_K3_KS_L),$70,0,0,0,0
+fq_kc	dta $42,a(DT_K3_KC_L),$42,a(DT_K3_KCTF_L),0,0
+fq_kcs	dta $42,a(DT_K3_GO_L),$42,a(DT_K3_TF_L),0,0
+fq_nr	dta $42,a(DT_K3_NORAM_L),$42,a(DT_K3_TF_L),0,0
+fq_nrg	dta $42,a(DT_K3_NORAM_L),$42,a(DT_K3_KS_L+15),0,0	; (T/down=TONES  F/up=FLASH)
+fq_b1	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_TF_L),0,0
+fq_b1g	dta $42,a(DT_K3_B1_L),$42,a(DT_K3_KS_L+15),0,0
+fr_ql	dta <fq_0,<fq_s,<fq_c,<fq_cs,<fq_k,<fq_ks,<fq_kc,<fq_kcs
+fr_qh	dta >fq_0,>fq_s,>fq_c,>fq_cs,>fq_k,>fq_ks,>fq_kc,>fq_kcs
+	.endif
 	.endif
 
 	.ifndef STANDALONE	; (the standalone has no room for it; rsnd and rn_e,

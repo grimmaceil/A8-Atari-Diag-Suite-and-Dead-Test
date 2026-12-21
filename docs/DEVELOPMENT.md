@@ -5814,16 +5814,18 @@ for byte the same, md5 09129fe4).
   port A and SKSTAT, each ORed with its mask (`R_LC`, `R_LS`, `R_LK`,
   `$0831`-`$0833`), must read $FF, else the beep is cut short for `spk_k`'s
   look, which asks every chip again and reads which (so the look decides
-  nothing: `static_inputs` checks its way is to `spk_nd` or `sq_qx` alone).
+  nothing: `static_inputs` checks its way is to `spk_nd` or `sq_qy` alone).
+  Of the keys only SPACE, T and F cut a beep (KBCODE, after SKSTAT's look
+  finds a key down): no unmapped input acts on a beep (`3w-D6-other-key`).
   `spk_k` writes the masks at each look with bank 1 proved: a trusted
   group's lines let through ($F8, `R_STKM`, $FB), $FF for a group whose
   chip didn't answer or one held, and $FF for all while a line is down (a
   held OPTION, its screen off, would cut every beep). Only with Y bit 7
   set (bank 1 proved: the masks are this round's); port A through PACTL bit
   2, on before the beep and off after it (`PAON`, `PAOFF`: the same gate).
-  The look takes 40 cycles of a period's low half (28 in SPKNPBK, no port
+  The look takes 43 cycles of a period's low half (31 in SPKNPBK, no port
   A; 17 before, START and stick 1's fire alone), counted in the pitch
-  (`SPK_KEY`); a quiet's half unit is 23 cycles longer (0.16%). At the
+  (`SPK_KEY`); a quiet's half unit is 26 cycles longer (0.18%). At the
   code's first look (position 0) a go-on input down goes on without Y bit 7:
   the round's sample, 20 ms before the first beep, found it up
   (`3w-D6-on-*-early`). With bank 1 not proved there is no look (nowhere
@@ -5851,10 +5853,25 @@ for byte the same, md5 09129fe4).
   BY ITSELF`). The arrows are the suite's font's four after the dead
   bank's 64 characters (`main.asm`: `sfont.bin`'s $5C-$5F at FONTAT+$200,
   screen codes $40-$43, as bank 0's `ARB`): no room taken before the font.
-  The rows name the ways the bank reads, not this round's: C18's lines
-  for a dropped group (`KEY=GO ON ...`, `START=GO ON ...`) are gone from
-  the show bank and NOPIABK (seven lines with the stick a third way; row
-  13's `HELD:` names what is dropped). Mike rules the wording (Task 10).
+  The rows name only the ways read now (ruling T4-2: C18's per-group rows,
+  with the stick a third way): `frame.asm`'s `fr_ko` counts the groups in X
+  (the keyboard unless a key was held, `R_STUCK`; the console keys by V; a
+  stick unless both are held, `R_STKM` $FF) and takes the set's fragment
+  from `fr_ql`/`fr_qh` (`show.asm`'s `fq_*`, hand-made: two rows, or a row
+  and a blank one, some starting inside a line): all three as above; the
+  console out `SPACE/→=GO ON  T/↓=TONES  F/↑=FLASH`; the keyboard out
+  `START/→=GO ON` over `SELECT/↓=TONES  OPTION/↑=FLASH`; no stick
+  `SPACE/START=GO ON` over `T/SELECT=TONES  F/OPTION=FLASH` (NOPIABK's
+  full set); one group left one row (`SPACE=GO ON  T=TONES  F=FLASH`,
+  `START=GO ON  SELECT=TONES  OPTION=FLASH`, `→=GO ON  ↓=TONES
+  ↑=FLASH`); none `NO KEYS: IT GOES ON BY ITSELF`. With bank 1 not proved
+  `NO RAM` or `NO GO (BANK 1)` over row 23 by V. Twelve lines (`text.txt`'s
+  `K3`, a point after the variant: no fragment of its own), five of them
+  after the bank's font (`build.py`'s `K3TAIL`, `build/dtextshow2.asm`: 224
+  bytes free there). `in-nogtia-keys-row-xl`, `np-nogtia-keys-row-xl` and
+  `in-stuck-start`, `-key`, `-stick`, `-fire` pin the rows (each fails on a
+  fixed legend). The results page keeps its two forms (the keyboard read
+  or not: `KEYPICK`, as before the task). Mike rules the wording (Task 10).
 - **The results page's rows 22 and 23** are the speaker's banks' own
   lines, in ROM after their font at one address in SPKBK and SPKNPBK
   (`framemac.asm`'s `SPK3`, $BE20: five lines; a row can start inside the
@@ -5862,9 +5879,9 @@ for byte the same, md5 09129fe4).
   list (`PGDL`) points ANTIC at them, `KEYPICK`'s pair's low bytes patched
   in (`pg_k`). A data move out of the console bank, which was at its 2K
   floor (2,016 -> 2,191 free), and the bad-PIA round's page names no stick.
-- **Rooms** (bytes free before the font; the floors): show bank 668
-  (659; 300), SPKBK 1,226 (1,522; 1K), NOPIABK 1,785 (1,624; 1K), SPKNPBK
-  1,853 (1,927), SPKBK2 1,674 (1,882), DEADBK 1,028 (1,035; 1K), the
+- **Rooms** (bytes free before the font; the floors): show bank 479
+  (659; 300), SPKBK 1,004 (1,522; 1K), NOPIABK 1,732 (1,624; 1K), SPKNPBK
+  1,680 (1,927), SPKBK2 1,674 (1,882), DEADBK 1,028 (1,035; 1K), the
   console bank 2,191 (2,016; 2K). The turn, plain, stage A and speech banks
   are the same to their fonts' ends. No floor crossed, so no code moved.
 - **Checks** (`controls.py`): the generated `3w-D1`..`D6`, `D9` (D9's

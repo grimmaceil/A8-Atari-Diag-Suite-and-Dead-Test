@@ -63,7 +63,7 @@ checks(suite) makes, in that suite's own check format:
                                       (MRUN) (Task 2c)
   3w-out-<chip>-noram                 ... with no RAM (bank 1 not proved): the dead test's
                                       loop, never the suite (R31)
-  3w-lost-pia, -gtia, 3w-tap-<group>, 3w-D6-key-untrusted, the dead test's 3w-both
+  3w-lost-pia, -gtia, 3w-tap-<group>, 3w-D6-key-untrusted, 3w-D6-other-key, the dead test's 3w-both
                                       the dead test's own (dead(), Task 4)
 NEVER lists what is not run (the fault scout's never-run combinations).
 """
@@ -927,6 +927,18 @@ def _untrusted(screens, events, out):
                                                                for sc in screens.values())))
 
 
+def _nocut(screens, events, out):
+    """3w-D6-other-key's misses: no speaker beep from 8 to 20 s is cut short (under 50 ms: a
+    look that fired), and the code's beeps are there (3 at least); no hand-over."""
+    m = re.search(r'^speaker: .*$', out, re.M)
+    beeps = [(float(t), int(ms)) for t, ms in re.findall(r'([\d.]+) s \d+ Hz (\d+) ms', m[0])] if m else []
+    mid = [(t, ms) for t, ms in beeps if 8 <= t <= 20]
+    return ([f'a beep cut short while the A key is held: {[(t, ms) for t, ms in mid if ms < 50][:4]}']
+            * any(ms < 50 for _, ms in mid)
+            + [f'{len(mid)} beeps from 8 to 20 s, not 3 at least'] * (len(mid) < 3)
+            + [f'a hand-over at {_ho(out)} s'] * (_ho(out) is not None))
+
+
 def dead(suite):
     """The dead test's own (the three-ways plan's Task 4), with deadtest.py's checks:
     3w-lost-pia, -gtia (the plan's Review Focus: a chip that answers at the boot and fails
@@ -959,6 +971,9 @@ def dead(suite):
                                                         '--onend', '1.3']),
                                 [(F, 40, _untrusted)]),
     }
+    # no unmapped input acts on a beep (fix round 1): the A key held from 6 s (after the round's
+    # sample) to 21 s in the speaker's round cuts no beep short and goes nowhere
+    C['3w-D6-other-key'] = (image, merged(NOPICK + ['--pokeyt4dead', '--kb', '3F:6:15']), [(F, 21, _nocut)])
     for g, press in (('key', ('--kb', '21:4.5:0.5')), ('con', ('--con', 'START:4.5:0.5')),
                      ('stick1', ('--joy', 'RIGHT:4.5:0.5')), ('stick2', ('--joy', 'S2DOWN:4.5:0.5'))):
         C[f'3w-tap-{g}'] = (image, merged(NOPICK + list(press) + peek), [(F, 12, _tap)])

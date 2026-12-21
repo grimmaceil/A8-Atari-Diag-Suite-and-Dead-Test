@@ -703,8 +703,10 @@ first, and reads a key only when its chip answers:
 A chip that answers again counts again at once; one that fails in the
 middle of a round counts no more from that frame on, or while the code
 beeps on the speaker from that beep on: nothing its bus then reads is
-taken for a press (v0.16.21). Rows 22 and 23 name the ways the screen
-reads, whichever chip is out this round.
+taken for a press (v0.16.21). Rows 22 and 23 name only the ways that are
+read right now: with GTIA's port failing they say `SPACE/→=GO ON
+T/↓=TONES  F/↑=FLASH`, with the PIA bad `SPACE/START=GO ON` over
+`T/SELECT=TONES  F/OPTION=FLASH`, and so on for whatever is left.
 
 **A key or button held down at the start** (the 8 Mbit cartridge,
 v0.16.22) is a finding, never a block: a key, START, a fire button or
@@ -721,8 +723,10 @@ stick, `STK2` for port 2's), on the PC's log
 too, and that input's group is ignored for the round, so the other ways
 still answer: with a key held, START, SELECT and OPTION and the sticks;
 with START or a fire button held, the keyboard and the sticks; with one
-stick held, the other port's and the rest (rows 22 and 23 stay as they
-are: row 13 says what is ignored). Held means down at two looks about a
+stick held, the other port's and the rest. Rows 22 and 23 then name only
+what is still read (a key held: `START/→=GO ON` over `SELECT/↓=TONES
+OPTION/↑=FLASH`; START or fire held: `SPACE/→=GO ON  T/↓=TONES
+F/↑=FLASH`; both sticks held: no arrows). Held means down at two looks about a
 second apart (since the build after v0.16.28): a key you tap while the dead test starts
 is not taken for a stuck one, so it costs you nothing later. A key held
 also stops each spoken word as it starts (above), so
@@ -841,7 +845,9 @@ on the speaker (step 2 below; the bottom rows say `START/→=GO ON` and
 `SELECT/↓=TONES  OPTION/↑=FLASH`); the stick down replays the
 code and up turns the screen off while held, as SELECT and OPTION do. A
 fire button does nothing (since the build after v0.16.28), nor the stick's left. A tap
-is enough: the keys are looked at all through each beep and each gap.
+is enough: the keys are looked at all through each beep and each gap. A key
+with no job (any but SPACE, T and F where the keyboard is read) changes
+nothing, in a beep or between them.
 The diagnostic then runs with POKEY out: its tests that need POKEY say
 `NOT TESTED (POKEY)`. One held from switch-on (stuck) is warned of
 (orange, three pews) and ignored, as above. With no RAM, or with GTIA's

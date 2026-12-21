@@ -888,7 +888,14 @@ TURNLINES = ('DT_BLANK', 'DT_VERDICT_MANY', 'DT_KEYS', 'DT_KEYS_NORAM', 'DT_KEYS
              'DT_KEYS_KEY')     # (KEY: GTIA's probe failed, the flow-first plan's Task 13)
 
 
-def rid_texts(turn=None, show=False, spk=False, nopia=False):
+K3TAIL = ('DT_K3_SO', 'DT_K3_C', 'DT_K3_S', 'DT_K3_K', 'DT_K3_KS')   # the three ways' lines after
+#   a show bank's font (main.asm: 224 bytes there, no room taken before it), in this order: a row
+#   that starts inside a line reads on past its end, so the last here (the show bank's KS, NOPIABK's
+#   K) has blanks after it (main.asm), and GO goes before BLANK (rid_texts)
+K3NP = ('DT_K3_KC', 'DT_K3_KCTF', 'DT_K3_K', 'DT_K3_C', 'DT_K3_B1', 'DT_K3_NONE')   # NOPIABK's (no stick)
+
+
+def rid_texts(turn=None, show=False, spk=False, nopia=False, tail=False):
     """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
     no turn, the frame kernel's lines (src/deadtest/text.txt) without
     NEEDRAM (with ROMID, row 12 is blank), SPK and the bad-PIA round's RAM
@@ -904,7 +911,9 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False):
     SPKNPBK; build/dtextspk.asm; POKEY out's notice, KEYS OUT, is with the
     results page's rows after their font: main.asm's SPK3, the three-ways
     plan's Task 4); the show bank's and NOPIABK's rows 22 and 23 are the
-    three ways' (K3, K3NP), no KEYS line;
+    three ways' (K3; NOPIABK's K3NP of them), no KEYS line; with tail those
+    of them that sit after the bank's font (K3TAIL: build/dtextshow2.asm,
+    dtextnp2.asm, the lines alone);
     with a turn, its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's
     order) and the tables of their fragments by r, rtfl and rtfh (row 9:
     romid/turn.asm). (show: kept for its callers; the display banks' and
@@ -916,11 +925,14 @@ def rid_texts(turn=None, show=False, spk=False, nopia=False):
                 (lambda n: n in TURNLINES) if not (show or nopia) else
                 (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK') and (nopia or n not in NPLINES)
                  and not n.startswith('DT_KEYS')
-                 and not n.startswith('DT_K3_' if nopia else 'DT_K3NP_')))
+                 and (not n.startswith('DT_K3_') or (n in K3TAIL) == tail and (not nopia or n in K3NP))))
         two = {}
         e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'), two)
-             if keep(x[0])]
-        return mkdtext.asm(e, two) + (spk_ram_asm() if spk else '')
+             if keep(x[0]) and (not tail or x[0].startswith('DT_K3_'))]
+        if tail:
+            e.sort(key=lambda x: K3TAIL.index(x[0]))
+        e.sort(key=lambda x: x[0] != 'DT_K3_GO')    # (first: BLANK's 40 blanks after it)
+        return mkdtext.asm(e, two, not tail) + (spk_ram_asm() if spk else '')
     e = rid_lines(turn)
     out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
            mkdtext.asm(e).split('\n', 1)[1]]
@@ -1442,6 +1454,8 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         (BUILD / 'dtextrid.asm').write_text(rid_texts(), encoding='latin-1')
         (BUILD / 'dtextshow.asm').write_text(rid_texts(show=True), encoding='latin-1')
         (BUILD / 'dtextnp.asm').write_text(rid_texts(nopia=True), encoding='latin-1')
+        (BUILD / 'dtextshow2.asm').write_text(rid_texts(show=True, tail=True), encoding='latin-1')
+        (BUILD / 'dtextnp2.asm').write_text(rid_texts(nopia=True, tail=True), encoding='latin-1')
         (BUILD / 'dtextspk.asm').write_text(rid_texts(spk=True), encoding='latin-1')
         rspeech, rphrases = rid_speech_asm(
             wb, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')}, syms['NPNODE'])
