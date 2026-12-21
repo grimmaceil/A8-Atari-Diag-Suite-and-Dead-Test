@@ -101,6 +101,10 @@ input on all."
   tune's own timers every frame and needs ~90 B of its 30), and its row 22 is one fixed line naming its functions'
   ways (it has no go-on).
 
+- The boot sectors' own loader and the disk set's two-program boot run before any piece can test
+  the inputs: they read SPACE, START and right raw (a floating console bus can only lose a way or
+  retry a sector by itself, never load wrongly).
+
 ## Room
 
 Every image that today reads raw (NOINOK) or has no room gets the gates and the
