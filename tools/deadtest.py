@@ -1989,7 +1989,8 @@ T_F1P, T_F1PDG = 19.52, 25.87
 # too, Task PO, and the three-ways looks: the bad-PIA round's and the speaker's round's plays
 # longer): before, 60.68, 66.17, 56.24 (53.62 + SA16), 177.72 s
 T_F1T2, T_F1T2XL, T_F6T4, T_F6NP = 62.93, 70.40, 63.80, 190.09
-T_F1PO, T_F1POXL = 60.55, 69.54     # (POKEY, GTIA and the PIA out: ruling FR-3's F1, two-none-alone; measured)
+T_F1PO, T_F1POXL = 60.55, 69.54     # (POKEY, GTIA and the PIA out: ruling FR-3's F1, two-none-alone; measured;
+#                                     pog-none's, on BUS800 and with its presses, 60.57 s)
 STARTKEY = '|START/~=GO ON'    # (the results page's row with the keyboard not read: above)
 CHIPSPOUT = 'ANTIC OK  GTIA OK  POKEY BAD PIA OK'
 T_T4KB = 25             # (pk-t4-kb: a key inside the second round's code, timer 4 dead)
@@ -5381,13 +5382,17 @@ CHECKS = {
        for n in range(1, 4)},
     # ... with no trusted input left (POKEY, GTIA and the PIA out) or no RAM
     # (bank 1 not proved: nothing goes on, R31), START, the stick and fire
-    # pressed in the code (10, 12, 14 s): the loop, as F14 has it (covers on
-    # 7fa822c)
+    # pressed in the code (10, 12, 14 s): no press goes on. No RAM: the
+    # loop, as F14 has it (covers on 7fa822c). No input left, bank 1 proved:
+    # since ruling FR-3 (the fix wave) F1, on by itself at the round's end
+    # (T_F1PO, T_F1POXL: two-none-alone's), never at a press (the loop
+    # before: no hand-over by 80 s)
     **{f'pog-{k}{x}': ('diag-cart-8mbit.car',
                        m + ['--nopokey'] + f + ['--con', 'START:10:1.6', '--joy', 'RIGHT:12:1.6,FIRE:14:1.6'],
-                       [('out', '!hand-over at', t), rounds(1, t)])
-       for k, f, t in (('none', ['--nogtia', '--nopia'], 80), ('noram', ['--ram', '0'], 75))
-       for x, m in (('', BUS800), ('-xl', XL3))},
+                       [('out', '!hand-over at', 75), rounds(1, 75)] if k == 'noram' else
+                       [handed(t - 0.3, t + 0.3)])
+       for k, f in (('none', ['--nogtia', '--nopia']), ('noram', ['--ram', '0']))
+       for x, m, t in (('', BUS800, T_F1PO), ('-xl', XL3, T_F1POXL))},
     # ... and the suite after it: POKEY out from power-on, START at 10 s,
     # inboot's sample trusts the keyboard only by C5 (INOK 6: the flow-first
     # plan's Task 17), the RAM summary names POKEY, and no key from the bus

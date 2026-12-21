@@ -586,6 +586,12 @@ CHIPEND				; (build.py's font_report: the room left)
 	.endif
 	:SFONT-* dta $FF
 	ins '../../build/sfont.bin',0,$200
+	ins '../../build/sfont.bin',+$2E0,$20	; and the hint rows' arrows (SFONTX,
+				; as bank 0 has them after its font: tape1/main.asm):
+				; bank 0's waitrel runs here (report.asm's WRAT, the
+				; fix wave), a result's screen up for as long as the
+				; press is down, and with $FF there its arrows were
+				; solid blocks meanwhile (go-xl-romtrap's font: line)
 	.endif
 
 	.ifdef ROM

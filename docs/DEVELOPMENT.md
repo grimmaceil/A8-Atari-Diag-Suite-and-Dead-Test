@@ -6548,7 +6548,12 @@ FR-1 to FR-4 in the plan's ledger):
   The cartridge's bank 0 had 20 bytes for the 49: its `waitrel` is a stub
   in low RAM (`$0600`, as `chips` and `inboot`) into test 2's bank's
   (`WRAT`, `build.py`), the same BSS, 15 bytes to the good. Room for it
-  elsewhere, by leaving out what an image can't run: the boot disk's
+  That bank's font copy has the hint rows' arrows now (they were $FF
+  there: solid blocks on the summary's rows while a press was down in
+  bank 0's wait, `go-xl-romtrap`'s `font:` line in the wave's first bench
+  pass). The 8K ROM tape's program is a page longer for the 49 bytes (13
+  over): 36 records for 34, 4.9 s more tape (`carttest.py`'s `PARTOFF`).
+  Room elsewhere, by leaving out what an image can't run: the boot disk's
   VIDEO piece and the 8K video tape take `ntpart`'s test 7 alone (`NT7`:
   the other tests' tables out); a tape's or disk's `held` reads no
   dead-test hand-off (`ROM` only: `INSTAT`'s bits 4 and 5, the `CONSOLE`

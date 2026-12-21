@@ -1979,7 +1979,10 @@ CHECKS = {
 # their times as from the program's start, as they were measured; _late adds the load to
 # each: an assert's times (a window from 0 stays from 0) and the presses' in the options
 # (--key, --kb, --con, --joy; one held from 0 stays)
-PARTOFF = {'diag-8k-01-ram.cas': 95.4, 'diag-8k-02-rom.cas': 83.8, 'diag-8k-03-input.cas': 89.1}
+# (The ROM tape's 88.7: 83.8 until the final review's fix wave, whose bounded waitrel, 49 bytes,
+# took its program 13 bytes over a page: 36 records for 34, 2 x 2.46 s more; test 1's result
+# from 94.4 s, measured on that wave's bench pass.)
+PARTOFF = {'diag-8k-01-ram.cas': 95.4, 'diag-8k-02-rom.cas': 88.7, 'diag-8k-03-input.cas': 89.1}
 
 
 def _late(off, args, want):
