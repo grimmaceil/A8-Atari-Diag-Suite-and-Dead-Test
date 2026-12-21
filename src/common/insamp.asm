@@ -106,7 +106,9 @@ ib_y	and #7
 	sta INOK
 	.ifdef DISK		; the boot disk: its loader's retry masks (vars.asm's
 	lda INSTAT		; DLOKK, DLOKC, DLOKS; dload.asm's dl_in ORs them in),
-	lsr			; a way a bit of INSTAT, as rdfn goes by it: bit 0
+	and #$0F		; a way a bit of INSTAT, as rdfn goes by it (DLANY:
+	sta DLANY		; the four, 0 with no way left): bit 0
+	lsr			;
 	ldx #$21		; the keyboard (SPACE's code, or none's),
 	bcs id_k
 	ldx #$FF

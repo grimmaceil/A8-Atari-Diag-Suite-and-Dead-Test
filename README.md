@@ -29,7 +29,7 @@ keeps the older ones: the 8K standalone dead test and four 8K tapes
 (see the guide's [beep
 code](docs/USER-GUIDE.md#the-beep-code)); the border's colour while a
 test runs ([the crumbs](docs/USER-GUIDE.md#the-crumbs)) is missing from
-the standalone dead test and the boot disk's ROM test. **The
+the standalone dead test. **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an
 8 Mbit MaxFlash flash cartridge (Atarimax), which you

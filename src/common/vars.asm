@@ -177,18 +177,23 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; own start test's (inset). Then the sample (insamp.asm)
 			; drops what is held now and sets INOK from it. AIABAD's
 			; entry 14 (as PIABAD its 15): tape 2's R keeps both
-DLOKK	= AIABAD+$0B	; the boot disk's loader's retry (disk/dload.asm's dl_in:
-DLOKC	= AIABAD+$0C	; SPACE, START, a stick's right, the three-ways plan's
-DLOKS	= AIABAD+$0D	; Task 7): each way's mask, which a piece's start test
-			; makes from INSTAT (insamp.asm, DISK) and every piece's
+DLOKK	= $03C0		; the boot disk's loader's retry (disk/dload.asm's dl_in:
+DLOKC	= $03C1		; SPACE, START, a stick's right, the three-ways plan's
+DLOKS	= $03C2		; Task 7): each way's mask, which a piece's start test
+DLANY	= $03C3		; makes from INSTAT (insamp.asm, DISK) and every piece's
 			; loader ORs into its read, all ones a way never down:
 			; DLOKK the key's code ($21 SPACE; $FF none), DLOKC
 			; CONSOL's ($FE START read; $FF not), DLOKS PORTA's ($77
 			; both ports' right read, $F7 stick 1's, $7F stick 2's,
-			; $FF neither). In this page, which no piece loads over
-			; (page 7 itself is test 1's table and test 7's players
-			; between loads). AIABAD's entries 11-13 (as INSTAT its
-			; 14): cleared with BSS and made again by the start test
+			; $FF neither); DLANY INSTAT's four trusted bits (0: no
+			; way left, the loader tries again by itself). Not in
+			; the results page: the long test's piece loads over it
+			; ($0800), its loader still reading them (fix round 1's
+			; I1); nor page 7 (test 7's players). The OS's printer
+			; buffer (PRNBUF, $03C0-$03E7): low RAM the boot tested
+			; and put back, which no piece loads over (they start at
+			; $0800: mkatr.py's layout stops otherwise), no test
+			; writes, and the OS writes only for P:
 	.ifdef ROM
 	.if INSTAT<>$0800+INSTATO
 	.error "INSTAT: the cartridge's BSS is not the dead test's page ($0800)"

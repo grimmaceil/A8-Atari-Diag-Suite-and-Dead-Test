@@ -32,6 +32,8 @@ name, and every screen shows it at the right of the title bar.
       again (`DISK ERROR. SPACE/START/→=AGAIN`), either port's stick, each
       only while its chip answers and unless held at switch-on; fire and
       the other keys do nothing (before: any key, START or fire, no stick).
+      With none of the three left it reads the sector again by itself
+      within about 4 s (before: it waited for good).
       The disk set's two-program disks (sound, memory test) take the same
       three, read as they are.
     - The ROM test's part has room again: its test 1 paints the OS's crumb

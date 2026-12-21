@@ -319,6 +319,14 @@ WALKS = {
     'diskerr': ('disktest', 'diag-disk-fast.atr', XL3 + ['--diskerr', '@MENU:1'],
                 [('S2', '##summary#', 'on', 90), ('S17', 'DISK ERROR', 'on', 60),
                  ('S4', 'TEST 1 ', None, 60)]),
+    # ... a sector inside the long test's piece (its fifth: MEM loads at $0800, over the
+    # results page, from its second sector on: fix round 1's I1), and on an 8K machine the
+    # summary's piece's first (the masks through ownram's save and put back)
+    'diskerrmem': ('disktest', 'diag-disk-fast.atr', XL3 + ['--diskerr', '@MEM+4:1'],
+                   BOOT[:-1] + [('S6', '##menu#', DIGIT['9'], 60), ('S17', 'DISK ERROR', 'on', 60)]),
+    'diskerr8': ('disktest', 'diag-disk-fast.atr',
+                 ['--ram', '0x2000', '--osrom', '@0E86D61D', '--diskerr', '@SUM8:1'],
+                 [('S1', 'SKIP', None), ('S17', 'DISK ERROR', 'on', 60), ('S2', 'RESULT:', None, 60)]),
     # the disk set: the 8K tapes' steps
     **{f'd{k}': ('disktest', f'diag-8k-0{k[3]}-{n}.atr' if k[2] == '0' else 'diag-8k-memtest.atr', *v)
        for (k, v), n in zip(TAPE8.items(), ('ram', 'ram', 'rom', 'input', 'ports', 'sound', 'video', ''))},
@@ -353,7 +361,9 @@ WALKS = {
 PIECE = {**{f'cart{d}': (b, None) for d, b in zip('23456789', ('KBBK', '2', '2', '2', '2', 'SYSCBK', '1', '3'))},
          **{f'disk{d}': (b, None) for d, b in zip('23456789', ('INPUT', 'CONSOLE', 'PORTS', 'PORTS', 'SOUND',
                                                                 'VIDEO', 'RESULTS', 'MEM'))},
-         'diskram8': ('RAM8', 0), '8k01x': ('part2', 1), 'd8k01x': ('part2', 1)}
+         'diskram8': ('RAM8', 0), '8k01x': ('part2', 1), 'd8k01x': ('part2', 1),
+         'diskerrmem': ('MENU>MEM', 4), 'diskerr8': ('RAM8>SUM8', 1)}   # (the loader's copy that
+#   reads, and what it loads)
 FN = {'deadtest': 'fn', 'carttest': 'fn', 'disktest': 'fnout'}     # each suite's f(screens, events, out)
 # a held input: its sim.py press from power-on, and the way that must still go on (another
 # chip's; stick1 and stick2: one direction held, the other stick's right)

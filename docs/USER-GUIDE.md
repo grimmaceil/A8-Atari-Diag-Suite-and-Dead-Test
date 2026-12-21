@@ -223,8 +223,10 @@ after it: a few seconds each on an 810 or 1050, with `LOADING...` on row
   23. SPACE, START or a stick's right reads it again (either port's
   stick; each only while its chip answers and unless it was held at
   switch-on; fire and the other keys do nothing, since the build after
-  v0.16.28). Before the RAM test has started (the first part's load)
-  nothing has been asked yet and the three are read as they are.
+  v0.16.28). With none of the three left (all held, or their chips
+  out) it reads the sector again by itself within about 4 seconds.
+  Before the RAM test has started (the first part's load) nothing has
+  been asked yet and the three are read as they are.
 
 The title bar says `DIAG-DISK`, and the ROM test's self-check line `DIAG
 DISK`.

@@ -1826,7 +1826,7 @@ def build_disk(fast, out=None):
         # RAM8, the 8K machine's RAM piece, in two (the three-ways plan's Task 7: one had
         # no room for the start test, inset, and the three ways' reads): RAM8 the boot and
         # the tests (tape1/main.asm's R8TEST; no PIACHK, nor the new codes for its own
-        # bad load: no room, 11 bytes free), which loads SUM8, its summary (the results
+        # bad load: no room, 17 bytes free), which loads SUM8, its summary (the results
         # screen, the RAM's code, the wait by the three ways, the hand-over to MENU; R8TOP:
         # RAM8's TSTART, for the summary's OWN RAM line)
         mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1, V16CODES=1))

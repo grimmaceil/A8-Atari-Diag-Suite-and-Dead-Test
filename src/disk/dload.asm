@@ -235,7 +235,15 @@ dl_err	lda #C_RED
 dl_wr	jsr DLDR+[dl_in-dl_src]	; all let go, then a press
 	bne dl_wr
 dl_wp	jsr DLDR+[dl_in-dl_src]
+	.ifdef DLOK		; with no way left (DLANY 0: every group out or held
+	bne dl_ag		; at the start) the sector is tried again by itself
+	lda DLANY		; when the OS's frame count's low byte ($14, its VBI
+	ora $14			; runs here) comes round to 0: within 4.3 s, the tone
+	bne dl_wp		; heard meanwhile (ruling T7-1: a disk error is never
+dl_ag				; a dead end)
+	.else
 	beq dl_wp
+	.endif
 	lda #AUD_OFF
 	sta AUDC1
 	lda #C_YELLOW
@@ -255,14 +263,17 @@ dl_wp	jsr DLDR+[dl_in-dl_src]
 ; VCOUNT 124, where bit 4 sets it too. CONSOL's key bits (0-2) clear.
 ; NOSPKERR (build.py: no room in the piece): POKEY's alone, v0.16's.
 ; Each way only once its chip answered and unless it was held at the start
-; (DLOK: a piece's): by the start test's three masks in the results page
+; (DLOK: a piece's): by the start test's three masks in low RAM
 ; (vars.asm's DLOKS, DLOKC, DLOKK: insamp.asm makes them from INSTAT, so a
 ; chip that isn't there, whose bus reads a press at random, or a key held
 ; from switch-on, which would hold dl_wr's wait for good, is never read;
 ; the flow-first plan's Task 19, review I10). The masks are ORed in: all
-; ones is a way never down. With none left nothing tries the sector again
-; (a disk error with no input left). The boot's own (DLBOOT: before any
-; start test, the results page not yet set up) reads the three raw.
+; ones is a way never down. With none left the sector is tried again by
+; itself (dl_wp). The boot's own and the disk set's (DLBOOT: before any
+; start test; ruling T7-2, the spec's exception) read the three raw: a
+; console bus that floats can only lose a way there (START and the rights
+; share dl_fup's "all up") or try a sector again by itself, never load
+; wrongly.
 ; How: right is PORTA's bit 3 (stick 1) and 7 (stick 2), 0 = down; the
 ; other bits and an untrusted port's ORed to 1, so $FF is no right: C. Then
 ; CONSOL's START (bit 0, 0 = down; its bits 4-7 read 0) with the rest ORed

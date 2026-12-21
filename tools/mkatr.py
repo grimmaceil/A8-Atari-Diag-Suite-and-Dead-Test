@@ -49,6 +49,8 @@ def layout(pieces):
             continue
         n = -(-len(pieces[name]) // 128)
         out[name] = (sec, n, load_page(name, pieces[name]))
+        if out[name][2] < 0x08:     # (low RAM is the loader's: page 7, and its retry's masks
+            raise SystemExit(f'{name} loads at page ${out[name][2]:02X}: under $0800')   # in page 3)
         sec += n
     if sec - 1 > SECTORS:
         raise SystemExit(f'the disk is full: {sec - 1} sectors of {SECTORS}')

@@ -2163,8 +2163,17 @@ def vbi(mpu, hw):
         vec = hw.ram[0x222] | hw.ram[0x223] << 8
         regs = (mpu.a, mpu.x, mpu.y)
         if vec >= 0xC000:
-            # the OS's own VBI (the disk loader runs with it): just its
-            # shadow copies, the screen and the border as they will look
+            # the OS's own VBI (the disk loader runs with it): its frame count
+            # (stage 1, every frame: RTCLOK $12-$14, low byte $14 first; ATRACT
+            # $4D up as that wraps: the loader's retry by itself waits on $14,
+            # dload.asm's dl_wp) and its shadow copies, the screen and the
+            # border as they will look
+            for a in (0x14, 0x13, 0x12):
+                hw.ram[a] = (hw.ram[a] + 1) & 0xFF
+                if a == 0x14 and not hw.ram[a]:
+                    hw.ram[0x4D] = (hw.ram[0x4D] + 1) & 0xFF
+                if hw.ram[a]:
+                    break
             for reg, sh in ((0xD01A, 0x2C8), (0xD017, 0x2C5), (0xD018, 0x2C6),
                             (0xD400, 0x22F), (0xD402, 0x230), (0xD403, 0x231),
                             (0xD409, 0x2F4), (0xD401, 0x2F3)):

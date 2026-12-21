@@ -77,9 +77,9 @@ CHIPCK	= 1			; chipchk): report.asm plays the first bad one's
 	.endif			; code after the banks'
 	.ifdef ROM		; the long test's way back: no RAM test, the menu
 BACKMK	= 1
-	.elseif .def DISK
-BACKMK	= 1
-	.endif
+	.elseif [.def DISK] .and [.def ONE16]	; (RAM16: the long test needs
+BACKMK	= 1			; 16K and comes back to it, never to RAM8, which is
+	.endif			; full: the mark's 20 bytes are its room)
 	.ifdef DISK		; (display.asm, report.asm: a boot disk's RAM
 RAMPC	= 1			; piece, RAM8 or RAM16)
 	.endif
@@ -199,7 +199,10 @@ rt_go	jsr ramtest
 	jmp PAYAT+6		; no results here: stage 2's summary has them all
 	.elseif .def R8TEST	; RAM8: its own RAM too, then its summary's piece
 	jsr ownram		; (S, skipchk: straight to it)
-tosum	ldx #P_SUM8
+tosum	lda DISPOK		; (the RAM test's screen again while the summary
+	beq ts_ld		; loads: ownram saved its pages in the screen
+	jsr ramscreen		; block, whose top rows show the last one)
+ts_ld	ldx #P_SUM8
 	lda #6
 	jmp dchain
 	.else

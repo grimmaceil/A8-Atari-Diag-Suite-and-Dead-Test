@@ -181,6 +181,14 @@ def _errwait(t0, t1, key, log):
         [f'{t0}-{t1} s: the error tone {ns}, not one ending within 1 s of the key at {key} s']
 
 
+def _noteat(q0, t0, t1, log):
+    """A note of POKEY's voice 1 starts from t0 to t1 s, and none from q0 to t0 (a press's
+    tones, not a code still playing)."""
+    import carttest
+    ns = [round(t, 2) for t, hz, n in carttest.voice1_notes(log) if q0 <= t < t1]
+    return [] if ns and min(ns) >= t0 else [f'{q0}-{t1} s: notes start at {ns}, not only from {t0} s']
+
+
 def inok(t, want):
     """('fnout', t, f): INOK (vars.asm: BSS $D7, the boot disk's results
     page $0800) at the run's end is want (the flow-first plan's Task 19:
@@ -533,6 +541,26 @@ CHECKS = {
     'si-disk-err-wornstick': (real_disk, ['--joy', 'RIGHT:0:999', '--joybounce', '1:4',
                                           '--diskerr', '@MENU:1', '--kb', '21:60:0.3'],
                               [('fn', 64, functools.partial(_errwait, 30, 58, 60))]),
+    # ... and with no way left (ruling T7-1: a disk error is never a dead end): SPACE,
+    # START and both sticks' right held from power-on (every group dropped), the same
+    # sector failing once: nothing is pressed, the loader tries again by itself within
+    # 4.3 s (the OS's frame count's low byte round to 0), test 1's page by 80 s; before, DISK
+    # ERROR for good
+    'si-disk-err-noway': (real_disk, ['--kb', '21:0:999', '--con', 'START:0:999',
+                                      '--joy', 'RIGHT:0:999,S2RIGHT:0:999', '--diskerr', '@MENU:1'],
+                          [(80, '#1#roms#')]),
+    # Test 1's FAIL result on the disk (the CONSOLE piece's report: the three-ways plan's
+    # Task 7; the generated walks run on real ROMs, where it passes): sim.py's stand-in
+    # ROM, START at the RAM summary (26 s), the result from 43 s, its code played once and
+    # the screen silent by 62 s (quiet: no repeat). At 70 s the tones' way: a note starts
+    # within 2 s (none in the 6 s before); the flash's: the screen off within 2 s
+    **{f't1-fail-{fn}-{w}': (real_disk, ['--xl', '--con', 'START:26' + c, '--kb', '3F:5:0.1' + k] + j, want)
+       for fn, ways, want in (('tones', (',SELECT:70:0.5', ',2D:70:0.5', ['--joy', 'DOWN:70:0.5']),
+                               [(44, 62, 'TEST 1 fail'), ('fn', 74, functools.partial(_noteat, 64, 70, 72))]),
+                              ('flash', (',OPTION:70:0.5', ',38:70:0.5', ['--joy', 'UP:70:0.5']),
+                               [(44, 62, 'TEST 1 fail'), (62, 70, '!(ANTIC DMA off)'),
+                                (70, 74, '(ANTIC DMA off)')]))
+       for w, c, k, j in (('con', ways[0], '', []), ('key', '', ways[1], []), ('s1', '', '', ways[2]))},
     # An 8K machine's RAM piece has the start test too (the three-ways plan's Task 7: RAM8
     # in two pieces, its S read by INOK): S held from power-on is a key held (HELD: KEY on
     # the RAM test's row 21), never the skip: its RAM test runs to its summary (before:
@@ -569,7 +597,8 @@ CHECKS.update({n: (built(i), [str(sysrom(x[1:])) if re.fullmatch('@[0-9A-F]{8}',
 
 def one(name, image, args, want):
     """Run one check on its image and print its block: the misses, counted.
-    An option '@PIECE:...' names a piece's first sector (piece_sector).
+    An option '@PIECE:...' names a piece's first sector (piece_sector), '@PIECE+N:...' the
+    one N after it.
     ('fn', time s, f): f(the logged writes); ('fnout', time s, f): f(screens,
     the logged writes, the simulator's output), carttest.py's 'fn' (its
     pb_safe and ctl_safe: the flow-first plan's Task 7)."""
@@ -577,7 +606,8 @@ def one(name, image, args, want):
     fns = [w for w in want if w[0] in ('fn', 'fnout')]
     want = [w if len(w) == 3 else (0, *w) for w in want if w[0] not in ('fn', 'fnout')]
     end = max([t for _, t, _ in want] + [int(-(-w[1] // STEP) * STEP) for w in fns])
-    args = [re.sub(r'^@([A-Z0-9]+)', lambda m: str(piece_sector(image, m[1])), x) for x in args]
+    args = [re.sub(r'^@([A-Z0-9]+)(\+\d+)?', lambda m: str(piece_sector(image, m[1]) + int(m[2] or 0)), x)
+            for x in args]              # ('@PIECE+N': its sector N on from its first)
     screens, out, died, log = sim(image, args, list(range(STEP, end + 1, STEP)), bool(fns))
     seen = lambda t0, t, text: any(text in sc for at, sc in screens.items() if t0 < at <= t)
     miss = [(t, text) for t0, t, text in want
