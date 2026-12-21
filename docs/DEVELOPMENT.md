@@ -6366,7 +6366,14 @@ split is the boot from the rest, and the rest loads over the boot:
 - **The programs** (`PART2`, given in `TAPES`; `PARTS` in the sources):
   the BSS page is fixed (`PBSSPG`, $1B: under the screen block), so what
   the start part found is the program's. Entered at LOAD+6 with the
-  interrupts off: `dsum`, then
+  interrupts off (`common/p2entry.asm`; stage 2 its own copy): the block
+  in low RAM must be there (`LNEXT`'s `jmp`) and `dsum` right, else the
+  bad load's code. The block is missing when a part's own `-partN` file
+  is booted by itself (its header is a boot's, the OS loads it; fix round
+  1, the review's I2: it jumped into RAM the OS had cleared, no signal):
+  for that way in the bad path turns the OS's VBI, its screen and the
+  motor off and clears the BSS page before `report` (`part-alone-*`,
+  seven checks). Then
   - `system/main.asm` (02, 03, 04, 06): `LINSET`, `trun`; no `boot.asm`,
     no `display.asm` (the probes' macros alone). Its tests may use low
     RAM after that (test 1's tables, test 7's players), as before.
@@ -6424,7 +6431,13 @@ program's third record times out, the tape played again) and `d8k02err`
 from power-on: START still tries again); `d8kmem8`, the memory test's
 disk on an 8K machine; `3w-latch-yn-8k03` (a Y tapped before test 3's
 speaker question is no answer to it: v0.16's raw `yesno` turned POKEY's
-key latch on without clearing it). Two judgements widened for these
+key latch on without clearing it); `part-alone-*` (`carttest.py`: a
+part's own file booted by itself plays the bad load's code). `sim.py`
+prints `low block: intact` (or the addresses written) for the block at
+the run's end against itself as it loaded its first part: `ram8k-part2`
+asks for it, through the RAM test and stage 2's load (the RAM tape calls
+the block again at every test again; the other programs' tests use that
+RAM once their start test has run). Two judgements widened for these
 walks: a skip's `not` takes a tape's end (`DONE.`) under its last test's
 screen as the prompt gone, and an 8K machine's RAM test again after an
 early tap is not made to wait for "the code over" first (the test is over

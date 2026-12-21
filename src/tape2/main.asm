@@ -184,16 +184,11 @@ LOAD	= $0800
 	.word LOAD
 	.word init_rts
 
-	.ifdef PART2		; from the start part's loader (low.asm)
-	sei
-	cld
-	ldx #$FF
-	txs
-	jsr dsum
-	beq p2_ok
-	inc LOADERR
-	jmp report
-p2_ok	jsr LINSET
+	.ifdef PART2		; from the start part's loader (low.asm): the block
+				; in low RAM there and this program's sum, else the
+				; bad load's code
+	icl '../common/p2entry.asm'
+	jsr LINSET
 	jmp mtinit
 	.endif
 	icl '../common/boot.asm'

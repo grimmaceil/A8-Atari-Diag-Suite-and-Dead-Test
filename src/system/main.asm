@@ -468,15 +468,8 @@ ch_nk
 	.word LOAD
 	.word 0
 
-	sei
-	cld
-	ldx #$FF
-	txs
-	jsr dsum
-	beq p2_ok
-	inc LOADERR
-	jmp report
-p2_ok	jsr LINSET
+	icl '../common/p2entry.asm'	; (the block in low RAM there, this
+	jsr LINSET			; program's sum: else the bad load's code)
 	lda DISPOK		; no video check on this tape: the display checks
 	sta VIDEOOK		; passing counts as the picture confirmed
 	jmp trun

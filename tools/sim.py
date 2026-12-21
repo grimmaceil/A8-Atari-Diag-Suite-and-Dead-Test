@@ -3281,6 +3281,7 @@ def _main():
     steps = 0
     entered = set()
     lowblock = False                   # SIOV was called from low RAM (an 8K tape in parts)
+    lowsnap = None
     insert_at = to_line(a.insert[0]) if a.insert else None
     frame = 0
     p1_s = p1_cur = None                   # the lowest S while test 1's readers were in page 1
@@ -3331,6 +3332,8 @@ def _main():
             # (an 8K tape in parts: its loader is in low RAM, low.asm, $0480-$07FF)
             lowblock |= 0x480 <= (hw.ram[0x100 + ((mpu.sp + 1) & 0xFF)]
                                   | hw.ram[0x100 + ((mpu.sp + 2) & 0xFF)] << 8) < 0x800
+            if lowblock and lowsnap is None:    # (the block as it loads its first part)
+                lowsnap = bytes(hw.ram[0x480:0x800])
             siov(mpu, hw, stream, disk, diskerr, taperr)
             if antic is not None:          # (the shortcut skipped time: no cycles for it)
                 antic.sync()
@@ -3592,6 +3595,20 @@ def _main():
         print(f'test 1: the readers ran in page 1, the lowest S ${p1_s:02X}')
     keep = [i for i in range(0x800) if not (0x80 <= i < 0x100 or 0x100 <= i < 0x200
                                             or i in sio)]
+    if lowsnap is not None:              # "low block:" the block at the end against itself as
+        # it loaded its first part: intact where the program still calls it (the RAM tape, at
+        # every test again and for its part 3); the others' tests use that RAM (test 1's
+        # tables, test 7's players, the memory test's log) once their start test has run
+        # (but its own variables: low.asm's, by the labels beside the image, build/low-tape.lab
+        # or low-disk.lab: the page asked for and the entry's, the count, the retry's last look,
+        # the sectors)
+        lab = Path(a.tape).parent / ('low-disk.lab' if a.tape.lower().endswith('.atr') else 'low-tape.lab')
+        at = {p[2]: int(p[1], 16) for p in (ln.split() for ln in lab.read_text(encoding='latin-1').splitlines())
+              if len(p) == 3 and len(p[1]) == 4} if lab.exists() else {}
+        own = {at[n] + k for n, ks in (('LN_PG', (1,)), ('LN_GO', (2,)), ('LN_CNT', (0,)), ('LN_FUP', (0,)),
+                                       ('LN_SEC', (0, 1)), ('LN_CUR', (0, 1))) if n in at for k in ks}
+        wr = [0x480 + i for i, v in enumerate(lowsnap) if hw.ram[0x480 + i] != v and 0x480 + i not in own]
+        print('low block:', 'intact' if not wr else 'written ' + ' '.join(f'${i:04X}' for i in wr[:8]))
     changed = [i for i in keep if hw.ram[i] != lowram_before[i]]
     print('low RAM preserved:', not changed,
           ' '.join(f'${i:04X}' for i in changed[:12]) if changed else '')

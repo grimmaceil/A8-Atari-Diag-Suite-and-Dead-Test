@@ -3202,8 +3202,11 @@ What to load:
   parts as files of their own, for when the second part didn't load (the
   bottom row says `TAPE ERROR. SPACE/START/→=AGAIN`, red border, a low
   tone): play the `-part2` file (or wind the tape back to the second
-  part) and press SPACE, START or a stick's right. With none of those
-  three working it tries again by itself every few seconds.
+  part's start, or to the tape's very start) and press SPACE, START or a
+  stick's right. With none of those three working it tries again by
+  itself every few seconds. These files load only after part 1: one
+  booted by itself (START at switch-on) stops with a red border and the
+  bad load's code, one long beep and a low one, over and over.
 - `diag-8k-01-ram` has a third part, `diag-8k-01-ram-part3.cas` on its
   own: the rest of the RAM test, for a machine with 16K or more running
   the 8k set. A machine with 8K never loads it (the screen says `PART 3:
@@ -3275,8 +3278,8 @@ SPACE/START/→=AGAIN` (after up to 35 seconds of waiting): play the tape's
 with 16K or more, `diag-8k-01-ram` has a **third part**: its RAM test runs
 for a while before you go on to it, and by then AspeQt has played past
 it. When the same message comes, play `diag-8k-01-ram-part3.cas` and
-press SPACE or START: it tries again. Every other tape is a single part
-and doesn't have this problem.
+press SPACE or START: it tries again. The other tapes (the sound tape,
+the 16k set, the 32k+ tape, `diag-controls`) are a single part.
 
 #### From a real cassette recorder
 

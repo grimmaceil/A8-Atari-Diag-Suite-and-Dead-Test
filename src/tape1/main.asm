@@ -185,15 +185,11 @@ sm_ok	lda SKIPRAM
 sm_sh
 	.else
 	.ifdef PART2		; from the start part's loader (low.asm), LOAD+6,
-	sei			; interrupts off, low RAM proved by that part: this
-	cld			; program's sum, then as the test again
-	ldx #$FF
-	txs
-	jsr dsum
-	beq p2_ok
-	inc LOADERR
-	jmp report
-p2_ok	jmp again
+				; interrupts off, low RAM proved by that part: the
+				; block in low RAM there and this program's sum
+				; (else the bad load's code), then as the test again
+	icl '../common/p2entry.asm'
+	jmp again
 	.endif
 	icl '../common/boot.asm'
 	jsr dprereq
@@ -731,9 +727,6 @@ rs_l2	lda L2MSG+1		; why stage 2 didn't run (row 18: 22 is the ways')
 	lda L2MSG
 	ldy L2MSG+1
 	jsr puts
-	lda L2STAT
-	beq rs_res
-	jsr puthex
 	.endif
 rs_res
 	PRINT 20, 0, s_result

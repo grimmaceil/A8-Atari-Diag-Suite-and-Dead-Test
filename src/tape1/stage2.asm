@@ -123,7 +123,10 @@ entry2	sei
 	cld
 	ldx #$FF
 	txs
-	.ifdef PARTS
+	.ifdef PARTS		; the block in low RAM there (LNEXT's jmp)? Not:
+	lda LNEXT		; this part's own file booted by itself, the bad
+	cmp #$4C		; load's code (p2entry.asm says why, and what e2_bad
+	bne e2_bad		; sets up for it)
 	jsr LINSET
 	.endif
 	.ifndef ONE16		; (ONE16: the same page)
@@ -138,6 +141,15 @@ tk_lp	lda S1BSS,x
 	bne e2_ok
 	jsr dsum
 	beq e2_s1
+e2_bad	lda #$3C
+	sta PACTL
+	lda #0
+	sta NMIEN
+	sta DMACTL
+	tax
+e2_cl	sta BSS,x
+	inx
+	bne e2_cl
 	inc LOADERR
 	jmp report
 e2_s1	inc e2_sum

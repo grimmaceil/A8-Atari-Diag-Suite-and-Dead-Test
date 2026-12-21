@@ -868,7 +868,17 @@ CHECKS = {
                     [(140, '5 BANK 3 $8000-$BFFF      CART IN WAY'),
                      (140, 'CARTRIDGE IN: $A000-$BFFF NOT TESTED'),
                      (140, 'NEXT: DIAG-8K-02-ROM'), (140, '!ALL PASSED'),
-                     ('ev', 0, 140, 0xD01A, 0xCC, 'max', 0)]),
+                     ('ev', 0, 140, 0xD01A, 0xCC, 'max', 0),
+                     # (the block in low RAM as it loaded stage 1, through the RAM test and
+                     # stage 2's load: sim.py's "low block:" line)
+                     ('out', 'low block: intact', 140)]),
+    # part-alone-*: a later part's own file booted by itself (its header is a boot's: the OS
+    # loads it). The block in low RAM is not there: the bad load's code, one long beep and
+    # the closer, round after round (p2entry.asm; the three-ways plan's Task 8, the review's
+    # I2: before, a jump into RAM the OS had cleared, no sound, no colour)
+    **{f'part-alone-{n}': (f'diag-8k-{n}.cas', [], [('out', 'code: L1 E | L1 E', 20)])
+       for n in ('01-ram-part2', '01-ram-part3', '02-rom-part2', '03-input-part2', '04-ports-part2',
+                 '06-video-part2', 'memtest-part2')},
     # a fault wins: FIX THIS FIRST, red, and no white ending (only the
     # warning's nine clicks)
     'ram16k-fault': ('diag-16k-01-ram.cas', ['--basic', '@BASIC', '--stuck', '2:5:0'],

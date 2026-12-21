@@ -30,8 +30,9 @@ name, and every screen shows it at the right of the title bar.
       more of tape each (about 3 minutes; the sound tape is unchanged). The second
       part checks the keys again as it starts. New files:
       `diag-8k-02-rom-part2.cas` and so on, the second parts alone, for
-      when one didn't load. The disks load the same two parts in a few
-      seconds.
+      when one didn't load (they load only after part 1: booted by
+      itself one plays the bad load's code, red). The disks load the same
+      two parts in a few seconds.
     - A second part that won't read: red, a low tone and `TAPE ERROR.
       SPACE/START/→=AGAIN` (`DISK ERROR.` on a disk): put the part in
       again and press one of the three; with none of them left it tries
@@ -58,7 +59,8 @@ name, and every screen shows it at the right of the title bar.
       and the start test, which every part calls), the programs built with
       `PART2` (no boot of their own, the BSS page fixed at $1B00); a later
       part checks its own sum (`dsum`); `loader.asm` is gone. No image is
-      `NOINOK` or `FIREONLY` any more. The other tapes, the boot disk and
+      `NOINOK` or `FIREONLY` any more, and the raw readers' source is
+      removed with the switch (`stuck.asm` too). The other tapes, the boot disk and
       the cartridge are byte for byte as before.
   - **The boot disk takes the three ways in every part** (the three-ways
     plan's Task 7, built after v0.16.28, not yet deployed).
