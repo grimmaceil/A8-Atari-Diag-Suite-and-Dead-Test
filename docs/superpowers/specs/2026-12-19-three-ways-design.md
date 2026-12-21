@@ -105,6 +105,13 @@ input on all."
   the inputs: they read SPACE, START and right raw (a floating console bus can only lose a way or
   retry a sector by itself, never load wrongly).
 
+- Hint rows: the dead test's rows name only the ways read now (they are its only word on what is
+  dropped); the suite's rows name each function's three ways, and its HELD row names what is dropped.
+- Fire acts on no prompt: a held fire is named on the HELD row but drops no console key; test 4
+  always reads the triggers.
+- With bank 1 proved and no go-on way left (POKEY out included), the dead test goes on to the suite
+  by itself after one play (F1).
+
 ## Room
 
 Every image that today reads raw (NOINOK) or has no room gets the gates and the
