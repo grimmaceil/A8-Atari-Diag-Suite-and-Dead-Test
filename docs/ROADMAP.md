@@ -19,7 +19,8 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   program with the new number.
 - **The abandoned 0.16 attempt** (2026-11-22/23) is the branch `attempt-0.16`. Two of its
   files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
-  (128K, no longer made). Every other `-v0.16` file there matches the new build.
+  (128K, no longer made). Every other `-v0.16` file there matched that build. (Since
+  2026-12-23 every build before v0.16.27 is in `_diag/old/`.)
 
 ## Now (2026-12-23): the three ways, deployed as v0.16.29
 
@@ -67,8 +68,12 @@ answers to one keyboard key, one console key and one stick direction
   out, a fast finish of test 3 drops the console keys early; N2: a
   chattering console key dropped unnamed; N5: row 13 up to 44 columns
   with seven inputs held); the fault core's part 2; the 6-bit audio
-  study (about 45 banks are free); the flow-first plan's Tasks 20-22;
-  the co-sim's final review and merge.
+  study (45 banks are free); D3 of the specific diagnoses (ANTIC's,
+  GTIA's and the PIA's faults named by part: not built; it waits on
+  Mike's listen to the words' gate and his look at the wording); the
+  flow-first plan's Tasks 20-22, with the 2026-12-15 audit's fix task
+  (its items A1-A4 and A6, all still open) before Task 22; the co-sim's
+  final review and merge. Before any push: the audit's scrub (A5).
 - **Side work:** the MiSTer fault core's part 1 (the inputs, GTIA and
   ANTIC not there, the chip-out pairs) is built and reviewed, and is on
   the MiSTer's SD card under a dated name, `Atari800_Faults_20261219.rbf`;
@@ -113,7 +118,7 @@ answers to one keyboard key, one console key and one stick direction
 
   It is the groundwork for a Pico version of the diag, in addition to the Atarimax one.
 
-## Now: the flow-first plan (2026-12-01 on)
+## Earlier: the flow-first plan (2026-12-01 on)
 
 Mike, 2026-12-01: "Pokey out should tell me my ram is good or bad and my other chips are good or
 bad, rom CRC, video tests in the diag suite even! It's not dead!" Ruling R86: after any fault,
@@ -187,7 +192,7 @@ words on the speaker, the final review), and takes their colour table and the sp
   keyboard, START/fire and the stick): with POKEY out the keyboard is never read, but START, fire
   or the stick left or right goes on from the code's beeps with bank 1 proved; the turns after the
   code still read nothing (for the three-ways design). Report `task-POG-report.md` (that worktree).
-- **Next (since v0.16.29):** Mike's listen comes with his v0.16.29 test (the words on POKEY,
+- **Next (since v0.16.29; the "For Mike's hands" notes below are as each task shipped: the v0.16.29 test list replaces them, and since the three ways the boot disk's test 1 result no longer waits):** Mike's listen comes with his v0.16.29 test (the words on POKEY,
   then on the speaker; "POKEY out": the speaker alone); the three ways' bench pass re-timed the
   checks that failed (0 fail now), and Task 19's review fixes are its Task 1. Then
   Tasks 20-22: test 1 with the PIA bad,

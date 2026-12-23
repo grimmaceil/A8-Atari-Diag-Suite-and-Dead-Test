@@ -9091,7 +9091,8 @@ Manual decides.
   popup shows at each reset while it is in force.
 - **How the dead test is checked with it.** The core's
   `docs/TEST-SCRIPT.txt` is the step-by-step run on a MiSTer with
-  `diag-cart-8mbit-v0.16.car`, genuine OS ROMs and CPU speed 1x. Each
+  the newest `diag-cart-8mbit-v0.16.N.car` (v0.16.29 at part 1; the
+  `.bin` beside it is the MaxFlash's), genuine OS ROMs and CPU speed 1x. Each
   step picks a fault on the Faults page or loads one of the sample files
   in its `faults/` (37 since the scout's part 1), presses F10, and says what the dead test should
   show and say: "VCOUNT stuck at 0" gives `ANTIC BAD`, `pia-out.flt`
