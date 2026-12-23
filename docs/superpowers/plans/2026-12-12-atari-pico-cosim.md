@@ -26,7 +26,7 @@ works and the diag cartridge's dead test runs on it.
 
 - **Repos:**
   - This repo, branch `rom-id`.
-  - The fork `C:\Users\you\source\A8PicoCart-400-800`: work in its own worktree, branched from
+  - The fork `C:\Users\you\source\A8PicoCart\A8PicoCart-400-800`: work in its own worktree, branched from
     `bigcart-all` after the dual-core vendoring has landed there.
   - The coordinator rebases and tells the A8PicoCart session ("A8PicoCart 800") before anything goes
     onto `bigcart-all`.

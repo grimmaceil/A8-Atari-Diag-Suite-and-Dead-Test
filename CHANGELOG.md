@@ -9,11 +9,11 @@ name, and every screen shows it at the right of the title bar.
   tasks; the second is what the branch built before it.
   - **Every prompt takes three ways: one key, one console key, one stick
     direction** (the three-ways plan, Tasks 2-9, after Mike's ruling of
-    2026-12-19: "Every prompt will need 3 options"; built after v0.16.28,
-    not yet deployed; one bench pass for all of it comes next, then the
-    review and a deploy). The entries below are its parts, newest first.
-    - **After the whole-branch review** (2026-12-21, the fix wave; not yet
-      deployed):
+    2026-12-19: "Every prompt will need 3 options"; deployed as v0.16.29
+    on 2026-12-21, after one bench pass for all of it and the whole-branch
+    review). The entries below are its parts, newest first.
+    - **After the whole-branch review** (2026-12-21, the fix wave; in
+      v0.16.29):
       - A key, console key or stick still down eight seconds after its
         press was taken gets the friendly warning (orange, three pews), is
         ignored from then on (that key's group or that stick alone) and is
@@ -83,8 +83,7 @@ name, and every screen shows it at the right of the title bar.
       generated into the three suites), leaving out the combinations
       where the machine can never run (the fault scout's list).
   - **The 8k tapes and their disks take the three ways, each in two
-    parts** (the three-ways plan's Task 8, built after v0.16.28, not yet
-    deployed).
+    parts** (the three-ways plan's Task 8, v0.16.29).
     - `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
       `diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest` (tape
       and disk) read every prompt by the three ways now, each way only
@@ -138,7 +137,7 @@ name, and every screen shows it at the right of the title bar.
       removed with the switch (`stuck.asm` too). The other tapes, the boot disk and
       the cartridge are byte for byte as before.
   - **The boot disk takes the three ways in every part** (the three-ways
-    plan's Task 7, built after v0.16.28, not yet deployed).
+    plan's Task 7, v0.16.29).
     - A key or button held from switch-on never stops it: up to v0.16.28
       the boot disk stopped for good at test 1's result with a key, START
       or SELECT held (and on a 400/800 with GTIA out), right after its RAM
@@ -178,8 +177,7 @@ name, and every screen shows it at the right of the title bar.
       the boot disk is `NOINOK`. The tapes, the cartridge and the
       standalone are byte for byte as before.
   - **The cartridge's long memory test and the 8K standalone dead test
-    take the three ways** (the three-ways plan's Task 6, built after
-    v0.16.28, not yet deployed).
+    take the three ways** (the three-ways plan's Task 6, v0.16.29).
     - The cartridge's long memory test (menu line 9): SPACE, START or a
       stick's right ends it after the pass in progress, and at its summary
       goes back to the menu; T, SELECT or down the tones; F, OPTION or up
@@ -218,7 +216,7 @@ name, and every screen shows it at the right of the title bar.
       its font, its tune's tables moved after them, v0.15's unused
       `OTHER CHIPS NEED RAM` line out.
   - **The dead test's lines one at a time take the three ways too** (the
-    three-ways plan's Task 5, built after v0.16.28, not yet deployed; the
+    three-ways plan's Task 5, v0.16.29; the
     8 Mbit cartridge: the ROM phase's turns, on the full screen and on the
     plain one).
     - While a line is on the screen: SPACE, START or a stick's right goes on
@@ -258,8 +256,8 @@ name, and every screen shows it at the right of the title bar.
       3.03 s, measured against the build before; the plain one's looks add
       1.5 ms each, 8 ms on an XL/XE with POKEY out: 0.1 s a line).
   - **The dead test's prompts take one key, one console key and one stick
-    way each** (the three-ways plan's Task 4, built after v0.16.28, not yet
-    deployed; the 8 Mbit cartridge).
+    way each** (the three-ways plan's Task 4, v0.16.29; the 8 Mbit
+    cartridge).
     - Its results (a pass's hold, a fault's, the speaker's round with POKEY
       out or a part of it bad, the bad-PIA round's): go on SPACE/START/a
       stick's right, the code again T/SELECT/down (the next round with bank
@@ -300,9 +298,9 @@ name, and every screen shows it at the right of the title bar.
       bank 2,201 (2,016: the results page's keys rows are written by new
       code in the speaker's second bank).
   - **The suite's prompts take one key, one console key and one stick way
-    each** (the three-ways plan's Task 3, built after v0.16.28, not yet
-    deployed; Mike, 2026-12-19: "Every prompt will need 3 options ... Only
-    map one key, one console key and one joy for each function").
+    each** (the three-ways plan's Task 3, v0.16.29; Mike, 2026-12-19:
+    "Every prompt will need 3 options ... Only map one key, one console
+    key and one joy for each function").
     - Every prompt of the suite and the menu, in the images with the room
       (the cartridge's banks 0-2, test 2's and test 7's; the 16K and 32k+
       tapes, `diag-8k-05-sound`, `diag-controls`, `diag-16k-memtest`; the
@@ -356,7 +354,7 @@ name, and every screen shows it at the right of the title bar.
       latched key or BREAK until its IRQEN bit is written 0, as POKEY does
       (a 1 over a 1 had let it go).
   - **The dead test reaches the suite with any chip out but bank 1** (the
-    three-ways plan's Task 2c, built after v0.16.28, not yet deployed; Mike,
+    three-ways plan's Task 2c, v0.16.29; Mike,
     2026-12-19: "Hopefully we can go to diag suite with any of the chips out
     except bank 1 ram of course").
     - With bank 1 of the RAM good the 8 Mbit's dead test already went on to
@@ -379,7 +377,7 @@ name, and every screen shows it at the right of the title bar.
       24 checks (12 before, which asked the results page).
   - **The dead test hands its input status to the suite; each stick on its
     own; the same input test at every tape's and disk's start** (the
-    three-ways plan's Task 2b, built after v0.16.28, not yet deployed; Mike,
+    three-ways plan's Task 2b, v0.16.29; Mike,
     2026-12-19: "the dead test needs to hand off to the diag suite the
     input status and the diag able to ignore bad inputs"; "joy 1 could be
     worn out ... reading joy 2 seems like a good compromise"; "disk and
@@ -431,12 +429,13 @@ name, and every screen shows it at the right of the title bar.
       `st-noin-nopic` holds both sticks now (one alone leaves the other to
       press); `mem-*-retest` reads $40-$CD.
   - **With POKEY out, START, fire or the stick goes on; the keyboard is
-    ignored** (branch `romloop`, task POG, built after v0.16.28, not yet
-    deployed: Mike, 2026-12-19, ruling F14-2: "with pokey out the floating
-    buss makes the keyboard go crazy and can't go forward without checking
-    that"). Since v0.16.2 (F14) a POKEY-out round read no input at all and
-    never went on. Now only the keyboard is never read (POKEY's registers
-    read the empty bus: keys at random); the inputs on other chips are:
+    ignored** (branch `romloop`, task POG, built after v0.16.28, first
+    deployed in v0.16.29: Mike, 2026-12-19, ruling F14-2: "with pokey out
+    the floating buss makes the keyboard go crazy and can't go forward
+    without checking that"). Since v0.16.2 (F14) a POKEY-out round read
+    no input at all and never went on. Now only the keyboard is never
+    read (POKEY's registers read the empty bus: keys at random); the
+    inputs on other chips are:
     - With bank 1 of the RAM good, START or a fire button (GTIA's, checked
       first) or the stick left or right (the PIA's, checked first) goes on
       to the full diagnostic while the code beeps on the speaker; the
@@ -1263,6 +1262,9 @@ name, and every screen shows it at the right of the title bar.
     with POKEY out, so a POKEY lost in the middle of a round never
     reaches the suite.
   - **Deployed builds:**
+    - **v0.16.29** (2026-12-21): the three ways (the three-ways plan's Tasks 0-9b and the final fix wave): every function of every prompt, in every format, answers to one key, one console key and one stick direction, each read only once its chip answers; the dead test hands its input status to the suite and reaches it with any chip out but bank 1; an input still down 8 s after its press is dropped with the friendly warning; the 8k tapes but the sound one load in two parts; POKEY out goes on by START or the stick (task POG). 0 known gaps. Reviewed before the deploy.
+    - **v0.16.28** (2026-12-19): each phrase on POKEY, then again on the console speaker, never both at once (Mike: v0.16.27's words sounded rough on the MiSTer); the no-RAM rounds about 9 s longer; with POKEY out the speaker alone.
+    - **v0.16.27** (2026-12-18): the ROM phase reads in a loop around its table (59 read banks become three: room for the audio), and the flow-first plan's Task 19 (the tapes and disks read a key only after its chip answers, skip a key held from the start, say `NOT TESTED` with a part out).
     - **v0.16.17** (2026-12-13): room: three relocations free three cartridge banks (the hello into the speech bank, the chip test's code into test 2's bank, the plain show in 6 banks instead of 7; the dead test now starts in bank 4); nothing seen or heard should change: if anything looks different, it's a bug (look at POKEY's turn first: its bank runs 3 bytes of code the other turns already ran); 2 known gaps. Reviewed before the deploy.
     - **v0.16.16** (2026-12-13): with the PIA the only bad part, the bad-PIA round's own results hold about 6 s (3.6 s before), then the part lines; the 8K standalone is unchanged (it tests the RAM only: it never had the VCOUNT check v0.16.12's note said it kept); 2 known gaps. Reviewed before the deploy.
     - **v0.16.15** (2026-12-13): the flow-first plan's Task 11: with POKEY out every result shows while its beep code plays, then the ROM lines; with POKEY's timer 4 dead the keyboard and the words keep working, "check the power supply" still comes first when other parts are bad too, and a timer 4 that dies in the middle of a round no longer stops it where bank 1 was proved (with no RAM it still can: a known gap for Task 15); POKEY lost mid-round on an XL no longer freezes the pass. 2 known gaps. Reviewed before the deploy.

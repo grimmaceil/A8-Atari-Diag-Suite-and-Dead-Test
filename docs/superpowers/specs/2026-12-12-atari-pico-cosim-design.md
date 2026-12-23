@@ -2,7 +2,7 @@
 
 Date: 2026-12-12. It spans two repos:
 - this repo (`rom-id`): the Atari side, `tools/sim.py`;
-- Mike's A8PicoCart Fu 9000 fork (`C:\Users\you\source\A8PicoCart-400-800`, public as
+- Mike's A8PicoCart Fu 9000 fork (`C:\Users\you\source\A8PicoCart\A8PicoCart-400-800`, public as
   grimmaceil/A8PicoCart-Fu-9000): the Pico side, `tests/sim/bus_sim.mjs`.
 
 ## Why

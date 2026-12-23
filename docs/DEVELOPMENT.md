@@ -8335,8 +8335,8 @@ It builds on the hub, runs every suite on the machines in the hosts file
 (`.superpowers/bench-hosts.json`, outside git), and copies the results back: a line per
 suite as it ends, the totals at the end, each suite's output in
 `build/suites/<name>.txt`, the built images in `carts/`, `cassettes/`, `disks/`,
-`disk-set/` and `build/`. On the three bench machines every suite takes about 16 minutes
-(2026-12-19). A single check still runs here as before (`python tools/deadtest.py NAME`); every
+`disk-set/` and `build/`. On the three bench machines every suite takes about 36 minutes
+(2026-12-21: 4,087 checks, the three ways'; 16 minutes on 2026-12-19). A single check still runs here as before (`python tools/deadtest.py NAME`); every
 suite at once needs a lot of memory (a notebook ran out). To leave a machine out, take
 its entry out of the hosts file; one that doesn't answer is left out by itself. A
 one-line script of your own can run the first command with a double-click.
@@ -9092,8 +9092,8 @@ Manual decides.
 - **How the dead test is checked with it.** The core's
   `docs/TEST-SCRIPT.txt` is the step-by-step run on a MiSTer with
   `diag-cart-8mbit-v0.16.car`, genuine OS ROMs and CPU speed 1x. Each
-  step picks a fault on the Faults page or loads one of the nine sample
-  files in its `faults/`, presses F10, and says what the dead test should
+  step picks a fault on the Faults page or loads one of the sample files
+  in its `faults/` (37 since the scout's part 1), presses F10, and says what the dead test should
   show and say: "VCOUNT stuck at 0" gives `ANTIC BAD`, `pia-out.flt`
   gives `PIA BAD`, `bad-version.flt` must be refused. To end a file's
   faults: load `none.flt`, then F10. Its `sim/flt.py` writes new `.flt`

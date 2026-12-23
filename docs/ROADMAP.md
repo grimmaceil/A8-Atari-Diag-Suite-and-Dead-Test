@@ -1,7 +1,7 @@
 # Roadmap
 
 Where the project stands, what is next, and what comes later. Updated
-2026-12-21. The decision log for the work in progress is the SDD ledger in
+2026-12-23. The decision log for the work in progress is the SDD ledger in
 `.superpowers/sdd/` (on disk, not in git).
 
 ## Released
@@ -21,7 +21,7 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   files on `_diag` are stale: `diag-cart-1mbit-v0.16.bin` and `diag-cart-v0.16.car`
   (128K, no longer made). Every other `-v0.16` file there matches the new build.
 
-## Now (2026-12-21): the three ways
+## Now (2026-12-23): the three ways, deployed as v0.16.29
 
 Mike, 2026-12-19: "Every prompt will need 3 options." Every function of
 every prompt, in the dead test, the suite and the menu, in every format,
@@ -30,8 +30,10 @@ answers to one keyboard key, one console key and one stick direction
 `docs/superpowers/specs/2026-12-19-three-ways-design.md`, plan
 `docs/superpowers/plans/2026-12-19-three-ways.md`.
 
-- **Built (Tasks 0-8 reviewed, Task 9 the docs; not deployed, no bench
-  run yet):** the
+- **On `_diag`:** v0.16.29 (deployed 2026-12-21; on Mike's MaxFlash
+  since 2026-12-23): all of the plan, reviewed, one bench pass for all of
+  it (4,087 checks, 0 failed), 0 known gaps. v0.16.27 and v0.16.28 are
+  beside it; every older build is in `_diag/old/`. It carries: the
   bench balanced by each suite's last time (0); the flow-first plan's
   Task 19 review fixes (1); the
   checks, one per prompt, function and way, each chip out alone and in
@@ -41,18 +43,36 @@ answers to one keyboard key, one console key and one stick direction
   the dead test's (4); its lines one at a time and the plain show's rows
   (5); the cartridge's long memory test and the 8K standalone (6); the
   boot disk (7); the 8K tapes in parts (8); the docs and pictures, and
-  `--static`'s check of every hint row's width (9).
-- **Next:** the one bench pass for all of it (Task 9b; Mike: "all of the
-  changes can be tested in one suite pass"), a fail broken down to its
-  task; then the whole-branch review and a deploy (Task 10), with Mike's
-  test list: per format, per prompt, the three ways and the exceptions.
-- **For Mike to rule at Task 10:** the hint rows' wording; fire acts on
-  no prompt; either stick answers, each dropped alone when held; the skip
-  on S, SELECT and left; the plain show's PIA probe; the standalone's
-  re-based pin; the 8K tapes' longer loads (75 to 85 s more each).
+  `--static`'s check of every hint row's width (9); the bench pass and its
+  fixes (9b); the whole-branch review's fix wave (an input still down 8 s
+  after its press dropped with the warning; SELECT and OPTION looked at
+  as held; fire named when held, costing no other key; POKEY out with no
+  way left going on by itself; the long memory tests checking their own
+  page).
+- **Next:** Mike's hardware test of v0.16.29, with the fault core's part
+  1, by his test list (`.superpowers/results/three-ways/mike-test-list.md`,
+  on the share as `TEST-LIST-v0.16.29.md`): per format, per prompt, the
+  three ways and the exceptions, the fault core's steps, what only
+  hardware can prove. Then his calls on its rulings (section 6) and
+  wording (section 7), and fixes for what he reports.
+- **For Mike to rule:** the hint rows' wording; fire acts on no prompt;
+  either stick answers, each dropped alone when held; SPACE as the go-on
+  key; the skip on S, SELECT and left; the 8 s drop; the suite's fixed rows (FR-4); POKEY
+  out with no way left going on by itself (FR-3); the plain show's PIA
+  probe; the standalone's re-based pin; the costs: the 8K tapes' longer
+  loads (75 to 85 s more each), the boot disk's test 1 result about 3 s
+  later, test 1's self-check about 3 s longer, and an XL/XE RESET during
+  the boot disk or an 8K tape cold-starts.
+- **Then:** three parked minors (N1: with the keyboard and both sticks
+  out, a fast finish of test 3 drops the console keys early; N2: a
+  chattering console key dropped unnamed; N5: row 13 up to 44 columns
+  with seven inputs held); the fault core's part 2; the 6-bit audio
+  study (about 45 banks are free); the flow-first plan's Tasks 20-22;
+  the co-sim's final review and merge.
 - **Side work:** the MiSTer fault core's part 1 (the inputs, GTIA and
-  ANTIC not there, the chip-out pairs) is built and reviewed, and goes
-  out with Task 10's deploy; part 2, the rest of the fault scout
+  ANTIC not there, the chip-out pairs) is built and reviewed, and is on
+  the MiSTer's SD card under a dated name, `Atari800_Faults_20261219.rbf`;
+  part 2, the rest of the fault scout
   (`docs/superpowers/specs/2026-12-19-fault-core-scout.md`), after
   Mike's look at part 1.
 - **Later (a plan of its own):** on the cartridge the suite speaks with
@@ -150,10 +170,11 @@ words on the speaker, the final review), and takes their colour table and the sp
   chip answers, skip a key held from the start and say `NOT TESTED` with a part out, where they
   have room: the 16k and 32k+ tapes, `diag-8k-05-sound`, `diag-controls`, the memory test, the
   boot disk but its ROM test's piece; frames counted by the processor with no clock on every
-  tape and disk; test 3 a disk piece of its own; built, for the next deploy, v0.16.27).
+  tape and disk; test 3 a disk piece of its own; deployed, v0.16.27).
   Task 10 was built early, as the POKEY-out plan's P1.
-- **On `_diag`:** v0.16.28 (branch `romloop`, Task PO: each phrase on POKEY, then on the console
-  speaker, never both at once), on v0.16.27 (the ROM phase's loop). Task 19 is in both.
+- **On `_diag` then:** v0.16.28 (branch `romloop`, Task PO: each phrase on POKEY, then on the
+  console speaker, never both at once), on v0.16.27 (the ROM phase's loop). Task 19 is in both,
+  and all of it in v0.16.29 (the three ways, above); `romloop` is merged into `rom-id`.
 - **Branch `romloop`:** the ROM phase reads in a loop a page: 59 read banks are three (Mike's
   "It's a lookup table!", for the audio's room; v0.16.27); then Task PO (Mike, 2026-12-18, after
   v0.16.27 on the MiSTer sounded rough: the speaker's copy was mixed on top of POKEY's voice): every
@@ -166,9 +187,10 @@ words on the speaker, the final review), and takes their colour table and the sp
   keyboard, START/fire and the stick): with POKEY out the keyboard is never read, but START, fire
   or the stick left or right goes on from the code's beeps with bank 1 proved; the turns after the
   code still read nothing (for the three-ways design). Report `task-POG-report.md` (that worktree).
-- **Next:** Mike's listen to v0.16.28 on the MiSTer (the words on POKEY, then on the speaker;
-  "POKEY out": the speaker alone), then re-time the checks the longer rounds moved; Task 19's
-  review, then Tasks 20-22: test 1 with the PIA bad,
+- **Next (since v0.16.29):** Mike's listen comes with his v0.16.29 test (the words on POKEY,
+  then on the speaker; "POKEY out": the speaker alone); the three ways' bench pass re-timed the
+  checks that failed (0 fail now), and Task 19's review fixes are its Task 1. Then
+  Tasks 20-22: test 1 with the PIA bad,
   the suite's picture and GTIA, done. For Mike's hands (Task 19, the tapes and disks; the
   MiSTer, or his 800 and 800XL by SIO2PC): the 32k+ tape with "GTIA out" on a 400/800 setting:
   the RAM summary goes on by itself (it stopped there), test 3 says `NOT TESTED (GTIA)`; the boot
@@ -330,7 +352,7 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
 
 **What Mike checks for D3** (nothing here pulls or swaps a chip; the sounds are now the new codes above):
 
-- **On the MiSTer:** the fault core `Atari800_Faults_20261128b.rbf` with the new `diag-cart-8mbit` cartridge from `_diag`; Machine as he runs it (XL/XE), NTSC, CPU turbo off, Empty reads "Like hardware". Where a row says "each", the same pick again on Machine 400/800 with RAM 800 **48K** (16K shows banks 2 and 3 `NO RAM` first) and OS rev B. One fault at a time, Chip fault None between them. (Since the three ways, the build after v0.16.28, "a key goes on" below reads SPACE, START or a stick's right, with the PIA bad SPACE or START, and row 22 names the ways read: the guide's Keys.)
+- **On the MiSTer:** the fault core `Atari800_Faults_20261128b.rbf` with the new `diag-cart-8mbit` cartridge from `_diag`; Machine as he runs it (XL/XE), NTSC, CPU turbo off, Empty reads "Like hardware". Where a row says "each", the same pick again on Machine 400/800 with RAM 800 **48K** (16K shows banks 2 and 3 `NO RAM` first) and OS rev B. One fault at a time, Chip fault None between them. (Since the three ways, v0.16.29, "a key goes on" below reads SPACE, START or a stick's right, with the PIA bad SPACE or START, and row 22 names the ways read: the guide's Keys.)
 
   | # | Fault | What he should see and hear |
   |---|---|---|

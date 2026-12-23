@@ -134,7 +134,7 @@ round) and in a real 800XL. In 0.16 the dead test's naming of the OS
 chips, ANTIC, GTIA, POKEY and the PIA with no RAM at all has run in that
 800 with no RAM, and the speaker's part in the 800 and the 800XL. Not on
 a real machine yet: the three ways of every prompt and the 8k tapes in
-parts (the build after v0.16.28), test 1's skip and repeated reads, the serial console,
+parts (v0.16.29), test 1's skip and repeated reads, the serial console,
 the dead test's newer checks with RAM (the PIA before the OS chips, and
 the round of its own with the PIA bad; an OS chip read 16 times for
 `UNSTABLE`), the
