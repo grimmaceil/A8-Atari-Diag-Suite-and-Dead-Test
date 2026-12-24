@@ -15,18 +15,21 @@ the line is picked by it (rm_dl), and only then does r = rm_rs[mask] take its
 place in S for the words. A phrase is 8 words (Y's three bits), "bank 2 bad bit"
 four of them: r names up to three bits, or a 4-bit-wide RAM chip's four (0-3,
 4-7: an XE's), and any other four or more are RS_RAM_ANY, "bank 2 bad", with
-every one on the screen. With a store the page's line is drawn from the mask
-too, before it becomes r.
+every one on the screen.
+The store holds both (ST_*, from its results' first byte): a result a row, r, at
+ST_RES + the row, and a RAM row's whole mask at ST_MASK + the row (0 OK or 8K,
+$FF NO RAM or NONE), so any later page can name every bit.
 
-rows.asm: the equates always (ROW_*, RS_*, RC_* the colours, W_* a word's place
-in words.txt from 1; words not recorded yet follow), then blocks, each only
+rows.asm: the equates always (ROW_*; LINE_<row> its line on the screen; PART_<row>
+its part's bit for MANY FAULTS and PARTR_<row> the one r that counts, 0 any BAD;
+RS_*; ST_*; RC_* the colours; W_* a word's place in words.txt from 1, words not
+recorded yet after them), then blocks, each only
 where its includer asks, all lines 40 screen codes, none across a 4K boundary
 (the includer's opt f+ fills what the .aligns skip):
   ROW = n     row n's bank: rl_<r> its lines (a RAM row's sets of bits not);
               rl_dl by 4r, in one page, each line's display-list fragment
               ($42, its address, 0: mkdtext.py's form); pw0, pw1 ...: column
-              p by r is the phrase's word p (W_*, 0 the end; PWN columns: at
-              place PWN it is over too).
+              p by r is the phrase's word p (W_*, 0 the end; PWN columns).
               Everything is found by one index, as with no RAM there is no
               pointer. A number no result has reads 0s
   RMASK = 0/1 and ROW a RAM row's: rm_<mask>, that half's 128 lines (masks
@@ -68,6 +71,10 @@ def sections():
     return out
 
 
+def machines(which):
+    return [m for k, m in MACHINES.items() if which in ('both', k)]
+
+
 def bits(mask):
     return [b for b in range(8) if mask >> b & 1]
 
@@ -105,17 +112,34 @@ def made(kind):
             yield sym, text, say
 
 
+# rows.asm's own notes for the code that reads it (Tasks 2 and 3 of the one-page plan)
+FRAGNOTE = """; rl_dl, rm_dl: a fragment is one row, not a list: the CPU gives it to ANTIC, every
+; frame, in time: DLISTL and DLISTH written while the row ABOVE is drawn, after that
+; row's first scan line (ANTIC has read its own instruction by then) and before its
+; last one ends. framemac.asm's PLAIN does it on the second: WAITROW, STA WSYNC,
+; SETDL. Then, in the fragment's own row, the same write to the rest of the list,
+; or ANTIC runs on into the next fragment."""
+ENDNOTE = """; The phrase's end is tested BEFORE Y's place is stepped: place p's word is the last
+; when p = PWN-1 or pw<p+1> reads 0. A phrase can be 8 words (bank 2 bad bit 0 1 2
+; 3), so PWN can be 8, a place Y's three bits can't hold: INY past 7 carries into
+; the pass bit."""
+
+
 def build_table(version, recorded):
     """rows.txt worked out: the json's dict. A result: [r, its text, its phrase]."""
     s = sections()
     lines = dict(s['lines'])
     names = {r[0]: r[3] for r in s['rows']}
+    zp, ram = [r[0] for r in s['rows']].index('ZP'), sum(r[6] == 'RAM' for r in s['rows'])
     t = {'version': version, 'lines': lines, 'colours': dict(s['colours']), 'rows': [],
          'verdicts': [[k, w.split()] for k, w in s['verdicts']],
+         'store': {'ST_RES': 0, 'ST_MASK': 16 - zp, 'ST_LEN': 16 + ram},     # (the masks: the RAM rows' alone)
          'title': {m: lines['TITLE'].format(version).ljust(31) + m for m in MACHINES.values()}}
     for sym, on, line, name, say, part, kind, needs in s['rows']:
         found = [('OK', 'OK', 'pass')] * (kind[0] != '@')
         found += [r[1:] for r in s['results'] if r[0] in (sym, kind)] + list(made(kind))
+        part, _, only = part.partition(' ')
+        needs, _, where = needs.partition(' ')
         if needs:
             found.append(('CANT', f"CAN'T TEST: {names[needs]} BAD", 'cant_test'))
         nxt, res, many = dict(FIRST), {}, None
@@ -128,8 +152,8 @@ def build_table(version, recorded):
                 if rs.isdigit() and int(rs) not in SAID:
                     many = r            # (the last number: every other set, said as one)
             res[rs] = [r, text, (say + ' ' + words).split()]
-        t['rows'].append({'sym': sym, 'name': name, 'line': int(line), 'part': part, 'kind': kind,
-                          'on': [m for k, m in MACHINES.items() if on in ('both', k)], 'results': res})
+        t['rows'].append({'sym': sym, 'name': name, 'line': int(line), 'part': part, 'only': only,
+                          'on': machines(on), 'cant': machines(where or on) if needs else [], 'results': res})
     said = {w for r in t['rows'] for _, _, ws in r['results'].values() for w in ws}
     said |= {w for _, ws in t['verdicts'] for w in ws}
     t['words'] = sorted(said)
@@ -149,6 +173,9 @@ def row(sym):
 
 def results_of(machine, results):
     """[(the row, its result's sym, r, text, words)] for the rows with a result, in the page's order."""
+    for r in table()['rows']:
+        if results.get(r['sym']) == 'CANT' and machine not in r['cant']:
+            raise KeyError(f"{r['sym']}: no CAN'T TEST on the {machine}")
     return [(r, str(results[r['sym']]), *r['results'][str(results[r['sym']])])
             for r in table()['rows'] if machine in r['on'] and r['sym'] in results]
 
@@ -156,7 +183,7 @@ def results_of(machine, results):
 def judge(machine, results):
     """(the bad rows' names in order, whether they are many faults)."""
     bad = [(r, sym) for r, sym, num, *_ in results_of(machine, results) if num >= BAD]
-    parts = {r['part'] for r, sym in bad if r['part'] != 'OS' or sym == 'UNSTABLE'}
+    parts = {r['part'] for r, sym in bad if r['part'] and r['only'] in ('', sym)}
     return [r['name'] for r, _ in bad], len(parts) > 1
 
 
@@ -169,7 +196,7 @@ def page(machine, results):
     mine = [r for r in t['rows'] if machine in r['on']]
     bad, many = judge(machine, results)
     store = len(results) in (0, len(mine))
-    stop = next((n for n in ('BANK 1', 'ZERO PAGE', 'STACK') if n in bad), None if store else 'BANK 1')
+    stop = next((n for n in ('BANK 1', 'ZERO PAGE', 'STACK') if n in bad), None) if store else 'BANK 1'
     out[0] = t['title'][machine]
     out[1] = (ln['NORAM'] if not store else ln['TESTING'] if not results else ln['MANY'] if many
               else ln['FAULT'].format(bad[0]) if bad else ln['PASS'])
@@ -210,6 +237,12 @@ def column(label, vals, n=16):
 def asm(t):
     out = ['; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit']
     out += [f"ROW_{k}\t= {n}" for n, k in enumerate([r['sym'] for r in t['rows']] + [k for k, _ in t['verdicts']])]
+    parts = [p for p in dict.fromkeys(r['part'] for r in t['rows']) if p]
+    for r in t['rows']:
+        out += [f"LINE_{r['sym']}\t= {r['line']}",
+                f"PART_{r['sym']}\t= {1 << parts.index(r['part']) if r['part'] else 0}",
+                f"PARTR_{r['sym']}\t= {r['results'][r['only']][0] if r['only'] else 0}"]
+    out += [f'{k}\t= {v}' for k, v in t['store'].items()] + [FRAGNOTE, ENDNOTE]
     out += ['RS_OK\t= 0', f'RS_NONE\t= {NONE}', f'RS_CANT\t= {CANT}', f'RS_BAD\t= {BAD}']
     ram = row('B1')['results']
     out += [f"RS_RAM_NORAM\t= {ram['NORAM'][0]}", f"RS_RAM_BIT0\t= {ram['1'][0]}\t; bit n's is n more",

@@ -9,23 +9,24 @@
 # In the page's order: the row's number (ROW_<SYM>, 0-13) is its place here.
 # MACHINE 800, XL or both; LINE 0-23, a part on the same one on every
 # machine; WORDS words.txt's; PART what counts as one part for "many faults"
-# (over-voltage: ANTIC refreshes the RAM, so one with it; an OS chip only
-# where it reads UNSTABLE, as another set's chip is no supply fault);
+# (over-voltage: ANTIC refreshes the RAM, so one with it), and the one result
+# that counts, any BAD where none is named (an OS chip only where it reads
+# UNSTABLE: another set's chip is no supply fault; the self-test never);
 # RESULTS the [results] kind, or @ and romtext.txt's turn: that read's own;
-# NEEDS the part whose fault can look like this row's: its CAN'T TEST (bank
-# 2's and the OS's on an XL/XE only, where the PIA switches them).
+# NEEDS the part whose fault can look like this row's: its CAN'T TEST, on
+# the MACHINE named after it alone (the PIA switches bank 2 on an XL/XE only).
 # SYM  | MACHINE | LINE | NAME      | WORDS     | PART  | RESULTS | NEEDS
 PIA    | both    | 3    | PIA       | pia       | PIA   | PIA     |
 ZP     | both    | 4    | ZERO PAGE | zero_page | RAM   | RAM     |
 STACK  | both    | 5    | STACK     | stack     | RAM   | RAM     |
 B1     | both    | 6    | BANK 1    | bank d1   | RAM   | RAM     |
-B2     | both    | 7    | BANK 2    | bank d2   | RAM   | RAM     | PIA
+B2     | both    | 7    | BANK 2    | bank d2   | RAM   | RAM     | PIA XL
 B3     | both    | 8    | BANK 3    | bank d3   | RAM   | RAM     |
-OD8    | 800     | 9    | OS $D800  | os d      | OS    | @OD8    |
-OE0    | 800     | 10   | OS $E000  | os e      | OS    | @OE0    |
-OF0    | 800     | 11   | OS $F000  | os f      | OS    | @OF0    |
-XOS    | XL      | 9    | OS        | os        | OS    | @XC0    | PIA
-SELF   | XL      | 10   | SELF-TEST | self_test | OS    | SELF    | PIA
+OD8    | 800     | 9    | OS $D800  | os d      | OS UNSTABLE | @OD8    |
+OE0    | 800     | 10   | OS $E000  | os e      | OS UNSTABLE | @OE0    |
+OF0    | 800     | 11   | OS $F000  | os f      | OS UNSTABLE | @OF0    |
+XOS    | XL      | 9    | OS        | os        | OS UNSTABLE | @XC0    | PIA
+SELF   | XL      | 10   | SELF-TEST | self_test |       | SELF    | PIA
 ANTIC  | both    | 12   | ANTIC     | antic     | RAM   | ANTIC   |
 GTIA   | both    | 13   | GTIA      | gtia      | GTIA  | GTIA    | ANTIC
 POKEY  | both    | 14   | POKEY     | pokey     | POKEY | POKEY   |
@@ -61,8 +62,8 @@ GTIA   | COLL   | BAD: COLLISIONS      | bad
 [lines]
 # Row 0, the machine at column 31; row 1, the verdict ({} the first bad row's
 # name; NORAM with no store, which can keep no name); rows 22 and 23, the keys
-# (NOGO for GO where bank 1, or its zero page or stack, is bad: the suite
-# can't run; {} which).
+# (NOGO for GO where bank 1 is bad, its zero page and stack too: the suite
+# can't run; {} which, always BANK 1 with no store).
 TITLE   | DEAD TEST V{}
 TESTING | TESTING
 PASS    | PASS
@@ -75,8 +76,9 @@ TONES   | T/SELECT=TONES  F/OPTION=FLASH
 
 [colours]
 # A row's background (COLPF2), one colour a result, each dark enough for the
-# letters' brightness, $0C (so CAN'T TEST is a dark yellow). The verdict's is OK's or BAD's; TEXT is the title's,
-# the keys', a blank row's and a row's with no result yet.
+# letters' brightness, $0C (so CAN'T TEST is a dark yellow). The verdict's is
+# OK's or BAD's; TEXT is the title's, the keys', a blank row's and a row's with
+# no result yet.
 OK      | $C8
 BAD     | $34
 NONE    | $04
