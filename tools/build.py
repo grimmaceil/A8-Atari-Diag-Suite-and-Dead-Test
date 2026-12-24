@@ -613,7 +613,8 @@ def build_car(fast):
     rbanks, rsyms = rid_layout(deadbk)
     ridn = len(rbanks)                    # (the ROM phase's banks)
     hellobk = rsyms['RIDSP']              # the "hello": in the speech bank (BB1)
-    wordbk = deadbk + DEADN + ridn        # (its words: build_dead's word_layout)
+    rowsyms, rwbanks = row_layout(deadbk + DEADN + ridn)     # the row banks and their words
+    wordbk = rowsyms['WORDB'] + len(rwbanks)    # (the old words: build_dead's word_layout)
     kbbk = wordbk + len(word_layout(wordbk)[0])    # test 2's bank (D3's FX9): after the words
     chipbk = kbbk                         # the chip probes: in test 2's bank (BB1)
     spkbk = kbbk + 1                      # the speaker's (flow-first C15): after test 2's;
@@ -631,7 +632,7 @@ def build_car(fast):
                   HELLOADR=f'${HELLOADR:04X}',
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk,             # the dead test's program banks, to the
-                  DEADCODE=DEADN + ridn,     # last plain bank: every ROM-phase bank,
+                  DEADCODE=DEADN + ridn + ROWN,    # last row bank: every ROM-phase bank,
                                              # build_car's note),
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's, the
                   SPKBK=spkbk,               # dead test's speaker bank and test 7's (its
@@ -1232,7 +1233,24 @@ def word_holds(name):
     return len(data), samples
 
 
-def word_layout(first, top=None):
+# The row banks (src/deadtest/row.asm; the one-page plan's Task 3): bank ROWB + n is
+# row n's (rows.txt's order, so a word finds its way back by Y alone), after the ROM
+# phase's banks; then the words the rows say, in word banks of their own from WORDB on,
+# entered by the word's number (speak.asm's ROWB). The show bank's and the turns' word
+# banks, entered by a node (RIDWB), stay beside them until Tasks 6 and 7 take their
+# callers out. ROWS_BUILT: the rows with a test; the others' banks go on to the next.
+ROWN = 14
+ROWS_BUILT = ('POKEY',)
+
+
+def row_layout(rowb):
+    """(the symbols, the rows' word banks: word_layout's) with row 0 in bank rowb."""
+    said = {w for sym in ROWS_BUILT for _, _, ws in mkrows.row(sym)['results'].values() for w in ws}
+    banks = word_layout(rowb + ROWN, names=[n for n in word_names() if n in said])[0]
+    return {'ROWB': rowb, 'WORDB': rowb + ROWN, 'WORDN': len(banks)}, banks
+
+
+def word_layout(first, top=None, names=None):
     """The words (word_names; src/deadtest/words/<name>.bin, tools/mkwords.py:
     stored with holds, word_holds) packed into the word banks, from bank
     first: one after another in the list's order, by bytes, each bank
@@ -1242,7 +1260,8 @@ def word_layout(first, top=None):
     in the player, speak.asm's WPAGE): its first page is the short one, and
     it goes on in the next bank only between two pages, so the pages are
     the same wherever the banks' ends fall (mkwords.py keeps a hold off a
-    page's last byte). top: a bank's bytes (mkrread.CODEMAX). Returns the
+    page's last byte). top: a bank's bytes (mkrread.CODEMAX); names: these
+    words alone. Returns the
     banks, each a list of parts in order, a part (name, its first byte in
     the file, its bytes, the bank it goes on in or None); a part's entry is
     its place in the list (a word going on is its bank's entry 0); and
@@ -1250,7 +1269,7 @@ def word_layout(first, top=None):
     top = top or mkrread.CODEMAX
     fixed, loop = W_FIXED, W_LOOP
     banks, wb, code, data = [[]], {}, fixed, 0
-    for name in word_names():
+    for name in names or word_names():
         size = word_holds(name)[0]
         pages = [size % 256 or 256] + [256] * ((size - 1) // 256)
         at = 0
@@ -1564,6 +1583,11 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         return [Path(f'{out}.bin')], []
     rbanks, syms = rid_layout(deadbk) if romid else ([], {})
     wordbk = deadbk + DEADN + len(rbanks)
+    rwbanks = []
+    if romid:
+        rowsyms, rwbanks = row_layout(wordbk)
+        syms |= rowsyms
+        wordbk = syms['WORDB'] + len(rwbanks)
     wbanks, wb = word_layout(wordbk) if speech else ([], {})
     if romid:
         if not speech:
@@ -1664,7 +1688,22 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
               f"{lab['CA_VF'] + 21 - lab['CA']} bytes, "
               f"{mkrread.CODEMAX - (BUILD / ('dead%d.bin' % syms['CONBK'])).stat().st_size} "
               f'bytes free')
-    for n, parts in enumerate(wbanks, wordbk):     # the word banks
+    if romid:                          # the row banks, then their words'
+        room = []
+        for r in range(ROWN):
+            n = syms['ROWB'] + r
+            mads('deadtest', 'row.asm', BUILD / f'dead{n}', {'ROW': r, 'DEADBK': deadbk})
+            outs.append(BUILD / f'dead{n}.bin')
+            room.append(labels(BUILD / f'dead{n}.lab'))
+        print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
+              + ', '.join(f"{sym} {0xBC00 - lab['R_ID'] - 256}" for sym, lab in
+                          zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_ID' in lab)
+              + f"; their words in {len(rwbanks)} banks from {syms['WORDB']}")
+        for n, parts in enumerate(rwbanks, syms['WORDB']):
+            (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
+            mads('deadtest', 'wordbank.asm', BUILD / f'dead{n}', {'ROWB': syms['ROWB']})
+            outs.append(BUILD / f'dead{n}.bin')
+    for n, parts in enumerate(wbanks, wordbk):     # the old word banks
         (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
         out = BUILD / f'dead{n}'
         mads('deadtest', 'wordbank.asm', out,

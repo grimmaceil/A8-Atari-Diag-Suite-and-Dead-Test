@@ -8255,10 +8255,78 @@ def op_word_regs(screens, events, out):
     return miss[:8]
 
 
+def op_rows(m, res):
+    """('fn', ...): the round's row banks (row.asm) with no store: every row of res {SYM:
+    its result}, in the page's order, each shown, sent and said as mkrows has it."""
+    return ('fn', 3 + 6 * len(res), functools.partial(_op_rows, m, res))
+
+
+def _op_rows(m, res, screens, events, out):
+    """Each row, from the switch into its bank to the next row's: the page with its one
+    line, whole, in every look of its 3 s, its colour and the verdict's (words alone with
+    ANTIC bad); its phrase on POKEY, then on the speaker; its line on the serial console,
+    once (none with POKEY out)."""
+    syms = ridsyms()
+    if 'ROWB' not in syms:
+        return ['no row banks']
+    sw = [(ln, b, a) for (_, b, a), (ln, _, _) in
+          zip(carloga(out), [e for e in events if e[1] == 0xD500 and e[2] != 0x80])]
+    word = {n: w for w, n in mkrows.table()['wordno'].items()}
+    colour = {k: int(v[1:], 16) for k, v in mkrows.table()['colours'].items()}
+    dark, mute, miss = res.get('ANTIC', 'OK') != 'OK', res.get('POKEY') == 'GONE', []
+    sent = re.findall(r'^serial: (.*?) *$', out, re.M)
+    last = -1
+    for sym in res:
+        bank = syms['ROWB'] + [r['sym'] for r in mkrows.table()['rows']].index(sym)
+        i = next((k for k, (_, b, _) in enumerate(sw) if b == bank), None)
+        if i is None or sw[i][0] < last:
+            miss.append(f'{sym}: its bank {bank} never in, or before the row above it')
+            continue
+        last, own = sw[i][0], {bank, *range(syms['WORDB'], syms['WORDB'] + syms['WORDN'])}
+        j = next((k for k in range(i, len(sw)) if sw[k][1] not in own), len(sw) - 1)
+        said = []
+        for (l0, b0, _), (l1, b1, a1), (l2, _, _) in zip(sw[i:j], sw[i + 1:j], sw[i + 2:j + 1]):
+            if b0 == bank and b1 == syms['WORDB']:      # (a word starts: which output it writes)
+                back = next(ln for ln, b, _ in sw[i:j + 1] if ln >= l2 and b == bank)
+                spk = any(l1 <= ln <= back and r == 0xD01F for ln, r, _ in events)
+                said.append((word.get(a1), 'PS'[spk], l1))
+        ws = mkrows.words(m, {sym: res[sym]})[0]
+        if [(w, p) for w, p, _ in said] != [(w, p) for p in 'PS' for w in ws]:
+            miss.append(f'{sym}: said {[(w, p) for w, p, _ in said]}, not {ws} on each output')
+        if not said:
+            continue
+        look, want = (said[0][2] - last) / LPS, mkrows.page(m, {sym: res[sym]})
+        if not (0 <= look < 0.5 if dark else 2.9 <= look <= 3.5):
+            miss.append(f'{sym}: {look:.2f} s before its words')
+        t0, t1 = last / LPS + 0.35, said[0][2] / LPS - 0.05
+        seen = [[r[3:] for r in sc.splitlines()[1:]] for t, sc in sorted(screens.items())
+                if (last / LPS if dark else t0) <= t <= (sw[j][0] / LPS if dark else t1)]
+        if not seen or any(p != ([''] if dark else want) and not (dark and len(p) == 1) for p in seen):
+            bad = next((p for p in seen if p != want), [])
+            miss.append(f'{sym}: {len(seen)} looks; ' + ('a picture' if dark else str(
+                [(n, g, w) for n, (g, w) in enumerate(zip(bad, want)) if g != w] or f'{len(bad)} rows')))
+        line, text = OPROWS[sym][0], want[OPROWS[sym][0]]
+        if not dark:                    # COLPF2 in the middle of each row, a frame in mid-look
+            fl = 312 if m.endswith('PAL') else 262
+            f0 = int((last + said[0][2]) / 2 // fl * fl)
+            cols = [next((v for ln, r, v in reversed(events) if r == 0xD018 and ln < f0 + 36 + 8 * n), 0)
+                    for n in range(24)]
+            kind = {'OK': 'OK', 'NO': 'NONE', 'CA': 'CANT', 'BA': 'BAD'}[text[11:13]]
+            wc = [colour[{1: 'BAD', line: kind}.get(n, 'TEXT')] for n in range(24)]
+            miss += [f'{sym}: the colours {cols}, not {wc}'] * (cols != wc)
+        if sent.count(text) != (not mute):
+            miss.append(f'{sym}: on the console {sent.count(text)} times: {text!r}')
+    return miss + [f'on the console: {f!r}' for f in re.findall(r'^serial: (?:OVERRUN|BADCLOCK|COMMAND LOW).*', out, re.M)]
+
+
 RA_WORD, ROWPROOF = 3, 100      # speak.asm's RA_WORD; build.py's rowproof's ROWB
 OPMACH = (('', []), ('-xl', XL3), ('-pal', ['--pal']))
 CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a, [op_word_len(*w)])
                for k, a, w in (('noantic', ['--noantic'], (0.85, 1.05)), ('antic', [], (1, 1))) for x, m in OPMACH})
+OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800), 'xl': ('XL/XE', XL3)}
+OPLINE = {'pokey': [('', 'P08', ['--pokeyt4dead']), ('-good', 'OK', []), ('-gone', 'GONE', ['--nopokey'])]}
+CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_rows(m, {part.upper(): r})])
+               for k, (m, a) in OPM.items() for part, runs in OPLINE.items() for x, r, opt in runs})
 CHECKS.update({'op-word-regs': (None, [], [('fn', 0, op_word_regs)]),
                'op-page-text': (None, [], [('fn', 0, op_page_text)]),
                'op-page-words': (None, [], [('fn', 0, op_page_words)]),

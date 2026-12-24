@@ -269,6 +269,7 @@ def asm(t):
         for num, text in shown.items():
             out += block(f'rl_{num}', f'{name:<11}{text}')
         if shown:
+            out.append(f"RLINE\t= {row(sym)['line']}")
             n = max(shown) + 1
             out += fit(4 * n, 256) + ['rl_dl']
             out += [f'\tdta $42,a(rl_{i}),0' if i in shown else '\tdta 0,0,0,0' for i in range(n)]

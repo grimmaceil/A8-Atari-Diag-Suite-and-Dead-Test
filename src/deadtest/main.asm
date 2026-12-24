@@ -269,10 +269,24 @@ pw_w	dex
 	tya
 	and #3
 	bne pw_s
-rd_go	tya			; on: the RAM test, with the PIA proved its store
-	bmi rd_b		; in the PIA (stage B), else none (sbns)
-	jmp sbns
-rd_b	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)
+; On to the page's rows (row.asm: the one-page plan's Task 3), the first in bank
+; ROWB; the last comes back at phase 2 (ph_2) for today's RAM test, until its rows
+; (Task 4) and the OS's (Task 5) take their places among them.
+rd_go	ldx #ROWB
+	lda #0			; (row.asm's RA_TEST)
+	jmp XBANK
+ph_2	lda #<dl		; the screen again: the rows' lists were theirs
+	sta DLISTL
+	lda #>dl
+	sta DLISTH
+	lda #$22
+	sta DMACTL
+	P_PIAF rd_b,rd_nb,rd_nb	; the PIA again (nothing said here what it was): proved,
+rd_nb	jmp sbns		; the RAM test's store in it (stage B), else none (sbns)
+rd_b	lda #$3C		; (as rd_set)
+	sta PACTL
+	sta PBCTL
+	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)
 	sta COLBK
 	.endif
 	jmp stageb		; the RAM test (stageb.asm), then sbdone
@@ -422,6 +436,9 @@ phase
 ; with the hand-over (the show bank's or NOPIABK's spk_n, SN_GO), the code
 ; again (SHOW0 or NOPIABK, Y 0), or the round: here again with Y 1. Bank 1
 ; not proved: the round (nothing goes on, nothing to count in).
+	cpy #2
+	bne *+5
+	jmp ph_2		; (the last row's way back)
 	cpy #0
 	bne ph_r
 	tsx
