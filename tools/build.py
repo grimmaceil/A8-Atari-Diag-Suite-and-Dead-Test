@@ -1152,7 +1152,7 @@ def rid_ascii(turn):
 # sp_kes, sp_back and sp_bs, and the entries' last jump (W_FIXED); a part's
 # two entries, POKEY's and the speaker's (2 x WENTRY, or one WENTRYR, the
 # longer); a word's start on POKEY (WSTART: the out rule, P_POKEYOUT, then
-# the voice) and on the speaker (WSTARTS); a page's two loops, POKEY's and
+# the voice); a page's two loops, POKEY's and
 # the speaker's, each with its turn to the next page (WPAGE, WTURN: its
 # bytes, 256 or fewer in a word's first, come after the bank's code, once for
 # both); a part's two ends (WNEXT, the longer, twice); and the least the code
@@ -1161,8 +1161,10 @@ def rid_ascii(turn):
 # mkcar.py's stop a bank that came out longer. (Measured on the listing, the
 # one-page plan's Task 2: the header and sp_key to sp_bs 58 and the last jump
 # 3; an entry 7, WENTRYR 15; the loops 118 and 113, a turn 6; WSTART 278,
-# P_POKEYOUT's 265 of it, WSTARTS 5; WNEXT 7.)
+# P_POKEYOUT's 265 of it; WNEXT 7.) The rows' banks (ROWB) look at no key and don't
+# ask for POKEY: their start and their loops are W_ROW.
 W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 61, 15, 283, 243, 14, 256
+W_ROW = 10, 202
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 # The words no key stops (speak.asm's WPAGE with nokey 1, shorter loops:
 # word_layout still packs by the keyed loops' bytes): the over-voltage line, spoken first, which
@@ -1264,14 +1266,14 @@ def word_layout(first, top=None, names=None):
     its place in the list (a word going on is its bank's entry 0); and
     {name: (the bank its word starts in, its entry there)}."""
     top = top or mkrread.CODEMAX
-    fixed, loop = W_FIXED, W_LOOP
+    fixed, (begin, loop) = W_FIXED, W_ROW if names else (W_START, W_LOOP)
     banks, wb, code, data = [[]], {}, fixed, 0
     for name in names or word_names():
         size = word_holds(name)[0]
         pages = [size % 256 or 256] + [256] * ((size - 1) // 256)
         at = 0
         while at < len(pages):
-            n, c, d = 0, code + W_ENTRY + (0 if at else W_START) + W_END, data
+            n, c, d = 0, code + W_ENTRY + (0 if at else begin) + W_END, data
             while (at + n < len(pages)
                    and max(c + loop, W_CODEMIN) + d + pages[at + n] <= top):
                 n, c, d = n + 1, c + loop, d + pages[at + n]
@@ -1293,7 +1295,7 @@ def word_layout(first, top=None, names=None):
     return banks, wb
 
 
-def wbank_asm(n, parts):
+def wbank_asm(n, parts, rows=False):
     """build/wbank.asm for word bank n (word_layout's parts): its entries
     (speak.asm's macros: each part's POKEY one, n, and its speaker one, $80
     + n; the row banks' way in, ROWB, the words' numbers), then from WDATA
@@ -1301,7 +1303,8 @@ def wbank_asm(n, parts):
     at its start index, 256 less the short page's bytes (0: a whole page),
     from an address that much before the bytes;
     WDATA is at $A000 + W_CODEMIN or later, so that address is never below
-    the cartridge (deadtest.py's static_rid: no RAM operand)."""
+    the cartridge (deadtest.py's static_rid: no RAM operand). rows: the
+    rows' banks (no page looks at the keys)."""
     words = word_names()
     out = [f'; made by build.py (wbank_asm): word bank {n}; do not edit',
            'wgo\n\t.ifdef ROWB\t\t; by the word: words.txt\'s number, 0 one going on\n'
@@ -1317,9 +1320,9 @@ def wbank_asm(n, parts):
                    + (f', from its byte {at}' if at else '')
                    + (f'; it goes on in bank {more}' if more else ''))
         for e in (0, 1):
-            out.append(f'w{"ps"[e]}{i}' + ('' if at else f'\tWSTART{"S" * e}\n')
+            out.append(f'w{"ps"[e]}{i}' + ('' if at or e else '\tWSTART\n')
                        + '\tWTURN\n'.join(f'\tWPAGE wd{i}+{p * 256 - start},{0 if p else start},{e},'
-                                          f'{int(name in NOKEY_WORDS)}\n'
+                                          f'{int(rows or name in NOKEY_WORDS)}\n'
                                           for p in range((size + start) // 256))
                        + (f'\tWNEXT {more},{0x80 * e}' if more else ('\tWENDS' if e else '\tWEND')))
     out.append(f'\t.if *<$A000+{W_CODEMIN}\n\torg $A000+{W_CODEMIN}\n\t.endif')
@@ -1664,7 +1667,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                           zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_END' in lab)
               + f"; their words in {len(rwbanks)} banks from {syms['WORDB']}")
         for n, parts in enumerate(rwbanks, syms['WORDB']):
-            (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
+            (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts, True), encoding='latin-1')
             mads('deadtest', 'wordbank.asm', BUILD / f'dead{n}', {'ROWB': syms['ROWB']})
             outs.append(BUILD / f'dead{n}.bin')
     for n, parts in enumerate(wbanks, wordbk):     # the old word banks

@@ -122,8 +122,7 @@ FRAGNOTE = """; rl_dl: a fragment is one row, not a list: the CPU gives it to AN
 ; row's first scan line (ANTIC has read its own instruction by then) and before its
 ; last one ends (row.asm's rs_f: on the second). Then, in the fragment's own row, the same write to the rest of the list,
 ; or ANTIC runs on into the next fragment."""
-ENDNOTE = """; Back from a word, in this order (ruling OP-6): Y's low four bits all 1, the row's
-; words are over (a key in any phrase, or an 8-word phrase's own end); then the table's
+ENDNOTE = """; Back from a word (ruling OP-6; a key is row.asm's own look, OP-12): the table's
 ; end, BEFORE Y's place is stepped: place p's word is the pass's last when p = PWN-1 or
 ; pw<p+1> reads 0; only then Y steps. A phrase can be 8 words (bank 2 bad bit 0 1 2
 ; 3), so PWN can be 8, a place Y's three bits can't hold: INY past 7 carries into

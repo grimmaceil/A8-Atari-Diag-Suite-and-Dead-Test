@@ -2734,8 +2734,8 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
 - **The row banks' way in and out** (`ROWB`: the rows' own word banks): A =
   the word's number (`W_*`), Y = the row, the pass and the place; a bank
   without the word sends A on to the next; back to bank `ROWB` + the row, Y
-  and S as they were (a key: Y's low four bits 1, which the row asks first,
-  before its table: ruling OP-6). `op-word-regs` plays them.
+  and S as they were. They look at no key and never write SKCTL: the row's
+  bank does ([the keys](#the-pages-rows-rowasm)). `op-word-regs` plays them.
 - **Where they start:** a bank's words start at
   $A100 or later (`W_CODEMIN`), so a short first page's address is never
   below the cartridge.
@@ -3351,6 +3351,13 @@ last comes back at phase 2, `ph_2`).
   the line has been shown. A chip's index is its r; a RAM row's is the mask of
   its bad bits (`RPART`), in three banks, `PART` 0-2, of the same source: no
   bank holds 256 lines. A part's bank only sends and shows the line.
+- **Keys.** A key pressed from the row's first word on ends its words, on both
+  outputs, when the word it comes in is over; one held since before doesn't. It
+  is POKEY's own latch (IRQEN bit 6, IRQST bit 6, the IRQ masked), so nothing is
+  remembered. SKCTL = 0, how POKEY is asked whether it is there, restarts the
+  key scan, and a held key then latches again within two scans (8.2 ms): so the
+  row's bank asks once, before its words, waits 8.6 ms, and only then turns the
+  latch on. With POKEY out the speaker's words alone.
 - **To add a row:** its `RT_<row>` macro in `row.asm`; its lines, words,
   machine and crumb are `rows.txt`'s, and the build finds the macro.
 - **The picture.** The names' page is a display list ANTIC runs by itself, one
@@ -3373,8 +3380,10 @@ last comes back at phase 2, `ph_2`).
   round of rows: the page, the colours, which output plays each word, the serial
   line; `op-{800,xl}-on*`, the rows and then the way on to the suite;
   `op-line-index`, the engine over all 256 masks (`rowproof.asm`, in no image);
-  `op-mach`, the machine told on every OS in `roms.txt`; `op-pia-there`; `op-rowkey` (a key ends a row's words on both
-  outputs); `op-row-regs` (no RAM, no stack); `op-word-regs`.
+  `op-mach`, the machine told on every OS in `roms.txt`; `op-pia-there`;
+  `op-{800,xl}-held*` (a key held from power-on: every word said);
+  `op-rowkey-*` (a new press in each word, and between the passes);
+  `op-row-regs` (no RAM, no stack); `op-word-regs`.
 
 #### The ROM phase (8 Mbit, no RAM)
 

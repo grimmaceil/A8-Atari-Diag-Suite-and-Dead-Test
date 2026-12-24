@@ -560,16 +560,41 @@ rs_x	tsx			; shown: r for the words, in part 0
 	.if PART=0
 ; RSAY: the phrase (rows.asm's pw0, pw1 ...: a column a place, by r), on the TV,
 ; then again on the speaker, a word at a time: its number in A to the first word
-; bank, which finds it and comes back here. The screen stays off in between.
-rw_1	ldy #ROW*16
+; bank, which finds it and comes back here. The screen stays off all through.
+; A key pressed from the first word on ends the row's words when the word it
+; comes in is over; one held since before doesn't (ruling OP-12). That is
+; POKEY's own latch, so nothing is remembered: IRQEN bit 6 on, IRQST bit 6 falls
+; at a new press and stays (the IRQ itself is masked: main.asm's SEI). But SKCTL =
+; 0, how POKEY is asked whether it is there, restarts the key scan, and a key
+; still held is then found down and debounced again, a new press to the latch: so
+; POKEY is asked once, here, not at each word; then a wait of more than the two
+; scans that takes (128 lines, 8.2 ms; 8.6 by the CPU's count, right with no ANTIC
+; too), and only then the latch.
+rw_1	lda #0
+	sta DMACTL
+	P_POKEYOUT rw_2		; out: the speaker's words alone
+	ldy #12
+	ldx #0
+rw_k	dex
+	bne rw_k
+	dey
+	bne rw_k
+	sty IRQEN		; from here on a press is latched
+	lda #$40
+	sta IRQEN
+	ldy #ROW*16
 rw_0	tsx
 	lda pw0-$80,x
 rw_w	ldx #WORDB
 	jmp XBANK
-rw_b	tya			; back: the row's words are over, by a key or
-	and #$0F		; by the speaker's 8th word: Y's low four bits 1,
-	cmp #$0F		; asked first
+rw_b	lda IRQST		; back from a word. A new press: bit 6 low, and bit 3
+	cmp IRQST		; (nothing being sent), three reads running, which
+	bne rw_c		; no bus without a POKEY gives
+	cmp IRQST
+	bne rw_c
+	cmp #$B7
 	beq rw_x
+rw_c	tya
 	and #7			; the next place's word, 0 after the last (and
 	tsx			; none after the last column)
 	.rept PWN-1,#+1
@@ -585,9 +610,10 @@ rw_n	beq rw_p
 rw_p	tya
 	and #8
 	bne rw_x
-	ldy #ROW*16+8
-	bne rw_0		; (always)
-rw_x
+rw_2	ldy #ROW*16+8
+	jmp rw_0
+rw_x	lda #0
+	sta IRQEN
 	.if ROW=ROWN-1		; (the last)
 	ldx #DEADBK
 	ldy #2

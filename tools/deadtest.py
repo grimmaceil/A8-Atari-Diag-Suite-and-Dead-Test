@@ -8001,8 +8001,8 @@ def op_word_regs(screens, events, out):
     WORDB on): the first one's $A003, A the word's number (W_*), Y the row, the pass
     and the place. Every word the rows with a test say,
     on each pass is its file's samples, each on its line; back at bank ROWB + row with
-    A RA_WORD, Y and S as they were; a key makes Y's low four bits 1 (the row's words
-    are over); POKEY out, its pass skips the word; no RAM, no PIA. And its pace with
+    A RA_WORD, Y and S as they were; no key looked at, SKCTL never written (the row's
+    bank has the keys' latch on: OP-12); no RAM, no PIA. And its pace with
     no ANTIC: 85-105% of its length, 104 cycles at most between two samples (a line's
     105, refresh off)."""
     miss, num = [], mkrows.table()['wordno']
@@ -8015,29 +8015,24 @@ def op_word_regs(screens, events, out):
         want = [(p - 1 + k, q[p - 1 + k]) for p in plain for k in (0, 1)]
         for spk in (0, 1):
             y = (i * 5 + 3) % 14 << 4 | spk << 3 | i % 8        # (every row, every place)
-            for key in (None, len(q) // 2):
-                bad, aud, gap, pbctl, _, left = run.run(run.wbanks[0], num[name], key, y=y, s=0x80 | i)
-                at = f"{name} ({'PS'[spk]}{', a key' if key else ''}): "
-                stop = key and name not in NOKEY
-                m = run.mpu
-                back = (left, m.a, m.y, m.sp)
-                ok = (syms['ROWB'] + (y >> 4), RA_WORD, y | 0x0F if stop else y, 0x80 | i)
-                if bad or pbctl != 0x3C or back != ok:
-                    miss.append(f'{at}{bad} back at bank, A, Y, S {back}, not {ok}')
-                got = [(k - 1, v) for k, v in run.spk] if spk else [(k - 1, v & 15) for k, v in aud[1:]]
-                if (run.spk, aud)[spk]:
-                    miss.append(at + 'the other output written')
-                if stop:
-                    continue
-                if got != [(k, v & 8 if spk else v) for k, v in want] or len(run.lines) != len(q):
-                    miss.append(at + 'not its samples, each on its line')
-                pace = (run.lines[-1] - run.lines[0]) / 114 / (len(q) - 1)
-                lo, hi = min(lo or pace, pace), max(hi or pace, pace)
-                if not 0.85 <= pace <= 1.05 or gap > LINE:
-                    miss.append(f'{at}{pace:.1%} of its length with no ANTIC, {gap} cycles at most')
-        bad, aud, *_, left = run.run(run.wbanks[0], num[name], out=True, y=0x20, s=0)
-        if bad or aud or run.spk or (left, run.mpu.y) != (syms['ROWB'] + 2, 0x20):
-            miss.append(f'{name}: POKEY out: not skipped at once on POKEY\'s pass')
+            bad, aud, gap, pbctl, _, left = run.run(run.wbanks[0], num[name], y=y, s=0x80 | i)
+            at = f"{name} ({'PS'[spk]}): "
+            m = run.mpu
+            back = (left, m.a, m.y, m.sp)
+            ok = (syms['ROWB'] + (y >> 4), RA_WORD, y, 0x80 | i)
+            if bad or pbctl != 0x3C or back != ok:
+                miss.append(f'{at}{bad} back at bank, A, Y, S {back}, not {ok}')
+            if run.keyreads or run.skw:
+                miss.append(f'{at}{run.keyreads} looks at the keys, {run.skw} SKCTL writes')
+            got = [(k - 1, v) for k, v in run.spk] if spk else [(k - 1, v & 15) for k, v in aud[1:]]
+            if (run.spk, aud)[spk]:
+                miss.append(at + 'the other output written')
+            if got != [(k, v & 8 if spk else v) for k, v in want] or len(run.lines) != len(q):
+                miss.append(at + 'not its samples, each on its line')
+            pace = (run.lines[-1] - run.lines[0]) / 114 / (len(q) - 1)
+            lo, hi = min(lo or pace, pace), max(hi or pace, pace)
+            if not 0.85 <= pace <= 1.05 or gap > LINE:
+                miss.append(f'{at}{pace:.1%} of its length with no ANTIC, {gap} cycles at most')
     print(f'the words with no ANTIC: {lo:.1%} to {hi:.1%} of their length')
     return miss[:8]
 
@@ -8064,7 +8059,7 @@ def op_row_regs(screens, events, out):
 class RowRun:
     """Row banks (row.asm) as py65 runs them, {bank: its bytes}: from $A003 with A and Y,
     through XBANK, a word handed back at once, to a bank that isn't given. VCOUNT and WSYNC
-    by the cycles (NTSC, no DMA); $FFFB, $E6E7, $E6E8 os's; other reads by read (a function
+    by the cycles (NTSC, no DMA); RANDOM as a POKEY that is there; $FFFB, $E6E7, $E6E8 os's; other reads by read (a function
     of the address), $FF without. The look's third frame is its last (its count in Y, at
     RS_F). Afterwards: writes [(the frame's line, register, value)] of the last frame begun,
     sent (the serial bytes), said [(W_*, Y, S)], end (bank, A)."""
@@ -8078,6 +8073,9 @@ class RowRun:
             return self.img[self.bank][a - 0xA000]
         if a == 0xD40B:
             return self.mpu.processorCycles // 114 % 262 // 2
+        if a == 0xD20A:
+            self.rnd = (self.rnd + 37) & 0xFF
+            return self.rnd if self.skctl else 0xFF
         return self.os[a] if a in self.os else self.read(a) if self.read else 0xFF
 
     def __setitem__(self, a, v):
@@ -8086,11 +8084,14 @@ class RowRun:
         elif a == 0xD20D:
             self.sent.append(v)
         else:
+            if a == 0xD20F:
+                self.skctl = v
             self.writes.append((self.mpu.processorCycles // 114 % 262, a, v))
 
     def run(self, bank, a, y, until=None):
         from py65.devices.mpu6502 import MPU
         self.bank, self.sync, self.sent, self.said, self.writes, looks = bank, False, [], [], [], 0
+        self.skctl, self.rnd = 3, 0
         m = self.mpu = MPU(memory=self, pc=0xA003)
         m.a, m.x, m.y, m.sp = a, bank, y, 0x5A
         for _ in range(3_000_000):
@@ -8222,7 +8223,7 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
     """Each row, from the switch into its bank to the next row's: the page with its one
     line, whole, in every look of its 3 s, its colour and the verdict's (with ANTIC bad words
     alone, but ANTIC's own row, shown with no colours); its phrase on POKEY (AUDC1's levels,
-    the speaker still; nothing with POKEY out), then on the speaker (CONSOL bit 3, POKEY's
+    the speaker still; none is asked for with POKEY out), then on the speaker (CONSOL bit 3, POKEY's
     level 0): the output is judged, not taken for granted; its line on the serial console,
     once (none with POKEY out). With GTIA out no colours and no speaker: both are GTIA's."""
     syms = ridsyms()
@@ -8253,7 +8254,7 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
                 said.append((word.get(a1), 'P' * any(r == AUDC1 and v & 15 for r, v in on)
                              + 'S' * any(r == CONSOL and v & 8 for r, v in on), l1))
         ws = mkrows.words(m, {sym: res[sym]})[0]
-        if [(w, p) for w, p, _ in said] != [(w, p) for p in ('' if mute else 'P', '' if nogtia else 'S') for w in ws][:cut.get(sym)]:
+        if [(w, p) for w, p, _ in said] != [(w, p) for p in ['P'] * (not mute) + ['' if nogtia else 'S'] for w in ws][:cut.get(sym)]:
             miss.append(f'{sym}: said {[(w, p) for w, p, _ in said]}, not {ws} on each output')
         if not said:
             continue
@@ -8315,9 +8316,34 @@ CHECKS.update({f'op-{k}-on{x}': ('diag-cart-8mbit.car', a + opt + ['--kb', f'21:
                                  [op_rows(m, OPGOOD | r), ever('#diag-cart##ram#test', t + 12)])
                for k, (m, a) in OPM.items()
                for x, r, opt, t in (('', {}, [], 34), ('-nopia', {'PIA': 'GONE'}, ['--nopia'], 26))})
-# A key in the PIA's first word, a phrase of two: the row's words are over, the speaker's too.
-CHECKS['op-rowkey'] = ('diag-cart-8mbit.car', OPM['xl'][1] + ['--kb', '21:3.35:0.3'],
-                       [op_rows('XL/XE', OPGOOD, {'PIA': 1})])
+# A key held from power-on ends no row's words: it is no new press (ruling OP-12: SKCTL =
+# 0 restarts the key scan, so the latch goes on only after POKEY has been asked).
+CHECKS.update({f'op-{k}-held{x}': ('diag-cart-8mbit.car', a + ['--kb', '21:0:999'] + opt,
+                                   [op_rows(m, OPGOOD | r, **(kw[0] if kw else {}))])
+               for k, (m, a) in OPM.items()
+               for x, r, opt, *kw in (('', {}, []), ('-noram', {}, OPNORAM),
+                                      ('-noantic', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], {'blind': True}))})
+
+
+def op_press(n, at, screens, events, out):
+    """The key goes down in the PIA's row where its check says: in its word n (0, 1 on the
+    TV, 2, 3 on the speaker), or, n 1.5, between the passes: after the look that follows
+    the TV's last word, in the same scan line's reach."""
+    rowb, wordb = ridsyms()['ROWB'], ridsyms()['WORDB']
+    sw = [(e[0], b) for (_, b, _), e in zip(carloga(out), [e for e in events if e[1] == 0xD500 and e[2] != 0x80])]
+    row = [ln for k, (ln, b) in enumerate(sw) if b == rowb and sw[k - 1][1] >= wordb][:4]        # (back from each word)
+    into = [ln for k, (ln, b) in enumerate(sw) if b == wordb and sw[k - 1][1] == rowb][:4]
+    press = int(at * LPS)
+    ok = row[1] <= press <= into[2] + 2 if n == 1.5 else into[n] + 100 < press < row[n] - 100
+    return [] if ok else [f'the key at line {press}: words from {into}, back at {row}']
+
+
+# A new press ends the row's words, on both outputs, when the word it is in is over; one
+# between the passes, with the speaker's first.
+CHECKS.update({f'op-rowkey-{x}': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--kb', f'21:{t}:0.3'],
+                                  [op_rows('XL/XE', OPGOOD, {'PIA': cut}), ('fn', 12, functools.partial(op_press, n, t))])
+               for x, n, t, cut in (('tv1', 0, 3.35, 1), ('tv2', 1, 3.9, 2), ('between', 1.5, 4.24175, 3),
+                                    ('spk1', 2, 4.5, 3), ('spk2', 3, 5.0, 4))})
 CHECKS.update({'op-row-regs': (None, [], [('fn', 0, op_row_regs)]),
                'op-line-index': (None, [], [('fn', 0, op_line_index)]),
                'op-mach': (None, [], [('fn', 0, op_mach)]),
@@ -8443,7 +8469,7 @@ class WordRun:
         elif a == PBCTL:
             self.pbctl = v
         elif a == 0xD20F:
-            self.skctl = v
+            self.skctl, self.skw = v, self.skw + 1
         elif a not in (0xD400, 0xD208) and a not in self.OUTRULE:
             self.miss.add(f'a write of ${a:04X}')
 
@@ -8456,7 +8482,7 @@ class WordRun:
         from py65.devices.mpu6502 import MPU
         self.bank, self.keyat, self.aud, self.lines, self.miss = bank, keyat, [], [], set()
         self.spk, self.out, self.skctl, self.rnd = [], out, 3, 0
-        self.pbctl, self.keyreads, banks = 0x3C, 0, [bank]
+        self.pbctl, self.keyreads, self.skw, banks = 0x3C, 0, 0, [bank]
         m = self.mpu = MPU(memory=self, pc=0xA003)
         m.a, m.x, m.y, m.sp = entry, bank, y, s
         for _ in range(4_000_000):

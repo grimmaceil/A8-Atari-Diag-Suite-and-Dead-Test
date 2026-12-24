@@ -40,14 +40,10 @@
 ; the next (37 banks: under 1 ms), so a caller needs no table of banks or
 ; entries, which it couldn't index: A and X are all it has. Entry 0 is a
 ; word going on from the bank before. After the word: bank ROWB + the row,
-; A = RA_WORD, Y as it was; S is never touched, nor the PIA. A key that
-; stops the word makes Y's low four bits 1, the last place of the last pass:
-; the row's words are over. So a row bank, back from a word, asks in this
-; order (ruling OP-6): Y's low four bits all 1, the words are over (a key, or
-; the 8th word on the speaker: either way over); then the table's end (the
-; last column, or the next place reads 0): the pass is over; else, and only
-; then, Y steps. (The table alone, asked first, would say a shorter phrase
-; goes on after a key.)
+; A = RA_WORD, Y as it was; S is never touched, nor the PIA. No key is looked
+; at here and SKCTL is never written: the row bank asks whether POKEY is out,
+; puts the screen off and latches the keys before its first word, and looks
+; between two words (row.asm's RSAY, ruling OP-12).
 ;
 ; A bank's entries (XBANK keeps A: the entry's number; Y the phrase's next
 ; node, handed back untouched): a word's start (WSTART, then its pages), or
@@ -133,17 +129,13 @@ ww_l	sbc #1
 ; speaker's plays alone); there, POKEY's clocks as the samples need them
 ; (AUDCTL 0) and voice 1 volume-only at level 0. The speaker's pass needs
 ; none of it: its words come after POKEY's, the screen still off. With ROWB
-; a row's line may have been shown in between: WSTARTS puts it off again.
-.macro WSTARTS
-	.ifdef ROWB
-	lda #0
-	sta DMACTL
-	.endif
-.endm
+; the row bank has seen to the screen and to a POKEY that is out.
 .macro WSTART
+	.ifndef ROWB
 	ldx #0
 	stx DMACTL
 	P_POKEYOUT sp_back
+	.endif
 	lda #0
 	sta AUDCTL
 	lda #$10
@@ -168,7 +160,7 @@ ww_l	sbc #1
 ; and must be heard: with GTIA out (the over-voltage pattern's) CONSOL and
 ; TRIG0 read the bus, on a 400/800 START or fire down at random; since the
 ; flow-first plan's Task 12 a key stops a word only on SKSTAT's $FB, which
-; no bus gives, but this line still reads none.
+; no bus gives, but this line still reads none. And every row's page (ROWB).
 .macro WPAGE
 wp_t	= 5+[[wp_w/256]<>[[wp_w+4]/256]]	; (a turn of its wait: WWAIT)
 	ldx #:2
@@ -290,6 +282,18 @@ wp_n
 ; I-N1: node 1 doesn't say whose phrase it stopped, and the probe would
 ; take it into the PIA-good flow when an intermittent PIA passes it).
 ; Either pass's goes back to the show bank: node 1 ends the phrase there.
+	.ifdef ROWB
+sp_back	tya			; to the row's bank, Y as it is
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #ROWB
+	tax
+	lda #RA_WORD
+	jmp XBANK
+	.else
 sp_key	and #$0F
 	ora #$10
 sk_l	cmp #$10
@@ -304,21 +308,6 @@ sk_w	sta WSYNC
 	beq sk_l
 sp_kes	lda #0
 	sta CONSOL
-	.ifdef ROWB
-sk_x	tya			; the row's words are over: the last place of the
-	ora #$0F		; speaker's pass
-	tay
-sp_back	tya			; to the row's bank, Y as it is
-	lsr
-	lsr
-	lsr
-	lsr
-	clc
-	adc #ROWB
-	tax
-	lda #RA_WORD
-	jmp XBANK
-	.else
 sk_x	cpy #NPNODE		; (a ROM-phase node is below it: rid_speech_asm;
 	bcc sk_1		; SN_OV's word, no key's)
 	ldy #SN_KNP
