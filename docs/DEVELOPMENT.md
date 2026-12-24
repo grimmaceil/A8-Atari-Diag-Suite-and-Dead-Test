@@ -4500,6 +4500,15 @@ by running the probes, never by a remembered flag:
   `ramstate`, so a chip there would take test 1's verdict away). Cleared
   with the BSS page (the boot, `again`), left alone by `tomenu`, so the
   system banks read it.
+- Every way to the menu runs the probes, at one place, `no_os` in
+  `stage2.asm`: the RAM test's end, the test skipped (S, SELECT or left:
+  stage 1's `skipchk` by `entry2`, stage 2's `skip2` by `SKIPTO`), first or
+  from the menu's line 0, and the long memory test's way back (`BACKMK`).
+  With `SKIPRAM` set it goes on to `tomenu` with no summary. The GTIA probe
+  needs a text screen: on the long test's way back there was none yet, so
+  the cartridge looks at `SKIPRAM` at `rl_go`, after stage 2 has drawn its
+  own (`RAM TEST`). Up to v0.16.29 those ways left `CHIPBAD` 0: no line, and
+  the final "not complete".
 - The summary (`stage2.asm`) reads none of it (Mike, 2026-12-23: "The
   failures from the dead test shouldn't show up in the ram test in the
   diag suite but in the menu results!"): its rows, `FAILURES`, border and
@@ -4529,21 +4538,21 @@ by running the probes, never by a remembered flag:
   RAM rule reads `BADMASK+8` only, so it still passes, with its own tune.
 - The checks of this (`carttest.py`'s `rm-*`, `disktest.py`'s `rm-pia`,
   `found-*-pia-a0*`): a good machine, the PIA, POKEY, GTIA, GTIA and the
-  PIA, and GTIA with a bank bad. The checks below were written for the
-  summary as it was.
-- The checks (`deadtest.py`, call P3): `ho-gtiadead`, `ho-vctop128`,
+  PIA, and GTIA with a bank bad; `rm-skip*`: the ways with no summary.
+- The faults of the older checks (`deadtest.py`, call P3; what they expect
+  of the summary, line 0 and the final is still v0.16.29's, to be brought to
+  the above): `ho-gtiadead`, `ho-vctop128`,
   `ho-pokeydead`, `ho-nopokey` (the speaker's 11 beeps), `ho-t4dead`,
   `ho-pia-a1-30`, `ho-pia-a1h-30` (A1 letting go at 30 s, in the suite's
   RAM test: the fault core's codes 22 and 23), each with its `-xl` twin;
   `ho-xl-piaa0h` and `ho-piaa0h-800` (A0 at 1 from 20 s, after the pass's
-  own hand-over: with the PIA bad no press goes on, FX2); each: never
-  `ALL PASSED`, `RAM PASSED  <part> BAD`, red, the part's code counted by
-  `notecount()` (voice 1's notes: AUDC1's on-writes with AUDF1 as it is
-  then, `voice1()`, ruling R54, the start of the plan's `notes()`), never
-  the charge's first note. `ho-pia-a1-30-xl` also `FOUND: XL/XE` and
+  own hand-over: with the PIA bad no press goes on, FX2); the notes
+  counted by `notecount()` (voice 1's: AUDC1's on-writes with AUDF1 as it is
+  then, `voice1()`, ruling R54, the start of the plan's `notes()`).
+  `ho-pia-a1-30-xl` also `FOUND: XL/XE` and
   `TEST 1 PASS` (piachk wrote nothing). `ho-gtiadead-final` and `-xl`:
   measured presses on to the final: test 1's own pass tune, the results
-  page's line 0, the final a fault, `CHIPBAD` and `TEST` in BSS.
+  page, the final a fault, `CHIPBAD` and `TEST` in BSS.
   `ho-nopokey-noise-s1..6` (`BUS800`) and `ho-nopokey-xe-s1..6` (`XE3`):
   POKEY out on a random bus from just before `chipchk` (`sim.py
   --nopokeyat`, ruling R53: from power-on a random SKSTAT reads as S and
@@ -4557,17 +4566,11 @@ by running the probes, never by a remembered flag:
   `ho-nogtia-xl` (ruling R67, a cover): GTIA out from power-on on XL3's
   $FF bus, where the PAL gate passes ($FF reads as NTSC) and the 8
   collision reads decide: stage A's `R_ROMBAD` bit 2, a key at 20 s hands
-  over (CONSOL reads no key), `RAM PASSED  GTIA BAD`, GTIA's 7 long from
-  42.89 s, never AUDF1 81, `CHIPBAD` 4; no border or speaker assertions
-  (GTIA's writes are lost). Every
-  chip check also wants no green border in the code's round (C_GREEN $C8,
-  C_GFLASH $CC). `ho-t4pia` and `-xl`: two parts, `RAM PASSED  POKEY PIA
-  BAD`, `FAILURES: 2` and POKEY's code. `ho-ramgtia` and `-xl` (R57): a
-  bank bad and GTIA dead, walked to the results page: `RAM FAILED  GTIA
-  BAD`, the RAM's code before the chip's, the menu's `fail 2`, the
-  results page's `fail 2 GTIA BAD`; `ho-ramchips-row12` and `-xl`: banks
-  2 and 3 bad with GTIA and POKEY, line 0 full (`fail 2 3`), so the parts
-  on row 12 (`0 OTHER CHIPS     GTIA POKEY BAD`). `ho-none` and `-xl` (covers): `ALL
+  over (CONSOL reads no key), `CHIPBAD` 4; no border or speaker assertions
+  (GTIA's writes are lost). `ho-t4pia` and `-xl`: two parts, POKEY and the
+  PIA. `ho-ramgtia` and `-xl`: a bank bad and GTIA dead, walked to the
+  results page; `ho-ramchips-row12` and `-xl`: banks
+  2 and 3 bad with GTIA and POKEY. `ho-none` and `-xl` (covers): `ALL
   PASSED` and the summary's own charge (T to T + 1.5 s). `self-poke-chip`:
   a byte of the chips' bank's font copy changed, test 1's self-check
   fails. The simulator's collisions read PF2 ($04), as both GTIA models
@@ -4660,16 +4663,13 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   are about the RAM and stay, now on the cartridge too (`RAMPIA` is
   `PIACHK`): its summary would otherwise say `ALL PASSED` with bank 4 not
   read. The boot disk's long memory test, back to the menu, is the RAM's
-  alone too (`tape2`'s `PIAFLT`: `PIACHK` without `CART`). The next two
-  points tell what was built first, for every format with `PIACHK`.
+  alone too (`tape2`'s `PIAFLT`: `PIACHK` without `CART`).
 - **The result** (the whole-D3 review's rulings R65, R66; G10, fs rule
-  T5). `stage2.asm`'s `RAMPIA` (`PIACHK` without `CHIPCK`: the tapes' and
-  the boot disk's RAM tests; on the cartridge the chip probes name the
-  PIA in `CHIPBAD`). With `PIABAD`: `fin` goes to `report` (red, the
+  T5). `diag-16k-01-ram` with `PIABAD`: `fin` goes to `report` (red, the
   doom; the tapes' reporter has codes for the RAM only, so no part's code
   follows) and the summary's row 16 says `RAM PASSED  PIA BAD`, never
-  `ALL PASSED` (`FAILURES` counts the PIA, as the cartridge's chips are
-  counted). With `OSRAM` 3 (bank 4 `NOT CHECKED`): row 16 says
+  `ALL PASSED` (`FAILURES` counts the PIA). Every format with `RAMPIA`,
+  with `OSRAM` 3 (bank 4 `NOT CHECKED`): row 16 says
   `RAM PASSED  BANK 4 NOT CHECKED (PIA)` (and the next tape where
   `CARTIN`'s notice names it, the 16k tape: `su_nx`), never `ALL PASSED`,
   and `fin` goes to `notdone`: the system tests' `partial` (steady yellow,
@@ -4678,27 +4678,19 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   with the menu next (`GOMENU`) on by itself after `AUTON`'s three rounds,
   as `pass` does; not `cartend`, whose white and typing mean a cartridge
   in the way. The system's `final` (`common.asm`, `PIACHK` without `ROM`)
-  takes `PIABAD` as a fault; `L0PART` (the cartridge's `CHIPBAD`, or a
-  tape's or a disk's `PIABAD`) gives the menu's line 0 `FAIL` and, with
-  `PIABAD`, the results page's line 0 `PIA BAD` in place of `PASS`. Room:
-  every stage 2 one page longer (`diag-16k-01-ram`'s to $2300, the 32k+
-  tape's to $2500, the boot disk's RAM16 to $2700), `diag-16k-02-system`
-  1,735 bytes free, the 32k+ tape 13,137, the boot disk's ROM piece 14; the
-  cartridge and the standalone byte-identical. Checks (`carttest.py`):
-  `found-xl-pia-a0` and `found-800-pia-a0` also want
-  `RAM PASSED  PIA BAD`, `FAILURES: 1`,
-  never `ALL PASSED`,
-  red at the summary, never green or AUDF1 81 after it; their `-final`
-  twins press on (START at 45 s, 8 at 52 s: the menu's `fail`, the
-  results page's `0 RAM, BANKS      PIA BAD`, the final red with the
+  takes `PIABAD` as a fault. Checks (`carttest.py`): `found-16k-pia-a0`
+  (the 16k tape's summary); `found-xl-pia-a0` and `found-800-pia-a0` (the
+  32k+ tape's: `ALL PASSED`, `FAILURES: 0`, green, never red); their
+  `-final` twins press on (START at 45 s, 8 at 52 s: line 0 `PASS` and
+  `CHIPS             PIA BAD` on both pages, the final red with the
   doom); `t1-32k-xl-pia-a1h-8` (the 32K tape, A1 at 1 from 8 s: bank 4
   `NOT CHECKED`, the notice, yellow, and notdone's chirp, AUDF1 80 at
   15.41 s, so a silent hold fails; never red, green or the charge, test
   1 after it by itself; since the signals' Task 13 its sound is the
-  notice, by `notes()`). All RED on 0ca65d3's build.
+  notice, by `notes()`).
 - **The long memory test** (D3 Task 12b, ruling R72; G10): `tape2` with
-  `PIACHK` (`diag-16k-memtest`, its disks, the boot disk's `disk-mem`;
-  not the cartridge's, which has no `PIACHK`: R63). `PIABAD` makes its
+  `PIAFLT` (`diag-16k-memtest`, its disks; not the boot disk's `disk-mem`,
+  above, nor the cartridge's, which has no `PIACHK`: R63). `PIABAD` makes its
   result a fault; the passes and the log are as before.
   `logpass`'s `lc_set` (also `mtinit`'s first border) gives `BCOL` red
   with `PIABAD` whatever the log says, so never green. `endpass`'s pulse

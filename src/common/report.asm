@@ -346,8 +346,7 @@ rp_dm	ldx RCNT
 ; v0.16's codes (V16CODES: no room for the new): for each bad bank, A =
 ; the bank's number (long; the system tests one long, at the ROM's or the
 ; RAM's pitch), then for each bad bit, B = its number 1-8 (short), each
-; group 0.8 s after the 0.2, then the closer; the chips' as a ninth bank,
-; ANTIC and GTIA 7 long, POKEY 6, the PIA 4, one short, no marker.
+; group 0.8 s after the 0.2, then the closer.
 rp_banks lda #1
 	sta RBANK
 rp_bank	ldx RBANK

@@ -2290,7 +2290,9 @@ DEAD TEST         POKEY PIA BAD
 With none bad there is no such line. The final result is then a fault,
 with the first bad chip's code (see [The beep code](#the-beep-code));
 test 1 still passes on its own (or isn't judged after a RAM fault, as
-always). The check runs from a bank of
+always). The check runs too when the RAM test is skipped, and on the way
+back from the long memory test, so the line is there then as well. It runs
+from a bank of
 the cartridge's own; it takes about 0.15 s. The tapes and
 the disks have no chip check after their RAM test: the boot disk and the
 32k+ tape show what their PIA check at the boot found on the same line,

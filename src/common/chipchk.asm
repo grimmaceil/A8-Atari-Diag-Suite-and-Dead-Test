@@ -4,7 +4,8 @@
 ; probes, never by a remembered flag). In test 2's bank (system/main.asm's
 ; CHIPIN: ruling R58 moved it out of bank 0, the bank-budget study's BB1
 ; into that bank), which bank 0's stage 2 (tape1/stage2.asm) calls after the
-; RAM test's last bank, before its summary (the RAM's alone: the parts found
+; RAM test's last bank, or once it is skipped or the long test comes back,
+; before the summary or the menu (the summary's the RAM's alone: the parts found
 ; bad, CHIPBAD, are for the menu's and the results' line and the final).
 ; Stage A's checks (deadtest/chips.asm), with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155

@@ -18,7 +18,9 @@ name, and every screen shows it at the right of the title bar.
     - The menu and the results page have a line under the tests,
       `DEAD TEST         GTIA BAD` (every bad chip named), and on the boot
       disk and the 32k+ tape `CHIPS             PIA BAD`; with none bad, no
-      line.
+      line. The cartridge checks the chips on every way to the menu: with
+      the RAM test skipped and back from the long memory test too (before,
+      nothing named the chip then, and the final wasn't a fault).
     - The final result is still a fault; on the cartridge it now plays the
       bad chip's code, which the RAM summary played before.
     - The cartridge's summary says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`,

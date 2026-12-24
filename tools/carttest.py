@@ -1686,6 +1686,46 @@ CHECKS = {
                 (77, 82, '0 RAM, BANKS      fail 2'), (77, 82, '12|DEAD TEST         GTIA BAD'),
                 ('ev', 76, 83, 0xD01A, 0x34, 'min', 1), ('ev', 39.9, 83, 0xD200, 81, 'max', 0),
                 notes(76, round(78 + notes_span(RMFINAL), 2), RMFINAL, quiet=True)]),
+    # ... and with no summary (the review's I1): every way to the menu probes
+    # the chips (stage2.asm's no_os). GTIA dead, the chip that needs a text
+    # screen: S in stage 1's march at 26 s (rm-skip) and, on XL3, in stage 2's
+    # under-the-OS test (rm-skip-xl), test 1 next, START the menu, 8 the
+    # results; the RAM test again from the menu (0) and S in it
+    # (rm-skip-again); the long memory test (9), stopped after its first
+    # pass, and back (rm-skip-long). Line 0 SKIPPED, the chip's line, the
+    # final a fault with GTIA's code. rm-skip-good: no fault: no line, the
+    # final "not complete" (yellow, the notice), as before. 167197a: no line
+    # and that final with GTIA dead too
+    **{f'rm-skip{c}': ('diag-cart-8mbit.car', m + ['--kb', kb, '--con', con],
+                       [(k8 - 3, k8 - 0.5, ' 0 RAM              SKIPPED'),
+                        (k8 + 0.5, k8 + 6, '0 RAM, BANKS      SKIPPED')]
+                       + ([(k8 - 3, k8 - 0.5, '15|DEAD TEST         GTIA BAD'),
+                           (k8 + 0.5, k8 + 6, '12|DEAD TEST         GTIA BAD'),
+                           ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1), ('ev', k8, k8 + 7, 0xD01A, 0x1C, 'max', 0),
+                           notes(k8, round(k8 + 2 + sig_span(29, 'suite'), 2), sig_notes(29, 'suite'), quiet=True)]
+                          if c != '-good' else
+                          [(k8 - 3, k8 + 6, '!DEAD TEST'), (k8 - 3, k8 + 6, '! BAD'),
+                           ('ev', k8, k8 + 7, 0xD01A, 0x34, 'max', 0), ('ev', k8, k8 + 7, 0xD01A, 0x1C, 'min', 1),
+                           notes(k8, k8 + 5, sig_notes(7), quiet=True)]))
+       for c, m, kb, con, k8 in (
+           ('', ['--gtiadead'], '21:20:0.2,3E:26:0.2,35:62:0.2', 'START:57', 62),
+           ('-xl', XL3 + ['--gtiadead'], '21:20:0.2,3E:36:0.2,35:82:0.2', 'START:77', 82),
+           ('-again', ['--gtiadead'], '21:20:0.2,32:70:0.2,3E:74:0.2,35:80:0.2', 'START:38,START:66.4', 80),
+           ('-good', [], GO8M_KEY + ',3E:24:0.2,35:62:0.2', 'START:57', 62))},
+    'rm-skip-long': ('diag-cart-8mbit.car',
+                     ['--gtiadead', '--kb', '21:20:0.2,30:70:0.2,21:90:0.2,21:112:0.2,35:120:0.2',
+                      '--con', 'START:38,START:66.4'],
+                     [(90, 112, 'END AFTER PASS'), (106, 112, '##summary#'),
+                      (117, 119.5, '15|DEAD TEST         GTIA BAD'), (120.5, 126, '12|DEAD TEST         GTIA BAD'),
+                      ('ev', 120, 127, 0xD01A, 0x34, 'min', 1), ('ev', 120, 127, 0xD01A, 0x1C, 'max', 0)]),
+    # ... and a good machine back from it: no line. (The probes ahead of stage
+    # 2's screen, a mutant: DEAD TEST  GTIA BAD, as no screen is up there)
+    'rm-skip-long-good': ('diag-cart-8mbit.car',
+                          ['--kb', GO8M_KEY + ',30:70:0.2,21:90:0.2,21:112:0.2,35:120:0.2',
+                           '--con', 'START:38,START:66.4'],
+                          [(90, 112, 'END AFTER PASS'), (117, 119.5, ' 0 RAM              SKIPPED'),
+                           (117, 126, '!DEAD TEST'), ('ev', 120, 127, 0xD01A, 0x34, 'max', 0),
+                           ('ev', 120, 127, 0xD01A, 0x1C, 'min', 1)]),
     'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'FOUND: XL/XE')]),
     'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, 'FOUND: 400/800')]),
 

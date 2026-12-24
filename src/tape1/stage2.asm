@@ -9,7 +9,8 @@
 ;   130XE banks     the four extended 16K banks, as banks 5-8
 ;   the chips       the cartridge (ROM): the dead test's quick probes again
 ;                   (common/chipchk.asm, in test 2's bank: D3's FX5), into
-;                   CHIPBAD
+;                   CHIPBAD; the RAM test skipped too, and the long test's
+;                   way back: every way to the menu passes no_os
 ;   summary         every test on the tape, with the first failure's detail
 ;
 ; Then the final code: the loader area counts as bank 1 for the beeps.
@@ -55,7 +56,7 @@ CARTRAM	= 1
 	.endif
 	.ifdef ROM		; S skips the RAM test (as stage 1): on to the
 SKIPKEY	= 1			; system tests (tomenu; the 32k+ image: SYS32)
-SKIPTO	= tomenu
+SKIPTO	= no_os			; (the chips' probes first, then tomenu)
 	.elseif .def ONE32
 SKIPKEY	= 1
 SKIPTO	= SYS32+6
@@ -172,10 +173,12 @@ e2_ok
 	lda #0			; this stage's result is the tape's last
 	sta CONTVEC+1
 	.ifdef SKIPKEY		; S in stage 1: no RAM test, on to the tests
+	.ifndef ROM		; (the cartridge: below, at rl_go)
 	lda SKIPRAM
 	beq noskip
 	jmp SKIPTO
 noskip
+	.endif
 	.endif
 
 	.ifdef NOCRUMB		; testing: yellow, or the RAM test's crumb (it
@@ -202,7 +205,11 @@ noskip
 ; Relocate test: the area stage 1 ran from. Errors are charged to the loader
 ; area's own entry, so the summary can tell it apart from the rest of bank 1.
 	.ifdef ROM
-rl_go				; (in ROM: no loader area to test)
+rl_go	lda SKIPRAM		; (in ROM: no loader area to test.) S in stage 1,
+	bne no_os		; or back from the long test: straight to the
+				; chips' probes, with this screen up, whose title
+				; bar GTIA's needs (the long test's way back has
+				; none before it)
 	.elseif .def ONE16
 rl_go	ldx #0			; the page and NOT tests into low RAM
 rl_cp	lda pgsrc,x
@@ -302,7 +309,11 @@ no_os
 	.ifdef ROM		; the chips again, as the dead test probes them
 	jsr chips		; (Mike's A 4: a key still goes on past a chip
 	sta CHIPBAD		; it called bad), for the menu's and the results'
-	.endif			; line (chipln) and the final: not this summary's
+	lda SKIPRAM		; line (chipln) and the final: not this summary's
+	beq ch_ok		; (skipped: no summary)
+	jmp tomenu
+ch_ok
+	.endif
 	.ifdef GOMENU		; the ROM test (or the menu) follows: the code
 	lda #3			; three times, then on by itself, for someone
 	sta AUTON		; who walked away (a press stops the count)
