@@ -130,6 +130,7 @@ import suitepool   # noqa: E402
 from mkromid import chipline, line   # noqa: E402
 from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 (Task D2)
 import mkdtext   # noqa: E402 (text.txt's lines: Task D4's keys rows)
+import mkrows   # noqa: E402 (the one page's table: the one-page plan's Task 1)
 from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
 from carttest import writes   # noqa: E402 (the shared helper)
 from carttest import GO8M, GO8M_KEY, T_GO   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
@@ -7889,9 +7890,122 @@ KNOWN_GAPS = {
     # two-alone-final, -xl. Task 18 cured them: every test's own wait ends by
     # an input the fault leaves, else NOIN, and a test whose part is out is
     # NOT TESTED.)
+    # (The one-page plan's Task 1: the new page's words with no recording yet.)
+    'op-words-recorded': ('one-page Task 2', 'its new words are not recorded yet',
+                          ['no recording: cant_test', 'no recording: os', 'no recording: self_test']),
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
+
+
+# The one page (docs/superpowers/plans/2026-12-24-one-page.md, Task 1): the table
+# every page and phrase is made from, src/deadtest/rows.txt, by tools/mkrows.py
+OPPLAN = carttest.ROOT / 'docs' / 'superpowers' / 'plans' / '2026-12-24-one-page.md'
+OP8 = {**dict.fromkeys(('PIA', 'ZP', 'STACK', 'B1', 'B2', 'B3', 'ANTIC', 'GTIA', 'POKEY'), 'OK'),
+       'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2'}           # a good 400/800, OS rev B NTSC
+OPX = {**{k: v for k, v in OP8.items() if k not in ('OD8', 'OE0', 'OF0')}, 'XOS': 'K1', 'SELF': 'OK'}
+OPSIX = (('XL/XE', OPX), ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT'}),   # the plan's six cases
+         ('XL/XE', {**OPX, 'POKEY': 'GONE'}), ('400/800', {'B2': 'NORAM'}),
+         ('400/800', {**OP8, 'B2': 1 << 3}), ('400/800', {**OP8, 'OE0': 'GONE'}))
+OPFOUR = re.compile(r"OK(   \S.*)?|BAD: \S.*|NONE|CAN'T TEST: (PIA|ANTIC) BAD")
+
+
+def op_plan():
+    """The plan's six pages as it draws them, three side by side, each made 24
+    lines (its one blank above the keys is rows 15-21) with this version."""
+    pages, v = [], f"V{mkrows.table()['version']}"
+    for block in OPPLAN.read_text(encoding='utf-8').split('```\n')[1:4:2]:
+        rows = block.splitlines()
+        cuts = [0] + [m.end() + 1 for m in re.finditer(r'\+', rows[1])] + [999]
+        for a, b in zip(cuts, cuts[1:]):
+            p = [re.sub(r'V0\.16\.xx *', lambda m: v.ljust(len(m[0])), r[a:b - 2]).rstrip() for r in rows[2:]]
+            pages.append(p[:15] + [''] * 7 + p[16:])
+    return pages
+
+
+def op_page_text(screens, events, out):
+    """The plan's six pages letter for letter; every line any result makes within
+    40 columns, its result one of the four; a RAM row's every set of bad bits
+    named bit by bit; every result number fits S beside its no-store bit."""
+    miss = []
+    for n, (want, (m, res)) in enumerate(zip(op_plan(), OPSIX, strict=True), 1):
+        got = mkrows.page(m, res)
+        miss += [f'page {n}: {len(got)} lines'] * (len(got) != 24)
+        miss += [f'page {n} row {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(got, want)) if g != w]
+    for m, good in (('400/800', OP8), ('XL/XE', OPX)):
+        miss += [f'{m}: {ln!r}: {len(ln)} columns' for ln in mkrows.page(m, {}) if len(ln) > 40]
+        for r in mkrows.table()['rows']:
+            for sym, (num, text, _) in r['results'].items() if m in r['on'] else ():
+                p = mkrows.page(m, {**good, r['sym']: sym})
+                miss += [f"{m} {r['sym']} {sym}: {ln!r}: {len(ln)} columns" for ln in p if len(ln) > 40]
+                if p[r['line']][11:] != text or not OPFOUR.fullmatch(text):
+                    miss.append(f"{m} {r['sym']} {sym}: {p[r['line']]!r}")
+                if num > 127 or (num >= mkrows.BAD) != text.startswith('BAD: '):
+                    miss.append(f"{m} {r['sym']} {sym}: number {num}")
+    for row in ('ZP', 'STACK', 'B1', 'B2', 'B3'):
+        for mask in range(1, 255):
+            bits = [str(b) for b in range(8) if mask >> b & 1]
+            ln = mkrows.page('XL/XE', {**OPX, row: mask})[mkrows.row(row)['line']]
+            if ln[11:] != f"BAD: BIT{'S' * (len(bits) > 1)} {' '.join(bits)}":
+                miss.append(f'{row} mask ${mask:02X}: {ln!r}')
+    # the verdict and the keys: two unrelated parts, one part on two rows, bank 1
+    for m, res, row, want in (
+            ('XL/XE', {}, 1, 'TESTING'),
+            ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE'}, 1, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
+            ('XL/XE', {**OPX, 'B2': 1, 'ANTIC': 'VCOUNT'}, 1, 'FAULT: BANK 2'),
+            ('400/800', {**OP8, 'OE0': 'SWAP2', 'OF0': 'SWAP2', 'GTIA': 'PAL'}, 1, 'FAULT: OS $E000'),
+            ('400/800', {**OP8, 'OE0': 'UNSTABLE', 'GTIA': 'PAL'}, 1, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
+            ('400/800', {**OP8, 'B2': 'NONE', 'B3': 'NONE'}, 1, 'PASS'),
+            ('400/800', {**OP8, 'ZP': 4, 'B1': 4}, 22, 'NO GO ON: BANK 1 BAD'),
+            ('400/800', {**OP8, 'STACK': 4}, 22, 'NO GO ON: STACK BAD')):
+        got = mkrows.page(m, res)[row]
+        miss += [f'{m} {res}: {got!r}, not {want!r}'] * (got != want)
+    return miss
+
+
+def op_page_words(screens, events, out):
+    """All good is "dead test pass" alone; any fault every row once, in the
+    page's order, pass or bad (many faults: the power supply first); the bad
+    bits by number, up to three and a 4-bit-wide chip's four; every phrase 8
+    words or fewer (Y's three bits)."""
+    miss = []
+    b3 = ['bank', 'd3', 'pass']
+    for m, res, want in (
+            ('XL/XE', OPX, [['dead_test', 'pass']]), ('400/800', OP8, [['dead_test', 'pass']]),
+            ('XL/XE', {}, []), ('400/800', {'B2': 'NORAM'}, [['bank', 'd2', 'bad', 'no_ram']]),
+            ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT', 'B2': 0b100101},
+             [['check_supply'], ['pia', 'bad', 'not_there'], ['zero_page', 'pass'], ['stack', 'pass'],
+              ['bank', 'd1', 'pass'], ['bank', 'd2', 'bad', 'bit', 'd0', 'd2', 'd5'], b3, ['os', 'pass'],
+              ['self_test', 'cant_test'], ['antic', 'pass'], ['gtia', 'pass'], ['pokey', 'pass']]),
+            ('400/800', {**OP8, 'B2': 0xF0, 'OE0': 'BIT6'},
+             [['pia', 'pass'], ['zero_page', 'pass'], ['stack', 'pass'], ['bank', 'd1', 'pass'],
+              ['bank', 'd2', 'bad', 'bit', 'd4', 'd5', 'd6', 'd7'], b3, ['os', 'd', 'pass'],
+              ['os', 'e', 'bad', 'bit', 'd6'], ['os', 'f', 'pass'], ['antic', 'pass'], ['gtia', 'pass'],
+              ['pokey', 'pass']])):
+        got = mkrows.words(m, res)
+        miss += [f'{m} {res}: {got}, not {want}'] * (got != want)
+    for r in mkrows.table()['rows']:
+        for sym, (num, text, ws) in r['results'].items():
+            head = {'O': 'pass', 'B': 'bad', 'N': 'no_ram', 'C': 'cant_test'}[text[0]]
+            if len(ws) > 8 or head not in ws:
+                miss.append(f"{r['sym']} {sym}: {ws}")
+            # the number alone picks the words (the no-store S holds no more)
+            if any(w != ws for n, _, w in r['results'].values() if n == num):
+                miss.append(f"{r['sym']} number {num}: two phrases")
+    return miss
+
+
+def op_words_recorded(screens, events, out):
+    """Every word the page can say is in words.txt with its .bin; each missing
+    one is a miss by name (KNOWN_GAPS until the one-page plan's Task 2)."""
+    listed = {ln.split(':')[0].strip() for ln in lines_of(WORDDIR / 'words.txt') if ln[:1] != '#'}
+    return [f'no recording: {w}' for w in sorted(mkrows.table()['words'])
+            if w not in listed or not (WORDDIR / f'{w}.bin').exists()]
+
+
+CHECKS.update({'op-page-text': (None, [], [('fn', 0, op_page_text)]),
+               'op-page-words': (None, [], [('fn', 0, op_page_words)]),
+               'op-words-recorded': (None, [], [('fn', 0, op_words_recorded)])})
 
 
 PAGE = 512              # a word's samples: whole pages of this many
@@ -11569,8 +11683,8 @@ def static_known_gaps():
     import contextlib
     import io
     bad = [f'{n}: not a check' for n in KNOWN_GAPS if n not in CHECKS]
-    bad += [f'{n}: names no cure by Task 8, 9, 11, 13, 15 or 18 ({e[0]!r})'
-            for n, e in KNOWN_GAPS.items() if not re.search(r'\bTask (8|9|11|13|15|18)\b', e[0])]
+    bad += [f'{n}: names no cure by Task 8, 9, 11, 13, 15, 18 or a one-page task ({e[0]!r})'
+            for n, e in KNOWN_GAPS.items() if not re.search(r'\bTask (8|9|11|13|15|18)\b|one-page Task \d', e[0])]
     ok, no = (None, [], [('fn', 0, gap_pass)]), (None, [], [('fn', 0, gap_fail)])
     gaps = {'g-pass': ('Task 9', 'test'), 'g-fail': ('Task 9', 'test'),
             'g-only': ('Task 9', 'test', ['a miss']), 'g-beyond': ('Task 9', 'test', ['b miss'])}
@@ -11587,7 +11701,7 @@ def static_known_gaps():
         if got != want or not buf.getvalue().startswith(head):
             bad.append(f'{name} ({"listed" if gapped else "not listed"}): counted {got}, '
                        f'not {want}; {buf.getvalue().splitlines()[0]!r}')
-    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9, 11, 13, 15 or 18; a known gap '
+    print(f'the known gaps: {len(KNOWN_GAPS)}, each a check cured by Task 8, 9, 11, 13, 15, 18 or a one-page task; a known gap '
           f'that PASSes a FAIL, one that FAILs KNOWN GAP (not counted), a miss beyond its '
           f'only misses a FAIL, any other check as it is: {"PASS" if not bad else "FAIL"}')
     for m in bad:

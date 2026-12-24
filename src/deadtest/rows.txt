@@ -1,0 +1,84 @@
+# The one page: every row, result, word and colour of the dead test
+# (docs/superpowers/plans/2026-12-24-one-page.md). tools/mkrows.py makes
+# build/rows.asm (the banks') and build/rows.json (the checks' pages and
+# words) from it on every build. When a case doesn't fit, change this table:
+# never a route, a screen or a word of its own for one fault.
+# Columns are split by |; # starts a comment line.
+
+[rows]
+# In the page's order: the row's number (ROW_<SYM>, 0-13) is its place here.
+# MACHINE 800, XL or both; LINE 0-23, a part on the same one on every
+# machine; WORDS words.txt's; PART what counts as one part for "many faults"
+# (over-voltage: ANTIC refreshes the RAM, so one with it; an OS chip only
+# where it reads UNSTABLE, as another set's chip is no supply fault);
+# RESULTS the [results] kind, or @ and romtext.txt's turn: that read's own;
+# NEEDS the part whose fault can look like this row's: its CAN'T TEST (bank
+# 2's and the OS's on an XL/XE only, where the PIA switches them).
+# SYM  | MACHINE | LINE | NAME      | WORDS     | PART  | RESULTS | NEEDS
+PIA    | both    | 3    | PIA       | pia       | PIA   | PIA     |
+ZP     | both    | 4    | ZERO PAGE | zero_page | RAM   | RAM     |
+STACK  | both    | 5    | STACK     | stack     | RAM   | RAM     |
+B1     | both    | 6    | BANK 1    | bank d1   | RAM   | RAM     |
+B2     | both    | 7    | BANK 2    | bank d2   | RAM   | RAM     | PIA
+B3     | both    | 8    | BANK 3    | bank d3   | RAM   | RAM     |
+OD8    | 800     | 9    | OS $D800  | os d      | OS    | @OD8    |
+OE0    | 800     | 10   | OS $E000  | os e      | OS    | @OE0    |
+OF0    | 800     | 11   | OS $F000  | os f      | OS    | @OF0    |
+XOS    | XL      | 9    | OS        | os        | OS    | @XC0    | PIA
+SELF   | XL      | 10   | SELF-TEST | self_test | OS    | SELF    | PIA
+ANTIC  | both    | 12   | ANTIC     | antic     | RAM   | ANTIC   |
+GTIA   | both    | 13   | GTIA      | gtia      | GTIA  | GTIA    | ANTIC
+POKEY  | both    | 14   | POKEY     | pokey     | POKEY | POKEY   |
+
+[verdicts]
+# Rows 14 and 15: no line of their own, a phrase each: the good round's, and
+# before the rows of a round with many faults.
+GOOD   | dead_test pass
+SUPPLY | check_supply
+
+[results]
+# KIND a row's RESULTS, or one row's SYM (that row's alone). TEXT is one of
+# four: OK, BAD: <what>, NONE (not fitted, no fault), CAN'T TEST: <part> BAD
+# (made from NEEDS). OK, and OK's word pass, is every kind's here; an OS
+# row's is its known OS's name.
+# Made by mkrows.py: a RAM row's bad bits (BAD: BITS 0 2 5, from the mask);
+# POKEY's parts (mkromid.py's pokey_text); an OS row's from its turn in
+# romtext.txt, in the reads' own order.
+# KIND | SYM    | TEXT                 | WORDS
+PIA    | GONE   | BAD: NOT THERE       | bad not_there
+PIA    | SELECT | BAD: REGISTER SELECT | bad
+PIA    | REGS   | BAD: REGISTERS       | bad
+RAM    | NORAM  | BAD: NO RAM          | bad no_ram
+B1     | 8K     | OK   8K              | pass
+B2     | NONE   | NONE                 | no_ram
+B3     | NONE   | NONE                 | no_ram
+SELF   | GONE   | BAD: NOT THERE       | bad not_there
+SELF   | UNKNOWN | BAD: UNKNOWN        | bad unknown
+ANTIC  | VCOUNT | BAD: VCOUNT          | bad
+GTIA   | PAL    | BAD: PAL FLAG        | bad
+GTIA   | COLL   | BAD: COLLISIONS      | bad
+
+[lines]
+# Row 0, the machine at column 31; row 1, the verdict ({} the first bad row's
+# name; NORAM with no store, which can keep no name); rows 22 and 23, the keys
+# (NOGO for GO where bank 1, or its zero page or stack, is bad: the suite
+# can't run; {} which).
+TITLE   | DEAD TEST V{}
+TESTING | TESTING
+PASS    | PASS
+FAULT   | FAULT: {}
+MANY    | MANY FAULTS: CHECK THE POWER SUPPLY
+NORAM   | FAULT: RAM
+GO      | SPACE/START/>=GO ON
+NOGO    | NO GO ON: {} BAD
+TONES   | T/SELECT=TONES  F/OPTION=FLASH
+
+[colours]
+# A row's background (COLPF2), one colour a result, each dark enough for the
+# letters' brightness, $0C (so CAN'T TEST is a dark yellow). The verdict's is OK's or BAD's; TEXT is the title's,
+# the keys', a blank row's and a row's with no result yet.
+OK      | $C8
+BAD     | $34
+NONE    | $04
+CANT    | $14
+TEXT    | $00

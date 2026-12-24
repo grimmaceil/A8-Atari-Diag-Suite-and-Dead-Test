@@ -47,6 +47,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
+import mkrows                       # noqa: E402  (the one page's table: rows.txt)
 import mkrread                      # noqa: E402
 from mkrread import U1, U2, End, Go     # noqa: E402
 from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS, CHIP_TURNS   # noqa: E402  (the ROM phase's
@@ -2461,6 +2462,7 @@ def make(a):
     SIGNAL_ARGS.extend((['--signals', a.signals] if a.signals else [])
                        + [x for s in a.signal or () for x in ('--signal', s)])
     signals()                           # the tone tables (and the checks' expectations)
+    mkrows.make(VERSION, word_names())  # the one page's (nothing includes build/rows.asm yet)
     hello_pak()                         # (the tapes' hello.asm includes it)
     low_block()                         # (the 8K tapes' start parts include it)
     cas = []
