@@ -72,6 +72,9 @@ QUICKSCR = 1			; display.asm: quick screen-block test
 RESTART	= 1			; report.asm: the end waits for START (see final)
 SYSCODES = 1			; report.asm: beep codes for the ROMs (test 1) and
 				; the RAM (index 8) only, each with its own tones
+	.ifdef ROM		; report.asm: the final plays the first bad chip's
+CHIPCK	= 1			; code too (CHIPBAD, bank 0's probes')
+	.endif
 	.ifdef CHAIN		; common.asm: the RAM's result is here too, as
 RAM8	= 1			; test 0 (kept at index 8)
 	.elseif .def ROM

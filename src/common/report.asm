@@ -44,8 +44,8 @@ RPAUTO	= 1			; cartridge's banks, a tape's, a disk's pieces):
 ; RPNOTE: the notice ("not complete", defs.asm's NOTICE: T_N1-T_N3) is in
 ; the tone table, for the image's not-complete results: the system tests'
 ; partial (system/common.asm: final's, where final is in this image or
-; piece, and test 1's own, RAMRULE) and stage 2's notdone (RAMPIA: a tape's
-; or disk's RAM test with the boot's PIA check). NONOTE (build.py: an image
+; piece, and test 1's own, RAMRULE) and stage 2's notdone (RAMPIA: a RAM
+; test with the boot's PIA check). NONOTE (build.py: an image
 ; with no room for it) keeps v0.16's start-up chirp there, and the table
 ; without them; so does the alternate notcomplete.v16 (signals.txt,
 ; SG_NOTCOMPLETE_V16: v0.16's sound put back by build.py's switch).
@@ -54,10 +54,8 @@ RPAUTO	= 1			; cartridge's banks, a tape's, a disk's pieces):
 	.ifdef SHLIB		; (one copy for every part of the image)
 	.ifdef ONE32		; the 32k+ tape's system tests: partial
 RPNOTE	= 1
-	.elseif .def PIACHK	; stage 2's notdone (not the cartridge: its
-	.ifndef ROM		; chip probes name the PIA)
+	.elseif .def PIACHK	; stage 2's notdone
 RPNOTE	= 1
-	.endif
 	.endif
 	.elseif .def SYSCODES	; the system tests: partial, where it is in
 	.ifndef XFINAL		; this program (system/common.asm's HASPART:
@@ -291,9 +289,10 @@ tn_x	jmp (RET1)
 ;   short, at the ROM test's tones (row 30: two, as its items aren't the
 ;   OS chip's parts, row 25's one); the final's each bad bank: its number
 ;   long, no short (row 31);
-;   CHIPCK (the cartridge's RAM program: its chip probes after the RAM
-;   test, chipchk.asm, in CHIPBAD): after the banks, as a ninth, the first
-;   bad part's code as the dead test plays it, at the ROM test's tones:
+;   CHIPCK (the cartridge's system banks: the chips its probes found bad
+;   after the RAM test, chipchk.asm, in CHIPBAD): in the final only (TEST
+;   8), after the banks, as a ninth, the first bad part's code as the dead
+;   test plays it, at the ROM test's tones:
 ;   the marker, 4 long for the PIA, 4+2 POKEY, 4+3 ANTIC and GTIA, one
 ;   short, GTIA's two (rows 26-29).
 ;   Between rounds the border holds steady red for 3 s.
@@ -426,31 +425,7 @@ rp_nobit inc RBIT
 rp_next	inc RBANK
 	lda RBANK
 	cmp #9			; banks 1-8
-	.ifdef CHIPCK
-	bcc rp_nb
-	bne rp_wait		; (10: past the chips)
-	lda CHIPBAD		; 9: the chips the RAM test's probes found bad
-	beq rp_wait		; (chipchk), the first in the tree's order:
-	ldx #7			; ANTIC, GTIA 7 long, POKEY 6, the PIA 4
-	lsr			; (bit 0: none)
-	lsr
-	bcs rp_cn
-	lsr
-	bcs rp_cn
-	ldx #6
-	lsr
-	bcs rp_cn
-	ldx #4
-rp_cn	stx RCNT
-	lda #T_RLONG
-	sta RTONE
-	lda #1			; then one short
-	sta RMASK
-	jmp rp_along
-rp_nb
-	.else
 	beq rp_wait
-	.endif
 	jmp rp_bank
 	.elseif .not .def RPDOOM
 rp_banks lda #0
@@ -594,8 +569,11 @@ rp_next	inc RBANK
 	.ifdef CHIPCK
 	bcc rp_nb
 	bne rp_x		; (10: past the chips)
-	lda CHIPBAD		; 9: the chips the RAM test's probes found bad
-	beq rp_x		; (chipchk): one item, the first's
+	lda TEST		; 9: the chips the RAM test's probes found bad
+	cmp #8			; (chipchk): the final's, one item, the first's
+	bne rp_x
+	lda CHIPBAD
+	beq rp_x
 	lda #1			; (its one "bit")
 	jmp rp_have
 rp_nb

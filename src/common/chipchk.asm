@@ -4,8 +4,9 @@
 ; probes, never by a remembered flag). In test 2's bank (system/main.asm's
 ; CHIPIN: ruling R58 moved it out of bank 0, the bank-budget study's BB1
 ; into that bank), which bank 0's stage 2 (tape1/stage2.asm) calls after the
-; RAM test's last bank, before its summary. Stage A's checks (deadtest/chips.asm),
-; with RAM and the stack:
+; RAM test's last bank, before its summary (the RAM's alone: the parts found
+; bad, CHIPBAD, are for the menu's and the results' line and the final).
+; Stage A's checks (deadtest/chips.asm), with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155
 ;     (PAL) and goes back down; up to three tries (one glitch isn't a bad
 ;     chip). The frame's last line reads one past its end on cycle 111
@@ -192,7 +193,7 @@ ck_gn	lda INOK
 	bne ck_pc		; (GTIA's port not answering at the boot makes it
 	lda #4			; so: dprereq, the three-ways plan's ruling T2c-1),
 	ora CKBAD		; so its port's failure is GTIA's verdict: BAD (its
-	sta CKBAD		; code, the summary's RAM PASSED  GTIA BAD)
+	sta CKBAD		; code, the menu's DEAD TEST  GTIA BAD)
 ck_pc	CRUMB POKEY
 	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
 	P_TIMER ck_pb

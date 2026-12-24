@@ -309,10 +309,10 @@ def mads(src, asm, out, defines):
 # build/signals.asm's other half), into build/scratch/v16-<name>: the show
 # bank and the speaker's (the dead test's tables, sq_t144, v0.16's codes
 # under V16_CHIP, V16_GROUP and V16_NORAM), the cartridge's bank 1 (the
-# suite's table, NOTICE's chirp in partial, RPNOTE's) and its bank 0 (the
-# RAM's report, RPRAM with CHIPCK: grouping.v16's way into rp_grp for a RAM
-# bank, rg_ram, and rp_have's test for the chips; the signals' Task 16b,
-# from Task 16a's review). Not a second build: four programs;
+# suite's table, NOTICE's chirp in partial, RPNOTE's, and rp_have's test for
+# the chips, CHIPCK's) and its bank 0 (the RAM's report, RPRAM: grouping.v16's
+# way into rp_grp for a RAM bank, rg_ram; the signals' Task 16b, from Task
+# 16a's review). Not a second build: four programs;
 # the 8K standalone takes its alternates (mksignals.py's STANDALONE) on
 # every build anyway. A failure stops the build, as any assembly's does.
 ROTTED = []

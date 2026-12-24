@@ -68,20 +68,9 @@ RESTART	= 1			; report.asm: the end waits for START: again
 SHLIB	= 1			; one-load image: stage 1's library (lib.asm)
 	.endif
 SROW	= BSS+$DB		; summary: row of the item being printed
-	.ifdef ROM		; the cartridge: the dead test's quick chip probes
-CHIPCK	= 1			; again after the RAM test (chipchk.asm, in the
-	.endif			; chips' bank CHIPBK = KBBK: D3's FX5), into CHIPBAD
-	.ifdef PIACHK		; RAMPIA: a tape's or a disk's RAM test with the
-	.ifndef CHIPCK		; boot's PIA check (D3's FX9; not the cartridge,
-RAMPIA	= 1			; whose chip probes name the PIA: CHIPBAD). The
-	.endif			; PIA found bad there (PIABAD) is a fault, never
-	.endif			; ALL PASSED (R65), and bank 4 NOT CHECKED (OSRAM
-				; 3) not a pass (R66): fin and the summary
-	.ifdef RAMPIA
-	.ifndef CARTRAM
-	.error "RAMPIA: the summary's notice shares CARTIN's NEXT line (CARTRAM)"
-	.endif
-	.endif
+	.ifdef PIACHK		; RAMPIA: a RAM test with the boot's PIA check
+RAMPIA	= 1			; (D3's FX9): bank 4 NOT CHECKED (OSRAM 3) is not
+	.endif			; a pass (R66): fin and the summary
 	.ifdef ONE32		; START at the summary goes to the menu
 GOMENU	= 1
 	.elseif .def ROM	; (the cartridge: in another bank, cart/romsum.asm)
@@ -95,6 +84,11 @@ GOMENU	= 1
 STASH	= BSS+$E3
 KEEP	= BSS+$EB
 	.endif
+	.ifdef PIACHK		; PIAFLT: the PIA its boot found bad (PIABAD) is
+	.ifndef GOMENU		; this summary's fault (R65) only where no menu
+PIAFLT	= 1			; follows (the 16k tape); else the RAM test is the
+	.endif			; RAM's alone, and the menu's and the results' own
+	.endif			; line names the chip (system/common.asm's chipln)
 	.if .def ONE32
 FONT	= $7800			; ROM font copy while the OS is out (above the
 S2LOAD	= S2AT			; image, the screen and the BSS page)
@@ -305,10 +299,10 @@ rl_go	lda #LDRIDX
 	.endif
 	jsr xebanks
 no_os
-	.ifdef CHIPCK		; the chips again, as the dead test probes them
+	.ifdef ROM		; the chips again, as the dead test probes them
 	jsr chips		; (Mike's A 4: a key still goes on past a chip
-	sta CHIPBAD		; it called bad), with or without a picture
-	.endif
+	sta CHIPBAD		; it called bad), for the menu's and the results'
+	.endif			; line (chipln) and the final: not this summary's
 	.ifdef GOMENU		; the ROM test (or the menu) follows: the code
 	lda #3			; three times, then on by itself, for someone
 	sta AUTON		; who walked away (a press stops the count)
@@ -360,11 +354,7 @@ fin_lp	lda BADMASK,x
 	bne fin_bad
 	dex
 	bne fin_lp
-	.ifdef CHIPCK		; the RAM passed, a chip didn't: a fault, its
-	lda CHIPBAD		; code (report.asm), never the charge
-	bne fin_bad
-	.endif
-	.ifdef RAMPIA		; the RAM passed, the PIA didn't at the boot
+	.ifdef PIAFLT		; the RAM passed, the PIA didn't at the boot
 	lda PIABAD		; (piachk: the machine line's FOUND: ? (PIA
 	bne fin_bad		; BAD)): a fault, the doom, never the charge (R65)
 	.endif
@@ -627,8 +617,8 @@ su_next	inc CURBANK
 	ldy #>s_none
 	.ifdef PIACHK		; 3: port B didn't switch the OS out (xlram.asm's
 	bcc su_nf		; osoff, D3's FX9): NOT CHECKED, never NOT FOUND
-	lda #<s_nchk		; (the PIA's fault: on the cartridge FX5's chip
-	ldy #>s_nchk		; probes name it, CHIPBAD)
+	lda #<s_nchk		; (the PIA's fault)
+	ldy #>s_nchk
 su_nf
 	.endif
 	jsr puts_st
@@ -678,18 +668,8 @@ su_cl	lda BADMASK,x
 	stx CNT
 su_cn	dex
 	bne su_cl
-	.ifdef CHIPCK
-	lda CHIPBAD		; each bad part counts too
-su_pc	tax
-	beq su_pd
-	lsr
-	bcc su_pc
-	inc DVAL		; (C kept)
-	bcs su_pc
-su_pd
-	.endif
-	.ifdef RAMPIA		; the PIA its boot found bad counts too, as the
-	lda DVAL		; cartridge's chips do (R65; PIABAD is 0 or 1)
+	.ifdef PIAFLT		; the PIA its boot found bad counts too (R65;
+	lda DVAL		; PIABAD is 0 or 1)
 	clc
 	adc PIABAD
 	sta DVAL
@@ -697,7 +677,7 @@ su_pd
 	jsr putdec
 	lda CNT
 	bne su_det
-	.ifdef RAMPIA
+	.ifdef PIAFLT
 	lda PIABAD		; the RAM passed, the PIA didn't at the boot (the
 	beq su_pg		; machine line's FOUND: ? (PIA BAD)): never ALL
 	PRINT 16, 0, s_rampia	; PASSED (R65): RAM PASSED  PIA BAD
@@ -708,8 +688,8 @@ su_pg
 	lda CARTIN		; none failed, but 8K untested: no ALL PASSED
 	beq su_ok
 	PRINT 16, 0, s_cartln
-su_nx				; (RAMPIA: bank 4 NOT CHECKED's notice too)
 	.ifndef GOMENU
+su_nx				; (bank 4 NOT CHECKED's notice too)
 	lda #17			; "NEXT: ...": s_nextok without "ALL PASSED. "
 	ldx #0
 	jsr at
@@ -725,27 +705,15 @@ su_ok
 	cmp #3			; never ALL PASSED (R66): its notice, as
 	bne su_ap		; CARTIN's, and the next tape
 	PRINT 16, 0, s_os4nc
+	.ifdef GOMENU
+	jmp su_end
+	.else
 	jmp su_nx
 	.endif
-	.ifdef CHIPCK
-	lda CHIPBAD		; the RAM passed, a chip didn't: never ALL
-	beq su_ap		; PASSED: RAM PASSED and the parts, BAD
-	PRINT 16, 0, s_rampas
-	lda CHIPBAD
-	jsr putparts
-	jmp su_end
 	.endif
 su_ap	PRINT 16, 0, s_nextok
 	jmp su_end
 su_det	sta CURBANK
-	.ifdef CHIPCK
-	lda CHIPBAD		; the RAM failed and a chip too (ruling R57): both
-	beq su_dt		; named, on a row of their own (15, over the RAM's
-	PRINT 15, 0, s_ramfl	; detail): RAM FAILED  POKEY PIA BAD
-	lda CHIPBAD
-	jsr putparts
-su_dt
-	.endif
 	PRINT 16, 0, s_detail
 	lda CURBANK
 	cmp #LDRIDX
@@ -862,7 +830,7 @@ DLFETCH	= 1			; (the RAM pieces: the whole loader)
 	icl '../common/pagetest.asm'
 	.endif
 	.endif
-	.ifdef CHIPCK
+	.ifdef ROM
 ; chips: chipchk (common/chipchk.asm), in test 2's bank (CHIPBK = KBBK:
 ; system/main.asm's CHIPIN; ruling R58 moved it out of this bank, the
 ; bank-budget study's BB1 into that one), by a stub in low RAM (CKAT, as
@@ -913,12 +881,10 @@ s_tos	dta d'TESTING RAM UNDER THE OS ROM',$FF
 s_txe	dta d'TESTING 130XE BANKS',$FF
 s_nfail	dta d'FAILURES: ',$FF
 s_detail dta d'DETAIL:',$FF
-	.ifdef CHIPCK
-s_rampas dta d'RAM PASSED ',$FF	; (then putparts: ' POKEY PIA BAD')
-s_ramfl	dta d'RAM FAILED ',$FF
-	.endif
-	.ifdef RAMPIA		; (R65: as the cartridge's chips line; R66)
+	.ifdef PIAFLT		; (R65)
 s_rampia dta d'RAM PASSED  PIA BAD',$FF
+	.endif
+	.ifdef RAMPIA		; (R66)
 s_os4nc	dta d'RAM PASSED  BANK 4 NOT CHECKED (PIA)',$FF
 	.endif
 	.ifdef GOMENU

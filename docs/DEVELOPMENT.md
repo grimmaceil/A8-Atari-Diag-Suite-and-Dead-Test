@@ -2286,7 +2286,7 @@ gate, `ho_pia`, R50's stores, `DT_KEYS_PIA` and its `mkdtext.py --std`
 entry went: every way to `handover` is a fresh press with `RAMOK` (S 0:
 this round's RAM test proved bank 1, zero page and the stack: R31), the
 PIA good or bad; the suite proves the PIA again at its boot (Task 7) and
-names it there (`FOUND: ? (PIA BAD)`, `RAM PASSED  PIA BAD`). A PIA that
+names it there (`FOUND: ? (PIA BAD)`, the menu's `DEAD TEST` line). A PIA that
 lets go after the round's probe is met by the console bank's probe at
 the fault's phrase or by the show bank's `spk_n` between words (on in
 `NOPIABK`), and by the next round's probe (`go-pia-late-*`: that round's
@@ -4432,7 +4432,7 @@ by running the probes, never by a remembered flag:
   v0.16.16); the bank-budget study's BB1 into test 2's, unchanged, at the
   place in its page it had there (`CHIPOFF`: $B309 for $A009, so every
   branch crosses a page where it did and `cyc-vcount-top-code` measures
-  the same). Bank 0's `stage2.asm` (with `ROM`, which defines `CHIPCK`)
+  the same). Bank 0's `stage2.asm` (with `ROM`)
   calls it after the RAM test's last bank (after `xebanks`, with or
   without a picture), before the summary, by `chips`: a 10-byte stub
   copied to low RAM ($0600, where `undercart` runs from), which writes
@@ -4500,32 +4500,37 @@ by running the probes, never by a remembered flag:
   `ramstate`, so a chip there would take test 1's verdict away). Cleared
   with the BSS page (the boot, `again`), left alone by `tomenu`, so the
   system banks read it.
-- The summary (`stage2.asm`): `FAILURES` counts each bad part too; with
-  the RAM passed, row 16 says `RAM PASSED ` and `putparts` (`info.asm`,
-  `ROM` only: the parts in the tree's order, a blank before each, then
-  ` BAD`), never `ALL PASSED`; with the RAM failed too, row 15 (over the
-  RAM's detail) says `RAM FAILED ` and the parts (ruling R57: 36 columns at
-  most); `fin` sends a part bad to `report`.
-- The code (`report.asm`, `CHIPCK`: bank 0's library only): after bank 8,
+- The summary (`stage2.asm`) reads none of it (Mike, 2026-12-23: "The
+  failures from the dead test shouldn't show up in the ram test in the
+  diag suite but in the menu results!"): its rows, `FAILURES`, border and
+  sound are the RAM's alone, and so is line 0 of the menu and the results
+  page. Up to v0.16.29 it said `RAM PASSED  GTIA BAD`, counted the parts,
+  went red and played the part's code, and line 0 said `FAIL` (ruling R57,
+  superseded).
+- The chips' line (`common.asm`, `chipln`, A = the row, nothing with no
+  part bad): row 15 of the menu, row 12 of the results page, the same text
+  at the same columns, `DEAD TEST` and from column 18 `putparts`
+  (`info.asm`, the system banks only: the parts in the tree's order, a
+  blank before each, then ` BAD`). At most three parts, 37 columns: with
+  ANTIC bad and a picture `chipchk` doesn't judge GTIA. In the boot disk's
+  and the 32k+ tape's (`RAM8`) the line is `CHIPS             PIA BAD`, by
+  `PIABAD`: no dead test runs there.
+- The final (`common.asm`) takes `CHIPBAD` as a fault (the doom, red), and
+  the code (`report.asm`, `CHIPCK`: the system banks' library, `TEST` 8
+  only) comes after bank 8,
   as a ninth bank (`RBANK` 9, one item: `ri_chip`), the first bad part's
   code as the dead test plays it (the design's rows 26-29; the signals'
   Task 16a), at the ROM test's tones: the marker (`T_MK1`, two blips),
   `T_RLONG` 4+3 times for ANTIC or GTIA, 4+2 for POKEY, 4 for the PIA,
   in fours, one `T_RSHORT` (GTIA two), then `T_END`, the suite's 1.4 s
-  between. After the RAM's items when the RAM failed too (four items a
-  round in all); the doom first, red, never the charge.
-- The system banks (`common.asm`, `ROM`): `final` takes `CHIPBAD` as a
-  fault (the doom, red); the menu's line 0 says `FAIL` with only a part
-  bad, never `PASS` (ruling R57); the results page's line 0 names the
-  parts from column 17 (`0 RAM, BANKS      GTIA BAD`) with the RAM good,
-  and after its items with the RAM failed (`fail 2 GTIA BAD`) when the
-  line has room (`partcols`: the parts' columns, from their strings'
-  labels, against the 40), else on row 12 under test 7's,
-  `0 OTHER CHIPS` and the parts from column 17. Test 1 is unchanged: its
+  between; after the ROM's and the RAM's items (four a
+  round in all). Up to v0.16.29 the summary played it and the final the
+  doom alone. Test 1 is unchanged: its
   RAM rule reads `BADMASK+8` only, so it still passes, with its own tune.
-- The RAM formats keep what they have (no `ROM`: none of this is
-  assembled there), but for the PIA their boot found bad (`PIABAD`, the
-  next section's "The result").
+- The checks of this (`carttest.py`'s `rm-*`, `disktest.py`'s `rm-pia`,
+  `found-*-pia-a0*`): a good machine, the PIA, POKEY, GTIA, GTIA and the
+  PIA, and GTIA with a bank bad. The checks below were written for the
+  summary as it was.
 - The checks (`deadtest.py`, call P3): `ho-gtiadead`, `ho-vctop128`,
   `ho-pokeydead`, `ho-nopokey` (the speaker's 11 beeps), `ho-t4dead`,
   `ho-pia-a1-30`, `ho-pia-a1h-30` (A1 letting go at 30 s, in the suite's
@@ -4646,6 +4651,17 @@ read `NOT FOUND`. `PIACHK` (`build.py`'s `PIA`, where it fits; its
   row, each JSR to its label; none in `NOPIA`'s; the cartridge's bank 0
   by its own rule since the flow-first plan's Task 7 (`static_cart_pia`:
   below).
+- **Where the result shows** (2026-12-23, Mike's word above): only
+  `diag-16k-01-ram`, with no menu after it, still has it in its summary
+  (`PIAFLT`: `PIACHK` without `GOMENU`). The boot disk and the 32k+ tape
+  show `CHIPS             PIA BAD` (`chipln`) on the menu and the results
+  page, their summary and line 0 the RAM's alone; the final is a fault as
+  before. `OSRAM` 3's `BANK 4 NOT CHECKED (PIA)`, the notice and yellow,
+  are about the RAM and stay, now on the cartridge too (`RAMPIA` is
+  `PIACHK`): its summary would otherwise say `ALL PASSED` with bank 4 not
+  read. The boot disk's long memory test, back to the menu, is the RAM's
+  alone too (`tape2`'s `PIAFLT`: `PIACHK` without `CART`). The next two
+  points tell what was built first, for every format with `PIACHK`.
 - **The result** (the whole-D3 review's rulings R65, R66; G10, fs rule
   T5). `stage2.asm`'s `RAMPIA` (`PIACHK` without `CHIPCK`: the tapes' and
   the boot disk's RAM tests; on the cartridge the chip probes name the
@@ -9159,8 +9175,8 @@ Manual decides.
     PIA gate and doesn't go on (as `c-pia-a1-key`'s from power-on). Not
     yet named there: the plan's Task 13
     takes this case (`in-a1-late`). Gone on before 30 s (the checks'
-    `GO8M`, 17.35 s), the suite's RAM summary says
-    `RAM PASSED  PIA BAD` (FX5), and on an XL/XE "at 1" bank 4 and test
+    `GO8M`, 17.35 s), the suite's menu says
+    `DEAD TEST         PIA BAD` (FX5), and on an XL/XE "at 1" bank 4 and test
     1's lines say `NOT CHECKED` (FX9; v0.16: bank 4 `NOT FOUND`, `OS
     XL/XE unknown`). Before Task 2 the dead test handed over first
     (17.44 s on a 48K 400/800, 18.19 s on an XL/XE): Mike's "pia a1 0/1
@@ -9169,8 +9185,8 @@ Manual decides.
     flashes and rolls); after a key the suite runs with no picture, by
     its sounds (FX3; v0.16 hung).
   - **ANTIC, GTIA, POKEY or the PIA found bad, then a key:** the suite's
-    summary `RAM PASSED  <part> BAD`, the part's code, the final result
-    a fault (FX5; v0.16 said `ALL PASSED`).
+    menu and results page `DEAD TEST         <part> BAD`, the final result
+    a fault with the part's code (FX5; v0.16 said nothing of it).
   - **`overvolt.flt`:** calm on the 64K XL, never on; on the 400/800 and
     the 130XE setting one doom note held, and no longer on to the suite
     with the RAM bad (FX2, `go-overvolt-*`).

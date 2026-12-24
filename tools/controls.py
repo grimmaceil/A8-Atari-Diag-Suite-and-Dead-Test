@@ -793,11 +793,7 @@ def checks(suite):
                         #             and its noalias are checked there)
                     for w in ways(pid, fn, out):
                         C[f'3w-{tag}-{fn}-{w}{sfx}'] = check(
-                            [act(pid, fn, w)], ('off', 13) if (pid, fn) == ('S2', 'flash') and out else eff)
-                        # (the RAM summary with POKEY or the PIA out: RAM PASSED, the part BAD, a
-                        #   fault: the press's quiet second falls in its code's 1.4 s gap, the tap kept
-                        #   and taken at the code's end, ruling T3-1: off 9.8 s on (the PIA), 11.9 s
-                        #   (POKEY), measured: Task 9b)
+                            [act(pid, fn, w)], eff)
                 fn, eff = next(iter(_P[pid][0].items()))     # ruling T2-5: the first function's tap
                 if not var and eff not in ('sound', 'top', 'off') and marker[0] != '!':   # as the text shows (a
                     for w in ways(pid, fn, out)[:1 if piece and pid in ('S4', 'S6') else 3]:
