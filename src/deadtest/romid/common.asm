@@ -230,7 +230,8 @@ nt_0	dta RIDNT_XC0,RIDNT_XD8,RIDNT_XE0,RIDNT_XF0
 ; The bad-PIA round's banks (NOPIA: NOPIABK, SPKNPBK; the flow-first plan's
 ; Task 8) set no PIA bit (ruling F5): the flag is the PIA-good round's
 ; alone, the show bank's (and SPKBK's, behind its probe, and the speech
-; bank's after a word a key stopped: a turn speaks only with the PIA good).
+; bank's after a word a key stopped with bank 1 not proved, behind its
+; probe; with it proved a turn's phrase keeps its state in R_TPG: T12-6).
 ; RIDGO with an argument (any: RIDGO 0) sets none either: the speech bank's
 ; way with its probe failing (romid/rspeak.asm: the flow-first plan's Task
 ; 9).

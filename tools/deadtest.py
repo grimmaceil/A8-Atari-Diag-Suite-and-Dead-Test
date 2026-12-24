@@ -1707,7 +1707,8 @@ def pwsync_banks():
     """Every bank with P_WSYNC (probe.asm's voice probe with POKEY out: the
     flow-first plan's Task 12): [(bank, its 8K at $A000, its labels, the
     macro's first label)]: the display banks' rd_vs (romid/turn.asm) and
-    SPKBK2's s2_v (spkbank2.asm)."""
+    SPKBK2's first of two, s2_1y (spkbank2.asm; the other, s2_v's, is the
+    same macro)."""
     got = []
     for n in sorted(int(f.stem[4:]) for f in BUILD.glob('dead*.lab') if f.stem[4:].isdigit()):
         lab = {}
@@ -1715,7 +1716,7 @@ def pwsync_banks():
             q = ln.split()
             if len(q) == 3:
                 lab[q[2].upper()] = int(q[1], 16)
-        go = next((k for k in ('RD_VS', 'S2_V') if k in lab), None)
+        go = next((k for k in ('RD_VS', 'S2_1Y') if k in lab), None)
         if 'P_WSYNC0.PW_OK' in lab and go and (BUILD / f'dead{n}.bin').exists():
             got.append((n, (BUILD / f'dead{n}.bin').read_bytes(), lab, go))
     return got
@@ -1762,7 +1763,7 @@ def pwsync_turbo(screens, events, out):
     ANTIC failed.)"""
     got = pwsync_banks()
     if len(got) < 2:
-        return [f'{len(got)} banks with P_WSYNC (P_WSYNC0.PW_OK and rd_vs or s2_v in '
+        return [f'{len(got)} banks with P_WSYNC (P_WSYNC0.PW_OK and rd_vs or s2_1y in '
                 f'build/dead<n>.lab): not the display banks and SPKBK2']
     miss = []
     for n, code, lab, go in got:
@@ -2053,7 +2054,8 @@ OUTXE = cyc(OX + CHIPS4, [21.28, 26.76, 32.29, 37.82, 42.47, 47.13, 51.86, 56.50
 #   speaks first, "pokey bad" on the speaker alone, with the console bank's lines
 #   sent to no POKEY before it, so the turns come 1.37 s later on a 400/800,
 #   1.32 s on the XL, 1.25 s on the XE (before: 18.27 s, round 51.41; XL 19.60,
-#   58.47; XE 19.28, 57.63); its turns are silent, as a turn with RAM is)
+#   58.47; XE 19.28, 57.63); its turns were silent, as every turn with RAM was: since
+#   task AT1, ruling T12-6, they speak, so these are to be measured again)
 NORAM800 = cyc(O8 + CHIPS4, [11.80, 17.69, 23.58, 29.15, 34.85, 40.91, 46.76], 52.54)  # (Task 11:
 #   the turns from the code's second pause, 1.99 s sooner: 11.01 s and 44.16 s before)
 NORAMXL = cyc(OX + CHIPS4, [12.81, 19.31, 25.82, 32.33, 37.99, 43.80, 49.97, 55.95], 61.82)
@@ -5465,8 +5467,8 @@ CHECKS = {
     # heartbeat (HBEAT, KBEAT), so its probes ask P_TIMER2 too, failing it
     # to the speaker's round (else every look would miss and start the round
     # again, round after round, no code ever played); the keys line START=GO
-    # ON (C5: the keyboard untrusted without timer 2), no words (P_LINE is on
-    # timers 1+2), the next round. With no RAM the turns on the plain show
+    # ON (C5: the keyboard untrusted without timer 2), its words at the first
+    # pause (P_WSYNC, since task AT1: at-t2dead), the next round. With no RAM the turns on the plain show
     # (their clock probe asks P_TIMER2 too: the kernel show's line time is
     # timers 1+2, and with timer 2 dead the first turn's line stayed for
     # good), the PIA's line, rounds
@@ -5645,7 +5647,7 @@ CHECKS = {
                                                                 'gtia', 'pokey', 'pia')]),
            ('fault', ['--stuck', '4000-8000:4:0'], 25, [['bank', 'd2', 'bit', 'd3', 'bad']]),
            ('pass', [], 20, [['dead_test', 'pass']]),
-           ('nopia', ['--nopia'], 55, [['pia', 'bad']]),
+           ('nopia', ['--nopia'] + NOPICK, 75, [['pia', 'bad']]),    # (NOPICK: nopress-nopia's)
            ('nopia-noram', ['--nopia', '--ram', '0'], 60, [['bank', 'd1', 'bad'], ['pia', 'bad']]),
            ('ov', ['--gtiadead', '--pokeydead'], 30, [['check_supply'], ['gtia', 'bad']]))},
     # POKEY out with no RAM (a 400/800's varying bus, an XL's $FF): the
@@ -5848,7 +5850,11 @@ CHECKS = {
     # A dead chip's bus is never a press (Review Focus 1): POKEY, GTIA or the
     # PIA out on a random bus, the RAM good: no hand-over; with no RAM the
     # round comes round and no line ends early (never a restart)
-    **{f'nopress-{c}-{b}-s{n}': ('diag-cart-8mbit.car', bus + [flag, '--seed', str(n)],
+    # (no PIA: NOPICK since task AT1: the round's serial lines go out with its
+    # phrase now, not at its start, so NOPIABK looks at the inputs from 0.76 s,
+    # not 1.03 s, and sim.py's own START at 1.0 s is a press)
+    **{f'nopress-{c}-{b}-s{n}': ('diag-cart-8mbit.car', bus + [flag, '--seed', str(n)]
+                                 + (NOPICK if c == 'nopia' else []),
                                  [('out', '!hand-over at', 45)])
        for c, flag in (('nopokey', '--nopokey'), ('nogtia', '--nogtia'), ('nopia', '--nopia'))
        for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
@@ -6165,7 +6171,8 @@ CHECKS = {
     # re-review R8: a dead chip's bus is never a stuck finding: GTIA, the
     # PIA or POKEY out on a random bus (BUS800, XE3), nothing held: no HELD:
     # line, never the warning's orange
-    **{f'in-stuck-noise-{c}-{b}-s{n}': ('diag-cart-8mbit.car', bus + [flag, '--seed', str(n)],
+    **{f'in-stuck-noise-{c}-{b}-s{n}': ('diag-cart-8mbit.car', bus + [flag, '--seed', str(n)]
+                                        + (NOPICK if c == 'nopia' else []),   # (nopress-nopia's)
                                         [never('HELD:', 120), ('ev', 0, 120, 0xD01A, 0x28, 'max', 0)])
        for c, flag in (('nogtia', '--nogtia'), ('nopia', '--nopia'), ('nopokey', '--nopokey'))
        for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
@@ -7714,6 +7721,162 @@ _3W = controls.checks('deadtest')
 assert not set(_3W) & set(CHECKS)
 CHECKS.update(_3W)
 
+# Always talk (ruling T12-6, task AT1; Mike on the fault core's "PIA DDRs read
+# FF": "cycling the dead tests and displaying them but only speaking the bad
+# part not all of them. It should always talk"): with bank 1 proved a turn's
+# phrase keeps its state in one byte of stage A's page (R_TPG), never in the
+# PIA, so every line a turn shows is spoken, any chip out but ANTIC, on POKEY's
+# voice and then on the console speaker (T12-5; POKEY out: the speaker alone).
+def at_turns(xl, pia='OK', pokey=True):
+    """[(a turn's line as the screen has it, its phrase's words)]: a round's
+    turns in order, the OS all PASS (a 400/800's rev B NTSC, XL3's and XE3's
+    rev 3), the PIA's verdict pia (OK, BAD, BAD: REGISTER SELECT), POKEY
+    there or (pokey False) out."""
+    regs = ([('OS $C000', 'REV 3', 'c'), ('OS $D800', 'REV 3', 'd'), ('OS $E000', 'REV 3', 'e'),
+             ('OS $F000', 'REV 3', 'f')] if xl else
+            [('OS $D800', 'REV A/B, ANY', 'd'), ('OS $E000', 'REV B NTSC', 'e'),
+             ('OS $F000', 'REV B NTSC', 'f')])
+    return ([(line(a, r, 'PASS'), [w, 'pass']) for a, r, w in regs]
+            + [(chipline(c, 'OK'), [c.lower(), 'pass']) for c in ('ANTIC', 'GTIA')]
+            + [(chipline('POKEY', 'OK'), ['pokey', 'pass']) if pokey else (pokline(0), pokwords(0)),
+               (chipline('PIA', pia), ['pia', 'pass' if pia == 'OK' else 'bad'])])
+
+
+def at_talks(xl, t1, pia='OK', pokey=True, pre=()):
+    """The checks of a round whose every turn talks: by t1 s each line's
+    words right after it shows (said()), and each phrase on POKEY, then the
+    same words on the speaker (twopass(); pokey False: the speaker alone);
+    pre: the phrases before the turns (the results page's). POKEY out: its
+    line is on the results page first (said() would read "pokey bad" there),
+    so it is twopass()'s alone: "pokey not there" is its turn's phrase only."""
+    tl = at_turns(xl, pia, pokey)
+    return ([twopass(t1, phrases=[list(x) for x in pre] + [w for _, w in tl], n=200, pokey=pokey)]
+            + [said(x, w, t1) for x, w in tl if w != pokwords(0)])
+
+
+def roundlen(secs, tol, t1):
+    """('fn', ...): the first round lasts secs s, tol more or less: from the
+    cartridge's first entry of DEADBK (the cold start) to the next round's
+    (its door's entry and the round's own, under 1 s apart, are one)."""
+    return ('fn', t1, functools.partial(_roundlen, secs, tol))
+
+
+def _roundlen(secs, tol, screens, events, out):
+    at = []
+    for t, b in carlog(out):
+        if b == DEADBK and (not at or t - at[-1] > 1):
+            at.append(t)
+    if len(at) < 2:
+        return [f'no second round (DEADBK entered at {at})']
+    d = round(at[1] - at[0], 2)
+    return [] if abs(d - secs) <= tol else [f'the round {d} s (DEADBK at {at[:3]}), not {secs} s']
+
+
+def at_before(word, sym):
+    """A 'fn' check's function: word is started before the cartridge first
+    enters the bank named sym (build/ridbanks.asm)."""
+    return functools.partial(_at_before, word, sym)
+
+
+def _at_before(word, sym, screens, events, out):
+    bank = ridsyms()[sym]
+    t = next((t for t, b in carlog(out) if b == bank), None)
+    w = next((a for a, v in wordlog(out) if v == word), None)
+    return [] if w is not None and t is not None and w < t else [
+        f'{word} first at {w} s, {sym} (bank {bank}) first at {t} s: not before it']
+
+
+# T_ATKEY: in a turn's first word with the RAM good, the bad-PIA round (--piaa0
+# 0, NOPICK): OD8's "d" on POKEY's pass (measured on task AT1's build: OD8's
+# display bank from TURN_OD8, its line 1.5 s, "d" 11.15-11.54 s)
+T_ATKEY = 11.3
+ATPIA = PIALINE[len(chipline('PIA', '')):]     # (BAD: REGISTER SELECT)
+_AT = {
+    # Mike's report itself: the PIA's direction registers read $FF (--piadead),
+    # the RAM good: every line of the round spoken, the PIA's "pia bad" last;
+    # on the 400/800, XL3 and XE3 (RED on v0.16.29: only "pia bad")
+    **{f'at-piadead{x}': ('diag-cart-8mbit.car', m + ['--piadead'] + NOPICK,
+                          at_talks(xl, t1, 'BAD', pre=[['pia', 'bad']]))
+       for x, m, xl, t1 in (('', [], False, 75), ('-xl', XL3, True, 85), ('-xe', XE3, True, 85))},
+    # ... and every other bad-PIA kind with the RAM good: no PIA at all (a
+    # 400/800's and a 130XE's varying bus, three seeds; an XL's $FF), A0 or A1
+    # not reaching it, at 0 or 1
+    **{f'at-nopia-{b}-s{n}': ('diag-cart-8mbit.car', m + ['--nopia', '--seed', str(n)] + NOPICK,
+                              at_talks(xl, t1, 'BAD', pre=[['pia', 'bad']]))
+       for b, m, xl, t1 in (('800', BUS800, False, 75), ('xe', XE3, True, 85))
+       for n in (1, 2, 3)},
+    'at-nopia-xl': ('diag-cart-8mbit.car', XL3 + ['--nopia'] + NOPICK,
+                    at_talks(True, 85, 'BAD', pre=[['pia', 'bad']])),
+    **{f'at-pia{a}{h}{x}': ('diag-cart-8mbit.car', m + [f'--pia{a}', lv] + NOPICK,
+                            at_talks(xl, t1, ATPIA, pre=[['pia', 'bad']]))
+       for a, x, m, xl, t1 in (('a0', '', [], False, 75), ('a1', '-xl', XL3, True, 85))
+       for h, lv in (('', '0'), ('h', '1'))},
+    # POKEY out with the RAM good and the PIA good (ruling T12-2 overturned):
+    # the results' "pokey bad", then every turn's line, on the speaker alone
+    **{f'at-nopokey-ram{x}': ('diag-cart-8mbit.car', m + ['--nopokey'] + NOPICK,
+                              at_talks(xl, t1, pokey=False, pre=[['pokey', 'bad']]))
+       for x, m, xl, t1 in (('', [], False, 90), ('-xl', XL3, True, 100), ('-xe', XE3, True, 100))},
+    # ... and with the PIA out too (the pair, bank 1 proved: the bad-PIA
+    # round's speaker, SPKNPBK, then the turns): every line on the speaker
+    'at-nopokey-nopia-xl': ('diag-cart-8mbit.car', XL3 + ['--nopia', '--nopokey'] + NOPICK,
+                            at_talks(True, 110, 'BAD', pokey=False)),
+    # the round's length with every line spoken (v0.16.29: 50.43 s and 57.61
+    # s; the other lines' phrases, both passes, the PIA line's hold, and the
+    # results' "pia bad": measured)
+    **{f'at-round-piadead{x}': ('diag-cart-8mbit.car', m + ['--piadead'] + NOPICK,
+                                [roundlen(secs, 0.3, secs + 3)])
+       for x, m, secs in (('', [], 67.9), ('-xl', XL3, 76.9))},
+    # a key in a turn's word with the RAM good (speak.asm's sp_key, node 1; the
+    # speech bank's rv_k, which had never run with bank 1 proved): T stops the
+    # word and the turns start again (the machine test's bank), no hand-over;
+    # SPACE stops it and goes on (the three ways: SPACE alone)
+    'at-key-turn': ('diag-cart-8mbit.car', ['--piaa0', '0', '--kb', f'2D:{T_ATKEY}:0.3'] + NOPICK,
+                    [word_cut(T_ATKEY), ('fn', T_ATKEY + 1.5, enters(T_ATKEY, 1.5, 'RIDFB_MCH')),
+                     ('out', '!hand-over at', T_ATKEY + 15)]),
+    'at-key-space': ('diag-cart-8mbit.car', ['--piaa0', '0', '--kb', f'21:{T_ATKEY}:0.3'] + NOPICK,
+                     [word_cut(T_ATKEY), handed(T_ATKEY, T_ATKEY + 1)]),
+    # the mark is 0 outside a turn's phrase: with another part bad too (GTIA's
+    # collisions dead) the bad-PIA round's own phrase ("gtia bad", the show
+    # bank's nodes played by NOPIABK) is spoken right in the first round and,
+    # after its turns' phrases, in the second
+    'at-mark-clean': ('diag-cart-8mbit.car', ['--piadead', '--gtiadead'] + NOPICK,
+                      [twopass(150, phrases=[['gtia', 'bad'], ['d', 'pass'], ['pia', 'bad']], n=200),
+                       spoken(['check_supply', 'gtia', 'bad', 'd', 'pass', 'e', 'pass'], 40),
+                       spoken(['pia', 'bad', 'check_supply', 'gtia', 'bad', 'd', 'pass', 'e', 'pass'], 150, 70)]),
+    # bank 1 bad, bank 2 and 3 good, POKEY out (a double fault: the turns run,
+    # F14): the turns' lines on the speaker (the "no RAM anywhere" tests are
+    # bank 1's alone: with S not 0 PACTL bit 1 is never "START released")
+    **{f'at-b1bad-nopokey{x}': ('diag-cart-8mbit.car', m + ['--stuck', '1:3:0', '--nopokey'] + NOPICK,
+                                at_talks(xl, t1, pokey=False))
+       for x, m, xl, t1 in (('', [], False, 110), ('-xl', XL3, True, 118))},  # (between phrases)
+    # the bad-PIA round whose only fault is the PIA says "pia bad" at its
+    # results page (NOPIABK's, after its 6 s; silent before), on POKEY, then
+    # on the speaker, before the first turn
+    **{f'at-np-results{x}': ('diag-cart-8mbit.car', m + ['--piaa0', '0'] + NOPICK,
+                             [twopass(9.6, phrases=[['pia', 'bad']], n=200),
+                              ('fn', 9.6, at_before('pia', 'RIDFB_MCH'))])
+       for x, m in (('', []), ('-xl', XL3))},
+    # POKEY's timer 2 dead (the tune's heartbeat and the line clock's probe,
+    # P_LINE: the speaker's round): its phrase at the code's first pause all
+    # the same, POKEY's volume-only voice needing no timer (ANTIC's line sync
+    # by VCOUNT, P_WSYNC, as a turn's), then the next round; with no RAM the
+    # results' "bank one no ram" too, then the turns
+    **{f'at-t2dead{x}': ('diag-cart-8mbit.car', m + ['--pokeyt2dead'] + NOPICK,
+                         [twopass(60, phrases=[pokwords(4)], n=200), rounds(2, 60),
+                          ('out', '!hand-over at', 60)])
+       for x, m in (('', []), ('-xl', XL3))},
+    'at-t2dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeyt2dead'],
+                        [twopass(40, phrases=[['bank', 'd1', 'no_ram']], n=200)]),
+    # ... and with another part bad (GTIA's collisions dead: over-voltage):
+    # "check the power supply", then the fault (sw_ov's P_TIMER2), then the
+    # next round
+    'at-t2dead-ov': ('diag-cart-8mbit.car', ['--pokeyt2dead', '--gtiadead'] + NOPICK,
+                     [twopass(60, phrases=[['check_supply'], ['gtia', 'bad']], n=200), rounds(2, 60),
+                      ('out', '!hand-over at', 60)]),
+}
+assert not set(_AT) & set(CHECKS)
+CHECKS.update(_AT)
+
 KNOWN_GAPS = {
     # (The flow-first plan's Task 12 pinned two more, GTIA out with no RAM on
     # a varying bus, wd-nogtia-words and -xe: the tune's tick read SELECT's
@@ -8605,7 +8768,7 @@ PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.|(TKEYS\d+\.)?WAYS3\d+\.)?P_PIAF\d+
              #   SQ_NT, SPK_SIL, SQ_QX, SPK_ND: the speaker's beeps' looks' port A, on and off (spkbank.asm's PAON, PAOFF)
              (r'(SPKF|SF_C)$', 'W11'),
              (r'SP_V$', 'W12'), (r'SK_X$', 'W13'), (r'SD_FF$', 'W14'), (r'RID_GO$', 'W16'),
-             (r'(RD_N|RD_B|RID_HD)$', 'W17'), (r'(RV_E|RV_END|RV_1G|RV_EG)$', 'W18')]
+             (r'(RD_N|RD_B|RH_P)$', 'W17'), (r'(RV_E|RV_END|RV_1G|RV_EG)$', 'W18')]
 
 
 def static_pia_writes(table):
@@ -9593,6 +9756,7 @@ WD_AT0 = 0x0400 + 0x40C          # the counts' watchdog, bank 1's page (show.asm
 R_UNST0 = 0x0400 + 0x42C         # stage A's R_UNST there (OVERVOLT's look, with R_ROMBAD's: Task D1)
 R_STUCK0 = 0x0400 + 0x42D        # R_STUCK there (the inputs held at the round's start: Task 14)
 R_PLAYS0 = 0x0400 + 0x42E        # R_PLAYS there (F6's count of the code's plays: Task 15)
+R_TPG0 = 0x0400 + 0x434          # R_TPG there (a turn's phrase in flight, its page + 1: task AT1)
 R_STKM0 = 0x0400 + 0x430         # R_STKM there (the sticks' lines not read: the three-ways plan's Task 4)
 
 
@@ -10040,8 +10204,11 @@ def static_spkbk2(table):
     findings wait in R_STUCK and in R_STKM's byte ($0830), which then gets
     the sticks' lines not read (STX), read again by the door (s2_dg) and by
     the look between a phrase's words on the speaker (sw_sr to sw_on, with
-    R_STUCK); every JMP stays in the code or is
-    XBANK. And the out rule's answer SPKBK2 hands SPKBK in V (s2_spk,
+    R_STUCK); and since task AT1 (ruling T12-6: the turns always talk)
+    R_TPG ($0834, a turn's phrase in flight: s2_hd's second STA, its third
+    instruction, sets it 0 each round; sw_w's LDX of it at sw_m, right
+    behind B1MASK's TSX, TXA and BNE: bank 1 proved); every JMP stays in
+    the code or is XBANK. And the out rule's answer SPKBK2 hands SPKBK in V (s2_spk,
     s2_nvo: Task 14's bank move, SPKBK's sq_np BVS): nothing in SPKBK from
     its round's start (SPK_LOOP) or SQ_P3 to SQ_NP changes V (no ADC, SBC,
     BIT, CLV, PLP, RTI), and SPKBK's phase entry (PHASE) neither."""
@@ -10091,7 +10258,14 @@ def static_spkbk2(table):
                         mnem == 'STA' and pc == lab['S2_HD'] + 2
                         # (Task 4: which of s2_hd's two looks this is, 0 again after)
                         or mnem in ('LDA', 'INC', 'STA') and lab['S2_HW'] <= pc < lab['S2_H3']
-                        or mnem in ('INC', 'LDA') and lab['S2_D6'] <= pc < lab['SQ_EO']))
+                        or mnem in ('INC', 'LDA') and lab['S2_D6'] <= pc < lab['SQ_EO'])
+                    # (task AT1: a turn's phrase's mark, 0 each round; read by the speaker's
+                    # walk behind B1MASK's TSX, TXA, BNE)
+                    or arg == R_TPG0 and mode == 'abs' and (
+                        mnem == 'STA' and pc == lab['S2_HD'] + 5
+                        or mnem == 'LDX' and pc == lab['SW_M'] + 4
+                        and code[lab['SW_M'] - 0xA000:lab['SW_M'] - 0xA000 + 3]
+                        == bytes([0xBA, 0x8A, 0xD0])))
                 or mnem == 'JMP' and arg != XBANK and not lab['S2_GO'] <= arg < lab['S2_END']):
             bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
         n += 1
@@ -11062,7 +11236,17 @@ def static_rid(table):
     show bank's and NOPIABK's handover (the flow-first plan's Task 9: spk_n
     takes the "go on" Y, SN_GO, from a turn's fresh press by way of the
     console bank, and hands over behind RAMOK, S 0: bank 1 proved; the
-    hand-over and its $033D-$033F are static_handover's)."""
+    hand-over and its $033D-$033F are static_handover's).
+    Since task AT1 (ruling T12-6: the turns always talk) the ROM phase has
+    one RAM byte, R_TPG ($0834, bank 1's page: a turn's phrase in flight,
+    its node page + 1), on the S 0 side of a TSX and its branch alone,
+    which the walk above (S not 0) never takes: so its sites are checked
+    byte for byte: every display bank's rd_vf (TSX, BNE +8, LDA #page + 1,
+    STA R_TPG, JMP rd_ns) and rid_hd (TSX, BNE +5, STX R_TPG, BEQ), the
+    speech bank's rv_pg (TSX, BEQ to rv_r: LDX R_TPG, DEX, BEQ) and rv_k
+    (TSX, BNE, STX R_TPG), and the show bank's spk_n at sp_m (TSX, TXA,
+    BNE, LDA R_TPG, BEQ +5, LDX #RIDSP, JMP XBANK). (SPKBK2's two are
+    static_spkbk2's.)"""
     syms = ridsyms()
     first, count, rb = syms['RIDBK'], syms['RIDN'], syms['RIDRB']
     lab = {}
@@ -11140,10 +11324,32 @@ def static_rid(table):
                     todo += [(pc + 2, None), (to, None)]
             else:
                 todo.append((pc + size, nst))
+    tl, th, any_ = R_TPG0 & 0xFF, R_TPG0 >> 8, None
+
+    def site(bank, lb, name, pat):
+        """Bank's bytes at label name are pat (None: any byte)."""
+        code, a = (BUILD / f'dead{bank}.bin').read_bytes(), lb.get(name)
+        if a is None or any(p is not None and code[a - 0xA000 + i] != p for i, p in enumerate(pat)):
+            bad.append(f'bank {bank} {name}: not R_TPG\'s bytes there (task AT1)')
+    tb = sorted(v for k, v in syms.items() if k.startswith('RIDTB_'))
+    for bank in tb:
+        tlab = labels_of(BUILD / f'dead{bank}.lab')
+        ns = tlab.get('RD_NS', 0)
+        site(bank, tlab, 'RD_VF', [0xBA, 0xD0, 8, 0xA9, any_, 0x8D, tl, th, 0x4C, ns & 0xFF, ns >> 8])
+        if not 1 <= (BUILD / f'dead{bank}.bin').read_bytes()[tlab.get('RD_VF', 0xA000) - 0xA000 + 4] <= 4:
+            bad.append(f'bank {bank} RD_VF: R_TPG not a page + 1 (1-4)')
+        site(bank, tlab, 'RID_HD', [0xBA, 0xD0, 5, 0x8E, tl, th, 0xF0])
+    sl = labels_of(BUILD / f"dead{syms['RIDSP']}.lab")
+    site(syms['RIDSP'], sl, 'RV_PG', [0xBA, 0xF0, sl.get('RV_R', 0) - sl.get('RV_PG', 0) - 3 & 0xFF])
+    site(syms['RIDSP'], sl, 'RV_R', [0xAE, tl, th, 0xCA, 0xF0])
+    site(syms['RIDSP'], sl, 'RV_K', [0xBA, 0xD0, any_, 0x8E, tl, th])
+    site(SHOWBK, lab, 'SP_M', [0xBA, 0x8A, 0xD0, any_, 0xAD, tl, th, 0xF0, 5, 0xA2, syms['RIDSP'],
+                               0x4C, XBANK & 0xFF, XBANK >> 8])
     print(f'ROM phase, banks {first}-{first + count - 1} (read banks from {rb}, the speech '
           f"bank {syms['RIDSP']}), its word banks {syms['RIDWB']}-"
           f"{syms['RIDWB'] + syms['RIDWN'] - 1} and the show bank's rid_go and spk_n: "
-          f"{n} instructions: {'PASS' if not bad else 'FAIL'}")
+          f"{n} instructions; R_TPG's sites in {len(tb)} display banks, the speech bank and "
+          f"the show bank, each behind a TSX and its branch: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
         print(' ', m)
     return len(bad)

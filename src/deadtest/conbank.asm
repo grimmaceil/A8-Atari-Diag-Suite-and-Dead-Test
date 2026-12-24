@@ -279,10 +279,9 @@ gp_n
 ;           not proved (S not 0: no good page) the title, the RAM line by S
 ;           alone (CONRAMNP: C18's NOT PROVED (PIA BAD)) and the verdict
 ;           now; with it proved, nothing here (its lines with its phrase,
-;           as a PIA-good round's fault: ruling R35), but with the PIA the
-;           only part bad (stage A's R_ROMBAD, bit 4 alone) NOPIABK has no
-;           phrase (the PIA's is its turn's: the flow-first plan's Task 9),
-;           so its lines now; on to NOPIABK.
+;           as a PIA-good round's fault: ruling R35; the PIA the only part
+;           bad too, since task AT1 gave that round its phrase, "pia bad");
+;           on to NOPIABK.
 ;   Y > 0   the show bank's phrase (A 0: the PIA let go since this round's
 ;           probe): dropped; on to NOPIABK from its round's start (Y 0).
 ; NOPIABK's phrase (A = CB_NP, its spk_c: framemac.asm) is not probed again:
@@ -317,10 +316,7 @@ cb_dr	lda #0			; the show bank's phrase, the PIA bad now: dropped
 	jmp XBANK
 cb_n0	B1MASK			; a bad-PIA round's start (POKEY there: cb_go)
 	bne cb_nps		; bank 1 not proved: its lines now
-	lda $0400+$413		; bank 1 proved: its lines with its phrase (R35);
-	and #$0F		; with the PIA the only part bad (R_ROMBAD's bit 4
-	beq cb_nps		; alone) NOPIABK has none (its sf_i: the flow-first
-	jmp cb_npx		; plan's Task 9, the PIA's phrase its turn's): now
+	jmp cb_npx		; bank 1 proved: its lines with its phrase (R35)
 cb_npf	lda #0			; NOPIABK's phrase: the screen off (the word bank
 	sta DMACTL		; would: no display list here either)
 	B1MASK

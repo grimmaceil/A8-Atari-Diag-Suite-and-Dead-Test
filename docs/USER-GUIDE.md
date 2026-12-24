@@ -626,8 +626,13 @@ one you hear, and the next takes its place. With the PIA bad the OS chips
 aren't read (`OS        NOT CHECKED`), so no OS chip's code plays, and the
 PIA's own code and words come last, from its line after the round (the
 round plays another chip's code if one is bad too, or holds its results
-about 6 s in quiet). With no RAM, or with the PIA bad, the lines that follow
-the round name each part in turn (see [With no RAM at all](#with-no-ram-at-all)).
+about 6 s in quiet and then says "P I A bad"). With no RAM, or with the PIA
+bad, the lines that follow the round name each part in turn (see [With no
+RAM at all](#with-no-ram-at-all)), and each line is spoken as it is shown
+("d pass", "antic pass", "P I A bad"), on POKEY's voice and then on the
+console speaker: with bank 1 of the RAM good with any chip out but ANTIC
+(since the build after v0.16.29; before, with the RAM good only the PIA's
+own line was heard), with it bad only while the PIA is good.
 
 **Round after round** (the 8 Mbit cartridge). The dead test doesn't
 test once and stop: each round tests the RAM again, then (with a good RAM
@@ -641,9 +646,12 @@ and 21 s on an XL/XE (the tests 5 s, 6.4 s on an XL/XE, then the pass's
 15 s), about 22 s with a RAM fault (23 s on an XL/XE: its code, its words
 on POKEY and then on the speaker, and 2 s of quiet), about 59 s with no
 RAM (68 s on an XL/XE: the code, then a line for each part, each spoken
-twice), and with POKEY out about 55 s (63 s on an
+twice), about 68 s with the PIA bad and the RAM good (77 s on an
+XL/XE: the results, then a line for each part, each spoken twice, the
+PIA's last with its code), and with POKEY out about 63 s (75 s on an
 XL/XE; 52 and 59 s with no RAM: the speaker's code, then a screen for
-each test, see **With POKEY out** below). Between rounds the title
+each test, each spoken on the speaker, see **With POKEY out** below).
+Between rounds the title
 shows for a second while the RAM is tested, then (with a good RAM page)
 the screen is dark for about 4 s (5 s on an XL/XE) while the OS chips,
 each read 16 times, and the other chips are read. A good machine loops
@@ -994,12 +1002,12 @@ it stays in the dead test and loops by itself, round after round:
    still never read. They look about every 0.4 s, so a tap is enough.
    (Before, they read no key and said `POKEY OUT: NO KEYS, IT LOOPS BY
    ITSELF`: they still do, and say it, with bank 1 bad too.) The line
-   shows 1.5 s, blinks once, and stays 3 s more. With no
-   RAM they start at the code's second pause, a few seconds sooner, and
-   each line is spoken too, on the speaker (5.5 to 6 s a line); with RAM
-   they are silent, as they are with POKEY good.
-5. The next round. A round takes about 55 s on a 400/800 and 63 s on an
-   XL/XE (about 52 s and 59 s with no RAM, the lines spoken).
+   shows 1.5 s, then is spoken on the speaker (the screen dark for its
+   words), and stays 3 s more (5.5 to 6 s a line): with the RAM good too
+   since the build after v0.16.29 (before, those lines were silent). With
+   no RAM they start at the code's second pause, a few seconds sooner.
+5. The next round. A round takes about 63 s on a 400/800 and 75 s on
+   an XL/XE (about 52 s and 59 s with no RAM).
 
 The words are on the speaker alone, and nothing goes out on the serial
 console (POKEY is the serial port). To leave with the RAM bad, turn the
@@ -1039,11 +1047,11 @@ another part is bad as well, the words begin with "check the power
 supply" (see [Many faults at once: check the power supply
 first](#many-faults-at-once-check-the-power-supply-first)). A POKEY whose
 timer 2 is dead goes the same way (the
-tune and the lines need it too), with no words after the code (POKEY's
-voice is checked on timers 1 and 2) and
-`START/→=GO ON` (its keyboard isn't trusted);
-with no RAM its lines are spoken all the same (a line's words need only
-the line clock, which the machine's line counter proves too: v0.16.20).
+tune and the lines need it too), with `START/→=GO ON` (its keyboard isn't
+trusted): "pokey timer two bad" is spoken after the code since the build
+after v0.16.29 (before, that round had no words), and with no RAM its
+lines too: the words need only the line clock, which the machine's line
+counter proves.
 
 A POKEY that goes out in the middle of a round is caught within a frame
 when the round is timing a note, a pass's hold or a fault's quiet on it

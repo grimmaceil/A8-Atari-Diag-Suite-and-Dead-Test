@@ -82,11 +82,11 @@ sk_col	SG_SK_COL
 ; screen follows the verdict's for the three pauses (sq_o).
 	icl 'skind.asm'
 ; The pauses (the flow-first plan's Task 11). The first speaks the fault's
-; phrase where POKEY's voice works (P_POKEY0 and P_LINE pass: POKEY there,
-; its timer 4 dead, say): to the show bank's phase 0 with A SPK_PICK
+; phrase where POKEY's voice works (P_POKEY0 passes, and P_LINE or, POKEY
+; not out, P_WSYNC, since task AT1: POKEY there, its timer 4 or 2 dead, say): to the show bank's phase 0 with A SPK_PICK
 ; (framemac.asm; main.asm's phase: its spkf picks the phrase from the
 ; results, through the console bank to its spk_n), whose spdone after it
-; finds POKEY's timer dead (P_TIMER): with no RAM anywhere the ROM phase,
+; finds POKEY's timer dead (P_TIMER, P_TIMER2): with no RAM anywhere the ROM phase,
 ; else the next round. In an over-voltage round (OVERVOLT: POKEY and
 ; another part, the RAM with no RAM) A SPK_OV instead: "check the power
 ; supply" first, then the fault's phrase (Mike's D1; the fix round's ruling

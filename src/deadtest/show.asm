@@ -619,9 +619,15 @@ sd_f	tya
 	icl 'spkf.asm'
 	.endif
 
-; spk_n: node Y's word, or (node 1) the phrase is over. In the ROM phase
-; (ROMID: PACTL bit 1 set, no RAM anywhere) node Y is of its turns'
-; phrases: to the speech bank (romid/rspeak.asm), Y as it came.
+; spk_n: node Y's word, or (node 1) the phrase is over. A ROM-phase turn's
+; node goes to the speech bank (romid/rspeak.asm), Y as it came, told two
+; ways (ruling T12-6, task AT1: the turns always talk): with bank 1 proved
+; by the phrase's mark in its page (R_TPG, framemac.asm: sp_m, before any
+; probe, no PIA asked: the PIA may be the fault, and with the RAM good
+; PACTL bit 1 is this bank's "START released"); with it not proved by the
+; ROM phase's flag, PACTL bit 1 (sp_g, after the probe: with S not 0 no
+; press sets it, tick's Y bit 7 is behind RAMOK, so bank 1's mask alone is
+; asked, not banks 2 and 3's).
 ; Every word bank comes back here (speak.asm's sp_back), so first the PIA's
 ; probe (the flow-first plan's Task 8, call C12): failing, the round is a
 ; bad-PIA round (NOPIABK's own phrase, or this bank's with a PIA that let
@@ -693,6 +699,13 @@ sp_nf	B1MASK
 	beq sp_np		; (always: Y 0)
 sp_m	B1MASK
 	bne sp_p
+	.ifdef ROMID
+	lda R_TPG		; a turn's node, or the key's node 1 that stopped
+	beq sp_mm		; its word (its mark: T12-6): the speech bank, no
+	ldx #RIDSP		; probe, no PIA flag
+	jmp XBANK
+sp_mm
+	.endif
 	lda $0400+$413
 	and #$20
 	bne sp_np
@@ -704,14 +717,10 @@ sp_g
 	jmp sp_e		; speech_asm and rid_speech_asm: asked first, as
 sp_o				; with no PIA the flag below reads anything): its
 				; speaker's pass, then the tune (SPKBK2's sw_ov)
-	lda PACTL
+	lda PACTL		; (bank 1 not proved: the ROM phase's flag)
 	and #2
 	beq sp_v
 	B1MASK
-	beq sp_v
-	B2MASK
-	beq sp_v
-	B3MASK
 	beq sp_v
 	ldx #RIDSP
 	jmp XBANK
@@ -775,8 +784,8 @@ sp_e	lda #SPK_SWGO
 	jmp XBANK
 
 ; spdone: first (the PIA good) POKEY's timer (P_TIMER: the flow-first
-; plan's Task 11; failing, sd_nt below: the hold and the wait are timed on
-; it); then the screen back; a pass holds its results on it, then the next
+; plan's Task 11) and timer 2, its heartbeat (P_TIMER2: task AT1); one
+; failing, sd_nt below: the hold and the wait are timed on them; then the screen back; a pass holds its results on it, then the next
 ; round; a fault, with no RAM anywhere, goes to the ROM phase (rid_go),
 ; else waits ~2 s quiet (rsnd's tick: then the next round).
 ; The pass's hold (Mike, 2026-11-27: "hold the dead test pass 15s total";
@@ -814,7 +823,10 @@ spdone
 	RIDEND
 sd_np
 	.else
-	P_TIMER sd_nt		; POKEY's timer for what follows (below)
+	P_TIMER sd_nt		; POKEY's timer for what follows (below), and its
+	P_TIMER2 sd_nt		; heartbeat (HBEAT; task AT1: timer 2 dead has its
+				; words now, and every look would miss: hb_m, the code
+				; again for good, the RAM never tested again)
 	.endif
 	lda #$22
 	sta DMACTL
@@ -856,10 +868,10 @@ sd_f1	B1MASK
 	beq sd_w
 	jmp rid_go
 ; sd_nt: after a phrase, POKEY's timer doesn't run (probe.asm's P_TIMER,
-; timers 3+4: the flow-first plan's Task 11): the pass's hold and the
+; timers 3+4: the flow-first plan's Task 11; or timer 2, P_TIMER2): the pass's hold and the
 ; fault's quiet wait are timed on it, so neither comes. A phrase the
 ; speaker's bank picked (its first pause, POKEY's voice working with its
-; timer 4 dead: spkbank.asm's sk_pa; or since the flow-first plan's Task
+; timer 4 or 2 dead: spkbank.asm's sk_pa; or since the flow-first plan's Task
 ; 12 POKEY out's, on the speaker alone at its code's end: spkbank2.asm),
 ; or POKEY's timer lost while the words played: with no RAM anywhere the
 ; ROM phase (rid_go: its turns on the plain show, spoken: their voice

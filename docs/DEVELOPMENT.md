@@ -1000,9 +1000,11 @@ failing.
   `SG_SP_GQ`'s half units, every length counted by the CPU (no timer, no
   VCOUNT: it plays with POKEY or ANTIC out), the screen the title and the
   line from a display list of its own (`pc_dlb`, `pc_dlr`). Then on at
-  `rd_vn` whatever S: where `P_PIAF` fails, `NP_PIA` to NOPIABK ("P I A
-  bad", then the next round); with it passing again and bank 1 proved,
-  no words. So the PIA's verdict and its code come every round, last.
+  `rd_vn` whatever S: with bank 1 proved its own line, "P I A bad", as any
+  turn's (`R_TPG`: [the turns always talk](#the-turns-always-talk-ruling-t12-6-task-at1)),
+  its hold, then the next round; with it not proved and `P_PIAF` failing,
+  `NP_PIA` to NOPIABK ("P I A bad", then the next round). So the PIA's
+  verdict and its code come every round, last.
   NOPIABK no longer plays them: `skind.asm`'s `skr` (NOPIA) leaves the
   PIA's bit out (`R_ROMBAD` AND $0F): another part's code, or with none
   `NPHOLD` silent positions, 5 since task MR (the results held 6.0 s,
@@ -1010,9 +1012,13 @@ failing.
   it; Mike chose "About 6 s", ruling MR-3; Task 9's 3, 3.6 s: `np-hold`,
   `-xl`, NOPIABK's first stay 5.7-6.3 s, RED on 29712c5's 3.61 s, and the
   checks timed after it moved 2.4 s later) and the first
-  pause (no phrase: `show.asm`'s `sf_i` goes to `rid_go`); the console
-  bank sends that round's lines at its start then (`cb_n0`: with S 0 and
-  `R_ROMBAD` AND $0F zero, NOPIABK has no phrase to send them with).
+  pause: its phrase, "P I A bad" since task AT1 (`spkf.asm`'s `sf_i`:
+  `ST_PIA`, the show bank's nodes behind NOPIABK's mark, as another
+  part's; on POKEY, then on the speaker, the screen dark for it; before,
+  no phrase, and the round's results were silent), then the ROM phase
+  (NOPIABK's `spdone`); the console bank sends that round's lines with the
+  phrase, as any fault's with bank 1 proved (`cb_n0`, `cb_npf`: R35; before,
+  at the round's start).
   (`T_PAUSE` three times gave 1 s and two frames: its zero quiet, then
   `TIMERX` setting IRQEN before STIMER, so timer 4's flag, latched by its
   64 kHz underflow at AUDF 0, ends the next pause at once. `sim.py` takes
@@ -1021,11 +1027,12 @@ failing.
   to a frame the same way. Left for a later task; Task 9's review, m6.)
 - **The speech bank** (`romid/rspeak.asm`): node 1 (a key stopped a
   turn's word: a fresh press, as a turn starts no phrase with one held)
-  with S 0 goes on (`GOON`; a turn speaks with no RAM alone today, so this
-  waits for a turn that speaks with RAM, and no check runs it: the static
-  walk alone, as for the console bank's PIA-good `GOON` way, `cb_pg` to the
-  show bank's `spk_n` `SN_GO`, reached only when a PIA comes back
-  mid-round; Task 9's review, m7); else `RIDPG0` and `RIDGO`'s
+  with S 0 takes the phrase's mark out (`R_TPG`), then SPACE alone goes on
+  (`GOON`: the three ways, KBCODE as the show bank's `sd_ff` reads it) and
+  any other key starts the turns again with no PIA bit written (`RIDGO 0`),
+  as with no RAM (task AT1: a turn speaks with bank 1 proved since then;
+  `at-key-turn`, `at-key-space`. Before, any key went on, and nothing ran
+  it); else `RIDPG0` and `RIDGO`'s
   flag only with `P_PIAF` passing (`RIDGO 0`: no flag), and after the
   last turn (`rv_e`) `RIDPG0` only with it passing (re-review R5: a
   bad-PIA round's last turn, the PIA's with no phrase, came through
@@ -1042,8 +1049,7 @@ failing.
   frame's stick read (a stray SELECT, the round again, or OPTION, a frame
   dark), one row 22 read, a word's node read by the show bank's `spk_n`
   (wrong words, then that phrase's end: the next round or the turns), or,
-  at `rd_vn` with bank 1 not proved, one phrase: banks 2 and 3's masks read
-  through the bad PIA and, read as no RAM, `rd_n`'s node page written in
+  at `rd_vg` with bank 1 not proved, one phrase: `rd_n`'s node page written in
   (`RIDPGSET`: PACTL and PBCTL bit 4) and out again (`rd_b`, or the hold's
   `rid_hd` after the words); the next frame or word asks again. And
   since fix round 1's M-a (`P_PIAF`'s bad way writes back nothing it
@@ -1052,13 +1058,11 @@ failing.
   a turn's probe that fails in a PIA-good round's lines leaves DDRB at its
   own $00 or $04 (where its first reads differed, the flow-first plan's
   Task P1, the store as it was: nothing lost), and the turns' readers,
-  each after a probe that passed in the same frame or for the same
-  phrase, read bank 2's mask so for the
-  rest of the round: row 22's D4 rule `NO GO (BANK 1)`, and with $00
-  (`rd_vp`: RAM in bank 2) no line's words, which is what a bad-PIA
-  round's lines do (their probe fails: `fr_kb`, `rd_vb`); with $04 the
-  words go on (`rd_vp` reads bank 3's, DDRA, which the probe doesn't
-  write). The next round's RAM test sets the store again; no dead end.
+  each after a probe that passed in the same frame, read bank 2's mask so
+  for the rest of the round: row 22's D4 rule `NO GO (BANK 1)`. The lines'
+  words go on once the probe passes again (since task AT1 they ask bank 1's
+  mask alone, S; before, a $00 there silenced the rest). The next round's
+  RAM test sets the store again; no dead end.
   Closing it would take the turns' banks twice over (a set built with
   `NOPIA`), or a bit that says "this round's PIA failed" carried through
   the turns, which have none free (Y: the line, the fresh bit, the hold;
@@ -1157,7 +1161,7 @@ wrong verdict):
   played the rest, whose words came back through the probe (the
   misread run: the PIA-good `spdone`, `BANK 2 OK`, no ROM lines). A turn's
   word whose probe fails goes the same way (the lines again from
-  NOPIABK's start; the lost DDRB then stops the turns' words, `rd_vp`).
+  NOPIABK's start).
 - **Every node NOPIABK can be handed** (fix round 3, re-review 2's N1, a
   dead end fix round 2 opened): with bank 1 proved and two parts bad the
   show bank says "check the power supply" first, its next node `SN_OV`
@@ -1177,7 +1181,7 @@ wrong verdict):
   node 255`.
 - **The turns** can't tell a PIA-good round's lines from a bad-PIA
   round's (shared banks, no free bit): their readers each ask the probe
-  in the same frame (row 22's D4 rule) or for the same phrase (`rd_vp`;
+  in the same frame (row 22's D4 rule) or for the same phrase (`rd_vg`;
   the show bank's `spk_n` for a ROM node), and what a failed probe there
   leaves is in **What is bounded, not closed** above.
 - **The probe's own first reads** (found here, older than M-a; closed by
@@ -2656,9 +2660,9 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   speaker's word comes back to SPKBK2 (`sp_bs`, A `SPK_SW`), whose `sw_w`
   walks the same tables (`build/speech.asm`'s `nword`/`nwidx`,
   `build/rspeech.asm`'s pages) and tells whose phrase it is as `spk_n`
-  does (NOPIABK's own nodes or its round's mark, no PIA probe; else
-  `P_PIAF`, failing: NOPIABK from its round's start; the ROM phase by
-  PACTL bit 1 and no RAM anywhere), with no START look and no hand-over.
+  does (NOPIABK's own nodes, a turn's mark `R_TPG` or its round's mark, no
+  PIA probe; else `P_PIAF`, failing: NOPIABK from its round's start; the
+  ROM phase by PACTL bit 1 and bank 1 not proved), with no START look and no hand-over.
   At its end it goes where POKEY's end went: the show bank's phase 0 with
   A `SPK_E` (`spdone`) or `SPK_OVE` (the over-voltage line: `sh_ovn`, the
   tune; its `P_TIMER`, which was `sh_ovn`'s, is `sw_ov`'s now: a bank
@@ -3636,22 +3640,19 @@ before the hold).
       runs is the "no input" way. (Since Task 5 only with bank 1 not
       proved; with it proved the ordinary looks, the keyboard unread by
       C5.)
-  - **The voice probe** (`rd_v`, before a phrase): no RAM anywhere
-    (fix round 1, finding 4: with a bank good the show bank's `spk_n`
-    takes a turn's nodes for its own phrases' and PACTL bit 1, the ROM
-    phase's flag, for "START released"; a POKEY that came back in a
-    POKEY-out round's turns with the RAM good played wrong words, and a
-    press then handed over. A turn with RAM stays silent: Task 12 gave
-    the turns the speaker's voice with no RAM only; no simulator model
-    brings POKEY back, so no check runs it), `P_POKEY0`, then
+  - **The voice probe** (`rd_v`, before a phrase): `P_POKEY0`, then
     `P_LINE` (or, either failing, `P_WSYNC`: Task 12, below), then no key
-    without SHIFT held (C7's read; `ANYKEY` before Task 12), then the PIA good
-    (`P_PIAF`, since the flow-first plan's Task 8: every word comes back
-    through the show bank's `spk_n`, which sends it on to `NOPIABK` with
-    the PIA bad, where a turn's node would be taken for its own; the PIA's
-    turn hands its phrase to `NOPIABK` then, `NP_PIA`), and only then
-    banks 2 and 3 read from it (bank 1, S, first: with it proved no
-    words, no probe). `P_LINE fail`
+    without SHIFT held (C7's read; `ANYKEY` before Task 12), then where
+    the phrase's state is kept (`rd_vf`): with bank 1 proved in its page
+    (`R_TPG`, no PIA asked: [the turns always
+    talk](#the-turns-always-talk-ruling-t12-6-task-at1)); with it not
+    proved in the PIA, so only with the PIA good (`P_PIAF`, since the
+    flow-first plan's Task 8: every word comes back through the show
+    bank's `spk_n`, which sends it on to `NOPIABK` with the PIA bad, where
+    a turn's node would be taken for its own; the PIA's turn hands its
+    phrase to `NOPIABK` then, `NP_PIA`). (Until task AT1 a turn spoke with
+    no RAM anywhere alone: fix round 1's finding 4, ruling T12-2.)
+    `P_LINE fail`
     (A, X): timers 1+2 joined at 15 kHz, a count of 40 (41 lines),
     STIMER, IRQEN bit 1; after 32 line syncs IRQST bit 1 reads 1 (4
     reads), after 16 more 0 (4 reads). It times WSYNC on POKEY, not on
@@ -3973,14 +3974,15 @@ before the hold).
       being two parts). The show bank's `spdone` then finds POKEY's timer
       out (`P_TIMER`): with no RAM anywhere the ROM phase (`rid_go`), else
       back to `SPKBK2` with Y 1 (`sd_nr`; before, the next round), whose
-      out rule sends it on to the turns (F14), with no words again. At the
+      out rule sends it on to the turns (F14), each line spoken on the
+      speaker since task AT1. At the
       code's end, not at its first pause where POKEY's own voice speaks
       (`sk_pa`, unchanged): so the code's pauses stay as they were (with no
       RAM in an over-voltage round the RAM's screen, the specific-diagnoses
-      plan's Task D1), and the voice is asked in one place. A POKEY that is
-      there with its timers 1 and 2 dead (`--pokeyt2dead`) speaks nothing
-      after its code, as before: its `spdone` would find timer 4 running and
-      wait on timer 2's heartbeat, which can't come.
+      plan's Task D1). A POKEY that is there with its timer 1 or 2 dead
+      (`--pokeyt2dead`) speaks at the first pause, as with timer 4 dead,
+      since task AT1 (before, no word on either output: [the turns always
+      talk](#the-turns-always-talk-ruling-t12-6-task-at1)).
     - **The turns** (`romid/turn.asm`'s `rd_v`): POKEY's voice probe
       (`P_POKEY0`, `P_LINE`), or, either failing, `P_WSYNC`: the line clock
       by VCOUNT. Nothing after a turn's phrase waits on POKEY's timers, so
@@ -3988,11 +3990,12 @@ before the hold).
       its timers dead (its volume-only voice needs no timer). Then the key
       look before a phrase is C7's (a key without SHIFT, three reads), not
       `ANYKEY` (START and fire stop no word now, so they don't skip a
-      phrase either). Still with no RAM anywhere only: a turn with RAM is
-      silent (the show bank's `spk_n` can't tell a turn's node from its
-      own phrases' with RAM; F14's turns with RAM good stay silent: ruling
-      T12-2, "no RAM only" is the design for now, a follow-up task after
-      Task 13 designs a mark in proved RAM for it).
+      phrase either). Until task AT1 with no RAM anywhere only (ruling
+      T12-2: the show bank's `spk_n` couldn't tell a turn's node from its
+      own phrases' with RAM); since it F14's turns with the RAM good are
+      spoken too, by the mark in proved RAM that ruling asked for
+      (`R_TPG`: [the turns always
+      talk](#the-turns-always-talk-ruling-t12-6-task-at1)).
     - **`P_WSYNC fail`** (A, X; `probe.asm`; call C6): one line sync a try
       and VCOUNT read by the instruction right after it, before its step at
       cycle 111 (VCOUNT counts lines in twos, so from line to line it
@@ -4127,7 +4130,10 @@ before the hold).
   reaching it makes PACTL and PBCTL one register: only pages 0 and 3
   read back; no PIA reads both bits set), so the PIA's line is spoken
   then. While a
-  phrase plays, its page is in the PIA: PACTL bit 4 clear for page bit
+  phrase plays, its page is, with bank 1 proved, in bank 1's page
+  (`R_TPG`, the page + 1: [the turns always
+  talk](#the-turns-always-talk-ruling-t12-6-task-at1)), and with it not
+  proved in the PIA: PACTL bit 4 clear for page bit
   0, PBCTL bit 4 clear for bit 1 (`RIDPGSET`, in `rd_n`); the hold's
   start and node 1 set both again (`RIDPG0`). With bits 5 and 3 set, as
   stage B leaves them ($38: CA2 and CB2 outputs held high, the cassette
@@ -4144,8 +4150,9 @@ before the hold).
   With no PIA the ROM phase's flag (PACTL bit 1) reads set from the
   start too, so `spk_n` would take the fault phrase's nodes for the ROM
   phase's: `spkf` reads the flag back after clearing it, and with it
-  still set and no RAM anywhere sends node 1 instead of the phrase (the
-  ROM phase from its first turn).
+  still set and bank 1 not proved (no RAM anywhere, until task AT1: `spk_n`
+  asks the flag and bank 1's mask alone since) sends node 1 instead of the
+  phrase (the ROM phase from its first turn).
   A node its page hasn't (`rsw` 0: never sent) ends the ROM phase
   (`RIDEND`). The build stops if a turn doesn't fit a page, if there are
   more than four pages, if a line has no phrase or a word is missing.
@@ -4198,6 +4205,91 @@ tables.
 type 1): the 8 Mbit's banks 4 and 5 (stage B's and the show bank's) in
 one, no stage A, no speech, no bank switching,
 no hand-over (`mkcar.py --std8k`).
+
+#### The turns always talk (ruling T12-6, task AT1)
+
+Mike, on the fault core's Chip setting "PIA DDRs read FF" (v0.16.29): "The
+PIA DDRs read FF is cycling the dead tests and displaying them but only
+speaking the bad part not all of them. It should always talk." Seven lines
+shown (eight on an XL/XE), only the PIA's spoken. It was the design as
+built, two gates in a turn's `rd_v`: no words with bank 1 proved (ruling
+T12-2), and no words with the PIA's probe failing (F5). Both had one
+reason, where a phrase's state lives while its words play: a word bank
+plays one word and hands back only Y, the next node, to the show bank's
+`spk_n` (on the speaker's pass to `SPKBK2`'s `sw_w`), which must tell a
+turn's node from a fault phrase's and pick one of four node pages. Both
+facts were PIA bits (PACTL bit 1, the ROM phase's flag; PACTL and PBCTL
+bit 4, the page), and with the RAM good PACTL bit 1 is the show bank's
+"START released".
+
+- **`R_TPG`** (`$0400+$434`, bank 1's page; `ramcode.asm`'s work map,
+  `framemac.asm`): with bank 1 proved (S 0) a turn's phrase keeps its
+  state there and never in the PIA: 0 no turn's phrase in flight, 1-4 its
+  node page + 1. One byte is the flag and the page, so no walker asks the
+  PIA with the RAM good: the PIA out, its direction registers reading $FF,
+  A0 or A1 not reaching it, POKEY out with the PIA good (T12-2
+  overturned), and both out, are one piece of code. It is RAM this round's
+  test proved, the rule `R_ROMBAD` bit 5, `R_STUCK` and `R_PLAYS` keep
+  (F5), read and written only behind a `TSX` and its branch.
+  - set: the turn's display bank as its phrase starts (`turn.asm`'s
+    `rd_vf`: `RIDPG` + 1, then `rd_ns`, the first word);
+  - read: the show bank's `spk_n` (`sp_m`, before its probe: a turn's node,
+    or a key's node 1, on to the speech bank), the speech bank's `rv_pg`
+    (`rv_r`: the page), `SPKBK2`'s `sw_w` (`sw_m`, `sw_rm`: the page, on
+    the speaker's pass);
+  - cleared: the hold (`rid_hd`), a key that stopped a word (`rv_k`: then
+    SPACE alone goes on, any other key starts the turns again, `RIDGO 0`),
+    and each round `SPKBK2`'s `s2_hd` (every round with bank 1 proved
+    passes it before any phrase; the RAM test leaves its last pattern in
+    the byte).
+- **Bank 1 not proved**: the PIA's bits, as hardware-tested, behind
+  `P_PIAF` (`rd_vg`, `rd_n`). With S not 0 PACTL bit 1 is never "START
+  released" (the show bank's `tick` sets Y bit 7 behind `RAMOK` alone, and
+  `spkf` copies only that into the flag), so the walkers' "no RAM
+  anywhere" tests are bank 1's alone (`turn.asm`'s `rd_vg`, `show.asm`'s
+  `sp_g`, `spkbank2.asm`'s `sw_r`, `spkf.asm`'s `sf_c`): bank 1 bad with
+  bank 2 or 3 good and POKEY out, a double fault whose turns run (F14),
+  is spoken too (`at-b1bad-nopokey`, `-xl`).
+- **The PIA's turn** with bank 1 proved speaks its own line after its
+  code, holds 3 s as any turn, then the next round (`rd_x`); `NP_PIA`
+  (NOPIABK's "P I A bad" for it) is now bank 1 not proved's alone.
+- **The bad-PIA round's results** with the PIA the only bad part say
+  "P I A bad" at the first pause, after the 6 s (`spkf.asm`'s `sf_i`; they
+  were silent, the first word of the round 35 to 55 s in), and the console
+  bank sends that round's lines with it (`cb_n0`).
+- **POKEY's timer 2 dead** (or 1 with 4, 2 with 4, all three): the
+  speaker's round had no word on either output, as its first pause asked
+  `P_LINE` (timers 1+2) alone. Now, `P_LINE` failing with POKEY there
+  (`P_POKEYOUT`: an XL/XE's steady $FF bus passes `P_POKEY0`, and POKEY
+  out keeps its words at the code's end), `P_WSYNC` as in a turn's `rd_vs`
+  (`s2_1w`): "pokey timer two bad" on both outputs. After the words the
+  show bank's `spdone` and the over-voltage line's end (`sw_ov`) ask
+  `P_TIMER2` behind `P_TIMER`, on to the same ways as a dead timer 4 (the
+  next round, or with no RAM the turns; the fault's own phrase): with timer
+  4 running, the wait there would miss its heartbeat (timer 2) and play the
+  code again for good, the RAM never tested again. About 1 ms on a good
+  machine's pass.
+- **The round** with every line spoken is longer: the bad-PIA round with
+  the RAM good 67.9 s on a 400/800 and 76.9 s on an XL/XE (50.43 s and
+  57.61 s before: the six or seven other lines' phrases on both outputs,
+  the PIA line's hold, the results' phrase).
+- **Still silent** (not built here): no RAM and the PIA bad (nothing
+  survives a word but Y and S: the PIA's line alone, by NOPIABK); ANTIC
+  out or VCOUNT stuck (the samples are paced by WSYNC); a PIA whose
+  control bits don't keep the page, with no RAM; the speaker's round with
+  the PIA bad (`SPKNPBK`: its code has no words, its lines have). The
+  results page keeps one phrase a round.
+- **The checks** (`deadtest.py`): `at-piadead`, `-xl`, `-xe` (Mike's
+  report), `at-nopia-800-s1` to `-s3`, `-xe-s1` to `-s3`, `at-nopia-xl`,
+  `at-piaa0`, `at-piaa0h`, `at-piaa1-xl`, `at-piaa1h-xl`,
+  `at-nopokey-ram`, `-xl`, `-xe`, `at-nopokey-nopia-xl` (every line's
+  words right after it shows, each phrase on POKEY then the speaker,
+  `at_talks`), `at-round-piadead`, `-xl`, `at-key-turn`, `at-key-space`,
+  `at-mark-clean`, `at-b1bad-nopokey`, `-xl`, `at-np-results`, `-xl`,
+  `at-t2dead`, `-xl`, `-noram`, `-ov`; all RED on v0.16.29.
+  `--static`: `static_rid` checks `R_TPG`'s sites byte for byte (the S 0 side of a `TSX`, which its walk never takes),
+  `static_spkbk2` names its `STA` and `LDX`, the PIA write table's W17 is
+  at `rh_p`.
 
 ### The ROM map
 

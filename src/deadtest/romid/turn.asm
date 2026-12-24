@@ -32,9 +32,9 @@
 ; VCOUNT, P_WSYNC).
 ; A key without SHIFT held when the phrase would start (C7's read, the one
 ; the word player stops on; START and fire no longer stop a word, Mike's
-; F2): no phrase, the line just stays for the hold's ~3 s. The same when
-; the page (below) doesn't read back from the PIA: no phrase, so a machine
-; with no PIA still gets every line.
+; F2): no phrase, the line just stays for the hold's ~3 s. The same with
+; bank 1 not proved when the page (below) doesn't read back from the PIA: no
+; phrase, so a machine with no RAM and no PIA still gets every line.
 ; In both, the three ways (ruling R-3W; the three-ways plan's Task 5;
 ; lineshow.asm's WAYS3): F, OPTION or up turns the screen off while held, T,
 ; SELECT or down starts the round again (RIDEND: the RAM test, then the
@@ -50,8 +50,10 @@
 ; all that tells them apart: no RAM); the kernel passes Y through, and ROW9
 ; reads it.
 ; While its phrase plays, the turn's node page (RIDPG, build/rtext.asm:
-; rspeak.asm's "The pages") is in PACTL bit 4 and PBCTL bit 4 (RIDPGSET);
-; the hold puts both back (RIDPG0), before anything reads port A.
+; rspeak.asm's "The pages") is, with bank 1 proved, in bank 1's page (R_TPG,
+; framemac.asm: ruling T12-6, the turns always talk; the hold clears it);
+; with it not proved in PACTL bit 4 and PBCTL bit 4 (RIDPGSET), and the hold
+; puts both back (RIDPG0), before anything reads port A.
 ; The serial console (console.asm): line r goes out of the SIO port as text
 ; when it is first shown (rid_sh with Y = r), never again for its hold.
 DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
@@ -134,7 +136,7 @@ ri_p	tya
 ; Over on POKEY (Task PO; Mike, 2026-12-18: each phrase on POKEY, then the
 ; same words on the console speaker, never both at once): line r's phrase
 ; again, its first word's speaker entry (+ $80: speak.asm), Y the node after
-; it, the page still in the PIA (rd_n's RIDPGSET); the speaker's words come
+; it, the page still in R_TPG or the PIA (rd_vf, rd_n); the speaker's words come
 ; back to SPKBK2 (spkbank2.asm's sw_w), which walks the speech bank's page
 ; and comes back here at the line's last node with A SPK_SWE: the hold,
 ; ~3 s as before, after both passes. With POKEY out its pass was skipped
@@ -157,10 +159,15 @@ ri_t
 	jmp rid_sh
 	.endif
 
-; rid_hd: the hold (Y = $80 + r): the phrase's page out of the PIA (before
-; rdisp reads port A: PACTL bit 4 clear makes CA2 a read strobe), then line
-; r as rid_sh shows it, ~3 s.
-rid_hd	RIDPG0
+; rid_hd: the hold (Y = $80 + r): the phrase's mark out of bank 1's page
+; (R_TPG, bank 1 proved: X 0, no PIA write, T12-6), else its page out of the
+; PIA (before rdisp reads port A: PACTL bit 4 clear makes CA2 a read strobe),
+; then line r as rid_sh shows it, ~3 s.
+rid_hd	tsx
+	bne rh_p
+	stx R_TPG
+	beq rid_sh		; (always: STX keeps Z)
+rh_p	RIDPG0
 
 ; rid_sh: line r (Y: r, ~1.5 s; $80 + r, the hold, ~3 s) on the screen.
 ; First, when the line is new (Y = r, not the hold's $80 + r), it goes out
@@ -311,30 +318,37 @@ rd_t	KBEAT rs_pl,4,2,frame
 ; voice, which needs no timer: nothing after a turn's phrase waits on
 ; them); and no key without SHIFT held (C7's read, asked last; START and
 ; fire stop no word). Else straight to the hold.
-; And only with no RAM anywhere (every bank's mask nonzero): the show bank's
-; spk_n sends a turn's nodes on to the speech bank on that condition alone,
-; and with a bank good would take them for its own phrases' and PACTL bit
-; 1, the ROM phase's flag, for "START released" (a POKEY that comes back
-; in the turns of a POKEY-out round with the RAM good: fix round 1 of P2,
-; finding 4). So with RAM a turn has no words (the flow-first plan's Task
-; 12 gave the turns the speaker's voice with no RAM only: with RAM a turn's
-; node would need a mark the show bank's spk_n can tell, a ruling).
-; And only with the PIA good (probe.asm's P_PIAF, before banks 2 and 3's
-; masks are read from it: the flow-first plan's Task 8, its Task 9's rd_n
-; rule brought forward): every word comes back to the show bank, whose
-; spk_n sends it on to NOPIABK when the PIA fails (no flag of the ROM phase
-; can be kept in a bad PIA: ruling F5), where a turn's node would be taken
-; for NOPIABK's own. With the PIA bad the PIA's turn hands its phrase to
-; NOPIABK (NP_PIA: call C10, "pia bad", then the next round: the PIA's turn
-; is the round's last), the screen off first (this display list is not
-; in that bank); every other turn has none.
+; Where the phrase's state lives while its words play (every word bank
+; hands back only Y, the next node, to the show bank's spk_n or, on the
+; speaker's pass, SPKBK2's sw_w, which must tell a turn's node from a fault
+; phrase's and pick one of four node pages; ruling T12-6, task AT1, Mike on
+; the fault core's "PIA DDRs read FF": "cycling the dead tests and
+; displaying them but only speaking the bad part not all of them. It should
+; always talk"):
+; - Bank 1 proved (S 0: rd_vf): one byte of stage A's page, R_TPG
+;   (framemac.asm): the page + 1, RAM this round's test proved, and no PIA
+;   register is asked or written for the phrase (ruling F5). So every turn
+;   talks with the RAM good, any chip out but ANTIC: the PIA bad (out, its
+;   direction registers reading $FF, A0 or A1 not reaching it), POKEY out
+;   (the speaker alone), both. (Before, a turn with bank 1 proved had no
+;   words: the walkers knew a turn's node only by PACTL bit 1 with no RAM
+;   anywhere, ruling T12-2, and with the PIA bad nothing could be kept.)
+; - Bank 1 not proved (rd_vg): the PIA, as hardware-tested: the page in
+;   PACTL and PBCTL bit 4 (rd_n: RIDPGSET, read back), the ROM phase's flag
+;   in PACTL bit 1 (RIDGO), which with S not 0 is never the show bank's
+;   "START released" (its tick sets Y bit 7 behind RAMOK alone), so the
+;   walkers ask bank 1's mask alone (banks 2 and 3 good with bank 1 bad and
+;   POKEY out, a double fault whose turns run by F14: spoken too). Only
+;   with the PIA's probe passing (P_PIAF): with it failing nothing can be
+;   kept (F5: no RAM, no PIA), and the PIA's turn alone is heard, its
+;   phrase handed to NOPIABK (rd_vb: NP_PIA, call C10, "pia bad", then the
+;   next round: the PIA's turn is the round's last), the screen off first
+;   (this display list is not in that bank); every other turn has none.
 ; The PIA's turn on a fault (its line BAD or BAD: REGISTER SELECT: the
 ; flow-first plan's Task 9, call C4, the PIA last): first its code
 ; (romid/pcode.asm's pc_go: counted, on voice 1 and the speaker), then on
-; at rd_vn whatever bank 1's result, with the RAM good too: where P_PIAF
-; fails it hands its phrase to NOPIABK (rd_vb), so the PIA is named and
-; heard in every round; with bank 1 proved and the PIA passing again, no
-; words (rd_vp).
+; at rd_vn: with bank 1 proved its own line as any turn's (R_TPG), its 3 s
+; hold, then the next round (rd_x); with it not proved rd_vb, as above.
 rd_v
 	.if RIDTURN=T_PIA
 	cpy #RT_PIA_OK
@@ -342,9 +356,6 @@ rd_v
 	jmp pc_go
 rd_v0
 	.endif
-	B1MASK
-	bne rd_vn
-rd_vr	jmp rd_h		; (bank 1 passed: no words)
 rd_vn	P_POKEY0 rd_vs		; POKEY's voice (else rd_vs: the speaker's?)
 	P_LINE rd_vs
 rd_vk	lda SKSTAT		; a key without SHIFT held already (C7: SKSTAT $FB
@@ -357,7 +368,12 @@ rd_vk	lda SKSTAT		; a key without SHIFT held already (C7: SKSTAT $FB
 	cmp #$FB
 	bne rd_vf
 	jmp rd_h
-rd_vf	P_PIAF rd_vp,rd_vb,rd_vb
+rd_vf	tsx			; bank 1 proved: the phrase's mark in its page
+	bne rd_vg		; (R_TPG: the page + 1; rid_hd takes it out), the
+	lda #RIDPG+1		; PIA not asked: T12-6
+	sta R_TPG
+	jmp rd_ns
+rd_vg	P_PIAF rd_n,rd_vb,rd_vb	; not proved: the PIA's bits, its probe first
 rd_vb
 	.if RIDTURN=T_PIA
 	lda #0			; (the screen off: the words would turn it off,
@@ -370,16 +386,6 @@ rd_vb
 	.else
 	jmp rd_h
 	.endif
-rd_vp
-	.if RIDTURN=T_PIA
-	B1MASK			; (the PIA's turn comes here with bank 1 proved
-	beq rd_vq		; too, after its code: no words then)
-	.endif
-	B2MASK			; (the PIA good: banks 2 and 3 as it keeps them)
-	beq rd_vq
-	B3MASK
-	bne rd_n
-rd_vq	jmp rd_h		; (RAM there: no words)
 rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 	lda PACTL		; and if either bit isn't the page's (no PIA: the
 	and #$10		; floating bus; a bit stuck) the speech bank would
@@ -389,7 +395,7 @@ rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 	and #$10
 	cmp #$10-[RIDPG&2]*8
 	bne rd_b
-	SETDL dtop		; ANTIC on the title row alone (chips.asm's HOME:
+rd_ns	SETDL dtop		; ANTIC on the title row alone (chips.asm's HOME:
 				; dtop is at the same place in every display bank)
 				; while the words play with the screen off, so the
 				; hold's first frame shows nothing stray

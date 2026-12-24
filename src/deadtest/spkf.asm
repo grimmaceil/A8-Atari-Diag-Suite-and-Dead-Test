@@ -28,9 +28,11 @@ spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
 ; The bad-PIA round's phrase (the flow-first plan's Task 8): bank 1 not
 ; proved (S not 0): "bank 1 bad" (ST_B1NP: sbns found a byte wrong, not
 ; which; never "no ram", Task 6's review M6); else stage A's other part's
-; as below (sf_r), and none when the PIA is the only part bad: its phrase
-; is its turn's, the round's last (NP_PIA: the flow-first plan's Task 9,
-; call C4), so on to the ROM phase (sf_i).
+; as below (sf_r), and with the PIA the only part bad "pia bad" (sf_i:
+; ST_PIA, the show bank's nodes, played by NOPIABK behind its mark as any
+; other part's; task AT1, ruling T12-6: the round's results were silent, the
+; PIA named only by its turn, the round's last, 40 s on), then the ROM phase
+; (NOPIABK's spdone).
 	B1MASK
 	beq sf_r
 	ldy #ST_B1NP
@@ -40,15 +42,11 @@ spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
 	and #$FD
 	sta PACTL
 	.ifdef ROMID		; the flag won't clear (no PIA: PACTL reads the
-	lda PACTL		; floating bus) and there is no RAM anywhere: spk_n
+	lda PACTL		; floating bus) and bank 1 is not proved: spk_n
 	and #2			; would take this phrase's nodes for the ROM
-	beq sf_c		; phase's. No phrase then: node 1, which there
-	B1MASK			; starts the ROM phase from its first turn
-	beq sf_c
-	B2MASK
-	beq sf_c
-	B3MASK
-	beq sf_c
+	beq sf_c		; phase's (its rule since task AT1: the flag and
+	B1MASK			; bank 1's mask alone). No phrase then: node 1,
+	beq sf_c		; which there starts the ROM phase from its first turn
 	ldy #1
 	jmp spk_c
 sf_c
@@ -127,12 +125,8 @@ sf_p	lsr
 	ldy st_pok,x		; specific-diagnoses plan's Task D2): st_pok's
 	jmp spk_c		; phrase (build.py's speech_asm; "pokey bad" where
 				; it has none: ST_POKEY)
-sf_i
-	.ifdef NOPIA		; the PIA alone (the bad-PIA round): no phrase here,
-	jmp rid_go		; its turn's, the round's last (NP_PIA: the
-	.else			; flow-first plan's Task 9, call C4), and the ROM
-	ldy #ST_PIA		; phase now
-	.endif
+sf_i	ldy #ST_PIA		; (the bad-PIA round's too, the PIA its only bad
+				; part: task AT1)
 
 ; spk_c: a fault's phrase is picked (Y its first node): first, through the
 ; console bank (conbank.asm): with a good RAM page it sends the round's

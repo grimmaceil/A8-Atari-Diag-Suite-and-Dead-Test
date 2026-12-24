@@ -82,6 +82,10 @@ R_3W	= RB+$430		; 4 bytes, not stage A's code's either: the sticks'
 				; beeps' looks' masks (SPKBK's spk_k): framemac.asm's
 				; R_STKM, R_LC, R_LS, R_LK (the three-ways plan's
 				; Task 4)
+R_TPG	= RB+$434		; a turn's phrase in flight, its node page + 1 (0
+				; none): not stage A's code's either, the ROM
+				; phase's with bank 1 proved (framemac.asm's R_TPG:
+				; ruling T12-6, task AT1)
 				; (B+$4CE in bank 1's page, $08CE: INSTAT, the input
 				; status handed to the suite, not stage A's code's:
 				; SPKBK2's s2_hd's, framemac.asm; the three-ways
@@ -544,6 +548,7 @@ rend
 	WORKSPAN R_STUCK,1,R_PLAYS
 	WORKSPAN R_PLAYS,1,R_K
 	WORKSPAN R_K,1,R_3W
-	WORKSPAN R_3W,4,RB+$400+INSTATO	; (INSTAT, framemac.asm: bank 1's page's,
+	WORKSPAN R_3W,4,R_TPG
+	WORKSPAN R_TPG,1,RB+$400+INSTATO	; (INSTAT, framemac.asm: bank 1's page's,
 	WORKSPAN RB+$400+INSTATO,1,rbeg	; SPKBK2's s2_hd's)
 	org tmpl+[rend-rbeg]

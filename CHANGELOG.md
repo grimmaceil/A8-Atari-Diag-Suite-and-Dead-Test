@@ -7,6 +7,30 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The dead test always talks** (ruling T12-6, task AT1, 2026-12-23;
+    after v0.16.29, not yet deployed). Mike, on the fault core's "PIA DDRs
+    read FF": "cycling the dead tests and displaying them but only speaking
+    the bad part not all of them. It should always talk."
+    - With bank 1 good every line the dead test shows one at a time is
+      spoken with any chip out but ANTIC: the PIA bad (out, its direction
+      registers reading $FF, A0 or A1 not reaching it), POKEY out (on the
+      console speaker alone; before, those lines were silent with the RAM
+      good), or both. Each on POKEY's voice, then on the speaker, as
+      before. Before, with the RAM good only the PIA's own line was heard.
+    - With bank 1 bad, bank 2 or 3 good and POKEY out the lines are spoken
+      too (they were shown silent).
+    - The PIA bad and nothing else: the round's results say "P I A bad"
+      after their 6 s (they were silent, the first word 35 to 55 s into the
+      round); the PIA's own line still comes last, with its code, and is
+      held 3 s after its words like the others.
+    - A key during a line's words with the RAM good: SPACE goes on, any
+      other key stops the word and starts the lines again.
+    - The round with the PIA bad and the RAM good is 68 s on a 400/800
+      and 77 s on an XL/XE (50 s and 58 s before).
+    - POKEY there with its timer 2 dead: "pokey timer two bad" is spoken
+      after the code's notes (the round had no word at all).
+    - Still silent: the lines with no RAM and the PIA bad (but the PIA's),
+      and with ANTIC out (its line clock paces the words).
   - **Every prompt takes three ways: one key, one console key, one stick
     direction** (the three-ways plan, Tasks 2-9, after Mike's ruling of
     2026-12-19: "Every prompt will need 3 options"; deployed as v0.16.29

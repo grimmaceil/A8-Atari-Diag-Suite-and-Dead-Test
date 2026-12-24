@@ -196,7 +196,7 @@ CB_NP	= $4E
 SPK_PICK = $5C
 ; SPK_OV: the same way in, an over-voltage round (OVERVOLT: two parts or
 ; more): "check the power supply" first (show.asm's sh_ovy), then the
-; fault's phrase (sh_ovn: P_TIMER fails, so spkf); Mike's D1 (the flow-
+; fault's phrase (sw_ov: P_TIMER or P_TIMER2 fails, so spkf); Mike's D1 (the flow-
 ; first plan's Task 11, fix round 1, ruling T11-1).
 SPK_OV	= $6B
 ; SPK_SHOW, SPK_TUNE: the show bank's round-start probes (P_POKEY0, P_TIMER,
@@ -310,6 +310,21 @@ R_STKM	= $0400+$430
 R_LC	= $0400+$431
 R_LS	= $0400+$432
 R_LK	= $0400+$433
+; R_TPG: a turn's phrase in flight (ruling T12-6, task AT1; Mike: "It should
+; always talk"): 0 none; 1-4 a ROM-phase turn's phrase is playing, its node
+; page (romid/rspeak.asm's "The pages") this less one. Bank 1's page
+; (ramcode.asm's work map, B+$434), so with bank 1 proved (S 0) the phrase's
+; state is in RAM this round's test proved and never in the PIA (ruling F5:
+; nothing kept in a PIA that may be the fault), and a turn talks with the PIA
+; out or POKEY out as with both good. One byte is the flag and the page: set
+; by the turn's display bank as its phrase starts (turn.asm's rd_vf), read by
+; the three walkers every word comes back to (the show bank's spk_n, the
+; speech bank's rv_pg, SPKBK2's sw_w), each behind a TSX and BNE, cleared at
+; the hold (rid_hd), by a key that stops a word (rv_k) and each round by
+; SPKBK2's s2_hd (the RAM test leaves its last pattern there). With bank 1
+; not proved it is never touched: the page in PACTL and PBCTL bit 4 and the
+; ROM phase's flag in PACTL bit 1, as before.
+R_TPG	= $0400+$434
 ; INSTAT: the input status the suite starts from (the three-ways plan's Task
 ; 2b; Mike: "the dead test needs to hand off to the diag suite the input
 ; status and the diag able to ignore bad inputs"): in bank 1's page too

@@ -207,7 +207,8 @@ xl_n3
 ; T_PAUSE's own is none, and a note after a timer loaded with none can
 ; end at once, the timer's IRQ race: so after a code's closer only its
 ; first pause is a whole second), then the first pause (sk_pa: NOPIABK's
-; phrase, none, then the ROM phase), past it the code's end (sdone).
+; phrase, "pia bad" since task AT1, ruling T12-6: spkf.asm's sf_i; then the
+; ROM phase), past it the code's end (sdone).
 ; NPHOLD: 5, 1.2 s each, ~6 s (Mike, 2026-12-13, ruling MR-3: "About 6 s";
 ; it was 3, 3.6 s, flow-first Task 9); positions 0 to NPHOLD-1, then
 ; NPHOLD the pause, within Y's 31.
