@@ -7891,9 +7891,6 @@ KNOWN_GAPS = {
     # two-alone-final, -xl. Task 18 cured them: every test's own wait ends by
     # an input the fault leaves, else NOIN, and a test whose part is out is
     # NOT TESTED.)
-    # (The one-page plan's Task 1: the new page's words with no recording yet.)
-    'op-words-recorded': ('one-page Task 2', 'its new words are not recorded yet',
-                          ['no recording: cant_test', 'no recording: os', 'no recording: self_test']),
 }
 
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
@@ -8156,13 +8153,79 @@ def op_rows_asm(screens, events, out):
 
 def op_words_recorded(screens, events, out):
     """Every word the page can say is in words.txt with its .bin; each missing
-    one is a miss by name (KNOWN_GAPS until the one-page plan's Task 2)."""
+    one is a miss by name."""
     listed = {ln.split(':')[0].strip() for ln in lines_of(WORDDIR / 'words.txt') if ln[:1] != '#'}
     return [f'no recording: {w}' for w in sorted(mkrows.table()['words'])
             if w not in listed or not (WORDDIR / f'{w}.bin').exists()]
 
 
-CHECKS.update({'op-page-text': (None, [], [('fn', 0, op_page_text)]),
+def op_word_len(lo, hi, t1=60):
+    """('fn', ...): every word started by t1 s, on either output, lasts lo to hi of its
+    file's samples at one a scan line, 4 lines over allowed (WSTART's out rule: 3)."""
+    return ('fn', t1 + 2, functools.partial(_op_word_len, lo, hi, t1))
+
+
+def _op_word_len(lo, hi, t1, screens, events, out):
+    sp = wordspans(events, out, t1, True)
+    if len({w for w, *_ in sp}) < 3 or {ps for _, ps, *_ in sp} != {'P', 'S'}:
+        return [f'by {t1} s only {sorted({(w, ps) for w, ps, *_ in sp})}']
+    miss = [f'{w} ({ps}) at {a / LPS:.2f} s: {(b - a) / wordlen(w):.1%} of its length'
+            for w, ps, a, b in sp if not lo * wordlen(w) <= b - a <= hi * wordlen(w) + 4]
+    return miss[:4] + [f'{len(miss)} of {len(sp)} words'] * bool(miss)
+
+
+def op_word_regs(screens, events, out):
+    """The word banks as the row banks will enter them (build/rowproof/words-<n>.bin:
+    speak.asm with ROWB, which Task 3 gives the cartridge): the first word bank's
+    $A003, A the word's number (W_*), Y the row, the pass and the place. Every word
+    on each pass is its file's samples, each on its line; back at bank ROWB + row with
+    A RA_WORD, Y and S as they were; a key makes Y's low four bits 1 (the row's words
+    are over); POKEY out, its pass skips the word; no RAM, no PIA. And its pace with
+    no ANTIC: 85-105% of its length, 104 cycles at most between two samples (a line's
+    105, refresh off)."""
+    miss, num = [], mkrows.table()['wordno']
+    if not list((BUILD / 'rowproof').glob('words-*.bin')):
+        return ['build/rowproof has no word banks: build first']
+    run = WordRun(ridsyms(), BUILD / 'rowproof', 'words-')
+    lo = hi = None
+    for i, name in enumerate(ln.split(':')[0] for ln in lines_of(WORDDIR / 'words.txt') if ln[:1] not in '#'):
+        q, plain, _, _ = levels(name)
+        want = [(p - 1 + k, q[p - 1 + k]) for p in plain for k in (0, 1)]
+        for spk in (0, 1):
+            y = (i * 5 + 3) % 16 << 4 | spk << 3 | i % 8        # (every row, every place)
+            for key in (None, len(q) // 2):
+                bad, aud, gap, pbctl, _, left = run.run(run.wbanks[0], num[name], key, y=y, s=0x80 | i)
+                at = f"{name} ({'PS'[spk]}{', a key' if key else ''}): "
+                stop = key and name not in NOKEY
+                m = run.mpu
+                back = (left, m.a, m.y, m.sp)
+                ok = (ROWPROOF + (y >> 4), RA_WORD, y | 0x0F if stop else y, 0x80 | i)
+                if bad or pbctl != 0x3C or back != ok:
+                    miss.append(f'{at}{bad} back at bank, A, Y, S {back}, not {ok}')
+                got = [(k - 1, v) for k, v in run.spk] if spk else [(k - 1, v & 15) for k, v in aud[1:]]
+                if (run.spk, aud)[spk]:
+                    miss.append(at + 'the other output written')
+                if stop:
+                    continue
+                if got != [(k, v & 8 if spk else v) for k, v in want] or len(run.lines) != len(q):
+                    miss.append(at + 'not its samples, each on its line')
+                pace = (run.lines[-1] - run.lines[0]) / 114 / (len(q) - 1)
+                lo, hi = min(lo or pace, pace), max(hi or pace, pace)
+                if not 0.85 <= pace <= 1.05 or gap > LINE:
+                    miss.append(f'{at}{pace:.1%} of its length with no ANTIC, {gap} cycles at most')
+        bad, aud, *_, left = run.run(run.wbanks[0], num[name], out=True, y=0x20, s=0)
+        if bad or aud or run.spk or (left, run.mpu.y) != (ROWPROOF + 2, 0x20):
+            miss.append(f'{name}: POKEY out: not skipped at once on POKEY\'s pass')
+    print(f'the words with no ANTIC: {lo:.1%} to {hi:.1%} of their length')
+    return miss[:8]
+
+
+RA_WORD, ROWPROOF = 3, 100      # speak.asm's RA_WORD; build.py's rowproof's ROWB
+OPMACH = (('', []), ('-xl', XL3), ('-pal', ['--pal']))
+CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a, [op_word_len(*w)])
+               for k, a, w in (('noantic', ['--noantic'], (0.85, 1.05)), ('antic', [], (1, 1))) for x, m in OPMACH})
+CHECKS.update({'op-word-regs': (None, [], [('fn', 0, op_word_regs)]),
+               'op-page-text': (None, [], [('fn', 0, op_page_text)]),
                'op-page-words': (None, [], [('fn', 0, op_page_words)]),
                'op-rows-asm': (None, [], [('fn', 0, op_rows_asm)]),
                'op-words-recorded': (None, [], [('fn', 0, op_words_recorded)])})
@@ -8178,7 +8241,7 @@ PIN, PIN_RUN = 7, 16    # mkwords.py's pin: a stretch within levels 7-8 this lon
                         # console speaker's rest: the flow-first plan's Task 12)
 STEP = 14               # the largest step between two samples in any word (measured: Kokoro's
                         # af_heart, random's d burst, 15 then 1; espeak's words had 11)
-LINE = 100              # cycles between two samples at most (a scan line has 105
+LINE = 104              # cycles between two samples at most (a scan line has 105
                         # for the CPU with the screen off)
 NODE = 0x5A             # (a node for the runs: the bank must hand it back)
 NOKEY = {'check_supply'}        # the words no key stops (build.py's NOKEY_WORDS: Task D1)
@@ -8237,9 +8300,10 @@ def pinruns(q):
 class WordRun:
     """The word banks as py65 runs them (the build's banks, build/dead<N>.bin):
     a word from its bank's $A003 with A its entry, Y a node, as XBANK enters
-    it, to the bank switch that leaves the word banks. Reads: the cartridge,
+    it (y, s: Y's and S's start), to the bank switch that leaves the word
+    banks. Reads: the cartridge,
     SKSTAT ($FB, a key without SHIFT, once keyat scan lines have started,
-    WSYNC writes, if given; else $FF), PBCTL, and POKEY's RANDOM and IRQST
+    WSYNC writes, if given; else $FF), and POKEY's RANDOM and IRQST
     (WSTART's out rule, P_POKEYOUT: Task PO): with POKEY there RANDOM
     reads $FF while SKCTL is 0 and steps at every read else; out (an
     XL/XE's empty bus) both read $FF. Writes: WSYNC, AUDC1, CONSOL (the
@@ -8251,10 +8315,10 @@ class WordRun:
 
     OUTRULE = {0xD202, 0xD203, 0xD204, 0xD205, 0xD206, 0xD207, 0xD209, 0xD20E}
 
-    def __init__(self, syms):
+    def __init__(self, syms, folder=BUILD, stem='dead'):
         self.syms = syms
         self.wbanks = range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN'])
-        self.img = {b: (BUILD / f'dead{b}.bin').read_bytes() for b in self.wbanks}
+        self.img = {b: (folder / f'{stem}{b}.bin').read_bytes() for b in self.wbanks}
 
     def __getitem__(self, a):
         if 0xA000 <= a < 0xC000:
@@ -8263,8 +8327,6 @@ class WordRun:
         if a == SKSTAT:
             self.keyreads += 1
             return 0xFB if self.keyat is not None and len(self.lines) >= self.keyat else 0xFF
-        if a == PBCTL:
-            return self.pbctl
         if a == 0xD20A:                 # RANDOM (P_POKEY0, P_POKEYOUT)
             self.rnd = (self.rnd + 37) & 0xFF
             return 0xFF if self.out or not self.skctl else self.rnd
@@ -8287,7 +8349,7 @@ class WordRun:
         elif a not in (0xD400, 0xD208) and a not in self.OUTRULE:
             self.miss.add(f'a write of ${a:04X}')
 
-    def run(self, bank, entry, keyat=None, out=False):
+    def run(self, bank, entry, keyat=None, out=False, y=NODE, s=0xFF):
         """(its misses, the AUDC1 writes [(the WSYNC writes before it, the
         value)], the most cycles between two WSYNC writes, PBCTL at the
         end ($3C at the start), the banks it went through, the bank it
@@ -8298,7 +8360,7 @@ class WordRun:
         self.spk, self.out, self.skctl, self.rnd = [], out, 3, 0
         self.pbctl, self.keyreads, banks = 0x3C, 0, [bank]
         m = self.mpu = MPU(memory=self, pc=0xA003)
-        m.a, m.x, m.y, m.sp = entry, bank, NODE, 0xFF
+        m.a, m.x, m.y, m.sp = entry, bank, y, s
         for _ in range(4_000_000):
             if m.pc == XBANK:               # sta $D500,x / jmp $A003
                 if m.x not in self.wbanks:
@@ -8311,7 +8373,7 @@ class WordRun:
             m.step()
         else:
             self.miss.add('never left the word banks')
-        if m.sp != 0xFF:
+        if m.sp != s:
             self.miss.add(f'S ${m.sp:02X}')
         gap = max((b - a for a, b in zip(self.lines, self.lines[1:])), default=0)
         return sorted(self.miss), self.aud, gap, self.pbctl, banks, m.x
@@ -8345,8 +8407,8 @@ def words():
     POKEY out (RANDOM and IRQST $FF: an XL/XE's empty bus): POKEY's entry
     skips the word, no scan line, no AUDC1 or CONSOL write, the node back
     to the show bank at once (WSTART's out rule). On both passes the key
-    read after every plain byte and not otherwise (SKSTAT once with none
-    down: C7, a key without SHIFT, $FB on three reads running; CONSOL and
+    read after every plain byte and not otherwise (SKSTAT three times, a key
+    or none: C7, a key without SHIFT, $FB on three reads running; CONSOL and
     TRIG0 never read).
     With a key down from a loud sample on (its first of level 12 or more,
     or its loudest): the word plays to the first plain byte that ends at
@@ -8422,7 +8484,7 @@ def words():
                 f'{gap} cycles between two scan lines' if gap > LINE else
                 f'Y ${run.mpu.y:02X} handed back, not the node' if run.mpu.y != NODE else
                 f'PBCTL ${pbctl:02X}' if pbctl != 0x3C else
-                f'{run.keyreads} key reads, not {keys} (SKSTAT once after each plain byte'
+                f'{run.keyreads} key reads, not {keys} (SKSTAT three times after each plain byte'
                 f'{", none in a word no key stops" if not keys else ""})'
                 if run.keyreads != keys else None)
 
@@ -8453,7 +8515,7 @@ def words():
 
     for name, (q, plain, holds, _) in lev.items():
         bank, entry = syms[f'RIDW_{name}'], syms[f'RIDWI_{name}']
-        keys = 0 if name in NOKEY else len(plain)
+        keys = 0 if name in NOKEY else 3 * len(plain)
         why = None
         for spk in (0, 1):
             miss, aud, gap, pbctl, banks, left = run.run(bank, entry | 0x80 * spk)
@@ -9313,6 +9375,7 @@ INREAD = {'LDA', 'LDX', 'LDY', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT', 
 # the looks read START and stick 1's fire behind Y bit 7 as GTIA's answer,
 # the review's I3)
 LOOKM = {0xD01F: 0x0831, 0xD300: 0x0832, 0xD20F: 0x0833}     # a look's register: its mask
+C7LOOK = bytes.fromhex('AD0FD2CD0FD2D009CD0FD2D004C9FB')    # (the word player's: three reads alike, then $FB)
 INEXEMPT = ((bytes.fromhex('AD0FD2C9FB'), 'C7: a key without SHIFT'),
             (bytes.fromhex('AD1FD0290709 10'.replace(' ', '')), "LIVE's console digit, shown"),
             (bytes.fromhex('AD09D28D'), "LIVE's key code, shown"),
@@ -9321,7 +9384,9 @@ INEXEMPT = ((bytes.fromhex('AD0FD2C9FB'), 'C7: a key without SHIFT'),
                "a beep's look, behind its mask and Y bit 7") for r, m in LOOKM.items()),
             # (... and its key: KBCODE right after SKSTAT's look found one down, SPACE, T or F
             # alone cutting the beep: fix round 1, no unmapped input acts on a beep)
-            (bytes.fromhex('AD09D2293FC921F0'), "a beep's look's key, behind SKSTAT's"))
+            (bytes.fromhex('AD09D2293FC921F0'), "a beep's look's key, behind SKSTAT's"),
+            *((C7LOOK[n:], "C7: the word player's look") for n in (0, 3, 8)))     # (last: static_inputs
+                                                                                # counts the others)
 
 
 def static_inputs(table):
@@ -9428,7 +9493,7 @@ def static_inputs(table):
             if mnem in INREAD and mode in ('abs', 'abx', 'aby') and arg in INREGS:
                 reads += 1
                 need = INREGS[arg]
-                img = [raw[pc - 0xA000 - k:pc - 0xA000 - k + 9] for k in (0, 3)]   # (its own, or
+                img = [raw[pc - 0xA000 - k:pc - 0xA000 - k + 15] for k in (0, 3)]   # (its own, or
                 own = any(k.endswith(('.GT_1', '.GT_2')) for k in names.get(pc, ()))  # a pattern's
                 if (need not in st and not own                                         # second read)
                         and not any(i.startswith(p) for p, _ in INEXEMPT for i in img)):

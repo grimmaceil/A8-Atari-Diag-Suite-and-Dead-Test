@@ -51,3 +51,7 @@ check_supply: check the power supply
 random: random
 timer: timer
 and: and
+# the one page's rows (the one-page plan's Task 2): "O S pass", "self test can't test"
+os: O S
+self_test: self test
+cant_test: can't test

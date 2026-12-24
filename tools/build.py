@@ -326,6 +326,11 @@ def rot(src, asm, name, defines):
     ROTTED.append(f'v16-{name}')
 
 
+ROWPROOF = 100                  # the word banks' ROWB in build/rowproof/words-<n>: the row
+                                # banks' way in and out (speak.asm), which op-word-regs reads;
+                                # in no image until the one-page plan's Task 3 has row banks
+
+
 def rowproof():
     """build/rows.asm's blocks assembled as the banks will take them, into
     build/rowproof/ (not build/scratch, which the bench doesn't carry): what
@@ -1148,17 +1153,19 @@ def rid_ascii(turn):
 
 # A word bank's bytes (src/deadtest/wordbank.asm, speak.asm's macros): sp_key,
 # sp_kes, sp_back and sp_bs, and the entries' last jump (W_FIXED); a part's
-# two entries, POKEY's and the speaker's (2 x WENTRY); a word's start on
-# POKEY (WSTART: the out rule, P_POKEYOUT, then the voice); a page's two
-# loops, POKEY's and the speaker's (WPAGE: its bytes, 256 or fewer in a
-# word's first, come after the bank's code, once for both); a part's two
-# ends (WNEXT, the longer, twice); and the least the code counts for (the
-# pages start at $A000 + W_CODEMIN or later: wbank_asm). word_layout packs
-# by these; the bank's own check (wordbank.asm) and mkcar.py's stop a bank
-# that came out longer. (Measured on the listing, Task PO: the header and
-# sp_key to sp_bs 58 and the last jump 3; an entry 7; the loops 80 and 75,
-# C7's key look in each; WSTART 278, P_POKEYOUT's 265 of it; WNEXT 7.)
-W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 61, 14, 278, 155, 14, 256
+# two entries, POKEY's and the speaker's (2 x WENTRY, or one WENTRYR, the
+# longer); a word's start on POKEY (WSTART: the out rule, P_POKEYOUT, then
+# the voice) and on the speaker (WSTARTS); a page's two loops, POKEY's and
+# the speaker's, each with its turn to the next page (WPAGE, WTURN: its
+# bytes, 256 or fewer in a word's first, come after the bank's code, once for
+# both); a part's two ends (WNEXT, the longer, twice); and the least the code
+# counts for (the pages start at $A000 + W_CODEMIN or later: wbank_asm).
+# word_layout packs by these; the bank's own check (wordbank.asm) and
+# mkcar.py's stop a bank that came out longer. (Measured on the listing, the
+# one-page plan's Task 2: the header and sp_key to sp_bs 58 and the last jump
+# 3; an entry 7, WENTRYR 15; the loops 118 and 113, a turn 6; WSTART 278,
+# P_POKEYOUT's 265 of it, WSTARTS 5; WNEXT 7.)
+W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 61, 15, 283, 243, 14, 256
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 # The words no key stops (speak.asm's WPAGE with nokey 1, shorter loops:
 # word_layout still packs by the keyed loops' bytes): the over-voltage line, spoken first, which
@@ -1273,25 +1280,31 @@ def word_layout(first, top=None):
 def wbank_asm(n, parts):
     """build/wbank.asm for word bank n (word_layout's parts): its entries
     (speak.asm's macros: each part's POKEY one, n, and its speaker one, $80
-    + n), then from WDATA its words' bytes, once for both. A part's pages:
-    its first loop starts X at its start index, 256 less the short page's
-    bytes (0: a whole page), from an address that much before the bytes;
+    + n; the row banks' way in, ROWB, the words' numbers), then from WDATA
+    its words' bytes, once for both. A part's pages: its first loop starts X
+    at its start index, 256 less the short page's bytes (0: a whole page),
+    from an address that much before the bytes;
     WDATA is at $A000 + W_CODEMIN or later, so that address is never below
     the cartridge (deadtest.py's static_rid: no RAM operand)."""
+    words = word_names()
     out = [f'; made by build.py (wbank_asm): word bank {n}; do not edit',
-           'wgo' + ''.join(f'\tWENTRY {e + i},w{"ps"[e > 0]}{i}\n'
-                           for e in (0, 0x80) for i in range(len(parts)))
-           + '\tjmp sp_back\t\t; (no such entry)']
+           'wgo\n\t.ifdef ROWB\t\t; by the word: words.txt\'s number, 0 one going on\n'
+           + ''.join(f'\tWENTRYR {0 if at else words.index(name) + 1},wp{i},ws{i}\n'
+                     for i, (name, at, _, _) in enumerate(parts))
+           + f'\tldx #{n + 1}\t\t; not here: the next word bank\n\tjmp XBANK\n\t.else\n'
+           + ''.join(f'\tWENTRY {e + i},w{"ps"[e > 0]}{i}\n'
+                     for e in (0, 0x80) for i in range(len(parts)))
+           + '\tjmp sp_back\t\t; (no such entry)\n\t.endif']
     for i, (name, at, size, more) in enumerate(parts):
         start = -size % 256
         out.append(f'; entries {i} (POKEY) and ${0x80 + i:02X} (the speaker): {name}'
                    + (f', from its byte {at}' if at else '')
                    + (f'; it goes on in bank {more}' if more else ''))
         for e in (0, 1):
-            out.append(f'w{"ps"[e]}{i}' + ('' if at or e else '\tWSTART\n')
-                       + ''.join(f'\tWPAGE wd{i}+{p * 256 - start},{0 if p else start},{e},'
-                                 f'{int(name in NOKEY_WORDS)}\n'
-                                 for p in range((size + start) // 256))
+            out.append(f'w{"ps"[e]}{i}' + ('' if at else f'\tWSTART{"S" * e}\n')
+                       + '\tWTURN\n'.join(f'\tWPAGE wd{i}+{p * 256 - start},{0 if p else start},{e},'
+                                          f'{int(name in NOKEY_WORDS)}\n'
+                                          for p in range((size + start) // 256))
                        + (f'\tWNEXT {more},{0x80 * e}' if more else ('\tWENDS' if e else '\tWEND')))
     out.append(f'\t.if *<$A000+{W_CODEMIN}\n\torg $A000+{W_CODEMIN}\n\t.endif')
     out.append('WDATA')
@@ -1657,6 +1670,7 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         mads('deadtest', 'wordbank.asm', out,
              dict(f, DTBANK=n, DEADBK=deadbk, NPNODE=speech_asm(wb)[1]['ST_B1NP'],
                   SN_KNP=SN_KNP, SPKBK2=syms.get('SPKBK2', 0)))
+        mads('deadtest', 'wordbank.asm', BUILD / 'rowproof' / f'words-{n}', {'ROWB': ROWPROOF})
         outs.append(Path(f'{out}.bin'))
     if wbanks:
         size = [Path(f'{BUILD}/dead{n}.bin').stat().st_size

@@ -11,7 +11,8 @@
 ; display bank send a word's speaker entry ($80 + n: speak.asm's two
 ; passes). Assembled from src/deadtest on its own, as the speech bank: no
 ; cold start, no font. build.py gives DEADBK, SPKBK2 (the banks a word
-; goes back to), NPNODE and SN_KNP.
+; goes back to), NPNODE and SN_KNP; for the row banks' way in and out, ROWB
+; alone (speak.asm: until Task 3 build.py's rowproof).
 	icl '../common/hw.asm'
 	icl 'probe.asm'		; (P_POKEYOUT: WSTART's out rule; macros alone)
 XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)

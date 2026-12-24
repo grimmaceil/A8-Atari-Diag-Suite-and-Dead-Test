@@ -7,6 +7,12 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The words at their right speed with ANTIC out** (the one-page plan's
+    Task 2, 2026-12-24; not yet deployed). They were over in a fifth of
+    their time, a chirp; now they last 87-88% of it. With ANTIC there
+    nothing changes: one sample a scan line. Three words recorded for the
+    new page, not spoken yet: "O S", "self test", "can't test". The words
+    fill 37 banks (28 before); 36 banks free.
   - **The dead test always talks** (ruling T12-6, task AT1, 2026-12-23;
     after v0.16.29, not yet deployed). Mike, on the fault core's "PIA DDRs
     read FF": "cycling the dead tests and displaying them but only speaking

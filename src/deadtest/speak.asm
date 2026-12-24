@@ -9,7 +9,19 @@
 ; bit 4) puts each sample's level straight out, one a scan line (WSYNC),
 ; the screen off (ANTIC's DMA would make the samples come unevenly); a hold
 ; is its count of WSYNC writes and no other, so every sample is on the scan
-; line it had stored plain. Without a pointer every page of 256 bytes needs
+; line it had stored plain.
+;
+; The pace (the one-page plan's Task 2). With ANTIC out STA WSYNC waits for
+; nothing (words were a chirp, 4.7 times too fast), so every way from one
+; WSYNC write to the next takes about 99-101 CPU cycles by itself (104 at
+; most, where branches cross a page): ANTIC there, WSYNC then sets the exact
+; line (the CPU has 105 of a line's 114 cycles, refresh takes 9); ANTIC out,
+; a sample is those 100 cycles, 12% short of a line. Cycles, not time: the
+; same on NTSC and PAL, on a 400/800 and an XL/XE. The waits are loops in A
+; (free between a sample's write and the next byte's read), but in a hold,
+; where A counts: there NOPs, gone through twice by the carry.
+;
+; Without a pointer every page of 256 bytes needs
 ; its own loop (WPAGE), X the index; a word's first page is the short one,
 ; its loop starting X part-way (the pages are counted from the word's end).
 ; No register is free (A the sample, X the index, Y the node, S bank 1's
@@ -18,6 +30,19 @@
 ; the keys is after a plain byte: 257 scan lines after a key at most);
 ; mkwords.py writes them so, build.py's word_holds stops the build
 ; otherwise, and it stops on a count of 0 (256 scan lines here).
+;
+; Two ways in and out, ROWB says which. Not defined (today's cartridge):
+; what follows here. Defined (the row banks' first, the one-page plan's Task
+; 3; until then only build.py's rowproof defines it, and Task 3 takes the
+; other way out): the first word bank is entered with A = the word's number
+; (W_*, build/rows.asm) and Y = the row << 4, the pass << 3 (0 POKEY, 1 the
+; speaker), the place in the phrase. A bank without the word sends A on to
+; the next (37 banks: under 1 ms), so a caller needs no table of banks or
+; entries, which it couldn't index: A and X are all it has. Entry 0 is a
+; word going on from the bank before. After the word: bank ROWB + the row,
+; A = RA_WORD, Y as it was; S is never touched, nor the PIA. A key that
+; stops the word makes Y's low four bits 1, the last place of the last pass:
+; the row's words are over.
 ;
 ; A bank's entries (XBANK keeps A: the entry's number; Y the phrase's next
 ; node, handed back untouched): a word's start (WSTART, then its pages), or
@@ -53,22 +78,46 @@
 ; SKSTAT reads exactly $FB, a key down, no SHIFT, no serial error latched,
 ; on three reads running, which a bus with no POKEY on it can't give (an
 ; XL/XE's reads $FF, a 400/800's floating one $D2 or anything: three $FB
-; running about 1 time in 2^24 a look). Then POKEY's level comes down a
-; step at a time from where it was (sp_key), or the speaker rests at once
+; running about 1 time in 2^24 a look); all three are read with no key
+; down too, so the look takes 20 cycles either way. Then POKEY's level
+; comes down a step at a time from where it was (sp_key), or the speaker
+; rests at once
 ; (sp_kes), and the phrase ends with node 1, which itself says a key
 ; stopped it (Y = 1: since the flow-first plan's Task 8 no PBCTL bit, so a
 ; bad PIA keeps nothing: ruling F5), so a press while the fault is spoken
 ; still goes on (the show bank's spdone; with the PIA bad it only stops
 ; the word): no speaker's pass after a key.
 WRAMP	= 10			; sp_key: scan lines to a level on the way down
+RA_WORD	= 3			; a row bank's entry, A: back from a word
 WHOLD	= $F0			; a hold: this byte, then its count (no two
 				; samples make it: a step from 15 to 0)
 
-; WENTRY n,label: entry n (A) is at label.
+; WENTRY n,label: entry n (A) is at label. WENTRYR n,pokey,speaker: with
+; ROWB: Y's pass picks the label.
 .macro WENTRY
 	cmp #:1
 	bne *+5
 	jmp :2
+.endm
+.macro WENTRYR
+	cmp #:1
+	bne we_n
+	tya
+	and #8
+	bne we_s
+	jmp :2
+we_s	jmp :3
+we_n
+.endm
+
+; WWAIT c: a wait of about c cycles in A (C set at entry, as a compare or
+; SBC leaves it; C clear: a turn fewer). A turn is 5 cycles, 6 where its
+; branch crosses a page, so the count is worked out from where it lands.
+.macro WWAIT
+ww_t	= 5+[[ww_l/256]<>[[ww_l+4]/256]]
+	lda #:1/ww_t
+ww_l	sbc #1
+	bne ww_l
 .endm
 
 ; WSTART: a word starts on POKEY: the screen off (ANTIC's DMA would make
@@ -78,7 +127,14 @@ WHOLD	= $F0			; a hold: this byte, then its count (no two
 ; walker goes on, so POKEY's pass of the phrase takes no time and its
 ; speaker's plays alone); there, POKEY's clocks as the samples need them
 ; (AUDCTL 0) and voice 1 volume-only at level 0. The speaker's pass needs
-; none of it: its words come after POKEY's, the screen still off.
+; none of it: its words come after POKEY's, the screen still off. With ROWB
+; a row's line may have been shown in between: WSTARTS puts it off again.
+.macro WSTARTS
+	.ifdef ROWB
+	lda #0
+	sta DMACTL
+	.endif
+.endm
 .macro WSTART
 	ldx #0
 	stx DMACTL
@@ -96,10 +152,12 @@ WHOLD	= $F0			; a hold: this byte, then its count (no two
 ; 3 (and #8: bits 0-2 written 0, the console keys' lines let go; the
 ; Altirra Hardware Reference Manual, p 436). Each write right after its
 ; WSYNC: one sample a scan line. Then (nokey 0) the key after each plain
-; byte's two samples (C7: SKSTAT $FB, three reads running; one read when
-; none is down): A key, POKEY's pass: A = the byte just played (its low
-; nibble the level now), to sp_key; the speaker's, to sp_kes. A hold (wp_h):
-; its count's scan lines, the level untouched, then on with the next byte.
+; byte's two samples (C7: SKSTAT $FB, three reads running). A key, POKEY's
+; pass: A = the byte just played (its low nibble the level now), to sp_key;
+; the speaker's, to sp_kes. A hold (wp_h): its count's scan lines, the level
+; untouched, then on with the next byte.
+; At the page's end (wp_n) the wait is still to come: WTURN's, or the bank
+; change's own cycles (WNEXT).
 ; nokey 1: the over-voltage line's pages (build.py's NOKEY_WORDS:
 ; check_supply; the specific-diagnoses plan's Task D1), which come first
 ; and must be heard: with GTIA out (the over-voltage pattern's) CONSOL and
@@ -107,6 +165,7 @@ WHOLD	= $F0			; a hold: this byte, then its count (no two
 ; flow-first plan's Task 12 a key stops a word only on SKSTAT's $FB, which
 ; no bus gives, but this line still reads none.
 .macro WPAGE
+wp_t	= 5+[[wp_w/256]<>[[wp_w+4]/256]]	; (a turn of its wait: WWAIT)
 	ldx #:2
 wp_l	lda :1,x
 	cmp #WHOLD
@@ -119,15 +178,19 @@ wp_l	lda :1,x
 	and #8			; (the speaker: the high sample's bit 3)
 	sta WSYNC
 	sta CONSOL
-	lda :1,x
-	and #8
-	sta WSYNC
-	sta CONSOL
 	.else
 	ora #$10
 	sta WSYNC
 	sta AUDC1
+	.endif
+	sec			; (the LSRs left a sample's bit in C)
+	WWAIT 84		; high sample to low: 99 with the wait's 79
 	lda :1,x
+	.if :3
+	and #8
+	sta WSYNC
+	sta CONSOL
+	.else
 	and #$0F
 	ora #$10
 	sta WSYNC
@@ -135,18 +198,37 @@ wp_l	lda :1,x
 	.endif
 	.if :4=0
 	lda SKSTAT		; a key without SHIFT: $FB, three reads running (C7)
-	cmp #$FB
+	cmp SKSTAT
 	bne wp_i
-	lda SKSTAT
-	cmp #$FB
+	cmp SKSTAT
 	bne wp_i
-	lda SKSTAT
 	cmp #$FB
 	beq wp_k
+wp_i	lda #48/wp_t		; low sample to the next byte's: 99
+	.else
+	lda #68/wp_t		; (and the look's 20)
 	.endif
-wp_i	inx
-	bne wp_l
+wp_j	inx
 	beq wp_n
+wp_w	sbc #1
+	bne wp_w
+	beq wp_l
+wp_h	inx			; a hold: A its count
+	lda :1,x
+wp_s	sta WSYNC
+	sec
+	sbc #1
+	beq wp_e
+wp_d	.rept 19		; a held line: 101; A and X are both taken, so
+	nop			; the NOPs go through twice, C set, then clear
+	.endr
+	bcc wp_c
+	clc
+	bcc wp_d
+wp_c	nop
+	bcc wp_s
+wp_e	lda #63/wp_t		; the last held line to the next byte's: 100
+	bne wp_j
 	.if :4=0
 	.if :3
 wp_k	jmp sp_kes
@@ -155,14 +237,13 @@ wp_k	lda :1,x
 	jmp sp_key
 	.endif
 	.endif
-wp_h	inx
-	lda :1,x
-wp_w	sta WSYNC
-	sec
-	sbc #1
-	bne wp_w
-	beq wp_i
 wp_n
+.endm
+
+; WTURN: from a page's end to the next page's first byte in the same bank,
+; what its loop's own wait would have been.
+.macro WTURN
+	WWAIT 44
 .endm
 
 ; WEND: the word is over on POKEY (AUDC1 is at $10: its last sample): its
@@ -172,14 +253,23 @@ wp_n
 	jmp sp_back
 .endm
 .macro WENDS
+	.ifdef ROWB
+	jmp sp_back
+	.else
 	jmp sp_bs
+	.endif
 .endm
 
 ; WNEXT bank,entry: the word goes on there (entry 0, or $80 on the
-; speaker).
+; speaker; with ROWB 0, Y says which). The switch and the next bank's entry
+; take the wait's place: 80-90 cycles from sample to sample.
 .macro WNEXT
 	ldx #:1
+	.ifdef ROWB
+	lda #0
+	.else
 	lda #:2
+	.endif
 	jmp XBANK
 .endm
 
@@ -208,6 +298,21 @@ sk_w	sta WSYNC
 	beq sk_l
 sp_kes	lda #0
 	sta CONSOL
+	.ifdef ROWB
+sk_x	tya			; the row's words are over: the last place of the
+	ora #$0F		; speaker's pass
+	tay
+sp_back	tya			; to the row's bank, Y as it is
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #ROWB
+	tax
+	lda #RA_WORD
+	jmp XBANK
+	.else
 sk_x	cpy #NPNODE		; (a ROM-phase node is below it: rid_speech_asm;
 	bcc sk_1		; SN_OV's word, no key's)
 	ldy #SN_KNP
@@ -220,3 +325,4 @@ sp_back	ldx #DEADBK+1		; back to the show bank, Y the node
 sp_bs	lda #SPK_SW
 	ldx #SPKBK2
 	jmp XBANK
+	.endif

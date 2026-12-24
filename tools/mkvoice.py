@@ -34,6 +34,9 @@ ms fade where a cut lands), but:
              brought down to the quieter's loudest 10 ms, the first keeping
              its lead-in and the last its tail; "atari" pinned (every voice
              said its a as in cat)
+  cant_test  "can't" and "test" the same way: in the phrase the t of "can't"
+             runs into the next and is gone in the 4 bits, 30 ms of silence
+             in its place: near enough to "can test", the opposite
   d6         "six" with a voiced murmur before its first s and after its
              last, louder than the s ("ih-s-ix-uh"): cut to run from its
              first s (S_ATTACK before) to its last, silence for the pads; an
@@ -57,6 +60,7 @@ S_SHARE_DB, S_LEVEL_DB, S_ATTACK = -7.0, -30.0, 0.004
 SAY = {                         # what Kokoro gets, where it isn't words.txt's text
     'zero_page': '[zero](/zˈɪɹO/) [page](/pˈAdʒ/)',
     'not_atari': ['not', '[atari](/ətˈɑɹi/)'],      # (a list: said alone, joined)
+    'cant_test': ["can't", 'test'],
 }
 D3 = [('vcount', 'V count'), ('stuck', 'stuck'), ('early', 'early'), ('clock', 'clock'),
       ('missing', 'missing'), ('collisions', 'collisions'),

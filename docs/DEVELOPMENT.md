@@ -293,11 +293,11 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
 `bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
-test's banks run from bank 5 to bank 76, test 2's (`KBBK`), with the
-chip probes, is 77, the dead test's speaker bank (`SPKBK`) 78, the
-bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 79 and 80, the speaker's
-second (`SPKBK2`) 81 and test 7's (`SYSCBK`) 82 in this build; banks
-83-127 hold the tail alone: the bank table, below)
+test's banks run from bank 5 to bank 85, test 2's (`KBBK`), with the
+chip probes, is 86, the dead test's speaker bank (`SPKBK`) 87, the
+bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 88 and 89, the speaker's
+second (`SPKBK2`) 90 and test 7's (`SYSCBK`) 91 in this build; banks
+92-127 hold the tail alone: the bank table, below)
 and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
 deployed with the `.bin`), for emulators and the MiSTer, and what the
@@ -506,14 +506,14 @@ tail):
 | 26 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
 | 27 | the turns' key reader's bank (`romid/rkeys.asm`, `RIDKB`: the three-ways plan's Task 5; what a turn's kernel show reads after each frame, a copy a turn, picked by A = the turn's number; 6,247 bytes) |
 | 28-48 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `plain_banks`: the turns' lines in order, `PLAINLINES`, 11, to a bank, each line with a display list for every set of ways, `PLAINSETS`, 18: 21 banks since the three-ways plan's Task 5, ruling T5-2; seven before, the turns grouped by room). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`) |
-| 49-76 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 36 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 121,002 bytes in 489 pages (Kokoro's voice; unpinned 137,529, espeak's 137,319), in 28 banks (22 before Task PO: each page's loop for each output, and each start's out rule; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's) |
-| 77 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 78 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 79 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 80 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 81 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
-| 82 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 50 with the reader's bank and the 21 plain banks) |
-| 83-127 | free (45) |
+| 49-85 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 39 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 133,240 bytes in 538 pages (Kokoro's voice), in 37 banks (22 before Task PO: each page's loop for each output, and each start's out rule; 28 before the one-page plan's Task 2: the loops' own pace, about 88 bytes more a page, and three words; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's, and `os`, `self_test`, `cant_test` the one-page plan's, not spoken until its Task 3) |
+| 86 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 87 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 88 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 89 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 90 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
+| 91 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 50 with the reader's bank and the 21 plain banks) |
+| 92-127 | free (36) |
 
 The ROM-loop task (branch `romloop`) freed 56 banks. The ROM phase's
 read banks held each ROM byte's read as its own three instructions,
@@ -2693,7 +2693,8 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   **A key without SHIFT stops a word** (call C7; Mike's F2: only a probed
   keyboard key; START and fire act between words): SKSTAT read exactly
   $FB (a key down, no SHIFT, no serial error latched, the port idle) on
-  three reads running, one read when it isn't. A bus with no POKEY on it
+  three reads running (all three are made with no key down too, so the
+  look always takes the same time). A bus with no POKEY on it
   can't give it: an XL/XE's reads $FF, a 400/800's floating one $D2 or
   anything (three $FB running about 1 time in 2^24 a look). A held SHIFT
   or a latched serial error stops no word. Before Task 12 the player
@@ -2716,12 +2717,26 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   `WSTART`, then its pages) or, entry 0 and $80, a word going on from the
   bank before. The
   bank change inside a word is an ordinary XBANK to the next bank's $A003
-  (`WNEXT`), and the next sample still comes on the next scan line: 84
-  cycles from one WSYNC to the next at most (76 before Task PO), of a
-  line's 105 (`deadtest.py --words` counts them). A bank's words start at
+  (`WNEXT`), and the next sample still comes on the next scan line.
+- **The pace** (the one-page plan's Task 2): with ANTIC out STA WSYNC
+  waits for nothing, and a word was over in 21% of its time, a chirp. So
+  every way from one WSYNC write to the next now takes about 100 CPU
+  cycles by itself: loops in A (`WWAIT`), and in a hold, where A counts,
+  NOPs gone through twice. 104 at most, of a line's 105 with refresh off
+  (`deadtest.py --words` counts them), so with ANTIC there WSYNC still sets
+  every sample's line. ANTIC out, the 39 words last 86.7-88.3% of their
+  length (`op-word-regs`), the same on NTSC and PAL and on every machine:
+  it is cycles, not time. The count of each loop allows for a branch that
+  crosses a page (6 cycles a turn, not 5).
+- **The row banks' way in and out** (`ROWB`; in no image until the
+  one-page plan's Task 3): A = the word's number (`W_*`), Y = the row, the
+  pass and the place; a bank without the word sends A on to the next; back
+  to bank `ROWB` + the row, Y and S as they were (a key: Y's low four bits
+  1). `build.py` assembles every word bank that way too, into
+  `build/rowproof/words-<n>`, which `op-word-regs` plays.
+- **Where they start:** a bank's words start at
   $A100 or later (`W_CODEMIN`), so a short first page's address is never
-  below the cartridge. Since Task PO the words fill 28 banks (22 before:
-  each page's second loop, 75 bytes, and each start's out rule, 265).
+  below the cartridge.
 - **A node reaches its word** as a bank and an entry: XBANK
   (`sta $D500,x` / `jmp $A003`) keeps A, so the sender loads X = the
   bank, A = the entry, Y = the next node, and the word bank's `wgo`
@@ -8832,7 +8847,7 @@ ends at level 0, also where a key cuts a word (`rid-speak`,
   changes inside it): AUDC1 first $10, then a write for each sample of
   the file's plain bytes and no other, each on its sample's scan line
   (sample i after i + 1 WSYNC writes: a hold's lines pass with no write),
-  as many scan lines in all as the file has samples, 100 cycles at most
+  as many scan lines in all as the file has samples, 104 cycles at most
   between two, the node handed back in Y, three key reads after each
   plain byte and no other; cut by a key: the level down a step at a
   time, PBCTL untouched (Task 8: it was bit 1 set), Y = 1; and cut by a
