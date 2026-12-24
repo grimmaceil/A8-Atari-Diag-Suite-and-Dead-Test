@@ -65,13 +65,12 @@ ci_s	lda #<s_scr
 	jmp puthex
 	.endif
 
-	.ifdef ROM
+	.if [.def ROM] .and [.def SYSCODES]
 ; putparts: the cartridge's chip probes after its RAM test (chipchk.asm,
 ; CHIPBAD): the parts in A (R_ROMBAD's bits: 2 ANTIC, 4 GTIA, 8 POKEY, 16
 ; the PIA), each named with a blank before it in the tree's order, then
-; " BAD": the RAM summary's RAM PASSED  POKEY PIA BAD (and RAM FAILED  ...
-; with the RAM bad too), the results page's line 0 (or its row 12, system
-; common.asm's partcols: the columns these take). Uses A, X and Y.
+; " BAD": the system banks' chipln (common.asm), " POKEY PIA BAD". Uses A,
+; X and Y.
 putparts lsr			; (bit 0: none)
 	sta MTMP
 	ldx #0
@@ -93,7 +92,6 @@ s_gtia	dta d' GTIA',$FF
 s_pokey	dta d' POKEY',$FF
 s_pia	dta d' PIA',$FF
 s_bad	dta d' BAD',$FF
-s_bdend				; (partcols: the strings' lengths)
 	.endif
 
 s_800	dta d'FOUND: 400/800',$FF	; what the tape detected

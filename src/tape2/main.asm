@@ -62,7 +62,9 @@
 ; between repeats when all of them were intermittent).
 ; PIACHK (D3's FX9; diag-16k-memtest and the boot disk's, not the
 ; cartridge's): the PIA its boot found bad (boot.asm's piachk, PIABAD; the
-; machine line FOUND: ? (PIA BAD)) is a fault (D3's R72, G10): the border
+; machine line FOUND: ? (PIA BAD)) is, on the tape (PIAFLT; the boot disk's
+; menu names it on a line of its own: system/common.asm's chipln), a fault
+; (D3's R72, G10): the border
 ; red from the start whatever the log says, the pulse red with the doom's
 ; first note, and at the end RAM PASSED  PIA BAD (no RAM error) and the
 ; doom, never green or the charge. The passes and the log go on as ever.
@@ -110,6 +112,11 @@ LRONLY	= 1			; boot.asm: lowram alone
 RPCOLVAR = 1			; report.asm: steady color from RPCOL
 	.ifdef CART		; from the cartridge: START at the end goes back
 RESTART	= 1			; to its menu (report.asm: the end waits)
+	.endif
+	.ifdef PIACHK		; PIAFLT: the PIA bad is this test's fault only
+	.ifndef CART		; where it has no menu to go back to
+PIAFLT	= 1
+	.endif
 	.endif
 	.ifdef BOUNCE
 FONT	= [SCR1+4]*256		; ROM font copy while the OS is out: the 1K after
@@ -230,7 +237,7 @@ nt_cp	lda pgsrc,x
 bi_fps	sta FPSV
 	sta TFRM
 	lda #C_GREEN
-	.ifdef PIACHK		; (PIABAD: red, lc_set)
+	.ifdef PIAFLT		; (PIABAD: red, lc_set)
 	jsr lc_set
 	.else
 	sta BCOL
@@ -454,7 +461,7 @@ endpass	inc PASSNO
 ep_lg	jsr logpass
 	lda QUIET		; the green end-of-pass flash and beep (quiet: the
 	bne ep_col		; pass count is on the screen), then the state
-	.ifdef PIACHK		; color. (PIABAD: red, the doom's first note,
+	.ifdef PIAFLT		; color. (PIABAD: red, the doom's first note,
 	ldx #T_J1		; never green or the charge's: R72)
 	lda PIABAD
 	beq ep_tn
@@ -513,7 +520,7 @@ st_any	lda BADMASK,x
 	bne st_bad
 	dex
 	bne st_any
-	.ifdef PIACHK		; the RAM passed, the PIA didn't at the boot
+	.ifdef PIAFLT		; the RAM passed, the PIA didn't at the boot
 	lda PIABAD		; (PIABAD): a fault, the doom (no bank's code),
 	bne st_bad		; never the charge (R72; BCOL red: lc_set)
 	.endif
@@ -851,7 +858,7 @@ lp_next	inx
 	bne lp_bank
 
 ; The border: yellow once anything intermittent, else red if anything, else
-; green. Also counts both kinds for the summary. PIACHK: with the PIA its
+; green. Also counts both kinds for the summary. PIAFLT: with the PIA its
 ; boot found bad (PIABAD) red, whatever the log says (a fault: never green,
 ; R72, G10); lc_set (A the colour, X lost) is mtinit's too.
 	lda #0
@@ -877,7 +884,7 @@ lc_n	dey
 	bne lc_set
 lc_y	lda #C_YELLOW
 lc_set
-	.ifdef PIACHK
+	.ifdef PIAFLT
 	ldx PIABAD
 	beq lc_st
 	lda #C_RED
@@ -1120,7 +1127,7 @@ summary	jsr scr_on
 	lda #<s_noerr
 	ldy #>s_noerr
 	jsr puts
-	.ifdef PIACHK		; the RAM passed, the PIA didn't at the boot
+	.ifdef PIAFLT		; the RAM passed, the PIA didn't at the boot
 	lda PIABAD		; (PIABAD): never ALL PASSED (R72, as the RAM
 	beq su_ok		; tests' summary: R65)
 	PRINT 21, 0, s_piabad
@@ -1635,7 +1642,7 @@ s_result dta d'RESULT: ',$FF
 s_noerr	dta d'NO ERRORS',$FF
 s_nsol	dta d' SOLID, ',$FF
 s_nextok dta d'ALL PASSED',$FF
-	.ifdef PIACHK
+	.ifdef PIAFLT
 s_piabad dta d'RAM PASSED  PIA BAD',$FF
 	.endif
 s_nextbad dta d'FIX SOLID FIRST',$FF

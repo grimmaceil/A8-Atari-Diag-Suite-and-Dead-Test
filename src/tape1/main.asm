@@ -94,9 +94,6 @@ SKIPKEY	= 1
 	.ifdef ROM		; the suite's own font, in this bank (screen.asm)
 SFONTIN	= 1
 	.endif
-	.ifdef ROM		; the chips again after the RAM test (stage2.asm's
-CHIPCK	= 1			; chipchk): report.asm plays the first bad one's
-	.endif			; code after the banks'
 	.ifdef ROM		; the long test's way back: no RAM test, the menu
 BACKMK	= 1
 	.elseif [.def DISK] .and [.def ONE16]	; (RAM16: the long test needs

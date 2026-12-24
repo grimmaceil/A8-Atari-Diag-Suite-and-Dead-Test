@@ -35,11 +35,6 @@ RAMRULE	= 1			; place: build.py's t1_same stops the build if the
 T1PART	= 1			; pieces' differ), and its RAMRULE and T1PART (the
 	.endif			; RAM test in this load: a result NOT JUDGED)
 TSCR	= T3D+$20		; $20-$5F: scratch, each test its own use
-	.ifdef ROM		; L0PART: line 0 (the RAM test's, RAM8) can name a
-L0PART	= 1			; part bad with the RAM passed: the cartridge's
-	.elseif .def PIACHK	; chips (CHIPBAD), a tape's or a disk's PIA its
-L0PART	= 1			; boot found bad (PIABAD: D3's R65): the menu's
-	.endif			; FAIL, the results page's part
 
 	.ifdef NEEDTRUN		; (the boot disk: only in the menu's piece)
 ; trun: from the boot, the first test on the list.
@@ -696,9 +691,9 @@ redraw	= tshow			; scrtoggle's text screen
 	.ifndef XFINAL
 ; final: past the last test: the results. A failed test: the doom, and a
 ; ROM or RAM fault's code (on the cartridge, a chip its RAM test's probes
-; found bad, CHIPBAD, is a fault too: the doom; on a tape or a disk with
-; PIACHK, the PIA its boot found bad, PIABAD); all passed: the charge,
-; twice, and green; none
+; found bad, CHIPBAD, is a fault too: its code; on a tape or a disk with
+; PIACHK, the PIA its boot found bad, PIABAD: the doom); all passed: the
+; charge, twice, and green; none
 ; failed but not all ran (left with X or S, or not run from the menu):
 ; partial, yellow and the notice (so too, on the cartridge, after test 1's
 ; count of its banks was skipped). With a menu: the results page, a press
@@ -1013,6 +1008,10 @@ mdraw	jsr scr_on
 				; (the three ways: the three-ways plan)
 	PRINT 19, 0, s_m3
 	PRINT 20, 0, s_m2
+	.ifdef RAM8
+	lda #15			; the bad chips' line, under the tests (rows
+	jsr chipln		; 14-17 are free in every format)
+	.endif
 ; mlines: the menu's lines, the highlighted one in inverse (over the old).
 mlines	ldx #0
 md_lp	stx CNT
@@ -1149,20 +1148,6 @@ md_gr
 	.endif
 	lda BADMASK+8
 	bne md_gf
-	.ifdef ROM		; the RAM passed, a chip didn't (the RAM test's
-	lda CHIPBAD		; probes, chipchk: D3's FX5): FAIL, never PASS
-	beq md_gp		; (ruling R57; the results page names the parts)
-	.elseif .def PIACHK	; the RAM passed, the PIA didn't at its boot
-	lda PIABAD		; (PIABAD): FAIL, never PASS (D3's R65; the
-	beq md_gp		; results page names it)
-	.endif
-	.ifdef L0PART
-	lda #<s_fail
-	ldy #>s_fail
-	jsr puts
-	jmp md_gx
-md_gp
-	.endif
 	.ifdef CARTSYS
 	lda CARTIN		; no fault, but a cartridge hid 8K: not a pass
 	beq md_ps
@@ -1214,11 +1199,8 @@ s_toggle3 dta d'SPACE/START/',AR_RT,d'=MENU',$FF
 
 	.ifdef RESPAGE
 ; results: every test on the tape, PASS or FAIL and its items, then the ROM
-; names if test 1 ran. (The cartridge: line 0 names the chips CHIPBAD holds:
-; in place of PASS when the RAM passed; after the RAM's items when it
-; failed, or on row 12, 0 OTHER CHIPS, when the line has no room: ruling
-; R57. A tape's or a disk's, with PIACHK: PIA BAD in place of PASS when its
-; boot found the PIA bad, PIABAD: D3's R65.)
+; names if test 1 ran. (RAM8: line 0 is the RAM's own result; the bad chips
+; have row 12, under the tests: chipln.)
 	.ifdef RAM8		; the first test's row: under the RAM line (0)
 RZROW0	= 5
 	.else
@@ -1310,17 +1292,6 @@ rz_rr
 	.endif
 	lda BADMASK+8
 	bne rz_rf
-	.ifndef ROM		; the RAM passed, the PIA didn't at its boot
-	.ifdef PIACHK		; (PIABAD: D3's R65): the part named in place of
-	lda PIABAD		; PASS (column 18), as the cartridge's chips are
-	beq rz_pb
-	lda #<s_l0pia
-	ldy #>s_l0pia
-	jsr puts
-	jmp rz_rd
-rz_pb
-	.endif
-	.endif
 	.ifdef CARTSYS
 	lda CARTIN		; no fault, but a cartridge hid 8K: not a pass
 	beq rz_ps
@@ -1329,17 +1300,6 @@ rz_pb
 	jsr puts
 	jmp rz_rd
 rz_ps
-	.endif
-	.ifdef ROM		; the RAM passed, a chip didn't (the RAM test's
-	lda CHIPBAD		; probes, chipchk): the parts named
-	beq rz_cp		; (from column 17: putparts puts a blank first)
-	lda #4
-	ldx #17
-	jsr at
-	lda CHIPBAD
-	jsr putparts
-	jmp rz_rd
-rz_cp
 	.endif
 	lda #<s_pass
 	ldy #>s_pass
@@ -1351,22 +1311,9 @@ rz_rf	pha
 	jsr puts
 	pla
 	jsr putitems
-	.ifdef ROM		; and a chip bad too (ruling R57): the parts after
-	lda CHIPBAD		; the RAM's items when the line has room for them,
-	beq rz_rd		; else on a row of their own (12, under the tests)
-	jsr partcols
-	clc			; (line 0 is row 4: CUR's low byte is 160 + the
-	adc CUR			; column, the screen block page-aligned)
-	cmp #160+41
-	bcc rz_pt
-	PRINT 12, 0, s_other
-	lda #12
-	ldx #17
-	jsr at
-rz_pt	lda CHIPBAD
-	jsr putparts
-	.endif
-rz_rd	inc CNT
+rz_rd	lda #12			; the bad chips' line, the row free under the tests
+	jsr chipln
+	inc CNT
 	.endif
 	.ifdef ROMLINES		; (the ROM test's, or the boot disk's results
 	lda CNT			; piece's copy of its lines: system/main.asm)
@@ -1381,31 +1328,38 @@ rz_rd	inc CNT
 	rts
 s_items2 dta d'NUMBERS AFTER FAIL = FAILED ITEMS',$FF
 s_hres	dta d'RESULTS',$FF
-	.ifdef RAM8
-	.ifndef ROM
-	.ifdef PIACHK
-s_l0pia	dta d'PIA BAD',$FF	; (line 0 with PIABAD: D3's R65)
 	.endif
-	.endif
-	.endif
+
+	.if [.def RAM8] .and [[.def MENUCODE] .or [.def RESPAGE]]
+; chipln: the chips found bad, on row A, a line of their own on the menu and
+; on the results page; none bad, no line (Mike, 2026-12-23: not in the RAM
+; test, whose result line 0 is). The cartridge: those its probes found after
+; the RAM test, as the dead test's do (chipchk, CHIPBAD): DEAD TEST and the
+; parts. The 32k+ tape and the boot disk, with no dead test: the PIA their
+; boot found bad (piachk, PIABAD): CHIPS. Uses A, X and Y.
+chipln
 	.ifdef ROM
-s_other	dta d'0 OTHER CHIPS',$FF	; (row 12: the parts, when line 0 is full)
-; partcols: A = the columns putparts (info.asm) takes for the parts in A:
-; each name with its blank, then " BAD" (each string's length from its
-; labels). Uses A and X.
-partcols lsr			; (bit 0: none)
-	sta MTMP
-	lda #s_bdend-s_bad-1	; " BAD"
+	ldx CHIPBAD
+	.else
+	ldx PIABAD
+	.endif
+	beq cl_x
 	ldx #0
-pq_lp	lsr MTMP
-	bcc pq_nx
-	clc
-	adc pq_w,x
-pq_nx	inx
-	cpx #4
-	bne pq_lp
-	rts
-pq_w	.byte s_gtia-s_antic-1, s_pokey-s_gtia-1, s_pia-s_pokey-1, s_bad-s_pia-1
+	jsr at
+	lda #<s_chips
+	ldy #>s_chips
+	.ifdef ROM
+	jsr puts
+	lda CHIPBAD
+	jmp putparts
+	.else
+	jmp puts
+	.endif
+cl_x	rts
+	.ifdef ROM		; (the result's column, 18: putparts puts a blank
+s_chips	dta d'DEAD TEST        ',$FF	; first)
+	.else
+s_chips	dta d'CHIPS             PIA BAD',$FF
 	.endif
 	.endif
 

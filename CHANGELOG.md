@@ -31,6 +31,28 @@ name, and every screen shows it at the right of the title bar.
       after the code's notes (the round had no word at all).
     - Still silent: the lines with no RAM and the PIA bad (but the PIA's),
       and with ANTIC out (its line clock paces the words).
+  - **The RAM test reports the RAM alone; a chip found bad has its own line
+    in the menu's results** (Mike, 2026-12-23: "The failures from the dead
+    test shouldn't show up in the ram test in the diag suite but in the
+    menu results!"; after v0.16.29):
+    - The RAM test's summary on the cartridge, the boot disk and the 32k+
+      tape no longer names a bad chip, counts it, turns red or plays the
+      doom for it, and line 0 on the menu and the results page is the RAM's
+      own result.
+    - The menu and the results page have a line under the tests,
+      `DEAD TEST         GTIA BAD` (every bad chip named), and on the boot
+      disk and the 32k+ tape `CHIPS             PIA BAD`; with none bad, no
+      line. The cartridge checks the chips on every way to the menu: with
+      the RAM test skipped and back from the long memory test too (before,
+      nothing named the chip then, and the final wasn't a fault).
+    - The final result is still a fault; on the cartridge it now plays the
+      bad chip's code, which the RAM summary played before.
+    - The cartridge's summary says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`,
+      yellow, with the notice, when it couldn't switch in the RAM under the
+      OS, as the tapes and disks do.
+    - The boot disk's long memory test is about the RAM alone too. The
+      programs with no menu after them (`diag-16k-01-ram`,
+      `diag-16k-memtest`) still name a bad PIA in their summary.
   - **Every prompt takes three ways: one key, one console key, one stick
     direction** (the three-ways plan, Tasks 2-9, after Mike's ruling of
     2026-12-19: "Every prompt will need 3 options"; deployed as v0.16.29

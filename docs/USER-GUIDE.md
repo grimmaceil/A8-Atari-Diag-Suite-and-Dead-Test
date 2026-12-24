@@ -691,8 +691,9 @@ test's border stays black while it tests (no room).
   A key that was already down when the round's results came up counts
   only once it has been let go, so a stuck key can't skip a result. After a chip's
   fault the suite finds the chip again by itself: after its RAM test it
-  checks the chips once more, and its summary says `RAM PASSED  GTIA BAD`
-  (the chip's name), never `ALL PASSED` (see [RAM test (line
+  checks the chips once more, and the menu and the results page name it on
+  a line of its own, `DEAD TEST         GTIA BAD` (the chip's name; the
+  RAM test's summary is about the RAM alone: see [RAM test (line
   0)](#ram-test-line-0)).
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
   can't run without them, even with banks 2 and 3 good. On the 8 Mbit
@@ -713,7 +714,7 @@ test's border stays black while it tests (no room).
   nothing in a PIA that failed its check: bank 1's result is in the
   processor, so a bad PIA can't open the way on or shut it. The full
   diag checks the PIA again at its start and names it (its machine line
-  `FOUND: ? (PIA BAD)`, its RAM summary `RAM PASSED  PIA BAD`). SPACE or
+  `FOUND: ? (PIA BAD)`, its menu `DEAD TEST         PIA BAD`). SPACE or
   START works while the round's results are up and in the lines that follow
   them (each part's line, as with no RAM: see [With no RAM at
   all](#with-no-ram-at-all)), but not while the PIA's code plays at the
@@ -1450,11 +1451,13 @@ keeps its own:
   doesn't keep what is written to it, or none there at all.
 - **The full diag** checks the PIA too: just before its machine line,
   which then reads `FOUND: ? (PIA BAD)` (see [The top of every
-  screen](#the-top-of-every-screen)), and from a tape or disk the RAM
-  test's summary is a fault (`RAM PASSED  PIA BAD`); on the cartridge
-  again after the RAM test (`RAM PASSED  PIA BAD`). An A1 or A0 that lets go while the
+  screen](#the-top-of-every-screen)), and on the cartridge again after
+  the RAM test. The menu and the results page then name it on a line of
+  its own (the cartridge `DEAD TEST         PIA BAD`, the boot disk and the
+  32k+ tape `CHIPS             PIA BAD`), and the final result is a fault.
+  An A1 or A0 that lets go while the
   suite runs shows where it next switches port B: the RAM under the OS
-  reads `NOT CHECKED` (from a tape or disk the summary is then not
+  reads `NOT CHECKED` (the summary is then not
   complete: yellow), and test 1's lines `NOT CHECKED (PIA)`, never an OS
   fault.
 
@@ -1798,15 +1801,16 @@ The RAM is what answers below $C000: with the PIA bad nothing switches
 the OS out or a 130XE's banks in, so the RAM under the OS and the extra
 banks aren't counted or tested, and test 1 doesn't read the OS (below).
 On an XL/XE that is where a PIA select fault shows when you start from a
-tape or a disk. It is a fault: the RAM test's summary says
-`RAM PASSED  PIA BAD` in place of `ALL PASSED` (`FAILURES` counts the
-PIA), with a red border and the doom (no part's code: the tapes and
-disks have codes for the RAM only), never the charge; on the menu, line
-0 says `FAIL` and the results page's line 0 `PIA BAD`, and the final
-result is a fault. The long memory test (`diag-16k-memtest`, its disks
-and the boot disk's) too: its border is red from the start, and with no
-RAM error it ends `RAM PASSED  PIA BAD` and the doom (see
-[Memory test](#memory-test-line-9)). (From the cartridge the dead test
+tape or a disk. It is a fault, but not the RAM's: the boot disk's and the
+32k+ tape's menu and results page name it on a line of its own,
+`CHIPS             PIA BAD`, and their final result is a fault (red, the
+doom; no part's code: the tapes and disks have none), while the RAM
+test's summary and its line 0 say what the RAM did. `diag-16k-01-ram` has
+no menu, so its summary says it: `RAM PASSED  PIA BAD` in place of `ALL
+PASSED` (`FAILURES` counts the PIA), red, the doom. So does the long
+memory test of its own (`diag-16k-memtest`, its disks): its border is red
+from the start, and with no RAM error it ends `RAM PASSED  PIA BAD` and
+the doom (see [Memory test](#memory-test-line-9)). (From the cartridge the dead test
 names the PIA first, round after round, and goes on only by SPACE or
 START with bank 1 proved; see
 [The PIA's register selects](#the-pias-register-selects). A select line
@@ -1948,7 +1952,7 @@ a part, not the RAM.
 | A RAM bank's bad bit (each bad bit a code of its own) | none | the bank, 1-8 | the bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: 440 Hz long, 880 Hz short |
 | Test 1, a failed item (each a code of its own) | 2 blips | 2 | the item's number, 1-8 (see [Failed item numbers](#failed-item-numbers)) | the ROM test's, lower: 330 Hz long, 660 Hz short |
 | The final result: a bad RAM bank (each a code of its own) | none | the bank, 1-8 | none: the closer follows | the RAM test's |
-| The cartridge's RAM summary: the PIA | 2 blips | 4 | 1 | the ROM test's |
+| The final result, the cartridge: the PIA bad | 2 blips | 4 | 1 | the ROM test's |
 | ... POKEY | 2 blips | 4 + 2 | 1 | the ROM test's |
 | ... ANTIC | 2 blips | 4 + 3 | 1 | the ROM test's |
 | ... GTIA | 2 blips | 4 + 3 | 2 | the ROM test's |
@@ -2002,15 +2006,6 @@ no picture can still tell you about.
 - **Every other test** only shows its result: a pass plays the charge, a
   fail the doom. Both wait for SPACE, START or a stick's right (green or
   red border).
-- **The cartridge's RAM summary** also plays a chip's code when its
-  check of the chips, after the RAM test, finds one bad: the doom, then
-  the chip's code as the dead test plays it, at the ROM test's pitches:
-  the marker, then four long beeps for the PIA, four and two for POKEY,
-  four and three for ANTIC and GTIA, then one short (GTIA two), then
-  the closer (the table above). Only the first bad chip's, in the order
-  ANTIC, GTIA, POKEY, the PIA. When the RAM failed too, the RAM's codes
-  come first (each bad bit's), then the chip's, four codes a round in
-  all.
 - **The final result**, after any failed test, plays the doom, then a
   code only for ROM and RAM faults, each a code of its own ending with
   the closer: for each of test 1's failed items, the ROM test's (the
@@ -2019,9 +2014,13 @@ no picture can still tell you about.
   (440 Hz; bank 6 is four, a gap, two) and no short ones; the first four
   codes. The other tests have no code
   there: a fail of one of them alone gives the doom alone. On the
-  cartridge a chip that its RAM test's check found bad makes the final
-  result a fault too (red, the doom, no code of its own), and the
-  results page's line 0 names it (the menu's line 0 says `FAIL`).
+  cartridge a chip that its check after the RAM test found bad makes the
+  final result a fault too, and after the ROM's and RAM's codes (four a
+  round in all) comes the chip's as the dead test plays it, at the ROM
+  test's pitches: the marker, then four long beeps for the PIA, four and
+  two for POKEY, four and three for ANTIC and GTIA, then one short (GTIA
+  two), then the closer (the table above). Only the first bad chip's, in
+  the order ANTIC, GTIA, POKEY, the PIA; the results page names them all.
 - From the ROM test on the border stays steady and nothing repeats, until
   **F, OPTION** or up switches to full-screen flashes: the flashing and repeating
   come back while the text is off.
@@ -2243,13 +2242,12 @@ says so instead of guessing that there is no RAM there:
 7 BANK 4 $C000-$FFFF      NOT CHECKED
 ```
 
-From a tape or a disk the summary is then not complete: its last line
+The summary is then not complete: its last line
 says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`, never `ALL PASSED`, and the
 result is steady yellow with the notice, long, short, long (as when not
-every test ran), not red: the RAM isn't at fault.
-
-On the cartridge the chips' check after the last bank names the PIA
-(`RAM PASSED  PIA BAD`, below). (`diag-8k-01-ram` doesn't have the
+every test ran), not red: the RAM isn't at fault. (On the cartridge
+the chips' check after the last bank names the PIA for the menu, below.
+`diag-8k-01-ram` doesn't have the
 check: on its part 3 a switch that fails still reads `NOT FOUND`.)
 
 When a bank fails, its line shows the bad data bits:
@@ -2288,25 +2286,25 @@ registers read whatever is on the bus, can't pass it by chance; not
 checked with no picture or with ANTIC bad), POKEY (its random number and
 its timers) and the PIA (its registers answer as a PIA's; it reads them
 before it writes any, so a PIA that has lost a select line can't switch
-an XL/XE's memory around). With one bad, the summary's last line reads
-`RAM PASSED  POKEY BAD`, with every bad chip named in that order
-(`RAM PASSED  POKEY PIA BAD`), never `ALL PASSED`; `FAILURES` counts each
-bad chip; the border is red and the code is the chip's (see [The beep
-code](#the-beep-code)); never the charge. With the RAM failed as well, the
-summary keeps the RAM's detail and `FIX THIS FIRST`, and names the chips
-on a line of their own above the detail, `RAM FAILED  GTIA BAD`; its code
-plays the RAM's codes first, then the first bad chip's. It goes on as a
-fault's summary does (SPACE, START or right, or by itself after three codes); test 1
-still passes on its own (or isn't judged after a RAM fault, as always),
-and the final result is a fault. The menu's line 0 then says `FAIL`,
-never `PASS`, and the results page's line 0 names the chips:
-`0 RAM, BANKS      GTIA BAD` with the RAM good, or after the bad banks'
-numbers with the RAM failed too (`0 RAM, BANKS      FAIL 2 GTIA BAD`; with
-too many to fit on the line, the chips go on a line of their own under
-test 7's, `0 OTHER CHIPS     GTIA BAD`). The check runs from a bank of
+an XL/XE's memory around). The summary says nothing of them: it, its
+border, its sound and its count of failures are the RAM's alone, and so is
+line 0 on the menu and the results page. The chips found bad have a line
+of their own there, under the tests, every one named in that order:
+
+```
+DEAD TEST         POKEY PIA BAD
+```
+
+With none bad there is no such line. The final result is then a fault,
+with the first bad chip's code (see [The beep code](#the-beep-code));
+test 1 still passes on its own (or isn't judged after a RAM fault, as
+always). The check runs too when the RAM test is skipped, and on the way
+back from the long memory test, so the line is there then as well. It runs
+from a bank of
 the cartridge's own; it takes about 0.15 s. The tapes and
-the disks keep what they had: no chip check after their RAM test (their
-PIA check at the boot, above, still makes the summary a fault).
+the disks have no chip check after their RAM test: the boot disk and the
+32k+ tape show what their PIA check at the boot found on the same line,
+`CHIPS             PIA BAD`.
 
 `diag-16k-01-ram` does it all in one load: it tests its own RAM page by
 page, moving each page into the screen (the top rows show a jumble for a
@@ -3004,7 +3002,8 @@ the refresh check.
 The border shows the state so far: green no errors, red solid errors only,
 yellow if anything intermittent has been seen.
 
-With the PIA found bad at the start (the machine line says
+With the PIA found bad at the start of `diag-16k-memtest` (the machine
+line says
 `FOUND: ? (PIA BAD)`: see [The top of every screen](#the-top-of-every-screen))
 the PIA is a fault, so the border is red from the start, whatever the log
 says, and never green. The test still runs its passes and logs the RAM as
@@ -3012,7 +3011,9 @@ always. With no picture, each pass ends with a red flash and one low note
 (the doom's first) in place of the green flash and the charge's first
 note. At the end, with no RAM error, the summary says
 `RAM PASSED  PIA BAD` in place of `ALL PASSED`, and the doom plays, never
-the charge; R keeps the PIA's result for the next run. (The cartridge's
+the charge; R keeps the PIA's result for the next run. (The boot disk's
+line 9 goes back to a menu that names the PIA, so its border and summary
+are the RAM's alone. The cartridge's
 long memory test has no PIA check of its own: it names the machine as
 before, and reads the sticks only where the cartridge's own start found
 the PIA good.)

@@ -229,9 +229,10 @@ longer made.
   starts its tests with no routine from the OS ROM, in its own font.
 - **A chip the dead test called bad is a fault in the suite too** (the
   cartridge): SPACE, START or a stick's right still goes on, and after its RAM test the suite checks
-  ANTIC, GTIA, POKEY and the PIA again: its summary says
-  `RAM PASSED  POKEY BAD`, with the chip's code, never `ALL PASSED`, and
-  the final result is a fault. It also catches a PIA that lets go after
+  ANTIC, GTIA, POKEY and the PIA again: its menu and results page say
+  `DEAD TEST         POKEY BAD`, and
+  the final result is a fault, with the chip's code (the RAM test's own
+  summary is about the RAM alone). It also catches a PIA that lets go after
   the dead test.
 - **The dead test's beep codes read as one sentence** (the cartridge): the
   doom, then for a chip two quick blips (the marker), the long beeps,

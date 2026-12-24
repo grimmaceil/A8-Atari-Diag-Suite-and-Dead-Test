@@ -139,9 +139,11 @@ CHIPBAD	= BADMASK+0	; the cartridge: the chips its RAM test's probes found bad
 			; bits (2 ANTIC, 4 GTIA, 8 POKEY, 16 PIA). BADMASK's entry
 			; 0, the RAM test's own (test 0's: entry 8 holds its
 			; banks' items, a bit each, all eight a 130XE's, and any
-			; of them is a RAM fault to test 1's rule): the summary,
-			; its code, the results page's line 0 and the final read
-			; it. Cleared with BSS (the boot, again), kept by tomenu
+			; of them is a RAM fault to test 1's rule): the menu's
+			; and the results page's own line for it (chipln), the
+			; final and its code read it, never the RAM's
+			; summary. Cleared with BSS (the boot, again), kept by
+			; tomenu
 RET3	= BADMASK+$0A	; 2: report.asm's run level (NCALL; not at $xxFF): a
 			; reporter's own bytes while a code or a pass plays,
 			; BADMASK's entries 10-14, which no bank uses (1-9;
