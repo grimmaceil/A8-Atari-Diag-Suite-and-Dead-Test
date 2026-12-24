@@ -7985,6 +7985,14 @@ def op_want(m):
     return out
 
 
+def op_lacks():
+    """op_want's results that the table hasn't, by name: the checks below look every
+    one up, so they say these and stop there."""
+    has = {r['sym']: r['results'] for r in mkrows.table()['rows']}
+    return [f'{row}: no result {sym} in the table' for row, res in {**op_want('400/800'), **op_want('XL/XE')}.items()
+            for sym in res if sym not in has.get(row, ())]
+
+
 def op_plan():
     """The plan's six pages as it draws them, three side by side, each made 24
     lines (its one blank above the keys is rows 15-21) with this version."""
@@ -8003,7 +8011,9 @@ def op_page_text(screens, events, out):
     as op_want has it, no result more or less, within 40 columns; the verdicts, the
     keys, the colours. (The table is the last build's: op-rows-asm says if rows.txt
     changed since.)"""
-    miss = []
+    miss = op_lacks()
+    if miss:
+        return miss
     for n, (want, (m, res)) in enumerate(zip(op_plan(), OPSIX, strict=True), 1):
         got = mkrows.page(m, res)
         miss += [f'page {n}: {len(got)} lines'] * (len(got) != 24)
@@ -8047,7 +8057,9 @@ def op_page_words(screens, events, out):
     order (many faults: the power supply first); every result of every row says
     op_want's phrase, 8 words or fewer (Y's three bits); a number is in its kind's
     range, under 128 (S beside its no-store bit), and has one phrase."""
-    miss = []
+    miss = op_lacks()
+    if miss:
+        return miss
     b3 = ['bank', 'd3', 'pass']
     for m, res, want in (
             ('XL/XE', OPX, [['dead_test', 'pass']]), ('400/800', OP8, [['dead_test', 'pass']]),
@@ -8083,7 +8095,9 @@ def op_rows_asm(screens, events, out):
     fragment, no line over a 4K boundary, every phrase by its columns, rm_rs, the
     names, all op_want's; the equates of each row's line and part. And rows.json is
     rows.txt's as it is now."""
-    t, miss = mkrows.table(), []
+    t, miss = mkrows.table(), op_lacks()
+    if miss:
+        return miss
     listed = [ln.split(':')[0].strip() for ln in lines_of(WORDDIR / 'words.txt') if ln.strip() and ln[0] != '#']
     if json.loads(json.dumps(mkrows.build_table(t['version'], listed))) != t:
         miss.append('build/rows.json is not rows.txt\'s: build first (build.py --nodeploy)')
@@ -8091,8 +8105,8 @@ def op_rows_asm(screens, events, out):
     wants = {**op_want('400/800'), **op_want('XL/XE')}
 
     def proof(name):
-        lab = {p[2]: int(p[1], 16) for p in map(str.split, lines_of(SCRATCH / f'rows-{name}.lab')) if len(p) == 3}
-        return (SCRATCH / f'rows-{name}.bin').read_bytes(), lab
+        lab = {p[2]: int(p[1], 16) for p in map(str.split, lines_of(BUILD / 'rowproof' / f'rows-{name}.lab')) if len(p) == 3}
+        return (BUILD / 'rowproof' / f'rows-{name}.bin').read_bytes(), lab
 
     def text(b, a):                     # the 40 screen codes at a
         return ''.join(chr(c + 32) for c in b[a - 0xA000:a - 0xA000 + 40]) if (a & 0xFFF) <= 0xFD8 else 'over 4K'

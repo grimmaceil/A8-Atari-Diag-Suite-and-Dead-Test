@@ -328,16 +328,17 @@ def rot(src, asm, name, defines):
 
 def rowproof():
     """build/rows.asm's blocks assembled as the banks will take them, into
-    build/scratch/rows-*: what op-rows-asm reads. Row n's bank rows-<n>, a RAM
-    row's with each half of its lines, rows-<n>a and -<n>b; the rest, -RS and -PAGE."""
-    (BUILD / 'scratch').mkdir(exist_ok=True)
+    build/rowproof/ (not build/scratch, which the bench doesn't carry): what
+    op-rows-asm reads. Row n's bank rows-<n>, a RAM row's with each half of its
+    lines, rows-<n>a and -<n>b; the rest, -RS and -PAGE."""
+    (BUILD / 'rowproof').mkdir(exist_ok=True)
     rows = mkrows.table()['rows']
     runs = {'RS': {'ROWRS': 1}, 'PAGE': {'ROWNAMES': 1, 'ROWVERD': 1}}
     for n in range(16):
         halves = 'ab' if n < len(rows) and 'NORAM' in rows[n]['results'] else ' '
         runs |= {f'{n}{h}'.strip(): {'ROW': n} | ({'RMASK': 'ab'.index(h)} if h != ' ' else {}) for h in halves}
     for name, d in runs.items():
-        mads('deadtest', 'rowproof.asm', BUILD / 'scratch' / f'rows-{name}', d)
+        mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / f'rows-{name}', d)
 
 
 def labels(path):
