@@ -24,7 +24,9 @@ name, and every screen shows it at the right of the title bar.
       round); the PIA's own line still comes last, with its code, and is
       held 3 s after its words like the others.
     - A key during a line's words with the RAM good: SPACE goes on, any
-      other key stops the word and starts the lines again.
+      other key stops the word and starts the lines again. START or a
+      stick pushed right goes on too, after the word being spoken. A key
+      held or stuck since the round's start does neither: the next round.
     - The round with the PIA bad and the RAM good is 68 s on a 400/800
       and 77 s on an XL/XE (50 s and 58 s before).
     - POKEY there with its timer 2 dead: "pokey timer two bad" is spoken

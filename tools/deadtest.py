@@ -7788,8 +7788,9 @@ def _at_before(word, sym, screens, events, out):
 
 # T_ATKEY: in a turn's first word with the RAM good, the bad-PIA round (--piaa0
 # 0, NOPICK): OD8's "d" on POKEY's pass (measured on task AT1's build: OD8's
-# display bank from TURN_OD8, its line 1.5 s, "d" 11.15-11.54 s)
-T_ATKEY = 11.3
+# display bank from TURN_OD8, its line 1.5 s, "d" 11.15-11.54 s); on XL3 the
+# $C000 chip's "c", 11.80-12.22 s
+T_ATKEY, T_ATKEYXL = 11.3, 12.0
 ATPIA = PIALINE[len(chipline('PIA', '')):]     # (BAD: REGISTER SELECT)
 _AT = {
     # Mike's report itself: the PIA's direction registers read $FF (--piadead),
@@ -7830,11 +7831,45 @@ _AT = {
     # speech bank's rv_k, which had never run with bank 1 proved): T stops the
     # word and the turns start again (the machine test's bank), no hand-over;
     # SPACE stops it and goes on (the three ways: SPACE alone)
-    'at-key-turn': ('diag-cart-8mbit.car', ['--piaa0', '0', '--kb', f'2D:{T_ATKEY}:0.3'] + NOPICK,
-                    [word_cut(T_ATKEY), ('fn', T_ATKEY + 1.5, enters(T_ATKEY, 1.5, 'RIDFB_MCH')),
-                     ('out', '!hand-over at', T_ATKEY + 15)]),
-    'at-key-space': ('diag-cart-8mbit.car', ['--piaa0', '0', '--kb', f'21:{T_ATKEY}:0.3'] + NOPICK,
-                     [word_cut(T_ATKEY), handed(T_ATKEY, T_ATKEY + 1)]),
+    **{f'at-key-turn{x}': ('diag-cart-8mbit.car', m + ['--piaa0', '0', '--kb', f'2D:{t}:0.3'] + NOPICK,
+                           [word_cut(t), ('fn', t + 1.5, enters(t, 1.5, 'RIDFB_MCH')),
+                            ('out', '!hand-over at', t + 15)])
+       for x, m, t in (('', [], T_ATKEY), ('-xl', XL3, T_ATKEYXL))},
+    **{f'at-key-space{x}': ('diag-cart-8mbit.car', m + ['--piaa0', '0', '--kb', f'21:{t}:0.3'] + NOPICK,
+                            [word_cut(t), handed(t, t + 1)])
+       for x, m, t in (('', [], T_ATKEY), ('-xl', XL3, T_ATKEYXL))},
+    # ... but a key held at the round's start (R_STUCK, HELD: KEY; let go at
+    # 10.9 s) and down again in the second turn's first word (a stuck or
+    # chattering key; 14.90-15.29 s, XL3's 16.07-16.46 s, measured) is no
+    # press, SPACE or T: the word cut, then the next round (fix round 1, the
+    # review's I1; RED: SPACE handed over, T started the turns again)
+    **{f'at-heldkey-{k}{x}': ('diag-cart-8mbit.car',
+                              m + ['--piaa0', '0', '--kb', f'{c}:0.02:10.9,{c}:{t}:0.3'] + NOPICK,
+                              [ever('HELD: KEY$', t), word_cut(t), rounds(1, t + 0.3),
+                               ('out', '!hand-over at', t + 3)])
+       for k, c in (('space', '21'), ('t', '2D'))
+       for x, m, t in (('', [], 15.0), ('-xl', XL3, 16.17))},
+    # START, or a stick's right, tapped 0.5 s in a turn's words goes on after
+    # that word (ruling T2-4; fix round 1, the review's I2: the look between
+    # two words was past the turn's way out; RED: no hand-over): the PIA bad
+    # (START alone), in POKEY's pass (show.asm's spk_n) and in the speaker's
+    # (spkbank2.asm's sw_w); POKEY out, the speaker's pass alone, each way
+    **{f'at-{n}{x}': ('diag-cart-8mbit.car', m + f + press(f'{t}:0.5') + NOPICK, [handed(t, t + 0.5)])
+       for n, f, press, t8, tx in (
+           ('start', ['--piaa0', '0'], lambda p: ['--con', f'START:{p}'], 11.2, 11.9),
+           ('start-spk', ['--piaa0', '0'], lambda p: ['--con', f'START:{p}'], 12.15, 12.8),
+           ('start-nopokey', ['--nopokey'], lambda p: ['--con', f'START:{p}'], 24.15, 26.75),
+           ('right-nopokey', ['--nopokey'], lambda p: ['--joy', f'RIGHT:{p}'], 24.15, 26.75),
+           ('right2-nopokey', ['--nopokey'], lambda p: ['--joy', f'S2RIGHT:{p}'], 24.15, 26.75))
+       for x, m, t in (('', [], t8), ('-xl', XL3, tx))},
+    # ... and one held since the round's start (R_STUCK, R_STKM) is no press
+    # there: the first line's words, both passes, and on (12.9-14.9 s on a
+    # 400/800; POKEY out 25.9-26.8 s, XL3 about 29 s)
+    **{f'at-held-{n}{x}': ('diag-cart-8mbit.car', m + f + ['--con', 'START:0:999'] + NOPICK,
+                           [ever('HELD: .*START', t), ('out', '!hand-over at', t)])
+       for n, f, t8, tx in (('start', ['--piaa0', '0'], 17, 19),
+                            ('nopokey', ['--nopokey', '--joy', 'RIGHT:0:999'], 28, 33))
+       for x, m, t in (('', [], t8), ('-xl', XL3, tx))},
     # the mark is 0 outside a turn's phrase: with another part bad too (GTIA's
     # collisions dead) the bad-PIA round's own phrase ("gtia bad", the show
     # bank's nodes played by NOPIABK) is spoken right in the first round and,
@@ -10206,8 +10241,9 @@ def static_spkbk2(table):
     the look between a phrase's words on the speaker (sw_sr to sw_on, with
     R_STUCK); and since task AT1 (ruling T12-6: the turns always talk)
     R_TPG ($0834, a turn's phrase in flight: s2_hd's second STA, its third
-    instruction, sets it 0 each round; sw_w's LDX of it at sw_m, right
-    behind B1MASK's TSX, TXA and BNE: bank 1 proved); every JMP stays in
+    instruction, sets it 0 each round; sw_w's reads of it, bank 1
+    proved: at sw_m and sw_f right behind TSX and BNE, at sw_s and sw_t
+    behind sw_r's TSX, BEQ sw_s); every JMP stays in
     the code or is XBANK. And the out rule's answer SPKBK2 hands SPKBK in V (s2_spk,
     s2_nvo: Task 14's bank move, SPKBK's sq_np BVS): nothing in SPKBK from
     its round's start (SPK_LOOP) or SQ_P3 to SQ_NP changes V (no ADC, SBC,
@@ -10263,9 +10299,13 @@ def static_spkbk2(table):
                     # walk behind B1MASK's TSX, TXA, BNE)
                     or arg == R_TPG0 and mode == 'abs' and (
                         mnem == 'STA' and pc == lab['S2_HD'] + 5
-                        or mnem == 'LDX' and pc == lab['SW_M'] + 4
-                        and code[lab['SW_M'] - 0xA000:lab['SW_M'] - 0xA000 + 3]
-                        == bytes([0xBA, 0x8A, 0xD0])))
+                        or mnem == 'LDA' and pc == lab['SW_M'] + 4
+                        and code[pc - 0xA004:pc - 0xA001] == b'\xBA\x8A\xD0'
+                        or mnem == 'LDA' and pc == lab['SW_F'] + 3
+                        and code[pc - 0xA003:pc - 0xA001] == b'\xBA\xD0'
+                        or mnem in ('LDA', 'LDX') and pc in (lab['SW_S'], lab['SW_T'])
+                        and code[lab['SW_R'] - 0xA000:lab['SW_R'] - 0xA000 + 3]
+                        == bytes([0xBA, 0xF0, lab['SW_S'] - lab['SW_R'] - 3])))
                 or mnem == 'JMP' and arg != XBANK and not lab['S2_GO'] <= arg < lab['S2_END']):
             bad.append(f'${pc:04X} {mnem} ${arg:04X} ({mode})')
         n += 1
@@ -11244,8 +11284,9 @@ def static_rid(table):
     byte for byte: every display bank's rd_vf (TSX, BNE +8, LDA #page + 1,
     STA R_TPG, JMP rd_ns) and rid_hd (TSX, BNE +5, STX R_TPG, BEQ), the
     speech bank's rv_pg (TSX, BEQ to rv_r: LDX R_TPG, DEX, BEQ) and rv_k
-    (TSX, BNE, STX R_TPG), and the show bank's spk_n at sp_m (TSX, TXA,
-    BNE, LDA R_TPG, BEQ +5, LDX #RIDSP, JMP XBANK). (SPKBK2's two are
+    (TSX, BNE, STX R_TPG, LDA R_STUCK), and the show bank's spk_n at sp_nf
+    and sp_m (TSX, TXA, BNE, LDA R_TPG) and at sp_w, a turn's way out (TSX,
+    BNE, LDA R_TPG, BEQ +5, LDX #RIDSP, JMP XBANK). (SPKBK2's are
     static_spkbk2's.)"""
     syms = ridsyms()
     first, count, rb = syms['RIDBK'], syms['RIDN'], syms['RIDRB']
@@ -11342,8 +11383,11 @@ def static_rid(table):
     sl = labels_of(BUILD / f"dead{syms['RIDSP']}.lab")
     site(syms['RIDSP'], sl, 'RV_PG', [0xBA, 0xF0, sl.get('RV_R', 0) - sl.get('RV_PG', 0) - 3 & 0xFF])
     site(syms['RIDSP'], sl, 'RV_R', [0xAE, tl, th, 0xCA, 0xF0])
-    site(syms['RIDSP'], sl, 'RV_K', [0xBA, 0xD0, any_, 0x8E, tl, th])
-    site(SHOWBK, lab, 'SP_M', [0xBA, 0x8A, 0xD0, any_, 0xAD, tl, th, 0xF0, 5, 0xA2, syms['RIDSP'],
+    site(syms['RIDSP'], sl, 'RV_K', [0xBA, 0xD0, any_, 0x8E, tl, th,
+                                     0xAD, R_STUCK0 & 0xFF, R_STUCK0 >> 8, 0x29, 4])
+    for name in ('SP_NF', 'SP_M'):
+        site(SHOWBK, lab, name, [0xBA, 0x8A, 0xD0, any_, 0xAD, tl, th])
+    site(SHOWBK, lab, 'SP_W', [0xBA, 0xD0, any_, 0xAD, tl, th, 0xF0, 5, 0xA2, syms['RIDSP'],
                                0x4C, XBANK & 0xFF, XBANK >> 8])
     print(f'ROM phase, banks {first}-{first + count - 1} (read banks from {rb}, the speech '
           f"bank {syms['RIDSP']}), its word banks {syms['RIDWB']}-"

@@ -26,7 +26,9 @@
 ;   1                 a key without SHIFT stopped the word (node 1 says
 ;                     it: speak.asm, since the flow-first plan's Task 8 no
 ;                     PBCTL bit). Bank 1 proved (S 0): the phrase's mark
-;                     out (R_TPG), then SPACE alone goes on to the suite
+;                     out (R_TPG); a key held at the round's start (R_STUCK:
+;                     a stuck or chattering one) is no press, the next
+;                     round; else SPACE alone goes on to the suite
 ;                     (common.asm's GOON: the three ways, as the show
 ;                     bank's sd_ff; KBCODE keeps the key that stopped it;
 ;                     a key down while a turn's phrase plays is a fresh
@@ -133,6 +135,9 @@ rv_end	cpy #1
 rv_k	tsx			; a key stopped the word. Bank 1 proved: the mark
 	bne rv_kp		; out (X 0),
 	stx R_TPG
+	lda R_STUCK		; a key held at the round's start is no press (F4):
+	and #STK_KEY		; the next round, not the turns again, which a
+	bne rv_eb		; chattering key would never let end
 	lda KBCODE		; and SPACE alone goes on (the three ways; KBCODE
 	and #$3F		; keeps the key that stopped the word, C7's own
 	cmp #$21		; probe: no bus gives its $FB three reads running)

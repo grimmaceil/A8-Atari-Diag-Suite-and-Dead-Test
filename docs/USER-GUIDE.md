@@ -1351,7 +1351,11 @@ can't run without RAM.
   or with POKEY out) **SPACE, START** or a stick's right goes on to the
   tests from them, and the rows say so (`SPACE/START/→=GO ON`); any other
   key, a fire button and the stick's left do nothing (before, any key,
-  START or fire went on).
+  START or fire went on). While a line is spoken they work too: SPACE at
+  once, START or the stick at the end of the word (with the PIA bad no
+  stick is read); any other key starts the lines again. One held since
+  before the round's results is ignored: a stuck key that stops a word
+  only starts the next round.
 
 **On an 800 with its boards out:** pull the RAM boards and switch on:
 with the first slot's board out, bank 1 reads `NO RAM` (a fault) and
