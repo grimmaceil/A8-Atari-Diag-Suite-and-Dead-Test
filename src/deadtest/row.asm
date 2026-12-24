@@ -391,6 +391,149 @@ cp_nt	ldy #RS_POKEY_GONE
 cp_x	ldx #0
 .endm
 
+; OSREAD row, address, pages: an OS chip, by reads alone: A = its sum and Y = its
+; CRC-8 when it is a steady chip whose every bit has been 0 and 1; else to os_x
+; with Y the result, in this order:
+;   - every byte read twice, 4 cycles apart, Y the bits that ever differ (ORA r_id,y
+;     is an OR with Y). All eight: nothing answers, a 400/800's floating bus (Mike's
+;     800 reads so): NOT THERE; some: UNSTABLE.
+;   - the CRC-8 (polynomial $07, os_t1) into X; the AND of all bytes. $FF: nothing
+;     answers (an XL/XE's bus has pull-ups); a bus that holds the address's high byte
+;     (its CRC-8, and its high bits never 0): NOT THERE.
+;   - the AND not 0, or the OR not $FF: the lowest bit that never changes: BIT n.
+; An XL/XE's chip is 56 pages in one, $D000-$D7FF left out (the self-test isn't
+; there, the chips are). About 70 cycles a byte: 4K 0.16 s, 14K 0.56 s.
+.macro OSREAD
+	ldx #0
+	ldy #0
+	.rept :3
+	lda :2+.r*$100+[.r>15]*$800,x
+	eor :2+.r*$100+[.r>15]*$800,x
+	ora r_id,y
+	tay
+	inx
+	bne *-11
+	.endr
+	tya
+	beq os_1
+	ldy #RS_:1_GONE
+	cmp #$FF
+	beq *+4
+	ldy #RS_:1_UNSTABLE
+	jmp os_x
+os_1	tay			; (A = 0)
+	.rept :3
+	eor :2+.r*$100+[.r>15]*$800,y
+	tax
+	lda os_t1,x
+	iny
+	bne *-8
+	.endr
+	tax
+	lda #$FF
+os_a	.rept :3
+	and :2+.r*$100+[.r>15]*$800,y
+	.endr
+	iny
+	beq *+5
+	jmp os_a
+	cmp #0
+	beq os_2
+	cmp #$FF
+	beq os_g
+	cpx #OSFL_:1
+	beq os_g
+os_b	ldy #RS_:1_BIT0-1	; (A's lowest bit that is 1)
+	iny
+	lsr
+	bcc *-2
+	jmp os_x
+os_g	ldy #RS_:1_GONE
+	jmp os_x
+os_2	.rept :3
+	ora :2+.r*$100+[.r>15]*$800,y
+	.endr
+	iny
+	beq *+5
+	jmp os_2
+	eor #$FF
+	beq os_3
+	jmp os_b
+os_3	txa
+	tay
+	OSSUM :2,:3
+.endm
+
+; OSSUM address, pages: A = the bytes added up, the carry into the next add
+; (mkromid.py's ossum). Y kept, X 0.
+.macro OSSUM
+	lda #0
+	tax
+	clc
+su_1	.rept :2
+	adc :1+.r*$100+[.r>15]*$800,x
+	.endr
+	inx			; (keeps the carry)
+	beq *+5
+	jmp su_1
+	adc #0
+.endm
+
+; OSFIND row, found: A = a chip's sum, Y = its CRC-8: to found with X = k if it is
+; the row's known chip k; else on, A and Y as they were.
+.macro OSFIND
+	ldx #OSN_:1-1
+of_1	cmp os_:1_2,x
+	bne of_2
+	tya
+	cmp os_:1_1,x
+	beq :2
+	lda os_:1_2,x
+of_2	dex
+	bpl of_1
+.endm
+
+; OSPAIR row, address, other row, its address: a 400/800's $E000 or $F000 chip: one of
+; its known ones: OK, its name (but WRONG SET when it is one of Atari's and the other
+; socket holds another Atari set's; whatever else is there is the other row's to
+; say); one that belongs in the other socket: SWAPPED; else UNKNOWN.
+.macro OSPAIR
+	OSREAD :1,:2,16
+	OSFIND :1,op_k
+	OSFIND :3,op_s
+	ldy #RS_:1_UNKNOWN
+	jmp os_x
+op_s	txa
+	clc
+	adc #RS_:1_SWAP0
+	tay
+	jmp os_x
+op_k	txa
+	tay			; r = k
+	cpy #OSATARI
+	bcs os_x
+	OSSUM :4,16		; the other socket's: the same set's?
+	cmp os_:3_2,y
+	beq os_x
+	ldx #OSATARI-1
+op_1	cmp os_:3_2,x
+	beq op_w
+	dex
+	bpl op_1
+	bmi os_x		; (always)
+op_w	tya
+	clc
+	adc #RS_:1_WSET0
+	tay
+os_x	ldx #0
+	jmp os_z
+	icl 'ostab.asm'
+os_z
+.endm
+.macro RT_OE0
+	OSPAIR OE0,$E000,OF0,$F000
+.endm
+
 ; RPART: A = the mask of a RAM row's bad bits (0 OK, 255 no RAM): X the part that has
 ; its line, Y the line's index there. (Its other lines are part 0's: X 0, Y RX_*.)
 .macro RPART

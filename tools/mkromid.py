@@ -30,6 +30,8 @@ git, only these numbers and names), so the build never needs the dumps:
                             under its own guard (RID_NEED_<label>), so a
                             read bank (tools/mkrread.py) gets only those
                             its code names
+  src/deadtest/ostab.asm    the dead test's OS rows (row.asm's OSREAD): each
+                            row's known chips by two signatures
   src/deadtest/romtext.txt  the ROM phase's lines (tools/mkdtext.py's format)
 
 SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
@@ -73,6 +75,7 @@ OUT = {
     'crc32tab': ROOT / 'src' / 'deadtest' / 'crc32tab.asm',
     'romidsym': ROOT / 'src' / 'deadtest' / 'romidsym.asm',
     'romid': ROOT / 'src' / 'deadtest' / 'romid.asm',
+    'ostab': ROOT / 'src' / 'deadtest' / 'ostab.asm',
     'romtext': ROOT / 'src' / 'deadtest' / 'romtext.txt',
 }
 HEAD = 'made by tools/mkromid.py from src/common/roms.txt: do not edit'
@@ -199,6 +202,41 @@ def crc8(data, t=T1):
 def pair(data):
     """(p1, p2) of the bytes."""
     return crc8(data, T1), crc8(data, T2)
+
+
+def ossum(data):
+    """The bytes added up, the carry into the next add, in row.asm's order: byte y
+    of every page, then y + 1. (The CRC-8 beside it minds the order; this is a
+    signature of its own that needs only A, 3 bytes of code a page.)"""
+    a = c = 0
+    for y in range(256):
+        for b in data[y::256]:
+            c, a = divmod(a + b + c, 256)
+    return (a + c) & 255
+
+
+def os_rows(roms):
+    """{an OS row: (its first page, [(name, the bytes the row reads)])}, k = 0 first
+    as in romtext.txt. An XL/XE's one chip is read whole, $D000-$D7FF left out."""
+    return {**{'O' + r: (REGIONS[r][0], [(c.rom.screen, c.data) for c in socket(roms, r)]) for r in OTHER | {'D8': 0}},
+            'XOS': (0xC000, [(c.rom.screen, c.data[:0x1000] + c.data[0x1800:]) for c in xl_candidates(roms)])}
+
+
+def ostab_asm(roms):
+    rows = os_rows(roms)
+    L = [f'; {HEAD}',
+         "; The OS rows' known chips (row.asm's OSREAD): os_<row>_1 their CRC-8s",
+         '; (polynomial $07), os_<row>_2 their sums (ossum), k = 0 first; OSN_<row> how',
+         "; many; OSFL_<row> the CRC-8 of a bus that holds the address's high byte;",
+         "; OSATARI Atari's own sets, the first of OE0's and OF0's.",
+         f"OSATARI\t= {sum(c.rom.kind == 'atari' for c in socket(roms, 'E0'))}"]
+    for t, (lo, cs) in rows.items():
+        fl = bytes((lo + i + 0x800 * (i > 0xFFF)) >> 8 for i in range(len(cs[0][1])))
+        L += [f'OSN_{t}\t= {len(cs)}', f'OSFL_{t}\t= ${crc8(fl):02X}']
+        for n, sig in ((1, crc8), (2, ossum)):
+            L += [f'os_{t}_{n}'] + dtarows([sig(d) for _, d in cs])
+    L += ['os_t1\t\t\t; the CRC-8 table'] + dtarows(T1)
+    return '\n'.join(L) + '\n'
 
 
 def floating(region):
@@ -629,6 +667,7 @@ def generate(roms):
     return {OUT['romtab']: romtab_asm(roms), OUT['romcrc8']: romcrc8_asm(roms),
             OUT['crc32tab']: crc32tab_asm(), OUT['romidsym']: romidsym_asm(roms),
             OUT['romid']: romid_asm(roms),
+            OUT['ostab']: ostab_asm(roms),
             OUT['romtext']: romtext(roms)}
 
 
@@ -682,6 +721,9 @@ def check(sysroms):
         ok &= crc8(fl) not in p1s and pair(fl) not in pairs
         ok &= all(pair(bytes([v]) * n) not in pairs for v in (0x00, 0xFF))
     say('floating and blank ($00, $FF) regions match no candidate', ok)
+    pairs = [('EF' if t in ('OE0', 'OF0') else t, crc8(d), ossum(d)) for t, (_, cs) in os_rows(roms).items() for _, d in cs]
+    say("the OS rows: every chip's CRC-8 and sum differ from its row's others', OE0's and OF0's together",
+        len(set(pairs)) == len(pairs))
     ml = machine_lists(roms)
     m8, mx = ({pr for pr, _ in ml[m]} for m in ('8', 'x'))
     lo, n = MACH
