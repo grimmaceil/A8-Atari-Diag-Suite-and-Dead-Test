@@ -31,10 +31,10 @@
 ; mkwords.py writes them so, build.py's word_holds stops the build
 ; otherwise, and it stops on a count of 0 (256 scan lines here).
 ;
-; Two ways in and out, ROWB says which. Not defined (today's cartridge):
-; what follows here. Defined (the row banks' first, the one-page plan's Task
-; 3; until then only build.py's rowproof defines it, and Task 3 takes the
-; other way out): the first word bank is entered with A = the word's number
+; Two ways in and out, ROWB says which. Not defined (the show bank's and the
+; ROM phase's word banks, until the one-page plan's Tasks 6 and 7 take their
+; callers out): what follows here. Defined (the row banks' first: row.asm's
+; words, WORDB on): the first word bank is entered with A = the word's number
 ; (W_*, build/rows.asm) and Y = the row << 4, the pass << 3 (0 POKEY, 1 the
 ; speaker), the place in the phrase. A bank without the word sends A on to
 ; the next (37 banks: under 1 ms), so a caller needs no table of banks or
@@ -42,7 +42,12 @@
 ; word going on from the bank before. After the word: bank ROWB + the row,
 ; A = RA_WORD, Y as it was; S is never touched, nor the PIA. A key that
 ; stops the word makes Y's low four bits 1, the last place of the last pass:
-; the row's words are over.
+; the row's words are over. So a row bank, back from a word, asks in this
+; order (ruling OP-6): Y's low four bits all 1, the words are over (a key, or
+; the 8th word on the speaker: either way over); then the table's end (the
+; last column, or the next place reads 0): the pass is over; else, and only
+; then, Y steps. (The table alone, asked first, would say a shorter phrase
+; goes on after a key.)
 ;
 ; A bank's entries (XBANK keeps A: the entry's number; Y the phrase's next
 ; node, handed back untouched): a word's start (WSTART, then its pages), or
@@ -262,7 +267,8 @@ wp_n
 
 ; WNEXT bank,entry: the word goes on there (entry 0, or $80 on the
 ; speaker; with ROWB 0, Y says which). The switch and the next bank's entry
-; take the wait's place: 80-90 cycles from sample to sample.
+; take the wait's place: 60 cycles from sample to sample at the least, so with
+; ANTIC there the WSYNC still sets the line.
 .macro WNEXT
 	ldx #:1
 	.ifdef ROWB

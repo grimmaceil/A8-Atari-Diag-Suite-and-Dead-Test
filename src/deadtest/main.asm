@@ -274,6 +274,7 @@ pw_w	dex
 ; (Task 4) and the OS's (Task 5) take their places among them.
 rd_go	ldx #ROWB
 	lda #0			; (row.asm's RA_TEST)
+	sta DMACTL		; the screen is theirs
 	jmp XBANK
 ph_2	lda #<dl		; the screen again: the rows' lists were theirs
 	sta DLISTL

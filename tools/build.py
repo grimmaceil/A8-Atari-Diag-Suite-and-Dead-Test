@@ -326,11 +326,6 @@ def rot(src, asm, name, defines):
     ROTTED.append(f'v16-{name}')
 
 
-ROWPROOF = 100                  # the word banks' ROWB in build/rowproof/words-<n>: the row
-                                # banks' way in and out (speak.asm), which op-word-regs reads;
-                                # in no image until the one-page plan's Task 3 has row banks
-
-
 def rowproof():
     """build/rows.asm's blocks assembled as the banks will take them, into
     build/rowproof/ (not build/scratch, which the bench doesn't carry): what
@@ -1240,7 +1235,7 @@ def word_holds(name):
 # banks, entered by a node (RIDWB), stay beside them until Tasks 6 and 7 take their
 # callers out. ROWS_BUILT: the rows with a test; the others' banks go on to the next.
 ROWN = 14
-ROWS_BUILT = ('POKEY',)
+ROWS_BUILT = 'PIA', 'ANTIC', 'GTIA', 'POKEY'
 
 
 def row_layout(rowb):
@@ -1709,7 +1704,6 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         mads('deadtest', 'wordbank.asm', out,
              dict(f, DTBANK=n, DEADBK=deadbk, NPNODE=speech_asm(wb)[1]['ST_B1NP'],
                   SN_KNP=SN_KNP, SPKBK2=syms.get('SPKBK2', 0)))
-        mads('deadtest', 'wordbank.asm', BUILD / 'rowproof' / f'words-{n}', {'ROWB': ROWPROOF})
         outs.append(Path(f'{out}.bin'))
     if wbanks:
         size = [Path(f'{BUILD}/dead{n}.bin').stat().st_size
@@ -2530,7 +2524,7 @@ def make(a):
     SIGNAL_ARGS.extend((['--signals', a.signals] if a.signals else [])
                        + [x for s in a.signal or () for x in ('--signal', s)])
     signals()                           # the tone tables (and the checks' expectations)
-    mkrows.make(VERSION, word_names())  # the one page's (no image includes build/rows.asm yet)
+    mkrows.make(VERSION, word_names())  # the one page's: build/rows.asm
     rowproof()
     hello_pak()                         # (the tapes' hello.asm includes it)
     low_block()                         # (the 8K tapes' start parts include it)

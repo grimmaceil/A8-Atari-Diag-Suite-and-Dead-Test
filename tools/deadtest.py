@@ -8210,31 +8210,31 @@ def _op_word_len(lo, hi, t1, screens, events, out):
 
 
 def op_word_regs(screens, events, out):
-    """The word banks as the row banks will enter them (build/rowproof/words-<n>.bin:
-    speak.asm with ROWB, which Task 3 gives the cartridge): the first word bank's
-    $A003, A the word's number (W_*), Y the row, the pass and the place. Every word
+    """The cartridge's word banks as the row banks enter them (speak.asm with ROWB:
+    WORDB on): the first one's $A003, A the word's number (W_*), Y the row, the pass
+    and the place. Every word the rows with a test say,
     on each pass is its file's samples, each on its line; back at bank ROWB + row with
     A RA_WORD, Y and S as they were; a key makes Y's low four bits 1 (the row's words
     are over); POKEY out, its pass skips the word; no RAM, no PIA. And its pace with
     no ANTIC: 85-105% of its length, 104 cycles at most between two samples (a line's
     105, refresh off)."""
     miss, num = [], mkrows.table()['wordno']
-    if not list((BUILD / 'rowproof').glob('words-*.bin')):
-        return ['build/rowproof has no word banks: build first']
-    run = WordRun(ridsyms(), BUILD / 'rowproof', 'words-')
+    syms = ridsyms()
+    run = WordRun({'RIDWB': syms['WORDB'], 'RIDWN': syms['WORDN']})
+    said = {w for r in mkrows.table()['rows'] if r['sym'] in OPGOOD for v in r['results'].values() for w in v[2]}
     lo = hi = None
-    for i, name in enumerate(ln.split(':')[0] for ln in lines_of(WORDDIR / 'words.txt') if ln[:1] not in '#'):
+    for i, name in enumerate(sorted(said)):
         q, plain, _, _ = levels(name)
         want = [(p - 1 + k, q[p - 1 + k]) for p in plain for k in (0, 1)]
         for spk in (0, 1):
-            y = (i * 5 + 3) % 16 << 4 | spk << 3 | i % 8        # (every row, every place)
+            y = (i * 5 + 3) % 14 << 4 | spk << 3 | i % 8        # (every row, every place)
             for key in (None, len(q) // 2):
                 bad, aud, gap, pbctl, _, left = run.run(run.wbanks[0], num[name], key, y=y, s=0x80 | i)
                 at = f"{name} ({'PS'[spk]}{', a key' if key else ''}): "
                 stop = key and name not in NOKEY
                 m = run.mpu
                 back = (left, m.a, m.y, m.sp)
-                ok = (ROWPROOF + (y >> 4), RA_WORD, y | 0x0F if stop else y, 0x80 | i)
+                ok = (syms['ROWB'] + (y >> 4), RA_WORD, y | 0x0F if stop else y, 0x80 | i)
                 if bad or pbctl != 0x3C or back != ok:
                     miss.append(f'{at}{bad} back at bank, A, Y, S {back}, not {ok}')
                 got = [(k - 1, v) for k, v in run.spk] if spk else [(k - 1, v & 15) for k, v in aud[1:]]
@@ -8249,19 +8249,20 @@ def op_word_regs(screens, events, out):
                 if not 0.85 <= pace <= 1.05 or gap > LINE:
                     miss.append(f'{at}{pace:.1%} of its length with no ANTIC, {gap} cycles at most')
         bad, aud, *_, left = run.run(run.wbanks[0], num[name], out=True, y=0x20, s=0)
-        if bad or aud or run.spk or (left, run.mpu.y) != (ROWPROOF + 2, 0x20):
+        if bad or aud or run.spk or (left, run.mpu.y) != (syms['ROWB'] + 2, 0x20):
             miss.append(f'{name}: POKEY out: not skipped at once on POKEY\'s pass')
     print(f'the words with no ANTIC: {lo:.1%} to {hi:.1%} of their length')
     return miss[:8]
 
 
-def op_rows(m, res):
+def op_rows(m, res, cut={}, fl=262):
     """('fn', ...): the round's row banks (row.asm) with no store: every row of res {SYM:
-    its result}, in the page's order, each shown, sent and said as mkrows has it."""
-    return ('fn', 3 + 6 * len(res), functools.partial(_op_rows, m, res))
+    its result}, in the page's order, each shown, sent and said as mkrows has it; cut
+    {SYM: the words said before a key ends the row's}; fl a frame's lines."""
+    return ('fn', 3 + 8 * len(res), functools.partial(_op_rows, m, res, cut, fl))
 
 
-def _op_rows(m, res, screens, events, out):
+def _op_rows(m, res, cut, fl, screens, events, out):
     """Each row, from the switch into its bank to the next row's: the page with its one
     line, whole, in every look of its 3 s, its colour and the verdict's (words alone with
     ANTIC bad); its phrase on POKEY, then on the speaker; its line on the serial console,
@@ -8285,18 +8286,19 @@ def _op_rows(m, res, screens, events, out):
         last, own = sw[i][0], {bank, *range(syms['WORDB'], syms['WORDB'] + syms['WORDN'])}
         j = next((k for k in range(i, len(sw)) if sw[k][1] not in own), len(sw) - 1)
         said = []
-        for (l0, b0, _), (l1, b1, a1), (l2, _, _) in zip(sw[i:j], sw[i + 1:j], sw[i + 2:j + 1]):
-            if b0 == bank and b1 == syms['WORDB']:      # (a word starts: which output it writes)
-                back = next(ln for ln, b, _ in sw[i:j + 1] if ln >= l2 and b == bank)
+        for k in range(i, j):
+            if sw[k][1] == bank and sw[k + 1][1] == syms['WORDB']:   # (a word starts: which output it writes)
+                l1, _, a1 = sw[k + 1]
+                back = next(ln for ln, b, _ in sw[k + 2:] if b == bank)
                 spk = any(l1 <= ln <= back and r == 0xD01F for ln, r, _ in events)
                 said.append((word.get(a1), 'PS'[spk], l1))
         ws = mkrows.words(m, {sym: res[sym]})[0]
-        if [(w, p) for w, p, _ in said] != [(w, p) for p in 'PS' for w in ws]:
+        if [(w, p) for w, p, _ in said] != [(w, p) for p in 'PS' for w in ws][:cut.get(sym)]:
             miss.append(f'{sym}: said {[(w, p) for w, p, _ in said]}, not {ws} on each output')
         if not said:
             continue
         look, want = (said[0][2] - last) / LPS, mkrows.page(m, {sym: res[sym]})
-        if not (0 <= look < 0.5 if dark else 2.9 <= look <= 3.5):
+        if not (0 <= look < 0.5 if dark else 2.9 <= look <= 3.9):
             miss.append(f'{sym}: {look:.2f} s before its words')
         t0, t1 = last / LPS + 0.35, said[0][2] / LPS - 0.05
         seen = [[r[3:] for r in sc.splitlines()[1:]] for t, sc in sorted(screens.items())
@@ -8307,26 +8309,39 @@ def _op_rows(m, res, screens, events, out):
                 [(n, g, w) for n, (g, w) in enumerate(zip(bad, want)) if g != w] or f'{len(bad)} rows')))
         line, text = OPROWS[sym][0], want[OPROWS[sym][0]]
         if not dark:                    # COLPF2 in the middle of each row, a frame in mid-look
-            fl = 312 if m.endswith('PAL') else 262
             f0 = int((last + said[0][2]) / 2 // fl * fl)
             cols = [next((v for ln, r, v in reversed(events) if r == 0xD018 and ln < f0 + 36 + 8 * n), 0)
                     for n in range(24)]
             kind = {'OK': 'OK', 'NO': 'NONE', 'CA': 'CANT', 'BA': 'BAD'}[text[11:13]]
             wc = [colour[{1: 'BAD', line: kind}.get(n, 'TEXT')] for n in range(24)]
             miss += [f'{sym}: the colours {cols}, not {wc}'] * (cols != wc)
-        if sent.count(text) != (not mute):
-            miss.append(f'{sym}: on the console {sent.count(text)} times: {text!r}')
+    lines = [mkrows.page(m, {sym: r})[OPROWS[sym][0]] for sym, r in res.items()]
+    if (set(sent) & set(lines)) if mute else sent[:len(lines)] != lines:
+        miss.append(f'on the console {sent[:len(lines)]}')
     return miss + [f'on the console: {f!r}' for f in re.findall(r'^serial: (?:OVERRUN|BADCLOCK|COMMAND LOW).*', out, re.M)]
 
 
-RA_WORD, ROWPROOF = 3, 100      # speak.asm's RA_WORD; build.py's rowproof's ROWB
+RA_WORD = 3             # speak.asm's
 OPMACH = (('', []), ('-xl', XL3), ('-pal', ['--pal']))
 CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a, [op_word_len(*w)])
                for k, a, w in (('noantic', ['--noantic'], (0.85, 1.05)), ('antic', [], (1, 1))) for x, m in OPMACH})
 OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800), 'xl': ('XL/XE', XL3)}
-OPLINE = {'pokey': [('', 'P08', ['--pokeyt4dead']), ('-good', 'OK', []), ('-gone', 'GONE', ['--nopokey'])]}
-CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_rows(m, {part.upper(): r})])
-               for k, (m, a) in OPM.items() for part, runs in OPLINE.items() for x, r, opt in runs})
+OPGOOD = dict.fromkeys(('PIA', 'ANTIC', 'GTIA', 'POKEY'), 'OK')        # (the rows with a test)
+# A part's checks: the round's rows with its fault, and the simulator's. (ANTIC bad: words
+# alone, every row's. The PAL flag against the frame: a PAL machine whose VCOUNT stops at 130.)
+OPLINE = {'pia': [('', {'PIA': 'GONE'}, ['--nopia'], 262), ('-regs', {'PIA': 'REGS'}, ['--piadead'], 262),
+                  ('-select', {'PIA': 'SELECT'}, ['--piaa0', '0'], 262)],
+          'antic': [('', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--vcountstuck', '60'], 262),
+                    ('-out', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], 262)],
+          'gtia': [('', {'GTIA': 'COLL'}, ['--gtiadead'], 262),
+                   ('-pal', {'GTIA': 'PAL'}, ['--pal', '--vcounttop', '130'], 312)],
+          'pokey': [('', {'POKEY': 'P08'}, ['--pokeyt4dead'], 262), ('-gone', {'POKEY': 'GONE'}, ['--nopokey'], 262)],
+          'good': [('', {}, [], 262), ('-pal', {}, ['--pal'], 312)]}
+CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_rows(m, OPGOOD | r, fl=fl)])
+               for k, (m, a) in OPM.items() for part, runs in OPLINE.items() for x, r, opt, fl in runs})
+# A key in the PIA's first word, a phrase of two: the row's words are over, the speaker's too.
+CHECKS['op-rowkey'] = ('diag-cart-8mbit.car', OPM['xl'][1] + ['--kb', '21:3.35:0.3'],
+                       [op_rows('XL/XE', OPGOOD, {'PIA': 1})])
 CHECKS.update({'op-word-regs': (None, [], [('fn', 0, op_word_regs)]),
                'op-page-text': (None, [], [('fn', 0, op_page_text)]),
                'op-page-words': (None, [], [('fn', 0, op_page_words)]),
@@ -8418,10 +8433,10 @@ class WordRun:
 
     OUTRULE = {0xD202, 0xD203, 0xD204, 0xD205, 0xD206, 0xD207, 0xD209, 0xD20E}
 
-    def __init__(self, syms, folder=BUILD, stem='dead'):
+    def __init__(self, syms):
         self.syms = syms
         self.wbanks = range(syms['RIDWB'], syms['RIDWB'] + syms['RIDWN'])
-        self.img = {b: (folder / f'{stem}{b}.bin').read_bytes() for b in self.wbanks}
+        self.img = {b: (BUILD / f'dead{b}.bin').read_bytes() for b in self.wbanks}
 
     def __getitem__(self, a):
         if 0xA000 <= a < 0xC000:

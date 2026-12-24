@@ -119,8 +119,10 @@ FRAGNOTE = """; rl_dl, rm_dl: a fragment is one row, not a list: the CPU gives i
 ; last one ends. framemac.asm's PLAIN does it on the second: WAITROW, STA WSYNC,
 ; SETDL. Then, in the fragment's own row, the same write to the rest of the list,
 ; or ANTIC runs on into the next fragment."""
-ENDNOTE = """; The phrase's end is tested BEFORE Y's place is stepped: place p's word is the last
-; when p = PWN-1 or pw<p+1> reads 0. A phrase can be 8 words (bank 2 bad bit 0 1 2
+ENDNOTE = """; Back from a word, in this order (ruling OP-6): Y's low four bits all 1, the row's
+; words are over (a key in any phrase, or an 8-word phrase's own end); then the table's
+; end, BEFORE Y's place is stepped: place p's word is the pass's last when p = PWN-1 or
+; pw<p+1> reads 0; only then Y steps. A phrase can be 8 words (bank 2 bad bit 0 1 2
 ; 3), so PWN can be 8, a place Y's three bits can't hold: INY past 7 carries into
 ; the pass bit."""
 

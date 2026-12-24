@@ -50,7 +50,7 @@ ROWNAMES = 1			; (and the page's names: nb_*)
 
 ; A row without its test yet (the RAM's: Task 4; the OS's: Task 5): on to the
 ; next. A as it came.
-	.if ROW<ROW_POKEY
+	.if [ROW>ROW_PIA] .and [ROW<ROW_ANTIC]
 r_go	ldx #ROWB+ROW+1
 	jmp XBANK
 	.else
@@ -170,6 +170,108 @@ an_3	VTRY :1
 an_ok
 .endm
 
+; RT_PIA: probe.asm's P_PIAF: $D301 alone given $04 and $00 and read back, $D303
+; and $D300 read for a select line's signatures: writes that can't move an XL/XE's
+; memory, wherever a stuck select lands them. A wrong read that is neither
+; signature: there at all? An empty bus varies (PBCTL's bits 0-5 on 17 reads;
+; 6-7 are its IRQ flags), or it reads $FF (an XL/XE's) or $D3, the address's
+; high byte (a 400/800's): a PIA that answers has just been written $00 or $04.
+.macro RT_PIA
+	P_PIAF pi_x,pi_x,pi_b,RS_OK,RS_PIA_SELECT,RS_PIA_REGS
+pi_b	ldx #16
+pi_1	lda PBCTL
+	eor PBCTL
+	and #$3F
+	bne pi_n
+	dex
+	bne pi_1
+	lda PBCTL
+	cmp #$FF
+	beq pi_n
+	cmp #$D3
+	bne pi_x
+pi_n	ldy #RS_PIA_GONE
+pi_x
+.endm
+
+; RT_ANTIC: VCOUNT alone: it reaches the frame's top and wraps.
+.macro RT_ANTIC
+	P_ANTIC at_b
+	ldy #RS_OK
+	beq at_x		; (always)
+at_b	ldy #RS_ANTIC_VCOUNT
+at_x
+.endm
+
+; WAITFR n: n frames (VCOUNT through 0 n times), VCOUNT read every second line,
+; 256 tries a frame. Uses A, X, Y.
+.macro WAITFR
+	ldx #:1
+wf_f	ldy #0			; (Z set: the first read at once)
+	beq wf_0
+wf_1	sta WSYNC
+	sta WSYNC
+wf_0	lda VCOUNT
+	beq wf_2
+	dey
+	bne wf_1
+	beq wf_e		; (the frame's tries over)
+wf_2	sta WSYNC		; on past 0
+	sta WSYNC
+	lda VCOUNT
+	bne wf_e
+	dey
+	bne wf_2
+wf_e	dex
+	bne wf_f
+.endm
+
+; RT_GTIA: its PAL flag agrees with the frame ANTIC makes (VCOUNT's top), and
+; player 0 over the page's names (HPOS 100 is column 13: the title's and the
+; keys' letters) sets its playfield collision, which HITCLR clears. Both need
+; ANTIC: with it bad GTIA isn't judged.
+.macro RT_GTIA
+	P_ANTIC gt_s
+	lda PAL
+	and #$0E
+	beq gt_p
+	cmp #$0E
+	bne gt_f
+	cpy #130		; NTSC
+	beq gt_c
+gt_f	ldy #RS_GTIA_PAL
+	jmp gt_x
+gt_s	ldy #RS_CANT
+	jmp gt_x
+gt_p	cpy #155		; PAL
+	bne gt_f
+gt_c	PAGEDL dlx
+	lda #$22
+	sta DMACTL
+	lda #0			; player 0 written directly, normal width
+	sta GRACTL
+	sta SIZEP0
+	lda #100
+	sta HPOSP0
+	sta HITCLR
+	lda #$FF
+	sta GRAFP0
+	WAITFR 2
+	lda P0PF
+	beq gt_b
+	lda #0
+	sta GRAFP0
+	sta HITCLR
+	WAITFR 2
+	ldy #RS_OK
+	lda P0PF
+	beq gt_x
+gt_b	ldy #RS_GTIA_COLL
+	lda #0
+	sta GRAFP0
+gt_x
+.endm
+
 ; RT_POKEY: by part, the parts in Y (1 RANDOM, 2 timer 1, 4 timer 2, 8 timers
 ; 3+4), then the result by them:
 ;   - P_POKEY0 (RANDOM $FF with SKCTL 0) fails: not there, nothing else asked
@@ -238,7 +340,19 @@ r_go	cmp #RA_WORD
 	bne rt_0
 	jmp rw_b
 rt_0
-	.if ROW=ROW_POKEY
+	.if ROW=ROW_PIA
+	lda #CRUMB_PIA
+	sta COLBK
+	RT_PIA
+	.elseif ROW=ROW_ANTIC
+	lda #CRUMB_ANTIC
+	sta COLBK
+	RT_ANTIC
+	.elseif ROW=ROW_GTIA
+	lda #CRUMB_GTIA
+	sta COLBK
+	RT_GTIA
+	.else
 	lda #CRUMB_POKEY
 	sta COLBK
 	RT_POKEY
