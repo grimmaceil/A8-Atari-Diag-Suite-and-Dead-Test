@@ -205,13 +205,17 @@ def pair(data):
 
 
 def ossum(data):
-    """The bytes added up, the carry into the next add, in row.asm's order: byte y
-    of every page, then y + 1. (The CRC-8 beside it minds the order; this is a
-    signature of its own that needs only A, 3 bytes of code a page.)"""
+    """The OS rows' second signature, in row.asm's order (OSSUM): byte y of every
+    page, then y + 1; an even page's added, the carry into the next add, an odd
+    page's EORed. (It needs only A, 3 bytes of code a page. Added alone, two of
+    Atari's $F000 chips come out the same.)"""
     a = c = 0
     for y in range(256):
-        for b in data[y::256]:
-            c, a = divmod(a + b + c, 256)
+        for p, b in enumerate(data[y::256]):
+            if p & 1:
+                a ^= b
+            else:
+                c, a = divmod(a + b + c, 256)
     return (a + c) & 255
 
 
@@ -724,6 +728,8 @@ def check(sysroms):
     pairs = [('EF' if t in ('OE0', 'OF0') else t, crc8(d), ossum(d)) for t, (_, cs) in os_rows(roms).items() for _, d in cs]
     say("the OS rows: every chip's CRC-8 and sum differ from its row's others', OE0's and OF0's together",
         len(set(pairs)) == len(pairs))
+    say("Atari's own sets: OE0's sums differ, and OF0's (WRONG SET asks them alone)",
+        all(len({ossum(c.data) for c in socks[r][:len(atari[r])]}) == len(atari[r]) for r in atari))
     ml = machine_lists(roms)
     m8, mx = ({pr for pr, _ in ml[m]} for m in ('8', 'x'))
     lo, n = MACH

@@ -7,10 +7,6 @@
 	tya
 	RPART
 	.endm
-	.macro RT_OD8
-	ldx #0
-	ldy #RS_OK
-	.endm
 	.macro RT_XOS
 	ldx #0
 	ldy #RS_OK

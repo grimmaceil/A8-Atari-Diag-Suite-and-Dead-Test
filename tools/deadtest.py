@@ -8319,7 +8319,7 @@ CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a
                for k, a, w in (('noantic', ['--noantic'], (0.85, 1.05)), ('antic', [], (1, 1))) for x, m in OPMACH})
 OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800), 'xl': ('XL/XE', XL3)}
 # Each machine's rows with a test, in the page's order, all good (its OS --osrom's, XL3's).
-OPGOOD = {'800': {'PIA': 'OK', 'OE0': 'K2', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'},
+OPGOOD = {'800': {'PIA': 'OK', 'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'},
           'xl': {'PIA': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
 # A part's checks: the round's rows with its fault, and the simulator's. (ANTIC bad: words
 # alone, every row's. The PAL flag against the frame: a PAL machine whose VCOUNT stops at 130.)
@@ -8345,14 +8345,19 @@ CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_ro
 # (BUS800) or holds the address. A bus's sum is another set's about 3 times in 256.)
 OPOSLINE = {'800': [('gone-e', {'OE0': 'GONE'}, ['--nochip', 'E000']),
                     ('gone-e-addr', {'OE0': 'GONE'}, ['--nochip', 'E000', '--emptyread', 'addr']),
+                    ('gone-d', {'OD8': 'GONE'}, ['--nochip', 'D800']),
+                    ('gone-d-addr', {'OD8': 'GONE'}, ['--nochip', 'D800', '--emptyread', 'addr']),
                     ('blank-e', {'OE0': 'GONE'}, ['--romfill', 'E000-F000:FF']),
-                    ('unknown', {'OE0': 'UNKNOWN'}, ['--osrom', '@F28BC97D']),
+                    ('unknown-d', {'OD8': 'UNKNOWN'}, ['--rompoke', 'D923=00']),
+                    ('unknown', {'OE0': 'UNKNOWN', 'OF0': 'UNKNOWN'}, ['--osrom', '@F28BC97D']),
                     ('alias', {'OE0': 'UNKNOWN'}, ['--romalias', 'E000-F000:11']),
                     ('unstable-e', {'OE0': 'UNSTABLE'}, ['--romflaky', 'E000-F000:3']),
+                    ('unstable-f', {'OF0': 'UNSTABLE'}, ['--romflaky', 'F000-10000:1']),
+                    ('stuck-d', {'OD8': 'BIT7'}, ['--romstuck', 'D800-E000:8:1']),
                     ('stuck-e', {'OE0': 'BIT3'}, ['--romstuck', 'E000-F000:4:0']),
                     ('stuck1-e', {'OE0': 'BIT4'}, ['--romstuck', 'E000-F000:5:1']),
-                    ('swap', {'OE0': 'SWAP2'}, ['--swapchips']),
-                    ('wset', {'OE0': 'WSET0'}, ['--romchip', 'E000=@C1B3BB02']),
+                    ('swap', {'OE0': 'SWAP2', 'OF0': 'SWAP2'}, ['--swapchips']),
+                    ('wset', {'OE0': 'WSET0', 'OF0': 'WSET2'}, ['--romchip', 'E000=@C1B3BB02']),
                     ('mix-repl', {'OE0': 'K4'}, ['--romchip', 'E000=@6B787243']),
                     ('noram', {}, OPNORAM), ('ramc000', {}, OPNORAM + ['--ramc000'])]}
 CHECKS.update({f'op-{k}-os-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt, [op_rows(OPM[k][0], OPGOOD[k] | r, **(kw[0] if kw else {}))])

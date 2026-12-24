@@ -464,14 +464,18 @@ os_3	txa
 	OSSUM :2,:3
 .endm
 
-; OSSUM address, pages: A = the bytes added up, the carry into the next add
-; (mkromid.py's ossum). Y kept, X 0.
+; OSSUM address, pages: A = a second signature that needs only A: byte x of every
+; page, an even page's added, an odd one's EORed (mkromid.py's ossum). Y kept, X 0.
 .macro OSSUM
 	lda #0
 	tax
 	clc
 su_1	.rept :2
+	.if .r&1
+	eor :1+.r*$100+[.r>15]*$800,x
+	.else
 	adc :1+.r*$100+[.r>15]*$800,x
+	.endif
 	.endr
 	inx			; (keeps the carry)
 	beq *+5
@@ -532,6 +536,27 @@ os_z
 .endm
 .macro RT_OE0
 	OSPAIR OE0,$E000,OF0,$F000
+.endm
+.macro RT_OF0
+	OSPAIR OF0,$F000,OE0,$E000
+.endm
+
+; OSONE row, address, pages: an OS chip that has no other to be mixed up with: its
+; name, or UNKNOWN.
+.macro OSONE
+	OSREAD :1,:2,:3
+	OSFIND :1,oo_k
+	ldy #RS_:1_UNKNOWN
+	bne os_x		; (always)
+oo_k	txa
+	tay
+os_x	ldx #0
+	jmp os_z
+	icl 'ostab.asm'
+os_z
+.endm
+.macro RT_OD8
+	OSONE OD8,$D800,8
 .endm
 
 ; RPART: A = the mask of a RAM row's bad bits (0 OK, 255 no RAM): X the part that has
