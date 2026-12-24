@@ -820,20 +820,12 @@ T_PASSH	= 45302			; a part: 2.89 s at 15.7 kHz, to the end of its frame
 	.if PASSN>16
 	.error "the pass's hold: 16 parts at most (Y's positions 16-31)"
 	.endif
-; In the bad-PIA round (NOPIA): the PIA turn's phrase (NP_PIA: its turn
-; can't speak its own, romid/turn.asm's rd_v) is the round's last: at its
-; end (NP_PIAE) the next round, the screen still off (the turn's display
-; list is not in this bank). Any other phrase's end, or a key that stopped
+; In the bad-PIA round (NOPIA): a phrase's end, or a key that stopped
 ; a word (node 1: nothing says whether START was released before, F5), the
 ; ROM phase (rid_go: F3), with bank 1 proved too; a fresh key in the next
 ; round's tune goes on.
 spdone
-	.ifdef NOPIA
-	cpy #NP_PIAE
-	bne sd_np
-	RIDEND
-sd_np
-	.else
+	.ifndef NOPIA
 	P_TIMER sd_nt		; POKEY's timer for what follows (below), and its
 	P_TIMER2 sd_nt		; heartbeat (HBEAT; task AT1: timer 2 dead has its
 				; words now, and every look would miss: hb_m, the code

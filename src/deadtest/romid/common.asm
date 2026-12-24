@@ -3,20 +3,21 @@
 ; with POKEY out with the RAM good too (after the speaker's code:
 ; spkbank.asm's sq_eo; the POKEY-out plan's Task P2: then always on the
 ; plain show, the keyboard not read, its words on the speaker alone), a
-; list of turns, each one region of the OS ROM or one chip, shown one at a
+; list of turns, each one region of the OS ROM (the chips are the page's rows,
+; row.asm, before the RAM test), shown one at a
 ; time in row 9: about 1.5 s, then its words (the screen off), then about
 ; 3 s more (the hold); after the last, the next round (RIDEND: the RAM
 ; test again, then the tune). Nothing is
 ; kept between turns: each turn reads what it needs again. PACTL bit 1 = 1
 ; says "in the ROM phase"; S, DDRA, DDRB and PACTL/PBCTL bit 0 keep the RAM
-; test's results throughout (the PIA's check gives them back). PACTL bit 4
+; test's results throughout. PACTL bit 4
 ; and PBCTL bit 4 hold a phrase's node page while it plays (RIDPGSET).
 ; main.asm includes this file in every ROMID bank, and so does every read
 ; bank's source (tools/mkrread.py): symbols and macros only.
 ;
 ; The turns (build.py's RIDTURNS: build/ridbanks.asm numbers them T_<T>):
-;   XL/XE     XC0 XD8 XE0 XF0, then ANT GTI POK PIA
-;   400/800   OD8 OE0 OF0, then ANT GTI POK PIA
+;   XL/XE     XC0 XD8 XE0 XF0
+;   400/800   OD8 OE0 OF0
 ; (XC0-XF0 must be turns 0-3: an XL/XE turn's number goes in two bits of
 ; Y, turn<<5, in its shared read banks: romid/logic.asm.)
 ;
@@ -46,11 +47,6 @@
 ;                            R<T> L<r>, romidsym.asm's RT_<T>_*), and Y stays
 ;                            r while it shows it; or with Y = $80 + r, its
 ;                            phrase over: the hold (line r again, ~3 s);
-;   a chip turn              its first bank is its display bank: entered
-;                            with Y = 0 (A is not read: turn.asm's rid_in),
-;                            it checks the chip (romid/chips.asm)
-;                            and then shows line r (Y = $80 + r: its hold,
-;                            no check);
 ;   the speech bank          with Y = a node of the turns' phrases
 ;                            (romid/rspeak.asm).
 ;   the key reader's bank    (RIDKB, romid/rkeys.asm: after the console
@@ -101,9 +97,7 @@
 ; The turn list lives here: RID1XL and RID1800 (the first turn's first bank
 ; on each machine; RID1XLT and RID1800T its number, for A) and for every
 ; turn number RIDNX_<T> (the next turn's first bank; 0: the last turn, the
-; next round) and RIDNT_<T> (the next turn's number, for A). To put turns
-; in front of ANT, point RID1XL / RID1800 (and their numbers) at the new
-; first turn and chain the new turns' RIDNX_<T> and RIDNT_<T> on to ANT's.
+; next round) and RIDNT_<T> (the next turn's number, for A).
 ;
 ; How a turn says "next": its display bank, when its time is up (Y = r),
 ; speaks line r (turn.asm's rd_n: the phrase's first word, then the speech
@@ -151,28 +145,20 @@ RID1800T = T_OD8
 RIDNX_XC0 = RIDFB_XD8
 RIDNX_XD8 = RIDFB_XE0
 RIDNX_XE0 = RIDFB_XF0
-RIDNX_XF0 = RIDFB_ANT
+RIDNX_XF0 = 0			; the last
 RIDNX_OD8 = RIDFB_OE0
 RIDNX_OE0 = RIDFB_OF0
-RIDNX_OF0 = RIDFB_ANT
-RIDNX_ANT = RIDFB_GTI
-RIDNX_GTI = RIDFB_POK
-RIDNX_POK = RIDFB_PIA
-RIDNX_PIA = 0			; the last
+RIDNX_OF0 = 0
 
 ; RIDNT_<T>: after turn T, the next turn's number, as RIDNX_<T> its first
 ; bank (after the last, 0: not used)
 RIDNT_XC0 = T_XD8
 RIDNT_XD8 = T_XE0
 RIDNT_XE0 = T_XF0
-RIDNT_XF0 = T_ANT
+RIDNT_XF0 = 0			; the last
 RIDNT_OD8 = T_OE0
 RIDNT_OE0 = T_OF0
-RIDNT_OF0 = T_ANT
-RIDNT_ANT = T_GTI
-RIDNT_GTI = T_POK
-RIDNT_POK = T_PIA
-RIDNT_PIA = 0			; the last
+RIDNT_OF0 = 0
 
 ; rid_nx RIDNXT: the turn list as a table, by turn number: the next turn's
 ; first bank, 0 after the last (the label on the macro's line names it;
@@ -180,7 +166,6 @@ RIDNT_PIA = 0			; the last
 .macro RIDNXT
 nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 	dta RIDNX_OD8,RIDNX_OE0,RIDNX_OF0
-	dta RIDNX_ANT,RIDNX_GTI,RIDNX_POK,RIDNX_PIA
 	.if *-nx_0<>RIDTN
 	.error "RIDNXT: one entry for each turn number"
 	.endif
@@ -192,7 +177,6 @@ nx_0	dta RIDNX_XC0,RIDNX_XD8,RIDNX_XE0,RIDNX_XF0
 .macro RIDNTT
 nt_0	dta RIDNT_XC0,RIDNT_XD8,RIDNT_XE0,RIDNT_XF0
 	dta RIDNT_OD8,RIDNT_OE0,RIDNT_OF0
-	dta RIDNT_ANT,RIDNT_GTI,RIDNT_POK,RIDNT_PIA
 	.if *-nt_0<>RIDTN
 	.error "RIDNTT: one entry for each turn number"
 	.endif
@@ -270,7 +254,7 @@ nt_0	dta RIDNT_XC0,RIDNT_XD8,RIDNT_XE0,RIDNT_XF0
 .endm
 
 ; RK_T, RK_PL: Y when the turns' key reader (romid/rkeys.asm: RIDKB, one
-; bank for the eleven turns; the three-ways plan's Task 5) comes back to a
+; bank for the seven turns; the three-ways plan's Task 5) comes back to a
 ; turn's display bank, with A the turn's own Y (r, the fresh bit, the hold's
 ; bit 7): RK_T on to the clock's look (turn.asm's rd_t), RK_PL POKEY lost
 ; (rs_pl, the plain show). Line 63 of a turn, with bit 6 or without: no

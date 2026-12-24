@@ -38,7 +38,7 @@ wl_x
 .endm
 
 ; WAITVC v: to VCOUNT v, from anywhere in the frame: read at once, then
-; every second line (each value once, as romid/chips.asm's VTRY reads it),
+; every second line (each value once, as row.asm's VTRY reads it),
 ; 256 tries (510 lines: a PAL frame is 312), then on. Uses A and X.
 .macro WAITVC
 	.ifdef STANDALONE

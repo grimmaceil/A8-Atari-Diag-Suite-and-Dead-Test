@@ -642,18 +642,14 @@ sw_w	cpy #NPNODE
 	cpy #SN_GO
 	bcs sw_m
 ; sw_n: NOPIABK's phrase (no PIA read, ruling F5): its word, or at its end
-; the PIA turn's phrase (NP_PIAE: the round's last) the next round, as
-; NOPIABK's spdone does; any other, NOPIABK's spdone with node 1 (it keeps
+; NOPIABK's spdone with node 1 (it keeps
 ; nothing there: node 1 goes the way its end node went); the over-voltage
 ; line's (SN_OVNP, past the tables) NOPIABK's sh_ovn, by SN_OV.
 sw_n	cpy #SN_KNP
 	bcs sw_no
 	ldx nword,y
 	bne sw_sw
-	cpy #NP_PIAE
-	bne sw_n1
-	RIDEND
-sw_n1	ldy #1
+	ldy #1
 	bne sw_nx
 sw_no	ldy #SN_OV
 sw_nx	ldx #NOPIABK

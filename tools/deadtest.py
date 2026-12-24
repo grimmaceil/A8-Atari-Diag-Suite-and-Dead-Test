@@ -20,7 +20,7 @@ rest of the cartridge.
                                       charge's kinds;
                                       stage A's P_TIMER straight after its
                                       P_POKEY0; POKEY's parts (Task D2:
-                                      stage A's check and the POKEY turn's
+                                      stage A's check and the POKEY row's
                                       for every set of dead parts, the
                                       detail row, the show bank's
                                       phrases); the console bank with RAM: no
@@ -339,13 +339,10 @@ def said(text, words, t1=45, strict=False):
     anything but a word bank (the phrase over). A word is started by a
     switch to its bank with A its entry there (the simulator's cartridge A:
     line; the build's RIDW_<name> and RIDWI_<name>, build/ridbanks.asm;
-    RIDSP the speech bank), or to the next round (DEADBK: the PIA turn's
-    phrase in a bad-PIA round, spoken by NOPIABK, NP_PIA: the flow-first
-    plan's Task 8); a word bank's other entries are a word going on from
+    RIDSP the speech bank), or to the next round (DEADBK); a word bank's other entries are a word going on from
     the bank before, not counted. strict: the first word before the next
     round too (DEADBK entered between the text and it: nothing said, not
-    the next round's phrase; the flow-first plan's Task 9: the PIA turn's
-    phrase is its own, before the next round)."""
+    the next round's phrase)."""
     return ('fn', t1, functools.partial(_said, text, list(words), t1, strict))
 
 
@@ -369,8 +366,8 @@ def _said(text, words, t1, strict, screens, events, out):
         elif after[k][0] == syms['RIDSP'] and (k + 1 == len(after)
                                                or after[k + 1][0] not in wbanks):
             break
-        elif after[k][0] == DEADBK:     # (the next round: the PIA turn's phrase spoken by
-            break                       # NOPIABK ends there, NP_PIA: the flow-first plan's Task 8)
+        elif after[k][0] == DEADBK:     # (the next round)
+            break
     if got != words:
         return [f'{text!r} spoken: {" ".join(got) or "nothing"}, not {" ".join(words)}']
     return []
@@ -2721,35 +2718,6 @@ def _pia_writes(t0, t1, allow, screens, events, out):
 TURNBANKS = ('RIDTB_', 'RIDB_', 'RIDPB_')
 
 
-def last_turn(t):
-    """A 'fn' check's function: turn t's display bank (RIDTB_<t>) is the
-    last of the ROM phase's turn banks (TURNBANKS) the cartridge enters
-    (sim.py's cartridge: line) before each entry to DEADBK (the next round)
-    that has one since the round before: t is the round's last turn (call
-    C4: the PIA's verdict last), and one such round at least."""
-    return functools.partial(_last_turn, t)
-
-
-def _last_turn(t, screens, events, out):
-    syms = ridsyms()
-    want = syms.get(f'RIDTB_{t}')
-    if want is None:
-        return [f'no RIDTB_{t} in build/ridbanks.asm']
-    name = {v: k for k, v in syms.items() if k.startswith(TURNBANKS)}
-    last, n, bad = None, 0, []
-    for s, b in carlog(out):
-        if b in name:
-            last = (s, b)
-        elif b == DEADBK:
-            if last is not None:
-                n += 1
-                if last[1] != want:
-                    bad.append(f'{s} s: the round began after {name[last[1]]} (bank {last[1]}, '
-                               f'{last[0]} s), not RIDTB_{t} (bank {want})')
-            last = None
-    return bad[:4] + ([] if n else [f'no round began after a turn (RIDTB_{t}, bank {want})'])
-
-
 ROWLINE = re.compile(r'^ ?(\d+)\|(.*)$', re.M)
 
 
@@ -3184,19 +3152,13 @@ CHECKS = {
                        [('out', 'serial: ' + NPRAMNP, 30), ('out', 'serial: ' + MANYLINE, 30),
                         ('out', '!serial: NO RAM', 30)]),
     # The flow-first plan's Task 9: the ROM lines in the bad-PIA round, the
-    # turns' screen (call C9), a press in a turn, the PIA last (C4), no
+    # turns' screen (call C9), a press in a turn, no
     # state in the PIA (F5). With the RAM good (A0 or A1 at 0 from power-on,
     # NOPICK: sim.py's START at 1 s would go on in the round's results) the
     # round's results (NOPIABK), then the turns name the OS (OS $F000 on a
-    # 400/800, $C000 on the XL/XE) and the chips, the PIA's turn the round's
-    # last (last_turn: the last turn bank before each round), its line
-    # spoken "pia bad" (by NOPIABK: NP_PIA) right after it, before the next
-    # round (said's strict: with A0 the turns came before Task 9 too, and
-    # the next round's "pia bad", NOPIABK's own then, came after the line).
-    # On the XL with its twin
+    # 400/800, $C000 on the XL/XE). On the XL with its twin
     **{f'np-rom-{f}{x}': ('diag-cart-8mbit.car', m + [flag, '0'] + NOPICK,
-                          [ever(os1, 120), said(PIALINE, ['pia', 'bad'], 150, strict=True),
-                           ('fn', 150, last_turn('PIA'))])
+                          [ever(os1, 120)])
        for f, flag in (('a0', '--piaa0'), ('a1', '--piaa1'))
        for x, m, os1 in (('', [], re.escape(line('OS $F000', 'REV B NTSC', 'PASS'))),
                          ('-xl', XL3, re.escape(line('OS $C000', 'REV 3', 'PASS'))))},
@@ -4974,16 +4936,6 @@ CHECKS = {
     # POKEY 45.5, 49.0-51.5; the PIA 52.0-53.0, 56.0-58.5; the next round 58.72 s, its long
     # beep 63.39 s: every phrase twice since Task PO, each turn's looks since the three-ways
     # plan's Tasks 4-5, RL's loops; the times in the comments above are as they were)
-    'rid-chips': ('diag-cart-8mbit.car', ['--ram', '0'],
-                  [(10, 48, chipline('ANTIC', 'OK')), (10, 48, chipline('GTIA', 'OK')),
-                   (10, 48, chipline('POKEY', 'OK')), (51.5, 58.5, chipline('PIA', 'OK')),
-                   ('out', 'ddra=$FF ddrb=$FF s=$FF', 60)]
-                  + [said(chipline(c, 'OK'), [c.lower(), 'pass'], 54)
-                     for c in ('ANTIC', 'GTIA', 'POKEY', 'PIA')]),
-    'rid-antic': ('diag-cart-8mbit.car', ['--ram', '0', '--vcounttop', '128'],
-                  [(10, 45, chipline('ANTIC', 'BAD')), (10, 45, chipline('GTIA', '--')),
-                   said(chipline('ANTIC', 'BAD'), ['antic', 'bad']),
-                   said(chipline('GTIA', '--'), ['gtia', 'skipped'])]),
     'rid-select': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'SELECT:29.5'],   # (OF0's hold)
                    [('ev', 29.5, 35.6, 0xD200, 72, 'min', 1)]),
     # the hold: after a turn's words its line is on the screen again, ~3 s,
@@ -5012,66 +4964,6 @@ CHECKS = {
                          (29.8, 30.4, '!' + line('OS $F000', 'REV B NTSC', 'PASS')),
                          (30.8, 31.4, line('OS $F000', 'REV B NTSC', 'PASS')),
                          (31.8, 32.9, chipline('ANTIC', 'OK'))]),
-    # each chip dead (sim.py's --gtiadead, --pokeydead, --piadead): its BAD
-    # line, and the next turn still runs (after the PIA, the next round's
-    # first turn, OD8: since the flow-first plan's Task 2 the next round
-    # starts with the RAM test, at 49.71 s with --piadead, and its OD8
-    # shows from 60.2 s, measured; the PIA's hold ended at 47.3 s and the
-    # next OD8 showed from 53.4 s before); the PIA's check gives DDRA and DDRB back on its BAD path
-    # too. The PIA's line has its own window, 41.4-47 s (it shows at
-    # 41.7-43.1 s and 44.4-47.3; before the hold at 23.7-25.0 and 48.4).
-    # With no PIA at all (sim.py's --nopia: $D300-$D3FF read the machine's
-    # empty bus, $D3 on a 400/800, $FF on an XL/XE since D3 Task 1, and
-    # keep nothing; so PACTL bit 1, the ROM phase's flag, always reads set,
-    # and the node page's bits never read clear; the XL/XE's RAM rows read
-    # NO RAM, not $D3's BAD, with the turns' times as they were): still
-    # every turn's line, from the first, and PIA BAD; no XL/XE line on a
-    # 400/800. The fault's phrase is left out (show.asm's spkf: spk_n would
-    # take its nodes for the ROM phase's) and so is every turn's whose page
-    # doesn't read back (turn.asm's rd_n: no words, the line stays its 4.5
-    # s). The bus reads as page 0 (both bits set): the PIA's own turn's
-    # (build.py's RIDPG0_TURNS) and on an XL/XE its first two's. So on a
-    # 400/800 only the PIA's line is spoken, "pia bad" (OD8 5.8-10.2 s, OE0
-    # 10.5-14.9, OF0 15.2-19.6, the PIA 33.4, "pia bad" at 34.8, the hold
-    # 36.1-39.1, OD8 again 43.3; before the PIA's phrase was in page 0, OD8
-    # again at 42.0); on an XL/XE XC0, XD8 and the PIA's (XF0 22.2-26.7 s,
-    # the PIA 40.4, "pia bad" at 41.8). (61f5850, without the read-back: a
-    # 400/800's turns looked up in the XL/XE's page: OS $D800 SPEEDER+
-    # 1.33N, OS $C000 UNKNOWN, and never the chips' turns.)
-    'rid-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--nopia'],
-                  [(9.9, 14.0, line('OS $D800', 'REV A/B, ANY', 'PASS')),
-                   (14.9, 18.5, line('OS $E000', 'REV B NTSC', 'PASS')),
-                   (19.4, 23.5, line('OS $F000', 'REV B NTSC', 'PASS')),
-                   (23.9, 28.0, chipline('ANTIC', 'OK')),
-                   (37.9, 41.5, chipline('PIA', 'BAD')),
-                   (70.0, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),
-                   said(chipline('PIA', 'BAD'), ['pia', 'bad'], 52.0, strict=True),
-                   (66.5, 70.0, line('OS $D800', 'REV A/B, ANY', 'PASS')),   # (Task 9b: round 2
-                   (70.0, '!OS $C000')]),     # from 55.27 s, its OD8 12.5 s on, measured)
-    # Since the flow-first plan's Task 8 a turn speaks only with the PIA
-    # good (romid/turn.asm's rd_v: every word comes back through the show
-    # bank's spk_n, which sends it on to the bad-PIA round's NOPIABK with
-    # the PIA bad, call C10), and the PIA's own turn hands its phrase to
-    # NOPIABK (NP_PIA: "pia bad", then the next round, no hold). With no PIA
-    # and no RAM: the round's verdict MANY FAULTS (bank 1 not proved and
-    # the PIA), "check the power supply", bank 1's code and "bank one bad",
-    # then the turns, unspoken (on the XL/XE C and D were spoken by luck
-    # before: the $FF bus read as page 0, unspoken now), the PIA's line from
-    # 38.0 s on a 400/800 and 43.24 s on the XL/XE, its code (the flow-first
-    # plan's Task 9: the PIA last), "pia bad" at 50.62 s (55.86 s), the next
-    # round at 51.82 s (57.06 s), its OD8 from 61.8 s (measured)
-    'ridx-nopia': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--nopia'],
-                   [(12.5, 17.0, line('OS $C000', 'REV 2', 'PASS')),     # (Task 9b, measured:
-                    (29.0, 33.5, line('OS $F000', 'REV 2', 'PASS')),     # C 13.0, F 29.5, the
-                    (47.5, 51.0, chipline('PIA', 'BAD')),                # PIA 48.0 s: Task PO's
-                    (64, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),  # passes, the looks)
-                    unspoken(['c', 'pass'], 64),
-                    said(chipline('PIA', 'BAD'), ['pia', 'bad'], 64.0, strict=True)]),
-    'rid-gtia': ('diag-cart-8mbit.car', ['--ram', '0', '--gtiadead'],
-                 [(10, 45, chipline('GTIA', 'BAD')), (10, 45, chipline('POKEY', 'OK'))]),
-    'rid-pokey': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead'],
-                  [(10, 48, pokline(3)), (51.0, 58.5, chipline('PIA', 'OK'))]),   # (Task 9b:
-    # POKEY's line from 45.5 s, measured, the PIA's as rid-chips': 52.0 s)
     # The plain show (the flow-first plan's Task 10; the POKEY-out plan's
     # Task P1): a turn's line goes on with POKEY's timer or the frame clock
     # out. Its display bank asks the clock probe first (probe.asm's P_FRAME,
@@ -6376,95 +6268,6 @@ CHECKS = {
                                         nocharge(0, 30),
                                         ('out', '!hand-over at', 30)])
        for n in range(1, 13)},
-    # (Since the flow-first plan's Task 8, the bad-PIA round, NOPIABK: "pia
-    # bad" by NOPIABK. Since its Task 9, the PIA last: the PIA's turn from
-    # 38.0 s, its line, then its code 39.5-50.4 s, "pia bad" at 50.62 s, the
-    # next round at 51.82 s and its OD8 from 61.8 s, measured. The store
-    # line: with the PIA bad the store is S alone (Task 6's sbns: a dead
-    # PIA's DDRA and DDRB keep no result, only P_PIAF's put-back), so the
-    # dead: line's s=$FF, bank 1 not proved, is the check; its ddra=$FF
-    # ddrb=$FF was the old store's, what a dead PIA once held)
-    'rid-pia': ('diag-cart-8mbit.car', ['--ram', '0', '--piadead'],
-                [(40.5, 43.0, chipline('PIA', 'BAD')),     # (Task 9b: from 41.0 s, measured:
-                 (43.0, '!' + chipline('PIA', 'BAD: REGISTER SELECT')),   # Task PO's passes,
-                 (66.5, 70.0, line('OS $D800', 'REV A/B, ANY', 'PASS')),  # the three-ways
-                 ('out', ' s=$FF ', 70),                                  # looks)
-                 said(chipline('PIA', 'BAD'), ['pia', 'bad'], 52.0, strict=True)]),
-    # the PIA's register selects (sim.py's --piaa0, --piaa1: address line
-    # A0 or A1 not reaching the PIA, its RS1 (pin 35) or RS0 (pin 36) open
-    # or stuck, at either level): DDRA and DDRB given $55 and $AA at once,
-    # then swapped; after each $55 the control register still as stage B
-    # left it. Its own line, BAD: REGISTER SELECT, spoken "pia bad" (a dead
-    # PIA, rid-pia, or none at all, rid-nopia, stays BAD: never REGISTER
-    # SELECT).
-    # A0: DDRA and DDRB one register, PACTL and PBCTL one too (so the node
-    # page's two bits are one: the PIA's turn speaks from page 0, both bits
-    # set, which still reads back; so does an XL/XE's C and D turns', the
-    # other turns' pages don't, and they go unspoken, as with no PIA). A1
-    # from power-on spoils stage B's results before any check can see it:
-    # PACTL's writes land in DDRA, so the RAM results and the flow bits
-    # share it (since the flow-first plan's Task 4, bank 1's mask in S: at
-    # 0 banks 1 and 3 BAD 76543210, bank 2 NO RAM until the round's words
-    # have played, then BAD; at 1, DDRA's writes in PACTL, all three BAD
-    # from the start; sim.py --snap, 4 s and 30 s, on the default bus;
-    # before Task 4, with bank 3 in S, at 0 bank 3 NO RAM), and what stage
-    # B leaves there depends on what missing RAM reads (FX12, D3 Task 11,
-    # ruling R64; a Phase 0 limit, cured by phase 1's Task 2b). Where it
-    # reads anything (a random bus, BUS800, the core's 400/800 and 130XE
-    # settings; or $FF, the core's 64K XL/XE), the round names the PIA once
-    # (rid-pia-a1-noram, -xl, -xe, now np-a1-noram*: dead: ddra=$F9; the
-    # line from 41.5 s on
-    # the 400/800, 47.5 s on the XL/XE, as the MiSTer findings' matrix
-    # measured, its O15 runs; 45.5 s and 51.5 s on Task 2's build), and
-    # since the flow-first plan's Task 2 again every round (each round sets
-    # the chips as at power-on; before it the next round stopped at its
-    # first screen, the console at 46.94 s, 53.11 s). Where it holds the
-    # last address byte (sim.py's default bus, the address's high byte),
-    # before the flow-first plan's Task 4 the first round stopped there
-    # (ddra=$39: the console bank at 1.58 s, the show bank at 1.65 s, and
-    # nothing more) and the PIA was never named: the screen still, the RAM
-    # rows, DEAD TEST -- FAULT, NO RAM's keys row, the border the red
-    # flash's $38, AUDF1 121 (doom's first note) held, no word; since Task 4
-    # it is named every round there too (rid-pia-a1-noram-quiet, -xl; since
-    # the flow-first plan's Task 9 np-a1-noram-def, -def-xl). A1 at 1 does the
-    # same (measured on Task 2's build: the line every round on BUS800 and
-    # on the XL/XE with --floatnoise). (Before D3 this comment said the ROM phase never comes: true
-    # of the quiet bus only.) The PIA's turn meets A1 from 30 s on
-    # (--piaaat: a contact that lets go after the start; GTIA's turn), and
-    # with RAM stage A's check sees it from power-on (c-pia-a1). Measured
-    # 2026-11-27: A0, the PIA's line at 35.2-36.6 s, "pia bad" at 36.6, the
-    # hold 37.9-40.9 (every other
-    # turn's line 4.5 s, unspoken); on an XL/XE, C and D spoken (XC0 at 7.8
-    # s, "c pass" at 9.2), the PIA's line at 42.2 s, "pia bad" at 43.6; A1
-    # from 30 s, the line at 41.4 s, "pia bad" at 42.8, the hold 44.1-47.1
-    # (the round as without it)
-    'rid-pia-a0': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa0', '0'],
-                   [(40.5, 44, chipline('PIA', 'BAD: REGISTER SELECT')),   # (Task 9b: from 41.0 s,
-                    said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 60.0, strict=True)]),
-    'rid-pia-a0h': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa0', '1'],
-                    [(40.5, 44, chipline('PIA', 'BAD: REGISTER SELECT')),   # measured; its phrase
-                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 60.0, strict=True)]),
-    # after its code: the run to 60 s)
-    # (Since the flow-first plan's Task 8, the bad-PIA round: the lines
-    # shown, the C and D turns' unspoken (call C10: they were spoken by luck,
-    # page 0 reading back from CRA) and "pia bad" by NOPIABK. Since its Task
-    # 9 the PIA's code first, after its line: the PIA's turn from 38.0 s on
-    # a 400/800 (43.24 s on the XL/XE), "pia bad" at 50.63 s (55.87 s); A1
-    # at 0 from 30 s: the turn from 41.7 s, "pia bad" at 54.34 s; measured)
-    'ridx-pia-a0': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--piaa0', '0'],
-                    [(47.5, 51.0, chipline('PIA', 'BAD: REGISTER SELECT')),   # (Task 9b: from
-                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 64.0,   # 48.0 s,
-                          strict=True),                          # C 13.0, D 18.5, measured)
-                     (14.0, line('OS $C000', 'REV 2', 'PASS')),
-                     (19.5, line('OS $D800', 'REV 2', 'PASS')),
-                     unspoken(['c', 'pass'], 51.0), unspoken(['d', 'pass'], 51.0),
-                     unspoken(['antic', 'pass'], 51.0)]),
-    'rid-pia-a1': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa1', '0', '--piaaat', '30'],
-                   [(45.0, 48.5, chipline('PIA', 'BAD: REGISTER SELECT')),   # (Task 9b: from 45.5 s)
-                    said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 64.0, strict=True)]),
-    'rid-pia-a1h': ('diag-cart-8mbit.car', ['--ram', '0', '--piaa1', '1', '--piaaat', '30'],
-                    [(45.0, 48.5, chipline('PIA', 'BAD: REGISTER SELECT')),
-                     said(chipline('PIA', 'BAD: REGISTER SELECT'), ['pia', 'bad'], 64.0, strict=True)]),
     # FX12 (D3 Task 11, ruling R64): A1 at 0 or 1 from power-on with no RAM,
     # the PIA named every round. Its checks (rid-pia-a1-noram, -xl, -xe,
     # -quiet, -quiet-xl, rid-pia-a1h-noram, -xl: known gaps since Task 6,
@@ -6756,24 +6559,15 @@ CHECKS = {
     'ov-not-pass': ('diag-cart-8mbit.car', [], NOTOV),
     # POKEY's fault named by part (the specific-diagnoses plan's Task D2):
     # stage A keeps the parts (R_POKPARTS) and writes the detail row (row 15),
-    # the POKEY turn works them out again with no RAM (romid/chips.asm's
-    # rtpok), the words name them (mkromid.py's pokey_text, pokey_words).
-    # POKEY out (pd-out-*): NOT THERE on the turn (a POKEY-out round's turns
-    # come after the code, the RAM good or not) and on stage A's page, never
-    # a timer: on a 400/800's varying bus P_POKEY0 fails; on an XL's $FF bus
-    # it passes and RANDOM, timer 2 and timers 3+4 are all dead (Review
-    # Focus 2: P_POKEYOUT's out rule, not three parts). Stage A's page read
-    # at the run's end, in the PIA's turn (the POKEY turn at 42 s and 49 s).
-    # With no RAM the POKEY turn comes at 40.56 s on a 400/800's varying bus
-    # and 47.47 s on the XL since the flow-first plan's Task 12 (the code's
-    # end and every line before it spoken, on the speaker: NORAM800,
-    # NORAMXL, measured): t1 47 and 54 (40 and 46 before)
-    **{f'pd-out-{m}{t}': ('diag-cart-8mbit.car',
-                          bus + ['--nopokey'] + (['--ram', '0'] if t else PAGEPEEK),
-                          [exact(pokline(0), t1), never(r'POKEY .*TIMER', t1)]
-                          + ([] if t else [pokpage(0, t1)]))
-       for m, bus, t1, t1n in (('800', BUS800, 50, 47), ('xl', XL3, 55, 54))
-       for t, t1 in (('', t1), ('-noram', t1n))},
+    # POKEY's row works them out again with no RAM (row.asm: the op- checks),
+    # the words name them (mkromid.py's pokey_text, pokey_words). POKEY out
+    # (pd-out-*): NOT THERE on stage A's page, never a timer: on a 400/800's
+    # varying bus P_POKEY0 fails; on an XL's $FF bus it passes and RANDOM,
+    # timer 2 and timers 3+4 are all dead (P_POKEYOUT's out rule, not three
+    # parts)
+    **{f'pd-out-{m}': ('diag-cart-8mbit.car', bus + ['--nopokey'] + PAGEPEEK,
+                       [never(r'POKEY .*TIMER', t1), pokpage(0, t1)])
+       for m, bus, t1 in (('800', BUS800, 50), ('xl', XL3, 55))},
     # timer 4 dead (--pokeyt4dead: the show's P_TIMER fails, the speaker's
     # round): with the RAM good the speaker's screen has stage A's detail
     # row under its line (sim.py numbers a ROM display list's text lines:
@@ -6788,10 +6582,6 @@ CHECKS = {
                            + re.escape(pokline(8)) + '$', 8),
                       pokpage(8, 8), never('NOT THERE', 8)])
        for x, m in (('', []), ('-xl', XL3))},
-    **{f'pd-t4{x}-noram': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeyt4dead'],
-                           [exact(pokline(8), t), said(pokline(8), pokwords(8), t)])
-       for x, m, t in (('', [], 60), ('-xl', XL3, 70))},   # (Task 9b: POKEY's turn from 45.5 s,
-    # its phrase on POKEY then the speaker, 49.6-53 s; the XL's ~8 s later: measured)
     # RANDOM stuck and timer 1 dead (--pokeydead, the fault core's "RANDOM+T1
     # dead": its timers 3+4 run, the show's probes pass): two parts of one
     # chip, both named within 40 columns (Review Focus 3), and one fault
@@ -6802,10 +6592,6 @@ CHECKS = {
                             [ever(r'^15\|' + re.escape(pokline(3)) + '$', 6 + d),
                              spoken(pokwords(3), 20 + d), ('out', 'serial: ' + pokline(3), 15 + d)])
        for x, m, d in (('', [], SA16), ('-xl', XL3, SA16XL))},     # (+ d: Task 16's stage A)
-    **{f'pd-random-t1{x}-noram': ('diag-cart-8mbit.car', m + ['--ram', '0', '--pokeydead'],
-                                  [exact(pokline(3), t), said(pokline(3), pokwords(3), t),
-                                   ('out', 'serial: ' + pokline(3), t)])
-       for x, m, t in (('', [], 60), ('-xl', XL3, 70))},   # (Task 9b: as pd-t4-noram's)
     # three parts (--pokeydead --pokeyt4dead: RANDOM, timers 1 and 4; timer
     # 2 alive, so POKEY is there): the speaker's detail row with the RAM
     # good, the turn's line and words with none
@@ -6813,8 +6599,6 @@ CHECKS = {
                  [ever(r'^ 2\|' + re.escape(SPKLINE) + r'\n(?:.*\n)*?\d+\|'
                        + re.escape(pokline(11)) + '$', 8),
                   pokpage(11, 8)]),
-    'pd-three-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--pokeydead', '--pokeyt4dead'],
-                       [exact(pokline(11), 60), said(pokline(11), pokwords(11), 60)]),   # (9b)
     # the keys row (frame.asm, row 22) with the RAM passed and the PIA bad
     # (A0 at 0 from power-on: the bad-PIA round, NOPIABK): ANY KEY=GO ON,
     # never NO GO ON (PIA), nor NO GO (PIA) (the shape Mike chose for a PIA
@@ -7338,12 +7122,6 @@ CHECKS = {
     'ridx-stuck': ('diag-cart-8mbit.car', ['--ram', '0', '--xl', '--romstuck', 'C000-10000:8:1'],
                    [(10, 45, line('OS $C000', 'BAD BIT 7')),
                     said(line('OS $C000', 'BAD BIT 7'), ['c', 'bad', 'bit', 'd7'])]),
-    # (ANTIC's line 30.5-31.9 s and 33.1-36.0, the PIA's 47.9-49.2 and
-    # 50.6-53.5; before the hold ANTIC's was at 19.6-20.9 s and the PIA's at
-    # 27.9-29.3 and 54.8)
-    'ridx-chips': ('diag-cart-8mbit.car', ['--ram', '0', '--xl'],
-                   [(40.0, 46.5, chipline('ANTIC', 'OK')), (60.5, 67.5, chipline('PIA', 'OK'))]),
-    # (Task 9b, measured: ANTIC's line from 40.5 s, the PIA's 61.0 s, its hold to 67.5)
 
     # the spoken results (8 Mbit): words through POKEY voice 1 in volume-only
     # mode; the middle level, AUDC1 = $18, comes back again and again while
@@ -8255,6 +8033,25 @@ def op_word_regs(screens, events, out):
     return miss[:8]
 
 
+def op_row_regs(screens, events, out):
+    """The row banks (row.asm) by their listings: no stack but TSX and TXS (S is a value),
+    no zero page or pointer, nothing under $A000 stored or read but the chips; and the
+    bank switch."""
+    from py65.devices.mpu6502 import MPU
+    miss, n, table = [], 0, MPU().disassemble
+    for b in range(ridsyms()['ROWB'], ridsyms()['WORDB']):
+        code, i = (BUILD / f'dead{b}.bin').read_bytes(), 0
+        for pc, mnem, arg in lst_code(BUILD / f'dead{b}.lst'):
+            op, n = code[pc - 0xA000], n + 1
+            mode = table[op][1]
+            a = int.from_bytes(code[pc - 0x9FFF:pc - 0x9FFD], 'little')
+            if (op in STACKOPS and pc != 0xA006 or mode[:2] in ('zp', 'in')
+                    or mode[:2] == 'ab' and a < 0xA000 or mode[:2] == 'ab' and mnem[:2].upper() == 'ST'
+                    and not 0xD000 <= a < 0xD600):
+                miss.append(f'bank {b} ${pc:04X}: {mnem} {arg}')
+    return miss[:8] or ([] if n > 1500 else [f'{n} instructions'])     # (1,810: the listings read)
+
+
 def op_rows(m, res, cut={}, fl=262):
     """('fn', ...): the round's row banks (row.asm) with no store: every row of res {SYM:
     its result}, in the page's order, each shown, sent and said as mkrows has it; cut
@@ -8342,7 +8139,8 @@ CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_ro
 # A key in the PIA's first word, a phrase of two: the row's words are over, the speaker's too.
 CHECKS['op-rowkey'] = ('diag-cart-8mbit.car', OPM['xl'][1] + ['--kb', '21:3.35:0.3'],
                        [op_rows('XL/XE', OPGOOD, {'PIA': 1})])
-CHECKS.update({'op-word-regs': (None, [], [('fn', 0, op_word_regs)]),
+CHECKS.update({'op-row-regs': (None, [], [('fn', 0, op_row_regs)]),
+               'op-word-regs': (None, [], [('fn', 0, op_word_regs)]),
                'op-page-text': (None, [], [('fn', 0, op_page_text)]),
                'op-page-words': (None, [], [('fn', 0, op_page_words)]),
                'op-rows-asm': (None, [], [('fn', 0, op_rows_asm)]),
@@ -9209,7 +9007,7 @@ def static_deadbk(table):
 # and W17 the node page, W13 and W14 a key's flag, W16 the ROM phase's
 # flag, W18 a ROM-phase phrase's end; P_PIAF the probe (N2, N3, N5); the
 # standalone's sbdone DDRA $FF (its md5).
-PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.|(TKEYS\d+\.)?WAYS3\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
+PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.|(TKEYS\d+\.)?WAYS3\d+\.|RT_PIA\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
              (r'RD_SET$', 'W1'), (r'C_PK$', 'W1'),
              (r'STAGEB$', 'W2-W4'), (r'C(1|23|3|21)[BC]$', 'W5'), (r'C(1|3)U$', 'W6'),
              (r'SB_8F$', 'sbdone'), (r'RA\.(RMACH|MACHTEST\d+\.)', 'W8'), (r'RA\.(MXL|MX_P)$', 'W9'),
@@ -9236,7 +9034,7 @@ def static_pia_writes(table):
     before the sticks: Task 13),
     SPKBK2 (before the speaker's turns: SPKBK's, until the flow-first
     plan's Task 12 moved it; and before stage A's sample of stick 1,
-    s2_hd: Task 14), the PIA turn's display bank (its check), every display
+    s2_hd: Task 14), the PIA row's bank (its check: row.asm), every display
     bank (rd_v's, before a turn speaks: Task 8; the kernel's row 21, which
     names the sticks' ways only where it passes: the three-ways plan's Task
     5), the turns' key reader's bank (RIDKB: each turn's copy, before port
@@ -9260,13 +9058,11 @@ def static_pia_writes(table):
     evidence of what the register held); no write to $D300 or $D302."""
     bad, seen, pfb, pfn = [], {}, [], {}
     syms = ridsyms()
-    pia_turn = next((int(f.stem[4:]) for f in sorted(BUILD.glob('dead*.lab'))
-                     if re.search(rf'-d:RIDTURN={syms.get("T_PIA", -1)}\b',
-                                  head_of(f, 600))), None)
+    pia_row = syms['ROWB']
     turnbks = {v for k, v in syms.items() if k.startswith('RIDTB_')}   # (the display banks)
     plains = set(plainbanks())
     want_pf = {f'dead{b}' for b in {DEADBK, SHOWBK, syms.get('SPKBK'), syms.get('SPKBK2'),
-                                    pia_turn, syms.get('CONBK'), syms.get('RIDSP'),
+                                    pia_row, syms.get('CONBK'), syms.get('RIDSP'),
                                     syms.get('RIDKB')} | turnbks | plains}
     for stem in dead_stems():
         path = BUILD / f'{stem}.lab'
@@ -9311,16 +9107,17 @@ def static_pia_writes(table):
     if set(pfb) != want_pf:
         bad.append(f'P_PIAF in {", ".join(sorted(pfb)) or "no bank"}, not '
                    f'{", ".join(sorted(want_pf))} (the round, spk_n, the routing, rd_v, the '
-                   f"speaker's, the PIA turn, OVERVOLT's in the kernel and the console bank)")
+                   f"speaker's, the PIA row, OVERVOLT's in the kernel and the console bank)")
     turns = {f'dead{b}' for b in turnbks}
-    want_n = {f'dead{DEADBK}': 1, f'dead{SHOWBK}': 3, f"dead{syms.get('SPKBK')}": 2,
+    want_n = {f'dead{DEADBK}': 2, f'dead{SHOWBK}': 3, f"dead{syms.get('SPKBK')}": 2,
               f"dead{syms.get('SPKBK2')}": 4,
               f"dead{syms.get('CONBK')}": 3, f"dead{syms.get('RIDSP')}": 2,
-              **{t: 3 for t in turns}, f'dead{pia_turn}': 4,
+              **{t: 3 for t in turns}, f'dead{pia_row}': 1,
               f"dead{syms.get('RIDKB')}": len(turns), **{f'dead{b}': 2 for b in plains}}
     odd = {s: k for s, k in pfn.items() if k != want_n.get(s)}
     if odd:
-        bad.append(f'P_PIAF {odd} times: once in the first dead bank (the round), four '
+        bad.append(f'P_PIAF {odd} times: twice in the first dead bank (the round, and '
+                   f'after the rows), four '
                    f'times in SPKBK2 (sq_eo: the flow-first plan\'s Task 12; s2_hd\'s stick 1: '
                    f'Task 14; s2_dr, the next round\'s door: Task 15; sw_w, the speaker\'s '
                    f'pass: Task PO), twice in SPKBK (sq_o, '
@@ -9330,8 +9127,7 @@ def static_pia_writes(table):
                    f"rd_v), once a turn in the reader's bank, twice in a plain bank (its rows' "
                    f"pick and its look: the three-ways plan's Task 5), three times in the "
                    f"console bank (the routing, the verdict's OVERVOLT, and the results "
-                   f"page's way, cb_pk: the flow-first plan's Task 11) and the PIA turn's "
-                   f'(its check too)')
+                   f"page's way, cb_pk: the flow-first plan's Task 11), once in the PIA row's")
     print(f'every PIA write in the dead banks at a site the PIA write table lists '
           f'({", ".join(f"{k} {v}" for k, v in sorted(seen.items()))}); P_PIAF in '
           f'{len(pfb)} banks, its test values $00 and $04 alone and its put-back: '
@@ -9385,9 +9181,8 @@ def static_nopia(table):
 YNODE = ('SPK_N', 'SPK_C')          # a phrase's node in Y: show.asm's spk_n, spk_c
 
 
-YASK = ('#OV_ASK', '#SN_OV', '#NP_PIAE', '#SN_GO',  # (show.asm: Task D1; NOPIABK's spdone:
-        '#NPNODE', '#SN_OVNP', '#SN_KNP')           # Task 8; spk_n's "go on" Y: Task 9;
-                                                    # NOPIABK's own nodes: its fix round 2)
+YASK = ('#OV_ASK', '#SN_OV', '#SN_GO',              # (show.asm: Task D1; spk_n's "go on" Y: Task 9;
+        '#NPNODE', '#SN_OVNP', '#SN_KNP')           # NOPIABK's own nodes: its fix round 2)
 
 
 def static_ybit6():
@@ -9402,8 +9197,7 @@ def static_ybit6():
     phrase's node, YNODE: ST_PASS's $C2, not the round's state) and the
     show bank's LDY # and CPY # of OV_ASK and SN_OV by name (YASK: Task
     D1's question to the kernel's OVERVOLT before the tune, and the
-    over-voltage line's next node) and NOPIABK's CPY # of NP_PIAE (the PIA
-    turn's phrase's end node: Task 8): none is ever a frame's state; and after
+    over-voltage line's next node): none is ever a frame's state; and after
     each TYA, up to the TAY, branch or jump that ends what A makes of Y,
     Y's bit 6 (where the LSRs and ASLs since have moved it) neither set nor
     flipped (ORA #, EOR #) nor kept for a test (AND #, CMP #, while no AND
@@ -10435,13 +10229,13 @@ def static_pokparts():
     made dead by a model of this check's own: sim.py has no option for
     RANDOM alone or for timer 2):
     - stage A's check (stage A's first bank's RAM code at its address, ch_pok
-      to ch_rows) and the POKEY turn's (its display bank, ri_t to rid_sh),
+      to ch_rows) and the POKEY row's (row.asm, rt_0 to RT_POKEY's end),
       for each of the 16 sets of dead parts (RANDOM reading $FF, timer 1,
       timer 2 and timer 4 never running out) and with POKEY out (a
       400/800's bus, the address's high byte; an XL's, $FF): stage A's
       R_POKPARTS is the parts' (bit 0 alone, not there, where P_POKEYOUT's
       rule calls it out: RANDOM, timer 2 and timer 4 all dead; or out), and
-      the turn's line (romtext.txt's RPOK) is pokline() of the same;
+      the row's line (its result's, mkrows.py) is pokline() of the same;
     - stage A's detail row (ch_6 to ch_6x) for each R_POKPARTS byte, 0-31:
       row 15 (line 6, at $04F0) blank for 0, NOT THERE with bit 0, else the
       parts' line, and its fragment (R_FRAG+24: $42, $04F0);
@@ -10484,28 +10278,24 @@ def static_pokparts():
     slab, scode = labels_of(BUILD / f'dead{sa}.lab'), (BUILD / f'dead{sa}.bin').read_bytes()
     syms = ridsyms()
     need = {f'dead{sa}': (slab, ('RA.CH_POK', 'RA.CH_ROWS', 'RA.CH_6', 'RA.CH_6X'))}
-    if 'RIDTB_POK' in syms:
-        need['the POKEY turn'] = (labels_of(BUILD / f'dead{syms["RIDTB_POK"]}.lab'),
-                                  ('RI_T', 'RID_SH'))
+    pbank = syms['ROWB'] + 13
+    plab = labels_of(BUILD / f'dead{pbank}.lab')
+    need['the POKEY row'] = (plab, ('RT_0', 'RT_POKEY0.CP_X'))
     need['the show bank'] = (labels_of(BUILD / f'dead{SHOWBK}.lab'), ('NWORD', 'NWIDX'))
     need['SPKBK2'] = (labels_of(BUILD / f'dead{syms.get("SPKBK2")}.lab'), ('ST_POK',))
     miss = [f'{w}: no {k}' for w, (lab, ks) in need.items() for k in ks if k not in lab]
-    if miss or 'RIDTB_POK' not in syms:
+    if miss:
         print("POKEY's parts (Task D2): FAIL")
-        for m in miss or ['no RIDTB_POK in build/ridbanks.asm']:
+        for m in miss:
             print(' ', m)
-        return len(miss) or 1
+        return len(miss)
     rb, tmpl, rend = slab['RA.RBEG'], slab['RA.TMPL'], slab['RA.REND']
     parts, row15, frag6 = rb - 0x500 + 0x428, rb - 0x500 + 240, rb - 0x500 + 0x3C0 + 24
 
     def ram_code(hw):                    # stage A's RAM code where it runs
         hw.ram[rb:rend] = scode[tmpl - 0xA000:tmpl - 0xA000 + rend - rb]
-    pbank = syms['RIDTB_POK']
-    plab = labels_of(BUILD / f'dead{pbank}.lab')
     pcode = (BUILD / f'dead{pbank}.bin').read_bytes()
-    texts = [ln.split(None, 2)[2] for ln in
-             (carttest.ROOT / 'src' / 'deadtest' / 'romtext.txt').read_text(encoding='latin-1')
-             .splitlines() if ln.startswith('RPOK ')]
+    texts = {r: chipline('POKEY', text) for r, text, _ in mkrows.row('POKEY')['results'].values()}
     cases = [(d, None, 0 if pokey_out(d) else d) for d in range(16)] + \
         [(0, '800', 0), (0, 'xl', 0)]
     for dead, out, v in cases:
@@ -10517,12 +10307,12 @@ def static_pokparts():
             bad.append(f"stage A's check, {name}: never at ch_rows")
         elif hw.ram[parts] != want:
             bad.append(f"stage A's check, {name}: R_POKPARTS ${hw.ram[parts]:02X}, not ${want:02X}")
-        hw = run(pcode, plab, 'RI_T', 'RID_SH', dead, out)
+        hw = run(pcode, plab, 'RT_0', 'RT_POKEY0.CP_X', dead, out)
         n += 1
-        line = texts[hw.mpu.y] if hw is not None and hw.mpu.y < len(texts) else None
+        line = texts.get(hw.mpu.y) if hw else None
         wline = chipline('POKEY', 'OK') if want == 0 else pokline(v)
         if line != wline:
-            bad.append(f"the POKEY turn, {name}: line {hw.mpu.y if hw else '-'} {line!r}, "
+            bad.append(f"the POKEY row, {name}: line {hw.mpu.y if hw else '-'} {line!r}, "
                        f"not {wline!r}")
     for p in range(32):
         def pre(hw, p=p):
@@ -10555,7 +10345,7 @@ def static_pokparts():
         if said_ != want:
             bad.append(f"SPKBK2's st_pok, R_POKPARTS ${p:02X}: {' '.join(said_)}, not "
                        f"{' '.join(want)}")
-    print(f"POKEY's parts (Task D2): stage A's check and the POKEY turn's for every set of "
+    print(f"POKEY's parts (Task D2): stage A's check and the POKEY row's for every set of "
           f"dead parts and POKEY out, stage A's detail row and spkf's phrase (SPKBK2) for "
           f"every R_POKPARTS: {n} looks: {'PASS' if not bad else 'FAIL'}")
     for m in bad[:20]:
@@ -10736,11 +10526,13 @@ def static_spkbk2(table):
     if held is None or held != lab.get('SPK_HELD'):
         bad.append(f"SPK_HELD: stage A's bank-1 build's {held}, SPKBK2's {lab.get('SPK_HELD')}")
     # the next round's door (Task 15): the first dead bank's phase with Y 0
-    # and S 0 (CPY #0, BNE, TSX, BNE, STY DMACTL, LDA #SPK_DOOR, LDX
+    # and S 0 (after Y 2, the last row's way back: row.asm; CPY #0, BNE,
+    # TSX, BNE, STY DMACTL, LDA #SPK_DOOR, LDX
     # #SPKBK2, JMP XBANK, then JMP ROUND), its SPK_DOOR this bank's
     dl = labels_of(BUILD / f'dead{DEADBK}.lab')
     dc = (BUILD / f'dead{DEADBK}.bin').read_bytes()
-    door = bytes([0xC0, 0, 0xD0, 13, 0xBA, 0xD0, 10, 0x8C, 0x00, 0xD4, 0xA9, lab.get('SPK_DOOR', 0),
+    door = bytes([0xC0, 2, 0xD0, 3, 0x4C, dl['PH_2'] & 0xFF, dl['PH_2'] >> 8, 0xC0, 0,
+                  0xD0, 13, 0xBA, 0xD0, 10, 0x8C, 0x00, 0xD4, 0xA9, lab.get('SPK_DOOR', 0),
                   0xA2, bank, 0x4C, XBANK & 0xFF, XBANK >> 8, 0x4C, dl['ROUND'] & 0xFF,
                   dl['ROUND'] >> 8])
     if dl.get('SPK_DOOR') != lab.get('SPK_DOOR'):

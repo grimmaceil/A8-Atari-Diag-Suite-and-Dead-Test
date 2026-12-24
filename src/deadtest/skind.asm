@@ -199,9 +199,8 @@ xl_n3
 @	sbc #3
 .endm
 ; In the bad-PIA round (NOPIA: NOPIABK, SPKNPBK) stage A's fault without
-; the PIA's bit (4: the round's own probe's), whose code and words are its
-; ROM-phase turn's, the round's last (romid/pcode.asm: the flow-first
-; plan's Task 9, call C4). With no other part bad, no code: NPHOLD silent
+; the PIA's bit (4: the round's own probe's), whose words are its row's
+; (row.asm). With no other part bad, no code: NPHOLD silent
 ; positions (the results on the screen ~6 s, a fresh key goes on: each
 ; T_PAUSE's second, with T_ALONG's quiet after it, a code's g1, 0.2 s:
 ; T_PAUSE's own is none, and a note after a timer loaded with none can

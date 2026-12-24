@@ -13,8 +13,8 @@
 ; voice, P_WSYNC; the flow-first plan's Task 12), the console bank (its
 ; routing: the flow-first plan's Task 8), the bad-PIA round's NOPIABK and
 ; SPKNPBK (the POKEY probes; no P_PIAF: no PIA access at all), stage A's
-; banks (chips.asm's POKEY check), the PIA turn's display bank
-; (romid/chips.asm), the cartridge suite's chips bank (common/chipchk.asm:
+; banks (chips.asm's POKEY check), the page's rows
+; (row.asm), the cartridge suite's chips bank (common/chipchk.asm:
 ; D3's FX5; its piachk) and every suite boot with PIACHK (display.asm: the
 ; cartridge's bank 0 runs P_PIAF itself before its PIA set-up, a tape's or
 ; a disk's piachk; the flow-first plan's Task 7) include this file; every
@@ -282,7 +282,7 @@ po_in
 ; P_GTIA0 fail: is GTIA there? (The specific-diagnoses plan's Task D1: the
 ; over-voltage rule's fresh look at GTIA with no RAM, framemac.asm's
 ; OVERVOLT; the collisions' own check needs frames and a player on a row:
-; stage A's, chips.asm, and the GTIA turn's, romid/chips.asm.) Reads only,
+; stage A's, chips.asm, and the GTIA row's, row.asm.) Reads only,
 ; 4 times running (the frame kernel asks every frame, in row 19: it must
 ; be short):
 ;   1. M0PF ($D000, missile 0's playfield collisions) reads $00: no missile
@@ -689,7 +689,7 @@ p1_f
 ; work, by writes that can't switch an XL/XE's memory controller wherever
 ; they land? (The flow-first plan's Task 6, call C4: each round's start,
 ; main.asm's round, before anything is stored in the PIA; the ROM phase's
-; PIA turn, romid/chips.asm; Task 8's: the console bank's routing, the show
+; PIA row, row.asm; Task 8's: the console bank's routing, the show
 ; bank's spk_n and a turn's rd_v, before it speaks (the hand-over's gate,
 ; FX2, until Task 8); Task 7: the suite's, the cartridge's boot and
 ; common/piachk.asm; and Task 14: stage A's sample of the held inputs,
@@ -788,7 +788,7 @@ p1_f
 ;   never ($D301 must read $04, then $00). A select fault's signature is
 ;   12 bits (A1) or 16 (A0): a varying bus shows one about 1 time in 2^12.
 ; - Uses A and X (and the carry: step 2's way); Y untouched, S untouched.
-;   With the optional yok, ysel, ybad (the PIA turn's lines) it loads that
+;   With the optional yok, ysel, ybad (the PIA row's results) it loads that
 ;   value in Y on its way out, after the put-back (on the bad way: none).
 .macro P_PIAF
 pf_r	ldx PBCTL		; 1. reads first: $D303, twice: its bits 0-5 alike

@@ -1,8 +1,7 @@
 ; A display bank of the ROM phase (romid/common.asm): one turn's, RIDTURN
 ; (build.py assembles one per turn, with build/rtext.asm its lines from
 ; src/deadtest/romtext.txt and their phrases' start, rid_speech_asm).
-; Entered at phase ($A003, main.asm) with Y = r, the line to show; a chip
-; turn's with Y = 0, and it checks its chip first (romid/chips.asm). The
+; Entered at phase ($A003, main.asm) with Y = r, the line to show. The
 ; screen is the show bank's (the frame kernel, frame.asm, from this bank's
 ; own copy of the lines) with line r in row 9, for ~1.5 s (POKEY's timers
 ; 1+2: lineshow.asm's KTIMER); then line r is spoken (rd_v, rd_n; the
@@ -56,20 +55,18 @@
 ; puts both back (RIDPG0), before anything reads port A.
 ; The serial console (console.asm): line r goes out of the SIO port as text
 ; when it is first shown (rid_sh with Y = r), never again for its hold.
-DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have their own turns
+DT_NEEDRAM = DT_BLANK		; row 12 blank: the chips have rows of their own (row.asm)
 T_SHOW	= 23549			; a line before its words: ~1.5 s at 15.7 kHz
 T_HOLD	= 47099			; and after them, the hold: ~3 s
 
 	icl 'framemac.asm'
-	icl 'probe.asm'		; (macros: P_FRAME, P_TIMER, P_POKEY0, P_LINE; the
-				; PIA turn's P_PIAF, the POKEY turn's: chips.asm)
+	icl 'probe.asm'		; (macros: P_FRAME, P_TIMER, P_POKEY0, P_LINE,
+				; P_PIAF)
 	icl 'lineshow.asm'	; (C_NONE, PMCOL; KSETUP, KTIMER, KBEAT)
 	.if [PLN>16] .or [RIDPOFF>=PLN]	; (a plain bank's Y: bits 0-3 the line)
 	.error "turn.asm: a plain bank's lines, PLN: 16 at most, and RIDPOFF under it"
 	.endif
 	icl 'console.asm'
-	icl 'kinds.asm'		; (the tune's kinds and V16_*: the PIA's code,
-				; romid/pcode.asm; no bytes)
 
 ; ROW9 (frame.asm): row 9's line, r, by Y: r, or in the hold $80 + r, with
 ; the fresh bit (bit 6: rdisp) on either: Y's bits 0-5 alone, in X (the
@@ -91,24 +88,12 @@ T_HOLD	= 47099			; and after them, the hold: ~3 s
 	icl 'frame.asm'
 
 ; The breadcrumbs (the flow-first plan's Task 3; build/signals.asm's
-; CRUMB_<PART>): a chip turn paints the border with its chip's crumb as its
-; check starts (a ROM turn's first bank, a read bank, paints the OS's:
-; logic.asm's RGCHK; the machine test too: common.asm's RIDGO); its phrase
+; CRUMB_<PART>): a turn's first bank, a read bank, paints the OS's
+; (logic.asm's RGCHK; the machine test too: common.asm's RIDGO); its phrase
 ; paints POKEY's as it starts (rd_n: the words are POKEY's); and when the
 ; line shows (rid_sh: first, and in the hold) the border is the status
 ; again, red (the ROM phase runs only with no RAM: a fault's round), so a
-; machine that stops in a check or a word shows which.
-	.if RIDTURN=T_ANT
-TCRUMB	= CRUMB_ANTIC
-	.elseif RIDTURN=T_GTI
-TCRUMB	= CRUMB_GTIA
-	.elseif RIDTURN=T_POK
-TCRUMB	= CRUMB_POKEY
-	.elseif RIDTURN=T_PIA
-TCRUMB	= CRUMB_PIA
-	.elseif RIDTURN>=T_ANT
-	.error "turn.asm: a chip turn with no crumb (TCRUMB)"
-	.endif
+; machine that stops in a read or a word shows which.
 
 rid_in	cpy #RK_T		; back from the reader's bank (romid/rkeys.asm): Y
 	bne ri_k		; its mark, A this turn's Y: the clock's look, or
@@ -150,14 +135,7 @@ ri_p	tya
 	ldx #RIDW1
 	jmp XBANK
 ri_x	jmp rd_x
-ri_t
-	.if RIDTURN>=T_ANT
-	lda #TCRUMB		; (the chip's check starts)
-	sta COLBK
-	icl 'romid/chips.asm'
-	.else
-	jmp rid_sh
-	.endif
+ri_t	jmp rid_sh
 
 ; rid_hd: the hold (Y = $80 + r): the phrase's mark out of bank 1's page
 ; (R_TPG, bank 1 proved: X 0, no PIA write, T12-6), else its page out of the
@@ -239,7 +217,7 @@ rs_pg	tay
 	jmp XBANK
 
 ; rdisp: after each frame (frame.asm): the keys, in the reader's bank
-; (romid/rkeys.asm, RIDKB: one bank for the eleven turns, a bank move: the
+; (romid/rkeys.asm, RIDKB: one bank for the seven turns, a bank move: the
 ; three-ways plan's Task 5; the XL/XE display banks are at their floor),
 ; then the clock (rd_t; lineshow.asm's KBEAT): the heartbeat missed, rs_pl
 ; (the plain show, the line's time from its start); the time not up,
@@ -340,23 +318,8 @@ rd_t	KBEAT rs_pl,4,2,frame
 ;   walkers ask bank 1's mask alone (banks 2 and 3 good with bank 1 bad and
 ;   POKEY out, a double fault whose turns run by F14: spoken too). Only
 ;   with the PIA's probe passing (P_PIAF): with it failing nothing can be
-;   kept (F5: no RAM, no PIA), and the PIA's turn alone is heard, its
-;   phrase handed to NOPIABK (rd_vb: NP_PIA, call C10, "pia bad", then the
-;   next round: the PIA's turn is the round's last), the screen off first
-;   (this display list is not in that bank); every other turn has none.
-; The PIA's turn on a fault (its line BAD or BAD: REGISTER SELECT: the
-; flow-first plan's Task 9, call C4, the PIA last): first its code
-; (romid/pcode.asm's pc_go: counted, on voice 1 and the speaker), then on
-; at rd_vn: with bank 1 proved its own line as any turn's (R_TPG), its 3 s
-; hold, then the next round (rd_x); with it not proved rd_vb, as above.
-rd_v
-	.if RIDTURN=T_PIA
-	cpy #RT_PIA_OK
-	beq rd_v0
-	jmp pc_go
-rd_v0
-	.endif
-rd_vn	P_POKEY0 rd_vs		; POKEY's voice (else rd_vs: the speaker's?)
+;   kept (F5: no RAM, no PIA), and the turn has no words.
+rd_v	P_POKEY0 rd_vs		; POKEY's voice (else rd_vs: the speaker's?)
 	P_LINE rd_vs
 rd_vk	lda SKSTAT		; a key without SHIFT held already (C7: SKSTAT $FB
 	cmp #$FB		; on three reads running): no phrase, which it
@@ -373,19 +336,7 @@ rd_vf	tsx			; bank 1 proved: the phrase's mark in its page
 	lda #RIDPG+1		; PIA not asked: T12-6
 	sta R_TPG
 	jmp rd_ns
-rd_vg	P_PIAF rd_n,rd_vb,rd_vb	; not proved: the PIA's bits, its probe first
-rd_vb
-	.if RIDTURN=T_PIA
-	lda #0			; (the screen off: the words would turn it off,
-	sta DMACTL		; but NOPIABK has not this display list)
-	lda #CRUMB_POKEY	; (the words' crumb, from the phrase's start)
-	sta COLBK
-	ldy #RIDNPPIA		; the PIA turn's phrase in NOPIABK (its spk_n)
-	ldx #NOPIABK
-	jmp XBANK
-	.else
-	jmp rd_h
-	.endif
+rd_vg	P_PIAF rd_n,rd_h,rd_h	; not proved: the PIA's bits, its probe first
 rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 	lda PACTL		; and if either bit isn't the page's (no PIA: the
 	and #$10		; floating bus; a bit stuck) the speech bank would
@@ -395,15 +346,15 @@ rd_n	RIDPGSET		; the phrase's node page, in the PIA: read back,
 	and #$10
 	cmp #$10-[RIDPG&2]*8
 	bne rd_b
-rd_ns	SETDL dtop		; ANTIC on the title row alone (chips.asm's HOME:
-				; dtop is at the same place in every display bank)
+rd_ns	SETDL dtop		; ANTIC on the title row alone (dtop
+				; is at the same place in every display bank)
 				; while the words play with the screen off, so the
 				; hold's first frame shows nothing stray
 	lda #CRUMB_POKEY	; (the words' crumb, from the phrase's start)
 	sta COLBK
 	lda rtsp,y		; line r's phrase: its first word (bank RIDW1,
-	tay			; entry RIDW1I: the region's letter or the chip's
-	lda #RIDW1I		; name), Y the node after it (build/rtext.asm);
+	tay			; entry RIDW1I: the region's letter),
+	lda #RIDW1I		; Y the node after it (build/rtext.asm);
 	ldx #RIDW1		; the speech bank (romid/rspeak.asm) plays the
 	jmp XBANK		; rest, then the hold
 rd_b	RIDPG0			; (the page out again, if it went in at all)
@@ -421,13 +372,3 @@ rd_x	lda #0			; the hold is over: the screen off, as a word leaves
 ; the speaker alone with POKEY out); no line sync: no words, the hold.
 rd_vs	P_WSYNC rd_h
 	jmp rd_vk
-
-	.if [RIDTURN=T_ANT] .or [RIDTURN=T_GTI]	; ANTIC's check: A against Y
-rid_id					; (romid/chips.asm)
-	.rept 256
-	dta .r
-	.endr
-	.endif
-	.if RIDTURN=T_PIA	; the PIA's code (rd_v's pc_go: the PIA last)
-	icl 'romid/pcode.asm'
-	.endif

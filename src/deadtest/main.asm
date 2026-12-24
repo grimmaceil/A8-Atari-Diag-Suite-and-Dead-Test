@@ -387,11 +387,6 @@ GOESON	= 1			; (this bank goes on: handover, below)
 	.ifdef SPEECH
 	icl '../../build/speech.asm'
 	.endif
-	.ifdef NOPIA
-	.if RIDNPPIA<>NP_PIA
-	.error "build/ridbanks.asm's RIDNPPIA is not build/speech.asm's NP_PIA"
-	.endif
-	.endif
 	.endif
 	.ifdef ROMID		; the speaker's bank (POKEY out: the show bank's
 	.if SPKB		; probes failed), or SPKNPBK (NOPIA)

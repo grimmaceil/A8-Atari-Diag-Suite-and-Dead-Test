@@ -50,9 +50,9 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import mkrows                       # noqa: E402  (the one page's table: rows.txt)
 import mkrread                      # noqa: E402
 from mkrread import U1, U2, End, Go     # noqa: E402
-from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS, CHIP_TURNS   # noqa: E402  (the ROM phase's
-from mkromid import chipline, label, line                    # noqa: E402   turns and lines)
-from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 (POKEY's parts: Task D2)
+from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS   # noqa: E402  (the ROM phase's
+from mkromid import label, line                              # noqa: E402   turns and lines)
+from mkromid import pokey_words                              # noqa: E402 (POKEY's parts: Task D2)
 MADS = ROOT / 'tools' / 'bin' / ('mads.exe' if os.name == 'nt' else 'mads')   # MADS 2.1.9: the release's own binary for the system
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
@@ -731,10 +731,10 @@ def font_report(pre, memlab, kbbk, syscbk):
 DEADN = 5                       # the dead test's banks: start + stage B, the show,
                                 # stage A (three: one per good page)
 # The ROM phase (the 8 Mbit: ROMID, src/deadtest/romid/common.asm): with no
-# RAM anywhere, a turn at a time, each a region of the OS ROM or a chip.
+# RAM anywhere, a turn at a time, each a region of the OS ROM.
 # The turn numbers, T_<T>, are their places here (XC0-XF0 must be 0-3: an
 # XL turn's number is kept in two bits); a turn's lines are romtext.txt's
-# R<T>. RIDCHIPS: the chip turns (their first bank is their display bank).
+# R<T>.
 # RIDREAD: the ROM turns' reads (tools/mkrread.py's steps; the macros are
 # src/deadtest/romid/logic.asm's), as units packed several to a read bank
 # (the ROM-loop task: a loop a page), and XSH, the XL/XE turns' shared
@@ -743,8 +743,7 @@ DEADN = 5                       # the dead test's banks: start + stage B, the sh
 # address and length is mkromid.py's REGIONS (rgo, reads); an end step
 # after reads gives its room in bytes (its code and the tables it names,
 # measured, with margin: a bank that overflows still stops the build).
-RIDTURNS = ['XC0', 'XD8', 'XE0', 'XF0', 'OD8', 'OE0', 'OF0', 'ANT', 'GTI', 'POK', 'PIA']
-RIDCHIPS = ['ANT', 'GTI', 'POK', 'PIA']
+RIDTURNS = ['XC0', 'XD8', 'XE0', 'XF0', 'OD8', 'OE0', 'OF0']
 # The speech bank (src/deadtest/romid/rspeak.asm, assembled from
 # src/deadtest): the turns' spoken phrases (rid_speech_asm), after the read
 # banks, RIDSP.
@@ -756,7 +755,7 @@ RIDSPEECH = 'romid/rspeak.asm'
 RIDCON = 'conbank.asm'
 # The turns' key reader's bank (src/deadtest/romid/rkeys.asm, assembled from
 # src/deadtest; the three-ways plan's Task 5): what a turn's kernel show
-# reads after each frame, one bank for the eleven turns (a bank move out of
+# reads after each frame, one bank for the seven turns (a bank move out of
 # their display banks: the XL/XE ones at their floor), after the console
 # bank, RIDKB.
 RIDKEYS = 'romid/rkeys.asm'
@@ -864,8 +863,7 @@ def rid_layout(deadbk):
     the speech bank, CONBK the console bank, RIDKB the reader's, RIDPB_<n>
     plain bank n)."""
     ridbk = deadbk + DEADN
-    shown = [t for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD]
-    banks = [(ridbk + i, t, None) for i, t in enumerate(shown)]
+    banks = [(ridbk + i, t, None) for i, t in enumerate(RIDTURNS)]
     rb = ridbk + len(banks)
     chain, units = mkrread.chains(RIDREAD)
     banks += [(rb + i, name, src) for i, (name, src) in enumerate(chain)]
@@ -877,8 +875,6 @@ def rid_layout(deadbk):
     for n, t, src in banks:
         if src is None:
             syms[f'RIDTB_{t}'] = n
-            if t in RIDCHIPS:
-                syms[f'RIDFB_{t}'] = n
         elif src == RIDSPEECH:
             syms['RIDSP'] = n
         elif src == RIDCON:
@@ -916,7 +912,7 @@ def rid_lines(turn):
 def plain_banks():
     """The plain banks' lines: [[(turn, r)]], every built turn's lines in the
     turns' order, PLAINLINES to a bank."""
-    rows = [(t, r) for t in RIDTURNS if t in RIDCHIPS or t in RIDREAD
+    rows = [(t, r) for t in RIDTURNS
             for r in range(len(rid_lines(t)))]
     return [rows[i:i + PLAINLINES] for i in range(0, len(rows), PLAINLINES)]
 
@@ -1342,10 +1338,9 @@ def speech_asm(wb):
     node: st_ram (bank b, bit d: (b-1)*8+d), st_none (bank b, no RAM),
     st_unst (an OS chip unstable, by its part 0-3: its letter c-f, then
     unstable; stage A's R_UNST, FX7), st_pok (POKEY by its parts: stage A's
-    R_POKPARTS, 0-31; Task D2), ST_*, and the bad-PIA round's ST_B1NP and
-    NP_PIA (Task 8). wb: word name -> its bank and entry. Returns the text
-    and the named first nodes (ST_*, NP_PIA, NP_PIAE: build_dead puts
-    NP_PIA in build/ridbanks.asm for the PIA turn's display bank)."""
+    R_POKPARTS, 0-31; Task D2), ST_*, and the bad-PIA round's ST_B1NP
+    (Task 8). wb: word name -> its bank and entry. Returns the text and the
+    named first nodes (ST_*)."""
     nodes = []                         # node n = nodes[n - 2]
 
     def chain(words):
@@ -1374,20 +1369,11 @@ def speech_asm(wb):
     # The bad-PIA round's (NOPIABK, the flow-first plan's Task 8; after the
     # others, so no node above moved): bank 1 not proved (S not 0 there:
     # sbns found a byte wrong, which bit it doesn't keep), "bank 1 bad"
-    # (ST_B1NP: never "no ram", Task 6's review M6); and the PIA turn's
-    # phrase handed to NOPIABK when a turn can't speak its own (NP_PIA: call
-    # C10, romid/turn.asm's rd_v), its end node NP_PIAE (NOPIABK's spdone
-    # tells it from its own phrases' ends: the PIA's turn is the round's
-    # last, so on to the next round)
+    # (ST_B1NP: never "no ram", Task 6's review M6)
     eq['ST_B1NP'] = chain(['bank', 'd1', 'bad'])
-    eq['NP_PIA'] = chain(['pia', 'bad'])
-    eq['NP_PIAE'] = eq['NP_PIA'] + 2
     if len(nodes) + 2 > SN_KNP:
         sys.exit(f'speech_asm: more than {SN_KNP - 2} nodes (node {SN_KNP} is SN_KNP, '
                  f'{SN_OVNP} SN_OVNP, {SN_GO} SN_GO, {SN_OV} SN_OV)')
-    if not eq['ST_B1NP'] < eq['NP_PIA'] < eq['NP_PIAE'] == len(nodes) + 1:
-        sys.exit('speech_asm: the bad-PIA round\'s phrases must be the last nodes '
-                 '(NPNODE on: the show bank\'s spk_n sends them back to NOPIABK)')
     def rows(label, vals):             # (16 to a line: MADS's line length)
         return [label] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
                           for i in range(0, len(vals), 16)]
@@ -1401,8 +1387,9 @@ def speech_asm(wb):
     out += rows('st_ram', st_ram) + rows('st_none', st_none) + rows('st_unst', st_unst)
     out += rows('st_pok', st_pok)
     out += ['\t.endif', '\t.if [.def spk_n] .or [.def sw_go]']   # (SPKBK2: the speaker's walk)
-    out += rows('nword', [0, 0] + [w for w, _ in nodes])
-    out += rows('nwidx', [0, 0] + [i for _, i in nodes])
+    pad = [(0, 0)] * (SN_KNP - 2 - len(nodes))      # (every node below SN_KNP named: nodeguard)
+    out += rows('nword', [0, 0] + [w for w, _ in nodes + pad])
+    out += rows('nwidx', [0, 0] + [i for _, i in nodes + pad])
     out += ['\t.endif']
     return '\n'.join(out) + '\n', eq
 
@@ -1414,19 +1401,8 @@ def rid_phrase(turn, text):
     """The words that follow the first (rid_first) for turn's line text: a
     ROM turn's PASS pass, NOT ATARI not_atari, WRONG SET wrong_set, SWAP
     swap, UNKNOWN unknown, NOT THERE not_there, UNSTABLE unstable, BAD BIT n
-    bad bit d<n>; a chip turn's OK pass, BAD bad, -- skipped, the PIA's BAD:
-    REGISTER SELECT bad too; POKEY's BAD: NOT THERE not_there, and a line of
-    its parts the parts' words, then bad (mkromid.py's pokey_words: Task
-    D2). (Names are on screen, not spoken.) None for any other line."""
-    reg = dict(XL_TURNS + O_TURNS).get(turn)
-    if reg is None:
-        chip = next(c for t, c, _ in CHIP_TURNS if t == turn)
-        return {chipline(chip, 'OK'): ['pass'], chipline(chip, 'BAD'): ['bad'],
-                chipline(chip, '--'): ['skipped'],
-                chipline(chip, 'BAD: REGISTER SELECT'): ['bad'],
-                chipline(chip, POK_NONE): ['not_there'],
-                **{chipline(chip, pokey_text(v)): pokey_words(v) + ['bad']
-                   for v in range(1, 16) if not pokey_out(v)}}.get(text)
+    bad bit d<n>. (Names are on screen, not spoken.) None for any other line."""
+    reg = dict(XL_TURNS + O_TURNS)[turn]
     lab = label(reg)
     exact = {line(lab, 'UNKNOWN'): ['unknown'], line(lab, 'NOT THERE'): ['not_there'],
              line(lab, 'UNSTABLE'): ['unstable'],
@@ -1444,20 +1420,11 @@ def rid_phrase(turn, text):
 
 
 def rid_first(turn):
-    """Turn turn's first word: its region's letter (c, d, e, f), or its
-    chip's name (antic, gtia, pokey, pia)."""
-    reg = dict(XL_TURNS + O_TURNS).get(turn)
-    return reg[0].lower() if reg else next(c for t, c, _ in CHIP_TURNS if t == turn).lower()
+    """Turn turn's first word: its region's letter (c, d, e, f)."""
+    return dict(XL_TURNS + O_TURNS)[turn][0].lower()
 
 
 RIDPAGES = 4            # the ROM phase's node pages (romid/rspeak.asm: two PIA bits)
-# The turns whose phrases go first, into page 0 (both PIA bits set): the
-# PIA's own, so its words survive the faults it finds. With A0 not reaching
-# the PIA (its RS1, pin 35), PACTL and PBCTL are one register and the
-# page's two bits one bit: only pages 0 and 3 read back; with no PIA the bus
-# reads both bits set: only page 0 does (romid/turn.asm's rd_n reads the
-# page back).
-RIDPG0_TURNS = ['PIA']
 
 
 def rid_speech_asm(wb, tb, top):
@@ -1470,8 +1437,7 @@ def rid_speech_asm(wb, tb, top):
     So no two lines share a node, and they don't all fit Y: the nodes are in
     pages (RIDPAGES at most; romid/common.asm's RIDPGSET says which is
     playing), nodes RIDN0-255 each, a turn's phrases all in one page, the
-    turns filling a page before the next is begun: RIDPG0_TURNS first (page
-    0), then the others in RIDTURNS' order. Below
+    turns filling a page before the next is begun, in RIDTURNS' order. Below
     RIDN0, in every page alike: node RIDD0 + T, turn T is over (0: the show
     bank's phase 0; 1: a key stopped the word, speak.asm). Pages that
     overflow stop the build: a page's nodes stop below top (NPNODE, the
@@ -1494,7 +1460,7 @@ def rid_speech_asm(wb, tb, top):
         return [name] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
                          for i in range(0, len(vals), 16)]
     pages, turns = [[]], {}
-    for t in RIDPG0_TURNS + [t for t in RIDTURNS if t not in RIDPG0_TURNS]:
+    for t in RIDTURNS:
         mine = []                      # this turn's nodes: a word's (bank, entry),
         starts = []                    # or the hold's (display bank, $80 + r)
         for r, (dt, text) in enumerate(rid_lines(t)):
@@ -1593,8 +1559,6 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         syms = dict(syms, RIDWB=wordbk, RIDWN=len(wbanks), SPKBK=spkbk,
                     NOPIABK=spkbk + 1, SPKNPBK=spkbk + 2,       # (Task 8: after SPKBK)
                     SPKBK2=spkbk + 3,                          # (Task 12: after them)
-                    RIDNPPIA=speech_asm(wb)[1]['NP_PIA'],      # (speech.asm's NP_PIA, for
-                                                               # the PIA turn: turn.asm)
                     SN_GO=SN_GO,                               # (Task 9: the "go on" Y)
                     NPNODE=speech_asm(wb)[1]['ST_B1NP'],       # (Task 9's fix round 2:
                     SN_KNP=SN_KNP, SN_OVNP=SN_OVNP,            # NOPIABK's own nodes)
@@ -1641,9 +1605,6 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
                 f"PLN\t= {PLAINLINES}\t\t; a plain bank's lines\n", encoding='latin-1')
             mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
                                                      RIDTURN=RIDTURNS.index(t), CONNP=pages))
-            if t == 'PIA':             # (the PIA's code, romid/pcode.asm: the flow-first
-                rot('deadtest', 'main.asm', f'dead{n}',     # plan's Task 9: the rot check)
-                    dict(f, DTBANK=n, DEADBK=deadbk, RIDTURN=RIDTURNS.index(t), CONNP=pages))
             dtops[t] = labels(f'{out}.lab')['DTOP']
         elif src == RIDPLAINSRC:       # a plain bank: its group's lines
             if len(set(dtops.values())) != 1:

@@ -499,21 +499,23 @@ tail):
 | 0-2 | the suite's code |
 | 3-4 | the long memory test's image (35 pages, 31 to a bank: two banks since the three-ways plan's Task 6, its `INOK` reads) |
 | 5-9 | the dead test (above) |
-| 10-20 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
-| 21 | the go bank (`RIDB_GO`, `mkrread.py`'s `gosource`): the first steps of all seven ROM turns, picked by A = the turn's number (BB2, below); `RIDFB_<T>` of each of them. 6,065 bytes, 1,871 free |
-| 22-24 | its other read banks, R0-R2 (`tools/mkrread.py`: the ROM-loop task, below): the units of every ROM turn, the XL/XE turns' shared ones (`XSH`) and the machine test's (`MCH`, R0's first: RIDGO's way in), several to a bank, each picked by A = its number (`RIDB_<unit>` its bank, `RIDU_<unit>` its number; a unit `<T>_<i>`, from `<T>_1` after the go bank). 6,640, 6,190 and 6,736 bytes of 7,936 |
-| 25 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
-| 26 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
-| 27 | the turns' key reader's bank (`romid/rkeys.asm`, `RIDKB`: the three-ways plan's Task 5; what a turn's kernel show reads after each frame, a copy a turn, picked by A = the turn's number; 6,247 bytes) |
-| 28-48 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `plain_banks`: the turns' lines in order, `PLAINLINES`, 11, to a bank, each line with a display list for every set of ways, `PLAINSETS`, 18: 21 banks since the three-ways plan's Task 5, ruling T5-2; seven before, the turns grouped by room). The ROM phase's last (`RIDN` counts them), and the last test 1's own CRC32 check covers (`DEADCODE`) |
-| 49-85 | the word banks (`wordbank.asm`, `speak.asm`, `words/`): the 39 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 133,240 bytes in 538 pages (Kokoro's voice), in 37 banks (22 before Task PO: each page's loop for each output, and each start's out rule; 28 before the one-page plan's Task 2: the loops' own pace, about 88 bytes more a page, and three words; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's, and `os`, `self_test`, `cant_test` the one-page plan's, not spoken until its Task 3) |
-| 86 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 87 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 88 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
-| 89 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 90 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
-| 91 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 50 with the reader's bank and the 21 plain banks) |
-| 92-127 | free (36) |
+| 10-16 | the ROM phase's display banks, one per turn (`romid/turn.asm`, `RIDTB_<T>`) |
+| 17 | the go bank (`RIDB_GO`, `mkrread.py`'s `gosource`): the first steps of all seven ROM turns, picked by A = the turn's number (BB2, below); `RIDFB_<T>` of each of them. 6,065 bytes, 1,871 free |
+| 18-20 | its other read banks, R0-R2 (`tools/mkrread.py`: the ROM-loop task, below): the units of every ROM turn, the XL/XE turns' shared ones (`XSH`) and the machine test's (`MCH`, R0's first: RIDGO's way in), several to a bank, each picked by A = its number (`RIDB_<unit>` its bank, `RIDU_<unit>` its number; a unit `<T>_<i>`, from `<T>_1` after the go bank). 6,640, 6,190 and 6,736 bytes of 7,936 |
+| 21 | its speech bank (`romid/rspeak.asm`, `RIDSP`), and after its code, from `HELLOADR` ($B000) to $BEFF, the suite's "hello" (`HELLOBK`: data, test 6 plays it) |
+| 22 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
+| 23 | the turns' key reader's bank (`romid/rkeys.asm`, `RIDKB`: the three-ways plan's Task 5; what a turn's kernel show reads after each frame, a copy a turn, picked by A = the turn's number; 6,247 bytes) |
+| 24-42 | the plain banks (`romid/plain.asm`, `RIDPB_<n>`: the plain show of the turns' lines, the flow-first plan's Task 10; `build.py`'s `plain_banks`: the turns' lines in order, `PLAINLINES`, 11, to a bank, each line with a display list for every set of ways, `PLAINSETS`, 18: 19 banks). The ROM phase's last (`RIDN` counts them) |
+| 43-56 | the row banks (`row.asm`, `ROWB` + the row's number: [the page's rows](#the-pages-rows-rowasm)), the last test 1's own CRC32 check covers (`DEADCODE`) |
+| 57-70 | the rows' word banks (`WORDB`, `WORDN` of them: `wordbank.asm` with `ROWB`), the words the built rows say |
+| 71-106 | the show bank's and the turns' word banks (`wordbank.asm`, `speak.asm`, `words/`): the 38 words packed one after another, stored with holds (run lengths: the specific-diagnoses plan's Task W), pinned for the console speaker (the flow-first plan's Task 12), 129,275 bytes in 522 pages (Kokoro's voice), in 36 banks (22 before Task PO: each page's loop for each output, and each start's out rule; 28 before the one-page plan's Task 2: the loops' own pace, about 88 bytes more a page, and three words; `RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there; `check_supply` is Task D1's, the last three, `random`, `timer` and `and`, Task D2's, and `os`, `self_test`, `cant_test` the one-page plan's, spoken by the rows alone) |
+| 107 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 108 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 109 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA: the flow-first plan's Task 8) |
+| 110 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 111 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; the flow-first plan's Task 12, ruling T11-2; since Task PO each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 1,978 bytes free). No font, no display list: entered with the screen off |
+| 112 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`: the flow-first plan's Task 18; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it in the place of the chips' bank's second read (test 2's, read in its own place too: the count, 35 since the ROM-loop task, 50 with the reader's bank and the 21 plain banks) |
+| 113-127 | free (15) |
 
 The ROM-loop task (branch `romloop`) freed 56 banks. The ROM phase's
 read banks held each ROM byte's read as its own three instructions,
@@ -565,7 +567,7 @@ callers load A: `logic.asm`'s `RMKEY` (`rm_x`) and `RMC0` (`rm_8`,
 `rm_x`), the machine test's ways to the first turn (`lda #RID1XLT`,
 `#RID1800T`), and `rspeak.asm`'s `rv_t`, the way from one turn to the
 next (`lda rid_nt-RIDD0,y`: `RIDNTT`, the turn list as turn numbers,
-beside `rid_nx`). A chip turn's display bank doesn't read A (`rid_in`).
+beside `rid_nx`).
 No state is kept anywhere: A is a register, loaded from ROM each time
 (F5). The steps themselves are the same instructions as before, moved
 (their jumps into themselves, their reads of the tables after them and
@@ -989,7 +991,9 @@ failing.
   on until it is let go; `ROW9` masks it (Y's bits 0-5 in X). `SN_GO` is
   no phrase's node (`build.py`'s `speech_asm` and `rid_speech_asm` stop
   below it), and `static_ybit6` takes it by name (`YASK`).
-- **The PIA last** (C4; `romid/pcode.asm`, in the PIA turn's display bank
+- **The PIA last** (gone with the PIA's turn, the one-page plan's Task 3: the
+  PIA is the page's first row; its code comes back in Task 7; C4;
+  `romid/pcode.asm`, in the PIA turn's display bank
   alone, from `rd_v`): on a fault line (`BAD`, `BAD: REGISTER SELECT`),
   once it has shown, the PIA's code: signals.txt's row 26 (doom, the
   marker, four long, one short, the closer; its three pauses left out),
@@ -1742,8 +1746,7 @@ again: the PIA's verdict last, the stuck sample):
   "dead test pass" (`pass-nocrumb`, `-xl`: no POKEY crumb from the
   charge's green to the next round's RAM crumb);
 - the ROM phase: `RIDGO` (`romid/common.asm`: the machine test, OS), each
-  ROM turn's first bank (`logic.asm`'s `RGCHK`, OS), each chip turn's check
-  (`turn.asm`'s `ri_t`, `TCRUMB`: ANTIC, GTIA, POKEY, PIA), a phrase's start
+  ROM turn's first bank (`logic.asm`'s `RGCHK`, OS), a phrase's start
   (`rd_n`, POKEY); `rs_nc` puts the status back, red (the ROM phase runs
   only with no RAM), whenever a line shows (first, and in its hold).
 Not SPKBK: it starts no test of its own (the hand-over's PIA gate, `P_PIAF`
@@ -2723,17 +2726,16 @@ over-voltage's "check the power supply" (one word, `check_supply`: see
   every way from one WSYNC write to the next now takes about 100 CPU
   cycles by itself: loops in A (`WWAIT`), and in a hold, where A counts,
   NOPs gone through twice. 104 at most, of a line's 105 with refresh off
-  (`deadtest.py --words` counts them), so with ANTIC there WSYNC still sets
+  (`deadtest.py --words` and `op-word-regs` count them), so with ANTIC there WSYNC still sets
   every sample's line. ANTIC out, the 39 words last 86.7-88.3% of their
   length (`op-word-regs`), the same on NTSC and PAL and on every machine:
   it is cycles, not time. The count of each loop allows for a branch that
   crosses a page (6 cycles a turn, not 5).
-- **The row banks' way in and out** (`ROWB`; in no image until the
-  one-page plan's Task 3): A = the word's number (`W_*`), Y = the row, the
-  pass and the place; a bank without the word sends A on to the next; back
-  to bank `ROWB` + the row, Y and S as they were (a key: Y's low four bits
-  1). `build.py` assembles every word bank that way too, into
-  `build/rowproof/words-<n>`, which `op-word-regs` plays.
+- **The row banks' way in and out** (`ROWB`: the rows' own word banks): A =
+  the word's number (`W_*`), Y = the row, the pass and the place; a bank
+  without the word sends A on to the next; back to bank `ROWB` + the row, Y
+  and S as they were (a key: Y's low four bits 1, which the row asks first,
+  before its table: ruling OP-6). `op-word-regs` plays them.
 - **Where they start:** a bank's words start at
   $A100 or later (`W_CODEMIN`), so a short first page's address is never
   below the cartridge.
@@ -2981,14 +2983,11 @@ names its part, on screen, in words and on the serial console.
   flow-first plan's Task 8 the bad-PIA round's phrases follow, 245-251,
   and since its Task 9's fix round 2 252 and 253 are NOPIABK's `SN_KNP`
   and `SN_OVNP`, 254 `SN_GO`: the nodes stop at 251, `speech_asm`.)
-- **With no RAM, the POKEY turn** (`romid/chips.asm`'s `T_POK`): the same
+- **POKEY's row** (`row.asm`'s `RT_POKEY`; the POKEY turn until the one-page
+  plan's Task 3): the same
   checks in A, X and Y alone, the parts in Y (1 RANDOM, 2 timer 1, 4
-  timer 2, 8 timers 3+4), the line by them (`rtpok`: `romidsym.asm`'s
-  `RT_POK_V<v>`, NOT THERE for the out rule's values), `P_POKEY0` failing
-  straight to NOT THERE. Its 15 lines (`romtext.txt`'s `RPOK`: OK, NOT
-  THERE, then each parts value that isn't out), each spoken
-  (`rid_phrase`), each on the serial console. POKEY's plain bank is a
-  seventh, with the PIA's (95): bank 94 had no room for 13 more lines.
+  timer 2, 8 timers 3+4), the result by them (`r_pok`: NOT THERE for the out
+  rule's values), `P_POKEY0` failing straight to NOT THERE.
 - **Timer 4 dead with no RAM goes on to the turns** (`spkbank.asm`'s
   `spk_end`). The speaker's round with POKEY there played its code round
   after round and no line came: "its lines are timed on POKEY until phase
@@ -3216,7 +3215,7 @@ R_VTOP`: it let through four stuck-bit faults, below.)
   | stage A's `ch_v` (`deadtest/chips.asm`) | every ~30 cycles, no line sync | top 131 / 156: the try failed | the count rule (above) |
   | stage A's GTIA flag (`ch_g1`, the same file) | `R_VTOP`, the passing try's top | 130 or 155: the one-cycle top is never a top | unchanged (130 with NTSC's flag, 155 with PAL's) |
   | the suite's `chipchk` (`common/chipchk.asm`), ANTIC and GTIA | every ~27 cycles, no line sync; `CKTOP` | the same as stage A's | the same as stage A's (`CKCNT`) |
-  | the ROM phase's `VTRY` (`romid/chips.asm`, the ANTIC and GTIA turns) | after two line syncs: cycle 107 at the chip's speed (105-110.5 with the MiSTer's turbo: `probe.asm`'s note) | can't land | unchanged |
+  | the rows' `VTRY` (`row.asm`'s `P_ANTIC`) | after two line syncs: cycle 107 at the chip's speed (105-110.5 with the MiSTer's turbo: `probe.asm`'s note) | can't land | unchanged |
   | `P_FRAME` (`probe.asm`) | step 1: nine reads back to back; steps 2-3 after two line syncs | step 1: a miss, tried again (as any line's step between two reads); step 3's second read, if ever: taken as "stood", and the next try sees the wrap. No top is compared | unchanged |
   | `FRAMESX`, `WAITFR`, `WAITVC`, `WAITLAST` (the frame kernel, the turns, stage A's `FRAMES`) | wait for 0, or for one value (124 at most) | one more read that isn't it | unchanged |
   | `display.asm`'s `dprereq` | the range | `VCMAX` 100 or more: 131 passes as 130 does | unchanged |
@@ -3327,13 +3326,49 @@ R_VTOP`: it let through four stuck-bit faults, below.)
 - **Room:** stage A's RAM code 4,486 -> 4,525 bytes (stage A's banks
   7-9, 110 -> 71 free before the font), the chips' bank 6,459 -> 6,430.
 
+#### The page's rows (row.asm)
+
+The one-page plan (`docs/superpowers/plans/2026-12-24-one-page.md`): the dead
+test is one page, a line a part. `rows.txt` is its table; `row.asm` is its one
+engine, assembled once a row (`ROW`, bank `ROWB` + the row). A row's bank
+tests its part (`RT_<row>`, a macro that ends with the result's number,
+`RS_*`, in Y), sends its line on the serial console, shows it in its own place
+on the page for 3 s (180 frames: 3.6 s on PAL), says it on the TV and again on
+the console speaker, and goes on to the next bank. So far the PIA's, ANTIC's,
+GTIA's and POKEY's rows have tests; another's bank goes straight on. They run
+at the start of every round, before the RAM test (`main.asm`'s `rd_go`; the
+last comes back at phase 2, `ph_2`).
+
+- **No RAM.** S = $80 | r, the result, for the whole row; Y = the row, the
+  pass and the place in the phrase while a word plays; nothing else is kept,
+  and nothing in the PIA. Until a store is chosen (Task 6) every line is the
+  no-store page's: its names, its one line, `FAULT: RAM`, `NO GO ON: BANK 1
+  BAD`, on a good machine too.
+- **The picture.** The names' page is a display list ANTIC runs by itself, one
+  for each machine; each frame the CPU turns ANTIC to the result's line in the
+  row above it and back in it.
+- **The machine** (`MACH`) is told from the OS's own bytes, with no PIA: bit 5
+  of the NMI vector's high byte, and for the four 400/800 OSes made for an
+  XL/XE the NOPs at $E6E7. Tried on every OS in `roms.txt`.
+- **ANTIC bad: words alone.** Each row asks for itself. "ANTIC out" is the
+  fault core's, or an ANTIC that makes the CPU's clock and answers no read; a
+  pulled ANTIC stops the CPU, on an XL/XE too, and the cartridge never runs.
+- **The PIA** (`RT_PIA`): `P_PIAF`; a wrong read that is no select line's is
+  NOT THERE where $D303 varies or reads $FF or $D3, a bus with nothing on it,
+  else REGISTERS.
+- **Checks:** `op-{800,xl}-{pia,antic,gtia,pokey,good}-line*`, each a whole
+  round of rows: the page, the colours, the words on each output, the serial
+  line, all from `mkrows.py`; `op-rowkey` (a key ends a row's words on both
+  outputs); `op-row-regs` (no RAM, no stack); `op-word-regs`.
+
 #### The ROM phase (8 Mbit, no RAM)
 
 Design: `docs/superpowers/specs/2026-11-24-rom-id-design.md` (and its "As
 built" note); plan: `docs/superpowers/plans/2026-11-24-rom-id.md`. With
 no RAM anywhere (DDRA, DDRB and S all nonzero) the show bank, after the
 spoken fault, goes to `rid_go`. The ROM
-phase is a list of turns, each one region of the OS ROM or one chip: its
+phase is a list of turns, each one region of the OS ROM (the chips' turns
+went with the one-page plan's Task 3: [the page's rows](#the-pages-rows-rowasm)): its
 line in row 9 for ~1.5 s, then spoken (the screen off), then the line
 again for ~3 s (the hold); after the last turn, the next round (`RIDEND`:
 `DEADBK`'s `round`, the RAM test again, then the console bank and the show
@@ -3411,16 +3446,13 @@ before the hold).
   `UNKNOWN`); in the simulator's default reads it did not show.
 - **The turns** (`build.py`'s `RIDTURNS`; `T_<T>` their numbers): XL/XE
   `XC0 XD8 XE0 XF0` (turns 0-3: a turn's number goes in two bits of Y),
-  400/800 `OD8 OE0 OF0`, then on both `ANT GTI POK PIA`.
+  400/800 `OD8 OE0 OF0`.
 - **Each turn's table.** Turn T's lines r = 0, 1, ... are
   `romtext.txt`'s `R<T> L<r>` (`mkromid.py`; `romidsym.asm` numbers them,
   `RT_<T>_*`): a ROM turn's candidates k, Atari first (`PASS`, then
   `NOT ATARI`), then `UNKNOWN`, `NOT THERE`, `UNSTABLE`, `BAD BIT 0`-`7`,
   and on OE0/OF0 `WRONG SET` per Atari set and `SWAP` per candidate of
-  the other socket; a chip turn's `OK`, `BAD` (GTIA also `--`, the PIA
-  also `BAD: REGISTER SELECT`: see [The PIA's check](#the-dead-test);
-  POKEY's `OK`, `BAD: NOT THERE` and a line for each set of its parts:
-  [POKEY's parts named](#pokeys-parts-named)). Each
+  the other socket. Each
   display bank holds its own turn's lines, `rtfl`/`rtfh` (row 9's
   fragment by r) and its phrases' start (`build/rtext.asm`).
 - **A ROM turn's reads** (`romid/logic.asm`'s macros; p1 = the CRC-8 with
@@ -3457,8 +3489,7 @@ before the hold).
     on every region whose own reads say nothing more; no candidate:
     `UNKNOWN`.
 - **A display bank** (`romid/turn.asm`, one per turn, `RIDTURN`) is
-  entered with Y = r (a chip turn's with Y = 0: it runs its check first,
-  `romid/chips.asm`, v0.15's `chips.asm` in registers) and runs the frame
+  entered with Y = r and runs the frame
   kernel with line r in row 9 for ~1.5 s (`rid_sh`; POKEY's timers 1+2
   joined at 15 kHz, `T_SHOW`: `lineshow.asm`'s `KTIMER`; before the
   flow-first plan's Task 10, voices 3+4). Then `rd_v`, the voice probe,
@@ -4104,13 +4135,6 @@ before the hold).
     `pk-pokeydead-go`, `pk-late-pass-xl`; `deadtest.py`'s `outcycle()`.
     `--static`: the hand-over opened with POKEY's gate (until F14-2);
     `P_PIAF` three times in `SPKBK`.
-  - **POKEY's turn** (`romid/chips.asm`): `P_POKEY0` first (a miss is
-    `BAD: NOT THERE`: a varying bus passed the older check about one time
-    in two), then `P_TIMER`; then RANDOM; then timer 1 (STIMER before
-    IRQEN bit 0) against 256 turns of 13 cycles counted by the CPU, not
-    across two frames (p1's call P9); then `P_TIMER2`. Since the
-    specific-diagnoses plan's Task D2 every part is asked and the line
-    names them (see [POKEY's parts named](#pokeys-parts-named)).
   - A no-RAM round with everything good is 50.03 s on a 400/800 in the
     simulator (49.69 s before: each show waits for `P_FRAME` first).
   - Checks: `pl-pokeyat`, `-xl`, `-xe`, `pl-good`, `-xl`, `-turbo2`,
@@ -4120,7 +4144,7 @@ before the hold).
 - **The speech bank** (`romid/rspeak.asm`, `RIDSP`; the phrases are
   `build.py`'s `rid_speech_asm`, `build/rspeech.asm`). `rd_n` starts the
   phrase itself: its first word (bank `RIDW1`, entry `RIDW1I`: the
-  region's letter or the chip's name) with Y = `rtsp[r]`, the node after
+  region's letter) with Y = `rtsp[r]`, the node after
   it. A word bank hands Y back to the show bank, whose `spk_n` sends it on
   to the speech bank. There node Y from `RIDN0` (13) goes to bank
   `rsw[Y]`: a word (a word bank, `RIDWB` on: A = `rsn[Y]`, its entry
@@ -4131,8 +4155,7 @@ before the hold).
   `RIDEND` after the last; node 1, a key that stopped the word: PBCTL
   bit 1 cleared and `RIDGO`, the turns from the first. A phrase is the
   first word, then `pass`, `not_atari`, `wrong_set`, `swap`, `unknown`,
-  `not_there`, `unstable` or `bad bit d<n>` (a chip: `pass`, `bad`,
-  `skipped`; the PIA's `BAD: REGISTER SELECT`, `bad`); the names are on
+  `not_there`, `unstable` or `bad bit d<n>`; the names are on
   screen only.
 - **The node pages.** A word leaves only Y (the word player uses A and
   X), and the phrase must end knowing its turn and its line, so no two

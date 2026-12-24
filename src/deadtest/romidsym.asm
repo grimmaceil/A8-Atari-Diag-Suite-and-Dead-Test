@@ -6,11 +6,7 @@
 ; a ROM turn's candidates k = 0, 1, ... (Atari first: PASS, else NOT
 ; ATARI), then RT_<T>_UNK UNKNOWN, _NONE NOT THERE, _UNST UNSTABLE,
 ; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set
-; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:
-; _OK, _BAD, GTIA's _SKIP (--: ANTIC bad) and the PIA's _RS (BAD:
-; REGISTER SELECT: A0 or A1 not reaching it, its RS1 or RS0); POKEY's
-; _OK, _NONE (BAD: NOT THERE), _P<v> its parts value v's line and
-; _V<v> the line for every v, 0-15 (mkromid.py's pokey_text: Task D2).
+; k), _SWAP0 + k SWAP (the other socket's candidate k).
 ; RT_<T>_N: the count.
 RT_XC0_UNK	= 24
 RT_XC0_NONE	= 25
@@ -51,49 +47,6 @@ RT_OF0_BIT0	= 9
 RT_OF0_WSET0	= 17
 RT_OF0_SWAP0	= 21
 RT_OF0_N	= 27
-RT_ANT_OK	= 0
-RT_ANT_BAD	= 1
-RT_ANT_N	= 2
-RT_GTI_OK	= 0
-RT_GTI_BAD	= 1
-RT_GTI_SKIP	= 2
-RT_GTI_N	= 3
-RT_POK_OK	= 0
-RT_POK_NONE	= 1
-RT_POK_P01	= 2
-RT_POK_P02	= 3
-RT_POK_P03	= 4
-RT_POK_P04	= 5
-RT_POK_P05	= 6
-RT_POK_P06	= 7
-RT_POK_P07	= 8
-RT_POK_P08	= 9
-RT_POK_P09	= 10
-RT_POK_P10	= 11
-RT_POK_P11	= 12
-RT_POK_P12	= 13
-RT_POK_P14	= 14
-RT_POK_V00	= 0
-RT_POK_V01	= 2
-RT_POK_V02	= 3
-RT_POK_V03	= 4
-RT_POK_V04	= 5
-RT_POK_V05	= 6
-RT_POK_V06	= 7
-RT_POK_V07	= 8
-RT_POK_V08	= 9
-RT_POK_V09	= 10
-RT_POK_V10	= 11
-RT_POK_V11	= 12
-RT_POK_V12	= 13
-RT_POK_V13	= 1
-RT_POK_V14	= 14
-RT_POK_V15	= 1
-RT_POK_N	= 15
-RT_PIA_OK	= 0
-RT_PIA_BAD	= 1
-RT_PIA_RS	= 2
-RT_PIA_N	= 3
 
 ; p1 of each region with no chip there (a floating bus: each byte its
 ; address's high byte): NOT THERE

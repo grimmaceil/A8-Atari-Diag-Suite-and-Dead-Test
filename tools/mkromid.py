@@ -41,12 +41,10 @@ The ROM phase's CRC-8s read each region in the ROM's own byte order: p1 =
 CRC-8/SMBUS (polynomial $07, init 0, check $F4), p2 = polynomial $1D (init
 0, check $37); crc = table[crc EOR byte]. Its turns: XL/XE XC0, XD8, XE0,
 XF0 (one 16K chip, regions $C000, $D800, $E000, $F000), 400/800 OD8, OE0,
-OF0 (three chips), then ANT, GTI, POK, PIA (the other chips). Turn T's lines
+OF0 (three chips). Turn T's lines
 r = 0, 1, ...: a ROM turn's candidates k (Atari first), then UNKNOWN, NOT
 THERE, UNSTABLE, BAD BIT 0-7, and on OE0 and OF0 WRONG SET per Atari set and
-SWAP per candidate of the other socket; a chip turn's OK, BAD, then GTIA's --
-and the PIA's BAD: REGISTER SELECT (CHIP_TURNS); POKEY's OK, BAD: NOT THERE,
-then a line for each of its parts values (pokey_text: Task D2).
+SWAP per candidate of the other socket.
 
 The machine test (romid/logic.asm's RMKEY) reads $F000-$F7FF (MACH), the
 half of the $F000 chip every 400/800 start runs in: its (p1, p2) in rm_8,
@@ -140,21 +138,6 @@ def pokey_words(v):
         return ['random']
     tw = ['timer'] + ts[:-1] + (['and'] if len(ts) > 1 else []) + ts[-1:]
     return ['random'] + (['and'] if len(ts) == 1 else []) + tw if v & 1 else tw
-
-
-def pokey_results():
-    """POKEY's turn's lines' results, in r's order: OK, NOT THERE, then each
-    parts value 1-15 that isn't out, by value."""
-    return ('OK', POK_NONE) + tuple(pokey_text(v) for v in range(1, 16) if not pokey_out(v))
-
-
-CHIP_TURNS = (('ANT', 'ANTIC', ('OK', 'BAD')), ('GTI', 'GTIA', ('OK', 'BAD', '--')),
-              ('POK', 'POKEY', pokey_results()),
-              ('PIA', 'PIA', ('OK', 'BAD', 'BAD: REGISTER SELECT')))
-CHIP_SYM = {'OK': 'OK', 'BAD': 'BAD', '--': 'SKIP',   # '--': GTIA when ANTIC is bad
-            'BAD: REGISTER SELECT': 'RS',            # A0 or A1 not reaching the PIA
-            POK_NONE: 'NONE',                        # POKEY not there (P_POKEYOUT's rule)
-            **{pokey_text(v): f'P{v:02d}' for v in range(1, 16) if not pokey_out(v)}}
 
 
 class Rom(NamedTuple):
@@ -381,13 +364,6 @@ def turns(roms):
     for t, r in O_TURNS:
         other = (OTHER[r], socks[OTHER[r]]) if r in OTHER else None
         out.append((t, *rom_turn(r, socks[r], other)))
-    for t, chip, results in CHIP_TURNS:
-        syms = {CHIP_SYM[res]: k for k, res in enumerate(results)}
-        if t == 'POK':                  # (by parts value v: romid/chips.asm's rtpok)
-            syms.update({f'V{v:02d}': syms['OK'] if not v else syms['NONE'] if pokey_out(v)
-                         else syms[f'P{v:02d}'] for v in range(16)})
-        syms['N'] = len(results)
-        out.append((t, [chipline(chip, res) for res in results], syms))
     return out
 
 
@@ -572,11 +548,7 @@ def romidsym_asm(roms):
          "; a ROM turn's candidates k = 0, 1, ... (Atari first: PASS, else NOT",
          '; ATARI), then RT_<T>_UNK UNKNOWN, _NONE NOT THERE, _UNST UNSTABLE,',
          '; _BIT0 + n BAD BIT n; on OE0 and OF0 _WSET0 + k WRONG SET (Atari set',
-         "; k), _SWAP0 + k SWAP (the other socket's candidate k). A chip turn's:",
-         "; _OK, _BAD, GTIA's _SKIP (--: ANTIC bad) and the PIA's _RS (BAD:",
-         '; REGISTER SELECT: A0 or A1 not reaching it, its RS1 or RS0); POKEY\'s',
-         '; _OK, _NONE (BAD: NOT THERE), _P<v> its parts value v\'s line and',
-         '; _V<v> the line for every v, 0-15 (mkromid.py\'s pokey_text: Task D2).',
+         "; k), _SWAP0 + k SWAP (the other socket's candidate k).",
          '; RT_<T>_N: the count.']
     for t, lines, syms in turns(roms):
         L += [f'RT_{t}_{s}\t= {v}' for s, v in syms.items()]

@@ -416,8 +416,7 @@ sq_rd	ldx #DEADBK
 ; sq_eo: the code over (its three pauses in it): the ROM phase's turns, the
 ; bad-PIA round's (SPKNPBK, NOPIA: the flow-first plan's Task 8) always,
 ; with no probe: its RIDGO sets no PIA flag (romid/common.asm), and no turn
-; speaks with the PIA bad (romid/turn.asm's rd_v; the PIA's turn hands its
-; phrase to NOPIABK). (SPKBK's: SPKBK2's sq_eo, its P_PIAF first.)
+; speaks with the PIA bad (romid/turn.asm's rd_v). (SPKBK's: SPKBK2's sq_eo, its P_PIAF first.)
 sq_eo
 rid_go	RIDGO
 	.else

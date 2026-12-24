@@ -41,7 +41,6 @@ unknown: unknown
 unstable: unstable
 swap: swapped
 wrong_set: wrong set
-skipped: not checked
 # over-voltage (several unrelated parts bad at once): spoken first, before
 # the tune, every round, and no key stops it (build.py's NOKEY_WORDS)
 check_supply: check the power supply

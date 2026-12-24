@@ -1,6 +1,6 @@
 ; The ROM phase's key reader's bank (romid/common.asm; build.py's RIDKEYS,
 ; RIDKB; the three-ways plan's Task 5): what a turn's kernel show reads
-; after each frame, for all eleven turns, in one bank (a bank move, as the
+; after each frame, for all seven turns, in one bank (a bank move, as the
 ; go bank took the ROM turns' first steps, BB2: the XL/XE display banks are
 ; at their floor, and the three ways' reader and its rows 22 and 23 are
 ; more than the one key, START and fire they had). A turn's display bank
@@ -85,11 +85,7 @@ rk_go	RKPICK XC0
 	RKPICK XF0
 	RKPICK OD8
 	RKPICK OE0
-	RKPICK OF0
-	RKPICK ANT
-	RKPICK GTI
-	RKPICK POK
-	jmp rk_PIA		; (A comes from a constant in ROM, a display bank's
+	jmp rk_OF0		; (A comes from a constant in ROM, a display bank's
 				; RIDTURN: no other number is sent)
 rk_gon	GOON
 rk_end	RIDEND
@@ -110,10 +106,6 @@ rk_XF0	TKEYS RIDTB_XF0
 rk_OD8	TKEYS RIDTB_OD8
 rk_OE0	TKEYS RIDTB_OE0
 rk_OF0	TKEYS RIDTB_OF0
-rk_ANT	TKEYS RIDTB_ANT
-rk_GTI	TKEYS RIDTB_GTI
-rk_POK	TKEYS RIDTB_POK
-rk_PIA	TKEYS RIDTB_PIA
 RK_X				; (build.py: the room left)
 	.if *>$BF00
 	.error "the reader's bank: past $BEFF (a dead bank's code: mkcar.py's CODEMAX)"
