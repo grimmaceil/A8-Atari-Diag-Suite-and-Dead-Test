@@ -4240,16 +4240,16 @@ bit 4, the page), and with the RAM good PACTL bit 1 is the show bank's
 - **`R_TPG`** (`$0400+$434`, bank 1's page; `ramcode.asm`'s work map,
   `framemac.asm`): with bank 1 proved (S 0) a turn's phrase keeps its
   state there and never in the PIA: 0 no turn's phrase in flight, 1-4 its
-  node page + 1. One byte is the flag and the page, so no walker asks the
-  PIA with the RAM good: the PIA out, its direction registers reading $FF,
+  node page + 1. One byte is the flag and the page, so no walker needs
+  the PIA for it with the RAM good: the PIA out, its direction registers reading $FF,
   A0 or A1 not reaching it, POKEY out with the PIA good (T12-2
   overturned), and both out, are one piece of code. It is RAM this round's
   test proved, the rule `R_ROMBAD` bit 5, `R_STUCK` and `R_PLAYS` keep
   (F5), read and written only behind a `TSX` and its branch.
   - set: the turn's display bank as its phrase starts (`turn.asm`'s
     `rd_vf`: `RIDPG` + 1, then `rd_ns`, the first word);
-  - read: the show bank's `spk_n` (`sp_m`, before its probe: a turn's node,
-    or a key's node 1, on to the speech bank), the speech bank's `rv_pg`
+  - read: the show bank's `spk_n` (`sp_m`; at `sp_w` a turn's node, or a
+    key's node 1, on to the speech bank), the speech bank's `rv_pg`
     (`rv_r`: the page), `SPKBK2`'s `sw_w` (`sw_m`, `sw_rm`: the page, on
     the speaker's pass);
   - cleared: the hold (`rid_hd`), a key that stopped a word (`rv_k`: then
@@ -4257,6 +4257,14 @@ bit 4, the page), and with the RAM good PACTL bit 1 is the show bank's
     and each round `SPKBK2`'s `s2_hd` (every round with bank 1 proved
     passes it before any phrase; the RAM test leaves its last pattern in
     the byte).
+- **Inputs during a turn's words**, bank 1 proved (fix round 1, ruling
+  T2-4): between two words a turn's node passes the look a fault's phrase
+  has (`sp_sr`, `sw_sr`): START behind `P_GTIA`, a stick's right behind
+  `P_PIAF` (failing: START alone, `sp_sc`, `sw_sc`; the phrase goes on),
+  less what was held at the round's start (`R_STUCK`, `R_STKM`). PACTL
+  bit 1 isn't asked: a line down and not masked was pressed since. A key
+  held at the round's start that stops a word (stuck, or chattering) is no
+  press either: `rv_k` goes to the next round (`RIDEND`).
 - **Bank 1 not proved**: the PIA's bits, as hardware-tested, behind
   `P_PIAF` (`rd_vg`, `rd_n`). With S not 0 PACTL bit 1 is never "START
   released" (the show bank's `tick` sets Y bit 7 behind `RAMOK` alone, and
@@ -4301,9 +4309,13 @@ bit 4, the page), and with the RAM good PACTL bit 1 is the show bank's
   words right after it shows, each phrase on POKEY then the speaker,
   `at_talks`), `at-round-piadead`, `-xl`, `at-key-turn`, `at-key-space`,
   `at-mark-clean`, `at-b1bad-nopokey`, `-xl`, `at-np-results`, `-xl`,
-  `at-t2dead`, `-xl`, `-noram`, `-ov`; all RED on v0.16.29.
+  `at-t2dead`, `-xl`, `-noram`, `-ov`; all RED on v0.16.29. Fix round 1:
+  `at-start`, `at-start-spk`, `at-start-nopokey`, `at-right-nopokey`,
+  `at-right2-nopokey` (a 0.5 s tap in a word goes on), `at-heldkey-space`,
+  `at-heldkey-t`, `at-held-start`, `at-held-nopokey` (held is no press),
+  each with its `-xl`, and `at-key-turn-xl`, `at-key-space-xl`.
   `--static`: `static_rid` checks `R_TPG`'s sites byte for byte (the S 0 side of a `TSX`, which its walk never takes),
-  `static_spkbk2` names its `STA` and `LDX`, the PIA write table's W17 is
+  `static_spkbk2` names its `STA`, `LDA`s and `LDX`, the PIA write table's W17 is
   at `rh_p`.
 
 ### The ROM map

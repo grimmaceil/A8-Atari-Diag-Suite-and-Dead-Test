@@ -634,8 +634,9 @@ sw_sw	lda nwidx,y		; node Y's word: its entry + $80 (the speaker's),
 ; then the show bank's over-voltage line (SN_OV: sw_ov); in the ROM phase
 ; with bank 1 not proved (PACTL bit 1 set) a turn's (the speech bank's
 ; pages, by the PIA's two bits: romid/rspeak.asm's rv_pg); else the show
-; bank's own. And first of all with bank 1 proved a turn's by its mark
-; (R_TPG, the page + 1: ruling T12-6, task AT1), no PIA asked: sw_rm.
+; bank's own. With bank 1 proved a turn's by its mark (R_TPG, the page + 1:
+; ruling T12-6, task AT1), the probe asked for the sticks' look alone (sw_s;
+; failing, START's alone: sw_f), then its next node: sw_rm.
 sw_w	cpy #NPNODE
 	bcc sw_m
 	cpy #SN_GO
@@ -659,14 +660,18 @@ sw_nx	ldx #NOPIABK
 	jmp XBANK
 sw_m	B1MASK
 	bne sw_p
-	ldx R_TPG		; a turn's (its mark: T12-6)
-	beq sw_mm
-	jmp sw_rm
-sw_mm	lda $0400+$413		; (R_ROMBAD)
+	lda R_TPG		; a turn's (its mark: T12-6)
+	bne sw_p
+	lda $0400+$413		; (R_ROMBAD)
 	and #$20
 	bne sw_n
 sw_p	P_PIAF sw_pg,sw_f,sw_f
-sw_f	ldy #0
+sw_f	tsx			; failing: a turn's by its mark, START's look alone
+	bne sw_f0
+	lda R_TPG
+	beq sw_f0
+	jmp sw_sc
+sw_f0	ldy #0
 	ldx #NOPIABK
 	jmp XBANK
 ; sw_ov: the show bank's over-voltage line is over on both: POKEY's timer
@@ -683,10 +688,11 @@ sw_ov	P_TIMER sw_ot
 	jmp sw_bk
 sw_ot	ldy #0
 	jmp spkf
-sw_r	lda PACTL		; (bank 1 not proved: the ROM phase's flag)
-	and #2
+sw_r	tsx			; bank 1 proved: the look (sw_s to sw_t)
 	beq sw_s
-	B1MASK
+	lda PACTL		; not proved: the ROM phase's flag, a turn's or the
+	and #2			; show bank's own, no look (nothing goes on)
+	beq sw_t1
 	bne sw_rp
 ; The show bank's own phrase: START or a stick's right between its words on
 ; the speaker, as between its words on POKEY (show.asm's spk_n, the same
@@ -695,12 +701,13 @@ sw_r	lda PACTL		; (bank 1 not proved: the ROM phase's flag)
 ; since the round began (PACTL bit 1, spkf's flag) and bank 1 proved, a
 ; stick's right (the probe passed above, sw_p) or, GTIA's port answering,
 ; START: on, by the show bank's spk_n with SN_GO (its hand-over; this bank
-; has none, ruling R52).
-sw_s	lda PACTL
+; has none, ruling R52). The same in a turn's phrase with bank 1 proved, no
+; flag asked (show.asm's sp_sr; task AT1's fix round 1).
+sw_s	lda R_TPG
+	bne sw_sr
+	lda PACTL
 	and #2
 	beq sw_t
-	tsx
-	bne sw_t
 sw_sr	lda PACTL		; the sticks (port A; a held stick's lines up)
 	ora #4
 	sta PACTL
@@ -714,7 +721,7 @@ sw_sr	lda PACTL		; the sticks (port A; a held stick's lines up)
 	and #$88		; right's lines
 	eor #$88
 	bne sw_on
-	lda R_STUCK		; (a console key held at the round's start: START
+sw_sc	lda R_STUCK		; (a console key held at the round's start: START
 	and #STK_CON		; not read)
 	bne sw_t
 	P_GTIA sw_t
@@ -724,7 +731,9 @@ sw_sr	lda PACTL		; the sticks (port A; a held stick's lines up)
 sw_on	ldy #SN_GO
 	ldx #DEADBK+1
 	jmp XBANK
-sw_t	ldx nword,y		; its word, or the phrase is over: the show bank's
+sw_t	ldx R_TPG		; no press: a turn's node (its mark)
+	bne sw_rm
+sw_t1	ldx nword,y		; its word, or the phrase is over: the show bank's
 	beq sw_e		; spdone (main.asm's phase 0)
 	jmp sw_sw
 sw_e	lda #SPK_E

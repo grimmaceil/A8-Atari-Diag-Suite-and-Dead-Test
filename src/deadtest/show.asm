@@ -635,9 +635,11 @@ sd_f	tya
 ; came, its spk_n there (no flag kept in the PIA, none read from it: F5);
 ; since Task 9's fix round 2 that with bank 1 proved alone, and with it not
 ; proved this bank's phrase is dropped, NOPIABK from its round's start
-; (sp_nf). A turn speaks only after the probe passed (romid/turn.asm's
-; rd_v); one whose PIA fails between its words goes the same way (its node
-; is no NOPIABK node). (NOPIABK's own spk_n: no probe,
+; (sp_nf). A turn with bank 1 not proved speaks only after the probe
+; passed (romid/turn.asm's rd_vg); one whose PIA fails between its words
+; goes the same way (its node is no NOPIABK node). One with bank 1 proved
+; (its mark) asks the probe for the sticks alone (sp_sr): failing, START is
+; still read and its phrase goes on. (NOPIABK's own spk_n: no probe,
 ; no ROM phase's node.) Before the probe (Task 9's fix round 2): NOPIABK's
 ; own words and, with bank 1 proved, any word after its mark go back to it
 ; with no probe (sp_n0 below): an intermittent PIA would pass the probe.
@@ -694,18 +696,16 @@ sp_o1
 sp_np	ldx #NOPIABK
 	jmp XBANK
 sp_nf	B1MASK
-	beq sp_np
-	ldy #0
+	bne sp_n0p
+	lda R_TPG		; a turn's phrase, the PIA bad: START's look alone,
+	beq sp_np		; then its next word (sp_w)
+	jmp sp_sc
+sp_n0p	ldy #0
 	beq sp_np		; (always: Y 0)
 sp_m	B1MASK
 	bne sp_p
-	.ifdef ROMID
 	lda R_TPG		; a turn's node, or the key's node 1 that stopped
-	beq sp_mm		; its word (its mark: T12-6): the speech bank, no
-	ldx #RIDSP		; probe, no PIA flag
-	jmp XBANK
-sp_mm
-	.endif
+	bne sp_p		; its word (its mark: T12-6): the look first
 	lda $0400+$413
 	and #$20
 	bne sp_np
@@ -734,14 +734,19 @@ sp_v	RIDPG0			; (not the ROM phase, or no more: its node page,
 ; probe passed above, sp_p; a held stick's lines up, R_STKM) or, GTIA's
 ; console port answering (P_GTIA), START: on (handover; before, by node 1
 ; and spdone, as a key's stop). One held from before the round's sample
-; lets the phrase play. (NOPIABK keeps no such flag, F5: there they wait for
-; the phrase's end; a pass's phrase has none either: the next press goes
-; on.)
+; lets the phrase play. The same in a turn's phrase with bank 1 proved
+; (R_TPG; task AT1's fix round 1, T2-4: a tap there was lost), where the
+; flag isn't asked: a line down is a press since the round's start, one held
+; from before it is masked here. Its PIA bad: START alone (sp_nf). (NOPIABK
+; keeps no such flag, F5: there they wait for the phrase's end; a pass's
+; phrase has none either: the next press goes on.)
+	tsx			; (RAMOK, as bit 1's Y bit 7 had)
+	bne sp_w
+	lda R_TPG		; (a turn's: no flag asked)
+	bne sp_sr
 	lda PACTL
 	and #2
 	beq sp_w
-	tsx			; (RAMOK, as bit 1's Y bit 7 had)
-	bne sp_w
 sp_sr	lda PACTL		; the sticks (port A)
 	ora #4
 	sta PACTL
@@ -755,7 +760,7 @@ sp_sr	lda PACTL		; the sticks (port A)
 	and #$88		; right's lines
 	eor #$88
 	bne sp_st
-	lda R_STUCK		; a console key held at the round's start (R_STUCK:
+sp_sc	lda R_STUCK		; a console key held at the round's start (R_STUCK:
 	and #STK_CON		; the flow-first plan's Task 14): START not read
 	bne sp_w
 	P_GTIA sp_w
@@ -763,7 +768,13 @@ sp_sr	lda PACTL		; the sticks (port A)
 	lsr
 	bcs sp_w
 sp_st	jmp handover
-sp_w
+sp_w	tsx			; no press: a turn's node (its mark) on to the
+	bne sp_x		; speech bank
+	lda R_TPG
+	beq sp_x
+	ldx #RIDSP
+	jmp XBANK
+sp_x
 	.endif
 	cpy #1
 	beq spdone
