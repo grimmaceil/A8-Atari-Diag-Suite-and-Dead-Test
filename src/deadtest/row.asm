@@ -4,23 +4,33 @@
 ; say it on the TV (POKEY) and then on the console speaker, and go on to the
 ; next row's bank. No RAM, no stack, nothing kept in the PIA or in POKEY.
 ;
+; A row's test ends with the line's index in the row's own table (Y) and the part
+; that has it (X: 0, but for a RAM row, whose 256 lines take three banks). That
+; bank, this source with PART, shows the line by the index, and only then does the
+; table's r take the index's place, for the words (ruling OP-11). One way, every
+; row: a chip's index is its r, a RAM row's the mask of its bad bits (RPART).
+;
 ; What is kept, across the banks too:
-;   S   $80 | r, r the row's result (rows.asm's RS_*): no store. (0, 1, 2, a
-;       store in bank 1, 2, 3: Task 6.) No stack while S is a value: no JSR,
-;       IRQs and NMIs off (main.asm's round).
-;   Y   while the words play: the row << 4, the pass << 3 (0 the TV, 1 the
-;       speaker), the place in the phrase. Free else: the row is the bank's
-;       own number, so Y is made again from it.
+;   S   while the line shows, its index; then $80 | r, r the row's result
+;       (rows.asm's RS_*): no store. (0, 1, 2, a store in bank 1, 2, 3: Task 6.)
+;       No stack while S is a value: no JSR, IRQs and NMIs off (main.asm's round).
+;   Y   while the line shows, its frames; while the words play the row << 4, the
+;       pass << 3 (0 the TV, 1 the speaker), the place in the phrase. Free else:
+;       the row is the bank's own number, so Y is made again from it.
 ;   A, X free: the word player has them.
 ; Entered at $A003 alone, by XBANK, with A what to do (RA_*):
 ;   RA_TEST the row from its start; X, Y and S anything
+;   RA_LINE (any part) show the line Y is the index of; X and S anything
+;   RA_SAY  the line has been shown: its words, S $80 | r
 ;   RA_WORD a word is over (speak.asm's sp_back), Y and S as they went out
 ; It leaves by RA_TEST to bank ROWB + ROW + 1; the last row, back to the
 ; first dead bank (phase 2: main.asm). It expects the chips as round sets
 ; them: CHBASE (FONTAT, the same in every bank), CHACTL 2, COLPF1.
 ;
-; To add a row: its test, RT_<row>, a macro that ends with Y = its RS_*; it may
-; use A, X, Y and the chips, and puts back what the page needs (GRAFP0 0).
+; To add a row: its test, .macro RT_<row>, here; nothing else names it (build.py's
+; ROWS_BUILT reads this file; its crumb, lines, words and machine are rows.asm's). It
+; ends with X and Y as above; it may use A, X, Y and the chips, and puts back what
+; the page needs (GRAFP0 0).
 	icl '../common/hw.asm'
 	icl '../../build/signals.asm'	; (CRUMB_<PART>)
 	icl '../../build/ridbanks.asm'	; (ROWB, WORDB, DEADBK's phase)
@@ -33,8 +43,11 @@ DDRA	= $D300
 DDRB	= $D301
 GRAFP0	= $D00D
 HITCLR	= $D01E
+M0PF	= $D000
 P0PF	= $D004
 RA_TEST	= 0
+RA_LINE	= 1
+RA_SAY	= 2
 RA_WORD	= 3			; (speak.asm's)
 LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
 
@@ -44,29 +57,34 @@ LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
 	jmp r_go
 	rts			; $A006: the OS's init
 
-r_lines				; the row's lines, then their fragments, rl_dl
-ROWNAMES = 1			; (and the page's names: nb_*)
-	icl '../../build/rows.asm'
-
 ; A row without its test yet (the RAM's: Task 4; the OS's: Task 5): on to the
 ; next. A as it came.
-	.if [ROW>ROW_PIA] .and [ROW<ROW_ANTIC]
+	.if BUILT=0
 r_go	ldx #ROWB+ROW+1
 	jmp XBANK
 	.else
+r_lines				; the part's lines and their tables, rl_*
+ROWNAMES = 1			; (and the page's names: nb_*)
+	icl '../../build/rows.asm'
 
 ; The page's display list, one for each machine (they differ in the title and
 ; the OS rows' names): every row its name, this row's too, so ANTIC draws a
 ; whole page by itself, and the CPU turns it aside for this row alone (rs_f).
 ; dr*: the rest, from the row after this one. Text pointers are given where a
-; block starts and at dr*. The 400/800's list is 64 bytes after the XL/XE's.
+; block starts and at dr*. The 400/800's list is 64 bytes after the XL/XE's, both in
+; one page (PAGEDL adds to the low byte alone).
 ; RDL from, to, os: the list's rows from-to, a pointer at the first and at each
-; block's (the names' rows 1-8, 9-11, 12-23), os the machine's rows 9-11.
+; block's (the names' rows 1-8, 9-11, 12-14, 22-23; 15-21 are all row 2, blank), os
+; the machine's rows 9-11.
 .macro RDL
 	.rept :2-:1+1
-	.if .r=0 .or :1+.r=9 .or :1+.r=12
+	.if .r=0 .or :1+.r=9 .or :1+.r=12 .or [[:1+.r>14] .and [:1+.r<23]]
 	dta $42
-	.if :1+.r<9
+	.if [:1+.r>14] .and [:1+.r<22]
+	dta a(nb_1+40)
+	.elseif :1+.r>21
+	dta a(nb_22+40*[:1+.r-22])
+	.elseif :1+.r<9
 	dta a(nb_1+40*[:1+.r-1])
 	.elseif :1+.r<12
 	dta a(:3+40*[:1+.r-9])
@@ -78,18 +96,39 @@ r_go	ldx #ROWB+ROW+1
 	.endif
 	.endr
 .endm
-	.align $80
+	.if [*&$FF]>$80
+	.align $100
+	.endif
 dlx	dta $70,$70,$70,$42,a(nb_tx)
 	RDL 1,RLINE,nb_ox
 drx	RDL [RLINE+1],23,nb_ox
 	dta $41,a(dlx)
-	.align $40
+	:[dlx+$40-*] dta 0
 dl8	dta $70,$70,$70,$42,a(nb_t8)
 	RDL 1,RLINE,nb_o8
 dr8	RDL [RLINE+1],23,nb_o8
 	dta $41,a(dl8)
 	.if dl8<>dlx+$40
 	.error "row.asm: the two lists are not 64 bytes apart"
+	.endif
+	.if ROW=ROW_ANTIC	; the page with ANTIC's bad line in it (rs_v)
+	.if [*&$FF]>$80
+	.align $100
+	.endif
+dvx	dta $70,$70,$70,$42,a(nb_tx)
+	RDL 1,RLINE-1,nb_ox
+	dta $42,a(rl_30)
+	RDL [RLINE+1],23,nb_ox
+	dta $41,a(dvx)
+	:[dvx+$40-*] dta 0
+dv8	dta $70,$70,$70,$42,a(nb_t8)
+	RDL 1,RLINE-1,nb_o8
+	dta $42,a(rl_30)
+	RDL [RLINE+1],23,nb_o8
+	dta $41,a(dv8)
+	.if [dv8<>dvx+$40] .or [RS_ANTIC_VCOUNT<>30]
+	.error "row.asm: the ANTIC row's own lists"
+	.endif
 	.endif
 
 ; MACH: the machine: A = 0 an XL/XE, $40 a 400/800 (the lists' distance), Z by
@@ -173,25 +212,31 @@ an_ok
 ; RT_PIA: probe.asm's P_PIAF: $D301 alone given $04 and $00 and read back, $D303
 ; and $D300 read for a select line's signatures: writes that can't move an XL/XE's
 ; memory, wherever a stuck select lands them. A wrong read that is neither
-; signature: there at all? An empty bus varies (PBCTL's bits 0-5 on 17 reads;
-; 6-7 are its IRQ flags), or it reads $FF (an XL/XE's) or $D3, the address's
-; high byte (a 400/800's): a PIA that answers has just been written $00 or $04.
+; signature: there at all? An empty bus varies (PBCTL's bits 0-5: 8 pairs of reads
+; or more of 16 differ; a PIA with a poor contact has a few: REGISTERS; bits 6-7 are
+; its IRQ flags), or it reads $FF (an XL/XE's) or $D3, the address's high byte (a
+; 400/800's): a PIA that answers has just been written $00 or $04.
 .macro RT_PIA
 	P_PIAF pi_x,pi_x,pi_b,RS_OK,RS_PIA_SELECT,RS_PIA_REGS
 pi_b	ldx #16
+	ldy #0
 pi_1	lda PBCTL
 	eor PBCTL
 	and #$3F
-	bne pi_n
-	dex
+	beq pi_2
+	iny
+pi_2	dex
 	bne pi_1
+	cpy #8
+	bcs pi_n
+	ldy #RS_PIA_REGS
 	lda PBCTL
 	cmp #$FF
 	beq pi_n
 	cmp #$D3
 	bne pi_x
 pi_n	ldy #RS_PIA_GONE
-pi_x
+pi_x	ldx #0
 .endm
 
 ; RT_ANTIC: VCOUNT alone: it reaches the frame's top and wraps.
@@ -200,7 +245,7 @@ pi_x
 	ldy #RS_OK
 	beq at_x		; (always)
 at_b	ldy #RS_ANTIC_VCOUNT
-at_x
+at_x	ldx #0
 .endm
 
 ; WAITFR n: n frames (VCOUNT through 0 n times), VCOUNT read every second line,
@@ -229,8 +274,20 @@ wf_e	dex
 ; RT_GTIA: its PAL flag agrees with the frame ANTIC makes (VCOUNT's top), and
 ; player 0 over the page's names (HPOS 100 is column 13: the title's and the
 ; keys' letters) sets its playfield collision, which HITCLR clears. Both need
-; ANTIC: with it bad GTIA isn't judged.
+; ANTIC: with it bad GTIA isn't judged. First, with no ANTIC in it: is it there? The
+; collision registers' bits 4-7 always read 0 (the Altirra manual), and no bus
+; without a GTIA gives that four times running: an XL/XE's reads $FF, a 400/800's
+; $D0 or anything.
 .macro RT_GTIA
+	ldx #4
+gt_t	lda P0PF
+	ora M0PF
+	and #$F0
+	beq gt_u
+	ldy #RS_GTIA_GONE
+	jmp gt_x
+gt_u	dex
+	bne gt_t
 	P_ANTIC gt_s
 	lda PAL
 	and #$0E
@@ -269,7 +326,7 @@ gt_c	PAGEDL dlx
 gt_b	ldy #RS_GTIA_COLL
 	lda #0
 	sta GRAFP0
-gt_x
+gt_x	ldx #0
 .endm
 
 ; RT_POKEY: by part, the parts in Y (1 RANDOM, 2 timer 1, 4 timer 2, 8 timers
@@ -331,71 +388,81 @@ r_pok	dta RS_OK,RS_POKEY_P01,RS_POKEY_P02,RS_POKEY_P03
 	dta RS_POKEY_P08,RS_POKEY_P09,RS_POKEY_P10,RS_POKEY_P11
 	dta RS_POKEY_P12,RS_POKEY_GONE,RS_POKEY_P14,RS_POKEY_GONE
 cp_nt	ldy #RS_POKEY_GONE
-cp_x
+cp_x	ldx #0
 .endm
 
-; The row. The border has the part's crumb while its test runs, so a machine
-; that stops shows where; black after it.
-r_go	cmp #RA_WORD
-	bne rt_0
+; RPART: A = the mask of a RAM row's bad bits (0 OK, 255 no RAM): X the part that has
+; its line, Y the line's index there. (Its other lines are part 0's: X 0, Y RX_*.)
+.macro RPART
+	ldx #0
+	cmp #RP_1
+	bcc rp_x
+	inx
+	sbc #RP_1		; (C set)
+	cmp #RP_2-RP_1
+	bcc rp_x
+	inx
+	sbc #RP_2-RP_1
+rp_x	tay
+.endm
+
+r_go
+	.if PART=0
+	tax
+	beq rt_0
+	dex
+	beq r_go1
+	dex
+	beq r_go2
 	jmp rw_b
-rt_0
-	.if ROW=ROW_PIA
-	lda #CRUMB_PIA
-	sta COLBK
-	RT_PIA
-	.elseif ROW=ROW_ANTIC
-	lda #CRUMB_ANTIC
-	sta COLBK
-	RT_ANTIC
-	.elseif ROW=ROW_GTIA
-	lda #CRUMB_GTIA
-	sta COLBK
-	RT_GTIA
-	.else
-	lda #CRUMB_POKEY
-	sta COLBK
-	RT_POKEY
+r_go1	jmp r_line
+r_go2	jmp rw_1
+
+; The row. One not on this machine's page (ROWOFF) goes on to the next. The border
+; has the part's crumb while its test runs, so a machine that stops shows where.
+rt_0	MACH
+	cmp #ROWOFF
+	bne rt_1
+	jmp rw_x
+rt_1	ROWTEST
+	lda r_part,x
+	tax
+	lda #RA_LINE
+	jmp XBANK
+r_part	dta ROWB+ROW		; the parts' banks
+	.rept ROWPARTS-1,#
+	dta ROWX+:1
+	.endr
 	.endif
-	tya			; r, with no store
-	ora #$80
+
+r_line	tya			; the line's index
 	tax
 	txs
 	lda #0
 	sta COLBK
 
 ; RSEND: the line out on the serial console, its 40 characters and CR LF (50 ms,
-; the screen off). Which line is known only by r, and with no RAM there is no
-; pointer: its page number picks one of a run of loops, one a page, X its place
-; there; a line that goes on in the next page runs on into the next loop. Y
-; counts. (SEROUT with POKEY out goes nowhere.)
+; the screen off). With no RAM there is no pointer: Y the line's page, asked for
+; every character (a line is in one page), X its place there, to the $FF after it.
+; (SEROUT with POKEY out goes nowhere.)
 	CONON
 	tsx
-	txa
-	asl
-	asl
+	ldy rl_pg,x
+	lda rl_lo,x
 	tax
-	ldy rl_dl+2,x
-	lda rl_dl+1,x
-	tax
-RSP	= [rl_dl-1]/256-r_lines/256	; (the lines' last page, from their first)
-	.rept RSP+1,#
-	cpy #r_lines/256+:1
-	bne *+7
-	ldy #40
-	jmp rc_:1
+rc_l	.rept [rl_end-1]/256-r_lines/256+1,#
+	cpy #:1
+	bne *+8
+	lda $100*:1+[r_lines&$FF00],x
+	jmp rc_c
 	.endr
-	.rept RSP+1,#
-rc_:1	lda $100*:1+[r_lines&$FF00],x
+rc_c	cmp #$FF
+	beq rc_x
 	clc
 	adc #$20		; (a screen code, 0-63, as ASCII)
 	CONBYTE
-	dey
-	bne *+5
-	jmp rc_x
 	inx
-	bne rc_:1
-	.endr
+	jmp rc_l
 rc_x	lda #13
 	CONBYTE
 	lda #10
@@ -403,12 +470,17 @@ rc_x	lda #13
 	CONOFF
 
 ; RSHOW: the line in its place on the page, LOOK frames. With ANTIC bad there is
-; no picture: words alone. (Asked here in every row, as nothing remembers it.)
+; no picture: words alone, but for ANTIC's own row (rs_v). (Asked here in every row,
+; as nothing remembers it.)
 ; A frame: the list set below the screen; row 1's colour; then in the row above
 ; this one's, on its second scan line, ANTIC's pointer to the result's line, and
 ; in this row, on its second, to the rest of the list. So ANTIC has read each
 ; row's instruction (its first scan line) before the pointer moves.
+	.if ROW=ROW_ANTIC
+	P_ANTIC rs_v
+	.else
 	P_ANTIC rs_x
+	.endif
 	ldy #LOOK
 rs_f	WAITVC 124
 	PAGEDL dlx
@@ -426,28 +498,22 @@ rs_f	WAITVC 124
 	WAITROW [RLINE-1]	; (brackets: the macro multiplies the text it is given)
 	.endif
 	sta WSYNC
-	tsx
-	txa			; ($80 | r) * 4: r's fragment, all in one page
+	tsx			; rl_dl + 4 * the index
+	txa
 	asl
 	asl
-	clc
-	adc #<rl_dl
 	sta DLISTL
-	lda #>rl_dl
+	txa
+	.rept 6
+	lsr
+	.endr
+	clc
+	adc #>rl_dl
 	sta DLISTH
 	WAITLAST RLINE
-	tsx			; the colour by r's size (rows.asm)
-	lda #RC_BAD
-	cpx #$80+RS_BAD
-	bcs rs_c
-	lda #RC_CANT
-	cpx #$80+RS_CANT
-	bcs rs_c
-	lda #RC_NONE
-	cpx #$80+RS_NONE
-	bcs rs_c
-	lda #RC_OK
-rs_c	sta WSYNC
+	tsx
+	lda rl_c,x
+	sta WSYNC
 	sta COLPF2
 	sta WSYNC
 	PAGEDL drx
@@ -457,12 +523,45 @@ rs_c	sta WSYNC
 	dey
 	beq rs_x
 	jmp rs_f
-rs_x
 
+; rs_v: VCOUNT bad says nothing of ANTIC's picture, but a page can't be turned aside
+; without it. ANTIC's own row has a list with its bad line in it, which ANTIC runs by
+; itself (no colours), so it is seen wherever ANTIC draws. About 3 s by the CPU's
+; count (2.2 with no ANTIC, which takes no cycles).
+	.if ROW=ROW_ANTIC
+rs_v	tsx
+	cpx #RS_ANTIC_VCOUNT	; (bad only now: words alone)
+	bne rs_x
+	PAGEDL dvx
+	lda #RC_TEXT
+	sta COLPF2
+	lda #$22
+	sta DMACTL
+	ldy #12
+	ldx #0
+	sec
+rs_w	lda #0
+	sbc #1
+	bne *-2
+	dex
+	bne rs_w
+	dey
+	bne rs_w
+	.endif
+rs_x	tsx			; shown: r for the words, in part 0
+	lda rl_r,x
+	ora #$80
+	tax
+	txs
+	ldx #ROWB+ROW
+	lda #RA_SAY
+	jmp XBANK
+
+	.if PART=0
 ; RSAY: the phrase (rows.asm's pw0, pw1 ...: a column a place, by r), on the TV,
 ; then again on the speaker, a word at a time: its number in A to the first word
 ; bank, which finds it and comes back here. The screen stays off in between.
-	ldy #ROW*16
+rw_1	ldy #ROW*16
 rw_0	tsx
 	lda pw0-$80,x
 rw_w	ldx #WORDB
@@ -489,7 +588,7 @@ rw_p	tya
 	ldy #ROW*16+8
 	bne rw_0		; (always)
 rw_x
-	.if ROW=ROW_POKEY
+	.if ROW=ROWN-1		; (the last)
 	ldx #DEADBK
 	ldy #2
 	.else
@@ -498,11 +597,16 @@ rw_x
 	.endif
 	jmp XBANK
 
-r_id	:256 dta #		; r_id[n] = n: a compare with Y
+	.endif
 
+r_end
 	.if *>FONTAT
 	.error "row.asm: the row's code runs into its font"
 	.endif
 	org FONTAT
 	ins '../../build/dtfont.bin'
+r_id	:256 dta #		; r_id[n] = n: a compare with Y
+	.if [r_id&$FF] .or [*>$BF00]
+	.error "row.asm: r_id"
+	.endif
 	.endif

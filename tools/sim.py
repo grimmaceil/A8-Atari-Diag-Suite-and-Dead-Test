@@ -783,6 +783,7 @@ class Atari:
         self.pal = pal
         self.frame_lines = 312 if pal else 262
         self.keys = keys         # [(start_line, end_line)] a key is held
+        self.kbagain = []        # lines at which a key still held is a press once more (kbscan)
         self.mpu = None
         self.events = []         # (line, reg, value)
         self.regs = {}
@@ -1182,6 +1183,15 @@ class Atari:
                     self.kbcode = v
         return out
 
+    def kbscan(self):
+        """SKCTL bit 1 back on: the key scan starts from its state 0, so a key still
+        held is found down and debounced again: KBCODE, and the keyboard's IRQ, up to
+        two scans (128 lines, 8 ms) later (the AHRM, SKCTL and the scan algorithm).
+        Off again before then, it isn't. (The first press itself: IRQST's read.)"""
+        ln = self.line
+        if any(s <= ln and ln + 128 < e for s, e in self.keys + [p[:2] for p in self.presses if p[2] == 'KB']):
+            self.kbagain.append(ln + 128)
+
     def press(self, at, kind, value=None, secs=0.25):
         if kind in self.deadin:  # --kbdead, --condead: the contact never makes
             return
@@ -1486,7 +1496,8 @@ class Atari:
                 k0, b0 = self.irq_on[0x40], self.irq_on[0x80]
                 if self.irqen & 0x40 and (any(k0 <= s <= ln for s, e in self.keys)
                                           or any(k0 <= e[0] <= ln
-                                                 for e in self.presses if e[2] == 'KB')):
+                                                 for e in self.presses if e[2] == 'KB')
+                                          or any(k0 <= at <= ln for at in self.kbagain)):
                     v &= ~0x40
                 if self.irqen & 0x80 and any(b0 <= e[0] <= ln
                                              for e in self.presses if e[2] == 'BREAK'):
@@ -1637,6 +1648,10 @@ class Atari:
             if a in (0xD01D, 0xD407):
                 self.pm[a] = v
             if a == 0xD20F:
+                if v & 2 and not self.skctl & 2:
+                    self.kbscan()
+                elif not v & 2 and self.kbagain and self.kbagain[-1] > self.line:
+                    self.kbagain.pop()                # (off before it was debounced)
                 if not v & 3 and self.skctl & 3:      # init mode entered
                     self.skinit = self.mpu.processorCycles
                     self.initspan = (self.skinit, None)

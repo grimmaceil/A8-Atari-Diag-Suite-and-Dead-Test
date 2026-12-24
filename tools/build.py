@@ -328,17 +328,22 @@ def rot(src, asm, name, defines):
 
 def rowproof():
     """build/rows.asm's blocks assembled as the banks will take them, into
-    build/rowproof/ (not build/scratch, which the bench doesn't carry): what
-    op-rows-asm reads. Row n's bank rows-<n>, a RAM row's with each half of its
-    lines, rows-<n>a and -<n>b; the rest, -RS and -PAGE."""
+    build/rowproof/ (not build/scratch, which the bench doesn't carry): row n's bank
+    rows-<n>, a RAM row's rows-<n>p<part>; the rest -PAGE (op-rows-asm). And bank 2's
+    row as the engine's three banks, eng<part>, ROWB, ROWX and WORDB as given
+    (op-line-index)."""
     (BUILD / 'rowproof').mkdir(exist_ok=True)
     rows = mkrows.table()['rows']
-    runs = {'RS': {'ROWRS': 1}, 'PAGE': {'ROWNAMES': 1, 'ROWVERD': 1}}
+    runs = {'rows-PAGE': {'ROWNAMES': 1, 'ROWVERD': 1}}
     for n in range(16):
-        halves = 'ab' if n < len(rows) and 'NORAM' in rows[n]['results'] else ' '
-        runs |= {f'{n}{h}'.strip(): {'ROW': n} | ({'RMASK': 'ab'.index(h)} if h != ' ' else {}) for h in halves}
+        ram = n < len(rows) and 'NORAM' in rows[n]['results']
+        runs |= {f'rows-{n}' + f'p{p}' * ram: {'ROW': n, 'PART': p} for p in range(3 if ram else 1)}
+    b2 = [r['sym'] for r in rows].index('B2')
+    runs |= {f'eng{p}': {'BUILT': 1, 'ROW': b2, 'PART': p, 'ROWN': ROWN, 'ROWX': 100, 'DEADBK': 4} for p in range(3)}
+    runs |= {f'eng{sym}': {'BUILT': 1, 'ROW': [r['sym'] for r in rows].index(sym), 'PART': 0, 'ROWN': ROWN, 'DEADBK': 4}
+             for sym in ('OD8', 'XOS')}       # (a row on one machine's page alone: op-mach)
     for name, d in runs.items():
-        mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / f'rows-{name}', d)
+        mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / name, d)
 
 
 def labels(path):
@@ -1229,9 +1234,10 @@ def word_holds(name):
 # phase's banks; then the words the rows say, in word banks of their own from WORDB on,
 # entered by the word's number (speak.asm's ROWB). The show bank's and the turns' word
 # banks, entered by a node (RIDWB), stay beside them until Tasks 6 and 7 take their
-# callers out. ROWS_BUILT: the rows with a test; the others' banks go on to the next.
+# callers out. ROWS_BUILT: the rows with a test, by row.asm's RT_<row> macros; the
+# others' banks go on to the next.
 ROWN = 14
-ROWS_BUILT = 'PIA', 'ANTIC', 'GTIA', 'POKEY'
+ROWS_BUILT = re.findall(r'^\.macro RT_(\w+)', (ROOT / 'src/deadtest/row.asm').read_text(encoding='utf-8'), re.M)
 
 
 def row_layout(rowb):
@@ -1648,12 +1654,14 @@ def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None)
         room = []
         for r in range(ROWN):
             n = syms['ROWB'] + r
-            mads('deadtest', 'row.asm', BUILD / f'dead{n}', {'ROW': r, 'DEADBK': deadbk})
+            mads('deadtest', 'row.asm', BUILD / f'dead{n}',
+                 {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk,
+                  'BUILT': int(mkrows.table()['rows'][r]['sym'] in ROWS_BUILT)})
             outs.append(BUILD / f'dead{n}.bin')
             room.append(labels(BUILD / f'dead{n}.lab'))
         print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
-              + ', '.join(f"{sym} {0xBC00 - lab['R_ID'] - 256}" for sym, lab in
-                          zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_ID' in lab)
+              + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
+                          zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_END' in lab)
               + f"; their words in {len(rwbanks)} banks from {syms['WORDB']}")
         for n, parts in enumerate(rwbanks, syms['WORDB']):
             (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')

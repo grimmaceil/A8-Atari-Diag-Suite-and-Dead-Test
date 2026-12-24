@@ -3331,10 +3331,11 @@ R_VTOP`: it let through four stuck-bit faults, below.)
 The one-page plan (`docs/superpowers/plans/2026-12-24-one-page.md`): the dead
 test is one page, a line a part. `rows.txt` is its table; `row.asm` is its one
 engine, assembled once a row (`ROW`, bank `ROWB` + the row). A row's bank
-tests its part (`RT_<row>`, a macro that ends with the result's number,
-`RS_*`, in Y), sends its line on the serial console, shows it in its own place
-on the page for 3 s (180 frames: 3.6 s on PAL), says it on the TV and again on
-the console speaker, and goes on to the next bank. So far the PIA's, ANTIC's,
+tests its part (`RT_<row>`, a macro that ends with the line's index in the
+row's table in Y and the part of the table in X), sends its line on the serial
+console, shows it in its own place on the page for 3 s (180 frames: 3.6 s on
+PAL), says it on the TV and again on the console speaker, and goes on to the
+next bank. A row not on this machine's page (`ROWOFF`) is passed over. So far the PIA's, ANTIC's,
 GTIA's and POKEY's rows have tests; another's bank goes straight on. They run
 at the start of every round, before the RAM test (`main.asm`'s `rd_go`; the
 last comes back at phase 2, `ph_2`).
@@ -3344,21 +3345,35 @@ last comes back at phase 2, `ph_2`).
   and nothing in the PIA. Until a store is chosen (Task 6) every line is the
   no-store page's: its names, its one line, `FAULT: RAM`, `NO GO ON: BANK 1
   BAD`, on a good machine too.
+- **A line is picked by its index**, one way for every row (`rl_*`,
+  `mkrows.py`): the display-list fragment, the address, the colour and r, the
+  result's number for the words, which takes the index's place in S only when
+  the line has been shown. A chip's index is its r; a RAM row's is the mask of
+  its bad bits (`RPART`), in three banks, `PART` 0-2, of the same source: no
+  bank holds 256 lines. A part's bank only sends and shows the line.
+- **To add a row:** its `RT_<row>` macro in `row.asm`; its lines, words,
+  machine and crumb are `rows.txt`'s, and the build finds the macro.
 - **The picture.** The names' page is a display list ANTIC runs by itself, one
   for each machine; each frame the CPU turns ANTIC to the result's line in the
   row above it and back in it.
 - **The machine** (`MACH`) is told from the OS's own bytes, with no PIA: bit 5
   of the NMI vector's high byte, and for the four 400/800 OSes made for an
   XL/XE the NOPs at $E6E7. Tried on every OS in `roms.txt`.
-- **ANTIC bad: words alone.** Each row asks for itself. "ANTIC out" is the
+- **ANTIC bad: words alone,** but for ANTIC's own row, which has a list with
+  its bad line in it that ANTIC runs by itself, with no colours, for about 3 s
+  by the CPU's count: seen wherever ANTIC still draws. Each row asks for itself. "ANTIC out" is the
   fault core's, or an ANTIC that makes the CPU's clock and answers no read; a
   pulled ANTIC stops the CPU, on an XL/XE too, and the cartridge never runs.
 - **The PIA** (`RT_PIA`): `P_PIAF`; a wrong read that is no select line's is
-  NOT THERE where $D303 varies or reads $FF or $D3, a bus with nothing on it,
-  else REGISTERS.
-- **Checks:** `op-{800,xl}-{pia,antic,gtia,pokey,good}-line*`, each a whole
-  round of rows: the page, the colours, the words on each output, the serial
-  line, all from `mkrows.py`; `op-rowkey` (a key ends a row's words on both
+  NOT THERE where $D303 varies (8 of 16 pairs of reads or more) or reads $FF
+  or $D3, a bus with nothing on it, else REGISTERS.
+- **GTIA NOT THERE** (`RT_GTIA`, first): bits 4-7 of its collision
+  registers, which always read 0, are not 0 (four looks).
+- **Checks:** `op-{800,xl}-{pia,antic,gtia,pokey,good,late}-line*`, each a whole
+  round of rows: the page, the colours, which output plays each word, the serial
+  line; `op-{800,xl}-on*`, the rows and then the way on to the suite;
+  `op-line-index`, the engine over all 256 masks (`rowproof.asm`, in no image);
+  `op-mach`, the machine told on every OS in `roms.txt`; `op-pia-there`; `op-rowkey` (a key ends a row's words on both
   outputs); `op-row-regs` (no RAM, no stack); `op-word-regs`.
 
 #### The ROM phase (8 Mbit, no RAM)
