@@ -5684,10 +5684,11 @@ OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('400/800', {'B2': 'NORAM'}, 'DEAD'), ('400/800', {**OP8, 'B2': 1 << 3}, 'DEAD'), ('400/800', {**OP8, 'OE0': 'GONE'}, 'DEAD'),
     ('XL/XE', {k: OPX[k] for k in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4')}, 'MENU'), ('XL/XE', OPX, 'MENU'),
     ('XL/XE', {**OPX, 'PIA': 'SELECT', **OPNOPIA}, 'MENU'),
-    ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, 'XOS': 'CANT2', **OPNOPIA, **OPNOPOKEY}, 'MENU'),
+    ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, **OPNOPIA, **OPNOPOKEY}, 'MENU'),
     ('XL/XE', {'ZP': 'OK', 'STACK': 'OK', 'B1': 'OK'}, 'RAM'), ('XL/XE', OPX, 'RAM'), ('XL/XE', {**OPX, 'B2': 1 << 4}, 'RAM'),
     ('XL/XE', {**OPX, **OPNOPIA}, 'RAM'), ('400/800', {**OP8, 'PIA': 'GONE'}, 'RAM'),
     ('400/800', {**OP8, 'PIA': 'GONE'}, 'T1'), ('400/800', {**OP8, 'OE0': 'UNKNOWN'}, 'T1'), ('XL/XE', {**OPX, **OPNOPIA}, 'T1'),
+    ('XL/XE', {**OPX, 'B2': 1 << 4, 'BASIC': 'CANT2'}, 'T1'),
     ('XL/XE', OPX, 'T2'), ('XL/XE', OPNOPOKEY, 'T2'), ('XL/XE', OPX, 'T3'), ('XL/XE', {'CONSOLE': 'CANT'}, 'T3'),
     ('400/800', OP8, 'T4'), ('XL/XE', OPNOPIA, 'T4'), ('XL/XE', OPX, 'T5'), ('XL/XE', OPNOPOKEY, 'T5'), ('XL/XE', OPX, 'T6'),
     ('XL/XE', OPNOPOKEY, 'T6'), ('XL/XE', {}, 'T7'), ('XL/XE', {'PICTURE': 'CANT2'}, 'T7'))
@@ -5696,7 +5697,7 @@ OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
 def op_want(m):
     """The dead test's every row and result on machine m: {SYM: {result: (its line, its phrase)}}."""
     return {r['sym']: {k: (f"{r['name']:<11}{text}", ws) for k, (_, text, ws) in r['results'].items()
-                       if k[:4] != 'CANT' or k == 'CANT' and m in r['cant'][k]}     # (CANT2 is test 1's: RAM)
+                       if m in r['cant'].get(k, m)}
             for r in mkrows.shown(m, 'DEAD')}
 
 
@@ -5733,7 +5734,7 @@ def op_page_text(screens, events, out):
             named = screen in ('DEAD', 'MENU')
             for r in mkrows.shown(m, screen):
                 for sym, (num, text, _) in r['results'].items():
-                    if m not in r['cant'].get(sym, m) or (screen, sym) == ('DEAD', 'CANT2'):
+                    if m not in r['cant'].get(sym, m):
                         continue
                     p = mkrows.page(m, {**good, r['sym']: sym}, screen)
                     got, want = p[r['line']], f"{r['name']:<11}" + (text if named or text[:5] != "CAN'T" else text.split(':')[0])
@@ -5744,6 +5745,9 @@ def op_page_text(screens, events, out):
                     miss += [f'{m} {screen}: {x!r} names a chip' for x in p if not named and re.search('PIA|POKEY|GTIA|ANTIC', x)]
     red = [k for k, c in t['colours'].items() if 2 <= int(c[1:], 16) >> 4 <= 5]
     miss += [f'red, or near it: {red}'] * (red != ['BAD'])
+    # good RAM is what BASIC's line alone needs: the dead test reads the OS's with none
+    ram = [r['sym'] for r in t['rows'] if any(sym[:4] == 'CANT' and 'RAM' in x for sym, (_, x, _) in r['results'].items())]
+    miss += [f'lines that need RAM: {ram}'] * (ram != ['BASIC'])
     # the verdict and the keys: two unrelated parts, one part on two rows, bank 1
     for m, res, screen, line, want in (
             ('XL/XE', {}, 'DEAD', 1, ln['TESTING']),
@@ -5761,7 +5765,7 @@ def op_page_text(screens, events, out):
             ('XL/XE', {'B2': 1}, 'MENU', 1, ln['FAULT'].format(mkrows.row('B2')['name'])),
             ('XL/XE', {'B2': 1}, 'RAM', 1, ln['TESTING']),
             ('XL/XE', {**OPX, 'SOUND': 'MORE', 'KEYBOARD': 'STUCK'}, 'MENU', 1, ln['FAULT'].format(mkrows.row('KEYBOARD')['name'])),
-            ('XL/XE', {**OPX, 'B2': 1, 'SELF': 'CANT2'}, 'T1', 1, ln['NOTALL'])):
+            ('XL/XE', {**OPX, 'B2': 1, 'BASIC': 'CANT2'}, 'T1', 1, ln['NOTALL'])):
         got = mkrows.page(m, res, screen)[line]
         miss += [f'{m} {screen} {res}: {got!r}, not {want!r}'] * (got != want)
     return miss[:20]

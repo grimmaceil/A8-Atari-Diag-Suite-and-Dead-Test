@@ -20,8 +20,9 @@
 # own lines never); RESULTS the [results] kind, or @ and romtext.txt's turn: that
 # read's own; NEEDS up to two parts whose fault can look like this row's, or keeps it
 # from being read, a comma between: its CAN'T TESTs (CANT, CANT2), on the MACHINE
-# named after one alone (the PIA switches bank 2 on an XL/XE only). RAM, the second of
-# every ROM line: test 1's CRC32 needs good RAM; the dead test's read needs none.
+# named after one alone (the PIA switches bank 2 on an XL/XE only). RAM, not one
+# of its rows: test 1 alone reads BASIC, by its CRC32, which needs good RAM; the OS's and
+# the self-test's lines keep what the dead test read with none.
 # SYM     | MACHINE | LINE | NAME      | SCREENS  | WORDS     | PART  | RESULTS | NEEDS
 PIA       | both    | 2    | PIA       | DEAD     | pia       | PIA   | PIA       |
 ZP        | both    | 3    | ZERO PAGE | DEAD RAM | zero_page | RAM   | RAM       |
@@ -29,11 +30,11 @@ STACK     | both    | 4    | STACK     | DEAD RAM | stack     | RAM   | RAM     
 B1        | both    | 5    | BANK 1    | DEAD RAM | bank d1   | RAM   | RAM       |
 B2        | both    | 6    | BANK 2    | DEAD RAM | bank d2   | RAM   | RAM       | PIA XL
 B3        | both    | 7    | BANK 3    | DEAD RAM | bank d3   | RAM   | RAM       |
-OD8       | 800     | 8    | OS $D800  | DEAD T1  | os d      | OS UNSTABLE | @OD8 | , RAM
-OE0       | 800     | 9    | OS $E000  | DEAD T1  | os e      | OS UNSTABLE | @OE0 | , RAM
-OF0       | 800     | 10   | OS $F000  | DEAD T1  | os f      | OS UNSTABLE | @OF0 | , RAM
-XOS       | XL      | 8    | OS        | DEAD T1  | os        | OS UNSTABLE | @XC0 | PIA, RAM
-SELF      | XL      | 9    | SELF-TEST | DEAD T1  | self_test |       | SELF      | PIA, RAM
+OD8       | 800     | 8    | OS $D800  | DEAD T1  | os d      | OS UNSTABLE | @OD8 |
+OE0       | 800     | 9    | OS $E000  | DEAD T1  | os e      | OS UNSTABLE | @OE0 |
+OF0       | 800     | 10   | OS $F000  | DEAD T1  | os f      | OS UNSTABLE | @OF0 |
+XOS       | XL      | 8    | OS        | DEAD T1  | os        | OS UNSTABLE | @XC0 | PIA
+SELF      | XL      | 9    | SELF-TEST | DEAD T1  | self_test |       | SELF      | PIA
 ANTIC     | both    | 11   | ANTIC     | DEAD     | antic     | RAM   | ANTIC     |
 GTIA      | both    | 12   | GTIA      | DEAD     | gtia      | GTIA  | GTIA      | ANTIC
 POKEY     | both    | 13   | POKEY     | DEAD     | pokey     | POKEY | POKEY     |

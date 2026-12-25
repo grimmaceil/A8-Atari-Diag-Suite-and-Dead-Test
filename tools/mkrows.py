@@ -294,8 +294,7 @@ def results_eq(rows):
 
 def asm(t):
     out = ['; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit']
-    # (the dead test reads a ROM without RAM: a second need, RAM, is no result of its rows)
-    rows = [r | {'results': {k: v for k, v in r['results'].items() if k != 'CANT2'}} for r in t['rows'] if 'DEAD' in r['screens']]
+    rows = [r for r in t['rows'] if 'DEAD' in r['screens']]
     out += [f"ROW_{k}\t= {n}" for n, k in enumerate([r['sym'] for r in rows] + [k for k, _ in t['verdicts']])]
     parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
     for r in rows:

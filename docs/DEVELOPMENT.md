@@ -3384,9 +3384,10 @@ verdicts and the colours. The pictures are in
 - **A result is one number,** the same on every screen: 0-26 OK, 27 NONE, 28 and 29 CAN'T
   TEST for the row's first need and its second, 30-127 BAD. A RAM row has its mask of bad
   bits beside it.
-- **A ROM line's second need is RAM:** test 1's CRC32 needs good RAM, so with a bank really
-  bad its lines read CAN'T TEST. The dead test's own read needs none, so its banks don't have
-  that line. The PIA is a need on an XL/XE alone.
+- **With a RAM bank bad** the OS and SELF-TEST lines keep the dead test's result (it read
+  them with no RAM), on the menu and on test 1's screen (ruling OP-23). BASIC's line (the XEGS's
+  game too), which test 1 alone reads, is CAN'T TEST, its second need RAM; so are the CRC32 lines,
+  test 1's own drawing. The PIA is a need on an XL/XE alone.
 - **A bad chip is named on the dead test and the menu alone:** `CAN'T TEST: PIA BAD` there,
   `CAN'T TEST` on a test's screen.
 - **The verdict:** TESTING while a test's screen has a line with no result; then MANY FAULTS
@@ -3395,8 +3396,8 @@ verdicts and the colours. The pictures are in
 - **`build/board.asm`** (`mkrows.board()`, whose notes give its form) is the suite's: `BD_<row>`,
   `BS_<screen>`, `RS_*`, `RC_*`, and tables and texts for the screens the includer names
   (`IN_RAM`, `IN_T1` ... `IN_MENU` = 1), no others. `ARB` is the includer's font's first arrow. No
-  image includes it yet (S2 on). Bytes for a screen alone: the menu 3,305, the RAM test 382, test 1
-  1,886 (the known OSes' names and an XL/XE's 24 stuck-bit lines), tests 2 to 7 194 to 311.
+  image includes it yet (S2 on). Bytes for a screen alone: the menu 3,290, the RAM test 382, test 1
+  1,871 (the known OSes' names and an XL/XE's 24 stuck-bit lines), tests 2 to 7 194 to 311.
 - **`mkrows.page(machine, results, screen)`** is a screen's 24 lines; a test's own drawing is
   not in it.
 - **Checks:** `op-page-text` (the pictures; every result of every row on every screen; no chip named on
