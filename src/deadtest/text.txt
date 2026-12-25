@@ -40,14 +40,14 @@ VERDICT MANY  MANY FAULTS: CHECK THE POWER SUPPLY
 # go-on way is named (it said ANY KEY=GO ON before). The standalone's only
 KEYS   -      T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 # POKEY out (show.asm's probes): the speaker's screen, with the title row
-# (the show bank's only; not in the ROM phase's banks or the standalone)
+# (the show bank's only; not in the standalone)
 SPK    -      POKEY BAD: BEEPS ON THE SPEAKER
 # POKEY out (probe.asm's P_POKEYOUT; the POKEY-out design's D5): row 22 of
 # the screens of a POKEY-out round that read no input (the speaker's bank's
-# own screen, with bank 1 not proved; the ROM phase's plain banks; the
+# own screen, with bank 1 not proved; the
 # results page with bank 1 not proved: conbank.asm's KEYPICK. With bank 1
 # proved the results page says START=GO ON: Mike's ruling F14-2. Not in the
-# show bank, the display banks or the standalone)
+# show bank or the standalone)
 KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
 # The three ways (ruling R-3W, the three-ways plan's Task 4; ruling T4-2: the
 # rows name only the ways read now): rows 22 and 23 of the show bank's screen
@@ -61,10 +61,7 @@ KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
 # rows each, or a row and a blank one: the kernel sets no row after row 22),
 # some starting inside a line. The arrows are the font's four after its 64
 # characters (main.asm: screen codes $40-$43, up, down, left, right, as the
-# suite's bank 0 has them). The cartridge's show bank, NOPIABK and (the
-# three-ways plan's Task 5: their reader, romid/rkeys.asm) the ROM phase's
-# display banks (turn.asm's fq_*: with bank 1 not proved and the PIA failing
-# B1 over KCTF, or over K from its T); the standalone has KEYS above. (The rows' older lines went with it: KEYS KEY, START, KEYNP, NONE,
+# suite's bank 0 has them). The cartridge's show bank and NOPIABK; the standalone has KEYS above. (The rows' older lines went with it: KEYS KEY, START, KEYNP, NONE,
 # NORAM and B1, C18's and D4's: NO RAM only with no RAM anywhere, every
 # bank's row NO RAM, else NO GO (BANK 1); Mike, 2026-12-13, task MR's ruling
 # MR-2: a PIA line of this kind, should one come back, reads NO GO (PIA).)
@@ -80,17 +77,3 @@ K3     S.     →=GO ON  ↓=TONES  ↑=FLASH
 K3     NORAM. NO RAM
 K3     B1.    NO GO (BANK 1)
 K3     NONE.  NO KEYS: IT GOES ON BY ITSELF
-# The plain show's rows under its line (romid/plain.asm; the three-ways
-# plan's Task 5, ruling T5-2): the K3 lines above, picked at the plain bank's
-# entry by the ways read then (build.py's PLAINSETS: a display list a set for
-# every line, since ANTIC runs it by itself); with bank 1 not proved B1 over
-# the next round's and the screen off's ways (the stick's, the console
-# keys' and the keyboard's alone start inside S, C and K); with POKEY out
-# and bank 1 not proved, where it reads none, KEYS OUT; and with POKEY out
-# and bank 1 proved this line over K3 SO: the keyboard is not read, and the
-# row says why. The plain banks' only
-PLAIN  OUTGO. POKEY OUT: START/→=GO ON
-# v0.15's row 12 with no RAM. No build shows it now (the cartridge's row 12
-# is blank there: the ROM phase; the standalone's image held the line until
-# the three-ways plan's Task 6, for its md5)
-NEEDRAM -     OTHER CHIPS NEED RAM

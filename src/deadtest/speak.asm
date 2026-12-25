@@ -31,8 +31,8 @@
 ; mkwords.py writes them so, build.py's word_holds stops the build
 ; otherwise, and it stops on a count of 0 (256 scan lines here).
 ;
-; Two ways in and out, ROWB says which. Not defined (the show bank's and the
-; ROM phase's word banks, until the one-page plan's Tasks 6 and 7 take their
+; Two ways in and out, ROWB says which. Not defined (the show banks'
+; word banks, until the one-page plan's Tasks 6 and 7 take their
 ; callers out): what follows here. Defined (the row banks' first: row.asm's
 ; words, WORDB on): the first word bank is entered with A = the word's number
 ; (W_*, build/rows.asm) and Y = the row << 4, the pass << 3 (0 POKEY, 1 the
@@ -65,10 +65,8 @@
 ; each sample's top bit, bit 3, a level of 8 or more, to CONSOL bit 3, POKEY
 ; never written: its voice stays at level 0, its timers count on). A phrase
 ; plays on POKEY, then the same words again on the speaker: the walkers
-; send the POKEY entries (the show bank's spk_n, the speech bank, a turn's
-; display bank), and at the phrase's end the speaker's pass starts
-; (SPKBK2's sw_go: spkbank2.asm; a turn's from its display bank, turn.asm's
-; ri_h), whose words come back to SPKBK2 (sp_bs, A SPK_SW), which walks the
+; send the POKEY entries (the show bank's spk_n), and at the phrase's end the
+; speaker's pass starts (SPKBK2's sw_go: spkbank2.asm), whose words come back to SPKBK2 (sp_bs, A SPK_SW), which walks the
 ; same nodes. With POKEY out (probe.asm's P_POKEYOUT, the out rule, asked
 ; as each word starts on POKEY) the POKEY word is skipped at once, so its
 ; pass takes no time and the speaker's plays alone, as before. mkwords.py's
@@ -274,7 +272,7 @@ wp_n
 ; sp_key: a key stopped the word on POKEY, A = the byte just played: its
 ; level down to 0 a step every WRAMP scan lines (no click); sp_kes, on the
 ; speaker: at rest at once (a one-bit voice has no way down). Then node 1
-; (the show bank's and the speech bank's "a key stopped it": no PIA bit
+; (the show bank's "a key stopped it": no PIA bit
 ; since the flow-first plan's Task 8, build.py's W_FIXED); a word of the
 ; bad-PIA round's own phrases (Y, its next node, NPNODE or more: build.py's
 ; speech_asm puts them last) SN_KNP instead, which the show bank's spk_n
@@ -308,7 +306,7 @@ sk_w	sta WSYNC
 	beq sk_l
 sp_kes	lda #0
 	sta CONSOL
-sk_x	cpy #NPNODE		; (a ROM-phase node is below it: rid_speech_asm;
+sk_x	cpy #NPNODE		; (NOPIABK's own nodes, from NPNODE on;
 	bcc sk_1		; SN_OV's word, no key's)
 	ldy #SN_KNP
 	bcs sp_back		; (always: C set)

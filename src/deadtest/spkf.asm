@@ -30,9 +30,8 @@ spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
 ; which; never "no ram", Task 6's review M6); else stage A's other part's
 ; as below (sf_r), and with the PIA the only part bad "pia bad" (sf_i:
 ; ST_PIA, the show bank's nodes, played by NOPIABK behind its mark as any
-; other part's; task AT1, ruling T12-6: the round's results were silent, the
-; PIA named only by its turn, the round's last, 40 s on), then the ROM phase
-; (NOPIABK's spdone).
+; other part's; task AT1, ruling T12-6: the round's results were silent),
+; then the next round (NOPIABK's spdone).
 	B1MASK
 	beq sf_r
 	ldy #ST_B1NP
@@ -41,20 +40,10 @@ spkf	lda #CRUMB_POKEY	; the words' crumb, from the phrase's start (the
 	lda PACTL
 	and #$FD
 	sta PACTL
-	.ifdef ROMID		; the flag won't clear (no PIA: PACTL reads the
-	lda PACTL		; floating bus) and bank 1 is not proved: spk_n
-	and #2			; would take this phrase's nodes for the ROM
-	beq sf_c		; phase's (its rule since task AT1: the flag and
-	B1MASK			; bank 1's mask alone). No phrase then: node 1,
-	beq sf_c		; which there starts the ROM phase from its first turn
-	ldy #1
-	jmp spk_c
-sf_c
-	.endif
 	tya
 	bpl sf_0
-	lda PACTL		; (bit 7 is only set with the RAM passed: with it
-	ora #2			; failed, bit 1 stays clear: the ROM phase's flag)
+	lda PACTL		; (bit 7 is only set with the RAM passed)
+	ora #2
 	sta PACTL
 sf_0	B1MASK			; bank 1: no RAM, zero page, the stack, a bit
 	beq sf_2

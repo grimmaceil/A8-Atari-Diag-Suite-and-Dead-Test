@@ -9,9 +9,8 @@
 ; A sample every scan line (15.7 kHz), each a level 0-30 (tools/mkhello.py),
 ; packed (build.py's hello_pak): a 4-bit step from the level before, + 8,
 ; two to a byte, high first; hnext adds them up as it plays. Every format
-; has the same packed recording: the cartridge in the ROM phase's speech
-; bank (HELLOBK, at HELLOADR to its end: build.py's build_car, the
-; bank-budget study's BB1; it had a bank of its own), so the player runs
+; has the same packed recording: the cartridge in a
+; bank of its own (HELLOBK, at HELLOADR to its end: src/deadtest/hellobk.asm), so the player runs
 ; from low RAM while that bank is in; the boot disk as a piece of its own,
 ; loaded at HELLOAT; the 16K tapes and the disk set's sound disk in the
 ; image.

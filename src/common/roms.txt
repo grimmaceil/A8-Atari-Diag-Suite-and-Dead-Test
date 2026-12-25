@@ -4,19 +4,19 @@
 #   src/common/romtab.asm     test 1's and stage A's CRC32 tables and names
 #   src/deadtest/romcrc8.asm  v0.15's no-RAM chip phase's table (no longer read)
 #   src/deadtest/crc32tab.asm stage A's CRC32 table
-#   src/deadtest/romidsym.asm the 8 Mbit's no-RAM ROM phase: its symbols,
-#   src/deadtest/romid.asm    its CRC-8 tables
-#   src/deadtest/romtext.txt  and its screen lines
+#   src/deadtest/ostab.asm    the dead test's OS rows: each chip's CRC-8 and sum
+#   src/deadtest/crc8tab.asm  and the CRC-8's table
+#   src/deadtest/romtext.txt  and the rows' texts
 #
 #   CRC32 KIND FIT SCREEN-NAME | ROMTAB-NAME
 #
 # CRC32: of the ROM file's bytes, the CRC its name ends with in the dumps
-# (//TRUENAS/Media/games/ATARI800/_sysroms, '... - CRC 0E86D61D.rom').
+# (//nas/share/ATARI800/_sysroms, '... - CRC 0E86D61D.rom').
 # KIND: atari (a production ROM: PASS) or repl (a replacement: named, NOT
 # ATARI, never a pass). FIT: 800 (10K, $D800-$FFFF: the FP chip, the $E000
 # and $F000 chips), fp (2K, $D800-$DFFF), xl (16K, $C000-$FFFF), basic (8K),
 # game (8K: the XEGS's built-in game, $A000-$BFFF with PORTB bit 6 = 0).
-# SCREEN-NAME: the ROM phase's name (up to 15 characters, the font's 64).
+# SCREEN-NAME: the dead test's name (up to 15 characters, the font's 64).
 # ROMTAB-NAME: as test 1 shows it: after "REV " for an Atari ROM, the whole
 # name for a replacement (inverse, as UNKNOWN is), and for a game (plain).
 # Name numbers go in this order: Atari OS, then BASIC, then the
@@ -41,7 +41,7 @@ C5C11546 atari xl    1200XL REV 10   | 10 1200XL
 45F47988 atari xl    REV 59          | 59
 F0A236D3 atari xl    REV 59A         | 59A
 
-# Atari BASIC (test 1 only: not part of the no-RAM ROM phase)
+# Atari BASIC (test 1 only: not in the dead test's rows)
 4BEC4DE2 atari basic BASIC REV A     | A
 F0202FB3 atari basic BASIC REV B     | B
 7D684184 atari basic BASIC REV C     | C

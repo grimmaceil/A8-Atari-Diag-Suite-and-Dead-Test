@@ -6,8 +6,8 @@
 ; The including bank defines, after this file:
 ;   sk_pa   a pause position (A: the pause, 1-3): a branch reaches it from
 ;           sk_kx, so it comes straight after this file; it ends at skret
-;           with X = T_PAUSE (the show bank first speaks the fault or runs
-;           the ROM phase there: show.asm);
+;           with X = T_PAUSE (the show bank first speaks the fault there:
+;           show.asm);
 ;   skret   kind X at Y's position: its note (Y bit 0 clear) or the gap
 ;           after it (set);
 ;   sdone   past the code's end.
@@ -18,8 +18,7 @@
 ; round's banks (NOPIA: NOPIABK, SPKNPBK; the flow-first plan's Task 8)
 ; ISFAULT is always a fault and banks 2 and 3 read as no RAM (framemac.asm):
 ; S not 0, bank 1's no-RAM code (sk1n); S 0, stage A's fault, R_ROMBAD's
-; lowest set bit without the PIA's (bit 4: its code is its turn's, the
-; round's last, since the flow-first plan's Task 9; skr below); with no
+; lowest set bit without the PIA's (bit 4: skr below); with no
 ; other part bad no code, the results held NPHOLD silent positions (~6 s).
 ; Y: bits 1-5 the position (31 at most), bit 0 the note or its gap; skind
 ; reads Y and never changes it (bits 7 and 6 are the including bank's: in
@@ -207,7 +206,7 @@ xl_n3
 ; end at once, the timer's IRQ race: so after a code's closer only its
 ; first pause is a whole second), then the first pause (sk_pa: NOPIABK's
 ; phrase, "pia bad" since task AT1, ruling T12-6: spkf.asm's sf_i; then the
-; ROM phase), past it the code's end (sdone).
+; next round), past it the code's end (sdone).
 ; NPHOLD: 5, 1.2 s each, ~6 s (Mike, 2026-12-13, ruling MR-3: "About 6 s";
 ; it was 3, 3.6 s, flow-first Task 9); positions 0 to NPHOLD-1, then
 ; NPHOLD the pause, within Y's 31.

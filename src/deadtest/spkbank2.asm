@@ -5,14 +5,9 @@
 ; code's end moved here, a bank move), and with POKEY out the fault's words
 ; there first, on the console speaker alone (Task 12, F7). Entered only at
 ; $A003, by XBANK, with the screen off (no display list here), from:
-;   Y = 0   SPKBK's spk_end, past the code's end (its three pauses in it),
-;           or its second pause with no RAM anywhere (sk_p2);
-;   Y = 1   the show bank's spdone after a phrase whose POKEY timer failed,
-;           a RAM page good (sd_nt: the words above, or POKEY's voice at
-;           SPKBK's first pause with its timer 4 or 2 dead, or POKEY's timer
-;           lost while the show bank's words played).
+;   Y = 0   SPKBK's spk_end, past the code's end (its three pauses in it).
 ; And since the flow-first plan's Task 13 (ruling T11-5: a bank move, out of
-; the show bank to give it room; A as XBANK keeps it, 0 from the two above):
+; the show bank to give it room; A as XBANK keeps it, 0 from the above):
 ;   A = SPK_PICK   a fault's phrase, picked here (spkf.asm): the show
 ;           bank's first pause (sk_pf, Y its state) and its sh_ovp, and
 ;           SPKBK's first pause (sk_go, Y 0); POKEY out's at the code's end
@@ -24,7 +19,7 @@
 ; PO) the speaker's pass of each phrase (sw_go, sw_w, below).
 ; Then by the out rule (probe.asm's P_POKEYOUT, asked here, kept nowhere:
 ; the POKEY-out design's D1):
-;   - POKEY out, Y = 0: its words first, if ANTIC's line sync paces them
+;   - POKEY out: its words, if ANTIC's line sync paces them
 ;     (P_WSYNC: the voice probe with POKEY out, call C6): the show bank's
 ;     phase 0 with A = SPK_PICK (its spkf: the fault's phrase from the
 ;     results, through the console bank, which sends nothing with POKEY
@@ -33,19 +28,12 @@
 ;     speaker (speak.asm; since Task PO never both at once), and with POKEY
 ;     out its POKEY words skip themselves (WSTART's out rule): the speaker
 ;     alone; the show
-;     bank's spdone finds POKEY's timer out (P_TIMER) and comes back here
-;     with Y = 1 (no RAM anywhere: straight to the ROM phase, its rid_go).
+;     bank's spdone finds POKEY's timer out (P_TIMER): the next round.
 ;     Here, at the code's end, not at its first pause as POKEY's voice
 ;     speaks (s2_1): so that the code's pauses stay as they were (with no
 ;     RAM in an over-voltage round the RAM's screen, Task D1).
-;   - POKEY out (after its words, or with no line sync): the ROM phase's
-;     turns after the code (sq_eo), with the RAM good too (F14); their
-;     lines are spoken too, on the speaker (romid/turn.asm's rd_v).
-;   - POKEY there, a part of it bad (its timer 4 dead, say): with no RAM
-;     anywhere the turns too, as the show bank's fault with no RAM goes to
-;     them (show.asm's rid_go; the specific-diagnoses plan's Task D2, so
-;     that POKEY's turn names the part with no RAM); else the next round
-;     (main.asm's round: the RAM test again).
+;   - with no line sync, or POKEY there, a part of it bad (its timer 4
+;     dead, say): the next round (main.asm's round: the RAM test again).
 ; (In SPKBK the end had a pass's three pauses too: since FX1's guard,
 ; spkbank.asm's spk_loop, the speaker's round is always a fault, and the
 ; show bank's pass whose timer failed in its words went to the next round
@@ -57,25 +45,9 @@ XBANK	= $BFF0			; the tail's bank switch (main.asm, mkcar.py)
 DDRA	= $D300			; (the store: framemac.asm's B1MASK-B3MASK;
 DDRB	= $D301			; probe.asm's P_PIAF)
 	icl '../../build/ridbanks.asm'
-	icl '../../build/signals.asm'	; (CRUMB_OS: common.asm's RIDGO)
-	icl 'romid/common.asm'		; (RIDGO)
+	icl '../../build/signals.asm'	; (CRUMB_POKEY: spkf)
 	icl 'framemac.asm'		; (B1MASK-B3MASK, OVERVOLT, SPK_PICK, SPK_OV)
 	icl 'probe.asm'			; (P_POKEYOUT, P_WSYNC, P_PIAF)
-
-; SWPAGE p: node Y of the speech bank's page p (rspeak.asm's RVPAGE, on the
-; speaker): a word's bank (RIDWB on), its entry + $80, Y the next node
-; (sw_rw); or the line's last node: its display bank, Y its $80 + r and A
-; SPK_SWE (turn.asm's rid_in: the hold); or no such node (sw_x).
-.macro SWPAGE
-	ldx rsw:1,y
-	beq sw_x
-	lda rsn:1,y
-	cpx #RIDWB
-	bcs sw_rw
-	tay
-	lda #SPK_SWE
-	jmp XBANK
-.endm
 
 	opt h-f+
 	org $A000
@@ -94,18 +66,17 @@ s2_w1	cmp #SPK_SWGO
 	jmp sw_go
 s2_s	cmp #SPK_P1		; A SPK_P1: the speaker's bank's first pause (sk_p1n,
 	beq s2_1		; Y its state): POKEY's voice there, and its line
-	jmp s2_h		; clock (timers 1+2: the turns' voice probe,
+	jmp s2_h		; clock (timers 1+2):
 s2_1	P_POKEY0 s2_nv
-	P_LINE s2_1w		; romid/turn.asm): the fault's phrase (its timer 4
+	P_LINE s2_1w		; the fault's phrase (its timer 4
 s2_1p	OVERVOLT s2_ov,1	; dead, say), over-voltage's "check the power supply"
 	ldy #0			; first (D1, ruling T11-1); else the phrase alone,
 	jmp spkf		; picked here (Y 0: the START-released bit not carried)
 s2_1w	P_POKEYOUT s2_nv	; no line clock by POKEY: out (an XL/XE's $FF bus passes
 s2_1y	P_WSYNC s2_nv		; P_POKEY0), its words at the code's end (s2_v); there,
 	jmp s2_1p		; timer 1 or 2 dead, now all the same: its volume-only
-				; voice needs no timer, ANTIC's line sync paces it (as a
-				; turn's rd_vs: ruling T12-6, task AT1; before, the round
-				; had no word on either output)
+				; voice needs no timer, ANTIC's line sync paces it (ruling T12-6,
+				; task AT1; before, the round had no word on either output)
 s2_nv	OVERVOLT s2_nvo,1	; no voice: back to the pause (Y as it came), the
 	lda #SPK_NV		; screen chosen again in an over-voltage round
 	ldx #SPKBK		; (s2_nvo, below)
@@ -214,21 +185,11 @@ s2_vo	bit s2_jv		; (V 1: s2_jv's JMP, $4C)
 s2_vb	lda #SPK_NVO		; (Y 0: SPKBK's phase takes its round's start)
 	ldx #SPKBK
 	jmp XBANK
-s2_g	P_POKEYOUT s2_o		; POKEY out: below
-	B1MASK			; POKEY there: no RAM anywhere, the turns too
-	beq sq_rd
-	B2MASK
-	beq sq_rd
-	B3MASK
-	beq sq_rd
-	jmp sq_eo
-sq_rd	ldx #DEADBK		; a RAM page passed: the next round
+s2_g	P_POKEYOUT s2_v		; the code's end, POKEY there: the next round
+sq_rd	ldx #DEADBK
 	ldy #0
 	jmp XBANK
-s2_o	cpy #0			; POKEY out: after its words (Y 1), the turns
-	beq s2_v
-	jmp sq_eo
-s2_v	P_WSYNC sq_eo		; the code's end: its words, if the line sync paces
+s2_v	P_WSYNC sq_rd		; POKEY out: its words, if the line sync paces
 	OVERVOLT s2_ov,1	; them (over-voltage: "check the power supply" first)
 	ldy #0			; (the phrase alone: picked here, spkf)
 	jmp spkf
@@ -291,9 +252,6 @@ s2_hd	lda #0
 				; port not answering, none yet: s2_dr's count, the
 				; flow-first plan's Task 15, F6; the RAM test left its
 				; last pattern there)
-	sta R_TPG		; (no turn's phrase in flight: T12-6, framemac.asm;
-				; every round with bank 1 proved passes here before
-				; any phrase)
 s2_h0	ldy #0			; Y: the inputs down at this look (R_STUCK's bits)
 	sty INSTAT		; (no group trusted yet)
 	lda $0400+$413		; (R_ROMBAD) the bad-PIA round: no PIA access
@@ -498,7 +456,7 @@ s2_hy	and #$7F		; (the PIA failed: bit 7 out again) NOPIABK from
 ; for ever): on after the one play. (Bank 1 not proved never comes here:
 ; F14's loop stays, the spec's exception.)
 ; The go-on groups the round had, as its readers took them (show.asm's
-; tick, spkbank.asm's spk_k, a turn's, lineshow.asm's WAYS3):
+; tick, spkbank.asm's spk_k):
 ;   the keyboard     not held, and trusted now (P_POKEYQ and P_TIMER2: C5);
 ;                    never with POKEY out;
 ;   the console      START: GTIA's port answering now (P_GTIA), no console
@@ -584,35 +542,20 @@ s2_on	ldx #DEADBK+1		; on: the show bank's spk_n, or the bad-PIA
 s2_og	ldy #SN_GO
 	jmp XBANK
 
-; sq_eo: the ROM phase's turns (the POKEY-out design: one test a screen, on
-; the plain show, by itself). Each turn's display bank finds POKEY's timer
-; out (or its timer 4 dead) and goes to its plain bank, which asks
-; P_POKEYOUT again and reads no input with POKEY out; after the last turn
-; the next round (RIDEND), never the suite. Only with the PIA good
-; (P_PIAF): RIDGO and the turns keep flags in it, and a bad-PIA round keeps
-; none there (F5): then the next round. (The bad-PIA round's speaker,
-; SPKNPBK, keeps its own end: spkbank.asm with NOPIA.)
-sq_eo	P_PIAF rid_go,sq_rd,sq_rd
-rid_go	RIDGO
-
 ; The speaker's pass (Task PO; Mike, 2026-12-18: each phrase on POKEY, then
 ; the same words again on the console speaker, never both at once; the
 ; mix of the two in the XL/XE's and the MiSTer's sound was rough). Each
 ; word's speaker entry is its POKEY one + $80 (speak.asm), and each comes
 ; back here (A SPK_SW), so this bank walks the phrase's nodes again, the
 ; same tables as the POKEY pass's walkers (build/speech.asm's nword and
-; nwidx, the show bank's and NOPIABK's; build/rspeech.asm's pages, the
-; speech bank's), and at its end goes where the POKEY pass's end went.
+; nwidx, the show bank's and NOPIABK's), and at its end goes where the POKEY pass's end went.
 ; The word player's own key stops a word (node 1: the walkers' way, to the
 ; show bank, as on POKEY); START and a stick's right act between the show
-; bank's phrase's words (sw_s), else at the end (spdone, the hold, the
-; turns' frames).
+; bank's phrase's words (sw_s), else at the end (spdone, the hold).
 ; sw_go: a phrase is over on POKEY (A SPK_SWGO: the show bank's or
 ; NOPIABK's spk_n, sp_e): Y its end node, whose nwidx is its first node
 ; (build.py's speech_asm), or the over-voltage line's SN_OV (the show
-; bank's) or SN_OVNP (NOPIABK's): its one word, check_supply, Y kept. A
-; turn's phrase starts on the speaker from its display bank (turn.asm's
-; ri_h), as its POKEY pass does. (SN_GO, 254, never comes here.)
+; bank's) or SN_OVNP (NOPIABK's): its one word, check_supply, Y kept. (SN_GO, 254, never comes here.)
 sw_go	cpy #SN_OVNP
 	bcc sw_g1
 	ldx #RIDW_check_supply
@@ -631,12 +574,7 @@ sw_sw	lda nwidx,y		; node Y's word: its entry + $80 (the speaker's),
 ; mark (R_ROMBAD bit 5), with no PIA probe (Task 9's fix round 2, ruling
 ; I-N1); else the PIA's probe (P_PIAF; failing, NOPIABK from its round's
 ; start, Y 0, as the show bank's pialost: no flag read from a bad PIA, F5);
-; then the show bank's over-voltage line (SN_OV: sw_ov); in the ROM phase
-; with bank 1 not proved (PACTL bit 1 set) a turn's (the speech bank's
-; pages, by the PIA's two bits: romid/rspeak.asm's rv_pg); else the show
-; bank's own. With bank 1 proved a turn's by its mark (R_TPG, the page + 1:
-; ruling T12-6, task AT1), the probe asked for the sticks' look alone (sw_s;
-; failing, START's alone: sw_f), then its next node: sw_rm.
+; then the show bank's over-voltage line (SN_OV: sw_ov), else its own.
 sw_w	cpy #NPNODE
 	bcc sw_m
 	cpy #SN_GO
@@ -656,18 +594,11 @@ sw_nx	ldx #NOPIABK
 	jmp XBANK
 sw_m	B1MASK
 	bne sw_p
-	lda R_TPG		; a turn's (its mark: T12-6)
-	bne sw_p
 	lda $0400+$413		; (R_ROMBAD)
 	and #$20
 	bne sw_n
 sw_p	P_PIAF sw_pg,sw_f,sw_f
-sw_f	tsx			; failing: a turn's by its mark, START's look alone
-	bne sw_f0
-	lda R_TPG
-	beq sw_f0
-	jmp sw_sc
-sw_f0	ldy #0
+sw_f	ldy #0
 	ldx #NOPIABK
 	jmp XBANK
 ; sw_ov: the show bank's over-voltage line is over on both: POKEY's timer
@@ -684,12 +615,8 @@ sw_ov	P_TIMER sw_ot
 	jmp sw_bk
 sw_ot	ldy #0
 	jmp spkf
-sw_r	tsx			; bank 1 proved: the look (sw_s to sw_t)
-	beq sw_s
-	lda PACTL		; not proved: the ROM phase's flag, a turn's or the
-	and #2			; show bank's own, no look (nothing goes on)
-	beq sw_t1
-	bne sw_rp
+sw_r	tsx			; bank 1 not proved: no look (nothing goes on)
+	bne sw_t
 ; The show bank's own phrase: START or a stick's right between its words on
 ; the speaker, as between its words on POKEY (show.asm's spk_n, the same
 ; look: the three-ways plan's Task 4, ruling T2-4: a tap during the
@@ -697,14 +624,11 @@ sw_r	tsx			; bank 1 proved: the look (sw_s to sw_t)
 ; since the round began (PACTL bit 1, spkf's flag) and bank 1 proved, a
 ; stick's right (the probe passed above, sw_p) or, GTIA's port answering,
 ; START: on, by the show bank's spk_n with SN_GO (its hand-over; this bank
-; has none, ruling R52). The same in a turn's phrase with bank 1 proved, no
-; flag asked (show.asm's sp_sr; task AT1's fix round 1).
-sw_s	lda R_TPG
-	bne sw_sr
+; has none, ruling R52).
 	lda PACTL
 	and #2
 	beq sw_t
-sw_sr	lda PACTL		; the sticks (port A; a held stick's lines up)
+	lda PACTL		; the sticks (port A; a held stick's lines up)
 	ora #4
 	sta PACTL
 	lda PORTA
@@ -717,7 +641,7 @@ sw_sr	lda PACTL		; the sticks (port A; a held stick's lines up)
 	and #$88		; right's lines
 	eor #$88
 	bne sw_on
-sw_sc	lda R_STUCK		; (a console key held at the round's start: START
+	lda R_STUCK		; (a console key held at the round's start: START
 	and #STK_CON		; not read)
 	bne sw_t
 	P_GTIA sw_t
@@ -727,40 +651,13 @@ sw_sc	lda R_STUCK		; (a console key held at the round's start: START
 sw_on	ldy #SN_GO
 	ldx #DEADBK+1
 	jmp XBANK
-sw_t	ldx R_TPG		; no press: a turn's node (its mark)
-	bne sw_rm
-sw_t1	ldx nword,y		; its word, or the phrase is over: the show bank's
+sw_t	ldx nword,y		; no press: its word, or the phrase is over: the show bank's
 	beq sw_e		; spdone (main.asm's phase 0)
 	jmp sw_sw
 sw_e	lda #SPK_E
 sw_bk	ldy #0
 	ldx #DEADBK+1
 	jmp XBANK
-sw_rp	lda PBCTL		; a turn's: its page (PBCTL bit 4 clear: pages 2
-	and #$10		; and 3; PACTL bit 4 clear: 1 or 3)
-	beq sw_23
-	lda PACTL
-	and #$10
-	beq sw_1
-sw_0	SWPAGE 0
-sw_1	SWPAGE 1
-sw_23	lda PACTL
-	and #$10
-	beq sw_3
-sw_2	SWPAGE 2
-sw_3	SWPAGE 3
-sw_rm	dex			; (X: R_TPG, the page + 1)
-	beq sw_0
-	dex
-	beq sw_1
-	dex
-	beq sw_2
-	bne sw_3
-sw_rw	ora #$80		; a turn's word: its speaker entry, Y the next node
-	iny
-	jmp XBANK
-sw_x	RIDEND			; (no such node: the page moved under the phrase;
-				; the next round sets the PIA afresh)
 
 	icl 'spkf.asm'		; (spkf, spk_c: a fault's phrase, the flow-first plan's
 				; Task 13: out of the show bank, ruling T11-5)
@@ -801,7 +698,6 @@ kp_s3	dta $60,c'/',0
 kp_e3	dta c'=FLASH',0
 	icl '../../build/speech.asm'	; (ST_*, the st_ tables: spkf's; nword, nwidx:
 					; sw_go's and sw_w's)
-	icl '../../build/rspeech.asm'	; (the speech bank's pages: sw_w's turns)
 
 	.if *>$BF00
 	.error "the speaker's second bank: past $BEFF (a dead bank's code: mkcar.py's CODEMAX)"

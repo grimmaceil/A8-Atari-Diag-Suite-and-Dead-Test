@@ -539,6 +539,7 @@ op_w	tya
 os_x	ldx #0
 	jmp os_z
 	icl 'ostab.asm'
+	icl 'crc8tab.asm'
 os_z
 .endm
 .macro RT_OE0
@@ -560,6 +561,7 @@ oo_k	txa
 os_x	ldx #0
 	jmp os_z
 	icl 'ostab.asm'
+	icl 'crc8tab.asm'
 os_z
 .endm
 .macro RT_OD8
@@ -619,6 +621,7 @@ se_o	lda #$3C
 se_x	ldx #0
 	jmp os_z
 	icl 'ostab.asm'
+	icl 'crc8tab.asm'
 os_z
 .endm
 

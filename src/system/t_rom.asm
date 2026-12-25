@@ -858,8 +858,7 @@ xg_end
 ; meanwhile (sk_show): the 8 Mbit has 35 (the code banks, the dead test's
 ; program banks, the chips' bank, CHIPBK, D3's FX5, test 2's, KBBK, D3's
 ; FX9, and last the dead test's speaker bank, SPKBK, the flow-first plan's
-; Task 1: SKBANKS), about 8 s of them (91 and 20 s until the ROM-loop task
-; made the ROM phase's 59 read banks three). (Since the bank-budget study's BB1
+; Task 1: SKBANKS), 0.23 s each. (Since the bank-budget study's BB1
 ; the chips' bank is test 2's, CHIPBK = KBBK: that bank was read twice, so
 ; the count and its time stayed. Test 7's bank, SYSCBK, took that place in
 ; the flow-first plan's Task 18: the count and its time the same.) Row 6 says

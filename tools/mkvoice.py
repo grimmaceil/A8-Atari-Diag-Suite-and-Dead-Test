@@ -28,13 +28,10 @@ ms fade where a cut lands), but:
              j after "page" is about 30 dB under its vowel, cut by the
              4 bits): its phonemes given, the d and the zh two sounds
              (Mike, 2026-12-14: "pay + d + zh works!")
-  not_atari  "not" and "atari" each said alone and joined, JOIN_GAP between
-             (in the phrase the t of "not" turns into a flap: "nadda-tari";
-             Kokoro's own pauses between words run 25-75 ms), the louder
+  cant_test  "can't" and "test" each said alone and joined, JOIN_GAP between
+             (Kokoro's own pauses between words run 25-75 ms), the louder
              brought down to the quieter's loudest 10 ms, the first keeping
-             its lead-in and the last its tail; "atari" pinned (every voice
-             said its a as in cat)
-  cant_test  "can't" and "test" the same way: in the phrase the t of "can't"
+             its lead-in and the last its tail: in the phrase the t of "can't"
              runs into the next and is gone in the 4 bits, 30 ms of silence
              in its place: near enough to "can test", the opposite
   d6         "six" with a voiced murmur before its first s and after its
@@ -59,8 +56,7 @@ JOIN_GAP = 0.040
 S_SHARE_DB, S_LEVEL_DB, S_ATTACK = -7.0, -30.0, 0.004
 SAY = {                         # what Kokoro gets, where it isn't words.txt's text
     'zero_page': '[zero](/zˈɪɹO/) [page](/pˈAdʒ/)',
-    'not_atari': ['not', '[atari](/ətˈɑɹi/)'],      # (a list: said alone, joined)
-    'cant_test': ["can't", 'test'],
+    'cant_test': ["can't", 'test'],     # (a list: said alone, joined)
 }
 D3 = [('vcount', 'V count'), ('stuck', 'stuck'), ('early', 'early'), ('clock', 'clock'),
       ('missing', 'missing'), ('collisions', 'collisions'),

@@ -1,5 +1,4 @@
-; The console bank (the 8 Mbit cartridge; build.py's RIDCON, CONBK: the ROM
-; phase's last bank, after its speech bank): a round's lines on the serial
+; The console bank (the 8 Mbit cartridge; build.py's build_dead, CONBK): a round's lines on the serial
 ; console (console.asm: SIO DATA OUT, 9600 baud). Entered only at $A003, by
 ; XBANK, and it goes on to the show bank's $A003 (DEADBK+1) with Y as it
 ; came, or, the PIA's probe failing, to the bad-PIA round's NOPIABK (the
@@ -10,9 +9,8 @@
 ;           test and stage A). First POKEY's probes (probe.asm: the show bank makes
 ;           them again, and takes the speaker if they fail): with POKEY out
 ;           nothing is sent. Then:
-;           - no good RAM page (the ROM phase's machine): the title, the
-;             RAM line, the verdict. Its ROM lines and chip lines follow
-;             from their display banks.
+;           - no good RAM page: the title, the
+;             RAM line, the verdict.
 ;           - a good page and no fault (a pass): the title, the RAM line,
 ;             stage A's rows 9-15, the verdict.
 ;           - a good page and a fault: nothing here. Its lines go out with
@@ -288,11 +286,6 @@ gp_n
 ; with bank 1 proved its lines (the title, C18's BANK 1 PASS, 2-3 NOT
 ; CHECKED (PIA), stage A's rows from $0400, the verdict), then back to
 ; NOPIABK with Y as it came.
-; Y = SN_GO (build/ridbanks.asm; A 0): a fresh press with bank 1 proved in
-; a ROM-phase turn, or one that stopped a turn's word (romid/common.asm's
-; GOON: the flow-first plan's Task 9): no lines, on by the probe, to the
-; show bank (good) or NOPIABK (bad) with Y as it came, whose spk_n hands
-; over (show.asm).
 cb_go	cpy #0
 	beq cb_y0
 	jmp cb_ph
@@ -306,10 +299,7 @@ cb_ph	cmp #CB_NP
 cb_pr	P_PIAF cb_pg,cb_bad,cb_bad
 cb_bad	cpy #0
 	beq cb_n0
-	cpy #SN_GO		; a turn's fresh press (GOON): on to NOPIABK, its
-	bne cb_dr		; hand-over (Y as it came)
-	jmp cb_npx
-cb_dr	lda #0			; the show bank's phrase, the PIA bad now: dropped
+	lda #0			; the show bank's phrase, the PIA bad now: dropped
 	sta DMACTL		; (the screen off: its display list is the show
 	ldy #0			; bank's), NOPIABK from its round's start
 	ldx #NOPIABK
@@ -327,10 +317,7 @@ cb_npx	ldx #NOPIABK		; on to NOPIABK, Y as it came
 	jmp XBANK
 cb_pg	cpy #0			; the PIA good: as before
 	beq cb_st
-	cpy #SN_GO		; a turn's fresh press (GOON): on to the show
-	bne cb_w		; bank, its hand-over (no lines)
-	jmp cb_out
-cb_w	lda #0			; a fault's words: the screen off (the word bank
+	lda #0			; a fault's words: the screen off (the word bank
 	sta DMACTL		; would: no display list here either)
 	GOODPG cb_send		; with a good page, its lines
 	jmp cb_out
@@ -360,7 +347,7 @@ cb_out	lda #0			; on to the show bank, Y as it came; A 0, not
 ; cb_pk: a round's start whose POKEY probes failed (POKEY out, or its timer
 ; 4 dead: the flow-first plan's Task 11): nothing sent here (POKEY is the
 ; serial port, timer 4 its clock; with only timer 4's interrupt lost the
-; lines can still go out with the fault's words, cb_w, as with any phrase).
+; lines can still go out with the fault's words, as with any phrase).
 ; With a good page the results page there (PGB),
 ; for the speaker's bank's screen (spkbank.asm's sq_scr): its keys line and
 ; its verdict first (Y, KEYPICK and OVERVOLT), then the PIA's probe, as at
@@ -412,7 +399,7 @@ cb_k0	ldy #0
 ; verdict line as the PIA's failure makes it, two parts (bank 1 and the
 ; PIA: MANY FAULTS), the port off, then NOPIABK from its round's start
 ; (Y 0), the show bank's phrase dropped if one was about to play, as
-; cb_dr. (Its lines with bank 1 not proved are sent at the round's start,
+; cb_bad's. (Its lines with bank 1 not proved are sent at the round's start,
 ; so NOPIABK sends none: these are this round's.)
 pialost	ldx #ca_vm-ca
 	CONLOOP ca

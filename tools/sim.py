@@ -169,8 +169,7 @@ The other chips' faults (the dead test's chip checks):
   --pokeyt4from SECS       timer 4 never runs out from SECS seconds on (IRQST
                            bit 2 never falls from then; RANDOM and timers 1
                            and 2 work): a timer that dies in the middle of
-                           a round (the plain show: the flow-first plan's
-                           Task 10)
+                           a round
   --realline               ANTIC's line timing as the chip has it, for WSYNC
                            and VCOUNT alone (the default is a line's start
                            for both): a WSYNC write lets the CPU go on at
@@ -334,7 +333,7 @@ The other chips' faults (the dead test's chip checks):
                            the registers keep what was written, the control
                            registers too (no reset). From power-on an A1
                            fault spoils stage B's results before any check
-                           can see it; this lets the ROM phase's PIA turn
+                           can see it; this lets the page's PIA row
                            meet one. SECS ho: from the dead test's
                            hand-over on (a .car: the first instruction
                            of the suite's bank 0, after the hand-over's

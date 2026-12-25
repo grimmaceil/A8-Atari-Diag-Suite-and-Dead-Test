@@ -8,12 +8,6 @@
 ;   DEADBK      the first dead bank (the tail's stub selects it)
 ;   STANDALONE  the plain 8K cartridge: one bank, no bank switching, no
 ;               suite to hand over to
-;   ROMID       the 8 Mbit: with no RAM anywhere the ROM phase
-;               (romid/common.asm), in banks RIDBK on (build/ridbanks.asm)
-;   RIDTURN     a ROM-phase turn's display bank (romid/turn.asm), T_<T>
-;   RIDPLAIN    a ROM-phase plain bank (romid/plain.asm: the plain show of
-;               a group of turns' lines, build/ptext.asm), with DTOPAT the
-;               display banks' dtop's address
 ;   SPKBK       (build/ridbanks.asm) the speaker's bank, with DTBANK = SPKBK:
 ;               POKEY out's round (spkbank.asm), after test 2's bank
 ;   NOPIA       the bad-PIA round's banks (the flow-first plan's Task 8,
@@ -53,10 +47,8 @@ GRAFP0	= $D00D			; player 0, written directly (no P/M DMA)
 HITCLR	= $D01E			; clears the collision registers
 P0PF	= $D004			; player 0's playfield collisions
 
-	.ifdef ROMID		; the ROM phase (symbols and macros, no bytes):
-	icl '../../build/ridbanks.asm'	; its turns and banks,
-	icl 'romidsym.asm'		; its lines' numbers (RT_<T>_*),
-	icl 'romid/common.asm'		; its turn list and macros
+	.ifndef STANDALONE
+	icl '../../build/ridbanks.asm'	; (the 8 Mbit's banks and nodes: build.py)
 	.endif
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
 	icl 'probe.asm'		; (macros: each round's P_PIAF)
@@ -68,7 +60,7 @@ SPK_DOOR = $35			; (framemac.asm's, which this bank doesn't include:
 	.ifdef NOPIA
 SHOWB	= [DTBANK=NOPIABK]
 SPKB	= [DTBANK=SPKNPBK]
-	.elseif .def ROMID
+	.elseif .not .def STANDALONE
 SHOWB	= [DTBANK=DEADBK+1]
 SPKB	= [DTBANK=SPKBK]
 	.else
@@ -79,7 +71,7 @@ SPKB	= 0
 ; SHOW0: the bank a jump to the show bank's phase 0 (Y = 0) goes to: on the
 ; 8 Mbit the console bank (conbank.asm), which sends the round's first
 ; lines on the serial console and goes on to the show bank itself.
-	.ifdef ROMID
+	.ifndef STANDALONE
 SHOW0	= CONBK
 	.else
 SHOW0	= DEADBK+1
@@ -99,9 +91,8 @@ dtrts	rts
 ; A where a page passed, the console bank's lines and the show (or SPKBK),
 ; so a fault that starts after power-on is caught on a later round. A pass
 ; is held 15 s (show.asm's spdone), a fault's code plays once with its
-; words and its quiet, the no-RAM machine's ROM phase runs its turns: then
-; this again (show.asm's ph_n and rn_e, spkbank.asm's spk_end,
-; romid/common.asm's RIDEND), until a fresh press with the RAM passed goes
+; words and its quiet: then this again (show.asm's ph_n and rn_e,
+; spkbank.asm's spk_end), until a fresh press with the RAM passed goes
 ; on to the suite, or the run goes on by itself at the next round's door
 ; (phase, below: no input left, or GTIA out; the flow-first plan's Task
 ; 15). Nothing of a round is kept for the next: the chips set
@@ -354,10 +345,8 @@ sb_2	ldx #DEADBK+3
 	bne sb_n
 sb_a	jmp XBANK
 sb_n
-	.ifdef ROMID
 	lda #0			; (the screen off: the console bank has no display
 	sta DMACTL		; list; the show bank turns it on again)
-	.endif
 	ldx #SHOW0		; none: straight to the results
 	ldy #0
 	jmp XBANK
@@ -388,7 +377,7 @@ GOESON	= 1			; (this bank goes on: handover, below)
 	icl '../../build/speech.asm'
 	.endif
 	.endif
-	.ifdef ROMID		; the speaker's bank (POKEY out: the show bank's
+	.ifndef STANDALONE	; the speaker's bank (POKEY out: the show bank's
 	.if SPKB		; probes failed), or SPKNPBK (NOPIA)
 GOESON	= 1			; (this bank goes on: handover, below)
 	icl 'spkbank.asm'
@@ -402,27 +391,15 @@ GOESON	= 1			; (this bank goes on: handover, below)
 SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 	icl 'stagea.asm'
 	.endif
-	.ifdef RIDTURN		; a ROM-phase turn's display bank: its lines
-	icl 'romid/turn.asm'	; (build.py: build/rtext.asm, this turn's)
-	icl '../../build/dtextrid.asm'	; (text.txt's lines of a turn's screen: build.py's
-					; TURNLINES)
-	icl '../../build/rtext.asm'
-	.endif
-	.ifdef RIDPLAIN		; a ROM-phase plain bank: its turns' lines, plain
-	icl 'romid/plain.asm'	; (build.py: build/ptext.asm, this group's)
-	icl '../../build/ptext.asm'
-	.endif
 
-; phase: Y says which: 0 the results (the show bank), 1 stage A; in a
-; ROM-phase bank, its turn (Y: romid/common.asm; a plain bank's line:
-; romid/plain.asm); in the speaker's bank, 0
-; its round; in the first dead bank (the 8 Mbit's), 0 the next round, by its
+; phase: Y says which: 0 the results (the show bank), 1 stage A; in the
+; speaker's bank, 0 its round; in the first dead bank (the 8 Mbit's), 0 the next round, by its
 ; door, and 1 the round itself (the door's answer).
 phase
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
 ; The next round's door (the flow-first plan's Task 15; Mike's F1 and the
 ; coordinator's F6): every way to the next round comes here with Y = 0 (the
-; show bank's ph_n and rn_e, SPKBK2's sq_rd, RIDEND, hb_m) and S
+; show bank's ph_n and rn_e, SPKBK2's sq_rd, hb_m) and S
 ; still the last round's bank 1 (nothing between stage B and here moves S).
 ; With it proved (S 0: RAMOK's rule, R31) the round that just ended may go
 ; on by itself: asked in the speaker's second bank (spkbank2.asm's s2_dr, A
@@ -478,13 +455,7 @@ pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 	bne *+5
 	jmp stagea
 	.endif
-	.ifdef RIDTURN
-	jmp rid_in		; a turn's display bank
-	.endif
-	.ifdef RIDPLAIN
-	jmp pl_in		; a plain bank: line Y, plainly
-	.endif
-	.ifdef ROMID
+	.ifndef STANDALONE
 	.if SPKB
 	cpy #0
 	bne *+5
@@ -511,14 +482,13 @@ pz_n	jmp spk_n		; (a spoken phrase's next node, from a word bank)
 ; press), and the bad-PIA round's two (NOPIABK, SPKNPBK: the flow-first
 ; plan's Task 8), so only they have it, GOESON (deadtest.py --static;
 ; ruling R52: each format carries only code it can run, every bank that can
-; go on has its own; not the standalone, which never goes on, nor a
-; ROM-phase bank, which never hands over).
+; go on has its own; not the standalone, which never goes on).
 ; No POKEY gate (Mike's ruling F14-2, 2026-12-19, which took F14's out: with
 ; POKEY out START or a stick's right goes on, and the suite runs with it out:
 ; its own sample, inboot, trusts the keyboard only by C5, and tests 2 and 5
 ; say NOT TESTED (POKEY), the flow-first plan's Tasks 17-18). No way here
 ; is a keyboard read with POKEY out: every key read asks C5 (P_POKEYQ and
-; P_TIMER2, or a kernel show's heartbeat) at that look, which an empty bus
+; P_TIMER2, or the show's heartbeat) at that look, which an empty bus
 ; fails (an XL/XE's $FF fails P_TIMER2; a varying one passes both about 1
 ; time in 2^64, the out rule's own odds), and the speaker's round asks the
 ; out rule before it (spkbank.asm's spk_k). Every way here is a fresh press,
@@ -557,14 +527,6 @@ ho_gt	sta $D000,x
 	.endif				; starts at it, its display list before it)
 	icl 'screen0.asm'
 	.endif
-	.ifdef RIDTURN		; ANTIC's counters wrap: the display list's within
-	.if [dtop^[djvb+2]]&$FC00	; 1K, the screen's within 4K
-	.error "the kernel's display list crosses a 1K boundary"
-	.endif
-	.if [scr^[scr+39]]&$F000
-	.error "the title row crosses a 4K boundary"
-	.endif
-	.endif
 
 	.if *>FONTAT
 	.error "the dead test's code runs into its font"
@@ -583,7 +545,6 @@ ho_gt	sta $D000,x
 ; 0 has them (tape1's ARB): text.txt's arrows (mkdtext.py), the results
 ; page's rows. No room taken before the font.
 	ins '../../build/sfont.bin',$5C*8,32
-	.ifdef ROMID
 	.if SHOWB		; (a show bank: those of its rows 22 and 23's lines
 	.ifdef NOPIA		; that sit here, build.py's K3TAIL: no room before
 	icl '../../build/dtextnp2.asm'	; the font taken)
@@ -594,19 +555,6 @@ ho_gt	sta $D000,x
 	.error "a show bank's lines after its font: past $BEFF"
 	.endif
 	:15 dta 0		; (blank: a row that starts inside the last line)
-	.endif
-	.ifdef RIDPLAIN		; (a plain bank: five of its rows' lines, build.py's
-	icl '../../build/ptext2.asm'	; PLAINTAIL: the three-ways plan's Task 5)
-	.if *>$BF00
-	.error "a plain bank's lines after its font: past $BEFF"
-	.endif
-	.endif
-	.ifdef RIDTURN		; (a turn's display bank: the same, build.py's
-	icl '../../build/dtextrid2.asm'	; TURNTAIL: the three-ways plan's Task 5)
-	.if *+15>$BF00
-	.error "a display bank's lines after its font: past $BEFF"
-	.endif
-	:15 dta 0
 	.endif
 	.if SPKB
 ; The results page's rows 22 and 23 (framemac.asm's SPK3: one address in
@@ -639,7 +587,6 @@ DT_KEYS_OUT_L
 	dta d'SPACE/START/',$43,d'=GO ON'
 	.endif
 	:$BF00-* dta 0
-	.endif
 	.endif
 	.endif
 	.ifdef STANDALONE

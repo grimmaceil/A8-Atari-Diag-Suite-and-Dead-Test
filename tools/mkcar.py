@@ -12,8 +12,7 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
                     menu's loader copies it to RAM (src/cart/ldmem.asm)
   then              the dead test's banks (--deadbank, from --dead-at:
                     src/deadtest/main.asm), each a whole program at $A000
-                    (the ROM phase's speech bank holds the suite's "hello"
-                    too, src/cart/hello.asm: the bank-budget study's BB1)
+                    (one holds the suite's "hello", src/cart/hello.asm)
   then              test 2's bank (--kbbank at --kb-at, after the dead
                     test's: D3's FX9), a system bank as 1 and 2 are, with
                     the chip probes (chipchk, D3's FX5: BB1)

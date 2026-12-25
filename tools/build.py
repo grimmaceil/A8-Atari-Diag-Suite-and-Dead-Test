@@ -38,6 +38,7 @@ G2, the dead test's tune positions and the guide's tables against it.
                                         (build/signals.json)
 """
 import argparse
+import collections
 import re
 import os
 import shutil
@@ -48,11 +49,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import mkrows                       # noqa: E402  (the one page's table: rows.txt)
-import mkrread                      # noqa: E402
-from mkrread import U1, U2, End, Go     # noqa: E402
-from mkromid import MACH, REGIONS, XL_TURNS, O_TURNS   # noqa: E402  (the ROM phase's
-from mkromid import label, line                              # noqa: E402   turns and lines)
-from mkromid import pokey_words                              # noqa: E402 (POKEY's parts: Task D2)
+from mkcar import CODEMAX           # noqa: E402  (a dead bank's code: $A000-$BEFF)
+from mkromid import pokey_words     # noqa: E402  (POKEY's parts: Task D2)
 MADS = ROOT / 'tools' / 'bin' / ('mads.exe' if os.name == 'nt' else 'mads')   # MADS 2.1.9: the release's own binary for the system
 BUILD = ROOT / 'build'          # everything the assembler makes (not in git)
 CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
@@ -212,8 +210,8 @@ MEMDEFS = dict(BOUNCE=1, BIGSTAGE=1, OWNTEST=1)
 CAR8M = 'diag-cart-8mbit'       # the 8 Mbit MaxFlash: a raw 1 MB .bin (and a .car)
 CARMEMBK = 3                    # the memory test's image: from this bank on
 CARDATAPG = 0x1F                # (mkcar.DATAPG)
-HELLOADR = 0xB000               # the "hello" (15 pages) in the speech bank: to its end
-                                # ($BEFF; romid/rspeak.asm, cart/hello.asm: BB1)
+HELLOADR = 0xB000               # the "hello" (15 pages) in a bank of its own: to its end
+                                # ($BEFF; hellobk.asm, cart/hello.asm)
 # The ROM map (src/rommap/, build_rommap): a cartridge of its own, built and
 # deployed, but not a release file (not in carts/).
 ROMMAP = 'diag-rommap'
@@ -543,7 +541,7 @@ def build_one32(name, defines, label):
 def build_car(fast):
     """The cartridge, the 8 Mbit MaxFlash (128 banks of 8K; its off switch
     is $D580, romsum.asm's CARTOFF): its three code banks, the memory
-    test's image, the dead test's banks (build_dead: with the ROM phase and
+    test's image, the dead test's banks (build_dead: with the rows and
     the words), as the raw 1 MB image its flasher writes
     (returned), and beside it the .car (type 75: the same 1 MB after a
     header), for emulators, the MiSTer and the simulator; both are release
@@ -567,29 +565,13 @@ def build_car(fast):
     this bank's labels: so it is assembled first. (Ruling R58 moved
     chipchk out of bank 0 into a bank of its own, the bank-budget study's
     BB1 into test 2's.)
-    The "hello" (hello_pak, played by bank 2's test 6) is in the ROM
-    phase's speech bank (HELLOBK = RIDSP), from HELLOADR to its end (BB1:
-    it had a bank of its own, the one after the memory test's, so BB1
-    moved every bank from the dead test's on down by one). mkcar.py stops
-    the build if the banks don't fit.
-    Test 1's self-check (DEADCODE: t_rom.asm) runs from DEADBK to the
-    last plain bank: every program bank of the dead test and its ROM phase
-    (DEADN + RIDN; the word banks after them are data, not counted). The
-    plain banks (the flow-first plan's Task 10: the ROM phase's last,
-    plain_banks(); each with its CRC32 in its tail as every dead bank, mkcar.py)
-    are counted since the bank-budget study's BB2, the task that took six
-    banks out of the ROM phase (the go bank: one for the seven ROM turns'
-    first steps, rid_layout): six out, six in, so DEADCODE stayed 84, the
-    count 90 and the time (0.23 s a bank) with them, and with it the
-    looks of the fourteen checks that are timed after the self-check
-    (deadtest.py's self-*, game-*, ho-gtiadead-final; carttest.py's
-    t1-skipram, t1-rerun, t1-skip-held, rep-t1-code-xl). The flow-first
-    plan's Task 13 made the plain banks seven: DEADCODE
-    85, the count 91, one bank's time more (the bench passed with it). The
-    three-ways plan's Task 5 added the turns' key reader's bank and made
-    the plain banks 21 (a display list for every line and set of ways):
-    fifteen banks, about 3.5 s more: the checks timed after the self-check
-    move by that.
+    The "hello" (hello_pak, played by bank 2's test 6) has a small bank of
+    its own after the dead test's (HELLOBK: src/deadtest/hellobk.asm), from
+    HELLOADR to its end. mkcar.py stops the build if the banks don't fit.
+    Test 1's self-check (DEADCODE: t_rom.asm) runs from DEADBK to the last
+    row bank: every program bank of the dead test, the "hello" and the
+    console's (the word banks after them are data, not counted), 0.23 s a
+    bank.
     Since BB1 the chips' bank is test 2's (CHIPBK = KBBK): the self-check
     read that bank twice until Task 18, which reads test 7's bank (SYSCBK)
     in its second slot.
@@ -608,12 +590,10 @@ def build_car(fast):
                                         # bank after them one further on, each by its label)
     mempg = -(-len(me[0].read_bytes()) // 256)
     deadbk = CARMEMBK + -(-mempg // CARDATAPG)   # the dead test: after the memory test
-    rbanks, rsyms = rid_layout(deadbk)
-    ridn = len(rbanks)                    # (the ROM phase's banks)
-    hellobk = rsyms['RIDSP']              # the "hello": in the speech bank (BB1)
-    rowsyms, rwbanks = row_layout(deadbk + DEADN + ridn)     # the row banks and their words
-    wordbk = rowsyms['WORDB'] + len(rwbanks)    # (the old words: build_dead's word_layout)
-    kbbk = wordbk + len(word_layout(wordbk)[0])    # test 2's bank (D3's FX9): after the words
+    hellobk = deadbk + DEADN              # the "hello"
+    rowsyms, rwbanks = row_layout(hellobk + 2)     # the row banks (after the console's) and their words
+    wordbk = rowsyms['WORDB'] + len(rwbanks)    # (the show banks' words: build_dead's word_layout)
+    kbbk = wordbk + len(word_layout(wordbk, speech_words())[0])    # test 2's bank (D3's FX9): after the words
     chipbk = kbbk                         # the chip probes: in test 2's bank (BB1)
     spkbk = kbbk + 1                      # the speaker's (flow-first C15): after test 2's;
                                           # then the bad-PIA round's two (Task 8: NOPIABK,
@@ -630,8 +610,7 @@ def build_car(fast):
                   HELLOADR=f'${HELLOADR:04X}',
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk,             # the dead test's program banks, to the
-                  DEADCODE=DEADN + ridn + ROWN,    # last row bank: every ROM-phase bank,
-                                             # build_car's note),
+                  DEADCODE=DEADN + 2 + ROWN,    # last row bank: build_car's note),
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's, the
                   SPKBK=spkbk,               # dead test's speaker bank and test 7's (its
                   SYSCBK=syscbk)             # Task 18: xgobk; the self-check's second slot)
@@ -680,16 +659,12 @@ def build_car(fast):
                      f"agree")
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
-    dead, after = build_dead(fast, deadbk, speech=True, romid=True, spkbk=spkbk)
+    dead, after = build_dead(fast, deadbk, spkbk=spkbk)
     keep = {*range(deadbk, kbbk), *range(spkbk, spkbk + 4)}     # (this build's dead banks)
     for old in BUILD.glob('dead[0-9]*.*'):     # a dead bank an older layout left in build/
         if old.stem[4:].isdigit() and int(old.stem[4:]) not in keep:     # (BB1 moved them:
             old.unlink()                       # sim.py --cpustop @label and the checks read
                                                # every dead<N>.lab there)
-    sp = Path(f'{BUILD}/dead{hellobk}.bin').read_bytes()
-    if sp[HELLOADR - 0xA000:] != hello.read_bytes():
-        sys.exit(f'build_car: the speech bank ({hellobk}) from ${HELLOADR:04X} is not the '
-                 f'"hello" (build/hello-pak.bin): romid/rspeak.asm')
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkcar.py'), str(car),
                     *[x for b in ('ram', 'sysa', 'sysb')
                       for x in ('--bank', str(BUILD / f'{pre}-{b}.bin'))],
@@ -703,10 +678,7 @@ def build_car(fast):
                     '--raw8m', str(raw)],
                    check=True)
     font_report(pre, me[1], kbbk, syscbk)
-    lab = labels(BUILD / f'dead{hellobk}.lab')
-    print(f'the "hello": {len(hello.read_bytes())} bytes in the speech bank ({hellobk}) at '
-          f"${HELLOADR:04X}-${HELLOADR + len(hello.read_bytes()) - 1:04X}, "
-          f"{HELLOADR - lab['RS_END']} bytes to spare before it (the speech bank's code)")
+    print(f'the "hello": {len(hello.read_bytes())} bytes in its bank ({hellobk}) at ${HELLOADR:04X}')
     return raw
 
 
@@ -733,342 +705,41 @@ def font_report(pre, memlab, kbbk, syscbk):
 
 DEADN = 5                       # the dead test's banks: start + stage B, the show,
                                 # stage A (three: one per good page)
-# The ROM phase (the 8 Mbit: ROMID, src/deadtest/romid/common.asm): with no
-# RAM anywhere, a turn at a time, each a region of the OS ROM.
-# The turn numbers, T_<T>, are their places here (XC0-XF0 must be 0-3: an
-# XL turn's number is kept in two bits); a turn's lines are romtext.txt's
-# R<T>.
-# RIDREAD: the ROM turns' reads (tools/mkrread.py's steps; the macros are
-# src/deadtest/romid/logic.asm's), as units packed several to a read bank
-# (the ROM-loop task: a loop a page), and XSH, the XL/XE turns' shared
-# units, and MCH, the machine test (no turn: no display bank, no T_),
-# first. Each region's
-# address and length is mkromid.py's REGIONS (rgo, reads); an end step
-# after reads gives its room in bytes (its code and the tables it names,
-# measured, with margin: a bank that overflows still stops the build).
-RIDTURNS = ['XC0', 'XD8', 'XE0', 'XF0', 'OD8', 'OE0', 'OF0']
-# The speech bank (src/deadtest/romid/rspeak.asm, assembled from
-# src/deadtest): the turns' spoken phrases (rid_speech_asm), after the read
-# banks, RIDSP.
-RIDSPEECH = 'romid/rspeak.asm'
-# The console bank (src/deadtest/conbank.asm, assembled from src/deadtest):
-# a round's lines on the serial console, the ROM phase's last bank, CONBK
-# (after the speech bank: a program bank, so inside the cartridge's own
-# CRC32 check, DEADCODE).
-RIDCON = 'conbank.asm'
-# The turns' key reader's bank (src/deadtest/romid/rkeys.asm, assembled from
-# src/deadtest; the three-ways plan's Task 5): what a turn's kernel show
-# reads after each frame, one bank for the seven turns (a bank move out of
-# their display banks: the XL/XE ones at their floor), after the console
-# bank, RIDKB.
-RIDKEYS = 'romid/rkeys.asm'
-# The plain banks (src/deadtest/romid/plain.asm, by main.asm with RIDPLAIN:
-# the flow-first plan's Task 10): the plain show of the turns' lines
-# (plain_asm: build/ptext.asm), after the reader's bank, RIDPB_<n>. Since the
-# three-ways plan's Task 5 (ruling T5-2: the plain show's rows name only the
-# ways read now, as a turn's kernel screen's; ANTIC runs the list by itself,
-# so no row is picked a frame) every line has a display list for each set of
-# ways (PLAINSETS: 18), picked at the bank's entry: a line is its 40 bytes
-# and 18 lists of 19 and their 36 table bytes, 418, and PLAINLINES of them
-# fit a bank beside its code and its rows' 19 lines (five after its font). So the lines are packed
-# PLAINLINES to a bank in the turns' order, a turn's across two to four
-# banks (turn.asm's rs_pl counts on from its first: RIDPB, RIDPOFF):
-# 21 banks (7 before: a list a line and POKEY out's, the turns grouped by
-# room; banks are free).
-PLAINLINES = 11                 # a plain bank's lines: Y's bits 0-3 are the line there (under 16),
-#                                 4-7 its show's count of looks (romid/plain.asm)
-RIDPLAINSRC = 'romid/plain.asm'
-# A set of ways: its rows 22 and 23, by romid/plain.asm's pick: bit 3 bank 1
-# proved (a go-on way is named only then: R31), 2 the keyboard read (POKEY
-# and its timer 2 answer, no key held at the round's start), 1 the console
-# keys (GTIA's port answers, START and fire not held), 0 a stick (the PIA's
-# probe passes, not both held); 16 POKEY out with bank 1 not proved (nothing
-# read: ruling T4-8), 17 POKEY out with bank 1 proved and the console keys
-# and a stick read. A row: text.txt's line and the column it starts at.
-PLAINROWS = {'BL': ('DT_BLANK', 0), 'GO': ('DT_K3_GO', 0), 'TF': ('DT_K3_TF', 0), 'KC': ('DT_K3_KC', 0),
-             'KCTF': ('DT_K3_KCTF', 0), 'KS': ('DT_K3_KS', 0), 'K': ('DT_K3_K', 0), 'G6': ('DT_K3_GO', 6),
-             'SO': ('DT_K3_SO', 0), 'C': ('DT_K3_C', 0), 'S': ('DT_K3_S', 0), 'NONE': ('DT_K3_NONE', 0),
-             'B1': ('DT_K3_B1', 0), 'KS15': ('DT_K3_KS', 15), 'K13': ('DT_K3_K', 13), 'C13': ('DT_K3_C', 13),
-             'S9': ('DT_K3_S', 9), 'OUT': ('DT_KEYS_OUT', 0), 'OUTGO': ('DT_PLAIN_OUTGO', 0)}
-PLAINSETS = [('B1', 'BL'), ('B1', 'S9'), ('B1', 'C13'), ('B1', 'SO'),          # not proved: -, S, C, CS
-             ('B1', 'K13'), ('B1', 'KS15'), ('B1', 'KCTF'), ('B1', 'TF'),      # K, KS, KC, KCS
-             ('NONE', 'BL'), ('S', 'BL'), ('C', 'BL'), ('G6', 'SO'),           # proved: -, S, C, CS
-             ('K', 'BL'), ('KS', 'BL'), ('KC', 'KCTF'), ('GO', 'TF'),          # K, KS, KC, KCS
-             ('OUT', 'BL'), ('OUTGO', 'SO')]                                   # POKEY out
-
-
-def rgo(macro, t, r):
-    """Turn t's first steps on region r, in the go bank (mkrread's Go: the
-    bank-budget study's BB2): Go('MACRO t,r,$address,pages')."""
-    lo, n = REGIONS[r]
-    return Go(f'{macro} {t},{r},${lo:04X},{n // 256}')
-
-
-def reads(u, r):
-    """U1 or U2 of region r, all of it."""
-    lo, n = REGIONS[r]
-    return u(lo, lo + n)
-
-
-def xgo(t, r):
-    """XL/XE turn t's first steps on region r, then p1 of the key region:
-    Go('RXGO t,r,$address,pages,$key,pages')."""
-    klo, kn = REGIONS[XKEY]
-    return Go(f'{rgo("RXGO", t, r).macro},${klo:04X},{kn // 256}')
-
-
-def xsh():
-    """The XL/XE turns' shared chains: p1 and p2 of every region but the
-    key, each against candidate k's (RXCMP), the last ending the turn
-    (RXEND)."""
-    steps = []
-    for r in [r for r in REGIONS if r != XKEY]:
-        for u, p in ((U1, 1), (U2, 2)):
-            steps += [reads(u, r), End(f'RXCMP rx_{r}_{p}', 288)]   # (272)
-    steps[-1] = End(steps[-1].macro.replace('RXCMP', 'RXEND'), 352)      # (324)
-    return steps
-
-
-# The XL/XE: the key region, whose (p1, p2) names the chip (k), and each
-# turn's region (mkromid.py's XL_TURNS); RXKEY's room: two 256-byte tables
-# and up to 32 candidates at 15 bytes (24: 886)
-XKEY = 'C0'
-RIDREAD = {
-    # the machine test first (no turn: RIDGO's way in with A = 0, so its first
-    # unit is the first read bank's unit 0: mkrread.chains): p1 and p2 of
-    # $F000-$F7FF (mkromid.py's MACH), RMKEY (the $F000 chip), then RMC0
-    # ($C000-$CFFF, a unit with no reads): the machine's first turn
-    'MCH': [U1(MACH[0], sum(MACH)), End('RMP1', 16),                               # (8)
-            U2(MACH[0], sum(MACH)), End('RMKEY', 128), End('RMC0', 4160)],         # (105, 4128)
-    **{t: [xgo(t, r), reads(U2, XKEY), End(f'RXKEY {t},{XKEY}', 1024)] for t, r in XL_TURNS},
-    'XSH': xsh(),
-    'OD8': [rgo('R8GO', 'OD8', 'D8'), reads(U2, 'D8'), End('R8KEY1 OD8,D8', 64)],   # (40)
-    'OE0': [rgo('R8GO', 'OE0', 'E0'), reads(U2, 'E0'), End('R8KEY2 OE0,E0,F0', 128),  # (99)
-            reads(U1, 'F0'), End('R8WSET OE0,F0', 48)],                             # (33)
-    'OF0': [rgo('R8GO', 'OF0', 'F0'), reads(U2, 'F0'), End('R8KEY2 OF0,F0,E0', 128),
-            reads(U1, 'E0'), End('R8WSET OF0,E0', 48)],
-}
-
-
-def rid_layout(deadbk):
-    """The ROM phase's banks, from deadbk + DEADN (after the dead test's
-    program banks, before the word banks): each built turn's display bank,
-    in turn order, then the read banks (mkrread.chains(RIDREAD)), then the
-    speech bank, then the console bank, then the turns' key reader's bank,
-    then the plain banks (plain_banks()), as [(bank, turn, None)], [(bank,
-    read bank name, its source)], [(bank, 'SP', RIDSPEECH)], [(bank,
-    'CON', RIDCON)], [(bank, 'RK', RIDKEYS)] and [(bank, 'PL<n>', RIDPLAINSRC)]
-    in one list; and the build
-    symbols (RIDBK the first bank, RIDN their count, RIDRB the first read
-    bank, RIDTN the number of turns, RIDFB_<T> turn T's first bank (a ROM
-    turn's the go bank, RIDB_GO, one for the seven: mkrread's Go; XSH's and
-    MCH's their own), RIDTB_<T> its display bank, RIDB_<name> each read bank, RIDSP
-    the speech bank, CONBK the console bank, RIDKB the reader's, RIDPB_<n>
-    plain bank n)."""
-    ridbk = deadbk + DEADN
-    banks = [(ridbk + i, t, None) for i, t in enumerate(RIDTURNS)]
-    rb = ridbk + len(banks)
-    chain, units = mkrread.chains(RIDREAD)
-    banks += [(rb + i, name, src) for i, (name, src) in enumerate(chain)]
-    banks.append((ridbk + len(banks), 'SP', RIDSPEECH))
-    banks.append((ridbk + len(banks), 'CON', RIDCON))
-    banks.append((ridbk + len(banks), 'RK', RIDKEYS))
-    banks += [(ridbk + len(banks) + i, f'PL{i}', RIDPLAINSRC) for i in range(len(plain_banks()))]
-    syms = {'RIDBK': ridbk, 'RIDN': len(banks), 'RIDRB': rb, 'RIDTN': len(RIDTURNS)}
-    for n, t, src in banks:
-        if src is None:
-            syms[f'RIDTB_{t}'] = n
-        elif src == RIDSPEECH:
-            syms['RIDSP'] = n
-        elif src == RIDCON:
-            syms['CONBK'] = n
-        elif src == RIDKEYS:
-            syms['RIDKB'] = n
-        elif src == RIDPLAINSRC:
-            syms[f'RIDPB_{t[2:]}'] = n
-        else:
-            syms[f'RIDB_{t}'] = n
-    for u, (i, k) in units.items():   # each unit: its bank, its number there (A)
-        syms[f'RIDB_{u}'], syms[f'RIDU_{u}'] = rb + i, k
-    for t, steps in RIDREAD.items():   # (a turn's first steps: in the go bank, RIDB_GO)
-        syms[f'RIDFB_{t}'] = syms[f'RIDB_{mkrread.GOBANK}' if isinstance(steps[0], Go)
-                                  else f'RIDB_{t}_0']
-    return banks, syms
-
-
-def rid_lines(turn):
-    """Turn turn's lines (src/deadtest/romtext.txt's R<T>), in r's order, as
-    tools/mkdtext.py reads them: [(DT_R<T>_L<r>, the text)]."""
-    import mkdtext
-    pre = f'DT_R{turn}_L'
-    text = (ROOT / 'src' / 'deadtest' / 'romtext.txt').read_text(encoding='utf-8')
-    e = sorted((x for x in mkdtext.lines(text) if x[0].startswith(pre)),
-               key=lambda x: int(x[0][len(pre):]))
-    if not e or [int(x[0][len(pre):]) for x in e] != list(range(len(e))):
-        sys.exit(f"romtext.txt: turn {turn}'s lines are not L00 on, one each")
-    if len(e) > 63:                    # (romid/turn.asm's rid_in: Y = $40 + r, $C0 + r; line 63
-        #                                is the reader's bank's mark: romid/common.asm's RK_T, RK_PL)
-        sys.exit(f"romtext.txt: turn {turn}: {len(e)} lines, a turn's display bank takes 63")
-    return e
-
-
-def plain_banks():
-    """The plain banks' lines: [[(turn, r)]], every built turn's lines in the
-    turns' order, PLAINLINES to a bank."""
-    rows = [(t, r) for t in RIDTURNS
-            for r in range(len(rid_lines(t)))]
-    return [rows[i:i + PLAINLINES] for i in range(0, len(rows), PLAINLINES)]
-
-
-def plain_at(turn):
-    """Turn turn's place in the plain banks: (its first line's bank's number
-    there, that line's number in it); its other lines follow, on into the
-    next banks (turn.asm's rs_pl)."""
-    return next((n, b.index((turn, 0))) for n, b in enumerate(plain_banks()) if (turn, 0) in b)
-
-
-PLAINTAIL = ('KS15', 'K13', 'C13', 'S9', 'OUTGO')   # the rows' lines after a plain bank's font
-
-
-def plain_asm(n, tb, tail=False):
-    """Plain bank n's lines as MADS source (build/ptext.asm; romid/
-    plain.asm shows them): the rows 22 and 23 of every set of ways
-    (PLAINROWS: PR_<row>, 40 bytes each), then for each of its lines (line
-    g) its 40 bytes of screen codes (no line across a 4K boundary: ANTIC's
-    memory-scan counter) and a display list for each set (PLAINSETS; none
-    across a 1K boundary: its display-list counter): three blank-line
-    groups, the title row (main.asm's scr), the line, a blank row, the
-    set's two rows, and the jump back to its own start (19 bytes; the rows
-    sit under the line, not in rows 22 and 23: twelve blank rows more would
-    be 216 bytes a line). With tail the rows' lines that sit after the
-    bank's font (PLAINTAIL: build/ptext2.asm, no room taken before it), alone.
-    Then the tables: pll and plh, the
-    list's address by set * PLAINLINES + g for sets 0-15 (plset: a set's
-    place there), plnl/plnh and plol/ploh by g for sets 16 and 17, and by g
-    plb (the turn's display bank: tb) and plr (the line's number there, r)."""
-    import mkdtext
-    dt = dict(mkdtext.lines((ROOT / 'src' / 'deadtest' / 'text.txt').read_text(encoding='utf-8')))
-    lines = plain_banks()[n]
-    out = [f"; made by build.py (plain_asm) from src/deadtest/romtext.txt: plain bank {n}'s "
-           f"lines ({', '.join(f'{t} {r}' for t, r in (lines[0], lines[-1]))}); do not edit",
-           f'PLN	= {PLAINLINES}']
-
-    def text(label, body):
-        o = ['\t.if [*&$FFF]+40>$1000', '\t.align $1000', '\t.endif', label]
-        if body:
-            o.append('\tdta ' + mkdtext.dta(body))
-        if 40 - len(body):
-            o.append(f'\t:{40 - len(body)} dta 0')
-        return o
-    if tail:
-        return '\n'.join(x for row in PLAINTAIL
-                         for x in text(f'PR_{row}', dt[PLAINROWS[row][0]][PLAINROWS[row][1]:])[3:]) + '\n'
-    for row, (label, col) in PLAINROWS.items():
-        if row not in PLAINTAIL:
-            out += text(f'PR_{row}', dt[label][col:])
-    for g, (t, r) in enumerate(lines):
-        out += text(f'PT_{g}', rid_lines(t)[r][1])
-    for g in range(len(lines)):
-        for s, (a, b) in enumerate(PLAINSETS):
-            out += ['\t.if [*&$3FF]+19>$400', '\t.align $400', '\t.endif',
-                    f'PL_{g}_{s}\tdta $70,$70,$70,$42,a(scr),$42,a(PT_{g}),$70',
-                    f'\tdta $42,a(PR_{a}),$42,a(PR_{b}),$41,a(PL_{g}_{s})']
-    tabs = [('pll', '<', [(g, s) for s in range(16) for g in range(PLAINLINES)]),
-            ('plh', '>', [(g, s) for s in range(16) for g in range(PLAINLINES)]),
-            ('plnl', '<', [(g, 16) for g in range(len(lines))]), ('plnh', '>', [(g, 16) for g in range(len(lines))]),
-            ('plol', '<', [(g, 17) for g in range(len(lines))]), ('ploh', '>', [(g, 17) for g in range(len(lines))])]
-    for name, part, cells in tabs:      # (a short last bank: its missing lines' cells 0, never read)
-        vals = [f'{part}PL_{g}_{s}' if g < len(lines) else '0' for g, s in cells]
-        out += [(name if i == 0 else '') + '\tdta ' + ','.join(vals[i:i + 8])
-                for i in range(0, len(vals), 8)]     # (8 to a line: MADS's line length)
-    out += ['plset\tdta ' + ','.join(str(s * PLAINLINES) for s in range(16)),
-            'plb\tdta ' + ','.join(str(tb[t]) for t, _ in lines),
-            'plr\tdta ' + ','.join(str(r) for _, r in lines)]
-    return '\n'.join(out) + '\n'
-
-
 NPLINES = ('DT_B1_NP', 'DT_B2_NC', 'DT_B3_NC')  # the bad-PIA round's RAM rows (NOPIABK's)
-# A ROM-phase turn's screen (the flow-first plan's Task 9, call C9: the
-# title, its line, row 20's over-voltage verdict alone and the keys row;
-# frame.asm's RIDTURN form): the kernel's lines a display bank uses
-TURNLINES = ('DT_K3_NORAM', 'DT_BLANK', 'DT_VERDICT_MANY', 'DT_K3_K', 'DT_K3_GO', 'DT_K3_TF',
-             'DT_K3_KCTF', 'DT_K3_B1', 'DT_K3_NONE')
-#   ... and its rows 22 and 23, the three ways' (the three-ways plan's Task 5; turn.asm's fq_*):
-#   those before the font, in this order: NORAM's own 6 bytes right before BLANK, whose blanks
-#   are its row's rest (TURNPAD -34: the XL/XE display banks' floor); K and GO with TURNPAD
-#   blanks after them (a row starts inside each and reads on); TURNTAIL those after the font
-#   (main.asm: no room taken before it), in this order: the last has blanks after it there
-TURNTAIL = ('DT_K3_SO', 'DT_K3_C', 'DT_K3_S', 'DT_K3_KC', 'DT_K3_KS')
-TURNPAD = {'DT_K3_NORAM': -34, 'DT_K3_K': 13, 'DT_K3_GO': 6}
-
 
 K3TAIL = ('DT_K3_SO', 'DT_K3_C', 'DT_K3_S', 'DT_K3_K', 'DT_K3_KS')   # the three ways' lines after
 #   a show bank's font (main.asm: 224 bytes there, no room taken before it), in this order: a row
 #   that starts inside a line reads on past its end, so the last here (the show bank's KS, NOPIABK's
-#   K) has blanks after it (main.asm), and GO goes before BLANK (rid_texts)
+#   K) has blanks after it (main.asm), and GO goes before BLANK (dead_texts)
 K3NP = ('DT_K3_KC', 'DT_K3_KCTF', 'DT_K3_K', 'DT_K3_C', 'DT_K3_B1', 'DT_K3_NONE')   # NOPIABK's (no stick)
 
 
-def rid_texts(turn=None, show=False, spk=False, nopia=False, tail=False):
-    """The ROM phase's screen lines as MADS source (tools/mkdtext.py): with
-    no turn, the frame kernel's lines (src/deadtest/text.txt) without
-    NEEDRAM (with ROMID, row 12 is blank), SPK and the bad-PIA round's RAM
-    rows (NPLINES) for the show bank (build/dtextshow.asm: since the
-    flow-first plan's Task 8 the hand-over's PIA gate and its KEYS PIA gone;
-    KEYS B1, row 22 with bank 1 bad, Task D4); for every display bank
-    (build/dtextrid.asm) only TURNLINES, the turns' screen's (the flow-first
-    plan's Task 9, call C9: no RAM row, no verdict but over-voltage's; its
-    rows 22 and 23 the three ways', Task 5), with tail TURNTAIL
-    (build/dtextrid2.asm);
-    with nopia NOPIABK's, the show bank's and NPLINES (bank 1 NOT PROVED,
-    banks 2 and 3 NOT CHECKED (PIA): Task 8; build/dtextnp.asm); with spk
-    the speaker's bank's lines, SPK and VERDICT MANY (over-voltage), and the
-    RAM lines of its POKEY-out screen (spk_ram_asm) (spkbank.asm, SPKBK and
-    SPKNPBK; build/dtextspk.asm; POKEY out's notice, KEYS OUT, is with the
-    results page's rows after their font: main.asm's SPK3, the three-ways
-    plan's Task 4); the show bank's and NOPIABK's rows 22 and 23 are the
-    three ways' (K3; NOPIABK's K3NP of them), no KEYS line; with tail those
-    of them that sit after the bank's font (K3TAIL: build/dtextshow2.asm,
-    dtextnp2.asm, the lines alone);
-    with a turn, its lines (src/deadtest/romtext.txt's R<T>, L<r> in r's
-    order) and the tables of their fragments by r, rtfl and rtfh (row 9:
-    romid/turn.asm). (show: kept for its callers; the display banks' and
-    the show bank's lines are the same now.)"""
+def dead_texts(spk=False, nopia=False, tail=False):
+    """A dead test's bank's lines (src/deadtest/text.txt) as MADS source
+    (tools/mkdtext.py): the show bank's (build/dtextshow.asm: no SPK nor the
+    bad-PIA round's RAM rows, NPLINES); with nopia NOPIABK's, those and
+    NPLINES (bank 1 NOT PROVED, banks 2 and 3 NOT CHECKED (PIA):
+    build/dtextnp.asm); with spk the speaker's banks', SPK and VERDICT MANY
+    (over-voltage), and the RAM lines of the POKEY-out screen (spk_ram_asm;
+    build/dtextspk.asm; POKEY out's notice, KEYS OUT, is with the results
+    page's rows after their font: main.asm's SPK3). Rows 22 and 23 are the
+    three ways' (K3; NOPIABK's K3NP of them); with tail those of them that
+    sit after the bank's font (K3TAIL: build/dtextshow2.asm, dtextnp2.asm,
+    the lines alone)."""
     import mkdtext
-    if turn is None:
-        src = ROOT / 'src' / 'deadtest'
-        keep = ((lambda n: n in ('DT_SPK', 'DT_VERDICT_MANY')) if spk else
-                (lambda n: n in TURNLINES) if not (show or nopia) else
-                (lambda n: n not in ('DT_NEEDRAM', 'DT_SPK') and (nopia or n not in NPLINES)
-                 and not n.startswith(('DT_KEYS', 'DT_PLAIN'))
-                 and (not n.startswith('DT_K3_') or (n in K3TAIL) == tail and (not nopia or n in K3NP))))
-        two = {}
-        rid = not (spk or show or nopia)
-        order = TURNTAIL if rid else K3TAIL
-        if rid and tail:
-            keep = lambda n: n in TURNTAIL
-        e = [x for x in mkdtext.lines((src / 'text.txt').read_text(encoding='utf-8'), two)
-             if keep(x[0]) and (not tail or x[0].startswith('DT_K3_'))]
-        if tail:
-            e.sort(key=lambda x: order.index(x[0]))
-        if rid and not tail:
-            e.sort(key=lambda x: TURNLINES.index(x[0]))
-        else:
-            e.sort(key=lambda x: x[0] != 'DT_K3_GO')    # (first: BLANK's 40 blanks after it)
-        return mkdtext.asm(e, two, not tail, TURNPAD if rid else {}) + (spk_ram_asm() if spk else '')
-    e = rid_lines(turn)
-    out = [f"; made by build.py (rid_texts) from src/deadtest/romtext.txt: turn {turn}'s lines",
-           mkdtext.asm(e).split('\n', 1)[1]]
-    for name, part in (('rtfl', '<'), ('rtfh', '>')):     # (8 to a line: MADS's line length)
-        refs = [f'{part}{label}' for label, _ in e]
-        out += [(name if i == 0 else '') + '\tdta ' + ','.join(refs[i:i + 8])
-                for i in range(0, len(refs), 8)]
-    return '\n'.join(out) + '\n'
+    keep = ((lambda n: n in ('DT_SPK', 'DT_VERDICT_MANY')) if spk else
+            (lambda n: n != 'DT_SPK' and (nopia or n not in NPLINES) and not n.startswith('DT_KEYS')
+             and (not n.startswith('DT_K3_') or (n in K3TAIL) == tail and (not nopia or n in K3NP))))
+    two = {}
+    e = [x for x in mkdtext.lines((ROOT / 'src' / 'deadtest' / 'text.txt').read_text(encoding='utf-8'), two)
+         if keep(x[0]) and (not tail or x[0].startswith('DT_K3_'))]
+    e.sort(key=lambda x: K3TAIL.index(x[0]) if tail else x[0] != 'DT_K3_GO')    # (GO first: BLANK's 40
+    return mkdtext.asm(e, two, not tail) + (spk_ram_asm() if spk else '')   # blanks after it)
 
 
 # The RAM's line on the speaker's screen with POKEY out (spkbank.asm's sq_o;
-# the POKEY-out design, "What Mike sees"; the 2026-11-27 design's "The RAM
-# screen in the plain show"): the first RAM fault as the code and the
+# the POKEY-out design, "What Mike sees"; the 2026-11-27 design's the RAM
+# screen): the first RAM fault as the code and the
 # serial console tell it, in the console's words (conram.asm's ca_*).
 SPKRAM = (['RAM PASS', 'NO RAM', 'RAM: ZERO PAGE BAD', 'RAM: STACK BAD']
           + [f'RAM: BANK {n} BAD, BIT {b}' for n in (1, 2, 3) for b in range(8)])
@@ -1113,39 +784,6 @@ def spk_ram_asm():
     return '\n'.join(out) + '\n'
 
 
-CONPAGE = 256                   # a page of the console's text: one X loop's reach
-
-
-def rid_ascii(turn):
-    """Turn turn's lines as the serial console sends them (src/deadtest/
-    console.asm's CONSEND), as MADS source and the number of pages: each
-    line's ASCII copy (the screen's text without trailing blanks; the
-    lines have no inverse video), then CR, LF and a 0 that ends it. The
-    copies sit in pages of CONPAGE bytes at most, asc<n>, a line never
-    split between two (the sender's X indexes within a page); asc_pg and
-    asc_off give line r's page and its place there."""
-    pages, where = [[]], []
-    for _, text in rid_lines(turn):
-        if not all(0x20 <= ord(c) < 0x60 for c in text):
-            sys.exit(f'rid_ascii: turn {turn}: {text!r} is not plain ASCII')
-        if sum(len(t) + 3 for t in pages[-1]) + len(text) + 3 > CONPAGE:
-            pages.append([])
-        where.append((len(pages) - 1, sum(len(t) + 3 for t in pages[-1])))
-        pages[-1].append(text)
-    out = [f"; made by build.py (rid_ascii): turn {turn}'s lines as the serial console "
-           f'sends them']
-    for name, col in (('asc_pg', 0), ('asc_off', 1)):
-        vals = [str(w[col]) for w in where]
-        out += [(name if i == 0 else '') + '\tdta ' + ','.join(vals[i:i + 16])
-                for i in range(0, len(vals), 16)]
-    for n, page in enumerate(pages):
-        for i, text in enumerate(page):
-            out.append((f'asc{n}' if i == 0 else '') + "\tdta c'"
-                       + text.replace("'", "''") + "',13,10,0")
-    size = sum(len(t) + 3 for page in pages for t in page) + 2 * len(where)
-    return '\n'.join(out) + '\n', len(pages), size
-
-
 # A word bank's bytes (src/deadtest/wordbank.asm, speak.asm's macros): sp_key,
 # sp_kes, sp_back and sp_bs, and the entries' last jump (W_FIXED); a part's
 # two entries, POKEY's and the speaker's (2 x WENTRY, or one WENTRYR, the
@@ -1170,15 +808,13 @@ W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 # specific-diagnoses plan's Task D1).
 NOKEY_WORDS = {'check_supply'}
 # The node the show bank gives the over-voltage line for its next (show.asm's
-# sh_ovy; spk_n takes it for "on to the tune"): no phrase's node, here or in
-# the ROM phase's pages (speech_asm and rid_speech_asm stop the build).
+# sh_ovy; spk_n takes it for "on to the tune"): no phrase's node
+# (speech_asm stops the build).
 SN_OV = 255
-# The "go on" Y (the flow-first plan's Task 9: romid/common.asm's GOON, a
-# fresh press with bank 1 proved in a ROM-phase turn, or one that stopped a
-# turn's word: the console bank routes it, show.asm's spk_n hands over):
-# no phrase's node either (every word comes back through spk_n), so the
-# nodes stop below it; in build/ridbanks.asm (the display banks, the speech
-# bank, the console bank and the show banks all take it from there).
+# The "go on" Y: a fresh press, or one that stopped a word, with bank 1
+# proved: show.asm's spk_n hands over. No phrase's node either (every word
+# comes back through spk_n), so the nodes stop below it; in
+# build/ridbanks.asm.
 SN_GO = 254
 # The bad-PIA round's own returns (the flow-first plan's Task 9, fix round 2,
 # ruling I-N1): every word comes back through the show bank's spk_n, whose
@@ -1188,7 +824,7 @@ SN_GO = 254
 # space's last (ST_B1NP on, speech_asm: NPNODE), its over-voltage line comes
 # back as SN_OVNP, a key that stops one of its words as SN_KNP (speak.asm's
 # sp_key), and spk_n sends any node from NPNODE to SN_OVNP back to NOPIABK
-# with no probe; the ROM phase's pages stop below NPNODE (rid_speech_asm).
+# with no probe.
 SN_KNP = 252
 SN_OVNP = 253
 WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
@@ -1230,11 +866,11 @@ def word_holds(name):
 
 
 # The row banks (src/deadtest/row.asm; the one-page plan's Task 3): bank ROWB + n is
-# row n's (rows.txt's order, so a word finds its way back by Y alone), after the ROM
-# phase's banks; then the words the rows say, in word banks of their own from WORDB on,
-# entered by the word's number (speak.asm's ROWB). The show bank's and the turns' word
+# row n's (rows.txt's order, so a word finds its way back by Y alone), after the
+# console's; then the words the rows say, in word banks of their own from WORDB on,
+# entered by the word's number (speak.asm's ROWB). The show banks' word
 # banks, entered by a node (RIDWB), stay beside them until Tasks 6 and 7 take their
-# callers out. ROWS_BUILT: the rows with a test, by row.asm's RT_<row> macros; the
+# callers out, with the words those still say (speech_words). ROWS_BUILT: the rows with a test, by row.asm's RT_<row> macros; the
 # others' banks go on to the next.
 ROWN = 14
 ROWS_BUILT = re.findall(r'^\.macro RT_(\w+)', (ROOT / 'src/deadtest/row.asm').read_text(encoding='utf-8'), re.M)
@@ -1243,12 +879,12 @@ ROWS_BUILT = re.findall(r'^\.macro RT_(\w+)', (ROOT / 'src/deadtest/row.asm').re
 def row_layout(rowb):
     """(the symbols, the rows' word banks: word_layout's) with row 0 in bank rowb."""
     said = {w for sym in ROWS_BUILT for _, _, ws in mkrows.row(sym)['results'].values() for w in ws}
-    banks = word_layout(rowb + ROWN, names=[n for n in word_names() if n in said])[0]
+    banks = word_layout(rowb + ROWN, said, True)[0]
     return {'ROWB': rowb, 'WORDB': rowb + ROWN, 'WORDN': len(banks)}, banks
 
 
-def word_layout(first, top=None, names=None):
-    """The words (word_names; src/deadtest/words/<name>.bin, tools/mkwords.py:
+def word_layout(first, said, rows=False):
+    """The words said (in word_names' order; src/deadtest/words/<name>.bin, tools/mkwords.py:
     stored with holds, word_holds) packed into the word banks, from bank
     first: one after another in the list's order, by bytes, each bank
     filled (a word that doesn't fit what is left of a bank goes on in the
@@ -1257,27 +893,25 @@ def word_layout(first, top=None, names=None):
     in the player, speak.asm's WPAGE): its first page is the short one, and
     it goes on in the next bank only between two pages, so the pages are
     the same wherever the banks' ends fall (mkwords.py keeps a hold off a
-    page's last byte). top: a bank's bytes (mkrread.CODEMAX); names: these
-    words alone. Returns the
-    banks, each a list of parts in order, a part (name, its first byte in
+    page's last byte). rows: the row banks' (no key,
+    no POKEY asked). Returns the banks, each a list of parts in order, a part (name, its first byte in
     the file, its bytes, the bank it goes on in or None); a part's entry is
     its place in the list (a word going on is its bank's entry 0); and
     {name: (the bank its word starts in, its entry there)}."""
-    top = top or mkrread.CODEMAX
-    fixed, (begin, loop) = W_FIXED, W_ROW if names else (W_START, W_LOOP)
+    fixed, (begin, loop) = W_FIXED, W_ROW if rows else (W_START, W_LOOP)
     banks, wb, code, data = [[]], {}, fixed, 0
-    for name in names or word_names():
+    for name in [n for n in word_names() if n in said]:
         size = word_holds(name)[0]
         pages = [size % 256 or 256] + [256] * ((size - 1) // 256)
         at = 0
         while at < len(pages):
             n, c, d = 0, code + W_ENTRY + (0 if at else begin) + W_END, data
             while (at + n < len(pages)
-                   and max(c + loop, W_CODEMIN) + d + pages[at + n] <= top):
+                   and max(c + loop, W_CODEMIN) + d + pages[at + n] <= CODEMAX):
                 n, c, d = n + 1, c + loop, d + pages[at + n]
             if not n:
                 if not banks[-1]:
-                    sys.exit(f'word_layout: no room for a page in a bank of {top} bytes')
+                    sys.exit(f'word_layout: no room for a page in a bank of {CODEMAX} bytes')
                 banks.append([])
                 code, data = fixed, 0
                 continue
@@ -1301,7 +935,7 @@ def wbank_asm(n, parts, rows=False):
     at its start index, 256 less the short page's bytes (0: a whole page),
     from an address that much before the bytes;
     WDATA is at $A000 + W_CODEMIN or later, so that address is never below
-    the cartridge (deadtest.py's static_rid: no RAM operand). rows: the
+    the cartridge (no RAM operand). rows: the
     rows' banks (no page looks at the keys)."""
     words = word_names()
     out = [f'; made by build.py (wbank_asm): word bank {n}; do not edit',
@@ -1401,318 +1035,126 @@ def speech_asm(wb):
     return '\n'.join(out) + '\n', eq
 
 
-RIDD0 = 2               # the ROM phase's node RIDD0 + T: turn T is over
+def speech_words():
+    """The words the show banks still say: speech_asm's and the over-voltage line's."""
+    wb = collections.defaultdict(lambda: (0, 0))
+    speech_asm(wb)
+    return {*wb, *NOKEY_WORDS}
 
 
-def rid_phrase(turn, text):
-    """The words that follow the first (rid_first) for turn's line text: a
-    ROM turn's PASS pass, NOT ATARI not_atari, WRONG SET wrong_set, SWAP
-    swap, UNKNOWN unknown, NOT THERE not_there, UNSTABLE unstable, BAD BIT n
-    bad bit d<n>. (Names are on screen, not spoken.) None for any other line."""
-    reg = dict(XL_TURNS + O_TURNS)[turn]
-    lab = label(reg)
-    exact = {line(lab, 'UNKNOWN'): ['unknown'], line(lab, 'NOT THERE'): ['not_there'],
-             line(lab, 'UNSTABLE'): ['unstable'],
-             **{line(lab, f'BAD BIT {n}'): ['bad', 'bit', f'd{n}'] for n in range(8)}}
-    if text in exact:
-        return exact[text]
-    if not text.startswith(f'{lab}   '):
-        return None
-    if text.startswith(f'{lab}   SWAP: '):
-        return ['swap']
-    for status, word in (('NOT ATARI', 'not_atari'), ('WRONG SET', 'wrong_set'), ('PASS', 'pass')):
-        if text.endswith(status):
-            return [word]
-    return None
-
-
-def rid_first(turn):
-    """Turn turn's first word: its region's letter (c, d, e, f)."""
-    return dict(XL_TURNS + O_TURNS)[turn][0].lower()
-
-
-RIDPAGES = 4            # the ROM phase's node pages (romid/rspeak.asm: two PIA bits)
-
-
-def rid_speech_asm(wb, tb, top):
-    """The ROM phase's spoken phrases (romid/rspeak.asm plays them, a turn's
-    display bank starts its own: romid/turn.asm). Turn T's line r: its first
-    word (rid_first), then rid_phrase's, each of those a node: its word's
-    bank and its entry there (word_layout; the next node is the one after);
-    and after the last word a node of line r's own: T's display bank and
-    $80 + r (the hold: the line on the screen again).
-    So no two lines share a node, and they don't all fit Y: the nodes are in
-    pages (RIDPAGES at most; romid/common.asm's RIDPGSET says which is
-    playing), nodes RIDN0-255 each, a turn's phrases all in one page, the
-    turns filling a page before the next is begun, in RIDTURNS' order. Below
-    RIDN0, in every page alike: node RIDD0 + T, turn T is over (0: the show
-    bank's phase 0; 1: a key stopped the word, speak.asm). Pages that
-    overflow stop the build: a page's nodes stop below top (NPNODE, the
-    bad-PIA round's first node: the show bank's spk_n sends any node from it
-    on back to NOPIABK, Task 9's fix round 2). wb: word name -> its bank and
-    entry; tb: turn -> its display bank. Returns build/rspeech.asm (the speech bank's RIDD0,
-    RIDN0 and each page p's tables by node: rsw<p> the bank, rsn<p> a
-    word's entry, sent in A, or the hold's Y) and {turn: its display bank's
-    part (RIDW1 and RIDW1I, its first word's bank and entry; RIDPG, its
-    page; rtsp, by r, the node after the first word; RIDTD, its own end
-    node)}."""
-    n0 = RIDD0 + len(RIDTURNS)
-
-    def bank(word):
-        if word not in wb:
-            sys.exit(f'rid_speech_asm: no word {word!r} in src/deadtest/words/words.txt')
-        return wb[word]
-
-    def rows(name, vals):              # (16 to a line: MADS's line length)
-        return [name] + ['\tdta ' + ','.join(map(str, vals[i:i + 16]))
-                         for i in range(0, len(vals), 16)]
-    pages, turns = [[]], {}
-    for t in RIDTURNS:
-        mine = []                      # this turn's nodes: a word's (bank, entry),
-        starts = []                    # or the hold's (display bank, $80 + r)
-        for r, (dt, text) in enumerate(rid_lines(t)):
-            words = rid_phrase(t, text)
-            if not words:
-                sys.exit(f'rid_speech_asm: {dt} {text!r}: no phrase for it')
-            if r >= 0x80:
-                sys.exit(f'rid_speech_asm: {dt}: line {r}, the hold has 128 (Y = $80 + r)')
-            starts.append(len(mine))
-            mine += [bank(w) for w in words] + [(tb[t], 0x80 + r)]
-        if n0 + len(pages[-1]) + len(mine) > top:       # (nodes from top: NOPIABK's,
-            pages.append([])                            # SN_GO, SN_OV: the show bank's)
-        if n0 + len(mine) > top:
-            sys.exit(f"rid_speech_asm: turn {t}: {len(mine)} nodes, a page holds {top - n0}")
-        at = n0 + len(pages[-1])
-        pages[-1] += mine
-        first = rid_first(t)
-        turns[t] = '\n'.join(
-            [f"; made by build.py (rid_speech_asm): turn {t}'s phrases",
-             f'RIDW1\t= {bank(first)[0]}\t\t; the first word, {first}: its bank',
-             f'RIDW1I\t= {bank(first)[1]}\t\t; and its entry there',
-             f"RIDPG\t= {len(pages) - 1}\t\t; its phrases' node page",
-             f"RIDTD\t= {RIDD0 + RIDTURNS.index(t)}\t\t; the turn's end node (after the hold)"]
-            + rows('rtsp', [at + i for i in starts])) + '\n'
-    if len(pages) > RIDPAGES:
-        sys.exit(f'rid_speech_asm: {len(pages)} node pages, the PIA says which of {RIDPAGES}')
-    pages += [[] for _ in range(RIDPAGES - len(pages))]
-    out = ["; made by build.py (rid_speech_asm): the ROM phase's spoken phrases; do not edit",
-           f"RIDD0\t= {RIDD0}\t\t; node RIDD0 + T: turn T is over",
-           f"RIDN0\t= {n0}\t\t; from here, a page's nodes "
-           f"({', '.join(str(len(pg)) for pg in pages)} of them)"]
-    for i, pg in enumerate(pages):     # (0: no such node)
-        pad = [0] * (256 - n0 - len(pg))
-        out += rows(f'rsw{i}', [0] * n0 + [w for w, _ in pg] + pad)
-        out += rows(f'rsn{i}', [0] * n0 + [y for _, y in pg] + pad)
-    return '\n'.join(out) + '\n', turns
-
-
-def build_dead(fast, deadbk=5, std=False, speech=False, romid=False, spkbk=None):
+def build_dead(fast, deadbk=5, std=False, spkbk=None):
     """The dead test (src/deadtest/main.asm), once per bank: build/dead<N>.bin
     for banks deadbk on, or with std the standalone 8K (build/deadstd.bin).
-    The font first (tools/mkfont.py). With romid (the 8 Mbit), every bank
-    gets ROMID and build/ridbanks.asm, and the ROM phase's banks follow the
-    program banks (rid_layout): a turn's display bank with RIDTURN = its
-    number, build/rtext.asm its lines (rid_texts), their ASCII copies for
-    the serial console (rid_ascii; CONNP their pages) and its phrases'
-    start (rid_speech_asm), then the read banks, each from its own source
-    (build/rread-<name>.asm, tools/mkrread.py), then the speech bank
-    (RIDSPEECH, its phrases build/rspeech.asm) and the console bank
-    (RIDCON), each of these three kinds within a dead bank (mkcar.py's
-    CODEMAX), then the plain banks (plain_banks(): main.asm with RIDPLAIN =
-    the bank's number among them, build/ptext.asm and ptext2.asm its lines,
-    plain_asm, and DTOPAT the display banks' dtop's address: the build stops
-    if they differ; a turn's display bank gets RIDPB, its first line's
-    plain bank, RIDPOFF, that line's number there, and PLN, a bank's lines). With speech (the 8 Mbit), the
-    word banks follow (src/deadtest/wordbank.asm, each with its
-    build/wbank.asm: src/deadtest/words/ packed by word_layout: RIDWB on,
-    RIDWN of them, RIDW_<name> the bank each word starts in and
-    RIDWI_<name> its entry there) and the show bank speaks (SPEECH,
-    build/speech.asm); romid needs speech (its turns speak). With romid too
-    the speaker's bank (spkbank.asm, by main.asm with DTBANK = spkbk: POKEY
-    out's round, the flow-first plan's Task 1), SPKBK in
-    build/ridbanks.asm, its line build/dtextspk.asm; it goes after test 2's
-    bank (build_car's spkbk), not after the words. After it the bad-PIA
-    round's two (the flow-first plan's Task 8, call C3, ruling F5: which code
-    runs is the PIA's state): NOPIABK (main.asm with NOPIA: the show bank's
-    code reading no PIA, its lines build/dtextnp.asm) and SPKNPBK (the
-    speaker's bank with NOPIA); then the speaker's second, SPKBK2
-    (spkbank2.asm on its own: the code's end and the speaker's voice, the
-    flow-first plan's Task 12, ruling T11-2). Returns the banks from deadbk
-    on, in order, and those after test 2's, from spkbk ([] without
-    romid)."""
+    The font first (tools/mkfont.py). The cartridge's, in order: the program
+    banks (DEADN: start + stage B, the show, stage A's three), the "hello"
+    (HELLOBK: hellobk.asm), the console's (CONBK: conbank.asm, a round's
+    lines on the serial console), the row banks (row.asm) and their words,
+    the show banks' words (wordbank.asm, each with its build/wbank.asm:
+    word_layout; RIDWB on, RIDWN of them, RIDW_<name> the bank each word
+    starts in and RIDWI_<name> its entry there; build/speech.asm the
+    phrases). After test 2's bank (build_car's spkbk) the speaker's
+    (spkbank.asm, by main.asm with DTBANK = spkbk: POKEY out's round), the
+    bad-PIA round's two (which code runs is the PIA's state): NOPIABK
+    (main.asm with NOPIA: the show bank's code reading no PIA, its lines
+    build/dtextnp.asm) and SPKNPBK (the speaker's bank with NOPIA); then the
+    speaker's second, SPKBK2 (spkbank2.asm on its own: the code's end and
+    the speaker's voice). build/ridbanks.asm names the banks. Returns the
+    banks from deadbk on, in order, and those from spkbk."""
     fonts()
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'mkdtext.py'), '--std',
                     str(ROOT / 'src' / 'deadtest' / 'text.txt'),      # the standalone's lines
-                    str(BUILD / 'dtextstd.asm')], check=True)   # (the cartridge's: rid_texts)
+                    str(BUILD / 'dtextstd.asm')], check=True)   # (the cartridge's: dead_texts)
     f = {'FAST': 1} if fast else {}
     if std:
         out = BUILD / 'deadstd'
         mads('deadtest', 'main.asm', out, dict(f, DTBANK=0, DEADBK=0, STANDALONE=1))
         return [Path(f'{out}.bin')], []
-    rbanks, syms = rid_layout(deadbk) if romid else ([], {})
-    wordbk = deadbk + DEADN + len(rbanks)
-    rwbanks = []
-    if romid:
-        rowsyms, rwbanks = row_layout(wordbk)
-        syms |= rowsyms
-        wordbk = syms['WORDB'] + len(rwbanks)
-    wbanks, wb = word_layout(wordbk) if speech else ([], {})
-    if romid:
-        if not speech:
-            sys.exit('build_dead: the ROM phase (romid) speaks: it needs speech')
-        if spkbk is None:
-            sys.exit("build_dead: romid's show bank goes on to the speaker's bank: it needs spkbk")
-        f['ROMID'] = 1
-        syms = dict(syms, RIDWB=wordbk, RIDWN=len(wbanks), SPKBK=spkbk,
-                    NOPIABK=spkbk + 1, SPKNPBK=spkbk + 2,       # (Task 8: after SPKBK)
-                    SPKBK2=spkbk + 3,                          # (Task 12: after them)
-                    SN_GO=SN_GO,                               # (Task 9: the "go on" Y)
-                    NPNODE=speech_asm(wb)[1]['ST_B1NP'],       # (Task 9's fix round 2:
-                    SN_KNP=SN_KNP, SN_OVNP=SN_OVNP,            # NOPIABK's own nodes)
-                    **{f'RIDW_{name}': n for name, (n, _) in wb.items()},
-                    **{f'RIDWI_{name}': i for name, (_, i) in wb.items()})
-        (BUILD / 'ridbanks.asm').write_text(
-            "; made by build.py (rid_layout, build_dead): the ROM phase's turns and banks, "
-            "the words', the speaker's (SPKBK, SPKBK2) and the bad-PIA round's (NOPIABK, "
-            "SPKNPBK); do not edit\n"
-            + ''.join(f'T_{t}\t= {i}\n' for i, t in enumerate(RIDTURNS))
-            + ''.join(f'{k}\t= {v}\n' for k, v in syms.items()), encoding='latin-1')
-        (BUILD / 'dtextrid.asm').write_text(rid_texts(), encoding='latin-1')
-        (BUILD / 'dtextrid2.asm').write_text(rid_texts(tail=True), encoding='latin-1')
-        (BUILD / 'dtextshow.asm').write_text(rid_texts(show=True), encoding='latin-1')
-        (BUILD / 'dtextnp.asm').write_text(rid_texts(nopia=True), encoding='latin-1')
-        (BUILD / 'dtextshow2.asm').write_text(rid_texts(show=True, tail=True), encoding='latin-1')
-        (BUILD / 'dtextnp2.asm').write_text(rid_texts(nopia=True, tail=True), encoding='latin-1')
-        (BUILD / 'dtextspk.asm').write_text(rid_texts(spk=True), encoding='latin-1')
-        rspeech, rphrases = rid_speech_asm(
-            wb, {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')}, syms['NPNODE'])
-        (BUILD / 'rspeech.asm').write_text(rspeech, encoding='latin-1')
-    if speech:
-        f['SPEECH'] = 1
-        (BUILD / 'speech.asm').write_text(speech_asm(wb)[0], encoding='latin-1')
-    outs, con, dtops = [], [], {}
-    for n in range(deadbk, deadbk + DEADN):
+    hellobk, conbk = deadbk + DEADN, deadbk + DEADN + 1
+    syms, rwbanks = row_layout(conbk + 1)
+    wordbk = syms['WORDB'] + len(rwbanks)
+    wbanks, wb = word_layout(wordbk, speech_words())
+    speech, eq = speech_asm(wb)
+    syms |= dict(CONBK=conbk, RIDWB=wordbk, RIDWN=len(wbanks), SPKBK=spkbk,
+                 NOPIABK=spkbk + 1, SPKNPBK=spkbk + 2,      # (Task 8: after SPKBK)
+                 SPKBK2=spkbk + 3,                          # (Task 12: after them)
+                 SN_GO=SN_GO,                               # (Task 9: the "go on" Y)
+                 NPNODE=eq['ST_B1NP'],                      # (Task 9's fix round 2:
+                 SN_KNP=SN_KNP, SN_OVNP=SN_OVNP,            # NOPIABK's own nodes)
+                 **{f'RIDW_{name}': n for name, (n, _) in wb.items()},
+                 **{f'RIDWI_{name}': i for name, (_, i) in wb.items()})
+    for name, text in (('ridbanks', '; made by build.py (build_dead): the banks; do not edit\n'
+                        + ''.join(f'{k}\t= {v}\n' for k, v in syms.items())), ('speech', speech),
+                       ('dtextshow', dead_texts()), ('dtextshow2', dead_texts(tail=True)),
+                       ('dtextnp', dead_texts(nopia=True)), ('dtextnp2', dead_texts(nopia=True, tail=True)),
+                       ('dtextspk', dead_texts(spk=True))):
+        (BUILD / f'{name}.asm').write_text(text, encoding='latin-1')
+    f['SPEECH'] = 1
+    outs = []
+    for n in range(deadbk, conbk + 1):
         out = BUILD / f'dead{n}'
-        mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk))
+        mads('deadtest', {hellobk: 'hellobk.asm', conbk: 'conbank.asm'}.get(n, 'main.asm'), out,
+             dict(f, DTBANK=n, DEADBK=deadbk, **({'HELLOADR': f'${HELLOADR:04X}'} if n == hellobk else {})))
         outs.append(Path(f'{out}.bin'))
-        if romid and n == deadbk + 1:  # the show bank: the alternates' rot check
+        if n == deadbk + 1:            # the show bank: the alternates' rot check
             rot('deadtest', 'main.asm', f'dead{n}', dict(f, DTBANK=n, DEADBK=deadbk))
-    for n, t, src in rbanks:           # the ROM phase's display banks, its
-        out = BUILD / f'dead{n}'       # read banks, its speech bank
-        if src is None:
-            asc, pages, size = rid_ascii(t)
-            con.append((t, pages, size))
-            grp, off = plain_at(t)
-            (BUILD / 'rtext.asm').write_text(
-                rid_texts(t) + asc + rphrases[t]
-                + f"; made by build.py (build_dead): turn {t}'s plain bank\n"
-                f"RIDPB\t= {syms[f'RIDPB_{grp}']}\t\t; the plain show of its lines: its first "
-                f"line's bank (romid/plain.asm)\n"
-                f"RIDPOFF\t= {off}\t\t; that line's number there\n"
-                f"PLN\t= {PLAINLINES}\t\t; a plain bank's lines\n", encoding='latin-1')
-            mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk,
-                                                     RIDTURN=RIDTURNS.index(t), CONNP=pages))
-            dtops[t] = labels(f'{out}.lab')['DTOP']
-        elif src == RIDPLAINSRC:       # a plain bank: its group's lines
-            if len(set(dtops.values())) != 1:
-                sys.exit("build_dead: the display banks' dtop differs ("
-                         + ', '.join(f'{k} ${v:04X}' for k, v in dtops.items())
-                         + '): the title row alone must be at one address in every display '
-                         'bank and every plain bank (romid/turn.asm, romid/plain.asm)')
-            grp = int(t[2:])
-            tb = {k[6:]: v for k, v in syms.items() if k.startswith('RIDTB_')}
-            (BUILD / 'ptext.asm').write_text(plain_asm(grp, tb), encoding='latin-1')
-            (BUILD / 'ptext2.asm').write_text(plain_asm(grp, tb, True), encoding='latin-1')
-            mads('deadtest', 'main.asm', out,
-                 dict(f, DTBANK=n, DEADBK=deadbk, RIDPLAIN=grp,
-                      DTOPAT=f"${next(iter(dtops.values())):04X}"))
-        else:
-            if src in (RIDSPEECH, RIDCON, RIDKEYS):    # (HELLOADR: the speech bank's "hello", BB1;
-                mads('deadtest', src, out, dict(f, DTBANK=n, DEADBK=deadbk,   # DTOPAT: its rv_t)
-                                                HELLOADR=f'${HELLOADR:04X}',
-                                                DTOPAT=f"${next(iter(dtops.values())):04X}"))
-            else:
-                asm = BUILD / f'rread-{t}.asm'
-                asm.write_text(src, encoding='latin-1')
-                mads('deadtest', f'../../build/{asm.name}', out, dict(f, DTBANK=n, DEADBK=deadbk))
-            size = Path(f'{out}.bin').stat().st_size
-            if size > mkrread.CODEMAX:
-                sys.exit(f'ROM phase bank {t} (bank {n}): {size} bytes, a dead bank holds '
-                         f'{mkrread.CODEMAX}')
-        outs.append(Path(f'{out}.bin'))
-    if con:                            # the serial console's text (console.asm)
-        lab = labels(BUILD / f"dead{syms['CONBK']}.lab")
-        print(f"the serial console: the display banks' ASCII copies "
-              f'{sum(size for _, _, size in con)} bytes in {len(con)} banks ('
-              + ', '.join(f'{t} {size} in {pages} page{"s" * (pages > 1)}'
-                          for t, pages, size in con)
-              + f"); the console bank ({syms['CONBK']}): "
-              f"{lab['CB_END'] - 0xA000} bytes of code, its lines "
-              f"{lab['CA_VF'] + 21 - lab['CA']} bytes, "
-              f"{mkrread.CODEMAX - (BUILD / ('dead%d.bin' % syms['CONBK'])).stat().st_size} "
-              f'bytes free')
-    if romid:                          # the row banks, then their words'
-        room = []
-        for r in range(ROWN):
-            n = syms['ROWB'] + r
-            mads('deadtest', 'row.asm', BUILD / f'dead{n}',
-                 {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk,
-                  'BUILT': int(mkrows.table()['rows'][r]['sym'] in ROWS_BUILT)})
-            outs.append(BUILD / f'dead{n}.bin')
-            room.append(labels(BUILD / f'dead{n}.lab'))
-        print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
-              + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
-                          zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_END' in lab)
-              + f"; their words in {len(rwbanks)} banks from {syms['WORDB']}")
-        for n, parts in enumerate(rwbanks, syms['WORDB']):
-            (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts, True), encoding='latin-1')
-            mads('deadtest', 'wordbank.asm', BUILD / f'dead{n}', {'ROWB': syms['ROWB']})
-            outs.append(BUILD / f'dead{n}.bin')
+    print(f'the console bank ({conbk}): {CODEMAX - outs[-1].stat().st_size} bytes free')
+    room = []
+    for r in range(ROWN):
+        n = syms['ROWB'] + r
+        mads('deadtest', 'row.asm', BUILD / f'dead{n}',
+             {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk,
+              'BUILT': int(mkrows.table()['rows'][r]['sym'] in ROWS_BUILT)})
+        outs.append(BUILD / f'dead{n}.bin')
+        room.append(labels(BUILD / f'dead{n}.lab'))
+    print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
+          + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
+                      zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_END' in lab)
+          + f"; their words in {len(rwbanks)} banks from {syms['WORDB']}")
+    for n, parts in enumerate(rwbanks, syms['WORDB']):
+        (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts, True), encoding='latin-1')
+        mads('deadtest', 'wordbank.asm', BUILD / f'dead{n}', {'ROWB': syms['ROWB']})
+        outs.append(BUILD / f'dead{n}.bin')
     for n, parts in enumerate(wbanks, wordbk):     # the old word banks
         (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts), encoding='latin-1')
         out = BUILD / f'dead{n}'
         mads('deadtest', 'wordbank.asm', out,
-             dict(f, DTBANK=n, DEADBK=deadbk, NPNODE=speech_asm(wb)[1]['ST_B1NP'],
-                  SN_KNP=SN_KNP, SPKBK2=syms.get('SPKBK2', 0)))
+             dict(f, DTBANK=n, DEADBK=deadbk, NPNODE=syms['NPNODE'], SN_KNP=SN_KNP, SPKBK2=spkbk + 3))
         outs.append(Path(f'{out}.bin'))
-    if wbanks:
-        size = [Path(f'{BUILD}/dead{n}.bin').stat().st_size
-                for n in range(wordbk, wordbk + len(wbanks))]
-        print(f"the word banks' room (each page's two loops, POKEY's and the speaker's: "
-              f'speak.asm), bytes free: '
-              + ', '.join(f'{n} {mkrread.CODEMAX - z}' for n, z in enumerate(size, wordbk)))
-        held = [word_holds(name) for name in wb]
-        pages = sum(-(-p // 256) for parts in wbanks for _, _, p, _ in parts)
-        print(f'the words: {len(wb)} words, {sum(s for _, s in held)} samples in '
-              f'{sum(b for b, _ in held)} bytes (stored with holds), {pages} pages, in '
-              f'{len(wbanks)} banks '
-              f'({wordbk}-{wordbk + len(wbanks) - 1}; {sum(len(b) for b in wbanks) - len(wb)} '
-              f'bank changes inside words), {sum(size)} bytes of {len(size) * mkrread.CODEMAX}; '
-              f'after them {mkcar_banks() - wordbk - len(wbanks)} banks '
-              + ("(test 2's, with the chip probes, the speaker's two, NOPIABK and SPKNPBK are "
-                 "five of them)" if romid
-                 else 'free'))
+    size = [Path(f'{BUILD}/dead{n}.bin').stat().st_size
+            for n in range(wordbk, wordbk + len(wbanks))]
+    print(f"the word banks' room (each page's two loops, POKEY's and the speaker's: "
+          f'speak.asm), bytes free: '
+          + ', '.join(f'{n} {CODEMAX - z}' for n, z in enumerate(size, wordbk)))
+    held = [word_holds(name) for name in wb]
+    pages = sum(-(-p // 256) for parts in wbanks for _, _, p, _ in parts)
+    print(f'the words: {len(wb)} words, {sum(s for _, s in held)} samples in '
+          f'{sum(b for b, _ in held)} bytes (stored with holds), {pages} pages, in '
+          f'{len(wbanks)} banks '
+          f'({wordbk}-{wordbk + len(wbanks) - 1}; {sum(len(b) for b in wbanks) - len(wb)} '
+          f'bank changes inside words), {sum(size)} bytes of {len(size) * CODEMAX}; '
+          f'after them {mkcar_banks() - wordbk - len(wbanks)} banks '
+          "(test 2's, with the chip probes, the speaker's two, NOPIABK and SPKNPBK are five of them)")
     after = []
-    if romid:                          # the speaker's bank, after test 2's, then the
-        for n, more in ((spkbk, {}), (spkbk + 1, {'NOPIA': 1}),   # bad-PIA round's: NOPIABK
-                        (spkbk + 2, {'NOPIA': 1})):                # and SPKNPBK (Task 8)
-            out = BUILD / f'dead{n}'
-            mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk, **more))
-            rot('deadtest', 'main.asm', f'dead{n}', dict(f, DTBANK=n, DEADBK=deadbk, **more))
-            after.append(Path(f'{out}.bin'))
-            if n == spkbk + 1:
-                nodeguard(out)
-        out = BUILD / f'dead{spkbk + 3}'   # the speaker's second (Task 12: SPKBK2)
-        mads('deadtest', 'spkbank2.asm', out, dict(f, DTBANK=spkbk + 3, DEADBK=deadbk))
+    # the speaker's bank, after test 2's, then the
+    for n, more in ((spkbk, {}), (spkbk + 1, {'NOPIA': 1}),   # bad-PIA round's: NOPIABK
+                    (spkbk + 2, {'NOPIA': 1})):                # and SPKNPBK (Task 8)
+        out = BUILD / f'dead{n}'
+        mads('deadtest', 'main.asm', out, dict(f, DTBANK=n, DEADBK=deadbk, **more))
+        rot('deadtest', 'main.asm', f'dead{n}', dict(f, DTBANK=n, DEADBK=deadbk, **more))
         after.append(Path(f'{out}.bin'))
-        nb = [labels(BUILD / f'dead{n}.lab') for n in (spkbk, spkbk + 1, spkbk + 2)]
-        print(f"the speaker's bank SPKBK ({spkbk}) {0xBC00 - nb[0]['SCR'] - 120} bytes free "
-              f"before its font, its second SPKBK2 ({spkbk + 3}) "
-              f'{mkrread.CODEMAX - Path(f"{out}.bin").stat().st_size} (the flow-first plan\'s '
-              f"Task 12); the bad-PIA round's banks (Task 8): NOPIABK ({spkbk + 1}) "
-              f"{0xBC00 - nb[1]['SCR'] - 120}, SPKNPBK ({spkbk + 2}) "
-              f"{0xBC00 - nb[2]['SCR'] - 120}; after them test 7's bank ({spkbk + 4}: the "
-              f"flow-first plan's Task 18, build_car) and {mkcar_banks() - spkbk - 5} banks free")
+        if n == spkbk + 1:
+            nodeguard(out)
+    out = BUILD / f'dead{spkbk + 3}'   # the speaker's second (Task 12: SPKBK2)
+    mads('deadtest', 'spkbank2.asm', out, dict(f, DTBANK=spkbk + 3, DEADBK=deadbk))
+    after.append(Path(f'{out}.bin'))
+    nb = [labels(BUILD / f'dead{n}.lab') for n in (spkbk, spkbk + 1, spkbk + 2)]
+    print(f"the speaker's bank SPKBK ({spkbk}) {0xBC00 - nb[0]['SCR'] - 120} bytes free "
+          f"before its font, its second SPKBK2 ({spkbk + 3}) "
+          f'{CODEMAX - Path(f"{out}.bin").stat().st_size} (the flow-first plan\'s '
+          f"Task 12); the bad-PIA round's banks (Task 8): NOPIABK ({spkbk + 1}) "
+          f"{0xBC00 - nb[1]['SCR'] - 120}, SPKNPBK ({spkbk + 2}) "
+          f"{0xBC00 - nb[2]['SCR'] - 120}; after them test 7's bank ({spkbk + 4}: the "
+          f"flow-first plan's Task 18, build_car) and {mkcar_banks() - spkbk - 5} banks free")
     return outs, after
 
 
@@ -2495,7 +1937,6 @@ def make(a):
                        + [x for s in a.signal or () for x in ('--signal', s)])
     signals()                           # the tone tables (and the checks' expectations)
     mkrows.make(VERSION, word_names())  # the one page's: build/rows.asm
-    rowproof()
     hello_pak()                         # (the tapes' hello.asm includes it)
     low_block()                         # (the 8K tapes' start parts include it)
     cas = []
@@ -2523,6 +1964,7 @@ def make(a):
             cas += build(src, f'{name}-FAULT-{tag}', stages, fd,
                          f'A8 {name.upper()} FAULT {tag}')
     car8m = build_car(a.fast)           # the cartridge (the 8 Mbit MaxFlash's raw 1 MB)
+    rowproof()                          # (after it: build/ridbanks.asm)
     dstd = build_deadstd(a.fast)        # the standalone dead test (.car, .rom)
     rmap = build_rommap()               # the ROM map (.car, .rom, 8 Mbit .bin): build/ only
     atr = build_disk(a.fast)            # the boot disk (Atari-diag-boot-disk-scope.md)

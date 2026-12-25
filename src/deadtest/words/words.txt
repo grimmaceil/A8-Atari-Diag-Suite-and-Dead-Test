@@ -7,8 +7,7 @@
 # mkwords.py pins every faint stretch (levels 7-8, 1 ms or more) to 7, the
 # console speaker's rest, so its one-bit copy of a word doesn't chatter in
 # a silence (the flow-first plan's Task 12). After a change: mkwords.py,
-# the build, deadtest.py --words, and rid-speak's count of AUDC1 writes
-# measured again.
+# the build and deadtest.py --words.
 dead_test: dead test
 pass: pass
 bank: bank
@@ -31,12 +30,11 @@ d4: four
 d5: five
 d6: six
 d7: seven
-# the ROM phase's (no RAM: each region's letter, then its result)
+# an OS chip's (its region's letter, then its result)
 c: C
 d: D
 e: E
 f: F
-not_atari: not atari
 unknown: unknown
 unstable: unstable
 swap: swapped

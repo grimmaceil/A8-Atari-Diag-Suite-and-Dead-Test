@@ -57,7 +57,6 @@ OUT = ROOT / 'build' / 'suites'
 # in every check); 0: one process, no --jobs)
 SUITES = {
     'deadtest': (['deadtest.py'], 40),
-    'deadtest-all-roms': (['deadtest.py', '--all-roms'], 48),
     'deadtest-static': (['deadtest.py', '--static'], 0),
     'deadtest-layout': (['deadtest.py', '--layout'], 0),
     'deadtest-words': (['deadtest.py', '--words'], 0),
@@ -65,7 +64,6 @@ SUITES = {
     'carttest': (['carttest.py'], 10),
     'disktest': (['disktest.py', '--noimages'], 28),
     'mkromid-check': (['mkromid.py', '--check'], 0),
-    'mkrread-check': (['mkrread.py', '--check'], 0),
     # (the cycle layer, sim.py --cycles: its default checks, one process, about a minute; not the
     # lockstep's ls-* runs, which need the A8PicoCart fork and Node)
     'cyclestest': (['cyclestest.py'], 0),

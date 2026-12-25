@@ -351,8 +351,8 @@ ch_l4	FRAG 3
 	FRAG 4
 	FRAG 5
 
-; Row 15's line (6), the detail row: POKEY's parts by name, as its turn's
-; line names them (romtext.txt's RPOK: mkromid.py's pokey_text, to which
+; Row 15's line (6), the detail row: POKEY's parts by name, as its row
+; names them (rows.asm; mkromid.py's pokey_text, to which
 ; deadtest.py's static_pokparts holds these pieces): blank with none; else
 ; POKEY      BAD: (s_pkh), then NOT THERE (s_pknt), or RANDOM (s_pkr) and
 ; the timers' piece by their bits (s_pkto: TIMER 4, TIMERS 1, 4 ...), ', '

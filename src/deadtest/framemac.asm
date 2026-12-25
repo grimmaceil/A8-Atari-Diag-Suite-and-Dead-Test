@@ -237,15 +237,12 @@ SPK_DOOR = $35
 ; bank's sp_bs, Y the next node): SPKBK2 walks on (sw_w). At the end, SPKBK2
 ; comes back with Y 0 to the show bank's phase 0 with A SPK_E (spdone) or
 ; SPK_OVE (the over-voltage line's: sh_ovn, the tune), to NOPIABK with Y 1
-; (its spdone: no PIA, no other flag) or SN_OV (its sh_ovn), or to a turn's
-; display bank with Y $80 + r and A SPK_SWE (the hold: turn.asm's rid_in;
-; under $80, so no other way in there has it: those have A = Y, $80 on).
+; (its spdone: no PIA, no other flag) or SN_OV (its sh_ovn).
 SPK_SWGO = $56
 SPK_SW	= $63			; (speak.asm's own copy: the word banks don't
 				; include this file)
 SPK_E	= $71
 SPK_OVE	= $2A
-SPK_SWE	= $14
 
 ; SPK3: the results page's rows 22 and 23 (the three-ways plan's Task 4): the
 ; speaker's banks' own lines, after their font at one address in SPKBK and
@@ -271,7 +268,7 @@ SPK3_NO	= SPK3_GO+19		; and a blank row
 ; (STK_*), in bank 1's page (ramcode.asm's work map, B+$42D), written each
 ; round by SPKBK2's s2_hd after stage A, with bank 1 proved, and read only
 ; behind RAMOK (S 0): there the readers drop the held ones' groups (show.asm's
-; tick, spkbank.asm's spk_k, lineshow.asm's WAYS3, frame.asm's rows 21-22):
+; tick, spkbank.asm's spk_k, frame.asm's rows 21-22):
 ; START, SELECT or OPTION held takes the console keys' group out (as GTIA's
 ; port failing: a key or a stick goes on), a key the keyboard, a stick its
 ; own port (R_STKM); and LIVE leaves row 13, which says HELD: and their
@@ -310,21 +307,6 @@ R_STKM	= $0400+$430
 R_LC	= $0400+$431
 R_LS	= $0400+$432
 R_LK	= $0400+$433
-; R_TPG: a turn's phrase in flight (ruling T12-6, task AT1; Mike: "It should
-; always talk"): 0 none; 1-4 a ROM-phase turn's phrase is playing, its node
-; page (romid/rspeak.asm's "The pages") this less one. Bank 1's page
-; (ramcode.asm's work map, B+$434), so with bank 1 proved (S 0) the phrase's
-; state is in RAM this round's test proved and never in the PIA (ruling F5:
-; nothing kept in a PIA that may be the fault), and a turn talks with the PIA
-; out or POKEY out as with both good. One byte is the flag and the page: set
-; by the turn's display bank as its phrase starts (turn.asm's rd_vf), read by
-; the three walkers every word comes back to (the show bank's spk_n, the
-; speech bank's rv_pg, SPKBK2's sw_w), each behind a TSX and BNE, cleared at
-; the hold (rid_hd), by a key that stops a word (rv_k) and each round by
-; SPKBK2's s2_hd (the RAM test leaves its last pattern there). With bank 1
-; not proved it is never touched: the page in PACTL and PBCTL bit 4 and the
-; ROM phase's flag in PACTL bit 1, as before.
-R_TPG	= $0400+$434
 ; INSTAT: the input status the suite starts from (the three-ways plan's Task
 ; 2b; Mike: "the dead test needs to hand off to the diag suite the input
 ; status and the diag able to ignore bad inputs"): in bank 1's page too
@@ -418,27 +400,17 @@ PG_MARK	= $A5			; (stage B's last pass leaves $47, $03 or $C3 there)
 ; - Bank 1 bad (S not 0): the RAM is one part already, so any chip bad is
 ;   two: the PIA by its failsafe probe (P_PIAF: a select fault or any
 ;   other wrong read), GTIA not there (P_GTIA0). POKEY's probes passed
-;   where this runs (the show bank, the console bank's lines, a turn's
-;   kernel show: with them failed the round is the speaker's bank's, which
+;   where this runs (the show bank, the console bank's lines: with them failed the round is the speaker's bank's, which
 ;   gives the second argument: straight to many). The OS ROM is not
-;   judged here (its turns do that, later).
-; A turn's display bank (RIDTURN: its row 20, the flow-first plan's Task
-; 9, call C9) with bank 1 proved: OVERVOLTNP's rule (OVNPPAGE: stage A's
-; ANTIC, GTIA and POKEY bits and R_UNST, with the PIA's), banks 2 and 3
-; never read. A turn's kernel show with S 0 follows a bad-PIA round
-; (NOPIABK's pause runs the ROM phase with bank 1 proved; a PIA-good round
-; with it proved never does, and POKEY out's turns are the plain show),
-; and stage A ran from $0400 that round, told (its R_ROMBAD bit 4).
+;   judged here.
 ; A PIA-good round's show bank and console bank (their includer defines
 ; OVLOSTF and a label pialost, before the expansion): a failed P_PIAF here
 ; goes to pialost, not to many: from there the rest of the round is a
 ; bad-PIA round, NOPIABK (the flow-first plan's Task 9, fix round 2,
 ; ruling I-N1: P_PIAF's bad way writes back nothing it read, so DDRB, bank
 ; 2's mask, holds the probe's own $00 or $04 after it, and the kernel's
-; rows, OSROW and the show's flow would read that as bank 2's result). A
-; turn's (RIDTURN) keeps many: its readers of the store each ask P_PIAF in
-; the same frame (row 22) or for the same phrase (rd_v), and the speaker's
-; bank (the second argument) has no probe here.
+; rows, OSROW and the show's flow would read that as bank 2's result). The
+; speaker's bank (the second argument) has no probe here.
 ; Uses A and X; Y untouched (the kernel's state).
 ; The time: with the RAM passed about 60 cycles; else P_PIAF's 121 (105
 ; before the flow-first plan's Task P1, its second reads) and P_GTIA0's
@@ -466,9 +438,6 @@ ov_g	P_GTIA0 ov_m
 	jmp ov_n
 	.endif
 ov_a
-	.ifdef RIDTURN
-	OVNPPAGE :1
-	.else
 	lda $0400+$413		; (R_ROMBAD)
 	and #$1E
 	tax			; X: the parts bad, a bit each
@@ -494,7 +463,6 @@ ov_s	lsr			; the lowest set bit out: any left is a second
 	bcc ov_s		; part
 	beq ov_n
 	jmp :1
-	.endif
 ov_n
 	.endif
 .endm
@@ -518,8 +486,7 @@ on_a	OVNPPAGE :1
 
 ; OVNPPAGE many: OVERVOLTNP's look with bank 1 proved (stage A's page at
 ; $0400: its ANTIC, GTIA and POKEY bits, R_UNST, and the PIA): two parts
-; or more, to many (a jmp away). Also a turn's (OVERVOLT with RIDTURN: the
-; flow-first plan's Task 9). Uses A and X.
+; or more, to many (a jmp away). Uses A and X.
 .macro OVNPPAGE
 	lda $0400+$413		; (R_ROMBAD)
 	and #$0E		; ANTIC, GTIA, POKEY
@@ -555,7 +522,7 @@ on_n
 ; The inputs' groups (the flow-first plan's Task 13; call C5): each read
 ; only after its chip's probe passed at that frame or that beep (probe.asm):
 ;   the keyboard   SKSTAT bit 2 and KBCODE: P_POKEYQ, and P_TIMER2 or a
-;                  kernel show's heartbeat (KBEAT): POKEY's;
+;                  the show's heartbeat (KBEAT): POKEY's;
 ;   the console    START, SELECT and OPTION (CONSOL bits 0-2): P_GTIA;
 ;   the sticks     port A, either port: P_PIAF; never in the bad-PIA round's
 ;                  banks (NOPIA).
@@ -573,9 +540,7 @@ on_n
 ; port A's own form (0: down; both sticks' bits): bits 3 and 7 go on, 1 and 5
 ; the code again, 0 and 4 the screen off; the readers (show.asm's tick,
 ; spkbank.asm's spk_k) take each function from its two bits, whichever way
-; pulled them down. (A ROM-phase turn's readers, Task 5's, take a group at a
-; time in the same form: lineshow.asm's WAYS3 and FNACT, with KFN and FNTABS
-; from here: romid/rkeys.asm, romid/plain.asm.) Go on: with Y bit 7 (the
+; pulled them down. Go on: with Y bit 7 (the
 ; go-on lines seen up since, the RAM passed: RAMOK), main.asm's handover.
 ; The code again and the screen off act on a fresh press only: Y bit 6, set
 ; when none of their lines is down. (The standalone, show.asm's tick: the

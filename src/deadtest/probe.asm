@@ -5,8 +5,8 @@
 ; the code that runs next and is kept nowhere. A probe's pass rule is one a
 ; varying bus can't meet by chance (a dead chip's bus on a real 800 reads
 ; anything): a fixed value read many times running, then a change.
-; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0, 1 and 4 (the RAM test's
-; results and the ROM phase's flags); P_PIAF writes the register $D301
+; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0 and 1 (the RAM test's
+; results); P_PIAF writes the register $D301
 ; reaches (DDRB on a good PIA) and puts it back. The first dead bank (each
 ; round's P_PIAF), the show bank (its probes, and spk_n's P_PIAF), the
 ; speaker's bank and its second (SPKBK2: the code's end, the speaker's
@@ -17,10 +17,7 @@
 ; (row.asm), the cartridge suite's chips bank (common/chipchk.asm:
 ; D3's FX5; its piachk) and every suite boot with PIACHK (display.asm: the
 ; cartridge's bank 0 runs P_PIAF itself before its PIA set-up, a tape's or
-; a disk's piachk; the flow-first plan's Task 7) include this file; every
-; bank that needs a probe will: the ROM phase's display banks
-; (romid/turn.asm: the clock probe, the voice probe) and its plain banks
-; (romid/plain.asm: P_POKEYOUT). After the probes, two pieces
+; a disk's piachk; the flow-first plan's Task 7) include this file. After the probes, two pieces
 ; stage A and the suite's chipchk share (FRAMESX; P_POKEY1, the chipchk's
 ; alone since Task D2).
 
@@ -216,8 +213,8 @@ p2_ok
 ;   0, so a key held passes.
 ; - Uses A and X. The limit: 8 reads.
 ; P_POKEYQ fail, 1: the same with IRQEN as it is (the flow-first plan's Task
-; 13: each frame's look at the keyboard in a kernel show, show.asm's tick and
-; a turn's reader (romid/rkeys.asm), whose IRQEN bits 1 and 2 hold the heartbeat and
+; 13: each frame's look at the keyboard, show.asm's
+; tick, whose IRQEN bits 1 and 2 hold the heartbeat and
 ; the count KBEAT looks at: an IRQEN write would let a fallen bit go). No
 ; dead-test code ever sets IRQEN bits 4-7, so bits 4-7 read 1 there all the
 ; same.
@@ -295,8 +292,7 @@ po_in
 ; - The rule: a bus that reads steady $FF (an XL/XE's pull-ups) or the
 ;   address's high byte ($D0) fails 1; a varying one passes about 1 time
 ;   in 2^40 (four zero bytes, and PAL's three bits alike four times). A
-;   bus that reads steady $00 passes it (GTIA is then not counted: the
-;   GTIA turn's own check still finds it).
+;   bus that reads steady $00 passes it (GTIA is then not counted).
 ; - Uses A and X; nothing written. The limit: 4 turns, about 100 cycles.
 .macro P_GTIA0
 	ldx #4
@@ -331,7 +327,7 @@ pg_ok
 ;   address's high byte ($D0), or steady $00, fails 2; a varying one passes
 ;   1 about 1 time in 2^24 (eight 3-bit zeros).
 ; - Uses A and X; Y, C and V untouched (the callers carry what they found in
-;   C and V: show.asm's tick, spkbank.asm's spk_k, lineshow.asm's WAYS3).
+;   C and V: show.asm's tick, spkbank.asm's spk_k).
 ;   The limit: 16 reads, about 200 cycles.
 .macro P_GTIA
 	lda #7
@@ -354,134 +350,6 @@ gt_2	lda CONSOL		; ... a line comes up within 8 reads
 	bne gt_2
 gt_f	jmp :1
 gt_ok
-.endm
-
-; P_FRAME fail: does ANTIC count lines and frames? (The clock probe's
-; first half, before a kernel show: the flow-first plan's Task 10; the
-; frame kernel finds its rows by VCOUNT.)
-;   1. VCOUNT read nine times back to back, all equal. A miss (a line's
-;      end between two reads; a varying bus) starts again, 32 tries at
-;      most. Then a line sync, and X is VCOUNT: X then follows it, what
-;      it should read.
-;   2. Two line syncs a try and ONE read of VCOUNT, until X is 100 or
-;      more. The read is X + 1: X follows it (not counted: 100 such tries
-;      at most). It is more: a miss (it steps by 0 or 1). It is X or
-;      less: it stood, and X stays (counted: the 256th fails).
-;   3. The same, 256 tries at most, until the read is not X + 1 and a
-;      second read (into X) is under 8: the next frame began (130 to 0,
-;      or 155 on PAL). The first read more than X + 1 is a miss; the
-;      second under 100 and not under 8 is a miss; 100 or more, it stood
-;      (X is that reading now).
-; A miss anywhere jumps to fail.
-; One read a try, because two can fall on either side of VCOUNT's step.
-; The CPU goes on from a WSYNC at cycle 105 of the line and VCOUNT steps
-; at cycle 111 (the MiSTer core's antic.vhdl:1024, hcount $D2, "cycle 105
-; - reset wsync", and :1038, $DE, "Increment vcount immediately before
-; cycle 111"; Altirra's kernel, Shared/vbi.s:367, "ANTIC halts CPU until
-; cycle 105", and :468, "the incremented value starting on cycle 111";
-; 114 cycles a line).
-; - v0.16.2 read twice a try (X? then X + 1?), at about cycles 107 and
-;   115: on a line where VCOUNT steps the first read found X + 1 (no
-;   match) and, X made X + 1, the second X + 2: a miss, about every
-;   second show (the review of P1, finding 1).
-; - v0.16.3 waited six NOPs before the reads (PFNOP), which put both
-;   early in the next line at the chip's own speed. With the MiSTer's
-;   turbo the CPU is 2, 4 or 8 times ANTIC, and the core holds it only
-;   from the second ANTIC cycle after the WSYNC write (antic.vhdl:
-;   1695-1698; shared_enable.vhdl): the same NOPs put the reads at about
-;   cycles 111 and 115 at 2x and 108 and 110.5 at 4x, on either side of
-;   the step again or on it (the re-review, finding 1; sim.py's
-;   --realline with --turbo, pl-good-real-turbo4 RED).
-; - Now the try's read is the instruction right after the line syncs
-;   (the inx comes before them). By sim.py's model, on a display bank's
-;   own bytes (deadtest.py's pl-frame-turbo), it is taken at cycle 107
-;   at the chip's own speed, 105.5 to 106.5 at 2x, 105 to 105.75 at 4x,
-;   107.4 to 109.5 at 8x and 105 to 107.5 at 16x: all before the step.
-; - Where a try is one line, VCOUNT stands every second try, which the
-;   rule allows, and a read that fell after the step now and then would
-;   be X + 1 a try early and the next try's X: no miss. So from 4x on,
-;   where the second WSYNC store runs before the first one's wait, and
-;   at 2x when the second store's write falls on the wait's first cycle
-;   (a write cycle is never held: the core's cpu.vhd:118). Where a try
-;   is two lines (1x, the other tries at 2x) VCOUNT steps every try, and
-;   a read after the step would be X + 2: a miss. There the margin keeps
-;   it: the reads come 4 cycles or more before the step (the round 2
-;   re-review, M1).
-; - Only A and X are free here (Y is the caller's line), and A is the
-;   count: so the one read is a compare with X + 1, exact, and "X or
-;   less" is taken as "it stood" without a second read. What that gives
-;   up (its M3): where VCOUNT steps every try (two-line tries) a low read
-;   leaves X a step behind, and the next read is X + 2: a miss, nothing
-;   lost. A low read passes only where X can catch up: in step 2 where
-;   tries are one line (from 4x on, two in three at 2x: VCOUNT stands
-;   every second try) and in step 3, whose second read seeds X again.
-;   One that reads high, ever, fails.
-; - Step 2 counts only the tries where VCOUNT stood (the round 2
-;   re-review, finding 1). From the frame's top the climb to 100 is 200
-;   lines. From 4x on a try is one line, or at 16x none: a try whose
-;   stores run before the last try's wait reads the same line again.
-;   With every try counted 16x took up to 222 of 256 (the model's worst
-;   start, at the top). The tries where X follows (100 at most) aren't
-;   counted now, and those where it stood take at most 50 of 256 at 2x,
-;   100 at 4x, 101 at 8x and 135 at 16x: pl-frame-turbo wants a quarter
-;   left at every speed. The count is in the carry: sbc #0 takes the
-;   borrow, none after a follow (C 1), one after a stand (C 0), and a
-;   borrow out of 0 (C 0 after it) fails.
-; - The rule: a steady value, then steps of 0 or 1 up past 100, then a
-;   value under 8. VCOUNT stuck at any value fails 2 or 3; a bus that
-;   reads the address's high byte ($D4) fails 3 (it stands: the tries
-;   run out), $FF fails 3 at once (X + 1 is 0: the read is more); a
-;   varying bus fails 1 (nine equal reads: about 1 time in 2^64).
-; - Uses A (2 and 3's counts) and X. The limit: 32 x 9 reads, then 356
-;   tries in step 2 (100 where X follows, 256 where it stood) and 256 in
-;   step 3, of two line syncs: 1.3 frames at most when it passes (from
-;   under 8 round to under 8 again), 33 ms when VCOUNT is stuck, under
-;   80 ms at worst (a VCOUNT that climbs as slowly as it may, then
-;   stops); with no line sync at all (no ANTIC) under 10 ms.
-.macro P_FRAME
-	ldx #32
-pm_a	lda VCOUNT		; 1. steady
-	.rept 8
-	cmp VCOUNT
-	bne pm_n
-	.endr
-	beq pm_2		; (always: the last was equal)
-pm_n	dex
-	bne pm_a
-pm_f	jmp :1
-pm_2	sta WSYNC
-	ldx VCOUNT
-	lda #255		; 2. up to 100 (A: the stands, 256: the 256th fails)
-pm_u	cpx #100
-	bcs pm_w
-	inx			; (before the syncs: the read comes right after them)
-	sta WSYNC
-	sta WSYNC
-	cpx VCOUNT		; the try's one read: X + 1?
-	beq pm_un		; X follows it (C 1: not counted)
-	bcc pm_f		; more than X + 1: a jump
-	dex			; X or less: it stood (C 0: counted)
-	clc
-pm_un	sbc #0			; (A less C's borrow; none left: C 0)
-	bcs pm_u
-	bcc pm_f
-pm_w	lda #0			; 3. on to the frame's end
-pm_d	inx
-	sta WSYNC
-	sta WSYNC
-	cpx VCOUNT		; the try's one read: X + 1?
-	beq pm_dn
-	bcc pm_f		; more than X + 1: a jump
-	ldx VCOUNT		; not X + 1: the next frame (under 8)? Else it
-	cpx #8			; stood (100 or more: X is this reading now), or
-	bcc pm_ok		; it jumped (under 100)
-	cpx #100
-	bcc pm_f
-pm_dn	sec
-	sbc #1
-	bne pm_d
-	beq pm_f
-pm_ok
 .endm
 
 ; P_LINE fail: does WSYNC give the line clock? (The voice probe's second
@@ -548,7 +416,8 @@ pn_ok
 ; scan lines in twos, so from line to line it must stand and step by one in
 ; turn. A try is a line sync and VCOUNT read by the instruction right after
 ; it, one line a try at 1x to 4x (the MiSTer's turbo). ANTIC lets the CPU
-; go on at cycle 105 and steps VCOUNT at 111 (P_FRAME's notes and sources),
+; go on at cycle 105 and steps VCOUNT at 111 (the MiSTer
+; core's antic.vhdl:1024, :1038; Altirra's kernel, Shared/vbi.s:367, :468),
 ; and holds the CPU from the second ANTIC cycle after the WSYNC write: the
 ; CPU cycles in between run first, 1 at 1x, 2-3 at 2x, 4-7 at 4x
 ; (antic.vhdl, sim.py's --realline). So at 1x and 2x the read comes after
@@ -688,9 +557,9 @@ p1_f
 ; P_PIAF ok, sel, bad[, yok, ysel, ybad]: do the PIA's register selects
 ; work, by writes that can't switch an XL/XE's memory controller wherever
 ; they land? (The flow-first plan's Task 6, call C4: each round's start,
-; main.asm's round, before anything is stored in the PIA; the ROM phase's
-; PIA row, row.asm; Task 8's: the console bank's routing, the show
-; bank's spk_n and a turn's rd_v, before it speaks (the hand-over's gate,
+; main.asm's round, before anything is stored in the PIA; the PIA's
+; row, row.asm; Task 8's: the console bank's routing, the show
+; bank's spk_n (the hand-over's gate,
 ; FX2, until Task 8); Task 7: the suite's, the cartridge's boot and
 ; common/piachk.asm; and Task 14: stage A's sample of the held inputs,
 ; spkbank2.asm's s2_hd, before stick 1.) Port B
@@ -746,8 +615,7 @@ p1_f
 ;      Task 9 fix round, ruling M-a): a read there is no evidence of what
 ;      the register held (a 6520 whose direction registers read $FF after
 ;      a real reset, its latch 0: X = $FF put into DDRB drove every port B
-;      pin low, the OS ROM out, and the ROM phase then read RAM for the
-;      OS: BAD BIT 0 on a good XL OS), so each register keeps the probe's
+;      pin low, the OS ROM out, and the OS's reads then found RAM: BAD BIT 0 on a good XL OS), so each register keeps the probe's
 ;      own last write, or, where step 1's two reads differ (Task P1), what
 ;      it held before the probe: nothing written at all, the store kept.
 ;      The probe's own last writes are every one failsafe: $D303 $00 (if
@@ -768,10 +636,7 @@ p1_f
 ;      I-N1): a probe that fails at any point of a PIA-good round makes
 ;      the rest of that round a bad-PIA round, which reads no store
 ;      (NOPIABK, SPKNPBK: the show bank's and the console bank's
-;      OVERVOLT, cb_bad, sp_np, SPKBK's sq_pl); the turns' readers
-;      each ask this probe in the same frame or for the same phrase, and
-;      the residue there is in docs/DEVELOPMENT.md ("What is bounded, not
-;      closed"): until the next round's RAM test sets it again.
+;      OVERVOLT, cb_bad, sp_np, SPKBK's sq_pl).
 ;   6. (main.asm's round, on the ok way alone: the round's set-up, the latch
 ;      $FF before DDRB is written: W1-W4.)
 ; Wired, $D301 reaches DDRB with port B's latch $FF from the round's set-up

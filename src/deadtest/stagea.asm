@@ -278,5 +278,4 @@ RB	= SABASE
 
 	icl '../common/romtab.asm'
 	icl 'crc32tab.asm'
-	.def RID_NEED_RID_T1 = 1	; the CRC-8's table (FX7: crcpg, crc8pg), the
-	icl 'romid.asm'			; no-RAM reader's, read from ROM (its only table here)
+	icl 'crc8tab.asm'		; the CRC-8's table (FX7: crcpg, crc8pg), read from ROM

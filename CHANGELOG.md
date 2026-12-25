@@ -7,6 +7,17 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The OS chips on the page** (the one-page plan's Task 5, 2026-12-24;
+    not yet deployed). OS $D800, OS $E000 and OS $F000 on a 400/800, OS and
+    SELF-TEST on an XL/XE: a line each on the dead test's page, shown and
+    said in every round, with RAM and without. A good chip says its name;
+    a bad one says not there, unstable, which bit, swapped (the $E000 and
+    $F000 chips in each other's sockets), wrong set, or unknown. With the
+    PIA bad a chip that matches is still OK; else can't test.
+    - The no-RAM ROM phase, its lines one at a time after the fault, is
+      gone, and with it their own key readers. So with no RAM, with the PIA
+      bad or with POKEY out the round starts again right after its results.
+    - 45 banks free (6 with both in).
   - **The words at their right speed with ANTIC out** (the one-page plan's
     Task 2, 2026-12-24; not yet deployed). They were over in a fifth of
     their time, a chirp; now they last 87-88% of it. With ANTIC there

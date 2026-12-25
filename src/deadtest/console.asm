@@ -9,11 +9,9 @@
 ;   the console bank (conbank.asm)   a round's lines: the title, the RAM
 ;                                    line, stage A's rows 9-15 where there
 ;                                    is a good RAM page, the verdict
-;   a turn's display bank            its ROM line or chip line, when
-;   (romid/turn.asm's rid_sh)        it is first shown (no RAM)
+;   a row's bank (row.asm)           its row's line
 ;
-; The text is ready-made ASCII in ROM (the display banks' copies: build.py's
-; rid_ascii, build/rtext.asm; the console bank's: conram.asm): the
+; The text is ready-made ASCII in ROM (the console bank's: conram.asm): the
 ; screen line without its inverse video and trailing blanks, then CR, LF,
 ; and a 0 that ends it (never sent). Stage A's rows are the one exception:
 ; they are screen codes in the good RAM page, sent from there (CONROW).
@@ -85,8 +83,7 @@ CON_CYC	= 9*CON_D+18		; cycles from one byte's write to the next's
 ; CONOFF: SKCTL back to the dead test's 3 (keyboard on, serial idle), and
 ; timers 3 and 4 on their longest count, so the next set-up of the line's
 ; or the tune's timer (IRQEN before STIMER) can't meet the baud rate's
-; count running out. AUDCTL is the next set-up's own (rid_sh's $09, the
-; tune's $08). Only after a line's last byte's delay. Uses A.
+; count running out. AUDCTL is the next set-up's own (the tune's $08). Only after a line's last byte's delay. Uses A.
 .macro CONOFF
 	lda #3
 	sta SKCTL
@@ -117,44 +114,6 @@ cl_n	lda :1,x
 	inx
 	jmp cl_n
 cl_x
-.endm
-
-; CONPG n, base: in CONSEND's chain: A = the line's page; page n's text is
-; at base. (Assembled only where the bank has a page n: CONNP pages,
-; build.py's define.)
-.macro CONPG
-	.if CONNP>:1
-	cmp #:1
-	bne cp_n
-	CONLOOP :2
-	jmp con_x
-cp_n
-	.endif
-.endm
-
-; CONSEND: a display bank's line Y out (build/rtext.asm: its text is in
-; page asc_pg,y, at asc_off,y from the page's start, asc<page>; a page is
-; 256 bytes at most, a line never split between two). Ends at con_x, a
-; label the including bank puts right after the macro. Y is kept; uses A
-; and X.
-CON_MAXPG = 8			; the pages CONSEND's chain can pick
-	.ifdef CONNP
-	.if CONNP>CON_MAXPG
-	.error "the console: more pages of text than CONSEND's chain picks"
-	.endif
-	.endif
-.macro CONSEND
-	CONON
-	ldx asc_off,y
-	lda asc_pg,y
-	CONPG 0,asc0
-	CONPG 1,asc1
-	CONPG 2,asc2
-	CONPG 3,asc3
-	CONPG 4,asc4
-	CONPG 5,asc5
-	CONPG 6,asc6
-	CONPG 7,asc7
 .endm
 
 ; CONBIT: A = a bank's mask (not 0): its lowest set bit's number as a
