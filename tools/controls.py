@@ -549,7 +549,7 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
     scr = lambda t: min(screens.items(), key=lambda kv: abs(kv[0] - t), default=(0, ''))[1]
     m = re.search(r'^hand-over at ([\d.]+) s', out, re.M)
     handed = lambda t0, t1: bool(m) and t0 <= float(m[1]) <= t1
-    up = lambda sc: (marker[1:] not in sc) if marker[0] == '!' else marker in sc
+    up = lambda sc: (marker[1:] not in sc) if marker[0] == '!' else all(m in sc for m in marker.split('&&'))
     sr = _stopreq(out)          # (S16's: STOPREQ at the end)
     miss = stop + [f'a stop taken (STOPREQ {sr} at the end)'] * bool(nothing and sr not in (None, '00'))
     for T in on[n:] if nothing else on[n:n + 1]:
@@ -686,7 +686,7 @@ def checks(suite):
                     continue        # (a prompt once in an image's copy of the code, and variant; a
                 seen.add((image, pid, var, piece))  # variant: the image's first pressed prompt and
                 #                                     those before it; a held one: its first go-on)
-                marker = marker if isinstance(marker, str) else '!' + steps[i - 1][1].lstrip('!')
+                marker = marker if isinstance(marker, str) else '!' + steps[i - 1][1].lstrip('!').split('&&')[-1]
                 nxt = next((s[1] for s in steps[i + 1:i + 2] if isinstance(s[1], str) and s[1][0] != '!'), None)
                 tag = pid if walk == first[pid] else f'{pid}.{walk}'
                 pre = vargs + ARGX.get(pid, []) + walked(steps, i, out) + (
@@ -722,7 +722,8 @@ def checks(suite):
                     if not nothing and eff[0] == 'then':
                         on += ['--on', '~' + eff[1], '-']
                     if again:
-                        on += ['--on', f'~!{marker}@1.5', '-', '--on', '~' + ('####' if eff == 'again' else eff[1]), '-']
+                        on += ['--on', f'~!{marker.split("&&")[-1]}@1.5', '-', '--on', '~' + (
+                            'RAM TEST  &&TESTING' if marker == RAMTAPE else '####' if eff == 'again' else eff[1]), '-']
                     said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * over
                             + labels[i + 1:end + 1]
                             + [f'{eff[1]!r}'] * (not nothing and eff[0] == 'then')

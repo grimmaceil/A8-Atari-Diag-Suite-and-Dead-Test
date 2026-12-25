@@ -2133,7 +2133,7 @@ CHECKS = {
     # (and its row 12 with no RAM is blank: v0.15's line is in its image,
     # never shown)
     'skel-std': ('diag-deadtest.car', ['--ram', '0'],
-                 [(1, '#dead#test'), (20, '!#ram#test##'), (20, '!OTHER CHIPS NEED RAM')]),
+                 [(1, '#dead#test'), (20, '!0|RAM TEST  '), (20, '!OTHER CHIPS NEED RAM')]),
     # the build number (the build-number plan's Task 1): row 0 ends with
     # the version, build.py's VERSION (v0.16.N: two digits after the second
     # point from 10), at 1 s; the serial's first line is the title with it
@@ -2670,7 +2670,7 @@ CHECKS = {
     'show-b2d4': ('diag-cart-8mbit.car', ['--stuck', '2:5:0'],
                   [(T_A, 'BANK 2 $4000-$7FFF  BAD'), (T_A, 'DEAD TEST -- FAULT'),
                    (T_A, '22|' + K3GO), (T_A, '23|' + K3TF),
-                   ('ev', 2 + SA16, 6 + SA16, 0xD00D, 0x10, 'min', 1), (30, '!#ram#test##')]),
+                   ('ev', 2 + SA16, 6 + SA16, 0xD00D, 0x10, 'min', 1), (30, '!0|RAM TEST  ')]),
     'show-b2d4-start': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--con', 'START:10'],
                         [(T_A, 'DEAD TEST -- FAULT'), (45, '#400/800#')]),
     # PACTL bit 1 (the ROM phase's flag when the RAM failed) is never written set
@@ -2679,13 +2679,13 @@ CHECKS = {
     # (the show bank waits: before the fault is spoken) and at 10 s (in the
     # ROM phase): never goes on
     'go-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--con', 'START:4,START:10'],
-                 [(4, '22|NO RAM\n23|' + K3TF), (60, '!#ram#test##')] + nobit1(0, 7)),
+                 [(4, '22|NO RAM\n23|' + K3TF), (60, '!0|RAM TEST  ')] + nobit1(0, 7)),
     'go-hole1': ('diag-cart-8mbit.car', ['--hole', '0000-4000', '--con', 'START:10'],
-                 [(T_A, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!#ram#test##')] + nobit1(0, 58)),
+                 [(T_A, 'BANK 1 $0000-$3FFF  NO RAM'), (60, '!0|RAM TEST  ')] + nobit1(0, 58)),
     'go-b2d4-key': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '21:10'],
                     [(T_A, 'DEAD TEST -- FAULT'), (45, '#400/800#')]),
     'go-b2d4-held': ('diag-cart-8mbit.car', ['--stuck', '2:5:0', '--kb', '3F:0:999'],   # (the key
-                     [(round(T_A + T_LOOK2, 2), 'DEAD TEST -- FAULT'), (45, '!#ram#test##')]),   # held:
+                     [(round(T_A + T_LOOK2, 2), 'DEAD TEST -- FAULT'), (45, '!0|RAM TEST  ')]),   # held:
     # s2_hd's second look, T_LOOK2 (the show at 6.70 s, its text by 7.0 s, measured: Task 9b)
     # the round loops for every case (the flow-first plan's Task 2; Mike:
     # "pia a1 0/1 at 30 goes undetected ... This is why a looping burnin is
@@ -2882,7 +2882,7 @@ CHECKS = {
                    [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (4, 'ZERO PAGE  BAD'),
                     (4, 'STACK      BAD'), (4, 'DEAD TEST -- FAULT')]),
     'show-std': ('diag-deadtest.car', ['--stuck', '2:5:0'],
-                 [(4, 'BANK 2 $4000-$7FFF  BAD'), (4, 'DEAD TEST -- FAULT'), (20, '!#ram#test##')]),
+                 [(4, 'BANK 2 $4000-$7FFF  BAD'), (4, 'DEAD TEST -- FAULT'), (20, '!0|RAM TEST  ')]),
     'show-mixed': ('diag-cart-8mbit.car', ['--hole', '0000-4000', '--stuck', '2:5:0',
                                            '--hole', '8000-A000'],
                    [(4, 'BANK 1 $0000-$3FFF  NO RAM'), (4, 'BANK 2 $4000-$7FFF  BAD'),
@@ -2979,7 +2979,7 @@ CHECKS = {
                [(T_A, 'OS $E000   unknown'), (T_A, 'OS $F000   REV B NTSC'),
                 (T_A, 'DEAD TEST -- FAULT'), ('ev', 2 + SA16, 9 + SA16, 0xD200, 96, 'min', 1),
                 ('ev', 2 + SA16, 9 + SA16, 0xD200, 96, 'max', 1), ('ev', 2 + SA16, 9 + SA16, 0xD200, 47, 'min', 3),
-                ('ev', 2 + SA16, 9 + SA16, 0xD200, 47, 'max', 3), (20, '!#ram#test##')]),
+                ('ev', 2 + SA16, 9 + SA16, 0xD200, 47, 'max', 3), (20, '!0|RAM TEST  ')]),
     'a-nochip': ('diag-cart-8mbit.car', ['--nochip', 'E000'],
                  [(T_A, 'OS $E000   NOT THERE'), (T_A, 'OS $D800   REV A/B, ANY'),
                   (T_A, 'DEAD TEST -- FAULT')]),
@@ -3812,7 +3812,7 @@ CHECKS = {
            ('stuck-stick', ['--joy', 'RIGHT:18:999'], '#1#roms#', 28, ('min', 3), {'INOK': 0x07, 'INSTAT': 0x4B}),
            ('stuck-start-t1', ['--con', 'START:56:999'], '#menu#', 67, ('min', 3), {'INOK': 0x0D}),
            ('held-3s', ['--con', 'START:18:3'], '#1#roms#', 28, ('max', 0), {'INOK': 0x07}),
-           ('held-9s', ['--con', 'SELECT:18:9'], '#summary#', 28, ('min', 3), {'INOK': 0x15, 'INSTAT': 0x0F}))},
+           ('held-9s', ['--con', 'SELECT:18:9'], '0.RAM TEST  ', 28, ('min', 3), {'INOK': 0x15, 'INSTAT': 0x0F}))},
     # Ruling FR-2: test 4 always reads the triggers. Fire on stick 1 held
     # from power-on: the dead test's pass goes on by GO8M's key, the suite's
     # start test names it (row 21 HELD: FIRE) and drops nothing; SPACE to
@@ -6653,7 +6653,7 @@ CHECKS.update({f"op-ram-{at}-{what}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram
                for at in OPRAMAT for what in ('bit', 'pair', 'none') for k in OPM for np in (False, True)})
 # The rows, then the way on: a key in the RAM test's results reaches the suite.
 CHECKS.update({f'op-{k}-on{x}': ('diag-cart-8mbit.car', a + opt + ['--kb', f'21:{t}:0.5'],
-                                 [op_rows(m, op_res(k, r)), ever('#ram#test##', t + 12)])
+                                 [op_rows(m, op_res(k, r)), ever('0.RAM TEST  ', t + 12)])
                for k, (m, a) in OPM.items()
                for x, r, opt, t in (('', {}, [], {'800': 77.6, 'xl': 71.9}[k]),
                                     ('-nopia', {'PIA': 'GONE'}, ['--nopia'], {'800': 76.1, 'xl': 69.9}[k]))})
