@@ -87,10 +87,12 @@ iw_sh	lda #$AA		; (a pure tone, volume 10)
 	ldy #$10		; (the first pitch, 1.9 kHz)
 iw_gp	sta AUDC1
 iw_sw	sty AUDF1		; (in the gap too: silent)
+	sty PCY			; (putc's: none prints here)
 	ldx MTMP
-iw_w	sta WSYNC
+iw_w	PAINT			; (at waitrel's time-out a result is on the screen)
 	dex
 	bne iw_w
+	ldy PCY
 	iny
 	beq iw_nx		; Y round to 0: the shot and its gap done
 	bpl iw_sw		; below $80: the beep
@@ -135,10 +137,10 @@ id_s	.byte $FF, $F7, $7F, $77
 	.endif
 ; ib_ln: X scan lines (0: 256). A line: ANTIC holds the CPU to its end
 ; (WSYNC); with no ANTIC nothing holds it (Task 17's review, I1), so a line
-; is also these 80 cycles to the next store's write (with ANTIC they end
-; inside the line). Uses X and Y.
-ib_ln	sta WSYNC
-	ldy #14
+; is also 80 cycles or more to the next store's write (with ANTIC they end
+; inside the line, but a text line's). Uses A, X and Y.
+ib_ln	PAINT
+	ldy #12
 ib_d	dey
 	bne ib_d
 	dex

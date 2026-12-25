@@ -74,12 +74,10 @@ ROWCOL	= $03C4
 	.ifndef NOROWS
 	nop
 	nop
-	.endif
 	lda VCOUNT
 	lsr
 	lsr
 	tay
-	.ifndef NOROWS
 	lda ROWCOL-4,y		; (row 0 is line 32, VCOUNT 16)
 	sta COLPF2
 	.endif

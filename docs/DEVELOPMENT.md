@@ -3403,11 +3403,13 @@ verdicts and the colours. The pictures are in
   `screen.asm`, a file a screen (`build/rowproof/suite-*`), for the checks.
 - **The colours** (`defs.asm`'s `ROWCOL` and `PAINT`): `ROWCOL`, 24 bytes at $03C4 (and a 0 after
   them), has each line's COLPF2; `scr_on` clears it. `PAINT` waits a line and gives COLPF2 the
-  row's colour, inside the left margin; every wait runs it (`delay`, `vsync`, `waitrel`), so there
+  row's colour, inside the left margin; every wait runs it (`delay`, `vsync`, `waitrel`, the pews, the typing), so there
   is no interrupt to trust. While the CPU is busy with the RAM or a ROM, finished lines may have
   no colour yet; a result on show always has. The looks at the inputs (2 to 3 lines) are made below the
   rows (`below`, for `hold`, `waitrel` and `vsync`; `delay` has its own), so they cost no row its colour, but
-  for `rpkey`'s, one after each tone of a code. `NOROWS` (the long memory test; the boot
+  for `rpkey`'s, one after each tone of a code: up to 6 scan lines, one frame, have the colour of the row
+  above. (Its look moved below the rows, the quiet's length kept to the line, was tried in S4: 13 such frames in 20
+  tones, not 18, on NTSC, and 20, not 9, on PAL: `delay`'s own start, two to four lines with no `PAINT`, does it too.) `NOROWS` (the long memory test; the boot
   disk's RAM8 and VIDEO pieces, no room and no coloured line yet) leaves the colour out.
 - **One working colour**: `C_WORK`, blue $84, the border from the load to the result, a question
   too. Green, red and yellow are a result's (a held key's pews have no flash in the suite; the
@@ -3418,7 +3420,7 @@ verdicts and the colours. The pictures are in
   and words; every result of every row on every screen; no chip named on a test's; no red but BAD's), `op-board-asm` (`board.asm`'s bytes, each screen alone and all
   together, read as its notes say, against `page()`), `op-rows-asm` (the dead test's banks').
   The drawing's: `op-suite-text` (`board.asm` run: every screen's text and row colours),
-  `op-suite-rows` (`PAINT`'s colour on every row of the picture, in `delay` and the other waits),
+  `op-suite-rows` (`PAINT`'s colour on every row of the picture, in `delay`, the other waits and the pews, NTSC and PAL),
   `op-suite-tones` (each tone and gap as long as before, `WAITMS`, a tap with no picture, `waitrel`'s
   time-out), `op-suite-colours` (static: no load of a hue 2 to 5 right before a colour's store, outside
   test 7, but a fault's), `op-suite-work*` (the border in a run of each format to its last screen, and

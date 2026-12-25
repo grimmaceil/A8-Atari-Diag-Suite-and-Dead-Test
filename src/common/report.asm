@@ -860,18 +860,19 @@ ce_q	lda QUIET
 ; inverted, flipped every 8 lines (about 980 Hz, as the OS's keyclick),
 ; $08 (at rest) on the click's first and last lines; CONSOL's key bits
 ; (0-2) clear. Leaves voice 1 off, the speaker at rest and the border
-; black. Uses A, X, Y.
+; black. The text's lines keep their colours (PAINT). Uses A, X, Y, TCUR.
 TY_C	= $0F			; noise (the 5- and 17-bit polys), volume 15
 TY_F	= $04
 typing	ldy #0
-ty_clk	lda #C_WHITE
+ty_clk	sty TCUR
+	lda #C_WHITE
 	sta COLBK
 	lda #TY_F
 	sta AUDF1
 	lda #TY_C
 	sta AUDC1
 	ldx #80			; the click: 80 scan lines (5 ms)
-ty_on	sta WSYNC
+ty_on	PAINT
 	txa
 	and #8
 	eor #8
@@ -882,14 +883,12 @@ ty_on	sta WSYNC
 	sta AUDC1
 	lda #C_BLACK
 	sta COLBK
-	lda ty_gap,y		; the gap: A x 256 scan lines, dark and quiet
-ty_g1	ldx #0
-ty_g2	sta WSYNC
-	dex
-	bne ty_g2
-	sec
-	sbc #1
-	bne ty_g1
+	ldy TCUR
+	lda ty_gap,y		; the gap: 256 scan lines each, dark and quiet
+	tay
+	ldx #0
+	NCALL RET2, delay
+	ldy TCUR
 	iny
 	cpy #9
 	bne ty_clk
@@ -1124,7 +1123,12 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 below	ldx #0
 be_lp	dex
 	PAINT
+	.ifndef NOROWS
 	cpy #112/4
+	.else			; (PAINT: the scan line alone)
+	ldy VCOUNT
+	cpy #112
+	.endif
 	bcs be_x
 	txa
 	bne be_lp

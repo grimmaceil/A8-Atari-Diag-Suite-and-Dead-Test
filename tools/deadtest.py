@@ -6815,11 +6815,19 @@ def op_suite_text(screens, events, out):
 
 def op_suite_rows(screens, events, out):
     """The colours on the picture: the menu's 24 lines, each row OK, neither and BAD in turn, in
-    each wait of the suite (delay, vsync, waitrel with START held, hold: a result left alone for 6 s), the 6502
-    with ANTIC's cycles: the background of every scan line of every row is its result's, black where none:
-    every look at the keys comes below the rows. (Not rpkey's, one after each tone of a code.) hold's tenth of a second is
-    six frames."""
-    miss = []
+    each wait of the suite (delay, vsync, waitrel with START held, hold: a result left alone for 6 s, the pews
+    as a stuck control is dropped), the 6502 with ANTIC's cycles, NTSC and PAL (312 lines): the background of
+    every scan line of every row is its result's, black where none: every look at the keys comes below the rows. (Not a tone's ends: a line or a few there, one frame, can
+    have the colour of the row above; a pew's step one line.) hold's tenth of a second is six frames, PAL five."""
+    import cycles
+    try:
+        return [m for n in (262, 312) for m in _suite_rows(cycles, n)]
+    finally:
+        cycles.LINES = 262
+
+
+def _suite_rows(cycles, tv):
+    cycles.LINES, miss = tv, []
     for machine, bank in (('400/800', 'sysa'), ('XL/XE', 'sysb')):
         for turn in range(3):
             r = SuiteRun(machine, img=bank, exact=True)
@@ -6831,7 +6839,7 @@ def op_suite_rows(screens, events, out):
                     res[x['sym']] = kinds[(i + turn) % 3][0]
             _, cols = r.draw('MENU', res)
             r.put(INOK=7)
-            for wait in ('DELAY', 'VSYNC', 'WAITREL', 'HOLD'):
+            for wait in ('DELAY', 'VSYNC', 'WAITREL', 'HOLD', 'PEW'):
                 r.log.clear()
                 r.hw.presses = [(0, 1 << 40, 'CON', 1)] if wait == 'WAITREL' else []
                 first = r.antic.lines
@@ -6841,13 +6849,15 @@ def op_suite_rows(screens, events, out):
                     r.put(RCNT=60, HARMED=1, SLATCH=0)
                     r.hw.active = lambda k: []
                     r.call(wait, vec='RET1')
-                    n = (r.antic.lines - first) / 262
-                    miss += [f'{machine} {turn} HOLD: {n:.1f} frames, not 360'] * (abs(n - 360) > 2)
+                    n, m = (r.antic.lines - first) / tv, 60 * (6 if tv == 262 else 5)
+                    miss += [f'{tv} {machine} {turn} HOLD: {n:.1f} frames, not {m}'] * (abs(n - m) > 2)
                 elif wait == 'VSYNC':
                     for _ in range(6):
                         r.call(wait)
+                elif wait == 'PEW':
+                    r.call(wait)
                 else:
-                    end = first + 6 * 262
+                    end = first + 6 * tv
                     r.hw.active = lambda k, a=r.hw.active: a(k) if r.antic.lines < end else []
                     r.call(wait)
                 log, last, i, v, bad = r.log, r.antic.lines, 0, None, {}
@@ -6856,10 +6866,11 @@ def op_suite_rows(screens, events, out):
                         if log[i][2] == 0xD018:
                             v = log[i][3]
                         i += 1
-                    row = (ln % 262 - 32) // 8
-                    if first + 262 <= ln < last - 262 and 0 <= row < 24 and v != cols[row]:
-                        bad.setdefault(row, (ln % 262, v))
-                miss += [f'{machine} {turn} {wait}: row {k} at line {n}: {c}, not {cols[k]:02X}' for k, (n, c) in bad.items()]
+                    row = (ln % tv - 32) // 8
+                    if first + tv <= ln < last - tv and 0 <= row < 24 and v != cols[row]:
+                        bad.setdefault(row, []).append((ln % tv, v))
+                bad = {k: b[0] for k, b in bad.items() if len(b) > (wait == 'PEW')}
+                miss += [f'{tv} {machine} {turn} {wait}: row {k} at line {n}: {c}, not {cols[k]:02X}' for k, (n, c) in bad.items()]
     return miss[:20]
 
 
