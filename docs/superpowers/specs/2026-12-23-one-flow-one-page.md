@@ -55,6 +55,11 @@ test and menu".
    routine and one table for every screen; the extra messages go, with their code. Each task reports its lines and
    bytes, before and after.
 
+9. **One working colour,** dark blue ($84), for every border while a test runs or waits (Mike: "yes just reserve red for
+   errors"). It replaces the colour for each part.
+10. **The CRC32 needs good RAM, nothing else.** With a RAM bank really bad, test 1's ROM lines read CAN'T TEST. A bad PIA
+   is no reason to skip a ROM that can be read.
+
 ## The flow, for every machine and every fault
 
 1. **Detect.** Probe the PIA, POKEY, ANTIC and GTIA.
