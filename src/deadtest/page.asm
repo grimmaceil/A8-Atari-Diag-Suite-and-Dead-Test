@@ -33,6 +33,8 @@ V_ARM	= B+SB_V+7		; those seen let go, 16 looks running: only then is one down a
 V_UP	= B+SB_V+8		; those let go at every look of this 16,
 V_CNT	= B+SB_V+9		; and the looks left of it
 V_NOW	= B+SB_V+10
+V_PA	= B+SB_V+11		; PORTA and CONSOL at this look
+V_CON	= B+SB_V+12
 LOOKS	= 16
 
 	opt h-f+
@@ -59,16 +61,23 @@ LOOKS	= 16
 	FIND1 B,ke_0
 	ldx #DEADBK
 	jmp XBANK
-ke_0	NOTEK
+ke_0	lda CONSOL		; NOTEK's look, and the same one tells which are let go: at a second
+	sta V_CON		; read a chattering key could be up each time
+	and B+SB_KC
+	sta B+SB_KC
+	lda PORTA
+	sta V_PA
+	and B+SB_KP
+	sta B+SB_KP
 	lda #0
 	sta V_NOW
-	lda PORTA		; which are let go: C into V_NOW, bit 3 to bit 0
+	lda V_PA		; C into V_NOW, bit 3 to bit 0
 	cmp #$F0
 	rol V_NOW
 	ora #$F0
 	cmp #$FF
 	rol V_NOW
-	lda CONSOL
+	lda V_CON
 	and #7
 	cmp #7
 	rol V_NOW

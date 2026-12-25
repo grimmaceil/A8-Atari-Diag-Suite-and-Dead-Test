@@ -113,6 +113,7 @@ The 400/800's ROM board (the service manual's Fig 4-10; not with --xl):
   and F chips' bytes, data only, wherever they sit; --romchip, --rompoke and
   the other --rom* faults go with each chip's bytes, at its image's addresses)
 The other chips' faults (the dead test's chip checks):
+  --palflag                GTIA's PAL register reads PAL while the frame is NTSC's
   --vcounttop N            ANTIC's VCOUNT stops counting at N: it reads the
                            line / 2 up to N, then N (the frame goes on)
   --vcountstuck N          ANTIC's VCOUNT always reads N, while the beam's own
@@ -769,7 +770,7 @@ class Atari:
         self.mirror = mirror
         self.ramalias = []       # --ramalias: (lo, hi, address mask)
         self.xl = xl
-        self.pal = pal
+        self.pal = self.palflag = pal
         self.frame_lines = 312 if pal else 262
         self.keys = keys         # [(start_line, end_line)] a key is held
         self.kbagain = []        # lines at which a key still held is a press once more (kbscan)
@@ -1421,7 +1422,7 @@ class Atari:
                 v = (ln % self.frame_lines) // 2
                 return (v if self.vtop is None else min(v, self.vtop)) & self.vand | self.vor
             if a == 0xD014:
-                return 0x01 if self.pal else 0x0F
+                return 0x01 if self.palflag else 0x0F
             if a == 0xD013:      # TRIG3: XL/XE, 1 = a cartridge in the slot (the
                 if self.xl:      # diag cartridge while it is on); 400/800: stick
                     return int(self.car is not None and self.caron or self.slot)   # 4's button,
@@ -2568,6 +2569,7 @@ def _main():
                     'high byte, $FF or a random byte')
     ap.add_argument('--carpoke', default='',
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
+    ap.add_argument('--palflag', action='store_true', help="GTIA's PAL register reads PAL, the frame NTSC's (a bad or a PAL GTIA)")
     ap.add_argument('--vcounttop', type=int, default=None,
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
     ap.add_argument('--vcountstuck', type=int, default=None,
@@ -2869,6 +2871,7 @@ def _main():
                                           a.xe, xstuck)
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
+    hw.palflag |= a.palflag
     hw.vstuck = a.vcountstuck
     for t in (t for x in a.vcountbit for t in x.split(',') if t):
         m = re.fullmatch(r'([0-7])=([01])', t.strip())

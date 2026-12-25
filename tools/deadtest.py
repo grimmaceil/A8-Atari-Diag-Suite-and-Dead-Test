@@ -2661,7 +2661,7 @@ OPLINE = {'pia': [('', {'PIA': 'GONE'}, ['--nopia']), ('-regs', {'PIA': 'REGS'},
                     ('-bit', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--vcountbit', '3=0']),      # (it still tops at 130: op-vcount-bits)
                     ('-out', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], {'blind': True})],
           'gtia': [('', {'GTIA': 'COLL'}, ['--gtiadead']), ('-gone', {'GTIA': 'GONE'}, ['--nogtia']),
-                   ('-pal', {'GTIA': 'PAL'}, ['--pal', '--vcounttop', '130'], {'fl': 312})],
+                   ('-pal', {'GTIA': 'PAL'}, ['--palflag'])],
           'pokey': [('', {'POKEY': 'P08'}, ['--pokeyt4dead']), ('-gone', {'POKEY': 'GONE'}, ['--nopokey']),
                     ('-noram', {'POKEY': 'P03'}, ['--pokeydead'] + OPNORAM),
                     ('-three', {'POKEY': 'P11'}, ['--pokeydead', '--pokeyt4dead'] + OPNORAM)],
@@ -2996,7 +2996,7 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     got = [[int(x, 16) for x in m.split()] for m in re.findall(r'^BSSB? .*?: (.*)$', out, re.M)]
     miss += [f'handed over {got[0]}, not {want}'] * (got[0] != want)
     miss += [f'INSTAT ${got[1][0]:02X}, not ${ways:02X}'] * (got[1][0] != ways)
-    return miss + (_ever('ram.test', 999, screens, events, out) if res['ANTIC'] == 'OK' else [])
+    return miss + (_ever('ram.test', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' else [])      # (GTIA out: no picture)
 
 
 def op_alone(k, res, ways):
@@ -3047,7 +3047,7 @@ CHECKS.update({f'op-alone-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPPEEK
     ('800', '800', OPOUTR, OPOUT, 0), ('xl', 'xl', OPOUTR, OPOUT, 0),
     ('held', 'xl', {'PIA': 'GONE', 'POKEY': 'GONE'}, ['--nopia', '--nopokey', '--con', 'START:0:999'], 0x20))})
 CHECKS['op-alone-b1bad'] = ('diag-cart-8mbit.car', OPM['xl'][1] + OPOUT + ['--stuck', '0000-4000:4:1'], [
-    op_page('XL/XE', op_res('xl', OPOUTR | OPB1), secs=(16, 115)), op_go('xl', None, 0, None, on=False, end=115)])
+    op_page('XL/XE', op_res('xl', OPOUTR | OPB1), secs=(16, 115)), op_go('xl', None, 5, None, on=False, end=110)])
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
                for c in re.findall(r'^([0-9A-F]{8}) \w+ +(?:800|xl) ', '\n'.join(
