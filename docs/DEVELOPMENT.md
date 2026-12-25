@@ -3464,7 +3464,9 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
   0's own font has them, so the page stays right until the next screen (`memtest-noE000`).
 - **Checks:** `op-suite-ram-*` (every look at the page against `mkrows.page()`: at the start, half way and at the
   end, its rows' colours, the border), `op-suite-ramkept-*` (what the dead test found kept, and made worse;
-  a test skipped, and run again from the menu; `disktest.py` has the disk's skip).
+  a test skipped, and run again from the menu; `disktest.py` has the disk's skip). Theirs and test 1's
+  (`op-suite-rom-*`) hold the page still (`board_still`): every look from its first to the next screen has it,
+  line 1 TESTING or the verdict; one line may be blank in one look of the whole run; after the verdict nothing changes.
 
 #### The machine, the PIA and the chips' results
 

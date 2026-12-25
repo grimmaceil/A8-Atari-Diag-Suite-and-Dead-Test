@@ -6965,35 +6965,59 @@ CHECKS.update({
 RAMROWS = {r['sym']: r['line'] for r in mkrows.shown('XL/XE', 'RAM')} if (BUILD / 'rows.json').exists() else {}
 
 
+def board_looks(title, screens):
+    """[(t, its 24 rows as mkrows.page() writes them, the font's arrows as > and <)]: every look from the screen's
+    first to the next screen's title or the end, the page there or not. The last run of it, if there are more."""
+    seen, on = [], False
+    for t, sc in sorted(screens.items()):
+        rows = {int(m[1]): m[2].rstrip() for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
+        p = [re.sub(r'(START/)[\]~]=', r'\1>=', re.sub(r'(SELECT/)[\[~]=', r'\1<=', rows.get(n, ''))) for n in range(24)]
+        if p[0]:
+            seen, on = seen if on else [] if p[0].startswith(title) else seen, p[0].startswith(title)
+        if on:
+            seen.append((t, p))
+    return seen
+
+
+def board_still(seen, done, late=()):
+    """The page holds still: every look of board_looks' has it, with TESTING or the verdict, never a blank line 1; at work
+    one line in one look may be blank (its own redraw), no more in the whole run (late: lines not there from the start, the finished
+    page's keys, 23, too: blank till first seen); from the verdict on every look is done, the finished page."""
+    miss, up, blank, over = [], set(range(23)) - {*late}, [], False
+    for i, (t, p) in enumerate(seen):
+        over |= p[1] == done[1]
+        if p[0] != done[0] or p[1] not in ('TESTING', done[1]):
+            miss.append(f'{t} s, no page: {p[0]!r}, {p[1]!r}')
+        elif over:
+            miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done)) if g != w]
+        else:
+            blank += [f'{t} s, line {n} blank' for n in sorted(up) if i and done[n] and not p[n]]
+        up |= {n for n in range(24) if p[n]}
+    return miss + blank * (len(blank) > 1)
+
+
 def op_suite_ram(machine, res, own, screens, events, out):
     """Every look at the RAM test, from its first to its last, is mkrows.page()'s with the rows done so far
-    (res: {row: result}, all of them at the end), letter for letter, but for its own drawing: own['HELD'] on row 21 at work and
+    (res: {row: result}, all of them at the end), a row done staying done, letter for letter, but for its own drawing: own['HELD'] on row 21 at work and
     own, {line: text}, at the end. It was seen at work before BANK 1 was done, half way, and finished. The border is $84 while
     it works, then the verdict's: green, red or yellow; ROWCOL at the end has each row's colour (--peek 0-18 of it)."""
-    miss, phases, work, end, blank = [], set(), [], None, False
+    phases, work, end, had = set(), [], None, set()
     full = mkrows.page(machine, res, 'RAM')
-    for t, sc in screens.items():
-        rows = {int(m[1]): m[2].rstrip() for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
-        if not re.match('(?i)ram.test', rows.get(0, '')) or end and end[1] != rows.get(1):
-            if work or end:
-                break                       # (the next screen)
+    seen = board_looks('RAM TEST', screens)
+    miss = board_still(seen, [own.get(n, w.rstrip()) for n, w in enumerate(full)], [n for n in own if n != 'HELD'])
+    for t, rows in seen:
+        if rows[1] != 'TESTING':
+            end = end or (t, rows[1])
             continue
-        if not rows.get(1) and not blank:
-            blank = True                    # (a look while the last page is drawn: line 1 comes after the rows)
-            continue
-        done = {k: res[k] for k, ln in RAMROWS.items() if len(rows.get(ln, '')) > 11}
-        want = [w.rstrip().replace('>', '~').replace('<', '~') for w in mkrows.page(machine, done, 'RAM')]
-        if len(done) == len(RAMROWS):
-            end = end or (t, rows.get(1))
-            for ln, text in own.items():
-                if ln != 'HELD':
-                    want[ln] = text
-        if want[1] == 'TESTING':
-            work.append(t)
-            phases.add('start' if 'B1' not in done else 'half way')
-            if phases >= {'half way'} or 21 in rows and rows[21]:   # (drawn right after the page)
-                want[21] = own.get('HELD', '')
-        miss += [f'{t} s, row {i}: {rows.get(i, "")!r}, not {w!r}' for i, w in enumerate(want) if rows.get(i, '') != w]
+        done = {k: res[k] for k, ln in RAMROWS.items() if len(rows[ln]) > 11}
+        want = [w.rstrip() for w in mkrows.page(machine, done, 'RAM')]
+        work.append(t)
+        phases.add('start' if 'B1' not in done else 'half way')
+        if 'half way' in phases or rows[21]:                # (drawn right after the page)
+            want[21] = own.get('HELD', '')
+        miss += [f'{t} s, row {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(rows, want)) if g != w]
+        miss += [f'{t} s: gone again: {k}' for k in sorted(had - done.keys())]
+        had |= done.keys()
     miss += [f'never seen: {k}' for k in ('start', 'half way') if k not in phases] + ['never finished'] * (not end)
     if not work or not end:
         return miss[:12]
@@ -7103,53 +7127,39 @@ def t1_crcs(machine, poke=None, basic=True, xegs=False):
     return {ln: f"{'CRC32 ' + n:<16}${zlib.crc32(x):08X}" for ln, n, x in parts}
 
 
-def board_rows(sc):
-    """A screen's 24 rows as mkrows.page() writes them (the font's arrows as > and <)."""
-    rows = {int(m[1]): m[2] for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
-    return [rows.get(n, '').replace('S/SELECT/[=', 'S/SELECT/<=').replace('SPACE/START/]=', 'SPACE/START/>=') for n in range(24)]
-
-
 def op_suite_rom(machine, res, own, given, last, screens, events, out):
     """Test 1's screen from its first look to its last, at t = the end: the finished page is mkrows.page()'s with
-    res, and own ({line: text, or its regex: '^...'}) in the lines the table leaves blank; every look at work after the first has every
-    line but the game's (20), and a line only goes on: its name alone, the dead test's result (given), its own; the
+    res, and own ({line: text, or its regex: '^...'}) in the lines the table leaves blank; the page holds still (board_still; the
+    game's line, 20, comes when it is read), and a line only goes on: its name alone, the dead test's result (given), its own; the
     cartridge's count rises, to its end but for a skip, of SKBANKS; TESTING and no go-on key; the border works in $84, then
     last; ROWCOL (the check's --bss 0x0340 --peek 0-9D) is each result's colour."""
-    want = mkrows.page(machine, res, 'T1')
-    for n, x in own.items():
-        want[n] = x
-    seen = []                           # (the last run of it: since the menu)
-    for t, sc in sorted(screens.items()):
-        if re.search(r'(?m)^ 0\|TEST 1: ROM ', sc):
-            seen.append((t, board_rows(sc)))
-        elif '#menu#' in sc:
-            seen = []
+    want = [own.get(n, w.rstrip()) for n, w in enumerate(mkrows.page(machine, res, 'T1'))]
+    seen = board_looks('TEST 1: ROM ', screens)
     if not seen:
         return ['no test 1 on the board']
     t, got = seen[-1]
     for n, x in own.items():
         if x[0] == '^' and re.fullmatch(x, got[n]):
             want[n] = got[n]
-    miss = [f'{t} s, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(got, want)) if g != w]
+    miss = board_still(seen, want, [20]) + ['never finished'] * (got[1] != want[1])
     work, had = mkrows.page(machine, {}, 'T1'), mkrows.page(machine, given, 'T1')
     early = [(t, p) for t, p in seen if p[1] == work[1]]
     if len(early) < 6:
         miss.append(f'at work in {len(early)} looks')
-    banks, at, blank = labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS'], [0] * 24, [0] * 24
+    banks, at = labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS'], [0] * 24
     for i, (t, p) in enumerate(early):
         for n in range(2, 24):
             if n > 21:
-                ok = p[n] == work[n] or not i
+                ok = p[n] in ('', work[n])
             elif n == 17:
                 m = re.fullmatch(r'CARTRIDGE(?:  BANK (\d+) OF (\d+)|  OK|  BAD)?', p[n])
                 k = int(m[1] or at[n]) if m else 0
-                ok = m and k >= at[n] and m[2] in (None, str(banks)) or not i and not p[n]
+                ok = m and k >= at[n] and m[2] in (None, str(banks)) or not p[n]
                 at[n] = max(k, at[n])
             else:
                 steps = [want[n][:11 if n < 12 or n == 15 else 16].rstrip(), had[n] or want[n], want[n]]
                 k = max((k for k, x in enumerate(steps) if x == p[n]), default=-1)
-                blank[n] += bool(i and n != 20 and not p[n])
-                ok = k >= at[n] or k < 0 and not p[n] and blank[n] < 2   # (one look can fall in a line's own redraw)
+                ok = k >= at[n] or not p[n]
                 at[n] = max(k, at[n])
             if not ok:
                 miss.append(f'at work, {t} s, line {n}: {p[n]!r}')
@@ -7157,8 +7167,6 @@ def op_suite_rom(machine, res, own, given, last, screens, events, out):
         miss += [f'line 17: not of {banks}'] * (not want[17].endswith(f' OF {banks}'))
     elif at[17] < banks - 4:            # (four banks a second, two looks)
         miss.append(f'the count: {at[17]} of {banks}')
-    shut = [t for t, p in seen if p[1] not in (work[1], want[1], '')]
-    miss += [f'{t} s: another verdict' for t in shut[:1]]
     m = re.search(r'(?m)^BSS \$0340 \+00:((?:.|\n  )*)', out)
     low = bytes.fromhex(''.join(re.findall(r'(?m)^BSS \$0340 \+\w+:((?: \w\w)+)', out)))
     if len(low) < 0x9D:
