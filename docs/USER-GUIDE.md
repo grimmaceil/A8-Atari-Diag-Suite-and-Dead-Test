@@ -196,8 +196,8 @@ the other two ways of every function answer:
 - a test whose own part is out doesn't run: its line says `TEST n NOT
   TESTED`, with the notice (yellow): tests 2 and 5 with POKEY out,
   3 with GTIA's console port out, 4 with the PIA bad, 7 with no picture.
-  The cartridge's and the 32k+ tape's menu says `CAN'T TEST` and the bad chip; the others'
-  menu and results page say `NOT TESTED` too. A key or button held at
+  The cartridge's and the 32k+ tape's menu says `CAN'T TEST` and the bad chip; the old menu and
+  results page, on the boot disk and the 16K system tape, say `NOT TESTED` too. A key or button held at
   the start isn't a part out: that test runs and finds it.
 The cartridge's chip check before the RAM test's result asks again, and drops
 the keys of a chip it finds bad from then on (with no picture GTIA's
@@ -355,11 +355,14 @@ dead test and on the tests' own screens, each with its result.
    (16K or more). After a test the next one is chosen, so START again and
    again runs them all.
 
-A test run again replaces its own result and no other; left with X, or with its chip
-bad, it has none. The RAM test and the long memory test leave every other line as it was.
+A test run again replaces its own result and no other; left with X, it keeps the one
+it had. The RAM test and the long memory test leave every other line as it was.
 
 After the last test the menu is the end of the run: the same page, with the end's
 sound once ([The beep code](#the-beep-code)). A key ends the sound and does what it says.
+Test 7 run alone ends with that sound too, the sound of all the results, as a whole run does.
+With no picture there is no menu: any key, console key or stick direction at the end runs
+everything again.
 
 - **The RAM under the cartridge.** A cartridge switches off the 8K of RAM
   it sits over ($A000-$BFFF), which is why a 48K machine with a BASIC

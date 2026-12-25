@@ -76,12 +76,10 @@ GOMENU	= 1
 GOMENU	= 1
 XBANK	= $BFF0
 XREQ	= BSS+$FC
-STASH	= BSS+$E3		; (system/common.asm: the tests' results, kept
-KEEP	= BSS+$EB		; while the RAM test ran again)
 	.elseif .def DISK	; (the boot disk: in another piece, src/disk)
 GOMENU	= 1
-STASH	= BSS+$E3
-KEEP	= BSS+$EB
+STASH	= BSS+$E3		; (system/common.asm: the tests' results, kept
+KEEP	= BSS+$EB		; while the RAM test ran again)
 	.endif
 	.if .def ONE32
 FONT	= $7800			; ROM font copy while the OS is out (above the
