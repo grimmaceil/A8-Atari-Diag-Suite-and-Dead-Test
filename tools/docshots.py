@@ -41,7 +41,7 @@ RUNS = {
     'ram-pass': ('diag-8k-01-ram', ['--ram', '0x4000', '--on', 'RESULT:@4', 'KB:21', '--until', '330'], [
         ('TESTING BANK 1', 1, 'ram-02-testing'),
         ('ALL RAM PASSED', 2, 'ram-03-pass'),       # (past the jingle: steady
-        ('ALL PASSED. NEXT', 2, 'ram-04-summary')]),  # green, not a flash gap)
+        ('^NEXT: DIAG-8K-02', 2, 'ram-04-summary')]),  # green, not a flash gap)
     'ram-fail': ('diag-8k-01-ram', ['--ram', '0x4000', '--stuck', '3000-30FF:5:1', '--until', '160'], [
         ('BITS D4', 1, 'ram-05-fail')]),
     'rom-400': ('diag-8k-02-rom', ['--auto', '--basic', '@BASIC', '--until', '150'], [   # (BASIC in)
@@ -79,7 +79,7 @@ RUNS = {
     # pass's hold: the suite's walks' GO8M, the hand-over at 17.35 s), the RAM
     # test (SPACE at its summary), test 1 (SPACE at its result), the menu
     'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--pick', 'START:999', '--kb', '21:17.34:0.1',
-                                     '--on', '#summary##', 'KB:21', '--on', 'TEST 1 ', 'KB:21',
+                                     '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', 'TEST 1 ', 'KB:21',
                                      '--until', '140'], [   # (no --auto: it would run ALL)
         ('^SPACE/START/]=RUN', 1, 'cart-01-menu')]),
     # the boot disk's menu (--walk 8: --auto's first press at the menu is a
@@ -122,7 +122,7 @@ ANNOT = {
     'disk-01-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (13, 13, 4), (18, 20, 5)],
     'ram-02-testing': [(2, 3, 1), (5, 5, 2)],
     'ram-03-pass': [(4, 4, 1), (6, 8, 2), (20, 20, 3), (22, 23, 4)],
-    'ram-04-summary': [(5, 6, 1), (7, 10, 2), (14, 16, 3), (22, 23, 4)],
+    'ram-04-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (20, 23, 4)],
     'ram-05-fail': [(4, 4, 1), (6, 7, 2), (20, 20, 3), (22, 23, 4)],
     'rom-01-400': [(5, 7, 1), (8, 8, 2), (9, 9, 3), (10, 10, 4), (20, 23, 5)],
     'rom-02-xl': [(5, 5, 1), (6, 6, 2), (7, 7, 3), (8, 8, 4), (20, 23, 5)],
@@ -137,9 +137,9 @@ ANNOT = {
     'av-03-modes': [(1, 3, 1), (4, 14, 2), (15, 18.5, 3), (19.5, 21.5, 4), (22.5, 22.5, 5)],
     'system-01-menu': [(4, 10, 1), (11, 11, 2), (18, 20, 3)],
     'system-02-results': [(4, 10, 1), (12, 16, 2), (22, 23, 3)],
-    '16k-01-summary': [(5, 6, 1), (7, 10, 2), (14, 16, 3), (22, 23, 4)],
-    'ram-06-cartway': [(9, 9, 1), (16, 17, 2)],
-    '32k-01-summary': [(5, 6, 1), (7, 11, 2), (14, 16, 3), (22, 23, 4)],
+    '16k-01-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (20, 23, 4)],
+    'ram-06-cartway': [(1, 1, 1), (19, 20, 2)],
+    '32k-01-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (22, 23, 4)],
     '32k-02-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (18, 20, 4)],
     'memtest-01-running': [(5, 5, 1), (6, 6, 2), (8, 9, 3), (23, 23, 4)],
     'memtest-02-summary': [(5, 6, 1), (8, 9, 2), (21, 23, 3)],

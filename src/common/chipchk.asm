@@ -39,7 +39,7 @@
 ;     replaces, 1 in 256: R56). It needs the picture and ANTIC's frames: with
 ;     DISPOK 0 or ANTIC bad it is skipped, not BAD (stage A skips it with
 ;     ANTIC bad). The screen's font is this bank's own copy at the same
-;     address as bank 0's (system/main.asm's CHIPIN), so the title bar's
+;     address as bank 0's (system/main.asm's CHIPIN), so the key row's
 ;     lit pixels are there while this bank is in.
 ;   POKEY (8): the dead test's probes (deadtest/probe.asm: P_POKEY0, then
 ;     P_TIMER), then P_POKEY1: RANDOM gives more than one value in 16 reads,
@@ -145,8 +145,8 @@ ck_gp	lda CKTOP
 ck_gc	lda #0
 	sta GRACTL
 	sta SIZEP0
-	lda #100		; columns 13-14 (the title bar, row 0, inverse:
-	sta HPOSP0		; lit there on every screen)
+	lda #100		; columns 13-14 (the RAM test's page: row 22's
+	sta HPOSP0		; S/SELECT/<=SKIP is lit there)
 	sta HITCLR
 	lda #$FF
 	sta GRAFP0

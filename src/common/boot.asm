@@ -390,10 +390,10 @@ lr_pass	ldx #$FF
 	inc STACKOK
 	.ifdef ROM		; this bank's checksum
 	jsr romsum
-	beq rs_ok
+	beq rz_ok
 	inc LOADERR
 	jmp report
-rs_ok
+rz_ok
 	.endif
 ; The machine, by its OS ROM's own bytes, as the dead test tells it (MACH,
 ; deadtest/probe.asm): no PIA in it, so a bad one can't name the wrong one.
@@ -552,9 +552,9 @@ bp_ok	lda #$3C		; the ports
 	lda #$3C
 	sta PACTL
 	sta PBCTL
-	bne bp_x		; (always)
+	bne bp_e		; (always)
 bp_no	inc PIABAD		; (BSS cleared: now 1)
-bp_x
+bp_e
 ; The inputs (the flow-first plan's Task 17): INOK (vars.asm), each group
 ; trusted only once its chip answers (POKEY's IRQST and timer 2, GTIA's
 ; console port, the PIA just proved), then the groups held now sampled

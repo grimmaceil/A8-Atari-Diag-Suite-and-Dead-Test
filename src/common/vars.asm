@@ -96,6 +96,7 @@ INOK	= BSS+$D7	; the input groups the program may read (defs.asm:
 			; three-ways plan's Task 2b). The long memory test's
 			; mtagain leaves it alone
 L2MSG	= BSS+$D8	; 2: why stage 2 didn't run (0 = it did / not tried)
+RVERD	= BSS+$DB	; the RAM test's verdict (ramrow.asm): DR_BAD a fault, DR_NONE not all tested, 0 a pass
 PBSAVE	= BSS+$DC	; PORTB as the OS left it (xlram.asm)
 OSRAM	= BSS+$DD	; 0 = not an XL/XE, 1 = no RAM under the OS, 2 = tested, 3 = not checked (the PIA)
 XERAM	= BSS+$DE	; nonzero: 130XE extended banks found

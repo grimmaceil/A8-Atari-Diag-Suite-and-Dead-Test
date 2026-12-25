@@ -7010,8 +7010,8 @@ def op_suite_rowcol(labs, screens, events, out):
     return miss[:12] + ['scr_on never cleared it'] * (not cleared)
 
 
-# (label: its store's offset. scr_on's clear; low RAM's march, boot.asm, and its putting the byte back)
-ROWCOL_OK = {'SO_RC': 0, 'LR_PAT': 3, 'LR_OK': 6}
+# (label: its store's offset. scr_on's clear; the board's; low RAM's march, boot.asm, and its putting the byte back)
+ROWCOL_OK = {'SO_RC': 0, 'LR_PAT': 3, 'LR_OK': 6, 'BPAGE': 5, 'BP_T': 0, 'BL_O': 1}    # (board.asm's three)
 
 
 CARTLABS = {0: ('cart8m-ram.lab', 'cart8m-ram.s2.lab'), 1: ('cart8m-sysa.lab',), 2: ('cart8m-sysb.lab',),
@@ -7029,7 +7029,7 @@ CHECKS.update({
     **{f'op-suite-work-{k}': (f, m + ['--auto', '--ramlog', '03C4-03E0'],
                               [('fn', t, functools.partial(op_suite_work, 0, last)),
                                ('fn', t, functools.partial(op_suite_rowcol, {-1: labs}))])
-       for k, f, m, t, last, labs in (('16k', 'diag-16k-01-ram.cas', [], 60, '^ 0.#summary#', ('diag-16k-01-ram.lab', 'diag-16k-01-ram.s2.lab')),
+       for k, f, m, t, last, labs in (('16k', 'diag-16k-01-ram.cas', [], 60, '^23.T/SELECT', ('diag-16k-01-ram.lab', 'diag-16k-01-ram.s2.lab')),
                                 ('8k', 'diag-8k-04-ports.cas', [], 130, 'TEST 5 PASS', ('diag-8k-04-ports.lab', 'diag-8k-04-ports.p1.lab')),
                                 ('32k', 'diag-32k-xl-xe.cas', XL3, 110, '^ 0.#7#video', ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.sys.lab')))}})
 
@@ -7140,6 +7140,100 @@ CHECKS.update({
     'op-suite-badchips': ('diag-cart-8mbit.car', SUITE + ['--dtres', dtres(PIA='SELECT', GTIA='PAL', POKEY='P06', ANTIC='VCOUNT'), '--auto', '--kb', '2B:145,2B:155'],
                           [('fn', 170, functools.partial(op_suite_page, '400/800')), (170, '15|BAD CHIPS         ANTIC GTIA POKEY PIA\n'),
                            (170, '12|BAD CHIPS         ANTIC GTIA POKEY PIA\n'), (170, 'TEST 4 NOT TESTED'), (170, '!TEST 4 PASS')])})
+
+
+# The suite's RAM test on the board (the suite's plan, Task S4): one page, running and finished.
+RAMROWS = {r['sym']: r['line'] for r in mkrows.shown('XL/XE', 'RAM')} if (BUILD / 'rows.json').exists() else {}
+
+
+def op_suite_ram(machine, res, own, screens, events, out):
+    """Every look at the RAM test, from its first to its last, is mkrows.page()'s with the rows done so far
+    (res: {row: result}, all of them at the end), letter for letter, but for its own drawing: HELD at work and own,
+    {line: text}, at the end. It was seen at work before BANK 1 was done, half way, and finished. The border is $84 while
+    it works, then the verdict's: green, red or yellow; ROWCOL at the end has each row's colour (--peek 0-18 of it)."""
+    miss, phases, work, end, blank = [], set(), [], None, False
+    full = mkrows.page(machine, res, 'RAM')
+    for t, sc in screens.items():
+        rows = {int(m[1]): m[2].rstrip() for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
+        if not re.match('(?i)ram.test', rows.get(0, '')) or end and end[1] != rows.get(1):
+            if work or end:
+                break                       # (the next screen)
+            continue
+        if not rows.get(1) and not blank:
+            blank = True                    # (a look while the last page is drawn: line 1 comes after the rows)
+            continue
+        done = {k: res[k] for k, ln in RAMROWS.items() if len(rows.get(ln, '')) > 11}
+        want = [w.rstrip().replace('>', '~').replace('<', '~') for w in mkrows.page(machine, done, 'RAM')]
+        if len(done) == len(RAMROWS):
+            end = end or (t, rows.get(1))
+            for ln, text in own.items():
+                want[ln] = text
+        if want[1] == 'TESTING':
+            work.append(t)
+            phases.add('start' if 'B1' not in done else 'half way')
+            if rows.get(21, '').startswith('HELD:'):
+                want[21] = rows[21]
+        miss += [f'{t} s, row {i}: {rows.get(i, "")!r}, not {w!r}' for i, w in enumerate(want) if rows.get(i, '') != w]
+    miss += [f'never seen: {k}' for k in ('start', 'half way') if k not in phases] + ['never finished'] * (not end)
+    if not work or not end:
+        return miss[:12]
+    seen = {v for ln, r, v in events if r == 0xD01A and work[0] * LPS <= ln < work[-1] * LPS}
+    miss += [f'at work the border: ${v:02X}' for v in sorted(seen - {0x84})]
+    want = {'PASS': 0xC8, 'NOT ALL TESTED': 0x1C}.get(full[1], 0x34)
+    after = {v for ln, r, v in events if r == 0xD01A and work[-1] * LPS < ln < (end[0] + 12) * LPS} - {0x84, 0}
+    miss += [f'finished: the border {", ".join(f"${v:02X}" for v in sorted(after))}, not ${want:02X}'] * (after - {want, want + 4} != set() or want not in after)
+    rows = {r['line']: op_colour(r['results'][str(res[r['sym']])][0]) for r in mkrows.shown(machine, 'RAM')}
+    rows[1] = op_colour({'PASS': 0, 'NOT ALL TESTED': mkrows.NONE}.get(full[1], mkrows.BAD))
+    m = re.search(r'(?m)^BSS \$03C4 \+00:((?: \w\w)+)', out)
+    got = list(bytes.fromhex(m[1])) if m else []
+    if got != [rows.get(i, 0) for i in range(24)] + [0]:
+        miss.append(f'the rows\' colours {bytes(got).hex(" ")}, not {bytes(rows.get(i, 0) for i in range(24)).hex(" ")}')
+    return miss[:12]
+
+
+def op_suite_ramkept(given, want, screens, events, out):
+    """DTRES's and DTMASK's RAM rows at the end (--bss 0x0340 --peek 0-1D): want {row: (its result's name, its
+    mask)}: a result handed over never better, a new fault added."""
+    m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
+    if not m:
+        return ['no peek of $0340']
+    b, at = bytes.fromhex(m[1]), {'ZP': 1, 'STACK': 2, 'B1': 3, 'B2': 4, 'B3': 5, 'B4': 14}
+    rows = {r['sym']: r['results'] for r in mkrows.table()['rows']}
+    miss = []
+    for k, (sym, mask) in want.items():
+        num = rows[k][str(sym)][0]
+        if b[at[k]] != num or mask and b[0x0F + at[k]] != mask:
+            miss.append(f'{k}: {b[at[k]]} mask ${b[0x0F + at[k]]:02X}, not {num} ${mask:02X}')
+    return miss
+
+
+RAMOK = dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 'OK')
+RAMPEEK = ['--bss', '0x03C4', '--peek', '0-18']
+CHECKS.update({
+    **{f'op-suite-ram-{k}': ('diag-cart-8mbit.car', m + SUITE + RAMPEEK + opt,
+                             [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **res}, own))])
+       for k, m, opt, t, res, own in (
+           ('good-xl', XL3, [], 40, {'B4': 'OK'}, {}),
+           ('good-800', [], [], 30, {'B4': 'NONE'}, {}),
+           ('130xe', ['--xe', *XL3[1:]], [], 60, {'B4': '128K'}, {}),
+           ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {}),
+           ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
+            {16: 'FIRST $4000  WROTE $00  READ $10', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('b2-800', [], ['--stuck', '2:5:1', '--stuck', '2:7:1'], 50, {'B2': 80, 'B4': 'NONE'},
+            {16: 'FIRST $4000  WROTE $00  READ $50', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
+           ('xe7', ['--xe', *XL3[1:]], ['--stuck', 'x2:3:1'], 60, {'B4': 4},
+            {16: 'FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('pia-xl', XL3, ['--nopia'], 28, {'B4': 'CANT'}, {}),
+           ('pia-800', [], ['--nopia'], 30, {'B4': 'NONE'}, {}),
+           ('16k', [], ['--ram', '0x4000'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
+    # what the dead test found stays, and what this test finds is added (DTRES by hand: bank 2 D4, bank 3 good)
+    **{f'op-suite-ramkept-{k}': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', dt] + opt,
+                                 [('fn', 30, functools.partial(op_suite_ramkept, dt, want)), (30, f' 1|{v}')])
+       for k, dt, opt, want, v in (
+           ('bad', '00000000230000000000000000001B1B' + '0000001000', [], {'ZP': ('OK', 0), 'B2': (16, 16), 'B3': ('OK', 0)}, 'FAULT: BANK 2'),
+           ('worse', '00000000230000000000000000001B1B' + '0000001000', ['--stuck', '2:1:1', '--stuck', '3:8:1'],
+            {'B2': (127, 17), 'B3': (128, 128)}, 'FAULT: BANK 2'),
+           ('none', '000000000000000000000000000000FF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))}})
 
 
 PAGE = 512              # a word's samples: whole pages of this many

@@ -3395,10 +3395,11 @@ verdicts and the colours. The pictures are in
   (`IN_RAM`, `IN_T1` ... `IN_MENU` = 1), no others. `ARB` is the includer's font's first arrow. `src/common/board.asm`
   draws from it (below). Bytes for a screen alone: the menu 3,224, the RAM test 369, test 1
   1,806 (the known OSes' names and an XL/XE's 24 stuck-bit lines), tests 2 to 7 216 to 325.
-- **`src/common/board.asm` draws it** (S2; about 360 bytes, no image includes it until its screen
-  takes the board): `BPAGE` (A = the screen) the title, every row's name in grey and the keys;
+- **`src/common/board.asm` draws it** (S2; about 370 bytes, in an image once its screen takes the
+  board: the RAM test's, below): `BPAGE` (A = the screen) the title, every row's name in grey and the keys;
   `BLINE` (X = the line, A = the result's number) a name, its text and its colour; `bkeys` the two
-  keys lines, at work or done; `bverd` line 1. `src/common/boardproof.asm` is it alone with
+  keys lines, at work or done; `bverd` line 1, `bfault` the same with `FAULT:` and the name of the line
+  drawn last. `src/common/boardproof.asm` is it alone with
   `screen.asm`, a file a screen (`build/rowproof/suite-*`), for the checks.
 - **The colours** (`defs.asm`'s `ROWCOL` and `PAINT`): `ROWCOL`, 24 bytes at $03C4 (and a 0 after
   them), has each line's COLPF2; `scr_on` clears it. `PAINT` waits a line and gives COLPF2 the
@@ -3424,6 +3425,39 @@ verdicts and the colours. The pictures are in
   `sim.py --ramlog LO-HI`'s list of what wrote `ROWCOL`); `wr-stuck-*` and `wr-held-*` a stuck
   input's three pews with no orange. `suitestart()` starts the cartridge in its suite with no dead test.
 
+#### The RAM test's page
+
+One page from the first second to the result (`src/tape1/ramrow.asm`, in the library, so both stages of a
+one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boot disk at 16K and up, and the
+8k RAM tape's part 3. There is no summary page.
+
+- **`ramstart`** the page at work, with ZERO PAGE and STACK (low RAM passed, or nothing gets here); row 21 is
+  `HELD:`. **`ramrow`** (X = the row's place in `DTRES`) a row's result and its line: a bank's as its march
+  ends. **`ramdone`** every row again (the address test, the loader area and bank 4 come after the banks), the
+  verdict (`RVERD`, BSS+$DB: 0 a pass, 27 not all tested, 30 a fault: the ending's sound and border follow it),
+  the keys, and with a fault rows 16 to 18, the first bad bank's first error, count and hint (`detail.asm`).
+  **`ramdraw`** the finished page from nothing (the flashes, then the text again).
+- **The results stay in `DTRES`** ($0340 + the row's place: ZERO PAGE $0341, STACK $0342, BANK 1 to 3 $0343 to
+  $0345, BANK 4 $034E) **with the bad bits in `DTMASK`** ($0350 to $0354 the first five, **BANK 4's at $035D**,
+  `DTMASK`+13), for the menu. A mask counts only where the result is BAD.
+- **What was found before is never made better:** a BAD in `DTRES` (the dead test's, or this test's own the time
+  before) stays, with its bits, and new bits are added; CAN'T TEST stays until the row is BAD. BANK 4 is this
+  test's alone, always fresh. A tape's or disk's start clears them all, so a test again starts afresh there.
+- **BANK 4** is the RAM under an XL/XE's OS and a 130XE's four banks (`OK   128K`); a 400/800's and a 16K
+  600XL's NONE; CAN'T TEST with the PIA bad (`OSRAM` 3). BANK 2 bad on an XL/XE with the PIA bad is CAN'T
+  TEST too (another ROM or bank may be in there), as on the dead test.
+- **The loader area** (what a one-load image ran in) has no line: its faults are BANK 1's. Each page is saved
+  in the font copy's block (`FONT`, tested RAM), so the screen shows no jumble.
+- **Their own lines:** a cartridge over the RAM, row 19 (NOT ALL TESTED); a tape with no menu, row 20 the next
+  tape and row 22 the test again.
+- **Not on the board:** the 8k RAM tape's program (its first results) and the boot disk's 8K pieces, RAM8 and
+  SUM8: no room.
+- **`tomenu`** (and `ramhand`, and the 32k+ tape's `ch_rm`) still folds the banks into `BADMASK+8`: the menu's
+  and the results' line 0 and test 1's RAM rule read that. It copies the font's arrows to $40-$43 too, where bank
+  0's own font has them, so the page stays right until the next screen (`memtest-noE000`).
+- **Checks:** `op-suite-ram-*` (every look at the page against `mkrows.page()`: at the start, half way and at the
+  end, its rows' colours, the border), `op-suite-ramkept-*` (what the dead test found kept, and made worse).
+
 #### The machine, the PIA and the chips' results
 
 The suite's boot (`boot.asm`), in every image, in this order, before anything writes port B:
@@ -3433,12 +3467,12 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
   (`screen.asm`'s `mname`, which `board.asm` uses too), which has the page's name and nothing else.
 - **`PIABAD`** (`AIABAD+$0F`), 1 if the PIA failed: a tape's or a disk's by `piachk`, the
   cartridge's by `P_PIAF`. With it set nothing writes port B: BASIC stays as it is, `boot.asm` counts
-  main RAM alone, `osoff` gives `OSRAM` 3 (bank 4 `NOT CHECKED`), `xebanks` finds none, test 1's
+  main RAM alone, `osoff` gives `OSRAM` 3 (BANK 4 `CAN'T TEST`), `xebanks` finds none, test 1's
   XL/XE ROMs are `NOT CHECKED` (a 400/800's OS is read). Every image has the check (there was a
   `PIACHK` flag for those with the room; what made it: no machine line, and in RAM8 the number
   printers it never called).
 - **`DTRES`, $0340**, 16 bytes: a result number a row in `rows.txt`'s order, $FF for a row this
-  machine hasn't; **`DTMASK`, $0350**, 5: the RAM rows' bad bits. The cartridge's are the dead test's,
+  machine hasn't; **`DTMASK`, $0350**, 5: the RAM rows' bad bits (BANK 4's $035D: the RAM test's page, above). The cartridge's are the dead test's,
   written at its hand-over (the one-page plan's Task 6; a check that needs others gives `sim.py` a
   `--dtres`). `vars.asm`'s `DT_*` are the four chips' bytes and `DR_*` the numbers
   (`op-suite-dtnums` holds them to the table). On a tape or a disk `dprereq` writes them from what
@@ -4130,7 +4164,7 @@ stack). What a missing clock means is the caller's:
 
 The dead test hands over to the suite on a press even after it called a
 chip bad (Mike's A 4: with `ANTIC BAD` a key still goes on), and the suite
-used to know nothing of it: the RAM summary said `ALL PASSED` with the
+used to know nothing of it: the RAM summary (up to v0.16.30) said `ALL PASSED` with the
 charge. Nothing is carried over (the bank's tail at $BFE0 uses A, and
 the suite clears its BSS page). The cartridge's suite finds the chip again
 by running the probes, never by a remembered flag:
@@ -4144,7 +4178,7 @@ by running the probes, never by a remembered flag:
   branch crosses a page where it did and `cyc-vcount-top-code` measures
   the same). Bank 0's `stage2.asm` (with `ROM`)
   calls it after the RAM test's last bank (after `xebanks`, with or
-  without a picture), before the summary, by `chips`: a 10-byte stub
+  without a picture), before the page's verdict, by `chips`: a 10-byte stub
   copied to low RAM ($0600, where `undercart` runs from), which writes
   $D500+`CHIPBK`, JSRs `chipchk` there (`CHIPAT`, from test 2's bank's
   labels; up to v0.16.16 the chips' bank's $A006, a `jmp chipchk`) and
@@ -4209,14 +4243,13 @@ by running the probes, never by a remembered flag:
   `stage2.asm`: the RAM test's end, the test skipped (S, SELECT or left:
   stage 1's `skipchk` by `entry2`, stage 2's `skip2` by `SKIPTO`), first or
   from the menu's line 0, and the long memory test's way back (`BACKMK`).
-  With `SKIPRAM` set it goes on to `tomenu` with no summary. The GTIA probe
-  needs a text screen: on the long test's way back there was none yet, so
-  the cartridge looks at `SKIPRAM` at `rl_go`, after stage 2 has drawn its
-  own (`RAM TEST`). Up to v0.16.29 those ways left no line, and
+  With `SKIPRAM` set it goes on to `tomenu` with no result. The GTIA probe
+  needs lit text at columns 13-14 (the working page's row 22): on the long test's
+  way back stage 1 draws the RAM test's page for it (`ramstart`). Up to v0.16.29 those ways left no line, and
   the final "not complete".
-- The summary (`stage2.asm`) reads none of it (Mike, 2026-12-23: "The
+- The RAM test's page (`ramrow.asm`) reads none of it (Mike, 2026-12-23: "The
   failures from the dead test shouldn't show up in the ram test in the
-  diag suite but in the menu results!"): its rows, `FAILURES`, border and
+  diag suite but in the menu results!"): its rows, verdict, border and
   sound are the RAM's alone, and so is line 0 of the menu and the results
   page. Up to v0.16.29 it said `RAM PASSED  GTIA BAD`, counted the parts,
   went red and played the part's code, and line 0 said `FAIL` (ruling R57,
@@ -4301,11 +4334,11 @@ machine, the PIA and the chips' results](#the-machine-the-pia-and-the-chips-resu
   names no OS (`tr_np`).
 - **The bank 4 test** (`xlram.asm`'s `osoff`, for `underos` and the long
   test's `osout`): before, bit 0 = 1; after, bit 0 = 0. Failed: `OSRAM` 3,
-  the summary's row `7 BANK 4 $C000-$FFFF      NOT CHECKED` (`stage2.asm`),
-  never `NOT FOUND`, and the result `RAM PASSED  BANK 4 NOT CHECKED`,
+  the page's line `BANK 4     CAN'T TEST` (`ramrow.asm`),
+  never `NONE`, and the verdict `NOT ALL TESTED`,
   `notdone`'s steady yellow and notice, on by itself after three rounds.
 - **The checks** (`carttest.py`): `t1-xl-pia-a1h-30` (the cartridge, A1 at 1
-  from 30 s: test 1's OS, BASIC and GAME lines and bank 4 `NOT CHECKED`,
+  from 30 s: test 1's OS, BASIC and GAME lines `NOT CHECKED`, bank 4 `CAN'T TEST`,
   never an OS fail) and its twin with no fault, `t1-xl-30-none`;
   `t1-32k-xl-pia-a1h-8` (the 32K tape's, with the notice);
   `found-*-pia-a0` (A0 at 0 from power-on) and their `-final` twins (the
@@ -5068,7 +5101,7 @@ program (2: the final results, the charge twice). `QUIET`: once the
 picture is confirmed and the text is up, the border stays steady and a
 code plays once.
 
-One result goes on by itself: the RAM summary where the ROM test follows
+One result goes on by itself: the RAM test's where the ROM test follows
 (the cartridge and the 32k+ image: stage 2's `GOMENU`). Stage 2 sets
 `AUTON` to 3; `pass` and `report` (`RPAUTO`, the shared library) count a
 round at each pause and, at the third, jump to `CONTVEC` as a press would.
@@ -5696,7 +5729,7 @@ up. Room by moving code, no tested code shaved:
   `tosum` draws the RAM test's screen again (`ownram` saved its pages in
   the screen block) and loads piece 13, SUM8 (the same source with `SUM8`): `r8sum`
   checks its own sum (`dsum`), goes straight to `ramhand` after a skip
-  (`SKIPRAM`), else shows `results` (rows 22-23 as stage 2's summary: the
+  (`SKIPRAM`), else shows `results` (rows 22-23: the
   three ways) and plays `pass` or `report` by `hold`, then `ramhand` to
   the menu's piece. Everything it shows is in the results page ($0800);
   `R8TOP` is `R8TEST`'s `TSTART` (`build.py`, from its labels) for the
@@ -8635,7 +8668,7 @@ Notes from the sessions, for whoever works on this next.
   bank 16 there) and back on (a bank select), which is how the diag
   cartridge counts and tests that RAM. Every other RAM test can only
   say so: `CARTIN` (BADMASK's entry 15), set by tape 1's `cartchk`, read
-  by stage 1's results, stage 2's summary and the menu's line 0.
+  by stage 1's results, the RAM test's page and the menu's line 0.
 - An empty address reads what was last on the bus, and with ANTIC
   fetching a blank screen that can be $00: the OS's own cartridge test
   ($BFFC = 0) took an empty 400/800 slot for a cartridge. `slotrom` reads

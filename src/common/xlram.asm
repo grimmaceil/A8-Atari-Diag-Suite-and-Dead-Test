@@ -1,7 +1,6 @@
 ; XL/XE extra RAM: the RAM under the OS ROM (bank 4) and the 130XE extended
-; banks (5-8). Needs FONT (a free 1K block for the ROM font copy) and two
-; progress hooks from the stage: osprog, xeprog (called with the screen
-; readable). No interrupt is on while the OS is out: the long test's clock
+; banks (5-8). Needs FONT (a free 1K block for the ROM font copy) and, in the
+; long test (XSWEEP), its progress line, xeprog. No interrupt is on while the OS is out: the long test's clock
 ; is polled (tape 2's clkpoll), so all of the RAM under it is tested, page
 ; $FF too. Where the screen's font isn't the OS ROM's (the cartridge: its
 ; bank 0's, ROM; its long test's, in its image: OWNFONT) nothing is copied:
@@ -81,7 +80,7 @@ os_font
 ;     the ROM font is copied to FONT first and CHBASE points there (not on
 ;     the cartridge: its bank 0's own font, in ROM, stays in view).
 ; The switch is osoff's (port B as a live port); one that fails
-; leaves OSRAM 3, the summary's row NOT CHECKED (stage2.asm), never NOT
+; leaves OSRAM 3, the page's BANK 4 CAN'T TEST (ramrow.asm), never NOT
 ; FOUND.
 underos	inc OSRAM		; an XL/XE
 	.ifndef ROM
@@ -104,8 +103,6 @@ uo_cp	lda (PTR),y
 	lda #>FONT
 	sta CHBASE
 	.endif
-	jsr osprog		; the stage's progress line
-
 	jsr osoff		; the OS out (C set: port B didn't switch:
 	bcs uo_font		; OSRAM 3, nothing to put back but the font)
 	lda #$C0		; anything there? (a 600XL with 16K has nothing)
@@ -237,7 +234,9 @@ xe_back	lda #0			; bank 0 is main RAM: no extended RAM
 xe_x	rts
 xe_have	inc XERAM
 	jsr xemain
-	jsr xeprog		; the stage's progress line
+	.ifdef XSWEEP
+	jsr xeprog		; its progress line
+	.endif
 	lda #0
 	sta XEBANK
 xe_bank	ldx XEBANK

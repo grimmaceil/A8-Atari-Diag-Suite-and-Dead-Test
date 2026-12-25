@@ -1125,12 +1125,7 @@ su_end
 
 
 	.ifndef NOXL
-; Progress hooks for xlram.asm.
-	.ifndef XSWEEP
-osprog	lda #<s_os
-	ldy #>s_os
-	jmp step
-	.endif
+; The progress line for xlram.asm.
 xeprog	lda #<s_xe
 	ldy #>s_xe
 	jmp step
@@ -1590,9 +1585,6 @@ s_bank	dta d'BANK ',$FF
 s_aia	dta d'ADDRESSES',$FF
 	.endif
 	.ifndef NOXL
-	.ifndef XSWEEP
-s_os	dta d'UNDER THE OS',$FF
-	.endif
 s_xe	dta d'130XE BANKS 5-8',$FF
 	.endif
 s_pass	dta d'PASSES ',$FF

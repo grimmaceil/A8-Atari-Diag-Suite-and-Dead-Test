@@ -258,7 +258,7 @@ CHECKS = {
     # 16K and up: the one-part RAM test, its summary goes on by itself (the
     # third code), to the menu's piece and the ROM test
     'ram16': (real_disk, ['--xl', '--key', '12'],
-              [(30, '|SPACE/START/]=GO ON OR WAIT 3 CODES'), (30, '#summary##'),
+              [(30, '|SPACE/START/]=GO ON'), (30, ' 1|PASS'),
                (75, '#1#roms#')]),
     # power-on: RAM, the menu's piece, the ROM test's piece (the simulator's
     # made-up ROMs fail it), and back to the menu with its result
@@ -311,7 +311,7 @@ CHECKS = {
     # both summaries, red, FAIL and PIA BAD on line 0
     'rm-pia': (real_disk, XL3 + ['--piaa0', '0', '--con', 'START:26,START:50',
                                  '--kb', '35:62:0.3,21:76:0.3,30:86:0.3,21:110:0.3'],
-               [(26, 'RAM PASSED  BANK 4 NOT CHECKED'), (26, 'FAILURES: 0'), (20, 26, '!COLBK $34'), (60, '!COLBK $34'),
+               [(26, "BANK 4     CAN'T TEST"), (26, ' 1|NOT ALL TESTED'), (20, 26, '!COLBK $34'), (60, '!COLBK $34'),
                 (52, 60, ' 0 RAM              PASS'), (52, 60, '15|BAD CHIPS         PIA'),
                 (68, 76, '0 RAM, BANKS      PASS'), (68, 76, '12|BAD CHIPS         PIA'),
                 (68, 76, 'COLBK $34'), (98, 140, '#xl/xe#'), (128, 140, 'RAM PASSED  BANK 4 NOT CHECKED'),
@@ -452,15 +452,14 @@ CHECKS = {
     'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:10:1'],
                  [(110, ' 0 RAM              SKIPPED')]),
     # a 130XE (--xe; --xejunk: its extended RAM full of random bytes, as at
-    # power-on): found as 128K, the four extended banks tested (line 8 of
-    # the summary, up from 38.2 s: the 40 s look) and passed; then the
+    # power-on): found as 128K, the four extended banks tested (BANK 4's
+    # line, OK 128K: the page, up from 38.2 s: the 40 s look) and passed; then the
     # menu, its line 0 PASS (from 62.5 s: the 64 s look)
     'xe': (real_disk, ['--xe', '--xejunk', '--auto'],
-           [(40, '#xl/xe#'), (40, '7 BANK 4 $C000-$FFFF      PASS'),
-            (40, '8 130XE BANKS 5-8         PASS'), (40, 'ALL PASSED'),
+           [(40, 'XL/XE'), (40, '14|BANK 4     OK   128K'), (40, ' 1|PASS'),
             (64, ' 0 RAM              PASS'), (64, '|SPACE/START/]=RUN')]),
-    # a stuck bit in an extended bank (--stuck xN: bank N + 5): line 8
-    # fails with that bank, the detail names it and the bit, and main RAM's
+    # a stuck bit in an extended bank (--stuck xN: bank N + 5): BANK 4's
+    # line is BAD with the bit (which bank: the menu's line 0), and main RAM's
     # bank 2, whose addresses the extended banks share, still passes (bank
     # 7's summary is up from 42.1 s, bank 6's from 40.6 s: the 44 s look;
     # 41.5 s and 40.0 s, the 42 s look, before D3 Task 12's fix wave made
@@ -469,14 +468,12 @@ CHECKS = {
     # (from 66.5 s: the 68 s look). xe-bank6: D7 stuck low in bank 1.
     # xe-bank8: D0 stuck high in bank 3, the last (its summary from 42.1 s)
     'xe-bank7': (real_disk, ['--xe', '--stuck', 'x2:3:1', '--auto'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 7'), (44, 'DETAIL: XE BANK 7'),
-                  (44, 'BITS D2'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED'),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 2'),
+                  (44, ' 1|FAULT: BANK 4'),
                   (68, ' 0 RAM              fail 7')]),
     'xe-bank6': (real_disk, ['--xe', '--stuck', 'x1:8:0'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 6'), (44, 'DETAIL: XE BANK 6'),
-                  (44, 'BITS D7'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED')]),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 7'),
+                  (44, ' 1|FAULT: BANK 4')]),
     # the first extended bank, bank 5, the one xebanks finds the extended
     # RAM by (it wrote $B0 there and wanted it back: a bit stuck opposite
     # to $B0 hid all four banks, ALL PASSED at 21 s). Both ways: xe-bank5,
@@ -484,18 +481,15 @@ CHECKS = {
     # line 0 from 65.0 s: the 66 s look); xe-bank5-hi, D2 stuck high ($B0
     # has it clear; its summary from 42.1 s)
     'xe-bank5': (real_disk, ['--xe', '--stuck', 'x0:8:0', '--auto'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 5'), (44, 'DETAIL: XE BANK 5'),
-                  (44, 'BITS D7'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED'),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 7'),
+                  (44, ' 1|FAULT: BANK 4'),
                   (66, ' 0 RAM              fail 5')]),
     'xe-bank5-hi': (real_disk, ['--xe', '--stuck', 'x0:3:1'],
-                    [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                     (44, '8 130XE BANKS 5-8         fail 5'), (44, 'DETAIL: XE BANK 5'),
-                     (44, 'BITS D2'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED')]),
+                    [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 2'),
+                     (44, ' 1|FAULT: BANK 4')]),
     'xe-bank8': (real_disk, ['--xe', '--stuck', 'x3:1:1'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 8'), (44, 'DETAIL: XE BANK 8'),
-                  (44, 'BITS D0'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED')]),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 0'),
+                  (44, ' 1|FAULT: BANK 4')]),
     # The boot disk writes the PIA failsafe too (the flow-first plan's Task
     # 7; the PIA write table, .superpowers/sdd/2026-12-01-flow-first/
     # pia-write-table.md, 3.2): a select fault from power-on, the boot, the

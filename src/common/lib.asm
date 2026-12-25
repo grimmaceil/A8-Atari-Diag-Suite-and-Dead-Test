@@ -13,5 +13,8 @@ LIBBEG
 	icl '../common/screen.asm'
 	.ifndef NORAMT
 	icl '../common/ramtest.asm'
+	.ifdef RAMBOARD
+	icl '../tape1/ramrow.asm'	; (the RAM test's page; the includer has board.asm)
+	.endif
 	.endif
 LIBEND
