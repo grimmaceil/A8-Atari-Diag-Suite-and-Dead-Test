@@ -236,9 +236,22 @@ wp_n
 .endm
 
 ; WTURN: from a page's end to the next page's first byte in the same bank,
-; what its loop's own wait would have been.
+; what its loop's own wait would have been. A row's word looks at START and the sticks here, 33
+; ms apart, and notes in store 1 what was down (24 of the 44 cycles): let go again before the
+; word is over, a press still counts (page.asm's pg_key). In another store, or none, bank 1
+; is bad, nothing goes on, and the note is lost: no harm.
 .macro WTURN
+	.ifdef ROWB
+	lda CONSOL
+	and.w $0400+SB_KC
+	sta.w $0400+SB_KC
+	lda PORTA
+	and.w $0400+SB_KP
+	sta.w $0400+SB_KP
+	WWAIT 20
+	.else
 	WWAIT 44
+	.endif
 .endm
 
 ; WEND: the word is over on POKEY (AUDC1 is at $10: its last sample): its

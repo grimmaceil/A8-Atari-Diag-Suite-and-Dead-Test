@@ -22,6 +22,9 @@ SPK_SW	= $63			; (framemac.asm's, which the word banks don't
 	jmp wgo			; $A003: the only entry (XBANK)
 	rts			; $A006: the OS's init
 
+	.ifdef ROWB
+	icl 'store.asm'
+	.endif
 	icl 'speak.asm'
 	icl '../../build/wbank.asm'	; wgo, the entries, WDATA and the pages
 

@@ -800,9 +800,9 @@ def spk_ram_asm():
 # one-page plan's Task 2: the header and sp_key to sp_bs 58 and the last jump
 # 3; an entry 7, WENTRYR 15; the loops 118 and 113, a turn 6; WSTART 278,
 # P_POKEYOUT's 265 of it; WNEXT 7.) The rows' banks (ROWB) look at no key and don't
-# ask for POKEY: their start and their loops are W_ROW.
+# ask for POKEY, but each turn notes START and the sticks (18): their start and loops are W_ROW.
 W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 61, 15, 283, 243, 14, 256
-W_ROW = 10, 202
+W_ROW = 10, 238
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 # The words no key stops (speak.asm's WPAGE with nokey 1, shorter loops:
 # word_layout still packs by the keyed loops' bytes): the over-voltage line, spoken first, which
@@ -878,16 +878,19 @@ def word_holds(name):
 # ROWX, two a row).
 ROWN = 14
 RAMN = 5
+PAGEN = 3
 RAMROWS = ('ZP', 'STACK', 'B1', 'B2', 'B3')
 
 
 def row_layout(rowb):
     """(the symbols, the rows' word banks: word_layout's) with row 0 in bank rowb."""
-    said = {w for r in mkrows.table()['rows'] for _, _, ws in r['results'].values() for w in ws}
-    ram = rowb + ROWN + 1       # (between them the XL/XE's OS row's test, xosbank.asm)
-    words = ram + RAMN + 2 * len(RAMROWS)
+    said = {w for r in mkrows.table()['rows'] for _, _, ws in r['results'].values() for w in ws} | {
+        w for _, ws in mkrows.table()['verdicts'] for w in ws}
+    ram = rowb + ROWN + 3       # (between them the two verdicts' phrases, then the XL/XE's OS row's
+    page = ram + RAMN + 2 * len(RAMROWS)        # test, xosbank.asm)
+    words = page + PAGEN
     banks = word_layout(words, said, True)[0]
-    return {'ROWB': rowb, 'XOSBK': rowb + ROWN, 'RAMBK': ram, 'ROWX': ram + RAMN, 'WORDB': words,
+    return {'ROWB': rowb, 'XOSBK': ram - 1, 'RAMBK': ram, 'ROWX': ram + RAMN, 'PAGEBK': page, 'WORDB': words,
             'WORDN': len(banks)}, banks
 
 
@@ -1107,7 +1110,7 @@ def build_dead(fast, deadbk=5, std=False, spkbk=None):
             rot('deadtest', 'main.asm', f'dead{n}', dict(f, DTBANK=n, DEADBK=deadbk))
     print(f'the console bank ({conbk}): {CODEMAX - outs[-1].stat().st_size} bytes free')
     room = []
-    for r in range(ROWN):
+    for r in range(ROWN + 2):      # (14 and 15: the good round's phrase, and many faults')
         n = syms['ROWB'] + r
         mads('deadtest', 'row.asm', BUILD / f'dead{n}',
              {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk})
@@ -1128,6 +1131,10 @@ def build_dead(fast, deadbk=5, std=False, spkbk=None):
                  {'ROW': [r['sym'] for r in mkrows.table()['rows']].index(sym), 'PART': p, 'ROWN': ROWN,
                   'DEADBK': deadbk})
             outs.append(BUILD / f'dead{n}.bin')
+    for s in range(PAGEN):
+        mads('deadtest', 'page.asm', BUILD / f"dead{syms['PAGEBK'] + s}", {"STORE": s, "DEADBK": deadbk, "HOLDN": 55, "HOLDP": 40})
+        outs.append(BUILD / f"dead{syms['PAGEBK'] + s}.bin")
+    print(f"the page's banks ({syms['PAGEBK']}-{syms['PAGEBK'] + PAGEN - 1}): {CODEMAX - outs[-1].stat().st_size} bytes free")
     print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
           + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
                       zip([r['sym'] for r in mkrows.table()['rows']], room))

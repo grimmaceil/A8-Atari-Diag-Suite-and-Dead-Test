@@ -52,3 +52,5 @@ and: and
 os: O S
 self_test: self test
 cant_test: can't test
+# a part this machine doesn't have, and that is no fault (the one-page plan's Task 6)
+none: none

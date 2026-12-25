@@ -63,7 +63,7 @@ NONE, CANT, BAD = 27, 28, 30            # each kind's first number
 FIRST = {'OK': 0, 'NONE': NONE, 'BAD:': BAD}
 LAST = {'OK': NONE, 'NONE': CANT, 'BAD:': 128}
 # the sets of bad bits that are said, in their numbers' order: one bit, two, three, a x4 chip's
-PARTS = (0, 52, 154, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
+PARTS = (0, 60, 158, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
 OWN = ('MENU', 'T1')                    # the screens whose verdict has the cartridge's own CRC32
 SAID = [m for n in (1, 2, 3) for m in range(255) if m.bit_count() == n] + [0x0F, 0xF0]
 
@@ -198,10 +198,13 @@ def results_of(machine, results, screen='DEAD'):
 
 
 def judge(machine, results, screen='DEAD'):
-    """(the bad rows' names in order, whether they are many faults)."""
+    """(the bad rows' names in order, whether they are many faults). A bad zero page or stack
+    is bank 1's where that is bad too (ruling OP-18): its name first, for its chips."""
     bad = [(r, sym) for r, sym, num, *_ in results_of(machine, results, screen) if num >= BAD]
     parts = {r['part'] for r, sym in bad if r['part'] and r['only'] in ('', sym)}
-    return [r['name'] for r, _ in bad], len(parts) > 1
+    syms = [r['sym'] for r, _ in bad]
+    first = [row('B1')['name']] if syms[:1] in (['ZP'], ['STACK']) and 'B1' in syms else []
+    return first + [r['name'] for r, _ in bad], len(parts) > 1
 
 
 def page(machine, results, screen='DEAD'):

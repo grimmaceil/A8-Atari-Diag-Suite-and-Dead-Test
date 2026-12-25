@@ -1069,11 +1069,11 @@ STACK NORAM           | BAD: NO RAM                   | stack bad no_ram
 B1 8K                 | OK   8K                       | bank d1 pass
 B1 OK                 | OK                            | bank d1 pass
 B1 NORAM              | BAD: NO RAM                   | bank d1 bad no_ram
-B2 NONE               | NONE                          | bank d2 no_ram
+B2 NONE               | NONE                          | bank d2 none
 B2 OK                 | OK                            | bank d2 pass
 B2 NORAM              | BAD: NO RAM                   | bank d2 bad no_ram
 B2 CANT, XL/XE        | CAN'T TEST: PIA BAD           | bank d2 cant_test
-B3 NONE               | NONE                          | bank d3 no_ram
+B3 NONE               | NONE                          | bank d3 none
 B3 OK                 | OK                            | bank d3 pass
 B3 NORAM              | BAD: NO RAM                   | bank d3 bad no_ram
 OD8 GONE              | BAD: NOT THERE                | os d bad not_there
@@ -1161,7 +1161,7 @@ XOS EGONE             | BAD: $E000 NOT THERE          | os e bad not_there
 XOS CANT              | CAN'T TEST: PIA BAD           | os cant_test
 SELF GONE             | BAD: NOT THERE                | self_test bad not_there
 SELF UNKNOWN          | BAD: UNKNOWN                  | self_test bad unknown
-SELF NONE             | NONE                          | self_test not_there
+SELF NONE             | NONE                          | self_test none
 SELF OK               | OK                            | self_test pass
 SELF CANT             | CAN'T TEST: PIA BAD           | self_test cant_test
 ANTIC VCOUNT          | BAD: VCOUNT                   | antic bad

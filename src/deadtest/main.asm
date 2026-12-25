@@ -52,6 +52,7 @@ P0PF	= $D004			; player 0's playfield collisions
 	.endif
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
 	icl 'probe.asm'		; (macros: each round's P_PIAF)
+	icl '../../build/rows.asm'	; (RC_WORK)
 SPK_DOOR = $35			; (framemac.asm's, which this bank doesn't include:
 	.endif			; deadtest.py --static, static_spkbk2)
 
@@ -141,13 +142,16 @@ c_pk	sta $D200,x
 	sta COLPF1
 	lda #0
 	sta COLPF2
+	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
+	lda #RC_WORK		; the one working colour; no picture until there is a page
+	sta COLBK
+	.else
 	sta COLBK
 	lda #$22		; normal playfield, display list DMA
 	sta DMACTL
+	.endif
 	.if DTBANK=DEADBK
 	.ifndef STANDALONE
-	lda #CRUMB_PIA		; the PIA's probe first, its crumb (Task 3's
-	sta COLBK		; scheme): a machine that stops in it shows it
 	P_PIAF rd_set,rd_np,rd_np
 rd_set	lda #$3C		; proved: port A's register (the sticks, below); motor
 	sta PACTL		; off, command high. Port B's direction register, as
@@ -181,18 +185,13 @@ rd_np	ldy #$0F
 ; anyway, and the code again and the screen off act on a fresh press only.
 ; (SELECT and OPTION: ruling FR-1, 2026-12-21; the sample took START's bit
 ; alone, and one of them stuck was dropped nowhere and warned of nowhere.)
-; Each probe paints its part's crumb (Task 3's scheme).
-rd_in	lda #CRUMB_POKEY
-	sta COLBK
-	P_POKEYOUT rd_c		; (out: no key read, F14-2)
+rd_in	P_POKEYOUT rd_c		; (out: no key read, F14-2)
 	P_POKEYQ rd_c
 	P_TIMER2 rd_c
 	lda SKSTAT		; a key down
 	and #4
 	beq pw_go
-rd_c	lda #CRUMB_GTIA
-	sta COLBK
-	P_GTIA rd_s
+rd_c	P_GTIA rd_s
 	lda TRIG0		; fire on either stick (0: down),
 	and TRIG1
 	lsr
@@ -206,12 +205,12 @@ rd_s	tya			; the sticks (read above)
 	eor #$0F
 	beq rd_go
 ; pw_go: the friendly warning (signals.txt's row 9, its dead-test shape;
-; Mike, 2026-11-18: a warning must not sound or look like a fault: the
-; border bright orange, three "pew" beeps, never red or the buzz;
+; Mike, 2026-11-18: a warning must not sound or look like a fault: three
+; "pew" beeps, never red or the buzz, the border the working blue as ever;
 ; common/insamp.asm's, the suite's): three shots, each a glide down from
 ; AUDF 16 (1.9 kHz) to 127 (250 Hz), on POKEY's voice 1 (a pure tone) and,
 ; at about its pitch, the console speaker (CONSOL bit 3, a period a step:
-; F7's both outputs), the border orange; the first a step of one AUDF a
+; F7's both outputs); the first a step of one AUDF a
 ; period (0.24 s), the second two (0.12 s), the third three (0.08 s): each
 ; quicker; then 0.1 s quiet and dark. About 0.75 s, counted: no timer, no
 ; WSYNC (S the pitch, free until stage B sets it; X a half period's count,
@@ -221,9 +220,7 @@ pw_go	tya
 	and #$80
 	ora #1
 	tay
-pw_s	lda #SG_ORANGE		; a shot: the border orange, the voice on
-	sta COLBK
-	lda #$AA		; (a pure tone, volume 10: the suite's)
+pw_s	lda #$AA		; a shot: the voice on (a pure tone, volume 10: the suite's)
 	sta AUDC1
 	ldx #16
 	txs
@@ -247,9 +244,8 @@ pw_i	inx
 	txs
 	cpx #128
 	bcc pw_p
-	lda #AUD_OFF		; the quiet after it, the border dark (the suite's
-	sta AUDC1		; $A0)
-	sta COLBK
+	lda #AUD_OFF		; the quiet after it (the suite's $A0)
+	sta AUDC1
 	lda #140		; (140 x 1,289 cycles: 0.1 s)
 pw_q	ldx #0
 pw_w	dex
@@ -261,26 +257,14 @@ pw_w	dex
 	tya
 	and #3
 	bne pw_s
-; On to the page's rows (row.asm: the one-page plan's Task 3), the first in bank
-; ROWB; the last comes back at phase 2 (ph_2) for today's RAM test, until its rows
-; (Task 4) and the OS's (Task 5) take their places among them.
-rd_go	ldx #ROWB
-	lda #0			; (row.asm's RA_TEST)
-	sta DMACTL		; the screen is theirs
+; On: which bank can hold the results (ramrow.asm's RFIND; it writes over all the RAM, so it
+; is before anything is kept), then the page's rows. After the PIA's probe, above: where
+; its writes move a bad PIA's banks, they have moved already, and a store in bank 2 is
+; what the later probes leave there.
+rd_go	ldx #RAMBK+4
+	ldy #6			; (RQ_B1)
+	lda #0
 	jmp XBANK
-ph_2	lda #<dl		; the screen again: the rows' lists were theirs
-	sta DLISTL
-	lda #>dl
-	sta DLISTH
-	lda #$22
-	sta DMACTL
-	P_PIAF rd_b,rd_nb,rd_nb	; the PIA again (nothing said here what it was): proved,
-rd_nb	jmp sbns		; the RAM test's store in it (stage B), else none (sbns)
-rd_b	lda #$3C		; the port registers: stage B's latches first
-	sta PACTL
-	sta PBCTL
-	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)
-	sta COLBK
 	.endif
 	jmp stageb		; the RAM test (stageb.asm), then sbdone
 	.else
@@ -398,30 +382,7 @@ SABASE	= [DTBANK-DEADBK-2]*$4000+[DTBANK=DEADBK+2]*$0400
 ; door, and 1 the round itself (the door's answer).
 phase
 	.if [DTBANK=DEADBK] .and [.not .def STANDALONE]
-; The next round's door (the flow-first plan's Task 15; Mike's F1 and the
-; coordinator's F6): every way to the next round comes here with Y = 0 (the
-; show bank's ph_n and rn_e, SPKBK2's sq_rd, hb_m) and S
-; still the last round's bank 1 (nothing between stage B and here moves S).
-; With it proved (S 0: RAMOK's rule, R31) the round that just ended may go
-; on by itself: asked in the speaker's second bank (spkbank2.asm's s2_dr, A
-; SPK_DOOR: a bank move, this bank has its 1K floor), before anything of
-; the last round is lost (its page: R_STUCK, R_ROMBAD, R_PLAYS; the PIA's
-; store). The screen off first (Y is 0: no display list there). It answers
-; with the hand-over (the show bank's or NOPIABK's spk_n, SN_GO), the code
-; again (SHOW0 or NOPIABK, Y 0), or the round: here again with Y 1. Bank 1
-; not proved: the round (nothing goes on, nothing to count in).
-	cpy #2
-	bne *+5
-	jmp ph_2		; (the last row's way back)
-	cpy #0
-	bne ph_r
-	tsx
-	bne ph_r
-	sty DMACTL
-	lda #SPK_DOOR
-	ldx #SPKBK2
-	jmp XBANK
-ph_r	jmp round
+	jmp round		; the next round (page.asm, or the last row's bank)
 	.endif
 	.if [SHOWB] .or [.def STANDALONE]
 	cpy #0

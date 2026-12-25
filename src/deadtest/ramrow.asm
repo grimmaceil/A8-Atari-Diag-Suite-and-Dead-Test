@@ -14,7 +14,7 @@
 ; as stage B's (PACE), so a bit that fades shows too.
 ;
 ; Entered at $A003, Y the row (3 times its place among the RAM rows: RQ_*); left to the
-; bank that has the row's line, A RA_LINE and Y the line's index (row.asm), S the store.
+; bank that has the row's line, A RA_LINE and Y the line's index (row.asm).
 ;   S   the bad bits so far
 ;   Y   the row while the pages are written; the byte while they are read
 ;   V   set: nothing answers at $2000-$3FFF (BANK 1 leaves it out: an 8K machine?); in
@@ -24,6 +24,7 @@
 	icl '../../build/ridbanks.asm'
 	icl '../../build/rows.asm'	; (ROW_*, RP_*, RX_*)
 	icl 'probe.asm'
+	icl 'store.asm'
 XBANK	= $BFF0
 DDRA	= $D300
 DDRB	= $D301
@@ -42,11 +43,6 @@ SP	= $04			; the store's first page, of eight
 SP	= $40*STORE
 	.else
 SP	= $F0			; (none)
-	.endif
-	.if STORE<3
-SOUT	= STORE
-	.else
-SOUT	= $80			; (no store: bit 7)
 	.endif
 
 ; WROTE pass: every page is written: on to the row's own reading, 8 ms later: stage B's
@@ -143,7 +139,24 @@ em_1	READ :1,:1+1,$FF
 	rts			; $A006: the OS's init
 rr_v	dta $40			; (BIT: V from bit 6)
 
-rr_go	ldx #0
+	.if FIND
+rr_go	tax			; A 0: RFIND; 1: a row (row.asm's RT_RAM), to the bank for the store there is
+	beq rr_f0
+	FINDST rr_s0,rr_s1,rr_s2
+	ldx #RAMBK+3
+	bne rr_sx
+rr_s0	ldx #RAMBK
+	bne rr_sx
+rr_s1	ldx #RAMBK+1
+	bne rr_sx
+rr_s2	ldx #RAMBK+2
+rr_sx	jmp XBANK
+st_m	dta $A9,$3C,$E6,$51	; (store.asm's mark)
+rr_f0
+	.else
+rr_go
+	.endif
+	ldx #0
 	txs
 	clv
 rr_1	txa			; pass 0: x EOR p, rising
@@ -224,9 +237,7 @@ rr_f	cmp #RP_1
 	bcc rr_x
 	iny
 	sbc #RP_2-RP_1
-rr_x	ldx #SOUT
-	txs
-	ldx rr_b,y
+rr_x	ldx rr_b,y
 	tay
 	lda #RA_LINE
 	jmp XBANK
@@ -234,8 +245,8 @@ rr_b	.rept 5,#
 	dta ROWB+ROW_ZP+:1,ROWX+2*:1,ROWX+2*:1+1
 	.endr
 	.else
-; RFIND: S the first bank that passes, 0, 1, 2 for bank 1, 2, 3, or $80, none; then the
-; page's first row. (Entered with Y RQ_B1.)
+; RFIND: the first bank that passes: to its page's bank, to make the page (PAGEBK + 0, 1,
+; 2); none: to the first row. (Entered with A 0, Y RQ_B1.)
 rr_f	cmp #0
 	beq rr_x
 	iny
@@ -243,13 +254,11 @@ rr_f	cmp #0
 	iny
 	cpy #RQ_B3+3
 	beq rr_x
-	jmp rr_go
+	jmp rr_f0
 rr_x	ldx rr_s-RQ_B1,y
-	txs
-	ldx #ROWB
-	lda #0			; (RA_TEST)
+	lda #0			; (PA_NEW, RA_TEST)
 	jmp XBANK
-rr_s	dta 0,0,0,1,0,0,2,0,0,$80
+rr_s	dta PAGEBK,0,0,PAGEBK+1,0,0,PAGEBK+2,0,0,ROWB
 	.endif
 
 	.if FIND=0

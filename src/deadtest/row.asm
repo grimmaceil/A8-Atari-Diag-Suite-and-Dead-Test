@@ -10,22 +10,30 @@
 ; bits, and its 256 lines take three banks (this source with PART): its test, in banks
 ; of its own (ramrow.asm), goes to the one that has the line, by RA_LINE.
 ;
+; Two paths, and one question tells them apart, FINDST (store.asm): is there a store? With
+; one, a line goes into its page (page.asm), which shows as the tests run, and the next
+; row's test follows; the page's bank then sends the phrases here, a row at a time. With
+; none, each row is tested, shown, said, and then the next is.
+;
 ; What is kept, across the banks too:
-;   S   while the line shows, its index; then $80 | r, r the row's result
-;       (rows.asm's RS_*): no store. (0, 1, 2, a store in bank 1, 2, 3: Task 6.)
-;       No stack while S is a value: no JSR, IRQs and NMIs off (main.asm's round).
+;   S   while the line shows, its index; then $80 | r, r the row's result (rows.asm's
+;       RS_*). No stack here: no JSR, IRQs and NMIs off (main.asm's round).
 ;   Y   while the line shows, its frames; while the words play the row << 4, the
 ;       pass << 3 (0 the TV, 1 the speaker), the place in the phrase. Free else:
 ;       the row is the bank's own number, so Y is made again from it.
 ;   A, X free: the word player has them.
+; Rows 14 and 15 are a phrase each and no line: the good round's, and the one before a round
+; of many faults.
 ; Entered at $A003 alone, by XBANK, with A what to do (RA_*):
 ;   RA_TEST the row from its start; X, Y and S anything
-;   RA_LINE (any part) show the line Y is the index of; X and S anything
-;   RA_SAY  the line has been shown: its words, S $80 | r
+;   RA_LINE (any part) the line Y is the index of; X and S anything
+;   RA_SAY  no store, the line has been shown: its words, S $80 | r
 ;   RA_WORD a word is over (speak.asm's sp_back), Y and S as they went out
-; It leaves by RA_TEST to bank ROWB + ROW + 1; the last row, back to the
-; first dead bank (phase 2: main.asm). It expects the chips as round sets
-; them: CHBASE (FONTAT, the same in every bank), CHACTL 2, COLPF1.
+;   RA_FROM the words from Y's place, S $80 | r (the page's bank: POKEY out, the speaker's)
+;   RA_NEXT the word after Y's (the page's bank: no key goes on)
+; It leaves by RA_TEST to bank ROWB + ROW + 1; the last row to the page's bank, or with no
+; store back to the first dead bank for the next round. It expects the chips as round sets
+; them: CHBASE (FONTAT, the same in every bank; the store's own copy), CHACTL 2, COLPF1.
 ;
 ; To add a row: its test, .macro RT_<row>, here; nothing else names it (its
 ; lines, words and machine are rows.asm's). It ends with Y as above; it may use A, X, Y
@@ -35,6 +43,7 @@
 	icl 'probe.asm'
 	icl 'framemac.asm'	; (WAITROW, WAITLAST, WAITVC, SETDL)
 	icl 'console.asm'
+	icl 'store.asm'
 XBANK	= $BFF0
 FONTAT	= $BC00
 DDRA	= $D300
@@ -47,6 +56,8 @@ RA_TEST	= 0
 RA_LINE	= 1
 RA_SAY	= 2
 RA_WORD	= 3			; (speak.asm's)
+RA_FROM	= 4
+RA_NEXT	= 5
 LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
 
 	opt h-f+
@@ -54,6 +65,10 @@ LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
 	jmp *			; $A000: never (the tail starts the first dead bank)
 	jmp r_go
 	rts			; $A006: the OS's init
+	nop
+	nop
+	.if ROW<14
+	jmp r_put		; $A009: the line is in the store (SB_CP)
 
 r_lines				; the part's lines and their tables, rl_*
 ROWNAMES = 1			; (and the page's names: nb_*)
@@ -121,6 +136,9 @@ dv8	dta $70,$70,$70,$42,a(nb_t8)
 	.if [dv8<>dvx+$40] .or [RS_ANTIC_VCOUNT<>30]
 	.error "row.asm: the ANTIC row's own lists"
 	.endif
+	.endif
+	.else
+	icl '../../build/rows.asm'
 	.endif
 
 ; PAGEDL at: ANTIC goes on from at (dlx, drx) or the 400/800's same place.
@@ -270,9 +288,11 @@ gt_s	ldy #RS_CANT
 	jmp gt_x
 gt_p	cpy #155		; PAL
 	bne gt_f
-gt_c	PAGEDL dlx
+gt_c	FINDST gt_m,gt_m,gt_m	; (the store's page is up: the same letters there)
+	PAGEDL dlx
 	lda #$22
 	sta DMACTL
+gt_m
 	lda #0			; player 0 written directly, normal width
 	sta GRACTL
 	sta SIZEP0
@@ -473,22 +493,74 @@ os_z
 .endm
 
 ; RT_RAM, the five RAM rows: ramrow.asm's banks, which come back with the line's index to
-; the part that has it. (RAMBK+3: no store.)
+; the part that has it. (By RFIND's bank, which knows the
+; one for the store there is.)
 .macro RT_RAM
 	ldy #3*[ROW-ROW_ZP]
-	ldx #RAMBK+3
+	ldx #RAMBK+4
+	lda #1
 	jmp XBANK
 .endm
+
+; STPUT b: the line's r, a RAM row's bad bits, its colour and its 40 characters into the
+; store at b; back at $A009. (A RAM row's index is its mask, less its part's first; past RP_1
+; in part 0 a line with no bad bit.)
+.macro STPUT
+	tsx
+	lda rl_r,x
+	sta :1+SB_RES+ST_RES+ROW
+	lda rl_c,x
+	sta :1+SB_COL+RLINE
+	.if [ROW>=ROW_ZP] .and [ROW<=ROW_B3]
+	txa
+	.if PART
+	clc
+	adc #[PART=1]*RP_1+[PART=2]*RP_2
+	.else
+	cmp #RP_1
+	bcc *+4
+	lda #0
+	.endif
+	sta :1+SB_RES+ST_MASK+ROW
+	.endif
+	lda rl_lo,x
+	sta :1+SB_CP+1
+	lda rl_pg,x
+	clc
+	adc #>r_lines
+	sta :1+SB_CP+2
+	lda #<[:1+40*RLINE]
+	sta :1+SB_CP+4
+	lda #>[:1+40*RLINE]
+	sta :1+SB_CP+5
+	ldx #39
+	jmp :1+SB_CP
+.endm
+
+st_m	dta $A9,$3C,$E6,$51	; (store.asm's mark)
 
 r_go
 	.if PART=0
 	tax
+	.if ROW<14
 	beq rt_0
 	dex
 	beq r_go1
 	dex
 	beq r_go2
-	jmp rw_b
+	dex
+	.else
+	dex
+	dex
+	dex
+	.endif
+	beq r_go3
+	dex
+	beq r_go4
+	jmp rw_c
+r_go3	jmp rw_b
+r_go4	jmp rw_0
+	.if ROW<14
 r_go1	jmp r_line
 r_go2	jmp rw_1
 
@@ -497,14 +569,28 @@ r_go2	jmp rw_1
 rt_0	MACH
 	cmp #ROWOFF
 	bne rt_1
-	jmp rw_x
+	jmp r_put
 rt_1	ROWTEST
 	.endif
+	.endif
 
+	.if ROW<14
 r_line	tya			; the line's index
 	tax
 	txs
-	lda #0
+	FINDST rl_s0,rl_s1,rl_s2
+	jmp r_send
+rl_s0	STPUT $0400
+rl_s1	STPUT $4000
+rl_s2	STPUT $8000
+r_put
+	.if ROW=ROWN-1		; every test is over
+	TOPAGE PA_END		; (the store gone since: the next round)
+	.endif
+	jmp r_next
+
+; No store from here to rs_x.
+r_send	lda #RC_BAD		; (no bank is good: a fault, whatever this row's is)
 	sta COLBK
 
 ; RSEND: the line out on the serial console, its 40 characters and CR LF (50 ms,
@@ -625,43 +711,32 @@ rs_x	tsx			; shown: r for the words, in part 0
 	lda #RA_SAY
 	jmp XBANK
 
+; On to the next row, or after the last round again.
+r_next
+	.if ROW=ROWN-1
+	ldx #DEADBK
+	.else
+	ldx #ROWB+ROW+1
+	lda #RA_TEST
+	.endif
+	jmp XBANK
+	.endif
+
 	.if PART=0
 ; RSAY: the phrase (rows.asm's pw0, pw1 ...: a column a place, by r), on the TV,
 ; then again on the speaker, a word at a time: its number in A to the first word
-; bank, which finds it and comes back here. The screen stays off all through.
-; A key pressed from the first word on ends the row's words when the word it
-; comes in is over; one held since before doesn't (ruling OP-12). That is
-; POKEY's own latch, so nothing is remembered: IRQEN bit 6 on, IRQST bit 6 falls
-; at a new press and stays (the IRQ itself is masked: main.asm's SEI). But SKCTL =
-; 0, how POKEY is asked whether it is there, restarts the key scan, and a key
-; still held is then found down and debounced again, a new press to the latch: so
-; POKEY is asked once, here, not at each word; then a wait of more than the two
-; scans that takes (128 lines, 8.2 ms; 8.6 by the CPU's count, right with no ANTIC
-; too), and only then the latch.
+; bank, which finds it and comes back here. The screen stays off all through. After each
+; word the page's bank looks at the keys; with no store nothing can go on.
+	.if ROW<14
 rw_1	lda #0
 	sta DMACTL
 	P_POKEYOUT rw_2		; out: the speaker's words alone
-	ldy #12
-	ldx #0
-rw_k	dex
-	bne rw_k
-	dey
-	bne rw_k
-	sty IRQEN		; from here on a press is latched
-	lda #$40
-	sta IRQEN
 	ldy #ROW*16
+	.endif
 rw_0	tsx
 	lda pw0-$80,x
 rw_w	ldx #WORDB
 	jmp XBANK
-rw_b	lda IRQST		; back from a word. A new press: bit 6 low, and bit 3
-	cmp IRQST		; (nothing being sent), three reads running, which
-	bne rw_c		; no bus without a POKEY gives
-	cmp IRQST
-	bne rw_c
-	cmp #$B7
-	beq rw_x
 rw_c	tya
 	and #7			; the next place's word, 0 after the last (and
 	tsx			; none after the last column)
@@ -680,20 +755,21 @@ rw_p	tya
 	bne rw_x
 rw_2	ldy #ROW*16+8
 	jmp rw_0
-rw_x	lda #0
-	sta IRQEN
-	.if ROW=ROWN-1		; (the last)
-	ldx #DEADBK
-	ldy #2
-	.else
-	ldx #ROWB+ROW+1
-	lda #RA_TEST
-	.endif
+rw_x	ldy #$FF		; (the phrase is over: no row, pass and place make it)
+rw_b	TOPAGE PA_WORD
+	iny
+	beq *+6
+	dey
+	jmp rw_c
+	jmp r_next
+	.if ROW>13
+r_next	ldx #DEADBK		; (the store gone while it was said: the next round)
 	jmp XBANK
-
+	.endif
 	.endif
 
 r_end
+	.if ROW<14
 	.if *>FONTAT
 	.error "row.asm: the row's code runs into its font"
 	.endif
@@ -702,4 +778,5 @@ r_end
 r_id	:256 dta #		; r_id[n] = n: a compare with Y
 	.if [r_id&$FF] .or [*>$BF00]
 	.error "row.asm: r_id"
+	.endif
 	.endif
