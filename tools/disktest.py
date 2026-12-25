@@ -82,6 +82,12 @@ def _mach(screens, events, out):
         deadtest.op_suite_mach(True, {-1: ('disk-ram16.lab',)}, screens, events, out)
 
 
+def _ramskip(screens, events, out):
+    """op-suite-ramkept-skip-disk: deadtest.py's, BANK 2's D4 in DTRES and DTMASK, BANK 3 and 4 not run."""
+    import deadtest
+    return deadtest.op_suite_ramkept(None, {'B1': ('OK', 0), 'B2': (16, 16), 'B3': ('NONE', 0), 'B4': ('NONE', 0)}, screens, events, out)
+
+
 def real_disk():
     """build/diag-disk-fast.atr: the boot disk, FAST (no slow patterns)."""
     import build
@@ -320,6 +326,10 @@ CHECKS = {
     # the machine right, no chip on a test's page, nothing but the PIA's probe (RAM16's boot) writes $D301
     'op-suite-mach-disk-xl': (real_disk, XL3 + ['--piaa0', '1', '--auto', '--pialog', '--bss', '0x0800', '--peek', '23-23'],
                               [('fnout', 120, _mach)]),
+    # S in the march of BANK 2, a bit of it bad: kept (ramrow.asm's ramskip), through to the menu
+    'op-suite-ramkept-skip-disk': (real_disk, ['--xl', '--stuck', '2:5:1', '--on', '~BANK 1     OK@2', 'KB:3E', '--on', '~#menu#', '-',
+                                               '--onend', '2', '--bss', '0x0340', '--peek', '0-1D'],
+                                   [('fnout', 120, _ramskip)]),
     # 8K: test 6 without the "hello" recording (it needs 16K)
     'hello8k': (real_disk, ['--ram', '0x2000', '--auto', '--walk', '6'],
                 [(300, 'TEST 6 PASS'), (300, '!HELLO 7 TIMES')]),

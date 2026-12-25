@@ -167,7 +167,7 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 ; hand-over; its chips' probe (chipchk) turns an OK into BAD and nothing else. On a tape or a disk
 ; dprereq's: the four chips, every other row DR_NONE.
 DTRES	= $0340		; 16
-DTMASK	= $0350		; 5
+DTMASK	= $0350		; 5, and BANK 4's at +13 (tape1/ramrow.asm)
 DT_PIA	= DTRES+0
 DT_ANTIC	= DTRES+11
 DT_GTIA	= DTRES+12

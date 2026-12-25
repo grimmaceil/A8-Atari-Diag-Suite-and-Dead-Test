@@ -3437,14 +3437,19 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
   `HELD:`. **`ramrow`** (X = the row's place in `DTRES`) a row's result and its line: a bank's as its march
   ends. **`ramdone`** every row again (the address test, the loader area and bank 4 come after the banks), the
   verdict (`RVERD`, BSS+$DB: 0 a pass, 27 not all tested, 30 a fault: the ending's sound and border follow it),
-  the keys, and with a fault rows 16 to 18, the first bad bank's first error, count and hint (`detail.asm`).
+  the keys, and with a fault rows 16 to 18 (`detail.asm`): the first error, count and hint of the bank the verdict
+  names; none where only an earlier test found it. A 130XE's extra bank is named on row 16 (`BANK 7  FIRST $4000`).
+  `ONE BIT` only for one bit of one bank; an address line where the address test found errors and the
+  march none, or the march all eight bits and the address test fewer. **`ramskip`** (the test skipped) writes the banks a fault was found in, no other.
   **`ramdraw`** the finished page from nothing (the flashes, then the text again).
 - **The results stay in `DTRES`** ($0340 + the row's place: ZERO PAGE $0341, STACK $0342, BANK 1 to 3 $0343 to
   $0345, BANK 4 $034E) **with the bad bits in `DTMASK`** ($0350 to $0354 the first five, **BANK 4's at $035D**,
   `DTMASK`+13), for the menu. A mask counts only where the result is BAD.
 - **What was found before is never made better:** a BAD in `DTRES` (the dead test's, or this test's own the time
-  before) stays, with its bits, and new bits are added; CAN'T TEST stays until the row is BAD. BANK 4 is this
-  test's alone, always fresh. A tape's or disk's start clears them all, so a test again starts afresh there.
+  before) stays, with its bits, and new bits are added; CAN'T TEST stays until the row is BAD. BANK 4's too:
+  its row must come as 27 (`DR_NONE`, not run) at the suite's entry, as the dead test never tests it: `dprereq`
+  writes that on a tape or disk, the hand-over on the cartridge. (Which extra bank is not kept: a BANK 4 bad
+  before and good now plays bank 4's code.) A tape's or disk's start clears them all, so a test again starts afresh there.
 - **BANK 4** is the RAM under an XL/XE's OS and a 130XE's four banks (`OK   128K`); a 400/800's and a 16K
   600XL's NONE; CAN'T TEST with the PIA bad (`OSRAM` 3). BANK 2 bad on an XL/XE with the PIA bad is CAN'T
   TEST too (another ROM or bank may be in there), as on the dead test.
@@ -3458,7 +3463,8 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
   and the results' line 0 and test 1's RAM rule read that. It copies the font's arrows to $40-$43 too, where bank
   0's own font has them, so the page stays right until the next screen (`memtest-noE000`).
 - **Checks:** `op-suite-ram-*` (every look at the page against `mkrows.page()`: at the start, half way and at the
-  end, its rows' colours, the border), `op-suite-ramkept-*` (what the dead test found kept, and made worse).
+  end, its rows' colours, the border), `op-suite-ramkept-*` (what the dead test found kept, and made worse;
+  a test skipped, and run again from the menu; `disktest.py` has the disk's skip).
 
 #### The machine, the PIA and the chips' results
 

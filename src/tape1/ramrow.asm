@@ -6,6 +6,7 @@
 ;   ramstart  the page at work: names, keys, ZERO PAGE and STACK (low RAM passed, or nothing gets here)
 ;   ramrow    X = a row, its place in DTRES (1 ZERO PAGE ... 5 BANK 3, 14 BANK 4): its result, its line
 ;   ramdone   every row, the verdict (RVERD), the detail, the keys
+;   ramskip   the test skipped (S): the banks a fault was found in, before the menu; the others stay as they were
 ;   ramdraw   the finished page from nothing (REDRAWV: the flashes, then the text again)
 	.if [RS_NONE<>DR_NONE] .or [RS_BAD<>DR_BAD] .or [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [RS_RAM_BIT0<>RS_RAM_NORAM+1] .or [BD_ZP<>3] .or [BD_B4<>14]
 	.error "ramrow.asm: rows.txt's numbers or lines moved"
@@ -55,8 +56,6 @@ rr_4	ldy OSRAM		; bank 4: under the OS, and a 130XE's four with it (XERAM 1)
 	ora BADMASK+6
 	ora BADMASK+7
 	ora BADMASK+8
-	sta MTMP
-	jmp rr_n		; (the dead test has no result for it: always this test's)
 rr_m	sta MTMP
 	lda DTRES,x
 	bmi rr_n		; ($FF: none yet)
@@ -77,7 +76,12 @@ rr_n	lda MTMP
 	sta BADMASK+2
 	beq rr_s
 rr_o	lda DTMASK-1,x		; BAD already: its bits stay
-	ora MTMP
+	ldy MTMP
+	bne rr_p
+	cpx #14			; (BANK 4, good now: the code's and the menu's entry too)
+	bne rr_p
+	sta BADMASK+4
+rr_p	ora MTMP
 	sta MTMP
 rr_k	lda MTMP
 	sta DTMASK-1,x		; (bank 4's: DTMASK+13, $035D)
@@ -100,6 +104,22 @@ rr_s	tya
 rr_d	jmp bline
 rr_pg	.byte 0,$40,$80
 rr_os	.byte RS_NONE, RS_NONE, RS_OK, RS_CANT	; by OSRAM
+
+rr_row	.byte 3,4,5,14,14,14,14,14,3	; the results' entries, 1 to LDRIDX: their row
+
+	.ifdef SKIPKEY
+ramskip	ldx #LDRIDX
+rk_lp	lda BADMASK,x
+	beq rk_n
+	stx RBIT
+	lda rr_row-1,x
+	tax
+	jsr ramrow
+	ldx RBIT
+rk_n	dex
+	bne rk_lp
+	rts
+	.endif
 
 ramdraw	lda #BS_RAM
 	jsr bpage
@@ -168,10 +188,13 @@ rd_nc
 	lda RVERD
 	cmp #RS_BAD
 	bne rd_x
-	ldx #0			; the detail: the first bank with errors of this test's own
-rd_f	inx
+	ldx #0			; the detail: the first entry with errors of the bank the verdict names
+rd_f	inx			; (none: only an earlier test found it bad)
 	cpx #LDRIDX+1
 	beq rd_x
+	lda rr_row-1,x
+	cmp RBANK
+	bne rd_f
 	lda ECNTLO,x
 	ora ECNTHI,x
 	beq rd_f

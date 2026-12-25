@@ -7159,8 +7159,8 @@ RAMROWS = {r['sym']: r['line'] for r in mkrows.shown('XL/XE', 'RAM')} if (BUILD 
 
 def op_suite_ram(machine, res, own, screens, events, out):
     """Every look at the RAM test, from its first to its last, is mkrows.page()'s with the rows done so far
-    (res: {row: result}, all of them at the end), letter for letter, but for its own drawing: HELD at work and own,
-    {line: text}, at the end. It was seen at work before BANK 1 was done, half way, and finished. The border is $84 while
+    (res: {row: result}, all of them at the end), letter for letter, but for its own drawing: own['HELD'] on row 21 at work and
+    own, {line: text}, at the end. It was seen at work before BANK 1 was done, half way, and finished. The border is $84 while
     it works, then the verdict's: green, red or yellow; ROWCOL at the end has each row's colour (--peek 0-18 of it)."""
     miss, phases, work, end, blank = [], set(), [], None, False
     full = mkrows.page(machine, res, 'RAM')
@@ -7178,12 +7178,13 @@ def op_suite_ram(machine, res, own, screens, events, out):
         if len(done) == len(RAMROWS):
             end = end or (t, rows.get(1))
             for ln, text in own.items():
-                want[ln] = text
+                if ln != 'HELD':
+                    want[ln] = text
         if want[1] == 'TESTING':
             work.append(t)
             phases.add('start' if 'B1' not in done else 'half way')
-            if rows.get(21, '').startswith('HELD:'):
-                want[21] = rows[21]
+            if phases >= {'half way'} or 21 in rows and rows[21]:   # (drawn right after the page)
+                want[21] = own.get('HELD', '')
         miss += [f'{t} s, row {i}: {rows.get(i, "")!r}, not {w!r}' for i, w in enumerate(want) if rows.get(i, '') != w]
     miss += [f'never seen: {k}' for k in ('start', 'half way') if k not in phases] + ['never finished'] * (not end)
     if not work or not end:
@@ -7227,13 +7228,23 @@ CHECKS.update({
            ('good-xl', XL3, [], 40, {'B4': 'OK'}, {}),
            ('good-800', [], [], 30, {'B4': 'NONE'}, {}),
            ('130xe', ['--xe', *XL3[1:]], [], 60, {'B4': '128K'}, {}),
-           ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {}),
+           ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
            ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
             {16: 'FIRST $4000  WROTE $00  READ $10', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('b2-800', [], ['--stuck', '2:5:1', '--stuck', '2:7:1'], 50, {'B2': 80, 'B4': 'NONE'},
             {16: 'FIRST $4000  WROTE $00  READ $50', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
            ('xe7', ['--xe', *XL3[1:]], ['--stuck', 'x2:3:1'], 60, {'B4': 4},
-            {16: 'FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
+            {16: 'BANK 7  FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
+           # two extra banks, one bit each, the same: no one chip
+           ('xe57', ['--xe', *XL3[1:]], ['--stuck', 'x0:3:1', '--stuck', 'x2:3:1'], 60, {'B4': 4},
+            {16: 'BANK 5  FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
+           # address line A8 out in part of BANK 1: every bit wrong in the march, the line's own in the address test
+           ('b1-800', [], ['--ramalias', '1000-2000:8'], 40, {'B1': 'NORAM', 'B4': 'NONE'},
+            {16: 'FIRST $1100  WROTE $00  READ $FF', 17: 'ERRORS 18432', 18: 'ADDRESS TEST: ADDRESS LINE OR MIRROR'}),
+           # a bad PIA on an XL/XE: BANK 2's fault CAN'T TEST, no detail of it, BANK 3's with its own
+           ('b2-pia-xl', XL3, ['--nopia', '--stuck', '2:5:1'], 28, {'B2': 'CANT', 'B4': 'CANT'}, {}),
+           ('b23-pia-xl', XL3, ['--nopia', '--stuck', '2:5:1', '--stuck', '3:2:1'], 40, {'B2': 'CANT', 'B3': 2, 'B4': 'CANT'},
+            {16: 'FIRST $A000  WROTE $00  READ $02', 17: 'ERRORS 57345', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('pia-xl', XL3, ['--nopia'], 28, {'B4': 'CANT'}, {}),
            ('pia-800', [], ['--nopia'], 30, {'B4': 'NONE'}, {}),
            ('16k', [], ['--ram', '0x4000'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
@@ -7244,7 +7255,19 @@ CHECKS.update({
            ('bad', '00000000230000000000000000001B1B' + '0000001000', [], {'ZP': ('OK', 0), 'B2': (16, 16), 'B3': ('OK', 0)}, 'FAULT: BANK 2'),
            ('worse', '00000000230000000000000000001B1B' + '0000001000', ['--stuck', '2:1:1', '--stuck', '3:8:1'],
             {'B2': (127, 17), 'B3': (128, 128)}, 'FAULT: BANK 2'),
-           ('none', '000000000000000000000000000000FF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))}})
+           ('none', '000000000000000000000000000000FF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))},
+    # S in the march of BANK 2: its fault is kept, BANK 3 stays not run
+    'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', '00' * 3 + '1B' * 13]
+                              + ['--stuck', '2:5:1', '--kb', '3E:11:0.3'],
+                              [('fn', 30, functools.partial(op_suite_ramkept, None, {'B2': (16, 16), 'B3': ('NONE', 0), 'B4': ('NONE', 0)})),
+                               (30, '#roms#')]),
+    # the dead test's BANK 2 and BANK 4 BAD, both good now, and the test again from the menu: BAD both times
+    'op-suite-ramkept-again': ('diag-cart-8mbit.car', XL3 + ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2]
+                               + ['--dtres', '00000000230000000000000000002100' + '0000001000' + '00' * 8 + '04',
+                                  '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', '#roms#&&GO ON', 'KB:21', '--on', '#menu#', 'KB:32',
+                                  '--on', '~RAM TEST  &&TESTING', '-', '--on', '~RAM TEST  &&=GO ON', '-', '--onend', '1'],
+                               [('fn', 130, functools.partial(op_suite_ramkept, None, {'B2': (16, 16), 'B4': (4, 4)})),
+                                (130, '14|BANK 4     BAD: BIT 2'), (130, ' 6|BANK 2     BAD: BIT 4'), (130, ' 1|FAULT: BANK 2')])})
 
 
 PAGE = 512              # a word's samples: whole pages of this many

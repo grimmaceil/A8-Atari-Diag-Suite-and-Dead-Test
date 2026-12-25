@@ -169,7 +169,7 @@ e2_ok
 	.ifndef ROM		; (the cartridge: below, at rl_go)
 	lda SKIPRAM
 	beq noskip
-	jmp SKIPTO
+	jmp s2_g
 noskip
 	.endif
 	.endif
@@ -287,7 +287,8 @@ no_os
 	.ifdef ROM		; the chips again, as the dead test probes them
 	jsr chips		; (Mike's A 4: a key still goes on past a chip
 	lda SKIPRAM		; it called bad), into DTRES: the menu's
-	beq ch_ok		; (skipped: no result)
+	beq ch_ok		; (skipped: what was found bad till then alone)
+	jsr ramskip
 	jmp tomenu
 ch_ok
 	.endif
@@ -378,6 +379,10 @@ s2_key	lda KBCODE
 s2_s	inc SKIPRAM
 	ldx #$FF
 	txs
+s2_g
+	.ifndef ROM		; (the cartridge: after the chips, no_os)
+	jsr ramskip
+	.endif
 	jmp SKIPTO
 s2_x	rts
 	.endif

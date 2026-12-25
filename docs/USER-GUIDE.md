@@ -2198,7 +2198,10 @@ BANK 4     OK   64K
   the good one.
 - With a fault, the lines below the banks show the first bad address, what
   was written and read, how many errors, and a hint (one bit: one RAM chip).
-- What the dead test found bad stays bad here.
+  On a 130XE they name the extra bank (`BANK 7  FIRST $4000`).
+- On the cartridge a bank found bad once stays bad, by the dead test or here,
+  also when the test is run again from the menu: a fault that comes and goes
+  is a fault. (A tape or the boot disk starts afresh each time.)
 - The RAM the tape itself ran in is tested too, page by page; it is part of
   `BANK 1`.
 - A tape with no menu names the next tape, and R, START or a stick's right
