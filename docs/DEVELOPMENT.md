@@ -360,7 +360,7 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   cycles they took. Test 1's self-check counted this bank twice, as the
   chips' bank and as test 2's (BB1 kept the count as it was);
   since the flow-first plan's Task 18 test 7's bank (`SYSCBK`)
-  takes the chips' bank's place in the count (`DEADCODE`: the dead banks before the words). Bytes free (this build): bank 1 392, bank 2 1,089,
+  took the chips' bank's place in the count; since the join the count is every bank in use, each once. Bytes free (this build): bank 1 392, bank 2 1,089,
   test 2's 460 before the font, test 7's 2,160 (Task 18: test 7 out of bank
   2, `chipchk` a page on here; 711, 29 and 868 after Task 17). (It
   moves with the word banks: the build prints its number, and every check
@@ -404,11 +404,12 @@ bank good for the page each row is tested, shown in its place and said by itself
 | 24-28 | the RAM rows' test (`ramrow.asm`, `RAMBK` + where the results are: bank 1, 2, 3, nowhere; the last finds that) |
 | 29-43 | the RAM rows' other lines (`row.asm` with `PART` 1 to 3, `ROWX`, three banks a row) |
 | 44-46 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each) |
-| 47 | the fault's code (`code.asm`, `TONEBK`), the last that test 1's own CRC32 check covers (`DEADCODE`) |
+| 47 | the fault's code (`code.asm`, `TONEBK`) |
 | 48-86 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
 | 87 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
 | 88 | the suite's test 7 bank (`SYSCBK`) |
-| 89-127 | free (39) |
+| 89 | the menu's bank (`system/main.asm` with `MENUBANK`, `MENUBK`; its font the copy in RAM), the last one test 1's own CRC32 check reads (it reads them all, from 0) |
+| 90-127 | free (38) |
 
 The numbers are the build's (`build/ridbanks.asm`): every check reads them there, never from
 this table. Every dead bank has the entries `$A000` (cold), `$A003` (from `XBANK`, the tail's
@@ -549,15 +550,7 @@ the OS used to set, the suite sets itself:
   OS ROM in, BASIC and the self-test ROM out, a 1200XL's lights off),
   DDRA 0, DDRB by the machine (told before it by `MACH`, no PIA in it:
   [The machine, the PIA and the chips' results](#the-machine-the-pia-and-the-chips-results)).
-  The tapes and disks that aren't on the board yet tell it by `common/machtest.asm`'s `MACHTEST` (rulings R11, R13): with DDRB $FF, PB0 = 0, and an XL/XE is a machine where that
-  switches the OS ROM out: of 16 bytes there (from $F000, ROM in every
-  listed OS), 12 or more like RAM, their readings after $55 and after $AA
-  differing in 6 bits or more (ROM differs in none, or a bit or two if
-  flaky; a dead RAM chip's stuck bit in every byte still leaves 7), or
-  16 bytes at $F000 (none all $FF in any listed OS) each reading $FF twice
-  (an XL's pull-ups, nothing under the OS: a 16K 600XL) while with PB0 = 1
-  not all do. Anything else is a 400/800, whose PB0 switches no memory.
-  PB0 goes back to 1 at once. DDRB stays $FF on an
+  (`MACHTEST`, which switched PB0 to tell the machine, is gone: no image used it any more.) DDRB stays $FF on an
   XL/XE, 0 on a 400/800; PACTL and PBCTL $3C. `detect` (`display.asm`)
   reads DDRB as it always has. Not by $C000: Mike's 800 with the $E000
   chip in the math socket reads steady ROM there and was taken for an
@@ -1557,8 +1550,10 @@ table: 52 cycles a byte, 0.23 s a bank of the cartridge's where it was 1.62 s. T
   has $0600: the stack starts at $01FF and, with interrupts off, is about 15 bytes deep at most while
   a reader runs (the simulator prints the lowest S, and `op-suite-rom-*` check it: `S_LOW`, $F0),
   and the build stops if the readers reach $01C0 (`BWTOP`).
-- **The counter** is row 17: `CARTRIDGE  BANK n OF m` before each bank is read (m = `SKBANKS`, the
-  length of `sk_tab`: the suite's banks, the dead test's program banks, test 7's, test 2's, SPKBK).
+- **The counter** is row 17: `CARTRIDGE  BANK n OF m` before each bank is read (m = `SKBANKS` = `MENUBK` + 1:
+  every bank the image uses, 0 to the menu's, in order: the suite's, the long memory test's image, the dead
+  test's with its words, test 2's, test 7's, the menu's; `mkcar.py` gives each its CRC32). Not read: a bank's
+  last 256 bytes (the tail, where the CRC32 itself is) and the free banks after the menu's (the tail alone).
 
 The simulator's `low RAM preserved` line leaves $0400-$07FF out once the
 cartridge's test 1 has run (its readers ran in page 1).

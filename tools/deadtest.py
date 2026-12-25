@@ -793,8 +793,7 @@ CHECKS = {
     **{f'pb-safe-out-{m}': ('diag-cart-8mbit.car', mach + ['--nopia'] + NOPICK, [pb_safe(0, 60)])
        for m, mach in (('xl', XL3), ('xe', XE3))},
 
-    # The machine, the suite's own answer (common/machtest.asm: PB0 switches an XL/XE's OS ROM out,
-    # never what $C000 reads). Mike's 800 with the $E000 chip in the math socket is a 400/800 and its port B
+    # The machine, as the suite's title has it (MACH's answer, the dead test's too: never what $C000 reads). Mike's 800 with the $E000 chip in the math socket is a 400/800 and its port B
     # never written as an XL/XE's (joystick ports); an 800XL with a flaky OS bit, a 16K 600XL
     # and an XL with a bit stuck in the RAM under its OS are XL/XEs. No instruction from the OS ROM.
     'go-board-mike': ('diag-cart-8mbit.car', ['--sockets', 'D=E,E=FP,F=F', '--emptyread', 'noise',
@@ -2991,6 +2990,54 @@ CHECKS.update({f'op-alone-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPPEEK
     ('held', 'xl', {'PIA': 'GONE', 'POKEY': 'GONE'}, ['--nopia', '--nopokey', '--con', 'START:0:999'], 0x20))})
 CHECKS['op-alone-b1bad'] = ('diag-cart-8mbit.car', OPM['xl'][1] + OPOUT + ['--stuck', '0000-4000:4:1'], [
     op_page('XL/XE', op_res('xl', OPOUTR | OPB1), secs=(16, 115)), op_go('xl', None, 5, None, on=False, end=110)])
+
+
+def op_join(k, res, screens, events, out):
+    """The hand-over, for real: machine k's dead test with the results res, a way on on its page, then the suite by
+    itself to its first menu. The dead test's page is the table's; the RAM test's finished page and test 1's show the dead
+    test's rows they have as it left them (a part's name after CAN'T TEST left out: rule 3); the menu's lines 2 to 13 are
+    the dead test's page's, letter for letter; at the end DTRES holds the dead test's numbers (a RAM row's BAD may be
+    another BAD's, the RAM test's own count of its bits) and DTMASK its bad bits. With no picture, DTRES alone."""
+    m, miss = OPM[k][0], []
+    want, rows = mkrows.page(m, res), [r for r in mkrows.shown(m, 'DEAD')]
+    got = [int(x, 16) for x in (re.findall(r'^BSS .*?: (.*)$', out, re.M) or [''])[0].split()]
+    num = [mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in OPROWS]
+    mask = [0xFF if res[r] == 'NORAM' else int(res[r]) if str(res[r]).isdigit() else 0 for r in OPRAM]
+    same = lambda g, w, r: g == w or r in OPRAM and g >= mkrows.BAD and w >= mkrows.BAD
+    miss += [f'DTRES {got[:14]}, not {num}'] * (len(got) < 21 or not all(same(g, w, r) for g, w, r in zip(got, num, OPROWS)))
+    miss += [f'DTMASK {got[16:21]}, not {mask}'] * (got[16:21] != mask)
+    if res['ANTIC'] != 'OK' or res['GTIA'] == 'GONE':       # (no picture)
+        return miss
+    dead = [p for t, p in board_looks('DEAD TEST', screens) if p[1] == want[1]]
+    miss += [f"the dead test's page, line {n}: {g!r}, not {w!r}" for n, (g, w) in enumerate(zip(dead[-1], want)) if g != w and n < 22] if dead else [
+        f'no dead test page with {want[1]!r}']
+    for title, screen in (('RAM TEST', 'RAM'), ('TEST 1', 'T1')):
+        looks, p = board_looks(title, screens), mkrows.page(m, res, screen)
+        miss += [f'{title}, line {r["line"]}: {looks[-1][1][r["line"]]!r}, not {p[r["line"]]!r}' for r in rows
+                 if screen in r['screens'] and looks[-1][1][r['line']] != p[r['line']]] if looks else [f'no {title}']
+    menu = [[r.replace('#', ' ').upper() for r in p] for t, p in board_looks('MENU', screens)]
+    return miss + ([f'the menu, line {n}: {menu[-1][n][:39].rstrip()!r}, not {want[n]!r}' for n in range(2, 14)
+                    if menu[-1][n][:39].rstrip() != want[n]] if menu else ['no menu'])
+
+
+# Each chip out or bad, each bank that leaves a way on (bank 1 bad: none), each OS chip, two and three faults at once, the
+# RAM a 16K machine's: SPACE and START on the page (--pick: sim.py's --auto presses nothing while a console key is
+# still to come), then the suite's own way to its menu.
+OPJOIN = {**{f'{x}-{k}': (k, r, opt) for x, r, opt in (
+              ('good', {}, []), ('pia', {'PIA': 'GONE'}, ['--nopia']), ('nopokey', {'POKEY': 'GONE'}, ['--nopokey']),
+              ('pokey', {'POKEY': 'P08'}, ['--pokeyt4dead']), ('nogtia', {'GTIA': 'GONE'}, ['--nogtia']),
+              ('gtia', {'GTIA': 'COLL'}, ['--gtiadead']), ('antic', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--vcountstuck', '60']),
+              ('b2', {'B2': 8}, ['--stuck', '4000-8000:4:1']), ('b2-two', {'B2': 0x21}, ['--stuck', '4000-8000:1:0', '--stuck', '4000-8000:6:1']),
+              ('b3', {'B3': 64}, ['--stuck', '8000-A000:7:1']), ('b2-b3', {'B2': 8, 'B3': 0xF0}, ['--stuck', '4000-8000:4:1'] + [
+                  x for b in '5678' for x in ('--stuck', f'8000-A000:{b}:1')]),
+              ('pia-b3', {'PIA': 'GONE', 'B3': 64}, ['--nopia', '--stuck', '8000-A000:7:1']),
+              ('pia-pokey-b2', {'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50}, ['--nopia', '--nopokey', '--stuck', '4000-8000:5:1', '--stuck', '4000-8000:7:1']),
+              ('16k', {'B2': 'NONE', 'B3': 'NONE'}, ['--ram', '0x4000'])) for k in OPM},
+          **{x: OPCODES[x] for x in ('b2-none', 'od8', 'oe0', 'of0', 'xos', 'self')}}
+CHECKS.update({f'op-join-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
+    '--pick', 'START:7', '--kb', '21:7:0.1', '--auto', '--bss', '0x340', '--peek', '0-14', '--on', '~|MENU @0.8', '-', '--onend', '0.1'],
+    [('fn', 150 if 'ANTIC' in r or r.get('GTIA') == 'GONE' else 300, functools.partial(op_join, k, op_res(k, r, [] if 'B2' in r else opt)))])
+    for x, (k, r, opt) in OPJOIN.items()})
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
                for c in re.findall(r'^([0-9A-F]{8}) \w+ +(?:800|xl) ', '\n'.join(
@@ -4742,9 +4789,7 @@ def static_signals():
     tools/mksignals.py's lists name, with the design's tries; every code of the 8K
     standalone within its tune's 31 positions (Y bits 1-5); and the guide's
     tables (docs/USER-GUIDE.md, between their markers) as the file makes
-    them, letter for letter; and the parts' crumbs (the flow-first plan's
-    Task 3): none a status colour (green, yellow, red, orange:
-    mksignals.py's STATUS), no two parts' the same. The file as it is, no
+    them, letter for letter. The file as it is, no
     alternate taken (the guide and G2 are the release's)."""
     import mksignals
     try:
@@ -4752,7 +4797,6 @@ def static_signals():
         lines, g2 = mksignals.g2(sig)
         (top, cid, params), pos = mksignals.positions(mksignals.read(take=mksignals.STANDALONE))
         doc = mksignals.guide(sig, GUIDE, False)
-        crumbline, cr = mksignals.crumbrule(sig)
     except mksignals.Bad as e:
         print(f'the signals file: FAIL\n  {e}')
         return 1
@@ -4760,8 +4804,8 @@ def static_signals():
           f'{"PASS" if not g2 else "FAIL"}; every code of the 8K standalone within {mksignals.MAXPOS} '
           f'positions (the longest {top}, row {cid}): {"PASS" if not pos else "FAIL"}; the '
           f"guide's tables ({', '.join(sig['guide'])}) as the file makes them: "
-          f'{"PASS" if not doc else "FAIL"}; {crumbline}')
-    for m in (g2 + pos + doc + cr)[:20]:
+          f'{"PASS" if not doc else "FAIL"}')
+    for m in (g2 + pos + doc)[:20]:
         print(' ', m)
     return len(g2) + len(pos) + len(doc) + len(cr)
 

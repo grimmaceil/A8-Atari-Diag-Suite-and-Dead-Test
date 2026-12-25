@@ -374,11 +374,11 @@ sound once ([The beep code](#the-beep-code)). A key ends the sound and does what
   SPACE, START or right switches the cartridge back on and returns to the
   menu (T, SELECT or down the tones; F, OPTION or up the flashes). Every result is
   still there.
-- **Test 1's `CARTRIDGE` line** is the cartridge checking most of
-  its program banks, the dead test's too, against the CRC32 stored in
+- **Test 1's `CARTRIDGE` line** is the cartridge checking every
+  bank it uses, the dead test's and its words too, against the CRC32 stored in
   each.
-  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 43`.
-  That takes about 10 s; then it says `OK`, or `BAD` (the verdict
+  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 90`.
+  That takes about 21 s; then it says `OK`, or `BAD` (the verdict
   `FAULT: CARTRIDGE`). To read an XL/XE's own ROMs the cartridge
   switches itself off for a moment.
 - **S, SELECT or a stick's left skips that count** (Mike: "the cart check takes a lot
@@ -673,20 +673,8 @@ never goes on. (The full tests after the dead test still run once each;
 running them round after round too is later work.) The standalone dead
 test tests once: it has no room for the loop.
 
-**The border while it tests** (the 8 Mbit cartridge). Each test paints
-the border with its part's crumb as it starts (see
-[The crumbs](#the-crumbs)): the RAM test darkest red, the PIA's check
-dark cyan, the OS chips' reads dark grey, ANTIC's check dark blue, GTIA's
-dark violet, POKEY's check dark pink; then POKEY's probes before the
-round's sounds, and a fault's words while they play, dark pink too (a
-pass's words keep the border green: nothing on a good machine looks like
-a fault). With no RAM
-the lines take their turns the same way: the OS's regions dark grey, each
-chip its own. The round's status takes the border back when the results
-show (green, or red and the code's flashes), and so does each line of
-[With no RAM at all](#with-no-ram-at-all) when it shows. So **if the
-machine stops partway, the border's colour says in which test**: a
-border that stays darkest red stopped in the RAM test. The standalone dead
+**The border while it tests** is the one working colour, blue, on the cartridge's dead test as in
+the full tests: a border that stays blue, with no sound, stopped in a test. The standalone dead
 test's border stays black while it tests (no room).
 
 **The keys.** Whether a key can go on depends on the RAM:
@@ -821,7 +809,7 @@ fire button or a stick, in port 1 or port 2, held as a round starts (stuck, shor
 hand on it). At each
 round's start, before the RAM test, the dead test checks each input's
 chip (as above) and looks at the inputs whose chip answers; one held
-down gets the friendly warning: the screen bright orange and three "pew"
+down gets the friendly warning: three "pew"
 beeps, on the TV's sound and the console speaker at once, each quicker
 (about three quarters of a second), never red or the fault buzz. Then the
 round runs as ever. With bank 1 of the RAM good, row 13 (the `INPUT` row)
@@ -969,7 +957,7 @@ with no job (any but SPACE, T and F where the keyboard is read) changes
 nothing, in a beep or between them.
 The diagnostic then runs with POKEY out: its tests that need POKEY say
 `NOT TESTED`. One held from switch-on (stuck) is warned of
-(orange, three pews) and ignored, as above. With no way left to go on by
+(three pews) and ignored, as above. With no way left to go on by
 (START held or GTIA's port out, and the PIA out or both sticks held) and
 bank 1 of the RAM good, it goes on to the full diagnostic by itself after
 the one play (since v0.16.29; before, it came round for
@@ -1690,8 +1678,7 @@ never ends (a joystick switch connects its line to ground, so a pinched
 cable or a bad port pin does the same). Nobody holds one while the machine
 starts, so each program looks for one held then, and warns in the same
 friendly way: three short "pew" beeps, like a toy ray gun, each a little
-quicker (in the dead test each with the whole screen flashing bright
-orange). Never red, never the fault buzz: it is a warning, not a fault.
+quicker. Never red, never the fault buzz: it is a warning, not a fault.
 
 The 8 Mbit cartridge's dead test does it at each round's start: a key,
 START, SELECT, OPTION, a fire button or a stick (each port by itself), each only when its chip answers (not with
@@ -1822,7 +1809,6 @@ unreadable or the screen is switched off:
 | ![](img/color-yellow.png) | yellow | `#F0C55A` | memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (S, SELECT or left), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
-| ![](img/color-orange.png) | bright orange flash | `#C06A22` | the 8 Mbit dead test, at each round's start, with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down)) |
 | ![](img/color-white.png) | white flash | `#F2EAF7` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | ![](img/color-black.png) | black | `#000000` | the short gap between two flashes |
 | ![](img/color-text.png) | light grey on black | `#CBC3D0` | the text screens |
@@ -1834,37 +1820,12 @@ nothing else:** the machine has less RAM than this tape needs. That isn't
 a fault: use the set for its RAM (see
 [Which tapes](#which-tapes-for-which-machine)).
 
-#### The crumbs
-
-Each part has a colour of its own, and each test paints the border with
-its part's **crumb**, a dark shade of that colour, while it runs: **if it
-stops, the border's colour says where.** When the result shows, its colour
-(green, yellow, red, orange) or the code's flashes take the border back;
-no crumb is ever one of those. The dead test on the 8 Mbit cartridge does
-this for every test, every round (see **The border while it tests** in
-[The dead test](#the-dead-test)). The full tests have one working colour
-instead, blue: the screen says which test it is. The standalone dead test has none: its border stays black
-while it tests.
-
-<!-- signals: parts -->
-
-| Part | Its colour | Its crumb: the border while its test runs | The tests that paint it |
-|---|---|---|---|
-| RAM | red `$38` `#D15D57` (its codes) | darkest red `$30` `#290000` | the RAM test: the dead test's, every round |
-| OS ROM | white `$0E` `#F2EAF7` | dark grey `$04` `#353336` | the dead test's OS reads (with no RAM: its machine test and each region's line) |
-| PIA | cyan `$AC` `#5DD8FF` | dark cyan `$A4` `#004875` | the dead test's PIA check (with no RAM: its line) |
-| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green) |
-| ANTIC | blue `$86` `#3E5CD7` | dark blue `$84` `#0036AE` | the dead test's ANTIC check (with no RAM: its line) |
-| GTIA | violet `$68` `#B060DF` | dark violet `$64` `#67219A` | the dead test's GTIA check (with no RAM: its line) |
-
-<!-- /signals: parts -->
-
 You never need colour to read a result: a result's colour comes with a
 sound, and on a working screen with text as well. Each flash comes with
-its sound (green and red a beep, white a click, orange a pew), steady
+its sound (green and red a beep, white a click), steady
 red comes with the doom, steady green with the charge, and steady yellow at a
 result comes with the notice. Silent are: blue (unless a question is
-about a sound), the crumbs, black, and the
+about a sound), black, and the
 dead test's row colours (each row says its result in words). From the ROM
 test on, with the picture confirmed, a code plays with the border
 steady: the sound, no flash, until **F, OPTION** or a stick's up

@@ -8,13 +8,12 @@
 ; before the summary or the menu. It has one say in the board's results
 ; (vars.asm's DTRES, the dead test's): a chip that is OK there and fails here
 ; is BAD, by the part that failed; any other result stays (ck_bad).
-; Stage A's checks (deadtest/chips.asm), with RAM and the stack:
+; The checks, with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155
 ;     (PAL) and goes back down; up to three tries (one glitch isn't a bad
 ;     chip). The frame's last line reads one past its end on cycle 111
 ;     (131, 156), and this loop, with no line sync, lands a read there now
-;     and then: stage A's rule (deadtest/chips.asm, the specific-diagnoses
-;     plan's Task V1): a read of 131 or 156 above the top is counted, not a
+;     and then: the specific-diagnoses plan's Task V1's rule: a read of 131 or 156 above the top is counted, not a
 ;     top (CKCNT, from 0 at each new top), and the try fails when it came
 ;     more times than its frames and one (CKWRAP: a read of 0 after one
 ;     that wasn't), as a stuck data bit or a frame that runs on reads it on
@@ -28,7 +27,7 @@
 ;   GTIA (4): a rule a random bus can't meet (ruling R56: a chip that isn't
 ;     there reads a varying byte on a real 800 and on the fault core's
 ;     400/800 and 130XE settings). Its PAL flag agrees with ANTIC's frame
-;     (stage A's rule: PAL's bits 1-3 0 and VCOUNT's top 155, or 7 and 130);
+;     (PAL's bits 1-3 0 and VCOUNT's top 155, or 7 and 130);
 ;     then player 0 (no P/M DMA: GRAFP0 written directly) across the screen's
 ;     text sets its playfield collision: P0PF AND #$0F is PF2's bit alone, 4,
 ;     on 8 reads running (ANTIC mode 2 is hi-res, whose lit pixels GTIA
@@ -37,8 +36,7 @@
 ;     two frames on. A random byte meets the PAL flag 1 time in 8 and each
 ;     read 1 in 16: about 1 time in 2^67 in all (the one read each way it
 ;     replaces, 1 in 256: R56). It needs the picture and ANTIC's frames: with
-;     DISPOK 0 or ANTIC bad it is skipped, not BAD (stage A skips it with
-;     ANTIC bad). The screen's font is this bank's own copy at the same
+;     DISPOK 0 or ANTIC bad it is skipped, not BAD. The screen's font is this bank's own copy at the same
 ;     address as bank 0's (system/main.asm's CHIPIN), so the key row's
 ;     lit pixels are there while this bank is in.
 ;   POKEY (8): the dead test's probes (deadtest/probe.asm: P_POKEY0, then
@@ -47,7 +45,7 @@
 ;     two frames.
 ;   the PIA (16): piachk (piachk.asm: its reads first, then P_PIAF).
 ; Every probe and every wait is counted: the frames by ck_frames (probe.asm's
-; FRAMESX, stage A's own wait), P_TIMER's under 9 ms, each read loop by X. IRQEN and
+; FRAMESX), P_TIMER's under 9 ms, each read loop by X. IRQEN and
 ; AUDCTL go back as the suite has them ($40, the keyboard latch for S,
 ; boot.asm; 0, the tones' 64 kHz clock): P_TIMER leaves IRQEN 0, P_POKEY1 1.
 ; Uses A, X, Y and CK*: zero page the suite's library leaves alone
@@ -300,8 +298,7 @@ ib_t	sty INB			; the groups whose chips answer now,
 	sta IRQEN
 	icl '../common/insamp.asm'	; (the sample and the warning)
 
-; ck_frames: X frames, each wait counted (probe.asm's FRAMESX: stage A's
-; FRAMES' own). Uses A, X and Y.
+; ck_frames: X frames, each wait counted (probe.asm's FRAMESX). Uses A, X and Y.
 ck_frames
 	FRAMESX
 	rts

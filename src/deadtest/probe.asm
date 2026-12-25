@@ -10,7 +10,7 @@
 ; reaches (DDRB on a good PIA) and puts it back. Who includes this file: the dead test's start
 ; (start.asm), the rows (row.asm, ramrow.asm, xosbank.asm) and the page (page.asm); the
 ; standalone (show.asm); the cartridge suite's chips bank (common/chipchk.asm:
-; D3's FX5; its piachk) and every suite boot with PIACHK (display.asm: the
+; D3's FX5; its piachk) and every suite boot (display.asm: the
 ; cartridge's bank 0 runs P_PIAF itself before its PIA set-up, a tape's or
 ; a disk's piachk). After the probes, two pieces of the suite's chipchk
 ; (FRAMESX, P_POKEY1).

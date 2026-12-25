@@ -36,12 +36,6 @@
   "meaning": "a fault: the beep code follows"
  },
  {
-  "name": "orange",
-  "atari": "$28",
-  "rgb": "#C06A22",
-  "meaning": "the dead test: a stuck joystick, with a \"pew\" beep"
- },
- {
   "name": "white",
   "atari": "$0E",
   "rgb": "#F2EAF7",

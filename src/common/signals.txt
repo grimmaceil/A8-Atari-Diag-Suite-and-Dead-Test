@@ -8,10 +8,8 @@
 #                       Mbit dead test's codes (code.asm: a CNOTE line for each
 #                       kind of note, and the codes' strings of them); the 8K
 #                       standalone's sk_* (show.asm, from [alternates]); the
-#                       alternates' flags; the parts' colours, PC_<PART> and
-#                       CRUMB_<PART> (the part rows in [colours])
-#   build/signals.json  the elements, the colours, the parts' colours
-#                       (parts), and every code below
+#                       alternates' flags
+#   build/signals.json  the elements, the colours, and every code below
 #                       expanded to its notes, for the checks (carttest.py's
 #                       sig_notes, sig_beeps)
 #   docs/USER-GUIDE.md  the tables [guide] gives, between their markers
@@ -92,45 +90,10 @@ green        $C8    #009B58  8     # alive; a pass (steady)
 greenflash   $CC    #4CE5AB  12    # a pass's beep
 yellow       $1C    #F0C55A  12    # not complete (steady)
 blue         $84    #0036AE  4     # the suite at work: the one border of every test, a question too
-orange       $28    #C06A22  8     # the dead test: an input held at a round's start: the pews' flash
 white        $0E    #F2EAF7  14    # a cartridge in the way: the typing's flash
 black        $00    #000000  0     # the suite's quiet between beeps; the menu
 grey         $04    #353336  4     # the dead test: a bank with no RAM
 text         $0C    #CBC3D0  12    # the text screens' letters (on black)
-osflash      $0E    #F2EAF7  14    # the parts' colours (the part rows below): the OS ROM's
-oscrumb      $04    #353336  4     # its crumb
-piaflash     $AC    #5DD8FF  12    # the PIA's
-piacrumb     $A4    #004875  4
-pokeyflash   $4A    #FD7FB6  10    # POKEY's
-pokeycrumb   $44    #8B0A43  4
-anticflash   $86    #3E5CD7  6     # ANTIC's
-anticcrumb   $84    #0036AE  4
-gtiaflash    $68    #B060DF  8     # GTIA's
-gtiacrumb    $64    #67219A  4
-ramcrumb     $30    #290000  0     # RAM's crumb (its colour is the red flash's)
-# The parts' colours (the design's "The colours", d3 Task 17's table): one
-# for each part, never good or bad (G14: red, green and yellow are the
-# status), each a colour row above:
-#   flash  the part's own colour (d3 Task 17 flashes it on the part's
-#          code; RAM's is red, as its codes stay)
-#   crumb  its breadcrumb (the flow-first plan's Task 3; Mike: "It could
-#          change the screen color for each test then if it gets stuck we
-#          know where better"): the border while a test of the part runs,
-#          from the test's start (lda #CRUMB_<PART> / sta COLBK) until a
-#          result shows, when the status colours and the code's flashes
-#          take it back: so a machine that stops shows where. The flash's
-#          hue at brightness 4, never a status colour (tools/mksignals.py's
-#          STATUS: build.py and deadtest.py --static stop on one), and no
-#          two parts the same; RAM's the darkest red, $30, as red is a
-#          fault's ($34): the plan's question to Mike, its recommendation
-#          until he answers (one row changes)
-# part  name    flash        crumb
-part    OS      osflash      oscrumb
-part    PIA     piaflash     piacrumb
-part    POKEY   pokeyflash   pokeycrumb
-part    ANTIC   anticflash   anticcrumb
-part    GTIA    gtiaflash    gtiacrumb
-part    RAM     redflash     ramcrumb
 
 [codes]
 # The design's "Every code, in one table": rows 1-14 (the fixed signals) and
@@ -166,7 +129,7 @@ part    RAM     redflash     ramcrumb
 6  | The end of a code | dead: closer15; suite: closer | red | - | - | - | - | all
 7  | Not complete: nothing failed, but not every test ran, or a count was skipped | suite: notice | yellow | - | - | - | - | every image with a "not complete" result but diag-8k-03-input (no room: the start-up chirp; build.py's NONOTE)
 8  | A cartridge in the way | (the typing: nine noise clicks, unevenly spaced; on the speaker the same nine clicks, about 980 Hz: report.asm) | white | - | - | - | - | the suite's RAM test (the speaker's clicks: every one)
-9  | An input held at start (the dead test: at each round's start, a key, START, fire or stick 1, read only where its chip answers, POKEY not out) | (three pews: a falling glide, 1.9 kHz to 250 Hz, each quicker; the dead test's on POKEY's voice and the console speaker together, the first 0.24 s, the second 0.12, the third 0.08, each with 0.1 s quiet after: main.asm's pw_go) | the dead test: orange; the suite: as it was | - | - | the dead test, bank 1 proved: row 13 HELD: and the names (START FIRE KEY STICK, those held) | the dead test: row 13 as shown | every suite image but diag-8k-memtest; the 8 Mbit dead test
+9  | An input held at start (the dead test: at each round's start, a key, START, fire or stick 1, read only where its chip answers, POKEY not out) | (three pews: a falling glide, 1.9 kHz to 250 Hz, each quicker; the dead test's on POKEY's voice and the console speaker together, the first 0.24 s, the second 0.12, the third 0.08, each with 0.1 s quiet after: start.asm's pw_go) | as it was | - | - | - | - | every suite image but diag-8k-memtest; the 8 Mbit dead test
 10 | Waiting for an answer | (the sound being asked about, or none) | blue | - | - | - | - | the suite
 11 | Too little RAM for this tape | (220 Hz, 0.6 s on and 0.6 s off, for ever; on the speaker 218 Hz with it: boot.asm) | red | RAM | - | - | - | the 16K and 32K tapes (the speaker's: every one)
 12 | A disk sector won't read, or an 8K tape's or disk's later part | (220 Hz, steady, until SPACE, START or a stick's right; on the speaker about 240 Hz with it, VCOUNT's bit 4: the disk loader, the 8K tapes' loader in low RAM) | red | - | - | - | - | the boot disk and the disk set's boot (the speaker's: every loader); the 8K tapes in parts and their disks (low.asm)
@@ -250,8 +213,6 @@ final.v16         | code             | report.asm: the final's bad banks one ite
 #                      as written above (after: a gap's seconds)
 #   {element.hz~N}     N, the guide's round figure for its Hz (within 1%)
 #   {colour.rgb}, {colour.value}, {colour.brightness}; {gap.seconds}
-#   {PART.flash.rgb}, {PART.crumb.value}, ...
-#                      a part's colours (its row in [colours]), as a colour's
 #   {ROW.PROG.NAME}    how many notes of element (or tune) NAME row ROW
 #                      plays in program PROG (dead, suite); {ROW.PROG.n}:
 #                      its parameter n's range (1-3); {ROW.PROG.NAME/4}:
@@ -264,19 +225,9 @@ colours | ![](img/color-blue.png) | blue | `{blue.rgb}` | at work: loading, test
 colours | ![](img/color-yellow.png) | yellow | `{yellow.rgb}` | memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (S, SELECT or left), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest`
 colours | ![](img/color-red.png) | red | `{red.rgb}` | a fault; the beep code follows
 colours | ![](img/color-red-flash.png) | bright red flash | `{redflash.rgb}` | a fault beep (see the beep code below)
-colours | ![](img/color-orange.png) | bright orange flash | `{orange.rgb}` | the 8 Mbit dead test, at each round's start, with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down))
 colours | ![](img/color-white.png) | white flash | `{white.rgb}` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way))
 colours | ![](img/color-black.png) | black | `{black.rgb}` | the short gap between two flashes
 colours | ![](img/color-text.png) | light grey on black | `{text.rgb}` | the text screens
-# The parts' colours and crumbs (the guide's "Colours", "The crumbs": the flow-first plan's
-# Task 3), from the part rows in [colours]
-parts | Part | Its colour | Its crumb: the border while its test runs | The tests that paint it
-parts | RAM | red `{RAM.flash.value}` `{RAM.flash.rgb}` (its codes) | darkest red `{RAM.crumb.value}` `{RAM.crumb.rgb}` | the RAM test: the dead test's, every round
-parts | OS ROM | white `{OS.flash.value}` `{OS.flash.rgb}` | dark grey `{OS.crumb.value}` `{OS.crumb.rgb}` | the dead test's OS reads (with no RAM: its machine test and each region's line)
-parts | PIA | cyan `{PIA.flash.value}` `{PIA.flash.rgb}` | dark cyan `{PIA.crumb.value}` `{PIA.crumb.rgb}` | the dead test's PIA check (with no RAM: its line)
-parts | POKEY | pink `{POKEY.flash.value}` `{POKEY.flash.rgb}` | dark pink `{POKEY.crumb.value}` `{POKEY.crumb.rgb}` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green)
-parts | ANTIC | blue `{ANTIC.flash.value}` `{ANTIC.flash.rgb}` | dark blue `{ANTIC.crumb.value}` `{ANTIC.crumb.rgb}` | the dead test's ANTIC check (with no RAM: its line)
-parts | GTIA | violet `{GTIA.flash.value}` `{GTIA.flash.rgb}` | dark violet `{GTIA.crumb.value}` `{GTIA.crumb.rgb}` | the dead test's GTIA check (with no RAM: its line)
 # The beep code (the guide's "The beep code")
 beepcode | Sound | Flash | Meaning
 beepcode | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass

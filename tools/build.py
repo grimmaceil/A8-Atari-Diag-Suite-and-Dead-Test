@@ -226,8 +226,7 @@ def signals():
     build/signals.json (the checks' expectations: carttest.py's sig_notes),
     with the alternates SIGNAL_ARGS takes (main: --signals v16, --signal
     NAME=v16), and checks every code of the 8K standalone within its 31 tune
-    positions and the parts' crumbs (none a status colour, none shared: the
-    flow-first plan's Task 3); then, from the file as it is (the release's:
+    positions; then, from the file as it is (the release's:
     no alternate),
     G2 (no two messages share a rhythm but the pairs its lists name) and
     the guide's tables (docs/USER-GUIDE.md, between their markers: the same
@@ -240,7 +239,7 @@ def signals():
     tool = [sys.executable, str(ROOT / 'tools' / 'mksignals.py')]
     r = subprocess.run(tool + SIGNAL_ARGS + ['--asm', str(BUILD / 'signals.asm'),
                                              '--json', str(BUILD / 'signals.json'),
-                                             '--positions', '--crumbs'],
+                                             '--positions'],
                        capture_output=True, text=True)
     print(r.stdout + r.stderr, end='')
     if r.returncode:

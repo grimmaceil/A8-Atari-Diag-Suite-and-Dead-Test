@@ -181,7 +181,6 @@ COLORS = [
     ('blue', 0x84, 'at work: testing (a hang shows blue), a question waiting'),
     ('yellow', 0x1C, 'not every test ran; memory test: an intermittent fault seen'),
     ('red', 0x34, 'a fault: the beep code follows'),
-    ('orange', 0x28, 'the dead test: a stuck joystick, with a "pew" beep'),
     ('white', 0x0E, 'a cartridge in the way: the RAM under it untested, with a "typing" sound'),
     ('black', 0x00, 'the text background'),
     ('text', 0x0C, 'the text (luminance 12)'),

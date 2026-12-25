@@ -27,9 +27,7 @@ All of them show the same tests, screens and colours, and play the
 same beeps but where an image has no room for the newer sounds and
 keeps the older ones: the 8K standalone dead test and four 8K tapes
 (see the guide's [beep
-code](docs/USER-GUIDE.md#the-beep-code)); the border's colour for each
-test ([the crumbs](docs/USER-GUIDE.md#the-crumbs)) is the 8 Mbit
-cartridge's dead test's alone. **The
+code](docs/USER-GUIDE.md#the-beep-code)). **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an
 8 Mbit MaxFlash flash cartridge (Atarimax), which you

@@ -93,7 +93,7 @@ F_D2	= 172		; ~185 Hz
 ; "harden the redundant crc8 test in the first pass of the dead test and in
 ; the diag later. for roms only maybe more passes ... 10 seconds a chip or
 ; 30 seconds total is acceptable"): with RAM every OS chip is read STABN
-; times, in the dead test's stage A (ramcode.asm) and in test 1 (t_rom.asm;
+; times in test 1 (t_rom.asm;
 ; t_rom8.asm where the image has room: build.py's PASSES), each read after the first
 ; against the first. A real chip's marginal bit can hold a value for
 ; seconds (the MiSTer diffs' section 1), so reads spread in time catch what
@@ -121,9 +121,8 @@ sw_i	nop
 ; INSTATO: the input status byte's place in the page above low RAM (the
 ; three-ways plan's Task 2b; Mike: "the dead test needs to hand off to the
 ; diag suite the input status"): the one equate both sides use. The dead
-; test's page there is stage A's work page, bank 1's, proved before anything
-; goes on (framemac.asm's INSTAT, $0800 + this: past its work bytes, $42F,
-; and below its RAM code, $500; ruling F5: state only in proved RAM); the
+; test writes it at its hand-over ($0800 + this, page.asm's pg_on: bank 1 is good, or
+; nothing goes on; ruling F5: state only in proved RAM); the
 ; suite's is its BSS (vars.asm's INSTAT, BSS + this: the cartridge's BSS is
 ; $0800, the same byte). AIABAD's entry 14, which no bank uses (1-9).
 ; Bit 0 the keyboard trusted, 1 the console keys and fire, 2 stick 1, 3
