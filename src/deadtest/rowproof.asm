@@ -6,6 +6,7 @@
 r_lines
 	.ifdef BOARD
 ARB	= $5C
+	icl '../../build/results.asm'
 	icl '../../build/board.asm'
 	.else
 	icl '../../build/rows.asm'

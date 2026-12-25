@@ -530,9 +530,7 @@ def build_car(fast):
     system bank too: the flow-first plan's Task 18 moved
     test 7 out of bank 2, which had no room for the tests' endings and
     NOT TESTED), the one after test 2's: mkcar.py
-    --sysbank places it with its CRC32, xgobk's seventh entry goes there,
-    and test 1's self-check reads it in the chips' bank's second slot
-    (the chips' bank was read twice). Test 2's bank
+    --sysbank places it with its CRC32, xgobk's seventh entry goes there. Test 2's bank
     (KBBK, a system bank, as 1 and 2: D3's FX9 moved test 2
     there to make room in bank 1 for test 1's live-port checks), the first
     after the word banks. It holds the chip probes too (CHIPBK = KBBK:
@@ -544,13 +542,9 @@ def build_car(fast):
     The "hello" (hello_pak, played by bank 2's test 6) has a small bank of
     its own after the dead test's (HELLOBK: src/deadtest/hellobk.asm), from
     HELLOADR to its end. mkcar.py stops the build if the banks don't fit.
-    Test 1's self-check (DEADCODE: t_rom.asm) runs from DEADBK to the last
-    of the page's: every program bank of the dead test and the "hello"
-    (the word banks after them are data, not counted), 0.23 s a
-    bank.
-    Since BB1 the chips' bank is test 2's (CHIPBK = KBBK): the self-check
-    read that bank twice until Task 18, which reads test 7's bank (SYSCBK)
-    in its second slot.
+    Test 1's self-check (t_rom.asm's selfchk) reads every bank the image
+    uses, 0 to the menu's (SKBANKS = MENUBK + 1), 0.23 s a bank: mkcar.py
+    gives each its CRC32.
     The screens' font is the suite's own (fonts(); no OS ROM routine or
     font after the dead test, Mike 2026-11-27): in ROM, 1K-aligned, in a
     bank with 1K free for it (bank 0); else the copy bank 0 makes in RAM
@@ -579,11 +573,9 @@ def build_car(fast):
     common = dict(f, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
                   DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
                   HELLOADR=f'${HELLOADR:04X}',
-                  CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
-                  DEADBK=deadbk,             # the dead test's program banks, to the
-                  DEADCODE=rowsyms['WORDB'] - deadbk,    # last before the words: build_car's note),
+                  DEADBK=deadbk,
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's,
-                  SYSCBK=syscbk,             # test 7's (Task 18: xgobk; the self-check's second slot)
+                  SYSCBK=syscbk,             # test 7's (Task 18: xgobk)
                   MENUBK=menubk)             # and the menu's
     mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1, CHIPIN=1))
     kb = labels(BUILD / f'{pre}-syskb.lab')    # (test 2's bank first: its chipchk's

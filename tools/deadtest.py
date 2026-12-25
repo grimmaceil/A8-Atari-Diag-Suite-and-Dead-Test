@@ -3415,15 +3415,13 @@ def op_suite_piabad(screens, events, out):
 
 
 def op_suite_dtnums(screens, events, out):
-    """vars.asm's DT_* numbers are rows.txt's: the rows' places (build/rows.asm's ROW_*) and the
-    results' (its RS_*)."""
+    """vars.asm's DT_* numbers are rows.txt's: the rows' places (build/rows.asm's ROW_*); the results'
+    numbers it only includes (build/results.asm)."""
     asm = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^(\w+)\s*= (\d+)\b', '\n'.join(lines_of(BUILD / 'rows.asm')))}
     var = '\n'.join(lines_of(carttest.ROOT / 'src' / 'common' / 'vars.asm'))
     row = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^DT_(\w+)\s*= DTRES\+(\d+)', var)}
-    num = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^DR_(\w+)\s*= (\d+)', var)}
     return [f'DT_{k}: {row.get(k)}, not {asm["ROW_" + k]}' for k in DTROW if row.get(k) != asm['ROW_' + k]] + \
-        [f'DR_{k}: {v}, not {asm.get("RS_" + k)}' for k, v in num.items() if v != asm.get('RS_' + k)] + \
-        ['no DR_*'] * (not num)
+        ['a result number written out in vars.asm'] * bool(re.search(r'(?m)^(DR|RS)_\w+\s*=', var))
 
 
 PIAOUT = {'none': ['--nopia'], 'dead': ['--piadead'], 'a0-0': ['--piaa0', '0'], 'a0-1': ['--piaa0', '1'],

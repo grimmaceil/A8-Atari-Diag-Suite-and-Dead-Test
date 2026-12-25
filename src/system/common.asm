@@ -884,7 +884,7 @@ nchip	inx
 	bcs nc_x
 	ldy nc_row,x
 	lda DTRES,y
-	cmp #DR_BAD
+	cmp #RS_BAD
 	bcc nchip
 	clc
 nc_x	rts
@@ -927,7 +927,7 @@ ntpart
 np_out	ldy #1
 	rts
 np_4	lda DT_PIA
-	cmp #DR_BAD
+	cmp #RS_BAD
 	bcs np_out
 	bcc np_ok
 	.endif

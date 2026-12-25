@@ -748,7 +748,7 @@ rs_res
 	PRINT 20, 0, s_result
 	ldx #RESLAST
 rs_any	lda BADMASK,x
-	bne rs_bad
+	bne rs_some
 	dex
 	bne rs_any
 	.ifdef CARTRAM
@@ -765,7 +765,7 @@ rs_ap
 	lda #<s_allpass
 	ldy #>s_allpass
 	jmp puts
-rs_bad	lda #<s_somefail
+rs_some	lda #<s_somefail
 	ldy #>s_somefail
 	jmp puts
 

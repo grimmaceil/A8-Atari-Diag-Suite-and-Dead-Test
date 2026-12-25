@@ -111,9 +111,9 @@ dp_vs	lda VCMIN
 dp_x	rts
 	.ifdef DTBOOT
 dt_bad
-	.byte DR_PIA_REGS
+	.byte RS_PIA_REGS
 	:10 .byte $FF		; (not run)
-	.byte DR_ANTIC_VCOUNT, DR_GTIA_GONE, DR_POKEY_P04, $FF, $FF
+	.byte RS_ANTIC_VCOUNT, RS_GTIA_GONE, RS_POKEY_P04, $FF, $FF
 	.endif
 
 	.ifndef NOFONT

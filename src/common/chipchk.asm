@@ -115,7 +115,7 @@ ck_vb	lda CKTRY		; again, up to three times
 	cmp #3
 	bcc ck_try
 	ldx #DT_ANTIC-DTRES
-	ldy #DR_ANTIC_VCOUNT
+	ldy #RS_ANTIC_VCOUNT
 	jsr ck_bad
 	lda CKTOP		; a top no frame has (PAL's 155, 156 at its blip,
 	cmp #160		; 159 with bits 0-4 stuck high): no ANTIC, the
@@ -127,9 +127,9 @@ ck_vb	lda CKTRY		; again, up to three times
 ck_g	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
 	beq ck_p		; stage 2's scr_on: its text under player 0)
 	lda DT_ANTIC		; and ANTIC good
-	cmp #DR_BAD
+	cmp #RS_BAD
 	bcs ck_p
-	ldy #DR_GTIA_PAL
+	ldy #RS_GTIA_PAL
 	lda PAL			; its PAL flag agrees with ANTIC's frame
 	and #$0E		; (CKTOP: the try that passed)
 	beq ck_gp		; (0: PAL)
@@ -170,7 +170,7 @@ ck_g2	lda P0PF
 	dex
 	bne ck_g2
 	beq ck_gk
-ck_gx	ldy #DR_GTIA_COLL
+ck_gx	ldy #RS_GTIA_COLL
 ck_gb	ldx #DT_GTIA-DTRES
 	jsr ck_bad
 ck_gk	lda #0
@@ -189,17 +189,17 @@ ck_gn	lda INOK
 	lda DISPOK		; no picture: the collisions above weren't asked
 	bne ck_pc		; (GTIA's port not answering at the boot makes it
 	ldx #DT_GTIA-DTRES	; so: dprereq, the three-ways plan's ruling T2c-1),
-	ldy #DR_GTIA_GONE	; so its port's failure is GTIA's verdict
+	ldy #RS_GTIA_GONE	; so its port's failure is GTIA's verdict
 	jsr ck_bad
-ck_pc	ldy #DR_POKEY_GONE	; POKEY: the probes, then RANDOM and timer 1
+ck_pc	ldy #RS_POKEY_GONE	; POKEY: the probes, then RANDOM and timer 1
 	P_POKEY0 ck_pb
-	ldy #DR_POKEY_P08
+	ldy #RS_POKEY_P08
 	P_TIMER ck_pb
 	P_POKEY1 ck_pk, CKRND
 	bne ck_p1		; (Z: RANDOM's 16 reads the same)
-	ldy #DR_POKEY_P01
+	ldy #RS_POKEY_P01
 	bne ck_pb
-ck_p1	ldy #DR_POKEY_P02
+ck_p1	ldy #RS_POKEY_P02
 ck_pb	ldx #DT_POKEY-DTRES
 	jsr ck_bad
 ck_pk	jsr inpok		; the keyboard by C5's rule (INOK bit 0: a dead
@@ -226,7 +226,7 @@ ck_pq	lda #$40		; IRQEN and AUDCTL as the suite has them
 	bcc ck_x
 	inc PIABAD
 ck_pi	ldx #DT_PIA-DTRES
-	ldy #DR_PIA_REGS
+	ldy #RS_PIA_REGS
 	jsr ck_bad
 	lda INOK		; (the sticks untrusted from now: INOK bit 2)
 	and #$FB
@@ -235,7 +235,7 @@ ck_x	rts
 
 ; ck_bad: row X of DTRES is Y, if it was OK.
 ck_bad	lda DTRES,x
-	cmp #DR_NONE
+	cmp #RS_NONE
 	bcs ck_x
 	tya
 	sta DTRES,x

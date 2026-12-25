@@ -96,7 +96,7 @@ INOK	= BSS+$D7	; the input groups the program may read (defs.asm:
 			; three-ways plan's Task 2b). The long memory test's
 			; mtagain leaves it alone
 L2MSG	= BSS+$D8	; 2: why stage 2 didn't run (0 = it did / not tried)
-RVERD	= BSS+$DB	; the RAM test's verdict (ramrow.asm): DR_BAD a fault, DR_NONE not all tested, 0 a pass
+RVERD	= BSS+$DB	; the RAM test's verdict (ramrow.asm): RS_BAD a fault, RS_NONE not all tested, 0 a pass
 PBSAVE	= BSS+$DC	; PORTB as the OS left it (xlram.asm)
 OSRAM	= BSS+$DD	; 0 = not an XL/XE, 1 = no RAM under the OS, 2 = tested, 3 = not checked (the PIA)
 XERAM	= BSS+$DE	; nonzero: 130XE extended banks found
@@ -180,18 +180,7 @@ DT_POKEY	= DTRES+13
 DT_BASIC	= DTRES+15
 DT_OWN	= DTMASK+6
 DT_T	= DTMASK+5		; +TEST: tests 2 to 7's rows, $0357-$035C (system/common.asm's tend); +1 DT_OWN
-DR_NONE	= 27		; (RS_NONE: the machine has none; below it every OK)
-DR_BAD	= 30		; (from here on every BAD)
-DR_PIA_REGS	= 32
-DR_ANTIC_VCOUNT	= 30
-DR_GTIA_GONE	= 30
-DR_GTIA_PAL	= 31
-DR_GTIA_COLL	= 32
-DR_POKEY_GONE	= 30
-DR_POKEY_P01	= 31	; RANDOM
-DR_POKEY_P02	= 32	; timer 1
-DR_POKEY_P04	= 34	; timer 2
-DR_POKEY_P08	= 38	; timers 3 and 4
+	icl '../../build/results.asm'	; RS_*, the results' numbers, from rows.txt (mkrows.py): below RS_NONE every OK, from RS_BAD on every BAD
 WRLOW	= $0108		; the wait for release's time-out, in low RAM for the boot
 			; disk's pieces and the 8K tapes' parts (wrlow.asm): the
 			; stack's page, far under what the suite's calls reach

@@ -612,8 +612,9 @@ ct_n	dey
 
 	.ifdef ROM
 ; selfchk: each code bank's CRC32 of $A000-$BEFF against the one mkcar.py put in its tail (RCRCAT), 0.23 s
-; a bank: the suite's, the dead test's program banks, test 7's, the menu's, test 2's (the chips' too), the dead
-; test's speaker bank. S, SELECT or a stick's left, any time since the test began, skips it. X = its
+; a bank: every one the image uses, 0 to the menu's, the last (mkcar.py gives each its CRC32: the suite's, the long
+; memory test's image, the dead test's with its words, test 2's, test 7's, the menu's). Not read: a bank's last 256
+; bytes (the tail, with the CRC32 itself) and the banks after the menu's, which hold the tail alone. S, SELECT or a stick's left, any time since the test began, skips it. X = its
 ; result: a bank bad, whether skipped or not; skipped.
 selfchk	lda #0
 	sta BWHAVE
@@ -623,8 +624,7 @@ sk_bk	jsr sk_look
 	inc SKN
 	jsr t1_cnt
 	ldx SKN
-	lda sk_tab-1,x
-	tax
+	dex
 	jsr t1_bk+T1D
 	lda SKN
 	cmp #SKBANKS
@@ -634,11 +634,7 @@ sk_e	lda BWHAVE
 	beq sk_x
 	ldx #RS_BAD
 sk_x	rts
-sk_tab
-	:CODEBK .byte CODEBK-1-#
-	:DEADCODE .byte DEADBK+#
-	.byte SYSCBK, MENUBK, KBBK, SPKBK
-SKBANKS	= *-sk_tab
+SKBANKS	= MENUBK+1
 
 ; sk_look: the skip, S, SELECT or a stick's left, down now or at an earlier look: C set. (rdfn: each only
 ; while its chip answers, a direction only as a new press, an S tapped between two looks too.)

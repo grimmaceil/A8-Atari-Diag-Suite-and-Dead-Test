@@ -8,7 +8,7 @@
 ;   ramdone   every row, the verdict (RVERD), the detail, the keys
 ;   ramskip   the test skipped (S): the banks a fault was found in, before the menu; the others stay as they were
 ;   ramdraw   the finished page from nothing (REDRAWV: the flashes, then the text again)
-	.if [RS_NONE<>DR_NONE] .or [RS_BAD<>DR_BAD] .or [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [RS_RAM_BIT0<>RS_RAM_NORAM+1] .or [BD_ZP<>3] .or [BD_B4<>14]
+	.if [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [BD_ZP<>3] .or [BD_B4<>14]
 	.error "ramrow.asm: rows.txt's numbers or lines moved"
 	.endif
 
@@ -89,6 +89,7 @@ rr_k	lda MTMP
 	ldy #RS_RAM_NORAM	; all eight: NO RAM
 	cmp #$FF
 	beq rr_s
+	ldy #RS_RAM_BIT0-1
 rr_l	iny			; one: its own number; more: the mask says them
 	lsr
 	bcc rr_l

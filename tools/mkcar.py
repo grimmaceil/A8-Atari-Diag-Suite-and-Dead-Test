@@ -21,8 +21,9 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
   every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
                     powers up in bank 0, or bank 127 on older ones): the
                     power-on jump to bank 0, the bank's sum, the bank
-                    switch (XBANK), a code bank's CRC32 ($A000-$BEFF, for
-                    the ROM test's self-check) and the cartridge header
+                    switch (XBANK), the CRC32 of $A000-$BEFF in every bank
+                    the image uses (the ROM test's self-check reads them
+                    all) and the cartridge header
 """
 import argparse
 import struct
@@ -48,7 +49,7 @@ TAIL = bytes([0xA2, 0x00,              # $BFE0  ldx #0
               0x00, 0x00,              # $BFEE  the bank's sum
               0x9D, 0x00, 0xD5,        # $BFF0  sta $D500,x   XBANK
               0x4C, 0x03, 0xA0,        #        jmp $A003     the warm entry
-              0xFF, 0xFF, 0xFF, 0xFF,  # $BFF6  a code bank: the CRC32 of $A000-$BEFF
+              0xFF, 0xFF, 0xFF, 0xFF,  # $BFF6  a bank in use: the CRC32 of $A000-$BEFF
               0xE0, 0xBF,              # $BFFA  run address
               0x00,                    # $BFFC  a cartridge is in
               0x04,                    # $BFFD  start it, no disk boot
@@ -118,7 +119,6 @@ def main():
         if len(code) > CODEMAX:
             sys.exit(f'{path}: {len(code)} bytes, a code bank holds {CODEMAX}')
         banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
-    ncode = len(banks)
     img, nrec, load, s = patch_boot(*a.mem)
     if load != 0x0800:
         sys.exit('the memory test must run at $0800')
@@ -159,11 +159,12 @@ def main():
         banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     if len(banks) > nbanks:
         sys.exit(f'the programs take {len(banks)} banks, the cartridge has {nbanks}')
+    used = len(banks)                   # (test 1's own check reads every one of them: t_rom.asm's selfchk)
     while len(banks) < nbanks:
         banks.append(bytearray(b'\xff' * TAILAT))
     for i, b in enumerate(banks):
         b += tail(deadbk, i in dead) if a.deadbank else TAIL
-        if i < ncode or i in dead or i == kbbk or i in sysbk:
+        if i < used:
             b[CRCAT:CRCAT + 4] = struct.pack('<I', zlib.crc32(bytes(b[:CODEMAX])))
         sm = sum(b) & 0xFFFF           # (the sum's own two bytes are 0 here)
         b[0x1FEE:0x1FF0] = struct.pack('<H', sm)

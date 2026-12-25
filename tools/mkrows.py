@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The board's table, src/deadtest/rows.txt, as what the dead test's banks
 include, build/rows.asm, what the suite's images include, build/board.asm (board()'s
-notes), and what the checks expect, build/rows.json. build.py
+notes) and build/results.asm (the results' numbers alone), and what the checks expect, build/rows.json. build.py
 runs make() on every build; page() and words() read the json, so a check asks
 for the page the cartridge was built with.
 
@@ -375,7 +375,8 @@ def board(t):
     [screens], not the dead test's: that is rows.asm's) and ARB, its font's first arrow; it gets
     the equates and only what those screens show.
       BD_<row> its line; BS_<screen> its number, a test's its digit on the menu, the menu's 9;
-      RS_* the results; RC_* the colours; RS_CANT to RS_BAD-1 the two CAN'T TESTs.
+      RC_* the colours. The results, RS_* (RS_CANT to RS_BAD-1 the two CAN'T TESTs), are build/results.asm's,
+      which vars.asm includes: every image of the suite has them, with the board or without.
       bs_tab  the screens here: BS_*, then the texts' addresses: title, row 22 and 23 while a line
               has no result, row 22 and 23 after. $FF ends it
       bd_tab  the rows here, in the board's order: BDLEN bytes each: the line, with BDF_800 or
@@ -405,7 +406,7 @@ def board(t):
     def when(who, body):
         return ['\t.if ' + ' .or '.join(f'[.def IN_{k}]' for k in num if k in who)] + body + ['\t.endif']
     out += [f"BD_{r['sym']}\t= {r['line']}" for r in rows] + [f'BS_{k}\t= {n}' for k, n in num.items()]
-    out += results_eq(rows) + [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
+    out += [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
     out += ['BDF_800\t= $80', 'BDF_XL\t= $40', 'BDF_KEY\t= $20', 'BDLEN\t= 6', 'bs_tab']
     for k, n in num.items():
         s = t['screens'][k]
@@ -464,3 +465,5 @@ def make(version, recorded):
     table.cache_clear()
     (BUILD / 'rows.asm').write_text(asm(table()), encoding='latin-1')
     (BUILD / 'board.asm').write_text(board(table()), encoding='latin-1')
+    (BUILD / 'results.asm').write_text('; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit\n'
+                                       + '\n'.join(results_eq(table()['rows'])) + '\n', encoding='latin-1')
