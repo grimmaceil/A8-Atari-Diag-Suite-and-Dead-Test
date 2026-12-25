@@ -6019,12 +6019,12 @@ def op_row_regs(screens, events, out):
 class RowRun:
     """Row banks (row.asm) as py65 runs them, {bank: its bytes}: from $A003 with A and Y,
     through XBANK, a word handed back at once, to a bank that isn't given. VCOUNT and WSYNC
-    by the cycles (NTSC, no DMA); RANDOM as a POKEY that is there; $FFFB, $E6E7 os's; other reads by read (a function
+    by the cycles (NTSC, no DMA); RANDOM as a POKEY that is there; OPMACHAT's bytes os's; other reads by read (a function
     of the address), $FF without. The look's third frame is its last (its count in Y, at
     RS_F). Afterwards: writes [(the frame's line, register, value)] of the last frame begun,
     sent (the serial bytes), said [(W_*, Y, S)], end (bank, A)."""
 
-    def __init__(self, img, syms, rs_f, os=(0xE7, 1), read=None):
+    def __init__(self, img, syms, rs_f, os=(0xE7, 1, 0), read=None):
         self.img, self.syms, self.rs_f, self.read = img, syms, rs_f, read
         self.os = dict(zip(OPMACHAT, os))
 
@@ -6095,7 +6095,7 @@ def op_line_index(screens, events, out):
     rowb, miss = ridsyms()['ROWB'], []
     word = {w: n for w, n in mkrows.table()['wordno'].items()}
     own = rowb + 4
-    for mi, (m, os) in enumerate((('XL/XE', (0xC0, 0x8D)), ('400/800', (0xE7, 0x8D)))):
+    for mi, (m, os) in enumerate((('XL/XE', (0xC0, 0x8D, 1)), ('400/800', (0xE7, 0x8D, 1)))):
         r, lab = op_engine({own: 'eng0', 100: 'eng1', 101: 'eng2'}, os=os)
         want = op_want(m)['B2']
         for sym, (line, ws) in want.items():
@@ -6126,7 +6126,7 @@ def op_line_index(screens, events, out):
     return miss[:8]
 
 
-OPMACHAT = (0xFFFB, 0xE6E7)     # what MACH reads
+OPMACHAT = (0xFFFB, 0xE6E7, 0xE6E8)     # what MACH reads
 # Two 16K dumps whose $D800-$FFFF is a 400/800 set's, byte for byte (537B7D48 rev B's, FEFAF2C8
 # rev A PAL's): nothing there tells their machine.
 OPMACHNOT = ('537B7D48', 'FEFAF2C8')
@@ -6348,6 +6348,8 @@ OPOSLINE = {'800': [('gone-e', {'OE0': 'GONE'}, ['--nochip', 'E000']),
                     ('unknown-d', {'OD8': 'UNKNOWN'}, ['--rompoke', 'D923=00']),
                     ('unknown', {'OE0': 'UNKNOWN', 'OF0': 'UNKNOWN'}, ['--osrom', '@F28BC97D']),
                     ('alias', {'OE0': 'UNKNOWN'}, ['--romalias', 'E000-F000:11']),
+                    # (REV B's $E6E7 then reads as an XL/XE's: MACH asks $E6E8 too)
+                    ('alias-9', {'OE0': 'UNKNOWN'}, ['--romalias', 'E000-F000:9']),
                     ('unstable-e', {'OE0': 'UNSTABLE'}, ['--romflaky', 'E000-F000:3']),
                     ('unstable-f', {'OF0': 'UNSTABLE'}, ['--romflaky', 'F000-10000:1']),
                     ('stuck-d', {'OD8': 'BIT7'}, ['--romstuck', 'D800-E000:8:1']),

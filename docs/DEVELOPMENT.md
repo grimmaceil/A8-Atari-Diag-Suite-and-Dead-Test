@@ -3282,8 +3282,11 @@ last comes back at phase 2, `ph_2`).
   row above it and back in it.
 - **The machine** (`MACH`) is told from the OS's own bytes, with no PIA: bit 5
   of the NMI vector's high byte (0: an XL/XE), and for a 400/800 OS made for an
-  XL/XE, which keeps that bit, the byte at $E6E7: bits 4 and 2-0 are 0 and 010, three times alike
-  ($EA a NOP, $02 port A), where the 400/800's writes port B ($8D, $01). Tried on
+  XL/XE, which keeps that bit, two bytes: $E6E7 AND $17 is $02, three times alike
+  ($EA a NOP, $02 port A), where the 400/800's writes port B ($8D, $01), and $E6E8
+  AND $C6 is $C2. Two, as they are in a chip under test: with one address line of
+  it wrong $E6E7 alone can read as an XL/XE's (`mkromid.py --check`: 1,434 faults of
+  the known $E000 chips, none does with the pair). Tried on
   every OS dump there is, in `roms.txt` or not. Two 16K dumps, 537B7D48 and
   FEFAF2C8, are a 400/800 set byte for byte from $D800 up, so they get its page.
 - **ANTIC bad: words alone,** but for ANTIC's own row, which has a list with

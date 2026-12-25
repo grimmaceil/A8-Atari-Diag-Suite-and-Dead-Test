@@ -140,7 +140,11 @@ dv8	dta $70,$70,$70,$42,a(nb_t8)
 ; 400/800's writes to port B as an output ($E6E7 $8D, or $01 in AltirraOS): port B
 ; is the memory there, so they are NOPs ($EA) or port A's ($02), both with bits 4-0
 ; 0xx10, which neither 400/800 byte has, nor $E6, the empty bus that holds the
-; address. Three reads alike: an empty $E000 socket's bus varies (1 time in 2^20).
+; address. And the byte after it too, 11xxx01x in all of those: this chip is one under
+; test and may be the bad one, and with one address or data line wrong (A9 low on a REV B)
+; $E6E7 alone reads as an XL/XE's: 7 or 8 of 239 such faults on each of Atari's sets, with
+; the pair none (mkromid.py --check).
+; Three reads alike: an empty $E000 socket's bus varies (1 time in 2^20).
 ; Tried on every OS dump there is: right but for two that are a 400/800's own
 ; bytes from $D800 up. (An OS chip with the vector's bit wrong can't start the
 ; machine: the reset vector beside it has the same high bits.) Uses A and X.
@@ -156,7 +160,11 @@ dv8	dta $70,$70,$70,$42,a(nb_t8)
 	cmp $E6E7
 	bne ma_8
 	and #$17
-	eor #2
+	cmp #2
+	bne ma_8
+	lda $E6E8
+	and #$C6
+	eor #$C2
 	beq ma_x
 ma_8	lda #$40
 ma_x

@@ -638,6 +638,27 @@ def os_reads_ok(roms):
     return n, two, three
 
 
+def mach_faults(roms):
+    """(how many, [those that read as an XL/XE's]): a 400/800's known $E000 chips by the two
+    bytes MACH (row.asm) asks of it, with an address line stuck, two shorted or crossed, a data
+    line stuck, or the $F000 chip in its place."""
+    n, wrong = 0, []
+    for ce, cf in zip(socket(roms, 'E0'), socket(roms, 'F0')):
+        out = {'swapped': cf.data[0x6E7:0x6E9]}
+        for i in range(12):
+            for name, f in (('0', lambda a: a & ~(1 << i)), ('1', lambda a: a | 1 << i)):
+                out[f'A{i}={name}'] = [ce.data[f(a)] for a in (0x6E7, 0x6E8)]
+            for j in range(i):
+                for name, f in (('and', lambda p, q: (p & q,) * 2), ('or', lambda p, q: (p | q,) * 2), ('x', lambda p, q: (q, p))):
+                    v = [(a, *f(a >> i & 1, a >> j & 1)) for a in (0x6E7, 0x6E8)]
+                    out[f'A{j} A{i} {name}'] = [ce.data[a & ~(1 << i | 1 << j) | p << i | q << j] for a, p, q in v]
+        for b in range(8):
+            out |= {f'D{b}={v}': [x & ~(1 << b) | v << b for x in ce.data[0x6E7:0x6E9]] for v in (0, 1)}
+        n += len(out)
+        wrong += [f'{ce.rom.screen}: {k}' for k, (p, q) in out.items() if p & 0x17 == 2 and q & 0xC6 == 0xC2]
+    return n, wrong
+
+
 def check(sysroms):
     """The list's rules and the tables up to date; False on any FAIL."""
     fails = 0
@@ -695,6 +716,9 @@ def check(sysroms):
             false += [f'{t} {zlib.crc32(d):08X}'] * (known.get((crc8(d), ossum(d), oscol(d)), d) != d)
     say(f'the OS rows: every OS dump in _sysroms, listed or not, reads as a known chip only where it is one'
         + ''.join(f'\n  {x}' for x in false), not false)
+    n, wrong = mach_faults(roms)
+    say(f'the machine (MACH): {n} faults over the known 400/800 $E000 chips, {len(wrong)} read as an XL/XE'
+        + ''.join(f'\n  {x}' for x in wrong), not wrong)
     half = [f'{c.rom.screen} ${h}' for c in xl_candidates(roms)
             for h, d in (('C000', c.data[:0x1000] + c.data[0x1800:0x2000]), ('E000', c.data[0x2000:]))
             for b in range(8) if len({x >> b & 1 for x in d}) == 1]
