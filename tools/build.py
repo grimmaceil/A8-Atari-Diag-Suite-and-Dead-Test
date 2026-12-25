@@ -248,10 +248,11 @@ def fonts():
 def signals():
     """The signals (the signal grammar's G11): tools/mksignals.py makes,
     from src/common/signals.txt, build/signals.asm (the tone tables and the
-    alternates' flags: defs.asm and show.asm include it) and
+    alternates' flags: defs.asm, the dead test's code.asm and page.asm and the
+    standalone's main.asm include it) and
     build/signals.json (the checks' expectations: carttest.py's sig_notes),
     with the alternates SIGNAL_ARGS takes (main: --signals v16, --signal
-    NAME=v16), and checks every dead-test code within its 31 tune
+    NAME=v16), and checks every code of the 8K standalone within its 31 tune
     positions and the parts' crumbs (none a status colour, none shared: the
     flow-first plan's Task 3); then, from the file as it is (the release's:
     no alternate),
@@ -303,13 +304,13 @@ def mads(src, asm, out, defines):
 # The alternates' rot check (src/common/signals.txt's [alternates]: v0.16's
 # sounds kept, the design's "Keeping v0.16's sounds"): every build assembles
 # the code that keeps v0.16's ways, with every alternate taken (SG_ALT:
-# build/signals.asm's other half), into build/scratch/v16-<name>: the show
-# bank and the speaker's (the dead test's tables, sq_t144, v0.16's codes
-# under V16_CHIP, V16_GROUP and V16_NORAM), the cartridge's bank 1 (the
+# build/signals.asm's other half), into build/scratch/v16-<name>: the dead
+# test's code bank (code.asm: its notes and strings as the alternates' shapes
+# make them), the cartridge's bank 1 (the
 # suite's table, NOTICE's chirp in partial, RPNOTE's, and rp_have's test for
 # the chips, CHIPCK's) and its bank 0 (the RAM's report, RPRAM: grouping.v16's
 # way into rp_grp for a RAM bank, rg_ram; the signals' Task 16b, from Task
-# 16a's review). Not a second build: four programs;
+# 16a's review). Not a second build: three programs;
 # the 8K standalone takes its alternates (mksignals.py's STANDALONE) on
 # every build anyway. A failure stops the build, as any assembly's does.
 ROTTED = []
@@ -748,8 +749,9 @@ def word_holds(name):
 # faults'); the XL/XE's OS row's test (xosbank.asm: XOSBK); the RAM
 # rows' test (ramrow.asm: RAMBK + n, n where the results are: bank 1, 2, 3, nowhere; and
 # 4, to find that); the second to fourth part of each one's lines (row.asm with PART:
-# ROWX, three a row); the page (page.asm: PAGEBK + n, one a store); and the words, in banks of
-# their own from WORDB on, entered by the word's number (speak.asm).
+# ROWX, three a row); the page (page.asm: PAGEBK + n, one a store); the fault's code (code.asm:
+# TONEBK); and the words, in banks of their own from WORDB on, entered by the word's number
+# (speak.asm).
 ROWN = 14
 RAMN = 5
 PAGEN = 3
@@ -762,10 +764,10 @@ def row_layout(rowb):
         w for _, ws in mkrows.table()['verdicts'] for w in ws}
     ram = rowb + ROWN + 3       # (between them the two verdicts' phrases, then the XL/XE's OS row's
     page = ram + RAMN + 3 * len(RAMROWS)        # test, xosbank.asm)
-    words = page + PAGEN
+    words = page + PAGEN + 1
     banks = word_layout(words, said)
-    return {'ROWB': rowb, 'XOSBK': ram - 1, 'RAMBK': ram, 'ROWX': ram + RAMN, 'PAGEBK': page, 'WORDB': words,
-            'WORDN': len(banks)}, banks
+    return {'ROWB': rowb, 'XOSBK': ram - 1, 'RAMBK': ram, 'ROWX': ram + RAMN, 'PAGEBK': page, 'TONEBK': words - 1,
+            'WORDB': words, 'WORDN': len(banks)}, banks
 
 
 def word_layout(first, said):
@@ -876,6 +878,10 @@ def build_dead(fast, deadbk):
         mads('deadtest', 'page.asm', BUILD / f"dead{syms['PAGEBK'] + s}", {"STORE": s, "DEADBK": deadbk, "HOLDN": 110, "HOLDP": 80})
         outs.append(BUILD / f"dead{syms['PAGEBK'] + s}.bin")
     print(f"the page's banks ({syms['PAGEBK']}-{syms['PAGEBK'] + PAGEN - 1}): {CODEMAX - outs[-1].stat().st_size} bytes free")
+    mads('deadtest', 'code.asm', BUILD / f"dead{syms['TONEBK']}", {})
+    outs.append(BUILD / f"dead{syms['TONEBK']}.bin")
+    print(f"the fault's code ({syms['TONEBK']}): {CODEMAX - outs[-1].stat().st_size} bytes free")
+    rot('deadtest', 'code.asm', 'dead-code', {})
     print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
           + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
                       zip([r['sym'] for r in mkrows.table()['rows']], room))

@@ -34,8 +34,10 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |                                        |
 ```
+
+(No row 23: T, SELECT, F and OPTION play a fault's code again, and a good page has none.)
 
 ## 2. Dead test, PIA bad
 

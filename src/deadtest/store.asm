@@ -11,10 +11,10 @@ SB_COL	= $618			; each line's colour,
 SB_MK	= $63C			; the mark (every bit is 0 in one byte of it and 1 in another),
 SB_DL	= $640			; the display list, page.asm's bytes
 SB_V	= $660
-SB_KS	= $66D			; the presses since the page was made, 0 each: SPACE (row.asm's POKEY row,
-SB_KC	= $66E			; which empties the latch); START, stick 1's right, stick 2's: down at
-SB_K1	= $66F			; any look (NOTEK)
-SB_K2	= $670
+SB_KS	= $66D			; the presses since the page was made: SPACE, 0 (row.asm's POKEY row, which
+SB_KC	= $66E			; empties the latch); the console keys down at a look (NOTEK: 1 START, 2
+SB_K1	= $66F			; SELECT, 4 OPTION, as the last look with one down had them); stick 1's
+SB_K2	= $670			; right, stick 2's: 0
 ; FINDST l0, l1, l2: to the store there is; on when there is none (four bytes: no noisy
 ; bus gives them in a machine's life). Uses A, X; its table is st_m.
 .macro FIND1
@@ -32,14 +32,16 @@ f1_n
 	FIND1 $4000,:2
 	FIND1 $8000,:3
 .endm
-; NOTEK: a look at START and the sticks (25 cycles with none down, A alone, C kept), noted in store 1: a
-; tap of 0.1 s is never missed while they are 50 ms apart at most. It is in every loop of a round that is
-; longer. A note is written, never read back and rewritten: a RAM bit that slips for a moment is no press.
-; With another store, or none, bank 1 is bad, nothing goes on and nothing reads it.
+; NOTEK: a look at the console keys and the sticks' right (27 cycles with none down, A alone, C kept),
+; noted in store 1: a tap of 0.1 s is never missed while they are 50 ms apart at most. It is in every loop
+; of a round that is longer. A note is written, never read back and rewritten, and every value that
+; counts is seven bits from the $FF of no press: a RAM bit that slips for a moment is no press.
+; With another store, or none, bank 1 is bad: only what is down at the page's own look (KEYS) counts.
 .macro NOTEK
 	lda CONSOL
-	and #1
-	bne nk_1
+	and #7
+	eor #7
+	beq nk_1
 	sta.w $0400+SB_KC
 nk_1	lda PORTA
 	and #8
@@ -102,6 +104,8 @@ PA_NEW	= 0			; make the page
 PA_END	= 1			; every row's test is over
 PA_WORD	= 2			; a word is over, Y as it went out
 PA_OVER	= 3			; a phrase is, Y its row
+PA_NOTE	= 4			; a note of the code is (code.asm), Y its place, S the code
+PA_CODE	= 5			; the code is
 .macro TOPAGE
 	FINDST tp_0,tp_1,tp_2
 	jmp tp_n

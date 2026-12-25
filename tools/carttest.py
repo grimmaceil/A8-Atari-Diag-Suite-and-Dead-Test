@@ -630,14 +630,14 @@ def _notegap(t0, t1, i, secs, screens, events, out):
 
 @functools.lru_cache(maxsize=None)
 def wordbanks():
-    """The 8 Mbit cartridge's word banks (build/ridbanks.asm's RIDWB on,
-    RIDWN of them); none without that file."""
+    """The 8 Mbit cartridge's word banks (build/ridbanks.asm's WORDB on,
+    WORDN of them); none without that file."""
     try:
         syms = dict(ln.split()[::2] for ln in (BUILD / 'ridbanks.asm').read_text(
             encoding='latin-1').splitlines() if len(ln.split()) == 3 and ln.split()[1] == '=')
     except FileNotFoundError:
         return frozenset()
-    return frozenset(range(int(syms['RIDWB']), int(syms['RIDWB']) + int(syms['RIDWN'])))
+    return frozenset(range(int(syms['WORDB']), int(syms['WORDB']) + int(syms['WORDN'])))
 
 
 def spkevents(events):

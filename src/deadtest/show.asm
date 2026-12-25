@@ -16,13 +16,25 @@
 	icl 'lineshow.asm'	; (C_NONE, PMCOL, KSETUP)
 	icl 'probe.asm'		; (macros: tick takes P_GTIA and P_POKEYQ)
 
-; The tune's kinds (T_*), the signals' tables' macros (build/signals.asm)
-; and the codes this build takes (V16_*).
-	icl 'kinds.asm'
-; No room for the longer closer's code (sk_ctl, the
-; 15 kHz count): the tables are v0.16's sounds, the file's alternates
-; closer.v16, doomgap.v16 and passbeep.v16 (mksignals.py's STANDALONE),
-; every note and gap at 64 kHz (after the font: main.asm).
+; The tune's kinds (the numbers of build/signals.asm's SG_STD_* tables, which check them:
+; mksignals.py's DEAD_STD): the tones as the suite's, a silent one (T_PAUSE, ~1 s), the ROM
+; test's lower pair. Lengths are POKEY timer counts, voices 3 and 4 joined: units of 256 scan
+; lines x 1042 at 64 kHz. No room here for the 8 Mbit's sounds: the tables and the codes are
+; v0.16's, the file's alternates (mksignals.py's STANDALONE: closer.v16, doomgap.v16,
+; passbeep.v16; chipcodes.v16: no marker, an OS chip three short for any part; grouping.v16:
+; every count played straight; bank1noram.v16: bank 1 with no RAM as its D0), every note and gap
+; at 64 kHz (after the font: main.asm).
+T_ALONG	= 0
+T_BSHORT = 1
+T_END	= 2
+T_J1	= 3
+T_DM1	= 8
+T_PAUSE	= 11
+T_RLONG	= 12
+T_RSHORT = 13
+	.if [SG_STD_CHIPCODES_V16=0] .or [SG_STD_GROUPING_V16=0] .or [SG_STD_BANK1NORAM_V16=0]
+	.error "the 8K standalone has no room for the new codes: mksignals.py's STANDALONE takes chipcodes.v16, grouping.v16 and bank1noram.v16"
+	.endif
 
 ; TIMERX tlo, thi: POKEY's voices 3 and 4 joined, 64 kHz, counting table
 ; entry X (tlo,x and thi,x): IRQST bit 2 goes to 0 when it runs out (polled;
@@ -166,10 +178,152 @@ sn_c	sta COLBK
 sn_g	iny			; the gap is over: the next note
 	jmp skind
 
-; skind: X = the kind at Y's position, then its note or gap (skret); past
-; the code's end, sdone: skind.asm, the position logic. The rest here is the tune's: sk_pa (a
-; pause), skret and sdone.
-	icl 'skind.asm'
+; skind: X = the kind at Y's position (bits 1-5; 31 at most), then its note (Y bit 0 clear) or
+; its gap (set): skret; past the code's end, sdone. A pass: the charge (T_J1 on). A fault: doom
+; (T_DM1 on); where, the long beeps (the first bad bank's number; a chip's count); what, the
+; short ones (the bank's lowest bad bit's number + 1; a chip's); the closer (T_END); three
+; silent pauses (sk_pa). Y is never changed here.
+skind	ISFAULT skf
+	tya
+	lsr
+	and #$1F
+	cmp #4
+	bcc sk_pj
+	jmp sdone
+sk_pj	adc #T_J1		; (C clear)
+	tax
+	jmp skret
+
+; SKLONG n: bank n's long beeps: past them on to its short ones (sk_k, X their count).
+.macro SKLONG
+	cmp #:1
+	bcc sk_lg
+	sbc #:1			; (C set) past them
+	jmp sk_k
+.endm
+skf	B1MASK			; the first bad bank, its mask in A
+	beq skf2
+	ldx #1			; bank 1: X = the lowest bad bit + 1
+sk1b	lsr
+	bcs sk1c
+	inx
+	bne sk1b
+sk1c	tya
+	lsr
+	and #$1F
+	cmp #3
+	bcc sk_dm
+	sbc #3
+	SKLONG 1
+skf2	B2MASK
+	beq skf3
+	cmp #$FF
+	beq skf3
+	ldx #1			; bank 2
+sk2b	lsr
+	bcs sk2c
+	inx
+	bne sk2b
+sk2c	tya
+	lsr
+	and #$1F
+	cmp #3
+	bcc sk_dm
+	sbc #3
+	SKLONG 2
+skf3	B3MASK			; bank 3 (when it is the fault)
+	beq skr
+	cmp #$FF
+	beq skr
+	ldx #1
+sk3b	lsr
+	bcs sk3c
+	inx
+	bne sk3b
+sk3c	tya
+	lsr
+	and #$1F
+	cmp #3
+	bcc sk_dm
+	sbc #3
+	SKLONG 3
+sk_dm	adc #T_DM1		; doom (C clear)
+	tax
+	jmp skret
+sk_lg	ldx #T_ALONG
+	jmp skret
+
+; skr: the RAM is fine: a chip's code, by the bits at $0400+$413 (0 an OS chip, 1 and 2
+; ANTIC's and GTIA's, 3 POKEY's, else the PIA's): its long beeps, its short ones.
+; SXLONG n: a chip's n long beeps: past them on to the short ones (sk_kr, X their count).
+.macro SXLONG
+	cmp #:1
+	bcs xl_p
+	jmp sk_rl
+xl_p
+	sbc #:1			; (C set) past them: the short ones
+	jmp sk_kr
+.endm
+; SXPOS: past doom: the position in A, or one of doom's notes.
+.macro SXPOS
+	tya
+	lsr
+	and #$1F
+	cmp #3
+	bcs @+
+	jmp sk_dm
+@	sbc #3
+.endm
+skr	lda $0400+$413
+	lsr
+	bcs sx_rom
+	lsr
+	bcs sx_7
+	lsr
+	bcs sx_7
+	lsr
+	bcs sx_6
+	ldx #1			; the PIA
+	SXPOS
+	SXLONG 4
+sx_rom	ldx #3
+	SXPOS
+	SXLONG 1
+sx_7	ldx #1
+	SXPOS
+	SXLONG 7
+sx_6	ldx #1
+	SXPOS
+	SXLONG 6
+sk_kr	cmp #0
+	beq sk_rs
+	sec
+	sbc #1
+	dex
+	bne sk_kr
+	jmp sk_kx
+sk_rl	ldx #T_RLONG
+	jmp skret
+sk_rs	ldx #T_RSHORT
+	jmp skret
+; sk_k: A = the position after the long beeps, X = the short beeps' count (the lowest bad
+; bit + 1: 1-8).
+sk_k
+sk_kl	cmp #0
+	beq sk_sh		; still in the short beeps
+	sec
+	sbc #1
+	dex
+	bne sk_kl
+sk_kx	cmp #0			; X ran out: A = past the short beeps
+	beq sk_en
+	cmp #4
+	bcc sk_pa
+	jmp sdone
+sk_sh	ldx #T_BSHORT
+	jmp skret
+sk_en	ldx #T_END
+	jmp skret
 sk_pa				; (A: the pause, 1-3)
 	ldx #T_PAUSE
 skret	tya

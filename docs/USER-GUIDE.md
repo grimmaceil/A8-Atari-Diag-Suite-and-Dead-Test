@@ -576,9 +576,9 @@ fault it turns red, plays its code and says it, round after round:
 
 | The fault | Marker | Long beeps (in fours) | Short beeps (in fours) | Tones |
 |---|---|---|---|---|
-| A RAM bank (the first bad one) | none | the bank, 1-3 | its lowest bad bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: 440 Hz long, 880 Hz short |
-| Bank 1 with no RAM | none | 1 | none: the closer follows | the RAM test's |
-| An OS chip (a fault on its row) | 2 blips | 1 | its part, 1-4: 1 $C000 (an XL/XE's one chip), 2 $D800, 3 $E000, 4 $F000 | the ROM test's, lower: 330 Hz long, 660 Hz short |
+| A RAM bank (zero page and the stack: bank 1's) | none | the bank, 1-3 | its lowest bad bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: 440 Hz long, 880 Hz short |
+| A RAM bank with no bit to name (no RAM there, or unstable) | none | the bank, 1-3 | none: the closer follows | the RAM test's |
+| An OS chip (a fault on its row) | 2 blips | 1 | its part, 1-4: 1 an XL/XE's one chip (its OS row, or SELF-TEST), 2 $D800, 3 $E000, 4 $F000 | the ROM test's, lower: 330 Hz long, 660 Hz short |
 | ANTIC | 2 blips | 4 + 3 | 1 | the ROM test's |
 | GTIA | 2 blips | 4 + 3 | 2 | the ROM test's |
 | POKEY | 2 blips | 4 + 2 | 1 | the ROM test's |

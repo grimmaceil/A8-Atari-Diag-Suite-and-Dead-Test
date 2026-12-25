@@ -4,15 +4,19 @@
 ; put their lines into it while ANTIC shows it; when the last is over (PA_END) it judges
 ; them, sends the page on the serial console, colours it, and has it said: the good round's
 ; phrase, or every row's in the page's order, after "check the power supply" where the faults
-; are many. Between two phrases the page shows again. SPACE, START or a stick's right goes on
-; to the suite, at any moment of the round: one taken in the tests acts when they are judged
-; (NOTEK). With none of them left it goes on by itself, the round once over. Never with bank 1
-; (or page zero or the stack, in it) bad. Then the next round, from the chips up. What the
-; round's course hangs on is in registers (Y the phrase, S a look's frames), so a cell of the
-; store that goes bad can't stop it.
+; are many. Before the first phrase of a round with a fault, its code: the first bad row's
+; beeps and flashes, once (code.asm's bank). Between two phrases the page shows again. SPACE,
+; START or a stick's right goes on to the suite, at any moment of the round: one taken in the
+; tests acts when they are judged (NOTEK). T or SELECT, F or OPTION: the code again, and the
+; phrases after it from the first (the tones and the flash are one player's: both keys start
+; it); nothing on a good page, which has no code and no row 23. With no way on left the round
+; goes on by itself, once over. Never with bank 1 (or page zero or the stack, in it) bad. Then
+; the next round, from the chips up. What the round's course hangs on is in registers (Y the
+; phrase, S a look's frames or the code), so a cell of the store that goes bad can't stop it.
 ; No stack (page 1 may be the bad part) and no zero page.
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'
+	icl '../../build/signals.asm'	; (CD_*, CM_*: the codes)
 	icl 'probe.asm'
 	icl 'waits.asm'
 	icl 'console.asm'
@@ -23,6 +27,8 @@ RA_NEXT	= 5
 B	= [STORE=0]*$0400+STORE*$4000
 RES	= B+SB_RES+ST_RES
 COL	= B+SB_COL
+V_CODE	= B+SB_V		; the row whose code the round plays: the verdict's; $FF none (a good page)
+V_EAT	= B+SB_V+1		; not 0: a console key was still down when its code started (ke_cd)
 V_STOP	= B+SB_V+3		; the row that lets nothing go on (B1, ZP, STACK), or 0
 V_PART	= B+SB_V+4		; the bad parts, a bit each (PART_*)
 V_D	= B+SB_V+5		; 0: START or a right was down before there was a store (NOTED)
@@ -52,19 +58,23 @@ LOOKS	= 16
 	bne *-7
 .endm
 
-; KEYS: on to the suite if a way on went down; on with X, A changed, Y and S kept. First, is
+; KEYS: on to the suite if a way on went down, to the code again (pg_code) if one of its keys
+; did; on with X, A changed, Y and S kept. First, is
 ; the store still there? A bank 1 that has gone bad since keeps no page and no key's note: the
 ; next round tells it. A way counts once it has been seen let go at 16 looks running, so one
 ; held or chattering never does; then a press noted since the page was made goes on, and one
-; of before it (V_D: which way isn't known) once all the three it can be of count.
+; of before it (V_D: which way isn't known) once all the three it can be of count. The code's
+; keys the same way: SELECT or OPTION by the console keys' note, T or F by POKEY's latch. A
+; console key is let go before its code starts (ke_cd), so one press is one code.
 .macro KEYS
 	FIND1 B,ke_0
 	ldx #DEADBK
 	jmp XBANK
 ke_0	lda CONSOL		; NOTEK's look, and the same one tells which are let go: at a second
 	sta V_CON		; read a chattering key could be up each time
-	and #1
-	bne ke_c
+	and #7
+	eor #7
+	beq ke_c
 	sta B+SB_KC
 ke_c	lda PORTA
 	sta V_PA
@@ -100,21 +110,61 @@ ke_b
 	bne ke_1
 	ora V_ARM		; 16 looks: those let go all through count from now on
 	sta V_ARM
-	lda #LOOKS
+	and #2			; the console keys again, after one held into its code: what that
+	beq ke_e		; hold noted is no press
+	lda V_EAT
+	beq ke_e
+	lda #$FF
+	sta B+SB_KC
+	lda #0
+	sta V_EAT
+ke_e	lda #LOOKS
 	sta V_CNT
 	lda #$0F
 	sta V_UP
-ke_1	lda V_STOP
-	bne ke_no
+ke_1	lda V_ARM		; a key: POKEY's own latch (IRQST bit 6), on since the round's start but
+	lsr			; for POKEY's row, which notes the key itself. Emptied here: once a press
+	bcc ke_2
+	bit IRQST
+	bvs ke_2
+	lda #0
+	sta IRQEN
+	lda #$40
+	sta IRQEN
+	lda KBCODE
+	and #$3F
+	sta B+SB_KS
+ke_2	ldx V_CODE		; the code again, where the page has one: SELECT or OPTION alone, T or F
+	cpx #ROW_POKEY+1
+	bcs ke_s
+	lda V_ARM
+	and #2
+	beq ke_k
+	lda B+SB_KC
+	cmp #2
+	beq ke_cd
+	cmp #4
+	beq ke_cd
+ke_k	lda V_ARM
+	lsr
+	bcc ke_s
+	lda B+SB_KS
+	cmp #$2D
+	beq ke_cd
+	cmp #$38
+	beq ke_cd
+ke_s	lda V_STOP
+	bne ke_n1
 	lda V_ARM		; before the store
 	and #$0E
 	eor #$0E
 	ora V_D
 	beq ke_go
-	lda V_ARM		; START
+	lda V_ARM		; START alone
 	and #2
 	beq ke_3
 	lda B+SB_KC
+	cmp #1
 	beq ke_go
 ke_3	lda V_ARM		; a stick's right: stick 1's bit 3, stick 2's bit 7
 	and #4
@@ -126,22 +176,48 @@ ke_4	lda V_ARM
 	beq ke_5
 	lda B+SB_K2
 	beq ke_go
-ke_5	lda V_ARM		; SPACE: POKEY's own latch (IRQST bit 6), on since the round's
-	lsr			; start but for POKEY's row, which notes it (SB_KS)
-	bcc ke_no
+ke_5	lda V_ARM		; SPACE
+	lsr
+	bcc ke_n1
 	lda B+SB_KS
-	beq ke_go
-	bit IRQST
-	bvs ke_no
-	lda #0
-	sta IRQEN
-	lda #$40
-	sta IRQEN
-	lda KBCODE
-	and #$3F
 	cmp #$21
-	bne ke_no
+	bne ke_n1
 ke_go	jmp pg_on
+ke_n1	jmp ke_no
+; SELECT and OPTION let go first, 256 reads running (11 ms: a contact's bounce is over), so one
+; press is one code; one still down after a second counts no more until it is let go (V_ARM,
+; V_EAT). Then the notes go: the code's own looks would write a held key's again.
+ke_cd	lda V_TRY
+	and #2
+	beq kc_x
+	ldy #0
+kc_0	ldx #0
+kc_1	lda CONSOL
+	and #6
+	eor #6
+	bne kc_h
+	.rept 30
+	nop
+	.endr
+	dex
+	bne kc_1
+	beq kc_x
+kc_h	.rept 12
+	nop
+	.endr			; (4.5 ms)
+	dex
+	bne kc_h
+	dey
+	bne kc_0
+	lda V_ARM
+	and #$FD
+	sta V_ARM
+	lda #1
+	sta V_EAT
+kc_x	lda #$FF
+	sta B+SB_KC
+	sta B+SB_KS
+	jmp pg_code
 ke_no
 .endm
 
@@ -166,11 +242,22 @@ pg_go	tax
 	jmp pg_end
 	dex
 	beq pg_word
+	dex
+	bne *+5
 	jmp pg_adv
+	dex
+	beq pg_word		; (PA_NOTE)
+	jmp pg_cx		; (PA_CODE)
 
-; A word is over: the keys, then the next, in its row's bank (S its phrase's, Y as it went out).
+; A word is over: the keys, then the next, in its row's bank (S its phrase's, $80 up, Y as it
+; went out). A note of the code the same: back to its bank, S the code.
 pg_word	KEYS
-	tya
+	tsx
+	bmi pw_w
+	txa
+	ldx #TONEBK
+	jmp XBANK
+pw_w	tya
 	lsr
 	lsr
 	lsr
@@ -214,7 +301,6 @@ pn_1	sta B,x			; (X 0)
 	COPY nb_1+40,B+80,40*[LINE_OD8-2]
 	COPY nb_a,B+40*LINE_ANTIC,120
 	COPY vd_go,B+40*22,40
-	COPY nb_22+40,B+40*23,40
 	MACH
 	beq pn_x
 	COPY nb_t8,B,40
@@ -297,7 +383,11 @@ ju_s	stx V_STOP
 	cpy #ROW_STACK
 	bne ju_v
 ju_b	ldy V_STOP
-ju_v	lda V_PART
+ju_v	sty V_CODE		; (its code: the verdict's row, whatever is said first)
+	cpy #ROW_GOOD
+	beq ju_g
+	COPY nb_22+40,B+40*23,40	; a fault: row 23, the code's keys
+ju_g	lda V_PART
 	sec
 	sbc #1
 	and V_PART
@@ -306,11 +396,10 @@ ju_v	lda V_PART
 	lda pg_vc,y
 	sta COL+1
 	sta COLBK
-	ldx #0			; what is said first, in S while the keys and the serial console's lines
-	cpy #ROW_GOOD		; are at work: the good phrase, the power supply's, or the first row
-	bcc ju_w
-	tya
-	tax
+	ldx #ROW_GOOD		; what follows the first look, in S while the keys and the serial console's
+	cpy #ROW_GOOD		; lines are at work: the good phrase, or a fault's code ($40: pg_say)
+	beq ju_w
+	ldx #$40
 ju_w	txs
 	ldx pg_vl,y		; the verdict's text
 	lda pg_vh,y
@@ -401,8 +490,8 @@ pf_k	KEYS
 	txs
 	jmp pg_f
 
-; The phrase Y. (Task 7: the fault's code goes before the first.) POKEY out: the
-; speaker's alone, as the row's bank does with no store.
+; The phrase Y; $40: the fault's code, before the first. POKEY out: the speaker's alone, as
+; the row's bank does with no store.
 pg_say	tya
 	bpl ps_0
 	lda V_ARM		; the round is over: on by itself if no way was seen let go in it (each
@@ -411,7 +500,10 @@ pg_say	tya
 	jmp pg_on
 	ldx #DEADBK
 	jmp XBANK
-ps_0	lda #0
+ps_0	cpy #$40
+	bne *+5
+	jmp pg_code
+	lda #0
 	cpy #ROW_GOOD
 	bcs ps_1
 	lda RES,y
@@ -441,6 +533,48 @@ ps_1	ora #$80
 	tay
 	lda #RA_FROM
 	jmp XBANK
+
+; The code of the verdict's row, the screen off (code.asm: TONEBK, A the code, Y its count of
+; short beeps in the high four bits; S keeps the code for the looks between its notes, pg_word).
+; The count: a chip's own; an OS chip's part (signals.txt's row 25: 1 an XL/XE's chip, its
+; self-test too, 2 $D800, 3 $E000, 4 $F000); a RAM row's lowest bad bit + 1, none where every
+; bit or no bit is named (NO RAM, UNSTABLE). No such row (the cell gone bad): the phrases.
+pg_code	ldx V_CODE
+	cpx #ROW_POKEY+1
+	bcs pg_cx
+	lda #0
+	sta DMACTL
+	ldy pg_cm,x
+	bpl pc_1
+	ldy #0
+	lda B+SB_RES+ST_MASK,x
+	beq pc_1
+	cmp #$FF
+	beq pc_1
+pc_0	iny
+	lsr
+	bcc pc_0
+pc_1	tya
+	asl
+	asl
+	asl
+	asl
+	tay
+	lda pg_cd,x
+	tax
+	txs
+	ldx #TONEBK
+	jmp XBANK
+
+; The code is over: every row's phrase, "check the power supply" first where the faults are many.
+pg_cx	ldy #0
+	lda V_PART
+	sec
+	sbc #1
+	and V_PART
+	beq *+4
+	ldy #ROW_SUPPLY
+	jmp pg_say
 
 ; Y's phrase is over: the next, after a look: 1 s; the good round's, what is left of 15 s.
 pg_adv	lda #60
@@ -491,6 +625,8 @@ pg_on	lda #0
 	bpl *-4
 	jmp $BFE0
 
+pg_cd	dta CD_PIA,CD_B1,CD_B1,CD_B1,CD_B2,CD_B3,CD_OS,CD_OS,CD_OS,CD_OS,CD_OS,CD_ANTIC,CD_GTIA,CD_POKEY
+pg_cm	dta CM_PIA,$FF,$FF,$FF,$FF,$FF,2,3,4,1,1,CM_ANTIC,CM_GTIA,CM_POKEY
 pg_no	dta 39,79,119		; (vd_no1's, vd_no2's, vd_no3's last characters)
 pg_part	dta PART_PIA,PART_ZP,PART_STACK,PART_B1,PART_B2,PART_B3,PART_OD8,PART_OE0
 	dta PART_OF0,PART_XOS,PART_SELF,PART_ANTIC,PART_GTIA,PART_POKEY

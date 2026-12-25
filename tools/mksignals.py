@@ -20,10 +20,11 @@ tools/build.py runs it before anything is assembled.
                                             rhythm, but the pairs on the
                                             lists (G2_SHARED, G2_V16), and
                                             the design's tries
-  python tools/mksignals.py --positions     every dead-test code within its
-                                            31 tune positions, and every
-                                            note it plays a kind of the
-                                            dead test's table (DEAD)
+  python tools/mksignals.py --positions     every code of the 8K standalone
+                                            dead test within its 31 tune
+                                            positions, and every note it
+                                            plays a kind of its table
+                                            (DEAD_STD)
   python tools/mksignals.py --crumbs        the parts' crumbs: none a status
                                             colour (STATUS), no two parts'
                                             the same
@@ -33,15 +34,15 @@ tools/build.py runs it before anything is assembled.
   --signal NAME=v16                         take one (closer=v16; repeatable)
 
 Exit 1 on a file it can't read, a guide table that differs, a G2 clash
-not on the lists, a dead-test code over 31 positions or with a note no
-kind of its table plays, or a part's crumb that is a status colour or
-another part's.
+not on the lists, a standalone's code over 31 positions or with a note no
+kind of its table plays, a code the 8 Mbit dead test's strings can't hold
+(codeseq), or a part's crumb that is a status colour or another part's.
 
 The file's form is in its own head. What this tool adds:
 - The tables' layout: which elements each program's tone table holds, in
   the order its code numbers its kinds (SUITE: report.asm's tt_*,
-  defs.asm's T_*; DEAD: show.asm's sk_* and kinds.asm's T_*), and how
-  each table writes a value:
+  defs.asm's T_*; DEAD_STD: the 8K standalone's sk_* and show.asm's T_*),
+  and how each table writes a value:
   - the suite (report.asm): tt_frq AUDF, tt_col the flash colour, tt_len
     and tt_gap in units (256 scan lines, timed by its delay); a kind under
     RPSYS, RPNOTE or RPMARK only where report.asm assembles it so (each
@@ -52,15 +53,13 @@ The file's form is in its own head. What this tool adds:
     SG_SU_GSL, the scan lines of quiet the suite's code waits after a
     note's own (g1's), so the quiet is g3's (in fours, G5) or gs's (its
     1.4 s, G6) in all (report.asm's run);
-  - the dead test (the 8 Mbit's show.asm and spkbank.asm, its speaker's
-    bank): sk_frq AUDF, sk_ctl AUDCTL
-    ($08: voices 3 and 4 joined at 64 kHz; $09: at 15 kHz, every voice),
-    sk_col, sk_lnl/h the note's count for the joined timer at its clock
-    (units x 1042 - 1 at 64 kHz, units x 256 - 1 at 15 kHz), sk_gpl/h the
-    gap's at 15 kHz (units x 256 - 1; none: 0), sp_gq the speaker's quiet
-    in half units, and the speaker's SPKK lines (kind, units, AUDF, its
-    tone block sq_t<AUDF>) for every kind it plays;
-  - the 8K standalone dead test (show.asm under STANDALONE): DEAD's kinds
+  - the 8 Mbit dead test (code.asm): no table of kinds by hand. codeseq
+    takes each code's notes from its [codes] row's own expansion and
+    numbers the kinds it meets, an element with the quiet after it: a
+    CNOTE line each (AUDF, AUDCTL's bit 0 for the 15 kHz clock, the
+    speaker's Hz, the note's and the quiet's units), and the codes as
+    strings of those numbers (CODES, cs_pre, cs_wt, cs_wh);
+  - the 8K standalone dead test (show.asm): DEAD_STD's kinds
     with the alternates it always takes (STANDALONE: no room for the new
     sounds), every note and gap at 64 kHz (its TIMERX writes AUDCTL $08):
     SG_STD_FRQ, _COL, _LNL/H (units x 1042 - 1), _GPL/H (the same; 0).
@@ -101,7 +100,7 @@ SUITE_SPK = LINES_PER_S / 16    # Hz: the suite's speaker (report.asm's delay
 PROGS = ('dead', 'suite')
 ELCOLS = ('hz', 'clock', 'audf', 'speaker', 'length', 'flash', 'after', 'quiet')
 CODECOLS = ('meaning', 'shape', 'status', 'part', 'phrase', 'screen', 'serial', 'images')
-MAXPOS = 31                     # the dead test's tune positions: Y bits 1-5 (skind.asm's
+MAXPOS = 31                     # the 8K standalone's tune positions: Y bits 1-5 (show.asm's
                                 # skind; position 31 is the one past a 30-long code's end)
 # The status colours ([colours]' names): the steady border says how it went
 # (G14: red, green and yellow; purple, waiting for an answer; orange, the
@@ -119,23 +118,25 @@ SUITE = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'clos
 # each, the table's, then SG_SU_* more): where, what, the closer and the pass
 # beeps; each must have g1's quiet after it.
 SUITE_RUN = ('long', 'short', 'rlong', 'rshort', 'closer', 'passbeep')
-# The dead test's: v0.16's kinds (DEAD_STD, the 8K standalone's whole
-# table), then the signals' Task 15's: the chip marker's two blips, and
-# the kinds whose quiet is another gap than their element's (ELEMENT/GAP:
-# that element with that [gaps] gap after it). Gaps are kinds, not tune
-# positions (skind.asm's skind: Y's bits 1-5 count notes and pauses only):
-# a count's last note has 1.4 s after it (g7: between where and what,
-# before the closer: G6), the fourth with more after it 0.6 s (g3: in
-# fours, G5). The code picks them (skind.asm's SKLONG, sk_k, SXLONG,
-# sk_kr); positions() checks that every note a dead-test code plays has
-# its kind here, its element with its quiet.
+# The 8K standalone dead test's kinds (show.asm's T_*: v0.16's table, its tune's
+# positions in Y's bits 1-5).
 DEAD_STD = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'closer15', None),
             ('T_J1', 'charge', None), (None, 'passbeep', None), ('T_DM1', 'doom', None),
             ('T_PAUSE', 'pause', None), ('T_RLONG', 'rlong', None), ('T_RSHORT', 'rshort', None)]
-DEAD = DEAD_STD + [('T_MK1', 'marker', None), ('T_ALONG7', 'long/g7', None),
-                   ('T_BSHORT3', 'short/g3', None), ('T_BSHORT7', 'short/g7', None),
-                   ('T_RLONG3', 'rlong/g3', None), ('T_RLONG7', 'rlong/g7', None),
-                   ('T_RSHORT7', 'rshort/g7', None)]
+# The 8 Mbit dead test's codes (src/deadtest/code.asm: the one-page plan's Task 7), a
+# name each (CD_<NAME>, the page's rows that play it: page.asm's pg_cd): its [codes] row
+# and the parameters that are the row's own. What is left is "what", the count of
+# its short beeps, m: a RAM bank's lowest bad bit + 1, row 20's d + 1, and none (0) where no
+# bit is named, NOBIT's row; an OS chip's part, p; a chip's own count (CM_<NAME>).
+# A code is cut where its first short beep comes (WHAT), or its closer: before it the
+# code's own start, the same for every m (16 notes at most: code.asm's place); from it on
+# a string that only m picks, shared by every code with the same ones.
+CODES = [('B1', '20', {'n': 1}), ('B2', '20', {'n': 2}), ('B3', '20', {'n': 3}), ('PIA', '26', {}),
+         ('POKEY', '27', {}), ('ANTIC', '28', {}), ('GTIA', '29', {}), ('OS', '25', {})]
+NOBIT = '21'
+WHAT = ('short', 'rshort')
+CYCLES = 105                    # the CPU's cycles a scan line with the screen off (ANTIC's
+                                # refresh takes 9 of 114): code.asm counts its notes in them
 # The alternates the 8K standalone dead test always takes: it has no room
 # for the longer closer's code, the marker, the parts, the fours or the
 # kinds they need, so it keeps v0.16's closer, doom's quiet, its
@@ -193,9 +194,9 @@ OWN = 'own'
 # bank 1 (n=1), zero page and the stack: 1 long, d+1 short
 RAM1 = [S('20', '1:d+1', n=1), S('22', '1:d+1'), S('23', '1:d+1')]
 G2_SHARED = [
-    ([S('21'), S('24'), S('31', n=1)], [S('21'), S('24'), S('31', n=1)], "n long, no short, "
-     "the closer: all of n bad, no bit named (the design's rows 21, 24 and 31 for bank 1; "
-     'never in the same program)'),
+    ([S('21', 'n:0'), S('24', '1:0'), S('31', 'n:0')], [S('21', 'n:0'), S('24', '1:0'), S('31', 'n:0')],
+     "n long, no short, the closer: all of n bad, no bit named (the design's rows 21, 24 and "
+     '31; the dead test and the suite never in the same program)'),
     (RAM1, RAM1, "bank 1's bit d, the zero page's bit d and the stack's bit d: one code (ruling "
      "R78: the zero page and the stack are bank 1's RAM, so the beeps say bank 1, bit d, and "
      "the screen and the words say which page; the design's rows 20 with n=1, 22 and 23)"),
@@ -395,8 +396,6 @@ def read(path=SIGNALS, take=()):
     miss = [i for i in want if i not in codes]
     if miss:
         raise Bad(f'[codes] has no row {", ".join(miss)} (the design\'s rows 1-14 and 20-32)')
-    for name in sorted({x for t in (SUITE, DEAD) for _, x, _ in t if '/' in x}):
-        elements[name] = variant(name, elements, gaps, gaptext)
     guide = {}
     for n, ln in sec.get('guide', []):
         name, *cells = [x.strip() for x in ln.split('|')]
@@ -409,20 +408,6 @@ def read(path=SIGNALS, take=()):
     return {'elements': elements, 'gaps': gaps, 'gaptext': gaptext, 'colours': colours,
             'parts': parts, 'codes': codes, 'alternates': alts, 'taken': sorted(take),
             'guide': guide, 'source_md5': hashlib.md5(raw).hexdigest()}
-
-
-def variant(name, elements, gaps, gaptext):
-    """A layout's kind ELEMENT/GAP (DEAD): that element with that [gaps]
-    gap after it, as an element of its own (after the codes are expanded,
-    so a shape names notes and gaps, never these)."""
-    base, _, gap = name.partition('/')
-    if base not in elements or gap not in gaps:
-        raise Bad(f'the table layout names {name!r}: ELEMENT/GAP, an [elements] element and a '
-                  f'[gaps] gap')
-    e = dict(elements[base], after_units=units(gaps[gap]))
-    e['after'] = round(usecs(e['after_units']), 4)
-    e['text'] = dict(e['text'], after=gaptext[gap])
-    return e
 
 
 def tune(name, elements):
@@ -765,16 +750,15 @@ def show(params):
     return ' '.join(f'{k}={v}' for k, v in params) or '-'
 
 
-def positions(sig):
-    """The dead test's codes against the tune's positions (Y bits 1-5)
-    and its table: (the longest, its row and parameters, problems): a code
-    over 31 positions, or a note with no kind in DEAD's layout, its
-    element with its quiet (the gaps are kinds: g7 after a count's last
-    note, g3 after a four)."""
-    top, bad = (0, None, None), []
-    el = sig['elements']
-    kinds = {(x.partition('/')[0], el[x]['after_units']) for _, _, x, _ in layout(DEAD, el)}
-    for cid, c in sig['codes'].items():
+def positions(std):
+    """The 8K standalone's codes (std: the file with its alternates) against its tune's
+    positions (Y bits 1-5) and its table: (the longest, its row and parameters, problems): a
+    code over 31 positions, or a note with no kind in DEAD_STD's layout, its element with
+    its quiet."""
+    top, bad = (0, None, {}), []
+    el = std['elements']
+    kinds = {(x, el[x]['after_units']) for _, _, x, _ in layout(DEAD_STD, el)}
+    for cid, c in std['codes'].items():
         for x in c['expand']:
             if x['prog'] != 'dead':
                 continue
@@ -787,7 +771,7 @@ def positions(sig):
             for name, (_, _, q) in zip(x['names'], x['notes']):
                 if (name, units(q)) not in kinds:
                     bad.append(f'row {cid} {p}: {name} with {q} s of quiet after it: no such '
-                               f'kind in the dead test\'s table (mksignals.py\'s DEAD)')
+                               f'kind in the standalone\'s table (mksignals.py\'s DEAD_STD)')
                     break
     return top, bad
 
@@ -982,12 +966,91 @@ def macro(name, body, what):
     return [f'; {what}', f'.macro {name}', *body, '.endm', '']
 
 
+def codeseq(sig):
+    """The 8 Mbit dead test's codes (CODES; code.asm), as signals.asm's lines: each kind
+    of note the codes play, an element with the quiet after it (SG_CODE_NOTES: a CNOTE
+    line each), and the strings of kinds: cs_pre (SG_CODE_PRE), 16 bytes a code, its start
+    and then $80 + its what table's number; cs_wt (SG_CODE_WT), 16 bytes a table, by m the
+    place of the string that ends the code, as Y has it ($90 on); cs_wh (SG_CODE_WH), those
+    strings, each to its $FF, one inside another where it is its end. Nothing here is written by hand:
+    every note and quiet is the [codes] row's expansion."""
+    el, codes = sig['elements'], sig['codes']
+
+    def notes(cid, **params):
+        got = [x for x in codes[cid]['expand'] if x['prog'] == 'dead' and x['params'] == params]
+        if len(got) != 1 or not got[0]['notes']:
+            raise Bad(f'the dead test\'s codes: row {cid} has no dead shape with {params or "no parameter"}')
+        return [(name, units(q)) for name, (_, _, q) in zip(got[0]['names'], got[0]['notes'])]
+
+    def cut(seq):
+        return next((i for i, (name, _) in enumerate(seq) if name in WHAT), len(seq) - 1)
+
+    kinds, pre, what = {}, {}, {}
+    for name, cid, fixed in CODES:
+        free = [k for f in codes[cid]['forms'] if f[0] == 'dead' for k, _ in f[1] if k not in fixed]
+        if cid == '20':                 # (m: the bit's number + 1; none: NOBIT's row)
+            by = {0: notes(NOBIT, **fixed), **{d + 1: notes(cid, d=d, **fixed) for d in range(8)}}
+        elif free:
+            rng = dict(next(f[1] for f in codes[cid]['forms'] if f[0] == 'dead'))[free[0]]
+            by = {v: notes(cid, **{free[0]: v}, **fixed) for v in rng}
+        else:
+            seq = notes(cid, **fixed)
+            by = {sum(n in WHAT for n, _ in seq): seq}
+        heads = {tuple(seq[:cut(seq)]) for seq in by.values()}
+        if len(heads) != 1 or len(next(iter(heads))) > 15 or max(by) > 8:
+            raise Bad(f'the dead test\'s codes: {name} (row {cid}): one start for every count, 15 notes at '
+                      f'most, and a count of 8 at most')
+        pre[name], what[name] = heads.pop(), {m: tuple(seq[cut(seq):]) for m, seq in by.items()}
+        for k in [*pre[name], *(k for w in what[name].values() for k in w)]:
+            kinds.setdefault(k, len(kinds))
+    tabs = []                           # the what tables: {m: string}, each shared by the codes it fits
+    for name in pre:
+        t = next((t for t in tabs if all(t.get(m, w) == w for m, w in what[name].items())), None)
+        if t is None:
+            tabs.append(t := {})
+        t.update(what[name])
+        what[name] = tabs.index(t)
+    pool = []                           # the strings, a longer one first: a shorter may be its end
+    for w in sorted({w for t in tabs for w in t.values()}, key=len, reverse=True):
+        ks = [kinds[k] for k in w] + [255]
+        if not any(pool[i:i + len(ks)] == ks for i in range(len(pool))):
+            pool += ks
+    at = lambda w: next(i for i in range(len(pool)) if pool[i:i + len(w) + 1] == [kinds[k] for k in w] + [255])
+    if 0x90 + len(pool) > 0x100 or len(tabs) > 8 or len(kinds) > 127:
+        raise Bad('the dead test\'s codes: too many for code.asm\'s place (Y)')
+    flash = {el[n]['flash'] for n, _ in kinds}
+    if len(flash) != 1 or any(el[n]['speaker'] is None for n, _ in kinds):
+        raise Bad('the dead test\'s codes: one flash colour, and a speaker pitch for every note')
+    out = ['; ---- the 8 Mbit dead test\'s codes (code.asm): CD_<code> its number, CM_<code> a chip\'s',
+           '; count of short beeps; the flash; CNOTE kind, AUDF, AUDCTL, the speaker\'s Hz, the',
+           '; note\'s units (256 scan lines), the quiet\'s after it',
+           *[f'CD_{name}\t= {i}' for i, name in enumerate(pre)],
+           ]
+    for name, cid, fixed in CODES:
+        if cid != '20' and not [k for f in codes[cid]['forms'] if f[0] == 'dead' for k, _ in f[1] if k not in fixed]:
+            out.append(f"CM_{name}\t= {sum(n in WHAT for n, _ in notes(cid, **fixed))}")
+    out += [f'SG_CODE_FLASH\t= ${sig["colours"][flash.pop()]["value"]:02X}',
+            *macro('SG_CODE_NOTES', [
+                f'\tCNOTE {k},{el[n]["audf"]},{AUDCTL[el[n]["clock"]] & 1},{el[n]["speaker"]},{el[n]["units"]},{q}'
+                f'\t; {n}, {usecs(q):.2f} s' for (n, q), k in kinds.items()],
+                'the notes: code.asm\'s CNOTE, one a kind'),
+            *macro('SG_CODE_PRE', [
+                '\tdta ' + ','.join(map(str, [*(kinds[k] for k in pre[name]), 0x80 + what[name]]
+                                         + [255] * (15 - len(pre[name])))) + f'\t; {name}' for name in pre],
+                'cs_pre: each code\'s start, 16 bytes, then $80 + its table of ends'),
+            *macro('SG_CODE_WT', ['\tdta ' + ','.join(str(0x90 + (at(t[m]) if m in t else len(pool) - 1))
+                                                      for m in range(16)) for t in tabs],
+                   'cs_wt: a table of ends, 16 bytes: by the count of short beeps, the end\'s place in cs_wh, $90 on'),
+            *macro('SG_CODE_WH', ['\tdta ' + ','.join(map(str, pool))], 'cs_wh: the ends, each to its $FF')]
+    return out + ['']
+
+
 def tables(sig):
     """The suite's and the 8 Mbit dead test's tables, and the flags, for
     one set of alternates (sig's)."""
     el = sig['elements']
     col = lambda x: f'${sig["colours"][el[x[2]]["flash"]]["value"]:02X}'
-    su, de = layout(SUITE, el), layout(DEAD, el)
+    su = layout(SUITE, el)
     hold = []                       # the suite's kinds whose quiet keeps their colour
     for k, _, x, _ in su:
         e = el[x]
@@ -1004,19 +1067,6 @@ def tables(sig):
             raise Bad(f'{x}: the suite plays every note at 64 kHz (report.asm\'s AUDCTL)')
         if e['units'] > 255 or e['after_units'] > 255:
             raise Bad(f'{x}: the suite\'s tt_len and tt_gap are bytes: 255 units at most')
-    for k, _, x, _ in de:
-        e = el[x]
-        if e['units'] * PER_UNIT[e['clock']] - 1 > 0xFFFF:
-            raise Bad(f'{x}: too long for the joined timer at {e["clock"]} kHz')
-        if 2 * e['after_units'] > 255:
-            raise Bad(f'{x}: the speaker\'s quiet (sp_gq) is a byte of half units')
-    lnc = lambda x: f'{el[x[2]]["units"]}*{PER_UNIT[el[x[2]]["clock"]]}-1'
-    gpc = lambda x: f'{el[x[2]]["after_units"]}*256-1' if el[x[2]]['after_units'] else None
-    spkk = [f'\tSPKK {k},{el[x]["units"]},{el[x]["spk_audf"]},sq_t{el[x]["spk_audf"]}'
-            f'\t; {x}' for k, _, x, _ in de if el[x]['speaker'] is not None]
-    pause = [x for _, n, x, _ in de if n == 'T_PAUSE']
-    if pause and 2 * el[pause[0]]['units'] > 255:
-        raise Bad('pause: the speaker\'s pause is a byte of half units')
     base = el[SUITE_RUN[0]]['after_units']          # (g1: the quiet every note has)
     odd = [x for x in SUITE_RUN if el[x]['after_units'] != base]
     if odd:
@@ -1045,27 +1095,7 @@ def tables(sig):
             '; fourth with more to come: in fours, G5) or gs (the suite\'s 1.4 s, G6)',
             f'SG_SU_G3L\t= {more["g3"] * UNIT}\t; g3, {sig["gaptext"]["g3"]} s',
             f'SG_SU_GSL\t= {more["gs"] * UNIT}\t; gs, {sig["gaptext"]["gs"]} s', '',
-            '; ---- the dead test: show.asm\'s tune (sk_*, the 8 Mbit\'s) and its speaker loop '
-            '(spkbank.asm)',
-            *macro('SG_SK_FRQ', checks(de, 'DEAD') + rowlines(de, 'dta',
-                   lambda x: str(el[x[2]]['audf'])), 'sk_frq: AUDF at the note\'s clock'),
-            *macro('SG_SK_CTL', rowlines(de, 'dta', lambda x: f'${AUDCTL[el[x[2]]["clock"]]:02X}'),
-                   'sk_ctl: AUDCTL for the note ($08 64 kHz, $09 15 kHz; voices 3+4 joined)'),
-            *macro('SG_SK_COL', rowlines(de, 'dta', col), 'sk_col: the flash colour'),
-            *macro('SG_SK_LNL', rowlines(de, 'dta', lambda x: f'<[{lnc(x)}]', 5),
-                   'sk_lnl: the note\'s count at its clock, low'),
-            *macro('SG_SK_LNH', rowlines(de, 'dta', lambda x: f'>[{lnc(x)}]', 5),
-                   'sk_lnh: high'),
-            *macro('SG_SK_GPL', rowlines(de, 'dta', lambda x: f'<[{gpc(x)}]' if gpc(x) else '0', 5),
-                   'sk_gpl: the gap\'s count at 15 kHz (0: none), low'),
-            *macro('SG_SK_GPH', rowlines(de, 'dta', lambda x: f'>[{gpc(x)}]' if gpc(x) else '0', 5),
-                   'sk_gph: high'),
-            *macro('SG_SP_GQ', rowlines(de, 'dta', lambda x: str(2 * el[x[2]]['after_units']), 14),
-                   'sp_gq: the speaker\'s quiet after each kind, half units (0: none)'),
-            *macro('SG_SPKK', spkk, 'spk_note\'s tones: SPKK kind, units, AUDF, its tone block '
-                   '(the kinds the speaker plays)'),
-            '; the speaker\'s pause (T_PAUSE): its quiet, half units',
-            f'SG_SPK_PAUSE\t= {2 * el[pause[0]]["units"]}' if pause else '', '']
+            *codeseq(sig)]
 
 
 def standalone(std):
@@ -1150,7 +1180,7 @@ def doc(sig, std):
             'parts': {k: {c: sig['colours'][p[c]]['value'] for c in ('flash', 'crumb')}
                       for k, p in sig['parts'].items()},
             'codes': codes,
-            'tables': {'suite': lay(SUITE), 'dead': lay(DEAD)},
+            'tables': {'suite': lay(SUITE)},
             'standalone': {'taken': std['taken'],
                            'elements': {k: plain(e) for k, e in std['elements'].items()}}}
 
@@ -1202,8 +1232,8 @@ def main():
         text = asm(sig, alt, std)
         bad = []
         if a.positions:
-            (top, cid, params), b = positions(sig)
-            print(f'the dead test\'s codes: the longest {top} tune positions (row {cid} '
+            (top, cid, params), b = positions(std)
+            print(f'the 8K standalone\'s codes: the longest {top} tune positions (row {cid} '
                   f'{show(tuple(sorted(params.items())))}), of {MAXPOS}: '
                   f'{"PASS" if not b else "FAIL"}')
             bad += b

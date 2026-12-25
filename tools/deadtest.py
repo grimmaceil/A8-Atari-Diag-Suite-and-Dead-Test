@@ -372,7 +372,7 @@ def syskb_labels():
 
 
 def pagebank():
-    """The page's last bank, the last program bank before the words'; None with no build yet."""
+    """The last program bank before the words' (the fault's code's); None with no build yet."""
     return ridsyms()['WORDB'] - 1 if (BUILD / 'ridbanks.asm').exists() else None
 
 
@@ -2160,7 +2160,7 @@ def op_word_regs(screens, events, out):
                 miss.append(at + 'its looks at the keys over 50 ms apart')
             late = max(late, *(b - a for a, b in zip(looks, looks[1:])))
             down = any(run.tap <= n < run.tap + TAPLINES for n in [sum(c <= x for c in run.lines) for x in run.looks])
-            if run.note != {0xA6E: 0 if down else 0xFF, 0xA6F: 0xFF, 0xA70: 0xFF}:
+            if run.note != {0xA6E: 1 if down else 0xFF, 0xA6F: 0xFF, 0xA70: 0xFF}:        # (1: START alone)
                 miss.append(f'{at}noted {run.note}, START down at a look {down}')
             if bad or back != ok:
                 miss.append(f'{at}{bad} back at bank, A, Y, S {back}, not {ok}')
@@ -2446,22 +2446,97 @@ def op_pia_there(screens, events, out):
     return miss
 
 
-def op_rows(m, res, cut={}, fl=262, after=0, blind=False):
+# The fault's code (code.asm; the one-page plan's Task 7): a row's [codes] row in signals.txt and its own parameters.
+OPCODE = {'PIA': ('26', {}), 'POKEY': ('27', {}), 'ANTIC': ('28', {}), 'GTIA': ('29', {}), 'OD8': ('25', {'p': 2}),
+          'OE0': ('25', {'p': 3}), 'OF0': ('25', {'p': 4}), 'XOS': ('25', {'p': 1}), 'SELF': ('25', {'p': 1})}
+OPBANK = {'ZP': 1, 'STACK': 1, 'B1': 1, 'B2': 2, 'B3': 3}
+PACE = 105 / 114        # the plain simulator's seconds for one of the code's: its CPU has a line's 114 cycles, the
+                        # code counts the 105 ANTIC's refresh leaves (--cycles, with ANTIC: 1)
+
+
+def op_code(sym, r):
+    """Row sym's code with the result r, as signals.txt has it: (POKEY's notes, the speaker's), each [(Hz, s, the
+    quiet after it s)]. A RAM row's: its bank, and its lowest bad bit; neither all bits nor none are one."""
+    if sym in OPBANK:
+        bits = r if isinstance(r, int) and 0 < r < 255 else 0
+        code, par = ('20', {'n': OPBANK[sym], 'd': (bits & -bits).bit_length() - 1}) if bits else ('21', {'n': OPBANK[sym]})
+    else:
+        code, par = OPCODE[sym]
+    return sig_notes(code, 'dead', **par), sig_speaker(code, 'dead', **par)
+
+
+def op_first(m, res):
+    """The row whose code a round with a store plays: the verdict's (the first bad one; bank 1 for its page zero or stack)."""
+    bad = mkrows.judge(m, res)[0]
+    return next(r['sym'] for r in mkrows.shown(m, 'DEAD') if r['name'] == bad[0]) if bad else None
+
+
+def op_plays(events, out, t0, t1):
+    """The code's plays that start from line t0 to t1: [(its first line, its last, the notes it went to the code's bank
+    for)], a play from the entry with the place 0 (Y isn't logged: the first after another bank than the page's) to PA_CODE
+    or bank 1's row."""
+    syms, sw, plays = ridsyms(), op_switches(events, out), []
+    page = range(syms['PAGEBK'], syms['TONEBK'])
+    for k, (ln, b, a) in enumerate(sw):
+        if b != syms['TONEBK'] or not t0 <= ln < t1:
+            continue
+        if not plays or plays[-1][1] is not None or sw[k - 1][2] != PA_NOTE:     # (a new play: not back from a look)
+            if plays and plays[-1][1] is None:
+                plays[-1][1] = ln                   # (cut short: a key)
+            plays.append([ln, None, 0])
+        nxt = sw[k + 1] if k + 1 < len(sw) else (None, None, None)
+        plays[-1][2] += 1
+        if nxt[1] is None or not (nxt[1] in page and nxt[2] == PA_NOTE or nxt[1] == syms['TONEBK']):
+            plays[-1][1] = nxt[0] or ln
+            plays[-1][2] -= 1                       # (the last entry found the string's end)
+    return [tuple(p) for p in plays]
+
+
+def op_code_is(sym, r, t0, t1, pace, mute, nogtia, events):
+    """The notes between lines t0 and t1 are row sym's code, once: on POKEY's voice 1 each note's pitch within 1%, on
+    the speaker within 2.5% (its half periods are counted), each one's length and the quiet after it within 3% or 12 ms
+    of signals.txt's, in the simulator's seconds (pace); both at once, each beep's start within 2 ms of its note's. With
+    POKEY out the speaker's alone, with GTIA out POKEY's."""
+    import sim
+    miss, t0 = [], t0 - 2            # (a note that starts on the line of its bank's entry)
+    for what, want, got, tol, skip in (
+            ('POKEY', op_code(sym, r)[0], [(t, hz, n) for t, hz, n in carttest.voice1_notes(events) if t0 <= t * LPS < t1], 0.01, mute),
+            ('the speaker', op_code(sym, r)[1], [(t / 1000, hz, n / 1000) for t, n, hz in sim.speaker(carttest.spkevents(events))
+                                                 if t0 <= t * LPS / 1000 < t1], 0.025, nogtia)):
+        if skip:
+            continue
+        near = lambda g, w: g is not None and abs(g - w * pace) <= max(0.03 * w, 0.012)
+        ok = len(got) == len(want) and all(abs(hz / (wh / (pace if tol > 0.01 else 1)) - 1) <= tol and near(n, wn)
+                                            for (_, hz, n), (wh, wn, _) in zip(got, want))
+        ok = ok and all(near(b[0] - a[0] - a[2], w[2]) for a, b, w in zip(got, got[1:], want))
+        if not ok:
+            miss.append(f"{sym}'s code on {what}: {[(round(hz), n and round(n / pace, 2)) for _, hz, n in got]} and the quiet "
+                        f"{[round((b[0] - a[0] - a[2]) / pace, 2) for a, b in zip(got, got[1:]) if a[2]]}, not {want}")
+    if not mute and not nogtia and not miss:
+        p = [t for t, hz, n in carttest.voice1_notes(events) if t0 <= t * LPS < t1]
+        k = [t / 1000 for t, n, hz in sim.speaker(carttest.spkevents(events)) if t0 <= t * LPS / 1000 < t1]
+        miss += [f"{sym}'s code: POKEY and the speaker apart"] * any(abs(a - b) > 0.002 for a, b in zip(p, k))
+    return miss
+
+
+def op_rows(m, res, cut={}, fl=262, after=0, blind=False, pace=PACE):
     """('fn', ...): the round's row banks (row.asm) with no store: every row of res {SYM:
     its result}, in the page's order, each shown, sent and said as mkrows has it; cut
     {SYM: the words said before a key ends the row's}; fl a frame's lines; after: the
     round that starts after that many seconds, not the first; blind: no ANTIC at all."""
-    return ('fn', 5 + 7 * len(res) + 85 * bool(after),      # (the second round with no RAM: from 91 s)
-            functools.partial(_op_rows, m, res, cut, fl, after, blind))
+    return ('fn', 16 + 7 * len(res) + 96 * bool(after),      # (the second round with no RAM: from 98 s)
+            functools.partial(_op_rows, m, res, cut, fl, after, blind, pace))
 
 
-def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
+def _op_rows(m, res, cut, fl, after, blind, pace, screens, events, out):
     """Each row, from the switch into its bank to the next row's: the page with its one
     line, whole, in every look of its 3 s, its colour and the verdict's (with ANTIC bad words
     alone, but ANTIC's own row, shown with no colours); its phrase on POKEY (AUDC1's levels,
     the speaker still; none is asked for with POKEY out), then on the speaker (CONSOL bit 3, POKEY's
     level 0): the output is judged, not taken for granted; its line on the serial console,
-    once (none with POKEY out); the border the one working colour while it is tested, then a fault's (no bank is good). With GTIA out no colours and no speaker: both are GTIA's."""
+    once (none with POKEY out); the border the one working colour while it is tested, then a fault's (no bank is good). With GTIA out no colours and no speaker: both are GTIA's.
+    BANK 1's row: between its look and its words the round's code, bank 1's by its own result, once (op_code_is), the border its flash
+    with the beeps; in no other row a note."""
     syms = ridsyms()
     if 'ROWB' not in syms:
         return ['no row banks']
@@ -2501,15 +2576,21 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
         border = [v for ln, r, v in events if r == 0xD01A and ln < said[0][2]]
         border = border[-1 - sum(r == 0xD01A and last <= ln < said[0][2] for ln, r, _ in events):] if sym == 'PIA' else [
             v for ln, r, v in events if r == 0xD01A and last <= ln < said[0][2]]        # (the round's own, before the first row)
-        if not nogtia and (border[:1] != [colour['WORK']] or set(border) - {colour['BAD'], colour['WORK']}):
+        plays = op_plays(events, out, last, sw[j][0])
+        if not nogtia and (border[:1] != [colour['WORK']] or set(border) - {colour['BAD'], colour['WORK']} - ({FLASH} if plays else set())):
             miss.append(f'{sym}: the border {border[:6]}')
-        look, want = (said[0][2] - shown) / LPS, mkrows.page(m, {sym: res[sym]})
+        if len(plays) != (sym == 'B1') or plays and plays[0][1] > said[0][2]:
+            miss.append(f"{sym}: the code {[(round(a / LPS, 2), round(b / LPS, 2)) for a, b, _ in plays]}, its words from {said[0][2] / LPS:.2f} s")
+        elif plays:
+            miss += op_code_is(sym, res[sym], *plays[0][:2], pace, mute, nogtia, events)
+        said0 = plays[0][0] if plays else said[0][2]        # (the look's end)
+        look, want = (said0 - shown) / LPS, mkrows.page(m, {sym: res[sym]})
         flat = dark and sym == 'ANTIC'      # (its own list: no colours, its 3 s counted by the CPU)
         dim = dark and (blind or not flat)
         more = 0.4 * (sym == 'XOS')         # (its 14K, read four times and more: 0.46 s, 0.62 s to its words in the dark)
         if not (2 <= look <= 4 if flat else 0 <= look < 0.5 + more if dark else 2.9 <= look <= 3.9 + more):
             miss.append(f'{sym}: {look:.2f} s before its words')
-        t0, t1 = shown / LPS + 0.45 + more / 2, said[0][2] / LPS - 0.05     # (the test itself, dark)
+        t0, t1 = shown / LPS + 0.45 + more / 2, said0 / LPS - 0.05     # (the test itself, dark)
         seen = [[r[3:] for r in sc.splitlines()[1:]] for t, sc in sorted(screens.items())
                 if (last / LPS if dim else t0) <= t <= (sw[j][0] / LPS if dim else t1)]
         if not seen or any(p != ([''] if dim else want) and not (dim and len(p) == 1) for p in seen):
@@ -2518,7 +2599,7 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
                 [(n, g, w) for n, (g, w) in enumerate(zip(bad, want)) if g != w] or f'{len(bad)} rows')))
         line, text = OPROWS[sym], want[OPROWS[sym]]
         if not dim and not nogtia:      # COLPF2 in the middle of each row, a frame in mid-look
-            f0 = int((shown + said[0][2]) / 2 // fl * fl)
+            f0 = int((shown + said0) / 2 // fl * fl)
             cols = [next((v for ln, r, v in reversed(events) if r == 0xD018 and ln < f0 + 36 + 8 * n), 0)
                     for n in range(24)]
             kind = {'OK': 'OK', 'NO': 'NONE', 'CA': 'CANT', 'BA': 'BAD'}[text[11:13]]
@@ -2532,7 +2613,8 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
 
 
 RA_LINE, RA_WORD = 1, 3     # row.asm's, speak.asm's
-PA_NEW, PA_END, PA_OVER = 0, 1, 3        # store.asm's
+PA_NEW, PA_END, PA_OVER, PA_NOTE, PA_CODE = 0, 1, 3, 4, 5        # store.asm's
+FLASH = 0x38                # a beep's flash (signals.txt's redflash: static_signals has the file's)
 
 
 def op_store(res):
@@ -2541,15 +2623,15 @@ def op_store(res):
     return next((n for n, good in enumerate((all(ok[:3]), ok[3], ok[4])) if good), None)
 
 
-def op_page(m, res, fl=262, after=0, blind=False, secs=(16, 80), low=11.5):
+def op_page(m, res, fl=262, after=0, blind=False, secs=(16, 93), low=11.5, pace=PACE):
     """('fn', ...): a whole round of machine m with the results res: with a store the page's (_op_page), with none
     each row's own (op_rows). fl: a frame's lines; after: the round that starts after that many seconds; blind:
     no ANTIC at all; secs: the most a good and a bad round may take; low: the least a good one may (the plain
     simulator has no DMA, so its tests are 2.4 s too quick; --cycles has it: op-*-good-cycles)."""
     if op_store(res) is None:
-        return op_rows(m, res, fl=fl, after=after, blind=blind)
+        return op_rows(m, res, fl=fl, after=after, blind=blind, pace=pace)
     good = mkrows.words(m, res) == [dict(mkrows.table()['verdicts'])['GOOD']]
-    return ('fn', after + secs[not good], functools.partial(_op_page, m, res, fl, after, blind, low))
+    return ('fn', after + secs[not good], functools.partial(_op_page, m, res, fl, after, blind, low, pace))
 
 
 def op_switches(events, out):
@@ -2571,19 +2653,21 @@ def op_said(sw, events):
     return said
 
 
-def _op_page(m, res, fl, after, blind, low, screens, events, out):
+def _op_page(m, res, fl, after, blind, low, pace, screens, events, out):
     """The round with a store: the page up while the rows are tested, each line in its own place once it is
     known, the border the one working colour; then the verdict, every line's colour and the border's, at once; the page as
     it was at every look until the round is over; the round's phrases in the page's order, once on POKEY (none with it
     out), then on the speaker, as the outputs have them; the page once on the serial console; no red, or near
-    it, with no fault. A good round 15 s. With ANTIC bad no colours but the border's."""
+    it, with no fault. A good round 15 s, and no note in it. With ANTIC bad no colours but the border's. A fault: its code,
+    the verdict's row's, once, after the page's first look and before the first word (op_code_is), the border its
+    flash with the beeps; row 23 only then, and not while the tests run."""
     syms, t = ridsyms(), mkrows.table()
     colour = {k: int(v[1:], 16) for k, v in t['colours'].items()}
     sw = op_switches(events, out)
     bank, bad = syms['PAGEBK'] + op_store(res), bool(mkrows.judge(m, res)[0])
     good = mkrows.words(m, res) == [dict(t['verdicts'])['GOOD']]
     kind1 = 'BAD' if bad else 'OK'
-    new = next((k for k, (ln, b, a) in enumerate(sw) if ln >= after * LPS and syms['PAGEBK'] <= b < syms['WORDB'] and a == PA_NEW), None)
+    new = next((k for k, (ln, b, a) in enumerate(sw) if ln >= after * LPS and syms['PAGEBK'] <= b < syms['TONEBK'] and a == PA_NEW), None)
     end = next((k for k in range(new or 0, len(sw)) if sw[k][1] == bank and sw[k][2] == PA_END), None)
     if new is None or end is None or sw[new][1] != bank:
         return [f'the page of store {bank - syms["PAGEBK"]}: in bank {new and sw[new][1]}, judged {end is not None}']
@@ -2601,6 +2685,13 @@ def _op_page(m, res, fl, after, blind, low, screens, events, out):
     if over and good and not low <= (stop - start) / LPS <= 15.5:
         miss.append(f'the round: {(stop - start) / LPS:.1f} s')
     first = said[0][2] if said else stop
+    plays, sym = op_plays(events, out, sw[new][0], stop), op_first(m, res)
+    if len(plays) != (sym is not None) or plays and plays[0][1] > first:
+        miss.append(f"the code {[(round(a / LPS, 2), round(b / LPS, 2)) for a, b, _ in plays]}, the words from {first / LPS:.2f} s")
+    elif plays:
+        miss += op_code_is(sym, res[sym], *plays[0][:2], pace, mute, nogtia, events)
+        miss += [f'{(plays[0][0] - sw[end][0]) / LPS:.2f} s from the verdict to the code'] * (not 3 <= (plays[0][0] - sw[end][0]) / LPS <= 4.3)
+    first = plays[0][0] if plays else first             # (the first look's end)
     page = [(s, [r[3:] for r in sc.splitlines()[1:]]) for s, sc in sorted(screens.items()) if sw[new][0] / LPS + 0.1 <= s < stop / LPS - 0.05]
     page = [(s, p) for s, p in page if len(p) > 1]
     names = [r['name'] for r in mkrows.shown(m, 'DEAD')]
@@ -2611,7 +2702,7 @@ def _op_page(m, res, fl, after, blind, low, screens, events, out):
         looks = [(s, p) for s, p in page if s > sw[end][0] / LPS + 1.2]
         for p in tests:
             miss += [f'at the tests, line {n}: {g!r}' for n, (g, w) in enumerate(zip(p, want))
-                     if g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else w) and not (g in names and w.startswith(g))
+                     if g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else '' if n == 23 else w) and not (g in names and w.startswith(g))
                      and (g[11:], w[11:]) != ('OK', 'BAD: UNSTABLE')][:2]      # (the page's own find)
         miss += [f'at {s:.1f} s: {[(n, g, w) for n, (g, w) in enumerate(zip(p, want)) if g != w] or len(p)}' for s, p in looks if p != want][:3]
         miss += [f'{len(tests)} looks at the tests, {len(looks)} at the page'] * (not tests or len(looks) < 3)
@@ -2624,7 +2715,7 @@ def _op_page(m, res, fl, after, blind, low, screens, events, out):
         miss += [f'the colours {cols}, not {wc}'] * (cols != wc)
         for a, b, v in ((start, sw[end][0], colour['WORK']), (sw[end][0] + 1, stop, colour[kind1])):
             on = {v for ln, r, v in events if r == 0xD01A and a < ln < b}
-            miss += [f'the border {sorted(on)}, not {v}'] * (bool(on - {v, 0} if v == colour['WORK'] else on - {v}))
+            miss += [f'the border {sorted(on)}, not {v}'] * (bool(on - {v, 0} if v == colour['WORK'] else on - {v} - ({FLASH} if plays else set())))
         red = {(r, v) for ln, r, v in events if r in range(0xD012, 0xD01B) and 2 <= v >> 4 <= 5 and v & 15 and ln < stop}
         miss += [f'red, or near it: {sorted(red)[:4]}'] * (bool(red) and not bad)
     sent, lines0 = re.findall(r'^serial: (.*?) *$', out, re.M), [w for w in want[:14] if w]
@@ -2960,7 +3051,7 @@ CHECKS.update({f"op-ram-{at}-{what}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram
 # Two parts and three at once: every one red, MANY FAULTS and the power supply; but those with one cause (ANTIC bad
 # and GTIA can't be tested, page zero in bank 1) are one part's. And the page from each store: bank 1, bank 2 with
 # bank 1 bad, bank 3 with both; a bad PIA with bank 1 bad keeps the page in bank 2, unless bank 2 is what it switches.
-CHECKS.update({f'op-fault-{x}-{k}': ('diag-cart-8mbit.car', m[1] + opt, [op_page(m[0], op_res(k, r, opt), secs=(16, 70))])
+CHECKS.update({f'op-fault-{x}-{k}': ('diag-cart-8mbit.car', m[1] + opt, [op_page(m[0], op_res(k, r, opt), secs=(16, 85))])
                for k, m in OPM.items() for x, r, opt in (
                    ('pia-gtia', {'PIA': 'GONE', 'GTIA': 'COLL'}, ['--nopia', '--gtiadead']),
                    ('b2-pokey', {'B2': 8, 'POKEY': 'P08'}, ['--stuck', '4000-8000:4:1', '--pokeyt4dead']),
@@ -2985,12 +3076,12 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     syms, sw = ridsyms(), op_switches(events, out)
     was = next((b for ln, b, _ in reversed(sw) if ln < at * LPS), None)
     miss = [] if ('word' if syms['WORDB'] <= was < syms['WORDB'] + syms['WORDN'] else
-                  'page' if syms['PAGEBK'] <= was < syms['WORDB'] else 'tests') == where or not where else [f'at {at} s in bank {was}, not {where}']
+                  'page' if syms['PAGEBK'] <= was < syms['TONEBK'] else 'code' if was == syms['TONEBK'] else 'tests') == where or not where else [f'at {at} s in bank {was}, not {where}']
     went = next((ln / LPS for ln, r, v in events if r == 0xD500 and v == 0), None)
     if not on:
         return miss + [f'went on at {went} s'] * (went is not None)
     if where == 'tests':
-        wait += next((ln / LPS for ln, b, a in sw if syms['PAGEBK'] <= b < syms['WORDB'] and a == PA_END), 99) - at
+        wait += next((ln / LPS for ln, b, a in sw if syms['PAGEBK'] <= b < syms['TONEBK'] and a == PA_END), 99) - at
     if went is None or not at <= went <= at + wait:
         return miss + [f'the key at {at} s, the suite at {went}']
     rows = list(OPROWS)
@@ -3022,8 +3113,9 @@ OPWAY = {'space': lambda t: ['--kb', f'21:{t}:0.1'], 'start': lambda t: ['--con'
 OPKEYAT = {**{f'tests-{t}': ('800' if i % 2 else 'xl', {}, [], t, 'tests') for i, t in enumerate((0.3, 0.6, 1.0, 1.8, 3.0, 3.8, 4.2, 4.7))},
            'fault-tests': ('800', {'B2': 0x21, 'B3': 0x40}, ['--stuck', '4000-8000:1:0', '--stuck', '4000-8000:6:1', '--stuck', '8000-A000:7:1'], 2.4, 'tests'),       # (its bad bits, handed over)
            'good-page': ('800', {}, [], 7.0, 'page'), 'good-word': ('800', {}, [], 8.4, 'word'),
-           'fault-page': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 7.0, 'page'), 'fault-line': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 14.3, 'page'),
-           'fault-word': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 11.8, 'word')}
+           'fault-page': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 7.0, 'page'), 'fault-line': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 23.2, 'page'),
+           'fault-code': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 12.0, 'code'),     # (in a note: it acts when the note and its quiet are over)
+           'fault-word': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 20.8, 'word')}
 CHECKS.update({f'op-keys-{w}-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPWAY[w](t) + OPPEEK, [op_go(k, op_res(k, r), t, where)])
                for w in OPWAY for x, (k, r, opt, t, where) in OPKEYAT.items()})
 # Bank 1 misreads a bit for 0.1 s, in the tests or in a word: no press; a real one just then is one.
@@ -3050,6 +3142,113 @@ CHECKS.update({'op-keys-nopokey': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nop
                    op_go('xl', op_res('xl', {'PIA': 'GONE'}), 7.0, 'page', 0x03)]),
                'op-keys-noantic': ('diag-cart-8mbit.car', OPM['800'][1] + ['--vcountstuck', '60'] + OPWAY['space'](7.0) + OPPEEK, [
                    op_go('800', op_res('800', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}), 7.0, 'page')])})
+# The fault's code (the one-page plan's Task 7). op-code-<row>: every row's, by a fault of its own, as signals.txt has it, on
+# POKEY and the speaker at once, once, before the words (op_page: op_code_is); with POKEY out (the speaker's alone), GTIA out
+# (POKEY's alone) and no ANTIC, where the first bad row may be the chip that is out: its code then. The plain simulator's CPU
+# has every cycle of a line, as a machine with no ANTIC has: the code's seconds are PACE of signals.txt's there; cycle by
+# cycle, ANTIC's refresh with it, they are the file's own (-cycles: the simulator has it for the RAM's faults alone, with a store).
+OPALL = lambda r: dict.fromkeys(OPRAM, r)
+OPCODES = {'pia': ('xl', {'PIA': 'GONE'}, ['--nopia']), 'zp': ('800', {'ZP': 8, 'B1': 8}, ['--stuck', '0-100:4:1']),
+           'stack': ('800', {'STACK': 0x21, 'B1': 0x21}, ['--stuck', '100-200:1:0', '--stuck', '100-200:6:1']),
+           'b1': ('xl', OPB(8), ['--stuck', '0000-4000:4:1']), 'b2': ('xl', {'B2': 8}, ['--stuck', '4000-8000:4:1']),
+           'b3': ('800', {'B3': 64}, ['--stuck', '8000-A000:7:1']), 'b3-d7': ('800', {'B3': 128}, ['--stuck', '8000-A000:8:0']),
+           'b2-none': ('800', {'B2': 'NORAM'}, ['--hole', '4000-8000']),
+           'od8': ('800', {'OD8': 'GONE'}, ['--nochip', 'D800']), 'oe0': ('800', {'OE0': 'GONE'}, ['--nochip', 'E000']),
+           'of0': ('800', {'OF0': 'UNSTABLE'}, ['--romflaky', 'F000-10000:1']), 'xos': ('xl', {'XOS': 'UNKNOWN'}, ['--rompoke', 'E123=00']),
+           'self': ('xl', {'SELF': 'UNKNOWN'}, ['--rompoke', 'D123=00']),
+           'antic': ('800', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--vcountstuck', '60']), 'gtia': ('xl', {'GTIA': 'COLL'}, ['--gtiadead']),
+           'pokey': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead']),
+           # no store: bank 1's, by its own row: no RAM at all; and one bad chip in an XL/XE, the same bit in every bank
+           'noram': ('800', {}, OPNORAM + SFONT), 'nostore-bit': ('xl', OPALL(8), ['--stuck', '0000-A000:4:1'] + SFONT)}
+OPCHIPOUT = {'': ({}, [], {}), '-nopokey': ({'POKEY': 'GONE'}, ['--nopokey'], {}), '-nogtia': ({'GTIA': 'GONE'}, ['--nogtia'], {}),
+             '-noantic': ({'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], {'blind': True})}
+CHECKS.update({f'op-code-{x}{y}': ('diag-cart-8mbit.car', OPM[k][1] + opt + o, [op_page(OPM[k][0], op_res(k, r | rr, opt), **kw)])
+               for x, (k, r, opt) in OPCODES.items() for y, (rr, o, kw) in OPCHIPOUT.items()})
+CHECKS.update({f'op-code-{x}-cycles': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in BUS800] + opt + ['--cycles'], [
+    op_page(OPM[k][0], op_res(k, r, opt), pace=1, secs=(16, 105))]) for x, (k, r, opt) in OPCODES.items() if x in ('b1', 'b2')})
+
+
+def op_tone(k, res, at, n=2, wait=1.6, nostore=False, again=None, pace=PACE):
+    """('fn', ...): machine k's round, its results res; a key of the code's at at s. again (so with n 2): the code starts
+    within wait s of it and is the round's own, whole (op_code_is: the verdict's row's; bank 1's with no store), and after
+    it the first phrase again. n: the times a code starts from the round's start to 15 s after that: 2, the round's own and
+    the key's (1: the key came before the round's own); not again, 1: the key did nothing."""
+    again = n > 1 if again is None else again
+    return ('fn', at + wait + 16, functools.partial(_op_tone, k, res, at, n, wait, nostore, again, pace))
+
+
+def _op_tone(k, res, at, n, wait, nostore, again, pace, screens, events, out):
+    import sim
+    m, syms, sw = OPM[k][0], ridsyms(), op_switches(events, out)
+    sym = 'B1' if nostore else op_first(m, res)
+    mute, nogtia = res['POKEY'] == 'GONE', res['GTIA'] == 'GONE'
+    notes = [(t, hz) for t, n_, hz in ((t / 1000, n_, hz) for t, n_, hz in sim.speaker(carttest.spkevents(events)))] if mute else [
+        (t, hz) for t, hz, _ in carttest.voice1_notes(events)]
+    want = op_code(sym, res[sym])[mute]
+    is_ = lambda hz, w: abs(hz / (w / (pace if mute else 1)) - 1) <= 0.025
+    dooms = [t for t, hz in notes if is_(hz, want[2][0]) and t < at + wait + 15]         # (doom's last note: no other is so low)
+    if len(dooms) != n:
+        return [f'the code started {len(dooms)} times ({[round(t, 1) for t in dooms]}), not {n}']
+    if not again:
+        return []
+    start = next((t for t, hz in notes if t >= at and is_(hz, want[0][0])), None)
+    if start is None or start > at + wait:
+        return [f'the key at {at} s, the code again at {start}']
+    over = next((ln for ln, b, a in sw if ln > start * LPS and (a == PA_CODE and syms['PAGEBK'] <= b < syms['TONEBK']
+                                                                or (b, a) == (syms['ROWB'] + 3, 2))), None)
+    if over is None:
+        return ['the code again never ended']
+    miss = op_code_is(sym, res[sym], int(start * LPS) - 2, over, pace, mute, nogtia, events)
+    said = [w[0] for w in op_said(sw, events) if w[2] >= over][:1]
+    first = 'bank' if nostore else mkrows.words(m, res)[0][0]
+    return miss + [f'after it {said}, not {first!r}'] * (said != [first])
+
+
+# T, SELECT, F and OPTION, each on the page (a look between two phrases), in a word and in a note of the code: the code again, from its
+# start, then the phrases from the first. One press is one code, however long it is held. Nothing: a stick's down or up (row 23
+# names no stick); a key held from power-on, or chattering; any of them on a good page, which is still 15 s. With bank 1 bad
+# (the store in bank 2) and with POKEY or GTIA out, what is left. With no store, while a row's line shows: back to bank 1's row.
+OPTKEY = {'t': lambda t, d=0.1: ['--kb', f'2D:{t}:{d}'], 'select': lambda t, d=0.1: ['--con', f'SELECT:{t}:{d}'],
+          'f': lambda t, d=0.1: ['--kb', f'38:{t}:{d}'], 'option': lambda t, d=0.1: ['--con', f'OPTION:{t}:{d}']}
+OPTFAULT = ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'])
+CHECKS.update({f'op-tone-{w}-{x}': ('diag-cart-8mbit.car', OPM[OPTFAULT[0]][1] + OPTFAULT[2] + key(t), [
+    op_tone('xl', op_res('xl', OPTFAULT[1]), t, wait=wait)])
+    for w, key in OPTKEY.items() for x, t, wait in (('page', 23.2, 0.5), ('word', 20.8, 1.3), ('code', 12.0, 2.7))})
+CHECKS.update({f'op-tone-{w}-first': ('diag-cart-8mbit.car', OPM['xl'][1] + OPTFAULT[2] + key(6.5), [       # (in the first look: the round's own code, early)
+    op_tone('xl', op_res('xl', OPTFAULT[1]), 6.5, n=1, wait=0.5, again=True)]) for w, key in OPTKEY.items()})
+CHECKS.update({f'op-tone-{w}-good': ('diag-cart-8mbit.car', OPM[k][1] + key(t), [op_page(OPM[k][0], op_res(k, {}))])
+               for (w, key), (k, t) in zip(OPTKEY.items(), (('800', 7.5), ('xl', 7.5), ('xl', 8.6), ('800', 8.6)))})
+CHECKS.update({
+    **{f'op-tone-stick-{d.lower()}': ('diag-cart-8mbit.car', OPM['xl'][1] + OPTFAULT[2] + ['--joy', f'{d}:23.2:0.1'], [
+        op_tone('xl', op_res('xl', OPTFAULT[1]), 23.2, n=1)]) for d in ('DOWN', 'UP', 'S2DOWN', 'S2UP')},
+    'op-tone-select-long': ('diag-cart-8mbit.car', OPM['xl'][1] + OPTFAULT[2] + OPTKEY['select'](23.2, 3.0), [
+        op_tone('xl', op_res('xl', OPTFAULT[1]), 23.2, wait=1.6), op_tone('xl', op_res('xl', OPTFAULT[1]), 23.2, wait=4)]),
+    'op-tone-select-held': ('diag-cart-8mbit.car', OPM['xl'][1] + OPTFAULT[2] + OPTKEY['select'](0, 999), [
+        op_tone('xl', op_res('xl', OPTFAULT[1]), 10, n=1, wait=20)]),
+    'op-tone-option-chatter': ('diag-cart-8mbit.car', OPM['xl'][1] + OPTFAULT[2] + OPTKEY['option'](0, 999) + ['--conbounce', 'OPTION:0:99999'], [
+        op_tone('xl', op_res('xl', OPTFAULT[1]), 10, n=1, wait=20)]),
+    'op-tone-t-held': ('diag-cart-8mbit.car', OPM['xl'][1] + OPTFAULT[2] + OPTKEY['t'](0, 999), [
+        op_tone('xl', op_res('xl', OPTFAULT[1]), 10, n=1, wait=20)]),
+    'op-tone-t-b1bad': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--stuck', '0000-4000:4:1'] + OPTKEY['t'](22.3), [
+        op_tone('xl', op_res('xl', OPB1), 22.3, wait=1.3)]),
+    'op-tone-select-b1bad': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--stuck', '0000-4000:4:1'] + OPTKEY['select'](20.0, 0.3), [
+        op_tone('xl', op_res('xl', OPB1), 20.0, wait=1.6)]),
+    'op-tone-select-nopokey': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nopokey'] + OPTKEY['select'](17.0), [
+        op_tone('xl', op_res('xl', {'POKEY': 'GONE'}), 17.0, wait=2.7)]),
+    'op-tone-t-nopokey': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nopokey'] + OPTKEY['t'](17.0), [
+        op_tone('xl', op_res('xl', {'POKEY': 'GONE'}), 17.0, n=1)]),
+    'op-tone-t-nogtia': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nogtia'] + OPTKEY['t'](23.2), [
+        op_tone('xl', op_res('xl', {'GTIA': 'GONE'}), 23.2, wait=2.7)]),
+    'op-tone-select-nogtia': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nogtia'] + OPTKEY['select'](23.2), [
+        op_tone('xl', op_res('xl', {'GTIA': 'GONE'}), 23.2, n=1)]),
+    **{f'op-tone-{w}-line': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + SFONT + key(53.0), [
+        op_tone('800', op_res('800', {}, OPNORAM), 53.0, wait=5, nostore=True)]) for w, key in OPTKEY.items()},
+    'op-tone-select-line-b1': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + SFONT + OPTKEY['select'](24.5), [
+        op_tone('800', op_res('800', {}, OPNORAM), 24.5, n=1, wait=1, nostore=True, again=True)]),      # (in bank 1's own look: its code at once, the one)
+    'op-tone-select-line-held': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + SFONT + OPTKEY['select'](0, 999), [
+        op_tone('800', op_res('800', {}, OPNORAM), 30, n=1, wait=30, nostore=True)]),
+    'op-tone-stick-line': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + SFONT + ['--joy', 'DOWN:53.0:0.2'], [
+        op_tone('800', op_res('800', {}, OPNORAM), 53.0, n=1, nostore=True)])})
 # Every way out, or the last one held: by itself, once the round is over (INSTAT: the held one's bit); with bank 1 bad round and round.
 OPOUT, OPOUTR = ['--nopia', '--nogtia', '--nopokey'], {'PIA': 'GONE', 'GTIA': 'GONE', 'POKEY': 'GONE'}
 CHECKS.update({f'op-alone-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPPEEK, [op_alone(k, op_res(k, r), ways)]) for x, k, r, opt, ways in (
@@ -3839,8 +4038,8 @@ GUIDE = carttest.ROOT / 'docs' / 'USER-GUIDE.md'
 def static_signals():
     """The signals file (src/common/signals.txt, the signals' Task 14b), as
     build.py checks it: G2, no two messages share a rhythm but the pairs
-    tools/mksignals.py's lists name, with the design's tries; every dead-test
-    code within the tune's 31 positions (Y bits 1-5); and the guide's
+    tools/mksignals.py's lists name, with the design's tries; every code of the 8K
+    standalone within its tune's 31 positions (Y bits 1-5); and the guide's
     tables (docs/USER-GUIDE.md, between their markers) as the file makes
     them, letter for letter; and the parts' crumbs (the flow-first plan's
     Task 3): none a status colour (green, yellow, red, orange, purple:
@@ -3850,14 +4049,14 @@ def static_signals():
     try:
         sig = mksignals.read()
         lines, g2 = mksignals.g2(sig)
-        (top, cid, params), pos = mksignals.positions(sig)
+        (top, cid, params), pos = mksignals.positions(mksignals.read(take=mksignals.STANDALONE))
         doc = mksignals.guide(sig, GUIDE, False)
         crumbline, cr = mksignals.crumbrule(sig)
     except mksignals.Bad as e:
         print(f'the signals file: FAIL\n  {e}')
         return 1
     print(f'the signals file: G2 ({len(lines) - 1} lines: mksignals.py --g2): '
-          f'{"PASS" if not g2 else "FAIL"}; every dead-test code within {mksignals.MAXPOS} '
+          f'{"PASS" if not g2 else "FAIL"}; every code of the 8K standalone within {mksignals.MAXPOS} '
           f'positions (the longest {top}, row {cid}): {"PASS" if not pos else "FAIL"}; the '
           f"guide's tables ({', '.join(sig['guide'])}) as the file makes them: "
           f'{"PASS" if not doc else "FAIL"}; {crumbline}')

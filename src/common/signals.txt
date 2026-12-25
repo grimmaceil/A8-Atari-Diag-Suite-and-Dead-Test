@@ -4,13 +4,12 @@
 # one file makes the code's tables, the guide's tables and the checks'
 # expectations. tools/mksignals.py reads it; tools/build.py runs it before
 # anything is assembled, so no tone or colour table is written by hand:
-#   build/signals.asm   the tone tables: report.asm's tt_* (the suite),
-#                       show.asm's sk_* and sk_ctl, the speaker's bank's
-#                       (spkbank.asm) sk_col, sp_gq and SPKK lines (the dead
-#                       test; the 8K standalone's from [alternates]), and
-#                       the alternates' flags; the parts' colours,
-#                       PC_<PART> and CRUMB_<PART> (the part rows in
-#                       [colours])
+#   build/signals.asm   the tone tables: report.asm's tt_* (the suite); the 8
+#                       Mbit dead test's codes (code.asm: a CNOTE line for each
+#                       kind of note, and the codes' strings of them); the 8K
+#                       standalone's sk_* (show.asm, from [alternates]); the
+#                       alternates' flags; the parts' colours, PC_<PART> and
+#                       CRUMB_<PART> (the part rows in [colours])
 #   build/signals.json  the elements, the colours, the parts' colours
 #                       (parts), and every code below
 #                       expanded to its notes, for the checks (carttest.py's
@@ -18,8 +17,8 @@
 #   docs/USER-GUIDE.md  the tables [guide] gives, between their markers
 #                       (build.py stops when one differs)
 # and build.py checks G2 (no two messages share a rhythm: mksignals.py's
-# lists name the pairs that may) and the dead test's tune positions (31 at
-# most) on it.
+# lists name the pairs that may) and the 8K standalone's tune positions (31
+# at most) on it.
 #
 # Form: sections in brackets, one row a line, # and a blank start a comment
 # (an RGB value's # has no blank after it). In [codes], [alternates] and
@@ -36,10 +35,10 @@
 #   clock    POKEY's clock for it, kHz: 64 (63921 Hz) or 15 (15700 Hz,
 #            AUDCTL bit 0; the dead test's alone, plan call P5)
 #   AUDF     the value written to AUDF1
-#   speaker  its pitch on the console speaker in the dead test's speaker
-#            loop (POKEY out: spkbank.asm's SPKTONE, AUDF n's pitch at 64
-#            kHz, n from this); - the speaker never plays it. (The suite's
-#            speaker plays every note at one pitch, about 980 Hz:
+#   speaker  its pitch on the console speaker in the dead test, which plays
+#            a code there and on POKEY at once (code.asm's CTONE: half
+#            periods the CPU counts); - none of its codes plays it. (The
+#            suite's speaker plays every note at one pitch, about 980 Hz:
 #            report.asm's delay.)
 #   length   seconds
 #   flash    the border's colour while it sounds ([colours])
@@ -47,15 +46,15 @@
 #   quiet    the border's colour in that quiet, in the suite (report.asm's
 #            tone, where the border isn't held steady): black, or its
 #            flash colour held (the notice's steady yellow, the design's
-#            row 7). - for the dead test's own: its border goes back to
-#            the status between notes.
+#            row 7). - for the dead test's own. (The dead test's border goes
+#            back to the fault's red between notes, whatever this says.)
 # name     Hz    clock  AUDF  speaker  length  flash       after  quiet
 long       438   64     72    438      0.6     redflash    g1     black   # where, counted (RAM)
 short      888   64     35    888      0.2     redflash    g1     black   # what, counted (RAM)
 rlong      330   64     96    330      0.6     redflash    g1     black   # where (the ROM test, the chips): lower
 rshort     666   64     47    666      0.2     redflash    g1     black   # what (the ROM test, the chips): the charge's third note's pitch
 closer     220   64     144   -        1.2     redflash    g1     black   # the end of a code: the suite's
-closer15   218   15     35    213      1.2     redflash    g1     -       # the dead test's: at 15 kHz (its 64 kHz count ends at 1.02 s); its speaker's 256 periods
+closer15   218   15     35    213      1.2     redflash    g1     -       # the dead test's: at 15 kHz (the old tune's 64 kHz count ended at 1.02 s); its speaker's 256 periods
 charge.1   390   64     81    -        0.11    greenflash  gc     black   # a pass: G4 C5 E5 G5, rising
 charge.2   524   64     60    -        0.11    greenflash  gc     black
 charge.3   666   64     47    -        0.11    greenflash  gc     black
@@ -69,7 +68,7 @@ notice.2   524   64     60    -        0.2     yellow      g1     yellow
 notice.3   524   64     60    -        0.6     yellow      1.4    yellow
 marker.1   780   64     40    780      0.1     redflash    0.1    black   # the chip marker: two blips, "a chip, not RAM" (the charge's last pitch;
 marker.2   780   64     40    780      0.1     redflash    0.4    black   # the dead test's kinds of their own, never the charge's)
-pause      -     64     0     -        1.0     red         0      -       # the dead test's silent position (its border not written)
+pause      -     64     0     -        1.0     red         0      -       # the 8K standalone's silent position (its border not written)
 
 [gaps]
 # name  seconds
@@ -143,8 +142,9 @@ part    RAM     redflash     ramcrumb
 #            name (the quiet after the note before it, in its place), +s (s
 #            seconds more quiet after the note before it), pause (the dead
 #            test's silent position: no note). Where the programs play it
-#            differently, "dead: ...; suite: ..." (the dead test, show.asm;
-#            the suite, report.asm); a program's parameters before its
+#            differently, "dead: ...; suite: ..." (the dead test, code.asm,
+#            and under its alternates the 8K standalone, show.asm; the suite,
+#            report.asm); a program's parameters before its
 #            colon, n=1..3. Unmarked: both play it so. "(...)": a sound no
 #            table makes (yet); "-": silent. {...}: how the program plays
 #            several faults of the row together (G2 tries them): what is
@@ -154,7 +154,8 @@ part    RAM     redflash     ramcrumb
 #            bit an item, its bank's long beeps, its short beeps, its
 #            closer: G13; report.asm plays four items a round at most).
 #            A shape with none plays one fault a round (the dead test:
-#            the first).
+#            the first bad row's, once, before the round's words; again by
+#            T, SELECT, F or OPTION).
 #   status   the border's colour (its steady status)
 # id | meaning | shape | status | part | phrase | screen | serial | images
 1  | Alive: the program runs | (the chirp: a rising sweep, 395 Hz to 1.45 kHz, 0.15 s; on the speaker three ticks in it, about 2 kHz, 0.04 s apart: boot.asm) | green, then yellow | - | - | - | DEAD TEST Vx.xx (the dead test) | every suite image's start; the loaders (the speaker's ticks: all but diag-8k-01-ram, diag-8k-02-rom and diag-8k-memtest and their disks, v0.16's chirp, POKEY's alone: no room, build.py's NOTICKS)
@@ -171,16 +172,16 @@ part    RAM     redflash     ramcrumb
 12 | A disk sector won't read, or an 8K tape's or disk's later part | (220 Hz, steady, until SPACE, START or a stick's right; on the speaker about 240 Hz with it, VCOUNT's bit 4: the disk loader, the 8K tapes' loader in low RAM) | red | - | - | - | - | the boot disk and the disk set's boot (the speaker's: every loader); the 8K tapes in parts and their disks (low.asm)
 13 | The menu | - | black | - | - | - | - | the suite's menus
 14 | A memory-test pass finished | (the charge's first note) | green, yellow or red | RAM | - | - | - | the memory tests
-20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15 pause*3; suite n=1..8 d=0..7: doom {long*n/4 gs short*d+1/4 gs closer gs} | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths); every suite RAM test (diag-8k-memtest: v0.16's, a bank's bits one item, counts straight, every item a round: no room, V16CODES)
-21 | Bank 1, no RAM | dead: doom long g7 closer15 pause*3 | red | RAM | bank one no RAM | BANK 1 ... NO RAM | NO RAM | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
-22 | Zero page bad | dead d=0..7: doom long g7 short*d+1/4 g7 closer15 pause*3 | red | RAM | zero page bad | ZERO PAGE  BAD | RAM: ZERO PAGE BAD | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
-23 | Stack page bad | dead d=0..7: doom long g7 short*d+1/4 g7 closer15 pause*3 | red | RAM | stack bad | STACK      BAD | RAM: STACK BAD | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
+20 | RAM bank n, bit Dd | dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15; suite n=1..8 d=0..7: doom {long*n/4 gs short*d+1/4 gs closer gs} | red | RAM | bank n bit d bad | BANK n ... BAD, a box on the digit | RAM: BANK n BAD, BIT d | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths); every suite RAM test (diag-8k-memtest: v0.16's, a bank's bits one item, counts straight, every item a round: no room, V16CODES)
+21 | RAM bank n, no bit to name: no RAM there, or unstable (zero page and the stack: bank 1's) | dead n=1..3: doom long*n/4 g7 closer15 | red | RAM | bank n bad no RAM | BANK n     BAD: NO RAM | the row | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
+22 | Zero page bad | dead d=0..7: doom long g7 short*d+1/4 g7 closer15 | red | RAM | zero page bad | ZERO PAGE  BAD | RAM: ZERO PAGE BAD | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
+23 | Stack page bad | dead d=0..7: doom long g7 short*d+1/4 g7 closer15 | red | RAM | stack bad | STACK      BAD | RAM: STACK BAD | the 8 Mbit dead test (the 8K standalone: v0.16's code and lengths)
 24 | The loaded image failed its checksum | suite: doom long gs closer | red | RAM | - | - | - | the tapes and disks (gs 1.4 s before the closer, G6: ruling R83; v0.16's 1.0 s where V16CODES: diag-8k-02-rom, diag-8k-memtest, the boot disk's RAM8, an 8K machine's test piece)
-25 | An OS chip, its part p: 1 $C000 (an XL/XE's one chip), 2 $D800, 3 $E000, 4 $F000 (the first bad one) | dead p=1..4: doom marker rlong g7 rshort*p/4 g7 closer15 pause*3 | red | OS | with RAM: ROM bad, ROM not there, E unstable; no RAM: the part's letter and its result | OS $E000   UNKNOWN, NOT THERE, UNSTABLE, ... | the row as shown | the 8 Mbit dead test
-26 | The PIA | dead: doom marker rlong*4/4 g7 rshort g7 closer15 pause*3; suite: doom marker rlong*4/4 gs rshort gs closer gs | red | PIA | P I A bad | PIA BAD (no RAM: PIA  BAD: REGISTER SELECT where it applies) | the row | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
-27 | POKEY | dead: doom marker rlong*6/4 g7 rshort g7 closer15 pause*3; suite: doom marker rlong*6/4 gs rshort gs closer gs | red | POKEY | pokey bad | POKEY BAD; on the speaker's screen POKEY BAD: BEEPS ON THE SPEAKER | the row (none when POKEY can't send) | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
-28 | ANTIC | dead: doom marker rlong*7/4 g7 rshort g7 closer15 pause*3; suite: doom marker rlong*7/4 gs rshort gs closer gs | red | ANTIC | antic bad | ANTIC BAD | the row | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
-29 | GTIA | dead: doom marker rlong*7/4 g7 rshort*2/4 g7 closer15 pause*3; suite: doom marker rlong*7/4 gs rshort*2/4 gs closer gs | red | GTIA | G T I A bad | GTIA BAD | the row | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
+25 | An OS chip, its part p: 1 an XL/XE's one chip (its OS row, or SELF-TEST), 2 $D800, 3 $E000, 4 $F000 (the first bad one) | dead p=1..4: doom marker rlong g7 rshort*p/4 g7 closer15 | red | OS | with RAM: ROM bad, ROM not there, E unstable; no RAM: the part's letter and its result | OS $E000   UNKNOWN, NOT THERE, UNSTABLE, ... | the row as shown | the 8 Mbit dead test
+26 | The PIA | dead: doom marker rlong*4/4 g7 rshort g7 closer15; suite: doom marker rlong*4/4 gs rshort gs closer gs | red | PIA | P I A bad | PIA BAD (no RAM: PIA  BAD: REGISTER SELECT where it applies) | the row | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
+27 | POKEY | dead: doom marker rlong*6/4 g7 rshort g7 closer15; suite: doom marker rlong*6/4 gs rshort gs closer gs | red | POKEY | pokey bad | POKEY BAD; on the speaker's screen POKEY BAD: BEEPS ON THE SPEAKER | the row (none when POKEY can't send) | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
+28 | ANTIC | dead: doom marker rlong*7/4 g7 rshort g7 closer15; suite: doom marker rlong*7/4 gs rshort gs closer gs | red | ANTIC | antic bad | ANTIC BAD | the row | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
+29 | GTIA | dead: doom marker rlong*7/4 g7 rshort*2/4 g7 closer15; suite: doom marker rlong*7/4 gs rshort*2/4 gs closer gs | red | GTIA | G T I A bad | GTIA BAD | the row | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
 30 | Test 1 (the suite's ROM test), item i (where two long: its items aren't the OS chip's parts, row 25's) | suite i=1..8: doom {marker rlong*2 gs rshort*i/4 gs closer gs} | red | ROM | - | TEST 1 FAIL, ITEMS ... | - | every image with test 1 (diag-8k-02-rom: v0.16's, one long, its items one item, no marker: no room, V16CODES; the boot disk's from its CONSOLE piece, which shows test 1's result)
 31 | The final result, RAM: bank n bad | suite n=1..8: doom {long*n/4 gs closer gs} | red | RAM | - | the results page | - | the system tests' final result
 32 | Tests 2-7 failed | suite: doom | red | - | - | the test's result | - | the system tests' final result
@@ -232,7 +233,7 @@ grouping.v16      | code             | show.asm's SKLONG, sk_k, SXLONG and sk_kr
 grouping.v16      | gs.seconds       | 1.0     # the suite's one gap: 1 s (its 0.8 s wait after a note's 0.2; now 1.4)
 grouping.v16      | 20.shape         | dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15 pause*3; suite n=1..8 d=0..7: doom {long*n/4 gs {short*d+1/4 gs} closer gs}    # the suite: a bank's bad bits one item (now each its own, G13)
 grouping.v16      | code             | report.asm: a RAM bank's bad bits one item (rp_grp: its long beeps once, each bit's short, one closer), and every item a round (no four, G13)
-bank1noram.v16    | 21.shape         | dead: doom long g7 short g7 closer15 pause*3    # bank 1 with no RAM as bank 1, D0: 1 long, 1 short (now no short)
+bank1noram.v16    | 21.shape         | dead n=1..3: doom long*n/4 g7 short g7 closer15 pause*3    # bank 1 with no RAM as bank 1, D0: 1 long, 1 short (now no short)
 bank1noram.v16    | code             | show.asm's skf: bank 1 with no RAM through bank 1's bits, as D0 (SG_BANK1NORAM_V16)
 final.v16         | 31.shape         | suite n=1..8: doom long gs {short*n/4 gs} closer gs    # the final result: one long, then each bad bank's number in short (now n long and the closer a bank)
 final.v16         | code             | report.asm: the final's bad banks one item (rp_grp: one long, each bank's number short, one closer: SG_FINAL_V16)
@@ -297,9 +298,9 @@ speaker | a low tone (220 Hz), steady, until SPACE, START or a stick's right | a
 speaker | the codes, the charge, the doom, the notice | each beep at one pitch, about 980 Hz: the lengths are the code | the results (the tables above and below)
 # The dead test's codes (the guide's "The dead test": "On a fault it stays ... plays its code")
 deadcode | The fault | Marker | Long beeps (in fours) | Short beeps (in fours) | Tones
-deadcode | A RAM bank (the first bad one) | none | the bank, {20.dead.n} | its lowest bad bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: {long.hz~440} Hz long, {short.hz~880} Hz short
-deadcode | Bank 1 with no RAM | none | {21.dead.long} | none: the closer follows | the RAM test's
-deadcode | An OS chip (a fault on its row) | {25.dead.marker} blips | {25.dead.rlong/4} | its part, {25.dead.p}: 1 $C000 (an XL/XE's one chip), 2 $D800, 3 $E000, 4 $F000 | the ROM test's, lower: {rlong.hz~330} Hz long, {rshort.hz~660} Hz short
+deadcode | A RAM bank (zero page and the stack: bank 1's) | none | the bank, {20.dead.n} | its lowest bad bit + 1 (D0 = 1, D4 = 4 + 1) | the RAM test's: {long.hz~440} Hz long, {short.hz~880} Hz short
+deadcode | A RAM bank with no bit to name (no RAM there, or unstable) | none | the bank, {21.dead.n} | none: the closer follows | the RAM test's
+deadcode | An OS chip (a fault on its row) | {25.dead.marker} blips | {25.dead.rlong/4} | its part, {25.dead.p}: 1 an XL/XE's one chip (its OS row, or SELF-TEST), 2 $D800, 3 $E000, 4 $F000 | the ROM test's, lower: {rlong.hz~330} Hz long, {rshort.hz~660} Hz short
 deadcode | ANTIC | {28.dead.marker} blips | {28.dead.rlong/4} | {28.dead.rshort/4} | the ROM test's
 deadcode | GTIA | {29.dead.marker} blips | {29.dead.rlong/4} | {29.dead.rshort/4} | the ROM test's
 deadcode | POKEY | {27.dead.marker} blips | {27.dead.rlong/4} | {27.dead.rshort/4} | the ROM test's

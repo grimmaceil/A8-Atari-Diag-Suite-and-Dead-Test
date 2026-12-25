@@ -13,11 +13,14 @@
 ; Two paths, and one question tells them apart, FINDST (store.asm): is there a store? With
 ; one, a line goes into its page (page.asm), which shows as the tests run, and the next
 ; row's test follows; the page's bank then sends the phrases here, a row at a time. With
-; none, each row is tested, shown, said, and then the next is.
+; none, each row is tested, shown, said, and then the next is; bank 1's row plays the round's
+; code before its words (code.asm: no store is no good bank, and nothing remembers another
+; row's fault), and T, SELECT, F or OPTION while any line shows go back to that row (rs_k).
 ;
 ; What is kept, across the banks too:
-;   S   while the line shows, its index; then $80 | r, r the row's result (rows.asm's
-;       RS_*). No stack here: no JSR, IRQs and NMIs off (main.asm's round).
+;   S   while the line shows, its index (under 128; bit 7: SELECT or OPTION down as the look
+;       began, rs_k); then $80 | r, r the row's result (rows.asm's RS_*). No stack here: no
+;       JSR, IRQs and NMIs off (start.asm's round).
 ;   Y   while the line shows, its frames; while the words play the row << 4, the
 ;       pass << 3 (0 the TV, 1 the speaker), the place in the phrase. Free else:
 ;       the row is the bank's own number, so Y is made again from it.
@@ -335,7 +338,7 @@ gt_x
 ;     by the CPU so ANTIC has no part in it: 2.
 ;   - P_TIMER2 fails: 4.
 ; RANDOM and timers 2 and 3+4 all dead is not there: an XL/XE's empty bus.
-; It takes IRQEN, whose key latch keeps a SPACE for the page (page.asm's KEYS): one in it
+; It takes IRQEN, whose key latch keeps a key for the page (page.asm's KEYS: SPACE, T, F): one in it
 ; before, or down when it gets it back, is noted in store 1.
 .macro RT_POKEY
 	bit IRQST
@@ -400,14 +403,11 @@ cp_x	lda #0
 cp_z
 .endm
 
-; KSPACE: SB_KS 0 if the last key is SPACE.
+; KSPACE: the last key, noted (SB_KS).
 .macro KSPACE
 	lda KBCODE
 	and #$3F
-	eor #$21
-	bne ks_x
 	sta.w $0400+SB_KS
-ks_x
 .endm
 
 	icl 'osmac.asm'		; (OSREAD, OSFIND, OSSAME, OSONE)
@@ -683,6 +683,7 @@ rs_f	WAITVC 124
 	asl
 	sta DLISTL
 	txa
+	and #$7F
 	.rept 6
 	lsr
 	.endr
@@ -691,6 +692,9 @@ rs_f	WAITVC 124
 	sta DLISTH
 	WAITLAST RLINE
 	tsx
+	txa
+	and #$7F
+	tax
 	lda rl_c,x
 	sta WSYNC
 	sta COLPF2
@@ -699,7 +703,61 @@ rs_f	WAITVC 124
 	WAITROW [RLINE+1]
 	lda #RC_TEXT
 	sta COLPF2
-	dey
+; rs_k: the code's keys, each frame of the look (row 23 names them, and it is on the screen):
+; the round's code again, which is bank 1's row's: back to that row (its test, its line, the
+; code, its words, and on from there); in that row on to the code at once. Nothing is kept
+; with no store, so: a key is POKEY's own latch, emptied as the look begins (one held then is
+; no press), IRQST read as POKEY's own eight times (bit 6 low, 7, 5 and 4 high: an empty bus
+; isn't) and T or F; SELECT or OPTION counts once neither was down in the look's first 16
+; frames (S bit 7: one held or chattering, or a bus with no GTIA on it, never does). No stick:
+; nothing here knows whether the PIA answers.
+	cpy #LOOK
+	bne rk_1
+	lda #0
+	sta IRQEN
+	lda #$40
+	sta IRQEN
+rk_1	lda CONSOL
+	and #6
+	eor #6
+	beq rk_k
+	tsx
+	cpy #LOOK-15
+	bcc rk_2
+	txa
+	ora #$80
+	tax
+	txs
+	bne rk_n		; (always)
+rk_2	txa
+	bpl rk_go
+rk_k	bit IRQST
+	bvs rk_n
+	ldx #8
+rk_3	lda IRQST
+	and #$F0
+	cmp #$B0
+	bne rk_n
+	dex
+	bne rk_3
+	stx IRQEN		; (the latch emptied: once a press)
+	lda #$40
+	sta IRQEN
+	lda KBCODE
+	and #$3F
+	cmp #$2D
+	beq rk_go
+	cmp #$38
+	bne rk_n
+rk_go
+	.if ROW=ROW_B1
+	jmp rs_x
+	.else
+	ldx #ROWB+ROW_B1
+	lda #RA_TEST
+	jmp XBANK
+	.endif
+rk_n	dey
 	beq rs_x
 	jmp rs_f
 
@@ -728,12 +786,44 @@ rs_w	lda #0
 	bne rs_w
 	.endif
 rs_x	tsx			; shown: r for the words, in part 0
+	txa
+	and #$7F
+	tax
+	.if ROW=ROW_B1		; and before them the round's code, bank 1's: Y its count of short beeps,
+	.if PART		; the lowest bad bit + 1 (the index is the mask, less this part's first;
+	clc			; in part 0 the lines after the masks have no bit), none with every bit
+	adc #[PART=1]*RP_1+[PART=2]*RP_2+[PART=3]*RP_3	; or no bit bad
+	.else
+	cmp #RP_1
+	bcc *+4
+	lda #0
+	.endif
+	ldy #0
+	cmp #0
+	beq rs_c
+	cmp #$FF
+	beq rs_c
+	iny
+	lsr
+	bcc *-2
+rs_c	tya
+	asl
+	asl
+	asl
+	asl
+	tay
+	.endif
 	lda rl_r,x
 	ora #$80
 	tax
 	txs
+	.if ROW=ROW_B1
+	ldx #TONEBK		; (code.asm: A 0 is bank 1's code; back by RA_SAY)
+	lda #0
+	.else
 	ldx #ROWB+ROW
 	lda #RA_SAY
+	.endif
 	jmp XBANK
 
 ; On to the next row, or after the last round again.

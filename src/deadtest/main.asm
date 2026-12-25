@@ -4,7 +4,7 @@
 ; dead test is another program: start.asm, then the page's banks.)
 ; The font (tools/mkfont.py: characters 0-63, our own) sits at FONTAT; code and data stay
 ; below $BF00 and, but for what follows the font, below it.
-STANDALONE = 1			; (kinds.asm's and skind.asm's codes)
+STANDALONE = 1
 	icl '../common/hw.asm'
 ; The signals (src/common/signals.txt, tools/mksignals.py, made before
 ; anything is assembled): the tone tables' macros.

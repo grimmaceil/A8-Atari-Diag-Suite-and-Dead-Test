@@ -54,8 +54,10 @@ PICTURE   | both    | 21   | PICTURE   | T7       |           |       | PICTURE 
 # WORKING, DONE: the [lines] of row 1, 22 and 23 while a line of the screen has no
 # result (a test's own question or keys where none is named), and of 22 and 23 after.
 # A part's name after CAN'T TEST shows on the dead test and the menu alone.
+# The dead test's TONES is its fault's code again: only on a page with a fault (a good one
+# has no code, and its T and F do nothing: no row 23).
 # SYM | TITLE           | KEY | WORKING         | DONE
-DEAD  | DEAD TEST V{}   |     | TESTING GO TONES | GO TONES
+DEAD  | DEAD TEST V{}   |     | TESTING GO      | GO TONES
 MENU  | MENU            |     | NOTALL RUN PICK | RUN PICK
 RAM   | RAM TEST        | 0   | TESTING SKIP    | GO TONES
 T1    | TEST 1: ROM     | 1   | TESTING SKIP    | GO TONES

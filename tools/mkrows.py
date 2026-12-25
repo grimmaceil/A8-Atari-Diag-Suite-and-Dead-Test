@@ -225,7 +225,7 @@ def page(machine, results, screen='DEAD'):
     store = screen != 'DEAD' or len(has) in (0, len(mine))
     verdict, *keys = s['work'] if len(has) < len(mine) else ['', *s['done']]
     if not store:
-        verdict = 'NORAM'
+        verdict, keys = 'NORAM', s['done']
     elif verdict != 'TESTING':
         verdict = 'CART' if own == 'BAD' else 'MANY' if many else 'FAULT' if bad else verdict or (
             'NOTALL' if own or any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
@@ -242,7 +242,8 @@ def page(machine, results, screen='DEAD'):
             out[line] = out[line].ljust(39) + k
     stop = next((n for n in ('BANK 1', 'ZERO PAGE', 'STACK') if n in bad), None) if store else 'BANK 1'
     for i, k in enumerate(keys):
-        out[22 + i] = ln['NOGO'].format(stop) if k == 'GO' and stop and screen == 'DEAD' else ln[k]
+        if screen != 'DEAD' or k != 'TONES' or bad or not store:       # (its code's keys: a fault's page alone)
+            out[22 + i] = ln['NOGO'].format(stop) if k == 'GO' and stop and screen == 'DEAD' else ln[k]
     return out
 
 

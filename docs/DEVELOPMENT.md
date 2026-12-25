@@ -405,11 +405,12 @@ bank good for the page each row is tested, shown in its place and said by itself
 | 23 | the XL/XE's OS row's test (`xosbank.asm`, `XOSBK`) |
 | 24-28 | the RAM rows' test (`ramrow.asm`, `RAMBK` + where the results are: bank 1, 2, 3, nowhere; the last finds that) |
 | 29-43 | the RAM rows' other lines (`row.asm` with `PART` 1 to 3, `ROWX`, three banks a row) |
-| 44-46 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each), the last that test 1's own CRC32 check covers (`DEADCODE`) |
-| 47-85 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
-| 86 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
-| 87 | the suite's test 7 bank (`SYSCBK`) |
-| 88-127 | free (40) |
+| 44-46 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each) |
+| 47 | the fault's code (`code.asm`, `TONEBK`), the last that test 1's own CRC32 check covers (`DEADCODE`) |
+| 48-86 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
+| 87 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
+| 88 | the suite's test 7 bank (`SYSCBK`) |
+| 89-127 | free (39) |
 
 The numbers are the build's (`build/ridbanks.asm`): every check reads them there, never from
 this table. Every dead bank has the entries `$A000` (cold), `$A003` (from `XBANK`, the tail's
@@ -457,13 +458,49 @@ go by: the CPU counts, and ANTIC draws the page, in one colour, where it can.
 Then the page goes out on the serial console, a line a row, once a round.
 
 **The words.** All good: "dead test pass" on the TV, then on the console speaker, then what is
-left of 15 s. Anything else: a look at the page (3 s; the fault's code goes before it, Task 7), "check
+left of 15 s. Anything else: a look at the page (3 s), the fault's code, "check
 the power supply" where the faults are many, then every row in the page's order, pass or fail, the RAM's
 too, each on the TV and then on the speaker, the page up for 1 s between two. (ANTIC's DMA is off while a word
 plays: it would make the samples come unevenly.) With POKEY out, on the speaker alone. Then the
 next round, from the chips up, so a fault that comes and goes is seen. Measured, 400/800 and XL/XE: all
-good 15.1 and 15.2 s (`--cycles`); one part bad, POKEY, 53 and 48 s in the plain simulator, whose tests are 2.4 s too quick; no RAM 80 and
-73 s.
+good 15.1 and 15.2 s (`--cycles`); one part bad, POKEY, 62 s on an XL/XE with its code's 13 s (the plain simulator's 60.5 and its
+tests' 2.4 s it is too quick by; a code is 8% short there); no RAM 87 and 80 s.
+
+**The code** (`code.asm`, one bank, `TONEBK`; the one-page plan's Task 7). A round with a fault plays the code of
+the verdict's row, the first bad one, once, between the page's first look and the words: doom, a chip's marker, the long beeps
+(where), the short ones (what), the closer, as `signals.txt`'s rows 20 to 29 have them and as the suite plays its
+own. A RAM row's is its bank's, with the lowest bad bit + 1 short (page zero's and the stack's are bank 1's); with no bit
+to name (NO RAM, UNSTABLE) no short at all (row 21). An OS row's short beeps are its chip (1 an XL/XE's, its SELF-TEST row too,
+2 $D800, 3 $E000, 4 $F000). Many faults: the first bad row's all the same.
+
+- **Both outputs at once, by the CPU's count.** POKEY's voice 1 is turned on at the note's AUDF, and the same loop
+  moves the console speaker at the note's pitch, half a period high and half low (`CTONE`); the border flashes
+  (`redflash`) with each beep and is the fault's red between. No timer, no frame, no line sync: with POKEY out it
+  plays on the speaker, with GTIA out on POKEY, with ANTIC out on both. The screen is off all through, as for the
+  words, so ANTIC takes its refresh alone, 9 cycles of a line's 114, and the waits count the other 105
+  (`HALF`, `QUIET`). Cycle by cycle (`op-code-b1-cycles`, `-b2-cycles`) a note's length and the speaker's pitch are
+  the file's own; with no ANTIC at all nothing is taken, and a code is 8% short and its speaker's pitch that much high.
+- **Nothing written by hand.** `mksignals.py`'s `codeseq` expands each code's row and makes the kinds of notes (an
+  element with the quiet after it: a `CNOTE` line each, a block of code a kind: its pitch and length are
+  immediates, as A and X are all the loop has) and the codes as strings of kinds: a code's own start (`cs_pre`, 16
+  bytes a code) and the end that the count of short beeps picks (`cs_wt`, `cs_wh`). The bank is entered with A the
+  code (`CD_*`) and Y the count in its high four bits; Y's low four bits count the notes of the start, and from $90
+  on Y is the place in the end's string. S is never touched.
+- **The keys in it.** After each note and its quiet the bank goes to the page's (`PA_NOTE`), whose `KEYS` looks
+  and comes back, the code in S: so a way on, or the code's own keys, act within a note (2.6 s at the most, the
+  closer and its quiet). Inside a note `NOTEK` notes them, every period, and every 8 ms of quiet.
+- **Again: T or SELECT, F or OPTION** (row 23). The player gives the tones and the flash together, so both
+  keys start the same thing: the code from its start, then the phrases from the first. A console key is let go
+  first (256 reads running, 11 ms), so one press is one code; one still down after a second counts no more
+  until it is let go, and what its hold noted is dropped then (`V_EAT`). T and F are POKEY's latch, as SPACE;
+  POKEY's row notes the key itself now (`SB_KS`: its code). A good page has no code: its keys do nothing, and row 23
+  is not on it (`rows.txt`, `[screens]`), nor while the tests run. No stick: row 23 names none.
+- **No store.** Nothing remembers a row's fault, and no bank is good: the round's code is bank 1's, by its own row's
+  result, between that row's look and its words (`row.asm`'s `rs_x`). While any row's line shows (row 23 is on the
+  screen then) T, F, SELECT or OPTION go back to bank 1's row: its test, its line, the code, its words, and on
+  from there (`rs_k`). With nothing to keep a look in: a key is POKEY's latch, emptied as the look begins and read
+  only where IRQST reads as POKEY's own (bits 7, 5 and 4 high, eight reads); SELECT and OPTION count once neither was
+  down in the look's first 16 frames (S bit 7, the line's index being under 128). Not while a word plays.
 
 **On to the suite.** SPACE, START or a stick's right, at any moment of the round: one taken in the
 tests acts when they are over and the page is judged. Never with bank 1, page zero or the stack bad: row 22 then says `NO GO ON: BANK 1 BAD`
@@ -471,11 +508,11 @@ tests acts when they are over and the page is judged. Never with bank 1, page ze
 console keys by `P_GTIA`, the sticks with the PIA good), and only once it has been seen let go at
 16 looks running (0.27 s): a key held or chattering is never a press; one held from power-on and then let go is one.
 
-- **START and the sticks** are looked at everywhere (`NOTEK`, `store.asm`: 25 cycles), 35 ms apart at most, and what was down is kept in store 1 (`SB_KC`, `SB_K1`, `SB_K2`: $FF, 0 once down;
-  a look only writes, so a bit of bank 1 that slips for a moment is no press)
+- **The console keys and the sticks' right** are looked at everywhere (`NOTEK`, `store.asm`: 27 cycles), 35 ms apart at most, and what was down is kept in store 1 (`SB_KC`: 1 START, 2
+  SELECT, 4 OPTION, as the last look with one down had them; `SB_K1`, `SB_K2`: 0 once down; $FF none. A look only writes, and each value is seven bits from $FF, so a bit of bank 1 that slips for a moment is no press)
   until it goes on: in every long loop of the rows' tests, after each byte of the serial page, each frame of a look (`KEYS`), and in a word at each page's
   and each hold's end (`speak.asm`).
-- **SPACE** is POKEY's own latch (IRQST bit 6), on since the round's start; POKEY's row, which needs IRQEN, notes one before and after it (`SB_KS`).
+- **SPACE** (and T and F: the code) is POKEY's own latch (IRQST bit 6), on since the round's start; POKEY's row, which needs IRQEN, notes the key before and after it (`SB_KS`).
 - **Before there is a store** (the warning, `RFIND`, which writes over all the RAM) START and right are the D flag (`NOTED`), so no ADC or SBC there but
   of one figure. It can't say which, so it acts once the console keys and both sticks count: with GTIA or the PIA bad, or one of
   them held, a tap in that first 0.6 s (or in the 0.75 s of the warning) is lost.
@@ -576,14 +613,11 @@ dead is NOT THERE too: an XL/XE's bus reads $FF. The wording is `mkromid.py`'s `
 can't be seen: nothing in the machine reads it back.
 
 **The 8K standalone** (`carts/diag-deadtest.car`/`.rom`, CAR type 1; `mkcar.py --std8k`):
-`main.asm` with `stageb.asm`, `show.asm`, `frame.asm`, `framemac.asm`, `lineshow.asm`, `screen0.asm` and `text.txt` (`mkdtext.py`),
+`main.asm` with `stageb.asm`, `show.asm` (its tune and its codes' positions, v0.16's: what `kinds.asm` and `skind.asm` held is in it,
+without the 8 Mbit's branches), `frame.asm`, `framemac.asm`, `lineshow.asm`, `screen0.asm` and `text.txt` (`mkdtext.py`),
 its own older program, byte for byte as it was (`static_standalone_masked`) until the one-page plan's Task 9. Its
 RAM test keeps its results with no RAM: S bank 3's bad bits, DDRA bank 1's, DDRB bank 2's, PACTL and
 PBCTL bit 0 page zero and the stack bad. No words, no chips' rows, no hand-over.
-
-**The tones' code** (`skind.asm`, `kinds.asm`, `spkf.asm`, `spkbank.asm`, `spkbank2.asm`) is
-the speaker's and the codes' of the test before this one, in no image: the one-page plan's
-Task 7 takes from it what the page's code needs (ruling OP-27). `page.asm`'s `pg_say` has the place.
 
 #### The page's rows (row.asm)
 
@@ -3318,8 +3352,8 @@ runs it before anything is assembled (`signals()`: from `main()`, and
 from `mads()`, so a tool that assembles through `build.py`, as
 `disktest.py` does, has it too); a row it can't read stops the build,
 with the line and why, and so do a guide table that differs from the
-file's, a G2 clash on no list and a dead-test code past 31 positions
-(below).
+file's, a G2 clash on no list, a code of the 8K standalone past its 31
+positions and one the 8 Mbit dead test's strings can't hold (below).
 
 **Its form.** Sections in brackets, one row a line; `#` and a blank start
 a comment (an RGB value's `#` has none after it); `-` is "none". Lengths
@@ -3369,12 +3403,11 @@ lines, 16.3 ms).
   order (`long*n`, `short*d+1`; `short*d+1/4`, in fours, G5: `g3`'s quiet
   after each fourth note with more after it); a gap's name, the quiet
   after the note before it in its place; `+0.8`, that much more quiet (the suite's
-  `WAITMS 800` after a bad image's long beep, row 24); `pause`, the dead
-  test's silent position.
-  `dead: ...; suite: ...` where the dead test (`show.asm`) and the suite
+  `WAITMS 800` after a bad image's long beep, row 24); `pause`, the 8K
+  standalone's silent position (its alternates' shapes).
+  `dead: ...; suite: ...` where the dead test (`code.asm`) and the suite
   (`report.asm`) play it differently, a program's parameters before its
-  colon (`dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15
-  pause*3`).
+  colon (`dead n=1..3 d=0..7: doom long*n/4 g7 short*d+1/4 g7 closer15`).
   `(...)` is a sound no table makes yet (the chirp, the typing, the pews,
   the too-little-RAM and sector tones), `-` silence. `{...}` says how a
   program plays several faults of the row together (G2 tries them): what
@@ -3424,36 +3457,35 @@ lines, 16.3 ms).
 **What it makes.**
 - `build/signals.asm`: the tone tables as MADS macros, which
   `report.asm` (`tt_frq SG_TT_FRQ`, and `tt_col`, `tt_len`, `tt_gap`)
-  and `show.asm` (`sk_frq`, `sk_ctl`, `sk_col`, `sk_lnl`/`sk_lnh`,
-  `sk_gpl`/`sk_gph`, `sp_gq`, the speaker's `SG_SPKK` lines and
-  `SG_SPK_PAUSE`) include, and `SG_TT_HOLD` and `SG_TT_HOLDE`, the first
+  includes, and `SG_TT_HOLD` and `SG_TT_HOLDE`, the first
   of the suite's kinds whose quiet keeps its colour and the one past the
   last (one run: `tone` compares the kind with them), and `SG_SU_G3L` and
   `SG_SU_GSL`, `run`'s quiet beyond a note's own (scan lines: `g3`'s and
   `gs`'s units less `g1`'s, x 256); none of them is written by hand. Which
-  elements each program's table holds, in the order its code numbers the
+  elements the suite's table holds, in the order its code numbers the
   kinds, and which only under `RPSYS`, `RPNOTE` or `RPMARK` (each with
-  the ones before it), is the layout,
-  `mksignals.py`'s `SUITE` and `DEAD`; each program's first table macro
-  checks the code's `T_*` numbers against it (`.error`). A layout's
-  `ELEMENT/GAP` is a kind of its own: that element with that gap after
-  it (`long/g7`, `short/g3`: the dead test's gap kinds, the signals' Task
-  15; made after the codes are expanded, so a shape names notes and gaps,
-  never these). `DEAD` is v0.16's 14 kinds, `DEAD_STD`, then the
-  marker's two and the six gap kinds. The speaker's
-  lines jump to `sq_t<AUDF>`, the tone block `show.asm` keeps for each
-  speaker pitch (`sq_t149 SPKTONE 149`): a pitch with no block stops the
-  build. The dead test's lengths are the joined timer's counts at the
-  note's clock (units x 1042 - 1 at 64 kHz, x 256 - 1 at 15 kHz), its
-  gaps at 15 kHz (units x 256 - 1, none 0), the speaker's quiet half
-  units. The 8K standalone's tables (`SG_STD_*`, `show.asm` under `.ifdef
-  STANDALONE`) are made from the file too, with the alternates it always
+  the ones before it), is the layout, `mksignals.py`'s `SUITE`; the first
+  table macro checks the code's `T_*` numbers against it (`.error`).
+  The 8 Mbit dead test's codes (`code.asm`; [the dead test](#the-dead-test),
+  "The code") have no layout by hand: `codeseq` expands each code's
+  `[codes]` row (`CODES`: its name, its row, the parameters that are its
+  own) and numbers the kinds of notes it meets, an element with the quiet
+  after it, each a `CNOTE` line in `SG_CODE_NOTES` (AUDF, AUDCTL's bit 0,
+  the speaker's Hz, the note's and the quiet's units); the codes are
+  strings of those numbers, `SG_CODE_PRE` (a code's start, 16 bytes),
+  `SG_CODE_WT` and `SG_CODE_WH` (the ends, by the count of short beeps);
+  `CD_<code>` and `CM_<chip>` name them for `page.asm`, `SG_CODE_FLASH`
+  is the beeps' one flash. A code with more notes than a string holds
+  stops the build.
+  The 8K standalone's tables (`SG_STD_*`, `show.asm`) are made from the
+  file too, with the alternates it always
   takes, `mksignals.py`'s `STANDALONE`: `closer.v16`, `doomgap.v16`,
   `passbeep.v16`, `chipcodes.v16`, `grouping.v16` and `bank1noram.v16`
   (no room for the longer closer's code or the new codes), in
-  `DEAD_STD`'s table, every note and gap at 64 kHz (x 1042 - 1, as its
-  `TIMERX` counts), its flags `SG_STD_<NAME>_V16` (`show.asm` takes
-  v0.16's code by them); no table is written by hand anywhere now. `hw.asm`'s `F_*` names stay for the code that
+  `DEAD_STD`'s table (its first macro checks `show.asm`'s `T_*`), every
+  note and gap at 64 kHz (x 1042 - 1, as its
+  `TIMERX` counts), its flags `SG_STD_<NAME>_V16` (all 1: `show.asm` is
+  v0.16's code and stops the build otherwise); no table is written by hand anywhere now. `hw.asm`'s `F_*` names stay for the code that
   plays a tone itself (`boot.asm`, the disk loader, the keyboard test's
   click). `defs.asm` includes the file (`report.asm` takes its macros
   from there), so every part of a one-load image sees the alternates'
@@ -3461,11 +3493,11 @@ lines, 16.3 ms).
 - `build/signals.json`: the elements, the gaps, the colours, and every
   code expanded for each program and parameter value: its notes,
   `[Hz, s, quiet after it]` (POKEY's), the speaker's (the dead test's
-  speaker loop at its pitches; the suite's at its one pitch, about 981
-  Hz), and the dead test's positions (its notes and pauses, Y bits 1-5);
+  at its pitches, with POKEY's; the suite's at its one pitch, about 981
+  Hz), and a dead-test code's count of notes and pauses (`positions`);
   with the file's md5, the alternates this build takes (`taken`) and the
-  file's (`alternates`), the tables' layout (`tables`: each kind's
-  element and condition, `SUITE` and `DEAD`), and the 8K standalone's
+  file's (`alternates`), the suite's table's layout (`tables`: each kind's
+  element and condition), and the 8K standalone's
   elements with its alternates (`standalone`).
 - The checks' expectations, by way of the JSON: `carttest.py`'s
   `sig_notes(code, prog, **params)` (`sig_notes(20, 'dead', n=2, d=4)`;
@@ -3540,11 +3572,12 @@ runs both, `deadtest.py --static` too).
   only the marker tells them apart; `MARKER`'s tune, `marker`, two notes
   since the signals' Task 15); "n passed" against the notice; doom's
   last note and a long beep against two longs.
-- The positions: every dead-test code within 31 tune positions (Y bits
-  1-5, notes and pauses: `skind`); the longest is printed (18: bank 3,
-  D7, and GTIA's). And every note a dead-test code plays has its kind in
-  `DEAD`'s table, its element with its quiet (the gaps are kinds: a code
-  that wants a gap no kind has stops the build).
+- The positions: every code of the 8K standalone (the file with its
+  alternates) within its 31 tune positions (Y bits 1-5, notes and pauses:
+  `show.asm`'s `skind`); the longest is printed (18: bank 3, D7). And every
+  note it plays has its kind in `DEAD_STD`'s table, its element with its
+  quiet. (The 8 Mbit's player has no positions: its strings are checked as
+  they are made.)
 
 **The alternates** (`[alternates]`; the signals' Task 14b).
 - `python tools/build.py --signals v16 --nodeploy` takes every one,
@@ -3555,14 +3588,13 @@ runs both, `deadtest.py --static` too).
 - `build/signals.asm` holds this build's tables and flags,
   `SG_<NAME>_V16 = 0|1` for every alternate, and under `.ifdef SG_ALT`
   every alternate's. A table-only alternate changes the tables alone;
-  one that changes code keeps both ways under its flag: `closer.v16`'s
-  speaker tone block (`sq_t144` in `sq_t149`'s place, `show.asm`) and
+  one that changes code keeps both ways under its flag:
   `notcomplete.v16`'s chirp (`defs.asm`'s `NOTICE`, its other way, also
   `NONOTE`'s now: `partial` plays `NOTICE` in every image; `report.asm`
   leaves the notice's kinds out, no `RPNOTE`; `note_report` prints the
-  chirp everywhere); the dead test's codes (`show.asm`'s `V16_CHIP`,
-  `V16_GROUP`, `V16_NORAM`: `skr`, `SKLONG`, `sk_k`, `SXLONG`, `sk_kr`,
-  `skf` keep v0.16's code under them, byte for byte the standalone's).
+  chirp everywhere). The 8 Mbit dead test's codes follow the tables with
+  no code of their own (its strings are made from the shapes taken); the
+  standalone's `show.asm` is v0.16's code alone.
 - **The rot check:** every build assembles the
   cartridge's banks 1 and 0 with `SG_ALT` (`build.py`'s `rot()`, into
   `build/scratch/v16-cart8m-sysa` and `v16-cart8m-ram`:
@@ -3687,7 +3719,7 @@ These came from the author's direction over the sessions:
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
-| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `start.asm` (each round's start), `rows.txt` (every screen's table), `row.asm` (a row's bank), `ramrow.asm`, `xosbank.asm` and `osmac.asm` (the RAM's and the OS's tests), `store.asm`, `page.asm`, `waits.asm` (the frame's waits), `console.asm` (the serial console's macros), `wordbank.asm` and `speak.asm` (the word banks), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_GTIA`, `P_PIAF` ...: the suite's `piachk`, `chipchk` and boot use it too), `font.txt`, `words/` (each word's recording, `.wav`, and its bytes, `.bin`; `words.txt`); the 8K standalone alone: `main.asm`, `stageb.asm`, `show.asm`, `frame.asm`, `framemac.asm`, `lineshow.asm`, `screen0.asm`, `text.txt`; in no image until the tones' task: `spkbank.asm`, `spkbank2.asm`, `spkf.asm`, `skind.asm` (`kinds.asm`: the standalone's too); made by `mkromid.py`: `ostab.asm`, `crc8tab.asm`, `romtext.txt` |
+| `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `start.asm` (each round's start), `rows.txt` (every screen's table), `row.asm` (a row's bank), `ramrow.asm`, `xosbank.asm` and `osmac.asm` (the RAM's and the OS's tests), `store.asm`, `page.asm`, `waits.asm` (the frame's waits), `console.asm` (the serial console's macros), `wordbank.asm` and `speak.asm` (the word banks), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_GTIA`, `P_PIAF` ...: the suite's `piachk`, `chipchk` and boot use it too), `font.txt`, `words/` (each word's recording, `.wav`, and its bytes, `.bin`; `words.txt`); `code.asm` (the fault's code); the 8K standalone alone: `main.asm`, `stageb.asm`, `show.asm`, `frame.asm`, `framemac.asm`, `lineshow.asm`, `screen0.asm`, `text.txt`; made by `mkromid.py`: `ostab.asm`, `crc8tab.asm`, `romtext.txt` |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |
 | `src/common/roms.txt` | the ROM list: every ROM the programs name (see [The ROM list](#the-rom-list)) |
 | `src/common/signals.txt` | the signals: every sound and colour, and every code, one row each; the tone tables and the checks' expectations are made from it (see [The signals file](#the-signals-file)) |
