@@ -185,6 +185,7 @@ ph_dig	cmp #10
 ph_num	adc #$10		; screen code of '0'
 	jmp putc
 
+	.ifndef S2B		; (the 8K RAM tape's program prints hex alone)
 ; putdec: DVAL as decimal, no leading zeros.
 putdec	lda #1
 	sta LEAD
@@ -222,6 +223,7 @@ pd_next	inx
 
 pow10lo	.byte <10000,<1000,<100,<10,<1
 pow10hi	.byte >10000,>1000,>100,>10,>1
+	.endif
 	.endif
 
 

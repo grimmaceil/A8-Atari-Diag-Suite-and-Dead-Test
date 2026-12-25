@@ -80,8 +80,8 @@ fails it as stuck.
 
 **Let go of a key once it has acted.** After a press is taken the
 diagnostic waits for the key, console key or stick to be let go before it
-shows the next screen. It waits about eight seconds at most (under six
-with the screen off; since v0.16.29; before, for ever, so a key
+shows the next screen. It waits about eight seconds at most (seven
+with the screen off, up to eleven with ANTIC out; since v0.16.29; before, for ever, so a key
 that stuck, or a chip that died, in the middle of a run stopped
 everything). An input still down then is taken for stuck: you get the
 same friendly warning as at the start (three "pew" beeps, the border
@@ -1809,7 +1809,7 @@ unreadable or the screen is switched off:
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
 | ![](img/color-orange.png) | bright orange flash | `#C06A22` | the 8 Mbit dead test, at each round's start, with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down)) |
 | ![](img/color-white.png) | white flash | `#F2EAF7` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way)) |
-| ![](img/color-black.png) | black | `#000000` | the short gap between two flashes, and the moment after you answer a question |
+| ![](img/color-black.png) | black | `#000000` | the short gap between two flashes |
 | ![](img/color-text.png) | light grey on black | `#CBC3D0` | the text screens |
 
 <!-- /signals: colours -->

@@ -16,10 +16,10 @@ ret
 .endm
 
 ; WAITMS ms: busy-wait about that many milliseconds. Clobbers A/X/Y.
-; delay counts X + 256*Y scan lines, two at a time.
+; delay counts X + 256*Y scan lines, two at a time: an even count (the inner brackets: MADS takes a/b*c as a/(b*c)).
 .macro WAITMS
-	ldx #<[:1*157/20*2]
-	ldy #>[:1*157/20*2]
+	ldx #<[[:1*157/20]*2]
+	ldy #>[[:1*157/20]*2]
 	NCALL RET2, delay
 .endm
 

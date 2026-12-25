@@ -159,6 +159,22 @@ T_A, T_AXL = round(4 + SA16, 3), round(4 + SA16XL, 3)
 # helper: INOK $D7, NOCLK $EC)
 T_HO, T_SUM, T_SUMXE = 17.44, 34, 66
 SUITEPEEK = ['--bss', '0x0800', '--peek', '40-EC']
+BUILD = carttest.BUILD
+
+
+def suitestart():
+    """--carpoke's bytes that start the cartridge in its suite, no dead test before it: bank 0's start
+    vector to a stub in its fill at $BF00: INSTAT $0F, as the dead test leaves it on a good
+    machine, then the tail's way to bank 0; and the bank's sum."""
+    if not (BUILD / 'diag-cart-8mbit.bin').exists():
+        return ''
+    b = (BUILD / 'diag-cart-8mbit.bin').read_bytes()[:0x2000]
+    new = {0xBF00 + i: v for i, v in enumerate((0xA9, 0x0F, 0x8D, 0xCE, 0x08, 0x4C, 0xE0, 0xBF))} | {0xBFFE: 0, 0xBFFF: 0xBF}
+    n = (b[0x1FEE] | b[0x1FEF] << 8) + sum(v - b[a - 0xA000] for a, v in new.items())
+    return ','.join(f'0:{a:04X}={v:02X}' for a, v in {**new, 0xBFEE: n & 255, 0xBFEF: n >> 8 & 255}.items())
+
+
+SUITE = ['--carpoke', suitestart()]
 # The flow-first plan's Task 18 (every test ends by an input the fault
 # leaves; NOT TESTED; tests 2-6 with no frame clock): its walks, measured on
 # its build (the presses after test 1's result, up from about 116 s on the
@@ -273,7 +289,6 @@ def presses(at, want):
     s1 = round(at + 3 + notes_span(want))
     return s1, s1 + 7, s1 + 10
 
-BUILD = carttest.BUILD
 
 
 def deadbk():
@@ -3773,33 +3788,31 @@ CHECKS = {
                                 [handed(12, 12.1), suitebss(40, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
     # Ruling T9b-1 (2026-12-21), and FW-1 on it: every wait for release is
-    # bounded, at 8 s (5.6 s here: the simulator steals no DMA cycles). An
+    # bounded, at 8 s (7.4 s here: the simulator steals no DMA cycles). An
     # input that goes down after the boot's sample and stays (stuck): its
     # press is taken, and report.asm's waitrel, at its time-out, drops only
     # the group that is down, names it alone (wrdrop.asm: START, INOK $0D;
     # a key, $86; stick 1's right, INSTAT $4B, stick 2 still read, INOK 7)
-    # and plays the friendly warning (three pews, AUDC1 $AA). From 40 s,
-    # at the RAM summary (up from 33 s, its three codes to 50.5 s; bank 0:
-    # its waitrel is test 2's bank's, by the stub in low RAM): test 1's page
-    # by 48 s. BASE: START and SPACE held the wait for good (the summary
-    # still up, INOK 7); the stick, a new press only, went on with nothing
-    # dropped. -t1: START from 80 s, at test 1's result (bank 1's own
-    # waitrel): the menu by 88 s (BASE: the result for good).
+    # and plays the friendly warning (three pews, AUDC1 $AA, no orange).
+    # The suite with no dead test before it (SUITE): from 18 s, at the RAM
+    # summary (15.5-37 s; bank 0: its waitrel is test 2's bank's, by the
+    # stub in low RAM), the pews from 24 s, test 1's page by 28 s. BASE:
+    # START and SPACE held the wait for good; the stick, a new press only,
+    # went on with nothing dropped. -t1: START from 56 s, at test 1's result
+    # (bank 1's own waitrel): the menu by 67 s (BASE: the result for good).
     # wr-held-3s: START held 3 s there and let go: nothing dropped (INOK 7),
     # no warning (the wave's first build dropped it at 1.3 s); wr-held-9s:
     # dropped, warned, named alone
-    **{f'wr-stuck-{k}': ('diag-cart-8mbit.car', SUITEPEEK + a,
-                         [ever('#1#roms#', 48), ('ev', 40, 48, 0xD201, 0xAA, 'min', 3), suitebss(52, v)])
-       for k, a, v in (('start', GO8M + ['--con', 'START:40:999'], {'INOK': 0x0D}),
-                       ('key', ['--kb', f'{GO8M_KEY},21:40:999'], {'INOK': 0x86}),
-                       ('stick', GO8M + ['--joy', 'RIGHT:40:999'], {'INOK': 0x07, 'INSTAT': 0x4B}))},
-    'wr-stuck-start-t1': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'START:80:999'],
-                          [ever('#menu#', 88), ('ev', 80, 88, 0xD201, 0xAA, 'min', 3),
-                           suitebss(92, {'INOK': 0x0D})]),
-    'wr-held-3s': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'START:40:3'],
-                   [ever('#1#roms#', 45), ('ev', 40, 52, 0xD201, 0xAA, 'max', 0), suitebss(52, {'INOK': 0x07})]),
-    'wr-held-9s': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'SELECT:40:9'],
-                   [('ev', 40, 48, 0xD201, 0xAA, 'min', 3), suitebss(52, {'INOK': 0x15, 'INSTAT': 0x0F})]),
+    **{f'wr-{k}': ('diag-cart-8mbit.car', SUITEPEEK + SUITE + a,
+                   [ever(page, by), ('ev', by - 10, by - 4, 0xD201, 0xAA, 'max', 0), ('ev', by - 4, by, 0xD201, 0xAA, *pews),
+                    ('ev', 0, by + 4, 0xD01A, 0x28, 'max', 0), suitebss(by + 4, v)])
+       for k, a, page, by, pews, v in (
+           ('stuck-start', ['--con', 'START:18:999'], '#1#roms#', 28, ('min', 3), {'INOK': 0x0D}),
+           ('stuck-key', ['--kb', '21:18:999'], '#1#roms#', 28, ('min', 3), {'INOK': 0x86}),
+           ('stuck-stick', ['--joy', 'RIGHT:18:999'], '#1#roms#', 28, ('min', 3), {'INOK': 0x07, 'INSTAT': 0x4B}),
+           ('stuck-start-t1', ['--con', 'START:56:999'], '#menu#', 67, ('min', 3), {'INOK': 0x0D}),
+           ('held-3s', ['--con', 'START:18:3'], '#1#roms#', 28, ('max', 0), {'INOK': 0x07}),
+           ('held-9s', ['--con', 'SELECT:18:9'], '#summary#', 28, ('min', 3), {'INOK': 0x15, 'INSTAT': 0x0F}))},
     # Ruling FR-2: test 4 always reads the triggers. Fire on stick 1 held
     # from power-on: the dead test's pass goes on by GO8M's key, the suite's
     # start test names it (row 21 HELD: FIRE) and drops nothing; SPACE to
@@ -6803,8 +6816,8 @@ def op_suite_text(screens, events, out):
 def op_suite_rows(screens, events, out):
     """The colours on the picture: the menu's 24 lines, each row OK, neither and BAD in turn, in
     each wait of the suite (delay, vsync, waitrel with START held), the 6502 with ANTIC's cycles: the
-    background of every scan line of every row is its result's, black where none. delay's looks at
-    the keys come below the rows, so they cost no line; waitrel's own may leave a row's first 4."""
+    background of every scan line of every row is its result's, black where none: every look at the
+    keys comes below the rows. (Not hold's own, ten a second: up to 6 lines of one row for a frame, now and then.)"""
     miss = []
     for machine, bank in (('400/800', 'sysa'), ('XL/XE', 'sysb')):
         for turn in range(3):
@@ -6816,8 +6829,8 @@ def op_suite_rows(screens, events, out):
                 if kinds[(i + turn) % 3]:
                     res[x['sym']] = kinds[(i + turn) % 3][0]
             _, cols = r.draw('MENU', res)
-            r.put(INOK=2)
-            for wait, slack in (('DELAY', 0), ('VSYNC', 0), ('WAITREL', 4)):
+            r.put(INOK=7)
+            for wait in ('DELAY', 'VSYNC', 'WAITREL'):
                 r.log.clear()
                 r.hw.presses = [(0, 1 << 40, 'CON', 1)] if wait == 'WAITREL' else []
                 first = r.antic.lines
@@ -6836,8 +6849,8 @@ def op_suite_rows(screens, events, out):
                         if log[i][2] == 0xD018:
                             v = log[i][3]
                         i += 1
-                    row, sub = divmod(ln % 262 - 32, 8)
-                    if first + 262 <= ln < last - 262 and 0 <= row < 24 and sub >= slack and v != cols[row]:
+                    row = (ln % 262 - 32) // 8
+                    if first + 262 <= ln < last - 262 and 0 <= row < 24 and v != cols[row]:
                         bad.setdefault(row, (ln % 262, v))
                 miss += [f'{machine} {turn} {wait}: row {k} at line {n}: {c}, not {cols[k]:02X}' for k, (n, c) in bad.items()]
     return miss[:20]
@@ -6846,7 +6859,10 @@ def op_suite_rows(screens, events, out):
 def op_suite_tones(screens, events, out):
     """delay keeps the tones' lengths: a long, a short and the lowest kind of bank 0's and 1's table, the text screen on and
     off, its note and its quiet within 1% and 3 lines of their 256-line units, the speaker a flip
-    each 8 lines."""
+    each 8 lines. The waits in milliseconds (WAITMS): hold's 20 tenths of a second, test 2's click 30 ms.
+    A tap in a note with no picture, ANTIC's VCOUNT standing still: kept (SLATCH). waitrel's
+    time-out: 7 to 11 s, with the text screen and, by the CPU's cycles, with no ANTIC; and with nothing
+    held it ends within 0.1 s and drops nothing, VCOUNT stuck in the middle of a run too."""
     miss = []
     for img in ('ram', 'sysa'):
         for dma in (0, 1):
@@ -6866,13 +6882,67 @@ def op_suite_tones(screens, events, out):
                         miss.append(f'{img} dma {dma} kind {k}: its {what} {got} lines, not {lines}')
                 if abs(flips - 32 * n) > n + 2:
                     miss.append(f'{img} dma {dma} kind {k}: {flips} flips, not {32 * n}')
+    for img, name, ms, kw in (('sysa', 'HOLD', 2000, dict(vec='RET1')), ('syskb', 'CLICK', 30, {})):
+        r = SuiteRun('400/800', None, img, True)
+        r.put(STACKOK=0, RCNT=20)
+        a = r.antic.lines
+        try:
+            r.call(name, most=400_000, **kw)
+        except RuntimeError as e:
+            miss.append(str(e))
+            continue
+        got, lines = r.antic.lines - a, ms * 15.734
+        miss += [f'{name}: {got} lines, not {lines:.0f}'] * (abs(got - lines) > lines / 50 + 3)
+
+    def still(vc):
+        """Bank 1 with no ANTIC: VCOUNT vc for good, no wait at WSYNC; START down."""
+        r = SuiteRun('400/800', None, 'sysa')
+        r.call('SCR_ON')
+        r.put(DISPOK=0, INOK=7)
+        had = type(r.hw)
+        r.hw.__class__ = type('Still', (had,), {'__getitem__': lambda s, a: vc if a == 0xD40B else had.__getitem__(s, a)})
+        r.hw.presses = [(0, 1 << 40, 'CON', 1)]
+        return r
+    n = labels_of(BUILD / 'cart8m-sysa.lab')['WR_N']
+    for vc in (0, 200):
+        r = still(vc)
+        r.call('DELAY', y=4, vec='RET2')
+        miss += [f'VCOUNT {vc}: START down in a note, not seen'] * (not r.hw.ram[r.lab['SLATCH']] & 1)
+    for vc in (0, 100, 200):
+        r = still(vc)
+        r.hw.presses = []
+        r.put(DISPOK=1, INB=1)
+        r.call('WAITREL')
+        s = r.mpu.processorCycles / 1.79e6
+        miss += [f'VCOUNT {vc}, nothing held: waitrel {s:.1f} s, INOK {r.hw.ram[r.lab["INOK"]]:02X}'] * (s > 0.1 or r.hw.ram[r.lab['INOK']] != 7)
+    for what, unit in (('text screen', 15734), ('no ANTIC', 1.79e6)):
+        t = []
+        for k in (2, 6):
+            if unit == 15734:
+                r = SuiteRun('400/800', None, 'sysa', True)
+                r.call('SCR_ON')
+                r.antic._dmactl(0x22)
+                r.put(INOK=7)
+                r.hw.presses = [(0, 1 << 40, 'CON', 1)]
+                at = lambda r=r: r.antic.lines
+            else:
+                r = still(200)
+                at = lambda r=r: r.mpu.processorCycles
+            r.put(AUTON=n - k)
+            a = at()
+            r.call('WAITREL')
+            t.append(at() - a)
+        s = (t[1] - t[0]) / 4 * n / unit
+        miss += [f'waitrel, {what}: {s:.1f} s, not 7 to 11'] * (not 7 <= s <= 11)
     return miss[:20]
 
 
 def op_suite_colours(screens, events, out):
     """No program of the suite writes hue 2 to 5 (orange, red, magenta) to a colour register but a
     fault's red, $34, and its flash, $38: every immediate stored to $D012-$D01A, the OS's shadows
-    ($02C0-$02C8) or HOLDC, and the tone table's. (Test 7's own pictures are drawn from tables.)"""
+    ($02C0-$02C8) or HOLDC, and the tone table's. (Test 7's own pictures are drawn from tables.)
+    It sees a load right before its store and no other: not a colour from any other table, nor a
+    fault's red where there is no fault (op-suite-work: the border's, in a good run)."""
     import build
     miss = []
     for name in build.CODEIMGS:
@@ -6891,11 +6961,14 @@ def op_suite_colours(screens, events, out):
     return miss[:20]
 
 
-def op_suite_work(t0, screens, events, out):
-    """The border of a good machine's suite, from t0 s to the end: at work $84, a pass green, the
-    menu and a flash's gap black, nothing else; and it was at work."""
-    seen = {v for ln, r, v in events if r == 0xD01A and ln >= t0 * LPS}
-    return [f'the border: {", ".join(f"${v:02X}" for v in sorted(seen))}'] * (not 0x84 in seen or bool(seen - {0x84, 0xC8, 0xCC, 0x00}))
+def op_suite_work(t0, last, screens, events, out):
+    """The border of a good machine's suite, from t0 s to the end, or to test 7's pictures: at work $84, a pass green, the
+    menu and a flash's gap black, nothing else; and it was at work, and the run got to last, a line
+    of its last screen (a program that hangs is blue for ever)."""
+    t1 = min((t for t, s in screens.items() if '#7#' in s), default=1e9)
+    seen = {v for ln, r, v in events if r == 0xD01A and t0 * LPS <= ln < (t1 - 1) * LPS}
+    return [f'the border: {", ".join(f"${v:02X}" for v in sorted(seen))}'] * (not 0x84 in seen or bool(seen - {0x84, 0xC8, 0xCC, 0x00})) \
+        + [f'never at {last!r}'] * (not any(re.search(last, t, re.M) for t in screens.values()))
 
 
 def op_suite_page(machine, screens, events, out):
@@ -6921,8 +6994,7 @@ def op_suite_rowcol(labs, screens, events, out):
     miss, cleared = [], False
     for m in re.finditer(r'(?m)^ram write: (-?\d+) ([0-9A-F]{4}) (\d+)$', out):
         bank, pc = int(m[1]), int(m[2], 16)
-        at = {p[2]: int(p[1], 16) for f in labs.get(bank, ()) for p in map(str.split, lines_of(BUILD / f)) if len(p) == 3}
-        where = [n for n, d in ROWCOL_OK.items() if at.get(n, -9) + d == pc]
+        where = [n for f in labs.get(bank, ()) for n, d in ROWCOL_OK.items() if labels_of(BUILD / f).get(n, -9) + d == pc]
         cleared |= 'SO_RC' in where
         if not where:
             miss.append(f'bank {bank} ${pc:04X}: {m[3]} writes')
@@ -6933,19 +7005,6 @@ def op_suite_rowcol(labs, screens, events, out):
 ROWCOL_OK = {'SO_RC': 0, 'LR_PAT': 3, 'LR_OK': 6}
 
 
-def suitestart():
-    """--carpoke's bytes that start the cartridge in its suite, no dead test before it: bank 0's start
-    vector to a stub in its fill at $BF00: INSTAT $0F, as the dead test leaves it on a good
-    machine, then the tail's way to bank 0; and the bank's sum."""
-    if not (BUILD / 'diag-cart-8mbit.bin').exists():
-        return ''
-    b = (BUILD / 'diag-cart-8mbit.bin').read_bytes()[:0x2000]
-    new = {0xBF00 + i: v for i, v in enumerate((0xA9, 0x0F, 0x8D, 0xCE, 0x08, 0x4C, 0xE0, 0xBF))} | {0xBFFE: 0, 0xBFFF: 0xBF}
-    n = (b[0x1FEE] | b[0x1FEF] << 8) + sum(v - b[a - 0xA000] for a, v in new.items())
-    return ','.join(f'0:{a:04X}={v:02X}' for a, v in {**new, 0xBFEE: n & 255, 0xBFEF: n >> 8 & 255}.items())
-
-
-SUITE = ['--carpoke', suitestart()]
 CARTLABS = {0: ('cart8m-ram.lab', 'cart8m-ram.s2.lab'), 1: ('cart8m-sysa.lab',), 2: ('cart8m-sysb.lab',),
             97: ('cart8m-syskb.lab',), 102: ('cart8m-sysc.lab',)}
 CHECKS.update({
@@ -6953,20 +7012,17 @@ CHECKS.update({
     'op-suite-rows': (None, [], [('fn', 0, op_suite_rows)]),
     'op-suite-tones': (None, [], [('fn', 0, op_suite_tones)]),
     'op-suite-colours': (None, [], [('fn', 0, op_suite_colours)]),
-    **{f'op-suite-work{x}': ('diag-cart-8mbit.car', m + SUITE + ['--auto', '--ramlog', '03C4-03E0'],
-                             [('fn', 150, functools.partial(op_suite_work, 1)),
-                              ('fn', 150, functools.partial(op_suite_page, 'XL/XE' if x else '400/800')),
-                              ('fn', 150, functools.partial(op_suite_rowcol, CARTLABS))])
+    **{f'op-suite-work{x}': ('diag-cart-8mbit.car', m + SUITE + ['--auto', '--ramlog', '03C4-03E0', '--kb', '2B:145,2B:155'],     # (Y: --auto can't read page 2's question)
+                             [('fn', 170, functools.partial(op_suite_work, 1, '^ 0.#results#')),
+                              ('fn', 170, functools.partial(op_suite_page, 'XL/XE' if x else '400/800')),
+                              ('fn', 170, functools.partial(op_suite_rowcol, CARTLABS))])
        for x, m in (('', []), ('-xl', XL3))},
-    # START stuck from the RAM summary on: dropped at waitrel's time-out, three pews, no orange
-    'op-suite-held': ('diag-cart-8mbit.car', SUITEPEEK + SUITE + ['--con', 'START:17:999'],
-                      [('ev', 17, 34, 0xD201, 0xAA, 'min', 3), ('ev', 0, 38, 0xD01A, 0x28, 'max', 0), suitebss(38, {'INOK': 0x0D})]),
     **{f'op-suite-work-{k}': (f, m + ['--auto', '--ramlog', '03C4-03E0'],
-                              [('fn', t, functools.partial(op_suite_work, 0)),
+                              [('fn', t, functools.partial(op_suite_work, 0, last)),
                                ('fn', t, functools.partial(op_suite_rowcol, {-1: labs}))])
-       for k, f, m, t, labs in (('16k', 'diag-16k-01-ram.cas', [], 60, ('diag-16k-01-ram.lab', 'diag-16k-01-ram.s2.lab')),
-                                ('8k', 'diag-8k-04-ports.cas', [], 60, ('diag-8k-04-ports.lab', 'diag-8k-04-ports.p1.lab')),
-                                ('32k', 'diag-32k-xl-xe.cas', XL3, 90, ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.sys.lab')))}})
+       for k, f, m, t, last, labs in (('16k', 'diag-16k-01-ram.cas', [], 60, '^ 0.#summary#', ('diag-16k-01-ram.lab', 'diag-16k-01-ram.s2.lab')),
+                                ('8k', 'diag-8k-04-ports.cas', [], 130, 'TEST 5 PASS', ('diag-8k-04-ports.lab', 'diag-8k-04-ports.p1.lab')),
+                                ('32k', 'diag-32k-xl-xe.cas', XL3, 90, '#2#keyboard#', ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.sys.lab')))}})
 
 
 # The machine and the chips' results in the suite (the suite's plan, Task S3).
