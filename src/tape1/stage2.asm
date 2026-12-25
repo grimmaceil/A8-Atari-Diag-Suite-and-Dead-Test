@@ -47,6 +47,9 @@ LOAD	= S2LOAD		; (dsum's names)
 CKSUM	= IMGSUM
 	.endif
 LDRFOLD	= 1			; report.asm: fold the loader area into bank 1
+	.if [.def ROM] .or [.def ONE32]
+WRARM	= 1			; report.asm's arm: the result's page comes after a waitrel (stage2.asm's ramdone)
+	.endif
 	.ifndef ROM		; a cartridge over the RAM (as stage 1: CARTIN):
 	.ifdef ONE16		; never a pass. Not the diag cartridge (it tests
 CARTRAM	= 1			; the RAM under itself)
@@ -289,6 +292,9 @@ no_os
 	jsr ramskip
 	jmp tomenu
 ch_ok
+	.endif
+	.ifdef WRARM
+	jsr waitrel		; (one held from before is up before row 22 names the way on)
 	.endif
 	.ifdef GOMENU		; the ROM test (or the menu) follows: the code
 	lda #3			; three times, then on by itself, for someone

@@ -901,10 +901,15 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
 - **The end** (`final`, past test 7, or test 7 run alone) is the same page with `msound`: the charge twice, the notice, or
   the doom and the codes. Once, its border staying, as the page is up to read; with no picture, again and again. A press ends it and is the menu's
   (`RPMENU` in `report.asm`). ZERO PAGE, 0, is chosen: START there runs the RAM test again.
+- **A press as a result's page comes** (`WRARM`, the cartridge and the 32k+ tape): `tresult`, the RAM test's end and the menu call
+  `waitrel` before the page, so whatever was held before is up (or dropped, after 8 s) when row 22 names the way on. `waitrel`
+  sets `HARMED`, and `arm` then keeps what is down or latched since. Before, `arm` took anything down at its one look for held,
+  and the next look, after a whole note, threw the tap away: START right after test 1's skip did nothing (`op-suite-press`).
+  The other programs' results still have the old `arm`.
 - **Checks:** `op-suite-menu-rows` (each row's every result, the needs, one part and several, on both machines, by the menu's code
   alone), `-keys` (every digit, key, console key and stick, and with no picture), `-items` (what `tend` leaves for each test's every item),
   `-{good,new,pia,three}-{800,xl}` and one machine each of `notall`, `os`, `own`, `banks`, `antic`, `basic`, `gtia` and `items` (whole runs: the page at every look
-  against `mkrows.page()`, the end's sound once and no other menu's), `-kept-*` (after a test, a skip, the RAM test and the long memory test), `-tape`.
+  against `mkrows.page()`, the end's sound once and no other menu's), `-skip-800` (START a quarter of a second after a skipped test 1's page comes), `-kept-*` (after a test, a skip, the RAM test and the long memory test), `-tape`.
 
 ### The ROM map
 

@@ -463,6 +463,9 @@ tresult
 	jmp final
 tr_nl
 	.endif
+	.ifdef BMENU
+	jsr waitrel		; (test 1's skip is still down: report.asm's arm)
+	.endif
 	jsr tshow
 	.ifdef BMENU
 	lda NEXTVEC

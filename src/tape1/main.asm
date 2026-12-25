@@ -123,6 +123,9 @@ STASH	= BSS+$E3		; (system/common.asm: the tests' results, kept
 				; while the RAM test runs again)
 LDRFOLD	= 1			; report.asm: its own RAM (LDRIDX) beeps as bank 1
 	.endif
+	.if [.def ROM] .or [.def ONE32]
+WRARM	= 1			; report.asm's arm: the result's page comes after a waitrel (stage2.asm's ramdone)
+	.endif
 	.ifdef DISK		; the last result entry the final code looks at
 	.ifndef ONE16
 RESLAST	= LDRIDX		; (RAM8: its own RAM too)
