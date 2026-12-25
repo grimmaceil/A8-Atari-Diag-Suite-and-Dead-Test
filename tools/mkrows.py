@@ -14,7 +14,7 @@ r is what is SAID. What is SHOWN is picked by a line's index in its row's table
 its colour and r. A chip's or an OS row's index is r itself. A RAM row's bad bits
 are 254 masks, more than r can hold beside $80 and more lines than a bank holds,
 so its index is the mask, over PARTS banks (RP_1, RP_2: each part's first mask; a
-part's own index starts at 0), its other lines after part 0's masks (RX_*). A phrase
+part's own index starts at 0), its other lines after part 0's masks (RX_<row>_*). A phrase
 is 8 words (Y's three bits), "bank 2 bad bit" four of them: r names up to three
 bits, or a 4-bit-wide RAM chip's four (0-3, 4-7: an XE's), and any other four or
 more are RS_RAM_ANY, "bank 2 bad", with every one on the screen.
@@ -24,7 +24,7 @@ $FF NO RAM or NONE), so any later page can name every bit.
 
 rows.asm: the equates always (ROW_*; LINE_<row> its line on the screen; PART_<row>
 its part's bit for MANY FAULTS and PARTR_<row> the one r that counts, 0 any BAD;
-RS_*; ST_*; RC_* the colours; W_* a word's place in words.txt from 1, words not
+RS_*; RP_*, RX_*; ST_*; RC_* the colours; W_* a word's place in words.txt from 1, words not
 recorded yet after them), then blocks, each only
 where its includer asks, all lines 40 screen codes, none across a 4K boundary
 (the includer's opt f+ fills what the .aligns skip):
@@ -32,7 +32,7 @@ where its includer asks, all lines 40 screen codes, none across a 4K boundary
               after it, within one page; rl_dl, page-aligned, by 4i its display-list
               fragment ($42, its address, 0: mkdtext.py's form); rl_lo, rl_pg its
               address's low byte and its page from r_lines'; rl_c its colour; rl_r its
-              r. RLINE its line on the page, ROWPARTS the row's parts, ROWOFF what
+              r. RLINE its line on the page, ROWOFF what
               row.asm's MACH says on the machine the row is not on ($FF: none),
               ROWTEST the row's test (its crumb, then row.asm's RT_<row>). Part 0 has
               the phrases too: pw0, pw1 ...: column p by r is the phrase's word p
@@ -247,6 +247,11 @@ def column(label, vals, n=16):
     return [label] + ['\tdta ' + ','.join(map(str, vals[i:i + n])) for i in range(0, len(vals), n)]
 
 
+def others(res):
+    """A RAM row's lines that are no mask's: (sym, its index in part 0, after the masks)."""
+    return [(k, PARTS[1] + i) for i, k in enumerate(k for k in res if k not in ('OK', 'NORAM') and not k.isdigit())]
+
+
 def asm(t):
     out = ['; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit']
     out += [f"ROW_{k}\t= {n}" for n, k in enumerate([r['sym'] for r in t['rows']] + [k for k, _ in t['verdicts']])]
@@ -262,6 +267,8 @@ def asm(t):
             f"RS_RAM_ANY\t= {ram['127'][0]}\t; four bits or more"]
     out += [f"RS_{r['sym']}_{k}\t= {v[0]}" for r in t['rows'] for k, v in r['results'].items()
             if k not in ('OK', 'NONE', 'CANT', 'NORAM') and not k.isdigit()]
+    out += [f'RP_{n}\t= {PARTS[n]}' for n in (1, 2)]
+    out += [f"RX_{r['sym']}_{k}\t= {i}" for r in t['rows'] if '1' in r['results'] for k, i in others(r['results'])]
     out += [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
     out += [f'W_{w}\t= {n}' for w, n in t['wordno'].items()]
     out += ['\t.ifdef ROW']
@@ -274,15 +281,11 @@ def asm(t):
         if '1' in res:                  # a RAM row: by the mask, its other lines after part 0's
             by = {0: res['OK'], **{m: res[str(m)] for m in range(1, 255)}, 255: res['NORAM']}
             parts = [{m - a: (by[m][1], by[m][0]) for m in range(a, b)} for a, b in zip(PARTS, PARTS[1:])]
-            more = [k for k in res if k not in ('OK', 'NORAM') and not k.isdigit()]
-            parts[0] |= {PARTS[1] + i: (res[k][1], res[k][0]) for i, k in enumerate(more)}
+            parts[0] |= {i: (res[k][1], res[k][0]) for k, i in others(res)}
         crumb = kinds[sym] if kinds[sym] in ('PIA', 'RAM', 'ANTIC', 'GTIA', 'POKEY') else 'OS'
-        out += [f'\t.if ROW=ROW_{sym}', f"RLINE\t= {r['line']}", f'ROWPARTS\t= {len(parts)}',
+        out += [f'\t.if ROW=ROW_{sym}', f"RLINE\t= {r['line']}",
                 f"ROWOFF\t= {off[r['on'][0] if len(r['on']) == 1 else 'both']}",
                 '\t.macro ROWTEST', f'\tlda #CRUMB_{crumb}', '\tsta COLBK', f'\tRT_{sym}', '\t.endm']
-        if len(parts) > 1:
-            out += [f'RP_{n}\t= {PARTS[n]}' for n in (1, 2)]
-            out += [f'RX_{k}\t= {PARTS[1] + i}' for i, k in enumerate(more)]
         for p, lines in enumerate(parts):
             n = max(lines) + 1
             col = [t['colours']['BAD' if num >= BAD else {NONE: 'NONE', CANT: 'CANT'}.get(num, 'OK')]

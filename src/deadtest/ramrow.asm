@@ -1,0 +1,275 @@
+; The RAM rows' test (docs/superpowers/plans/2026-12-24-one-page.md, Task 4): ZERO
+; PAGE, STACK, BANK 1, BANK 2 and BANK 3, with no RAM, no stack and nothing in the
+; PIA. One bank, assembled once for each store the results can be in (STORE 0, 1, 2:
+; bank 1, 2, 3), which the test then neither writes nor reads; for none (3, no bank
+; good); and to find one (4). RAMBK + STORE (build.py).
+;
+; The patterns are stage B's (stageb.asm), as they were right on real machines: byte x
+; of page p gets x EOR p, every page in rising order; then x EOR p EOR $FF, falling.
+; Every bit is seen 0 and 1; a byte's own address catches faults inside a page, the
+; page's number pages that answer for each other; and the row's pages are read only
+; after everything but the store was written, so in one pass or the other the wrong
+; one of such a pair was written last. Each read comes at least as long after its write
+; as stage B's (PACE), so a bit that fades shows too.
+;
+; Entered at $A003, Y the row (3 times its place among the RAM rows: RQ_*); left to the
+; bank that has the row's line, A RA_LINE and Y the line's index (row.asm), S the store.
+;   S   the bad bits so far
+;   Y   the row while the pages are written; the byte while they are read
+;   V   set: nothing answers at $2000-$3FFF (BANK 1 leaves it out: an 8K machine?)
+;   A, X free: the value; the byte, and S on its way through A
+	icl '../common/hw.asm'
+	icl '../../build/ridbanks.asm'
+	icl '../../build/rows.asm'	; (ROW_*, RP_*, RX_*)
+	icl 'probe.asm'
+XBANK	= $BFF0
+DDRA	= $D300
+DDRB	= $D301
+RA_LINE	= 1			; (row.asm's)
+RQ_ZP	= 0
+RQ_STACK = 3
+RQ_B1	= 6
+RQ_B2	= 9
+RQ_B3	= 12
+PACE	= 1350			; cycles a byte's turn through a row's pages takes at
+				; least: stage B's 96 pages of 13, ANTIC's share with them
+FIND	= [STORE=4]
+	.if STORE=0
+SP	= $04			; the store's first page, of eight
+	.elseif STORE<3
+SP	= $40*STORE
+	.else
+SP	= $F0			; (none)
+	.endif
+	.if STORE<3
+SOUT	= STORE
+	.else
+SOUT	= $80			; (no store: bit 7)
+	.endif
+
+; EMPTY address, to: to, if no RAM answers there: $55 and $AA written, each read twice:
+; the reads differ (a real 800's bus) or no bit follows the writes (a bus that holds
+; one). RAM with some bits dead follows with the others: it is there. Never an address
+; in a store. Uses A and X; A isn't 0 when it goes on.
+.macro EMPTY
+	lda #$55
+	sta :1
+	ldx :1
+	cpx :1
+	bne :2
+	lda #$AA
+	sta :1
+	lda :1
+	cmp :1
+	bne :2
+	txa
+	eor :1
+	beq :2
+.endm
+
+; WROTE pass: every page is written: on to the row's own reading.
+.macro WROTE
+	.if FIND=0
+	cpy #RQ_ZP
+	bne *+5
+	jmp c:1_zp
+	cpy #RQ_STACK
+	bne *+5
+	jmp c:1_st
+	.endif
+	cpy #RQ_B1
+	bne *+5
+	jmp c:1_b1
+	cpy #RQ_B2
+	bne *+5
+	jmp c:1_b2
+	jmp c:1_b3
+.endm
+
+; READ from, to, invert: byte Y of pages from to to-1: its wrong bits into S, by way
+; of r_id, as there is no RAM to OR with.
+.macro READ
+	.rept :2-:1
+	.if [[:1+.r]<SP] .or [[:1+.r]>=SP+8]
+	tya
+	eor #[:1+.r]^:3
+	eor.w $100*[:1+.r],y
+	beq *+8
+	tsx
+	ora r_id,x
+	tax
+	txs
+	.endif
+	.endr
+.endm
+
+; READS from, to, invert, row, next: a row's reading, paced (what is left of PACE beside
+; its pages' 11 cycles each), then on to next with Y the row.
+.macro READS
+	ldy #0
+re_1	ldx #[PACE-11*[:2-:1]]/7
+	nop
+	dex
+	bne *-2
+	.if :4=RQ_B1
+	READ 0,$20,:3
+	bvc *+5
+	jmp re_2
+	READ $20,$40,:3
+re_2
+	.else
+	READ :1,:2,:3
+	.endif
+	iny
+	beq *+5
+	jmp re_1
+	ldy #:4
+	jmp :5
+.endm
+
+	opt h-f+
+	org $A000
+	jmp *			; $A000: never
+	jmp rr_go
+	rts			; $A006: the OS's init
+rr_v	dta $40			; (BIT: V from bit 6)
+
+rr_go	ldx #0
+	txs
+	clv
+	EMPTY $3F00,rr_e
+	bne rr_0		; (always)
+rr_e	bit rr_v
+
+rr_0	ldx #0			; pass 0: x EOR p, rising
+rr_1	txa
+	.rept $A0
+	.if [.r<SP] .or [.r>=SP+8]
+	sta.w $100*.r,x
+	.endif
+	eor #[.r^[.r+1]]
+	.endr
+	inx
+	beq *+5
+	jmp rr_1
+	WROTE 0
+rr_2	ldx #0			; pass 1: x EOR p EOR $FF, falling
+rr_3	txa
+	eor #$60		; ($9F EOR $FF)
+	.rept $A0
+	.if [[$9F-.r]<SP] .or [[$9F-.r]>=SP+8]
+	sta.w $100*[$9F-.r],x
+	.endif
+	eor #[[$9F-.r]^[$9E-.r]]&$FF
+	.endr
+	inx
+	beq *+5
+	jmp rr_3
+	WROTE 1
+	.if FIND=0
+c0_zp	READS 0,1,0,RQ_ZP,rr_2
+c1_zp	READS 0,1,$FF,RQ_ZP,n1_zp
+c0_st	READS 1,2,0,RQ_STACK,rr_2
+c1_st	READS 1,2,$FF,RQ_STACK,n1_zp
+	.endif
+c0_b1	READS 0,$40,0,RQ_B1,rr_2
+c1_b1	READS 0,$40,$FF,RQ_B1,n1_b1
+c0_b2	READS $40,$80,0,RQ_B2,rr_2
+c1_b2	READS $40,$80,$FF,RQ_B2,n1_b2
+c0_b3	READS $80,$A0,0,RQ_B3,rr_2
+c1_b3	READS $80,$A0,$FF,RQ_B3,n1_b3
+
+; The judges: S the row's bad bits. BANK 1 good with nothing at $2000-$3FFF: an 8K
+; machine if banks 2 and 3 are empty too; RAM above a hole is a fault, NO RAM.
+n1_b1	bvc n1_zp
+	tsx
+	bne n1_zp
+	EMPTY $7F00,rj_1
+	bne rj_h		; (always)
+rj_1	EMPTY $9F00,rj_8
+rj_h	lda #$FF
+	jmp rr_f
+rj_8	lda #RX_B1_8K
+	jmp rr_x
+	.if FIND
+n1_b2
+n1_b3
+	.endif
+n1_zp	tsx
+	txa
+
+; A = the mask, Y the row: the bank that has its line, and its index there (RP_1, RP_2: a
+; RAM row's 256 lines are in three). rr_x: A an index in the row's first bank (RX_*).
+	.if FIND=0
+rr_f	cmp #RP_1
+	bcc rr_x
+	iny
+	sbc #RP_1		; (C set)
+	cmp #RP_2-RP_1
+	bcc rr_x
+	iny
+	sbc #RP_2-RP_1
+rr_x	ldx #SOUT
+	txs
+	ldx rr_b,y
+	tay
+	lda #RA_LINE
+	jmp XBANK
+rr_b	.rept 5,#
+	dta ROWB+ROW_ZP+:1,ROWX+2*:1,ROWX+2*:1+1
+	.endr
+	.else
+; RFIND: S the first bank that passes, 0, 1, 2 for bank 1, 2, 3, or $80, none; then the
+; page's first row. (Entered with Y RQ_B1.)
+rr_f	cmp #0
+	beq rr_x
+	iny
+	iny
+	iny
+	cpy #RQ_B3+3
+	beq rr_x
+	jmp rr_go
+rr_x	ldx rr_s-RQ_B1,y
+	txs
+	ldx #ROWB
+	lda #0			; (RA_TEST)
+	jmp XBANK
+rr_s	dta 0,0,0,1,0,0,2,0,0,$80
+	.endif
+
+	.if FIND=0
+; BANK 2 on an XL/XE: a bad PIA may have put the self-test's ROM or a 130XE's bank there:
+; asked now, as nothing remembers it.
+n1_b2	tsx
+	beq rj_m
+	MACH
+	bne rj_2
+	jmp rj_p
+; All bits bad: not fitted, no fault, when nothing answers there nor above it and bank 1
+; is there (a 16K or 32K machine). Else NO RAM.
+rj_2	tsx
+	inx
+	bne rj_m
+	EMPTY $7F00,rj_3
+	bne rj_m		; (always)
+n1_b3	tsx
+	inx
+	bne rj_m
+rj_3	EMPTY $9F00,rj_4
+rj_m	jmp n1_zp
+rj_4	EMPTY $0F00,rj_m
+	lda #RX_B2_NONE
+	jmp rr_x
+rj_p	P_PIAF rj_2,rj_c,rj_c
+rj_c	lda #RX_B2_CANT
+	jmp rr_x
+	.if RX_B2_NONE<>RX_B3_NONE
+	.error "ramrow.asm: banks 2 and 3's NONE"
+	.endif
+	.endif
+
+	.align $100
+r_id	:256 dta #		; r_id[n] = n: an OR with X
+	.if *>$BF00
+	.error "ramrow.asm: over the bank"
+	.endif

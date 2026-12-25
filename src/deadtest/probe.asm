@@ -741,3 +741,27 @@ pf_b				; any other: no put-back (X is an untrusted read:
 	.endif
 	jmp :3
 .endm
+
+; MACH: the machine: A = 0 an XL/XE, $40 a 400/800 (the lists' distance), Z by
+; it, by the OS's own bytes: with no RAM and maybe no PIA there is nothing to
+; switch and nowhere to keep it, so it is asked wherever it is needed. The NMI
+; vector: an XL/XE's points into $C000-$CFFF, a 400/800's to $E000 up, so its
+; high byte's bit 5 says which (every OS in src/common/roms.txt but four; $FF,
+; an XL/XE's empty bus, is an XL/XE too: the 1 added). The four are 400/800
+; OSes made for an XL/XE (OMNIMON XL, RAMROD XL, OMNIVIEW XE 5, XL FIX): in
+; those the 400/800's STA PORTB at $E6E7 is NOPs, as port B is the memory
+; there. (An OS chip with that bit wrong can't start the machine: the reset
+; vector beside it has the same high bits.) Uses A and X.
+.macro MACH
+	ldx $FFFB
+	inx
+	txa
+	and #$20
+	ldx $E6E7
+	cpx #$EA
+	bne ma_x
+	cpx $E6E8		; (two: an empty socket's bus may read one)
+	bne ma_x
+	lda #0
+ma_x	asl
+.endm

@@ -4,11 +4,11 @@
 ; say it on the TV (POKEY) and then on the console speaker, and go on to the
 ; next row's bank. No RAM, no stack, nothing kept in the PIA or in POKEY.
 ;
-; A row's test ends with the line's index in the row's own table (Y) and the part
-; that has it (X: 0, but for a RAM row, whose 256 lines take three banks). That
-; bank, this source with PART, shows the line by the index, and only then does the
-; table's r take the index's place, for the words (ruling OP-11). One way, every
-; row: a chip's index is its r, a RAM row's the mask of its bad bits (RPART).
+; A row's test ends with the line's index in the row's own table (Y); the line is
+; shown by it, and only then does the table's r take its place, for the words (ruling
+; OP-11). One way, every row: a chip's index is its r; a RAM row's is the mask of its bad
+; bits, and its 256 lines take three banks (this source with PART): its test, in banks
+; of its own (ramrow.asm), goes to the one that has the line, by RA_LINE.
 ;
 ; What is kept, across the banks too:
 ;   S   while the line shows, its index; then $80 | r, r the row's result
@@ -29,7 +29,7 @@
 ;
 ; To add a row: its test, .macro RT_<row>, here; nothing else names it (build.py's
 ; ROWS_BUILT reads this file; its crumb, lines, words and machine are rows.asm's). It
-; ends with X and Y as above; it may use A, X, Y and the chips, and puts back what
+; ends with Y as above; it may use A, X, Y and the chips, and puts back what
 ; the page needs (GRAFP0 0).
 	icl '../common/hw.asm'
 	icl '../../build/signals.asm'	; (CRUMB_<PART>)
@@ -130,30 +130,6 @@ dv8	dta $70,$70,$70,$42,a(nb_t8)
 	.error "row.asm: the ANTIC row's own lists"
 	.endif
 	.endif
-
-; MACH: the machine: A = 0 an XL/XE, $40 a 400/800 (the lists' distance), Z by
-; it, by the OS's own bytes: with no RAM and maybe no PIA there is nothing to
-; switch and nowhere to keep it, so it is asked wherever it is needed. The NMI
-; vector: an XL/XE's points into $C000-$CFFF, a 400/800's to $E000 up, so its
-; high byte's bit 5 says which (every OS in src/common/roms.txt but four; $FF,
-; an XL/XE's empty bus, is an XL/XE too: the 1 added). The four are 400/800
-; OSes made for an XL/XE (OMNIMON XL, RAMROD XL, OMNIVIEW XE 5, XL FIX): in
-; those the 400/800's STA PORTB at $E6E7 is NOPs, as port B is the memory
-; there. (An OS chip with that bit wrong can't start the machine: the reset
-; vector beside it has the same high bits.) Uses A and X.
-.macro MACH
-	ldx $FFFB
-	inx
-	txa
-	and #$20
-	ldx $E6E7
-	cpx #$EA
-	bne ma_x
-	cpx $E6E8		; (two: an empty socket's bus may read one)
-	bne ma_x
-	lda #0
-ma_x	asl
-.endm
 
 ; PAGEDL at: ANTIC goes on from at (dlx, drx) or the 400/800's same place.
 .macro PAGEDL
@@ -625,19 +601,15 @@ se_x	ldx #0
 os_z
 .endm
 
-; RPART: A = the mask of a RAM row's bad bits (0 OK, 255 no RAM): X the part that has
-; its line, Y the line's index there. (Its other lines are part 0's: X 0, Y RX_*.)
-.macro RPART
-	ldx #0
-	cmp #RP_1
-	bcc rp_x
-	inx
-	sbc #RP_1		; (C set)
-	cmp #RP_2-RP_1
-	bcc rp_x
-	inx
-	sbc #RP_2-RP_1
-rp_x	tay
+; RT_ZP to RT_B3: the RAM's rows: ramrow.asm's banks, which come back with the line's
+; index to the part that has it. (RAMBK+3: no store.)
+.macro RAMROW
+	ldy #3*[ROW-ROW_ZP]
+	ldx #RAMBK+3
+	jmp XBANK
+.endm
+.macro RT_B2
+	RAMROW
 .endm
 
 r_go
@@ -659,14 +631,6 @@ rt_0	MACH
 	bne rt_1
 	jmp rw_x
 rt_1	ROWTEST
-	lda r_part,x
-	tax
-	lda #RA_LINE
-	jmp XBANK
-r_part	dta ROWB+ROW		; the parts' banks
-	.rept ROWPARTS-1,#
-	dta ROWX+:1
-	.endr
 	.endif
 
 r_line	tya			; the line's index
