@@ -41,9 +41,9 @@
 ; at $0906 with XREQ saying why. MENUPC: the menu's piece (the menu screen
 ; and the power-on start); the others reach it by a thunk. RESPC: the
 ; results' piece (XREQ 9: the results page and the final, with test 1's
-; ROM lines, t_rom.asm's rominfo, but not its readers); the others reach
+; ROM lines, t_rom8.asm's rominfo, but not its readers); the others reach
 ; it by a thunk too (final), so the ROM test's piece has the room for
-; test 1's RAM rule (t_rom.asm's RAMRULE). T1OUT (the ROM piece) and T1RES
+; test 1's RAM rule (t_rom8.asm's RAMRULE). T1OUT (the ROM piece) and T1RES
 ; (the CONSOLE piece): test 1's result is CONSOLE's, the ROM piece running
 ; the test and leaving its page up (system/common.asm's tend; the
 ; three-ways plan's Task 7: the ROM piece had no room for a result's reads
@@ -119,6 +119,8 @@ NEEDTRUN = 1			; elsewhere both are in every program with a menu
 	.ifdef RESPC
 RESPAGE	= 1
 	.endif
+	.elseif [.def ROM] .and [.def WANT_ROM]	; the cartridge's bank 1: the results page; its
+RESPAGE	= 1			; menu and the power-on start are bank 2's
 	.else
 NEEDTRUN = 1
 	.ifdef MENU
@@ -186,13 +188,17 @@ CRCAT	= LOAD
 	.endif
 	.endif
 	.endif
-	.ifdef WANT_ROM		; test 1's ROM lines (t_rom.asm's rominfo): with
+	.ifdef WANT_ROM		; test 1's ROM lines (t_rom8.asm's rominfo): with
 ROMLINES = 1			; the ROM test, and in the boot disk's results
 	.elseif .def RESPC	; piece, which shows them on the results page
-ROMLINES = 1			; (it has t_rom.asm's lines but not its readers)
+ROMLINES = 1			; (it has t_rom8.asm's lines but not its readers)
 	.endif
-	.ifndef ROMLINES
-NOFONT	= 1			; display.asm: only test 1 looks at
+				; T1B: test 1 on the board (t_rom.asm); elsewhere no
+	.if [.def WANT_ROM] .and [[.def ROM] .or [.def CHAIN]]	; room for it, the old one (t_rom8.asm)
+T1B	= 1
+	.endif
+	.if [.not .def ROMLINES] .or [.def T1B]
+NOFONT	= 1			; display.asm: only the old test 1 looks at
 	.endif			; the font's sum (the 8k tapes are short of room)
 
 	opt h-
@@ -224,8 +230,13 @@ wm_ok	lda DISPOK		; (START at the RAM summary: the picture is seen)
 	sta VIDEOOK
 	lda XREQ
 	bne wm_t
-	jmp trun		; 0: the menu
+	jmp trun		; 0: the power-on start, from bank 0
 wm_t
+	.ifdef MENUCODE
+	bpl wm_m
+	jmp menu		; $80: the menu, from bank 1
+wm_m
+	.endif
 	.ifdef HASLDR
 	cmp #8			; 8: the long memory test
 	bne wm_f
@@ -267,6 +278,12 @@ xgo	sta XREQ		; A = 1-9
 	tax
 	jmp XBANK
 xgobk	.byte 1, KBBK, 2, 2, 2, 2, SYSCBK, 1, 1
+	.ifndef MENUCODE
+menu	lda #$80		; (bank 2's; and trun, XREQ still 0)
+	sta XREQ
+trun	ldx #2
+	jmp XBANK
+	.endif
 xram	ldx #0
 	jmp XBANK
 	.ifndef WANT_ROM	; the results are the ROM test's bank's
@@ -500,8 +517,10 @@ ch_nk
 
 	icl 'tlist.asm'
 
-	.ifdef ROMLINES		; (RESPC: only test 1's ROM lines, for the results)
+	.ifdef T1B
 	icl 't_rom.asm'
+	.elseif .def ROMLINES	; (RESPC: only its ROM lines, for the results)
+	icl 't_rom8.asm'
 	.endif
 	.ifdef WANT_KB
 	icl 't_kb.asm'

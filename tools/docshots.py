@@ -79,7 +79,7 @@ RUNS = {
     # pass's hold: the suite's walks' GO8M, the hand-over at 17.35 s), the RAM
     # test (SPACE at its summary), test 1 (SPACE at its result), the menu
     'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--pick', 'START:999', '--kb', '21:17.34:0.1',
-                                     '--on', '#summary##', 'KB:21', '--on', 'TEST 1 ', 'KB:21',
+                                     '--on', '#summary##', 'KB:21', '--on', 'CARTRIDGE  OK', 'KB:21',
                                      '--until', '140'], [   # (no --auto: it would run ALL)
         ('^SPACE/START/]=RUN', 1, 'cart-01-menu')]),
     # the boot disk's menu (--walk 8: --auto's first press at the menu is a

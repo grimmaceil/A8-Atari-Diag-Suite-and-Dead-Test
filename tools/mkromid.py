@@ -6,7 +6,9 @@ git, only these numbers and names), so the build never needs the dumps:
   python tools/mkromid.py [SYSROMS]           write them
   python tools/mkromid.py --check [SYSROMS]   check the list and the tables
 
-  src/common/romtab.asm     test 1's and stage A's CRC32 tables: a count,
+  src/system/t1tab.asm      test 1's CRC32s on the board (t1tab_asm's notes)
+  src/common/romtab.asm     stage A's CRC32 tables, and test 1's where it isn't
+                            on the board yet (t_rom8.asm): a count,
                             then entries of the CRC32 (low byte first) and a
                             name number; the names (romnames). Name numbers
                             RN_<CRC32>: the Atari OS ROMs, then BASIC, then
@@ -53,6 +55,7 @@ LIST = Path(os.environ.get('ATARI_ROMLIST') or ROOT / 'src' / 'common' / 'roms.t
 SYSROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'
 OUT = {
     'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
+    't1tab': ROOT / 'src' / 'system' / 't1tab.asm',
     'romcrc8': ROOT / 'src' / 'deadtest' / 'romcrc8.asm',
     'crc32tab': ROOT / 'src' / 'deadtest' / 'crc32tab.asm',
     'crc8tab': ROOT / 'src' / 'deadtest' / 'crc8tab.asm',
@@ -410,11 +413,31 @@ def part(rom):
 PARTIF = {1: '\t.ifndef NOXLREPL', 2: '\t.ifdef ROMGAME'}
 
 
+def t1_known(roms):
+    """{one of test 1's reads: [the CRC32 of each known one's bytes]}, in the board's order of names
+    (rows.txt's K<n>, os_rows): so a CRC32's place is its line's result. XOS is all of an XL/XE's chip
+    but the self-test, 14K, which is read by itself, so a bad PIA doesn't stop the rest; SELF each different one once, a blank one last."""
+    known = {t: [zlib.crc32(d) for _, d in cs] for t, (_, cs) in os_rows(roms).items()}
+    return known | {k: [r.crc32 for r in roms if r.fit == k.lower()] for k in ('BASIC', 'GAME')}
+
+
+def t1tab_asm(roms):
+    L = [f'; {HEAD}',
+         "; Test 1's known CRC32s (t_rom.asm's t1_look), low byte first. t1_<row>: k = 0 first, the board's",
+         "; result number (build/board.asm); T1N_<row> their bytes. XOS: the 14K without the self-test;",
+         "; t1_xos_f the same k's file, all 16K: the published CRC32, which is shown. SELF: any but the last,",
+         '; a blank one, is good.']
+    for t, crcs in [*t1_known(roms).items(), ('XOS_F', [c.crc32 for c in xl_candidates(roms)])]:
+        L += [f'T1N_{t}\t= {4 * len(crcs)}', f't1_{t.lower()}'] + [
+            '\t.dword ' + ','.join(f'${c:08X}' for c in crcs[i:i + 6]) for i in range(0, len(crcs), 6)]
+    return '\n'.join(L) + '\n'
+
+
 def romtab_asm(roms):
     repl = next(i for i, r in enumerate(roms) if r.kind == 'repl')
     L = [f'; {HEAD}',
          '; romtab: the known ROMs, by CRC32, and their names: test 1',
-         "; (src/system/t_rom.asm) and the dead test's stage A",
+         "; (src/system/t_rom8.asm) and the dead test's stage A",
          '; (src/deadtest/stagea.asm) both include it. Each table: a count, then',
          '; entries of the CRC32 (low byte first) and a name number (romnames).',
          '; Name numbers: the Atari OS ROMs, then BASIC, then the replacements',
@@ -423,7 +446,7 @@ def romtab_asm(roms):
          "; with no room for them: the 8K ROM tape and the boot disk's ROM",
          '; piece) leaves out the XL/XE replacements: such a chip reads as',
          "; unknown there, as any other. ROMGAME (test 1 where it reads the XEGS's",
-         "; game, t_rom.asm): the game's table (tab_game) and its name, the last",
+         "; game, t_rom8.asm): the game's table (tab_game) and its name, the last",
          '; name number (so never with NOXLREPL: the numbers before it are the',
          "; XL/XE replacements')."]
     for i, r in enumerate(roms):
@@ -575,7 +598,7 @@ def romtext(roms):
 
 def generate(roms):
     """{path: text} of every file made from the list."""
-    return {OUT['romtab']: romtab_asm(roms), OUT['romcrc8']: romcrc8_asm(roms),
+    return {OUT['romtab']: romtab_asm(roms), OUT['t1tab']: t1tab_asm(roms), OUT['romcrc8']: romcrc8_asm(roms),
             OUT['crc32tab']: crc32tab_asm(), OUT['crc8tab']: crc8tab_asm(),
             OUT['ostab']: ostab_asm(roms),
             OUT['romtext']: romtext(roms)}
@@ -719,6 +742,8 @@ def check(sysroms):
     n, wrong = mach_faults(roms)
     say(f'the machine (MACH): {n} faults over the known 400/800 $E000 chips, {len(wrong)} read as an XL/XE'
         + ''.join(f'\n  {x}' for x in wrong), not wrong)
+    for t, crcs in t1_known(roms).items():
+        say(f"test 1's {t}: {len(crcs)} known, {len(set(crcs))} different CRC32s", len(set(crcs)) == len(crcs))
     half = [f'{c.rom.screen} ${h}' for c in xl_candidates(roms)
             for h, d in (('C000', c.data[:0x1000] + c.data[0x1800:0x2000]), ('E000', c.data[0x2000:]))
             for b in range(8) if len({x >> b & 1 for x in d}) == 1]

@@ -5,6 +5,7 @@
 ;          keys while at work. Nothing without a display
 ;   bkeys  A = BK_WORK or BK_DONE: the keys, rows 22 and 23
 ;   bline  X = the line (BD_*), A = its result (RS_*), a RAM row's bad bits in MTMP: name, text, colour
+;   bfault X = the line: line 1 says FAULT and its name
 ;   bverd  A/Y = the verdict (bv_*), X = a result of its colour (RS_OK, RS_NONE grey, RS_BAD):
 ;          line 1. CUR is left after it: FAULT's name goes there (puts)
 ; The colour is only noted, in ROWCOL: PAINT (defs.asm) shows it in every wait. What comes next may
@@ -120,7 +121,7 @@ bm_n	lda bd_tab,x
 	ldx #0
 	jsr at
 	ldx DVAL+1
-	lda bd_tab+2,x
+bn_p	lda bd_tab+2,x
 	ldy bd_tab+3,x
 	jmp puts
 
@@ -152,6 +153,20 @@ bl_r	iny			; (at: Y 0)
 	lda (PTR),y
 	sta SPTR
 	jmp bl_p
+
+bfault	txa
+	pha
+	ldx #RS_BAD
+	lda #<bv_fault
+	ldy #>bv_fault
+	jsr bverd
+	pla
+	sta RROW
+	ldx #256-BDLEN
+bf_l	jsr bnext
+	cmp RROW
+	bne bf_l
+	beq bn_p		; (always)
 
 bverd	stx DVAL
 	sta SPTR

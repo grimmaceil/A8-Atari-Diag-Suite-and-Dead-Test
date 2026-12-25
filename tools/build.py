@@ -114,19 +114,6 @@ S8 = {'SETNO': 0}
 # machine with at least that much RAM, the bigger and newer ones included.
 # The 8k set needs 8K, which every Atari has, so it has no check.
 N16 = {'NEEDPG': '$40'}
-# Test 1's second read of each ROM, on the tape and disk images it runs in:
-# a CRC-8 riding the CRC32's read, then the CRC-8 alone (t_rom.asm's C8RIDE,
-# 0.16's Task 5b), where it fits: each of them has room (twice_report
-# prints their bytes free). Not the cartridge: its table CRC32 is the
-# quicker way twice.
-C8 = {'C8RIDE': 1}
-# PASSES (the flow-first plan's Task 16, ruling R7): test 1 reads the OS
-# chips STABN (16) times, each later read after its own counted wait and
-# against the first (t_rom.asm), where it fits: the cartridge, the 16k
-# system tape and the 32k+ tape. The 8K ROM tape (and its disk) and the boot
-# disk's ROM piece have no room (15 and 0 bytes free): they read it twice,
-# as before (twice_report prints which).
-STAB = {'PASSES': 1}
 # BAREVC: an image with no room for the counted frame waits (D3's FX3:
 # tape2's sweep; the system tests' vsync counts its frames everywhere since
 # the flow-first plan's Task 19, and with no frame clock a frame the CPU
@@ -163,7 +150,7 @@ P2 = {'PART2': 1}
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (no room for the notice nor
           dict(P2, NORAMK=1, NOTICKS=1, NONOTE=1)),       # the chirp's ticks)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (as before: not the
-          dict(P2, **S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,   # XL/XE replacements' names,
+          dict(P2, **S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1,   # XL/XE replacements' names,
                V16CODES=1, NOTICKS=1)),                 # nor the new codes, nor
                                                         # the chirp's ticks)
          ('system', 'diag-8k-03-input', ['main.asm'],     # (as before: not
@@ -176,7 +163,7 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (no room fo
           dict(P2, **S8, TAPENO=6, WANT_GTIA=1)),
          ('one16', 'diag-16k-01-ram', [], dict(N16)),
          ('system', 'diag-16k-02-system', ['main.asm'],
-          dict(ALL7, **N16, **C8, **STAB, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
+          dict(ALL7, **N16, PASSES=1, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
          ('system', 'diag-16k-03-hello', ['main.asm'],     # the sampled sound: too big
           dict(N16, SETNO=1, TAPENO=3, WANT_POK=1, HELLO16=1, BIGSTAGE=1)),   # for 8K
          ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80'}),
@@ -511,7 +498,7 @@ def build_one32(name, defines, label):
         d2['SYS32'] = f'${sysat:04X}'
         mads('tape1', 'stage2.asm', s2, d2)
         b2 = Path(f'{s2}.bin').read_bytes()
-        dsy = dict(ALL7, **C8, **STAB, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
+        dsy = dict(ALL7, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
                    SHAREBSS=f"${s1['BSS']:04X}", RAMAGAIN=f"${s1['AGAIN']:04X}",
                    SELFAT=f"${s1['PAYAT']:04X}",       # the ROM test's self-check:
                    SELFPG=(s1['IMGEND'] - s1['PAYAT']) // 256,  # stage 1's CRCAT on
@@ -633,20 +620,13 @@ def build_car(fast):
     # (the long memory test's loader, HASLDR, in bank 1 since the flow-first
     # plan's Task 17: bank 2 had no room for the inputs' checks, INOK)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa',
-         dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
-    rot('system', 'main.asm', f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
+         dict(common, WANT_ROM=1, OTHER=2, HASLDR=1))
+    rot('system', 'main.asm', f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2, HASLDR=1))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
          dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, OTHER=1))
     mads('system', 'main.asm', BUILD / f'{pre}-sysc', dict(common, WANT_GTIA=1))  # (test 7:
     # the flow-first plan's Task 18 moved it out of bank 2, which had no room for the
     # tests' endings and NOT TESTED; build_car's note)
-    for k in ('ROMHAVE', 'RH_NP'):
-        have = {b: labels(BUILD / f'{pre}-{b}.lab').get(k) for b in ('sysa', 'sysb', 'syskb', 'sysc')}
-        if have['sysa'] is None or len(set(have.values())) != 1:
-            sys.exit(f"build_car: test 1's {k} (t_rom.asm) is {have['sysa']} in bank 1, "
-                     f"{have['sysb']} in bank 2, {have['syskb']} in test 2's and {have['sysc']} "
-                     f"in test 7's (common.asm's own equate, for putpass and final): make them "
-                     f"agree")
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     dead, after = build_dead(fast, deadbk, spkbk=spkbk)
@@ -1364,7 +1344,7 @@ def build_disk(fast, out=None):
                 'RAM16': build_one16('disk-ram16', dict(f, DISK=1), '',
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
-                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (T1OUT: test 1's result
+                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1,   # (T1OUT: test 1's result
                               T1OUT=1),                 # is CONSOLE's, T1RES, the three-ways
                                                         # plan's Task 7: with it here the piece
                                                         # had no room for INOK's reads, 173
@@ -1410,7 +1390,7 @@ def build_disk(fast, out=None):
 
 # test 1's symbols the boot disk's ROM piece and its RESULTS piece share
 # (the ROM piece writes test 1's results in zero page, the RESULTS piece
-# shows them on the results page: t_rom.asm, in both)
+# shows them on the results page: t_rom8.asm, in both)
 T1SHARED = ('OSCRC', 'OSID', 'BASID', 'ROMHAVE', 'ROM_REPL', 'RH_NJ', 'RH_NT', 'RH_SK', 'RN_UNST',
             'RH_NP', 'RN_PIA')
 
@@ -1433,7 +1413,7 @@ def t1_same(rom, res, shared=T1SHARED):
                  f"{Path(res).stem}: " + ', '.join(bad))
 
 
-# Each image test 1 runs in (build/'s name: what twice_report calls it) and
+# Each image test 1 runs in (build/'s name: what t1_report calls it) and
 # the last IMGEND it may have, where it has one (the bytes past its code up
 # to there, less its tail, the sum and CRCFIX, are its room: t1_room). A
 # tape's screen block must fit above it (display.asm: SCR1, 4 pages, under
@@ -1460,24 +1440,14 @@ def t1_room(n):
     return top - (tail['IMGEND'] - tail['CKSUM']) - labels(BUILD / f'{n}.lab')['CODEEND']
 
 
-def twice_report():
-    """Which way each image's test 1 reads every ROM twice, printed, with
-    its bytes free (t1_room): its CRC32 twice (t_rom.asm's C32TWICE) or,
-    where it fits, a CRC-8 riding the CRC32's pass and one more pass of the
-    CRC-8 alone (C8RIDE, Task 5b: the images build.py gives it; CRC8 is
-    its label)."""
-    way, n16 = {}, {}
+def t1_report():
+    """Each image's test 1: on the board (t_rom.asm), or the old one (t_rom8.asm: no room), and the
+    bytes free (t1_room), printed."""
+    way = {}
     for n, (w, _) in T1IMGS.items():
-        lab = labels(BUILD / f'{n}.lab')
-        k = 'a CRC-8 riding the CRC32 (C8RIDE)' if 'CRC8' in lab else (
-            'the CRC32 twice' if 'C32TWICE' in lab else 'ONCE (no C32TWICE: check t_rom.asm)')
-        way.setdefault(k, []).append(f'{w} {t1_room(n)} free')
-        n16.setdefault('STK' in lab, []).append(w)   # (STK: PASSES's pass, t_rom.asm)
-    print("test 1 reads every ROM twice (bytes free): " + '; '.join(f'{k}: {", ".join(v)}'
-                                                                  for k, v in way.items()))
-    print(f"test 1 reads the OS chips 16 times (PASSES, the flow-first plan's Task 16): "
-          f"{', '.join(n16.get(True, [])) or 'none'}; twice (no room): "
-          f"{', '.join(n16.get(False, [])) or 'none'}")
+        way.setdefault('T1CS' in labels(BUILD / f'{n}.lab'), []).append(f'{w} {t1_room(n)} free')
+    print(f"test 1 on the board: {', '.join(way.get(True, [])) or 'none'}; the old one: "
+          f"{', '.join(way.get(False, [])) or 'none'}")
 
 
 def make_disk(out, bins):
@@ -1909,7 +1879,7 @@ def make(a):
     cas.append(bas)
     bdisk = build_bascrc(lst)
     clock_report()
-    twice_report()
+    t1_report()
     frame_report()
     input_report()
     note_report()

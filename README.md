@@ -255,9 +255,10 @@ longer made.
     `UNSTABLE`;
   - where the RAM test runs in the same load (the cartridge, the boot
     disk, the 32k+ tape), the checksum is only trusted on RAM that
-    passed: after a RAM fault the lines say `NOT JUDGED: RAM FAULT`;
+    passed: after a RAM fault the CRC32 lines say `CAN'T TEST` (the boot
+    disk: `NOT JUDGED: RAM FAULT`);
   - the cartridge's count of its own banks shows a counter, and S,
-    SELECT or a stick's left skips it. The result then reads `TEST 1 SKIPPED`, on
+    SELECT or a stick's left skips it. The result then reads `NOT ALL TESTED`, on
     yellow: a skip is not a pass;
   - the XE Game System's whole 32K chip is checked, Missile Command too.
 - **A test left with X has no result:** test 3 (console keys) failed,

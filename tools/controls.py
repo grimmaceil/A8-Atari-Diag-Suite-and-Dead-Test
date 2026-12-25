@@ -159,7 +159,7 @@ _P = {
             'no': ('result', 'TEST 3 fail, ITEMS 1 2 3 4')}, {}),      # (the walk leaves its keys
                                                 # unseen, items 1-3; a no is item 4: t_con.asm)
     'S7v': (ASK(6), {}), 'S8': (ASK(6), {}), 'S9': (ASK(7), {}),    # a voice? all 7? looks right?
-    'S10': ({'skip': ('then', 'TEST 1 SKIPPED')}, {}),  # test 1's count of the cartridge
+    'S10': ({'skip': ('then', 'NOT ALL TESTED')}, {}),  # test 1's count of the cartridge
     'S11': ({'on': 'next'}, {'on': ('key',)}),  # test 2: the keyboard is under test
     'S12': ({'on': ('to', 'CONSOLE SPEAKER'), 'skip': ('not', 'CONSOLE SPEAKER')},  # test 3
             {'on': ('con',), 'skip': ('con',)}),
@@ -259,8 +259,10 @@ def menu(pre, lines, t6=T6, mem=None):
 
 
 RAMSUM = [('S1', '#ram#test##', None), ('S2', '#summary##', 'on', 90)]
-CART = RAMSUM + [('S10', 'SKIPS THIS CHECK', None), ('S4', 'TEST 1 ', 'on', 60), ('S6', '#menu##', None)]
+# (test 1 on the board: its own copy's line is up as its result comes)
+CART = RAMSUM + [('S10', 'CARTRIDGE  BANK', None), ('S4', 'CARTRIDGE  OK', 'on', 60), ('S6', '#menu##', None)]
 BOOT = RAMSUM + [('S4', 'TEST 1 ', 'on', 60), ('S6', '#menu##', None, 60)]
+T32 = RAMSUM + [('S4', 'TAPE       OK', 'on', 60), ('S6', '#menu##', None, 60)]
 # An 8K tape in parts (the three-ways plan's Task 8): its
 # program loads after its start part, 34-38 records of 2.46 s (PARTLOAD: its first step's
 # wait; the RAM tape's stage 2, its part 3, 40 records after its go-on)
@@ -300,7 +302,7 @@ WALKS = {
                 [('S6', '#menu##', DIGIT['1']), ('S4', 'TEST 1 ', 'on', 60), ('S6', '#menu##', None)]),
     '16k03': ('carttest', 'diag-16k-03-hello.cas', [], T6H + END),
     **{f'32k{d}': ('carttest', 'diag-32k-xl-xe.cas', ['--xl'], s)
-       for d, s in menu(BOOT, '2345678').items()},
+       for d, s in menu(T32, '2345678').items()},
     'ctl': ('carttest', 'diag-controls.cas', [], T2 + RES(2, False) + T4 + RES(4, False) + T5 + END),
     '16kmem': ('carttest', 'diag-16k-memtest.cas', [], MEM),
     # the boot disk (FAST: disktest's real_disk), 16K and up, and an 8K machine's RAM piece.
@@ -1385,11 +1387,10 @@ def latch(suite):
                                                        '--on', '~CONSOLE SPEAKER@3', '-', '--onend', '0.3']),
         [(FN[suite], bound(args, steps[:i + 2]), functools.partial(_ynlatch, i + 3))])}
     _, image, args, steps = WALKS['cart']
-    go = (cond(steps, 3, True), 'KB:21')
-    L = {'skip-s': [('~SKIPS THIS CHECK', 'KB:3E'), go],
-         'space-t1': [('~SKIPS THIS CHECK@2', 'KB:21'), go],
-         'held-t': [('~SKIPS THIS CHECK@6', 'CON:START:5'), ('~TEST 1 @1', 'KB:2D:0.2'),
-                    ('~TEST 1 @2.5', 'KB:21')]}
+    L = {'skip-s': [('~CARTRIDGE  BANK', 'KB:3E'), ('NOT ALL TESTED@1.2', 'KB:21')],
+         'space-t1': [('~CARTRIDGE  BANK@2', 'KB:21'), (cond(steps, 3, True), 'KB:21')],
+         'held-t': [('~CARTRIDGE  BANK@6', 'CON:START:5'), ('~CARTRIDGE  OK@1', 'KB:2D:0.2'),
+                    ('~CARTRIDGE  OK@2.5', 'KB:21')]}
     return {**yn,
             **{f'3w-latch-{n}': (image, merged(args + walked(steps, 2, ()) + sum((['--on', c, a] for c, a in L[n]), [])
                                                + ['--on', '~' + MENU, '-', '--onend', '1.3']),

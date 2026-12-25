@@ -164,13 +164,19 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 ; menu: DTRES a result number a row, in rows.txt's order (its RS_*; $FF a row this machine
 ; hasn't), DTMASK the RAM rows' bad bits. On the cartridge the dead test's, written at its
 ; hand-over; its chips' probe (chipchk) turns an OK into BAD and nothing else. On a tape or a disk
-; dprereq's: the four chips, every other row DR_NONE.
+; dprereq's: the four chips, the OS rows $FF (test 1 reads them), the RAM's DR_NONE. DT_BASIC and DT_OWN
+; are test 1's (system/t_rom.asm): BASIC's row, and what has no row, the CRC32s run (OK; 28: not all)
+; and the program's own (30: bad), which the menu's verdict needs. $FF: test 1 hasn't got to it.
 DTRES	= $0340		; 16
 DTMASK	= $0350		; 5
 DT_PIA	= DTRES+0
+DT_OE0	= DTRES+7
+DT_OF0	= DTRES+8
 DT_ANTIC	= DTRES+11
 DT_GTIA	= DTRES+12
 DT_POKEY	= DTRES+13
+DT_BASIC	= DTRES+15
+DT_OWN	= DTMASK+6
 DR_NONE	= 27		; (below it every OK; RS_NONE: not tested)
 DR_BAD	= 30		; (from here on every BAD)
 DR_PIA_REGS	= 32
