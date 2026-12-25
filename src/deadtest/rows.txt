@@ -21,8 +21,11 @@
 # read's own; NEEDS up to two parts whose fault can look like this row's, or keeps it
 # from being read, a comma between: its CAN'T TESTs (CANT, CANT2), on the MACHINE
 # named after one alone (the PIA switches bank 2 on an XL/XE only). RAM, not one
-# of its rows: test 1 alone reads BASIC, by its CRC32, which needs good RAM; the OS's and
-# the self-test's lines keep what the dead test read with none.
+# of its rows: test 1 alone reads BASIC, by its CRC32, which needs good RAM (a 400/800
+# has none to read: NONE always); the OS's and the self-test's lines keep what the dead
+# test read with no RAM. A line two chips serve (fire is GTIA's, the paddles' buttons the
+# PIA's, the speaker GTIA's) is OK only with both halves tested: with one chip bad the other's
+# half still is, and reads BAD, or CAN'T TEST where it is good.
 # SYM     | MACHINE | LINE | NAME      | SCREENS  | WORDS     | PART  | RESULTS | NEEDS
 PIA       | both    | 2    | PIA       | DEAD     | pia       | PIA   | PIA       |
 ZP        | both    | 3    | ZERO PAGE | DEAD RAM | zero_page | RAM   | RAM       |
@@ -39,12 +42,12 @@ ANTIC     | both    | 11   | ANTIC     | DEAD     | antic     | RAM   | ANTIC   
 GTIA      | both    | 12   | GTIA      | DEAD     | gtia      | GTIA  | GTIA      | ANTIC
 POKEY     | both    | 13   | POKEY     | DEAD     | pokey     | POKEY | POKEY     |
 B4        | both    | 14   | BANK 4    | RAM      |           | RAM   | RAM       | PIA XL
-BASIC     | both    | 15   | BASIC     | T1       |           |       | BASIC     | PIA XL, RAM
+BASIC     | both    | 15   | BASIC     | T1       |           |       | BASIC     | PIA XL, RAM XL
 KEYBOARD  | both    | 16   | KEYBOARD  | T2       |           |       | KEYBOARD  | POKEY
 CONSOLE   | both    | 17   | CONSOLE   | T3       |           |       | CONSOLE   | GTIA
-JOYSTICKS | both    | 18   | JOYSTICKS | T4       |           |       | JOYSTICKS | PIA
-PADDLES   | both    | 19   | PADDLES   | T5       |           |       | PADDLES   | POKEY
-SOUND     | both    | 20   | SOUND     | T6       |           |       | SOUND     | POKEY
+JOYSTICKS | both    | 18   | JOYSTICKS | T4       |           |       | JOYSTICKS | PIA, GTIA
+PADDLES   | both    | 19   | PADDLES   | T5       |           |       | PADDLES   | POKEY, PIA
+SOUND     | both    | 20   | SOUND     | T6       |           |       | SOUND     | POKEY, GTIA
 PICTURE   | both    | 21   | PICTURE   | T7       |           |       | PICTURE   | ANTIC, GTIA
 
 [screens]
@@ -127,6 +130,7 @@ BASIC  | GAME   | BAD: GAME UNKNOWN
 BASIC  | GAMEUNST | BAD: GAME UNSTABLE
 KEYBOARD | STUCK | BAD: KEY STUCK
 KEYBOARD | UNSEEN | BAD: KEYS NOT SEEN
+KEYBOARD | MORE | BAD: MORE THAN ONE
 CONSOLE | START | BAD: START
 CONSOLE | SELECT | BAD: SELECT
 CONSOLE | OPTION | BAD: OPTION
@@ -161,12 +165,15 @@ PICTURE | MODES | BAD: MODES
 PICTURE | MORE  | BAD: MORE THAN ONE
 
 [lines]
-# Row 1, the verdict, the first of these that is so: a test at work; more than one
-# part BAD; the first bad row's name in {} (NORAM with no store, which can keep no
-# name); a line that CAN'T be tested, or on the menu hasn't run; PASS. Rows 22 and
-# 23, the keys, > and < the arrows (NOGO for GO where bank 1 is bad, its zero page and
+# Row 1, the verdict, the first of these that is so: a test at work; the
+# cartridge's own CRC32 wrong (test 1's find, on its screen and the menu: no line has
+# it, and nothing the cartridge says can be trusted); more than one part BAD; the first
+# bad row's name in {} (NORAM with no store, which can keep no name); a line, or test
+# 1's CRC32s, that CAN'T be tested, or on the menu a line that hasn't run; PASS. Rows 22
+# and 23, the keys, > and < the arrows (NOGO for GO where bank 1 is bad, its zero page and
 # stack too: the suite can't run; {} which, always BANK 1 with no store).
 TESTING | TESTING
+CART    | FAULT: CARTRIDGE
 MANY    | MANY FAULTS: CHECK THE POWER SUPPLY
 FAULT   | FAULT: {}
 NORAM   | FAULT: RAM

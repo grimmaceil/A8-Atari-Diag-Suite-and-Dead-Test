@@ -3387,21 +3387,25 @@ verdicts and the colours. The pictures are in
 - **With a RAM bank bad** the OS and SELF-TEST lines keep the dead test's result (it read
   them with no RAM), on the menu and on test 1's screen (ruling OP-23). BASIC's line (the XEGS's
   game too), which test 1 alone reads, is CAN'T TEST, its second need RAM; so are the CRC32 lines,
-  test 1's own drawing. The PIA is a need on an XL/XE alone.
+  test 1's own drawing, which makes its verdict NOT ALL TESTED. The PIA and RAM are BASIC's needs on an
+  XL/XE alone: a 400/800's BASIC is NONE whatever else is bad.
+- **A line two chips serve is OK only with both halves tested:** JOYSTICKS (PIA, GTIA), PADDLES (POKEY,
+  PIA), SOUND (POKEY, GTIA). With one chip bad the other's half still is: BAD, or CAN'T TEST where it is good.
 - **A bad chip is named on the dead test and the menu alone:** `CAN'T TEST: PIA BAD` there,
   `CAN'T TEST` on a test's screen.
-- **The verdict:** TESTING while a test's screen has a line with no result; then MANY FAULTS
+- **The verdict:** TESTING while a test's screen has a line with no result; then FAULT: CARTRIDGE (its own
+  CRC32 wrong, on test 1 and the menu alone: no line has it, only test 1's drawing), MANY FAULTS
   (two parts), FAULT, NOT ALL TESTED (a CAN'T TEST; on the menu a line not run too), PASS; over
   the screen's own lines alone.
 - **`build/board.asm`** (`mkrows.board()`, whose notes give its form) is the suite's: `BD_<row>`,
   `BS_<screen>`, `RS_*`, `RC_*`, and tables and texts for the screens the includer names
   (`IN_RAM`, `IN_T1` ... `IN_MENU` = 1), no others. `ARB` is the includer's font's first arrow. No
-  image includes it yet (S2 on). Bytes for a screen alone: the menu 3,290, the RAM test 382, test 1
-  1,871 (the known OSes' names and an XL/XE's 24 stuck-bit lines), tests 2 to 7 194 to 311.
+  image includes it yet (S2 on). Bytes for a screen alone: the menu 3,224, the RAM test 369, test 1
+  1,806 (the known OSes' names and an XL/XE's 24 stuck-bit lines), tests 2 to 7 216 to 325.
 - **`mkrows.page(machine, results, screen)`** is a screen's 24 lines; a test's own drawing is
   not in it.
-- **Checks:** `op-page-text` (the pictures; every result of every row on every screen; no chip named on
-  a test's; no red but BAD's), `op-board-asm` (`board.asm`'s bytes, each screen alone and all
+- **Checks:** `op-page-text` (the pictures, and their document's list of every result's text
+  and words; every result of every row on every screen; no chip named on a test's; no red but BAD's), `op-board-asm` (`board.asm`'s bytes, each screen alone and all
   together, read as its notes say, against `page()`), `op-rows-asm` (the dead test's banks').
 
 #### POKEY out

@@ -262,7 +262,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 16 |KEYBOARD   OK                          2|
 17 |CONSOLE    OK                          3|
 18 |JOYSTICKS  CAN'T TEST: PIA BAD         4|
-19 |PADDLES    OK                          5|
+19 |PADDLES    CAN'T TEST: PIA BAD         5|
 20 |SOUND      OK                          6|
 21 |PICTURE    OK                          7|
 22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
@@ -298,7 +298,94 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 
-## 11. RAM test, running, START held
+## 11. Menu, good, a 400/800
+
+```
+ 0 |MENU                           400/800  |
+ 1 |PASS                                    |
+ 2 |PIA        OK                           |
+ 3 |ZERO PAGE  OK                          0|
+ 4 |STACK      OK                           |
+ 5 |BANK 1     OK                           |
+ 6 |BANK 2     OK                           |
+ 7 |BANK 3     OK                           |
+ 8 |OS $D800   OK   REV A/B                1|
+ 9 |OS $E000   OK   REV B                   |
+10 |OS $F000   OK   REV B                   |
+11 |ANTIC      OK                           |
+12 |GTIA       OK                           |
+13 |POKEY      OK                           |
+14 |BANK 4     NONE                         |
+15 |BASIC      NONE                         |
+16 |KEYBOARD   OK                          2|
+17 |CONSOLE    OK                          3|
+18 |JOYSTICKS  OK                          4|
+19 |PADDLES    OK                          5|
+20 |SOUND      OK                          6|
+21 |PICTURE    OK                          7|
+22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+```
+
+## 12. Menu, bank 2 bad, a 400/800
+
+```
+ 0 |MENU                           400/800  |
+ 1 |FAULT: BANK 2                           |
+ 2 |PIA        OK                           |
+ 3 |ZERO PAGE  OK                          0|
+ 4 |STACK      OK                           |
+ 5 |BANK 1     OK                           |
+ 6 |BANK 2     BAD: BIT 4                   |
+ 7 |BANK 3     OK                           |
+ 8 |OS $D800   OK   REV A/B                1|
+ 9 |OS $E000   OK   REV B                   |
+10 |OS $F000   OK   REV B                   |
+11 |ANTIC      OK                           |
+12 |GTIA       OK                           |
+13 |POKEY      OK                           |
+14 |BANK 4     NONE                         |
+15 |BASIC      NONE                         |
+16 |KEYBOARD   OK                          2|
+17 |CONSOLE    OK                          3|
+18 |JOYSTICKS  OK                          4|
+19 |PADDLES    OK                          5|
+20 |SOUND      OK                          6|
+21 |PICTURE    OK                          7|
+22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+```
+
+## 13. Menu, the cartridge's own CRC32 wrong (test 1's find; it has no line)
+
+```
+ 0 |MENU                           XL/XE    |
+ 1 |FAULT: CARTRIDGE                        |
+ 2 |PIA        OK                           |
+ 3 |ZERO PAGE  OK                          0|
+ 4 |STACK      OK                           |
+ 5 |BANK 1     OK                           |
+ 6 |BANK 2     OK                           |
+ 7 |BANK 3     OK                           |
+ 8 |OS         OK   REV 2                  1|
+ 9 |SELF-TEST  OK                           |
+10 |                                        |
+11 |ANTIC      OK                           |
+12 |GTIA       OK                           |
+13 |POKEY      OK                           |
+14 |BANK 4     OK   64K                     |
+15 |BASIC      OK   REV C                   |
+16 |KEYBOARD   OK                          2|
+17 |CONSOLE    OK                          3|
+18 |JOYSTICKS  OK                          4|
+19 |PADDLES    OK                          5|
+20 |SOUND      OK                          6|
+21 |PICTURE    OK                          7|
+22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+```
+
+## 14. RAM test, running, START held
 
 ```
  0 |RAM TEST                       XL/XE    |
@@ -327,7 +414,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |                                        |
 ```
 
-## 12. RAM test, good
+## 15. RAM test, good
 
 ```
  0 |RAM TEST                       XL/XE    |
@@ -356,7 +443,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 13. RAM test, bank 2 bad
+## 16. RAM test, bank 2 bad
 
 ```
  0 |RAM TEST                       XL/XE    |
@@ -385,7 +472,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 14. RAM test, PIA bad, an XL/XE
+## 17. RAM test, PIA bad, an XL/XE
 
 ```
  0 |RAM TEST                       XL/XE    |
@@ -414,7 +501,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 15. RAM test, PIA bad, a 400/800
+## 18. RAM test, PIA bad, a 400/800
 
 ```
  0 |RAM TEST                       400/800  |
@@ -443,7 +530,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 16. Test 1, good, a 400/800, the PIA bad or not
+## 19. Test 1, good, a 400/800, the PIA bad or not
 
 ```
  0 |TEST 1: ROM                    400/800  |
@@ -472,7 +559,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 17. Test 1, a bad OS chip
+## 20. Test 1, a bad OS chip
 
 ```
  0 |TEST 1: ROM                    400/800  |
@@ -501,7 +588,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 18. Test 1, PIA bad, an XL/XE
+## 21. Test 1, PIA bad, an XL/XE
 
 ```
  0 |TEST 1: ROM                    XL/XE    |
@@ -530,7 +617,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 19. Test 1, bank 2 bad: the CRC32 and BASIC need good RAM
+## 22. Test 1, bank 2 bad: the CRC32 and BASIC need good RAM
 
 ```
  0 |TEST 1: ROM                    XL/XE    |
@@ -559,7 +646,65 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 20. Test 2, good
+## 23. Test 1, bank 2 bad, a 400/800
+
+```
+ 0 |TEST 1: ROM                    400/800  |
+ 1 |NOT ALL TESTED                          |
+ 2 |                                        |
+ 3 |                                        |
+ 4 |                                        |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
+ 8 |OS $D800   OK   REV A/B                 |
+ 9 |OS $E000   OK   REV B                   |
+10 |OS $F000   OK   REV B                   |
+11 |                                        |
+12 |CRC32 $D800     CAN'T TEST              |
+13 |CRC32 $E000     CAN'T TEST              |
+14 |CRC32 $F000     CAN'T TEST              |
+15 |BASIC      NONE                         |
+16 |                                        |
+17 |CARTRIDGE  OK                           |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON                     |
+23 |T/SELECT=TONES  F/OPTION=FLASH          |
+```
+
+## 24. Test 1, the cartridge's own CRC32 wrong
+
+```
+ 0 |TEST 1: ROM                    400/800  |
+ 1 |FAULT: CARTRIDGE                        |
+ 2 |                                        |
+ 3 |                                        |
+ 4 |                                        |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
+ 8 |OS $D800   OK   REV A/B                 |
+ 9 |OS $E000   OK   REV B                   |
+10 |OS $F000   OK   REV B                   |
+11 |                                        |
+12 |CRC32 $D800     $xxxxxxxx               |
+13 |CRC32 $E000     $xxxxxxxx               |
+14 |CRC32 $F000     $xxxxxxxx               |
+15 |BASIC      NONE                         |
+16 |                                        |
+17 |CARTRIDGE  BAD                          |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON                     |
+23 |T/SELECT=TONES  F/OPTION=FLASH          |
+```
+
+## 25. Test 2, good
 
 ```
  0 |TEST 2: KEYBOARD               XL/XE    |
@@ -588,7 +733,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 21. Test 2, POKEY out
+## 26. Test 2, POKEY out
 
 ```
  0 |TEST 2: KEYBOARD               XL/XE    |
@@ -617,7 +762,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 22. Test 3, good
+## 27. Test 3, good
 
 ```
  0 |TEST 3: CONSOLE                XL/XE    |
@@ -646,7 +791,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 23. Test 3, GTIA out
+## 28. Test 3, GTIA out
 
 ```
  0 |TEST 3: CONSOLE                XL/XE    |
@@ -675,7 +820,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 24. Test 4, good
+## 29. Test 4, good
 
 ```
  0 |TEST 4: JOYSTICKS              400/800  |
@@ -704,7 +849,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 25. Test 4, PIA out
+## 30. Test 4, PIA out
 
 ```
  0 |TEST 4: JOYSTICKS              XL/XE    |
@@ -733,7 +878,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 26. Test 5, good
+## 31. Test 5, good
 
 ```
  0 |TEST 5: PADDLES                XL/XE    |
@@ -762,7 +907,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 27. Test 5, POKEY out
+## 32. Test 5, POKEY out
 
 ```
  0 |TEST 5: PADDLES                XL/XE    |
@@ -791,7 +936,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 28. Test 6, good
+## 33. Test 6, good
 
 ```
  0 |TEST 6: SOUND                  XL/XE    |
@@ -820,7 +965,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 29. Test 6, POKEY out
+## 34. Test 6, POKEY out
 
 ```
  0 |TEST 6: SOUND                  XL/XE    |
@@ -849,7 +994,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 30. Test 7, page 1
+## 35. Test 7, page 1
 
 ```
  0 |TEST 7: PICTURE                XL/XE    |
@@ -878,7 +1023,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |                                        |
 ```
 
-## 31. Test 7, ANTIC or GTIA out
+## 36. Test 7, ANTIC or GTIA out
 
 ```
  0 |TEST 7: PICTURE                XL/XE    |
@@ -905,4 +1050,206 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 21 |PICTURE    CAN'T TEST                   |
 22 |SPACE/START/>=GO ON                     |
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
+```
+
+## The results
+
+Every result but the RAM rows' bits and the known OSes' names: its row and symbol in the table (and the machine, where only
+one has it), what it shows, and what the dead test says. `op-page-text` holds the table to this list too.
+
+```
+PIA GONE              | BAD: NOT THERE                | pia bad not_there
+PIA SELECT            | BAD: REGISTER SELECT          | pia bad
+PIA REGS              | BAD: REGISTERS                | pia bad
+PIA OK                | OK                            | pia pass
+ZP OK                 | OK                            | zero_page pass
+ZP NORAM              | BAD: NO RAM                   | zero_page bad no_ram
+STACK OK              | OK                            | stack pass
+STACK NORAM           | BAD: NO RAM                   | stack bad no_ram
+B1 8K                 | OK   8K                       | bank d1 pass
+B1 OK                 | OK                            | bank d1 pass
+B1 NORAM              | BAD: NO RAM                   | bank d1 bad no_ram
+B2 NONE               | NONE                          | bank d2 no_ram
+B2 OK                 | OK                            | bank d2 pass
+B2 NORAM              | BAD: NO RAM                   | bank d2 bad no_ram
+B2 CANT, XL/XE        | CAN'T TEST: PIA BAD           | bank d2 cant_test
+B3 NONE               | NONE                          | bank d3 no_ram
+B3 OK                 | OK                            | bank d3 pass
+B3 NORAM              | BAD: NO RAM                   | bank d3 bad no_ram
+OD8 GONE              | BAD: NOT THERE                | os d bad not_there
+OD8 UNKNOWN           | BAD: UNKNOWN                  | os d bad unknown
+OD8 UNSTABLE          | BAD: UNSTABLE                 | os d bad unstable
+OD8 BIT0              | BAD: BIT 0                    | os d bad bit d0
+OD8 BIT1              | BAD: BIT 1                    | os d bad bit d1
+OD8 BIT2              | BAD: BIT 2                    | os d bad bit d2
+OD8 BIT3              | BAD: BIT 3                    | os d bad bit d3
+OD8 BIT4              | BAD: BIT 4                    | os d bad bit d4
+OD8 BIT5              | BAD: BIT 5                    | os d bad bit d5
+OD8 BIT6              | BAD: BIT 6                    | os d bad bit d6
+OD8 BIT7              | BAD: BIT 7                    | os d bad bit d7
+OE0 GONE              | BAD: NOT THERE                | os e bad not_there
+OE0 UNKNOWN           | BAD: UNKNOWN                  | os e bad unknown
+OE0 UNSTABLE          | BAD: UNSTABLE                 | os e bad unstable
+OE0 BIT0              | BAD: BIT 0                    | os e bad bit d0
+OE0 BIT1              | BAD: BIT 1                    | os e bad bit d1
+OE0 BIT2              | BAD: BIT 2                    | os e bad bit d2
+OE0 BIT3              | BAD: BIT 3                    | os e bad bit d3
+OE0 BIT4              | BAD: BIT 4                    | os e bad bit d4
+OE0 BIT5              | BAD: BIT 5                    | os e bad bit d5
+OE0 BIT6              | BAD: BIT 6                    | os e bad bit d6
+OE0 BIT7              | BAD: BIT 7                    | os e bad bit d7
+OE0 WSET0             | BAD: WRONG SET, REV A         | os e bad wrong_set
+OE0 WSET1             | BAD: WRONG SET, REV A PAL     | os e bad wrong_set
+OE0 WSET2             | BAD: WRONG SET, REV B         | os e bad wrong_set
+OE0 WSET3             | BAD: WRONG SET, REV B PAL     | os e bad wrong_set
+OE0 SWAP0             | BAD: SWAPPED, REV A           | os e bad swap
+OE0 SWAP1             | BAD: SWAPPED, REV A PAL       | os e bad swap
+OE0 SWAP2             | BAD: SWAPPED, REV B           | os e bad swap
+OE0 SWAP3             | BAD: SWAPPED, REV B PAL       | os e bad swap
+OE0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os e bad swap
+OE0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os e bad swap
+OF0 GONE              | BAD: NOT THERE                | os f bad not_there
+OF0 UNKNOWN           | BAD: UNKNOWN                  | os f bad unknown
+OF0 UNSTABLE          | BAD: UNSTABLE                 | os f bad unstable
+OF0 BIT0              | BAD: BIT 0                    | os f bad bit d0
+OF0 BIT1              | BAD: BIT 1                    | os f bad bit d1
+OF0 BIT2              | BAD: BIT 2                    | os f bad bit d2
+OF0 BIT3              | BAD: BIT 3                    | os f bad bit d3
+OF0 BIT4              | BAD: BIT 4                    | os f bad bit d4
+OF0 BIT5              | BAD: BIT 5                    | os f bad bit d5
+OF0 BIT6              | BAD: BIT 6                    | os f bad bit d6
+OF0 BIT7              | BAD: BIT 7                    | os f bad bit d7
+OF0 WSET0             | BAD: WRONG SET, REV A         | os f bad wrong_set
+OF0 WSET1             | BAD: WRONG SET, REV A PAL     | os f bad wrong_set
+OF0 WSET2             | BAD: WRONG SET, REV B         | os f bad wrong_set
+OF0 WSET3             | BAD: WRONG SET, REV B PAL     | os f bad wrong_set
+OF0 SWAP0             | BAD: SWAPPED, REV A           | os f bad swap
+OF0 SWAP1             | BAD: SWAPPED, REV A PAL       | os f bad swap
+OF0 SWAP2             | BAD: SWAPPED, REV B           | os f bad swap
+OF0 SWAP3             | BAD: SWAPPED, REV B PAL       | os f bad swap
+OF0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os f bad swap
+OF0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os f bad swap
+XOS GONE              | BAD: NOT THERE                | os bad not_there
+XOS UNKNOWN           | BAD: UNKNOWN                  | os bad unknown
+XOS UNSTABLE          | BAD: UNSTABLE                 | os bad unstable
+XOS BIT0              | BAD: BIT 0                    | os bad bit d0
+XOS BIT1              | BAD: BIT 1                    | os bad bit d1
+XOS BIT2              | BAD: BIT 2                    | os bad bit d2
+XOS BIT3              | BAD: BIT 3                    | os bad bit d3
+XOS BIT4              | BAD: BIT 4                    | os bad bit d4
+XOS BIT5              | BAD: BIT 5                    | os bad bit d5
+XOS BIT6              | BAD: BIT 6                    | os bad bit d6
+XOS BIT7              | BAD: BIT 7                    | os bad bit d7
+XOS CBIT0             | BAD: $C000 BIT 0              | os c bad bit d0
+XOS CBIT1             | BAD: $C000 BIT 1              | os c bad bit d1
+XOS CBIT2             | BAD: $C000 BIT 2              | os c bad bit d2
+XOS CBIT3             | BAD: $C000 BIT 3              | os c bad bit d3
+XOS CBIT4             | BAD: $C000 BIT 4              | os c bad bit d4
+XOS CBIT5             | BAD: $C000 BIT 5              | os c bad bit d5
+XOS CBIT6             | BAD: $C000 BIT 6              | os c bad bit d6
+XOS CBIT7             | BAD: $C000 BIT 7              | os c bad bit d7
+XOS EBIT0             | BAD: $E000 BIT 0              | os e bad bit d0
+XOS EBIT1             | BAD: $E000 BIT 1              | os e bad bit d1
+XOS EBIT2             | BAD: $E000 BIT 2              | os e bad bit d2
+XOS EBIT3             | BAD: $E000 BIT 3              | os e bad bit d3
+XOS EBIT4             | BAD: $E000 BIT 4              | os e bad bit d4
+XOS EBIT5             | BAD: $E000 BIT 5              | os e bad bit d5
+XOS EBIT6             | BAD: $E000 BIT 6              | os e bad bit d6
+XOS EBIT7             | BAD: $E000 BIT 7              | os e bad bit d7
+XOS CGONE             | BAD: $C000 NOT THERE          | os c bad not_there
+XOS EGONE             | BAD: $E000 NOT THERE          | os e bad not_there
+XOS CANT              | CAN'T TEST: PIA BAD           | os cant_test
+SELF GONE             | BAD: NOT THERE                | self_test bad not_there
+SELF UNKNOWN          | BAD: UNKNOWN                  | self_test bad unknown
+SELF NONE             | NONE                          | self_test not_there
+SELF OK               | OK                            | self_test pass
+SELF CANT             | CAN'T TEST: PIA BAD           | self_test cant_test
+ANTIC VCOUNT          | BAD: VCOUNT                   | antic bad
+ANTIC OK              | OK                            | antic pass
+GTIA GONE             | BAD: NOT THERE                | gtia bad not_there
+GTIA PAL              | BAD: PAL FLAG                 | gtia bad
+GTIA COLL             | BAD: COLLISIONS               | gtia bad
+GTIA OK               | OK                            | gtia pass
+GTIA CANT             | CAN'T TEST: ANTIC BAD         | gtia cant_test
+POKEY GONE            | BAD: NOT THERE                | pokey bad not_there
+POKEY P01             | BAD: RANDOM                   | pokey bad random
+POKEY P02             | BAD: TIMER 1                  | pokey bad timer d1
+POKEY P03             | BAD: RANDOM, TIMER 1          | pokey bad random and timer d1
+POKEY P04             | BAD: TIMER 2                  | pokey bad timer d2
+POKEY P05             | BAD: RANDOM, TIMER 2          | pokey bad random and timer d2
+POKEY P06             | BAD: TIMERS 1, 2              | pokey bad timer d1 and d2
+POKEY P07             | BAD: RANDOM, TIMERS 1, 2      | pokey bad random timer d1 and d2
+POKEY P08             | BAD: TIMER 4                  | pokey bad timer d4
+POKEY P09             | BAD: RANDOM, TIMER 4          | pokey bad random and timer d4
+POKEY P10             | BAD: TIMERS 1, 4              | pokey bad timer d1 and d4
+POKEY P11             | BAD: RANDOM, TIMERS 1, 4      | pokey bad random timer d1 and d4
+POKEY P12             | BAD: TIMERS 2, 4              | pokey bad timer d2 and d4
+POKEY P14             | BAD: TIMERS 1, 2, 4           | pokey bad timer d1 d2 and d4
+POKEY OK              | OK                            | pokey pass
+B4 OK                 | OK   64K
+B4 128K               | OK   128K
+B4 NONE               | NONE
+B4 NORAM              | BAD: NO RAM
+B4 CANT, XL/XE        | CAN'T TEST: PIA BAD
+BASIC OK              | OK   REV A
+BASIC REVB            | OK   REV B
+BASIC REVC            | OK   REV C
+BASIC NONE            | NONE
+BASIC UNKNOWN         | BAD: UNKNOWN
+BASIC UNSTABLE        | BAD: UNSTABLE
+BASIC GAME            | BAD: GAME UNKNOWN
+BASIC GAMEUNST        | BAD: GAME UNSTABLE
+BASIC CANT, XL/XE     | CAN'T TEST: PIA BAD
+BASIC CANT2, XL/XE    | CAN'T TEST: RAM BAD
+KEYBOARD OK           | OK
+KEYBOARD STUCK        | BAD: KEY STUCK
+KEYBOARD UNSEEN       | BAD: KEYS NOT SEEN
+KEYBOARD MORE         | BAD: MORE THAN ONE
+KEYBOARD CANT         | CAN'T TEST: POKEY BAD
+CONSOLE OK            | OK
+CONSOLE START         | BAD: START
+CONSOLE SELECT        | BAD: SELECT
+CONSOLE OPTION        | BAD: OPTION
+CONSOLE SPEAKER       | BAD: SPEAKER
+CONSOLE MORE          | BAD: MORE THAN ONE
+CONSOLE CANT          | CAN'T TEST: GTIA BAD
+JOYSTICKS OK          | OK
+JOYSTICKS PORT1       | BAD: PORT 1
+JOYSTICKS PORT2       | BAD: PORT 2
+JOYSTICKS PORT3       | BAD: PORT 3
+JOYSTICKS PORT4       | BAD: PORT 4
+JOYSTICKS MORE        | BAD: MORE THAN ONE
+JOYSTICKS CANT        | CAN'T TEST: PIA BAD
+JOYSTICKS CANT2       | CAN'T TEST: GTIA BAD
+PADDLES OK            | OK
+PADDLES PAD1          | BAD: PADDLE 1
+PADDLES PAD2          | BAD: PADDLE 2
+PADDLES PAD3          | BAD: PADDLE 3
+PADDLES PAD4          | BAD: PADDLE 4
+PADDLES PAD5          | BAD: PADDLE 5
+PADDLES PAD6          | BAD: PADDLE 6
+PADDLES PAD7          | BAD: PADDLE 7
+PADDLES PAD8          | BAD: PADDLE 8
+PADDLES MORE          | BAD: MORE THAN ONE
+PADDLES CANT          | CAN'T TEST: POKEY BAD
+PADDLES CANT2         | CAN'T TEST: PIA BAD
+SOUND OK              | OK
+SOUND TIMER1          | BAD: TIMER 1
+SOUND RANDOM          | BAD: RANDOM
+SOUND VOICE1          | BAD: VOICE 1
+SOUND VOICE2          | BAD: VOICE 2
+SOUND VOICE3          | BAD: VOICE 3
+SOUND VOICE4          | BAD: VOICE 4
+SOUND HELLO           | BAD: HELLO
+SOUND TIMER4          | BAD: TIMER 4
+SOUND SPEAKER         | BAD: SPEAKER
+SOUND MORE            | BAD: MORE THAN ONE
+SOUND CANT            | CAN'T TEST: POKEY BAD
+SOUND CANT2           | CAN'T TEST: GTIA BAD
+PICTURE OK            | OK
+PICTURE COLORS        | BAD: COLORS
+PICTURE MODES         | BAD: MODES
+PICTURE MORE          | BAD: MORE THAN ONE
+PICTURE CANT          | CAN'T TEST: ANTIC BAD
+PICTURE CANT2         | CAN'T TEST: GTIA BAD
 ```

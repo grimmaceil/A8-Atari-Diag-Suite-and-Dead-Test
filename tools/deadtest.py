@@ -5677,7 +5677,7 @@ OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[7][0] == '@')
 # A good machine's whole board (OS rev B NTSC; rev 2, BASIC C); what a chip out keeps from being tested
 OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'BASIC': 'NONE'}
 OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'BASIC': 'REVC'}
-OPNOPIA = dict.fromkeys(('SELF', 'B4', 'BASIC', 'JOYSTICKS'), 'CANT')
+OPNOPIA = dict.fromkeys(('SELF', 'B4', 'BASIC', 'JOYSTICKS'), 'CANT') | {'PADDLES': 'CANT2'}
 OPNOPOKEY = dict.fromkeys(('KEYBOARD', 'PADDLES', 'SOUND'), 'CANT')
 OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('XL/XE', OPX, 'DEAD'), ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT'}, 'DEAD'), ('XL/XE', {**OPX, 'POKEY': 'GONE'}, 'DEAD'),
@@ -5685,10 +5685,12 @@ OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('XL/XE', {k: OPX[k] for k in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4')}, 'MENU'), ('XL/XE', OPX, 'MENU'),
     ('XL/XE', {**OPX, 'PIA': 'SELECT', **OPNOPIA}, 'MENU'),
     ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, **OPNOPIA, **OPNOPOKEY}, 'MENU'),
+    ('400/800', OP8, 'MENU'), ('400/800', {**OP8, 'B2': 1 << 4}, 'MENU'), ('XL/XE', {**OPX, 'OWN': 'BAD'}, 'MENU'),
     ('XL/XE', {'ZP': 'OK', 'STACK': 'OK', 'B1': 'OK'}, 'RAM'), ('XL/XE', OPX, 'RAM'), ('XL/XE', {**OPX, 'B2': 1 << 4}, 'RAM'),
     ('XL/XE', {**OPX, **OPNOPIA}, 'RAM'), ('400/800', {**OP8, 'PIA': 'GONE'}, 'RAM'),
     ('400/800', {**OP8, 'PIA': 'GONE'}, 'T1'), ('400/800', {**OP8, 'OE0': 'UNKNOWN'}, 'T1'), ('XL/XE', {**OPX, **OPNOPIA}, 'T1'),
     ('XL/XE', {**OPX, 'B2': 1 << 4, 'BASIC': 'CANT2'}, 'T1'),
+    ('400/800', {**OP8, 'B2': 1 << 4, 'OWN': 'CANT'}, 'T1'), ('400/800', {**OP8, 'OWN': 'BAD'}, 'T1'),
     ('XL/XE', OPX, 'T2'), ('XL/XE', OPNOPOKEY, 'T2'), ('XL/XE', OPX, 'T3'), ('XL/XE', {'CONSOLE': 'CANT'}, 'T3'),
     ('400/800', OP8, 'T4'), ('XL/XE', OPNOPIA, 'T4'), ('XL/XE', OPX, 'T5'), ('XL/XE', OPNOPOKEY, 'T5'), ('XL/XE', OPX, 'T6'),
     ('XL/XE', OPNOPOKEY, 'T6'), ('XL/XE', {}, 'T7'), ('XL/XE', {'PICTURE': 'CANT2'}, 'T7'))
@@ -5716,14 +5718,19 @@ def op_page_text(screens, events, out):
     t, miss = mkrows.table(), []
     ln, names = t['lines'], tuple(r['name'] for r in t['rows'])
     v = f"V{t['version']}"
-    pics = [[r[4:44].rstrip() for r in b.splitlines()]
-            for b in OPDOC.read_text(encoding='utf-8').replace('\r', '').split('```\n')[1::2]]
+    *pics, listed = [b.splitlines() for b in OPDOC.read_text(encoding='utf-8').replace('\r', '').split('```\n')[1::2]]
+    pics = [[r[4:44].rstrip() for r in p] for p in pics]
     for n, (want, (m, res, screen)) in enumerate(zip(pics, OPPICS, strict=True), 1):
         want[0] = re.sub(r'V0\.16\.xx *', lambda k: v.ljust(len(k[0])), want[0])
         got = mkrows.page(m, res, screen)
         miss += [f'picture {n}: {len(got)} and {len(want)} lines'] * (not len(got) == len(want) == 24)
         miss += [f'picture {n} line {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(got, want))
                  if g != w and (g or screen in ('DEAD', 'MENU') or w.startswith(names))]
+    # (a RAM row's masks and the known OSes are the pictures' alone)
+    has = [f"{r['sym']} {k}{', ' + r['cant'][k][0] if r['cant'].get(k, r['on']) != r['on'] else ''} | {text} | {' '.join(ws)}".rstrip(' |')
+           for r in t['rows'] for k, (_, text, ws) in r['results'].items() if not re.fullmatch(r'K?\d+', k)]
+    listed = [' | '.join(c.strip() for c in x.split('|')) for x in listed]
+    miss += [f'the results, listed: {x!r}' for x in listed if x not in has] + [f'the results, not listed: {x!r}' for x in has if x not in listed]
     for m, good in (('400/800', OP8), ('XL/XE', OPX)):
         rows = mkrows.shown(m, 'MENU')
         if {r['sym'] for r in rows} != set(good) or len({r['line'] for r in rows} - {0, 1, 22, 23}) != len(rows):
@@ -5764,6 +5771,10 @@ def op_page_text(screens, events, out):
             # the suite: a fault before what isn't tested; a test at work says so whatever it has found
             ('XL/XE', {'B2': 1}, 'MENU', 1, ln['FAULT'].format(mkrows.row('B2')['name'])),
             ('XL/XE', {'B2': 1}, 'RAM', 1, ln['TESTING']),
+            # (the cartridge's own fault first, but only where test 1's find belongs)
+            ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE', 'OWN': 'BAD'}, 'MENU', 1, ln['CART']),
+            ('XL/XE', {'OWN': 'BAD'}, 'T1', 1, ln['TESTING']), ('XL/XE', {**OPX, 'OWN': 'BAD'}, 'RAM', 1, ln['PASS']),
+            ('XL/XE', {**OPX, 'OWN': 'CANT'}, 'MENU', 1, ln['NOTALL']),
             ('XL/XE', {**OPX, 'SOUND': 'MORE', 'KEYBOARD': 'STUCK'}, 'MENU', 1, ln['FAULT'].format(mkrows.row('KEYBOARD')['name'])),
             ('XL/XE', {**OPX, 'B2': 1, 'BASIC': 'CANT2'}, 'T1', 1, ln['NOTALL'])):
         got = mkrows.page(m, res, screen)[line]
@@ -5929,7 +5940,7 @@ def op_board_asm(screens, events, out):
                     got, exp = drawn(res, done), mkrows.page(m, res, screen)
                     exp[1] = ''
                     miss += [f'{name} {m} {screen}: {g!r}, not {w!r}' for g, w in zip(got, exp) if g != w]
-        verd = {'TESTING': name != 'MENU', 'MANY': name in ('MENU', 'ALL'), 'FAULT': 1, 'NOTALL': 1, 'PASS': 1}
+        verd = {'TESTING': name != 'MENU', 'CART': name in ('MENU', 'T1', 'ALL'), 'MANY': name in ('MENU', 'ALL'), 'FAULT': 1, 'NOTALL': 1, 'PASS': 1}
         miss += [f'{name}: BV_{k}' for k, on in verd.items() if on != (f'BV_{k}' in lab) or on and text(lab[f'BV_{k}']) != t['lines'][k].format('')]
         if 'BD_PART' in lab:            # (the bits' values are free: the same part, the same bit)
             got = [(b[lab['BD_PART'] - 0xA000 + 2 * n], b[lab['BD_PART'] - 0xA000 + 2 * n + 1]) for n in range(len(t['rows']))]

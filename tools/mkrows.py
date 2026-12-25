@@ -64,6 +64,7 @@ FIRST = {'OK': 0, 'NONE': NONE, 'BAD:': BAD}
 LAST = {'OK': NONE, 'NONE': CANT, 'BAD:': 128}
 # the sets of bad bits that are said, in their numbers' order: one bit, two, three, a x4 chip's
 PARTS = (0, 52, 154, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
+OWN = ('MENU', 'T1')                    # the screens whose verdict has the cartridge's own CRC32
 SAID = [m for n in (1, 2, 3) for m in range(255) if m.bit_count() == n] + [0x0F, 0xF0]
 
 
@@ -209,17 +210,19 @@ def page(machine, results, screen='DEAD'):
     rows the screen doesn't show are passed over, a row with none hasn't run. The dead
     test's: every row's, the page; some rows' alone, the no-store page while those are said
     (its verdict and keys are fixed: no store means no good bank); none, the page as the
-    tests start. A test's own drawing isn't here: its lines are blank."""
+    tests start. A test's own drawing isn't here: its lines are blank. Test 1's own find, 'OWN',
+    is no row, only a verdict's, there and on the menu: BAD the cartridge's CRC32, CANT the CRC32s' RAM."""
     t, ln, out = table(), table()['lines'], [''] * 24
     s, mine, has = t['screens'][screen], shown(machine, screen), results_of(machine, results, screen)
     bad, many = judge(machine, results, screen)
+    own = results.get('OWN') if screen in OWN else None
     store = screen != 'DEAD' or len(has) in (0, len(mine))
     verdict, *keys = s['work'] if len(has) < len(mine) else ['', *s['done']]
     if not store:
         verdict = 'NORAM'
     elif verdict != 'TESTING':
-        verdict = 'MANY' if many else 'FAULT' if bad else verdict or (
-            'NOTALL' if any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
+        verdict = 'CART' if own == 'BAD' else 'MANY' if many else 'FAULT' if bad else verdict or (
+            'NOTALL' if own or any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
     out[0] = s['title'].ljust(31) + machine
     out[1] = ln[verdict].format(*bad[:1])
     for r in mine:
@@ -322,7 +325,7 @@ def asm(t):
                 '\t.macro ROWTEST', '\tlda #RC_WORK', '\tsta COLBK', f"\tRT_{'RAM' if len(parts) > 1 else sym}", '\t.endm']
         for p, lines in enumerate(parts):
             n = max(lines) + 1
-            col = [t['colours']['BAD' if num >= BAD else {NONE: 'NONE', CANT: 'CANT'}.get(num, 'OK')]
+            col = [t['colours'][next(k for k, n in (('BAD', BAD), ('CANT', CANT), ('NONE', NONE), ('OK', 0)) if num >= n)]
                    for num in (lines.get(i, ('', 0))[1] for i in range(n))]
             out += [f'\t.if PART={p}']
             for i, (text, _) in lines.items():
@@ -369,12 +372,12 @@ def board(t):
               digit); its test's number, 8 none (a chip's: the menu's alone); its name; its
               results. $FF ends it
       results (r, the text's address), r rising: a result's text is the last whose r isn't above
-              it. $FF, above every r, ends them
+              it. $FF, above every r, ends them; rows with the same results share one list
       bd_part (the menu alone) a row's PART bit and the one r that counts, 0 any BAD (MANY FAULTS)
       bt_*    the texts, screen codes, each once (a CAN'T TEST a part). $FF ends one; $FE too, and then the row's bad bits
               are written, a blank before each; $FD ends it on a test's screen, on the menu
               the part's name goes on
-      bv_*    the verdicts; bv_fault, then the row's name"""
+      bv_*    the verdicts (bv_cart the menu's and test 1's: the cartridge's own CRC32); bv_fault, then the row's name"""
     out = ['; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit']
     rows, menu = t['rows'], {'MENU'}
     num = {k: int(s['key'] or 9) for k, s in t['screens'].items() if k != 'DEAD'}
@@ -395,27 +398,29 @@ def board(t):
         keys = [text(t['lines'].get(x, ''), {k}) for x in (*(s['work'][1:] + ['', ''])[:2], *s['done'])]
         out += when({k}, [f"\tdta {n},a({','.join([text(s['title'], {k}), *keys])})"])
     out += ['\tdta $FF', 'bd_tab']
-    lists, first = [], {(m, k): shown(m, k)[0]['sym'] for m in MACHINES.values() for k in set(tests.values()) - {None}}
+    lists, shared, first = [], {}, {(m, k): shown(m, k)[0]['sym'] for m in MACHINES.values() for k in set(tests.values()) - {None}}
     for r in rows:
         sym, k = r['sym'], tests[r['sym']]
         who = menu | {k} - {None}
         flags = 0 if len(r['on']) == 2 else 0x80 if r['on'] == ['400/800'] else 0x40
         flags |= 0x20 * any(first.get((m, k)) == sym for m in r['on'])
-        out += when(who, [f"\tdta ${r['line'] | flags:02X},{num[k] if k else 8},a({text(r['name'], who)},br_{sym})"])
-        lst, last = [f'br_{sym}'], None
+        name, lst, last = text(r['name'], who), [], None
         for n, s in sorted((n, s) for n, s, _ in r['results'].values()):
             if s[:8] == 'BAD: BIT' and '1' in r['results']:
                 s = re.match(r'BAD: BITS?', s)[0] + '\xFE'      # (a RAM row's: then its mask)
             if s != last:
                 lst.append(f'\tdta {n},a({text(s, who)})')
             last = s
-        lists += when(who, lst + ['\tdta $FF'])
+        at = shared.setdefault((*lst, *sorted(who)), f'br_{sym}')
+        out += when(who, [f"\tdta ${r['line'] | flags:02X},{num[k] if k else 8},a({name},{at})"])
+        if at == f'br_{sym}':
+            lists += when(who, [at] + lst + ['\tdta $FF'])
     out += ['\tdta $FF'] + lists
     parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
     out += when(menu, ['bd_part'] + [f"\tdta {1 << parts.index(r['part']) if r['part'] else 0},"
                                      f"{r['results'][r['only']][0] if r['only'] else 0}\t; {r['sym']}" for r in rows])
-    for k in ('TESTING', 'MANY', 'FAULT', 'NOTALL', 'PASS'):      # (many: the menu's, no test has two parts' lines)
-        who = menu if k == 'MANY' else set(num) - menu if k == 'TESTING' else set(num)
+    for k in ('TESTING', 'CART', 'MANY', 'FAULT', 'NOTALL', 'PASS'):      # (many: the menu's, no test has two parts' lines)
+        who = set(OWN) if k == 'CART' else menu if k == 'MANY' else set(num) - menu if k == 'TESTING' else set(num)
         out += when(who, [f'bv_{k.lower()}\tdta ' + codes(t['lines'][k].replace('{}', ''))])
     for i, (s, who) in enumerate(pool.items()):
         head, cant, part = s.partition(': ') if s[:5] == "CAN'T" else (s, '', '')
