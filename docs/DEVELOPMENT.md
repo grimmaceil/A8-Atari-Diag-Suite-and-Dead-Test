@@ -407,10 +407,10 @@ bank good for the page each row is tested, shown in its place and said by itself
 | 29-43 | the RAM rows' other lines (`row.asm` with `PART` 1 to 3, `ROWX`, three banks a row) |
 | 44-46 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each) |
 | 47 | the fault's code (`code.asm`, `TONEBK`), the last that test 1's own CRC32 check covers (`DEADCODE`) |
-| 48-86 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
-| 87 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
-| 88 | the suite's test 7 bank (`SYSCBK`) |
-| 89-127 | free (39) |
+| 48-89 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
+| 90 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
+| 91 | the suite's test 7 bank (`SYSCBK`) |
+| 92-127 | free (36) |
 
 The numbers are the build's (`build/ridbanks.asm`): every check reads them there, never from
 this table. Every dead bank has the entries `$A000` (cold), `$A003` (from `XBANK`, the tail's
@@ -463,8 +463,8 @@ the power supply" where the faults are many, then every row in the page's order,
 too, each on the TV and then on the speaker, the page up for 2 s between two (Mike's page is to be read; a good round keeps its 15 s). (ANTIC's DMA is off while a word
 plays: it would make the samples come unevenly.) With POKEY out, on the speaker alone. Then the
 next round, from the chips up, so a fault that comes and goes is seen. Measured, 400/800 and XL/XE: all
-good 15.1 and 15.2 s (`--cycles`); one part bad, POKEY, 62 s on an XL/XE with its code's 13 s (the plain simulator's 60.5 and its
-tests' 2.4 s it is too quick by; a code is 8% short there); no RAM 87 and 80 s.
+good 15.1 and 15.2 s (`--cycles`); one part bad, POKEY, 74 s on an XL/XE with its code's 13 s (the plain simulator's 71.0 and its
+tests' 2.4 s it is too quick by; a code is 8% short there); no RAM 86 and 79 s in the plain simulator.
 
 **The code** (`code.asm`, one bank, `TONEBK`; the one-page plan's Task 7). A round with a fault plays the code of
 the verdict's row, the first bad one, once, between the page's first look and the words: doom, a chip's marker, the long beeps
