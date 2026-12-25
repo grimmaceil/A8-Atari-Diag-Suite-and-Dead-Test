@@ -461,7 +461,7 @@ the power supply" where the faults are many, then every row in the page's order,
 too, each on the TV and then on the speaker, the page up for 1 s between two. (ANTIC's DMA is off while a word
 plays: it would make the samples come unevenly.) With POKEY out, on the speaker alone. Then the
 next round, from the chips up, so a fault that comes and goes is seen. Measured, 400/800 and XL/XE: all
-good 15.0 and 15.1 s (`--cycles`); one part bad, POKEY, 53 and 48 s in the plain simulator, whose tests are 2.4 s too quick; no RAM 80 and
+good 15.1 and 15.2 s (`--cycles`); one part bad, POKEY, 53 and 48 s in the plain simulator, whose tests are 2.4 s too quick; no RAM 80 and
 73 s.
 
 **On to the suite.** SPACE, START or a stick's right, at any moment of the round: one taken in the
