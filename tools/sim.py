@@ -120,6 +120,7 @@ The other chips' faults (the dead test's chip checks):
                            timing goes on (WSYNC still ends a line, the frames
                            still come): a wait for a VCOUNT value that never
                            comes must give up (the dead test's wait-vc checks)
+  --vcountat SECS[:UNTIL]  --vcountstuck only from SECS seconds on (to UNTIL)
   --vcountbit B=V          ANTIC's VCOUNT reads with bit B (0-7) stuck at V
                            (0 or 1), on every read (with --vcountstuck and
                            --vcounttop too: after them), while the count and
@@ -824,6 +825,7 @@ class Atari:
         self.busnoise = False    # an idle bus reads back anything (a real 800)
         self.vtop = None         # --vcounttop: VCOUNT stops there (a bad ANTIC)
         self.vstuck = None       # --vcountstuck: VCOUNT always reads this (a bad ANTIC)
+        self.vstuckline = 0, 1 << 60     # --vcountat: from this line to that
         self.vand, self.vor = 0xFF, 0x00   # --vcountbit: VCOUNT's read, bits forced (AND, then OR)
         self.gtiadead = False    # --gtiadead, --pokeydead, --piadead (the docstring)
         self.pokeydead = False
@@ -1412,7 +1414,7 @@ class Atari:
                     return 0xFF if k >= 9 else (0xFF00 >> min(k, 7)) & 0xFF
                 return (self.randomrand or random).randrange(256)
             if a == 0xD40B:
-                if self.vstuck is not None:
+                if self.vstuck is not None and self.vstuckline[0] <= self.line < self.vstuckline[1]:
                     return self.vstuck & self.vand | self.vor
                 ln = self.line
                 if self.realline:    # (the read's cycle, its fourth, in CPU cycles;
@@ -2574,6 +2576,7 @@ def _main():
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
     ap.add_argument('--vcountstuck', type=int, default=None,
                     help='VCOUNT always reads this value (a bad ANTIC; WSYNC and the frames go on)')
+    ap.add_argument('--vcountat', metavar='SECS[:UNTIL]', help='--vcountstuck only from SECS seconds on (to UNTIL)')
     ap.add_argument('--vcountbit', action='append', default=[], metavar='B=V',
                     help="VCOUNT's reads with bit B (0-7) stuck at V (0 or 1): a bad ANTIC output, VCOUNT's alone "
                          "(repeatable; B=V,B=V too)")
@@ -2873,6 +2876,11 @@ def _main():
     hw.vtop = a.vcounttop
     hw.palflag |= a.palflag
     hw.vstuck = a.vcountstuck
+    if a.vcountat is not None:
+        if a.vcountstuck is None:
+            ap.error('--vcountat needs --vcountstuck')
+        at, _, to = a.vcountat.partition(':')
+        hw.vstuckline = to_line(at), to_line(to) if to else 1 << 60
     for t in (t for x in a.vcountbit for t in x.split(',') if t):
         m = re.fullmatch(r'([0-7])=([01])', t.strip())
         if not m:

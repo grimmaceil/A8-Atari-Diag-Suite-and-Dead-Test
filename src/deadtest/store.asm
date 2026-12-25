@@ -11,9 +11,10 @@ SB_COL	= $618			; each line's colour,
 SB_MK	= $63C			; the mark (every bit is 0 in one byte of it and 1 in another),
 SB_DL	= $640			; the display list, page.asm's bytes
 SB_V	= $660
-SB_KS	= $66D			; the presses since the page was made: 0 SPACE (row.asm's POKEY row,
-SB_KC	= $66E			; which empties the latch); CONSOL and PORTA, each bit 0 if it was at
-SB_KP	= $66F			; any look (NOTEK)
+SB_KS	= $66D			; the presses since the page was made, 0 each: SPACE (row.asm's POKEY row,
+SB_KC	= $66E			; which empties the latch); START, stick 1's right, stick 2's: down at
+SB_K1	= $66F			; any look (NOTEK)
+SB_K2	= $670
 ; FINDST l0, l1, l2: to the store there is; on when there is none (four bytes: no noisy
 ; bus gives them in a machine's life). Uses A, X; its table is st_m.
 .macro FIND1
@@ -31,16 +32,24 @@ f1_n
 	FIND1 $4000,:2
 	FIND1 $8000,:3
 .endm
-; NOTEK: a look at START and the sticks (24 cycles, A alone), noted in store 1: a tap of 0.1 s
-; is never missed while they are 50 ms apart at most. It is in every loop of a round that is
-; longer. With another store, or none, bank 1 is bad, nothing goes on and nothing reads it.
+; NOTEK: a look at START and the sticks (25 cycles with none down, A alone, C kept), noted in store 1: a
+; tap of 0.1 s is never missed while they are 50 ms apart at most. It is in every loop of a round that is
+; longer. A note is written, never read back and rewritten: a RAM bit that slips for a moment is no press.
+; With another store, or none, bank 1 is bad, nothing goes on and nothing reads it.
 .macro NOTEK
 	lda CONSOL
-	and.w $0400+SB_KC
+	and #1
+	bne nk_1
 	sta.w $0400+SB_KC
-	lda PORTA
-	and.w $0400+SB_KP
-	sta.w $0400+SB_KP
+nk_1	lda PORTA
+	and #8
+	bne nk_2
+	sta.w $0400+SB_K1
+nk_2	lda PORTA
+	bmi nk_3
+	lda #0
+	sta.w $0400+SB_K2
+nk_3
 .endm
 ; NOTED: the same before there is a store (start.asm, and RFIND, which writes over all the
 ; RAM): the D flag, set if START or a stick's right was down. No ADC or SBC until pg_new
@@ -107,6 +116,7 @@ tp_n
 .endm
 ; What the suite is handed (page.asm's pg_on), in low RAM its boot tests and puts back: a
 ; row's r each by its number (ROW_*; $FF not on this machine), and the RAM rows' bad bits
-; from ZERO PAGE's on.
+; from ZERO PAGE's on: a BAD one always has some (a RAM row's UNSTABLE, which has none, never
+; leaves the dead test: bank 1 is bad with it).
 DTRES	= $0340			; 16 bytes
 DTMASK	= $0350			; 5 bytes

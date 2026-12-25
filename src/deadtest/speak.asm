@@ -92,7 +92,7 @@ ww_l	sbc #1
 ; Altirra Hardware Reference Manual, p 436). Each write right after its
 ; WSYNC: one sample a scan line. A hold (wp_h): its count's scan lines, the level
 ; untouched, then on with the next byte.
-; At the page's end (wp_n) the wait is still to come: WTURN's, or the bank
+; At the page's end (wp_n) the wait is still to come: NOTEK's, or the bank
 ; change's own cycles (WNEXT).
 .macro WPAGE
 wp_t	= 5+[[wp_w/256]<>[[wp_w+4]/256]]	; (a turn of its wait: WWAIT)
@@ -146,20 +146,17 @@ wp_d	.rept 19		; a held line: 101; A and X are both taken, so
 	bcc wp_d
 wp_c	nop
 	bcc wp_s
-wp_e	NOTEK			; the last held line to the next byte's: 100, and in it a look at the keys
-	lda #39/wp_t
-	bne wp_j
+wp_e	inx			; the last held line to the next byte's: 87, and in it a look at the keys (11
+	beq wp_n		; more with all three down); at the page's end there is one after it
+	NOTEK
+	lda #25/wp_t
+	bne wp_w
 wp_n
 .endm
 
-; WTURN: from a page's end to the next page's first byte in the same bank: a look at the
-; keys and a short wait: 75 cycles from a sample, 104 from a hold whose count is the page's last byte. With
-; those at each hold's end and WNEXT's the looks are 44 ms apart at most (NOTEK, store.asm; page.asm's
+; From a page's end to the next page's first byte in the same bank there is a look at the keys alone (NOTEK,
+; store.asm). With those at each hold's end and WNEXT's the looks are 44 ms apart at most (page.asm's
 ; KEYS acts on them).
-.macro WTURN
-	NOTEK
-	WWAIT 12
-.endm
 
 ; WNEXT bank: the word goes on there. The look, the switch and the next bank's entry
 ; take the wait's place: 84 cycles from sample to sample at the least, so with

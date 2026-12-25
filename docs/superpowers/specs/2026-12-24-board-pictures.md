@@ -1061,6 +1061,7 @@ one has it), what it shows, and what the dead test says. `op-page-text` holds th
 PIA GONE              | BAD: NOT THERE                | pia bad not_there
 PIA SELECT            | BAD: REGISTER SELECT          | pia bad
 PIA REGS              | BAD: REGISTERS                | pia bad
+PIA UNSTABLE          | BAD: UNSTABLE                 | pia bad unstable
 PIA OK                | OK                            | pia pass
 ZP OK                 | OK                            | zero_page pass
 ZP NORAM              | BAD: NO RAM                   | zero_page bad no_ram
@@ -1170,6 +1171,7 @@ SELF NONE             | NONE                          | self_test none
 SELF OK               | OK                            | self_test pass
 SELF CANT             | CAN'T TEST: PIA BAD           | self_test cant_test
 ANTIC VCOUNT          | BAD: VCOUNT                   | antic bad
+ANTIC UNSTABLE        | BAD: UNSTABLE                 | antic bad unstable
 ANTIC OK              | OK                            | antic pass
 GTIA GONE             | BAD: NOT THERE                | gtia bad not_there
 GTIA PAL              | BAD: PAL FLAG                 | gtia bad

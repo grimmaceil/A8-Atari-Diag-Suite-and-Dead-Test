@@ -696,13 +696,13 @@ def font_report(pre, memlab, kbbk, syscbk):
 
 # A word bank's bytes (src/deadtest/wordbank.asm, speak.asm's macros): the header, sp_back and
 # the entries' last jump (W_FIXED); a part's entry (WENTRY); a word's start on POKEY (WSTART); a
-# page's two loops, POKEY's and the speaker's, each with its turn to the next page (WPAGE, WTURN:
+# page's two loops, POKEY's and the speaker's, each with its turn to the next page (WPAGE, NOTEK:
 # its bytes, 256 or fewer in a word's first, come after the bank's code, once for
 # both); a part's two ends (WNEXT, the longer, twice); and the least the code
 # counts for (the pages start at $A000 + W_CODEMIN or later: wbank_asm).
 # word_layout packs by these; the bank's own check (wordbank.asm) and
 # mkcar.py's stop a bank that came out longer.
-W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 26, 15, 10, 274, 50, 256
+W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 26, 15, 10, 318, 74, 256
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
 
@@ -826,7 +826,7 @@ def wbank_asm(n, parts):
                    + (f'; it goes on in bank {more}' if more else ''))
         for e in (0, 1):
             out.append(f'w{"ps"[e]}{i}' + ('' if at or e else '\tWSTART\n')
-                       + '\tWTURN\n'.join(f'\tWPAGE wd{i}+{p * 256 - start},{0 if p else start},{e}\n'
+                       + '\tNOTEK\n'.join(f'\tWPAGE wd{i}+{p * 256 - start},{0 if p else start},{e}\n'
                                           for p in range((size + start) // 256))
                        + (f'\tWNEXT {more}' if more else '\tjmp sp_back'))
     out.append(f'\t.if *<$A000+{W_CODEMIN}\n\torg $A000+{W_CODEMIN}\n\t.endif')

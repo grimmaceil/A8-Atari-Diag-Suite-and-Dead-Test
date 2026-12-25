@@ -21,8 +21,8 @@ is 8 words (Y's three bits), "bank 2 bad bit" four of them: r names up to three
 bits, or a 4-bit-wide RAM chip's four (0-3, 4-7: an XE's), and any other four or
 more are RS_RAM_ANY, "bank 2 bad", with every one on the screen.
 The store holds both (ST_*, from its results' first byte): a result a row, r, at
-ST_RES + the row, and a RAM row's whole mask at ST_MASK + the row (0 OK or 8K,
-$FF NO RAM or NONE), so any later page can name every bit.
+ST_RES + the row, and a RAM row's whole mask at ST_MASK + the row ($FF NO RAM; 0
+where there are none to name: OK, 8K, NONE, CAN'T TEST, UNSTABLE), so any later page can name every bit.
 
 rows.asm, the dead test's rows alone: the equates always (ROW_*; LINE_<row> its line on the screen; PART_<row>
 its part's bit for MANY FAULTS and PARTR_<row> the first r that doesn't count, 128 none;
@@ -44,8 +44,8 @@ where its includer asks, all lines 40 screen codes, none across a 4K boundary
   ROWNAMES    the page with no result (the no-store page's names): nb_t8, nb_tx
               the title, nb_1 rows 1-7, nb_o8, nb_ox rows 8-10 (the OS's), nb_a rows 11-13
               (from ANTIC's), nb_22 rows 22-23 (14-21 are blank, as nb_ox's last is)
-  ROWVERD     vd_*: the verdict's lines (vd_f<row> FAULT: its name) and the keys', each in one page; vd_unst a RAM
-              row's result the page gives (page.asm's UNSTAB)
+  ROWVERD     vd_*: the verdict's lines (vd_f<row> FAULT: its name) and the keys', each in one page; vd_unst the
+              result the page gives (page.asm's UNSTAB)
 """
 import json
 import re
@@ -253,13 +253,12 @@ def digits(machine):
 
 def words(machine, results):
     """What the dead test says of page()'s results, once on each output: [a phrase, a list of
-    words.txt's names]: the good round's one (every line OK or NONE), else every row's (many faults: the
+    words.txt's names]: the good round's one (no line BAD), else every row's (many faults: the
     power supply's first); with some rows' alone, theirs."""
-    says, many = dict(table()['verdicts']), judge(machine, results)[1]
+    says, (bad, many) = dict(table()['verdicts']), judge(machine, results)
     said = [w for *_, w in results_of(machine, results)]
     if len(said) == len(shown(machine, 'DEAD')):
-        good = all(num < CANT for _, _, num, *_ in results_of(machine, results))
-        return [says['GOOD']] if good else [says['SUPPLY']] * many + said
+        return [says['SUPPLY']] * many + said if bad else [says['GOOD']]
     return said
 
 
@@ -359,7 +358,7 @@ def asm(t):
         out += ["\tdta d'" + ln.ljust(40) + "'" for ln in names[p][a:b]]
     out += ['\t.endif', '\t.ifdef ROWVERD']
     ln = t['lines']
-    for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY']), ('vd_notall', ln['NOTALL'])] + [
+    for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY'])] + [
             (f'vd_f{n}', ln['FAULT'].format(r['name'])) for n, r in enumerate(rows)] + [
             ('vd_go', ln['GO']), ('vd_unst', row('B1')['results']['UNSTABLE'][1])]:
         out += block(label, text, 40, 256)

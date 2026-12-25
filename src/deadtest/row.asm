@@ -151,9 +151,11 @@ dv8	dta $70,$70,$70,$42,a(nb_t8)
 ; VCOUNT's top. From a line where it reads 0, every second scan line (each value once) it must
 ; be one more, so a bit that never changes can't pass, up to 130 (NTSC, 262 lines) or 155
 ; (PAL, 312), and then 0. It is read past the line's end, as it changes at cycle 111. At
-; most 512 lines to the 0 and a frame. Uses A, X, Y.
+; most 512 lines to the 0 and a frame. (The rows before ANTIC's ask with no store: no keys.) Uses A, X, Y.
 .macro VTRY
+	.if ROW>=ROW_ANTIC
 	NOTEK
+	.endif
 	ldx #0
 vt_1	sta WSYNC
 	sta WSYNC
@@ -166,7 +168,9 @@ vt_1	sta WSYNC
 	bne vt_1
 vt_n	jmp :1
 vt_2	tay			; (0)
+	.if ROW>=ROW_ANTIC
 	NOTEK
+	.endif
 vt_3	sta WSYNC
 	sta WSYNC
 	iny
@@ -488,14 +492,15 @@ se_1	lda #$3C
 	OSSUM $5000,8
 	OSFIND SELF,se_k
 	cpy #OSFL_SELF
-	beq se_n
+	beq se_g
 	lda $5000
 	eor #$FF
 	sta $5000
 	cmp $5000
-	beq se_n
+	bne se_u
+se_g	jmp se_n
 se_u	ldy #RS_SELF_UNKNOWN
-	bne se_o		; (always)
+	jmp se_o
 se_k	OSSAME SELF,$5000,8,se_u
 	ldy #RS_OK
 	cpx #OSN_SELF-1

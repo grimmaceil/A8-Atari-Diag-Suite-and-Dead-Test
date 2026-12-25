@@ -63,12 +63,19 @@ LOOKS	= 16
 	jmp XBANK
 ke_0	lda CONSOL		; NOTEK's look, and the same one tells which are let go: at a second
 	sta V_CON		; read a chattering key could be up each time
-	and B+SB_KC
+	and #1
+	bne ke_c
 	sta B+SB_KC
-	lda PORTA
+ke_c	lda PORTA
 	sta V_PA
-	and B+SB_KP
-	sta B+SB_KP
+	and #8
+	bne ke_a
+	sta B+SB_K1
+ke_a	lda V_PA
+	bmi ke_b
+	lda #0
+	sta B+SB_K2
+ke_b
 	lda #0
 	sta V_NOW
 	lda V_PA		; C into V_NOW, bit 3 to bit 0
@@ -108,19 +115,17 @@ ke_1	lda V_STOP
 	and #2
 	beq ke_3
 	lda B+SB_KC
-	lsr
-	bcc ke_go
+	beq ke_go
 ke_3	lda V_ARM		; a stick's right: stick 1's bit 3, stick 2's bit 7
 	and #4
 	beq ke_4
-	lda B+SB_KP
-	and #8
+	lda B+SB_K1
 	beq ke_go
 ke_4	lda V_ARM
 	and #8
 	beq ke_5
-	lda B+SB_KP
-	bpl ke_go
+	lda B+SB_K2
+	beq ke_go
 ke_5	lda V_ARM		; SPACE: POKEY's own latch (IRQST bit 6), on since the round's
 	lsr			; start but for POKEY's row, which notes it (SB_KS)
 	bcc ke_no
@@ -140,7 +145,7 @@ ke_go	jmp pg_on
 ke_no
 .endm
 
-; UNSTAB row: a RAM row that reads OK now but wasn't when the store was looked for.
+; UNSTAB row: a row that read OK, but not when it was asked at another moment of the round.
 .macro UNSTAB
 	lda RES+ROW_:1
 	cmp #RS_NONE
@@ -196,7 +201,8 @@ pn_1	sta B,x			; (X 0)
 	lda #$FF
 	sta B+SB_KS
 	sta B+SB_KC
-	sta B+SB_KP
+	sta B+SB_K1
+	sta B+SB_K2
 	ldx #15
 	sta RES,x
 	dex
@@ -230,13 +236,24 @@ pn_y	lda #<[B+SB_DL]
 	lda #0			; (RA_TEST)
 	jmp XBANK
 
-; Judged. A bank RFIND passed over was bad then, whatever its row has read since: BAD:
-; UNSTABLE. (But bank 2 with the PIA bad, whose probes may have moved another bank there.)
+; Judged. No line blames a chip whose own line is OK: a chip that was there in its row and bad when
+; another row needed it (CAN'T TEST) is BAD: UNSTABLE. So is a bank RFIND passed over, whatever its row
+; has read since (but bank 2 with the PIA bad, whose probes may have moved another bank there).
 ; Then Y the first bad row, V_PART the parts that count, two of which are many faults
 ; (an OS chip's results from PARTR_* on don't). A bad page zero or stack is bank 1's,
-; where that is bad too (ruling OP-18), and any of the three lets nothing go on. None bad: a
-; line that couldn't be tested is no pass: every row is said.
-pg_end
+; where that is bad too (ruling OP-18), and any of the three lets nothing go on.
+pg_end	ldy #RS_CANT
+	cpy RES+ROW_GTIA
+	bne je_a
+	UNSTAB ANTIC
+je_a	cpy RES+ROW_B2
+	beq je_p
+	cpy RES+ROW_XOS
+	beq je_p
+	cpy RES+ROW_SELF
+	bne je_q
+je_p	UNSTAB PIA
+je_q
 	.if STORE
 	UNSTAB B1
 	.if STORE=2
@@ -250,15 +267,9 @@ je_x
 	ldx #ROW_POKEY
 ju_1	lda RES,x
 	bmi ju_n
-	cmp #RS_CANT
-	bcc ju_n
 	cmp #RS_BAD
-	bcs ju_b0
-	cpy #ROW_GOOD		; (only where none is bad)
-	bne ju_n
-	ldy #JV_NOTALL
-	bne ju_n		; (always)
-ju_b0	cmp pg_only,x
+	bcc ju_n
+	cmp pg_only,x
 	bcs ju_f
 	lda pg_part,x
 	ora V_PART
@@ -298,8 +309,6 @@ ju_v	lda V_PART
 	ldx #0			; what is said first, in S while the keys and the serial console's lines
 	cpy #ROW_GOOD		; are at work: the good phrase, the power supply's, or the first row
 	bcc ju_w
-	cpy #JV_NOTALL
-	beq ju_w
 	tya
 	tax
 ju_w	txs
@@ -488,12 +497,11 @@ pg_part	dta PART_PIA,PART_ZP,PART_STACK,PART_B1,PART_B2,PART_B3,PART_OD8,PART_OE
 pg_only	dta PARTR_PIA,PARTR_ZP,PARTR_STACK,PARTR_B1,PARTR_B2,PARTR_B3,PARTR_OD8,PARTR_OE0
 	dta PARTR_OF0,PARTR_XOS,PARTR_SELF,PARTR_ANTIC,PARTR_GTIA,PARTR_POKEY
 pg_vl	dta <vd_f0,<vd_f1,<vd_f2,<vd_f3,<vd_f4,<vd_f5,<vd_f6,<vd_f7
-	dta <vd_f8,<vd_f9,<vd_f10,<vd_f11,<vd_f12,<vd_f13,<vd_pass,<vd_many,<vd_notall
+	dta <vd_f8,<vd_f9,<vd_f10,<vd_f11,<vd_f12,<vd_f13,<vd_pass,<vd_many
 pg_vh	dta >vd_f0,>vd_f1,>vd_f2,>vd_f3,>vd_f4,>vd_f5,>vd_f6,>vd_f7
-	dta >vd_f8,>vd_f9,>vd_f10,>vd_f11,>vd_f12,>vd_f13,>vd_pass,>vd_many,>vd_notall
+	dta >vd_f8,>vd_f9,>vd_f10,>vd_f11,>vd_f12,>vd_f13,>vd_pass,>vd_many
 pg_vc	:ROW_GOOD dta RC_BAD	; its colour
-	dta RC_OK,RC_BAD,RC_CANT
-JV_NOTALL = ROW_SUPPLY+1
+	dta RC_OK,RC_BAD
 
 pg_ram
 st_m	dta $A9,$3C,$E6,$51	; SB_MK

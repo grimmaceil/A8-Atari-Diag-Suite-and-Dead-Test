@@ -85,6 +85,8 @@ SUPPLY | check_supply
 PIA    | GONE   | BAD: NOT THERE       | bad not_there
 PIA    | SELECT | BAD: REGISTER SELECT | bad
 PIA    | REGS   | BAD: REGISTERS       | bad
+# (good in its own row, but not when another line needed it; a line never blames a part that reads OK)
+PIA    | UNSTABLE | BAD: UNSTABLE      | bad unstable
 RAM    | NORAM  | BAD: NO RAM          | bad no_ram
 # (it read good in its row, but not when the round looked for a bank for its results)
 RAM    | UNSTABLE | BAD: UNSTABLE      | bad unstable
@@ -114,6 +116,7 @@ SELF   | NONE   | NONE                 | none
 SELF   | GONE   | BAD: NOT THERE       | bad not_there
 SELF   | UNKNOWN | BAD: UNKNOWN        | bad unknown
 ANTIC  | VCOUNT | BAD: VCOUNT          | bad
+ANTIC  | UNSTABLE | BAD: UNSTABLE      | bad unstable
 GTIA   | GONE   | BAD: NOT THERE       | bad not_there
 GTIA   | PAL    | BAD: PAL FLAG        | bad
 GTIA   | COLL   | BAD: COLLISIONS      | bad

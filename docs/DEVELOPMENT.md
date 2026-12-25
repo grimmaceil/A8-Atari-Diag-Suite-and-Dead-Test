@@ -406,10 +406,10 @@ bank good for the page each row is tested, shown in its place and said by itself
 | 24-28 | the RAM rows' test (`ramrow.asm`, `RAMBK` + where the results are: bank 1, 2, 3, nowhere; the last finds that) |
 | 29-43 | the RAM rows' other lines (`row.asm` with `PART` 1 to 3, `ROWX`, three banks a row) |
 | 44-46 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each), the last that test 1's own CRC32 check covers (`DEADCODE`) |
-| 47-82 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
-| 83 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
-| 84 | the suite's test 7 bank (`SYSCBK`) |
-| 85-127 | free (43) |
+| 47-85 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
+| 86 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
+| 87 | the suite's test 7 bank (`SYSCBK`) |
+| 88-127 | free (40) |
 
 The numbers are the build's (`build/ridbanks.asm`): every check reads them there, never from
 this table. Every dead bank has the entries `$A000` (cold), `$A003` (from `XBANK`, the tail's
@@ -446,10 +446,11 @@ copied by code in ROM (`PUTLINE`), so no cell of the store that goes bad can sto
 **The page** (`page.asm`). It is drawn before the tests (`PA_NEW`), the verdict TESTING, and
 each row puts its line in its place as it is tested, uncoloured: 7.4 s on an XL/XE, 7.2 s on a 400/800. Then
 (`PA_END`) it is judged: every bad line red, every other green (NONE and CAN'T TEST grey), all in one
-frame, and the verdict with the border: `PASS` (every line OK or NONE), `FAULT: <part>`, `MANY FAULTS: CHECK THE POWER
+frame, and the verdict with the border: `PASS` (every line OK or NONE), `FAULT: <part>`, or `MANY FAULTS: CHECK THE POWER
 SUPPLY` for two parts or more of the PIA, RAM, the OS, ANTIC, GTIA and POKEY (ruling OP-31; an OS chip that is UNKNOWN, SWAPPED or of the
-WRONG SET doesn't count: it answers, so it is no sign of a bad supply; `rows.txt`'s PART), or, with nothing bad but a CAN'T TEST, `NOT ALL TESTED`,
-grey. A bad page zero or stack with bank 1 bad is bank 1's (ruling OP-18). A bank that `RFIND` passed over was bad then: if its row
+WRONG SET doesn't count: it answers, so it is no sign of a bad supply; `rows.txt`'s PART).
+**No line blames a chip whose own line is OK:** a PIA or an ANTIC that was good in its row and not when another row needed it (that row's CAN'T TEST)
+is `BAD: UNSTABLE` itself (`UNSTAB`). So a CAN'T TEST has its red line, and `NOT ALL TESTED` is the suite's alone. A bad page zero or stack with bank 1 bad is bank 1's (ruling OP-18). A bank that `RFIND` passed over was bad then: if its row
 reads OK since, it is `BAD: UNSTABLE` (`UNSTAB`), and nothing goes on with bank 1; bank 2 so only with the PIA good, whose probes may have moved it. The rows' colours are
 the CPU's, a write a row, each frame; the text is ANTIC's own display list. With ANTIC bad there is no frame to
 go by: the CPU counts, and ANTIC draws the page, in one colour, where it can.
@@ -470,7 +471,8 @@ tests acts when they are over and the page is judged. Never with bank 1, page ze
 console keys by `P_GTIA`, the sticks with the PIA good), and only once it has been seen let go at
 16 looks running (0.27 s): a key held or chattering is never a press; one held from power-on and then let go is one.
 
-- **START and the sticks** are looked at everywhere (`NOTEK`, `store.asm`: 24 cycles), 35 ms apart at most, and what was down is kept in store 1 (`SB_KC`, `SB_KP`)
+- **START and the sticks** are looked at everywhere (`NOTEK`, `store.asm`: 25 cycles), 35 ms apart at most, and what was down is kept in store 1 (`SB_KC`, `SB_K1`, `SB_K2`: $FF, 0 once down;
+  a look only writes, so a bit of bank 1 that slips for a moment is no press)
   until it goes on: in every long loop of the rows' tests, after each byte of the serial page, each frame of a look (`KEYS`), and in a word at each page's
   and each hold's end (`speak.asm`).
 - **SPACE** is POKEY's own latch (IRQST bit 6), on since the round's start; POKEY's row, which needs IRQEN, notes one before and after it (`SB_KS`).
@@ -487,7 +489,8 @@ $E000 chip out, a key after the dead test gave a black screen and a halt;
 
 - **`DTRES`, $0340, 16 bytes:** each row's result by the row's number (`ROW_*`, `build/rows.asm`; 0-26 OK, 27
   NONE, 28 and 29 CAN'T TEST, 30-127 BAD; $FF: not on this machine).
-- **`DTMASK`, $0350, 5 bytes:** the RAM rows' bad bits, ZERO PAGE, STACK, BANK 1, 2, 3.
+- **`DTMASK`, $0350, 5 bytes:** the RAM rows' bad bits, ZERO PAGE, STACK, BANK 1, 2, 3; $FF: NO RAM. A BAD row always has them: the
+  one without, a RAM row's UNSTABLE, never leaves the dead test (bank 1 is bad with it, and nothing goes on). The PIA's and ANTIC's UNSTABLE do, in `DTRES`, BAD as any.
 - **`INSTAT`** ($0800 + `INSTATO`): the ways trusted, and those held since power-on ([the
   input status](#the-input-status-instat-the-three-ways-plans-task-2b)).
 

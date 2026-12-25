@@ -3065,7 +3065,8 @@ blaming a chip.
   each data bit (D0-D7) is one chip, across all of the 64K. On a 400/800
   each 16K board has its own chips, so the bank tells you which board. The
   same bad bit in every bank points at something shared: a data line, a
-  socket, or a buffer chip.
+  socket, or a buffer chip. The same bits bad in two banks: a select or
+  address fault, not those chips.
 - **Run the memory test** on a machine that passes but misbehaves, or
   after a repair. Intermittent faults often only show when the machine is
   warm.
