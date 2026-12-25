@@ -262,6 +262,15 @@ xe_bank	ldx XEBANK
 	inc AIAMODE
 	jsr aia
 	dec INAIA
+	.ifdef SKIPKEY		; S after each bank (stage2.asm's skip2: it may not
+	jsr xemain		; come back), so main RAM is in, its $4000 put back
+	pla			; (kept on the stack too)
+	sta $4000
+	pha
+	lda #0
+	sta BANKOVR
+	jsr skip2
+	.endif
 	inc XEBANK
 	lda XEBANK
 	cmp #4

@@ -3440,14 +3440,15 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
   the keys, and with a fault rows 16 to 18 (`detail.asm`): the first error, count and hint of the bank the verdict
   names; none where only an earlier test found it. A 130XE's extra bank is named on row 16 (`BANK 7  FIRST $4000`).
   `ONE BIT` only for one bit of one bank; an address line where the address test found errors and the
-  march none, or the march all eight bits and the address test fewer. **`ramskip`** (the test skipped) writes the banks a fault was found in, no other.
+  march none, or the march all eight bits and the address test fewer. **`ramskip`** (the test skipped) writes the banks a fault was found in, no other:
+  the rest stay $FF. In stage 2 S is looked for between the parts and after each of a 130XE's four banks.
   **`ramdraw`** the finished page from nothing (the flashes, then the text again).
 - **The results stay in `DTRES`** ($0340 + the row's place: ZERO PAGE $0341, STACK $0342, BANK 1 to 3 $0343 to
   $0345, BANK 4 $034E) **with the bad bits in `DTMASK`** ($0350 to $0354 the first five, **BANK 4's at $035D**,
   `DTMASK`+13), for the menu. A mask counts only where the result is BAD.
 - **What was found before is never made better:** a BAD in `DTRES` (the dead test's, or this test's own the time
   before) stays, with its bits, and new bits are added; CAN'T TEST stays until the row is BAD. BANK 4's too:
-  its row must come as 27 (`DR_NONE`, not run) at the suite's entry, as the dead test never tests it: `dprereq`
+  its row must come as $FF (not run) at the suite's entry, as the dead test never tests it: `dprereq`
   writes that on a tape or disk, the hand-over on the cartridge. (Which extra bank is not kept: a BANK 4 bad
   before and good now plays bank 4's code.) A tape's or disk's start clears them all, so a test again starts afresh there.
 - **BANK 4** is the RAM under an XL/XE's OS and a 130XE's four banks (`OK   128K`); a 400/800's and a 16K
@@ -3479,13 +3480,13 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
   XL/XE ROMs are `NOT CHECKED` (a 400/800's OS is read). Every image has the check (there was a
   `PIACHK` flag for those with the room; what made it: no machine line, and in RAM8 the number
   printers it never called).
-- **`DTRES`, $0340**, 16 bytes: a result number a row in `rows.txt`'s order, $FF for a row this
-  machine hasn't; **`DTMASK`, $0350**, 5: the RAM rows' bad bits (BANK 4's $035D: the RAM test's page, above). The cartridge's are the dead test's,
+- **`DTRES`, $0340**, 16 bytes: a result number a row in `rows.txt`'s order, $FF for a row
+  not run or that this machine hasn't (27 is NONE: looked for and not there); **`DTMASK`, $0350**, 5: the RAM rows' bad bits (BANK 4's $035D: the RAM test's page, above). The cartridge's are the dead test's,
   written at its hand-over (the one-page plan's Task 6; a check that needs others gives `sim.py` a
   `--dtres`). `vars.asm`'s `DT_*` are the four chips' bytes and `DR_*` the numbers
   (`op-suite-dtnums` holds them to the table). On a tape or a disk `dprereq` writes them from what
   the start asked: the PIA (`piachk`: REGISTERS), ANTIC (VCOUNT), GTIA (its console port: NOT THERE),
-  POKEY (keyboard and timer 2: TIMER 2), the other rows 27, not tested; `DTMASK` isn't written.
+  POKEY (keyboard and timer 2: TIMER 2), the other rows $FF, not run; `DTMASK` isn't written.
 - **`chipchk`** (after the RAM test, the cartridge) can only turn an OK into BAD (`ck_bad`). The PIA
   bad at bank 0's boot (`PIABAD`) or here is both, `PIABAD` and its row: what no test may use, the
   menu names (`op-suite-piabad`).

@@ -85,7 +85,7 @@ def _mach(screens, events, out):
 def _ramskip(screens, events, out):
     """op-suite-ramkept-skip-disk: deadtest.py's, BANK 2's D4 in DTRES and DTMASK, BANK 3 and 4 not run."""
     import deadtest
-    return deadtest.op_suite_ramkept(None, {'B1': ('OK', 0), 'B2': (16, 16), 'B3': ('NONE', 0), 'B4': ('NONE', 0)}, screens, events, out)
+    return deadtest.op_suite_ramkept(None, {'B1': ('OK', 0), 'B2': (16, 16), 'B3': (None, 0), 'B4': (None, 0)}, screens, events, out)
 
 
 def real_disk():

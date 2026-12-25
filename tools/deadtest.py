@@ -7205,7 +7205,7 @@ def op_suite_ram(machine, res, own, screens, events, out):
 
 def op_suite_ramkept(given, want, screens, events, out):
     """DTRES's and DTMASK's RAM rows at the end (--bss 0x0340 --peek 0-1D): want {row: (its result's name, its
-    mask)}: a result handed over never better, a new fault added."""
+    mask)}, no name = not run, $FF: a result handed over never better, a new fault added."""
     m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
     if not m:
         return ['no peek of $0340']
@@ -7213,13 +7213,14 @@ def op_suite_ramkept(given, want, screens, events, out):
     rows = {r['sym']: r['results'] for r in mkrows.table()['rows']}
     miss = []
     for k, (sym, mask) in want.items():
-        num = rows[k][str(sym)][0]
+        num = rows[k][str(sym)][0] if sym else 0xFF
         if b[at[k]] != num or mask and b[0x0F + at[k]] != mask:
             miss.append(f'{k}: {b[at[k]]} mask ${b[0x0F + at[k]]:02X}, not {num} ${mask:02X}')
     return miss
 
 
 RAMOK = dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 'OK')
+RAMNEW = '000000' + 'FF' * 8 + '000000FFFF'       # (DTRES: ZERO PAGE, STACK and the chips good, no other row run)
 RAMPEEK = ['--bss', '0x03C4', '--peek', '0-18']
 CHECKS.update({
     **{f'op-suite-ram-{k}': ('diag-cart-8mbit.car', m + SUITE + RAMPEEK + opt,
@@ -7252,15 +7253,20 @@ CHECKS.update({
     **{f'op-suite-ramkept-{k}': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', dt] + opt,
                                  [('fn', 30, functools.partial(op_suite_ramkept, dt, want)), (30, f' 1|{v}')])
        for k, dt, opt, want, v in (
-           ('bad', '00000000230000000000000000001B1B' + '0000001000', [], {'ZP': ('OK', 0), 'B2': (16, 16), 'B3': ('OK', 0)}, 'FAULT: BANK 2'),
-           ('worse', '00000000230000000000000000001B1B' + '0000001000', ['--stuck', '2:1:1', '--stuck', '3:8:1'],
+           ('bad', '0000000023000000000000000000FFFF' + '0000001000', [], {'ZP': ('OK', 0), 'B2': (16, 16), 'B3': ('OK', 0)}, 'FAULT: BANK 2'),
+           ('worse', '0000000023000000000000000000FFFF' + '0000001000', ['--stuck', '2:1:1', '--stuck', '3:8:1'],
             {'B2': (127, 17), 'B3': (128, 128)}, 'FAULT: BANK 2'),
            ('none', '000000000000000000000000000000FF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))},
     # S in the march of BANK 2: its fault is kept, BANK 3 stays not run
-    'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', '00' * 3 + '1B' * 13]
+    'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]
                               + ['--stuck', '2:5:1', '--kb', '3E:11:0.3'],
-                              [('fn', 30, functools.partial(op_suite_ramkept, None, {'B2': (16, 16), 'B3': ('NONE', 0), 'B4': ('NONE', 0)})),
+                              [('fn', 30, functools.partial(op_suite_ramkept, None, {'B2': (16, 16), 'B3': (None, 0), 'B4': (None, 0)})),
                                (30, '#roms#')]),
+    # S in a 130XE's extra banks, BANK 5 bad: on after the one at work (all four take to 46 s), BANK 4 BAD
+    'op-suite-ramkept-skip-130xe': ('diag-cart-8mbit.car', ['--xe', *XL3[1:], '--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]
+                                    + ['--stuck', 'x0:3:1', '--kb', '3E:22:0.3'],
+                                    [('fn', 34, functools.partial(op_suite_ramkept, None, {'B2': ('OK', 0), 'B3': ('OK', 0), 'B4': (4, 4)})),
+                                     (34, '#roms#')]),
     # the dead test's BANK 2 and BANK 4 BAD, both good now, and the test again from the menu: BAD both times
     'op-suite-ramkept-again': ('diag-cart-8mbit.car', XL3 + ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2]
                                + ['--dtres', '00000000230000000000000000002100' + '0000001000' + '00' * 8 + '04',

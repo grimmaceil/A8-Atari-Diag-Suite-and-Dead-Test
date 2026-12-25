@@ -112,8 +112,8 @@ dp_x	rts
 	.ifdef DTBOOT
 dt_bad
 	.byte DR_PIA_REGS
-	:10 .byte DR_NONE
-	.byte DR_ANTIC_VCOUNT, DR_GTIA_GONE, DR_POKEY_P04, DR_NONE, DR_NONE
+	:10 .byte $FF		; (not run)
+	.byte DR_ANTIC_VCOUNT, DR_GTIA_GONE, DR_POKEY_P04, $FF, $FF
 	.endif
 
 	.ifndef NOFONT

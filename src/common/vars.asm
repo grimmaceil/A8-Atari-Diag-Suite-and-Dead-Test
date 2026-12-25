@@ -162,17 +162,17 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; drops what is held now and sets INOK from it. AIABAD's
 			; entry 14 (as PIABAD its 15): tape 2's R keeps both
 ; The board's results in low RAM (the OS's IOCBs 0 and 1: no CIO here), kept from the start to the
-; menu: DTRES a result number a row, in rows.txt's order (its RS_*; $FF a row this machine
-; hasn't), DTMASK the RAM rows' bad bits. On the cartridge the dead test's, written at its
+; menu: DTRES a result number a row, in rows.txt's order (its RS_*; $FF a row not run
+; or that this machine hasn't), DTMASK the RAM rows' bad bits. On the cartridge the dead test's, written at its
 ; hand-over; its chips' probe (chipchk) turns an OK into BAD and nothing else. On a tape or a disk
-; dprereq's: the four chips, every other row DR_NONE.
+; dprereq's: the four chips, every other row $FF.
 DTRES	= $0340		; 16
 DTMASK	= $0350		; 5, and BANK 4's at +13 (tape1/ramrow.asm)
 DT_PIA	= DTRES+0
 DT_ANTIC	= DTRES+11
 DT_GTIA	= DTRES+12
 DT_POKEY	= DTRES+13
-DR_NONE	= 27		; (below it every OK; RS_NONE: not tested)
+DR_NONE	= 27		; (RS_NONE: the machine has none; below it every OK)
 DR_BAD	= 30		; (from here on every BAD)
 DR_PIA_REGS	= 32
 DR_ANTIC_VCOUNT	= 30
