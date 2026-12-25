@@ -746,22 +746,37 @@ pf_b				; any other: no put-back (X is an untrusted read:
 ; it, by the OS's own bytes: with no RAM and maybe no PIA there is nothing to
 ; switch and nowhere to keep it, so it is asked wherever it is needed. The NMI
 ; vector: an XL/XE's points into $C000-$CFFF, a 400/800's to $E000 up, so its
-; high byte's bit 5 says which (every OS in src/common/roms.txt but four; $FF,
-; an XL/XE's empty bus, is an XL/XE too: the 1 added). The four are 400/800
-; OSes made for an XL/XE (OMNIMON XL, RAMROD XL, OMNIVIEW XE 5, XL FIX): in
-; those the 400/800's STA PORTB at $E6E7 is NOPs, as port B is the memory
-; there. (An OS chip with that bit wrong can't start the machine: the reset
-; vector beside it has the same high bits.) Uses A and X.
+; high byte's bit 5 says which ($FF, an XL/XE's empty bus, is an XL/XE too: the
+; 1 added). The 400/800's OS made for an XL/XE keeps that vector, but not the
+; 400/800's writes to port B as an output ($E6E7 $8D, or $01 in AltirraOS): port B
+; is the memory there, so they are NOPs ($EA) or port A's ($02), both with bits 4-0
+; 0xx10, which neither 400/800 byte has, nor $E6, the empty bus that holds the
+; address. And the byte after it too, 11xxx01x in all of those: this chip is one under
+; test and may be the bad one, and with one address or data line wrong (A9 low on a REV B)
+; $E6E7 alone reads as an XL/XE's: 7 or 8 of 239 such faults on each of Atari's sets, with
+; the pair none (mkromid.py --check).
+; Three reads alike: an empty $E000 socket's bus varies (1 time in 2^20).
+; Tried on every OS dump there is: right but for two that are a 400/800's own
+; bytes from $D800 up. (An OS chip with the vector's bit wrong can't start the
+; machine: the reset vector beside it has the same high bits.) Uses A and X.
 .macro MACH
 	ldx $FFFB
 	inx
 	txa
 	and #$20
-	ldx $E6E7
-	cpx #$EA
-	bne ma_x
-	cpx $E6E8		; (two: an empty socket's bus may read one)
-	bne ma_x
-	lda #0
-ma_x	asl
+	beq ma_x
+	lda $E6E7
+	cmp $E6E7
+	bne ma_8
+	cmp $E6E7
+	bne ma_8
+	and #$17
+	cmp #2
+	bne ma_8
+	lda $E6E8
+	and #$C6
+	eor #$C2
+	beq ma_x
+ma_8	lda #$40
+ma_x
 .endm

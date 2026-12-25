@@ -14,18 +14,19 @@ name, and every screen shows it at the right of the title bar.
     named by its number. Banks a 16K or 32K machine hasn't got say NONE; an
     8K machine's bank 1 OK 8K. 0.7 s a row. On an XL/XE with the PIA bad a
     bank 2 that isn't OK is can't test. Today's RAM test still runs after
-    the rows, for the results page. 27 banks free.
+    the rows, for the results page. 25 banks free.
   - **The OS chips on the page** (the one-page plan's Task 5, 2026-12-24;
     not yet deployed). OS $D800, OS $E000 and OS $F000 on a 400/800, OS and
     SELF-TEST on an XL/XE: a line each on the dead test's page, shown and
     said in every round, with RAM and without. A good chip says its name;
     a bad one says not there, unstable, which bit, swapped (the $E000 and
-    $F000 chips in each other's sockets), wrong set, or unknown. With the
-    PIA bad a chip that matches is still OK; else can't test.
+    $F000 chips in each other's sockets), wrong set, or unknown; on an
+    XL/XE which 8K half, as a 1200XL has a chip for each. SELF-TEST is
+    NONE, no fault, with an OS that has none (BIBOMON, OLDRUNNER). With
+    the PIA bad a chip that matches is still OK; else can't test.
     - The no-RAM ROM phase, its lines one at a time after the fault, is
       gone, and with it their own key readers. So with no RAM, with the PIA
       bad or with POKEY out the round starts again right after its results.
-    - 45 banks free (6 with both in).
   - **The words at their right speed with ANTIC out** (the one-page plan's
     Task 2, 2026-12-24; not yet deployed). They were over in a fifth of
     their time, a chirp; now they last 87-88% of it. With ANTIC there

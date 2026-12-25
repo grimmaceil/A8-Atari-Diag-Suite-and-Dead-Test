@@ -606,7 +606,7 @@ def build_car(fast):
                   HELLOADR=f'${HELLOADR:04X}',
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk,             # the dead test's program banks, to the
-                  DEADCODE=rowsyms['WORDB'] - deadbk,    # last row bank: build_car's note),
+                  DEADCODE=rowsyms['WORDB'] - deadbk,    # last before the words: build_car's note),
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's, the
                   SPKBK=spkbk,               # dead test's speaker bank and test 7's (its
                   SYSCBK=syscbk)             # Task 18: xgobk; the self-check's second slot)
@@ -863,7 +863,7 @@ def word_holds(name):
 
 # The row banks (src/deadtest/row.asm; the one-page plan's Task 3): bank ROWB + n is
 # row n's (rows.txt's order, so a word finds its way back by Y alone), after the
-# console's; then the words the rows say, in word banks of their own from WORDB on,
+# console's; then the XL/XE's OS row's test (xosbank.asm: XOSBK); then the words the rows say, in word banks of their own from WORDB on,
 # entered by the word's number (speak.asm's ROWB). The show banks' word
 # banks, entered by a node (RIDWB), stay beside them until Tasks 6 and 7 take their
 # callers out, with the words those still say (speech_words). After the rows, the RAM
@@ -878,10 +878,11 @@ RAMROWS = ('ZP', 'STACK', 'B1', 'B2', 'B3')
 def row_layout(rowb):
     """(the symbols, the rows' word banks: word_layout's) with row 0 in bank rowb."""
     said = {w for r in mkrows.table()['rows'] for _, _, ws in r['results'].values() for w in ws}
-    ram = rowb + ROWN
+    ram = rowb + ROWN + 1       # (between them the XL/XE's OS row's test, xosbank.asm)
     words = ram + RAMN + 2 * len(RAMROWS)
     banks = word_layout(words, said, True)[0]
-    return {'ROWB': rowb, 'RAMBK': ram, 'ROWX': ram + RAMN, 'WORDB': words, 'WORDN': len(banks)}, banks
+    return {'ROWB': rowb, 'XOSBK': rowb + ROWN, 'RAMBK': ram, 'ROWX': ram + RAMN, 'WORDB': words,
+            'WORDN': len(banks)}, banks
 
 
 def word_layout(first, said, rows=False):
@@ -1106,6 +1107,9 @@ def build_dead(fast, deadbk=5, std=False, spkbk=None):
              {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk})
         outs.append(BUILD / f'dead{n}.bin')
         room.append(labels(BUILD / f'dead{n}.lab'))
+    mads('deadtest', 'xosbank.asm', BUILD / f"dead{syms['XOSBK']}", {})
+    outs.append(BUILD / f"dead{syms['XOSBK']}.bin")
+    print(f"the XL/XE's OS row's test ({syms['XOSBK']}): {CODEMAX - outs[-1].stat().st_size} bytes free")
     for s in range(RAMN):
         mads('deadtest', 'ramrow.asm', BUILD / f"dead{syms['RAMBK'] + s}", {'STORE': s})
         outs.append(BUILD / f"dead{syms['RAMBK'] + s}.bin")
