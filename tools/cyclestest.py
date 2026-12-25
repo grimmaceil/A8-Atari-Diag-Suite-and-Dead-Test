@@ -216,6 +216,7 @@ when the end mark can't be written (the bus sim gone after its last
 answer) and when PicoLink() itself fails.
 """
 import contextlib
+import functools
 import io
 import os
 import random
