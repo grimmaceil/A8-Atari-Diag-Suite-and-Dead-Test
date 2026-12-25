@@ -73,7 +73,9 @@ SYSCODES = 1			; report.asm: beep codes for the ROMs (test 1) and
 				; the RAM (index 8) only, each with its own tones
 	.if [.def ROM] .or [.def CHAIN]	; the board's menu, one results screen (menu.asm), and
 BMENU	= 1			; every test's result a byte (common.asm's tend); the 16K system tape's
-	.endif			; and the disk's: the old one, menu8.asm
+				; and the disk's: the old one, menu8.asm
+WRARM	= 1			; report.asm's arm: each result's page comes after a waitrel (tresult, menu)
+	.endif
 	.ifdef MENUBANK		; the menu's bank on the cartridge, which has no test
 MENUPG	= 1
 NOTESTS	= 1

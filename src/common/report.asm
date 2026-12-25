@@ -997,17 +997,24 @@ ho_n	dec RCNT
 ; arm: a fresh result. Controls held now don't count (a key still down from
 ; the test), but if none is, the next press does, even one in the first
 ; tone.
+; WRARM: waitrel, just before the page, has seen all of them up and set HARMED: what is down or
+; latched since then is a press, kept. (arm's one look took it for held from before, and the next,
+; a whole note later, dropped it: a tap in the notice's first 0.6 s, after a skip still down as the page came.)
 arm	lda #0
+	sta HSEL
+	.ifdef WRARM
+	ldx HARMED
+	bne am_no
+	.endif
 	sta HARMED
 	sta SLATCH
-	sta HSEL
 				; (POKEY's key latch cleared and on: a key tapped
 	sta IRQEN		; from now is taken, rdfn; one latched before, as
 	lda #$40		; test 1's count's S or a SPACE in a test, would
 	sta IRQEN		; read as held for good and keep the result from
 				; arming: fix round 2's C1)
 				; NOIN (INOK: the flow-first plan's Tasks 17,
-	lda INOK		; 19, F1 per wait): no input left that can
+am_no	lda INOK		; 19, F1 per wait): no input left that can
 	and #7			; go on (every group untrusted or held), so the
 	bne am_in		; result goes on by itself after three rounds of
 	ldx CONTVEC+1		; its sound, AUTON's count (pass, report, partial);
@@ -1015,6 +1022,10 @@ arm	lda #0
 	lda #3
 	sta AUTON
 am_in
+	.ifdef WRARM
+	ldx HARMED
+	bne am_x
+	.endif
 	jsr inputs
 	bne am_x
 	inc HARMED
@@ -1271,6 +1282,9 @@ wr_x	ldx #0
 	stx IRQEN		; (POKEY's key latch cleared, and on: a key the
 	lda #$40		; press just taken latched isn't the next
 	sta IRQEN		; prompt's; arm, yesno and the menu clear it too)
+	.ifdef WRARM
+	sta HARMED
+	.endif
 	txa
 	rts
 	.if [.not .def WRSAMP] .and [.not .def WRLOWU]

@@ -7319,6 +7319,44 @@ def op_suite_menuitems(screens, events, out):
     return miss[:16]
 
 
+def op_suite_press(screens, events, out):
+    """A tap works from the moment row 22 names the way on, whatever was down before the page came: START, SPACE and right, 0.25 s
+    long, as row 22 comes and 0.1 s later, with nothing down before and with the skip's SELECT held 0.2 s into the page's start;
+    SPACE held 1 s from before, alone, goes nowhere. Test 1's NOT ALL TESTED and the RAM test's (their first note is the longest), the
+    menu's end."""
+    miss = []
+    ways = {'START': ('CON', 1), 'SPACE': ('KB', 0x21), 'right': ('JOY', 8), 'SELECT': ('CON', 2)}
+    for page in ('test 1', 'RAM', 'menu'):
+        for held, way, at in [(h, w, t) for h in (None, 'SELECT') for w in ('START', 'SPACE', 'right') for t in (0, .1)] + [('SPACE', None, 0)]:
+            r = MenuRun('XL/XE') if page == 'menu' else SuiteRun('XL/XE', None, 'sysa' if page == 'test 1' else 'ram')
+            m, lab, ram, line = r.mpu, r.lab, r.hw.ram, lambda: r.hw.line
+            if page == 'RAM':
+                lab.update({p[2]: int(p[1], 16) for p in map(str.split, lines_of(BUILD / 'cart8m-ram.s2.lab')) if len(p) == 3})
+                r.put(INSTAT=0x0F, RAMTOP=0xC0, OSRAM=3)
+                ram[0x340:0x35E] = bytes(14) + b'\xFF' + bytes(15)
+                r.call('RAMSTART')
+            elif page == 'test 1':
+                r.put(INSTAT=0x0F, TEST=1, T1NOT=1, T1CS=0, SCRON=1, NEXTVEC=0)
+                ram[lab['NEXTVEC'] + 1] = 6
+                r.call('BPAGE', lab['BS_T1'])
+            r.put(INOK=7)
+            ram[0x3370:0x3398] = bytes(40)
+            r.hw.presses = [(0, line() + int((.2 if way else 1) * LPS), *ways[held])] if held else []
+            m.pc, m.sp, m.p = lab[{'test 1': 'TRESULT', 'RAM': 'CH_OK', 'menu': 'FINAL'}[page]], 0xFF, m.p & ~8 | 4
+            on = {'test 1': 0x600, 'RAM': lab.get('TOMENU'), 'menu': 0xBFF0}[page]
+            up, banks = None, (bytes(ram[0xA000:0xC000]), (BUILD / 'cart8m-syskb.bin').read_bytes().ljust(0x2000, b'\xFF'))
+            while m.pc != on and (up is None or line() < up + 2 * LPS):
+                if page == 'RAM' and m.pc in (0x600, 0x606):    # (bank 0's waitrel is in test 2's bank)
+                    ram[0xA000:0xC000] = banks[m.pc == 0x600]
+                m.step()
+                if up is None and any(ram[0x3370:0x3398]):
+                    up = line()
+                    if way:
+                        r.hw.presses = r.hw.presses + [(up + int(at * LPS), up + int((at + .25) * LPS), *ways[way])]
+            miss += [f'{page}, {held} held before, {way} {at} s after row 22: ' + ('it went on' if m.pc == on else 'lost')] * ((m.pc == on) != bool(way))
+    return miss
+
+
 def op_suite_menus(machine, runs, last, own, screens, events, out):
     """The menu each time it shows, half a second after it came: runs in order, [(results, the chosen name's letters)], letter for
     letter but own's, {line: text}; all but the end's quiet, the border black. last: None, or the end's: its border, and the notes (POKEY out: the speaker's) from the last menu's start on, once
@@ -7391,6 +7429,8 @@ def op_suite_menu_checks():
                 # the verdict's other kinds: not all tested (the RAM test skipped); test 1's items, an OS chip's, BASIC's, the cartridge's own; two banks;
                 # a chip the dead test called good, bad since: its code; one item of two tests, the first's name
                 ('notall', {k: v for k, v in good.items() if k not in ('B2', 'B3')}, dict(B2=DTNEW, B3=DTNEW, B4=DTNEW), '', ['--con', 'SELECT:5:1'], (0x1C, sig_notes(7))),
+                # (test 1 skipped, START 0.25 s after its page came, S just up: op-suite-press)
+                ('skip', {**good, 'OWN': 'CANT'}, {}, '', ['--on', '~CARTRIDGE  BANK 1', 'KB:3E'], (0x1C, sig_notes(7))),
                 ('os', {**good, 'OE0': 'UNKNOWN'}, {}, '', ['--rompoke', 'E123=00'], t1bad(3)),
                 ('own', {**good, 'OWN': 'BAD'}, {}, '', ['--carpoke', f'{suitestart()},{spkbank()}:A010=00'], t1bad(6)),
                 ('banks', {**good, 'B2': 16, 'B3': 128, 'OWN': 'CANT'}, {}, '', ['--stuck', '2:5:1', '--stuck', '3:8:1'], (0x34, sig_items(31, [dict(n=2), dict(n=3)]))),
@@ -7435,6 +7475,7 @@ def op_suite_menu_checks():
 
 CHECKS.update({'op-suite-menu-rows': (None, [], [('fn', 0, op_suite_menurows)]),
                'op-suite-menu-keys': (None, [], [('fn', 0, op_suite_menukeys)]),
+               'op-suite-press': (None, [], [('fn', 0, op_suite_press)]),
                'op-suite-menu-items': (None, [], [('fn', 0, op_suite_menuitems)]), **op_suite_menu_checks()})
 
 
