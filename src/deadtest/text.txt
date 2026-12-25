@@ -1,4 +1,4 @@
-# The dead test's ready-made screen lines, each row's variants: the show
+# The 8K standalone dead test's ready-made screen lines, each row's variants: the show
 # bank picks one per row by pointing ANTIC at it (tools/mkdtext.py makes a
 # 40-column line and a display-list fragment for each, DT_<NAME>_<VARIANT>).
 # NAME VARIANT then the text, exactly as shown (up to 40 columns; the bit
@@ -18,62 +18,8 @@ B2     NONE   BANK 2 $4000-$7FFF  NO RAM
 B3     OK     BANK 3 $8000-$9FFF  OK        76543210
 B3     BAD    BANK 3 $8000-$9FFF  BAD       76543210
 B3     NONE   BANK 3 $8000-$9FFF  NO RAM
-# the PIA bad (the bad-PIA round, NOPIABK: the flow-first plan's Task 8,
-# its call C18's rows): bank 1 by S alone, the store-free RAM test's (OK
-# above, or OK8, with S 0; else NOT PROVED: a byte read wrong, which bit
-# it doesn't keep), banks 2 and 3 not tested (their results would be kept
-# in the PIA). NOPIABK's only: not in the show bank, the display banks or
-# the standalone
-B1     NP     BANK 1 $0000-$3FFF  NOT PROVED
-B2     NC     BANK 2 $4000-$7FFF  NOT CHECKED (PIA)
-B3     NC     BANK 3 $8000-$9FFF  NOT CHECKED (PIA)
 VERDICT PASS  DEAD TEST -- PASS
 VERDICT FAULT DEAD TEST -- FAULT
-# over-voltage: two or more unrelated parts bad in one round (framemac.asm's
-# OVERVOLT; the specific-diagnoses plan's Task D1): the verdict, row 20, in
-# FAULT's place; in the speaker's bank row 1, over SPK (the cartridge's
-# only: not in the standalone)
-VERDICT MANY  MANY FAULTS: CHECK THE POWER SUPPLY
-# The standalone's row 22, on a fault (show.asm's tick, STANDALONE; the
-# three-ways plan's Task 6): its two functions' three ways, one line whatever
-# answers (no room for a line a set of ways); nothing goes on there, so no
-# go-on way is named (it said ANY KEY=GO ON before). The standalone's only
+# Row 22, on a fault (show.asm's tick): its two functions' three ways, one line whatever
+# answers (no room for a line a set of ways); nothing goes on there, so no go-on way is named.
 KEYS   -      T/SELECT/↓=TONES  F/OPTION/↑=FLASH
-# POKEY out (show.asm's probes): the speaker's screen, with the title row
-# (the show bank's only; not in the standalone)
-SPK    -      POKEY BAD: BEEPS ON THE SPEAKER
-# POKEY out (probe.asm's P_POKEYOUT; the POKEY-out design's D5): row 22 of
-# the screens of a POKEY-out round that read no input (the speaker's bank's
-# own screen, with bank 1 not proved; the
-# results page with bank 1 not proved: conbank.asm's KEYPICK. With bank 1
-# proved the results page says START=GO ON: Mike's ruling F14-2. Not in the
-# show bank or the standalone)
-KEYS   OUT    POKEY OUT: NO KEYS, IT LOOPS BY ITSELF
-# The three ways (ruling R-3W, the three-ways plan's Task 4; ruling T4-2: the
-# rows name only the ways read now): rows 22 and 23 of the show bank's screen
-# and NOPIABK's (which reads no stick), a line for each set of groups that
-# can be left, K the keyboard (SPACE, T, F), C the console keys (START,
-# SELECT, OPTION), S a stick (right, down, up): all three take two rows (GO
-# over TF), and so do C with S (GO from its START, over SO) and K with C (KC
-# over KCTF); the others one row. With bank 1 not proved NORAM or B1 over the
-# code again's and the screen off's ways. A variant ending in a point is a
-# line with no fragment of its own: show.asm's fq_* are the fragments (two
-# rows each, or a row and a blank one: the kernel sets no row after row 22),
-# some starting inside a line. The arrows are the font's four after its 64
-# characters (main.asm: screen codes $40-$43, up, down, left, right, as the
-# suite's bank 0 has them). The cartridge's show bank and NOPIABK; the standalone has KEYS above. (The rows' older lines went with it: KEYS KEY, START, KEYNP, NONE,
-# NORAM and B1, C18's and D4's: NO RAM only with no RAM anywhere, every
-# bank's row NO RAM, else NO GO (BANK 1); Mike, 2026-12-13, task MR's ruling
-# MR-2: a PIA line of this kind, should one come back, reads NO GO (PIA).)
-K3     GO.    SPACE/START/→=GO ON
-K3     TF.    T/SELECT/↓=TONES  F/OPTION/↑=FLASH
-K3     SO.    SELECT/↓=TONES  OPTION/↑=FLASH
-K3     KS.    SPACE/→=GO ON  T/↓=TONES  F/↑=FLASH
-K3     KC.    SPACE/START=GO ON
-K3     KCTF.  T/SELECT=TONES  F/OPTION=FLASH
-K3     K.     SPACE=GO ON  T=TONES  F=FLASH
-K3     C.     START=GO ON  SELECT=TONES  OPTION=FLASH
-K3     S.     →=GO ON  ↓=TONES  ↑=FLASH
-K3     NORAM. NO RAM
-K3     B1.    NO GO (BANK 1)
-K3     NONE.  NO KEYS: IT GOES ON BY ITSELF

@@ -491,10 +491,7 @@ stream).
 The dead test (a .car whose start bank's $BFFD bit 7 is set) is entered at
 ($BFFE) with nothing set up; at its hand-over or at the end, the dead: line
 gives its results as the PIA and the stack pointer hold them, and every
-value written to PORTB until then. Its last field, R_ROMBAD=$NN, is stage
-A's R_ROMBAD ($0400+$413 = $0813; bit 0 an OS chip, 1 ANTIC, 2 GTIA, 3
-POKEY, 4 PIA) when stage A ran from bank 1's page (its RAM code at $0900
-before the hand-over), else R_ROMBAD=-. The hand-over is a dead bank's (its
+value written to PORTB until then. The hand-over is a dead bank's (its
 $BFFD bit 7 clear) tail run at $BFE0, which switches to bank 0 and jumps
 to its $A000: no OS routine runs, and nothing is set up for the suite; the
 simulator does no more than the hardware would. (Up to 0.16's first
@@ -542,16 +539,6 @@ text screen shows every character as '?'.
                            From there nothing runs, and time goes on (a
                            cpustop: line says when): the registers keep what
                            was last written, so the border holds its colour
-  --storewatch BANK        the dead test's store (the flow-first plan's call
-                           C1: S bank 1's bad bits, DDRB bank 2's, DDRA bank
-                           3's, PACTL bit 0 zero page bad, PBCTL bit 0 the
-                           stack bad), looked at each time the cartridge
-                           leaves a bank (StoreWatch): leaving BANK (the RAM
-                           test's, DEADBK, which sets it every round) a
-                           store set: line; leaving another with it changed
-                           a store: changed line, with the bank left. None
-                           before BANK is first left, none after the
-                           hand-over
 The cycle layer (tools/cycles.py; the co-sim plan's Tasks 1 to 4):
   --cycles                 the machine's bus cycle by cycle, from power-on,
                            each handed to the Atari's cycle_sink as a
@@ -892,7 +879,6 @@ class Atari:
         self.ser_flags = {}      # OVERRUN, BADCLOCK, COMMAND LOW: the first case's text
         self.ser_port = None     # the first byte's rate and registers (serial port:)
         self.handed = False      # the dead test has handed over to the suite
-        self.stagea = False      # the dead test's stage A ran from $0400's page
         self.romtraps = None     # --romtrap: [the count]
         self.ownfont = None      # --font: the suite's own font (1K), to check the screens by
         self.fontbad = set()     # (the codes check_font has reported)
@@ -2310,41 +2296,6 @@ KEYCODES = [0x00, 0x01, 0x02, 0x05, 0x06, 0x07, 0x08, 0x0A, 0x0B, 0x0C, 0x0D, 0x
 WALK = [0x1F, 0x1E, 0x1A, 0x18, 0x1D, 0x1B, 0x33]   # keys 1-7: the menu order
 
 
-class StoreWatch:
-    """--storewatch BANK: the dead test's store (the flow-first plan's call
-    C1: S bank 1's bad bits, DDRB bank 2's, DDRA bank 3's, PACTL bit 0 zero
-    page bad, PBCTL bit 0 the stack bad), looked at each time the cartridge
-    leaves a bank (left). Leaving BANK, the RAM test's (DEADBK: it sets the
-    store every round), prints store set: and takes it as the store. Leaving
-    another bank with the store not as it was (DDRA, DDRB, S, or PACTL's or
-    PBCTL's bit 0: their other bits are selects and flags) prints store:
-    changed, with the bank left, and takes the new one. A probe that puts
-    the store back before its bank is left (P_PIAF; P_PIAX and stage
-    A's ch_pia before the flow-first plan's Task 6) changes nothing
-    here."""
-
-    def __init__(self, bank):
-        self.bank, self.store = bank, None
-
-    @staticmethod
-    def text(st):
-        """st (DDRA, DDRB, S, PACTL, PBCTL) as the lines print it."""
-        return 'ddra=${:02X} ddrb=${:02X} s=${:02X} pactl=${:02X} pbctl=${:02X}'.format(*st)
-
-    def left(self, bank, secs, st):
-        """The cartridge left bank (None: it was off) at secs s with the
-        store st (DDRA, DDRB, S, PACTL, PBCTL): the line to print, or None."""
-        if bank == self.bank:
-            self.store = st
-            return f'store set: {self.text(st)}'
-        key = lambda s: (*s[:3], s[3] & 1, s[4] & 1)
-        if self.store is None or key(st) == key(self.store):
-            return None
-        old, self.store = self.store, st
-        return (f'store: changed at {secs:.2f} s (bank {bank}): '
-                f'{self.text(old)} -> {self.text(st)}')
-
-
 class Auto:
     """Answers tape 3's prompts as a person would, from the screen text.
     deny: prompt words to answer No to; skip: keys to leave unpressed."""
@@ -2764,10 +2715,6 @@ def _main():
                     help="the CPU stops at LABEL's first fetch (a dead bank's, from "
                          "build/dead<N>.lab next to the .car) or at ADDR (hex; BANK: only "
                          "while that cartridge bank is in): nothing runs from there, time goes on")
-    ap.add_argument('--storewatch', type=int, metavar='BANK',
-                    help="the dead test's store (S, DDRA, DDRB, PACTL/PBCTL bit 0), looked at "
-                         'as each cartridge bank is left: store set: leaving BANK (the RAM '
-                         "test's), store: changed leaving another with it changed")
     ap.add_argument('--cycles', action='store_true',
                     help="the 6502 cycle by cycle (tools/cycles.py): its every bus cycle, "
                          "the dummy reads and writes too, and a cycles: line at the end")
@@ -3208,7 +3155,7 @@ def _main():
     # The OS's reset entry (a real --osrom only): a jump there with a
     # cartridge in (the dead test's hand-over) is the cold start again.
     # Only an entry in the OS ROM: --swapchips's vector reads the other
-    # chip's bytes, $0DF0 on rev B NTSC, an address in stage A's RAM code,
+    # chip's bytes, $0DF0 on rev B NTSC, an address in RAM,
     # and an instruction that begins there is no cold start.
     reset_pc = hw[0xFFFC] | hw[0xFFFD] << 8 if a.osrom else None
     if reset_pc is not None and not hw.is_rom(reset_pc) or antic is not None:
@@ -3217,10 +3164,9 @@ def _main():
 
     def dead_line():
         portb = sorted({v for ln, r, v in hw.events if r == 0xD301})
-        rombad = f'${hw.ram[0x0400 + 0x413]:02X}' if hw.stagea else '-'
         return (f'dead: ddra=${hw.ddra:02X} ddrb=${hw.ddrb:02X} s=${mpu.sp:02X} '
                 f'pactl=${hw.regs.get(0xD302, 0x3C):02X} pbctl=${hw.regs.get(0xD303, 0x3C):02X} '
-                f'portb={",".join(f"{v:02X}" for v in portb) or "-"} R_ROMBAD={rombad}')
+                f'portb={",".join(f"{v:02X}" for v in portb) or "-"}')
 
     def car_cold():
         """The OS's cold start with the cartridge in, as far as it matters
@@ -3315,10 +3261,6 @@ def _main():
     insert_at = to_line(a.insert[0]) if a.insert else None
     frame = 0
     p1_s = p1_cur = None                   # the lowest S while test 1's readers were in page 1
-    watch = StoreWatch(a.storewatch) if a.storewatch is not None and car is not None else None
-    watch_n, watch_from = 0, None          # (--storewatch: the bank switches seen; the bank in)
-    if watch is not None:
-        watch_n, watch_from = len(hw.carlog), hw.carbank if hw.caron else None
     auto = Auto(hw, [d for d in a.deny.split(',') if d], a.skip, a.menuwalk,
                 [0x32 if c == '0' else 0x35 if c == '8' else 0x30 if c == '9' else WALK[int(c) - 1]
                  for c in a.walk] if a.walk else None,
@@ -3397,21 +3339,6 @@ def _main():
                 p1_s = p1_cur = min(mpu.sp, p1_cur if p1_cur is not None else 0xFF)
             elif p1_cur is not None and mpu.sp < p1_cur:
                 p1_cur = mpu.sp
-            # The dead test's stage A from bank 1's page ($0400): its RAM
-            # code starts at $0400+$500 (stagea.asm's COPYRUN), before the
-            # hand-over (the dead: line's R_ROMBAD)
-            if not hw.handed and mpu.pc == 0x0900:
-                hw.stagea = True
-            # --storewatch: the store as each bank is left (StoreWatch),
-            # until the hand-over
-            if watch is not None and len(hw.carlog) != watch_n and not hw.handed:
-                watch_n = len(hw.carlog)
-                ln = watch.left(watch_from, hw.line / LINES_PER_MS / 1000,
-                                (hw.ddra, hw.ddrb, mpu.sp, hw.regs.get(0xD302, 0x3C),
-                                 hw.regs.get(0xD303, 0x3C)))
-                if ln:
-                    print(ln)
-                watch_from = hw.carbank if hw.caron else None
         if shots and hw.line >= shots[0][0]:
             hw.render(shots.pop(0)[1], palette, font)
         if when and hw.line >= next_look:

@@ -5,16 +5,9 @@
 ; bits, no parity, 1 stop bit, no flow control). With no RAM: A carries
 ; the byte, X indexes the text, Y is not touched; no stack, no zero page.
 ;
-; Who sends what:
-;   the console bank (conbank.asm)   a round's lines: the title, the RAM
-;                                    line, stage A's rows 9-15 where there
-;                                    is a good RAM page, the verdict
-;   a row's bank (row.asm)           its row's line
-;
-; The text is ready-made ASCII in ROM (the console bank's: conram.asm): the
-; screen line without its inverse video and trailing blanks, then CR, LF,
-; and a 0 that ends it (never sent). Stage A's rows are the one exception:
-; they are screen codes in the good RAM page, sent from there (CONROW).
+; Who sends what: the page at once from its store, a line at a time as shown (page.asm's
+; pg_ser, CONROW: screen codes sent as ASCII, a CR and an LF after each); with no store each
+; row's own line, from its bank (row.asm).
 ;
 ; POKEY's set-up (CONON), each value checked against the Altirra Hardware
 ; Reference Manual's POKEY chapter (serial port; timers) and Altirra
@@ -58,7 +51,7 @@
 SEROUT	= $D20D			; POKEY's serial output register
 CON_D	= 240			; a byte's delay: turns of 9 cycles
 CON_CYC	= 9*CON_D+18		; cycles from one byte's write to the next's
-				; (CONLOOP: the delay's 9 x CON_D - 1, and 19 more)
+				; (the delay's 9 x CON_D - 1, and 19 more)
 	.if CON_CYC<2046+20
 	.error "the console: a byte must be out before the next is written"
 	.endif
@@ -104,43 +97,13 @@ cb_d	nop
 	bne cb_d
 .endm
 
-; CONLOOP base: the text at base + X out, a byte at a time, up to its 0;
-; X is left at the 0. The text must end within 256 bytes of base. Uses A
-; and X.
-.macro CONLOOP
-cl_n	lda :1,x
-	beq cl_x
-	CONBYTE
-	inx
-	jmp cl_n
-cl_x
-.endm
-
-; CONBIT: A = a bank's mask (not 0): its lowest set bit's number as a
-; digit, '0' to '7', in A. Uses A and X. (The caller reads the mask a
-; second time for this, after its test for 0. With no PIA, banks 2's and
-; 3's, DDRB and DDRA, are the floating bus and may read differently the
-; second time (bank 1's, S, can't): a wrong
-; digit then, or with 0 read the loop runs X round to 0 and a NUL goes
-; out. The loop is counted by X either way: it can't hang.)
-.macro CONBIT
-	ldx #'0'
-cn_b	lsr
-	bcs cn_x
-	inx
-	bne cn_b
-cn_x	txa
-.endm
-
-; CONROW row, len: one of stage A's rows out, from the good RAM page: 40
+; CONROW row, len: one of the page's lines out, from its store: 40
 ; screen codes at row, sent as ASCII (bits 7 and 6 dropped: inverse video;
 ; then + $20: the font's characters 0-63 are ASCII $20-$5F) without its
-; trailing blanks, then CR LF; a blank row sends nothing. len is a byte of
-; that page for the row's length (the page passed the RAM test and stage A
-; ran in it: ruling R31's RAM path). The send is counted on its own too:
-; it ends at column 40 whatever the length byte reads back (a bit of it
-; gone bad since the RAM test: 40 bytes at most, never up to 256; ruling
-; R1). Y is kept; uses A and X.
+; trailing blanks, then CR LF; a blank line sends nothing. len is a byte of
+; the store for the line's length; the send is counted on its own too, so
+; it ends at column 40 whatever that byte reads back (a bit gone bad since the RAM
+; test). Y is kept; uses A and X.
 .macro CONROW
 	ldx #39
 cw_s	lda :1,x
@@ -166,118 +129,4 @@ cw_e	lda #13
 	lda #10
 	CONBYTE
 cw_x
-.endm
-
-; CONROWS base: stage A's seven rows (the screen's rows 9-15: the OS chips'
-; lines, the chips' row, the live input row, what ANTIC and GTIA measured,
-; the detail row: POKEY's parts by name, the specific-diagnoses plan's
-; Task D2, blank and so not sent with none) from the good page at base
-; (ramcode.asm: R_LINES = base, 40 columns a row; base+$40F is stage A's
-; R_A, free once stage A is over: the length).
-.macro CONROWS
-	CONROW :1,:1+$40F
-	CONROW :1+40,:1+$40F
-	CONROW :1+80,:1+$40F
-	CONROW :1+120,:1+$40F
-	CONROW :1+160,:1+$40F
-	CONROW :1+200,:1+$40F
-	CONROW :1+240,:1+$40F
-.endm
-
-; CONRAM1: a round's first lines out (the console bank's; their text is
-; conram.asm's, at ca): the port on (CONON); the title; the RAM line,
-; picked as the beep code and the words pick theirs (show.asm's skf
-; and spkf: bank 1 with no RAM, the zero page, the stack, its lowest bad
-; bit; else bank 2's; else bank 3's; else RAM PASS, whatever stage A
-; found). Y is kept; uses A and X.
-.macro CONRAM1
-	CONON
-	ldx #0
-	CONLOOP ca
-	B1MASK
-	beq cr_2
-	cmp #$FF
-	bne cr_1
-	ldx #ca_none-ca
-	jmp cr_s
-cr_1	lda PACTL
-	and #1
-	beq cr_1s
-	ldx #ca_zp-ca
-	jmp cr_s
-cr_1s	lda PBCTL
-	and #1
-	beq cr_1b
-	ldx #ca_st-ca
-	jmp cr_s
-cr_1b	ldx #ca_b1-ca
-	CONLOOP ca
-	B1MASK
-	jmp cr_d
-cr_2	B2MASK
-	beq cr_3
-	cmp #$FF
-	beq cr_3
-	ldx #ca_b2-ca
-	CONLOOP ca
-	B2MASK
-	jmp cr_d
-cr_3	B3MASK
-	beq cr_p
-	cmp #$FF
-	beq cr_p
-	ldx #ca_b3-ca
-	CONLOOP ca
-	B3MASK
-cr_d	CONBIT
-	CONBYTE
-	ldx #ca_nl-ca
-	jmp cr_s
-cr_p	ldx #ca_pass-ca
-cr_s	CONLOOP ca
-.endm
-
-; CONRAMNP: the bad-PIA round's lines (the console bank's bad-PIA way: the
-; flow-first plan's Task 8, its call C18), the PIA known bad by which code
-; runs (ruling F5: nothing of it read): the port on; the title; the RAM line
-; by S alone (cnp: bank 1 proved, banks 2 and 3 not tested; cnp_np: bank 1
-; not proved, which bit sbns doesn't keep); with bank 1 proved stage A's
-; rows from $0400 (it ran there this round); the verdict, always a fault,
-; over-voltage's line in FAULT's place by OVERVOLTNP (framemac.asm); the
-; port off. Y is kept; uses A and X.
-.macro CONRAMNP
-	CONON
-	ldx #0
-	CONLOOP ca
-	B1MASK
-	beq cn_p
-	jmp cn_n
-cn_p	ldx #0
-	CONLOOP cnp
-	CONROWS $0400
-	jmp cn_v
-cn_n	ldx #cnp_np-cnp
-	CONLOOP cnp
-cn_v	OVERVOLTNP cn_m
-	ldx #ca_vf-ca
-	jmp cn_w
-cn_m	ldx #ca_vm-ca
-cn_w	CONLOOP ca
-	CONOFF
-.endm
-
-; CONRAM2: a round's last line out: the verdict, the screen's row 20
-; (ISFAULT; on a fault OVERVOLT, framemac.asm: over-voltage's line in
-; FAULT's place, asked afresh here: the specific-diagnoses plan's Task D1);
-; then the port off (CONOFF). Y is kept; uses A and X.
-.macro CONRAM2
-	ISFAULT cr_f
-	ldx #ca_vp-ca
-	jmp cr_v
-cr_f	OVERVOLT cr_m
-	ldx #ca_vf-ca
-	jmp cr_v
-cr_m	ldx #ca_vm-ca
-cr_v	CONLOOP ca
-	CONOFF
 .endm

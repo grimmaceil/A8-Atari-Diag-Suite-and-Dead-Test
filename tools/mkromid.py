@@ -6,23 +6,16 @@ git, only these numbers and names), so the build never needs the dumps:
   python tools/mkromid.py [SYSROMS]           write them
   python tools/mkromid.py --check [SYSROMS]   check the list and the tables
 
-  src/common/romtab.asm     test 1's and stage A's CRC32 tables: a count,
+  src/common/romtab.asm     test 1's CRC32 tables: a count,
                             then entries of the CRC32 (low byte first) and a
                             name number; the names (romnames). Name numbers
                             RN_<CRC32>: the Atari OS ROMs, then BASIC, then
                             the replacements from ROM_REPL (inverse names),
                             then the XEGS's game (tab_game, its name and
                             its number: only where ROMGAME is defined)
-  src/deadtest/romcrc8.asm  v0.15's no-RAM chip phase (rphase, no longer
-                            built; no image assembles the table now: the
-                            show bank dropped it in 0.16): the CRC-8 of
-                            each Atari production chip in the order rphase
-                            read, a floating bus's, and the CRC-8 table
-  src/deadtest/crc32tab.asm the CRC32 table (reflected, $EDB88320) as four
-                            256-byte columns, for stage A
   src/deadtest/ostab.asm    the dead test's OS rows (row.asm's OSREAD): each
                             row's known chips by two signatures
-  src/deadtest/crc8tab.asm  the CRC-8 table, for the OS rows and stage A
+  src/deadtest/crc8tab.asm  the CRC-8 table, for the OS rows
   src/deadtest/romtext.txt  the OS rows' results in the reads' own order
                             (tools/mkrows.py makes the page's lines of them)
 
@@ -53,8 +46,6 @@ LIST = Path(os.environ.get('ATARI_ROMLIST') or ROOT / 'src' / 'common' / 'roms.t
 SYSROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'
 OUT = {
     'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
-    'romcrc8': ROOT / 'src' / 'deadtest' / 'romcrc8.asm',
-    'crc32tab': ROOT / 'src' / 'deadtest' / 'crc32tab.asm',
     'crc8tab': ROOT / 'src' / 'deadtest' / 'crc8tab.asm',
     'ostab': ROOT / 'src' / 'deadtest' / 'ostab.asm',
     'romtext': ROOT / 'src' / 'deadtest' / 'romtext.txt',
@@ -81,14 +72,12 @@ XL_TURNS = (('XC0', 'C0'),)
 O_TURNS = (('OD8', 'D8'), ('OE0', 'E0'), ('OF0', 'F0'))
 OTHER = {'E0': 'F0', 'F0': 'E0'}            # the socket a SWAP chip belongs in
 # POKEY's parts (the specific-diagnoses plan's Task D2), the wording's one
-# place: a parts value v (stage A's R_POKPARTS bits 1-4 shifted down: 1
+# place: a parts value v (row.asm's RT_POKEY's Y: 1
 # RANDOM stuck, 2 timer 1, 4 timer 2, 8 timers 3+4, named "timer 4") as the
 # screen names it after the chip's name (pokey_text) and as it is spoken
 # after "pokey" (pokey_words). P_POKEYOUT's out rule (probe.asm: RANDOM,
 # timer 2 and timers 3+4 all dead, as on an XL/XE's bus that reads $FF) is
-# NOT THERE (pokey_out), as is P_POKEY0 failing (stage A's bit 0). Mike may
-# reword: the screen's text here and stage A's pieces (stagea.asm's s_pk*:
-# deadtest.py's static_pokparts holds them to this), the words here.
+# NOT THERE (pokey_out), as is P_POKEY0 failing. deadtest.py's static_pokparts holds the row to it.
 POK_TIMERS = ((2, '1', 'd1'), (4, '2', 'd2'), (8, '4', 'd4'))   # (bit, digit, word)
 POK_NONE = 'BAD: NOT THERE'
 
@@ -414,8 +403,7 @@ def romtab_asm(roms):
     repl = next(i for i, r in enumerate(roms) if r.kind == 'repl')
     L = [f'; {HEAD}',
          '; romtab: the known ROMs, by CRC32, and their names: test 1',
-         "; (src/system/t_rom.asm) and the dead test's stage A",
-         '; (src/deadtest/stagea.asm) both include it. Each table: a count, then',
+         "; (src/system/t_rom.asm) includes it. Each table: a count, then",
          '; entries of the CRC32 (low byte first) and a name number (romnames).',
          '; Name numbers: the Atari OS ROMs, then BASIC, then the replacements',
          '; (from ROM_REPL: never a pass; their names inverse). RN_<CRC32>: the',
@@ -492,76 +480,6 @@ def romtab_asm(roms):
     return '\n'.join(L) + '\n'
 
 
-C8PAGES = {                     # v0.15's rphase: pages, in the order it reads them
-    'D8': list(range(0xD8, 0xE0)),
-    'E0': list(range(0xE0, 0xF0)),
-    'F0': list(range(0xF0, 0x100)),
-    'XL': list(range(0xC0, 0xD0)) + list(range(0xD8, 0x100)),
-    'C0': [0xC0],               # an XL/XE has ROM here; a 400/800 nothing
-}
-
-
-def crc8_v015(read, pages):
-    """rphase's CRC-8: one X loop of 256, the chip's pages inside it (byte X
-    of every page, then X+1)."""
-    c = 0
-    for x in range(256):
-        for p in pages:
-            c = T1[c ^ read(p * 256 + x)]
-    return c
-
-
-def romcrc8_asm(roms):
-    found = {k: [] for k in ('D8', 'E0', 'F0', 'XL')}
-    for r in ('D8', 'E0', 'F0'):
-        lo = REGIONS[r][0]
-        for c in socket(roms, r):
-            if c.rom.kind == 'atari':
-                found[r].append((crc8_v015(lambda a, d=c.data: d[a - lo], C8PAGES[r]), c.crc32, c.rom))
-    for rom in roms:
-        if rom.fit == 'xl' and rom.kind == 'atari':
-            found['XL'].append((crc8_v015(lambda a, d=rom.data: d[a - 0xC000], C8PAGES['XL']),
-                                rom.crc32, rom))
-    L = [f'; {HEAD}',
-         "; v0.15's no-RAM chip phase (rphase, no longer built: the OS rows took",
-         '; its place). No image assembles this table now (0.16 took it out of',
-         '; the show bank, for room); kept for the record:',
-         '; the CRC-8 (polynomial $07, init 0, crc = table[crc EOR byte]) of each',
-         '; Atari production OS chip in the order rphase reads with no RAM: one X loop',
-         "; of 256, the chip's pages inside it (byte X of every page, then X+1);",
-         '; the XL/XE image without $D000-$D7FF (the self-test ROM). A count then',
-         '; the CRC-8s; and of a floating bus (every byte its own page number:',
-         '; the chip not there).']
-    for k, lst in found.items():
-        uniq = {}
-        for c8, c32, rom in lst:
-            uniq.setdefault(c8, (c32, rom))
-        L.append(f'c8_{k.lower()}\tdta {len(uniq)}')
-        for c8, (c32, rom) in uniq.items():
-            L.append(f'\tdta ${c8:02X}\t\t; CRC32 ${c32:08X}: {rom.screen}')
-    for k, pages in C8PAGES.items():
-        L.append(f'C8FL_{k}\t= ${crc8_v015(lambda a: a >> 8, pages):02X}\t; a floating bus')
-    L.append('crc8t\t\t\t; the CRC-8 table')
-    L += dtarows(T1)
-    return '\n'.join(L) + '\n'
-
-
-def crc32tab_asm():
-    t32 = []
-    for i in range(256):
-        c = i
-        for _ in range(8):
-            c = c >> 1 ^ 0xEDB88320 if c & 1 else c >> 1
-        t32.append(c)
-    L = ['; made by tools/mkromid.py: do not edit',
-         '; The CRC32 table (reflected, polynomial $EDB88320), one column per byte',
-         '; of each entry: crc = (crc >> 8) EOR table[(crc EOR byte) AND $FF].']
-    for b in range(4):
-        L.append(f'crc32t{b}')
-        L += dtarows([v >> 8 * b & 0xFF for v in t32])
-    return '\n'.join(L) + '\n'
-
-
 def romtext(roms):
     L = [f'# {HEAD}',
          "# The OS rows' results, R<read> L<r> in the read's own order: tools/mkrows.py",
@@ -575,8 +493,7 @@ def romtext(roms):
 
 def generate(roms):
     """{path: text} of every file made from the list."""
-    return {OUT['romtab']: romtab_asm(roms), OUT['romcrc8']: romcrc8_asm(roms),
-            OUT['crc32tab']: crc32tab_asm(), OUT['crc8tab']: crc8tab_asm(),
+    return {OUT['romtab']: romtab_asm(roms), OUT['crc8tab']: crc8tab_asm(),
             OUT['ostab']: ostab_asm(roms),
             OUT['romtext']: romtext(roms)}
 

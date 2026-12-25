@@ -11,17 +11,11 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
                     mkcas.py wraps as a tape), DATAPG pages to a bank; the
                     menu's loader copies it to RAM (src/cart/ldmem.asm)
   then              the dead test's banks (--deadbank, from --dead-at:
-                    src/deadtest/main.asm), each a whole program at $A000
+                    src/deadtest/), each a whole program at $A000
                     (one holds the suite's "hello", src/cart/hello.asm)
   then              test 2's bank (--kbbank at --kb-at, after the dead
                     test's: D3's FX9), a system bank as 1 and 2 are, with
                     the chip probes (chipchk, D3's FX5: BB1)
-  then              the dead test's banks after it (--deadafter, from
-                    --deadafter-at: the speaker's bank, SPKBK, the
-                    flow-first plan's Task 1, then the bad-PIA round's
-                    NOPIABK and SPKNPBK, its Task 8, and the speaker's
-                    second, SPKBK2, its Task 12), dead banks as the
-                    others
   then              test 7's bank (--sysbank at --sys-at: the flow-first
                     plan's Task 18), a system bank as 1 and 2 are
   every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
@@ -68,8 +62,7 @@ def tail(deadbk, dead):
     jump reaches from every bank but the dead ones; those carry an ordinary
     header whose init is the rts at $A006. The hand-over runs no OS start:
     it jumps to its dead bank's $BFE0, which switches to bank 0 and runs
-    its $A000, as the OS's run address would (deadtest/main.asm's
-    handover)."""
+    its $A000, as the OS's run address would (deadtest/page.asm)."""
     t = bytearray(TAIL)
     t[0x08:0x0E] = bytes([0x8D, deadbk, 0xD5, 0x4C, 0x00, 0xA0])   # sta $D500+n, jmp $A000
     t[0x1D:0x20] = bytes([0x04, 0x06, 0xA0]) if dead else bytes([0x80, 0xE8, 0xBF])
@@ -105,15 +98,10 @@ def main():
                     '$A000 (src/system/main.asm with WANT_KB)')
     ap.add_argument('--kb-at', type=int, help="the bank --kbbank goes in (after the dead test's "
                     "banks; the banks between are empty)")
-    ap.add_argument('--deadafter', action='append', default=[], metavar='BIN',
-                    help="a dead test bank after test 2's (in bank order: the speaker's, "
-                    'SPKBK, then NOPIABK and SPKNPBK), a dead bank as --deadbank\'s')
-    ap.add_argument('--deadafter-at', type=int, help='the bank the first --deadafter goes in '
-                    "(after test 2's; the banks between are empty)")
     ap.add_argument('--sysbank', metavar='BIN', help="test 7's bank, a system bank assembled "
                     'at $A000 (src/system/main.asm with WANT_GTIA: the flow-first plan\'s Task 18)')
-    ap.add_argument('--sys-at', type=int, help="the bank --sysbank goes in (after the dead "
-                    "banks after test 2's; the banks between are empty)")
+    ap.add_argument('--sys-at', type=int, help="the bank --sysbank goes in (after test 2's; "
+                    "the banks between are empty)")
     ap.add_argument('--std8k', metavar='ROM', help='the standalone dead test: the .car (type '
                     '1) and this raw 8K, from the one --deadbank')
     a = ap.parse_args()
@@ -159,18 +147,6 @@ def main():
             banks.append(bytearray(b'\xff' * TAILAT))
         kbbk = len(banks)
         banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
-    if a.deadafter:
-        if a.deadafter_at is None or a.deadafter_at < len(banks):
-            sys.exit(f"--deadafter-at {a.deadafter_at}: the dead banks after test 2's go after "
-                     f'bank {len(banks) - 1}')
-        while len(banks) < a.deadafter_at:
-            banks.append(bytearray(b'\xff' * TAILAT))
-        dead = [*dead, *range(len(banks), len(banks) + len(a.deadafter))]
-        for path in a.deadafter:
-            code = Path(path).read_bytes()
-            if len(code) > CODEMAX:
-                sys.exit(f'{path}: {len(code)} bytes, a dead bank holds {CODEMAX}')
-            banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     sysbk = None
     if a.sysbank:
         if a.sys_at is None or a.sys_at < len(banks):
@@ -202,9 +178,6 @@ def main():
           + f' of {CODEMAX}), memtest {len(img) // 256} pages from bank {membk}'
           + (f", test 2's bank {kbbk} ({len(Path(a.kbbank).read_bytes())} bytes of "
              f'{CODEMAX})' if kbbk is not None else '')
-          + ''.join(f', {Path(p).name} in bank {a.deadafter_at + i} '
-                    f'({len(Path(p).read_bytes())} bytes of {CODEMAX})'
-                    for i, p in enumerate(a.deadafter))
           + (f", test 7's bank {sysbk} ({len(Path(a.sysbank).read_bytes())} bytes of "
              f'{CODEMAX})' if sysbk is not None else ''))
 

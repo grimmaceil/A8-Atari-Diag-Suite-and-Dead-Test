@@ -1,7 +1,6 @@
 ; made by tools/mkromid.py from src/common/roms.txt: do not edit
 ; romtab: the known ROMs, by CRC32, and their names: test 1
-; (src/system/t_rom.asm) and the dead test's stage A
-; (src/deadtest/stagea.asm) both include it. Each table: a count, then
+; (src/system/t_rom.asm) includes it. Each table: a count, then
 ; entries of the CRC32 (low byte first) and a name number (romnames).
 ; Name numbers: the Atari OS ROMs, then BASIC, then the replacements
 ; (from ROM_REPL: never a pass; their names inverse). RN_<CRC32>: the

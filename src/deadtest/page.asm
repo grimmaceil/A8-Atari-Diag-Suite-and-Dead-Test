@@ -11,7 +11,7 @@
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'
 	icl 'probe.asm'
-	icl 'framemac.asm'	; (WAITROW, WAITVC)
+	icl 'waits.asm'
 	icl 'console.asm'
 	icl 'store.asm'
 XBANK	= $BFF0

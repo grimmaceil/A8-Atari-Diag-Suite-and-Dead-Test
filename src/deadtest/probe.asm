@@ -7,19 +7,13 @@
 ; anything): a fixed value read many times running, then a change.
 ; None touches S, DDRA, DDRB, or PACTL/PBCTL bits 0 and 1 (the RAM test's
 ; results); P_PIAF writes the register $D301
-; reaches (DDRB on a good PIA) and puts it back. The first dead bank (each
-; round's P_PIAF), the show bank (its probes, and spk_n's P_PIAF), the
-; speaker's bank and its second (SPKBK2: the code's end, the speaker's
-; voice, P_WSYNC; the flow-first plan's Task 12), the console bank (its
-; routing: the flow-first plan's Task 8), the bad-PIA round's NOPIABK and
-; SPKNPBK (the POKEY probes; no P_PIAF: no PIA access at all), stage A's
-; banks (chips.asm's POKEY check), the page's rows
-; (row.asm), the cartridge suite's chips bank (common/chipchk.asm:
+; reaches (DDRB on a good PIA) and puts it back. Who includes this file: the dead test's start
+; (start.asm), the rows (row.asm, ramrow.asm, xosbank.asm) and the page (page.asm); the
+; standalone (show.asm); the cartridge suite's chips bank (common/chipchk.asm:
 ; D3's FX5; its piachk) and every suite boot with PIACHK (display.asm: the
 ; cartridge's bank 0 runs P_PIAF itself before its PIA set-up, a tape's or
-; a disk's piachk; the flow-first plan's Task 7) include this file. After the probes, two pieces
-; stage A and the suite's chipchk share (FRAMESX; P_POKEY1, the chipchk's
-; alone since Task D2).
+; a disk's piachk). After the probes, two pieces of the suite's chipchk
+; (FRAMESX, P_POKEY1).
 
 ; P_POKEY0 fail: is POKEY there? SKCTL 0 holds its polynomial counters in
 ; reset, and RANDOM then reads $FF (the Altirra Hardware Reference Manual,
@@ -276,40 +270,6 @@ po_o	jmp :1
 po_in
 .endm
 
-; P_GTIA0 fail: is GTIA there? (The specific-diagnoses plan's Task D1: the
-; over-voltage rule's fresh look at GTIA with no RAM, framemac.asm's
-; OVERVOLT; the collisions' own check needs frames and a player on a row:
-; stage A's, chips.asm, and the GTIA row's, row.asm.) Reads only,
-; 4 times running (the frame kernel asks every frame, in row 19: it must
-; be short):
-;   1. M0PF ($D000, missile 0's playfield collisions) reads $00: no missile
-;      is ever drawn (GRAFM 0 from the round's start, no P/M DMA), the
-;      round's start cleared the collisions (its write to HITCLR), and a
-;      collision register's bits 4-7 always read 0.
-;   2. PAL ($D014) AND $0E reads $00 (PAL) or $0E (NTSC): stage A's rule
-;      for the flag.
-; A miss jumps to fail.
-; - The rule: a bus that reads steady $FF (an XL/XE's pull-ups) or the
-;   address's high byte ($D0) fails 1; a varying one passes about 1 time
-;   in 2^40 (four zero bytes, and PAL's three bits alike four times). A
-;   bus that reads steady $00 passes it (GTIA is then not counted).
-; - Uses A and X; nothing written. The limit: 4 turns, about 100 cycles.
-.macro P_GTIA0
-	ldx #4
-pg_r	lda $D000		; (M0PF)
-	bne pg_f
-	lda PAL
-	and #$0E
-	beq pg_n
-	cmp #$0E
-	bne pg_f
-pg_n	dex
-	bne pg_r
-	beq pg_ok
-pg_f	jmp :1
-pg_ok
-.endm
-
 ; P_GTIA fail: does GTIA's console port answer? (The flow-first plan's Task
 ; 13: START, SELECT, OPTION and the sticks' fire, TRIG0 and TRIG1, are read
 ; only after this passes at that frame or that beep; a GTIA that isn't there
@@ -327,7 +287,7 @@ pg_ok
 ;   address's high byte ($D0), or steady $00, fails 2; a varying one passes
 ;   1 about 1 time in 2^24 (eight 3-bit zeros).
 ; - Uses A and X; Y, C and V untouched (the callers carry what they found in
-;   C and V: show.asm's tick, spkbank.asm's spk_k).
+;   C and V: show.asm's tick).
 ;   The limit: 16 reads, about 200 cycles.
 .macro P_GTIA
 	lda #7
@@ -488,8 +448,7 @@ pw_ok
 ; 256 tries of two line syncs a side (512 lines: a PAL frame is 312), then
 ; on. So a VCOUNT that never reads 0, or never leaves it (a bad ANTIC),
 ; ends it all the same, in about the time X frames take: P_POKEY1 times
-; its timer across it. Uses A, X and Y. Stage A's FRAMES n (stagea.asm) is
-; LDX #n and this; the cartridge suite's chipchk (common/chipchk.asm, in
+; its timer across it. Uses A, X and Y. The cartridge suite's chipchk (common/chipchk.asm, in
 ; test 2's bank) has it as a subroutine, ck_frames (D3's FX5: one copy of
 ; the wait, ruling R56's follow-up).
 .macro FRAMESX
@@ -512,18 +471,16 @@ fm_e	dex
 	bne fm_f
 .endm
 
-; P_POKEY1 ok, tmp: the rest of the suite's chipchk's POKEY check (stage
-; A's, chips.asm, until the specific-diagnoses plan's Task D2, which asks
-; RANDOM and timer 1 apart, so that each is named), after
+; P_POKEY1 ok, tmp: the rest of the suite's chipchk's POKEY check, after
 ; P_POKEY0 and P_TIMER: RANDOM gives more than one value in 16 reads (the
 ; first kept in tmp), then timer 1 (AUDF1 10 at 64 kHz, IRQEN bit 0 alone)
 ; runs out (IRQST bit 0, polled: interrupts stay off) across two frames
 ; (FRAMESX 2: a whole frame at least, as one frame begun as VCOUNT turns 0
 ; is over in a line or two). Two ways out, the other way round from the
-; probes above, as stage A's code had them: a jump to ok (both answer), or
+; probes above: a jump to ok (both answer), or
 ; on through the macro's end (a miss). Not a probe by this file's rule: a
 ; varying bus passes it (RANDOM "changes", and IRQST bit 0 reads 0 one
-; time in two: chips.asm's note), so it runs only after P_POKEY0 and
+; time in two), so it runs only after P_POKEY0 and
 ; P_TIMER, which such a bus can't pass. It leaves AUDCTL 0, AUDC1 0, AUDF1
 ; 10 and IRQEN 1: the caller puts IRQEN as it needs it. Uses A, X and Y.
 ; The cartridge suite's chipchk (D3's FX5) runs it.
@@ -556,13 +513,8 @@ p1_f
 
 ; P_PIAF ok, sel, bad[, yok, ysel, ybad]: do the PIA's register selects
 ; work, by writes that can't switch an XL/XE's memory controller wherever
-; they land? (The flow-first plan's Task 6, call C4: each round's start,
-; main.asm's round, before anything is stored in the PIA; the PIA's
-; row, row.asm; Task 8's: the console bank's routing, the show
-; bank's spk_n (the hand-over's gate,
-; FX2, until Task 8); Task 7: the suite's, the cartridge's boot and
-; common/piachk.asm; and Task 14: stage A's sample of the held inputs,
-; spkbank2.asm's s2_hd, before stick 1.) Port B
+; they land? (The flow-first plan's Task 6, call C4: each round's start, start.asm; the PIA's
+; row, row.asm; the suite's: the cartridge's boot and common/piachk.asm.) Port B
 ; is the XL/XE's MMU (PB0 the OS ROM, PB1 BASIC, PB7 the self-test, a
 ; 130XE's PB2-PB5 its banks, an XEGS's PB6 its game): with address line A0
 ; or A1 not reaching the PIA (its RS1, pin 35; RS0, pin 36: open or stuck
@@ -632,16 +584,9 @@ p1_f
 ;      bank 2's result (a PIA-good round's store): it holds $00 or $04,
 ;      which a reader would take for bank 2 good or its bit 2 bad; after
 ;      step 1's it holds the store, from a PIA that has just read wrong.
-;      The callers see to it either way (Task 9's fix round 2, ruling
-;      I-N1): a probe that fails at any point of a PIA-good round makes
-;      the rest of that round a bad-PIA round, which reads no store
-;      (NOPIABK, SPKNPBK: the show bank's and the console bank's
-;      OVERVOLT, cb_bad, sp_np, SPKBK's sq_pl).
-;   6. (main.asm's round, on the ok way alone: the round's set-up, the latch
-;      $FF before DDRB is written: W1-W4.)
-; Wired, $D301 reaches DDRB with port B's latch $FF from the round's set-up
-; (at power-on: a 6520's latch 0, its DDRB $04 for a moment drives PB2
-; alone); under A0 DDRA or DDRB; under A1 DDRB or CRB: no pin of PB0, PB1,
+;      The dead test keeps no result in the PIA (the one-page plan: store.asm).
+; Wired, $D301 reaches DDRB (a 6520's latch 0, as from its reset, its DDRB $04 for a moment
+; drives PB2 alone); under A0 DDRA or DDRB; under A1 DDRB or CRB: no pin of PB0, PB1,
 ; PB4-PB7 moves in any cell, on either reset (deadtest.py's pb-safe-*).
 ; Three ways out, each a jump: ok (both selects proved); sel (A0's or
 ; A1's signature); bad (any other wrong read, or step 1's two reads of a

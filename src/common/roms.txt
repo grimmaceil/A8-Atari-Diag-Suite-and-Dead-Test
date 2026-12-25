@@ -1,9 +1,7 @@
 # The ROM list: every OS ROM (and BASIC) the diag names, one line each.
 # tools/mkromid.py makes every table from it (run by hand with the ROM dumps,
 # its outputs committed: the build never needs the dumps):
-#   src/common/romtab.asm     test 1's and stage A's CRC32 tables and names
-#   src/deadtest/romcrc8.asm  v0.15's no-RAM chip phase's table (no longer read)
-#   src/deadtest/crc32tab.asm stage A's CRC32 table
+#   src/common/romtab.asm     test 1's CRC32 tables and names
 #   src/deadtest/ostab.asm    the dead test's OS rows: each chip's CRC-8 and sum
 #   src/deadtest/crc8tab.asm  and the CRC-8's table
 #   src/deadtest/romtext.txt  and the rows' texts
