@@ -13,6 +13,10 @@
                                                 hub: bench.py builds them on Windows)
   python tools/allsuites.py --verify            every remote run run here too,
                                                 compared byte for byte
+  python tools/allsuites.py ... --only 'op-suite-*' deadtest-static
+                                                only the checks (of any suite) and the
+                                                one-process suites these names or patterns
+                                                match: always the last option
 
 In order: build.py if asked for; disktest.py's own images (disktest.py
 --images: build/disktest-stub.atr and build/diag-disk-fast.atr), by itself,
@@ -37,6 +41,8 @@ of share 0 (one process each: those with no simulator, a few seconds, and
 cyclestest.py, its simulator in its own process, about a minute) are not
 counted.
 """
+import fnmatch
+import importlib
 import json
 import os
 import re
@@ -77,6 +83,21 @@ def shares(total):
     return {n: max(1, round(total * s / sum(w.values()))) for n, s in w.items()}
 
 
+def chosen(pats):
+    """SUITES cut to what pats match: a suite's checks by name on its command line, a
+    one-process suite by its own name. A pattern that matches nothing stops the run."""
+    out, used = {}, set()
+    for name, (cmd, s) in SUITES.items():
+        all_ = list(importlib.import_module(cmd[0][:-3]).CHECKS) if s else [name]
+        got = [n for n in all_ if any(fnmatch.fnmatchcase(n, p) for p in pats)]
+        used |= {p for p in pats if fnmatch.filter(got, p)}
+        if got:
+            out[name] = (cmd + got if s else cmd, s)
+    if set(pats) - used:
+        sys.exit(f'--only: no check is {" ".join(sorted(set(pats) - used))}')
+    return out
+
+
 def step(what, cmd):
     """A build step, by itself: its output here; exit 1 if it failed."""
     print(f'{what}: {" ".join(cmd)}', flush=True)
@@ -100,6 +121,11 @@ def synced(machine):
 
 def main():
     args = sys.argv[1:]
+    global SUITES
+    if '--only' in args:
+        i = args.index('--only')
+        SUITES = chosen(args[i + 1:])
+        del args[i:]
     total = os.cpu_count() or 1
     if '--jobs' in args:
         i = args.index('--jobs')
