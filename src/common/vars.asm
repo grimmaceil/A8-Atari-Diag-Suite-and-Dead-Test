@@ -96,14 +96,15 @@ INOK	= BSS+$D7	; the input groups the program may read (defs.asm:
 			; three-ways plan's Task 2b). The long memory test's
 			; mtagain leaves it alone
 L2MSG	= BSS+$D8	; 2: why stage 2 didn't run (0 = it did / not tried)
+RVERD	= BSS+$DB	; the RAM test's verdict (ramrow.asm): DR_BAD a fault, DR_NONE not all tested, 0 a pass
 PBSAVE	= BSS+$DC	; PORTB as the OS left it (xlram.asm)
-OSRAM	= BSS+$DD	; 0 = not an XL/XE, 1 = no RAM under the OS, 2 = tested
+OSRAM	= BSS+$DD	; 0 = not an XL/XE, 1 = no RAM under the OS, 2 = tested, 3 = not checked (the PIA)
 XERAM	= BSS+$DE	; nonzero: 130XE extended banks found
 XEBANK	= BSS+$DF	; extended bank being tested (0-3)
 TCUR	= BSS+$F8	; tone: the tone being played (its pause, after)
 ENDING	= BSS+$F7	; nonzero: the end of a program: START goes on, nothing by itself;
 			; 2: the final results (pass: the charge twice)
-RAMK	= BSS+$F9	; all the RAM found, in K (boot.asm: for the machine line)
+RAMK	= BSS+$F9	; all the RAM found, in K (boot.asm: test 1's look for the game)
 HSEL	= BSS+$FA	; hold: it ended on SELECT (report: play the code again)
 INRT	= BSS+$FF	; nonzero: the RAM test proper runs (SKIPKEY: its march looks for S)
 SKIPRAM	= BSS+$FE	; nonzero: CTRL+S skipped the first RAM test (SKIPKEY builds)
@@ -122,8 +123,7 @@ NOCLK	= BSS+$EC	; 1: the frame clock is missing (the suite's vsync gave up
 ;   5-8  130XE extended banks 0-3 (reported as 5-8, as the brief has it)
 ;   9    the loader area (stage 2's relocate test); it is in bank 1, so
 ;        it is folded into bank 1 for the beep code
-; Entry 0: no bank's (the cartridge keeps its chip probes' result there:
-; CHIPBAD, below).
+; Entry 0: no bank's.
 LDRIDX	= 9
 BADMASK	= BSS+$40	; OR of every (wrote XOR read)
 ECNTLO	= BSS+$50	; error count, saturates at $FFFF
@@ -134,16 +134,6 @@ EWROTE	= BSS+$90
 EREAD	= BSS+$A0
 MBAD	= BSS+$B0	; bad bits seen by the march tests
 AIABAD	= BSS+$C0	; bad bits seen by the address test
-CHIPBAD	= BADMASK+0	; the cartridge: the chips its RAM test's probes found bad
-			; after its last bank (chipchk.asm; D3's FX5), R_ROMBAD's
-			; bits (2 ANTIC, 4 GTIA, 8 POKEY, 16 PIA). BADMASK's entry
-			; 0, the RAM test's own (test 0's: entry 8 holds its
-			; banks' items, a bit each, all eight a 130XE's, and any
-			; of them is a RAM fault to test 1's rule): the menu's
-			; and the results page's own line for it (chipln), the
-			; final and its code read it, never the RAM's
-			; summary. Cleared with BSS (the boot, again), kept by
-			; tomenu
 RET3	= BADMASK+$0A	; 2: report.asm's run level (NCALL; not at $xxFF): a
 			; reporter's own bytes while a code or a pass plays,
 			; BADMASK's entries 10-14, which no bank uses (1-9;
@@ -154,15 +144,10 @@ RITEM	= BADMASK+$0E	; report: the items played this round (four at most)
 CARTIN	= BADMASK+$0F	; nonzero: a cartridge sits over RAM, the 8K under it
 			; untested (tape1's cartchk; BADMASK's entry 15, which
 			; nothing else uses or clears)
-PIABAD	= AIABAD+$0F	; 1: the suite's PIA check at its boot found the PIA
-			; bad (boot.asm's piachk, D3's FX9; the cartridge's
-			; P_PIAF there, the flow-first plan's Task 7): no machine named
-			; (FOUND: ? (PIA BAD), info.asm), MACHINE 0 (detect:
-			; no port B read), so nothing writes PORTB; test 1's OS
-			; lines NOT CHECKED (PIA). AIABAD's entry 15, which only
-			; merr writes, by bank (1-9): cleared with BSS (the
-			; boot, again) and set again there. (Not a byte of its
-			; own: every other byte of the page is some program's)
+PIABAD	= AIABAD+$0F	; 1: the PIA failed at this boot (boot.asm): nothing
+			; writes port B, whatever the machine. AIABAD's entry
+			; 15, which only merr writes, by bank (1-9): cleared
+			; with BSS (the boot, again) and set again there
 INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; plan's Task 2b), a group a bit: bit 0 the keyboard
 			; trusted, 1 the console keys, 2 stick 1, 3 stick
@@ -176,9 +161,41 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; own start test's (inset). Then the sample (insamp.asm)
 			; drops what is held now and sets INOK from it. AIABAD's
 			; entry 14 (as PIABAD its 15): tape 2's R keeps both
-WRLOW	= $0320		; the wait for release's time-out, in low RAM for the boot
-			; disk's pieces and the 8K tapes' parts (wrlow.asm)
-WRLEN	= $A0		; (its room: to the masks below; boot.asm's copies)
+; The board's results in low RAM (the OS's IOCBs 0 and 1: no CIO here), kept from the start to the
+; menu: DTRES a result number a row, in rows.txt's order (its RS_*; $FF a row not run
+; or that this machine hasn't), DTMASK the RAM rows' bad bits, one at least where the row is BAD (ramrow.asm
+; counts them). On the cartridge the dead test's, written at its hand-over; its chips' probe (chipchk) turns an OK into BAD and nothing else. On a tape or a disk
+; dprereq's: the four chips, every other row $FF. DT_BASIC and DT_OWN
+; are test 1's (system/t_rom.asm): BASIC's row, and what has no row, the CRC32s run (OK; 28: not all)
+; and the program's own (30: bad), which the menu's verdict needs. $FF: test 1 hasn't got to it.
+; Tests 2 to 7 leave theirs at DT_T. The menu (system/menu.asm) shows them all.
+DTRES	= $0340		; 16
+DTMASK	= $0350		; 5, and BANK 4's at +13 (tape1/ramrow.asm)
+DT_PIA	= DTRES+0
+DT_OE0	= DTRES+7
+DT_OF0	= DTRES+8
+DT_ANTIC	= DTRES+11
+DT_GTIA	= DTRES+12
+DT_POKEY	= DTRES+13
+DT_BASIC	= DTRES+15
+DT_OWN	= DTMASK+6
+DT_T	= DTMASK+5		; +TEST: tests 2 to 7's rows, $0357-$035C (system/common.asm's tend); +1 DT_OWN
+DR_NONE	= 27		; (RS_NONE: the machine has none; below it every OK)
+DR_BAD	= 30		; (from here on every BAD)
+DR_PIA_REGS	= 32
+DR_ANTIC_VCOUNT	= 30
+DR_GTIA_GONE	= 30
+DR_GTIA_PAL	= 31
+DR_GTIA_COLL	= 32
+DR_POKEY_GONE	= 30
+DR_POKEY_P01	= 31	; RANDOM
+DR_POKEY_P02	= 32	; timer 1
+DR_POKEY_P04	= 34	; timer 2
+DR_POKEY_P08	= 38	; timers 3 and 4
+WRLOW	= $0108		; the wait for release's time-out, in low RAM for the boot
+			; disk's pieces and the 8K tapes' parts (wrlow.asm): the
+			; stack's page, far under what the suite's calls reach
+WRLEN	= $A0		; (its room; disk/boot.asm's copy)
 DLOKK	= $03C0		; the boot disk's loader's retry (disk/dload.asm's dl_in:
 DLOKC	= $03C1		; SPACE, START, a stick's right, the three-ways plan's
 DLOKS	= $03C2		; Task 7): each way's mask, which a piece's start test

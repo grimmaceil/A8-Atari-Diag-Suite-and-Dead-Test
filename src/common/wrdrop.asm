@@ -2,7 +2,7 @@
 ; FW-1, 2026-12-21, on T9b-1): what is still down is stuck, or its chip
 ; went after the start test. Only the groups really down are dropped, each
 ; named for the RAM test's row 21 (tape1's held), and the friendly warning
-; plays (pew: orange and three pews, never red or the buzz: the start
+; plays (pew: three pews, the border as it is, never the buzz: the start
 ; test's own, insamp.asm's, signals.txt's row 9):
 ;   a stick, by its own port (rdfn's JPREV: a direction of a port it reads
 ;   is down): the port with a line down gets its held bit (INSTAT 6, 7:
@@ -19,14 +19,14 @@
 wrdrop	lda JPREV
 	beq wd_c
 	lda PORTA
+	tax
 	and #$0F
 	cmp #$0F		; (C clear: a line of stick 1's down)
 	lda INSTAT
 	bcs wd_2
 	ora #$40
 	and #$FB
-wd_2	ldx PORTA
-	cpx #$F0		; (C clear: one of stick 2's)
+wd_2	cpx #$F0		; (C clear: one of stick 2's)
 	bcs wd_3
 	ora #$80
 	and #$F7
@@ -57,26 +57,26 @@ wd_k	lda INOK
 	eor #$81
 	sta INOK
 ; pew: the friendly warning: three shots, each a pure tone falling from 1.9
-; kHz to 250 Hz with the border orange, then its gap, quiet and near black;
+; kHz to 250 Hz, then its gap, quiet;
 ; a step every MTMP scan lines, 16, 12, then 8 (insamp.asm's iw_sh: the
-; same sound; with no ANTIC, where WSYNC holds nothing, shorter).
+; same sound; with no ANTIC, where WSYNC holds nothing, shorter). PAINT: the
+; result's lines keep their colours meanwhile.
 pew	lda #16
 pw_s	sta MTMP
-	lda #SG_ORANGE
-	sta COLBK
 	lda #$AA
 	ldy #$10
 pw_g	sta AUDC1
 pw_w	sty AUDF1
+	sty PCY			; (putc's: none prints here)
 	ldx MTMP
-pw_l	sta WSYNC
+pw_l	PAINT
 	dex
 	bne pw_l
+	ldy PCY
 	iny
 	beq pw_n
 	bpl pw_w
 	lda #AUD_OFF
-	sta COLBK
 	bmi pw_g
 pw_n	lda MTMP
 	sec

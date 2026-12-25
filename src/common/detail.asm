@@ -1,16 +1,28 @@
-; Failed-bank detail lines (first error, count, bits, hint), for the text
-; screens that have room for them. Uses RROW/CURBANK.
-
-; faildetail: the three detail lines for CURBANK, from row RROW+1.
-faildetail
-	inc RROW
-	lda RROW
+; The RAM test's detail, lines 16 to 18 (tape1/ramrow.asm runs into it): entry X's first error, their count
+; and what the bad bits of the line (RBANK) say. A 130XE's extra bank is named here (40 columns): the
+; line has BANK 4 for all of them.
+	stx CURBANK
+	lda #16
 	ldx #0
 	jsr at
-	lda #<s_first
+	ldx CURBANK		; (puts, putc and puthex keep X)
+	cpx #5
+	bcc fd_f
+	cpx #LDRIDX
+	bcs fd_f
+	lda #<s_xb
+	ldy #>s_xb
+	jsr puts
+	txa
+	ora #$10
+	jsr putc
+	lda #16
+	ldx #8
+	jsr at
+	ldx CURBANK
+fd_f	lda #<s_first
 	ldy #>s_first
 	jsr puts
-	ldx CURBANK
 	lda EADRHI,x
 	jsr puthex
 	lda EADRLO,x
@@ -18,95 +30,67 @@ faildetail
 	lda #<s_w
 	ldy #>s_w
 	jsr puts
-	ldx CURBANK
 	lda EWROTE,x
 	jsr puthex
 	lda #<s_r
 	ldy #>s_r
 	jsr puts
-	ldx CURBANK
 	lda EREAD,x
 	jsr puthex
-	lda #<s_x
-	ldy #>s_x
-	jsr puts
-	ldx CURBANK
-	lda EWROTE,x
-	eor EREAD,x
-	sta MTMP		; bits that differ
-	jsr puthex
-	ldx CURBANK		; read as 1 where 0 was written: HI
-	lda MTMP
-	and EREAD,x
-	sta CNT
-	lda MTMP
-	and EWROTE,x
-	beq fd_hi
-	lda CNT
-	beq fd_lo
-	lda #<s_mix
-	ldy #>s_mix
-	bne fd_hl
-fd_hi	lda #<s_hi
-	ldy #>s_hi
-	bne fd_hl
-fd_lo	lda #<s_lo
-	ldy #>s_lo
-fd_hl	jsr puts
-
-	inc RROW
-	lda RROW
-	ldx #0
-	jsr at
-	lda #<s_errs
-	ldy #>s_errs
-	jsr puts
+	PRINT 17, 0, s_errs
 	ldx CURBANK
 	lda ECNTLO,x
 	sta DVAL
 	lda ECNTHI,x
 	sta DVAL+1
 	jsr putdec
-	lda #<s_bits
-	ldy #>s_bits
-	jsr puts
-	jsr putbits
-
-	inc RROW		; hint
-	lda RROW
-	ldx #1
+	lda #18
+	ldx #0
 	jsr at
 	ldx CURBANK
-	lda MBAD,x
-	bne fd_m
-	lda #<s_haddr
-	ldy #>s_haddr
-	jmp puts
-fd_m	lda BADMASK,x
-	cmp #$FF
-	bne fd_some
-	lda #<s_hall
-	ldy #>s_hall
-	jmp puts
-fd_some	jsr popcnt
-	cpx #1
-	bne fd_sev
-	lda #<s_hone
-	ldy #>s_hone
-	jmp puts
-fd_sev	lda #<s_hsev
+	ldy MBAD,x		; an address line: the march found nothing, or all eight bits
+	beq fd_ad		; (each cell written twice) and the address test fewer: the
+	iny			; line's own bit of the address
+	bne fd_lp
+	ldy AIABAD,x
+	beq fd_lp
+	iny
+	bne fd_ad
+fd_lp	inx			; another bank on this line bad too: not one chip (BANK 1's
+	cpx #LDRIDX		; second entry, the loader area, is the same bank)
+	bcs fd_mk
+	lda rr_row-1,x
+	cmp RBANK
+	bne fd_lp
+	lda BADMASK,x
+	beq fd_lp
+	bne fd_sv		; (always)
+fd_mk	ldx RBANK
+	lda DTMASK-1,x
+	jsr popcnt
+	dex
+	beq fd_1
+	cpx #7
+	beq fd_8
+fd_sv	lda #<s_hsev
 	ldy #>s_hsev
-	jmp puts
+	bne fd_p		; (always)
+fd_ad	lda #<s_haddr
+	ldy #>s_haddr
+	bne fd_p
+fd_1	lda #<s_hone
+	ldy #>s_hone
+	bne fd_p
+fd_8	lda #<s_hall
+	ldy #>s_hall
+fd_p	jmp puts
 
-s_first	dta d' FIRST $',$FF
-s_w	dta d' W $',$FF
-s_r	dta d' R $',$FF
-s_x	dta d' X $',$FF
-s_hi	dta d' HI',$FF
-s_lo	dta d' LO',$FF
-s_mix	dta d' MIX',$FF
-s_errs	dta d' ERRORS ',$FF
-s_haddr	dta d'ADDRESS TEST ONLY: ADDR LINE/MIRROR',$FF
+s_xb	dta d'BANK ',$FF
+s_first	dta d'FIRST $',$FF
+s_w	dta d'  WROTE $',$FF
+s_r	dta d'  READ $',$FF
+s_errs	dta d'ERRORS ',$FF
+s_haddr	dta d'ADDRESS TEST: ADDRESS LINE OR MIRROR',$FF
 s_hall	dta d'ALL BITS: BOARD, SLOT OR DECODER',$FF
 s_hone	dta d'ONE BIT: ONE RAM CHIP',$FF
 s_hsev	dta d'SEVERAL BITS: CHIPS OR DATA BUS',$FF

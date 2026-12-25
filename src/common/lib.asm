@@ -1,4 +1,4 @@
-; The library: the reporter, the text screen, the machine line and the RAM
+; The library: the reporter, the text screen and the RAM
 ; test engine, the code the programs and their parts share.
 ;
 ; SHLIB, a one-load image (the 16k RAM tape, the 32k+ tape, the
@@ -11,8 +11,10 @@
 LIBBEG
 	icl '../common/report.asm'
 	icl '../common/screen.asm'
-	icl '../common/info.asm'
 	.ifndef NORAMT
 	icl '../common/ramtest.asm'
+	.ifdef RAMBOARD
+	icl '../tape1/ramrow.asm'	; (the RAM test's page; the includer has board.asm)
+	.endif
 	.endif
 LIBEND

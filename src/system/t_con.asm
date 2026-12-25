@@ -6,7 +6,7 @@
 ;   the CPU counts, never a fail: common.asm's vsync, the flow-first plan's
 ;   Tasks 18, 19; before, item 8, NO FRAME CLOCK)
 ; INOKS (the flow-first plan's Tasks 18, 19): GTIA's console port out
-; (INOK bit 1, none held: ntpart), NOT TESTED (GTIA); a key goes on only
+; (INOK bit 1, none held: ntpart), NOT TESTED; a key goes on only
 ; while POKEY's keyboard answers (bit 0), and with no input left to go on
 ; with, NOIN (tnoin).
 CONSEEN	= TSCR+$00		; console keys seen (CONSOL bits, 1 = seen)
@@ -16,7 +16,7 @@ t_con	lda #3
 	lda #<s_t3
 	ldy #>s_t3
 	jsr tpage
-	jsr ntchk		; GTIA's console port out: NOT TESTED (GTIA)
+	jsr ntchk		; GTIA's console port out: NOT TESTED
 	PRINT 5, 0, s_con1
 	PRINT 6, 0, s_con2
 	PRINT 8, 0, s_cons

@@ -26,6 +26,12 @@ so_clr	sta (CUR),y
 	inc CUR+1
 	dex
 	bne so_clr
+	.ifndef NOROWS
+	ldx #24			; and no row has a colour (defs.asm)
+so_rc	sta ROWCOL,x
+	dex
+	bpl so_rc
+	.endif
 
 	lda #<SCRDL		; CUR = display list
 	sta CUR
@@ -163,6 +169,7 @@ pc2_ns	ldy PCY
 	inc CUR+1
 pc2_x	rts
 
+	.ifndef R8TEST		; (the boot disk's RAM8 prints no number)
 ; puthex: A as two hex digits. Keeps X and Y.
 puthex	pha
 	lsr
@@ -178,6 +185,7 @@ ph_dig	cmp #10
 ph_num	adc #$10		; screen code of '0'
 	jmp putc
 
+	.ifndef S2B		; (the 8K RAM tape's program prints hex alone)
 ; putdec: DVAL as decimal, no leading zeros.
 putdec	lda #1
 	sta LEAD
@@ -215,12 +223,13 @@ pd_next	inx
 
 pow10lo	.byte <10000,<1000,<100,<10,<1
 pow10hi	.byte >10000,>1000,>100,>10,>1
+	.endif
+	.endif
 
 
-; header: the inverse title bar on row 0: s_hpre (the tape's prefix), the
-; title at A/Y, inverse spaces to the end of the row, where the version
-; goes (build.py's VMAJ.VMIN.VPAT, v0.16.N, as in the file's name) if
-; there is room.
+; header: the inverse title bar on row 0: the title at A/Y, inverse spaces to
+; the end of the row, the machine there (mname). (Player 0 of chipchk's GTIA
+; probe is on this bar.)
 header	pha
 	tya
 	pha
@@ -229,47 +238,35 @@ header	pha
 	lda #0
 	tax
 	jsr at
-	lda #<s_hpre
-	ldy #>s_hpre
-	jsr puts
+	lda #0
+	jsr putc
 	pla
 	tay
 	pla
 	jsr puts
-hd_pad	lda CUR			; the block is page aligned: CUR lo = column on row 0
-	cmp #40-VERLEN
-	beq hd_ver
-	bcs hd_x		; (no room: the longest titles, s_ver)
-	lda #0
+hd_pad	lda #0			; the block is page aligned: CUR lo = column on row 0
 	jsr putc
-	jmp hd_pad
-hd_ver	lda #<s_ver
-	ldy #>s_ver
-	jsr puts
-hd_x	lda #0
+	lda CUR
+	cmp #40
+	bne hd_pad
+	jsr mname
+	lda #0
 	sta INV
 	rts
-	.if VMAJ>9 .or VMIN>99 .or VPAT>99
-	.error 'the version is one digit, a point, one or two digits (and the build number: a point and one or two digits)'
-	.endif
-s_ver	dta d'V',[VMAJ+$10],d'.'
-	.if VMIN>9
-	dta [VMIN/10+$10]
-	.endif
-	dta [VMIN-VMIN/10*10+$10]
-	.if VPAT>0		; the build number (v0.16.N): .n or .nn after
-	dta d'.'
-	.if VPAT>9
-	dta [VPAT/10+$10]
-	.endif
-	dta [VPAT-VPAT/10*10+$10]
-	.endif
-	.if VMIN<10		; a one-digit minor takes a blank after: the same length
-	dta d' '
-	.endif
-	dta $FF
-VERLEN	= 5+[VPAT>0]*2+[VPAT>9]	; 7 or 8 places with the build number: the
-				; longest titles, on the 16k tapes, then leave the version out
+
+; mname: the machine, at column 31 of row 0, on every page of the suite.
+mname	ldx #31
+	lda #0
+	jsr at
+	lda #<s_b8
+	ldy #>s_b8
+	ldx MACHINE
+	beq mn_8
+	lda #<s_bx
+	ldy #>s_bx
+mn_8	jmp puts
+s_b8	dta d'400/800',$FF
+s_bx	dta d'XL/XE',$FF
 
 ; clrrow: blank row A.
 clrrow	ldx #0
@@ -280,5 +277,3 @@ cr_lp	jsr putc
 	dex
 	bne cr_lp
 	rts
-
-	icl '../common/name.asm'	; s_hpre: the program's name

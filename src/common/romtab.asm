@@ -1,6 +1,6 @@
 ; made by tools/mkromid.py from src/common/roms.txt: do not edit
 ; romtab: the known ROMs, by CRC32, and their names: test 1
-; (src/system/t_rom.asm) includes it. Each table: a count, then
+; (src/system/t_rom8.asm) includes it. Each table: a count, then
 ; entries of the CRC32 (low byte first) and a name number (romnames).
 ; Name numbers: the Atari OS ROMs, then BASIC, then the replacements
 ; (from ROM_REPL: never a pass; their names inverse). RN_<CRC32>: the
@@ -8,7 +8,7 @@
 ; with no room for them: the 8K ROM tape and the boot disk's ROM
 ; piece) leaves out the XL/XE replacements: such a chip reads as
 ; unknown there, as any other. ROMGAME (test 1 where it reads the XEGS's
-; game, t_rom.asm): the game's table (tab_game) and its name, the last
+; game, t_rom8.asm): the game's table (tab_game) and its name, the last
 ; name number (so never with NOXLREPL: the numbers before it are the
 ; XL/XE replacements').
 RN_6A5D766E	= 0	; REV A/B, ANY

@@ -120,8 +120,8 @@ dc_cp	lda dl_src,x
 	sta ATRACT			; the shadows, so the OS's VBI keeps the
 	sta IRQEN			; screen as it is while the piece loads
 	.ifdef DLBOOT			; (SIOV turns on the serial IRQs it needs)
-	sta SDMCTL			; the boot: no screen, a yellow border
-	lda #C_YELLOW
+	sta SDMCTL			; the boot: no screen, the working border
+	lda #C_WORK
 	sta COLOR4
 	.else
 	sta DLPTR
@@ -150,17 +150,13 @@ dc_ns	sta SDMCTL
 	sta COLOR1
 	lda #C_TEXTBG
 	sta COLOR2
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLOR4
-	.ifndef NOPBCHK
-	lda PORTB		; XL/XE: the OS in (SIOV), BASIC out, main RAM:
-	cmp PBCTL		; PORTB $FF, unless it reads as PBCTL does (A1 not
-	beq dc_pb		; reaching the PIA: both PBCTL, or both DDRB), where
-	.endif			; the $FF would land in PBCTL, an interrupt enabled
-	lda #$FF		; just before the cli below (the flow-first plan's
-	sta PORTB		; Task 7). (400/800: an input port, the write does
-dc_pb				; nothing.) NOPBCHK (build.py: no room, 8 bytes):
-				; v0.16's write, $FF whatever PORTB reads
+	lda PIABAD		; port B as SIOV needs it, the OS in, BASIC out,
+	bne dc_pb		; main RAM: $FF; never with the PIA bad (boot.asm)
+	lda #$FF		; (400/800: an input port, the write does nothing)
+	sta PORTB
+dc_pb
 	lda #<SYSVBV		; the OS's own VBI (the long test hooks it)
 	sta VVBLKI
 	lda #>SYSVBV
@@ -252,7 +248,7 @@ dl_ag				; (ruling T7-1: a disk error is never a dead end)
 	.endif
 	lda #AUD_OFF
 	sta AUDC1
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLOR4
 	jmp DLDR+[dl_new-dl_src]
 

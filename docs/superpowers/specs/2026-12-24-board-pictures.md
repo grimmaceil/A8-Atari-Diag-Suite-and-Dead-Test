@@ -611,8 +611,8 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |BASIC      CAN'T TEST                   |
 16 |                                        |
 17 |CARTRIDGE  OK                           |
-18 |                                        |
-19 |                                        |
+18 |CRC32 SELF-TEST CAN'T TEST              |
+19 |CRC32 BASIC     CAN'T TEST              |
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
@@ -640,8 +640,8 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |BASIC      CAN'T TEST                   |
 16 |                                        |
 17 |CARTRIDGE  OK                           |
-18 |                                        |
-19 |                                        |
+18 |CRC32 SELF-TEST CAN'T TEST              |
+19 |CRC32 BASIC     CAN'T TEST              |
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
@@ -706,7 +706,36 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 25. Test 2, good
+## 25. Test 1 at work, its last part: the cartridge's own CRC32, a bank at a time
+
+```
+ 0 |TEST 1: ROM                    XL/XE    |
+ 1 |TESTING                                 |
+ 2 |                                        |
+ 3 |                                        |
+ 4 |                                        |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
+ 8 |OS         OK   REV 2                   |
+ 9 |SELF-TEST  OK                           |
+10 |                                        |
+11 |                                        |
+12 |CRC32 OS        $xxxxxxxx               |
+13 |                                        |
+14 |                                        |
+15 |BASIC      OK   REV C                   |
+16 |                                        |
+17 |CARTRIDGE  BANK 12 OF 35                |
+18 |CRC32 SELF-TEST $xxxxxxxx               |
+19 |CRC32 BASIC     $xxxxxxxx               |
+20 |                                        |
+21 |                                        |
+22 |S/SELECT/<=SKIP                         |
+23 |                                        |
+```
+
+## 26. Test 2, good
 
 ```
  0 |TEST 2: KEYBOARD               XL/XE    |
@@ -735,7 +764,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 26. Test 2, POKEY out
+## 27. Test 2, POKEY out
 
 ```
  0 |TEST 2: KEYBOARD               XL/XE    |
@@ -764,7 +793,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 27. Test 3, good
+## 28. Test 3, good
 
 ```
  0 |TEST 3: CONSOLE                XL/XE    |
@@ -793,7 +822,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 28. Test 3, GTIA out
+## 29. Test 3, GTIA out
 
 ```
  0 |TEST 3: CONSOLE                XL/XE    |
@@ -822,7 +851,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 29. Test 4, good
+## 30. Test 4, good
 
 ```
  0 |TEST 4: JOYSTICKS              400/800  |
@@ -851,7 +880,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 30. Test 4, PIA out
+## 31. Test 4, PIA out
 
 ```
  0 |TEST 4: JOYSTICKS              XL/XE    |
@@ -880,7 +909,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 31. Test 5, good
+## 32. Test 5, good
 
 ```
  0 |TEST 5: PADDLES                XL/XE    |
@@ -909,7 +938,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 32. Test 5, POKEY out
+## 33. Test 5, POKEY out
 
 ```
  0 |TEST 5: PADDLES                XL/XE    |
@@ -938,7 +967,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 33. Test 6, good
+## 34. Test 6, good
 
 ```
  0 |TEST 6: SOUND                  XL/XE    |
@@ -967,7 +996,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 34. Test 6, POKEY out
+## 35. Test 6, POKEY out
 
 ```
  0 |TEST 6: SOUND                  XL/XE    |
@@ -996,7 +1025,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 35. Test 7, page 1
+## 36. Test 7, page 1
 
 ```
  0 |TEST 7: PICTURE                XL/XE    |
@@ -1025,7 +1054,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |                                        |
 ```
 
-## 36. Test 7, ANTIC or GTIA out
+## 37. Test 7, ANTIC or GTIA out
 
 ```
  0 |TEST 7: PICTURE                XL/XE    |
@@ -1095,6 +1124,7 @@ OD8 BIT4              | BAD: BIT 4                    | os d bad bit d4
 OD8 BIT5              | BAD: BIT 5                    | os d bad bit d5
 OD8 BIT6              | BAD: BIT 6                    | os d bad bit d6
 OD8 BIT7              | BAD: BIT 7                    | os d bad bit d7
+OD8 CANT              | CAN'T TEST: RAM BAD           | os d cant_test
 OE0 GONE              | BAD: NOT THERE                | os e bad not_there
 OE0 UNKNOWN           | BAD: UNKNOWN                  | os e bad unknown
 OE0 UNSTABLE          | BAD: UNSTABLE                 | os e bad unstable
@@ -1116,6 +1146,7 @@ OE0 SWAP2             | BAD: SWAPPED, REV B           | os e bad swap
 OE0 SWAP3             | BAD: SWAPPED, REV B PAL       | os e bad swap
 OE0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os e bad swap
 OE0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os e bad swap
+OE0 CANT              | CAN'T TEST: RAM BAD           | os e cant_test
 OF0 GONE              | BAD: NOT THERE                | os f bad not_there
 OF0 UNKNOWN           | BAD: UNKNOWN                  | os f bad unknown
 OF0 UNSTABLE          | BAD: UNSTABLE                 | os f bad unstable
@@ -1137,6 +1168,7 @@ OF0 SWAP2             | BAD: SWAPPED, REV B           | os f bad swap
 OF0 SWAP3             | BAD: SWAPPED, REV B PAL       | os f bad swap
 OF0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os f bad swap
 OF0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os f bad swap
+OF0 CANT              | CAN'T TEST: RAM BAD           | os f cant_test
 XOS GONE              | BAD: NOT THERE                | os bad not_there
 XOS UNKNOWN           | BAD: UNKNOWN                  | os bad unknown
 XOS UNSTABLE          | BAD: UNSTABLE                 | os bad unstable
@@ -1167,11 +1199,13 @@ XOS EBIT7             | BAD: $E000 BIT 7              | os e bad bit d7
 XOS CGONE             | BAD: $C000 NOT THERE          | os c bad not_there
 XOS EGONE             | BAD: $E000 NOT THERE          | os e bad not_there
 XOS CANT              | CAN'T TEST: PIA BAD           | os cant_test
+XOS CANT2             | CAN'T TEST: RAM BAD           | os cant_test
 SELF GONE             | BAD: NOT THERE                | self_test bad not_there
 SELF UNKNOWN          | BAD: UNKNOWN                  | self_test bad unknown
 SELF NONE             | NONE                          | self_test none
 SELF OK               | OK                            | self_test pass
 SELF CANT             | CAN'T TEST: PIA BAD           | self_test cant_test
+SELF CANT2            | CAN'T TEST: RAM BAD           | self_test cant_test
 ANTIC VCOUNT          | BAD: VCOUNT                   | antic bad
 ANTIC UNSTABLE        | BAD: UNSTABLE                 | antic bad unstable
 ANTIC OK              | OK                            | antic pass

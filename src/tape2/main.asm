@@ -60,14 +60,8 @@
 ; the 8k tape's since its Task 8, in parts for it); then the
 ; summary, and the beep code for every bank with a bad bit (steady yellow
 ; between repeats when all of them were intermittent).
-; PIACHK (D3's FX9; diag-16k-memtest and the boot disk's, not the
-; cartridge's): the PIA its boot found bad (boot.asm's piachk, PIABAD; the
-; machine line FOUND: ? (PIA BAD)) is, on the tape (PIAFLT; the boot disk's
-; menu names it on a line of its own: system/common.asm's chipln), a fault
-; (D3's R72, G10): the border
-; red from the start whatever the log says, the pulse red with the doom's
-; first note, and at the end RAM PASSED  PIA BAD (no RAM error) and the
-; doom, never green or the charge. The passes and the log go on as ever.
+; (With the PIA bad port B isn't touched: the RAM under the OS and the 130XE
+; banks are left out: xlram.asm.)
 ;
 ; The clock (POLLCLK: every BOUNCE build, the cartridge's, the boot
 ; disk's and the 16k tape's) is polled (clkpoll): no interrupt and no OS
@@ -103,8 +97,10 @@ POLLCLK	= 1			; (ramtest.asm, xlram.asm, vars.asm); its clock
 	icl '../common/faults.asm'
 	icl '../common/defs.asm'
 
+NOROWS	= 1			; defs.asm's PAINT: no line of the board here
 BURNIN	= 1			; xlram.asm: page $FF stays out, NMI vector in RAM
 LRCALL	= 1			; boot.asm: lowram can be called again
+NOFONT	= 1			; (display.asm: no test 1 here)
 	.ifdef PART2
 PARTS	= 1
 LRONLY	= 1			; boot.asm: lowram alone
@@ -112,11 +108,6 @@ LRONLY	= 1			; boot.asm: lowram alone
 RPCOLVAR = 1			; report.asm: steady color from RPCOL
 	.ifdef CART		; from the cartridge: START at the end goes back
 RESTART	= 1			; to its menu (report.asm: the end waits)
-	.endif
-	.ifdef PIACHK		; PIAFLT: the PIA bad is this test's fault only
-	.ifndef CART		; where it has no menu to go back to
-PIAFLT	= 1
-	.endif
 	.endif
 	.ifdef BOUNCE
 FONT	= [SCR1+4]*256		; ROM font copy while the OS is out: the 1K after
@@ -237,11 +228,7 @@ nt_cp	lda pgsrc,x
 bi_fps	sta FPSV
 	sta TFRM
 	lda #C_GREEN
-	.ifdef PIAFLT		; (PIABAD: red, lc_set)
-	jsr lc_set
-	.else
 	sta BCOL
-	.endif
 	sta RPCOL
 	.if .def FAULT_EVERY
 	lda #FAULT_EVERY
@@ -461,15 +448,7 @@ endpass	inc PASSNO
 ep_lg	jsr logpass
 	lda QUIET		; the green end-of-pass flash and beep (quiet: the
 	bne ep_col		; pass count is on the screen), then the state
-	.ifdef PIAFLT		; color. (PIABAD: red, the doom's first note,
-	ldx #T_J1		; never green or the charge's: R72)
-	lda PIABAD
-	beq ep_tn
-	ldx #T_DM1
-ep_tn	NCALL RET1, tone
-	.else
 	BEEP T_J1
-	.endif
 ep_col	lda BCOL
 	sta COLBK
 	lda DISPOK
@@ -520,14 +499,18 @@ st_any	lda BADMASK,x
 	bne st_bad
 	dex
 	bne st_any
-	.ifdef PIAFLT		; the RAM passed, the PIA didn't at the boot
-	lda PIABAD		; (PIABAD): a fault, the doom (no bank's code),
-	bne st_bad		; never the charge (R72; BCOL red: lc_set)
+	.ifdef XSWEEP
+	lda OSRAM		; none, but bank 4 NOT CHECKED (the PIA, osoff):
+	cmp #3			; not a pass (R66)
+	beq notdone
 	.endif
 	jmp pass
 st_bad	lda BCOL		; yellow if every error was intermittent
 	sta RPCOL
 	jmp report
+	.ifdef XSWEEP
+	icl '../common/notdone.asm'
+	.endif
 
 redraw	= summary		; scrtoggle's text screen
 
@@ -535,7 +518,7 @@ redraw	= summary		; scrtoggle's text screen
 ; and pass count. Without BOUNCE: the boot again (the image is intact: its
 ; own pages are tested and put back). With it the copy running now may be
 ; B, at another address: a fresh start in place (what the boot found stays:
-; its PIABAD, BSS $CF, so the machine line and R72's red).
+; its PIABAD, BSS $CF).
 ; Not in the cartridge's or the boot disk's (CART: R is their menu's, stop
 ; points RETESTV nowhere; the cartridge's copy, never run, stored one byte
 ; where it meant $90, kept until the final review's M2 "so the image is
@@ -858,9 +841,7 @@ lp_next	inx
 	bne lp_bank
 
 ; The border: yellow once anything intermittent, else red if anything, else
-; green. Also counts both kinds for the summary. PIAFLT: with the PIA its
-; boot found bad (PIABAD) red, whatever the log says (a fault: never green,
-; R72, G10); lc_set (A the colour, X lost) is mtinit's too.
+; green. Also counts both kinds for the summary.
 	lda #0
 	sta NSOLID
 	sta NINT
@@ -883,14 +864,7 @@ lc_n	dey
 	lda #C_RED
 	bne lc_set
 lc_y	lda #C_YELLOW
-lc_set
-	.ifdef PIAFLT
-	ldx PIABAD
-	beq lc_st
-	lda #C_RED
-lc_st
-	.endif
-	sta BCOL
+lc_set	sta BCOL
 	rts
 
 ; solid: C set if log entry Y failed in every pass since its first:
@@ -922,12 +896,6 @@ so_no	clc
 bscreen	lda #<s_hburn
 	ldy #>s_hburn
 	jsr header
-	lda #2
-	jsr machinfo
-	.ifndef NOFONT		; (the 8K tape: no room for the font's sum)
-	lda #3
-	jsr chinfo
-	.endif
 	PRINT 8, 0, s_legend
 	lda #23			; the bottom line: how to stop (the 8K tape on an
 	ldx #0			; XL/XE: which tape to use instead, mtinit)
@@ -1113,12 +1081,6 @@ summary	jsr scr_on
 	lda #<s_hsum
 	ldy #>s_hsum
 	jsr header
-	lda #2
-	jsr machinfo
-	.ifndef NOFONT		; (the 8K tape: no room for the font's sum)
-	lda #3
-	jsr chinfo
-	.endif
 	jsr showpass		; the passes done and the time
 	PRINT 6, 0, s_result
 	lda NSOLID
@@ -1127,12 +1089,13 @@ summary	jsr scr_on
 	lda #<s_noerr
 	ldy #>s_noerr
 	jsr puts
-	.ifdef PIAFLT		; the RAM passed, the PIA didn't at the boot
-	lda PIABAD		; (PIABAD): never ALL PASSED (R72, as the RAM
-	beq su_ok		; tests' summary: R65)
-	PRINT 21, 0, s_piabad
+	.ifdef XSWEEP
+	lda OSRAM		; (bank 4 NOT CHECKED: never ALL PASSED)
+	cmp #3
+	bne su_ap
+	PRINT 21, 0, s_os4nc
 	jmp su_end
-su_ok
+su_ap
 	.endif
 	PRINT 21, 0, s_nextok
 	jmp su_end
@@ -1162,12 +1125,7 @@ su_end
 
 
 	.ifndef NOXL
-; Progress hooks for xlram.asm.
-	.ifndef XSWEEP
-osprog	lda #<s_os
-	ldy #>s_os
-	jmp step
-	.endif
+; The progress line for xlram.asm.
 xeprog	lda #<s_xe
 	ldy #>s_xe
 	jmp step
@@ -1627,9 +1585,6 @@ s_bank	dta d'BANK ',$FF
 s_aia	dta d'ADDRESSES',$FF
 	.endif
 	.ifndef NOXL
-	.ifndef XSWEEP
-s_os	dta d'UNDER THE OS',$FF
-	.endif
 s_xe	dta d'130XE BANKS 5-8',$FF
 	.endif
 s_pass	dta d'PASSES ',$FF
@@ -1642,8 +1597,8 @@ s_result dta d'RESULT: ',$FF
 s_noerr	dta d'NO ERRORS',$FF
 s_nsol	dta d' SOLID, ',$FF
 s_nextok dta d'ALL PASSED',$FF
-	.ifdef PIAFLT
-s_piabad dta d'RAM PASSED  PIA BAD',$FF
+	.ifdef XSWEEP
+s_os4nc	dta d'RAM PASSED  BANK 4 NOT CHECKED',$FF
 	.endif
 s_nextbad dta d'FIX SOLID FIRST',$FF
 				; the three ways (the three-ways plan): back to

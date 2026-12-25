@@ -14,7 +14,9 @@ RPSYS	= 1
 RPFOLD	= 1
 RPEND	= 1
 RPRAM	= 1
-	.ifdef ONE32		; AUTON: the RAM summary goes on by itself where
+	.ifdef ONE32		; (the board's menu is in this image: system/menu.asm)
+RPMENU	= 1
+				; AUTON: the RAM test's result goes on by itself where
 RPAUTO	= 1			; the ROM test follows (the 32k+ image and the
 	.elseif .def ROM	; cartridge, the boot disk; not the 16k RAM tape)
 RPAUTO	= 1
@@ -44,19 +46,14 @@ RPAUTO	= 1			; cartridge's banks, a tape's, a disk's pieces):
 ; RPNOTE: the notice ("not complete", defs.asm's NOTICE: T_N1-T_N3) is in
 ; the tone table, for the image's not-complete results: the system tests'
 ; partial (system/common.asm: final's, where final is in this image or
-; piece, and test 1's own, RAMRULE) and stage 2's notdone (RAMPIA: a RAM
-; test with the boot's PIA check). NONOTE (build.py: an image
+; piece, and test 1's own, RAMRULE) and notdone's (stage 2, the long memory test). NONOTE (build.py: an image
 ; with no room for it) keeps v0.16's start-up chirp there, and the table
 ; without them; so does the alternate notcomplete.v16 (signals.txt,
 ; SG_NOTCOMPLETE_V16: v0.16's sound put back by build.py's switch).
 	.ifndef NONOTE
 	.if SG_NOTCOMPLETE_V16=0
 	.ifdef SHLIB		; (one copy for every part of the image)
-	.ifdef ONE32		; the 32k+ tape's system tests: partial
 RPNOTE	= 1
-	.elseif .def PIACHK	; stage 2's notdone
-RPNOTE	= 1
-	.endif
 	.elseif .def SYSCODES	; the system tests: partial, where it is in
 	.ifndef XFINAL		; this program (system/common.asm's HASPART:
 RPNOTE	= 1			; the cartridge's test banks too, a test NOT
@@ -64,9 +61,11 @@ RPNOTE	= 1			; the cartridge's test banks too, a test NOT
 				; tape's or disk's, its Task 19; not the boot
 	.elseif .def RAMRULE	; disk's ROM piece, T1OUT: no result there)
 RPNOTE	= 1
-	.elseif .def NTTST	; (system/main.asm)
+	.elseif [.def NTTST] .or [.def T1B]	; (system/main.asm)
 RPNOTE	= 1
 	.endif
+	.elseif .def XSWEEP	; the long memory test (notdone)
+RPNOTE	= 1
 	.endif
 	.endif
 	.elseif .def SHLIB
@@ -144,16 +143,14 @@ RPITEM	= RPIT_R|RPIT_S
 	.endif
 	.endif
 	.endif
-	.ifdef RPNOTE
-	.ifndef RPSYS
-	.error "RPNOTE: the notice's kinds (T_N1-T_N3) follow RPSYS's"
-	.endif
+	.if [.def RPSYS] .or [.def RPNOTE]
+RPLOW	= 1			; (rlong and rshort: the notice's kinds come after them)
 	.endif
 
 ; Tone table: frequency (AUDF), flash color, length and the pause after it,
 ; both in units of 256 scan lines (16 ms); the kinds' numbers: defs.asm's
 ; T_*. Made from src/common/signals.txt (its [elements]: long, short,
-; closer, the charge, passbeep, doom, rlong and rshort under RPSYS, the
+; closer, the charge, passbeep, doom, rlong and rshort under RPLOW, the
 ; notice under RPNOTE, the marker under RPMARK) by tools/mksignals.py,
 ; which build.py runs first: build/signals.asm's macros (defs.asm includes
 ; it), which also check the T_* numbers against the layout. Not to be
@@ -173,40 +170,63 @@ tt_gap	SG_TT_GAP
 	.endif
 
 ; ---------------------------------------------------------------------------
-; delay: X + 256*(Y-1) scanlines, timed by WSYNC. While SPKMASK=$08 it also
-; drives the console speaker at ~980 Hz, so a beep is still heard if POKEY is
-; dead. (The OS keyclick drives CONSOL the same way.) It also notes START
-; held down (SLATCH), so a short tap during a tone isn't lost: hold and
-; rpkey take it as a press. INOKS (ruling T3-1): every 256 lines (16 ms,
-; about 2 lines longer each: 0.8%) rdfn's console keys and sticks (no key:
-; their bits are every prompt's) into SLATCH, once low RAM passed (rdfn
-; needs the stack), so a tap inside a code's long notes and its gaps is
-; taken as START's always was; a key's tap POKEY latches (IRQST), read
-; with the prompt's own keys at its next look (rdfn). Returns via RET2.
-delay
-dl_lp	sta WSYNC
-	txa
-	and #7
+; delay: X + 256*Y scan lines, X even, two a turn. The second is always even, as a row's first is,
+; so PAINT there gives every row its colour, and all the rest is done on the odd one: a row's first
+; line leaves the CPU too little. While SPKMASK=$08 it drives the console speaker at ~980 Hz, a flip
+; each 8 lines, so a beep is still heard if POKEY is dead. (The OS keyclick drives CONSOL the same
+; way.) INOKS (ruling T3-1): once a frame, below the rows (VCOUNT 112), rdfn's console keys and
+; sticks (no key: their bits are every prompt's) into SLATCH, once low RAM passed (rdfn needs the
+; stack), so a tap inside a code's long notes and its gaps is taken: hold and rpkey take it as a
+; press; it costs 2 lines a frame (0.8%). A key's tap POKEY latches (IRQST), read with the prompt's
+; own keys at its next look (rdfn). Before low RAM passes: BSS alone, and what ROWCOL then holds
+; colours nothing (no screen yet). With no picture (DISPOK 0: VCOUNT may never be 112) the look is
+; every 256 lines, X at 0. Returns via RET2.
+delay	sty PCY			; (putc's: none prints here)
+dl_al
+	.ifndef NOROWS
+	sta WSYNC		; onto an odd line: VCOUNT, at cycle 108 and 116, steps
+	ldy VCOUNT		; between them only into an even one
+	nop
+	nop
+	cpy VCOUNT
+	bne dl_al
+	.endif
+dl_nk	txa
+	bne dl_lp
+	dec PCY
+	bmi dl_x
+dl_lp	and #7			; (A = X)
 	bne dl_nt
-dl_ns	lda SPKPH
+	lda SPKPH
 	eor SPKMASK
 	sta SPKPH
 	sta CONSOL
-dl_nt	dex
-	bne dl_lp
-	lda STACKOK
+dl_nt	PAINT
+	sta WSYNC
+	dex
+	dex
+	.ifndef NOROWS
+	bcs dl_np		; (Y, C: PAINT's)
+	cpy #112/4
+	beq dl_look
+dl_np	txa
+	ora DISPOK
+	.else			; (no row to wait for: every 256 lines)
+	txa
+	.endif
+	bne dl_nk
+dl_look	lda STACKOK
 	beq dl_nk
-	tya
+	txa
 	pha
-	jsr rdfn		; (X 0: KD_NONE, and kept)
+	ldx #KD_NONE
+	jsr rdfn
 	ora SLATCH
 	sta SLATCH
 	pla
-	tay
-dl_nk
-	dey
-	bne dl_lp
-	jmp (RET2)
+	tax
+	jmp dl_al
+dl_x	jmp (RET2)
 
 ; tone: flash and beep tone X of the table, then its pause, black and
 ; silent (200 ms; the charge's notes run on); the notice's kinds (from
@@ -289,8 +309,7 @@ tn_x	jmp (RET1)
 ;   short, at the ROM test's tones (row 30: two, as its items aren't the
 ;   OS chip's parts, row 25's one); the final's each bad bank: its number
 ;   long, no short (row 31);
-;   CHIPCK (the cartridge's system banks: the chips its probes found bad
-;   after the RAM test, chipchk.asm, in CHIPBAD): in the final only (TEST
+;   CHIPCK (the cartridge's bank 1: the chips BAD in DTRES): in the final only (TEST
 ;   8), after the banks, as a ninth, the first bad part's code as the dead
 ;   test plays it, at the ROM test's tones:
 ;   the marker, 4 long for the PIA, 4+2 POKEY, 4+3 ANTIC and GTIA, one
@@ -571,8 +590,9 @@ rp_next	inc RBANK
 	lda TEST		; 9: the chips the RAM test's probes found bad
 	cmp #8			; (chipchk): the final's, one item, the first's
 	bne rp_x
-	lda CHIPBAD
-	beq rp_x
+	ldx #$FF
+	jsr nchip
+	bcs rp_x
 	lda #1			; (its one "bit")
 	jmp rp_have
 rp_nb
@@ -583,29 +603,20 @@ rp_nb
 rp_x	jmp rp_wait
 
 	.ifdef CHIPCK
-; ri_chip: the first bad part in the tree's order (chipchk's bits, as
-; R_ROMBAD's): ANTIC (2) 4+3 long, GTIA (4) 4+3 long and two short (row
-; 29; chipcodes.v16: ANTIC's one), POKEY (8) 4+2, the PIA (16) 4; one
-; short; the marker first (ri_go: T_RLONG).
-ri_chip	lda CHIPBAD
-	ldy #7
-	lsr			; (bit 0: none)
-	lsr
-	bcs ri_cn
-	lsr
-	bcs ri_cg
-	ldy #6
-	lsr
-	bcs ri_cn
-	ldy #4
-	bne ri_cn
-ri_cg
+; ri_chip: the first bad chip (nchip's order: system/common.asm): ANTIC 4+3
+; long, GTIA 4+3 long and two short (row 29; chipcodes.v16: ANTIC's one),
+; POKEY 4+2, the PIA 4; one short; the marker first (ri_go: T_RLONG).
+ri_chip	ldx #$FF
+	jsr nchip
 	.if SG_CHIPCODES_V16=0
+	cpx #1
+	bne ri_cn
 	inc RWHAT		; GTIA: two short (RWHAT 1: bank 9's one bit)
 	.endif
-ri_cn	tya
+ri_cn	lda ri_lng,x
 	ldx #T_RLONG
 	jmp ri_go
+ri_lng	.byte 7, 7, 6, 4
 	.endif
 
 	.if RPGR_R|RPGR_S
@@ -711,6 +722,10 @@ rpkey	jsr inputs
 	rts
 rq_in	ora SLATCH
 	sta SLATCH
+	.ifdef RPMENU
+	bit ENDING
+	bmi rq_mn
+	.endif
 	lsr
 	bcc rq_x
 	ldx CONTVEC+1
@@ -719,11 +734,18 @@ rq_in	ora SLATCH
 	pla
 	jsr waitrel
 	jmp (CONTVEC)
+	.ifdef RPMENU
+rq_mn	cmp #0			; the menu up: any press goes there, in SLATCH
+	beq rq_x
+	pla
+	pla
+	jmp (CONTVEC)
+	.endif
 rq_x	rts
 
 ; ---------------------------------------------------------------------------
 ; pass: the charge (G4 C5 E5 G5); twice at the end (no continue vector, or
-; ENDING 2: the final results). Then it waits, with no time limit, so the
+; ENDING 2: the final results; the menu's, $80). Then it waits, with no time limit, so the
 ; screen can be read: every ~5 s one short high beep (G5, the charge's
 ; last note's pitch) and green flash per bank tested, in fours (G5: 0.6 s
 ; after each fourth with more to come: run; V16CODES straight), steady
@@ -743,8 +765,8 @@ pass	lda #C_GREEN
 	lda CONTVEC+1
 	beq pa_2
 	lda ENDING
-	cmp #2
-	bne pa_n
+	cmp #2			; (the menu's too, $80)
+	bcc pa_n
 pa_2	inx
 pa_n	stx RBIT		; (repeats left: RBIT is free here)
 pa_rep	lda #T_J1
@@ -845,24 +867,25 @@ ce_q	lda QUIET
 
 ; typing: a cartridge in the way: nine clicks of noise, the border white on
 ; each, the gaps between them uneven, like keys being typed. About 0.8 s,
-; and unlike every other signal (red a fault, green a pass, yellow testing,
-; orange and "pew" a stuck joystick). Each click on the console speaker
+; and unlike every other signal (red a fault, green a pass, blue testing,
+; "pew" a stuck joystick). Each click on the console speaker
 ; too (G7, the design's row 8; the signals' Task 16b): its bit X's bit 3
 ; inverted, flipped every 8 lines (about 980 Hz, as the OS's keyclick),
 ; $08 (at rest) on the click's first and last lines; CONSOL's key bits
 ; (0-2) clear. Leaves voice 1 off, the speaker at rest and the border
-; black. Uses A, X, Y.
+; black. The text's lines keep their colours (PAINT). Uses A, X, Y, TCUR.
 TY_C	= $0F			; noise (the 5- and 17-bit polys), volume 15
 TY_F	= $04
 typing	ldy #0
-ty_clk	lda #C_WHITE
+ty_clk	sty TCUR
+	lda #C_WHITE
 	sta COLBK
 	lda #TY_F
 	sta AUDF1
 	lda #TY_C
 	sta AUDC1
 	ldx #80			; the click: 80 scan lines (5 ms)
-ty_on	sta WSYNC
+ty_on	PAINT
 	txa
 	and #8
 	eor #8
@@ -873,14 +896,12 @@ ty_on	sta WSYNC
 	sta AUDC1
 	lda #C_BLACK
 	sta COLBK
-	lda ty_gap,y		; the gap: A x 256 scan lines, dark and quiet
-ty_g1	ldx #0
-ty_g2	sta WSYNC
-	dex
-	bne ty_g2
-	sec
-	sbc #1
-	bne ty_g1
+	ldy TCUR
+	lda ty_gap,y		; the gap: 256 scan lines each, dark and quiet
+	tay
+	ldx #0
+	NCALL RET2, delay
+	ldy TCUR
 	iny
 	cpy #9
 	bne ty_clk
@@ -915,9 +936,10 @@ s_cartln dta d'CARTRIDGE IN: $A000-$BFFF NOT TESTED',$FF
 hold
 ho_lp	lda HOLDC
 	sta COLBK
-	WAITMS 100
-	lda STACKOK
+	WAITMS 98		; (a little short of six frames, PAL five: below
+	lda STACKOK		; makes it whole)
 	beq ho_n
+	jsr below
 	jsr inputs
 	ldx HARMED
 	bne ho_in
@@ -928,6 +950,10 @@ ho_lp	lda HOLDC
 				; clear: arm's look, or its inc of HARMED)
 ho_in	ora SLATCH
 	beq ho_n
+	.ifdef RPMENU
+	bit ENDING
+	bmi ho_mn
+	.endif
 	lsr			; bit 0: go on
 	bcc ho_sel
 	ldx CONTVEC+1		; (none: the end: INOKS the test again, else the
@@ -935,11 +961,14 @@ ho_in	ora SLATCH
 	beq ho_rt
 	jsr waitrel
 	jmp (CONTVEC)
+	.ifdef RPMENU
+ho_mn	sta SLATCH		; (as rpkey's: the press is the menu's)
+	jmp (CONTVEC)
+	.endif
 ho_sel	lsr			; bit 1: SELECT or T: the tones again
 	bcc ho_opt
 ho_tn	jsr waitrel
-	lda #1
-	sta HSEL
+	inc HSEL		; (0 since arm or rp_wait; only 0 or not is asked)
 	jmp (RET1)
 ho_opt	lsr			; bit 2: OPTION or F: the flashes
 	.ifdef S2B		; (S2B: bit 3, R, OPTION or left, where the result
@@ -995,10 +1024,34 @@ am_x	rts
 ; of a result that goes on (KD_GO: SPACE, T, F) or, at an end with nothing
 ; to go on to (CONTVEC 0), of the test again (KD_END: R, T, F; the three-
 ; ways plan's C3: START and right retest there, as R does). Uses A, X, Y.
+; RPMENU, the menu up (ENDING $80), its loop and the end's sound: KD_RUN's, and $10 for any other key,
+; down now or latched (KBCODE says which: a digit).
 inputs	ldx #KD_GO
+	.ifdef RPMENU
+	bit ENDING
+	bmi in_mn
+	.endif
 	lda CONTVEC+1
 	bne rdfn
 	ldx #KD_END
+	.ifdef RPMENU
+	bne rdfn		; (always)
+in_mn	ldx #KD_RUN
+	jsr rdfn
+	bne in_x
+	lda INOK
+	lsr
+	lda #0
+	bcc in_x
+	bit IRQST		; (V clear: latched)
+	bvc in_k
+	lda SKSTAT
+	eor #4
+	and #4
+	beq in_x
+in_k	lda #$10
+in_x	rts
+	.endif
 ; rdfn: the functions pressed, by the three ways (the three-ways plan's
 ; spec, ruling R-3W: one key, one console key, one stick direction a
 ; function), A (Z set: none): bit 0 START, right or the kind's first key
@@ -1109,6 +1162,23 @@ rf_k3	.byte $FF, $28, $FF, $FF, $16	; the test again; it has no skip)
 rf_k3	.byte $FF, $3E, $FF, $FF, $16
 	.endif
 
+; below: to below the rows (VCOUNT 112), giving them their colour on the way: a look at the inputs
+; there costs no row its own. At once if there already. C set: there. C clear: 256 lines and never
+; there, ANTIC's VCOUNT stands still. X: 255 less the lines but one. Uses A, Y. (hold, waitrel, vsync.)
+below	ldx #0
+be_lp	dex
+	PAINT
+	.ifndef NOROWS
+	cpy #112/4
+	.else			; (PAINT: the scan line alone)
+	ldy VCOUNT
+	cpy #112
+	.endif
+	bcs be_x
+	txa
+	bne be_lp
+be_x	rts
+
 ; waitrel: wait until every control is released: rdfn's console keys and
 ; sticks (INB; JPREV: a direction of a port it reads, down now), and any
 ; key (the next prompt's may be another). (Whatever was pressed, someone
@@ -1117,10 +1187,9 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 ; flow-first plan's Task 17, F4).
 ; Never for ever (ruling T9b-1, 2026-12-21, and FW-1 on it: 8 s, not the
 ; start test's 2: a person rarely holds a button that long once it has
-; acted, a stuck one is still caught): WR_N x 256 looks, counted in SLATCH
-; and AUTON (both 0 at the end anyway; each look rdfn and this loop, about
-; 175 cycles: 5.2 s with the screen off or no ANTIC, 8 s under a text
-; screen's DMA; nothing but the CPU asked: no WSYNC, no frame clock). What
+; acted, a stuck one is still caught): WR_N x 256 pairs of lines, counted in SLATCH
+; and AUTON (both 0 at the end anyway), a look only below the rows
+; (below), so no row waits for its colour. What
 ; is still down then is stuck, or its chip went after the boot's probe:
 ; only its group is read no more, named for the RAM test's row 21, with
 ; the friendly warning: wrdrop.asm, in the cartridge's system banks'
@@ -1157,8 +1226,17 @@ WRLOWU	= 1
 	.elseif .not .def ROM	; (a one-part tape, a long test: the start test is
 WRSAMP	= 1			; in the image, inset.asm: its sample again)
 	.endif
-WR_N	= 208
-waitrel	ldx #KD_NONE
+WR_N	= 232
+waitrel	jsr below
+	txa			; the count: half its lines, 1 for a look alone
+	lsr
+	eor #$7F
+	sec
+	adc SLATCH
+	sta SLATCH
+	bcc wr_lk
+	inc AUTON
+wr_lk	ldx #KD_NONE
 	jsr rdfn
 	ora JPREV
 	bne wr_dn
@@ -1168,10 +1246,7 @@ waitrel	ldx #KD_NONE
 	lda SKSTAT
 	and #4
 	bne wr_x
-wr_dn	inc SLATCH
-	bne waitrel
-	inc AUTON
-	lda AUTON
+wr_dn	lda AUTON
 	cmp #WR_N
 	bcc waitrel
 	.ifdef WRSAMP		; the time-out: the start test's sample again,
@@ -1190,13 +1265,13 @@ wr_dn	inc SLATCH
 	.else
 	jsr wrdrop
 	.endif
-wr_x	lda #0
-	sta SLATCH
-	sta AUTON
-	sta IRQEN		; (POKEY's key latch cleared, and on: a key the
+wr_x	ldx #0
+	stx SLATCH
+	stx AUTON
+	stx IRQEN		; (POKEY's key latch cleared, and on: a key the
 	lda #$40		; press just taken latched isn't the next
 	sta IRQEN		; prompt's; arm, yesno and the menu clear it too)
-	lda #0
+	txa
 	rts
 	.if [.not .def WRSAMP] .and [.not .def WRLOWU]
 	icl '../common/wrdrop.asm'

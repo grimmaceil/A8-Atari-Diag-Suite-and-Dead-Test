@@ -22,7 +22,7 @@
 # named after one alone (the PIA switches bank 2 on an XL/XE only). RAM, not one
 # of its rows: test 1 alone reads BASIC, by its CRC32, which needs good RAM (a 400/800
 # has none to read: NONE always); the OS's and the self-test's lines keep what the dead
-# test read with no RAM. A line two chips serve (fire is GTIA's, the paddles' buttons the
+# test read with no RAM (a tape has no dead test: its test 1 reads them, with good RAM). A line two chips serve (fire is GTIA's, the paddles' buttons the
 # PIA's, the speaker GTIA's) is OK only with both halves tested: with one chip bad the other's
 # half still is, and reads BAD, or CAN'T TEST where it is good.
 # SYM     | MACHINE | LINE | NAME      | SCREENS  | WORDS     | PART  | RESULTS | NEEDS
@@ -32,11 +32,11 @@ STACK     | both    | 4    | STACK     | DEAD RAM | stack     | RAM   | RAM     
 B1        | both    | 5    | BANK 1    | DEAD RAM | bank d1   | RAM   | RAM       |
 B2        | both    | 6    | BANK 2    | DEAD RAM | bank d2   | RAM   | RAM       | PIA XL
 B3        | both    | 7    | BANK 3    | DEAD RAM | bank d3   | RAM   | RAM       |
-OD8       | 800     | 8    | OS $D800  | DEAD T1  | os d      | OS -UNKNOWN WSET SWAP | @OD8 |
-OE0       | 800     | 9    | OS $E000  | DEAD T1  | os e      | OS -UNKNOWN WSET SWAP | @OE0 |
-OF0       | 800     | 10   | OS $F000  | DEAD T1  | os f      | OS -UNKNOWN WSET SWAP | @OF0 |
-XOS       | XL      | 8    | OS        | DEAD T1  | os        | OS -UNKNOWN WSET SWAP | @XC0 | PIA
-SELF      | XL      | 9    | SELF-TEST | DEAD T1  | self_test |       | SELF      | PIA
+OD8       | 800     | 8    | OS $D800  | DEAD T1  | os d      | OS -UNKNOWN WSET SWAP | @OD8 | RAM
+OE0       | 800     | 9    | OS $E000  | DEAD T1  | os e      | OS -UNKNOWN WSET SWAP | @OE0 | RAM
+OF0       | 800     | 10   | OS $F000  | DEAD T1  | os f      | OS -UNKNOWN WSET SWAP | @OF0 | RAM
+XOS       | XL      | 8    | OS        | DEAD T1  | os        | OS -UNKNOWN WSET SWAP | @XC0 | PIA, RAM
+SELF      | XL      | 9    | SELF-TEST | DEAD T1  | self_test |       | SELF      | PIA, RAM
 ANTIC     | both    | 11   | ANTIC     | DEAD     | antic     | ANTIC | ANTIC     |
 GTIA      | both    | 12   | GTIA      | DEAD     | gtia      | GTIA  | GTIA      | ANTIC
 POKEY     | both    | 13   | POKEY     | DEAD     | pokey     | POKEY | POKEY     |

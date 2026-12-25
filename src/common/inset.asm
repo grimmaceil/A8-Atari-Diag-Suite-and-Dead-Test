@@ -19,18 +19,15 @@
 ; again. Then the groups held now (insamp.asm: the sample and the friendly
 ; warning). Uses A, X, Y, INB and MTMP.
 ; The cartridge's long memory test (CART without DISK; the three-ways plan's
-; Task 6) trusts a group only if the suite that loaded it did too (INSTKP):
-; its sticks' trust is the suite's P_PIAF's, this image having no PIACHK.
+; Task 6) trusts a group only if the suite that loaded it did too (INSTKP).
 	.ifdef SYSCODES		; (a system tape, system/main.asm's: the sound, hello
 NOFIRES	= 1			; and controls tapes: no RAM test's row 21 to name
 	.endif			; a held fire on, so insamp doesn't sample it)
 inset	ldy #$0C
-	.ifdef PIACHK
 	lda PIABAD
 	beq is_k
 	ldy #0
 is_k
-	.endif
 	P_POKEYQ is_g
 	P_TIMER2 is_g
 	iny

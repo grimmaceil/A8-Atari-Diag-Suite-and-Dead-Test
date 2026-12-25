@@ -217,18 +217,19 @@ def page(machine, results, screen='DEAD'):
     test's: every row's, the page; some rows' alone, the no-store page while those are said
     (its verdict and keys are fixed: no store means no good bank); none, the page as the
     tests start. A test's own drawing isn't here: its lines are blank. Test 1's own find, 'OWN',
-    is no row, only a verdict's, there and on the menu: BAD the cartridge's CRC32, CANT the CRC32s' RAM."""
+    is no row, only a verdict's, there and on the menu: BAD the cartridge's CRC32, CANT the CRC32s' RAM or
+    the cartridge's own not read to its end, OK neither. On test 1's screen its last: none, and it is at work."""
     t, ln, out = table(), table()['lines'], [''] * 24
     s, mine, has = t['screens'][screen], shown(machine, screen), results_of(machine, results, screen)
     bad, many = judge(machine, results, screen)
     own = results.get('OWN') if screen in OWN else None
     store = screen != 'DEAD' or len(has) in (0, len(mine))
-    verdict, *keys = s['work'] if len(has) < len(mine) else ['', *s['done']]
+    verdict, *keys = s['work'] if len(has) < len(mine) or screen == 'T1' and not own else ['', *s['done']]
     if not store:
         verdict, keys = 'NORAM', s['done']
     elif verdict != 'TESTING':
         verdict = 'CART' if own == 'BAD' else 'MANY' if many else 'FAULT' if bad else verdict or (
-            'NOTALL' if own or any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
+            'NOTALL' if own == 'CANT' or any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
     out[0] = s['title'].ljust(31) + machine
     out[1] = ln[verdict].format(*bad[:1])
     for r in mine:
@@ -383,7 +384,10 @@ def board(t):
               results. $FF ends it
       results (r, the text's address), r rising: a result's text is the last whose r isn't above
               it. $FF, above every r, ends them; rows with the same results share one list
-      bd_part (the menu alone) a row's PART bit and the first r that doesn't count, 128 none (MANY FAULTS)
+      bd_menu (the menu alone) bd_tab's rows again, as long an entry: where the row's result is, from DTRES
+              (vars.asm); its PART bit for MANY FAULTS, and $80 where a 400/800 has none, run or not; the first r
+              that doesn't count, 128 none; where its two needs' results are, its own where it has none or
+              the dead test says it itself; what the end plays for it (menu.asm's msound)
       bt_*    the texts, screen codes, each once (a CAN'T TEST a part). $FF ends one; $FE too, and then the row's bad bits
               are written, a blank before each; $FD ends it on a test's screen, on the menu
               the part's name goes on
@@ -427,8 +431,16 @@ def board(t):
             lists += when(who, [at] + lst + ['\tdta $FF'])
     out += ['\tdta $FF'] + lists
     parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
-    out += when(menu, ['bd_part'] + [f"\tdta {1 << parts.index(r['part']) if r['part'] else 0},"
-                                     f"{r['only']}\t; {r['sym']}" for r in rows])
+    at = {r['sym']: n if n < 16 else n + 7 for n, r in enumerate(rows)}        # (tests 2 to 7's: DT_T, by the test)
+    chip = {r['name']: at[r['sym']] for r in rows}
+    play = {'ZP': 1, 'STACK': 1, 'B1': 1, 'B2': 2, 'B3': 4, 'B4': 8, 'BASIC': 0x82}     # (a RAM bank; $80: test 1's item)
+    out += when(menu, ['bd_menu'])
+    for r in rows:
+        need = [] if 'DEAD' in r['screens'] else [re.search(r': (.*) BAD', r['results'][k][1])[1] for k in r['cant']]
+        need = [chip.get(n, at[r['sym']]) for n in need] + [at[r['sym']]] * 2
+        part = (1 << parts.index(r['part']) if r['part'] else 0) | 0x80 * ('NONE' in r['results'] and 'DEAD' not in r['screens'])
+        out += when(menu, [f"\tdta {at[r['sym']]},{part},{r['only']},{need[0]},{need[1]},"
+                           f"{play.get(r['sym'], 0x84 if 'T1' in r['screens'] else 0)}\t; {r['sym']}"])
     for k in ('TESTING', 'CART', 'MANY', 'FAULT', 'NOTALL', 'PASS'):      # (many: the menu's, no test has two parts' lines)
         who = set(OWN) if k == 'CART' else menu if k == 'MANY' else set(num) - menu if k == 'TESTING' else set(num)
         out += when(who, [f'bv_{k.lower()}\tdta ' + codes(t['lines'][k].replace('{}', ''))])

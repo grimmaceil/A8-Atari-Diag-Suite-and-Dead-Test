@@ -41,7 +41,7 @@ RUNS = {
     'ram-pass': ('diag-8k-01-ram', ['--ram', '0x4000', '--on', 'RESULT:@4', 'KB:21', '--until', '330'], [
         ('TESTING BANK 1', 1, 'ram-02-testing'),
         ('ALL RAM PASSED', 2, 'ram-03-pass'),       # (past the jingle: steady
-        ('ALL PASSED. NEXT', 2, 'ram-04-summary')]),  # green, not a flash gap)
+        ('^NEXT: DIAG-8K-02', 2, 'ram-04-summary')]),  # green, not a flash gap)
     'ram-fail': ('diag-8k-01-ram', ['--ram', '0x4000', '--stuck', '3000-30FF:5:1', '--until', '160'], [
         ('BITS D4', 1, 'ram-05-fail')]),
     'rom-400': ('diag-8k-02-rom', ['--auto', '--basic', '@BASIC', '--until', '150'], [   # (BASIC in)
@@ -79,9 +79,9 @@ RUNS = {
     # pass's hold: the suite's walks' GO8M, the hand-over at 17.35 s), the RAM
     # test (SPACE at its summary), test 1 (SPACE at its result), the menu
     'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--pick', 'START:999', '--kb', '21:17.34:0.1',
-                                     '--on', '##summary#', 'KB:21', '--on', 'TEST 1 ', 'KB:21',
+                                     '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', 'CARTRIDGE  OK', 'KB:21',
                                      '--until', '140'], [   # (no --auto: it would run ALL)
-        ('^SPACE/START/]=RUN', 1, 'cart-01-menu')]),
+        ('|MENU ', 1, 'cart-01-menu')]),
     # the boot disk's menu (--walk 8: --auto's first press at the menu is a
     # second after it shows, and runs line 8, not ALL)
     'disk': ('diag-disk.atr', ['--ram', '0x4000', '--auto', '--walk', '8', '--until', '300'], [
@@ -102,7 +102,7 @@ RUNS = {
         ('^SPACE/START/]=GO ON', 0.1, '32k-01-summary')]),   # it goes on at +0.25 s)
     '32k': ('build/t32-fast', ['--xl', '--auto', '--basic', '@BASIC',
                                '--until', '420'], [
-        ('^SPACE/START/]=RUN', 0.5, '32k-02-menu')]),   # (its results page: as the 16k tape's)
+        ('|MENU ', 0.5, '32k-02-menu')]),
     'memtest': ('diag-16k-memtest', ['--ram', '0x8000', '--stuck', '6FFC-6FFF:3:1',
                                  '--kb', '21:100:0.25', '--until', '220'], [
         ('PASSES 3', 3, 'memtest-01-running'),
@@ -118,11 +118,11 @@ RUNS = {
 # The guide's callouts: picture -> [(first text row, last text row, number)].
 # Each is a bracket in the right border beside those rows, with its number.
 ANNOT = {
-    'cart-01-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (13, 13, 4), (18, 20, 5)],
+    'cart-01-menu': [(1, 1, 1), (2, 15, 2), (16, 21, 3), (22, 23, 4)],
     'disk-01-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (13, 13, 4), (18, 20, 5)],
     'ram-02-testing': [(2, 3, 1), (5, 5, 2)],
     'ram-03-pass': [(4, 4, 1), (6, 8, 2), (20, 20, 3), (22, 23, 4)],
-    'ram-04-summary': [(5, 6, 1), (7, 10, 2), (14, 16, 3), (22, 23, 4)],
+    'ram-04-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (20, 23, 4)],
     'ram-05-fail': [(4, 4, 1), (6, 7, 2), (20, 20, 3), (22, 23, 4)],
     'rom-01-400': [(5, 7, 1), (8, 8, 2), (9, 9, 3), (10, 10, 4), (20, 23, 5)],
     'rom-02-xl': [(5, 5, 1), (6, 6, 2), (7, 7, 3), (8, 8, 4), (20, 23, 5)],
@@ -137,10 +137,9 @@ ANNOT = {
     'av-03-modes': [(1, 3, 1), (4, 14, 2), (15, 18.5, 3), (19.5, 21.5, 4), (22.5, 22.5, 5)],
     'system-01-menu': [(4, 10, 1), (11, 11, 2), (18, 20, 3)],
     'system-02-results': [(4, 10, 1), (12, 16, 2), (22, 23, 3)],
-    '16k-01-summary': [(5, 6, 1), (7, 10, 2), (14, 16, 3), (22, 23, 4)],
-    'ram-06-cartway': [(9, 9, 1), (16, 17, 2)],
-    '32k-01-summary': [(5, 6, 1), (7, 11, 2), (14, 16, 3), (22, 23, 4)],
-    '32k-02-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (18, 20, 4)],
+    '16k-01-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (20, 23, 4)],
+    'ram-06-cartway': [(1, 1, 1), (19, 20, 2)],
+    '32k-01-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (22, 23, 4)],
     'memtest-01-running': [(5, 5, 1), (6, 6, 2), (8, 9, 3), (23, 23, 4)],
     'memtest-02-summary': [(5, 6, 1), (8, 9, 2), (21, 23, 3)],
     'memtest-03-sweep': [(14, 14, 1)],
@@ -179,10 +178,10 @@ COLORS = [
     ('green', 0xC8, 'alive; a pass'),
     ('green flash', 0xCC, 'a pass: the charge, one long flash per bank or test'),
     ('red flash', 0x38, 'a fault beep: long = where, short = which bit or item'),
-    ('yellow', 0x1C, 'testing (a hang shows yellow); memory test: an intermittent fault seen'),
+    ('blue', 0x84, 'at work: testing (a hang shows blue), a question waiting'),
+    ('yellow', 0x1C, 'not every test ran; memory test: an intermittent fault seen'),
     ('red', 0x34, 'a fault: the beep code follows'),
-    ('purple', 0x56, 'waiting for you: a question'),
-    ('orange', 0x28, 'a stuck joystick at switch-on, with a "pew" beep'),
+    ('orange', 0x28, 'the dead test: a stuck joystick, with a "pew" beep'),
     ('white', 0x0E, 'a cartridge in the way: the RAM under it untested, with a "typing" sound'),
     ('black', 0x00, 'the text background'),
     ('text', 0x0C, 'the text (luminance 12)'),

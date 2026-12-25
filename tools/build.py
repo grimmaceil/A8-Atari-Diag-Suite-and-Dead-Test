@@ -112,25 +112,6 @@ S8 = {'SETNO': 0}
 # machine with at least that much RAM, the bigger and newer ones included.
 # The 8k set needs 8K, which every Atari has, so it has no check.
 N16 = {'NEEDPG': '$40'}
-# Test 1's second read of each ROM, on the tape and disk images it runs in:
-# a CRC-8 riding the CRC32's read, then the CRC-8 alone (t_rom.asm's C8RIDE,
-# 0.16's Task 5b), where it fits: each of them has room (twice_report
-# prints their bytes free). Not the cartridge: its table CRC32 is the
-# quicker way twice.
-C8 = {'C8RIDE': 1}
-# PASSES (the flow-first plan's Task 16, ruling R7): test 1 reads the OS
-# chips STABN (16) times, each later read after its own counted wait and
-# against the first (t_rom.asm), where it fits: the cartridge, the 16k
-# system tape and the 32k+ tape. The 8K ROM tape (and its disk) and the boot
-# disk's ROM piece have no room (15 and 0 bytes free): they read it twice,
-# as before (twice_report prints which).
-STAB = {'PASSES': 1}
-# PIACHK (D3's FX9, plan call P13): the suite's PIA check (common/piachk.asm)
-# just before its machine line (boot.asm, display.asm's detect, info.asm's
-# FOUND: ? (PIA BAD)), test 1's port B as a live port (t_rom.asm) and the
-# bank 4 test's (xlram.asm, stage2.asm's NOT CHECKED), where it fits: every
-# image but those pia_report names (no room), which keep v0.16's way.
-PIA = {'PIACHK': 1}
 # BAREVC: an image with no room for the counted frame waits (D3's FX3:
 # tape2's sweep; the system tests' vsync counts its frames everywhere since
 # the flow-first plan's Task 19, and with no frame clock a frame the CPU
@@ -160,47 +141,39 @@ PIA = {'PIACHK': 1}
 # signals.txt's images column, rows 1 and 12, says so). The typing's
 # clicks and the too-little-RAM tone on the speaker fit every image that
 # has them.
-# NOPBCHK (the flow-first plan's Task 7): a boot disk piece with no room
-# for its loader's port B check (dload.asm's dchain: PORTB $FF only where
-# PORTB and PBCTL read differently, so A1 lost can't put the $FF in PBCTL,
-# an interrupt enabled just before its cli; 8 bytes) keeps v0.16's PORTB
-# $FF; pbchk_report prints which.
+# NOROWS: a program that shows no coloured line of the board has none of the
+# code for it (defs.asm's PAINT, about 50 bytes): the long memory test
+# (tape2), and with no room for it the boot disk's RAM8 and VIDEO.
 P2 = {'PART2': 1}
-TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: main RAM; as before
-          dict(P2, NORAMK=1, NOTICKS=1)),                 # it was in parts: no PIACHK, nor
-                                                          # the chirp's ticks)
+TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (no room for the notice nor
+          dict(P2, NORAMK=1, NOTICKS=1, NONOTE=1)),       # the chirp's ticks)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (as before: not the
-          dict(P2, **S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,   # XL/XE replacements' names,
-               V16CODES=1, NOTICKS=1)),                 # nor PIACHK, nor the new codes, nor
+          dict(P2, **S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1,   # XL/XE replacements' names,
+               V16CODES=1, NOTICKS=1)),                 # nor the new codes, nor
                                                         # the chirp's ticks)
          ('system', 'diag-8k-03-input', ['main.asm'],     # (as before: not
-          dict(P2, **S8, TAPENO=3, WANT_KB=1, WANT_CON=1,   # PIACHK, nor the notice)
+          dict(P2, **S8, TAPENO=3, WANT_KB=1, WANT_CON=1,   # the notice)
                NONOTE=1)),
          ('system', 'diag-8k-04-ports', ['main.asm'],
-          dict(P2, **S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
-         ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1)),
-         ('system', 'diag-8k-06-video', ['main.asm'],     # (as before: no PIACHK)
+          dict(P2, **S8, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
+         ('system', 'diag-8k-05-sound', ['main.asm'], dict(P2, **S8, TAPENO=5, WANT_POK=1)),
+         ('system', 'diag-8k-06-video', ['main.asm'],
           dict(P2, **S8, TAPENO=6, WANT_GTIA=1)),
-         ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
+         ('one16', 'diag-16k-01-ram', [], dict(N16)),
          ('system', 'diag-16k-02-system', ['main.asm'],
-          dict(ALL7, **N16, **C8, **STAB, **PIA, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
+          dict(ALL7, **N16, PASSES=1, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
          ('system', 'diag-16k-03-hello', ['main.asm'],     # the sampled sound: too big
-          dict(N16, **PIA, SETNO=1, TAPENO=3, WANT_POK=1, HELLO16=1, BIGSTAGE=1)),   # for 8K
-         ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80', **PIA}),
+          dict(N16, SETNO=1, TAPENO=3, WANT_POK=1, HELLO16=1, BIGSTAGE=1)),   # for 8K
+         ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80'}),
          ('system', 'diag-controls', ['main.asm'],
-          dict(N16, **PIA, SETNO=3, WANT_KB=1, WANT_JOY=1, WANT_PAD=1, BIGSTAGE=1)),
+          dict(N16, SETNO=3, WANT_KB=1, WANT_JOY=1, WANT_PAD=1, BIGSTAGE=1)),
          ('tape2', 'diag-8k-memtest', ['main.asm'], {**P2, 'OWNTEST': 1, 'NOXL': 1, 'NORAMK': 1,
-                                                  'NOFONT': 1,
                                                   'BAREVC': 1,     # (as before: no room; nor
-                                                  'V16CODES': 1,   # PIACHK, nor the new codes,
+                                                  'V16CODES': 1,   # the new codes,
                                                   'NOTICKS': 1}),  # nor the chirp's ticks)
-         ('bounce', 'diag-16k-memtest', [], dict(N16, **PIA, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
+         ('bounce', 'diag-16k-memtest', [], dict(N16, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
-# CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines. (Not
-# PIACHK on the cartridge: its PIA-bad end, R72, is not the cartridge's
-# long test's as built, and its sticks are trusted by its suite's status,
-# hw.asm's INSTKP; the boot disk's has it. Its image is two banks since
-# the three-ways plan's Task 6, so room is no longer why.)
+# CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines.
 MEMDEFS = dict(BOUNCE=1, BIGSTAGE=1, OWNTEST=1)
 # The cartridge (mkcar.py, src/cart/romsum.asm): the tests run from ROM,
 # one program to an 8K bank (build_car), and need 8K of RAM. Only the long
@@ -339,6 +312,8 @@ def rowproof():
     runs['board-ALL'] = {'BOARD': 1} | {f'IN_{k}': 1 for k in screens}
     for name, d in runs.items():
         mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / name, d)
+    for k in screens:                      # (and the suite's printer over it: op-suite-text, op-suite-rows)
+        mads('common', 'boardproof.asm', BUILD / 'rowproof' / f'suite-{k}', {f'IN_{k}': 1})
     print("the board's texts and tables (board.asm), bytes for each screen alone: " + ', '.join(
         f"{k} {(BUILD / 'rowproof' / f'board-{k}.bin').stat().st_size}" for k in screens))
 
@@ -522,11 +497,11 @@ def build_one32(name, defines, label):
         d2['SYS32'] = f'${sysat:04X}'
         mads('tape1', 'stage2.asm', s2, d2)
         b2 = Path(f'{s2}.bin').read_bytes()
-        dsy = dict(ALL7, **C8, **STAB, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
+        dsy = dict(ALL7, SETNO=4, MENU=1, CHAIN=1, SYSAT=f'${sysat:04X}',
                    SHAREBSS=f"${s1['BSS']:04X}", RAMAGAIN=f"${s1['AGAIN']:04X}",
                    SELFAT=f"${s1['PAYAT']:04X}",       # the ROM test's self-check:
                    SELFPG=(s1['IMGEND'] - s1['PAYAT']) // 256,  # stage 1's CRCAT on
-                   **{k: 1 for k in ('CART', 'PIACHK') if k in defines})
+                   **({'CART': 1} if 'CART' in defines else {}))
         mads('system', 'main.asm', sy, dsy)
         pay.write_bytes(b2 + Path(f'{sy}.bin').read_bytes())
         mads('tape1', 'main.asm', out, d1)
@@ -549,16 +524,16 @@ def build_car(fast):
     files (R36).
     Bank 0, the RAM test: tape 1's stage 1 with stage 2 in the same image,
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
-    system tests, each with the menu: test 1 in bank 1, 3-6 in bank 2
+    system tests: test 1 in bank 1, 3-6 in bank 2
     (test 3 moved there in 0.16 to make room for test 1's double read and
     its skip: the coordinator's ruling R27). Test 7's bank (SYSCBK, a
-    system bank with the menu too: the flow-first plan's Task 18 moved
+    system bank too: the flow-first plan's Task 18 moved
     test 7 out of bank 2, which had no room for the tests' endings and
     NOT TESTED), the one after test 2's: mkcar.py
     --sysbank places it with its CRC32, xgobk's seventh entry goes there,
     and test 1's self-check reads it in the chips' bank's second slot
     (the chips' bank was read twice). Test 2's bank
-    (KBBK, a system bank with the menu, as 1 and 2: D3's FX9 moved test 2
+    (KBBK, a system bank, as 1 and 2: D3's FX9 moved test 2
     there to make room in bank 1 for test 1's live-port checks), the first
     after the word banks. It holds the chip probes too (CHIPBK = KBBK:
     chipchk, D3's FX5, and its font at SFONT, system/main.asm's CHIPIN),
@@ -596,18 +571,20 @@ def build_car(fast):
     kbbk = rowsyms['WORDB'] + len(rwbanks)         # test 2's bank (D3's FX9): after the words
     chipbk = kbbk                         # the chip probes: in test 2's bank (BB1)
     syscbk = kbbk + 1                     # test 7's bank (the flow-first plan's Task 18)
+    menubk = syscbk + 1                   # the menu's bank, after it
     for old in BUILD.glob(f'{pre}-chip.*'):      # (the chips' bank of its own before BB1:
         old.unlink()                             # no check reads an old one)
     hello = hello_pak()
     hellopg = len(hello.read_bytes()) // 256
-    common = dict(f, **PIA, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
+    common = dict(f, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
                   DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
                   HELLOADR=f'${HELLOADR:04X}',
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk,             # the dead test's program banks, to the
                   DEADCODE=rowsyms['WORDB'] - deadbk,    # last before the words: build_car's note),
-                  CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's
-                  SYSCBK=syscbk)             # and test 7's (Task 18: xgobk; the self-check's second slot)
+                  CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's,
+                  SYSCBK=syscbk,             # test 7's (Task 18: xgobk; the self-check's second slot)
+                  MENUBK=menubk)             # and the menu's
     mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1, CHIPIN=1))
     kb = labels(BUILD / f'{pre}-syskb.lab')    # (test 2's bank first: its chipchk's
     if kb.get('CHIPBANK') != chipbk:           # address, CHIPAT, for bank 0's stub)
@@ -615,7 +592,7 @@ def build_car(fast):
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
-    d1 = dict(f, **PIA, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
+    d1 = dict(f, ONE16=1, ROM=1, MENUBK=menubk, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
               INBAT=f"${kb['INBOOT']:04X}",     # (its inboot: the boot's inputs, Task 17)
               WRAT=f"${kb['WAITREL']:04X}")     # (its waitrel: report.asm, ruling T9b-1)
     mads('tape1', 'main.asm', out, d1)
@@ -637,20 +614,14 @@ def build_car(fast):
     # (the long memory test's loader, HASLDR, in bank 1 since the flow-first
     # plan's Task 17: bank 2 had no room for the inputs' checks, INOK)
     mads('system', 'main.asm', BUILD / f'{pre}-sysa',
-         dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
-    rot('system', 'main.asm', f'{pre}-sysa', dict(common, **STAB, WANT_ROM=1, OTHER=2, HASLDR=1))
+         dict(common, WANT_ROM=1, OTHER=2, HASLDR=1))
+    rot('system', 'main.asm', f'{pre}-sysa', dict(common, WANT_ROM=1, OTHER=2, HASLDR=1))
     mads('system', 'main.asm', BUILD / f'{pre}-sysb',
          dict(common, WANT_CON=1, WANT_JOY=1, WANT_PAD=1, WANT_POK=1, OTHER=1))
     mads('system', 'main.asm', BUILD / f'{pre}-sysc', dict(common, WANT_GTIA=1))  # (test 7:
     # the flow-first plan's Task 18 moved it out of bank 2, which had no room for the
     # tests' endings and NOT TESTED; build_car's note)
-    for k in ('ROMHAVE', 'RH_NP'):
-        have = {b: labels(BUILD / f'{pre}-{b}.lab').get(k) for b in ('sysa', 'sysb', 'syskb', 'sysc')}
-        if have['sysa'] is None or len(set(have.values())) != 1:
-            sys.exit(f"build_car: test 1's {k} (t_rom.asm) is {have['sysa']} in bank 1, "
-                     f"{have['sysb']} in bank 2, {have['syskb']} in test 2's and {have['sysc']} "
-                     f"in test 7's (common.asm's own equate, for putpass and final): make them "
-                     f"agree")
+    mads('system', 'main.asm', BUILD / f'{pre}-menu', dict(common, MENUBANK=1))    # (the menu alone)
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     dead = build_dead(fast, deadbk)
@@ -666,7 +637,8 @@ def build_car(fast):
                     *[x for d in dead for x in ('--deadbank', str(d))],
                     '--dead-at', str(deadbk),
                     '--kbbank', str(BUILD / f'{pre}-syskb.bin'), '--kb-at', str(kbbk),
-                    '--sysbank', str(BUILD / f'{pre}-sysc.bin'), '--sys-at', str(syscbk),
+                    '--sysbank', str(BUILD / f'{pre}-sysc.bin'),
+                    '--sysbank', str(BUILD / f'{pre}-menu.bin'), '--sys-at', str(syscbk),
                     '--raw8m', str(raw)],
                    check=True)
     font_report(pre, me[1], kbbk, syscbk)
@@ -683,14 +655,14 @@ def font_report(pre, memlab, kbbk, syscbk):
     import mkcar
     lab = labels(BUILD / f'{pre}-ram.lab')
     free = {b: mkcar.CODEMAX - (BUILD / f'{pre}-{b}.bin').stat().st_size
-            for b in ('sysa', 'sysb', 'sysc')}
+            for b in ('sysa', 'sysb', 'sysc', 'menu')}
     mem = labels(memlab)
     kb = labels(BUILD / f'{pre}-syskb.lab')
     print(f"the suite's font: bank 0 in ROM at ${lab['SFONT']:04X} "
           f"({lab['SFONT'] - lab['CODEEND']} bytes to spare before it); banks 1-2, test 2's "
           f"({kbbk}) and test 7's ({syscbk}: the system tests) the copy in RAM bank 0 "
-          f"makes at tomenu (banks 1-2 and test 7's have {free['sysa']}, {free['sysb']} and "
-          f"{free['sysc']} bytes free: no 1K); test 2's bank a copy at "
+          f"makes at tomenu (banks 1-2, test 7's and the menu's have {free['sysa']}, {free['sysb']}, "
+          f"{free['sysc']} and {free['menu']} bytes free: no 1K); test 2's bank a copy at "
           f"${kb['SFONT']:04X} for its chip probes ({kb['SFONT'] - kb['CHIPEND']} bytes to "
           f"spare before it); the long memory test in its image at ${mem['MFONT']:04X} (copy A)")
 
@@ -1045,7 +1017,7 @@ def build_disk(fast, out=None):
     out = out or BUILD / ('diag-disk-fast.atr' if fast else 'diag-disk.atr')
     f = {'FAST': 1} if fast else {}
     hello = hello_pak()
-    sysd = dict(f, **PIA, DISK=1, MENU=1, SETNO=0, TAPENO=0,
+    sysd = dict(f, DISK=1, MENU=1, SETNO=0, TAPENO=0,
                 HELLOPG=len(hello.read_bytes()) // 256)
     def system(name, **want):
         mads('system', 'main.asm', BUILD / f'disk-{name.lower()}', dict(sysd, **want))
@@ -1053,18 +1025,18 @@ def build_disk(fast, out=None):
     def pieces():
         # RAM8, the 8K machine's RAM piece, in two (the three-ways plan's Task 7: one had
         # no room for the start test, inset, and the three ways' reads): RAM8 the boot and
-        # the tests (tape1/main.asm's R8TEST; no PIACHK, nor the new codes for its own
+        # the tests (tape1/main.asm's R8TEST; not the new codes for its own
         # bad load: no room, 17 bytes free), which loads SUM8, its summary (the results
         # screen, the RAM's code, the wait by the three ways, the hand-over to MENU; R8TOP:
         # RAM8's TSTART, for the summary's OWN RAM line)
-        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1, V16CODES=1))
+        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1, V16CODES=1, NOROWS=1))   # (no room; no result is shown here)
         mads('tape1', 'main.asm', BUILD / 'disk-sum8',
              dict(f, DISK=1, SUM8=1, R8TOP=labels(BUILD / 'disk-ram8.lab')['TSTART']))
         return {'RAM8': BUILD / 'disk-ram8.bin', 'SUM8': BUILD / 'disk-sum8.bin',
-                'RAM16': build_one16('disk-ram16', dict(f, **PIA, DISK=1), '',
+                'RAM16': build_one16('disk-ram16', dict(f, DISK=1), '',
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
-                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (T1OUT: test 1's result
+                'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1,   # (T1OUT: test 1's result
                               T1OUT=1),                 # is CONSOLE's, T1RES, the three-ways
                                                         # plan's Task 7: with it here the piece
                                                         # had no room for INOK's reads, 173
@@ -1073,7 +1045,7 @@ def build_disk(fast, out=None):
                                                         # 1's result. So it has the room for
                                                         # what it lacked: its loader's low
                                                         # tone on the speaker and port B
-                                                        # check, test 1's crumb. NOXLREPL: no
+                                                        # check. NOXLREPL: no
                                                         # XL/XE replacements' names, as the
                                                         # RESULTS piece, which has no room
                                                         # for them: the same name numbers)
@@ -1087,9 +1059,11 @@ def build_disk(fast, out=None):
                                                         # 1's result, with the new codes)
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),
-                'VIDEO': system('VIDEO', WANT_GTIA=1),
+                'VIDEO': system('VIDEO', WANT_GTIA=1, NOROWS=1),
+                                                        # (NOROWS, defs.asm: 18 bytes short with
+                                                        # the rows' colours, and it shows none yet)
                 'HELLO': hello,
-                'MEM': build_bounce('disk-mem', dict(MEMDEFS, **PIA, CART=1, DISK=1, **f),
+                'MEM': build_bounce('disk-mem', dict(MEMDEFS, CART=1, DISK=1, **f),
                                     '', img=True)[0]}
     tabf = BUILD / 'disktab.asm'
     tabf.write_text(mkatr.disktab(mkatr.layout({})))
@@ -1108,7 +1082,7 @@ def build_disk(fast, out=None):
 
 # test 1's symbols the boot disk's ROM piece and its RESULTS piece share
 # (the ROM piece writes test 1's results in zero page, the RESULTS piece
-# shows them on the results page: t_rom.asm, in both)
+# shows them on the results page: t_rom8.asm, in both)
 T1SHARED = ('OSCRC', 'OSID', 'BASID', 'ROMHAVE', 'ROM_REPL', 'RH_NJ', 'RH_NT', 'RH_SK', 'RN_UNST',
             'RH_NP', 'RN_PIA')
 
@@ -1131,7 +1105,7 @@ def t1_same(rom, res, shared=T1SHARED):
                  f"{Path(res).stem}: " + ', '.join(bad))
 
 
-# Each image test 1 runs in (build/'s name: what twice_report calls it) and
+# Each image test 1 runs in (build/'s name: what t1_report calls it) and
 # the last IMGEND it may have, where it has one (the bytes past its code up
 # to there, less its tail, the sum and CRCFIX, are its room: t1_room). A
 # tape's screen block must fit above it (display.asm: SCR1, 4 pages, under
@@ -1158,24 +1132,14 @@ def t1_room(n):
     return top - (tail['IMGEND'] - tail['CKSUM']) - labels(BUILD / f'{n}.lab')['CODEEND']
 
 
-def twice_report():
-    """Which way each image's test 1 reads every ROM twice, printed, with
-    its bytes free (t1_room): its CRC32 twice (t_rom.asm's C32TWICE) or,
-    where it fits, a CRC-8 riding the CRC32's pass and one more pass of the
-    CRC-8 alone (C8RIDE, Task 5b: the images build.py gives it; CRC8 is
-    its label)."""
-    way, n16 = {}, {}
+def t1_report():
+    """Each image's test 1: on the board (t_rom.asm), or the old one (t_rom8.asm: no room), and the
+    bytes free (t1_room), printed."""
+    way = {}
     for n, (w, _) in T1IMGS.items():
-        lab = labels(BUILD / f'{n}.lab')
-        k = 'a CRC-8 riding the CRC32 (C8RIDE)' if 'CRC8' in lab else (
-            'the CRC32 twice' if 'C32TWICE' in lab else 'ONCE (no C32TWICE: check t_rom.asm)')
-        way.setdefault(k, []).append(f'{w} {t1_room(n)} free')
-        n16.setdefault('STK' in lab, []).append(w)   # (STK: PASSES's pass, t_rom.asm)
-    print("test 1 reads every ROM twice (bytes free): " + '; '.join(f'{k}: {", ".join(v)}'
-                                                                  for k, v in way.items()))
-    print(f"test 1 reads the OS chips 16 times (PASSES, the flow-first plan's Task 16): "
-          f"{', '.join(n16.get(True, [])) or 'none'}; twice (no room): "
-          f"{', '.join(n16.get(False, [])) or 'none'}")
+        way.setdefault('T1CS' in labels(BUILD / f'{n}.lab'), []).append(f'{w} {t1_room(n)} free')
+    print(f"test 1 on the board: {', '.join(way.get(True, [])) or 'none'}; the old one: "
+          f"{', '.join(way.get(False, [])) or 'none'}")
 
 
 def make_disk(out, bins):
@@ -1199,12 +1163,12 @@ def build_diskset(fast):
     byte (a tape in parts: its later parts, build/'s; else mkatr.cas_image),
     so its title bar and its NEXT line name the disk to load next. The OS
     boots it from sector 1 as from tape:
-      - a tape in parts (TAPES' PART2: every 8K tape but the sound tape):
+      - a tape in parts (TAPES' PART2: every 8K tape):
         its start part built for the disk (part1's DSKLD: the block for low
         RAM reads sectors), then its later parts, sector after sector;
       - diag-8k-05-sound and diag-8k-memtest: a boot (src/disk/setboot.asm)
-        that picks by the RAM: under 16K the tape's program (the memory
-        test's: its start part, which loads the rest), 16K and up the sound
+        that picks by the RAM: under 16K the tape's (its start part,
+        which loads the rest), 16K and up the sound
         test with the sampled "hello" (HELLO16: the recording in the image)
         or diag-16k-memtest's.
     Also the 16k memtest's own disk, for disks/. Needs the tapes built.
@@ -1224,8 +1188,8 @@ def build_diskset(fast):
         mkatr.plain(BUILD / f'{n}.atr', parts(n, 1))
         out.append(BUILD / f'{n}.atr')
     build('system', 'dset-sound16', ['main.asm'],
-          dict(f, **N16, **PIA, SETNO=0, TAPENO=5, WANT_POK=1, HELLO16=1, BIGSTAGE=1), '')
-    for n, small, big in (('diag-8k-05-sound', [tape('diag-8k-05-sound')], 'dset-sound16'),
+          dict(f, **N16, SETNO=0, TAPENO=5, WANT_POK=1, HELLO16=1, BIGSTAGE=1), '')
+    for n, small, big in (('diag-8k-05-sound', parts('diag-8k-05-sound', mkatr.FIRST), 'dset-sound16'),
                           ('diag-8k-memtest', parts('diag-8k-memtest', mkatr.FIRST),
                            'diag-16k-memtest')):
         imgs = [small, [tape(big)]]
@@ -1327,15 +1291,8 @@ def input_report():
           + ', '.join(n for _, n, _, d in TAPES if 'PART2' in d))
 
 
-# D3's FX9 (PIACHK, above): the images whose own boot (boot.asm) draws the
-# machine line, by build/'s name, and what pia_report calls them. NOPIA:
-# those with no room for it (their defines leave PIACHK out), which keep
-# v0.16's way: the machine named by detect, and test 1 and the bank 4 test
-# as before. deadtest.py --static's call-site rule reads both. PIAPARTS:
-# the parts with no boot of their own that show the machine line or run
-# test 1 (the cartridge's system banks, the 32k+ tape's system tests, the
-# boot disk's pieces): each has PIACHK (their boot's PIABAD: FOUND: ? (PIA
-# BAD), test 1's live-port checks).
+# The images whose own boot (boot.asm) checks the PIA before anything writes
+# port B, by build/'s name (deadtest.py --static's call-site rule).
 PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
            'diag-memtest-cart': "the cartridge's long memory test",
            'diag-8k-01-ram': 'diag-8k-01-ram (and its disk)',
@@ -1352,41 +1309,18 @@ PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
            'diag-32k-xl-xe': 'diag-32k-xl-xe', 'diag-controls': 'diag-controls',
            'disk-ram8': "the boot disk's RAM8 (under 16K)", 'disk-ram16': "the boot disk's RAM16",
            'disk-mem': "the boot disk's long memory test"}
-NOPIA = {'diag-memtest-cart', 'diag-8k-01-ram', 'diag-8k-02-rom', 'diag-8k-03-input',
-         'diag-8k-06-video', 'diag-8k-memtest', 'disk-ram8'}
-PIAPARTS = ('cart8m-sysa', 'cart8m-sysb', 'cart8m-syskb', 'cart8m-sysc', 'diag-32k-xl-xe.sys',
-            'disk-menu', 'disk-rom', 'disk-results', 'disk-input', 'disk-console', 'disk-ports',
-            'disk-sound', 'disk-video')
-
-
-def pia_report():
-    """D3's FX9, printed: the images whose boot checks the PIA before the
-    machine line, and with it test 1's and the bank 4 test's live-port
-    checks (PIACHK in their labels), and those that don't (no room:
-    NOPIA). Stops the build if their builds and NOPIA disagree, or a part
-    in PIAPARTS lacks it. (A .lab's second line is MADS's command line: its
-    -d:PIACHK=1.)"""
-    have = {n: ' -d:PIACHK=' in open(BUILD / f'{n}.lab', encoding='latin-1').read(4096)
-            for n in (*PIABOOT, *PIAPARTS)}
-    bad = [n for n in PIABOOT if have[n] == (n in NOPIA)] + [n for n in PIAPARTS if not have[n]]
-    if bad:
-        sys.exit(f"pia_report: PIACHK isn't as NOPIA says in {', '.join(bad)}")
-    print('the PIA checked before the machine line, test 1 and bank 4 checking port B as a '
-          'live port (FX9, PIACHK): ' + ', '.join(w for n, w in PIABOOT.items() if have[n])
-          + ', and every system bank or piece they hand over to; not (no room, v0.16\'s way; '
-          "the cartridge's long memory test: its sticks by its suite's status): "
-          + ', '.join(w for n, w in PIABOOT.items() if not have[n]))
 
 
 # The signals' Task 13: the images and pieces with a "not complete" result
-# (system/common.asm's HASPART: partial; stage 2's RAMPIA: notdone), by
+# (system/common.asm's HASPART: partial; notdone.asm's NOTDONE), by
 # build/'s name, and what note_report calls them. A one-load image's later
 # parts (.s2, .sys: SHLIB) take its first part's tone table.
 NOTEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
-            'cart8m-sysc': "test 7's bank",
-            'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
+            'cart8m-sysc': "test 7's bank", 'cart8m-menu': "the menu's bank",
+            'diag-memtest-cart': "the cartridge's long memory test",
+            'disk-mem': "the boot disk's", 'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
             'disk-menu': 'MENU', 'disk-input': 'INPUT', 'disk-console': 'CONSOLE',
             'disk-ports': 'PORTS', 'disk-sound': 'SOUND', 'disk-video': 'VIDEO'}
 
@@ -1407,7 +1341,7 @@ def note_report():
         parts = [top] + [lab(f) for f in (BUILD / f'{n}.s2.lab', BUILD / f'{n}.sys.lab')
                          if f.exists()]
         for part in parts:
-            if 'HASPART' in part[0] or 'RAMPIA' in part[0]:
+            if 'HASPART' in part[0] or 'NOTDONE' in part[0]:
                 table, nonote = top if 'SHLIB' in part[0] else part
                 v16 |= bool(part[0].get('SG_NOTCOMPLETE_V16'))    # (notcomplete.v16: NOTICE's
                 where = (have if 'RPNOTE' in table                # chirp, no kinds)
@@ -1434,7 +1368,7 @@ CODEIMGS = {**{n: n for _, n, _, _ in TAPES},
             'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': "the cartridge's bank 2", 'cart8m-syskb': "the cartridge's test 2 bank",
-            'cart8m-sysc': "the cartridge's test 7 bank",
+            'cart8m-sysc': "the cartridge's test 7 bank", 'cart8m-menu': "the cartridge's menu bank",
             'diag-memtest-cart': "the cartridge's long memory test",
             **{f'disk-{p.lower()}': f"the boot disk's {p}"
                for p in ('RAM8', 'SUM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'CONSOLE',
@@ -1480,23 +1414,6 @@ SPKIMGS = {**{n: n for _, n, _, _ in TAPES},
                         'PORTS', 'SOUND', 'VIDEO', 'MEM')}}
 
 
-def pbchk_report():
-    """The flow-first plan's Task 7, printed: the boot disk's pieces whose
-    loader (dload.asm's dchain, DC_PB in their labels: not the boot's, which
-    writes no port B) writes PORTB $FF only where PORTB and PBCTL read
-    differently, and those given NOPBCHK (build_disk: no room), which keep
-    v0.16's PORTB $FF."""
-    new, old = [], []
-    for n, w in SPKIMGS.items():
-        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab'):     # (a one-load image's
-            if not f.exists() or 'DC_PB' not in labels(f):        # stage 2: RAM16's loader)
-                continue
-            (old if ' -d:NOPBCHK=' in open(f, encoding='latin-1').read(4096) else new).append(w)
-    print("the boot disk's loader writes port B only where it reads as a port (the flow-first "
-          f"plan's Task 7): {', '.join(dict.fromkeys(new))}; not (no room, v0.16's PORTB $FF): "
-          f"{', '.join(dict.fromkeys(old)) or 'none'}")
-
-
 def speaker_report():
     """The signals' Task 16b, printed: the images and pieces that play the
     fixed signals POKEY played alone on the console speaker too (G7; the
@@ -1534,39 +1451,6 @@ def speaker_report():
               f"{what}: {', '.join(new)}; not (no room, v0.16's, POKEY's alone): "
               f"{', '.join(old) or 'none'}{also}"
               for what, (new, old, *_, also) in have.items()))
-
-
-# The flow-first plan's Task 3: every image or piece with a suite test that
-# paints its part's crumb, by build/'s name (CODEIMGS': the cartridge's chip
-# probes are in its test 2 bank since BB1), and the label that marks it: the
-# RAM test (tape1/main.asm's ramtest, stage2.asm's entry2), test 1's reads
-# (t_rom.asm's tr_rd), the chip probes (chipchk.asm's chipchk)
-CRUMBIMGS = CODEIMGS
-CRUMBTESTS = {'RAMTEST': 'the RAM test', 'ENTRY2': 'the RAM test', 'TR_RD': 'test 1',
-              'CHIPCHK': 'the chip probes'}
-
-
-def crumb_report():
-    """The flow-first plan's Task 3, printed: the images and pieces whose
-    suite tests paint the border with their part's crumb as they start
-    (defs.asm's CRUMB: the RAM test RAM's, test 1's reads the OS's, the
-    cartridge's chip probes each chip's), and those given NOCRUMB
-    (build_disk: no room), which keep v0.16's yellow "testing" there (and
-    their disks in the disk set: the same programs). The dead test has the one
-    working colour; the 8K standalone none (main.asm)."""
-    have, none = [], []
-    for n, w in CRUMBIMGS.items():
-        what = []
-        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab', BUILD / f'{n}.sys.lab'):
-            if f.exists():
-                nocrumb = ' -d:NOCRUMB=' in open(f, encoding='latin-1').read(4096)
-                what += [(CRUMBTESTS[k], nocrumb) for k in CRUMBTESTS if k in labels(f)]
-        for t, nocrumb in dict.fromkeys(what):
-            (none if nocrumb else have).append(f'{w} ({t})')
-    print("the crumbs (a test paints the border with its part's crumb while it runs): the "
-          "suite's in " + ', '.join(have)
-          + " (and their disks in the disk set); not (no room, v0.16's yellow): "
-          + ', '.join(none + ['the 8K standalone dead test']))
 
 
 def signals_report():
@@ -1687,15 +1571,12 @@ def make(a):
     cas.append(bas)
     bdisk = build_bascrc(lst)
     clock_report()
-    twice_report()
+    t1_report()
     frame_report()
     input_report()
-    pia_report()
     note_report()
     codes_report()
     speaker_report()
-    pbchk_report()
-    crumb_report()
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,

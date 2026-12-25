@@ -2321,6 +2321,8 @@ class Auto:
             # the three-ways plan's menu: its stick's right arrow read as ']')
             sel = [l for l in text.splitlines() if any(c.islower() for c in l[3:])]
             sig = 'MENU|' + '|'.join(sel)
+            if '|zero#page' in sig:            # (the first line: after the last test, the end)
+                return
             if sig not in self.seen:
                 self.seen = {x for x in self.seen if x.startswith('MENU|')}
                 self.seen.add(sig)          # (a test run again is answered again)
@@ -2376,7 +2378,10 @@ class Auto:
             yes = not any(d in text for d in self.deny)
             when = t + int(2.5 * 1000 * LINES_PER_MS)
             if p in ('HEARD IT?', 'LOOKS RIGHT?', 'LOOKS OK?', 'HEARD ALL'):
-                hw.press(when, 'KB', 0x2B if yes else 0x23)
+                if hw.nopokey:                  # (no keyboard: START, SELECT)
+                    hw.press(when, 'CON', 1 if yes else 2)
+                else:
+                    hw.press(when, 'KB', 0x2B if yes else 0x23)
             else:
                 hw.press(when, 'CON', 1)        # START
 
@@ -2572,6 +2577,10 @@ def _main():
     ap.add_argument('--carpoke', default='',
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
     ap.add_argument('--palflag', action='store_true', help="GTIA's PAL register reads PAL, the frame NTSC's (a bad or a PAL GTIA)")
+    ap.add_argument('--dtres', type=bytes.fromhex, metavar='HEX',
+                    help="a .car: the dead test's results for the suite (DTRES, $0340, a number a row in rows.txt's "
+                         "order), put in RAM at power-on and over the dead test's own at the hand-over; none: "
+                         'what is there')
     ap.add_argument('--vcounttop', type=int, default=None,
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
     ap.add_argument('--vcountstuck', type=int, default=None,
@@ -2658,6 +2667,8 @@ def _main():
                     help="log the PIA's control registers (pia ctl: lines)")
     ap.add_argument('--pialog', action='store_true',
                     help="log the CPU's writes to the PIA by site (pia write: lines)")
+    ap.add_argument('--ramlog', metavar='LO-HI',
+                    help='log the writes to RAM at LO-HI (hex) by site (ram write: BANK PC COUNT at the end; -1: no bank)')
     ap.add_argument('--piareset', choices=('core', 'real'), default='core',
                     help="the PIA at power-on (a .car only): core, the fault core's reset (port "
                     "B's latch and DDRB $FF); real, a 6520's (every register 0: port B's pins "
@@ -2872,6 +2883,18 @@ def _main():
     snaps = sorted(to_line(t) for t in a.snap.split(',') if t)
     hw = (PicoAtari if a.pico else Atari)(a.ram, stuck, a.mirror, a.xl or a.xe or a.xegs, a.pal, keys,
                                           a.xe, xstuck)
+    if a.ramlog:
+        lo, hi = (int(x, 16) for x in a.ramlog.split('-'))
+        ramcls, ramwr = type(hw), {}
+
+        def logged(self, ad, v):
+            if type(ad) is int and lo <= ad < hi:
+                k = (self.carbank if self.caron else -1, self.mpu.pc - 1 & 0xFFFF)
+                ramwr[k] = ramwr.get(k, 0) + 1
+            ramcls.__setitem__(self, ad, v)
+        hw.__class__ = type("RamLog", (ramcls,), {'__setitem__': logged})
+        import atexit
+        atexit.register(lambda: print(*(f'ram write: {b} {pc:04X} {n}' for (b, pc), n in sorted(ramwr.items())), sep='\n'))
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
     hw.palflag |= a.palflag
@@ -3278,6 +3301,8 @@ def _main():
                  for c in a.walk] if a.walk else None,
                 a.skiponce) if a.auto else None
     next_auto = 0
+    if a.dtres:                            # (a run that starts in the suite: deadtest.py's SUITE)
+        hw.ram[0x340:0x340 + len(a.dtres)] = a.dtres
     while True:
         if auto and hw.line >= next_auto:
             next_auto = hw.line + 8000
@@ -3294,6 +3319,8 @@ def _main():
                 mpu.pc == reset_pc or mpu.pc == 0xBFE0 and car[0x1FFD] & 0x80
                 and not car[hw.carbank * 0x2000 + 0x1FFD] & 0x80):
             hw.handed = True
+            if a.dtres:
+                hw.ram[0x340:0x340 + len(a.dtres)] = a.dtres
             dead.append(dead_line())
             if a.piaaat == 'ho':           # --piaaat ho: the select fault from here on
                 hw.aline = max(hw.line, 1)
@@ -3539,6 +3566,7 @@ def _main():
             print(f'BSSB ${a.bssb:04X} +{lo:02X}:', ' '.join(f'{hw.ram[a.bssb + i]:02X}' for i in range(lo, hi + 1)))
     print('BADMASK[1..9]', ' '.join(f'${b:02X}' for b in bad[1:]),
           ' RAMTOP $%02X00' % hw.ram[bss + 0x12], ' NBANKS', hw.ram[bss + 0x11])
+    print('DT_T[2..7]', ' '.join(f'{b:02X}' for b in hw.ram[0x357:0x35D]))     # (the menu's rows: vars.asm)
     for b in range(1, 10):
         if bad[b]:
             r = lambda o: hw.ram[bss + o + b]

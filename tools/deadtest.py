@@ -81,9 +81,25 @@ SA16, SA16XL = 2.618, 3.204
 # the RAM summary up (the chips' bank at 32.47 s on the 48K 400/800, 62.36
 # s on the 130XE, the summary drawn ~0.15 s on; looked at a little later);
 # SUITEPEEK: the cartridge suite's BSS bytes for suitebss (the plan's
-# helper: CHIPBAD $40, INOK $D7, NOCLK $EC)
+# helper: INOK $D7, NOCLK $EC)
 T_HO, T_SUM, T_SUMXE = 17.44, 34, 66
 SUITEPEEK = ['--bss', '0x0800', '--peek', '40-EC']
+BUILD = carttest.BUILD
+
+
+def suitestart():
+    """--carpoke's bytes that start the cartridge in its suite, no dead test before it: bank 0's start
+    vector to a stub in its fill at $BF00: INSTAT $0F, as the dead test leaves it on a good
+    machine, then the tail's way to bank 0; and the bank's sum."""
+    if not (BUILD / 'diag-cart-8mbit.bin').exists():
+        return ''
+    b = (BUILD / 'diag-cart-8mbit.bin').read_bytes()[:0x2000]
+    new = {0xBF00 + i: v for i, v in enumerate((0xA9, 0x0F, 0x8D, 0xCE, 0x08, 0x4C, 0xE0, 0xBF))} | {0xBFFE: 0, 0xBFFF: 0xBF}
+    n = (b[0x1FEE] | b[0x1FEF] << 8) + sum(v - b[a - 0xA000] for a, v in new.items())
+    return ','.join(f'0:{a:04X}={v:02X}' for a, v in {**new, 0xBFEE: n & 255, 0xBFEF: n >> 8 & 255}.items())
+
+
+SUITE = ['--carpoke', suitestart(), '--dtres', '00' * 16]       # (no dead test before it: every row OK)
 # The flow-first plan's Task 18 (every test ends by an input the fault
 # leaves; NOT TESTED; tests 2-6 with no frame clock): its walks, measured on
 # its build (the presses after test 1's result, up from about 116 s on the
@@ -125,13 +141,18 @@ def _testmin(t1, n, screens, events, out):
     return [] if m and int(m[1], 16) >= n else [f'by {t1} s: TEST under {n} (or no peek of $08E0)']
 
 
-def _ranwith(t1, test, mask, bad, screens, events, out):
-    """('fn', ...): test test run (MRUN, $08F0), its items (BADMASK+test) in mask bad at
-    the end (the check gives --bss 0x0800 --peek 40-F0)."""
-    m = re.search(r'^BSS \$0800 \+40:((?: [0-9A-F]{2})+)', out, re.M)
-    b = [int(x, 16) for x in m[1].split()] if m else []
-    return [] if len(b) > 0xB0 and b[test] & mask == bad and b[0xB0] & 1 << (test - 1) else \
-        [f'by {t1} s: test {test} not run with items ${bad:02X} of ${mask:02X} (BADMASK+{test}, MRUN; or no peek)']
+def tests_left(**res):
+    """sim.py's DT_T line: what tests 2 to 7 left for the menu, a result's name each, none: not run."""
+    return 'DT_T[2..7] ' + ' '.join(f"{mkrows.row(k)['results'][res[k]][0] if k in res else 255:02X}" for k in
+                                    ('KEYBOARD', 'CONSOLE', 'JOYSTICKS', 'PADDLES', 'SOUND', 'PICTURE')) if (BUILD / 'rows.json').exists() else ''
+
+
+def _ranwith(t1, row, syms, screens, events, out):
+    """('fn', ...): row's test run, and its result one of syms."""
+    m = re.search(r'^DT_T\[2\.\.7\]((?: [0-9A-F]{2}){6})', out, re.M)
+    r = mkrows.row(row)
+    got = int(m[1].split()[int(r['screens'][0][1]) - 2], 16) if m else -1
+    return [f'by {t1} s: {row} left {got}, not {" or ".join(syms)}'] * (got not in [r['results'][k][0] for k in syms])
 
 
 def nopic(t1, nt):
@@ -169,26 +190,6 @@ DEADBK = 4                      # the first dead bank: the cold start and each r
                                 # since the bank-budget study's BB1 took the hello's bank out)
 PROW = {'PIA': 26, 'POKEY': 27, 'ANTIC': 28, 'GTIA': 29}   # (each part's code, the design's
 #   row: the cartridge suite's chip probes play the dead test's, the ho-* checks)
-# The cartridge's RAM summary with the RAM bad and GTIA bad (ho-ramgtia: bank
-# 2 D4; ho-ramchips-row12: banks 2 and 3 D4): the RAM's items, then GTIA's
-# (its notes after the doom), each with its own closer (the signals' Task
-# 16a), from the file
-RAMGTIA = (sig_items(20, [dict(n=2, d=4)]) + sig_notes(29, 'suite')[len(sig_notes(5)):]
-           if carttest.sig() else [])
-RAMCHIPS = (sig_items(20, [dict(n=2, d=4), dict(n=3, d=4)])
-            + sig_notes(29, 'suite')[len(sig_notes(5)):] if carttest.sig() else [])
-
-
-def presses(at, want):
-    """(s1, s2, k8): START after a RAM summary's first round whose code is
-    want (from T, the summary's red: its 1 s of red, the code, the closer's
-    1.4 s, into the round's 3 s pause), START 7 s on (test 1's result: the
-    menu), and 8 3 s on (the results page): so the presses follow the
-    file's code lengths."""
-    s1 = round(at + 3 + notes_span(want))
-    return s1, s1 + 7, s1 + 10
-
-BUILD = carttest.BUILD
 
 
 def deadbk():
@@ -208,9 +209,8 @@ def deadbk():
 DEADBK = deadbk()                # (every check takes the build's: the plan's bank-number rule)
 SCRATCH = BUILD / 'scratch'
 TRC0 = SCRATCH / 'tr-e0c0.rom'    # (trc0(): mach-tr-c0e0-settle's OS ROM)
-XGAME = SCRATCH / 'xegs-game.rom'  # (xgame(): game-parts' game ROM)
 
-FOUND48 = 'FOUND: 400/800  RAM 48K'
+FOUND48 = '#400/800#'        # (the title row's machine: the suite's screens)
 
 
 def lines_of(path):
@@ -312,24 +312,6 @@ def _never(pattern, t1, run, screens, events, out):
             + (f' at {ts[at[0]]} s and the next look' if run > 1 else '')] if at else []
 
 
-def counter(n, t1):
-    """('fn', ...): test 1's bank counter (t_rom.asm's sk_show) in the looks
-    up to t1 s: every count OF n, never falling, 20 different ones or more
-    (20: a look every 0.5 s, a bank every 0.23 s, 50 banks), the highest n - 2 or more
-    (the last look before the end is within 0.5 s of it: at most two banks
-    to go), and none once the SELF-CHECK line is up, which it is by t1.
-    n None: the build's own count, bank 1's SKBANKS (skbanks())."""
-    return ('fn', t1, functools.partial(_counter, n, t1))
-
-
-def skbanks():
-    """Test 1's count of the cartridge's banks (t_rom.asm's SKBANKS: the code
-    banks, the dead test's program banks, the chips' bank and test 7's),
-    from the build's labels (bank 1's, cart8m-sysa.lab): the plan's
-    bank-number rule, so no count is written into a check by hand."""
-    return labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS']
-
-
 def kbbank():
     """Test 2's bank's number (build.py's KBBK, D3's FX9: the bank after the
     words), from the build: the -d:KBBK of bank 1's assembly, on its label
@@ -376,56 +358,9 @@ def pagebank():
     return ridsyms()['WORDB'] - 1 if (BUILD / 'ridbanks.asm').exists() else None
 
 
-def _counter(n, t1, screens, events, out):
-    n = n if n is not None else skbanks()
-    got, miss, done = [], [], False
-    for t, sc in sorted(screens.items()):
-        if t > t1:
-            break
-        m = re.search(r'CHECKING CARTRIDGE: BANK (\d+) OF (\d+)', sc)
-        done = done or 'self-check' in sc.lower()
-        if m and done:
-            miss.append(f'{t} s: the counter with the SELF-CHECK line up')
-        elif m:
-            if int(m.group(2)) != n:
-                miss.append(f'{t} s: {m.group(0)!r}, not OF {n}')
-            got.append(int(m.group(1)))
-    need = 11                  # (27 banks, 6 s: 13 looks; 23 for 50 banks, 30 for 91)
-    if not done:
-        miss.append(f'by {t1} s: no SELF-CHECK line')
-    if got != sorted(got):
-        miss.append(f'the counts fall: {got}')
-    if len(set(got)) < need:
-        miss.append(f'by {t1} s: {len(set(got))} different counts ({got}), not {need} or more')
-    elif max(got) < n - 2 or max(got) > n:
-        miss.append(f'the highest count {max(got)}, not {n - 2} to {n}')
-    return miss
-
-
-# self-xl: its lines' look (the 83.5 s look since the signals' Task 13:
-# the RAM summary's pass beeps per bank short, 0.4 s each where they were
-# 0.8 s, so on an XL/XE's four banks its three rounds end 4.9 s sooner and
-# test 1 starts by itself sooner: TEST 1 PASS from 83.2 s, measured, 88.1
-# s before; the 88.0 s look since D3's FX9: test 1's
-# self-check counts test 2's bank too, 0.23 s more; the 87.5 s look since
-# D3's FX7, stage A's
-# second reads: the hand-over 0.50 s later on an XL/XE, the looks of the
-# checks moved by that; TEST 1 PASS from 86.6 s since 0.16's Task 5b,
-# the XL/XE's $E000 half read only when shown: 0.4 s less; the 87.0 s look,
-# and not yet at SELFXL - 1. From 87.00 s since Task 5, every ROM read
-# twice: the OS and BASIC 0.9 s more. Before: the last reader ended at
-# 85.98 s, its look 86.0; 86.03 s and the 86.5 s look before 0.16's
-# counted waits, whose bigger stage A RAM code moved the CRC32 tables after it in ROM:
-# fewer page crossings, so stage A's ROM CRC is 3 frames faster on an
-# XL/XE, 1 on a 400/800; at 73.39 s before the pass's hold, show.asm's
-# spdone, 78.39 s with its 6 s), and the lowest S it allows while test
-# 1's readers are in page 1 ($0100-$018F; the build stops them at
-# $01C0): 8 bytes down from $FF
-SELFXL = 83.5
-SELFXL = round(SELFXL + T1XXL, 1)  # (the flow-first plan's Task 16: test 1's OS read 16 times)
-SELFXL = 81.5           # (Task 9b: TEST 1 PASS from 81.0 s, measured: the self-check's 50 banks)
-S_LOW = 0xF4            # (Task 9b: $F4, 11 bytes down, measured since the three-ways readers;
-                        # the readers end at $018F, the build's stop $01C0: 52 bytes clear)
+# the lowest S test 1 may leave while its readers are in page 1 (from the menu; $0100-$018F; the build stops them at
+# $01C0)
+S_LOW = 0xF0
 
 
 def stack_low(t1):
@@ -439,24 +374,6 @@ def _stack_low(screens, events, out):
     if not m:
         return ["no line for test 1's readers in page 1"]
     return [] if int(m.group(1), 16) >= S_LOW else [f'the lowest S ${m.group(1)}, below ${S_LOW:02X}']
-
-
-# the game-* checks: an XEGS by its 32K chip, and their looks
-XEGS = ['--xegs', '--osrom', '@D50260D1']
-GAMET = 84.0                # (the 84.0 s look since the signals' Task 13: the RAM summary's
-                            # pass beeps short, test 1 by itself 4.8 s sooner, TEST 1 PASS
-                            # from 83.7 s, measured; the 88.5 s look since D3's FX9: test
-                            # 1's self-check counts
-                            # test 2's bank too, 0.23 s more; the 88.0 s look since D3's
-                            # FX7: stage A's second reads, the
-                            # hand-over 0.50 s later; TEST 1 PASS from 87.1 s since 0.16's Task 5b, the $E000
-                            # half read only when shown: the 87.5 s look, not yet at
-                            # GAMET - 1; from 87.50 s since Task 5, every ROM read twice;
-                            # before, from 86.30 s, the 86.5 s look; 74 before the pass's
-                            # hold, 79 with its 6 s)
-GAMET = round(GAMET + T1XXL, 1)  # (the flow-first plan's Task 16: test 1's OS read 16 times)
-GAMEX = 82.0            # (Task 9b, game-xegs: TEST 1 PASS from 81.5 s, measured: the self-check's
-                        # 50 banks, so not yet at 81.0; the others' GAMET looks stay: they see it)
 
 
 # memtest-romtrap's and memtest-noE000's looks (measured below)
@@ -600,16 +517,12 @@ T_F1T2, T_F1T2XL, T_F6T4, T_F6NP = 62.93, 70.40, 63.80, 190.09
 T_F1PO, T_F1POXL = 60.55, 69.54     # (POKEY, GTIA and the PIA out: ruling FR-3's F1, two-none-alone; measured;
 T_T4GO = 22.5           # (spk-t4dead-fault, ho-t4*: START inside the second round's code,
 DT4 = round(T_T4GO - T_GO, 2)   # timer 4 dead; DT4 its lateness against carttest's T_GO)
-T_T4OVGO = 24.5         # (ho-ramchips-row12: the same with GTIA dead too, an over-voltage
-DT4OV = round(T_T4OVGO - T_GO, 2)   # round, its words 1.6 s longer, 1.2 with Kokoro's: Task 11's fix round 1)
 # Since the flow-first plan's Task 16 the second round's SPKBK comes 2 x SA16
 # later (two stage A's of 16 reads a chip): 19.70 -> 24.94 s on a 400/800,
 # 21.27 -> 27.68 s on XL3; with GTIA dead too 26.61 s and 29.35 s, measured.
 # The presses so much later, the same point of the code, per machine
 T_T4GO, T_T4GOXL = round(T_T4GO + 2 * SA16, 2), round(T_T4GO + 2 * SA16XL + 2.02, 2)
 DT4, DT4XL = round(T_T4GO - T_GO, 2), round(T_T4GOXL - T_GO, 2)
-T_T4OVGO, T_T4OVGOXL = round(T_T4OVGO + 2 * SA16, 2), round(T_T4OVGO + 2 * SA16XL + 2.54, 2)
-DT4OV, DT4OVXL = round(T_T4OVGO - T_GO, 2), round(T_T4OVGOXL - T_GO, 2)
 
 
 # Port B's pins on an XL/XE, its memory controller (the flow-first plan's
@@ -675,6 +588,16 @@ def suitebss(t1, want):
     zero page: the check gives --bss 0x0800 (the cartridge's BSS page) and
     a --peek LO-HI (offsets in it) that holds every label's byte."""
     return ('fn', t1, functools.partial(_suitebss, dict(want)))
+
+
+def dt_is(chip, name, screens, events, out):
+    """DTRES's number for chip at the end (--bss 0x0340 --peek 0-D) is its result name's (None: any
+    BAD), and no other chip's is BAD."""
+    m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
+    got = bytes.fromhex(m[1]) if m else bytes(14)
+    want = name and mkrows.row(chip)['results'][name][0]
+    return [f'{k}: {got[i]}' for k, i in DTROW.items()
+            if (got[i] < 30 or want and got[i] != want if k == chip else got[i] >= 30)]
 
 
 def _suitebss(want, screens, events, out):
@@ -825,14 +748,14 @@ T_NP = 4
 
 CHECKS = {
     # the diag start: every bank's tail leads to the dead test, which hands
-    # over to the suite (its RAM test's FOUND line), on each cartridge
+    # over to the suite (its title row's machine), on each cartridge
     'skel-8m': ('diag-cart-8mbit.car', GO8M, [(1, '#dead#test'), (40, FOUND48)]),
     'skel-old8m': ('scratch/old42.car', GO8M, [(1, '#dead#test'), (40, FOUND48)]),
     # the standalone 8K: no suite to hand over to
     # (and its row 12 with no RAM is blank: v0.15's line is in its image,
     # never shown)
     'skel-std': ('diag-deadtest.car', ['--ram', '0'],
-                 [(1, '#dead#test'), (20, '!FOUND:'), (20, '!OTHER CHIPS NEED RAM')]),
+                 [(1, '#dead#test'), (20, '!0|RAM TEST  '), (20, '!OTHER CHIPS NEED RAM')]),
     # the build number (the build-number plan's Task 1): row 0 ends with
     # the version, build.py's VERSION (v0.16.N: two digits after the second
     # point from 10), at 1 s; the serial's first line is the title with it
@@ -937,7 +860,7 @@ CHECKS = {
     # ... and on to the final result (FX3's review, fix round 1; the walk
     # since the flow-first plan's Task 18: vc0keys(), its tests run with no
     # clock): VCOUNT stuck at 0, START at 50 s from the RAM summary's fault
-    # (FX5: ANTIC found bad again, CHIPBAD 2 at the end), then from 100 s
+    # (FX5: ANTIC found bad again), then from 100 s
     # START every 4 s and Y every 4 s between: tests 2-6 run in turn (no
     # picture: no menu, the tests in order; test 6's "hello" plays its
     # seven words and waits for its answer with no clock, the fifth on the
@@ -948,9 +871,8 @@ CHECKS = {
     # here), test 7 is NOT TESTED (NO
     # PICTURE: the notice, yellow, from about S(140)), START at S(144) leaves
     # it: the final result, a fault (red, the doom twice: six beeps of 981 Hz),
-    # the writes going on. At the end BADMASK is test 2's $02 (its keys not
-    # pressed) and test 3's $07 (Y ended it before any console key), none
-    # with item 8; every test but 7 ran (MRUN $3F); TEST 8 (final's), NOCLK
+    # the writes going on. Test 2 left its keys unseen, test 3 its three
+    # console keys (SPACE ended it before any), the others OK; every test but 7 ran (MRUN $3F); TEST 8 (final's), NOCLK
     # 1. Measured on the 400/800 (test 7's notice 150.0 s, the final's red
     # 154.0 s); the XL/XE by S() (its round 2's show and test 1's passes).
     # (Until Task 18: tests 2-6 each failed at once, item 8, and test 7,
@@ -965,9 +887,9 @@ CHECKS = {
                                 ('ev', S(152), S(160.5), 0xD200, 121, 'min', 1),  # the final: a fault
                                 ('ev', S(152), S(160.5), 0xD01A, 0x34, 'min', 1),
                                 beeps(S(152), S(160.5), {981: 6}), writes(S(153), S(160.5), 1000),
-                                ('out', 'BADMASK[1..9] $00 $02 $07 $00 $00 $00 $00 $00 $00',
+                                ('out', tests_left(KEYBOARD='UNSEEN', CONSOLE='MORE', JOYSTICKS='OK', PADDLES='OK', SOUND='OK'),
                                  S(160.5)),     # (Task 9b: vc0keys' walk, test 7 8 s later)
-                                suitebss(S(160.5), {'TEST': 8, 'NOCLK': 1, 'CHIPBAD': 2,
+                                suitebss(S(160.5), {'TEST': 8, 'NOCLK': 1,
                                                     'MRUN': 0x3F})])
        for t, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
                        ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
@@ -992,11 +914,11 @@ CHECKS = {
                               '--con', f'START:{S(50):.3f},START:{S(98):.3f},START:{S(103):.3f},'
                               f'START:{S(110):.3f}'],
                          [handed(S(25), S(25.5)), (S(50), 'RAM PASSED  ANTIC BAD'),
-                          (S(60), found), (S(98), 'TEST 1 PASS'), (S(98), S(103), '#menu#'),
-                          (S(104), S(110), '##2#keyboard#'), (S(104), S(110), 'PRESS EVERY KEY'),
+                          (S(60), found), (S(98), ' 1|PASS\n'), (S(98), S(103), '|MENU '),
+                          (S(104), S(110), '#2#keyboard##'), (S(104), S(110), 'PRESS EVERY KEY'),
                           (S(111), S(116), 'TEST 2 fail, ITEMS 2'), never('NO FRAME CLOCK', S(116))])
        for t, m, found, S in (('', [], FOUND48, lambda k: k + 2 * SA16 + (T1X if k >= 98 else 0)),
-                              ('-xl', XL3, 'FOUND: XL/XE  RAM 64K',
+                              ('-xl', XL3, '#xl/xe#',
                                lambda k: k + 2 * SA16XL + (T1XXL if k >= 98 else 0)))},
 
     # the cartridge's suite runs the dead test's quick chip probes again
@@ -1082,7 +1004,7 @@ CHECKS = {
                        notes(at, round(at + 2 + sig_span(PROW[part], 'suite'), 2),
                              sig_notes(PROW[part], 'suite'), quiet=True)]
                       + ([] if spk else [notecount(at, at + 12, 96, n)])
-                      + ([(at, 140, 'FOUND: XL/XE  RAM 64K'), (140, 'TEST 1 PASS')]
+                      + ([(at, 140, '#xl/xe#'), (140, ' 1|PASS\n')]
                          if c == 'pia-a1-30' and t else []))
        for c, a, part, n, spk, a800, axl in (
            ('gtiadead', ['--gtiadead', '--kb', '21:20:0.2'], 'GTIA', 7, False, 35.1, 39.8),
@@ -1134,119 +1056,6 @@ CHECKS = {
                          ('ev', at, at + 12, 0xD01A, 0xCC, 'max', 0),
                          ('ev', at, 70, 0xD200, 81, 'max', 0), notecount(at, at + 12, 96, 6)])
        for t, m, at, dt in (('', [], 32.65 + DT4, DT4), ('-xl', XL3, 37.45 + DT4XL, DT4XL))},
-    # ... and on to the final result (ruling R55: the suite's own result
-    # holds the chip, CHIPBAD, BADMASK's entry 0, the RAM test's own, and
-    # the final reads it): GTIA dead, a key at 20 s, the summary's fault
-    # (T 35.2 s, 39.9 s), START at 38 s / 43 s goes on to test 1, which
-    # passes with its own pass tune (the charge, AUDF1 81, at 59.55 s /
-    # 65.35 s since the chips' bank joined test 1's count: test 1 passed);
-    # START at 62 s / 68 s, the menu, whose line 0 says FAIL, never PASS
-    # (ruling R57; 1c88b5d said PASS there); 8 at 65 s / 71 s, the results
-    # and the final code: the results page's line 0 names the part
-    # (0 RAM, BANKS      GTIA BAD), and the final is a fault (red at 65.22 s
-    # / 71.22 s, the doom 1.0 s on), never the charge or green; at the end
-    # CHIPBAD is GTIA's bit and TEST 8 (the final's). Measured on both
-    # machines. (546d886: ALL PASSED and the charge at the summary; the
-    # final not every test ran, yellow and the chirp: never red, line 0
-    # PASS)
-    **{f'ho-gtiadead-final{t}': ('diag-cart-8mbit.car',
-                                 m + ['--gtiadead', '--kb', f'21:20:0.2,35:{k8}:0.2',
-                                      '--con', f'START:{s1},START:{s2}',
-                                      '--bss', '0x0800', '--peek', '40-EC'],
-                                 [handed(20, 20.5), (s1, 'RAM PASSED  GTIA BAD'),
-                                  ('ev', at, t1p - 1, 0xD200, 81, 'max', 0),
-                                  (s2, 'TEST 1 PASS'), ('ev', t1p - 1, s2, 0xD200, 81, 'min', 1),
-                                  (s2 + 0.5, k8, ' 0 RAM              fail'),
-                                  (k8, k8 + 5, '0 RAM, BANKS      GTIA BAD'),
-                                  ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1),
-                                  ('ev', k8, k8 + 7, 0xD01A, 0xC8, 'max', 0),
-                                  ('ev', k8, k8 + 7, 0xD01A, 0xCC, 'max', 0),
-                                  ('ev', k8, k8 + 7, 0xD200, 121, 'min', 1),
-                                  ('ev', k8, k8 + 7, 0xD200, 81, 'max', 0),
-                                  suitebss(k8 + 7, {'CHIPBAD': 4, 'TEST': 8})])
-       for t, m, at, s1, t1p, s2, k8 in (('', [], 35.1, 38, 56.6, 62 + T1X, 65 + T1X),
-                                         ('-xl', XL3, 39.8, 43, 64.1, 68 + T1XXL,
-                                          71 + T1XXL))},    # (test 1's 16 passes: Task 16)
-    # (t1p, Task 9b: test 1's charge at 56.36 s and 63.90 s, measured: its self-check's 50
-    # banks, RL's 35 then Task 5's row sets; 0.24 s after t1p as before)
-    # the RAM bad and a chip bad at once (ruling R57): bank 2's D4 stuck at
-    # 0 from 19 s (after the dead test's RAM test; GTIA dead, a key at 20 s
-    # hands over), so the suite's RAM test fails bank 2 and chipchk finds
-    # GTIA. The summary names both, RAM FAILED  GTIA BAD on a row of its own
-    # (15, over the RAM's detail), and counts both (FAILURES: 2); its code
-    # plays the RAM's item first (the doom, bank 2's two longs, D4's five
-    # shorts in fours, the closer), then the chip's (GTIA's: the marker,
-    # 4+3 long at 96, two short, the closer), every note as the file says
-    # (the signals' Task 16a: 23.07 s from the doom; 1c88b5d to 2031a19,
-    # no marker, straight, about 17 s). START after that round (presses():
-    # 66 s / 71 s; 58 s / 63 s before the signals' Task 16a) goes on to
-    # test 1 (NOT JUDGED: RAM FAULT), START 7 s on (73 s / 78 s) the menu
-    # (line 0: FAIL 2), 8 3 s on (76 s / 81 s) the results page:
-    # line 0 0 RAM, BANKS      FAIL 2 GTIA BAD (the parts after the RAM's
-    # items: the line has room), and the final a fault: red, never the
-    # charge or green. T, the summary's red, 39.94 s / 44.63 s (measured:
-    # the bad bank's errors slow the march). (1c88b5d: FAILURES: 2 but no
-    # part named on the summary or the results page)
-    **{f'ho-ramgtia{t}': ('diag-cart-8mbit.car',
-                          m + ['--gtiadead', '--stuck', '4000-8000:5:0', '--stuckat', '19',
-                               '--kb', f'21:20:0.2,35:{k8}:0.2', '--con', f'START:{s1},START:{s2}'],
-                          [handed(20, 20.5), (s1, 'FAILURES: 2'), (s1, 'RAM FAILED  GTIA BAD'),
-                           (s1, 'DETAIL: BANK 2'), ('ev', at, s1, 0xD01A, 0x34, 'min', 1),
-                           notes(at, round(at + 2 + notes_span(RAMGTIA), 2), RAMGTIA, quiet=True),
-                           (s2 - 1, s2, 'TEST 1 NOT JUDGED: RAM FAULT'),
-                           (s2 + 0.5, k8, ' 0 RAM              fail 2'),
-                           (k8, k8 + 5, '0 RAM, BANKS      fail 2 GTIA BAD'),
-                           ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1),
-                           ('ev', at, k8 + 7, 0xD01A, 0xC8, 'max', 0),
-                           ('ev', at, k8 + 7, 0xD01A, 0xCC, 'max', 0),
-                           ('ev', at, k8 + 7, 0xD200, 81, 'max', 0)])
-       for t, m, at in (('', [], 39.9), ('-xl', XL3, 44.6)) for s1, s2, k8 in [presses(at, RAMGTIA)]},
-    # ... and when the parts don't fit after the RAM's items (ruling R57's
-    # row of their own): banks 2 and 3's D4 stuck at 0 from 19 s, GTIA
-    # dead and timer 4 dead (the dead test calls both bad; START at 20 s
-    # goes on). The results page's line 0 is 0 RAM, BANKS      FAIL 2 3,
-    # where " GTIA POKEY BAD" would end at column 41, so the parts go on
-    # row 12, under test 7's: 0 OTHER CHIPS     GTIA POKEY BAD. The summary
-    # says RAM FAILED  GTIA POKEY BAD and FAILURES: 4, and its code is
-    # GTIA's (the first in the tree's order: the marker, 4+3 at 96, two
-    # short), after the RAM's two items (bank 2 D4, bank 3 D4: each with its
-    # own closer), every note as the file says (32.86 s from the doom).
-    # The first START at T_GO (17.34 s: inside the dead test's first round,
-    # SPKBK's with timer 4 dead; at 20 s, before the flow-first plan's Task
-    # 2, the round then started again, its RAM test, and the stuck bits
-    # from 19 s would be the dead test's). T 39.63 s / 44.41 s (measured;
-    # 42.07 s / 46.76 s with START at 20 s); START after the summary's
-    # first round
-    # (presses(): 75 s / 80 s; 78 s / 83 s with START at 20 s, 68 s / 73 s
-    # before the signals' Task 16a)
-    # goes on to test 1 (NOT JUDGED), START 7 s on the menu (fail 2 3), 8 3 s
-    # on the results page.
-    # (1c88b5d: no part named on the summary or the results page)
-    # (Task 11: the first START in the second round's code, the stuck bits
-    # and every time after DT4OV later. Since its fix round 1 (ruling
-    # T11-1) this over-voltage round (GTIA and POKEY's timer 4) speaks
-    # "check the power supply" before its part, about 1.6 s more: the
-    # second round's code from 21.89 s and 23.45 s, so the press is
-    # T_T4OVGO, 24.5 s (T_T4GO's 22.5 s fell in the XL's RAM test); the
-    # hand-over 24.51 s and 24.50 s, the chips bank 46.48 s and 51.17 s,
-    # measured)
-    **{f'ho-ramchips-row12{t}': ('diag-cart-8mbit.car',
-                                 m + ['--gtiadead', '--pokeyt4dead', '--stuck', '4000-C000:5:0',
-                                      '--stuckat', f'{19 + dt:.2f}', '--kb', f'35:{k8}:0.2',
-                                      '--con', f'START:{T_GO + dt},START:{s1},START:{s2}'],
-                                 [handed(T_GO + dt, T_GO + dt + 0.5), (s1, 'FAILURES: 4'),
-                                  (s1, 'RAM FAILED  GTIA POKEY BAD'),
-                                  notes(at, round(at + 2 + notes_span(RAMCHIPS), 2), RAMCHIPS,
-                                        quiet=True),
-                                  (s2 + 0.5, k8, ' 0 RAM              fail 2 3'),
-                                  (k8, k8 + 5, '0 OTHER CHIPS     GTIA POKEY BAD'),
-                                  (k8, k8 + 5, '0 RAM, BANKS      fail 2 3'),
-                                  (k8, k8 + 5, '!fail 2 3 GTIA'),
-                                  ('ev', at, k8 + 5, 0xD01A, 0xC8, 'max', 0),
-                                  ('ev', at, k8 + 5, 0xD01A, 0xCC, 'max', 0),
-                                  ('ev', at, k8 + 5, 0xD200, 81, 'max', 0)])
-       for t, m, at, dt in (('', [], 39.5 + DT4OV, DT4OV), ('-xl', XL3, 44.3 + DT4OVXL, DT4OVXL))
-       for s1, s2, k8 in [presses(at, RAMCHIPS)]},
     # no fault: the pass goes on (GO8M's key in its hold, since the
     # flow-first plan's Task 2; by itself before), the chips answer, and the
     # summary says ALL PASSED with its own charge (AUDF1 81 at 32.59 s and
@@ -1275,24 +1084,23 @@ CHECKS = {
     # before Task 2), after the RAM test's
     # last look for S (stage 1's march: on the 130XE stage 2's skip2
     # before xebanks), and its
-    # result read from the suite's BSS (CHIPBAD: POKEY's bit, 8, alone),
-    # not the screen, and the border red, never green. (546d886: no
-    # CHIPBAD, and green)
+    # result read from DTRES (POKEY BAD, NOT THERE),
+    # not the screen, and the border red, never green. (546d886: green)
     **{f'ho-nopokey-{b}-s{n}': ('diag-cart-8mbit.car',
                                 m + GO8M + ['--nopokeyat', str(at), '--seed', str(n),
-                                            '--bss', '0x0800', '--peek', '40-40'],
+                                            '--bss', '0x0340', '--peek', '0-D'],
                                 [('ev', at, at + 3, 0xD01A, 0x34, 'min', 1),
                                  ('ev', at, at + 3, 0xD01A, 0xC8, 'max', 0),
                                  ('ev', at, at + 3, 0xD01A, 0xCC, 'max', 0),
-                                 suitebss(at + 3, {'CHIPBAD': 8})])
+                                 ('fn', at + 3, functools.partial(dt_is, 'POKEY', 'GONE'))])
        for b, m, at in (('noise', BUS800, 32.39), ('xe', XE3, 62.25)) for n in range(1, 7)},
     # ... and GTIA out never passes the suite's GTIA probe (ruling R56): out
     # from just before chipchk (sim.py's --nogtiaat, as R53's --nopokeyat:
     # from power-on a random CONSOL presses START at once and the dead test
     # hands over at about 1.85 s, a-nogtia-*), at 32.39 s on BUS800 and
     # 62.25 s on XE3 (since Task 7's fix round 1: 32.5 s and 63.1 s
-    # before), six seeds each, its result read from the suite's BSS
-    # (CHIPBAD: GTIA's bit, 4, alone: GTIA's writes are lost, so there is no
+    # before), six seeds each, its result read from DTRES
+    # (GTIA BAD: GTIA's writes are lost, so there is no
     # border to look at). 1c88b5d's probe (one P0PF read each way: nonzero,
     # then 0 after HITCLR) passed such a bus about 1 time in 256: on seed
     # 145 of either bus (the first of 13 in seeds 1-3000 by a scan of the
@@ -1304,13 +1112,13 @@ CHECKS = {
     # (The pass goes on by GO8M's key, the times as the POKEY sweep's)
     **{f'ho-nogtia-{b}-s{n}': ('diag-cart-8mbit.car',
                                m + GO8M + ['--nogtiaat', str(at), '--seed', str(n),
-                                           '--bss', '0x0800', '--peek', '40-40'],
-                               [suitebss(at + 3, {'CHIPBAD': 4})])
+                                           '--bss', '0x0340', '--peek', '0-D'],
+                               [('fn', at + 3, functools.partial(dt_is, 'GTIA', None))])
        for b, m, at in (('noise', BUS800, 32.39), ('xe', XE3, 62.25)) for n in range(1, 7)},
     **{f'ho-nogtia-{b}-old': ('diag-cart-8mbit.car',
                               m + GO8M + ['--nogtiaat', str(at), '--seed', '145',
-                                          '--bss', '0x0800', '--peek', '40-40'],
-                              [suitebss(at + 3, {'CHIPBAD': 4})])
+                                          '--bss', '0x0340', '--peek', '0-D'],
+                              [('fn', at + 3, functools.partial(dt_is, 'GTIA', None))])
        for b, m, at in (('noise', BUS800, 32.39), ('xe', XE3, 62.25))},
     # ... and GTIA out on the XL/XE's $FF bus (XL3; the whole-D3 review's
     # R67): the machine and the fault Mike ran (the fault core's
@@ -1320,13 +1128,13 @@ CHECKS = {
     # the one bus where they do: chipchk (39.79 s) calls GTIA bad, the
     # summary says RAM PASSED  GTIA BAD, never ALL PASSED, and its code is
     # GTIA's (the doom from 40.91 s, then 7 long at AUDF1 96, 42.89-47.69
-    # s, measured: the R54 count), never the charge; CHIPBAD is GTIA's bit
+    # s, measured: the R54 count), never the charge; DTRES says so
     # at the end. No border or speaker assertions: GTIA's writes are lost
     # (the simulator logs no COLBK write). A cover: 0ca65d3 does all this
     'ho-nogtia-xl': ('diag-cart-8mbit.car',
-                     XL3 + ['--nogtia', '--kb', '21:20:0.2', '--bss', '0x0800', '--peek', '40-40'],
+                     XL3 + ['--nogtia', '--kb', '21:20:0.2', '--bss', '0x0340', '--peek', '0-D'],
                      [handed(20, 20.5), notecount(39.8, 51.8, 96, 7),
-                      ('ev', 39.8, 70, 0xD200, 81, 'max', 0), suitebss(70, {'CHIPBAD': 4})]),
+                      ('ev', 39.8, 70, 0xD200, 81, 'max', 0), ('fn', 70, functools.partial(dt_is, 'GTIA', 'COLL'))]),
 
     # The flow-first plan's Task 17: the suite reads an input group only
     # after its chip answered (INOK, vars.asm: bit 0 the keyboard, P_POKEYQ
@@ -1353,7 +1161,7 @@ CHECKS = {
                                 bus + SUITEPEEK + GO8M + ['--nopokeyat', str(T_HO), '--seed', str(n)],
                                 [handed(17.3, 17.4), (ts, 'RAM PASSED  POKEY BAD'),
                                  never('RAM NOT TESTED', 150), never('TEST [2-7] ', 150),
-                                 never('##menu#', 150), suitebss(150, {'INOK': 0x06})])
+                                 never(r'\|MENU ', 150), suitebss(150, {'INOK': 0x06})])
        for b, bus, ts in (('800', BUS800, T_SUM), ('xe', XE3, T_SUMXE)) for n in range(1, 13)},
     # GTIA out so (audit #5): a random CONSOL and TRIG no longer press
     # START or fire (test 1's count never SKIPPED, no test walked into by a
@@ -1383,7 +1191,7 @@ CHECKS = {
     # RAM test's row 21 (after the hand-over: the dead test's row 13 says
     # HELD: too), and the summary's code goes on by itself to test 1
     **{f'si-stuck-{k}{x}': ('diag-cart-8mbit.car', m + ['--stuck', '2:5:0'] + held + go,
-                            [handed(10, 10.6), (10.6, 60, f'21|HELD: {name}'), ever('TEST 1 ', 200)])
+                            [handed(10, 10.6), (10.6, 60, f'21|HELD: {name}'), ever('TEST 1: ROM', 200)])
        for k, name, held, go in (('start', 'START', ['--con', 'START:0:999'], ['--kb', '21:10:0.5']),
                                  ('key', 'KEY', ['--kb', '3F:0:999'], ['--con', 'START:10:0.5']))
        for x, m in (('', []), ('-xl', XL3))},
@@ -1466,33 +1274,31 @@ CHECKS = {
                                 [handed(12, 12.1), suitebss(40, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
     # Ruling T9b-1 (2026-12-21), and FW-1 on it: every wait for release is
-    # bounded, at 8 s (5.2 s here: the simulator steals no DMA cycles). An
+    # bounded, at 8 s (7.4 s here: the simulator steals no DMA cycles). An
     # input that goes down after the boot's sample and stays (stuck): its
     # press is taken, and report.asm's waitrel, at its time-out, drops only
     # the group that is down, names it alone (wrdrop.asm: START, INOK $0D;
     # a key, $86; stick 1's right, INSTAT $4B, stick 2 still read, INOK 7)
-    # and plays the friendly warning (the border orange, $28). From 40 s,
-    # at the RAM summary (up from 33 s, its three codes to 50.5 s; bank 0:
-    # its waitrel is test 2's bank's, by the stub in low RAM): test 1's page
-    # by 48 s. BASE: START and SPACE held the wait for good (the summary
-    # still up, INOK 7); the stick, a new press only, went on with nothing
-    # dropped. -t1: START from 80 s, at test 1's result (bank 1's own
-    # waitrel): the menu by 88 s (BASE: the result for good).
+    # and plays the friendly warning (three pews, AUDC1 $AA, no orange).
+    # The suite with no dead test before it (SUITE): from 18 s, at the RAM
+    # summary (15.5-37 s; bank 0: its waitrel is test 2's bank's, by the
+    # stub in low RAM), the pews from 24 s, test 1's page by 28 s. BASE:
+    # START and SPACE held the wait for good; the stick, a new press only,
+    # went on with nothing dropped. -t1: START from 56 s, at test 1's result
+    # (bank 1's own waitrel): the menu by 67 s (BASE: the result for good).
     # wr-held-3s: START held 3 s there and let go: nothing dropped (INOK 7),
     # no warning (the wave's first build dropped it at 1.3 s); wr-held-9s:
     # dropped, warned, named alone
-    **{f'wr-stuck-{k}': ('diag-cart-8mbit.car', SUITEPEEK + a,
-                         [ever('#1#roms#', 48), ('ev', 40, 48, 0xD01A, 0x28, 'min', 1), suitebss(52, v)])
-       for k, a, v in (('start', GO8M + ['--con', 'START:40:999'], {'INOK': 0x0D}),
-                       ('key', ['--kb', f'{GO8M_KEY},21:40:999'], {'INOK': 0x86}),
-                       ('stick', GO8M + ['--joy', 'RIGHT:40:999'], {'INOK': 0x07, 'INSTAT': 0x4B}))},
-    'wr-stuck-start-t1': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'START:80:999'],
-                          [ever('#menu#', 88), ('ev', 80, 88, 0xD01A, 0x28, 'min', 1),
-                           suitebss(92, {'INOK': 0x0D})]),
-    'wr-held-3s': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'START:40:3'],
-                   [ever('#1#roms#', 45), ('ev', 40, 52, 0xD01A, 0x28, 'max', 0), suitebss(52, {'INOK': 0x07})]),
-    'wr-held-9s': ('diag-cart-8mbit.car', SUITEPEEK + GO8M + ['--con', 'SELECT:40:9'],
-                   [('ev', 40, 48, 0xD01A, 0x28, 'min', 1), suitebss(52, {'INOK': 0x15, 'INSTAT': 0x0F})]),
+    **{f'wr-{k}': ('diag-cart-8mbit.car', SUITEPEEK + SUITE + a,
+                   [ever(page, by), ('ev', by - 10, by - 4, 0xD201, 0xAA, 'max', 0), ('ev', by - 4, by, 0xD201, 0xAA, *pews),
+                    ('ev', 0, by + 4, 0xD01A, 0x28, 'max', 0), suitebss(by + 4, v)])
+       for k, a, page, by, pews, v in (
+           ('stuck-start', ['--con', 'START:18:999'], 'TEST 1: ROM', 28, ('min', 3), {'INOK': 0x0D}),
+           ('stuck-key', ['--kb', '21:18:999'], 'TEST 1: ROM', 28, ('min', 3), {'INOK': 0x86}),
+           ('stuck-stick', ['--joy', 'RIGHT:18:999'], 'TEST 1: ROM', 28, ('min', 3), {'INOK': 0x07, 'INSTAT': 0x4B}),
+           ('stuck-start-t1', ['--con', 'START:56:999'], r'\|MENU ', 67, ('min', 3), {'INOK': 0x0D}),
+           ('held-3s', ['--con', 'START:18:3'], 'TEST 1: ROM', 28, ('max', 0), {'INOK': 0x07}),
+           ('held-9s', ['--con', 'SELECT:18:9'], '0.RAM TEST  ', 28, ('min', 3), {'INOK': 0x15, 'INSTAT': 0x0F}))},
     # Ruling FR-2: test 4 always reads the triggers. Fire on stick 1 held
     # from power-on: the dead test's pass goes on by GO8M's key, the suite's
     # start test names it (row 21 HELD: FIRE) and drops nothing; SPACE to
@@ -1521,11 +1327,11 @@ CHECKS = {
     # SELECT; on the 400/800 too (the plan's XL3 alone: its $FF bus; the
     # 400/800's $D2 the other way)
     **{f'st-t2-nopokey{x}': ('diag-cart-8mbit.car', m + GO8M + ['--nopokeyat', str(T_HO)] + WALK_NOPOKEY,
-                             [ever(re.escape('TEST 2 NOT TESTED (POKEY)'), 250),
+                             [ever(re.escape('TEST 2 NOT TESTED'), 250),
                               never('TEST 2 fail', 250), never('TEST 2 PASS', 250)])
        for x, m in (('', []), ('-xl', XL3))},
     **{f'st-t5-nopokey{x}': ('diag-cart-8mbit.car', m + GO8M + ['--nopokeyat', str(T_HO)] + WALK_NOPOKEY,
-                             [ever(re.escape('TEST 5 NOT TESTED (POKEY)'), 300)])
+                             [ever(re.escape('TEST 5 NOT TESTED'), 300)])
        for x, m in (('', []), ('-xl', XL3))},
     # timer 4 dead (POKEY there: the keyboard kept, C5): test 6 fails on it,
     # item 8 (BASE asked timer 1 alone: a PASS), every voice and the "hello"
@@ -1546,10 +1352,9 @@ CHECKS = {
     # pressed) a second after, and the run goes on to test 7. The plan's
     # mutant, the stick's ending out: never TEST 2, nor 7
     # (The three-ways plan's Task 3: test 2 ends by START or right, START GTIA's: right here;
-    # no picture: test 2 run and failed, item 2, its keys left: BADMASK+2, $42)
-    **{f'st-t2-ends-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO), '--bss', '0x0800',
-                                                           '--peek', '40-F0'] + GOS,
-                                 [('fn', 400, functools.partial(_ranwith, 400, 2, 0xFF, 2))])
+    # no picture: test 2 run and failed, item 2, its keys left)
+    **{f'st-t2-ends-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO)] + GOS,
+                                 [('fn', 400, functools.partial(_ranwith, 400, 'KEYBOARD', ('UNSEEN',)))])
        for x, m in (('', []), ('-xl', XL3))},
     # re-review R4: POKEY and GTIA out (INOK 4, the sticks alone): tests 4
     # and 5 end (5 NOT TESTED; 4 by its NOIN: left or right is what it
@@ -1567,7 +1372,7 @@ CHECKS = {
     # the PIA bad from the hand-over (A0 at 0: the boot's probe fails,
     # PIABAD): test 4 NOT TESTED (PIA) (BASE read the sticks through it)
     **{f'st-t4-piabad{x}': ('diag-cart-8mbit.car', m + ['--piaa0', '0', '--piaaat', str(T_HO)] + WALK_PIA,
-                            [ever(re.escape('TEST 4 NOT TESTED (PIA)'), 250)])
+                            [ever(re.escape('TEST 4 NOT TESTED'), 250)])
        for x, m in (('', []), ('-xl', XL3))},
     # A test reads another chip's input only while INOK trusts that chip
     # (Task 18's review, I1: each gate below had no check that fails
@@ -1578,11 +1383,10 @@ CHECKS = {
     # jread with no INOK bit 1 look): the 400/800's $D0 reads fire down on
     # every port, items 1-4 stuck. XL3's $FF reads none: a cover there
     # (The three-ways plan's Task 3: no picture, ruling T2c-1: the tests in order, SPACE and
-    # right going on; test 4 run, ports 3 and 4 not stuck, BADMASK+4's bits 2-3: no fire read
+    # right going on; test 4 run, ports 3 and 4 not stuck: no fire read
     # on GTIA's bus, which marks every port; port 1 is stuck if a right is down as it starts)
-    **{f'st-t4-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO), '--bss', '0x0800',
-                                                      '--peek', '40-F0'] + GOS,
-                            [('fn', 300, functools.partial(_ranwith, 300, 4, 0x0C, 0))])
+    **{f'st-t4-nogtia{x}': ('diag-cart-8mbit.car', m + ['--nogtiaat', str(T_HO)] + GOS,
+                            [('fn', 300, functools.partial(_ranwith, 300, 'JOYSTICKS', ('OK', 'PORT1')))])
        for x, m in (('', []), ('-xl', XL3))},
     # ... POKEY out after the hand-over (INOK 6): START to the menu, START
     # runs test 2 (NOT TESTED), START back to the menu (test 3's line),
@@ -1599,12 +1403,12 @@ CHECKS = {
                            'OPTION:168,START:174', 183))},
     # ... the PIA out after the hand-over (INOK 3): a key to the menu, 5 runs
     # test 5, a key to its open-input check, then its live part: row 6
-    # TRIGGERS NOT TESTED (PIA), the paddles' rows (P8 the last), and never a
+    # TRIGGERS NOT TESTED, the paddles' rows (P8 the last), and never a
     # trigger's T (inverse: lower case here) at a row's end. The triggers
     # read on the PIA's bus (mutant Z, t_pad.asm's ptrig with no PTNT look):
     # the 400/800's $D3 reads paddles 1, 2, 5 and 6's down. XL3 a cover ($FF)
     **{f'st-t5-nopia{x}': ('diag-cart-8mbit.car', m + ['--nopiaat', str(T_HO), '--kb', f'{GO8M_KEY},{w}'],
-                           [ever(re.escape('TRIGGERS NOT TESTED (PIA)'), t), ever(r'^ ?\d+\|P8 ', t),
+                           [ever(re.escape('TRIGGERS NOT TESTED'), t), ever(r'^ ?\d+\|P8 ', t),
                             never(r'^ ?\d+\|P[1-8] .*\d [tT]$', t)])
        for x, m, w, t in (('', [], '21:118,1D:124,21:130', 138), ('-xl', XL3, '21:126,1D:132,21:138', 146))},
     # VCOUNT stuck at 0 (no frame clock, no picture): tests 2-6 all run,
@@ -1632,13 +1436,13 @@ CHECKS = {
                              m + ['--vcountstuck', '0', '--kb', '3F:0:999', '--con', 'START:0:999',
                                   '--joy', 'LEFT:0:999,S2LEFT:0:999', '--bss', '0x0800', '--peek', '40-F0'],
                              [('ev', t7, tf - 0.1, AUDC1, 0xA8, 'min', 9),
-                              ('out', 'BADMASK[1..9] $00 $03 $06 $03 $00 $00 $00 $00 $00', tf + 0.4),
+                              ('out', tests_left(KEYBOARD='MORE', CONSOLE='MORE', JOYSTICKS='MORE', PADDLES='OK'), tf + 0.4),
                               suitebss(tf + 0.4, {'MRUN': 0x1F})])
        for x, m, t7, tf in (('', [], 247.7, 272.3), ('-xl', XL3, 256.5, 281.1))},
     # ... and test 7 NOT TESTED (NO PICTURE): not run (MRUN's bit 6 clear),
     # its notice (yellow) and never the charge (BASE: skipped with no
     # picture, it PASSED: the charge). Its line can't be seen with no
-    # picture (the plan's ever('TEST 7 NOT TESTED (NO PICTURE)'): the screen
+    # picture (the plan's ever('TEST 7 NOT TESTED'): the screen
     # is the dead test's to the end), so its sound and the BSS judge it
     **{f'st-t7-nopic{x}': ('diag-cart-8mbit.car',
                            m + ['--vcountstuck', '0'] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
@@ -1706,93 +1510,18 @@ CHECKS = {
                             m + ['--piaa0', '0', '--kb', f'21:{k}:0.2'] + NOPICK,
                             [(T_NP, 'ANTIC OK  GTIA OK  POKEY OK  PIA BAD'),
                              spoken(['pia', 'bad'], k), handed(k, k + 0.5),
-                             (k + 40, 'FOUND: ? (PIA BAD)')])
+                             (k + 40, FOUND48 if t else '#xl/xe#')])
        for t, m, k in (('', XL3, 61.0), ('-800', [], 52.5))},   # (Task 9b: XL3's next round's
 
 
-    # test 1's self-check (the suite's ROM test, after the RAM test) covers
-    # the dead test's program banks too, the chips' bank (test 2's) and test 7's: skbanks(), 0.23 s
-    # a bank (its looks: Task 8's to time again)
-    'self-ok': ('diag-cart-8mbit.car', GO8M, [(72.5, 'DIAG CART  SELF-CHECK OK'),
-                                            (69.5, '!DIAG CART  SELF-CHECK OK')]),
-    # a byte changed in a row's bank, and in the page's last
-    'self-poke': ('diag-cart-8mbit.car', ['--carpoke', f'{DEADBK + 4}:A100=00', *GO8M],
-                  [(72.5, 'DIAG CART  self-check#failed'),
-                   (69.5, '!DIAG CART  self-check#failed')]),
-    'self-poke-top': ('diag-cart-8mbit.car', ['--carpoke', f'{pagebank()}:A000=00', *GO8M],
-                      [(72.5, 'DIAG CART  self-check#failed'),
-                       (69.5, '!DIAG CART  self-check#failed')]),
-    # ... and in the chips' bank (its number from the build, chipbank():
-    # test 2's since BB1, read twice by the count): a byte of its font copy,
-    # $BC08 (character 1's top row: not on the title bar under the GTIA
-    # probe's player 0, columns 13-14, and no code), so only test 1's count
-    # can see it (1c88b5d had no chips' bank: its bank 115 was empty and
-    # not checked)
-    'self-poke-chip': ('diag-cart-8mbit.car', ['--carpoke', f'{chipbank()}:BC08=00', *GO8M],
-                       [(72.5, 'DIAG CART  self-check#failed'),
-                        (69.5, '!DIAG CART  self-check#failed')]),
-    # ... and in test 7's bank (SYSCBK: the flow-first plan's Task 18 moved
-    # test 7 there, out of bank 2; its number from the build, sysbank()): a
-    # byte of its code, $A010; it takes the place in the count of the chips'
-    # bank's second read (test 2's: read in its own place too), so the count
-    # and its time are as before
-    'self-poke-sysc': ('diag-cart-8mbit.car', ['--carpoke', f'{sysbank() or 0}:A010=00', *GO8M],
-                       [(72.5, 'DIAG CART  self-check#failed'),
-                        (69.5, '!DIAG CART  self-check#failed')]),
-    # the bank counter on row 5 while it runs (counter(): whichever looks
-    # catch it, so a frame's change before test 1 changes nothing here)
-    'self-count': ('diag-cart-8mbit.car', GO8M, [counter(None, 81)]),
-    # the cartridge's test 1 on an XL/XE with its BASIC, read with the
-    # cartridge off: the same names and CRC32s as from a tape (rom-builtin),
-    # the lines at the SELFXL s look; and the stack while the readers are in
-    # the bottom of its page (S_LOW)
-    'self-xl': ('diag-cart-8mbit.car', ['--xl', '--basic', '@BASIC', *GO8M],
-                [(SELFXL, 'OS XL/XE   REV 2             $1F9CD270'),
-                 (SELFXL, 'BASIC      REV A             $4BEC4DE2'),
-                 (SELFXL, 'DIAG CART  SELF-CHECK OK'), stack_low(SELFXL),
-                 (SELFXL, '!GAME  '), (SELFXL, 'TEST 1 PASS'),
-                 (SELFXL - 1, '!TEST 1 PASS')]),
-
-    # test 1 on an XE Game System (sim.py's --xegs: its one 32K chip, the
-    # game at $A000 with PORTB bit 6 = 0 and BASIC out): the game is read
-    # after BASIC, the cartridge off, and named by its CRC32; the stack as
-    # in self-xl. The lines at the GAMET s look.
-    'game-xegs': ('diag-cart-8mbit.car', XEGS + GO8M,
-                  [(GAMEX, 'OS XL/XE   REV 4             $1EAF4002'),
-                   (GAMEX, 'DIAG CART  SELF-CHECK OK'),
-                   (GAMEX, 'BASIC      REV C             $7D684184'),
-                   (GAMEX, 'GAME       MISSILE COMMAND   $BDCA01FB'),
-                   (GAMEX, 'TEST 1 PASS'), stack_low(GAMEX),
-                   (GAMEX - 1, '!TEST 1 PASS')]),
-    # the same machine from its parts (--osrom the 16K, --basic, --game)
-    'game-parts': ('diag-cart-8mbit.car',
-                   ['--xegs', '--osrom', '@1EAF4002', '--basic', '@7D684184', '--game', str(XGAME),
-                    *GO8M],
-                   [(GAMET, 'GAME       MISSILE COMMAND   $BDCA01FB'), (GAMET, 'TEST 1 PASS')]),
-    # a byte of the game changed ($B000: $F4 in the chip): UNKNOWN, item 7;
-    # the OS and BASIC still named
-    'game-bad': ('diag-cart-8mbit.car', [*XEGS, '--gamepoke', 'B000=00', *GO8M],
-                 [(GAMET, 'OS XL/XE   REV 4             $1EAF4002'),
-                  (GAMET, 'BASIC      REV C             $7D684184'),
-                  (GAMET, 'GAME       unknown'), (GAMET, '!GAME       MISSILE'),
-                  (GAMET, 'TEST 1 fail, ITEMS 7'), (GAMET, '!TEST 1 PASS')]),
-    # no game ROM: an XL/XE with the XEGS's OS (a rev 4 chip in an 800XL)
-    # says NONE, not a fault; a 16K 600XL (nothing at $A000 but the bus
-    # with BASIC out: no ROM switches in) has no line, as self-xl's 64K XL
-    'game-rev4-xl': ('diag-cart-8mbit.car',
-                     ['--xl', '--osrom', '@1EAF4002', '--basic', '@7D684184', *GO8M],
-                     [(GAMET, 'OS XL/XE   REV 4             $1EAF4002'),
-                      (GAMET, 'GAME       NONE'), (GAMET, 'TEST 1 PASS')]),
-    'game-600xl': ('diag-cart-8mbit.car', ['--xl', '--ram', '0x4000', '--basic', '@BASIC', *GO8M],
-                   [(GAMET, 'BASIC      REV A             $4BEC4DE2'),
-                    (GAMET, '!GAME  '), (GAMET, 'TEST 1 PASS')]),
-    # the same 16K machine with an empty bus that isn't steady (--floatnoise:
-    # every read of it another byte): still no line and no fault. No RAM at
-    # $A000-$BFFF is no XEGS, so the game isn't looked for (R35)
-    'game-600xl-noise': ('diag-cart-8mbit.car',
-                         ['--xl', '--ram', '0x4000', '--basic', '@BASIC', '--floatnoise', *GO8M],
-                         [(GAMET, 'BASIC      REV A             $4BEC4DE2'),
-                          (GAMET, '!GAME  '), (GAMET, 'TEST 1 PASS')]),
+    # test 1's count of the cartridge's banks (t_rom.asm's sk_tab) covers the dead test's program banks,
+    # test 2's with the chips' font copy, and test 7's: a byte of each that no
+    # code reads on a good machine changed (a row's bank, the page's last), and not its bank's CRC32.
+    # (op-suite-rom-cart-* too.) They start in the suite, SPACE at the RAM test's result
+    **{f'self-poke{k}': ('diag-cart-8mbit.car', SUITE + ['--carpoke', f'{suitestart()},{poke}=00', '--kb', '21:18'],
+                         [(62, 'CARTRIDGE  BAD\n'), (62, ' 1|FAULT: CARTRIDGE\n')])
+       for k, poke in (('', f'{DEADBK + 4}:A100'), ('-top', f'{pagebank()}:A000'), ('-chip', f'{chipbank()}:BC08'),
+                       ('-sysc', f'{sysbank()}:A010'))},
 
     # the standalone 8K has no console (it has no room for it)
     'con-std': ('diag-deadtest.car', ['--ram', '0'], [(4, '#dead#test'), ('out', '!serial', 10)]),
@@ -1825,8 +1554,8 @@ OPROWS = {r[0]: int(r[2]) for r in mkrows.sections()['rows'] if 'DEAD' in r[4]} 
 OPRAM = tuple(r[0] for r in mkrows.sections()['rows'] if 'DEAD' in r[4] and r[7] == 'RAM')
 OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[7][0] == '@')
 # A good machine's whole board (OS rev B NTSC; rev 2, BASIC C); what a chip out keeps from being tested
-OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'BASIC': 'NONE'}
-OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'BASIC': 'REVC'}
+OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'BASIC': 'NONE', 'OWN': 'OK'}
+OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'BASIC': 'REVC', 'OWN': 'OK'}
 OPNOPIA = dict.fromkeys(('SELF', 'B4', 'BASIC', 'JOYSTICKS'), 'CANT') | {'PADDLES': 'CANT2'}
 OPNOPOKEY = dict.fromkeys(('KEYBOARD', 'PADDLES', 'SOUND'), 'CANT')
 OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
@@ -1839,8 +1568,9 @@ OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('XL/XE', {'ZP': 'OK', 'STACK': 'OK', 'B1': 'OK'}, 'RAM'), ('XL/XE', OPX, 'RAM'), ('XL/XE', {**OPX, 'B2': 1 << 4}, 'RAM'),
     ('XL/XE', {**OPX, **OPNOPIA}, 'RAM'), ('400/800', {**OP8, 'PIA': 'GONE'}, 'RAM'),
     ('400/800', {**OP8, 'PIA': 'GONE'}, 'T1'), ('400/800', {**OP8, 'OE0': 'UNKNOWN'}, 'T1'), ('XL/XE', {**OPX, **OPNOPIA}, 'T1'),
-    ('XL/XE', {**OPX, 'B2': 1 << 4, 'BASIC': 'CANT2'}, 'T1'),
+    ('XL/XE', {**OPX, 'B2': 1 << 4, 'BASIC': 'CANT2', 'OWN': 'CANT'}, 'T1'),
     ('400/800', {**OP8, 'B2': 1 << 4, 'OWN': 'CANT'}, 'T1'), ('400/800', {**OP8, 'OWN': 'BAD'}, 'T1'),
+    ('XL/XE', {k: v for k, v in OPX.items() if k != 'OWN'}, 'T1'),
     ('XL/XE', OPX, 'T2'), ('XL/XE', OPNOPOKEY, 'T2'), ('XL/XE', OPX, 'T3'), ('XL/XE', {'CONSOLE': 'CANT'}, 'T3'),
     ('400/800', OP8, 'T4'), ('XL/XE', OPNOPIA, 'T4'), ('XL/XE', OPX, 'T5'), ('XL/XE', OPNOPOKEY, 'T5'), ('XL/XE', OPX, 'T6'),
     ('XL/XE', OPNOPOKEY, 'T6'), ('XL/XE', {}, 'T7'), ('XL/XE', {'PICTURE': 'CANT2'}, 'T7'))
@@ -1883,7 +1613,7 @@ def op_page_text(screens, events, out):
     miss += [f'the results, listed: {x!r}' for x in listed if x not in has] + [f'the results, not listed: {x!r}' for x in has if x not in listed]
     for m, good in (('400/800', OP8), ('XL/XE', OPX)):
         rows = mkrows.shown(m, 'MENU')
-        if {r['sym'] for r in rows} != set(good) or len({r['line'] for r in rows} - {0, 1, 22, 23}) != len(rows):
+        if {r['sym'] for r in rows} != set(good) - {'OWN'} or len({r['line'] for r in rows} - {0, 1, 22, 23}) != len(rows):
             miss.append(f"{m}: the menu's rows {[(r['sym'], r['line']) for r in rows]}")
         keys = {line: k for k, line in mkrows.digits(m).items()}
         miss += [f'{m}: the digits {keys}'] * (sorted(keys.values()) != [str(n) for n in range(8)])
@@ -1902,9 +1632,9 @@ def op_page_text(screens, events, out):
                     miss += [f'{m} {screen}: {x!r} names a chip' for x in p if not named and re.search('PIA|POKEY|GTIA|ANTIC', x)]
     red = [k for k, c in t['colours'].items() if 2 <= int(c[1:], 16) >> 4 <= 5]
     miss += [f'red, or near it: {red}'] * (red != ['BAD'])
-    # good RAM is what BASIC's line alone needs: the dead test reads the OS's with none
+    # good RAM is what test 1's lines alone need (the dead test reads the OS's with none; a tape has test 1 alone)
     ram = [r['sym'] for r in t['rows'] if any(sym[:4] == 'CANT' and 'RAM' in x for sym, (_, x, _) in r['results'].items())]
-    miss += [f'lines that need RAM: {ram}'] * (ram != ['BASIC'])
+    miss += [f'lines that need RAM: {ram}'] * (ram != ['OD8', 'OE0', 'OF0', 'XOS', 'SELF', 'BASIC'])
     # the verdict and the keys: two unrelated parts, one part on two rows, bank 1
     for m, res, screen, line, want in (
             ('XL/XE', {}, 'DEAD', 1, ln['TESTING']),
@@ -1912,6 +1642,7 @@ def op_page_text(screens, events, out):
             ('XL/XE', {**OPX, 'B2': 1, 'ANTIC': 'VCOUNT'}, 'DEAD', 1, ln['MANY']),
             ('XL/XE', {**OPX, 'B2': 1, 'ZP': 1}, 'DEAD', 1, ln['FAULT'].format(mkrows.row('ZP')['name'])),
             ('XL/XE', {**OPX, 'PIA': 'UNSTABLE', 'SELF': 'CANT'}, 'DEAD', 1, ln['FAULT'].format('PIA')),
+            ('XL/XE', {**OPX, 'SELF': 'CANT'}, 'DEAD', 1, ln['NOTALL']),
             ('400/800', {**OP8, 'OE0': 'SWAP2', 'OF0': 'SWAP2', 'GTIA': 'PAL'}, 'DEAD', 1, ln['FAULT'].format(mkrows.row('OE0')['name'])),
             *(('400/800', {**OP8, 'OE0': r, 'GTIA': 'PAL'}, 'DEAD', 1, w) for r, w in (
                 ('UNSTABLE', ln['MANY']), ('BIT3', ln['MANY']), ('GONE', ln['MANY']),
@@ -1928,7 +1659,11 @@ def op_page_text(screens, events, out):
             # (the cartridge's own fault first, but only where test 1's find belongs)
             ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE', 'OWN': 'BAD'}, 'MENU', 1, ln['CART']),
             ('XL/XE', {'OWN': 'BAD'}, 'T1', 1, ln['TESTING']), ('XL/XE', {**OPX, 'OWN': 'BAD'}, 'RAM', 1, ln['PASS']),
-            ('XL/XE', {**OPX, 'OWN': 'CANT'}, 'MENU', 1, ln['NOTALL']),
+            ('XL/XE', {**OPX, 'OWN': 'CANT'}, 'MENU', 1, ln['NOTALL']), ('XL/XE', {**OPX, 'OWN': 'CANT'}, 'T1', 1, ln['NOTALL']),
+            # (test 1's last find is its own: every line in and none of that, it is at work, a fault found or not)
+            *((m, {k: v for k, v in {**good, **bad}.items() if k != 'OWN'}, 'T1', at, ln[want]) for m, good, bad in (
+                ('400/800', OP8, {}), ('XL/XE', OPX, {}), ('400/800', OP8, {'OE0': 'UNKNOWN'})) for at, want in ((1, 'TESTING'), (22, 'SKIP'))),
+            ('400/800', OP8, 'T1', 1, ln['PASS']), ('400/800', OP8, 'T1', 22, ln['GO']),
             ('XL/XE', {**OPX, 'SOUND': 'MORE', 'KEYBOARD': 'STUCK'}, 'MENU', 1, ln['FAULT'].format(mkrows.row('KEYBOARD')['name'])),
             ('XL/XE', {**OPX, 'B2': 1, 'BASIC': 'CANT2'}, 'T1', 1, ln['NOTALL'])):
         got = mkrows.page(m, res, screen)[line]
@@ -2096,13 +1831,13 @@ def op_board_asm(screens, events, out):
                     miss += [f'{name} {m} {screen}: {g!r}, not {w!r}' for g, w in zip(got, exp) if g != w]
         verd = {'TESTING': name != 'MENU', 'CART': name in ('MENU', 'T1', 'ALL'), 'MANY': name in ('MENU', 'ALL'), 'FAULT': 1, 'NOTALL': 1, 'PASS': 1}
         miss += [f'{name}: BV_{k}' for k, on in verd.items() if on != (f'BV_{k}' in lab) or on and text(lab[f'BV_{k}']) != t['lines'][k].format('')]
-        if 'BD_PART' in lab:            # (the bits' values are free: the same part, the same bit)
-            got = [(b[lab['BD_PART'] - 0xA000 + 2 * n], b[lab['BD_PART'] - 0xA000 + 2 * n + 1]) for n in range(len(t['rows']))]
+        if 'BD_MENU' in lab:            # (the bits' values are free: the same part, the same bit; the needs' rows: op-suite-menu-rows)
+            got = [(b[at + 1] & 127, b[at + 2]) for at in (lab['BD_MENU'] - 0xA000 + lab['BDLEN'] * n for n in range(len(t['rows'])))]
             same = {(r['part'], g[0]) for r, g in zip(t['rows'], got)}
             if len(same) != len({p for p, _ in same}) or len(same) != len({g for _, g in same}) or ('', 0) not in same or any(
                     g[1] != r['only'] for r, g in zip(t['rows'], got)):
                 miss.append(f'{name}: the parts {got}')
-        miss += [f'{name}: the parts'] * (('BD_PART' in lab) != (name in ('MENU', 'ALL')))
+        miss += [f'{name}: the parts'] * (('BD_MENU' in lab) != (name in ('MENU', 'ALL')))
     return miss[:20]
 
 
@@ -3274,6 +3009,1016 @@ CHECKS.update({'op-row-regs': (None, [], [('fn', 0, op_row_regs)]),
                'op-words-recorded': (None, [], [('fn', 0, op_words_recorded)])})
 
 
+# ---------------------------------------------------------------------------
+# The suite's board (the suite's plan, Task S2): op-suite-*. Its printer, board.asm, over screen.asm
+# (build.py's rowproof: suite-<screen>, at $4000) runs with a real bank's waits, on the 6502 with
+# ANTIC's cycles (cycles.py) where the colours or the lengths are judged.
+
+class SuiteRun:
+    """Bank img of the cartridge at $A000 and board screen's proof at $4000, all RAM; exact: ANTIC
+    on the bus; screen None: the bank alone. log: (scan line, cycle, register, value) of COLPF2's, AUDC1's and CONSOL's writes."""
+    BACK = 0x0600                           # (where a call returns to)
+
+    def __init__(self, machine, screen='MENU', img='sysa', exact=False):
+        import sim
+        run = self
+
+        class Machine(sim.Atari):
+            def __setitem__(self, a, v):
+                if a in (0xD018, 0xD201, 0xD01F):
+                    an = run.antic
+                    run.log.append((an.lines, an.x, a, v) if an else (0, 0, a, v))
+                sim.Atari.__setitem__(self, a, v)
+        self.log, self.antic, xl = [], None, machine == 'XL/XE'
+        hw = self.hw = Machine(0xC000, None, False, xl, False, [])
+        self.lab = {p[2]: int(p[1], 16) for f in [f'cart8m-{img}.lab'] + [f'rowproof/suite-{screen}.lab'] * bool(screen)
+                    for p in map(str.split, lines_of(BUILD / f)) if len(p) == 3}
+        for at, f in [(0xA000, f'cart8m-{img}.bin')] + [(0x4000, f'rowproof/suite-{screen}.bin')] * bool(screen):
+            b = (BUILD / f).read_bytes()
+            hw.ram[at:at + len(b)] = b
+        if exact:
+            import cycles
+            hw.cycle_sink = lambda c: None
+            self.antic = cycles.Antic(hw, 'xl' if xl else 'ras')
+            self.mpu = cycles.CycleMPU(memory=hw, antic=self.antic)
+        else:
+            from py65.devices.mpu6502 import MPU
+            self.mpu = MPU(memory=hw)
+        hw.mpu = self.mpu
+        self.put(SCRPG=0x30, DISPOK=1, VIDEOOK=1, MACHINE=xl, STACKOK=1, INOK=0)
+
+    def put(self, **kw):
+        for k, v in kw.items():
+            self.hw.ram[self.lab[k]] = int(v)
+
+    def call(self, name, a=0, x=0, y=0, vec=None, most=4_000_000):
+        """The routine to its RTS (vec: its JMP (vec))."""
+        m, back = self.mpu, self.BACK
+        m.a, m.x, m.y, m.sp, m.pc, m.p = a & 255, x & 255, y & 255, 0xFD, self.lab[name], m.p & ~8 | 4
+        self.hw.ram[0x1FE:0x200] = bytes(((back - 1) & 255, back - 1 >> 8))
+        if vec:
+            self.hw.ram[self.lab[vec]:self.lab[vec] + 2] = bytes((back & 255, back >> 8))
+        n = 0
+        while m.pc != back:
+            m.step()
+            n += 1
+            if n > most:
+                raise RuntimeError(f'{name}: no end')
+
+    def page(self):
+        ram = self.hw.ram
+        text = {self.lab['ARB'] + 3: '>', self.lab['ARB'] + 2: '<'}
+        return [''.join(text.get(c, chr((c & 127) + 32)) for c in ram[0x3000 + 40 * r:0x3028 + 40 * r]).rstrip() for r in range(24)]
+
+    def draw(self, screen, res):
+        """The page with results res, as the suite will draw it; the 24 lines wanted, their colours."""
+        machine, lab, t = '400/800 XL/XE'.split()[self.hw.xl], self.lab, mkrows.table()
+        self.call('BPAGE', lab[f'BS_{screen}'])
+        want, cols = mkrows.page(machine, res and {'OWN': 'OK', **res}, screen), [0] * 24
+        for r in mkrows.shown(machine, screen):
+            if r['sym'] in res:
+                sym = str(res[r['sym']])
+                num = r['results'][sym][0]
+                self.put(MTMP=int(sym) if sym.isdigit() else 0)
+                self.call('BLINE', num, lab[f"BD_{r['sym']}"])
+                cols[r['line']] = op_colour(num)
+        kind = next((k for k in ('CART', 'MANY', 'FAULT', 'NOTALL', 'PASS') if want[1] and want[1].startswith(t['lines'][k].format(''))), None)
+        if kind:
+            num = {'PASS': 0, 'NOTALL': mkrows.NONE}.get(kind, mkrows.BAD)
+            self.call('BVERD', lab[f'BV_{kind}'], num, lab[f'BV_{kind}'] >> 8)
+            cols[1] = op_colour(num)
+            if kind == 'FAULT':
+                at, name = 0x3028 + len(t['lines']['FAULT'].format('')), want[1][len(t['lines']['FAULT'].format('')):]
+                self.hw.ram[at:at + len(name)] = bytes(ord(c) - 32 for c in name)
+                if self.hw.ram[lab['CUR']] | self.hw.ram[lab['CUR'] + 1] << 8 != at:
+                    want[1] = 'CUR not at the name'
+        if len(res) == len(mkrows.shown(machine, screen)):
+            self.call('BKEYS', lab['BK_DONE'])
+        return want, cols
+
+
+def op_suite_text(screens, events, out):
+    """Every screen as board.asm draws it: at work, and with every result of every row: the page is
+    mkrows.page()'s, letter for letter; each line's colour in ROWCOL its result's, no other line's."""
+    miss = []
+    for machine, good in (('400/800', OP8), ('XL/XE', OPX)):
+        for screen in (k for k in mkrows.table()['screens'] if k != 'DEAD'):
+            r = SuiteRun(machine, screen)
+            rows = mkrows.shown(machine, screen)
+            all_ok = {x['sym']: good[x['sym']] for x in rows if x['sym'] in good} | {x['sym']: 'OK' for x in rows if x['sym'] not in good}
+            runs = [{}, all_ok] + [{**all_ok, x['sym']: sym} for x in rows for sym in x['results']
+                                   if machine in x['cant'].get(sym, machine) and not (sym.isdigit() and int(sym) % 37 and int(sym) & int(sym) - 1)]
+            for res in runs:
+                want, cols = r.draw(screen, res)
+                got, at = r.page(), r.lab['ROWCOL']
+                miss += [f'{machine} {screen} {res if len(res) < 2 else ""}: {g!r}, not {w!r}' for g, w in zip(got, want) if g != w.rstrip()]
+                if list(r.hw.ram[at:at + 25]) != cols + [0]:
+                    miss.append(f'{machine} {screen}: ROWCOL {r.hw.ram[at:at + 25].hex()}, not {bytes(cols).hex()}')
+                if len(miss) > 12:
+                    return miss
+    return miss
+
+
+def op_suite_rows(screens, events, out):
+    """The colours on the picture: the menu's 24 lines, each row OK, neither and BAD in turn, in
+    each wait of the suite (delay, vsync, waitrel with START held, hold: a result left alone for 6 s, the pews
+    as a stuck control is dropped), the 6502 with ANTIC's cycles, NTSC and PAL (312 lines): the background of
+    every scan line of every row is its result's, black where none: every look at the keys comes below the rows.
+    (Not a tone's ends: a line or a few there, one frame, can have the colour of the row above; a pew's step one
+    line.) hold's tenth of a second is six frames, PAL five."""
+    import cycles
+    try:
+        return [m for n in (262, 312) for m in _suite_rows(cycles, n)]
+    finally:
+        cycles.LINES = 262
+
+
+def _suite_rows(cycles, tv):
+    cycles.LINES, miss = tv, []
+    for machine in ('400/800', 'XL/XE'):
+        for turn in range(3):
+            r = SuiteRun(machine, img='menu', exact=True)
+            res = {}
+            for i, x in enumerate(mkrows.shown(machine, 'MENU')):
+                kinds = [[s for s, v in x['results'].items() if lo <= v[0] < hi and machine in x['cant'].get(s, machine)]
+                         for lo, hi in ((0, mkrows.NONE), (mkrows.NONE, mkrows.BAD), (mkrows.BAD, 128))]
+                if kinds[(i + turn) % 3]:
+                    res[x['sym']] = kinds[(i + turn) % 3][0]
+            _, cols = r.draw('MENU', res)
+            r.put(INOK=7)
+            for wait in ('DELAY', 'VSYNC', 'WAITREL', 'HOLD', 'PEW'):
+                r.log.clear()
+                r.hw.presses = [(0, 1 << 40, 'CON', 1)] if wait == 'WAITREL' else []
+                first = r.antic.lines
+                if wait == 'DELAY':
+                    r.call(wait, vec='RET2', y=6)
+                elif wait == 'HOLD':
+                    r.put(RCNT=60, HARMED=1, SLATCH=0)
+                    r.hw.active = lambda k: []
+                    r.call(wait, vec='RET1')
+                    n, m = (r.antic.lines - first) / tv, 60 * (6 if tv == 262 else 5)
+                    miss += [f'{tv} {machine} {turn} HOLD: {n:.1f} frames, not {m}'] * (abs(n - m) > 2)
+                elif wait == 'VSYNC':
+                    for _ in range(6):
+                        r.call(wait)
+                elif wait == 'PEW':
+                    r.call(wait)
+                else:
+                    end = first + 6 * tv
+                    r.hw.active = lambda k, a=r.hw.active: a(k) if r.antic.lines < end else []
+                    r.call(wait)
+                log, last, i, v, bad = r.log, r.antic.lines, 0, None, {}
+                for ln in range(first, last):
+                    while i < len(log) and log[i][:2] <= (ln, 22):      # (the first character shows from cycle 24)
+                        if log[i][2] == 0xD018:
+                            v = log[i][3]
+                        i += 1
+                    row = (ln % tv - 32) // 8
+                    if first + tv <= ln < last - tv and 0 <= row < 24 and v != cols[row]:
+                        bad.setdefault(row, []).append((ln % tv, v))
+                bad = {k: b[0] for k, b in bad.items() if len(b) > (wait == 'PEW')}
+                miss += [f'{tv} {machine} {turn} {wait}: row {k} at line {n}: {c}, not {cols[k]:02X}' for k, (n, c) in bad.items()]
+    return miss[:20]
+
+
+def op_suite_tones(screens, events, out):
+    """delay keeps the tones' lengths: a long, a short and the lowest kind of bank 0's and 1's table, the text screen on and
+    off, its note and its quiet within 1% and 3 lines of their 256-line units, the speaker a flip
+    each 8 lines. The waits in milliseconds (WAITMS): hold's 20 tenths of a second before low RAM passes (98 ms each; after, six
+    frames: op-suite-rows), test 2's click 30 ms.
+    A tap in a note with no picture, ANTIC's VCOUNT standing still: kept (SLATCH). waitrel's
+    time-out: 6 to 11 s, with the text screen and, by the CPU's cycles, with no ANTIC; and with nothing
+    held it ends within 0.1 s and drops nothing, VCOUNT stuck in the middle of a run too."""
+    miss = []
+    for img in ('ram', 'sysa'):
+        for dma in (0, 1):
+            r = SuiteRun('400/800', None, img, True)
+            r.call('SCR_ON')
+            r.hw[0xD400] = 0x22 * dma
+            ram, lab = r.hw.ram, r.lab
+            r.antic._dmactl(0x22 * dma)
+            for k in (0, 7, 10):
+                a, (n, q) = r.antic.lines, (ram[lab[t] + k] for t in ('TT_LEN', 'TT_GAP'))
+                r.log.clear()
+                r.call('TONE', x=k, vec='RET1')
+                on, off = (next(ln for ln, _, reg, v in r.log if reg == 0xD201 and v == w) for w in (0xA8, 0xA0))
+                flips = sum(reg == 0xD01F and ln < off for ln, _, reg, _ in r.log)
+                for what, got, lines in (('note', off - on, 256 * n), ('quiet', r.antic.lines - off, 256 * q)):
+                    if abs(got - lines) > lines / 100 + 3:
+                        miss.append(f'{img} dma {dma} kind {k}: its {what} {got} lines, not {lines}')
+                if abs(flips - 32 * n) > n + 2:
+                    miss.append(f'{img} dma {dma} kind {k}: {flips} flips, not {32 * n}')
+    for img, name, ms, kw in (('sysa', 'HOLD', 1960, dict(vec='RET1')), ('syskb', 'CLICK', 30, {})):
+        r = SuiteRun('400/800', None, img, True)
+        r.put(STACKOK=0, RCNT=20)
+        a = r.antic.lines
+        try:
+            r.call(name, most=400_000, **kw)
+        except RuntimeError as e:
+            miss.append(str(e))
+            continue
+        got, lines = r.antic.lines - a, ms * 15.734
+        miss += [f'{name}: {got} lines, not {lines:.0f}'] * (abs(got - lines) > lines / 50 + 3)
+
+    def still(vc):
+        """Bank 1 with no ANTIC: VCOUNT vc for good, no wait at WSYNC; START down."""
+        r = SuiteRun('400/800', None, 'sysa')
+        r.call('SCR_ON')
+        r.put(DISPOK=0, INOK=7)
+        had = type(r.hw)
+        r.hw.__class__ = type('Still', (had,), {'__getitem__': lambda s, a: vc if a == 0xD40B else had.__getitem__(s, a)})
+        r.hw.presses = [(0, 1 << 40, 'CON', 1)]
+        return r
+    n = labels_of(BUILD / 'cart8m-sysa.lab')['WR_N']
+    for vc in (0, 200):
+        r = still(vc)
+        r.call('DELAY', y=4, vec='RET2')
+        miss += [f'VCOUNT {vc}: START down in a note, not seen'] * (not r.hw.ram[r.lab['SLATCH']] & 1)
+    for vc in (0, 100, 200):
+        r = still(vc)
+        r.hw.presses = []
+        r.put(DISPOK=1, INB=1)
+        r.call('WAITREL')
+        s = r.mpu.processorCycles / 1.79e6
+        miss += [f'VCOUNT {vc}, nothing held: waitrel {s:.1f} s, INOK {r.hw.ram[r.lab["INOK"]]:02X}'] * (s > 0.1 or r.hw.ram[r.lab['INOK']] != 7)
+    for what, unit in (('text screen', 15734), ('no ANTIC', 1.79e6)):
+        t = []
+        for k in (2, 6):
+            if unit == 15734:
+                r = SuiteRun('400/800', None, 'sysa', True)
+                r.call('SCR_ON')
+                r.antic._dmactl(0x22)
+                r.put(INOK=7)
+                r.hw.presses = [(0, 1 << 40, 'CON', 1)]
+                at = lambda r=r: r.antic.lines
+            else:
+                r = still(200)
+                r.hw.noantic = True             # (WSYNC holds nothing)
+                at = lambda r=r: r.mpu.processorCycles
+            r.put(AUTON=n - k)
+            a = at()
+            r.call('WAITREL')
+            t.append(at() - a)
+        s = (t[1] - t[0]) / 4 * n / unit
+        miss += [f'waitrel, {what}: {s:.1f} s, not 6 to 11'] * (not 6 <= s <= 11)
+    return miss[:20]
+
+
+def op_suite_colours(screens, events, out):
+    """No program of the suite writes hue 2 to 5 (orange, red, magenta) to a colour register but a
+    fault's red, $34, and its flash, $38: every immediate stored to $D012-$D01A, the OS's shadows
+    ($02C0-$02C8) or HOLDC, and the tone table's. (Test 7's own pictures are drawn from tables.)
+    It sees a load right before its store and no other: not a colour from any other table, nor a
+    fault's red where there is no fault (op-suite-work: the border's, in a good run)."""
+    import build
+    miss = []
+    for name in build.CODEIMGS:
+        for lst in sorted(BUILD.glob(f'{name}.*lst')):
+            code, lab = '', {p[2]: int(p[1], 16) for p in map(str.split, lines_of(lst.with_suffix('.lab'))) if len(p) == 3}
+            b = lst.with_suffix('.bin').read_bytes()
+            hold = lab.get('HOLDC', 0)
+            regs = {*range(0xD012, 0xD01B), *range(0x2C0, 0x2C9), hold}
+            for i in range(len(b) - 4):
+                if b[i] in (0xA9, 0xA2, 0xA0) and b[i + 2] == {0xA9: 0x8D, 0xA2: 0x8E, 0xA0: 0x8C}[b[i]] and b[i + 3] | b[i + 4] << 8 in regs \
+                        and 2 <= b[i + 1] >> 4 <= 5 and b[i + 1] not in (0x34, 0x38):
+                    miss.append(f'{lst.stem}: ${b[i + 1]:02X} to ${b[i + 3] | b[i + 4] << 8:04X}')
+            if 'TT_COL' in lab and 'TT_LEN' in lab:
+                m = re.search(r'(?m)^\s*\d+\s+' + f"{lab['TT_COL']:04X}" + r'((?: [0-9A-F]{2})+)', lst.read_text(encoding='latin-1'))
+                miss += [f'{lst.stem}: the tone table: {v}' for v in (m[1].split() if m else ['not found']) if v[0] in '2345' and v not in ('34', '38')]
+    return miss[:20]
+
+
+def op_suite_work(t0, last, screens, events, out):
+    """The border of a good machine's suite, from t0 s to the end, or to test 7's pictures: at work $84, a pass green, the
+    menu and a flash's gap black, nothing else; and it was at work, and the run got to last, a line
+    of its last screen (a program that hangs is blue for ever)."""
+    t1 = min((t for t, s in screens.items() if '#7#' in s), default=1e9)
+    seen = {v for ln, r, v in events if r == 0xD01A and t0 * LPS <= ln < (t1 - 1) * LPS}
+    return [f'the border: {", ".join(f"${v:02X}" for v in sorted(seen))}'] * (not 0x84 in seen or bool(seen - {0x84, 0xC8, 0xCC, 0x00})) \
+        + [f'never at {last!r}'] * (not any(re.search(last, t, re.M) for t in screens.values()))
+
+
+def op_suite_page(machine, screens, events, out):
+    """Every screen of the suite: its title row ends with the machine; no FOUND line, no CHAR ROM
+    line, and no chip named but on the menu."""
+    miss, n = [], 0
+    for t, sc in screens.items():
+        rows = [ln for ln in sc.splitlines() if re.match(r'[ \d]\d\|', ln)]
+        if not rows or not re.match(r' 0\|#[^A-Z ~]{29}', rows[0]):
+            continue                    # (the dead test, no screen, a page being drawn, test 7's own pictures)
+        n += 1
+        if rows[0][3:].ljust(40, '#')[31:].strip('#') != machine.lower():
+            miss.append(f'{t} s: {rows[0]!r}: no {machine}')
+        miss += [f'{t} s: {ln!r}' for ln in rows if re.search(r'FOUND: |CHAR ROM|(PIA|GTIA|POKEY|ANTIC) BAD|DEAD TEST|\((PIA|GTIA|POKEY)\)', ln, re.I)]
+    return miss[:8] + ['no screen of the suite'] * (n < 5)
+
+
+def op_suite_rowcol(labs, screens, events, out):
+    """The write log (sim.py --ramlog 03C4-03E0): after the start only screen.asm's scr_on, board.asm
+    and the tests that put a byte's old value back (low RAM's march) write ROWCOL's 25 bytes and the
+    two after; and scr_on did. labs: {bank: its .lab}."""
+    miss, cleared = [], False
+    for m in re.finditer(r'(?m)^ram write: (-?\d+) ([0-9A-F]{4}) (\d+)$', out):
+        bank, pc = int(m[1]), int(m[2], 16)
+        where = [n for f in labs.get(bank, ()) for n, d in ROWCOL_OK.items() if labels_of(BUILD / f).get(n, -9) + d == pc]
+        cleared |= 'SO_RC' in where
+        if not where:
+            miss.append(f'bank {bank} ${pc:04X}: {m[3]} writes')
+    return miss[:12] + ['scr_on never cleared it'] * (not cleared)
+
+
+# (label: its store's offset. scr_on's clear; low RAM's march, boot.asm, and its putting the byte back;
+# board.asm's three: bpage's clear, the verdict's, a line's)
+ROWCOL_OK = {'SO_RC': 0, 'LR_PAT': 3, 'LR_OK': 6, 'BPAGE': 5, 'BP_T': 0, 'BL_O': 1}
+
+
+CARTLABS = {0: ('cart8m-ram.lab', 'cart8m-ram.s2.lab'), 1: ('cart8m-sysa.lab',), 2: ('cart8m-sysb.lab',),
+            97: ('cart8m-syskb.lab',), 102: ('cart8m-sysc.lab',), 103: ('cart8m-menu.lab',)}
+CHECKS.update({
+    'op-suite-text': (None, [], [('fn', 0, op_suite_text)]),
+    'op-suite-rows': (None, [], [('fn', 0, op_suite_rows)]),
+    'op-suite-tones': (None, [], [('fn', 0, op_suite_tones)]),
+    'op-suite-colours': (None, [], [('fn', 0, op_suite_colours)]),
+    **{f'op-suite-work{x}': ('diag-cart-8mbit.car', m + SUITE + ['--auto', '--ramlog', '03C4-03E0', '--kb', '2B:145,2B:155'],     # (Y: --auto can't read page 2's question)
+                             [('fn', 170, functools.partial(op_suite_work, 1, '^ 1.PASS')),
+                              ('fn', 170, functools.partial(op_suite_page, 'XL/XE' if x else '400/800')),
+                              ('fn', 170, functools.partial(op_suite_rowcol, CARTLABS))])
+       for x, m in (('', []), ('-xl', XL3))},
+    **{f'op-suite-work-{k}': (f, m + ['--auto', '--ramlog', '03C4-03E0'],
+                              [('fn', t, functools.partial(op_suite_work, 0, last)),
+                               ('fn', t, functools.partial(op_suite_rowcol, {-1: labs}))])
+       for k, f, m, t, last, labs in (('16k', 'diag-16k-01-ram.cas', [], 60, '^23.T/SELECT', ('diag-16k-01-ram.lab', 'diag-16k-01-ram.s2.lab')),
+                                ('8k', 'diag-8k-04-ports.cas', [], 130, 'TEST 5 PASS', ('diag-8k-04-ports.lab', 'diag-8k-04-ports.p1.lab')),
+                                ('32k', 'diag-32k-xl-xe.cas', XL3, 110, '^ 0.#7#video', ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.sys.lab')))}})
+
+
+# The machine and the chips' results in the suite (the suite's plan, Task S3).
+PIAWRITE = re.compile(r'^pia write: bank (\d+|off) \$([0-9A-F]{4}) \$([0-9A-F]{4}): (\d+), '
+                      r'seconds ([\d,]*)$', re.M)      # (sim.py --pialog's lines)
+
+
+def op_suite_mach(xl, labs, screens, events, out):
+    """MACHINE (BSS $23, the check's --peek 23-23) is the machine's with a bad PIA; and $D301 is
+    written by the PIA's own probe alone, P_PIAF (sim.py --pialog), on every bank: labs, as
+    op_suite_rowcol's."""
+    m, miss, probe = re.search(r'(?m)^BSS \$\w+ \+23: (\w\w)', out), [], 0
+    if not m or bool(int(m[1], 16)) != xl:
+        miss.append(f'MACHINE {m and m[1]}: not {"XL/XE" if xl else "400/800"}')
+    for b, pc, reg, n, secs in PIAWRITE.findall(out):
+        if reg != 'D301':
+            continue
+        at = [x for f in labs.get(int(b) if b.isdigit() else -1, ()) for x in site_of(code_labels(labels_of(BUILD / f)), int(pc, 16))]
+        if any('P_PIAF' in x for x in at):
+            probe += 1
+        else:
+            miss.append(f'bank {b} ${pc} ({", ".join(at)}) wrote $D301, {n} times, seconds {secs}')
+    return miss[:8]
+
+
+def dtres(**kw):
+    """DTRES's 16 bytes as sim.py's --dtres takes them: every row OK but kw's, by their results' names, or a number."""
+    rows = {r['sym']: r for r in mkrows.table()['rows']}
+    b = bytearray(16)
+    for k, v in kw.items():
+        b[list(OPROWS).index(k)] = v if isinstance(v, int) else rows[k]['results'][v][0]
+    return b.hex()
+
+
+DTROW = {'PIA': 0, 'ANTIC': 11, 'GTIA': 12, 'POKEY': 13}        # (rows.txt's order: op-suite-dtnums)
+
+
+def op_suite_dtres(want, screens, events, out):
+    """DTRES at the end (the check's --bss 0x0340 --peek 0-D): the four chips' numbers are want's
+    ({chip: its result's name}, OK the rest)."""
+    m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
+    if not m:
+        return ['no peek of $0340']
+    got, exp = bytes.fromhex(m[1]), bytes.fromhex(dtres(**want))
+    return [f'{k}: {got[i]}, not {exp[i]} ({want.get(k, "OK")})' for k, i in DTROW.items() if got[i] != exp[i]]
+
+
+def op_suite_piabad(screens, events, out):
+    """chipchk with the PIA bad at bank 0's boot alone (PIABAD 1, a PIA that answers now): DTRES's row
+    turns BAD (REGISTERS); found bad here alone: PIABAD turns 1 too."""
+    miss, want = [], bytes.fromhex(dtres(PIA='REGS'))[0]
+    for was, pia in ((1, True), (0, False), (0, True)):
+        r = SuiteRun('XL/XE', None, 'syskb')
+        r.put(PIABAD=was)
+        r.hw.nopia = not pia
+        r.hw.ram[0x340:0x350] = bytes(16)
+        r.call('CHIPCHK')
+        got = r.hw.ram[0x340], r.hw.ram[r.lab['PIABAD']]
+        exp = (want, 1) if was or not pia else (0, 0)
+        if got != exp:
+            miss.append(f'PIABAD {was}, the PIA {"answers" if pia else "out"}: DTRES {got[0]}, PIABAD {got[1]}, not {exp}')
+    return miss
+
+
+def op_suite_dtnums(screens, events, out):
+    """vars.asm's DT_* numbers are rows.txt's: the rows' places (build/rows.asm's ROW_*) and the
+    results' (its RS_*)."""
+    asm = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^(\w+)\s*= (\d+)\b', '\n'.join(lines_of(BUILD / 'rows.asm')))}
+    var = '\n'.join(lines_of(carttest.ROOT / 'src' / 'common' / 'vars.asm'))
+    row = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^DT_(\w+)\s*= DTRES\+(\d+)', var)}
+    num = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^DR_(\w+)\s*= (\d+)', var)}
+    return [f'DT_{k}: {row.get(k)}, not {asm["ROW_" + k]}' for k in DTROW if row.get(k) != asm['ROW_' + k]] + \
+        [f'DR_{k}: {v}, not {asm.get("RS_" + k)}' for k, v in num.items() if v != asm.get('RS_' + k)] + \
+        ['no DR_*'] * (not num)
+
+
+PIAOUT = {'none': ['--nopia'], 'dead': ['--piadead'], 'a0-0': ['--piaa0', '0'], 'a0-1': ['--piaa0', '1'],
+          'a1-0': ['--piaa1', '0'], 'a1-1': ['--piaa1', '1']}
+T32LABS = {-1: ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.sys.lab')}
+DTPEEK = ['--bss', '0x0340', '--peek', '0-D']
+CHECKS.update({
+    'op-suite-dtnums': (None, [], [('fn', 0, op_suite_dtnums)]),
+    'op-suite-piabad': (None, [], [('fn', 0, op_suite_piabad)]),
+    # the PIA out every way, from power-on: the cartridge's suite and the 32K tape
+    **{f'op-suite-mach-{i}-{x}-{p}': (f, m + start + ['--auto', '--pialog', '--bss', bss, '--peek', '23-23'] + opt,
+                                      [('fn', t, functools.partial(op_suite_page, 'XL/XE' if x == 'xl' else '400/800')),
+                                       ('fn', t, functools.partial(op_suite_mach, x == 'xl', labs))]
+                                      + [carttest.pb_safe(0, t)] * (x == 'xl'))
+       for i, f, start, bss, labs, t in (('cart', 'diag-cart-8mbit.car', SUITE, '0x0800', CARTLABS, 110),
+                                         ('tape', 'diag-32k-xl-xe.cas', [], hex(carttest.imgbss('diag-32k-xl-xe')), T32LABS, 90))
+       for x, m in (('xl', XL3), ('800', [])) for p, opt in PIAOUT.items()},
+    # what a tape's boot leaves in DTRES, each chip bad (its 8K start part's too)
+    **{f'op-suite-dtres-{i}-{k}': (f, DTPEEK + opt, [('fn', 12, functools.partial(op_suite_dtres, want))])
+       for i, f in (('32k', 'diag-32k-xl-xe.cas'), ('8k', 'diag-8k-04-ports.cas'))
+       for k, opt, want in (('good', [], {}), ('pia', ['--piaa0', '0'], {'PIA': 'REGS'}), ('nopia', ['--nopia'], {'PIA': 'REGS'}),
+                            ('antic', ['--vcountstuck', '0'], {'ANTIC': 'VCOUNT'}), ('gtia', ['--nogtia'], {'GTIA': 'GONE'}),
+                            ('pokey', ['--pokeyt2dead'], {'POKEY': 'P04'}))},
+    # the cartridge: the dead test's numbers stay, and the suite's probe turns an OK into BAD, nothing else
+    **{f'op-suite-dtres-cart-{k}': ('diag-cart-8mbit.car', DTPEEK + SUITE + ['--dtres', dtres(**given)] + opt,
+                                    [('fn', 40, functools.partial(op_suite_dtres, want))])
+       for k, given, opt, want in (
+           ('good', {}, [], {}),
+           ('cant', {'PIA': 28}, ['--piaa0', '0'], {'PIA': 28}),       # (a CAN'T TEST stays one)
+           ('kept', {'PIA': 'SELECT', 'GTIA': 'PAL', 'POKEY': 'P06', 'ANTIC': 'VCOUNT'}, ['--piaa0', '0'],
+            {'PIA': 'SELECT', 'GTIA': 'PAL', 'POKEY': 'P06', 'ANTIC': 'VCOUNT'}),
+           ('pia', {}, ['--piaa0', '0'], {'PIA': 'REGS'}), ('antic', {}, ['--vcountstuck', '0'], {'ANTIC': 'VCOUNT'}),
+           ('gtia', {}, ['--gtiadead'], {'GTIA': 'COLL'}), ('random', {}, ['--pokeydead'], {'POKEY': 'P01'}),
+           ('nopokey', {}, ['--nopokey'], {'POKEY': 'GONE'}), ('timer4', {}, ['--pokeyt4dead'], {'POKEY': 'P08'}))},
+    # the dead test's four BAD, all named on the menu, on no test's page
+    'op-suite-badchips': ('diag-cart-8mbit.car', SUITE + ['--dtres', dtres(PIA='SELECT', GTIA='PAL', POKEY='P06', ANTIC='VCOUNT'), '--auto', '--kb', '2B:145,2B:155'],
+                          [('fn', 170, functools.partial(op_suite_page, '400/800')), (170, ' 1|MANY FAULTS: CHECK THE POWER SUPPLY\n'),
+                           (170, 'TEST 4 NOT TESTED'), (170, '!TEST 4 PASS')])})
+
+
+# The suite's RAM test on the board (the suite's plan, Task S4): one page, running and finished.
+RAMROWS = {r['sym']: r['line'] for r in mkrows.shown('XL/XE', 'RAM')} if (BUILD / 'rows.json').exists() else {}
+
+
+def board_looks(title, screens):
+    """[(t, its 24 rows as mkrows.page() writes them, the font's arrows as > and <)]: every look from the screen's
+    first to the next screen's title or the end, the page there or not. The last run of it, if there are more."""
+    seen, on = [], False
+    for t, sc in sorted(screens.items()):
+        rows = {int(m[1]): m[2].rstrip() for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
+        p = [re.sub(r'(START/)[\]~]=', r'\1>=', re.sub(r'(SELECT/)[\[~]=', r'\1<=', rows.get(n, ''))) for n in range(24)]
+        if p[0]:
+            seen, on = seen if on else [] if p[0].startswith(title) else seen, p[0].startswith(title)
+        if on:
+            seen.append((t, p))
+    return seen
+
+
+def board_still(seen, done, late=()):
+    """The page holds still: every look of board_looks' has it, with TESTING or the verdict, never a blank line 1; at work
+    one line in one look may be blank (its own redraw), no more in the whole run (late: lines not there from the start, the finished
+    page's keys, 23, too: blank till first seen); from the verdict on every look is done, the finished page."""
+    miss, up, blank, over = [], set(range(23)) - {*late}, [], False
+    for i, (t, p) in enumerate(seen):
+        over |= p[1] == done[1]
+        if p[0] != done[0] or p[1] not in ('TESTING', done[1]):
+            miss.append(f'{t} s, no page: {p[0]!r}, {p[1]!r}')
+        elif over:
+            miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done)) if g != w]
+        else:
+            blank += [f'{t} s, line {n} blank' for n in sorted(up) if i and done[n] and not p[n]]
+        up |= {n for n in range(24) if p[n]}
+    return miss + blank * (len(blank) > 1)
+
+
+def op_suite_ram(machine, res, own, screens, events, out):
+    """Every look at the RAM test, from its first to its last, is mkrows.page()'s with the rows done so far
+    (res: {row: result}, all of them at the end), a row done staying done, letter for letter, but for its own drawing: own['HELD'] on row 21 at work and
+    own, {line: text}, at the end. It was seen at work before BANK 1 was done, half way, and finished. The border is $84 while
+    it works, then the verdict's: green, red or yellow; ROWCOL at the end has each row's colour (--peek 0-18 of it)."""
+    phases, work, end, had = set(), [], None, set()
+    full = mkrows.page(machine, res, 'RAM')
+    seen = board_looks('RAM TEST', screens)
+    miss = board_still(seen, [own.get(n, w.rstrip()) for n, w in enumerate(full)], [n for n in own if n != 'HELD'])
+    for t, rows in seen:
+        if rows[1] != 'TESTING':
+            end = end or (t, rows[1])
+            continue
+        done = {k: res[k] for k, ln in RAMROWS.items() if len(rows[ln]) > 11}
+        want = [w.rstrip() for w in mkrows.page(machine, done, 'RAM')]
+        work.append(t)
+        phases.add('start' if 'B1' not in done else 'half way')
+        if 'half way' in phases or rows[21]:                # (drawn right after the page)
+            want[21] = own.get('HELD', '')
+        miss += [f'{t} s, row {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(rows, want)) if g != w]
+        miss += [f'{t} s: gone again: {k}' for k in sorted(had - done.keys())]
+        had |= done.keys()
+    miss += [f'never seen: {k}' for k in ('start', 'half way') if k not in phases] + ['never finished'] * (not end)
+    if not work or not end:
+        return miss[:12]
+    seen = {v for ln, r, v in events if r == 0xD01A and work[0] * LPS <= ln < work[-1] * LPS}
+    miss += [f'at work the border: ${v:02X}' for v in sorted(seen - {0x84})]
+    want = {'PASS': 0xC8, 'NOT ALL TESTED': 0x1C}.get(full[1], 0x34)
+    after = {v for ln, r, v in events if r == 0xD01A and work[-1] * LPS < ln < (end[0] + 12) * LPS} - {0x84, 0}
+    miss += [f'finished: the border {", ".join(f"${v:02X}" for v in sorted(after))}, not ${want:02X}'] * (after - {want, want + 4} != set() or want not in after)
+    rows = {r['line']: op_colour(r['results'][str(res[r['sym']])][0]) for r in mkrows.shown(machine, 'RAM')}
+    rows[1] = op_colour({'PASS': 0, 'NOT ALL TESTED': mkrows.NONE}.get(full[1], mkrows.BAD))
+    m = re.search(r'(?m)^BSS \$03C4 \+00:((?: \w\w)+)', out)
+    got = list(bytes.fromhex(m[1])) if m else []
+    if got != [rows.get(i, 0) for i in range(24)] + [0]:
+        miss.append(f'the rows\' colours {bytes(got).hex(" ")}, not {bytes(rows.get(i, 0) for i in range(24)).hex(" ")}')
+    return miss[:12]
+
+
+def op_suite_ramkept(given, want, screens, events, out):
+    """DTRES's and DTMASK's RAM rows at the end (--bss 0x0340 --peek 0-1D): want {row: (its result's name, its
+    mask)}, no name = not run, $FF: a result handed over never better, a new fault added."""
+    m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
+    if not m:
+        return ['no peek of $0340']
+    b, at = bytes.fromhex(m[1]), {'ZP': 1, 'STACK': 2, 'B1': 3, 'B2': 4, 'B3': 5, 'B4': 14}
+    rows = {r['sym']: r['results'] for r in mkrows.table()['rows']}
+    miss = []
+    for k, (sym, mask) in want.items():
+        num = rows[k][str(sym)][0] if sym else 0xFF
+        if b[at[k]] != num or mask and b[0x0F + at[k]] != mask:
+            miss.append(f'{k}: {b[at[k]]} mask ${b[0x0F + at[k]]:02X}, not {num} ${mask:02X}')
+    return miss
+
+
+RAMOK = dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 'OK')
+RAMNEW = '000000' + 'FF' * 8 + '000000FFFF'       # (DTRES: ZERO PAGE, STACK and the chips good, no other row run)
+RAMPEEK = ['--bss', '0x03C4', '--peek', '0-18']
+CHECKS.update({
+    **{f'op-suite-ram-{k}': ('diag-cart-8mbit.car', m + SUITE + RAMPEEK + opt,
+                             [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **res}, own))])
+       for k, m, opt, t, res, own in (
+           ('good-xl', XL3, [], 40, {'B4': 'OK'}, {}),
+           ('good-800', [], [], 30, {'B4': 'NONE'}, {}),
+           ('130xe', ['--xe', *XL3[1:]], [], 60, {'B4': '128K'}, {}),
+           ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
+           ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
+            {16: 'FIRST $4000  WROTE $00  READ $10', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('b2-800', [], ['--stuck', '2:5:1', '--stuck', '2:7:1'], 50, {'B2': 80, 'B4': 'NONE'},
+            {16: 'FIRST $4000  WROTE $00  READ $50', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
+           ('xe7', ['--xe', *XL3[1:]], ['--stuck', 'x2:3:1'], 60, {'B4': 4},
+            {16: 'BANK 7  FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
+           # two extra banks, one bit each, the same: no one chip
+           ('xe57', ['--xe', *XL3[1:]], ['--stuck', 'x0:3:1', '--stuck', 'x2:3:1'], 60, {'B4': 4},
+            {16: 'BANK 5  FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
+           # address line A8 out in part of BANK 1: every bit wrong in the march, the line's own in the address test
+           ('b1-800', [], ['--ramalias', '1000-2000:8'], 40, {'B1': 'NORAM', 'B4': 'NONE'},
+            {16: 'FIRST $1100  WROTE $00  READ $FF', 17: 'ERRORS 18432', 18: 'ADDRESS TEST: ADDRESS LINE OR MIRROR'}),
+           # a bad PIA on an XL/XE: BANK 2's fault CAN'T TEST, no detail of it, BANK 3's with its own
+           ('b2-pia-xl', XL3, ['--nopia', '--stuck', '2:5:1'], 28, {'B2': 'CANT', 'B4': 'CANT'}, {}),
+           ('b23-pia-xl', XL3, ['--nopia', '--stuck', '2:5:1', '--stuck', '3:2:1'], 40, {'B2': 'CANT', 'B3': 2, 'B4': 'CANT'},
+            {16: 'FIRST $A000  WROTE $00  READ $02', 17: 'ERRORS 57345', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('pia-xl', XL3, ['--nopia'], 28, {'B4': 'CANT'}, {}),
+           ('pia-800', [], ['--nopia'], 30, {'B4': 'NONE'}, {}),
+           ('16k', [], ['--ram', '0x4000'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
+    # what the dead test found stays, and what this test finds is added (DTRES by hand: bank 2 D4, bank 3 good)
+    **{f'op-suite-ramkept-{k}': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', dt] + opt,
+                                 [('fn', 30, functools.partial(op_suite_ramkept, dt, want)), (30, f' 1|{v}')])
+       for k, dt, opt, want, v in (
+           ('bad', '0000000023000000000000000000FFFF' + '0000001000', [], {'ZP': ('OK', 0), 'B2': (16, 16), 'B3': ('OK', 0)}, 'FAULT: BANK 2'),
+           ('worse', '0000000023000000000000000000FFFF' + '0000001000', ['--stuck', '2:1:1', '--stuck', '3:8:1'],
+            {'B2': (127, 17), 'B3': (128, 128)}, 'FAULT: BANK 2'),
+           ('none', '000000000000000000000000000000FF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))},
+    # S in the march of BANK 2: its fault is kept, BANK 3 stays not run
+    'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]
+                              + ['--stuck', '2:5:1', '--kb', '3E:11:0.3'],
+                              [('fn', 30, functools.partial(op_suite_ramkept, None, {'B2': (16, 16), 'B3': (None, 0), 'B4': (None, 0)})),
+                               (30, 'TEST 1: ROM')]),
+    # S in a 130XE's extra banks, BANK 5 bad: on after the one at work (all four take to 46 s), BANK 4 BAD
+    'op-suite-ramkept-skip-130xe': ('diag-cart-8mbit.car', ['--xe', *XL3[1:], '--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]
+                                    + ['--stuck', 'x0:3:1', '--kb', '3E:22:0.3'],
+                                    [('fn', 34, functools.partial(op_suite_ramkept, None, {'B2': ('OK', 0), 'B3': ('OK', 0), 'B4': (4, 4)})),
+                                     (34, 'TEST 1: ROM')]),
+    # the dead test's BANK 2 and BANK 4 BAD, both good now, and the test again from the menu: BAD both times
+    'op-suite-ramkept-again': ('diag-cart-8mbit.car', XL3 + ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2]
+                               + ['--dtres', '00000000230000000000000000002100' + '0000001000' + '00' * 8 + '04',
+                                  '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', 'CARTRIDGE  OK', 'KB:21', '--on', '~MENU', 'KB:32',
+                                  '--on', '~RAM TEST  &&TESTING', '-', '--on', '~RAM TEST  &&=GO ON', '-', '--onend', '1'],
+                               [('fn', 130, functools.partial(op_suite_ramkept, None, {'B2': (16, 16), 'B4': (4, 4)})),
+                                (130, '14|BANK 4     BAD: BIT 2'), (130, ' 6|BANK 2     BAD: BIT 4'), (130, ' 1|FAULT: BANK 2')])})
+# Test 1 on the board (the suite's plan, Task S5). The page is mkrows.page()'s; what is test 1's own on it, the
+# CRC32s and the cartridge's line, is worked out here from the ROM files.
+def t1_crcs(machine, poke=None, basic=True, xegs=False):
+    """{line: its text} of test 1's CRC32s on a good machine (carttest's OSes; poke: (address, value), an OS byte
+    changed; xegs: the XE Game System's 32K chip, its game, BASIC and OS)."""
+    import zlib
+    if xegs:
+        d = carttest.sysrom('D50260D1').read_bytes()
+        return {ln: f"{'CRC32 ' + n:<16}${zlib.crc32(x):08X}" for ln, n, x in (
+            (12, 'OS', d[0x4000:]), (18, 'SELF-TEST', d[0x5000:0x5800]), (19, 'BASIC', d[0x2000:0x4000]), (20, 'GAME', d[:0x2000]))}
+    d = bytearray((carttest.OS800 if machine == '400/800' else carttest.sysrom('29F133F7')).read_bytes())
+    if poke:
+        d[poke[0] - (0xD800 if machine == '400/800' else 0xC000)] = poke[1]
+    if machine == '400/800':
+        parts = [(12, '$D800', d[:0x800]), (13, '$E000', d[0x800:0x1800]), (14, '$F000', d[0x1800:])]
+    else:               # (a known OS: its file's, all 16K; an unknown one the 14K's)
+        parts = [(12, 'OS', d[:0x1000] + d[0x1800:] if poke else d), (18, 'SELF-TEST', d[0x1000:0x1800])]
+        parts += [(19, 'BASIC', carttest.BASIC.read_bytes())] * basic
+    return {ln: f"{'CRC32 ' + n:<16}${zlib.crc32(x):08X}" for ln, n, x in parts}
+
+
+def op_suite_rom(machine, res, own, given, last, screens, events, out):
+    """Test 1's screen from its first look to its last, at t = the end: the finished page is mkrows.page()'s with
+    res, and own ({line: text, or its regex: '^...'}) in the lines the table leaves blank; the page holds still (board_still; the
+    game's line, 20, comes when it is read), and a line only goes on: its name alone, the dead test's result (given), its own; the
+    cartridge's count rises, to its end but for a skip, of SKBANKS; TESTING and no go-on key; the border works in $84, then
+    last; ROWCOL (the check's --bss 0x0340 --peek 0-9D) is each result's colour."""
+    want = [own.get(n, w.rstrip()) for n, w in enumerate(mkrows.page(machine, res, 'T1'))]
+    seen = board_looks('TEST 1: ROM ', screens)
+    if not seen:
+        return ['no test 1 on the board']
+    t, got = seen[-1]
+    for n, x in own.items():
+        if x[0] == '^' and re.fullmatch(x, got[n]):
+            want[n] = got[n]
+    miss = board_still(seen, want, [20]) + ['never finished'] * (got[1] != want[1])
+    work, had = mkrows.page(machine, {}, 'T1'), mkrows.page(machine, given, 'T1')
+    early = [(t, p) for t, p in seen if p[1] == work[1]]
+    if len(early) < 6:
+        miss.append(f'at work in {len(early)} looks')
+    banks, at = labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS'], [0] * 24
+    for i, (t, p) in enumerate(early):
+        for n in range(2, 24):
+            if n > 21:
+                ok = p[n] in ('', work[n])
+            elif n == 17:
+                m = re.fullmatch(r'CARTRIDGE(?:  BANK (\d+) OF (\d+)|  OK|  BAD)?', p[n])
+                k = int(m[1] or at[n]) if m else 0
+                ok = m and k >= at[n] and m[2] in (None, str(banks)) or not p[n]
+                at[n] = max(k, at[n])
+            else:
+                steps = [want[n][:11 if n < 12 or n == 15 else 16].rstrip(), had[n] or want[n], want[n]]
+                k = max((k for k, x in enumerate(steps) if x == p[n]), default=-1)
+                ok = k >= at[n] or not p[n]
+                at[n] = max(k, at[n])
+            if not ok:
+                miss.append(f'at work, {t} s, line {n}: {p[n]!r}')
+    if ' OF ' in want[17]:
+        miss += [f'line 17: not of {banks}'] * (not want[17].endswith(f' OF {banks}'))
+    elif at[17] < banks - 4:            # (four banks a second, two looks)
+        miss.append(f'the count: {at[17]} of {banks}')
+    m = re.search(r'(?m)^BSS \$0340 \+00:((?:.|\n  )*)', out)
+    low = bytes.fromhex(''.join(re.findall(r'(?m)^BSS \$0340 \+\w+:((?: \w\w)+)', out)))
+    if len(low) < 0x9D:
+        return miss + ['no peek of low RAM']
+    cols = [0] * 24
+    for row, _, num, *_ in mkrows.results_of(machine, res, 'T1'):
+        cols[row['line']] = op_colour(num)
+    v = want[1]
+    cols[1] = op_colour(0 if v == 'PASS' else mkrows.NONE if v == 'NOT ALL TESTED' else mkrows.BAD)
+    cols[17] = op_colour(mkrows.BAD if want[17].endswith('BAD') else mkrows.CANT if ' OF ' in want[17] else 0)
+    for n in (12, 13, 14, 18, 19):
+        cols[n] = op_colour(mkrows.CANT) if own.get(n, '').endswith(("CAN'T TEST", 'NONE')) else 0
+    miss += [f"line {n}'s colour: ${low[0x84 + n]:02X}, not ${c:02X}" for n, c in enumerate(cols) if low[0x84 + n] != c]
+    t0, t1 = early[0][0] if early else 0, early[-1][0] if early else 0
+    border = {v for ln, r, v in events if r == 0xD01A and t0 * LPS <= ln < t1 * LPS}
+    miss += [f'the border at work: {sorted(hex(x) for x in border)}'] * bool(border - {0x84})
+    end = {v for ln, r, v in events if r == 0xD01A and ln > t1 * LPS}
+    miss += [f'the border after: {sorted(hex(x) for x in end)}, no ${last:02X}'] * (last not in end)
+    return miss[:16]
+
+
+ROMPEEK = ['--bss', '0x0340', '--peek', '0-9D']
+GOODDT = {'800': dict(OD8='K0', OE0='K2', OF0='K2', XOS=0xFF, SELF=0xFF), 'xl': dict(OD8=0xFF, OE0=0xFF, OF0=0xFF, XOS='K2', SELF='OK')}
+CARTOK = {17: 'CARTRIDGE  OK'}
+XEGS = ['--xegs', '--osrom', '@D50260D1']
+
+
+def op_suite_roms():
+    """The checks: SPACE at 18 s at the RAM test's result, then test 1 left alone."""
+    out = {}
+    for x, machine, m, end in (('800', '400/800', [], 62), ('xl', 'XL/XE', XL3 + ['--basic', '@BASIC'], 72)):
+        good = ({k: OP8[k] for k in ('OD8', 'OE0', 'OF0', 'BASIC')} if x == '800' else {'XOS': 'K2', 'SELF': 'OK', 'BASIC': 'OK'}) | {'OWN': 'OK'}
+        poke = (0xE123, 0x00)           # (a byte that isn't 0 in either OS)
+        bad = {'OE0' if x == '800' else 'XOS': 'UNKNOWN'}
+        nopia = {} if x == '800' else {'SELF': 'CANT', 'BASIC': 'CANT'}
+        b2 = {'OWN': 'CANT'} | ({} if x == '800' else {'BASIC': 'CANT2'})
+        crc = t1_crcs(machine)
+        none = {n: crc[n][:16] + "CAN'T TEST" for n in crc}
+        for k, res, own, given, opt, last in (
+                ('good', good, crc, {}, [], 0xC8),
+                ('badchip', good | bad, t1_crcs(machine, poke), {}, ['--rompoke', '{:04X}={:02X}'.format(*poke)], 0x34),
+                ('pia', good | nopia, {n: (crc if n < 15 else none)[n] for n in crc}, {'PIA': 'GONE'} | ({} if x == '800' else {'SELF': 'CANT'}),
+                 ['--nopia'], 0xC8 if x == '800' else 0x1C),
+                ('b2', good | b2, none, {'B2': mkrows.BAD}, [], 0x1C),
+                # (the dead test's own BAD stays, whatever the CRC32 says)
+                ('dead', good | {('OE0' if x == '800' else 'XOS'): 'BIT3'} if x == '800' else good | {'XOS': 'EBIT3'}, crc,
+                 {'OE0': 'BIT3'} if x == '800' else {'XOS': 'EBIT3'}, [], 0x34),
+                # (a byte of the dead test's code bank changed, not its CRC32: the cartridge's own fault)
+                ('cart', good | {'OWN': 'BAD'}, crc | {17: 'CARTRIDGE  BAD'}, {}, ['--carpoke', f'{suitestart()},{pagebank()}:A010=00'], 0x34),
+                # (a bit that holds each value 300 ms, on a coin: two reads miss it, sixteen don't)
+                ('slow', good | {('OD8' if x == '800' else 'XOS'): 'UNSTABLE'}, crc | {12: f'^{re.escape(crc[12][:16])}\\$[0-9A-F]{{8}}'}, {},
+                 ['--romflaky', 'D800-E000:1:@300'], 0x34),
+                # the skip: left held from before the test never does it, nor keeps SELECT from it, in the
+                # count; S in the first reads stops the count before it starts (the XL/XE)
+                ('skip', good | {'OWN': 'CANT'}, crc | {17: '^CARTRIDGE  BANK ' + (r'([1-5]|1\d|2[0-3])' if x == '800' else '0') + r' OF \d+'}, {},
+                 ['--joy', 'LEFT:17:99', '--on', '~CARTRIDGE  BANK 1', 'CON:SELECT'] if x == '800' else ['--on', '~TEST 1: ROM@1', 'KB:3E'], 0x1C))\
+                + ((    # the RAM test skipped: its rows never run ($FF), PASS all the same (the verdict is on the ROMs). By
+                        # SELECT, held on into test 1: no skip there; nor are SPACE (at 18 s) and fire, in the count
+                    ('ramskip', good, crc, dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 0xFF), ['--con', 'SELECT:5:3', '--joy', 'FIRE:20:1'], 0xC8),
+                        # again after the RAM test, run from the menu, found bank 2 bad: no CRC32 of the first run stays
+                    ('rerun', good | b2, none, {}, ['--stuck', '2:4:0', '--con', 'SELECT:5:1', '--on', 'CARTRIDGE  OK@1', 'KB:21', '--on', '~|MENU @1', 'KB:32',
+                                                    '--on', '~RAM TEST  &&TESTING', '-', '--on', 'RAM TEST  &&=GO ON@1', 'KB:21', '--on', '~|MENU @1', 'KB:1F'], 0x1C))
+                   if x == '800' else
+                   (    # the XL/XE's own: a byte of BASIC that changes; the RAM test's bad bank (4: the RAM
+                        # under the OS); an XEGS, and a byte of its game changed; a 600XL (no RAM at $A000, so
+                        # no game is looked for on its empty bus, which isn't steady: R35)
+                    ('basic', good | {'BASIC': 'UNSTABLE'}, crc | {19: f'^{crc[19][:16]}\\$[0-9A-F]{{8}}'}, {}, ['--basicflaky', 'A000-C000:1'], 0x34),
+                    ('ramfault', good | b2, none, {}, ['--stuck', '4:3:0', '--con', 'START:40'], 0x1C),
+                    ('xegs', good | {'XOS': 'K3', 'BASIC': 'REVC'}, t1_crcs(machine, xegs=True), {'XOS': 'K3'}, XEGS, 0xC8),
+                    ('gamebad', good | {'XOS': 'K3', 'BASIC': 'GAME'}, t1_crcs(machine, xegs=True) | {20: r'^CRC32 GAME      \$(?!BDCA01FB).{8}'},
+                     {'XOS': 'K3', 'BASIC': 'REVC'}, XEGS + ['--gamepoke', 'B000=00'], 0x34),
+                    # (its self-test's bytes changed: no file's number is the chip's, so the 14K's; no BASIC, a 1200XL)
+                    ('selfbad', good | {'SELF': 'UNKNOWN'}, t1_crcs(machine, (0xD123, 0x00)), {}, ['--rompoke', 'D123=00'], 0x34),
+                    ('nobasic', good | {'BASIC': 'NONE'}, crc | {19: 'CRC32 BASIC     NONE'}, {}, ['--basic', ''], 0xC8),
+                    ('600xl', good, crc, {}, ['--ram', '0x4000', '--floatnoise'], 0xC8))):
+            t = end + {'b2': 10, 'ramfault': 10, 'rerun': 50}.get(k, 0)
+            out[f'op-suite-rom-{k}-{x}'] = (
+                'diag-cart-8mbit.car', (opt if '--xegs' in opt else m + opt) + SUITE + ROMPEEK + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], **given}.items() if n != 'BASIC'}) + '0000001000' * ('B2' in given)] + ['--kb', '21:18']
+                + (opt if '--carpoke' in opt else []),
+                [stack_low(t), ('fn', t, functools.partial(op_suite_rom, machine, res, CARTOK | own,
+                                             {n: v for n, v in {**GOODDT[x], **given}.items() if n in ('OD8', 'OE0', 'OF0', 'XOS', 'SELF', 'BASIC') and v != 0xFF}, last))])
+    return out
+
+
+CHECKS.update(op_suite_roms())
+
+
+# The menu, the one results screen (the suite's plan, Task S6): mkrows.page()'s, whatever is in the
+# tests' results. Its bank (cart8m-menu) alone on the 6502, then the whole cartridge.
+DTNEW = 0xFF            # a row not run
+ROWAT = {r['sym']: i if i < 16 else i + 7 for i, r in enumerate(mkrows.table()['rows'])} if (BUILD / 'rows.json').exists() else {}
+
+
+class MenuRun(SuiteRun):
+    """The menu's bank with a machine's results in low RAM. raw: {row's SYM: what its test left, its result's name, a RAM
+    row's bad bits, or a number}, the others OK as op8 or opx has them; own: DT_OWN."""
+
+    def __init__(self, machine, raw=(), own=0, **kw):
+        super().__init__(machine, None, 'menu')
+        good, ram = OP8 if machine == '400/800' else OPX, self.hw.ram
+        ram[0x340:0x35E] = b'\xFF' * 0x1E
+        for r in mkrows.shown(machine, 'MENU'):
+            v = {**good, **dict(raw)}[r['sym']]
+            ram[0x340 + ROWAT[r['sym']]] = v if r['sym'] in raw and isinstance(v, int) and v in (0, DTNEW) else r['results'][str(v)][0]
+            if r['part'] == 'RAM' and isinstance(v, int):
+                ram[0x34F + ROWAT[r['sym']]] = v
+        ram[0x356] = own
+        self.put(RAMTOP=0xC0, INOK=7, INSTAT=0x0F, MSEL=3, **kw)
+
+    def go(self, at=None, most=20.0):
+        """From label at (or on from here) to the menu's loop or another bank: None or (bank, XREQ); most: seconds."""
+        m, lab, end = self.mpu, self.lab, None
+        if at:
+            m.pc, m.sp, m.p = lab[at], 0xFF, m.p & ~8 | 4
+        else:
+            m.step()
+        end = self.hw.line + most * LPS
+        while m.pc not in (lab['MN_LP'], 0xBFF0, lab['MSOUND']):
+            m.step()
+            if self.hw.line > end:
+                raise RuntimeError(f'no end, at ${m.pc:04X}')
+        return (m.x, self.hw.ram[lab['XREQ']]) if m.pc == 0xBFF0 else m.pc == lab['MSOUND'] or None
+
+    def chosen(self):
+        """The inverse text on the page: the chosen line's name and key."""
+        return ''.join(chr((c & 127) + 32) for c in self.hw.ram[0x3000:0x33C0] if c & 128)
+
+
+def menu_miss(r, machine, res, what):
+    want, ram = [w.rstrip() for w in mkrows.page(machine, res, 'MENU')], r.hw.ram
+    miss = [f'{machine} {what}: line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(r.page(), want)) if g != w]
+    cols = [0] * 24
+    for row, _, num, *_ in mkrows.results_of(machine, res, 'MENU'):
+        cols[row['line']] = op_colour(num)
+    cols[1] = op_colour({'PASS': 0, 'NOT ALL TESTED': mkrows.NONE}.get(want[1], mkrows.BAD))
+    got = list(ram[r.lab['ROWCOL']:][:24])
+    return miss + [f'{machine} {what}: the colours {bytes(got).hex()}, not {bytes(cols).hex()}'] * (got != cols)
+
+
+def op_suite_menurows(screens, events, out):
+    """The page for every kind of result of every row, a fault with each other part's, the chips' CAN'T TESTs with the test
+    run and not, three faults at once, what has no row (test 1's own), a machine with nothing run but the RAM."""
+    miss = []
+    for machine, good in (('400/800', OP8), ('XL/XE', OPX)):
+        rows = {x['sym']: x for x in mkrows.shown(machine, 'MENU')}
+        runs = [('good', {}, {}, 'OK')] + [(f'own {k}', {}, {}, k) for k in ('BAD', 'CANT', None)]
+        pia = {'SELF': 'CANT', 'BASIC': 'CANT', 'B4': 'CANT'} if machine == 'XL/XE' else {}
+        cants = {'PIA': {'JOYSTICKS': 'CANT', 'PADDLES': 'CANT2'} | pia, 'POKEY': OPNOPOKEY, 'ANTIC': {'PICTURE': 'CANT'},
+                 'GTIA': {'CONSOLE': 'CANT', 'JOYSTICKS': 'CANT2', 'SOUND': 'CANT2', 'PICTURE': 'CANT2'}}
+        for s, x in rows.items():
+            kinds = {}
+            for sym, v in x['results'].items():
+                if machine in x['cant'].get(sym, machine):
+                    kinds.setdefault((v[1].split()[0], sym == 'CANT2', sym == 'MORE'), sym)
+            runs += [(f'{s} {sym}', {s: int(sym) if sym.isdigit() else sym},     # (a chip's: its tests', good before it)
+                      {k: v for k, v in cants.get(s, {}).items() if k != 'SELF' and x['results'][sym][0] >= mkrows.BAD}, 'OK') for sym in kinds.values()]
+            if not (machine == '400/800' and s in ('B4', 'BASIC')):         # (none there, run or not)
+                runs.append((f'{s} not run', {s: DTNEW}, {s: None}, 'OK'))
+        runs += [('nothing of its own run', {s: DTNEW for s in ('B4', 'BASIC')}, {s: 'NONE' for s in ('B4', 'BASIC')}, 'OK')] * (machine == '400/800')
+        for chip, sym in (('PIA', 'SELECT'), ('POKEY', 'P02'), ('ANTIC', 'VCOUNT'), ('GTIA', 'PAL')):
+            c = cants[chip]
+            runs += [(f'{chip} bad, its tests {k}', {chip: sym, **{s: v for s in c if s != 'SELF'}, **({'SELF': 'CANT'} if 'SELF' in c else {})},
+                      {chip: sym, **c}, 'OK') for k, v in (('not run', DTNEW), ('good', 0))]
+        runs += [('a stuck stick, fire bad too', {'GTIA': 'PAL', 'JOYSTICKS': 'PORT1', **{s: DTNEW for s in ('CONSOLE', 'SOUND', 'PICTURE')}},
+                  {'GTIA': 'PAL', 'JOYSTICKS': 'PORT1', 'CONSOLE': 'CANT', 'SOUND': 'CANT2', 'PICTURE': 'CANT2'}, 'OK')]
+        three = {'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50}
+        c = {**cants['PIA'], **cants['POKEY']}
+        runs += [(f'three {k}', {**three, **{s: v for s in c if s != 'SELF'}, **{s: 'CANT' for s in c if s == 'SELF'}}, {**three, **c}, 'OK')
+                 for k, v in (('new', DTNEW), ('run', 0))]
+        # (another set's OS chip is no part of many faults, one gone is)
+        off = {s: DTNEW for s in OPNOPOKEY}
+        runs += [(f'OS {k} and POKEY', {'OE0' if machine == '400/800' else 'XOS': k, 'POKEY': 'P02', **off}, OPNOPOKEY, 'OK') for k in ('UNKNOWN', 'GONE')]
+        runs += [('b2 and ANTIC', {'B2': 1, 'ANTIC': 'VCOUNT', 'PICTURE': DTNEW}, {'PICTURE': 'CANT'}, 'OK')]
+        runs += [('new', {s: DTNEW for s in good if s not in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4', 'OWN')},
+                  {s: ('NONE' if (machine, s) == ('400/800', 'BASIC') else None) for s in good if s not in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4', 'OWN')}, None)]
+        for what, raw, exp, own in runs:
+            raw = {s: v for s, v in raw.items() if s in rows}
+            r = MenuRun(machine, raw, {'OK': 0, 'BAD': mkrows.BAD, 'CANT': mkrows.CANT, None: DTNEW}[own])
+            r.go('MENU')
+            res = {k: v for k, v in {**good, **raw, **exp, 'OWN': own or 'CANT'}.items() if v is not None}
+            miss += menu_miss(r, machine, res, what)
+            if len(miss) > 12:
+                return miss
+    return miss
+
+
+def op_suite_menukeys(screens, events, out):
+    """Every key, console key and stick direction the menu has, from its loop and in the end's sound: a digit its test at once,
+    9 the long memory test (under 16K nothing, and not on the page), SPACE, START and right the chosen line, SELECT and down
+    the next, OPTION and up the one before, round the ends; any other key nothing; no input left: the chosen line, or at the
+    first the end's sound again. Then the start, from the RAM test."""
+    miss = []
+    kbbk, sysc = (int(m[1]) for m in re.finditer(r'-d:(?:KBBK|SYSCBK)=(\d+)', head_of(BUILD / 'cart8m-menu.lab', 4096)))
+    bank = {0: (0, None), 1: (1, 1), 2: (kbbk, 2), **{n: (2, n) for n in (3, 4, 5, 6)}, 7: (sysc, 7), 9: (1, 8)}
+    names = {0: 'ZERO PAGE0', 1: 'OS1', 2: 'KEYBOARD2', 3: 'CONSOLE3', 4: 'JOYSTICKS4', 5: 'PADDLES5', 6: 'SOUND6', 7: 'PICTURE7'}
+    code = {0: 0x32, 1: 0x1F, 2: 0x1E, 3: 0x1A, 4: 0x18, 5: 0x1D, 6: 0x1B, 7: 0x33, 9: 0x30}
+    down = lambda bit: ('JOY', bit)
+    run = [('KB', 0x21), ('CON', 1), down(8)]
+    acts = [(p, bank[3], None) for p in run] + [(('KB', c), bank[n], None) for n, c in code.items()] + \
+        [(p, None, 4) for p in (('CON', 2), down(2))] + [(p, None, 2) for p in (('CON', 4), down(1))] + [(p, None, 3) for p in (('KB', 0x2D), ('KB', 0x3F), down(4))]
+    for sound in (False, True):
+        for (kind, v), want, sel in acts:
+            r = MenuRun('XL/XE')
+            r.go('FINAL' if sound else 'MENU')
+            if sound:
+                sel = sel and {4: 1, 2: 7, 3: 0}[sel]
+                want = bank[0] if want and (kind, v) in run else want
+            r.hw.presses = [(r.hw.line + 5000, r.hw.line + 8000, kind, v)] if kind != 'JOY' else []
+            if kind == 'JOY':
+                r.hw.presses = [(r.hw.line + 5000, r.hw.line + 8000, 'JOY', v)]
+            got, t = None, r.hw.line + 14000
+            while r.hw.line < t and not got:
+                got = r.go()
+                got = None if got is True else got
+            if (got and (got[0], got[1] if want and want[1] is not None else None)) != want:
+                miss.append(f'sound {sound} {kind} ${v:02X}: {got}, not {want}')
+            elif sel is not None and r.chosen() != names[sel]:
+                miss.append(f'sound {sound} {kind} ${v:02X}: {r.chosen()!r} chosen, not {names[sel]!r}')
+    for n, kw, want in ((9, dict(RAMTOP=0x20), None), (0, dict(MSEL=0), 'up'), (0, dict(MSEL=7), 'down')):
+        r = MenuRun('XL/XE')
+        r.put(**kw)
+        r.go('MENU')
+        r.hw.presses = [(r.hw.line + 500, r.hw.line + 2000, 'KB', 0x30) if n == 9 else (r.hw.line + 500, r.hw.line + 2000, 'CON', 4 if want == 'up' else 2)]
+        t, got = r.hw.line + 6000, None
+        while r.hw.line < t and not got:
+            got = r.go()
+        if n == 9:
+            miss += [f'9 with 8K: {got}'] * bool(got) + ['9 on the page with 8K'] * ('9=' in r.page()[23])
+        else:
+            miss += [f'{want}, round the end: {r.chosen()!r}'] * (r.chosen() != names[7 if want == 'up' else 0])
+    for sel, want in ((3, bank[3]), (0, True)):
+        r = MenuRun('XL/XE')
+        r.put(MSEL=sel, INOK=0)
+        r.go('MENU')
+        got = r.go()
+        miss += [f'no input, line {sel}: {got}, not {want}'] * (got != want)
+    # from the RAM test, run again (KEEP): the menu, every result kept; with no picture test 1, all of them again
+    for dark in (0, 1):
+        r = MenuRun('XL/XE')
+        r.put(MSEL=0, KEEP=1, DISPOK=1 - dark)
+        got = r.go('TRUN')
+        left = [bytes(r.hw.ram[a:b]).hex() for a, b in ((0x356, 0x35D), (r.lab['KEEP'], r.lab['KEEP'] + 1), (r.lab['MMODE'], r.lab['MMODE'] + 1))]
+        want = (bank[1], ['ff' * 7, '00', '01']) if dark else (None, ['00' * 7, '00', '00'])
+        miss += [f'the RAM test again, no picture {dark}: {got} {left}, not {want}'] * ((got, left) != want)
+    return miss[:16]
+
+
+def op_suite_menus(machine, runs, last, own, screens, events, out):
+    """The menu each time it shows, half a second after it came: runs in order, [(results, the chosen name's letters)], letter for
+    letter but own's, {line: text}. last: None, or the end's: its border, and the notes (POKEY out: the speaker's) from the last menu's start on, once
+    (no more in the 20 s the run goes on, at least)."""
+    miss, up, seen, t0 = [], None, [], 0
+    for t, sc in sorted(screens.items()):
+        rows = {int(m[1]): m[2] for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
+        miss += [f'{t} s: an old page: {rows.get(0)!r}'] * bool(re.match('#(menu|results)#', rows.get(0, '')))
+        if not rows.get(0, '').startswith('MENU '):
+            up = None
+            continue
+        up = t if up is None else up
+        if t - up >= .5:
+            p = [re.sub('(START/)[]~]=', r'\1>=', rows.get(n, '')) for n in range(24)]
+            sel = ''.join(c for r in p for c in r if c.islower() or c == '#').replace('#', ' ').upper()
+            p = [r.replace('#', ' ').upper().rstrip() for r in p]
+            if not seen or seen[-1][1:] != (p, sel, up):
+                seen.append((t, p, sel, up))
+                t0 = up
+    for i, (res, sel) in enumerate(runs):
+        if i >= len(seen):
+            miss.append(f'the menu {i + 1} never came')
+            break
+        t, p, got, _ = seen[i]
+        want = [own.get(n, w.rstrip()) for n, w in enumerate(mkrows.page(machine, res, 'MENU'))]
+        miss += [f'menu {i + 1}, {t} s, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, want)) if g != w]
+        miss += [f'menu {i + 1}, {t} s: {got!r} chosen, not {sel!r}'] * (got != sel)
+    miss += [f'a menu more: {t} s, {p[1]!r}' for t, p, *_ in seen[len(runs):][:1]]
+    if last and seen:
+        col, want = last
+        end = max(screens)
+        if runs[-1][0]['POKEY'] == 'OK':
+            miss += carttest._notes(t0 - 0.6, end + 1, tuple(w[:2] for w in want), None, screens, events, out)
+        else:                   # (on the console speaker, each note's length)
+            import sim
+            got = [n / 1000 for t, n, _ in sim.speaker(carttest.spkevents(events)) if t >= (t0 - 0.6) * 1000]
+            if len(got) != len(want) or any(abs(n - w[1]) > .04 for n, w in zip(got, want)):
+                miss.append(f'the speaker {got}, not {[w[1] for w in want]}')
+        cols = [v for ln, r, v in events if r == 0xD01A and ln > (t0 - 0.6) * LPS]
+        miss += [f'the border last ${cols[-1] if cols else 0:02X}, not ${col:02X}'] * (not cols or cols[-1] != col)
+        miss += [f'only {end - t0:.0f} s of the end'] * (end - t0 < 20)
+    return miss[:16]
+
+
+CHOICE = ('KEYBOARD', 'CONSOLE', 'JOYSTICKS', 'PADDLES', 'SOUND', 'PICTURE')    # (tests 2 to 7's names on the menu, their rows' too)
+
+
+def menus_of(res, left=()):
+    """[(results, chosen)]: the menu after test 1, 2 ... 7 of a run of all, res the last's; left: the tests that show the same before."""
+    return [({k: v for k, v in res.items() if k not in CHOICE[i:] or k in left}, (*CHOICE, 'ZERO PAGE')[i]) for i in range(7)]
+
+
+def op_suite_menu_checks():
+    out = {}
+    doom = len(sig_notes(5))
+    end = ['--auto', '--on', '~#video#modes@3', 'CON:START', '--on', '~|MENU &&zero#page', '-', '--onend', '24']
+    for x, machine, m in (('800', '400/800', []), ('xl', 'XL/XE', XL3 + ['--basic', '@BASIC'])):
+        xl = x == 'xl'
+        good = {**(OPX if xl else OP8), **({'XOS': 'K2', 'BASIC': 'OK'} if xl else {})}
+        nopia = {k: v for k, v in OPNOPIA.items() if xl or k in CHOICE}
+        three = {**good, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, **nopia, **OPNOPOKEY, 'OWN': 'CANT'} | ({'BASIC': 'CANT2'} if xl else {})
+        cant = {'PIA': 'GONE'} | ({'SELF': 'CANT'} if xl else {})
+        for k, res, given, mask, opt, last in (
+                ('good', good, {}, '', [], (0xC8, sig_notes(3) * 2)),
+                ('pia', {**good, 'PIA': 'GONE', **nopia}, cant, '', ['--nopia'], (0x34, sig_notes(26, 'suite'))),
+                ('three', three, {**cant, 'POKEY': 'GONE', 'B2': 'NORAM'}, '0000005000',
+                 ['--nopia', '--nopokey'] + ([] if xl else ['--stuck', '2:5:1', '--stuck', '2:7:1']),
+                 (0x34, sig_items(31, [dict(n=2)]) + sig_notes(27, 'suite')[doom:]))):
+            left = {s for s in CHOICE if str(res[s])[:4] == 'CANT'}
+            dt = dtres(**{n: v for n, v in {**GOODDT[x], **given}.items() if n != 'BASIC'}) + mask
+            out[f'op-suite-menu-{k}-{x}'] = ('diag-cart-8mbit.car', m + SUITE + ['--dtres', dt] + opt + end,
+                                             [('fn', 300, functools.partial(op_suite_menus, machine, menus_of(res, left), last, {}))])
+        # the first menu, test 1 just done; a run of test 1 alone after a skip in it (its own bank count): NOT ALL TESTED
+        first = {k: v for k, v in good.items() if k not in CHOICE}
+        out[f'op-suite-menu-new-{x}'] = ('diag-cart-8mbit.car', m + SUITE + ['--dtres', dtres(**GOODDT[x]), '--auto', '--on', '~|MENU @0.8', '-', '--onend', '0.1'],
+                                         [('fn', 100, functools.partial(op_suite_menus, machine, [(first, 'KEYBOARD')], None, {}))])
+        # results kept: test 1 skipped, test 3's SELECT and OPTION not seen, test 2 left with X, the RAM test again, the
+        # long memory test and back
+        some = {**first, 'OWN': 'CANT'}
+        bad = {**some, 'CONSOLE': 'MORE'}
+        on = lambda *a: sum((['--on', c, k] for c, k in a), [])
+        go = ('=GO ON@1', 'KB:21')
+        out[f'op-suite-menu-kept-{x}'] = (
+            'diag-cart-8mbit.car', m + SUITE + ['--dtres', dtres(**GOODDT[x])] + on(
+                ('RAM TEST  &&=GO ON@1', 'KB:21'), ('~CARTRIDGE  BANK 1', 'KB:3E'), ('TEST 1&&=GO ON@1', 'KB:21'),
+                ('~|MENU @2', 'KB:1A'), ('ONE DEAD?@1', 'KB:21'), ('~CONSOLE SPEAKER@3', 'KB:2B'), ('TEST 3 @1', 'KB:21'),
+                ('~|MENU @2', 'KB:1A'), ('ONE DEAD?@1', 'KB:16'),
+                ('~|MENU @2', 'KB:32'), ('~RAM TEST  &&TESTING', '-'), ('RAM TEST  &&=GO ON@1', 'KB:21'),
+                ('~|MENU @2', 'KB:30'), ('END AFTER PASS@1', 'KB:21'), ('#summary#@1', 'KB:21'), ('~|MENU @2', '-')) + ['--onend', '0.5'],
+            [('fn', 300, functools.partial(op_suite_menus, machine, [
+                (some, 'KEYBOARD'), (bad, 'JOYSTICKS'), (some, 'CONSOLE'), (some, 'OS' + ' D' * (not xl)), (some, 'OS' + ' D' * (not xl))], None, {}))])
+    good = {**OPX, 'XOS': 'K2', 'BASIC': 'OK'}
+    out['op-suite-menu-tape'] = ('diag-32k-xl-xe.cas', XL3 + ['--basic', '@BASIC'] + end,
+                                 [('fn', 330, functools.partial(op_suite_menus, 'XL/XE', menus_of(good), (0xC8, sig_notes(3) * 2),
+                                                                {23: '0-7=RUN THAT TEST'}))])
+    return out
+
+
+CHECKS.update({'op-suite-menu-rows': (None, [], [('fn', 0, op_suite_menurows)]),
+               'op-suite-menu-keys': (None, [], [('fn', 0, op_suite_menukeys)]), **op_suite_menu_checks()})
+
+
 PAGE = 512              # a word's samples: whole pages of this many
 HOLD = 0xF0             # a hold in a word's bytes: this, then its count (speak.asm's WHOLD)
 HOLD_MIN = 6            # the shortest hold (tools/mkwords.py)
@@ -3758,7 +4503,9 @@ SRC = BUILD.parent / 'src'
 VCDIRS = ('system', 'common', 'tape2', 'cart', 'rommap')   # the suite's and the ROM map's
 BRANCHOPS = {'BCC', 'BCS', 'BEQ', 'BNE', 'BMI', 'BPL', 'BVC', 'BVS', 'JMP'}
 # loops that read VCOUNT and are not waits (file, the loop's label): named
-VCWORK = {('rommap/main.asm', 'main'): "the ROM map's main loop: SELECT and the work "
+VCWORK = {('common/report.asm', 'dl_al'): "delay's alignment: it ends at two reads alike, at once with "
+                                           'VCOUNT stuck, about 256 turns of 20 cycles on an empty bus',
+          ('rommap/main.asm', 'main'): "the ROM map's main loop: SELECT and the work "
                                        'between reads go on whatever VCOUNT says',
           ('rommap/main.asm', 'w_rd'): 'the window: it ends after the 8 reads (readcp '
                                        'counts kread)'}
@@ -3858,76 +4605,32 @@ MNEMS = {'ADC', 'AND', 'ASL', 'BCC', 'BCS', 'BEQ', 'BIT', 'BMI', 'BNE', 'BPL', '
 
 
 def static_suite_piachk():
-    """D3's FX9, the call-site rule: in every image whose own boot draws the
-    machine line (build.py's PIABOOT), where build.py gives it PIACHK (all
-    but NOPIA's, no room), the suite's PIA check (common/piachk.asm) comes
-    just before the machine test: JSR PIACHK, then only its carry's store
-    (LDA #0, ROL, STA PIABAD), then (an image with INOK: the flow-first
-    plan's Task 19) JSR INSET (display.asm: INOK and the inputs held, no
-    PIA write: PORTA read only with the PIA proved), then JSR DETECT, each
-    JSR to its label's address; and in NOPIA's images no JSR PIACHK at
-    all. The cartridge's
-    bank 0 (the flow-first plan's Task 7: static_cart_pia) has its own.
-    An 8K tape in parts (the three-ways plan's Task 8: build/<name>.p1, its
-    start part, has its boot): there, and between the carry's store and JSR
-    LINSET (the start test, in the block for low RAM) only that block's
-    copy down (boot.asm's lw_cp: LDX, LDA, INX, the branches, and STA to
-    LOWAT on: no PIA write, nothing read).
-    Read from each image's listing (build/<name>.lst, lst_code)."""
+    """The suite's PIA check comes before anything writes port B, in every image with a boot of its
+    own (build.py's PIABOOT; an 8K tape in parts: its start part, build/<name>.p1): MACH, then JSR
+    PIACHK (common/piachk.asm), LDA #0, ROL, STA PIABAD, BNE past the BASIC-out write, and no STA
+    PORTB in the listing's boot before it. The cartridge's bank 0 (the flow-first plan's Task 7:
+    static_cart_pia) has its own. Read from each image's listing (build/<name>.lst, lst_code)."""
     import build
     bad, have = [], []
     for n in build.PIABOOT:
-        parts = (BUILD / f'{n}.p1.lab').exists()
-        stem = f'{n}.p1' if parts else n
-        lab = labels_of(BUILD / f'{stem}.lab')
-        code = lst_code(BUILD / f'{stem}.lst')
+        stem = f'{n}.p1' if (BUILD / f'{n}.p1.lab').exists() else n
+        lab, code = labels_of(BUILD / f'{stem}.lab'), lst_code(BUILD / f'{stem}.lst')
         calls = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'PIACHK']
         dets = [i for i, (_, m, a) in enumerate(code) if m == 'JSR' and a.upper() == 'DETECT']
         if n == CARTBOOT:
             miss = static_cart_pia(lab, code, calls, dets)
-            bad += [f'{n}: {m}' for m in miss]
+        else:
+            want = [('JSR', 'PIACHK'), ('LDA', '#0'), ('ROL', ''), ('STA', 'PIABAD'), ('BNE', 'MA_NB'), ('LDA', 'PORTB')]
+            miss = [f'{len(calls)} JSR PIACHK, not one'] if len(calls) != 1 else []
             if not miss:
-                have.append(n)
-            continue
-        if n in build.NOPIA:
-            if calls:
-                bad.append(f'{n}: JSR PIACHK at ${code[calls[0]][0]:04X}, but build.py has no '
-                           f'room for it there (NOPIA)')
-            continue
-        want = [('JSR', 'PIACHK'), ('LDA', '#0'), ('ROL', ''), ('STA', 'PIABAD'),
-                *([('JSR', 'INSET')] if 'INSET' in lab else []), ('JSR', 'DETECT')]
-        if len(calls) != 1 or len(dets) != 1:
-            bad.append(f'{n}: {len(calls)} JSR PIACHK and {len(dets)} JSR DETECT, not one each')
-            continue
-        if parts:                       # the copy down, then JSR LINSET, JSR DETECT
-            want[4:] = [('JSR', 'LINSET'), ('JSR', 'DETECT')]
-            copy = code[calls[0] + 4:dets[0] - 1]
-            code[calls[0] + 4:dets[0] - 1] = []
-            dets[0] -= len(copy)
-            other = [(m, a) for _, m, a in copy if not (
-                m in ('LDX', 'LDA', 'INX', 'DEX', 'BNE', 'BPL')
-                or m == 'STA' and a.upper().startswith(('LOWAT', 'WRLOW')))]     # (WRLOW: wrlow.asm's
-            #   copy down, the wait for release's time-out, ruling FW-1)
-            if other:
-                bad.append(f'{n}: between STA PIABAD and JSR LINSET {other}, not the copy down alone')
-                continue
-        got = [(m, a.upper()) for _, m, a in code[calls[0]:calls[0] + len(want)]]
-        if got != want or dets[0] != calls[0] + len(want) - 1:
-            bad.append(f'{n}: after JSR PIACHK {got[1:]}, not {want[1:]}')
-            continue
-        img = (BUILD / f'{stem}.bin').read_bytes()
-        base = lab['LOAD']
-        for i, name in ((calls[0], 'PIACHK'), (dets[0], 'DETECT')):
-            pc = code[i][0]
-            op = img[pc - base:pc - base + 3]
-            if op != bytes([0x20, lab[name] & 0xFF, lab[name] >> 8]):
-                bad.append(f'{n}: ${pc:04X} is {op.hex()}, not JSR {name} (${lab[name]:04X})')
-        have.append(n)
-    print(f"the suite's PIA check just before its machine test (FX9: JSR PIACHK, its carry to "
-          f"PIABAD, INOK's JSR INSET where it is, JSR DETECT; the cartridge's bank 0: P_PIAF "
-          f"before any write but PACTL's, "
-          f"the set-up and the machine test on its ok way): {len(have)} images, none in the "
-          f'{len(build.NOPIA)} without room: {"PASS" if not bad else "FAIL"}')
+                got = [(m, a.upper()) for _, m, a in code[calls[0]:calls[0] + 6]]
+                miss += [f'at JSR PIACHK {got}, not {want}'] * (got != want)
+                miss += [f'${pc:04X} writes PORTB before it' for pc, m, a in code[:calls[0]] if (m, a.upper()) == ('STA', 'PORTB')]
+        bad += [f'{n}: {m}' for m in miss]
+        have += [n] * (not miss)
+    print(f"the suite's PIA check before any write to port B (JSR PIACHK, its carry to PIABAD; the "
+          f"cartridge's bank 0: P_PIAF before any write but PACTL's, the set-up on its ok way): "
+          f'{len(have)} images: {"PASS" if not bad else "FAIL"}')
     for m in bad:
         print(' ', m)
     return len(bad)
@@ -3947,7 +4650,7 @@ def static_cart_pia(lab, code, calls, dets):
     the set-up's PBCTL $3C, and with A1 at 0 P_PIAF's $D303 $00 would land
     in port B's latch): LDA PBCTL, AND #4, BEQ BP_PF, LDA PACTL, AND #$3F,
     CMP #$3C, BNE BP_G, LDA PBCTL, AND #$3F, CMP #$3C, BEQ BP_PF, JMP
-    BP_NO; its three ways out to BP_OK (the set-up and MACHTEST: every
+    BP_NO; its three ways out to BP_OK (the set-up: every
     other PIA write the boot makes before detect is P_PIAF's own or at
     BP_OK and after) and BP_NO (INC PIABAD); no JSR PIACHK; one JSR DETECT,
     after it all. The misses (strings)."""
@@ -4042,7 +4745,7 @@ def static_signals():
     standalone within its tune's 31 positions (Y bits 1-5); and the guide's
     tables (docs/USER-GUIDE.md, between their markers) as the file makes
     them, letter for letter; and the parts' crumbs (the flow-first plan's
-    Task 3): none a status colour (green, yellow, red, orange, purple:
+    Task 3): none a status colour (green, yellow, red, orange:
     mksignals.py's STATUS), no two parts' the same. The file as it is, no
     alternate taken (the guide and G2 are the release's)."""
     import mksignals
@@ -5235,16 +5938,6 @@ def trc0():
     TRC0.write_bytes(d)
 
 
-def xgame():
-    """build/scratch/xegs-game.rom (XGAME): the XEGS's game, the first 8K of
-    its 32K chip (D50260D1)."""
-    src = carttest.sysrom('D50260D1')
-    if not src.exists():
-        return
-    SCRATCH.mkdir(exist_ok=True)
-    XGAME.write_bytes(src.read_bytes()[:0x2000])
-
-
 def main():
     jobs, args = suitepool.jobs_arg(sys.argv[1:])
     seeds, args = carttest.seeds_arg(args)
@@ -5268,7 +5961,6 @@ def main():
         sys.exit(1 if n else 0)
     old42()
     trc0()
-    xgame()
     sys.exit(1 if run(CHECKS, args, step=0.5, jobs=jobs, seeds=seeds) else 0)
 
 

@@ -7,7 +7,7 @@
 ; frame clock a frame the CPU counts, never a fail (common.asm's vsync:
 ; the flow-first plan's Tasks 18, 19).
 ; INOKS (the flow-first plan's Tasks 18, 19): POKEY's keyboard out (INOK
-; bit 0, no key held: ntpart), NOT TESTED (POKEY); it ends by START or a
+; bit 0, no key held: ntpart), NOT TESTED; it ends by START or a
 ; stick's right (the three-ways plan: one console key, one direction; no
 ; key, the keys being what it tests), each while its chip answers, and
 ; with neither left nothing can: NOIN, on by itself (tnoin).
@@ -49,7 +49,7 @@ kb_clr	sta KBSEEN,x
 	lda #<s_t2
 	ldy #>s_t2
 	jsr tpage
-	jsr ntchk		; POKEY's keyboard out: NOT TESTED (POKEY)
+	jsr ntchk		; POKEY's keyboard out: NOT TESTED
 	lda #KBNREQ+3		; + SHIFT, CONTROL, BREAK
 	sta KBLEFT
 	lda DISPOK
@@ -330,29 +330,29 @@ li_x	rts
 kbblink	inc BLK
 	lda BLK
 	and #7
-	bne bl_x
+	bne kl_x
 	lda BLK
 	and #8
 	sta BLON
 	lda KACT
 	cmp #$FF
-	beq bl_c
+	beq kl_c
 	jsr blset
-bl_c	lda KCACT
-	beq bl_s
+kl_c	lda KCACT
+	beq kl_s
 	lda #KO_CTRL
 	jsr blset
-bl_s	lda SHACT
-	beq bl_b
+kl_s	lda SHACT
+	beq kl_b
 	lda #KO_SHIFT1
 	jsr blset
 	lda #KO_SHIFT2
 	jsr blset
-bl_b	lda BRKT
-	beq bl_x
+kl_b	lda BRKT
+	beq kl_x
 	lda #KO_BREAK
 	jmp blset
-bl_x	rts
+kl_x	rts
 blset	ldx BLON
 	bne bs_off
 	jmp light

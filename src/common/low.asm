@@ -41,8 +41,6 @@
 	icl '../common/defs.asm'
 
 BSS	= PBSSPG*$100
-PIACHK	= 1			; (inset.asm: the sticks by PIABAD, 0 where the
-				; start part has no PIA check)
 DISK	= 1			; (insamp.asm: the retry masks, as the boot disk's)
 DDEVIC	= $0300			; the OS's SIO control block
 DSTATS	= $0303
@@ -162,7 +160,7 @@ ln_wp	jsr ln_in		; a press (no wait for "all let go" first: a stuck
 	bne ln_wp
 ln_ag	lda #AUD_OFF
 	sta AUDC1
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLOR4
 	jmp ln_new
 

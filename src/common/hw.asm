@@ -57,7 +57,7 @@ NMIEN	= $D40E
 C_GREEN	= $C8
 C_YELLOW = $1C
 C_RED	= $34
-C_PURPLE = $56		; last chance on the video check
+C_WORK	= $84			; the suite at work: its one working border
 C_BLACK	= $00
 C_WHITE	= $0E		; a cartridge in the way (report.asm's typing)
 
@@ -93,8 +93,8 @@ F_D2	= 172		; ~185 Hz
 ; "harden the redundant crc8 test in the first pass of the dead test and in
 ; the diag later. for roms only maybe more passes ... 10 seconds a chip or
 ; 30 seconds total is acceptable"): with RAM every OS chip is read STABN
-; times, in the dead test's stage A (ramcode.asm) and in test 1 (t_rom.asm,
-; where the image has room: build.py's PASSES), each read after the first
+; times, in the dead test's stage A (ramcode.asm) and in test 1 (t_rom.asm;
+; t_rom8.asm where the image has room: build.py's PASSES), each read after the first
 ; against the first. A real chip's marginal bit can hold a value for
 ; seconds (the MiSTer diffs' section 1), so reads spread in time catch what
 ; two quick ones miss. The no-RAM reader keeps its byte-twice check (16

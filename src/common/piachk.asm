@@ -1,8 +1,7 @@
 ; piachk: does the PIA answer as a PIA? The suite's own check (D3: FX5's
-; chip probes after the RAM test, chipchk.asm; FX9's check before the
-; machine line on a tape or a disk, boot.asm, just before detect:
-; display.asm includes this file there, PIACHK; the cartridge's boot uses
-; P_PIAF itself, boot.asm), with RAM and the stack: the dead test's
+; chip probes after the RAM test, chipchk.asm; a tape's or a disk's boot,
+; boot.asm, before anything writes port B: display.asm includes this file
+; there; the cartridge's boot uses P_PIAF itself), with RAM and the stack: the dead test's
 ; P_PIAF (deadtest/probe.asm, which the includer brings in first: its
 ; macros), between two reads and the writes that select the registers it
 ; needs.

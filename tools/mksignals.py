@@ -45,7 +45,7 @@ The file's form is in its own head. What this tool adds:
   and how each table writes a value:
   - the suite (report.asm): tt_frq AUDF, tt_col the flash colour, tt_len
     and tt_gap in units (256 scan lines, timed by its delay); a kind under
-    RPSYS, RPNOTE or RPMARK only where report.asm assembles it so (each
+    RPLOW, RPNOTE or RPMARK only where report.asm assembles it so (each
     with the ones before it: the kinds are numbered in order); SG_TT_HOLD
     and SG_TT_HOLDE, the first kind whose quiet keeps its flash colour and
     the one past the last (the rest go black: tone writes C_BLACK after a
@@ -103,16 +103,15 @@ CODECOLS = ('meaning', 'shape', 'status', 'part', 'phrase', 'screen', 'serial', 
 MAXPOS = 31                     # the 8K standalone's tune positions: Y bits 1-5 (show.asm's
                                 # skind; position 31 is the one past a 30-long code's end)
 # The status colours ([colours]' names): the steady border says how it went
-# (G14: red, green and yellow; purple, waiting for an answer; orange, the
-# friendly warning). No part's crumb is one of them (the flow-first plan's
+# (G14: red, green and yellow; orange, the dead test's friendly warning). No part's crumb is one of them (the flow-first plan's
 # Task 3: crumbrule), so a crumb never reads as a result.
-STATUS = ('green', 'yellow', 'red', 'orange', 'purple')
+STATUS = ('green', 'yellow', 'red', 'orange')
 
 # The tables' layout: (the code's name for the kind, the element or tune,
 # the assembler condition it is under). A tune takes a kind a note.
 SUITE = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'closer', None),
          ('T_J1', 'charge', None), ('T_GBEEP', 'passbeep', None), ('T_DM1', 'doom', None),
-         ('T_RLONG', 'rlong', 'RPSYS'), ('T_RSHORT', 'rshort', 'RPSYS'),
+         ('T_RLONG', 'rlong', 'RPLOW'), ('T_RSHORT', 'rshort', 'RPLOW'),
          ('T_N1', 'notice', 'RPNOTE'), ('T_MK1', 'marker', 'RPMARK')]
 # The suite's notes that the code's quiet follows (report.asm's run: g1 after
 # each, the table's, then SG_SU_* more): where, what, the closer and the pass

@@ -75,6 +75,19 @@ def stub_disk():
                            {'RAM8': Path(f'{stub}.bin'), 'RAM16': Path(f'{stub}.bin')})
 
 
+def _mach(screens, events, out):
+    """op-suite-mach-disk-xl: deadtest.py's two, the probe by RAM16's labels."""
+    import deadtest
+    return deadtest.op_suite_page('XL/XE', screens, events, out) + \
+        deadtest.op_suite_mach(True, {-1: ('disk-ram16.lab',)}, screens, events, out)
+
+
+def _ramskip(screens, events, out):
+    """op-suite-ramkept-skip-disk: deadtest.py's, BANK 2's D4 in DTRES and DTMASK, BANK 3 and 4 not run."""
+    import deadtest
+    return deadtest.op_suite_ramkept(None, {'B1': ('OK', 0), 'B2': (16, 16), 'B3': (None, 0), 'B4': (None, 0)}, screens, events, out)
+
+
 def real_disk():
     """build/diag-disk-fast.atr: the boot disk, FAST (no slow patterns)."""
     import build
@@ -251,7 +264,7 @@ CHECKS = {
     # 16K and up: the one-part RAM test, its summary goes on by itself (the
     # third code), to the menu's piece and the ROM test
     'ram16': (real_disk, ['--xl', '--key', '12'],
-              [(30, '|SPACE/START/]=GO ON OR WAIT 3 CODES'), (30, '#diag-disk#'),
+              [(30, '|SPACE/START/]=GO ON'), (30, ' 1|PASS'),
                (75, '#1#roms#')]),
     # power-on: RAM, the menu's piece, the ROM test's piece (the simulator's
     # made-up ROMs fail it), and back to the menu with its result
@@ -296,19 +309,27 @@ CHECKS = {
                        [(92, '|SPACE/START/]=RUN'), inok(96, 0x0D)]),
     # Task RM (Mike, 2026-12-23: carttest.py's rm-*, found-*-final): the PIA
     # bad from power-on (A0 at 0) on an XL/XE: the RAM summary (from 19 s) the
-    # RAM's alone, a good machine's; the PIA on a line of its own, CHIPS, on the
+    # RAM's alone, bank 4 NOT CHECKED, never red; the PIA on a line of its own, BAD CHIPS, on the
     # menu's row 15 (START at 26 s and 50 s) and the results' row 12 (8 at 62 s:
     # the final red), line 0 on both the RAM's PASS; and the long memory test
     # from the menu (SPACE at 76 s, 9 at 86 s; SPACE at 110 s ends it after its
-    # first pass) the same: green, ALL PASSED. fe1e394: RAM PASSED  PIA BAD in
+    # first pass) yellow, bank 4 NOT CHECKED. fe1e394: RAM PASSED  PIA BAD in
     # both summaries, red, FAIL and PIA BAD on line 0
     'rm-pia': (real_disk, XL3 + ['--piaa0', '0', '--con', 'START:26,START:50',
                                  '--kb', '35:62:0.3,21:76:0.3,30:86:0.3,21:110:0.3'],
-               [(26, 'ALL PASSED'), (26, 'FAILURES: 0'), (20, 26, 'COLBK $C8'), (60, '!COLBK $34'),
-                (52, 60, ' 0 RAM              PASS'), (52, 60, '15|CHIPS             PIA BAD'),
-                (68, 76, '0 RAM, BANKS      PASS'), (68, 76, '12|CHIPS             PIA BAD'),
-                (68, 76, 'COLBK $34'), (98, 140, 'FOUND: ? (PIA BAD)'), (128, 140, 'ALL PASSED'),
-                (128, 140, 'COLBK $C8'), (98, 140, '!COLBK $34'), (140, '!RAM PASSED')]),
+               [(26, "BANK 4     CAN'T TEST"), (26, ' 1|NOT ALL TESTED'), (20, 26, '!COLBK $34'), (60, '!COLBK $34'),
+                (52, 60, ' 0 RAM              PASS'), (52, 60, '15|BAD CHIPS         PIA'),
+                (68, 76, '0 RAM, BANKS      PASS'), (68, 76, '12|BAD CHIPS         PIA'),
+                (68, 76, 'COLBK $34'), (98, 140, '#xl/xe#'), (128, 140, 'RAM PASSED  BANK 4 NOT CHECKED'),
+                (98, 140, '!ALL PASSED'), (138, 140, 'COLBK $1C'), (98, 140, '!COLBK $34')]),
+    # the suite's plan, Task S3 (deadtest.py's op-suite-mach-*): A0 at 1 from power-on, every piece loaded:
+    # the machine right, no chip on a test's page, nothing but the PIA's probe (RAM16's boot) writes $D301
+    'op-suite-mach-disk-xl': (real_disk, XL3 + ['--piaa0', '1', '--auto', '--pialog', '--bss', '0x0800', '--peek', '23-23'],
+                              [('fnout', 120, _mach)]),
+    # S in the march of BANK 2, a bit of it bad: kept (ramrow.asm's ramskip), through to the menu
+    'op-suite-ramkept-skip-disk': (real_disk, ['--xl', '--stuck', '2:5:1', '--on', '~BANK 1     OK@2', 'KB:3E', '--on', '~#menu#', '-',
+                                               '--onend', '2', '--bss', '0x0340', '--peek', '0-1D'],
+                                   [('fnout', 120, _ramskip)]),
     # 8K: test 6 without the "hello" recording (it needs 16K)
     'hello8k': (real_disk, ['--ram', '0x2000', '--auto', '--walk', '6'],
                 [(300, 'TEST 6 PASS'), (300, '!HELLO 7 TIMES')]),
@@ -441,15 +462,14 @@ CHECKS = {
     'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:10:1'],
                  [(110, ' 0 RAM              SKIPPED')]),
     # a 130XE (--xe; --xejunk: its extended RAM full of random bytes, as at
-    # power-on): found as 128K, the four extended banks tested (line 8 of
-    # the summary, up from 38.2 s: the 40 s look) and passed; then the
+    # power-on): found as 128K, the four extended banks tested (BANK 4's
+    # line, OK 128K: the page, up from 38.2 s: the 40 s look) and passed; then the
     # menu, its line 0 PASS (from 62.5 s: the 64 s look)
     'xe': (real_disk, ['--xe', '--xejunk', '--auto'],
-           [(40, 'FOUND: XL/XE  RAM 128K'), (40, '7 BANK 4 $C000-$FFFF      PASS'),
-            (40, '8 130XE BANKS 5-8         PASS'), (40, 'ALL PASSED'),
+           [(40, 'XL/XE'), (40, '14|BANK 4     OK   128K'), (40, ' 1|PASS'),
             (64, ' 0 RAM              PASS'), (64, '|SPACE/START/]=RUN')]),
-    # a stuck bit in an extended bank (--stuck xN: bank N + 5): line 8
-    # fails with that bank, the detail names it and the bit, and main RAM's
+    # a stuck bit in an extended bank (--stuck xN: bank N + 5): BANK 4's
+    # line is BAD with the bit (which bank: the menu's line 0), and main RAM's
     # bank 2, whose addresses the extended banks share, still passes (bank
     # 7's summary is up from 42.1 s, bank 6's from 40.6 s: the 44 s look;
     # 41.5 s and 40.0 s, the 42 s look, before D3 Task 12's fix wave made
@@ -458,14 +478,12 @@ CHECKS = {
     # (from 66.5 s: the 68 s look). xe-bank6: D7 stuck low in bank 1.
     # xe-bank8: D0 stuck high in bank 3, the last (its summary from 42.1 s)
     'xe-bank7': (real_disk, ['--xe', '--stuck', 'x2:3:1', '--auto'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 7'), (44, 'DETAIL: XE BANK 7'),
-                  (44, 'BITS D2'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED'),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 2'),
+                  (44, ' 1|FAULT: BANK 4'),
                   (68, ' 0 RAM              fail 7')]),
     'xe-bank6': (real_disk, ['--xe', '--stuck', 'x1:8:0'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 6'), (44, 'DETAIL: XE BANK 6'),
-                  (44, 'BITS D7'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED')]),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 7'),
+                  (44, ' 1|FAULT: BANK 4')]),
     # the first extended bank, bank 5, the one xebanks finds the extended
     # RAM by (it wrote $B0 there and wanted it back: a bit stuck opposite
     # to $B0 hid all four banks, ALL PASSED at 21 s). Both ways: xe-bank5,
@@ -473,18 +491,15 @@ CHECKS = {
     # line 0 from 65.0 s: the 66 s look); xe-bank5-hi, D2 stuck high ($B0
     # has it clear; its summary from 42.1 s)
     'xe-bank5': (real_disk, ['--xe', '--stuck', 'x0:8:0', '--auto'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 5'), (44, 'DETAIL: XE BANK 5'),
-                  (44, 'BITS D7'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED'),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 7'),
+                  (44, ' 1|FAULT: BANK 4'),
                   (66, ' 0 RAM              fail 5')]),
     'xe-bank5-hi': (real_disk, ['--xe', '--stuck', 'x0:3:1'],
-                    [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                     (44, '8 130XE BANKS 5-8         fail 5'), (44, 'DETAIL: XE BANK 5'),
-                     (44, 'BITS D2'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED')]),
+                    [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 2'),
+                     (44, ' 1|FAULT: BANK 4')]),
     'xe-bank8': (real_disk, ['--xe', '--stuck', 'x3:1:1'],
-                 [(44, '4 BANK 2 $4000-$7FFF      PASS'),
-                  (44, '8 130XE BANKS 5-8         fail 8'), (44, 'DETAIL: XE BANK 8'),
-                  (44, 'BITS D0'), (44, 'FIX THIS FIRST'), (44, '!ALL PASSED')]),
+                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 0'),
+                  (44, ' 1|FAULT: BANK 4')]),
     # The boot disk writes the PIA failsafe too (the flow-first plan's Task
     # 7; the PIA write table, .superpowers/sdd/2026-12-01-flow-first/
     # pia-write-table.md, 3.2): a select fault from power-on, the boot, the
@@ -518,7 +533,7 @@ CHECKS = {
     # carried in; test 3 in a piece of its own, CONSOLE: INPUT had no room
     # for both). GTIA out from power-on on an XL/XE: the RAM summary goes on
     # (by 22 s), test 1's result (by 40 s), then 3 (a key every 10 s from 45
-    # s: test 1's result, the menu, test 3): TEST 3 NOT TESTED (GTIA), never
+    # s: test 1's result, the menu, test 3): TEST 3 NOT TESTED, never
     # PASS (before: the $FF bus read as no key seen, test 3 waited, a fail at
     # best). Not the 400/800: its bus reads the console keys held, and the
     # ROM piece (no room for INOK's reads: build.py's input_report) then

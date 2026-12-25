@@ -1,7 +1,7 @@
 ; A8 DIAG tape 1, stage 1: boot and RAM, abstract (beep/flash) reporting.
 ;
 ;   green + chirp       alive: the CPU is running the loaded code
-;   yellow              testing (a hang shows yellow)
+;   blue                testing (a hang shows blue)
 ;   red + beep code     fail; see report.asm for the code
 ;   green + jingle      pass; then one long flash per 16K bank tested
 ;
@@ -21,7 +21,7 @@
 ;                                     system tests in the image too
 ;   ROM=1 (with ONE16)                the cartridge's bank 0: runs from ROM
 ;                                     at $A000 (cart/romsum.asm), BSS at
-;                                     $0800; START at the summary goes to
+;                                     $0800; START at the result goes to
 ;                                     the menu's bank. Its screens' font is
 ;                                     the suite's own, in this bank (SFONT,
 ;                                     screen.asm)
@@ -69,10 +69,12 @@ ARB	= AR_UP
 	.endif
 	.ifdef PART2
 PARTS	= 1
+NOFONT	= 1			; (display.asm: no test 1 after this one)
 S2B	= 1			; (report.asm: its summary's four functions)
 	.endif
 	.ifdef ONE16		; a one-load image: its later parts use this
 SHLIB	= 1			; part's library (lib.asm)
+RAMBOARD = 1			; and its page is the board's (ramrow.asm; the 8K
 	.elseif .def DISK	; RAM8's two pieces (above)
 	.ifdef SUM8
 NORAMT	= 1			; (lib.asm: no RAM test engine in the summary)
@@ -204,6 +206,9 @@ sm_sh
 	sta $07FE		; (once)
 	inc SKIPRAM
 	inc KEEP		; (the menu, not the ROM test: system/common.asm)
+	.ifdef ROM
+	jsr ramstart		; (the chips' probes, GTIA's, need lit text)
+	.endif
 	jmp RAMEND
 rt_nb
 	.endif
@@ -216,13 +221,21 @@ rt_nb
 	.ifdef CARTRAM
 	jsr cartchk		; a cartridge over the RAM: CARTIN, the warning
 	.endif
+	.ifdef ONE16
+	lda #C_WORK		; (with no display it is drawn to nowhere)
+	sta COLBK
+	jsr ramstart
+	jsr held		; (the cartridge's: after the font)
+	.else
 	lda DISPOK		; no display: beeps only (ANTIC stays off)
 	beq rt_go
 	jsr ramscreen
-rt_go	jsr ramtest
+rt_go
+	.endif
+	jsr ramtest
 	.endif
 	.ifdef ONE16
-	jmp PAYAT+6		; no results here: stage 2's summary has them all
+	jmp PAYAT+6		; no result here: stage 2's page (ramdone) has it
 	.elseif .def R8TEST	; RAM8: its own RAM too, then its summary's piece
 	jsr ownram		; (S, skipchk: straight to it)
 tosum	lda DISPOK		; (the RAM test's screen again while the summary
@@ -366,7 +379,7 @@ orbad	lda NTERR		; (bad bits: this piece's own entry)
 	.endif
 
 ; again: the whole RAM test once more, from the low RAM test on (R at its
-; results, here or in stage 2's summary). The image is intact (the page test put every page
+; results, here or on stage 2's page). The image is intact (the page test put every page
 ; back), so no reload and no image checksum: fresh results, then as at boot.
 	.ifndef SUM8		; (the boot, the display's checks and the RAM
 				; test: not in RAM8's summary)
@@ -393,7 +406,7 @@ ag_n	inx
 	bne ag_cl
 	lda #$08
 	sta SPKPH
-	lda #C_GREEN
+	lda #C_WORK
 	sta COLBK
 	.ifdef DISK
 	jmp ck_go		; (just loaded again: its sum first)
@@ -405,8 +418,7 @@ ag_n	inx
 ; ---------------------------------------------------------------------------
 ; RAM test, bank by bank (16K each) from TSTART to RAMTOP, minus the screen
 ; block (tested in findscr). Below TSTART is low RAM (tested) and this stage.
-ramtest	CRUMB RAM		; (its crumb: defs.asm's CRUMB)
-	lda RAMTOP		; one long beep per 16K bank at a pass, every bank
+ramtest	lda RAMTOP		; one long beep per 16K bank at a pass, every bank
 	clc			; the RAM reaches: bank 1 too when this stage sits
 	adc #$3F		; over all of its part (the 32k+ image, above
 	asl			; $4000). (XL/XE banks 4-8: xlram.asm adds them.)
@@ -418,13 +430,22 @@ ramtest	CRUMB RAM		; (its crumb: defs.asm's CRUMB)
 	sta CURBANK
 rt_bank	jsr bankrange
 	bcs rt_next
+	.ifndef ONE16
 	jsr showbank
+	.endif
 	jsr split
 	lda RNGN
 	beq rt_next
 	jsr setfmask
 	jsr march2
-rt_next	inc CURBANK
+rt_next
+	.ifdef ONE16
+	ldx CURBANK		; its line
+	inx
+	inx
+	jsr ramrow
+	.endif
+	inc CURBANK
 	lda CURBANK
 	cmp #4
 	bne rt_bank
@@ -522,20 +543,18 @@ ib_src	sta $D500+CHIPBK	; inboot (chipchk.asm; INBAT: build.py, from
 ib_len	= *-ib_src
 	.endif
 
+	.ifndef ONE16
 ramscreen jsr scr_on
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLBK
 	lda #<s_hram
 	ldy #>s_hram
 	jsr header
-	lda #2
-	jsr machinfo
 	.ifdef SKIPKEY
 	PRINT 23, 0, s_skip
 	.endif
-	jsr held		; (the cartridge's: after the font)
-	lda #3
-	jmp chinfo
+	jmp held
+	.endif
 	.ifndef ROM
 	icl 'held.asm'
 	.endif
@@ -572,7 +591,7 @@ cc_x	rts
 	icl '../common/slotrom.asm'
 	.endif
 
-	.ifndef SUM8
+	.if [.not .def SUM8] .and [.not .def ONE16]
 showbank lda DISPOK
 	beq sb_x
 	PRINT 5, 0, s_testing
@@ -585,7 +604,7 @@ sb_x	rts
 
 	.if [.not .def ONE16] .and [.not .def R8TEST]
 ; results: one line per bank (plus the bad bits for a failed one), then the
-; overall result. The full detail (first error, hint) is on stage 2's summary.
+; overall result. The full detail (first error, hint) is on stage 2's page (ramrow.asm).
 ;   BANK 2 $4000-$7FFF  FAIL
 ;    FIRST $4000 W $00 R $10 X $10 HI
 ;    ERRORS 65535  BITS D4
@@ -753,9 +772,8 @@ rs_bad	lda #<s_somefail
 	.endif
 
 ; ---------------------------------------------------------------------------
-; Strings, in screen codes ($FF ends). (ROM: the RAM test's three are after
-; the font, below: room before it, the three-ways plan's Task 3.)
-	.ifndef ROM
+; Strings, in screen codes ($FF ends).
+	.ifndef ONE16
 s_hram	dta d'RAM TEST',$FF
 	.ifdef SKIPKEY
 				; (the three ways: the three-ways plan; ARB: this
@@ -809,6 +827,10 @@ NPAT	= *-pats
 	.endif
 
 	icl '../common/lib.asm'
+	.ifdef ONE16
+IN_RAM	= 1
+	icl '../common/board.asm'	; (outside the library: a later part with other
+	.endif				; screens has its own)
 	.ifdef R8TEST
 	icl '../common/pagetest.asm'
 	icl '../disk/dload.asm'	; (without dfetch, which only the sound piece
@@ -870,10 +892,7 @@ CODEEND				; (build.py: the room left before the font)
 	ins '../../build/sfont.bin',0,$200
 	ins '../../build/sfont.bin',+$2E0,$20
 	ins '../../build/sfont.bin',+$3E0,8
-	icl 'held.asm'		; (ramscreen's row 21: HELD:)
-s_hram	dta d'RAM TEST',$FF	; (the RAM test's strings: room before the font)
-s_skip	dta d'S/SELECT/',ARB+2,d'=SKIP',$FF
-s_testing dta d'TESTING BANK ',$FF
+	icl 'held.asm'		; (the RAM test's row 21: HELD:)
 	.if *>$BF00
 	.error "the cartridge's RAM bank is over $BEFF (its CRC32's end)"
 	.endif

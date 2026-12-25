@@ -5,11 +5,9 @@ copy, change and share under the [MIT license](../LICENSE); please keep
 the credit when you pass it on.
 
 Version 0.16. Every file has its version in its name
-(`diag-disk-v0.16.N.atr`), and every screen at the right of its title bar
-(`V0.16.N`). N is the build number: it goes up by one with every test
-build of 0.16, so the newest file has the highest. If the two don't
-match, the file is an older one. (A title too long to leave room, as on
-some of the 16K tapes' screens, shows no version.) This guide leaves the
+(`diag-disk-v0.16.N.atr`), and the dead test's screen shows it at the right
+of its title bar (`V0.16.N`). N is the build number: it goes up by one with
+every test build of 0.16, so the newest file has the highest. This guide leaves the
 `-v0.16.N` out of the names. (The pictures here show `V0.16.28`: they
 were made while v0.16.29 was built, before its deploy raised the number,
 with the three ways' rows. One, the video test's first page, is older.)
@@ -70,7 +68,7 @@ the screen off (it has nothing to go on to). One table for all of them:
 | no | N | SELECT | down |
 | the tones again (the beep code or the pass tune); in the dead test the code again, and with bank 1 not proved (and on its lines with no RAM) the next round | T | SELECT | down |
 | full-screen flashes on and off (easier to see when the picture is garbled); in the dead test the screen off while held | F | OPTION | up |
-| re-test, at an end with nothing to go on to (the last screen of a tape without a menu, the RAM tapes' summary, the memory test's summary) | R | START | right |
+| re-test, at an end with nothing to go on to (the last screen of a tape without a menu, the RAM tapes' result, the memory test's summary) | R | START | right |
 | menu down / up | (a number key runs its line) | SELECT / OPTION | down / up |
 | skip (the RAM test, test 1's count of the cartridge's banks, test 5's open-input check; test 3) | S (X in test 3) | SELECT | left |
 
@@ -82,12 +80,12 @@ fails it as stuck.
 
 **Let go of a key once it has acted.** After a press is taken the
 diagnostic waits for the key, console key or stick to be let go before it
-shows the next screen. It waits about eight seconds at most (five with
-the screen off; since v0.16.29; before, for ever, so a key
+shows the next screen. It waits about eight or nine seconds at most (six
+with ANTIC out; since v0.16.29; before, for ever, so a key
 that stuck, or a chip that died, in the middle of a run stopped
 everything). An input still down then is taken for stuck: you get the
-same friendly warning as at the start (the screen orange, three "pew"
-beeps), and only what is down is ignored from then on (the keyboard; the
+same friendly warning as at the start (three "pew" beeps, the border
+unchanged), and only what is down is ignored from then on (the keyboard; the
 console keys; the stick in that port), the other ways still answer, and
 the RAM test's row 21 names it (`HELD: KEY`, `HELD: SELECT`, `HELD: STK1`)
 the next time that screen shows. The tests of those inputs (2, 3 and 4)
@@ -143,9 +141,9 @@ bottom row; line 0 then shows `SKIPPED`). S also counts as a tap any time
 from switching on; held down through the start it is a key held and
 ignored (see [A key or button held down](#a-key-or-button-held-down)). S,
 SELECT or left skips the cartridge's count of its own banks in test 1
-(`S/SELECT/← SKIPS THIS CHECK`: see [From the
+(`S/SELECT/←=SKIP`: see [From the
 cartridge](#from-the-cartridge)); each of the three skips on its own
-once it was seen up as the count began, so one held or stuck keeps no
+once it was seen up as the test began, so one held or stuck keeps no
 other from skipping. The memory test stops after its pass on SPACE,
 START or right.
 
@@ -162,13 +160,12 @@ alone, and the one in the other port is still read (so with a worn stick
 in port 1, plug a good one into port 2). Left and right are the stick's:
 a paddle's button, on the same lines, is not considered.
 
-**Nothing moves on by itself**, with one exception: the RAM summary where
+**Nothing moves on by itself**, with one exception: the RAM test's result where
 the ROM test comes next (the boot disk, the cartridge and the 32k+ tape).
-It plays its code three times, about half a minute, then goes on (its row
-22 says so), so a machine left alone runs on to the ROM test. SPACE,
+It plays its code three times, about half a minute, then goes on, so a machine left alone runs on to the ROM test. SPACE,
 START or right goes on at once; T, SELECT, down, F, OPTION or up stops
 the count, and then it waits. Every question
-waits too, with a purple border, and a test that asks about a sound keeps
+waits too, the border blue, and a test that asks about a sound keeps
 playing it until you answer.
 
 **A key counts only when its chip answers** (every format: the
@@ -197,12 +194,12 @@ the other two ways of every function answer:
 - a test with nothing left to end it goes on by itself after about four
   seconds;
 - a test whose own part is out doesn't run: its line says `TEST n NOT
-  TESTED (PART)`, with the notice (yellow): tests 2 and 5 with POKEY out
-  (`POKEY`), 3 with GTIA's console port out (`GTIA`), 4 with the PIA bad
-  (`PIA`), 7 with no picture (`GTIA`, or `NO PICTURE` with ANTIC out).
-  The menu and the results page say the same. A key or button held at
+  TESTED`, with the notice (yellow): tests 2 and 5 with POKEY out,
+  3 with GTIA's console port out, 4 with the PIA bad, 7 with no picture.
+  The cartridge's and the 32k+ tape's menu says `CAN'T TEST` and the bad chip; the others'
+  menu and results page say `NOT TESTED` too. A key or button held at
   the start isn't a part out: that test runs and finds it.
-The cartridge's chip check before the RAM summary asks again, and drops
+The cartridge's chip check before the RAM test's result asks again, and drops
 the keys of a chip it finds bad from then on (with no picture GTIA's
 console port not answering is GTIA BAD); the memory test stops reading
 the keyboard once POKEY stops answering (so a POKEY lost in a pass
@@ -233,7 +230,7 @@ copier. Take any cartridge out, BASIC too (see
 [BASIC cartridges](#basic-cartridges)). You don't need to hold OPTION on
 an XL/XE. Switch on with it in drive 1:
 
-1. The RAM test starts at once. Its summary plays its code three times
+1. The RAM test starts at once. Its result plays its code three times
    and goes on by itself (SPACE, START or a stick's right goes on at
    once; T, SELECT, down, F, OPTION or up stops the count).
 2. The ROM test loads and runs; then its result loads (`LOADING...` on
@@ -243,7 +240,7 @@ an XL/XE. Switch on with it in drive 1:
 
 ![Boot disk menu](img/disk-01-menu.png)
 
-1. `0 RAM`: the RAM test again; its summary comes back to the menu (by
+1. `0 RAM`: the RAM test again; its result comes back to the menu (by
    itself after three codes, or at SPACE, START or right). The other tests keep their
    results. Its line says `PASS`, `FAIL`, `SKIPPED` (S) or `CART IN WAY`
    (see [A cartridge in the way](#a-cartridge-in-the-way)).
@@ -290,8 +287,7 @@ after it: a few seconds each on an 810 or 1050, with `LOADING...` on row
   Before the RAM test has started (the first part's load) nothing has
   been asked yet and the three are read as they are.
 
-The title bar says `DIAG-DISK`, and the ROM test's self-check line `DIAG
-DISK`.
+The ROM test's self-check line says `DIAG DISK`.
 
 ### From the cartridge
 
@@ -326,20 +322,44 @@ Switch on with it in:
    round, until you press SPACE, START or a stick's right (a round is about 20 s,
    21 s on an XL/XE); on a fault it says what is wrong, round after
    round too.
-2. The RAM test starts (green border and a chirp, then darkest red, the
-   RAM's crumb, while it tests: see [The crumbs](#the-crumbs)) and ends
-   on the RAM summary, which plays its code three times
+2. The RAM test starts (green border and a chirp, then blue while it
+   tests) and ends
+   on the RAM test's result, which plays its code three times
    and then goes on by itself, as on the boot disk. Just before the
-   summary it checks ANTIC, GTIA, POKEY and the PIA again, as the dead
+   result it checks ANTIC, GTIA, POKEY and the PIA again, as the dead
    test does: a chip that fails is a fault here too (see [RAM test (line
    0)](#ram-test-line-0)).
 3. The ROM test runs next and waits on its result. SPACE, START or a
    stick's right goes to the menu.
 
-The menu is the boot disk's, with `DIAG-CART` in the title bar (the lines
-are explained under [From the boot disk](#from-the-boot-disk)):
+#### The menu
 
-![Cartridge menu](img/cart-01-menu.png)
+One page has everything: all 20 lines, the same ones in the same places as on the
+dead test and on the tests' own screens, each with its result.
+
+![The menu](img/cart-01-menu.png)
+
+1. **The verdict.** `PASS` only when every part was tested and is good.
+   `NOT ALL TESTED`: nothing bad, but a line has no result yet, or can't be
+   tested. `FAULT:` and the part, with one bad part; `MANY FAULTS: CHECK THE
+   POWER SUPPLY` with two or more.
+2. **The parts.** Green `OK`; red `BAD:` and what was found, as many red
+   lines as there are bad parts; grey `NONE`, what this machine hasn't got (a
+   400/800's BANK 4 and BASIC); grey `CAN'T TEST: PIA BAD`, a test whose chip is
+   bad; the name alone, not run yet. A chip is named here and on the dead test, on no
+   test's screen.
+3. **The number at the right** is the key that runs that line's test: 0 the RAM test,
+   1 the ROM test, 2 to 7 the rest. The chosen test's first line is inverse.
+4. **The keys.** SPACE, START or a stick's right runs the chosen test; SELECT or down
+   and OPTION or up move it; 0 to 7 run a test at once; 9 is the long memory test
+   (16K or more). After a test the next one is chosen, so START again and
+   again runs them all.
+
+A test run again replaces its own result and no other; left with X, or with its chip
+bad, it has none. The RAM test and the long memory test leave every other line as it was.
+
+After the last test the menu is the end of the run: the same page, with the end's
+sound once ([The beep code](#the-beep-code)). A key ends the sound and does what it says.
 
 - **The RAM under the cartridge.** A cartridge switches off the 8K of RAM
   it sits over ($A000-$BFFF), which is why a 48K machine with a BASIC
@@ -352,36 +372,27 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   or a stick's right ends it after the pass in progress (the bottom row
   says `ENDING AFTER PASS` at the pass's next step); at its summary
   SPACE, START or right switches the cartridge back on and returns to the
-  menu (T, SELECT or down the tones; F, OPTION or up the flashes). The earlier results are gone by then (the test used that RAM), and
-  line 0 shows `SKIPPED`.
-- **The ROM test's `DIAG CART` line** is the cartridge checking each of
-  its program banks (the suite's five: the RAM test's, the ROM test's,
-  tests 3-6's, the keyboard test's with the chip check, the video
-  test's; and the dead test's) against the CRC32 stored in it. On an
-  XL/XE it also checks the built-in BASIC, switching itself off for the
-  moment it takes to read it. It checks the dead test's no-RAM banks
-  too, the bank with its speaker round (POKEY out) and the banks of the
-  plain screens (the ROM and chip lines with POKEY out) among them (50
-  banks in all; 35 before v0.16.29).
-  While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 50`. That takes about 11 s; then the ROM lines take the counter's
-  place.
+  menu (T, SELECT or down the tones; F, OPTION or up the flashes). Every result is
+  still there.
+- **Test 1's `CARTRIDGE` line** is the cartridge checking most of
+  its program banks, the dead test's too, against the CRC32 stored in
+  each.
+  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 43`.
+  That takes about 10 s; then it says `OK`, or `BAD` (the verdict
+  `FAULT: CARTRIDGE`). To read an XL/XE's own ROMs the cartridge
+  switches itself off for a moment.
 - **S, SELECT or a stick's left skips that count** (Mike: "the cart check takes a lot
-  of time so it should have a skip"; the three ways of a skip). The row under the counter says
-  `S/SELECT/← SKIPS THIS CHECK`. The count stops after the bank it is on, and
-  the line says `DIAG CART  SKIPPED AT BANK 12` (the banks it checked).
-  Hold the key for a moment: the keys are looked at between two banks,
-  about four times a second, so a very quick tap can be missed.
-  A skipped check is not a pass, and it says so (Mike: 'say "skipped"'):
-  the result line reads `TEST 1 SKIPPED`, and the menu and the results
-  page show `1 ROMS  SKIPPED` where a pass shows `PASS`. Test 1's result,
-  and the final one, are steady yellow and the notice (long, short, long:
-  not every test ran). If something failed, the line says `FAIL` and its items as
-  ever, red. The word isn't spoken, and it isn't on the serial console:
-  only the dead test speaks and sends its lines, and the tests after it
-  show their results on the screen. S, SELECT and a stick's left (either
+  of time so it should have a skip"; the three ways of a skip): `S/SELECT/←=SKIP`
+  on row 22. A press counts any time since the test began; the ROMs are still
+  read. The line keeps the bank it stopped after. Hold the key for a moment:
+  the keys are looked at between two banks, about four times a second, so a
+  very quick tap can be missed. A skipped check is not a pass: the verdict is
+  `NOT ALL TESTED`, on the menu too. Test
+  1's result, and the end's, are steady yellow and the notice (long,
+  short, long: not every test ran). If something failed, that is the verdict,
+  red. S, SELECT and a stick's left (either
   port) each work on their own: one counts once it has been seen up
-  since the count began, so one held from before, or stuck, never skips,
+  since the test began, so one held from before, or stuck, never skips,
   and it doesn't keep the others from skipping (a stuck stick is common
   on a sick machine). After a skip the test waits for you to
   let go of the key that skipped (a few seconds at most) before its
@@ -405,7 +416,7 @@ Cycle Complete`. Things to know, from a 2.64 Studio:
   the cartridge back (Dump) right after programming set this off; the
   real check is the Atari itself: switch on, and the RAM test starts.
 
-The title bar says `DIAG-CART`. The cartridge's 1 MB has room for the
+The cartridge's 1 MB has room for the
 dead test's spoken results, and for its naming of the OS ROM
 with no RAM at all (see [With no RAM at all](#with-no-ram-at-all)).
 
@@ -518,9 +529,9 @@ round (see **Round after round**, below):
   as ever: on the cartridge, and since version 0.16.27 on every tape and
   disk too (`diag-8k-03-input` included, which stopped at its first wait
   for a frame; before, a tape's or disk's test failed at once, `NO FRAME
-  CLOCK`). Test 7 says `NOT TESTED (NO PICTURE)` (the notice, yellow:
+  CLOCK`). Test 7 says `NOT TESTED` (the notice, yellow:
   there is nothing to look at) where there is room (not `diag-8k-06-video`),
-  and the final result is a fault on the cartridge (ANTIC). (`diag-8k-memtest`
+  and the final result is a fault (ANTIC). (`diag-8k-memtest`
   keeps its old waits, no room; they run only with a picture.) The 8K
   standalone dead test still stops at its first screen: it has no room for
   its own counts (see the standalone dead test, below).
@@ -691,9 +702,9 @@ test's border stays black while it tests (no room).
   A key that was already down when the round's results came up counts
   only once it has been let go, so a stuck key can't skip a result. After a chip's
   fault the suite finds the chip again by itself: after its RAM test it
-  checks the chips once more, and the menu and the results page name it on
-  a line of its own, `DEAD TEST         GTIA BAD` (the chip's name; the
-  RAM test's summary is about the RAM alone: see [RAM test (line
+  checks the chips once more, and the menu names it on
+  its own line, `GTIA       BAD:` and what was found (the
+  RAM test's page is about the RAM alone: see [RAM test (line
   0)](#ram-test-line-0)).
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
   can't run without them, even with banks 2 and 3 good. On the 8 Mbit
@@ -713,8 +724,8 @@ test's border stays black while it tests (no room).
   `T/SELECT=TONES  F/OPTION=FLASH`). The dead test keeps
   nothing in a PIA that failed its check: bank 1's result is in the
   processor, so a bad PIA can't open the way on or shut it. The full
-  diag checks the PIA again at its start and names it (its machine line
-  `FOUND: ? (PIA BAD)`, its menu `DEAD TEST         PIA BAD`). SPACE or
+  diag checks the PIA again at its start and names it on its menu
+  (`PIA        BAD: ...`). SPACE or
   START works while the round's results are up and in the lines that follow
   them (each part's line, as with no RAM: see [With no RAM at
   all](#with-no-ram-at-all)), but not while the PIA's code plays at the
@@ -886,11 +897,10 @@ any two of them: the inputs the chips left, or by itself as above:
   POKEY and the PIA, START; GTIA and the PIA, SPACE (or by itself after
   three plays); ANTIC and another, as that one alone;
 - all three of POKEY, GTIA and the PIA out: by itself, after one play.
-The full diagnostic then runs what it can: a test whose chip is out says
-`NOT TESTED (POKEY)` (tests 2 and 5), `NOT TESTED (GTIA)` (test 3) or
-`NOT TESTED (PIA)` (test 4) on the menu and the results page. With ANTIC
+The full diagnostic then runs what it can: a test whose chip is out isn't run, and says
+`CAN'T TEST` on the menu (POKEY: tests 2 and 5; GTIA: test 3; the PIA: test 4). With ANTIC
 out there is no menu: the tests come one after another, each answered as
-ever, then the results (test 7 `NOT TESTED (NO PICTURE)`); on a 400/800
+ever, then the end's sound (test 7 not run); on a 400/800
 or a 130XE too, whose floating bus the full diagnostic took for ANTIC's
 picture until the three ways' work (its menu drawn unseen). With GTIA out
 there is no picture on the TV either, but the menu is there and waits for
@@ -958,7 +968,7 @@ is enough: the keys are looked at all through each beep and each gap. A key
 with no job (any but SPACE, T and F where the keyboard is read) changes
 nothing, in a beep or between them.
 The diagnostic then runs with POKEY out: its tests that need POKEY say
-`NOT TESTED (POKEY)`. One held from switch-on (stuck) is warned of
+`NOT TESTED`. One held from switch-on (stuck) is warned of
 (orange, three pews) and ignored, as above. With no way left to go on by
 (START held or GTIA's port out, and the PIA out or both sticks held) and
 bank 1 of the RAM good, it goes on to the full diagnostic by itself after
@@ -1453,17 +1463,14 @@ keeps its own:
   version 0.16.12 the lines didn't come then, the sticks read through the
   PIA as held). `PIA        BAD` alone is any other fault: a PIA that
   doesn't keep what is written to it, or none there at all.
-- **The full diag** checks the PIA too: just before its machine line,
-  which then reads `FOUND: ? (PIA BAD)` (see [The top of every
-  screen](#the-top-of-every-screen)), and on the cartridge again after
-  the RAM test. The menu and the results page then name it on a line of
-  its own (the cartridge `DEAD TEST         PIA BAD`, the boot disk and the
-  32k+ tape `CHIPS             PIA BAD`), and the final result is a fault.
+- **The full diag** checks the PIA too, at its start, and on the cartridge
+  again after the RAM test. The menu then names it on its own line (the boot disk's and the
+  16k system tape's says `BAD CHIPS         PIA`), and the end is a fault.
   An A1 or A0 that lets go while the
   suite runs shows where it next switches port B: the RAM under the OS
-  reads `NOT CHECKED` (the summary is then not
-  complete: yellow), and test 1's lines `NOT CHECKED (PIA)`, never an OS
-  fault.
+  reads `CAN'T TEST` (the RAM test is then
+  `NOT ALL TESTED`: yellow), and so does test 1's BASIC line (its OS needs no
+  port B), never an OS fault.
 
 **A PIA fault can show as RAM BAD.** A select fault that reaches port B
 can switch the self-test ROM in over $5000-$57FF or, on a 130XE, extended
@@ -1682,9 +1689,9 @@ A key, a console key or a joystick switch that sticks reads as a press that
 never ends (a joystick switch connects its line to ground, so a pinched
 cable or a bad port pin does the same). Nobody holds one while the machine
 starts, so each program looks for one held then, and warns in the same
-friendly way: three short "pew" beeps, like a toy ray gun, each with the
-whole screen flashing bright orange, a little quicker each time. Never red,
-never the fault buzz: it is a warning, not a fault.
+friendly way: three short "pew" beeps, like a toy ray gun, each a little
+quicker (in the dead test each with the whole screen flashing bright
+orange). Never red, never the fault buzz: it is a warning, not a fault.
 
 The 8 Mbit cartridge's dead test does it at each round's start: a key,
 START, SELECT, OPTION, a fire button or a stick (each port by itself), each only when its chip answers (not with
@@ -1701,7 +1708,7 @@ each only when its chip answers. It first waits, up to two seconds, for
 every input to be let go (the key that left the dead test may still be
 down), then looks 32 times in an eighth of a second, and an input down at
 any of those looks is held: the same three pews
-and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
+(no flash), the RAM test's row 21 says `HELD:` and which (`HELD:
 START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
 console keys; the stick in that port), is ignored for the rest of
 the run, so it never holds up a screen. A fire button held is warned of
@@ -1728,11 +1735,11 @@ test at the start of every tape and disk: each of the three chips is
 asked first (POKEY for the keyboard, GTIA for the console keys and fire,
 the PIA for the sticks; the sound, hello and controls tapes, which have
 no RAM test screen to name it on, don't look at fire), then every input is looked at, each stick by
-itself: the same pews and orange
-flashes, `HELD:` on the RAM test's row 21 where there is one (the 16k and
+itself: the same pews (no
+flash), `HELD:` on the RAM test's row 21 where there is one (the 16k and
 32k+ RAM tapes, the boot disk), and the held key or group
 ignored for the rest of the program. A key held while a tape loads is
-let go by then. An 8k tape in two parts (every one but the sound tape)
+let go by then. An 8k tape, in two parts,
 does it twice: its first part before it loads the second (`HELD:` on its
 `PART 1` screen), and the second as it starts, so a key or stick that got
 stuck while it loaded is dropped too. The 8k RAM tape does it again at
@@ -1763,7 +1770,7 @@ to the left of it:
 | 5 | paddles | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-04-ports.atr`, `diag-8k-04-ports.cas` | `diag-16k-02-system.cas`, `diag-controls.cas` | `diag-32k-xl-xe.cas` |
 | 6 | POKEY (sound) | `diag-cart-8mbit.bin`\*, `diag-disk.atr` and `diag-8k-05-sound.atr` (\* with 16K), `diag-8k-05-sound.cas` | `diag-16k-02-system.cas`, `diag-16k-03-hello.cas`\* | `diag-32k-xl-xe.cas` |
 | 7 | GTIA/ANTIC (video) | `diag-cart-8mbit.bin`, `diag-disk.atr`, `diag-8k-06-video.atr`, `diag-8k-06-video.cas` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
-| 8 | results and the final code | `diag-cart-8mbit.bin`, `diag-disk.atr` | `diag-16k-02-system.cas` | `diag-32k-xl-xe.cas` |
+| 8 | results and the final code (the cartridge's and the 32k+ tape's menu is that page itself) | `diag-disk.atr` | `diag-16k-02-system.cas` | |
 | 9 | memory test | `diag-8k-memtest.atr` (on 16K: the 16k one), `diag-8k-memtest.cas` (400/800 only) | `diag-cart-8mbit.bin`, `diag-disk.atr` (line 9 needs 16K), `diag-16k-memtest.atr`, `diag-16k-memtest.cas` | |
 
 \* with the sampled "hello" (POKEY item 7); the others play every other
@@ -1776,57 +1783,29 @@ on its own (see [BASCRC](#bascrc-the-basic-check-on-its-own)).
 
 ### The top of every screen
 
-The bar along the top names **what you loaded**, then the screen: for
-example `DIAG-DISK  MENU`, `DIAG-CART  MENU`, or a tape's own name
-(`DIAG-16K-02-SYSTEM  2 KEYBOARD`), with the version at the right.
+The bar along the top names **the screen** (`MENU`, `RAM TEST`,
+`2 KEYBOARD`) and, at the right, **the machine**: `400/800` or `XL/XE`.
 
-The line below it is what the program **found**: `FOUND:`, the machine
-type (400/800 or XL/XE), all the RAM it found (an 800XL shows 64K, a
-130XE 128K), and PAL or NTSC. So the 32k+ tape on a 130XE shows
-`DIAG-32K-XL-XE` on top and `FOUND: XL/XE  RAM 128K  NTSC` below.
+The machine is told from the OS ROM's own bytes, not through the PIA, so a
+bad PIA can't name the wrong one. The PIA is checked next, the way the
+dead test does it, before anything is written to port B (on an XL/XE that
+port switches the memory): it writes one register two values and reads
+back that one and the two it could be mistaken for, with values that can't
+switch an XL/XE's memory or start an interrupt whichever register a lost
+select line lands them in. From a tape or a disk it reads the PIA's
+control registers before it writes any.
 
-The machine type is read through the PIA (an XL/XE's port B switches its
-memory; a 400/800's is two joystick ports), so the program checks the PIA
-first, just before it reads the machine, the way the dead test does: it
-writes one register two values and reads back that one and the two it
-could be mistaken for, with values that can't switch an XL/XE's memory
-or start an interrupt whichever register a lost select line lands them
-in. From a tape or a disk it reads the PIA's control registers before it
-writes any. On the cartridge nothing at all is written to the PIA before
-this check, so the test that tells an XL/XE from a 400/800 (it switches
-the OS ROM out for a moment) runs only on a PIA that passed. With the
-PIA bad the line names no machine, never a guess:
-
-```
-FOUND: ? (PIA BAD)  RAM 48K  NTSC
-```
-
-The RAM is what answers below $C000: with the PIA bad nothing switches
-the OS out or a 130XE's banks in, so the RAM under the OS and the extra
-banks aren't counted or tested, and test 1 doesn't read the OS (below).
-On an XL/XE that is where a PIA select fault shows when you start from a
-tape or a disk. It is a fault, but not the RAM's: the boot disk's and the
-32k+ tape's menu and results page name it on a line of its own,
-`CHIPS             PIA BAD`, and their final result is a fault (red, the
-doom; no part's code: the tapes and disks have none), while the RAM
-test's summary and its line 0 say what the RAM did. `diag-16k-01-ram` has
-no menu, so its summary says it: `RAM PASSED  PIA BAD` in place of `ALL
-PASSED` (`FAILURES` counts the PIA), red, the doom. So does the long
-memory test of its own (`diag-16k-memtest`, its disks): its border is red
-from the start, and with no RAM error it ends `RAM PASSED  PIA BAD` and
-the doom (see [Memory test](#memory-test-line-9)). (From the cartridge the dead test
-names the PIA first, round after round, and goes on only by SPACE or
-START with bank 1 proved; see
+With the PIA bad port B isn't touched again: on an XL/XE built-in BASIC
+stays in if it was in, the RAM under the OS and a 130XE's extra banks
+aren't tested, and test 1's lines for the ROMs behind port B say `NOT
+CHECKED`. It is a fault, but not the RAM's: the menu
+names every bad chip, each on its own line (the boot disk and the 16k system tape on one,
+`BAD CHIPS         PIA`), and the end is a fault. No test's screen names a chip. A program with no menu
+(`diag-16k-01-ram`, the long memory test) says only what the RAM did.
+(From the cartridge the dead test names the PIA first, round after round,
+and goes on only by SPACE or START with bank 1 proved; see
 [The PIA's register selects](#the-pias-register-selects). A select line
 that lets go after that is caught here.)
-Every program and disk has the check but these, which name the machine
-as before: `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
-`diag-8k-06-video` and `diag-8k-memtest` (tape or disk), the boot disk on
-an 8K machine, and the cartridge's long memory test (line 9). The RAM
-tape, the 8K memory test and the boot disk's 8K part have no room for
-it; the ROM, input and video tapes have had the room since they load in
-two parts, and get it in a later build; the cartridge's long memory test
-goes by the cartridge's own start (see [Memory test](#memory-test-line-9)).
 
 ### Colours
 
@@ -1839,13 +1818,13 @@ unreadable or the screen is switched off:
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
 | ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed (in fours), again every 5 s |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing (a test that paints its part's crumb shows that instead: see [The crumbs](#the-crumbs)). If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (S, SELECT or left), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-blue.png) | blue | `#0036AE` | at work: loading, testing, or waiting for your answer to a question. If it stays blue and silent, the machine hung in that test |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (S, SELECT or left), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
-| ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
-| ![](img/color-orange.png) | bright orange flash | `#C06A22` | at switch-on (the 8 Mbit dead test: at each round's start), with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down)) |
+| ![](img/color-orange.png) | bright orange flash | `#C06A22` | the 8 Mbit dead test, at each round's start, with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down)) |
 | ![](img/color-white.png) | white flash | `#F2EAF7` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way)) |
-| ![](img/color-black.png) | black | `#000000` | the short gap between two flashes, and the moment after you answer a question |
+| ![](img/color-black.png) | black | `#000000` | the short gap between two flashes |
 | ![](img/color-text.png) | light grey on black | `#CBC3D0` | the text screens |
 
 <!-- /signals: colours -->
@@ -1863,22 +1842,20 @@ stops, the border's colour says where.** When the result shows, its colour
 (green, yellow, red, orange) or the code's flashes take the border back;
 no crumb is ever one of those. The dead test on the 8 Mbit cartridge does
 this for every test, every round (see **The border while it tests** in
-[The dead test](#the-dead-test)); the suite does it for its RAM test,
-test 1 and the cartridge's chip probes after its RAM test, wherever the
-program has room (the boot disk's test 1 too since
-v0.16.29). The standalone dead test has none: its border stays black
+[The dead test](#the-dead-test)). The full tests have one working colour
+instead, blue: the screen says which test it is. The standalone dead test has none: its border stays black
 while it tests.
 
 <!-- signals: parts -->
 
 | Part | Its colour | Its crumb: the border while its test runs | The tests that paint it |
 |---|---|---|---|
-| RAM | red `$38` `#D15D57` (its codes) | darkest red `$30` `#290000` | the RAM test: the dead test's, every round, and the suite's |
-| OS ROM | white `$0E` `#F2EAF7` | dark grey `$04` `#353336` | the dead test's OS reads (with no RAM: its machine test and each region's line); test 1 (the ROM test) |
-| PIA | cyan `$AC` `#5DD8FF` | dark cyan `$A4` `#004875` | the dead test's PIA check (with no RAM: its line); the cartridge's chip probes after its RAM test |
-| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green); the cartridge's chip probes |
-| ANTIC | blue `$86` `#3E5CD7` | dark blue `$84` `#0036AE` | the dead test's ANTIC check (with no RAM: its line); the cartridge's chip probes |
-| GTIA | violet `$68` `#B060DF` | dark violet `$64` `#67219A` | the dead test's GTIA check (with no RAM: its line); the cartridge's chip probes |
+| RAM | red `$38` `#D15D57` (its codes) | darkest red `$30` `#290000` | the RAM test: the dead test's, every round |
+| OS ROM | white `$0E` `#F2EAF7` | dark grey `$04` `#353336` | the dead test's OS reads (with no RAM: its machine test and each region's line) |
+| PIA | cyan `$AC` `#5DD8FF` | dark cyan `$A4` `#004875` | the dead test's PIA check (with no RAM: its line) |
+| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green) |
+| ANTIC | blue `$86` `#3E5CD7` | dark blue `$84` `#0036AE` | the dead test's ANTIC check (with no RAM: its line) |
+| GTIA | violet `$68` `#B060DF` | dark violet `$64` `#67219A` | the dead test's GTIA check (with no RAM: its line) |
 
 <!-- /signals: parts -->
 
@@ -1886,8 +1863,8 @@ You never need colour to read a result: a result's colour comes with a
 sound, and on a working screen with text as well. Each flash comes with
 its sound (green and red a beep, white a click, orange a pew), steady
 red comes with the doom, steady green with the charge, and steady yellow at a
-result comes with the notice. Silent are: yellow while a test runs, the
-crumbs, purple (unless the question is about a sound), black, and the
+result comes with the notice. Silent are: blue (unless a question is
+about a sound), the crumbs, black, and the
 dead test's row colours (each row says its result in words). From the ROM
 test on, with the picture confirmed, a code plays with the border
 steady: the sound, no flash, until **F, OPTION** or a stick's up
@@ -1903,7 +1880,7 @@ Every flash comes with a sound, so you can read the code by eye or by ear.
 |---|---|---|
 | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass |
 | impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone), then 1.4 s of quiet | bright red | a fail; any beep code follows |
-| the notice: long, short, long, all at one level pitch (about 0.6, 0.2 and 0.6 s, 523 Hz) | steady yellow, no flash: yellow through its gaps too | not complete: the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped (test 1 then reads `SKIPPED`, not `PASS`). The RAM summary with bank 4 `NOT CHECKED` too (see [RAM test](#ram-test-line-0)) |
+| the notice: long, short, long, all at one level pitch (about 0.6, 0.2 and 0.6 s, 523 Hz) | steady yellow, no flash: yellow through its gaps too | not complete: the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too, when the RAM had a fault or the PIA kept a ROM from being read (on the boot disk, when the RAM wasn't tested), or the cartridge's count of its banks was skipped: it reads `NOT ALL TESTED`, not `PASS`. The RAM test with bank 4 `CAN'T TEST` too (see [RAM test](#ram-test-line-0)) |
 | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | long beep (about 0.6 s, 440 Hz) | bright red | group A: **where**, counted, in fours (6 is four, a gap, two). The RAM bank (1-4; the 130XE's extra banks are 5-8); after the marker, a chip or test 1 (see the codes below) |
 | short beep (about 0.2 s, 880 Hz) | bright red | group B: **what**, counted, in fours. For RAM, the data bit, D0 = 1 up to D7 = 8 (D4 is 4 + 1); for test 1, the failed item's number |
@@ -2003,10 +1980,10 @@ no picture can still tell you about.
   dead test's OS chip parts, whose code is the marker, one long and the
   part (the table in [The dead test](#the-dead-test)).
   T, SELECT or a stick's down plays it again. On the boot disk, the
-  cartridge and the 32k+ tape, with no fault but the RAM not tested, or
-  after a RAM fault, its result is steady yellow and the notice,
+  cartridge and the 32k+ tape, with no fault but not every part tested
+  (after a RAM fault, say), its result is steady yellow and the notice,
   not the charge (see [Only on RAM that passed](#only-on-ram-that-passed)).
-  So is the cartridge's with its count skipped (`TEST 1 SKIPPED`).
+  So is the cartridge's with its count skipped (`NOT ALL TESTED`).
 - **Every other test** only shows its result: a pass plays the charge, a
   fail the doom. Both wait for SPACE, START or a stick's right (green or
   red border).
@@ -2024,7 +2001,7 @@ no picture can still tell you about.
   test's pitches: the marker, then four long beeps for the PIA, four and
   two for POKEY, four and three for ANTIC and GTIA, then one short (GTIA
   two), then the closer (the table above). Only the first bad chip's, in
-  the order ANTIC, GTIA, POKEY, the PIA; the results page names them all.
+  the order ANTIC, GTIA, POKEY, the PIA; the menu names them all.
 - From the ROM test on the border stays steady and nothing repeats, until
   **F, OPTION** or up switches to full-screen flashes: the flashing and repeating
   come back while the text is off.
@@ -2052,7 +2029,7 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 | Test | Items |
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
-| 1 ROMs | 1 the OS reads differently from one read to the next; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
+| 1 ROMs | the cartridge and the 32k+ tape: 2 BASIC, or an XEGS's game; 3 an OS chip or the self-test; 6 the program's own copy. The others: 1 the OS reads differently from one read to the next; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
 | 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed |
 | 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard |
 | 4 Joysticks | the port, 1-4: a line was already active at the start (stuck) |
@@ -2194,13 +2171,12 @@ data sheets.
 The pictures come from the project's simulator, with the MiSTer Atari800
 core's NTSC palette and a real Atari OS font; a real TV or monitor may
 differ a little. Most are from the tapes: the boot disk, the cartridge and
-the tapes show the same test screens, only the name in the title bar
-changes, and the cartridge shows them in its own font (the dead test's,
+the tapes show the same test screens, and the cartridge shows them in its own font (the dead test's,
 so it needs nothing from the OS ROM), not the OS's. The RAM test is where
 they differ most: the boot disk on 16K or more runs the 16k tape's
 one-load test (on less, see
 [From the boot disk](#from-the-boot-disk)), and the boot disk and the
-cartridge end it on a summary like the 32k+ tape's, which goes on to the
+cartridge go on from its result, as the 32k+ tape does, to the
 ROM test by itself (see [The 32k+ tape](#the-32k-tape-diag-32k-xl-xe)).
 
 ### RAM test (line 0)
@@ -2209,12 +2185,53 @@ There is no separate picture check: the RAM result screen is it. Its code
 keeps flashing and beeping until you go on (SPACE, START or a stick's
 right), and going on says you can see it.
 
-**Testing.** Each 16K bank is tested in turn; the screen says which. On a
-machine with a lot of RAM this takes a few minutes. On the cartridge, the
-boot disk and the 32k+ tape, S, SELECT or a stick's left skips it (each
-only while its chip answers: `S/SELECT/←=SKIP` on row 23), and row 21
+**One page**, on the cartridge, the boot disk (16K and up), the 16k and
+the 32k+ tape and the 8k tape's part 3: the same lines in the same places
+from the first second to the result. Each line fills in as its part is
+done, and `TESTING` on line 1 becomes the result:
+
+```
+RAM TEST                       XL/XE
+FAULT: BANK 2
+
+ZERO PAGE  OK
+STACK      OK
+BANK 1     OK
+BANK 2     BAD: BIT 4
+BANK 3     OK
+
+BANK 4     OK   64K
+```
+
+- A good line is green, a bad one red; a line not tested has no colour.
+- `NONE`: no RAM there (a 400/800's `BANK 4`, always). `BANK 4` is an
+  XL/XE's RAM under the OS (`64K`) and a 130XE's extra banks (`128K`).
+- `CAN'T TEST`: on an XL/XE the RAM under the OS is switched in through
+  the PIA's port B. The test first reads the port back; if it isn't
+  working, `BANK 4` says so instead of guessing. The result is then
+  `NOT ALL TESTED`, steady yellow with the notice (long, short, long), not
+  red: the RAM isn't at fault. A 400/800 has no such RAM, and its page is
+  the good one.
+- With a fault, the lines below the banks show the first bad address, what
+  was written and read, how many errors, and a hint (one bit: one RAM chip).
+  On a 130XE they name the extra bank (`BANK 7  FIRST $4000`).
+- On the cartridge a bank found bad once stays bad, by the dead test or here,
+  also when the test is run again from the menu: a fault that comes and goes
+  is a fault. (A tape or the boot disk starts afresh each time.)
+- The RAM the tape itself ran in is tested too, page by page; it is part of
+  `BANK 1`.
+- A tape with no menu names the next tape, and R, START or a stick's right
+  runs the test again; elsewhere SPACE, START or right goes on. T, SELECT or
+  down plays the tones again; F, OPTION or up switches to the flashes.
+
+A machine with a lot of RAM takes a few minutes. On the cartridge, the
+boot disk and the 32k+ tape, S, SELECT or a stick's left skips the test
+(each only while its chip answers: `S/SELECT/←=SKIP`), and row 21
 says `HELD:` and which key or button was down as the suite started (see
 [A key or button held down](#a-key-or-button-held-down)).
+
+**The 8k tape's own screen.** `diag-8k-01-ram`'s first part has no room for
+that page:
 
 ![RAM test running](img/ram-02-testing.png)
 
@@ -2222,8 +2239,7 @@ says `HELD:` and which key or button was down as the suite started (see
    character set's checksum and where it put the screen.
 2. The bank being tested now.
 
-**Result** (the 8k tape, and the 32k+ tape after the main RAM; the 16k
-tape goes straight on to its summary). On the 8k tape with 16K and up,
+**Its result.** With 16K and up,
 SPACE, START or a stick's right goes on to the rest of the RAM test (its
 part 3, `LOADING...`), and R, OPTION or left runs this part again; on an
 8K machine it is the end (`PART 3: 16K ONLY. NEXT: DIAG-8K-02-ROM` on row
@@ -2236,23 +2252,8 @@ part 3, `LOADING...`), and R, OPTION or left runs this part again; on an
 3. The overall result.
 4. The keys (see [Keys](#keys)).
 
-On an XL/XE the RAM under the OS is switched in through the PIA's port
-B. The test first reads the port: the OS must read as in (bit 0 at 1),
-and after the switch as out. If either isn't so, the port isn't
-working as a port (the PIA lost a select line), and the summary's line
-says so instead of guessing that there is no RAM there:
-
-```
-7 BANK 4 $C000-$FFFF      NOT CHECKED
-```
-
-The summary is then not complete: its last line
-says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`, never `ALL PASSED`, and the
-result is steady yellow with the notice, long, short, long (as when not
-every test ran), not red: the RAM isn't at fault. (On the cartridge
-the chips' check after the last bank names the PIA for the menu, below.
-`diag-8k-01-ram` doesn't have the
-check: on its part 3 a switch that fails still reads `NOT FOUND`.)
+The long memory test ends `BANK 4 NOT CHECKED` where the PIA's port isn't
+working: it couldn't test bank 4, nor a 130XE's extra banks.
 
 When a bank fails, its line shows the bad data bits:
 
@@ -2265,22 +2266,8 @@ When a bank fails, its line shows the bad data bits:
    (bank 1), short ×5 (bit D4).
 4. The keys, as on a pass.
 
-**Summary** (machines with 16K or more). Next the tape tests the RAM it
-ran in itself (the "loader area"), then on an XL/XE the RAM under the
-operating system and, on a 130XE, the four extra banks. Then it shows
-everything. The 8k tape's part 3:
-
-![RAM summary, 8k tape](img/ram-04-summary.png)
-
-1. Low RAM and the display checks.
-2. Every bank, and the area the tape itself ran in. On an XL/XE also the
-   RAM under the OS, and on a 130XE the extra banks.
-3. The number of failures and the next tape.
-4. R, START or a stick's right runs this part's tests again; T, SELECT or
-   down plays the tones again; F, OPTION or up switches to the flashes.
-
 **The chips again, on the cartridge.** After the last bank and before
-the summary, the cartridge's suite checks the chips again as
+the result, the cartridge's suite checks the chips again as
 the dead test does, so a chip the dead test called bad is found again even
 when a key went on past it: ANTIC (VCOUNT counts to the frame's end),
 GTIA (its PAL/NTSC flag must agree with the frame ANTIC makes, and a
@@ -2290,38 +2277,18 @@ registers read whatever is on the bus, can't pass it by chance; not
 checked with no picture or with ANTIC bad), POKEY (its random number and
 its timers) and the PIA (its registers answer as a PIA's; it reads them
 before it writes any, so a PIA that has lost a select line can't switch
-an XL/XE's memory around). The summary says nothing of them: it, its
-border, its sound and its count of failures are the RAM's alone, and so is
-line 0 on the menu and the results page. The chips found bad have a line
-of their own there, under the tests, every one named in that order:
-
-```
-DEAD TEST         POKEY PIA BAD
-```
-
-With none bad there is no such line. The final result is then a fault,
+an XL/XE's memory around). The RAM test's page says nothing of them: it, its
+border and its sound are the RAM's alone. The chips found bad are red on the menu,
+each on its own line (the boot disk and the 16k system tape name them on one, `BAD CHIPS`).
+The end is then a fault,
 with the first bad chip's code (see [The beep code](#the-beep-code));
 test 1 still passes on its own (or isn't judged after a RAM fault, as
 always). The check runs too when the RAM test is skipped, and on the way
-back from the long memory test, so the line is there then as well. It runs
+back from the long memory test. It runs
 from a bank of
 the cartridge's own; it takes about 0.15 s. The tapes and
 the disks have no chip check after their RAM test: the boot disk and the
-32k+ tape show what their PIA check at the boot found on the same line,
-`CHIPS             PIA BAD`.
-
-`diag-16k-01-ram` does it all in one load: it tests its own RAM page by
-page, moving each page into the screen (the top rows show a jumble for a
-moment), testing it and putting it back:
-
-![RAM summary, 16K tape](img/16k-01-summary.png)
-
-1. Low RAM and the display checks.
-2. Every bank, and the area the tape itself ran in.
-3. The number of failures and the next tape. A failure shows its first bad
-   address and bits, with a hint (one bit: one RAM chip).
-4. R, START or right runs the whole RAM test again; T, SELECT or down
-   plays the tones again; F, OPTION or up the flashes.
+32k+ tape show what their start found on the same line.
 
 ### A cartridge in the way
 
@@ -2332,17 +2299,12 @@ can't test all of it, and says so:
 - at the start, white flashes and a sound like typing (on the console
   speaker too); then it tests the RAM it can reach.
 - A fault there is reported as ever: red, the code, `FAIL`.
-- With no fault it never says PASS. Bank 3's line says `CART IN WAY`, the
-  result line `CARTRIDGE IN: $A000-$BFFF NOT TESTED` (a tape's summary
-  still names the next tape below it), and the result plays the typing
+- With no fault it never says PASS. The result is `NOT ALL TESTED`, with
+  `CARTRIDGE IN: $A000-$BFFF NOT TESTED` below the banks (`BANK 3` reads `OK`:
+  the 8K that could be tested; the 8k tape's first part says `CART IN WAY`), and the result plays the typing
   again, in white, instead of the charge.
-- On the menu, line 0 says `CART IN WAY`, and the final code is the
-  partial one (steady yellow and the notice).
-
-![RAM summary with BASIC in](img/ram-06-cartway.png)
-
-1. Bank 3: its top 8K sits under the cartridge.
-2. The line in place of `ALL PASSED`, and the next tape.
+- On the menu the verdict is never `PASS` (the boot disk's line 0 says `CART IN WAY`), and
+  the end is steady yellow and the notice.
 
 Take the cartridge out and test again; check BASIC on its own with
 [BASCRC](#bascrc-the-basic-check-on-its-own). (A 40K 800 with a
@@ -2353,167 +2315,135 @@ under it.
 ### ROMs (test 1)
 
 The test reads every ROM chip, works out its CRC32 checksum and looks it
-up in a table of Atari's own ROMs (published tables, see
+up in a table of known ROMs (published tables, see
 [DEVELOPMENT.md](DEVELOPMENT.md), not any one machine's).
+
+The cartridge and the 32k+ tape show it on **the board**: every part has
+one line, the same on every screen, green for OK, red for BAD, grey for
+NONE and CAN'T TEST. A 400/800, and an XL/XE:
+
+```
+TEST 1: ROM                    400/800      TEST 1: ROM                    XL/XE
+PASS                                        PASS
+
+OS $D800   OK   REV A/B                     OS         OK   REV 2
+OS $E000   OK   REV B                       SELF-TEST  OK
+OS $F000   OK   REV B
+
+CRC32 $D800     $6A5D766E                   CRC32 OS        $1F9CD270
+CRC32 $E000     $D818F3E8
+CRC32 $F000     $C1690A9B
+BASIC      NONE                             BASIC      OK   REV A
+
+CARTRIDGE  OK                               CARTRIDGE  OK
+                                            CRC32 SELF-TEST $F1EEEB9D
+                                            CRC32 BASIC     $4BEC4DE2
+
+SPACE/START/→=GO ON                         SPACE/START/→=GO ON
+T/SELECT=TONES  F/OPTION=FLASH              T/SELECT=TONES  F/OPTION=FLASH
+```
+
+- **Line 1 is the verdict:** `TESTING` while it reads, then `PASS`,
+  `FAULT:` and the first bad part, or `NOT ALL TESTED`.
+- **The OS lines** start with what the cartridge's dead test found, and
+  this test can only add a fault to them. `BAD: UNKNOWN` matches no known
+  ROM: a failing or badly seated chip, or another OS. A well-known
+  replacement OS (Omnimon XL, QMEG-OS, AltirraOS and others) is `OK` and
+  named. `BAD: WRONG SET` is a chip from another of Atari's revisions
+  than the one beside it.
+- **`BASIC`** is an XL/XE's built-in one, `REV A`, `B` or `C`; `NONE` on
+  a 1200XL and on every 400/800, which has none of its own.
+- **`CARTRIDGE`** (on the tape, `TAPE`) is this program checking itself
+  against a CRC32 the build stored in it. `BAD` means the copy in RAM has
+  changed since it loaded (bad RAM under it), or the cartridge's ROM has.
+- **The CRC32 lines** are the checksums, to compare with published ones.
+  An XL/XE's OS and self-test are one 16K chip: for an OS in the table the
+  whole chip's published CRC32 is shown; for an unknown one, or with
+  `SELF-TEST  BAD`, the 14K's without the self-test. A line whose ROM
+  couldn't be read says `CAN'T TEST` (`NONE` where there is no BASIC).
+
+The 8K ROM tape and its disk, the 16k system tape and the boot disk have
+no room for the board and keep the older screen:
 
 ![ROMs on a 400/800](img/rom-01-400.png)
 
-1. The 400/800's three OS chips, each named on its own, with its CRC32. A
-   repaired board can have chips from different revisions; the test spots
-   that (item 5). A known replacement chip (Newell's FastChip and OSN
-   6.01, AltirraOS) shows its name in inverse, and counts as item 3.
-2. The program checking itself against a CRC32 the build stored in it:
-   the tape (or the boot disk's test) as it sits in RAM, or the
-   cartridge's program banks. `SELF-CHECK FAILED` (item 6) means the copy
-   in RAM has changed since it loaded (bad RAM under it), or the
-   cartridge's ROM has.
-3. BASIC: a BASIC cartridge, if one is in, and its revision (see
-   [BASIC cartridges](#basic-cartridges)); `NONE` without one, and always
-   on the diag cartridge, which takes the slot itself. Here one is in, so
-   the `FOUND:` line says `RAM 40K`.
+1. The OS chips, each named on its own, with its CRC32 (on an XL/XE the
+   one 16K chip). A repaired board can have chips from different
+   revisions; the test spots that (item 5). A replacement chip shows its
+   name in inverse and counts as item 3; `diag-8k-02-rom` and the boot
+   disk have no room for the XL/XE replacements' names and show
+   `UNKNOWN`.
+2. The program's check of itself, `SELF-CHECK OK` or `FAILED` (item 6).
+3. BASIC: a cartridge, if one is in (see [BASIC
+   cartridges](#basic-cartridges)), else the XL/XE's own; `NONE` without.
 4. The character set's checksum.
 5. The result and the keys. It waits, so you can read the names: on
    `diag-8k-02-rom` it is the end of the tape (R, START or right runs it
    again; T, SELECT or down the tones; F, OPTION or up the flashes);
    elsewhere SPACE, START or right goes on.
 
-On an XL/XE the OS is one 16K chip, named as a whole:
-
 ![ROMs on an XL](img/rom-02-xl.png)
-
-1. The OS. `UNKNOWN` (in inverse) means it matches no ROM in the table:
-   a patched, failing or badly seated chip, or another OS. A well-known
-   replacement OS (Omnimon XL, QMEG-OS, AltirraOS and others) shows its
-   name instead, also in inverse: it isn't Atari's, so it counts as item
-   3 too. `diag-8k-02-rom` (tape and disk) and the boot disk have no room
-   for the XL/XE replacements' names: there they show `UNKNOWN`.
-2. The self-check, as above.
-3. BASIC, built into the XL/XE (or a cartridge in its slot), and its
-   revision (A, B or C). `UNKNOWN` is a fault (item 2): the built-in ROM
-   is always one of them. `NONE` on a 1200XL with no cartridge in.
-4. The character set's checksum.
-5. The result and the keys.
 
 #### Every chip read 16 times (with RAM)
 
 Mike: "in crc32 it should also check stability", and later: "harden the
 redundant crc8 test ... for roms only maybe more passes". The test reads
 each OS chip 16 times, each read after a short wait of its own (the
-cartridge, the 16k system tape and the 32k+ tape; the 8K ROM tape, its
-disk and the boot disk have no room for it and read the OS twice), and
-BASIC and an XEGS's game twice. Reads that don't agree mean the chip
-doesn't give the same bytes every time: a failing chip, a dirty or loose
-socket, or a bad data line. A failing chip's bit can hold one value for a
-second or more and then the other, so two reads close together can agree;
-16 spread over several seconds catch it. With no RAM (the dead test) each
-byte is read twice in a row instead, and every round reads again.
+8K ROM tape, its disk and the boot disk have no room for it and read the
+OS twice), and BASIC and an XEGS's game twice. Reads that don't agree
+mean a failing chip, a dirty or loose socket, or a bad data line. A
+failing chip's bit can hold one value for a second or more and then the
+other, so two reads close together can agree; 16 spread over several
+seconds catch it. With no RAM (the dead test) each byte is read twice in
+a row instead, and every round reads again.
 
-- That chip's line says `UNSTABLE` (in inverse) in place of its name,
-  even when one of the reads matched a known ROM. The other chips keep
-  their names, for example on an 800: `OS $D800   REV A/B, ANY`, `OS
-  $E000   UNSTABLE`, `OS $F000   REV B NTSC`. The first read that
-  doesn't agree ends the reads. The CRC32 shown is the last read's on the
-  cartridge, the first read's on a tape or a disk (below).
-- The items are the ones an unknown chip gets: an OS chip item 1, BASIC
-  item 2, the game item 7. The beep codes don't change.
-- On an XL/XE an unstable OS shows its two halves as well (`OS $C000` and
-  `OS $E000`), each named or `UNSTABLE`: on a 1200XL they are its two
-  chips, on the others they show which half the bad bytes are in.
-- A cartridge that is there for the first read and gone for the second
-  is `UNSTABLE` too: push it home and clean its contacts.
-- A chip that reads the same twice but matches no ROM in the table is
-  `UNKNOWN`, as before.
+- That chip's line says `UNSTABLE` (`BAD: UNSTABLE` on the board, inverse
+  on the older screen), even when one of the reads matched a known ROM.
+  The other chips keep their names. The CRC32 shown is the first read's.
+- The older screen shows an unstable or unknown XL/XE OS's two halves as
+  well (`OS $C000` and `OS $E000`): on a 1200XL they are its two chips.
+- A chip that reads the same every time but matches no ROM in the table
+  is `UNKNOWN`.
 
-How each program reads again (the build prints it, with the bytes each
-has free):
-
-- **The cartridge reads the CRC32 again.** Its table makes the CRC32
-  quick, so another one is the faster way.
-- **The tapes and the disks** work the CRC32 out a bit at a time, which
-  is slow. There the first read also makes a CRC-8 of the same bytes,
-  and each later read makes only the CRC-8, in about a sixth of the
-  time; the CRC-8s are compared (Mike: "crc8 is sufficient"). A CRC-8
-  never misses one flaky bit, and misses a jumble of changes only once in
-  256.
-
-| Program, machine | Test 1, the OS read twice | Test 1 now |
-|---|---|---|
-| the cartridge (the CRC32 16 times), a 400/800 | 21.8 s | 26.2 s |
-| the cartridge, an XL/XE with BASIC | 22.6 s | 29.6 s |
-| the cartridge, an XEGS (its game too) | 23.1 s | 30.0 s |
-| `diag-16k-02-system` (a CRC-8 riding the CRC32, 16 times), an XL/XE with BASIC | 8.9 s | 15.1 s |
-| `diag-32k-xl-xe` (a CRC-8 riding the CRC32, 16 times), an XL/XE with BASIC | 9.0 s | 15.8 s |
-| `diag-8k-02-rom` (tape or disk; a CRC-8 riding the CRC32, twice), a 400/800 | 3.8 s | 3.8 s |
-| `diag-8k-02-rom`, an XL/XE with BASIC | 7.5 s | 7.5 s |
-| the boot disk (a CRC-8 riding the CRC32, twice), an XL/XE with BASIC | 7.3 s | 7.3 s |
-
-(Measured in the simulator, a good machine, from test 1's page to its
-result line; a tape's or disk's own load is not in them. The OS reads are
-under 10 s a chip and 30 s in all, Mike's limit. The 32k+ tape's screen
-blinks off once for each of the XL/XE's reads, while it reads the
-self-test part.)
-
-The cartridge's 20 s is its own count (above), which S, SELECT or left skips
-(the result then reads `TEST 1 SKIPPED`).
+The cartridge and the 32k+ tape read the CRC32 again, quickly, from a
+table in RAM; the others make a CRC-8 instead, which never misses one
+flaky bit. The OS reads take under 10 s a chip and 30 s in all, Mike's
+limit.
 
 #### Only on RAM that passed
 
 Mike's rule: "rom should be tested for pass/unknown/unstable all without
 ram, crc32 only if ram is stable." The checksum is worked out in RAM, so
-one made in RAM that failed its test proves nothing about the ROM. Test 1
-looks at what the RAM test (line 0) found, where it runs in the same
-load (the boot disk, the cartridge and the 32k+ tape):
+one made in RAM that failed its test proves nothing about the ROM.
 
-| The RAM test | Test 1 |
-|---|---|
-| ran and passed | reads every ROM, as above |
-| found a fault, and you went on | reads no ROM at all. Every ROM line says `NOT JUDGED: RAM FAULT`, row 20 says `THE DEAD TEST JUDGES THE ROM WITH NO RAM`, and the result line `TEST 1 NOT JUDGED: RAM FAULT`. Steady yellow and the notice: not every test ran. The menu shows test 1 as not run (`-`), and the final result plays the RAM's code. Fix the RAM first; the cartridge's dead test reads the ROMs with no RAM at all |
-| skipped with S | reads every ROM and names them, and row 20 says `RAM NOT TESTED`. Even when every ROM matches, its result (and the final one) is steady yellow and the notice, not the charge. The line still reads `TEST 1 PASS`: this isn't a skip of test 1, whose checksums all ran (`SKIPPED` is only for the cartridge's count cut short) |
-
-- **Run again:** test 1 run again from the menu after the RAM test, run
-  again too (line 0), found a fault is NOT JUDGED as above, and its
-  earlier result goes: its line on the menu and the results page is `-`.
-- **The self-check** (`SELF-CHECK`: the cartridge's check of its own
-  banks, the boot disk's and the 32k+ tape's of their own copy in RAM)
-  follows the same row: after a RAM fault it isn't run either.
+- **The cartridge and the 32k+ tape**, with a RAM bank bad: the CRC32
+  lines and BASIC say `CAN'T TEST` and the verdict is `NOT ALL TESTED`,
+  steady yellow with the notice. On the cartridge the OS lines stay, as
+  the dead test read those ROMs with no RAM at all. Fix the RAM first.
+- **The boot disk** reads no ROM then: its lines say `NOT JUDGED: RAM
+  FAULT`, and the menu shows test 1 as not run (`-`). With the RAM test
+  skipped (S) it reads every ROM, row 20 says `RAM NOT TESTED`, and its
+  result is steady yellow.
 - **The separate-load tapes and disks** (`diag-8k-02-rom`, the tape and
-  its disk in the disk set, and `diag-16k-02-system`) don't follow the
-  table: the RAM tape before them ran in another load, and most likely
-  in another power-on, so they can't know what it found. Their test 1
-  reads every ROM, as above, and a good machine ends green. Run the RAM
+  its disk in the disk set, and `diag-16k-02-system`) can't know what the
+  RAM tape before them found: they always read every ROM. Run the RAM
   tape first, and fix any fault it finds before you trust test 1.
-- **The boot disk** follows the table too: its RAM test runs at
-  switch-on, in the same boot as test 1 (and again from the menu's line
-  0). Its results page shows the same lines.
 
-#### When the PIA doesn't switch
+#### With a bad PIA
 
-On an XL/XE test 1 switches ROMs in through the PIA's port B: the
-self-test ROM (part of the OS chip), the built-in BASIC, and an XEGS's
-game. Before each switch it reads the port and expects what it knows is
+A bad PIA never stops a ROM that can be read. A 400/800's three OS chips
+need nothing from it, nor does the 14K of an XL/XE's OS. An XL/XE's
+self-test, its BASIC and an XEGS's game are switched in by the PIA's port
+B, so with the PIA bad those say `CAN'T TEST` and the verdict is `NOT ALL
+TESTED`: steady yellow, no fault of the ROM's. (On the older screen an
+XL/XE's lines all say `NOT CHECKED`.)
+
+Before each switch the test reads the port and expects what it knows is
 there (the self-test and BASIC out, the OS in); after it, the switched
 bit must read its new value. It never just reads back what it wrote: a
 PIA that has lost a select line can hand back the value from another of
-its registers. If either read is wrong, the port isn't working as a port,
-and the line of the part behind that switch says so, with no name and no
-checksum:
-
-```
-OS XL/XE   NOT CHECKED (PIA)
-DIAG CART  SELF-CHECK OK
-BASIC      NOT CHECKED (PIA)
-GAME       NOT CHECKED (PIA)
-```
-
-That is the PIA's fault, not the ROM's: it adds no failed item, and the
-result is steady yellow and the notice (not every test ran; the
-result line still reads `TEST 1 PASS`, as the RAM-not-tested case does),
-and so is the final result when nothing failed. With the PIA found bad before the machine
-line (`FOUND: ? (PIA BAD)`, above) test 1 doesn't read the OS at all and
-its lines say `NOT CHECKED (PIA)`, on any machine. Check the PIA's select
-lines (see [The PIA's register selects](#the-pias-register-selects)).
-`diag-8k-02-rom` (tape or disk) has no room for this, and keeps the old
-way: a switch that fails reads as an `UNKNOWN` OS.
+its registers. Check the PIA's select lines (see [The PIA's
+register selects](#the-pias-register-selects)).
 
 The suite's own writes to the PIA when it starts are just as careful, so
 a PIA with a lost select line can't switch the OS ROM out from under the
@@ -2522,9 +2452,7 @@ an interrupt, whichever register a write lands in:
 
 - **The cartridge** checks the PIA before it writes anything to it (the
   dead test checked it too, but a select line can let go after that).
-  Only a PIA that passes gets set up and the test that tells an XL/XE
-  from a 400/800, which switches the OS ROM out for a moment; with it bad
-  the machine line says `FOUND: ? (PIA BAD)` and nothing switches port B.
+  Only a PIA that passes gets set up; with it bad nothing writes port B.
 - **A tape or a disk:** its PIA check reads the control registers first
   and writes nothing unless they read as the OS left them, and its own
   test values can't switch anything. The boot disk's loader, between its parts,
@@ -2542,33 +2470,28 @@ an interrupt, whichever register a write lands in:
 #### On an XE Game System
 
 The XEGS has one 32K ROM chip (U7) with three things in it: the OS (rev
-4), BASIC (rev C) and its built-in game, Missile Command. The test reads
-all three, so the whole chip is checked:
+4), BASIC (rev C) and its built-in game, Missile Command. The cartridge,
+the 32k+ tape and `diag-16k-02-system` read all three:
 
 ```
-OS XL/XE   REV 4             $1EAF4002
-DIAG CART  SELF-CHECK OK
-BASIC      REV C             $7D684184
-GAME       MISSILE COMMAND   $BDCA01FB
+OS         OK   REV 4
+CRC32 OS        $1EAF4002
+BASIC      OK   REV C
+CRC32 BASIC     $7D684184
+CRC32 GAME      $BDCA01FB
 ```
 
-`GAME UNKNOWN` (in inverse) is a fault, item 7: that part of the chip
-reads wrong. The OS and BASIC are in the same chip, so look at their
-lines too.
-
-- The cartridge reads the game, and so do `diag-16k-02-system` and
-  `diag-32k-xl-xe`. The boot disk and `diag-8k-02-rom` (tape and disk)
-  have no room for it: on an XEGS they show the OS and BASIC only. Use
-  the cartridge for the whole chip.
-- From a tape, take any cartridge out first: one in the slot covers the
-  game (and BASIC), and the test then shows no `GAME` line at all.
-- No other machine has a game ROM, so no other machine shows the line.
-  The one exception: an XL/XE fitted with the XEGS's OS (rev 4) shows
-  `GAME NONE`, which is not a fault there. On a real XEGS, `GAME NONE`
-  means the chip gave no game when the test switched it in.
+- A game that matches no known one is `BASIC      BAD: GAME UNKNOWN` (the
+  older screen: `GAME       UNKNOWN`, item 7): that part of the chip reads
+  wrong.
+- The boot disk and `diag-8k-02-rom` (tape and disk) have no room for it:
+  on an XEGS they show the OS and BASIC only.
+- From the 32k+ tape, take any cartridge out first: one in the slot covers
+  the game and BASIC, and the line then says `BASIC      NONE`.
+- No other machine has a game ROM, so no other machine shows its CRC32.
 - An upgrade such as the Ultimate 1MB can put a game ROM of its own on
   the same switch (PORTB bit 6) in any XL/XE. The test reads it like the
-  XEGS's, and shows `GAME UNKNOWN` (item 7) unless it is Missile Command.
+  XEGS's, and calls it unknown unless it is Missile Command.
 
 ### BASIC cartridges
 
@@ -2588,7 +2511,8 @@ failing BASIC cartridge, dirty contacts, or a cartridge that isn't BASIC
 (see below). Clean the contacts (see
 [When something fails](#when-something-fails)), reseat it, and test
 again. The diag cartridge can't check a BASIC cartridge: it takes the
-slot itself, so its ROM test shows `BASIC NONE` on a 400/800.
+slot itself, so its ROM test shows `BASIC NONE` on a 400/800; nor does the
+32k+ tape read one.
 
 **Other 8K cartridges.** The ROM test reads any cartridge in the slot the
 same way, but its table has only BASIC, so another one shows `UNKNOWN`
@@ -2700,7 +2624,7 @@ so the missing ones stand out:
 5. The keys.
 
 In every format, with POKEY's keyboard out the test doesn't run: `TEST 2
-NOT TESTED (POKEY)`. With GTIA out START can't be read, so the stick's
+NOT TESTED`. With GTIA out START can't be read, so the stick's
 right ends it: plug a joystick in (there is no picture then: the keys
 click as you press them). With the sticks out too it ends by itself about
 four seconds after it starts.
@@ -2715,10 +2639,10 @@ plays a tone over and over until you answer.
    console keys are what it tests, so none of them does either).
 2. The keys seen so far, in inverse.
 3. The question about the speaker: Y, START or right = yes, N, SELECT or
-   down = no. The border is purple while it waits.
+   down = no. The border stays blue while it waits.
 
 With GTIA's console port out the test doesn't run (every format):
-`TEST 3 NOT TESTED (GTIA)`. SPACE goes on only while POKEY's keyboard
+`TEST 3 NOT TESTED`. SPACE goes on only while POKEY's keyboard
 answers, right while a stick does; with neither left it goes on by itself
 after about four seconds.
 
@@ -2757,8 +2681,8 @@ plug the paddles back in and turn each one. SPACE or START ends the test.
    means the paddle's button is pressed.
 
 With POKEY out the paddles can't be read (every format): `TEST 5 NOT
-TESTED (POKEY)`. The buttons are the PIA's: with it bad, row 6 says
-`TRIGGERS NOT TESTED (PIA)` and no `T` shows; the paddles are tested as
+TESTED`. The buttons are the PIA's: with it bad, row 6 says
+`TRIGGERS NOT TESTED` and no `T` shows; the paddles are tested as
 ever. With neither START nor SPACE left the test ends by itself after
 about four seconds, and with nothing at all left the open-input check is
 skipped (nobody can say the paddles are unplugged).
@@ -2820,7 +2744,7 @@ taken from the character ROM, scrolling from right to left in rainbow
 colours that move down the letters. Each letter rides a wave up and down,
 a little behind the one before, so the word snakes as it goes. Answer
 whether it all looks right (item 1). Without a working screen the test is
-skipped: its line says `TEST 7 NOT TESTED (NO PICTURE)` and the notice
+skipped: its line says `TEST 7 NOT TESTED` and the notice
 plays (it used to pass; `diag-8k-06-video`, with no room, still passes it).
 With no key,
 console key or stick left to answer, each page's question is left after
@@ -2861,7 +2785,7 @@ look); the title bar has changed since, and row 23's question now reads
 
 Answer whether it all looks right (item 2).
 
-### The tapes' menu (`diag-16k-02-system`, `diag-32k-xl-xe`)
+### The 16k system tape's menu (`diag-16k-02-system`)
 
 On machines with 16K or more, all seven tests are on one tape, with a
 menu:
@@ -2891,33 +2815,20 @@ Running a test again replaces its old result.
 
 One tape, one load, for any machine with 32K or more:
 1. The RAM test: everything above the program gets the full test.
-2. The program's own RAM, page by page: each page is moved into the screen
-   (the top rows show a jumble for a moment), tested, and put back.
+2. The program's own RAM, page by page: each page is copied to tested RAM,
+   tested, and put back.
 3. On an XL/XE: the RAM under the OS and, on a 130XE, the four extra banks.
-4. The RAM summary:
-
-![32K RAM summary](img/32k-01-summary.png)
-
-1. Low RAM and the display checks.
-2. Every bank, the area the tape ran in, and here (an XL) the RAM under the
-   OS as bank 4.
-3. The result and what's next.
-4. It goes on to the ROM test, then the menu: by itself after its code
-   has played three times (`SPACE/START/→=GO ON OR WAIT 3 CODES`), or at
+4. The result, on [the RAM test's page](#ram-test-line-0). It goes on to the
+   ROM test, then the menu: by itself after its code has played three times, or at
    once on SPACE, START or right. T, SELECT, down, F, OPTION or up stops the count.
 
 5. The seven tests, with the menu:
 
 ![32K menu](img/32k-02-menu.png)
 
-1. `0 RAM`: the whole RAM test again from the start, with the RAM result
-   so far beside it. After the RAM summary (SPACE, START or right, or three codes) you are
-   back at this menu, with the other tests cleared to `-`.
-2. The tests.
-3. The results: the page shown above, with one more line on top, test 0,
-   the RAM. FAIL there lists the bad banks, and the final code plays one
-   long beep, then short × bank.
-4. The keys, as on every menu (0-8 run a line).
+It is [the cartridge's](#the-menu), but for the long memory test: a tape has none, so no 9.
+0 is the whole RAM test again from the start; after its result (SPACE, START or right, or
+three codes) you are back here, with the other results as they were.
 
 During the ROM test the screen goes blank for about a third of a
 second, then for a moment fifteen times more: the test is reading the
@@ -3006,28 +2917,15 @@ the refresh check.
 The border shows the state so far: green no errors, red solid errors only,
 yellow if anything intermittent has been seen.
 
-With the PIA found bad at the start of `diag-16k-memtest` (the machine
-line says
-`FOUND: ? (PIA BAD)`: see [The top of every screen](#the-top-of-every-screen))
-the PIA is a fault, so the border is red from the start, whatever the log
-says, and never green. The test still runs its passes and logs the RAM as
-always. With no picture, each pass ends with a red flash and one low note
-(the doom's first) in place of the green flash and the charge's first
-note. At the end, with no RAM error, the summary says
-`RAM PASSED  PIA BAD` in place of `ALL PASSED`, and the doom plays, never
-the charge; R keeps the PIA's result for the next run. (The boot disk's
-line 9 goes back to a menu that names the PIA, so its border and summary
-are the RAM's alone. The cartridge's
-long memory test has no PIA check of its own: it names the machine as
-before, and reads the sticks only where the cartridge's own start found
-the PIA good.)
+With the PIA bad the test reaches main RAM only (see [The top of every
+screen](#the-top-of-every-screen)); its border and summary are the RAM's
+alone.
 
 ![Memory test summary](img/memtest-02-summary.png)
 
 1. The passes done, the time and the result.
 2. The log.
-3. What to do (`FIX SOLID FIRST`, or `ALL PASSED`; `RAM PASSED  PIA BAD`
-   with the PIA found bad, above), then the keys: R, START or right
+3. What to do (`FIX SOLID FIRST`, or `ALL PASSED`), then the keys: R, START or right
    starts the memory test again (the cartridge's and the boot disk's:
    SPACE, START or right back to the menu); T, SELECT or down plays the
    tones again; F, OPTION or up the flashes.
@@ -3076,8 +2974,7 @@ blaming a chip.
   - no green chirp after loading: the RAM it loaded into is bad
   - the doom, one long beep, then the closer, with no picture: it
     didn't load into RAM correctly
-  - a crash or a hang (the border stays yellow, or the crumb of the test
-    it was in: see [The crumbs](#the-crumbs), and silent) partway through
+  - a crash or a hang (the border stays blue, and silent) partway through
 - **Red border and the low tone on and off, right after loading:** not a
   fault. The tape needs more RAM than the machine has; use a smaller set.
   From the long memory test (`diag-16k-memtest`, or line 9 of the
@@ -3211,7 +3108,7 @@ each disk in the set loads once and runs only its own test, as a tape
 does, so a keyboard or joystick can still be tested when something else
 is failing.
 
-Like the tapes, every disk but the sound disk loads in two parts (a
+Like the tapes, every disk loads in two parts (a
 `PART 1` screen first, then `LOADING...`), a few seconds in all: the
 second part is on the same disk and loads by itself.
 
@@ -3222,8 +3119,7 @@ With 16K or more, three of them do more than their tapes:
   ends with `PART 3: 16K ONLY. NEXT: DIAG-8K-02-ROM`, as the tape does.
 - `diag-8k-05-sound.atr`: the sampled "hello" too (item 7), as on the boot
   disk.
-- `diag-8k-memtest.atr`: it runs `diag-16k-memtest` instead (the title bar
-  says so), which reaches all the RAM, an XL/XE's too.
+- `diag-8k-memtest.atr`: it runs `diag-16k-memtest` instead, which reaches all the RAM, an XL/XE's too.
 
 If a disk won't read, the OS shows `BOOT ERROR` and tries again. The sound
 and memory test disks pick their program after the boot: a sector that
@@ -3262,8 +3158,7 @@ question.
 
 **Use the biggest set your machine has the RAM for**, in this order:
 - **8K or more**, the 8k set: `diag-8k-01-ram` to `diag-8k-06-video`, six
-  small tapes of about 3 minutes each (the sound tape 2), each but the
-  sound tape in two parts that load one after the other by themselves;
+  small tapes of about 3 minutes each, in two parts that load one after the other by themselves;
   memory test `diag-8k-memtest` (400/800).
 - **16K or more**, the 16k set: `diag-16k-01-ram`, `diag-16k-02-system`
   (and `diag-16k-03-hello`, the sound test with the sampled "hello"),
@@ -3304,7 +3199,7 @@ All the tapes:
 | `diag-8k-02-rom` | 8K | 3 min (two parts) | test 1, the ROMs |
 | `diag-8k-03-input` | 8K | 3 min (two parts) | tests 2 and 3, the keyboard and the console keys |
 | `diag-8k-04-ports` | 8K | 3 min (two parts) | tests 4 and 5, the joysticks and the paddles |
-| `diag-8k-05-sound` | 8K | 2 min | test 6, the sound (POKEY) |
+| `diag-8k-05-sound` | 8K | 3 min (two parts) | test 6, the sound (POKEY) |
 | `diag-8k-06-video` | 8K | 3 min (two parts) | test 7, the video (GTIA/ANTIC), both pages |
 | `diag-8k-memtest` | 8K | 3 min (two parts) | the memory test, until you stop it (a 400/800's RAM; on an XL/XE it stops at once: use `diag-16k-memtest`) |
 | `diag-16k-01-ram` | 16K | 2.5 min | the whole RAM test in one load: all the RAM, the tape's own, under an XL/XE's OS, and a 130XE's extra RAM |
@@ -3315,8 +3210,8 @@ All the tapes:
 | `diag-controls` | 16K | 2 min | tests 2, 4 and 5 only: keyboard, joysticks, paddles |
 | `diag-bascrc` | BASIC in | about 1 min | BASCRC, the BASIC check, as a listing for `ENTER "C:"` (see [BASCRC](#bascrc-the-basic-check-on-its-own)) |
 
-**The 8k tapes are in two parts** (all but `diag-8k-05-sound`; since
-v0.16.29). 8K of RAM doesn't hold a tape's test together with
+**The 8k tapes are in two parts** (since v0.16.29; the sound tape after
+v0.16.30). 8K of RAM doesn't hold a tape's test together with
 the check of the keys at its start and the three ways of answering, so
 the tape's first part is only the start: the green chirp, low RAM, the
 check of the keys (`HELD:` if one is down), and a screen with the tape's
@@ -3406,8 +3301,7 @@ SPACE/START/→=AGAIN` (after up to 35 seconds of waiting): play the tape's
 with 16K or more, `diag-8k-01-ram` has a **third part**: its RAM test runs
 for a while before you go on to it, and by then AspeQt has played past
 it. When the same message comes, play `diag-8k-01-ram-part3.cas` and
-press SPACE or START: it tries again. The other tapes (the sound tape,
-the 16k set, the 32k+ tape, `diag-controls`) are a single part.
+press SPACE or START: it tries again. The other tapes (the 16k set, the 32k+ tape, `diag-controls`) are a single part.
 
 #### From a real cassette recorder
 
