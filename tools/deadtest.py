@@ -5666,217 +5666,153 @@ KNOWN_GAPS = {
 WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
 
 
-# The one page (docs/superpowers/plans/2026-12-24-one-page.md, Task 1): the table
-# every page and phrase is made from, src/deadtest/rows.txt, by tools/mkrows.py
-OPPLAN = carttest.ROOT / 'docs' / 'superpowers' / 'plans' / '2026-12-24-one-page.md'
-OP8 = {**dict.fromkeys(('PIA', 'ZP', 'STACK', 'B1', 'B2', 'B3', 'ANTIC', 'GTIA', 'POKEY'), 'OK'),
-       'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2'}           # a good 400/800, OS rev B NTSC
-OPX = {**{k: v for k, v in OP8.items() if k not in ('OD8', 'OE0', 'OF0')}, 'XOS': 'K1', 'SELF': 'OK'}
-OPSIX = (('XL/XE', OPX), ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT'}),   # the plan's six cases
-         ('XL/XE', {**OPX, 'POKEY': 'GONE'}), ('400/800', {'B2': 'NORAM'}),
-         ('400/800', {**OP8, 'B2': 1 << 3}), ('400/800', {**OP8, 'OE0': 'GONE'}))
-# What every row says and shows, written out here by hand: none of it comes from
-# mkrows.py or the files it reads, so a wrong table fails. {SYM: (row on the
-# screen, name, its words)}, in the page's order; an 800's rows, an XL's.
-OPROWS = {'PIA': (3, 'PIA', 'pia'), 'ZP': (4, 'ZERO PAGE', 'zero_page'), 'STACK': (5, 'STACK', 'stack'),
-          'B1': (6, 'BANK 1', 'bank d1'), 'B2': (7, 'BANK 2', 'bank d2'), 'B3': (8, 'BANK 3', 'bank d3'),
-          'OD8': (9, 'OS $D800', 'os d'), 'OE0': (10, 'OS $E000', 'os e'), 'OF0': (11, 'OS $F000', 'os f'),
-          'XOS': (9, 'OS', 'os'), 'SELF': (10, 'SELF-TEST', 'self_test'), 'ANTIC': (12, 'ANTIC', 'antic'),
-          'GTIA': (13, 'GTIA', 'gtia'), 'POKEY': (14, 'POKEY', 'pokey')}
-OPRAM = ('ZP', 'STACK', 'B1', 'B2', 'B3')
-OPNONE = ('NONE', 'no_ram')
-OPGONE = ('BAD: NOT THERE', 'bad not_there')
-OPRES = {       # {SYM: {result: (its text, its words)}}; OK, the bits and the OSes' are op_want's
-    'PIA': {'GONE': OPGONE, 'SELECT': ('BAD: REGISTER SELECT', 'bad'), 'REGS': ('BAD: REGISTERS', 'bad')},
-    'B1': {'8K': ('OK   8K', 'pass')}, 'B2': {'NONE': OPNONE}, 'B3': {'NONE': OPNONE},
-    'SELF': {'GONE': OPGONE, 'UNKNOWN': ('BAD: UNKNOWN', 'bad unknown'), 'NONE': ('NONE', 'not_there')},
-    'ANTIC': {'VCOUNT': ('BAD: VCOUNT', 'bad')},
-    'GTIA': {'GONE': OPGONE, 'PAL': ('BAD: PAL FLAG', 'bad'), 'COLL': ('BAD: COLLISIONS', 'bad')},
-    'POKEY': {'GONE': OPGONE,           # (Pnn: 1 RANDOM, 2 timer 1, 4 timer 2, 8 timer 4)
-              'P01': ('BAD: RANDOM', 'bad random'),
-              'P02': ('BAD: TIMER 1', 'bad timer d1'),
-              'P03': ('BAD: RANDOM, TIMER 1', 'bad random and timer d1'),
-              'P04': ('BAD: TIMER 2', 'bad timer d2'),
-              'P05': ('BAD: RANDOM, TIMER 2', 'bad random and timer d2'),
-              'P06': ('BAD: TIMERS 1, 2', 'bad timer d1 and d2'),
-              'P07': ('BAD: RANDOM, TIMERS 1, 2', 'bad random timer d1 and d2'),
-              'P08': ('BAD: TIMER 4', 'bad timer d4'),
-              'P09': ('BAD: RANDOM, TIMER 4', 'bad random and timer d4'),
-              'P10': ('BAD: TIMERS 1, 4', 'bad timer d1 and d4'),
-              'P11': ('BAD: RANDOM, TIMERS 1, 4', 'bad random timer d1 and d4'),
-              'P12': ('BAD: TIMERS 2, 4', 'bad timer d2 and d4'),
-              'P14': ('BAD: TIMERS 1, 2, 4', 'bad timer d1 d2 and d4')}}
-OPCHIPS = ('REV A', 'REV A PAL', 'REV B', 'REV B PAL', 'NEWELL OSN 6.01', 'ALTIRRAOS 3.44')
-OPOS = {'OD8': ('REV A/B', 'FASTCHIP', 'ALTIRRAOS 3.44'), 'OE0': OPCHIPS, 'OF0': OPCHIPS,
-        'XOS': ('REV 1', 'REV 2', 'REV 3', 'REV 4', '1200XL REV 10', '1200XL REV 11', 'REV 59',
-                'REV 59A', 'OMNIMON XL', 'RAMROD XL', 'OMNIVIEW XE 5', 'QMEG-OS 3.2', 'QMEG-OS 4.3',
-                'APE WARP+ OS', 'HIAS HISPEED', 'ARGS OS 3.0', 'SPEEDER+ 1.33N', 'ULTRA SPEED OS',
-                'HIGH CHIP XL', 'BIBOMON', 'XL FIX', 'OLDRUNNER', 'MYIDE 4.3E', 'ALTIRRAOS 3.44')}
-OPCANT = {('XL/XE', 'B2'): 'PIA', ('XL/XE', 'XOS'): 'PIA', ('XL/XE', 'SELF'): 'PIA',
-          ('XL/XE', 'GTIA'): 'ANTIC', ('400/800', 'GTIA'): 'ANTIC'}
-OPCOLOURS = {'OK': '$C8', 'BAD': '$34', 'NONE': '$04', 'CANT': '$14', 'TEXT': '$00'}
-
-
-def op_bits(mask):
-    """A set of bad bits: bit n is shown as n, every one; said as n, up to three or
-    a 4-bit-wide chip's four (0-3, 4-7), else "bad" alone."""
-    ds = [n for n in range(8) if mask >> n & 1]
-    said = len(ds) <= 3 or ds in ([0, 1, 2, 3], [4, 5, 6, 7])
-    return (('BAD: BIT ' if len(ds) == 1 else 'BAD: BITS ') + ' '.join(str(n) for n in ds),
-            ' '.join(['bad', 'bit'] + [f'd{n}' for n in ds]) if said else 'bad')
+# The board (docs/DEVELOPMENT.md, "The page's rows"): the table every page and phrase is
+# made from, src/deadtest/rows.txt, by tools/mkrows.py. The table is the checks' only
+# expectation: no text and no line number is written here; what the pages look like is the
+# pictures', the one other place that says it.
+OPDOC = carttest.ROOT / 'docs' / 'superpowers' / 'specs' / '2026-12-24-board-pictures.md'
+OPROWS = {r[0]: int(r[2]) for r in mkrows.sections()['rows'] if 'DEAD' in r[4]}      # the dead test's rows: their lines
+OPRAM = tuple(r[0] for r in mkrows.sections()['rows'] if 'DEAD' in r[4] and r[7] == 'RAM')
+OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[7][0] == '@')
+# A good machine's whole board (OS rev B NTSC; rev 2, BASIC C); what a chip out keeps from being tested
+OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'BASIC': 'NONE'}
+OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'BASIC': 'REVC'}
+OPNOPIA = dict.fromkeys(('SELF', 'B4', 'BASIC', 'JOYSTICKS'), 'CANT')
+OPNOPOKEY = dict.fromkeys(('KEYBOARD', 'PADDLES', 'SOUND'), 'CANT')
+OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
+    ('XL/XE', OPX, 'DEAD'), ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT'}, 'DEAD'), ('XL/XE', {**OPX, 'POKEY': 'GONE'}, 'DEAD'),
+    ('400/800', {'B2': 'NORAM'}, 'DEAD'), ('400/800', {**OP8, 'B2': 1 << 3}, 'DEAD'), ('400/800', {**OP8, 'OE0': 'GONE'}, 'DEAD'),
+    ('XL/XE', {k: OPX[k] for k in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4')}, 'MENU'), ('XL/XE', OPX, 'MENU'),
+    ('XL/XE', {**OPX, 'PIA': 'SELECT', **OPNOPIA}, 'MENU'),
+    ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, 'XOS': 'CANT2', **OPNOPIA, **OPNOPOKEY}, 'MENU'),
+    ('XL/XE', {'ZP': 'OK', 'STACK': 'OK', 'B1': 'OK'}, 'RAM'), ('XL/XE', OPX, 'RAM'), ('XL/XE', {**OPX, 'B2': 1 << 4}, 'RAM'),
+    ('XL/XE', {**OPX, **OPNOPIA}, 'RAM'), ('400/800', {**OP8, 'PIA': 'GONE'}, 'RAM'),
+    ('400/800', {**OP8, 'PIA': 'GONE'}, 'T1'), ('400/800', {**OP8, 'OE0': 'UNKNOWN'}, 'T1'), ('XL/XE', {**OPX, **OPNOPIA}, 'T1'),
+    ('XL/XE', OPX, 'T2'), ('XL/XE', OPNOPOKEY, 'T2'), ('XL/XE', OPX, 'T3'), ('XL/XE', {'CONSOLE': 'CANT'}, 'T3'),
+    ('400/800', OP8, 'T4'), ('XL/XE', OPNOPIA, 'T4'), ('XL/XE', OPX, 'T5'), ('XL/XE', OPNOPOKEY, 'T5'), ('XL/XE', OPX, 'T6'),
+    ('XL/XE', OPNOPOKEY, 'T6'), ('XL/XE', {}, 'T7'), ('XL/XE', {'PICTURE': 'CANT2'}, 'T7'))
 
 
 def op_want(m):
-    """Machine m's every row and result: {SYM: {result: (its line, its phrase)}}."""
-    out = {}
-    for row, (_, name, say) in OPROWS.items():
-        if row in (('XOS', 'SELF') if m == '400/800' else ('OD8', 'OE0', 'OF0')):
-            continue
-        res = dict(OPRES.get(row, {}))
-        if row in OPOS:
-            res |= {f'K{k}': ('OK   ' + n, 'pass') for k, n in enumerate(OPOS[row])}
-            res |= {'GONE': OPGONE, 'UNKNOWN': ('BAD: UNKNOWN', 'bad unknown'),
-                    'UNSTABLE': ('BAD: UNSTABLE', 'bad unstable')}
-            res |= {f'BIT{n}': (f'BAD: BIT {n}', f'bad bit d{n}') for n in range(8)}
-            if row == 'XOS':        # (a 1200XL has a chip for each half)
-                res |= {f'{h}BIT{n}': (f'BAD: ${h}000 BIT {n}', f'{h.lower()} bad bit d{n}') for h in 'CE' for n in range(8)}
-                res |= {f'{h}GONE': (f'BAD: ${h}000 NOT THERE', f'{h.lower()} bad not_there') for h in 'CE'}
-            if row in ('OE0', 'OF0'):
-                res |= {f'WSET{k}': ('BAD: WRONG SET, ' + n, 'bad wrong_set') for k, n in enumerate(OPCHIPS[:4])}
-                res |= {f'SWAP{k}': ('BAD: SWAPPED, ' + n, 'bad swap') for k, n in enumerate(OPCHIPS)}
-        else:
-            res['OK'] = ('OK', 'pass')
-        if row in OPRAM:
-            res |= {str(k): op_bits(k) for k in range(1, 255)}
-            res['NORAM'] = ('BAD: NO RAM', 'bad no_ram')
-        if (m, row) in OPCANT:
-            res['CANT'] = (f"CAN'T TEST: {OPCANT[m, row]} BAD", 'cant_test')
-        out[row] = {k: (f'{name:<11}{t}', f'{say} {w}'.split()) for k, (t, w) in res.items()}
-    return out
+    """The dead test's every row and result on machine m: {SYM: {result: (its line, its phrase)}}."""
+    return {r['sym']: {k: (f"{r['name']:<11}{text}", ws) for k, (_, text, ws) in r['results'].items()
+                       if k[:4] != 'CANT' or k == 'CANT' and m in r['cant'][k]}     # (CANT2 is test 1's: RAM)
+            for r in mkrows.shown(m, 'DEAD')}
 
 
-def op_lacks():
-    """op_want's results that the table hasn't, by name: the checks below look every
-    one up, so they say these and stop there."""
-    has = {r['sym']: r['results'] for r in mkrows.table()['rows']}
-    return [f'{row}: no result {sym} in the table' for row, res in {**op_want('400/800'), **op_want('XL/XE')}.items()
-            for sym in res if sym not in has.get(row, ())]
-
-
-def op_plan():
-    """The plan's six pages as it draws them, three side by side, each made 24
-    lines (its one blank above the keys is rows 15-21) with this version."""
-    pages, v = [], f"V{mkrows.table()['version']}"
-    for block in OPPLAN.read_text(encoding='utf-8').split('```\n')[1:4:2]:
-        rows = block.splitlines()
-        cuts = [0] + [m.end() + 1 for m in re.finditer(r'\+', rows[1])] + [999]
-        for a, b in zip(cuts, cuts[1:]):
-            p = [re.sub(r'V0\.16\.xx *', lambda m: v.ljust(len(m[0])), r[a:b - 2]).rstrip() for r in rows[2:]]
-            pages.append(p[:15] + [''] * 7 + p[16:])
-    return pages
+def op_colour(num):
+    """A result's colour, by its number."""
+    return int(mkrows.table()['colours']['OK' if num < mkrows.NONE else 'NONE' if num < mkrows.CANT else 'CANT' if num < mkrows.BAD
+                                         else 'BAD'][1:], 16)
 
 
 def op_page_text(screens, events, out):
-    """The plan's six pages letter for letter; every result of every row on its line
-    as op_want has it, no result more or less, within 40 columns; the verdicts, the
-    keys, the colours. (The table is the last build's: op-rows-asm says if rows.txt
-    changed since.)"""
-    miss = op_lacks()
-    if miss:
-        return miss
-    for n, (want, (m, res)) in enumerate(zip(op_plan(), OPSIX, strict=True), 1):
-        got = mkrows.page(m, res)
-        miss += [f'page {n}: {len(got)} lines'] * (len(got) != 24)
-        miss += [f'page {n} row {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(got, want)) if g != w]
+    """The pictures, letter for letter (a test's own drawing, a line the table leaves blank there, may
+    not be a part's line); every result of every row on its own line on every screen that shows it, in
+    its columns; a line a part, whatever the screen; no chip named on a test's screen; red for a
+    fault alone; the verdicts and the keys. (The table is the last build's: op-rows-asm says if
+    rows.txt changed since.)"""
+    t, miss = mkrows.table(), []
+    ln, names = t['lines'], tuple(r['name'] for r in t['rows'])
+    v = f"V{t['version']}"
+    pics = [[r[4:44].rstrip() for r in b.splitlines()]
+            for b in OPDOC.read_text(encoding='utf-8').replace('\r', '').split('```\n')[1::2]]
+    for n, (want, (m, res, screen)) in enumerate(zip(pics, OPPICS, strict=True), 1):
+        want[0] = re.sub(r'V0\.16\.xx *', lambda k: v.ljust(len(k[0])), want[0])
+        got = mkrows.page(m, res, screen)
+        miss += [f'picture {n}: {len(got)} and {len(want)} lines'] * (not len(got) == len(want) == 24)
+        miss += [f'picture {n} line {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(got, want))
+                 if g != w and (g or screen in ('DEAD', 'MENU') or w.startswith(names))]
     for m, good in (('400/800', OP8), ('XL/XE', OPX)):
-        rows, want = {r['sym']: r for r in mkrows.table()['rows'] if m in r['on']}, op_want(m)
-        if list(rows) != list(want):
-            miss.append(f'{m}: rows {list(rows)}, not {list(want)}')
-        for row in want:
-            has = {k for k in rows[row]['results'] if k != 'CANT' or m in rows[row]['cant']}
-            miss += [f'{m} {row}: results {sorted(has ^ set(want[row]))}'] * (has != set(want[row]))
-            for sym, (line, _) in want[row].items() if has == set(want[row]) else ():
-                p = mkrows.page(m, {**good, row: sym})
-                if p[OPROWS[row][0]] != line or max(map(len, p)) > 40:
-                    miss.append(f'{m} {row} {sym}: {p[OPROWS[row][0]]!r}, not {line!r} (within 40)')
-    if mkrows.table()['colours'] != OPCOLOURS:
-        miss.append(f"the colours: {mkrows.table()['colours']}, not {OPCOLOURS}")
+        rows = mkrows.shown(m, 'MENU')
+        if {r['sym'] for r in rows} != set(good) or len({r['line'] for r in rows} - {0, 1, 22, 23}) != len(rows):
+            miss.append(f"{m}: the menu's rows {[(r['sym'], r['line']) for r in rows]}")
+        keys = {line: k for k, line in mkrows.digits(m).items()}
+        miss += [f'{m}: the digits {keys}'] * (sorted(keys.values()) != [str(n) for n in range(8)])
+        for screen in t['screens']:
+            named = screen in ('DEAD', 'MENU')
+            for r in mkrows.shown(m, screen):
+                for sym, (num, text, _) in r['results'].items():
+                    if m not in r['cant'].get(sym, m) or (screen, sym) == ('DEAD', 'CANT2'):
+                        continue
+                    p = mkrows.page(m, {**good, r['sym']: sym}, screen)
+                    got, want = p[r['line']], f"{r['name']:<11}" + (text if named or text[:5] != "CAN'T" else text.split(':')[0])
+                    if screen == 'MENU' and r['line'] in keys:
+                        want = want.ljust(39) + keys[r['line']]
+                    if got != want or max(map(len, p)) > 40:
+                        miss.append(f'{m} {screen} {sym}: {got!r}, not {want!r} (within 40)')
+                    miss += [f'{m} {screen}: {x!r} names a chip' for x in p if not named and re.search('PIA|POKEY|GTIA|ANTIC', x)]
+    red = [k for k, c in t['colours'].items() if 2 <= int(c[1:], 16) >> 4 <= 5]
+    miss += [f'red, or near it: {red}'] * (red != ['BAD'])
     # the verdict and the keys: two unrelated parts, one part on two rows, bank 1
-    for m, res, row, want in (
-            ('XL/XE', {}, 1, 'TESTING'),
-            ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE'}, 1, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
-            ('XL/XE', {**OPX, 'B2': 1, 'ANTIC': 'VCOUNT'}, 1, 'FAULT: BANK 2'),
-            ('400/800', {**OP8, 'OE0': 'SWAP2', 'OF0': 'SWAP2', 'GTIA': 'PAL'}, 1, 'FAULT: OS $E000'),
-            ('400/800', {**OP8, 'OE0': 'UNSTABLE', 'GTIA': 'PAL'}, 1, 'MANY FAULTS: CHECK THE POWER SUPPLY'),
-            ('400/800', {**OP8, 'B2': 'NONE', 'B3': 'NONE'}, 1, 'PASS'),
-            ('400/800', {**OP8, 'ZP': 4, 'B1': 4}, 22, 'NO GO ON: BANK 1 BAD'),
-            ('400/800', {**OP8, 'STACK': 4}, 22, 'NO GO ON: STACK BAD'),     # (both are in bank 1)
-            ('400/800', {**OP8, 'ZP': 4}, 22, 'NO GO ON: ZERO PAGE BAD'),
+    for m, res, screen, line, want in (
+            ('XL/XE', {}, 'DEAD', 1, ln['TESTING']),
+            ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE'}, 'DEAD', 1, ln['MANY']),
+            ('XL/XE', {**OPX, 'B2': 1, 'ANTIC': 'VCOUNT'}, 'DEAD', 1, ln['FAULT'].format(mkrows.row('B2')['name'])),
+            ('400/800', {**OP8, 'OE0': 'SWAP2', 'OF0': 'SWAP2', 'GTIA': 'PAL'}, 'DEAD', 1, ln['FAULT'].format(mkrows.row('OE0')['name'])),
+            ('400/800', {**OP8, 'OE0': 'UNSTABLE', 'GTIA': 'PAL'}, 'DEAD', 1, ln['MANY']),
+            ('400/800', {**OP8, 'B2': 'NONE', 'B3': 'NONE'}, 'DEAD', 1, ln['PASS']),
+            ('400/800', {**OP8, 'ZP': 4, 'B1': 4}, 'DEAD', 22, ln['NOGO'].format(mkrows.row('B1')['name'])),
+            *(('400/800', {**OP8, k: 4}, 'DEAD', 22, ln['NOGO'].format(mkrows.row(k)['name'])) for k in ('ZP', 'STACK')),     # (both are in bank 1)
             # no store: one text, whichever row is up (the cartridge has no other there)
-            *(('400/800', {row: 4}, r, t) for row in OPRAM
-              for r, t in ((1, 'FAULT: RAM'), (22, 'NO GO ON: BANK 1 BAD'))),
-            ('XL/XE', {'ZP': 'OK'}, 22, 'NO GO ON: BANK 1 BAD'),
-            ('XL/XE', {'PIA': 'GONE'}, 22, 'NO GO ON: BANK 1 BAD')):
-        got = mkrows.page(m, res)[row]
-        miss += [f'{m} {res}: {got!r}, not {want!r}'] * (got != want)
-    return miss
+            *((m, {k: r}, 'DEAD', at, want) for m, k, r in (*(('400/800', k, 4) for k in OPRAM), ('XL/XE', 'ZP', 'OK'), ('XL/XE', 'PIA', 'GONE'))
+              for at, want in ((1, ln['NORAM']), (22, ln['NOGO'].format(mkrows.row('B1')['name'])))),
+            # the suite: a fault before what isn't tested; a test at work says so whatever it has found
+            ('XL/XE', {'B2': 1}, 'MENU', 1, ln['FAULT'].format(mkrows.row('B2')['name'])),
+            ('XL/XE', {'B2': 1}, 'RAM', 1, ln['TESTING']),
+            ('XL/XE', {**OPX, 'SOUND': 'MORE', 'KEYBOARD': 'STUCK'}, 'MENU', 1, ln['FAULT'].format(mkrows.row('KEYBOARD')['name'])),
+            ('XL/XE', {**OPX, 'B2': 1, 'SELF': 'CANT2'}, 'T1', 1, ln['NOTALL'])):
+        got = mkrows.page(m, res, screen)[line]
+        miss += [f'{m} {screen} {res}: {got!r}, not {want!r}'] * (got != want)
+    return miss[:20]
 
 
 def op_page_words(screens, events, out):
-    """All good is "dead test pass" alone; any fault every row once, in the page's
-    order (many faults: the power supply first); every result of every row says
-    op_want's phrase, 8 words or fewer (Y's three bits); a number is in its kind's
-    range, under 128 (S beside its no-store bit), and has one phrase."""
-    miss = op_lacks()
-    if miss:
-        return miss
-    b3 = ['bank', 'd3', 'pass']
-    for m, res, want in (
-            ('XL/XE', OPX, [['dead_test', 'pass']]), ('400/800', OP8, [['dead_test', 'pass']]),
-            ('XL/XE', {}, []), ('400/800', {'B2': 'NORAM'}, [['bank', 'd2', 'bad', 'no_ram']]),
-            ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT', 'B2': 0b100101},
-             [['check_supply'], ['pia', 'bad', 'not_there'], ['zero_page', 'pass'], ['stack', 'pass'],
-              ['bank', 'd1', 'pass'], ['bank', 'd2', 'bad', 'bit', 'd0', 'd2', 'd5'], b3, ['os', 'pass'],
-              ['self_test', 'cant_test'], ['antic', 'pass'], ['gtia', 'pass'], ['pokey', 'pass']]),
-            ('400/800', {**OP8, 'B2': 0xF0, 'OE0': 'BIT6'},
-             [['pia', 'pass'], ['zero_page', 'pass'], ['stack', 'pass'], ['bank', 'd1', 'pass'],
-              ['bank', 'd2', 'bad', 'bit', 'd4', 'd5', 'd6', 'd7'], b3, ['os', 'd', 'pass'],
-              ['os', 'e', 'bad', 'bit', 'd6'], ['os', 'f', 'pass'], ['antic', 'pass'], ['gtia', 'pass'],
-              ['pokey', 'pass']])):
-        got = mkrows.words(m, res)
-        miss += [f'{m} {res}: {got}, not {want}'] * (got != want)
-    for m in ('400/800', 'XL/XE'):
-        for row, want in op_want(m).items():
+    """All good is the good round's phrase alone; any fault every row's once, in the page's
+    order (many faults: the power supply's first); some rows' alone, theirs. A phrase is 8 words
+    or fewer (Y's three bits); a number is in its kind's range, under 128 (S beside its no-store
+    bit), and has one phrase. A line of the suite's has no words."""
+    miss, says = [], dict(mkrows.table()['verdicts'])
+    for m, good in (('XL/XE', OPX), ('400/800', OP8)):
+        wants = op_want(m)
+        for bad, first in (({}, None), ({'PIA': 'GONE'}, []), ({'B2': 0xF0}, []), ({'PIA': 'GONE', 'B2': 0b100101}, [says['SUPPLY']])):
+            res = {**good, **bad}
+            want = [says['GOOD']] if first is None else first + [wants[k][str(res[k])][1] for k in wants]
+            got = mkrows.words(m, res)
+            miss += [f'{m} {bad}: {got}, not {want}'] * (got != want)
+        miss += [f'{m}: words with no result'] * (mkrows.words(m, {}) != [])
+        for row, want in wants.items():
             said = {}
             for sym, (line, ws) in want.items():
-                got = mkrows.words(m, {row: sym})
-                if got != [ws] or len(ws) > 8:
-                    miss.append(f'{m} {row} {sym}: {got}, not {[ws]}')
-                num = mkrows.row(row)['results'][sym][0]
-                low, high = {'O': (0, 27), 'N': (28, 28), 'C': (29, 29), 'B': (30, 127)}[line[11]]
-                if not low <= num <= high or said.setdefault(num, ws) != ws:
-                    miss.append(f'{m} {row} {sym}: number {num} (its kind {low}-{high}; a phrase each)')
-    return miss
+                got, num = mkrows.words(m, {row: sym}), mkrows.row(row)['results'][sym][0]
+                if got != [ws] or not 0 < len(ws) <= 8 or said.setdefault(num, ws) != ws:
+                    miss.append(f'{m} {row} {sym}: {got}, not {[ws]} (number {num}, a phrase each)')
+    for r in mkrows.table()['rows']:
+        for sym, (num, text, ws) in r['results'].items():
+            low, high = {'O': (0, mkrows.NONE), 'N': (mkrows.NONE, mkrows.CANT), 'C': (mkrows.CANT, mkrows.BAD), 'B': (mkrows.BAD, 128)}[text[0]]
+            if not low <= num < high or bool(ws) != ('DEAD' in r['screens']):
+                miss.append(f"{r['sym']} {sym}: number {num} (its kind {low}-{high - 1}), {ws}")
+    return miss[:20]
+
+
+def op_proof(name):
+    """build.py's rowproof name: (its bytes from $A000, its labels)."""
+    at = BUILD / 'rowproof' / name
+    return at.with_suffix('.bin').read_bytes(), {p[2]: int(p[1], 16) for p in map(str.split, lines_of(at.with_suffix('.lab'))) if len(p) == 3}
 
 
 def op_rows_asm(screens, events, out):
     """build/rows.asm's bytes, as the banks will have them (build.py's rowproof: each
     row's bank, each part of a RAM row's lines, the shared blocks): every line by its
     index (its fragment, address, colour, r), none over a page, every phrase by its
-    columns, the names, all op_want's; the equates of each row's line and part. And rows.json is
+    columns, the names, all the table's; the equates of each row's line and part. And rows.json is
     rows.txt's as it is now."""
-    t, miss = mkrows.table(), op_lacks()
-    if miss:
-        return miss
+    t, miss = mkrows.table(), []
     listed = [ln.split(':')[0].strip() for ln in lines_of(WORDDIR / 'words.txt') if ln.strip() and ln[0] != '#']
     if json.loads(json.dumps(mkrows.build_table(t['version'], listed))) != t:
         miss.append('build/rows.json is not rows.txt\'s: build first (build.py --nodeploy)')
     word = {n: w for w, n in t['wordno'].items()}
     wants = {**op_want('400/800'), **op_want('XL/XE')}
-
-    def proof(name):
-        lab = {p[2]: int(p[1], 16) for p in map(str.split, lines_of(BUILD / 'rowproof' / f'rows-{name}.lab')) if len(p) == 3}
-        return (BUILD / 'rowproof' / f'rows-{name}.bin').read_bytes(), lab
 
     def text(b, a):                     # the 40 screen codes at a
         return ''.join(chr(c + 32) for c in b[a - 0xA000:a - 0xA000 + 40]) if (a & 0xFFF) <= 0xFD8 else 'over 4K'
@@ -5887,13 +5823,14 @@ def op_rows_asm(screens, events, out):
         if f[0] != 0x42 or f[3] or a != at[0] + 256 * (at[1] + (lab['R_LINES'] >> 8)) or (a & 255) > 215 or b[a - 0xA000 + 40] != 255:
             return f'fragment {f.hex()}, address {at[:2]}'
         return text(b, a).rstrip(), at[2], at[3]
-    for n, (row, want) in enumerate((r, wants[r]) for r in OPROWS):
-        ram = row in OPRAM
-        proofs = [proof(f'{n}' + f'p{p}' * ram) for p in range(3 if ram else 1)]
+    parts = [p for p in dict.fromkeys(mkrows.row(k)['part'] for k in OPROWS) if p]
+    for n, (row, line) in enumerate(OPROWS.items()):
+        ram, want, r = row in OPRAM, wants[row], mkrows.row(row)
+        proofs = [op_proof(f'rows-{n}' + f'p{p}' * ram) for p in range(3 if ram else 1)]
         lab = proofs[0][1]
         firsts = [0, lab['RP_1'], lab['RP_2'], 256] if ram else []
-        for sym, (line, ws) in want.items():
-            num, b = mkrows.row(row)['results'][sym][0], proofs[0][0]
+        for sym, (said, ws) in want.items():
+            num, b = r['results'][sym][0], proofs[0][0]
             cols = [b[lab[f'PW{p}'] - 0xA000 + num] for p in range(lab['PWN'])] + [0]
             if [word[c] for c in cols[:cols.index(0)]] != ws:
                 miss.append(f'{row} {sym}: the phrase {cols}, not {ws}')
@@ -5902,34 +5839,102 @@ def op_rows_asm(screens, events, out):
                 mask = int(sym) if sym.isdigit() else {'OK': 0, 'NORAM': 255}.get(sym)
                 p = 0 if mask is None else sum(mask >= f for f in firsts[1:3])
                 i = lab[f'RX_{row}_{sym}'] if mask is None else mask - firsts[p]
-            kind = {'O': 'OK', 'N': 'NONE', 'C': 'CANT', 'B': 'BAD'}[line[11]]
             got = shown(*proofs[p], i)
-            if got != (line, int(OPCOLOURS[kind][1:], 16), num):
-                miss.append(f'{row} {sym}: part {p} index {i}: {got}, not {line!r}, {kind}, {num}')
-        part = {'PIA': 1, 'GTIA': 8, 'POKEY': 16, 'SELF': 0, 'ANTIC': 2, **dict.fromkeys(OPRAM, 2)}.get(row, 4)
-        eq = {f'ROW_{row}': n, f'LINE_{row}': OPROWS[row][0], f'PART_{row}': part,
-              f'PARTR_{row}': mkrows.row(row)['results']['UNSTABLE'][0] if part == 4 else 0,
-              'ROWOFF': 0 if row in ('OD8', 'OE0', 'OF0') else 0x40 if row in ('XOS', 'SELF') else 255}
+            if got != (said, op_colour(num), num):
+                miss.append(f'{row} {sym}: part {p} index {i}: {got}, not {said!r}, {op_colour(num)}, {num}')
+        eq = {f'ROW_{row}': n, f'LINE_{row}': line, f'PART_{row}': 1 << parts.index(r['part']) if r['part'] else 0,
+              f'PARTR_{row}': r['results'][r['only']][0] if r['only'] else 0,
+              'ROWOFF': {'400/800': 0, 'XL/XE': 0x40}[r['on'][0]] if len(r['on']) == 1 else 255, 'RC_WORK': int(t['colours']['WORK'][1:], 16)}
         miss += [f'{k} = {lab.get(k)}, not {v}' for k, v in eq.items() if lab.get(k) != v]
-    for n, ws in ((14, ['dead_test', 'pass']), (15, ['check_supply'])):
-        miss += [f'row {n}: its phrase'] * ([word[c] for c in proof(n)[0]] != ws)
-    b, lab = proof('PAGE')
-    for m, o, plan in (('400/800', '8', 3), ('XL/XE', 'X', 0)):     # (the plan's page 4 has the 800's names)
-        names = [''] * 24
-        for row in op_want(m):
-            names[OPROWS[row][0]] = OPROWS[row][1]
-        names[0], names[1], names[22:] = op_plan()[plan][0], 'FAULT: RAM', ['NO GO ON: BANK 1 BAD', op_plan()[3][23]]
-        at = [('T' + o, 1), ('1', 8), ('O' + o, 3), ('12', 3), ('', 7), ('22', 2)]
+    for n, (_, ws) in enumerate(t['verdicts'], len(OPROWS)):
+        miss += [f'row {n}: its phrase'] * ([word[c] for c in op_proof(f'rows-{n}')[0]] != ws)
+    b, lab = op_proof('rows-PAGE')
+    osat, chips = OPROWS['OD8'], OPROWS['ANTIC']
+    for m, o in (('400/800', '8'), ('XL/XE', 'X')):
+        names = mkrows.page(m, {'B1': 'NORAM'})
+        names[OPROWS['B1']] = mkrows.row('B1')['name']
+        end = OPROWS['POKEY'] + 1
+        at = [('T' + o, 1), ('1', osat - 1), ('O' + o, chips - osat), ('A', end - chips), ('', 22 - end), ('22', 2)]
         got = [text(b, lab[f'NB_{k}'] + 40 * i).rstrip() if k else '' for k, c in at for i in range(c)]
         miss += [f'{m} names: {got}'] * (got != names)
-    verd = {'VD_TEST': 'TESTING', 'VD_PASS': 'PASS', 'VD_MANY': 'MANY FAULTS: CHECK THE POWER SUPPLY',
-            'VD_GO': op_plan()[0][22], 'VD_NO1': 'NO GO ON: ZERO PAGE BAD', 'VD_NO2': 'NO GO ON: STACK BAD',
-            'VD_NO3': 'NO GO ON: BANK 1 BAD', **{f'VD_F{n}': f'FAULT: {r[1]}' for n, r in enumerate(OPROWS.values())}}
+    ln, name = t['lines'], [mkrows.row(k)['name'] for k in OPROWS]
+    verd = {'VD_TEST': ln['TESTING'], 'VD_PASS': ln['PASS'], 'VD_MANY': ln['MANY'], 'VD_GO': ln['GO'],
+            **{f'VD_NO{n}': ln['NOGO'].format(name[n]) for n in (1, 2, 3)}, **{f'VD_F{n}': ln['FAULT'].format(k) for n, k in enumerate(name)}}
     miss += [f'{k}: {text(b, lab[k]).rstrip()!r}' for k, v in verd.items() if text(b, lab[k]).rstrip() != v]
     # the store: a result a row, and beside it a RAM row's whole mask (all bits: the results page)
-    if [lab.get(k) for k in ('ST_RES', 'ST_MASK', 'ST_LEN')] != [0, 16 - lab['ROW_ZP'], 21]:
+    if [lab.get(k) for k in ('ST_RES', 'ST_MASK', 'ST_LEN')] != [0, 16 - lab['ROW_ZP'], 16 + len(OPRAM)]:
         miss.append('the store: ST_RES, ST_MASK, ST_LEN')
-    return miss
+    return miss[:20]
+
+
+def op_board_asm(screens, events, out):
+    """build/board.asm's bytes as an image has them (build.py's rowproof: each screen of the
+    suite alone, and all of them), read as mkrows.board()'s notes say: every result of every row,
+    the names, titles, keys, verdicts and the menu's digits are mkrows.page()'s; an image has its
+    own screens' rows and no other."""
+    t, miss = mkrows.table(), []
+    tests = [k for k in t['screens'] if k != 'DEAD']
+    for name in (*tests, 'ALL'):
+        b, lab = op_proof(f'board-{name}')
+
+        def text(a, menu=False, mask=0):
+            s = ''
+            for c in b[a - 0xA000:]:
+                if c == 0xFF or c == 0xFD and not menu:
+                    return s
+                if c == 0xFE:
+                    return s + ''.join(f' {n}' for n in range(8) if mask >> n & 1)
+                s += {lab['ARB'] + 3: '>', lab['ARB'] + 2: '<', 0xFD: ''}.get(c, chr(c + 32))
+
+        def table(at, size):            # its entries, to the $FF
+            at -= 0xA000
+            while b[at] != 0xFF:
+                yield b[at], b[at + 1:at + size]
+                at += size
+
+        def addrs(e):
+            return [e[i] | e[i + 1] << 8 for i in range(0, len(e), 2)]
+        own = tests if name == 'ALL' else [name]
+        rows = [(f, e[0], *addrs(e[1:])) for f, e in table(lab['BD_TAB'], lab['BDLEN'])]
+        tabs = {n: addrs(e) for n, e in table(lab['BS_TAB'], 11)}
+        miss += [f'{name}: the screens {list(tabs)}'] * (list(tabs) != [lab[f'BS_{k}'] for k in own])
+        for m, no in (('400/800', lab['BDF_XL']), ('XL/XE', lab['BDF_800'])):
+            for screen in own:
+                num, menu = lab[f'BS_{screen}'], screen == 'MENU'
+                title, *keys = [text(a) for a in tabs[num]]
+                mine = {f & 31: (f, k, text(n), res) for f, k, n, res in rows if not f & no and (menu or k == num)}
+                want = mkrows.shown(m, screen)
+                if list(mine) != [r['line'] for r in want] or [lab[f"BD_{r['sym']}"] for r in want] != list(mine):
+                    miss.append(f'{name} {m} {screen}: the lines {list(mine)}')
+                    continue
+
+                def drawn(res, done):   # the page as the suite will draw it, its verdict left out
+                    p = [title.ljust(31) + m] + [''] * 21 + keys[2 * done:][:2]
+                    for r in want:
+                        f, k, p[r['line']], at = mine[r['line']]
+                        if r['sym'] in res:
+                            sym = str(res[r['sym']])
+                            entry = [addrs(e)[0] for n, e in table(at, 3) if n <= r['results'][sym][0]][-1]
+                            p[r['line']] = f"{p[r['line']]:<11}" + text(entry, menu, int(sym) if sym.isdigit() else 0)
+                        if menu and f & lab['BDF_KEY']:
+                            p[r['line']] = p[r['line']].ljust(39) + str(k)
+                    return p
+                good = OP8 if m == '400/800' else OPX
+                for res, done in [({}, 0), (good, 1)] + [({**good, r['sym']: sym}, 1) for r in want for sym in r['results']
+                                                        if m in r['cant'].get(sym, m)]:
+                    got, exp = drawn(res, done), mkrows.page(m, res, screen)
+                    exp[1] = ''
+                    miss += [f'{name} {m} {screen}: {g!r}, not {w!r}' for g, w in zip(got, exp) if g != w]
+        verd = {'TESTING': name != 'MENU', 'MANY': name in ('MENU', 'ALL'), 'FAULT': 1, 'NOTALL': 1, 'PASS': 1}
+        miss += [f'{name}: BV_{k}' for k, on in verd.items() if on != (f'BV_{k}' in lab) or on and text(lab[f'BV_{k}']) != t['lines'][k].format('')]
+        if 'BD_PART' in lab:            # (the bits' values are free: the same part, the same bit)
+            got = [(b[lab['BD_PART'] - 0xA000 + 2 * n], b[lab['BD_PART'] - 0xA000 + 2 * n + 1]) for n in range(len(t['rows']))]
+            same = {(r['part'], g[0]) for r, g in zip(t['rows'], got)}
+            if len(same) != len({p for p, _ in same}) or len(same) != len({g for _, g in same}) or ('', 0) not in same or any(
+                    g[1] != (r['results'][r['only']][0] if r['only'] else 0) for r, g in zip(t['rows'], got)):
+                miss.append(f'{name}: the parts {got}')
+        miss += [f'{name}: the parts'] * (('BD_PART' in lab) != (name in ('MENU', 'ALL')))
+    return miss[:20]
 
 
 def op_words_recorded(screens, events, out):
@@ -5967,7 +5972,7 @@ def op_word_regs(screens, events, out):
     miss, num = [], mkrows.table()['wordno']
     syms = ridsyms()
     run = WordRun({'RIDWB': syms['WORDB'], 'RIDWN': syms['WORDN']})
-    said = {w for r in mkrows.table()['rows'] if r['sym'] in OPGOOD['800'] | OPGOOD['xl'] for v in r['results'].values() for w in v[2]}
+    said = {w for r in mkrows.table()['rows'] for v in r['results'].values() for w in v[2]}
     lo = hi = None
     for i, name in enumerate(sorted(said)):
         q, plain, _, _ = levels(name)
@@ -6117,7 +6122,7 @@ def op_line_index(screens, events, out):
     for mi, (m, os) in enumerate((('XL/XE', (0xC0, 0x8D, 1)), ('400/800', (0xE7, 0x8D, 1)))):
         r, banks, lab = op_b2(os=os)
         own = banks[0]
-        want = op_want(m)['B2']
+        want, top = op_want(m)['B2'], 32 + 8 * OPROWS['B2']      # (its line's first scan line)
         for sym, (line, ws) in want.items():
             mask = int(sym) if sym.isdigit() else {'OK': 0, 'NORAM': 255}.get(sym)
             if mask is not None and mask % 2 != mi:
@@ -6132,12 +6137,11 @@ def op_line_index(screens, events, out):
             x = 'X' if m == 'XL/XE' else '8'
             frag = img[dl[1][1] - 0xA000:][:4] if len(dl) == 3 else b'\0' * 4
             text = ''.join(chr(c + 32) for c in img[(frag[1] | frag[2] << 8) - 0xA000:][:40]).rstrip()
-            if (len(dl) != 3 or dl[0][0] < 248 or dl[0][1] != lab[bank]['DL' + x] or not 81 <= dl[1][0] < 88
-                    or not 89 <= dl[2][0] < 96 or dl[2][1] != lab[bank]['DR' + x] or frag[0] != 0x42 or text != line):
+            if (len(dl) != 3 or dl[0][0] < 248 or dl[0][1] != lab[bank]['DL' + x] or not top - 7 <= dl[1][0] < top
+                    or not top < dl[2][0] < top + 8 or dl[2][1] != lab[bank]['DR' + x] or frag[0] != 0x42 or text != line):
                 bad.append(f'lists {dl}, {text!r}')
-            kind = {'O': 'OK', 'N': 'NONE', 'C': 'CANT', 'B': 'BAD'}[line[11]]
-            col = [v for ln, a, v in r.writes if a == 0xD018 and 88 <= ln < 96]
-            if col != [int(OPCOLOURS[kind][1:], 16)]:
+            col = [v for ln, a, v in r.writes if a == 0xD018 and top <= ln < top + 8]
+            if col != [op_colour(num)]:
                 bad.append(f'colours {col}')
             say = [(word[w], 4 << 4 | spk << 3 | n, 0x80 | num) for spk in (0, 1) for n, w in enumerate(ws)]
             if r.said != say or r.end != (own + 1, 0):
@@ -6257,7 +6261,7 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
     alone, but ANTIC's own row, shown with no colours); its phrase on POKEY (AUDC1's levels,
     the speaker still; none is asked for with POKEY out), then on the speaker (CONSOL bit 3, POKEY's
     level 0): the output is judged, not taken for granted; its line on the serial console,
-    once (none with POKEY out). With GTIA out no colours and no speaker: both are GTIA's."""
+    once (none with POKEY out); the border the one working colour while it is tested. With GTIA out no colours and no speaker: both are GTIA's."""
     syms = ridsyms()
     if 'ROWB' not in syms:
         return ['no row banks']
@@ -6294,6 +6298,9 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
             miss.append(f'{sym}: said {[(w, p) for w, p, _ in said]}, not {ws} on each output')
         if not said:
             continue
+        border = [v for ln, r, v in events if r == 0xD01A and last <= ln < said[0][2]]
+        if not nogtia and (border[:1] != [colour['WORK']] or set(border) - {0, colour['WORK']}):
+            miss.append(f'{sym}: the border {border[:6]}')
         look, want = (said[0][2] - shown) / LPS, mkrows.page(m, {sym: res[sym]})
         flat = dark and sym == 'ANTIC'      # (its own list: no colours, its 3 s counted by the CPU)
         dim = dark and (blind or not flat)
@@ -6307,7 +6314,7 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
             bad = next((p for p in seen if p != want), [])
             miss.append(f'{sym}: {len(seen)} looks; ' + ('a picture' if dim else str(
                 [(n, g, w) for n, (g, w) in enumerate(zip(bad, want)) if g != w] or f'{len(bad)} rows')))
-        line, text = OPROWS[sym][0], want[OPROWS[sym][0]]
+        line, text = OPROWS[sym], want[OPROWS[sym]]
         if not dim and not nogtia:      # COLPF2 in the middle of each row, a frame in mid-look
             f0 = int((shown + said[0][2]) / 2 // fl * fl)
             cols = [next((v for ln, r, v in reversed(events) if r == 0xD018 and ln < f0 + 36 + 8 * n), 0)
@@ -6315,7 +6322,7 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
             kind = {'OK': 'OK', 'NO': 'NONE', 'CA': 'CANT', 'BA': 'BAD'}[text[11:13]]
             wc = [colour['TEXT' if flat else {1: 'BAD', line: kind}.get(n, 'TEXT')] for n in range(24)]
             miss += [f'{sym}: the colours {cols}, not {wc}'] * (cols != wc)
-    lines = [mkrows.page(m, {sym: r})[OPROWS[sym][0]] for sym, r in res.items()]
+    lines = [mkrows.page(m, {sym: r})[OPROWS[sym]] for sym, r in res.items()]
     starts = [sent[k:k + len(lines)] for k in (range(len(sent)) if after else (0,))]
     if (set(sent) & set(lines)) if mute else lines not in starts:
         miss.append(f'on the console {sent[:len(lines)]}')
@@ -6646,10 +6653,11 @@ def op_press(n, at, screens, events, out):
 
 
 # A new press ends the row's words, on both outputs, when the word it is in is over; one
-# between the passes, with the speaker's first.
+# between the passes, with the speaker's first (a gap of 2 lines: the row's look ends 8 lines
+# later for each line its own is further down).
 CHECKS.update({f'op-rowkey-{x}': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--kb', f'21:{t}:0.3'],
                                   [op_rows('XL/XE', OPGOOD['xl'], {'PIA': cut}), ('fn', 12, functools.partial(op_press, n, t))])
-               for x, n, t, cut in (('tv1', 0, 3.35, 1), ('tv2', 1, 3.9, 2), ('between', 1.5, 4.24184, 3),
+               for x, n, t, cut in (('tv1', 0, 3.35, 1), ('tv2', 1, 3.9, 2), ('between', 1.5, 4.24031 + 8 * OPROWS['PIA'] / LPS, 3),
                                     ('spk1', 2, 4.5, 3), ('spk2', 3, 5.0, 4))})
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
@@ -6664,6 +6672,7 @@ CHECKS.update({'op-row-regs': (None, [], [('fn', 0, op_row_regs)]),
                'op-page-text': (None, [], [('fn', 0, op_page_text)]),
                'op-page-words': (None, [], [('fn', 0, op_page_words)]),
                'op-rows-asm': (None, [], [('fn', 0, op_rows_asm)]),
+               'op-board-asm': (None, [], [('fn', 0, op_board_asm)]),
                'op-words-recorded': (None, [], [('fn', 0, op_words_recorded)])})
 
 

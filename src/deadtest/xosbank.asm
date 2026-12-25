@@ -3,7 +3,6 @@
 ; A known OS is itself whatever the PIA does; without a match, a bad PIA may have
 ; switched the ROM out (port B bit 0): not the chip's fault to say.
 	icl '../common/hw.asm'
-	icl '../../build/signals.asm'	; (CRUMB_*: probe.asm)
 	icl '../../build/ridbanks.asm'	; (ROWB, XOSBK's own number)
 	icl '../../build/rows.asm'	; (RS_*, ROW_XOS)
 	icl 'probe.asm'

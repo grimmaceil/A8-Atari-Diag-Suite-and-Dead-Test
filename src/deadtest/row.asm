@@ -27,11 +27,10 @@
 ; first dead bank (phase 2: main.asm). It expects the chips as round sets
 ; them: CHBASE (FONTAT, the same in every bank), CHACTL 2, COLPF1.
 ;
-; To add a row: its test, .macro RT_<row>, here; nothing else names it (its crumb,
+; To add a row: its test, .macro RT_<row>, here; nothing else names it (its
 ; lines, words and machine are rows.asm's). It ends with Y as above; it may use A, X, Y
 ; and the chips, and puts back what the page needs (GRAFP0 0).
 	icl '../common/hw.asm'
-	icl '../../build/signals.asm'	; (CRUMB_<PART>)
 	icl '../../build/ridbanks.asm'	; (ROWB, WORDB, DEADBK's phase)
 	icl 'probe.asm'
 	icl 'framemac.asm'	; (WAITROW, WAITLAST, WAITVC, SETDL)
@@ -67,22 +66,22 @@ ROWNAMES = 1			; (and the page's names: nb_*)
 ; block starts and at dr*. The 400/800's list is 64 bytes after the XL/XE's, both in
 ; one page (PAGEDL adds to the low byte alone).
 ; RDL from, to, os: the list's rows from-to, a pointer at the first and at each
-; block's (the names' rows 1-8, 9-11, 12-14, 22-23; 15-21 are all row 2, blank), os
-; the machine's rows 9-11.
+; block's (the names' rows 1-7, the OS's 8-10, ANTIC's 11-13, 22-23; 14-21 are all an
+; XL/XE's row 10, blank), os the machine's rows 8-10.
 .macro RDL
 	.rept :2-:1+1
-	.if .r=0 .or :1+.r=9 .or :1+.r=12 .or [[:1+.r>14] .and [:1+.r<23]]
+	.if .r=0 .or [:1+.r=LINE_OD8] .or [:1+.r=LINE_ANTIC] .or [[:1+.r>LINE_POKEY] .and [:1+.r<23]]
 	dta $42
-	.if [:1+.r>14] .and [:1+.r<22]
-	dta a(nb_1+40)
+	.if [:1+.r>LINE_POKEY] .and [:1+.r<22]
+	dta a(nb_ox+40*[LINE_SELF+1-LINE_OD8])
 	.elseif :1+.r>21
 	dta a(nb_22+40*[:1+.r-22])
-	.elseif :1+.r<9
+	.elseif :1+.r<LINE_OD8
 	dta a(nb_1+40*[:1+.r-1])
-	.elseif :1+.r<12
-	dta a(:3+40*[:1+.r-9])
+	.elseif :1+.r<LINE_ANTIC
+	dta a(:3+40*[:1+.r-LINE_OD8])
 	.else
-	dta a(nb_12+40*[:1+.r-12])
+	dta a(nb_a+40*[:1+.r-LINE_ANTIC])
 	.endif
 	.else
 	dta $02
@@ -494,7 +493,7 @@ r_go1	jmp r_line
 r_go2	jmp rw_1
 
 ; The row. One not on this machine's page (ROWOFF) goes on to the next. The border
-; has the part's crumb while its test runs, so a machine that stops shows where.
+; is the one working colour while its test runs.
 rt_0	MACH
 	cmp #ROWOFF
 	bne rt_1
@@ -557,9 +556,11 @@ rs_f	WAITVC 124
 	WAITROW 1		; the verdict's: with no store always a fault
 	lda #RC_BAD
 	sta COLPF2
-	WAITROW 2
+	.if RLINE>2		; (row 2's own: the pointer goes in this row, and
+	WAITROW 2		; its colour comes with it)
 	lda #RC_TEXT
 	sta COLPF2
+	.endif
 	.if RLINE>3
 	WAITVC 9+4*RLINE	; (WAITROW alone gives up after 25 lines)
 	WAITROW [RLINE-1]	; (brackets: the macro multiplies the text it is given)

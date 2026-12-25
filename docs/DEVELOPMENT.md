@@ -3248,7 +3248,8 @@ R_VTOP`: it let through four stuck-bit faults, below.)
 #### The page's rows (row.asm)
 
 The one-page plan (`docs/superpowers/plans/2026-12-24-one-page.md`): the dead
-test is one page, a line a part. `rows.txt` is its table; `row.asm` is its one
+test is one page, a line a part. `rows.txt` is its table, and since the suite plan's
+S1 every screen's ([the board](#the-board-rowstxt-boardasm)); `row.asm` is its one
 engine, assembled once a row (`ROW`, bank `ROWB` + the row). A row's bank
 tests its part (`RT_<row>`, a macro that ends with the line's index in the
 row's table in Y), sends its line on the serial
@@ -3277,8 +3278,13 @@ last comes back at phase 2, `ph_2`).
   key scan, and a held key then latches again within two scans (8.2 ms): so the
   row's bank asks once, before its words, waits 8.6 ms, and only then turns the
   latch on. With POKEY out the speaker's words alone.
-- **To add a row:** its `RT_<row>` macro in `row.asm`; its lines, words,
-  machine and crumb are `rows.txt`'s, and the build finds the macro.
+- **To add a row:** its `RT_<row>` macro in `row.asm`; its lines, words and
+  machine are `rows.txt`'s, and the build finds the macro.
+- **The border** is `RC_WORK`, $84, while any row's test runs (Mike: red for faults
+  alone; before S1 each part had its crumb, the RAM rows' the darkest red). Stage A and B
+  and the show bank keep their crumbs until Task 6.
+- **The PIA's line is row 2,** under the verdict: its pointer goes in the verdict's row,
+  so its colour comes with `rl_c`, with no text colour between.
 - **The picture.** The names' page is a display list ANTIC runs by itself, one
   for each machine; each frame the CPU turns ANTIC to the result's line in the
   row above it and back in it.
@@ -3349,7 +3355,8 @@ last comes back at phase 2, `ph_2`).
   probe write the latch, and it reads REGISTER SELECT.
 - **GTIA NOT THERE** (`RT_GTIA`, first): bits 4-7 of its collision
   registers, which always read 0, are not 0 (four looks).
-- **Checks:** `op-{800,xl}-{pia,antic,gtia,pokey,good,late}-line*`, each a whole
+- **Checks** (what they expect is `rows.json`, never text or a line number of their own):
+  `op-{800,xl}-{pia,antic,gtia,pokey,good,late}-line*`, each a whole
   round of rows: the page, the colours, which output plays each word, the serial
   line; `op-{800,xl}-on*`, the rows and then the way on to the suite;
   `op-os-<CRC32>`, every chip in `roms.txt` through its row alone (py65);
@@ -3363,6 +3370,38 @@ last comes back at phase 2, `ph_2`).
   `op-{800,xl}-held*` (a key held from power-on: every word said);
   `op-rowkey-*` (a new press in each word, and between the passes);
   `op-row-regs` (no stack; no RAM but what is tested); `op-word-regs`.
+
+#### The board (rows.txt, board.asm)
+
+Mike's rules after v0.16.30 (`docs/superpowers/specs/2026-12-23-one-flow-one-page.md`):
+a part has one line, the same on the dead test, the menu and its own test's screen, on
+every machine, green for a pass, red for a fault, grey for NONE and CAN'T TEST ($04).
+`rows.txt` holds it all: the rows (line, name, the screens that show it, what it needs),
+each row's results, the screens (title, the menu's digit, the keys at work and after), the
+verdicts and the colours. The pictures are in
+`docs/superpowers/specs/2026-12-24-board-pictures.md`.
+
+- **A result is one number,** the same on every screen: 0-26 OK, 27 NONE, 28 and 29 CAN'T
+  TEST for the row's first need and its second, 30-127 BAD. A RAM row has its mask of bad
+  bits beside it.
+- **A ROM line's second need is RAM:** test 1's CRC32 needs good RAM, so with a bank really
+  bad its lines read CAN'T TEST. The dead test's own read needs none, so its banks don't have
+  that line. The PIA is a need on an XL/XE alone.
+- **A bad chip is named on the dead test and the menu alone:** `CAN'T TEST: PIA BAD` there,
+  `CAN'T TEST` on a test's screen.
+- **The verdict:** TESTING while a test's screen has a line with no result; then MANY FAULTS
+  (two parts), FAULT, NOT ALL TESTED (a CAN'T TEST; on the menu a line not run too), PASS; over
+  the screen's own lines alone.
+- **`build/board.asm`** (`mkrows.board()`, whose notes give its form) is the suite's: `BD_<row>`,
+  `BS_<screen>`, `RS_*`, `RC_*`, and tables and texts for the screens the includer names
+  (`IN_RAM`, `IN_T1` ... `IN_MENU` = 1), no others. `ARB` is the includer's font's first arrow. No
+  image includes it yet (S2 on). Bytes for a screen alone: the menu 3,305, the RAM test 382, test 1
+  1,886 (the known OSes' names and an XL/XE's 24 stuck-bit lines), tests 2 to 7 194 to 311.
+- **`mkrows.page(machine, results, screen)`** is a screen's 24 lines; a test's own drawing is
+  not in it.
+- **Checks:** `op-page-text` (the pictures; every result of every row on every screen; no chip named on
+  a test's; no red but BAD's), `op-board-asm` (`board.asm`'s bytes, each screen alone and all
+  together, read as its notes say, against `page()`), `op-rows-asm` (the dead test's banks').
 
 #### POKEY out
 

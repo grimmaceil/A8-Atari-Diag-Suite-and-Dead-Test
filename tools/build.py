@@ -327,15 +327,21 @@ def rot(src, asm, name, defines):
 def rowproof():
     """build/rows.asm's blocks assembled as the banks will take them, into
     build/rowproof/ (not build/scratch, which the bench doesn't carry): row n's bank
-    rows-<n>, a RAM row's rows-<n>p<part>; the rest -PAGE (op-rows-asm)."""
+    rows-<n>, a RAM row's rows-<n>p<part>; the rest -PAGE (op-rows-asm). And build/board.asm's
+    for each screen of the suite alone, board-<screen>, and for all, board-ALL (op-board-asm)."""
     (BUILD / 'rowproof').mkdir(exist_ok=True)
     rows = mkrows.table()['rows']
     runs = {'rows-PAGE': {'ROWNAMES': 1, 'ROWVERD': 1}}
-    for n in range(16):
-        ram = n < len(rows) and 'NORAM' in rows[n]['results']
+    for n in range(ROWN + 2):
+        ram = n < ROWN and 'NORAM' in rows[n]['results']
         runs |= {f'rows-{n}' + f'p{p}' * ram: {'ROW': n, 'PART': p} for p in range(3 if ram else 1)}
+    screens = [k for k in mkrows.table()['screens'] if k != 'DEAD']
+    runs |= {f'board-{k}': {'BOARD': 1, f'IN_{k}': 1} for k in screens}
+    runs['board-ALL'] = {'BOARD': 1} | {f'IN_{k}': 1 for k in screens}
     for name, d in runs.items():
         mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / name, d)
+    print("the board's texts and tables (board.asm), bytes for each screen alone: " + ', '.join(
+        f"{k} {(BUILD / 'rowproof' / f'board-{k}.bin').stat().st_size}" for k in screens))
 
 
 def labels(path):

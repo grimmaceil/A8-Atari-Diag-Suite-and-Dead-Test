@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""The one page's table, src/deadtest/rows.txt, as what the dead test's banks
-include, build/rows.asm, and what the checks expect, build/rows.json. build.py
+"""The board's table, src/deadtest/rows.txt, as what the dead test's banks
+include, build/rows.asm, what the suite's images include, build/board.asm (board()'s
+notes), and what the checks expect, build/rows.json. build.py
 runs make() on every build; page() and words() read the json, so a check asks
 for the page the cartridge was built with.
 
 A result's number, r (RS_*; the row says which row's), is all that S holds with
 no store ($80 | r) and one byte with one. Its size says its kind, on every row:
-  0-27     OK (0 plain, or the known OS k of an OS row)
-  28       NONE           29  CAN'T TEST
+  0-26     OK (0 plain, or the known OS k of an OS row)
+  27       NONE
+  28, 29   CAN'T TEST, for the row's first need or its second (rows.txt's NEEDS)
   30-127   BAD: a fault is r >= RS_BAD, nowhere anything else
 r is what is SAID. What is SHOWN is picked by a line's index in its row's table
 (ruling OP-11): the row's test ends with the index, and the table gives the line,
@@ -22,7 +24,7 @@ The store holds both (ST_*, from its results' first byte): a result a row, r, at
 ST_RES + the row, and a RAM row's whole mask at ST_MASK + the row (0 OK or 8K,
 $FF NO RAM or NONE), so any later page can name every bit.
 
-rows.asm: the equates always (ROW_*; LINE_<row> its line on the screen; PART_<row>
+rows.asm, the dead test's rows alone: the equates always (ROW_*; LINE_<row> its line on the screen; PART_<row>
 its part's bit for MANY FAULTS and PARTR_<row> the one r that counts, 0 any BAD;
 RS_*; RP_*, RX_*; ST_*; RC_* the colours; W_* a word's place in words.txt from 1, words not
 recorded yet after them), then blocks, each only
@@ -34,14 +36,14 @@ where its includer asks, all lines 40 screen codes, none across a 4K boundary
               address's low byte and its page from r_lines'; rl_c its colour; rl_r its
               r. RLINE its line on the page, ROWOFF what
               row.asm's MACH says on the machine the row is not on ($FF: none),
-              ROWTEST the row's test (its crumb, then row.asm's RT_<row>,
+              ROWTEST the row's test (the working border, then row.asm's RT_<row>,
               a RAM row's RT_RAM). Part 0 has
               the phrases too: pw0, pw1 ...: column p by r is the phrase's word p
               (W_*, 0 the end; PWN columns). Everything is found by one index, as with
               no RAM there is no pointer. A number no result has reads 0s
   ROWNAMES    the page with no result (the no-store page's names): nb_t8, nb_tx
-              the title, nb_1 rows 1-8, nb_o8, nb_ox rows 9-11, nb_12 rows 12-14, nb_22 rows 22-23
-              (15-21 are blank, as row 2 is)
+              the title, nb_1 rows 1-7, nb_o8, nb_ox rows 8-10 (the OS's), nb_a rows 11-13
+              (from ANTIC's), nb_22 rows 22-23 (14-21 are blank, as nb_ox's last is)
   ROWVERD     vd_*: the verdict's lines (vd_f<row> FAULT: its name) and the keys'
 """
 import json
@@ -57,9 +59,9 @@ from mkromid import pokey_out, pokey_text, pokey_words   # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SRC, BUILD = ROOT / 'src' / 'deadtest', ROOT / 'build'
 MACHINES = {'800': '400/800', 'XL': 'XL/XE'}
-NONE, CANT, BAD = 28, 29, 30            # each kind's first number
-FIRST = {'OK': 0, 'NONE': NONE, "CAN'T": CANT, 'BAD:': BAD}
-LAST = {'OK': NONE, 'NONE': CANT, "CAN'T": BAD, 'BAD:': 128}
+NONE, CANT, BAD = 27, 28, 30            # each kind's first number
+FIRST = {'OK': 0, 'NONE': NONE, 'BAD:': BAD}
+LAST = {'OK': NONE, 'NONE': CANT, 'BAD:': 128}
 # the sets of bad bits that are said, in their numbers' order: one bit, two, three, a x4 chip's
 PARTS = (0, 52, 154, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
 SAID = [m for n in (1, 2, 3) for m in range(255) if m.bit_count() == n] + [0x0F, 0xF0]
@@ -135,20 +137,19 @@ def build_table(version, recorded):
     s = sections()
     lines = dict(s['lines'])
     names = {r[0]: r[3] for r in s['rows']}
-    zp, ram = [r[0] for r in s['rows']].index('ZP'), sum(r[6] == 'RAM' for r in s['rows'])
+    dead = [r for r in s['rows'] if 'DEAD' in r[4]]
+    zp, ram = [r[0] for r in dead].index('ZP'), sum(r[7] == 'RAM' for r in dead)
     t = {'version': version, 'lines': lines, 'colours': dict(s['colours']), 'rows': [],
          'verdicts': [[k, w.split()] for k, w in s['verdicts']],
          'store': {'ST_RES': 0, 'ST_MASK': 16 - zp, 'ST_LEN': 16 + ram},     # (the masks: the RAM rows' alone)
-         'title': {m: lines['TITLE'].format(version).ljust(31) + m for m in MACHINES.values()}}
-    for sym, on, line, name, say, part, kind, needs in s['rows']:
-        found = [('OK', 'OK', 'pass')] * (kind[0] != '@')
-        found += [r[1:] for r in s['results'] if r[0] in (sym, kind)] + list(made(kind))
+         'screens': {k: {'title': title.format(version), 'key': key, 'work': work.split(), 'done': done.split()}
+                     for k, title, key, work, done in s['screens']}}
+    for sym, on, line, name, screens, say, part, kind, needs in s['rows']:
+        found = {} if kind[0] == '@' else {'OK': ('OK', 'pass')}
+        found |= {r[1]: (*r[2:], '')[:2] for r in s['results'] if r[0] in (sym, kind)} | {k: v for k, *v in made(kind)}
         part, _, only = part.partition(' ')
-        needs, _, where = needs.partition(' ')
-        if needs:
-            found.append(('CANT', f"CAN'T TEST: {names[needs]} BAD", 'cant_test'))
-        nxt, res, many = dict(FIRST), {}, None
-        for rs, text, words in found:
+        cant, nxt, res, many = {}, dict(FIRST), {}, None
+        for rs, (text, words) in found.items():
             k = text.split()[0]         # (a fifth kind of result: a KeyError here)
             if many is None or not rs.isdigit():
                 r, nxt[k] = nxt[k], nxt[k] + 1
@@ -156,9 +157,14 @@ def build_table(version, recorded):
                     sys.exit(f'mkrows: {sym} {rs}: no number left for {k}')
                 if rs.isdigit() and int(rs) not in SAID:
                     many = r            # (the last number: every other set, said as one)
-            res[rs] = [r, text, (say + ' ' + words).split()]
-        t['rows'].append({'sym': sym, 'name': name, 'line': int(line), 'part': part, 'only': only,
-                          'on': machines(on), 'cant': machines(where or on) if needs else [], 'results': res})
+            res[rs] = [r, text, (say and say + ' ' + words).split()]
+        for i, need in enumerate(needs.split(',')):
+            if need:
+                need, _, where = need.strip().partition(' ')
+                res['CANT' + '2' * i] = [CANT + i, f"CAN'T TEST: {names.get(need, need)} BAD", (say and say + ' cant_test').split()]
+                cant['CANT' + '2' * i] = machines(where or on)
+        t['rows'].append({'sym': sym, 'name': name, 'line': int(line), 'screens': screens.split(), 'part': part,
+                          'only': only, 'on': machines(on), 'cant': cant, 'results': res})
     said = {w for r in t['rows'] for _, _, ws in r['results'].values() for w in ws}
     said |= {w for _, ws in t['verdicts'] for w in ws}
     t['words'] = sorted(said)
@@ -176,50 +182,73 @@ def row(sym):
     return next(r for r in table()['rows'] if r['sym'] == sym)
 
 
-def results_of(machine, results):
-    """[(the row, its result's sym, r, text, words)] for the rows with a result, in the page's order."""
+def shown(machine, screen):
+    """The rows on machine's screen: the menu's are every row of its board."""
+    return [r for r in table()['rows'] if machine in r['on'] and (screen == 'MENU' or screen in r['screens'])]
+
+
+def results_of(machine, results, screen='DEAD'):
+    """[(the row, its result's sym, r, text, words)] for screen's rows with a result, in the board's order."""
     for r in table()['rows']:
-        if results.get(r['sym']) == 'CANT' and machine not in r['cant']:
+        if str(results.get(r['sym'])) in ('CANT', 'CANT2') and machine not in r['cant'].get(results[r['sym']], ()):
             raise KeyError(f"{r['sym']}: no CAN'T TEST on the {machine}")
     return [(r, str(results[r['sym']]), *r['results'][str(results[r['sym']])])
-            for r in table()['rows'] if machine in r['on'] and r['sym'] in results]
+            for r in shown(machine, screen) if r['sym'] in results]
 
 
-def judge(machine, results):
+def judge(machine, results, screen='DEAD'):
     """(the bad rows' names in order, whether they are many faults)."""
-    bad = [(r, sym) for r, sym, num, *_ in results_of(machine, results) if num >= BAD]
+    bad = [(r, sym) for r, sym, num, *_ in results_of(machine, results, screen) if num >= BAD]
     parts = {r['part'] for r, sym in bad if r['part'] and r['only'] in ('', sym)}
     return [r['name'] for r, _ in bad], len(parts) > 1
 
 
-def page(machine, results):
-    """The 24 lines on machine ('400/800', 'XL/XE') with results {a row's SYM: its
-    result's sym, or a RAM row's bad bits as a number}. Every row's: the page.
-    Some rows' alone: the no-store page while those are said (its verdict and keys
-    are fixed: no store means no good bank). None: the page as the tests start."""
+def page(machine, results, screen='DEAD'):
+    """The 24 lines of screen (rows.txt's [screens]) on machine ('400/800', 'XL/XE')
+    with results {a row's SYM: its result's sym, or a RAM row's bad bits as a number}:
+    rows the screen doesn't show are passed over, a row with none hasn't run. The dead
+    test's: every row's, the page; some rows' alone, the no-store page while those are said
+    (its verdict and keys are fixed: no store means no good bank); none, the page as the
+    tests start. A test's own drawing isn't here: its lines are blank."""
     t, ln, out = table(), table()['lines'], [''] * 24
-    mine = [r for r in t['rows'] if machine in r['on']]
-    bad, many = judge(machine, results)
-    store = len(results) in (0, len(mine))
-    stop = next((n for n in ('BANK 1', 'ZERO PAGE', 'STACK') if n in bad), None) if store else 'BANK 1'
-    out[0] = t['title'][machine]
-    out[1] = (ln['NORAM'] if not store else ln['TESTING'] if not results else ln['MANY'] if many
-              else ln['FAULT'].format(bad[0]) if bad else ln['PASS'])
+    s, mine, has = t['screens'][screen], shown(machine, screen), results_of(machine, results, screen)
+    bad, many = judge(machine, results, screen)
+    store = screen != 'DEAD' or len(has) in (0, len(mine))
+    verdict, *keys = s['work'] if len(has) < len(mine) else ['', *s['done']]
+    if not store:
+        verdict = 'NORAM'
+    elif verdict != 'TESTING':
+        verdict = 'MANY' if many else 'FAULT' if bad else verdict or (
+            'NOTALL' if any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
+    out[0] = s['title'].ljust(31) + machine
+    out[1] = ln[verdict].format(*bad[:1])
     for r in mine:
         out[r['line']] = r['name']
-    for r, _, _, text, _ in results_of(machine, results):
+    for r, _, num, text, _ in has:
+        if CANT <= num < BAD and screen not in ('DEAD', 'MENU'):
+            text = text.partition(':')[0]           # (a part's fault is named on those two alone)
         out[r['line']] = f"{r['name']:<11}{text}"
-    out[22:] = [ln['NOGO'].format(stop) if stop else ln['GO'], ln['TONES']]
+    if screen == 'MENU':
+        for k, line in digits(machine).items():
+            out[line] = out[line].ljust(39) + k
+    stop = next((n for n in ('BANK 1', 'ZERO PAGE', 'STACK') if n in bad), None) if store else 'BANK 1'
+    for i, k in enumerate(keys):
+        out[22 + i] = ln['NOGO'].format(stop) if k == 'GO' and stop and screen == 'DEAD' else ln[k]
     return out
 
 
+def digits(machine):
+    """{a test's key on the menu: the first line it fills on machine}."""
+    return {s['key']: shown(machine, k)[0]['line'] for k, s in table()['screens'].items() if s['key']}
+
+
 def words(machine, results):
-    """What page()'s results say, once on each output: [a phrase, a list of
+    """What the dead test says of page()'s results, once on each output: [a phrase, a list of
     words.txt's names]: the good round's one, else every row's (many faults: the
     power supply's first); with some rows' alone, theirs."""
     says, (bad, many) = dict(table()['verdicts']), judge(machine, results)
     said = [w for *_, w in results_of(machine, results)]
-    if len(said) == sum(machine in r['on'] for r in table()['rows']):
+    if len(said) == len(shown(machine, 'DEAD')):
         return [says['SUPPLY']] * many + said if bad else [says['GOOD']]
     return said
 
@@ -253,29 +282,35 @@ def others(res):
     return [(k, PARTS[1] + i) for i, k in enumerate(k for k in res if k not in ('OK', 'NORAM') and not k.isdigit())]
 
 
+def results_eq(rows):
+    """The results' numbers, RS_*."""
+    out = ['RS_OK\t= 0', f'RS_NONE\t= {NONE}', f'RS_CANT\t= {CANT}\t; the first need; RS_CANT + 1 the second', f'RS_BAD\t= {BAD}']
+    ram = row('B1')['results']
+    out += [f"RS_RAM_NORAM\t= {ram['NORAM'][0]}", f"RS_RAM_BIT0\t= {ram['1'][0]}\t; bit n's is n more",
+            f"RS_RAM_ANY\t= {ram['127'][0]}\t; four bits or more"]
+    return out + [f"RS_{r['sym']}_{k}\t= {v[0]}" for r in rows for k, v in r['results'].items()
+                  if k not in ('OK', 'NONE', 'CANT', 'CANT2', 'NORAM') and not k.isdigit()]
+
+
 def asm(t):
     out = ['; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit']
-    out += [f"ROW_{k}\t= {n}" for n, k in enumerate([r['sym'] for r in t['rows']] + [k for k, _ in t['verdicts']])]
-    parts = [p for p in dict.fromkeys(r['part'] for r in t['rows']) if p]
-    for r in t['rows']:
+    # (the dead test reads a ROM without RAM: a second need, RAM, is no result of its rows)
+    rows = [r | {'results': {k: v for k, v in r['results'].items() if k != 'CANT2'}} for r in t['rows'] if 'DEAD' in r['screens']]
+    out += [f"ROW_{k}\t= {n}" for n, k in enumerate([r['sym'] for r in rows] + [k for k, _ in t['verdicts']])]
+    parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
+    for r in rows:
         out += [f"LINE_{r['sym']}\t= {r['line']}",
                 f"PART_{r['sym']}\t= {1 << parts.index(r['part']) if r['part'] else 0}",
                 f"PARTR_{r['sym']}\t= {r['results'][r['only']][0] if r['only'] else 0}"]
     out += [f'{k}\t= {v}' for k, v in t['store'].items()] + [FRAGNOTE, ENDNOTE]
-    out += ['RS_OK\t= 0', f'RS_NONE\t= {NONE}', f'RS_CANT\t= {CANT}', f'RS_BAD\t= {BAD}']
-    ram = row('B1')['results']
-    out += [f"RS_RAM_NORAM\t= {ram['NORAM'][0]}", f"RS_RAM_BIT0\t= {ram['1'][0]}\t; bit n's is n more",
-            f"RS_RAM_ANY\t= {ram['127'][0]}\t; four bits or more"]
-    out += [f"RS_{r['sym']}_{k}\t= {v[0]}" for r in t['rows'] for k, v in r['results'].items()
-            if k not in ('OK', 'NONE', 'CANT', 'NORAM') and not k.isdigit()]
+    out += results_eq(rows)
     out += [f'RP_{n}\t= {PARTS[n]}' for n in (1, 2)]
-    out += [f"RX_{r['sym']}_{k}\t= {i}" for r in t['rows'] if '1' in r['results'] for k, i in others(r['results'])]
+    out += [f"RX_{r['sym']}_{k}\t= {i}" for r in rows if '1' in r['results'] for k, i in others(r['results'])]
     out += [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
     out += [f'W_{w}\t= {n}' for w, n in t['wordno'].items()]
     out += ['\t.ifdef ROW']
     off = {'both': '$FF\t; on both', '400/800': '0\t; not on an XL/XE', 'XL/XE': '$40\t; not on a 400/800'}
-    kinds = {r[0]: r[6] for r in sections()['rows']}
-    for r in t['rows']:
+    for r in rows:
         sym, res = r['sym'], r['results']
         shown = {num: (text, num) for k, (num, text, _) in res.items() if not k.isdigit()}      # index: (text, r)
         parts = [shown]
@@ -283,10 +318,9 @@ def asm(t):
             by = {0: res['OK'], **{m: res[str(m)] for m in range(1, 255)}, 255: res['NORAM']}
             parts = [{m - a: (by[m][1], by[m][0]) for m in range(a, b)} for a, b in zip(PARTS, PARTS[1:])]
             parts[0] |= {i: (res[k][1], res[k][0]) for k, i in others(res)}
-        crumb = kinds[sym] if kinds[sym] in ('PIA', 'RAM', 'ANTIC', 'GTIA', 'POKEY') else 'OS'
         out += [f'\t.if ROW=ROW_{sym}', f"RLINE\t= {r['line']}",
                 f"ROWOFF\t= {off[r['on'][0] if len(r['on']) == 1 else 'both']}",
-                '\t.macro ROWTEST', f'\tlda #CRUMB_{crumb}', '\tsta COLBK', f"\tRT_{'RAM' if len(parts) > 1 else sym}", '\t.endm']
+                '\t.macro ROWTEST', '\tlda #RC_WORK', '\tsta COLBK', f"\tRT_{'RAM' if len(parts) > 1 else sym}", '\t.endm']
         for p, lines in enumerate(parts):
             n = max(lines) + 1
             col = [t['colours']['BAD' if num >= BAD else {NONE: 'NONE', CANT: 'CANT'}.get(num, 'OK')]
@@ -309,21 +343,98 @@ def asm(t):
     for p in names:
         p[row('B1')['line']] = row('B1')['name']
     out += ['\t.ifdef ROWNAMES']
-    for label, p, a, b in (('nb_t8', 0, 0, 1), ('nb_tx', 1, 0, 1), ('nb_1', 0, 1, 9), ('nb_o8', 0, 9, 12),
-                           ('nb_ox', 1, 9, 12), ('nb_12', 0, 12, 15), ('nb_22', 0, 22, 24)):
+    o, c, e = row('OD8')['line'], row('ANTIC')['line'], row('POKEY')['line'] + 1
+    for label, p, a, b in (('nb_t8', 0, 0, 1), ('nb_tx', 1, 0, 1), ('nb_1', 0, 1, o), ('nb_o8', 0, o, c),
+                           ('nb_ox', 1, o, c), ('nb_a', 0, c, e), ('nb_22', 0, 22, 24)):
         out += fit(40 * (b - a)) + [label]
         out += ["\tdta d'" + ln.ljust(40) + "'" for ln in names[p][a:b]]
     out += ['\t.endif', '\t.ifdef ROWVERD']
     ln = t['lines']
     for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY'])] + [
-            (f'vd_f{n}', ln['FAULT'].format(r['name'])) for n, r in enumerate(t['rows'])] + [
-            ('vd_go', ln['GO'])] + [(f'vd_no{n}', ln['NOGO'].format(t['rows'][n]['name'])) for n in (1, 2, 3)]:
+            (f'vd_f{n}', ln['FAULT'].format(r['name'])) for n, r in enumerate(rows)] + [
+            ('vd_go', ln['GO'])] + [(f'vd_no{n}', ln['NOGO'].format(rows[n]['name'])) for n in (1, 2, 3)]:
         out += block(label, text)
     return '\n'.join(out + ['\t.endif']) + '\n'
 
 
+def board(t):
+    """build/board.asm. The includer sets IN_<screen> = 1 for each screen it has (rows.txt's
+    [screens], not the dead test's: that is rows.asm's) and ARB, its font's first arrow; it gets
+    the equates and only what those screens show.
+      BD_<row> its line; BS_<screen> its number, a test's its digit on the menu, the menu's 9;
+      RS_* the results; RC_* the colours; RS_CANT to RS_BAD-1 the two CAN'T TESTs.
+      bs_tab  the screens here: BS_*, then the texts' addresses: title, row 22 and 23 while a line
+              has no result, row 22 and 23 after. $FF ends it
+      bd_tab  the rows here, in the board's order: BDLEN bytes each: the line, with BDF_800 or
+              BDF_XL (on that machine alone) and BDF_KEY (its test's first line: the menu's
+              digit); its test's number, 8 none (a chip's: the menu's alone); its name; its
+              results. $FF ends it
+      results (r, the text's address), r rising: a result's text is the last whose r isn't above
+              it. $FF, above every r, ends them
+      bd_part (the menu alone) a row's PART bit and the one r that counts, 0 any BAD (MANY FAULTS)
+      bt_*    the texts, screen codes, each once (a CAN'T TEST a part). $FF ends one; $FE too, and then the row's bad bits
+              are written, a blank before each; $FD ends it on a test's screen, on the menu
+              the part's name goes on
+      bv_*    the verdicts; bv_fault, then the row's name"""
+    out = ['; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit']
+    rows, menu = t['rows'], {'MENU'}
+    num = {k: int(s['key'] or 9) for k, s in t['screens'].items() if k != 'DEAD'}
+    tests = {r['sym']: next((k for k in r['screens'] if k != 'DEAD'), None) for r in rows}
+    pool = {}                           # text: the screens that need it
+
+    def text(s, who):
+        pool.setdefault(s, set()).update(who)
+        return f'bt_{list(pool).index(s)}'
+
+    def when(who, body):
+        return ['\t.if ' + ' .or '.join(f'[.def IN_{k}]' for k in num if k in who)] + body + ['\t.endif']
+    out += [f"BD_{r['sym']}\t= {r['line']}" for r in rows] + [f'BS_{k}\t= {n}' for k, n in num.items()]
+    out += results_eq(rows) + [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
+    out += ['BDF_800\t= $80', 'BDF_XL\t= $40', 'BDF_KEY\t= $20', 'BDLEN\t= 6', 'bs_tab']
+    for k, n in num.items():
+        s = t['screens'][k]
+        keys = [text(t['lines'].get(x, ''), {k}) for x in (*(s['work'][1:] + ['', ''])[:2], *s['done'])]
+        out += when({k}, [f"\tdta {n},a({','.join([text(s['title'], {k}), *keys])})"])
+    out += ['\tdta $FF', 'bd_tab']
+    lists, first = [], {(m, k): shown(m, k)[0]['sym'] for m in MACHINES.values() for k in set(tests.values()) - {None}}
+    for r in rows:
+        sym, k = r['sym'], tests[r['sym']]
+        who = menu | {k} - {None}
+        flags = 0 if len(r['on']) == 2 else 0x80 if r['on'] == ['400/800'] else 0x40
+        flags |= 0x20 * any(first.get((m, k)) == sym for m in r['on'])
+        out += when(who, [f"\tdta ${r['line'] | flags:02X},{num[k] if k else 8},a({text(r['name'], who)},br_{sym})"])
+        lst, last = [f'br_{sym}'], None
+        for n, s in sorted((n, s) for n, s, _ in r['results'].values()):
+            if s[:8] == 'BAD: BIT' and '1' in r['results']:
+                s = re.match(r'BAD: BITS?', s)[0] + '\xFE'      # (a RAM row's: then its mask)
+            if s != last:
+                lst.append(f'\tdta {n},a({text(s, who)})')
+            last = s
+        lists += when(who, lst + ['\tdta $FF'])
+    out += ['\tdta $FF'] + lists
+    parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
+    out += when(menu, ['bd_part'] + [f"\tdta {1 << parts.index(r['part']) if r['part'] else 0},"
+                                     f"{r['results'][r['only']][0] if r['only'] else 0}\t; {r['sym']}" for r in rows])
+    for k in ('TESTING', 'MANY', 'FAULT', 'NOTALL', 'PASS'):      # (many: the menu's, no test has two parts' lines)
+        who = menu if k == 'MANY' else set(num) - menu if k == 'TESTING' else set(num)
+        out += when(who, [f'bv_{k.lower()}\tdta ' + codes(t['lines'][k].replace('{}', ''))])
+    for i, (s, who) in enumerate(pool.items()):
+        head, cant, part = s.partition(': ') if s[:5] == "CAN'T" else (s, '', '')
+        out += when(who, [f'bt_{i}\tdta ' + codes(head, not cant)] + when(menu, ['\tdta $FD,' + codes(cant + part)])
+                    * bool(cant) + ['\tdta $FF'] * bool(cant))
+    return '\n'.join(out) + '\n'
+
+
+def codes(s, end=True):
+    """A text's dta arguments: > and < the font's right and left arrows; $FF after it, or the mark it has."""
+    mark, s = '$FE' if s[-1:] == '\xFE' else '$FF', s.rstrip('\xFE')
+    parts = [f"ARB+{2 + '<>'.index(p)}" if p in '<>' else "d'" + p.replace("'", "''") + "'" for p in re.split('([<>])', s) if p]
+    return ','.join(parts + [mark] * end)
+
+
 def make(version, recorded):
-    """build/rows.json, then build/rows.asm from it. recorded: words.txt's words, in order."""
+    """build/rows.json, then build/rows.asm and build/board.asm from it. recorded: words.txt's words, in order."""
     (BUILD / 'rows.json').write_text(json.dumps(build_table(version, recorded)), encoding='utf-8')
     table.cache_clear()
     (BUILD / 'rows.asm').write_text(asm(table()), encoding='latin-1')
+    (BUILD / 'board.asm').write_text(board(table()), encoding='latin-1')
