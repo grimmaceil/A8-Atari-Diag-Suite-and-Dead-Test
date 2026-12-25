@@ -146,30 +146,26 @@ wp_d	.rept 19		; a held line: 101; A and X are both taken, so
 	bcc wp_d
 wp_c	nop
 	bcc wp_s
-wp_e	lda #63/wp_t		; the last held line to the next byte's: 100
+wp_e	NOTEK			; the last held line to the next byte's: 100, and in it a look at the keys
+	lda #39/wp_t
 	bne wp_j
 wp_n
 .endm
 
-; WTURN: from a page's end to the next page's first byte in the same bank,
-; what its loop's own wait would have been; 24 of its 44 cycles look at START and the sticks,
-; a page (33 ms and up) apart, and note in store 1 what was down: let go again before the
-; word is over, a press still counts (page.asm's pg_key). In another store, or none, bank 1
-; is bad, nothing goes on, and the note is lost: no harm.
+; WTURN: from a page's end to the next page's first byte in the same bank: a look at the
+; keys and a short wait: 75 cycles from a sample, 104 from a hold whose count is the page's last byte. With
+; those at each hold's end and WNEXT's the looks are 44 ms apart at most (NOTEK, store.asm; page.asm's
+; KEYS acts on them).
 .macro WTURN
-	lda CONSOL
-	and.w $0400+SB_KC
-	sta.w $0400+SB_KC
-	lda PORTA
-	and.w $0400+SB_KP
-	sta.w $0400+SB_KP
-	WWAIT 20
+	NOTEK
+	WWAIT 12
 .endm
 
-; WNEXT bank: the word goes on there. The switch and the next bank's entry
-; take the wait's place: 60 cycles from sample to sample at the least, so with
+; WNEXT bank: the word goes on there. The look, the switch and the next bank's entry
+; take the wait's place: 84 cycles from sample to sample at the least, so with
 ; ANTIC there the WSYNC still sets the line.
 .macro WNEXT
+	NOTEK
 	ldx #:1
 	lda #0
 	jmp XBANK

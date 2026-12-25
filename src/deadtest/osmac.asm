@@ -1,4 +1,5 @@
 ; The OS chips' tests, macros alone: row.asm's rows include them, and xosbank.asm.
+; NOTEK (store.asm) is in every one that is long: a look at the keys, 40 ms apart at most.
 ; r_id[n] = n (a compare or an AND with Y or X); os_x takes the result in Y.
 ; OSREAD row, address, pages, halves: an OS chip, by reads alone: A = its sum and Y =
 ; its CRC-8 when it is a steady chip whose every bit has been 0 and 1; else to os_x
@@ -19,6 +20,9 @@
 	ldx #0
 	ldy #0
 	.rept :3
+	.if [.r&7]=0
+	NOTEK
+	.endif
 	lda :2+.r*$100+[.r>15]*$800,x
 	eor :2+.r*$100+[.r>15]*$800,x
 	ora r_id,y
@@ -115,6 +119,7 @@ os_3	tsx
 ; OSBITS and or ora, A's start, address, pages: A = that of every byte. Y 0, before and
 ; after; X kept.
 .macro OSBITS
+	NOTEK
 	lda #:2
 ob_1	.rept :4
 	:1 :3+.r*$100+[:3=$C000]*[.r>15]*$800,y
@@ -129,6 +134,11 @@ ob_1	.rept :4
 	lda #0
 	tay
 	.rept :2
+	.if [.r&7]=0
+	tax
+	NOTEK
+	txa
+	.endif
 	eor :1+.r*$100+[.r>15]*$800,y
 	tax
 	lda os_t1,x
@@ -138,7 +148,8 @@ ob_1	.rept :4
 .endm
 
 ; OSSUM address, pages: A = a second signature that needs only A: byte x of every
-; page, an even page's added, an odd one's EORed (mkromid.py's ossum). Y kept, X 0.
+; page, an even page's added, an odd one's EORed (mkromid.py's ossum). Y kept, X 0; a
+; look at the keys a turn, X in S.
 .macro OSSUM
 	lda #0
 	tax
@@ -150,10 +161,15 @@ su_1	.rept :2
 	adc :1+.r*$100+[.r>15]*$800,x
 	.endif
 	.endr
-	inx			; (keeps the carry)
-	beq *+5
+	inx			; (this and the look keep the carry)
+	beq su_2
+	txs
+	tax
+	NOTEK
+	txa
+	tsx
 	jmp su_1
-	adc #0
+su_2	adc #0
 .endm
 
 ; OSSAME row, address, pages, not: X = k, the row's known chip whose CRC-8 and sum these
@@ -165,7 +181,10 @@ su_1	.rept :2
 	txs
 	lda #0
 	tay
-co_1	.rept :3
+co_1	tax
+	NOTEK
+	txa
+	.rept :3
 	eor :2+.r*$100+[.r>15]*$800,y
 	tax
 	lda os_t1,x

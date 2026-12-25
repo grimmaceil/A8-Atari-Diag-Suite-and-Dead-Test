@@ -15,7 +15,7 @@ r is what is SAID. What is SHOWN is picked by a line's index in its row's table
 (ruling OP-11): the row's test ends with the index, and the table gives the line,
 its colour and r. A chip's or an OS row's index is r itself. A RAM row's bad bits
 are 254 masks, more than r can hold beside $80 and more lines than a bank holds,
-so its index is the mask, over PARTS banks (RP_1, RP_2: each part's first mask; a
+so its index is the mask, over PARTS banks (RP_1-3: each part's first mask; a
 part's own index starts at 0), its other lines after part 0's masks (RX_<row>_*). A phrase
 is 8 words (Y's three bits), "bank 2 bad bit" four of them: r names up to three
 bits, or a 4-bit-wide RAM chip's four (0-3, 4-7: an XE's), and any other four or
@@ -25,7 +25,7 @@ ST_RES + the row, and a RAM row's whole mask at ST_MASK + the row (0 OK or 8K,
 $FF NO RAM or NONE), so any later page can name every bit.
 
 rows.asm, the dead test's rows alone: the equates always (ROW_*; LINE_<row> its line on the screen; PART_<row>
-its part's bit for MANY FAULTS and PARTR_<row> the one r that counts, 0 any BAD;
+its part's bit for MANY FAULTS and PARTR_<row> the first r that doesn't count, 128 none;
 RS_*; RP_*, RX_*; ST_*; RC_* the colours; W_* a word's place in words.txt from 1, words not
 recorded yet after them), then blocks, each only
 where its includer asks, all lines 40 screen codes, none across a 4K boundary
@@ -33,7 +33,7 @@ where its includer asks, all lines 40 screen codes, none across a 4K boundary
   ROW = n, PART = p   part p of row n's lines, by index: rl_<i> the line and $FF
               after it, within one page; rl_dl, page-aligned, by 4i its display-list
               fragment ($42, its address, 0: mkdtext.py's form); rl_lo, rl_pg its
-              address's low byte and its page from r_lines'; rl_c its colour; rl_r its
+              address's low byte and its page; rl_c its colour; rl_r its
               r. RLINE its line on the page, ROWOFF what
               row.asm's MACH says on the machine the row is not on ($FF: none),
               ROWTEST the row's test (the working border, then row.asm's RT_<row>,
@@ -44,7 +44,8 @@ where its includer asks, all lines 40 screen codes, none across a 4K boundary
   ROWNAMES    the page with no result (the no-store page's names): nb_t8, nb_tx
               the title, nb_1 rows 1-7, nb_o8, nb_ox rows 8-10 (the OS's), nb_a rows 11-13
               (from ANTIC's), nb_22 rows 22-23 (14-21 are blank, as nb_ox's last is)
-  ROWVERD     vd_*: the verdict's lines (vd_f<row> FAULT: its name) and the keys'
+  ROWVERD     vd_*: the verdict's lines (vd_f<row> FAULT: its name) and the keys', each in one page; vd_unst a RAM
+              row's result the page gives (page.asm's UNSTAB)
 """
 import json
 import re
@@ -63,7 +64,7 @@ NONE, CANT, BAD = 27, 28, 30            # each kind's first number
 FIRST = {'OK': 0, 'NONE': NONE, 'BAD:': BAD}
 LAST = {'OK': NONE, 'NONE': CANT, 'BAD:': 128}
 # the sets of bad bits that are said, in their numbers' order: one bit, two, three, a x4 chip's
-PARTS = (0, 60, 158, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
+PARTS = (0, 60, 126, 191, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
 OWN = ('MENU', 'T1')                    # the screens whose verdict has the cartridge's own CRC32
 SAID = [m for n in (1, 2, 3) for m in range(255) if m.bit_count() == n] + [0x0F, 0xF0]
 
@@ -148,7 +149,9 @@ def build_table(version, recorded):
     for sym, on, line, name, screens, say, part, kind, needs in s['rows']:
         found = {} if kind[0] == '@' else {'OK': ('OK', 'pass')}
         found |= {r[1]: (*r[2:], '')[:2] for r in s['results'] if r[0] in (sym, kind)} | {k: v for k, *v in made(kind)}
-        part, _, only = part.partition(' ')
+        part, _, nots = part.partition(' -')
+        out = lambda k: k.rstrip('0123456789') in nots.split()      # (doesn't count: numbered last, so one compare tells)
+        found = dict(sorted(found.items(), key=lambda f: out(f[0])))
         cant, nxt, res, many = {}, dict(FIRST), {}, None
         for rs, (text, words) in found.items():
             k = text.split()[0]         # (a fifth kind of result: a KeyError here)
@@ -165,7 +168,7 @@ def build_table(version, recorded):
                 res['CANT' + '2' * i] = [CANT + i, f"CAN'T TEST: {names.get(need, need)} BAD", (say and say + ' cant_test').split()]
                 cant['CANT' + '2' * i] = machines(where or on)
         t['rows'].append({'sym': sym, 'name': name, 'line': int(line), 'screens': screens.split(), 'part': part,
-                          'only': only, 'on': machines(on), 'cant': cant, 'results': res})
+                          'only': min((v[0] for k, v in res.items() if out(k)), default=128), 'on': machines(on), 'cant': cant, 'results': res})
     said = {w for r in t['rows'] for _, _, ws in r['results'].values() for w in ws}
     said |= {w for _, ws in t['verdicts'] for w in ws}
     t['words'] = sorted(said)
@@ -200,8 +203,8 @@ def results_of(machine, results, screen='DEAD'):
 def judge(machine, results, screen='DEAD'):
     """(the bad rows' names in order, whether they are many faults). A bad zero page or stack
     is bank 1's where that is bad too (ruling OP-18): its name first, for its chips."""
-    bad = [(r, sym) for r, sym, num, *_ in results_of(machine, results, screen) if num >= BAD]
-    parts = {r['part'] for r, sym in bad if r['part'] and r['only'] in ('', sym)}
+    bad = [(r, num) for r, _, num, *_ in results_of(machine, results, screen) if num >= BAD]
+    parts = {r['part'] for r, num in bad if r['part'] and num < r['only']}
     syms = [r['sym'] for r, _ in bad]
     first = [row('B1')['name']] if syms[:1] in (['ZP'], ['STACK']) and 'B1' in syms else []
     return first + [r['name'] for r, _ in bad], len(parts) > 1
@@ -250,12 +253,13 @@ def digits(machine):
 
 def words(machine, results):
     """What the dead test says of page()'s results, once on each output: [a phrase, a list of
-    words.txt's names]: the good round's one, else every row's (many faults: the
+    words.txt's names]: the good round's one (every line OK or NONE), else every row's (many faults: the
     power supply's first); with some rows' alone, theirs."""
-    says, (bad, many) = dict(table()['verdicts']), judge(machine, results)
+    says, many = dict(table()['verdicts']), judge(machine, results)[1]
     said = [w for *_, w in results_of(machine, results)]
     if len(said) == len(shown(machine, 'DEAD')):
-        return [says['SUPPLY']] * many + said if bad else [says['GOOD']]
+        good = all(num < CANT for _, _, num, *_ in results_of(machine, results))
+        return [says['GOOD']] if good else [says['SUPPLY']] * many + said
     return said
 
 
@@ -306,10 +310,10 @@ def asm(t):
     for r in rows:
         out += [f"LINE_{r['sym']}\t= {r['line']}",
                 f"PART_{r['sym']}\t= {1 << parts.index(r['part']) if r['part'] else 0}",
-                f"PARTR_{r['sym']}\t= {r['results'][r['only']][0] if r['only'] else 0}"]
+                f"PARTR_{r['sym']}\t= {r['only']}"]
     out += [f'{k}\t= {v}' for k, v in t['store'].items()] + [FRAGNOTE, ENDNOTE]
     out += results_eq(rows)
-    out += [f'RP_{n}\t= {PARTS[n]}' for n in (1, 2)]
+    out += [f'RP_{n}\t= {PARTS[n]}' for n in (1, 2, 3)]
     out += [f"RX_{r['sym']}_{k}\t= {i}" for r in rows if '1' in r['results'] for k, i in others(r['results'])]
     out += [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
     out += [f'W_{w}\t= {n}' for w, n in t['wordno'].items()]
@@ -336,7 +340,7 @@ def asm(t):
             out += ['rl_end', '\t.align $100', 'rl_dl']
             out += [f'\tdta $42,a(rl_{i}),0' if i in lines else '\tdta 0,0,0,0' for i in range(n)]
             out += column('rl_lo', [f'<rl_{i}' if i in lines else 0 for i in range(n)], 8)
-            out += column('rl_pg', [f'rl_{i}/256-r_lines/256' if i in lines else 0 for i in range(n)], 4)
+            out += column('rl_pg', [f'rl_{i}/256' if i in lines else 0 for i in range(n)], 4)
             out += column('rl_c', col) + column('rl_r', [lines.get(i, ('', 0))[1] for i in range(n)])
             out += ['\t.endif']
         out += phrases({num: ws for num, _, ws in res.values()}) + ['\t.endif']
@@ -355,10 +359,13 @@ def asm(t):
         out += ["\tdta d'" + ln.ljust(40) + "'" for ln in names[p][a:b]]
     out += ['\t.endif', '\t.ifdef ROWVERD']
     ln = t['lines']
-    for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY'])] + [
+    for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY']), ('vd_notall', ln['NOTALL'])] + [
             (f'vd_f{n}', ln['FAULT'].format(r['name'])) for n, r in enumerate(rows)] + [
-            ('vd_go', ln['GO'])] + [(f'vd_no{n}', ln['NOGO'].format(rows[n]['name'])) for n in (1, 2, 3)]:
-        out += block(label, text)
+            ('vd_go', ln['GO']), ('vd_unst', row('B1')['results']['UNSTABLE'][1])]:
+        out += block(label, text, 40, 256)
+    out += ['vd_end'] + fit(120, 256)
+    for n in (1, 2, 3):
+        out += block(f'vd_no{n}', ln['NOGO'].format(rows[n]['name']), 40, 256)
     return '\n'.join(out + ['\t.endif']) + '\n'
 
 
@@ -376,7 +383,7 @@ def board(t):
               results. $FF ends it
       results (r, the text's address), r rising: a result's text is the last whose r isn't above
               it. $FF, above every r, ends them; rows with the same results share one list
-      bd_part (the menu alone) a row's PART bit and the one r that counts, 0 any BAD (MANY FAULTS)
+      bd_part (the menu alone) a row's PART bit and the first r that doesn't count, 128 none (MANY FAULTS)
       bt_*    the texts, screen codes, each once (a CAN'T TEST a part). $FF ends one; $FE too, and then the row's bad bits
               are written, a blank before each; $FD ends it on a test's screen, on the menu
               the part's name goes on
@@ -421,7 +428,7 @@ def board(t):
     out += ['\tdta $FF'] + lists
     parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
     out += when(menu, ['bd_part'] + [f"\tdta {1 << parts.index(r['part']) if r['part'] else 0},"
-                                     f"{r['results'][r['only']][0] if r['only'] else 0}\t; {r['sym']}" for r in rows])
+                                     f"{r['only']}\t; {r['sym']}" for r in rows])
     for k in ('TESTING', 'CART', 'MANY', 'FAULT', 'NOTALL', 'PASS'):      # (many: the menu's, no test has two parts' lines)
         who = set(OWN) if k == 'CART' else menu if k == 'MANY' else set(num) - menu if k == 'TESTING' else set(num)
         out += when(who, [f'bv_{k.lower()}\tdta ' + codes(t['lines'][k].replace('{}', ''))])

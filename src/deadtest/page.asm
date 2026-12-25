@@ -3,11 +3,13 @@
 ; fixed address there (store.asm). It makes the page before the rows' tests (PA_NEW), which
 ; put their lines into it while ANTIC shows it; when the last is over (PA_END) it judges
 ; them, sends the page on the serial console, colours it, and has it said: the good round's
-; phrase, or every row's in the page's order, after "check the power supply" where the
-; faults are many. Between two phrases the page shows again. SPACE, START or a
-; stick's right goes on to the suite, on the page and after any word (PA_WORD), but with
-; bank 1 (or page zero or the stack, in it) bad. Then the next round, from the chips up.
-; No stack (S is the phrase's $80 | r, and page 1 may be the bad part) and no zero page.
+; phrase, or every row's in the page's order, after "check the power supply" where the faults
+; are many. Between two phrases the page shows again. SPACE, START or a stick's right goes on
+; to the suite, at any moment of the round: one taken in the tests acts when they are judged
+; (NOTEK). Never with bank 1 (or page zero or the stack, in it) bad. Then the next round, from
+; the chips up. What the round's course hangs on is in registers (Y the phrase, S a look's
+; frames), so a cell of the store that goes bad can't stop it.
+; No stack (page 1 may be the bad part) and no zero page.
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'
 	icl 'probe.asm'
@@ -20,13 +22,9 @@ RA_NEXT	= 5
 B	= [STORE=0]*$0400+STORE*$4000
 RES	= B+SB_RES+ST_RES
 COL	= B+SB_COL
-V_N	= B+SB_V		; what is said next: a row, 14 the good phrase, 15 the
-				; power supply's, $80 nothing: the round is over
-V_FRM	= B+SB_V+1		; the look's length, in pairs of frames,
-V_ODD	= B+SB_V+2		; and which of the pair
 V_STOP	= B+SB_V+3		; the row that lets nothing go on (B1, ZP, STACK), or 0
 V_PART	= B+SB_V+4		; the bad parts, a bit each (PART_*)
-V_Y	= B+SB_V+5		; Y while the keys are looked at after a word; $FF on the page
+V_D	= B+SB_V+5		; 0: START or a right was down before there was a store (NOTED)
 V_TRY	= B+SB_V+6		; the ways whose chip answers: bit 0 the keyboard, 1 the
 				; console keys, 2 and 3 the sticks (INSTAT's bits)
 V_ARM	= B+SB_V+7		; those seen let go, 16 looks running: only then is one down a
@@ -34,8 +32,6 @@ V_ARM	= B+SB_V+7		; those seen let go, 16 looks running: only then is one down a
 V_UP	= B+SB_V+8		; those let go at every look of this 16,
 V_CNT	= B+SB_V+9		; and the looks left of it
 V_NOW	= B+SB_V+10
-K_C	= B+SB_KC
-K_P	= B+SB_KP
 LOOKS	= 16
 
 	opt h-f+
@@ -43,9 +39,6 @@ LOOKS	= 16
 	jmp *			; $A000: never
 	jmp pg_go
 	rts			; $A006: the OS's init
-	nop
-	nop
-	jmp pg_cp		; $A009: SB_CP is done: the verdict is in
 
 ; COPY from, to, bytes (256 at most). Uses A, X.
 .macro COPY
@@ -56,20 +49,132 @@ LOOKS	= 16
 	bne *-7
 .endm
 
+; KEYS: on to the suite if a way on went down; on with X, A changed, Y and S kept. First, is
+; the store still there? A bank 1 that has gone bad since keeps no page and no key's note: the
+; next round tells it. A way counts once it has been seen let go at 16 looks running, so one
+; held or chattering never does; then a press noted since the page was made goes on, and one
+; of before it (V_D: which way isn't known) once all the three it can be of count.
+.macro KEYS
+	FIND1 B,ke_0
+	ldx #DEADBK
+	jmp XBANK
+ke_0	NOTEK
+	lda #0
+	sta V_NOW
+	lda PORTA		; which are let go: C into V_NOW, bit 3 to bit 0
+	cmp #$F0
+	rol V_NOW
+	ora #$F0
+	cmp #$FF
+	rol V_NOW
+	lda CONSOL
+	and #7
+	cmp #7
+	rol V_NOW
+	lda SKSTAT
+	and #4
+	cmp #4
+	rol V_NOW
+	lda V_NOW
+	and V_UP
+	and V_TRY
+	sta V_UP
+	dec V_CNT
+	bne ke_1
+	ora V_ARM		; 16 looks: those let go all through count from now on
+	sta V_ARM
+	lda #LOOKS
+	sta V_CNT
+	lda #$0F
+	sta V_UP
+ke_1	lda V_STOP
+	bne ke_no
+	lda V_ARM		; before the store
+	and #$0E
+	eor #$0E
+	ora V_D
+	beq ke_go
+	lda V_ARM		; START
+	and #2
+	beq ke_3
+	lda B+SB_KC
+	lsr
+	bcc ke_go
+ke_3	lda V_ARM		; a stick's right: stick 1's bit 3, stick 2's bit 7
+	and #4
+	beq ke_4
+	lda B+SB_KP
+	and #8
+	beq ke_go
+ke_4	lda V_ARM
+	and #8
+	beq ke_5
+	lda B+SB_KP
+	bpl ke_go
+ke_5	lda V_ARM		; SPACE: POKEY's own latch (IRQST bit 6), on since the round's
+	lsr			; start but for POKEY's row, which notes it (SB_KS)
+	bcc ke_no
+	lda B+SB_KS
+	beq ke_go
+	bit IRQST
+	bvs ke_no
+	lda #0
+	sta IRQEN
+	lda #$40
+	sta IRQEN
+	lda KBCODE
+	and #$3F
+	cmp #$21
+	bne ke_no
+ke_go	jmp pg_on
+ke_no
+.endm
+
+; UNSTAB row: a RAM row that reads OK now but wasn't when the store was looked for.
+.macro UNSTAB
+	lda RES+ROW_:1
+	cmp #RS_NONE
+	bcs un_x
+	lda #RS_:1_UNSTABLE
+	sta RES+ROW_:1
+	lda #RC_BAD
+	sta COL+LINE_:1
+	COPY vd_unst,B+40*LINE_:1+11,13
+un_x
+.endm
+
 pg_go	tax
-	beq pg_new
+	bne *+5
+	jmp pg_new
 	dex
 	bne *+5
 	jmp pg_end
-	cpy #$FF
-	bne *+5
+	dex
+	beq pg_word
 	jmp pg_adv
-	sty V_Y
-	jmp pg_key
+
+; A word is over: the keys, then the next, in its row's bank (S its phrase's, Y as it went out).
+pg_word	KEYS
+	tya
+	lsr
+	lsr
+	lsr
+	lsr
+	clc
+	adc #ROWB
+	tax
+	lda #RA_NEXT
+	jmp XBANK
 
 ; The page, no row tested yet; ANTIC shows it from here on. Its one colour is the
 ; background's until it is judged: the CPU, which paints the rows, is at the tests.
-pg_new	lda #0
+pg_new	lda #9			; (NOTED's: D set, 9 and 1 are $10)
+	clc
+	adc #1
+	cld
+	and #2
+	tay			; (0 noted)
+	lda #0
 pn_1	sta B,x			; (X 0)
 	sta B+$100,x
 	sta B+$200,x
@@ -77,14 +182,18 @@ pn_1	sta B,x			; (X 0)
 	sta B+$600,x
 	inx
 	bne pn_1
+	sty V_D
 	lda #$FF
+	sta B+SB_KS
+	sta B+SB_KC
+	sta B+SB_KP
 	ldx #15
 	sta RES,x
 	dex
 	bpl *-4
 	COPY pg_font,B+SB_FONT,256
 	COPY pg_font+$100,B+SB_FONT+$100,256
-	COPY pg_ram,B+SB_CP,48
+	COPY pg_ram,B+SB_MK,36
 	COPY vd_test,B+40,40
 	COPY nb_1+40,B+80,40*[LINE_OD8-2]
 	COPY nb_a,B+40*LINE_ANTIC,120
@@ -111,20 +220,37 @@ pn_y	lda #<[B+SB_DL]
 	lda #0			; (RA_TEST)
 	jmp XBANK
 
-; Judged: Y the first bad row, V_PART the parts that count, two of which are many faults
-; (an OS chip only where it is UNSTABLE: PARTR_*). A bad page zero or stack is bank 1's,
-; where that is bad too (ruling OP-18), and any of the three lets nothing go on.
-pg_end	ldy #ROW_GOOD
+; Judged. A bank RFIND passed over was bad then, whatever its row has read since: BAD:
+; UNSTABLE. (But bank 2 with the PIA bad, whose probes may have moved another bank there.)
+; Then Y the first bad row, V_PART the parts that count, two of which are many faults
+; (an OS chip's results from PARTR_* on don't). A bad page zero or stack is bank 1's,
+; where that is bad too (ruling OP-18), and any of the three lets nothing go on. None bad: a
+; line that couldn't be tested is no pass: every row is said.
+pg_end
+	.if STORE
+	UNSTAB B1
+	.if STORE=2
+	lda RES+ROW_PIA
+	bne je_x
+	UNSTAB B2
+je_x
+	.endif
+	.endif
+	ldy #ROW_GOOD
 	ldx #ROW_POKEY
 ju_1	lda RES,x
 	bmi ju_n
-	cmp #RS_BAD
+	cmp #RS_CANT
 	bcc ju_n
-	lda pg_only,x
-	beq ju_p
-	cmp RES,x
-	bne ju_f
-ju_p	lda pg_part,x
+	cmp #RS_BAD
+	bcs ju_b0
+	cpy #ROW_GOOD		; (only where none is bad)
+	bne ju_n
+	ldy #JV_NOTALL
+	bne ju_n		; (always)
+ju_b0	cmp pg_only,x
+	bcs ju_f
+	lda pg_part,x
 	ora V_PART
 	sta V_PART
 ju_f	txa
@@ -156,28 +282,22 @@ ju_v	lda V_PART
 	and V_PART
 	beq *+4
 	ldy #ROW_SUPPLY
-	lda #RC_OK
-	cpy #ROW_GOOD
-	beq *+4
-	lda #RC_BAD
+	lda pg_vc,y
 	sta COL+1
 	sta COLBK
-	sty V_N			; (what is said first)
-	cpy #ROW_GOOD
-	bcs *+7
-	lda #0
-	sta V_N
-	lda #<[B+40]		; the verdict's text
-	sta B+SB_CP+4
-	lda #>[B+40]
-	sta B+SB_CP+5
-	lda pg_vl,y
-	sta B+SB_CP+1
+	ldx #0			; what is said first, in S while the keys and the serial console's lines
+	cpy #ROW_GOOD		; are at work: the good phrase, the power supply's, or the first row
+	bcc ju_w
+	cpy #JV_NOTALL
+	beq ju_w
+	tya
+	tax
+ju_w	txs
+	ldx pg_vl,y		; the verdict's text
 	lda pg_vh,y
-	sta B+SB_CP+2
-	ldx #39
-	jmp B+SB_CP
-pg_cp	ldx V_STOP		; the keys': NO GO ON: <which> BAD
+	tay
+	PUTLINE vd_test,vd_end,1
+	ldx V_STOP		; the keys': NO GO ON: <which> BAD
 	beq pg_ser
 	lda pg_no-1,x
 	tax
@@ -222,143 +342,49 @@ pg_k2	lda #$0F
 	sta V_UP
 	lda #LOOKS
 	sta V_CNT
-	lda #90			; the first look: 3 s (PAL 3.6)
+	tsx
+	txa
+	tay
+	lda #180		; the first look: 3 s (PAL 3.6)
 
-; A look at the page: A pairs of frames. A frame: each row's colour as the row above it ends,
-; then the keys. With ANTIC bad no frame to go by: the CPU's count, no colours but the
-; border's (ANTIC draws the page all the same, where it can).
-pg_look	sta V_FRM
+; A look at the page: A frames, in S; Y the phrase after it. A frame: each row's colour as the
+; row above it ends, then the keys. With ANTIC bad no frame to go by: the CPU's count, no
+; colours but the border's (ANTIC draws the page all the same, where it can).
+pg_look	tax
+	txs
 	lda #$22
 	sta DMACTL
-	lda #$FF
-	sta V_Y
 pg_f	lda RES+ROW_ANTIC
 	beq pf_1
 	lda #RC_TEXT
 	sta COLPF2
-	ldy #23			; (23 x 1,280 cycles)
+	lda #23			; (23 x 1,280 cycles)
 	ldx #0
-	dex
+	sec
+pf_0	dex
 	bne *-1
-	dey
-	bne *-4
-	beq pg_key
+	sbc #1
+	bne pf_0
+	beq pf_k
 pf_1	WAITVC 10
 	WAITROW 0
 	ldx #0
 pf_2	lda COL,x
 	sta COLPF2
-	ldy #8
-	sta WSYNC
-	dey
-	bne *-4
+	:8 sta WSYNC
 	inx
 	cpx #24
 	bne pf_2
-
-; The keys. Y isn't used: after a word it is the row bank's.
-pg_key	lda CONSOL		; (now, and since the last look: a tap inside a word)
-	and K_C
-	sta K_C
-	lda #0
-	sta V_NOW
-	lda PORTA
-	and K_P
-	sta K_P			; which are let go: C into V_NOW, bit 3 to bit 0
-	cmp #$F0
-	rol V_NOW
-	ora #$F0
-	cmp #$FF
-	rol V_NOW
-	lda K_C
-	and #7
-	cmp #7
-	rol V_NOW
-	lda SKSTAT
-	and #4
-	cmp #4
-	rol V_NOW
-	lda V_NOW
-	and V_UP
-	and V_TRY
-	sta V_UP
-	dec V_CNT
-	bne ke_1
-	tax			; 16 looks: those let go all through count from now on
-	lda V_ARM
-	lsr
-	bcs ke_2
-	lda #0			; (the keyboard not yet: POKEY's latch is emptied of
-	sta IRQEN		; what came before)
-	lda #$40
-	sta IRQEN
-ke_2	txa
-	ora V_ARM
-	sta V_ARM
-	lda #LOOKS
-	sta V_CNT
-	lda #$0F
-	sta V_UP
-ke_1	lda V_STOP
-	bne ke_no
-	lda V_ARM		; START
-	and #2
-	beq ke_3
-	lda K_C
-	lsr
-	bcc ke_go
-ke_3	lda V_ARM		; a stick's right
-	and #4
-	beq ke_4
-	lda K_P
-	and #8
-	beq ke_go
-ke_4	lda V_ARM
-	and #8
-	beq ke_5
-	lda K_P
-	bpl ke_go
-ke_5	lda V_ARM		; SPACE: POKEY's own latch (IRQST bit 6), so a tap in the
-	lsr			; middle of a word is one
-	bcc ke_no
-	bit IRQST
-	bvs ke_no
-	lda #0
-	sta IRQEN
-	lda #$40
-	sta IRQEN
-	lda KBCODE
-	and #$3F
-	cmp #$21
-	beq ke_go
-ke_no	lda #$FF
-	sta K_C
-	sta K_P
-	lda V_Y
-	cmp #$FF
-	bne ke_w
-	lda V_ODD
-	eor #1
-	sta V_ODD
-	bne pg_fx
-	dec V_FRM
+pf_k	KEYS
+	tsx
+	dex
 	beq pg_say
-pg_fx	jmp pg_f
-ke_w	tay			; after a word: the next, in its row's bank
-	lsr
-	lsr
-	lsr
-	lsr
-	clc
-	adc #ROWB
-	tax
-	lda #RA_NEXT
-	jmp XBANK
-ke_go	jmp pg_on
+	txs
+	jmp pg_f
 
-; The phrase of V_N. (Task 7: the fault's code goes before the first.) POKEY out: the
+; The phrase Y. (Task 7: the fault's code goes before the first.) POKEY out: the
 ; speaker's alone, as the row's bank does with no store.
-pg_say	ldy V_N
+pg_say	tya
 	bpl *+7
 	ldx #DEADBK		; the round is over
 	jmp XBANK
@@ -366,7 +392,9 @@ pg_say	ldy V_N
 	cpy #ROW_GOOD
 	bcs ps_1
 	lda RES,y
-	bmi ps_n		; (not on this machine)
+	bpl ps_1
+	iny			; (not on this machine; never the last)
+	bne pg_say
 ps_1	ora #$80
 	tax
 	txs
@@ -390,28 +418,24 @@ ps_1	ora #$80
 	tay
 	lda #RA_FROM
 	jmp XBANK
-ps_n	inc V_N			; (never the last)
-	bne pg_say
 
-; A phrase is over: the next, after a look: 1 s; the good round's, what is left of 15 s.
-pg_adv	lda #30
-	ldx V_N
-	cpx #ROW_SUPPLY
-	beq pa_0
-	cpx #ROW_POKEY
+; Y's phrase is over: the next, after a look: 1 s; the good round's, what is left of 15 s.
+pg_adv	lda #60
+	cpy #ROW_POKEY
 	bcc pa_1
 	beq pa_x
+	cpy #ROW_SUPPLY
+	beq pa_0
 	lda PAL
 	and #$0E
 	beq pa_p
 	lda #HOLDN
 	bne pa_x
 pa_p	lda #HOLDP
-pa_x	ldx #$80-1
+pa_x	ldy #$80-1		; ($80: nothing)
 	bne pa_1
-pa_0	ldx #$FF
-pa_1	inx
-	stx V_N
+pa_0	ldy #$FF
+pa_1	iny
 	jmp pg_look
 
 ; On to the suite, with no OS ROM routine: every row's result and the RAM rows' bad bits at
@@ -450,16 +474,19 @@ pg_part	dta PART_PIA,PART_ZP,PART_STACK,PART_B1,PART_B2,PART_B3,PART_OD8,PART_OE
 pg_only	dta PARTR_PIA,PARTR_ZP,PARTR_STACK,PARTR_B1,PARTR_B2,PARTR_B3,PARTR_OD8,PARTR_OE0
 	dta PARTR_OF0,PARTR_XOS,PARTR_SELF,PARTR_ANTIC,PARTR_GTIA,PARTR_POKEY
 pg_vl	dta <vd_f0,<vd_f1,<vd_f2,<vd_f3,<vd_f4,<vd_f5,<vd_f6,<vd_f7
-	dta <vd_f8,<vd_f9,<vd_f10,<vd_f11,<vd_f12,<vd_f13,<vd_pass,<vd_many
+	dta <vd_f8,<vd_f9,<vd_f10,<vd_f11,<vd_f12,<vd_f13,<vd_pass,<vd_many,<vd_notall
 pg_vh	dta >vd_f0,>vd_f1,>vd_f2,>vd_f3,>vd_f4,>vd_f5,>vd_f6,>vd_f7
-	dta >vd_f8,>vd_f9,>vd_f10,>vd_f11,>vd_f12,>vd_f13,>vd_pass,>vd_many
+	dta >vd_f8,>vd_f9,>vd_f10,>vd_f11,>vd_f12,>vd_f13,>vd_pass,>vd_many,>vd_notall
+pg_vc	:ROW_GOOD dta RC_BAD	; its colour
+	dta RC_OK,RC_BAD,RC_CANT
+JV_NOTALL = ROW_SUPPLY+1
 
-pg_ram	dta $BD,a(0),$9D,a(0),$CA,$10,$F7,$4C,a($A009)	; SB_CP
+pg_ram
 st_m	dta $A9,$3C,$E6,$51	; SB_MK
 	dta $70,$70,$70,$42,a(B)	; SB_DL
 	:23 dta $02
 	dta $41,a(B+SB_DL)
-	.if [*-pg_ram<>48] .or [SB_MK<>SB_CP+12] .or [SB_DL<>SB_CP+16] .or [SB_V<>SB_CP+48]
+	.if [*-pg_ram<>36] .or [SB_DL<>SB_MK+4] .or [SB_V<>SB_MK+36]
 	.error "page.asm: the store's own bytes"
 	.endif
 pg_font	ins '../../build/dtfont.bin'

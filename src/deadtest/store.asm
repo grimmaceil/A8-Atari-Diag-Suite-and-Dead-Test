@@ -8,13 +8,12 @@ SB_FONT	= $400			; from its base: the screen (24 rows), the font (64 characters)
 SB_RES	= $600			; each row's r (ST_RES + its number; $FF: not on this machine) and a
 				; RAM row's bad bits (ST_MASK + its number),
 SB_COL	= $618			; each line's colour,
-SB_CP	= $630			; the copy: LDA line,X, STA screen,X, DEX, BPL, JMP $A009 (no
-				; pointer: zero page may be the bad part),
-SB_MK	= $63C			; the mark,
+SB_MK	= $63C			; the mark (every bit is 0 in one byte of it and 1 in another),
 SB_DL	= $640			; the display list, page.asm's bytes
 SB_V	= $660
-SB_KC	= $66E			; CONSOL and PORTA, each bit 0 if it was at any look since pg_key's
-SB_KP	= $66F			; last (speak.asm's WTURN, in a word)
+SB_KS	= $66D			; the presses since the page was made: 0 SPACE (row.asm's POKEY row,
+SB_KC	= $66E			; which empties the latch); CONSOL and PORTA, each bit 0 if it was at
+SB_KP	= $66F			; any look (NOTEK)
 ; FINDST l0, l1, l2: to the store there is; on when there is none (four bytes: no noisy
 ; bus gives them in a machine's life). Uses A, X; its table is st_m.
 .macro FIND1
@@ -32,11 +31,68 @@ f1_n
 	FIND1 $4000,:2
 	FIND1 $8000,:3
 .endm
+; NOTEK: a look at START and the sticks (24 cycles, A alone), noted in store 1: a tap of 0.1 s
+; is never missed while they are 50 ms apart at most. It is in every loop of a round that is
+; longer. With another store, or none, bank 1 is bad, nothing goes on and nothing reads it.
+.macro NOTEK
+	lda CONSOL
+	and.w $0400+SB_KC
+	sta.w $0400+SB_KC
+	lda PORTA
+	and.w $0400+SB_KP
+	sta.w $0400+SB_KP
+.endm
+; NOTED: the same before there is a store (start.asm, and RFIND, which writes over all the
+; RAM): the D flag, set if START or a stick's right was down. No ADC or SBC until pg_new
+; has read it, but of one figure. Uses A, C.
+.macro NOTED
+	lda CONSOL
+	lsr
+	bcc nd_1
+	lda PORTA
+	and #$88
+	eor #$88
+	beq nd_2
+nd_1	sed
+nd_2
+.endm
+; PUTLINE first, end, line: the 40 characters of a line of this bank, X and Y its address's
+; low byte and page, all of them between first and end, to the page's line: the STORE's, or
+; with none given to all three places (two aren't a store: their banks' tests write over them).
+; By code in ROM for each page: a pointer or a copy in RAM may be the bad part. Uses A, X, Y.
+.macro PUTLINE
+	.rept [:2-1]/256-:1/256+1
+	cpy #:1/256+.r
+	.ifdef STORE
+	bne *+16
+	.else
+	bne *+22
+	.endif
+	ldy #0
+	lda $100*.r+[:1&$FF00],x
+	.ifdef STORE
+	sta B+40*:3,y
+	.else
+	sta $0400+40*:3,y
+	sta $4000+40*:3,y
+	sta $8000+40*:3,y
+	.endif
+	inx
+	iny
+	cpy #40
+	.ifdef STORE
+	bne *-10
+	.else
+	bne *-16
+	.endif
+	.endr			; (copied: Y 40, which is no page of this bank)
+.endm
 ; TOPAGE a: on to the page's bank of the store there is (page.asm), A what to do there
 ; (PA_*), Y and S as they are; on when there is none.
 PA_NEW	= 0			; make the page
 PA_END	= 1			; every row's test is over
-PA_WORD	= 2			; a word is over; Y $FF: a phrase is
+PA_WORD	= 2			; a word is over, Y as it went out
+PA_OVER	= 3			; a phrase is, Y its row
 .macro TOPAGE
 	FINDST tp_0,tp_1,tp_2
 	jmp tp_n

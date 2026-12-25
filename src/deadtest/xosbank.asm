@@ -6,6 +6,7 @@
 	icl '../../build/ridbanks.asm'	; (ROWB, XOSBK's own number)
 	icl '../../build/rows.asm'	; (RS_*, ROW_XOS)
 	icl 'probe.asm'
+	icl 'store.asm'		; (NOTEK)
 	icl 'osmac.asm'
 XBANK	= $BFF0
 DDRA	= $D300

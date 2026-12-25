@@ -35,6 +35,7 @@ checks the list and the mechanism). build/scratch/old42.car is the 8
 Mbit image as an older 8 Mbit cartridge (.car type 42: it powers up in
 bank 127), made before the checks run.
 """
+import bisect
 import collections
 import functools
 import json
@@ -1908,9 +1909,13 @@ def op_page_text(screens, events, out):
     for m, res, screen, line, want in (
             ('XL/XE', {}, 'DEAD', 1, ln['TESTING']),
             ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE'}, 'DEAD', 1, ln['MANY']),
-            ('XL/XE', {**OPX, 'B2': 1, 'ANTIC': 'VCOUNT'}, 'DEAD', 1, ln['FAULT'].format(mkrows.row('B2')['name'])),
+            ('XL/XE', {**OPX, 'B2': 1, 'ANTIC': 'VCOUNT'}, 'DEAD', 1, ln['MANY']),
+            ('XL/XE', {**OPX, 'B2': 1, 'ZP': 1}, 'DEAD', 1, ln['FAULT'].format(mkrows.row('ZP')['name'])),
+            ('XL/XE', {**OPX, 'SELF': 'CANT'}, 'DEAD', 1, ln['NOTALL']),
             ('400/800', {**OP8, 'OE0': 'SWAP2', 'OF0': 'SWAP2', 'GTIA': 'PAL'}, 'DEAD', 1, ln['FAULT'].format(mkrows.row('OE0')['name'])),
-            ('400/800', {**OP8, 'OE0': 'UNSTABLE', 'GTIA': 'PAL'}, 'DEAD', 1, ln['MANY']),
+            *(('400/800', {**OP8, 'OE0': r, 'GTIA': 'PAL'}, 'DEAD', 1, w) for r, w in (
+                ('UNSTABLE', ln['MANY']), ('BIT3', ln['MANY']), ('GONE', ln['MANY']),
+                *((r, ln['FAULT'].format(mkrows.row('OE0')['name'])) for r in ('UNKNOWN', 'WSET1')))),
             ('400/800', {**OP8, 'B2': 'NONE', 'B3': 'NONE'}, 'DEAD', 1, ln['PASS']),
             ('400/800', {**OP8, 'ZP': 4, 'B1': 4}, 'DEAD', 22, ln['NOGO'].format(mkrows.row('B1')['name'])),
             *(('400/800', {**OP8, k: 4}, 'DEAD', 22, ln['NOGO'].format(mkrows.row(k)['name'])) for k in ('ZP', 'STACK')),     # (both are in bank 1)
@@ -1984,15 +1989,15 @@ def op_rows_asm(screens, events, out):
     def shown(b, lab, i):               # index i: its line, by the fragment and by the address; colour; r
         f, at = b[lab['RL_DL'] - 0xA000 + 4 * i:][:4], [b[lab[f'RL_{k}'] - 0xA000 + i] for k in ('LO', 'PG', 'C', 'R')]
         a = f[1] | f[2] << 8
-        if f[0] != 0x42 or f[3] or a != at[0] + 256 * (at[1] + (lab['R_LINES'] >> 8)) or (a & 255) > 215 or b[a - 0xA000 + 40] != 255:
+        if f[0] != 0x42 or f[3] or a != at[0] + 256 * at[1] or (a & 255) > 215 or b[a - 0xA000 + 40] != 255:
             return f'fragment {f.hex()}, address {at[:2]}'
         return text(b, a).rstrip(), at[2], at[3]
     parts = [p for p in dict.fromkeys(mkrows.row(k)['part'] for k in OPROWS) if p]
     for n, (row, line) in enumerate(OPROWS.items()):
         ram, want, r = row in OPRAM, wants[row], mkrows.row(row)
-        proofs = [op_proof(f'rows-{n}' + f'p{p}' * ram) for p in range(3 if ram else 1)]
+        proofs = [op_proof(f'rows-{n}' + f'p{p}' * ram) for p in range(4 if ram else 1)]
         lab = proofs[0][1]
-        firsts = [0, lab['RP_1'], lab['RP_2'], 256] if ram else []
+        firsts = [0, lab['RP_1'], lab['RP_2'], lab['RP_3'], 256] if ram else []
         for sym, (said, ws) in want.items():
             num, b = r['results'][sym][0], proofs[0][0]
             cols = [b[lab[f'PW{p}'] - 0xA000 + num] for p in range(lab['PWN'])] + [0]
@@ -2001,13 +2006,13 @@ def op_rows_asm(screens, events, out):
             p, i = 0, num
             if ram:
                 mask = int(sym) if sym.isdigit() else {'OK': 0, 'NORAM': 255}.get(sym)
-                p = 0 if mask is None else sum(mask >= f for f in firsts[1:3])
+                p = 0 if mask is None else sum(mask >= f for f in firsts[1:4])
                 i = lab[f'RX_{row}_{sym}'] if mask is None else mask - firsts[p]
             got = shown(*proofs[p], i)
             if got != (said, op_colour(num), num):
                 miss.append(f'{row} {sym}: part {p} index {i}: {got}, not {said!r}, {op_colour(num)}, {num}')
         eq = {f'ROW_{row}': n, f'LINE_{row}': line, f'PART_{row}': 1 << parts.index(r['part']) if r['part'] else 0,
-              f'PARTR_{row}': r['results'][r['only']][0] if r['only'] else 0,
+              f'PARTR_{row}': r['only'],
               'ROWOFF': {'400/800': 0, 'XL/XE': 0x40}[r['on'][0]] if len(r['on']) == 1 else 255, 'RC_WORK': int(t['colours']['WORK'][1:], 16)}
         miss += [f'{k} = {lab.get(k)}, not {v}' for k, v in eq.items() if lab.get(k) != v]
     for n, (_, ws) in enumerate(t['verdicts'], len(OPROWS)):
@@ -2022,7 +2027,7 @@ def op_rows_asm(screens, events, out):
         got = [text(b, lab[f'NB_{k}'] + 40 * i).rstrip() if k else '' for k, c in at for i in range(c)]
         miss += [f'{m} names: {got}'] * (got != names)
     ln, name = t['lines'], [mkrows.row(k)['name'] for k in OPROWS]
-    verd = {'VD_TEST': ln['TESTING'], 'VD_PASS': ln['PASS'], 'VD_MANY': ln['MANY'], 'VD_GO': ln['GO'],
+    verd = {'VD_TEST': ln['TESTING'], 'VD_PASS': ln['PASS'], 'VD_MANY': ln['MANY'], 'VD_NOTALL': ln['NOTALL'], 'VD_GO': ln['GO'], 'VD_UNST': mkrows.row('B1')['results']['UNSTABLE'][1],
             **{f'VD_NO{n}': ln['NOGO'].format(name[n]) for n in (1, 2, 3)}, **{f'VD_F{n}': ln['FAULT'].format(k) for n, k in enumerate(name)}}
     miss += [f'{k}: {text(b, lab[k]).rstrip()!r}' for k, v in verd.items() if text(b, lab[k]).rstrip() != v]
     # the store: a result a row, and beside it a RAM row's whole mask (all bits: the results page)
@@ -2095,7 +2100,7 @@ def op_board_asm(screens, events, out):
             got = [(b[lab['BD_PART'] - 0xA000 + 2 * n], b[lab['BD_PART'] - 0xA000 + 2 * n + 1]) for n in range(len(t['rows']))]
             same = {(r['part'], g[0]) for r, g in zip(t['rows'], got)}
             if len(same) != len({p for p, _ in same}) or len(same) != len({g for _, g in same}) or ('', 0) not in same or any(
-                    g[1] != (r['results'][r['only']][0] if r['only'] else 0) for r, g in zip(t['rows'], got)):
+                    g[1] != r['only'] for r, g in zip(t['rows'], got)):
                 miss.append(f'{name}: the parts {got}')
         miss += [f'{name}: the parts'] * (('BD_PART' in lab) != (name in ('MENU', 'ALL')))
     return miss[:20]
@@ -2150,7 +2155,9 @@ def op_word_regs(screens, events, out):
             m = run.mpu
             back = (left, m.a, m.y, m.sp)
             ok = (syms['ROWB'] + (y >> 4), RA_WORD, y, 0x80 | i)
-            looks = [run.lines[0], *run.looks[::2], run.lines[-1]]
+            looks = [0, *(bisect.bisect(run.lines, x) for x in run.looks[::2]), len(run.lines)]     # (a sample a line)
+            if max(b - a for a, b in zip(looks, looks[1:])) > KEYGAP:
+                miss.append(at + 'its looks at the keys over 50 ms apart')
             late = max(late, *(b - a for a, b in zip(looks, looks[1:])))
             down = any(run.tap <= n < run.tap + TAPLINES for n in [sum(c <= x for c in run.lines) for x in run.looks[::2]])
             if run.note != {0xA6E: 0xFF ^ down, 0xA6F: 0xFF}:
@@ -2166,7 +2173,7 @@ def op_word_regs(screens, events, out):
             lo, hi = min(lo or pace, pace), max(hi or pace, pace)
             if not 0.85 <= pace <= 1.05 or gap > LINE:
                 miss.append(f'{at}{pace:.1%} of its length with no ANTIC, {gap} cycles at most')
-    print(f'START and the sticks looked at every {late / 1789.8:.0f} ms at least')
+    print(f'START and the sticks looked at every {late / 15.7:.0f} ms at least')
     print(f'the words with no ANTIC: {lo:.1%} to {hi:.1%} of their length')
     return miss[:8]
 
@@ -2187,6 +2194,8 @@ def op_row_regs(screens, events, out):
             if b == ridsyms()['ROWB'] + list(OPROWS).index('SELF') and mode[:2] == 'ab' and 0x5000 <= a < 0x5800:
                 continue
             s = b - ridsyms()['RAMBK']
+            if mode == 'abs' and a in KEYNOTES and s not in (1, 2, 3):
+                continue
             if 0 <= s < 5 and mode[:2] == 'ab' and a < 0xA000 and (s > 2 or not 0 <= a - RAMSTORE[s] < 0x800):
                 continue
             if not 0 <= s < 4 and mode[:2] == 'ab' and any(-1 <= a - at < 0x800 for at in RAMSTORE):
@@ -2195,7 +2204,7 @@ def op_row_regs(screens, events, out):
                 continue            # (a table by X, $80 | r)
             if 0 <= b - ridsyms()['PAGEBK'] < 3 and (0x33D <= a < 0x355 or a >> 8 == 8):
                 continue            # (the hand-over: the warm-start marks, DTRES, DTMASK, INSTAT)
-            if 0 <= s < 5 and mode == 'abs' and a >> 8 == 0xD3 and pc < labels_of(BUILD / f'dead{b}.lab').get('RJ_P', 0xFFFF):
+            if 0 <= s < 5 and mode == 'abs' and a >> 8 == 0xD3 and (a & 255 or mnem.upper() != 'LDA') and pc < labels_of(BUILD / f'dead{b}.lab').get('RJ_P', 0xFFFF):
                 miss.append(f'bank {b} ${pc:04X}: {mnem} {arg}')
             if (op in STACKOPS and pc != 0xA006 or mode[:2] in ('zp', 'in')
                     or mode[:2] == 'ab' and a < 0xA000 or mode[:2] == 'ab' and mnem[:2].upper() == 'ST'
@@ -2204,6 +2213,7 @@ def op_row_regs(screens, events, out):
     return miss[:8] or ([] if n > 10000 else [f'{n} instructions'])     # (the listings read)
 
 
+KEYNOTES = 0xA6D, 0xA6E, 0xA6F         # store.asm's SB_KS, SB_KC and SB_KP in store 1: every bank's looks at the keys
 RAMSTORE = 0x400, 0x4000, 0x8000       # ramrow.asm's: a store's first byte, by the bank it is in
 
 
@@ -2215,6 +2225,8 @@ class RowRun:
     RS_F). Afterwards: writes [(the frame's line, register, value)] of the last frame begun,
     sent (the serial bytes), said [(W_*, Y, S)], end (bank, A)."""
 
+    frame, vcount = 262, (0xFF, 0)          # its lines; VCOUNT's reads: AND, OR
+
     def __init__(self, img, syms, rs_f, os=(0xE7, 1, 0), read=None):
         self.img, self.syms, self.rs_f, self.read = img, syms, rs_f, read
         self.os = dict(zip(OPMACHAT, os))
@@ -2223,7 +2235,7 @@ class RowRun:
         if 0xA000 <= a < 0xC000:
             return self.img[self.bank][a - 0xA000]
         if a == 0xD40B:
-            return self.mpu.processorCycles // 114 % 262 // 2
+            return self.mpu.processorCycles // 114 % self.frame // 2 & self.vcount[0] | self.vcount[1]
         if a == 0xD20A:
             self.rnd = (self.rnd + 37) & 0xFF
             return self.rnd if self.skctl else 0xFF
@@ -2270,9 +2282,9 @@ class RowRun:
 
 
 def op_b2(**kw):
-    """(RowRun of bank 2's row, its line's three banks; them, by part; their labels by bank)."""
-    at = ridsyms()['ROWX'] + 6
-    banks = [ridsyms()['ROWB'] + 4, at, at + 1]
+    """(RowRun of bank 2's row, its line's four banks; them, by part; their labels by bank)."""
+    at = ridsyms()['ROWX'] + 9
+    banks = [ridsyms()['ROWB'] + 4, at, at + 1, at + 2]
     lab = {b: labels_of(BUILD / f'dead{b}.lab') for b in banks}
     return RowRun({b: (BUILD / f'dead{b}.bin').read_bytes() for b in banks}, ridsyms(),
                   {b: v['RS_F'] for b, v in lab.items()}, **kw), banks, lab
@@ -2282,14 +2294,26 @@ def op_index(row, sym, lab):
     """(the bank that has a RAM row's result sym, its line's index there): lab a bank's RP_, RX_."""
     n = list(OPROWS).index(row)
     mask = int(sym) if sym.isdigit() else {'OK': 0, 'NORAM': 255}.get(sym)
-    p = 0 if mask is None else sum(mask >= lab[k] for k in ('RP_1', 'RP_2'))
-    return (ridsyms()['ROWX'] + 2 * n + p - 3 if p else ridsyms()['ROWB'] + n,
-            lab[f'RX_{row}_{sym}'] if mask is None else mask - (0, lab['RP_1'], lab['RP_2'])[p])
+    p = 0 if mask is None else sum(mask >= lab[k] for k in ('RP_1', 'RP_2', 'RP_3'))
+    return (ridsyms()['ROWX'] + 3 * n + p - 4 if p else ridsyms()['ROWB'] + n,
+            lab[f'RX_{row}_{sym}'] if mask is None else mask - (0, lab['RP_1'], lab['RP_2'], lab['RP_3'])[p])
+
+
+def op_vcount_bits(screens, events, out):
+    """ANTIC's row, by its listing's bank: VCOUNT with any one bit that never changes is BAD, a good one OK, NTSC and PAL."""
+    miss, b = [], ridsyms()['ROWB'] + list(OPROWS).index('ANTIC')
+    r, lab = RowRun({b: (BUILD / f'dead{b}.bin').read_bytes()}, ridsyms(), {}), labels_of(BUILD / f'dead{b}.lab')
+    for r.frame in (262, 312):
+        for r.vcount in [(0xFF, 0)] + [v for n in range(8) for v in ((0xFF ^ 1 << n, 0), (0xFF, 1 << n))]:
+            r.run(b, 0, 0, until=lambda r: r.mpu.pc == lab['R_LINE'])
+            want = mkrows.row('ANTIC')['results']['OK' if r.vcount == (0xFF, 0) else 'VCOUNT'][0]
+            miss += [f'{r.frame} lines, VCOUNT and/or {r.vcount}: {r.mpu.y}, not {want}'] * (r.mpu.y != want)
+    return miss
 
 
 def op_line_index(screens, events, out):
     """The engine picks a line by its index, one way for every row (ruling OP-11): bank 2's
-    three banks, entered as its test leaves with each of the 256 masks (op-ram-mask: that it
+    four banks, entered as its test leaves with each of the 256 masks (op-ram-mask: that it
     does), then with its other lines. The line on the serial console; the page's list, the line's fragment while the
     row above is drawn, the rest while its own is; its colour; its words on both passes with
     S $80 | r; then the next row. On one machine and the other by turns."""
@@ -2524,8 +2548,8 @@ def op_page(m, res, fl=262, after=0, blind=False, secs=(16, 80), low=11.5):
     simulator has no DMA, so its tests are 2.4 s too quick; --cycles has it: op-*-good-cycles)."""
     if op_store(res) is None:
         return op_rows(m, res, fl=fl, after=after, blind=blind)
-    bad = mkrows.judge(m, res)[0]
-    return ('fn', after + secs[bool(bad)], functools.partial(_op_page, m, res, fl, after, blind, low))
+    good = mkrows.words(m, res) == [dict(mkrows.table()['verdicts'])['GOOD']]
+    return ('fn', after + secs[not good], functools.partial(_op_page, m, res, fl, after, blind, low))
 
 
 def op_switches(events, out):
@@ -2557,6 +2581,8 @@ def _op_page(m, res, fl, after, blind, low, screens, events, out):
     colour = {k: int(v[1:], 16) for k, v in t['colours'].items()}
     sw = op_switches(events, out)
     bank, bad = syms['PAGEBK'] + op_store(res), bool(mkrows.judge(m, res)[0])
+    good = mkrows.words(m, res) == [dict(t['verdicts'])['GOOD']]
+    kind1 = 'OK' if good else 'BAD' if bad else 'CANT'
     new = next((k for k, (ln, b, a) in enumerate(sw) if ln >= after * LPS and syms['PAGEBK'] <= b < syms['WORDB'] and a == PA_NEW), None)
     end = next((k for k in range(new or 0, len(sw)) if sw[k][1] == bank and sw[k][2] == PA_END), None)
     if new is None or end is None or sw[new][1] != bank:
@@ -2572,7 +2598,7 @@ def _op_page(m, res, fl, after, blind, low, screens, events, out):
     if got != says:
         n = next((i for i, (g, w) in enumerate(zip(got, says)) if g != w), min(len(got), len(says)))
         miss.append(f'said {len(got)} words, not {len(says)}; from {n}: {got[n:n + 6]}, not {says[n:n + 6]}')
-    if over and not bad and not low <= (stop - start) / LPS <= 15.5:
+    if over and good and not low <= (stop - start) / LPS <= 15.5:
         miss.append(f'the round: {(stop - start) / LPS:.1f} s')
     first = said[0][2] if said else stop
     page = [(s, [r[3:] for r in sc.splitlines()[1:]]) for s, sc in sorted(screens.items()) if sw[new][0] / LPS + 0.1 <= s < stop / LPS - 0.05]
@@ -2585,7 +2611,8 @@ def _op_page(m, res, fl, after, blind, low, screens, events, out):
         looks = [(s, p) for s, p in page if s > sw[end][0] / LPS + 1.2]
         for p in tests:
             miss += [f'at the tests, line {n}: {g!r}' for n, (g, w) in enumerate(zip(p, want))
-                     if g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else w) and not (g in names and w.startswith(g))][:2]
+                     if g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else w) and not (g in names and w.startswith(g))
+                     and (g[11:], w[11:]) != ('OK', 'BAD: UNSTABLE')][:2]      # (the page's own find)
         miss += [f'at {s:.1f} s: {[(n, g, w) for n, (g, w) in enumerate(zip(p, want)) if g != w] or len(p)}' for s, p in looks if p != want][:3]
         miss += [f'{len(tests)} looks at the tests, {len(looks)} at the page'] * (not tests or len(looks) < 3)
     if not nogtia:
@@ -2593,21 +2620,21 @@ def _op_page(m, res, fl, after, blind, low, screens, events, out):
         cols = [next((v for ln, r, v in reversed(events) if r == 0xD018 and ln < f0 + 36 + 8 * n), 0) for n in range(24)]
         kind = {'OK': 'OK', 'NO': 'NONE', 'CA': 'CANT', 'BA': 'BAD'}
         lines = {r['line'] for r in mkrows.shown(m, 'DEAD')}
-        wc = [colour['TEXT' if dark else 'OK BAD'.split()[bad] if n == 1 else kind[w[11:13]] if n in lines else 'TEXT'] for n, w in enumerate(want)]
+        wc = [colour['TEXT' if dark else kind1 if n == 1 else kind[w[11:13]] if n in lines else 'TEXT'] for n, w in enumerate(want)]
         miss += [f'the colours {cols}, not {wc}'] * (cols != wc)
-        for a, b, v in ((start, sw[end][0], colour['WORK']), (sw[end][0] + 1, stop, colour['BAD' if bad else 'OK'])):
+        for a, b, v in ((start, sw[end][0], colour['WORK']), (sw[end][0] + 1, stop, colour[kind1])):
             on = {v for ln, r, v in events if r == 0xD01A and a < ln < b}
             miss += [f'the border {sorted(on)}, not {v}'] * (bool(on - {v, 0} if v == colour['WORK'] else on - {v}))
         red = {(r, v) for ln, r, v in events if r in range(0xD012, 0xD01B) and 2 <= v >> 4 <= 5 and v & 15 and ln < stop}
         miss += [f'red, or near it: {sorted(red)[:4]}'] * (bool(red) and not bad)
     sent, lines0 = re.findall(r'^serial: (.*?) *$', out, re.M), [w for w in want[:14] if w]
-    miss += [f'on the console {sent[:14]}'] * (bool(sent) if mute else not after and sent[:len(lines0)] != lines0)
+    miss += [f'on the console {sent[:14]}'] * (not after and (bool(sent) if mute else sent[:len(lines0)] != lines0))
     miss += [f'on the console: {f!r}' for f in re.findall(r'^serial: (?:OVERRUN|BADCLOCK|COMMAND LOW).*', out, re.M)]
     return miss + ([f'(the round {(stop - start) / LPS:.1f} s, its tests {(sw[end][0] - start) / LPS:.1f})'] if miss else [])
 OPMACH = (('', []), ('-xl', XL3), ('-pal', ['--pal']))
 CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a, [op_word_len(*w)])
                for k, a, w in (('noantic', ['--noantic'], (0.85, 1.05)), ('antic', [], (1, 1))) for x, m in OPMACH})
-OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800), 'xl': ('XL/XE', XL3)}
+OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800 + NOPICK), 'xl': ('XL/XE', XL3 + NOPICK)}     # (no key but the check's)
 # Each machine's rows with a test, in the page's order, all good (its OS --osrom's, XL3's).
 OPGOOD = {'800': {'PIA': 'OK', **dict.fromkeys(OPRAM, 'OK'), 'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'},
           'xl': {'PIA': 'OK', **dict.fromkeys(OPRAM, 'OK'), 'XOS': 'K2', 'SELF': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
@@ -2631,13 +2658,14 @@ OPLINE = {'pia': [('', {'PIA': 'GONE'}, ['--nopia']), ('-regs', {'PIA': 'REGS'},
                   ('-select-a1', {'PIA': 'SELECT'}, ['--piaa1', '0']), ('-select-a1h', {'PIA': 'SELECT'}, ['--piaa1', '1'])],
           'antic': [('', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--vcountstuck', '60']),
                     ('-top', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--vcounttop', '128']),
+                    ('-bit', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--vcountbit', '3=0']),      # (it still tops at 130: op-vcount-bits)
                     ('-out', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], {'blind': True})],
           'gtia': [('', {'GTIA': 'COLL'}, ['--gtiadead']), ('-gone', {'GTIA': 'GONE'}, ['--nogtia']),
                    ('-pal', {'GTIA': 'PAL'}, ['--pal', '--vcounttop', '130'], {'fl': 312})],
           'pokey': [('', {'POKEY': 'P08'}, ['--pokeyt4dead']), ('-gone', {'POKEY': 'GONE'}, ['--nopokey']),
                     ('-noram', {'POKEY': 'P03'}, ['--pokeydead'] + OPNORAM),
                     ('-three', {'POKEY': 'P11'}, ['--pokeydead', '--pokeyt4dead'] + OPNORAM)],
-          'good': [('', {}, []), ('-pal', {}, ['--pal'], {'fl': 312}), ('-noram', {}, OPNORAM)],
+          'good': [('', {}, []), ('-pal', {}, ['--pal'], {'fl': 312}), ('-noram', {}, OPNORAM + SFONT)],
           # a select that lets go in the first round, in its last rows (the PIA asked by none): the second round's (from 78 s, 73.4 s)
           'late': [('', {'PIA': 'SELECT'}, ['--piaa1', '0', '--piaaat', '72'] + OPNORAM, {'after': 74}),
                    ('-h', {'PIA': 'SELECT'}, ['--piaa1', '1', '--piaaat', '72'] + OPNORAM, {'after': 74}),
@@ -2646,9 +2674,33 @@ OPLINE = {'pia': [('', {'PIA': 'GONE'}, ['--nopia']), ('-regs', {'PIA': 'REGS'},
                      for t in (25, 63, 68))]}
 CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_page(m, op_res(k, r, opt), **(kw[0] if kw else {}))])
                for k, (m, a) in OPM.items() for part, runs in OPLINE.items() for x, r, opt, *kw in runs})
+for _k in OPM:                          # (with no store the font is the bank's: start.asm's CHBASE)
+    CHECKS[f'op-{_k}-good-line-noram'][2].append(('out', '!font:', 1))
 # (cycle by cycle, ANTIC's share of the time with it: the round as long as it really is)
 CHECKS.update({f'op-{k}-good-cycles': ('diag-cart-8mbit.car', a + ['--cycles'], [op_page(m, op_res(k, {}), low=14.5)]) for k, (m, a) in
-               {'800': ('400/800', ['--osrom', '@0E86D61D']), 'xl': OPM['xl']}.items()})
+               {'800': ('400/800', ['--osrom', '@0E86D61D'] + NOPICK), 'xl': OPM['xl']}.items()})
+# A fault that comes later: with the page up or a word playing, and in the tests: the round it comes in, or the next, has it. (The bad bit
+# makes the page's own bytes wrong as well: its counts, its key notes.) And one that ends: a bank that was bad while the round looked for a
+# store is UNSTABLE; the PIA gone after its own row leaves a round with nothing red but not all tested.
+OPB = lambda r: {'ZP': r, 'STACK': r, 'B1': r}
+OPLATE = {**{f'b1-d{b}{"lh"[v]}': ('800', OPB(1 << b), ['--stuck', f'0000-4000:{b + 1}:{v}'], t) for b, v, t in (
+              (3, 1, 5.5), (0, 1, 5.5), (5, 1, 5.5), (0, 0, 7.0), (2, 0, 5.5), (6, 1, 9.0))},
+          'cells': ('800', {'B1': 1}, ['--stuck', '0A30-0A3C:1:1'], 3.0), 'page': ('800', {'B1': 16}, ['--stuck', '0400-0C00:5:1'], 5.5),
+          'b2': ('xl', {'B2': 8}, ['--stuck', '4000-8000:4:1'], 5.5), 'b3': ('800', {'B3': 8}, ['--stuck', '8000-A000:4:1'], 5.5),
+          'pokey': ('800', {'POKEY': 'GONE'}, '--nopokeyat', 5.5), 'gtia': ('xl', {'GTIA': 'GONE'}, '--nogtiaat', 5.5),
+          'pia': ('xl', {'PIA': 'GONE'}, '--nopiaat', 5.5), 'pia-tests': ('800', {'PIA': 'GONE'}, '--nopiaat', 3.0)}
+CHECKS.update({f'op-late-{x}': ('diag-cart-8mbit.car', OPM[k][1] + (opt + ['--stuckat', str(t)] if opt[:1] == ['--stuck'] else [opt, str(t)]),
+                               [op_page(OPM[k][0], op_res(k, r), after=t + 0.1)]) for x, (k, r, opt, t) in OPLATE.items()})
+CHECKS.update({f'op-once-{x}-{k}': ('diag-cart-8mbit.car', OPM[k][1] + ['--stuck', where + ':4:1', '--stuckat', till], [op_page(OPM[k][0], op_res(k, r))])
+               for k in OPM for x, where, till, r in (('b1', '0000-4000', '0:0.9', {'B1': 'UNSTABLE'}), ('b1-b2', '0000-8000', '0:1.3', {'B1': 'UNSTABLE', 'B2': 'UNSTABLE'}))})
+CHECKS['op-once-pia'] = ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nopiaat', '3.0'], [op_page('XL/XE', OPGOOD['xl'] | {'SELF': 'CANT'})])
+# A PIA that misreads once: never a chip BAD, nor PASS with a part it kept from its test; a 130XE; and bank 3 the same RAM as bank 2.
+CHECKS.update({f'op-pia-glitch-{x}': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--piaglitch', x], [op_page('XL/XE', OPGOOD['xl'] | r)])
+               for x, r in (('0', {}), ('1.0', {'SELF': 'CANT'}), ('1.0:ctl', {'SELF': 'CANT'}))})
+CHECKS.update({f'op-xe-{x}': ('diag-cart-8mbit.car', XE3 + NOPICK + opt, [op_page('XL/XE', op_res('xl', r))]) for x, r, opt in (
+    ('good', {}, []), ('pia-b1', {'PIA': 'GONE', **OPB(8)}, ['--nopia', '--stuck', '0000-4000:4:1']),
+    ('select-b1', {'PIA': 'SELECT', **OPB(8)}, ['--piaa1', '0', '--stuck', '0000-4000:4:1']))})
+CHECKS['op-ram-mirror'] = ('diag-cart-8mbit.car', OPM['800'][1] + ['--mirror'], [op_page('400/800', op_res('800', {'B2': 0xC0, 'B3': 0xC0}))])
 # The OS rows' faults, on the page. (A socket with nothing in it: a 400/800's bus floats
 # (BUS800) or holds the address. A bus's sum is another set's about 3 times in 256.)
 OPBOARD = ['--sockets', 'D=E,E=FP,F=F']
@@ -2737,7 +2789,7 @@ class RamRun:
     write}."""
 
     def __init__(self, store, ram=0xA000, fault=None, xl=False):
-        b = ridsyms()['RAMBK'] + store
+        b, self.keys = ridsyms()['RAMBK'] + store, store == 0
         self.rom, self.lab = (BUILD / f'dead{b}.bin').read_bytes(), labels_of(BUILD / f'dead{b}.lab')
         self.ram, self.at, self.top, self.fault = bytearray([0xA5]) * 0xA000, [0] * 0xA000, ram, fault
         self.fffb, self.asked, self.wrote, self.seen = 0xC0 if xl else 0xE7, [], set(), collections.defaultdict(list)
@@ -2747,12 +2799,12 @@ class RamRun:
             self.seen[a].append(self.mpu.processorCycles - self.at[a])
             v = self.ram[a] if a < self.top else a >> 8
             return self.fault(a, v) if self.fault else v
-        if a >> 8 == 0xD3:
+        if a >> 8 == 0xD3 and a != 0xD300:       # (port A: a look at the sticks)
             self.asked.append(self.mpu.pc)
         return self.rom[a - 0xA000] if a - 0xA000 < len(self.rom) else self.fffb if a == 0xFFFB else 0xFF
 
     def __setitem__(self, a, v):
-        if a < 0xA000:
+        if a < 0xA000 and not (self.keys and a in KEYNOTES):
             self.wrote.add(a >> 8)
             self.ram[a], self.at[a] = v, self.mpu.processorCycles
         elif a >> 8 == 0xD3:
@@ -2782,7 +2834,7 @@ def op_ram_mask(screens, events, out):
         r = RamRun(store)
         for i, row in enumerate(OPRAM):
             for mask in range(256):
-                got = r.run(3 * i, 'RR_F', mask).end[:3]
+                got = r.run(4 * i, 'RR_F', mask).end[:3]
                 want = op_ram_end(i, {0: 'OK', 255: 'NORAM'}.get(mask, str(mask)))
                 miss += [f'store {store} {row} ${mask:02X}: {got}, not {want}'] * (got != want)
     return miss[:8]
@@ -2794,7 +2846,7 @@ def op_ram_cell(screens, events, out):
     either end is found by its bit."""
     miss = []
     for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
-        r = RamRun(3).run(3 * i)
+        r = RamRun(3).run(4 * i)
         if r.end[:3] != op_ram_end(i, 'OK') or r.wrote != set(range(0xA0)):
             miss.append(f'{row}: {r.end}, {len(r.wrote)} pages written')
         odd = [f'${a:04X}' for a in range(0xA000)
@@ -2802,7 +2854,7 @@ def op_ram_cell(screens, events, out):
         miss += [f'{row}: {len(odd)} bytes not read twice, late enough: {odd[:3]}'] * bool(odd)
         print(f'{row}: {r.mpu.processorCycles / 1789772:.2f} s')
         for bad, bit in ((lo, 6), (hi - 1, 0)):
-            got = RamRun(3, fault=lambda a, v: v ^ (a == bad) << bit).run(3 * i).end[:3]
+            got = RamRun(3, fault=lambda a, v: v ^ (a == bad) << bit).run(4 * i).end[:3]
             miss += [f'{row} ${bad:04X} bit {bit}: {got}'] * (got != op_ram_end(i, str(1 << bit)))
     return miss
 
@@ -2818,7 +2870,7 @@ def op_ram_find(screens, events, out):
     miss = []
     for bad, ram, want in [({b for b in range(3) if n >> b & 1}, 0xA000, (0, 1, 0, 2, 0, 1, 0, None)[n]) for n in range(8)] + [
             (set(), 0x2000, 0), (set(), 0x4000, 0), (set(), 0, None), ({'hole'}, 0xA000, 1)]:
-        r = RamRun(4, ram, lambda a, v: a >> 8 if 'hole' in bad and 0x2000 <= a < 0x4000 else v ^ 4 * (a >> 14 in bad)).run(6)
+        r = RamRun(4, ram, lambda a, v: a >> 8 if 'hole' in bad and 0x2000 <= a < 0x4000 else v ^ 4 * (a >> 14 in bad)).run(8)
         if r.end[:2] != op_ram_to(want):
             miss.append(f'bad {bad}, {ram >> 10}K: {r.end}, not to store {want}')
     return miss
@@ -2832,7 +2884,7 @@ def op_ram_store(screens, events, out):
         own = set(range(at >> 8, (at >> 8) + 8))
         for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
             for bad in (None, hi - 1):
-                r = RamRun(store, fault=lambda a, v: v ^ (a == bad) << 3).run(3 * i)
+                r = RamRun(store, fault=lambda a, v: v ^ (a == bad) << 3).run(4 * i)
                 if r.end[:3] != op_ram_end(i, 'OK' if bad is None else '8') or r.wrote != set(range(0xA0)) - own:
                     miss.append(f'store {store} {row}, bad {bad}: {r.end}, {sorted(r.wrote & own)} written')
     return miss
@@ -2862,9 +2914,9 @@ def op_ram_cases(cases, screens, events, out):
         bad = lo >> 14 if p else None
         for i, b in enumerate(('B1', 'B2', 'B3')):
             want = 'NONE' if ram <= i << 14 else '8' if i == bad else '8K' if ram < 0x4000 else 'OK'
-            got = RamRun(3, ram, op_ram_bus(case, seed)).run(6 + 3 * i).end[:3]
+            got = RamRun(3, ram, op_ram_bus(case, seed)).run(8 + 4 * i).end[:3]
             miss += [f'{case} seed {seed} {b}: {got}, not {want}'] * (got != op_ram_end(2 + i, want))
-        got = RamRun(4, ram, op_ram_bus(case, seed)).run(6).end[:2]
+        got = RamRun(4, ram, op_ram_bus(case, seed)).run(8).end[:2]
         want = op_ram_to(0 if bad != 0 else 1 if ram > 0x4000 else None)
         miss += [f'{case} seed {seed} RFIND: {got}, not {want}'] * (got != want)
     return miss
@@ -2876,7 +2928,7 @@ def op_ram_nopia(screens, events, out):
     for xl in (False, True):
         for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
             for bad in (False, True):
-                r = RamRun(3, fault=lambda a, v: v ^ 2 * (bad and lo <= a < hi), xl=xl).run(3 * i)
+                r = RamRun(3, fault=lambda a, v: v ^ 2 * (bad and lo <= a < hi), xl=xl).run(4 * i)
                 ask = xl and bad and row == 'B2'
                 if bool(r.asked) != ask or any(pc < r.lab['RJ_P'] for pc in r.asked):
                     miss.append(f"{'XL/XE' if xl else '400/800'} {row}, bad {bad}: asked from {r.asked[:3]}")
@@ -2918,22 +2970,25 @@ CHECKS.update({f'op-store-{n}-{k}': op_ram(k, r, *opt) for k in OPM for n, r, op
 OPPEEK = ['--bss', '0x340', '--bssb', '0x8CE', '--peek', '0-14']     # DTRES, DTMASK; INSTAT
 
 
-def op_go(k, res, at, where, ways=0x0F, on=True, end=14, low=0):
+def op_go(k, res, at, where, ways=0x0F, on=True, end=14, low=0, wait=1):
     """('fn', ...): the way on at at s goes down while machine k's round, its results res, shows the page
     (where 'page') or says a word ('word'); on: in the suite within a word's length, 1 s, with every row's
-    result, the RAM's bad bits and INSTAT ways as the suite has them end s later, its RAM tests over. Not on: never."""
-    return ('fn', at + end, functools.partial(_op_go, k, res, at, where, ways, on, low))
+    result, the RAM's bad bits and INSTAT ways as the suite has them end s later, its RAM tests over. Not on: never.
+    wait: the seconds it may take; where 'tests': it acts within 1 s of the page's judging."""
+    return ('fn', at + end, functools.partial(_op_go, k, res, at, where, ways, on, wait))
 
 
-def _op_go(k, res, at, where, ways, on, low, screens, events, out):
+def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     syms, sw = ridsyms(), op_switches(events, out)
     was = next((b for ln, b, _ in reversed(sw) if ln < at * LPS), None)
     miss = [] if ('word' if syms['WORDB'] <= was < syms['WORDB'] + syms['WORDN'] else
-                  'page' if syms['PAGEBK'] <= was < syms['WORDB'] else was) == where or not where else [f'at {at} s in bank {was}, not {where}']
+                  'page' if syms['PAGEBK'] <= was < syms['WORDB'] else 'tests') == where or not where else [f'at {at} s in bank {was}, not {where}']
     went = next((ln / LPS for ln, r, v in events if r == 0xD500 and v == 0), None)
     if not on:
         return miss + [f'went on at {went} s'] * (went is not None)
-    if went is None or not at <= went <= at + 1:
+    if where == 'tests':
+        wait += next((ln / LPS for ln, b, a in sw if syms['PAGEBK'] <= b < syms['WORDB'] and a == PA_END), 99) - at
+    if went is None or not at <= went <= at + wait:
         return miss + [f'the key at {at} s, the suite at {went}']
     rows = list(OPROWS)
     num = [mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in rows] + [0xFF] * 2
@@ -2944,11 +2999,13 @@ def _op_go(k, res, at, where, ways, on, low, screens, events, out):
     return miss + (_ever('ram.test', 999, screens, events, out) if res['ANTIC'] == 'OK' else [])
 
 
-# Every way on, on the page and in a word, a tap of 0.15 s (a word is up to 0.75 s); with no key while
+# Every way on, on the page and in a word, a tap of 0.1 s, and in the tests from the start on: it acts when the page is judged; with no key while
 # the pokey's out; and none with bank 1 bad.
-OPWAY = {'space': lambda t: ['--kb', f'21:{t}:0.15'], 'start': lambda t: ['--con', f'START:{t}:0.15'],
-         'right': lambda t: ['--joy', f'RIGHT:{t}:0.15'], 'right2': lambda t: ['--joy', f'S2RIGHT:{t}:0.15']}
-OPKEYAT = {'good-page': ('800', {}, [], 7.0, 'page'), 'good-word': ('800', {}, [], 8.4, 'word'),
+OPWAY = {'space': lambda t: ['--kb', f'21:{t}:0.1'], 'start': lambda t: ['--con', f'START:{t}:0.1'],
+         'right': lambda t: ['--joy', f'RIGHT:{t}:0.1'], 'right2': lambda t: ['--joy', f'S2RIGHT:{t}:0.1']}
+OPKEYAT = {**{f'tests-{t}': ('800' if i % 2 else 'xl', {}, [], t, 'tests') for i, t in enumerate((0.3, 0.6, 1.0, 1.8, 3.0, 3.8, 4.2, 4.7))},
+           'fault-tests': ('800', {'B2': 0x21, 'B3': 0x40}, ['--stuck', '4000-8000:1:0', '--stuck', '4000-8000:6:1', '--stuck', '8000-A000:7:1'], 2.4, 'tests'),       # (its bad bits, handed over)
+           'good-page': ('800', {}, [], 7.0, 'page'), 'good-word': ('800', {}, [], 8.4, 'word'),
            'fault-page': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 7.0, 'page'), 'fault-line': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 14.3, 'page'),
            'fault-word': ('xl', {'POKEY': 'P08'}, ['--pokeyt4dead'], 11.8, 'word')}
 CHECKS.update({f'op-keys-{w}-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPWAY[w](t) + OPPEEK, [op_go(k, op_res(k, r), t, where)])
@@ -2977,6 +3034,7 @@ CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))]
                    lines_of(carttest.ROOT / 'src' / 'common' / 'roms.txt')), re.M)})
 CHECKS.update({'op-row-regs': (None, [], [('fn', 0, op_row_regs)]),
                'op-line-index': (None, [], [('fn', 0, op_line_index)]),
+               'op-vcount-bits': (None, [], [('fn', 0, op_vcount_bits)]),
                'op-mach': (None, [], [('fn', 0, op_mach)]),
                'op-pia-there': (None, [], [('fn', 0, op_pia_there)]),
                'op-800-os-unstable-all': (None, [], [('fn', 0, op_os_unsteady)]),
@@ -3051,6 +3109,7 @@ def pinruns(q):
     return out
 
 
+KEYGAP = 786            # scan lines between two looks at the keys at most: 50 ms
 TAPLINES = 1900         # (a key down 120 ms)
 
 

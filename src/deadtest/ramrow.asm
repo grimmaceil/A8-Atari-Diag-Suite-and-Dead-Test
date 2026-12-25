@@ -13,7 +13,7 @@
 ; one of such a pair was written last. Each read comes at least as long after its write
 ; as stage B's (PACE), so a bit that fades shows too.
 ;
-; Entered at $A003, Y the row (3 times its place among the RAM rows: RQ_*); left to the
+; Entered at $A003, Y the row (4 times its place among the RAM rows: RQ_*); left to the
 ; bank that has the row's line, A RA_LINE and Y the line's index (row.asm).
 ;   S   the bad bits so far
 ;   Y   the row while the pages are written; the byte while they are read
@@ -30,10 +30,10 @@ DDRA	= $D300
 DDRB	= $D301
 RA_LINE	= 1			; (row.asm's)
 RQ_ZP	= 0
-RQ_STACK = 3
-RQ_B1	= 6
-RQ_B2	= 9
-RQ_B3	= 12
+RQ_STACK = 4
+RQ_B1	= 8
+RQ_B2	= 12
+RQ_B3	= 16
 PACE	= 1350			; cycles a byte's turn through a row's pages takes at
 				; least: stage B's 96 pages of 13, ANTIC's share with them
 FIND	= [STORE=4]
@@ -44,6 +44,23 @@ SP	= $40*STORE
 	.else
 SP	= $F0			; (none)
 	.endif
+
+; RLOOK: a look at the keys, LK cycles of a turn: in store 1 (NOTEK); while there is none yet
+; (NOTED); none with bank 1 bad, where it would write into the bank under test.
+	.if STORE=0
+LK	= 24
+	.elseif FIND
+LK	= 18
+	.else
+LK	= 0
+	.endif
+.macro RLOOK
+	.if STORE=0
+	NOTEK
+	.elseif FIND
+	NOTED
+	.endif
+.endm
 
 ; WROTE pass: every page is written: on to the row's own reading, 8 ms later: stage B's
 ; writes had ANTIC's share with them (1,100 cycles a frame), these don't. (V kept.)
@@ -89,10 +106,11 @@ wr_1	nop
 .endm
 
 ; READS from, to, invert, row, next, pace: a row's reading, paced (what is left of pace
-; beside its pages' 11 cycles each), then on to next with Y the row.
+; beside its pages' 11 cycles each and the look), then on to next with Y the row.
 .macro READS
 	ldy #0
-re_1	ldx #[:6-11*[:2-:1]]/7
+re_1	RLOOK
+	ldx #[:6-LK-11*[:2-:1]]/7
 	nop
 	dex
 	bne *-2
@@ -159,7 +177,8 @@ rr_go
 	ldx #0
 	txs
 	clv
-rr_1	txa			; pass 0: x EOR p, rising
+rr_1	RLOOK
+	txa			; pass 0: x EOR p, rising
 	.rept $A0
 	.if [.r<SP] .or [.r>=SP+8]
 	sta.w $100*.r,x
@@ -171,7 +190,8 @@ rr_1	txa			; pass 0: x EOR p, rising
 	jmp rr_1
 	WROTE 0
 rr_2	ldx #0			; pass 1: x EOR p EOR $FF, falling
-rr_3	txa
+rr_3	RLOOK
+	txa
 	eor #$60		; ($9F EOR $FF)
 	.rept $A0
 	.if [[$9F-.r]<SP] .or [[$9F-.r]>=SP+8]
@@ -198,7 +218,7 @@ c0_b1u	tsx
 	bne c0_b1l
 	txs			; (X 0)
 	bit rr_v
-c0_b1l	READS 0,$20,0,RQ_B1,rr_2,11*$20+7
+c0_b1l	READS 0,$20,0,RQ_B1,rr_2,LK+11*$20+7
 c1_b1	READS 0,$40,$FF,RQ_B1,n1_b1,PACE
 c0_b2	READS $40,$80,0,RQ_B2,rr_2,PACE
 c1_b2	READS $40,$80,$FF,RQ_B2,n1_b2,PACE
@@ -226,8 +246,8 @@ n1_b3
 n1_zp	tsx
 	txa
 
-; A = the mask, Y the row: the bank that has its line, and its index there (RP_1, RP_2: a
-; RAM row's 256 lines are in three). rr_x: A an index in the row's first bank (RX_*).
+; A = the mask, Y the row: the bank that has its line, and its index there (RP_1-3: a
+; RAM row's 256 lines are in four). rr_x: A an index in the row's first bank (RX_*).
 	.if FIND=0
 rr_f	cmp #RP_1
 	bcc rr_x
@@ -237,28 +257,33 @@ rr_f	cmp #RP_1
 	bcc rr_x
 	iny
 	sbc #RP_2-RP_1
+	cmp #RP_3-RP_2
+	bcc rr_x
+	iny
+	sbc #RP_3-RP_2
 rr_x	ldx rr_b,y
 	tay
 	lda #RA_LINE
 	jmp XBANK
 rr_b	.rept 5,#
-	dta ROWB+ROW_ZP+:1,ROWX+2*:1,ROWX+2*:1+1
+	dta ROWB+ROW_ZP+:1,ROWX+3*:1,ROWX+3*:1+1,ROWX+3*:1+2
 	.endr
 	.else
 ; RFIND: the first bank that passes: to its page's bank, to make the page (PAGEBK + 0, 1,
 ; 2); none: to the first row. (Entered with A 0, Y RQ_B1.)
 rr_f	cmp #0
 	beq rr_x
-	iny
-	iny
-	iny
-	cpy #RQ_B3+3
+	:4 iny
+	cpy #RQ_B3+4
 	beq rr_x
 	jmp rr_f0
-rr_x	ldx rr_s-RQ_B1,y
+rr_x	cpy #RQ_B3+4		; (the page's bank reads D: NOTED)
+	bne *+3
+	cld
+	ldx rr_s-RQ_B1,y
 	lda #0			; (PA_NEW, RA_TEST)
 	jmp XBANK
-rr_s	dta PAGEBK,0,0,PAGEBK+1,0,0,PAGEBK+2,0,0,ROWB
+rr_s	dta PAGEBK,0,0,0,PAGEBK+1,0,0,0,PAGEBK+2,0,0,0,ROWB
 	.endif
 
 	.if FIND=0

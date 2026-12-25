@@ -332,7 +332,7 @@ def rowproof():
     runs = {'rows-PAGE': {'ROWNAMES': 1, 'ROWVERD': 1}}
     for n in range(ROWN + 2):
         ram = n < ROWN and 'NORAM' in rows[n]['results']
-        runs |= {f'rows-{n}' + f'p{p}' * ram: {'ROW': n, 'PART': p} for p in range(3 if ram else 1)}
+        runs |= {f'rows-{n}' + f'p{p}' * ram: {'ROW': n, 'PART': p} for p in range(4 if ram else 1)}
     screens = [k for k in mkrows.table()['screens'] if k != 'DEAD']
     runs |= {f'board-{k}': {'BOARD': 1, f'IN_{k}': 1} for k in screens}
     runs['board-ALL'] = {'BOARD': 1} | {f'IN_{k}': 1 for k in screens}
@@ -702,7 +702,7 @@ def font_report(pre, memlab, kbbk, syscbk):
 # counts for (the pages start at $A000 + W_CODEMIN or later: wbank_asm).
 # word_layout packs by these; the bank's own check (wordbank.asm) and
 # mkcar.py's stop a bank that came out longer.
-W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 26, 15, 10, 238, 14, 256
+W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 26, 15, 10, 274, 50, 256
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
 
@@ -747,8 +747,8 @@ def word_holds(name):
 # "hello"; then two phrases said by the page (row.asm too: ROW 14 the good round's, 15 many
 # faults'); the XL/XE's OS row's test (xosbank.asm: XOSBK); the RAM
 # rows' test (ramrow.asm: RAMBK + n, n where the results are: bank 1, 2, 3, nowhere; and
-# 4, to find that); the second and third part of each one's lines (row.asm with PART:
-# ROWX, two a row); the page (page.asm: PAGEBK + n, one a store); and the words, in banks of
+# 4, to find that); the second to fourth part of each one's lines (row.asm with PART:
+# ROWX, three a row); the page (page.asm: PAGEBK + n, one a store); and the words, in banks of
 # their own from WORDB on, entered by the word's number (speak.asm).
 ROWN = 14
 RAMN = 5
@@ -761,7 +761,7 @@ def row_layout(rowb):
     said = {w for r in mkrows.table()['rows'] for _, _, ws in r['results'].values() for w in ws} | {
         w for _, ws in mkrows.table()['verdicts'] for w in ws}
     ram = rowb + ROWN + 3       # (between them the two verdicts' phrases, then the XL/XE's OS row's
-    page = ram + RAMN + 2 * len(RAMROWS)        # test, xosbank.asm)
+    page = ram + RAMN + 3 * len(RAMROWS)        # test, xosbank.asm)
     words = page + PAGEN
     banks = word_layout(words, said)
     return {'ROWB': rowb, 'XOSBK': ram - 1, 'RAMBK': ram, 'ROWX': ram + RAMN, 'PAGEBK': page, 'WORDB': words,
@@ -866,14 +866,14 @@ def build_dead(fast, deadbk):
     print("the RAM rows' test (" + f"{syms['RAMBK']}-{syms['RAMBK'] + RAMN - 1}), bytes free: "
           + ', '.join(str(CODEMAX - p.stat().st_size) for p in outs[-RAMN:]))
     for i, sym in enumerate(RAMROWS):
-        for p in (1, 2):
-            n = syms['ROWX'] + 2 * i + p - 1
+        for p in (1, 2, 3):
+            n = syms['ROWX'] + 3 * i + p - 1
             mads('deadtest', 'row.asm', BUILD / f'dead{n}',
                  {'ROW': [r['sym'] for r in mkrows.table()['rows']].index(sym), 'PART': p, 'ROWN': ROWN,
                   'DEADBK': deadbk})
             outs.append(BUILD / f'dead{n}.bin')
     for s in range(PAGEN):
-        mads('deadtest', 'page.asm', BUILD / f"dead{syms['PAGEBK'] + s}", {"STORE": s, "DEADBK": deadbk, "HOLDN": 55, "HOLDP": 40})
+        mads('deadtest', 'page.asm', BUILD / f"dead{syms['PAGEBK'] + s}", {"STORE": s, "DEADBK": deadbk, "HOLDN": 110, "HOLDP": 80})
         outs.append(BUILD / f"dead{syms['PAGEBK'] + s}.bin")
     print(f"the page's banks ({syms['PAGEBK']}-{syms['PAGEBK'] + PAGEN - 1}): {CODEMAX - outs[-1].stat().st_size} bytes free")
     print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "

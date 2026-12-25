@@ -404,12 +404,12 @@ bank good for the page each row is tested, shown in its place and said by itself
 | 7-22 | the rows (`row.asm`, `ROWB` + the row's number: [the page's rows](#the-pages-rows-rowasm)); the last two hold only a phrase, the good round's (`ROW_GOOD`) and "check the power supply" (`ROW_SUPPLY`) |
 | 23 | the XL/XE's OS row's test (`xosbank.asm`, `XOSBK`) |
 | 24-28 | the RAM rows' test (`ramrow.asm`, `RAMBK` + where the results are: bank 1, 2, 3, nowhere; the last finds that) |
-| 29-38 | the RAM rows' other lines (`row.asm` with `PART` 1 and 2, `ROWX`, two banks a row) |
-| 39-41 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each), the last that test 1's own CRC32 check covers (`DEADCODE`) |
-| 42-73 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
-| 74 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
-| 75 | the suite's test 7 bank (`SYSCBK`) |
-| 76-127 | free (52) |
+| 29-43 | the RAM rows' other lines (`row.asm` with `PART` 1 to 3, `ROWX`, three banks a row) |
+| 44-46 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each), the last that test 1's own CRC32 check covers (`DEADCODE`) |
+| 47-82 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
+| 83 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
+| 84 | the suite's test 7 bank (`SYSCBK`) |
+| 85-127 | free (43) |
 
 The numbers are the build's (`build/ridbanks.asm`): every check reads them there, never from
 this table. Every dead bank has the entries `$A000` (cold), `$A003` (from `XBANK`, the tail's
@@ -418,7 +418,7 @@ bank switch: X the bank, A and Y kept) and `$A006` `rts`.
 **The start** (`start.asm`). Interrupts off, GTIA, POKEY and ANTIC set, the one working colour on
 the border (`RC_WORK`, $84), then the PIA's probe, before anything else is written to it. An input held (a key,
 START, SELECT, OPTION, fire, a stick), each group asked only once its chip answers, gets the
-friendly warning, three "pew" shots; nothing is remembered of it.
+friendly warning, three "pew" shots.
 
 **`P_PIAF ok, sel, bad`** (`probe.asm`; A and X). On an XL/XE port B is the memory controller,
 and with a register select not reaching the PIA (its RS1, pin 35; RS0, pin 36) a write meant
@@ -439,20 +439,24 @@ else 2, else 3, whichever passes `RFIND`'s march; 2K from $0400, $4000 or $8000:
 screen, its font, each row's result and bad bits, the display list, the page's own bytes. No
 register says which bank it is: it carries a mark, four bytes, and `FINDST` asks for that. `RFIND`
 has written over every bank first, so a mark is this round's. A store that goes away in mid-round
-(a bad PIA moving a 130XE's bank 2) is no store: the rows go on as with none.
+(a bad PIA moving a 130XE's bank 2) is no store: the rows go on as with none, and a page that is up
+is left for the next round at once (`KEYS` asks for the mark every frame). What a round's course hangs on is in registers, and a line is
+copied by code in ROM (`PUTLINE`), so no cell of the store that goes bad can stop it.
 
 **The page** (`page.asm`). It is drawn before the tests (`PA_NEW`), the verdict TESTING, and
 each row puts its line in its place as it is tested, uncoloured: 7.4 s on an XL/XE, 7.2 s on a 400/800. Then
 (`PA_END`) it is judged: every bad line red, every other green (NONE and CAN'T TEST grey), all in one
-frame, and the verdict with the border: `PASS`, `FAULT: <part>`, or `MANY FAULTS: CHECK THE POWER
-SUPPLY` for two parts or more (an OS chip counts there only when it is UNSTABLE: another set's chip is no supply
-fault). A bad page zero or stack with bank 1 bad is bank 1's (ruling OP-18). The rows' colours are
+frame, and the verdict with the border: `PASS` (every line OK or NONE), `FAULT: <part>`, `MANY FAULTS: CHECK THE POWER
+SUPPLY` for two parts or more of the PIA, RAM, the OS, ANTIC, GTIA and POKEY (ruling OP-31; an OS chip that is UNKNOWN, SWAPPED or of the
+WRONG SET doesn't count: it answers, so it is no sign of a bad supply; `rows.txt`'s PART), or, with nothing bad but a CAN'T TEST, `NOT ALL TESTED`,
+grey. A bad page zero or stack with bank 1 bad is bank 1's (ruling OP-18). A bank that `RFIND` passed over was bad then: if its row
+reads OK since, it is `BAD: UNSTABLE` (`UNSTAB`), and nothing goes on with bank 1; bank 2 so only with the PIA good, whose probes may have moved it. The rows' colours are
 the CPU's, a write a row, each frame; the text is ANTIC's own display list. With ANTIC bad there is no frame to
 go by: the CPU counts, and ANTIC draws the page, in one colour, where it can.
 Then the page goes out on the serial console, a line a row, once a round.
 
 **The words.** All good: "dead test pass" on the TV, then on the console speaker, then what is
-left of 15 s. Any fault: a look at the page (3 s; the fault's code goes before it, Task 7), "check
+left of 15 s. Anything else: a look at the page (3 s; the fault's code goes before it, Task 7), "check
 the power supply" where the faults are many, then every row in the page's order, pass or fail, the RAM's
 too, each on the TV and then on the speaker, the page up for 1 s between two. (ANTIC's DMA is off while a word
 plays: it would make the samples come unevenly.) With POKEY out, on the speaker alone. Then the
@@ -460,14 +464,21 @@ next round, from the chips up, so a fault that comes and goes is seen. Measured,
 good 15.0 and 15.1 s (`--cycles`); one part bad, POKEY, 53 and 48 s in the plain simulator, whose tests are 2.4 s too quick; no RAM 80 and
 73 s.
 
-**On to the suite.** SPACE, START or a stick's right, at any moment of the page: at a look and in
-the words. Never with bank 1, page zero or the stack bad: row 22 then says `NO GO ON: BANK 1 BAD`
+**On to the suite.** SPACE, START or a stick's right, at any moment of the round: one taken in the
+tests acts when they are over and the page is judged. Never with bank 1, page zero or the stack bad: row 22 then says `NO GO ON: BANK 1 BAD`
 (or which). Each way counts only once its chip answers (the keyboard with POKEY there, the
 console keys by `P_GTIA`, the sticks with the PIA good), and only once it has been seen let go at
-16 looks running: a key held or chattering from power-on is never a press. SPACE is POKEY's own
-latch (IRQST bit 6), so a tap in a word is kept there; START and the sticks are read where a word
-turns its page (`speak.asm`'s `WTURN`: 140 ms apart at most, in the longest silence) and kept in the
-store. No key is read while the rows are tested. A row's words alone (no store) can't be cut: there is nowhere to go on to.
+16 looks running (0.27 s): a key held or chattering is never a press; one held from power-on and then let go is one.
+
+- **START and the sticks** are looked at everywhere (`NOTEK`, `store.asm`: 24 cycles), 35 ms apart at most, and what was down is kept in store 1 (`SB_KC`, `SB_KP`)
+  until it goes on: in every long loop of the rows' tests, after each byte of the serial page, each frame of a look (`KEYS`), and in a word at each page's
+  and each hold's end (`speak.asm`).
+- **SPACE** is POKEY's own latch (IRQST bit 6), on since the round's start; POKEY's row, which needs IRQEN, notes one before and after it (`SB_KS`).
+- **Before there is a store** (the warning, `RFIND`, which writes over all the RAM) START and right are the D flag (`NOTED`), so no ADC or SBC there but
+  of one figure. It can't say which, so it acts once the console keys and both sticks count: with GTIA or the PIA bad, or one of
+  them held, a tap in that first 0.6 s (or in the 0.75 s of the warning) is lost.
+- **No way on is left** with POKEY, GTIA and the PIA all out: no input can be read, and the rounds go on (Mike's flow; ruling OP-32).
+- A row's words alone (no store) can't be cut: there is nowhere to go on to.
 
 **The hand-over** (`pg_on`) runs no OS ROM routine (Mike, 2026-11-27: with the
 $E000 chip out, a key after the dead test gave a black screen and a halt;
@@ -590,7 +601,7 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   `mkrows.py`): the display-list fragment, the address, the colour and r, the
   result's number for the words, which takes the index's place in S only when
   the line has been shown. A chip's index is its r; a RAM row's is the mask of
-  its bad bits, in three banks, `PART` 0-2, of the same source: no
+  its bad bits, in four banks, `PART` 0-3, of the same source: no
   bank holds 256 lines. A part's bank only sends and shows the line.
 - **Keys:** the page's alone ([the dead test](#the-dead-test)): with no store nothing goes on.
 - **To add a row:** its `RT_<row>` macro in `row.asm`; its lines, words and
@@ -626,8 +637,7 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   time after its write (`PACE`), so what fades still shows. 0.73 s a row (screen
   off), BANK 1 0.78 s. One bank for each store the results can be in: that one never
   writes nor reads the store's 2K ($0400, $4000, $8000). The fifth finds the
-  store (`RFIND`): S = 0, 1, 2 for the first bank that passes, $80 for none;
-  the start goes on to it.
+  store (`RFIND`) and goes on to its page, or with no bank good to the first row.
 - **An empty bank** is stage B's: all eight bits went wrong. $2000-$3FFF is
   read by itself first; for the other banks one page is read against pass 1's
   bytes (`EMPTY`). A bus with nothing on it, steady or noisy, gets every bit
@@ -1107,8 +1117,8 @@ cycle, cycle 111, and 0 from cycle 112: 131 on NTSC (scan line 262 / 2),
 then a read lands there: a good chip. A read of 131 or 156 above the top so far isn't taken as a top: it
 is counted (`CKCNT`), the count from 0 again at every new top, and a try needs a top of exactly 130 or 155 with a
 wrap and a count no more than its frames and one (rulings V1-1, V1-2): the real one-cycle top is read once a frame
-at most, a stuck data bit's on every read of two lines. The dead test's row (`VTRY`) reads VCOUNT just after a line sync, at
-cycle 107, and can't land; every wait takes such a read as one more that isn't its line.
+at most, a stuck data bit's on every read of two lines. The dead test's row (`VTRY`) reads VCOUNT past the
+line's end, every second line, from a 0 on: each must be one more than the last, up to 130 or 155, and then 0, so no stuck bit passes (`op-vcount-bits`), and the one-cycle top is never met; every wait takes such a read as one more that isn't its line.
 
 - **The sources** agree: the Altirra Hardware Reference Manual (2026-01-02 edition), section 4.10, "End-of-frame
   anomaly", p 78; Altirra 4.40's `antic.cpp` (`ATAnticEmulator::ReadByte`); the fault core's `antic.vhdl`
@@ -4809,8 +4819,8 @@ reset does, 0, so all four are DDRA and DDRB), `--piaaat SECS` (either
 from SECS on: a contact that lets go after the start, the registers
 kept), `--piareset core|real` (the PIA a cartridge meets at power-on:
 the core's reset, port B's latch and DDRB $FF, the default; or a 6520's,
-every register 0; a `.car` only), `--stuckat SECS` (`--stuck`'s bit in main RAM sticks only from
-SECS on: a fault that comes after the RAM test passed); and in carttest's and deadtest's checks, `@<CRC32>` names a
+every register 0; a `.car` only), `--stuckat SECS[:UNTIL]` (`--stuck`'s bit in main RAM sticks only from
+SECS on, or to UNTIL: a fault that comes after the RAM test passed, or goes); and in carttest's and deadtest's checks, `@<CRC32>` names a
 ROM in `_sysroms` (`--osrom @6B787243`). It starts a diag cartridge at ($BFFE), draws display lists the CPU rewrites
 mid-frame (text and pictures) and fonts in the cartridge or RAM,
 approximates GTIA's collisions, and logs each bank switch (`cartridge:`;

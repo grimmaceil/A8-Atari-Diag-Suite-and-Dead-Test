@@ -15,9 +15,9 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
                            (--stuck may be given more than once: each bit
                            sticks, so a bank can have several bad bits, or
                            main RAM and an extended bank both)
-  --stuckat SECS           --stuck's bit (main RAM, not xN) sticks only
-                           from SECS seconds on: a fault that comes after
-                           the RAM test passed
+  --stuckat SECS[:UNTIL]   --stuck's bit (main RAM, not xN) sticks only
+                           from SECS seconds on (to UNTIL): a fault that comes
+                           after the RAM test passed, or goes
   --mirror                 bank 3 aliases bank 2 (a missing address line)
   --ramalias LO-HI:LINE    address line A<LINE> (decimal) reads 0 at the RAM
                            in the range: e.g. 2000-4000:8 = each odd page of
@@ -765,7 +765,7 @@ class Atari:
         self.kbcode = 0xFF
         self.ramtop = ramtop
         self.stuck = [] if stuck is None else [stuck] if isinstance(stuck, tuple)             else list(stuck)     # [(lo, hi, andmask, ormask)]: --stuck, each given
-        self.stuckline = 0       # --stuckat: stuck from this line on
+        self.stuckline = 0, 1 << 60      # --stuckat: stuck from this line to that
         self.mirror = mirror
         self.ramalias = []       # --ramalias: (lo, hi, address mask)
         self.xl = xl
@@ -1554,7 +1554,7 @@ class Atari:
         if self.leak:
             self._leak(a)
         v = self.ram[a]
-        if self.stuck and self.line >= self.stuckline:
+        if self.stuck and self.stuckline[0] <= self.line < self.stuckline[1]:
             for lo, hi, am, om in self.stuck:
                 if lo <= a < hi:
                     v = (v & am) | om
@@ -2507,8 +2507,8 @@ def _main():
                     help='.xex: MEMLO as DOS leaves it (DOS 2.5: $1CFC)')
     ap.add_argument('--stuck', action='append', default=[],
                     help='BANK:BIT:LEVEL, LO-HI:BIT:LEVEL or xN:BIT:LEVEL (repeatable)')
-    ap.add_argument('--stuckat', type=float, default=None, metavar='SECS',
-                    help="--stuck's bit (main RAM) sticks only from SECS seconds on")
+    ap.add_argument('--stuckat', metavar='SECS[:UNTIL]',
+                    help="--stuck's bit (main RAM) sticks only from SECS seconds on (to UNTIL)")
     ap.add_argument('--mirror', action='store_true')
     ap.add_argument('--ramalias', action='append', default=[],
                     help='LO-HI:LINE, address line A<LINE> reads 0 at the RAM there')
@@ -3063,7 +3063,8 @@ def _main():
     if a.stuckat is not None:
         if not stuck:
             ap.error('--stuckat needs --stuck BANK or LO-HI')
-        hw.stuckline = to_line(a.stuckat)
+        at, _, to = a.stuckat.partition(':')
+        hw.stuckline = to_line(at), to_line(to) if to else 1 << 60
     if a.leak:
         where, secs = a.leak.split(':')
         lo, hi = (int(x, 16) for x in where.split('-'))

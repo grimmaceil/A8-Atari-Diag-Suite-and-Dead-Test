@@ -103,7 +103,7 @@ cb_d	nop
 ; trailing blanks, then CR LF; a blank line sends nothing. len is a byte of
 ; the store for the line's length; the send is counted on its own too, so
 ; it ends at column 40 whatever that byte reads back (a bit gone bad since the RAM
-; test). Y is kept; uses A and X.
+; test). A line is up to 75 ms, so the keys are looked at (NOTEK) after each byte. Y is kept; uses A and X.
 .macro CONROW
 	ldx #39
 cw_s	lda :1,x
@@ -119,6 +119,7 @@ cw_n	lda :1,x
 	clc
 	adc #$20
 	CONBYTE
+	NOTEK
 	inx
 	cpx :2
 	beq cw_e

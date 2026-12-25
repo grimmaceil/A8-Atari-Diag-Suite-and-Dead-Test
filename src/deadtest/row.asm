@@ -7,7 +7,7 @@
 ; A row's test ends with the line's index in the row's own table (Y); the line is
 ; shown by it, and only then does the table's r take its place, for the words (ruling
 ; OP-11). One way, every row: a chip's index is its r; a RAM row's is the mask of its bad
-; bits, and its 256 lines take three banks (this source with PART): its test, in banks
+; bits, and its 256 lines take four banks (this source with PART): its test, in banks
 ; of its own (ramrow.asm), goes to the one that has the line, by RA_LINE.
 ;
 ; Two paths, and one question tells them apart, FINDST (store.asm): is there a store? With
@@ -65,11 +65,7 @@ LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
 	jmp *			; $A000: never (the tail starts the first dead bank)
 	jmp r_go
 	rts			; $A006: the OS's init
-	nop
-	nop
 	.if ROW<14
-	jmp r_put		; $A009: the line is in the store (SB_CP)
-
 r_lines				; the part's lines and their tables, rl_*
 ROWNAMES = 1			; (and the page's names: nb_*)
 	icl '../../build/rows.asm'
@@ -152,35 +148,41 @@ dv8	dta $70,$70,$70,$42,a(nb_t8)
 .endm
 
 ; VTRY next: one try of ANTIC's check: to next when it fails, else on with Y =
-; VCOUNT's top. VCOUNT every second scan line (each value once) for 512 lines, a
-; frame and more: its top must be 130 (NTSC, 262 lines) or 155 (PAL, 312), and
-; it must wrap (read below the top so far). The top so far stays in Y, compared
-; through r_id; the wrap is which copy of the loop runs. Uses A, X, Y.
+; VCOUNT's top. From a line where it reads 0, every second scan line (each value once) it must
+; be one more, so a bit that never changes can't pass, up to 130 (NTSC, 262 lines) or 155
+; (PAL, 312), and then 0. It is read past the line's end, as it changes at cycle 111. At
+; most 512 lines to the 0 and a frame. Uses A, X, Y.
 .macro VTRY
-	ldy #0
+	NOTEK
 	ldx #0
-vt_1	sta WSYNC		; not wrapped yet
+vt_1	sta WSYNC
 	sta WSYNC
+	nop
+	nop
+	nop
 	lda VCOUNT
-	cmp r_id,y
-	bcc vt_2
-	tay
-	inx
+	beq vt_2
+	dex
 	bne vt_1
-	jmp :1			; it never wrapped
-vt_2	sta WSYNC		; wrapped: the top still goes up
+vt_n	jmp :1
+vt_2	tay			; (0)
+	NOTEK
+vt_3	sta WSYNC
 	sta WSYNC
-	lda VCOUNT
-	cmp r_id,y
-	bcc vt_3
-	tay
-vt_3	inx
-	bne vt_2
+	iny
+	nop
+	nop
+	cpy VCOUNT
+	bne vt_4
+	cpy #156
+	bne vt_3
+vt_4	lda VCOUNT
+	bne vt_n
+	dey
 	cpy #130
 	beq vt_ok
 	cpy #155
-	beq vt_ok
-	jmp :1
+	bne vt_n
 vt_ok
 .endm
 
@@ -238,7 +240,8 @@ at_x
 ; 256 tries a frame. Uses A, X, Y.
 .macro WAITFR
 	ldx #:1
-wf_f	ldy #0			; (Z set: the first read at once)
+wf_f	NOTEK
+	ldy #0			; (Z set: the first read at once)
 	beq wf_0
 wf_1	sta WSYNC
 	sta WSYNC
@@ -328,7 +331,13 @@ gt_x
 ;     by the CPU so ANTIC has no part in it: 2.
 ;   - P_TIMER2 fails: 4.
 ; RANDOM and timers 2 and 3+4 all dead is not there: an XL/XE's empty bus.
+; It takes IRQEN, whose key latch keeps a SPACE for the page (page.asm's KEYS): one in it
+; before, or down when it gets it back, is noted in store 1.
 .macro RT_POKEY
+	bit IRQST
+	bvs cp_a
+	KSPACE
+cp_a
 	P_POKEY0 cp_nt
 	ldy #0
 	P_TIMER cp_4
@@ -376,7 +385,25 @@ r_pok	dta RS_OK,RS_POKEY_P01,RS_POKEY_P02,RS_POKEY_P03
 	dta RS_POKEY_P08,RS_POKEY_P09,RS_POKEY_P10,RS_POKEY_P11
 	dta RS_POKEY_P12,RS_POKEY_GONE,RS_POKEY_P14,RS_POKEY_GONE
 cp_nt	ldy #RS_POKEY_GONE
-cp_x
+cp_x	lda #0
+	sta IRQEN
+	lda #$40
+	sta IRQEN
+	lda SKSTAT
+	and #4
+	bne cp_z
+	KSPACE
+cp_z
+.endm
+
+; KSPACE: SB_KS 0 if the last key is SPACE.
+.macro KSPACE
+	lda KBCODE
+	and #$3F
+	eor #$21
+	bne ks_x
+	sta.w $0400+SB_KS
+ks_x
 .endm
 
 	icl 'osmac.asm'		; (OSREAD, OSFIND, OSSAME, OSONE)
@@ -496,15 +523,14 @@ os_z
 ; the part that has it. (By RFIND's bank, which knows the
 ; one for the store there is.)
 .macro RT_RAM
-	ldy #3*[ROW-ROW_ZP]
+	ldy #4*[ROW-ROW_ZP]
 	ldx #RAMBK+4
 	lda #1
 	jmp XBANK
 .endm
 
-; STPUT b: the line's r, a RAM row's bad bits, its colour and its 40 characters into the
-; store at b; back at $A009. (A RAM row's index is its mask, less its part's first; past RP_1
-; in part 0 a line with no bad bit.)
+; STPUT b: the line's r, a RAM row's bad bits and its colour into the store at b. (A RAM
+; row's index is its mask, less its part's first; past RP_1 in part 0 a line with no bad bit.)
 .macro STPUT
 	tsx
 	lda rl_r,x
@@ -515,7 +541,7 @@ os_z
 	txa
 	.if PART
 	clc
-	adc #[PART=1]*RP_1+[PART=2]*RP_2
+	adc #[PART=1]*RP_1+[PART=2]*RP_2+[PART=3]*RP_3
 	.else
 	cmp #RP_1
 	bcc *+4
@@ -523,18 +549,6 @@ os_z
 	.endif
 	sta :1+SB_RES+ST_MASK+ROW
 	.endif
-	lda rl_lo,x
-	sta :1+SB_CP+1
-	lda rl_pg,x
-	clc
-	adc #>r_lines
-	sta :1+SB_CP+2
-	lda #<[:1+40*RLINE]
-	sta :1+SB_CP+4
-	lda #>[:1+40*RLINE]
-	sta :1+SB_CP+5
-	ldx #39
-	jmp :1+SB_CP
 .endm
 
 st_m	dta $A9,$3C,$E6,$51	; (store.asm's mark)
@@ -581,8 +595,14 @@ r_line	tya			; the line's index
 	FINDST rl_s0,rl_s1,rl_s2
 	jmp r_send
 rl_s0	STPUT $0400
+	jmp rl_t
 rl_s1	STPUT $4000
+	jmp rl_t
 rl_s2	STPUT $8000
+rl_t	ldy rl_pg,x		; (X the index)
+	lda rl_lo,x
+	tax
+	PUTLINE r_lines,rl_end,RLINE
 r_put
 	.if ROW=ROWN-1		; every test is over
 	TOPAGE PA_END		; (the store gone since: the next round)
@@ -603,7 +623,7 @@ r_send	lda #RC_BAD		; (no bank is good: a fault, whatever this row's is)
 	lda rl_lo,x
 	tax
 rc_l	.rept [rl_end-1]/256-r_lines/256+1,#
-	cpy #:1
+	cpy #:1+r_lines/256
 	bne *+8
 	lda $100*:1+[r_lines&$FF00],x
 	jmp rc_c
@@ -755,12 +775,10 @@ rw_p	tya
 	bne rw_x
 rw_2	ldy #ROW*16+8
 	jmp rw_0
-rw_x	ldy #$FF		; (the phrase is over: no row, pass and place make it)
 rw_b	TOPAGE PA_WORD
-	iny
-	beq *+6
-	dey
 	jmp rw_c
+rw_x	ldy #ROW		; the phrase is over
+	TOPAGE PA_OVER
 	jmp r_next
 	.if ROW>13
 r_next	ldx #DEADBK		; (the store gone while it was said: the next round)

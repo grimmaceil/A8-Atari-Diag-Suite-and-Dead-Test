@@ -1064,18 +1064,23 @@ PIA REGS              | BAD: REGISTERS                | pia bad
 PIA OK                | OK                            | pia pass
 ZP OK                 | OK                            | zero_page pass
 ZP NORAM              | BAD: NO RAM                   | zero_page bad no_ram
+ZP UNSTABLE           | BAD: UNSTABLE                 | zero_page bad unstable
 STACK OK              | OK                            | stack pass
 STACK NORAM           | BAD: NO RAM                   | stack bad no_ram
+STACK UNSTABLE        | BAD: UNSTABLE                 | stack bad unstable
 B1 8K                 | OK   8K                       | bank d1 pass
 B1 OK                 | OK                            | bank d1 pass
 B1 NORAM              | BAD: NO RAM                   | bank d1 bad no_ram
+B1 UNSTABLE           | BAD: UNSTABLE                 | bank d1 bad unstable
 B2 NONE               | NONE                          | bank d2 none
 B2 OK                 | OK                            | bank d2 pass
 B2 NORAM              | BAD: NO RAM                   | bank d2 bad no_ram
+B2 UNSTABLE           | BAD: UNSTABLE                 | bank d2 bad unstable
 B2 CANT, XL/XE        | CAN'T TEST: PIA BAD           | bank d2 cant_test
 B3 NONE               | NONE                          | bank d3 none
 B3 OK                 | OK                            | bank d3 pass
 B3 NORAM              | BAD: NO RAM                   | bank d3 bad no_ram
+B3 UNSTABLE           | BAD: UNSTABLE                 | bank d3 bad unstable
 OD8 GONE              | BAD: NOT THERE                | os d bad not_there
 OD8 UNKNOWN           | BAD: UNKNOWN                  | os d bad unknown
 OD8 UNSTABLE          | BAD: UNSTABLE                 | os d bad unstable
@@ -1190,6 +1195,7 @@ B4 OK                 | OK   64K
 B4 128K               | OK   128K
 B4 NONE               | NONE
 B4 NORAM              | BAD: NO RAM
+B4 UNSTABLE           | BAD: UNSTABLE
 B4 CANT, XL/XE        | CAN'T TEST: PIA BAD
 BASIC OK              | OK   REV A
 BASIC REVB            | OK   REV B

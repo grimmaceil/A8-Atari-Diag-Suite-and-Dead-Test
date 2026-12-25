@@ -10,6 +10,7 @@
 	icl '../../build/ridbanks.asm'
 	icl '../../build/rows.asm'	; (RC_WORK)
 	icl 'probe.asm'
+	icl 'store.asm'		; (NOTED)
 FONTAT	= $BC00
 DDRA	= $D300			; (PACTL and PBCTL bit 2 clear)
 DDRB	= $D301
@@ -89,13 +90,16 @@ rd_s	tya			; the sticks (read above)
 ; a period, two, three); then 0.1 s quiet. About 0.75 s, counted: no timer, no WSYNC (S the
 ; pitch; X a half period's count, 27 cycles a turn; A the speaker's bit, then the quiet's
 ; count; Y's bits 0-1 the shot's step).
-pw_go	ldy #1
+pw_go	lda #$40		; a SPACE from here on waits in POKEY's latch, START and right
+	sta IRQEN		; in the D flag (NOTED), for the page
+	ldy #1
 pw_s	lda #$AA		; a shot: the voice on (a pure tone, volume 10: the suite's)
 	sta AUDC1
 	ldx #16
 	txs
 pw_p	tsx			; a step: the pitch on POKEY, a period on the
 	stx AUDF1		; speaker, high then low
+	NOTED
 	lda #8
 pw_h	sta CONSOL
 	tsx
@@ -116,12 +120,14 @@ pw_i	inx
 	bcc pw_p
 	lda #AUD_OFF		; the quiet after it (the suite's $A0)
 	sta AUDC1
-	lda #140		; (140 x 1,289 cycles: 0.1 s)
-pw_q	ldx #0
+	ldx #140		; (140 x 1,310 cycles: 0.1 s; no SBC with D set)
+pw_q	txs
+	NOTED
+	ldx #0
 pw_w	dex
 	bne pw_w
-	sec
-	sbc #1
+	tsx
+	dex
 	bne pw_q
 	iny			; the next shot, a step more; three
 	tya
@@ -131,8 +137,10 @@ pw_w	dex
 ; is before anything is kept), then the page's rows. After the PIA's probe, above: where
 ; its writes move a bad PIA's banks, they have moved already, and a store in bank 2 is
 ; what the later probes leave there.
-rd_go	ldx #RAMBK+4
-	ldy #6			; (RQ_B1)
+rd_go	lda #$40		; (pw_go's)
+	sta IRQEN
+	ldx #RAMBK+4
+	ldy #8			; (RQ_B1)
 	lda #0
 	jmp XBANK
 	.if *>$BF00

@@ -5,7 +5,7 @@
 ; next bank). Entered only at $A003, by XBANK; no RAM, no font. build.py gives ROWB, the
 ; first row's bank: a word goes back to its row's.
 	icl '../common/hw.asm'
-	icl 'store.asm'		; (SB_KC, SB_KP)
+	icl 'store.asm'		; (NOTEK)
 XBANK	= $BFF0			; the tail's bank switch (mkcar.py)
 
 	opt h-f+
