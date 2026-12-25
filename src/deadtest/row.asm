@@ -27,10 +27,9 @@
 ; first dead bank (phase 2: main.asm). It expects the chips as round sets
 ; them: CHBASE (FONTAT, the same in every bank), CHACTL 2, COLPF1.
 ;
-; To add a row: its test, .macro RT_<row>, here; nothing else names it (build.py's
-; ROWS_BUILT reads this file; its crumb, lines, words and machine are rows.asm's). It
-; ends with Y as above; it may use A, X, Y and the chips, and puts back what
-; the page needs (GRAFP0 0).
+; To add a row: its test, .macro RT_<row>, here; nothing else names it (its crumb,
+; lines, words and machine are rows.asm's). It ends with Y as above; it may use A, X, Y
+; and the chips, and puts back what the page needs (GRAFP0 0).
 	icl '../common/hw.asm'
 	icl '../../build/signals.asm'	; (CRUMB_<PART>)
 	icl '../../build/ridbanks.asm'	; (ROWB, WORDB, DEADBK's phase)
@@ -57,12 +56,6 @@ LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
 	jmp r_go
 	rts			; $A006: the OS's init
 
-; A row without its test yet (the RAM's: Task 4; the OS's: Task 5): on to the
-; next. A as it came.
-	.if BUILT=0
-r_go	ldx #ROWB+ROW+1
-	jmp XBANK
-	.else
 r_lines				; the part's lines and their tables, rl_*
 ROWNAMES = 1			; (and the page's names: nb_*)
 	icl '../../build/rows.asm'
@@ -608,7 +601,19 @@ os_z
 	ldx #RAMBK+3
 	jmp XBANK
 .endm
+.macro RT_ZP
+	RAMROW
+.endm
+.macro RT_STACK
+	RAMROW
+.endm
+.macro RT_B1
+	RAMROW
+.endm
 .macro RT_B2
+	RAMROW
+.endm
+.macro RT_B3
 	RAMROW
 .endm
 
@@ -832,5 +837,4 @@ r_end
 r_id	:256 dta #		; r_id[n] = n: a compare with Y
 	.if [r_id&$FF] .or [*>$BF00]
 	.error "row.asm: r_id"
-	.endif
 	.endif

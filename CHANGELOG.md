@@ -7,6 +7,14 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The RAM on the page** (the one-page plan's Task 4, 2026-12-24; not yet
+    deployed). ZERO PAGE, STACK, BANK 1, BANK 2 and BANK 3: a line each,
+    shown and said in every round, with RAM and without, and with the PIA
+    bad too (before, banks 2 and 3 went untested then). Every bad bit is
+    named by its number. Banks a 16K or 32K machine hasn't got say NONE; an
+    8K machine's bank 1 OK 8K. 0.7 s a row. On an XL/XE with the PIA bad a
+    bank 2 that isn't OK is can't test. Today's RAM test still runs after
+    the rows, for the results page. 27 banks free.
   - **The OS chips on the page** (the one-page plan's Task 5, 2026-12-24;
     not yet deployed). OS $D800, OS $E000 and OS $F000 on a 400/800, OS and
     SELF-TEST on an XL/XE: a line each on the dead test's page, shown and

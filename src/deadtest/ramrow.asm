@@ -2,7 +2,8 @@
 ; PAGE, STACK, BANK 1, BANK 2 and BANK 3, with no RAM, no stack and nothing in the
 ; PIA. One bank, assembled once for each store the results can be in (STORE 0, 1, 2:
 ; bank 1, 2, 3), which the test then neither writes nor reads; for none (3, no bank
-; good); and to find one (4). RAMBK + STORE (build.py).
+; good); and to find one (4). RAMBK + STORE (build.py). A store is 2K from $0400, $4000
+; or $8000: clear of $5000, which the SELF-TEST row writes.
 ;
 ; The patterns are stage B's (stageb.asm), as they were right on real machines: byte x
 ; of page p gets x EOR p, every page in rising order; then x EOR p EOR $FF, falling.

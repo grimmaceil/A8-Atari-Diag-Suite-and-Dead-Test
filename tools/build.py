@@ -866,19 +866,18 @@ def word_holds(name):
 # console's; then the words the rows say, in word banks of their own from WORDB on,
 # entered by the word's number (speak.asm's ROWB). The show banks' word
 # banks, entered by a node (RIDWB), stay beside them until Tasks 6 and 7 take their
-# callers out, with the words those still say (speech_words). ROWS_BUILT: the rows with a test, by row.asm's RT_<row> macros; the
-# others' banks go on to the next. After them the RAM rows' test (ramrow.asm: RAMBK + n,
-# n where the results are: bank 1, 2, 3, nowhere; and 4, to find that) and the second
-# and third part of each one's lines (row.asm with PART: ROWX, two a row).
+# callers out, with the words those still say (speech_words). After the rows, the RAM
+# rows' test (ramrow.asm: RAMBK + n, n where the results are: bank 1, 2, 3, nowhere; and
+# 4, to find that) and the second and third part of each one's lines (row.asm with PART:
+# ROWX, two a row).
 ROWN = 14
 RAMN = 5
 RAMROWS = ('ZP', 'STACK', 'B1', 'B2', 'B3')
-ROWS_BUILT = re.findall(r'^\.macro RT_(\w+)', (ROOT / 'src/deadtest/row.asm').read_text(encoding='utf-8'), re.M)
 
 
 def row_layout(rowb):
     """(the symbols, the rows' word banks: word_layout's) with row 0 in bank rowb."""
-    said = {w for sym in ROWS_BUILT for _, _, ws in mkrows.row(sym)['results'].values() for w in ws}
+    said = {w for r in mkrows.table()['rows'] for _, _, ws in r['results'].values() for w in ws}
     ram = rowb + ROWN
     words = ram + RAMN + 2 * len(RAMROWS)
     banks = word_layout(words, said, True)[0]
@@ -1104,8 +1103,7 @@ def build_dead(fast, deadbk=5, std=False, spkbk=None):
     for r in range(ROWN):
         n = syms['ROWB'] + r
         mads('deadtest', 'row.asm', BUILD / f'dead{n}',
-             {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk,
-              'BUILT': int(mkrows.table()['rows'][r]['sym'] in ROWS_BUILT)})
+             {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk})
         outs.append(BUILD / f'dead{n}.bin')
         room.append(labels(BUILD / f'dead{n}.lab'))
     for s in range(RAMN):
@@ -1118,11 +1116,11 @@ def build_dead(fast, deadbk=5, std=False, spkbk=None):
             n = syms['ROWX'] + 2 * i + p - 1
             mads('deadtest', 'row.asm', BUILD / f'dead{n}',
                  {'ROW': [r['sym'] for r in mkrows.table()['rows']].index(sym), 'PART': p, 'ROWN': ROWN,
-                  'DEADBK': deadbk, 'BUILT': 1})
+                  'DEADBK': deadbk})
             outs.append(BUILD / f'dead{n}.bin')
     print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
           + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
-                      zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_END' in lab)
+                      zip([r['sym'] for r in mkrows.table()['rows']], room))
           + f"; their words in {len(rwbanks)} banks from {syms['WORDB']}")
     for n, parts in enumerate(rwbanks, syms['WORDB']):
         (BUILD / 'wbank.asm').write_text(wbank_asm(n, parts, True), encoding='latin-1')

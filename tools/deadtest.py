@@ -108,6 +108,7 @@ checks the list and the mechanism). build/scratch/old42.car is the 8
 Mbit image as an older 8 Mbit cartridge (.car type 42: it powers up in
 bank 127), made before the checks run.
 """
+import collections
 import functools
 import json
 import random
@@ -6223,7 +6224,7 @@ def op_rows(m, res, cut={}, fl=262, after=0, blind=False):
     its result}, in the page's order, each shown, sent and said as mkrows has it; cut
     {SYM: the words said before a key ends the row's}; fl a frame's lines; after: the
     round that starts after that many seconds, not the first; blind: no ANTIC at all."""
-    return ('fn', 3 + 8 * len(res) + 75 * bool(after),      # (a round with no RAM: under 75 s)
+    return ('fn', 5 + 7 * len(res) + 85 * bool(after),      # (the second round with no RAM: from 91 s)
             functools.partial(_op_rows, m, res, cut, fl, after, blind))
 
 
@@ -6303,13 +6304,17 @@ CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a
                for k, a, w in (('noantic', ['--noantic'], (0.85, 1.05)), ('antic', [], (1, 1))) for x, m in OPMACH})
 OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800), 'xl': ('XL/XE', XL3)}
 # Each machine's rows with a test, in the page's order, all good (its OS --osrom's, XL3's).
-OPGOOD = {'800': {'PIA': 'OK', 'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'},
-          'xl': {'PIA': 'OK', 'XOS': 'K2', 'SELF': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
+OPGOOD = {'800': {'PIA': 'OK', **dict.fromkeys(OPRAM, 'OK'), 'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'},
+          'xl': {'PIA': 'OK', **dict.fromkeys(OPRAM, 'OK'), 'XOS': 'K2', 'SELF': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
 
 
-def op_res(k, r):
-    """Machine k's rows with a test, good but for r's (the PIA bad: no self-test)."""
-    return OPGOOD[k] | r | ({'SELF': 'CANT'} if k == 'xl' and r.get('PIA', 'OK') != 'OK' else {})
+def op_res(k, r, opt=()):
+    """Machine k's rows, good but for r's, with the simulator's opt (no RAM; an XL/XE's PIA bad:
+    no self-test, and bank 2 can't be told where it isn't OK)."""
+    res = OPGOOD[k] | (dict.fromkeys(OPRAM, 'NORAM') if '--ram' in opt else {}) | r
+    if k == 'xl' and res['PIA'] != 'OK':
+        res |= {'SELF': 'CANT'} | ({'B2': 'CANT'} if res['B2'] != 'OK' else {})
+    return res
 
 
 # A part's checks: the round's rows with its fault, and the simulator's. (ANTIC bad: words
@@ -6327,10 +6332,10 @@ OPLINE = {'pia': [('', {'PIA': 'GONE'}, ['--nopia']), ('-regs', {'PIA': 'REGS'},
                     ('-noram', {'POKEY': 'P03'}, ['--pokeydead'] + OPNORAM),
                     ('-three', {'POKEY': 'P11'}, ['--pokeydead', '--pokeyt4dead'] + OPNORAM)],
           'good': [('', {}, []), ('-pal', {}, ['--pal'], {'fl': 312}), ('-noram', {}, OPNORAM)],
-          # a select that lets go in the first round, after its rows (39.5 s, 32.9 s): the second round's
-          'late': [('', {'PIA': 'SELECT'}, ['--piaa1', '0', '--piaaat', '42'] + OPNORAM, {'after': 43}),
-                   ('-h', {'PIA': 'SELECT'}, ['--piaa1', '1', '--piaaat', '42'] + OPNORAM, {'after': 43})]}
-CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_rows(m, op_res(k, r), **(kw[0] if kw else {}))])
+          # a select that lets go in the first round, after its rows (77.6 s, 70.5 s): the second round's
+          'late': [('', {'PIA': 'SELECT'}, ['--piaa1', '0', '--piaaat', '80'] + OPNORAM, {'after': 81}),
+                   ('-h', {'PIA': 'SELECT'}, ['--piaa1', '1', '--piaaat', '80'] + OPNORAM, {'after': 81})]}
+CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_rows(m, op_res(k, r, opt), **(kw[0] if kw else {}))])
                for k, (m, a) in OPM.items() for part, runs in OPLINE.items() for x, r, opt, *kw in runs})
 # The OS rows' faults, on the page. (A socket with nothing in it: a 400/800's bus floats
 # (BUS800) or holds the address. A bus's sum is another set's about 3 times in 256.)
@@ -6363,7 +6368,7 @@ OPOSLINE = {'800': [('gone-e', {'OE0': 'GONE'}, ['--nochip', 'E000']),
                    ('self-unknown', {'SELF': 'UNKNOWN'}, ['--rompoke', 'D123=00']),
                    ('nopia', {'PIA': 'SELECT'}, ['--piaa1', '0']),
                    ('nopia-unknown', {'PIA': 'SELECT', 'XOS': 'CANT'}, ['--piaa1', '0', '--rompoke', 'E123=00'])]}
-CHECKS.update({f'op-{k}-os-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt, [op_rows(OPM[k][0], op_res(k, r), **(kw[0] if kw else {}))])
+CHECKS.update({f'op-{k}-os-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt, [op_rows(OPM[k][0], op_res(k, r, opt), **(kw[0] if kw else {}))])
                for k, runs in OPOSLINE.items() for x, r, opt, *kw in runs})
 # The RAM rows, from the PIA's to bank 3's. A bit, a pair, none: in page zero and the
 # stack it is bank 1's too, and with nothing in bank 3 it isn't fitted (OP-3). A bad PIA
@@ -6378,7 +6383,7 @@ def op_ram(k, r, *opt, nopia=False):
     res = {'PIA': 'GONE' if nopia else 'OK'} | dict.fromkeys(OPRAM, 'OK') | r
     if nopia and k == 'xl' and res['B2'] != 'OK':
         res['B2'] = 'CANT'
-    return 'diag-cart-8mbit.car', a + list(opt) + ['--nopia'] * nopia, [op_rows(m, {s: v for s, v in res.items() if s in ('PIA', 'B2')})]
+    return 'diag-cart-8mbit.car', a + list(opt) + ['--nopia'] * nopia, [op_rows(m, res)]
 
 
 def op_ram_at(k, at, what, nopia):
@@ -6394,18 +6399,147 @@ def op_ram_at(k, at, what, nopia):
     return op_ram(k, res, *opt, nopia=nopia)
 
 
+class RamRun:
+    """The RAM rows' test (ramrow.asm), py65: the bank for store (0-2, 3 none, 4 RFIND) over ram
+    bytes of RAM, a read of it fault(address, the byte there): from $A003, or a label, to its
+    XBANK: end (bank, A, Y, S). wrote: the pages stored to; asked: the PCs that reach the
+    PIA, a dead one; seen {a RAM address: the cycles from each of its reads back to its last
+    write}."""
+
+    def __init__(self, store, ram=0xA000, fault=None, xl=False):
+        b = ridsyms()['RAMBK'] + store
+        self.rom, self.lab = (BUILD / f'dead{b}.bin').read_bytes(), labels_of(BUILD / f'dead{b}.lab')
+        self.ram, self.at, self.top, self.fault = bytearray([0xA5]) * 0xA000, [0] * 0xA000, ram, fault
+        self.fffb, self.asked, self.wrote, self.seen = 0xC0 if xl else 0xE7, [], set(), collections.defaultdict(list)
+
+    def __getitem__(self, a):
+        if a < 0xA000:
+            self.seen[a].append(self.mpu.processorCycles - self.at[a])
+            v = self.ram[a] if a < self.top else a >> 8
+            return self.fault(a, v) if self.fault else v
+        if a >> 8 == 0xD3:
+            self.asked.append(self.mpu.pc)
+        return self.rom[a - 0xA000] if a - 0xA000 < len(self.rom) else self.fffb if a == 0xFFFB else 0xFF
+
+    def __setitem__(self, a, v):
+        if a < 0xA000:
+            self.wrote.add(a >> 8)
+            self.ram[a], self.at[a] = v, self.mpu.processorCycles
+        elif a >> 8 == 0xD3:
+            self.asked.append(self.mpu.pc)
+
+    def run(self, y, at=None, a=0):
+        from py65.devices.mpu6502 import MPU
+        m = self.mpu = MPU(memory=self, pc=self.lab[at] if at else 0xA003)
+        m.a, m.y, m.sp = a, y, 0x5A
+        while m.pc != XBANK:
+            m.step()
+        self.end = m.x, m.a, m.y, m.sp
+        return self
+
+
+def op_ram_end(i, sym, store):
+    """How the test leaves with result sym for RAM row i: to its line, S the store."""
+    lab = labels_of(BUILD / f"dead{ridsyms()['RAMBK']}.lab")
+    bank, y = op_index(OPRAM[i], sym, lab)
+    return bank, RA_LINE, y, store if store < 3 else 0x80
+
+
+def op_ram_mask(screens, events, out):
+    """Each of the 256 masks, each row, each store: the bank and the index of its line."""
+    miss = []
+    for store in range(4):
+        r = RamRun(store)
+        for i, row in enumerate(OPRAM):
+            for mask in range(256):
+                got = r.run(3 * i, 'RR_F', mask).end
+                want = op_ram_end(i, {0: 'OK', 255: 'NORAM'}.get(mask, str(mask)), store)
+                miss += [f'store {store} {row} ${mask:02X}: {got}, not {want}'] * (got != want)
+    return miss[:8]
+
+
+def op_ram_cell(screens, events, out):
+    """Every byte of a row is read twice (page $3F's first, the 8K probe's, three times more),
+    at least 0.155 s after it was written, over a test that writes every page; one bad cell at
+    either end of it is found by its bit."""
+    miss = []
+    for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
+        r = RamRun(3).run(3 * i)
+        if r.end != op_ram_end(i, 'OK', 3) or r.wrote != set(range(0xA0)):
+            miss.append(f'{row}: {r.end}, {len(r.wrote)} pages written')
+        odd = [f'${a:04X}' for a in range(0xA000) if a != 0x3F00
+               and [c > 0.155 * 1789772 for c in r.seen.get(a, [])] != [True] * 2 * (lo <= a < hi)]
+        miss += [f'{row}: {len(odd)} bytes not read twice, late enough: {odd[:3]}'] * bool(odd)
+        print(f'{row}: {r.mpu.processorCycles / 1789772:.2f} s')
+        for bad, bit in ((lo, 6), (hi - 1, 0)):
+            got = RamRun(3, fault=lambda a, v: v ^ (a == bad) << bit).run(3 * i).end
+            miss += [f'{row} ${bad:04X} bit {bit}: {got}'] * (got != op_ram_end(i, str(1 << bit), 3))
+    return miss
+
+
+def op_ram_find(screens, events, out):
+    """RFIND: S for each set of bad banks, the first that passes; an 8K machine's bank 1 does, one with
+    RAM above a hole at $2000-$3FFF doesn't; then on to the first row."""
+    miss = []
+    for bad, ram, want in [({b for b in range(3) if n >> b & 1}, 0xA000, (0, 1, 0, 2, 0, 1, 0, 0x80)[n]) for n in range(8)] + [
+            (set(), 0x2000, 0), (set(), 0x4000, 0), (set(), 0, 0x80), ({'hole'}, 0xA000, 1)]:
+        r = RamRun(4, ram, lambda a, v: a >> 8 if 'hole' in bad and 0x2000 <= a < 0x4000 else v ^ 4 * (a >> 14 in bad)).run(6)
+        if (r.end[0], r.end[1], r.end[3]) != (ridsyms()['ROWB'], 0, want):
+            miss.append(f'bad {bad}, {ram >> 10}K: {r.end}, not S ${want:02X}')
+    return miss
+
+
+def op_ram_store(screens, events, out):
+    """With the results in bank 1, 2 or 3 no row's test writes their eight pages, nor is misled
+    by what is there; it writes every other, finds a bad bit beside them, and leaves S."""
+    miss = []
+    for store, at in enumerate(RAMSTORE):
+        own = set(range(at >> 8, (at >> 8) + 8))
+        for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
+            for bad in (None, hi - 1):
+                r = RamRun(store, fault=lambda a, v: v ^ (a == bad) << 3).run(3 * i)
+                if r.end != op_ram_end(i, 'OK' if bad is None else '8', store) or r.wrote != set(range(0xA0)) - own:
+                    miss.append(f'store {store} {row}, bad {bad}: {r.end}, {sorted(r.wrote & own)} written')
+    return miss
+
+
+def op_ram_nopia(screens, events, out):
+    """The PIA is asked by bank 2's judge alone, on an XL/XE, when the bank isn't OK."""
+    miss = []
+    for xl in (False, True):
+        for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
+            for bad in (False, True):
+                r = RamRun(3, fault=lambda a, v: v ^ 2 * (bad and lo <= a < hi), xl=xl).run(3 * i)
+                ask = xl and bad and row == 'B2'
+                if bool(r.asked) != ask or any(pc < r.lab['RJ_P'] for pc in r.asked):
+                    miss.append(f"{'XL/XE' if xl else '400/800'} {row}, bad {bad}: asked from {r.asked[:3]}")
+                want = op_ram_end(i, 'CANT' if ask else '2' if bad else 'OK', 3)
+                miss += [f'{row}, bad {bad}: {r.end}, not {want}'] * (r.end != want)
+    return miss
+
+
+CHECKS.update({f'op-ram-{n}': (None, [], [('fn', 0, f)]) for n, f in (
+    ('mask', op_ram_mask), ('cell', op_ram_cell), ('find', op_ram_find), ('store', op_ram_store), ('nopia', op_ram_nopia))})
+# (An 8K machine: bank 1 good as far as it goes, nothing above; RAM above a hole there: a fault.)
+CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *opt, nopia=np)
+               for n, ks, r, opt in (
+                   ('8k', ('800',), {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, ['--ram', '0x2000']),
+                   ('16k', ('800', 'xl'), {'B2': 'NONE', 'B3': 'NONE'}, ['--ram', '0x4000']),
+                   ('32k', ('800', 'xl'), {'B3': 'NONE'}, ['--ram', '0x8000']),
+                   ('hole', ('800', 'xl'), {'B1': 'NORAM'}, ['--hole', '2000-4000']))
+               for k in ks for np in (False, True)})
 CHECKS.update({f"op-ram-{at}-{what}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram_at(k, at, what, np)
                for at in OPRAMAT for what in ('bit', 'pair', 'none') for k in OPM for np in (False, True)})
 # The rows, then the way on: a key in the RAM test's results reaches the suite.
 CHECKS.update({f'op-{k}-on{x}': ('diag-cart-8mbit.car', a + opt + ['--kb', f'21:{t}:0.5'],
                                  [op_rows(m, op_res(k, r)), ever('#diag-cart##ram#test', t + 12)])
                for k, (m, a) in OPM.items()
-               for x, r, opt, t in (('', {}, [], {'800': 45.5, 'xl': 40}[k]),
-                                    ('-nopia', {'PIA': 'GONE'}, ['--nopia'], {'800': 44, 'xl': 38}[k]))})
+               for x, r, opt, t in (('', {}, [], {'800': 77.4, 'xl': 71.7}[k]),
+                                    ('-nopia', {'PIA': 'GONE'}, ['--nopia'], {'800': 75.9, 'xl': 69.7}[k]))})
 # A key held from power-on ends no row's words: it is no new press (ruling OP-12: SKCTL =
 # 0 restarts the key scan, so the latch goes on only after POKEY has been asked).
 CHECKS.update({f'op-{k}-held{x}': ('diag-cart-8mbit.car', a + ['--kb', '21:0:999'] + opt,
-                                   [op_rows(m, op_res(k, r), **(kw[0] if kw else {}))])
+                                   [op_rows(m, op_res(k, r, opt), **(kw[0] if kw else {}))])
                for k, (m, a) in OPM.items()
                for x, r, opt, *kw in (('', {}, []), ('-noram', {}, OPNORAM),
                                       ('-noantic', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], {'blind': True}))})

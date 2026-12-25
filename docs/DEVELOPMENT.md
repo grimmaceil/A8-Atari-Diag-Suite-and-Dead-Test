@@ -497,16 +497,18 @@ tail):
 | 5-9 | the dead test (above) |
 | 10 | the suite's "hello" (`hellobk.asm`, `HELLOBK`: data, test 6 plays it) |
 | 11 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
-| 12-25 | the row banks (`row.asm`, `ROWB` + the row's number: [the page's rows](#the-pages-rows-rowasm)), the last test 1's own CRC32 check covers (`DEADCODE`) |
-| 26-48 | the rows' word banks (`WORDB`, `WORDN` of them: `wordbank.asm` with `ROWB`), the words the built rows say |
-| 49-76 | the show bank's word banks (`wordbank.asm`, `speak.asm`, `words/`): the 31 words it says, packed one after another, stored with holds (run lengths), pinned for the console speaker, 100,437 bytes in 406 pages (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
-| 77 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 78 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 79 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA) |
-| 80 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 81 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 3,282 bytes free). No font, no display list: entered with the screen off |
-| 82 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it too |
-| 83-127 | free (45) |
+| 12-25 | the row banks (`row.asm`, `ROWB` + the row's number: [the page's rows](#the-pages-rows-rowasm)) |
+| 26-30 | the RAM rows' test (`ramrow.asm`, `RAMBK` + where the results are: bank 1, 2, 3, nowhere; the last finds that) |
+| 31-40 | the RAM rows' other lines (`row.asm` with `PART` 1 and 2, `ROWX`, two banks a row), the last test 1's own CRC32 check covers (`DEADCODE`) |
+| 41-66 | the rows' word banks (`WORDB`, `WORDN` of them: `wordbank.asm` with `ROWB`), the words the rows say |
+| 67-94 | the show bank's word banks (`wordbank.asm`, `speak.asm`, `words/`): the 31 words it says, packed one after another, stored with holds (run lengths), pinned for the console speaker, 100,437 bytes in 406 pages (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
+| 95 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 96 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 97 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA) |
+| 98 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 99 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 3,282 bytes free). No font, no display list: entered with the screen off |
+| 100 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it too |
+| 101-127 | free (27) |
 
 The banks move whenever the banks before them
 change: every check reads their numbers from the build's labels
@@ -3248,12 +3250,12 @@ The one-page plan (`docs/superpowers/plans/2026-12-24-one-page.md`): the dead
 test is one page, a line a part. `rows.txt` is its table; `row.asm` is its one
 engine, assembled once a row (`ROW`, bank `ROWB` + the row). A row's bank
 tests its part (`RT_<row>`, a macro that ends with the line's index in the
-row's table in Y and the part of the table in X), sends its line on the serial
+row's table in Y), sends its line on the serial
 console, shows it in its own place on the page for 3 s (180 frames: 3.6 s on
 PAL), says it on the TV and again on the console speaker, and goes on to the
-next bank. A row not on this machine's page (`ROWOFF`) is passed over. So far the PIA's, the OS chips', ANTIC's,
-GTIA's and POKEY's rows have tests; a RAM row's bank goes straight on. They run
-at the start of every round, before the RAM test (`main.asm`'s `rd_go`; the
+next bank. A row not on this machine's page (`ROWOFF`) is passed over. They run
+at the start of every round, before stage B's RAM test, which today's results
+page still reads (`main.asm`'s `rd_go`; the
 last comes back at phase 2, `ph_2`).
 
 - **No RAM.** S = $80 | r, the result, for the whole row; Y = the row, the
@@ -3265,7 +3267,7 @@ last comes back at phase 2, `ph_2`).
   `mkrows.py`): the display-list fragment, the address, the colour and r, the
   result's number for the words, which takes the index's place in S only when
   the line has been shown. A chip's index is its r; a RAM row's is the mask of
-  its bad bits (`RPART`), in three banks, `PART` 0-2, of the same source: no
+  its bad bits, in three banks, `PART` 0-2, of the same source: no
   bank holds 256 lines. A part's bank only sends and shows the line.
 - **Keys.** A key pressed from the row's first word on ends its words, on both
   outputs, when the word it comes in is over; one held since before doesn't. It
@@ -3290,6 +3292,22 @@ last comes back at phase 2, `ph_2`).
 - **The PIA** (`RT_PIA`): `P_PIAF`; a wrong read that is no select line's is
   NOT THERE where $D303 varies (8 of 16 pairs of reads or more) or reads $FF
   or $D3, a bus with nothing on it, else REGISTERS.
+- **The RAM** (`RT_ZP` to `RT_B3`: `ramrow.asm`, a bank of its own). Stage B's
+  patterns: byte x of page p gets x EOR p, all 160 pages rising, then its
+  complement, falling; after each the row's own pages are read, each byte's
+  wrong bits into S (`ORA r_id,X`: no RAM). Every read is paced to stage B's
+  time after its write (`PACE`), so what fades still shows. 0.71 s a row (screen off), the
+  same for each. One bank for each store the results can be in: that one never
+  writes nor reads the store's 2K ($0400, $4000, $8000). The fifth finds the
+  store (`RFIND`): S = 0, 1, 2 for the first bank that passes, $80 for none;
+  nothing calls it until Task 6.
+- **An empty bank** answers no write: $55 and $AA at one address, each read
+  twice (`EMPTY`). Bank 1 with nothing at $2000-$3FFF is OK 8K if banks 2 and 3
+  are empty too, else NO RAM; bank 2 or 3 with every bit bad, empty, nothing
+  above it and bank 1 there is NONE, else NO RAM.
+- **Bank 2 on an XL/XE** when it isn't OK: the PIA is asked again (`P_PIAF`);
+  bad, it may have put the self-test or a 130XE's bank there: CAN'T TEST: PIA
+  BAD. The PIA is asked nowhere else in a RAM row.
 - **The OS chips** (`RT_OD8`, `RT_OE0`, `RT_OF0` on a 400/800; `RT_XOS`, one
   chip, on an XL/XE; `RT_SELF`, its $D000-$D7FF seen at $5000). One macro,
   `OSREAD`, reads every byte twice and keeps two signatures: the CRC-8
@@ -3314,11 +3332,14 @@ last comes back at phase 2, `ph_2`).
   line; `op-{800,xl}-on*`, the rows and then the way on to the suite;
   `op-os-<CRC32>`, every chip in `roms.txt` through its row alone (py65);
   `op-{800,xl}-os-*`, each finding on the page;
-  `op-line-index`, the engine over all 256 masks (`rowproof.asm`, in no image);
+  `op-line-index`, the engine over all 256 masks;
+  `op-ram-{zp,stack,b1,b2,b3}-{bit,pair,none}`, `-8k`, `-16k`, `-32k`, `-hole`,
+  each also `-xl` and `-nopia`: the RAM's rows on the page; `op-ram-mask`,
+  `-cell`, `-find`, `-store`, `-nopia`: `ramrow.asm`'s banks alone (py65);
   `op-mach`, the machine told on every OS in `roms.txt`; `op-pia-there`;
   `op-{800,xl}-held*` (a key held from power-on: every word said);
   `op-rowkey-*` (a new press in each word, and between the passes);
-  `op-row-regs` (no RAM, no stack); `op-word-regs`.
+  `op-row-regs` (no stack; no RAM but what is tested); `op-word-regs`.
 
 #### POKEY out
 
@@ -5584,7 +5605,7 @@ by its label (`ldmem` copies `MEMPG` pages across banks as before; test
 test's image has its own sum, `boot.asm`'s `ck_go`, every byte from
 $0800 to `IMGEND` less the sum's two, all 35 pages as `ldmem` copied
 them from both banks, each time line 9 is run; a miss is `LOADERR`'s
-code. `mkcar.py` writes it, `patch_boot`). 45 banks free.
+code. `mkcar.py` writes it, `patch_boot`). 27 banks free.
 
 Its start test (`inset`) trusts a group only if the suite that loaded it
 did (`INSTKP`, above: `tya / and INSTKP / tay`, `CART` without `DISK`),
