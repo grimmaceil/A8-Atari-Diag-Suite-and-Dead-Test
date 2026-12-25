@@ -4,7 +4,7 @@ What each screen looks like, by "Mike's rules after v0.16.30" in `2026-12-23-one
 the same on every screen. `op-page-text` (`tools/deadtest.py`) reads these pictures in this order and compares them with
 what `src/deadtest/rows.txt` makes, so a line, a word or a key that changes in the table changes here too.
 
-`>` and `<` are the arrows, `$xxxxxxxx` a CRC32, `V0.16.xx` the version. On a test's screen, what stands on a line that the
+`>` and `<` are the arrows, `^` and `v` up and down, `$xxxxxxxx` a CRC32, `V0.16.xx` the version. On a test's screen, what stands on a line that the
 table leaves blank is the test's own drawing (in brackets where it stays as it is). A name with no result hasn't run yet.
 A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST, black else.
 
@@ -37,7 +37,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |                                        |
 ```
 
-(No row 23: T, SELECT, F and OPTION play a fault's code again, and a good page has none.)
+(No row 23: T, SELECT, F, OPTION and a stick's down and up play a fault's code again, and a good page has none.)
 
 ## 2. Dead test, PIA bad
 
@@ -65,7 +65,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 3. Dead test, POKEY out
@@ -94,7 +94,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 4. Dead test, no RAM, bank 2's turn, a 400/800
@@ -123,7 +123,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |NO GO ON: BANK 1 BAD                    |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 5. Dead test, bank 2 bit 3
@@ -152,7 +152,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 6. Dead test, the $E000 chip out
@@ -181,7 +181,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 7. Menu, just after the RAM test
@@ -442,7 +442,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 16. RAM test, bank 2 bad
@@ -471,7 +471,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 17. RAM test, PIA bad, an XL/XE
@@ -500,7 +500,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 18. RAM test, PIA bad, a 400/800
@@ -529,7 +529,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 19. Test 1, good, a 400/800, the PIA bad or not
@@ -558,7 +558,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 20. Test 1, a bad OS chip
@@ -587,7 +587,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 21. Test 1, PIA bad, an XL/XE
@@ -616,7 +616,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 22. Test 1, bank 2 bad: the CRC32 and BASIC need good RAM
@@ -645,7 +645,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 23. Test 1, bank 2 bad, a 400/800
@@ -674,7 +674,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 24. Test 1, the cartridge's own CRC32 wrong
@@ -703,7 +703,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 25. Test 1 at work, its last part: the cartridge's own CRC32, a bank at a time
@@ -761,7 +761,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 27. Test 2, POKEY out
@@ -790,7 +790,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 28. Test 3, good
@@ -819,7 +819,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 29. Test 3, GTIA out
@@ -848,7 +848,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 30. Test 4, good
@@ -877,7 +877,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 31. Test 4, PIA out
@@ -906,7 +906,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 32. Test 5, good
@@ -935,7 +935,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 33. Test 5, POKEY out
@@ -964,7 +964,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 34. Test 6, good
@@ -993,7 +993,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |SOUND      OK                           |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 35. Test 6, POKEY out
@@ -1022,7 +1022,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |SOUND      CAN'T TEST                   |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 36. Test 7, page 1
@@ -1080,7 +1080,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 20 |                                        |
 21 |PICTURE    CAN'T TEST                   |
 22 |SPACE/START/>=GO ON                     |
-23 |T/SELECT=TONES  F/OPTION=FLASH          |
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## The results

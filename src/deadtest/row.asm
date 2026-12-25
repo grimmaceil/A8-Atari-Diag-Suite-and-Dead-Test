@@ -431,7 +431,8 @@ op_k	OSSAME :1,:2,16,op_u
 	txa
 	tay			; r = k
 	cpy #OSATARI
-	bcs os_x
+	bcc *+5
+	jmp os_x
 	OSSUM :4,16		; the other socket's: the same set's?
 	cmp os_:3_2,y
 	beq os_x
@@ -708,9 +709,11 @@ rs_f	WAITVC 124
 ; code, its words, and on from there); in that row on to the code at once. Nothing is kept
 ; with no store, so: a key is POKEY's own latch, emptied as the look begins (one held then is
 ; no press), IRQST read as POKEY's own eight times (bit 6 low, 7, 5 and 4 high: an empty bus
-; isn't) and T or F; SELECT or OPTION counts once neither was down in the look's first 16
-; frames (S bit 7: one held or chattering, or a bus with no GTIA on it, never does). No stick:
-; nothing here knows whether the PIA answers.
+; isn't) and T or F; SELECT, OPTION or a stick's down or up counts once none of them was down
+; in the look's first 16 frames (S bit 7: one held or chattering, or a bus with no chip on it,
+; never does; one bit for them all, there is no second). The sticks only where PACTL reads the
+; $3C the round's start gave a PIA it had proved (bits 1-5), and only one way of one stick by
+; itself: a bad PIA's port never stops the console keys, nor passes for a stick.
 	cpy #LOOK
 	bne rk_1
 	lda #0
@@ -720,8 +723,23 @@ rs_f	WAITVC 124
 rk_1	lda CONSOL
 	and #6
 	eor #6
-	beq rk_k
-	tsx
+	bne rk_d
+	lda PACTL
+	and #$3E
+	cmp #$3C
+	bne rk_k
+	lda PORTA		; (one way of one stick alone: a port that misreads gives more)
+	and #$33
+	eor #$33
+	cmp #1
+	beq rk_d
+	cmp #2
+	beq rk_d
+	cmp #$10
+	beq rk_d
+	cmp #$20
+	bne rk_k
+rk_d	tsx
 	cpy #LOOK-15
 	bcc rk_2
 	txa
@@ -887,7 +905,7 @@ r_end
 	.error "row.asm: the row's code runs into its font"
 	.endif
 	org FONTAT
-	ins '../../build/dtfont.bin'
+	DFONT
 r_id	:256 dta #		; r_id[n] = n: a compare with Y
 	.if [r_id&$FF] .or [*>$BF00]
 	.error "row.asm: r_id"

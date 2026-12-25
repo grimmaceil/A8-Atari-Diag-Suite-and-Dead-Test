@@ -380,7 +380,7 @@ everything again.
 - **Test 1's `CARTRIDGE` line** is the cartridge checking every
   bank it uses, the dead test's and its words too, against the CRC32 stored in
   each.
-  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 90`.
+  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 93`.
   That takes about 21 s; then it says `OK`, or `BAD` (the verdict
   `FAULT: CARTRIDGE`). To read an XL/XE's own ROMs the cartridge
   switches itself off for a moment.

@@ -176,7 +176,7 @@ PICTURE | MORE  | BAD: MORE THAN ONE
 # it, and nothing the cartridge says can be trusted); more than one part BAD; the first
 # bad row's name in {} (NORAM with no store, which can keep no name); a line, or test
 # 1's CRC32s, that CAN'T be tested, or on the menu a line that hasn't run; PASS. Rows 22
-# and 23, the keys, > and < the arrows (NOGO for GO where bank 1 is bad, its zero page and
+# and 23, the keys, > and < the arrows, ^ and v up and down (NOGO for GO where bank 1 is bad, its zero page and
 # stack too: the suite can't run; {} which, always BANK 1 with no store).
 TESTING | TESTING
 CART    | FAULT: CARTRIDGE
@@ -187,7 +187,7 @@ NOTALL  | NOT ALL TESTED
 PASS    | PASS
 GO      | SPACE/START/>=GO ON
 NOGO    | NO GO ON: {} BAD
-TONES   | T/SELECT=TONES  F/OPTION=FLASH
+TONES   | T/SELECT/v=TONES  F/OPTION/^=FLASH
 SKIP    | S/SELECT/<=SKIP
 RUN     | SPACE/START/>=RUN  SELECT OPTION=MOVE
 PICK    | 0-7=RUN THAT TEST  9=LONG RAM TEST

@@ -278,9 +278,15 @@ def phrases(by):
     return out + ['\t.endif']
 
 
+def dd(text):
+    """A dead test's text as dta arguments: v, the down arrow, is its font's own (store.asm's DFONT, screen code $3C);
+    > and ^ are the font's characters."""
+    return ',$3C,'.join(dta(p) for p in text.split('v'))
+
+
 def block(label, body, n=40, k=4096):
     """A line's 40 screen codes."""
-    return fit(n, k) + [label, '\tdta ' + dta(body.ljust(40))]
+    return fit(n, k) + [label, '\tdta ' + dd(body.ljust(40))]
 
 
 def column(label, vals, n=16):
@@ -357,7 +363,7 @@ def asm(t):
     for label, p, a, b in (('nb_t8', 0, 0, 1), ('nb_tx', 1, 0, 1), ('nb_1', 0, 1, o), ('nb_o8', 0, o, c),
                            ('nb_ox', 1, o, c), ('nb_a', 0, c, e), ('nb_22', 0, 22, 24)):
         out += fit(40 * (b - a)) + [label]
-        out += ["\tdta d'" + ln.ljust(40) + "'" for ln in names[p][a:b]]
+        out += ['\tdta ' + dd(ln.ljust(40)) for ln in names[p][a:b]]
     out += ['\t.endif', '\t.ifdef ROWVERD']
     ln = t['lines']
     for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY'])] + [
@@ -453,9 +459,9 @@ def board(t):
 
 
 def codes(s, end=True):
-    """A text's dta arguments: > and < the font's right and left arrows; $FF after it, or the mark it has."""
+    """A text's dta arguments: ^ and v, < and > the font's arrows (up, down, left, right from ARB); $FF after it, or the mark it has."""
     mark, s = '$FE' if s[-1:] == '\xFE' else '$FF', s.rstrip('\xFE')
-    parts = [f"ARB+{2 + '<>'.index(p)}" if p in '<>' else "d'" + p.replace("'", "''") + "'" for p in re.split('([<>])', s) if p]
+    parts = [f"ARB+{'^v<>'.index(p)}" if p in '^v<>' else "d'" + p.replace("'", "''") + "'" for p in re.split('([\\^v<>])', s) if p]
     return ','.join(parts + [mark] * end)
 
 

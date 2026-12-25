@@ -14,7 +14,7 @@ SB_V	= $660
 SB_KS	= $66D			; the presses since the page was made: SPACE, 0 (row.asm's POKEY row, which
 SB_KC	= $66E			; empties the latch); the console keys down at a look (NOTEK: 1 START, 2
 SB_K1	= $66F			; SELECT, 4 OPTION, as the last look with one down had them); stick 1's
-SB_K2	= $670			; right, stick 2's: 0
+SB_K2	= $670			; ways down (8 right, 2 down, 1 up), stick 2's ($80, $20, $10)
 ; FINDST l0, l1, l2: to the store there is; on when there is none (four bytes: no noisy
 ; bus gives them in a machine's life). Uses A, X; its table is st_m.
 .macro FIND1
@@ -32,26 +32,44 @@ f1_n
 	FIND1 $4000,:2
 	FIND1 $8000,:3
 .endm
-; NOTEK: a look at the console keys and the sticks' right (27 cycles with none down, A alone, C kept),
-; noted in store 1: a tap of 0.1 s is never missed while they are 50 ms apart at most. It is in every loop
-; of a round that is longer. A note is written, never read back and rewritten, and every value that
-; counts is seven bits from the $FF of no press: a RAM bit that slips for a moment is no press.
-; With another store, or none, bank 1 is bad: only what is down at the page's own look (KEYS) counts.
+; NOTEK: a look at the console keys and the sticks (22 cycles with none down, A alone, C kept), noted:
+; a tap of 0.1 s is never missed while the looks are 50 ms apart at most. It is in every loop of a round
+; that is longer. A note is written, never read back and rewritten, and every value that counts is seven
+; bits from the $FF of no press: a RAM bit that slips for a moment is no press. The console keys' note
+; goes where each store's would be, so the page has it whichever bank it is in (with bank 1 bad too: a
+; SELECT or OPTION tapped in the dark); the sticks' to store 1 alone: with another store only a stick
+; down at the page's own look counts (KEYS). NOTEK 1: store 1 alone (ramrow.asm, whose rows test the
+; other two banks).
 .macro NOTEK
 	lda CONSOL
 	and #7
 	eor #7
 	beq nk_1
 	sta.w $0400+SB_KC
-nk_1	lda PORTA
-	and #8
-	bne nk_2
+	.if :0=0
+	sta $4000+SB_KC
+	sta $8000+SB_KC
+	.endif
+nk_1	lda PORTA		; a stick's right, down or up (bits 3, 1, 0; stick 2's 7, 5, 4)
+	and #$BB
+	eor #$BB
+	beq nk_3
+	and #$0B		; stick 1: 8 right, 2 down, 1 up
+	beq nk_2
 	sta.w $0400+SB_K1
-nk_2	lda PORTA
-	bmi nk_3
-	lda #0
+nk_2	lda PORTA		; stick 2: $80, $20, $10
+	and #$B0
+	eor #$B0
+	beq nk_3
 	sta.w $0400+SB_K2
 nk_3
+.endm
+; DFONT: the dead test's font: the suite's 64 characters, and where its backslash is (screen code
+; $3C, in no text) a down arrow, the mate of ^: row 23's sticks.
+.macro DFONT
+	ins '../../build/dtfont.bin',0,$3C*8
+	dta $00,$00,$00,$C6,$6C,$38,$10,$00
+	ins '../../build/dtfont.bin',$3D*8
 .endm
 ; NOTED: the same before there is a store (start.asm, and RFIND, which writes over all the
 ; RAM): the D flag, set if START or a stick's right was down. No ADC or SBC until pg_new

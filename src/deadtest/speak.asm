@@ -146,10 +146,10 @@ wp_d	.rept 19		; a held line: 101; A and X are both taken, so
 	bcc wp_d
 wp_c	nop
 	bcc wp_s
-wp_e	inx			; the last held line to the next byte's: 87, and in it a look at the keys (11
-	beq wp_n		; more with all three down); at the page's end there is one after it
+wp_e	inx			; the last held line to the next byte's: 79, and in it a look at the keys (11
+	beq wp_n		; more with a console key down, 33 with every control); at the page's end there is one after it
 	NOTEK
-	lda #25/wp_t
+	lda #20/wp_t
 	bne wp_w
 wp_n
 .endm
