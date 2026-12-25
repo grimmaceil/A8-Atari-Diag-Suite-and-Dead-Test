@@ -140,6 +140,8 @@ _P = {
     'S4': (HOLDS, {}),                          # a test's result
     'S5': (HOLDS, {}),                          # the results page; the memtest's summary
     'S6': ({'on': 'next', 'down': 'down', 'up': 'up'}, {}),     # the menu
+    'S6e': ({'on': ('off', 1.2), 'down': 'down', 'up': 'up'}, {}),      # the cartridge's menu after test 7, the end: a press runs everything again from the
+                                            # RAM test, through the boot: the screen off at once, its page 2 s later
     'S7': ({'yes': ('result', r'(?m)TEST 3 fail, ITEMS 1 2 3 *$'),     # test 3's speaker: heard it?
             'no': ('result', 'TEST 3 fail, ITEMS 1 2 3 4')}, {}),      # (the walk leaves its keys
                                                 # unseen, items 1-3; a no is item 4: t_con.asm)
@@ -229,11 +231,11 @@ RES = lambda n, back='': [('S4', f'TEST {n} ', 'on')] + [('S6', back, None)] * b
 MEM = [('S16', 'END AFTER PASS', 'on'), ('S3', '#summary##', None, 90)]
 
 
-def menu(pre, lines, t6=T6, mem=None):
-    """A menu image's walks: pre (the steps to the menu, its S6 last) then each line's key."""
+def menu(pre, lines, t6=T6, mem=None, end='S6'):
+    """A menu image's walks: pre (the steps to the menu, its S6 last) then each line's key. end: the menu after test 7."""
     back = pre[-1][1]
     tests = {'2': T2 + RES(2, back), '3': T3 + RES(3, back), '4': T4 + RES(4, back), '5': T5 + RES(5, back),
-             '6': t6 + RES(6, back), '7': T7 + RES(7, back),
+             '6': t6 + RES(6, back), '7': T7 + RES(7, back)[:-1] + [(end, back, None)],
              '8': [('S5', '#results##', 'on'), ('S6', back, None)],
              '9': mem or [], '0': []}
     go = lambda d: pre[:-1] + [(*pre[-1][:2], DIGIT[d])]
@@ -275,7 +277,7 @@ WALKS = {
     **{f'cart{d}': ('carttest', 'diag-cart-8mbit.car', GO8M, s)
        for d, s in menu(CART, '23456790', T6H, [('S16', 'END AFTER PASS', 'on'),
                                                  ('S5', '#summary##', 'on', 90),
-                                                 ('S6', BMENU, None)]).items()},
+                                                 ('S6', BMENU, None)], end='S6e').items()},
     **{k: ('carttest', f'diag-8k-0{k[3]}-{n}.cas' if k[2] == '0' else 'diag-8k-memtest.cas', *v)
        for (k, v), n in zip(TAPE8.items(), ('ram', 'ram', 'rom', 'input', 'ports', 'sound', 'video', ''))},
     '16k01': ('carttest', 'diag-16k-01-ram.cas', [], [('S3', RAMTAPE, None, 90)]),
@@ -588,7 +590,7 @@ def _menubk():
     return int(m[1]) if m else -1
 
 
-def _nopic(t1, nt, screens, events, out):
+def _nopic(t1, nt, screens, events, out, board=False):
     """No picture (a DARK chip out: DISPOK 0, ruling T2c-1; the plan's 3w-nopicture-S4, -S6,
     -S7): the tests in order (no menu to pick from), the results reached at the end (TEST,
     BSS $E0, 8: final's; a press there goes to the menu, whose highlighted line is the
@@ -603,10 +605,12 @@ def _nopic(t1, nt, screens, events, out):
         return ['no peek of BSS $E0-$F0 in the output (--bss, --peek E0-F0)']
     t = [int(x, 16) for x in m[1].split()]
     # (the cartridge: a press at the end runs them all again, from the RAM test: the menu's bank entered twice)
+    # (board: the 32k+ tape, the same menu and no bank to see it by: its end is every test there run, and TEST is the
+    # round's after it)
     again = len(re.findall(rf' s bank {_menubk()}\b', next((ln for ln in out.splitlines() if ln.startswith('cartridge:')), ''))) > 1
     need = 0x3F & ~nt & ~again
     return ([f'by {t1} s: never the results page (TEST {t[0]}, not 8; MMODE {t[15]}, not 0)']
-            * (t[0] != 8 and t[15] != 0 and not again)
+            * (t[0] != 8 and t[15] != 0 and not again and not board)
             + [f'a test whose part is out ran (MRUN ${t[16]:02X}, those ${nt:02X})'] * bool(t[16] & nt)
             + [f'a test whose part is there never ran (MRUN ${t[16]:02X}, those ${need:02X})'] * (t[16] & need != need))
 

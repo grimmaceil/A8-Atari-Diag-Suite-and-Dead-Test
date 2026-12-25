@@ -1491,22 +1491,7 @@ CHECKS = {
                                                     '--stuck', 'x1:5:0', '--stuck', 'x2:5:0',
                                                     '--stuck', 'x3:5:0'],
                       [notes(RICAP, round(RICAP + 3 + notes_span(RIC), 2), RIC, quiet=True)]),
-    # rep-final-banks: the final result's bad banks (row 31), each its own
-    # item: n long (above 4 as 4+n) and the closer. Banks 2 and 3's D4 stuck
-    # at 0 ($5800-$BFFF: above the image and its screen); START at 26 s, in
-    # the summary's code, goes on to test 1 (NOT ALL TESTED), START at
-    # 33 s the menu, 8 at 37 s the results and the final: the doom (from
-    # 38.32 s, measured), 2 long and the closer, 3 long and the closer, once
-    # (the picture confirmed: QUIET). v0.16: one long, then 2 short and 3
-    # short, one closer. -xl: the same on XL3 (its summary from 29 s: START
-    # at 31, START at 38, 8 at 42; the doom from 43.32 s, measured)
-    **{f'rep-final-banks{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '5800-C000:5:0',
-                                                         '--con', f'START:{s1},START:{s2}',
-                                                         '--kb', f'35:{k}:0.3'],
-                               [(k + 0.5, k + 3, '0 RAM, BANKS      fail 2 3'),
-                                notes(k + 0.8, round(k + 2 + notes_span(RFB), 2), RFB,
-                                      quiet=True)])
-       for x, m, s1, s2, k in (('', [], 26, 33, 37), ('-xl', XL3, 31, 38, 42))},
+    # (rep-final-banks, the final page's bad banks, is gone with that page: the menu's end plays them, op-suite-menu-banks-*.)
     # rep-t1-code: test 1's code (row 30): the marker (two blips, "a chip,
     # not RAM"), two long (not row 25's one: test 1's items aren't the OS
     # chip's parts), its item's number short, the closer. t1-steady's run
@@ -1809,7 +1794,7 @@ CHECKS.update({
         controls.merged(m + ['--nogtia', '--kb', ','.join(f'21:{t}:1,2B:{t + 2}:1' for t in range(4, 360, 8)),
                              '--joy', ','.join(f'RIGHT:{t + 6}:1' for t in range(4, 360, 8)),
                              '--bss', hex(imgbss('diag-32k-xl-xe')), '--peek', 'E0-F0']),
-        [('fn', 360, functools.partial(controls._nopic, 360, controls.NTRUN['gtia'] | controls.NTRUN['antic']))])
+        [('fn', 360, functools.partial(controls._nopic, 360, controls.NTRUN['gtia'] | controls.NTRUN['antic'], board=True))])
        for x, m in (('', []), ('-xl', XL3))},
     'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'] + controls.mempeek('16kmem', False),
                                [('fn', 150, _nostop)]),
