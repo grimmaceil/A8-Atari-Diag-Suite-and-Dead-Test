@@ -22,7 +22,7 @@ simulator. The tests run from ROM (src/cart/romsum.asm has the layout):
                     NOPIABK and SPKNPBK, its Task 8, and the speaker's
                     second, SPKBK2, its Task 12), dead banks as the
                     others
-  then              test 7's bank (--sysbank at --sys-at: the flow-first
+  then              test 7's bank and the menu's (--sysbank twice, at --sys-at: the flow-first
                     plan's Task 18), a system bank as 1 and 2 are
   every bank        the same 32-byte tail at $BFE0 (all 128: the cartridge
                     powers up in bank 0, or bank 127 on older ones): the
@@ -110,9 +110,9 @@ def main():
                     'SPKBK, then NOPIABK and SPKNPBK), a dead bank as --deadbank\'s')
     ap.add_argument('--deadafter-at', type=int, help='the bank the first --deadafter goes in '
                     "(after test 2's; the banks between are empty)")
-    ap.add_argument('--sysbank', metavar='BIN', help="test 7's bank, a system bank assembled "
-                    'at $A000 (src/system/main.asm with WANT_GTIA: the flow-first plan\'s Task 18)')
-    ap.add_argument('--sys-at', type=int, help="the bank --sysbank goes in (after the dead "
+    ap.add_argument('--sysbank', action='append', default=[], metavar='BIN', help="test 7's bank, then the menu's: system "
+                    'banks assembled at $A000 (src/system/main.asm)')
+    ap.add_argument('--sys-at', type=int, help="the bank the first --sysbank goes in (after the dead "
                     "banks after test 2's; the banks between are empty)")
     ap.add_argument('--std8k', metavar='ROM', help='the standalone dead test: the .car (type '
                     '1) and this raw 8K, from the one --deadbank')
@@ -171,16 +171,15 @@ def main():
             if len(code) > CODEMAX:
                 sys.exit(f'{path}: {len(code)} bytes, a dead bank holds {CODEMAX}')
             banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
-    sysbk = None
-    if a.sysbank:
-        if a.sys_at is None or a.sys_at < len(banks):
-            sys.exit(f"--sys-at {a.sys_at}: test 7's bank goes after bank {len(banks) - 1}")
-        code = Path(a.sysbank).read_bytes()
+    if a.sysbank and (a.sys_at is None or a.sys_at < len(banks)):
+        sys.exit(f"--sys-at {a.sys_at}: test 7's bank goes after bank {len(banks) - 1}")
+    while a.sysbank and len(banks) < a.sys_at:
+        banks.append(bytearray(b'\xff' * TAILAT))
+    sysbk = range(len(banks), len(banks) + len(a.sysbank))
+    for path in a.sysbank:
+        code = Path(path).read_bytes()
         if len(code) > CODEMAX:
-            sys.exit(f'{a.sysbank}: {len(code)} bytes, a code bank holds {CODEMAX}')
-        while len(banks) < a.sys_at:
-            banks.append(bytearray(b'\xff' * TAILAT))
-        sysbk = len(banks)
+            sys.exit(f'{path}: {len(code)} bytes, a code bank holds {CODEMAX}')
         banks.append(bytearray(code + b'\xff' * (TAILAT - len(code))))
     if len(banks) > nbanks:
         sys.exit(f'the programs take {len(banks)} banks, the cartridge has {nbanks}')
@@ -188,7 +187,7 @@ def main():
         banks.append(bytearray(b'\xff' * TAILAT))
     for i, b in enumerate(banks):
         b += tail(deadbk, i in dead) if a.deadbank else TAIL
-        if i < ncode or i in dead or i in (kbbk, sysbk):
+        if i < ncode or i in dead or i == kbbk or i in sysbk:
             b[CRCAT:CRCAT + 4] = struct.pack('<I', zlib.crc32(bytes(b[:CODEMAX])))
         sm = sum(b) & 0xFFFF           # (the sum's own two bytes are 0 here)
         b[0x1FEE:0x1FF0] = struct.pack('<H', sm)
@@ -205,8 +204,8 @@ def main():
           + ''.join(f', {Path(p).name} in bank {a.deadafter_at + i} '
                     f'({len(Path(p).read_bytes())} bytes of {CODEMAX})'
                     for i, p in enumerate(a.deadafter))
-          + (f", test 7's bank {sysbk} ({len(Path(a.sysbank).read_bytes())} bytes of "
-             f'{CODEMAX})' if sysbk is not None else ''))
+          + ''.join(f', {Path(p).name} in bank {b} ({len(Path(p).read_bytes())} bytes of {CODEMAX})'
+                    for b, p in zip(sysbk, a.sysbank)))
 
 
 if __name__ == '__main__':

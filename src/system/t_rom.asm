@@ -347,9 +347,12 @@ ts_no	ldx T1SL
 	beq t1_draw
 	ldy t1_dt,x
 	lda DTRES,y
-	cmp #$FF		; still not known: CAN'T TEST
-	bne t1_draw
-	lda #RS_CANT
+	cmp #$FF		; still not known: CAN'T TEST, an XL/XE's by the PIA or (the second need) the
+	bne t1_draw		; RAM, a 400/800's by the RAM
+	lda PIABAD
+	eor #1
+	and MACHINE
+	ora #RS_CANT
 	sta DTRES,y
 ; t1_draw: slot T1SL's lines: its CRC32 (its name from the start, but the game's, which only an XEGS has;
 ; done with and not read, CAN'T TEST, or NONE as its row), its row.
@@ -609,7 +612,7 @@ ct_n	dey
 
 	.ifdef ROM
 ; selfchk: each code bank's CRC32 of $A000-$BEFF against the one mkcar.py put in its tail (RCRCAT), 0.23 s
-; a bank: the suite's, the dead test's program banks, test 7's, test 2's (the chips' too), the dead
+; a bank: the suite's, the dead test's program banks, test 7's, the menu's, test 2's (the chips' too), the dead
 ; test's speaker bank. S, SELECT or a stick's left, any time since the test began, skips it. X = its
 ; result: a bank bad, whether skipped or not; skipped.
 selfchk	lda #0
@@ -634,7 +637,7 @@ sk_x	rts
 sk_tab
 	:CODEBK .byte CODEBK-1-#
 	:DEADCODE .byte DEADBK+#
-	.byte SYSCBK, KBBK, SPKBK
+	.byte SYSCBK, MENUBK, KBBK, SPKBK
 SKBANKS	= *-sk_tab
 
 ; sk_look: the skip, S, SELECT or a stick's left, down now or at an earlier look: C set. (rdfn: each only

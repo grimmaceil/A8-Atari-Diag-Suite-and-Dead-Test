@@ -2367,6 +2367,8 @@ class Auto:
             # the three-ways plan's menu: its stick's right arrow read as ']')
             sel = [l for l in text.splitlines() if any(c.islower() for c in l[3:])]
             sig = 'MENU|' + '|'.join(sel)
+            if '|zero#page' in sig:            # (the first line: after the last test, the end)
+                return
             if sig not in self.seen:
                 self.seen = {x for x in self.seen if x.startswith('MENU|')}
                 self.seen.add(sig)          # (a test run again is answered again)
@@ -2422,7 +2424,10 @@ class Auto:
             yes = not any(d in text for d in self.deny)
             when = t + int(2.5 * 1000 * LINES_PER_MS)
             if p in ('HEARD IT?', 'LOOKS RIGHT?', 'LOOKS OK?', 'HEARD ALL'):
-                hw.press(when, 'KB', 0x2B if yes else 0x23)
+                if hw.nopokey:                  # (no keyboard: START, SELECT)
+                    hw.press(when, 'CON', 1 if yes else 2)
+                else:
+                    hw.press(when, 'KB', 0x2B if yes else 0x23)
             else:
                 hw.press(when, 'CON', 1)        # START
 
@@ -3622,6 +3627,7 @@ def _main():
             print(f'BSSB ${a.bssb:04X} +{lo:02X}:', ' '.join(f'{hw.ram[a.bssb + i]:02X}' for i in range(lo, hi + 1)))
     print('BADMASK[1..9]', ' '.join(f'${b:02X}' for b in bad[1:]),
           ' RAMTOP $%02X00' % hw.ram[bss + 0x12], ' NBANKS', hw.ram[bss + 0x11])
+    print('DT_T[2..7]', ' '.join(f'{b:02X}' for b in hw.ram[0x357:0x35D]))     # (the menu's rows: vars.asm)
     for b in range(1, 10):
         if bad[b]:
             r = lambda o: hw.ram[bss + o + b]

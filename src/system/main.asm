@@ -24,15 +24,14 @@
 ; last test, the tape's results; the final code is for ROM and RAM faults.
 ;
 ; CHAIN (the 32k+ tape): not a boot file but part of tape 1's image, at
-; SYSAT, entered by its stage 2. It takes over stage 2's results; their RAM
-; faults become test 8, item = bank, on the results screen and in the final
-; code. Built with -d:PREVBSS=... (stage 2's BSS).
+; SYSAT, entered by its stage 2; the RAM's results are in DTRES
+; (vars.asm), as every row's. Built with -d:PREVBSS=... (stage 2's BSS).
 ;
 ; ROM (the cartridge): one of its code banks (cart/romsum.asm), running at
-; $A000 with BSS at $0800. The seven tests are split over two banks (the
-; WANT_* defines say which are in this one); the menu is in both and lists
-; all seven. A test in the other bank is a thunk that asks for it (XREQ)
-; and switches to that bank (OTHER), whose warm entry runs it. HASLDR: this
+; $A000 with BSS at $0800. The seven tests are split over four banks (the
+; WANT_* defines say which are in this one), the menu has one of its own
+; (MENUBANK: menu.asm). A test in another bank is a thunk that asks for it (XREQ)
+; and switches to that bank (xgobk), whose warm entry runs it. HASLDR: this
 ; bank holds the long memory test's loader (cart/ldmem.asm).
 ;
 ; DISK (the boot disk, Atari-diag-boot-disk-scope.md): one of its pieces,
@@ -72,10 +71,19 @@ QUICKSCR = 1			; display.asm: quick screen-block test
 RESTART	= 1			; report.asm: the end waits for START (see final)
 SYSCODES = 1			; report.asm: beep codes for the ROMs (test 1) and
 				; the RAM (index 8) only, each with its own tones
-	.ifdef ROM		; report.asm: the first bad chip's code in the
-CHIPCK	= 1			; final (DTRES): bank 1's; the
-	.endif			; other banks have no final (XFINAL) and only the
-				; doom (RPDOOM), and assemble none of it
+	.if [.def ROM] .or [.def CHAIN]	; the board's menu, one results screen (menu.asm), and
+BMENU	= 1			; every test's result a byte (common.asm's tend); the 16K system tape's
+	.endif			; and the disk's: the old one, menu8.asm
+	.ifdef MENUBANK		; the menu's bank on the cartridge, which has no test
+MENUPG	= 1
+NOTESTS	= 1
+CHIPCK	= 1			; report.asm: the first bad chip's code at the end (DTRES); the
+RPMENU	= 1			; other banks have no end (XFINAL) and only the doom (RPDOOM); its presses, the menu's
+	.elseif .def CHAIN	; (the tape's report.asm is tape 1's: its RPMENU there)
+MENUPG	= 1
+	.elseif .def RESPC
+NOTESTS	= 1
+	.endif
 	.ifdef CHAIN		; common.asm: the RAM's result is here too, as
 RAM8	= 1			; test 0 (kept at index 8)
 	.elseif .def ROM
@@ -119,9 +127,7 @@ NEEDTRUN = 1			; elsewhere both are in every program with a menu
 	.ifdef RESPC
 RESPAGE	= 1
 	.endif
-	.elseif [.def ROM] .and [.def WANT_ROM]	; the cartridge's bank 1: the results page; its
-RESPAGE	= 1			; menu and the power-on start are bank 2's
-	.else
+	.elseif .not .def BMENU
 NEEDTRUN = 1
 	.ifdef MENU
 MENUCODE = 1
@@ -160,7 +166,7 @@ NEEDNC	= 1
 NEEDVS	= 1			; frames (those tests, a question, the menu)
 	.elseif .def NEEDYN
 NEEDVS	= 1
-	.elseif .def MENUCODE
+	.elseif [.def MENUCODE] .or [.def MENUPG]
 NEEDVS	= 1
 	.endif
 				; common.asm's ntpart and putnr: a test whose part
@@ -196,6 +202,10 @@ ROMLINES = 1			; (it has t_rom8.asm's lines but not its readers)
 				; T1B: test 1 on the board (t_rom.asm); elsewhere no
 	.if [.def WANT_ROM] .and [[.def ROM] .or [.def CHAIN]]	; room for it, the old one (t_rom8.asm)
 T1B	= 1
+IN_BOARD = 1
+	.ifdef MENUPG		; (the 32K tape: one board.asm, t_rom.asm's, for both screens)
+IN_MENU	= 1
+	.endif
 	.endif
 	.if [.not .def ROMLINES] .or [.def T1B]
 NOFONT	= 1			; display.asm: only the old test 1 looks at
@@ -229,26 +239,16 @@ warm	sei
 wm_ok	lda DISPOK		; (START at the RAM summary: the picture is seen)
 	sta VIDEOOK
 	lda XREQ
-	bne wm_t
+	.ifdef MENUBANK
+	bne wm_m
 	jmp trun		; 0: the power-on start, from bank 0
-wm_t
-	.ifdef MENUCODE
-	bpl wm_m
-	jmp menu		; $80: the menu, from bank 1
-wm_m
-	.endif
+wm_m	jmp menu		; $80: the menu
+	.else
 	.ifdef HASLDR
 	cmp #8			; 8: the long memory test
 	bne wm_f
 	jmp ldmem
 wm_f
-	.endif
-	.ifdef WANT_ROM
-	cmp #9			; 9: the results (this bank has the ROM names)
-	bne wm_r
-	jsr tinit
-	jmp final
-wm_r
 	.endif
 	pha			; 1-7: that test (it is in this bank)
 	jsr tinit
@@ -263,34 +263,32 @@ wm_go	txa
 	sta TIDX
 	jsr tnextv
 	jmp (NEXTVEC)
+	.endif
 
 ; The other banks' tests, the RAM test (bank 0) and the long memory test.
-; xgobk: the bank that has each (build.py's build_car): test 1 and the
-; results bank 1 (the ROM names), test 2 its own bank (KBBK: D3's FX9 moved
+; xgobk: the bank that has each (build.py's build_car): test 1 bank 1, test 2 its own bank (KBBK: D3's FX9 moved
 ; it out of bank 1 to make room for test 1's live-port checks), tests 3-6
 ; bank 2, test 7 a bank of its own (SYSCBK: the flow-first plan's Task 18
 ; moved it out of bank 2 to make room for the tests' endings and NOT
 ; TESTED), the long memory test's loader bank 1 (its Task 17 moved it out of
 ; bank 2 to make room for the inputs' checks, INOK).
-xgo	sta XREQ		; A = 1-9
+xgo	sta XREQ		; A = 1-8
 	tax
 	lda xgobk-1,x
 	tax
 	jmp XBANK
-xgobk	.byte 1, KBBK, 2, 2, 2, 2, SYSCBK, 1, 1
-	.ifndef MENUCODE
-menu	lda #$80		; (bank 2's; and trun, XREQ still 0)
+xgobk	.byte 1, KBBK, 2, 2, 2, 2, SYSCBK, 1
+	.ifndef MENUBANK
+XFINAL	= 1
+final	lda #8			; past the last test: the menu, and the end's sound
+	sta MSEL
+menu	lda #$80
 	sta XREQ
-trun	ldx #2
+	ldx #MENUBK
 	jmp XBANK
 	.endif
 xram	ldx #0
 	jmp XBANK
-	.ifndef WANT_ROM	; the results are the ROM test's bank's
-XFINAL	= 1
-final	lda #9
-	bne xgo
-	.endif
 	.ifdef HASLDR
 xmem	= ldmem
 	.else
@@ -455,35 +453,6 @@ xt7	lda #7
 	lda #>tshow
 	sta REDRAWV+1
 	sta SYSMODE		; (nonzero)
-	lda #0			; RAM faults (banks 1-8; the loader area is
-	sta MTMP		; bank 1) into test 8, item = bank
-	ldx #8
-ch_rm	lda BADMASK,x
-	beq ch_rn
-	lda bitn-1,x
-	ora MTMP
-	sta MTMP
-	lda #0
-	sta BADMASK,x
-ch_rn	dex
-	bne ch_rm
-	lda BADMASK+LDRIDX
-	beq ch_r9
-	lda #1
-	ora MTMP
-	sta MTMP
-	lda #0
-	sta BADMASK+LDRIDX
-ch_r9	lda MTMP
-	sta BADMASK+8
-	lda KEEP		; the RAM test again, from the menu: the tests'
-	beq ch_nk		; results back (common.asm's ramagain)
-	ldx #7
-ch_kp	lda STASH-1,x		; (KEEP stays set: trun goes to the menu)
-	sta BADMASK,x
-	dex
-	bne ch_kp
-ch_nk
 	lda DISPOK		; START at the summary: someone sees the picture
 	sta VIDEOOK
 	jmp trun

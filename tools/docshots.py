@@ -81,7 +81,7 @@ RUNS = {
     'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--pick', 'START:999', '--kb', '21:17.34:0.1',
                                      '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', 'CARTRIDGE  OK', 'KB:21',
                                      '--until', '140'], [   # (no --auto: it would run ALL)
-        ('^SPACE/START/]=RUN', 1, 'cart-01-menu')]),
+        ('|MENU ', 1, 'cart-01-menu')]),
     # the boot disk's menu (--walk 8: --auto's first press at the menu is a
     # second after it shows, and runs line 8, not ALL)
     'disk': ('diag-disk.atr', ['--ram', '0x4000', '--auto', '--walk', '8', '--until', '300'], [
@@ -102,7 +102,7 @@ RUNS = {
         ('^SPACE/START/]=GO ON', 0.1, '32k-01-summary')]),   # it goes on at +0.25 s)
     '32k': ('build/t32-fast', ['--xl', '--auto', '--basic', '@BASIC',
                                '--until', '420'], [
-        ('^SPACE/START/]=RUN', 0.5, '32k-02-menu')]),   # (its results page: as the 16k tape's)
+        ('|MENU ', 0.5, '32k-02-menu')]),
     'memtest': ('diag-16k-memtest', ['--ram', '0x8000', '--stuck', '6FFC-6FFF:3:1',
                                  '--kb', '21:100:0.25', '--until', '220'], [
         ('PASSES 3', 3, 'memtest-01-running'),
@@ -118,7 +118,7 @@ RUNS = {
 # The guide's callouts: picture -> [(first text row, last text row, number)].
 # Each is a bracket in the right border beside those rows, with its number.
 ANNOT = {
-    'cart-01-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (13, 13, 4), (18, 20, 5)],
+    'cart-01-menu': [(1, 1, 1), (2, 15, 2), (16, 21, 3), (22, 23, 4)],
     'disk-01-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (13, 13, 4), (18, 20, 5)],
     'ram-02-testing': [(2, 3, 1), (5, 5, 2)],
     'ram-03-pass': [(4, 4, 1), (6, 8, 2), (20, 20, 3), (22, 23, 4)],
@@ -140,7 +140,6 @@ ANNOT = {
     '16k-01-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (20, 23, 4)],
     'ram-06-cartway': [(1, 1, 1), (19, 20, 2)],
     '32k-01-summary': [(1, 1, 1), (3, 7, 2), (14, 14, 3), (22, 23, 4)],
-    '32k-02-menu': [(4, 4, 1), (5, 11, 2), (12, 12, 3), (18, 20, 4)],
     'memtest-01-running': [(5, 5, 1), (6, 6, 2), (8, 9, 3), (23, 23, 4)],
     'memtest-02-summary': [(5, 6, 1), (8, 9, 2), (21, 23, 3)],
     'memtest-03-sweep': [(14, 14, 1)],

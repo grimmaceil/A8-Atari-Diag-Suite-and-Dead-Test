@@ -525,16 +525,16 @@ def build_car(fast):
     files (R36).
     Bank 0, the RAM test: tape 1's stage 1 with stage 2 in the same image,
     as build_one16, but assembled for ROM at $A000. Banks 1 and 2: the
-    system tests, each with the menu: test 1 in bank 1, 3-6 in bank 2
+    system tests: test 1 in bank 1, 3-6 in bank 2
     (test 3 moved there in 0.16 to make room for test 1's double read and
     its skip: the coordinator's ruling R27). Test 7's bank (SYSCBK, a
-    system bank with the menu too: the flow-first plan's Task 18 moved
+    system bank too: the flow-first plan's Task 18 moved
     test 7 out of bank 2, which had no room for the tests' endings and
     NOT TESTED), the one after the speaker's second (SPKBK2, C15): mkcar.py
     --sysbank places it with its CRC32, xgobk's seventh entry goes there,
     and test 1's self-check reads it in the chips' bank's second slot
     (the chips' bank was read twice: the count stays 91). Test 2's bank
-    (KBBK, a system bank with the menu, as 1 and 2: D3's FX9 moved test 2
+    (KBBK, a system bank, as 1 and 2: D3's FX9 moved test 2
     there to make room in bank 1 for test 1's live-port checks), the first
     after the word banks. It holds the chip probes too (CHIPBK = KBBK:
     chipchk, D3's FX5, and its font at SFONT, system/main.asm's CHIPIN),
@@ -578,6 +578,7 @@ def build_car(fast):
                                           # SPKBK2; build_dead)
     syscbk = spkbk + 4                    # test 7's bank (the flow-first plan's Task 18, C15:
                                           # after the last, SPKBK2)
+    menubk = syscbk + 1                   # the menu's bank, after it
     for old in BUILD.glob(f'{pre}-chip.*'):      # (the chips' bank of its own before BB1:
         old.unlink()                             # no check reads an old one)
     hello = hello_pak()
@@ -590,7 +591,8 @@ def build_car(fast):
                   DEADCODE=rowsyms['WORDB'] - deadbk,    # last before the words: build_car's note),
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's, the
                   SPKBK=spkbk,               # dead test's speaker bank and test 7's (its
-                  SYSCBK=syscbk)             # Task 18: xgobk; the self-check's second slot)
+                  SYSCBK=syscbk,             # Task 18: xgobk; the self-check's second slot),
+                  MENUBK=menubk)             # the menu's
     mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1, CHIPIN=1))
     kb = labels(BUILD / f'{pre}-syskb.lab')    # (test 2's bank first: its chipchk's
     if kb.get('CHIPBANK') != chipbk:           # address, CHIPAT, for bank 0's stub)
@@ -598,7 +600,7 @@ def build_car(fast):
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
-    d1 = dict(f, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
+    d1 = dict(f, ONE16=1, ROM=1, MENUBK=menubk, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
               INBAT=f"${kb['INBOOT']:04X}",     # (its inboot: the boot's inputs, Task 17)
               WRAT=f"${kb['WAITREL']:04X}")     # (its waitrel: report.asm, ruling T9b-1)
     mads('tape1', 'main.asm', out, d1)
@@ -627,6 +629,7 @@ def build_car(fast):
     mads('system', 'main.asm', BUILD / f'{pre}-sysc', dict(common, WANT_GTIA=1))  # (test 7:
     # the flow-first plan's Task 18 moved it out of bank 2, which had no room for the
     # tests' endings and NOT TESTED; build_car's note)
+    mads('system', 'main.asm', BUILD / f'{pre}-menu', dict(common, MENUBANK=1))    # (the menu alone)
     car = BUILD / f'{CAR8M}.car'
     raw = BUILD / f'{CAR8M}.bin'
     dead, after = build_dead(fast, deadbk, spkbk=spkbk)
@@ -644,7 +647,8 @@ def build_car(fast):
                     '--kbbank', str(BUILD / f'{pre}-syskb.bin'), '--kb-at', str(kbbk),
                     *[x for d in after for x in ('--deadafter', str(d))],
                     '--deadafter-at', str(spkbk),
-                    '--sysbank', str(BUILD / f'{pre}-sysc.bin'), '--sys-at', str(syscbk),
+                    '--sysbank', str(BUILD / f'{pre}-sysc.bin'),
+                    '--sysbank', str(BUILD / f'{pre}-menu.bin'), '--sys-at', str(syscbk),
                     '--raw8m', str(raw)],
                    check=True)
     font_report(pre, me[1], kbbk, syscbk)
@@ -661,14 +665,14 @@ def font_report(pre, memlab, kbbk, syscbk):
     import mkcar
     lab = labels(BUILD / f'{pre}-ram.lab')
     free = {b: mkcar.CODEMAX - (BUILD / f'{pre}-{b}.bin').stat().st_size
-            for b in ('sysa', 'sysb', 'sysc')}
+            for b in ('sysa', 'sysb', 'sysc', 'menu')}
     mem = labels(memlab)
     kb = labels(BUILD / f'{pre}-syskb.lab')
     print(f"the suite's font: bank 0 in ROM at ${lab['SFONT']:04X} "
           f"({lab['SFONT'] - lab['CODEEND']} bytes to spare before it); banks 1-2, test 2's "
           f"({kbbk}) and test 7's ({syscbk}: the system tests) the copy in RAM bank 0 "
-          f"makes at tomenu (banks 1-2 and test 7's have {free['sysa']}, {free['sysb']} and "
-          f"{free['sysc']} bytes free: no 1K); test 2's bank a copy at "
+          f"makes at tomenu (banks 1-2, test 7's and the menu's have {free['sysa']}, {free['sysb']}, "
+          f"{free['sysc']} and {free['menu']} bytes free: no 1K); test 2's bank a copy at "
           f"${kb['SFONT']:04X} for its chip probes ({kb['SFONT'] - kb['CHIPEND']} bytes to "
           f"spare before it); the long memory test in its image at ${mem['MFONT']:04X} (copy A)")
 
@@ -1626,7 +1630,7 @@ PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
 NOTEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
-            'cart8m-sysc': "test 7's bank",
+            'cart8m-sysc': "test 7's bank", 'cart8m-menu': "the menu's bank",
             'diag-memtest-cart': "the cartridge's long memory test",
             'disk-mem': "the boot disk's", 'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
             'disk-menu': 'MENU', 'disk-input': 'INPUT', 'disk-console': 'CONSOLE',
@@ -1676,7 +1680,7 @@ CODEIMGS = {**{n: n for _, n, _, _ in TAPES},
             'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': "the cartridge's bank 2", 'cart8m-syskb': "the cartridge's test 2 bank",
-            'cart8m-sysc': "the cartridge's test 7 bank",
+            'cart8m-sysc': "the cartridge's test 7 bank", 'cart8m-menu': "the cartridge's menu bank",
             'diag-memtest-cart': "the cartridge's long memory test",
             **{f'disk-{p.lower()}': f"the boot disk's {p}"
                for p in ('RAM8', 'SUM8', 'RAM16', 'ROM', 'RESULTS', 'MENU', 'INPUT', 'CONSOLE',

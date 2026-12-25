@@ -7,6 +7,13 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The menu is the one results screen** (the one-page plan's S6,
+    2026-12-25; not yet deployed): the cartridge and the 32k+ tape. Every
+    part on its fixed line with its result, every fault red at once, a chip
+    by its name; the end of the tests is the same page with its sound, once.
+    The results page, the final page and key 8 are gone; the results stay
+    through the RAM test and the long memory test. The 16k system tape and
+    the boot disk keep their menu for now.
   - **The RAM on the page** (the one-page plan's Task 4, 2026-12-24; not yet
     deployed). ZERO PAGE, STACK, BANK 1, BANK 2 and BANK 3: a line each,
     shown and said in every round, with RAM and without, and with the PIA

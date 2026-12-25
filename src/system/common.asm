@@ -10,8 +10,8 @@
 ; arrays ($70-$CF of the BSS page), which only merr writes. (qscr uses ECNTLO.)
 TEST	= BSS+$E0		; current test, 1-7
 NEXTVEC	= BSS+$E1		; 2: where the test flow goes on to
-STASH	= BSS+$E3		; 8: BADMASK 1-8 while one test's code plays
-KEEP	= BSS+$EB		; nonzero: STASH holds the tests' results (ramagain)
+STASH	= BSS+$E3		; 8: BADMASK 1-8 while one test's code plays (menu.asm's own bytes, with BMENU)
+KEEP	= BSS+$EB		; nonzero: the RAM test runs again from the menu (STASH holds the tests' results)
 TIDX	= BSS+$ED		; next tlist entry, times 2
 MRUN	= BSS+$F0		; tests run so far, bit per test number
 T3D	= $A0			; 96 bytes of test data, in zero page ($A0-$FF:
@@ -20,7 +20,7 @@ T3D	= $A0			; 96 bytes of test data, in zero page ($A0-$FF:
 NPORT	= T3D+$02		; joystick ports on this machine (paddles: twice)
 				; $03-$1F: test 1's results (kept for the summary)
 T1NOT	= T3D+$1C		; test 1 on the board (t_rom.asm): nonzero, no fault but not all
-				; tested; the cartridge's every bank (putpass, final)
+				; tested; all of it on the cartridge
 	.ifdef T1RES		; the boot disk's CONSOLE piece: test 1's result is
 ROMHAVE	= T3D+$17		; here (the three-ways plan's Task 7: the ROM piece,
 RH_NJ	= $80			; which ran it and left its page on the screen, had
@@ -30,6 +30,9 @@ RH_NP	= $20			; and tline go by (the ROM piece's, NOXLREPL's
 RAMRULE	= 1			; place: build.py's t1_same stops the build if the
 T1PART	= 1			; pieces' differ), and its RAMRULE and T1PART (the
 	.endif			; RAM test in this load: a result NOT JUDGED)
+	.if [.def BMENU] .and [.not .def IN_BOARD]
+	icl '../../build/board.asm'	; (its numbers alone: tend's)
+	.endif
 TSCR	= T3D+$20		; $20-$5F: scratch, each test its own use
 
 	.ifdef NEEDTRUN		; (the boot disk: only in the menu's piece)
@@ -62,7 +65,7 @@ tinit	lda #2			; ports: 4 on the 400/800, 2 on the XL/XE
 	bne tst_xl
 	lda #4
 tst_xl	sta NPORT
-	.ifdef MENU
+	.if [.def MENU] .and [.not .def BMENU]
 	ldx #0			; MNT: the tests on the tape
 tst_n	lda ttests,x
 	beq tst_nt
@@ -72,9 +75,8 @@ tst_nt	stx MNT
 	.endif
 	rts
 
-	.ifndef RESPC		; (the boot disk's results piece runs no test: the
-				; final alone; room for its three ways, the
-				; three-ways plan's Task 3)
+	.ifndef NOTESTS		; (the menu's bank and the boot disk's results
+				; piece run no test)
 ; tend: the end of a test: its result, then the next one on the list (from
 ; the menu: back to the menu, the next test highlighted). tendnr: the same,
 ; the test not counted as run (test 1 after a RAM fault: t_rom8.asm).
@@ -87,6 +89,41 @@ tend	ldx TEST		; (run: its line says PASS or FAIL, not SKIPPED)
 	lda bitn-1,x
 	ora MRUN
 	sta MRUN
+; BMENU: tests 2 to 7 leave their row's result at DT_T (vars.asm), by the items that failed: none OK, one its
+; own number, the first item's RS_BAD; more, MORE. $FF, not run, from mgo until here: a test left with X, its part
+; out or not answered keeps it. Test 1 leaves its own (t_rom.asm).
+	.ifdef BMENU
+	.ifdef CHAIN
+	cpx #1
+	beq tendnr
+	.endif
+	.ifndef WANT_ROM
+TE_RES	= 1
+	.elseif .def CHAIN
+TE_RES	= 1
+	.endif
+	.ifdef TE_RES
+	.ifdef WANT_POK		; (no POKEY: all of test 6 fails, and its line is CAN'T TEST)
+	cpx #6
+	bne te_p
+	lda DT_POKEY
+	cmp #RS_BAD
+	bcs tendnr
+te_p
+	.endif
+	lda BADMASK,x
+	beq te_s		; (RS_OK)
+	ldy #RS_BAD-1
+te_b	iny
+	lsr
+	bcc te_b
+	bne te_m
+	tya
+	bne te_s		; (always)
+te_m	lda te_more-2,x
+te_s	sta DT_T,x
+	.endif
+	.endif
 tendnr
 	.ifdef T1OUT
 	lda #XT1RES
@@ -104,6 +141,9 @@ tendnr
 te_x
 	.endif
 	jmp tresult
+	.endif
+	.ifdef TE_RES
+te_more	.byte RS_KEYBOARD_MORE, RS_CONSOLE_MORE, RS_JOYSTICKS_MORE, RS_PADDLES_MORE, RS_SOUND_MORE, RS_PICTURE_MORE
 	.endif
 
 	.ifndef T1OUT		; (test 1 has no X)
@@ -404,13 +444,12 @@ ynoff
 yf_x	rts
 	.endif
 
-	.if [.not .def RESPC] .and [.not .def T1OUT]	; (the results piece
-				; runs no test: tsend's; T1OUT: tend, above)
+	.if [.not .def NOTESTS] .and [.not .def T1OUT]	; (T1OUT: tend, above)
 ; tresult: the end of test TEST. A pass gives the charge and goes on after
 ; ~2 s. A fail: report.asm's doom and a steady red border, waiting for a
 ; go-on (SPACE, START or a stick's right); the ROM test plays its code too. Only
-; this test's result is in BADMASK meanwhile (the others wait in STASH), so
-; no other test's code plays. Then the flow goes on at NEXTVEC.
+; this test's result is in BADMASK meanwhile, so no other test's code plays (BMENU: the others' are at DT_T; else
+; they wait in STASH). Then the flow goes on at NEXTVEC.
 ; A tape without a menu: after its last test, straight to final (the end:
 ; its lines and its sound say it all, no pause before them).
 tresult
@@ -422,6 +461,12 @@ tresult
 tr_nl
 	.endif
 	jsr tshow
+	.ifdef BMENU
+	lda NEXTVEC
+	sta CONTVEC
+	lda NEXTVEC+1
+	sta CONTVEC+1
+	.endif
 	ldx TEST
 	lda BADMASK,x
 	bne tr_fail
@@ -455,10 +500,12 @@ tr_go	lda #0
 	jmp (NEXTVEC)
 tr_ps
 	.endif
+	.ifndef BMENU
 	lda NEXTVEC
 	sta CONTVEC
 	lda NEXTVEC+1
 	sta CONTVEC+1
+	.endif
 	.ifdef NTTST		; (tests 2-7) one ntchk left, not run: "not
 	lda bitn-1,x		; complete", yellow and the notice (partial),
 	and MRUN		; never the charge (the flow-first plan's Tasks
@@ -467,7 +514,18 @@ tr_ps
 tr_pp
 	.endif
 	jmp pass
-tr_fail	ldx #8
+tr_fail
+	.ifdef BMENU
+	.ifdef CHAIN		; (in the cartridge's banks no other test's code can play)
+	pha
+	jsr mclr
+	pla
+	ldx TEST
+	sta BADMASK,x
+	.endif
+	jmp report
+	.else
+	ldx #8
 tf_st	lda BADMASK,x
 	sta STASH-1,x
 	cpx TEST
@@ -488,6 +546,7 @@ tf_rs	lda STASH-1,x
 	bne tf_rs
 	jmp (NEXTVEC)
 	.endif
+	.endif
 
 ; tpage: a fresh page for test TEST, titled A/Y, and the working border.
 tpage	ldx #C_WORK
@@ -507,7 +566,7 @@ tp_x	rts
 ; tshow: the result lines of test TEST on rows 21-23 (the test's own screen
 ; stays above). Also scrtoggle's redraw. A tape without a menu, at its end
 ; (ENDING 2): every test's line and what to load next (tsend).
-	.ifdef T1OUT		; (no result here: the screen back, blank, for
+	.if [.def T1OUT] .or [.def MENUBANK]	; (no result here: the screen back, blank, for
 redraw	= scr_on		; this piece's own sum's fault)
 	.else
 tshow
@@ -688,14 +747,12 @@ redraw	= tshow			; scrtoggle's text screen
 	.endif
 
 ; ---------------------------------------------------------------------------
-	.ifndef XFINAL
+	.if [.not .def XFINAL] .and [.not .def BMENU]
 ; final: past the last test: the results. A failed test: the doom, and a
-; ROM or RAM fault's code (a chip BAD in DTRES is a fault too: nchip; on the
-; cartridge its code, else the doom); all passed: the
+; ROM or RAM fault's code (a chip BAD in DTRES is a fault too, nchip: the doom); all passed: the
 ; charge, twice, and green; none
 ; failed but not all ran (left with X or S, or not run from the menu):
-; partial, yellow and the notice (so too, on the cartridge, after test 1's
-; count of its banks was skipped). With a menu: the results page, a press
+; partial, yellow and the notice. With a menu: the results page, a press
 ; back to the menu. Without: the tape's lines on the last test's screen,
 ; and it stays: nothing to press.
 final
@@ -748,18 +805,10 @@ fi_all
 	lda CARTIN		; (a cartridge hid 8K of the RAM: not all of it ran)
 	bne partial
 	.endif
-	.ifdef ROM
-	lda T1NOT		; (test 1 ran, not all of it)
-	bne partial
-	.elseif .def T1B
-	lda T1NOT
-	bne partial
-	.else
 	.ifdef ROMLINES		; (a part test 1 didn't check, the PIA: RH_NP,
 	lda ROMHAVE		; D3's FX9)
 	and #RH_NP
 	bne partial
-	.endif
 	.endif
 	jmp pass		; all passed: the charge, twice
 fi_bad	jmp report
@@ -772,7 +821,7 @@ HASPART	= 1			; (tresult, RAMRULE), also where final is in
 				; there); the cartridge's test banks and the boot
 	.elseif .def RAMRULE	; disk's pieces too: a test NOT TESTED (tresult,
 HASPART	= 1			; the flow-first plan's Tasks 18, 19)
-	.elseif .def NTTST
+	.elseif [.def NTTST] .or [.def T1B]	; (and test 1's NOT ALL TESTED)
 HASPART	= 1
 	.endif
 	.ifdef HASPART
@@ -812,545 +861,24 @@ pt_ag	lda QUIET
 	.endif
 
 	.ifdef MENU
-; ---------------------------------------------------------------------------
-; The test menu (16k and 32k+ tapes): every test on the tape with its state, then
-; the results. SPACE, START or a stick's right runs the highlighted
-; line, SELECT or down moves down, OPTION or up moves up (rdfn's KD_RUN);
-; keys 0-9 run that line. After a test
-; it comes back here with the next one highlighted, so START, START...
-; walks the tests forward. It waits as long as it takes: no timeouts.
-MSEL	= BSS+$EE		; highlighted line: a ttests index, MNT = the
-				; results
+MSEL	= BSS+$EE		; the menu's line: the old one a ttests index; BMENU a test's key, 8 the end
 MMODE	= BSS+$EF		; nonzero: running all of them in order (no
 				; picture: no menu)
-MNT	= BSS+$F3		; tests on the tape
-	.ifdef RAMAGAIN		; the first test's row: under the RAM line (0)
-MROW0	= 5
-	.else
-MROW0	= 4
-	.endif
-
-	.ifdef MENUCODE		; (the boot disk: only in the menu's piece)
-menu	lda #0
-	sta MMODE
-	lda #C_BLACK		; a steady border, whatever the last test left
-	sta COLBK
-				; (no release wait after the screen: the one
-	jsr waitrel		; before it, which primes the sticks; a short tap
-	lda #0			; as it shows is taken: the three-ways plan's
-	sta IRQEN		; ruling T2-4; POKEY's key latch cleared and on)
-	lda #$40
-	sta IRQEN
-	jsr mdraw
-mn_rel
-				; NOIN (INOK: no input left, F1 per wait, the
-	lda INOK		; flow-first plan's Task 17): the highlighted
-	and #7			; line runs, as START: after each test the next,
-	bne mn_lp		; so the tests run in order, then the results
-	jmp mgo
-mn_lp	jsr vsync
-	ldx #KD_RUN		; run: SPACE, START, right; down: SELECT, down;
-	jsr rdfn		; up: OPTION, up (the three-ways plan; X, S, left:
-	and #7			; nothing)
-	bne mn_con
-	lda INOK		; (the digits: the keyboard, INOK bit 0)
-	lsr
-	bcc mn_lp
-	lda SKSTAT		; a key: 1-7 runs that test
-	and #4
-	bne mn_lp
-	lda KBCODE
-	and #$3F
-	.ifdef RAMAGAIN
-	cmp #$32		; 0: the RAM test again (the 32k+ tape: tape 1's
-	bne mn_n0		; code is still here, intact; it comes back here)
-	jsr waitrel
-	jmp ramrun
-mn_n0
-	.endif
-	cmp #$35		; 8: the results
-	bne mn_n8
-	ldx MNT
-	stx MSEL
-	jmp mgo
-mn_n8
-	.ifdef LONGT
-	cmp #$30		; 9: the long memory test
-	bne mn_n9
-	jsr waitrel
-	jmp golong
-mn_n9
-	.endif
-	ldx #6
-mn_dig	cmp kdigit,x
-	beq mn_d
-	dex
-	bpl mn_dig
-	bmi mn_lp
-mn_d	inx			; test number X: its line, if it is on the tape
-	txa
-	ldx MNT
-mn_fd	dex
-	bmi mn_lp
-	cmp ttests,x
-	bne mn_fd
-	stx MSEL
-	jmp mgo
-mn_con	lsr
-	bcs mgo			; START
-	lsr
-	bcc mn_up
-	ldx MNT			; SELECT: down (the last line is MNT, the
-	.ifdef RAMAGAIN		; results; then the long memory test and the RAM
-	inx			; test, where the tape has them), round to the top
-	.endif
-	.ifdef LONGT
-	inx
-	.endif
-	stx MTMP
-	ldx MSEL
-	cpx MTMP
-	inx
-	bcc mn_set
-	ldx #0
-	beq mn_set
-mn_up	ldx MSEL		; OPTION: up, round to the bottom
-	dex
-	bpl mn_set
-	ldx MNT
-	.ifdef RAMAGAIN
-	inx
-	.endif
-	.ifdef LONGT
-	inx
-	.endif
-mn_set	stx MSEL
-	jsr mlines		; just the lines: no blanking, no flicker
-				; (the move's press let go first)
-	jsr waitrel
-	jmp mn_rel
-
-; mgo: run the highlighted line: a test or the results.
-mgo	jsr waitrel
-	lda #0			; (a pass goes on by itself again)
-	sta ENDING
-	lda MSEL
-	cmp MNT
-	bcc mr_t
-	.ifdef RAMAGAIN
-	sbc MNT			; (carry set) 0: the results, then (the
-	.ifdef LONGT		; cartridge) 1: the long memory test; last:
-	cmp #1			; the RAM test
-	bne mg_r
-	jmp golong
-mg_r	cmp #2
-	.else
-	cmp #1
-	.endif
-	bne mg_fin
-	jmp ramrun
-mg_fin
-	.endif
-	jmp final
-mr_t	tax			; one test: its old result goes (a run after a
-	ldy ttests,x		; fail must be able to pass), and its "ran" bit
-	lda #0			; with it: left with X (tskip, which sets
-	sta BADMASK,y		; neither) the test has no result, where the
-	lda bitn-1,y		; old bit and the cleared result read as PASS
-	eor #$FF		; on the menu and the results page (tend sets
-	and MRUN		; the bit again when the test ends)
-	sta MRUN
-	txa
-	asl
-	sta TIDX
-	jsr tnextv
-	jmp (NEXTVEC)
-
-	.ifdef RAMAGAIN
-; ramrun: the RAM test again. It uses BADMASK 1-8 for its banks, so the
-; tests' results (BADMASK 1-7) wait in STASH: the RAM stages leave BSS
-; $E0-$F3 alone, and put them back on the way to the menu (KEEP).
-ramrun	ldx #7
-ra_st	lda BADMASK,x
-	sta STASH-1,x
-	dex
-	bne ra_st
-	inc KEEP
-	jmp RAMAGAIN
-	.endif
-
-	.ifdef LONGT
-; golong: the long memory test (it copies itself to RAM: 16K or more).
-golong	lda RAMTOP
-	cmp #$40
-	bcs gl_ok
-	jmp menu
-gl_ok	jmp xmem
-	.endif
-
-; mdraw: the menu screen.
-mdraw	jsr scr_on
-	lda #<s_hmenu
-	ldy #>s_hmenu
-	jsr header
-	PRINT 18, 0, s_m1
-				; (the three ways: the three-ways plan)
-	PRINT 19, 0, s_m3
-	PRINT 20, 0, s_m2
-	.ifdef RAM8
-	lda #15			; the bad chips' line, under the tests (rows
-	jsr chipln		; 14-17 are free in every format)
-	.endif
-; mlines: the menu's lines, the highlighted one in inverse (over the old).
-mlines	ldx #0
-md_lp	stx CNT
-	lda #0			; the highlighted line in inverse
-	cpx MSEL
-	bne md_inv
-	lda #$80
-md_inv	sta INV
-	txa
-	clc
-	adc #MROW0
-	ldx #0
-	jsr at
-	lda #0
-	jsr putc
-	ldx CNT
-	lda ttests,x
-	beq md_res
-	asl
-	tax
-	lda tnames-2,x
-	ldy tnames-1,x
-	jsr puts
-	lda CNT			; its state at column 20
-	clc
-	adc #MROW0
-	ldx #20
-	jsr at
-	ldx CNT
-	ldy ttests,x
-	lda bitn-1,y
-	and MRUN
-	bne md_ran
-	.ifdef NEEDNT		; (not run: NOT TESTED with its part where that
-	tya			; is out, putnr: the flow-first plan's Task 18)
-	tax
-	jsr putnr
-	.else
-	lda #<s_notrun
-	ldy #>s_notrun
-	jsr puts
-	.endif
-	jmp md_nx
-md_ran	lda BADMASK,y
-	bne md_f
-	.if [.def ROM] .or [.def T1B]
-	tya
-	jsr putpass
-	.else
-	lda #<s_pass
-	ldy #>s_pass
-	jsr puts
-	.endif
-	jmp md_nx
-md_f	pha
-	lda #<s_fail
-	ldy #>s_fail
-	jsr puts
-	pla
-	jsr putitems
-md_nx	ldx CNT
-	inx
-	bne md_lp
-md_res	lda #<s_mres		; then the results (the row and its
-	ldy #>s_mres		; highlight are set: this is line MNT)
-	jsr puts
-	.ifdef LONGT		; the cartridge: the long memory test, as key 9
-	lda #0
-	sta INV
-	ldx MNT
-	inx
-	cpx MSEL
-	bne md_l
-	lda #$80
-	sta INV
-md_l	txa
-	clc
-	adc #MROW0
-	ldx #0
-	jsr at
-	lda #0
-	jsr putc
-	lda #<s_mlong
-	ldy #>s_mlong
-	jsr puts
-	lda #0
-	sta INV
-	lda RAMTOP
-	cmp #$40
-	bcs md_lx
-	lda MNT
-	clc
-	adc #MROW0+1
-	ldx #20
-	jsr at
-	lda #<s_m16
-	ldy #>s_m16
-	jsr puts
-md_lx
-	.endif
-	.ifdef RAMAGAIN		; the 32k+ tape: the RAM test too, as key 0,
-	lda #0			; with its result so far (test 8)
-	sta INV
-	ldx MNT
-	inx
-	.ifdef LONGT
-	inx
-	.endif
-	cpx MSEL
-	bne md_g
-	lda #$80
-	sta INV
-md_g	lda #4			; (the top line; SELECT reaches it from the
-	ldx #0			; bottom, OPTION from the first test)
-	jsr at
-	lda #0
-	jsr putc
-	lda #<s_mram
-	ldy #>s_mram
-	jsr puts
-	lda #0
-	sta INV
-	lda #4
-	ldx #20
-	jsr at
-	.ifdef SKIPKEY
-	lda SKIPRAM
-	beq md_gr
-	lda #<s_skipd
-	ldy #>s_skipd
-	jsr puts
-	jmp md_gx
-md_gr
-	.endif
-	lda BADMASK+8
-	bne md_gf
-	.ifdef CARTSYS
-	lda CARTIN		; no fault, but a cartridge hid 8K: not a pass
-	beq md_ps
-	lda #<s_cartway
-	ldy #>s_cartway
-	jsr puts
-	jmp md_gx
-md_ps
-	.endif
-	lda #<s_pass
-	ldy #>s_pass
-	jsr puts
-	jmp md_gx
-md_gf	pha
-	lda #<s_fail
-	ldy #>s_fail
-	jsr puts
-	pla
-	jsr putitems
-md_gx
-	.endif
-	lda #0
-	sta INV
-	rts
-
-kdigit	.byte $1F, $1E, $1A, $18, $1D, $1B, $33	; KBCODEs of 1-7
-s_hmenu	dta d'MENU',$FF
-	.endif			; (results uses it too; here, as it always was)
-s_notrun dta d'-',$FF
-	.ifdef MENUCODE
-s_mres	dta d'8 RESULTS AND THE FINAL CODE',$FF
-				; (the stick's arrows: defs.asm's AR_*)
-s_m1	dta d'SPACE/START/',AR_RT,d'=RUN',$FF
-s_m3	dta d'SELECT/',AR_DN,d'=DOWN  OPTION/',AR_UP,d'=UP',$FF
-	.ifdef LONGT
-s_m2	dta d'OR PRESS 0-9 FOR THAT LINE',$FF
-s_mram	dta d'0 RAM',$FF
-s_mlong	dta d'9 LONG RAM TEST',$FF
-s_m16	dta d'NEEDS 16K',$FF
-	.elseif .def RAMAGAIN
-s_m2	dta d'OR PRESS 0-8 FOR THAT LINE',$FF
-s_mram	dta d'0 RAM',$FF
-	.else
-s_m2	dta d'OR PRESS 1-8 FOR THAT LINE',$FF
-	.endif
-	.endif
+	.ifndef MENUBANK
 s_toggle3 dta d'SPACE/START/',AR_RT,d'=MENU',$FF
 	.endif
-
-	.ifdef RESPAGE
-; results: every test on the tape, PASS or FAIL and its items, then the ROM
-; names if test 1 ran. (RAM8: line 0 is the RAM's own result; the bad chips
-; have row 12, under the tests: chipln.)
-	.ifdef RAM8		; the first test's row: under the RAM line (0)
-RZROW0	= 5
+	.ifdef BMENU
+	.ifdef MENUPG
+	icl 'menu.asm'
+	.endif
 	.else
-RZROW0	= 4
+	icl 'menu8.asm'
 	.endif
-results	jsr scr_on
-	lda #<s_hres
-	ldy #>s_hres
-	jsr header
-	ldx #0
-rz_lp	stx CNT
-	lda ttests,x
-	beq rz_end
-	txa
-	clc
-	adc #RZROW0
-	ldx #0
-	jsr at
-	ldx CNT
-	lda ttests,x
-	asl
-	tax
-	lda tnames-2,x
-	ldy tnames-1,x
-	jsr puts
-	lda CNT
-	clc
-	adc #RZROW0
-	ldx #18			; status at column 18
-	jsr at
-	ldx CNT
-	ldy ttests,x
-	.ifdef MENU
-	lda bitn-1,y		; not run (from the menu)
-	and MRUN
-	bne rz_ran
-	.ifdef NEEDNT		; (NOT TESTED with its part where that is out,
-	tya			; putnr: the flow-first plan's Task 18)
-	tax
-	jsr putnr
-	.else
-	lda #<s_notrun
-	ldy #>s_notrun
-	jsr puts
-	.endif
-	jmp rz_n
-rz_ran
-	.endif
-	lda BADMASK,y
-	bne rz_f
-	.if [.def ROM] .or [.def T1B]
-	tya
-	jsr putpass
-	.else
-	lda #<s_pass
-	ldy #>s_pass
-	jsr puts
-	.endif
-	jmp rz_n
-rz_f	pha
-	lda #<s_fail
-	ldy #>s_fail
-	jsr puts
-	pla
-	jsr putitems
-rz_n	ldx CNT
-	inx
-	bne rz_lp
-rz_end	.ifdef RAM8
-	lda #4			; the 32k+ tape: RAM from stages 1-2, as test 0,
-	ldx #0			; on top
-	jsr at
-	lda #<s_t8
-	ldy #>s_t8
-	jsr puts
-	lda #4
-	ldx #18
-	jsr at
-	.ifdef SKIPKEY
-	lda SKIPRAM
-	beq rz_rr
-	lda #<s_skipd
-	ldy #>s_skipd
-	jsr puts
-	jmp rz_rd
-rz_rr
-	.endif
-	lda BADMASK+8
-	bne rz_rf
-	.ifdef CARTSYS
-	lda CARTIN		; no fault, but a cartridge hid 8K: not a pass
-	beq rz_ps
-	lda #<s_cartway
-	ldy #>s_cartway
-	jsr puts
-	jmp rz_rd
-rz_ps
-	.endif
-	lda #<s_pass
-	ldy #>s_pass
-	jsr puts
-	jmp rz_rd
-rz_rf	pha
-	lda #<s_fail
-	ldy #>s_fail
-	jsr puts
-	pla
-	jsr putitems
-rz_rd	lda #12			; the bad chips' line, the row free under the tests
-	jsr chipln
-	inc CNT
-	.endif
-	.if [.def ROMLINES] .and [.not .def T1B]	; (the old test 1's ROM lines, or the boot disk's results
-	lda CNT			; piece's copy of them: system/main.asm)
-	clc
-	adc #5
-	jsr rominfo
-	.endif
-	PRINT 18, 0, s_items2
-				; back to the menu, the tones, the flash: the
-	PRINT 22, 0, s_toggle3	; three ways (the three-ways plan)
-	PRINT 23, 0, s_tfl
-	rts
-s_items2 dta d'NUMBERS AFTER FAIL = FAILED ITEMS',$FF
-s_hres	dta d'RESULTS',$FF
-	.endif
-
-	.if [.def RAM8] .and [[.def MENUCODE] .or [.def RESPAGE]]
-; chipln: the chips BAD in DTRES, on row A, a line of their own on the menu and
-; on the results page, no test's (Mike, 2026-12-23, 2026-12-24); none, no line.
-; Uses A, X, Y.
-chipln	pha
-	ldx #$FF
-	jsr nchip
-	pla
-	bcs cl_x
-	ldx #0
-	jsr at
-	lda #<s_chips
-	ldy #>s_chips
-	jsr puts
-	ldx #$FF
-	jsr nchip
-cl_lp	lda cl_lo,x
-	ldy cl_hi,x
-	jsr puts		; (keeps X)
-	jsr nchip
-	bcc cl_lp
-cl_x	rts
-cl_lo	.byte <s_antic, <s_gtia, <s_pokey, <s_pia
-cl_hi	.byte >s_antic, >s_gtia, >s_pokey, >s_pia
-s_chips	dta d'BAD CHIPS        ',$FF	; (the result's column, 18, after each name's blank)
-s_antic	dta d' ANTIC',$FF
-s_gtia	dta d' GTIA',$FF
-s_pokey	dta d' POKEY',$FF
-s_pia	dta d' PIA',$FF
 	.endif
 
 ; nchip: X = the next chip after X ($FF: the first) that is BAD in DTRES, in the
-; codes' order, ANTIC, GTIA, POKEY, the PIA; C set: none. Uses A and Y. (Where final or chipln is.)
-	.if [.not .def XFINAL] .or [[.def RAM8] .and [[.def MENUCODE] .or [.def RESPAGE]]]
+; codes' order, ANTIC, GTIA, POKEY, the PIA; C set: none. Uses A and Y. (Where the old final or chipln is, and report.asm's code for one.)
+	.if [.def CHIPCK] .or [[.not .def BMENU] .and [[.not .def XFINAL] .or [[.def RAM8] .and [[.def MENUCODE] .or [.def RESPAGE]]]]]
 nchip	inx
 	cpx #4
 	bcs nc_x
@@ -1364,22 +892,6 @@ nc_row	.byte DT_ANTIC-DTRES, DT_GTIA-DTRES, DT_POKEY-DTRES, DT_PIA-DTRES
 	.endif
 
 bitn	.byte 1, 2, 4, 8, 16, 32, 64, 128
-
-	.if [.def ROM] .or [.def T1B]
-; putpass: the word for test A's result when nothing failed (the
-; menu's line, the results page's): PASS, or test 1's own NOT ALL TESTED (T1NOT).
-putpass	cmp #1
-	bne pp_p
-	lda T1NOT
-	beq pp_p
-	lda #<s_nall
-	ldy #>s_nall
-	jmp puts
-s_nall	dta d'NOT ALL TESTED',$FF
-pp_p	lda #<s_pass
-	ldy #>s_pass
-	jmp puts
-	.endif
 
 	.ifdef NEEDNT
 ; ntpart: is test X's part out (the flow-first plan's Task 18)? Z clear (Y 1): it
@@ -1436,8 +948,9 @@ ntin	.byte 0, $81, $3A, 0, $81, 0	; 1-6: the group's bit and its held names
 
 ; putnr: test X not run (the menu's line, the results page's; tline's for
 ; one ntchk left): NOT TESTED where its part is out (ntpart), else "-". Uses A, X, Y.
-putnr	jsr ntpart
-	.ifdef MENU		; (a tape without a menu: called with the part out)
+putnr
+	.if [.def MENU] .and [.not .def BMENU]	; (else: called with the part out)
+	jsr ntpart
 	bne pn_nt
 	lda #<s_notrun
 	ldy #>s_notrun
@@ -1559,33 +1072,25 @@ s_t7	dta d'7 GTIA/ANTIC',$FF
 	.else
 s_t7	= 0
 	.endif
-	.ifdef RAM8
+	.if [.def RAM8] .and [.def RESPAGE]
 s_t8	dta d'0 RAM, BANKS',$FF
 	.endif
-	.ifdef SKIPKEY
-s_skipd	dta d'SKIPPED',$FF
-	.elseif .not .def MENU
+	.if [.not .def MENU] .or [[.def SKIPKEY] .and [[.def MENUCODE] .or [.def RESPAGE]]]
 s_skipd	dta d'SKIPPED',$FF
 	.endif
-	.ifdef CARTSYS		; (the 32k+ tape: the library's, from tape 1;
-	.ifndef SHLIB		; the boot disk: the menu's and the results'
-	.ifdef MENUCODE		; pieces, which show line 0)
+	.if [.def CARTSYS] .and [[.def MENUCODE] .or [.def RESPAGE]]
 s_cartway dta d'CART IN WAY',$FF
-	.elseif .def RESPAGE
-s_cartway dta d'CART IN WAY',$FF
-	.endif
-	.endif
 	.endif
 	.ifdef T1RES		; (tline's, test 1's: t_rom8.asm's in the ROM piece)
 s_nj	dta d'NOT JUDGED: RAM FAULT',$FF
 	.endif
-	.ifndef T1OUT		; (a result's: none in the boot disk's ROM piece)
+	.if [.not .def T1OUT] .and [.not .def MENUBANK]	; (a result's: none in the boot disk's ROM piece)
 s_test	dta d'TEST ',$FF
 s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
 s_items	dta d', ITEMS',$FF
 	.endif
-	.ifndef T1OUT		; the three ways (the three-ways plan): a result
+	.if [.not .def T1OUT] .and [.not .def MENUBANK]	; the three ways (the three-ways plan): a result
 s_goon	dta d'SPACE/START/',AR_RT,d'=GO ON',$FF	; goes on (row 22), the tones
 s_tfl	dta d'T/SELECT/',AR_DN,d'=TONES  F/OPTION/',AR_UP,d'=FLASH',$FF	; and the
 	.ifndef MENU		; flash (23); an end's test again (22)

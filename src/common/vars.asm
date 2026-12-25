@@ -168,6 +168,7 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 ; dprereq's: the four chips, every other row $FF. DT_BASIC and DT_OWN
 ; are test 1's (system/t_rom.asm): BASIC's row, and what has no row, the CRC32s run (OK; 28: not all)
 ; and the program's own (30: bad), which the menu's verdict needs. $FF: test 1 hasn't got to it.
+; Tests 2 to 7 leave theirs at DT_T. The menu (system/menu.asm) shows them all.
 DTRES	= $0340		; 16
 DTMASK	= $0350		; 5, and BANK 4's at +13 (tape1/ramrow.asm)
 DT_PIA	= DTRES+0
@@ -178,6 +179,7 @@ DT_GTIA	= DTRES+12
 DT_POKEY	= DTRES+13
 DT_BASIC	= DTRES+15
 DT_OWN	= DTMASK+6
+DT_T	= DTMASK+5		; +TEST: tests 2 to 7's rows, $0357-$035C (system/common.asm's tend); +1 DT_OWN
 DR_NONE	= 27		; (RS_NONE: the machine has none; below it every OK)
 DR_BAD	= 30		; (from here on every BAD)
 DR_PIA_REGS	= 32

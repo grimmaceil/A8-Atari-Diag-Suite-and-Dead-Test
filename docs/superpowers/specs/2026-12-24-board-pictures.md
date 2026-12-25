@@ -1116,6 +1116,7 @@ OD8 BIT4              | BAD: BIT 4                    | os d bad bit d4
 OD8 BIT5              | BAD: BIT 5                    | os d bad bit d5
 OD8 BIT6              | BAD: BIT 6                    | os d bad bit d6
 OD8 BIT7              | BAD: BIT 7                    | os d bad bit d7
+OD8 CANT              | CAN'T TEST: RAM BAD           | os d cant_test
 OE0 GONE              | BAD: NOT THERE                | os e bad not_there
 OE0 UNKNOWN           | BAD: UNKNOWN                  | os e bad unknown
 OE0 UNSTABLE          | BAD: UNSTABLE                 | os e bad unstable
@@ -1137,6 +1138,7 @@ OE0 SWAP2             | BAD: SWAPPED, REV B           | os e bad swap
 OE0 SWAP3             | BAD: SWAPPED, REV B PAL       | os e bad swap
 OE0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os e bad swap
 OE0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os e bad swap
+OE0 CANT              | CAN'T TEST: RAM BAD           | os e cant_test
 OF0 GONE              | BAD: NOT THERE                | os f bad not_there
 OF0 UNKNOWN           | BAD: UNKNOWN                  | os f bad unknown
 OF0 UNSTABLE          | BAD: UNSTABLE                 | os f bad unstable
@@ -1158,6 +1160,7 @@ OF0 SWAP2             | BAD: SWAPPED, REV B           | os f bad swap
 OF0 SWAP3             | BAD: SWAPPED, REV B PAL       | os f bad swap
 OF0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os f bad swap
 OF0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os f bad swap
+OF0 CANT              | CAN'T TEST: RAM BAD           | os f cant_test
 XOS GONE              | BAD: NOT THERE                | os bad not_there
 XOS UNKNOWN           | BAD: UNKNOWN                  | os bad unknown
 XOS UNSTABLE          | BAD: UNSTABLE                 | os bad unstable
@@ -1188,11 +1191,13 @@ XOS EBIT7             | BAD: $E000 BIT 7              | os e bad bit d7
 XOS CGONE             | BAD: $C000 NOT THERE          | os c bad not_there
 XOS EGONE             | BAD: $E000 NOT THERE          | os e bad not_there
 XOS CANT              | CAN'T TEST: PIA BAD           | os cant_test
+XOS CANT2             | CAN'T TEST: RAM BAD           | os cant_test
 SELF GONE             | BAD: NOT THERE                | self_test bad not_there
 SELF UNKNOWN          | BAD: UNKNOWN                  | self_test bad unknown
 SELF NONE             | NONE                          | self_test not_there
 SELF OK               | OK                            | self_test pass
 SELF CANT             | CAN'T TEST: PIA BAD           | self_test cant_test
+SELF CANT2            | CAN'T TEST: RAM BAD           | self_test cant_test
 ANTIC VCOUNT          | BAD: VCOUNT                   | antic bad
 ANTIC OK              | OK                            | antic pass
 GTIA GONE             | BAD: NOT THERE                | gtia bad not_there

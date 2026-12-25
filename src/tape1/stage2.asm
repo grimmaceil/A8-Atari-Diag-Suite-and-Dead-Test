@@ -388,29 +388,8 @@ s2_x	rts
 	.endif
 
 	.ifdef ROM
-; tomenu: the RAM faults (banks 1-8) become test 0's items (kept at index
-; 8: item = bank), as the system tests' results have them; then the menu.
+; tomenu: the menu's bank (XREQ 0: trun). The RAM's results are in DTRES (ramrow.asm).
 tomenu	lda #0
-	sta MTMP
-	ldx #8
-tm_lp	asl MTMP
-	lda BADMASK,x
-	beq tm_n
-	inc MTMP
-	lda #0
-	sta BADMASK,x
-tm_n	dex
-	bne tm_lp
-	lda MTMP
-	sta BADMASK+8
-	lda KEEP		; the RAM test again, from the menu: the tests'
-	beq tm_nk		; results back
-	ldx #7
-tm_kp	lda STASH-1,x		; (KEEP stays set: trun goes to the menu)
-	sta BADMASK,x
-	dex
-	bne tm_kp
-tm_nk	lda #0			; (XREQ 0: trun)
 	sta XREQ
 ; The suite's font for the system banks (screen.asm's fontpg: no room for
 ; it in theirs, and test 1 reads other banks with the screen on): this
@@ -453,7 +432,7 @@ tm_fb	lda SFONTX+$20-$E0,y
 	bne tm_fb
 	jsr fontpg
 	sta CHBASE
-tm_go	ldx #SYSA
+tm_go	ldx #MENUBK
 	jmp XBANK
 	.endif
 

@@ -14,7 +14,9 @@ RPSYS	= 1
 RPFOLD	= 1
 RPEND	= 1
 RPRAM	= 1
-	.ifdef ONE32		; AUTON: the RAM test's result goes on by itself where
+	.ifdef ONE32		; (the board's menu is in this image: system/menu.asm)
+RPMENU	= 1
+				; AUTON: the RAM test's result goes on by itself where
 RPAUTO	= 1			; the ROM test follows (the 32k+ image and the
 	.elseif .def ROM	; cartridge, the boot disk; not the 16k RAM tape)
 RPAUTO	= 1
@@ -59,7 +61,7 @@ RPNOTE	= 1			; the cartridge's test banks too, a test NOT
 				; tape's or disk's, its Task 19; not the boot
 	.elseif .def RAMRULE	; disk's ROM piece, T1OUT: no result there)
 RPNOTE	= 1
-	.elseif .def NTTST	; (system/main.asm)
+	.elseif [.def NTTST] .or [.def T1B]	; (system/main.asm)
 RPNOTE	= 1
 	.endif
 	.elseif .def XSWEEP	; the long memory test (notdone)
@@ -720,6 +722,10 @@ rpkey	jsr inputs
 	rts
 rq_in	ora SLATCH
 	sta SLATCH
+	.ifdef RPMENU
+	bit ENDING
+	bmi rq_mn
+	.endif
 	lsr
 	bcc rq_x
 	ldx CONTVEC+1
@@ -728,11 +734,18 @@ rq_in	ora SLATCH
 	pla
 	jsr waitrel
 	jmp (CONTVEC)
+	.ifdef RPMENU
+rq_mn	cmp #0			; the menu up: any press goes there, in SLATCH
+	beq rq_x
+	pla
+	pla
+	jmp (CONTVEC)
+	.endif
 rq_x	rts
 
 ; ---------------------------------------------------------------------------
 ; pass: the charge (G4 C5 E5 G5); twice at the end (no continue vector, or
-; ENDING 2: the final results). Then it waits, with no time limit, so the
+; ENDING 2: the final results; the menu's, $80). Then it waits, with no time limit, so the
 ; screen can be read: every ~5 s one short high beep (G5, the charge's
 ; last note's pitch) and green flash per bank tested, in fours (G5: 0.6 s
 ; after each fourth with more to come: run; V16CODES straight), steady
@@ -752,8 +765,8 @@ pass	lda #C_GREEN
 	lda CONTVEC+1
 	beq pa_2
 	lda ENDING
-	cmp #2
-	bne pa_n
+	cmp #2			; (the menu's too, $80)
+	bcc pa_n
 pa_2	inx
 pa_n	stx RBIT		; (repeats left: RBIT is free here)
 pa_rep	lda #T_J1
@@ -937,6 +950,10 @@ ho_lp	lda HOLDC
 				; clear: arm's look, or its inc of HARMED)
 ho_in	ora SLATCH
 	beq ho_n
+	.ifdef RPMENU
+	bit ENDING
+	bmi ho_mn
+	.endif
 	lsr			; bit 0: go on
 	bcc ho_sel
 	ldx CONTVEC+1		; (none: the end: INOKS the test again, else the
@@ -944,6 +961,10 @@ ho_in	ora SLATCH
 	beq ho_rt
 	jsr waitrel
 	jmp (CONTVEC)
+	.ifdef RPMENU
+ho_mn	sta SLATCH		; (as rpkey's: the press is the menu's)
+	jmp (CONTVEC)
+	.endif
 ho_sel	lsr			; bit 1: SELECT or T: the tones again
 	bcc ho_opt
 ho_tn	jsr waitrel
@@ -1003,10 +1024,34 @@ am_x	rts
 ; of a result that goes on (KD_GO: SPACE, T, F) or, at an end with nothing
 ; to go on to (CONTVEC 0), of the test again (KD_END: R, T, F; the three-
 ; ways plan's C3: START and right retest there, as R does). Uses A, X, Y.
+; RPMENU, the menu up (ENDING $80), its loop and the end's sound: KD_RUN's, and $10 for any other key,
+; down now or latched (KBCODE says which: a digit).
 inputs	ldx #KD_GO
+	.ifdef RPMENU
+	bit ENDING
+	bmi in_mn
+	.endif
 	lda CONTVEC+1
 	bne rdfn
 	ldx #KD_END
+	.ifdef RPMENU
+	bne rdfn		; (always)
+in_mn	ldx #KD_RUN
+	jsr rdfn
+	bne in_x
+	lda INOK
+	lsr
+	lda #0
+	bcc in_x
+	bit IRQST		; (V clear: latched)
+	bvc in_k
+	lda SKSTAT
+	eor #4
+	and #4
+	beq in_x
+in_k	lda #$10
+in_x	rts
+	.endif
 ; rdfn: the functions pressed, by the three ways (the three-ways plan's
 ; spec, ruling R-3W: one key, one console key, one stick direction a
 ; function), A (Z set: none): bit 0 START, right or the kind's first key

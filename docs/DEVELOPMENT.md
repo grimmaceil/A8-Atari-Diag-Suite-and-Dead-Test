@@ -324,12 +324,12 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   flow-first plan's Task 18 moved it out of bank 2, which had 29 bytes and
   needed about 300 for the tests' endings and `NOT TESTED`; bank 2 has
   1,089 now, test 7's bank 2,160). Each has the
-  menu and lists all seven; a test in another bank is a thunk that sets
+  tests only: the menu, and with it the suite's start and its end, has a bank of its
+  own (`MENUBK`, `system/main.asm` with `MENUBANK`: [The menu](#the-menu-menuasm)). A test in
+  another bank is a thunk that sets
   `XREQ` and switches to the bank `xgobk` names (`KBBK` for test 2, `SYSCBK`
-  for test 7; the
-  results, 9, are bank 1's, which has the ROM names; the long memory
-  test's loader, 8, bank 1's too since the flow-first plan's Task 17,
-  bank 2's before: bank 2's room for the inputs' reads). Their font is the copy in RAM bank 0 makes
+  for test 7, `MENUBK` for $80; the long memory
+  test's loader, 8, is bank 1's). Their font is the copy in RAM bank 0 makes
   as it goes on to them (`tomenu`). Test 3 (the console keys) was in bank
   1 up to 0.16's Task 5: it moved to bank 2, `yesno` with it (test 3 was
   bank 1's only test that asks), to make room in bank 1 for test 1's
@@ -506,7 +506,8 @@ tail):
 | 100 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
 | 101 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 3,282 bytes free). No font, no display list: entered with the screen off |
 | 102 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it too |
-| 103-127 | free (25) |
+| 103 | the menu's bank (`system/main.asm` with `MENUBANK`, `MENUBK`; its font the copy in RAM; `--sysbank` too, so test 1's CRC32 check reads it) |
+| 104-127 | free (24) |
 
 The banks move whenever the banks before them
 change: every check reads their numbers from the build's labels
@@ -2203,7 +2204,7 @@ gate, `ho_pia`, R50's stores, `DT_KEYS_PIA` and its `mkdtext.py --std`
 entry went: every way to `handover` is a fresh press with `RAMOK` (S 0:
 this round's RAM test proved bank 1, zero page and the stack: R31), the
 PIA good or bad; the suite proves the PIA again at its boot (Task 7) and
-names it on its menu (`BAD CHIPS`). A PIA that
+names it on its menu, on its own line. A PIA that
 lets go after the round's probe is met by the console bank's probe at
 the fault's phrase or by the show bank's `spk_n` between words (on in
 `NOPIABK`), and by the next round's probe (`go-pia-late-*`: that round's
@@ -3377,7 +3378,8 @@ verdicts and the colours. The pictures are in
   TEST for the row's first need and its second, 30-127 BAD. A RAM row has its mask of bad
   bits beside it.
 - **With a RAM bank bad** the OS and SELF-TEST lines keep the dead test's result (it read
-  them with no RAM), on the menu and on test 1's screen (ruling OP-23). BASIC's line (the XEGS's
+  them with no RAM), on the menu and on test 1's screen (ruling OP-23). A tape has no dead test: there test 1
+  reads them, with good RAM, and with a bank bad they are CAN'T TEST, `RAM BAD` on the menu. BASIC's line (the XEGS's
   game too), which test 1 alone reads, is CAN'T TEST, its second need RAM; so are the CRC32 lines,
   test 1's own drawing, which makes its verdict NOT ALL TESTED. The PIA and RAM are BASIC's needs on an
   XL/XE alone: a 400/800's BASIC is NONE whatever else is bad.
@@ -3459,8 +3461,8 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
   tape and row 22 the test again.
 - **Not on the board:** the 8k RAM tape's program (its first results) and the boot disk's 8K pieces, RAM8 and
   SUM8: no room.
-- **`tomenu`** (and `ramhand`, and the 32k+ tape's `ch_rm`) still folds the banks into `BADMASK+8`: the menu's
-  and the results' line 0 and the old test 1's RAM rule read that. It copies the font's arrows to $40-$43 too, where bank
+- **`ramhand`** (the boot disk) still folds the banks into `BADMASK+8`: its old menu's
+  and results' line 0 and the old test 1's RAM rule read that. `tomenu` copies the font's arrows to $40-$43 too, where bank
   0's own font has them, so the page stays right until the next screen (`memtest-noE000`).
 - **Checks:** `op-suite-ram-*` (every look at the page against `mkrows.page()`: at the start, half way and at the
   end, its rows' colours, the border), `op-suite-ramkept-*` (what the dead test found kept, and made worse;
@@ -3488,19 +3490,57 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
   (`op-suite-dtnums` holds them to the table). On a tape or a disk `dprereq` writes them from what
   the start asked: the PIA (`piachk`: REGISTERS), ANTIC (VCOUNT), GTIA (its console port: NOT THERE),
   POKEY (keyboard and timer 2: TIMER 2), the other rows $FF, not run; `DTMASK` isn't written.
-  `DT_BASIC` (`DTRES`+15) and `DT_OWN` (`DTMASK`+6) are test 1's own ([below](#test-1-on-the-board-t_romasm)).
+  `DT_BASIC` (`DTRES`+15) and `DT_OWN` (`DTMASK`+6) are test 1's own ([below](#test-1-on-the-board-t_romasm)),
+  tests 2 to 7's are at `DT_T` ([The menu](#the-menu-menuasm)).
 - **`chipchk`** (after the RAM test, the cartridge) can only turn an OK into BAD (`ck_bad`). The PIA
   bad at bank 0's boot (`PIABAD`) or here is both, `PIABAD` and its row: what no test may use, the
   menu names (`op-suite-piabad`).
 - **The boot disk's loader** (`dload.asm`) puts port B at $FF for the OS's SIO, but with `PIABAD` set.
-- **A chip is named on the menu and the results page alone:** `chipln`, `BAD CHIPS` and the names
-  (`nchip`: the next BAD one in the codes' order). A bad one makes the final a fault, in every
+- **A chip is named on the dead test and the menu alone** (`menu8.asm`'s old menu and results: `chipln`,
+  `BAD CHIPS` and the names; `nchip`: the next BAD one in the codes' order). A bad one makes the final a fault, in every
   format; the cartridge plays its code. A test whose chip is out says `NOT TESTED`.
 - **`WRLOW`** is at $0108-$01A7, the bottom of the stack's page, as `DTRES` has the IOCBs' room.
 - **Checks:** `op-suite-mach-{cart,tape}-{xl,800}-*` (the PIA out six ways: the machine right, the
   title row's too, no chip named on a test's page, nothing but the probe writes $D301),
   `op-suite-dtres-{32k,8k}-*` (what a tape's start leaves), `op-suite-dtres-cart-*`,
   `op-suite-badchips`, `disktest.py`'s `op-suite-mach-disk-xl`; `--static`'s `static_suite_piachk` (the check before any port B write).
+
+#### The menu (menu.asm)
+
+Mike on v0.16.30's: "what about multiple fault display on menu?" The menu is the board, all 20 lines
+of it, and the only results page: the results page, the final page, `BAD CHIPS`, line 0's own words and key 8 are gone.
+It is one bank of the cartridge (`MENUBK`), and part of the 32k+ tape; the 16k system tape and the
+boot disk keep the old menu and results (`menu8.asm`) until they have the room (the board's menu needs
+about 3,200 bytes for its texts alone; they have 411 and 847 free).
+
+- **Where the results are**, page 3, so the RAM test and the long memory test leave them:
+
+| Address | Whose |
+|---|---|
+| $0340-$034F, `DTRES` | the first 16 rows of `rows.txt`, a result's number each (BANK 4 $034E, BASIC $034F, `DT_BASIC`) |
+| $0350-$0354, `DTMASK` | ZERO PAGE to BANK 3's bad bits |
+| $0356, `DT_OWN` | test 1's own find: 30 the program's CRC32 wrong, 28 not all read, 0 done |
+| $0357-$035C, `DT_T`+test | tests 2 to 7: KEYBOARD, CONSOLE, JOYSTICKS, PADDLES, SOUND, PICTURE |
+| $035D, `DTMASK`+13 | BANK 4's bad bits |
+
+  $FF is not run: the name alone, and `NOT ALL TESTED`. Tests 2 to 7 write theirs in `tend`: OK, or the
+  row's `MORE`, the general BAD, until each test takes the board itself. A test left with X, or not run for its chip, leaves $FF.
+- **`trun`** (from the RAM test): the first time every result of the tests goes to $FF and test 1 runs. `KEEP`,
+  set by the menu's 0 and by the long memory test, keeps them all and opens the menu. With no picture there is no menu:
+  the tests in order, the end's sound, and a press there starts all of it again from the RAM test.
+- **`mdraw`** is one loop over the rows (`bd_menu`, `mkrows.board()`'s): the row's result; `NONE` for a
+  400/800's BANK 4 and BASIC by `MACHINE`, run or not; `CAN'T TEST` where a chip the row needs is BAD and the row's
+  own result isn't. It counts the bad parts (two chips' or two banks' lines, `MANY FAULTS`; a row's `PART`), and
+  leaves what the end plays in `BADMASK`: the RAM banks in +8, test 1's items in +1.
+- **The verdict:** `FAULT: CARTRIDGE`, `MANY FAULTS`, `FAULT:` and the first bad line's name, `NOT ALL TESTED`, `PASS`.
+- **The keys** (`mn_lp`): `rows.txt`'s, one way of each kind. The chosen test is `MSEL`; `mhl` draws its
+  first line's name and its number inverse. 9 does nothing under 16K, and its words aren't shown there; the tape has none.
+- **The end** (`final`, past test 7, or test 7 run alone) is the same page with `msound`: the charge twice, the notice, or
+  the doom and the codes. Once, its border staying, as the page is up to read; with no picture, again and again. A press ends it and is the menu's
+  (`RPMENU` in `report.asm`). ZERO PAGE, 0, is chosen: START there runs the RAM test again.
+- **Checks:** `op-suite-menu-rows` (each row's every result, the needs, one part and several, on both machines, by the menu's code
+  alone), `-keys` (every digit, key, console key and stick), `-{good,new,pia,three}-{800,xl}` (whole runs: the page at every look
+  against `mkrows.page()`, the end's sound once), `-kept-*` (after a test, a skip, the RAM test and the long memory test), `-tape`.
 
 #### POKEY out
 
@@ -3731,8 +3771,7 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
         as before. Checks: `ov-pokeyt4` (`firstword('check_supply')`, then
         "gtia bad"), `ov-pokeyt4-noram`, `-xl` (then "bank one no ram").
         Such a round is 1.6 s longer (1.2 s with Kokoro's shorter
-        word), so `ho-ramchips-row12`, `-xl` (GTIA dead and timer 4 dead)
-        press at `T_T4OVGO`, 24.5 s.
+        word).
       - **The counts' watchdog** (T11-3). The heartbeat is timer 2, so a
         timer 4 dying alone in the middle of a count left its wait for
         good (older than this task). Each count (`skret`'s notes and gaps,
@@ -3766,8 +3805,7 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
       the verdict's screen and the RAM's, now the no-RAM round's), `pd-t4`,
       `-xl`, `pd-three`, the no-RAM cycles `NORAM800`, `NORAMXL`,
       `NORAMXE`; and the timer-4-dead hand-overs (`spk-t4dead-fault`,
-      `-xl`, `ho-t4dead`, `-xl`, `ho-t4pia`, `-xl`, `ho-ramchips-row12`,
-      `-xl`): their START at `T_GO` (17.34 s) met the first pause's words
+      `-xl`, `ho-t4dead`, `-xl`, `ho-t4pia`, `-xl`): their START at `T_GO` (17.34 s) met the first pause's words
       or the next RAM test, so it is `T_T4GO` (22.5 s, the second round's
       code) and every time after it `DT4` (5.16 s) later; `outcycle()`'s
       row-9 rule at two looks running (a turn's first frame, its screen
@@ -4261,14 +4299,12 @@ by running the probes, never by a remembered flag:
 - The RAM test's page (`ramrow.asm`) reads none of it (Mike, 2026-12-23: "The
   failures from the dead test shouldn't show up in the ram test in the
   diag suite but in the menu results!"): its rows, verdict, border and
-  sound are the RAM's alone, and so is line 0 of the menu and the results
-  page. Up to v0.16.29 it said `RAM PASSED  GTIA BAD`, counted the parts,
+  sound are the RAM's alone. Up to v0.16.29 it said `RAM PASSED  GTIA BAD`, counted the parts,
   went red and played the part's code, and line 0 said `FAIL` (ruling R57,
   superseded).
-- The chips' line (`common.asm`, `chipln`, A = the row, nothing with no
-  chip bad): row 15 of the menu, row 12 of the results page, `BAD CHIPS`
-  and from column 18 the names, a blank between. The same in every format.
-- The final (`common.asm`) takes a chip BAD in `DTRES` as a fault (the doom, red), and
+- The menu has the chips' own lines (the boot disk's and the 16k system tape's, `menu8.asm`'s `chipln`:
+  `BAD CHIPS` and the names, row 15, and row 12 of the results page).
+- The end (`menu.asm`'s `msound`; `menu8.asm`'s `final`) takes a chip BAD in `DTRES` as a fault (the doom, red), and
   the code (`report.asm`, `CHIPCK`: the system banks' library, `TEST` 8
   only) comes after bank 8,
   as a ninth bank (`RBANK` 9, one item: `ri_chip`), the first bad part's
@@ -4294,9 +4330,7 @@ by running the probes, never by a remembered flag:
   counted by `notecount()` (voice 1's: AUDC1's on-writes with AUDF1 as it is
   then, `voice1()`, ruling R54, the start of the plan's `notes()`).
   `ho-pia-a1-30-xl` also the machine and
-  `TEST 1 PASS` (piachk wrote nothing). `ho-gtiadead-final` and `-xl`:
-  measured presses on to the final: test 1's own pass tune, the results
-  page, the final a fault, `TEST` in BSS.
+  `TEST 1 PASS` (piachk wrote nothing).
   `ho-nopokey-noise-s1..6` (`BUS800`) and `ho-nopokey-xe-s1..6` (`XE3`):
   POKEY out on a random bus from just before `chipchk` (`sim.py
   --nopokeyat`, ruling R53: from power-on a random SKSTAT reads as S and
@@ -4312,9 +4346,7 @@ by running the probes, never by a remembered flag:
   collision reads decide: stage A's `R_ROMBAD` bit 2, a key at 20 s hands
   over (CONSOL reads no key), GTIA BAD; no border or speaker assertions
   (GTIA's writes are lost). `ho-t4pia` and `-xl`: two parts, POKEY and the
-  PIA. `ho-ramgtia` and `-xl`: a bank bad and GTIA dead, walked to the
-  results page; `ho-ramchips-row12` and `-xl`: banks
-  2 and 3 bad with GTIA and POKEY. `ho-none` and `-xl` (covers): `ALL
+  PIA. (On to the menu and the end: `carttest.py`'s `rm-*`, `op-suite-menu-*`.) `ho-none` and `-xl` (covers): `ALL
   PASSED` and the summary's own charge (T to T + 1.5 s). `self-poke-chip`:
   a byte of the chips' bank's font copy changed, test 1's self-check
   fails. The simulator's collisions read PF2 ($04), as both GTIA models
@@ -4353,7 +4385,7 @@ machine, the PIA and the chips' results](#the-machine-the-pia-and-the-chips-resu
   never an OS fail) and its twin with no fault, `t1-xl-30-none`;
   `t1-32k-xl-pia-a1h-8` (the 32K tape's, with the notice);
   `found-*-pia-a0` (A0 at 0 from power-on) and their `-final` twins (the
-  menu's and the results' `BAD CHIPS`, the final red), `found-16k-pia-a0`.
+  menu's line, the end red), `found-16k-pia-a0`.
 - **The long memory test** says the RAM alone: with the PIA bad an XL/XE's
   is `RAM PASSED  BANK 4 NOT CHECKED` too, the same `notdone`
   (`notdone.asm`), a 400/800's `ALL PASSED` (`mem-*-pia-a0`). `mtagain` (R) clears the results and first errors, BSS
@@ -4530,8 +4562,7 @@ its disk, the 16K system tape and the boot disk's pieces have no room for `board
   `WRONG SET` itself. BASIC's row is `DT_BASIC`, this test's alone.
 - **`DT_OWN`**, what has no row: $FF at work, 0 all done, 28 the CRC32s not all run or the count
   skipped, 30 the program's own copy bad (`FAULT: CARTRIDGE`). BAD wins. The menu's verdict needs it
-  (mkrows.py's `'OWN'`). `T1NOT` nonzero (zero page, every bank) is the yellow result and the menu's
-  `NOT ALL TESTED` (`putpass`).
+  (mkrows.py's `'OWN'`). `T1NOT` nonzero (zero page, every bank) is the yellow result.
 - **A bad PIA** stops only the slots port B switches (4-6): CAN'T TEST. The 14K is read without it; if it
   then matches no OS it is CAN'T TEST too, as which bank port B has in isn't known. Port B is a live
   port: `t1_win` reads the bits it needs at 1, writes, and reads its own bit at 0.
@@ -6181,7 +6212,7 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
   (`P_GTIA`, asked whatever the picture: its collision check, which needs
   the picture and ANTIC, can call GTIA bad while the port works, the
   simulator's `--gtiadead`, and START then still goes on:
-  `ho-gtiadead-final`, `ho-ramgtia`, `ho-ramchips-row12`), bit 2 for the
+  `carttest.py`'s `rm-gtia`, `rm-ram`), bit 2 for the
   PIA.
 - **The reads.** `inputs` (every result's `hold`, `rpkey`, `arm`,
   `waitrel`), `joyc` (fire by bit 1, the sticks by bit 2; with bits 0 and
@@ -6250,9 +6281,9 @@ since Task 19, where they have room: below):
   its page's title (`ntchk`, S from its top): no item, not counted as run
   (`tendnr`), its line `TEST n NOT TESTED` (`tline`, `putnr`),
   the notice (`tresult`'s `partial`: `HASPART` and the
-  notice's kinds, `RPNOTE`, now in every system bank). The menu and the
-  results page show the same for a test not run whose part is out (`-`
-  otherwise).
+  notice's kinds, `RPNOTE`, now in every system bank). The board's menu
+  says `CAN'T TEST` and the chip for a test whose part is out, the old menu and
+  results page `NOT TESTED` (`-` for one just not run).
   The final result counts such a test as not run (partial,
   or a fault with a chip bad).
 - **Every wait ends by an input the fault leaves (F1 per wait).** `tnoin`
