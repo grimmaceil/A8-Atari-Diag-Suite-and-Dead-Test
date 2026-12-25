@@ -249,10 +249,12 @@ def follow(hub):
 
 def build_on(hub):
     """build.py on the hub (--nodeploy: never a deploy there, whatever
-    build.py it has); its release folders and build/ (not build/suites,
+    build.py it has), with nothing of another branch's build left; its release folders and build/ (not build/suites,
     scratch or check-times) copied back here."""
     t0 = time.time()
-    got = on(hub, f"cd {hub['root']} && ATARI_SHARE={hub['share']} {hub.get('helper', 'python3')} "
+    got = on(hub, f"cd {hub['root']} && find carts cassettes disks disk-set build -type f "
+                  f"-not -path 'build/suites/*' -not -path 'build/scratch/*' -not -path 'build/check-times/*' -delete; "
+                  f"ATARI_SHARE={hub['share']} {hub.get('helper', 'python3')} "
                   f"tools/build.py --nodeploy > build/bench-build.log 2>&1; echo $?; "
                   f"tail -5 build/bench-build.log")
     out = got.stdout.decode('utf-8', 'replace').splitlines()
