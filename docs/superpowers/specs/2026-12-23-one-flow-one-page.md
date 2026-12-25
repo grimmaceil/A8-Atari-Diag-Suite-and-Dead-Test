@@ -49,6 +49,12 @@ test and menu".
    nothing to do with a CRC32, nor with a 400/800's ROMs at all.
 6. **His next cartridge** has the dead test, the menu, the RAM test and test 1 on this board. No patches to the old screens.
 
+7. **Red is for faults only,** on every screen: "Red is also a bad color to use for ram test and should only be used for
+   faults". A test at work (its border, its bars) never uses red or anything near it.
+8. **Less code.** "Consistency should reduce code because you're not doing the same thing different ways." One drawing
+   routine and one table for every screen; the extra messages go, with their code. Each task reports its lines and
+   bytes, before and after.
+
 ## The flow, for every machine and every fault
 
 1. **Detect.** Probe the PIA, POKEY, ANTIC and GTIA.
