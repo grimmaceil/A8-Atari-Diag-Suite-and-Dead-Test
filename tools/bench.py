@@ -9,6 +9,10 @@ the memory runs them, this one only builds and watches.
   python tools/bench.py --build --deploy      the same, the build number raised first (build.py
                                               --bumponly here) and the build deployed from here
                                               (build.py --deployonly) before the suites
+  python tools/bench.py [--build] --only 'op-suite-*' deadtest-static
+                                              only the checks and one-process suites these
+                                              names or patterns match (allsuites.py --only;
+                                              always the last option), logged as "part"
   python tools/bench.py --verify              allsuites.py --verify on the hub
   python tools/bench.py --attach              watch a run already going (after
                                               this machine restarted, say)
@@ -195,7 +199,7 @@ def state(hub):
     return got.stdout.decode().strip() if got.returncode == 0 else 'unreachable'
 
 
-def start(hub, cfg, verify):
+def start(hub, cfg, verify, only=()):
     """The run started on the hub, detached."""
     if state(hub) == 'running':
         sys.exit(f'a run is already going on {hub["name"]}: python tools/bench.py --attach')
@@ -212,7 +216,8 @@ def start(hub, cfg, verify):
         sys.exit(f'{hub["name"]}: its hosts file or times not written')
     env = f"ATARI_SHARE={hub['share']} PYTHONPATH={hub.get('pythonpath', '')}"
     run = (f"{env} {hub['python']} tools/allsuites.py"
-           + (' --verify' if verify else ''))
+           + (' --verify' if verify else '')
+           + (' --only ' + ' '.join(f'"{p}"' for p in only) if only else ''))   # (in sh -c's quotes)
     b = f'{root}/build'
     go = (f'cd {root} && rm -f {b}/bench-run.rc {b}/bench-run.log && '
           f'setsid nohup sh -c \'{run} > {b}/bench-run.log 2>&1; echo $? > {b}/bench-run.rc\' '
@@ -275,12 +280,20 @@ def fetch(hub):
     with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
         tar.extractall(out, filter='data')
     if (out / 'suites' / 'durations.json').exists():     # (none until a run's broker has ended)
-        shutil.copyfile(out / 'suites' / 'durations.json', simpool.DURFILE)
+        new = json.loads((out / 'suites' / 'durations.json').read_text())   # (a part's over the rest)
+        simpool.DURFILE.write_text(json.dumps(simpool.durations() | new, indent=0, sort_keys=True))
     print(f'build/suites/ copied back from {hub["name"]}')
 
 
 def main():
-    args = sys.argv[1:]
+    args, only = sys.argv[1:], []
+    if '--only' in args:
+        global SUITE
+        i = args.index('--only')
+        only, SUITE = args[i + 1:], 'part'      # (the log's: a part's length is no full run's ETA)
+        del args[i:]
+        if not only or any(re.search(r'[^\w.*?\[\]-]', p) for p in only):
+            sys.exit(__doc__)
     if [a for a in args if a not in ('--build', '--deploy', '--nodeploy', '--verify', '--attach')] \
             or ('--deploy' in args and '--build' not in args):
         sys.exit(__doc__)
@@ -322,7 +335,7 @@ def main():
             if rc:
                 print('deploy: some files NOT deployed (the number kept: some are on the share)')
             old = None
-        start(hub, cfg, '--verify' in args)
+        start(hub, cfg, '--verify' in args, only)
     except BaseException:
         if old:
             put_back(old)
