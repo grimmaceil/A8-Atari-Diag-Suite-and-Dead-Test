@@ -4593,7 +4593,7 @@ one-line script of your own can run the first command with a double-click.
 checks, of any suite, and the one-process suites that the names or patterns match, on every
 machine's slots: 236 of the dead test's checks take a little over two minutes. `--only` is always
 the last option. A pattern that matches nothing stops the run. The shared run log has it as `diag part`,
-so that its length is never a full run's ETA. `mkromid-check` needs numpy on the hub.
+so that its length is never a full run's ETA; its own ETA is a full run's, since a part can be any length. `mkromid-check` needs numpy on the hub.
 
 **The shared run log.** The A8PicoCart repo's own bench (its `tests/bench.py`) uses the same
 machines. So both write one log on the machine that starts the runs,

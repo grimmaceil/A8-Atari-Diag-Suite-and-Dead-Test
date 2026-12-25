@@ -76,6 +76,7 @@ BUILDPY = TOOLS / 'build.py'
 VERLINE = re.compile(rb"^VERSION = '[\d.]+'", re.M)
 RUNLOG = Path(os.environ.get('ATARI_BENCH_RUNLOG') or Path.home() / '.atari-bench' / 'runs.log')
 REPO, SUITE, ETA0, WAITSTEP = 'diag', 'suites', 360, 30
+ETAOF = {'part': 'suites'}      # a part may be any length: a full run's, or a long one after a short one is stale and let in on
 
 
 def _iso(t):
@@ -144,7 +145,7 @@ def run_begin(eta=None):
             told = now
         time.sleep(WAITSTEP)
     last = [e['secs'] for e in runlog() if e['ev'] == 'END' and e['repo'] == REPO
-            and e['suite'] == SUITE and e['rc'].lstrip('-').isdigit()]   # ran through: rc a number
+            and e['suite'] == ETAOF.get(SUITE, SUITE) and e['rc'].lstrip('-').isdigit()]   # ran through: rc a number
     t = time.time()
     rid = f'{int(t)}-{os.getpid()}'
     run_note(f'{_iso(t)} START {rid} {REPO} {SUITE} eta '
