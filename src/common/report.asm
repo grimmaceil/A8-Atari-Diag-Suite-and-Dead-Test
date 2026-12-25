@@ -182,7 +182,8 @@ tt_gap	SG_TT_GAP
 ; stack), so a tap inside a code's long notes and its gaps is taken: hold and rpkey take it as a
 ; press; it costs 2 lines a frame (0.8%). A key's tap POKEY latches (IRQST), read with the prompt's
 ; own keys at its next look (rdfn). Before low RAM passes: BSS alone, and what ROWCOL then holds
-; colours nothing (no screen yet). Returns via RET2.
+; colours nothing (no screen yet). With no picture (DISPOK 0: VCOUNT may never be 112) the look is
+; every 256 lines, X at 0. Returns via RET2.
 delay	sty PCY			; (putc's: none prints here)
 dl_al
 	.ifndef NOROWS
@@ -207,10 +208,17 @@ dl_nt	PAINT
 	sta WSYNC
 	dex
 	dex
-	bcs dl_nk		; (Y, C: PAINT's)
+	.ifndef NOROWS
+	bcs dl_np		; (Y, C: PAINT's)
 	cpy #112/4
+	beq dl_look
+dl_np	txa
+	ora DISPOK
+	.else			; (no row to wait for: every 256 lines)
+	txa
+	.endif
 	bne dl_nk
-	lda STACKOK
+dl_look	lda STACKOK
 	beq dl_nk
 	txa
 	pha
@@ -953,8 +961,7 @@ ho_in	ora SLATCH
 ho_sel	lsr			; bit 1: SELECT or T: the tones again
 	bcc ho_opt
 ho_tn	jsr waitrel
-	lda #1
-	sta HSEL
+	inc HSEL		; (0 since arm or rp_wait; only 0 or not is asked)
 	jmp (RET1)
 ho_opt	lsr			; bit 2: OPTION or F: the flashes
 	.ifdef S2B		; (S2B: bit 3, R, OPTION or left, where the result
@@ -1132,10 +1139,10 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 ; flow-first plan's Task 17, F4).
 ; Never for ever (ruling T9b-1, 2026-12-21, and FW-1 on it: 8 s, not the
 ; start test's 2: a person rarely holds a button that long once it has
-; acted, a stuck one is still caught): WR_N x 256 looks, counted in SLATCH
-; and AUTON (both 0 at the end anyway; each look PAINT, rdfn and this loop,
-; 2 lines with the screen off, 5.6 s, 2.8 under a text screen's DMA, 8 s;
-; no frame clock asked, and with no ANTIC WSYNC holds nothing). What
+; acted, a stuck one is still caught): WR_N x 256 turns, counted in SLATCH
+; and AUTON (both 0 at the end anyway). A turn paints two lines, and looks
+; only below the rows, so no row waits for its colour, or after 256 turns
+; with none (two frames: VCOUNT stands still). What
 ; is still down then is stuck, or its chip went after the boot's probe:
 ; only its group is read no more, named for the RAM test's row 21, with
 ; the friendly warning: wrdrop.asm, in the cartridge's system banks'
@@ -1173,13 +1180,21 @@ WRLOWU	= 1
 WRSAMP	= 1			; in the image, inset.asm: its sample again)
 	.endif
 	.ifndef NOROWS
-WR_N	= 173
+WR_N	= 216
 pnt	PAINT			; (vsync's too)
 	rts
-waitrel	jsr pnt
+waitrel	ldx #0			; X: the turns since a look (rdfn leaves it 0)
+wr_lp	jsr pnt
+	jsr pnt
+	cpy #112/4
+	bcs wr_lk
+	inx
+	bne wr_dn
+wr_lk
 	.else			; (no PAINT: about 175 cycles a look)
 WR_N	= 208
 waitrel
+wr_lp
 	.endif
 	ldx #KD_NONE
 	jsr rdfn
@@ -1192,11 +1207,11 @@ waitrel
 	and #4
 	bne wr_x
 wr_dn	inc SLATCH
-	bne waitrel
+	bne wr_lp
 	inc AUTON
 	lda AUTON
 	cmp #WR_N
-	bcc waitrel
+	bcc wr_lp
 	.ifdef WRSAMP		; the time-out: the start test's sample again,
 	lda INOK		; the names it had kept
 	and #$F8
@@ -1213,13 +1228,13 @@ wr_dn	inc SLATCH
 	.else
 	jsr wrdrop
 	.endif
-wr_x	lda #0
-	sta SLATCH
-	sta AUTON
-	sta IRQEN		; (POKEY's key latch cleared, and on: a key the
+wr_x	ldx #0
+	stx SLATCH
+	stx AUTON
+	stx IRQEN		; (POKEY's key latch cleared, and on: a key the
 	lda #$40		; press just taken latched isn't the next
 	sta IRQEN		; prompt's; arm, yesno and the menu clear it too)
-	lda #0
+	txa
 	rts
 	.if [.not .def WRSAMP] .and [.not .def WRLOWU]
 	icl '../common/wrdrop.asm'

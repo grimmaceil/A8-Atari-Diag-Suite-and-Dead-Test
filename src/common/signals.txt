@@ -265,7 +265,7 @@ colours | ![](img/color-red.png) | red | `{red.rgb}` | a fault; the beep code fo
 colours | ![](img/color-red-flash.png) | bright red flash | `{redflash.rgb}` | a fault beep (see the beep code below)
 colours | ![](img/color-orange.png) | bright orange flash | `{orange.rgb}` | the 8 Mbit dead test, at each round's start, with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down))
 colours | ![](img/color-white.png) | white flash | `{white.rgb}` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way))
-colours | ![](img/color-black.png) | black | `{black.rgb}` | the short gap between two flashes, and the moment after you answer a question
+colours | ![](img/color-black.png) | black | `{black.rgb}` | the short gap between two flashes
 colours | ![](img/color-text.png) | light grey on black | `{text.rgb}` | the text screens
 # The parts' colours and crumbs (the guide's "Colours", "The crumbs": the flow-first plan's
 # Task 3), from the part rows in [colours]

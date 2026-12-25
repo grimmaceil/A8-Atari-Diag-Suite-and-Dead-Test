@@ -3406,8 +3406,9 @@ verdicts and the colours. The pictures are in
   them), has each line's COLPF2; `scr_on` clears it. `PAINT` waits a line and gives COLPF2 the
   row's colour, inside the left margin; every wait runs it (`delay`, `vsync`, `waitrel`), so there
   is no interrupt to trust. While the CPU is busy with the RAM or a ROM, finished lines may have
-  no colour yet; a result on show always has. While a key is held `waitrel`'s own looks can leave
-  a line's first 4 scan lines in the line above's colour. `NOROWS` (the long memory test; the boot
+  no colour yet; a result on show always has. The looks at the inputs (2 to 3 lines) are made below the
+  rows, so they cost no row its colour, but for `hold`'s, ten a second: now and then up to 6 scan
+  lines of a row have the line above's colour for a frame. `NOROWS` (the long memory test; the boot
   disk's RAM8 and VIDEO pieces, no room and no coloured line yet) leaves the colour out.
 - **One working colour**: `C_WORK`, blue $84, the border from the load to the result, a question
   too. Green, red and yellow are a result's (a held key's pews have no flash in the suite; the
@@ -3419,10 +3420,11 @@ verdicts and the colours. The pictures are in
   together, read as its notes say, against `page()`), `op-rows-asm` (the dead test's banks').
   The drawing's: `op-suite-text` (`board.asm` run: every screen's text and row colours),
   `op-suite-rows` (`PAINT`'s colour on every row of the picture, in `delay` and the other waits),
-  `op-suite-tones` (each tone and gap as long as before), `op-suite-colours` (static: no image
-  outside test 7 writes hues 2 to 5 but as a fault), `op-suite-work*` (the border in a run of each
-  format, and `sim.py --ramlog LO-HI`'s list of what wrote `ROWCOL`), `op-suite-held` (a stuck
-  START: three pews, no orange). `suitestart()` starts the cartridge in its suite with no dead test.
+  `op-suite-tones` (each tone and gap as long as before, `WAITMS`, a tap with no picture, `waitrel`'s
+  time-out), `op-suite-colours` (static: no load of a hue 2 to 5 right before a colour's store, outside
+  test 7, but a fault's), `op-suite-work*` (the border in a run of each format to its last screen, and
+  `sim.py --ramlog LO-HI`'s list of what wrote `ROWCOL`); `wr-stuck-*` and `wr-held-*` a stuck
+  input's three pews with no orange. `suitestart()` starts the cartridge in its suite with no dead test.
 
 #### POKEY out
 
@@ -5458,7 +5460,8 @@ image reads by `rdfn` since; that source went with Task 8's fix round).
   between, the "hello"'s pause in four looks; a fault's first red second is
   `hold` where it was `WAITMS 1000`. `delay` (every tone, gap and WAITMS)
   calls rdfn with `KD_NONE` (0) once a frame, at VCOUNT 112 (below the board's
-  rows), once STACKOK, ORed into `SLATCH`: the console keys' and the sticks'
+  rows; with no picture, `DISPOK` 0, every 256 lines too: VCOUNT may stand still),
+  once STACKOK, ORed into `SLATCH`: the console keys' and the sticks'
   bits are every prompt's, so a tap anywhere in a code is taken at the next
   look (about 2 lines a frame: +0.8% on every suite tone and gap,
   inside the checks' 2 frames; `op-suite-tones` holds their lengths); its old START-only latch every 8 lines is
@@ -6078,9 +6081,10 @@ FR-1 to FR-4 in the plan's ledger):
   the sticks' directions (`JPREV`: of the ports it reads) and every key
   are up, as before, but counts its looks in `SLATCH` and `AUTON` (both 0
   at its end anyway; so `AUTON` is cleared in every image now, not
-  `RPAUTO`'s alone): `WR_N` (173) x 256 looks, each with a `PAINT` (the board's, below), 2 lines
-  with the screen off (5.6 s), 2.8 under a text screen's DMA (8 s); no frame
-  clock. (`NOROWS`: 208 looks of about 175 cycles, no `WSYNC`.) (The
+  `RPAUTO`'s alone): `WR_N` (216) x 256 turns: each two `PAINT`s (the board's, below), and a look
+  only below the rows, or after 256 turns with none (VCOUNT stands still). 8.2 s under
+  a text screen, 7.4 s with it off, 7 to 10.6 s with no ANTIC, by what the bus reads (measured on the simulator's
+  cycles). (`NOROWS`: 208 looks of about 175 cycles, no `WSYNC`.) (The
   wave's first form was 2 s, as the start test's wait, T2b-3, which stays:
   too short for a hand that lingers.) It waits on a stick now (it didn't:
   a direction counts once), so a go-on by the stick comes at its release,
@@ -6130,7 +6134,7 @@ FR-1 to FR-4 in the plan's ledger):
   (`NT7`); a tape's or disk's `held` reads no dead-test hand-off (`ROM`
   only: `INSTAT`'s bits 4 and 5, the `CONSOLE` name); the system tapes'
   start test doesn't sample fire (`NOFIRES`, below).
-  `wr-stuck-start`, `-key`, `-stick` (stuck from 40 s, at the RAM summary:
+  `wr-stuck-start`, `-key`, `-stick` (no dead test before; stuck from 18 s, at the RAM summary:
   bank 0's stub; BASE: the wait for good, the stick going on undropped),
   `wr-stuck-start-t1` (bank 1's own), `wr-held-3s` (held 3 s and let go:
   nothing dropped, no warning), `wr-held-9s` (SELECT: dropped, warned,
