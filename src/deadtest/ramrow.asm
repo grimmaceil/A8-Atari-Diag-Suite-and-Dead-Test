@@ -68,8 +68,15 @@ SOUT	= $80			; (no store: bit 7)
 	beq :2
 .endm
 
-; WROTE pass: every page is written: on to the row's own reading.
+; WROTE pass: every page is written: on to the row's own reading, 8 ms later: stage B's
+; writes had ANTIC's share with them (1,100 cycles a frame), these don't. (V kept.)
 .macro WROTE
+	lda #$80		; (X 0)
+wr_1	nop
+	dex
+	bne wr_1
+	lsr
+	bne wr_1
 	.if FIND=0
 	cpy #RQ_ZP
 	bne *+5

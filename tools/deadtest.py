@@ -6460,15 +6460,15 @@ def op_ram_mask(screens, events, out):
 
 def op_ram_cell(screens, events, out):
     """Every byte of a row is read twice (page $3F's first, the 8K probe's, three times more),
-    at least 0.155 s after it was written, over a test that writes every page; one bad cell at
-    either end of it is found by its bit."""
+    at least 300,000 cycles (0.17 s: stage B's, ANTIC's share in it) after it was written,
+    over a test that writes every page; one bad cell at either end is found by its bit."""
     miss = []
     for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
         r = RamRun(3).run(3 * i)
         if r.end != op_ram_end(i, 'OK', 3) or r.wrote != set(range(0xA0)):
             miss.append(f'{row}: {r.end}, {len(r.wrote)} pages written')
         odd = [f'${a:04X}' for a in range(0xA000) if a != 0x3F00
-               and [c > 0.155 * 1789772 for c in r.seen.get(a, [])] != [True] * 2 * (lo <= a < hi)]
+               and [c > 300000 for c in r.seen.get(a, [])] != [True] * 2 * (lo <= a < hi)]
         miss += [f'{row}: {len(odd)} bytes not read twice, late enough: {odd[:3]}'] * bool(odd)
         print(f'{row}: {r.mpu.processorCycles / 1789772:.2f} s')
         for bad, bit in ((lo, 6), (hi - 1, 0)):
@@ -6562,7 +6562,7 @@ def op_press(n, at, screens, events, out):
 # between the passes, with the speaker's first.
 CHECKS.update({f'op-rowkey-{x}': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--kb', f'21:{t}:0.3'],
                                   [op_rows('XL/XE', OPGOOD['xl'], {'PIA': cut}), ('fn', 12, functools.partial(op_press, n, t))])
-               for x, n, t, cut in (('tv1', 0, 3.35, 1), ('tv2', 1, 3.9, 2), ('between', 1.5, 4.24175, 3),
+               for x, n, t, cut in (('tv1', 0, 3.35, 1), ('tv2', 1, 3.9, 2), ('between', 1.5, 4.24184, 3),
                                     ('spk1', 2, 4.5, 3), ('spk2', 3, 5.0, 4))})
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
@@ -7461,7 +7461,8 @@ def static_pia_writes(table):
     out's RAM line: the POKEY-out plan's Task P2; spk_k's, each beep
     before the sticks: Task 13),
     SPKBK2 (before stage A's sample of stick 1, s2_hd: Task 14; at the next
-    round's door, s2_dr; and before a phrase's speaker's pass, sw_p), the PIA row's bank (its check: row.asm), the console bank (its
+    round's door, s2_dr; and before a phrase's speaker's pass, sw_p), the PIA row's bank (its check: row.asm), the RAM rows' test
+    (bank 2 on an XL/XE: ramrow.asm), the console bank (its
     routing: Task 8; twice since Task 11, the round's start with POKEY's
     probes failed taking its own way, cb_pk, the results page), and, in
     framemac.asm's OVERVOLT (over-voltage's fresh
@@ -7481,9 +7482,10 @@ def static_pia_writes(table):
     bad, seen, pfb, pfn = [], {}, [], {}
     syms = ridsyms()
     pia_row = syms['ROWB']
-    # (the rows with the PIA's probe: its own, and an XL/XE's OS and SELF-TEST, port B's)
+    # (the rows with the PIA's probe: its own, and an XL/XE's OS and SELF-TEST, port B's;
+    # and the RAM rows' test, for an XL/XE's bank 2: ramrow.asm's rj_p)
     prows = [f'dead{pia_row + i}' for i, r in enumerate(mkrows.table()['rows'])
-             if r['sym'] in ('PIA', 'XOS', 'SELF')]
+             if r['sym'] in ('PIA', 'XOS', 'SELF')] + [f"dead{syms['RAMBK'] + s}" for s in range(4)]
     want_pf = {f'dead{b}' for b in (DEADBK, SHOWBK, syms.get('SPKBK'), syms.get('SPKBK2'),
                                     syms.get('CONBK'))} | set(prows)
     for stem in dead_stems():
@@ -7544,7 +7546,7 @@ def static_pia_writes(table):
                    f"the show bank (the kernel's OVERVOLT, spk_n, tick's sticks: Task 13), "
                    f"three times in the "
                    f"console bank (the routing, the verdict's OVERVOLT, and the results "
-                   f"page's way, cb_pk: the flow-first plan's Task 11), once in the PIA's, the OS's and SELF-TEST's rows")
+                   f"page's way, cb_pk: the flow-first plan's Task 11), once in the PIA's, the OS's and SELF-TEST's rows and the RAM rows' test")
     print(f'every PIA write in the dead banks at a site the PIA write table lists '
           f'({", ".join(f"{k} {v}" for k, v in sorted(seen.items()))}); P_PIAF in '
           f'{len(pfb)} banks, its test values $00 and $04 alone and its put-back: '

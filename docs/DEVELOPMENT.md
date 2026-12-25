@@ -3296,7 +3296,7 @@ last comes back at phase 2, `ph_2`).
   patterns: byte x of page p gets x EOR p, all 160 pages rising, then its
   complement, falling; after each the row's own pages are read, each byte's
   wrong bits into S (`ORA r_id,X`: no RAM). Every read is paced to stage B's
-  time after its write (`PACE`), so what fades still shows. 0.71 s a row (screen off), the
+  time after its write (`PACE`), so what fades still shows. 0.73 s a row (screen off), the
   same for each. One bank for each store the results can be in: that one never
   writes nor reads the store's 2K ($0400, $4000, $8000). The fifth finds the
   store (`RFIND`): S = 0, 1, 2 for the first bank that passes, $80 for none;
