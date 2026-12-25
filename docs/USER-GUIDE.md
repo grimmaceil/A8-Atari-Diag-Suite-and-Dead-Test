@@ -80,8 +80,8 @@ fails it as stuck.
 
 **Let go of a key once it has acted.** After a press is taken the
 diagnostic waits for the key, console key or stick to be let go before it
-shows the next screen. It waits about eight seconds at most (seven
-with the screen off, up to eleven with ANTIC out; since v0.16.29; before, for ever, so a key
+shows the next screen. It waits about eight or nine seconds at most (six
+with ANTIC out; since v0.16.29; before, for ever, so a key
 that stuck, or a chip that died, in the middle of a run stopped
 everything). An input still down then is taken for stuck: you get the
 same friendly warning as at the start (three "pew" beeps, the border

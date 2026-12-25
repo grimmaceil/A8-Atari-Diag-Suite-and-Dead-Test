@@ -162,7 +162,7 @@ tnextv	ldx TIDX
 ; vsync: wait for the end of the picture, VCOUNT 112, once a frame, and give the rows their colour on
 ; the way (PAINT). Out of the last frame's end first, then to this one's; what follows has the 38
 ; lines (PAL: 88) to there and the 32 above row 0 before a row can miss its colour. Each side
-; counted, 256 tries (510 lines, 256 at least: a PAL frame is 312, its picture's end at 224), then on,
+; counted, 256 tries (510 lines, below's 256: a PAL frame is 312, its picture's end at 224), then on,
 ; with NOCLK set: the frame clock is missing (ANTIC's
 ; VCOUNT stuck, or never reaching 112). From then every frame is one the
 ; CPU counts (vs_cpu, about 30,900 cycles: an NTSC frame is 29,868, 262
@@ -187,16 +187,8 @@ vs_1	lda VCOUNT
 	dex
 	bne vs_1
 	beq vs_nc
-vs_t	ldx #0			; to this one's: 256 tries
-	.ifndef NOROWS
-vs_2	jsr pnt
-	.else
-vs_2	PAINT
-	.endif
-	cpy #112/4
+vs_t	jsr below		; to this one's
 	bcs vs_x
-	dex
-	bne vs_2
 vs_nc	lda #1			; a side ran out: no frame clock
 	sta NOCLK
 vs_x	pla

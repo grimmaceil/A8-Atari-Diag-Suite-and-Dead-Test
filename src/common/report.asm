@@ -924,9 +924,10 @@ s_cartln dta d'CARTRIDGE IN: $A000-$BFFF NOT TESTED',$FF
 hold
 ho_lp	lda HOLDC
 	sta COLBK
-	WAITMS 100
-	lda STACKOK
+	WAITMS 98		; (a little short of six frames, PAL five: below
+	lda STACKOK		; makes it whole)
 	beq ho_n
+	jsr below
 	jsr inputs
 	ldx HARMED
 	bne ho_in
@@ -1117,6 +1118,18 @@ rf_k3	.byte $FF, $28, $FF, $FF, $16	; the test again; it has no skip)
 rf_k3	.byte $FF, $3E, $FF, $FF, $16
 	.endif
 
+; below: to below the rows (VCOUNT 112), giving them their colour on the way: a look at the inputs
+; there costs no row its own. At once if there already. C set: there. C clear: 256 lines and never
+; there, ANTIC's VCOUNT stands still. X: 255 less the lines but one. Uses A, Y. (hold, waitrel, vsync.)
+below	ldx #0
+be_lp	dex
+	PAINT
+	cpy #112/4
+	bcs be_x
+	txa
+	bne be_lp
+be_x	rts
+
 ; waitrel: wait until every control is released: rdfn's console keys and
 ; sticks (INB; JPREV: a direction of a port it reads, down now), and any
 ; key (the next prompt's may be another). (Whatever was pressed, someone
@@ -1125,10 +1138,9 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 ; flow-first plan's Task 17, F4).
 ; Never for ever (ruling T9b-1, 2026-12-21, and FW-1 on it: 8 s, not the
 ; start test's 2: a person rarely holds a button that long once it has
-; acted, a stuck one is still caught): WR_N x 256 turns, counted in SLATCH
-; and AUTON (both 0 at the end anyway). A turn paints two lines, and looks
-; only below the rows, so no row waits for its colour, or after 256 turns
-; with none (two frames: VCOUNT stands still). What
+; acted, a stuck one is still caught): WR_N x 256 pairs of lines, counted in SLATCH
+; and AUTON (both 0 at the end anyway), a look only below the rows
+; (below), so no row waits for its colour. What
 ; is still down then is stuck, or its chip went after the boot's probe:
 ; only its group is read no more, named for the RAM test's row 21, with
 ; the friendly warning: wrdrop.asm, in the cartridge's system banks'
@@ -1165,24 +1177,17 @@ WRLOWU	= 1
 	.elseif .not .def ROM	; (a one-part tape, a long test: the start test is
 WRSAMP	= 1			; in the image, inset.asm: its sample again)
 	.endif
-	.ifndef NOROWS
-WR_N	= 216
-pnt	PAINT			; (vsync's too)
-	rts
-waitrel	ldx #0			; X: the turns since a look (rdfn leaves it 0)
-wr_lp	jsr pnt
-	jsr pnt
-	cpy #112/4
-	bcs wr_lk
-	inx
-	bne wr_dn
-wr_lk
-	.else			; (no PAINT: about 175 cycles a look)
-WR_N	= 208
-waitrel
-wr_lp
-	.endif
-	ldx #KD_NONE
+WR_N	= 232
+waitrel	jsr below
+	txa			; the count: half its lines, 1 for a look alone
+	lsr
+	eor #$7F
+	sec
+	adc SLATCH
+	sta SLATCH
+	bcc wr_lk
+	inc AUTON
+wr_lk	ldx #KD_NONE
 	jsr rdfn
 	ora JPREV
 	bne wr_dn
@@ -1192,12 +1197,9 @@ wr_lp
 	lda SKSTAT
 	and #4
 	bne wr_x
-wr_dn	inc SLATCH
-	bne wr_lp
-	inc AUTON
-	lda AUTON
+wr_dn	lda AUTON
 	cmp #WR_N
-	bcc wr_lp
+	bcc waitrel
 	.ifdef WRSAMP		; the time-out: the start test's sample again,
 	lda INOK		; the names it had kept
 	and #$F8

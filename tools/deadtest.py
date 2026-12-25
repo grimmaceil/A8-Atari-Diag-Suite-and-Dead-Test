@@ -6815,9 +6815,10 @@ def op_suite_text(screens, events, out):
 
 def op_suite_rows(screens, events, out):
     """The colours on the picture: the menu's 24 lines, each row OK, neither and BAD in turn, in
-    each wait of the suite (delay, vsync, waitrel with START held), the 6502 with ANTIC's cycles: the
-    background of every scan line of every row is its result's, black where none: every look at the
-    keys comes below the rows. (Not hold's own, ten a second: up to 6 lines of one row for a frame, now and then.)"""
+    each wait of the suite (delay, vsync, waitrel with START held, hold: a result left alone for 6 s), the 6502
+    with ANTIC's cycles: the background of every scan line of every row is its result's, black where none:
+    every look at the keys comes below the rows. (Not rpkey's, one after each tone of a code.) hold's tenth of a second is
+    six frames."""
     miss = []
     for machine, bank in (('400/800', 'sysa'), ('XL/XE', 'sysb')):
         for turn in range(3):
@@ -6830,12 +6831,18 @@ def op_suite_rows(screens, events, out):
                     res[x['sym']] = kinds[(i + turn) % 3][0]
             _, cols = r.draw('MENU', res)
             r.put(INOK=7)
-            for wait in ('DELAY', 'VSYNC', 'WAITREL'):
+            for wait in ('DELAY', 'VSYNC', 'WAITREL', 'HOLD'):
                 r.log.clear()
                 r.hw.presses = [(0, 1 << 40, 'CON', 1)] if wait == 'WAITREL' else []
                 first = r.antic.lines
                 if wait == 'DELAY':
                     r.call(wait, vec='RET2', y=6)
+                elif wait == 'HOLD':
+                    r.put(RCNT=60, HARMED=1, SLATCH=0)
+                    r.hw.active = lambda k: []
+                    r.call(wait, vec='RET1')
+                    n = (r.antic.lines - first) / 262
+                    miss += [f'{machine} {turn} HOLD: {n:.1f} frames, not 360'] * (abs(n - 360) > 2)
                 elif wait == 'VSYNC':
                     for _ in range(6):
                         r.call(wait)
@@ -6859,9 +6866,10 @@ def op_suite_rows(screens, events, out):
 def op_suite_tones(screens, events, out):
     """delay keeps the tones' lengths: a long, a short and the lowest kind of bank 0's and 1's table, the text screen on and
     off, its note and its quiet within 1% and 3 lines of their 256-line units, the speaker a flip
-    each 8 lines. The waits in milliseconds (WAITMS): hold's 20 tenths of a second, test 2's click 30 ms.
+    each 8 lines. The waits in milliseconds (WAITMS): hold's 20 tenths of a second before low RAM passes (98 ms each; after, six
+    frames: op-suite-rows), test 2's click 30 ms.
     A tap in a note with no picture, ANTIC's VCOUNT standing still: kept (SLATCH). waitrel's
-    time-out: 7 to 11 s, with the text screen and, by the CPU's cycles, with no ANTIC; and with nothing
+    time-out: 6 to 11 s, with the text screen and, by the CPU's cycles, with no ANTIC; and with nothing
     held it ends within 0.1 s and drops nothing, VCOUNT stuck in the middle of a run too."""
     miss = []
     for img in ('ram', 'sysa'):
@@ -6882,7 +6890,7 @@ def op_suite_tones(screens, events, out):
                         miss.append(f'{img} dma {dma} kind {k}: its {what} {got} lines, not {lines}')
                 if abs(flips - 32 * n) > n + 2:
                     miss.append(f'{img} dma {dma} kind {k}: {flips} flips, not {32 * n}')
-    for img, name, ms, kw in (('sysa', 'HOLD', 2000, dict(vec='RET1')), ('syskb', 'CLICK', 30, {})):
+    for img, name, ms, kw in (('sysa', 'HOLD', 1960, dict(vec='RET1')), ('syskb', 'CLICK', 30, {})):
         r = SuiteRun('400/800', None, img, True)
         r.put(STACKOK=0, RCNT=20)
         a = r.antic.lines
@@ -6927,13 +6935,14 @@ def op_suite_tones(screens, events, out):
                 at = lambda r=r: r.antic.lines
             else:
                 r = still(200)
+                r.hw.noantic = True             # (WSYNC holds nothing)
                 at = lambda r=r: r.mpu.processorCycles
             r.put(AUTON=n - k)
             a = at()
             r.call('WAITREL')
             t.append(at() - a)
         s = (t[1] - t[0]) / 4 * n / unit
-        miss += [f'waitrel, {what}: {s:.1f} s, not 7 to 11'] * (not 7 <= s <= 11)
+        miss += [f'waitrel, {what}: {s:.1f} s, not 6 to 11'] * (not 6 <= s <= 11)
     return miss[:20]
 
 
@@ -6977,7 +6986,7 @@ def op_suite_page(machine, screens, events, out):
     miss, n = [], 0
     for t, sc in screens.items():
         rows = [ln for ln in sc.splitlines() if re.match(r'[ \d]\d\|', ln)]
-        if not rows or not re.match(r' 0\|#.{29}', rows[0]):
+        if not rows or not re.match(r' 0\|#[^A-Z ~]{29}', rows[0]):
             continue                    # (the dead test, no screen, a page being drawn, test 7's own pictures)
         n += 1
         if rows[0][3:].ljust(40, '#')[31:].strip('#') != machine.lower():

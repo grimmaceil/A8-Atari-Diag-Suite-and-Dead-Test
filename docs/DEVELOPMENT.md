@@ -3405,8 +3405,8 @@ verdicts and the colours. The pictures are in
   row's colour, inside the left margin; every wait runs it (`delay`, `vsync`, `waitrel`), so there
   is no interrupt to trust. While the CPU is busy with the RAM or a ROM, finished lines may have
   no colour yet; a result on show always has. The looks at the inputs (2 to 3 lines) are made below the
-  rows, so they cost no row its colour, but for `hold`'s, ten a second: now and then up to 6 scan
-  lines of a row have the line above's colour for a frame. `NOROWS` (the long memory test; the boot
+  rows (`below`, for `hold`, `waitrel` and `vsync`; `delay` has its own), so they cost no row its colour, but
+  for `rpkey`'s, one after each tone of a code. `NOROWS` (the long memory test; the boot
   disk's RAM8 and VIDEO pieces, no room and no coloured line yet) leaves the colour out.
 - **One working colour**: `C_WORK`, blue $84, the border from the load to the result, a question
   too. Green, red and yellow are a result's (a held key's pews have no flash in the suite; the
@@ -5974,10 +5974,10 @@ FR-1 to FR-4 in the plan's ledger):
   the sticks' directions (`JPREV`: of the ports it reads) and every key
   are up, as before, but counts its looks in `SLATCH` and `AUTON` (both 0
   at its end anyway; so `AUTON` is cleared in every image now, not
-  `RPAUTO`'s alone): `WR_N` (216) x 256 turns: each two `PAINT`s (the board's, below), and a look
-  only below the rows, or after 256 turns with none (VCOUNT stands still). 8.2 s under
-  a text screen, 7.4 s with it off, 7 to 10.6 s with no ANTIC, by what the bus reads (measured on the simulator's
-  cycles). (`NOROWS`: 208 looks of about 175 cycles, no `WSYNC`.) (The
+  `RPAUTO`'s alone): `WR_N` (232) x 256 pairs of lines, a look
+  only below the rows (`below`), or after 256 lines with none (VCOUNT stands still). 8.7 s under
+  a text screen, 7.7 s with it off, 6.1 to 6.5 s with no ANTIC, by what the bus reads (measured on the simulator's
+  cycles, bank 1, NTSC). (The
   wave's first form was 2 s, as the start test's wait, T2b-3, which stays:
   too short for a hand that lingers.) It waits on a stick now (it didn't:
   a direction counts once), so a go-on by the stick comes at its release,
