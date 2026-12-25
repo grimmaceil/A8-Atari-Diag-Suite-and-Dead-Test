@@ -17,6 +17,50 @@ outrank anything below that says otherwise):
    on the console speaker; with none, "dead test pass" alone.
 3. The fault core gets a second Chip line with the same options (the core's repo, task C2).
 
+## Mike's rules after v0.16.30 (2026-12-24): they outrank everything else here
+
+"Make every chip and feature have a position pass or fail and stop moving shit around on every screen, make one consistent
+layout"; "hilght pass items in green and failed in red"; "It does not need to say bad chips on any test screens, just dead
+test and menu".
+
+1. **One board, 24 lines, on every screen.** A part has one line, the same on the dead test, the menu and its own test's
+   screen, on every machine, good or bad:
+
+   | Line | What | Line | What |
+   |---|---|---|---|
+   | 0 | title, machine | 12 | GTIA |
+   | 1 | verdict | 13 | POKEY |
+   | 2 | PIA | 14 | BANK 4 (and the 130XE's banks) |
+   | 3 | ZERO PAGE | 15 | BASIC (the XEGS's game) |
+   | 4 | STACK | 16 | KEYBOARD |
+   | 5-7 | BANK 1, 2, 3 | 17 | CONSOLE |
+   | 8-10 | OS $D800, $E000, $F000; or OS, SELF-TEST, blank | 18 | JOYSTICKS |
+   | 11 | ANTIC | 19 | PADDLES |
+   | 22-23 | keys | 20, 21 | SOUND, PICTURE |
+
+   The dead test shows lines 2-13. The menu shows them all, so several faults are several red lines. A test's screen
+   shows only its own lines, where they always are; what it draws besides (the keyboard, the colours) goes in the lines
+   that are free.
+2. **Colour:** OK green, BAD red, the whole line; not run yet, NONE and CAN'T TEST neither.
+3. **A chip's fault is named on the dead test and the menu only.** A test's screen says its own result. What it can't do
+   without a bad chip reads CAN'T TEST, with no chip named there; the menu's red line says why.
+4. **RAM is spoken in the fault round,** pass or fail, like every other row.
+5. **Test 1 reads the ROMs whatever the PIA does.** A match is OK. The PIA only switches an XL/XE's ROMs in and out; it has
+   nothing to do with a CRC32, nor with a 400/800's ROMs at all.
+6. **His next cartridge** has the dead test, the menu, the RAM test and test 1 on this board. No patches to the old screens.
+
+7. **Red is for faults only,** on every screen: "Red is also a bad color to use for ram test and should only be used for
+   faults". A test at work (its border, its bars) never uses red or anything near it.
+8. **Less code.** "Consistency should reduce code because you're not doing the same thing different ways." One drawing
+   routine and one table for every screen; the extra messages go, with their code. Each task reports its lines and
+   bytes, before and after.
+
+9. **One working colour,** dark blue ($84), for every border while a test runs or waits (Mike: "yes just reserve red for
+   errors"). It replaces the colour for each part.
+10. **The CRC32 needs good RAM, nothing else.** With a RAM bank really bad, the CRC32 lines read CAN'T TEST, and so do BASIC
+   and the XEGS's game, which only test 1 reads. The OS and SELF-TEST lines keep the dead test's result: it read them with
+   no RAM. A bad PIA is no reason to skip a ROM that can be read.
+
 ## The flow, for every machine and every fault
 
 1. **Detect.** Probe the PIA, POKEY, ANTIC and GTIA.
