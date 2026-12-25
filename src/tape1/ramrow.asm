@@ -23,7 +23,7 @@ ramstart lda #BS_RAM
 	ldx #2
 
 ; ramrow: what the dead test, or this test before, found in a row is never made better: BAD stays, with its bits, and
-; new ones are added; CAN'T TEST stays till the row is BAD. The bits go back to BADMASK too, for
+; new ones are added; CAN'T TEST stays till the row is BAD; an OK stays where this test has no RAM to test. The bits go back to BADMASK too, for
 ; the code (report). Uses A, X, Y, MTMP and bline's.
 ramrow	lda #0			; its bad bits, and Y its result with none
 	tay
@@ -60,10 +60,10 @@ rr_m	sta MTMP
 	lda DTRES,x
 	bmi rr_n		; ($FF: none yet)
 	cmp #RS_CANT
-	bcc rr_n
+	bcc rr_q
 	cmp #RS_BAD
 	bcs rr_o
-	tay
+rr_k2	tay
 rr_n	lda MTMP
 	beq rr_s
 	cpx #4			; bank 2 bad on an XL/XE with a bad PIA: that puts the self-test's
@@ -75,6 +75,9 @@ rr_n	lda MTMP
 	lda #0
 	sta BADMASK+2
 	beq rr_s
+rr_q	cpy #RS_NONE		; OK by the dead test and not found here (above a bank with no RAM, where this
+	beq rr_k2		; test's RAM ends): its OK stays, as the menu and the dead test's page have it
+	bne rr_n		; (always)
 rr_o	lda DTMASK-1,x		; BAD already: its bits stay
 	ldy MTMP
 	bne rr_p
