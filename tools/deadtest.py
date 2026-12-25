@@ -6745,7 +6745,7 @@ def dtres(**kw):
     rows = {r['sym']: r for r in mkrows.table()['rows']}
     b = bytearray(16)
     for k, v in kw.items():
-        b[list(OPROWS).index(k)] = v if isinstance(v, int) else rows[k]['results'][v][0]
+        b[14 if k == 'B4' else list(OPROWS).index(k)] = v if isinstance(v, int) else rows[k]['results'][v][0]
     return b.hex()
 
 
@@ -7279,14 +7279,51 @@ def op_suite_menukeys(screens, events, out):
         left = [bytes(r.hw.ram[a:b]).hex() for a, b in ((0x356, 0x35D), (r.lab['KEEP'], r.lab['KEEP'] + 1), (r.lab['MMODE'], r.lab['MMODE'] + 1))]
         want = (bank[1], ['ff' * 7, '00', '01']) if dark else (None, ['00' * 7, '00', '00'])
         miss += [f'the RAM test again, no picture {dark}: {got} {left}, not {want}'] * ((got, left) != want)
+    # no picture: whatever is pressed at the end, everything runs again
+    for kind, v in (('CON', 1), ('CON', 2), ('CON', 4), ('KB', 0x2D), ('KB', 0x1A), ('JOY', 2)):
+        r = MenuRun('XL/XE', DISPOK=0)
+        r.go('FINAL')
+        r.hw.presses = [(r.hw.line + 5000, r.hw.line + 8000, kind, v)]
+        got, t = None, r.hw.line + 14000
+        while r.hw.line < t and got in (None, True):
+            got = r.go()
+        got = got, r.hw.ram[r.lab['MSEL']], r.hw.ram[r.lab['KEEP']]
+        miss += [f'no picture, the end, {kind} ${v:02X}: {got}, not the RAM test'] * (got[0] in (None, True) or (got[0][0], *got[1:]) != (0, 0, 1))
+    return miss[:16]
+
+
+# (each test's items in order, as its file's head has them)
+ITEMS = {2: ('syskb', 'KEYBOARD', 'STUCK UNSEEN'), 3: ('sysb', 'CONSOLE', 'START SELECT OPTION SPEAKER'), 4: ('sysb', 'JOYSTICKS', 'PORT1 PORT2 PORT3 PORT4'),
+         5: ('sysb', 'PADDLES', 'PAD1 PAD2 PAD3 PAD4 PAD5 PAD6 PAD7 PAD8'),
+         6: ('sysb', 'SOUND', 'TIMER1 RANDOM VOICE1 VOICE2 VOICE3 VOICE4 HELLO TIMER4'), 7: ('sysc', 'PICTURE', 'COLORS MODES')}
+
+
+def op_suite_menuitems(screens, events, out):
+    """tend, in each test's bank: the result it leaves for no item, each one alone, two; test 6's with POKEY's row BAD (none
+    left) and not run (as good)."""
+    miss = []
+    for n, (img, sym, items) in ITEMS.items():
+        res = mkrows.row(sym)['results']
+        runs = [(0, 'OK', 0), (3, 'MORE', 0)] + [(1 << i, k, 0) for i, k in enumerate(items.split())]
+        runs += [(1, None, mkrows.BAD), (1, 'TIMER1', DTNEW), (0, 'OK', DTNEW)] * (n == 6)
+        for mask, want, pokey in runs:
+            r = SuiteRun('XL/XE', None, img)
+            m, ram = r.mpu, r.hw.ram
+            ram[0x355 + n], ram[0x34D], ram[r.lab['BADMASK'] + n] = 0xAA, pokey, mask
+            r.put(TEST=n)
+            m.pc, m.sp = r.lab['TEND'], 0xFF
+            while m.pc != r.lab['TRESULT']:
+                m.step()
+            want = res[want][0] if want else 0xAA
+            miss += [f'test {n}, items ${mask:02X}, POKEY {pokey}: {ram[0x355 + n]}, not {want}'] * (ram[0x355 + n] != want)
     return miss[:16]
 
 
 def op_suite_menus(machine, runs, last, own, screens, events, out):
     """The menu each time it shows, half a second after it came: runs in order, [(results, the chosen name's letters)], letter for
-    letter but own's, {line: text}. last: None, or the end's: its border, and the notes (POKEY out: the speaker's) from the last menu's start on, once
+    letter but own's, {line: text}; all but the end's quiet, the border black. last: None, or the end's: its border, and the notes (POKEY out: the speaker's) from the last menu's start on, once
     (no more in the 20 s the run goes on, at least)."""
-    miss, up, seen, t0 = [], None, [], 0
+    miss, up, seen, t0, at = [], None, [], 0, {}
     for t, sc in sorted(screens.items()):
         rows = {int(m[1]): m[2] for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
         miss += [f'{t} s: an old page: {rows.get(0)!r}'] * bool(re.match('#(menu|results)#', rows.get(0, '')))
@@ -7294,6 +7331,7 @@ def op_suite_menus(machine, runs, last, own, screens, events, out):
             up = None
             continue
         up = t if up is None else up
+        at[up] = t
         if t - up >= .5:
             p = [re.sub('(START/)[]~]=', r'\1>=', rows.get(n, '')) for n in range(24)]
             sel = ''.join(c for r in p for c in r if c.islower() or c == '#').replace('#', ' ').upper()
@@ -7310,6 +7348,9 @@ def op_suite_menus(machine, runs, last, own, screens, events, out):
         miss += [f'menu {i + 1}, {t} s, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, want)) if g != w]
         miss += [f'menu {i + 1}, {t} s: {got!r} chosen, not {sel!r}'] * (got != sel)
     miss += [f'a menu more: {t} s, {p[1]!r}' for t, p, *_ in seen[len(runs):][:1]]
+    for t, end in at.items():
+        col = [v for ln, r, v in events if r == 0xD01A and ln <= end * LPS][-1:]
+        miss += [f'the menu at {t} s: the border ${col[0]:02X}, a sound before the end'] * (col != [0] and not (last and t == t0))
     if last and seen:
         col, want = last
         end = max(screens)
@@ -7344,7 +7385,19 @@ def op_suite_menu_checks():
         nopia = {k: v for k, v in OPNOPIA.items() if xl or k in CHOICE}
         three = {**good, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, **nopia, **OPNOPOKEY, 'OWN': 'CANT'} | ({'BASIC': 'CANT2'} if xl else {})
         cant = {'PIA': 'GONE'} | ({'SELF': 'CANT'} if xl else {})
-        for k, res, given, mask, opt, last in (
+        t1bad = lambda i: (0x34, sig_items(30, [dict(i=i)]))
+        gtia = dict(CONSOLE='CANT', JOYSTICKS='CANT2', SOUND='CANT2', PICTURE='CANT2')
+        for k, res, given, mask, opt, last in ((
+                # the verdict's other kinds: not all tested (the RAM test skipped); test 1's items, an OS chip's, BASIC's, the cartridge's own; two banks;
+                # a chip the dead test called good, bad since: its code; one item of two tests, the first's name
+                ('notall', {k: v for k, v in good.items() if k not in ('B2', 'B3')}, dict(B2=DTNEW, B3=DTNEW, B4=DTNEW), '', ['--con', 'SELECT:5:1'], (0x1C, sig_notes(7))),
+                ('os', {**good, 'OE0': 'UNKNOWN'}, {}, '', ['--rompoke', 'E123=00'], t1bad(3)),
+                ('own', {**good, 'OWN': 'BAD'}, {}, '', ['--carpoke', f'{suitestart()},{spkbank()}:A010=00'], t1bad(6)),
+                ('banks', {**good, 'B2': 16, 'B3': 128, 'OWN': 'CANT'}, {}, '', ['--stuck', '2:5:1', '--stuck', '3:8:1'], (0x34, sig_items(31, [dict(n=2), dict(n=3)]))),
+                ('antic', {**good, 'ANTIC': 'VCOUNT', 'PICTURE': 'CANT'}, {}, '', ['--vcounttop', '128'], (0x34, sig_notes(28, 'suite')))) if not xl else (
+                ('basic', {**good, 'BASIC': 'UNSTABLE'}, {}, '', ['--basicflaky', 'A000-C000:1'], t1bad(2)),
+                ('gtia', {**good, 'GTIA': 'COLL', **gtia}, {}, '', ['--gtiadead'], (0x34, sig_notes(29, 'suite'))),
+                ('items', {**good, 'KEYBOARD': 'UNSEEN', 'CONSOLE': 'SPEAKER'}, {}, '', ['--skip', '1', '--deny', 'CONSOLE SPEAKER'], (0x34, sig_notes(5))))) + (
                 ('good', good, {}, '', [], (0xC8, sig_notes(3) * 2)),
                 ('pia', {**good, 'PIA': 'GONE', **nopia}, cant, '', ['--nopia'], (0x34, sig_notes(26, 'suite'))),
                 ('three', three, {**cant, 'POKEY': 'GONE', 'B2': 'NORAM'}, '0000005000',
@@ -7358,8 +7411,8 @@ def op_suite_menu_checks():
         first = {k: v for k, v in good.items() if k not in CHOICE}
         out[f'op-suite-menu-new-{x}'] = ('diag-cart-8mbit.car', m + SUITE + ['--dtres', dtres(**GOODDT[x]), '--auto', '--on', '~|MENU @0.8', '-', '--onend', '0.1'],
                                          [('fn', 100, functools.partial(op_suite_menus, machine, [(first, 'KEYBOARD')], None, {}))])
-        # results kept: test 1 skipped, test 3's SELECT and OPTION not seen, test 2 left with X, the RAM test again, the
-        # long memory test and back
+        # results kept, test 3's fault with them: test 1 skipped, SELECT and OPTION not seen, test 3 again left with X, the
+        # RAM test again, the long memory test and back
         some = {**first, 'OWN': 'CANT'}
         bad = {**some, 'CONSOLE': 'MORE'}
         on = lambda *a: sum((['--on', c, k] for c, k in a), [])
@@ -7372,7 +7425,7 @@ def op_suite_menu_checks():
                 ('~|MENU @2', 'KB:32'), ('~RAM TEST  &&TESTING', '-'), ('RAM TEST  &&=GO ON@1', 'KB:21'),
                 ('~|MENU @2', 'KB:30'), ('END AFTER PASS@1', 'KB:21'), ('#summary#@1', 'KB:21'), ('~|MENU @2', '-')) + ['--onend', '0.5'],
             [('fn', 300, functools.partial(op_suite_menus, machine, [
-                (some, 'KEYBOARD'), (bad, 'JOYSTICKS'), (some, 'CONSOLE'), (some, 'OS' + ' D' * (not xl)), (some, 'OS' + ' D' * (not xl))], None, {}))])
+                (some, 'KEYBOARD'), (bad, 'JOYSTICKS'), (bad, 'CONSOLE'), (bad, 'OS' + ' D' * (not xl)), (bad, 'OS' + ' D' * (not xl))], None, {}))])
     good = {**OPX, 'XOS': 'K2', 'BASIC': 'OK'}
     out['op-suite-menu-tape'] = ('diag-32k-xl-xe.cas', XL3 + ['--basic', '@BASIC'] + end,
                                  [('fn', 330, functools.partial(op_suite_menus, 'XL/XE', menus_of(good), (0xC8, sig_notes(3) * 2),
@@ -7381,7 +7434,8 @@ def op_suite_menu_checks():
 
 
 CHECKS.update({'op-suite-menu-rows': (None, [], [('fn', 0, op_suite_menurows)]),
-               'op-suite-menu-keys': (None, [], [('fn', 0, op_suite_menukeys)]), **op_suite_menu_checks()})
+               'op-suite-menu-keys': (None, [], [('fn', 0, op_suite_menukeys)]),
+               'op-suite-menu-items': (None, [], [('fn', 0, op_suite_menuitems)]), **op_suite_menu_checks()})
 
 
 PAGE = 512              # a word's samples: whole pages of this many

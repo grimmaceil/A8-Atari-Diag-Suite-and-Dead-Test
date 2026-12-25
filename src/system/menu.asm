@@ -14,7 +14,10 @@ MROW	= BSS+$E7		; its entry in bd_tab, and in bd_menu
 MLINE	= BSS+$E8		; its line
 MVER	= BSS+$E9		; the verdict's kind: RS_OK, RS_NONE (not all tested), RS_BAD
 
-trun	jsr tinit
+trun
+	.ifndef ROM		; (the cartridge: each test's bank)
+	jsr tinit
+	.endif
 	inc MSEL		; (from the RAM test, 0: on to test 1)
 	lda DISPOK
 	bne tu_p
@@ -31,7 +34,7 @@ tu_l	sta DT_T,x		; (1: DT_OWN)
 tu_k	dec KEEP
 	beq menu		; (always)
 
-; mgo: the chosen test, its old result gone; 0, the RAM test, from its start (its rows are its own).
+; mgo: the chosen test, its old result kept till it has a new one; 0, the RAM test, from its start (its rows are its own).
 mgo	jsr waitrel
 	sta ENDING		; (waitrel: A 0)
 	jsr mclr
@@ -41,8 +44,7 @@ mgo	jsr waitrel
 	jmp RAMAGAIN
 mg_t	tax
 	lda #$FF
-	sta DT_T,x
-	eor bitn-1,x		; its "ran" bit goes too: left with X, it hasn't
+	eor bitn-1,x		; its "ran" bit goes (tresult: not run is no pass)
 	and MRUN
 	sta MRUN
 	dex
@@ -107,7 +109,12 @@ mn_in	jsr inputs		; (and a press that ended the sound)
 	ora SLATCH
 	ldx #0
 	stx SLATCH
-	lsr
+	ldx DISPOK		; no picture: whatever is pressed, line 0 (the end's)
+	bne mn_p
+	tax
+	beq mn_lp
+	bne mn_go		; (always)
+mn_p	lsr
 	bcs mn_go
 	lsr
 	ldy #1

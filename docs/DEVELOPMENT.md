@@ -3523,14 +3523,15 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
 | $0357-$035C, `DT_T`+test | tests 2 to 7: KEYBOARD, CONSOLE, JOYSTICKS, PADDLES, SOUND, PICTURE |
 | $035D, `DTMASK`+13 | BANK 4's bad bits |
 
-  $FF is not run: the name alone, and `NOT ALL TESTED`. Tests 2 to 7 write theirs in `tend`: OK, or the
-  row's `MORE`, the general BAD, until each test takes the board itself. A test left with X, or not run for its chip, leaves $FF.
+  $FF is not run: the name alone, and `NOT ALL TESTED`. Tests 2 to 7 write theirs in `tend`: OK, the
+  one item that failed (item n is the row's nth BAD), or the row's `MORE` for several. A test left with X, or not run for its
+  chip, leaves what was there: the result it had, or $FF.
 - **`trun`** (from the RAM test): the first time every result of the tests goes to $FF and test 1 runs. `KEEP`,
   set by the menu's 0 and by the long memory test, keeps them all and opens the menu. With no picture there is no menu:
-  the tests in order, the end's sound, and a press there starts all of it again from the RAM test.
+  the tests in order, the end's sound, and any press there, whatever it means on the menu, starts all of it again from the RAM test.
 - **`mdraw`** is one loop over the rows (`bd_menu`, `mkrows.board()`'s): the row's result; `NONE` for a
   400/800's BANK 4 and BASIC by `MACHINE`, run or not; `CAN'T TEST` where a chip the row needs is BAD and the row's
-  own result isn't. It counts the bad parts (two chips' or two banks' lines, `MANY FAULTS`; a row's `PART`), and
+  own result isn't. It counts the bad parts (a row's `PART`: two chips are two, `MANY FAULTS`; two banks are one, the RAM, `FAULT:` and the first's name), and
   leaves what the end plays in `BADMASK`: the RAM banks in +8, test 1's items in +1.
 - **The verdict:** `FAULT: CARTRIDGE`, `MANY FAULTS`, `FAULT:` and the first bad line's name, `NOT ALL TESTED`, `PASS`.
 - **The keys** (`mn_lp`): `rows.txt`'s, one way of each kind. The chosen test is `MSEL`; `mhl` draws its
@@ -3539,8 +3540,9 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
   the doom and the codes. Once, its border staying, as the page is up to read; with no picture, again and again. A press ends it and is the menu's
   (`RPMENU` in `report.asm`). ZERO PAGE, 0, is chosen: START there runs the RAM test again.
 - **Checks:** `op-suite-menu-rows` (each row's every result, the needs, one part and several, on both machines, by the menu's code
-  alone), `-keys` (every digit, key, console key and stick), `-{good,new,pia,three}-{800,xl}` (whole runs: the page at every look
-  against `mkrows.page()`, the end's sound once), `-kept-*` (after a test, a skip, the RAM test and the long memory test), `-tape`.
+  alone), `-keys` (every digit, key, console key and stick, and with no picture), `-items` (what `tend` leaves for each test's every item),
+  `-{good,new,pia,three}-{800,xl}` and one machine each of `notall`, `os`, `own`, `banks`, `antic`, `basic`, `gtia` and `items` (whole runs: the page at every look
+  against `mkrows.page()`, the end's sound once and no other menu's), `-kept-*` (after a test, a skip, the RAM test and the long memory test), `-tape`.
 
 #### POKEY out
 

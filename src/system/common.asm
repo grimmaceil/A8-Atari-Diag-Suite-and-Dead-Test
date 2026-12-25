@@ -11,7 +11,7 @@
 TEST	= BSS+$E0		; current test, 1-7
 NEXTVEC	= BSS+$E1		; 2: where the test flow goes on to
 STASH	= BSS+$E3		; 8: BADMASK 1-8 while one test's code plays (menu.asm's own bytes, with BMENU)
-KEEP	= BSS+$EB		; nonzero: the RAM test runs again from the menu (STASH holds the tests' results)
+KEEP	= BSS+$EB		; nonzero: the RAM test runs again from the menu (the old one: STASH holds the tests' results)
 TIDX	= BSS+$ED		; next tlist entry, times 2
 MRUN	= BSS+$F0		; tests run so far, bit per test number
 T3D	= $A0			; 96 bytes of test data, in zero page ($A0-$FF:
@@ -59,6 +59,7 @@ tst_all	inc MMODE
 	jmp (NEXTVEC)
 	.endif
 
+	.ifndef MENUBANK
 ; tinit: what the tests need to know about the machine and the tape.
 tinit	lda #2			; ports: 4 on the 400/800, 2 on the XL/XE
 	ldx MACHINE
@@ -74,6 +75,7 @@ tst_n	lda ttests,x
 tst_nt	stx MNT
 	.endif
 	rts
+	.endif
 
 	.ifndef NOTESTS		; (the menu's bank and the boot disk's results
 				; piece run no test)
@@ -90,8 +92,8 @@ tend	ldx TEST		; (run: its line says PASS or FAIL, not SKIPPED)
 	ora MRUN
 	sta MRUN
 ; BMENU: tests 2 to 7 leave their row's result at DT_T (vars.asm), by the items that failed: none OK, one its
-; own number, the first item's RS_BAD; more, MORE. $FF, not run, from mgo until here: a test left with X, its part
-; out or not answered keeps it. Test 1 leaves its own (t_rom.asm).
+; own number, the first item's RS_BAD; more, MORE. A test left with X, its part out or not answered leaves what
+; was there ($FF: never run). Test 1 leaves its own (t_rom.asm).
 	.ifdef BMENU
 	.ifdef CHAIN
 	cpx #1
@@ -107,8 +109,9 @@ TE_RES	= 1
 	cpx #6
 	bne te_p
 	lda DT_POKEY
-	cmp #RS_BAD
-	bcs tendnr
+	sec
+	sbc #RS_BAD
+	bpl tendnr		; (30-127; $FF is not run, as in the menu)
 te_p
 	.endif
 	lda BADMASK,x
@@ -133,7 +136,7 @@ tendnr
 	.ifdef MENU
 	lda MMODE
 	bne te_x
-	inc MSEL		; the next test (after the last: the results)
+	inc MSEL		; the next test (after the last: the old menu's results)
 	lda #<menu
 	sta NEXTVEC
 	lda #>menu
