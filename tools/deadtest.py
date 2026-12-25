@@ -2532,7 +2532,7 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
 
 
 RA_LINE, RA_WORD = 1, 3     # row.asm's, speak.asm's
-PA_NEW, PA_END = 0, 1       # store.asm's
+PA_NEW, PA_END, PA_OVER = 0, 1, 3        # store.asm's
 
 
 def op_store(res):
@@ -2999,6 +2999,19 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     return miss + (_ever('ram.test', 999, screens, events, out) if res['ANTIC'] == 'OK' else [])
 
 
+def op_alone(k, res, ways):
+    """('fn', ...): no way on is left: one whole round is shown and said, then the suite, handed over as by a key."""
+    return ('fn', 115, functools.partial(_op_alone, k, res, ways))
+
+
+def _op_alone(k, res, ways, screens, events, out):
+    rows = len(mkrows.shown(OPM[k][0], 'DEAD')) + (mkrows.words(OPM[k][0], res)[0] == dict(mkrows.table()['verdicts'])['SUPPLY'])
+    over = [ln / LPS for ln, b, a in op_switches(events, out) if ridsyms()['PAGEBK'] == b and a == PA_OVER]
+    if len(over) != rows:
+        return [f'{len(over)} phrases over, not {rows}']
+    return _op_go(k, res, over[-1], None, ways, True, 1.5, screens, events, out)
+
+
 # Every way on, on the page and in a word, a tap of 0.1 s, and in the tests from the start on: it acts when the page is judged; with no key while
 # the pokey's out; and none with bank 1 bad.
 OPWAY = {'space': lambda t: ['--kb', f'21:{t}:0.1'], 'start': lambda t: ['--con', f'START:{t}:0.1'],
@@ -3028,6 +3041,13 @@ CHECKS.update({'op-keys-nopokey': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nop
                    op_go('xl', op_res('xl', {'PIA': 'GONE'}), 7.0, 'page', 0x03)]),
                'op-keys-noantic': ('diag-cart-8mbit.car', OPM['800'][1] + ['--vcountstuck', '60'] + OPWAY['space'](7.0) + OPPEEK, [
                    op_go('800', op_res('800', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}), 7.0, 'page')])})
+# Every way out, or the last one held: by itself, once the round is over (INSTAT: the held one's bit); with bank 1 bad round and round.
+OPOUT, OPOUTR = ['--nopia', '--nogtia', '--nopokey'], {'PIA': 'GONE', 'GTIA': 'GONE', 'POKEY': 'GONE'}
+CHECKS.update({f'op-alone-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPPEEK, [op_alone(k, op_res(k, r), ways)]) for x, k, r, opt, ways in (
+    ('800', '800', OPOUTR, OPOUT, 0), ('xl', 'xl', OPOUTR, OPOUT, 0),
+    ('held', 'xl', {'PIA': 'GONE', 'POKEY': 'GONE'}, ['--nopia', '--nopokey', '--con', 'START:0:999'], 0x20))})
+CHECKS['op-alone-b1bad'] = ('diag-cart-8mbit.car', OPM['xl'][1] + OPOUT + ['--stuck', '0000-4000:4:1'], [
+    op_page('XL/XE', op_res('xl', OPOUTR | OPB1), secs=(16, 115)), op_go('xl', None, 0, None, on=False, end=115)])
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
                for c in re.findall(r'^([0-9A-F]{8}) \w+ +(?:800|xl) ', '\n'.join(

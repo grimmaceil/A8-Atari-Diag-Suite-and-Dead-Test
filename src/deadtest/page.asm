@@ -6,9 +6,10 @@
 ; phrase, or every row's in the page's order, after "check the power supply" where the faults
 ; are many. Between two phrases the page shows again. SPACE, START or a stick's right goes on
 ; to the suite, at any moment of the round: one taken in the tests acts when they are judged
-; (NOTEK). Never with bank 1 (or page zero or the stack, in it) bad. Then the next round, from
-; the chips up. What the round's course hangs on is in registers (Y the phrase, S a look's
-; frames), so a cell of the store that goes bad can't stop it.
+; (NOTEK). With none of them left it goes on by itself, the round once over. Never with bank 1
+; (or page zero or the stack, in it) bad. Then the next round, from the chips up. What the
+; round's course hangs on is in registers (Y the phrase, S a look's frames), so a cell of the
+; store that goes bad can't stop it.
 ; No stack (page 1 may be the bad part) and no zero page.
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'
@@ -385,10 +386,14 @@ pf_k	KEYS
 ; The phrase Y. (Task 7: the fault's code goes before the first.) POKEY out: the
 ; speaker's alone, as the row's bank does with no store.
 pg_say	tya
-	bpl *+7
-	ldx #DEADBK		; the round is over
+	bpl ps_0
+	lda V_ARM		; the round is over: on by itself if no way was seen let go in it (each
+	ora V_STOP		; out, or held), but never with bank 1 bad
+	bne *+5
+	jmp pg_on
+	ldx #DEADBK
 	jmp XBANK
-	lda #0
+ps_0	lda #0
 	cpy #ROW_GOOD
 	bcs ps_1
 	lda RES,y

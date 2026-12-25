@@ -477,7 +477,8 @@ console keys by `P_GTIA`, the sticks with the PIA good), and only once it has be
 - **Before there is a store** (the warning, `RFIND`, which writes over all the RAM) START and right are the D flag (`NOTED`), so no ADC or SBC there but
   of one figure. It can't say which, so it acts once the console keys and both sticks count: with GTIA or the PIA bad, or one of
   them held, a tap in that first 0.6 s (or in the 0.75 s of the warning) is lost.
-- **No way on is left** with POKEY, GTIA and the PIA all out: no input can be read, and the rounds go on (Mike's flow; ruling OP-32).
+- **No way on is left** when none counts by the round's end: POKEY, GTIA and the PIA each out, or held. Then it goes on by itself, the round once
+  shown and said, by the same exit; with bank 1 bad the rounds go on.
 - A row's words alone (no store) can't be cut: there is nowhere to go on to.
 
 **The hand-over** (`pg_on`) runs no OS ROM routine (Mike, 2026-11-27: with the
