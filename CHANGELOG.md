@@ -7,6 +7,15 @@ name, and every screen shows it at the right of the title bar.
   The first part is phase 0 of "the dead test, more"
   (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
   tasks; the second is what the branch built before it.
+  - **The dead test and the board, joined** (the one-page plan's join,
+    2026-12-25; not yet deployed). The dead test hands its results to the
+    full tests, and the menu shows what the dead test showed, line for
+    line. A bank the dead test read OK stays OK where the RAM test can't
+    reach it (bank 3 above a dead bank 2). Test 1's `CARTRIDGE` line now
+    checks every bank the cartridge uses, the words and the long memory
+    test's too: about 21 s (it was 10), still skipped with S. The part
+    colours ("crumbs") and the orange flash are gone: blue at work, red a
+    fault.
   - **The menu is the one results screen** (the one-page plan's S6,
     2026-12-25; not yet deployed): the cartridge and the 32k+ tape. Every
     part on its fixed line with its result, every fault red at once, a chip

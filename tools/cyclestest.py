@@ -1182,7 +1182,7 @@ def vt_case():
     entry, pokes, {stop: verdict}, where the tries, the top, the count and the frames are."""
     build = ROOT / 'build'
     ck = labels(build / 'cart8m-syskb.lab')
-    return (0xA000, (build / 'cart8m-syskb.bin').read_bytes(), ck['CHIPCHK'], {ck['DISPOK']: 1},
+    return (0xA000, (build / 'cart8m-syskb.bin').read_bytes(), ck['CHIPCHK'], {ck['DISPOK']: 1, ck['DT_ANTIC']: 0, ck['DT_GTIA']: 0},     # (both OK so far)
             {ck['CK_GC']: 'ok', ck['CK_GB']: 'GTIA bad', ck['CK_P']: 'ANTIC bad'}, ck['CKTRY'], ck['CKTOP'],
             ck['CKCNT'], ck['CKWRAP'])
 
@@ -1206,7 +1206,7 @@ def vt_code_run(job):
     try:
         hw, an, mpu, _ = antic_machine(prog)
         hw.cycle_sink = lambda c: c[1] == 0xD40B and c[3] == one and seen.append(c[0])
-        hw.pal = pal
+        hw.pal = hw.palflag = pal
         hw.ram[VT_DL:VT_DL + len(VT_SCREEN)] = VT_SCREEN
         hw.ram[org:org + len(code)] = code
         for a, x in pokes.items():

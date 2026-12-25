@@ -85,8 +85,8 @@ VER = re.search(r"^VERSION = '([\d.]+)'", (TOOLS / 'build.py').read_text(encodin
 
 def titlerow(title, machine='400/800'):
     """Row 0 as sim.py's screen shows it (an inverse letter in lower case, an inverse blank as #),
-    whole: a suite's page has the machine at column 31, the dead test's its version at the end."""
-    if title == '#dead#test':
+    whole: a suite's page has the machine at column 31, the ROM map's its version at the end."""
+    if title == '#rom#map':
         machine = f'v{VER}'
         return f' 0|{title}{"#" * (40 - len(title) - len(machine))}{machine}\n'
     return f' 0|{title:#<31}{machine.lower():#<9}\n'

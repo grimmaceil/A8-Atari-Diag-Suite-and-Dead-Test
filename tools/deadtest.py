@@ -99,7 +99,7 @@ def suitestart():
     return ','.join(f'0:{a:04X}={v:02X}' for a, v in {**new, 0xBFEE: n & 255, 0xBFEF: n >> 8 & 255}.items())
 
 
-SUITE = ['--carpoke', suitestart(), '--dtres', '00' * 16]       # (no dead test before it: every row OK)
+SUITE = ['--carpoke', suitestart(), '--dtres', '00' * 14 + 'FFFF']       # (no dead test before it: its rows OK, BANK 4 and BASIC not run, as it hands them)
 # The flow-first plan's Task 18 (every test ends by an input the fault
 # leaves; NOT TESTED; tests 2-6 with no frame clock): its walks, measured on
 # its build (the presses after test 1's result, up from about 116 s on the
@@ -749,8 +749,8 @@ T_NP = 4
 CHECKS = {
     # the diag start: every bank's tail leads to the dead test, which hands
     # over to the suite (its title row's machine), on each cartridge
-    'skel-8m': ('diag-cart-8mbit.car', GO8M, [(1, '#dead#test'), (40, FOUND48)]),
-    'skel-old8m': ('scratch/old42.car', GO8M, [(1, '#dead#test'), (40, FOUND48)]),
+    'skel-8m': ('diag-cart-8mbit.car', GO8M, [(7, ' 0|' + TITLE), (40, ' 0|RAM TEST                       400/800')]),
+    'skel-old8m': ('scratch/old42.car', GO8M, [(7, ' 0|' + TITLE), (40, ' 0|RAM TEST                       400/800')]),
     # the standalone 8K: no suite to hand over to
     # (and its row 12 with no RAM is blank: v0.15's line is in its image,
     # never shown)
@@ -759,8 +759,8 @@ CHECKS = {
     # the build number (the build-number plan's Task 1): row 0 ends with
     # the version, build.py's VERSION (v0.16.N: two digits after the second
     # point from 10), at 1 s; the serial's first line is the title with it
-    'title-ver': ('diag-cart-8mbit.car', ['--ram', '0'],
-                  [(1, carttest.titlerow('#dead#test')), console_is([TITLE], 12)]),
+    'title-ver': ('diag-cart-8mbit.car', NOPICK,       # (with a store: the whole page goes to the console, its title first)
+                  [(7, ' 0|' + TITLE.ljust(31) + '400/800'), console_is([TITLE.ljust(31) + '400/800'], 12)]),
     # the standalone (diag-deadtest.car) as the three-ways plan's Task 6
     # built it (STD_MASKED's note), but for its title row's version (D2):
     # row 0's 30 bytes after ' DEAD TEST' (the fill and the version) set to
@@ -798,16 +798,16 @@ CHECKS = {
     # and an XL with a bit stuck in the RAM under its OS are XL/XEs. No instruction from the OS ROM.
     'go-board-mike': ('diag-cart-8mbit.car', ['--sockets', 'D=E,E=FP,F=F', '--emptyread', 'noise',
                                               '--fight', 'flaky', '--kb', '21:10', '--romtrap'],
-                      [ever(r'FOUND: 400/800  RAM 48K', 60), never(r'FOUND: XL/XE', 60),
+                      [ever(r'^ 0\|RAM TEST +400/800', 60), never(r'^ 0\|.* XL/XE *$', 60),
                        *(('ev', 12, 60, 0xD301, v, 'max', 0) for v in (0xFE, 0xE3, 0x7F)),
                        ('out', 'hand-over at', 12), ('out', '!romtrap:', 60)]),
     **{f'go-{x}': ('diag-cart-8mbit.car', ['--xl', *opt, '--kb', '21:10', '--romtrap'],
-                   [ever(rf'FOUND: XL/XE  RAM {k}K', 60), never(r'FOUND: 400/800', 60), *more,
+                   [ever(r'^ 0\|RAM TEST +XL/XE', 60), never(r'^ 0\|.* 400/800 *$', 60), *more,
                     ('out', 'hand-over at', 12), ('out', '!romtrap:', 60)])
        for x, opt, k, more in (
            ('xl-flaky', ['--romflaky', 'C000-C0FF:1'], 64, []),
            ('600xl', ['--ram', '0x4000'], 16, []),
-           ('xl-badram', ['--stuck', '4:3:0'], 48, [ever(r'7 BANK 4 \$C000-\$FFFF +fail', 60)]))},
+           ('xl-badram', ['--stuck', '4:3:0'], 48, [ever(r'^14\|BANK 4     BAD: BIT 2', 60)]))},
     'memtest-romtrap': ('diag-cart-8mbit.car', ['--xl', '--auto', '--walk', '9', '--romtrap',
                                                 *SFONT, *GO8M],
                         [clock(MEMT), ('out', 'hand-over at', 19), ('out', '!romtrap:', MEMT),
@@ -2819,12 +2819,12 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     if went is None or not at <= went <= at + wait:
         return miss + [f'the key at {at} s, the suite at {went}']
     rows = list(OPROWS)
-    num = [mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in rows] + [0xFF] * 2
+    num = [mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in rows]
     want = num + [0xFF if res[r] == 'NORAM' else int(res[r]) if str(res[r]).isdigit() else 0 for r in OPRAM]
     got = [[int(x, 16) for x in m.split()] for m in re.findall(r'^BSSB? .*?: (.*)$', out, re.M)]
-    miss += [f'handed over {got[0]}, not {want}'] * (got[0] != want)
+    miss += [f'handed over {got[0]}, not {want}'] * (got[0][:14] + got[0][16:] != want)       # (BANK 4's row and BASIC's: the suite's own by then)
     miss += [f'INSTAT ${got[1][0]:02X}, not ${ways:02X}'] * (got[1][0] != ways)
-    return miss + (_ever('ram.test', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' else [])      # (GTIA out: no picture)
+    return miss + (_ever(r'^ 0\|RAM TEST  ', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' else [])      # (GTIA out: no picture)
 
 
 def op_alone(k, res, ways):
@@ -3380,7 +3380,7 @@ ROWCOL_OK = {'SO_RC': 0, 'LR_PAT': 3, 'LR_OK': 6, 'BPAGE': 5, 'BP_T': 0, 'BL_O':
 
 
 CARTLABS = {0: ('cart8m-ram.lab', 'cart8m-ram.s2.lab'), 1: ('cart8m-sysa.lab',), 2: ('cart8m-sysb.lab',),
-            97: ('cart8m-syskb.lab',), 102: ('cart8m-sysc.lab',), 103: ('cart8m-menu.lab',)}
+            chipbank(): ('cart8m-syskb.lab',), sysbank(): ('cart8m-sysc.lab',), (sysbank() or 0) + 1: ('cart8m-menu.lab',)}     # (the build's numbers)
 CHECKS.update({
     'op-suite-text': (None, [], [('fn', 0, op_suite_text)]),
     'op-suite-rows': (None, [], [('fn', 0, op_suite_rows)]),
@@ -3425,7 +3425,7 @@ def op_suite_mach(xl, labs, screens, events, out):
 def dtres(**kw):
     """DTRES's 16 bytes as sim.py's --dtres takes them: every row OK but kw's, by their results' names, or a number."""
     rows = {r['sym']: r for r in mkrows.table()['rows']}
-    b = bytearray(16)
+    b = bytearray(14) + b'\xFF\xFF'      # (BANK 4 and BASIC: not run, as the dead test hands them)
     for k, v in kw.items():
         b[list(OPROWS).index(k)] = v if isinstance(v, int) else rows[k]['results'][v][0]
     return b.hex()
@@ -3628,7 +3628,8 @@ CHECKS.update({
             {16: 'FIRST $A000  WROTE $00  READ $02', 17: 'ERRORS 57345', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('pia-xl', XL3, ['--nopia'], 28, {'B4': 'CANT'}, {}),
            ('pia-800', [], ['--nopia'], 30, {'B4': 'NONE'}, {}),
-           ('16k', [], ['--ram', '0x4000'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
+           # (the dead test's NONE handed over: its OK for a bank would stay)
+           ('16k', [], ['--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
     # what the dead test found stays, and what this test finds is added (DTRES by hand: bank 2 D4, bank 3 good)
     **{f'op-suite-ramkept-{k}': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', dt] + opt,
                                  [('fn', 30, functools.partial(op_suite_ramkept, dt, want)), (30, f' 1|{v}')])
@@ -3636,7 +3637,7 @@ CHECKS.update({
            ('bad', '0000000023000000000000000000FFFF' + '0000001000', [], {'ZP': ('OK', 0), 'B2': (16, 16), 'B3': ('OK', 0)}, 'FAULT: BANK 2'),
            ('worse', '0000000023000000000000000000FFFF' + '0000001000', ['--stuck', '2:1:1', '--stuck', '3:8:1'],
             {'B2': (127, 17), 'B3': (128, 128)}, 'FAULT: BANK 2'),
-           ('none', '000000000000000000000000000000FF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))},
+           ('none', '0000000000000000000000000000FFFF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))},
     # S in the march of BANK 2: its fault is kept, BANK 3 stays not run
     'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]
                               + ['--stuck', '2:5:1', '--kb', '3E:11:0.3'],
@@ -3745,7 +3746,7 @@ XEGS = ['--xegs', '--osrom', '@D50260D1']
 def op_suite_roms():
     """The checks: SPACE at 18 s at the RAM test's result, then test 1 left alone."""
     out = {}
-    for x, machine, m, end in (('800', '400/800', [], 62), ('xl', 'XL/XE', XL3 + ['--basic', '@BASIC'], 72)):
+    for x, machine, m, end in (('800', '400/800', [], 73), ('xl', 'XL/XE', XL3 + ['--basic', '@BASIC'], 83)):       # (11 s more: every bank counted)
         good = ({k: OP8[k] for k in ('OD8', 'OE0', 'OF0', 'BASIC')} if x == '800' else {'XOS': 'K2', 'SELF': 'OK', 'BASIC': 'OK'}) | {'OWN': 'OK'}
         poke = (0xE123, 0x00)           # (a byte that isn't 0 in either OS)
         bad = {'OE0' if x == '800' else 'XOS': 'UNKNOWN'}
@@ -4807,7 +4808,7 @@ def static_signals():
           f'{"PASS" if not doc else "FAIL"}')
     for m in (g2 + pos + doc)[:20]:
         print(' ', m)
-    return len(g2) + len(pos) + len(doc) + len(cr)
+    return len(g2) + len(pos) + len(doc)
 
 
 LSTVALUE = re.compile(r'([<>])\[(\d+)\*(\d+)-1\]|\$([0-9A-Fa-f]+)|(\d+)')
