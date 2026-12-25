@@ -7,10 +7,6 @@
 	tya
 	RPART
 	.endm
-	.macro RT_XOS
-	ldx #0
-	ldy #RS_OK
-	.endm
 	icl 'row.asm'
 	.else
 	opt h-f+

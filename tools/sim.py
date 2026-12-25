@@ -55,6 +55,8 @@ Cartridges and the empty bus:
                            are lost; more than one --hole may be given
   --nochip D800|E000       a 400/800 OS chip pulled: its range reads as an
                            empty socket (--emptyread: a floating bus)
+  --nochip D000            an XL/XE's self-test ROM never comes in: the RAM
+                           stays at $5000-$57FF
 GTIA's collisions are an approximation (the dead test's GTIA check and the
 cartridge suite's chipchk): every collision register reads 0 after a
 HITCLR write; a player's playfield collisions (P0PF-P3PF) read $04, PF2,
@@ -1531,8 +1533,9 @@ class Atari:
                 return random.randrange(256)
             return self.empty(a)   # 400/800: socket D selected, no chip answering
         if (self.xl and self.osrom is not None and len(self.osrom) == 0x4000
-                and 0x5000 <= a < 0x5800 and self.pins() & 0x81 == 0x01):
-            return self.osrom[a - 0x4000]   # the self-test ROM (PORTB bit 7 = 0)
+                and 0x5000 <= a < 0x5800 and self.pins() & 0x81 == 0x01
+                and (0xD000, 0xD800) not in self.nochip):
+            return self.chip_byte(a + 0x8000)   # the self-test ROM (PORTB bit 7 = 0)
         if 0xA000 <= a < 0xC000:
             if self.caron:
                 return self.car[self.carbank * 0x2000 + a - 0xA000]
@@ -2588,7 +2591,7 @@ def _main():
     ap.add_argument('--slot', action='store_true',
                     help='with --basic: a cartridge in the slot, on an XL/XE too (TRIG3 = 1)')
     ap.add_argument('--nochip', action='append', default=[],
-                    help='D800 or E000: that 400/800 OS chip pulled (reads float)')
+                    help='D800 or E000: that 400/800 OS chip pulled (reads float); D000: no self-test ROM')
     ap.add_argument('--rompoke', default='',
                     help='ADDR=VAL,... (hex): OS ROM bytes changed (a bad chip)')
     ap.add_argument('--romstuck', action='append', default=[], help='LO-HI:BIT:LEVEL (hex range, BIT 1-based)')
@@ -2986,7 +2989,7 @@ def _main():
         hw.ram[0xC000:0xD000] = bytes((i * 7 + 3) & 0xFF for i in range(0x1000))
     hw.slot = a.slot
     hw.holes = [tuple(int(x, 16) for x in h.split('-')) for h in a.hole]
-    hw.nochip = [{'D800': (0xD800, 0xE000), 'E000': (0xE000, 0xF000)}[c.upper()]
+    hw.nochip = [{'D000': (0xD000, 0xD800), 'D800': (0xD800, 0xE000), 'E000': (0xE000, 0xF000)}[c.upper()]
                  for c in a.nochip]
     for kv in (x for x in a.rompoke.split(',') if x):
         k, v = kv.split('=')

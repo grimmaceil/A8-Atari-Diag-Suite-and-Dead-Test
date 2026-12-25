@@ -221,9 +221,14 @@ def ossum(data):
 
 def os_rows(roms):
     """{an OS row: (its first page, [(name, the bytes the row reads)])}, k = 0 first
-    as in romtext.txt. An XL/XE's one chip is read whole, $D000-$D7FF left out."""
+    as in romtext.txt. An XL/XE's one chip is read whole, $D000-$D7FF left out: that
+    is the self-test, each different one once, the last a blank one (two replacements
+    have none), which reads as nothing there."""
+    st = dict.fromkeys(c.data[0x1000:0x1800] for c in xl_candidates(roms))
+    st.pop(blank := b'\xFF' * 0x800, None)
     return {**{'O' + r: (REGIONS[r][0], [(c.rom.screen, c.data) for c in socket(roms, r)]) for r in OTHER | {'D8': 0}},
-            'XOS': (0xC000, [(c.rom.screen, c.data[:0x1000] + c.data[0x1800:]) for c in xl_candidates(roms)])}
+            'XOS': (0xC000, [(c.rom.screen, c.data[:0x1000] + c.data[0x1800:]) for c in xl_candidates(roms)]),
+            'SELF': (0x5000, [('', d) for d in [*st, blank]])}
 
 
 def ostab_asm(roms):

@@ -340,8 +340,6 @@ def rowproof():
         runs |= {f'rows-{n}' + f'p{p}' * ram: {'ROW': n, 'PART': p} for p in range(3 if ram else 1)}
     b2 = [r['sym'] for r in rows].index('B2')
     runs |= {f'eng{p}': {'BUILT': 1, 'ROW': b2, 'PART': p, 'ROWN': ROWN, 'ROWX': 100, 'DEADBK': 4} for p in range(3)}
-    runs |= {f'eng{sym}': {'BUILT': 1, 'ROW': [r['sym'] for r in rows].index(sym), 'PART': 0, 'ROWN': ROWN, 'DEADBK': 4}
-             for sym in ('OD8', 'XOS')}       # (a row on one machine's page alone: op-mach)
     for name, d in runs.items():
         mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / name, d)
 

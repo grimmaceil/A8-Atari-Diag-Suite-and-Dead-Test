@@ -402,7 +402,8 @@ cp_x	ldx #0
 ;     (its CRC-8, and its high bits never 0): NOT THERE.
 ;   - the AND not 0, or the OR not $FF: the lowest bit that never changes: BIT n.
 ; An XL/XE's chip is 56 pages in one, $D000-$D7FF left out (the self-test isn't
-; there, the chips are). About 70 cycles a byte: 4K 0.16 s, 14K 0.56 s.
+; there, the chips are). Test to result (NTSC, screen off): 2K 0.06 s, 4K
+; 0.12 s, 14K 0.38 s.
 .macro OSREAD
 	ldx #0
 	ldy #0
@@ -421,14 +422,7 @@ cp_x	ldx #0
 	beq *+4
 	ldy #RS_:1_UNSTABLE
 	jmp os_x
-os_1	tay			; (A = 0)
-	.rept :3
-	eor :2+.r*$100+[.r>15]*$800,y
-	tax
-	lda os_t1,x
-	iny
-	bne *-8
-	.endr
+os_1	OSCRC :2,:3
 	tax
 	lda #$FF
 os_a	.rept :3
@@ -462,6 +456,19 @@ os_2	.rept :3
 os_3	txa
 	tay
 	OSSUM :2,:3
+.endm
+
+; OSCRC address, pages: A = the bytes' CRC-8 (polynomial $07, os_t1). Y 0.
+.macro OSCRC
+	lda #0
+	tay
+	.rept :2
+	eor :1+.r*$100+[.r>15]*$800,y
+	tax
+	lda os_t1,x
+	iny
+	bne *-8
+	.endr
 .endm
 
 ; OSSUM address, pages: A = a second signature that needs only A: byte x of every
@@ -557,6 +564,62 @@ os_z
 .endm
 .macro RT_OD8
 	OSONE OD8,$D800,8
+.endm
+
+; RT_XOS: a known OS is itself whatever the PIA does; without a match, a bad PIA may
+; have switched the ROM out (port B bit 0): not the chip's fault to say.
+.macro RT_XOS
+	OSONE XOS,$C000,56
+	cpy #RS_BAD
+	bcs *+5
+	jmp xo_x
+	P_PIAF xo_x,xo_b,xo_b
+xo_b	ldy #RS_CANT
+xo_x	ldx #0
+.endm
+
+; RT_SELF: the self-test, 2K of the OS chip at $5000 while port B bit 7 is low. Port B
+; only with the PIA proved, its latch before its direction, bit 7 alone an output; back
+; to $FF on every way out. A blank one ($FF: the last known), an empty bus (no RAM
+; there either) and RAM still there (it keeps a byte; the RAM test comes later): it
+; never came in.
+.macro RT_SELF
+	P_PIAF se_1,se_c,se_c
+se_c	ldy #RS_CANT
+	jmp se_x
+se_1	lda #$3C
+	sta PBCTL
+	lda #$7F
+	sta PORTB
+	lda #$38
+	sta PBCTL
+	lda #$80
+	sta DDRB
+	OSCRC $5000,8
+	tay
+	OSSUM $5000,8
+	OSFIND SELF,se_k
+	cpy #OSFL_SELF
+	beq se_n
+	lda $5000
+	eor #$FF
+	sta $5000
+	cmp $5000
+	beq se_n
+	ldy #RS_SELF_UNKNOWN
+	bne se_o		; (always)
+se_k	ldy #RS_OK
+	cpx #OSN_SELF-1
+	bne se_o
+se_n	ldy #RS_SELF_GONE
+se_o	lda #$3C
+	sta PBCTL
+	lda #$FF
+	sta PORTB
+se_x	ldx #0
+	jmp os_z
+	icl 'ostab.asm'
+os_z
 .endm
 
 ; RPART: A = the mask of a RAM row's bad bits (0 OK, 255 no RAM): X the part that has

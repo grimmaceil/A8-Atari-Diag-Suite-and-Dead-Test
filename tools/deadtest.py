@@ -8040,8 +8040,8 @@ def op_word_regs(screens, events, out):
 
 def op_row_regs(screens, events, out):
     """The row banks (row.asm) by their listings: no stack but TSX and TXS (S is a value),
-    no zero page or pointer, nothing under $A000 stored or read but the chips; and the
-    bank switch."""
+    no zero page or pointer, nothing under $A000 stored or read but the chips (and the
+    self-test's $5000, in its own row); and the bank switch."""
     from py65.devices.mpu6502 import MPU
     miss, n, table = [], 0, MPU().disassemble
     for b in range(ridsyms()['ROWB'], ridsyms()['WORDB']):
@@ -8050,6 +8050,8 @@ def op_row_regs(screens, events, out):
             op, n = code[pc - 0xA000], n + 1
             mode = table[op][1]
             a = int.from_bytes(code[pc - 0x9FFF:pc - 0x9FFD], 'little')
+            if b == ridsyms()['ROWB'] + list(OPROWS).index('SELF') and mode[:2] == 'ab' and 0x5000 <= a < 0x5800:
+                continue
             if (op in STACKOPS and pc != 0xA006 or mode[:2] in ('zp', 'in')
                     or mode[:2] == 'ab' and a < 0xA000 or mode[:2] == 'ab' and mnem[:2].upper() == 'ST'
                     and not 0xD000 <= a < 0xD600):
@@ -8182,8 +8184,8 @@ def op_mach(screens, events, out):
         lo = next((v for _, a, v in r.writes if a == 0xD402), None)
         if lo != lab[rowb + 4]['DL8' if f[2] == '800' else 'DLX'] & 255:
             miss.append(f'{f[3]}: not the {f[2]} page')
-        for row, on, name in ((6, '800', 'engOD8'), (9, 'xl', 'engXOS')):
-            r, _ = op_engine({rowb + row: name}, os=os)
+        for row, on in ((6, '800'), (9, 'xl')):
+            r = RowRun({rowb + row: (BUILD / f'dead{rowb + row}.bin').read_bytes()}, ridsyms(), {}, os)
             r.end = None
             r.run(rowb + row, 0, 0, until=lambda r: r.sent)
             if (r.end == (rowb + row + 1, 0)) != (f[2] != on) or bool(r.sent) != (f[2] == on):
@@ -8208,7 +8210,7 @@ def op_os(crc, screens, events, out):
         k = next((f'K{k}' for k, (_, d) in enumerate(chips) if d == own), 'UNKNOWN')
         got, want = bytes(r.sent).decode('latin-1').strip(), op_want(m)[row][k][0]
         miss += [f'{row}: {got!r}, not {want!r}'] * (got != want)
-        print(f'{got}: {first[0] / 1789772:.2f} s')
+        print(f"{got}: {(first or [0])[0] / 1789772:.2f} s")
     return miss
 
 
@@ -8289,9 +8291,9 @@ def _op_rows(m, res, cut, fl, after, blind, screens, events, out):
         look, want = (said[0][2] - last) / LPS, mkrows.page(m, {sym: res[sym]})
         flat = dark and sym == 'ANTIC'      # (its own list: no colours, its 3 s counted by the CPU)
         dim = dark and (blind or not flat)
-        if not (2 <= look <= 4 if flat else 0 <= look < 0.5 if dark else 2.9 <= look <= 3.9):
+        if not (2 <= look <= 4 if flat else 0 <= look < 0.5 if dark else 2.9 <= look <= 3.9 + 0.4 * (sym == 'XOS')):    # (its 14K)
             miss.append(f'{sym}: {look:.2f} s before its words')
-        t0, t1 = last / LPS + 0.35, said[0][2] / LPS - 0.05
+        t0, t1 = last / LPS + 0.45, said[0][2] / LPS - 0.05     # (XOS's read, dark: 0.38 s)
         seen = [[r[3:] for r in sc.splitlines()[1:]] for t, sc in sorted(screens.items())
                 if (last / LPS if dim else t0) <= t <= (sw[j][0] / LPS if dim else t1)]
         if not seen or any(p != ([''] if dim else want) and not (dim and len(p) == 1) for p in seen):
@@ -8320,7 +8322,14 @@ CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a
 OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800), 'xl': ('XL/XE', XL3)}
 # Each machine's rows with a test, in the page's order, all good (its OS --osrom's, XL3's).
 OPGOOD = {'800': {'PIA': 'OK', 'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'},
-          'xl': {'PIA': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
+          'xl': {'PIA': 'OK', 'XOS': 'K2', 'SELF': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
+
+
+def op_res(k, r):
+    """Machine k's rows with a test, good but for r's (the PIA bad: no self-test)."""
+    return OPGOOD[k] | r | ({'SELF': 'CANT'} if k == 'xl' and r.get('PIA', 'OK') != 'OK' else {})
+
+
 # A part's checks: the round's rows with its fault, and the simulator's. (ANTIC bad: words
 # alone, every row's. The PAL flag against the frame: a PAL machine whose VCOUNT stops at 130.)
 OPNORAM = ['--ram', '0']
@@ -8336,10 +8345,10 @@ OPLINE = {'pia': [('', {'PIA': 'GONE'}, ['--nopia']), ('-regs', {'PIA': 'REGS'},
                     ('-noram', {'POKEY': 'P03'}, ['--pokeydead'] + OPNORAM),
                     ('-three', {'POKEY': 'P11'}, ['--pokeydead', '--pokeyt4dead'] + OPNORAM)],
           'good': [('', {}, []), ('-pal', {}, ['--pal'], {'fl': 312}), ('-noram', {}, OPNORAM)],
-          # a select that lets go in the first round, after the PIA's row: the second round's rows
-          'late': [('', {'PIA': 'SELECT'}, ['--piaa1', '0', '--piaaat', '30'] + OPNORAM, {'after': 40}),
-                   ('-h', {'PIA': 'SELECT'}, ['--piaa1', '1', '--piaaat', '30'] + OPNORAM, {'after': 40})]}
-CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_rows(m, OPGOOD[k] | r, **(kw[0] if kw else {}))])
+          # a select that lets go in the first round, after its rows (39.5 s, 32.9 s): the second round's
+          'late': [('', {'PIA': 'SELECT'}, ['--piaa1', '0', '--piaaat', '42'] + OPNORAM, {'after': 43}),
+                   ('-h', {'PIA': 'SELECT'}, ['--piaa1', '1', '--piaaat', '42'] + OPNORAM, {'after': 43})]}
+CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_rows(m, op_res(k, r), **(kw[0] if kw else {}))])
                for k, (m, a) in OPM.items() for part, runs in OPLINE.items() for x, r, opt, *kw in runs})
 # The OS rows' faults, on the page. (A socket with nothing in it: a 400/800's bus floats
 # (BUS800) or holds the address. A bus's sum is another set's about 3 times in 256.)
@@ -8359,18 +8368,31 @@ OPOSLINE = {'800': [('gone-e', {'OE0': 'GONE'}, ['--nochip', 'E000']),
                     ('swap', {'OE0': 'SWAP2', 'OF0': 'SWAP2'}, ['--swapchips']),
                     ('wset', {'OE0': 'WSET0', 'OF0': 'WSET2'}, ['--romchip', 'E000=@C1B3BB02']),
                     ('mix-repl', {'OE0': 'K4'}, ['--romchip', 'E000=@6B787243']),
-                    ('noram', {}, OPNORAM), ('ramc000', {}, OPNORAM + ['--ramc000'])]}
-CHECKS.update({f'op-{k}-os-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt, [op_rows(OPM[k][0], OPGOOD[k] | r, **(kw[0] if kw else {}))])
+                    ('noram', {}, OPNORAM), ('ramc000', {}, OPNORAM + ['--ramc000'])],
+            # (a register select stuck: the PIA's row says it, and what needs the PIA can't be tested)
+            'xl': [('gone', {'XOS': 'GONE'}, ['--romfill', 'C000-D000:FF', '--romfill', 'D800-10000:FF']),
+                   ('unknown', {'XOS': 'UNKNOWN'}, ['--rompoke', 'E123=00']),
+                   ('variant', {'XOS': 'UNKNOWN'}, ['--osrom', '@527E72BE']),
+                   ('unstable', {'XOS': 'UNSTABLE'}, ['--romflaky', 'F000-10000:1']),
+                   ('stuck', {'XOS': 'BIT7'}, ['--romstuck', 'C000-D000:8:1', '--romstuck', 'D800-10000:8:1']),
+                   ('noram', {}, OPNORAM), ('1200', {'XOS': 'K5'}, ['--osrom', '@1A1D7B1B']),
+                   ('self-gone', {'SELF': 'GONE'}, ['--nochip', 'D000']),
+                   ('self-gone-noram', {'SELF': 'GONE'}, ['--nochip', 'D000'] + OPNORAM),
+                   ('self-unknown', {'SELF': 'UNKNOWN'}, ['--rompoke', 'D123=00']),
+                   ('nopia', {'PIA': 'SELECT'}, ['--piaa1', '0']),
+                   ('nopia-unknown', {'PIA': 'SELECT', 'XOS': 'CANT'}, ['--piaa1', '0', '--rompoke', 'E123=00'])]}
+CHECKS.update({f'op-{k}-os-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt, [op_rows(OPM[k][0], op_res(k, r), **(kw[0] if kw else {}))])
                for k, runs in OPOSLINE.items() for x, r, opt, *kw in runs})
 # The rows, then the way on: a key in the RAM test's results reaches the suite.
 CHECKS.update({f'op-{k}-on{x}': ('diag-cart-8mbit.car', a + opt + ['--kb', f'21:{t}:0.5'],
-                                 [op_rows(m, OPGOOD[k] | r), ever('#diag-cart##ram#test', t + 12)])
+                                 [op_rows(m, op_res(k, r)), ever('#diag-cart##ram#test', t + 12)])
                for k, (m, a) in OPM.items()
-               for x, r, opt, t in (('', {}, [], 34), ('-nopia', {'PIA': 'GONE'}, ['--nopia'], 26))})
+               for x, r, opt, t in (('', {}, [], {'800': 45.5, 'xl': 40}[k]),
+                                    ('-nopia', {'PIA': 'GONE'}, ['--nopia'], {'800': 44, 'xl': 38}[k]))})
 # A key held from power-on ends no row's words: it is no new press (ruling OP-12: SKCTL =
 # 0 restarts the key scan, so the latch goes on only after POKEY has been asked).
 CHECKS.update({f'op-{k}-held{x}': ('diag-cart-8mbit.car', a + ['--kb', '21:0:999'] + opt,
-                                   [op_rows(m, OPGOOD[k] | r, **(kw[0] if kw else {}))])
+                                   [op_rows(m, op_res(k, r), **(kw[0] if kw else {}))])
                for k, (m, a) in OPM.items()
                for x, r, opt, *kw in (('', {}, []), ('-noram', {}, OPNORAM),
                                       ('-noantic', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], {'blind': True}))})
@@ -9270,7 +9292,8 @@ def static_deadbk(table):
 # and W17 the node page, W13 and W14 a key's flag, W16 the ROM phase's
 # flag, W18 a ROM-phase phrase's end; P_PIAF the probe (N2, N3, N5); the
 # standalone's sbdone DDRA $FF (its md5).
-PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.|(TKEYS\d+\.)?WAYS3\d+\.|ROWTEST\d+\.RT_PIA\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
+PIA_SITES = [(r'((CONRAM2\d+\.)?OVERVOLT\d+\.|(TKEYS\d+\.)?WAYS3\d+\.|ROWTEST\d+\.RT_(PIA|XOS|SELF)\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
+             (r'ROWTEST\d+\.RT_SELF\d+\.SE_[1O]$', 'SELF'),       # (port B: the self-test in, all back)
              (r'RD_SET$', 'W1'), (r'C_PK$', 'W1'),
              (r'STAGEB$', 'W2-W4'), (r'C(1|23|3|21)[BC]$', 'W5'), (r'C(1|3)U$', 'W6'),
              (r'SB_8F$', 'sbdone'), (r'RA\.(RMACH|MACHTEST\d+\.)', 'W8'), (r'RA\.(MXL|MX_P)$', 'W9'),
@@ -9324,8 +9347,11 @@ def static_pia_writes(table):
     pia_row = syms['ROWB']
     turnbks = {v for k, v in syms.items() if k.startswith('RIDTB_')}   # (the display banks)
     plains = set(plainbanks())
+    # (the rows with the PIA's probe: its own, and an XL/XE's OS and SELF-TEST, port B's)
+    prows = [pia_row + i for i, r in enumerate(mkrows.table()['rows'])
+             if r['sym'] in ('PIA', 'XOS', 'SELF')]
     want_pf = {f'dead{b}' for b in {DEADBK, SHOWBK, syms.get('SPKBK'), syms.get('SPKBK2'),
-                                    pia_row, syms.get('CONBK'), syms.get('RIDSP'),
+                                    *prows, syms.get('CONBK'), syms.get('RIDSP'),
                                     syms.get('RIDKB')} | turnbks | plains}
     for stem in dead_stems():
         path = BUILD / f'{stem}.lab'
@@ -9375,7 +9401,7 @@ def static_pia_writes(table):
     want_n = {f'dead{DEADBK}': 2, f'dead{SHOWBK}': 3, f"dead{syms.get('SPKBK')}": 2,
               f"dead{syms.get('SPKBK2')}": 4,
               f"dead{syms.get('CONBK')}": 3, f"dead{syms.get('RIDSP')}": 2,
-              **{t: 3 for t in turns}, f'dead{pia_row}': 1,
+              **{t: 3 for t in turns}, **{f'dead{b}': 1 for b in prows},
               f"dead{syms.get('RIDKB')}": len(turns), **{f'dead{b}': 2 for b in plains}}
     odd = {s: k for s, k in pfn.items() if k != want_n.get(s)}
     if odd:
