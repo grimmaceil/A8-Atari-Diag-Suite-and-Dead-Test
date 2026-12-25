@@ -168,9 +168,9 @@ words on the speaker, the final review), and takes their colour table and the sp
   timed with ANTIC out too; tests 2 and 5's own waits are Task 18's, the known gaps
   `two-alone-final`, `-xl`; deployed, v0.16.25), 18 (every test ends by an input that works,
   the keyboard test by a stick with GTIA out, the joystick and paddle tests by themselves
-  with neither START nor a key left; a test whose part is out says `NOT TESTED (PART)` with the
+  with neither START nor a key left; a test whose part is out says `NOT TESTED` with the
   notice; tests 2-6 run with no frame clock, a frame counted by the processor; test 6 asks
-  timer 4 too, item 8; test 7 `NOT TESTED (NO PICTURE)` with no picture, and in a bank of its own,
+  timer 4 too, item 8; test 7 `NOT TESTED` with no picture, and in a bank of its own,
   116: no known gap left; deployed, v0.16.26), 19 (the tapes and disks read a key only after its
   chip answers, skip a key held from the start and say `NOT TESTED` with a part out, where they
   have room: the 16k and 32k+ tapes, `diag-8k-05-sound`, `diag-controls`, the memory test, the
@@ -198,11 +198,11 @@ words on the speaker, the final review), and takes their colour table and the sp
   Tasks 20-22: test 1 with the PIA bad,
   the suite's picture and GTIA, done. For Mike's hands (Task 19, the tapes and disks; the
   MiSTer, or his 800 and 800XL by SIO2PC): the 32k+ tape with "GTIA out" on a 400/800 setting:
-  the RAM summary goes on by itself (it stopped there), test 3 says `NOT TESTED (GTIA)`; the boot
+  the RAM summary goes on by itself (it stopped there), test 3 says `NOT TESTED`; the boot
   disk there: the RAM summary goes on, then test 1's result waits (its piece has no room: the
   coordinator's question); hold START from switching on (32k+ tape, boot disk): three pews and
   orange flashes, `HELD: START` on the RAM test's row 21, and the run goes on to test 1. For Mike's hands (Task 18, the cartridge): on the MiSTer with "POKEY
-  out" after the dead test, tests 2 and 5 say `NOT TESTED (POKEY)` with the notice, 3, 4 and 7
+  out" after the dead test, tests 2 and 5 say `NOT TESTED` with the notice, 3, 4 and 7
   run by START, SELECT and the stick, 6 fails; with "GTIA out" (no picture) the keyboard test
   ends by a joystick pushed up or down; with "VCOUNT stuck" (no picture) tests 2-6 run by sound
   and answer their keys, never `NO FRAME CLOCK`, and test 7 plays the notice. For Mike's hands

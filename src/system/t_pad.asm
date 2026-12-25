@@ -19,8 +19,8 @@ PJIT	= TSCR+$28		; 8: the last window's spread
 PFRM	= TSCR+$30		; frame count in the window
 PTNT	= TSCR+$31		; INOKS: not 0, the triggers not read (the PIA out)
 ; INOKS (the flow-first plan's Tasks 18, 19): POKEY's POT out (INOK bit 0,
-; no key held: ntpart), NOT TESTED (POKEY); the triggers are the sticks'
-; lines, the PIA's (test 4's part): with it out they say NOT TESTED (PIA),
+; no key held: ntpart), NOT TESTED; the triggers are the sticks'
+; lines, the PIA's (test 4's part): with it out they say NOT TESTED,
 ; row 6, and aren't read. SPACE ends it only while POKEY's keyboard answers
 ; (bit 0), START while GTIA's port does (bit 1); with neither, NOIN, on by
 ; itself (tnoin: the triggers are what it tests, re-review R4); and with no
@@ -33,7 +33,7 @@ t_pad	lda #5
 	lda #<s_tpad
 	ldy #>s_tpad
 	jsr tpage
-	jsr ntchk		; POKEY's POT out: NOT TESTED (POKEY)
+	jsr ntchk		; POKEY's POT out: NOT TESTED
 	lda DISPOK
 	beq pd_s0
 	PRINT 5, 0, s_pd1
@@ -76,7 +76,7 @@ pd_live	jsr waitrel
 	lda #6
 	jsr clrrow
 	PRINT 5, 0, s_pd3
-	lda PTNT		; out: TRIGGERS NOT TESTED (PIA)
+	lda PTNT		; out: TRIGGERS NOT TESTED
 	beq pd_l0
 	PRINT 6, 0, s_trig
 	ldx #4

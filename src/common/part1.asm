@@ -6,17 +6,17 @@
 ; tape's program, which it loads over itself (diag-8k-01-ram: and that
 ; one's stage 2 after, on 16K and up, as before).
 ; One source for all of them; build.py's defines for the tape name it
-; (name.asm) and pick what its boot has (PIACHK, NORAMK; WANT_ROM: the
+; and pick what its boot has (NORAMK; WANT_ROM: the
 ; font's sum for test 1's lines).
 ;   boot.asm    alive, this part's sum, low RAM, the RAM's size, the block
 ;               for low RAM copied down (low.asm: the next part's loader and
-;               the start test, which neither part has room for), the PIA
-;               where the tape checks it, the start test (LINSET), the
+;               the start test, which neither part has room for), the PIA,
+;               the start test (LINSET), the
 ;               machine;
 ;   display.asm the display's checks and a quick test of the screen block
 ;               (the top 1K of 8K; the RAM tape's program tests it again
 ;               with its march, the memory test sweeps it every pass);
-;   then its screen (the tape's name, PART 1; the machine; HELD: and what
+;   then its screen (PART 1; the machine; HELD: and what
 ;   the start test dropped) and the next part: LNEXT.
 ; A fault here (this part's sum, low RAM) plays the RAM's code, as every
 ; tape's boot does, and stays. Everything it found is in the BSS page
@@ -35,8 +35,8 @@ PART1	= 1
 QUICKSCR = 1			; display.asm: the quick screen-block test
 NORAMT	= 1			; lib.asm: no RAM test engine
 NOPASS	= 1			; report.asm: no result waits here, so no pass
-	.ifndef WANT_ROM	; display.asm, info.asm: the font's sum only where
-NOFONT	= 1			; test 1's lines show it
+	.ifndef WANT_ROM	; display.asm: the font's sum only where
+NOFONT	= 1			; test 1 looks at it
 	.endif
 
 	opt h-
@@ -70,8 +70,6 @@ redraw	jsr scr_on
 	lda #<s_p1
 	ldy #>s_p1
 	jsr header
-	lda #2
-	jsr machinfo
 	jsr held
 	PRINT 22, 0, s_p2
 	rts

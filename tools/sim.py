@@ -2617,6 +2617,10 @@ def _main():
                     'high byte, $FF or a random byte')
     ap.add_argument('--carpoke', default='',
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
+    ap.add_argument('--dtres', type=bytes.fromhex, default=bytes(16), metavar='HEX',
+                    help="a .car: the dead test's results for the suite (DTRES, $0340, a number a row in rows.txt's "
+                         "order), put in RAM at power-on and at the hand-over, which doesn't write them yet (the "
+                         'one page\'s Task 6; this default goes then); 0, every row OK, by default')
     ap.add_argument('--vcounttop', type=int, default=None,
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
     ap.add_argument('--vcountstuck', type=int, default=None,
@@ -3338,6 +3342,8 @@ def _main():
                  for c in a.walk] if a.walk else None,
                 a.skiponce) if a.auto else None
     next_auto = 0
+    if car is not None:                    # (a run that starts in the suite: deadtest.py's SUITE)
+        hw.ram[0x340:0x340 + len(a.dtres)] = a.dtres
     while True:
         if auto and hw.line >= next_auto:
             next_auto = hw.line + 8000
@@ -3354,6 +3360,7 @@ def _main():
                 mpu.pc == reset_pc or mpu.pc == 0xBFE0 and car[0x1FFD] & 0x80
                 and not car[hw.carbank * 0x2000 + 0x1FFD] & 0x80):
             hw.handed = True
+            hw.ram[0x340:0x340 + len(a.dtres)] = a.dtres
             dead.append(dead_line())
             if a.piaaat == 'ho':           # --piaaat ho: the select fault from here on
                 hw.aline = max(hw.line, 1)

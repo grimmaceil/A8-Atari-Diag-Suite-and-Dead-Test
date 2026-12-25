@@ -73,7 +73,7 @@ RESTART	= 1			; report.asm: the end waits for START (see final)
 SYSCODES = 1			; report.asm: beep codes for the ROMs (test 1) and
 				; the RAM (index 8) only, each with its own tones
 	.ifdef ROM		; report.asm: the first bad chip's code in the
-CHIPCK	= 1			; final (CHIPBAD, bank 0's probes'): bank 1's; the
+CHIPCK	= 1			; final (DTRES): bank 1's; the
 	.endif			; other banks have no final (XFINAL) and only the
 				; doom (RPDOOM), and assemble none of it
 	.ifdef CHAIN		; common.asm: the RAM's result is here too, as
@@ -192,7 +192,7 @@ ROMLINES = 1			; the ROM test, and in the boot disk's results
 ROMLINES = 1			; (it has t_rom.asm's lines but not its readers)
 	.endif
 	.ifndef ROMLINES
-NOFONT	= 1			; display.asm, info.asm: only the ROM lines show
+NOFONT	= 1			; display.asm: only test 1 looks at
 	.endif			; the font's sum (the 8k tapes are short of room)
 
 	opt h-

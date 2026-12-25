@@ -9,7 +9,7 @@
 ;   130XE banks     the four extended 16K banks, as banks 5-8
 ;   the chips       the cartridge (ROM): the dead test's quick probes again
 ;                   (common/chipchk.asm, in test 2's bank: D3's FX5), into
-;                   CHIPBAD; the RAM test skipped too, and the long test's
+;                   DTRES; the RAM test skipped too, and the long test's
 ;                   way back: every way to the menu passes no_os
 ;   summary         every test on the tape, with the first failure's detail
 ;
@@ -69,9 +69,6 @@ RESTART	= 1			; report.asm: the end waits for START: again
 SHLIB	= 1			; one-load image: stage 1's library (lib.asm)
 	.endif
 SROW	= BSS+$DB		; summary: row of the item being printed
-	.ifdef PIACHK		; RAMPIA: a RAM test with the boot's PIA check
-RAMPIA	= 1			; (D3's FX9): bank 4 NOT CHECKED (OSRAM 3) is not
-	.endif			; a pass (R66): fin and the summary
 	.ifdef ONE32		; START at the summary goes to the menu
 GOMENU	= 1
 	.elseif .def ROM	; (the cartridge: in another bank, cart/romsum.asm)
@@ -85,11 +82,6 @@ GOMENU	= 1
 STASH	= BSS+$E3
 KEEP	= BSS+$EB
 	.endif
-	.ifdef PIACHK		; PIAFLT: the PIA its boot found bad (PIABAD) is
-	.ifndef GOMENU		; this summary's fault (R65) only where no menu
-PIAFLT	= 1			; follows (the 16k tape); else the RAM test is the
-	.endif			; RAM's alone, and the menu's and the results' own
-	.endif			; line names the chip (system/common.asm's chipln)
 	.if .def ONE32
 FONT	= $7800			; ROM font copy while the OS is out (above the
 S2LOAD	= S2AT			; image, the screen and the BSS page)
@@ -189,10 +181,6 @@ noskip
 	lda #<s_hrel
 	ldy #>s_hrel
 	jsr header
-	lda #2
-	jsr machinfo
-	lda #3
-	jsr chinfo
 	.ifndef ROM
 	PRINT 5, 0, s_tldr
 	jsr ldrend
@@ -304,8 +292,7 @@ rl_go	lda #LDRIDX
 no_os
 	.ifdef ROM		; the chips again, as the dead test probes them
 	jsr chips		; (Mike's A 4: a key still goes on past a chip
-	sta CHIPBAD		; it called bad), for the menu's and the results'
-	lda SKIPRAM		; line (chipln) and the final: not this summary's
+	lda SKIPRAM		; it called bad), into DTRES: the menu's
 	beq ch_ok		; (skipped: no summary)
 	jmp tomenu
 ch_ok
@@ -361,25 +348,19 @@ fin_lp	lda BADMASK,x
 	bne fin_bad
 	dex
 	bne fin_lp
-	.ifdef PIAFLT		; the RAM passed, the PIA didn't at the boot
-	lda PIABAD		; (piachk: the machine line's FOUND: ? (PIA
-	bne fin_bad		; BAD)): a fault, the doom, never the charge (R65)
-	.endif
 	.ifdef CARTRAM
 	lda CARTIN		; no fault, but 8K untested: not a pass
 	beq fin_ps
 	jmp cartend
 fin_ps
 	.endif
-	.ifdef RAMPIA		; no fault, but bank 4 NOT CHECKED (OSRAM 3:
+				; no fault, but bank 4 NOT CHECKED (OSRAM 3:
 	lda OSRAM		; port B didn't switch the OS out): not a pass,
 	cmp #3			; and not the RAM's fault (fs rule T5): not
 	beq notdone		; complete, yellow (R66)
-	.endif
 	jmp pass
 fin_bad	jmp report
 
-	.ifdef RAMPIA
 ; notdone: none failed, but a part went unchecked (bank 4, OSRAM 3): "not
 ; complete", as the system tests' "not every test ran" (system/common.asm's
 ; partial): steady yellow and the notice (defs.asm's NOTICE: long, short,
@@ -402,7 +383,6 @@ nd_top	lda #50
 	jmp (CONTVEC)
 	.else
 	beq nd_top
-	.endif
 	.endif
 
 redraw	= summary		; scrtoggle's text screen
@@ -528,10 +508,6 @@ summary	jsr scr_on
 	lda #<s_hsum
 	ldy #>s_hsum
 	jsr header
-	lda #2
-	jsr machinfo
-	lda #3
-	jsr chinfo
 
 	lda #5
 	sta SROW
@@ -609,11 +585,8 @@ su_next	inc CURBANK
 	jsr bankstat
 	.endif
 	lda OSRAM
-	.ifdef PIACHK		; (0, not an XL/XE: no XE banks either, XERAM 0;
-	beq su_xe		; su_cnt is out of reach with PIACHK's lines)
-	.else
-	beq su_cnt
-	.endif
+				; (0, not an XL/XE: no XE banks either, XERAM 0;
+	beq su_xe		; su_cnt is out of reach)
 	lda #11
 	sta SROW
 	PRINT 11, 0, s_i8
@@ -622,12 +595,11 @@ su_next	inc CURBANK
 	beq su_os
 	lda #<s_none
 	ldy #>s_none
-	.ifdef PIACHK		; 3: port B didn't switch the OS out (xlram.asm's
+				; 3: port B didn't switch the OS out (xlram.asm's
 	bcc su_nf		; osoff, D3's FX9): NOT CHECKED, never NOT FOUND
 	lda #<s_nchk		; (the PIA's fault)
 	ldy #>s_nchk
 su_nf
-	.endif
 	jsr puts_st
 	jmp su_xe
 su_os	lda #4
@@ -675,22 +647,9 @@ su_cl	lda BADMASK,x
 	stx CNT
 su_cn	dex
 	bne su_cl
-	.ifdef PIAFLT		; the PIA its boot found bad counts too (R65;
-	lda DVAL		; PIABAD is 0 or 1)
-	clc
-	adc PIABAD
-	sta DVAL
-	.endif
 	jsr putdec
 	lda CNT
 	bne su_det
-	.ifdef PIAFLT
-	lda PIABAD		; the RAM passed, the PIA didn't at the boot (the
-	beq su_pg		; machine line's FOUND: ? (PIA BAD)): never ALL
-	PRINT 16, 0, s_rampia	; PASSED (R65): RAM PASSED  PIA BAD
-	jmp su_end
-su_pg
-	.endif
 	.ifdef CARTRAM
 	lda CARTIN		; none failed, but 8K untested: no ALL PASSED
 	beq su_ok
@@ -707,7 +666,6 @@ su_nx				; (bank 4 NOT CHECKED's notice too)
 	jmp su_end
 su_ok
 	.endif
-	.ifdef RAMPIA
 	lda OSRAM		; bank 4 NOT CHECKED (OSRAM 3): not complete,
 	cmp #3			; never ALL PASSED (R66): its notice, as
 	bne su_ap		; CARTIN's, and the next tape
@@ -716,7 +674,6 @@ su_ok
 	jmp su_end
 	.else
 	jmp su_nx
-	.endif
 	.endif
 su_ap	PRINT 16, 0, s_nextok
 	jmp su_end
@@ -881,19 +838,13 @@ s_ff	dta d'FF',$FF
 s_pass	dta d'PASS',$FF
 s_fail	dta d'FAIL'*,$FF
 s_none	dta d'NOT FOUND',$FF
-	.ifdef PIACHK
 s_nchk	dta d'NOT CHECKED',$FF
-	.endif
 s_tos	dta d'TESTING RAM UNDER THE OS ROM',$FF
 s_txe	dta d'TESTING 130XE BANKS',$FF
 s_nfail	dta d'FAILURES: ',$FF
 s_detail dta d'DETAIL:',$FF
-	.ifdef PIAFLT		; (R65)
-s_rampia dta d'RAM PASSED  PIA BAD',$FF
-	.endif
-	.ifdef RAMPIA		; (R66)
-s_os4nc	dta d'RAM PASSED  BANK 4 NOT CHECKED (PIA)',$FF
-	.endif
+				; (R66)
+s_os4nc	dta d'RAM PASSED  BANK 4 NOT CHECKED',$FF
 	.ifdef GOMENU
 s_nextok dta d'ALL PASSED',$FF
 s_nextbad dta d'FIX THIS FIRST',$FF

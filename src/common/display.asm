@@ -1,37 +1,15 @@
-; Machine detection and the display prerequisites (VCOUNT, character ROM
+; The video standard and the display prerequisites (VCOUNT, character ROM
 ; sum, screen block), shared by the boot stages. Needs TSTART.
 
-; ---------------------------------------------------------------------------
-; Machine and video standard. The PIA's port B is the memory control port
-; on the XL/XE, all eight lines outputs; on the 400/800 it is joystick ports
-; 3 and 4, inputs. So the port's direction register says which machine
-; this is. On a tape or disk the OS set it, from its own knowledge. On the
-; cartridge no OS start runs (the dead test hands over to boot.asm's entry
-; directly), so boot.asm sets it, once its PIA probe passed, by what an
-; XL/XE is: PB0 switches its OS ROM out (machtest.asm). (Not by what $C000
-; reads: nothing answers there on a 400/800, an idle bus reads back
-; anything, and a chip in its math socket answers there: real 800s were
-; taken for an XL/XE that way.)
-; PIACHK (D3's FX9): with the PIA bad (boot.asm's piachk, or on the
-; cartridge its P_PIAF: PIABAD) there is no port B to read: no PBCTL write
-; (plan call P13), MACHINE stays 0, and the machine line names no machine
-; (info.asm's machinfo).
-detect	lda #0
-	sta MACHINE
-	.ifdef PIACHK
-	lda PIABAD
-	bne dt_pal
+	.ifndef ROM		; DTBOOT: a tape or a disk fills DTRES; the cartridge's
+	.if [.def DISK] .or [.not .def CART]	; is the dead test's (its long memory test too)
+DTBOOT	= 1
 	.endif
-	ldx PBCTL
-	txa
-	and #$FB		; $D301 = the direction register
-	sta PBCTL
-	ldy PORTB
-	stx PBCTL
-	iny			; $FF: all outputs
-	bne dt_pal
-	inc MACHINE
-dt_pal
+	.endif
+
+; ---------------------------------------------------------------------------
+; detect: the video standard (the machine: boot.asm's MACH).
+detect
 				; (GTIA's flag only while INOK trusts its console
 	lda #2			; port, bit 1, the flow-first plan's Tasks 17,
 	bit INOK		; 19: a GTIA that isn't there reads the bus;
@@ -47,8 +25,7 @@ dt_x	rts
 ;   VCOUNT sweeps the frame (ANTIC is generating lines),
 ;   a 1K screen block passes the march test,
 ;   INOKS: GTIA's console port answered at the start (INSTAT: ruling T2c-1).
-; The character ROM sum is only shown: the video check screen is the real
-; font test, and the sum identifies the ROM once we have a table.
+; The character ROM is summed twice, for test 1 (CHSTAB).
 dprereq	lda #$FF
 	sta VCMIN
 	ldx #0			; ~65K samples, about 40 frames
@@ -91,20 +68,53 @@ dp_pf
 	.endif
 
 dp_scr	jsr findscr
-	lda VCMIN
+	.ifdef DTBOOT
+; A tape's or disk's own results (vars.asm's DTRES): each chip BAD till
+; what the start asked of it passed; no other row tested.
+	ldx #15
+dt_lp	lda dt_bad,x
+	sta DTRES,x
+	dex
+	bpl dt_lp
+	inx			; (0: OK)
+	lda PIABAD
+	bne dt_pk
+	stx DT_PIA
+dt_pk
+	lda INSTAT		; POKEY's keyboard and timer 2 (inset: trusted, or
+	and #$11		; held, bits 0 and 4)
+	beq dt_gt
+	stx DT_POKEY
+dt_gt
+	.endif
+	lda INSTAT		; GTIA there: it makes the video signal, so with
+	and #$22		; its port not answering at the start (bits 1, 5:
+	tay			; trusted or held; the three-ways plan's ruling
+	beq dp_vs		; T2c-1) no picture, as with ANTIC out
+	.ifdef DTBOOT
+	stx DT_GTIA
+	.endif
+dp_vs	lda VCMIN
 	cmp #10
 	bcs dp_x
 	lda VCMAX
 	cmp #100		; NTSC peaks at 130, PAL at 155
 	bcc dp_x
+	.ifdef DTBOOT
+	stx DT_ANTIC
+	.endif
+	tya
+	beq dp_x
 	lda SCRPG
 	beq dp_x
-				; and GTIA there: it makes the video signal, so
-	lda INSTAT		; with its port not answering at the start (INSTAT
-	and #$22		; bits 1, 5: trusted or held; the three-ways plan's
-	beq dp_x		; ruling T2c-1) no picture, as with ANTIC out
 	inc DISPOK
 dp_x	rts
+	.ifdef DTBOOT
+dt_bad
+	.byte DR_PIA_REGS
+	:10 .byte DR_NONE
+	.byte DR_ANTIC_VCOUNT, DR_GTIA_GONE, DR_POKEY_P04, DR_NONE, DR_NONE
+	.endif
 
 	.ifndef NOFONT
 ; fontsum: SUM = 16-bit sum of the ROM font, $E000-$E3FF.
@@ -268,13 +278,11 @@ pagebank rol
 	icl '../deadtest/probe.asm'	; the probes' macros: P_PIAF (piachk.asm),
 					; P_GTIA (inset), P_TIMER (a tape's test 6,
 					; t_pok.asm)
-	.ifdef PIACHK		; boot.asm's PIA check (D3's FX9; the cartridge's
-	.ifdef ROM		; boot uses P_PIAF itself, before its set-up: no
-DDRA	= $D300			; piachk in its bank 0)
+	.ifdef ROM		; boot.asm's PIA check (the cartridge's boot uses
+DDRA	= $D300			; P_PIAF itself: no piachk in its bank 0)
 DDRB	= $D301
 	.else
 	icl '../common/piachk.asm'
-	.endif
 	.endif
 
 	.ifndef ROM		; (the cartridge: test 2's bank's inboot)

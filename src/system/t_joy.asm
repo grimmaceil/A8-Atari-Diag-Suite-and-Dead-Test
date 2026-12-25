@@ -4,7 +4,7 @@
 ; a time: with no frame clock a frame the CPU counts, never a fail
 ; (common.asm's vsync: the flow-first plan's Tasks 18, 19).
 ; INOKS (the flow-first plan's Tasks 18, 19; the cartridge's bank 2, as
-; tests 3, 5 and 6): the PIA out (ntpart), NOT TESTED (PIA); fire only while GTIA's
+; tests 3, 5 and 6): the PIA out (ntpart), NOT TESTED; fire only while GTIA's
 ; port answers (INOK bit 1), START only then too, SPACE (the three-ways
 ; plan: one key) only while POKEY's keyboard does (bit 0), and with
 ; neither, NOIN: on by itself (tnoin; the sticks and fire are what it
@@ -17,7 +17,7 @@ t_joy	lda #4
 	lda #<s_tjoy
 	ldy #>s_tjoy
 	jsr tpage
-	jsr ntchk		; the PIA out: NOT TESTED (PIA)
+	jsr ntchk		; the PIA out: NOT TESTED
 	lda DISPOK
 	beq jy_s0
 	PRINT 5, 0, s_joy1

@@ -447,7 +447,7 @@ tr_nl
 	lda #>tr_go
 	sta CONTVEC+1
 	.ifdef T1PART		; (t_rom.asm: RAMRULE, the RAM test in this load;
-	lda ROMHAVE		; PIACHK, D3's FX9) not judged, the RAM not
+	lda ROMHAVE		; and the PIA, D3's FX9) not judged, the RAM not
 	and #RH_NJ|RH_NT|RH_SK|RH_NP	; tested, the cartridge's count
 	bne tr_pt		; skipped, or a part not checked (the PIA): at
 	.endif			; best "not every test ran", yellow
@@ -506,9 +506,7 @@ tpage	ldx #C_WORK
 	pla
 	tay
 	pla
-	jsr header
-	lda #2
-	jmp machinfo
+	jmp header
 tp_x	rts
 
 ; tshow: the result lines of test TEST on rows 21-23 (the test's own screen
@@ -596,9 +594,8 @@ te_x	pla
 
 ; tline: on row A, "TEST n PASS" or "TEST n FAIL, ITEMS 1 3" for test TEST
 ; (a tape without a menu: SKIPPED for one left with X). Tests 2-7 (INOKS):
-; "TEST n NOT TESTED (POKEY)" for one its part kept from running (ntchk:
-; not counted as run; putnr names the part, the flow-first plan's Tasks
-; 18, 19).
+; "TEST n NOT TESTED" for one its part kept from running (ntchk: not counted
+; as run; putnr).
 tline	pha
 	jsr clrrow
 	pla
@@ -690,9 +687,8 @@ redraw	= tshow			; scrtoggle's text screen
 ; ---------------------------------------------------------------------------
 	.ifndef XFINAL
 ; final: past the last test: the results. A failed test: the doom, and a
-; ROM or RAM fault's code (on the cartridge, a chip its RAM test's probes
-; found bad, CHIPBAD, is a fault too: its code; on a tape or a disk with
-; PIACHK, the PIA its boot found bad, PIABAD: the doom); all passed: the
+; ROM or RAM fault's code (a chip BAD in DTRES is a fault too: nchip; on the
+; cartridge its code, else the doom); all passed: the
 ; charge, twice, and green; none
 ; failed but not all ran (left with X or S, or not run from the menu):
 ; partial, yellow and the notice (so too, on the cartridge, after test 1's
@@ -730,13 +726,8 @@ fi_lp	lda BADMASK,x		; ROMs and the RAM (report.asm)
 	bne fi_bad
 	dex
 	bne fi_lp
-	.ifdef ROM		; a chip the RAM test's own probes found bad
-	lda CHIPBAD		; (chipchk, in test 2's bank: D3's FX5): a fault,
-	bne fi_bad		; never the charge
-	.elseif .def PIACHK	; the PIA its boot found bad (boot.asm's piachk,
-	lda PIABAD		; PIABAD: the machine line's FOUND: ? (PIA BAD)):
-	bne fi_bad		; a fault, never the charge (D3's R65)
-	.endif
+	jsr nchip		; (X $FF) a chip BAD: a fault, never the charge
+	bcc fi_bad
 	ldx #0			; none failed: did every one run?
 fi_rn	ldy ttests,x
 	beq fi_all
@@ -756,14 +747,10 @@ fi_all
 	.endif
 	.ifdef ROM
 	lda ROMHAVE		; (test 1's count of the cartridge's banks skipped:
-	.ifdef PIACHK		; t_rom.asm's RH_SK; or a part it didn't check,
+				; t_rom.asm's RH_SK; or a part it didn't check,
 	and #RH_SK|RH_NP	; the PIA: RH_NP, D3's FX9)
 	bne partial
 	.else
-	lsr
-	bcs partial
-	.endif
-	.elseif .def PIACHK
 	.ifdef ROMLINES		; (a part test 1 didn't check, the PIA: RH_NP,
 	lda ROMHAVE		; D3's FX9)
 	and #RH_NP
@@ -1002,8 +989,6 @@ mdraw	jsr scr_on
 	lda #<s_hmenu
 	ldy #>s_hmenu
 	jsr header
-	lda #2
-	jsr machinfo
 	PRINT 18, 0, s_m1
 				; (the three ways: the three-ways plan)
 	PRINT 19, 0, s_m3
@@ -1210,8 +1195,6 @@ results	jsr scr_on
 	lda #<s_hres
 	ldy #>s_hres
 	jsr header
-	lda #2
-	jsr machinfo
 	ldx #0
 rz_lp	stx CNT
 	lda ttests,x
@@ -1331,37 +1314,48 @@ s_hres	dta d'RESULTS',$FF
 	.endif
 
 	.if [.def RAM8] .and [[.def MENUCODE] .or [.def RESPAGE]]
-; chipln: the chips found bad, on row A, a line of their own on the menu and
-; on the results page; none bad, no line (Mike, 2026-12-23: not in the RAM
-; test, whose result line 0 is). The cartridge: those its probes found after
-; the RAM test, as the dead test's do (chipchk, CHIPBAD): DEAD TEST and the
-; parts. The 32k+ tape and the boot disk, with no dead test: the PIA their
-; boot found bad (piachk, PIABAD): CHIPS. Uses A, X and Y.
-chipln
-	.ifdef ROM
-	ldx CHIPBAD
-	.else
-	ldx PIABAD
-	.endif
-	beq cl_x
+; chipln: the chips BAD in DTRES, on row A, a line of their own on the menu and
+; on the results page, no test's (Mike, 2026-12-23, 2026-12-24); none, no line.
+; Uses A, X, Y.
+chipln	pha
+	ldx #$FF
+	jsr nchip
+	pla
+	bcs cl_x
 	ldx #0
 	jsr at
 	lda #<s_chips
 	ldy #>s_chips
-	.ifdef ROM
 	jsr puts
-	lda CHIPBAD
-	jmp putparts
-	.else
-	jmp puts
-	.endif
+	ldx #$FF
+	jsr nchip
+cl_lp	lda cl_lo,x
+	ldy cl_hi,x
+	jsr puts		; (keeps X)
+	jsr nchip
+	bcc cl_lp
 cl_x	rts
-	.ifdef ROM		; (the result's column, 18: putparts puts a blank
-s_chips	dta d'DEAD TEST        ',$FF	; first)
-	.else
-s_chips	dta d'CHIPS             PIA BAD',$FF
+cl_lo	.byte <s_antic, <s_gtia, <s_pokey, <s_pia
+cl_hi	.byte >s_antic, >s_gtia, >s_pokey, >s_pia
+s_chips	dta d'BAD CHIPS        ',$FF	; (the result's column, 18, after each name's blank)
+s_antic	dta d' ANTIC',$FF
+s_gtia	dta d' GTIA',$FF
+s_pokey	dta d' POKEY',$FF
+s_pia	dta d' PIA',$FF
 	.endif
-	.endif
+
+; nchip: X = the next chip after X ($FF: the first) that is BAD in DTRES, in the
+; codes' order, ANTIC, GTIA, POKEY, the PIA; C set: none. Uses A and Y.
+nchip	inx
+	cpx #4
+	bcs nc_x
+	ldy nc_row,x
+	lda DTRES,y
+	cmp #DR_BAD
+	bcc nchip
+	clc
+nc_x	rts
+nc_row	.byte DT_ANTIC-DTRES, DT_GTIA-DTRES, DT_POKEY-DTRES, DT_PIA-DTRES
 
 bitn	.byte 1, 2, 4, 8, 16, 32, 64, 128
 
@@ -1387,17 +1381,15 @@ pp_p	lda #<s_pass
 	.endif
 
 	.ifdef NEEDNT
-; ntpart: is test X's part out (the flow-first plan's Task 18)? Z clear: it
-; is, A/Y its name (putnr's); Z set (Y 0): the test can run. Each test's
+; ntpart: is test X's part out (the flow-first plan's Task 18)? Z clear (Y 1): it
+; is; Z set (Y 0): the test can run. Each test's
 ; part by INOK (vars.asm; Task 17's): tests 2 and 5, the keyboard and the
 ; paddles' POT, POKEY's (bit 0), unless a key was held at the boot (bit 7:
 ; test 2 finds a stuck key, POKEY answers) or at the dead test's sample
 ; (INSTAT bit 4: POKEY answered at the boot); test 3, the console keys,
 ; GTIA's port (bit 1), unless one was held (bits 3-5; INSTAT bit 5); test 4, the sticks,
-; the PIA (PIABAD, the boot's probe; chipchk's PIA BAD, CHIPBAD's 16: a
-; held stick leaves it proved, and test 4 finds it); test 7, the picture
-; (DISPOK: GTIA's, its port not answering at the start, ruling T2c-1, else
-; NO PICTURE). Tests 1 and 6 none (POKEY's own test runs, and fails). Keeps X.
+; the PIA (DTRES: a held stick leaves it OK, and test 4 finds it); test 7, the
+; picture (DISPOK). Tests 1 and 6 none (POKEY's own test runs, and fails). Keeps X.
 ; NT7 (main.asm: test 7 alone, the boot disk's VIDEO piece and the 8K video
 ; tape): only test 7's part (the piece had no room for waitrel's bound,
 ; ruling T9b-1, with the other tests' tables it never asks).
@@ -1419,42 +1411,30 @@ ntpart
 	asl
 	and INSTAT
 	bne np_ok
-np_out	lda ntnl-2,x
-	ldy ntnh-2,x		; (Z clear: a high byte)
+np_out	ldy #1
 	rts
-np_4	lda PIABAD
-	bne np_out
-	lda CHIPBAD
-	and #16
-	bne np_out
-	beq np_ok
+np_4	lda DT_PIA
+	cmp #DR_BAD
+	bcs np_out
+	bcc np_ok
 	.endif
 np_7	lda DISPOK
-	bne np_ok
-	lda INSTAT		; no picture: GTIA's port not answering at the
-	and #$22		; start (INSTAT bits 1, 5: the three-ways plan's
-	bne np_out		; ruling T2c-1, display.asm's dprereq) is GTIA's,
-	lda #<[s_gtia+1]	; else NO PICTURE (ANTIC's)
-	ldy #>[s_gtia+1]	; (Z clear: a high byte)
-	rts
-np_ok	ldy #0
-	rts
 	.ifdef NT7
-np_out	lda #<s_npic
-	ldy #>s_npic		; (Z clear: a high byte)
+	bne np_ok
+	ldy #1
 	rts
 	.else
+	beq np_out
+	.endif
+np_ok	ldy #0
+	rts
+	.ifndef NT7
 ntin	.byte 0, $81, $3A, 0, $81, 0	; 1-6: the group's bit and its held names
 				; (test 3: START, SELECT, OPTION; not fire, ruling FR-2)
-ntnl	.byte <[s_pokey+1], <[s_gtia+1], <[s_pia+1], <[s_pokey+1], 0, <s_npic	; 2-7
-ntnh	.byte >[s_pokey+1], >[s_gtia+1], >[s_pia+1], >[s_pokey+1], 0, >s_npic
 	.endif
 
 ; putnr: test X not run (the menu's line, the results page's; tline's for
-; one ntchk left): NOT TESTED (PART) where its part is out (ntpart: info.asm's
-; names, past their blank), else "-". "NOT TESTED (NO PICTURE)" is 23
-; columns: past the results page's 40 by one, the menu's by three, where
-; neither is seen (DISPOK 0). Uses A, X, Y.
+; one ntchk left): NOT TESTED where its part is out (ntpart), else "-". Uses A, X, Y.
 putnr	jsr ntpart
 	.ifdef MENU		; (a tape without a menu: called with the part out)
 	bne pn_nt
@@ -1462,25 +1442,10 @@ putnr	jsr ntpart
 	ldy #>s_notrun
 	jmp puts
 	.endif
-pn_nt	pha
-	tya
-	pha
-	lda #<s_ntst
+pn_nt	lda #<s_ntst
 	ldy #>s_ntst
-	jsr puts
-	pla
-	tay
-	pla
-	jsr puts
-	lda #9			; ")"
-	jmp putc
-s_ntst	dta d'NOT TESTED (',$FF
-s_npic	dta d'NO PICTURE',$FF
-	.ifndef ROM		; (the cartridge: info.asm's, its chips' names)
-s_gtia	dta d' GTIA',$FF
-s_pokey	dta d' POKEY',$FF
-s_pia	dta d' PIA',$FF
-	.endif
+	jmp puts
+s_ntst	dta d'NOT TESTED',$FF
 	.endif
 
 	.ifdef WANT_GTIA	; (test 7)

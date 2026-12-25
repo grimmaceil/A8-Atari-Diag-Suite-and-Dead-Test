@@ -59,8 +59,8 @@ slow (about 3K a minute), so they come in sets by RAM size: the more RAM,
 the fewer tapes.
 
 Version 0.16. Every file has its version in its name
-(`diag-disk-v0.16.N.atr`) and every screen shows it at the right of the
-title bar (`V0.16.N`). N is the build number: it goes up with every test
+(`diag-disk-v0.16.N.atr`) and the dead test's screen shows it at the right
+of its title bar (`V0.16.N`). N is the build number: it goes up with every test
 build of 0.16. The names here leave the `-v0.16.N` out.
 
 ## Get started
@@ -230,7 +230,7 @@ longer made.
 - **A chip the dead test called bad is a fault in the suite too** (the
   cartridge): SPACE, START or a stick's right still goes on, and after its RAM test the suite checks
   ANTIC, GTIA, POKEY and the PIA again: its menu and results page say
-  `DEAD TEST         POKEY BAD`, and
+  `BAD CHIPS         POKEY`, and
   the final result is a fault, with the chip's code (the RAM test's own
   summary is about the RAM alone). It also catches a PIA that lets go after
   the dead test.

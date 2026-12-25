@@ -7,7 +7,7 @@
 ; frame clock a frame the CPU counts, never a fail (common.asm's vsync:
 ; the flow-first plan's Tasks 18, 19).
 ; INOKS (the flow-first plan's Tasks 18, 19): POKEY's keyboard out (INOK
-; bit 0, no key held: ntpart), NOT TESTED (POKEY); it ends by START or a
+; bit 0, no key held: ntpart), NOT TESTED; it ends by START or a
 ; stick's right (the three-ways plan: one console key, one direction; no
 ; key, the keys being what it tests), each while its chip answers, and
 ; with neither left nothing can: NOIN, on by itself (tnoin).
@@ -49,7 +49,7 @@ kb_clr	sta KBSEEN,x
 	lda #<s_t2
 	ldy #>s_t2
 	jsr tpage
-	jsr ntchk		; POKEY's keyboard out: NOT TESTED (POKEY)
+	jsr ntchk		; POKEY's keyboard out: NOT TESTED
 	lda #KBNREQ+3		; + SHIFT, CONTROL, BREAK
 	sta KBLEFT
 	lda DISPOK

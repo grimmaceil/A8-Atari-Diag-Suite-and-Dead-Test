@@ -83,12 +83,13 @@ VER = re.search(r"^VERSION = '([\d.]+)'", (TOOLS / 'build.py').read_text(encodin
                 re.M).group(1)
 
 
-def titlerow(title):
-    """Row 0 as sim.py's screen shows it (an inverse letter in lower case,
-    an inverse blank as #), whole: title, inverse blanks, then the version
-    (VER, as 'v0.16.N') ending the row at column 40."""
-    v = f'v{VER}'
-    return f' 0|{title}{"#" * (40 - len(title) - len(v))}{v}\n'
+def titlerow(title, machine='400/800'):
+    """Row 0 as sim.py's screen shows it (an inverse letter in lower case, an inverse blank as #),
+    whole: a suite's page has the machine at column 31, the dead test's its version at the end."""
+    if title == '#dead#test':
+        machine = f'v{VER}'
+        return f' 0|{title}{"#" * (40 - len(title) - len(machine))}{machine}\n'
+    return f' 0|{title:#<31}{machine.lower():#<9}\n'
 
 
 CART_T = 30                    # s: the 8k RAM tape's results are up by then (13 s)
@@ -830,9 +831,9 @@ CHECKS = {
     # with its prefix) leave the version out, the title whole (row 0 ends
     # after it): screen.asm's VERLEN, 7 (8 with two digits after the
     # second point)
-    'suite-title-ver': ('diag-cart-8mbit.car', GO8M, [(40, titlerow('#diag-cart##summary'))]),
+    'suite-title-ver': ('diag-cart-8mbit.car', GO8M, [(40, titlerow('#summary'))]),
     'suite-title-long': ('diag-16k-02-system.cas', ['--xl', '--kb', '1A:20:0.3'],
-                         [(24, ' 0|#diag-16k-02-system##3#console#keys\n')]),
+                         [(24, titlerow('#3#console#keys', 'XL/XE'))]),
     # test 1 on a 40K 800 with nothing in the slot, the bus reading $00
     # while the screen is on: BASIC NONE, not UNKNOWN (review item 2)
     'rom-dmabus': ('diag-8k-02-rom.cas', ['--ram', '0xA000', '--dmabus', '--auto'],
@@ -916,8 +917,8 @@ CHECKS = {
     # area's march had filled it with $1B: FOUND: XL/XE  RAM 27K  PAL, FAILURES: 9 (a page of
     # $1B's read as the results); it keeps a copy now (S1KEEP)
     'ram8k-again': ('diag-8k-01-ram.cas', ['--kb', '21:17.6:0.3,28:129.6:0.3'],
-                    [(130.1, 136.6, '#loader#area'), (136.6, 'FOUND: 400/800  RAM 48K  NTSC'),
-                     (136.6, 'FAILURES: 0'), (136.6, 'ALL PASSED'), (129.6, 139.6, '!XL/XE')]),
+                    [(130.1, 136.6, '#loader#area'), (136.6, '#400/800#'),
+                     (136.6, 'FAILURES: 0'), (136.6, 'ALL PASSED'), (129.6, 139.6, '!xl/xe')]),
     # part-alone-*: a later part's own file booted by itself (its header is a boot's: the OS
     # loads it). The block in low RAM is not there: the bad load's code, one long beep and
     # the closer, round after round (p2entry.asm; the three-ways plan's Task 8, the review's
@@ -1506,7 +1507,7 @@ CHECKS = {
     # ($3C). The bank 4 test's before-check (bit 0 = 1, the OS in) fails:
     # the summary's row says NOT CHECKED, never NOT FOUND; test 1's
     # self-test switch's before-check (PORTB AND #$81 = $81) fails: its OS
-    # line says NOT CHECKED (PIA), never unknown, and no OS item (never
+    # line says NOT CHECKED, never unknown, and no OS item (never
     # TEST 1 fail); BASIC's and the game's switches the same. Its result
     # is "not every test ran" (yellow from 91.6 s, measured), never the
     # charge (AUDF1 81). The RAM summary (from 32.6 s) is the RAM's alone
@@ -1520,12 +1521,12 @@ CHECKS = {
     # PASS
     't1-xl-pia-a1h-30': ('diag-cart-8mbit.car', XL3 + ['--piaa1', '1', '--piaaat', '30'] + GO8M,
                          [(120, '!OS XL/XE   unknown'), (120, '!TEST 1 fail'),
-                          (120, 'OS XL/XE   NOT CHECKED (PIA)'),
-                          (120, 'BASIC      NOT CHECKED (PIA)'),
-                          (120, 'GAME       NOT CHECKED (PIA)'),
+                          (120, 'OS XL/XE   NOT CHECKED'),
+                          (120, 'BASIC      NOT CHECKED'),
+                          (120, 'GAME       NOT CHECKED'),
                           (120, '!7 BANK 4 $C000-$FFFF      NOT FOUND'),
                           (120, '7 BANK 4 $C000-$FFFF      NOT CHECKED'),
-                          (60, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'), (120, '!ALL PASSED'),
+                          (60, 'RAM PASSED  BANK 4 NOT CHECKED'), (120, '!ALL PASSED'),
                           (60, '!PIA BAD'), (33, 40, 'COLBK $1C'),
                           ('ev', 32, 120, 0xD01A, 0x34, 'max', 0),
                           ('ev', 32, 120, 0xD01A, 0xC8, 'max', 0),
@@ -1534,11 +1535,10 @@ CHECKS = {
     't1-xl-30-none': ('diag-cart-8mbit.car', XL3 + GO8M,
                       [(120, 'TEST 1 PASS'), (120, '7 BANK 4 $C000-$FFFF      PASS')]),
     # t1-32k-xl-pia-a1h-8: its twin on the 32K tape (the whole-D3 review's
-    # R66), A1 at 1 from 8 s: after the boot's piachk (the machine line
-    # FOUND: XL/XE from 2.5 s), before the bank 4 test (from 15.5 s). The
+    # R66), A1 at 1 from 8 s: after the boot's piachk (from 2.5 s), before the bank 4 test (from 15.5 s). The
     # summary's bank 4 row says NOT CHECKED, never NOT FOUND, and its result
     # is "not complete" (NOT CHECKED is not BAD, fs rule T5): never ALL
-    # PASSED, the notice RAM PASSED  BANK 4 NOT CHECKED (PIA) in its place
+    # PASSED, the notice RAM PASSED  BANK 4 NOT CHECKED in its place
     # (from 15.4 s), steady yellow and the notice (stage2.asm's notdone,
     # defs.asm's NOTICE, the signals' Task 13: long, short, long at 523 Hz,
     # row 7's notes, sig_notes(7), from 15.41 s, measured; the looks show
@@ -1560,12 +1560,12 @@ CHECKS = {
                             [(90, '7 BANK 4 $C000-$FFFF      NOT CHECKED'),
                              (90, '!7 BANK 4 $C000-$FFFF      NOT FOUND'),
                              (90, '!ALL PASSED'),
-                             (90, 'RAM PASSED  BANK 4 NOT CHECKED (PIA)'),
+                             (90, 'RAM PASSED  BANK 4 NOT CHECKED'),
                              (15, 30, 'COLBK $1C'),
                              *([('ev', 15, 30, 0xD200, 79, 'min', 1)] if sig_sound(7) else
                                [notes(15, 30, sig_notes(7)), ('ev', 15, 30, 0xD200, 79, 'max', 0)]),
                              ('ev', 15, 19, 0xD01A, 0x00, 'max', 0),
-                             (90, 'OS XL/XE   NOT CHECKED (PIA)'), (90, '!TEST 1 fail'),
+                             (90, 'OS XL/XE   NOT CHECKED'), (90, '!TEST 1 fail'),
                              ('ev', 12, 90, 0xD01A, 0x34, 'max', 0),
                              ('ev', 12, 90, 0xD01A, 0xC8, 'max', 0),
                              ('ev', 12, 90, 0xD01A, 0xCC, 'max', 0),
@@ -1573,62 +1573,59 @@ CHECKS = {
     # the machine line with the PIA bad from power-on (A0, the PIA's RS1,
     # at 0: port A's registers and port B's are one): the 32K tape (the
     # OS's tape boot needs no port B, so it loads), whose boot runs piachk
-    # just before detect: FOUND: ? (PIA BAD), never a machine; on the XL/XE
+    # at its start: the title row's machine right all the same; on the XL/XE
     # (XL3) and a 48K 400/800. And test 1 (on by itself from the summary,
-    # its page up by 60 s): its OS lines NOT CHECKED (PIA), no OS item
-    # (never TEST 1 fail). 57e307e: FOUND: 400/800  RAM 48K on both, and on
+    # its page up by 60 s): an XL/XE's OS lines NOT CHECKED, no OS
+    # item, a 400/800's read (never TEST 1 fail). 57e307e: FOUND: 400/800  RAM 48K on both, and on
     # the XL/XE test 1 failing the OS as three unknown chips (ITEMS 3).
     # found-xl-good and found-800-good, the same with no fault (covers):
     # the machine named as before. (One machine each: the 32K tape's
     # checks name the machine they run on.)
     # The PIA found bad at the boot is a fault (the whole-D3 review's R65,
-    # G10), but not the RAM's (Task RM): the RAM summary (from 15.4 s) is a
-    # good machine's, ALL PASSED, FAILURES: 0, green and the charge (AUDF1
-    # 81), never red (test 1's result is "not complete", yellow); the menu
-    # and the results name the PIA (found-*-final). fe1e394: RAM PASSED  PIA
+    # G10), but not the RAM's (Task RM): the RAM summary (from 15.4 s) is, on
+    # a 400/800, a good machine's, ALL PASSED, FAILURES: 0, green and the charge
+    # (AUDF1 81), as is test 1; on an XL/XE bank 4 and the ROMs behind port B are
+    # NOT CHECKED, both "not complete", yellow; never red. The menu and the results name the PIA (found-*-final). fe1e394: RAM PASSED  PIA
     # BAD, FAILURES: 1, red and the doom
     **{f'found-{c}-pia-a0': ('diag-32k-xl-xe.cas', m + ['--piaa0', '0'],
-                             [(60, 'FOUND: ? (PIA BAD)'), (60, '!FOUND: 400/800'),
-                              (60, 'OS $D800   NOT CHECKED (PIA)'), (60, '!TEST 1 fail'),
-                              (30, 'ALL PASSED'), (30, 'FAILURES: 0'), (70, '!RAM PASSED'),
-                              ('ev', 12, 70, 0xD01A, 0x34, 'max', 0),
-                              ('ev', 12, 20, 0xD01A, 0xC8, 'min', 1),
-                              ('ev', 12, 20, 0xD200, 81, 'min', 1),
-                              ('ev', 30, 70, 0xD200, 81, 'max', 0)])
-       for c, m in (('xl', XL3), ('800', []))},
+                             [(60, f'#{found}#'),
+                              (60, 'OS XL/XE   NOT CHECKED' if c == 'xl' else '!NOT CHECKED'), (60, '!TEST 1 fail'),
+                              (20, 'RAM PASSED  BANK 4 NOT CHECKED' if c == 'xl' else 'ALL PASSED'),
+                              (20, 'FAILURES: 0'), ('ev', 12, 70, 0xD01A, 0x34, 'max', 0),
+                              *[('ev', *t, r, v, *(('max', 0) if c == 'xl' else ('min', 1)))
+                                for t in ((12, 20), (30, 70)) for r, v in ((0xD01A, 0xC8), (0xD200, 81))]])
+       for c, m, found in (('xl', XL3, 'xl/xe'), ('800', [], '400/800'))},
     # ... and on to the final (R65's other half): test 1's result up by
-    # 34.2 s, START at 45 s the menu, line 0 the RAM's PASS and the PIA on a
-    # line of its own under the tests (row 15: CHIPS, the tape having no dead
-    # test; Task RM); 8 at 52 s the results page, the same (the line on row
+    # 34.2 s, START at 45 s the menu, line 0 the RAM's PASS and BAD CHIPS
+    # under the tests (row 15); 8 at 52 s the results page, the same (row
     # 12), and the final, a fault: red at 52.2 s and the doom (AUDF1 121)
-    # from 53.2 s, never green (from 34 s: the RAM summary's own third pass
-    # round, its charge at 29.8 s, flashes past 30 s) or the charge. 0ca65d3: no part named, the
+    # from 53.2 s, never green or the charge. 0ca65d3: no part named, the
     # final "not every test ran" (yellow and the chirp); fe1e394: line 0
     # FAIL and PIA BAD
     **{f'found-{c}-pia-a0-final': ('diag-32k-xl-xe.cas',
                                    m + ['--piaa0', '0', '--con', 'START:45', '--kb', '35:52:0.2'],
                                    [(46, 50, ' 0 RAM              PASS'),
-                                    (46, 50, '15|CHIPS             PIA BAD'),
+                                    (46, 50, '15|BAD CHIPS         PIA'),
                                     (52, 60, '0 RAM, BANKS      PASS'),
-                                    (52, 60, '12|CHIPS             PIA BAD'),
+                                    (52, 60, '12|BAD CHIPS         PIA'),
                                     ('ev', 52, 60, 0xD01A, 0x34, 'min', 1),
                                     ('ev', 52, 60, 0xD200, 121, 'min', 1),
-                                    ('ev', 34, 60, 0xD01A, 0xC8, 'max', 0),
-                                    ('ev', 34, 60, 0xD01A, 0xCC, 'max', 0),
-                                    ('ev', 30, 60, 0xD200, 81, 'max', 0)])
+                                    ('ev', 46, 60, 0xD01A, 0xC8, 'max', 0),
+                                    ('ev', 46, 60, 0xD01A, 0xCC, 'max', 0),
+                                    ('ev', 46, 60, 0xD200, 81, 'max', 0)])
        for c, m in (('xl', XL3), ('800', []))},
     # ... and the same machine with no fault: no line, on either page
     'found-xl-good-final': ('diag-32k-xl-xe.cas', XL3 + ['--con', 'START:62', '--kb', '35:68:0.2'],
                             [(62, 68, ' 0 RAM              PASS'), (68, 76, '0 RAM, BANKS      PASS'),
                              (76, '!CHIPS'), (76, '!PIA BAD')]),
-    # ... and the 16K RAM tape, no menu after it, keeps the PIA in its summary
-    # (Task RM: a cover)
+    # ... and the 16K RAM tape, no menu after it: the RAM alone too (Mike, 2026-12-24: a chip is
+    # named on the dead test and the menu, no test's screen)
     'found-16k-pia-a0': ('diag-16k-01-ram.cas', ['--piaa0', '0'],
-                         [(40, 'RAM PASSED  PIA BAD'), (40, 'FAILURES: 1'), (40, '!ALL PASSED'),
-                          ('ev', 12, 40, 0xD01A, 0x34, 'min', 1), ('ev', 5, 40, 0xD200, 81, 'max', 0)]),
+                         [(40, 'ALL PASSED'), (40, 'FAILURES: 0'), (40, '!BAD CHIPS'), (40, '!PIA BAD'),
+                          ('ev', 12, 40, 0xD01A, 0x34, 'max', 0), ('ev', 5, 40, 0xD200, 81, 'min', 1)]),
     # Task RM (Mike, 2026-12-23): the cartridge's RAM test reports the RAM
     # alone, and the chips its probes find bad after it (chipchk) go on a line
-    # of their own, DEAD TEST and the parts, under the tests on the menu (row
+    # of their own, BAD CHIPS, under the tests on the menu (row
     # 15) and on the results page (row 12); line 0 on both is the RAM's own.
     # The summary with the RAM good is a good machine's (ALL PASSED, FAILURES:
     # 0, green, the charge); the final is a fault: red, the doom and the first
@@ -1647,11 +1644,11 @@ CHECKS = {
                     ('ev', at, 38, 0xD01A, 0xC8, 'min', 1),
                     (67, k8 - 0.5, ' 0 RAM              PASS'),
                     (k8 + 0.5, k8 + 6, '0 RAM, BANKS      PASS')]
-                   + ([(67, k8 - 0.5, f'15|DEAD TEST         {part} BAD'),
-                       (k8 + 0.5, k8 + 6, f'12|DEAD TEST         {part} BAD'),
+                   + ([(67, k8 - 0.5, f'15|BAD CHIPS         {part}'),
+                       (k8 + 0.5, k8 + 6, f'12|BAD CHIPS         {part}'),
                        ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1),
                        ('ev', k8, k8 + 7, 0xD01A, 0xC8, 'max', 0)] if part else
-                      [(67, k8 + 6, '!DEAD TEST'), (67, k8 + 6, '!BAD'),
+                      [(67, k8 + 6, '!BAD CHIPS'), (67, k8 + 6, '!PIA BAD'),
                        ('ev', k8, k8 + 7, 0xD01A, 0x34, 'max', 0)])
                    + ([spknotes(k8, round(k8 + 2 + sig_span(row, 'suite'), 2), sig_speaker(row, 'suite'))]
                       if c == 'pokey' else
@@ -1682,8 +1679,8 @@ CHECKS = {
                 '--kb', '21:20:0.2,35:76:0.2', '--con', 'START:66,START:73'],
                [(66, 'FAILURES: 1'), (66, 'DETAIL: BANK 2'), (66, '!RAM FAILED'), (35, 66, '!GTIA'),
                 notes(39.9, round(41.9 + notes_span(RMRAM), 2), RMRAM, quiet=True),
-                (73, 76, ' 0 RAM              fail 2'), (73, 76, '15|DEAD TEST         GTIA BAD'),
-                (77, 82, '0 RAM, BANKS      fail 2'), (77, 82, '12|DEAD TEST         GTIA BAD'),
+                (73, 76, ' 0 RAM              fail 2'), (73, 76, '15|BAD CHIPS         GTIA'),
+                (77, 82, '0 RAM, BANKS      fail 2'), (77, 82, '12|BAD CHIPS         GTIA'),
                 ('ev', 76, 83, 0xD01A, 0x34, 'min', 1), ('ev', 39.9, 83, 0xD200, 81, 'max', 0),
                 notes(76, round(78 + notes_span(RMFINAL), 2), RMFINAL, quiet=True)]),
     # ... and with no summary (the review's I1): every way to the menu probes
@@ -1699,12 +1696,12 @@ CHECKS = {
     **{f'rm-skip{c}': ('diag-cart-8mbit.car', m + ['--kb', kb, '--con', con],
                        [(k8 - 3, k8 - 0.5, ' 0 RAM              SKIPPED'),
                         (k8 + 0.5, k8 + 6, '0 RAM, BANKS      SKIPPED')]
-                       + ([(k8 - 3, k8 - 0.5, '15|DEAD TEST         GTIA BAD'),
-                           (k8 + 0.5, k8 + 6, '12|DEAD TEST         GTIA BAD'),
+                       + ([(k8 - 3, k8 - 0.5, '15|BAD CHIPS         GTIA'),
+                           (k8 + 0.5, k8 + 6, '12|BAD CHIPS         GTIA'),
                            ('ev', k8, k8 + 7, 0xD01A, 0x34, 'min', 1), ('ev', k8, k8 + 7, 0xD01A, 0x1C, 'max', 0),
                            notes(k8, round(k8 + 2 + sig_span(29, 'suite'), 2), sig_notes(29, 'suite'), quiet=True)]
                           if c != '-good' else
-                          [(k8 - 3, k8 + 6, '!DEAD TEST'), (k8 - 3, k8 + 6, '! BAD'),
+                          [(k8 - 3, k8 + 6, '!BAD CHIPS'), (k8 - 3, k8 + 6, '! BAD'),
                            ('ev', k8, k8 + 7, 0xD01A, 0x34, 'max', 0), ('ev', k8, k8 + 7, 0xD01A, 0x1C, 'min', 1),
                            notes(k8, k8 + 5, sig_notes(7), quiet=True)]))
        for c, m, kb, con, k8 in (
@@ -1715,8 +1712,8 @@ CHECKS = {
     'rm-skip-long': ('diag-cart-8mbit.car',
                      ['--gtiadead', '--kb', '21:20:0.2,30:70:0.2,21:90:0.2,21:112:0.2,35:120:0.2',
                       '--con', 'START:38,START:66.4'],
-                     [(90, 112, 'END AFTER PASS'), (106, 112, '##summary#'),
-                      (117, 119.5, '15|DEAD TEST         GTIA BAD'), (120.5, 126, '12|DEAD TEST         GTIA BAD'),
+                     [(90, 112, 'END AFTER PASS'), (106, 112, '#summary##'),
+                      (117, 119.5, '15|BAD CHIPS         GTIA'), (120.5, 126, '12|BAD CHIPS         GTIA'),
                       ('ev', 120, 127, 0xD01A, 0x34, 'min', 1), ('ev', 120, 127, 0xD01A, 0x1C, 'max', 0)]),
     # ... and a good machine back from it: no line. (The probes ahead of stage
     # 2's screen, a mutant: DEAD TEST  GTIA BAD, as no screen is up there)
@@ -1724,10 +1721,10 @@ CHECKS = {
                           ['--kb', GO8M_KEY + ',30:70:0.2,21:90:0.2,21:112:0.2,35:120:0.2',
                            '--con', 'START:38,START:66.4'],
                           [(90, 112, 'END AFTER PASS'), (117, 119.5, ' 0 RAM              SKIPPED'),
-                           (117, 126, '!DEAD TEST'), ('ev', 120, 127, 0xD01A, 0x34, 'max', 0),
+                           (117, 126, '!BAD CHIPS'), ('ev', 120, 127, 0xD01A, 0x34, 'max', 0),
                            ('ev', 120, 127, 0xD01A, 0x1C, 'min', 1)]),
-    'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'FOUND: XL/XE')]),
-    'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, 'FOUND: 400/800')]),
+    'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, '#xl/xe#')]),
+    'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, '#400/800#')]),
 
     # the signals' Task 14a (the design's G11): the checks' expectations come
     # from src/common/signals.txt by way of build/signals.json
@@ -1983,58 +1980,27 @@ CHECKS = {
     **{f'rep-needram-spk{x}': ('diag-32k-xl-xe.cas', m + ['--ram', '0x4000'],
                                [spkaspokey(0, 4)])
        for x, m in (('', []), ('-xl', XL3))},
-    # the long memory test with the PIA bad from power-on (A0 at 0; its tape
-    # loads as the 32K tape does): the PIA its boot found bad (FOUND: ? (PIA
-    # BAD)) is a fault (D3's R72, G10). It runs its passes as ever (a key at
-    # 40 s: two passes, the second after the first's result; both machines
-    # run it as a 48K 400/800, MACHINE 0), but the border is red from the
-    # first pass (1.91 s), never green or the pass flash ($C8, $CC) and never
-    # the charge (AUDF1 81); the summary (from 72.4 s, measured) says RAM
-    # PASSED  PIA BAD under RESULT: NO ERRORS, never ALL PASSED, and the doom
-    # follows (AUDF1 121 at 73.35 s). R at 80 s: the test again (mtagain)
-    # keeps the boot's PIABAD: the machine line still FOUND: ? (PIA BAD),
-    # never FOUND: 400/800, and still red. b15cc2b: green throughout, ALL
-    # PASSED and the charge twice under FOUND: ? (PIA BAD); after R, FOUND:
-    # 400/800 and green. mem-*-good: the same with no fault (covers): ALL
-    # PASSED, green and the charge, never red (the summary from 44.3 s on
-    # the XL/XE, its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s:
-    # one pass)
+    # the long memory test with the PIA bad from power-on (A0 at 0; its tape loads as the 32K tape
+    # does): the RAM's test says the RAM alone (Mike, 2026-12-24), so a good machine's: green, ALL
+    # PASSED, the charge, the machine named. Main RAM only (no port B to switch the OS or a 130XE's
+    # banks by), so both machines run it as a 48K 400/800: a key at 40 s, two passes, the summary from
+    # 72.4 s. R at 80 s: the test again. mem-*-good: no fault (the summary from 44.3 s on the XL/XE,
+    # its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s: one pass)
     **{f'mem-{c}-pia-a0': ('diag-16k-memtest.cas',
                            m + ['--piaa0', '0', '--kb', '21:40:0.25,28:80:0.2'],
-                           [(72, 'FOUND: ? (PIA BAD)'), (88, '!FOUND: 400/800'),
-                            (70, 80, 'PASSES 2'), (70, 80, 'RESULT: NO ERRORS'),
-                            (70, 80, 'RAM PASSED  PIA BAD'), (88, '!ALL PASSED'),
-                            (1.5, 88, '!COLBK $C8'), (1.5, 88, '!COLBK $CC'),
-                            ('ev', 1, 3, 0xD01A, 0x34, 'min', 1),
-                            ('ev', 72, 80, 0xD200, 121, 'min', 1),
-                            ('ev', 1, 88, 0xD01A, 0xC8, 'max', 0),
-                            ('ev', 1, 88, 0xD01A, 0xCC, 'max', 0),
-                            ('ev', 1, 88, 0xD200, 81, 'max', 0),
-                            (81, 88, 'SPACE/START/]: END AFTER PASS'), (81, 88, 'FOUND: ? (PIA BAD)')])
-       for c, m in (('xl', XL3), ('800', []))},
-    # ... and with no picture (--vcounttop 90: VCOUNT never reaches 100, so
-    # the display checks fail, DISPOK 0; its wrap still keeps the clock), so
-    # the pass's end is heard: its pulse (a key at 20 s: one pass, its end
-    # at 35.03 s, measured) red with the doom's first note (C_FLASH $38,
-    # AUDF1 121), never the green flash and the charge's first note ($CC,
-    # AUDF1 81), then the doom (its last note, AUDF1 172 at 37.06 s).
-    # b15cc2b: the green pulse (35.20 s), then the charge twice and green
-    **{f'mem-{c}-pia-a0-nopic': ('diag-16k-memtest.cas',
-                                 m + ['--piaa0', '0', '--vcounttop', '90', '--kb', '21:20:0.25'],
-                                 [('ev', 1, 3, 0xD01A, 0x34, 'min', 1),
-                                  ('ev', 34.5, 36, 0xD01A, 0x38, 'min', 1),
-                                  ('ev', 34.5, 36, 0xD200, 121, 'min', 1),
-                                  ('ev', 36, 45, 0xD200, 172, 'min', 1),
-                                  ('ev', 1, 45, 0xD01A, 0xC8, 'max', 0),
-                                  ('ev', 1, 45, 0xD01A, 0xCC, 'max', 0),
-                                  ('ev', 1, 45, 0xD200, 81, 'max', 0)])
-       for c, m in (('xl', XL3), ('800', []))},
+                           [(72, f'#{f}#'), (70, 80, 'PASSES 2'), (70, 80, 'RESULT: NO ERRORS'),
+                            (70, 80, 'ALL PASSED'), (88, '!BAD CHIPS'), (88, '!PIA BAD'),
+                            ('ev', 1, 88, 0xD01A, 0x34, 'max', 0),
+                            ('ev', 72, 80, 0xD200, 81, 'min', 1),
+                            ('ev', 1, 88, 0xD200, 121, 'max', 0),
+                            (81, 88, 'SPACE/START/]: END AFTER PASS'), (81, 88, f'#{f}#')])
+       for c, m, f in (('xl', XL3, 'xl/xe'), ('800', [], '400/800'))},
     **{f'mem-{c}-good': ('diag-16k-memtest.cas', m + ['--kb', '21:20:0.25'],
-                         [(50, f'FOUND: {f}'), (50, 'ALL PASSED'), (50, '!PIA BAD'),
+                         [(50, f'#{f}#'), (50, 'ALL PASSED'), (50, '!PIA BAD'),
                           (46, 50, 'COLBK $C8'),
                           ('ev', 36, 50, 0xD200, 81, 'min', 1),
                           ('ev', 1, 50, 0xD01A, 0x34, 'max', 0)])
-       for c, m, f in (('xl', XL3, 'XL/XE  RAM 64K'), ('800', [], '400/800  RAM 48K'))},
+       for c, m, f in (('xl', XL3, 'xl/xe'), ('800', [], '400/800'))},
     # R at the end (mtagain) starts afresh: it clears the results and first
     # errors, BSS $40-$CD, keeping the boot's INSTAT and PIABAD ($CE, the
     # three-ways plan's Task 2b: 3w-start-16kmem-retest; $CF: mem-*-pia-a0). A
@@ -2069,7 +2035,7 @@ CHECKS = {
     # 400/800's bus reads the console keys held, so before the count never
     # started and the run stopped there), test 1 (its result by 50 s), then
     # 3 (a key every 10 s from 60 s: test 1's result, the menu, test 3):
-    # TEST 3 NOT TESTED (GTIA), never PASS (the 400/800's bus read as all
+    # TEST 3 NOT TESTED, never PASS (the 400/800's bus read as all
     # three keys seen; the XL/XE's $FF bus as none: before, test 3 waited,
     # a fail at best)
     # ... START held from power-on (the plan's re-review R1 on a tape): the

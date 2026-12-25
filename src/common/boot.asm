@@ -47,9 +47,8 @@ entry	sei
 
 	.ifdef ROM
 ; (The cartridge's PIA: no write here but PACTL's $3C above, which no
-; select fault can turn into a switch. Its probe, its set-up and the
-; machine test come after the RAM size, before detect: below, at the PIA.)
-	icl '../common/machtest.asm'
+; select fault can turn into a switch. Its probe and its set-up come after
+; the RAM size: below, at the PIA.)
 	.endif
 
 	.if [.def NEEDPG] .or [.def BOUNCE]
@@ -396,7 +395,26 @@ lr_pass	ldx #$FF
 	jmp report
 rs_ok
 	.endif
+; The machine, by its OS ROM's own bytes, as the dead test tells it (MACH,
+; deadtest/probe.asm): no PIA in it, so a bad one can't name the wrong one.
+	MACH
+	bne ma_pia
+	inc MACHINE		; (an XL/XE; BSS cleared: 0 a 400/800)
+ma_pia
 	.ifndef ROM
+; The PIA next (common/piachk.asm, D3's FX9), before anything is written to
+; port B: on an XL/XE that is the memory controller, so with PIABAD set (the
+; probe's C) nothing ever writes it. piachk reads PACTL and PBCTL before
+; it writes either (plan call P13): both $3C here, the ports selected and
+; the motor off (entry's PACTL; PBCTL as the XL OS's cold start left it,
+; rev 2 and rev 3: PBCTL $3C, then PORTB $FF, DDRB $FF, PBCTL $3C). Then
+; probe.asm's P_PIAF (the flow-first plan's Task 7), whose writes can't
+; switch an XL/XE's memory controller wherever a select fault lands them.
+	jsr piachk
+	lda #0
+	rol
+	sta PIABAD
+	bne ma_nb
 	lda PORTB		; XL/XE: built-in BASIC out (PORTB bit 1), so the
 	ora #$02		; RAM under it is found and tested. (400/800: the
 	sta PORTB		; PIA port is input, the write does nothing. A
@@ -406,6 +424,7 @@ rs_ok
 				; latch is the dead test's $FF, BASIC out; nothing
 				; is written to port B there before its PIA probe,
 				; below)
+ma_nb
 	.endif
 
 ; RAM size. One probe per 4K block from $2000 (the stage itself loaded below
@@ -450,7 +469,7 @@ pr_lp	lda RAMTOP
 	bne pr_lp
 pr_done
 
-; The RAM beyond $0000-$BFFF, for the FOUND line: an XL/XE's RAM under the
+; The RAM beyond $0000-$BFFF: an XL/XE's RAM under the
 ; OS (switched out, PORTB bit 0 = 0) and a 130XE's extended banks (PORTB bit
 ; 4 = 0: bank 0 at $4000, unless it just aliases main RAM). Interrupts are
 ; off and every byte is put back. On a 400/800 the PORTB writes do nothing
@@ -474,21 +493,14 @@ pr_done
 ; P_PIAF (the dead test's own probe: writes that can't switch any of
 ; those wherever a stuck A0 or A1 lands them, on the fault core's reset or
 ; a real 6520's; the PIA write table, section 6), before anything else is
-; written to it, and only a PIA it proved gets the set-up and the machine
-; test (machtest.asm's PB0 switch). Bad: PIABAD, no PIA write at all, the
-; machine line FOUND: ? (PIA BAD) (info.asm), MACHINE 0 (detect), so
-; nothing below or after writes PORTB. (D3's FX9 had piachk here, after
-; the set-up and the machine test: A0 at 1 from the hand-over on let the
-; test switch the OS ROM out for real, and A1 at 1 put the set-up's $FF in
-; PBCTL, an interrupt enabled.)
+; written to it, and only a PIA it proved gets the set-up. Bad: PIABAD, and
+; no write to port B here or after.
 ; The set-up, the PIA proved: as the OS would leave it. Port B's output
 ; latch $FF first (before DDRB: the latch is what a 1 in DDRB drives): on
 ; an XL/XE the OS ROM in, BASIC and the self-test ROM out, a 1200XL's
 ; lights off (a 400/800's port B is joystick ports 3 and 4). Port A all
-; inputs. Then the machine (machtest.asm, as stage A tells it): port B all
-; outputs for the test, PB0 switching the OS ROM out is an XL/XE. Its port
-; B stays all outputs (DDRB $FF), a 400/800's all inputs (0). detect
-; (display.asm) reads DDRB. A, X, Y.
+; inputs. Port B's direction by the machine: an XL/XE's all outputs, a
+; 400/800's all inputs. A, X.
 ; Reads first where PBCTL reads bit 2 set (Task 7's fix round 1, as
 ; piachk.asm's step 1): bank 0's boot has three ways in. From the dead
 ; test's hand-over (entry) PBCTL is the round's $38, bit 2 clear, and
@@ -512,9 +524,6 @@ pr_done
 ; 1 before it ends (the 130XE's banks: bank 4's test and the long memory
 ; test). Code that leaves PB2 at 0 on a way to again or to backcart
 ; breaks this guard.
-	.ifndef PIACHK
-	.error "boot.asm: the cartridge's bank 0 needs PIACHK (its PIA probe)"
-	.endif
 	lda PBCTL		; bit 2 clear: on to the probe
 	and #4
 	beq bp_pf
@@ -537,18 +546,13 @@ bp_ok	lda #$3C		; the ports
 	sta PBCTL
 	lda #0
 	sta PORTA		; DDRA: inputs
-	lda #$FF
-	sta PORTB		; DDRB: outputs, for the test
+	sec
+	sbc MACHINE
+	sta PORTB		; DDRB: 0, or $FF an XL/XE's
 	lda #$3C
 	sta PACTL
 	sta PBCTL
-	MACHTEST		; A: $FF an XL/XE, 0 a 400/800
-	ldx #$38
-	stx PBCTL
-	sta PORTB		; DDRB
-	ldx #$3C
-	stx PBCTL
-	bne bp_x		; (always: X $3C)
+	bne bp_x		; (always)
 bp_no	inc PIABAD		; (BSS cleared: now 1)
 bp_x
 ; The inputs (the flow-first plan's Task 17): INOK (vars.asm), each group
@@ -565,21 +569,6 @@ ib_cp	lda ib_src,x
 	dex
 	bpl ib_cp
 	jsr IBAT
-	.elseif .def PIACHK
-; The PIA first (common/piachk.asm, D3's FX9), just before the machine:
-; detect reads port B's direction register through PBCTL, which a select
-; fault turns into a guess (an XL/XE read as a 400/800). Bad: PIABAD, the
-; machine line FOUND: ? (PIA BAD) (info.asm), and MACHINE 0 (detect), so
-; nothing below or after writes PORTB. piachk reads PACTL and PBCTL before
-; it writes either (plan call P13): both $3C here, the ports selected and
-; the motor off (entry's PACTL; PBCTL as the XL OS's cold start left it,
-; rev 2 and rev 3: PBCTL $3C, then PORTB $FF, DDRB $FF, PBCTL $3C). Then
-; probe.asm's P_PIAF (the flow-first plan's Task 7), whose writes can't
-; switch an XL/XE's memory controller wherever a select fault lands them.
-	jsr piachk
-	lda #0			; PIABAD: its C (1: bad)
-	rol
-	sta PIABAD
 	.endif
 	.ifndef ROM		; a tape's or disk's INOK and the inputs held now
 				; (display.asm's inset: the flow-first plan's Task
@@ -609,12 +598,12 @@ lw_c3	lda wlsrc-1,x		; WRLOW: every part's waitrel calls it there)
 	jsr inset
 	.endif
 	.endif
-	jsr detect		; the machine (display.asm)
+	jsr detect		; NTSC or PAL (display.asm)
 	.ifndef NORAMK		; (the 8K memory test: main RAM is all there is)
 	lda MACHINE		; a 400/800: no more RAM, and port B is joystick
-	beq rk_end		; ports 3 and 4. (The PIA bad, PIACHK: MACHINE is 0,
-				; so no PORTB write: main RAM, as the probe above
-				; found it, is all the line counts)
+	beq rk_end		; ports 3 and 4. The PIA bad: no port B, main RAM
+	lda PIABAD		; is all that counts
+	bne rk_end
 	lda PORTB
 	pha
 	and #$FE		; OS out

@@ -44,19 +44,14 @@ RPAUTO	= 1			; cartridge's banks, a tape's, a disk's pieces):
 ; RPNOTE: the notice ("not complete", defs.asm's NOTICE: T_N1-T_N3) is in
 ; the tone table, for the image's not-complete results: the system tests'
 ; partial (system/common.asm: final's, where final is in this image or
-; piece, and test 1's own, RAMRULE) and stage 2's notdone (RAMPIA: a RAM
-; test with the boot's PIA check). NONOTE (build.py: an image
+; piece, and test 1's own, RAMRULE) and stage 2's notdone. NONOTE (build.py: an image
 ; with no room for it) keeps v0.16's start-up chirp there, and the table
 ; without them; so does the alternate notcomplete.v16 (signals.txt,
 ; SG_NOTCOMPLETE_V16: v0.16's sound put back by build.py's switch).
 	.ifndef NONOTE
 	.if SG_NOTCOMPLETE_V16=0
 	.ifdef SHLIB		; (one copy for every part of the image)
-	.ifdef ONE32		; the 32k+ tape's system tests: partial
 RPNOTE	= 1
-	.elseif .def PIACHK	; stage 2's notdone
-RPNOTE	= 1
-	.endif
 	.elseif .def SYSCODES	; the system tests: partial, where it is in
 	.ifndef XFINAL		; this program (system/common.asm's HASPART:
 RPNOTE	= 1			; the cartridge's test banks too, a test NOT
@@ -304,8 +299,7 @@ tn_x	jmp (RET1)
 ;   short, at the ROM test's tones (row 30: two, as its items aren't the
 ;   OS chip's parts, row 25's one); the final's each bad bank: its number
 ;   long, no short (row 31);
-;   CHIPCK (the cartridge's system banks: the chips its probes found bad
-;   after the RAM test, chipchk.asm, in CHIPBAD): in the final only (TEST
+;   CHIPCK (the cartridge's bank 1: the chips BAD in DTRES): in the final only (TEST
 ;   8), after the banks, as a ninth, the first bad part's code as the dead
 ;   test plays it, at the ROM test's tones:
 ;   the marker, 4 long for the PIA, 4+2 POKEY, 4+3 ANTIC and GTIA, one
@@ -586,8 +580,9 @@ rp_next	inc RBANK
 	lda TEST		; 9: the chips the RAM test's probes found bad
 	cmp #8			; (chipchk): the final's, one item, the first's
 	bne rp_x
-	lda CHIPBAD
-	beq rp_x
+	ldx #$FF
+	jsr nchip
+	bcs rp_x
 	lda #1			; (its one "bit")
 	jmp rp_have
 rp_nb
@@ -598,29 +593,20 @@ rp_nb
 rp_x	jmp rp_wait
 
 	.ifdef CHIPCK
-; ri_chip: the first bad part in the tree's order (chipchk's bits, as
-; R_ROMBAD's): ANTIC (2) 4+3 long, GTIA (4) 4+3 long and two short (row
-; 29; chipcodes.v16: ANTIC's one), POKEY (8) 4+2, the PIA (16) 4; one
-; short; the marker first (ri_go: T_RLONG).
-ri_chip	lda CHIPBAD
-	ldy #7
-	lsr			; (bit 0: none)
-	lsr
-	bcs ri_cn
-	lsr
-	bcs ri_cg
-	ldy #6
-	lsr
-	bcs ri_cn
-	ldy #4
-	bne ri_cn
-ri_cg
+; ri_chip: the first bad chip (nchip's order: system/common.asm): ANTIC 4+3
+; long, GTIA 4+3 long and two short (row 29; chipcodes.v16: ANTIC's one),
+; POKEY 4+2, the PIA 4; one short; the marker first (ri_go: T_RLONG).
+ri_chip	ldx #$FF
+	jsr nchip
 	.if SG_CHIPCODES_V16=0
+	cpx #1
+	bne ri_cn
 	inc RWHAT		; GTIA: two short (RWHAT 1: bank 9's one bit)
 	.endif
-ri_cn	tya
+ri_cn	lda ri_lng,x
 	ldx #T_RLONG
 	jmp ri_go
+ri_lng	.byte 7, 7, 6, 4
 	.endif
 
 	.if RPGR_R|RPGR_S

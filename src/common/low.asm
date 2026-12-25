@@ -41,8 +41,6 @@
 	icl '../common/defs.asm'
 
 BSS	= PBSSPG*$100
-PIACHK	= 1			; (inset.asm: the sticks by PIABAD, 0 where the
-				; start part has no PIA check)
 DISK	= 1			; (insamp.asm: the retry masks, as the boot disk's)
 DDEVIC	= $0300			; the OS's SIO control block
 DSTATS	= $0303

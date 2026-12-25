@@ -4,7 +4,6 @@
 	icl 'vars.asm'
 	icl 'faults.asm'
 	icl 'defs.asm'
-ROM	= 1			; (the name on the title bar, unused)
 ARB	= AR_UP
 BSS	= $0800
 	opt h-

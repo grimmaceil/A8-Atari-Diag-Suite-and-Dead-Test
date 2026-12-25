@@ -5,11 +5,9 @@ copy, change and share under the [MIT license](../LICENSE); please keep
 the credit when you pass it on.
 
 Version 0.16. Every file has its version in its name
-(`diag-disk-v0.16.N.atr`), and every screen at the right of its title bar
-(`V0.16.N`). N is the build number: it goes up by one with every test
-build of 0.16, so the newest file has the highest. If the two don't
-match, the file is an older one. (A title too long to leave room, as on
-some of the 16K tapes' screens, shows no version.) This guide leaves the
+(`diag-disk-v0.16.N.atr`), and the dead test's screen shows it at the right
+of its title bar (`V0.16.N`). N is the build number: it goes up by one with
+every test build of 0.16, so the newest file has the highest. This guide leaves the
 `-v0.16.N` out of the names. (The pictures here show `V0.16.28`: they
 were made while v0.16.29 was built, before its deploy raised the number,
 with the three ways' rows. One, the video test's first page, is older.)
@@ -197,9 +195,8 @@ the other two ways of every function answer:
 - a test with nothing left to end it goes on by itself after about four
   seconds;
 - a test whose own part is out doesn't run: its line says `TEST n NOT
-  TESTED (PART)`, with the notice (yellow): tests 2 and 5 with POKEY out
-  (`POKEY`), 3 with GTIA's console port out (`GTIA`), 4 with the PIA bad
-  (`PIA`), 7 with no picture (`GTIA`, or `NO PICTURE` with ANTIC out).
+  TESTED`, with the notice (yellow): tests 2 and 5 with POKEY out,
+  3 with GTIA's console port out, 4 with the PIA bad, 7 with no picture.
   The menu and the results page say the same. A key or button held at
   the start isn't a part out: that test runs and finds it.
 The cartridge's chip check before the RAM summary asks again, and drops
@@ -290,8 +287,7 @@ after it: a few seconds each on an 810 or 1050, with `LOADING...` on row
   Before the RAM test has started (the first part's load) nothing has
   been asked yet and the three are read as they are.
 
-The title bar says `DIAG-DISK`, and the ROM test's self-check line `DIAG
-DISK`.
+The ROM test's self-check line says `DIAG DISK`.
 
 ### From the cartridge
 
@@ -336,7 +332,7 @@ Switch on with it in:
 3. The ROM test runs next and waits on its result. SPACE, START or a
    stick's right goes to the menu.
 
-The menu is the boot disk's, with `DIAG-CART` in the title bar (the lines
+The menu is the boot disk's (the lines
 are explained under [From the boot disk](#from-the-boot-disk)):
 
 ![Cartridge menu](img/cart-01-menu.png)
@@ -405,7 +401,7 @@ Cycle Complete`. Things to know, from a 2.64 Studio:
   the cartridge back (Dump) right after programming set this off; the
   real check is the Atari itself: switch on, and the RAM test starts.
 
-The title bar says `DIAG-CART`. The cartridge's 1 MB has room for the
+The cartridge's 1 MB has room for the
 dead test's spoken results, and for its naming of the OS ROM
 with no RAM at all (see [With no RAM at all](#with-no-ram-at-all)).
 
@@ -518,9 +514,9 @@ round (see **Round after round**, below):
   as ever: on the cartridge, and since version 0.16.27 on every tape and
   disk too (`diag-8k-03-input` included, which stopped at its first wait
   for a frame; before, a tape's or disk's test failed at once, `NO FRAME
-  CLOCK`). Test 7 says `NOT TESTED (NO PICTURE)` (the notice, yellow:
+  CLOCK`). Test 7 says `NOT TESTED` (the notice, yellow:
   there is nothing to look at) where there is room (not `diag-8k-06-video`),
-  and the final result is a fault on the cartridge (ANTIC). (`diag-8k-memtest`
+  and the final result is a fault (ANTIC). (`diag-8k-memtest`
   keeps its old waits, no room; they run only with a picture.) The 8K
   standalone dead test still stops at its first screen: it has no room for
   its own counts (see the standalone dead test, below).
@@ -692,7 +688,7 @@ test's border stays black while it tests (no room).
   only once it has been let go, so a stuck key can't skip a result. After a chip's
   fault the suite finds the chip again by itself: after its RAM test it
   checks the chips once more, and the menu and the results page name it on
-  a line of its own, `DEAD TEST         GTIA BAD` (the chip's name; the
+  a line of its own, `BAD CHIPS         GTIA` (the chip's name; the
   RAM test's summary is about the RAM alone: see [RAM test (line
   0)](#ram-test-line-0)).
 - **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
@@ -713,8 +709,8 @@ test's border stays black while it tests (no room).
   `T/SELECT=TONES  F/OPTION=FLASH`). The dead test keeps
   nothing in a PIA that failed its check: bank 1's result is in the
   processor, so a bad PIA can't open the way on or shut it. The full
-  diag checks the PIA again at its start and names it (its machine line
-  `FOUND: ? (PIA BAD)`, its menu `DEAD TEST         PIA BAD`). SPACE or
+  diag checks the PIA again at its start and names it on its menu
+  (`BAD CHIPS         PIA`). SPACE or
   START works while the round's results are up and in the lines that follow
   them (each part's line, as with no RAM: see [With no RAM at
   all](#with-no-ram-at-all)), but not while the PIA's code plays at the
@@ -887,10 +883,9 @@ any two of them: the inputs the chips left, or by itself as above:
   three plays); ANTIC and another, as that one alone;
 - all three of POKEY, GTIA and the PIA out: by itself, after one play.
 The full diagnostic then runs what it can: a test whose chip is out says
-`NOT TESTED (POKEY)` (tests 2 and 5), `NOT TESTED (GTIA)` (test 3) or
-`NOT TESTED (PIA)` (test 4) on the menu and the results page. With ANTIC
+`NOT TESTED` (POKEY: tests 2 and 5; GTIA: test 3; the PIA: test 4) on the menu and the results page. With ANTIC
 out there is no menu: the tests come one after another, each answered as
-ever, then the results (test 7 `NOT TESTED (NO PICTURE)`); on a 400/800
+ever, then the results (test 7 `NOT TESTED`); on a 400/800
 or a 130XE too, whose floating bus the full diagnostic took for ANTIC's
 picture until the three ways' work (its menu drawn unseen). With GTIA out
 there is no picture on the TV either, but the menu is there and waits for
@@ -958,7 +953,7 @@ is enough: the keys are looked at all through each beep and each gap. A key
 with no job (any but SPACE, T and F where the keyboard is read) changes
 nothing, in a beep or between them.
 The diagnostic then runs with POKEY out: its tests that need POKEY say
-`NOT TESTED (POKEY)`. One held from switch-on (stuck) is warned of
+`NOT TESTED`. One held from switch-on (stuck) is warned of
 (orange, three pews) and ignored, as above. With no way left to go on by
 (START held or GTIA's port out, and the PIA out or both sticks held) and
 bank 1 of the RAM good, it goes on to the full diagnostic by itself after
@@ -1453,16 +1448,13 @@ keeps its own:
   version 0.16.12 the lines didn't come then, the sticks read through the
   PIA as held). `PIA        BAD` alone is any other fault: a PIA that
   doesn't keep what is written to it, or none there at all.
-- **The full diag** checks the PIA too: just before its machine line,
-  which then reads `FOUND: ? (PIA BAD)` (see [The top of every
-  screen](#the-top-of-every-screen)), and on the cartridge again after
-  the RAM test. The menu and the results page then name it on a line of
-  its own (the cartridge `DEAD TEST         PIA BAD`, the boot disk and the
-  32k+ tape `CHIPS             PIA BAD`), and the final result is a fault.
+- **The full diag** checks the PIA too, at its start, and on the cartridge
+  again after the RAM test. The menu and the results page then name it
+  (`BAD CHIPS         PIA`), and the final result is a fault.
   An A1 or A0 that lets go while the
   suite runs shows where it next switches port B: the RAM under the OS
   reads `NOT CHECKED` (the summary is then not
-  complete: yellow), and test 1's lines `NOT CHECKED (PIA)`, never an OS
+  complete: yellow), and test 1's lines `NOT CHECKED`, never an OS
   fault.
 
 **A PIA fault can show as RAM BAD.** A select fault that reaches port B
@@ -1776,57 +1768,29 @@ on its own (see [BASCRC](#bascrc-the-basic-check-on-its-own)).
 
 ### The top of every screen
 
-The bar along the top names **what you loaded**, then the screen: for
-example `DIAG-DISK  MENU`, `DIAG-CART  MENU`, or a tape's own name
-(`DIAG-16K-02-SYSTEM  2 KEYBOARD`), with the version at the right.
+The bar along the top names **the screen** (`MENU`, `RAM TEST`,
+`2 KEYBOARD`) and, at the right, **the machine**: `400/800` or `XL/XE`.
 
-The line below it is what the program **found**: `FOUND:`, the machine
-type (400/800 or XL/XE), all the RAM it found (an 800XL shows 64K, a
-130XE 128K), and PAL or NTSC. So the 32k+ tape on a 130XE shows
-`DIAG-32K-XL-XE` on top and `FOUND: XL/XE  RAM 128K  NTSC` below.
+The machine is told from the OS ROM's own bytes, not through the PIA, so a
+bad PIA can't name the wrong one. The PIA is checked next, the way the
+dead test does it, before anything is written to port B (on an XL/XE that
+port switches the memory): it writes one register two values and reads
+back that one and the two it could be mistaken for, with values that can't
+switch an XL/XE's memory or start an interrupt whichever register a lost
+select line lands them in. From a tape or a disk it reads the PIA's
+control registers before it writes any.
 
-The machine type is read through the PIA (an XL/XE's port B switches its
-memory; a 400/800's is two joystick ports), so the program checks the PIA
-first, just before it reads the machine, the way the dead test does: it
-writes one register two values and reads back that one and the two it
-could be mistaken for, with values that can't switch an XL/XE's memory
-or start an interrupt whichever register a lost select line lands them
-in. From a tape or a disk it reads the PIA's control registers before it
-writes any. On the cartridge nothing at all is written to the PIA before
-this check, so the test that tells an XL/XE from a 400/800 (it switches
-the OS ROM out for a moment) runs only on a PIA that passed. With the
-PIA bad the line names no machine, never a guess:
-
-```
-FOUND: ? (PIA BAD)  RAM 48K  NTSC
-```
-
-The RAM is what answers below $C000: with the PIA bad nothing switches
-the OS out or a 130XE's banks in, so the RAM under the OS and the extra
-banks aren't counted or tested, and test 1 doesn't read the OS (below).
-On an XL/XE that is where a PIA select fault shows when you start from a
-tape or a disk. It is a fault, but not the RAM's: the boot disk's and the
-32k+ tape's menu and results page name it on a line of its own,
-`CHIPS             PIA BAD`, and their final result is a fault (red, the
-doom; no part's code: the tapes and disks have none), while the RAM
-test's summary and its line 0 say what the RAM did. `diag-16k-01-ram` has
-no menu, so its summary says it: `RAM PASSED  PIA BAD` in place of `ALL
-PASSED` (`FAILURES` counts the PIA), red, the doom. So does the long
-memory test of its own (`diag-16k-memtest`, its disks): its border is red
-from the start, and with no RAM error it ends `RAM PASSED  PIA BAD` and
-the doom (see [Memory test](#memory-test-line-9)). (From the cartridge the dead test
-names the PIA first, round after round, and goes on only by SPACE or
-START with bank 1 proved; see
+With the PIA bad port B isn't touched again: on an XL/XE built-in BASIC
+stays in if it was in, the RAM under the OS and a 130XE's extra banks
+aren't tested, and test 1's lines for the ROMs behind port B say `NOT
+CHECKED`. It is a fault, but not the RAM's: the menu and the results page
+name every bad chip on one line, `BAD CHIPS         PIA`, and the final
+result is a fault. No test's screen names a chip. A program with no menu
+(`diag-16k-01-ram`, the long memory test) says only what the RAM did.
+(From the cartridge the dead test names the PIA first, round after round,
+and goes on only by SPACE or START with bank 1 proved; see
 [The PIA's register selects](#the-pias-register-selects). A select line
 that lets go after that is caught here.)
-Every program and disk has the check but these, which name the machine
-as before: `diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
-`diag-8k-06-video` and `diag-8k-memtest` (tape or disk), the boot disk on
-an 8K machine, and the cartridge's long memory test (line 9). The RAM
-tape, the 8K memory test and the boot disk's 8K part have no room for
-it; the ROM, input and video tapes have had the room since they load in
-two parts, and get it in a later build; the cartridge's long memory test
-goes by the cartridge's own start (see [Memory test](#memory-test-line-9)).
 
 ### Colours
 
@@ -2192,8 +2156,7 @@ data sheets.
 The pictures come from the project's simulator, with the MiSTer Atari800
 core's NTSC palette and a real Atari OS font; a real TV or monitor may
 differ a little. Most are from the tapes: the boot disk, the cartridge and
-the tapes show the same test screens, only the name in the title bar
-changes, and the cartridge shows them in its own font (the dead test's,
+the tapes show the same test screens, and the cartridge shows them in its own font (the dead test's,
 so it needs nothing from the OS ROM), not the OS's. The RAM test is where
 they differ most: the boot disk on 16K or more runs the 16k tape's
 one-load test (on less, see
@@ -2245,12 +2208,10 @@ says so instead of guessing that there is no RAM there:
 ```
 
 The summary is then not complete: its last line
-says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`, never `ALL PASSED`, and the
+says `RAM PASSED  BANK 4 NOT CHECKED`, never `ALL PASSED`, and the
 result is steady yellow with the notice, long, short, long (as when not
 every test ran), not red: the RAM isn't at fault. (On the cartridge
-the chips' check after the last bank names the PIA for the menu, below.
-`diag-8k-01-ram` doesn't have the
-check: on its part 3 a switch that fails still reads `NOT FOUND`.)
+the chips' check after the last bank names the PIA for the menu, below.)
 
 When a bank fails, its line shows the bad data bits:
 
@@ -2294,7 +2255,7 @@ line 0 on the menu and the results page. The chips found bad have a line
 of their own there, under the tests, every one named in that order:
 
 ```
-DEAD TEST         POKEY PIA BAD
+BAD CHIPS         POKEY PIA
 ```
 
 With none bad there is no such line. The final result is then a fault,
@@ -2305,8 +2266,7 @@ back from the long memory test, so the line is there then as well. It runs
 from a bank of
 the cartridge's own; it takes about 0.15 s. The tapes and
 the disks have no chip check after their RAM test: the boot disk and the
-32k+ tape show what their PIA check at the boot found on the same line,
-`CHIPS             PIA BAD`.
+32k+ tape show what their start found on the same line.
 
 `diag-16k-01-ram` does it all in one load: it tests its own RAM page by
 page, moving each page into the screen (the top rows show a jumble for a
@@ -2367,8 +2327,7 @@ up in a table of Atari's own ROMs (published tables, see
    cartridge's ROM has.
 3. BASIC: a BASIC cartridge, if one is in, and its revision (see
    [BASIC cartridges](#basic-cartridges)); `NONE` without one, and always
-   on the diag cartridge, which takes the slot itself. Here one is in, so
-   the `FOUND:` line says `RAM 40K`.
+   on the diag cartridge, which takes the slot itself. Here one is in.
 4. The character set's checksum.
 5. The result and the keys. It waits, so you can read the names: on
    `diag-8k-02-rom` it is the end of the tape (R, START or right runs it
@@ -2497,21 +2456,19 @@ and the line of the part behind that switch says so, with no name and no
 checksum:
 
 ```
-OS XL/XE   NOT CHECKED (PIA)
+OS XL/XE   NOT CHECKED
 DIAG CART  SELF-CHECK OK
-BASIC      NOT CHECKED (PIA)
-GAME       NOT CHECKED (PIA)
+BASIC      NOT CHECKED
+GAME       NOT CHECKED
 ```
 
 That is the PIA's fault, not the ROM's: it adds no failed item, and the
 result is steady yellow and the notice (not every test ran; the
 result line still reads `TEST 1 PASS`, as the RAM-not-tested case does),
-and so is the final result when nothing failed. With the PIA found bad before the machine
-line (`FOUND: ? (PIA BAD)`, above) test 1 doesn't read the OS at all and
-its lines say `NOT CHECKED (PIA)`, on any machine. Check the PIA's select
-lines (see [The PIA's register selects](#the-pias-register-selects)).
-`diag-8k-02-rom` (tape or disk) has no room for this, and keeps the old
-way: a switch that fails reads as an `UNKNOWN` OS.
+and so is the final result when nothing failed. With the PIA found bad at the
+start an XL/XE's lines say `NOT CHECKED` too; a 400/800's OS needs no port
+B and is read as ever. Check the PIA's select lines (see [The PIA's
+register selects](#the-pias-register-selects)).
 
 The suite's own writes to the PIA when it starts are just as careful, so
 a PIA with a lost select line can't switch the OS ROM out from under the
@@ -2520,9 +2477,7 @@ an interrupt, whichever register a write lands in:
 
 - **The cartridge** checks the PIA before it writes anything to it (the
   dead test checked it too, but a select line can let go after that).
-  Only a PIA that passes gets set up and the test that tells an XL/XE
-  from a 400/800, which switches the OS ROM out for a moment; with it bad
-  the machine line says `FOUND: ? (PIA BAD)` and nothing switches port B.
+  Only a PIA that passes gets set up; with it bad nothing writes port B.
 - **A tape or a disk:** its PIA check reads the control registers first
   and writes nothing unless they read as the OS left them, and its own
   test values can't switch anything. The boot disk's loader, between its parts,
@@ -2698,7 +2653,7 @@ so the missing ones stand out:
 5. The keys.
 
 In every format, with POKEY's keyboard out the test doesn't run: `TEST 2
-NOT TESTED (POKEY)`. With GTIA out START can't be read, so the stick's
+NOT TESTED`. With GTIA out START can't be read, so the stick's
 right ends it: plug a joystick in (there is no picture then: the keys
 click as you press them). With the sticks out too it ends by itself about
 four seconds after it starts.
@@ -2716,7 +2671,7 @@ plays a tone over and over until you answer.
    down = no. The border stays blue while it waits.
 
 With GTIA's console port out the test doesn't run (every format):
-`TEST 3 NOT TESTED (GTIA)`. SPACE goes on only while POKEY's keyboard
+`TEST 3 NOT TESTED`. SPACE goes on only while POKEY's keyboard
 answers, right while a stick does; with neither left it goes on by itself
 after about four seconds.
 
@@ -2755,8 +2710,8 @@ plug the paddles back in and turn each one. SPACE or START ends the test.
    means the paddle's button is pressed.
 
 With POKEY out the paddles can't be read (every format): `TEST 5 NOT
-TESTED (POKEY)`. The buttons are the PIA's: with it bad, row 6 says
-`TRIGGERS NOT TESTED (PIA)` and no `T` shows; the paddles are tested as
+TESTED`. The buttons are the PIA's: with it bad, row 6 says
+`TRIGGERS NOT TESTED` and no `T` shows; the paddles are tested as
 ever. With neither START nor SPACE left the test ends by itself after
 about four seconds, and with nothing at all left the open-input check is
 skipped (nobody can say the paddles are unplugged).
@@ -2818,7 +2773,7 @@ taken from the character ROM, scrolling from right to left in rainbow
 colours that move down the letters. Each letter rides a wave up and down,
 a little behind the one before, so the word snakes as it goes. Answer
 whether it all looks right (item 1). Without a working screen the test is
-skipped: its line says `TEST 7 NOT TESTED (NO PICTURE)` and the notice
+skipped: its line says `TEST 7 NOT TESTED` and the notice
 plays (it used to pass; `diag-8k-06-video`, with no room, still passes it).
 With no key,
 console key or stick left to answer, each page's question is left after
@@ -3004,28 +2959,15 @@ the refresh check.
 The border shows the state so far: green no errors, red solid errors only,
 yellow if anything intermittent has been seen.
 
-With the PIA found bad at the start of `diag-16k-memtest` (the machine
-line says
-`FOUND: ? (PIA BAD)`: see [The top of every screen](#the-top-of-every-screen))
-the PIA is a fault, so the border is red from the start, whatever the log
-says, and never green. The test still runs its passes and logs the RAM as
-always. With no picture, each pass ends with a red flash and one low note
-(the doom's first) in place of the green flash and the charge's first
-note. At the end, with no RAM error, the summary says
-`RAM PASSED  PIA BAD` in place of `ALL PASSED`, and the doom plays, never
-the charge; R keeps the PIA's result for the next run. (The boot disk's
-line 9 goes back to a menu that names the PIA, so its border and summary
-are the RAM's alone. The cartridge's
-long memory test has no PIA check of its own: it names the machine as
-before, and reads the sticks only where the cartridge's own start found
-the PIA good.)
+With the PIA bad the test reaches main RAM only (see [The top of every
+screen](#the-top-of-every-screen)); its border and summary are the RAM's
+alone.
 
 ![Memory test summary](img/memtest-02-summary.png)
 
 1. The passes done, the time and the result.
 2. The log.
-3. What to do (`FIX SOLID FIRST`, or `ALL PASSED`; `RAM PASSED  PIA BAD`
-   with the PIA found bad, above), then the keys: R, START or right
+3. What to do (`FIX SOLID FIRST`, or `ALL PASSED`), then the keys: R, START or right
    starts the memory test again (the cartridge's and the boot disk's:
    SPACE, START or right back to the menu); T, SELECT or down plays the
    tones again; F, OPTION or up the flashes.
@@ -3218,8 +3160,7 @@ With 16K or more, three of them do more than their tapes:
   ends with `PART 3: 16K ONLY. NEXT: DIAG-8K-02-ROM`, as the tape does.
 - `diag-8k-05-sound.atr`: the sampled "hello" too (item 7), as on the boot
   disk.
-- `diag-8k-memtest.atr`: it runs `diag-16k-memtest` instead (the title bar
-  says so), which reaches all the RAM, an XL/XE's too.
+- `diag-8k-memtest.atr`: it runs `diag-16k-memtest` instead, which reaches all the RAM, an XL/XE's too.
 
 If a disk won't read, the OS shows `BOOT ERROR` and tries again. The sound
 and memory test disks pick their program after the boot: a sector that

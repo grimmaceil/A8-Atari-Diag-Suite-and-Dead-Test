@@ -5,8 +5,9 @@
 ; CHIPIN: ruling R58 moved it out of bank 0, the bank-budget study's BB1
 ; into that bank), which bank 0's stage 2 (tape1/stage2.asm) calls after the
 ; RAM test's last bank, or once it is skipped or the long test comes back,
-; before the summary or the menu (the summary's the RAM's alone: the parts found
-; bad, CHIPBAD, are for the menu's and the results' line and the final).
+; before the summary or the menu. It has one say in the board's results
+; (vars.asm's DTRES, the dead test's): a chip that is OK there and fails here
+; is BAD, by the part that failed; any other result stays (ck_bad).
 ; Stage A's checks (deadtest/chips.asm), with RAM and the stack:
 ;   ANTIC (2): VCOUNT over 12 x 256 reads tops out at 130 (NTSC) or 155
 ;     (PAL) and goes back down; up to three tries (one glitch isn't a bad
@@ -46,8 +47,7 @@
 ;     two frames.
 ;   the PIA (16): piachk (piachk.asm: its reads first, then P_PIAF).
 ; Every probe and every wait is counted: the frames by ck_frames (probe.asm's
-; FRAMESX, stage A's own wait), P_TIMER's under 9 ms, each read loop by X. A
-; = the parts found bad, R_ROMBAD's bits (0: all four answer). IRQEN and
+; FRAMESX, stage A's own wait), P_TIMER's under 9 ms, each read loop by X. IRQEN and
 ; AUDCTL go back as the suite has them ($40, the keyboard latch for S,
 ; boot.asm; 0, the tones' 64 kHz clock): P_TIMER leaves IRQEN 0, P_POKEY1 1.
 ; Uses A, X, Y and CK*: zero page the suite's library leaves alone
@@ -56,7 +56,6 @@ GRAFP0	= $D00D			; player 0, written directly (no P/M DMA)
 HITCLR	= $D01E			; clears the collision registers
 P0PF	= $D004			; player 0's playfield collisions
 PF2BIT	= 4			; P0PF's bit for playfield 2 (hi-res text's pixels)
-CKBAD	= $86			; the parts found bad so far
 CKTOP	= $87			; VCOUNT's highest
 CKPREV	= $88			; VCOUNT the read before
 CKWRAP	= $89			; frames: times VCOUNT came back to 0
@@ -69,7 +68,6 @@ CKCNT	= CKRND			; ANTIC's reads of 131 or 156 above the top (before
 					; FRAMESX, P_PIAF)
 
 chipchk	lda #0
-	sta CKBAD
 	sta CKTRY
 ck_try	inc CKTRY		; ANTIC: VCOUNT's top and its wraps
 	lda #0
@@ -116,20 +114,22 @@ ck_vt	lda CKWRAP
 ck_vb	lda CKTRY		; again, up to three times
 	cmp #3
 	bcc ck_try
-	lda #2
-	sta CKBAD
+	ldx #DT_ANTIC-DTRES
+	ldy #DR_ANTIC_VCOUNT
+	jsr ck_bad
 	lda CKTOP		; a top no frame has (PAL's 155, 156 at its blip,
 	cmp #160		; 159 with bits 0-4 stuck high): no ANTIC, the
 	bcc ck_g		; empty bus (a 400/800's or 130XE's random byte,
 	lda #0			; which dprereq's sweep took for one: the
 	sta DISPOK		; three-ways plan's Task 2c): no picture, so no
 				; menu, the tests in order, test 7 NOT TESTED
-				; (NO PICTURE)
 
 ck_g	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
 	beq ck_p		; stage 2's scr_on: its text under player 0)
-	lda CKBAD		; and ANTIC good (its only bit so far)
-	bne ck_p
+	lda DT_ANTIC		; and ANTIC good
+	cmp #DR_BAD
+	bcs ck_p
+	ldy #DR_GTIA_PAL
 	lda PAL			; its PAL flag agrees with ANTIC's frame
 	and #$0E		; (CKTOP: the try that passed)
 	beq ck_gp		; (0: PAL)
@@ -156,7 +156,7 @@ ck_gc	lda #0
 ck_g1	lda P0PF
 	and #$0F
 	cmp #PF2BIT
-	bne ck_gb
+	bne ck_gx
 	dex
 	bne ck_g1
 	stx GRAFP0		; (X 0) player 0 off, the collisions cleared
@@ -166,12 +166,13 @@ ck_g1	lda P0PF
 	ldx #8			; none, 8 reads running
 ck_g2	lda P0PF
 	and #$0F
-	bne ck_gb
+	bne ck_gx
 	dex
 	bne ck_g2
 	beq ck_gk
-ck_gb	lda #4
-	sta CKBAD
+ck_gx	ldy #DR_GTIA_COLL
+ck_gb	ldx #DT_GTIA-DTRES
+	jsr ck_bad
 ck_gk	lda #0
 	sta GRAFP0
 
@@ -187,15 +188,20 @@ ck_gn	lda INOK
 	sta INOK
 	lda DISPOK		; no picture: the collisions above weren't asked
 	bne ck_pc		; (GTIA's port not answering at the boot makes it
-	lda #4			; so: dprereq, the three-ways plan's ruling T2c-1),
-	ora CKBAD		; so its port's failure is GTIA's verdict: BAD (its
-	sta CKBAD		; code, the menu's DEAD TEST  GTIA BAD)
-ck_pc	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
+	ldx #DT_GTIA-DTRES	; so: dprereq, the three-ways plan's ruling T2c-1),
+	ldy #DR_GTIA_GONE	; so its port's failure is GTIA's verdict
+	jsr ck_bad
+ck_pc	ldy #DR_POKEY_GONE	; POKEY: the probes, then RANDOM and timer 1
+	P_POKEY0 ck_pb
+	ldy #DR_POKEY_P08
 	P_TIMER ck_pb
 	P_POKEY1 ck_pk, CKRND
-ck_pb	lda CKBAD
-	ora #8
-	sta CKBAD
+	bne ck_p1		; (Z: RANDOM's 16 reads the same)
+	ldy #DR_POKEY_P01
+	bne ck_pb
+ck_p1	ldy #DR_POKEY_P02
+ck_pb	ldx #DT_POKEY-DTRES
+	jsr ck_bad
 ck_pk	jsr inpok		; the keyboard by C5's rule (INOK bit 0: a dead
 	bcc ck_pq		; timer 4 keeps it; the flow-first plan's Task 17)
 	lda INOK
@@ -214,13 +220,20 @@ ck_pq	lda #$40		; IRQEN and AUDCTL as the suite has them
 ; (port A and port B there, not $3C): nothing written.
 	jsr piachk
 	bcc ck_x
-	lda CKBAD
-	ora #16
-	sta CKBAD
+	ldx #DT_PIA-DTRES
+	ldy #DR_PIA_REGS
+	jsr ck_bad
 	lda INOK		; (the sticks untrusted from now: INOK bit 2)
 	and #$FB
 	sta INOK
-ck_x	lda CKBAD
+ck_x	rts
+
+; ck_bad: row X of DTRES is Y, if it was OK.
+ck_bad	lda DTRES,x
+	cmp #DR_NONE
+	bcs ck_x
+	tya
+	sta DTRES,x
 	rts
 
 ; inpok: C clear if the keyboard may be read (C5: POKEY's IRQST reads its

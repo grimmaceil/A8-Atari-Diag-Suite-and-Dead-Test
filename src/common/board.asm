@@ -37,15 +37,7 @@ bp_f	lda bs_tab,x
 bp_t	stx BSENT
 	lda #0
 	jsr btext		; the title
-	ldx #31
-	lda #0
-	jsr at
-	lda #<s_b8		; the machine: XL/XE is the end of the one string
-	ldx MACHINE
-	beq bp_m
-	lda #<s_bx
-bp_m	ldy #>s_b8
-	jsr puts
+	jsr mname
 	.if .def bv_testing	; (the menu alone: no TESTING, its verdict comes at once)
 	PRINT 1, 0, bv_testing
 	.endif
@@ -210,9 +202,4 @@ bl_o	txa
 	rts
 	.if RC_NONE<>RC_CANT
 	.error "board: one grey for NONE and CAN'T TEST"
-	.endif
-s_b8	dta d'400/800',$FF
-s_bx	dta d'XL/XE',$FF
-	.if >s_b8<>>s_bx
-	.error "board: the machine's names cross a page"
 	.endif

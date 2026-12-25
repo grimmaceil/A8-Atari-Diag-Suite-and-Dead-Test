@@ -17,7 +17,7 @@ UOEND	= $00			; MEND $00 = up to $FFFF
 ; under the OS (the OS back in at once), 2 there: the OS out until osin;
 ; the OS ROM's font copied to FONT first (the 1K after the screen block,
 ; left out of the march with it: XBLK 8; the other copy tests it), unless
-; the font is the long test's own (OWNFONT). PIACHK: the switch by osoff
+; the font is the long test's own (OWNFONT). The switch is osoff's
 ; (port B as a live port); one that fails leaves OSRAM 3, not checked
 ; (main.asm counts only OSRAM 2).
 osout	lda #0
@@ -45,15 +45,8 @@ oo_cp	lda (PTR),y
 	lda #>FONT
 	sta CHBASE
 	.endif
-	.ifdef PIACHK
 	jsr osoff		; the OS out (C set: port B didn't switch:
 	bcs os_font		; OSRAM 3, nothing to put back but the font)
-	.else
-	lda PORTB
-	sta PBSAVE
-	and #$FE
-	sta PORTB
-	.endif
 	lda #$C0		; anything there? (a 600XL with 16K has nothing)
 	jsr ramat
 	bcs osin
@@ -87,7 +80,7 @@ os_font
 ;   - ANTIC would draw its characters from the test patterns at $E000, so
 ;     the ROM font is copied to FONT first and CHBASE points there (not on
 ;     the cartridge: its bank 0's own font, in ROM, stays in view).
-; PIACHK: the switch by osoff (port B as a live port); one that fails
+; The switch is osoff's (port B as a live port); one that fails
 ; leaves OSRAM 3, the summary's row NOT CHECKED (stage2.asm), never NOT
 ; FOUND.
 underos	inc OSRAM		; an XL/XE
@@ -113,15 +106,8 @@ uo_cp	lda (PTR),y
 	.endif
 	jsr osprog		; the stage's progress line
 
-	.ifdef PIACHK
 	jsr osoff		; the OS out (C set: port B didn't switch:
 	bcs uo_font		; OSRAM 3, nothing to put back but the font)
-	.else
-	lda PORTB
-	sta PBSAVE
-	and #$FE
-	sta PORTB
-	.endif
 	lda #$C0		; anything there? (a 600XL with 16K has nothing)
 	jsr ramat
 	bcs uo_back
@@ -164,7 +150,6 @@ uo_font
 	rts
 	.endif
 
-	.ifdef PIACHK
 ; osoff: the OS ROM out (PORTB bit 0 = 0), port B checked as a live port
 ; (D3's FX9, plan call P13: never a compare with the value just written,
 ; which with A1 at 1 reads back from PBCTL, $3C). Before the switch bit 0
@@ -172,7 +157,10 @@ uo_font
 ; PBSAVE as PORTB read. C set: not so, OSRAM 3 (not checked, the PIA):
 ; nothing written (bit 0 read 0 before: A1 at 1 reads PBCTL's $3C), or
 ; put back (it read 1 after: A0 at 0 reads port A's inputs).
-osoff	lda PORTB
+; PIABAD: no port B at all.
+osoff	lda PIABAD
+	bne of_no
+	lda PORTB
 	sta PBSAVE
 	lsr			; before: bit 0 = 1
 	bcc of_no
@@ -188,7 +176,6 @@ of_no	lda #3
 	sta OSRAM
 	sec
 of_x	rts
-	.endif
 
 ; ramat: C clear if page A holds RAM, by the same rule as stage 1's size
 ; probe: $A5 and $5A come back with 4 or fewer wrong bits in total (a ROM or
@@ -225,7 +212,10 @@ ramat	sta PTR+1
 ; is kept 1, so ANTIC goes on showing main RAM: the screen stays right even
 ; if it is in that window. Banks are charged as 5-8.
 XEKEEP	= %11100011		; PORTB bits left as they were
-xebanks	lda PORTB
+; The PIA bad: port B isn't touched, and no bank is found.
+xebanks	lda PIABAD
+	bne xe_x
+	lda PORTB
 	sta PBSAVE
 	lda $4000		; (main RAM's byte: put back at the end. It can
 	pha			; be part of the program)
@@ -244,7 +234,7 @@ xe_back	lda #0			; bank 0 is main RAM: no extended RAM
 	jsr xemain
 	pla
 	sta $4000
-	rts
+xe_x	rts
 xe_have	inc XERAM
 	jsr xemain
 	jsr xeprog		; the stage's progress line

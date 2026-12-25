@@ -127,12 +127,6 @@ C8 = {'C8RIDE': 1}
 # disk's ROM piece have no room (15 and 0 bytes free): they read it twice,
 # as before (twice_report prints which).
 STAB = {'PASSES': 1}
-# PIACHK (D3's FX9, plan call P13): the suite's PIA check (common/piachk.asm)
-# just before its machine line (boot.asm, display.asm's detect, info.asm's
-# FOUND: ? (PIA BAD)), test 1's port B as a live port (t_rom.asm) and the
-# bank 4 test's (xlram.asm, stage2.asm's NOT CHECKED), where it fits: every
-# image but those pia_report names (no room), which keep v0.16's way.
-PIA = {'PIACHK': 1}
 # BAREVC: an image with no room for the counted frame waits (D3's FX3:
 # tape2's sweep; the system tests' vsync counts its frames everywhere since
 # the flow-first plan's Task 19, and with no frame clock a frame the CPU
@@ -171,41 +165,35 @@ PIA = {'PIACHK': 1}
 # an interrupt enabled just before its cli; 8 bytes) keeps v0.16's PORTB
 # $FF; pbchk_report prints which.
 P2 = {'PART2': 1}
-TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: main RAM; as before
-          dict(P2, NORAMK=1, NOTICKS=1)),                 # it was in parts: no PIACHK, nor
-                                                          # the chirp's ticks)
+TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (no room for the notice nor
+          dict(P2, NORAMK=1, NOTICKS=1, NONOTE=1)),       # the chirp's ticks)
          ('system', 'diag-8k-02-rom', ['main.asm'],     # (as before: not the
           dict(P2, **S8, TAPENO=2, WANT_ROM=1, NOXLREPL=1, **C8,   # XL/XE replacements' names,
-               V16CODES=1, NOTICKS=1)),                 # nor PIACHK, nor the new codes, nor
+               V16CODES=1, NOTICKS=1)),                 # nor the new codes, nor
                                                         # the chirp's ticks)
          ('system', 'diag-8k-03-input', ['main.asm'],     # (as before: not
-          dict(P2, **S8, TAPENO=3, WANT_KB=1, WANT_CON=1,   # PIACHK, nor the notice)
+          dict(P2, **S8, TAPENO=3, WANT_KB=1, WANT_CON=1,   # the notice)
                NONOTE=1)),
          ('system', 'diag-8k-04-ports', ['main.asm'],
-          dict(P2, **S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
-         ('system', 'diag-8k-05-sound', ['main.asm'], dict(P2, **S8, **PIA, TAPENO=5, WANT_POK=1)),
-         ('system', 'diag-8k-06-video', ['main.asm'],     # (as before: no PIACHK)
+          dict(P2, **S8, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
+         ('system', 'diag-8k-05-sound', ['main.asm'], dict(P2, **S8, TAPENO=5, WANT_POK=1)),
+         ('system', 'diag-8k-06-video', ['main.asm'],
           dict(P2, **S8, TAPENO=6, WANT_GTIA=1)),
-         ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
+         ('one16', 'diag-16k-01-ram', [], dict(N16)),
          ('system', 'diag-16k-02-system', ['main.asm'],
-          dict(ALL7, **N16, **C8, **STAB, **PIA, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
+          dict(ALL7, **N16, **C8, **STAB, SETNO=1, TAPENO=2, MENU=1, BIGSTAGE=1)),
          ('system', 'diag-16k-03-hello', ['main.asm'],     # the sampled sound: too big
-          dict(N16, **PIA, SETNO=1, TAPENO=3, WANT_POK=1, HELLO16=1, BIGSTAGE=1)),   # for 8K
-         ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80', **PIA}),
+          dict(N16, SETNO=1, TAPENO=3, WANT_POK=1, HELLO16=1, BIGSTAGE=1)),   # for 8K
+         ('one32', 'diag-32k-xl-xe', [], {'NEEDPG': '$80'}),
          ('system', 'diag-controls', ['main.asm'],
-          dict(N16, **PIA, SETNO=3, WANT_KB=1, WANT_JOY=1, WANT_PAD=1, BIGSTAGE=1)),
+          dict(N16, SETNO=3, WANT_KB=1, WANT_JOY=1, WANT_PAD=1, BIGSTAGE=1)),
          ('tape2', 'diag-8k-memtest', ['main.asm'], {**P2, 'OWNTEST': 1, 'NOXL': 1, 'NORAMK': 1,
-                                                  'NOFONT': 1,
                                                   'BAREVC': 1,     # (as before: no room; nor
-                                                  'V16CODES': 1,   # PIACHK, nor the new codes,
+                                                  'V16CODES': 1,   # the new codes,
                                                   'NOTICKS': 1}),  # nor the chirp's ticks)
-         ('bounce', 'diag-16k-memtest', [], dict(N16, **PIA, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
+         ('bounce', 'diag-16k-memtest', [], dict(N16, BOUNCE=1, BIGSTAGE=1, OWNTEST=1))]
 # The long memory test as the cartridge and the boot disk carry it (with
-# CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines. (Not
-# PIACHK on the cartridge: its PIA-bad end, R72, is not the cartridge's
-# long test's as built, and its sticks are trusted by its suite's status,
-# hw.asm's INSTKP; the boot disk's has it. Its image is two banks since
-# the three-ways plan's Task 6, so room is no longer why.)
+# CART: no NEEDPG, its own title bar), as diag-16k-memtest's defines.
 MEMDEFS = dict(BOUNCE=1, BIGSTAGE=1, OWNTEST=1)
 # The cartridge (mkcar.py, src/cart/romsum.asm): the tests run from ROM,
 # one program to an 8K bank (build_car), and need 8K of RAM. Only the long
@@ -532,7 +520,7 @@ def build_one32(name, defines, label):
                    SHAREBSS=f"${s1['BSS']:04X}", RAMAGAIN=f"${s1['AGAIN']:04X}",
                    SELFAT=f"${s1['PAYAT']:04X}",       # the ROM test's self-check:
                    SELFPG=(s1['IMGEND'] - s1['PAYAT']) // 256,  # stage 1's CRCAT on
-                   **{k: 1 for k in ('CART', 'PIACHK') if k in defines})
+                   **({'CART': 1} if 'CART' in defines else {}))
         mads('system', 'main.asm', sy, dsy)
         pay.write_bytes(b2 + Path(f'{sy}.bin').read_bytes())
         mads('tape1', 'main.asm', out, d1)
@@ -612,7 +600,7 @@ def build_car(fast):
         old.unlink()                             # no check reads an old one)
     hello = hello_pak()
     hellopg = len(hello.read_bytes()) // 256
-    common = dict(f, **PIA, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
+    common = dict(f, ROM=1, MENU=1, SETNO=0, TAPENO=0, MEMBK=CARMEMBK, MEMPG=mempg,
                   DATAPG=CARDATAPG, HELLOBK=hellobk, HELLOPG=hellopg,
                   HELLOADR=f'${HELLOADR:04X}',
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
@@ -628,7 +616,7 @@ def build_car(fast):
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
-    d1 = dict(f, **PIA, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
+    d1 = dict(f, ONE16=1, ROM=1, SYSA=1, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
               INBAT=f"${kb['INBOOT']:04X}",     # (its inboot: the boot's inputs, Task 17)
               WRAT=f"${kb['WAITREL']:04X}")     # (its waitrel: report.asm, ruling T9b-1)
     mads('tape1', 'main.asm', out, d1)
@@ -1362,7 +1350,7 @@ def build_disk(fast, out=None):
     out = out or BUILD / ('diag-disk-fast.atr' if fast else 'diag-disk.atr')
     f = {'FAST': 1} if fast else {}
     hello = hello_pak()
-    sysd = dict(f, **PIA, DISK=1, MENU=1, SETNO=0, TAPENO=0,
+    sysd = dict(f, DISK=1, MENU=1, SETNO=0, TAPENO=0,
                 HELLOPG=len(hello.read_bytes()) // 256)
     def system(name, **want):
         mads('system', 'main.asm', BUILD / f'disk-{name.lower()}', dict(sysd, **want))
@@ -1370,7 +1358,7 @@ def build_disk(fast, out=None):
     def pieces():
         # RAM8, the 8K machine's RAM piece, in two (the three-ways plan's Task 7: one had
         # no room for the start test, inset, and the three ways' reads): RAM8 the boot and
-        # the tests (tape1/main.asm's R8TEST; no PIACHK, nor the new codes for its own
+        # the tests (tape1/main.asm's R8TEST; not the new codes for its own
         # bad load: no room, 17 bytes free), which loads SUM8, its summary (the results
         # screen, the RAM's code, the wait by the three ways, the hand-over to MENU; R8TOP:
         # RAM8's TSTART, for the summary's OWN RAM line)
@@ -1378,7 +1366,7 @@ def build_disk(fast, out=None):
         mads('tape1', 'main.asm', BUILD / 'disk-sum8',
              dict(f, DISK=1, SUM8=1, R8TOP=labels(BUILD / 'disk-ram8.lab')['TSTART']))
         return {'RAM8': BUILD / 'disk-ram8.bin', 'SUM8': BUILD / 'disk-sum8.bin',
-                'RAM16': build_one16('disk-ram16', dict(f, **PIA, DISK=1), '',
+                'RAM16': build_one16('disk-ram16', dict(f, DISK=1), '',
                                      disk=True),
                 'MENU': system('MENU', MENUPC=1),
                 'ROM': system('ROM', WANT_ROM=1, NOXLREPL=1, **C8,   # (T1OUT: test 1's result
@@ -1408,7 +1396,7 @@ def build_disk(fast, out=None):
                                                         # (NOROWS, defs.asm: 18 bytes short with
                                                         # the rows' colours, and it shows none yet)
                 'HELLO': hello,
-                'MEM': build_bounce('disk-mem', dict(MEMDEFS, **PIA, CART=1, DISK=1, **f),
+                'MEM': build_bounce('disk-mem', dict(MEMDEFS, CART=1, DISK=1, **f),
                                     '', img=True)[0]}
     tabf = BUILD / 'disktab.asm'
     tabf.write_text(mkatr.disktab(mkatr.layout({})))
@@ -1543,7 +1531,7 @@ def build_diskset(fast):
         mkatr.plain(BUILD / f'{n}.atr', parts(n, 1))
         out.append(BUILD / f'{n}.atr')
     build('system', 'dset-sound16', ['main.asm'],
-          dict(f, **N16, **PIA, SETNO=0, TAPENO=5, WANT_POK=1, HELLO16=1, BIGSTAGE=1), '')
+          dict(f, **N16, SETNO=0, TAPENO=5, WANT_POK=1, HELLO16=1, BIGSTAGE=1), '')
     for n, small, big in (('diag-8k-05-sound', parts('diag-8k-05-sound', mkatr.FIRST), 'dset-sound16'),
                           ('diag-8k-memtest', parts('diag-8k-memtest', mkatr.FIRST),
                            'diag-16k-memtest')):
@@ -1646,15 +1634,8 @@ def input_report():
           + ', '.join(n for _, n, _, d in TAPES if 'PART2' in d))
 
 
-# D3's FX9 (PIACHK, above): the images whose own boot (boot.asm) draws the
-# machine line, by build/'s name, and what pia_report calls them. NOPIA:
-# those with no room for it (their defines leave PIACHK out), which keep
-# v0.16's way: the machine named by detect, and test 1 and the bank 4 test
-# as before. deadtest.py --static's call-site rule reads both. PIAPARTS:
-# the parts with no boot of their own that show the machine line or run
-# test 1 (the cartridge's system banks, the 32k+ tape's system tests, the
-# boot disk's pieces): each has PIACHK (their boot's PIABAD: FOUND: ? (PIA
-# BAD), test 1's live-port checks).
+# The images whose own boot (boot.asm) checks the PIA before anything writes
+# port B, by build/'s name (deadtest.py --static's call-site rule).
 PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
            'diag-memtest-cart': "the cartridge's long memory test",
            'diag-8k-01-ram': 'diag-8k-01-ram (and its disk)',
@@ -1671,34 +1652,10 @@ PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
            'diag-32k-xl-xe': 'diag-32k-xl-xe', 'diag-controls': 'diag-controls',
            'disk-ram8': "the boot disk's RAM8 (under 16K)", 'disk-ram16': "the boot disk's RAM16",
            'disk-mem': "the boot disk's long memory test"}
-NOPIA = {'diag-memtest-cart', 'diag-8k-01-ram', 'diag-8k-02-rom', 'diag-8k-03-input',
-         'diag-8k-06-video', 'diag-8k-memtest', 'disk-ram8'}
-PIAPARTS = ('cart8m-sysa', 'cart8m-sysb', 'cart8m-syskb', 'cart8m-sysc', 'diag-32k-xl-xe.sys',
-            'disk-menu', 'disk-rom', 'disk-results', 'disk-input', 'disk-console', 'disk-ports',
-            'disk-sound', 'disk-video')
-
-
-def pia_report():
-    """D3's FX9, printed: the images whose boot checks the PIA before the
-    machine line, and with it test 1's and the bank 4 test's live-port
-    checks (PIACHK in their labels), and those that don't (no room:
-    NOPIA). Stops the build if their builds and NOPIA disagree, or a part
-    in PIAPARTS lacks it. (A .lab's second line is MADS's command line: its
-    -d:PIACHK=1.)"""
-    have = {n: ' -d:PIACHK=' in open(BUILD / f'{n}.lab', encoding='latin-1').read(4096)
-            for n in (*PIABOOT, *PIAPARTS)}
-    bad = [n for n in PIABOOT if have[n] == (n in NOPIA)] + [n for n in PIAPARTS if not have[n]]
-    if bad:
-        sys.exit(f"pia_report: PIACHK isn't as NOPIA says in {', '.join(bad)}")
-    print('the PIA checked before the machine line, test 1 and bank 4 checking port B as a '
-          'live port (FX9, PIACHK): ' + ', '.join(w for n, w in PIABOOT.items() if have[n])
-          + ', and every system bank or piece they hand over to; not (no room, v0.16\'s way; '
-          "the cartridge's long memory test: its sticks by its suite's status): "
-          + ', '.join(w for n, w in PIABOOT.items() if not have[n]))
 
 
 # The signals' Task 13: the images and pieces with a "not complete" result
-# (system/common.asm's HASPART: partial; stage 2's RAMPIA: notdone), by
+# (system/common.asm's HASPART: partial; stage 2's NOTDONE), by
 # build/'s name, and what note_report calls them. A one-load image's later
 # parts (.s2, .sys: SHLIB) take its first part's tone table.
 NOTEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-sound16': "the disk set's sound disk (16K)",
@@ -1726,7 +1683,7 @@ def note_report():
         parts = [top] + [lab(f) for f in (BUILD / f'{n}.s2.lab', BUILD / f'{n}.sys.lab')
                          if f.exists()]
         for part in parts:
-            if 'HASPART' in part[0] or 'RAMPIA' in part[0]:
+            if 'HASPART' in part[0] or 'NOTDONE' in part[0]:
                 table, nonote = top if 'SHLIB' in part[0] else part
                 v16 |= bool(part[0].get('SG_NOTCOMPLETE_V16'))    # (notcomplete.v16: NOTICE's
                 where = (have if 'RPNOTE' in table                # chirp, no kinds)
@@ -1976,7 +1933,6 @@ def make(a):
     twice_report()
     frame_report()
     input_report()
-    pia_report()
     note_report()
     codes_report()
     speaker_report()

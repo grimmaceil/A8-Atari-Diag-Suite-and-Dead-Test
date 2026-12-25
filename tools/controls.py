@@ -60,7 +60,7 @@ checks(suite) makes, in that suite's own check format:
                                       pressed in turn: a tape or a disk comes to the results
                                       page; the cartridge's dead test (POKEY, GTIA, the PIA,
                                       ANTIC and each pair) reaches the suite: its menu, each
-                                      test whose chip is out NOT TESTED (PART) on it, or with
+                                      test whose chip is out NOT TESTED on it, or with
                                       ANTIC out (no menu) test 2 over and none of those run
                                       (MRUN) (Task 2c)
   3w-out-<chip>-noram                 ... with no RAM (bank 1 not proved): the dead test's
@@ -149,7 +149,7 @@ _P = {
     'S1': ({'skip': ('then', 'RAM NOT TESTED')}, {}),   # the RAM test running (its own end
                                                 # never says that)
     'S2': (HOLDS, {}),                          # the RAM summary that goes on
-    'S2b': ({**HOLDS, 'on': ('then', 'LOADING'), 'retest': ('again', '##ram#test#&&!RESULT:&&!LOADING')}, {}),  # ... with a
+    'S2b': ({**HOLDS, 'on': ('then', 'LOADING'), 'retest': ('again', '#ram#test##&&!RESULT:&&!LOADING')}, {}),  # ... with a
                                                 # retest too (WAYX): stage 1's test again, no loading
     'S3': ({'retest': 'again', 'tones': 'sound', 'flash': 'off'}, {}),   # an end
     'S4': (HOLDS, {}),                          # a test's result
@@ -244,23 +244,23 @@ T6 = [('S7v', f'VOICE {n}:', 'yes') for n in (1, 2, 3, 4)]
 T6H = T6 + [('S8', 'HEARD ALL 7?', 'yes', 60)]
 T7 = [('S9', '#7#gtia/antic', 'yes'), ('S9', '#7#video#modes', 'yes')]
 END = [('S3', 'DONE.', None)]
-RES = lambda n, back=True: [('S4', f'TEST {n} ', 'on')] + [('S6', '##menu#', None)] * back
-MEM = [('S16', 'END AFTER PASS', 'on'), ('S3', '##summary#', None, 90)]
+RES = lambda n, back=True: [('S4', f'TEST {n} ', 'on')] + [('S6', '#menu##', None)] * back
+MEM = [('S16', 'END AFTER PASS', 'on'), ('S3', '#summary##', None, 90)]
 
 
 def menu(pre, lines, t6=T6, mem=None):
     """A menu image's walks: pre (the steps to the menu, its S6 last) then each line's key."""
     tests = {'2': T2 + RES(2), '3': T3 + RES(3), '4': T4 + RES(4), '5': T5 + RES(5),
              '6': t6 + RES(6), '7': T7 + RES(7),
-             '8': [('S5', '##results#', 'on'), ('S6', '##menu#', None)],
+             '8': [('S5', '#results##', 'on'), ('S6', '#menu##', None)],
              '9': mem or [], '0': []}
     go = lambda d: pre[:-1] + [(*pre[-1][:2], DIGIT[d])]
     return {'': pre, **{d: go(d) + tests[d] for d in lines if tests[d]}}
 
 
-RAMSUM = [('S1', '##ram#test#', None), ('S2', '##summary#', 'on', 90)]
-CART = RAMSUM + [('S10', 'SKIPS THIS CHECK', None), ('S4', 'TEST 1 ', 'on', 60), ('S6', '##menu#', None)]
-BOOT = RAMSUM + [('S4', 'TEST 1 ', 'on', 60), ('S6', '##menu#', None, 60)]
+RAMSUM = [('S1', '#ram#test##', None), ('S2', '#summary##', 'on', 90)]
+CART = RAMSUM + [('S10', 'SKIPS THIS CHECK', None), ('S4', 'TEST 1 ', 'on', 60), ('S6', '#menu##', None)]
+BOOT = RAMSUM + [('S4', 'TEST 1 ', 'on', 60), ('S6', '#menu##', None, 60)]
 # An 8K tape in parts (the three-ways plan's Task 8): its
 # program loads after its start part, 34-38 records of 2.46 s (PARTLOAD: its first step's
 # wait; the RAM tape's stage 2, its part 3, 40 records after its go-on)
@@ -277,7 +277,7 @@ def _d1(name):
 
 TAPE8 = {       # the 8K tapes, and their disk-set copies (the same steps)
     '8k01': (['--ram', '0x2000'], [('S3', 'RESULT:', None, PARTLOAD)]),
-    '8k01x': ([], [('S2b', 'RESULT:', 'on', PARTLOAD), ('S3', '##summary#', None, 90 + PARTLOAD)]),
+    '8k01x': ([], [('S2b', 'RESULT:', 'on', PARTLOAD), ('S3', '#summary##', None, 90 + PARTLOAD)]),
     '8k02': ([], [('S3', 'DONE.', None, PARTLOAD)]),
     '8k03': ([], late(T2 + RES(2, False) + T3 + END)),
     '8k04': ([], late(T4 + RES(4, False) + T5 + END)),
@@ -289,15 +289,15 @@ TAPE8 = {       # the 8K tapes, and their disk-set copies (the same steps)
 WALKS = {
     **{f'cart{d}': ('carttest', 'diag-cart-8mbit.car', GO8M, s)
        for d, s in menu(CART, '234567890', T6H, [('S16', 'END AFTER PASS', 'on'),
-                                                 ('S5', '##summary#', 'on', 90),
-                                                 ('S6', '##menu#', None)]).items()},
+                                                 ('S5', '#summary##', 'on', 90),
+                                                 ('S6', '#menu##', None)]).items()},
     **{k: ('carttest', f'diag-8k-0{k[3]}-{n}.cas' if k[2] == '0' else 'diag-8k-memtest.cas', *v)
        for (k, v), n in zip(TAPE8.items(), ('ram', 'ram', 'rom', 'input', 'ports', 'sound', 'video', ''))},
-    '16k01': ('carttest', 'diag-16k-01-ram.cas', [], [('S3', '##summary#', None, 90)]),
+    '16k01': ('carttest', 'diag-16k-01-ram.cas', [], [('S3', '#summary##', None, 90)]),
     **{f'16k02{d}': ('carttest', 'diag-16k-02-system.cas', [], s)
-       for d, s in menu([('S6', '##menu#', None)], '2345678').items()},
+       for d, s in menu([('S6', '#menu##', None)], '2345678').items()},
     '16k02t1': ('carttest', 'diag-16k-02-system.cas', [],
-                [('S6', '##menu#', DIGIT['1']), ('S4', 'TEST 1 ', 'on', 60), ('S6', '##menu#', None)]),
+                [('S6', '#menu##', DIGIT['1']), ('S4', 'TEST 1 ', 'on', 60), ('S6', '#menu##', None)]),
     '16k03': ('carttest', 'diag-16k-03-hello.cas', [], T6H + END),
     **{f'32k{d}': ('carttest', 'diag-32k-xl-xe.cas', ['--xl'], s)
        for d, s in menu(BOOT, '2345678').items()},
@@ -310,18 +310,18 @@ WALKS = {
     # plays is kept and taken at the code's end (ruling T3-1), not within the judge's second
     **{f'disk{d}': ('disktest', 'diag-disk-fast.atr', XL3, s)
        for d, s in menu(BOOT, '234567890', T6H, [('S16', 'END AFTER PASS', 'on'),
-                                                 ('S5', '##summary#', 'on', 90),
-                                                 ('S6', '##menu#', None, 60)]).items()},
+                                                 ('S5', '#summary##', 'on', 90),
+                                                 ('S6', '#menu##', None, 60)]).items()},
     'diskram8': ('disktest', 'diag-disk-fast.atr', ['--ram', '0x2000', '--osrom', '@0E86D61D'],
                  [('S1', 'SKIP', None), ('S2', 'RESULT:', 'on'), ('S4', 'TEST 1 ', None, 60)]),
     'diskerr': ('disktest', 'diag-disk-fast.atr', XL3 + ['--diskerr', '@MENU:1'],
-                [('S2', '##summary#', 'on', 90), ('S17', 'DISK ERROR', 'on', 60),
+                [('S2', '#summary##', 'on', 90), ('S17', 'DISK ERROR', 'on', 60),
                  ('S4', 'TEST 1 ', None, 60)]),
     # ... a sector inside the long test's piece (its fifth: MEM loads at $0800, over the
     # results page, from its second sector on: fix round 1's I1), and on an 8K machine the
     # summary's piece's first (the masks through ownram's save and put back)
     'diskerrmem': ('disktest', 'diag-disk-fast.atr', XL3 + ['--diskerr', '@MEM+4:1'],
-                   BOOT[:-1] + [('S6', '##menu#', DIGIT['9'], 60), ('S17', 'DISK ERROR', 'on', 60)]),
+                   BOOT[:-1] + [('S6', '#menu##', DIGIT['9'], 60), ('S17', 'DISK ERROR', 'on', 60)]),
     'diskerr8': ('disktest', 'diag-disk-fast.atr',
                  ['--ram', '0x2000', '--osrom', '@0E86D61D', '--diskerr', '@SUM8:1'],
                  [('S1', 'SKIP', None), ('S17', 'DISK ERROR', 'on', 60), ('S2', 'RESULT:', None, 60)]),
@@ -396,13 +396,13 @@ WORN = {'stick1': (('--joy', 'DOWN:0:999', '--joybounce', '1:4'), 's2')}
 HELDWALKS = {'deadtest': 'dpass', 'carttest': '32k', 'disktest': 'disk'}    # each format's
 OUTS = {'deadtest': ('diag-cart-8mbit.car', NOPICK, 420),       # 3w-out-*: image, options, by
         'carttest': ('diag-16k-02-system.cas', [], 300), 'disktest': ('diag-disk-fast.atr', [], 360)}
-FINAL = '##results#'                            # the results page's title bar
-MENU = '##menu#'                                # the menu's
+FINAL = '#results##'                            # the results page's title bar
+MENU = '#menu##'                                # the menu's
 NORAM = 150                                     # 3w-out-*-noram: the loop watched that long, s
 # a chip out: its tests' lines on the suite's menu, not run (system/common.asm's putnr, its
 # state at column 20; ntpart's parts: tests 2 and 5 POKEY's, 3 GTIA's port, 4 the PIA)
-NTMENU = {'pokey': (r'2 KEYBOARD +NOT TESTED \(POKEY\)', r'5 PADDLES +NOT TESTED \(POKEY\)'),
-          'gtia': (r'3 CONSOLE KEYS +NOT TESTED \(GTIA\)',), 'pia': (r'4 JOYSTICKS +NOT TESTED \(PIA\)',)}
+NTMENU = {'pokey': (r'2 KEYBOARD +NOT TESTED', r'5 PADDLES +NOT TESTED'),
+          'gtia': (r'3 CONSOLE KEYS +NOT TESTED',), 'pia': (r'4 JOYSTICKS +NOT TESTED',)}
 # ... with no picture (ANTIC out: no menu), MRUN's bits (BSS $F0, a test's bit set by tend,
 # never by NOT TESTED's tendnr): the same tests, and test 7 (NO PICTURE)
 NTRUN = {'pokey': 0x12, 'gtia': 0x04, 'pia': 0x08, 'antic': 0x40}
@@ -720,7 +720,7 @@ def checks(suite):
                     if not nothing and eff[0] == 'then':
                         on += ['--on', '~' + eff[1], '-']
                     if again:
-                        on += ['--on', f'~!{marker}@1.5', '-', '--on', '~' + ('#diag-' if eff == 'again' else eff[1]), '-']
+                        on += ['--on', f'~!{marker}@1.5', '-', '--on', '~' + ('####' if eff == 'again' else eff[1]), '-']
                     said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * over
                             + labels[i + 1:end + 1]
                             + [f'{eff[1]!r}'] * (not nothing and eff[0] == 'then')
@@ -883,7 +883,7 @@ def status(suite):
     3w-start-<image>[-gtiaout[-xl]] (the tapes with the cartridge's, the disks with theirs)."""
     C, F = {}, FN[suite]
     if suite == 'deadtest':
-        steps = [('D2', 'DEAD TEST -- PASS', 'on'), ('S1', '##ram#test#', None), ('S2', '##summary#', 'tones', 90)]
+        steps = [('D2', 'DEAD TEST -- PASS', 'on'), ('S1', '#ram#test##', None), ('S2', '#summary##', 'tones', 90)]
         for g, (held, out, way, other, instat, inok, row) in HANDOFF.items():
             taps = [x for w in (way, other) for x in ('--on', cond(steps, 2, True), act('S2', 'tones', w))]
             C[f'3w-handoff-{g}'] = (
@@ -893,7 +893,7 @@ def status(suite):
         # ruling T2b-3: the go-on press still down as the suite starts (held 1.0 s: the hand-over
         # is at the press, the suite's sample 0.86 s on) is waited out, up to 2 s, before the
         # sample: its group stays trusted, nothing is held
-        lean = [('D2', 'DEAD TEST -- PASS', 'on'), ('S1', '##ram#test#', None), ('S2', '##summary#', None, 90)]
+        lean = [('D2', 'DEAD TEST -- PASS', 'on'), ('S1', '#ram#test##', None), ('S2', '#summary##', None, 90)]
         for g, a in (('key', 'KB:21:1.0'), ('con', 'CON:START:1.0')):
             C[f'3w-handoff-lean-{g}'] = (
                 'diag-cart-8mbit.car',
@@ -911,8 +911,8 @@ def status(suite):
         # image lay over the page: tape2's backcart) the boot starts from the byte its loader
         # kept in low RAM (hw.asm's INSTKP: Task 6). A good machine: every group trusted both
         # times, the walk to its end
-        for name, key, more in (('again', 'cart', [('S6', '##menu#', DIGIT['0']), ('S1', '##ram#test#', None),
-                                                   ('S2', '##summary#', None, 90)]), ('memback', 'cart9', [])):
+        for name, key, more in (('again', 'cart', [('S6', '#menu##', DIGIT['0']), ('S1', '#ram#test##', None),
+                                                   ('S2', '#summary##', None, 90)]), ('memback', 'cart9', [])):
             _, image, args, steps = WALKS[key]
             steps = steps[:-1] + more if more else steps
             n = len(steps) - 1
@@ -941,7 +941,7 @@ def status(suite):
         # status: stick 1 held at the start is still dropped after the test again (the walk to
         # its end: a key ends it after its pass, R at its summary, the test up again)
         _, image, args, steps = WALKS['16kmem']
-        steps = steps[:1] + [('S3', '##summary#', 'retest', 90), ('S16', 'END AFTER PASS', None)]
+        steps = steps[:1] + [('S3', '#summary##', 'retest', 90), ('S16', 'END AFTER PASS', None)]
         C['3w-start-16kmem-retest'] = (
             image, merged(args + ['--joy', 'DOWN:0:999', '--bss', membss()] + PEEK + walked(steps, 2, ())
                           + ['--on', cond(steps, 2, False), '-', '--onend', '3']),
@@ -1005,7 +1005,7 @@ def parts(suite):
 
 def _suite(t1, chips, loop, screens, events, out):
     """The dead test's chip-out misses: the hand-over, then the suite. With a picture (ANTIC
-    and GTIA there) its menu, and on it each test whose part is out NOT TESTED (PART)
+    and GTIA there) its menu, and on it each test whose part is out NOT TESTED
     (NTMENU: the suite runs what it can, Task 18's rule); with none (DISPOK 0: no menu, its
     tests in order, system/common.asm's trun) _nopic: the results page reached, every
     present part's tests run, none of an out one's (the plan's Task 3: its readers take the
@@ -1103,7 +1103,7 @@ def _lost(t0, summary, inok, screens, events, out):
         return ['the RAM summary never came']
     at = min(screens.items(), key=lambda kv: abs(kv[0] - on[0] - 5), default=(0, ''))[1]
     got = _peek(out, 0xCE)
-    return ([f'the summary gone 5 s after it came ({on[0]:g} s): a press by the bus'] * ('##summary#' not in at)
+    return ([f'the summary gone 5 s after it came ({on[0]:g} s): a press by the bus'] * ('#summary##' not in at)
             + [f'INOK ${got[9]:02X} at the end, not ${inok:02X}' if len(got) > 9 else 'no peek of BSS $CE-$D7']
             * (len(got) < 10 or got[9] != inok))
 
@@ -1226,7 +1226,7 @@ def dead(suite):
     peek = ['--bss', '0x0800'] + PEEK
     C = {
         '3w-lost-pia': (image, merged(NOPICK + BUS800 + ['--nopiaat', '10', '--kb', '21:13:0.5'] + peek
-                                      + ['--on', '~##summary#', '-', '--onend', '5.3']),
+                                      + ['--on', '~#summary##', '-', '--onend', '5.3']),
                         [(F, 130, functools.partial(_lost, 13, True, 0x03))]),
         '3w-lost-gtia': (image, merged(NOPICK + BUS800 + ['--nogtiaat', '10', '--joy', 'RIGHT:13:0.5']),
                          [(F, 15, functools.partial(_lost, 13, False, None))]),
@@ -1334,8 +1334,8 @@ def _midcode(screens, events, out):
         return [f'the walk stopped after {len(on)} of its 2 presses']
     at = lambda t: min(screens.items(), key=lambda kv: abs(kv[0] - t), default=(0, ''))[1]
     T = on[-1]
-    return [f'the tap at {T:g} s: the summary not up'] * ('##summary#' not in at(T)) + \
-        [f'the tap at {T:g} s: the summary still up 3 s on (the tap inside the code lost)'] * ('##summary#' in at(T + 3))
+    return [f'the tap at {T:g} s: the summary not up'] * ('#summary##' not in at(T)) + \
+        [f'the tap at {T:g} s: the summary still up 3 s on (the tap inside the code lost)'] * ('#summary##' in at(T + 3))
 
 
 def midcode(suite):
@@ -1347,8 +1347,8 @@ def midcode(suite):
     if suite != 'carttest':
         return {}
     _, image, args, steps = WALKS['32k']
-    return {f'3w-midcode-{w}': (image, merged(args + ['--stuck', '3:5:0', '--on', '~##ram#test#', '-',
-                                                      '--on', '~##summary#@2.5', act('S2', 'on', w), '--onend', '3.5']),
+    return {f'3w-midcode-{w}': (image, merged(args + ['--stuck', '3:5:0', '--on', '~#ram#test##', '-',
+                                                      '--on', '~#summary##@2.5', act('S2', 'on', w), '--onend', '3.5']),
                                 [(FN[suite], 120, _midcode)])
             for w in ('key', 's1')}
 

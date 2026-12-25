@@ -69,6 +69,7 @@ ARB	= AR_UP
 	.endif
 	.ifdef PART2
 PARTS	= 1
+NOFONT	= 1			; (display.asm: no test 1 after this one)
 S2B	= 1			; (report.asm: its summary's four functions)
 	.endif
 	.ifdef ONE16		; a one-load image: its later parts use this
@@ -527,14 +528,10 @@ ramscreen jsr scr_on
 	lda #<s_hram
 	ldy #>s_hram
 	jsr header
-	lda #2
-	jsr machinfo
 	.ifdef SKIPKEY
 	PRINT 23, 0, s_skip
 	.endif
-	jsr held		; (the cartridge's: after the font)
-	lda #3
-	jmp chinfo
+	jmp held		; (the cartridge's: after the font)
 	.ifndef ROM
 	icl 'held.asm'
 	.endif

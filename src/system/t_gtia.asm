@@ -14,7 +14,7 @@
 ;     written again at their new heights every frame.
 ;   item 2 (page 2, t_gtia2.asm): the display modes look wrong.
 ; The video standard is shown. Without a picture there is nothing to judge:
-; the test is skipped (the cartridge: NOT TESTED (NO PICTURE), ntchk, the
+; the test is skipped (the cartridge: NOT TESTED, ntchk, the
 ; flow-first plan's Task 18; before, a PASS). On the cartridge with no
 ; input left to answer (NOIN), each question goes unanswered after 256
 ; frames (gans: 3): the sprites and the modes off, then out with no result
@@ -37,7 +37,7 @@ t_gtia	lda #7
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage
-	jsr ntchk		; no picture: NOT TESTED (NO PICTURE)
+	jsr ntchk		; no picture: NOT TESTED
 	PRINT 4, 0, s_glum
 	PRINT 8, 0, s_ghue
 	PRINT 23, 0, s_gq

@@ -251,7 +251,7 @@ CHECKS = {
     # 16K and up: the one-part RAM test, its summary goes on by itself (the
     # third code), to the menu's piece and the ROM test
     'ram16': (real_disk, ['--xl', '--key', '12'],
-              [(30, '|SPACE/START/]=GO ON OR WAIT 3 CODES'), (30, '#diag-disk#'),
+              [(30, '|SPACE/START/]=GO ON OR WAIT 3 CODES'), (30, '#summary##'),
                (75, '#1#roms#')]),
     # power-on: RAM, the menu's piece, the ROM test's piece (the simulator's
     # made-up ROMs fail it), and back to the menu with its result
@@ -296,19 +296,19 @@ CHECKS = {
                        [(92, '|SPACE/START/]=RUN'), inok(96, 0x0D)]),
     # Task RM (Mike, 2026-12-23: carttest.py's rm-*, found-*-final): the PIA
     # bad from power-on (A0 at 0) on an XL/XE: the RAM summary (from 19 s) the
-    # RAM's alone, a good machine's; the PIA on a line of its own, CHIPS, on the
+    # RAM's alone, bank 4 NOT CHECKED, never red; the PIA on a line of its own, BAD CHIPS, on the
     # menu's row 15 (START at 26 s and 50 s) and the results' row 12 (8 at 62 s:
     # the final red), line 0 on both the RAM's PASS; and the long memory test
     # from the menu (SPACE at 76 s, 9 at 86 s; SPACE at 110 s ends it after its
-    # first pass) the same: green, ALL PASSED. fe1e394: RAM PASSED  PIA BAD in
+    # first pass) green, ALL PASSED. fe1e394: RAM PASSED  PIA BAD in
     # both summaries, red, FAIL and PIA BAD on line 0
     'rm-pia': (real_disk, XL3 + ['--piaa0', '0', '--con', 'START:26,START:50',
                                  '--kb', '35:62:0.3,21:76:0.3,30:86:0.3,21:110:0.3'],
-               [(26, 'ALL PASSED'), (26, 'FAILURES: 0'), (20, 26, 'COLBK $C8'), (60, '!COLBK $34'),
-                (52, 60, ' 0 RAM              PASS'), (52, 60, '15|CHIPS             PIA BAD'),
-                (68, 76, '0 RAM, BANKS      PASS'), (68, 76, '12|CHIPS             PIA BAD'),
-                (68, 76, 'COLBK $34'), (98, 140, 'FOUND: ? (PIA BAD)'), (128, 140, 'ALL PASSED'),
-                (128, 140, 'COLBK $C8'), (98, 140, '!COLBK $34'), (140, '!RAM PASSED')]),
+               [(26, 'RAM PASSED  BANK 4 NOT CHECKED'), (26, 'FAILURES: 0'), (20, 26, '!COLBK $34'), (60, '!COLBK $34'),
+                (52, 60, ' 0 RAM              PASS'), (52, 60, '15|BAD CHIPS         PIA'),
+                (68, 76, '0 RAM, BANKS      PASS'), (68, 76, '12|BAD CHIPS         PIA'),
+                (68, 76, 'COLBK $34'), (98, 140, '#xl/xe#'), (128, 140, 'ALL PASSED'),
+                (128, 140, 'COLBK $C8'), (98, 140, '!COLBK $34')]),
     # 8K: test 6 without the "hello" recording (it needs 16K)
     'hello8k': (real_disk, ['--ram', '0x2000', '--auto', '--walk', '6'],
                 [(300, 'TEST 6 PASS'), (300, '!HELLO 7 TIMES')]),
@@ -445,7 +445,7 @@ CHECKS = {
     # the summary, up from 38.2 s: the 40 s look) and passed; then the
     # menu, its line 0 PASS (from 62.5 s: the 64 s look)
     'xe': (real_disk, ['--xe', '--xejunk', '--auto'],
-           [(40, 'FOUND: XL/XE  RAM 128K'), (40, '7 BANK 4 $C000-$FFFF      PASS'),
+           [(40, '#xl/xe#'), (40, '7 BANK 4 $C000-$FFFF      PASS'),
             (40, '8 130XE BANKS 5-8         PASS'), (40, 'ALL PASSED'),
             (64, ' 0 RAM              PASS'), (64, '|SPACE/START/]=RUN')]),
     # a stuck bit in an extended bank (--stuck xN: bank N + 5): line 8
@@ -518,7 +518,7 @@ CHECKS = {
     # carried in; test 3 in a piece of its own, CONSOLE: INPUT had no room
     # for both). GTIA out from power-on on an XL/XE: the RAM summary goes on
     # (by 22 s), test 1's result (by 40 s), then 3 (a key every 10 s from 45
-    # s: test 1's result, the menu, test 3): TEST 3 NOT TESTED (GTIA), never
+    # s: test 1's result, the menu, test 3): TEST 3 NOT TESTED, never
     # PASS (before: the $FF bus read as no key seen, test 3 waited, a fail at
     # best). Not the 400/800: its bus reads the console keys held, and the
     # ROM piece (no room for INOK's reads: build.py's input_report) then
