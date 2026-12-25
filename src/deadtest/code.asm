@@ -5,7 +5,8 @@
 ; tools/mksignals.py's codeseq): the suite's own pitches and lengths, nothing written here.
 ;
 ; Time is the CPU's own count, no timer, no frame and no line sync, so it plays the same with
-; POKEY, GTIA or ANTIC out, on what is left. The screen is off all through, as for the words:
+; POKEY, GTIA or ANTIC out, on what is left. The screen is off all through, as for the words
+; (cd_go: whoever starts it, and at each note again):
 ; ANTIC then takes 9 cycles of a line's 114 (its refresh), and HALF counts the other 105. With
 ; no ANTIC at all nothing is taken: a code is 8% short and its speaker's pitch that much
 ; high. POKEY's pitch is POKEY's own.
@@ -16,9 +17,10 @@
 ; cs_wh), where Y is its place itself, from $90 on. After each note: with a store the page's
 ; bank, PA_NOTE, which looks at the keys and comes back with A and Y as they were (S is the
 ; page's, the code in it); with none on here, bank 1's code, the only one such a round has.
-; At the end PA_CODE, or bank 1's row for its words (RA_SAY). Uses A, X, Y; S is never touched;
-; START, SELECT, OPTION and the sticks are looked at every period of a note and every 8 ms of
-; quiet (NOTEK).
+; At the end PA_CODE, or bank 1's row for its words (RA_SAY). A store that is gone when it is
+; asked for (S under $80: the page's code, not a row's $80 | r): the next round. Uses A, X, Y;
+; S is never written; START, SELECT, OPTION and the sticks are looked at every period of a note
+; and every 8 ms of quiet (NOTEK).
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'
 	icl '../../build/rows.asm'	; (ROW_B1, RC_BAD)
@@ -58,7 +60,7 @@ ct_p	lda #8
 	lda #0
 	sta CONSOL
 	NOTEK
-	CWAIT HALF/:1-38,7
+	CWAIT HALF/:1-33,7
 	dex
 	bne ct_p
 .endm
@@ -91,7 +93,9 @@ cn_p	= [:5*256*:4+7850]/15700
 cn_x
 .endm
 
-cd_go	cpy #$90		; from $90 on Y is the place in the string that ends the code
+cd_go	ldx #0			; the screen off: the CPU's count is the clock
+	stx DMACTL
+	cpy #$90		; from $90 on Y is the place in the string that ends the code
 	bcs cd_w
 	tax			; before it, in the code's own start, 16 bytes a code
 	tya
@@ -128,15 +132,21 @@ cd_q	lda #AUD_OFF
 	txa
 	beq cd_nx
 cq_1	NOTEK
-	CWAIT QUIET-32,24
+	CWAIT QUIET-27,24
 	dex
 	bne cq_1
 cd_nx	iny
 	TOPAGE PA_NOTE		; (a store: its page looks at the keys, and comes back here)
+	tsx
+	bpl cd_r		; (the page's code, and its store is gone)
 	lda #CD_B1		; none: the code is bank 1's
 	jmp cd_go
 
 cd_x	TOPAGE PA_CODE		; over: the page's phrases; with no store bank 1's row's words
+	tsx
+	bmi *+7
+cd_r	ldx #DEADBK
+	jmp XBANK
 	ldx #ROWB+ROW_B1
 	lda #RA_SAY
 	jmp XBANK

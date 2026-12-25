@@ -48,7 +48,7 @@ SP	= $F0			; (none)
 ; RLOOK: a look at the keys, LK cycles of a turn: in store 1 (NOTEK); while there is none yet
 ; (NOTED); none with bank 1 bad, where it would write into the bank under test.
 	.if STORE=0
-LK	= 27
+LK	= 22
 	.elseif FIND
 LK	= 18
 	.else
@@ -56,7 +56,7 @@ LK	= 0
 	.endif
 .macro RLOOK
 	.if STORE=0
-	NOTEK
+	NOTEK 1
 	.elseif FIND
 	NOTED
 	.endif

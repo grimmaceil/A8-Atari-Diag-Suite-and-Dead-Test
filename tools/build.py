@@ -703,7 +703,7 @@ def font_report(pre, memlab, kbbk, syscbk):
 # counts for (the pages start at $A000 + W_CODEMIN or later: wbank_asm).
 # word_layout packs by these; the bank's own check (wordbank.asm) and
 # mkcar.py's stop a bank that came out longer.
-W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 26, 15, 10, 318, 74, 256
+W_FIXED, W_ENTRY, W_START, W_LOOP, W_END, W_CODEMIN = 26, 15, 10, 366, 98, 256
 W_HOLD = 0xF0                   # a hold in a word's bytes (speak.asm's WHOLD)
 WORDDIR = ROOT / 'src' / 'deadtest' / 'words'
 
@@ -878,10 +878,10 @@ def build_dead(fast, deadbk):
         mads('deadtest', 'page.asm', BUILD / f"dead{syms['PAGEBK'] + s}", {"STORE": s, "DEADBK": deadbk, "HOLDN": 110, "HOLDP": 80})
         outs.append(BUILD / f"dead{syms['PAGEBK'] + s}.bin")
     print(f"the page's banks ({syms['PAGEBK']}-{syms['PAGEBK'] + PAGEN - 1}): {CODEMAX - outs[-1].stat().st_size} bytes free")
-    mads('deadtest', 'code.asm', BUILD / f"dead{syms['TONEBK']}", {})
+    mads('deadtest', 'code.asm', BUILD / f"dead{syms['TONEBK']}", {'DEADBK': deadbk})
     outs.append(BUILD / f"dead{syms['TONEBK']}.bin")
     print(f"the fault's code ({syms['TONEBK']}): {CODEMAX - outs[-1].stat().st_size} bytes free")
-    rot('deadtest', 'code.asm', 'dead-code', {})
+    rot('deadtest', 'code.asm', 'dead-code', {'DEADBK': deadbk})
     print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
           + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
                       zip([r['sym'] for r in mkrows.table()['rows']], room))

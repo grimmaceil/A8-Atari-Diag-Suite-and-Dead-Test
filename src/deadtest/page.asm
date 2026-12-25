@@ -7,9 +7,9 @@
 ; are many. Before the first phrase of a round with a fault, its code: the first bad row's
 ; beeps and flashes, once (code.asm's bank). Between two phrases the page shows again. SPACE,
 ; START or a stick's right goes on to the suite, at any moment of the round: one taken in the
-; tests acts when they are judged (NOTEK). T or SELECT, F or OPTION: the code again, and the
-; phrases after it from the first (the tones and the flash are one player's: both keys start
-; it); nothing on a good page, which has no code and no row 23. With no way on left the round
+; tests acts when they are judged (NOTEK). T, SELECT or a stick's down, F, OPTION or its up:
+; the code again, and the phrases after it from the first (the tones and the flash are one
+; player's: both start it); nothing on a good page, which has no code and no row 23. With no way on left the round
 ; goes on by itself, once over. Never with bank 1 (or page zero or the stack, in it) bad. Then
 ; the next round, from the chips up. What the round's course hangs on is in registers (Y the
 ; phrase, S a look's frames or the code), so a cell of the store that goes bad can't stop it.
@@ -64,8 +64,9 @@ LOOKS	= 16
 ; next round tells it. A way counts once it has been seen let go at 16 looks running, so one
 ; held or chattering never does; then a press noted since the page was made goes on, and one
 ; of before it (V_D: which way isn't known) once all the three it can be of count. The code's
-; keys the same way: SELECT or OPTION by the console keys' note, T or F by POKEY's latch. A
-; console key is let go before its code starts (ke_cd), so one press is one code.
+; keys the same way: SELECT or OPTION by the console keys' note, a stick's down or up by its
+; own, T or F by POKEY's latch. They are let go before the code starts (ke_cd), so one press is
+; one code.
 .macro KEYS
 	FIND1 B,ke_0
 	ldx #DEADBK
@@ -78,12 +79,14 @@ ke_0	lda CONSOL		; NOTEK's look, and the same one tells which are let go: at a s
 	sta B+SB_KC
 ke_c	lda PORTA
 	sta V_PA
-	and #8
-	bne ke_a
+	and #$0B
+	eor #$0B
+	beq ke_a
 	sta B+SB_K1
 ke_a	lda V_PA
-	bmi ke_b
-	lda #0
+	and #$B0
+	eor #$B0
+	beq ke_b
 	sta B+SB_K2
 ke_b
 	lda #0
@@ -110,12 +113,15 @@ ke_b
 	bne ke_1
 	ora V_ARM		; 16 looks: those let go all through count from now on
 	sta V_ARM
-	and #2			; the console keys again, after one held into its code: what that
-	beq ke_e		; hold noted is no press
+	eor V_TRY		; every way there is counts again, after one held into its code: what
+	and #$0E		; that hold noted is no press
+	bne ke_e
 	lda V_EAT
 	beq ke_e
 	lda #$FF
 	sta B+SB_KC
+	sta B+SB_K1
+	sta B+SB_K2
 	lda #0
 	sta V_EAT
 ke_e	lda #LOOKS
@@ -134,16 +140,35 @@ ke_1	lda V_ARM		; a key: POKEY's own latch (IRQST bit 6), on since the round's s
 	lda KBCODE
 	and #$3F
 	sta B+SB_KS
-ke_2	ldx V_CODE		; the code again, where the page has one: SELECT or OPTION alone, T or F
-	cpx #ROW_POKEY+1
+ke_2	ldx V_CODE		; the code again, where the page has one (and none while a hold is
+	cpx #ROW_POKEY+1	; waited out, V_EAT): SELECT or OPTION alone, a stick's down or up, T or F
 	bcs ke_s
+	lda V_EAT
+	bne ke_k
 	lda V_ARM
 	and #2
-	beq ke_k
+	beq ke_j
 	lda B+SB_KC
 	cmp #2
-	beq ke_cd
+	beq ke_t
 	cmp #4
+	bne ke_j
+ke_t	jmp ke_cd
+ke_j	lda V_ARM
+	and #4
+	beq ke_i
+	lda B+SB_K1
+	cmp #2
+	beq ke_cd
+	cmp #1
+	beq ke_cd
+ke_i	lda V_ARM
+	and #8
+	beq ke_k
+	lda B+SB_K2
+	cmp #$20
+	beq ke_cd
+	cmp #$10
 	beq ke_cd
 ke_k	lda V_ARM
 	lsr
@@ -170,11 +195,13 @@ ke_3	lda V_ARM		; a stick's right: stick 1's bit 3, stick 2's bit 7
 	and #4
 	beq ke_4
 	lda B+SB_K1
+	cmp #8
 	beq ke_go
 ke_4	lda V_ARM
 	and #8
 	beq ke_5
 	lda B+SB_K2
+	cmp #$80
 	beq ke_go
 ke_5	lda V_ARM		; SPACE
 	lsr
@@ -184,39 +211,50 @@ ke_5	lda V_ARM		; SPACE
 	bne ke_n1
 ke_go	jmp pg_on
 ke_n1	jmp ke_no
-; SELECT and OPTION let go first, 256 reads running (11 ms: a contact's bounce is over), so one
-; press is one code; one still down after a second counts no more until it is let go (V_ARM,
-; V_EAT). Then the notes go: the code's own looks would write a held key's again.
-ke_cd	lda V_TRY
-	and #2
-	beq kc_x
-	ldy #0
+; SELECT, OPTION and the sticks' down and up let go first, 256 reads running (14 ms: a contact's
+; bounce is over), so one press is one code; one still down after a second: the console keys
+; and the sticks count no more until all are let go (V_ARM, V_EAT), and what the hold noted is
+; dropped then. Then the notes go: the code's own looks would write a held key's again. A group
+; is read only where its chip answers (V_TRY).
+ke_cd	ldy #0
 kc_0	ldx #0
-kc_1	lda CONSOL
+kc_1	lda V_TRY
+	and #2
+	beq kc_2
+	lda CONSOL
 	and #6
 	eor #6
 	bne kc_h
-	.rept 30
+kc_2	lda V_TRY
+	and #4
+	beq kc_3
+	lda PORTA
+	and #$33
+	eor #$33
+	bne kc_h
+kc_3	.rept 20
 	nop
 	.endr
 	dex
 	bne kc_1
 	beq kc_x
-kc_h	.rept 12
+kc_h	.rept 12		; (4.5 ms)
 	nop
-	.endr			; (4.5 ms)
+	.endr
 	dex
 	bne kc_h
 	dey
 	bne kc_0
 	lda V_ARM
-	and #$FD
+	and #1
 	sta V_ARM
 	lda #1
 	sta V_EAT
 kc_x	lda #$FF
 	sta B+SB_KC
 	sta B+SB_KS
+	sta B+SB_K1
+	sta B+SB_K2
 	jmp pg_code
 ke_no
 .endm
@@ -534,7 +572,7 @@ ps_1	ora #$80
 	lda #RA_FROM
 	jmp XBANK
 
-; The code of the verdict's row, the screen off (code.asm: TONEBK, A the code, Y its count of
+; The code of the verdict's row (code.asm: TONEBK, which puts the screen off; A the code, Y its count of
 ; short beeps in the high four bits; S keeps the code for the looks between its notes, pg_word).
 ; The count: a chip's own; an OS chip's part (signals.txt's row 25: 1 an XL/XE's chip, its
 ; self-test too, 2 $D800, 3 $E000, 4 $F000); a RAM row's lowest bad bit + 1, none where every
@@ -542,8 +580,6 @@ ps_1	ora #$80
 pg_code	ldx V_CODE
 	cpx #ROW_POKEY+1
 	bcs pg_cx
-	lda #0
-	sta DMACTL
 	ldy pg_cm,x
 	bpl pc_1
 	ldy #0
@@ -576,8 +612,9 @@ pg_cx	ldy #0
 	ldy #ROW_SUPPLY
 	jmp pg_say
 
-; Y's phrase is over: the next, after a look: 1 s; the good round's, what is left of 15 s.
-pg_adv	lda #60
+; Y's phrase is over: the next, after a look: 2 s (Mike's page is to be read: PAL 2.4); the good
+; round's, what is left of 15 s.
+pg_adv	lda #120
 	cpy #ROW_POKEY
 	bcc pa_1
 	beq pa_x
@@ -647,7 +684,7 @@ st_m	dta $A9,$3C,$E6,$51	; SB_MK
 	.if [*-pg_ram<>36] .or [SB_DL<>SB_MK+4] .or [SB_V<>SB_MK+36]
 	.error "page.asm: the store's own bytes"
 	.endif
-pg_font	ins '../../build/dtfont.bin'
+pg_font	DFONT
 ROWNAMES = 1
 ROWVERD	= 1
 	icl '../../build/rows.asm'

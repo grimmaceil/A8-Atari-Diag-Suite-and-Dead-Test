@@ -460,7 +460,7 @@ Then the page goes out on the serial console, a line a row, once a round.
 **The words.** All good: "dead test pass" on the TV, then on the console speaker, then what is
 left of 15 s. Anything else: a look at the page (3 s), the fault's code, "check
 the power supply" where the faults are many, then every row in the page's order, pass or fail, the RAM's
-too, each on the TV and then on the speaker, the page up for 1 s between two. (ANTIC's DMA is off while a word
+too, each on the TV and then on the speaker, the page up for 2 s between two (Mike's page is to be read; a good round keeps its 15 s). (ANTIC's DMA is off while a word
 plays: it would make the samples come unevenly.) With POKEY out, on the speaker alone. Then the
 next round, from the chips up, so a fault that comes and goes is seen. Measured, 400/800 and XL/XE: all
 good 15.1 and 15.2 s (`--cycles`); one part bad, POKEY, 62 s on an XL/XE with its code's 13 s (the plain simulator's 60.5 and its
@@ -477,8 +477,8 @@ to name (NO RAM, UNSTABLE) no short at all (row 21). An OS row's short beeps are
   moves the console speaker at the note's pitch, half a period high and half low (`CTONE`); the border flashes
   (`redflash`) with each beep and is the fault's red between. No timer, no frame, no line sync: with POKEY out it
   plays on the speaker, with GTIA out on POKEY, with ANTIC out on both. The screen is off all through, as for the
-  words, so ANTIC takes its refresh alone, 9 cycles of a line's 114, and the waits count the other 105
-  (`HALF`, `QUIET`). Cycle by cycle (`op-code-b1-cycles`, `-b2-cycles`) a note's length and the speaker's pitch are
+  words (the bank itself puts it off, `cd_go`, whoever starts it), so ANTIC takes its refresh alone, 9 cycles of a line's 114, and the waits count the other 105
+  (`HALF`, `QUIET`). Cycle by cycle (`op-code-b1-cycles`, `-b2-cycles`, and with no store `-noram-cycles`, `-nostore-bit-cycles`) a note's length and the speaker's pitch are
   the file's own; with no ANTIC at all nothing is taken, and a code is 8% short and its speaker's pitch that much high.
 - **Nothing written by hand.** `mksignals.py`'s `codeseq` expands each code's row and makes the kinds of notes (an
   element with the quiet after it: a `CNOTE` line each, a block of code a kind: its pitch and length are
@@ -487,20 +487,27 @@ to name (NO RAM, UNSTABLE) no short at all (row 21). An OS row's short beeps are
   code (`CD_*`) and Y the count in its high four bits; Y's low four bits count the notes of the start, and from $90
   on Y is the place in the end's string. S is never touched.
 - **The keys in it.** After each note and its quiet the bank goes to the page's (`PA_NOTE`), whose `KEYS` looks
-  and comes back, the code in S: so a way on, or the code's own keys, act within a note (2.6 s at the most, the
-  closer and its quiet). Inside a note `NOTEK` notes them, every period, and every 8 ms of quiet.
-- **Again: T or SELECT, F or OPTION** (row 23). The player gives the tones and the flash together, so both
-  keys start the same thing: the code from its start, then the phrases from the first. A console key is let go
-  first (256 reads running, 11 ms), so one press is one code; one still down after a second counts no more
-  until it is let go, and what its hold noted is dropped then (`V_EAT`). T and F are POKEY's latch, as SPACE;
-  POKEY's row notes the key itself now (`SB_KS`: its code). A good page has no code: its keys do nothing, and row 23
-  is not on it (`rows.txt`, `[screens]`), nor while the tests run. No stick: row 23 names none.
+  and comes back, the code in S: so a way on, or the code's own keys, act within a note (2.3 s at the most, doom's
+  last note and its quiet). Inside a note `NOTEK` notes them, every period, and every 8 ms of quiet. A store that is
+  gone when the bank asks for it (S is the page's code, under $80) ends the round; with no store S is a row's $80 | r.
+- **Again: T, SELECT or a stick's down; F, OPTION or its up** (row 23, `T/SELECT/v=TONES  F/OPTION/^=FLASH`: a key, a
+  console key and a stick for each, as everywhere; the down arrow is the dead test's own character, `DFONT`). The
+  player gives the tones and the flash together, so both start the same thing: the code from its start, then the
+  phrases from the first. A console key or a stick is let go first (256 reads running, 14 ms), so one press is one
+  code; one still down after a second: the console keys and the sticks count no more until all are let go, and
+  what the hold noted is dropped then (`V_EAT`). T and F are POKEY's latch, as SPACE; POKEY's row notes the key
+  itself (`SB_KS`: its code). A good page has no code: its keys do nothing, and row 23 is not on it (`rows.txt`,
+  `[screens]`), nor while the tests run.
+- **In the dark** (a word, a note, a quiet) `NOTEK` notes the console keys where each store's cell would be, so a
+  SELECT or OPTION tap is kept with bank 1 bad too; T and F are POKEY's; a stick's note is in store 1 alone, so
+  with bank 1 bad a stick counts only while down at the page's look.
 - **No store.** Nothing remembers a row's fault, and no bank is good: the round's code is bank 1's, by its own row's
   result, between that row's look and its words (`row.asm`'s `rs_x`). While any row's line shows (row 23 is on the
-  screen then) T, F, SELECT or OPTION go back to bank 1's row: its test, its line, the code, its words, and on
+  screen then) T, F, SELECT, OPTION or a stick's down or up go back to bank 1's row: its test, its line, the code, its words, and on
   from there (`rs_k`). With nothing to keep a look in: a key is POKEY's latch, emptied as the look begins and read
-  only where IRQST reads as POKEY's own (bits 7, 5 and 4 high, eight reads); SELECT and OPTION count once neither was
-  down in the look's first 16 frames (S bit 7, the line's index being under 128). Not while a word plays.
+  only where IRQST reads as POKEY's own (bits 7, 5 and 4 high, eight reads); SELECT, OPTION and the sticks count once none was
+  down in the look's first 16 frames (S bit 7, the line's index being under 128: the one bit there is, so one of them
+  held stops the others for that look); the sticks only where PACTL reads the $3C a proved PIA was given. Not while a word plays.
 
 **On to the suite.** SPACE, START or a stick's right, at any moment of the round: one taken in the
 tests acts when they are over and the page is judged. Never with bank 1, page zero or the stack bad: row 22 then says `NO GO ON: BANK 1 BAD`
@@ -508,8 +515,8 @@ tests acts when they are over and the page is judged. Never with bank 1, page ze
 console keys by `P_GTIA`, the sticks with the PIA good), and only once it has been seen let go at
 16 looks running (0.27 s): a key held or chattering is never a press; one held from power-on and then let go is one.
 
-- **The console keys and the sticks' right** are looked at everywhere (`NOTEK`, `store.asm`: 27 cycles), 35 ms apart at most, and what was down is kept in store 1 (`SB_KC`: 1 START, 2
-  SELECT, 4 OPTION, as the last look with one down had them; `SB_K1`, `SB_K2`: 0 once down; $FF none. A look only writes, and each value is seven bits from $FF, so a bit of bank 1 that slips for a moment is no press)
+- **The console keys and the sticks** are looked at everywhere (`NOTEK`, `store.asm`: 22 cycles), 35 ms apart at most, and what was down is kept (`SB_KC`: 1 START, 2
+  SELECT, 4 OPTION, as the last look with one down had them, in each store's place; `SB_K1`, `SB_K2`, in store 1: 8 right, 2 down, 1 up, and stick 2's $80, $20, $10; $FF none. A look only writes, and each value is seven bits from $FF, so a bit of bank 1 that slips for a moment is no press)
   until it goes on: in every long loop of the rows' tests, after each byte of the serial page, each frame of a look (`KEYS`), and in a word at each page's
   and each hold's end (`speak.asm`).
 - **SPACE** (and T and F: the code) is POKEY's own latch (IRQST bit 6), on since the round's start; POKEY's row, which needs IRQEN, notes the key before and after it (`SB_KS`).
