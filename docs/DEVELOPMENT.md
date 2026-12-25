@@ -3292,17 +3292,20 @@ last comes back at phase 2, `ph_2`).
 - **The PIA** (`RT_PIA`): `P_PIAF`; a wrong read that is no select line's is
   NOT THERE where $D303 varies (8 of 16 pairs of reads or more) or reads $FF
   or $D3, a bus with nothing on it, else REGISTERS.
-- **The RAM** (`RT_ZP` to `RT_B3`: `ramrow.asm`, a bank of its own). Stage B's
+- **The RAM** (`RT_RAM`: `ramrow.asm`, a bank of its own). Stage B's
   patterns: byte x of page p gets x EOR p, all 160 pages rising, then its
   complement, falling; after each the row's own pages are read, each byte's
   wrong bits into S (`ORA r_id,X`: no RAM). Every read is paced to stage B's
-  time after its write (`PACE`), so what fades still shows. 0.73 s a row (screen off), the
-  same for each. One bank for each store the results can be in: that one never
+  time after its write (`PACE`), so what fades still shows. 0.73 s a row (screen
+  off), BANK 1 0.78 s. One bank for each store the results can be in: that one never
   writes nor reads the store's 2K ($0400, $4000, $8000). The fifth finds the
   store (`RFIND`): S = 0, 1, 2 for the first bank that passes, $80 for none;
   nothing calls it until Task 6.
-- **An empty bank** answers no write: $55 and $AA at one address, each read
-  twice (`EMPTY`). Bank 1 with nothing at $2000-$3FFF is OK 8K if banks 2 and 3
+- **An empty bank** is stage B's: all eight bits went wrong. $2000-$3FFF is
+  read by itself first; for the other banks one page is read against pass 1's
+  bytes (`EMPTY`). A bus with nothing on it, steady or noisy, gets every bit
+  wrong; RAM with an unsteady bit has seven right. Bank 1 with nothing at
+  $2000-$3FFF is OK 8K if banks 2 and 3
   are empty too, else NO RAM; bank 2 or 3 with every bit bad, empty, nothing
   above it and bank 1 there is NONE, else NO RAM.
 - **Bank 2 on an XL/XE** when it isn't OK: the PIA is asked again (`P_PIAF`);
@@ -3335,7 +3338,8 @@ last comes back at phase 2, `ph_2`).
   `op-line-index`, the engine over all 256 masks;
   `op-ram-{zp,stack,b1,b2,b3}-{bit,pair,none}`, `-8k`, `-16k`, `-32k`, `-hole`,
   each also `-xl` and `-nopia`: the RAM's rows on the page; `op-ram-mask`,
-  `-cell`, `-find`, `-store`, `-nopia`: `ramrow.asm`'s banks alone (py65);
+  `-cell`, `-find`, `-store`, `-nopia`, `-unsteady` (a bit wrong 1 read in 2,
+  10, 100), `-empty` (a bus with 0, 1, 2, 8 noisy bits): `ramrow.asm`'s banks alone (py65);
   `op-mach`, the machine told on every OS in `roms.txt`; `op-pia-there`;
   `op-{800,xl}-held*` (a key held from power-on: every word said);
   `op-rowkey-*` (a new press in each word, and between the passes);

@@ -6389,7 +6389,8 @@ def op_ram(k, r, *opt, nopia=False):
 def op_ram_at(k, at, what, nopia):
     sym, lo, hi = OPRAMAT[at]
     rng = f'{lo:X}-{hi:X}'
-    r, opt = {'bit': (8, ['--stuck', rng + ':4:1']), 'pair': (0x21, ['--stuck', rng + ':1:0', '--stuck', rng + ':6:1']),
+    r, opt = {'bit': (64, ['--stuck', rng + ':7:1']) if at == 'b3' else (8, ['--stuck', rng + ':4:1']),
+              'pair': (0x21, ['--stuck', rng + ':1:0', '--stuck', rng + ':6:1']),
               'none': ('NORAM', ['--hole', rng])}[what]
     res = {sym: 'NONE' if (at, what) == ('b3', 'none') else r}
     if at in ('zp', 'stack', 'b1'):
@@ -6459,16 +6460,16 @@ def op_ram_mask(screens, events, out):
 
 
 def op_ram_cell(screens, events, out):
-    """Every byte of a row is read twice (page $3F's first, the 8K probe's, three times more),
-    at least 300,000 cycles (0.17 s: stage B's, ANTIC's share in it) after it was written,
-    over a test that writes every page; one bad cell at either end is found by its bit."""
+    """Every byte of a row is read twice, at least 300,000 cycles (0.17 s: stage B's, ANTIC's
+    share in it) after it was written, over a test that writes every page; one bad cell at
+    either end is found by its bit."""
     miss = []
     for i, (row, lo, hi) in enumerate(OPRAMAT.values()):
         r = RamRun(3).run(3 * i)
         if r.end != op_ram_end(i, 'OK', 3) or r.wrote != set(range(0xA0)):
             miss.append(f'{row}: {r.end}, {len(r.wrote)} pages written')
-        odd = [f'${a:04X}' for a in range(0xA000) if a != 0x3F00
-               and [c > 300000 for c in r.seen.get(a, [])] != [True] * 2 * (lo <= a < hi)]
+        odd = [f'${a:04X}' for a in range(0xA000)
+               if [c > 300000 for c in r.seen.get(a, [])] != [True] * 2 * (lo <= a < hi)]
         miss += [f'{row}: {len(odd)} bytes not read twice, late enough: {odd[:3]}'] * bool(odd)
         print(f'{row}: {r.mpu.processorCycles / 1789772:.2f} s')
         for bad, bit in ((lo, 6), (hi - 1, 0)):
@@ -6503,6 +6504,38 @@ def op_ram_store(screens, events, out):
     return miss
 
 
+# An unsteady bit (D4 reads wrong 1 time in 2, 10, 100) in each half of bank 1 and in banks 2
+# and 3, on each size that has it; and good machines with 0, 1, 2 and 8 noisy bits on the
+# empty bus (the others hold the address's high byte): (RAM, noise, from, to, the chance).
+OPUNSTEADY = [(ram, 0, lo, hi, p) for ram in (0x4000, 0x8000, 0xA000) for lo, hi in
+              ((0, 0x2000), (0x2000, 0x4000), (0x4000, 0x8000), (0x8000, 0xA000)) if hi <= ram for p in (.5, .1, .01)]
+OPEMPTY = [(ram, noise, 0, 0, 0) for ram in (0x2000, 0x4000, 0x8000, 0xA000) for noise in (0, 8, 0x24, 0xFF)]
+
+
+def op_ram_bus(case, seed):
+    """RamRun's fault for a case of OPUNSTEADY or OPEMPTY."""
+    ram, noise, lo, hi, p = case
+    rnd = random.Random(seed)
+    return lambda a, v: v ^ (rnd.randrange(256) & noise if a >= ram else 8 * (lo <= a < hi and rnd.random() < p))
+
+
+def op_ram_cases(cases, screens, events, out):
+    """The bank rows and RFIND over each case: the unsteady bit by its number in its own bank, a
+    bank that isn't fitted NONE (bank 1's upper half: 8K), and never a bad bank for the results."""
+    miss = []
+    for seed, case in enumerate(cases * 2):
+        ram, noise, lo, hi, p = case
+        bad = lo >> 14 if p else None
+        for i, b in enumerate(('B1', 'B2', 'B3')):
+            want = 'NONE' if ram <= i << 14 else '8' if i == bad else '8K' if ram < 0x4000 else 'OK'
+            got = RamRun(3, ram, op_ram_bus(case, seed)).run(6 + 3 * i).end
+            miss += [f'{case} seed {seed} {b}: {got}, not {want}'] * (got != op_ram_end(2 + i, want, 3))
+        got = RamRun(4, ram, op_ram_bus(case, seed)).run(6).end[3]
+        want = 0 if bad != 0 else 1 if ram > 0x4000 else 0x80
+        miss += [f'{case} seed {seed} RFIND: S ${got:02X}, not ${want:02X}'] * (got != want)
+    return miss
+
+
 def op_ram_nopia(screens, events, out):
     """The PIA is asked by bank 2's judge alone, on an XL/XE, when the bank isn't OK."""
     miss = []
@@ -6519,7 +6552,8 @@ def op_ram_nopia(screens, events, out):
 
 
 CHECKS.update({f'op-ram-{n}': (None, [], [('fn', 0, f)]) for n, f in (
-    ('mask', op_ram_mask), ('cell', op_ram_cell), ('find', op_ram_find), ('store', op_ram_store), ('nopia', op_ram_nopia))})
+    ('mask', op_ram_mask), ('cell', op_ram_cell), ('find', op_ram_find), ('store', op_ram_store), ('nopia', op_ram_nopia),
+    ('unsteady', functools.partial(op_ram_cases, OPUNSTEADY)), ('empty', functools.partial(op_ram_cases, OPEMPTY)))})
 # (An 8K machine: bank 1 good as far as it goes, nothing above; RAM above a hole there: a fault.)
 CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *opt, nopia=np)
                for n, ks, r, opt in (
@@ -6528,6 +6562,10 @@ CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *
                    ('32k', ('800', 'xl'), {'B3': 'NONE'}, ['--ram', '0x8000']),
                    ('hole', ('800', 'xl'), {'B1': 'NORAM'}, ['--hole', '2000-4000']))
                for k in ks for np in (False, True)})
+# (The empty bus steady, and with one and two noisy bits.)
+CHECKS.update({'op-ram-8k-bus0': op_ram('800', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, '--ram', '0x2000', '--floatnoise', '0'),
+               'op-ram-16k-bus1': op_ram('800', {'B2': 'NONE', 'B3': 'NONE'}, '--ram', '0x4000', '--floatnoise', '8'),
+               'op-ram-32k-bus2': op_ram('800', {'B3': 'NONE'}, '--ram', '0x8000', '--floatnoise', '24')})
 CHECKS.update({f"op-ram-{at}-{what}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram_at(k, at, what, np)
                for at in OPRAMAT for what in ('bit', 'pair', 'none') for k in OPM for np in (False, True)})
 # The rows, then the way on: a key in the RAM test's results reaches the suite.
@@ -9476,7 +9514,7 @@ def static_bus():
             if addr == 0xE000:
                 hw.romflaky = [(0xE000, 0xF000, 1, 0.5)]
             else:
-                hw.floatnoise = True
+                hw.floatnoise = 0xFF
             hw.seed(seed)
             seq[opt, seed] = [hw[addr] for _ in range(64)]
         r = random.Random(n0)

@@ -47,10 +47,11 @@ Cartridges and the empty bus:
                            while ANTIC's DMA is on (DMACTL nonzero: the last
                            byte it fetched, a blank screen's), its high byte
                            while it is off
-  --floatnoise             an address below $C000 with no RAM and no ROM (above
+  --floatnoise [MASK]      an address below $C000 with no RAM and no ROM (above
                            --ram: a 16K machine's $4000-$BFFF) reads a random
                            byte each read, not the address's high byte: an
-                           empty bus that isn't steady
+                           empty bus that isn't steady; with MASK (24: hex) those
+                           bits alone are random
   --hole LO-HI             no RAM there (a pulled board): reads float, writes
                            are lost; more than one --hole may be given
   --nochip D800|E000       a 400/800 OS chip pulled: its range reads as an
@@ -872,7 +873,7 @@ class Atari:
         self.ramc000 = False     # --ramc000: a 400/800 with RAM at $C000-$CFFF
         self.slot = False        # --slot: --basic is a cartridge in the slot (XL/XE too)
         self.dmabus = False      # --dmabus: $A000-$BFFF's empty bus reads $00 with DMA on
-        self.floatnoise = False  # --floatnoise: the empty bus below $C000 reads anything
+        self.floatnoise = 0      # --floatnoise: the empty bus below $C000 reads anything
         self.floatrand = random.Random(11)
         self.randomrand = None   # --cycles: RANDOM's own generator, seeded (main); None: Python's
                                  # global one, as a plain run has always read RANDOM
@@ -1553,7 +1554,8 @@ class Atari:
             if self.dmabus and a >= 0xA000 and self.regs.get(0xD400, 0):
                 return 0x00      # --dmabus: ANTIC's last fetch, with its DMA on
             if self.floatnoise:
-                return self.floatrand.randrange(256)   # --floatnoise: not steady
+                return (self.floatrand.randrange(256) & self.floatnoise   # --floatnoise: not steady
+                        | a >> 8 & ~self.floatnoise)
             return a >> 8        # floating bus
         x = self._ext(a)
         if x is not None:
@@ -2704,8 +2706,8 @@ def _main():
                     help="the PIA at power-on (a .car only): core, the fault core's reset (port "
                     "B's latch and DDRB $FF); real, a 6520's (every register 0: port B's pins "
                     "the pull-ups, a 1 written to DDRB drives its pin low)")
-    ap.add_argument('--floatnoise', action='store_true',
-                    help='no RAM and no ROM below $C000 reads a random byte each read')
+    ap.add_argument('--floatnoise', nargs='?', const=0xFF, default=0, metavar='MASK', type=lambda s: int(s, 16),
+                    help='no RAM and no ROM below $C000 reads a random byte each read (MASK: those bits alone, hex)')
     ap.add_argument('--ramc000', action='store_true',
                     help='400/800: RAM at $C000-$CFFF (a 64K upgrade)')
     ap.add_argument('--hole', action='append', default=[],

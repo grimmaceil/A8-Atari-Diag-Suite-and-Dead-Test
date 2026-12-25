@@ -594,27 +594,12 @@ se_x	ldx #0
 os_z
 .endm
 
-; RT_ZP to RT_B3: the RAM's rows: ramrow.asm's banks, which come back with the line's
-; index to the part that has it. (RAMBK+3: no store.)
-.macro RAMROW
+; RT_RAM, the five RAM rows: ramrow.asm's banks, which come back with the line's index to
+; the part that has it. (RAMBK+3: no store.)
+.macro RT_RAM
 	ldy #3*[ROW-ROW_ZP]
 	ldx #RAMBK+3
 	jmp XBANK
-.endm
-.macro RT_ZP
-	RAMROW
-.endm
-.macro RT_STACK
-	RAMROW
-.endm
-.macro RT_B1
-	RAMROW
-.endm
-.macro RT_B2
-	RAMROW
-.endm
-.macro RT_B3
-	RAMROW
 .endm
 
 r_go

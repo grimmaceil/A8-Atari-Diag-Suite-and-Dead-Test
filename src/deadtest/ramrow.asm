@@ -17,7 +17,8 @@
 ; bank that has the row's line, A RA_LINE and Y the line's index (row.asm), S the store.
 ;   S   the bad bits so far
 ;   Y   the row while the pages are written; the byte while they are read
-;   V   set: nothing answers at $2000-$3FFF (BANK 1 leaves it out: an 8K machine?)
+;   V   set: nothing answers at $2000-$3FFF (BANK 1 leaves it out: an 8K machine?); in
+;       bank 2's and 3's judges, bank 3
 ;   A, X free: the value; the byte, and S on its way through A
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'
@@ -47,26 +48,6 @@ SOUT	= STORE
 	.else
 SOUT	= $80			; (no store: bit 7)
 	.endif
-
-; EMPTY address, to: to, if no RAM answers there: $55 and $AA written, each read twice:
-; the reads differ (a real 800's bus) or no bit follows the writes (a bus that holds
-; one). RAM with some bits dead follows with the others: it is there. Never an address
-; in a store. Uses A and X; A isn't 0 when it goes on.
-.macro EMPTY
-	lda #$55
-	sta :1
-	ldx :1
-	cpx :1
-	bne :2
-	lda #$AA
-	sta :1
-	lda :1
-	cmp :1
-	bne :2
-	txa
-	eor :1
-	beq :2
-.endm
 
 ; WROTE pass: every page is written: on to the row's own reading, 8 ms later: stage B's
 ; writes had ANTIC's share with them (1,100 cycles a frame), these don't. (V kept.)
@@ -111,17 +92,20 @@ wr_1	nop
 	.endr
 .endm
 
-; READS from, to, invert, row, next: a row's reading, paced (what is left of PACE beside
-; its pages' 11 cycles each), then on to next with Y the row.
+; READS from, to, invert, row, next, pace: a row's reading, paced (what is left of pace
+; beside its pages' 11 cycles each), then on to next with Y the row.
 .macro READS
 	ldy #0
-re_1	ldx #[PACE-11*[:2-:1]]/7
+re_1	ldx #[:6-11*[:2-:1]]/7
 	nop
 	dex
 	bne *-2
-	.if :4=RQ_B1
+	.if [:2-:1]=$40 .and :4=RQ_B1
 	READ 0,$20,:3
-	bvc *+5
+	bvc *+10
+	ldx #11*$20/5		; (left out: as long as reading it)
+	dex
+	bne *-1
 	jmp re_2
 	READ $20,$40,:3
 re_2
@@ -135,6 +119,23 @@ re_2
 	jmp :5
 .endm
 
+; EMPTY page, to: to, if no RAM answers there, by stage B's rule for a bank: all eight bits
+; went wrong. The page is read against pass 1's bytes, 256 of them, each bit 128 times 0
+; and 128 times 1: a bus with nothing on it, steady or with any bits noisy, gets every
+; bit wrong; RAM with an unsteady or a dead bit has seven right. Never a page in a
+; store. Uses A, X, Y and S; Z clear when it goes on.
+.macro EMPTY
+	ldx #0
+	txs
+	ldy #0
+em_1	READ :1,:1+1,$FF
+	iny
+	bne em_1
+	tsx
+	inx
+	beq :2
+.endm
+
 	opt h-f+
 	org $A000
 	jmp *			; $A000: never
@@ -145,12 +146,7 @@ rr_v	dta $40			; (BIT: V from bit 6)
 rr_go	ldx #0
 	txs
 	clv
-	EMPTY $3F00,rr_e
-	bne rr_0		; (always)
-rr_e	bit rr_v
-
-rr_0	ldx #0			; pass 0: x EOR p, rising
-rr_1	txa
+rr_1	txa			; pass 0: x EOR p, rising
 	.rept $A0
 	.if [.r<SP] .or [.r>=SP+8]
 	sta.w $100*.r,x
@@ -175,29 +171,40 @@ rr_3	txa
 	jmp rr_3
 	WROTE 1
 	.if FIND=0
-c0_zp	READS 0,1,0,RQ_ZP,rr_2
-c1_zp	READS 0,1,$FF,RQ_ZP,n1_zp
-c0_st	READS 1,2,0,RQ_STACK,rr_2
-c1_st	READS 1,2,$FF,RQ_STACK,n1_zp
+c0_zp	READS 0,1,0,RQ_ZP,rr_2,PACE
+c1_zp	READS 0,1,$FF,RQ_ZP,n1_zp,PACE
+c0_st	READS 1,2,0,RQ_STACK,rr_2,PACE
+c1_st	READS 1,2,$FF,RQ_STACK,n1_zp,PACE
 	.endif
-c0_b1	READS 0,$40,0,RQ_B1,rr_2
-c1_b1	READS 0,$40,$FF,RQ_B1,n1_b1
-c0_b2	READS $40,$80,0,RQ_B2,rr_2
-c1_b2	READS $40,$80,$FF,RQ_B2,n1_b2
-c0_b3	READS $80,$A0,0,RQ_B3,rr_2
-c1_b3	READS $80,$A0,$FF,RQ_B3,n1_b3
+; BANK 1's upper half by itself first: all eight bits wrong, nothing is there (stage B's
+; rule: an 8K machine, or a hole), and it is left out from here on. The lower half needs no
+; pace: it is read that much later.
+c0_b1	READS $20,$40,0,RQ_B1,c0_b1u,PACE
+c0_b1u	tsx
+	inx
+	bne c0_b1l
+	txs			; (X 0)
+	bit rr_v
+c0_b1l	READS 0,$20,0,RQ_B1,rr_2,11*$20+7
+c1_b1	READS 0,$40,$FF,RQ_B1,n1_b1,PACE
+c0_b2	READS $40,$80,0,RQ_B2,rr_2,PACE
+c1_b2	READS $40,$80,$FF,RQ_B2,n1_b2,PACE
+c0_b3	READS $80,$A0,0,RQ_B3,rr_2,PACE
+c1_b3	READS $80,$A0,$FF,RQ_B3,n1_b3,PACE
 
 ; The judges: S the row's bad bits. BANK 1 good with nothing at $2000-$3FFF: an 8K
 ; machine if banks 2 and 3 are empty too; RAM above a hole is a fault, NO RAM.
 n1_b1	bvc n1_zp
 	tsx
 	bne n1_zp
-	EMPTY $7F00,rj_1
-	bne rj_h		; (always)
-rj_1	EMPTY $9F00,rj_8
-rj_h	lda #$FF
+	EMPTY $7F,rj_1
+	bne rj_h1		; (always)
+rj_1	EMPTY $9F,rj_8
+rj_h1	ldy #RQ_B1
+	lda #$FF
 	jmp rr_f
-rj_8	lda #RX_B1_8K
+rj_8	ldy #RQ_B1
+	lda #RX_B1_8K
 	jmp rr_x
 	.if FIND
 n1_b2
@@ -258,15 +265,25 @@ n1_b2	tsx
 rj_2	tsx
 	inx
 	bne rj_m
-	EMPTY $7F00,rj_3
-	bne rj_m		; (always)
+	EMPTY $7F,rj_3
+	bne rj_h		; (always)
 n1_b3	tsx
 	inx
 	bne rj_m
-rj_3	EMPTY $9F00,rj_4
+	bit rr_v
+rj_3	EMPTY $9F,rj_4
+	bne rj_h		; (always)
 rj_m	jmp n1_zp
-rj_4	EMPTY $0F00,rj_m
+rj_4	EMPTY $0F,rj_h
 	lda #RX_B2_NONE
+	bne rj_y		; (always)
+rj_h	lda #$FF
+rj_y	ldy #RQ_B2
+	bvc *+4
+	ldy #RQ_B3
+	cmp #$FF
+	bne *+5
+	jmp rr_f
 	jmp rr_x
 rj_p	P_PIAF rj_2,rj_c,rj_c
 rj_c	lda #RX_B2_CANT

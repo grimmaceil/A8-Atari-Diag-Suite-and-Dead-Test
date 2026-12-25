@@ -34,7 +34,8 @@ where its includer asks, all lines 40 screen codes, none across a 4K boundary
               address's low byte and its page from r_lines'; rl_c its colour; rl_r its
               r. RLINE its line on the page, ROWOFF what
               row.asm's MACH says on the machine the row is not on ($FF: none),
-              ROWTEST the row's test (its crumb, then row.asm's RT_<row>). Part 0 has
+              ROWTEST the row's test (its crumb, then row.asm's RT_<row>,
+              a RAM row's RT_RAM). Part 0 has
               the phrases too: pw0, pw1 ...: column p by r is the phrase's word p
               (W_*, 0 the end; PWN columns). Everything is found by one index, as with
               no RAM there is no pointer. A number no result has reads 0s
@@ -285,7 +286,7 @@ def asm(t):
         crumb = kinds[sym] if kinds[sym] in ('PIA', 'RAM', 'ANTIC', 'GTIA', 'POKEY') else 'OS'
         out += [f'\t.if ROW=ROW_{sym}', f"RLINE\t= {r['line']}",
                 f"ROWOFF\t= {off[r['on'][0] if len(r['on']) == 1 else 'both']}",
-                '\t.macro ROWTEST', f'\tlda #CRUMB_{crumb}', '\tsta COLBK', f'\tRT_{sym}', '\t.endm']
+                '\t.macro ROWTEST', f'\tlda #CRUMB_{crumb}', '\tsta COLBK', f"\tRT_{'RAM' if len(parts) > 1 else sym}", '\t.endm']
         for p, lines in enumerate(parts):
             n = max(lines) + 1
             col = [t['colours']['BAD' if num >= BAD else {NONE: 'NONE', CANT: 'CANT'}.get(num, 'OK')]
