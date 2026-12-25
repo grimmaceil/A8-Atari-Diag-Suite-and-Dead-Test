@@ -497,21 +497,22 @@ tail):
 | 5-9 | the dead test (above) |
 | 10 | the suite's "hello" (`hellobk.asm`, `HELLOBK`: data, test 6 plays it) |
 | 11 | the console bank (`conbank.asm`, `CONBK`): a round's lines on the serial console |
-| 12-25 | the row banks (`row.asm`, `ROWB` + the row's number: [the page's rows](#the-pages-rows-rowasm)), the last test 1's own CRC32 check covers (`DEADCODE`) |
-| 26-48 | the rows' word banks (`WORDB`, `WORDN` of them: `wordbank.asm` with `ROWB`), the words the built rows say |
-| 49-76 | the show bank's word banks (`wordbank.asm`, `speak.asm`, `words/`): the 31 words it says, packed one after another, stored with holds (run lengths), pinned for the console speaker, 100,437 bytes in 406 pages (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
-| 77 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
-| 78 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
-| 79 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA) |
-| 80 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
-| 81 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 3,282 bytes free). No font, no display list: entered with the screen off |
-| 82 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it too |
-| 83-127 | free (45) |
+| 12-25 | the row banks (`row.asm`, `ROWB` + the row's number: [the page's rows](#the-pages-rows-rowasm)) |
+| 26 | the XL/XE's OS row's test (`xosbank.asm`, `XOSBK`); test 1's own CRC32 check ends here (`DEADCODE`) |
+| 27-49 | the rows' word banks (`WORDB`, `WORDN` of them: `wordbank.asm` with `ROWB`), the words the built rows say |
+| 50-77 | the show bank's word banks (`wordbank.asm`, `speak.asm`, `words/`): the 31 words it says, packed one after another, stored with holds (run lengths), pinned for the console speaker, 100,437 bytes in 406 pages (`RIDWN`; `RIDW_<name>` the bank a word starts in, `RIDWI_<name>` its entry there) |
+| 78 | the suite's test 2 bank (`system/main.asm` with `WANT_KB`, `KBBK`: D3's FX9; not a dead bank), with the chip probes (`CHIPIN`: `chipchk`, D3's FX5, `CHIPBK` = `KBBK`) and their font at $BC00: the first after the words |
+| 79 | the dead test's speaker bank (`spkbank.asm`, `SPKBK`: POKEY out's round) |
+| 80 | the bad-PIA round (`NOPIABK`: `main.asm` with `NOPIA`, the show bank's code reading no PIA) |
+| 81 | the bad-PIA round's speaker (`SPKNPBK`: `spkbank.asm` with `NOPIA`) |
+| 82 | the speaker's second bank (`spkbank2.asm`, `SPKBK2`: the speaker's round's end, and with POKEY out its words there first; each phrase's speaker's pass, `sw_go`, `sw_w`, with copies of the phrase tables, 3,282 bytes free). No font, no display list: entered with the screen off |
+| 83 | the suite's test 7 bank (`system/main.asm` with `WANT_GTIA`, `SYSCBK`; a system bank as 1 and 2, its font the copy in RAM; `mkcar.py`'s `--sysbank`). Test 1's own CRC32 check reads it too |
+| 84-127 | free (44) |
 
 The banks move whenever the banks before them
 change: every check reads their numbers from the build's labels
 (`build/ridbanks.asm`'s `RIDWB`, `RIDWN`, `ROWB`, `WORDB`, `CONBK`,
-`SPKBK`, `NOPIABK`, `SPKNPBK`; `deadtest.py`'s `deadbk()`, `chipbank()`,
+`XOSBK`, `SPKBK`, `NOPIABK`, `SPKNPBK`; `deadtest.py`'s `deadbk()`, `chipbank()`,
 `kbbank()`, `conbank()`), never from this table.
 
 **Stage B** uses no instruction that touches RAM, the stack or the OS ROM
@@ -3280,8 +3281,11 @@ last comes back at phase 2, `ph_2`).
   for each machine; each frame the CPU turns ANTIC to the result's line in the
   row above it and back in it.
 - **The machine** (`MACH`) is told from the OS's own bytes, with no PIA: bit 5
-  of the NMI vector's high byte, and for the four 400/800 OSes made for an
-  XL/XE the NOPs at $E6E7. Tried on every OS in `roms.txt`.
+  of the NMI vector's high byte (0: an XL/XE), and for a 400/800 OS made for an
+  XL/XE, which keeps that bit, the byte at $E6E7: bits 4 and 2-0 are 0 and 010, three times alike
+  ($EA a NOP, $02 port A), where the 400/800's writes port B ($8D, $01). Tried on
+  every OS dump there is, in `roms.txt` or not. Two 16K dumps, 537B7D48 and
+  FEFAF2C8, are a 400/800 set byte for byte from $D800 up, so they get its page.
 - **ANTIC bad: words alone,** but for ANTIC's own row, which has a list with
   its bad line in it that ANTIC runs by itself, with no colours, for about 3 s
   by the CPU's count: seen wherever ANTIC still draws. Each row asks for itself. "ANTIC out" is the
@@ -3292,21 +3296,34 @@ last comes back at phase 2, `ph_2`).
   or $D3, a bus with nothing on it, else REGISTERS.
 - **The OS chips** (`RT_OD8`, `RT_OE0`, `RT_OF0` on a 400/800; `RT_XOS`, one
   chip, on an XL/XE; `RT_SELF`, its $D000-$D7FF seen at $5000). One macro,
-  `OSREAD`, reads every byte twice and keeps two signatures: the CRC-8
-  (polynomial $07) and `OSSUM`, a sum that adds the even pages and EORs the
-  odd ones (with adding alone two of Atari's $F000 chips were one).
-  `ostab.asm` has both for every chip in `roms.txt` (`mkromid.py`). 0.06 s
-  for 2K, 0.12 s for 4K, 0.38 s for the XL/XE's 14K (NTSC, screen off). In
-  this order: every bit differs between the two reads, or all $FF, or the
-  address's high byte: NOT THERE; some bits differ: UNSTABLE; a bit the same
-  in every byte: BIT n; known: OK and its name; the other socket's chip:
-  SWAPPED; $E000 and $F000 of two different Atari sets: WRONG SET; else
-  UNKNOWN. 16 bits are not a CRC32: another chip passes as known about once
-  in 2,700 (24 known of 65,536, the XL/XE's); test 1 still has the CRC32.
+  `OSREAD` (`osmac.asm`), reads every byte twice and keeps two signatures: the
+  CRC-8 (polynomial $07) and `OSSUM`, a sum that adds the even pages and EORs
+  the odd ones (with adding alone two of Atari's $F000 chips were one). A chip
+  that has a known one's two is asked for a third, that one's alone: `OSSAME`,
+  the CRC-8 again with byte y of every page before byte y + 1. `ostab.asm` has
+  all three for every chip in `roms.txt` (`mkromid.py`). 0.07 s for 2K, 0.15 s
+  for 4K, 0.46 s for the XL/XE's 14K (NTSC, screen off). In this order: every bit
+  differs between the two reads and 8 or more of the first 16 pairs do, or all
+  $FF, or the address's high byte: NOT THERE; bits differ else: UNSTABLE; a bit
+  the same in every byte: BIT n; known: OK and its name; the other socket's
+  chip: SWAPPED; $E000 and $F000 of two different Atari sets: WRONG SET; else
+  UNKNOWN. `mkromid.py --check` holds them to 96,425 faults (address lines
+  stuck, shorted or crossed, data lines shorted or crossed, a data line stuck in
+  part of the chip) on every known chip: 30 have a known chip's first two
+  signatures, none its third.
+- **An XL/XE's OS by its halves.** A 1200XL has a chip for each 8K, so when one
+  half alone isn't there or has a bit that never changes, the line and the words
+  name it: `BAD: $C000 NOT THERE`, `BAD: $E000 BIT 6`. The row's 48 lines leave its
+  bank no room for that, so the test is in a bank of its own, `XOSBK`
+  (`xosbank.asm`), and comes back with the line's index.
+- **SELF-TEST NONE:** BIBOMON and OLDRUNNER have a blank self-test, so a blank
+  one is no fault with them (`OSBLANK`, a byte only they have there).
 - **What needs the PIA.** Port B puts an XL/XE's OS and self-test in. With
   the PIA bad a match is still OK (it can only be the ROM); anything else is
   CAN'T TEST: PIA BAD, and SELF-TEST always is. Port B goes back to $FF on
-  every way out.
+  every way out. While the rows run PBCTL selects port B's direction register
+  ($38, all inputs): a register select that falls low then can't make the next
+  probe write the latch, and it reads REGISTER SELECT.
 - **GTIA NOT THERE** (`RT_GTIA`, first): bits 4-7 of its collision
   registers, which always read 0, are not 0 (four looks).
 - **Checks:** `op-{800,xl}-{pia,antic,gtia,pokey,good,late}-line*`, each a whole
@@ -3315,7 +3332,7 @@ last comes back at phase 2, `ph_2`).
   `op-os-<CRC32>`, every chip in `roms.txt` through its row alone (py65);
   `op-{800,xl}-os-*`, each finding on the page;
   `op-line-index`, the engine over all 256 masks (`rowproof.asm`, in no image);
-  `op-mach`, the machine told on every OS in `roms.txt`; `op-pia-there`;
+  `op-mach`, the machine told on every OS dump; `op-pia-there`;
   `op-{800,xl}-held*` (a key held from power-on: every word said);
   `op-rowkey-*` (a new press in each word, and between the passes);
   `op-row-regs` (no RAM, no stack); `op-word-regs`.

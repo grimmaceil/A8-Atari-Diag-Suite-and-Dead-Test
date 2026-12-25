@@ -149,9 +149,10 @@ c_pk	sta $D200,x
 	lda #CRUMB_PIA		; the PIA's probe first, its crumb (Task 3's
 	sta COLBK		; scheme): a machine that stops in it shows it
 	P_PIAF rd_set,rd_np,rd_np
-rd_set	lda #$3C		; proved: the port registers; motor off, command
-	sta PACTL		; high (then stage B's start: the latch $FF, then
-	sta PBCTL		; the direction registers)
+rd_set	lda #$3C		; proved: port A's register (the sticks, below); motor
+	sta PACTL		; off, command high. Port B's direction register, as
+	lda #$38		; long as the rows run: with a register select fallen
+	sta PBCTL		; low the next probe finds its signature there, not the pins
 	lda PORTA		; the sticks (port A, $3C: its register), the PIA
 	lsr			; proved: a line down on either (stick 2's nibble
 	lsr			; over stick 1's: the three-ways plan's Task 4, each
@@ -275,7 +276,7 @@ ph_2	lda #<dl		; the screen again: the rows' lists were theirs
 	sta DMACTL
 	P_PIAF rd_b,rd_nb,rd_nb	; the PIA again (nothing said here what it was): proved,
 rd_nb	jmp sbns		; the RAM test's store in it (stage B), else none (sbns)
-rd_b	lda #$3C		; (as rd_set)
+rd_b	lda #$3C		; the port registers: stage B's latches first
 	sta PACTL
 	sta PBCTL
 	lda #CRUMB_RAM		; the RAM test's crumb (stage B, every round)

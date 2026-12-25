@@ -610,7 +610,7 @@ def build_car(fast):
                   HELLOADR=f'${HELLOADR:04X}',
                   CODEBK=3,                  # (the ROM test's self-check: banks 0-2,
                   DEADBK=deadbk,             # the dead test's program banks, to the
-                  DEADCODE=DEADN + 2 + ROWN,    # last row bank: build_car's note),
+                  DEADCODE=DEADN + 2 + ROWN + 1,    # XOSBK, after the rows: build_car's note),
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's, the
                   SPKBK=spkbk,               # dead test's speaker bank and test 7's (its
                   SYSCBK=syscbk)             # Task 18: xgobk; the self-check's second slot)
@@ -879,8 +879,9 @@ ROWS_BUILT = re.findall(r'^\.macro RT_(\w+)', (ROOT / 'src/deadtest/row.asm').re
 def row_layout(rowb):
     """(the symbols, the rows' word banks: word_layout's) with row 0 in bank rowb."""
     said = {w for sym in ROWS_BUILT for _, _, ws in mkrows.row(sym)['results'].values() for w in ws}
-    banks = word_layout(rowb + ROWN, said, True)[0]
-    return {'ROWB': rowb, 'WORDB': rowb + ROWN, 'WORDN': len(banks)}, banks
+    xosbk = rowb + ROWN         # (the XL/XE's OS row's test, xosbank.asm)
+    banks = word_layout(xosbk + 1, said, True)[0]
+    return {'ROWB': rowb, 'XOSBK': xosbk, 'WORDB': xosbk + 1, 'WORDN': len(banks)}, banks
 
 
 def word_layout(first, said, rows=False):
@@ -1106,6 +1107,9 @@ def build_dead(fast, deadbk=5, std=False, spkbk=None):
               'BUILT': int(mkrows.table()['rows'][r]['sym'] in ROWS_BUILT)})
         outs.append(BUILD / f'dead{n}.bin')
         room.append(labels(BUILD / f'dead{n}.lab'))
+    mads('deadtest', 'xosbank.asm', BUILD / f"dead{syms['XOSBK']}", {})
+    outs.append(BUILD / f"dead{syms['XOSBK']}.bin")
+    print(f"the XL/XE's OS row's test ({syms['XOSBK']}): {CODEMAX - outs[-1].stat().st_size} bytes free")
     print('the row banks (' + f"{syms['ROWB']}-{syms['ROWB'] + ROWN - 1}), bytes free before the font: "
           + ', '.join(f"{sym} {0xBC00 - lab['R_END']}" for sym, lab in
                       zip([r['sym'] for r in mkrows.table()['rows']], room) if 'R_END' in lab)

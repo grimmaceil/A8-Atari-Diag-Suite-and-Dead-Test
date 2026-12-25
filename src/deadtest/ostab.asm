@@ -1,27 +1,37 @@
 ; made by tools/mkromid.py from src/common/roms.txt: do not edit
 ; The OS rows' known chips (row.asm's OSREAD): os_<row>_1 their CRC-8s
-; (polynomial $07), os_<row>_2 their sums (ossum), k = 0 first; OSN_<row> how
+; (polynomial $07), os_<row>_2 their sums (ossum), os_<row>_3 the CRC-8s in the
+; sums' order (oscol), k = 0 first; OSN_<row> how
 ; many; OSFL_<row> the CRC-8 of a bus that holds the address's high byte;
 ; OSATARI Atari's own sets, the first of OE0's and OF0's.
 OSATARI	= 4
+; OSBLANK: its byte is OSBLANKV in every XL/XE OS with a blank self-test, in no other
+OSBLANK	= $C0B8
+OSBLANKV	= $C0
 OSN_OE0	= 6
 OSFL_OE0	= $27
 os_OE0_1
 	dta $E5,$9B,$AC,$1F,$7F,$88
 os_OE0_2
 	dta $15,$E0,$37,$72,$C0,$BA
+os_OE0_3
+	dta $76,$AD,$42,$AE,$8A,$DD
 OSN_OF0	= 6
 OSFL_OF0	= $6F
 os_OF0_1
 	dta $5E,$AC,$86,$40,$7C,$25
 os_OF0_2
 	dta $85,$2B,$D8,$72,$4B,$19
+os_OF0_3
+	dta $70,$A9,$A1,$80,$BF,$98
 OSN_OD8	= 3
 OSFL_OD8	= $EB
 os_OD8_1
 	dta $FB,$7A,$04
 os_OD8_2
 	dta $5E,$1A,$D6
+os_OD8_3
+	dta $E0,$3E,$C7
 OSN_XOS	= 24
 OSFL_XOS	= $EB
 os_XOS_1
@@ -30,6 +40,9 @@ os_XOS_1
 os_XOS_2
 	dta $1C,$37,$F9,$23,$EE,$93,$4C,$AD,$8D,$9B,$50,$0A,$AC,$4F,$CF,$50
 	dta $62,$73,$8F,$B0,$90,$79,$3D,$D9
+os_XOS_3
+	dta $5C,$E2,$2E,$86,$C5,$28,$8A,$10,$58,$37,$EB,$07,$4E,$09,$F0,$44
+	dta $AF,$0E,$43,$03,$D7,$21,$13,$DF
 OSN_SELF	= 17
 OSFL_SELF	= $30
 os_SELF_1
@@ -38,3 +51,6 @@ os_SELF_1
 os_SELF_2
 	dta $8E,$BC,$53,$AF,$D1,$CA,$84,$15,$D0,$65,$02,$C6,$D2,$77,$DC,$DE
 	dta $00
+os_SELF_3
+	dta $F4,$32,$5F,$AA,$81,$D0,$22,$F2,$E1,$11,$21,$5F,$46,$33,$23,$FC
+	dta $FA

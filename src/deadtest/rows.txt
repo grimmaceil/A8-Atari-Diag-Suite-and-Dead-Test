@@ -53,6 +53,26 @@ RAM    | NORAM  | BAD: NO RAM          | bad no_ram
 B1     | 8K     | OK   8K              | pass
 B2     | NONE   | NONE                 | no_ram
 B3     | NONE   | NONE                 | no_ram
+# (one 8K half of an XL/XE's OS alone: a 1200XL has a chip for each, ruling OP-15)
+XOS    | CBIT0  | BAD: $C000 BIT 0     | c bad bit d0
+XOS    | CBIT1  | BAD: $C000 BIT 1     | c bad bit d1
+XOS    | CBIT2  | BAD: $C000 BIT 2     | c bad bit d2
+XOS    | CBIT3  | BAD: $C000 BIT 3     | c bad bit d3
+XOS    | CBIT4  | BAD: $C000 BIT 4     | c bad bit d4
+XOS    | CBIT5  | BAD: $C000 BIT 5     | c bad bit d5
+XOS    | CBIT6  | BAD: $C000 BIT 6     | c bad bit d6
+XOS    | CBIT7  | BAD: $C000 BIT 7     | c bad bit d7
+XOS    | CGONE  | BAD: $C000 NOT THERE | c bad not_there
+XOS    | EBIT0  | BAD: $E000 BIT 0     | e bad bit d0
+XOS    | EBIT1  | BAD: $E000 BIT 1     | e bad bit d1
+XOS    | EBIT2  | BAD: $E000 BIT 2     | e bad bit d2
+XOS    | EBIT3  | BAD: $E000 BIT 3     | e bad bit d3
+XOS    | EBIT4  | BAD: $E000 BIT 4     | e bad bit d4
+XOS    | EBIT5  | BAD: $E000 BIT 5     | e bad bit d5
+XOS    | EBIT6  | BAD: $E000 BIT 6     | e bad bit d6
+XOS    | EBIT7  | BAD: $E000 BIT 7     | e bad bit d7
+XOS    | EGONE  | BAD: $E000 NOT THERE | e bad not_there
+SELF   | NONE   | NONE                 | not_there
 SELF   | GONE   | BAD: NOT THERE       | bad not_there
 SELF   | UNKNOWN | BAD: UNKNOWN        | bad unknown
 ANTIC  | VCOUNT | BAD: VCOUNT          | bad

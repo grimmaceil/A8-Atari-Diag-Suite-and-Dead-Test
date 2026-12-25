@@ -194,6 +194,20 @@ def ossum(data):
     return (a + c) & 255
 
 
+def oscol(data):
+    """The third (OSSAME), asked of the one chip those two found: the CRC-8 in ossum's order."""
+    return crc8(b''.join(data[y::256] for y in range(256)))
+
+
+def blank_byte(roms):
+    """(address, value): the first byte from $C000 that is the same in every listed XL/XE OS
+    with a blank self-test and in no other."""
+    has = {k: [c.data for c in xl_candidates(roms) if (c.data[0x1000:0x1800] == b'\xFF' * 0x800) == k]
+           for k in (True, False)}
+    return next((0xC000 + a, has[True][0][a]) for a in (*range(0x1000), *range(0x1800, 0x4000))
+                if len({d[a] for d in has[True]}) == 1 and has[True][0][a] not in {d[a] for d in has[False]})
+
+
 def os_rows(roms):
     """{an OS row: (its first page, [(name, the bytes the row reads)])}, k = 0 first
     as in romtext.txt. An XL/XE's one chip is read whole, $D000-$D7FF left out: that
@@ -216,13 +230,16 @@ def ostab_asm(roms):
     rows = os_rows(roms)
     L = [f'; {HEAD}',
          "; The OS rows' known chips (row.asm's OSREAD): os_<row>_1 their CRC-8s",
-         '; (polynomial $07), os_<row>_2 their sums (ossum), k = 0 first; OSN_<row> how',
+         '; (polynomial $07), os_<row>_2 their sums (ossum), os_<row>_3 the CRC-8s in the',
+         "; sums' order (oscol), k = 0 first; OSN_<row> how",
          "; many; OSFL_<row> the CRC-8 of a bus that holds the address's high byte;",
          "; OSATARI Atari's own sets, the first of OE0's and OF0's.",
-         f"OSATARI\t= {sum(c.rom.kind == 'atari' for c in socket(roms, 'E0'))}"]
+         f"OSATARI\t= {sum(c.rom.kind == 'atari' for c in socket(roms, 'E0'))}",
+         '; OSBLANK: its byte is OSBLANKV in every XL/XE OS with a blank self-test, in no other',
+         *'OSBLANK\t= ${:04X}|OSBLANKV\t= ${:02X}'.format(*blank_byte(roms)).split('|')]
     for t, (lo, cs) in rows.items():
         L += [f'OSN_{t}\t= {len(cs)}', f'OSFL_{t}\t= ${crc8(empty(lo, len(cs[0][1]))):02X}']
-        for n, sig in ((1, crc8), (2, ossum)):
+        for n, sig in ((1, crc8), (2, ossum), (3, oscol)):
             L += [f'os_{t}_{n}'] + dtarows([sig(d) for _, d in cs])
     return '\n'.join(L) + '\n'
 
@@ -564,6 +581,63 @@ def generate(roms):
             OUT['romtext']: romtext(roms)}
 
 
+def os_faults(roms):
+    """Every modelled fault of every chip the OS rows know: (a row, k, its name, the bytes it
+    reads): an address line stuck, two of them shorted or crossed; two data lines shorted or
+    crossed; a data line stuck in the half of the chip where an address line is 0 or 1, or in
+    one of the 64 columns of the low six. Yielded a chip at a time, as an array."""
+    import numpy as np
+    for row, (_, cs) in os_rows(roms).items():
+        whole = [c.data for c in xl_candidates(roms)] if row == 'XOS' else [d for _, d in cs]
+        for k, d in enumerate(whole):
+            if d == b'\xFF' * len(d):
+                continue                # (SELF-TEST's blank one)
+            full = np.frombuffer(d, np.uint8)
+            at = np.arange(len(d))
+            if row == 'XOS':
+                at = np.delete(at, np.s_[0x1000:0x1800])
+            lines = range(len(d).bit_length() - 1)
+            data, out = full[at], {}
+
+            def mix(x, i, j, vi, vj):       # (x's bits i and j replaced)
+                return x & ~np.array(1 << i | 1 << j, x.dtype) | vi << i | vj << j
+            pairs = [('and', lambda p, q: (p & q,) * 2), ('or', lambda p, q: (p | q,) * 2), ('x', lambda p, q: (q, p))]
+            for i in lines:
+                out |= {f'A{i}=0': full[at & ~(1 << i)], f'A{i}=1': full[at | 1 << i]}
+                out |= {f'A{i} A{j} {n}': full[mix(at, i, j, *f(at >> i & 1, at >> j & 1))]
+                        for j in lines if j > i for n, f in pairs}
+            for b in range(8):
+                out |= {f'D{b} D{j} {n}': mix(data, b, j, *f(data >> b & 1, data >> j & 1))
+                        for j in range(b + 1, 8) for n, f in pairs}
+                for name, where in [(f'A{i}={h}', (at >> i & 1) == h) for i in lines for h in (0, 1)] + [
+                        (f'column {c}', (at & 63) == c) for c in range(64)]:
+                    out |= {f'D{b}={v} at {name}': np.where(where, data & ~np.uint8(1 << b) | v << b, data) for v in (0, 1)}
+            m = np.stack(list(out.values())).astype(np.uint8)
+            bad = (m != data).any(1)
+            yield row, k, [n for n, x in zip(out, bad) if x], m[bad]
+
+
+def os_reads_ok(roms):
+    """(how many faults, [those that get past two signatures], [past all three]): the CRC-8 of
+    all of a chip's at once, the others where that one is a known chip's."""
+    import numpy as np
+    t, n, two, three = np.array(T1, np.uint8), 0, [], []
+    known = {row: [(name, crc8(d), ossum(d), oscol(d)) for name, d in cs] for row, (_, cs) in os_rows(roms).items()}
+    for row, k, names, m in os_faults(roms):
+        cs = known[row]
+        n += len(m)
+        c = np.zeros(len(m), np.uint8)
+        for col in np.ascontiguousarray(m.T):
+            c = t[c ^ col]
+        stuck = (np.bitwise_and.reduce(m, 1) != 0) | (np.bitwise_or.reduce(m, 1) != 255)
+        for i in np.flatnonzero(np.isin(c, [x[1] for x in cs]) & ~stuck):
+            d = m[i].tobytes()
+            for name, _, _, third in [x for x in cs if x[1:3] == (c[i], ossum(d))]:
+                two.append(f'{row} {cs[k][0]}, {names[i]}: {name}')
+                three += two[-1:] * (oscol(d) == third)
+    return n, two, three
+
+
 def check(sysroms):
     """The list's rules and the tables up to date; False on any FAIL."""
     fails = 0
@@ -608,6 +682,23 @@ def check(sysroms):
         len(set(pairs)) == len(pairs))
     say("Atari's own sets: OE0's sums differ, and OF0's (WRONG SET asks them alone)",
         all(len({ossum(c.data) for c in socks[r][:len(atari[r])]}) == len(atari[r]) for r in atari))
+    n, two, three = os_reads_ok(roms)
+    say(f'the OS rows: {n} faults over every known chip, {len(two)} with a known chip\'s CRC-8 and sum, {len(three)} with '
+        f'its third signature too, so OK' + ''.join(f'\n  {x}' for x in three), not three)
+    dumps = [f.read_bytes() for f in sorted(Path(sysroms).glob('*.rom'))]
+    parts = {'OD8': (0x2800, 0, 0x800), 'OE0': (0x2800, 0x800, 0x1800), 'OF0': (0x2800, 0x1800, 0x2800),
+             'XOS': (0x4000, 0, 0x4000), 'SELF': (0x4000, 0x1000, 0x1800)}
+    false = []
+    for t, (size, lo, hi) in parts.items():
+        known = {(crc8(d), ossum(d), oscol(d)): d for _, d in os_rows(roms)[t][1]}
+        for d in {(d[:0x1000] + d[0x1800:] if t == 'XOS' else d[lo:hi]) for d in dumps if len(d) == size}:
+            false += [f'{t} {zlib.crc32(d):08X}'] * (known.get((crc8(d), ossum(d), oscol(d)), d) != d)
+    say(f'the OS rows: every OS dump in _sysroms, listed or not, reads as a known chip only where it is one'
+        + ''.join(f'\n  {x}' for x in false), not false)
+    half = [f'{c.rom.screen} ${h}' for c in xl_candidates(roms)
+            for h, d in (('C000', c.data[:0x1000] + c.data[0x1800:0x2000]), ('E000', c.data[0x2000:]))
+            for b in range(8) if len({x >> b & 1 for x in d}) == 1]
+    say("the OS rows: every bit is 0 and 1 in each half of every known XL/XE OS" + ''.join(f'\n  {x}' for x in half), not half)
     gen = generate(roms)
     say(f'no prototype CRC32 ({", ".join(PROTOTYPES)}) in the generated files',
         not any(p in text.upper() for text in gen.values() for p in PROTOTYPES))
