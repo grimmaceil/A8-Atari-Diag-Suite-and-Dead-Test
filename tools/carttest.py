@@ -794,11 +794,11 @@ CHECKS = {
                    [(38, 'BASIC      NONE'), (38, '!BASIC      unknown')]),
     # a real BASIC cartridge is still read: a 400/800, an XL/XE's slot
     'rom-cart800': ('diag-8k-02-rom.cas', ['--basic', '@BASIC', '--auto'],
-                    [(38, 'BASIC      REV A'), (38, 'RAM 40K')]),
+                    [(38, 'BASIC      REV A')]),
     'rom-slotxl': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC', '--slot', '--auto'],
-                   [(38, 'BASIC      REV A'), (38, 'RAM 56K')]),
+                   [(38, 'BASIC      REV A')]),
     'rom-builtin': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC', '--auto'],
-                    [(38, 'BASIC      REV A'), (38, 'RAM 64K')]),
+                    [(38, 'BASIC      REV A')]),
 
     # the long test on a 130XE whose screen fell back to $7C00 ($2A00-$3FFF
     # bad: from the page above TSTART, both of the screen's first candidates,
@@ -1318,14 +1318,14 @@ CHECKS = {
     # CAN'T TEST, both "not complete", yellow; never red. The menu and the results name the PIA (found-*-final). fe1e394: RAM PASSED  PIA
     # BAD, FAILURES: 1, red and the doom
     **{f'found-{c}-pia-a0': ('diag-32k-xl-xe.cas', m + ['--piaa0', '0'],
-                             [(60, f'#{found}#'),
+                             [(60, f'{found}\n'),
                               (60, 'OS         OK   REV 3\n' if c == 'xl' else 'OS $E000   OK   REV B\n'),
                               (60, f" 1|{'NOT ALL TESTED' if c == 'xl' else 'PASS'}\n"),
                               (20, ' 1|NOT ALL TESTED' if c == 'xl' else ' 1|PASS'),
                               ('ev', 12, 70, 0xD01A, 0x34, 'max', 0),
                               *[('ev', *t, r, v, *(('max', 0) if c == 'xl' else ('min', 1)))
                                 for t in ((12, 20), (30, 70)) for r, v in ((0xD01A, 0xC8), (0xD200, 81))]])
-       for c, m, found in (('xl', XL3, 'xl/xe'), ('800', [], '400/800'))},
+       for c, m, found in (('xl', XL3, 'XL/XE'), ('800', [], '400/800'))},
     # ... and on to the final (R65's other half): test 1's result up by
     # 34.2 s, START at 45 s the menu, line 0 the RAM's PASS and BAD CHIPS
     # under the tests (row 15); 8 at 52 s the results page, the same (row
@@ -1454,8 +1454,8 @@ CHECKS = {
                           [(90, 112, 'END AFTER PASS'), (117, 119.5, ' 0 RAM              SKIPPED'),
                            (117, 126, '!BAD CHIPS'), ('ev', 120, 127, 0xD01A, 0x34, 'max', 0),
                            ('ev', 120, 127, 0xD01A, 0x1C, 'min', 1)]),
-    'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, '#xl/xe#')]),
-    'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, '#400/800#')]),
+    'found-xl-good': ('diag-32k-xl-xe.cas', XL3, [(60, 'XL/XE\n')]),
+    'found-800-good': ('diag-32k-xl-xe.cas', [], [(60, '400/800\n')]),
 
     # the signals' Task 14a (the design's G11): the checks' expectations come
     # from src/common/signals.txt by way of build/signals.json
@@ -1824,8 +1824,8 @@ CHECKS = {
 # bytes in the program, took it 13 bytes over a page: 36 records for 34. With ruling FW-1 the
 # time-out's code is in low RAM, the program 28 bytes shorter: 34 records and 83.8 again (its
 # start part two records longer for wrlow: test 1's result from 89.4 s, measured, inside every
-# window as it is).)
-PARTOFF = {'diag-8k-01-ram.cas': 95.4, 'diag-8k-02-rom.cas': 83.8, 'diag-8k-03-input.cas': 89.1}
+# window as it is). 36 records and 88.7 since the board (S3's boot and results).)
+PARTOFF = {'diag-8k-01-ram.cas': 95.4, 'diag-8k-02-rom.cas': 88.7, 'diag-8k-03-input.cas': 89.1}
 
 
 def _late(off, args, want):

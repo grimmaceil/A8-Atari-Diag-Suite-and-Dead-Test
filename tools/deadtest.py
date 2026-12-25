@@ -7234,7 +7234,7 @@ def op_suite_roms():
                     ('selfbad', good | {'SELF': 'UNKNOWN'}, t1_crcs(machine, (0xD123, 0x00)), {}, ['--rompoke', 'D123=00'], 0x34),
                     ('nobasic', good | {'BASIC': 'NONE'}, crc | {19: 'CRC32 BASIC     NONE'}, {}, ['--basic', ''], 0xC8),
                     ('600xl', good, crc, {}, ['--ram', '0x4000', '--floatnoise'], 0xC8))):
-            t = end + {'ramfault': 10, 'rerun': 50}.get(k, 0)
+            t = end + {'b2': 10, 'ramfault': 10, 'rerun': 50}.get(k, 0)
             out[f'op-suite-rom-{k}-{x}'] = (
                 'diag-cart-8mbit.car', (opt if '--xegs' in opt else m + opt) + SUITE + ROMPEEK + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], **given}.items() if n != 'BASIC'}) + '0000001000' * ('B2' in given)] + ['--kb', '21:18']
                 + (opt if '--carpoke' in opt else []),

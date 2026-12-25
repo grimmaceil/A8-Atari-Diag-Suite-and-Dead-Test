@@ -146,8 +146,7 @@ _P = {
                                                 # its beeps; the other presses in the quiet second
                                                 # after its closer, 0.9 s before the next doom)
     # the suite
-    'S1': ({'skip': ('then', 'RAM NOT TESTED')}, {}),   # the RAM test running (its own end
-                                                # never says that)
+    'S1': ({'skip': ('then', 'TEST 1')}, {}),   # the RAM test running (judge: its own end never seen)
     'S2': (HOLDS, {}),                          # the RAM summary that goes on
     'S2b': ({**HOLDS, 'on': ('then', 'LOADING'), 'retest': ('again', '#ram#test##&&!RESULT:&&!LOADING')}, {}),  # ... with a
                                                 # retest too (WAYX): stage 1's test again, no loading
@@ -602,6 +601,10 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
               #   test's: the 8K input tape's test 3, skipped)
         miss += [] if ok else [say + f'not {kind}' + (f' {arg!r}' if arg else '')
                                + (f' (the next step: {nxt!r})' if kind in ('next', 'result') else '')]
+        # (a skip: the test's own end, the next step, never up on the way there)
+        if kind == 'then' and nxt and nxt != arg and any(T < t < on[-1] and all(x in sc for x in nxt.split('&&'))
+                                                         for t, sc in screens.items()):
+            miss.append(say + f'not skipped: {nxt!r}')
         if kind == 'result' and not re.search(arg, scr(on[-1])):
             miss.append(f'the result at {on[-1]:g} s: no {arg!r}')
     return miss
