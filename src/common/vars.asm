@@ -163,15 +163,21 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; entry 14 (as PIABAD its 15): tape 2's R keeps both
 ; The board's results in low RAM (the OS's IOCBs 0 and 1: no CIO here), kept from the start to the
 ; menu: DTRES a result number a row, in rows.txt's order (its RS_*; $FF a row not run
-; or that this machine hasn't), DTMASK the RAM rows' bad bits. On the cartridge the dead test's, written at its
-; hand-over; its chips' probe (chipchk) turns an OK into BAD and nothing else. On a tape or a disk
-; dprereq's: the four chips, every other row $FF.
+; or that this machine hasn't), DTMASK the RAM rows' bad bits, one at least where the row is BAD (ramrow.asm
+; counts them). On the cartridge the dead test's, written at its hand-over; its chips' probe (chipchk) turns an OK into BAD and nothing else. On a tape or a disk
+; dprereq's: the four chips, every other row $FF. DT_BASIC and DT_OWN
+; are test 1's (system/t_rom.asm): BASIC's row, and what has no row, the CRC32s run (OK; 28: not all)
+; and the program's own (30: bad), which the menu's verdict needs. $FF: test 1 hasn't got to it.
 DTRES	= $0340		; 16
 DTMASK	= $0350		; 5, and BANK 4's at +13 (tape1/ramrow.asm)
 DT_PIA	= DTRES+0
+DT_OE0	= DTRES+7
+DT_OF0	= DTRES+8
 DT_ANTIC	= DTRES+11
 DT_GTIA	= DTRES+12
 DT_POKEY	= DTRES+13
+DT_BASIC	= DTRES+15
+DT_OWN	= DTMASK+6
 DR_NONE	= 27		; (RS_NONE: the machine has none; below it every OK)
 DR_BAD	= 30		; (from here on every BAD)
 DR_PIA_REGS	= 32

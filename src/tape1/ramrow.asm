@@ -159,9 +159,12 @@ rd_1	dex
 	bne rd_w		; (always)
 rd_2	cpx #RS_BAD
 	bne rd_3
-	ldx RBANK		; (its line again: bfault's name)
-	jsr ramrow
-	jsr bfault
+	ldx RBANK		; (its line: ramrow's sum)
+	cpx #BD_B4
+	beq rd_l
+	inx
+	inx
+rd_l	jsr bfault
 	jmp rd_k
 rd_x	rts
 rd_3	lda #<bv_notall

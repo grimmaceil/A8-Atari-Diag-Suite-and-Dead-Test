@@ -203,7 +203,7 @@ from the disk when it is needed. Design and reasons:
 | MENU, ROM, INPUT, PORTS, SOUND, VIDEO, CONSOLE | `src/system/main.asm` with `DISK` and the `WANT_*` of each (the menu: `MENUPC`; INPUT test 2, CONSOLE test 3 since the flow-first plan's Task 19, the 12th piece, and test 1's result since the three-ways plan's Task 7: `T1RES`, the ROM piece `T1OUT`) | $0900, at most $1BFF | 32-38 |
 | HELLO | the recording packed (`build/hello-pak.bin`, `hello_pak`), data | $1C00-$2AFF | 30 |
 | MEM | tape 2 with `BOUNCE`, `CART` and `DISK` | $0800 | 72 |
-| RESULTS | `src/system/main.asm` with `DISK` and `RESPC`: the results page and the final, with test 1's ROM lines (`t_rom.asm`'s `rominfo`, not its readers; `NOXLREPL` as the ROM piece, for the same name numbers) | $0900, at most $1BFF | 38 |
+| RESULTS | `src/system/main.asm` with `DISK` and `RESPC`: the results page and the final, with test 1's ROM lines (`t_rom8.asm`'s `rominfo`, not its readers; `NOXLREPL` as the ROM piece, for the same name numbers) | $0900, at most $1BFF | 38 |
 | SUM8 | tape 1's stage 1 with `DISK` and `SUM8`: RAM8's summary (the results screen, the RAM's code, its wait by the three ways, `ramhand`), the 13th piece, since the three-ways plan's Task 7 | $0900-$16FF | 28 |
 
 Every piece reads its inputs by `INOK` and the three ways since the
@@ -291,8 +291,7 @@ $D500-$D57F, and $D580-$D5FF switch the cartridge off), as the raw
 only cartridge the build makes: the 128K one (`diag-cart.car`,
 `diag-cart-1mbit.bin`, v0.15's) is no longer made: the cartridge is
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
-the cartridge off (`undercart`, `ldmem`, `t_rom`'s `xg_src` and
-`bw_src`), and `mkcar.py` gives all 128 banks the tail (the dead
+the cartridge off (`undercart`, `ldmem`, `t_rom`'s `t1_win`), and `mkcar.py` gives all 128 banks the tail (the dead
 test's banks run from bank 5 to bank 85, test 2's (`KBBK`), with the
 chip probes, is 86, the dead test's speaker bank (`SPKBK`) 87, the
 bad-PIA round's two (`NOPIABK`, `SPKNPBK`) 88 and 89, the speaker's
@@ -1324,7 +1323,7 @@ stays in `R_C8`, so `ident`'s compare (unchanged) gives `$FD`.
   OS reads at most 30 s a round, `os_reads_within`: covers); test 1's in
   [The OS read 16 times](#the-os-read-16-times-the-flow-first-plans-task-16).
   The mutant `STABN = 2` fails `st-slow-d`, `st-each-xl`, `st-round1-e`,
-  `-f` and test 1's `t1-slow-d`, `-xl`, `rom-16k-slow`, `-xl`,
+  `-f` and test 1's (now `op-suite-rom-slow-*`) `rom-16k-slow`, `-xl`,
   `rom-32k-slow`; the others pass as with two reads. The review's mutant
   (the $E000 and $F000 chips' passes cut to one, $D800's kept) fails only
   `st-round1-e`, `-f` of the stability checks (and stage A's clock:
@@ -3398,8 +3397,8 @@ verdicts and the colours. The pictures are in
 - **`src/common/board.asm` draws it** (S2; about 370 bytes, in an image once its screen takes the
   board: the RAM test's, below): `BPAGE` (A = the screen) the title, every row's name in grey and the keys;
   `BLINE` (X = the line, A = the result's number) a name, its text and its colour; `bkeys` the two
-  keys lines, at work or done; `bverd` line 1, `bfault` the same with `FAULT:` and the name of the line
-  drawn last. `src/common/boardproof.asm` is it alone with
+  keys lines, at work or done; `bverd` line 1, `bfault` (X = the line) the same with `FAULT:` and that line's
+  name. `src/common/boardproof.asm` is it alone with
   `screen.asm`, a file a screen (`build/rowproof/suite-*`), for the checks.
 - **The colours** (`defs.asm`'s `ROWCOL` and `PAINT`): `ROWCOL`, 24 bytes at $03C4 (and a 0 after
   them), has each line's COLPF2; `scr_on` clears it. `PAINT` waits a line and gives COLPF2 the
@@ -3445,7 +3444,7 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
   **`ramdraw`** the finished page from nothing (the flashes, then the text again).
 - **The results stay in `DTRES`** ($0340 + the row's place: ZERO PAGE $0341, STACK $0342, BANK 1 to 3 $0343 to
   $0345, BANK 4 $034E) **with the bad bits in `DTMASK`** ($0350 to $0354 the first five, **BANK 4's at $035D**,
-  `DTMASK`+13), for the menu. A mask counts only where the result is BAD.
+  `DTMASK`+13), for the menu. A mask counts only where the result is BAD, and a BAD row has one bit at least: `ramrow` counts them (the hand-over's to keep).
 - **What was found before is never made better:** a BAD in `DTRES` (the dead test's, or this test's own the time
   before) stays, with its bits, and new bits are added; CAN'T TEST stays until the row is BAD. BANK 4's too:
   its row must come as $FF (not run) at the suite's entry, as the dead test never tests it: `dprereq`
@@ -3461,7 +3460,7 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
 - **Not on the board:** the 8k RAM tape's program (its first results) and the boot disk's 8K pieces, RAM8 and
   SUM8: no room.
 - **`tomenu`** (and `ramhand`, and the 32k+ tape's `ch_rm`) still folds the banks into `BADMASK+8`: the menu's
-  and the results' line 0 and test 1's RAM rule read that. It copies the font's arrows to $40-$43 too, where bank
+  and the results' line 0 and the old test 1's RAM rule read that. It copies the font's arrows to $40-$43 too, where bank
   0's own font has them, so the page stays right until the next screen (`memtest-noE000`).
 - **Checks:** `op-suite-ram-*` (every look at the page against `mkrows.page()`: at the start, half way and at the
   end, its rows' colours, the border), `op-suite-ramkept-*` (what the dead test found kept, and made worse;
@@ -3476,8 +3475,8 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
   (`screen.asm`'s `mname`, which `board.asm` uses too), which has the page's name and nothing else.
 - **`PIABAD`** (`AIABAD+$0F`), 1 if the PIA failed: a tape's or a disk's by `piachk`, the
   cartridge's by `P_PIAF`. With it set nothing writes port B: BASIC stays as it is, `boot.asm` counts
-  main RAM alone, `osoff` gives `OSRAM` 3 (BANK 4 `CAN'T TEST`), `xebanks` finds none, test 1's
-  XL/XE ROMs are `NOT CHECKED` (a 400/800's OS is read). Every image has the check (there was a
+  main RAM alone, `osoff` gives `OSRAM` 3 (BANK 4 `CAN'T TEST`), `xebanks` finds none, test 1 reads
+  what needs no port B (the old one, `t_rom8.asm`, no XL/XE ROM). Every image has the check (there was a
   `PIACHK` flag for those with the room; what made it: no machine line, and in RAM8 the number
   printers it never called).
 - **`DTRES`, $0340**, 16 bytes: a result number a row in `rows.txt`'s order, $FF for a row
@@ -3487,6 +3486,7 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
   (`op-suite-dtnums` holds them to the table). On a tape or a disk `dprereq` writes them from what
   the start asked: the PIA (`piachk`: REGISTERS), ANTIC (VCOUNT), GTIA (its console port: NOT THERE),
   POKEY (keyboard and timer 2: TIMER 2), the other rows $FF, not run; `DTMASK` isn't written.
+  `DT_BASIC` (`DTRES`+15) and `DT_OWN` (`DTMASK`+6) are test 1's own ([below](#test-1-on-the-board-t_romasm)).
 - **`chipchk`** (after the RAM test, the cartridge) can only turn an OK into BAD (`ck_bad`). The PIA
   bad at bank 0's boot (`PIABAD`) or here is both, `PIABAD` and its row: what no test may use, the
   menu names (`op-suite-piabad`).
@@ -4327,7 +4327,7 @@ read is PBCTL ($3C), so the self-test never came in and the OS failed, and
 bank 4 read `NOT FOUND`. (The PIA's check at the start, `PIABAD`: [The
 machine, the PIA and the chips' results](#the-machine-the-pia-and-the-chips-results).)
 
-- **Test 1, port B as a live port** (`t_rom.asm`; P13: never a compare
+- **Test 1, port B as a live port** (`t_rom8.asm`, and `t_rom.asm` its own way, `t1_win`; P13: never a compare
   with the value just written): before each switch the bits it changes
   read their known values (PORTB `AND #$81` = $81 before the self-test's;
   bit 1 = 1 before BASIC's; bits 1 and 6 = 1 before the game's), after it
@@ -4347,7 +4347,7 @@ machine, the PIA and the chips' results](#the-machine-the-pia-and-the-chips-resu
   never `NONE`, and the verdict `NOT ALL TESTED`,
   `notdone`'s steady yellow and notice, on by itself after three rounds.
 - **The checks** (`carttest.py`): `t1-xl-pia-a1h-30` (the cartridge, A1 at 1
-  from 30 s: test 1's OS, BASIC and GAME lines `NOT CHECKED`, bank 4 `CAN'T TEST`,
+  from 30 s: test 1's BASIC line and bank 4 `CAN'T TEST`,
   never an OS fail) and its twin with no fault, `t1-xl-30-none`;
   `t1-32k-xl-pia-a1h-8` (the 32K tape's, with the notice);
   `found-*-pia-a0` (A0 at 0 from power-on) and their `-final` twins (the
@@ -4507,6 +4507,56 @@ As built:
   set-up's `STA PORTB` at `BP_OK` or after; one `JSR DETECT`, after it
   all; no `JSR PIACHK`.
 
+### Test 1 on the board (t_rom.asm)
+
+`t_rom.asm` is the cartridge's test 1 and the 32K tape's (`main.asm`'s `T1B`). The 8K ROM tape and
+its disk, the 16K system tape and the boot disk's pieces have no room for `board.asm` and its texts
+(1.8K: the 16K tape about 800 to 1,000 bytes over, the 8K one 500) and keep the test before it,
+`t_rom8.asm`, whose sections follow this one's. The build prints which has which (`t1_report`).
+
+- **One page** from the first second to the result, `board.asm`'s (`IN_T1`), and test 1's own rows in
+  the lines the table leaves blank: 12 to 14 and 18 to 20 the CRC32s, 17 the program's own copy
+  (`CARTRIDGE` or `TAPE`). `t1show` finishes it: the verdict and the go-on keys.
+- **The slots** (`t1_ofs` and the tables after it), one ROM each, in the order read: 0-2 a 400/800's
+  three chips; 3-6 an XL/XE's OS, the 14K at $C000-$CFFF and $D800-$FFFF, its self-test, BASIC, the
+  XEGS's game. `t1_slot` does them all: a read, and after the last the name, the result, the lines. A pass goes over
+  every slot not done with (`T1DN`), so a chip's reads are seconds apart, then its own wait (`STWAIT`):
+  `STABN` (16) for the OS, one less for the self-test (the OS's number goes by its result), two for BASIC
+  and the game. A read that differs from the first is `UNSTABLE`.
+- **The rows are the dead test's** (`DTRES`), shown at once; a CRC32 can only turn an OK into BAD
+  (`ts_put`). A tape has no dead test, so its rows start at $FF, not known yet; it judges a 400/800's
+  `WRONG SET` itself. BASIC's row is `DT_BASIC`, this test's alone.
+- **`DT_OWN`**, what has no row: $FF at work, 0 all done, 28 the CRC32s not all run or the count
+  skipped, 30 the program's own copy bad (`FAULT: CARTRIDGE`). BAD wins. The menu's verdict needs it
+  (mkrows.py's `'OWN'`). `T1NOT` nonzero (zero page, every bank) is the yellow result and the menu's
+  `NOT ALL TESTED` (`putpass`).
+- **A bad PIA** stops only the slots port B switches (4-6): CAN'T TEST. The 14K is read without it; if it
+  then matches no OS it is CAN'T TEST too, as which bank port B has in isn't known. Port B is a live
+  port: `t1_win` reads the bits it needs at 1, writes, and reads its own bit at 0.
+- **The CRC32 lines' names** stand from the first second, on every path; one done with and not read says
+  CAN'T TEST (NONE where its row does). Only the game's line is an XEGS's alone, once it is read.
+- **A bad RAM bank** (a RAM row of `DTRES` BAD: the dead test's or the RAM test's; $FF, not run, isn't bad): no ROM is read; the CRC32 lines, BASIC and
+  the game are CAN'T TEST. The cartridge's banks are still counted.
+- **The CRC32 shown** is the first read's; for an XL/XE OS in the list its file's, all 16K,
+  unless the self-test is BAD (then the 14K's as read), from `t1tab.asm` (`tools/mkromid.py`: a table a slot, in the order of the board's names). `--check` holds
+  each table's CRC32s all different, so the 14K names one OS only.
+- **The self-test and a missing ROM.** BASIC and the game: the window's last 16 bytes are compared with
+  the RAM's under them; the same is no ROM (a 1200XL). The game is looked for only with RAM at $A000
+  (`GAMEK`): a 600XL's empty bus isn't steady. A tape with a cartridge in the slot: BASIC NONE.
+- **The items** that play as beeps: 3 an OS chip or the self-test, 2 BASIC or the game, 6 the own copy.
+- **The skip:** S, SELECT or left (`sk_look`, rdfn's `KD_GO`), looked at between the reads and between the
+  banks. The test starts with `waitrel`, so one held from before is let go first, or its way dropped, and
+  never skips. It stops the count of the banks, never the ROMs.
+- **Low RAM:** the readers (`t1_low` to `t1_lend`) run at `BWAT` = $0100 on the cartridge, below
+  `BWTOP`; the CRC32's table is at $0400-$07FF (next section).
+- **Bank 1 has no menu:** its room went to the board. `menu` and `trun` there go to bank 2's (`XREQ` $80
+  and 0).
+- **Checks** (`deadtest.py`): `op-suite-rom-{good,badchip,pia,b2,dead,cart,slow,skip}-{800,xl}` and
+  `-{ramskip,rerun}-800`, `-{basic,ramfault,xegs,gamebad,selfbad,nobasic,600xl}-xl`: they start in the suite, and every
+  line, colour, look at work and border is `mkrows.page()`'s (at work no line is ever blank or goes back, and the count
+  rises to `SKBANKS`); `self-poke*` (each kind of bank counted). `carttest.py`: `t1-32k-*` (`-mixed`: the tape's own `WRONG SET`), `rom-32k-*`,
+  `rom-replxl`, `rom-xegs*`, `rom-rev4-slot` (the tape).
+
 ### The ROM test's self-check
 
 The ROM test also checks the program it is part of (`selfchk`, item 6).
@@ -4522,10 +4572,8 @@ ROM test switches each bank in from a routine in low RAM to compare.
 
 **The CRC32** is the reflected one, polynomial $EDB88320, everywhere. A
 tape or a disk piece takes it a bit at a time (`crcpg`: no room for a
-table in 8K). The cartridge (`.ifdef ROM`) has 89
-banks to check on the 8 Mbit, so it takes it a byte at a time from a 1K
-table: 52 cycles a byte, 0.23 s a bank where it was 1.62 s, for the OS
-and BASIC reads too. The CRC32s are the same ones.
+table in 8K). `t_rom.asm`, on the cartridge and the 32K tape, takes it a byte at a time from a 1K
+table: 52 cycles a byte, 0.23 s a bank of the cartridge's where it was 1.62 s. The CRC32s are the same ones.
 
 - **The table** is made at the start of test 1, every time (`crctab`,
   from the polynomial, a twentieth of a second), at $0400-$07FF: four
@@ -4539,30 +4587,25 @@ and BASIC reads too. The CRC32s are the same ones.
   buffer; its variables are in pages 0, 2 and 3). `CRCT0` is the page at
   $0700 so that $07FE/$07FF never read $5A, $A5, the mark for "back from
   the long test".
-- **The readers** (`bw_src`, `bk_src` and a copy of `crcpg`, 144 bytes)
-  go to `BWAT` = $0100, the bottom of the stack page, since the table
-  has $0600: the stack starts at $01FF and, with interrupts off, is at
-  most 7 bytes deep while a reader runs and 8 in the counter (the
-  simulator prints the lowest S, and `self-xl` checks it: `S_LOW`,
-  $F7), and the build stops if the readers reach $01C0 (`BWTOP`).
-- **The counter** (`sk_show`): row 5 says `CHECKING CARTRIDGE: BANK n OF
-  m` before each bank is read (m = `SKBANKS`: `CODEBK` + `DEADCODE` + 3, the
-  chips' bank, test 2's and SPKBK; the chips' bank is test 2's since the
-  bank-budget study's BB1, so that bank is read twice and m stays 90; the
-  checks read it from the build's labels), row 6 `START
-  SKIPS THIS CHECK` (see [The skip](#the-skip-the-cartridges-count)), and
-  `t_rom` clears both rows for the ROM lines. Without a picture, no
-  counter.
+- **The readers** (`t1_low`) go to `BWAT` = $0100, the bottom of the stack page, since the table
+  has $0600: the stack starts at $01FF and, with interrupts off, is about 15 bytes deep at most while
+  a reader runs (the simulator prints the lowest S, and `op-suite-rom-*` check it: `S_LOW`, $F0),
+  and the build stops if the readers reach $01C0 (`BWTOP`).
+- **The counter** is row 17: `CARTRIDGE  BANK n OF m` before each bank is read (m = `SKBANKS`, the
+  length of `sk_tab`: the suite's banks, the dead test's program banks, test 7's, test 2's, SPKBK).
 
 The simulator's `low RAM preserved` line leaves $0400-$07FF out once the
 cartridge's test 1 has run (its readers ran in page 1).
 
 ### Test 1 only on stable RAM
 
+(This and the sections down to the ROM list are `t_rom8.asm`'s, the test before the board. Where they
+speak of the cartridge or the 32k+ tape, or of `t_rom.asm`, they are how it was up to v0.16.30.)
+
 Mike (2026-11-27): "rom should be tested for pass/unknown/unstable all
 without ram, crc32 only if ram is stable". The CRC32 is worked out in RAM
 (its sum, its pointers, the stack, and on the cartridge its table at
-$0400), so test 1 (`t_rom.asm`) first asks how the suite's own RAM test
+$0400), so test 1 (`t_rom8.asm`) first asks how the suite's own RAM test
 left the RAM in this power-on. The dead test's result is not carried
 over: the hand-over is a cold start.
 
@@ -4658,7 +4701,7 @@ unknown OS was read again, and its line was named from the first read.
   is changed, so the two differ; with the rider the first read leaves its
   CRC-8's complement where the second's goes).
 - **Which way, per build** (`build.py` prints each image's, with its
-  bytes free: `twice_report`): the cartridge reads the CRC32 twice
+  bytes free: `t1_report`): the cartridge reads the CRC32 twice
   (`C32TWICE`), the faster way with its table reader (52 cycles a byte);
   the tapes and disks, whose CRC32 is bit by bit (about 280), take the
   CRC-8 rider (`C8RIDE`, Task 5b, below).
@@ -4733,7 +4776,7 @@ Mike: "crc8 is sufficient but if it's faster do the crc32 twice". On the
 cartridge a second CRC32 is the quicker way (its table reader, 52 cycles a
 byte). A tape or a disk has no room for the 1K table and works its CRC32
 out a bit at a time (`crcpg`, about 280 cycles a byte), so there a CRC-8
-rides it (`C8RIDE`, t_rom.asm):
+rides it (`C8RIDE`, t_rom8.asm):
 
 - **The first read** gives the CRC32 and, from the same bytes (each read
   once, `tax`), a CRC-8: polynomial $07, the high bit first, from $FF.
@@ -4760,7 +4803,7 @@ rides it (`C8RIDE`, t_rom.asm):
 - **Which images:** `build.py` gives `C8RIDE` to every tape and disk
   image test 1 runs in: `diag-8k-02-rom` (and its disk in the set),
   `diag-16k-02-system`, `diag-32k-xl-xe`'s system part and the boot
-  disk's ROM piece; `twice_report` prints each image's way and its bytes
+  disk's ROM piece; `t1_report` prints each image's way and its bytes
   free. The cartridge keeps `C32TWICE`.
 - **Bytes:** 21 on `diag-8k-02-rom` and the boot disk's ROM piece (19 and
   153 left), 7 on `diag-16k-02-system` and `diag-32k-xl-xe` (the game's
@@ -4810,7 +4853,7 @@ reads a chip"). BASIC and the game stay twice.
   (`RN_UNST`), so a chip found unstable costs one more pass, not fifteen;
   on a 400/800 that also leaves the other chips that pass's reads.
 - **The images with no room** read the OS twice, as before: `diag-8k-02-rom`
-  and its disk (15 bytes free), the boot disk's ROM piece (0). `twice_report`
+  and its disk (15 bytes free), the boot disk's ROM piece (0). `t1_report`
   prints both lists; `PASSES` takes 35 bytes on the cartridge (998 -> 963
   free), 45 on the tapes (1,508 -> 1,463; 12,881 -> 12,836).
 - **Times** (the simulator, test 1's page to its result line, a good
@@ -4827,79 +4870,6 @@ reads a chip"). BASIC and the game stay twice.
   `rom-32k-slow` (the tapes): `UNSTABLE`, item 1. RED with two reads on
   the default seed: `t1-slow-d`, `-xl` and every tape's (test 1 said PASS);
   `t1-slow-e`, `-f` covers (two reads 0.3 s apart caught those).
-
-### The skip (the cartridge's count)
-
-Mike: "the cart check takes a lot of time so it should have a skip." The
-cartridge's count of its banks (`selfchk`, 50 banks, about 11.5 s, since the
-three-ways plan's Task 5; 35, about 8 s, from the ROM-loop task; 91, about 20 s, before) stops at
-S, SELECT or a stick's left, either port (the three-ways plan's Task 3:
-the skip's three ways; START or fire, on a stick in port 1 or 2, before).
-The rest of this section is as it was built; Task 3's section, [The
-suite's readers](#the-suites-readers-three-ways-the-three-ways-plans-task-3),
-has the reads as they are now (`sk_keys`: bit 0 SELECT, bit 1 S, bit 2
-left by `rdfn`, each while its chip answers).
-
-- **Where:** `sk_show`, before each bank. `sk_keys` reads the three keys
-  directly (interrupts are off): bit 0 START (CONSOL bit 0), bit 1 fire on
-  stick 1 (TRIG0), bit 2 fire on stick 2 (TRIG1: USER-GUIDE's promise
-  that a stick in port 1 or 2 is the console keys on every screen, ruling
-  R29). Row 6, under the counter, says `START SKIPS THIS CHECK` (`S/SELECT/← SKIPS THIS CHECK` since Task 3; `selfchk`
-  prints it once; `tr_show` clears row 6 for the ROM lines).
-- **Fresh only, each key on its own** (ruling R28): a key seen up since
-  the count began is armed (`SKUP`, a bit a key, cleared at the count's
-  start); an armed key down skips. A key held from before the count, or
-  stuck, never skips, and it keeps no other key from skipping: a stuck
-  joystick button, common on a sick machine, leaves START working, and a
-  stuck START leaves fire. (Task 5's first build armed both together:
-  "both seen up"; a stuck fire then kept START from skipping.)
-- **The skip** (`ss_sk`): sk_show's return is dropped, so `selfchk`
-  returns from there with its carry (a bank checked so far failed: item
-  6, the line FAILED). The bank count so far goes to `SKAT` (T3D+$1D,
-  zero page, for the results page too) and `ROMHAVE` bit 0 (`RH_SK`) is
-  set. Then it waits for the key that skipped (`SKDN`) to come up, only
-  that one (ruling R30: another key held or stuck costs nothing),
-  counted: 65,536 loops at most (`ss_w`), each a scan line or two (its
-  66 cycles after a WSYNC spill into a second line where ANTIC's DMA
-  takes enough of the first; the simulator has no DMA and counts one), so
-  about 4 to 8 s at most on hardware; the result's own hold
-  waits for a release anyway (report.asm's `HARMED`), so a key stuck down
-  after the skip only ends the wait.
-- **Shown:** the self-check's line says `DIAG CART  SKIPPED AT BANK n`
-  (ruling R24: the line's own label; n the banks checked), on test 1's
-  page and on the results page.
-- **Not a pass:** `tresult` gives test 1 `partial` (yellow, the notice;
-  the start-up chirp before the signals' Task 13) for `RH_SK` as for
-  `RH_NJ` and `RH_NT`, and `final` does too on
-  the cartridge (ruling R26), unless something failed.
-- **Its word is SKIPPED** (ruling R38; Mike: 'say "skipped"'):
-  `common.asm`'s `putpass` (the cartridge only, `.ifdef ROM`) prints the
-  word for a test with nothing failed: `PASS`, or `SKIPPED` for test 1
-  with `RH_SK` set. `tline` (`TEST 1 SKIPPED`), the menu's line and the
-  results page's (`1 ROMS  SKIPPED`) all call it, so the three agree. A
-  failed item still says FAIL. `RAM NOT TESTED` (`RH_NT`) keeps its PASS
-  on yellow: the CRC32s all ran. Bank 2 has the menu and no `t_rom.asm`,
-  so `common.asm` gives it `ROMHAVE`'s address itself, and `build.py`
-  stops the build if the two banks' labels differ. The word isn't spoken
-  and isn't on the serial console: the suite has no word player and no
-  console (both are the dead test's). 14 bytes in each of banks 1 and 2
-  (with `mr_t`'s 11, below, they have 436 and 410 free).
-- **The checks** (`carttest.py`): `t1-skip` (START in the count: the
-  line, the bank n against the counter's last look, the count stopped,
-  yellow and never the charge, the result still up 3 s after the press,
-  the results page's line, `TEST 1 SKIPPED` and never `TEST 1 PASS`),
-  `t1-skip-menu` (the same run: `1 ROMS  SKIPPED` on the menu and on the
-  results page, never PASS there, line 0 still PASS),
-  `t1-skip-held` (START down from inside the
-  OS's two reads, before the count: no skip, SELF-CHECK OK, green),
-  `t1-skip-fire` (fire held from the RAM summary on: the same),
-  `t1-skip-key` (a keyboard key in the count: no skip),
-  `t1-skip-firestuck` (fire held from the summary, START in the count:
-  the skip, its line within 3 s, so no wait for fire),
-  `t1-skip-startstuck` (START held from before the count, fire in it:
-  the skip) and `t1-skip-fire2` (fire on stick 2: the skip). A broken
-  build that arms the keys together fails `t1-skip-firestuck` and
-  `t1-skip-startstuck`.
 
 ### The ROM list
 
@@ -4919,6 +4889,7 @@ CRC32); its outputs are committed, so the build never needs the dumps:
 | Output | What |
 |---|---|
 | `src/common/romtab.asm` | test 1's and stage A's CRC32 tables and names; the replacements' name numbers from `ROM_REPL` (inverse, no `REV`; item 3, never item 5); the game's table (`tab_game`), name and number, the last one, only where `ROMGAME` is defined |
+| `src/system/t1tab.asm` | test 1's known CRC32s on the board, a table a slot, and the known XL/XE OSes' files' |
 | `src/deadtest/romcrc8.asm` | v0.15's no-RAM chip phase (`rphase`, no longer built): the Atari chips' CRC-8s in its byte order. No image assembles it now (0.16 took it out of the show bank, for room) |
 | `src/deadtest/crc32tab.asm` | stage A's CRC32 table |
 | `src/deadtest/ostab.asm` | the OS rows' tables: each chip's CRC-8 and sum, by row |
@@ -4956,7 +4927,7 @@ At $A000-$BFFF the first that applies is read: a cartridge, BASIC (bit 1
 2.6 and appendix F; MAME's `xegs_state::portb_cb`) are in
 [atari-rom-sockets.md](design/atari-rom-sockets.md).
 
-Test 1 reads it where `ROMGAME` is defined (`t_rom.asm` defines it unless
+Test 1 on the board reads it as slot 6 (`t1_win`). The old one where `ROMGAME` is defined (`t_rom8.asm` defines it unless
 `NOXLREPL` is: the same builds that have room for the replacements'
 names). `gameread`, after BASIC:
 
@@ -4977,10 +4948,6 @@ names). `gameread`, after BASIC:
 - **No ROM:** no line, but under the XEGS's own OS (rev 4) `GAME NONE`:
   a rev 4 chip in another XL/XE, not a fault (the test can't tell that
   machine from an XEGS whose chip gives no game).
-
-On the cartridge the reader runs in low RAM as BASIC's does (`xg_src` at
-`BWAT`, with a copy of `crcpg` behind it, copied by `xgcopy`: 136 bytes
-of the 192 below `BWTOP`), the cartridge off meanwhile.
 
 | Program | The game |
 |---|---|
@@ -6922,7 +6889,7 @@ These came from the author's direction over the sessions:
 | `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `dsum.asm` (a later part's or a disk piece's own sum), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also at a tape's or a disk's boot: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `inset.asm` and `insamp.asm` (a tape's or disk's start test of its inputs, and the sample of the held ones it shares with the cartridge's `inboot`: `INSTAT`, `INOK`), `p2entry.asm` (a later part's entry: the block in low RAM there and its own sum, else the bad load's code), `vars.asm`, `defs.asm`, `hw.asm`, `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
-| `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
+| `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, or `t_rom8` where the board has no room, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |
 | `src/cart/` | the cartridge: `romsum.asm` (bank layout, sums), `ldmem.asm` (the long test's loader), `undercart.asm` (the RAM under it), `hello.asm` and `audio/` (the sampled "hello", made by `tools/mkhello.py`) |
 | `src/deadtest/` | the dead test (see [The dead test](#the-dead-test)): `main.asm`, `screen0.asm` (the start-up screen: in the standalone after the font), `stageb.asm`, `show.asm`, `spkbank.asm` (the speaker's bank, SPKBK: POKEY out's round), `skind.asm` and `kinds.asm` (the tune's position logic and its kinds, shared by those two), `lineshow.asm` (the show bank's screen and clock: `KSETUP`, `KTIMER`, `KBEAT`), `probe.asm` (the probes: `P_POKEY0`, `P_TIMER`, `P_TIMER2`, `P_FRAME`, `P_LINE`, `P_PIAF` (the suite's `piachk` and the cartridge's boot use it too); and the waits and checks stage A shares with the suite's `chipchk`: `FRAMESX`, `P_POKEY1`), `console.asm`, `conbank.asm` and `conram.asm` (the serial console: its macros, the console bank, its text), `framemac.asm` and `frame.asm` (the frame kernel), `stagea.asm`, `ramcode.asm`, `chips.asm`, `wordbank.asm` and `speak.asm` (the word banks), `font.txt`, `text.txt`, `words/` (each word's recording, `.wav`, and its bytes, `.bin`; `words.txt`); made by `mkromid.py`: `romcrc8.asm`, `crc32tab.asm`, `romidsym.asm`, `romid.asm`, `romtext.txt` |
 | `src/rommap/` | the ROM map (see [The ROM map](#the-rom-map)): `main.asm`; `pagetab.asm`, its tables, made by `build.py`'s `rommap_tab` |

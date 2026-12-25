@@ -211,18 +211,19 @@ def page(machine, results, screen='DEAD'):
     test's: every row's, the page; some rows' alone, the no-store page while those are said
     (its verdict and keys are fixed: no store means no good bank); none, the page as the
     tests start. A test's own drawing isn't here: its lines are blank. Test 1's own find, 'OWN',
-    is no row, only a verdict's, there and on the menu: BAD the cartridge's CRC32, CANT the CRC32s' RAM."""
+    is no row, only a verdict's, there and on the menu: BAD the cartridge's CRC32, CANT the CRC32s' RAM or
+    the cartridge's own not read to its end, OK neither. On test 1's screen its last: none, and it is at work."""
     t, ln, out = table(), table()['lines'], [''] * 24
     s, mine, has = t['screens'][screen], shown(machine, screen), results_of(machine, results, screen)
     bad, many = judge(machine, results, screen)
     own = results.get('OWN') if screen in OWN else None
     store = screen != 'DEAD' or len(has) in (0, len(mine))
-    verdict, *keys = s['work'] if len(has) < len(mine) else ['', *s['done']]
+    verdict, *keys = s['work'] if len(has) < len(mine) or screen == 'T1' and not own else ['', *s['done']]
     if not store:
         verdict = 'NORAM'
     elif verdict != 'TESTING':
         verdict = 'CART' if own == 'BAD' else 'MANY' if many else 'FAULT' if bad else verdict or (
-            'NOTALL' if own or any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
+            'NOTALL' if own == 'CANT' or any(CANT <= r < BAD for _, _, r, *_ in has) else 'PASS')
     out[0] = s['title'].ljust(31) + machine
     out[1] = ln[verdict].format(*bad[:1])
     for r in mine:

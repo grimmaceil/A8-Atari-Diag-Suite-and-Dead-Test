@@ -70,7 +70,7 @@ dp_pf
 dp_scr	jsr findscr
 	.ifdef DTBOOT
 ; A tape's or disk's own results (vars.asm's DTRES): each chip BAD till
-; what the start asked of it passed; no other row tested.
+; what the start asked of it passed; the RAM not tested, the OS and BASIC test 1's.
 	ldx #15
 dt_lp	lda dt_bad,x
 	sta DTRES,x

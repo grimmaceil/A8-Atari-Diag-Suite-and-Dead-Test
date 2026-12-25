@@ -141,9 +141,9 @@ bottom row; line 0 then shows `SKIPPED`). S also counts as a tap any time
 from switching on; held down through the start it is a key held and
 ignored (see [A key or button held down](#a-key-or-button-held-down)). S,
 SELECT or left skips the cartridge's count of its own banks in test 1
-(`S/SELECT/← SKIPS THIS CHECK`: see [From the
+(`S/SELECT/←=SKIP`: see [From the
 cartridge](#from-the-cartridge)); each of the three skips on its own
-once it was seen up as the count began, so one held or stuck keeps no
+once it was seen up as the test began, so one held or stuck keeps no
 other from skipping. The memory test stops after its pass on SPACE,
 START or right.
 
@@ -349,34 +349,25 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   SPACE, START or right switches the cartridge back on and returns to the
   menu (T, SELECT or down the tones; F, OPTION or up the flashes). The earlier results are gone by then (the test used that RAM), and
   line 0 shows `SKIPPED`.
-- **The ROM test's `DIAG CART` line** is the cartridge checking each of
-  its program banks (the suite's five: the RAM test's, the ROM test's,
-  tests 3-6's, the keyboard test's with the chip check, the video
-  test's; and the dead test's) against the CRC32 stored in it. On an
-  XL/XE it also checks the built-in BASIC, switching itself off for the
-  moment it takes to read it. It checks the dead test's no-RAM banks
-  too, the bank with its speaker round (POKEY out) and the banks of the
-  plain screens (the ROM and chip lines with POKEY out) among them (50
-  banks in all; 35 before v0.16.29).
-  While it checks, the screen counts them: `CHECKING CARTRIDGE: BANK 12
-  OF 50`. That takes about 11 s; then the ROM lines take the counter's
-  place.
+- **Test 1's `CARTRIDGE` line** is the cartridge checking most of
+  its program banks, the dead test's too, against the CRC32 stored in
+  each.
+  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 43`.
+  That takes about 10 s; then it says `OK`, or `BAD` (the verdict
+  `FAULT: CARTRIDGE`). To read an XL/XE's own ROMs the cartridge
+  switches itself off for a moment.
 - **S, SELECT or a stick's left skips that count** (Mike: "the cart check takes a lot
-  of time so it should have a skip"; the three ways of a skip). The row under the counter says
-  `S/SELECT/← SKIPS THIS CHECK`. The count stops after the bank it is on, and
-  the line says `DIAG CART  SKIPPED AT BANK 12` (the banks it checked).
-  Hold the key for a moment: the keys are looked at between two banks,
-  about four times a second, so a very quick tap can be missed.
-  A skipped check is not a pass, and it says so (Mike: 'say "skipped"'):
-  the result line reads `TEST 1 SKIPPED`, and the menu and the results
-  page show `1 ROMS  SKIPPED` where a pass shows `PASS`. Test 1's result,
-  and the final one, are steady yellow and the notice (long, short, long:
-  not every test ran). If something failed, the line says `FAIL` and its items as
-  ever, red. The word isn't spoken, and it isn't on the serial console:
-  only the dead test speaks and sends its lines, and the tests after it
-  show their results on the screen. S, SELECT and a stick's left (either
+  of time so it should have a skip"; the three ways of a skip): `S/SELECT/←=SKIP`
+  on row 22. A press counts any time since the test began; the ROMs are still
+  read. The line keeps the bank it stopped after. Hold the key for a moment:
+  the keys are looked at between two banks, about four times a second, so a
+  very quick tap can be missed. A skipped check is not a pass: the verdict is
+  `NOT ALL TESTED`, and so is line 1 on the menu and the results page. Test
+  1's result, and the final one, are steady yellow and the notice (long,
+  short, long: not every test ran). If something failed, that is the verdict,
+  red. S, SELECT and a stick's left (either
   port) each work on their own: one counts once it has been seen up
-  since the count began, so one held from before, or stuck, never skips,
+  since the test began, so one held from before, or stuck, never skips,
   and it doesn't keep the others from skipping (a stuck stick is common
   on a sick machine). After a skip the test waits for you to
   let go of the key that skipped (a few seconds at most) before its
@@ -1453,8 +1444,8 @@ keeps its own:
   An A1 or A0 that lets go while the
   suite runs shows where it next switches port B: the RAM under the OS
   reads `CAN'T TEST` (the RAM test is then
-  `NOT ALL TESTED`: yellow), and test 1's lines `NOT CHECKED`, never an OS
-  fault.
+  `NOT ALL TESTED`: yellow), and so does test 1's BASIC line (its OS needs no
+  port B), never an OS fault.
 
 **A PIA fault can show as RAM BAD.** A select fault that reaches port B
 can switch the self-test ROM in over $5000-$57FF or, on a 130XE, extended
@@ -1864,7 +1855,7 @@ Every flash comes with a sound, so you can read the code by eye or by ear.
 |---|---|---|
 | the charge: four rising notes, da-da-da-DAH (twice for the final pass) | bright green | a pass |
 | impending doom: three notes, dun dun DUNNN (C, C, then the F-sharp below: the tritone), then 1.4 s of quiet | bright red | a fail; any beep code follows |
-| the notice: long, short, long, all at one level pitch (about 0.6, 0.2 and 0.6 s, 523 Hz) | steady yellow, no flash: yellow through its gaps too | not complete: the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too (the boot disk, the cartridge, the 32k+ tape), when the RAM wasn't tested or had a fault; and on the cartridge, test 1's and the final, when its count of its banks was skipped (test 1 then reads `SKIPPED`, not `PASS`). The RAM summary with bank 4 `NOT CHECKED` too (see [RAM test](#ram-test-line-0)) |
+| the notice: long, short, long, all at one level pitch (about 0.6, 0.2 and 0.6 s, 523 Hz) | steady yellow, no flash: yellow through its gaps too | not complete: the final result when nothing failed but not every test ran (skipped with X or S, or not run from the menu), or a cartridge hid some RAM: no pass yet. Test 1's own result too, when the RAM had a fault or the PIA kept a ROM from being read (on the boot disk, when the RAM wasn't tested), or the cartridge's count of its banks was skipped: it reads `NOT ALL TESTED`, not `PASS`. The RAM test with bank 4 `CAN'T TEST` too (see [RAM test](#ram-test-line-0)) |
 | typing: nine quick clicks, unevenly spaced | white | a cartridge in the way: at the start of the RAM test, and in place of the charge at its result (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | long beep (about 0.6 s, 440 Hz) | bright red | group A: **where**, counted, in fours (6 is four, a gap, two). The RAM bank (1-4; the 130XE's extra banks are 5-8); after the marker, a chip or test 1 (see the codes below) |
 | short beep (about 0.2 s, 880 Hz) | bright red | group B: **what**, counted, in fours. For RAM, the data bit, D0 = 1 up to D7 = 8 (D4 is 4 + 1); for test 1, the failed item's number |
@@ -1964,10 +1955,10 @@ no picture can still tell you about.
   dead test's OS chip parts, whose code is the marker, one long and the
   part (the table in [The dead test](#the-dead-test)).
   T, SELECT or a stick's down plays it again. On the boot disk, the
-  cartridge and the 32k+ tape, with no fault but the RAM not tested, or
-  after a RAM fault, its result is steady yellow and the notice,
+  cartridge and the 32k+ tape, with no fault but not every part tested
+  (after a RAM fault, say), its result is steady yellow and the notice,
   not the charge (see [Only on RAM that passed](#only-on-ram-that-passed)).
-  So is the cartridge's with its count skipped (`TEST 1 SKIPPED`).
+  So is the cartridge's with its count skipped (`NOT ALL TESTED`).
 - **Every other test** only shows its result: a pass plays the charge, a
   fail the doom. Both wait for SPACE, START or a stick's right (green or
   red border).
@@ -2013,7 +2004,7 @@ failed. The results screen says `NUMBERS AFTER FAIL = FAILED ITEMS`.
 | Test | Items |
 |---|---|
 | 0 RAM | the 16K bank: 1-3 main RAM, 4 the RAM under an XL/XE's OS, 5-8 a 130XE's extra banks |
-| 1 ROMs | 1 the OS reads differently from one read to the next; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
+| 1 ROMs | the cartridge and the 32k+ tape: 2 BASIC, or an XEGS's game; 3 an OS chip or the self-test; 6 the program's own copy. The others: 1 the OS reads differently from one read to the next; 2 BASIC (a cartridge, or built in) matches no revision (failing, reads differently, or not BASIC); 3 an OS ROM matches no Atari revision (unknown, or a named replacement); 4 the character set reads differently twice; 5 OS chips from different revisions; 6 the program's own self-check failed (the tape, boot disk or cartridge); 7 an XE Game System's built-in game matches no known one, or reads differently twice |
 | 2 Keyboard | 1 a key was already down at the start (stuck); 2 keys never pressed |
 | 3 Console keys | 1 START, 2 SELECT, 3 OPTION never seen; 4 the speaker tone not heard |
 | 4 Joysticks | the port, 1-4: a line was already active at the start (stuck) |
@@ -2305,163 +2296,134 @@ under it.
 ### ROMs (test 1)
 
 The test reads every ROM chip, works out its CRC32 checksum and looks it
-up in a table of Atari's own ROMs (published tables, see
+up in a table of known ROMs (published tables, see
 [DEVELOPMENT.md](DEVELOPMENT.md), not any one machine's).
+
+The cartridge and the 32k+ tape show it on **the board**: every part has
+one line, the same on every screen, green for OK, red for BAD, grey for
+NONE and CAN'T TEST. A 400/800, and an XL/XE:
+
+```
+TEST 1: ROM                    400/800      TEST 1: ROM                    XL/XE
+PASS                                        PASS
+
+OS $D800   OK   REV A/B                     OS         OK   REV 2
+OS $E000   OK   REV B                       SELF-TEST  OK
+OS $F000   OK   REV B
+
+CRC32 $D800     $6A5D766E                   CRC32 OS        $1F9CD270
+CRC32 $E000     $D818F3E8
+CRC32 $F000     $C1690A9B
+BASIC      NONE                             BASIC      OK   REV A
+
+CARTRIDGE  OK                               CARTRIDGE  OK
+                                            CRC32 SELF-TEST $F1EEEB9D
+                                            CRC32 BASIC     $4BEC4DE2
+
+SPACE/START/→=GO ON                         SPACE/START/→=GO ON
+T/SELECT=TONES  F/OPTION=FLASH              T/SELECT=TONES  F/OPTION=FLASH
+```
+
+- **Line 1 is the verdict:** `TESTING` while it reads, then `PASS`,
+  `FAULT:` and the first bad part, or `NOT ALL TESTED`.
+- **The OS lines** start with what the cartridge's dead test found, and
+  this test can only add a fault to them. `BAD: UNKNOWN` matches no known
+  ROM: a failing or badly seated chip, or another OS. A well-known
+  replacement OS (Omnimon XL, QMEG-OS, AltirraOS and others) is `OK` and
+  named. `BAD: WRONG SET` is a chip from another of Atari's revisions
+  than the one beside it.
+- **`BASIC`** is an XL/XE's built-in one, `REV A`, `B` or `C`; `NONE` on
+  a 1200XL and on every 400/800, which has none of its own.
+- **`CARTRIDGE`** (on the tape, `TAPE`) is this program checking itself
+  against a CRC32 the build stored in it. `BAD` means the copy in RAM has
+  changed since it loaded (bad RAM under it), or the cartridge's ROM has.
+- **The CRC32 lines** are the checksums, to compare with published ones.
+  An XL/XE's OS and self-test are one 16K chip: for an OS in the table the
+  whole chip's published CRC32 is shown; for an unknown one, or with
+  `SELF-TEST  BAD`, the 14K's without the self-test. A line whose ROM
+  couldn't be read says `CAN'T TEST` (`NONE` where there is no BASIC).
+
+The 8K ROM tape and its disk, the 16k system tape and the boot disk have
+no room for the board and keep the older screen:
 
 ![ROMs on a 400/800](img/rom-01-400.png)
 
-1. The 400/800's three OS chips, each named on its own, with its CRC32. A
-   repaired board can have chips from different revisions; the test spots
-   that (item 5). A known replacement chip (Newell's FastChip and OSN
-   6.01, AltirraOS) shows its name in inverse, and counts as item 3.
-2. The program checking itself against a CRC32 the build stored in it:
-   the tape (or the boot disk's test) as it sits in RAM, or the
-   cartridge's program banks. `SELF-CHECK FAILED` (item 6) means the copy
-   in RAM has changed since it loaded (bad RAM under it), or the
-   cartridge's ROM has.
-3. BASIC: a BASIC cartridge, if one is in, and its revision (see
-   [BASIC cartridges](#basic-cartridges)); `NONE` without one, and always
-   on the diag cartridge, which takes the slot itself. Here one is in.
+1. The OS chips, each named on its own, with its CRC32 (on an XL/XE the
+   one 16K chip). A repaired board can have chips from different
+   revisions; the test spots that (item 5). A replacement chip shows its
+   name in inverse and counts as item 3; `diag-8k-02-rom` and the boot
+   disk have no room for the XL/XE replacements' names and show
+   `UNKNOWN`.
+2. The program's check of itself, `SELF-CHECK OK` or `FAILED` (item 6).
+3. BASIC: a cartridge, if one is in (see [BASIC
+   cartridges](#basic-cartridges)), else the XL/XE's own; `NONE` without.
 4. The character set's checksum.
 5. The result and the keys. It waits, so you can read the names: on
    `diag-8k-02-rom` it is the end of the tape (R, START or right runs it
    again; T, SELECT or down the tones; F, OPTION or up the flashes);
    elsewhere SPACE, START or right goes on.
 
-On an XL/XE the OS is one 16K chip, named as a whole:
-
 ![ROMs on an XL](img/rom-02-xl.png)
-
-1. The OS. `UNKNOWN` (in inverse) means it matches no ROM in the table:
-   a patched, failing or badly seated chip, or another OS. A well-known
-   replacement OS (Omnimon XL, QMEG-OS, AltirraOS and others) shows its
-   name instead, also in inverse: it isn't Atari's, so it counts as item
-   3 too. `diag-8k-02-rom` (tape and disk) and the boot disk have no room
-   for the XL/XE replacements' names: there they show `UNKNOWN`.
-2. The self-check, as above.
-3. BASIC, built into the XL/XE (or a cartridge in its slot), and its
-   revision (A, B or C). `UNKNOWN` is a fault (item 2): the built-in ROM
-   is always one of them. `NONE` on a 1200XL with no cartridge in.
-4. The character set's checksum.
-5. The result and the keys.
 
 #### Every chip read 16 times (with RAM)
 
 Mike: "in crc32 it should also check stability", and later: "harden the
 redundant crc8 test ... for roms only maybe more passes". The test reads
 each OS chip 16 times, each read after a short wait of its own (the
-cartridge, the 16k system tape and the 32k+ tape; the 8K ROM tape, its
-disk and the boot disk have no room for it and read the OS twice), and
-BASIC and an XEGS's game twice. Reads that don't agree mean the chip
-doesn't give the same bytes every time: a failing chip, a dirty or loose
-socket, or a bad data line. A failing chip's bit can hold one value for a
-second or more and then the other, so two reads close together can agree;
-16 spread over several seconds catch it. With no RAM (the dead test) each
-byte is read twice in a row instead, and every round reads again.
+8K ROM tape, its disk and the boot disk have no room for it and read the
+OS twice), and BASIC and an XEGS's game twice. Reads that don't agree
+mean a failing chip, a dirty or loose socket, or a bad data line. A
+failing chip's bit can hold one value for a second or more and then the
+other, so two reads close together can agree; 16 spread over several
+seconds catch it. With no RAM (the dead test) each byte is read twice in
+a row instead, and every round reads again.
 
-- That chip's line says `UNSTABLE` (in inverse) in place of its name,
-  even when one of the reads matched a known ROM. The other chips keep
-  their names, for example on an 800: `OS $D800   REV A/B, ANY`, `OS
-  $E000   UNSTABLE`, `OS $F000   REV B NTSC`. The first read that
-  doesn't agree ends the reads. The CRC32 shown is the last read's on the
-  cartridge, the first read's on a tape or a disk (below).
-- The items are the ones an unknown chip gets: an OS chip item 1, BASIC
-  item 2, the game item 7. The beep codes don't change.
-- On an XL/XE an unstable OS shows its two halves as well (`OS $C000` and
-  `OS $E000`), each named or `UNSTABLE`: on a 1200XL they are its two
-  chips, on the others they show which half the bad bytes are in.
-- A cartridge that is there for the first read and gone for the second
-  is `UNSTABLE` too: push it home and clean its contacts.
-- A chip that reads the same twice but matches no ROM in the table is
-  `UNKNOWN`, as before.
+- That chip's line says `UNSTABLE` (`BAD: UNSTABLE` on the board, inverse
+  on the older screen), even when one of the reads matched a known ROM.
+  The other chips keep their names. The CRC32 shown is the first read's.
+- The older screen shows an unstable or unknown XL/XE OS's two halves as
+  well (`OS $C000` and `OS $E000`): on a 1200XL they are its two chips.
+- A chip that reads the same every time but matches no ROM in the table
+  is `UNKNOWN`.
 
-How each program reads again (the build prints it, with the bytes each
-has free):
-
-- **The cartridge reads the CRC32 again.** Its table makes the CRC32
-  quick, so another one is the faster way.
-- **The tapes and the disks** work the CRC32 out a bit at a time, which
-  is slow. There the first read also makes a CRC-8 of the same bytes,
-  and each later read makes only the CRC-8, in about a sixth of the
-  time; the CRC-8s are compared (Mike: "crc8 is sufficient"). A CRC-8
-  never misses one flaky bit, and misses a jumble of changes only once in
-  256.
-
-| Program, machine | Test 1, the OS read twice | Test 1 now |
-|---|---|---|
-| the cartridge (the CRC32 16 times), a 400/800 | 21.8 s | 26.2 s |
-| the cartridge, an XL/XE with BASIC | 22.6 s | 29.6 s |
-| the cartridge, an XEGS (its game too) | 23.1 s | 30.0 s |
-| `diag-16k-02-system` (a CRC-8 riding the CRC32, 16 times), an XL/XE with BASIC | 8.9 s | 15.1 s |
-| `diag-32k-xl-xe` (a CRC-8 riding the CRC32, 16 times), an XL/XE with BASIC | 9.0 s | 15.8 s |
-| `diag-8k-02-rom` (tape or disk; a CRC-8 riding the CRC32, twice), a 400/800 | 3.8 s | 3.8 s |
-| `diag-8k-02-rom`, an XL/XE with BASIC | 7.5 s | 7.5 s |
-| the boot disk (a CRC-8 riding the CRC32, twice), an XL/XE with BASIC | 7.3 s | 7.3 s |
-
-(Measured in the simulator, a good machine, from test 1's page to its
-result line; a tape's or disk's own load is not in them. The OS reads are
-under 10 s a chip and 30 s in all, Mike's limit. The 32k+ tape's screen
-blinks off once for each of the XL/XE's reads, while it reads the
-self-test part.)
-
-The cartridge's 20 s is its own count (above), which S, SELECT or left skips
-(the result then reads `TEST 1 SKIPPED`).
+The cartridge and the 32k+ tape read the CRC32 again, quickly, from a
+table in RAM; the others make a CRC-8 instead, which never misses one
+flaky bit. The OS reads take under 10 s a chip and 30 s in all, Mike's
+limit.
 
 #### Only on RAM that passed
 
 Mike's rule: "rom should be tested for pass/unknown/unstable all without
 ram, crc32 only if ram is stable." The checksum is worked out in RAM, so
-one made in RAM that failed its test proves nothing about the ROM. Test 1
-looks at what the RAM test (line 0) found, where it runs in the same
-load (the boot disk, the cartridge and the 32k+ tape):
+one made in RAM that failed its test proves nothing about the ROM.
 
-| The RAM test | Test 1 |
-|---|---|
-| ran and passed | reads every ROM, as above |
-| found a fault, and you went on | reads no ROM at all. Every ROM line says `NOT JUDGED: RAM FAULT`, row 20 says `THE DEAD TEST JUDGES THE ROM WITH NO RAM`, and the result line `TEST 1 NOT JUDGED: RAM FAULT`. Steady yellow and the notice: not every test ran. The menu shows test 1 as not run (`-`), and the final result plays the RAM's code. Fix the RAM first; the cartridge's dead test reads the ROMs with no RAM at all |
-| skipped with S | reads every ROM and names them, and row 20 says `RAM NOT TESTED`. Even when every ROM matches, its result (and the final one) is steady yellow and the notice, not the charge. The line still reads `TEST 1 PASS`: this isn't a skip of test 1, whose checksums all ran (`SKIPPED` is only for the cartridge's count cut short) |
-
-- **Run again:** test 1 run again from the menu after the RAM test, run
-  again too (line 0), found a fault is NOT JUDGED as above, and its
-  earlier result goes: its line on the menu and the results page is `-`.
-- **The self-check** (`SELF-CHECK`: the cartridge's check of its own
-  banks, the boot disk's and the 32k+ tape's of their own copy in RAM)
-  follows the same row: after a RAM fault it isn't run either.
+- **The cartridge and the 32k+ tape**, with a RAM bank bad: the CRC32
+  lines and BASIC say `CAN'T TEST` and the verdict is `NOT ALL TESTED`,
+  steady yellow with the notice. On the cartridge the OS lines stay, as
+  the dead test read those ROMs with no RAM at all. Fix the RAM first.
+- **The boot disk** reads no ROM then: its lines say `NOT JUDGED: RAM
+  FAULT`, and the menu shows test 1 as not run (`-`). With the RAM test
+  skipped (S) it reads every ROM, row 20 says `RAM NOT TESTED`, and its
+  result is steady yellow.
 - **The separate-load tapes and disks** (`diag-8k-02-rom`, the tape and
-  its disk in the disk set, and `diag-16k-02-system`) don't follow the
-  table: the RAM tape before them ran in another load, and most likely
-  in another power-on, so they can't know what it found. Their test 1
-  reads every ROM, as above, and a good machine ends green. Run the RAM
+  its disk in the disk set, and `diag-16k-02-system`) can't know what the
+  RAM tape before them found: they always read every ROM. Run the RAM
   tape first, and fix any fault it finds before you trust test 1.
-- **The boot disk** follows the table too: its RAM test runs at
-  switch-on, in the same boot as test 1 (and again from the menu's line
-  0). Its results page shows the same lines.
 
-#### When the PIA doesn't switch
+#### With a bad PIA
 
-On an XL/XE test 1 switches ROMs in through the PIA's port B: the
-self-test ROM (part of the OS chip), the built-in BASIC, and an XEGS's
-game. Before each switch it reads the port and expects what it knows is
+A bad PIA never stops a ROM that can be read. A 400/800's three OS chips
+need nothing from it, nor does the 14K of an XL/XE's OS. An XL/XE's
+self-test, its BASIC and an XEGS's game are switched in by the PIA's port
+B, so with the PIA bad those say `CAN'T TEST` and the verdict is `NOT ALL
+TESTED`: steady yellow, no fault of the ROM's. (On the older screen an
+XL/XE's lines all say `NOT CHECKED`.)
+
+Before each switch the test reads the port and expects what it knows is
 there (the self-test and BASIC out, the OS in); after it, the switched
 bit must read its new value. It never just reads back what it wrote: a
 PIA that has lost a select line can hand back the value from another of
-its registers. If either read is wrong, the port isn't working as a port,
-and the line of the part behind that switch says so, with no name and no
-checksum:
-
-```
-OS XL/XE   NOT CHECKED
-DIAG CART  SELF-CHECK OK
-BASIC      NOT CHECKED
-GAME       NOT CHECKED
-```
-
-That is the PIA's fault, not the ROM's: it adds no failed item, and the
-result is steady yellow and the notice (not every test ran; the
-result line still reads `TEST 1 PASS`, as the RAM-not-tested case does),
-and so is the final result when nothing failed. With the PIA found bad at the
-start an XL/XE's lines say `NOT CHECKED` too; a 400/800's OS needs no port
-B and is read as ever. Check the PIA's select lines (see [The PIA's
+its registers. Check the PIA's select lines (see [The PIA's
 register selects](#the-pias-register-selects)).
 
 The suite's own writes to the PIA when it starts are just as careful, so
@@ -2489,33 +2451,28 @@ an interrupt, whichever register a write lands in:
 #### On an XE Game System
 
 The XEGS has one 32K ROM chip (U7) with three things in it: the OS (rev
-4), BASIC (rev C) and its built-in game, Missile Command. The test reads
-all three, so the whole chip is checked:
+4), BASIC (rev C) and its built-in game, Missile Command. The cartridge,
+the 32k+ tape and `diag-16k-02-system` read all three:
 
 ```
-OS XL/XE   REV 4             $1EAF4002
-DIAG CART  SELF-CHECK OK
-BASIC      REV C             $7D684184
-GAME       MISSILE COMMAND   $BDCA01FB
+OS         OK   REV 4
+CRC32 OS        $1EAF4002
+BASIC      OK   REV C
+CRC32 BASIC     $7D684184
+CRC32 GAME      $BDCA01FB
 ```
 
-`GAME UNKNOWN` (in inverse) is a fault, item 7: that part of the chip
-reads wrong. The OS and BASIC are in the same chip, so look at their
-lines too.
-
-- The cartridge reads the game, and so do `diag-16k-02-system` and
-  `diag-32k-xl-xe`. The boot disk and `diag-8k-02-rom` (tape and disk)
-  have no room for it: on an XEGS they show the OS and BASIC only. Use
-  the cartridge for the whole chip.
-- From a tape, take any cartridge out first: one in the slot covers the
-  game (and BASIC), and the test then shows no `GAME` line at all.
-- No other machine has a game ROM, so no other machine shows the line.
-  The one exception: an XL/XE fitted with the XEGS's OS (rev 4) shows
-  `GAME NONE`, which is not a fault there. On a real XEGS, `GAME NONE`
-  means the chip gave no game when the test switched it in.
+- A game that matches no known one is `BASIC      BAD: GAME UNKNOWN` (the
+  older screen: `GAME       UNKNOWN`, item 7): that part of the chip reads
+  wrong.
+- The boot disk and `diag-8k-02-rom` (tape and disk) have no room for it:
+  on an XEGS they show the OS and BASIC only.
+- From the 32k+ tape, take any cartridge out first: one in the slot covers
+  the game and BASIC, and the line then says `BASIC      NONE`.
+- No other machine has a game ROM, so no other machine shows its CRC32.
 - An upgrade such as the Ultimate 1MB can put a game ROM of its own on
   the same switch (PORTB bit 6) in any XL/XE. The test reads it like the
-  XEGS's, and shows `GAME UNKNOWN` (item 7) unless it is Missile Command.
+  XEGS's, and calls it unknown unless it is Missile Command.
 
 ### BASIC cartridges
 
@@ -2535,7 +2492,8 @@ failing BASIC cartridge, dirty contacts, or a cartridge that isn't BASIC
 (see below). Clean the contacts (see
 [When something fails](#when-something-fails)), reseat it, and test
 again. The diag cartridge can't check a BASIC cartridge: it takes the
-slot itself, so its ROM test shows `BASIC NONE` on a 400/800.
+slot itself, so its ROM test shows `BASIC NONE` on a 400/800; nor does the
+32k+ tape read one.
 
 **Other 8K cartridges.** The ROM test reads any cartridge in the slot the
 same way, but its table has only BASIC, so another one shows `UNKNOWN`

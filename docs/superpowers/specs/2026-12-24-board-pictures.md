@@ -609,8 +609,8 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |BASIC      CAN'T TEST                   |
 16 |                                        |
 17 |CARTRIDGE  OK                           |
-18 |                                        |
-19 |                                        |
+18 |CRC32 SELF-TEST CAN'T TEST              |
+19 |CRC32 BASIC     CAN'T TEST              |
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
@@ -638,8 +638,8 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |BASIC      CAN'T TEST                   |
 16 |                                        |
 17 |CARTRIDGE  OK                           |
-18 |                                        |
-19 |                                        |
+18 |CRC32 SELF-TEST CAN'T TEST              |
+19 |CRC32 BASIC     CAN'T TEST              |
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
@@ -704,7 +704,36 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 25. Test 2, good
+## 25. Test 1 at work, its last part: the cartridge's own CRC32, a bank at a time
+
+```
+ 0 |TEST 1: ROM                    XL/XE    |
+ 1 |TESTING                                 |
+ 2 |                                        |
+ 3 |                                        |
+ 4 |                                        |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
+ 8 |OS         OK   REV 2                   |
+ 9 |SELF-TEST  OK                           |
+10 |                                        |
+11 |                                        |
+12 |CRC32 OS        $xxxxxxxx               |
+13 |                                        |
+14 |                                        |
+15 |BASIC      OK   REV C                   |
+16 |                                        |
+17 |CARTRIDGE  BANK 12 OF 35                |
+18 |CRC32 SELF-TEST $xxxxxxxx               |
+19 |CRC32 BASIC     $xxxxxxxx               |
+20 |                                        |
+21 |                                        |
+22 |S/SELECT/<=SKIP                         |
+23 |                                        |
+```
+
+## 26. Test 2, good
 
 ```
  0 |TEST 2: KEYBOARD               XL/XE    |
@@ -733,7 +762,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 26. Test 2, POKEY out
+## 27. Test 2, POKEY out
 
 ```
  0 |TEST 2: KEYBOARD               XL/XE    |
@@ -762,7 +791,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 27. Test 3, good
+## 28. Test 3, good
 
 ```
  0 |TEST 3: CONSOLE                XL/XE    |
@@ -791,7 +820,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 28. Test 3, GTIA out
+## 29. Test 3, GTIA out
 
 ```
  0 |TEST 3: CONSOLE                XL/XE    |
@@ -820,7 +849,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 29. Test 4, good
+## 30. Test 4, good
 
 ```
  0 |TEST 4: JOYSTICKS              400/800  |
@@ -849,7 +878,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 30. Test 4, PIA out
+## 31. Test 4, PIA out
 
 ```
  0 |TEST 4: JOYSTICKS              XL/XE    |
@@ -878,7 +907,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 31. Test 5, good
+## 32. Test 5, good
 
 ```
  0 |TEST 5: PADDLES                XL/XE    |
@@ -907,7 +936,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 32. Test 5, POKEY out
+## 33. Test 5, POKEY out
 
 ```
  0 |TEST 5: PADDLES                XL/XE    |
@@ -936,7 +965,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 33. Test 6, good
+## 34. Test 6, good
 
 ```
  0 |TEST 6: SOUND                  XL/XE    |
@@ -965,7 +994,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 34. Test 6, POKEY out
+## 35. Test 6, POKEY out
 
 ```
  0 |TEST 6: SOUND                  XL/XE    |
@@ -994,7 +1023,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |T/SELECT=TONES  F/OPTION=FLASH          |
 ```
 
-## 35. Test 7, page 1
+## 36. Test 7, page 1
 
 ```
  0 |TEST 7: PICTURE                XL/XE    |
@@ -1023,7 +1052,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 23 |                                        |
 ```
 
-## 36. Test 7, ANTIC or GTIA out
+## 37. Test 7, ANTIC or GTIA out
 
 ```
  0 |TEST 7: PICTURE                XL/XE    |

@@ -330,29 +330,29 @@ li_x	rts
 kbblink	inc BLK
 	lda BLK
 	and #7
-	bne bl_x
+	bne kl_x
 	lda BLK
 	and #8
 	sta BLON
 	lda KACT
 	cmp #$FF
-	beq bl_c
+	beq kl_c
 	jsr blset
-bl_c	lda KCACT
-	beq bl_s
+kl_c	lda KCACT
+	beq kl_s
 	lda #KO_CTRL
 	jsr blset
-bl_s	lda SHACT
-	beq bl_b
+kl_s	lda SHACT
+	beq kl_b
 	lda #KO_SHIFT1
 	jsr blset
 	lda #KO_SHIFT2
 	jsr blset
-bl_b	lda BRKT
-	beq bl_x
+kl_b	lda BRKT
+	beq kl_x
 	lda #KO_BREAK
 	jmp blset
-bl_x	rts
+kl_x	rts
 blset	ldx BLON
 	bne bs_off
 	jmp light

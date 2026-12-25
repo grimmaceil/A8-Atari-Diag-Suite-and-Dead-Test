@@ -19,17 +19,13 @@ T3D	= $A0			; 96 bytes of test data, in zero page ($A0-$FF:
 				; each instruction that uses it is a byte shorter):
 NPORT	= T3D+$02		; joystick ports on this machine (paddles: twice)
 				; $03-$1F: test 1's results (kept for the summary)
-	.ifdef ROM		; (the cartridge)
-	.ifndef ROMLINES	; its bank 2 has no t_rom.asm: test 1's ROMHAVE
-ROMHAVE	= T3D+$1C		; there, for putpass (RH_SK: the count skipped).
-RH_NP	= $20			; build.py stops the build if the banks' differ
-	.endif			; (and RH_NP, t_rom.asm's: final)
-	.endif
+T1NOT	= T3D+$1C		; test 1 on the board (t_rom.asm): nonzero, no fault but not all
+				; tested; the cartridge's every bank (putpass, final)
 	.ifdef T1RES		; the boot disk's CONSOLE piece: test 1's result is
 ROMHAVE	= T3D+$17		; here (the three-ways plan's Task 7: the ROM piece,
 RH_NJ	= $80			; which ran it and left its page on the screen, had
 RH_NT	= $40			; no room for a result's reads by INOK), with
-RH_SK	= $01			; t_rom.asm's ROMHAVE and its bits, which tresult
+RH_SK	= $01			; t_rom8.asm's ROMHAVE and its bits, which tresult
 RH_NP	= $20			; and tline go by (the ROM piece's, NOXLREPL's
 RAMRULE	= 1			; place: build.py's t1_same stops the build if the
 T1PART	= 1			; pieces' differ), and its RAMRULE and T1PART (the
@@ -81,7 +77,7 @@ tst_nt	stx MNT
 				; three-ways plan's Task 3)
 ; tend: the end of a test: its result, then the next one on the list (from
 ; the menu: back to the menu, the next test highlighted). tendnr: the same,
-; the test not counted as run (test 1 after a RAM fault: t_rom.asm).
+; the test not counted as run (test 1 after a RAM fault: t_rom8.asm).
 ; T1OUT (the boot disk's ROM piece, the three-ways plan's Task 7): test 1's
 ; page stays on the screen and its result is the CONSOLE piece's (T1RES:
 ; loaded with XREQ XT1RES, its warm comes to tendnr with TEST, TIDX and
@@ -438,7 +434,13 @@ tr_nl
 	sta CONTVEC
 	lda #>tr_go
 	sta CONTVEC+1
-	.ifdef T1PART		; (t_rom.asm: RAMRULE, the RAM test in this load;
+	.ifdef T1B
+	lda T1NOT
+	bne tr_pt
+	jmp pass
+tr_pt	jmp partial
+	.else
+	.ifdef T1PART		; (t_rom8.asm: RAMRULE, the RAM test in this load;
 	lda ROMHAVE		; and the PIA, D3's FX9) not judged, the RAM not
 	and #RH_NJ|RH_NT|RH_SK|RH_NP	; tested, the cartridge's count
 	bne tr_pt		; skipped, or a part not checked (the PIA): at
@@ -446,6 +448,7 @@ tr_nl
 	jmp pass
 	.ifdef T1PART
 tr_pt	jmp partial
+	.endif
 	.endif
 tr_go	lda #0
 	sta ENDING
@@ -515,6 +518,18 @@ tshow
 	jmp results
 ts_t
 	.endif
+	.ifdef T1B		; test 1's page is its own
+	.if [.def ROM]		; (the cartridge's bank 1: its only test)
+	jmp t1show
+	.else
+	ldx TEST
+	dex
+	bne ts_1
+	jmp t1show
+ts_1
+	.endif
+	.endif
+	.if [.not .def T1B] .or [.not .def ROM]
 	lda DISPOK
 	beq ts_x
 	lda SCRON
@@ -618,7 +633,7 @@ tl_sk
 	jmp puts
 tl_ran
 	.elseif .def RAMRULE	; test 1 after a RAM fault, not counted as run
-	lda bitn-1,x		; (t_rom.asm): never PASS
+	lda bitn-1,x		; (t_rom8.asm): never PASS
 	and MRUN
 	bne tl_ran
 	.ifdef NTTST		; (tests 2-7 here: one ntchk left, not run: NOT
@@ -641,14 +656,9 @@ tl_ran
 	.endif
 	lda BADMASK,x
 	bne tl_f
-	.ifdef ROM		; (the cartridge: SKIPPED for test 1 with its
-	txa			; count skipped)
-	jmp putpass
-	.else
 	lda #<s_pass
 	ldy #>s_pass
 	jmp puts
-	.endif
 tl_f	pha
 	lda #<s_fail
 	ldy #>s_fail
@@ -657,6 +667,7 @@ tl_f	pha
 	ldy #>s_items
 	jsr puts
 	pla
+	.endif
 ; putitems: the set bits of A as item numbers, " 1 3".
 putitems sta MTMP
 	ldx #0
@@ -738,9 +749,10 @@ fi_all
 	bne partial
 	.endif
 	.ifdef ROM
-	lda ROMHAVE		; (test 1's count of the cartridge's banks skipped:
-				; t_rom.asm's RH_SK; or a part it didn't check,
-	and #RH_SK|RH_NP	; the PIA: RH_NP, D3's FX9)
+	lda T1NOT		; (test 1 ran, not all of it)
+	bne partial
+	.elseif .def T1B
+	lda T1NOT
 	bne partial
 	.else
 	.ifdef ROMLINES		; (a part test 1 didn't check, the PIA: RH_NP,
@@ -1034,7 +1046,7 @@ md_inv	sta INV
 	jmp md_nx
 md_ran	lda BADMASK,y
 	bne md_f
-	.ifdef ROM
+	.if [.def ROM] .or [.def T1B]
 	tya
 	jsr putpass
 	.else
@@ -1228,7 +1240,7 @@ rz_ran
 	.endif
 	lda BADMASK,y
 	bne rz_f
-	.ifdef ROM
+	.if [.def ROM] .or [.def T1B]
 	tya
 	jsr putpass
 	.else
@@ -1290,8 +1302,8 @@ rz_rd	lda #12			; the bad chips' line, the row free under the tests
 	jsr chipln
 	inc CNT
 	.endif
-	.ifdef ROMLINES		; (the ROM test's, or the boot disk's results
-	lda CNT			; piece's copy of its lines: system/main.asm)
+	.if [.def ROMLINES] .and [.not .def T1B]	; (the old test 1's ROM lines, or the boot disk's results
+	lda CNT			; piece's copy of them: system/main.asm)
 	clc
 	adc #5
 	jsr rominfo
@@ -1353,22 +1365,17 @@ nc_row	.byte DT_ANTIC-DTRES, DT_GTIA-DTRES, DT_POKEY-DTRES, DT_PIA-DTRES
 
 bitn	.byte 1, 2, 4, 8, 16, 32, 64, 128
 
-	.ifdef ROM
-; putpass: the word for test A's result when nothing failed (tline, the
-; menu's line, the results page's): PASS, or SKIPPED for test 1 with the
-; cartridge's count of its banks skipped (t_rom.asm's ss_sk: ROMHAVE's
-; RH_SK, bit 0. Ruling R38; Mike: 'say "skipped"': the count didn't run to
-; its end, so the test isn't a pass). A failed item still says FAIL, and
-; the RAM not tested keeps its PASS on yellow with its own mark (the CRC32
-; ran). Only the cartridge has the skip.
+	.if [.def ROM] .or [.def T1B]
+; putpass: the word for test A's result when nothing failed (the
+; menu's line, the results page's): PASS, or test 1's own NOT ALL TESTED (T1NOT).
 putpass	cmp #1
 	bne pp_p
-	lda ROMHAVE
-	lsr
-	bcc pp_p
-	lda #<s_skipd
-	ldy #>s_skipd
+	lda T1NOT
+	beq pp_p
+	lda #<s_nall
+	ldy #>s_nall
 	jmp puts
+s_nall	dta d'NOT ALL TESTED',$FF
 pp_p	lda #<s_pass
 	ldy #>s_pass
 	jmp puts
@@ -1569,7 +1576,7 @@ s_cartway dta d'CART IN WAY',$FF
 	.endif
 	.endif
 	.endif
-	.ifdef T1RES		; (tline's, test 1's: t_rom.asm's in the ROM piece)
+	.ifdef T1RES		; (tline's, test 1's: t_rom8.asm's in the ROM piece)
 s_nj	dta d'NOT JUDGED: RAM FAULT',$FF
 	.endif
 	.ifndef T1OUT		; (a result's: none in the boot disk's ROM piece)
